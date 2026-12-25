@@ -1,25 +1,32 @@
-PAS PRÊT : les trois points sont sur la branche et relus ; restent le rejeu final des gardes et des tests sur la branche assemblée, et la mesure de l'attente de PVGIS (cause probable des 20 s et des 58 s).
+PRÊT À JUGER 23d76949db (tête du code ; ce rapport est le commit suivant). Réserves : base de test posée sans migrations de données, attente de PVGIS mesurée mais non traitée (décision), marge de la borne de la planche en CI non prouvée.
 
-# Cloud 9 — lenteurs (lot69) — rapport d'étape
+# Cloud 9 — lenteurs (lot69) — rapport
 
 Base : `origin/main` 235d6c3b2. Branche : `lot69/cloud9-lenteurs`. Rien n'est coché, aucune PR.
-État au 25/12/2026, 01 h 30 UTC. Tête des gains : voir `git log`. La machine a été très chargée (charge 10 à 18
-sur 4 cœurs) pendant les lanes : chaque temps dit dans quelles conditions il a été pris.
+État au 25/12/2026, 02 h UTC.
+
+| Point | Résultat | Preuve d'identité | Exécuté / raisonné |
+|---|---|---|---|
+| 1. Planche 2 000 modules | 7,5 → 4,9 ms (meilleur), ×1,5 ; référence 2,5 | 96 feuilles au même SHA-256, vert avant et après | exécuté |
+| 2a. Aperçu du générateur | SQL 176 → 37 ; calcul 2,3 → 1,05 s (résidentiel) | 5 goldens + 23 aperçus avant / après identiques | exécuté |
+| 2b. Lectures de l'étape Électrique | SQL 149 → 74 (configurations), 158 → 71 (évaluer) | 2 030 réponses avant / après identiques | exécuté |
+| Les 58 s et les > 20 s de la revue | non reproduits ; PVGIS muet = 102 s d'aperçu (horloge simulée) | sans objet | mesuré à horloge simulée, NON traité (décision) |
 
 ## 1. Planche de 2 000 modules — TRAITÉ, sur la branche
 
-**Temps** (`N=20 python mesure.py <racine>` : 20 appels de `svg_de_planche(geometrie_de_planche(LAYOUT_2000))`,
-meilleur / médiane / moyenne en ms ; le script est hors dépôt, il reprend `_layout_synthetique` du test) :
+**Temps** — script rejouable au dépôt, sans base ni réseau, un processus par arbre :
+`python docs/audits/l5-calepinage/cloud/cloud9_mesure_planche.py <arbre de 930d66a9f0> <arbre de 235d6c3b2> .`
+(20 appels de `svg_de_planche(geometrie_de_planche(LAYOUT_2000))` après chauffe ; meilleur / médiane / moyenne en ms).
 
-| Code | AU CALME (charge ~2,6), 3 tours, par l'orchestrateur | Sous charge ~11 |
+| Code | Au calme (charge ~2,6), 3 tours | Dernier passage du script (charge ~1) |
 |---|---|---|
-| 930d66a9f0 (référence du 10/11) | 2,5 / 2,7 / 2,7 ; 2,4 / 2,7 / 2,7 ; 2,4 / 2,5 / 2,7 | non mesuré |
-| `main` 235d6c3b2 (avant) | 7,3 / 7,9 / 8,0 ; 7,3 / 7,9 / 7,9 ; 7,5 / 7,9 / 7,9 | 14,8 / 15,3 / 16,1 |
-| branche (après) | 4,8 / 5,1 / 5,1 ; 4,8 / 5,2 / 5,2 ; 4,8 / 5,2 / 5,2 | 10,2 / 10,5 / 10,8 |
+| 930d66a9f0 (référence du 10/11) | 2,5 / 2,7 / 2,7 ; 2,4 / 2,7 / 2,7 ; 2,4 / 2,5 / 2,7 | 2,5 / 2,8 / 2,8 |
+| `main` 235d6c3b2 (avant) | 7,3 / 7,9 / 8,0 ; 7,3 / 7,9 / 7,9 ; 7,5 / 7,9 / 7,9 | 7,5 / 8,9 / 10,0 |
+| branche (après) | 4,8 / 5,1 / 5,1 ; 4,8 / 5,2 / 5,2 ; 4,8 / 5,2 / 5,2 | 4,9 / 9,4 / 8,0 |
 
-Gain : ×1,5 (7,9 → 5,2 ms de moyenne au calme). Il reste ×1,9 au-dessus de la référence.
-
-Sortie de même longueur partout sur `main` et la branche (123 114 octets). Exécuté.
+Gain : ×1,5. Il reste ×1,9 au-dessus de la référence. À SAVOIR : cette machine virtuelle a deux régimes (le même
+code passe de 5 à 10 ms d'un tour à l'autre, l'ancien de 7,5 à 15) ; le meilleur temps est stable, la moyenne non.
+Sortie : 123 148 octets sur `main` et sur la branche (121 882 à la référence). Exécuté.
 
 **Commits fautifs** (bissection de la lane, meilleur temps en ms, mesures bruitées) :
 - 529a42ca42 (P102-16, pagination « n / N ») : 3,2 → 6,1.
@@ -89,32 +96,67 @@ pans, sortie plus riche : 123 114 octets contre 121 852) et le formatage des nom
   (`memo_calcul.empreinte`), test `test_un_bareme_ne_se_confond_pas_avec_un_autre_de_memes_paliers`.
 - Non couvert : pose de calepinage réellement simulée, matériel désigné au calepinage, lead avec coordonnées GPS.
 
-## La cause probable des 58 s et des > 20 s : l'attente de PVGIS (lue dans le code, mesure en cours)
+## Les 58 s et les > 20 s de la revue : NON reproduits ; l'attente de PVGIS est mesurée, pas traitée
 
-Ni les 58 s ni les 20 s n'ont été reproduits ici : toutes les lectures font 0,1 à 2,3 s. Les gains ci-dessus sont
-réels mais ne peuvent pas expliquer de tels temps. Ce que le code dit :
-- Étape Électrique : sans onduleur désigné ni devis lié, la lecture compose un devis à blanc, qui demande les
-  températures du site à PVGIS (`resoudre_materiel` → `materiel_retenu` → `devis_apercu.onduleur_du_devis` →
-  `build_devis_from_layout` → `froid_du_lead` → `temperatures_tmy` → `pvgis_serie.tmy`) : 5 s de délai, puis un
-  disjoncteur de 5 min. L'écran lance plusieurs lectures à la fois : chacune attend.
-- Aperçu : pour un lead sans toit tracé, l'aperçu simule le plan par défaut DANS la requête web
-  (`plan_par_defaut.simuler_plan_par_defaut` → `simuler_calepinage`) : 4 demandes parallèles, jusqu'à 10 tentatives,
-  30 s de délai chacune ; l'échec n'est pas gardé, chaque aperçu recommence. Quand PVGIS répond, la simulation fait
-  aussi des comparaisons (autre base, PVcalc, NASA POWER) que l'aperçu ne lit pas.
-- Une mesure à horloge simulée (faux transport, aucun appel réel) tourne pour chiffrer cette attente par route.
-- PAS TRAITÉ, volontairement : ne plus appeler PVGIS dans une lecture, ou garder un échec, peut changer un chiffre
-  (températures de dimensionnement, production du plan par défaut). C'est une décision du fondateur, pas une
-  optimisation. Piste sans changement de chiffre à vérifier sur un plan complet : passer `comparer=False` à
-  `simuler_calepinage` dans le plan par défaut (appels 8 → 1, même résultat sur UN cas synthétique seulement).
+Aucune lecture ne dépasse 2,3 s dans cette session. Les gains ci-dessus sont réels mais ne peuvent pas expliquer 20 ou
+58 s. Mesure faite par un agent à part, avec un faux transport et une horloge simulée (aucun appel réel ; scripts hors
+dépôt, PAS encore rejouables au dépôt) :
 
-## Ce qui manque avant « PRÊT À JUGER »
+| Route, cache vide | PVGIS muet | PVGIS refusé tout de suite | PVGIS qui répond en 1 / 4,9 / 15 / 25 s | 2e appel |
+|---|---|---|---|---|
+| Aperçu, lead sans toit tracé, mode météo choisi, fiche du module remplie | 11 appels, 102 s de mur (326 s en série) | 7 s (pauses entre reprises) | 7 appels : 4 / 19,6 / 45 / 65 s | muet : 97 s encore (l'échec n'est pas gardé) |
+| Aperçu sans mode météo ou sans fiche | 1 appel (températures), 5 s | 0 s | — | 0 s |
+| Étape Électrique, températures non saisies | 1 appel au plus, 5 s | 0 s | — | 0 s (disjoncteur de 5 min) |
+| Étape Électrique, températures saisies | 0 appel | 0 | 0 | 0 |
 
-1. Gardes (`python scripts/ci_guards.py backend-lint-fast` et `stage-names`), `lint-imports` et les modules de test
-   touchés rejoués sur la branche assemblée : en cours.
-2. Le chiffre de l'attente de PVGIS par route.
+- Chemin de l'aperçu : `plan_par_defaut.simuler_plan_par_defaut` → `simulation.simuler_calepinage`, DANS la requête
+  web : série de référence 3 essais × 30 s (+ 2 s + 5 s) après 5 s de températures = 102 s. Après un échec, seul le
+  drapeau des températures est gardé (5 min) ; rien pour les séries, PVcalc ni NASA POWER.
+- 58 s : un PVGIS LENT qui répond donne entre 45 s (15 s par appel) et 65 s (25 s par appel). C'est l'explication la
+  plus probable ; la latence réelle de la pile de revue n'est pas connue d'ici.
+- > 20 s à l'étape Électrique : PVGIS seul ne l'explique pas (5 s au plus, une fois). Inférence NON mesurée : un aperçu
+  de 45 à 102 s occupe un worker (4 workers synchrones dans `docker-compose.yml`) et les lectures font la queue.
+- Appels faits puis jetés par l'aperçu : tout sauf la série de référence (autre base, série horizontale pour un module
+  non bifacial, PVcalc, NASA POWER).
 
-## Limite à connaître
+**Ce qui pourrait être gagné sans changer la réponse, PAS fait** : appeler le plan par défaut avec `comparer=False`
+(paramètre existant de `simuler_calepinage`, déjà employé par le balayage). Vérifié par deux agents sur un cas : plan
+identique, 7 appels → 2, 4 → 2 s à 1 s par appel ; à 15 s par appel, environ 20 s au lieu de 45 (calculé). Non fait
+parce que non prouvé pour un module bifacial (la série horizontale y sert) ni sur un plan complet, et parce que cela
+ne retire rien quand PVGIS est muet.
 
-Aucune base MIGRÉE n'a pu être construite dans la session : les 2 424 migrations n'étaient qu'à 1 326 après 95 min, à
-moins de 3 par minute sur la fin ; elles ont été arrêtées. Tous les tests avec base ont tourné sur une base posée par
-`migrate --run-syncdb` (schéma des modèles, sans les migrations de données). La CI du lot fera foi sur la base migrée.
+**Ce qui demande une décision du fondateur (la réponse peut différer)** : délai ou reprises plus courts pour le plan
+dans la requête web ; garder un échec des séries quelques minutes ; calculer le plan en tâche de fond (le premier
+aperçu montrerait la production de la ville) ; lire les températures sans réseau dans les lectures.
+
+## Reste lent, et pourquoi
+
+- Planche : ×1,9 la référence ; la grille des noms de pans et la sortie plus riche ne se retirent pas sans changer
+  un octet.
+- Aperçu : une composition par taille distincte (286 à 343 par aperçu résidentiel) et 54 balayages de stockage sont
+  du calcul légitime ; commerce / industrie : `dimensionner_ci`, un seul calcul, 80 % du temps.
+- Étape Électrique : la composition du devis à blanc et les relectures du lead, du tarif et des paramètres dans
+  `selectors_conception`. Les 18 lectures du réglage des gammes par lecture ont dû tomber avec la lane B (le réglage
+  est lu une fois pour tous les rôles) : NON remesuré, les bornes de requêtes pourraient être resserrées.
+- Bissection des commits fautifs : faite pour la planche seulement. Pour l'aperçu et l'Électrique, aucun commit
+  n'a été cherché : la lenteur vue en revue ne vient pas d'une régression de calcul mais de l'attente du réseau.
+
+## Contrôle complet (une fois, sur 0260d7537d, résumé)
+
+- `python scripts/ci_guards.py backend-lint-fast` : exit 0.
+- `python scripts/ci_guards.py stage-names` : 2 rouges, tous deux de l'environnement de la session : QAH11 (`pwsh`
+  absent de la machine) et la garde de propriété, à cause d'un `dump.rdb` de Redis commité par erreur dans
+  c36679048f et retiré au commit suivant ; `python scripts/check_ownership.py` rejoué seul ensuite : OK. Le fichier
+  reste dans l'historique de la branche (file d'attente des tests, données d'essai seulement) : un squash l'efface.
+- `lint-imports` : 22 contrats tenus, 0 rompu.
+- Tests des modules touchés (13 modules ventes et calepinage, dont `test_conception_lead` entier) : 565 tests, OK.
+- Gardes de forme (C20) et de placement des tests (AMET84) : OK. Pour cela les preuves vivent dans des modules
+  existants : `test_cal224_perf.py`, `test_calx390_budgets_requetes.py`, `test_pv78_conception_lead.py`.
+
+## Limites à connaître
+
+- Aucune base MIGRÉE n'a pu être construite : les 2 424 migrations n'étaient qu'à 1 326 après 95 min ; arrêtées.
+  Tous les tests avec base ont tourné sur une base posée par `migrate --run-syncdb` (sans les migrations de
+  données). La CI du lot fera foi.
+- `EMPREINTE_DU_RENDU[7]` refigée sans montée de version (voir point 1).
+- Rien n'est coché, aucune PR, aucun appel à PVGIS (un seul, au début, refusé par le proxy : rien reçu).
