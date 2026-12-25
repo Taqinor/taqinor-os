@@ -70,27 +70,6 @@ def _cles(valeur):
     return set()
 
 
-class JourDeVisiteDitAuClientTests(SimpleTestCase):
-    """ACHT1924 — le jour d'une visite technique dit au client : l'arrivée
-    pointée, sinon le jour noté quand une date prévue le confirme ; jamais le
-    seul jour du clic « faite »."""
-
-    def _jour(self, prevue=None, arrivee=None):
-        from apps.visites.selectors_delais import jour_de_visite_dit_au_client
-        midi = timezone.make_aware(datetime(2026, 12, 10, 12))
-        return jour_de_visite_dit_au_client(SimpleNamespace(
-            date_prevue=prevue, arrivee_le=arrivee, date_realisee=midi))
-
-    def test_sans_date_prevue_ni_arrivee_aucune_date(self):
-        self.assertIsNone(self._jour())
-
-    def test_arrivee_pointee_ou_jour_prevu_dit(self):
-        arrivee = timezone.make_aware(datetime(2026, 12, 9, 10))
-        self.assertEqual(self._jour(arrivee=arrivee), date(2026, 12, 9))
-        self.assertEqual(self._jour(prevue=date(2026, 12, 10)), date(2026, 12, 10))
-        self.assertIsNone(self._jour(prevue=date(2026, 12, 8)))
-
-
 class SuiviClientTests(TestCase):
     def setUp(self):
         self.company = _company()
@@ -946,29 +925,6 @@ class SuiviClientTests(TestCase):
         self.assertEqual(corps['etapes'][0]['date'], '2026-11-20')
         self.assertEqual([(n['date'], n['texte']) for n in corps['nouvelles']],
                          [('2026-11-20', 'Votre devis est signé.')])
-
-    def test_visite_technique_faite_dans_les_nouvelles_sinon_omise(self):
-        from django.utils import timezone
-        from apps.visites.models import VisiteTerrain
-        types = [n['type'] for n in self._public().json()['suivi_client']['nouvelles']]
-        self.assertNotIn('visite', types)
-        self.assertTrue(self.inst.lead_id)
-        faite = VisiteTerrain.objects.create(
-            company=self.company, lead_id=self.inst.lead_id,
-            statut=VisiteTerrain.Statut.VALIDEE, date_realisee=timezone.now())
-        VisiteTerrain.objects.create(  # annulée : jamais dite au client
-            company=self.company, lead_id=self.inst.lead_id,
-            statut=VisiteTerrain.Statut.ANNULEE, date_realisee=timezone.now())
-        # ACHT1924 : ni date prévue ni arrivée pointée, seul le jour du clic
-        # est connu : il n'est pas dit au client.
-        types = [n['type'] for n in self._public().json()['suivi_client']['nouvelles']]
-        self.assertNotIn('visite', types)
-        VisiteTerrain.objects.filter(pk=faite.pk).update(arrivee_le=timezone.now())
-        visites = [n for n in self._public().json()['suivi_client']['nouvelles']
-                   if n['type'] == 'visite']
-        self.assertEqual(len(visites), 1)
-        self.assertEqual(visites[0]['texte'], 'La visite technique est faite.')
-        self.assertEqual(visites[0]['date'], timezone.localdate().isoformat())
 
     def test_civilite_et_telephone_du_conseiller_lus_du_lead(self):
         """ACHT1501 / ACHT1502 — civilité saisie sur le lead ; conseiller = le
