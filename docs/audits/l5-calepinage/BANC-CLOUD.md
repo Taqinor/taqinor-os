@@ -3113,3 +3113,20 @@ Non vérifié : valeurs réelles du serveur ; état de GitHub depuis le dernier 
 - **`VERSION_RENDU` 9 + fusion jetable avec `main`** : 3 conflits (`remplissageAiles.ts`, `empreinte_livrable.py`, son test) ; résolution mécanique : garder 9 et 8, **prendre le cran 7 de `main`**, relancer `garde_rendu.py` (95/95 ensuite).
 - Perf de la planche (2 000 modules) tête | `7da0` | `main` : 13,7 | 14,2 | 8,7 ms — le delta ne ralentit pas, mais **la branche est plus lente que `main`** (51 contre 37 ms avec emprises).
 - Mutations : signe inversé rouge (un seul test), pivot au coin rouge, « 90° = autre sens » rouge ; 1 mutation verte (garde `droits !== couches`). Django 34 + 259 + 132 + 26 + 124 ; vitest 72 + 192 + 1 341 + 145 ; imports 22 ; 4 gardes.
+
+## CONTRE-VÉRIFIÉE (Opus) : `lot69/cloud-restes-90-corrige` @ `10eb98aadf` — **bonne sur le fond, PAS reprenable telle quelle : 3 défauts apportés par le delta à corriger (lane lancée)** ; la tête `e62d02dbf0` reste reprenable
+
+**CE QUI CHANGE DANS UN DEVIS CRÉÉ** : facture réelle, kWh ou 12 mois → 10 panneaux au lieu de 6 (7,1 kWc, TTC 66 500 → 73 500). Lead A puis B sans facture → « Créer » refusé, puis 3 panneaux après « Auto-remplir » (61 300) au lieu des lignes de A à 6. **Édition d'un devis enregistré : aucune ligne effacée.**
+
+**CE QUE LE VENDEUR PERD en passant du lead A au lead B, sans aucun message** : prix retouché (1 500 → perdu), quantité retouchée (9 → perdue), modèle appliqué. Ligne ajoutée, ligne libre, **remise 5 % et notes : gardées — donc la remise et les notes de A partent sur le devis de B** (avant comme après). Retour B → A : rien n'est rendu. Vider les lignes de A est nécessaire ; le silence ne l'est pas — **à trancher** (message ou confirmation).
+
+- **Règle d'or tenue, 6 cas sur 6** : 13 tapé reste 13 (étude à 10, facture réelle, « Estimer », changement de mode, lead B), devis créé à 13 (78 700). « La taille tapée suit vers B » existait avant.
+- Appels moteur inchangés par geste ; les 7 instantanés nominaux identiques à l'octet ; 51 sondes : 46 identiques, 5 écarts (3 voulus, 2 de bruit).
+- **N° 1 — CORRECTION, visible du client** (`useGabaritMarche.js:60-65`) : panneau ET onduleur échangés sur A, puis lead B : « Créer » enregistre pour B un devis de **2 lignes** (6 panneaux de A + onduleur, 7 900) ; après Auto : **3 + 6 = 9 panneaux (69 200) pour une cible de 3**. Un produit échangé est traité comme une ligne ajoutée.
+- **N° 2 — CORRECTION** (`DevisGenerator.jsx:1410-1411`) : lead sans facture, facture réelle tapée puis effacée : le champ reste à 10, l'étude dit 3, **devis créé à 10 (73 500)** ; avant : refusé.
+- **N° 3 — CORRECTION** (`DevisGenerator.jsx:1410, 1429`) : sans lead, un seul mois tapé : « Dimensionnement en cours… » affiché sans fin (0 appel moteur).
+- **N° 4 — à trancher** : en édition d'un devis de 8 panneaux, changer le distributeur, « Estimer » ou un mois fait passer le champ de 8 à 6 (Auto recompose à 47 300 au lieu de 50 800 ; un bandeau le signale ; enregistrer sans Auto garde 8). La facture hiver le faisait déjà.
+- Déjà présents : A composé à 6 puis facture tapée, « Créer » sans refaire Auto → créé à 6 sous un conseil 10 / 12, sans bandeau ; bascule MAD → kWh → MAD : taille périmée (4 au lieu de 10).
+- Le `?.` de `10eb98aadf` est sans danger (seul appelant en production : `DevisGenerator.jsx:1205`).
+- Tests : 10 neufs, **8 rouges + 2 gardes** sur `e62d02dbf0` ; 3 mutations rouges, 1 verte (« Estimer » + distributeur) ; 0 `expect(` retiré. vitest 357/357, node 1 391, build, eslint, 4 gardes ; `DevisGenerator.jsx` 2 265 lignes. Aucun conflit avec `main`.
+- Non vérifié : vrai moteur et vrai navigateur (jsdom, réponses simulées).
