@@ -243,13 +243,17 @@ def _garde_acompte(inst, pose):
                           "depuis la fiche du chantier.")
 
 
-def effacer_fin_caduque(inst, date_pose, user):
-    """D-CHL5-6 — LA règle : une pose DÉPLACÉE au-delà de la fin de pose saisie
-    rend cette fin caduque ; elle est effacée, et le fil du chantier garde la
-    date retirée. Pose l'attribut sans l'enregistrer (l'appelant enregistre) ;
-    ``True`` si une fin a été effacée."""
+def effacer_fin_caduque(inst, ancienne, date_pose, user):
+    """D-CHL5-6, D-CHL5-52 — LA règle : une pose REPORTÉE (``ancienne`` →
+    ``date_pose``, plus tôt ou plus tard) rend caduque la fin de pose saisie ;
+    elle est effacée, et le fil du chantier garde la date retirée. La même date
+    redonnée, ou une première date (``ancienne`` à ``None``), n'est pas un
+    report : seule une fin déjà passée ce jour-là tombe. L'appelant n'appelle
+    pas si le report porte sa propre fin. Pose l'attribut sans l'enregistrer
+    (l'appelant enregistre) ; ``True`` si une fin a été effacée."""
     fin = inst.date_pose_fin_prevue
-    if fin is None or fin >= date_pose:
+    reportee = ancienne is not None and ancienne != date_pose
+    if fin is None or (not reportee and fin >= date_pose):
         return False
     inst.date_pose_fin_prevue = None
     activity.log_note(
@@ -257,6 +261,19 @@ def effacer_fin_caduque(inst, date_pose, user):
         f'Fin de pose prévue le {activity._jour_dit(fin)} effacée : la pose est '
         f'déplacée au {activity._jour_dit(date_pose)}.')
     return True
+
+
+def effacer_fin_au_patch(inst, ancien, champs, user):
+    """D-CHL5-52 — la fiche ou le calendrier (PATCH, ``champs`` validés) viennent
+    d'écrire ``date_pose_prevue`` : un report sans nouvelle fin efface
+    l'ancienne. Vider la date, ou la fixer pour la première fois, ne reporte
+    rien."""
+    avant = date_saisie(ancien)
+    if ('date_pose_prevue' not in champs or 'date_pose_fin_prevue' in champs
+            or None in (avant, inst.date_pose_prevue) or inst.date_pose_prevue == avant):
+        return
+    if effacer_fin_caduque(inst, avant, inst.date_pose_prevue, user):
+        inst.save(update_fields=['date_pose_fin_prevue'])
 
 
 def date_du_chantier_suivie(saisie, avant, apres, jour):
@@ -281,9 +298,10 @@ def deplacement_a_suivre(intervention, champs):
     """À lire AVANT l'enregistrement, ``None`` si celui-ci ne déplace pas une
     pose active de façon à toucher son chantier ; sinon ``{'ancienne',
     'nouvelle', 'efface_fin', 'suit'}``. Une pose créée, ou datée pour la première
-    fois, ne déplace rien. ``efface_fin`` : la pose passe au-delà de la fin
-    saisie. Une journée AJOUTÉE après la fin peut encore glisser : tant qu'une
-    autre pose du chantier reste avant la fin, la fin saisie tient (Kasbah)."""
+    fois, ne déplace rien. ``efface_fin`` : tout report, sauf si l'appelant a déjà
+    écrit la nouvelle fin (``_fin_deja_ecrite``). Une journée AJOUTÉE après la fin
+    peut encore glisser : tant qu'une autre pose du chantier reste avant la fin,
+    la fin saisie tient (Kasbah)."""
     if intervention._state.adding or (champs is not None and 'date_prevue' not in champs):
         return None
     modele = type(intervention)
@@ -300,10 +318,11 @@ def deplacement_a_suivre(intervention, champs):
         return None
     ancienne, debut, fin = (avant['date_prevue'], avant['installation__date_pose_prevue'],
                             avant['installation__date_pose_fin_prevue'])
-    efface_fin = fin is not None and fin < nouvelle and not (
-        ancienne > fin and poses.filter(
+    efface_fin = (
+        fin is not None and not getattr(intervention, '_fin_deja_ecrite', False)
+        and not (ancienne > fin and poses.filter(
             installation_id=avant['installation_id'],
-            date_prevue__lte=fin).exclude(pk=intervention.pk).exists())
+            date_prevue__lte=fin).exclude(pk=intervention.pk).exists()))
     # La pose quitte la date du chantier, ou passe avant : tranché sous verrou.
     suit = debut is not None and (ancienne == debut or nouvelle < debut)
     if not (efface_fin or suit):
@@ -328,7 +347,8 @@ def suivre_deplacement(intervention, deplacement):
         if inst is None:
             return
         avant, champs = copy.copy(inst), []
-        if deplacement['efface_fin'] and effacer_fin_caduque(inst, nouvelle, user):
+        if deplacement['efface_fin'] and effacer_fin_caduque(
+                inst, ancienne, nouvelle, user):
             champs.append('date_pose_fin_prevue')
         if deplacement['suit'] and _gel_de_statut(inst) is None:
             modele = type(intervention)
@@ -355,14 +375,14 @@ def suivre_deplacement(intervention, deplacement):
 
 def _ecrire_chantier(inst, user, date_pose, date_fin, tech):
     """Date(s) et technicien du chantier, tracés au chatter ; le nouveau
-    technicien responsable est notifié. Une fin devenue antérieure au début
-    est effacée (:func:`effacer_fin_caduque`)."""
+    technicien responsable est notifié. Sans nouvelle fin, un report efface
+    l'ancienne (:func:`effacer_fin_caduque`)."""
     avant = copy.copy(inst)
     inst.date_pose_prevue = date_pose
     if date_fin is not None:
         inst.date_pose_fin_prevue = date_fin
     else:
-        effacer_fin_caduque(inst, date_pose, user)
+        effacer_fin_caduque(inst, date_saisie(avant), date_pose, user)
     inst.custom_data = date_fixee(inst.custom_data)
     champs = ['date_pose_prevue', 'date_pose_fin_prevue', 'custom_data']
     nouveau = tech is not None and tech.pk != inst.technicien_responsable_id
@@ -377,12 +397,13 @@ def _ecrire_chantier(inst, user, date_pose, date_fin, tech):
 
 
 def _ecrire_pose(inst, user, pose, date_pose, tech, *, motif=MOTIF_ASSISTANT,
-                 trace_chantier=False, equipe_dite=EQUIPE_NON_DITE):
+                 trace_chantier=False, equipe_dite=EQUIPE_NON_DITE, fin_ecrite=False):
     """Déplace la pose ouverte (service unique ``replanifier`` : compteur de
     reports, confirmation du rendez-vous remise à zéro, trace) ou crée la pose
     (même effets que la création à l'écran). Le technicien affecté est
     notifié. ``trace_chantier`` : seulement si :func:`_ecrire_chantier` n'a pas
-    déjà dit ce déplacement au fil."""
+    déjà dit ce déplacement au fil. ``fin_ecrite`` : ce report porte sa propre
+    fin de pose, déjà sur le chantier."""
     from . import garde_absence
     from .models import Intervention
     from .services import _notifier_intervention_assignee, replanifier
@@ -396,6 +417,7 @@ def _ecrire_pose(inst, user, pose, date_pose, tech, *, motif=MOTIF_ASSISTANT,
             pose.equipe_ref = equipe
         if equipe_dite is not EQUIPE_NON_DITE:
             pose.equipe_ref = equipe_dite
+        pose._fin_deja_ecrite = fin_ecrite
         replanifier(pose, date_pose, motif, user,
                     technicien_id=tech.pk if tech is not None else None,
                     trace_chantier=trace_chantier)
@@ -444,7 +466,8 @@ def planifier_pose(inst, user, *, date_pose, date_fin=None, technicien_id=None,
         if creer_intervention:
             if pose is None and tech is None and peut_assigner(user):
                 tech = inst.technicien_responsable
-            _ecrire_pose(inst, user, pose, date_pose, tech)
+            _ecrire_pose(inst, user, pose, date_pose, tech,
+                         fin_ecrite=date_fin is not None)
     return inst
 
 
@@ -504,7 +527,8 @@ def deplacer_jours(inst, user, jours, *, technicien_id=None, equipe_id=EQUIPE_NO
         _ecrire_chantier(inst, user, debut, fin, tech if change else None)
         for pose, jour in a_ecrire:
             avant = copy.copy(pose)
-            _ecrire_pose(inst, user, pose, jour, tech, motif=MOTIF_PLANNING, equipe_dite=equipe)
+            _ecrire_pose(inst, user, pose, jour, tech, motif=MOTIF_PLANNING,
+                         equipe_dite=equipe, fin_ecrite=fin is not None)
             if (jour, pose.technicien_id) == (avant.date_prevue, avant.technicien_id) and (
                     pose.equipe_ref_id != avant.equipe_ref_id):
                 # Seule l'équipe change : ``replanifier`` n'a rien eu à juger.

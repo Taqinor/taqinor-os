@@ -361,7 +361,7 @@ describe('InstallationsPage (CHT28)', () => {
     const now = new Date()
     const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
     const inst = { id: 51, reference: 'CH-2026-0123', client_nom: 'Client G', statut: 'planifie',
-      date_pose_prevue: `${ym}-12` }
+      date_pose_prevue: `${ym}-12`, date_pose_fin_prevue: `${ym}-14` }
     let enBase = inst
     mocks.getInstallations.mockImplementation(() => Promise.resolve({ data: { count: 1, results: [enBase] } }))
     mocks.updateInstallation.mockImplementation((id, data) => { enBase = { ...enBase, ...data }; return Promise.resolve({ data: enBase }) })
@@ -381,7 +381,7 @@ describe('InstallationsPage (CHT28)', () => {
     expect(opts.message).toBe(`Pose de CH-2026-0123 déplacée au 19/${ym.slice(5)}`)
     expect(opts.onCommit).toBeUndefined()
     await opts.onUndo()
-    expect(mocks.updateInstallation).toHaveBeenLastCalledWith(51, { date_pose_prevue: `${ym}-12` })
+    expect(mocks.updateInstallation).toHaveBeenLastCalledWith(51, { date_pose_prevue: `${ym}-12`, date_pose_fin_prevue: `${ym}-14` })
   })
 
   // L5 coque-cadre (S2) — « Par étape » est le défaut dans le cadre plein ; la
