@@ -385,8 +385,8 @@ describe('pro-11 — structures RÉELLES TAQINOR (triangle à chaque jointure, s
     // (Regex et non `indexOf` d'un littéral à `\n` : insensible au CRLF d'un checkout Windows.)
     expect(scene).toMatch(/if \(!flush\)[\s\S]{0,120}const \[la, ld\] = invRx\(cx, cy\);/);
     expect(scene).toContain('if (!flush && feet.length) {');
-    // Le chemin pente garde sa géométrie V6 mot pour mot.
-    expect(scene).toContain('flushPanelCenterAt(p.cx, p.cy, pitchEaveCoord, baseZ + ridgeLiftM');
+    // Le chemin pente garde sa géométrie V6 ; ACAL1839 — `cx, cy` translatés, comme `pitchEaveCoord` (2e pan posé sur son plan).
+    expect(scene).toContain('flushPanelCenterAt(cx, cy, pitchEaveCoord, baseZ + ridgeLiftM');
     expect(scene).toContain('PITCHED_FLUSH_STANDOFF_M');
     expect(scene).toContain('pitchedDeckZ(');
   });

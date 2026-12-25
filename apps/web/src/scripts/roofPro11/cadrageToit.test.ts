@@ -301,7 +301,7 @@ describe('cadrerToit — le toit remplit la carte (F6)', () => {
 
 // H6 — mode présentation (vue client) : tout marqueur d'édition se tait, un doigt fait tourner la maison.
 function cartePresentable() {
-  const vis: Record<string, string | undefined> = { 'rp9-pts': undefined, 'rp9-line': undefined, 'rp9-ref-contour-line': 'none', 'rp9-obs': undefined };
+  const vis: Record<string, string | undefined> = { 'rp9-pts': undefined, 'rp9-line': undefined, 'rp9-ref-contour-line': 'none', 'rp9-obs': undefined, satellite: undefined };
   const ev: Record<string, Array<() => void>> = {};
   const dom: Record<string, (e: Partial<PointerEvent>) => void> = {};
   let cap = 10;
@@ -583,12 +583,14 @@ describe('modePresentation — vue client sans marqueur d\'édition (H6)', () =>
     expect(api.modePresentation(true)).toBe(true);
     expect(c.vis['rp9-pts']).toBe('none');
     expect(c.vis['rp9-line']).toBe('none');
-    expect(c.vis['rp9-obs']).toBeUndefined(); // un obstacle est une donnée, pas un marqueur
+    expect(c.vis['rp9-obs']).toBe('none'); // ACAL1839 — l'empreinte 2D de l'obstacle se tait (la 3D le montre)
+    expect(c.vis.satellite).toBeUndefined(); // le fond de carte n'est pas un calque d'édition
     c.vis['rp9-pts'] = 'visible'; // un module le ré-affiche (bascule de pente)…
     c.ev.idle.forEach((f) => f()); // …il est re-masqué au prochain repos de la carte
     expect(c.vis['rp9-pts']).toBe('none');
     expect(api.modePresentation(false)).toBe(false);
     expect(c.vis['rp9-pts']).toBe('visible');
+    expect(c.vis['rp9-obs']).toBe('visible'); // rendu à la sortie
     expect(c.vis['rp9-ref-contour-line']).toBe('none'); // masqué avant : reste masqué
     expect(c.ev.idle).toEqual([]);
     expect(c.map.triggerRepaint).toHaveBeenCalledTimes(2);
