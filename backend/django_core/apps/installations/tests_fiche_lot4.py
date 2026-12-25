@@ -132,6 +132,65 @@ class CaseFigeeParLePvTests(SimpleTestCase):
         self.assertFalse(self._fige(remis=True, cochee=False))
 
 
+class GarantiesDeReceptionTests(SimpleTestCase):
+    """« Remis au client » : les durées du matériel viennent du lecteur du
+    procès-verbal, jamais d'une constante de l'écran."""
+
+    def _lire(self, lues, devis=True):
+        from apps.installations.selectors_recette import garanties_de_reception
+        with mock.patch('apps.ventes.utils.garanties.garanties_de_la_vente',
+                        return_value=[{'designation': d, 'duree': n, 'detail': '',
+                                       'texte': ''} for d, n in lues]) as lecteur:
+            chantier = mock.Mock(devis=object() if devis else None)
+            return garanties_de_reception(chantier), lecteur
+
+    def test_durees_du_produit_pas_celle_de_la_production(self):
+        g, _ = self._lire([('Performance', '30 ans'), ('Panneaux', '25 ans'),
+                           ('Onduleur', '10 ans'), ('Installation', '2 ans')])
+        self.assertEqual(g, {'panneaux': '25 ans', 'onduleur': '10 ans', 'sans_vente': False})
+
+    def test_deux_onduleurs_differents_sont_dits_tous_les_deux(self):
+        g, _ = self._lire([('Onduleur (option 1)', '10 ans'), ('Onduleur (option 2)', '5 ans')])
+        self.assertEqual(g['onduleur'], '10 ans et 5 ans')
+        g, _ = self._lire([('Onduleur (option 1)', '10 ans'), ('Onduleur (option 2)', '10 ans')])
+        self.assertEqual(g['onduleur'], '10 ans')
+
+    def test_sans_donnee_aucune_duree(self):
+        g, _ = self._lire([('Performance', '30 ans')])
+        self.assertEqual(g, {'panneaux': None, 'onduleur': None, 'sans_vente': False})
+        g, lecteur = self._lire([('Panneaux', '25 ans')], devis=False)
+        self.assertEqual(g, {'panneaux': None, 'onduleur': None, 'sans_vente': True})
+        lecteur.assert_not_called()
+
+
+class PhotoChantierNettoyeTests(SimpleTestCase):
+    """« Chantier nettoyé » n'est prouvé que par la photo de ce créneau."""
+
+    def _lire(self, piece):
+        from apps.installations.selectors_recette import photo_chantier_nettoye
+        chantier = mock.Mock(company=object())
+        with mock.patch('django.contrib.contenttypes.models.ContentType.objects'), \
+                mock.patch('apps.records.models.Attachment.objects') as pieces:
+            requete = pieces.filter
+            requete.return_value.order_by.return_value.first.return_value = piece
+            return photo_chantier_nettoye(chantier), requete.call_args.kwargs, chantier
+
+    def test_la_photo_du_creneau_sert_son_adresse_protegee_et_son_jour(self):
+        envoi = datetime.datetime(2026, 12, 23, 10, 50, tzinfo=datetime.timezone.utc)
+        lue, filtre, chantier = self._lire(mock.Mock(pk=63, object_id=88, created_at=envoi))
+        self.assertEqual(set(lue), {'id', 'url', 'ajoutee_le'})
+        self.assertEqual(lue['url'], '/api/django/installations/interventions/88/photos/63/fichier/')
+        self.assertEqual(datetime.datetime.fromisoformat(lue['ajoutee_le']), envoi)
+        # La société du chantier, ce créneau et lui seul, une image, une intervention non annulée.
+        self.assertIs(filtre['company'], chantier.company)
+        self.assertEqual(filtre['filename__startswith'], 'slot:chantier_nettoye|')
+        self.assertEqual(filtre['mime__startswith'], 'image/')
+        chantier.interventions.actives.assert_called_once_with()
+
+    def test_sans_photo_rien_n_est_affirme(self):
+        self.assertIsNone(self._lire(None)[0])
+
+
 class RemiseClientTests(TestCase):
     """Point 7 — « Remis au client aujourd'hui » : les cases de la maquette se
     cochent, et le journal du chantier les garde."""
