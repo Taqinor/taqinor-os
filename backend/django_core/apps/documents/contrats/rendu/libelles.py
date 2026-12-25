@@ -186,6 +186,13 @@ LIBELLES = {
         'regle_totalite': (
             'Vous avez réglé la totalité du prix. Il ne reste rien à payer.'),
         'solde_a_regler': 'Solde à régler à la réception',
+        'reste_plus_tard': 'Reste du prix, à régler plus tard',
+        'rien_a_la_signature': (
+            "Aucune somme n'est due à la signature de ce procès-verbal. Ce "
+            'reste se règle aux échéances convenues.'),
+        'restera_plus_tard': (
+            'Il restera ensuite <b>{montant}</b>, à régler aux échéances '
+            'convenues.'),
         'ce_que_reception_change': 'Ce que la réception change',
         'mention_reception': 'Lu et approuvé, bon pour réception.',
         # Acte 4 — clôture.
@@ -387,6 +394,12 @@ LIBELLES = {
         'solde_installation': 'باقي ثمن منظومتكم',
         'regle_totalite': 'أدّيتم الثمن بكامله. لم يبقَ شيء للأداء.',
         'solde_a_regler': 'باقي الثمن الواجب أداؤه عند التسلُّم',
+        'reste_plus_tard': 'باقي الثمن، يُؤدّى لاحقًا',
+        'rien_a_la_signature': (
+            'لا يُستحق أي مبلغ عند توقيع هذا المحضر. ويُؤدّى هذا الباقي في '
+            'الآجال المتفق عليها.'),
+        'restera_plus_tard': (
+            'سيبقى بعد ذلك <b>{montant}</b>، يُؤدّى في الآجال المتفق عليها.'),
         'ce_que_reception_change': 'ما يغيّره التسلُّم',
         'mention_reception': 'قُرئ وصودق عليه، صالح للتسلُّم.',
         'h1_cloture': 'إبراء الذمة وشهادة الضمان',

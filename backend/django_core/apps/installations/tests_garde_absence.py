@@ -231,6 +231,17 @@ class JoursAEcrireSansBaseTests(SimpleTestCase):
         double = DeplacerPoseRequete(data={'jours': corps['jours'][:1] * 2})
         self.assertFalse(double.is_valid())
 
+    def test_un_jour_oublie_refuse_le_tout_et_le_nomme(self):
+        """Un collègue a ajouté un jour depuis l'ouverture du planning."""
+        from apps.installations.planification_pose import PoseRefusee, jours_a_ecrire
+        poses = [self._pose(1), self._pose(2), self._pose(3, 'terminee')]
+        poses[1].date_prevue = self.MARDI
+        with self.assertRaises(PoseRefusee) as levee:
+            jours_a_ecrire(poses, [(1, self.LUNDI)])
+        self.assertEqual((levee.exception.statut_http, levee.exception.code),
+                         (409, 'jours_manquants'))
+        self.assertIn('6 janv', str(levee.exception))
+
     def test_un_jour_commence_ou_inconnu_refuse_le_tout(self):
         from apps.installations.planification_pose import PoseRefusee, jours_a_ecrire
         poses = [self._pose(1), self._pose(3, 'terminee')]

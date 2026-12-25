@@ -157,3 +157,79 @@ DECISIONS-2312.
 - Portail et GED : APOD21 `317e930257`, 22 `a752518e91`, 23 `ce7be78d03`, 77 `c06166e73c`, ACHT1976 `d0cdf931bc`.
 - Chantiers : ACHT1916 (C10-1) `97a2d2ab0f`, 1924 `7d7a7b5d8b`, 1926 `c4a4db5f84`, 1927 `d6afdb7fd5`, 1935 `3a047cad83`,
   1971 `d62fde7e72`, 1973 `699701156d`, 1979 `db86be8d3b`, 1981 (PC10-01) `e4733bf0c4`, 1982 `abdf723165`, 1983 `9f2d197fed`.
+- Suite des actes : ACTR6 `e0689a29a3`, 10 `66dbcdf4e0`, 13 `2a2586693b` + `12acc0d42a`, 14 `ab94867384`, 44 `82d7c280b4`,
+  61 `b85de80a3a`, 63 `99cb115cab`, 64 `90fb27ffba`, 67 `4ae1913d32`.
+- ACTR6, ACTR10 et l'émetteur d'APOD23 n'étaient pas dans la tête `e9ba103f3b` lue par le vérificateur : ils y sont depuis. À
+  faire relire avant de cocher. APOD81 : seuls les émetteurs `ventes` sont faits, à comparer à son texte ; ne pas cocher.
+
+**Reste, écran seul** : ACHT1918, 1925, 1968, 1970, 1977, 1429, 1929, 1931, 1932, 1401 à 1408, 1981 (PC3-04) ; ACHT1999 = acceptation.
+**En attente** : APOD10 et 20 (« Attendre APOD1 » ; délégation de la règle Directeur faite `829f94b46d`, `31ee9edd52`) ; ACHT1923
+(contredit « Garder les messages » du 25/12) ; tout ce qui porte D-CHL5-40 à 62.
+
+## Les rouges de la CI 51730620447
+
+| Point | Cause et suite |
+|---|---|
+| 1. Photos du compte rendu | Le test peignait deux images identiques : WeasyPrint n'en range qu'une. Prouvé : deux identiques, 1 image ; deux différentes, 2. Aucune photo perdue ; test corrigé (`125b28e82e`). |
+| 2. Agenda déplaçable | Le compte du test n'était pas dans l'équipe de la pose ; test corrigé (`125b28e82e`). |
+| 3. Logo des gabarits | Filtre `nombre_compact` inconnu de l'environnement Jinja. Enregistré dans `erp_agentique/jinja2.py` (`125b28e82e`) ; classe jouée ici, 3 OK. |
+| 4. api-fuzz (7) | **Pas du lot** : dans `apps/taches`, le lot ne change que la démonstration et son test. Défaut de `main` : `prochaine_action_id` nul, déclaré entier obligatoire. Déclaré nul possible dans `views/base.py::NULS_SERVIS` (`e23e192967`). |
+| 5. Ancre d'ACTR40 | Corrigée (`7d340377c0`) ; `check_ancres_taches.py` : 0 échec. |
+| 6. Quatre gardes de stage-names | **Fausses alertes** : « COPIE », « SANS consommateur » et « headless SANS raison » sont imprimés par les tests DES gardes (« … ok »). Le job finit sur 2 échecs : les ancres (réglé) et le placement des tests. |
+
+## Critique adverse (actes et chantiers)
+
+| Point | Suite | Preuve |
+|---|---|---|
+| A | « Payé intégralement » se lit sur le reste TOTAL. Sinon : le reste à régler plus tard, « Aucune somme n'est due à la signature » ; et, s'il y a un dû, ce qu'il restera ensuite. Couvre aussi la part du financeur et la vente absente. L'article « Solde » l'était par ACTR14. | Sans base, fr et ar, sur l'encadré : rouge avant, vert après |
+| B | Un quitus rétabli relit le solde : brouillon s'il reste dû, jamais repartagé | Sans base : rouge avant, vert après |
+| D | Numéro masqué sans `client_pii_voir` dans l'historique, le fil et le journal général | Masque joué sans base ; test par la route écrit, non lancé |
+| E | Facture, avoir et note de débit émettent `client_id` | Contexte émis joué sans base ; test avec base écrit, non lancé |
+| F | La ligne d'envoi dit que le client a demandé à ne plus être contacté et que l'agent en a été averti | Test par la route écrit, non lancé |
+| S1 | PV signé : modifier une réserve est refusé à l'équipe, permis au Directeur par passe-outre tracé, PV figé d'abord | Test par la route écrit, non lancé |
+| M1 | `deplacer_jours` refuse et nomme les jours datés manquants. Une pose sans date n'est pas exigée : le planning ne l'envoie pas | Sans base : rouge avant, vert après |
+| M2 | Réserve bloquante après la réception définitive : passe-outre du Directeur, tracé | Test par la route écrit, non lancé |
+
+**C, non changé.** « Ne rien verser au portail du nouveau client tant que l'acte n'est pas rouvert » : petit, sans migration. Il
+faut garder l'identifiant du client à l'émission (dans le contenu figé), puis le comparer dans `_aligner_partage_actes`,
+`remettre_au_portail` et l'envoi WhatsApp. Les actes déjà émis n'ont pas cet identifiant : règle de repli à choisir. Les tests
+d'APOD21 qui exigent que l'acte suive B seraient à réécrire. Estimation à la lecture, rien n'a été essayé.
+
+**Vu en route, non corrigé** :
+- Le PV de LIVRAISON dit que tout le reste est dû « à la réception des travaux », même quand un jalon est dû à la réception
+  définitive (`rendu/documents.py`, `textes.py`) : même famille que A, à décider.
+- E : un document GED rangé avant cette correction n'a pas d'identifiant de client ; un numéro repris peut encore s'y verser.
+- S1 : `views/intervention.py::modifier_reserve` (réserve d'un passage) ne regarde toujours pas si le PV est signé.
+
+## Fichiers de test neufs, pour la garde de placement
+
+| Fichier | Ce qui le justifie | Pourquoi à part |
+|---|---|---|
+| `documents/tests/test_affichage_chantier.py` | Nombres français des documents (`ef906c6d5c`, `b-journee.md`) ; pas de numéro de tâche trouvé | Règle commune à plusieurs documents, jouée sans base |
+| `documents/tests/test_contrats_api_suite.py` | Conformité au schéma (`30ab17298a`) : classes déplacées | `test_contrats_api.py` au plafond de 2 000 lignes |
+| `documents/tests/test_contrats_signature.py` | ACTR46, 47, 71 (`b0c0fa587b`), puis 33 à 37, 44, 65 | `test_contrats_api.py` et `test_contrats_dossier.py` au plafond |
+| `installations/tests_etapes_offertes.py` | Étapes offertes, côté serveur d'ACHT1970 (`907593eb3a`, `srv-directeur-2.md`) | Couvre un module neuf, `etapes_offertes.py` |
+| `installations/tests_fiche_lot4.py` | ACHT1980 (`76f4d2e955`, `srv-fiche.md`) | `tests_carte_chantier.py` et `tests_prochaine_action.py` dépassent 1 000 lignes |
+| `installations/tests_rejeu_lot4b.py` | ACHT1978 (`c8c89a6951`), points P48-02, P48-04, P410-01, P410-03 | Défauts d'un même rejeu, sur plusieurs modules |
+| `parametres/tests_montants_reglages.py` | Réglages d'argent (`98e04a956e`, `b-reglages.md`) ; pas de numéro de tâche trouvé | Les tests de réglages ne jouaient aucune route par profil |
+| `visites/tests/test_montants_reserves.py` | Montants des textes de visite (`fe13365799`, `b-reglages.md`) ; pas de numéro de tâche trouvé | `test_visite_terrain.py` dépasse 2 000 lignes |
+
+## À savoir avant la mise en ligne
+
+- ACTR33 (D-ACTR-2) : tous les liens d'actes déjà envoyés répondront 404 ; il faudra les renvoyer.
+- Le niveau de rendu des actes passe à 3 : leurs PDF sont refaits à la mise en ligne.
+- ACTR8 : un contrat réémis après un changement du modèle imprime la nouvelle durée de garantie, le chantier garde l'ancienne.
+- ACTR60 : un article personnalisé qui contient `{contrat_reference}` cite encore le contrat.
+- ACTR41 : nom en arabe et fiche en latin, l'avertissement « autre nom » sort toujours.
+- ACTR12 : le montant facturé ne compte que pour une facture émise portant la clé de la tranche (écart voulu).
+- ACTR63 : l'avertissement passe derrière le droit des prix, un Technicien ne le voit pas.
+- Annuler une facture d'acompte au montant tapé rouvre le contrat émis ; `annule_saisie` et une note de débit tardive ne
+  déclenchent pas la relecture du quitus.
+- APOD77 reste vide jusqu'à APOD31 et 32.
+- À relire : les textes arabes neufs, et « Le reste à régler a changé depuis l'émission… » (ACTR6), écrit sans modèle.
+- Vus ailleurs, non traités : `generer_facture_intervention` facture des consommations non validées ; `date_pose_prevue` ne suit
+  pas une intervention reportée ; heures de l'appareil au lieu du Maroc dans `MaterielChantiers.jsx` et `InstallationsPage.jsx` ;
+  ACHT1935, les jalons suivants se déplacent par appels séparés ; ACHT1982, RF-7 et « Photos 3 » ; `plan_code_for_company`
+  indéfini sur `main`.
+
+**Non vérifié** : aucun test avec base ni route n'a été joué ici ; `propositionPayload.test.ts` (site) modifié, non lancé.

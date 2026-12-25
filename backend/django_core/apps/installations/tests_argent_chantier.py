@@ -804,6 +804,25 @@ class ReceptionChantierTests(TestCase):
                 self.assertEqual(r.status_code, 200, getattr(r, 'data', None))
                 self.assertEqual(r.data['description'], _MODIFIER['corps']['description'])
 
+    def test_rc7_3_pv_signe_seul_le_directeur_modifie(self):
+        from core import passe_outre
+        self.inst.technicien_responsable = self.technicien
+        self.inst.save(update_fields=['technicien_responsable'])
+        reserve = self._reserve()
+        self.assertEqual(self._modifier(self.technicien, reserve).status_code, 200)
+        self._signer_le_pv()
+        corps, entete = {'description': 'Rayure légère', 'bloquante': False}, {
+            'HTTP_X_TAQINOR_PASSE_OUTRE': 'directeur'}
+        for user, entetes in ((self.technicien, {}), (self.technicien, entete), (self.directeur, {})):
+            r = self._modifier(user, reserve, corps, **entetes)
+            self.assertEqual(r.status_code, 409, getattr(r, 'data', None))
+            self.assertIn('Le PV de réception est signé', str(r.data['verrouillee']))
+            self.assertEqual(passe_outre.CLE in r.data, user == self.directeur)
+        reserve.refresh_from_db()
+        self.assertEqual((reserve.description, reserve.bloquante), (_MODIFIER['corps']['description'], True))
+        r = self._modifier(self.directeur, reserve, corps, **entete)
+        self.assertEqual((r.status_code, r.data.get('description')), (200, 'Rayure légère'))
+
     def test_rc7_3_bloquante_apres_definitive_409(self):
         import datetime
         type(self.inst).objects.filter(pk=self.inst.pk).update(

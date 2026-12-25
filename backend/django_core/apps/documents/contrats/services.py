@@ -229,7 +229,8 @@ def preparer_dossier(chantier, user=None):
             if (chantier.annule or acte.statut != T.EMIS
                     or _rouvrir_si_perime(acte, lecture, user)):
                 continue
-            if champs:
+            # Le solde a pu être rejeté pendant l'annulation du chantier.
+            if champs and _rouvrir_si_non_solde(acte, lecture) is None:
                 remettre_au_portail(acte)
     return list(ActeContractuel.objects.filter(
         company=chantier.company, chantier=chantier).order_by('id'))
@@ -246,13 +247,23 @@ def rouvrir_quitus_non_solde(chantier):
         acte = _modele_acte().objects.filter(
             company=chantier.company, chantier=chantier, type=T.CLOTURE,
             statut=T.EMIS).first()
-        acte = _verrouiller(acte) if acte is not None else None
-        if acte is None or acte.statut != T.EMIS:
-            return None
-        refus = motif_refus_emission(acte, K.Lecture(acte.chantier))
-        if refus is None or refus[0] != T.CODE_SOLDE_NON_REGLE:
-            return None
-        return _remettre_en_brouillon(acte, motif=H.VENTE_PAS_SOLDEE)
+        return (None if acte is None
+                else _rouvrir_si_non_solde(acte, K.Lecture(chantier)))
+
+
+def _rouvrir_si_non_solde(acte, lecture):
+    """Le quitus émis, rouvert si la vente lue n'est pas soldée ; sinon (ou
+    tout autre acte) None. Dans une transaction : l'état est relu verrouillé."""
+    if acte.type != T.CLOTURE:
+        return None
+    acte = _verrouiller(acte)
+    if acte.statut != T.EMIS:
+        return None
+    refus = motif_refus_emission(acte, lecture)
+    if refus is None or refus[0] != T.CODE_SOLDE_NON_REGLE:
+        return None
+    _remettre_en_brouillon(acte, motif=H.VENTE_PAS_SOLDEE)
+    return acte
 
 
 def annuler_dossier(chantier, motif=''):

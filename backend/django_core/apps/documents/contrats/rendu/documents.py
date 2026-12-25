@@ -319,25 +319,44 @@ def pv_reception(contenu):
     # partait seul en page 2 (revue 1, R10).
     solde = c.h2(libelle('solde_installation', langue))
     solde += c.frise(contenu.get('echeancier'), avec_etats=True, langue=langue)
-    du = paiement.get('exigible_maintenant')
-    if du in (None, '', 0, '0', '0.00'):
-        solde += c.encadre_montant(
+    corps += c.bloc_insecable(solde + _encadre_solde(paiement, langue))
+    return _fin_de_reception(contenu, corps, langue)
+
+
+def _encadre_solde(paiement, langue):
+    """L'encadré du procès-verbal de réception. « Payé intégralement » se lit
+    sur le reste TOTAL, jamais sur la seule somme due à la signature : un
+    jalon tardif ou la part de l'organisme financeur peut rester dû."""
+    du = c._decimal(paiement.get('exigible_maintenant'))
+    reste = c._decimal(paiement.get('reste_a_regler'))
+    if reste is not None and reste <= 0:
+        return c.encadre_montant(
             libelle('paye_integralement', langue),
             _montant_du(paiement.get('total_regle'), '', langue),
             f'<p>{libelle("regle_totalite", langue)}</p>', 'ok')
-    else:
-        # La reconnaissance de la somme due est écrite UNE fois, dans l'article
-        # « Solde du prix » : l'encadré ne la répète plus (revue 1).
-        explication = ''
-        if paiement.get('modalites'):
-            explication += (f'<p class="petit">'
-                            f'{c.texte_libre(paiement["modalites"])}</p>')
-        solde += c.encadre_montant(
-            libelle('solde_a_regler', langue),
-            _montant_du(du, paiement.get('exigible_en_lettres'), langue),
-            explication)
-    corps += c.bloc_insecable(solde)
-    return _fin_de_reception(contenu, corps, langue)
+    if du is not None and du <= 0 and reste is not None:
+        explication = f'<p>{libelle("rien_a_la_signature", langue)}</p>'
+        if (c._decimal(paiement.get('total_regle')) or 0) > 0:
+            explication += '<p>' + libelle(
+                'deja_regle', langue, montant=c.esc(c.montant(
+                    paiement['total_regle'], langue=langue))) + '</p>'
+        return c.encadre_montant(libelle('reste_plus_tard', langue),
+                                 _montant_du(reste, '', langue), explication)
+    # La reconnaissance de la somme due est écrite UNE fois, dans l'article
+    # « Solde du prix » : l'encadré ne la répète plus (revue 1).
+    explication = ''
+    if (c._decimal(paiement.get('restera_ensuite')) or 0) > 0:
+        explication += '<p>' + libelle(
+            'restera_plus_tard', langue, montant=c.esc(c.montant(
+                paiement['restera_ensuite'], langue=langue))) + '</p>'
+    if paiement.get('modalites'):
+        explication += (f'<p class="petit">'
+                        f'{c.texte_libre(paiement["modalites"])}</p>')
+    return c.encadre_montant(
+        libelle('solde_a_regler', langue),
+        _montant_du(paiement.get('exigible_maintenant'),
+                    paiement.get('exigible_en_lettres'), langue),
+        explication)
 
 
 def _fin_de_reception(contenu, corps, langue):

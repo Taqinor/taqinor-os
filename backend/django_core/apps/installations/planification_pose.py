@@ -151,6 +151,14 @@ def jours_a_ecrire(poses, jours):
                           "rien n'a été déplacé. Rechargez le planning.")
     if not all(_est_ouverte(par_id[pk]) for pk, _ in jours):
         raise _pose_commencee()
+    demandes = {pk for pk, _ in jours}
+    # Une pose sans date n'est pas encore un jour : le planning ne l'envoie pas.
+    oublies = [p for p in poses if _est_ouverte(p) and p.date_prevue and p.pk not in demandes]
+    if oublies:
+        dits = ', '.join(activity._jour_dit(p.date_prevue) for p in oublies)
+        raise PoseRefusee(409, 'jours', 'jours_manquants',
+                          "Cette pose a d'autres jours, absents de la demande "
+                          f"({dits}) : rien n'a été déplacé. Rechargez le planning.")
     return sorted(((par_id[pk], jour) for pk, jour in jours), key=lambda x: x[1])
 
 

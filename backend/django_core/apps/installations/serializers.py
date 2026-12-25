@@ -24,7 +24,7 @@ from .garde_absence import PoseEquipePresenteMixin
 from .listes_prechargees import totaux_temps_memo
 from .carte_chantier import carte_de_la_fiche, champ_de_carte
 from .champs_detail import ComplementDetail, PeutSupprimerSerie, PeutSupprimerTexteLu, SonDuMemoSerializer
-from .serializers_droits import DroitsDuDetailMixin
+from .serializers_droits import DroitsDuDetailMixin, NumeroDuJournalMixin
 from .nom_client import ClientNomChantierMixin, ClientNomInterventionMixin, NomPersonneLu, nom_personne
 from .selectors_recette import filtre_reserves_ouvertes, retrait_reserve, url_photo_reserve
 from core.texte_libre import SansMontantMixin
@@ -286,7 +286,7 @@ class TypeInterventionSerializer(ChampsStrictsSansDecimalMixin, serializers.Mode
         return value
 
 
-class InstallationActivitySerializer(SansMontantMixin, serializers.ModelSerializer):
+class InstallationActivitySerializer(NumeroDuJournalMixin, SansMontantMixin, serializers.ModelSerializer):
     user_nom = serializers.SerializerMethodField()
 
     class Meta:
