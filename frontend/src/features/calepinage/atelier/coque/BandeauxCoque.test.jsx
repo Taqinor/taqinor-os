@@ -1482,3 +1482,38 @@ describe('M5 — couché, la bulle d’état laisse les boutons de zoom de la ca
     expect(css.slice(debut, css.indexOf('\n}', debut))).toContain(".cal-coque-statut.cal-coque-statut { right: 108px; }")
   })
 })
+
+describe('PAYSAGE-BAS — téléphone couché : le plan garde la hauteur de l’écran', () => {
+  const css = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/56-coque-responsive.css`, 'utf8')
+  const bloc = css.slice(css.indexOf('PAYSAGE-BAS — téléphone couché'))
+  const COUCHE = '@media (orientation: landscape) and (max-height: 520px) and (min-width: 640px) and (max-width: 1023px)'
+
+  it('paysage bas seulement : bandeau de 44 px, alertes sur deux lignes, rail de 52 px, panneau étroit', () => {
+    expect(css).toContain('PAYSAGE-BAS — téléphone couché')
+    expect(bloc).toContain(COUCHE)
+    expect(bloc).toContain('--cal-colonne: 176px; --cal-panneau-bas: 272px;')
+    expect(bloc).toContain('.cal-barre-projet.cal-barre-projet { height: 44px;')
+    expect(bloc).toContain('-webkit-line-clamp: 2;')
+    expect(bloc).toContain('.cal-rail.cal-rail { width: 52px;')
+    // Aucune règle hors requête : ni le portrait ni le bureau ne changent.
+    expect(bloc.slice(0, bloc.indexOf('@media'))).not.toContain('{')
+  })
+
+  it('Guidé : les chiffres tiennent une colonne à gauche ; Expert : les réglages à côté du plan', () => {
+    expect(bloc).toContain('width: var(--cal-colonne); max-width: var(--cal-colonne); height: auto;')
+    expect(bloc).toContain('grid-template-columns: var(--cal-colonne) minmax(0, 1fr);')
+    expect(bloc).toContain('#rp9-compass { top: 4px; left: 4px; right: auto; }')
+  })
+
+  it('écrans couchés étroits : panneau resserré, barre d’outils avant la poignée, titre du brouillon sur sa ligne', () => {
+    expect(bloc).toContain('(min-width: 721px) and (max-width: 830px)')
+    expect(bloc).toContain('--cal-colonne: 144px; --cal-panneau-bas: 232px;')
+    expect(bloc).toContain('.cal-barre-outils-carte { left: 4px; right: 48px; transform: none;')
+    expect(bloc).toContain('> .cal-brouillon-titre.cal-brouillon-titre { grid-area: 1 / 1 / 2 / -1; }')
+  })
+
+  it('les Résultats en Expert gardent leur pleine largeur, poignée hors du rail', () => {
+    expect(bloc).toContain(":not([data-expert='1'][data-etape='resultats']) .cal-panneau-etape.cal-panneau-etape:not([data-replie='1']):not([data-tiroir='1']):not([hidden]) { width: var(--cal-panneau-bas)")
+    expect(bloc).toContain("[data-expert='1'][data-etape='resultats'] .cal-panneau-etape.cal-panneau-etape:not([data-replie='1']):not([hidden]) { margin-left: 28px; }")
+  })
+})

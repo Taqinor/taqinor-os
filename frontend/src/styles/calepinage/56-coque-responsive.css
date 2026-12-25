@@ -2191,3 +2191,129 @@
   .cal-coque:not([data-scene-courte='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > p:not(.sr-only):has(> a) { padding-block: 14px; }
   .cal-coque:not([data-scene-courte='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > p a::after { inset: -14px 0; }
 }
+
+/* PAYSAGE-BAS — téléphone couché : le bandeau, les alertes, le panneau de 344 px et les pièces empilées ne laissaient du plan
+   qu'une bande (0 à 48 % de la hauteur). Bandeau de 44 px, alertes sur deux lignes, rail de 52 px, panneau de 280 px ; en
+   Guidé les chiffres et la légende tiennent une colonne à gauche, une seule rangée reste en bas. Ni le portrait ni le bureau. */
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 640px) and (max-width: 1023px) {
+  .rp9-host.cal-coque.cal-coque:not([data-presentation='1']) {
+    padding: 4px; gap: 4px; --cal-haut-barre: 52px; --cal-libre-haut: calc(52px + var(--cal-alertes-h, 0px));
+    --cal-libre-gauche: 60px; --cal-colonne: 176px; --cal-panneau-bas: 272px;
+  }
+  .rp9-host.cal-coque.cal-coque:not([data-presentation='1']):not(:has(.cal-panneau-etape[data-replie='1']:not([hidden]))) { --cal-libre-droite: 280px; }
+  body[data-cal-atelier]:not(:has(.cal-panneau-etape[data-replie='1']:not([hidden]))) { --cal-toast-droite: 280px; }
+  .rp9-host.cal-coque .cal-barre-projet.cal-barre-projet { height: 44px; border-radius: 12px; gap: 8px; }
+  .rp9-host.cal-coque .cal-barre-projet .cal-segmente > button { height: 36px; }
+  .cal-coque .cal-barre-projet .cal-projet-titre { font-size: 0.875rem; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cal-coque .cal-coque-corps { gap: 4px; }
+  .cal-coque .cal-rail.cal-rail { width: 52px; padding: 2px 0; gap: 2px; }
+  .cal-coque .cal-rail .cal-rail-etape { width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 10px; }
+
+  /* Les alertes : deux lignes, « En savoir plus » garde le texte entier. Une alerte (`role=alert`) et la raison de lecture
+     seule (`.cal-alerte-entiere`) ne sont pas coupées. */
+  .rp9-host.cal-coque .cal-coque-alertes.cal-coque-alertes { padding: 0 12px; font-size: 0.75rem; line-height: 16px; align-items: center; }
+  .rp9-host.cal-coque .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > :not(.sr-only):not([role='alert']):not(.cal-alerte-entiere):not(:has(button)) { min-height: 36px; }
+  .rp9-host.cal-coque .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > p:not(.sr-only):not([role='alert']),
+  .rp9-host.cal-coque .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > :not(.sr-only):not([role='alert']):not(.cal-alerte-entiere) > p {
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; max-width: none; margin: 4px 0;
+  }
+  .rp9-host.cal-coque:not([data-presentation='1']):not([data-expert='1'][data-etape='resultats']):has(.cal-panneau-etape:not([hidden]):not([data-replie='1'])) .cal-coque-alertes.cal-coque-alertes { margin-right: calc(var(--cal-panneau-bas) + 4px); }
+  .rp9-host.cal-coque:not([data-presentation='1']):not([data-expert='1'][data-etape='resultats']) .cal-panneau-etape.cal-panneau-etape:not([data-replie='1']) { margin-top: min(0px, calc(4px - var(--cal-alertes-h, 0px))); }
+  .rp9-host.cal-coque:not([data-expert='1'][data-etape='resultats']) .cal-panneau-etape.cal-panneau-etape:not([data-replie='1']):not([data-tiroir='1']):not([hidden]) { width: var(--cal-panneau-bas); flex: none; border-radius: 14px; }
+  .rp9-host.cal-coque .cal-panneau-etape .cal-panneau-etape-tete { padding: 4px 12px; }
+  .rp9-host.cal-coque .cal-panneau-etape .cal-panneau-etape-titre { font-size: 1rem; }
+  .rp9-host.cal-coque .cal-panneau-etape .cal-panneau-etape-corps { padding: 0 12px 8px; }
+  .rp9-host.cal-coque .cal-panneau-etape .cal-panneau-etape-pied { padding: 4px 12px; }
+  .rp9-host.cal-coque .cal-panneau-etape .cal-panneau-etape-pied .cal-bouton-or-plein { height: 44px; min-height: 44px; }
+  .cal-coque .cal-panneau-etape[data-replie='1']:not([hidden]) { margin: 0 -4px 0 0; }
+  /* La poignée descend au bas du panneau : à mi-hauteur elle couvrait le zoom. */
+  .rp9-host.cal-coque:not([data-expert='1'][data-etape='resultats']) .cal-panneau-etape.cal-panneau-etape .cal-tiroir-poignee[data-bord='gauche'] { top: auto; bottom: 4px; height: 48px; }
+
+  /* Expert, Résultats (panneau pleine largeur) : sa poignée ne couvre plus les tuiles du rail. */
+  .rp9-host.cal-coque[data-expert='1'][data-etape='resultats'] .cal-panneau-etape.cal-panneau-etape:not([data-replie='1']):not([hidden]) { margin-left: 28px; }
+
+  /* Brouillon : titre et deux gestes sur UNE rangée. */
+  .cal-coque.cal-coque.cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau.cal-brouillon-bandeau { grid-template-columns: minmax(0, 1fr) auto auto; padding: 0; }
+  .cal-coque.cal-coque.cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-titre.cal-brouillon-titre { grid-area: 1 / 1; font-size: 0.625rem; line-height: 14px; }
+  .cal-coque.cal-coque.cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions > .cal-brouillon-bouton.cal-brouillon-bouton { grid-row: 1; max-width: 7.5rem; padding: 2px 8px; font-size: 0.75rem; line-height: 16px; white-space: normal; }
+
+  /* Zoom en pile étroite au bord droit du plan, puis plein écran et boussole : une colonne de 44 px et rien au milieu. */
+  .rp9-host.cal-coque.cal-coque.cal-coque[data-avance='0'] .rp9-map-wrap:not([data-plein-ecran='1']) .maplibregl-ctrl-top-right { top: calc(var(--cal-libre-haut) + 4px); right: calc(var(--cal-libre-droite, 0px) + 4px); }
+  .rp9-host.cal-coque.cal-coque.cal-coque[data-avance='0'] .rp9-map-wrap:not([data-plein-ecran='1']) .maplibregl-ctrl-top-right .maplibregl-ctrl-group:first-child { display: block; margin: 0; }
+  .rp9-host.cal-coque.cal-coque.cal-coque[data-avance='0'] .rp9-map-wrap:not([data-plein-ecran='1']) .maplibregl-ctrl-top-right .maplibregl-ctrl-group button + button { border-left: 0; border-top: 1px solid var(--cal-filet-fort); }
+  .rp9-host.cal-coque.cal-coque.cal-coque[data-avance='0'] .rp9-map-wrap:not([data-plein-ecran='1']) .rp9-chip.rp9-carte-puce.cal-carte-plein-ecran { top: calc(var(--cal-libre-haut) + 96px); right: calc(var(--cal-libre-droite, 0px) + 4px); }
+  .rp9-host.cal-coque.cal-coque.cal-coque[data-avance='0'][data-etape] #rp9-compass { top: calc(var(--cal-libre-haut) + 144px); right: calc(var(--cal-libre-droite, 0px) + 4px); }
+
+  /* La pastille d'état tient dans la colonne de gauche, jamais au milieu du plan. */
+  .rp9-host.cal-coque.cal-coque.cal-coque.cal-coque[data-expert='0'][data-etape][data-cadre='carte']:not([data-presentation='1']) #rp9-studio-scene > .cal-coque-statut.cal-coque-statut.cal-coque-statut {
+    left: 4px; right: auto; top: auto; bottom: 60px; width: var(--cal-colonne); max-width: var(--cal-colonne); max-height: 48px; overflow-y: auto;
+  }
+  .rp9-host.cal-coque.cal-coque.cal-coque.cal-coque[data-expert='0'][data-etape='panneaux'][data-cadre='carte']:not([data-presentation='1']) #rp9-studio-scene > .cal-coque-statut.cal-coque-statut.cal-coque-statut { bottom: 108px; }
+  /* Au Toit et à l'Électrique la colonne est libre : le message y tient entier. */
+  .rp9-host.cal-coque.cal-coque.cal-coque.cal-coque[data-expert='0']:is([data-etape='toit'], [data-etape='electrique'])[data-cadre='carte']:not([data-presentation='1']) #rp9-studio-scene > .cal-coque-statut.cal-coque-statut.cal-coque-statut { max-height: 112px; }
+  .rp9-host.cal-coque.cal-coque.cal-coque[data-expert='0'][data-sans-toit='1'] .cal-coque-scene #rp9-search:not(:focus-within) { right: auto; left: 4px; width: var(--cal-colonne); flex-wrap: wrap; }
+
+  /* Guidé, plan plein cadre : une colonne à gauche (chiffres, légende, annuler), une rangée en bas. */
+  .rp9-host.cal-coque.cal-coque[data-expert='0'] .cal-coque-sur-carte :is(.cal-sur-carte-resume, .cal-pan-puce).cal-pan-puce,
+  .rp9-host.cal-coque.cal-coque[data-expert='0'] .cal-coque-sur-carte .cal-sur-carte-resume {
+    top: 4px; left: 4px; right: auto; width: var(--cal-colonne); max-width: var(--cal-colonne); height: auto; min-height: 0;
+    max-height: calc(100% - 116px); overflow-y: auto; flex-direction: row; flex-wrap: wrap; align-content: flex-start;
+    align-items: flex-start; justify-content: flex-start; gap: 2px 8px; padding: 4px 8px; white-space: normal; font-size: 0.75rem; line-height: 16px;
+  }
+  .rp9-host.cal-coque.cal-coque[data-expert='0']:has(.cal-coque-statut[data-masque='0'] #rp9-status:not(:empty)) .cal-coque-sur-carte .cal-pan-puce.cal-pan-puce { max-height: calc(100% - 164px); }
+  .rp9-host.cal-coque.cal-coque[data-expert='0'] .cal-coque-sur-carte :is(.cal-sur-carte-resume, .cal-pan-puce) > * { flex: 1 1 40%; min-width: 0; }
+  .rp9-host.cal-coque.cal-coque[data-expert='0'] .cal-coque-sur-carte :is(.cal-sur-carte-resume, .cal-pan-puce) .cal-indicateur.cal-indicateur {
+    flex-direction: column; align-items: flex-start; gap: 0; padding: 0;
+  }
+  .rp9-host.cal-coque .cal-coque-sur-carte :is(.cal-sur-carte-resume, .cal-pan-puce) .cal-indicateur-valeur { font-size: 0.8125rem; line-height: 16px; white-space: normal; }
+  .rp9-host.cal-coque .cal-coque-sur-carte .cal-sur-carte-resume-filet { display: none; }
+  .cal-coque.cal-coque.cal-coque .cal-carte-soleil .cal-pan-legende.cal-pan-legende { left: 4px; bottom: 56px; width: var(--cal-colonne); min-height: 0; gap: 0; padding: 2px 8px; }
+  .rp9-host.cal-coque .cal-coque-sur-carte .cal-barre-historique.cal-barre-historique { left: 4px; bottom: 4px; }
+  .cal-coque.cal-coque.cal-coque .cal-carte-soleil .cal-pan-lecteur.cal-pan-lecteur { left: calc(var(--cal-colonne) + 8px); right: 32px; bottom: 4px; height: 48px; gap: 8px; }
+  .cal-coque .cal-coque-sur-carte .cal-barre-outils-carte { bottom: 4px; }
+  .cal-coque.cal-coque[data-etape='electrique'] .cel-barre { left: 4px; right: 48px; bottom: 4px; top: auto; transform: none; gap: 4px; }
+  .cal-coque.cal-coque[data-etape='electrique'] .cel-barre-message { max-height: 3rem; overflow-y: auto; }
+  .cal-coque.cal-coque[data-etape='electrique'] .cel-barre-outils { height: 48px; min-height: 48px; max-width: 100%; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; }
+  .cal-coque.cal-coque[data-etape='electrique'] .cel-barre-outils > * { flex: none; }
+
+  .rp9-host.cal-coque .cal-pan-lecteur .cal-pan-curseur { flex: 1 1 0; min-width: 0; width: auto; }
+
+  /* Expert : le constructeur est en flux. Le panneau revient à côté (et non dessous), les réglages défilent dans une colonne
+     à gauche du plan, qui tient toute la hauteur. */
+  .cal-coque.cal-coque:not([data-etape='resultats'])[data-expert='1'] .cal-coque-corps { flex-wrap: nowrap; overflow: hidden; }
+  .cal-coque.cal-coque:not([data-etape='resultats'])[data-expert='1'] .cal-coque-centre { flex: 1 1 0; min-height: 0; }
+  .cal-coque.cal-coque:not([data-etape='resultats'])[data-expert='1'] .cal-coque-scene:not([hidden]) {
+    flex: 1 1 0; display: grid; grid-template-columns: var(--cal-colonne) minmax(0, 1fr); grid-template-rows: repeat(5, min-content) minmax(0, 1fr);
+    column-gap: 4px; min-height: 0; overflow: hidden auto;
+  }
+  .cal-coque.cal-coque:not([data-etape='resultats'])[data-expert='1'] .cal-coque-scene > * { grid-column: 1; min-width: 0; max-width: 100%; }
+  .cal-coque.cal-coque:not([data-etape='resultats'])[data-expert='1'] .cal-coque-scene > #rp9-search { display: flex; flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 6px; padding: 6px; }
+  .cal-coque.cal-coque:not([data-etape='resultats'])[data-expert='1'] .cal-coque-scene > .rp9-map-wrap:not([data-plein-ecran='1']) {
+    grid-column: 2; grid-row: 1 / -1; position: sticky; top: 0; min-height: 0; height: calc(100dvh - var(--cal-libre-haut) - 4px);
+  }
+  .cal-coque.cal-coque:not([data-etape='resultats'])[data-expert='1'] .cal-coque-scene .rp9-map-wrap:not([data-plein-ecran='1']) #rp9-map { min-height: 0; height: 100%; }
+  /* Expert : boussole et plein écran sur UNE rangée en haut à gauche ; empilés, ils couvraient le toit sur le côté. */
+  .cal-coque.cal-coque.cal-coque.cal-coque:not([data-avance='0']) .rp9-map-wrap:not([data-plein-ecran='1']) #rp9-compass { top: 4px; left: 4px; right: auto; }
+  .rp9-host.cal-coque.cal-coque.cal-coque:not([data-avance='0']) .rp9-map-wrap:not([data-plein-ecran='1']) .rp9-chip.rp9-carte-puce.cal-carte-plein-ecran { top: 6px; left: 56px; right: auto; }
+}
+
+/* PAYSAGE-BAS, 812 × 375 : un panneau un peu plus étroit, le plan garde 240 px à côté du zoom en Expert. */
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 721px) and (max-width: 830px) {
+  .rp9-host.cal-coque.cal-coque.cal-coque:not([data-presentation='1']) { --cal-panneau-bas: 256px; }
+  .rp9-host.cal-coque.cal-coque.cal-coque:not([data-presentation='1']):not(:has(.cal-panneau-etape[data-replie='1']:not([hidden]))) { --cal-libre-droite: 264px; }
+}
+
+/* PAYSAGE-BAS, petits écrans couchés (667 × 375) : colonne et panneau plus étroits. */
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 640px) and (max-width: 720px) {
+  .rp9-host.cal-coque.cal-coque.cal-coque:not([data-presentation='1']) { --cal-colonne: 144px; --cal-panneau-bas: 232px; }
+  .rp9-host.cal-coque.cal-coque.cal-coque:not([data-presentation='1']):not(:has(.cal-panneau-etape[data-replie='1']:not([hidden]))) { --cal-libre-droite: 240px; }
+  /* La place manque pour une rangée : la barre d'outils défile avant la poignée, la journée passe sur deux rangées, le titre
+     du brouillon prend la sienne au-dessus de ses deux gestes. */
+  .rp9-host.cal-coque.cal-coque .cal-coque-sur-carte .cal-barre-outils-carte { left: 4px; right: 48px; transform: none; justify-content: flex-start; overflow-x: auto; }
+  .cal-coque.cal-coque .cal-coque-sur-carte .cal-barre-outils-carte > * { flex: none; }
+  .rp9-host.cal-coque.cal-coque.cal-coque .cal-carte-soleil .cal-pan-lecteur.cal-pan-lecteur { flex-wrap: wrap; height: auto; row-gap: 0; }
+  .rp9-host.cal-coque.cal-coque .cal-pan-lecteur .cal-pan-curseur { order: -1; flex-basis: 100%; }
+  .cal-coque.cal-coque.cal-coque.cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau.cal-brouillon-bandeau { grid-template-columns: auto auto minmax(0, 1fr); }
+  .cal-coque.cal-coque.cal-coque.cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-titre.cal-brouillon-titre { grid-area: 1 / 1 / 2 / -1; }
+  .cal-coque.cal-coque.cal-coque.cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions > .cal-brouillon-bouton.cal-brouillon-bouton { grid-row: 2; }
+}
