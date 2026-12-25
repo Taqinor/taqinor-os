@@ -102,6 +102,16 @@ export function adjacentStatuses(from) {
   return INSTALLATION_STATUSES.filter((s) => canMoveStatus(from, s) || s === from)
 }
 
+// Contrat `chantier_changer_statut` — les étapes qu'un sélecteur propose. L'équipe : courant ±1.
+// Le Directeur : toutes, en avant comme en arrière (le serveur marque son refus « passe-outre » et
+// lui demande de confirmer), sauf les deux cas que le serveur refuse à tous : chantier annulé, et
+// Clôturé (il se rouvre d'un pas, avec un motif). Règle unique du champ, du kanban et du dépôt.
+export function etapesOffertes({ statut, annule = false } = {}, directeur = false) {
+  const ici = canonicalStatus(statut)
+  if (!directeur || annule || canonicalRank(statut) < 0 || ici === 'cloture') return adjacentStatuses(statut)
+  return INSTALLATION_STATUSES.filter((s) => s === statut || s !== ici)
+}
+
 // Rejeu 2 N4/R5 — la liste lit la MÊME source que l'entête de la fiche (« Date et équipe ») et le kanban :
 // `equipe_nom` et `date_pose` servis EN LOT par carte_chantier. Repli sur le champ du chantier seulement quand
 // la clé n'est pas servie ; une clé servie nulle reste nulle (équipe à choisir), jamais le créateur du chantier.

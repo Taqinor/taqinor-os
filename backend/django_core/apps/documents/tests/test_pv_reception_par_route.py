@@ -68,17 +68,22 @@ class PvReceptionParRouteTests(TestCase):
             statut='signe')
         url = ACTE.format(acte.pk) + 'emettre/'
         self._refus_d_etape(lambda c, **e: c.post(url, **e), acte)
-        # Tour 5, F-9 — l'émission anticipée se motive : sans motif, 409 qui
-        # le demande, rien d'émis ; avec, elle passe et le motif est inscrit.
-        r = self.dir.post(url, **PASSE_OUTRE)
-        self.assertEqual((r.status_code, r.data['motif_requis'], r.data['passe_outre']),
-                         (409, 'motif_passe_outre', 'directeur'), r.data)
-        self.assertEqual(self.v.acte(T.RECEPTION).statut, T.BROUILLON)
-        self.assertFalse(lignes_passe_outre().exists())
+        # Décision du 25/12/2026 — motif facultatif : l'en-tête seul émet, et
+        # la ligne du journal ne porte aucun motif.
+        self._passe_par_le_directeur(lambda c, **e: c.post(url, **e))
+        self.assertEqual(self.v.acte(T.RECEPTION).statut, T.EMIS)
+        self.assertFalse(lignes_passe_outre().filter(
+            detail__contains='motif :').exists())
+
+    def test_acht1428_emettre_le_pv_avant_installe_motif_au_journal(self):
+        acte = self.v.acte(T.RECEPTION)
+        Installation.objects.filter(pk=self.v.chantier.pk).update(
+            statut='signe')
+        url = ACTE.format(acte.pk) + 'emettre/'
         self._passe_par_le_directeur(lambda c, **e: c.post(
             url, {'motif_passe_outre': 'Client absent en janvier'}, format='json', **e))
         self.assertTrue(lignes_passe_outre().filter(
-            detail__contains='Client absent en janvier').exists())
+            detail__contains='— motif : Client absent en janvier').exists())
 
     def _emettables(self, client):
         r = client.get(DOSSIER.format(self.v.chantier.pk))
@@ -88,7 +93,7 @@ class PvReceptionParRouteTests(TestCase):
     def test_f9_la_reception_n_est_proposee_qu_a_partir_d_installe(self):
         """Tour 5, F-9 — ROUGE sans la correction : « Émettre » était servi
         sur la réception d'un chantier « En cours », puis refusé. La livraison
-        reste émettable ; le Directeur garde le geste (passe-outre motivé)."""
+        reste émettable ; le Directeur garde le geste (passe-outre)."""
         for statut, proposee in (('signe', False), ('en_cours', False),
                                  ('installe', True), ('receptionne', True)):
             Installation.objects.filter(pk=self.v.chantier.pk).update(statut=statut)

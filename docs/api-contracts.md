@@ -179,7 +179,7 @@
 - frontend/src/api/documentsApi.js :: enregistrerModeleActe -> /api/django/documents/actes/<>/modele
     detail:inconnu
 - frontend/src/api/documentsApi.js :: whatsappActe -> /api/django/documents/actes/<>/whatsapp
-    code:inconnu, detail:inconnu, message:inconnu, phone:inconnu, signable:inconnu, url:inconnu, wa_url:inconnu
+    client_oppose:inconnu, code:inconnu, detail:inconnu, duree_jours:inconnu, message:inconnu, phone:inconnu, signable:inconnu, url:inconnu, wa_url:inconnu
 - frontend/src/api/gedApi.js :: comparerVersions -> /api/django/ged/documents/<>/comparer
     detail:texte, diff_texte:liste, message:texte, metadonnees:inconnu, texte_disponible:booleen
 - frontend/src/api/gedApi.js :: deposerLotScansSepare -> /api/django/ged/documents/deposer-lot-scans-separe

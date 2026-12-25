@@ -48,12 +48,17 @@ CLE = 'passe_outre'
 CLE_EFFET = 'passe_outre_effet'
 #: Début de la ligne écrite au journal d'activité.
 PREFIXE_JOURNAL = 'Passe-outre du directeur'
+#: Champ du corps où l'écran peut écrire le motif du passe-outre. Le motif est
+#: TRACÉ quand il est écrit, JAMAIS exigé ici (décision de l'orchestrateur du
+#: 24/12/2026 : aucune décision du fondateur ne l'impose à ces gels).
+CHAMP_MOTIF = 'motif_passe_outre'
 
 
 def est_directeur(user):
     """Le compte porte-t-il l'autorité « Directeur » ?
 
-    Même règle que ``installations.services.est_directeur`` (AUD326) :
+    UNIQUE source de la règle (APOD10 : ``installations.services``, la
+    configuration des étapes et le dossier contractuel la lisent ici) :
     superuser toujours ; rôle fin → il porte ``journal_activite_voir``, le
     droit réservé au Directeur ; compte hérité sans rôle fin → palier
     administrateur (le propriétaire)."""
@@ -96,6 +101,18 @@ def accorde(request=None, user=None):
     return demande(requete) and est_directeur(_utilisateur(requete, user))
 
 
+def motif_ecrit(request=None):
+    """Le motif que le Directeur a écrit dans le dialogue (corps de la
+    requête, ``motif_passe_outre``), nettoyé ; vide s'il n'y en a pas."""
+    requete = _requete(request)
+    requete = getattr(requete, 'requete_drf', requete)
+    corps = getattr(requete, 'data', None)
+    if not hasattr(corps, 'get'):
+        return ''
+    valeur = corps.get(CHAMP_MOTIF)
+    return valeur.strip() if isinstance(valeur, str) else ''
+
+
 def marquer(corps, request=None, user=None, effet=None):
     """Le corps d'un refus de gel, marqué ``passe_outre: "directeur"`` quand
     celui qui le reçoit est Directeur — c'est ce que l'écran lit pour lui
@@ -135,14 +152,19 @@ def tracer(objet, geste, *, request=None, user=None,
 
 
 def franchir(corps, *, request=None, user=None, objet=None, geste='',
-             action='update', changes=None, code=None, effet=None):
+             action='update', changes=None, code=None, effet=None,
+             motif=None):
     """À appeler là où un GEL PAR STATUT refuse.
 
     Passe-outre accordé → écrit la ligne de journal et rend ``True`` : la
     garde laisse passer. Sinon lève le 409 ``ConflitEtat`` de ``corps``,
-    marqué pour un Directeur (avec ``effet``, la conséquence annoncée)."""
+    marqué pour un Directeur (avec ``effet``, la conséquence annoncée).
+    ``motif`` : le motif du Directeur ; à défaut, celui qu'il a écrit dans le
+    dialogue (``motif_ecrit``, corps de la requête). Inscrit par ``tracer``
+    dans la même forme que partout (« … — motif : … ») quand il existe ;
+    jamais exigé : sans motif, le passe-outre passe et la ligne n'en porte pas."""
     if not accorde(request, user):
         raise refus(corps, request, user, code, effet)
-    tracer(objet, geste, request=request, user=user,
-           action=action, changes=changes)
+    tracer(objet, geste, request=request, user=user, action=action,
+           changes=changes, motif=motif or motif_ecrit(request) or None)
     return True

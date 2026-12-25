@@ -100,7 +100,7 @@ describe('PlanificationPage — Planning de la semaine : report', () => {
     api.getInterventions.mockResolvedValue({ data: [{ id: 501, type_intervention: 'pose', statut: 'a_preparer', date_prevue: '2099-01-05', technicien: 41, technicien_nom: 'Anas Idrissi' }] })
     renderPage('responsable', droits)
     await ouvrirRemede()
-    await waitFor(() => expect(screen.getByRole('option', { name: 'Garder le technicien actuel : Anas Idrissi' })).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('option', { name: 'Garder Anas Idrissi (technicien actuel)' })).toBeInTheDocument())
   })
 
   it('tour 3 (G3) · la pose est rangée sur l’équipe annoncée, et « Remettre » rend l’ancienne', async () => {
@@ -202,6 +202,20 @@ describe('PlanificationPage — Planning de la semaine : report', () => {
     expect(dit).not.toHaveBeenCalled()
     expect(api.planifierPose).toHaveBeenCalledWith(chantier, { date_pose_prevue: '2026-12-26', date_pose_fin_prevue: '2026-12-28' })
     expect(api.updateIntervention.mock.calls).toEqual([[304, { date_prevue: '2026-12-28' }, { suppressErrorToast: true }]])
+  })
+
+  it('F-10 · « Garder » nomme le technicien qui tient déjà la pose ; deux techniciens : aucun nom avancé', async () => {
+    deuxJours()
+    const { unmount } = renderPage('responsable', droits)
+    await userEvent.click(await screen.findByRole('button', { name: 'Changer la date : Villa Bennani' }))
+    expect(await screen.findByRole('option', { name: 'Garder Youssef (technicien actuel)' })).toBeInTheDocument()
+    unmount()
+    const [jeudi, mercredi] = (await api.getInterventions()).data
+    api.getInterventions.mockResolvedValue({ data: [{ ...jeudi, technicien: PROPOSE, technicien_nom: 'Karim' }, mercredi] })
+    renderPage('responsable', droits)
+    await userEvent.click(await screen.findByRole('button', { name: 'Changer la date : Villa Bennani' }))
+    await screen.findByLabelText('Premier jour de la pose')
+    expect(screen.getByRole('option', { name: 'Garder le technicien actuel' })).toBeInTheDocument()
   })
 
   it('tour 4 (M5) · un jour refusé en route : ce qui a bougé et ce qui n’a pas suivi sont dits', async () => {

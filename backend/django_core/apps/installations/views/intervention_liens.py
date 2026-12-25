@@ -100,9 +100,6 @@ class CreationAtomiqueMixin:
 
 EFFET_SUPPRESSION = ("L'intervention et son compte-rendu seront supprimés "
                      "définitivement ; ce passe-outre sera inscrit au journal.")
-RAISON_MOTIF_SUPPRESSION = (
-    "Suppression refusée : écrivez le motif de ce passe-outre. Il sera "
-    "inscrit à l'historique du chantier avec votre nom.")
 
 
 MESSAGE_SUPPRESSION_AU_DIRECTEUR = (
@@ -113,12 +110,10 @@ MESSAGE_SUPPRESSION_AU_DIRECTEUR = (
 def garder_suppression(interv, message, request):
     """Critique tour 4 — une intervention signée ou validée ne se supprime
     pas (409, phrase de l'équipe inchangée) ; le Directeur passe outre avec
-    l'en-tête ET un motif (``motif_passe_outre``, corps), inscrits au journal
-    du chantier. Sans ``message`` : rien."""
+    l'en-tête, inscrit au journal du chantier avec son motif s'il en écrit un
+    (``motif_passe_outre``, corps, facultatif). Sans ``message`` : rien."""
     from core import passe_outre
-    from core.conflit_etat import ConflitEtat
-
-    from ..regles_etape import CHAMP_MOTIF_SAUT, CLE_MOTIF_REQUIS, motif_du_saut
+    from ..regles_etape import motif_du_saut
     # Règle du 03/12, au SERVEUR (l'écran seul la tenait) : supprimer une
     # intervention est le geste du Directeur ; tout autre profil lit 403.
     if not passe_outre.est_directeur(request.user):
@@ -127,11 +122,7 @@ def garder_suppression(interv, message, request):
         return
     if not passe_outre.accorde(request):
         raise passe_outre.refus({'detail': message}, request, effet=EFFET_SUPPRESSION)
-    motif = motif_du_saut(request)
-    if not motif:
-        raise ConflitEtat(dict(passe_outre.marquer(
-            {'detail': RAISON_MOTIF_SUPPRESSION}, request, effet=EFFET_SUPPRESSION),
-            **{CLE_MOTIF_REQUIS: CHAMP_MOTIF_SAUT}))
+    motif = motif_du_saut(request)   # facultatif (25/12) : tracé s'il est écrit
     passe_outre.tracer(
         interv.installation or interv,
         f"Suppression d'une intervention signée ou validée "

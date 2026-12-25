@@ -30,8 +30,7 @@ import { noterRequete } from '../lib/tamponDiagnostic'
 import { noterEcritureAcceptee } from '../features/offlinesync/lectureRapide'
 // Passe-outre du directeur (03/12/2026) — module pur, branché par ConfirmProvider.
 import {
-  avecPasseOutre, demanderPasseOutre, effetDuPasseOutre, estRefusFranchissable, motifDemande, rejeuAvecMotif,
-  messageDuRefus,
+  avecPasseOutre, demanderPasseOutre, effetDuPasseOutre, estRefusFranchissable, messageDuRefus, rejeuSansMotif,
 } from '../lib/passeOutre'
 
 const ORIGIN = originFrom(import.meta.env.VITE_API_URL)
@@ -183,15 +182,10 @@ api.interceptors.response.use(
       if (motif) return api(avecPasseOutre(originalRequest, motif))
       return Promise.reject(error)
     }
-    // P42-05 — le serveur demande le motif (`motif_requis`) : il vient d'être écrit
-    // dans le dialogue, il part dans le champ qu'il nomme, sans seconde question.
-    // Requête partie avec l'en-tête sans dialogue : il s'ouvre, avec la phrase du serveur.
-    if (motifDemande(error)) {
-      const motif = originalRequest._motifPasseOutre
-        || await demanderPasseOutre(messageDuRefus(error), effetDuPasseOutre(error))
-      const motive = motif && rejeuAvecMotif({ ...error, config: avecPasseOutre(originalRequest, motif) })
-      return motive ? api(motive) : Promise.reject(error)
-    }
+    // Décision du 25/12/2026 — le motif écrit part toujours ; une route qui refuse la clé
+    // (400 qui la nomme) est rejouée une fois sans lui : son passe-outre ne se ferme pas.
+    const sansMotif = rejeuSansMotif(error)
+    if (sansMotif) return api(sansMotif)
 
     // YJPB1 — JOURNAL DES PROBLÈMES VÉCUS. Jusqu'ici, une requête sans
     // réponse (le délai de 20 s ci-dessus, réseau coupé) ou une 5xx ne

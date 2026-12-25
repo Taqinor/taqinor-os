@@ -410,7 +410,11 @@ export default function ReceptionChantier() {
     setRefus((e) => ({ ...e, acte: null }))
     try {
       const { data } = await documentsApi.whatsappActe(acte.id, 'fr')
-      setWa({ reference: acte.reference, message: data?.message ?? '', url: data?.url ?? '', wa_url: data?.wa_url ?? '', signable: !!data?.signable })
+      setWa({ reference: acte.reference, message: data?.message ?? '', url: data?.url ?? '', wa_url: data?.wa_url ?? '', signable: !!data?.signable,
+        // D-ACTR-12 (ACTR47) — le serveur dit si le client a demandé à ne plus être contacté.
+        client_oppose: data?.client_oppose === true,
+        // ACTR46 — numéro destinataire et durée du lien : ceux que le SERVEUR sert, sinon tus.
+        phone: data?.phone ?? '', duree_jours: data?.duree_jours })
     } catch (err) { noterRefus('acte', err) } finally { setOccupe(false) }
   }
   // fin-ecrans T2-1 — une fois signée, la réception le DIT (date, signataire
@@ -631,8 +635,9 @@ export default function ReceptionChantier() {
                     aria-label={`Retirer la réserve : ${r.description}`}
                     onClick={() => { setMotif(''); setMotifRefuse(false); setARetirer(r) }}>Retirer</button>
                 )}
-                {/* RC7-3 — mêmes droits que la création (`peut_remplir` servi). */}
-                {!r.retrait && r.statut === 'ouverte' && inst.peut_remplir === true && (
+                {/* RC7-3 — mêmes droits que la création (`peut_remplir` servi). Levée ou retirée : au Directeur seul,
+                    par le dialogue « Passer outre » que le refus du serveur ouvre (E7). */}
+                {((!r.retrait && r.statut === 'ouverte') || estDirecteur) && inst.peut_remplir === true && (
                   <button type="button" className="ch-reception__bouton" disabled={occupe}
                     aria-label={`Modifier la réserve : ${r.description}`} onClick={() => setAModifier(r)}>Modifier</button>
                 )}
@@ -848,7 +853,13 @@ export default function ReceptionChantier() {
           }} />
       ) : null}
       <ApercuWhatsAppDialog apercu={wa} titre={<>{wa?.signable ? 'Faire signer' : 'Envoyer'} par WhatsApp — {wa?.reference}</>}
-        description="Rien n’est encore envoyé : vérifiez le texte, puis ouvrez WhatsApp. Le lien ouvre le procès-verbal sans compte, pendant 30 jours."
+        description={wa && (
+          <>
+            {`Rien n’est encore envoyé : vérifiez le texte, puis ouvrez WhatsApp.${wa.phone ? ` À : ${wa.phone}.` : ''} Le lien ouvre le procès-verbal sans compte${Number.isFinite(wa.duree_jours) ? `, pendant ${wa.duree_jours} jour${wa.duree_jours > 1 ? 's' : ''}` : ''}.`}
+            {/* D-ACTR-12 (ACTR47) — averti, jamais bloqué : l'envoi reste un geste de l'agent, jamais automatique. */}
+            {wa.client_oppose ? <span role="alert" className="contrats-acte__erreur mt-2 block">Ce client a demandé à ne plus être contacté : n’envoyez que ce document contractuel.</span> : null}
+          </>
+        )}
         onFermer={() => setWa(null)}
         onOuvrir={() => { if (wa?.wa_url) window.open(wa.wa_url, '_blank', 'noopener'); setWa(null) }} />
       {aSigner && acte && (

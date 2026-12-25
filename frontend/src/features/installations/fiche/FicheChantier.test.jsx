@@ -843,7 +843,7 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Mettre à jour' }))
     expect(await screen.findAllByText(/^Horaires d'accès : 230 signes, 200 au plus\./)).toHaveLength(1)
     expect(api.updateInstallation).not.toHaveBeenCalled()
-    expect(screen.getByText("Joignez les pièces du dossier dans l'onglet « Photos & fichiers ».")).toBeInTheDocument()
+    expect(screen.getByText('Joignez les pièces du dossier dans l’onglet « Photos ».')).toBeInTheDocument()
   })
 
   it('Admin Ventes (P46-05, P45-07) : aucun lien vers un planning où il ne place rien ; l’onglet Photos dit à qui les demander', async () => {

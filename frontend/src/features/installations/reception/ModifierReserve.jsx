@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import Confirmation from '../../../pages/installations/contrats/Confirmation'
 
-/* RC7-3 — corriger une réserve ouverte : son texte, sa gravité, son responsable et sa date
+/* RC7-3 — corriger une réserve (close : le Directeur seul) : son texte, sa gravité, son responsable et sa date
    (seuls ceux qui changent partent). La trace « ancien → nouveau » est écrite par le serveur. Sans changement, rien ne part. */
 export default function ModifierReserve({ reserve, onFermer, onEnregistrer }) {
   const [description, setDescription] = useState(reserve.description ?? '')

@@ -6,6 +6,7 @@ import { resolve } from 'node:path'
 import process from 'node:process'
 import { renderInstallationDetail } from '../../test/installationDetailHarness'
 import { polyfillResizeObserver } from '../../test/selectNatif'
+import { ETAPES_SANS_GEL } from './SupprimerChantierDirecteur'
 
 /* ACHT57 — « Mettre à jour » n'envoie que le DIFF des champs modifiés, le
    formulaire se resynchronise après chaque rafraîchissement, et les champs
@@ -16,14 +17,16 @@ import { polyfillResizeObserver } from '../../test/selectNatif'
 beforeAll(polyfillResizeObserver)
 
 // ACHT67 — contrat partagé importé (PACT13), jamais un mock de forme écrit à la main.
-const CONTRAT_DIVERGENCE = JSON.parse(readFileSync(
-  resolve(process.cwd(), '..', 'backend', 'django_core', 'apps', 'installations',
-    'contract_samples', 'installation_divergence_devis.json'),
+const lireContrat = (nom) => JSON.parse(readFileSync(
+  resolve(process.cwd(), '..', 'backend', 'django_core', 'apps', 'installations', 'contract_samples', nom),
   'utf-8',
 ))
+const CONTRAT_DIVERGENCE = lireContrat('installation_divergence_devis.json')
+// APOD13 — étapes où la suppression est permise sans passe-outre (liste du serveur).
+const CONTRAT_SUPPRESSION = lireContrat('chantier_suppression_etapes.json')
 
 const db = {}
-const fakeServer = vi.hoisted(() => ({ advance: null }))
+const fakeServer = vi.hoisted(() => ({ advance: null, patches: [], suppressions: [] }))
 
 vi.mock('./ChantierGateTimeline', () => ({
   default: ({ installationId, onAdvanced }) => (
@@ -41,8 +44,12 @@ vi.mock('../../api/installationsApi', async () => ({
   default: {
     ...(await import('../../test/selectNatif')).installationsLecturesVides,
     getInstallation: (id) => Promise.resolve({ data: { ...db[id] } }),
+    deleteInstallation: (id) => { fakeServer.suppressions.push(id); return Promise.resolve({}) },
     updateInstallation: (id, body) => {
       const row = db[id]
+      fakeServer.patches.push(body)
+      if (fakeServer.refusClient && 'client' in body) return Promise.reject({ response: fakeServer.refusClient })
+      if ('client' in body) row.client_nom = { 12: 'Client A', 13: 'Client B' }[body.client]
       if (row.cloture_verrouillee && 'puissance_installee_kwc' in body) {
         return Promise.reject({ response: { data: { puissance_installee_kwc: ['Champ gelé.'] } } })
       }
@@ -52,23 +59,42 @@ vi.mock('../../api/installationsApi', async () => ({
   },
 }))
 vi.mock('../../api/savApi', async () => (await import('../../test/selectNatif')).savApiMock)
-vi.mock('../../api/crmApi', async () => (await import('../../test/selectNatif')).crmApiMock)
+// APOD11 — les clients servis au sélecteur du Directeur (forme paginée DRF).
+vi.mock('../../api/crmApi', async () => ({
+  default: {
+    ...(await import('../../test/selectNatif')).crmApiMock.default,
+    getClients: () => Promise.resolve({ data: { count: 2, results: [{ id: 12, nom: 'Client A' }, { id: 13, nom: 'Client B' }] } }),
+  },
+}))
+// Radix Select ne s'ouvre pas sous jsdom : seul le sélecteur de client devient natif.
+vi.mock('../ventes/ElementsListeVentes', async (orig) => ({
+  ...(await orig()),
+  SelectClient: ({ clients, value, onValueChange, id }) => (
+    <select id={id} value={value} onChange={(e) => onValueChange(e.target.value)}>
+      {clients.map((c) => <option key={c.id} value={String(c.id)}>{c.nom}</option>)}
+    </select>
+  ),
+}))
 vi.mock('../../api/ventesApi', async () => (await import('../../test/selectNatif')).ventesApiMock)
 
 const renderDetail = (row) => renderInstallationDetail({ ...row })
-// Passe-outre du directeur (03/12/2026) — `useEstDirecteur` : rôle fin portant
-// `journal_activite_voir` ; l'Administrateur à rôle fin ne l'est pas.
+// Passe-outre du directeur (03/12/2026) — le Directeur porte le droit dédié
+// `passe_outre_directeur` (APOD17), que `useEstDirecteur` lira (APOD2), et « Voir le
+// journal », lu d'ici là ; l'Administrateur à rôle fin ne porte ni l'un ni l'autre.
 const CODES_CHANTIER = ['installation_gerer', 'intervention_gerer', 'equipement_gerer']
 const AUTH_EQUIPE = { role: 'admin', role_nom: 'Administrateur', permissions: CODES_CHANTIER }
-const AUTH_DIRECTEUR = { role: 'admin', role_nom: 'Directeur', permissions: [...CODES_CHANTIER, 'journal_activite_voir'] }
+const AUTH_DIRECTEUR = { role: 'admin', role_nom: 'Directeur', permissions: [...CODES_CHANTIER, 'passe_outre_directeur', 'journal_activite_voir'] }
 
 beforeEach(() => {
   db[1] = { id: 1, reference: 'CH-1', statut: 'materiel_commande', annule: false, notes: '' }
   db[2] = { id: 2, reference: 'CH-2', statut: 'en_cours', annule: false, notes: '' }
   db[3] = {
     id: 3, reference: 'CH-3', statut: 'installe', annule: false, notes: '',
-    puissance_installee_kwc: 6.5, cloture_verrouillee: true,
+    puissance_installee_kwc: 6.5, cloture_verrouillee: true, client: 12, client_nom: 'Client A',
   }
+  fakeServer.patches = []
+  fakeServer.refusClient = null
+  fakeServer.suppressions = []
   db[4] = { id: 4, reference: 'CH-4', statut: 'installe', annule: false, notes: '' }
   // ACHT67 : bom gelée (10 panneaux) ; divergence servie par le détail.
   db[5] = {
@@ -132,6 +158,54 @@ describe('InstallationDetail — ACHT57 diff + resynchronisation', () => {
     expect(supprimer.className).not.toMatch(/\bbg-destructive\b/)
   })
 
+  // APOD11 — le client d'un chantier clôturé : sélecteur pour le seul Directeur.
+  it('chantier clôturé, Directeur : client changé envoyé par `updateInstallation` avec `{client}` seul', async () => {
+    const user = userEvent.setup()
+    renderInstallationDetail({ ...db[3] }, AUTH_DIRECTEUR)
+    const selecteur = await screen.findByRole('combobox', { name: 'Client' })
+    expect(selecteur).toHaveValue('12')
+    expect(screen.queryByRole('button', { name: 'Enregistrer le client' })).toBeNull()
+    await user.selectOptions(selecteur, await screen.findByRole('option', { name: 'Client B' }))
+    await user.click(screen.getByRole('button', { name: 'Enregistrer le client' }))
+    await waitFor(() => expect(fakeServer.patches).toEqual([{ client: 13 }]))
+    // Fiche relue sur B : le sélecteur suit le serveur, plus rien à enregistrer.
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Enregistrer le client' })).toBeNull())
+    expect(screen.getByRole('combobox', { name: 'Client' })).toHaveValue('13')
+    expect(db[3].client_nom).toBe('Client B')
+  })
+
+  it.each([
+    [409, { detail: 'Ce client a une facture en cours sur ce chantier : changement refusé.' }],
+    [403, { detail: "Vous n'avez pas le droit de changer le client d'un chantier clôturé.", code: 'droit_manquant' }],
+  ])('chantier clôturé, Directeur : refus %i du serveur dit en français, choix gardé', async (status, data) => {
+    const user = userEvent.setup()
+    fakeServer.refusClient = { status, data }
+    renderInstallationDetail({ ...db[3] }, AUTH_DIRECTEUR)
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Client' }), await screen.findByRole('option', { name: 'Client B' }))
+    await user.click(screen.getByRole('button', { name: 'Enregistrer le client' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(data.detail)
+    expect(screen.getByRole('combobox', { name: 'Client' })).toHaveValue('13')
+    expect(screen.getByRole('button', { name: 'Enregistrer le client' })).toBeEnabled()
+    expect(db[3].client).toBe(12)
+    // « Annuler » du passe-outre (409 marqué) : le refus précédent s'efface, rien n'est dit.
+    fakeServer.refusClient = { status: 409, data: { ...data, passe_outre: 'directeur' } }
+    await user.click(screen.getByRole('button', { name: 'Enregistrer le client' }))
+    await waitFor(() => expect(fakeServer.patches).toHaveLength(2))
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+    expect(screen.getByRole('combobox', { name: 'Client' })).toHaveValue('13')
+  })
+
+  it.each([
+    ['équipe, chantier clôturé', 3, AUTH_EQUIPE, 'Client A'],
+    ['Directeur, chantier non clôturé', 5, AUTH_DIRECTEUR, '—'],
+  ])('%s : client en lecture, aucun sélecteur', async (_cas, id, auth, nom) => {
+    renderInstallationDetail({ ...db[id] }, auth)
+    const champ = await screen.findByLabelText('Client')
+    expect(champ).toHaveAttribute('readonly')
+    expect(champ).toHaveValue(nom)
+    expect(screen.queryByRole('combobox', { name: 'Client' })).toBeNull()
+  })
+
   // ACHT102 — le formulaire « mise en service » suit le serveur comme `fields`.
   it('le formulaire mes suit le serveur après refresh et garde la saisie en cours', async () => {
     const user = userEvent.setup()
@@ -142,6 +216,31 @@ describe('InstallationDetail — ACHT57 diff + resynchronisation', () => {
     await waitFor(() => expect(screen.getByLabelText('Date de mise en service')).toHaveValue('2026-10-10'))
     expect(screen.getByLabelText('Tension')).toHaveValue(400)
     expect(screen.getByLabelText('Production test')).toHaveValue(12)
+  })
+})
+
+describe('InstallationDetail — APOD13 étapes supprimables : écran = contrat', () => {
+  it('liste écran = contrat', () => {
+    expect(CONTRAT_SUPPRESSION.etapes_sans_gel.length).toBeGreaterThan(0)
+    expect([...ETAPES_SANS_GEL].sort()).toEqual([...CONTRAT_SUPPRESSION.etapes_sans_gel].sort())
+  })
+
+  it.each(CONTRAT_SUPPRESSION.etapes_sans_gel)('étape « %s » du contrat : confirmation locale avant toute requête', async (statut) => {
+    const user = userEvent.setup()
+    renderInstallationDetail({ ...db[1], statut }, AUTH_DIRECTEUR)
+    await user.click(await screen.findByRole('button', { name: 'Supprimer le chantier' }))
+    expect(await screen.findByText('Supprimer définitivement le chantier CH-1 ?')).toBeInTheDocument()
+    expect(fakeServer.suppressions).toEqual([])
+    await user.click(screen.getByRole('button', { name: 'Supprimer' }))
+    await waitFor(() => expect(fakeServer.suppressions).toEqual([1]))
+  })
+
+  it('étape hors contrat (« en_cours ») : la requête part sans question, le serveur demande', async () => {
+    const user = userEvent.setup()
+    renderInstallationDetail({ ...db[2] }, AUTH_DIRECTEUR)
+    await user.click(await screen.findByRole('button', { name: 'Supprimer le chantier' }))
+    await waitFor(() => expect(fakeServer.suppressions).toEqual([2]))
+    expect(screen.queryByText(/Supprimer définitivement le chantier/)).toBeNull()
   })
 })
 

@@ -1127,6 +1127,9 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer }) {
   const origine = rangees.length > 0 && rangees.every((x) => avantDe.has(x.id))
   const ouvertes = origine ? [...rangees].sort((a, b) => (avantDe.get(a.id) < avantDe.get(b.id) ? -1 : 1)) : rangees
   const plusieurs = ouvertes.length > 1
+  // F-10 — « garder » nomme qui tient déjà ces jours : lu sur les interventions, jamais sur la personne PROPOSÉE.
+  const nomsActuels = [...new Set(ouvertes.map((x) => x.technicien_nom?.trim() || null))]
+  const actuel = nomsActuels.length === 1 ? nomsActuels[0] : null
   // PLA5-J1 — UNE source pour les jours d'une pose : ses interventions, lues ici. `jour_total` servi
   // est la durée PRÉVUE (« jour 3 sur 4 »), pas un compte de jours posés : il ne bloque plus rien.
   // Une pose commencée se reporte : les jours faits restent, les jours ouverts bougent.
@@ -1155,9 +1158,9 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer }) {
   // DEMANDÉ, jamais « garder le technicien actuel » en silence.
   const enLecture = Boolean(propose) && peutLister && comptes === null
   const aChoisir = Boolean(propose) && peutLister && comptes !== null && !compte
-  // F-10 — « garder » dit QUI : le technicien de la première journée qui bouge, à défaut celui de la carte, à défaut son équipe.
-  const actuel = ouvertes[0]?.technicien_nom || comptes?.find((u) => u.id === (ouvertes[0]?.technicien ?? cible.ligne?.technicien_id))
-  const nomGarde = (typeof actuel === 'string' ? actuel : actuel && nomDistinct(actuel, comptes)) || equipes.find((x) => x.id === cible.ligne?.equipe_id)?.nom
+  // F-10 — aucune journée lue ne porte la pose : celui de la carte, à défaut son équipe.
+  const deLaCarte = comptes?.find((u) => u.id === cible.ligne?.technicien_id)
+  const nomGarde = actuel ?? (suite && ouvertes.length === 0 ? (deLaCarte && nomDistinct(deLaCarte, comptes)) || equipes.find((x) => x.id === cible.ligne?.equipe_id)?.nom : null)
   const titre = cible.replanifier ? 'Replanifier la pose' : 'Planifier la pose'
   // Le serveur rend tous ceux qui ont le droit de poser, bureau compris. On propose le terrain
   // (poste, ou membre d'une équipe) ; les comptes du bureau restent à un geste, jamais retirés.
@@ -1293,7 +1296,7 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer }) {
             <select value={enLecture ? '' : tech} disabled={enLecture} onChange={(e) => setTech(e.target.value)}>
               {enLecture && <option value="">{`${propose}, la liste se charge…`}</option>}
               {aChoisir && <option value="">Choisir le technicien</option>}
-              <option value={enLecture || aChoisir || parDefaut ? 'garder' : ''}>{nomGarde ? `Garder le technicien actuel : ${nomGarde}` : 'Garder le technicien actuel'}</option>
+              <option value={enLecture || aChoisir || parDefaut ? 'garder' : ''}>{nomGarde ? `Garder ${nomGarde} (technicien actuel)` : 'Garder le technicien actuel'}</option>
               {terrain.length > 0 && bureau.length > 0 && tous
                 ? <><optgroup label="Terrain">{terrain.map(option)}</optgroup><optgroup label="Comptes du bureau">{bureau.map(option)}</optgroup></>
                 : (terrain.length > 0 ? terrain : bureau).map(option)}

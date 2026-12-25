@@ -55,14 +55,10 @@ EFFET_SAUT = (
 SAUT_ARRETE = "Saut arrêté à l'étape « {etape} » : {raisons} Rien n'a été modifié."
 
 
-#: Décision de l'orchestrateur (24/12/2026) — le passe-outre du saut est
-#: MOTIVÉ : sans motif, le Directeur reçoit un 409 qui le demande (jamais une
-#: impasse : il passe dès qu'il l'a écrit) ; le motif va au journal.
+#: Décision de Reda (25/12/2026) — le motif du passe-outre est FACULTATIF :
+#: tracé au journal s'il est écrit (corps, ``motif_passe_outre``), jamais
+#: exigé. Aucun 409 ne le demande plus.
 CHAMP_MOTIF_SAUT = 'motif_passe_outre'
-CLE_MOTIF_REQUIS = 'motif_requis'
-RAISON_MOTIF_SAUT = (
-    "Saut d'étapes refusé : écrivez le motif de ce passe-outre. Il sera "
-    "inscrit à l'historique du chantier avec votre nom.")
 
 
 def motif_du_saut(request):
@@ -76,7 +72,7 @@ def _libelle(statut):
     return str(dict(Statut.choices).get(statut, statut))
 
 
-def etapes_du_saut(etat_avant, nouveau_statut):
+def etapes_du_saut(etat_avant, nouveau_statut, ordre=None):
     """Les statuts canoniques qu'un saut EN AVANT de plus d'un rang traverse,
     cible comprise, dans l'ordre de l'entonnoir de la société (le même que
     ``services.raison_machine_etats``). Liste vide quand il n'y a pas de
@@ -86,7 +82,8 @@ def etapes_du_saut(etat_avant, nouveau_statut):
         return []
     depart = Installation.canonical_statut(etat_avant.statut)
     cible = Installation.canonical_statut(nouveau_statut)
-    ordre = services._ordre_statuts_effectif(etat_avant.company)
+    if ordre is None:
+        ordre = services._ordre_statuts_effectif(etat_avant.company)
     if depart not in ordre or cible not in ordre:
         ordre = list(Installation.STATUT_ORDER)
     if depart not in ordre or cible not in ordre:
@@ -102,7 +99,7 @@ EFFET_RECUL = (
     "chantier.")
 
 
-def etapes_du_recul(etat_avant, nouveau_statut):
+def etapes_du_recul(etat_avant, nouveau_statut, ordre=None):
     """Les statuts qu'un RECUL de plus d'un rang traverse, cible comprise,
     dans l'ordre du recul. Liste vide sinon (mêmes exclusions que le saut ;
     un Clôturé se rouvre par son propre verrou, jamais ici)."""
@@ -111,7 +108,8 @@ def etapes_du_recul(etat_avant, nouveau_statut):
         return []
     depart = Installation.canonical_statut(etat_avant.statut)
     cible = Installation.canonical_statut(nouveau_statut)
-    ordre = services._ordre_statuts_effectif(etat_avant.company)
+    if ordre is None:
+        ordre = services._ordre_statuts_effectif(etat_avant.company)
     if depart not in ordre or cible not in ordre:
         ordre = list(Installation.STATUT_ORDER)
     if (depart not in ordre or cible not in ordre
@@ -121,13 +119,14 @@ def etapes_du_recul(etat_avant, nouveau_statut):
     return ordre[j:i][::-1] if i - j > 1 else []
 
 
-def trajet(etat_avant, nouveau_statut):
+def trajet(etat_avant, nouveau_statut, ordre=None):
     """``(etapes, recul)`` d'un changement de plus d'un rang, en avant ou en
-    arrière ; ``([], False)`` pour un pas adjacent ou un cas fermé."""
-    etapes = etapes_du_saut(etat_avant, nouveau_statut)
+    arrière ; ``([], False)`` pour un pas adjacent ou un cas fermé.
+    ``ordre`` : l'entonnoir de la société déjà lu par l'appelant."""
+    etapes = etapes_du_saut(etat_avant, nouveau_statut, ordre)
     if etapes:
         return etapes, False
-    etapes = etapes_du_recul(etat_avant, nouveau_statut)
+    etapes = etapes_du_recul(etat_avant, nouveau_statut, ordre)
     return etapes, bool(etapes)
 
 
@@ -138,21 +137,15 @@ def effet_du_trajet(etapes, recul, sans_bon=False):
 
 
 def motif_ou_refus(etapes, recul, sans_bon, request):
-    """Pour un trajet de plusieurs rangs : rend le motif quand le Directeur
-    passe outre (en-tête ET motif) ; None quand le passe-outre n'est pas
-    accordé (le pas refusé sera servi marqué) ; lève le 409 qui demande le
-    motif quand il manque."""
+    """Pour un trajet de plusieurs rangs : rend le motif écrit (``''`` s'il
+    n'y en a pas — il est facultatif) quand le Directeur passe outre
+    (en-tête) ; None quand le passe-outre n'est pas accordé (le pas refusé
+    sera servi marqué). Ne refuse plus rien : le nom est gardé pour ses
+    appelants."""
     from core import passe_outre
-    from core.conflit_etat import ConflitEtat
     if not etapes or not passe_outre.accorde(request):
         return None
-    motif = motif_du_saut(request)
-    if not motif:
-        corps = passe_outre.marquer(
-            {'statut': [RAISON_MOTIF_SAUT]}, request,
-            effet=effet_du_trajet(etapes, recul, sans_bon))
-        raise ConflitEtat(dict(corps, **{CLE_MOTIF_REQUIS: CHAMP_MOTIF_SAUT}))
-    return motif
+    return motif_du_saut(request)
 
 
 #: Critique du serveur (tour 2) — le saut qui enjambe « Matériel commandé »
@@ -315,7 +308,7 @@ def avancer_par_etape(installation, statut_cible, request, **options):
 
     from . import services
     # Rejeu des droits (P42-04) — plusieurs rangs, en avant comme en arrière :
-    # même refus marqué pour le Directeur, même passe-outre motivé.
+    # même refus marqué pour le Directeur, même passe-outre.
     etapes, recul = trajet(installation, statut_cible)
     sans_bon_saut = not recul and saut_sans_bon(installation, etapes)
     motif = motif_ou_refus(etapes, recul, sans_bon_saut, request)
@@ -379,20 +372,6 @@ def refus_emission_pv_reception(installation, request=None):
     if raison is None or passe_outre.accorde(request):
         return None
     return raison, EFFET_PV_AVANT_INSTALLE
-
-
-RAISON_MOTIF_PV = (
-    "Émission du PV de réception avant « Installé » refusée : écrivez le "
-    "motif de ce passe-outre. Il sera inscrit au journal avec votre nom.")
-
-
-def corps_motif_pv_reception(request, code):
-    """Tour 5, F-9 — le 409 qui demande au Directeur le motif de son
-    passe-outre (même clé ``motif_requis`` que le saut d'étapes)."""
-    from core import passe_outre
-    corps = passe_outre.marquer({'detail': RAISON_MOTIF_PV, 'code': code},
-                                request, effet=EFFET_PV_AVANT_INSTALLE)
-    return dict(corps, **{CLE_MOTIF_REQUIS: CHAMP_MOTIF_SAUT})
 
 
 def tracer_emission_pv_reception(installation, request=None, motif=''):

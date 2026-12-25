@@ -433,6 +433,46 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(screen.queryByText(/DH/)).toBeNull()
   })
 
+  // Jumeau d'ACTR47 (D-ACTR-12) — client opposé : l'agent est AVERTI dans le dialogue, l'envoi reste possible et n'est jamais automatique.
+  it('D-ACTR-12 — envoi WhatsApp du PV : avertissement si le client a demandé à ne plus être contacté, envoi encore possible', async () => {
+    // La réponse est l'exemple du CONTRAT (`acte_contractuel.json`, `exemple_whatsapp`), jamais écrite à la main.
+    const reponse = reponseContrat('documents', 'acte_contractuel', 'exemple_whatsapp').data
+    documentsApi.whatsappActe.mockResolvedValue({ data: { ...reponse, client_oppose: true } })
+    preparer({ dos: reponseContrat('documents', 'dossier_contractuel', 'exemple_technicien') })
+    const ouvrir = vi.spyOn(window, 'open').mockImplementation(() => null)
+    const { unmount } = monter()
+    fireEvent.click(await screen.findByRole('button', { name: 'Faire signer par WhatsApp' }))
+    const alerte = await screen.findByText(/Ce client a demandé à ne plus être contacté : n’envoyez que ce document contractuel\./)
+    expect(alerte).toHaveAttribute('role', 'alert')
+    expect(ouvrir).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: /Ouvrir WhatsApp/ })).toBeEnabled()
+    unmount()
+    // Sans opposition servie : aucun avertissement.
+    documentsApi.whatsappActe.mockResolvedValue({ data: reponse })
+    monter()
+    fireEvent.click(await screen.findByRole('button', { name: 'Faire signer par WhatsApp' }))
+    await screen.findByText(/Faire signer par WhatsApp —/)
+    expect(screen.queryByText(/ne plus être contacté/)).toBeNull()
+    ouvrir.mockRestore()
+  })
+
+  // Jumeau d'ACTR46 — le numéro du destinataire et la durée du lien viennent du serveur ; une clé absente est tue (plus de « 30 jours » écrit ici).
+  it('ACTR46 — dialogue WhatsApp du PV : numéro et durée SERVIS ; sans clé servie, aucune durée affichée', async () => {
+    // La réponse est l'exemple du CONTRAT (`acte_contractuel.json`, `exemple_whatsapp`), jamais écrite à la main.
+    const reponse = reponseContrat('documents', 'acte_contractuel', 'exemple_whatsapp').data
+    documentsApi.whatsappActe.mockResolvedValue({ data: reponse })
+    preparer({ dos: reponseContrat('documents', 'dossier_contractuel', 'exemple_technicien') })
+    const { unmount } = monter()
+    fireEvent.click(await screen.findByRole('button', { name: 'Faire signer par WhatsApp' }))
+    expect(await screen.findByText(`Rien n’est encore envoyé : vérifiez le texte, puis ouvrez WhatsApp. À : ${reponse.phone}. Le lien ouvre le procès-verbal sans compte, pendant ${reponse.duree_jours} jours.`)).toBeInTheDocument()
+    unmount()
+    documentsApi.whatsappActe.mockResolvedValue({ data: Object.fromEntries(Object.entries(reponse).filter(([cle]) => !['phone', 'duree_jours'].includes(cle))) })
+    monter()
+    fireEvent.click(await screen.findByRole('button', { name: 'Faire signer par WhatsApp' }))
+    const texte = await screen.findByText(/Le lien ouvre le procès-verbal sans compte\.$/)
+    expect(texte.textContent).not.toMatch(/jours?|À :/)
+  })
+
   it('D-CHL5-18 — acte non lisible ou sans peut_envoyer : ni aperçu ni envoi', async () => {
     const dos = reponseContrat('documents', 'dossier_contractuel', 'exemple_technicien')
     dos.data.actes = dos.data.actes.map((a) => (a.type === 'pv_reception' ? { ...a, peut_envoyer: false } : a))
@@ -669,6 +709,35 @@ describe('ACHT1380 — Réception avec le client', () => {
     monter()
     await screen.findByText(avant.description)
     expect(screen.queryByRole('button', { name: /^Modifier la réserve/ })).toBeNull()
+  })
+
+  // E7 — une réserve close (levée ou retirée) : « Modifier » au Directeur seul, le serveur la garde de même.
+  it.each([
+    ['Directeur', ['journal_activite_voir', 'installation_gerer'], true],
+    ['Responsable', ['installation_gerer'], false],
+  ])('E7 · réserve close, compte %s : « Modifier » offert = %s', async (roleNom, permissions, offert) => {
+    const recu = reponseContrat('installations', 'chantier_reception', 'exemple_avant_signature').data
+    const rendue = reponseContrat('installations', 'chantier_reserve_modifier').data
+    const ouverte = { ...rendue, id: 15, description: 'Rayure sur le cadre', statut: 'ouverte', retrait: null }
+    const levee = { ...ouverte, id: 16, description: 'Trappe refermée', statut: 'resolue' }
+    const retiree = { ...ouverte, id: 17, description: 'Saisie en double', retrait: { le: '2026-12-24', par: 'Agent', motif: 'doublon' } }
+    preparer({ inst: chantier({ peut_remplir: true }) })
+    installationsApi.getChantierReception.mockResolvedValue({ data: { ...recu, reserves: [ouverte, levee, retiree] } })
+    installationsApi.modifierReserveChantier.mockResolvedValue({ data: { ...levee, description: 'Trappe refermée et peinte' } })
+    monter({ user: { id: 1 }, role: 'responsable', role_nom: roleNom, permissions })
+    const modifier = (r) => screen.queryByRole('button', { name: `Modifier la réserve : ${r.description}` })
+    await screen.findByText(ouverte.description)
+    fireEvent.click(document.querySelector('.ch-reception__levees'))
+    expect(await screen.findByText(levee.description)).toBeInTheDocument()
+    expect(modifier(ouverte)).not.toBeNull() // l'ouverte reste modifiable par l'équipe
+    expect(modifier(levee) !== null).toBe(offert)
+    expect(modifier(retiree) !== null).toBe(offert)
+    if (!offert) return
+    fireEvent.click(modifier(levee))
+    fireEvent.change(await screen.findByLabelText('Texte de la réserve'), { target: { value: 'Trappe refermée et peinte' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(installationsApi.modifierReserveChantier)
+      .toHaveBeenCalledWith(101, 16, { description: 'Trappe refermée et peinte', bloquante: levee.bloquante }))
   })
 
   // Tour 5, RC5-2 — responsable et délai : avant les boutons (plus sous « Ajouter »), avec un cadre.

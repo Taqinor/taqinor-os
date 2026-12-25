@@ -92,6 +92,25 @@ class SuppressionChantierGardeeTests(TestCase):
         self.assertEqual(r.status_code, 409, r.data)
         self.assertTrue(Installation.objects.filter(pk=inst.pk).exists())
 
+    def test_liste_serveur_des_etapes_sans_gel_egale_le_contrat(self):
+        """APOD13 — la liste des étapes où la suppression est permise sans
+        passe-outre est la MÊME des deux côtés : celle du serveur est comparée
+        au contrat que l'écran compare à la sienne. Une étape ajoutée ou
+        retirée d'un seul côté rougit."""
+        import json
+        from pathlib import Path
+
+        from apps.installations.views import installation as vue
+        contrat = json.loads(
+            (Path(vue.__file__).resolve().parent.parent / 'contract_samples'
+             / 'chantier_suppression_etapes.json').read_text(encoding='utf-8'))
+        self.assertEqual(
+            sorted(contrat['etapes_sans_gel']),
+            sorted(str(statut) for statut in vue._STATUTS_SUPPRESSION_AUTORISEE))
+        # Chaque étape du contrat est une étape CANONIQUE de l'entonnoir.
+        for etape in contrat['etapes_sans_gel']:
+            self.assertEqual(Installation.canonical_statut(etape), etape)
+
     def test_delete_autorise_en_deca_du_seuil(self):
         for statut in (Installation.Statut.SIGNE,
                        Installation.Statut.MATERIEL_COMMANDE,
@@ -112,6 +131,8 @@ class SuppressionChantierGardeeTests(TestCase):
 # JAMAIS outre.
 
 ENTETE = {'HTTP_X_TAQINOR_PASSE_OUTRE': 'directeur'}
+#: G1 — le motif écrit dans le dialogue part dans le corps ; il est tracé.
+MOTIF = {'motif_passe_outre': 'Chantier créé par erreur'}
 
 
 def _role(company, nom, permissions):
@@ -191,7 +212,7 @@ class SuppressionChantierPasseOutreTests(TestCase):
         inst = self._chantier(Installation.Statut.CLOTURE)
         record = CommissioningRecord.objects.create(
             company=self.company, installation=inst)
-        r = auth(self.directeur).delete(f'{BASE}/{inst.id}/', **ENTETE)
+        r = auth(self.directeur).delete(f'{BASE}/{inst.id}/', MOTIF, format='json', **ENTETE)
         self.assertEqual(r.status_code, 204, getattr(r, 'data', None))
         self.assertFalse(Installation.objects.filter(pk=inst.pk).exists())
         self.assertFalse(CommissioningRecord.objects.filter(
@@ -199,12 +220,97 @@ class SuppressionChantierPasseOutreTests(TestCase):
         ligne = lignes_passe_outre().get()
         self.assertIn(inst.reference, ligne.detail)
         self.assertEqual(ligne.action, 'delete')
+        self.assertIn('— motif : Chantier créé par erreur', ligne.detail)
         self.assertEqual(ligne.user, self.directeur)
         self.assertEqual(ligne.company, self.company)
 
+    def _abonnement(self, inst, **champs):
+        from apps.monitoring.models import AbonnementMonitoring
+        return AbonnementMonitoring.objects.create(
+            company=self.company, client_id=1, installation_id=inst.pk,
+            montant=150, **champs)
+
+    def test_abonnement_actif_resilie_et_annonce(self):
+        """APOD15 — l'abonnement de supervision ACTIF d'un chantier supprimé
+        est annoncé dans l'effet relu avant le oui, puis résilié avec le
+        chantier (motif qui le nomme, auteur, un seul événement)."""
+        from core.events import abonnement_monitoring_resilie
+        inst = self._chantier(Installation.Statut.EN_COURS)
+        abonnement = self._abonnement(inst)
+        autre = self._abonnement(self._chantier(Installation.Statut.EN_COURS))
+        emis = []
+
+        def _compter(sender, **kwargs):
+            emis.append(kwargs['abonnement'].pk)
+        abonnement_monitoring_resilie.connect(_compter)
+        self.addCleanup(abonnement_monitoring_resilie.disconnect, _compter)
+
+        api = auth(self.directeur)
+        r = api.delete(f'{BASE}/{inst.id}/')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        self.assertIn("l'abonnement de supervision actif sera résilié",
+                      r.data['passe_outre_effet'])
+        abonnement.refresh_from_db()
+        self.assertEqual(abonnement.statut, 'actif')  # rien écrit au refus
+        self.assertEqual(emis, [])
+
+        r = api.delete(f'{BASE}/{inst.id}/', MOTIF, format='json', **ENTETE)
+        self.assertEqual(r.status_code, 204, getattr(r, 'data', None))
+        self.assertFalse(Installation.objects.filter(pk=inst.pk).exists())
+        abonnement.refresh_from_db()
+        self.assertEqual(abonnement.statut, 'resilie')
+        self.assertEqual(abonnement.motif_resiliation,
+                         f'Chantier {inst.reference} supprimé')
+        self.assertEqual(abonnement.resilie_par, self.directeur)
+        self.assertEqual(emis, [abonnement.pk])
+        autre.refresh_from_db()  # l'abonnement d'un autre chantier ne bouge pas
+        self.assertEqual(autre.statut, 'actif')
+
+    def test_sans_abonnement_actif_effet_et_geste_inchanges(self):
+        """APOD15 — aucun abonnement actif (aucun, ou déjà résilié) : l'effet
+        n'en parle pas et la suppression passe comme avant."""
+        inst = self._chantier(Installation.Statut.EN_COURS)
+        resilie = self._abonnement(inst, statut='resilie')
+        api = auth(self.directeur)
+        r = api.delete(f'{BASE}/{inst.id}/')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertNotIn('supervision actif', r.data['passe_outre_effet'])
+        r = api.delete(f'{BASE}/{inst.id}/', MOTIF, format='json', **ENTETE)
+        self.assertEqual(r.status_code, 204, getattr(r, 'data', None))
+        resilie.refresh_from_db()
+        self.assertEqual(resilie.motif_resiliation or '', '')
+
+    def test_abonnement_actif_resilie_aussi_en_deca_de_planifie(self):
+        """APOD15 (jumeau) — la suppression permise sans passe-outre résilie
+        de même l'abonnement actif."""
+        inst = self._chantier(Installation.Statut.PLANIFIE)
+        abonnement = self._abonnement(inst)
+        r = auth(self.directeur).delete(f'{BASE}/{inst.id}/')
+        self.assertEqual(r.status_code, 204, getattr(r, 'data', None))
+        abonnement.refresh_from_db()
+        self.assertEqual(abonnement.statut, 'resilie')
+        self.assertEqual(abonnement.motif_resiliation,
+                         f'Chantier {inst.reference} supprimé')
+
+    def test_entete_sans_motif_passe_et_la_ligne_n_en_porte_pas(self):
+        """G1 — le motif est tracé s'il est écrit, jamais exigé : l'en-tête
+        seul (motif absent ou blanc) supprime, et la ligne n'a pas de motif."""
+        for corps in (None, {'motif_passe_outre': '   '}):
+            with self.subTest(corps=corps):
+                inst = self._chantier()
+                r = auth(self.directeur).delete(
+                    f'{BASE}/{inst.id}/', corps, format='json', **ENTETE)
+                self.assertEqual(r.status_code, 204, getattr(r, 'data', None))
+                self.assertFalse(
+                    Installation.objects.filter(pk=inst.pk).exists())
+                ligne = lignes_passe_outre().filter(
+                    detail__contains=inst.reference).get()
+                self.assertNotIn('motif :', ligne.detail)
+
     def test_entete_et_administrateur_toujours_refuse(self):
         inst = self._chantier()
-        r = auth(self.administrateur).delete(f'{BASE}/{inst.id}/', **ENTETE)
+        r = auth(self.administrateur).delete(f'{BASE}/{inst.id}/', MOTIF, format='json', **ENTETE)
         self.assertEqual(r.status_code, 409, r.data)
         self.assertNotIn('passe_outre', r.data)
         self.assertTrue(Installation.objects.filter(pk=inst.pk).exists())
@@ -213,7 +319,7 @@ class SuppressionChantierPasseOutreTests(TestCase):
     def test_entete_et_responsable_refuse_par_la_permission(self):
         """`destroy` reste `IsAdminRole` : 403 avant toute garde de statut."""
         inst = self._chantier()
-        r = auth(self.responsable).delete(f'{BASE}/{inst.id}/', **ENTETE)
+        r = auth(self.responsable).delete(f'{BASE}/{inst.id}/', MOTIF, format='json', **ENTETE)
         self.assertEqual(r.status_code, 403, r.data)
         self.assertTrue(Installation.objects.filter(pk=inst.pk).exists())
 
@@ -248,7 +354,7 @@ class SuppressionChantierPasseOutreTests(TestCase):
             statut=RetourMateriel.Statut.VALIDE)
         RetourMaterielLigne.objects.create(
             retour=retour, produit=produit, quantite=Decimal('4'))
-        r = auth(self.directeur).delete(f'{BASE}/{inst.id}/', **ENTETE)
+        r = auth(self.directeur).delete(f'{BASE}/{inst.id}/', MOTIF, format='json', **ENTETE)
         self.assertEqual(r.status_code, 204, getattr(r, 'data', None))
         self.assertFalse(Installation.objects.filter(pk=inst.pk).exists())
         # Le journal de stock garde ses mouvements.
@@ -264,7 +370,7 @@ class SuppressionChantierPasseOutreTests(TestCase):
             prix_achat=0)
         Equipement.objects.create(
             company=self.company, installation=inst, produit=produit)
-        r = auth(self.directeur).delete(f'{BASE}/{inst.id}/', **ENTETE)
+        r = auth(self.directeur).delete(f'{BASE}/{inst.id}/', MOTIF, format='json', **ENTETE)
         self.assertEqual(r.status_code, 409, r.data)
         self.assertNotIn('passe_outre', r.data)
         self.assertIn('équipement(s) du parc', r.data['detail'])
@@ -283,7 +389,7 @@ class SuppressionChantierPasseOutreTests(TestCase):
     def test_acte_emis_nomme_dans_le_refus_du_directeur(self):
         inst = self._chantier()
         acte = self._acte_emis(inst)
-        r = auth(self.directeur).delete(f'{BASE}/{inst.id}/', **ENTETE)
+        r = auth(self.directeur).delete(f'{BASE}/{inst.id}/', MOTIF, format='json', **ENTETE)
         self.assertEqual(r.status_code, 409, r.data)
         self.assertNotIn('passe_outre', r.data)
         self.assertIn(acte.reference, r.data['detail'])
