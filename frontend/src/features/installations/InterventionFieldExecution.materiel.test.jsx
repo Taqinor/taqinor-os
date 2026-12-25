@@ -487,7 +487,7 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
 
   it('lot 3 (ACHT1521, R5-3) — journée terminée : le temps 4 ne dit plus « à venir », il dit l’heure du retour', async () => {
     const { container } = render(<MemoryRouter>
-      <SurLeToit intervention={{ ...STOP, retour_depot_le: '2026-12-18T17:05:00Z' }} /></MemoryRouter>)
+      <SurLeToit intervention={{ ...STOP, retour_depot_le: '2026-12-18T17:05:00Z', journee_terminee_le: '2026-12-18T17:05:00Z' }} /></MemoryRouter>)
     await screen.findByText('3 sur 3')
     const temps4 = container.querySelector('[data-etape="Fin de journée"]')
     expect(temps4).toHaveAttribute('data-etat', 'fait')
@@ -499,10 +499,13 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     expect(screen.getByRole('link', { name: /Fin de journée/ })).toHaveAttribute('href', `/ma-journee/fin-de-journee/${STOP.id}`)
   })
 
-  it('rejeu P4-1 (défaut 8) — journée finie, sécurité non signée : plus de geste de travail, l’état réel de chaque temps', async () => {
+  it.each([
+    ['', '2026-12-18T17:05:00Z'],
+    [', retour noté avant l’heure d’arrivée', '2026-12-18T02:37:00Z'],
+  ])('rejeu P4-1 (défaut 8) — journée finie%s, sécurité non signée : plus de geste de travail, l’état réel de chaque temps', async (_cas, fin) => {
     api.getSafety.mockResolvedValue({ data: { signe: false, items: [{ cle: 'harnais', libelle: 'Harnais', coche: false }] } })
     const { container } = render(<MemoryRouter>
-      <SurLeToit intervention={{ ...STOP, retour_depot_le: '2026-12-18T17:05:00Z' }} /></MemoryRouter>)
+      <SurLeToit intervention={{ ...STOP, retour_depot_le: fin, journee_terminee_le: fin }} /></MemoryRouter>)
     expect(await screen.findByRole('button', { name: 'Sécurité : non signée. Ouvrir' })).toBeInTheDocument()
     expect(container.querySelector('.ch-toit__compte').textContent).toBe('Journée terminée')
     expect(container.querySelector('.ch-toit__courante')).toBeNull()
@@ -656,7 +659,7 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
 
   it('rejeu P4-1 (défaut 8) — dernier jour, retour noté sans « Terminée » : les gestes restent pour compléter', async () => {
     const { container } = render(<MemoryRouter>
-      <SurLeToit intervention={{ ...STOP, jour_chantier: { n: 4, total: 4 }, retour_depot_le: '2026-12-18T17:05:00Z' }} /></MemoryRouter>)
+      <SurLeToit intervention={{ ...STOP, jour_chantier: { n: 4, total: 4 }, retour_depot_le: '2026-12-18T17:05:00Z', journee_terminee_le: '2026-12-18T17:05:00Z' }} /></MemoryRouter>)
     await screen.findByText('3 sur 3')
     expect(container.querySelector('.ch-toit__or')).toHaveTextContent('Prendre la photo suivante')
   })

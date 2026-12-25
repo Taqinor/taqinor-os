@@ -72,7 +72,7 @@ import AFaireAujourdhui from '../../features/offlinesync/mobile/AFaireAujourdhui
 import MeteoTerrainCard from '../../features/installations/MeteoTerrainCard'
 import { readCache } from '../../features/offlinesync/readCache'
 import { prefetchRoute } from '../../router/prefetchMap'
-import { etatJournee, finDeJourneeLe } from '../../features/installations/terrain/etatJournee'
+import { etatJournee, finDeJourneeLe, finDuSuivi } from '../../features/installations/terrain/etatJournee'
 import DonneesHorsLigneBanner from '../../features/offlinesync/DonneesHorsLigneBanner'
 import OnboardingTerrain from '../../features/offlinesync/OnboardingTerrain'
 import {
@@ -337,8 +337,9 @@ function libelleJour(j) {
 // eslint-disable-next-line react-refresh/only-export-components -- la règle vit dans terrain/etatJournee.js ; même nom ici pour ses lecteurs
 export { etatJournee }
 // Le suivi GPS s'arrête dès que la journée est terminée (« finie ») OU que le retour au dépôt est noté (« retour ») ;
-// un nouveau départ du dépôt le relance (`etatJournee` rend alors null).
-const suiviTermine = (stop) => etatJournee(stop) !== null
+// un nouveau départ du dépôt le relance (`etatJournee` rend alors null). Un arrêt encore ouvert où le serveur refuse
+// déjà les positions (`suivi_arrete_le`) n'en envoie pas non plus.
+const suiviTermine = (stop) => etatJournee(stop) !== null || finDuSuivi(stop) !== null
 // Rejeu P4 n°1 (9) — un chantier est COMMENCÉ dès un départ ou une arrivée noté,
 // un statut « En route » ou au-delà, ou un jour de pose après le premier.
 function estCommence(stop) {
@@ -378,7 +379,10 @@ function ChantierEnCours({ stop, onToit, onLigne, gps = null }) {
     ?? (surSite || stop.statut === 'en_route' ? 'Maintenant' : 'Prochaine intervention')
   // Heure du Maroc (celle des documents), jamais celle du téléphone.
   const heure = (instant) => (instant ? heureMaroc(instant) : null)
-  const depuis = heure(surSite ? stop.arrivee_site_le : stop.depart_depot_le)
+  const debut = surSite ? stop.arrivee_site_le : stop.depart_depot_le
+  // Arrêt reporté après un retour : l'heure d'avant ce retour est celle d'un autre jour, elle ne se dit pas.
+  const dUnAutreJour = !etat && stop.retour_depot_le && new Date(debut) <= new Date(stop.retour_depot_le)
+  const depuis = dUnAutreJour ? null : heure(debut)
   const retour = heure(finDeJourneeLe(stop))
   const { checklist: ck, series, bilan_du_jour: bilan } = stop
   const restants = ck ? ck.total - ck.faits : null
@@ -730,6 +734,7 @@ export default function MaJourneePage() {
   // ADRG151 — `ma-tournee/` : lecture du module (LectureDuModule), sinon 403 : aucune lecture sans le droit.
   const peutLire = useDroitMetier('installation_voir')
   const [rows, setRows] = useState([])
+  const [tourneeServie, setTourneeServie] = useState(null) // la dernière réponse du serveur, jamais une copie
   const [loading, setLoading] = useState(peutLire)
   const [active, setActive] = useState(null)
   // NTMOB29 — une fiche d'intervention ouverte EST une session de capture
@@ -825,6 +830,7 @@ export default function MaJourneePage() {
       // Réponse : { date, stops: [ {...intervention, itineraire_url} ] }.
       const stops = r.data?.stops ?? []
       setRows(stops)
+      setTourneeServie(r.data ?? null)
       // ACHT1341 — `demain` (clé additive) : `null` = rien demain ; absente = inconnu.
       setDemain(r.data && 'demain' in r.data ? r.data.demain : undefined)
       setDemainIllisible(false)
@@ -939,13 +945,15 @@ export default function MaJourneePage() {
 
   // Revue 26/10/2026 (F3) — positions GPS restées en attente d'une session
   // fermée hors ligne (le suivi s'est démonté à « terminée ») : envoyées à
-  // l'ouverture de la page et au retour du réseau.
+  // l'ouverture de la page et au retour du réseau, une fois la tournée LUE : elle
+  // dit jusqu'à quand une position est acceptée (avant elle, un 409 à l'ouverture).
+  useEffect(() => { if (tourneeServie) viderTamponsGpsEnAttente(tourneeServie) }, [tourneeServie])
   useEffect(() => {
-    viderTamponsGpsEnAttente()
-    const enLigne = () => { viderTamponsGpsEnAttente() }
+    // Une lecture ratée est déjà relancée au retour du réseau, plus haut.
+    const enLigne = () => { if (!aRelire) load() }
     window.addEventListener('online', enLigne)
     return () => window.removeEventListener('online', enLigne)
-  }, [])
+  }, [load, aRelire])
 
   // VX226(b) — bouton « Actualiser » discret (cohérent OfflineSyncIndicator :
   // RefreshCw + rotation pendant le fetch).
