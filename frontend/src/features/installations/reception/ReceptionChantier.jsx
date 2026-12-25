@@ -57,7 +57,8 @@ const duree = (mois) => {
 /* Les pièces SERVIES du pack rangées comme la maquette. La pièce « garanties »
    se lit en trois lignes (panneaux, onduleur, pose) hors chantier agricole
    (pompage : ni panneaux-onduleur au sens du client). Durée des panneaux et de
-   l'onduleur : non servie par le pack → « à renseigner » ; durée de pose : celle
+   l'onduleur : `garanties` de la route de la réception (la même que sur le procès-verbal) ; sans elle, « à
+   renseigner » et l'endroit où la saisir ; durée de pose : celle
    du chantier (`garantie_installation_mois`). La pièce « monitoring » devient
    « Identifiants de l'application ». Le reste va sous « Autres pièces ». */
 // Rejeu G7 — une pièce que le serveur dit « Non concerné » (dossier 82-21 hors champ) n'est ni
@@ -74,8 +75,13 @@ const MOTS_DU_CLIENT = {
   pv_mise_sous_tension: 'Compte rendu de mise en marche',
   note_structure: 'Vérification de la solidité du support',
 }
+const garantieMateriel = (cle, libelle, p, garanties) => {
+  const servie = garanties?.[cle] || null
+  return { cle: `garantie-${cle}`, libelle, compte: p.obligatoire !== false, coche: !!p.present, droite: servie ?? A_RENSEIGNER,
+    sous: servie || !garanties ? null : garanties.sans_vente ? 'aucun devis lié au chantier' : 'à saisir : Stock, fiche du produit' }
+}
 const horsCompte = (p) => p.reference === 'Non concerné'
-function rangerPieces(pieces, inst) {
+function rangerPieces(pieces, inst, garanties) {
   const principales = []
   const autres = []
   let identifiants = null
@@ -84,8 +90,8 @@ function rangerPieces(pieces, inst) {
     if (p.type === 'garanties' && inst.type_installation !== 'agricole') {
       detail = p.detail || null
       principales.push(
-        { cle: 'garantie-panneaux', libelle: 'Garantie des panneaux', compte: p.obligatoire !== false, coche: !!p.present, droite: A_RENSEIGNER },
-        { cle: 'garantie-onduleur', libelle: "Garantie de l'onduleur", compte: p.obligatoire !== false, coche: !!p.present, droite: A_RENSEIGNER },
+        garantieMateriel('panneaux', 'Garantie des panneaux', p, garanties),
+        garantieMateriel('onduleur', "Garantie de l'onduleur", p, garanties),
         { cle: 'garantie-pose', libelle: 'Garantie de pose', compte: p.obligatoire !== false, coche: duree(inst.garantie_installation_mois) !== A_RENSEIGNER, droite: duree(inst.garantie_installation_mois) },
       )
     } else if (p.type === 'monitoring') {
@@ -332,7 +338,7 @@ export default function ReceptionChantier() {
   const levees = reserves.filter((r) => r.statut !== 'ouverte')
   const bloquanteOuverte = ouvertes.some((r) => r.bloquante)
   const pieces = Array.isArray(pack?.pieces) ? pack.pieces : []
-  const remis = rangerPieces(pieces, inst)
+  const remis = rangerPieces(pieces, inst, reception.garanties)
   // Rejeu (2) — UNE liste, comme la maquette : toutes les pièces servies se lisent sans tiroir, et
   // le compte suit les LIGNES visibles (« 4 sur 6 » = quatre cases cochées sous les yeux). L'accès
   // à l'application qui manque compte pour une ligne.

@@ -1158,6 +1158,24 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(screen.queryByRole('button', { name: 'Noter les pièces remises une à une' })).toBeNull()
   })
 
+  it('garanties du matériel : la durée du procès-verbal quand elle existe, sinon « à renseigner » et où la saisir', async () => {
+    const lue = reponseContrat('installations', 'chantier_reception', 'exemple_avant_signature').data
+    const { garanties } = reponseContrat('installations', 'chantier_reception').data
+    const lignes = async (servies) => {
+      cleanup()
+      preparer({ inst: chantier({ garantie_installation_mois: 36 }) })
+      installationsApi.getPackRemise.mockResolvedValue({ data: { complet: false, persiste: true, pieces: [
+        { type: 'garanties', libelle: 'Garanties matériel & production', reference: null, present: true, obligatoire: true }] } })
+      installationsApi.getChantierReception.mockResolvedValue({ data: { ...lue, garanties: servies } })
+      monter()
+      await screen.findByRole('group', { name: 'Pièces remises' })
+      return [...document.querySelectorAll('.ch-reception__piece')].slice(0, 3).map((li) => [li.querySelector('.ch-reception__droit').textContent, li.querySelector('small')?.textContent ?? null])
+    }
+    expect(await lignes(garanties)).toEqual([['25 ans', null], ['10 ans', null], ['3 ans', null]])
+    expect(await lignes({ ...garanties, onduleur: null })).toEqual([['25 ans', null], ['à renseigner', 'à saisir : Stock, fiche du produit'], ['3 ans', null]])
+    expect((await lignes({ panneaux: null, onduleur: null, sans_vente: true }))[0]).toEqual(['à renseigner', 'aucun devis lié au chantier'])
+  })
+
   it('RC8-5 · les pièces se nomment en mots du client, la loi et la norme en petit', async () => {
     preparer()
     installationsApi.getPackRemise.mockResolvedValue({ data: { complet: false, persiste: true, pieces: [

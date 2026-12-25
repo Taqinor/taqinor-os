@@ -132,6 +132,37 @@ class CaseFigeeParLePvTests(SimpleTestCase):
         self.assertFalse(self._fige(remis=True, cochee=False))
 
 
+class GarantiesDeReceptionTests(SimpleTestCase):
+    """« Remis au client » : les durées du matériel viennent du lecteur du
+    procès-verbal, jamais d'une constante de l'écran."""
+
+    def _lire(self, lues, devis=True):
+        from apps.installations.selectors_recette import garanties_de_reception
+        with mock.patch('apps.ventes.utils.garanties.garanties_de_la_vente',
+                        return_value=[{'designation': d, 'duree': n, 'detail': '',
+                                       'texte': ''} for d, n in lues]) as lecteur:
+            chantier = mock.Mock(devis=object() if devis else None)
+            return garanties_de_reception(chantier), lecteur
+
+    def test_durees_du_produit_pas_celle_de_la_production(self):
+        g, _ = self._lire([('Performance', '30 ans'), ('Panneaux', '25 ans'),
+                           ('Onduleur', '10 ans'), ('Installation', '2 ans')])
+        self.assertEqual(g, {'panneaux': '25 ans', 'onduleur': '10 ans', 'sans_vente': False})
+
+    def test_deux_onduleurs_differents_sont_dits_tous_les_deux(self):
+        g, _ = self._lire([('Onduleur (option 1)', '10 ans'), ('Onduleur (option 2)', '5 ans')])
+        self.assertEqual(g['onduleur'], '10 ans et 5 ans')
+        g, _ = self._lire([('Onduleur (option 1)', '10 ans'), ('Onduleur (option 2)', '10 ans')])
+        self.assertEqual(g['onduleur'], '10 ans')
+
+    def test_sans_donnee_aucune_duree(self):
+        g, _ = self._lire([('Performance', '30 ans')])
+        self.assertEqual(g, {'panneaux': None, 'onduleur': None, 'sans_vente': False})
+        g, lecteur = self._lire([('Panneaux', '25 ans')], devis=False)
+        self.assertEqual(g, {'panneaux': None, 'onduleur': None, 'sans_vente': True})
+        lecteur.assert_not_called()
+
+
 class RemiseClientTests(TestCase):
     """Point 7 — « Remis au client aujourd'hui » : les cases de la maquette se
     cochent, et le journal du chantier les garde."""

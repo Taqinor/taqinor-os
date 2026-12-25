@@ -256,6 +256,25 @@ def reserves_de_reception(installation):
             .select_related(*pieces)]
 
 
+def garanties_de_reception(installation):
+    """Durées des garanties à dire au client : ``{panneaux, onduleur,
+    sans_vente}``. Une source, ``garanties_de_la_vente`` : celle du
+    procès-verbal, du contrat et de la facture. ``None`` quand la fiche du
+    produit vendu ne porte pas de durée, jamais une durée supposée ;
+    ``sans_vente`` : le chantier n'a aucun devis à lire. ``panneaux`` = la
+    garantie du produit (la garantie de production n'est pas elle). Deux
+    onduleurs aux durées différentes : les deux sont dites."""
+    from apps.ventes.utils.garanties import garanties_de_la_vente
+    devis = installation.devis
+    lues = garanties_de_la_vente(devis) if devis is not None else []
+
+    def durees(mot):
+        vues = [g['duree'] for g in lues if g['designation'].split(' (')[0] == mot]
+        return ' et '.join(dict.fromkeys(vues)) or None
+    return {'panneaux': durees('Panneaux'), 'onduleur': durees('Onduleur'),
+            'sans_vente': devis is None}
+
+
 def reception_du_chantier(installation):
     """Lot 3 — ``GET chantiers/{id}/reception/`` (contrat
     ``contract_samples/chantier_reception.json``). Lecture seule, aucun prix.
@@ -276,4 +295,5 @@ def reception_du_chantier(installation):
         'signature': signature_de_reception(installation),
         'pv_signe': pv_reception_signe(installation),
         'reserves': reserves_de_reception(installation),
+        'garanties': garanties_de_reception(installation),
     }
