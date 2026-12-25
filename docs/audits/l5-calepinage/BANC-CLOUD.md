@@ -3979,3 +3979,59 @@ Points que le banc fait casser avant tout verdict :
 Restent à trancher par le fondateur (inchangés depuis cloud6b) : a) +34 800 écrit sur un brouillon à batterie ; b) 409 pour
 un envoyé d'avant la mise en service ; c) « Recalculer » change la carte du client ; d) la carte ne montre plus le prix
 « sans batterie ».
+
+## Contre-vérification Opus : `lot69/cloud-comparer-poses-sur-main` @ `a490927b1c`
+
+**Verdict : NE PEUT PAS ENTRER DANS MAIN.** Une régression met un chiffre faux dans le document, et de là dans le devis.
+Une lane corrige sur `lot69/cloud-comparer-poses-module`.
+**Ce verdict retire aussi le « peut être reprise » donné plus haut à `lot69/cloud-comparer-poses` (`453d92d413`)** : le
+défaut vient du code de cette branche (non rejoué sur elle, mais la cause y est) ; les mesures d'origine étaient toutes
+faites avec un module de 720 W.
+
+**Le bloquant** : avec un module de 720 W tout est juste. Avec un module d'une autre puissance, un clic sur une ligne de
+« Comparer les poses » enregistre la production de cette pose CALCULÉE À 720 W, à côté d'un kWc juste. Sur ce point la
+branche fait pire que `main`.
+
+- Cause : `affichageErp.ts::ligneALecran` reprend `ctx.carteAffichee.annualKwh` ; `optimizer.ts::renderConfig` calcule ce
+  kWh sur `o.grid.kwc`, pavé à 720 W ; `zones.ts::liveActiveResult` l'écrit dans `result.annualKwh`.
+- Mesure (toit 16 × 16 m, 8 panneaux, même clic des deux côtés) :
+
+| Module | Ligne cliquée | kWc du document | kWh juste | kWh document `main` | kWh document branche |
+|---|---|---|---|---|---|
+| 550 W | Sud 35° | 4,40 | 6 753 | 6 758 | **8 841 (+31 %)** |
+| 550 W | Est-Ouest 10° | 4,40 | 5 612 | 6 758 | **7 347 (+31 %)** |
+| 620 W | Sud 35° | 4,96 | 7 613 | 7 618 | **8 841 (+16 %)** |
+| 710 W | Sud 35° | 5,68 | 8 718 | 8 723 | **8 841 (+1,4 %)** |
+| 720 W | Sud 35° | 5,76 | 8 841 | 8 846 | 8 841 (juste) |
+
+- L'erreur vaut toujours 720 ÷ puissance du module. Sans clic, le document est juste des deux côtés.
+- Jusqu'au devis : `cles_etude_du_layout` puis `figure_production_du_devis` exécutés avec 8 841 kWh et 4,40 kWc rendent
+  `production_annuelle = 8841`, sans correction. Le PDF, lui, écarte aux règles actuelles la production venue du
+  calepinage (`etude_chiffrage.py`, D-ACAL-6) : lu, pas exécuté.
+- Les 300 clics de la lane ne pouvaient pas le voir : tous à 720 W.
+
+**Les 6 points**
+
+| Point | Verdict | Preuve |
+|---|---|---|
+| Fusion | VRAI | un seul conflit, `rejugerChiffrage`, bien résolu ; `chiffrage?` est une case de sortie ; la phrase « votre pose… n'est pas encore simulée » marche et nomme la ligne cliquée |
+| Périmètre | VRAI | 5 fichiers, aucun interdit, aucun test neuf ni retiré ; `expect(` 160 → 181 ; gros fichiers inchangés |
+| Mesure à 720 W | VRAI | 300 clics, `main` → branche : kWh document 267 → 0 ; carte 64 → 0 ; Total production 178 → 0 ; Total kWc 165 → 0 ; fuites d'état 64 → 0 |
+| Cohérence | **FAUX** | 20 cas sur 20 justes à 720 W ; 9 clics sur 9 faux à 710, 620 et 550 W |
+| Hérités | présents des deux côtés | ci-dessous |
+| Tests | VRAI | `suite` 44/44, `userJourneyPro11` 57/57, `optimizer` + `zones` + `affichageErp` 355/355, Django 24/24 ; mutation : 1 rouge |
+
+**Défauts hérités (aussi dans `main`), à corriger**
+
+- **Azimut perdu à la réouverture** (nouveau constat) : une ligne tournée enregistrée puis rouverte revient à l'azimut par
+  défaut. Exemple : 8 panneaux à 135°, 8 144 kWh, rouverts à 180°, 8 359 kWh ; 12 cas sur 20. Cause probable :
+  `prefill.ts::lireChoixConception` ne connaît que « sud » ou « aligné ». Parent du défaut de la pose libre déjà en lane.
+- **Document en retard d'un rendu** : après un nouveau chiffrage l'écran dit 8 919 et le document 8 846 (`main` y restait).
+- **Tableau Est-Ouest** : la ligne annonce 7 745 kWh, le document 7 347 : le tableau oublie l'écrêtage de l'onduleur.
+
+**Optionnel** : après un changement de zone ou un rétablir, le tableau surligne la ligne recommandée au lieu de la pose
+affichée (identique sur `main`) ; cliquer la ligne exacte du plan servi affiche « au prochain enregistrement ».
+
+**Non vérifié** : trois bancs lents arrêtés à 20 min sous charge (`obstaclesUi` 1 rouge sur 179, ACAL2167, message non lu ;
+`estimatorRuntimePro10Pro11` et `layoutHistoryCAL100` sans résultat ; aucun comparé à `main`) ; devis créé de bout en bout,
+PDF, vrai navigateur. Sondes : `/tmp/claude-0/s/435173082571/scratchpad/juges/cv42-out/` (`q4.ts` rejoue le défaut).
