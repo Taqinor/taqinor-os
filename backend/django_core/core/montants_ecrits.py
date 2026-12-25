@@ -90,7 +90,7 @@ _VERBE_D_ARGENT = re.compile(
     r"|donn(?:e|é|ée|er|ait|ons)"
     # « Laisser 300 au gardien » : trois chiffres au moins, remis à une personne (jamais « laisser 300 au bord »).
     rf"|laiss(?:e|é|er|ez|ons)(?=\s+(?:encore\s+|environ\s+)?(?:\d{{1,3}}(?:[{_ESP}]\d{{3}})+|\d{{3,}})\s+"
-    r"(?:(?:au|aux|chez\s+le|pour\s+les?)\s+|(?:[àa]|chez|pour)\s+(?:la\s+|l['’]))"
+    r"(?:(?:au|chez\s+le|pour\s+les?)\s+|(?:[àa]|chez|pour)\s+(?:la\s+|l['’]))"
     r"(?:gardien|concierge|voisin|client|ouvrier|[ée]quipe|chauffeur|livreur|ma[çc]on|syndic|locataire"
     r"|propri[ée]taire|technicien)(?:ne|e)?s?\b))(?![^\W\d_])", re.IGNORECASE)
 #: Un nombre nu SUIVI d'un verbe d'argent (« reste 4 500 à encaisser »).
