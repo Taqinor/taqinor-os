@@ -4,7 +4,7 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
 import { act, renderHook, render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { exempleContrat } from '../../../../test/fixtures/contractSamples'
 
 vi.mock('./cadrageZoneLibre', async (original) => ({ ...(await original()), cadrerDansZoneLibre: vi.fn() })) // le reste du module (seuils de la scène courte, Lot 48) reste vrai
@@ -383,15 +383,34 @@ describe('Lot 69 — téléphone : carte de chiffres et bandeau de brouillon ren
     expect(vu('#chiffre')).toBe('none')
   })
 
-  it('bandeau du brouillon : les deux actions et « Voir le détail » sur une seule rangée', () => {
-    jouer()
-    document.body.innerHTML = `<div class="cal-coque" data-pl="1"><div class="cal-coque-alertes" data-deplie="0">
-      <div class="cal-coque-alertes-contenu"><div class="cal-brouillon-bandeau"><p class="cal-brouillon-titre">Brouillon</p>
-      <button data-testid="cal-brouillon-detail-toggle" aria-expanded="false">Voir le détail</button>
-      <div class="cal-brouillon-actions"><button class="cal-brouillon-bouton" id="a">Reprendre</button>
-      <button class="cal-brouillon-bouton" id="b">Effacer</button></div></div></div></div></div>`
-    const rangee = (s) => getComputedStyle(document.querySelector(s))
-    for (const s of ['#a', '#b']) expect(rangee(s).gridRow || rangee(s).gridRowStart).toMatch(/^2/)
+  it('bandeau du brouillon : les deux actions et « Voir le détail » sur une seule rangée, chacun sa colonne', () => {
+    // 066e4d4213 (ACAL1807) : la rangée de gestes « détail · Reprendre · Effacer » est posée par la feuille 56.
+    const feuille = poser(readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/56-coque-responsive.css`, 'utf8'))
+    feuille.textContent = Array.from(feuille.sheet.cssRules).filter((r) => r.media?.mediaText === '(max-width: 599px)')
+      .flatMap((r) => Array.from(r.cssRules).map((x) => x.cssText)).join('\n')
+    for (const [repli, colonnes] of [['', ['1', '2', '3']], ['brouillon', ['2', '3', '4']]]) {
+      document.body.innerHTML = `<div class="cal-coque" data-pl="1"><div class="cal-coque-alertes" data-deplie="0" ${repli ? `data-repli="${repli}"` : ''}>
+        <div class="cal-coque-alertes-contenu"><div class="cal-brouillon-bandeau"><p class="cal-brouillon-titre">Brouillon</p>
+        <button data-testid="cal-brouillon-detail-toggle" aria-expanded="false">Voir le détail</button>
+        <div class="cal-brouillon-actions"><button class="cal-brouillon-bouton" id="a">Reprendre</button>
+        <button class="cal-brouillon-bouton" id="b">Effacer</button></div></div></div></div></div>`
+      const pose = (s, p) => getComputedStyle(document.querySelector(s)).getPropertyValue(p)
+      const gestes = ["[data-testid='cal-brouillon-detail-toggle']", '#a', '#b']
+      expect([pose(gestes[0], 'grid-area').split('/')[0].trim(), pose('#a', 'grid-row'), pose('#b', 'grid-row')]).toEqual(['3', '3', '3'])
+      expect([pose(gestes[0], 'grid-column') || pose(gestes[0], 'grid-area').split('/')[1].trim(), pose('#a', 'grid-column'), pose('#b', 'grid-column')]).toEqual(colonnes)
+    }
+  })
+
+  it('bandeau du brouillon : UNE seule feuille place ses gestes (deux grilles les superposaient au doigt)', () => {
+    const racine = `${globalThis.process.cwd()}/src`
+    const placantes = ['features/calepinage/atelier/coque', 'styles/calepinage'].flatMap((d) => readdirSync(`${racine}/${d}`)
+      .filter((f) => f.endsWith('.css')).filter((f) => {
+        const places = (regles) => Array.from(regles).some((r) => (r.cssRules?.length ? places(r.cssRules)
+          : Boolean(r.selectorText?.includes('cal-brouillon')) && ['grid-area', 'grid-column', 'grid-column-start']
+            .some((p) => r.style.getPropertyValue(p))))
+        return places(poser(readFileSync(`${racine}/${d}/${f}`, 'utf8')).sheet.cssRules)
+      }))
+    expect(placantes).toEqual(['56-coque-responsive.css'])
   })
 
   it('360 à 479 px, brouillon et autre alerte : « En savoir plus » ne remonte pas sur « Voir le détail »', () => {
