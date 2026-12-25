@@ -489,6 +489,15 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
                 f"{hors}.")
         return value
 
+    def validate_email(self, value):
+        """D-CHL5-73 — l'adresse d'un Directeur ne change que par un Directeur
+        ou par lui-même (403 ``role_directeur``)."""
+        request = self.context.get('request')
+        if self.instance is not None and request is not None:
+            from .role_tiers import exiger_courriel
+            exiger_courriel(getattr(request, 'user', None), self.instance, value)
+        return value
+
     def validate_fonction(self, value):
         """Organigramme — la fonction est une fonction ACTIVE de la société
         de l'acteur. Un id d'ailleurs ou archivé reçoit la réponse d'un id

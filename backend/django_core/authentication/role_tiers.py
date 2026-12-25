@@ -94,6 +94,14 @@ def sync_role_legacy(user_model):
 # copie de la logique de palier ailleurs.
 CODE_RANG_CIBLE = 'rang_cible'
 CODE_ROLE_PLUS_LARGE = 'role_plus_large'
+# D-CHL5-73 — même code que l'attribution du rôle (D-CHL5-71).
+CODE_REINIT_DIRECTEUR = 'role_directeur'
+REFUS_REINIT_DIRECTEUR = (
+    'Seul un Directeur réinitialise le mot de passe d\'un Directeur : '
+    'demandez à un autre Directeur.')
+REFUS_COURRIEL_DIRECTEUR = (
+    'Seul un Directeur change l\'adresse e-mail d\'un Directeur : '
+    'demandez à un autre Directeur.')
 
 MESSAGES_REFUS_GESTION = {
     CODE_RANG_CIBLE: "Vous ne pouvez pas gérer ce compte : son rang est "
@@ -175,3 +183,35 @@ def exiger_role_pas_plus_large(acteur, permissions):
                       "ni l'attribuer ni le définir.",
             'code': CODE_ROLE_PLUS_LARGE,
         })
+
+
+def est_compte_de_directeur(cible):
+    """D-CHL5-73 — ``cible`` est-il le compte d'un Directeur ? Celui dont le rôle
+    est suspendu par un accès d'urgence le reste : la révocation le lui rendra."""
+    from core.passe_outre import est_directeur
+    from apps.identity.selectors import retrouvera_role_directeur
+    return est_directeur(cible) or retrouvera_role_directeur(cible)
+
+
+def _exiger_directeur_ou_soi(acteur, cible, refus):
+    from core.passe_outre import est_directeur
+    soi_meme = acteur is not None and acteur.pk is not None and acteur.pk == cible.pk
+    if soi_meme or est_directeur(acteur) or not est_compte_de_directeur(cible):
+        return
+    from rest_framework.exceptions import PermissionDenied
+    raise PermissionDenied({'detail': refus, 'code': CODE_REINIT_DIRECTEUR})
+
+
+def exiger_reinitialisation(acteur, cible):
+    """D-CHL5-73 — 403 ``role_directeur`` quand un non-Directeur réinitialise le
+    mot de passe d'un Directeur (il prendrait son compte, donc ses pouvoirs).
+    Chacun garde la main sur son propre compte."""
+    _exiger_directeur_ou_soi(acteur, cible, REFUS_REINIT_DIRECTEUR)
+
+
+def exiger_courriel(acteur, cible, nouveau):
+    """D-CHL5-73 — même refus quand un non-Directeur remplace l'adresse e-mail
+    d'un Directeur. Une adresse renvoyée telle quelle passe ; ``acteur`` absent
+    (annuaire externe) n'est pas un Directeur."""
+    if (nouveau or '') != (cible.email or ''):
+        _exiger_directeur_ou_soi(acteur, cible, REFUS_COURRIEL_DIRECTEUR)

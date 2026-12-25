@@ -97,6 +97,22 @@ class RangCibleTests(TestCase):
                 self._assert_refus(resp)
                 self.assertEqual(self._etat(self.directeur), avant)
 
+    def test_administrateur_ne_change_pas_l_adresse_d_un_directeur(self):
+        """D-CHL5-73 — même un Directeur non protégé ; l'adresse inchangée
+        renvoyée avec un autre champ passe, un autre Directeur la change."""
+        cible = User.objects.create_user(
+            username='asec2_dir2', password='Ancien-mdp-123', email='dir2@x.ma',
+            company=self.company, role=self.r_dir)
+        url = f'/api/django/users/{cible.id}/'
+        api = self._api(self.second)
+        self._assert_refus(api.patch(url, {'email': 'pirate@x.ma'}, format='json'), 'role_directeur')
+        cible.refresh_from_db()
+        self.assertEqual(cible.email, 'dir2@x.ma')
+        resp = api.patch(url, {'email': 'dir2@x.ma', 'poste': 'Gérant'}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        resp = self._api(self.directeur).patch(url, {'email': 'neuf@x.ma'}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+
     def test_responsable_refuse_sur_second_proprietaire(self):
         avant = self._etat(self.second)
         for acteur in self.responsables:

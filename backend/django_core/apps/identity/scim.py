@@ -248,6 +248,16 @@ class ScimUserDetailView(APIView):
                           status.HTTP_404_NOT_FOUND)
         body = request.data or {}
         username, email, given, family, active = _extract(body)
+        if 'emails' in body:
+            # D-CHL5-73 — l'annuaire n'est pas un Directeur : il ne remplace
+            # pas l'adresse d'un Directeur.
+            from rest_framework.exceptions import PermissionDenied
+            from authentication.role_tiers import exiger_courriel
+            try:
+                exiger_courriel(None, user, email)
+            except PermissionDenied as refus:
+                return _error(str(refus.detail['detail']),
+                              status.HTTP_403_FORBIDDEN)
         fields = []
         if 'userName' in body and username:
             user.username = username
