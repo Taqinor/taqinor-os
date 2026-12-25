@@ -55,14 +55,10 @@ EFFET_SAUT = (
 SAUT_ARRETE = "Saut arrêté à l'étape « {etape} » : {raisons} Rien n'a été modifié."
 
 
-#: Décision de l'orchestrateur (24/12/2026) — le passe-outre du saut est
-#: MOTIVÉ : sans motif, le Directeur reçoit un 409 qui le demande (jamais une
-#: impasse : il passe dès qu'il l'a écrit) ; le motif va au journal.
+#: Décision du fondateur (25/12/2026) — le motif du passe-outre n'est JAMAIS
+#: exigé : écrit dans le corps (``motif_passe_outre``), il va au journal ;
+#: absent, le passe-outre passe et la ligne n'en porte pas.
 CHAMP_MOTIF_SAUT = 'motif_passe_outre'
-CLE_MOTIF_REQUIS = 'motif_requis'
-RAISON_MOTIF_SAUT = (
-    "Saut d'étapes refusé : écrivez le motif de ce passe-outre. Il sera "
-    "inscrit à l'historique du chantier avec votre nom.")
 
 
 def motif_du_saut(request):
@@ -138,21 +134,14 @@ def effet_du_trajet(etapes, recul, sans_bon=False):
 
 
 def motif_ou_refus(etapes, recul, sans_bon, request):
-    """Pour un trajet de plusieurs rangs : rend le motif quand le Directeur
-    passe outre (en-tête ET motif) ; None quand le passe-outre n'est pas
-    accordé (le pas refusé sera servi marqué) ; lève le 409 qui demande le
-    motif quand il manque."""
+    """Pour un trajet de plusieurs rangs : rend le motif écrit (chaîne vide
+    quand il n'y en a pas — il n'est jamais exigé) dès que le Directeur passe
+    outre ; None quand le passe-outre n'est pas accordé (le pas refusé sera
+    servi marqué)."""
     from core import passe_outre
-    from core.conflit_etat import ConflitEtat
     if not etapes or not passe_outre.accorde(request):
         return None
-    motif = motif_du_saut(request)
-    if not motif:
-        corps = passe_outre.marquer(
-            {'statut': [RAISON_MOTIF_SAUT]}, request,
-            effet=effet_du_trajet(etapes, recul, sans_bon))
-        raise ConflitEtat(dict(corps, **{CLE_MOTIF_REQUIS: CHAMP_MOTIF_SAUT}))
-    return motif
+    return motif_du_saut(request)
 
 
 #: Critique du serveur (tour 2) — le saut qui enjambe « Matériel commandé »
@@ -379,20 +368,6 @@ def refus_emission_pv_reception(installation, request=None):
     if raison is None or passe_outre.accorde(request):
         return None
     return raison, EFFET_PV_AVANT_INSTALLE
-
-
-RAISON_MOTIF_PV = (
-    "Émission du PV de réception avant « Installé » refusée : écrivez le "
-    "motif de ce passe-outre. Il sera inscrit au journal avec votre nom.")
-
-
-def corps_motif_pv_reception(request, code):
-    """Tour 5, F-9 — le 409 qui demande au Directeur le motif de son
-    passe-outre (même clé ``motif_requis`` que le saut d'étapes)."""
-    from core import passe_outre
-    corps = passe_outre.marquer({'detail': RAISON_MOTIF_PV, 'code': code},
-                                request, effet=EFFET_PV_AVANT_INSTALLE)
-    return dict(corps, **{CLE_MOTIF_REQUIS: CHAMP_MOTIF_SAUT})
 
 
 def tracer_emission_pv_reception(installation, request=None, motif=''):

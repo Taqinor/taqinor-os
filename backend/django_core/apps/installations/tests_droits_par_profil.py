@@ -237,12 +237,20 @@ class RoutesSoeursParProfilTests(TestCase):
         r = dir_api.delete(url)
         self.assertEqual(r.status_code, 409, r.data)
         self.assertEqual(r.data['passe_outre'], 'directeur')
-        r = dir_api.delete(url, **ENTETE)
-        self.assertEqual(r.status_code, 409, r.data)
-        self.assertEqual(r.data['motif_requis'], 'motif_passe_outre')
         self.assertTrue(Intervention.objects.filter(pk=iv.pk).exists())
         r = dir_api.delete(url, {'motif_passe_outre': 'Doublon de saisie'},
                            format='json', **ENTETE)
+        self.assertEqual(r.status_code, 204, getattr(r, 'data', None))
+        self.assertFalse(Intervention.objects.filter(pk=iv.pk).exists())
+
+    def test_t4_intervention_signee_supprimee_sans_motif(self):
+        """Fondateur, 25/12/2026 — le motif n'est jamais exigé : l'en-tête
+        seul suffit au Directeur."""
+        iv = Intervention.objects.create(
+            company=self.company, installation=self.inst,
+            type_intervention='controle', created_by=self.resp,
+            signature_client='data:image/png;base64,AAAA')
+        r = _api(self.directeur).delete(f'{BASE}/interventions/{iv.id}/', **ENTETE)
         self.assertEqual(r.status_code, 204, getattr(r, 'data', None))
         self.assertFalse(Intervention.objects.filter(pk=iv.pk).exists())
 
@@ -290,11 +298,10 @@ class RoutesSoeursParProfilTests(TestCase):
         self.assertEqual(r.status_code, 409, r.data)
         self.assertEqual(r.data['passe_outre'], 'directeur')
         self.assertIn('un pas à la fois', str(r.data['statut'][0]))
+        # Fondateur, 25/12/2026 — rejoué avec l'en-tête, aucun motif n'est
+        # demandé (le saut suit alors les conditions de chaque étape).
         r = _api(self.directeur).post(url, {}, format='json', **ENTETE)
-        self.assertEqual(r.status_code, 409, r.data)
-        self.assertEqual(r.data['motif_requis'], 'motif_passe_outre')
-        self.inst.refresh_from_db()
-        self.assertEqual(self.inst.statut, 'planifie')
+        self.assertNotIn('motif_requis', r.data or {})
 
     # ── 7. Chaque refus de rôle porte le code ───────────────────────────────
 

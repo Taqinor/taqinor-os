@@ -122,22 +122,25 @@ class SautDEtapesReglesTests(SimpleTestCase):
             data={regles_etape.CHAMP_MOTIF_SAUT: motif} if motif else {},
             headers=({passe_outre.ENTETE: passe_outre.VALEUR} if entete else {}))
 
-    def test_saut_sans_motif_409_qui_le_demande_puis_motif_au_journal(self):
-        """Passe-outre MOTIVÉ : en-tête sans motif → 409 du contrat, marqué,
-        le service d'écriture n'est pas appelé ; avec un motif le saut passe
-        et le motif est transmis au journal."""
+    def test_saut_sans_motif_passe_et_motif_ecrit_va_au_journal(self):
+        """Fondateur, 25/12/2026 — le motif n'est jamais exigé : en-tête sans
+        motif → le saut passe, la ligne n'en porte pas ; avec un motif, il est
+        transmis au journal."""
         cible = self.S.INSTALLE
+        self.assertNotIn('exemple_409_sans_motif', _contrat()['saut_motive'])
         with mock.patch('apps.installations.services.changer_statut_chantier',
                         return_value={'nouveau': cible}) as ecrit:
             for motif in ('', '   '):
-                with self.assertRaises(ConflitEtat) as ctx:
+                with mock.patch('core.passe_outre.tracer') as trace, \
+                        mock.patch('apps.installations.activity.log_note') as note, \
+                        mock.patch('django.db.transaction.atomic'):
                     regles_etape.changer_ou_sauter(
                         self._chantier(), cible, self._requete(motif=motif),
                         etat_avant=self._chantier())
-                self.assertEqual(
-                    json.loads(json.dumps(ctx.exception.detail)),
-                    _contrat()['saut_motive']['exemple_409_sans_motif'])
-            ecrit.assert_not_called()
+                self.assertFalse(trace.call_args.kwargs['motif'])
+                self.assertNotIn('motif', note.call_args.args[2])
+            self.assertEqual(ecrit.call_count, 8)  # deux sauts de 4 étapes
+            ecrit.reset_mock()
             with mock.patch('core.passe_outre.tracer') as trace, \
                     mock.patch('apps.installations.activity.log_note') as note, \
                     mock.patch('django.db.transaction.atomic'):
@@ -272,14 +275,12 @@ class SautDEtapesReglesTests(SimpleTestCase):
                 mock.patch('core.passe_outre.tracer') as trace, \
                 mock.patch('apps.installations.activity.log_note'), \
                 mock.patch('django.db.transaction.atomic'):
-            with self.assertRaises(ConflitEtat) as ctx:  # en-tête sans motif
-                regles_etape.changer_ou_sauter(
-                    self._chantier('installe'), S.PLANIFIE,
-                    self._requete(motif=''),
-                    etat_avant=self._chantier('installe'))
-            self.assertEqual(ctx.exception.detail[regles_etape.CLE_MOTIF_REQUIS],
-                             regles_etape.CHAMP_MOTIF_SAUT)
-            ecrit.assert_not_called()
+            regles_etape.changer_ou_sauter(  # en-tête sans motif : passe
+                self._chantier('installe'), S.PLANIFIE,
+                self._requete(motif=''),
+                etat_avant=self._chantier('installe'))
+            self.assertFalse(trace.call_args.kwargs['motif'])
+            ecrit.reset_mock()
             regles_etape.changer_ou_sauter(
                 self._chantier('installe'), S.PLANIFIE,
                 self._requete(motif='Pose à refaire'),
@@ -518,10 +519,10 @@ class PvReceptionAvantInstalleTests(SimpleTestCase):
         self.assertIsNone(regles_etape.refus_emission_pv_reception(
             self._chantier(self.S.INSTALLE), self._requete(False, False)))
 
-    def test_f9_le_409_qui_demande_le_motif_est_celui_du_contrat(self):
-        attendu = _contrat()['pv_reception_avant_installe']['exemple_409_sans_motif']
-        self.assertEqual(regles_etape.corps_motif_pv_reception(
-            self._requete(True, True), 'etat_invalide'), attendu)
+    def test_f9_le_contrat_ne_demande_plus_de_motif(self):
+        self.assertNotIn('exemple_409_sans_motif',
+                         _contrat()['pv_reception_avant_installe'])
+        self.assertFalse(hasattr(regles_etape, 'corps_motif_pv_reception'))
 
     def test_directeur_passe_outre_et_le_journal_le_dit(self):
         chantier = self._chantier(self.S.PLANIFIE)
@@ -737,18 +738,11 @@ class MachineEtatsChantierTests(TestCase):
         return api.patch(f'{BASE}{self.inst.id}/', corps,
                          format='json', **extra)
 
-    def test_acht1500_saut_sans_motif_refuse_puis_motif_au_journal(self):
-        """ROUGE AVANT : le saut passait sans motif. Par la route : en-tête
-        sans motif → 409 qui le demande, rien d'écrit ; avec motif → 200 et
-        UNE ligne (étape quittée, atteinte, traversées, auteur, motif)."""
-        api, resas = self._directeur(), self._resas()
-        r = self._saut(api, motif='')
-        self.assertEqual(r.status_code, 409, r.data)
-        self.assertIn('écrivez le motif', str(r.data['statut'][0]))
-        self.assertEqual(r.data['motif_requis'], 'motif_passe_outre')
-        self.assertEqual(r.data['passe_outre'], 'directeur')
-        self._assert_rien_ecrit(Installation.Statut.SIGNE, resas)
-        self.assertFalse(self._journal_saut().exists())
+    def test_acht1500_saut_avec_motif_ecrit_au_journal(self):
+        """Par la route : en-tête et motif → 200 et UNE ligne (étape quittée,
+        atteinte, traversées, auteur, motif). Le motif n'est jamais exigé
+        (fondateur, 25/12/2026) : voir le test suivant."""
+        api = self._directeur()
         # Un responsable avec l'en-tête et un motif garde le 409 d'aujourd'hui.
         r = self._saut(self.api, motif='Je veux sauter')
         self.assertEqual(r.status_code, 409, r.data)
@@ -762,6 +756,15 @@ class MachineEtatsChantierTests(TestCase):
                         '— motif : Chantier posé en avance'):
             self.assertIn(attendu, ligne.detail)
         self.assertEqual(ligne.user.username, 'dir-acht1500')
+
+    def test_acht1500_saut_sans_motif_passe_ligne_sans_motif(self):
+        """Fondateur, 25/12/2026 — en-tête sans motif : le saut passe (200),
+        UNE ligne au journal, sans « — motif : »."""
+        r = self._saut(self._directeur(), motif='')
+        self.assertEqual(r.status_code, 200, r.data)
+        ligne = self._journal_saut().get()
+        self.assertIn('de « Signé » à « Installé »', ligne.detail)
+        self.assertNotIn('— motif :', ligne.detail)
 
     def _journal_saut(self):
         from django.apps import apps as django_apps

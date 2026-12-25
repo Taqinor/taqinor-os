@@ -366,15 +366,15 @@ def _emission(request, acte, geste, **options):
     return _detail(acte, avertissements=avertissements, request=request)
 
 
-def _emission_pv_gardee(request, acte, lancer, motif_exige=False):
+def _emission_pv_gardee(request, acte, lancer):
     """ACHT1428 — pas de PV de réception (ré)émis avant l'étape « Installé » :
     la règle (et le passe-outre du Directeur) vit côté chantiers. Vaut pour
     TOUT geste qui (ré)émet : émettre, régénérer, modifier un acte déjà émis
     (un chantier reculé d'étape ne réémet pas son PV en silence). Le
     passe-outre n'est inscrit au journal qu'après une émission RÉUSSIE, dans
     la même transaction. ``lancer()`` rend la réponse du geste.
-    ``motif_exige`` (tour 5, F-9 : l'émission) : le passe-outre sans motif
-    écrit reçoit un 409 qui le demande ; le motif va au journal."""
+    Le motif du passe-outre (``motif_passe_outre``, corps) n'est jamais
+    exigé (fondateur, 25/12/2026) : écrit, il va au journal."""
     if acte.type != T.RECEPTION:
         return lancer()
     from django.db import transaction
@@ -388,10 +388,6 @@ def _emission_pv_gardee(request, acte, lancer, motif_exige=False):
     if not regles_etape.raison_pv_reception_avant_installe(chantier):
         return lancer()
     motif = regles_etape.motif_du_saut(request)
-    if motif_exige and not motif:
-        return Response(
-            regles_etape.corps_motif_pv_reception(request, T.CODE_ETAT),
-            status=status.HTTP_409_CONFLICT)
     with transaction.atomic():  # émission par passe-outre
         reponse = lancer()
         if reponse.status_code == status.HTTP_200_OK:
@@ -408,7 +404,7 @@ class ActeEmettreView(_ActeVue):
         acte = self.acte
         return _emission_pv_gardee(request, acte, lambda: _emission(
             request, acte, services.emettre,
-            sans_montant=_sans_montant(request)), motif_exige=True)
+            sans_montant=_sans_montant(request)))
 
 
 class ActeRegenererView(_ActeVue):
