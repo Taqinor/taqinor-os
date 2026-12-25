@@ -976,6 +976,20 @@ class ConfirmationDatePoseTests(TestCase):
         self.assertEqual(r.status_code, 200, r.content)
         self.assertEqual((r.json()['peut_relire'], r.json()['photos']), (False, []))
 
+    def test_peut_relire_est_faux_hors_de_la_portee_de_la_relecture(self):
+        """Affecté à la pose d'un chantier qui n'est pas le sien, le technicien
+        responsable lit les photos ; la relecture répond 404, le droit servi est faux."""
+        url = f'{BASE}{self.inst.pk}/photos-client/'
+        for a_lui, dit in ((False, 'Chantier introuvable.'), (True, 'Photo introuvable.')):
+            compte = self._user('Technicien responsable')
+            Intervention.objects.filter(pk=self.interv.pk).update(technicien=compte)
+            Installation.objects.filter(pk=self.inst.pk).update(
+                technicien_responsable=compte if a_lui else None)
+            lu = _auth(compte).get(url)
+            self.assertEqual((lu.status_code, lu.json()['peut_relire']), (200, a_lui))
+            r = _auth(compte).post(f'{url}987654/relire/', {'decision': 'retirer'}, format='json')
+            self.assertEqual((r.status_code, r.json()['detail']), (404, dit))
+
     def test_un_technicien_sans_intervention_sur_le_chantier_recoit_404(self):
         etranger = self._user('Technicien', 'Karim', 'Saidi')
         self.assertEqual(_auth(etranger).get(self._url()).status_code, 404)

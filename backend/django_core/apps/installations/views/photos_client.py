@@ -26,7 +26,8 @@ from .. import field_services, photos_client
 from ..droits_intervention import refus_de_role
 from ..permissions import (
     LectureDeLEtatSeulement,
-    FicheReserveeAuBureau, REFUS_VUE_ETAT, lit_seulement_l_etat, peut_modifier_la_fiche,
+    FicheReserveeAuBureau, REFUS_VUE_ETAT, la_route_ouvre, lit_seulement_l_etat,
+    peut_modifier_la_fiche,
 )
 from . import _openapi as oa
 
@@ -161,13 +162,17 @@ class SonMemoInterventionView(oa.JsonOnlyMixin, APIView):
 
 
 class _ChantierMixin:
-    def _chantier(self, request, pk):
+    def get_queryset(self):
+        # Portée de la requête en cours : large en lecture, stricte en écriture.
         from ..confirmation_pose import chantiers_lisibles
+        return chantiers_lisibles(self.request)
+
+    def _chantier(self, request, pk):
         if lit_seulement_l_etat(request.user):
             raise PermissionDenied(REFUS_VUE_ETAT)
         if not 1 <= int(pk) <= oa.ID_MAX:
             raise NotFound('Chantier introuvable.')
-        installation = chantiers_lisibles(request).filter(pk=pk).first()
+        installation = self.get_queryset().filter(pk=pk).first()
         if installation is None:
             raise NotFound('Chantier introuvable.')
         return installation
@@ -180,7 +185,8 @@ class PhotosClientChantierView(_ChantierMixin, oa.JsonOnlyMixin, APIView):
     def get(self, request, pk):
         installation = self._chantier(request, pk)
         return Response(photos_client.photos_du_chantier(
-            installation, _ecrit_au_bureau(request, self)))
+            installation, la_route_ouvre(
+                RelirePhotoClientView, 'post', request.user, installation)))
 
 
 class PhotoApercuClientView(_ChantierMixin, oa.JsonOnlyMixin, APIView):
