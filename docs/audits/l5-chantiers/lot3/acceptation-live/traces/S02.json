@@ -1,0 +1,360 @@
+{
+ "profil": "rev_directeur",
+ "parcours": "S02",
+ "debut": "2026-12-25T01:59:07.215Z",
+ "connexion_ms": 2841,
+ "gestes": [
+  {
+   "nom": "Aujourd hui",
+   "vu": {
+    "enc": "À encaisser | 1 384 420 | DH | 18 étapes atteintes, pas encore payées | À régler maintenant | 10, du plus urgent au moins urgent | Usine Atlas Plast — Mohammedia | Conflit aujourd'hui : Hamza Chef aussi sur Omar Tazi — Casablanca. | Ouvrir le planning | Riad Fassi — Fès | Conflit dimanche : Équipe Hamza aussi sur Usine Atlas Plast — Mohammedia. | Ouvrir le planning | Omar Tazi — Casablanca | Pose prévue le 25 déc., acompte non reçu. | Demander l’acompte | Hôtel Al Kasbah — Marrakech | En retard de 2 jours. | Replanifier et prévenir | Riad Fassi — Fès | Pose prévue le 27 déc., acompte non reçu, 2 articles manquent. | Demander l’acompte | Commander les manques | Ferme Aït Lahcen — Berrechid | ",
+    "reg": "À régler maintenant | 10, du plus urgent au moins urgent | Usine Atlas Plast — Mohammedia | Conflit aujourd'hui : Hamza Chef aussi sur Omar Tazi — Casablanca. | Ouvrir le planning | Riad Fassi — Fès | Conflit dimanche : Équipe Hamza aussi sur Usine Atlas Plast — Mohammedia. | Ouvrir le planning | Omar Tazi — Casablanca | Pose prévue le 25 déc., acompte non reçu. | Demander l’acompte | Hôtel Al Kasbah — Marrakech | En retard de 2 jours. | Replanifier et prévenir | Riad Fassi — Fès | Pose prévue le 27 déc., acompte non reçu, 2 articles manquent. | Demander l’acompte | Commander les manques | Ferme Aït Lahcen — Berrechid | Pose prévue le 29 déc., acompte non reçu. | Demander l’acompte | Youssef"
+   },
+   "ms": 8333,
+   "url": "/chantiers/aujourdhui",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | Chantiers | Chantiers en cours | ",
+   "dh": [
+    " DH",
+    "420 DH"
+   ],
+   "capture": "S02-01-Aujourd-hui.png",
+   "reponses_api_lues": 14,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "argent 75",
+   "vu": "{\"installation\":75,\"reference\":\"CHT-202612-0008\",\"vendu_ttc\":\"81000.00\",\"acompte_ttc\":\"24300.00\",\"acompte_recu\":true,\"encaisse_ttc\":\"56700.00\",\"reste_ttc\":\"24300.00\",\"prochaine_echeance\":{\"libelle\":\"Solde\",\"pourcentage\":30,\"montant_ttc\":\"24300.00\",\"a_facturer\":true},\"cout\":{\"prevu\":\"41660.00\",\"depense\":\"41660.00\",\"source\":\"materiel_sorti\"}}",
+   "ms": 1191,
+   "url": "/chantiers/aujourdhui",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout e",
+   "dh": [
+    " DH",
+    "420 DH"
+   ],
+   "reponses_api_lues": 0,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "argent 76",
+   "vu": "{\"installation\":76,\"reference\":\"CHT-202612-0009\",\"vendu_ttc\":\"70000.00\",\"acompte_ttc\":\"21000.00\",\"acompte_recu\":true,\"encaisse_ttc\":\"49000.00\",\"reste_ttc\":\"21000.00\",\"prochaine_echeance\":{\"libelle\":\"Solde\",\"pourcentage\":30,\"montant_ttc\":\"21000.00\",\"a_facturer\":true},\"cout\":{\"prevu\":\"32400.00\",\"depense\":\"32400.00\",\"source\":\"materiel_sorti\"}}",
+   "ms": 1169,
+   "url": "/chantiers/aujourdhui",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout e",
+   "dh": [
+    " DH",
+    "420 DH"
+   ],
+   "reponses_api_lues": 0,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "argent 79",
+   "vu": "{\"installation\":79,\"reference\":\"CHT-202612-0012\",\"vendu_ttc\":\"125000.00\",\"acompte_ttc\":\"37500.00\",\"acompte_recu\":false,\"encaisse_ttc\":\"0.00\",\"reste_ttc\":\"125000.00\",\"prochaine_echeance\":{\"libelle\":\"Acompte\",\"pourcentage\":30,\"montant_ttc\":\"37500.00\",\"a_facturer\":true},\"cout\":{\"prevu\":\"75640.00\",\"depense\":null,\"source\":null}}",
+   "ms": 1148,
+   "url": "/chantiers/aujourdhui",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout e",
+   "dh": [
+    " DH",
+    "420 DH"
+   ],
+   "reponses_api_lues": 0,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "argent 82",
+   "vu": "{\"installation\":82,\"reference\":\"CHT-202612-0015\",\"vendu_ttc\":\"45000.00\",\"acompte_ttc\":\"13500.00\",\"acompte_recu\":false,\"encaisse_ttc\":\"0.00\",\"reste_ttc\":\"45000.00\",\"prochaine_echeance\":{\"libelle\":\"Acompte\",\"pourcentage\":30,\"montant_ttc\":\"13500.00\",\"a_facturer\":true},\"cout\":{\"prevu\":\"2500.00\",\"depense\":null,\"source\":null}}",
+   "ms": 1099,
+   "url": "/chantiers/aujourdhui",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout e",
+   "dh": [
+    " DH",
+    "420 DH"
+   ],
+   "reponses_api_lues": 0,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "Par étape",
+   "vu": [
+    "Villa Opposée — test | Rabat | Résidentiel | CHT-202612-0014 | à surveiller : | Acompte attendu | Matériel à renseigner",
+    "Boulangerie Nour | Salé · 16 kWc | Industriel / Commercial | CHT-202612-0012 | à surveiller : | Acompte attendu | Matériel en stock",
+    "Villa El Amrani | Témara | Résidentiel · 4,6 kWc | CHT-202612-0011 | à surveiller : | Acompte attendu | Matériel en stock",
+    "Omar Tazi | Casablanca | CHT-202612-0001 | à régler : | Pose ven. 25 déc., acompte non reçu | Matériel en stock | H",
+    "Ferme Aït Lahcen | Berrechid | Agricole (pompage) · 7 kWc | CHT-202612-0013 | à régler : | Pose mar. 29 déc., acompte non reçu | Livraison lun. 28 | H",
+    "Maison Sans Nouvelle — test | Salé | Résidentiel | CHT-202612-0015 | à surveiller : | Acompte attendu | à surveiller : | Client sans nouvelle depuis 9 jours | Matériel à renseigner",
+    "Villa Idrissi | Mohammedia | Résidentiel · 5,8 kWc | CHT-202612-0004 | à surveiller : | Matériel complet, date de pose à fixer | à surveiller : | Dossier réseau à renseigner | Matériel complet",
+    "Riad Fassi | Fès | Résidentiel · 6,6 kWc | CHT-202612-0003 | à régler : | 2 articles manquent, acompte non reçu, pose dim. 27 déc. | Manque 2 | H",
+    "Youssef Bennani | Casablanca | Résidentiel · 6,96 kWc | CHT-202612-0002 | à surveiller : | Pose mar. 29 déc., client à confirmer | à surveiller : | Dossier réseau à renseigner | Matériel complet | H",
+    "Usine Atlas Plast | Mohammedia · 120 kWc | Industriel / Commercial | CHT-202612-0006 | tout va bien : | Pose jour 2 sur 4 · Équipe Hamza | Matériel complet | H",
+    "Hôtel Al Kasbah | Marrakech · 37 kWc | Industriel / Commercial | CHT-202612-0005 | à régler : | En retard de 2 jours | Matériel complet | K",
+    "Omar Chraibi | Rabat | Résidentiel · 8,1 kWc | CHT-202612-0008 | à surveiller : | Réception à faire, posé il y a 8 jours | à surveiller : | 2 réserves ouvertes | Matériel posé | Y",
+    "Coopérative Agdal | Meknès | Agricole (pompage) · 8 kWc | CHT-202612-0007 | tout va bien : | Mise en service aujourd'hui | Matériel posé | Y",
+    "École Al Manar | Kénitra · 23 kWc | Industriel / Commercial | CHT-202612-0010 | à surveiller : | Livraison du matériel à encaisser | à surveiller : | 1 réserve ouverte | Matériel posé",
+    "Villa Tazi | Rabat | Résidentiel · 6 kWc | CHT-202612-0009 | à surveiller : | Solde à encaisser | Matériel posé"
+   ],
+   "ms": 6395,
+   "url": "/chantiers",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Plan",
+   "dh": [
+    "320 DH",
+    "500 DH",
+    "600 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH"
+   ],
+   "capture": "S02-06-Par-étape.png",
+   "reponses_api_lues": 8,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "fiche 78",
+   "vu": {
+    "entete": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 15 chantiers en cours | Tous | 15 | En retard | 1 | Matériel manquant | 1 | Prêts à poser | 1 | Mes chantiers | Par étape | Liste | Carte | Signé | 4 | 94 320 DH à encaisser | Villa Opposée — test | Rabat | Résidentiel | CHT-202612-0014 | à surveiller : | Acompte attendu | Matériel à renseigner | Boulangerie Nour | Salé · 16 kWc | Industriel / Commercial | CHT-202612-0012 | à surveiller : | Acompte attendu | Matériel en stock | V",
+    "prochaine": {
+     "cle": "demander_acompte",
+     "libelle": "Demander l'acompte",
+     "detail": null,
+     "geste": "demander_acompte"
+    }
+   },
+   "ms": 8380,
+   "url": "/chantiers?id=78",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Plan",
+   "dh": [
+    "320 DH",
+    "500 DH",
+    "600 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    " 0 DH",
+    "000 DH",
+    "960 DH"
+   ],
+   "capture": "S02-07-fiche-78.png",
+   "reponses_api_lues": 24,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "fiche 80",
+   "vu": {
+    "entete": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 15 chantiers en cours | Tous | 15 | En retard | 1 | Matériel manquant | 1 | Prêts à poser | 1 | Mes chantiers | Par étape | Liste | Carte | Signé | 4 | 94 320 DH à encaisser | Villa Opposée — test | Rabat | Résidentiel | CHT-202612-0014 | à surveiller : | Acompte attendu | Matériel à renseigner | Boulangerie Nour | Salé · 16 kWc | Industriel / Commercial | CHT-202612-0012 | à surveiller : | Acompte attendu | Matériel en stock | V",
+    "prochaine": {
+     "cle": "demander_acompte",
+     "libelle": "Demander l'acompte",
+     "detail": null,
+     "geste": "demander_acompte"
+    }
+   },
+   "ms": 8684,
+   "url": "/chantiers?id=80",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Plan",
+   "dh": [
+    "320 DH",
+    "500 DH",
+    "600 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    " 0 DH",
+    "000 DH",
+    "780 DH"
+   ],
+   "capture": "S02-08-fiche-80.png",
+   "reponses_api_lues": 24,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "fiche 69",
+   "vu": {
+    "entete": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 15 chantiers en cours | Tous | 15 | En retard | 1 | Matériel manquant | 1 | Prêts à poser | 1 | Mes chantiers | Par étape | Liste | Carte | Signé | 4 | 94 320 DH à encaisser | Villa Opposée — test | Rabat | Résidentiel | CHT-202612-0014 | à surveiller : | Acompte attendu | Matériel à renseigner | Boulangerie Nour | Salé · 16 kWc | Industriel / Commercial | CHT-202612-0012 | à surveiller : | Acompte attendu | Matériel en stock | V",
+    "prochaine": {
+     "cle": "confirmer_pose",
+     "libelle": "Confirmer la pose avec Youssef Bennani",
+     "detail": "Pose du 29 déc. : le client n'a pas encore confirmé.",
+     "geste": "envoyer_rappel_whatsapp"
+    }
+   },
+   "ms": 8727,
+   "url": "/chantiers?id=69",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Plan",
+   "dh": [
+    "320 DH",
+    "500 DH",
+    "600 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    " 18 600 DH",
+    "600 DH",
+    "000 DH",
+    "600 DH",
+    "400 DH",
+    "540 DH"
+   ],
+   "capture": "S02-09-fiche-69.png",
+   "reponses_api_lues": 24,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "fiche 73",
+   "vu": {
+    "entete": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 15 chantiers en cours | Tous | 15 | En retard | 1 | Matériel manquant | 1 | Prêts à poser | 1 | Mes chantiers | Par étape | Liste | Carte | Signé | 4 | 94 320 DH à encaisser | Villa Opposée — test | Rabat | Résidentiel | CHT-202612-0014 | à surveiller : | Acompte attendu | Matériel à renseigner | Boulangerie Nour | Salé · 16 kWc | Industriel / Commercial | CHT-202612-0012 | à surveiller : | Acompte attendu | Matériel en stock | V",
+    "prochaine": {
+     "cle": "terminer_pose",
+     "libelle": "Terminer la pose",
+     "detail": null,
+     "geste": null
+    }
+   },
+   "ms": 8952,
+   "url": "/chantiers?id=73",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Plan",
+   "dh": [
+    "320 DH",
+    "500 DH",
+    "600 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    " 294 000 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    "560 DH"
+   ],
+   "capture": "S02-10-fiche-73.png",
+   "reponses_api_lues": 24,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "fiche 75",
+   "vu": {
+    "entete": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 15 chantiers en cours | Tous | 15 | En retard | 1 | Matériel manquant | 1 | Prêts à poser | 1 | Mes chantiers | Par étape | Liste | Carte | Signé | 4 | 94 320 DH à encaisser | Villa Opposée — test | Rabat | Résidentiel | CHT-202612-0014 | à surveiller : | Acompte attendu | Matériel à renseigner | Boulangerie Nour | Salé · 16 kWc | Industriel / Commercial | CHT-202612-0012 | à surveiller : | Acompte attendu | Matériel en stock | V",
+    "prochaine": {
+     "cle": "fixer_reception",
+     "libelle": "Fixer la réception avec le client",
+     "detail": null,
+     "geste": "fixer_reception"
+    }
+   },
+   "ms": 8905,
+   "url": "/chantiers?id=75",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Plan",
+   "dh": [
+    "320 DH",
+    "500 DH",
+    "600 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    " 32 400 DH",
+    " 24 300 DH",
+    "300 DH",
+    "000 DH",
+    "700 DH",
+    "300 DH"
+   ],
+   "capture": "S02-11-fiche-75.png",
+   "reponses_api_lues": 24,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "fiche 76",
+   "vu": {
+    "entete": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 15 chantiers en cours | Tous | 15 | En retard | 1 | Matériel manquant | 1 | Prêts à poser | 1 | Mes chantiers | Par étape | Liste | Carte | Signé | 4 | 94 320 DH à encaisser | Villa Opposée — test | Rabat | Résidentiel | CHT-202612-0014 | à surveiller : | Acompte attendu | Matériel à renseigner | Boulangerie Nour | Salé · 16 kWc | Industriel / Commercial | CHT-202612-0012 | à surveiller : | Acompte attendu | Matériel en stock | V",
+    "prochaine": {
+     "cle": "facturer_etape",
+     "libelle": "Facturer : Solde",
+     "detail": "Solde à encaisser.",
+     "geste": "facturer_etape"
+    }
+   },
+   "ms": 8601,
+   "url": "/chantiers?id=76",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Plan",
+   "dh": [
+    "320 DH",
+    "500 DH",
+    "600 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    " 28 000 DH",
+    " 21 000 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH"
+   ],
+   "capture": "S02-12-fiche-76.png",
+   "reponses_api_lues": 24,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "fiche 82",
+   "vu": {
+    "entete": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 15 chantiers en cours | Tous | 15 | En retard | 1 | Matériel manquant | 1 | Prêts à poser | 1 | Mes chantiers | Par étape | Liste | Carte | Signé | 4 | 94 320 DH à encaisser | Villa Opposée — test | Rabat | Résidentiel | CHT-202612-0014 | à surveiller : | Acompte attendu | Matériel à renseigner | Boulangerie Nour | Salé · 16 kWc | Industriel / Commercial | CHT-202612-0012 | à surveiller : | Acompte attendu | Matériel en stock | V",
+    "prochaine": {
+     "cle": "demander_acompte",
+     "libelle": "Demander l'acompte",
+     "detail": null,
+     "geste": "demander_acompte"
+    }
+   },
+   "ms": 8588,
+   "url": "/chantiers?id=82",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Plan",
+   "dh": [
+    "320 DH",
+    "500 DH",
+    "600 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    " 0 DH",
+    "000 DH",
+    "500 DH"
+   ],
+   "capture": "S02-13-fiche-82.png",
+   "reponses_api_lues": 24,
+   "http": [],
+   "console": []
+  }
+ ],
+ "argentServi": [
+  "total_ttc @ /installations/chantiers/aujourdhui/",
+  "montant @ /installations/chantiers/aujourdhui/",
+  "montant @ /installations/chantiers/80/argent/",
+  "montant @ /installations/chantiers/70/argent/",
+  "montant @ /installations/chantiers/68/argent/",
+  "total_ttc @ /installations/chantiers/synthese/",
+  "montant @ /installations/chantiers/synthese/",
+  "montant @ /installations/chantiers/78/argent/",
+  "prix_achat @ /stock/produits/",
+  "marge @ /stock/produits/",
+  "montant @ /installations/chantiers/69/argent/",
+  "montant @ /installations/chantiers/73/argent/",
+  "montant @ /installations/chantiers/75/argent/",
+  "montant @ /installations/chantiers/76/argent/",
+  "montant @ /installations/chantiers/82/argent/"
+ ],
+ "fin": "2026-12-25T02:00:28.085Z"
+}

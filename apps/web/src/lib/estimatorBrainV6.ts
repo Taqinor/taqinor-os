@@ -46,6 +46,7 @@ import { type LngLat } from './roof';
 import { PERIMETER_SETBACK_M, retraitsSaisis, type PerimeterSetbacks } from './roofPro2';
 import { PANEL2_WATT, type ConfigFamily, type PackResult, type PanelGrid, type TariffGrid, annualSavingsMad, billToAnnualKwh, neededPanelsForTarget, optimalSouthTiltDeg, packConfig, roofDominantAzimuthDeg, tariffForCity } from './estimatorBrainV2';
 import { type YieldFn, type YieldSource } from './estimatorBrainV4';
+import { BUDGET_PANNEAUX, contourRentrant } from './remplissageAiles';
 import { departageAspect, departageBase, productionFields, configProduction, type EvalProductionSourced } from './estimatorBrainCommun';
 
 export { PANEL2_WATT };
@@ -672,6 +673,8 @@ export interface MatrixV6Result {
   roofAlignedAzimuthDeg: number;
   offSouthDeg: number;
   roofLimited: boolean;
+  /** Contour rentrant : le remplissage automatique peut loger plus que toute ligne (pose par ailes) — aucun « maximum » n'est annoncé. */
+  maxInconnu?: true;
   /** TOUTES les configs évaluées : la MATRICE complète à afficher. */
   rows: MatrixEvalV6[];
   /** Le VRAI maximum sur tout le balayage (plafonné au besoin). */
@@ -782,6 +785,7 @@ export function fineGridMatrixV6(
     roofAlignedAzimuthDeg: roofAz,
     offSouthDeg,
     roofLimited: needed > 0 && w.placedCount < needed,
+    ...(contourRentrant(ring) && rows.every((r) => r.fitCount <= BUDGET_PANNEAUX) ? { maxInconnu: true as const } : {}),
     rows,
     winner: w,
     optimumRow: {

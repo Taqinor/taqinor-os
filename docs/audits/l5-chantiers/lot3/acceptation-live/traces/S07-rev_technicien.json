@@ -1,0 +1,41 @@
+{
+ "profil": "rev_technicien",
+ "parcours": "S07-rev_technicien",
+ "debut": "2026-12-25T02:08:14.223Z",
+ "connexion_ms": 2756,
+ "gestes": [
+  {
+   "nom": "technicien sans bouton",
+   "vu": {
+    "url": "/planification",
+    "bouton_indispo": [],
+    "texte": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | CHANTIERS | TECHNICIEN | Ma journée | Chantiers | Demandes d'achat | Interventions | Planification | Parc instal"
+   },
+   "ms": 5142,
+   "url": "/planification",
+   "texte": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | CHANTIERS | TECHNICIEN | Ma journée | Chantiers | Demandes d'achat | Interventions | Planification | Parc installé | Atelier | Production | Outillage | Aujourd'hui | Matériel | Toutes les apps | Déconnexion | Planification | R | Planning | Vendredi 25 décembre | Autres vues | Tout est à jour · 10:30 | Semaine du 21 décembre | lun. 21 au dim. 27 · 3 équipes | Semaine | Mois | Carte | Équipes | Lun. | 21 | Mar. | 22 | Mer. | 23 | Jeu. | 24 | Ven. | 25 | Sam. | 26 | Dim. | 27 | H | Équipe Hamza | 3 poseurs | Libre | Libre | Libre | Usine Atlas Plast — Mohammedia | Pose · 216 panneaux · 120 kWc · jours 1 à 4 | Hamza Chef : deux chantiers | Riad Fassi | Fès · Pose | 2 manquent | Client à confirmer | En double | Deux chantiers le même jour | K | Équipe Karim | 3 poseurs | Non visible avec votre compte | Y | Proposé | lun. 28 | Équipe Youssef | 2 ",
+   "dh": [],
+   "capture": "S07-rev_technicien-01-technicien-sans-bouton.png",
+   "reponses_api_lues": 24,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "POST refusé",
+   "vu": {
+    "equipe": 3,
+    "s": 403,
+    "d": "Seul le bureau modifie la fiche du chantier."
+   },
+   "ms": 986,
+   "url": "/planification",
+   "texte": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | CHANTIERS | TECHNICIEN | Ma journée | Chantiers | Demandes d'achat | Interventions | Planification | Parc installé | Atelier | Production | Outillage | Aujourd'hui | Matériel | Toutes les apps | Déconnexion | Planification | R | Planning | Vendredi 25 décembre | Autres vues | Tout est à jour · 10:30 | Semaine du 21 décembre | lun. 21 au dim. 27 · 3 équipes | Semaine | Mois | Carte | Équipes | Lun. | 21 | Mar. | 22 | Mer. | 23 | Jeu. | 24 | Ven. | 25 | Sam. | 26 | Dim. | 27 | H | Équipe Hamza | 3 poseurs | Libre | Libre | Libre | Usine Atlas Plast — Mohammedia | Pose · 216 panneaux · 120 kWc · jours 1 à 4 | Hamza Chef : deux chantiers | Riad Fassi | Fès · Pose | 2 manquent | Client à confirmer | En double | Deux chantiers le même jour | K | Équipe Karim | 3 poseurs | Non visible avec votre compte | Y | Proposé | lun. 28 | Équipe Youssef | 2 ",
+   "dh": [],
+   "reponses_api_lues": 0,
+   "http": [],
+   "console": []
+  }
+ ],
+ "argentServi": [],
+ "fin": "2026-12-25T02:08:20.436Z"
+}

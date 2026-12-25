@@ -1,0 +1,85 @@
+{
+ "installation": 75,
+ "date_pose": "2026-12-17",
+ "date_pose_fin": null,
+ "equipe_nom": "Équipe Youssef",
+ "signature": null,
+ "reserves": [
+  {
+   "id": 1,
+   "description": "Goulotte du garage à refixer",
+   "origine": "reception",
+   "bloquante": false,
+   "date_echeance": "2026-12-29",
+   "responsable": "Équipe Karim",
+   "statut": "ouverte",
+   "levee_le": null,
+   "retrait": null,
+   "intervention": null,
+   "photo": null,
+   "memo": null
+  },
+  {
+   "id": 2,
+   "description": "Étiquetage du tableau AC à compléter",
+   "origine": "reception",
+   "bloquante": false,
+   "date_echeance": "2026-12-31",
+   "responsable": "Équipe Hamza",
+   "statut": "ouverte",
+   "levee_le": null,
+   "retrait": null,
+   "intervention": null,
+   "photo": null,
+   "memo": null
+  },
+  {
+   "id": 4,
+   "description": "Saisie de contrôle",
+   "origine": "reception",
+   "bloquante": true,
+   "date_echeance": "2027-01-01",
+   "responsable": "",
+   "statut": "ouverte",
+   "levee_le": null,
+   "retrait": {
+    "le": "2026-12-25T02:22:50+00:00",
+    "par": "Responsable",
+    "motif": "Saisie par erreur pendant l’essai"
+   },
+   "intervention": null,
+   "photo": {
+    "id": 153,
+    "url": "/api/django/records/attachments/153/download/",
+    "nom": "reserve.png"
+   },
+   "memo": null
+  },
+  {
+   "id": 5,
+   "description": "Saisie de contrôle avec mémo",
+   "origine": "intervention",
+   "bloquante": false,
+   "date_echeance": null,
+   "responsable": "",
+   "statut": "ouverte",
+   "levee_le": null,
+   "retrait": {
+    "le": "2026-12-25T02:23:00+00:00",
+    "par": "Responsable",
+    "motif": "Saisie par erreur pendant l’essai"
+   },
+   "intervention": 15,
+   "photo": null,
+   "memo": {
+    "id": 1,
+    "url": "/api/django/installations/interventions/15/memos/1/fichier/",
+    "audio_reserve": false,
+    "transcription": null
+   }
+  }
+ ],
+ "peut_retirer_reserve": true,
+ "peut_lever_reserve": true,
+ "peut_ajouter_reserve": true
+}

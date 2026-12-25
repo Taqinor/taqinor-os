@@ -1,0 +1,987 @@
+{
+ "date": "2026-12-25",
+ "jour_libelle": "Vendredi 25 décembre",
+ "synthese": {
+  "date": "2026-12-25",
+  "en_cours": 15,
+  "a_l_heure": 11,
+  "en_retard": 1,
+  "nb_a_regler": 3,
+  "parts": [
+   {
+    "cle": "a_l_heure",
+    "libelle": "à l'heure",
+    "nombre": 11
+   },
+   {
+    "cle": "a_regler",
+    "libelle": "à régler",
+    "nombre": 3
+   },
+   {
+    "cle": "en_retard",
+    "libelle": "en retard",
+    "nombre": 1
+   }
+  ],
+  "par_etape": [
+   {
+    "cle": "signe",
+    "libelle": "Signé",
+    "nombre": 4,
+    "a_encaisser_ttc": "94320.00"
+   },
+   {
+    "cle": "materiel_commande",
+    "libelle": "Matériel commandé",
+    "nombre": 2,
+    "a_encaisser_ttc": "157500.00"
+   },
+   {
+    "cle": "planifie",
+    "libelle": "Planifié",
+    "nombre": 3,
+    "a_encaisser_ttc": "114600.00"
+   },
+   {
+    "cle": "en_cours",
+    "libelle": "En cours",
+    "nombre": 2,
+    "a_encaisser_ttc": "774000.00"
+   },
+   {
+    "cle": "installe",
+    "libelle": "Installé",
+    "nombre": 2,
+    "a_encaisser_ttc": "90000.00"
+   },
+   {
+    "cle": "receptionne",
+    "libelle": "Réceptionné",
+    "nombre": 2,
+    "a_encaisser_ttc": "154000.00"
+   },
+   {
+    "cle": "cloture",
+    "libelle": "Clôturé",
+    "nombre": 0,
+    "a_encaisser_ttc": null
+   }
+  ],
+  "filtres": {
+   "tous": 15,
+   "en_retard": 1,
+   "materiel_manquant": 1,
+   "prets_a_poser": 0
+  },
+  "badge_materiel": 1,
+  "retards": [
+   {
+    "installation_id": 72,
+    "reference": "CHT-202612-0005",
+    "client": "Hôtel Al Kasbah",
+    "ville": "Marrakech",
+    "jours_retard": 2,
+    "fin_prevue": "2026-12-23",
+    "cause": null
+   }
+  ],
+  "prets_a_poser": {
+   "nombre": 0,
+   "chantiers": []
+  },
+  "prets_a_dater": {
+   "nombre": 1,
+   "chantiers": [
+    {
+     "installation_id": 71,
+     "reference": "CHT-202612-0004",
+     "client": "Villa Idrissi",
+     "ville": "Mohammedia",
+     "resume": "Matériel complet, acompte reçu, date de pose à fixer",
+     "avertissement_dossier": "Dossier réseau à renseigner"
+    }
+   ]
+  },
+  "positions": [
+   {
+    "installation_id": 68,
+    "reference": "CHT-202612-0001",
+    "client": "Omar Tazi",
+    "ville": "Casablanca",
+    "statut": "signe",
+    "latitude": 33.5731,
+    "longitude": -7.5898
+   },
+   {
+    "installation_id": 69,
+    "reference": "CHT-202612-0002",
+    "client": "Youssef Bennani",
+    "ville": "Casablanca",
+    "statut": "planifie",
+    "latitude": 33.57,
+    "longitude": -7.59
+   },
+   {
+    "installation_id": 70,
+    "reference": "CHT-202612-0003",
+    "client": "Riad Fassi",
+    "ville": "Fès",
+    "statut": "planifie",
+    "latitude": 34.03,
+    "longitude": -5
+   },
+   {
+    "installation_id": 71,
+    "reference": "CHT-202612-0004",
+    "client": "Villa Idrissi",
+    "ville": "Mohammedia",
+    "statut": "planifie",
+    "latitude": null,
+    "longitude": null
+   },
+   {
+    "installation_id": 72,
+    "reference": "CHT-202612-0005",
+    "client": "Hôtel Al Kasbah",
+    "ville": "Marrakech",
+    "statut": "en_cours",
+    "latitude": null,
+    "longitude": null
+   },
+   {
+    "installation_id": 73,
+    "reference": "CHT-202612-0006",
+    "client": "Usine Atlas Plast",
+    "ville": "Mohammedia",
+    "statut": "en_cours",
+    "latitude": 33.69,
+    "longitude": -7.38
+   },
+   {
+    "installation_id": 74,
+    "reference": "CHT-202612-0007",
+    "client": "Coopérative Agdal",
+    "ville": "Meknès",
+    "statut": "installe",
+    "latitude": null,
+    "longitude": null
+   },
+   {
+    "installation_id": 75,
+    "reference": "CHT-202612-0008",
+    "client": "Omar Chraibi",
+    "ville": "Rabat",
+    "statut": "installe",
+    "latitude": null,
+    "longitude": null
+   },
+   {
+    "installation_id": 76,
+    "reference": "CHT-202612-0009",
+    "client": "Villa Tazi",
+    "ville": "Rabat",
+    "statut": "receptionne",
+    "latitude": null,
+    "longitude": null
+   },
+   {
+    "installation_id": 77,
+    "reference": "CHT-202612-0010",
+    "client": "École Al Manar",
+    "ville": "Kénitra",
+    "statut": "receptionne",
+    "latitude": null,
+    "longitude": null
+   },
+   {
+    "installation_id": 78,
+    "reference": "CHT-202612-0011",
+    "client": "Villa El Amrani",
+    "ville": "Témara",
+    "statut": "signe",
+    "latitude": null,
+    "longitude": null
+   },
+   {
+    "installation_id": 79,
+    "reference": "CHT-202612-0012",
+    "client": "Boulangerie Nour",
+    "ville": "Salé",
+    "statut": "signe",
+    "latitude": null,
+    "longitude": null
+   },
+   {
+    "installation_id": 80,
+    "reference": "CHT-202612-0013",
+    "client": "Ferme Aït Lahcen",
+    "ville": "Berrechid",
+    "statut": "materiel_commande",
+    "latitude": null,
+    "longitude": null
+   },
+   {
+    "installation_id": 81,
+    "reference": "CHT-202612-0014",
+    "client": "Villa Opposée — test",
+    "ville": "Rabat",
+    "statut": "signe",
+    "latitude": null,
+    "longitude": null
+   },
+   {
+    "installation_id": 82,
+    "reference": "CHT-202612-0015",
+    "client": "Maison Sans Nouvelle — test",
+    "ville": "Salé",
+    "statut": "materiel_commande",
+    "latitude": null,
+    "longitude": null
+   }
+  ],
+  "clients_sans_nouvelle": {
+   "seuil_jours": 7,
+   "chantiers": [
+    {
+     "installation_id": 82,
+     "jours": 9,
+     "derniere_nouvelle": "2026-12-16"
+    }
+   ]
+  },
+  "a_encaisser": {
+   "montant_ttc": "1384420.00",
+   "nb_etapes": 18,
+   "nb_tranches": 18,
+   "total_ttc": "1384420.00",
+   "tranches": [
+    {
+     "installation_id": 68,
+     "cle": "acompte",
+     "libelle": "Acompte",
+     "montant_ttc": "33120.00"
+    },
+    {
+     "installation_id": 69,
+     "cle": "materiel",
+     "libelle": "Livraison du matériel",
+     "montant_ttc": "37200.00"
+    },
+    {
+     "installation_id": 70,
+     "cle": "acompte",
+     "libelle": "Acompte",
+     "montant_ttc": "16200.00"
+    },
+    {
+     "installation_id": 70,
+     "cle": "materiel",
+     "libelle": "Livraison du matériel",
+     "montant_ttc": "32400.00"
+    },
+    {
+     "installation_id": 71,
+     "cle": "materiel",
+     "libelle": "Livraison du matériel",
+     "montant_ttc": "28800.00"
+    },
+    {
+     "installation_id": 72,
+     "cle": "materiel",
+     "libelle": "Livraison du matériel",
+     "montant_ttc": "186000.00"
+    },
+    {
+     "installation_id": 73,
+     "cle": "materiel",
+     "libelle": "Livraison du matériel",
+     "montant_ttc": "588000.00"
+    },
+    {
+     "installation_id": 74,
+     "cle": "materiel",
+     "libelle": "Livraison du matériel",
+     "montant_ttc": "90000.00"
+    },
+    {
+     "installation_id": 76,
+     "cle": "solde",
+     "libelle": "Solde",
+     "montant_ttc": "21000.00"
+    },
+    {
+     "installation_id": 77,
+     "cle": "materiel",
+     "libelle": "Livraison du matériel",
+     "montant_ttc": "114000.00"
+    },
+    {
+     "installation_id": 77,
+     "cle": "solde",
+     "libelle": "Solde",
+     "montant_ttc": "19000.00"
+    },
+    {
+     "installation_id": 78,
+     "cle": "acompte",
+     "libelle": "Acompte",
+     "montant_ttc": "11700.00"
+    },
+    {
+     "installation_id": 79,
+     "cle": "acompte",
+     "libelle": "Acompte",
+     "montant_ttc": "37500.00"
+    },
+    {
+     "installation_id": 80,
+     "cle": "acompte",
+     "libelle": "Acompte",
+     "montant_ttc": "39000.00"
+    },
+    {
+     "installation_id": 80,
+     "cle": "materiel",
+     "libelle": "Livraison du matériel",
+     "montant_ttc": "78000.00"
+    },
+    {
+     "installation_id": 81,
+     "cle": "acompte",
+     "libelle": "Acompte",
+     "montant_ttc": "12000.00"
+    },
+    {
+     "installation_id": 82,
+     "cle": "acompte",
+     "libelle": "Acompte",
+     "montant_ttc": "13500.00"
+    },
+    {
+     "installation_id": 82,
+     "cle": "materiel",
+     "libelle": "Livraison du matériel",
+     "montant_ttc": "27000.00"
+    }
+   ]
+  }
+ },
+ "equipes_sorties": {
+  "sorties": 2,
+  "total": 3,
+  "detail": [
+   {
+    "equipe_id": 1,
+    "technicien_id": null,
+    "nom": "Équipe Hamza",
+    "initiale": "H",
+    "statut": "sur_site",
+    "etat_libelle": "sur site depuis 08:12",
+    "depuis": "08:12",
+    "motif": null,
+    "jusquau": null
+   },
+   {
+    "equipe_id": 3,
+    "technicien_id": null,
+    "nom": "Équipe Karim",
+    "initiale": "K",
+    "statut": "dispo",
+    "etat_libelle": null,
+    "depuis": null,
+    "motif": null,
+    "jusquau": null
+   },
+   {
+    "equipe_id": 2,
+    "technicien_id": null,
+    "nom": "Équipe Youssef",
+    "initiale": "Y",
+    "statut": "en_route",
+    "etat_libelle": "en route depuis 08:40, attendue à 09:00",
+    "depuis": "08:40",
+    "motif": null,
+    "jusquau": null
+   },
+   {
+    "equipe_id": null,
+    "technicien_id": 6166,
+    "nom": "Hamza Chef",
+    "initiale": "H",
+    "statut": "dispo",
+    "etat_libelle": null,
+    "depuis": null,
+    "motif": null,
+    "jusquau": null
+   },
+   {
+    "equipe_id": null,
+    "technicien_id": 6175,
+    "nom": "Hamza Poseur",
+    "initiale": "H",
+    "statut": "dispo",
+    "etat_libelle": null,
+    "depuis": null,
+    "motif": null,
+    "jusquau": null
+   },
+   {
+    "equipe_id": null,
+    "technicien_id": 6176,
+    "nom": "Youssef Amrani",
+    "initiale": "Y",
+    "statut": "dispo",
+    "etat_libelle": null,
+    "depuis": null,
+    "motif": null,
+    "jusquau": null
+   }
+  ]
+ },
+ "a_regler": [
+  {
+   "genre": "conflit",
+   "installation_id": 73,
+   "reference": "CHT-202612-0006",
+   "titre": "Usine Atlas Plast — Mohammedia",
+   "detail": "Conflit aujourd'hui : Hamza Chef aussi sur Omar Tazi — Casablanca.",
+   "bouton": "Ouvrir le planning",
+   "geste": "ouvrir_planning",
+   "conflit": {
+    "date": "2026-12-25",
+    "equipe_id": null,
+    "equipe_nom": "Hamza Chef",
+    "genre": "personne",
+    "personnes": [
+     "Hamza Chef"
+    ],
+    "cartes": [
+     2,
+     4
+    ]
+   },
+   "conflit_id": "2026-12-25:personne:2-4",
+   "installation_ids": [
+    68,
+    73
+   ]
+  },
+  {
+   "genre": "conflit",
+   "installation_id": 70,
+   "reference": "CHT-202612-0003",
+   "titre": "Riad Fassi — Fès",
+   "detail": "Conflit dimanche : Équipe Hamza aussi sur Usine Atlas Plast — Mohammedia.",
+   "bouton": "Ouvrir le planning",
+   "geste": "ouvrir_planning",
+   "conflit": {
+    "date": "2026-12-27",
+    "equipe_id": 1,
+    "equipe_nom": "Équipe Hamza",
+    "genre": "equipe",
+    "personnes": [],
+    "cartes": [
+     6,
+     8
+    ]
+   },
+   "conflit_id": "2026-12-27:equipe:1",
+   "installation_ids": [
+    73,
+    70
+   ]
+  },
+  {
+   "genre": "pose_a_confirmer",
+   "installation_id": 69,
+   "reference": "CHT-202612-0002",
+   "titre": "Youssef Bennani — Casablanca",
+   "detail": "Pose du 29 déc. : le client n'a pas encore confirmé.",
+   "bouton": "Confirmer la pose avec Youssef Bennani",
+   "geste": "envoyer_rappel_whatsapp"
+  },
+  {
+   "genre": "retard",
+   "installation_id": 72,
+   "reference": "CHT-202612-0005",
+   "titre": "Hôtel Al Kasbah — Marrakech",
+   "detail": "En retard de 2 jours.",
+   "bouton": "Replanifier et prévenir",
+   "geste": "replanifier_prevenir"
+  },
+  {
+   "genre": "manque",
+   "installation_id": 70,
+   "reference": "CHT-202612-0003",
+   "titre": "Riad Fassi — Fès",
+   "detail": "2 articles manquent pour la pose du 27 déc.",
+   "bouton": null,
+   "geste": null
+  },
+  {
+   "genre": "reception",
+   "installation_id": 75,
+   "reference": "CHT-202612-0008",
+   "titre": "Omar Chraibi — Rabat",
+   "detail": "Installé depuis 8 jours, réception pas encore faite.",
+   "bouton": "Fixer la réception",
+   "geste": "fixer_reception"
+  },
+  {
+   "genre": "a_encaisser",
+   "installation_id": 68,
+   "reference": "CHT-202612-0001",
+   "titre": "Omar Tazi — Casablanca",
+   "detail": "À encaisser : Acompte (33 120 DH).",
+   "etat": {
+    "niveau": "a_regler",
+    "libelle": "Pose prévue le 25 déc., acompte non reçu"
+   },
+   "bouton": "Demander l'acompte",
+   "geste": "demander_acompte",
+   "nb_tranches": 1,
+   "total_ttc": "33120.00"
+  },
+  {
+   "genre": "a_encaisser",
+   "installation_id": 69,
+   "reference": "CHT-202612-0002",
+   "titre": "Youssef Bennani — Casablanca",
+   "detail": "À encaisser : Livraison du matériel (37 200 DH).",
+   "etat": {
+    "niveau": "a_surveiller",
+    "libelle": "Livraison du matériel à encaisser"
+   },
+   "bouton": "Voir l'argent",
+   "geste": "facturer_etape",
+   "nb_tranches": 1,
+   "total_ttc": "37200.00"
+  },
+  {
+   "genre": "a_encaisser",
+   "installation_id": 70,
+   "reference": "CHT-202612-0003",
+   "titre": "Riad Fassi — Fès",
+   "detail": "À encaisser : Acompte (16 200 DH), Livraison du matériel (32 400 DH).",
+   "etat": {
+    "niveau": "a_regler",
+    "libelle": "Pose prévue le 27 déc., acompte non reçu, 2 articles manquent"
+   },
+   "bouton": "Voir l'argent",
+   "geste": "facturer_etape",
+   "nb_tranches": 2,
+   "total_ttc": "48600.00"
+  },
+  {
+   "genre": "a_encaisser",
+   "installation_id": 71,
+   "reference": "CHT-202612-0004",
+   "titre": "Villa Idrissi — Mohammedia",
+   "detail": "À encaisser : Livraison du matériel (28 800 DH).",
+   "etat": {
+    "niveau": "a_surveiller",
+    "libelle": "Livraison du matériel à encaisser"
+   },
+   "bouton": "Voir l'argent",
+   "geste": "facturer_etape",
+   "nb_tranches": 1,
+   "total_ttc": "28800.00"
+  },
+  {
+   "genre": "a_encaisser",
+   "installation_id": 72,
+   "reference": "CHT-202612-0005",
+   "titre": "Hôtel Al Kasbah — Marrakech",
+   "detail": "À encaisser : Livraison du matériel (186 000 DH).",
+   "etat": {
+    "niveau": "a_surveiller",
+    "libelle": "Livraison du matériel à encaisser"
+   },
+   "bouton": "Voir l'argent",
+   "geste": "facturer_etape",
+   "nb_tranches": 1,
+   "total_ttc": "186000.00"
+  },
+  {
+   "genre": "a_encaisser",
+   "installation_id": 73,
+   "reference": "CHT-202612-0006",
+   "titre": "Usine Atlas Plast — Mohammedia",
+   "detail": "À encaisser : Livraison du matériel (588 000 DH).",
+   "etat": {
+    "niveau": "a_surveiller",
+    "libelle": "Livraison du matériel à encaisser"
+   },
+   "bouton": "Voir l'argent",
+   "geste": "facturer_etape",
+   "nb_tranches": 1,
+   "total_ttc": "588000.00"
+  },
+  {
+   "genre": "a_encaisser",
+   "installation_id": 74,
+   "reference": "CHT-202612-0007",
+   "titre": "Coopérative Agdal — Meknès",
+   "detail": "À encaisser : Livraison du matériel (90 000 DH).",
+   "etat": {
+    "niveau": "a_surveiller",
+    "libelle": "Livraison du matériel à encaisser"
+   },
+   "bouton": "Voir l'argent",
+   "geste": "facturer_etape",
+   "nb_tranches": 1,
+   "total_ttc": "90000.00"
+  },
+  {
+   "genre": "a_encaisser",
+   "installation_id": 76,
+   "reference": "CHT-202612-0009",
+   "titre": "Villa Tazi — Rabat",
+   "detail": "À encaisser : Solde (21 000 DH).",
+   "etat": {
+    "niveau": "a_surveiller",
+    "libelle": "Solde à encaisser"
+   },
+   "bouton": "Voir l'argent",
+   "geste": "facturer_etape",
+   "nb_tranches": 1,
+   "total_ttc": "21000.00"
+  },
+  {
+   "genre": "a_encaisser",
+   "installation_id": 77,
+   "reference": "CHT-202612-0010",
+   "titre": "École Al Manar — Kénitra",
+   "detail": "À encaisser : Livraison du matériel (114 000 DH), Solde (19 000 DH).",
+   "etat": {
+    "niveau": "a_surveiller",
+    "libelle": "Livraison du matériel à encaisser"
+   },
+   "bouton": "Voir l'argent",
+   "geste": "facturer_etape",
+   "nb_tranches": 2,
+   "total_ttc": "133000.00"
+  },
+  {
+   "genre": "a_encaisser",
+   "installation_id": 78,
+   "reference": "CHT-202612-0011",
+   "titre": "Villa El Amrani — Témara",
+   "detail": "À encaisser : Acompte (11 700 DH).",
+   "etat": {
+    "niveau": "a_surveiller",
+    "libelle": "Acompte attendu"
+   },
+   "bouton": "Demander l'acompte",
+   "geste": "demander_acompte",
+   "nb_tranches": 1,
+   "total_ttc": "11700.00"
+  },
+  {
+   "genre": "a_encaisser",
+   "installation_id": 79,
+   "reference": "CHT-202612-0012",
+   "titre": "Boulangerie Nour — Salé",
+   "detail": "À encaisser : Acompte (37 500 DH).",
+   "etat": {
+    "niveau": "a_surveiller",
+    "libelle": "Acompte attendu"
+   },
+   "bouton": "Demander l'acompte",
+   "geste": "demander_acompte",
+   "nb_tranches": 1,
+   "total_ttc": "37500.00"
+  },
+  {
+   "genre": "a_encaisser",
+   "installation_id": 80,
+   "reference": "CHT-202612-0013",
+   "titre": "Ferme Aït Lahcen — Berrechid",
+   "detail": "À encaisser : Acompte (39 000 DH), Livraison du matériel (78 000 DH).",
+   "etat": {
+    "niveau": "a_regler",
+    "libelle": "Pose prévue le 29 déc., acompte non reçu"
+   },
+   "bouton": "Voir l'argent",
+   "geste": "facturer_etape",
+   "nb_tranches": 2,
+   "total_ttc": "117000.00"
+  },
+  {
+   "genre": "a_encaisser",
+   "installation_id": 81,
+   "reference": "CHT-202612-0014",
+   "titre": "Villa Opposée — test — Rabat",
+   "detail": "À encaisser : Acompte (12 000 DH).",
+   "etat": {
+    "niveau": "a_surveiller",
+    "libelle": "Acompte attendu"
+   },
+   "bouton": "Demander l'acompte",
+   "geste": "demander_acompte",
+   "nb_tranches": 1,
+   "total_ttc": "12000.00"
+  },
+  {
+   "genre": "a_encaisser",
+   "installation_id": 82,
+   "reference": "CHT-202612-0015",
+   "titre": "Maison Sans Nouvelle — test — Salé",
+   "detail": "À encaisser : Acompte (13 500 DH), Livraison du matériel (27 000 DH).",
+   "etat": {
+    "niveau": "a_surveiller",
+    "libelle": "Acompte attendu"
+   },
+   "bouton": "Voir l'argent",
+   "geste": "facturer_etape",
+   "nb_tranches": 2,
+   "total_ttc": "40500.00"
+  },
+  {
+   "genre": "client_sans_nouvelle",
+   "installation_id": 82,
+   "reference": "CHT-202612-0015",
+   "titre": "Maison Sans Nouvelle — test — Salé",
+   "detail": "Client sans nouvelle depuis 9 jours.",
+   "bouton": "Donner des nouvelles",
+   "geste": "donner_nouvelles"
+  }
+ ],
+ "a_regler_chantiers": 3,
+ "a_regler_faits": 21,
+ "sur_le_terrain": [
+  {
+   "equipe": "Hamza Chef",
+   "initiale": "H",
+   "nb_poseurs": null,
+   "installation_id": 68,
+   "chantier": "Omar Tazi — Casablanca",
+   "libelle": "Pose",
+   "jour": 1,
+   "jours_total": 1,
+   "statut": "pas_parti",
+   "depuis": null,
+   "etat_libelle": null,
+   "arrivee_prevue": null,
+   "client_prevenu_a": null,
+   "a_faire": null,
+   "checklist": null,
+   "photos": 0,
+   "series": {
+    "releves": 0,
+    "attendues": 17
+   }
+  },
+  {
+   "equipe": "Équipe Hamza",
+   "initiale": "H",
+   "nb_poseurs": 3,
+   "installation_id": 73,
+   "chantier": "Usine Atlas Plast — Mohammedia",
+   "libelle": "Pose",
+   "jour": 2,
+   "jours_total": 4,
+   "statut": "sur_site",
+   "depuis": "08:12",
+   "etat_libelle": "sur site depuis 08:12",
+   "arrivee_prevue": null,
+   "client_prevenu_a": null,
+   "a_faire": "5 points à faire",
+   "checklist": {
+    "faits": 6,
+    "total": 11
+   },
+   "photos": 6,
+   "series": {
+    "releves": 96,
+    "attendues": 222
+   }
+  },
+  {
+   "equipe": "Équipe Youssef",
+   "initiale": "Y",
+   "nb_poseurs": 2,
+   "installation_id": 74,
+   "chantier": "Coopérative Agdal — Meknès",
+   "libelle": "Mise en service",
+   "jour": null,
+   "jours_total": null,
+   "statut": "en_route",
+   "depuis": "08:40",
+   "etat_libelle": "en route depuis 08:40, attendue à 09:00",
+   "arrivee_prevue": "09:00",
+   "client_prevenu_a": null,
+   "a_faire": "2 points à faire",
+   "checklist": {
+    "faits": 1,
+    "total": 3
+   },
+   "photos": 2,
+   "series": {
+    "releves": 0,
+    "attendues": 15
+   }
+  },
+  {
+   "equipe": "Hamza Poseur",
+   "initiale": "H",
+   "nb_poseurs": null,
+   "installation_id": 77,
+   "chantier": "École Al Manar — Kénitra",
+   "libelle": "Contrôle",
+   "jour": null,
+   "jours_total": null,
+   "statut": "pas_parti",
+   "depuis": null,
+   "etat_libelle": null,
+   "arrivee_prevue": null,
+   "client_prevenu_a": null,
+   "a_faire": null,
+   "checklist": null,
+   "photos": 0,
+   "series": {
+    "releves": 0,
+    "attendues": 44
+   }
+  },
+  {
+   "equipe": "Youssef Amrani",
+   "initiale": "Y",
+   "nb_poseurs": null,
+   "installation_id": 81,
+   "chantier": "Villa Opposée — test — Rabat",
+   "libelle": "Contrôle",
+   "jour": null,
+   "jours_total": null,
+   "statut": "pas_parti",
+   "depuis": null,
+   "etat_libelle": null,
+   "arrivee_prevue": null,
+   "client_prevenu_a": null,
+   "a_faire": null,
+   "checklist": null,
+   "photos": 0,
+   "series": null
+  }
+ ],
+ "meteo_a_risque": [
+  {
+   "jour": "2026-12-27",
+   "ville": "Fès",
+   "installation_id": 70,
+   "texte": "Pluie annoncée dimanche 27 à Fès : pose à revoir (Riad Fassi).",
+   "nature": "pose",
+   "causes": [
+    "pluie"
+   ]
+  }
+ ],
+ "jours": [
+  {
+   "date": "2026-12-26",
+   "lignes": [
+    {
+     "libelle": "Usine Atlas Plast, jour 3",
+     "jour_rang": 3,
+     "jour_total": 4,
+     "installation_id": 73,
+     "equipe": "Équipe Hamza",
+     "a_deplacer": false
+    }
+   ]
+  },
+  {
+   "date": "2026-12-27",
+   "lignes": [
+    {
+     "libelle": "Usine Atlas Plast, jour 4",
+     "jour_rang": 4,
+     "jour_total": 4,
+     "installation_id": 73,
+     "equipe": "Équipe Hamza",
+     "a_deplacer": true
+    },
+    {
+     "libelle": "Riad Fassi, Pose",
+     "jour_rang": null,
+     "jour_total": null,
+     "installation_id": 70,
+     "equipe": "Équipe Hamza",
+     "a_deplacer": true
+    },
+    {
+     "libelle": "Omar Chraibi, Contrôle",
+     "jour_rang": null,
+     "jour_total": null,
+     "installation_id": 75,
+     "equipe": "Équipe Youssef",
+     "a_deplacer": false
+    }
+   ]
+  },
+  {
+   "date": "2026-12-28",
+   "lignes": [
+    {
+     "libelle": "Riad Fassi, Raccordement",
+     "jour_rang": null,
+     "jour_total": null,
+     "installation_id": 70,
+     "equipe": "Équipe Hamza",
+     "a_deplacer": false
+    },
+    {
+     "libelle": "Hôtel Al Kasbah, jour 3",
+     "jour_rang": 3,
+     "jour_total": 4,
+     "installation_id": 72,
+     "equipe": "Équipe Karim",
+     "a_deplacer": false
+    }
+   ]
+  },
+  {
+   "date": "2026-12-29",
+   "lignes": [
+    {
+     "libelle": "Youssef Bennani, Pose",
+     "jour_rang": 1,
+     "jour_total": 2,
+     "installation_id": 69,
+     "equipe": "Équipe Hamza",
+     "a_deplacer": false
+    },
+    {
+     "libelle": "Hôtel Al Kasbah, jour 4",
+     "jour_rang": 4,
+     "jour_total": 4,
+     "installation_id": 72,
+     "equipe": "Équipe Karim",
+     "a_deplacer": false
+    },
+    {
+     "libelle": "Ferme Aït Lahcen, Pose",
+     "jour_rang": null,
+     "jour_total": null,
+     "installation_id": 80,
+     "equipe": "Hamza Poseur",
+     "a_deplacer": false
+    }
+   ]
+  },
+  {
+   "date": "2026-12-30",
+   "lignes": [
+    {
+     "libelle": "Youssef Bennani, jour 2",
+     "jour_rang": 2,
+     "jour_total": 2,
+     "installation_id": 69,
+     "equipe": "Équipe Hamza",
+     "a_deplacer": false
+    }
+   ]
+  }
+ ]
+}

@@ -1,7 +1,7 @@
 {
   "endpoint": "POST /api/django/ventes/devis/<id>/reappliquer-lead/",
   "forme_serveur": "partielle",
-  "pourquoi": "QJR505 (M0 QJR5) — dérive lead -> devis : « reprendre » (POST …/devis/<id>/reappliquer-lead/) ou « garder » (POST …/devis/<id>/acquitter-derive/). Corps vide dans les deux cas. 200 {devis: <détail avec lead_valeurs_modifiees: []>, champs_repris: [str], corrige_apres_envoi: bool, avertissements: [str]} ; 409 (refus d'état, CI #997 fuzz — 400 auparavant) {detail: « Devis figé — révisez-le (reviser) pour le modifier. », code: 'devis_fige'} pour accepté / refusé / expiré ; 409 {detail, echeancier: [str]} (AGNR77) quand le TTC repris laisse un acompte en MAD au-delà du nouveau total : rien d'écrit (lignes, panneaux, échéancier identiques) — sinon l'échéancier stocké est re-basé par la règle d'AGNR49 (dernière tranche = reste en MAD ; tout en % : inchangé).",
+  "pourquoi": "QJR505 (M0 QJR5) — dérive lead -> devis : « reprendre » (POST …/devis/<id>/reappliquer-lead/) ou « garder » (POST …/devis/<id>/acquitter-derive/). Corps vide dans les deux cas ; « reprendre » accepte total_confirme (optionnel). 200 {devis: <détail avec lead_valeurs_modifiees: []>, champs_repris: [str], corrige_apres_envoi: bool, avertissements: [str]} ; 409 (refus d'état, CI #997 fuzz — 400 auparavant) {detail: « Devis figé — révisez-le (reviser) pour le modifier. », code: 'devis_fige'} pour accepté / refusé / expiré ; 409 {detail, code: 'apercu_a_confirmer', ancien_total_ttc, nouveau_total_ttc} quand une longueur de câble du calepinage de 100 m par sens ou plus entre dans le nouveau total : rien d'écrit, l'écran montre les deux totaux puis rejoue l'appel avec {total_confirme: <nouveau_total_ttc>} (même règle pour offres-tailles/appliquer et mettre-a-jour-conception) ; 409 {detail, echeancier: [str]} (AGNR77) quand le TTC repris laisse un acompte en MAD au-delà du nouveau total : rien d'écrit (lignes, panneaux, échéancier identiques) — sinon l'échéancier stocké est re-basé par la règle d'AGNR49 (dernière tranche = reste en MAD ; tout en % : inchangé).",
   "endpoints_equivalents": [
     "POST /api/django/ventes/devis/<id>/reappliquer-lead/",
     "POST /api/django/ventes/devis/<id>/acquitter-derive/"
@@ -36,5 +36,11 @@
   "exemple_409": {
     "detail": "Devis figé — révisez-le (reviser) pour le modifier.",
     "code": "devis_fige"
+  },
+  "exemple_409_total": {
+    "detail": "Liaison DC de 600 m par sens au calepinage. Rien n’a été écrit : confirmez le nouveau total.",
+    "code": "apercu_a_confirmer",
+    "ancien_total_ttc": "66900.00",
+    "nouveau_total_ttc": "111800.00"
   }
 }

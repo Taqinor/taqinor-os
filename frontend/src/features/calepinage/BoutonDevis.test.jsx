@@ -86,7 +86,9 @@ beforeEach(() => {
   oublierIssuesDevis() // ACAL1946 — l'issue retenue d'un test ne déborde pas sur le suivant
   calepinageApi.calepinages.apercuResync.mockResolvedValue({ data: APERCU_RESYNC })
 })
-afterEach(() => { cleanup(); vi.clearAllMocks(); vi.useRealTimers() }) // ACAL1972 — les minuteries factices rendues ici
+// ACAL1972 — les minuteries factices rendues ici ; l'atelier du test se ferme comme le vrai (`useAtelierBoot`) : une relecture
+// encore en cours s'arrête au lieu d'appeler le serveur factice du test suivant.
+afterEach(() => { cleanup(); oublierIssuesDevis(DETAIL.id); vi.clearAllMocks(); vi.useRealTimers() })
 
 /* ACAL2002 — un seul bouton doré : « Générer le devis » n'est le bouton d'étape v2 que là où il EST l'action de l'étape
    (Documents en Guidé) ; ailleurs il reste à filet (ACAL1802 : l'or sur la seule action suivante). Les jetons du bouton

@@ -1,0 +1,64 @@
+{
+ "profil": "rev_directeur",
+ "parcours": "S21-avant",
+ "debut": "2026-12-25T02:41:50.860Z",
+ "connexion_ms": 2859,
+ "gestes": [
+  {
+   "nom": "avant : échéancier du devis de 79 et À encaisser",
+   "vu": {
+    "statut": "signe",
+    "devis": 2290,
+    "echeancier": "null",
+    "mise_en_service": false,
+    "tr": [
+     "acompte 37500.00"
+    ],
+    "double": false,
+    "ech": "Acompte 37500.00",
+    "total": "1450660.00",
+    "n": 19,
+    "ecran": "À encaisser | 1 450 660 | DH | 19 étapes atteintes, pas enco"
+   },
+   "ms": 7484,
+   "url": "/chantiers/aujourdhui",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | Chantiers | Chantiers en cours | 15 | dont 11 à l'heure, 3 à régler et 1 en retard | 3 | Signé | 3 | Matériel commandé | 3 | Planifié | 2 | En cours | 2 | Installé | 2 | Réceptionné | 0 | Clôturé | Équipes sorties | 2 | équipes sur 3 | Équipe Karim : Équipe Karim au garage jusqu'à samedi 26 | Prêts à poser | 1 | chantier | Villa Idrissi : prêt, dossier réseau à renseigner | À encaisser | 1 450 660 | DH | 19 étapes atteintes, pas encore payées | À régler maintenant | 10, du plus urgent au moins urgent | Usine Atlas Plast — Mohammedia | Conflit aujourd'hui : Hamza Chef aussi sur Omar Tazi — Casablanca. | Ouvrir le planning | Riad Fassi — Fès | Conflit dimanche : Équipe Hamza aussi sur Usine Atlas Plast — Mohammedia. | Ouvrir ",
+   "dh": [
+    " DH",
+    "660 DH"
+   ],
+   "capture": "S21-avant-01-avant-échéancier-du-devis-de-79-et-À-encaisser.png",
+   "reponses_api_lues": 14,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "avant : effets de 79",
+   "vu": {
+    "mouvements": 75,
+    "dernier": "sortie 1 DEV-L5-09",
+    "equipements": 0,
+    "date_mise_en_service": null,
+    "date_pose_reelle": null
+   },
+   "ms": 1775,
+   "url": "/chantiers/aujourdhui",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | Chantiers | Chantiers en cours | 15 | dont 11 à l'heure, 3 à régler et 1 en retard | 3 | Signé | 3 | Matériel commandé | 3 | Planifié | 2 | En cours | 2 | Installé | 2 | Réceptionné | 0 | Clôturé | Équipes sorties | 2 | équipes sur 3 | Équipe Karim : Équipe Karim au garage jusqu'à samedi 26 | Prêts à poser | 1 | chantier | Villa Idrissi : prêt, dossier réseau à renseigner | À encaisser | 1 450 660 | DH | 19 étapes atteintes, pas encore payées | À régler maintenant | 10, du plus urgent au moins urgent | Usine Atlas Plast — Mohammedia | Conflit aujourd'hui : Hamza Chef aussi sur Omar Tazi — Casablanca. | Ouvrir le planning | Riad Fassi — Fès | Conflit dimanche : Équipe Hamza aussi sur Usine Atlas Plast — Mohammedia. | Ouvrir ",
+   "dh": [
+    " DH",
+    "660 DH"
+   ],
+   "reponses_api_lues": 0,
+   "http": [],
+   "console": []
+  }
+ ],
+ "argentServi": [
+  "total_ttc @ /installations/chantiers/aujourdhui/",
+  "montant @ /installations/chantiers/aujourdhui/",
+  "montant @ /installations/chantiers/68/argent/",
+  "montant @ /installations/chantiers/70/argent/",
+  "montant @ /installations/chantiers/80/argent/"
+ ],
+ "fin": "2026-12-25T02:42:00.226Z"
+}

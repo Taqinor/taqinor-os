@@ -1,4 +1,6 @@
+import { useEffect, useRef } from 'react'
 import { Button } from '../../../ui'
+import { amenerDansLaVue } from '../atelier/ouvrirChamp'
 import { RAISON_LECTURE_SEULE, RAISON_SANS_DROIT_MODIFIER } from '../conflitEcriture'
 
 /* R105-7 — ce que l'écran des saisies électriques dit d'une écriture : faite, sans objet, ou en attente d'un choix parce
@@ -101,4 +103,18 @@ export function AvisReseau({ texte, enCours, onReessayer }) {
       </Button>
     </div>
   )
+}
+
+/** P06-1 — le refus ou la non-confirmation d'une écriture : le bouton cliqué peut être des centaines de pixels plus bas, le
+    message est donc amené dans la vue et reçoit le focus. `signal` : ce qui change à chaque nouveau message (`null` : rien). */
+export function AlerteEcriture({ as = 'p', signal, children, ...reste }) {
+  const boite = useRef(null)
+  const cle = signal === undefined ? children : signal
+  useEffect(() => {
+    if (!cle) return
+    amenerDansLaVue(boite.current)
+    boite.current?.focus?.({ preventScroll: true })
+  }, [cle])
+  const Balise = as
+  return <Balise ref={boite} tabIndex={-1} role="alert" {...reste}>{children}</Balise>
 }

@@ -1,0 +1,305 @@
+{
+ "profil": "rev_directeur",
+ "parcours": "S21-directeur",
+ "debut": "2026-12-25T02:42:17.148Z",
+ "connexion_ms": 2736,
+ "gestes": [
+  {
+   "nom": "directeur : 79 vers Installé, 409 puis passe-outre",
+   "vu": {
+    "geste": "glissé puis Confirmer",
+    "refus": [
+     "Chantiers dans :Signé · 3Matériel commandé · 3Planifié · 3En cours · 2Installé · 2Réceptionné · 2"
+    ],
+    "po": {
+     "pas": [
+      "motif",
+      "confirme:clic"
+     ],
+     "dialogue": "Passer outre en tant que directeur ? | Passage de Signé à Installé refusé : un pas à la fois. Le chantier trav…"
+    },
+    "statut": "installe"
+   },
+   "ms": 20341,
+   "url": "/chantiers",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 15 chantiers en cours | Tous | 15 | En retard | 1 | Matériel manquant | 1 | Prêts à poser | 1 | Mes chantiers | Par étape | Liste | Carte | Signé | 2 | 23 700 DH à encaisser | Villa Opposée — test | Rabat | Résidentiel | CHT-202612-0014 | à surveiller : | Acompte attendu | Matériel à renseigner | Villa El Amrani | Témara | Résidentiel · 4,6 kWc | CHT-202612-0011 | à surveiller : | Acompte attendu | Matériel en stock | Matériel commandé | 3 | 256 860 DH à encaisser | Ferme Aït Lahcen | Berrechid | Agricole (pompage) · 7 kWc | CHT-202612-0013 | à régler : | Pose mar. 29 déc., acompte non reçu | Livraison lun. 28 | H | Omar Tazi | Casablanca | CHT-202612-0001 | à régler : | Pose ven. 25 déc., acompte non reçu | Matériel comple",
+   "dh": [
+    "700 DH",
+    "860 DH",
+    "600 DH",
+    "000 DH",
+    "500 DH",
+    "000 DH"
+   ],
+   "capture": "S21-directeur-01-directeur-79-vers-Installé-409-puis-passe-outre.png",
+   "reponses_api_lues": 15,
+   "http": [
+    "409 PATCH /api/django/installations/chantiers/79/ :: Passage de Signé à Installé refusé : un pas à la fois.",
+    "409 PATCH /api/django/installations/chantiers/79/ :: Saut d'étapes refusé : écrivez le motif de ce passe-outre. Il sera inscrit à l'historique du chantier avec votre nom."
+   ],
+   "console": [
+    "Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "Failed to load resource: the server responded with a status of 409 (Conflict)"
+   ],
+   "ecrit": [
+    "PATCH /api/django/installations/chantiers/79/ 409 {\"statut\":\"installe\"}",
+    "PATCH /api/django/installations/chantiers/79/ 409 {\"statut\":\"installe\"}",
+    "PATCH /api/django/installations/chantiers/79/ 200 {\"statut\":\"installe\",\"motif_passe_outre\":\"Pose déjà faite, dossier rattrapé\"}"
+   ]
+  },
+  {
+   "nom": "fil de 79",
+   "vu": {
+    "passe_outre": 1,
+    "lignes": [
+     "Directeur · 2026-12-25T02:42 · Passe-outre du directeur…",
+     "Directeur · 2026-12-25T02:42 · Date de pose réelle : — …",
+     "Directeur · 2026-12-25T02:42 · Statut : En cours → Inst…",
+     "Directeur · 2026-12-25T02:42 · Statut : Planifié → En c…",
+     "Directeur · 2026-12-25T02:42 · Statut : Signé → Matérie…"
+    ]
+   },
+   "ms": 7769,
+   "url": "/chantiers?id=79",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 15 chantiers en cours | Tous | 15 | En retard | 1 | Matériel manquant | 1 | Prêts à poser | 1 | Mes chantiers | Par étape | Liste | Carte | Signé | 2 | 23 700 DH à encaisser | Villa Opposée — test | Rabat | Résidentiel | CHT-202612-0014 | à surveiller : | Acompte attendu | Matériel à renseigner | Villa El Amrani | Témara | Résidentiel · 4,6 kWc | CHT-202612-0011 | à surveiller : | Acompte attendu | Matériel en stock | Matériel commandé | 3 | 256 860 DH à encaisser | Ferme Aït Lahcen | Berrechid | Agricole (pompage) · 7 kWc | CHT-202612-0013 | à régler : | Pose mar. 29 déc., acompte non reçu | Livraison lun. 28 | H | Omar Tazi | Casablanca | CHT-202612-0001 | à régler : | Pose ven. 25 déc., acompte non reçu | Matériel comple",
+   "dh": [
+    "700 DH",
+    "860 DH",
+    "600 DH",
+    "000 DH",
+    "500 DH",
+    "000 DH",
+    "000 DH",
+    " 0 DH",
+    "000 DH",
+    "640 DH",
+    "640 DH"
+   ],
+   "capture": "S21-directeur-02-fil-de-79.png",
+   "reponses_api_lues": 24,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "effets de 79 après",
+   "vu": {
+    "mouvements": 80,
+    "dernier": "sortie 1 CHT-202612-0012",
+    "equipements": 0,
+    "date_mise_en_service": null,
+    "date_pose_reelle": "2026-12-25"
+   },
+   "ms": 2007,
+   "url": "/chantiers?id=79",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 15 chantiers en cours | Tous | 15 | En retard | 1 | Matériel manquant | 1 | Prêts à poser | 1 | Mes chantiers | Par étape | Liste | Carte | Signé | 2 | 23 700 DH à encaisser | Villa Opposée — test | Rabat | Résidentiel | CHT-202612-0014 | à surveiller : | Acompte attendu | Matériel à renseigner | Villa El Amrani | Témara | Résidentiel · 4,6 kWc | CHT-202612-0011 | à surveiller : | Acompte attendu | Matériel en stock | Matériel commandé | 3 | 256 860 DH à encaisser | Ferme Aït Lahcen | Berrechid | Agricole (pompage) · 7 kWc | CHT-202612-0013 | à régler : | Pose mar. 29 déc., acompte non reçu | Livraison lun. 28 | H | Omar Tazi | Casablanca | CHT-202612-0001 | à régler : | Pose ven. 25 déc., acompte non reçu | Matériel comple",
+   "dh": [
+    "700 DH",
+    "860 DH",
+    "600 DH",
+    "000 DH",
+    "500 DH",
+    "000 DH",
+    "000 DH",
+    " 0 DH",
+    "000 DH",
+    "640 DH",
+    "640 DH"
+   ],
+   "reponses_api_lues": 0,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "argent de 79 après",
+   "vu": {
+    "tr": [
+     "acompte 37500.00",
+     "materiel 75000.00"
+    ],
+    "double": false,
+    "ech": "Acompte 37500.00",
+    "total": "1525660.00",
+    "n": 20,
+    "ecran": "À encaisser | 1 525 660 | DH | 20 étapes atteintes, pas enco",
+    "attendu": "matériel + mise en service, une fois chacune"
+   },
+   "ms": 7107,
+   "url": "/chantiers/aujourdhui",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | Chantiers | Chantiers en cours | 15 | dont 11 à l'heure, 3 à régler et 1 en retard | 2 | Signé | 3 | Matériel commandé | 3 | Planifié | 2 | En cours | 3 | Installé | 2 | Réceptionné | 0 | Clôturé | Équipes sorties | 2 | équipes sur 3 | Équipe Karim : Équipe Karim au garage jusqu'à samedi 26 | Prêts à poser | 1 | chantier | Villa Idrissi : prêt, dossier réseau à renseigner | À encaisser | 1 525 660 | DH | 20 étapes atteintes, pas encore payées | À régler maintenant | 11, du plus urgent au moins urgent | Usine Atlas Plast — Mohammedia | Conflit aujourd'hui : Hamza Chef aussi sur Omar Tazi — Casablanca. | Ouvrir le planning | Riad Fassi — Fès | Conflit dimanche : Équipe Hamza aussi sur Usine Atlas Plast — Mohammedia. | Ouvrir ",
+   "dh": [
+    " DH",
+    "660 DH"
+   ],
+   "capture": "S21-directeur-04-argent-de-79-après.png",
+   "reponses_api_lues": 14,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "reculer 79 à Signé",
+   "vu": {
+    "pas": [
+     "glissé"
+    ],
+    "refus": [
+     "Chantiers dans :Signé · 2Matériel commandé · 3Planifié · 3En cours · 2Installé ·…"
+    ],
+    "dg": [
+     "Passer outre en tant que directeur ? | Passage de Installé à Signé refusé : un p…"
+    ],
+    "po": {
+     "pas": [
+      "motif",
+      "confirme:clic"
+     ],
+     "dialogue": "Passer outre en tant que directeur ? | Passage de Installé à Signé refusé : un p…"
+    },
+    "statut": "signe"
+   },
+   "ms": 17690,
+   "url": "/chantiers",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 15 chantiers en cours | Tous | 15 | En retard | 1 | Matériel manquant | 1 | Prêts à poser | 1 | Mes chantiers | Par étape | Liste | Carte | Signé | 3 | 61 200 DH à encaisser | Villa Opposée — test | Rabat | Résidentiel | CHT-202612-0014 | à surveiller : | Acompte attendu | Matériel à renseigner | Boulangerie Nour | Salé · 16 kWc | Industriel / Commercial | CHT-202612-0012 | à surveiller : | Acompte attendu | Matériel en stock | Villa El Amrani | Témara | Résidentiel · 4,6 kWc | CHT-202612-0011 | à surveiller : | Acompte attendu | Matériel en stock | Matériel commandé | 3 | 256 860 DH à encaisser | Ferme Aït Lahcen | Berrechid | Agricole (pompage) · 7 kWc | CHT-202612-0013 | à régler : | Pose mar. 29 déc., acompte non reçu |",
+   "dh": [
+    "200 DH",
+    "860 DH",
+    "600 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH"
+   ],
+   "capture": "S21-directeur-05-reculer-79-à-Signé.png",
+   "reponses_api_lues": 14,
+   "http": [
+    "409 PATCH /api/django/installations/chantiers/79/ :: Passage de Installé à Signé refusé : un pas à la fois.",
+    "409 PATCH /api/django/installations/chantiers/79/ :: Saut d'étapes refusé : écrivez le motif de ce passe-outre. Il sera inscrit à l'historique du chantier avec votre nom."
+   ],
+   "console": [
+    "Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "Failed to load resource: the server responded with a status of 409 (Conflict)"
+   ],
+   "ecrit": [
+    "PATCH /api/django/installations/chantiers/79/ 409 {\"statut\":\"signe\"}",
+    "PATCH /api/django/installations/chantiers/79/ 409 {\"statut\":\"signe\"}",
+    "PATCH /api/django/installations/chantiers/79/ 200 {\"statut\":\"signe\",\"motif_passe_outre\":\"Retour après essai\"}"
+   ]
+  },
+  {
+   "nom": "argent de 79 après recul",
+   "vu": {
+    "tr": [
+     "acompte 37500.00"
+    ],
+    "double": false,
+    "ech": "Acompte 37500.00",
+    "total": "1450660.00",
+    "n": 19,
+    "attendu": "plus aucune tranche de 79"
+   },
+   "ms": 1948,
+   "url": "/chantiers",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 15 chantiers en cours | Tous | 15 | En retard | 1 | Matériel manquant | 1 | Prêts à poser | 1 | Mes chantiers | Par étape | Liste | Carte | Signé | 3 | 61 200 DH à encaisser | Villa Opposée — test | Rabat | Résidentiel | CHT-202612-0014 | à surveiller : | Acompte attendu | Matériel à renseigner | Boulangerie Nour | Salé · 16 kWc | Industriel / Commercial | CHT-202612-0012 | à surveiller : | Acompte attendu | Matériel en stock | Villa El Amrani | Témara | Résidentiel · 4,6 kWc | CHT-202612-0011 | à surveiller : | Acompte attendu | Matériel en stock | Matériel commandé | 3 | 256 860 DH à encaisser | Ferme Aït Lahcen | Berrechid | Agricole (pompage) · 7 kWc | CHT-202612-0013 | à régler : | Pose mar. 29 déc., acompte non reçu |",
+   "dh": [
+    "200 DH",
+    "860 DH",
+    "600 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH"
+   ],
+   "reponses_api_lues": 0,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "78 vers Installé",
+   "vu": {
+    "avant": "signe",
+    "tr_avant": [
+     "acompte 11700.00"
+    ],
+    "geste": "glissé puis Confirmer",
+    "refus": [
+     "Chantiers dans :Signé · 3Matériel commandé · 3Planifié · 3En cours · 2Installé ·…"
+    ],
+    "po": {
+     "pas": [
+      "motif",
+      "confirme:clic"
+     ],
+     "dialogue": "Passer outre en tant que directeur ? | Passage de Signé à Installé refusé : un p…"
+    },
+    "statut": "installe"
+   },
+   "ms": 22739,
+   "url": "/chantiers",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 15 chantiers en cours | Tous | 15 | En retard | 1 | Matériel manquant | 1 | Prêts à poser | 1 | Mes chantiers | Par étape | Liste | Carte | Signé | 2 | 49 500 DH à encaisser | Villa Opposée — test | Rabat | Résidentiel | CHT-202612-0014 | à surveiller : | Acompte attendu | Matériel à renseigner | Boulangerie Nour | Salé · 16 kWc | Industriel / Commercial | CHT-202612-0012 | à surveiller : | Acompte attendu | Matériel en stock | Matériel commandé | 3 | 256 860 DH à encaisser | Ferme Aït Lahcen | Berrechid | Agricole (pompage) · 7 kWc | CHT-202612-0013 | à régler : | Pose mar. 29 déc., acompte non reçu | Livraison lun. 28 | H | Omar Tazi | Casablanca | CHT-202612-0001 | à régler : | Pose ven. 25 déc., acompte non reçu | Matér",
+   "dh": [
+    "500 DH",
+    "860 DH",
+    "600 DH",
+    "000 DH",
+    "100 DH",
+    "000 DH"
+   ],
+   "capture": "S21-directeur-07-78-vers-Installé.png",
+   "reponses_api_lues": 14,
+   "http": [
+    "409 PATCH /api/django/installations/chantiers/78/ :: Passage de Signé à Installé refusé : un pas à la fois.",
+    "409 PATCH /api/django/installations/chantiers/78/ :: Saut d'étapes refusé : écrivez le motif de ce passe-outre. Il sera inscrit à l'historique du chantier avec votre nom."
+   ],
+   "console": [
+    "Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "Failed to load resource: the server responded with a status of 409 (Conflict)"
+   ],
+   "ecrit": [
+    "PATCH /api/django/installations/chantiers/78/ 409 {\"statut\":\"installe\"}",
+    "PATCH /api/django/installations/chantiers/78/ 409 {\"statut\":\"installe\"}",
+    "PATCH /api/django/installations/chantiers/78/ 200 {\"statut\":\"installe\",\"motif_passe_outre\":\"Pose faite, essai\"}"
+   ]
+  },
+  {
+   "nom": "tranches de 78 avant réception",
+   "vu": {
+    "tr": [
+     "acompte 11700.00",
+     "materiel 23400.00"
+    ],
+    "double": false,
+    "ech": "Acompte 11700.00",
+    "total": "1474060.00",
+    "n": 20,
+    "attendu": "aucune tranche de pose avant la réception",
+    "fil": [
+     "Directeur · 2026-12-25T02:43 · Passe-outre du directeur : Saut du chantier CHT-202612-0011 de « Signé » à « Installé » (étapes traversées dans l'ordre : Matérie…"
+    ]
+   },
+   "ms": 2041,
+   "url": "/chantiers",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | 15 chantiers en cours | Tous | 15 | En retard | 1 | Matériel manquant | 1 | Prêts à poser | 1 | Mes chantiers | Par étape | Liste | Carte | Signé | 2 | 49 500 DH à encaisser | Villa Opposée — test | Rabat | Résidentiel | CHT-202612-0014 | à surveiller : | Acompte attendu | Matériel à renseigner | Boulangerie Nour | Salé · 16 kWc | Industriel / Commercial | CHT-202612-0012 | à surveiller : | Acompte attendu | Matériel en stock | Matériel commandé | 3 | 256 860 DH à encaisser | Ferme Aït Lahcen | Berrechid | Agricole (pompage) · 7 kWc | CHT-202612-0013 | à régler : | Pose mar. 29 déc., acompte non reçu | Livraison lun. 28 | H | Omar Tazi | Casablanca | CHT-202612-0001 | à régler : | Pose ven. 25 déc., acompte non reçu | Matér",
+   "dh": [
+    "500 DH",
+    "860 DH",
+    "600 DH",
+    "000 DH",
+    "100 DH",
+    "000 DH"
+   ],
+   "reponses_api_lues": 0,
+   "http": [],
+   "console": []
+  }
+ ],
+ "argentServi": [
+  "total_ttc @ /installations/chantiers/synthese/",
+  "montant @ /installations/chantiers/synthese/",
+  "montant @ /installations/chantiers/79/argent/",
+  "prix_achat @ /stock/produits/",
+  "marge @ /stock/produits/",
+  "total_ttc @ /installations/chantiers/aujourdhui/",
+  "montant @ /installations/chantiers/aujourdhui/",
+  "montant @ /installations/chantiers/70/argent/",
+  "montant @ /installations/chantiers/68/argent/",
+  "montant @ /installations/chantiers/80/argent/"
+ ],
+ "fin": "2026-12-25T02:43:39.377Z"
+}
