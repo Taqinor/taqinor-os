@@ -1168,7 +1168,7 @@ class LecturePure(K.Lecture):
                  reserve_contrat=None):
         super().__init__(chantier)
         self._memo.update(reserves_ouvertes=([], False), date_de_pose=(  # lues sans base
-            getattr(chantier, 'date_pose_prevue', None), False), pose_lancee=False)
+            getattr(chantier, 'date_pose_prevue', None), False), pose_lancee=False, puissance=(Decimal('5.90'), False))
         self._reserve_contrat = reserve_contrat
         self._societe = societe
         self._garanties_contrat = garanties_contrat or {}
@@ -1202,9 +1202,6 @@ class LecturePure(K.Lecture):
                  'marque': 'Canadian Solar', 'quantite': 10},
                 {'designation': 'Onduleur hybride Deye 6 kW',
                  'marque': 'Deye', 'quantite': 1}]
-
-    def puissance(self):
-        return Decimal('5.90'), False
 
     def garanties_vente(self, langue):
         return self._garanties

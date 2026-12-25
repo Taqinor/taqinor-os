@@ -5,7 +5,7 @@ vendu : panneaux × puissance unitaire, à défaut l'étude du devis accepté. J
 la taille souhaitée par le prospect, jamais un watt supposé : ce qui n'est pas
 lisible vaut ``None`` et l'acte dit « à renseigner ».
 """
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 CLES_ETUDE = ('puissance_kwc', 'puissance_installee_kwc', 'puissance')
 _CENTIEME = Decimal('0.01')
@@ -57,7 +57,7 @@ def puissance_des_lignes(lignes):
         total += quantite * watt
     if not trouve or not lisible:
         return None, trouve
-    return (total / 1000).quantize(_CENTIEME), True
+    return (total / 1000).quantize(_CENTIEME, rounding=ROUND_HALF_UP), True
 
 
 def puissance_de_l_etude(devis):
@@ -69,7 +69,7 @@ def puissance_de_l_etude(devis):
     for cle in CLES_ETUDE:
         kwc = _nombre(etude.get(cle))
         if kwc is not None:
-            return (kwc * nombre_proprietes(devis)).quantize(_CENTIEME)
+            return (kwc * nombre_proprietes(devis)).quantize(_CENTIEME, rounding=ROUND_HALF_UP)
     return None
 
 
