@@ -254,6 +254,48 @@ class AutresLecteursTests(_Socle, TestCase):
         self.assertIs(self._peut_supprimer(self.tech, memo), True)
         self.assertEqual(self._supprimer_memo(self.tech, memo).status_code, 204)
 
+    def _lignes(self, user):
+        r = _api(user).get(f'{BASE}/interventions/{self.iv.id}/historique/')
+        self.assertEqual(r.status_code, 200, r.data)
+        return r.json()
+
+    def test_la_suppression_d_un_memo_garde_qui_quand_et_le_texte(self):
+        for user, texte in ((self.tech, 'Rail coupé au bon repère.'), (self.resp, TEXTE)):
+            memo = self._memo(texte, self.resp)
+            marque = f'voicememo:{memo.pk}:transcript'
+            self.assertEqual(self._supprimer_memo(user, memo).status_code, 204)
+            ligne, = [x for x in self._lignes(self.directeur) if x['field'] == marque]
+            self.assertIn('Mémo vocal supprimé', ligne['body'])
+            self.assertIn(texte, ligne['body'])   # le Directeur lit tout
+            self.assertTrue(ligne['user_nom'])
+            self.assertTrue(ligne['created_at'])
+            vue, = [x for x in self._lignes(self.tech) if x['field'] == marque]
+            self.assertEqual(vue['user_nom'], ligne['user_nom'])   # QUI reste lisible
+            self.assertNotIn(CHIFFRE, vue['body'])
+        self.assertIn(texte_libre.MENTION, vue['body'])
+        self.assertIn('Carrelage fendu', vue['body'])
+
+    def test_un_memo_sans_texte_le_dit_dans_l_historique(self):
+        memo = self._memo('', self.resp)
+        self.assertEqual(self._supprimer_memo(self.tech, memo).status_code, 204)
+        self.assertIn('sans texte', self._lignes(self.directeur)[0]['body'])
+
+    def test_la_modification_d_un_memo_garde_l_ancien_et_le_nouveau(self):
+        memo = self._memo('Rail coupé.', self.resp)
+        url = f'{BASE}/interventions/{self.iv.id}/modifier-memo/'
+        for user, texte in ((self.tech, 'Rail coupé au bon repère.'), (self.resp, TEXTE)):
+            r = _api(user).post(url, {'memo': memo.id, 'transcript': texte}, format='json')
+            self.assertEqual(r.status_code, 200, r.data)
+        marque = f'voicememo:{memo.pk}:transcript'
+        lues = {(x['kind'], x['field_label'], x['old_value'], x['new_value'])
+                for x in self._lignes(self.directeur) if x['field'] == marque}
+        self.assertEqual(lues, {
+            ('modification', 'Mémo vocal', 'Rail coupé.', 'Rail coupé au bon repère.'),
+            ('modification', 'Mémo vocal', 'Rail coupé au bon repère.', TEXTE)})
+        vues = [x for x in self._lignes(self.tech) if x['field'] == marque]
+        self.assertEqual(len(vues), 2)
+        self.assertNotIn(CHIFFRE, json.dumps(vues, ensure_ascii=False))
+
     def _piece(self, nom='son.webm', mime='audio/webm'):
         from django.contrib.contenttypes.models import ContentType
 

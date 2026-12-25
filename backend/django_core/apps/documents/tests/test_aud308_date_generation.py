@@ -21,9 +21,12 @@ Run :
 from datetime import datetime
 from decimal import Decimal
 from unittest.mock import patch
+from zoneinfo import ZoneInfo
 
+from django.conf import settings
 from django.template import engines
-from django.test import TestCase
+from django.test import TestCase, override_settings
+from django.utils import timezone
 
 from apps.crm.models import Client
 from apps.installations.models import Installation
@@ -45,10 +48,10 @@ class DateGenerationEvalueeAuRenduTests(TestCase):
         moteur = engines['jinja2']
         tpl = moteur.from_string(GABARIT)
 
-        with patch('erp_agentique.jinja2.datetime') as faux:
-            faux.now.return_value = T1
+        with patch('erp_agentique.jinja2.timezone') as faux:
+            faux.localtime.return_value = T1
             premier = tpl.render({})
-            faux.now.return_value = T2
+            faux.localtime.return_value = T2
             second = tpl.render({})
 
         self.assertIn('05/01/2026 à 08:15', premier)
@@ -58,12 +61,28 @@ class DateGenerationEvalueeAuRenduTests(TestCase):
     def test_now_reste_appelable_et_affichable(self):
         moteur = engines['jinja2']
 
-        with patch('erp_agentique.jinja2.datetime') as faux:
-            faux.now.return_value = T1
+        with patch('erp_agentique.jinja2.timezone') as faux:
+            faux.localtime.return_value = T1
             rendu = moteur.from_string(
                 "{{ now().strftime('%Y') }}|{{ now.year }}").render({})
 
         self.assertEqual(rendu, '2026|2026')
+
+    def test_now_est_l_heure_du_fuseau_regle_pas_celle_du_systeme(self):
+        """Décision du 24/12/2026 — le pied des PDF imprimait l'heure du
+        système, en avance d'une heure depuis le passage du Maroc en GMT."""
+        tpl = engines['jinja2'].from_string(
+            "{{ now.strftime('%Y-%m-%d %H:%M|%z') }}")
+        avant, rendu, apres = timezone.localtime(), tpl.render({}), timezone.localtime()
+        # Deux bornes : une minute qui tourne pendant le rendu ne ment pas.
+        self.assertIn(rendu.split('|')[0],
+                      {i.strftime('%Y-%m-%d %H:%M') for i in (avant, apres)})
+        attendu = datetime.now(ZoneInfo(settings.TIME_ZONE)).strftime('%z')
+        self.assertEqual(rendu.split('|')[1], attendu)
+
+        # Un fuseau que le système n'a pas : seule l'heure réglée peut le suivre.
+        with override_settings(TIME_ZONE='Asia/Kathmandu'):
+            self.assertTrue(tpl.render({}).endswith('|+0545'))
 
 
 def _chantier(company, ref):
@@ -103,11 +122,11 @@ class PvReceptionDateReelleTests(TestCase):
         mock_pdf.return_value = b'%PDF-fake'
         chantier = _chantier(self.company, 'CH-AUD308-PV')
 
-        with patch('erp_agentique.jinja2.datetime') as faux:
-            faux.now.return_value = T1
+        with patch('erp_agentique.jinja2.timezone') as faux:
+            faux.localtime.return_value = T1
             builders.generate_pv_reception(chantier)
             premier = mock_pdf.call_args[0][0]
-            faux.now.return_value = T2
+            faux.localtime.return_value = T2
             builders.generate_pv_reception(chantier)
             second = mock_pdf.call_args[0][0]
 

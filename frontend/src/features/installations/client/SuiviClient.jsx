@@ -181,7 +181,7 @@ function Puce({ etat }) {
    relue par le bureau (D-CHL5-4), servie par un jeton propre à la photo. Les
    photos d'un même jour tiennent sur UNE ligne, comme la maquette. Rien n'est
    inventé : sans ligne servie, le bloc n'existe pas. */
-const urlSure = (u) => (typeof u === 'string' && (/^\/(?!\/)/.test(u) || /^https:\/\//.test(u)) ? u : null)
+const urlSure = (u) => (typeof u === 'string' && (/^\/(?!\/)/.test(u) || /^(https:\/\/|blob:)/.test(u)) ? u : null)
 function lignesNouvelles(nouvelles) {
   const lignes = []
   for (const n of Array.isArray(nouvelles) ? nouvelles : []) {

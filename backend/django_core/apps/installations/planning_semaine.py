@@ -169,12 +169,13 @@ def peut_saisir_indisponibilite(user):
 _TRAVAIL_FINI = ('terminee', 'validee')
 
 
-def meteo_des_travaux(interventions, datees=None, jour=None):
+def meteo_des_travaux(interventions, datees=None, jour=None, lus=None):
     """ACHT1901 — risques météo des travaux datés (poses, électricité), lus
     par le Planning et « Aujourd'hui » : ``(risques, connues)`` de
     ``weather.risques_meteo`` (cache seul, aucun appel réseau). ``datees`` =
     ``{jour: [chantier]}`` des poses datées sans intervention. Un site sans
-    position n'a pas de prévision : aucune entrée. Un travail déjà passé
+    position se lit à sa ville (``weather.point_meteo``, ``source``) ; ville
+    inconnue : aucune entrée. Un travail déjà passé
     (avant ``jour``, le jour métier par défaut) ou terminé n'est plus « à
     revoir » : il n'est pas lu."""
     from core.dates import aujourd_hui_local
@@ -184,21 +185,17 @@ def meteo_des_travaux(interventions, datees=None, jour=None):
         if iv.date_prevue < jour or iv.statut in _TRAVAIL_FINI:
             continue
         inst = iv.installation
-        latitude, longitude = position_du_site(inst)
         travaux.append({'jour': iv.date_prevue, 'type': iv.type_intervention,
-                        'lat': latitude, 'lng': longitude, 'installation_id': inst.id,
-                        'intervention_id': iv.id, 'client': _client(inst),
-                        'ville': inst.site_ville or None})
+                        'installation_id': inst.id, 'intervention_id': iv.id, 'client': _client(inst),
+                        **weather.point_meteo(*position_du_site(inst), inst.site_ville)})
     for jour_pose, chantiers in (datees or {}).items():
         if jour_pose < jour:
             continue
         for inst in chantiers:
-            latitude, longitude = position_du_site(inst)
             travaux.append({'jour': jour_pose, 'type': Intervention.Type.POSE.value,
-                            'lat': latitude, 'lng': longitude, 'installation_id': inst.id,
-                            'intervention_id': None, 'client': _client(inst),
-                            'ville': inst.site_ville or None})
-    risques, connues = weather.risques_meteo(travaux)
+                            'installation_id': inst.id, 'intervention_id': None, 'client': _client(inst),
+                            **weather.point_meteo(*position_du_site(inst), inst.site_ville)})
+    risques, connues = weather.risques_meteo(travaux, lus)
     risques.sort(key=lambda r: (r['jour'], r['installation_id'], r['intervention_id'] or 0))
     return risques, connues
 
@@ -213,17 +210,22 @@ def voit_la_meteo_a_risque(user):
 def _meteo(interventions, datees, user):
     """Clé ``meteo`` du planning : ``null`` tant qu'aucune prévision n'est
     connue pour la semaine (jamais « pas de risque » par défaut), et ``null``
-    pour qui n'est pas du bureau."""
+    pour qui n'est pas du bureau. ``par_ville`` : les chantiers sans position
+    dont la prévision LUE est celle de leur ville, jour par jour."""
     if not voit_la_meteo_a_risque(user):
         return None
-    risques, connues = meteo_des_travaux(interventions, datees)
+    lus = []
+    risques, connues = meteo_des_travaux(interventions, datees, lus=lus)
     if not connues:
         return None
     return {'seuil_pluie_mm': weather.SEUIL_PLUIE_MM, 'seuil_vent_kmh': weather.SEUIL_VENT_KMH,
             'risques': [{'date': r['jour'].isoformat(), 'installation_id': r['installation_id'],
                          'intervention_id': r['intervention_id'], 'client': r['client'],
-                         'ville': r['ville'], 'nature': r['nature'], 'causes': r['causes'],
-                         'texte': r['texte']} for r in risques]}
+                         'ville': r['ville'], 'source': r['source'],
+                         'nature': r['nature'], 'causes': r['causes'],
+                         'texte': r['texte']} for r in risques],
+            'par_ville': [{'date': jour.isoformat(), 'installation_id': pk} for jour, pk in sorted(
+                {(t['jour'], t['installation_id']) for t in lus if t['source'] == 'ville'})]}
 
 
 def _client(inst):
