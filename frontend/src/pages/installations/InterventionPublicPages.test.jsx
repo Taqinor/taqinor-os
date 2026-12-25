@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -149,6 +150,20 @@ describe('InterventionRapportPublicPage — WIR264/ZFSM2', () => {
     renderRoute('/intervention-rapport/NOPE', '/intervention-rapport/:token',
       <InterventionRapportPublicPage />)
     expect(await screen.findByRole('alert')).toHaveTextContent(/introuvable ou a été révoqué/)
+  })
+
+  it('onglet : dès le HTML brut, sans attendre le serveur web ni React, un lien du client a un titre neutre', () => {
+    const html = readFileSync(`${globalThis.process.cwd()}/index.html`, 'utf8')
+    // le script suit le titre : rien ne se charge entre les deux
+    const script = /<title>[^<]*<\/title>\s*(?:<!--[\s\S]*?-->\s*)?<script>([\s\S]*?)<\/script>/.exec(html)?.[1]
+    expect(script).toBeTruthy()
+    const titrePour = (pathname) => {
+      const page = { title: 'ERP' }
+      new Function('location', 'document', script)({ pathname }, page)
+      return page.title
+    }
+    for (const lien of ['/intervention/abc', '/intervention-rapport/abc']) expect(titrePour(lien)).toBe('Votre installation solaire')
+    for (const interne of ['/', '/login', '/interventions', '/interventions/12', '/chantiers']) expect(titrePour(interne)).toBe('ERP')
   })
 
   it('PC3-04 — mise en forme de la page du client (compte rendu, refus, panne), plus de page nue', async () => {
