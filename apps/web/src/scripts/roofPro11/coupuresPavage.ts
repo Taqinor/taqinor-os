@@ -9,6 +9,7 @@ import { geomAxes } from '../../lib/freeLayout';
 import { PANEL_SIDE_GAP_M, resolveSetbacks, type PerimeterSetbacks } from '../../lib/roofPro2';
 import { DEG2M } from './constants';
 import { relierRemplissage } from './structurePose';
+import { retraitsDuPavage } from './alignementRangees';
 import { type Ctx } from './context';
 
 export interface CoupuresPavage { tousLesNModules: number; largeurCoupureM: number; source: string }
@@ -88,7 +89,7 @@ export function anneauxCoupuresDuPanActif(ctx: Ctx, setbacks: Partial<PerimeterS
   const pas = pasDuPavage(ctx);
   const az = ctx.layoutPlan?.pack?.azimuthDeg;
   if (!c || pas == null || typeof az !== 'number') return [];
-  const lateral = ctx.sel?.margin === 'remove' ? 0 : resolveSetbacks(setbacks).lateralM;
+  const lateral = ctx.sel?.margin === 'remove' ? 0 : retraitsDuPavage(resolveSetbacks(setbacks))!.lateralM; // M3 : même départ que le pavage
   return anneauxDeCoupures(ctx.vertices, c, { azimuthDeg: az, pasColonneM: pas, retraitLateralM: lateral });
 }
 

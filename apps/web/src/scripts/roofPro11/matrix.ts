@@ -31,6 +31,7 @@ import { catalogueAvecModulesDuDocument, estRefus, lireModulesDisponibles, resou
 import { PERIMETER_SETBACK_M, type PerimeterSetbacks } from '../../lib/roofPro2';
 import { type LngLat } from '../../lib/roof';
 import { $, celluleEconomies, esc, fmt, fmtKwcCourt } from './dom';
+import { retraitsDuPavage } from './alignementRangees';
 import { type Ctx } from './context';
 import { type RenderConfigOpts } from './types';
 
@@ -103,7 +104,7 @@ export function createMatrix(ctx: Ctx, deps: MatrixDeps): Matrix {
   const toitDuBalayage = () => ({
     overhangM: ctx.overhangM,
     obstructionClearancesM: deps.obstructionClearances?.(),
-    setbacksM: deps.setbacksOf?.(),
+    setbacksM: retraitsDuPavage(deps.setbacksOf?.()), // M3
   });
 
   /** Lot 69 (D4) — le gagnant, ET seulement s'il pose ce que le remplissage automatique pose. */

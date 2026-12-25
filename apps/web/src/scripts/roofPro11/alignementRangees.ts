@@ -56,6 +56,12 @@ const mm = (m: number): string => `${(Math.round(m * 100) / 100).toFixed(2).repl
  *  Le sélecteur retranchait le retrait saisi même marge retirée : les rangées plaquées à gauche ne pouvaient plus bouger. */
 export const retraitAlignementM = (margin: 'keep' | 'remove', lateralM: number): number => (margin === 'remove' ? 0 : lateralM);
 
+/** M3 — les retraits passés au PAVAGE : au bord il applique le plus grand de (latéral, acrotère). La grille doit partir
+ *  de là, sinon sa première colonne, refusée par l'acrotère, laisse un pas entier vide à gauche. Les places permises ne
+ *  changent pas ; les valeurs saisies (écran, document) non plus. */
+export const retraitsDuPavage = (s: PerimeterSetbacks | undefined): PerimeterSetbacks | undefined =>
+  s && { ...s, lateralM: Math.max(s.lateralM, s.parapetM) };
+
 /** Lot 64 (ACAL547) — les champs de retrait disent la marge QUE LE PAVAGE applique : « Pleine rive » (`remove`) pave avec des
  *  retraits nuls (`setbacksForMargin`), les valeurs saisies attendent « Garder la marge » ; un retrait saisi écarte la pleine
  *  rive du balayage (ACAL1902) : la bascule est dite. Les champs ne sont jamais réécrits (la frappe reste celle de l'utilisateur). */

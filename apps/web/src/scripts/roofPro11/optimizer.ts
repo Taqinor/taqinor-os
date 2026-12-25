@@ -117,7 +117,7 @@ import { grilleSansEcartes } from './grilleRetenue'; // lot 13 (seuil) — la po
 import { maxDuSolveur, panneauxDeCouverture, phraseCouvertureMax, type MaxDuToit } from './cibleProduction'; // ACAL547, ACAL1903, ACAL1505
 import { heatmapAccessValues } from './shadingUi'; // ACAL552
 import { memoParCle } from './memoParCle'; import { autreSensDe, causeDuPanVide, contourPanENU, estTraceTropGrand, mesurerPanVide, motifPenteNord, noterMotifPanVide, noteSansBesoin, phrasePanneauxTiennent, retraitApplique, tiennentSurPan, type MotifPanVide } from './motifPanVide'; // ACAL549, ACAL1970
-import { cotesDePavage } from '../../lib/roofPro2'; import { peindreMargeAppliquee } from './alignementRangees'; // lot 64 (ACAL547)
+import { cotesDePavage } from '../../lib/roofPro2'; import { peindreMargeAppliquee, retraitsDuPavage } from './alignementRangees'; // lot 64 (ACAL547)
 import { verrousPoseLibre } from './freeMode'; // ACAL1528
 import { carteDeLaPoseTenue, direEcartALaPose, motifPanExistant, poseAGarder, poseTenue } from './panExistant'; import { panneauxDesAutresPans } from './poseEnregistree'; import { noteTailleAuto } from './tailleAuto'; import { chiffresDeLaPose, partRaccordeeDuPan, peindreNonRaccordes, phraseNonRaccordes, raccordementServi, texteChiffresVariante } from './chiffresVariante'; import { horsTenue, horsTenueSi } from './poseRejouee'; import { sousLaMarge, tenirLAnnonce } from './poseAnnoncee'; // ACAL574, ACAL1900, ACAL1331, T4-V2-021, lot 11, O106-6
 
@@ -845,7 +845,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
       azimuthDeg: w.azimuthDeg,
       obstructions: obstructionRings(),
       obstructionClearancesM: obstructionClearances(), // PV61 — dégagement par type
-      setbacksM: setbacksForMargin(w.margin), // PV63 — latéral / extrémité / acrotère
+      setbacksM: retraitsDuPavage(setbacksForMargin(w.margin)), // PV63 — latéral / extrémité / acrotère
       setbackM,
       overhangM: ctx.overhangM, // W109 — le gagnant rendu déborde comme le solve l'a évalué
       colGapM: ctx.colGapM, // CAL75 — écart réglable, re-pavé à chaud (défaut : inchangé)
@@ -1031,7 +1031,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
       yieldFn: (tiltDeg: number, aspect: number): number | null => ctx.v4YieldCache.get(v4Key(tiltDeg, aspect)) ?? null,
       overhangM: ctx.overhangM,
       obstructionClearancesM: obstructionClearances(), // PV61
-      setbacksM: keepSetbacks(), // PV63
+      setbacksM: retraitsDuPavage(keepSetbacks()), // PV63
       retraitsParAreteM: retraitsParArete(), // CALX95 — retrait propre à chaque arête saisie
       eastWestGeometry: eastWestGeometryInput(), // CAL87 — faîtage + écart inter-chevrons saisis
       module: cotesDuModuleDuPanActif(), // CALX109 — vraies cotes du module posé sur ce pan
@@ -1439,7 +1439,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
   }
 
   /** La résolution en pente du pan actif sous `locks` : LA même pour la pose et pour l'annonce de la carte « Le plus ». PV61, PV63, CALX95 (retrait par arête), CALX109 (cotes du module du pan). */
-  const entreesPente = () => ({ ring: [...ctx.vertices], lat: ctx.centroidLat, facture: monthlyBill(), pente: ctx.pitchDeg, face: ctx.facingAzimuthDeg, obstacles: obstructionRings(), options: { overhangM: ctx.overhangM, obstructionClearancesM: obstructionClearances(), setbacksM: keepSetbacks(), retraitsParAreteM: retraitsParArete(),
+  const entreesPente = () => ({ ring: [...ctx.vertices], lat: ctx.centroidLat, facture: monthlyBill(), pente: ctx.pitchDeg, face: ctx.facingAzimuthDeg, obstacles: obstructionRings(), options: { overhangM: ctx.overhangM, obstructionClearancesM: obstructionClearances(), setbacksM: retraitsDuPavage(keepSetbacks()), retraitsParAreteM: retraitsParArete(),
     module: cotesDuModuleDuPanActif(), // CALX109 — vraies cotes du module posé sur ce pan
   } });
   const resoudrePente = (locks: ReturnType<typeof buildPitchedLocks>, e = entreesPente()): PitchedLiveResult =>
@@ -1620,7 +1620,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
       facingAzimuthDeg: ctx.facingAzimuthDeg,
       obstructions: obstructionRings(),
       obstructionClearancesM: obstructionClearances(), // PV61
-      setbacksM: keepSetbacks(), // PV63
+      setbacksM: retraitsDuPavage(keepSetbacks()), // PV63
     };
     ctx.pitchedRec = recommendPitched([plane], ctx.centroidLat, monthlyBill());
     ctx.pitchedPvgisPerKwc = null; // nouvelle config → chiffre PVGIS obsolète (repli table)
@@ -1723,7 +1723,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
       yieldFn,
       overhangM: ctx.overhangM,
       obstructionClearancesM: obstructionClearances(), // PV61
-      setbacksM: keepSetbacks(), // PV63
+      setbacksM: retraitsDuPavage(keepSetbacks()), // PV63
       optimisation: choixOptimisation, // CALX114 — l'objectif SAISI, null = celui d'hier
       neededPanelsPose: ctx.neededPanels, // ACAL1918 — même plafond que le tableau « Comparer les poses »
       moduleWatt: wattPose(), // ACAL1514 — le kWc du tableau suit le module posé, comme matrix.ts::recomputeMatrix

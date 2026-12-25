@@ -19,6 +19,7 @@ import { carteEditeurFactice, depsEditeur } from './harnaisAtelier';
 import { type Ctx } from './context';
 import { type LayoutPlan } from './types';
 import { deserializeLayout, serializeLayout } from './prefill'; // ACAL2072 — persistance
+import { anneauxCoupuresDuPanActif } from './coupuresPavage'; // M3
 
 // ACAL2072 — le contexte du VRAI outil : la scène WebGL est absente en jsdom, on relève le `ctx` que l'outil lui passe.
 const pris: { ctx: Ctx | null; pave?: boolean } = { ctx: null };
@@ -1039,6 +1040,57 @@ describe('FAIT A — outil monté : Annuler rend le panneau retiré, Rétablir l
     ctx.annulerGeste!.annuler();
     await marge('keep');
     expect(dit()).toBe(aLEcran());
+  });
+});
+
+// M3 — retrait latéral 0 : la rive applique le retrait du pourtour (0,5 m), la rangée « Gauche » s'y colle.
+describe('M3 — outil monté, toit en pente 7,3 × 7 m : « Gauche » colle la rangée à la marge appliquée', () => {
+  beforeEach(() => {
+    fakeMaps.length = 0; pris.ctx = null; pris.pave = true;
+    setupDom();
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no network'))));
+  });
+  afterEach(() => { pris.pave = false; vi.unstubAllGlobals(); vi.resetModules(); });
+
+  it('M3 — retrait latéral 0 : le premier panneau est à 0,50 m du bord gauche, sans perdre de panneau', async () => {
+    const init = await loadTool();
+    init({ maptilerKey: 'test', reducedMotion: true, roofType: createRoofTypeSelect(document) });
+    setBill('3000');
+    (document.querySelector('[data-rooftype="pitched"]') as HTMLButtonElement).click();
+    const M = (Math.PI / 180) * 6378137;
+    vi.useFakeTimers();
+    for (const [x, y] of [[0, 0], [7.3, 0], [7.3, 7], [0, 7]]) {
+      fakeMaps[0].fire('click', { lngLat: { lng: -7.62 + x / (M * Math.cos((33.59 * Math.PI) / 180)), lat: 33.59 + y / M }, point: { x: 0, y: 0 } });
+      vi.advanceTimersByTime(241);
+    }
+    vi.useRealTimers();
+    (document.getElementById('rp9-finish') as HTMLButtonElement).click();
+    await new Promise((r) => setTimeout(r, 50));
+    const lateral = document.getElementById('rp9-setback-lateral') as HTMLInputElement;
+    lateral.value = '0'; lateral.dispatchEvent(new Event('change'));
+    await new Promise((r) => setTimeout(r, 300));
+    expect((document.getElementById('rp9-alignement-select') as HTMLSelectElement | null)?.value ?? 'gauche').toBe('gauche');
+    const { pack, grid } = pris.ctx!.layoutPlan!;
+    const xs = pack.ringENU.map((p) => p[0]);
+    const cx = grid.panels.map((p) => p.cx);
+    const gauche = Math.min(...cx) - grid.rowWidthM / 2 - Math.min(...xs);
+    const droite = Math.max(...xs) - Math.max(...cx) - grid.rowWidthM / 2;
+    expect(pack.azimuthDeg).toBe(180); // rangées face au sud : la gauche est l'ouest
+    expect(grid.panels).toHaveLength(8); // le même compte qu'avec une première colonne laissée vide
+    expect(gauche).toBeCloseTo(0.5, 2);
+    expect(droite).toBeGreaterThanOrEqual(0.5);
+  });
+
+  it('M3 — les coupures partent du même bord que le pavage (latéral 0 = latéral égal à l’acrotère)', () => {
+    const M = (Math.PI / 180) * 6378137;
+    const at = (x: number, y: number): [number, number] => [-7.62 + x / (M * Math.cos((33.59 * Math.PI) / 180)), 33.59 + y / M];
+    const coupures = (lateralM: number) => anneauxCoupuresDuPanActif({
+      vertices: [at(0, 0), at(20, 0), at(20, 7), at(0, 7)], sel: { margin: 'keep' }, colGapM: 0.02,
+      layoutPlan: { grid: { rowWidthM: 1.303 }, pack: { azimuthDeg: 180 } },
+      activeArea: () => ({ coupuresPavage: { tousLesNModules: 3, largeurCoupureM: 0.8, source: 'allée' } }),
+    } as unknown as Ctx, { lateralM, extremityM: 0.5, parapetM: 0.5, jointM: 0 });
+    expect(coupures(0).length).toBeGreaterThan(0);
+    expect(coupures(0)).toEqual(coupures(0.5));
   });
 });
 
