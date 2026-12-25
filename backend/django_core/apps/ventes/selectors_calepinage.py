@@ -491,19 +491,17 @@ def lignes_produits_calepinage(devis):
     DÉFAUT (commune + « sans »), jamais un mélange des deux options d'un
     devis « Les deux ». Devis ``None`` -> liste vide.
     """
-    if devis is None:
-        return []
     from .domain.dimensionnement_devis import lignes_vendues_de_l_option
-    sans = {li.pk for li in lignes_vendues_de_l_option(devis, 'sans')}  # ADEV163
-    return [
+    # ADEV163 — sur un devis à deux options, les lignes « sans » par la règle des paniers, pas la seule étiquette.
+    return [] if devis is None else [
         {'produit': ligne.produit, 'designation': ligne.designation,
          'quantite': ligne.quantite}
         for ligne in (devis.lignes
-                      .filter(type_ligne='produit', produit_id__isnull=False, optionnelle=False)
+                      .filter(type_ligne='produit', produit_id__isnull=False, optionnelle=False,
+                              pk__in=[li.pk for li in lignes_vendues_de_l_option(devis, 'sans')])
                       .exclude(variante='avec')
                       .select_related('produit')
                       .order_by('id'))
-        if ligne.pk in sans
     ]
 
 
@@ -738,10 +736,9 @@ def conception_retenue_du_devis(devis, lignes=None):
         option = 'sans' if reco == SCENARIO_SANS_BATTERIE else 'avec'
     else:
         option = 'avec' if avec_servable else 'sans'
-    lignes_option = _lignes.lignes_de_variante(lignes, option)
-    if deux_options:  # ADEV163 — la règle des paniers, pas la seule étiquette
-        lignes_option = filter_lines_for_option(
-            lignes, SANS_BATTERIE if option == 'sans' else AVEC_BATTERIE, devis=devis)
+    # ADEV163 — deux options : la règle des paniers, pas la seule étiquette
+    lignes_option = (filter_lines_for_option(lignes, SANS_BATTERIE if option == 'sans' else AVEC_BATTERIE, devis=devis)
+                     if deux_options else _lignes.lignes_de_variante(lignes, option))
     panneaux = [li for li in lignes_option
                 if _lignes._classe_ligne(li, _lignes._is_panel)]
     onduleurs = [li for li in lignes_option

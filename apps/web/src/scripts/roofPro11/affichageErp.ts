@@ -160,6 +160,9 @@ export function wattDuPanActif(ctx: { opts?: { modulesDisponibles?: unknown } | 
 const ecartALaCible = (placed: number, cible: number): string =>
   placed === cible ? '' : ` · ${fmt(Math.abs(placed - cible))} de ${placed > cible ? 'plus' : 'moins'} que la cible`;
 
+/** ACAL2164 — accord au singulier : « 1 panneau », « 4 panneaux ». */
+export const motPanneaux = (n: number): string => (n === 1 ? 'panneau' : 'panneaux');
+
 /** ACAL2164 — « 1 posé », « 4 posés » : accord au singulier à la source. */
 const comptePoses = (n: number): string => `${fmt(n)} ${n === 1 ? 'posé' : 'posés'}`;
 
