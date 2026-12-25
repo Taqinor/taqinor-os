@@ -36,6 +36,7 @@ import { phraseDuRefus, raisonEchec } from './terrain/raisonEchec'
 import { lireSecurite, lireSeries, lireSeriesAttendues } from './terrain/copieTerrain'
 import { useSaisiesEnAttente } from './terrain/saisiesEnAttente'
 import { useSaisiesConsommees } from './terrain/useSaisiesConsommees'
+import { useQuantitesUtilisees } from './terrain/useQuantitesUtilisees'
 
 // N91/F21 — message commun quand une action a été MISE EN FILE (hors-ligne).
 // Le serveur remplace un montant par cette mention pour un profil qui ne voit pas les prix (`texte_libre.py`).
@@ -540,10 +541,7 @@ export function ConsommationPanel({ intervention, onChanged }) {
   // VX94 — refocus sur le premier champ « hors devis » après un ajout réussi.
   const extraFirstRef = useRef(null)
   const confirm = useConfirm()
-  // Dernière quantité envoyée et pas encore relue (file hors ligne) : la ligne affiche encore l'ancienne.
-  const envoyees = useRef({})
   const [attendus, setAttendus] = useState(null)
-  const [affichees, setAffichees] = useState({}) // quantité « Utilisé » telle qu'à l'écran
   const [reprises, setReprises] = useState({}) // quantité reprise des numéros relevés
   const { ops } = useSaisiesEnAttente()
   useEffect(() => {
@@ -564,19 +562,7 @@ export function ConsommationPanel({ intervention, onChanged }) {
   // cet appel partait en direct. Un 4xx APPLICATIF reste visible (il n'est
   // jamais enfilé) — seule une panne réseau met l'op en file.
   const { echecs, enregistrer, enchainer, terminer } = useSaisiesConsommees(id, dernier, poser, QUEUED_MSG)
-  // Quitter le champ sans changer la valeur n'envoie rien (« 216 » = « 216.00 »).
-  const saisirUtilisee = async (ligne, valeur) => {
-    const li = dernier.current?.lignes?.find((l) => l.id === ligne.id) ?? ligne
-    const avant = li.id in envoyees.current ? envoyees.current[li.id] : li.quantite_utilisee
-    setAffichees((a) => ({ ...a, [li.id]: valeur }))
-    if (toNumber(valeur) === toNumber(avant)) return
-    envoyees.current[li.id] = valeur
-    const r = await enregistrer(li, { ligne: li.id, quantite_utilisee: valeur })
-    // Une saisie plus récente de la même ligne garde la main.
-    if (envoyees.current[li.id] !== valeur) return
-    if (!r) envoyees.current[li.id] = avant
-    else if (!r.queued) delete envoyees.current[li.id]
-  }
+  const { affichees, saisir, champ } = useQuantitesUtilisees(dernier, enregistrer)
   const addExtra = async () => {
     if (!extra.designation.trim()) return
     setBusy(true)
@@ -631,7 +617,7 @@ export function ConsommationPanel({ intervention, onChanged }) {
   }
   const reprendre = (li, n) => {
     setReprises((r) => ({ ...r, [li.id]: { n, fois: (r[li.id]?.fois ?? 0) + 1 } }))
-    saisirUtilisee(li, String(n))
+    saisir(li, String(n))
   }
 
   if (loading) return <PanelLoading label="du matériel consommé" />
@@ -663,7 +649,7 @@ export function ConsommationPanel({ intervention, onChanged }) {
                 aria-label={`Utilisé : ${li.designation}`}
                 defaultValue={reprises[li.id]?.n ?? toNumber(li.quantite_utilisee) ?? ''}
                 disabled={data.valide || validation}
-                onBlur={(e) => saisirUtilisee(li, e.target.value)} />
+                {...champ(li)} />
             </>) : (
               <span className="text-[13px]">Utilisé : {toNumber(li.quantite_utilisee) === null ? 'à renseigner' : formatNumber(li.quantite_utilisee)}</span>
             )}

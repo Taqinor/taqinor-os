@@ -227,6 +227,57 @@ describe('ConsommationPanel — chaque quantité tapée est gardée', () => {
     await waitFor(() => expect(envoyees()).toEqual([[5, '60'], [5, '60']]))
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
   })
+
+  describe('tapée sans quitter le champ', () => {
+    const cacher = () => {
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+      fireEvent(document, new Event('visibilitychange'))
+    }
+    const recharger = () => {
+      const e = new Event('beforeunload', { cancelable: true })
+      fireEvent(window, e)
+      return e.defaultPrevented
+    }
+    const frapper = async (valeur) => {
+      serveurLent()
+      const vue = render(<ConsommationPanel intervention={INTERVENTION} />)
+      const champ = await screen.findByDisplayValue('6')
+      fireEvent.focus(champ)
+      fireEvent.change(champ, { target: { value: valeur } })
+      return { ...vue, champ }
+    }
+    afterEach(() => vi.restoreAllMocks())
+
+    it('Entrée l’enregistre, et la quitter ensuite n’envoie rien de plus', async () => {
+      const { champ } = await frapper('9')
+      fireEvent.keyDown(champ, { key: 'Enter' })
+      fireEvent.blur(champ)
+      await waitFor(() => expect(envoyees()).toEqual([[6, '9']]))
+      expect(recharger()).toBe(false)
+    })
+
+    it.each([
+      ['fermer le panneau', ({ unmount }) => unmount()],
+      ['passer à une autre application', cacher],
+    ])('%s l’enregistre', async (_, geste) => {
+      geste(await frapper('9'))
+      await waitFor(() => expect(envoyees()).toEqual([[6, '9']]))
+    })
+
+    it('recharger la page l’envoie et prévient ; sans saisie, rien', async () => {
+      await frapper('9')
+      expect(recharger()).toBe(true)
+      await waitFor(() => expect(envoyees()).toEqual([[6, '9']]))
+      expect(recharger()).toBe(false)
+    })
+
+    it.each([['même quantité', '6.00'], ['champ vidé', '']])('%s : fermer n’envoie rien', async (_, valeur) => {
+      const { unmount } = await frapper(valeur)
+      unmount()
+      await act(async () => {})
+      expect(envoyees()).toEqual([])
+    })
+  })
 })
 
 describe('SerialsPanel — WIR210 hors-ligne (F9)', () => {
