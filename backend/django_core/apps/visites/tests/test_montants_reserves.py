@@ -6,6 +6,7 @@ l'écran qui renvoie ce texte masqué n'écrase jamais l'original. Rôles semés
 Fichier neuf : ``test_visite_terrain.py`` dépasse 2 000 lignes.
 """
 import copy
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -17,11 +18,12 @@ from apps.notifications.models import Notification
 from apps.records.models import Attachment
 from apps.roles.models import Role
 from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
-from apps.visites import compte_rendu
+from apps.visites import compte_rendu, textes_reserves
 from apps.visites.models import VisiteMedia, VisiteTerrain
+from apps.visites.serializers import VisiteTerrainSerializer
 from apps.visites.tests.test_visite_terrain import auth
 from authentication.models import Company
-from core.texte_libre import MENTION
+from core.texte_libre import MENTION, ignores as champs_dits
 
 User = get_user_model()
 
@@ -154,17 +156,60 @@ def _photos(noeud):
 
 
 class EcritureTests(_Base):
-    def test_notes_renvoyees_masquees_videes_ou_reecrites(self):
+    def test_notes_renvoyees_masquees_ou_videes(self):
+        """Le texte du bureau reste. Vidé : dit ignoré ; renvoyé tel que lu :
+        rien n'a été perdu, rien n'est dit (P-1)."""
         for nom in SAISIE_SANS_DROIT:
             for statut in (VisiteTerrain.Statut.EN_COURS, VisiteTerrain.Statut.TERMINEE):
-                for envoi in (MASQUE, '', 'Autre consigne'):
+                for envoi, ignores in ((MASQUE, []), ('', ['notes', 'retour_terrain'])):
                     with self.subTest(role=nom, statut=statut, envoi=envoi):
                         visite = self._visite(nom, statut=statut)
                         rendu = self._appel(nom, 'patch', visite, '',
                                             {'notes': envoi, 'retour_terrain': envoi})
                         visite.refresh_from_db()
                         self.assertEqual((visite.notes, visite.retour_terrain), (TEXTE, TEXTE))
-                        self.assertEqual(self._ignores(rendu), ['notes', 'retour_terrain'])
+                        self.assertEqual(self._ignores(rendu), ignores)
+
+    def test_p1_le_technicien_ajoute_son_retour_sans_perdre_celui_du_bureau(self):
+        for nom in SAISIE_SANS_DROIT:
+            for envoi in (f'{MASQUE}\nToit propre', 'Toit propre'):
+                with self.subTest(role=nom, envoi=envoi):
+                    visite = self._visite(nom)
+                    corps = {'notes': envoi, 'retour_terrain': envoi}
+                    rendu = self._appel(nom, 'patch', visite, '', corps)
+                    attendu = f'{TEXTE}\nToit propre'
+                    visite.refresh_from_db()
+                    self.assertEqual((visite.notes, visite.retour_terrain), (attendu, attendu))
+                    self.assertEqual(self._ignores(rendu), [])
+                    self.assertEqual(rendu['retour_terrain'], f'{MASQUE}\nToit propre')
+                    # Le bureau reçoit les deux.
+                    self.assertEqual(self._appel('Directeur', 'get', visite)['retour_terrain'],
+                                     attendu)
+                    # Le même envoi rejoué n'ajoute pas deux fois.
+                    self._appel(nom, 'patch', visite, '', corps)
+                    visite.refresh_from_db()
+                    self.assertEqual(visite.retour_terrain, attendu)
+
+    def test_p1_visite_terminee_un_ajout_est_refuse_pas_avale(self):
+        visite = self._visite('Technicien', statut=VisiteTerrain.Statut.TERMINEE)
+        self._appel('Technicien', 'patch', visite, '',
+                    {'retour_terrain': f'{MASQUE}\nToit propre'}, attendu=400)
+        visite.refresh_from_db()
+        self.assertEqual(visite.retour_terrain, TEXTE)
+
+    def test_p1_mesures_et_qualification_s_ajoutent_aussi(self):
+        visite = self._visite('Technicien')
+        envoi, attendu = f'{MASQUE}\nCheminée', f'{TEXTE}\nCheminée'
+        rendu = self._appel('Technicien', 'patch', visite, 'mesures/', {
+            'categorie': 'toiture', 'valeurs': {'obstacles_notes': envoi}})
+        self.assertEqual(self._ignores(rendu), [])
+        rendu = self._appel('Technicien', 'post', visite, 'qualification/', dict(
+            QUALIFICATION, devis_details=envoi, conseil_closing='Cheminée'))
+        self.assertEqual(self._ignores(rendu), [])
+        visite.refresh_from_db()
+        self.assertEqual(visite.mesures['toiture']['obstacles_notes'], attendu)
+        self.assertEqual(visite.qualification,
+                         dict(QUALIFICATION, devis_details=attendu, conseil_closing=attendu))
 
     def test_le_reste_de_la_saisie_est_enregistre(self):
         visite = self._visite('Technicien', notes='Sonner deux fois')
@@ -172,7 +217,7 @@ class EcritureTests(_Base):
                             {'notes': 'Sonner trois fois', 'retour_terrain': MASQUE})
         visite.refresh_from_db()
         self.assertEqual((visite.notes, visite.retour_terrain), ('Sonner trois fois', TEXTE))
-        self.assertEqual(self._ignores(rendu), ['retour_terrain'])
+        self.assertEqual(self._ignores(rendu), [])
 
     def test_avec_le_droit_l_ecriture_est_libre(self):
         for nom in AVEC_DROIT:
@@ -183,7 +228,8 @@ class EcritureTests(_Base):
             self.assertNotIn('champs_ignores', rendu)
 
     def test_mesures(self):
-        for envoi in (MASQUE, '', None):
+        for envoi, ignores in ((MASQUE, []), ('', ['mesures.toiture.obstacles_notes']),
+                               (None, ['mesures.toiture.obstacles_notes'])):
             with self.subTest(envoi=envoi):
                 visite = self._visite('Technicien')
                 rendu = self._appel('Technicien', 'patch', visite, 'mesures/', {
@@ -192,10 +238,11 @@ class EcritureTests(_Base):
                 visite.refresh_from_db()
                 self.assertEqual(visite.mesures['toiture'],
                                  {'obstacles_notes': TEXTE, 'longueur_m': 12})
-                self.assertEqual(self._ignores(rendu), ['mesures.toiture.obstacles_notes'])
+                self.assertEqual(self._ignores(rendu), ignores)
 
     def test_qualification(self):
-        for envoi in (MASQUE, ''):
+        for envoi, ignores in ((MASQUE, []), ('', [
+                'qualification.conseil_closing', 'qualification.devis_details'])):
             with self.subTest(envoi=envoi):
                 visite = self._visite('Technicien')
                 rendu = self._appel(
@@ -204,8 +251,7 @@ class EcritureTests(_Base):
                          conseil_closing=envoi))
                 visite.refresh_from_db()
                 self.assertEqual(visite.qualification, dict(QUALIFICATION, temperature='froid'))
-                self.assertEqual(self._ignores(rendu), [
-                    'qualification.conseil_closing', 'qualification.devis_details'])
+                self.assertEqual(self._ignores(rendu), ignores)
 
     def test_annotation_d_une_photo(self):
         deplacee = dict(FORME_LUE, points=[[0.4, 0.4]])
@@ -269,6 +315,12 @@ class HorsLigneTests(_Base):
         self._jouer('visite.retour_terrain', visite, retour_terrain=MASQUE)
         self.assertEqual(visite.retour_terrain, TEXTE)
 
+    def test_p1_le_retour_hors_ligne_s_ajoute(self):
+        visite = self._visite('Technicien')
+        self._jouer('visite.retour_terrain', visite,
+                    retour_terrain=f'{MASQUE}\nToit propre')
+        self.assertEqual(visite.retour_terrain, f'{TEXTE}\nToit propre')
+
 
 class CompteRenduTests(_Base):
     def test_pdf_client_sans_montant_ni_mention_quel_que_soit_le_profil(self):
@@ -284,6 +336,56 @@ class CompteRenduTests(_Base):
                 self.assertNotIn(MENTION, html)
                 self.assertIn('portail bleu', html)
                 self.assertIn('code 4521', html)
+
+
+class AjoutSansBaseTests(SimpleTestCase):
+    """P-1 — la même règle sur tous les chemins d'écriture, sans base."""
+
+    AJOUT, ATTENDU = f'{MASQUE}\nToit propre', f'{TEXTE}\nToit propre'
+
+    def setUp(self):
+        self.technicien = SimpleNamespace(
+            pk=7, id=7, is_authenticated=True, is_superuser=False, company_id=1, role_id=1,
+            role=SimpleNamespace(nom='Technicien', permissions=list(
+                dict(CANONICAL_SYSTEM_ROLES)['Technicien'])), role_legacy='normal')
+        self.visite = VisiteTerrain(
+            pk=3, notes=TEXTE, retour_terrain=TEXTE, qualification=dict(QUALIFICATION),
+            mesures={'toiture': {'obstacles_notes': TEXTE}})
+
+    def _entete(self, texte):
+        requete = SimpleNamespace(user=self.technicien, _user=self.technicien)
+        entete = VisiteTerrainSerializer(self.visite, partial=True, context={'request': requete})
+        return (entete.to_internal_value({'notes': texte, 'retour_terrain': texte}),
+                champs_dits(requete))
+
+    def test_en_ligne(self):
+        for envoi in (self.AJOUT, 'Toit propre'):
+            with self.subTest(envoi=envoi):
+                self.assertEqual(self._entete(envoi), (
+                    {'notes': self.ATTENDU, 'retour_terrain': self.ATTENDU}, []))
+        self.assertEqual(self._entete(MASQUE), ({}, []))
+        valeurs, dits = self._entete('')
+        self.assertEqual((valeurs, sorted(i['champ'] for i in dits)),
+                         ({}, ['notes', 'retour_terrain']))
+
+    def test_gel_de_la_visite_terminee(self):
+        for envoi, ignore in ((self.AJOUT, False), (MASQUE, True), ('', True)):
+            with self.subTest(envoi=envoi):
+                self.assertIs(textes_reserves.sera_ignore(
+                    self.visite, 'retour_terrain', envoi, self.technicien), ignore)
+
+    def test_hors_ligne_mesures_et_qualification(self):
+        self.assertEqual(textes_reserves.retour_a_ecrire(
+            self.visite, self.AJOUT, self.technicien), self.ATTENDU)
+        self.assertIsNone(textes_reserves.retour_a_ecrire(self.visite, '', self.technicien))
+        dits = []
+        self.assertEqual(textes_reserves.proteger_mesures(
+            self.visite, 'toiture', {'obstacles_notes': self.AJOUT}, self.technicien, dits),
+            {'obstacles_notes': self.ATTENDU})
+        self.assertEqual(textes_reserves.proteger_qualification(
+            self.visite, dict(QUALIFICATION, devis_details=self.AJOUT, conseil_closing=MASQUE),
+            self.technicien, dits), dict(QUALIFICATION, devis_details=self.ATTENDU))
+        self.assertEqual(dits, [])
 
 
 class AnnotationClientTests(SimpleTestCase):

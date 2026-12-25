@@ -26,6 +26,8 @@ class VisiteTerrainSerializer(SansMontantMixin, IdInconnu404Mixin, CompanyScoped
                               serializers.ModelSerializer):
     """Entête d'une visite : lead, commercial, date prévue, notes."""
 
+    champs_ajoutables = ('notes', 'retour_terrain')
+
     class Meta:
         model = VisiteTerrain
         fields = [

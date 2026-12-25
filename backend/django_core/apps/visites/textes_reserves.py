@@ -2,15 +2,15 @@
 (``core.texte_libre``) : retour terrain hors ligne, qualification, mesures,
 couche d'annotation d'une photo.
 
-Un texte RÉSERVÉ (il porte un montant, le compte n'a pas le droit) garde sa
-valeur en base ; le reste de la saisie s'enregistre et l'ignoré est dit dans
-``champs_ignores``. Auteur : seul le commentaire d'une photo en porte la trace
+Un texte RÉSERVÉ (il porte un montant, le compte n'a pas le droit) garde ses
+montants : la saisie du compte s'y AJOUTE (``core.texte_libre.completer``) ; ce
+qu'il n'a pas pu effacer est dit dans ``champs_ignores``. Auteur : seul le commentaire d'une photo en porte la trace
 (écrit une fois, avec la pièce jointe) ; ailleurs il est inconnu, donc masqué."""
 import copy
 
 from core.montants_ecrits import portees, sans_montant as texte_masque
 from core.texte_libre import (
-    MENTION, MOTIF_RESERVE, declarer_auteur, lecteur, lecture, masque, noter_ignore, reserve,
+    MENTION, MOTIF_RESERVE, completer, declarer_auteur, ecrire, lecteur, lecture, masque, noter_ignore, reserve,
 )
 
 from . import visite_checklist as checklist
@@ -28,8 +28,21 @@ def declarer():
 
 def sera_ignore(visite, champ, nouveau, user):
     """Le sérialiseur ignorera-t-il ``nouveau`` ? (lecture seule, rien noté)"""
-    return (reserve(visite, champ, user)
-            or (masque(user) and isinstance(nouveau, str) and MENTION in nouveau))
+    if reserve(visite, champ, user):
+        ancien = getattr(visite, champ)
+        return completer(ancien, nouveau if isinstance(nouveau, str) else '')[0] == ancien
+    return ((masque(user) and isinstance(nouveau, str) and MENTION in nouveau))
+
+
+def retour_a_ecrire(visite, texte, user):
+    """Hors ligne : le retour terrain à poser, ou ``None`` quand rien ne
+    s'écrit (l'original reste, la perte est notée)."""
+    if reserve(visite, 'retour_terrain', user):
+        texte, perdue = completer(visite.retour_terrain, texte)
+        if perdue:
+            noter_ignore('retour_terrain', visite, user=lecteur(user))
+        return None if perdue else texte
+    return texte if ecrire(visite, 'retour_terrain', texte, user) else None
 
 
 def lu_hors_ligne(valeur, user):
@@ -102,7 +115,7 @@ def _fusion_liste(ancienne, nouvelle, user):
 
 
 def fusionner(ancienne, nouvelle, user):
-    """``(valeur à écrire, un texte en base a-t-il été gardé ?)``."""
+    """``(valeur à écrire, une saisie a-t-elle été ignorée ?)``."""
     if nouvelle == ancienne:
         return nouvelle, False
     if isinstance(ancienne, dict) and isinstance(nouvelle, dict):
@@ -118,6 +131,9 @@ def fusionner(ancienne, nouvelle, user):
         return sortie, gardee
     if isinstance(ancienne, list) and isinstance(nouvelle, list):
         return _fusion_liste(ancienne, nouvelle, user)
+    if (isinstance(ancienne, str) and isinstance(nouvelle, str)
+            and valeur_reservee(ancienne, user)):
+        return completer(ancienne, nouvelle)
     if valeur_reservee(ancienne, user) or _porte_mention(nouvelle):
         return ancienne, True
     return nouvelle, False
@@ -153,16 +169,19 @@ def proteger_mesures(visite, categorie, valeurs, user=None, ignores=None):
 
 def proteger_qualification(visite, valeurs, user=None, ignores=None):
     """La qualification à valider : elle est POSÉE entière, donc un texte
-    réservé absent, vidé ou renvoyé masqué y reprend sa valeur en base."""
+    réservé absent, vidé ou renvoyé masqué y reprend sa valeur en base, et une
+    saisie nouvelle s'y ajoute."""
     if not isinstance(valeurs, dict):
         return valeurs
     stockee = visite.qualification if isinstance(visite.qualification, dict) else {}
     sortie = dict(valeurs)
     for champ in CHAMPS_LIBRES:
         ancien = stockee.get(champ) or ''
-        valeur, garde = fusionner(ancien, valeurs.get(champ) or '', user)
-        if garde:
+        saisi = valeurs.get(champ) or ''
+        valeur, garde = fusionner(ancien, saisi, user)
+        if valeur != saisi:
             sortie[champ] = valeur
+        if garde:
             _ignorer(f'qualification.{champ}', visite, user, ignores)
     return sortie
 
