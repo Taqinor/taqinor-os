@@ -50,7 +50,7 @@ export function useLeadClientEcran(ctx) {
     const precedent = dernierLead.current ?? leadId
     const autreLead = !!precedent && String(precedent) !== String(id)
     dernierLead.current = id
-    if (autreLead) repartirPourAutreLead()
+    if (autreLead) repartirPourAutreLead?.()
     // QJR99 — les SEPT écritures gardées (mode, scénario, structure, tension,
     // alimentation pompe, taille souhaitée, dimensionnement par facture) sont
     // devenues UNE transition `LEAD_APPLIQUE` : chaque garde-fou « intact » y est écrit une fois, et le
