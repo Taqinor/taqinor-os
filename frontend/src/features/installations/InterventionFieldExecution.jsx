@@ -387,6 +387,7 @@ function ClientInfoPanel({ intervention }) {
   const [equipements, setEquipements] = useState([])
   const [tickets, setTickets] = useState([])
   const [dateMes, setDateMes] = useState(null)
+  const [equipNonLus, setEquipNonLus] = useState(false) // une lecture ratée n'est jamais dite « aucun »
   const [ticketsSav, setTicketsSav] = useState(null) // P47-05 : { nombre, visibles, code, motif }
   const [loading, setLoading] = useState(true)
 
@@ -403,6 +404,7 @@ function ClientInfoPanel({ intervention }) {
       installationsApi.getInstallation(installationId),
     ]).then(([eq, tk, inst]) => {
       if (!alive) return
+      setEquipNonLus(eq.status === 'rejected')
       const enListe = (rows) => (Array.isArray(rows) ? rows : (rows?.results ?? []))
       if (eq.status === 'fulfilled') setEquipements(enListe(eq.value))
       if (tk.status === 'fulfilled') setTickets(enListe(tk.value))
@@ -444,7 +446,7 @@ function ClientInfoPanel({ intervention }) {
             )}
           </span>
         ) : (
-          <span className="text-muted-foreground">Aucun équipement enregistré.</span>
+          <span className="text-muted-foreground">{equipNonLus ? 'Équipements non chargés.' : 'Aucun équipement enregistré.'}</span>
         )}
       </div>
       {/* Dernier ticket SAV ouvert. */}

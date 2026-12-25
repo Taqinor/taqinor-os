@@ -1,3 +1,4 @@
+import savApi from '../../api/savApi'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -580,5 +581,16 @@ describe('Infos client — P47-05 : « Aucun ticket » seulement si le serveur a
     infos(undefined)
     expect(await screen.findByText('Tickets SAV non chargés.')).toBeInTheDocument()
     expect(screen.queryByText('Aucun ticket SAV ouvert.')).toBeNull()
+  })
+
+  it('réseau coupé : ni « aucun équipement » ni « aucun ticket », la panne est dite', async () => {
+    const coupe = new Error('Network Error')
+    savApi.getEquipements.mockRejectedValueOnce(coupe)
+    savApi.getTickets.mockRejectedValueOnce(coupe)
+    api.getInstallation.mockRejectedValue(coupe)
+    render(<MemoryRouter><TrajetPanel intervention={{ id: 11, installation: 73 }} /></MemoryRouter>)
+    expect(await screen.findByText('Équipements non chargés.')).toBeInTheDocument()
+    expect(screen.getByText('Tickets SAV non chargés.')).toBeInTheDocument()
+    expect(screen.queryByText(/^Aucun /)).toBeNull()
   })
 })
