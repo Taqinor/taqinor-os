@@ -1,4 +1,5 @@
-PRÊT À JUGER e56056ad11
+PRÊT À JUGER 0362cfd8a0
+
 
 
 # Cloud 4 — rapport de fin de tour (`lot69/cloud4b-suite`)
@@ -61,7 +62,18 @@ Conflits de la fusion : `empreinte_livrable.py` (8 de main gardée, la nôtre re
 | `node --test "src/**/*.test.mjs"` (frontend) | 0 |
 | eslint frontend calepinage | 0 |
 | `ci_guards.py backend-lint-fast` | 0 |
-| `ci_guards.py stage-names` | 1 — une seule garde : `scripts.tests.test_nightly_qa_scripts` (« pwsh introuvable », PowerShell absent du conteneur ; la branche ne touche pas `scripts/`) |
+| `ci_guards.py stage-names` | 1 — trois gardes rouges, lues une à une (ci-dessous) |
+
+Les trois gardes rouges de `stage-names` à `e56056ad11` :
+- `check_api_shapes.py` : VRAI défaut de la branche, corrigé à `0362cfd8a0`. `ParcoursDuPan.jsx` lisait
+  `data.electrique.affectation` alors que le serveur répond `data.resultat.electrique` : le « Module n° » affiché
+  n'aurait jamais reçu le numéro. Le test simulait la mauvaise forme. Rouge une fois le mock aligné, vert après
+  correction ; `CheminementCables.test.jsx` 21 verts, eslint 0, `check_api_shapes.py` relancé seul : OK.
+- `check_stages.py` : dû au conteneur. Les 143 lignes signalées sont TOUTES sous `.claude/worktrees/agent-*`
+  (anciens arbres de travail des lanes, non suivis par git) ; aucune dans le dépôt.
+- `scripts.tests.test_nightly_qa_scripts` : dû au conteneur (« pwsh introuvable », PowerShell absent).
+À `0362cfd8a0`, `ci_guards.py stage-names` n'a pas été relancé en entier (34 minutes ici à cause des arbres de
+travail) : seule la garde corrigée l'a été.
 
 Non comparé par noms à `origin/main` : les suites ciblées sont vertes en entier, il n'y a pas d'échec à comparer.
 Seulement lu / raisonné : aucun essai en navigateur sur cette branche ; pas de build du frontend ; la suite Django
