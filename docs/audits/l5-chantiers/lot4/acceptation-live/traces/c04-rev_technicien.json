@@ -1,0 +1,45 @@
+{
+ "etape": "c04",
+ "taches": [
+  "ACHT1916",
+  "ACHT1964",
+  "ACHT1980"
+ ],
+ "sha_servi": "faf2e59ff1",
+ "date": "2026-12-25T17:18:38.773Z",
+ "jour_du_semis": "2026-12-25",
+ "profil": "rev_technicien",
+ "taille": "1440x900",
+ "gestes": [
+  {
+   "quoi": "« Mes chantiers » du Technicien : tous ceux de ses passages",
+   "attendu": "chaque client de ses interventions",
+   "lu": "{\"vus\":[\"Omar Tazi\",\"Riad Fassi\",\"Youssef Bennani\",\"Usine Atlas Plast\"],\"siens\":[\"Youssef Bennani\",\"Riad Fassi\",\"Usine Atlas Plast\",\"Omar Tazi\"]}",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "c04-….png"
+ ],
+ "notes": [
+  "Comparer aussi à la main : 68, 70, 73, 74 (Équipe Hamza)."
+ ],
+ "verdict": "PASS",
+ "mes_chantiers": {
+  "geste": "clic",
+  "vus": [
+   "Omar Tazi",
+   "Riad Fassi",
+   "Youssef Bennani",
+   "Usine Atlas Plast"
+  ],
+  "interventions_lues": [
+   "Youssef Bennani",
+   "Riad Fassi",
+   "Usine Atlas Plast",
+   "Omar Tazi"
+  ]
+ }
+}

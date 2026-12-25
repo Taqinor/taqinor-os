@@ -1,0 +1,169 @@
+{
+ "etape": "c10",
+ "taches": [
+  "ACHT1918"
+ ],
+ "sha_servi": "faf2e59ff1",
+ "date": "2026-12-25T17:20:01.985Z",
+ "jour_du_semis": "2026-12-25",
+ "profil": "rev_technicien",
+ "taille": "390x844",
+ "gestes": [
+  {
+   "quoi": "demain illisible : dit indisponible",
+   "attendu": "« Demain : indisponible pour l’instant »",
+   "lu": " Hamza | Vendredi 25 décembre | Tout est envoyé | Ensuite | Demain : indisponible pour l'instant | Tournée indisponible — vérifiez la connexion | Réessayer | Ma journée | Mes chantiers | Plus",
+   "ok": true
+  },
+  {
+   "quoi": "pendant la panne : jamais « à renseigner » pour demain",
+   "attendu": "jamais /Demain[^|]{0,6}\\|? ?[àa] renseigner/i",
+   "lu": "absent",
+   "ok": true
+  },
+  {
+   "quoi": "réseau rétabli : la panne n’est plus dite",
+   "attendu": "jamais /Demain[^|]{0,6}\\|? ?indisponible/i",
+   "lu": "absent",
+   "ok": true
+  },
+  {
+   "quoi": "un point pas encore fait est proposé sur « Sur le toit »",
+   "attendu": "au moins un",
+   "lu": "{\"i\":0,\"x\":\"Coffret DC\",\"cle\":\"l5_07\"}",
+   "ok": true
+  },
+  {
+   "quoi": "cocher le point (envoi refusé)",
+   "attendu": "clic",
+   "lu": "clic",
+   "ok": true
+  },
+  {
+   "quoi": "le refus est dit en toutes lettres",
+   "attendu": "un texte de refus",
+   "lu": "on en échec — voir détail | 1 | Synchroniser | Coffret DC — Service indisponible. (2 tentatives) | Abandonner | 3 sur 5 aujourd'hui | Arrivée | 08:12 | Arrivée déclarée, sans position | Sécurité | 0 sur 12 | EPI portés et 11 autres | 3 | Pose et photos | En co",
+   "ok": true
+  },
+  {
+   "quoi": "l’envoi refusé offre « Réessayer »",
+   "attendu": "un bouton « Réessayer… »",
+   "lu": "[[\"1 en échec\",\"1 en échec. Réessayer maintenant\"]]",
+   "ok": true
+  },
+  {
+   "quoi": "rien au serveur pendant le refus",
+   "attendu": "fait=false",
+   "lu": "false",
+   "ok": true
+  },
+  {
+   "quoi": "« Réessayer », serveur d’accord",
+   "attendu": "clic",
+   "lu": "clic",
+   "ok": true
+  },
+  {
+   "quoi": "le texte rouge s’efface dès l’accord du serveur (point)",
+   "attendu": "« Tout est envoyé » dit, et plus de texte rouge moins de 1 s après",
+   "lu": "{\"rouge_vu\":[\"rdé sur le téléphone, même sans réseau. | Prendre la photo suivante | Service indisponible.\"],\"accord_dit_a_ms\":124,\"dernier_rouge_a_ms\":229,\"rouge_apres_accord_ms\":105}",
+   "ok": true
+  },
+  {
+   "quoi": "le point est fait sans rechargement",
+   "attendu": "coché (true) ou sorti de la liste des points à faire",
+   "lu": "plus dans la liste des points à faire",
+   "ok": true
+  },
+  {
+   "quoi": "« Réessayer » a disparu",
+   "attendu": "jamais /R[ée]essayer/",
+   "lu": "absent",
+   "ok": true
+  },
+  {
+   "quoi": "au serveur",
+   "attendu": "fait=true",
+   "lu": "true",
+   "ok": true
+  },
+  {
+   "quoi": "photo refusée : dite",
+   "attendu": "« N en échec » ou « N à envoyer »",
+   "lu": "Usine Atlas Plast | Pose · jour 2 sur 4 | 1 en échec | 1 action en échec — voir détail | 1 | Synchroniser | Photo — Service indisponible. | Abandonner | 3 sur 5 aujourd'hui | Arrivée | 08:12 | Arrivée déclarée, sans position | Sécurité | 0 sur ",
+   "ok": true
+  },
+  {
+   "quoi": "photo refusée : bouton de renvoi",
+   "attendu": "un bouton",
+   "lu": "[[\"1 en échec\",\"1 en échec. Réessayer maintenant\"]]",
+   "ok": true
+  },
+  {
+   "quoi": "renvoi de la photo",
+   "attendu": "clic",
+   "lu": "clic",
+   "ok": true
+  },
+  {
+   "quoi": "le texte rouge s’efface dès l’accord du serveur (photo)",
+   "attendu": "« Tout est envoyé » dit, et plus de texte rouge moins de 1 s après",
+   "lu": "{\"rouge_vu\":[\"hone, même sans réseau. | Prendre la photo suivante | Photo refusée : Service indisponible.\"],\"accord_dit_a_ms\":226,\"dernier_rouge_a_ms\":983,\"rouge_apres_accord_ms\":757}",
+   "ok": true
+  },
+  {
+   "quoi": "la photo est au serveur, une seule fois",
+   "attendu": "1 photo de plus",
+   "lu": "[153]",
+   "ok": true
+  },
+  {
+   "quoi": "remise : photos comme avant",
+   "attendu": 6,
+   "lu": "6",
+   "ok": true
+  },
+  {
+   "quoi": "le point est encore fait après rechargement",
+   "attendu": "coché ou sorti de la liste",
+   "lu": "plus dans la liste des points à faire",
+   "ok": true
+  },
+  {
+   "quoi": "remise : le point est décoché",
+   "attendu": "fait=false",
+   "lu": "{\"http\":200,\"fait\":false}",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [
+  "503 POST /api/django/installations/chantiers/73/cocher-checklist/ :: Service indisponible.",
+  "503 POST /api/django/installations/sync/ :: Service indisponible.",
+  "503 POST /api/django/installations/interventions/4/ajouter-photo/ :: Service indisponible."
+ ],
+ "console_erreurs": [
+  "Failed to load resource: net::ERR_FAILED",
+  "Failed to load resource: net::ERR_FAILED",
+  "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+  "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+  "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+ ],
+ "captures": [
+  "c10-….png",
+  "c10-….png",
+  "c10-….png",
+  "c10-….png",
+  "c10-….png",
+  "c10-….png",
+  "c10-….png"
+ ],
+ "notes": [
+  "consignes de sécurité de l’intervention 4 présentées comme signées dans CE navigateur seulement (aucune signature envoyée)",
+  "photo d’essai supprimée : HTTP 204"
+ ],
+ "verdict": "PASS",
+ "point": {
+  "cle": "l5_07",
+  "libelle": "Coffret DC"
+ }
+}
