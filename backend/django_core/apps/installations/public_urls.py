@@ -5,6 +5,7 @@ from django.urls import path
 from .public_views import (
     DatePosePubliqueView, InterventionLienClientPublicView, PhotoClientPubliqueView, InterventionRapportPdfPublicView,
     InterventionRapportPhotoPublicView, InterventionRapportPublicView, DevisSignePublicView, RecuAcomptePublicView,
+    SocieteDuLienPublicView,
 )
 
 #: Secrets d'adresse déclarés à ``core.chemins_sensibles`` (``apps.ready``) :
@@ -33,6 +34,13 @@ urlpatterns = [
     path('intervention/<str:token>/recu-acompte/',
          RecuAcomptePublicView.as_view(),
          name='installations-public-recu-acompte'),
+    # ACHT1932 — nom de la société pour l'aperçu du lien (frontend/nginx.conf).
+    path('intervention/<str:token>/societe/',
+         SocieteDuLienPublicView.as_view(),
+         name='installations-public-intervention-societe'),
+    path('intervention-rapport/<str:token>/societe/',
+         SocieteDuLienPublicView.as_view(rapport=True),
+         name='installations-public-rapport-societe'),
     # ACHT1903 — photo du chantier acceptée par le bureau, jeton de la photo.
     path('photo-client/<str:token>/',
          PhotoClientPubliqueView.as_view(),

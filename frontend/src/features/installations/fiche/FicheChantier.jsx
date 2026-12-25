@@ -38,6 +38,11 @@ import { GestePlanifier } from '../../../pages/installations/PlanificationPage'
 
 // Codes servis branchés sur une commande EXISTANTE de la fiche ; un code non
 // branché n'affiche aucun bouton (ProchaineAction).
+// Un chantier fini n'a plus de prochaine action : le bloc dit qu'il l'est.
+const finDuChantier = (inst) => {
+  if (inst.annule) return 'Chantier annulé'
+  return canonicalStatus(inst.statut) === 'cloture' ? 'Chantier clôturé' : null
+}
 const GESTES_CONTACT = ['confirmer_pose', 'envoyer_rappel_whatsapp', 'donner_nouvelles']
 
 function tableGestes({ installation, ouvrirOnglet, navigate, peutLireVentes, peutPlanning, rappeler, contact }) {
@@ -220,7 +225,7 @@ export default function FicheChantier({ installation, alertes = null, fermer, re
           <div className="ch-fiche__haut">
             <FriseEtapes statut={installation.statut} frise={installation.frise ?? []}
               annule={Boolean(installation.annule)} complement={complement} />
-            <ProchaineAction action={actionServie}
+            <ProchaineAction action={actionServie} fin={finDuChantier(installation)}
               gestes={tableGestes({ installation, ouvrirOnglet, navigate, peutLireVentes, peutPlanning, rappeler: rappel.rappeler, contact })}
               occupe={rappel.occupe} refus={rappel.refus || (GESTES_CONTACT.includes(installation.prochaine_action?.geste) ? contact?.refus : null)} />
             {rappel.dialogue}

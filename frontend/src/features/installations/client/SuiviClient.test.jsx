@@ -255,8 +255,8 @@ describe('SuiviClient — ACHT1519, une date passée n’est jamais annoncée au
   it('passée et pas faite : « était prévue », date à fixer, ni heure, ni équipe, ni confirmation', () => le(24, () => {
     // une confirmation servie par erreur ne ferait pas confirmer une date passée
     const pose = { ...PASSEE, date_fin: '2026-12-23', confirmation_client: A_CONFIRMER }
-    render(<SuiviClient suivi={{ ...EXEMPLE, pose }} onRepondre={vi.fn()}
-      intervention={{ date_prevue: null, fenetre_debut: '08:00:00', fenetre_fin: '09:00:00' }} />)
+    render(<SuiviClient onRepondre={vi.fn()}
+      suivi={{ ...EXEMPLE, pose, prochain_passage: { date_prevue: null, fenetre_debut: '08:00:00', fenetre_fin: '09:00:00' } }} />)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Votre pose était prévue mercredi 23 décembre')
     expect(carte()).toHaveTextContent('La nouvelle date est à fixer avec vous.')
     expect(carte()).not.toHaveTextContent(/est prévue|arrive|Arrivée|\d\s?h\b|personnes|s'occupe/)
@@ -307,7 +307,7 @@ describe('SuiviClient — relecture 4 (jeudi 24 décembre 2026)', () => {
   }
   // statut changé le 24 : c'est la date que portent alors l'étape et la nouvelle
   const nouvelle = (texte, date) => ({ type: 'etape', date, texte, photo_url: null })
-  const chantier = (n, pose, dates = {}) => ({ ...EXEMPLE, etape_courante: n,
+  const chantier = (n, pose, dates = {}, prochain_passage = null) => ({ ...EXEMPLE, etape_courante: n, prochain_passage,
     etapes: EXEMPLE.etapes.map((e, i) => ({ ...e, etat: i < n - 1 ? 'fait' : i === n - 1 ? 'en_cours' : 'a_venir',
       date: dates[i + 1] ?? null })),
     pose: { ...EXEMPLE.pose, a_venir: false, fenetre_debut: null, fenetre_fin: null, confirmation_client: null, ...pose } })
@@ -374,8 +374,7 @@ describe('SuiviClient — relecture 4 (jeudi 24 décembre 2026)', () => {
   }))
 
   it('PC4-02 — pose de plusieurs jours : le jour en cours et le premier jour ; un seul jour : rien à compter', () => le24(() => {
-    render(<SuiviClient suivi={chantier(4, { date_debut: '2026-12-23', date_fin: '2026-12-26', commencee: true, jour: { n: 2, total: 4 } })}
-      intervention={{ date_prevue: '2026-12-24' }} />)
+    render(<SuiviClient suivi={chantier(4, { date_debut: '2026-12-23', date_fin: '2026-12-26', commencee: true, jour: { n: 2, total: 4 } }, {}, { date_prevue: '2026-12-24' })} />)
     expect(carte()).toHaveTextContent(/Aujourd'hui, jour 2 sur 4\..*Pose commencée mercredi 23\sdécembre\..*Fin de la pose prévue samedi 26\sdécembre\./)
     expect(carte()).not.toHaveTextContent(/Passage|revient/)
     cleanup()
@@ -385,7 +384,7 @@ describe('SuiviClient — relecture 4 (jeudi 24 décembre 2026)', () => {
 
   it('PC5-02, PC5-04 — retour de l’équipe = `pose.prochain_jour` : la même carte sur tous les liens et dans l’aperçu', () => le24(() => {
     const rendu = (pose, lien) => {
-      render(<SuiviClient suivi={chantier(4, { commencee: true, jour: null, ...pose })} intervention={lien} />)
+      render(<SuiviClient suivi={chantier(4, { commencee: true, jour: null, ...pose }, {}, lien)} />)
       const t = carte().textContent.replace(/\s/g, ' ')
       cleanup()
       return t
@@ -429,7 +428,7 @@ describe('SuiviClient — relecture 4 (jeudi 24 décembre 2026)', () => {
 
   it('PC4-04 — passage prévu sans heure : le jour seul ; jamais passé, jamais en double de la pose', () => le24(() => {
     const passage = (n, pose, date_prevue) => {
-      render(<SuiviClient suivi={chantier(n, pose)} intervention={{ date_prevue, fenetre_debut: null, fenetre_fin: null }} />)
+      render(<SuiviClient suivi={chantier(n, pose, {}, { date_prevue, fenetre_debut: null, fenetre_fin: null })} />)
       const m = /Passage prévu [^.]*\./.exec(carte().textContent.replace(/\s/g, ' '))
       cleanup()
       return m && m[0]
@@ -543,8 +542,8 @@ describe('SuiviClient — relecture 3', () => {
     expect(rendu(13, 0)).toContain("est attendue aujourd'hui.")
     expect(rendu(16, 0, { fenetre_debut: '14:00:00', fenetre_fin: '15:00:00' })).toContain('est attendue cet après-midi.')
     a(10, 30, () => {
-      render(<SuiviClient suivi={{ ...EXEMPLE, pose: SANS_DATE }}
-        intervention={{ date_prevue: '2026-12-23', fenetre_debut: '09:00:00', fenetre_fin: '10:00:00' }} />)
+      render(<SuiviClient suivi={{ ...EXEMPLE, pose: SANS_DATE,
+        prochain_passage: { date_prevue: '2026-12-23', fenetre_debut: '09:00:00', fenetre_fin: '10:00:00' } }} />)
       expect(carte()).toHaveTextContent("L'équipe est attendue ce matin.")
     })
   })
@@ -786,11 +785,11 @@ describe('InterventionSuiviPublicPage — ACHT1371', () => {
     expect(screen.queryByText(/Technicien|Arrivée estimée/)).toBeNull()
   })
 
-  it('fid-tel-2 — la fenêtre servie à la racine est dite quand la pose ne la sert pas', async () => {
-    const suivi = { ...SUIVI, pose: { ...SUIVI.pose, fenetre_debut: null, fenetre_fin: null } }
+  it('fid-tel-2 — la fenêtre du prochain passage servi est dite quand la pose ne la sert pas', async () => {
+    const suivi = { ...SUIVI, pose: { ...SUIVI.pose, fenetre_debut: null, fenetre_fin: null },
+      prochain_passage: { date_prevue: '2026-12-23', fenetre_debut: '09:00:00', fenetre_fin: '10:00:00' } }
     api.getInterventionPublique.mockResolvedValue({ data: {
-      statut: 'planifiee', technicien_nom: 'Hamza', eta_minutes: null, distance_km: null,
-      date_prevue: '2026-12-23', fenetre_debut: '09:00:00', fenetre_fin: '10:00:00', suivi_client: suivi,
+      statut: 'planifiee', technicien_nom: 'Hamza', eta_minutes: null, distance_km: null, suivi_client: suivi,
     } })
     vi.useFakeTimers({ toFake: ['Date'] })
     try {
@@ -802,9 +801,9 @@ describe('InterventionSuiviPublicPage — ACHT1371', () => {
 
   it('à 23 h 30 au Maroc, un téléphone réglé ailleurs dit encore la visite du jour', async () => {
     api.getInterventionPublique.mockResolvedValue({ data: {
-      statut: 'planifiee', eta_minutes: null, distance_km: null, date_prevue: '2026-12-21',
-      fenetre_debut: '22:00:00', fenetre_fin: '23:45:00',
-      suivi_client: { ...SUIVI, pose: { ...SUIVI.pose, fenetre_debut: null, fenetre_fin: null } },
+      statut: 'planifiee', eta_minutes: null, distance_km: null,
+      suivi_client: { ...SUIVI, pose: { ...SUIVI.pose, fenetre_debut: null, fenetre_fin: null },
+        prochain_passage: { date_prevue: '2026-12-21', fenetre_debut: '22:00:00', fenetre_fin: '23:45:00' } },
     } })
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.stubEnv('TZ', 'Etc/GMT-1')
@@ -817,10 +816,10 @@ describe('InterventionSuiviPublicPage — ACHT1371', () => {
   })
 
   it('ACHT1406 écart 5 — une arrivée prévue un jour passé n’est jamais dite ; le jour même, elle l’est', async () => {
-    const suivi = { ...SUIVI, pose: { ...SUIVI.pose, fenetre_debut: null, fenetre_fin: null } }
+    const suivi = { ...SUIVI, pose: { ...SUIVI.pose, fenetre_debut: null, fenetre_fin: null },
+      prochain_passage: { date_prevue: '2026-12-21', fenetre_debut: '09:00:00', fenetre_fin: '10:00:00' } }
     const reponse = { data: {
-      statut: 'planifiee', eta_minutes: null, distance_km: null,
-      date_prevue: '2026-12-21', fenetre_debut: '09:00:00', fenetre_fin: '10:00:00', suivi_client: suivi,
+      statut: 'planifiee', eta_minutes: null, distance_km: null, suivi_client: suivi,
     } }
     api.getInterventionPublique.mockResolvedValue(reponse)
     vi.useFakeTimers({ toFake: ['Date'] })
@@ -883,14 +882,15 @@ describe('InterventionSuiviPublicPage — ACHT1371', () => {
     expect(screen.getByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
   })
 
-  it('PC4-04 — une visite déjà commencée ou finie n’est plus « prévue »', async () => {
+  it('PC4-04 — le passage dit est celui du chantier, jamais la visite du lien', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     try {
       vi.setSystemTime(Date.UTC(2026, 11, 23, 10, 0))
       const etapes = EXEMPLE.etapes.map((e, i) => ({ ...e, etat: i < 4 ? 'fait' : i === 4 ? 'en_cours' : 'a_venir' }))
       const suivi_client = { ...EXEMPLE, etape_courante: 5, etapes, pose: { ...EXEMPLE.pose, date_debut: '2026-12-10', a_venir: false } }
-      for (const [statut, dit] of [['prete', true], ['terminee', false]]) {
-        api.getInterventionPublique.mockResolvedValue({ data: { statut, date_prevue: '2026-12-23', suivi_client } })
+      const passage = { date_prevue: '2026-12-23', fenetre_debut: null, fenetre_fin: null, en_route: false }
+      for (const [prochain_passage, dit] of [[passage, true], [null, false]]) {
+        api.getInterventionPublique.mockResolvedValue({ data: { statut: 'prete', date_prevue: '2026-12-23', suivi_client: { ...suivi_client, prochain_passage } } })
         rendre()
         const carte = await screen.findByRole('region', { name: 'Votre prochaine étape' })
         expect(carte.textContent.includes("Passage prévu aujourd'hui.")).toBe(dit)

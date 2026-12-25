@@ -577,7 +577,8 @@ function ColonneEtape({ cle, ligne, replie, onBasculer, vide, sansCarte, sautDir
       aria-label={`${libelle}${n == null ? '' : `, ${n} chantier${n > 1 ? 's' : ''}`}${replie ? ', colonne repliée' : ''}`}>
       <div className="cte-col-tete">
         <div className="cte-col-titre"><h2>{libelle}</h2>{n != null && <span className="cte-compte">{n}</span>}</div>
-        {!replie && sous && (
+        {/* Repliée, la colonne garde son montant : le total affiché est la somme des colonnes. */}
+        {sous && (!replie || Number(ttc) > 0) && (
           <span className="cte-col-sous" title={ligne?.filtree && ttc != null ? 'À encaisser sur toute l’étape, filtre non compté' : undefined}>{sous}</span>
         )}
       </div>

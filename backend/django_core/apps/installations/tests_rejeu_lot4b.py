@@ -509,3 +509,138 @@ class DevisSigneSansOnduleurTests(SimpleTestCase):
     def test_un_autre_refus_n_est_pas_contourne(self):
         with self.assertRaisesRegex(ValueError, 'aucun repli'):
             self._lire(ValueError('aucun repli legacy pour un devis commercial'))
+
+
+class ProchainPassageTests(SimpleTestCase):
+    """Rejeu final, P1 — la visite annoncée est choisie une fois, sur le
+    chantier : jamais celle du lien, jamais un jour que la pose dit déjà."""
+
+    JOUR = date(2026, 12, 25)
+
+    def _dit(self, visites, **periode):
+        from apps.installations.suivi_client import passage_a_annoncer
+        periode = {'debut': None, 'fin': None, 'faite': False, 'en_cours': {}, **periode}
+        choisie = passage_a_annoncer(visites, periode, self.JOUR)
+        return choisie and choisie.pk
+
+    def _visite(self, pk, jour, genre='pose', statut=Statut.A_PREPARER, **champs):
+        return SimpleNamespace(**{**dict(
+            pk=pk, date_prevue=jour, type_intervention=genre, statut=statut, date_realisee=None,
+            arrivee_site_le=None, fenetre_debut=None, fenetre_fin=None), **champs})
+
+    def test_pose_planifiee_en_cours_faite(self):
+        dimanche, lundi = date(2026, 12, 27), date(2026, 12, 28)
+        pose = self._visite(1, dimanche)
+        controle = self._visite(2, lundi, 'controle')
+        # Fiche 70 : la pose du 27 est déjà dite, la visite du 28 est annoncée.
+        self.assertEqual(self._dit([pose, controle], debut=dimanche, fin=dimanche), 2)
+        self.assertIsNone(self._dit([pose], debut=dimanche, fin=dimanche))
+        # Pose commencée : ses jours restants sont dits par la pose.
+        commencee = {'debut': date(2026, 12, 23), 'fin': lundi, 'en_cours': {'debut_pose': date(2026, 12, 23)}}
+        self.assertIsNone(self._dit([pose], **commencee))
+        self.assertEqual(self._dit([pose, controle], **commencee), 2)
+        pose.fenetre_debut = 8  # une heure promise se dit
+        self.assertEqual(self._dit([pose, controle], **commencee), 1)
+        # Chantier réceptionné : toute visite à venir se dit, sinon rien.
+        faite = {'debut': date(2026, 12, 10), 'fin': date(2026, 12, 11), 'faite': True}
+        self.assertEqual(self._dit([controle], **faite), 2)
+        self.assertIsNone(self._dit([], **faite))
+
+    def test_ni_passee_ni_commencee_ni_faite(self):
+        lundi = date(2026, 12, 28)
+        self.assertIsNone(self._dit([
+            self._visite(1, date(2026, 12, 24), 'controle'),
+            self._visite(2, lundi, 'controle', Statut.TERMINEE),
+            self._visite(3, lundi, 'controle', Statut.SUR_SITE),
+            self._visite(4, lundi, 'controle', date_realisee=self.JOUR)]))
+        en_route = self._visite(5, self.JOUR, statut=Statut.EN_ROUTE)
+        self.assertEqual(self._dit([en_route], debut=self.JOUR, fin=self.JOUR), 5)
+
+
+class ResteAChargerTests(SimpleTestCase):
+    """Rejeu final, P3/P4 — « À charger » : prévu moins déjà parti, jamais la
+    quantité du devis recopiée par la préparation de chaque jour."""
+
+    def _lire(self, prevu, parti, *preparations):
+        from apps.installations.materiel_chantiers import _restes_prepares
+        ivs = [SimpleNamespace(pk=n, installation_id=73) for n in range(len(preparations))]
+        lignes = {n: [SimpleNamespace(
+            designation=f'Article {pid}', quantite_requise=q, produit_id=pid, charge=charge,
+            produit=SimpleNamespace(unite_stock='')) for pid, q, charge in lot]
+            for n, lot in enumerate(preparations)}
+        lu = _restes_prepares(lignes, ivs, {73: prevu}, {73: parti})
+        return [([ligne[1] for ligne in liste], source) for liste, source in lu.values()]
+
+    def test_le_reste_et_jamais_le_total_du_devis(self):
+        self.assertEqual(self._lire({1: 216}, {1: 96}, [(1, 216, False)]), [([120], 'preparation')])
+        # Deux équipes préparées le même jour ne chargent pas deux fois le reste.
+        self.assertEqual(self._lire({1: 216}, {1: 96}, [(1, 100, False)], [(1, 216, False)]),
+                         [([100], 'preparation'), ([20], 'preparation')])
+
+    def test_une_liste_vide_dit_sa_raison(self):
+        self.assertEqual(self._lire({1: 216}, {1: 222}, [(1, 216, False)]), [([], 'deja_sorti')])
+        self.assertEqual(self._lire({1: 216}, {}, [(1, 216, True)]), [([], 'charge')])
+        self.assertEqual(self._lire({}, {}, []), [([], 'a_renseigner')])
+
+
+class ClotureNonSoldeeTests(SimpleTestCase):
+    """Rejeu final, P3 — chantier 82 : clôturer n'efface pas l'argent dû."""
+
+    def _chantier(self, statut='receptionne', devis='accepte', annule=False):
+        return SimpleNamespace(
+            pk=82, annule=annule, company_id=1, devis_id=4, statut=statut, Statut=Installation.Statut,
+            canonical_statut=Installation.canonical_statut,
+            devis=SimpleNamespace(company_id=1, statut=devis, factures=SimpleNamespace(all=list)))
+
+    def test_l_avertissement_dit_le_montant_a_qui_peut_le_lire(self):
+        from apps.installations.argent_chantier import reste_a_la_cloture
+        with mock.patch('apps.ventes.selectors.etat_vente') as etat, \
+                mock.patch('core.texte_libre.voit_montants_vente', return_value=True) as voit:
+            etat.return_value = {'reste_a_payer_ttc': '45000.00'}
+            lu = reste_a_la_cloture(self._chantier(), None)
+            self.assertEqual(lu['montant_ttc'], '45000.00')
+            self.assertIn('Ce chantier doit encore 45', lu['message'])
+            self.assertIn('Clôturé, ce chantier', reste_a_la_cloture(self._chantier('cloture'), None)['message'])
+            self.assertIsNone(reste_a_la_cloture(self._chantier(devis='refuse'), None))
+            self.assertIsNone(reste_a_la_cloture(self._chantier(annule=True), None))
+            etat.return_value = {'reste_a_payer_ttc': '0.00'}
+            self.assertIsNone(reste_a_la_cloture(self._chantier(), None))
+            etat.return_value = {'reste_a_payer_ttc': '45000.00'}
+            voit.return_value = False
+            self.assertIsNone(reste_a_la_cloture(self._chantier(), None))
+
+    def test_le_chantier_cloture_garde_tout_son_reste(self):
+        from decimal import Decimal
+        from apps.installations.synthese_chantiers import _reste_sans_tranche
+        etat = {'reste_a_payer_ttc': '45000.00', 'factures': []}
+        acompte = Decimal('13500')
+        for statut, devis, attendu in (('cloture', 'accepte', '31500'), ('receptionne', 'accepte', '31500'),
+                                       ('cloture', 'refuse', '0'), ('installe', 'accepte', '0')):
+            c = self._chantier(statut, devis)
+            tranches = [{'montant': Decimal('45000')}]
+            self.assertEqual(_reste_sans_tranche(c, c.devis, etat, tranches, acompte), Decimal(attendu),
+                             (statut, devis))
+
+
+class MessagesDuRejeuFinalTests(SimpleTestCase):
+    def test_le_stock_n_a_bouge_que_si_un_mouvement_le_dit(self):
+        iv = SimpleNamespace(installation=SimpleNamespace(reference='CH-1'))
+        cons = SimpleNamespace(valide=False, company=None, intervention=iv, intervention_id=9)
+        self.assertIsNone(field_capture.references_sorties(cons))
+        cons.valide = True
+        with mock.patch('apps.stock.selectors_wms.mouvements_par_references') as lus, \
+                mock.patch('apps.stock.services.mouvement_type_sortie', return_value='sortie'):
+            sortis = lus.return_value.filter
+            sortis.return_value.values_list.return_value = [3, 3, 5]
+            self.assertEqual(field_capture.references_sorties(cons), 2)
+            self.assertEqual(sortis.call_args.kwargs, {
+                'type_mouvement': 'sortie', 'quantite__gt': 0,
+                'note': 'Consommation réelle intervention 9 (CH-1)'})
+            sortis.return_value.values_list.return_value = []
+            self.assertEqual(field_capture.references_sorties(cons), 0)
+
+    def test_la_fiche_compte_les_documents_de_la_page_du_client(self):
+        from apps.installations import suivi_client
+        with mock.patch.object(suivi_client, '_documents_de_la_vente', return_value=[{}, {}]), \
+                mock.patch.object(suivi_client, '_comptes_rendus', return_value=[{}]):
+            self.assertEqual(suivi_client.nombre_de_documents_du_client(None), 3)

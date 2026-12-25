@@ -537,6 +537,8 @@ function EnteteMateriel({ date, q, setQ, a, sansRecherche = false }) {
    chantiers (technicien compris) le matériel du chantier entier, nommé comme tel.
    Pose datée sans équipe (`equipe` nul) : « équipe à choisir », comme dans la
    liste. `equipes` vide = personne ne sort demain. */
+// Pourquoi une sortie n'a rien à charger : la raison servie (`source`).
+const LISTE_VIDE = { deja_sorti: 'déjà sorti du stock', charge: 'tout est chargé', a_renseigner: 'matériel à renseigner' }
 const sortie = (e) => [e.type_libelle, Number.isInteger(e.jour_rang) && Number.isInteger(e.jour_total) ? `jour ${e.jour_rang} sur ${e.jour_total}` : null].filter(Boolean).join(', ')
 /* Colonne de droite : ce qui dépasse de la zone est COMPTÉ dans le titre (« 1 de plus »)
    et le bord se fond ; jamais une coupe muette, et aucune hauteur prise à la liste. */
@@ -606,7 +608,7 @@ function SectionCharger({ a_charger, clients, reduite }) {
                 {listes.get(e).manquants.length > 0 && <span><span className="mat-manque">Manquant :</span> {listes.get(e).manquants.map(deLigne).join(', ')}</span>}
               </>
               : <>
-                <span>{[sortie(e), e.source === 'deja_sorti' ? 'déjà sorti du stock' : 'aucun article listé'].filter(Boolean).join(' · ')}</span>
+                <span>{[sortie(e), LISTE_VIDE[e.source] ?? 'aucun article listé'].filter(Boolean).join(' · ')}</span>
                 {litChantiers && e.installation_id && <button type="button" className="mat-equipe__ouvrir" onClick={() => setListe({ ...clients?.get(e.installation_id), installation_id: e.installation_id, client: clients?.get(e.installation_id)?.client ?? e.chantier, equipe: e.equipe, toutSorti: e.source === 'deja_sorti' })}>Voir le matériel du chantier</button>}
               </>}</div></div>
       ))}</div>

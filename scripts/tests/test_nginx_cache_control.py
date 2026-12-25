@@ -385,6 +385,10 @@ class FrontPagesClientTests(unittest.TestCase):
                 for avant, apres in filtres:
                     self.assertEqual(html.count(avant), 1, avant)
                     html = html.replace(avant, apres)
+                # ACHT1932 — l'appel qui pose le nom de la société (vide sans lien servi).
+                appels = re.findall(r"<!--#.*?-->", html)
+                self.assertEqual(len(appels), 2 if motif == self.MOTIF else 0)
+                html = re.sub(r"<!--#.*?-->", "", html)
                 self.assertIn(f"<title>{titre}</title>", html)
                 self.assertIn("Chargement de votre page…", html)
                 for interdit in ("ERP", "CRM"):

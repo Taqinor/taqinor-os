@@ -48,7 +48,8 @@ MOTS_DU_CLIENT = {
 LIBELLE_MATERIEL_RECU = 'Matériel reçu'
 
 CLES = ('societe', 'client_nom', 'salutation_client', 'etape_courante', 'etapes',
-        'pose', 'equipe', 'nouvelles', 'garanties', 'documents', 'conseiller')
+        'pose', 'prochain_passage', 'equipe', 'nouvelles', 'garanties', 'documents',
+        'conseiller')
 
 #: ACHT1520 — un passage d'étape dit au client (« Dernières nouvelles »).
 NOUVELLE_D_ETAPE = {
@@ -133,6 +134,47 @@ def arrivee_a_venir(intervention, jour=None):
         return False
     return (intervention.date_prevue >= (jour or aujourd_hui_local())
             and intervention.arrivee_site_le is None)
+
+
+#: Une visite annoncée au client : ni commencée, ni finie.
+STATUTS_A_VENIR = (Intervention.Statut.A_PREPARER, Intervention.Statut.PRETE,
+                   Intervention.Statut.EN_ROUTE)
+
+
+def passage_a_annoncer(visites, periode, jour):
+    """La première visite de ``visites`` que la page n'annonce pas déjà par sa
+    période de pose, ou ``None``. Un jour de pose est déjà dit ; il ne revient
+    ici que si l'équipe est en route, ou si la pose a commencé et que son heure
+    est promise. Fonction pure."""
+    debut = periode['debut']
+    fin = max(periode['fin'] or debut, debut) if debut else None
+    commencee = bool(periode['en_cours'].get('debut_pose'))
+
+    def deja_dit(v):
+        if v.statut == Intervention.Statut.EN_ROUTE or periode['faite'] or debut is None:
+            return False
+        if v.type_intervention == Intervention.Type.POSE and debut <= v.date_prevue <= fin:
+            return not (commencee and v.fenetre_debut)
+        return v.date_prevue == debut and not v.fenetre_debut
+
+    return next((v for v in sorted(visites, key=lambda v: (v.date_prevue, v.pk))
+                 if v.statut in STATUTS_A_VENIR and v.date_realisee is None
+                 and arrivee_a_venir(v, jour) and not deja_dit(v)), None)
+
+
+def _prochain_passage(installation, periode):
+    """La prochaine visite du CHANTIER telle que le client la lit : la même sur
+    chacun de ses liens et dans l'aperçu du bureau. ``None`` sans visite à dire."""
+    jour = aujourd_hui_local()
+    visite = passage_a_annoncer(Intervention.objects.filter(
+        installation=installation, company_id=installation.company_id,
+        annulee=False, date_prevue__gte=jour), periode, jour)
+    if visite is None:
+        return None
+    return {'date_prevue': _iso(visite.date_prevue),
+            'fenetre_debut': _iso(visite.fenetre_debut),
+            'fenetre_fin': _iso(visite.fenetre_fin),
+            'en_route': visite.statut == Intervention.Statut.EN_ROUTE}
 
 
 def _equipe_sur_place(installation):
@@ -402,6 +444,13 @@ def _comptes_rendus(installation):
     return docs
 
 
+def nombre_de_documents_du_client(installation):
+    """Combien de documents la page du client propose : le compteur
+    « Documents » de la fiche lit les mêmes listes qu'elle."""
+    return (len(_documents_de_la_vente(installation, None, None, None))
+            + len(_comptes_rendus(installation)))
+
+
 def _societe(company):
     from apps.parametres.selectors import company_identity
     ident = company_identity(company) if company is not None else {}
@@ -476,6 +525,7 @@ def suivi_client(installation, request=None, jeton=None):
             'confirmation_client': confirmation_client(installation),
             'equipe_sur_place': _equipe_sur_place(installation),
         },
+        'prochain_passage': _prochain_passage(installation, periode),
         'equipe': _equipe_montree(installation, pose_interv, debut),
         'nouvelles': nouvelles(etapes, [*nouvelle_de_visite(installation),
                                         *nouvelles_du_chantier(installation)]),

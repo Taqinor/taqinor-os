@@ -74,6 +74,12 @@ const QUEUED_MSG = 'Hors ligne — enregistré, synchro au retour du réseau.'
 const sansReponse = (err) => !err?.response && !estEcritureExpiree(err)
 // Un refus du serveur n'est jamais remplacé par une copie ni par une saisie à l'aveugle.
 const estRefus = (err) => [401, 403, 404].includes(err?.response?.status)
+// Ce que la validation a VRAIMENT sorti du stock (`references_sorties`, compté par le serveur).
+const effetSurLeStock = (cons) => {
+  const n = cons?.references_sorties
+  if (n == null) return ''
+  return n > 0 ? ' — stock mis à jour' : ' — aucune sortie de stock'
+}
 const numeroNormalise = (v) => String(v ?? '').trim().toUpperCase()
 
 /** Saisies d'un type, gardées sur le téléphone pour cette intervention (un envoi refusé n'en est plus une). */
@@ -597,8 +603,8 @@ export function ConsommationPanel({ intervention, onChanged }) {
     }))) return
     setBusy(true)
     try {
-      await suivreEnvoi(() => installationsApi.validerConsommation(id))
-      toast.success('Consommation validée — stock mis à jour.')
+      const r = await suivreEnvoi(() => installationsApi.validerConsommation(id))
+      toast.success(`Consommation validée${effetSurLeStock(r?.data)}.`)
       await load(); onChanged?.()
     } catch (err) {
       toast.error(err?.response?.data?.detail ?? 'Validation impossible.')
@@ -630,7 +636,7 @@ export function ConsommationPanel({ intervention, onChanged }) {
   return (
     <ErrorBoundary>
     <div className="flex flex-col gap-3 py-2 text-sm">
-      {data.valide && <Badge tone="success">Validée — stock mis à jour</Badge>}
+      {data.valide && <Badge tone="success">{`Validée${effetSurLeStock(data)}`}</Badge>}
       {!data.valide && peutCorriger && (data.lignes || []).some((li) => !li.hors_nomenclature) && (
         <p role="note" className="rounded border border-border p-2 text-[13px]">
           Les quantités « Utilisé » sont pré-remplies avec le prévu : corrigez-les avec ce qui a

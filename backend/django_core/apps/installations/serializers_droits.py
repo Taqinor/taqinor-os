@@ -14,6 +14,11 @@ class EtapeOfferteSerializer(serializers.Serializer):
     motif_reouverture = serializers.BooleanField()
 
 
+class ResteALaClotureSerializer(serializers.Serializer):
+    montant_ttc = serializers.CharField()
+    message = serializers.CharField()
+
+
 class NumeroDuJournalMixin(serializers.Serializer):
     """Le numéro du client recopié au journal, masqué comme sur la fiche."""
 
@@ -76,6 +81,15 @@ class DroitsDuDetailMixin(serializers.Serializer):
     def get_peut_lire_confirmation(self, obj):
         regle = getattr(self.context.get('view'), 'peut_lire_la_confirmation', None)
         return bool(regle()) if regle is not None else False
+
+    # Ce qui reste à encaisser quand on clôture : l'écran avertit, le serveur
+    # ne bloque pas. ``None`` : rien à dire, ou montants fermés à ce compte.
+    reste_a_la_cloture = serializers.SerializerMethodField()
+
+    @extend_schema_field(ResteALaClotureSerializer(allow_null=True))
+    def get_reste_a_la_cloture(self, obj):
+        from .argent_chantier import reste_a_la_cloture
+        return reste_a_la_cloture(obj, getattr(self.context.get('request'), 'user', None))
 
     @extend_schema_field(EtapeOfferteSerializer(many=True))
     def get_etapes_offertes(self, obj):

@@ -223,12 +223,15 @@ def _reste_sans_tranche(chantier, devis, etat, tranches, dues):
     """S2 — la part du reste à payer qu'aucune tranche due ne nomme : facture
     complète, de BC, consolidée, ou d'une version antérieure du devis.
 
-    Réceptionné : TOUT le reste à payer de la vente, la lecture même de la
-    carte (« Solde à encaisser »), moins les tranches déjà ``dues``. Avant (et
-    après clôture) : seulement ces factures-là, émises et impayées, jamais une
-    échéance pas encore exigible (``tranches`` retirées du reste)."""
+    Réceptionné, ou clôturé d'un devis accepté (clôturer n'efface aucune
+    dette) : TOUT le reste à payer de la vente, la lecture même de la carte
+    (« Solde à encaisser »), moins les tranches déjà ``dues``. Avant :
+    seulement ces factures-là, émises et impayées, jamais une échéance pas
+    encore exigible (``tranches`` retirées du reste)."""
     reste = Decimal(str(etat.get('reste_a_payer_ttc') or 0))
-    if Installation.canonical_statut(chantier.statut) == Installation.Statut.RECEPTIONNE:
+    statut = Installation.canonical_statut(chantier.statut)
+    if (statut == Installation.Statut.RECEPTIONNE
+            or (statut == Installation.Statut.CLOTURE and devis.statut == 'accepte')):
         return reste - dues
     siennes = {f.pk for f in devis.factures.all()}
     emises = sum((
@@ -281,7 +284,8 @@ def _tranches_dues(company, user, chantiers):
     accepté a atteint ou dépassé le statut qui la rend due, même sans jalon
     posé (``_tranches_du_statut``). L'acompte, qu'aucun jalon ne porte tout
     seul, suit la règle de la carte (« Acompte attendu ») : exigible
-    dès que le chantier d'un devis accepté existe, tant qu'il n'est pas clôturé.
+    dès que le chantier d'un devis accepté existe, et clôturé compris : une
+    clôture n'efface pas un acompte jamais encaissé.
 
     Une échéance n'est attribuée qu'UNE fois par VENTE (deux jalons, ou deux
     chantiers du même devis, ne la comptent pas deux fois). Ce qui reste à
@@ -314,7 +318,7 @@ def _tranches_dues(company, user, chantiers):
             demandes += [(c, n, p, '', True) for n, p in _tranches_du_statut(c, siens)]
     for c in chantiers:
         if (c.devis_id and c.devis.company_id == company.pk and c.devis.statut == 'accepte'
-                and c.statut != Installation.Statut.CLOTURE and c.devis_id not in avec_acompte):
+                and c.devis_id not in avec_acompte):
             avec_acompte.add(c.devis_id)
             demandes.append((c, 'acompte', None, '', False))
     concernes = [c for c in chantiers if c.devis_id and c.devis.company_id == company.pk]

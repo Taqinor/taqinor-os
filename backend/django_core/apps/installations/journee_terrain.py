@@ -307,15 +307,16 @@ def calculer_arrets(company, interventions, user=None):
 
 
 def ligne_a_charger(ligne):
-    """ACHT1926 — un article à charger, avec son unité (même règle que le
-    Matériel, ``materiel_chantiers._a_charger``) : « 30 m », jamais « 30 »."""
-    return {'designation': ligne.designation, 'quantite': ligne.quantite_requise,
-            'unite': (ligne.produit.unite_stock if ligne.produit else '') or 'u'}
+    """ACHT1926 — un article à charger, avec son unité : « 30 m », jamais
+    « 30 ». ``ligne`` = celle de ``materiel_chantiers.listes_preparees``, LA
+    liste de chargement (la même que l'écran Matériel)."""
+    designation, quantite, unite, _produit_id = ligne
+    return {'designation': designation, 'quantite': quantite, 'unite': unite}
 
 
 def demain(company, technicien, jour):
     """Première intervention du lendemain du technicien : chantier et lignes de
-    la préparation pas encore chargées ; ``installations`` = tous ses chantiers
+    la préparation qui restent à charger ; ``installations`` = tous ses chantiers
     du lendemain. ``None`` sans intervention ; ``a_charger``
     ``None`` sans préparation (jamais une liste vide qui dirait « rien »)."""
     from .selectors import interventions_actives
@@ -328,13 +329,13 @@ def demain(company, technicien, jour):
     toutes = list(interventions_de_la_personne(
         interventions_actives(company, lendemain, lendemain).prefetch_related(None),
         technicien)
-                  .select_related('installation', 'installation__client')
-                  .prefetch_related('preparation__materiel__produit')
+                  .select_related('installation', 'installation__client', 'installation__devis')
                   .order_by('id'))
     if not toutes:
         return None
     iv = toutes[0]
-    prep = getattr(iv, 'preparation', None)
+    from .materiel_chantiers import listes_preparees
+    preparee = listes_preparees(company, toutes).get(iv.pk)
     client = getattr(iv.installation, 'client', None)
     return {
         'date': str(lendemain),
@@ -352,6 +353,8 @@ def demain(company, technicien, jour):
         # client. Rien à servir, donc ``None`` (jamais une heure par défaut) ;
         # l'écran n'affiche alors pas « Départ du dépôt à ».
         'heure_depart_depot': None,
-        'a_charger': None if prep is None else [
-            ligne_a_charger(m) for m in prep.materiel.all() if not m.charge],
+        'a_charger': None if preparee is None else [
+            ligne_a_charger(ligne) for ligne in preparee[0]],
+        # La raison d'une liste vide (``listes_preparees``) ; ``None`` sans préparation.
+        'a_charger_source': None if preparee is None else preparee[1],
     }

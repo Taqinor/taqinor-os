@@ -391,7 +391,7 @@ class FilChantierTests(TestCase):
         joindre(pose(voisin), 'd.jpg')
         joindre(une, 'e.jpg', company=_company())
         compteurs = self._fil(self.directeur).data['compteurs']
-        self.assertEqual((compteurs['photos'], compteurs['documents']), (3, 0))
+        self.assertEqual((compteurs['photos'], compteurs['documents']), (3, 1))  # le devis signé
 
     def _solde(self, ref, produit, qte, body, user=None):
         return InstallationActivity.objects.create(

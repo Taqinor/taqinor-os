@@ -417,6 +417,27 @@ def sorties_prevues(cons):
     return [{'ligne': pk, 'quantite': Decimal(q)} for pk, pid, q in lignes if pid in sortis and q > 0]
 
 
+def _note_de_consommation(intervention_id, reference):
+    """La note des mouvements de stock écrits par une validation : elle les
+    écrit et les relit."""
+    return f'Consommation réelle intervention {intervention_id} ({reference})'
+
+
+def references_sorties(cons):
+    """Combien d'articles la validation de ``cons`` a VRAIMENT sortis du stock,
+    lu sur ses mouvements (un mouvement de quantité nulle n'a rien sorti) ;
+    ``None`` tant qu'elle n'est pas validée."""
+    installation = cons.intervention.installation
+    if not cons.valide or installation is None:
+        return None
+    from apps.stock.selectors_wms import mouvements_par_references
+    from apps.stock.services import mouvement_type_sortie
+    return len(set(mouvements_par_references(cons.company, [installation.reference]).filter(
+        type_mouvement=mouvement_type_sortie(), quantite__gt=0,
+        note=_note_de_consommation(cons.intervention_id, installation.reference),
+    ).values_list('produit_id', flat=True)))
+
+
 def validate_consommation(cons, user):
     """F11 — valide la réconciliation : la consommation RÉELLE pilote le stock.
 
@@ -478,8 +499,7 @@ def validate_consommation(cons, user):
                 quantite=qte_sortie, quantite_avant=qte_avant,
                 quantite_apres=qte_apres,
                 reference=installation.reference,
-                note=(f'Consommation réelle intervention '
-                      f'{cons.intervention_id} ({installation.reference})'),
+                note=_note_de_consommation(cons.intervention_id, installation.reference),
                 created_by=user,
                 # YSTCK3 — consommation DEPUIS la camionnette assignée à
                 # l'intervention (si posée) : décrémente CE StockEmplacement

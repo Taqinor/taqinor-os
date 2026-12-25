@@ -579,7 +579,7 @@ _CLES_DETAIL_ET_LISTE = ('peut_modifier', 'date_pose', 'reserves_ouvertes', 'san
 #: Clés du DÉTAIL seulement — ``get_fields`` les retire de la liste.
 _CLES_DETAIL_SEULEMENT = ('divergence_devis', 'pret_a_poser', 'prochaine_action',
                           'peut_remplir', 'peut_lever_reserve', 'peut_ajouter_reserve',
-                          'peut_lire_confirmation', 'ecritures', 'etat_fiche', 'etapes_offertes',
+                          'peut_lire_confirmation', 'ecritures', 'etat_fiche', 'etapes_offertes', 'reste_a_la_cloture',
                           *_CLES_COMPLEMENTS_DETAIL)
 
 
@@ -1077,7 +1077,7 @@ class MaterielConsommationSerializer(SortiesPrevuesSerializer, SansMontantMixin,
     class Meta:
         model = MaterielConsommation
         fields = ['id', 'intervention', 'valide', 'valide_par_nom', 'valide_le',
-                  'lignes', 'nb_variances', 'overage', 'sorties_prevues']
+                  'lignes', 'nb_variances', 'overage', 'sorties_prevues', 'references_sorties']
         read_only_fields = ['intervention', 'valide', 'valide_le']
 
     @extend_schema_field(serializers.IntegerField())

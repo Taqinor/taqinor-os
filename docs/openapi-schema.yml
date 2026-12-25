@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5445, operations: 8323, components: 4182}
+counts: {paths: 5447, operations: 8325, components: 4183}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -2701,10 +2701,12 @@ operations:
 - get /api/django/public/installations/intervention-rapport/{token}/pdf/ -> django_public_installations_intervention_rapport_pdf_retrieve
 - get /api/django/public/installations/intervention-rapport/{token}/photo/{att_id}/ -> django_public_installations_intervention_rapport_photo_retrieve
 - get /api/django/public/installations/intervention-rapport/{token}/photos/{att_id}/ -> django_public_installations_intervention_rapport_photos_retrieve
+- get /api/django/public/installations/intervention-rapport/{token}/societe/ -> django_public_installations_intervention_rapport_societe_retrieve
 - get /api/django/public/installations/intervention/{token}/ -> django_public_installations_intervention_retrieve
 - post /api/django/public/installations/intervention/{token}/date-de-pose/ -> django_public_installations_intervention_date_de_pose_create
 - get /api/django/public/installations/intervention/{token}/devis-signe/ -> django_public_installations_intervention_devis_signe_retrieve
 - get /api/django/public/installations/intervention/{token}/recu-acompte/ -> django_public_installations_intervention_recu_acompte_retrieve
+- get /api/django/public/installations/intervention/{token}/societe/ -> django_public_installations_intervention_societe_retrieve
 - get /api/django/public/installations/photo-client/{token}/ -> django_public_installations_photo_client_retrieve
 - get /api/django/public/pay/{token}/ -> django_public_pay_retrieve
 - post /api/django/public/pay/{token}/webhook/ -> django_public_pay_webhook_create
@@ -13289,6 +13291,7 @@ components:
 - ResoudreReserveRequeteStatutEnum
 - ResoumettreRequest
 - ResourceEnum
+- ResteALaCloture
 - ResultatCommissioningEnum
 - ResumeActe
 - ResumeProblemesRefus

@@ -112,6 +112,16 @@ describe('Ma journée — tour 4', () => {
       rendre()
       await waitFor(async () => expect(await charge()).toHaveTextContent('Tout est chargé'))
     })
+    it('rejeu final — préparation vide : la raison servie, jamais « Tout est chargé » d’office', async () => {
+      for (const [a_charger_source, dit] of [['deja_sorti', 'Rien, tout est déjà sorti'], ['a_renseigner', 'à renseigner'], ['charge', 'Tout est chargé']]) {
+        await readCache.vider()
+        const d = preparer({}, { a_charger: [], a_charger_source })
+        materiel(d.date, { source: a_charger_source, lignes: [] })
+        rendre()
+        await waitFor(async () => expect(await charge()).toHaveTextContent(dit))
+        cleanup()
+      }
+    })
   })
 
   describe('Tours 5 et 6 — À charger demain matin, chantier par chantier (T5-J1, T6-J1)', () => {

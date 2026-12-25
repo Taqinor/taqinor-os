@@ -1043,14 +1043,19 @@ class ToutesTranchesExigiblesTests(TestCase):
 
     def test_jalon_non_atteint_et_chantier_cloture(self):
         """Un jalon défait ne rend rien exigible (le matériel l'est par le
-        statut) ; un chantier clôturé garde ses tranches dues, sans acompte
-        supposé."""
+        statut) ; un chantier clôturé garde TOUT ce qui lui reste dû, acompte
+        compris (rejeu final, chantier 82), et le total est la somme des
+        colonnes."""
         jalon = self._jalon('solde', 'reception')
         type(jalon).objects.filter(pk=jalon.pk).update(atteint=False)
         self.assertEqual([t['cle'] for t in self._tranches()], ['acompte', 'materiel'])
         type(jalon).objects.filter(pk=jalon.pk).update(atteint=True)
         Installation.objects.filter(pk=self.inst.pk).update(statut=Installation.Statut.CLOTURE)
-        self.assertEqual([t['cle'] for t in self._tranches()], ['materiel', 'solde'])
+        bloc = self._get('synthese')
+        self.assertEqual([t['cle'] for t in bloc['a_encaisser']['tranches']],
+                         ['acompte', 'materiel', 'solde'])
+        self.assertEqual(Decimal(bloc['a_encaisser']['montant_ttc']), sum(
+            Decimal(e['a_encaisser_ttc'] or 0) for e in bloc['par_etape']))
         self.assertEqual([x['installation_id'] for x in self._get('aujourdhui')['a_regler']
                           if x['genre'] == 'a_encaisser'], [self.inst.pk])
 

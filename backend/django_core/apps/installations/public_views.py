@@ -1,6 +1,8 @@
 """Vues publiques tokenisées de l'app Installations (SANS LOGIN)."""
 import logging
 
+from django.http import HttpResponse
+from django.utils.html import escape
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers, status
@@ -179,6 +181,40 @@ def _intervention_du_lien_client(token):
     return interv
 
 
+def _intervention_du_rapport(token):
+    """L'intervention d'un lien de compte-rendu SERVI aujourd'hui, ou ``None``
+    (ACHT36 : un compte-rendu rouvert n'est plus servi)."""
+    interv = (Intervention.objects.select_related('installation')
+              .filter(lien_rapport_token=token).first())
+    return interv if interv is not None and _rapport_publiable(interv) else None
+
+
+class PublicApercuThrottle(PublicTokenThrottle):
+    """ACHT1932 — l'aperçu du lien ne consomme pas le plafond de la page."""
+    scope = 'installations_public_apercu'
+
+
+class SocieteDuLienPublicView(_EntetesPublicsMixin, APIView):
+    """ACHT1932 — le nom de la société (profil) d'un lien envoyé au client,
+    en texte échappé, suivi de « — » : ``frontend/nginx.conf`` le pose devant
+    le titre du HTML brut, que lit l'aperçu WhatsApp. Lien inconnu, coupé ou
+    expiré : le 404 neutre, donc aucune marque (D-CHL5-16)."""
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = [PublicApercuThrottle]
+    nosniff = True
+    rapport = False
+
+    @extend_schema(responses={(200, 'text/plain'): OpenApiTypes.STR})
+    def get(self, request, token):
+        interv = _intervention_du_rapport(token) if self.rapport else _intervention_du_lien_client(token)
+        if interv is None:
+            return Response({'detail': 'Lien invalide ou expiré.'}, status=status.HTTP_404_NOT_FOUND)
+        from .suivi_client import _societe
+        nom = _societe(interv.company)['nom']
+        return HttpResponse(f'{escape(nom)} — ' if nom else '', content_type='text/plain; charset=utf-8')
+
+
 class _DocumentDeLaVentePublicView(_EntetesPublicsMixin, APIView):
     """Décision du fondateur (25/12/2026) — un PDF de la vente du chantier,
     ouvert par le MÊME jeton que la page de suivi, sans code. L'adresse ne
@@ -325,13 +361,8 @@ class InterventionRapportPublicView(_EntetesPublicsMixin, APIView):
 
     @extend_schema(responses=_RapportInterventionPublic)  # selectors.intervention_rapport_public_payload
     def get(self, request, token):
-        interv = (
-            Intervention.objects
-            .select_related('installation')
-            .filter(lien_rapport_token=token).first())
-        # ACHT36 — un compte-rendu rouvert (recul de statut) n'est plus servi
-        # tant que l'intervention n'est pas reclôturée.
-        if interv is None or not _rapport_publiable(interv):
+        interv = _intervention_du_rapport(token)
+        if interv is None:
             return Response(
                 {'detail': 'Lien invalide ou expiré.'},
                 status=status.HTTP_404_NOT_FOUND)

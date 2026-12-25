@@ -543,7 +543,8 @@ function LigneSuivante({ arret, onToit }) {
    SERVI (`lignes[].etat`, la source de l'écran Matériel et de son imprimé), jamais recalculé ici. La
    préparation ne le porte pas : elle le prend dans la liste du même chantier. Sans état lu, la
    disponibilité est dite inconnue. Une ligne que cette liste écarte (prestation) ne se charge pas. */
-function chargeDe(sorties, prep) {
+const LISTE_VIDE = { charge: { texte: 'Tout est chargé' }, deja_sorti: { texte: 'Rien, tout est déjà sorti' }, a_renseigner: { texte: A_RENSEIGNER, vide: true } }
+function chargeDe(sorties, prep, source) {
   // Deux équipes sur un chantier sans préparation reçoivent la même nomenclature : comptée une fois.
   const nomenclature = sorties.find((e) => e.source === 'nomenclature')
   const servies = sorties.filter((e) => e.source !== 'nomenclature' || e === nomenclature).flatMap((e) => e.lignes ?? [])
@@ -559,9 +560,11 @@ function chargeDe(sorties, prep) {
   }
   const de = (...voulus) => [...parArticle.values()].filter((l) => voulus.includes(etats.get(l.designation)))
   if (parArticle.size) return { lignes: de('a_charger'), manquants: de('manquant'), inconnus: de(undefined) }
-  if (prep != null) return { texte: 'Tout est chargé' }
-  if (sorties.some((e) => e.source !== 'deja_sorti')) return { texte: 'Aucun article listé' }
-  return sorties.length ? { texte: 'Rien, tout est déjà sorti' } : { texte: A_RENSEIGNER, vide: true }
+  // Une liste vide dit la raison que le serveur sert (`source`), jamais une autre.
+  const raisons = prep != null && source ? [source] : sorties.map((e) => e.source)
+  if (prep != null && !raisons.length) return LISTE_VIDE.charge
+  if (raisons.some((r) => !LISTE_VIDE[r])) return { texte: prep != null ? 'Tout est chargé' : 'Aucun article listé' }
+  return LISTE_VIDE[['charge', 'deja_sorti', 'a_renseigner'].find((r) => raisons.includes(r)) ?? 'a_renseigner']
 }
 const EN_LECTURE = { texte: 'Chargement…', vide: true, lit: true }
 const NON_LUE = { texte: 'Liste non chargée', vide: true }
@@ -576,7 +579,7 @@ function chantiersDeDemain(data, demain, sansListe = NON_LUE) {
     chantiers: [
       { id: premier, arret: demain,
         charge: data || (demain.a_charger != null && sansListe !== EN_LECTURE)
-          ? chargeDe(de(premier), demain.a_charger) : sansListe },
+          ? chargeDe(de(premier), demain.a_charger, demain.a_charger_source) : sansListe },
       ...autres.map((id) => {
         const [e] = de(id)
         return { id, charge: chargeDe(de(id)), arret: { date: demain.date, client_nom: e.chantier,
