@@ -12,9 +12,10 @@ Run :
 """
 import itertools
 import json
-from datetime import date, time, timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
+from types import SimpleNamespace
 
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
@@ -67,6 +68,27 @@ def _cles(valeur):
     if isinstance(valeur, list):
         return {c for v in valeur for c in _cles(v)}
     return set()
+
+
+class JourDeVisiteDitAuClientTests(SimpleTestCase):
+    """ACHT1924 — le jour d'une visite technique dit au client : l'arrivée
+    pointée, sinon le jour noté quand une date prévue le confirme ; jamais le
+    seul jour du clic « faite »."""
+
+    def _jour(self, prevue=None, arrivee=None):
+        from apps.visites.selectors_delais import jour_de_visite_dit_au_client
+        midi = timezone.make_aware(datetime(2026, 12, 10, 12))
+        return jour_de_visite_dit_au_client(SimpleNamespace(
+            date_prevue=prevue, arrivee_le=arrivee, date_realisee=midi))
+
+    def test_sans_date_prevue_ni_arrivee_aucune_date(self):
+        self.assertIsNone(self._jour())
+
+    def test_arrivee_pointee_ou_jour_prevu_dit(self):
+        arrivee = timezone.make_aware(datetime(2026, 12, 9, 10))
+        self.assertEqual(self._jour(arrivee=arrivee), date(2026, 12, 9))
+        self.assertEqual(self._jour(prevue=date(2026, 12, 10)), date(2026, 12, 10))
+        self.assertIsNone(self._jour(prevue=date(2026, 12, 8)))
 
 
 class SuiviClientTests(TestCase):
@@ -931,12 +953,17 @@ class SuiviClientTests(TestCase):
         types = [n['type'] for n in self._public().json()['suivi_client']['nouvelles']]
         self.assertNotIn('visite', types)
         self.assertTrue(self.inst.lead_id)
-        VisiteTerrain.objects.create(
+        faite = VisiteTerrain.objects.create(
             company=self.company, lead_id=self.inst.lead_id,
             statut=VisiteTerrain.Statut.VALIDEE, date_realisee=timezone.now())
         VisiteTerrain.objects.create(  # annulée : jamais dite au client
             company=self.company, lead_id=self.inst.lead_id,
             statut=VisiteTerrain.Statut.ANNULEE, date_realisee=timezone.now())
+        # ACHT1924 : ni date prévue ni arrivée pointée, seul le jour du clic
+        # est connu : il n'est pas dit au client.
+        types = [n['type'] for n in self._public().json()['suivi_client']['nouvelles']]
+        self.assertNotIn('visite', types)
+        VisiteTerrain.objects.filter(pk=faite.pk).update(arrivee_le=timezone.now())
         visites = [n for n in self._public().json()['suivi_client']['nouvelles']
                    if n['type'] == 'visite']
         self.assertEqual(len(visites), 1)
