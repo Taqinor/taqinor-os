@@ -15,7 +15,7 @@ from .facture_rectificatifs import FactureRectificatifsActionsMixin
 from django.db import transaction
 from .facture_portes import (  # AFAC66 / VNT89 / ACNC76
     refuser_portes_fermees, refuser_portes_sous_verrou)
-from .facture_gardes import PeutEncaisser  # ADRG3
+from .facture_gardes import MOTIF_SANS_ENCAISSER, PeutEncaisser  # ADRG3
 from rest_framework.exceptions import PermissionDenied
 from apps.ventes.gardes_lecture import LectureFactures  # ERR-ASEC11-LISTE-FACTURES
 from authentication.permissions import (
@@ -297,6 +297,9 @@ class FactureViewSet(OrdreTotalMixin, FactureCycleActionsMixin,
             if gels:
                 inv = effet = None
                 if passe_outre.est_directeur(user):
+                    # APOD67 — elle efface les paiements : droit d'encaissement.
+                    if not PeutEncaisser().has_permission(requete, self):
+                        raise PermissionDenied(MOTIF_SANS_ENCAISSER)
                     inv = suppression.inventaire(instance)
                     bloque = suppression.blocage(instance, inv)
                     if bloque is not None:  # une impasse : jamais proposée

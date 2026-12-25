@@ -516,3 +516,50 @@ class TestPasseOutreSuppressionFacture(TestCase):
         self.assertTrue(Facture.objects.filter(pk=facture.pk).exists())
         self.assertTrue(Paiement.objects.filter(pk=paiement.pk).exists())
         self.assertFalse(self._journal(facture.pk).exists())
+
+    def _directeur_sans_encaisser(self):
+        """Rôle composé à la main : reconnu Directeur, sans ``encaisser``."""
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import DIRECTEUR_PERMISSIONS
+        from core import passe_outre
+        role = Role.objects.create(
+            company=self.company, nom=f'Direction sans caisse {_nxt()}',
+            permissions=[p for p in DIRECTEUR_PERMISSIONS if p != 'encaisser'])
+        user = User.objects.create_user(
+            username=f'aud103_po_sans_{_nxt()}', password='x',
+            company=self.company)
+        user.role = role
+        user.save(update_fields=['role'])
+        self.assertTrue(passe_outre.est_directeur(user))
+        self.assertIn('ventes_supprimer', role.permissions)
+        return user
+
+    def test_directeur_sans_encaisser_403(self):
+        """APOD67 — supprimer une facture gelée efface ses paiements : sans le
+        droit d'encaissement, 403 avec ou sans l'en-tête, rien n'est effacé."""
+        from apps.facturation.views.facture_gardes import MOTIF_SANS_ENCAISSER
+        api = _auth(self._directeur_sans_encaisser())
+        facture = self._facture(statut=Facture.Statut.PAYEE)
+        self._paiement(facture, '1000')
+        for extra in (ENTETE, {}):
+            r = api.delete(self._url(facture), **extra)
+            self.assertEqual(r.status_code, 403, getattr(r, 'data', r))
+            self.assertEqual(r.data['detail'], MOTIF_SANS_ENCAISSER)
+            self.assertNotIn('passe_outre', r.data)
+        # L'équipe garde sa réponse d'hier.
+        r = self.api_resp.delete(self._url(facture))
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertNotIn('passe_outre', r.data)
+        self.assertTrue(Facture.objects.filter(pk=facture.pk).exists())
+        self.assertEqual(facture.paiements.count(), 1)
+        self.assertFalse(self._journal(facture.pk).exists())
+
+    def test_directeur_sans_encaisser_brouillon_provisoire_204(self):
+        """APOD67 — le brouillon sans argent reste supprimable par ce compte :
+        seul le chemin passe-outre exige ``encaisser``."""
+        facture = Facture.objects.create(
+            company=self.company, client=self.client_obj, reference='',
+            statut=Facture.Statut.BROUILLON, taux_tva=Decimal('20'))
+        r = _auth(self._directeur_sans_encaisser()).delete(self._url(facture))
+        self.assertEqual(r.status_code, 204, getattr(r, 'data', r))
+        self.assertFalse(Facture.objects.filter(pk=facture.pk).exists())
