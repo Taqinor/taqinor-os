@@ -27,6 +27,7 @@ from apps.roles.permissions import DroitDeLaGrille  # ASEC50
 from apps.crm.models import Client
 from apps.documents.selectors import motif_du_refus
 from apps.ventes.models import Devis, Facture, Avoir, BonCommande
+from apps.installations import selectors_portee
 from apps.installations.models import Installation
 from apps.records.xlsx import build_xlsx_response
 from drf_spectacular.types import OpenApiTypes
@@ -195,7 +196,8 @@ def archive_client(request, pk):
     docs += _avoir_docs(Avoir.objects.filter(**co, client_id=client.id))
     docs += _bon_commande_docs(
         BonCommande.objects.filter(**co, client_id=client.id))
-    for inst in borner_portee(Installation.objects.filter(**co, client_id=client.id), request.user, 'chantiers'):
+    for inst in selectors_portee.chantiers_du_compte(
+            Installation.objects.filter(**co, client_id=client.id), request.user):
         docs += _chantier_post_sale_docs(inst)
 
     docs = _apply_filters(docs, request)
@@ -231,7 +233,9 @@ def archive_chantier(request, pk):
         return Response({'detail': 'Accès refusé.'}, status=403)
 
     try:
-        inst = borner_portee(Installation.objects.select_related('client'), request.user, 'chantiers').get(pk=pk, **co)
+        # D3 — LA portée de la fiche : qui ouvre la fiche ouvre son archive.
+        inst = selectors_portee.chantiers_du_compte(
+            Installation.objects.select_related('client'), request.user).get(pk=pk, **co)
     except Installation.DoesNotExist:
         return Response({'detail': 'Chantier introuvable.'}, status=404)
 
