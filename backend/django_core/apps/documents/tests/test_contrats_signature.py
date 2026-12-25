@@ -5,16 +5,19 @@ client) et après (ce que le geste a raté, à part du résumé permanent).
 Module à part : ``test_contrats_api.py`` et ``test_contrats_dossier.py`` sont
 au plafond des 2 000 lignes.
 """
+import hashlib
+from datetime import datetime, time, timedelta
 from unittest import mock
 
 from django.test import TestCase
+from django.utils import timezone
 
 from apps.documents.contrats import liens as L
 from apps.documents.contrats import services as S
 from apps.documents.contrats import types as T
 from apps.documents.tests.test_contrats_api import ACTE, api, figer
 from apps.documents.tests.test_contrats_dossier import (
-    Vente, charger_echantillon,
+    SIG, Vente, charger_echantillon,
 )
 
 DEPOT_RATE = ("Le PDF n'a pas pu être rangé dans les documents du chantier : "
@@ -69,6 +72,195 @@ class LienWhatsappDitToutTests(TestCase):
             company=autre.company, nom='EXEMPLE', prenom='Youssef',
             telephone='+212611223344', ne_plus_contacter=True)
         self.assertIs(self._preparer()['client_oppose'], False)
+
+
+class NumeroDuClientDuChantierTests(TestCase):
+    """ACTR36 — le chantier passé du client A au client B : l'acte, au nom de
+    B, ne part jamais au numéro du devis de A."""
+
+    def setUp(self):
+        from apps.crm.models import Client, Lead
+
+        self.v = Vente(self)
+        self.acte = figer(self.v.acte(T.CONTRAT), T.EMIS)
+        lead = Lead.objects.create(
+            company=self.v.company, nom='EXEMPLE', prenom='Youssef',
+            whatsapp='+212661000001')
+        type(self.v.devis).objects.filter(pk=self.v.devis.pk).update(lead=lead)
+        self.client_b = Client.objects.create(
+            company=self.v.company, nom='SECOND', prenom='Client',
+            telephone='+212662000002')
+
+    def _preparer(self, client):
+        type(self.v.chantier).objects.filter(pk=self.v.chantier.pk).update(
+            client=client)
+        return api(self.v.user).post(
+            ACTE.format(self.acte.pk) + 'whatsapp/', {}, format='json')
+
+    def test_whatsapp_numero_du_client_du_chantier(self):
+        # Même client que le devis : le numéro du lead d'abord, inchangé.
+        for client, numero in ((self.v.client, '212661000001'),
+                               (self.client_b, '212662000002')):
+            with self.subTest(client=client.nom):
+                r = self._preparer(client)
+                self.assertEqual(r.status_code, 200, r.data)
+                self.assertEqual(r.data['phone'], f'+{numero}')
+                self.assertTrue(r.data['wa_url'].startswith(
+                    f'https://wa.me/{numero}?'), r.data['wa_url'])
+
+    def test_nouveau_client_sans_numero_refuse_sans_repli_sur_l_ancien(self):
+        type(self.client_b).objects.filter(pk=self.client_b.pk).update(
+            telephone='')
+        r = self._preparer(self.client_b)
+        self.assertEqual((r.status_code, r.data['code']),
+                         (409, T.CODE_SANS_TELEPHONE))
+
+
+class DateDeSignaturePapierTests(TestCase):
+    """ACTR35 — un papier ne se signe pas avant le jour LOCAL d'émission de
+    la version signée (la date devient le départ des garanties)."""
+
+    def setUp(self):
+        self.v = Vente(self)
+        # Émis dix jours plus tôt, peu après minuit, heure locale : le jour
+        # UTC peut être la veille, il ne doit pas servir de borne.
+        self.jour = timezone.localdate() - timedelta(days=10)
+        self.acte = figer(self.v.acte(T.RECEPTION), T.EMIS)
+        self._emis_le(timezone.make_aware(
+            datetime.combine(self.jour, time(0, 30))))
+
+    def _emis_le(self, quand):
+        type(self.acte).objects.filter(pk=self.acte.pk).update(emis_le=quand)
+
+    def _marquer(self, jour):
+        with mock.patch.object(S, 'deposer_pdfs', return_value=[]):
+            return api(self.v.user).post(
+                ACTE.format(self.acte.pk) + 'marquer-signe/',
+                {'signataire_nom': 'Youssef EXEMPLE',
+                 'signe_le': jour.isoformat()}, format='json')
+
+    def test_date_papier_avant_emission_refusee(self):
+        from apps.documents.contrats.rendu.composants import date_longue
+        r = self._marquer(self.jour - timedelta(days=1))
+        self.assertEqual((r.status_code, r.data['code']),
+                         (400, T.CODE_CONTENU_INVALIDE))
+        self.assertEqual(
+            r.data['detail'],
+            "La date de signature ne peut pas précéder l'émission du "
+            f'document ({date_longue(self.jour)}).')
+        self.acte.refresh_from_db()
+        self.assertEqual((self.acte.statut, self.acte.signe_le),
+                         (T.EMIS, None))
+
+    def test_date_papier_du_jour_d_emission_acceptee(self):
+        r = self._marquer(self.jour)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.acte.refresh_from_db()
+        self.assertEqual(self.acte.statut, T.SIGNE)
+        self.assertEqual(timezone.localdate(self.acte.signe_le), self.jour)
+
+    def test_date_papier_sans_date_d_emission_aucune_borne(self):
+        self._emis_le(None)
+        r = self._marquer(self.jour - timedelta(days=30))
+        self.assertEqual(r.status_code, 200, r.data)
+
+
+class PreuveDesigneLePdfSigneTests(TestCase):
+    """ACTR38 (D-ACTR-9) — la preuve nomme la version GED de chaque PDF
+    signé ; un PDF refait plus tard ne se fait jamais passer pour lui."""
+
+    RENDU = 'apps.documents.contrats.rendu.'
+
+    def setUp(self):
+        self.v = Vente(self)
+
+    def _rendu(self, octets):
+        """Un rendu remplacé, distinct par langue."""
+        return mock.patch(self.RENDU + 'pdf_de',
+                          side_effect=lambda contenu: self._pdf(
+                              octets, contenu.get('langue', 'fr')))
+
+    @staticmethod
+    def _pdf(octets, langue):
+        return b'%PDF-1.4 ' + octets + b' ' + langue.encode()
+
+    def _attendu(self, acte, octets, version):
+        return {langue: {
+            'document_id': S.document_ged(acte, langue).pk,
+            'version': version,
+            'sha256': hashlib.sha256(self._pdf(octets, langue)).hexdigest(),
+        } for langue in T.LANGUES}
+
+    def _signer_sur_place(self, acte):
+        return S.signer_sur_place(
+            acte, signature_client=SIG, signataire_nom='Youssef EXEMPLE',
+            user=self.v.user)
+
+    def _refaire(self, acte):
+        """Le niveau du rendu change : tous les PDF rangés sont refaits."""
+        from apps.documents.contrats.rendu import NIVEAU_RENDU
+        with mock.patch(self.RENDU + 'NIVEAU_RENDU', NIVEAU_RENDU + 1), \
+                self._rendu(b'refait'):
+            self.assertEqual(S.rafraichir_pdfs_ranges([acte]), (2, 0))
+
+    def test_preuve_designe_le_pdf_signe_apres_re_rendu(self):
+        acte = figer(self.v.acte(T.CONTRAT), T.EMIS)
+        with self._rendu(b'emis'):
+            self.assertEqual(S.deposer_pdfs(acte, self.v.user), [])
+        acte.refresh_from_db()
+        self.assertNotIn('pdf_signe', acte.preuve or {})
+        with self._rendu(b'signe'):
+            signe, avertissements = self._signer_sur_place(acte)
+        self.assertEqual(avertissements, [])
+        attendu = self._attendu(signe, b'signe', 2)
+        self.assertEqual(signe.preuve['pdf_signe'], attendu)
+        acte.refresh_from_db()
+        self.assertEqual(acte.preuve, signe.preuve)
+        self._refaire(acte)
+        document = S.document_ged(acte)
+        self.assertEqual(document.versions.count(), 3)
+        acte.refresh_from_db()
+        self.assertEqual(acte.preuve, signe.preuve)
+
+    def test_signatures_papier_et_a_distance_nomment_aussi_le_pdf(self):
+        papier = figer(self.v.acte(T.CONTRAT), T.EMIS)
+        distance = figer(self.v.acte(T.RECEPTION), T.EMIS)
+        with self._rendu(b'signe'):
+            S.marquer_signe_papier(papier, signataire_nom='Youssef EXEMPLE',
+                                   user=self.v.user)
+            S.signer_a_distance(
+                distance, signature_client=SIG,
+                signataire_nom='Youssef EXEMPLE',
+                empreinte_lue=S.empreinte(S.contenu_du_lien(distance, 'fr')))
+        for acte in (papier, distance):
+            with self.subTest(acte=acte.type):
+                acte.refresh_from_db()
+                self.assertEqual(acte.preuve['pdf_signe'],
+                                 self._attendu(acte, b'signe', 1))
+
+    def test_depot_rate_la_langue_manque_la_signature_reste(self):
+        from apps.ged import services as ged
+        acte = figer(self.v.acte(T.CONTRAT), T.EMIS)
+        source_fr, deposer = S.source_ged(acte, 'fr'), ged.deposit_document
+
+        def _panne_en_francais(**kw):
+            if kw['source_type'] == source_fr:
+                raise RuntimeError('GED en panne')
+            return deposer(**kw)
+
+        with self._rendu(b'signe'), mock.patch.object(
+                ged, 'deposit_document', side_effect=_panne_en_francais):
+            _signe, avertissements = self._signer_sur_place(acte)
+        self.assertEqual(len(avertissements), 1)
+        acte.refresh_from_db()
+        self.assertEqual(acte.statut, T.SIGNE)
+        self.assertEqual(set(acte.preuve['pdf_signe']), {'ar'})
+
+    def test_acte_signe_avant_ne_recoit_pas_la_cle_au_re_rendu(self):
+        acte = figer(self.v.acte(T.CONTRAT), T.SIGNE)
+        self._refaire(acte)
+        acte.refresh_from_db()
+        self.assertNotIn('pdf_signe', acte.preuve)
 
 
 class AvertissementsDuGesteTests(TestCase):

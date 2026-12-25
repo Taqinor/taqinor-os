@@ -114,14 +114,16 @@ def telephone_du_client(chantier):
     """Numéro auquel écrire : le premier numéro EXPLOITABLE parmi celui du
     devis de la vente (WhatsApp du lead, puis téléphone) et le téléphone de
     la fiche client ; ``''`` si aucun ne l'est. Un numéro mal saisi sur le
-    lead ne cache donc pas le bon numéro de la fiche client."""
+    lead ne cache donc pas le bon numéro de la fiche client. Chantier passé
+    à un AUTRE client que celui du devis : le numéro du devis est écarté
+    (l'acte est au nom du client du chantier, lui seul le signe)."""
     from apps.ventes.utils.phone import normalize_phone_e164
     candidats = []
     devis = getattr(chantier, 'devis', None)
-    if devis is not None:
+    client = getattr(chantier, 'client', None)
+    if devis is not None and (client is None or devis.client_id == client.pk):
         from apps.ventes.utils.whatsapp import devis_recipient_phone
         candidats.append(devis_recipient_phone(devis))
-    client = getattr(chantier, 'client', None)
     candidats.append(getattr(client, 'telephone', '') if client else '')
     for numero in candidats:
         if numero and normalize_phone_e164(numero):

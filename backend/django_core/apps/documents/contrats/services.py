@@ -760,7 +760,7 @@ def signer_sur_place(acte, *, signature_client, signataire_nom, lieu='',
         _poser_signature(acte, nom=nom, image=signature_client,
                          mode='sur_place', signe_le=timezone.now(), user=user,
                          ip=ip, agent=agent, lieu=lieu)
-    return acte, deposer_pdfs(acte, user)
+    return acte, deposer_pdfs(acte, user, apres_signature=True)
 
 
 def marquer_signe_papier(acte, *, signataire_nom, signe_le=None, user=None,
@@ -768,7 +768,7 @@ def marquer_signe_papier(acte, *, signataire_nom, signe_le=None, user=None,
     """Émis → signé, signature sur papier (date du jour par défaut). Rend
     ``(acte, avertissements)``."""
     nom = _valider_nom(signataire_nom)
-    quand = timezone.now()
+    jour, quand = None, timezone.now()
     if signe_le not in (None, ''):
         jour = G._date(signe_le) if isinstance(signe_le, str) else None
         if jour is None or len(signe_le) != 10:
@@ -782,10 +782,17 @@ def marquer_signe_papier(acte, *, signataire_nom, signe_le=None, user=None,
     with transaction.atomic():
         acte = _verrouiller(acte)
         _garde_signature(acte)
+        emis = timezone.localdate(acte.emis_le) if acte.emis_le else None
+        if jour and emis and jour < emis:
+            from .rendu import composants as C
+            raise ErreurActe(
+                T.CODE_CONTENU_INVALIDE,
+                "La date de signature ne peut pas précéder l'émission du "
+                f'document ({C.date_longue(emis)}).', 400)
         _passer_sans_montant(acte, sans_montant)
         _poser_signature(acte, nom=nom, image='', mode='papier',
                          signe_le=quand, user=user, ip=ip, agent=agent)
-    return acte, deposer_pdfs(acte, user)
+    return acte, deposer_pdfs(acte, user, apres_signature=True)
 
 
 class LienPublicMort(Exception):
@@ -840,7 +847,7 @@ def signer_a_distance(acte, *, signature_client, signataire_nom, langue='fr',
             signe_le=timezone.now(), user=None, ip=ip, agent=agent,
             lecture={'langue_lue': langue, 'empreinte_lue': empreinte_lue,
                      'consentement': True})
-    return acte, deposer_pdfs(acte, None)
+    return acte, deposer_pdfs(acte, None, apres_signature=True)
 
 
 # ── GED et portail ──────────────────────────────────────────────────────────
@@ -871,10 +878,11 @@ def document_ged(acte, langue='fr'):
     return vivants[0] if vivants else None
 
 
-def deposer_pdfs(acte, user=None):
+def deposer_pdfs(acte, user=None, apres_signature=False):
     """Rend les PDF figés (français et arabe), les dépose en GED (nouvelle
     version si le contenu a changé) et les partage au portail du client.
-    Best-effort : rend la liste des avertissements (vide si tout est passé)."""
+    ``apres_signature`` (les trois signatures seulement) : la preuve nomme ces
+    PDF. Best-effort : rend la liste des avertissements (vide si tout passe)."""
     from .rendu import pdf_de
     avertissements = []
     for langue in T.LANGUES:
@@ -891,11 +899,31 @@ def deposer_pdfs(acte, user=None):
                 f'Le PDF{suffixe} n\'a pas pu être produit : réessayez le '
                 f'téléchargement.')
             continue
-        avertissements += _deposer_langue(acte, langue, contenu, pdf, user)
+        avertissements += _deposer_langue(acte, langue, contenu, pdf, user,
+                                          apres_signature)
     return avertissements
 
 
-def _deposer_langue(acte, langue, contenu, pdf, user=None):
+def _noter_pdf_signe(acte, langue, document, sha):
+    """D-ACTR-9 : la preuve nomme la version GED du PDF signé. Un PDF refait
+    plus tard ne passe jamais ici. Relu sous verrou : rien d'autre ne bouge."""
+    try:
+        with transaction.atomic():
+            frais = _verrouiller(acte)
+            if (frais.statut, frais.version) != (T.SIGNE, acte.version):
+                return
+            version = document.versions.filter(checksum=sha).first().version
+            frais.preuve.setdefault('pdf_signe', {})[langue] = {
+                'document_id': document.pk, 'version': version, 'sha256': sha}
+            frais.save(update_fields=['preuve'])
+        acte.preuve = frais.preuve
+    except Exception:  # noqa: BLE001 — l'acte reste signé, le PDF rangé
+        logger.exception('contrats : PDF signé non noté dans la preuve '
+                         '(acte %s, %s)', acte.pk, langue)
+
+
+def _deposer_langue(acte, langue, contenu, pdf, user=None,
+                    apres_signature=False):
     """Dépose le PDF figé d'une langue en GED (marqué de la version, du statut,
     de l'empreinte du contenu et du niveau du rendu) et le partage au portail.
     La marque n'est posée que si la GED porte bien CE PDF. Best-effort : rend
@@ -936,6 +964,9 @@ def _deposer_langue(acte, langue, contenu, pdf, user=None):
         return [f'Le PDF{suffixe} n\'a pas pu être rangé dans les documents '
                 f'du chantier : l\'acte reste '
                 f'{acte.get_statut_display().lower()}.']
+    if apres_signature:
+        _noter_pdf_signe(acte, langue, document,
+                         ged_services.compute_checksum(pdf))
     # Une seule version en vigueur au portail : l'autre (avec ou sans
     # montant) n'y reste jamais à côté de celle qu'on vient de ranger.
     _retirer_version_du_portail(acte, langue, not acte.sans_montant)
