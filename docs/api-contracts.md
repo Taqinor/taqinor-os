@@ -349,7 +349,7 @@
 - frontend/src/api/installationsApi.js :: noterNouvelleDonnee -> /api/django/installations/chantiers/<>/nouvelle-donnee
     derniere_nouvelle:texte, installation_id:inconnu
 - frontend/src/api/installationsApi.js :: noterRemiseClient -> /api/django/installations/chantiers/<>/remise-client
-    notice:inconnu, numeros_serie:inconnu, peut_cocher:booleen, remis:inconnu
+    compte_presentes:booleen, notice:inconnu, numeros_serie:inconnu, peut_cocher:booleen, remis:inconnu
 - frontend/src/api/installationsApi.js :: ouvrirRecettePompage -> /api/django/installations/chantiers/<>/recette-pompage
     detail:texte, installation:inconnu, record:inconnu
 - frontend/src/api/installationsApi.js :: overageReview -> /api/django/installations/interventions/overage-review
