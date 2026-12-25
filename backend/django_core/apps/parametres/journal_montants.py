@@ -14,6 +14,7 @@ from core.passe_outre import est_directeur
 
 from .montants_reglages import CHAMPS_ADMINISTRATEUR
 
+
 def champs_fermes(user):
     """Les champs de réglage dont ``user`` ne lit pas l'historique."""
     return frozenset() if est_directeur(user) else CHAMPS_ADMINISTRATEUR
