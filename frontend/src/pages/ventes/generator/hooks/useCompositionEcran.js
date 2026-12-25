@@ -65,13 +65,13 @@ const MESSAGE_LIGNE_EN_COURS = 'Dimensionnement en cours… rien n’a été com
 
 // On ne compose JAMAIS sur un calcul périmé sans le dire : `attente` retient le clic (calcul en cours), `muette`
 // le refuse (panne, refus, ou étude qui ne répond pas aux entrées à l'écran). Une taille saisie ou demandée passe.
-function gardeTaille({ modeInstallation, sizing, roi, chargement, kwp }) {
+function gardeTaille({ modeInstallation, sizing, roi, chargement, kwp, lead }) {
   const residentiel = modeInstallation === 'residentiel'
   const libre = residentiel && !toucheNbPanneauxPourComposition(sizing)
   const perimee = libre && roi?.aJour === false
   return {
-    // Sans `roi`, aucun appel moteur ne part : attendre serait sans fin — le clic dit ce qui manque.
-    attente: residentiel && ((!!sizing?.attenteMoteur && !!roi) || (perimee && !!chargement)),
+    // Sans lead ni `roi`, aucun appel moteur ne part : attendre serait sans fin — le clic dit ce qui manque.
+    attente: residentiel && ((!!sizing?.attenteMoteur && (!!roi || !!lead)) || (perimee && !!chargement)),
     muette: perimee || (libre && !!sizing?.motifMoteur && (!!roi?.reessayer || kwp > 0)),
   }
 }
@@ -228,7 +228,7 @@ export function useCompositionEcran(ctx) {
     && (scenario === SCENARIO_LES_DEUX || scenario === SCENARIO_AVEC) && !tailleAvecServie
   // ACAL1205 — taille d'un lead à factures encore attendue du moteur (`attenteMoteur`). Rejeu 22 : AUSSI quand une
   // ancienne taille reste à l'écran (facture retapée) — composer celle-là donnait 4 panneaux puis « la cible en vise 5 ».
-  const { attente: attendTailleMoteur, muette: tailleMuette } = gardeTaille({ modeInstallation, sizing, roi, chargement: etudeHoraireChargement, kwp })
+  const { attente: attendTailleMoteur, muette: tailleMuette } = gardeTaille({ modeInstallation, sizing, roi, chargement: etudeHoraireChargement, kwp, lead: selectedLead })
   const tailleServie = kwp > 0 || (tailleAvecServie && !roi?.perimee)  // une étude « pas à jour » ne sert aucune taille
   // Rejeu 20 — UN clic suffit : le clic arrivé pendant le calcul est retenu ici ; quand l'attente cesse, le même geste
   // s'applique tout seul (jamais « réessayez » : rien n'a échoué). Le moteur resté sans taille efface seulement « en cours ».
