@@ -4158,3 +4158,48 @@ Points que le banc fait casser avant tout verdict :
 4. Non vérifié par la lane : navigateur réel, rendu planche / DXF du serveur, eslint (pas de config dans apps/web), CI.
 5. Écart avec la mesure d'origine : le vérificateur comptait 190 bascules sur 504 (majorant) ; la sonde de la lane en
    compte 61 avant correction : sondes différentes.
+
+## Contre-vérification Opus : `lot69/cloud-chiffres-lecture-seule` @ `bdf2e44c7f`
+
+**Verdict : PEUT ENTRER. La commande `lister_devis_deux_productions` de CETTE branche peut être jouée en lecture sur la
+production** (celle de `94bba4bb74` et celle de `main`, non : elles tentent PVGIS et écrivent le cache). Aucun défaut
+bloquant. Cette branche contient `lot69/cloud-chiffres-sur-main` : c'est elle qu'il faut prendre pour le sujet « chiffres ».
+
+Preuve indépendante des tests de la lane : 240 devis fabriqués (résidentiel, C&I, agricole ; avec et sans lead ; simulation
+complète, incomplète ou absente), hors mode test, cache VIDE :
+
+| Mesure | Résultat |
+|---|---|
+| Connexions sortantes (au niveau du socket) | 0 |
+| Requêtes SQL | 7 613, toutes `SELECT`, session Postgres forcée en lecture seule |
+| Empreintes des 1 626 tables et des séquences | identiques avant / après |
+| Écritures de cache | 0 |
+| Tâches Celery, `storage.save`, fichiers, sous-processus, threads | 0 |
+| Témoin : la même sonde sur `94bba4bb74` | 2 tentatives réseau, 2 écritures de cache |
+
+| Point | Verdict | Preuve |
+|---|---|---|
+| Périmètre | VRAI | 4 fichiers (+161 / −23), aucun interdit, aucun test neuf ; gardes, flake8, lint-imports 22/0. Deux fichiers produit changent hors commande (`temperatures_tmy.py`, `pvgis_profils.py`) : hors du contexte hors ligne, les 3 clients PVGIS se comportent comme avant |
+| Chiffres | VRAI, une nuance | 151 lignes avant et après, mêmes devis et mêmes cas ; seul `motif` diffère (34 lignes). Si PVGIS répondait à l'ancienne commande, le texte de `change_au_rendu` diffère aussi sur 20 lignes ; aucun chiffre ni aucun oui / non ne bouge |
+| Motifs | PARTIEL | les deux corrections annoncées sont vraies ; l'heuristique « plus de la moitié » écrit encore des causes fausses (O1) |
+| `DECIMALES_KWC_CAS_C` | VRAI | 20 000 documents tirés au hasard, 15 381 listés : 0 différence hors motif |
+| En-tête de la commande | VRAI | « jamais appelé », « cache pas écrit », « rien n'est écrit » tiennent |
+| Tests | VRAI | 63, 106, 123 et 86 : tous OK ; chaque contexte retiré fait rougir au moins 1 test |
+| Fusion à blanc | 0 fichier en conflit | dans `origin/main` **`52fc1fdb58`** |
+
+**`main` a bougé** : le vérificateur a vu `origin/main` à `52fc1fdb58` (il était à f0d34ca399). Un juge Opus est lancé sur
+ce nouveau `main` (ce qui est entré, argent, points du banc, conflits de chaque branche du banc).
+
+**Optionnel**
+
+- O1. `_surfaces_ou_pans_existants` se trompe encore de cause dans les deux sens (racine périmée accusée « surfaces » ; deux
+  pans existants dont un seul compté accusés « racine » ; reste de 0,04 kWc accusé « surface »). Les kWc listés restent
+  justes : lire les chiffres, pas la phrase.
+- O2. L'en-tête ne dit pas que, sans PVGIS en cache, `change_au_rendu` perd la mention « production estimée à la pose
+  dessinée… » ; le « non » reste exact.
+- O3. La docstring de `lignes_du_devis` dit lire « sans l'état de la simulation automatique » : inexact, il est atteint par
+  `ombrage_servi`, en lecture de cache seulement.
+
+**Non vérifié** : la production elle-même et son vrai Redis (cache mémoire enregistreur ici) ; aucun devis fabriqué ne donne
+« oui » dans `change_au_rendu` ; la relance « consommation du lead changée » n'est pas atteinte par la commande (vérifiée à
+la lecture seulement). Sondes : `/tmp/claude-0/s/435173082571/scratchpad/juges/cv43-out/` (banc seulement).
