@@ -206,6 +206,8 @@
 .chantiers-v2 .ch-auj__bouton--attente,
 .chantiers-v2 .ch-auj__refus > .ch-auj__bouton:disabled { opacity: .55; cursor: not-allowed; }
 .chantiers-v2 .ch-auj__motif { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; line-height: 16px; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-auj__tranche .ch-auj__refus { height: auto; gap: 4px; } /* tour 12 (4) : le détail déplié dit le motif en entier */
+.chantiers-v2 .ch-auj__tranche .ch-auj__motif { white-space: normal; }
 .chantiers-v2 .ch-auj__bouton--or {
   min-height: 52px;
   padding: 0 18px;
