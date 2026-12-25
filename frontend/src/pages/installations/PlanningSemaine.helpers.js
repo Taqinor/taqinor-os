@@ -233,6 +233,19 @@ export function dejaPris(semaines, jours, { equipe, technicien, terrains }, inst
 export const direPris = (pris) => `${pris.map((x) => `${x.nom} est déjà sur ${x.clients.join(' et ')} le ${dateLongue(x.date)}`).join(' ; ')}. Deux chantiers le même jour font un conflit : choisissez un autre jour ou une autre équipe.`
 export const duAu = (jours) => (jours.length > 1 ? `du ${dateLongue(jours[0])} au ${dateLongue(jours[jours.length - 1])}` : `le ${dateLongue(jours[0])}`)
 
+// Une pose arrêtée en route : la raison servie, les jours qui ont changé, ceux qui sont restés.
+// `ici` garde où chaque jour se trouve : un second essai ne relit pas la grille.
+export function direArret({ poses, jours, refuse, jalon, equipe, raison, ici = {} }) {
+  const faits = jalon ? jours.length : Math.max(1, jours.indexOf(refuse))
+  const places = poses.map((x, i) => (i < faits ? jours[i] : ici[x.id] ?? x.date_prevue))
+  const lire = (l) => l.map((d) => (d ? dateLongue(d) : 'un jour sans date')).join(', ')
+  const cause = jalon ? `La pose est déplacée, mais pas ${nomJalon(jalon)} (${dateLongue(jalon.date)})`
+    : refuse ? `La pose est déplacée en partie : elle commence le ${dateLongue(jours[0])}, mais le jour du ${dateLongue(refuse)} n’a pas suivi`
+      : `La date du ${dateLongue(jours[0])} est enregistrée, mais pas l’équipe${equipe ? ` (${equipe})` : ''}`
+  const reste = places.length > faits ? ` Jours changés : ${lire(places.slice(0, faits))}. Jours restés comme avant : ${lire(places.slice(faits))}.` : ''
+  return { texte: `${cause} : ${raison}${/[.!?…]$/.test(raison) ? '' : '.'}${reste}`, ici: Object.fromEntries(poses.map((x, i) => [x.id, places[i]])) }
+}
+
 // Semaine peu chargée : la place ne manque pas, les cartes prennent toute leur hauteur.
 export const auLarge = (lignes, aPlacer, conflits) => (lignes.length <= 3 && (aPlacer ?? []).length <= 2 && (conflits ?? []).length <= 1 ? 'oui' : undefined)
 export const cleLigne = (eq) => `e${eq.equipe_id ?? ''}t${eq.technicien_id ?? ''}`
