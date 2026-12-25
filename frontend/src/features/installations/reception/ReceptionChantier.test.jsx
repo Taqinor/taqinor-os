@@ -497,6 +497,18 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(texte.textContent).not.toMatch(/jours?|À :/)
   })
 
+  it('D-CHL5-66 — PV émis au nom de l’ancien client : la raison du serveur, ni envoi ni signature', async () => {
+    const raison = "Établi au nom de l'ancien client : à réémettre. Il n'est ni montré ni envoyé au client d'aujourd'hui."
+    const dos = reponseContrat('documents', 'dossier_contractuel', 'exemple_technicien')
+    dos.data.actes = dos.data.actes.map((a) => (a.type === 'pv_reception'
+      ? { ...a, statut: 'emis', peut_emettre: false, peut_signer: false, peut_envoyer: false, avertissements: [raison] } : a))
+    preparer({ dos })
+    monter()
+    expect(await screen.findByText(raison)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /WhatsApp/ })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Faire signer la réception' })).toBeDisabled()
+  })
+
   it('D-CHL5-18 — acte non lisible ou sans peut_envoyer : ni aperçu ni envoi', async () => {
     const dos = reponseContrat('documents', 'dossier_contractuel', 'exemple_technicien')
     dos.data.actes = dos.data.actes.map((a) => (a.type === 'pv_reception' ? { ...a, peut_envoyer: false } : a))

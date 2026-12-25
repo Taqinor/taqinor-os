@@ -976,7 +976,9 @@ describe('Panneaux de saisie — file qui se remplit et se vide, réseau tombé'
 
     it('le dit, propose le nombre relevé, et n’envoie rien sans le geste', async () => {
       monter()
-      expect(await screen.findByRole('note')).toHaveTextContent('pré-remplies avec le prévu')
+      const aide = await screen.findByRole('note')
+      expect(aide).toHaveTextContent('Comptez les panneaux et les onduleurs réellement posés')
+      expect(aide).toHaveTextContent('Les autres articles sont pré-remplis avec le prévu')
       expect(await screen.findByText('2 numéros relevés')).toBeInTheDocument()
       expect(api.modifierLigneConsommation).not.toHaveBeenCalled()
       await userEvent.setup().click(screen.getByRole('button', { name: 'Reprendre 2 pour Panneau' }))
@@ -984,6 +986,15 @@ describe('Panneaux de saisie — file qui se remplit et se vide, réseau tombé'
         12, { ligne: 5, quantite_utilisee: '2' }))
       expect(screen.getByLabelText('Utilisé : Panneau')).toHaveValue(2)
       expect(screen.queryByText('2 numéros relevés')).toBeNull()
+    })
+
+    it('panneau servi à zéro : l’écran montre zéro, jamais le prévu du chantier', async () => {
+      api.getConsommation.mockResolvedValue({ data: { valide: false, lignes: [ligne({ quantite_utilisee: '0', variance: -10 })] } })
+      api.getSerialsAttendus.mockResolvedValue({ data: { produits: [] } })
+      render(<ConsommationPanel intervention={INTERVENTION} />)
+      expect(await screen.findByLabelText('Utilisé : Panneau')).toHaveValue(0)
+      expect(screen.getByText('Prévu : 10')).toBeInTheDocument()
+      expect(api.modifierLigneConsommation).not.toHaveBeenCalled()
     })
 
     it('consommation validée : ni avertissement ni proposition', async () => {

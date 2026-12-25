@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import PlanificationPage from './PlanificationPage'
 import { moveInterventionLocal } from './PlanificationPage.helpers'
 import { renderAvecAuth } from '../../test/renderAvecAuth'
+import { OutilsChantierTab } from './PlanificationPage'
 import { reponseContrat } from '../../test/fixtures/contractSamples'
 
 /* WR10 — PlanificationPage : câble les surfaces de scheduling/logistique
@@ -43,10 +44,15 @@ describe('PlanificationPage (WR10)', () => {
     expect(screen.queryByText(/Synthèse coût \/ marge/)).toBeNull()
   })
 
-  it('outils chantier : montre la synthèse coût/marge pour un admin', async () => {
-    renderOutils('admin')
+  // D-CHL5-65 — même règle que le serveur (`voit_le_cout`) : Directeur ET droit au prix d'achat.
+  it.each([
+    ['Directeur', ['journal_activite_voir', 'prix_achat_voir'], true],
+    ['Directeur', ['journal_activite_voir'], false],
+    ['Administrateur', ['prix_achat_voir'], false],
+  ])('outils chantier : synthèse coût/marge, %s avec %j → %s', async (role_nom, permissions, visible) => {
+    renderAvecAuth(<OutilsChantierTab />, { role: 'admin', role_nom, permissions }, { routeur: false })
     await waitFor(() => expect(api.getInstallations).toHaveBeenCalled())
-    expect(screen.getByText(/Synthèse coût \/ marge/)).toBeInTheDocument()
+    expect(screen.queryAllByText(/coût|marge|MAD|réservé/i).length > 0).toBe(visible)
   })
 })
 

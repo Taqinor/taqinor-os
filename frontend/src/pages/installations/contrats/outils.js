@@ -171,6 +171,13 @@ export function actionPrincipale(acte) {
   return null
 }
 
+/** Acte émis ou signé au nom d'un AUTRE client que celui du chantier : la phrase du serveur (servie parmi
+ *  `avertissements`, `contrats/identite_client.py`), '' sinon. Il ne s'envoie ni ne se signe. */
+export function raisonAncienClient(acte) {
+  if (acte?.peut_envoyer) return ''
+  return (acte?.avertissements ?? []).find((a) => /^Établi .*au nom de l'ancien client/.test(a)) ?? ''
+}
+
 /** Id du titre d'un acte : les boutons de sa carte y sont reliés (aria-describedby). */
 export const idTitreActe = (acte) => `contrats-acte-${acte.id}-titre`
 
