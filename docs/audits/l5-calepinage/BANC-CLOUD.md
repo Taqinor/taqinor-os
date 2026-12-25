@@ -4808,3 +4808,61 @@ côtés) ; 3 pour taille-sur-main (port en cours) ; 2 pour lenteurs-sur-main (`e
 base de test : jeton, énumération, fuite de prix d'achat ou de marge, en-têtes de cache).
 **Non vérifié** : le code chantiers, documents, visites et GED en profondeur ; les écrans chantiers ; suites complètes ;
 `astro check`. Sorties : `/tmp/claude-0/s/435173082571/scratchpad/juges/m85-out/` (banc seulement).
+
+## Contre-vérification Opus : `lot69/cloud-comparer-poses-module` @ `fe3bcc0bed`
+
+**Verdict : la branche ne fait jamais pire que `main` et corrige le bloquant des 720 W ; elle PEUT ENTRER au sens strict
+(1 import en conflit, mécanique). AVIS DU BANC : attendre plutôt `lot69/cloud-comparer-poses-module-2`, lancée
+maintenant**, parce qu'un chiffre faux devant le client RESTE (hérité de `main`) et que la correction est connue.
+
+Ce que voit le vendeur : s'il clique une ligne de « Comparer les poses », le document et le devis portent les bons kWh
+pour le module posé (550 W, Sud 35° : 6 753 au lieu de 8 841).
+
+| Point | Verdict | Preuve du vérificateur |
+|---|---|---|
+| Périmètre | VRAI | 5 fichiers depuis `a490927b1c` ; aucun interdit, aucun test neuf ; la seule ligne de test retirée est remplacée par plus strict |
+| Bloquant 720 W | corrigé | référence calculée par le vérificateur (productible × kWc × écrêtage), modules 550 / 585 / 620 / 710 / 720 W, 3 toits : 225 clics et 60 poses, 0 écart de plus de 1 kWh ; à 550 et 585 W : 90 clics faux sur 90 avant, 0 après ; serveur : 315 documents, `production_annuelle` = référence |
+| Tableau | VRAI | tableau ≠ document : 0 sur 85 à 550 W, 0 sur 92 à 720 W ; lignes non cliquées : 128 changées sur 2 148, toutes Est-Ouest, 626 inversions de rang, le nouveau rang est le bon (écrêtage compté) |
+| Sans tableau | VRAI | 50 sorties sur 50 identiques (30 poses automatiques à plat, 20 inclinées) |
+| Tests | VRAI | 48 / 48, 57 / 57, 355 / 355, 139 / 139, `npm run check` 0 dépassement, Django 24 / 24 ; 3 mutations : 3, 1 et 5 rouges |
+| Nouveau `main` | 1 fichier en conflit | `affichageErp.ts`, la ligne d'import de `./moduleSelect` ; après fusion à blanc dans `7c806cd318` : 594 tests verts, 90 clics justes sur 90 ; `module-ecrit` ne casse pas la correction |
+
+**Le défaut est dans `main`** (`7c806cd318`, mesuré) : 550 W, Est-Ouest 10° : l'écran dit 7 347 (juste : 5 612) et le
+document garde 6 758, celui de la pose automatique.
+
+**CORRECTION 1 : les kWh de la pose A sur la pose B** (`affichageErp.ts::chiffrageDeLaPose`) : CHIFFRE VU PAR UN CLIENT
+
+- Sur un calepinage déjà simulé puis rouvert, cliquer une autre ligne de même puissance : dès que l'hôte repousse la
+  production enregistrée, le document de la nouvelle pose porte les kWh de l'ANCIENNE (Est-Ouest 10° : 6 825 au lieu de
+  5 612, +22 %). Pas besoin d'un retard réseau.
+- Cause : le bloc poussé par l'hôte ne porte ni empreinte de pose ni version ; `productionDeLaPose.js::productionHorsPose`
+  ne contrôle que deux sources sur quatre.
+
+| Version | Documents portant les kWh de l'autre pose (8 cas) |
+|---|---|
+| ancien `main` f0d34ca399 | 8 sur 8, dès le clic |
+| `a490927b1c` | 0 sur 8 au clic, 8 sur 8 au rendu suivant |
+| `fe3bcc0bed` | juste au clic, puis 8 sur 8 dès que l'hôte repousse |
+| fusionné dans `7c806cd318` | même défaut (7 cas lus sur 7) |
+
+- Le chiffre faux persiste après un nouveau clic, un aller-retour ou une poussée vide. Aucun cas quand le kWc change.
+- Hérité de `main` ; le commit `c9b7b3a430` de la branche l'avance d'un rendu par rapport à `a490927b1c`.
+
+**CORRECTION 2 : « Recommandé » n'est pas toujours la ligne au plus de kWh** (`matrix.ts::isMatrixWinner`, valeurs non
+écrêtées) : 2 tableaux sur 32. Toit 14 × 5 m tourné de 45°, 550 W : Recommandé Est-Ouest 15° = 14 477 kWh, Sud 0° = 14 919
+(+3 %), 20 panneaux chacun. L'élection est héritée ; la contradiction devient VISIBLE avec la branche (avant, le tableau
+affichait un chiffre faux, 15 262, pour cette ligne). Non donnée à la lane : à trancher.
+
+**CORRECTION 3, héritée : tableau périmé quand le besoin change** : la ligne annonce 8 panneaux et 6 753 kWh, le clic en
+pose 33 (27 858 kWh) ; le document est juste, pas le tableau. Donnée à la lane si la correction est locale.
+
+**Optionnel** : site public avec PVGIS (réponse simulée) : tableau ≠ document sur 5 clics sur 5 (7 677 contre 7 347),
+hérité ; à reclasser si ce tableau est montré au public.
+
+**À trancher par le fondateur** : « Recommandé » doit-il devenir la ligne au plus de kWh réels ? Cela change aussi la pose
+automatique de certains toits.
+
+**Non vérifié** : la correction 1 est prouvée en deux moitiés (vrai hôte ; vrai outil), pas dans un navigateur complet ;
+le lien « clic → pose marquée modifiée » (`CoqueAtelier.jsx`) est lu, pas exécuté ; une nouvelle simulation après
+enregistrement corrige-t-elle le devis : non testé. Sondes : `/tmp/claude-0/s/435173082571/scratchpad/juges/cv49-out/`
+(banc seulement).
