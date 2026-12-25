@@ -277,7 +277,7 @@ class CompteRenduTests(_Base):
                     'core.pdf.render_pdf', return_value=b'%PDF-1.4') as rendu:
                 visite = self._visite(nom)
                 resp = auth(self.comptes[nom]).get(
-                    f'/api/django/visites/visites/{visite.pk}/compte-rendu.pdf')
+                    f'/api/django/visites/visites/{visite.pk}/compte-rendu.pdf/')
                 self.assertEqual(resp.status_code, 200)
                 html = rendu.call_args.kwargs['html']
                 self.assertNotIn('12 000', html)
