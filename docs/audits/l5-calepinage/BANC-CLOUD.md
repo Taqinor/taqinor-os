@@ -3278,3 +3278,33 @@ Non vérifié : valeurs réelles du serveur ; état de GitHub depuis le dernier 
 
 - Comptes : A + `main` : vitest 1 909 verts, node 166/0, gardes et build rc 0 ; B (tête) : site 2 539, frontend 1 752, node 135/0, Django 1 381 OK.
 - Non vérifié : navigateur, WebKit, parcours de bout en bout ; quelques suites longues coupées à 238 s sans échec affiché.
+
+## Lane rendue : `lot69/cloud-pose-en-l-cotes` @ `c8c65980cb` (défaut C1, cotes d'un module tourné sur pan incliné)
+
+**État : RENDUE PAR LA LANE, CONTRE-VÉRIFICATION OPUS EN COURS. Ne pas reprendre avant le verdict.**
+Un commit posé sur `0fa4dda96c` ; `lot69/cloud-pose-en-l-corrige` n'est pas touchée.
+
+Ce que la lane annonce (ses mots, pas encore revérifiés par le banc) :
+
+- Cause : les centres et l'empreinte sont vus du dessus, et `angleDeg` tournait le rectangle DÉJÀ projeté. Règle appliquée :
+  tourner dans le plan du pan, puis projeter.
+- Fichiers : `planche_mentions.py`, `planche.py` (1 990 lignes avant et après), `freeLayout.ts` (968 → 973), `freeMode.ts`,
+  `export_dxf.py` (le bloc DXF d'un parallélogramme s'écartait du contour de 21 mm).
+- Mesure : sonde du vérificateur 81/416 cotes fausses de plus de 1 cm → 0/416 ; 48 cas de 10 à 45° : écart max 37,3 cm → 0.
+- Ce que le poseur voit : pan 30°, module 1,134 × 2,278 m tourné à 90° : 1,97 × 1,13 m avant, 2,28 × 0,98 m après.
+- Tests : Django 95 modules, 1 966 tests, 1 échec (`test_cal224_perf`, rouge connu du banc sous charge : 50,5 ms sur la base
+  aussi, borne non relevée), 1 sauté. Vitest liés 1 430/1 431 (`matrix` « Zone 1 » dépasse 30 s, aussi sur la base).
+- 3 assertions de test recalculées (elles figeaient l'ancienne géométrie) : À VÉRIFIER par le contre-vérificateur.
+- Cran de rendu : pas de nouveau cran, le cran 9 est refigé (note « 9 aussi »). À VÉRIFIER : légitime ou non pour un envoyé.
+
+Points que la lane avoue et que le banc fait mesurer :
+
+1. **Re-pavage** (`panExistant.ts`) : il juge maintenant les modules tournés sur leur vraie emprise et « peut en déplacer ou
+   retirer ». Si un devis existant peut perdre un panneau à la réouverture, c'est un chiffre vu par un client : point le plus
+   grave, en cours de mesure.
+2. La même règle est appliquée aux châssis inclinés d'une toiture plate, « de son propre choix » : aucune décision citée.
+3. La 3D dessine toujours les modules droits (reste T1 déjà connu).
+4. Non vérifié par la lane : suite vitest complète d'apps/web (coupée à 25 min), rendu PNG/PDF relu à l'œil.
+5. Le push et `ls-remote` sont passés sans la coupure réseau (elle bloquait le push) ; aucun autre usage du réseau annoncé.
+
+À la fusion : `cloud-assemblage-sur-main` est aussi au cran 9 (à refiger) ; le cran 10 est déjà pris par `lot69/cloud7b-suite`.
