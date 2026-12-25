@@ -903,6 +903,14 @@ describe('Fin de journée — terminer, rouvrir et recharger, file qui se vide',
       await waitFor(() => expect(onTerminee).toHaveBeenCalledWith(null))
     })
 
+    it('journée terminée sans la photo du nettoyage : elle se prend encore, le serveur l’accepte et la compte', async () => {
+      const stop = arret({ statut: 'terminee', retour_depot_le: '2026-03-10T13:30:00Z' })
+      ouvrir({ ...stop, bilan_du_jour: { ...stop.bilan_du_jour, chantier_nettoye: false } })
+      expect(screen.getByRole('button', { name: 'prendre la photo' })).toBeEnabled()
+      fireEvent.change(screen.getByLabelText('Photo du chantier nettoyé'), { target: { files: [new File(['x'], 'p.jpg')] } })
+      expect(await screen.findByText('Chantier nettoyé, photo prise')).toBeInTheDocument()
+    })
+
     it.each([
       ['arrivée il y a 90 min', '2026-03-10T12:30:00Z', true],
       ['arrivée la veille', '2026-03-09T12:30:00Z', false],

@@ -6,11 +6,13 @@ import { deuxChiffres } from './PlanificationPage.helpers'
 
 // P43-03 — tout refus du serveur se dit par SA phrase (aide commune `getApiError`) : `detail`, puis
 // le premier champ refusé, puis l'enveloppe `error.message`. Jamais un objet ni un code à l'écran.
+// Le nom technique du champ que le serveur met parfois en tête (« date_pose_prevue : … ») ne se lit pas.
+const sansNomDeChamp = (phrase, champ) => (champ && phrase.startsWith(`${champ} : `) ? phrase.slice(champ.length + 3) : phrase)
 const CLES_MACHINE = ['code', 'field', 'error', 'passe_outre', 'passe_outre_effet']
 export function refusServeur(err, repli, libelles = {}) {
   const d = err?.response?.data
   if (!d || typeof d !== 'object') return { texte: getApiError(err, repli).message }
-  if (typeof d.detail === 'string' && d.detail.trim()) return { champ: libelles[d.field], texte: d.detail }
+  if (typeof d.detail === 'string' && d.detail.trim()) return { champ: libelles[d.field], texte: sansNomDeChamp(d.detail, d.field) }
   const { message } = getApiError({ ...err, response: { ...err.response, data: Object.fromEntries(Object.entries(d).filter(([k]) => !CLES_MACHINE.includes(k))) } }, '')
   const champ = Object.keys(libelles).find((k) => typeof [].concat(d[k])[0] === 'string')
   if (champ) return { champ: libelles[champ], texte: [].concat(d[champ]).join(' ') }
@@ -236,6 +238,22 @@ export const duAu = (jours) => (jours.length > 1 ? `du ${dateLongue(jours[0])} a
 // Une pose datée dont la suite n'a pas pris : ce qui est fait, ce qui manque, la raison servie.
 export const direArret = ({ jour, jalon, equipe, raison }) => `${jalon ? `La pose est déplacée, mais pas ${nomJalon(jalon)} (${dateLongue(jalon.date)})`
   : `La date du ${dateLongue(jour)} est enregistrée, mais pas l’équipe${equipe ? ` (${equipe})` : ''}`} : ${raison}`
+
+// Un refus qui parle des JOURS de la pose : ceux que l'écran a lus ne sont plus les bons.
+export const joursPerimes = (err) => ['jours_manquants', 'jour_introuvable', 'pose_commencee'].includes(err?.response?.data?.code)
+export const direRelus = (lignes, envoyees) => {
+  if (!lignes) return ' Les jours de la pose n’ont pas pu être relus ici : fermez cette fenêtre, puis rouvrez-la.'
+  const jours = joursOuverts(lignes)
+  if (jours.length === 0) return ''
+  const dits = ` Les jours de la pose viennent d’être relus : ${jours.map((x) => dateLongue(x.date_prevue)).join(', ')}.`
+  const memes = jours.length === envoyees.length && jours.every((x) => envoyees.some((y) => y.id === x.id))
+  return `${dits} ${memes ? 'Ce sont ceux déjà envoyés : demandez à un responsable de replanifier cette pose.' : 'Vérifiez les nouvelles dates, puis validez de nouveau.'}`
+}
+// La pose est écrite, mais le serveur refuse le message (client qui ne veut plus être contacté) : la raison se dit.
+export const direSansMessage = (err) => {
+  const { texte } = err?.response?.status === 409 ? refusServeur(err, '') : {}
+  return texte ? `Aucun message au client : ${minuscule(texte)}` : undefined
+}
 
 // Semaine peu chargée : la place ne manque pas, les cartes prennent toute leur hauteur.
 export const auLarge = (lignes, aPlacer, conflits) => (lignes.length <= 3 && (aPlacer ?? []).length <= 2 && (conflits ?? []).length <= 1 ? 'oui' : undefined)
