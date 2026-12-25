@@ -78,3 +78,14 @@ class SonDuMemoSerializer(serializers.Serializer):
     """Les deux champs du son, à poser devant ``SansMontantMixin``."""
     audio_url = SonDuMemo()
     audio_reserve = SonReserve()
+
+
+class SortiesPrevuesSerializer(serializers.Serializer):
+    """``sorties_prevues`` d'une réconciliation : ce que la valider sortira du
+    stock (``field_capture.sorties_prevues``), lu par la confirmation."""
+    sorties_prevues = serializers.SerializerMethodField()
+
+    @extend_schema_field(serializers.ListField(child=serializers.DictField()))
+    def get_sorties_prevues(self, obj):
+        from .field_capture import sorties_prevues
+        return sorties_prevues(obj)

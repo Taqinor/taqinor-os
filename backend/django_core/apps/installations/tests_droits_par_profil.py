@@ -104,7 +104,7 @@ class RefusNommeLeGesteTests(SimpleTestCase):
                 'apps.installations.selectors_recette.pv_reception_signe', return_value=True), mock.patch(
                 'core.passe_outre.accorde', return_value=False), mock.patch(
                 'apps.installations.views.intervention.ReserveSerializer'), mock.patch(
-                'apps.installations.selectors_recette.refuser_reserve_retiree', side_effect=lambda r, _g: r), mock.patch(
+                'apps.installations.selectors_recette.refuser_reserve_retiree', side_effect=lambda r, _: r), mock.patch(
                 'apps.installations.views.intervention_liens.description_ecrite', return_value='Autre texte'):
             with self.assertRaises(ConflitEtat) as refus:
                 vue.modifier_reserve(requete, pk=3)
