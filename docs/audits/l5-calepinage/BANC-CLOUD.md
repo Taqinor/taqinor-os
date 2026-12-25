@@ -2605,3 +2605,13 @@ Atelier réel construit par Vite (tête, assemblage, `restes-87`), Chromium tact
 - Signatures (information, rien de réécrit) : « Claude Sonnet 5.6 » sur `dec1ddcd55`, `513ea883b4`, `deb38d17e6` ; « Claude Opus 5.6 » sur `f9d485143d` et `93723d6cb4` (`cloud-trace-main`).
 
 Non vérifié : Safari / iOS, suites complètes, réponse serveur réelle de « Restaurer ».
+
+## RECTIFICATION + CONTRE-VÉRIFIÉE (Opus) : `lot69/cloud-onduleurs-annexe-2` @ `7171542ec5` — **NE PEUT PAS être fusionnée en l'état : la branche met 37 tests au rouge** (verts sur `main` et sur 86 seul) ; le produit, lui, est juste. Lane lancée.
+
+**Rectification du banc** : j'ai écrit deux fois que `63f353cd12` était « reprenable ». **Faux pour les tests** : depuis `63f353cd12`, `test_l_choix_avec_sld` est à 35 rouges sur 50 (3 échecs, 32 erreurs `AttributeError … 'role_ci'`) et `test_acal_orientation_pose.ToitPlatPartieDeuxTest` à 2 erreurs. Cause : des doublures de test (`_FauxProduit`) n'ont pas les champs `role_ci`, `role_devis`, `role_pompage` que le code lit désormais ; un vrai `Produit` les porte — aucun effet client constaté. Ni les lanes ni la contre-vérification précédente n'avaient joué ces deux modules. Remède essayé : compléter la doublure → 62/62.
+
+**Le delta `63f353cd12..7171542ec5` est une non-régression stricte**
+- Identité : résidentiel 60/60, C&I 26/26 (comptes, totaux, lignes par option, schéma + SVG, annexes, page client, `/proposal` à l'octet) ; gel 42/42 ; produits mal déclarés 62/62.
+- Requêtes sur 30 lignes (`main` | avant | tête) : page client résidentielle 489 | 599 | **175**, C&I 383 | 426 | 137 ; schéma 381 | 546 | 42 et 313 | 385 | 33. **Explication de la chute sous `main`** : le schéma appelle `lignes_du_devis` 9 à 12 fois, et chaque appel lisait produits et fiches un par un ; il fait maintenant 3 requêtes — le N+1 de `main` disparaît aussi. **Pas de donnée périmée** : rien n'est gardé entre appels ni posé sur le devis (75 cas de modification identiques à avant) ; ordre des lignes inchangé ; 868 lignes lues, 0 produit d'une autre société.
+- Le déplacement est pur (arbre syntaxique identique) ; `lint-imports` 22/22 ; fusion dans 86 sans conflit, `check_forme_code` rc 0, `electrical_service.py` 1 996 lignes (`main` 1 998, 86 2 001). Test de requêtes probant.
+- Non vérifié : fusion sur `main` `728c389e12` et sur 86 `6c28719792` (sans conflit à blanc) ; vrai PDF.
