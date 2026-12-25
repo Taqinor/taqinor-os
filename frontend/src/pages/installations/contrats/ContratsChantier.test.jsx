@@ -798,4 +798,32 @@ describe('Onglet Contrats', () => {
     // ACHT1446 (rejeu lot 2 R7) — une seule carte de livraison (deux variantes servies sous le même titre) + la réception.
     expect(screen.getAllByText('Version sans montant')).toHaveLength(2)
   })
+
+  it('quitus émis puis rouvert : la carte dit qu’il est redevenu brouillon, avec la raison servie, et n’offre pas « Émettre »', async () => {
+    const d = dossier()
+    const quitus = d.actes.find((a) => a.type === 'cloture_garanties')
+    Object.assign(quitus, { statut: 'brouillon', version: 2, peut_emettre: false, peut_signer: false, ecarte: false,
+      avertissements: ["Le prix n'est pas réglé en totalité : 11 040,00 DH restent dus. Le quitus ne peut pas être émis."] })
+    documentsApiMock.dossierContrats.mockResolvedValue({ data: d })
+    monter()
+    await screen.findByText("Contrat d'installation")
+    const c = within(carte(quitus.titre))
+    expect(c.getByText('La version 1 avait été émise ; elle ne vaut plus : ce document est redevenu un brouillon.')).toBeInTheDocument()
+    expect(c.getByText(/11 040,00 DH restent dus\. Le quitus ne peut pas être émis\./)).toBeInTheDocument()
+    expect(c.queryByRole('button', { name: 'Émettre' })).toBeNull()
+    expect(screen.getAllByText(/redevenu un brouillon/)).toHaveLength(1)
+  })
+
+  it('contrat signé que la vente dément : l’avenant est la prochaine action, sa raison sur la carte, aucun faux geste', async () => {
+    const d = dossier()
+    const contrat = d.actes[0]
+    Object.assign(contrat, { statut: 'signe', version: 1, peut_emettre: false, peut_signer: false,
+      avertissements: ['Le prix a changé depuis la signature de cet acte : faites signer un avenant.'] })
+    d.prochaine_action = { acte_id: contrat.id, type: contrat.type, libelle: 'Faire signer un avenant au contrat' }
+    documentsApiMock.dossierContrats.mockResolvedValue({ data: d })
+    monter()
+    expect(await screen.findByText(/Faire signer un avenant au contrat/)).toBeInTheDocument()
+    expect(within(carte(contrat.titre)).getByText(/faites signer un avenant\./)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Émettre cet acte|Faire signer sur place/ })).toBeNull()
+  })
 })
