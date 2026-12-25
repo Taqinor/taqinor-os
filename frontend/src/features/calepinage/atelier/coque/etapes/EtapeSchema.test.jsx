@@ -19,6 +19,7 @@ vi.mock('../../../../../api/calepinageApi', () => ({
     telechargerDocument: vi.fn(), sldDxf: vi.fn(), sldPdf: vi.fn(),
     explications: vi.fn(), pertes: vi.fn(), parcours: vi.fn(), designContext: vi.fn(),
     cibleFactures: vi.fn(), modulesDisponibles: vi.fn(), entreeElectrique: vi.fn(), couverture: vi.fn(), // ACAL1917
+    evaluerElectrique: vi.fn(),
   }, parametres: { get: vi.fn() } },
 }))
 vi.mock('../../../../../hooks/useHasPermission', () => ({ useHasPermission: () => true }))
@@ -68,6 +69,7 @@ function servir({ disponible = true, document = true } = {}) {
   calepinageApi.calepinages.schemaUnifilaire.mockResolvedValue({ data: sld({ document }) })
   calepinageApi.calepinages.get.mockResolvedValue({ data: contrat('calepinage_detail') })
   calepinageApi.calepinages.resultat.mockResolvedValue({ data: contrat('calepinage_resultat') })
+  calepinageApi.calepinages.evaluerElectrique.mockResolvedValue({ data: contrat('calepinage_evaluation_electrique') })
   calepinageApi.calepinages.documents.mockResolvedValue({ data: inv })
   calepinageApi.calepinages.telechargerDocument.mockResolvedValue({ data: new Blob(['%PDF']) })
   return piece
@@ -1295,5 +1297,50 @@ describe('Étape Résultats — hors ligne, les valeurs du dernier calcul resten
     ouvrir(7707)
     await screen.findByText('valeurs du dernier calcul, relecture impossible')
     expect(heros()).toContain('9999')
+  })
+})
+
+/* ACAL1831 — `Schema.dc.html` l. 137/143 : chaque bloc de chaîne porte « N × Wc · NNN V par temps froid ». La tension
+   est celle de `evaluer-electrique` (`chaines[].voc_froid_v`, corps vide) : `resultat/` ne la sert pas. */
+describe('ACAL1831 — la tension par temps froid de chaque chaîne', () => {
+  const tensions = (...lignes) => {
+    const reponse = contrat('calepinage_evaluation_electrique')
+    reponse.chaines = lignes.map((l) => ({ ...reponse.chaines[0], ...l, chaine_affichee: l.chaine }))
+    calepinageApi.calepinages.evaluerElectrique.mockResolvedValue({ data: reponse })
+  }
+  const bloc = (n) => screen.getByTestId(`csch-chaine-${n}`)
+  const attendue = (v) => `${formatNumber(v, { decimals: 0 })} V par temps froid`
+
+  it('écrit la tension servie après « N × Wc » ; sans valeur servie, ni tension, ni 0, ni NaN', async () => {
+    servir()
+    tensions({ chaine: 1, nombre_modules: 12, voc_froid_v: 1070.4 }, { chaine: 2, nombre_modules: 12, voc_froid_v: null })
+    rendre()
+    await waitFor(() => expect(bloc(1).textContent).toContain(`12 × 550 Wc · ${attendue(1070.4)}`))
+    expect(calepinageApi.calepinages.evaluerElectrique).toHaveBeenCalledWith(expect.anything(), {})
+    expect(bloc(2).textContent).toContain('12 × 550 Wc')
+    expect(bloc(2).textContent).not.toMatch(/temps froid|NaN|· 0 V/)
+  })
+
+  it('serveur sans document de schéma : même ligne, et rien sur une chaîne dont le compte de panneaux diffère', async () => {
+    servir({ document: false })
+    rendre()
+    await screen.findByTestId('csch-chaine-1')
+    const n = Number(/(\d+) panneaux/.exec(bloc(1).textContent)[1])
+    cleanup()
+    servir({ document: false })
+    tensions({ chaine: 1, nombre_modules: n, voc_froid_v: 108 }, { chaine: 2, nombre_modules: n + 1, voc_froid_v: 162 })
+    rendre()
+    await waitFor(() => expect(bloc(1).textContent).toContain(attendue(108)))
+    expect(bloc(2).textContent).not.toContain('temps froid')
+  })
+
+  it('évaluation refusée : le schéma reste dessiné, sans tension', async () => {
+    servir()
+    calepinageApi.calepinages.evaluerElectrique.mockRejectedValue(new Error('403'))
+    rendre()
+    await screen.findByTestId('csch-chaine-1')
+    await waitFor(() => expect(calepinageApi.calepinages.evaluerElectrique).toHaveBeenCalled())
+    expect(screen.getByTestId('csch-ecran').textContent).not.toContain('temps froid')
+    expect(bloc(1).textContent).toContain('12 × 550 Wc')
   })
 })
