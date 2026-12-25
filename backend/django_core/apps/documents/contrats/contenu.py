@@ -26,6 +26,7 @@ from django.utils import timezone
 from . import ecarts_vente as E
 from . import etapes_paiement as EP
 from . import faits_chantier as F
+from . import identite_client as IC
 from . import piece_vente as PV
 from . import types as T
 # Les textes personnalisés (gabarits, alignement, validation) vivent dans
@@ -1844,6 +1845,7 @@ def avertissements(acte, contenu=None, lecture=None):
     if not (acte.chantier.client_id):
         sortie.append("Ce chantier n'a pas de client : l'identité du Client "
                       "est à préciser.")
+    sortie += IC.avertissements(acte.chantier.client)
     figes = montants_figes(acte, lecture)
     if figes:
         sortie.append(message_montants_figes(figes))

@@ -1390,3 +1390,54 @@ class GarantiesVenteArabeTests(SimpleTestCase):
                      if g['cle'] == 'panneaux_performance')
         self.assertEqual(ligne['detail'],
                          K._DETAILS_AR['panneaux_performance'])
+
+
+# ── Raison sociale « à confirmer » (client société) ─────────────────────────
+
+RAISON_SOCIALE_A_CONFIRMER = (
+    "La raison sociale du client est à confirmer : l'acte nommerait « Karim "
+    'Alaoui » comme société. Corrigez la fiche client avant d\'émettre.')
+
+
+class RaisonSocialePureTests(SimpleTestCase):
+
+    def test_avertissement_seulement_societe_a_confirmer(self):
+        for type_client, drapeau, attendu in (
+                ('entreprise', True, True), ('entreprise', False, False),
+                ('entreprise', None, False), ('particulier', True, False)):
+            for type_acte, variante in CINQ_ACTES:
+                with self.subTest(type_client=type_client, drapeau=drapeau,
+                                  acte=type_acte):
+                    chantier = chantier_pur()
+                    chantier.client.type_client = type_client
+                    chantier.client.nom = 'Karim Alaoui'
+                    chantier.client.contact_nom = 'Karim Alaoui'
+                    if drapeau is not None:
+                        chantier.client.raison_sociale_a_confirmer = drapeau
+                    acte = acte_pur(type_acte, variante, chantier=chantier)
+                    self.assertEqual(
+                        RAISON_SOCIALE_A_CONFIRMER in K.avertissements(
+                            acte, lecture=lecture_de(acte, vente_pure())),
+                        attendu)
+
+
+class RaisonSocialeTests(TestCase):
+
+    def test_raison_sociale_a_confirmer_avertit_avant_emission(self):
+        v = Vente(self, entreprise=True)
+        client = v.client
+        client.nom = client.contact_nom = 'Karim Alaoui'
+        client.raison_sociale_a_confirmer = True
+        client.save()
+
+        def dossier():
+            r = api(v.user).get(DOSSIER.format(v.chantier.pk))
+            self.assertEqual(r.status_code, 200, getattr(r, 'data', r))
+            self.assertTrue(r.data['actes'])
+            return [a['avertissements'] for a in r.data['actes']]
+        for phrases in dossier():
+            self.assertIn(RAISON_SOCIALE_A_CONFIRMER, phrases)
+        client.raison_sociale_a_confirmer = False
+        client.save()
+        for phrases in dossier():
+            self.assertNotIn(RAISON_SOCIALE_A_CONFIRMER, phrases)
