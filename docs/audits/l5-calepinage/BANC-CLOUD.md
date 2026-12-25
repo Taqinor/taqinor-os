@@ -2778,3 +2778,21 @@ Non vérifié : la page de proposition dans un navigateur (sonde au niveau des f
 - Témoins sans module tourné : 124 poses libres 0 faux ; 308/308 pans portrait et 308/308 paysage identiques. Serveur (schéma + planche) 228/228 sans erreur ; **les 104 documents tournés passent, sur la planche, de croix (0 rectangle) à des rectangles**.
 - **Avoué, non exécuté** : `fixation.py` calculera désormais ces pans, modules tournés comptés dans le sens du pan — effet sur les quantités et sur un devis à mesurer.
 - Fichiers ≥ 2 000 lignes inchangés (`proposition.ts` 5 352) ; `modulesGeo.ts` 110 → 130. Verts : build, check, 118, 1 217, 145, 218, 75, 58, 12 + 80 + 89, 4 gardes.
+
+## `lot69/cloud-banc86` @ `7144c9906e` — `cloud-brouillon-telephone` `3f46b9989c` fusionnée ; l'arbre fusionné est mesuré au navigateur (lane du banc) : **aucun bouton perdu ni recouvert ; un défaut de HAUTEUR dans les états combinés, non corrigé, à trancher**
+
+- Fusion : un seul conflit, `58-telephone.css` (deux blocs ajoutés en fin de fichier), les deux gardés sans réécriture ; par (média, sélecteur, corps) : 0 règle absente, 0 retrait revenu, des deux côtés. Feuille 56 : 2 201 lignes ; 58 : 933.
+- **États seuls : 171 captures sur 171 identiques au pixel** à leur branche d'origine (fermeture 80/80, avec aperçu 30/30, brouillon 61/61).
+- **États combinés (ils existent : `BandeauxAtelier.jsx:45` rend le brouillon même en lecture seule ; rien ne replie l'un ni l'autre)** — brouillon + lecture seule / archivé / devis figé du directeur. Pas de chevauchement ni de débordement horizontal ; boutons ≥ 44 px aux 3 téléphones ; après défilement de la bande, les 86 boutons partiellement cachés sont à 27/27 et ouvrent leur cible. **Mais à l'ouverture, des boutons du brouillon et « +1 alerte » sont sous le bord de la bande** (la bande défile, rien ne le signale), et la carte se réduit :
+
+| Carte restante (px), brouillon ordinaire ; reprise écartée | lecture seule | archivé avec droit | archivé sans droit | figé du directeur |
+|---|---|---|---|---|
+| 390 × 844 | 308 ; 246 | 308 ; 246 | 347 ; 278 | 244 ; 201 |
+| 360 × 740 | 204 ; 144 | 184 ; 144 | 236 ; 174 | **98 ; 98** |
+| 360 × 640 | 104 ; 89 | 89 ; 89 | 136 ; 89 | **80 ; 80** |
+
+  Boutons cachés à l'ouverture : jusqu'à 4 (figé du directeur + reprise écartée, à 360). Cause : `50-coque-atelier.css:450` (`max-height: 45dvh` de la bande). À 820 × 1180 : la phrase « reprise écartée » fait 58 × 400 px (déjà sur `3f46b9989c`), 2 boutons cachés dans le seul cas figé + reprise écartée. **Rien commité** : le correctif essayé change aussi l'état seul.
+- vitest coque + bandeaux 808 verts ; `BandeauxCoque` 107/107 ; `Rail.usage` 69/69 ; calepinage 98/98 ; `langageVisuel` **10/10** (ACAL1312 levé) ; `themeAtelier` 125 ; `brouillon` 73 ; **`ToitureDesign.golden` 2 rouges** (connus de l'assemblage). eslint, hex, build, budgets, 4 gardes racine OK. 0 secret, `2c50edeac3` non ancêtre.
+- À 820 : « Réviser (nouvelle version) » et « Passer outre » collés (déjà avant). Non vérifié : appareil réel, CI ; mesures sur banc de page (carte factice).
+
+**État de `cloud-banc86` par rapport à l'assemblage `e364843d26`** : lève les 2 tests Django, OpenAPI, les bandeaux de fermeture au téléphone, la collision du brouillon, ACAL1312, « Dossier archivé » lisible. Restent, hérités de l'assemblage : ACAL31 (2 rouges), `ToitureDesign.golden` (2 rouges), `check_seuils_electriques`, 3 goldens `ci_fiches_completes`, et les défauts de `preuves-04`.
