@@ -676,7 +676,7 @@ export default function ReceptionChantier() {
           ) : null}
           {refusDe('reserves')}
           <div className="ch-reception__pied">
-            <span role="status">{versRemise ? 'Aucune autre réserve : la suite, ce sont les documents remis, puis la signature.' : "Rien d'autre à noter ? Passez aux documents remis."}</span>
+            <span role="status">{versRemise ? 'Aucune autre réserve : la suite, ce sont les documents remis, puis la signature.' : <>Rien d&apos;autre à noter ? Passez aux documents remis<span className="ch-reception__a-droite">, à droite</span>.</>}</span>
             <button type="button" className="ch-reception__bouton" onClick={versDocuments}>Aucune autre réserve</button>
           </div>
                     </>

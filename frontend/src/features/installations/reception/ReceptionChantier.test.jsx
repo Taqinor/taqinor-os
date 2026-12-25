@@ -1302,6 +1302,17 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect((await lignesDesEssais({ continuite_terre_ohm: '0.105', isolement_mohm: '100.00' })).lu.join(' | ')).toMatch(/0,105 Ω.* 100 MΩ/)
   })
 
+  it('« Passez aux documents remis, à droite. » : « à droite » ne se dit que si les documents y sont', async () => {
+    preparer()
+    monter()
+    const cote = await screen.findByText(', à droite')
+    expect(cote.closest('[role="status"]').textContent).toBe("Rien d'autre à noter ? Passez aux documents remis, à droite.")
+    // Une seule colonne (téléphone, tablette debout) : les documents sont dessous.
+    const uneColonne = feuille.slice(feuille.indexOf('@media (max-width: 960px)'), feuille.indexOf('/* ACHT1442'))
+    expect(uneColonne).toMatch(/\.chantiers-v2\.ch-reception \{ grid-template-columns: minmax\(0, 1fr\)/)
+    expect(regle(uneColonne, '.chantiers-v2 .ch-reception__a-droite')).toMatch(/display: none/)
+  })
+
   it('ACHT1405 temps B · date de pose et équipe dans l\'en-tête, photo et note dictée de la réserve, tracé de la signature', async () => {
     const recu = reponseContrat('installations', 'chantier_reception')
     const [servie] = recu.data.reserves

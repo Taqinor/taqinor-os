@@ -403,6 +403,8 @@ body:has(.chantiers-v2.ch-reception) .contrats-dialogue.safe-top { padding-top: 
 }
 @media (max-width: 960px) {
   .chantiers-v2.ch-reception { grid-template-columns: minmax(0, 1fr); }
+  /* Les documents passent sous les réserves : la phrase ne dit plus « à droite ». */
+  .chantiers-v2 .ch-reception__a-droite { display: none; }
   .chantiers-v2 .ch-reception__etapes ol,
   .chantiers-v2 .ch-reception__grille { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
