@@ -2138,3 +2138,23 @@ Optionnel : dans Résultats la phrase dit « votre pose » même quand une autre
 - `63f353cd12` : `role_au_compte` sorti de `classe_ligne.py` (D1 cassait `lint-imports`) — **les deux commits intermédiaires sont donc rouges sur ce garde ; ne pas les reprendre isolément.**
 - Tests : 731 (schéma, bordereau, conception, classification, calepinage) + 574 (`test_quote_engine` hors pdf / slow), verts ; aucun golden modifié ; gardes verts ; `electrical_service.py` 1 999 lignes ; aucun conflit avec `integration-86`.
 - À surveiller (demandé à la contre-vérification) : la déduction du rôle par la fiche ne doit pas faire disparaître un vrai onduleur ; `docs/CODEMAP.md` ne cite pas le module neuf.
+
+## `lot69/cloud-banc86` @ `db5489f070` — l'assemblage 86 + les correctifs testés du banc : 4 des 10 points tombent (lane du banc ; relecture adverse Opus lancée, CI complète à suivre — **ne pas reprendre avant**)
+
+= `integration-86` `091e03c848` + `652c9f6776` (fusion de `cloud-banc84`) + `b2b890d9ae` (fusion de la marge du L, jusqu'à `fa8b908389`) + `db5489f070` (un golden).
+
+| Point de 86 | Avant | Ici |
+|---|---|---|
+| 2 goldens `test_conception_lead` | 3 échecs | 0 (les 3 rejoués après régénération ; module entier non relancé) |
+| 3 OpenAPI `--strict` | rc 1 | rc 0 |
+| 10 `Rail.usage` | 6 rouges / 69 | 69/69 |
+| 4 `setbacksPV63` | 2 rouges / 44 | 44/44 |
+| 5 à 9 (`preuves-04`, seuils électriques) | — | non touchés ; `check_seuils_electriques` reste rc 1 |
+| 17 tailles | — | identiques à 86 (`56-coque-responsive.css` 2 169, `electrical_service.py` 2 001) |
+
+- Conflits : un seul, `ecritureConception.js` (version de 86 gardée, la variante de 84 écartée). `ToitureDesign.jsx` identique à 86 (1 562). `VERSION_RENDU` sans conflit.
+- **Golden régénéré, à qualifier** : la note électrique C&I passe de « 6 à 21 » à « 6 à 19 modules par chaîne » — effet d'un commit déjà dans 86 (`f7f9ee12dd`), aucune ligne ni total du golden ne change. **Réserve : il fige les 1 000 V de `tensions_dc.py`, toujours sans source (point 9)** ; si le fondateur change la valeur, le régénérer.
+- Autres tests verts : `Rail*` 214, `ToitureDesign*` 320 + 51, contrat 75, `layoutEditor` 109, `packMixedPV62` 24 ; `npm run check` 0. Gardes verts : écrivains, money, override, ancres, filtre, clés, forme, query_params, déterminisme, placement, duplicats, stages, codemap, rendu, OpenAPI, imports, migrations, lint. `stage-names` : 3 rouges / 198 (seuils, son auto-test, pwsh absent).
+- **Attention** : la fusion de la marge du L s'arrête à `fa8b908389` — sans le correctif du placement libre (`fcf16610c8`) ni celui de la page 3D client (`53e3422502`, en contre-vérification). Demandé à la relecture : dire si ces défauts sont déjà dans 86 seul.
+
+**`lot69/cloud-banc85` devient sans objet** (86 a abandonné les fusions de 85) ; sa CI est écourtée — Django à ce stade : 6 fragments sur 8 finis, 4 échecs à qualifier.
