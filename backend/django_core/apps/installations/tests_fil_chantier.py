@@ -320,6 +320,38 @@ class FilChantierTests(TestCase):
         joindre(self.inst, 'n2-chantier')
         self.assertEqual(self._fil(self.directeur).data['compteurs']['photos'], 4)
 
+    def test_compteur_photos_images_du_chantier_et_de_ses_interventions(self):
+        """Lot 4 — ROUGE sans la correction : une photo prise en intervention et
+        non proposée au client n'était pas comptée. Mutants : le son d'un mémo,
+        un PDF, un autre chantier ou une autre société comptés ⇒ échec."""
+        from django.contrib.contenttypes.models import ContentType
+        from apps.installations.models import Installation, Intervention
+        from apps.records.models import Attachment
+
+        def pose(inst):
+            return Intervention.objects.create(
+                company=self.company, installation=inst, type_intervention='pose',
+                technicien=self.technicien)
+
+        def joindre(objet, cle, mime='image/jpeg', company=None):
+            Attachment.objects.create(
+                company=company or self.company, object_id=objet.pk,
+                content_type=ContentType.objects.get_for_model(objet),
+                file_key=f'k/l4-{cle}', filename=cle, mime=mime,
+                uploaded_by=self.technicien)
+        une, deux = pose(self.inst), pose(self.inst)
+        voisin = Installation.objects.create(
+            company=self.company, reference='CH-L4-VOISIN', client=self.inst.client)
+        joindre(une, 'a.jpg')
+        joindre(deux, 'b.png', 'image/png')
+        joindre(self.inst, 'c.jpg')
+        joindre(une, 'memo.webm', 'audio/webm')
+        joindre(une, 'plan.pdf', 'application/pdf')
+        joindre(pose(voisin), 'd.jpg')
+        joindre(une, 'e.jpg', company=_company())
+        compteurs = self._fil(self.directeur).data['compteurs']
+        self.assertEqual((compteurs['photos'], compteurs['documents']), (3, 0))
+
     def _solde(self, ref, produit, qte, body, user=None):
         return InstallationActivity.objects.create(
             company=self.company, installation=self.inst, user=user or self.directeur,

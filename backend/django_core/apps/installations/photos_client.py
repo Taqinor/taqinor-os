@@ -111,11 +111,19 @@ def photos_du_chantier(installation, peut_relire=False):
 
 
 def nombre_de_photos(installation):
-    """Tour 5, N-2 — combien de photos la galerie de la fiche montre
-    (``photos_du_chantier``) : le compteur « Photos » du fil les ajoute à
-    celles jointes au chantier (les siennes sont jointes aux interventions,
-    donc jamais comptées deux fois)."""
-    return _du_chantier(installation).count()
+    """Les photos des INTERVENTIONS du chantier (annulées comprises : elles
+    existent), que le compteur « Photos » du fil ajoute à celles jointes au
+    chantier. Une photo est une image (``_images``) : le son d'un mémo n'en est
+    pas une. Celles choisies pour le client en font partie, donc jamais
+    comptées deux fois. Une requête."""
+    from django.contrib.contenttypes.models import ContentType
+
+    from apps.records.models import Attachment
+    return Attachment.objects.filter(
+        company_id=installation.company_id, mime__startswith='image/',
+        content_type=ContentType.objects.get_for_model(Intervention),
+        object_id__in=Intervention.objects.filter(
+            installation=installation, company_id=installation.company_id).values('pk')).count()
 
 
 def relire(installation, photo_id, accepter, user):
