@@ -51,6 +51,12 @@ Changer de client = créer un nouveau devis.
 Téléphone
 🛰️ Concevez la toiture en 3D — le devis est d'abord enregistré en brouillon.
 Concevoir en 3D
+Phases du compteur
+span]:line-clamp-1 [&amp;>span]:text-left" id="gen-phases">
+Non renseigné
+Non renseigné
+Monophasé
+Triphasé
 Factures Électriques
 Renseignez vos factures mensuelles (MAD) ou estimez-les via les montants hiver/été. Ces valeurs servent au calcul ROI dans le devis.
 Facture Hiver moy. (MAD/mois)
@@ -245,62 +251,63 @@ gen-num=DEV-202610-035
 #4=Auto
 gen-validite=2026-11-07
 gen-tel=
+#7=inconnu
 gen-hiver=
 gen-ete=
-#9=500
-#10=450
-#11=400
-#12=380
-#13=360
-#14=500
-#15=700
-#16=680
-#17=580
-#18=480
-#19=430
-#20=480
-#21=onee
+#10=500
+#11=450
+#12=400
+#13=380
+#14=360
+#15=500
+#16=700
+#17=680
+#18=580
+#19=480
+#20=430
+#21=480
+#22=onee
 gen-realbill=
-#23=mad
+#24=mad
 gen-kwc-cible=12.87
 gen-nbpanneaux=18
 gen-panelw=715
 Nom du groupe 0=Équipement commun
 Nom du groupe 1=Villa A bis
 Nom du groupe 2=Villa B
-#30=on [ ]
-#31=Smart Meter
-#32=0
+#31=on [ ]
+#32=Smart Meter
+#33=0
 line-qty=1
-#34=1440
-#35=20
+#35=1440
+#36=20
 Ligne optionnelle (add-on hors total)=on [ ]
-#37=Panneau Canadien Solar 715W
-#38=1
+#38=Panneau Canadien Solar 715W
+#39=1
 line-qty=8
-#40=1320
-#41=10
+#41=1320
+#42=10
 Ligne optionnelle (add-on hors total)=on [ ]
-#43=Onduleur réseau 5kW Monophasé
-#44=1
+#44=Onduleur réseau 5kW Monophasé
+#45=1
 line-qty=1
-#46=10800
-#47=20
+#47=10800
+#48=20
 Ligne optionnelle (add-on hors total)=on [ ]
-#49=Panneau Canadien Solar 715W
-#50=2
+#50=Panneau Canadien Solar 715W
+#51=2
 line-qty=10
-#52=1320
-#53=10
+#53=1320
+#54=10
 Ligne optionnelle (add-on hors total)=on [ ]
-#55=Onduleur réseau 5kW Monophasé
-#56=2
+#56=Onduleur réseau 5kW Monophasé
+#57=2
 line-qty=1
-#58=10800
-#59=20
+#59=10800
+#60=20
 Ligne optionnelle (add-on hors total)=on [ ]
-#61=0
-#62=
+#62=0
+#63=
 :id0:=
 gen-cond-retenue=on [ ]
 gen-cond-penaliteTaux=
@@ -311,7 +318,7 @@ gen-cond-cautionPlafond=
 gen-cond-referenceCommande=
 gen-cond-tiersPayeur=
 gen-cond-acompte-financeur=
-#73=
+#74=
 == APPELS ==
 {
   "crmApi.getClients": [

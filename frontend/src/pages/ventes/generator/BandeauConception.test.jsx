@@ -4,7 +4,8 @@
 //
 // Run : npx vitest run src/pages/ventes/generator/BandeauConception.test.jsx
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 
 import { documentContrat, exempleContrat } from '../../../test/fixtures/contractSamples'
@@ -15,8 +16,11 @@ vi.mock('../../../api/ventesApi', () => ({
 
 import ventesApi from '../../../api/ventesApi'
 import BandeauConception from './BandeauConception'
-import { conceptionRangee } from './hooks/useConceptionEcran'
+import { conceptionRangee, corpsApercuConception } from './hooks/useConceptionEcran'
+import { useSaisiesSansLead } from './hooks/useVilleSansLead'
+import ChampVilleSansLead from './ChampVilleSansLead'
 import BandeauxEdition from './BandeauxEdition'
+import CarteLeadClient from './CarteLeadClient'
 
 const CONCEPTION = exempleContrat('ventes', 'conception_lead')
 const MISE_A_JOUR = documentContrat('ventes', 'conception_lead').mettre_a_jour_conception.reponse
@@ -70,6 +74,19 @@ describe('AGEN12 — bandeau « La conception a changé »', () => {
     expect(ventesApi.mettreAJourConception)
       .toHaveBeenLastCalledWith(LISTE.devis, { total_confirme: refus.nouveau_total_ttc })
     expect(onMisAJour).toHaveBeenCalled()
+  })
+
+  it('Lot 69 — brouillon du générateur porté à 12, conception à 15 / 17 : bandeau et « Mettre à jour »', async () => {
+    const [option, autre] = Object.keys(CONCEPTION.valeurs)
+    const servi = CONCEPTION.ecart_devis.find((e) => e.devis_ref === LISTE.reference)
+    const ecarts = [{ ...servi, devis: 12, conception: 15, option }, { ...servi, devis: 12, conception: 17, option: autre }]
+    ventesApi.getConceptionLead.mockResolvedValue({ data: { ...CONCEPTION, ecart_devis: [ECART, ...ecarts] } })
+    rendre({ id: LISTE.devis, reference: LISTE.reference, statut: 'brouillon', lead: CONCEPTION.lead,
+      lignes: panneaux(12) })
+    const bandeau = await screen.findByTestId('bandeau-conception')
+    expect(bandeau.textContent).toContain(
+      'La conception de ce lead a changé : panneaux 12 → 15 sans batterie, 12 → 17 avec batterie.')
+    expect(screen.getByTestId('bandeau-conception-mettre-a-jour').textContent).toBe('Mettre à jour')
   })
 
   it('brouillon intact (non listé) : aucun bandeau', async () => {
@@ -232,5 +249,91 @@ describe('R28-2 — écart d’inclinaison d’une version révisée', () => {
   it('phrase vide : rien', () => {
     rendreV2('')
     expect(screen.queryByTestId('devis-ecart-inclinaison-revision')).toBeNull()
+  })
+})
+
+const refusVille = {
+  champ: 'ville', villes: ['Casablanca', 'Rabat'],
+  message: 'Ville inconnue du moteur : choisissez la ville dans le champ « Ville » du devis.',
+}
+
+describe('R11-20 — la ville d’un devis sans lead', () => {
+  it('le refus de ville fait apparaître le champ « Ville », qu’il nomme ; la saisie reste affichée ensuite', async () => {
+    const onChange = vi.fn()
+    const { rerender } = render(<ChampVilleSansLead refus={refusVille} value="" onChange={onChange} />)
+    expect(screen.getByText(refusVille.message)).toBeInTheDocument()
+    await userEvent.click(screen.getByLabelText('Ville'))
+    await userEvent.click(await screen.findByRole('option', { name: 'Rabat' }))
+    expect(onChange).toHaveBeenCalledWith('Rabat')
+    rerender(<ChampVilleSansLead refus={null} value="Rabat" onChange={onChange} />)
+    expect(screen.getByLabelText('Ville')).toHaveTextContent('Rabat')
+    expect(screen.queryByText(refusVille.message)).toBeNull()
+  })
+
+  it('sans refus de ville, aucun champ', () => {
+    render(<ChampVilleSansLead refus={{ champ: 'facture_hiver' }} value="" onChange={() => {}} />)
+    expect(screen.queryByLabelText('Ville')).toBeNull()
+  })
+
+  it('l’aperçu sans lead part avec le client choisi et la ville saisie ; avec un lead, ni l’un ni l’autre', () => {
+    const base = { modeInstallation: 'residentiel', fHiver: '1234.5', clientId: '12', ville: 'Rabat' }
+    expect(corpsApercuConception(base)).toMatchObject({
+      client: 12, entrees: { facture_hiver: '1234.5', ville: 'Rabat', type_installation: 'residentiel' },
+    })
+    const avecLead = corpsApercuConception({ ...base, leadId: '7' })
+    expect(avecLead.client).toBeUndefined()
+    expect(avecLead.entrees.ville).toBeUndefined()
+    expect(corpsApercuConception({ modeInstallation: 'residentiel', clientId: '12', ville: 'Rabat' })).toBeNull()
+  })
+
+  it('la ville et les phases saisies ne suivent pas un autre client ; un devis rouvert les rend', () => {
+    const enregistrees = { client: '1', ville: 'Agadir', phase: 'monophase' }
+    const { result, rerender } = renderHook((id) => useSaisiesSansLead(id, enregistrees), { initialProps: '1' })
+    expect([result.current.ville, result.current.phase]).toEqual(['Agadir', 'monophase'])
+    act(() => result.current.setVille('Rabat'))
+    act(() => result.current.setPhase(''))
+    expect([result.current.ville, result.current.phase]).toEqual(['Rabat', ''])
+    rerender('2')
+    expect([result.current.ville, result.current.phase]).toEqual(['', ''])
+  })
+
+  it('devis rouvert : la ville enregistrée s’affiche sans refus ; « Phases du compteur » en résidentiel', () => {
+    const { rerender } = render(<ChampVilleSansLead refus={null} value="Agadir" onChange={() => {}} />)
+    expect(screen.getByText('Agadir')).toBeTruthy()
+    expect(screen.queryByText('Phases du compteur')).toBeNull()
+    rerender(<ChampVilleSansLead refus={null} value="" onChange={() => {}} phase="" onPhase={() => {}} />)
+    expect(screen.getByText('Phases du compteur')).toBeTruthy()
+  })
+})
+
+const rendreCarteClient = (props) => render(
+  <CarteLeadClient
+    clients={[]} saving={false} errors={{}} editDevis={{ client_nom: 'Client Essai' }}
+    leadId="" clientId="5" leadsListe={[]} selectedLead={null} selectedClient={null}
+    champVille={{ refus: null, value: 'Agadir', onChange: () => {}, phase: 'triphase', onPhase: () => {} }}
+    {...props}
+  />,
+)
+
+describe('R11-20 — devis SANS lead rouvert', () => {
+  it('« Ville » et « Phases du compteur » restent à l\'écran avec un editId', () => {
+    rendreCarteClient({ editId: 77 })
+    expect(screen.getByText('Ville')).toBeTruthy()
+    expect(screen.getByText('Phases du compteur')).toBeTruthy()
+  })
+
+  it('devis avec lead : aucun des deux champs', () => {
+    rendreCarteClient({ editId: 77, leadId: '12' })
+    expect(screen.queryByText('Ville')).toBeNull()
+    expect(screen.queryByText('Phases du compteur')).toBeNull()
+  })
+
+  it('une valeur vidée à la main est signalée, pas une valeur jamais saisie', () => {
+    const { result } = renderHook(() => useSaisiesSansLead('5', { client: '5', ville: 'Agadir', phase: 'triphase' }))
+    expect([result.current.villeVidee, result.current.phaseVidee]).toEqual([false, false])
+    act(() => result.current.setVille(''))
+    act(() => result.current.setPhase(''))
+    expect([result.current.ville, result.current.villeVidee]).toEqual(['', true])
+    expect([result.current.phase, result.current.phaseVidee]).toEqual(['', true])
   })
 })

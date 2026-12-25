@@ -196,6 +196,7 @@ import { useLignesEcran } from './generator/hooks/useLignesEcran'
 import { useCompositionEcran } from './generator/hooks/useCompositionEcran'
 import { useLeadClientEcran } from './generator/hooks/useLeadClientEcran'
 import { useApercuEtude } from './generator/hooks/useApercuEtude'
+import { useClientDuDevis } from './generator/hooks/useVilleSansLead'
 import { useBrouillonEcran } from './generator/hooks/useBrouillonEcran'
 // SPL43 — aides de module déplacées (fabrique de lignes, défauts d'écran).
 import {
@@ -456,11 +457,8 @@ export default function DevisGenerator({
   // Pré-sélection d'un client passé en query (?client=<id>) depuis « Nouveau
   // devis » de la liste clients — plein écran et sans lead (un lead résout le
   // client côté serveur). Calculé à l'init : aucun setState dans un effet.
-  const [clientId, setClientId] = useState(
-    () => (!embedded && searchParams.get('client') && !searchParams.get('lead'))
-      ? String(searchParams.get('client'))
-      : '',
-  )
+  // R11-20 — avec lui, la ville et les phases saisies quand le devis n'a pas de lead.
+  const { clientId, setClientId, sansLead } = useClientDuDevis(embedded, searchParams, editDevis?.saisiesSansLead)
   // QG3 — création rapide de client sans quitter le devis (chemin sans lead).
   const [clientQuickCreateOpen, setClientQuickCreateOpen] = useState(false)
   const [dateValidite, setDateValidite] = useState('')
@@ -993,12 +991,12 @@ export default function DevisGenerator({
     verdictBatterieServeur, batterieInvendableServeur,
     apercuEcoAvec, apercuPaybackSans, apercuPaybackAvec,
     apercuPaybackSansJamais, apercuPaybackAvecJamais,
-    signerEcoOuRoi, chartData, apercuPaybackSansAbsent, apercuPaybackAvecAbsent, apercuAvecAbsent,
+    signerEcoOuRoi, chartData, apercuPaybackSansAbsent, apercuPaybackAvecAbsent, apercuAvecAbsent, champVille,
   } = useApercuEtude({
     lines, kwpLignes, kwpAvec, realBillMode, realBillKwh,
     realBillMad, distributeur, baremeSociete, provenanceMois, leadDuDevis, leads,
     leadId, modeInstallation, clientsConnus, clientId, confirm, editId, editDevis, fHiver, fEte,
-    sizing, dispatchSizing, produits, monthly, realBillSaisi, distributeurChoisi, consoStockee, totals, showSans, showAvec, dirty,
+    sizing, dispatchSizing, produits, monthly, realBillSaisi, distributeurChoisi, consoStockee, totals, showSans, showAvec, dirty, sansLead,
   })
 
   // ── Mode d'installation (Résidentiel / Industriel-Commercial / Agricole) ──
@@ -1506,7 +1504,7 @@ export default function DevisGenerator({
     structureProduitId, recalcDimTick, setPompageAutoFilled, setOnduleursIncomplets,
     setAutoFillLoading, setCompositionErreur, profilCi, horsReseau, kwp, selectedLead,
     etudeHoraireDonnees, etudeHoraireChargement, marcheCi, ctxProfilCi, apercuCi, resolveKwcAvec,
-    recomposerLignes, avecQuantitesFigees, apercuPompage, tvaStandard: quoteLogic.tvaStandard, sizing, lines, editId, roi, leadAttendu: editId || arriveeResolue ? null : (embedded ? leadIdProp : searchParams.get('lead')),
+    recomposerLignes, avecQuantitesFigees, apercuPompage, tvaStandard: quoteLogic.tvaStandard, sizing, lines, editId, roi, phaseSansLead: sansLead.phase, leadAttendu: editId || arriveeResolue ? null : (embedded ? leadIdProp : searchParams.get('lead')),
   })
 
   const selectedClient = clientsConnus.find(c => String(c.id) === String(clientId))
@@ -1618,7 +1616,7 @@ export default function DevisGenerator({
     setConflitVerrou, armerJeton, setRechargeEdit,
     recommendedChoice, overridesReg, produits,
     setOverridesReg, setOverridesErreur,
-    messageErreurOverrides, leadId, setLeadId, clientId,
+    messageErreurOverrides, leadId, setLeadId, clientId, sansLead,
     setClientId, dateValidite, note, echeancierSaisie,
     echeancierAEnvoyer, conditions, conditionsServies,
     monthly, distributeur, realBillMode, realBillSaisi,
@@ -1923,7 +1921,7 @@ export default function DevisGenerator({
           leadsListe={leadsListe} selectedLead={selectedLead}
           resolvedClientLabel={resolvedClientLabel} applyLead={applyLead} applyClient={applyClient}
           selectedClient={selectedClient} onSearchClient={onSearchClient}
-          ouvrirConception3D={ouvrirConception3D} fHiver={fHiver}
+          ouvrirConception3D={ouvrirConception3D} fHiver={fHiver} champVille={champVille}
         />
 
         {/* ── Le panneau du marché choisi (QJR101) ──────────────────────

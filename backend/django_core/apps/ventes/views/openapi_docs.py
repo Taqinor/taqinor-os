@@ -510,6 +510,8 @@ CompositionRequest = {
             'taux_tva': {'type': 'number', 'minimum': 0, 'maximum': 100},
             'mppt_paires': {'type': 'integer', 'minimum': 1, 'maximum': 1000},
             'hors_reseau': {'type': 'boolean'},
+            # R11-20 — sans lead, les phases saisies à l'écran.
+            'phase': {'type': 'string', 'enum': ['monophase', 'triphase']},
             'lead': {'type': 'integer', 'nullable': True, 'minimum': 1,
                      'maximum': 2147483647},
             # Le devis modifié à l'écran : son calepinage lié donne la longueur de câble.

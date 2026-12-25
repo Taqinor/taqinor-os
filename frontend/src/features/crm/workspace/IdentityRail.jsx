@@ -25,6 +25,7 @@ import StageControl from './StageControl'
 import { STATUT_DEVIS_LABELS as STATUT_DEVIS } from '../../ventes/devisStatuts'
 import { CANAL_LABELS, latestDevisTotal, formatMAD } from '../stages'
 import { getField } from './draftCore'
+import { releveEauRequis } from './missingFields'
 import BadgeParcage from './BadgeParcage'
 import RecontactFroid from './RecontactFroid'
 import CinClientLie from './CinClientLie'
@@ -316,9 +317,10 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
   const catalogueBloque = catalogueCiBloque(server.devis_auto)
   // T4-U3-017 — l'avertissement SERVI (kWh contredit par les factures, ACVI97) : pas « prêt », la raison nommée.
   const kwhContredit = server.avertissements?.kwh_factures || null
-  const devisReady = !!(server.devis_auto && server.devis_auto.pret) && !catalogueBloque && !kwhContredit
+  const releveEau = releveEauRequis(server.devis_auto) // R11-30 — le moteur refuserait : pas « prêt »
+  const devisReady = !!(server.devis_auto && server.devis_auto.pret) && !catalogueBloque && !kwhContredit && !releveEau
   const devisNotReadyMsg = kwhContredit || (catalogueBloque && raisonCatalogueCi(server.devis_auto))
-    || (server.devis_auto && server.devis_auto.message)
+    || (server.devis_auto && server.devis_auto.message) || releveEau?.message
     || 'Renseignez la facture du lead pour activer le devis automatique.'
 
   // PV22 — conception 3D DÉJÀ faite pour ce lead : `{kwc, image_url}` servis par

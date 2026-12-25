@@ -44,8 +44,9 @@ from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 from core.champs_stricts import ChaineStricte
 from core.pompage.conception import comparaison_direct_reservoir, controle_pompes_par_variateur, heures_pic
-from core.pompage.hydraulique import hmt_mensuelle
-from core.pompage.selection import alertes_pose_pompe, selection_pompe, selection_variateur, tension_produit
+from core.pompage.hydraulique import debit_a_hmt, hmt_mensuelle
+from core.pompage.selection import (
+    TENSION_MONO_V, alertes_pose_pompe, selection_pompe, selection_variateur, tension_produit, type_produit)
 from core.pompage.volumes import bilan_reservoir_journalier, couverture_besoin_eau
 
 from ..permissions import PeutVoirCalepinage
@@ -86,6 +87,67 @@ def _produit_pompage(produit):
         'prix_vente': produit.prix_vente,
         'type_pompe': getattr(produit, 'type_pompe', ''),  # le type déclaré prime sur le nom (tour 3, 20/12)
     }
+
+
+#: D-ACAL-322 — la réponse à « quelle pompe garder ? » : celle que vend le devis, ou celle du calcul.
+POMPES_GARDEES = ('devis', 'calcul')
+SANS_POMPE_AU_DEVIS = 'aucun devis de pompage de ce lead ne porte de pompe : le calcul a choisi la sienne'
+#: D-ACAL-106 — la pompe d'un devis n'est jamais nommée à qui ne lit pas les devis.
+POMPE_DU_DEVIS_SANS_DROIT = 'garder la pompe du devis demande le droit de lire les devis : le calcul a choisi la sienne'
+
+
+def _choisir_la_pompe(calepinage, corps, hmt_m, debit_souhaite, avertissements, user=None):
+    """``(choix, type_pompe, alim)`` — ``selection_pompe`` sur le catalogue de la société, ou sur la SEULE pompe du
+    devis quand l'utilisateur la garde (``pompe_gardee: 'devis'``). Elle passe les mêmes contrôles ; si elle ne
+    convient pas, ``choix['phrase']`` dit pourquoi et aucune autre pompe ne prend sa place. Le devis n'est que lu."""
+    from apps.stock.selectors import produits_par_type_equipement
+
+    from ..services import devis as _devis
+    from ..services.ecart_devis import pompe_du_devis
+
+    lit_les_devis = _devis.lit_les_devis  # lu à l'appel : la garde reste remplaçable en test
+    vivier = [_produit_pompage(p) for p in produits_par_type_equipement(
+        calepinage.company, 'pompe', avec_prix=False)]
+    type_pompe, alim = corps.get('type_pompe'), corps.get('alim')
+    gardee, garder = None, corps.get('pompe_gardee') == 'devis'
+    if garder and not lit_les_devis(user):  # D-ACAL-106 — jamais nommée à qui ne lit pas les devis
+        garder = False
+        avertissements.append(POMPE_DU_DEVIS_SANS_DROIT)
+    if garder:
+        vendue = pompe_du_devis(calepinage) or {}
+        gardee = next((p for p in vivier if p['id'] == vendue.get('produit')), None)
+        if gardee is None:
+            avertissements.append(SANS_POMPE_AU_DEVIS)
+    if gardee is not None:
+        # Le panneau n'envoie ni type ni alimentation : ceux de la pompe gardée, jamais les valeurs par défaut.
+        if not type_pompe:
+            surface = type_produit(gardee) == 'surface'
+            type_pompe = 'surface' if surface else _TYPE_POMPE_DEFAUT
+            gardee = dict(gardee, type_pompe='surface' if surface else 'immergee')
+        if not alim and tension_produit(gardee) == TENSION_MONO_V:
+            alim = 'mono'
+        vivier = [gardee]
+    type_pompe, alim = str(type_pompe or _TYPE_POMPE_DEFAUT), str(alim or _ALIM_DEFAUT)
+    choix = selection_pompe(vivier, hmt=hmt_m, debit_souhaite_m3h=debit_souhaite,
+                            type_pompe=type_pompe, alim=alim)
+    if gardee is not None and choix['pompe'] is None and not choix['sans_prix'] and hmt_m and debit_souhaite:
+        choix['phrase'] = _pourquoi_pas_la_pompe_du_devis(gardee, hmt_m, debit_souhaite)
+    return choix, type_pompe, alim
+
+
+def _pourquoi_pas_la_pompe_du_devis(pompe, hmt_m, debit_souhaite):
+    """Pourquoi la pompe gardée ne peut pas être dimensionnée, en mots."""
+    debit = debit_a_hmt(pompe['courbe_pompe'], hmt_m) if pompe.get('courbe_pompe') else None
+    if not pompe.get('courbe_pompe'):
+        cause = 'n’a pas de courbe constructeur : son débit à cette HMT est inconnu'
+    elif not _nombre(pompe.get('pompe_kw')):
+        cause = 'n’a pas de puissance (kW) renseignée'
+    elif debit is None or debit < debit_souhaite:
+        cause = 'ne délivre pas le débit demandé à cette HMT (%s m³/h demandés à %s m%s)' % (
+            _fr(debit_souhaite, 1), _fr(hmt_m, 1), ', elle en donne %s' % _fr(debit, 1) if debit else '')
+    else:
+        cause = 'n’est pas du type ou de l’alimentation électrique demandés'
+    return 'la pompe du devis « %s » %s ; aucun volume n’est publié' % (pompe.get('nom') or '', cause)
 
 
 def _site(calepinage, request):
@@ -295,6 +357,8 @@ def _cause_sans_production(volumes, kwc, choix, erreurs):
         return volumes.get('motif_mensuel')
     if erreurs:
         return 'la saisie est incomplète : ' + dim.phrase_des_erreurs(erreurs)  # relecture L66B : dit une fois
+    if choix.get('phrase'):  # D-ACAL-322 — la pompe du devis, gardée, ne convient pas
+        return choix['phrase']
     if choix.get('sans_prix'):
         return ('des pompes conviennent mais n’ont pas de prix renseigné : '
                 + ', '.join(str(n) for n in choix['sans_prix'] if n))
@@ -383,6 +447,7 @@ def _champs_corps():
             'nom': ChaineStricte(required=False, allow_blank=True),
             'kw': FlottantFini(required=False, allow_null=True)})(), required=False, allow_null=True),
         'mode_pompes': ChaineStricte(required=False),
+        'pompe_gardee': serializers.ChoiceField(choices=POMPES_GARDEES, required=False),  # D-ACAL-322
         'appoint': ChaineStricte(required=False, allow_blank=True)}  # ACAL820 — APPOINTS, vide = aucun
 
 
@@ -407,8 +472,6 @@ def pompage(self, request, pk=None):
         data=request.data).is_valid(raise_exception=True)
     corps = request.data if isinstance(request.data, dict) else {}
 
-    type_pompe = str(corps.get('type_pompe') or _TYPE_POMPE_DEFAUT)
-    alim = str(corps.get('alim') or _ALIM_DEFAUT)
     heures = _nombre(corps.get('heures_pompage'))
     if heures is None or heures <= 0:
         heures = _HEURES_DEFAUT
@@ -474,11 +537,8 @@ def pompage(self, request, pk=None):
             'aucune pompe ne peut être choisie sur sa courbe.')
 
     # ── 2. La pompe, puis le variateur assorti ─────────────────────────────
-    choix = selection_pompe(
-        [_produit_pompage(p) for p in produits_par_type_equipement(
-            calepinage.company, 'pompe', avec_prix=False)],
-        hmt=hmt['hmt_m'], debit_souhaite_m3h=debit_souhaite,
-        type_pompe=type_pompe, alim=alim)
+    choix, type_pompe, alim = _choisir_la_pompe(
+        calepinage, corps, hmt['hmt_m'], debit_souhaite, avertissements, request.user)
 
     pompe_servie = None
     variateur_servi = None
@@ -528,7 +588,7 @@ def pompage(self, request, pk=None):
     elif not erreurs:
         # ACAL1267 — des pompes à courbe sans prix DÉLIVRENT : seules les pompes CHIFFRÉES manquent.
         avertissements.append(
-            'aucune pompe à courbe %sne délivre le débit demandé à cette HMT — '
+            choix.get('phrase') or 'aucune pompe à courbe %sne délivre le débit demandé à cette HMT — '
             'aucun m³/jour n’est publié (une pompe sans courbe ne produit '
             'jamais de volume chiffré)' % ('chiffrée ' if choix['sans_prix'] else ''))
         if choix['sans_prix']:

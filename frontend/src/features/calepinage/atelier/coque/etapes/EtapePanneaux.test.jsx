@@ -1377,7 +1377,7 @@ describe('étape Panneaux — sur la carte', () => {
     const fond = bloc.querySelector('.cal-pan-degrade').style.background
     expect(fond).toContain('rgb(31, 59, 115) 0%')
     expect(fond).toContain('rgb(245, 158, 11) 100%')
-    expect(bloc).toHaveTextContent('OmbragéPlein soleil')
+    expect(bloc).toHaveTextContent('accès solaire 98 %plein soleil 100 %')
   })
 
   it('ACAL1501 — puce : la production servie avant simulation se dit « estimation, hors ombres proches », celle d’une simulation complète « simulation »', async () => {
