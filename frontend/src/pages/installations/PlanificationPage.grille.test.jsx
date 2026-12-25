@@ -203,13 +203,40 @@ describe('PlanificationPage — Planning de la semaine : grille', () => {
     expect(style(document.querySelector('.pl-grille')).gridAutoRows).toBe('auto')
     for (const sel of ['.pl-case', '.pl-equipe']) expect(style(document.querySelector(sel)).minHeight).not.toBe('112px')
     expect(style(document.querySelector('.pl-conflit__action')).height).toBe('52px')
-    for (const sel of ['.pl-barre__titre', '.pl-barre__sous', '.pl-barre__geste', '.pl-vues__choix']) {
+    for (const sel of ['.pl-barre__titre', '.pl-barre__sous', '.pl-vues__choix']) {
       expect(style(document.querySelector(sel)).whiteSpace, sel).toBe('nowrap')
     }
     await userEvent.click(within(screen.getByRole('group', { name: 'Affichage' })).getByRole('button', { name: 'Carte' }))
     const plan = (await screen.findByTestId('carte-doublure'))
     expect(style(plan).display).toBe('flex')
     expect(style(plan).flexDirection).toBe('column')
+  })
+
+  it('saisir une indisponibilité se range dans « Autres vues » : au clavier, le menu se ferme, la fenêtre s’ouvre, puis rend le focus au menu', async () => {
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    expect(within(document.querySelector('.pl-barre')).queryByRole('button', { name: /indisponibilité/ })).toBeNull()
+    const menu = screen.getByText('Autres vues').closest('details')
+    await userEvent.click(menu.querySelector('summary'))
+    const geste = await within(menu).findByRole('button', { name: 'Équipe indisponible : saisir une indisponibilité' })
+    // Hors de la liste des vues : ce n'en est pas une.
+    expect(within(menu).getByRole('list', { name: 'Vues de la planification' })).not.toContainElement(geste)
+    geste.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    expect(menu.open).toBe(false)
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(menu.querySelector('summary')).toHaveFocus()
+  })
+
+  it('sans le droit de l’écrire, le menu ne propose pas de saisir une indisponibilité', async () => {
+    servir({ ...lot3(), peut_saisir_indisponibilite: false })
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    const menu = screen.getByText('Autres vues').closest('details')
+    await userEvent.click(menu.querySelector('summary'))
+    expect(within(menu).queryByRole('button', { name: /indisponibilité/ })).toBeNull()
   })
 
   it('tour 2 (1) · le nombre d’équipes ne compte ni les personnes seules ni « Sans équipe »', async () => {

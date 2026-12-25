@@ -52,20 +52,20 @@ describe('PlanificationPage — Planning de la semaine : à placer', () => {
     expect(prete.firstElementChild).toHaveClass('pl-placer__poignee')
   })
 
-  it('RF-2 · le titre dit le nombre de prêts à poser SERVI, jamais la longueur de la liste « À placer »', async () => {
-    const titre = async (nb) => {
+  it('le titre compte les prêts à poser de la liste, tous sans date, jamais toute la liste ni les poses déjà datées', async () => {
+    const titre = async (pretes) => {
       cleanup()
-      servir({ ...lot3(), nb_prets_a_poser: nb })
+      const d = lot3()
+      d.a_placer = d.a_placer.map((p, i) => ({ ...p, prete: i < pretes }))
+      servir({ ...d, nb_prets_a_poser: 7 })
       renderPage('responsable', droits)
       await screen.findByText('Semaine du 21 décembre')
       return document.querySelector('.pl-placer .pl-cote__titre').textContent
     }
     expect(lot3().a_placer).toHaveLength(2)
-    expect(await titre(1)).toBe('À placer 1 prêt à poser, daté ou non')
-    expect(await titre(7)).toBe('À placer 7 prêts à poser, datés ou non')
-    expect(await titre(0)).toBe('À placer Aucun prêt à poser, daté ou non')
-    // Clé absente : aucun nombre, rien n'est recompté ici.
-    expect((await titre(undefined)).trim()).toBe('À placer')
+    expect(await titre(1)).toBe('À placer 1 prêt à poser, sans date')
+    expect(await titre(2)).toBe('À placer 2 prêts à poser, sans date')
+    expect(await titre(0)).toBe('À placer Aucun prêt à poser')
   })
 
   it('tour 2 (6) · « À placer » dit le nombre de panneaux dès qu’il est servi', async () => {

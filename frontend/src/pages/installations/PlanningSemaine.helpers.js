@@ -262,6 +262,12 @@ export const direSansMessage = (err) => {
   return texte ? `Aucun message au client : ${minuscule(texte)}` : undefined
 }
 
+// « À placer » ne liste que des chantiers sans date de pose : le compte est celui des prêts de CETTE liste.
+export const direPrets = (liste) => {
+  const nb = liste.filter((p) => p.prete).length
+  return nb ? `${nb} ${pluriel(nb, 'prêt')} à poser, sans date` : 'Aucun prêt à poser'
+}
+
 // Semaine peu chargée : la place ne manque pas, les cartes prennent toute leur hauteur.
 export const auLarge = (lignes, aPlacer, conflits) => (lignes.length <= 3 && (aPlacer ?? []).length <= 2 && (conflits ?? []).length <= 1 ? 'oui' : undefined)
 export const cleLigne = (eq) => `e${eq.equipe_id ?? ''}t${eq.technicien_id ?? ''}`

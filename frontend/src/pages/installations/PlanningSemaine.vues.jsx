@@ -5,6 +5,8 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import installationsApi from '../../api/installationsApi'
 import RechercheAilleurs from './PlanningRecherche'
+import { createPortal } from 'react-dom'
+import { CalendarOff, ChevronDown } from 'lucide-react'
 import { Spinner } from '../../ui'
 import {
   abrege, quantieme, moisFr, majuscule, decaler, dateLongue, kwc, pluriel, correspond, lundisDuMois, ATTENTE, attenteClient, remedesDe, rangerBande, nomsDuCadre, place, conflitsDe, sansMotifs, cleLigne, alerteConflit, causesDe, raisonRemede, nomJalon,
@@ -63,6 +65,54 @@ export function PiedAPlacer({ glisser, retirable, nb }) {
       )}
     </>
   )
+}
+
+// Un seul accès discret dans l'en-tête : les autres vues, puis la saisie d'une indisponibilité, qui
+// s'y range (`placeDuGeste`) quand la semaine est ouverte et que le compte peut l'écrire.
+export function AutresVues({ vue, choisir, vues, placeDuGeste }) {
+  const [ouvert, setOuvert] = useState(false)
+  const courante = vues.find((t) => t.value === vue)
+  return (
+    <details className="pl-autres" open={ouvert} onToggle={(e) => setOuvert(e.currentTarget.open)}>
+      <summary className="pl-autres__bouton">
+        {vue === 'planning' ? 'Autres vues' : `Vue : ${courante?.label}`}
+        <ChevronDown className="size-4" aria-hidden="true" />
+      </summary>
+      <div className="pl-autres__menu">
+        <ul aria-label="Vues de la planification">
+          {vues.map((tab) => {
+            const Icon = tab.icon
+            return (
+              <li key={tab.value}>
+                <button type="button" className="pl-autres__choix" aria-current={tab.value === vue ? 'true' : undefined}
+                  onClick={() => { choisir(tab.value); setOuvert(false) }}>
+                  <Icon className="size-4" aria-hidden="true" />
+                  {tab.label}
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+        <div className="pl-autres__geste" ref={placeDuGeste} />
+      </div>
+    </details>
+  )
+}
+
+// Le menu se referme avant la fenêtre ; le clavier revient sur son bouton quand elle se ferme.
+export function GesteIndisponibilite({ place: ou, ouvert, onSaisir }) {
+  const retour = useRef(null)
+  useEffect(() => { if (!ouvert) { retour.current?.focus(); retour.current = null } }, [ouvert])
+  const saisir = (e) => {
+    const menu = e.currentTarget.closest('details')
+    menu.open = false
+    retour.current = menu.querySelector('summary')
+    onSaisir()
+  }
+  return ou && createPortal(
+    <button type="button" className="pl-autres__choix" aria-label="Équipe indisponible : saisir une indisponibilité" onClick={saisir}>
+      <CalendarOff className="size-4" aria-hidden="true" />Saisir une indisponibilité
+    </button>, ou)
 }
 
 export const Agenda = () => (
