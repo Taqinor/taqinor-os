@@ -13,7 +13,7 @@ from authentication.permissions import IsResponsableOrAdmin
 from ..droits_intervention import (
     MESSAGE_RESERVE_AU_BUREAU, droits_intervention, refus_de_role,
 )
-from ..permissions import peut_modifier_la_fiche
+from ..permissions import la_route_accepte, peut_modifier_la_fiche
 from core.texte_libre import EcritureSansMentionMixin
 from . import _openapi as oa
 
@@ -293,21 +293,52 @@ MESSAGE_SERIE_RESERVEE = (
     "pouvez pas le supprimer. Demandez au bureau de le supprimer.")
 
 
+def refus_de_suppression_photo(piece, memos, user):
+    """P411-01 — LA règle unique (refus de ``supprimer-photo`` ET drapeau servi
+    ``peut_supprimer`` de la galerie) : la phrase du refus quand un texte
+    attaché à ``piece`` est réservé pour ``user``, sinon ``None``. ``memos`` :
+    les mémos vocaux de l'intervention."""
+    from core import texte_libre
+    if any(texte_libre.reserve(memo, 'transcript', user)
+           for memo in memos if memo.audio_id == piece.pk):
+        return MESSAGE_MEMO_RESERVE
+    if texte_libre.reserve(getattr(piece, 'annotation', None), 'caption', user):
+        return MESSAGE_PHOTO_RESERVEE
+    return None
+
+
+def photos_supprimables(vue, interv, pieces):
+    """P411-01 — les ``pk`` des ``pieces`` que la route ``supprimer-photo``
+    acceptera de CE compte : ses gardes, puis ``refus_de_suppression_photo``.
+    Deux requêtes au plus, quel que soit le nombre de photos ; aucune pour le
+    bureau, à qui aucun texte n'est réservé."""
+    from django.db.models import prefetch_related_objects
+
+    from core import texte_libre
+    user = vue.request.user
+    if not la_route_accepte(vue, 'supprimer_photo', user):
+        return set()
+    if not texte_libre.masque(user):
+        return {piece.pk for piece in pieces}
+    prefetch_related_objects(pieces, 'annotation')
+    memos = list(interv.voice_memos.all())
+    return {piece.pk for piece in pieces
+            if refus_de_suppression_photo(piece, memos, user) is None}
+
+
 def photo_a_supprimer(interv, request):
     """La pièce de l'intervention désignée par le corps (``None`` : inconnue).
     Même règle que ``memo_a_supprimer``, sur les textes attachés à la pièce :
     le son d'un mémo réservé ne s'efface pas par ce chemin, ni une photo dont
     la légende est réservée → 403 en clair, rien n'est touché."""
-    from core import texte_libre
     from ..field_services import intervention_photos
     piece = intervention_photos(interv).filter(id=oa.id_ou_none(request.data.get('photo'))).first()
     if piece is None:
         return None
-    if any(texte_libre.reserve(memo, 'transcript', request.user)
-           for memo in interv.voice_memos.filter(audio_id=piece.pk)):
-        raise PermissionDenied(refus_de_role(MESSAGE_MEMO_RESERVE))
-    if texte_libre.reserve(getattr(piece, 'annotation', None), 'caption', request.user):
-        raise PermissionDenied(refus_de_role(MESSAGE_PHOTO_RESERVEE))
+    refus = refus_de_suppression_photo(
+        piece, interv.voice_memos.filter(audio_id=piece.pk), request.user)
+    if refus is not None:
+        raise PermissionDenied(refus_de_role(refus))
     return piece
 
 

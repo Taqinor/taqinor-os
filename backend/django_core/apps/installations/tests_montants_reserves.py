@@ -390,6 +390,39 @@ class AutresLecteursTests(_Socle, TestCase):
         sans_legende = self._piece('sol.jpg', 'image/jpeg').pk
         self.assertEqual(self._supprimer(self.tech, 'supprimer-photo', photo=sans_legende), 204)
 
+    def test_p411_01_la_corbeille_servie_est_celle_que_la_route_accepte(self):
+        """``peut_supprimer`` faux ⇔ ``supprimer-photo`` répond 403 ; vrai ⇔ 204."""
+        from apps.installations.models import PhotoAnnotation
+        lecteur = User.objects.create_user(   # ventes, lit les chantiers, n'y écrit rien
+            username='ventes-p411', password='x', company=self.company,
+            role=Role.objects.create(
+                company=self.company, nom='Admin Ventes', perimetre=PERIMETRE_VENTES,
+                permissions=[*ADMIN_VENTES_PERMISSIONS, 'installation_voir']))
+        Intervention.objects.filter(pk=self.iv.pk).update(created_by=lecteur)   # à sa portée
+        url = f'{BASE}/interventions/{self.iv.id}'
+        cas = (('du bureau, à montant', TEXTE, self.resp), ('la sienne', TEXTE, self.tech),
+               ('sans montant', 'Tuile fendue.', self.resp), ('sans légende', None, None))
+        for nom, user, attendu in (
+                ('Directeur', self.directeur, [True] * 4), ('Responsable', self.resp, [True] * 4),
+                ('Technicien', self.tech, [False, True, True, True]),
+                ('Ventes', lecteur, [False] * 4)):
+            pieces = []
+            for _, legende, auteur in cas:
+                pieces.append(self._piece('toit.jpg', 'image/jpeg'))
+                if legende:
+                    PhotoAnnotation.objects.create(company=self.company, attachment=pieces[-1],
+                                                   caption=legende, created_by=auteur)
+            r = _api(user).get(f'{url}/photos/')
+            self.assertEqual(r.status_code, 200, r.data)
+            servis = {p['id']: p['peut_supprimer'] for p in r.data['sans_creneau']}
+            self.assertEqual([servis[p.pk] for p in pieces], attendu, nom)
+            for (libelle, _, _), piece in zip(cas, pieces):
+                with self.subTest(compte=nom, photo=libelle), mock.patch(
+                        'apps.records.storage.delete_attachment'):
+                    code = _api(user).post(f'{url}/supprimer-photo/', {'photo': piece.pk},
+                                           format='json').status_code
+                    self.assertEqual(code, 204 if servis[piece.pk] else 403)
+
     def test_supprimer_un_releve_de_serie_a_designation_reservee(self):
         from apps.installations.models import ComponentSerial
 
