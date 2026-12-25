@@ -1,0 +1,206 @@
+$ ACCEPTATION_SHA=235d6c3b2a1ed1597250960e0e41851cd682398e E2E_BASE_URL=http://localhost:4173 npx playwright test --project=acceptation e2e/acceptation/acal23.spec.js --trace on --reporter=list --output=/tmp/claude-0/s/596478613946/scratchpad/rejeu80/res-acal23
+début 2026-12-25T03:18:55Z
+
+Running 9 tests using 1 worker
+
+  ✓  1 [setup] › e2e/auth.setup.js:9:1 › authenticate (3.0s)
+[P81 700 servi] {"total":{"kwc":5.68,"portee":"annee_moyenne","mention":"borne haute — 1 perte non renseignée","p50_kwh":10517.9,"p75_kwh":null,"p90_kwh":null,"p95_kwh":null,"complete":false,"p75_kwh_motif":"Pertes non renseignées (échauffement des modules) : la valeur serait une borne haute fausse — non publiée.","p90_kwh_motif":"Pertes non renseignées (échauffement des modules) : la valeur serait une borne haute fausse — non publiée.","p95_kwh_motif":"Pertes non renseignées (échauffement des modules) : la valeur serait une borne haute fausse — non publiée.","annees_fenetre":1,"mention_pertes":"partiel — 1 perte non renseignée, non comptée dans ce total","socle_manquant":["Échauffement des modules"],"total_loss_pct":15.7,"performance_ratio":null,"annual_variability":null,"specific_yield_kwh_kwc":1851.7,"performance_ratio_motif":"Pertes non renseignées (échauffement des modules) : la valeur serait une borne haute fausse — non publiée.","annual_variability_annees":null,"annual_variability_source":"absente"},"a_renseigner":{"lignes":[{"cle":"rendement_par_irradiance","cible":{"champ":"rendement_par_irradiance","onglet":"fiches","produit_id":528},"etape":"niveau_irradiance","unite":"","nature":"fiche_panneau","libelle":"Niveau d'irradiance","section":"fiche_module","ou_trouver":"Fiche technique du panneau : champ « rendement_par_irradiance », à lire sur la fiche du fabricant","libelle_champ":"rendement_par_irradiance"},{"cle":"temp_coeff_pmax_pct_c","cible":{"champ":"temp_coeff_pmax_pct_c","onglet":"fiches","produit_id":528},"etape":"thermique","unite":"","nature":"fiche_panneau","libelle":"Échauffement des modules","section":"fiche_module","ou_trouver":"Fiche technique du panneau : champ « temp_coeff_pmax_pct_c », à lire sur la fiche du fabricant","libelle_champ":"temp_coeff_pmax_pct_c"},{"cle":"temp_coeff_pmax_pct_c","cible":{"champ":"temp_coeff_pmax_pct_c","onglet":"fiches","produit_id":528},"etape":"mppt","unite":"","nature":"fiche_panneau","libelle":"Fenêtre MPPT","section":"fiche_module","ou_trouver":"Fiche technique du panneau : champ « temp_coeff_pmax_pct_c », à lire sur la fiche du fabricant","libelle_champ":"temp_coeff_pmax_pct_c"}],"etapes_comptees":10,"etapes_a_compter":21,"non_localisables":[{"champ":"ombrage.shading12x24","etape":"ombrage_proche","motif":"« matrice d'ombrage 12 mois × 24 heures » n'est ni un réglage de la société ni un champ de la fiche du panneau : il se corrige sur le calepinage lui-même.","libelle":"Ombrage proche (matrice 12×24)"},{"champ":"ombrage.solarAccess","etape":"acces_module","motif":"« accès solaire de chaque module (ombrage) » n'est ni un réglage de la société ni un champ de la fiche du panneau : il se corrige sur le calepinage lui-même.","libelle":"Accès solaire, module par module"},{"champ":"ombrage.skyViewFactor","etape":"ombrage_diffus","motif":"« facteur de vue du ciel » n'est ni un réglage de la société ni un champ de la fiche du panneau : il se corrige sur le calepinage lui-même.","libelle":"Ombrage du diffus (vue du ciel)"},{"champ":"zones[].geometry.panelSlopeLenM (côté de table dans la pente)","etape":"inter_rangees","motif":"« côté de table dans la pente (côté de table dans la pente) » n'est ni un réglage de la société ni un champ de la fiche du panneau : il se corrige sur le calepinage lui-même.","libelle":"Auto-ombrage entre rangées"},{"champ":"","etape":"bifacial","motif":"L'étape ne nomme aucun champ manquant.","libelle":"Gain bifacial en face arrière"},{"champ":"ombrage.solarAccess","etape":"mismatch_ombrage","motif":"« accès solaire de chaque module (ombrage) » n'est ni un réglage de la société ni un champ de la fiche du panneau : il se corrige sur le calepinage lui-même.","libelle":"Dispersion d'ombrage (I-V par chaîne)"},{"champ":"","etape":"transformateur","motif":"L'étape ne nomme aucun champ manquant.","libelle":"Transformateur"},{"champ":"auxiliaires_w_constants / auxiliaires_w_par_kw / auxiliaires_w_nuit","etape":"auxiliaires","motif":"« Auxiliaires — terme constant en marche / Auxiliaires — terme proportionnel à la production / Auxiliaires — consommation de nuit » n'est ni un réglage de la société ni un champ de la fiche du panneau : il se corrige sur le calepinage lui-même.","libelle":"Auxiliaires"}]},"pose":{"total_modules":8,"kwc":5.68,"puissance_module_wc":710,"pans":[{"pan":"PAN-SUD","modules":8,"kwc":5.68,"azimut_deg":180,"inclinaison_deg":15,"cle":"z1","module_id":"produit-528"}],"zones":{"aire_retiree_m2":0,"par_nature":{"ENVELOPPE":{"nombre":0,"aire_m2":0,"aire_retiree_m2":0},"INTERDITE":{"nombre":0,"aire_m2":0,"aire_retiree_m2":0},"RESERVEE":{"nombre":0,"aire_m2":0,"aire_retiree_m2":0},"PREFEREE":{"nombre":0,"aire_m2":0,"aire_retiree_m2":0}}}},"etapes":[["toit","fait"],["panneaux","fait"],["electrique","en_cours"],["resultats","fait"],["documents","en_cours"]]}
+[P81 700 c2 nombre de la fiche] {"fiche":11,"ecran":1}
+[P81 700 c4 lignes] ["1 Chaleur des panneaux et Plage de tension de l’onduleur Absent de la fiche du panneau : Coefficient de température de Pmax (%/°C) Renseigner","Lumière faible Absent de la fiche du panneau : Rendement selon l’éclairement Renseigner"]
+[P81 700 c4 rangs] ["1",""]
+[P81 700 c7 tuiles sûres] ["Panneaux 8","Puissance 5,68 kWc","Raccordement à renseigner","Ombres proches à renseigner"]
+[P81 700 après saisie] {"p50":9244.8,"devisAnnonce":"futur devis annoncerait : 10 518 kWh/an — pose réelle recalculée par le moteur du devis (étude technique : −12,1 %)"}
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-25-235d6c3b2.md
+[P81 nettoyage, restes] []
+  ✘  2 [acceptation] › e2e/acceptation/_oracles.js:116:5 › P81.resultat-incomplet — ACAL700 (21.2s)
+[P81 935 sans matériel] {"devisCree":false,"texte":"La pose ne peut pas être simulée : le devis attend son chiffre. Il manque La pose ne peut pas être simulée : le devis attend son chiffre. Il manque : Aucun pan de ce calepinage ne porte à la fois des modules et une puissance crête : il n'y a rien à simuler. Posez des modules, puis désignez le module PV dans l'onglet Matériel électrique (ou liez un devis qui porte une ligne module) avant de lancer la simulation (à l’étape Électrique). Aucun onduleur n'est désigné pour cette pose : choisissez l'onduleur (à l’étape Électrique)."}
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-25-235d6c3b2.md
+[P81 nettoyage, restes] []
+  ✘  3 [acceptation] › e2e/acceptation/_oracles.js:116:5 › P81.a-completer-sans-materiel — ACAL935 (25.3s)
+[P81 935 carte devis] Devis DEV-202612-0004 créé À compléter : 5 points (toutes les étapes) À lire avant d’envoyer ce devis : Pose affleurante : aucun kit de fixation tarifé au catalogue — ligne non ajoutée. Pan « PAN-SUD » : la pente (15°) n'a jamais été confirmée — confirmez-la avant d'envoyer le devis. Pan « PAN-SUD » : la face (180°) n'a jamais été confirmée — confirmez-la avant d'envoyer le devis. Voir le devis Revenir à la conception
+[P81 935 résumé bureau] Verdict du serveur : À compléter : 3 points
+[P81 935 lectures bureau] [{"statut":200,"corps_envoye":"{}","etat":"a_completer","publication":{"publiable":true,"motifs":[{"code":"NORME_NON_APPLICABLE","statut":"omis","libelle":"Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer.","source":"norme électrique choisie pour le pays"},{"code":"puissance_souscrite","statut":"non_verifiable","libelle":"La puissance souscrite (kVA) n'est pas saisie : rien ne peut être comparé à la puissance injectée. Saisissez la puissance souscrite du contrat de raccordement.","source":""},{"code":"regime_phases","statut":"non_verifiable","libelle":"Le nombre de phases du branchement n'est pas saisi : le régime du branchement est inconnu, et il n'est pas supposé. Saisissez 1 ou 3 phases.","source":""},{"code":"tension_nominale","statut":"non_verifiable","libelle":"La tension nominale (V) n'est pas saisie : ni 230 V ni 400 V ne sont supposés. Saisissez la tension nominale du branchement.","source":""},{"code":"desequilibre_phases","statut":"non_verifiable","libelle":"Branchement monophasé : pas de déséquilibre entre phases à vérifier","source":""},{"code":"REGIME_NEUTRE_NON_PRECISE","statut":"omis","libelle":"régime de neutre non précisé : protection différentielle non décidée — saisissez TT, TN ou IT","source":"NF C 15-100 §411 — régime de neutre"},{"code":"TERRE_OMISE","statut":"omis","libelle":"Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer.","source":""},{"code":"TRONCON_NON_CALCULABLE","statut":"omis","libelle":"champ « cheminements de câble » : aucun cheminement n'est tracé sur ce plan : il n'y a pas de tronçon à mesurer. Tracez les liaisons dans l'atelier, ou saisissez leurs longueurs — un calepinage sans tracé n'a pas 0 % de chute, il n'a pas de chute calculable.","source":"tronçons du calepinage"},{"code":"DECLASSEMENT_THERMIQUE","statut":"non_verifiable","libelle":"déclassement thermique non modélisé : la fiche ne publie ni début ni pente de réduction","source":""},{"code":"ARCHITECTURE_ONDULEUR","statut":"non_verifiable","libelle":"réglages non saisis : Nombre d'orientations à partir duquel étudier des micro-onduleurs ; Écart d'accès solaire dans une chaîne à partir duquel étudier des optimiseurs","source":""}],"etat":"a_completer","points":3,"titre":"À compléter : 3 points","phrase":"Aucun motif bloquant ; 3 points restent à compléter : Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer. ; La puissance souscrite (kVA) n'est pas saisie : rien ne peut être comparé à la puissance injectée. Saisissez la puissance souscrite du contrat de raccordement.…"}},{"statut":200,"corps_envoye":"{\"entree_electrique\":{\"affectation_manuelle\":[{\"module\":\"z1#1\",\"chaine\":1,\"mppt\":1,\"onduleur\":1},{\"module\":\"z1#2\",\"chaine\":1,\"mppt\":1,\"onduleur\":1},{\"module\":\"z1#3\",\"chaine\":1,\"mppt\":1,\"onduleur\":1},{\"module\":\"z1#4\",\"chaine\":1,\"mppt\":1,\"onduleur\":1},{\"module\":\"z1#5\",\"chaine\":1,\"mppt\":1,\"onduleur\":1},{\"module\":\"z1#6\",\"chaine\":1,\"mppt\":1,\"onduleur\":1},{\"module\":\"z1#7\",\"chaine\":1,\"mppt\":1,\"onduleur\":1},{\"module\":\"z1#8\",\"chaine\":1,\"mppt\":1,\"onduleur\":1}]}}","etat":"pret","publication":null}]
+[P81 935 résumé telephone] Verdict du serveur : À compléter : 3 points
+[P81 935 lectures telephone] [{"statut":200,"corps_envoye":"{\"entree_electrique\":{\"affectation_manuelle\":[{\"module\":\"z1#1\",\"chaine\":1,\"mppt\":1,\"onduleur\":1},{\"module\":\"z1#2\",\"chaine\":1,\"mppt\":1,\"onduleur\":1},{\"module\":\"z1#3\",\"chaine\":1,\"mppt\":1,\"onduleur\":1},{\"module\":\"z1#4\",\"chaine\":1,\"mppt\":1,\"onduleur\":1},{\"module\":\"z1#5\",\"chaine\":1,\"mppt\":1,\"onduleur\":1},{\"module\":\"z1#6\",\"chaine\":1,\"mppt\":1,\"onduleur\":1},{\"module\":\"z1#7\",\"chaine\":1,\"mppt\":1,\"onduleur\":1},{\"module\":\"z1#8\",\"chaine\":1,\"mppt\":1,\"onduleur\":1}]}}","etat":"pret","publication":null},{"statut":200,"corps_envoye":"{}","etat":"a_completer","publication":{"publiable":true,"motifs":[{"code":"NORME_NON_APPLICABLE","statut":"omis","libelle":"Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer.","source":"norme électrique choisie pour le pays"},{"code":"puissance_souscrite","statut":"non_verifiable","libelle":"La puissance souscrite (kVA) n'est pas saisie : rien ne peut être comparé à la puissance injectée. Saisissez la puissance souscrite du contrat de raccordement.","source":""},{"code":"regime_phases","statut":"non_verifiable","libelle":"Le nombre de phases du branchement n'est pas saisi : le régime du branchement est inconnu, et il n'est pas supposé. Saisissez 1 ou 3 phases.","source":""},{"code":"tension_nominale","statut":"non_verifiable","libelle":"La tension nominale (V) n'est pas saisie : ni 230 V ni 400 V ne sont supposés. Saisissez la tension nominale du branchement.","source":""},{"code":"desequilibre_phases","statut":"non_verifiable","libelle":"Branchement monophasé : pas de déséquilibre entre phases à vérifier","source":""},{"code":"REGIME_NEUTRE_NON_PRECISE","statut":"omis","libelle":"régime de neutre non précisé : protection différentielle non décidée — saisissez TT, TN ou IT","source":"NF C 15-100 §411 — régime de neutre"},{"code":"TERRE_OMISE","statut":"omis","libelle":"Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer.","source":""},{"code":"TRONCON_NON_CALCULABLE","statut":"omis","libelle":"champ « cheminements de câble » : aucun cheminement n'est tracé sur ce plan : il n'y a pas de tronçon à mesurer. Tracez les liaisons dans l'atelier, ou saisissez leurs longueurs — un calepinage sans tracé n'a pas 0 % de chute, il n'a pas de chute calculable.","source":"tronçons du calepinage"},{"code":"DECLASSEMENT_THERMIQUE","statut":"non_verifiable","libelle":"déclassement thermique non modélisé : la fiche ne publie ni début ni pente de réduction","source":""},{"code":"ARCHITECTURE_ONDULEUR","statut":"non_verifiable","libelle":"réglages non saisis : Nombre d'orientations à partir duquel étudier des micro-onduleurs ; Écart d'accès solaire dans une chaîne à partir duquel étudier des optimiseurs","source":""}],"etat":"a_completer","points":3,"titre":"À compléter : 3 points","phrase":"Aucun motif bloquant ; 3 points restent à compléter : Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer. ; La puissance souscrite (kVA) n'est pas saisie : rien ne peut être comparé à la puissance injectée. Saisissez la puissance souscrite du contrat de raccordement.…"}}]
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-25-235d6c3b2.md
+[P81 nettoyage, restes] []
+  ✘  4 [acceptation] › e2e/acceptation/_oracles.js:116:5 › P81.a-completer — ACAL935 (1.3m)
+[P81 792 corps] {"batterie":{"strategie":"decalage","produit":33,"fenetres":{"charge":[{"heures":[10,11,12,13],"soc_cible_pct":80}],"decharge":[{"heures":[18,19,20,21],"soc_cible_pct":null}]},"heures_charge":null,"heures_decharge":null}}
+[P81 792 SoC soc80] {"heures":8784,"max":80,"entete":"Provenance,Module Calepinage | Base de rayonnement,PVGIS-SARAH3 | Fenêtre d'années,2020 | Version du moteur,3.1.0 | Pertes passées à PVGIS (%),12,600 | Détail des pertes,non publiés : aucun poste de pertes n'est servi avec cette simulation | Empreinte du calepinage,b846a46d3b84bdb74ce813b2eb40b3656d36d8e47f9e1337d320f560fa3a61de | Empreinte d'entrée de la simulation,e4f145ddc8e9ba93a3525fb9e540eabf3172c8e362b6c18e0bb1517670f3b455 | Colonnes retenues,annee, mois, jour, heure, batterie_soc_pct |  | annee,mois,jour,heure,batterie_soc_pct"}
+[P81 792 SoC sans-cible] {"heures":8784,"max":100,"entete":"Provenance,Module Calepinage | Base de rayonnement,PVGIS-SARAH3 | Fenêtre d'années,2020 | Version du moteur,3.1.0 | Pertes passées à PVGIS (%),12,600 | Détail des pertes,non publiés : aucun poste de pertes n'est servi avec cette simulation | Empreinte du calepinage,b846a46d3b84bdb74ce813b2eb40b3656d36d8e47f9e1337d320f560fa3a61de | Empreinte d'entrée de la simulation,72d9c8af038410a6671135ca3514fe8a7ed817cc4be4dcb65b1ead96127409a7 | Colonnes retenues,annee, mois, jour, heure, batterie_soc_pct |  | annee,mois,jour,heure,batterie_soc_pct"}
+[P81 792 mesures] {"bureau":{"petits":[],"cibles":[]},"tel":{"petits":[],"cibles":[]}}
+[P81 792 pointe, part seule] {"corps":{"batterie":{"produit":33,"fenetres":null,"strategie":"peak_shaving","heures_charge":null,"heures_decharge":null,"part_effacable_pct":60}},"statut":200}
+[P81 792 pointe, les deux] {"corps":{"batterie":{"produit":33,"fenetres":null,"strategie":"peak_shaving","heures_charge":null,"heures_decharge":null,"part_effacable_pct":60,"plafond_effacable_kw":3.5}},"statut":200}
+[P81 792 persisté] {"produit":33,"fenetres":null,"strategie":"peak_shaving","heures_charge":null,"heures_decharge":null,"part_effacable_pct":60,"plafond_effacable_kw":3.5}
+  ✓  5 [acceptation] › e2e/acceptation/_oracles.js:116:5 › P81.fenetres-batterie — ACAL792 (1.7m)
+[P81 813 options] ["Toute l’année","janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"]
+[P81 813 requête par défaut] {"url":"/api/django/calepinage/calepinages/1194/balayage/","corps":"{\"pan\":1,\"axes\":[{\"nom\":\"inclinaison_deg\",\"min\":15,\"max\":35,\"pas\":20},{\"nom\":\"azimut_deg\",\"min\":150,\"max\":210,\"pas\":30}]}"}
+[P81 813 requête juillet] {"url":"/api/django/calepinage/calepinages/1194/balayage/","corps":"{\"pan\":1,\"axes\":[{\"nom\":\"inclinaison_deg\",\"min\":15,\"max\":35,\"pas\":20},{\"nom\":\"azimut_deg\",\"min\":150,\"max\":210,\"pas\":30}],\"critere\":{\"nom\":\"mois\",\"mois\":7}}"}
+[P81 813 phrase] 15° orienté sud-est (150°) pour juillet, 20° orienté sud (180°) pour l’année : + 17 kWh en juillet
+[P81 813 panneau] Balayage d’un pan à orientation libre (champ au sol, ombrière, toit plat à châssis). Rien n’est enregistré avant « Enregistrer le calepinage ». L’optimisation demande une année type ou une série horaire : si la météo de la société est réglée sur plusieurs années, passez la fenêtre météo à un an (Réglages simulation) avant de lancer. Champ n° Champ au sol (champ n° 1) Optimiser pour le mois de Toute l’année janvier février mars avril mai juin juillet août septembre octobre novembre décembre Inclinaison (°) min max pas Azimut (°, 180 = Sud) min max pas Lancer Inclinaison (°) Azimut (°, 180 = Sud) P50 (kWh) kWh/kWc 20 180 16 540 970,6 Pose actuelle 15 150 16 460 966,0 15 180 16 496 968,1 15 210 16 344 959,1 35 150 16 242 953,2 35 180 16 496 968,1 35 210 16 054 942,1 Optimum : Inclinaison (°) 20 · Azimut (°, 180 = Sud) 180 — 970,6 kWh/kWc (pose actuelle) 15° orienté sud-est (150°) pour juill
+[P81 813 message] Inclinaison 15° et azimut 150° posés sur « Champ au sol » : enregistrez le calepinage pour les conserver.
+[P81 813 barre après application] {"offert":true,"barre":"Modifications non enregistrées Enregistrer le calepinage","base":[20,180]}
+[P81 813 enregistrement] {"ecritures":["POST /1194/layout/ 200","DELETE /1194/brouillon/ 200","POST /1194/roof-image/ 201"],"barre":"Enregistré à 03:23","base":[15,150],"attendu":[15,150]}
+  ✓  6 [acceptation] › e2e/acceptation/_oracles.js:116:5 › P81.optimiser-mois — ACAL813 (32.6s)
+[P81 815 servi] {"direct":null,"avec_reservoir":null,"motif":"fenêtre de demande non saisie ; aucun réservoir déclaré"}
+[P81 815 servi] {"direct":{"debit_conception_m3h":12,"mois_critique":1,"jours_manque":365,"besoin_couvert_pct":2.4,"motif_bilan":null},"avec_reservoir":{"debit_conception_m3h":3.7,"mois_critique":2,"jours_manque":365,"besoin_couvert_pct":2.4,"motif_bilan":null},"motif":null}
+[P81 815 cartes] {"direct":"POMPAGE DIRECT Débit de conception : 12,0 m³/h · Mois critique : Jan · Jours où l'eau manque : 365","reservoir":"AVEC LE RÉSERVOIR Débit de conception : 3,7 m³/h · Mois critique : Fév · Jours où l'eau manque : 365","tout":"POMPAGE DIRECT Débit de conception : 12,0 m³/h · Mois critique : Jan · Jours où l'eau manque : 365 AVEC LE RÉSERVOIR Débit de conception : 3,7 m³/h · Mois critique : Fév · Jours où l'eau manque : 365"}
+[P81 815 servi] {"direct":{"debit_conception_m3h":12,"mois_critique":1,"jours_manque":365,"besoin_couvert_pct":2.4,"motif_bilan":null},"avec_reservoir":{"debit_conception_m3h":3.7,"mois_critique":2,"jours_manque":365,"besoin_couvert_pct":2.4,"motif_bilan":null},"motif":null}
+  ✓  7 [acceptation] › e2e/acceptation/_oracles.js:116:5 › P81.pompage-reservoir — ACAL815 (18.1s)
+[P81 1314 tuiles] {"panneaux":"8 panneaux","kwh":"9 245 Simulation à jour kWh la première année","couverture":"64 % de votre consommation, sans la batterie du devis"}
+[P81 1314 servi] {"pose":{"total_modules":8,"kwc":5.68,"puissance_module_wc":710,"pans":[{"pan":"PAN-SUD","modules":8,"kwc":5.68,"azimut_deg":180,"inclinaison_deg":15,"cle":"z1","module_id":"produit-31"}],"zones":{"aire_retiree_m2":0,"par_nature":{"ENVELOPPE":{"nombre":0,"aire_m2":0,"aire_retiree_m2":0},"INTERDITE":{"nombre":0,"aire_m2":0,"aire_retiree_m2":0},"RESERVEE":{"nombre":0,"aire_m2":0,"aire_retiree_m2":0},"PREFEREE":{"nombre":0,"aire_m2":0,"aire_retiree_m2":0}}}},"total":{"kwc":5.68,"portee":"annee_moyenne","mention":"","p50_kwh":9244.8,"p75_kwh":null,"p90_kwh":null,"p95_kwh":null,"complete":true,"p75_kwh_motif":"σ n'a pas pu être établi : la fenêtre météo ne porte qu'une seule année, et aucune incertitude n'a été saisie pour cette société. P75, P90, P95 restent « non calculés » — aucune valeur de référence n'est appliquée à leur place. Renseignez « Variabilité interannuelle saisie (σ météo) » dans les réglages de simulation, avec sa source.","p90_kwh_motif":"σ n'a pas pu être établi : la fenêtre météo ne porte qu'une seule année, et aucune incertitude n'a été saisie pour cette société. P75, P90, P95 restent « non calculés » — aucune valeur de référence n'est appliquée à leur place. Renseignez « Variabilité interannuelle saisie (σ météo) » dans les réglages de simulation, avec sa source.","p95_kwh_motif":"σ n'a pas pu être établi : la fenêtre météo ne porte qu'une seule année, et aucune incertitude n'a été saisie pour cette société. P75, P90, P95 restent « non calculés » — aucune valeur de référence n'est appliquée à leur place. Renseignez « Variabilité interannuelle saisie (σ météo) » dans les réglages de simulation, avec sa source.","annees_fenetre":1,"mention_pertes":"","socle_manquant":[],"total_loss_pct":25.9,"performance_ratio":0.741,"annual_variability":null,"specific_yield_kwh_kwc":1627.6,"performance_ratio_motif":"","annual_variability_annees":null,"annual_variability_source":"absente"}}
+[P81 1314 note] Production la première année, simulée sur votre toit pour une année moyenne à Casablanca. Les montants figurent dans le devis.
+[P81 1314 soleil] ["21 juin · 12 h","21 décembre · 12 h","21 décembre · 16 h"]
+[P81 1314 liens] {"avant":[],"apres1":[26],"apres2":[26],"premier":"https://taqinor.ma/proposition/…"}
+[P81 1314 sans facture] {"textes":"9 245 Simulation à jour kWh la première année 8 panneaux","consommation_retiree":true}
+  ✓  8 [acceptation] › e2e/acceptation/_oracles.js:116:5 › P81.montrer-client — ACAL1314 (1.2m)
+[P81 1280 toit-vide] [["segmente","Guidé",[63,44],[13]],["segmente","Expert",[68,44],[13]],["cal-bouton-marine","Générer le devis",[140,44],[14]],["segmente","Plan",[57,44],[13]],["segmente","3D",[50,44],[13]],["cal-bouton-or","Poser les panneaux",[340,52],[15]]]
+[P81 1280 tuiles sur le toit vide] 0
+[P81 1280 toit] [["segmente","Guidé",[63,44],[13]],["segmente","Expert",[68,44],[13]],["cal-bouton-marine","Générer le devis",[140,44],[14]],["segmente","Plan",[57,44],[13]],["segmente","3D",[50,44],[13]],["cal-bouton-marine","Confirmer",[166,44],[14]],["cal-bouton-or","Poser les panneaux",[340,52],[15]]]
+[P81 1280 panneaux] [["segmente","Guidé",[63,44],[13]],["segmente","Expert",[68,44],[13]],["cal-bouton-marine","Générer le devis",[140,44],[14]],["segmente","Hiver",[63,44],[13]],["segmente","Été",[52,44],[13]],["segmente","Portrait",[111,50],[13]],["segmente","Paysage",[111,50],[13]],["segmente","Au mieux",[112,50],[13]],["cal-bouton-or","Raccorder les panneaux",[340,52],[15]]]
+[P81 1280 electrique] [["segmente","Guidé",[63,44],[13]],["segmente","Expert",[68,44],[13]],["cal-bouton-marine","Générer le devis",[140,44],[14]],["cal-bouton-or","Voir les résultats",[340,52],[15]]]
+[P81 1280 resultats] [["segmente","Guidé",[63,44],[13]],["segmente","Expert",[68,44],[13]],["cal-bouton-marine","Générer le devis",[140,44],[14]]]
+[P81 1280 documents] [["segmente","Guidé",[63,44],[13]],["segmente","Expert",[68,44],[13]],["cal-bouton-marine","Générer le devis",[140,44],[14]],["cal-bouton-or","Générer le devis",[188,52],[15]]]
+[P81 1280 pièces vues] ["segmente","cal-bouton-marine","cal-bouton-or"]
+[P81 1280 pastille et carte] {"indicateur":0,"section":0}
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-25-235d6c3b2.md
+[P81 nettoyage, restes] []
+  ✓  9 [acceptation] › e2e/acceptation/_oracles.js:116:5 › P81.pieces-coque — ACAL1280 (1.2m)
+
+
+  1) [acceptation] › e2e/acceptation/_oracles.js:116:5 › P81.resultat-incomplet — ACAL700 ──────────
+
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "c5 : « Renseigner » donne le focus à « pf-nom », pas au coefficient γ Pmax (pf-ft-tcpmax)",
+    + ]
+
+       at acceptation/acal23.spec.js:359
+
+      357 |   noter('700 après saisie', { p50: apres.production.total.p50_kwh, devisAnnonce })
+      358 |   await capture(page, 'ACAL700-complet')
+    > 359 |   expect(ecarts).toEqual([])
+          |                  ^
+      360 | })
+      361 |
+      362 | // ════════════════════════════════════════════════════════════════════════════
+        at /home/user/taqinor-os/frontend/e2e/acceptation/acal23.spec.js:359:18
+        at /home/user/taqinor-os/frontend/e2e/acceptation/_oracles.js:121:9
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu80/res-acal23/acceptation-acal23-P81-resultat-incomplet-—-ACAL700-acceptation/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu80/res-acal23/acceptation-acal23-P81-resultat-incomplet-—-ACAL700-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu80/res-acal23/acceptation-acal23-P81-resultat-incomplet-—-ACAL700-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu80/res-acal23/acceptation-acal23-P81-resultat-incomplet-—-ACAL700-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu80/res-acal23/acceptation-acal23-P81-resultat-incomplet-—-ACAL700-acceptation/error-context.md
+
+    attachment #6: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu80/res-acal23/acceptation-acal23-P81-resultat-incomplet-—-ACAL700-acceptation/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu80/res-acal23/acceptation-acal23-P81-resultat-incomplet-—-ACAL700-acceptation/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [acceptation] › e2e/acceptation/_oracles.js:116:5 › P81.a-completer-sans-materiel — ACAL935 ───
+
+    Error: sans matériel, « Générer le devis » rend le cadre du devis
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: true
+    Received: false
+
+       at acceptation/acal23.spec.js:393
+
+      391 |   await capture(page, 'ACAL935-sans-materiel')
+      392 |   expect(plat(await page.locator('body').innerText())).not.toMatch(/indéterminé/i)
+    > 393 |   expect(creee, 'sans matériel, « Générer le devis » rend le cadre du devis').toBe(true)
+          |                                                                               ^
+      394 |   await expect(carte).toContainText(/À compléter : \d+ points?/)
+      395 | })
+      396 |
+        at /home/user/taqinor-os/frontend/e2e/acceptation/acal23.spec.js:393:79
+        at /home/user/taqinor-os/frontend/e2e/acceptation/_oracles.js:121:9
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu80/res-acal23/acceptation-acal23-P81-a-completer-sans-materiel-—-ACAL935-acceptation/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu80/res-acal23/acceptation-acal23-P81-a-completer-sans-materiel-—-ACAL935-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu80/res-acal23/acceptation-acal23-P81-a-completer-sans-materiel-—-ACAL935-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu80/res-acal23/acceptation-acal23-P81-a-completer-sans-materiel-—-ACAL935-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu80/res-acal23/acceptation-acal23-P81-a-completer-sans-materiel-—-ACAL935-acceptation/error-context.md
+
+    attachment #6: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu80/res-acal23/acceptation-acal23-P81-a-completer-sans-materiel-—-ACAL935-acceptation/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu80/res-acal23/acceptation-acal23-P81-a-completer-sans-materiel-—-ACAL935-acceptation/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3) [acceptation] › e2e/acceptation/_oracles.js:116:5 › P81.a-completer — ACAL935 ─────────────────
+
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 4
+
+    - Array []
+    + Array [
+    +   "c2/c4 bureau : résumé « Verdict du serveur : À compléter : 3 points » ≠ cadre « À compléter : 5 points (toutes les étapes) »",
+    +   "c2/c4 telephone : résumé « Verdict du serveur : À compléter : 3 points » ≠ cadre « À compléter : 5 points (toutes les étapes) »",
+    + ]
+
+       at acceptation/acal23.spec.js:451
+
+      449 |   await page.setViewportSize(TELEPHONE)
+      450 |   await resumer('telephone')
+    > 451 |   expect(ecarts).toEqual([])
+          |                  ^
+      452 | })
+      453 |
+      454 | // ════════════════════════════════════════════════════════════════════════════
+        at /home/user/taqinor-os/frontend/e2e/acceptation/acal23.spec.js:451:18
+        at /home/user/taqinor-os/frontend/e2e/acceptation/_oracles.js:121:9
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu80/res-acal23/acceptation-acal23-P81-a-completer-—-ACAL935-acceptation/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu80/res-acal23/acceptation-acal23-P81-a-completer-—-ACAL935-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu80/res-acal23/acceptation-acal23-P81-a-completer-—-ACAL935-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu80/res-acal23/acceptation-acal23-P81-a-completer-—-ACAL935-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu80/res-acal23/acceptation-acal23-P81-a-completer-—-ACAL935-acceptation/error-context.md
+
+    attachment #6: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu80/res-acal23/acceptation-acal23-P81-a-completer-—-ACAL935-acceptation/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu80/res-acal23/acceptation-acal23-P81-a-completer-—-ACAL935-acceptation/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3 failed
+    [acceptation] › e2e/acceptation/_oracles.js:116:5 › P81.resultat-incomplet — ACAL700 ───────────
+    [acceptation] › e2e/acceptation/_oracles.js:116:5 › P81.a-completer-sans-materiel — ACAL935 ────
+    [acceptation] › e2e/acceptation/_oracles.js:116:5 › P81.a-completer — ACAL935 ──────────────────
+  6 passed (7.1m)
+exit 1

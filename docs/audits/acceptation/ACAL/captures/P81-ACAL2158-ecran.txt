@@ -69,13 +69,13 @@ HMT — SAISIE
 retenu : 12,5 m³/h, plafonné par le forage
 
 DÉBIT À CETTE HMT
-cloud8-K pompe immergée c8c my2a4n0k1
+cloud8-K pompe immergée c8c my2e4jk01
 POMPE RETENUE · 1.1 KW
-cloud8-K variateur c8c my2a4n0k1
+cloud8-K variateur c8c my2e4jk01
 VARIATEUR ASSORTI
 1,3 j
 AUTONOMIE DU RÉSERVOIR
-PVGIS, calculée au point du site
+PVGIS, table de la ville du site
 SOURCE D’IRRADIATION
 COURBE DE LA POMPE
 Débit (m³/h)
@@ -84,18 +84,18 @@ VOLUMES MENSUELS
 Mois	m³ (plat)	m³ (PVGIS)
 	Couverture
 
-Jan	2 712,5	3 589,8	193 %
-Fév	2 450	3 334,8	198,5 %
-Mar	2 712,5	4 064,1	218,5 %
-Avr	2 625	3 975	220,8 %
-Mai	2 712,5	4 113,7	221,2 %
-Juin	2 625	4 326	240,3 %
-Juil	2 712,5	4 519,8	243 %
-Août	2 712,5	4 510,5	242,5 %
-Sep	2 625	3 966	220,3 %
-Oct	2 712,5	4 039,3	217,2 %
-Nov	2 625	3 798	211 %
-Déc	2 712,5	3 555,7	191,2 %
+Jan	2 712,5	3 282,9	176,5 %
+Fév	2 450	3 138,8	186,8 %
+Mar	2 712,5	3 974,2	213,7 %
+Avr	2 625	3 933	218,5 %
+Mai	2 712,5	4 082,7	219,5 %
+Juin	2 625	4 263	236,8 %
+Juil	2 712,5	4 442,3	238,8 %
+Août	2 712,5	4 402	236,7 %
+Sep	2 625	3 900	216,7 %
+Oct	2 712,5	3 906	210 %
+Nov	2 625	3 750	208,3 %
+Déc	2 712,5	3 208,5	172,5 %
 
 m³ (plat) : débit retenu à cette HMT × 7 h de pompage par jour, le même chaque jour de l’année. m³ (PVGIS) : production heure par heure sur les heures de soleil du site, mois par mois ; la couverture se lit sur cette colonne.
 
@@ -140,7 +140,7 @@ Non calculé : fenêtre de demande non saisie — à remplir : Heures par jour o
 
 AVEC LE RÉSERVOIR
 
-Débit de conception : 9,2 m³/h · Mois critique : Jan · Jours où l'eau manque : 0
+Débit de conception : 9,2 m³/h · Mois critique : Fév · Jours où l'eau manque : 0
 
 MODULES EN SÉRIE ET VARIATEUR
 

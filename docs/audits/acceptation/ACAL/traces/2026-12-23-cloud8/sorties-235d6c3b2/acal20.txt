@@ -1,0 +1,179 @@
+$ ACCEPTATION_SHA=235d6c3b2a1ed1597250960e0e41851cd682398e E2E_BASE_URL=http://localhost:4173 npx playwright test --project=acceptation e2e/acceptation/acal20.spec.js --trace on --reporter=list --output=/tmp/claude-0/s/596478613946/scratchpad/rejeu80/res-acal20
+début 2026-12-25T02:29:39Z
+
+Running 6 tests using 1 worker
+
+  ✓  1 [setup] › e2e/auth.setup.js:9:1 › authenticate (3.4s)
+[1253] original 1088 · conception {"produits":{"module":31},"noms":{"module":"Panneau Canadian Solar 710W"},"prevus":16,"ecart":[12,16],"non_propose":"onduleur de la conception du lead non proposé : la conception du lead porte 16 panneaux, la pose en compte 12","avert":[]}
+[1253] original entrée null · repris null · p50 14179.1
+[1253] copie 1095 entrée null · repris null
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-25-235d6c3b2.md
+  ✘  2 [acceptation] › e2e/acceptation/_oracles.js:116:5 › P76.copie-onduleur — ACAL1253 (18.7s)
+[1713] norme société : {}
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-25-235d6c3b2.md
+  ✘  3 [acceptation] › e2e/acceptation/_oracles.js:116:5 › P76.schema-sans-norme — ACAL1713 (4.0m)
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-25-235d6c3b2.md
+  ✘  4 [acceptation] › e2e/acceptation/_oracles.js:116:5 › P76.montrer-client — ACAL1314 (3.1m)
+[1311] colonnes ["Remplir","Réglage","Valeur proposée","Source","État"]
+[1311] bouton « Remplir les 6 réglages vides »
+[1311] clés brutes / JSON : null
+[1311] cases [{"nom":"Déjà en place, non remplacé : Reflets du verre","cochee":false,"grisee":true},{"nom":"Déjà en place, non remplacé : Façon de calculer les reflets","cochee":false,"grisee":true},{"nom":"Déjà en place, non remplacé : Qualité des panneaux à la sortie d’usine","cochee":false,"grisee":true},{"nom":"Remplir : Écarts entre panneaux","cochee":true,"grisee":false},{"nom":"Déjà en place, non remplacé : Échauffement selon la pose","cochee":false,"grisee":true},{"nom":"Remplir : Poussière sur les panneaux","cochee":true,"grisee":false},{"nom":"Remplir : Vieillissement de la première année","cochee":true,"grisee":false},{"nom":"Remplir : Arrêts de l’installation","cochee":true,"grisee":false},{"nom":"Remplir : Pertes dans les câbles côté panneaux","cochee":true,"grisee":false},{"nom":"Remplir : Câble entre l’onduleur et le tableau","cochee":true,"grisee":false},{"nom":"Déjà en place, non remplacé : Réflexion du sol","cochee":false,"grisee":true},{"nom":"Déjà en place, non remplacé : Panneaux double face : écart de la face arrière","cochee":false,"grisee":true},{"nom":"Déjà en place, non remplacé : Pas de temps du calcul","cochee":false,"grisee":true},{"nom":"Déjà en place, non remplacé : Écart acceptable entre chaînes","cochee":false,"grisee":true},{"nom":"Déjà en place, non remplacé : Écart bloquant entre chaînes","cochee":false,"grisee":true},{"nom":"Déjà en place, non remplacé : Taille minimale des panneaux face à l’onduleur","cochee":false,"grisee":true},{"nom":"Aucune valeur publiée : à saisir par vous","cochee":false,"grisee":true}]
+[1311] première source « Reflets du verre Le soleil rasant rebondit sur la vitre du panneau 0,05 PVsyst ouvrir Citation complète : Profil de départ — PVsyst, Array incidence loss (IAM) : des mesures sur des modules cristallins réels indiquent un coefficient bo de 0,05 — https://www.pvsyst.com/help/project-design/array-and-system-losses/array-incidence-loss-iam.html — lu le 20/11/2026 Déjà renseigné par vous (0,05) — conservé »
+[1311] réglages remis à l'identique : true
+  ✓  5 [acceptation] › e2e/acceptation/_oracles.js:116:5 › P76.demarrage-rapide — ACAL1311 (4.6s)
+[1280] étapes ["toit","panneaux","electrique","resultats","documents"]
+[1280] toit : [["cal-segmente","Guidé",62,32,[63,44],[13]],["cal-segmente","Expert",67,32,[68,44],[13]],["cal-bouton-marine","Générer le devis",140,40,[140,44],[14]],["cal-segmente","Plan",57,38,[57,44],[13]],["cal-segmente","3D",48,38,[50,44],[13]],["cal-bouton-marine","Confirmer",166,44,[166,44],[14]],["cal-bouton-or","Poser les panneaux",340,52,[340,52],[15]]]
+[1280] toit : 6/7 pièces changent de fond ou d'encre en sombre
+[1280] panneaux : [["cal-segmente","Guidé",62,32,[63,44],[13]],["cal-segmente","Expert",67,32,[68,44],[13]],["cal-bouton-marine","Générer le devis",140,40,[140,44],[14]],["cal-segmente","Hiver",63,38,[63,44],[13]],["cal-segmente","Été",51,38,[52,44],[13]],["cal-segmente","Portrait",111,44,[111,47],[13]],["cal-segmente","Paysage",111,44,[111,47],[13]],["cal-segmente","Au mieux",111,44,[112,47],[13]],["cal-bouton-or","Raccorder les panneaux",340,52,[340,52],[15]]]
+[1280] panneaux : 8/9 pièces changent de fond ou d'encre en sombre
+[1280] electrique : [["cal-segmente","Guidé",62,32,[63,44],[13]],["cal-segmente","Expert",67,32,[68,44],[13]],["cal-bouton-marine","Générer le devis",140,40,[140,44],[14]],["cal-bouton-or","Voir les résultats",340,52,[340,52],[15]]]
+[1280] electrique : 3/4 pièces changent de fond ou d'encre en sombre
+[1280] resultats : [["cal-segmente","Guidé",62,32,[63,44],[13]],["cal-segmente","Expert",67,32,[68,44],[13]],["cal-bouton-marine","Générer le devis",140,40,[140,44],[14]]]
+[1280] resultats : 3/3 pièces changent de fond ou d'encre en sombre
+[1280] documents : [["cal-segmente","Guidé",62,32,[63,44],[13]],["cal-segmente","Expert",67,32,[68,44],[13]],["cal-bouton-marine","Générer le devis",140,40,[140,44],[14]],["cal-bouton-or","Générer le devis",188,52,[188,52],[15]]]
+[1280] documents : 3/4 pièces changent de fond ou d'encre en sombre
+[1280] pièces vues : ["cal-segmente","cal-bouton-marine","cal-bouton-or"]
+[1280] activation clavier : 3D par Entrée, Plan par Espace
+[1280] atteintes au clavier : {"segmente":{"sorte":"segmente","texte":"Plan","contour":"solid 2px rgb(35, 66, 181)","ombre":"rgba(12, 19, 53, 0.16) 0px 1px 3px 0px"},"cal-bouton-marine":{"sorte":"cal-bouton-marine","texte":"Confirmer","contour":"solid 2px rgb(35, 66, 181)","ombre":"none"},"cal-bouton-or":{"sorte":"cal-bouton-or","texte":"Poser les panneaux","contour":"solid 2px rgb(35, 66, 181)","ombre":"rgba(201, 154, 43, 0.38) 0px 8px 20px 0px, rgba(255, 255, 255, 0.45) 0px 1px 0px 0px inset"}}
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-25-235d6c3b2.md
+  ✓  6 [acceptation] › e2e/acceptation/_oracles.js:116:5 › P76.pieces-coque — ACAL1280 (1.7m)
+
+
+  1) [acceptation] › e2e/acceptation/_oracles.js:116:5 › P76.copie-onduleur — ACAL1253 ─────────────
+
+    Error: provenance « repris de l’original »
+
+    expect(received).toEqual(expected) // deep equality
+
+    Expected: {"calepinage": 1088, "onduleur_produit": undefined}
+    Received: null
+
+       at acceptation/acal20.spec.js:208
+
+      206 |   console.log(`[1253] copie ${copieId} entrée ${J(copie.entree)} · repris ${J(copie.repris)}`)
+      207 |   expect(copie.entree?.onduleur_produit, 'onduleur désigné explicitement sur la copie').toBe(conception.produits.onduleur)
+    > 208 |   expect(copie.repris, 'provenance « repris de l’original »').toEqual({ calepinage: cal.id, onduleur_produit: conception.produits.onduleur })
+          |                                                               ^
+      209 |
+      210 |   const refusCopie = await simuler(copieId)
+      211 |   expect(refusCopie, 'simulation de la copie').toBeNull()
+        at /home/user/taqinor-os/frontend/e2e/acceptation/acal20.spec.js:208:63
+        at /home/user/taqinor-os/frontend/e2e/acceptation/_oracles.js:121:9
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu80/res-acal20/acceptation-acal20-P76-copie-onduleur-—-ACAL1253-acceptation/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu80/res-acal20/acceptation-acal20-P76-copie-onduleur-—-ACAL1253-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu80/res-acal20/acceptation-acal20-P76-copie-onduleur-—-ACAL1253-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu80/res-acal20/acceptation-acal20-P76-copie-onduleur-—-ACAL1253-acceptation/error-context.md
+
+    attachment #5: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu80/res-acal20/acceptation-acal20-P76-copie-onduleur-—-ACAL1253-acceptation/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu80/res-acal20/acceptation-acal20-P76-copie-onduleur-—-ACAL1253-acceptation/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [acceptation] › e2e/acceptation/_oracles.js:116:5 › P76.schema-sans-norme — ACAL1713 ──────────
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByTestId('csch-detaille')
+    Expected: visible
+    Timeout: 240000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByTestId('csch-detaille') with timeout 240000ms
+      - waiting for getByTestId('csch-detaille')
+
+
+       at acceptation/acal20.spec.js:244
+
+      242 |   // Le lien « …/schema » mène à l'écran guidé : sa vue « Schéma détaillé » est la planche servie.
+      243 |   await page.goto(`/calepinage/${cal.id}/schema`)
+    > 244 |   await expect(page.getByTestId('csch-detaille')).toBeVisible({ timeout: 240_000 })
+          |                                                   ^
+      245 |   await capture(page, 'ACAL1713-guide-blocs-1440x900')
+      246 |   await page.getByTestId('csch-detaille').click()
+      247 |   await expect(page.getByTestId('csch-detaille')).toHaveAttribute('aria-pressed', 'true')
+        at /home/user/taqinor-os/frontend/e2e/acceptation/acal20.spec.js:244:51
+        at /home/user/taqinor-os/frontend/e2e/acceptation/_oracles.js:121:9
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu80/res-acal20/acceptation-acal20-P76-schema-sans-norme-—-ACAL1713-acceptation/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu80/res-acal20/acceptation-acal20-P76-schema-sans-norme-—-ACAL1713-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu80/res-acal20/acceptation-acal20-P76-schema-sans-norme-—-ACAL1713-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu80/res-acal20/acceptation-acal20-P76-schema-sans-norme-—-ACAL1713-acceptation/error-context.md
+
+    attachment #5: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu80/res-acal20/acceptation-acal20-P76-schema-sans-norme-—-ACAL1713-acceptation/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu80/res-acal20/acceptation-acal20-P76-schema-sans-norme-—-ACAL1713-acceptation/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3) [acceptation] › e2e/acceptation/_oracles.js:116:5 › P76.montrer-client — ACAL1314 ─────────────
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByTestId('client-tuiles')
+    Expected: visible
+    Timeout: 180000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByTestId('client-tuiles') with timeout 180000ms
+      - waiting for getByTestId('client-tuiles')
+
+
+       at acceptation/acal20.spec.js:382
+
+      380 |     await expect(p.getByTestId('cal-vue-client')).toBeVisible({ timeout: 240_000 })
+      381 |     await expect(p.getByTestId('client-soleil')).toBeVisible({ timeout: 240_000 })
+    > 382 |     await expect(p.getByTestId('client-tuiles')).toBeVisible(T)
+          |                                                  ^
+      383 |   }
+      384 |
+      385 |   if (!devisAvant) {
+        at ouvrirClient (/home/user/taqinor-os/frontend/e2e/acceptation/acal20.spec.js:382:50)
+        at /home/user/taqinor-os/frontend/e2e/acceptation/acal20.spec.js:387:5
+        at /home/user/taqinor-os/frontend/e2e/acceptation/_oracles.js:121:9
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu80/res-acal20/acceptation-acal20-P76-montrer-client-—-ACAL1314-acceptation/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu80/res-acal20/acceptation-acal20-P76-montrer-client-—-ACAL1314-acceptation/test-failed-2.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu80/res-acal20/acceptation-acal20-P76-montrer-client-—-ACAL1314-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu80/res-acal20/acceptation-acal20-P76-montrer-client-—-ACAL1314-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu80/res-acal20/acceptation-acal20-P76-montrer-client-—-ACAL1314-acceptation/error-context.md
+
+    attachment #6: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu80/res-acal20/acceptation-acal20-P76-montrer-client-—-ACAL1314-acceptation/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu80/res-acal20/acceptation-acal20-P76-montrer-client-—-ACAL1314-acceptation/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3 failed
+    [acceptation] › e2e/acceptation/_oracles.js:116:5 › P76.copie-onduleur — ACAL1253 ──────────────
+    [acceptation] › e2e/acceptation/_oracles.js:116:5 › P76.schema-sans-norme — ACAL1713 ───────────
+    [acceptation] › e2e/acceptation/_oracles.js:116:5 › P76.montrer-client — ACAL1314 ──────────────
+  3 passed (9.4m)
+exit 1

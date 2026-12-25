@@ -1,6 +1,6 @@
 ===== resultats
 Calepinages
-cloud8-E 2152 MY1DU1J5671 — Casablanca
+cloud8-E 2152 MY2BSSS4203 — Casablanca
 16 panneaux · 11,52 kWc · 1 onduleur 10 kW — enregistré : 8 panneaux · 5,68 kWc
 Montrer au client
 
@@ -12,7 +12,7 @@ Guidé
 Expert
 Resynchroniser le devis
 
-Calepinage cloud8-E 2152 MY1DU1J5671 chargé. Ajustez la conception, puis « Enregistrer le calepinage ».
+Calepinage cloud8-E 2152 MY2BSSS4203 chargé. Ajustez la conception, puis « Enregistrer le calepinage ».
 
 À régler
 
@@ -70,8 +70,6 @@ Juillet
 produits
 372 kWh
 consommés
-Année
-Journée type
 0
 500
 1 000
@@ -229,7 +227,7 @@ Production sur la durée : la fiche du module ne porte pas sa dégradation. Non 
 Préparer les documents
 ===== electrique
 Calepinages
-cloud8-E 2152 MY1DU1J5671 — Casablanca
+cloud8-E 2152 MY2BSSS4203 — Casablanca
 16 panneaux · 11,52 kWc · 1 onduleur 10 kW — enregistré : 8 panneaux · 5,68 kWc
 Montrer au client
 
@@ -241,7 +239,7 @@ Guidé
 Expert
 Resynchroniser le devis
 
-Calepinage cloud8-E 2152 MY1DU1J5671 chargé. Ajustez la conception, puis « Enregistrer le calepinage ».
+Calepinage cloud8-E 2152 MY2BSSS4203 chargé. Ajustez la conception, puis « Enregistrer le calepinage ».
 
 À régler
 
@@ -311,10 +309,10 @@ Batterie Deye BOS-B Pro haute tension — 16 kWh (Deye) · En stock
 Batterie Dyness 10 kWh (Dyness) · En stock
 Batterie Dyness 5 kWh (Dyness) · En stock
 Batterie Dyness PowerBrick SC 16 kWh (Dyness) · En stock
-cloud8-E Batterie A MY1DU2JH993 · En stock
-cloud8-E Batterie B MY1DU2JH993 · En stock
+cloud8-E Batterie A MY2BSSST313 · En stock
+cloud8-E Batterie B MY2BSSST313 · En stock
 
-Aucune batterie désignée ici : le schéma montre la batterie du devis (« 1 × cloud8-E Batterie A MY1DU2JH993 + 1 × cloud8-E Batterie B MY1DU2JH993 », 2 unités).
+Aucune batterie désignée ici : le schéma montre la batterie du devis (« 1 × cloud8-E Batterie A MY2BSSST313 + 1 × cloud8-E Batterie B MY2BSSST313 », 2 unités).
 
 Réglages avancés
 Voir les résultats

@@ -4,9 +4,25 @@ Branche `lot69/cloud8-preuves`. Aucune tâche n'est cochée par cette session. P
 `pile/bouchon_pvgis.py`) : aucun chiffre de production n'est prouvé, seulement des écrans, phrases, états et égalités.
 
 ## FAIT FOI
-sha joué : b8fbad3093 (dernier rejeu complet, verdicts ci-dessous). Rejeu sur `origin/main` 235d6c3b2a (lot 80) EN COURS : trois lanes (K, L, M) rejouent les 24 tâches rouges ou partielles et écrivent leurs parcours à toutes clauses dans `acal21` à `acal23.spec.js` ; aucun verdict sur 235d6c3b2a n'est encore rendu. Le lot 81 sera rejoué dès qu'il sera dans `origin/main`.
-Tâche par tâche sur b8fbad3093 — PROUVÉE : ACAL1253, 1298, 1311, 1713, 2052, 2152, 2153, 2154, 2161, 2162, 2163, 2170, 2171, 2172, 2174, 2175, 2176, 2177 (ACAL385 par la lane I, hors enregistrement). DÉFAUT : ACAL2167, 2158, 2159, 2160, 2166, 2146, 2164, 2035, 2178, 1917, 2088, 1312, 1835, 700, 935. PARTIEL : ACAL2173, 2150, 792, 813, 815, 1314, 1280, 1252. À REJOUER : ACAL1641, 2165.
-Gardes au 86d801ff72 : `ci_guards.py backend-lint-fast` rc=0 ; `stage-names` rc=1 par quatre gardes (placement des tests : phrase à poser sur une tâche cochée ; attentes à durée fixe et leur test : six specs en cours de correction sur `lot69/integration-85`, non retouchées ici ; un test exige `pwsh`, absent du conteneur).
+sha joué : 235d6c3b2a (`origin/main`, lot 80) — rejeu complet du 25/12/2026, 13 specs l'une après l'autre sur une pile propre, 144 étapes, 40 rouges. Tableau étape par étape : `sorties-235d6c3b2/TABLEAU.md` ; sorties brutes à côté ; traces Playwright des étapes couvertes : `playwright-235d6c3b2/` ; enregistrement : `../../2026-12-25-235d6c3b2.md`. Lot 81 : pas encore dans `origin/main`, non joué.
+
+PROUVÉE (toutes étapes vertes à ce rejeu) : ACAL1298, 1311, 2052, 2150, 2152, 2153, 2154, 2161, 2162, 2163, 2170, 2171, 2172, 2174, 2175, 2176, 2177, 792, 813.
+- Nouvelles depuis b8fbad3093 : ACAL2150 (parcours à toutes clauses `acal21`, la ligne d'écart du PDF est affirmée), ACAL792 et ACAL813 (clauses manquantes jouées dans `acal23`).
+
+DÉFAUT (rouge à ce rejeu, défaut du produit lu dans le code) : ACAL2158 (« 1.1 KW », `PompagePanel.jsx` ~776) ; ACAL2159 (20° « supposée » au lieu des 25° saisis, `inclinaison_residentielle.py::plan_du_devis`) ; ACAL2166 (la consigne du tracé bouge encore au téléphone, 6,4 px, `BandeauxCoque.jsx`) ; ACAL2146 (annonce 83 800 MAD et câble 60→120, la V2 créée vaut 82 900 et garde 60, `apercu_resynchro.py::apercu_de_resynchronisation` ; « corrigé en place » dans `agent_actions.py` `PUBLIER_DEVIS.confirm_summary`) ; ACAL2164 (« 1 posés », « 1 panneaux », `affichageErp.ts`, `chiffresVariante.ts`, `constructeur.js::accorderNote`) ; ACAL2088 (toit à 29 % de la carte, `cadrageToit.ts::cadrerALaFermeture`) ; ACAL1312 et ACAL1835 (28 contrôles visibles pour 22 au plus) ; ACAL700 (« Renseigner » donne le focus à « Nom », `ResultatIncomplet.jsx::ficheDuPanneau`, `StockList.jsx` ~1071) ; pans superposés P102-01 (le serveur ne bloque pas ; lot 81 annoncé).
+À ARBITRER (rouge par le libellé de la tâche, comportement voulu dans le code) : ACAL2160 (le refus en mode Expert omet « (mode Expert) », `PanneauOptimiser.jsx` ~295) ; ACAL935 (cadre « 5 points (toutes les étapes) », résumé « 3 points », commit 02b77c0646) ; ACAL2035 (la proposition ne nomme pas l'autre chiffre, la tâche met `/proposal` hors périmètre).
+
+INSTABLE (verte dans un rejeu isolé, rouge au rejeu complet — ne pas cocher) :
+- ACAL2167 : `L73.2167-AUTO` rouge ici et sur b8fbad3093 ; son parcours `P81.ACAL2167-voir-pan-a-la-main` vert chez la lane K et à mon rejeu isolé, rouge au rejeu complet.
+- ACAL2173 : `L73.2173-TEL` rouge (49 lignes sur 50, ordre de la liste), `P75.liste-TEL` et le parcours `acal21` verts.
+- ACAL2178 : étapes L73 et parcours `acal21` verts ; les deux étapes L74 rouges (409 pendant un recalcul).
+- ACAL1917, ACAL1641, ACAL2165 : parcours `acal22` verts ; `C7.1917` et `C7.1641-passage1/2` rouges.
+- ACAL1253, ACAL1713, ACAL1314 : rouges dans `acal20` au rejeu complet (vertes sur b8fbad3093 ; `acal20` a été réécrite depuis pour retirer les attentes à durée fixe) ; ACAL1314 verte dans `acal23`.
+PARTIEL : ACAL815 (la valeur « 2,4 m³/h » de l'exemple dépend de PVGIS, bouchonné) ; ACAL1280 (`Tuile` n'a aucun consommateur ; pastille et carte d'étape non mesurées) ; ACAL1252 (0 ligne concernée sur la démonstration).
+Hors enregistrement : ACAL385 (lane I, spec existante, non rejouée par l'orchestrateur).
+
+Gardes au commit de ce rapport : `eslint` propre sur `e2e/acceptation/` ; `check_test_determinism.py` vert (six specs reprises de `lot69/integration-85`) ; `check_acceptation.py` OK ; `check_test_placement.py` rouge tant qu'aucune tâche cochée ne porte la phrase « Nouveau dossier car : » (essai rc=0 décrit plus bas) ; un test de `stage-names` exige `pwsh`, absent du conteneur.
+Rejouer sans modèle : `pile/rejeu_complet.sh <arbre> <url> <base> <redis> <sha> <sortie>` écrit `TABLEAU.md`. Rapports des lanes : `RAPPORT-lane-K.md`, `-L.md`, `-M.md`.
 
 ### Détail — rejeu sur l'arbre fusionné (`origin/lot69/base-73b` b8fbad3093 + les specs), 24/12/2026
 Tout ce qui suit cette section est l'historique des rejeux précédents (d6783e354, a7553a71e, 9c4be7175) : leurs enregistrements sont retirés, leurs sorties restent dans `sorties-*/` et `etapes-*.json`. Seul `../../2026-12-24-b8fbad309.md` couvre des tâches.
