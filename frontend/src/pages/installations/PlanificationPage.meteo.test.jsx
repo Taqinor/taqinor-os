@@ -144,6 +144,20 @@ describe('PlanificationPage — Planning de la semaine : meteo', () => {
     } finally { vi.useRealTimers() }
   })
 
+  it('pastille météo · la cause et la ville se lisent en entier, sur deux lignes s’il le faut', async () => {
+    const d = lot3()
+    Object.assign(d.meteo.risques[0], { ville: 'Mohammedia', source: 'ville' })
+    servir(d)
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    appliquerFeuille()
+    const pastille = document.querySelector('.pl-meteo__risque')
+    expect(pastille).toHaveTextContent('Pluie · Mohammedia*')
+    expect(style(pastille).whiteSpace).toBe('normal')
+    expect(style(pastille).overflow).not.toBe('hidden')
+    expect(style(pastille.querySelector('span')).textOverflow).not.toBe('ellipsis')
+  })
+
   it('T12-PLA-1 · la bande météo tient sur une ligne de 36 px : case courte, phrase entière lue, ville signalée sous le titre', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-21T10:00:00') })
     try {
@@ -154,8 +168,8 @@ describe('PlanificationPage — Planning de la semaine : meteo', () => {
       appliquerFeuille()
       const jour = (n) => document.querySelector(`.pl-meteo__jour[data-du="2026-12-${n}"]`)
       const titre = () => document.querySelector('.pl-meteo__titre')
-      expect(style(jour(23)).height).toBe('37px') // 36 px et le filet
-      expect(style(titre()).height).toBe('37px')
+      expect(style(jour(23)).minHeight).toBe('37px') // 36 px et le filet
+      expect(style(titre()).minHeight).toBe('37px')
       expect(style(jour(23).querySelector('.pl-meteo__dit')).whiteSpace).toBe('nowrap')
       expect(jour(23).querySelector('[aria-hidden]')).toHaveTextContent(/^Sans risque\*$/)
       expect(titre()).toHaveTextContent('* météo de la ville')

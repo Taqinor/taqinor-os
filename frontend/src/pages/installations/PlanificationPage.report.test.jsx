@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { screen, waitFor, fireEvent } from '@testing-library/react'
 import { api, crm, preparer, carteDe, PROPOSE, renderPage, droits, lot3, servir, bandeDe, KARIM, ouvrirRemede, sansConflit, poseSurAbsence, kasbah } from '../../test/planificationSemaineHarness'
 import { toast } from '../../ui'
+import { direArret } from './PlanningSemaine.helpers'
 import userEvent from '@testing-library/user-event'
 
 /* « Planning » (`/planification`) — fixer, déplacer et remettre une pose ; le choix du technicien. */
@@ -202,6 +203,35 @@ describe('PlanificationPage — Planning de la semaine : report', () => {
     expect(dit).not.toHaveBeenCalled()
     expect(api.planifierPose).toHaveBeenCalledWith(chantier, { date_pose_prevue: '2026-12-26', date_pose_fin_prevue: '2026-12-28' })
     expect(api.updateIntervention.mock.calls).toEqual([[304, { date_prevue: '2026-12-28' }, { suppressErrorToast: true }]])
+  })
+
+  it('un jour refusé au milieu de trois : les jours changés et les jours restés sont nommés, puis redits une fois la fenêtre fermée', async () => {
+    deuxJours()
+    const lus = (await api.getInterventions()).data
+    api.getInterventions.mockResolvedValue({ data: [...lus, { ...lus[0], id: 305, date_prevue: '2026-12-25' }] })
+    api.updateIntervention.mockImplementation((id) => (id === 304
+      ? Promise.reject({ response: { status: 409, data: { detail: 'Karim est en congé ce jour-là' } } }) : Promise.resolve({ data: {} })))
+    renderPage('responsable', droits)
+    await userEvent.click(await screen.findByRole('button', { name: 'Changer la date : Villa Bennani' }))
+    fireEvent.change(await screen.findByLabelText('Premier jour de la pose'), { target: { value: '2026-12-28' } })
+    await userEvent.click(screen.getByRole('button', { name: 'Replanifier la pose' }))
+    const suite = 'mais le jour du mardi 29 décembre n’a pas suivi : Karim est en congé ce jour-là. Jours changés : lundi 28 décembre. Jours restés comme avant : jeudi 24 décembre, vendredi 25 décembre.'
+    expect(await screen.findByRole('alert')).toHaveTextContent(suite)
+    await userEvent.click(screen.getAllByRole('button', { name: 'Fermer' }).find((b) => b.classList.contains('pl-bouton')))
+    await waitFor(() => expect(document.querySelector('.pl-placee')).toHaveTextContent(suite))
+    expect(document.querySelector('.pl-placee')).not.toHaveTextContent('La pose finit le')
+  })
+
+  it('équipe refusée dès le premier jour : les autres jours, jamais envoyés, sont dits restés', () => {
+    const poses = [{ id: 1, date_prevue: '2026-12-23' }, { id: 2, date_prevue: '2026-12-24' }]
+    const base = { poses, jours: ['2026-12-28', '2026-12-29'], raison: 'équipe absente.' }
+    const premier = direArret({ ...base, equipe: 'Équipe Hamza' })
+    expect(premier.texte).toBe('La date du lundi 28 décembre est enregistrée, mais pas l’équipe (Équipe Hamza) : équipe absente. Jours changés : lundi 28 décembre. Jours restés comme avant : jeudi 24 décembre.')
+    // Second essai, à une autre date : le jour resté est lu là où le premier essai l'a laissé.
+    const second = direArret({ poses, jours: ['2026-12-30', '2026-12-31'], refuse: '2026-12-31', raison: 'non.', ici: { 2: '2026-12-29' } })
+    expect(second.texte).toContain('Jours restés comme avant : mardi 29 décembre.')
+    // Tous les jours ont suivi, seule la réception a été refusée : aucun jour n'est dit resté.
+    expect(direArret({ ...base, jalon: { type: 'controle', date: '2026-12-25' } }).texte).not.toContain('Jours restés')
   })
 
   it('F-10 · « Garder » nomme le technicien qui tient déjà la pose ; deux techniciens : aucun nom avancé', async () => {

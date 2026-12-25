@@ -1,8 +1,10 @@
 import { describe, it, expect, afterEach, beforeEach } from 'vitest'
-import { render, screen, cleanup, fireEvent } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, act } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import OnboardingCoachmarks from './OnboardingCoachmarks'
+import { hasSeenCoachmarks, REPLAY_EVENT } from './onboardingHelpers'
+import WelcomeMoment from '../../components/WelcomeMoment'
 
 /* VX247(a)/(b) — le tour de bienvenue (FG16) filtre désormais ses étapes par
    rôle (un compte Technicien ne doit jamais voir « Invitez votre équipe ») et
@@ -71,5 +73,24 @@ describe('VX247 — OnboardingCoachmarks : étapes filtrées par rôle', () => {
       fireEvent.click(nextBtn)
     }
     throw new Error('étape raccourcis jamais atteinte')
+  })
+})
+
+describe('OnboardingCoachmarks : une seule fenêtre avec l’accueil', () => {
+  it('première connexion : le guide attend la fermeture de l’accueil, sans être marqué vu', () => {
+    const store = configureStore({ reducer: { auth: (s = { role: 'admin', user: { username: 'neuf', portee: 'interne' } }) => s } })
+    render(<Provider store={store}><OnboardingCoachmarks /><WelcomeMoment /></Provider>)
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Commencer' })).toBeInTheDocument()
+
+    // Échap et « Revoir le guide » pendant l'accueil : le guide ne se ferme ni ne passe devant.
+    fireEvent.keyDown(window, { key: 'Escape' })
+    act(() => { window.dispatchEvent(new Event(REPLAY_EVENT)) })
+    expect(hasSeenCoachmarks()).toBe(false)
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Commencer' }))
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    expect(screen.getByRole('dialog', { name: "Guide d'accueil" })).toHaveTextContent('Bienvenue sur TAQINOR OS')
   })
 })

@@ -46,7 +46,7 @@ export function BandeMeteo({ bande, jours, onPosition }) {
       const villes = [...new Set(g.risques.map((r) => r.ville).filter(Boolean))]
       return (<>
         <span className="pl-meteo__risque" title={g.risques.map((r) => r.texte).filter(Boolean).join(' ')}>
-          <Nuage /><span>{[causesDe(g.risques).join(' et '), villes.length === 1 ? villes[0] : `${g.risques.length} ${pluriel(g.risques.length, 'site')}`].filter(Boolean).join(' · ')}</span>{parVille(g) && <i aria-hidden="true">*</i>}
+          <Nuage /><span>{[causesDe(g.risques).join(' et '), villes.length === 1 ? villes[0] : `${g.risques.length} ${pluriel(g.risques.length, 'site')}`].filter(Boolean).join('\u00a0· ')}{parVille(g) && <i aria-hidden="true">*</i>}</span>
         </span>
         {parVille(g) && <span className="sr-only">météo de la ville</span>}
       </>)
@@ -189,7 +189,8 @@ export function CartePlanning({ segment, jours, onPlanifier, onRedater, glisser,
   // Maquette : une carte d'un jour dit « Fès · Pose » ; les panneaux et la puissance s'écrivent
   // sur une carte étirée, et restent dans l'infobulle des autres.
   const taille = [c.nb_panneaux > 0 && `${c.nb_panneaux} ${c.nb_panneaux > 1 ? 'panneaux' : 'panneau'}`, kwc(c.puissance_kwc)]
-  const morceaux = [!etiree && c.ville, c.type_libelle, ...(etiree ? [...taille, rangs] : [])].filter(Boolean)
+  // La suite d'une pose déjà commencée ne dit que son rang (« Jour 4 sur 4 ») : le reste est dans l'infobulle.
+  const morceaux = (!etiree && rangs && c.jour_rang > 1 ? [] : [!etiree && c.ville, c.type_libelle, ...(etiree ? [...taille, rangs] : [])]).filter(Boolean)
   // ACHT1404 écart 2 — UNE phrase qui passe à la ligne comme un texte : l'espace
   // AVANT chaque « · » est insécable (et celle de « 6,96 kWc »), donc une ligne ne
   // commence jamais par le point ; le nom du client s'écrit en entier.
@@ -233,13 +234,14 @@ export function CartePlanning({ segment, jours, onPlanifier, onRedater, glisser,
 // Une ligne de la grille. Les cases du jour (cible de dépôt, « Libre », cadre du conflit)
 // tiennent toute la hauteur de la bande ; les cartes sont posées par-dessus, sur leurs rangs.
 export function BandeEquipe({ eq, jours, absences, conflits, proposes, raisons, cartesServies, risques, q, survol, depot, glisser, onPlanifier, onRedater, onValider, onVoir, onRetirer, equipeAuTravail }) {
-  const { segments, etires, piles } = rangerBande(eq, jours, absences, proposes)
+  const { segments, etires, piles } = rangerBande(eq, jours, absences, proposes, conflits)
   const cle = (date) => `${eq.equipe_id}t${eq.technicien_id ?? ''}${date}`
   const alertes = jours.map((j, i) => {
     const ids = segments.filter((g) => g.cartes && g.debut <= i && i <= g.fin).map((g) => g.cartes[i - g.debut].intervention_id)
     return conflits.filter((k) => k.date === j.date && (k.ligne ? k.ligne === cleLigne(eq) : (k.cartes ?? []).some((id) => ids.includes(id)))).map((k) => alerteConflit(k, cartesServies, eq.nom))
   })
   const rangs = Math.max(1, ...piles.map((p) => p.sous))
+  const ailleurs = proposes.filter((x) => !jours.some((j) => j.date === x.date)).sort((a, b) => a.date.localeCompare(b.date))
   // PLA6-F3 — une ligne dont ce compte ne voit rien le dit une fois, pas à chaque jour.
   const muette = eq.lecture_partielle && segments.length === 0
   const vide = (date) => { if (muette) return null
@@ -286,17 +288,16 @@ export function BandeEquipe({ eq, jours, absences, conflits, proposes, raisons, 
       <div className="pl-equipe">
         <span className="pl-equipe__tete">
           <span className="pl-equipe__initiale" aria-hidden="true">{eq.initiale}</span>
-          {/* Créneau proposé hors de la semaine affichée : sa case pointillée est à un geste. À côté
-              de la pastille, il n'agrandit pas la ligne (PLA4-F1). */}
-          {proposes.filter((x) => !jours.some((j) => j.date === x.date)).map((x) => {
-            const quoi = `${x.client} proposé ici le ${abrege(x.date)} ${quantieme(x.date)} ${moisFr(x.date)}`
-            return <button key={`v${x.installation_id}`} type="button" className="pl-renvoi" title={`${quoi} : voir cette semaine`} aria-label={quoi} onClick={() => onVoir(x.date)}><span>Proposé</span><span>{`${abrege(x.date)} ${quantieme(x.date)}`}</span></button>
-          })}
         </span>
         <span className="pl-equipe__qui">
           <span className="pl-equipe__nom">{eq.nom}</span>
           {Number.isInteger(eq.nb_membres) && <span className="pl-equipe__membres">{`${eq.nb_membres} ${pluriel(eq.nb_membres, 'poseur')}`}</span>}
           {raisons.map((t) => <span key={t} className="pl-equipe__membres">{t}</span>)}
+          {/* Créneau proposé hors de la semaine affichée : il se lit sous le nom, et y mène. */}
+          {ailleurs.length > 0 && <span className="pl-equipe__ailleurs">Proposé{ailleurs.map((x) => {
+            const quoi = `${x.client} proposé ici le ${abrege(x.date)} ${quantieme(x.date)} ${moisFr(x.date)}`
+            return <button key={x.installation_id} type="button" className="pl-renvoi" title={`${quoi} : voir cette semaine`} aria-label={quoi} onClick={() => onVoir(x.date)}>{`${abrege(x.date)} ${quantieme(x.date)}`}</button>
+          })}</span>}
         </span>
       </div>
       {jours.map((j, i) => (

@@ -129,8 +129,11 @@ export const moisVoisin = (mois, n) => {
 // cartes du même chantier et du même type qui se suivent dans la ligne forment un segment.
 // Un segment étiré prend le premier rang libre sur ses jours ; ce qui tient dans UN jour
 // s'empile dessous, dans la pile de ce jour : la hauteur d'un jour ne pousse plus les autres.
-export function rangerBande(eq, jours, absences, proposes) {
+// Un jour où cette pose est en double coupe la carte étirée (L4-PLA-1) : sa part de ce jour va dans
+// le cadre rouge avec l'autre chantier, et le cadre montre les deux noms.
+export function rangerBande(eq, jours, absences, proposes, conflits = []) {
   const segments = []
+  const enRouge = (c, j) => conflits.some((k) => k.genre !== 'absence' && k.date === j.date && (k.cartes ?? []).includes(c.intervention_id))
   for (const x of absences) {
     jours.forEach((j, i) => {
       if (!(x.jours ?? []).includes(j.date)) return
@@ -142,7 +145,7 @@ export function rangerBande(eq, jours, absences, proposes) {
   jours.forEach((j, i) => {
     for (const c of (eq.jours ?? []).find((x) => x.date === j.date)?.cartes ?? []) {
       const attente = attenteClient(c)
-      const suite = c.intervention_id == null ? null : segments.find((g) => g.cartes && g.fin === i - 1 && g.attente === attente
+      const suite = c.intervention_id == null || enRouge(c, j) ? null : segments.find((g) => g.cartes && g.fin === i - 1 && !enRouge(g.cartes.at(-1), jours[i - 1]) && g.attente === attente
         && g.cartes[0].intervention_id != null && g.cartes[0].installation_id === c.installation_id && g.cartes[0].type === c.type)
       if (suite) { suite.fin = i; suite.cartes.push(c) } else segments.push({ cartes: [c], attente, debut: i, fin: i })
     }
@@ -230,6 +233,21 @@ export function dejaPris(semaines, jours, { equipe, technicien, terrains }, inst
 export const direPris = (pris) => `${pris.map((x) => `${x.nom} est déjà sur ${x.clients.join(' et ')} le ${dateLongue(x.date)}`).join(' ; ')}. Deux chantiers le même jour font un conflit : choisissez un autre jour ou une autre équipe.`
 export const duAu = (jours) => (jours.length > 1 ? `du ${dateLongue(jours[0])} au ${dateLongue(jours[jours.length - 1])}` : `le ${dateLongue(jours[0])}`)
 
+// Une pose arrêtée en route : la raison servie, les jours qui ont changé, ceux qui sont restés.
+// `ici` garde où chaque jour se trouve : un second essai ne relit pas la grille.
+export function direArret({ poses, jours, refuse, jalon, equipe, raison, ici = {} }) {
+  const faits = jalon ? jours.length : Math.max(1, jours.indexOf(refuse))
+  const places = poses.map((x, i) => (i < faits ? jours[i] : ici[x.id] ?? x.date_prevue))
+  const lire = (l) => l.map((d) => (d ? dateLongue(d) : 'un jour sans date')).join(', ')
+  const cause = jalon ? `La pose est déplacée, mais pas ${nomJalon(jalon)} (${dateLongue(jalon.date)})`
+    : refuse ? `La pose est déplacée en partie : elle commence le ${dateLongue(jours[0])}, mais le jour du ${dateLongue(refuse)} n’a pas suivi`
+      : `La date du ${dateLongue(jours[0])} est enregistrée, mais pas l’équipe${equipe ? ` (${equipe})` : ''}`
+  const reste = places.length > faits ? ` Jours changés : ${lire(places.slice(0, faits))}. Jours restés comme avant : ${lire(places.slice(faits))}.` : ''
+  return { texte: `${cause} : ${raison}${/[.!?…]$/.test(raison) ? '' : '.'}${reste}`, ici: Object.fromEntries(poses.map((x, i) => [x.id, places[i]])) }
+}
+
+// Semaine peu chargée : la place ne manque pas, les cartes prennent toute leur hauteur.
+export const auLarge = (lignes, aPlacer, conflits) => (lignes.length <= 3 && (aPlacer ?? []).length <= 2 && (conflits ?? []).length <= 1 ? 'oui' : undefined)
 export const cleLigne = (eq) => `e${eq.equipe_id ?? ''}t${eq.technicien_id ?? ''}`
 export const ligneVisee = (eq) => (eq.equipe_id != null ? { equipe_id: eq.equipe_id, equipe_nom: eq.nom } : eq.technicien_id != null ? { technicien_id: eq.technicien_id, nom_personne: eq.nom } : {})
 
