@@ -240,6 +240,22 @@ def texte_garde(objet, champ, nouveau, request):
 MESSAGE_MEMO_RESERVE = (
     "Ce mémo contient un montant réservé au bureau : vous ne pouvez ni le "
     "modifier ni le supprimer. Demandez au bureau de le supprimer.")
+# Qui voit les montants (``core.texte_libre.masque``) ET écrit l'intervention :
+# le Responsable et le Directeur.
+MESSAGE_MEMO_RETOUCHE = (
+    "Le bureau a écrit dans votre mémo un montant réservé au bureau : vous ne "
+    "pouvez plus le supprimer. Demandez au Responsable ou au Directeur de le supprimer.")
+
+
+def refus_memo(memo, user):
+    """Le refus de supprimer ``memo`` : l'exception à lever, ou ``None``. La
+    règle est celle de ``core.texte_libre.reserve`` ; qui l'a enregistré et
+    l'entend encore apprend pourquoi il ne peut plus, et qui le peut."""
+    from core import texte_libre
+    if not texte_libre.reserve(memo, 'transcript', user):
+        return None
+    sien = memo.created_by_id is not None and memo.created_by_id == user.pk
+    return PermissionDenied(refus_de_role(MESSAGE_MEMO_RETOUCHE if sien else MESSAGE_MEMO_RESERVE))
 
 
 def memo_a_supprimer(interv, request):
@@ -247,10 +263,10 @@ def memo_a_supprimer(interv, request):
     modifier un texte peut le supprimer, et personne d'autre : un mémo réservé
     pour ce compte (``core.texte_libre.reserve``, la règle de ``modifier-memo``)
     → 403 en clair, rien n'est touché."""
-    from core import texte_libre
     memo = interv.voice_memos.filter(id=oa.id_ou_none(request.data.get('memo'))).first()
-    if memo is not None and texte_libre.reserve(memo, 'transcript', request.user):
-        raise PermissionDenied(refus_de_role(MESSAGE_MEMO_RESERVE))
+    refus = refus_memo(memo, request.user) if memo is not None else None
+    if refus is not None:
+        raise refus
     return memo
 
 
@@ -302,8 +318,10 @@ def refus_photo(piece, memos, user):
     par la route (``photo_a_supprimer``) ET par la réponse
     (``photos_supprimables``)."""
     from core import texte_libre
-    if any(texte_libre.reserve(memo, 'transcript', user) for memo in memos):
-        return PermissionDenied(refus_de_role(MESSAGE_MEMO_RESERVE))
+    for memo in memos:
+        refus = refus_memo(memo, user)
+        if refus is not None:
+            return refus
     if texte_libre.reserve(getattr(piece, 'annotation', None), 'caption', user):
         return PermissionDenied(refus_de_role(MESSAGE_PHOTO_RESERVEE))
     return None

@@ -249,6 +249,36 @@ class AutresLecteursTests(_Socle, TestCase):
         fil = self._lu(self.directeur, f'{BASE}/interventions/{self.iv.id}/historique/')
         self.assertEqual(fil.count('Mémo vocal supprimé'), 3)
 
+    def test_memo_du_technicien_retouche_par_le_bureau_refus_explique(self):
+        """Il l'entend encore, ne peut plus le supprimer : le 403 dit pourquoi
+        et qui le peut, par ``supprimer-memo`` comme par ``supprimer-photo``."""
+        from apps.installations.auteurs_textes import noter_retouche
+        from apps.installations.models import VoiceMemo
+        memo = self._memo_sonore(TEXTE, self.tech)
+        son = memo.audio_id
+        self.assertIs(self._peut_supprimer(self.tech, memo), True)
+        noter_retouche(memo, 'transcript', self.resp)
+        self.assertEqual([r.status_code for r in self._ecoutes(self.tech, memo)], [200, 200])
+        self.assertIs(self._peut_supprimer(self.tech, memo), False)
+        par_la_photo = _api(self.tech).post(
+            f'{BASE}/interventions/{self.iv.id}/supprimer-photo/', {'photo': son}, format='json')
+        for r in (self._supprimer_memo(self.tech, memo), par_la_photo):
+            self.assertEqual(r.status_code, 403, getattr(r, 'data', r))
+            self.assertEqual(r.data['code'], 'droit_manquant')
+            self.assertEqual(r.data['detail'], (
+                'Le bureau a écrit dans votre mémo un montant réservé au bureau : vous ne pouvez '
+                'plus le supprimer. Demandez au Responsable ou au Directeur de le supprimer.'))
+        memo.refresh_from_db()   # intact
+        self.assertEqual((memo.transcript, memo.audio_id), (TEXTE, son))
+        # Ceux que le message désigne le suppriment bien.
+        autre = self._memo(TEXTE, self.tech)
+        noter_retouche(autre, 'transcript', self.resp)
+        for user, sien in ((self.resp, memo), (self.directeur, autre)):
+            with mock.patch('apps.records.storage.delete_attachment'):
+                r = self._supprimer_memo(user, sien)
+            self.assertEqual(r.status_code, 204, user.username)
+            self.assertFalse(VoiceMemo.objects.filter(pk=sien.pk).exists())
+
     def test_p48_01_un_memo_sans_montant_se_modifie_donc_se_supprime(self):
         memo = self._memo('Rail coupé au bon repère.', self.resp)
         self.assertIs(self._peut_supprimer(self.tech, memo), True)
