@@ -1245,6 +1245,14 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(regle(basse, '.chantiers-v2 .ch-reception__gauche')).toMatch(/overflow-y: auto/)
   })
 
+  it('téléphone · le bilan des essais passe sous son titre et les essais se lisent sur une colonne', () => {
+    const telephone = feuille.slice(feuille.indexOf('/* RC8-4'))
+    expect(telephone).toMatch(/max-width: 480px/)
+    expect(regle(telephone, '.chantiers-v2 .ch-reception__verifs .ch-reception__tete')).toMatch(/flex-wrap: wrap/)
+    expect(regle(telephone, '.chantiers-v2 .ch-reception__verifs .ch-reception__titre')).toMatch(/flex-basis: 100%/)
+    expect(regle(telephone, '.chantiers-v2 .ch-reception__grille')).toMatch(/grid-template-columns: minmax\(0, 1fr\)/)
+  })
+
   it('ACHT1405 temps B · date de pose et équipe dans l\'en-tête, photo et note dictée de la réserve, tracé de la signature', async () => {
     const recu = reponseContrat('installations', 'chantier_reception')
     const [servie] = recu.data.reserves

@@ -458,4 +458,8 @@ body[data-scroll-locked]:has(.chantiers-v2.ch-reception) { overflow: clip visibl
 /* RC8-4 — téléphone : le compte des réserves passe à la ligne au lieu de déborder jusqu'au bord de la carte. */
 @media (max-width: 480px) {
   .chantiers-v2 .ch-reception__reserves .ch-reception__tete { flex-wrap: wrap; row-gap: 4px; }
+  /* Même carte du dessus : le titre des essais tenait un mot par ligne et son bilan sortait de la carte à 360 px. */
+  .chantiers-v2 .ch-reception__verifs .ch-reception__tete { flex-wrap: wrap; row-gap: 4px; }
+  .chantiers-v2 .ch-reception__verifs .ch-reception__titre { flex-basis: 100%; }
+  .chantiers-v2 .ch-reception__grille { grid-template-columns: minmax(0, 1fr); }
 }
