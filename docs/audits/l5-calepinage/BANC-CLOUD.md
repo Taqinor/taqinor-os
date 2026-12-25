@@ -3800,3 +3800,34 @@ centres (angle mort) : comparer toute la géométrie.
 **Non vérifié** : vrai navigateur, brouillon automatique, effet sur la production et le devis ; site public mesuré à la
 réouverture seulement (même bascule sur 9 × 7) ; le remède n'a pas été essayé. Sorties :
 `/tmp/claude-0/s/435173082571/scratchpad/juges/cv40-out/` (banc seulement).
+
+## Lane rendue : `lot69/cloud-pose-en-l-sur-main` @ `cceb445018` (pose-en-L corrigée fusionnée dans `main` f0d34ca399)
+
+**Verdict du banc : NE PAS REPRENDRE SEULE.** La lane le dit elle-même : sur certains toits en U, en T ou très grands L, le
+remplissage automatique pose 1 à 8 panneaux de MOINS que `main`. C'est un nombre de panneaux, donc un prix, vu par un client.
+
+- Mesure de la lane (sonde des 71 toits de `pertes.txt`, 426 cas, automatique, `main` → tête) : 59 cas perdent, −107
+  panneaux sur 34 toits ; pire cas, un grand L, 277 → 269. 204 cas gagnent, +425 panneaux ; total 21 425 → 21 743.
+- **Lecture du banc** : « 34 toits / 59 cas / −107 » sont exactement les nombres mesurés sur `a73d9a5f88`, que
+  `lot69/cloud-sur-main` a ramenés à « 2 toits / 2 cas / −2 » par `remplissageAilesConvexes.ts` (verdict Opus plus haut).
+  Le remède existe donc déjà dans `lot69/cloud-sur-main-2` (`16d9b98bb4`, PEUT ENTRER). Une lane réunit les trois branches
+  (cloud-sur-main-2 + pose-en-L + cotes) sur `lot69/cloud-toit-en-l-complet` et rejoue les quatre mesures (perdants auto,
+  perdants direct, chevauchements, cotes).
+
+Ce que la lane annonce par ailleurs (pas recontre-vérifié) :
+
+- Chevauchements sur toit en L, vraie `scene3d`, 24 cas : `main` 179 paires sur 8 cas → tête 0 (605 modules) ; plan 2D
+  351 paires → 0.
+- 3 fichiers en conflit, résolus : `remplissageAiles.ts` version de la branche entière ; `empreinte_livrable.py` crans 7 et
+  8 de `main` gardés, cran 9 ajouté et regelé par `garde_rendu.py`, aucun golden d'un cran existant régénéré ;
+  `test_acal_empreinte_livrable.py` attend la version 9.
+- Lignes `main` → tête : `optimizer.ts` 2 038 → 2 038, `proposition.ts` 5 352 → 5 351, `planche.py` 1 991 → 1 990.
+- Tests : vitest proposition 1 341/1 341, layoutEditor/setbacks/viewerFull/estimatorPreview 258/258, packMixed 24/24 ;
+  Django 15 modules 243/243 ; flake8, lint-imports, build, `npm run check` : OK. Délais sous charge : 9 au premier passage,
+  verts au rejeu sauf « placement libre, graine 4 » qui dépasse 60 s aussi sur `main` (70,6 s contre 72,6 s).
+- **Rouge apporté par la branche (pas par la fusion)** : `astro check` brut 787 erreurs contre 782 sur `main` : +8 erreurs
+  de types `THREE` dans `viewerFullModel.module.test.ts`, −3 dans `packMixedPV62.test.ts`. Non corrigé ; donné à la lane
+  d'assemblage.
+- `makemigrations --check` joué sans base.
+
+Non vérifié : vrai navigateur, CI, suites complètes, vitesse de la planche.
