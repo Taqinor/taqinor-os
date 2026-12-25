@@ -806,12 +806,12 @@ def _poser_signature(acte, *, nom, image, mode, signe_le, user, ip, agent,
     trace = f'{_MENTIONS_DE_SIGNATURE[mode]} · empreinte {sha[:16]}'
     signature = {'image': image or None, 'nom': nom, 'signe_le': jour,
                  'preuve': trace}
+    if lieu:  # ACTR42 : avec la signature, jamais dans le contenu lu
+        signature['lieu'] = lieu
     for contenu in (fr, ar):
         if not contenu:
             continue
         contenu.setdefault('signatures', {})['client'] = dict(signature)
-        if lieu:
-            contenu['lieu'] = lieu
     acte.contenu = fr
     acte.contenu_ar = ar or None
     acte.statut = T.SIGNE
@@ -968,6 +968,38 @@ def document_ged(acte, langue='fr'):
     return vivants[0] if vivants else None
 
 
+def documents_ged_des_actes(actes):
+    """ACTR62 — ``document_ged`` de chaque acte émis ou signé, dans les deux
+    langues, en UNE lecture : ``{(acte.pk, langue): document}``. Le stockage
+    n'est pas lu. None si la GED ne répond pas : on ne sait pas, on ne dit
+    rien."""
+    voulus = {(source_ged(acte, langue), acte.pk): (acte.pk, langue)
+              for acte in actes if acte.statut in (T.EMIS, T.SIGNE)
+              for langue in T.LANGUES}
+    if not voulus:
+        return {}
+    try:
+        from apps.ged import selectors as ged
+        from apps.ged.services import SOURCE_ID_KEY, SOURCE_TYPE_KEY
+        trouves = {}
+        for document in ged.documents_for_company(actes[0].company).filter(
+                **{'supprime_le__isnull': True,
+                   f'custom_data__{SOURCE_TYPE_KEY}__in':
+                       sorted({source for source, _pk in voulus}),
+                   f'custom_data__{SOURCE_ID_KEY}__in':
+                       sorted({pk for _source, pk in voulus})},
+                ).only('pk', 'custom_data').order_by('id'):
+            source = (document.custom_data[SOURCE_TYPE_KEY],
+                      document.custom_data[SOURCE_ID_KEY])
+            if source in voulus:  # le plus ancien vivant est en vigueur
+                trouves.setdefault(voulus[source], document)
+        return trouves
+    except Exception:  # noqa: BLE001 — lecture GED best-effort
+        logger.warning('contrats : lecture GED impossible (dossier)',
+                       exc_info=True)
+        return None
+
+
 def deposer_pdfs(acte, user=None, apres_signature=False):
     """Rend les PDF figés (français et arabe), les dépose en GED (nouvelle
     version si le contenu a changé) et les partage au portail du client.
@@ -1072,18 +1104,20 @@ def _deposer_langue(acte, langue, contenu, pdf, user=None,
     return []
 
 
-def document_a_jour(document, acte, contenu):
+def document_a_jour(document, acte, contenu, avec_niveau=True):
     """Le document GED porte-t-il le PDF de CE contenu figé (même empreinte,
     même version, même statut), rendu au niveau en vigueur ? Un dépôt raté
     laisse en GED l'ancienne version : elle n'est alors jamais servie. Un PDF
     rangé avant un changement du rendu (niveau absent = 1) non plus : il est
-    refait depuis le contenu figé, qui ne bouge pas."""
+    refait depuis le contenu figé, qui ne bouge pas. ``avec_niveau=False`` :
+    le contenu seul (un PDF d'un rendu dépassé reste celui de l'acte)."""
     from .rendu import NIVEAU_RENDU
     marque = getattr(document, 'custom_data', None) or {}
     return (marque.get('empreinte_sha256') == empreinte(contenu)
             and marque.get('acte_version') == acte.version
             and marque.get('acte_statut') == acte.statut
-            and marque.get('niveau_rendu', 1) == NIVEAU_RENDU)
+            and (not avec_niveau
+                 or marque.get('niveau_rendu', 1) == NIVEAU_RENDU))
 
 
 def pdf_de_l_acte(acte, langue='fr', deposer=True, sans_montant=False):

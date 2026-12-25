@@ -9,6 +9,7 @@ from . import contenu as K
 from . import ecarts_vente as E
 from . import gabarits as G
 from . import liens as L
+from . import faits_chantier
 from . import types as T
 
 
@@ -94,16 +95,42 @@ def _drapeaux(acte, lecture, actes_du_chantier, droits=None):
     }
 
 
-def resume_acte(acte, lecture, actes_du_chantier, *, contenu_fr=None,
-                droits=None):
-    """Le résumé d'un acte (une ligne du dossier)."""
-    from .services import document_ged
-    document = (document_ged(acte) if acte.statut in (T.EMIS, T.SIGNE)
-                else None)
+_LANGUES_DITES = {'fr': 'français', 'ar': 'arabe'}
+
+
+def pdfs_non_ranges(acte, documents):
+    """ACTR62 — une phrase par langue dont le PDF figé n'est pas dans la GED
+    (dépôt raté, corbeille, ancienne version restée) ; elle part quand il est
+    rangé. ``documents`` : ``services.documents_ged_des_actes`` (None : la GED
+    n'a pas répondu)."""
+    from .services import document_a_jour
+    if documents is None or acte.statut not in (T.EMIS, T.SIGNE):
+        return []
+    phrases = []
+    for langue in T.LANGUES:
+        contenu = faits_chantier.contenu_fige(acte, langue)
+        if contenu and not document_a_jour(
+                documents.get((acte.pk, langue)), acte, contenu,
+                avec_niveau=False):
+            phrases.append(
+                f"Le PDF {_LANGUES_DITES[langue]} n'est pas rangé dans les "
+                f"documents du chantier : téléchargez l'acte pour le ranger "
+                f'de nouveau.')
+    return phrases
+
+
+def resume_acte(acte, lecture, actes_du_chantier, *, documents,
+                contenu_fr=None, droits=None):
+    """Le résumé d'un acte (une ligne du dossier). ``documents`` : les PDF
+    rangés des actes servis, lus en une fois par l'appelant."""
+    document = (documents or {}).get((acte.pk, T.LANGUE_DEFAUT))
     drapeaux = _drapeaux(acte, lecture, actes_du_chantier, droits)
     voit = _voit_montants(droits)
     ouvert = lisible(acte, voit)
     sans_montant = servi_sans_montant(acte, voit)
+    # Sans les prix de vente : seul le PDF rangé d'un acte en vigueur sans
+    # montant se désigne (celui à montants reste caché en GED).
+    pdf_dit = ouvert and (voit or acte.sans_montant)
     return {
         'id': acte.pk,
         'type': acte.type,
@@ -124,8 +151,10 @@ def resume_acte(acte, lecture, actes_du_chantier, *, contenu_fr=None,
         'mode_signature': acte.mode_signature or '',
         # Rejeu N1 : les avertissements chiffrent la vente (« … DH restent à
         # encaisser ») — aucun pour qui ne voit pas les prix de vente.
-        'avertissements': (K.avertissements(acte, contenu_fr, lecture)
-                           if _voit_montants(droits) else []),
+        # ACTR62 : un PDF non rangé se dit à qui peut télécharger CET acte.
+        'avertissements': (
+            (K.avertissements(acte, contenu_fr, lecture) if voit else [])
+            + (pdfs_non_ranges(acte, documents) if pdf_dit else [])),
         'peut_modifier': drapeaux['peut_modifier'],
         'peut_emettre': drapeaux['peut_emettre'],
         'peut_signer': drapeaux['peut_signer'],
@@ -137,10 +166,8 @@ def resume_acte(acte, lecture, actes_du_chantier, *, contenu_fr=None,
         'lisible': ouvert,
         # D-CHL5-18 : servi dans sa version sans montant (contenu, PDF, lien).
         'sans_montant': sans_montant,
-        # Sans les prix de vente : seul le PDF rangé d'un acte en vigueur
-        # sans montant est désigné (celui à montants reste caché en GED).
-        'document_ged_id': (document.pk if document is not None and ouvert
-                            and (voit or acte.sans_montant) else None),
+        'document_ged_id': (document.pk if document is not None and pdf_dit
+                            else None),
     }
 
 
@@ -196,7 +223,7 @@ def _prochaine_action(chantier, actes, vente, lecture):
 def dossier_du_chantier(chantier, user=None, *, droits=None):
     """Le dossier contractuel d'un chantier (forme de
     ``dossier_contractuel.json``) ; prépare les cinq actes s'ils manquent."""
-    from .services import preparer_dossier
+    from .services import documents_ged_des_actes, preparer_dossier
     if not chantier.annule:
         preparer_dossier(chantier, user)
     actes = sorted(_actes(chantier), key=_ordre)
@@ -205,6 +232,7 @@ def dossier_du_chantier(chantier, user=None, *, droits=None):
     client = K._bloc_client(chantier)
     devis = getattr(chantier, 'devis', None)
     chiffre = vente is not None and _voit_montants(droits)
+    documents = documents_ged_des_actes(actes)
     return {
         'chantier': {
             'id': chantier.pk,
@@ -221,18 +249,20 @@ def dossier_du_chantier(chantier, user=None, *, droits=None):
         'reste_ttc': K._s(K.reste_du(vente)) if chiffre else None,
         'prochaine_action': _prochaine_action(chantier, actes, vente,
                                               lecture),
-        'actes': [resume_acte(a, lecture, actes, droits=droits)
-                  for a in actes],
+        'actes': [resume_acte(a, lecture, actes, documents=documents,
+                              droits=droits) for a in actes],
     }
 
 
 def detail_acte(acte, langue='fr', *, droits=None):
     """Le détail d'un acte dans une langue (résumé + contenu)."""
+    from .services import documents_ged_des_actes
     lecture = K.Lecture(acte.chantier)
     actes = _actes(acte.chantier)
     contenu = K.contenu_de(acte, langue, lecture)
     contenu_fr = contenu if langue == 'fr' else None
     detail = resume_acte(acte, lecture, actes, contenu_fr=contenu_fr,
+                         documents=documents_ged_des_actes([acte]),
                          droits=droits)
     detail.update({
         'peut_enregistrer_modele': bool(
