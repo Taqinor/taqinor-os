@@ -29,6 +29,7 @@ vi.mock('../../api/ventesApi', async () => (await import('../../test/mocksApiDev
     postEtudeHorairePreview: vi.fn(() => new Promise(() => {})),
     getConceptionLead: vi.fn(),
     apercuConception: vi.fn(),
+    composerDevis: vi.fn(),
 }))
 // AGEN13 — le calcul local (`calc/roi.js`) n'existe plus : sa disparition est
 // épinglée par `features/ventes/solar.test.mjs` (cas AGEN13).
@@ -401,6 +402,41 @@ describe('AGEN11 — l’aperçu de l’écran devis vient du moteur unique', ()
     await act(async () => { fireEvent.click([...mention().querySelectorAll('button')].find((b) => b.textContent === 'Réessayer')) })
     await waitFor(() => expect(mention()).toBeNull(), { timeout: 5000 })
     expect(lire()).toBe(attendu)
+  }, 30000)
+
+  it('aperçu hors délai : « Recalculer » ne compose rien avec l’ancienne taille ; réponse fraîche : la nouvelle', async () => {
+    const avecTaille = (panneaux, kwc) => ({ ...APERCU, blocs: { ...APERCU.blocs,
+      dimensionnement: { ...APERCU.blocs.dimensionnement, recommandation: { panneaux, kwc } } } })
+    ventesApi.getConceptionLead.mockResolvedValue({ data: RANGEE })
+    ventesApi.apercuConception.mockResolvedValue({ data: avecTaille(5, 3.55) })
+    ventesApi.composerDevis.mockClear()
+    ventesApi.composerDevis.mockResolvedValue({ data: { lignes: [], panel_watt: 710 } })
+    const { container } = renderEdition()
+    const hiver = () => container.querySelector('#gen-hiver')
+    const par = (id) => container.querySelector(`[data-testid="${id}"]`)
+    const recalculer = () => act(async () => { fireEvent.click(par('btn-recalculer-dimensionnement')) })
+    await act(async () => { fireEvent.change(hiver(), { target: { value: '1400' } }) })
+    await waitFor(() => expect(par('dimensionnement-deux-valeurs')?.textContent).toContain('5 panneaux'), { timeout: 5000 })
+    ventesApi.apercuConception.mockRejectedValue({ code: 'ECONNABORTED' })
+    await act(async () => { fireEvent.change(hiver(), { target: { value: '3000' } }) })
+    await waitFor(() => expect(par('apercu-pas-a-jour')).not.toBeNull(), { timeout: 5000 })
+    expect(par('dimensionnement-deux-valeurs').textContent).toContain('Pas à jour')
+
+    // Nouvel essai encore hors délai : lecture relancée, aucune ligne composée, et c'est dit.
+    const appels = ventesApi.apercuConception.mock.calls.length
+    await recalculer()
+    expect(ventesApi.composerDevis).not.toHaveBeenCalled()
+    await waitFor(() => expect(ventesApi.apercuConception.mock.calls.length).toBeGreaterThan(appels), { timeout: 5000 })
+    await waitFor(() => expect(par('btn-recalculer-dimensionnement').parentElement.textContent)
+      .toContain('plus de temps que prévu'), { timeout: 5000 })
+    expect(ventesApi.composerDevis).not.toHaveBeenCalled()
+
+    // Réponse fraîche : la composition part, avec la NOUVELLE taille seulement.
+    ventesApi.apercuConception.mockResolvedValue({ data: avecTaille(12, 8.58) })
+    await recalculer()
+    await waitFor(() => expect(ventesApi.composerDevis).toHaveBeenCalled(), { timeout: 5000 })
+    expect(ventesApi.composerDevis.mock.calls.map(([c]) => c.kwc)).toEqual([8.58])
+    expect(par('dimensionnement-deux-valeurs').textContent).not.toContain('Pas à jour')
   }, 30000)
 
   // E7d (revue lot 4, M3) — un refus du moteur est TOUJOURS dit (sa phrase, son
