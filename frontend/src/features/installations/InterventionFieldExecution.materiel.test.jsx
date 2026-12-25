@@ -169,6 +169,32 @@ describe('PreparationPanel — écritures servies', () => {
     // Une autre écriture refusée ne touche pas la demande d'achat, simple lien.
     expect(screen.getByRole('button', { name: /Nouvelle demande d'achat/ })).toBeInTheDocument()
   })
+
+  it.each(PRESENT_OU_NON)('coches du matériel et de l’outillage %s : l’état de chaque ligne reste lu', async (_cas, valeur, n) => {
+    await ouvrir(servies(['cocher_materiel', 'cocher_outil'], valeur))
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(n * 11)
+    expect(screen.queryAllByText('Chargé')).toHaveLength((1 - n) * 2)
+    expect(screen.queryAllByText('À charger')).toHaveLength((1 - n) * 9)
+    expect(screen.getByText('Perceuse')).toBeInTheDocument()
+  })
+
+  it('chaque coche suit sa clé : outillage seul refusé, le matériel se coche encore', async () => {
+    await ouvrir({ ecritures: { cocher_materiel: true, cocher_outil: false } })
+    expect(screen.getAllByRole('checkbox')).toHaveLength(10)
+    expect(screen.getAllByText('Chargé')).toHaveLength(1)
+  })
+
+  it.each(PRESENT_OU_NON)('« Confirmer « Tout est chargé » » %s : le bouton et sa consigne vont ensemble', async (_cas, valeur, n) => {
+    await ouvrir(servies(['confirmer_charge'], valeur))
+    expect(screen.queryAllByRole('button', { name: 'Confirmer « Tout est chargé »' })).toHaveLength(n)
+    expect(screen.queryAllByText(/est requise avant de quitter/)).toHaveLength(n)
+  })
+
+  it('déjà confirmée, confirmation refusée à ce compte : « Tout est chargé » se lit, sans bouton', async () => {
+    await ouvrir(servies(['confirmer_charge'], false), { ...LISTE, tout_charge: true })
+    expect(screen.getByText('Tout est chargé')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Tout est chargé/ })).not.toBeInTheDocument()
+  })
 })
 
 describe('PhotosPanel — suppression avec motif (ACHT117)', () => {

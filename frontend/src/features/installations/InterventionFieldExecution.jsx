@@ -203,6 +203,39 @@ const PHASES = [
 ]
 
 // ── F5 — Liste de préparation ────────────────────────────────────────────────
+// Une ligne à cocher. Coche refusée par le serveur : l'état se lit, sans case à appuyer.
+function LigneACocher({ ouverte, fait, busy, onCocher, children }) {
+  const Ligne = ouverte ? 'label' : 'div'
+  return (
+    <Ligne className="flex items-center gap-2 rounded border border-border p-2">
+      {ouverte && <Checkbox checked={fait} disabled={busy} onCheckedChange={(v) => onCocher(!!v)} />}
+      {children}
+      {!ouverte && <Badge tone={fait ? 'success' : 'neutral'}>{fait ? 'Chargé' : 'À charger'}</Badge>}
+    </Ligne>
+  )
+}
+// Confirmation refusée par le serveur : ni bouton ni consigne ; « Tout est chargé » se lit une fois confirmé.
+function ConfirmationCharge({ confirme, complet, ouverte, busy, onConfirmer }) {
+  if (!ouverte) {
+    return confirme && <Badge tone="success" className="self-start"><CheckCircle2 className="size-3" aria-hidden="true" /> Tout est chargé</Badge>
+  }
+  return (
+    <>
+      <Button size="sm" onClick={onConfirmer} disabled={busy || confirme || !complet}
+        variant={confirme ? 'success' : 'default'}>
+        {confirme ? (
+          <><CheckCircle2 className="size-4" aria-hidden="true" /> Tout est chargé</>
+        ) : 'Confirmer « Tout est chargé »'}
+      </Button>
+      {!confirme && (
+        <p className="text-[11.5px] text-muted-foreground">
+          La confirmation « Tout est chargé » est requise avant de quitter
+          « À préparer ».
+        </p>
+      )}
+    </>
+  )
+}
 // Manques → bon de commande brouillon. Le serveur refuserait la commande : le compte reste lu, sans bouton.
 function ManquesDuChantier({ nb, ouvert, busy, onCommander }) {
   if (!(nb > 0)) return null
@@ -317,9 +350,8 @@ export function PreparationPanel({ intervention, onChanged, versDemandeAchat = t
         {(prep.materiel ?? []).length === 0
           ? <span className="text-muted-foreground">Aucun matériel à préparer.</span>
           : (prep.materiel ?? []).map((m) => (
-            <label key={m.id} className="flex items-center gap-2 rounded border border-border p-2">
-              <Checkbox checked={m.charge} disabled={busy}
-                onCheckedChange={(v) => toggleMateriel(m, !!v)} />
+            <LigneACocher key={m.id} fait={m.charge} busy={busy} onCocher={(v) => toggleMateriel(m, v)}
+              ouverte={ecritureOuverte(intervention, 'cocher_materiel')}>
               <span className="flex-1">{m.designation}</span>
               <Badge tone="neutral">× {formatNumber(m.quantite_requise, { maxDecimals: 2 })}</Badge>
               {m.manquant && (
@@ -327,7 +359,7 @@ export function PreparationPanel({ intervention, onChanged, versDemandeAchat = t
                   <AlertTriangle className="size-3" aria-hidden="true" /> Manquant
                 </Badge>
               )}
-            </label>
+            </LigneACocher>
           ))}
       </div>
 
@@ -340,11 +372,10 @@ export function PreparationPanel({ intervention, onChanged, versDemandeAchat = t
         {(prep.outils ?? []).length === 0
           ? <span className="text-muted-foreground">Aucun kit d'outillage sélectionné.</span>
           : (prep.outils ?? []).map((o) => (
-            <label key={o.id} className="flex items-center gap-2 rounded border border-border p-2">
-              <Checkbox checked={o.coche} disabled={busy}
-                onCheckedChange={(v) => toggleOutil(o, !!v)} />
+            <LigneACocher key={o.id} fait={o.coche} busy={busy} onCocher={(v) => toggleOutil(o, v)}
+              ouverte={ecritureOuverte(intervention, 'cocher_outil')}>
               <span className="flex-1">{o.libelle}</span>
-            </label>
+            </LigneACocher>
           ))}
       </div>
 
@@ -367,19 +398,8 @@ export function PreparationPanel({ intervention, onChanged, versDemandeAchat = t
       )}
 
       {/* ── Confirmation « Tout est chargé » ── */}
-      <Button size="sm" onClick={confirmer}
-        disabled={busy || prep.tout_charge || !allChecked}
-        variant={prep.tout_charge ? 'success' : 'default'}>
-        {prep.tout_charge ? (
-          <><CheckCircle2 className="size-4" aria-hidden="true" /> Tout est chargé</>
-        ) : 'Confirmer « Tout est chargé »'}
-      </Button>
-      {!prep.tout_charge && (
-        <p className="text-[11.5px] text-muted-foreground">
-          La confirmation « Tout est chargé » est requise avant de quitter
-          « À préparer ».
-        </p>
-      )}
+      <ConfirmationCharge confirme={prep.tout_charge} complet={allChecked} busy={busy} onConfirmer={confirmer}
+        ouverte={ecritureOuverte(intervention, 'confirmer_charge')} />
     </div>
   )
 }
