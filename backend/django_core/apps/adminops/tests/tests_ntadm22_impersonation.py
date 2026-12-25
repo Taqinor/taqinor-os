@@ -9,6 +9,8 @@ from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from apps.roles.models import Role
+from apps.roles.permissions_registre import ADMIN_PERMISSIONS, DIRECTEUR_PERMISSIONS
 from authentication.models import Company, CustomUser
 
 from .. import impersonation_service
@@ -183,6 +185,36 @@ class ImpersonationApiTests(TestCase):
             f'/api/django/adminops/impersonation/{demande.pk}/demarrer/')
         self.assertEqual(demarre.status_code, 200)
         self.assertIn('access', demarre.data)
+
+    def test_cible_directeur_l_administrateur_ne_consent_pas(self):
+        """APOD4 — le jeton d'assistance porte les droits de la cible : seul un
+        Directeur l'accorde sur un compte Directeur."""
+        def compte(nom, codes):
+            role = Role.objects.create(company=self.tenant, nom=nom, permissions=list(codes))
+            return CustomUser.objects.create_user(
+                username=f'apod4_{nom}', password='pw41827', company=self.tenant, role=role)
+        administrateur = compte('Administrateur', ADMIN_PERMISSIONS)
+        directeur = compte('Directeur', DIRECTEUR_PERMISSIONS)
+
+        def consentir(cible, par):
+            demande = impersonation_service.demander_impersonation(
+                utilisateur_cible=cible, initiee_par=self.support, motif='Diagnostic')
+            resp = self._api(par).post(
+                f'/api/django/adminops/impersonation/{demande.pk}/consentir/')
+            demande.refresh_from_db()
+            return demande, resp
+
+        demande, resp = consentir(directeur, administrateur)
+        self.assertEqual(resp.status_code, 400, resp.data)
+        self.assertEqual(
+            resp.data['detail'],
+            'Seul le Directeur consent à une session support sur un compte Directeur.')
+        self.assertFalse(demande.consentement_donne)
+        self.assertIsNone(demande.consentement_par)
+        with self.assertRaises(impersonation_service.ImpersonationRefusee):
+            impersonation_service.emettre_jeton_impersonation(demande)
+        self.assertEqual(consentir(directeur, directeur)[1].status_code, 200)
+        self.assertEqual(consentir(self.cible, administrateur)[1].status_code, 200)
 
     def test_superuser_ne_consent_pas_pour_un_autre_tenant_ni_pour_lui(self):
         """APFS60 (C-APFS-060, D-APFS-2) — un superutilisateur rattaché à

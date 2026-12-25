@@ -141,7 +141,8 @@ def settings_audit_log(request):
     total = qs.count()
     page = qs.select_related('user').order_by(
         '-timestamp', '-id')[offset:offset + limit]
-    data = SettingsAuditLogSerializer(page, many=True).data
+    data = SettingsAuditLogSerializer(
+        page, many=True, context={'request': request}).data
     suivant = offset + limit if offset + limit < total else None
     return Response({'count': total, 'results': data, 'next': suivant})
 
