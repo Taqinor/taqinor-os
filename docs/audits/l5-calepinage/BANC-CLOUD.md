@@ -4619,3 +4619,53 @@ Points que le banc fait casser avant tout verdict :
 4. **Panneau ajouté à la main sur le lead A puis lead B : le devis porte DEUX lignes de panneaux (3 + 4, écran 66 600)** :
    kWc, onduleur, étude et PDF sont-ils cohérents avec 7 panneaux ?
 5. Non vérifié par la lane : un vrai navigateur (moteur simulé), eslint du test A1, la tête actuelle de `main`.
+
+## Contre-vérification Opus : `lot69/cloud-taille-sur-main` @ `e437dd9f74` (carte de taille = « Appliquer »)
+
+**Verdict : NE PEUT PAS ENTRER DANS MAIN telle quelle. Le calcul est BON ; c'est l'atterrissage qui bloque** : 3 fichiers en
+conflit avec le `main` du jour (`8ae6cd6c0d` comme `3eab225eb4`) et 2 gardes rouges. Une lane fait le port et les trois
+corrections → `lot69/cloud-taille-sur-main-2` (pas encore rendue).
+
+Ce que voit le vendeur ou le client : le prix de la carte de taille est celui qu'« Appliquer » écrit : 63 cas sur 63,
+contre 12 sur 63 sur `main` (mesuré aussi sur `7c806cd318` et `8ae6cd6c0d` seuls : 12 / 63 : `main` ne traite pas le
+sujet). **Aucun des 56 devis envoyés ou acceptés relus ne change d'un dirham** (84 devis créés par le code de `main`, dont
+28 brouillons : lignes, totaux, données PDF et page client identiques 84 / 84).
+
+| Point | Verdict | Preuve |
+|---|---|---|
+| Fichiers interdits | aucun touché | diff vide ; `composition.py` identique à `main` |
+| Tests retirés ou ajustés | aucun affaibli | le test « Transport » retiré n'existait que sur la branche d'origine `cloud6b`, jamais sur `main` ; `e437dd9f74` = 3 lignes, aucune assertion changée |
+| Gardes | aucun seuil relevé | mais `ci.yml` modifié périme l'empreinte CODEMAP (correction 3) |
+| Feuilles CSS | VRAI | la 56 reste à 2 202 lignes ; la 56b est importée juste après |
+| Mesures | VRAI | 63 / 63 ; sondes du vérificateur 48 / 48 (sans ligne Transport) et 110 / 110 (brouillons variés) ; resynchronisation Dakhla comme `main` |
+| Tests | verts | `node --test` 4 764, vitest 2 736, Django 220 + 344 + 330 + 200 + 49 et `api_generer_devis` ; eslint, build, flake8, lint-imports, migrations ; ni `prix_achat` ni marge dans le JSON des cartes |
+| Fusion à blanc | **3 fichiers en conflit** | 0 avec `7c806cd318` ; 3 avec `8ae6cd6c0d` et `3eab225eb4` |
+
+**Corrections avant l'entrée (données à la lane)**
+
+1. Conflits dans `apps/web/src/scripts/roofPro11/{chiffresVariante,optimizer,zones}.ts` : `main` y a ajouté l'accord
+   « panneau / panneaux » et `repeindreNoteBesoin`, la branche « · simulation », « non enregistré » et `p50AuKwc` : garder
+   les deux.
+2. `BarreProjet.test.jsx` passe de 1 971 à 2 037 lignes une fois fusionné : `check_forme_code.py` échoue. Déplacer les
+   tests ajoutés par la branche, sans en perdre un.
+3. `codemap_fingerprint.py --check` échoue sur la branche (elle modifie `ci.yml`). Le banc ne touche pas `docs/CODEMAP.md` :
+   si la modification de `ci.yml` est nécessaire, **l'orchestrateur devra lancer `--write` à l'atterrissage**, sinon le
+   contrôle requis `stage-names` sera rouge.
+
+**À trancher par le fondateur**
+
+- Brouillon « batterie seule » : « Appliquer » écrit désormais la batterie et l'onduleur montrés par la carte. Exemples :
+  9 → 12 panneaux donne 87 000 (`main` : 72 000) ; 9 → 20 donne 126 400 (`main` : 88 000). Fidèle à la carte, mais aucun
+  message n'annonce la hausse.
+- Devis envoyé avant la mise en service : réponse 409, devis intact, phrase claire et bouton « Recalculer la taille » ;
+  après recalcul le montant écrit est celui de la carte. L'instant de mise en service se pose seul au premier démarrage du
+  serveur ; sans lui l'ancien écart demeure (carte 62 600, écrit 59 600).
+- « Recalculer » sur un devis envoyé « batterie seule » : la carte « Recommandé » du client perd son prix « sans batterie »
+  (62 600) ; il ne reste que 100 200.
+- Brouillon « batterie seule » : le prix « sans batterie » disparaît des cartes vendeur et client (il reste sur « Les deux »).
+
+**Refait après le redémarrage du banc** : les 84 devis, les sondes sur les nouveaux `main` et leurs fusions, les lots
+Django sauf le premier. Un test de verrou vu rouge deux fois venait du banc (lancements parallèles) : vert seul.
+**Non vérifié** : sur `3eab225eb4` (qui change 36 fichiers de `ventes` et `stock`, dont `views/devis.py`), seuls la fusion
+à blanc et le contrôle de taille sont faits : la sonde 63 cas est à rejouer après résolution (demandé à la lane) ; vitest
+n'a tourné sur aucun arbre fusionné. Journaux : `/tmp/claude-0/s/435173082571/scratchpad/juges/cv45-out/` (banc seulement).
