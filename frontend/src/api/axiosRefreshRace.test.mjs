@@ -234,7 +234,13 @@ test('P42-05 : le motif écrit entre dans le corps au seul endroit où le serveu
   const motif = await demanderPasseOutre('Une étape à la fois.')
   debrancher()
   assert.equal(motif, 'Pose en avance')
-  assert.equal(texteDuDialogue('Figé.').motif, true)
+  // Motif facultatif (décision du fondateur) ; exigé seulement quand le serveur vient de le réclamer.
+  assert.equal(texteDuDialogue('Figé.').motif, 'facultatif')
+  assert.equal(texteDuDialogue('Figé.', '', true).motif, true)
+  const vide = brancherDemandePasseOutre(() => ({ motif: ' ' }))
+  assert.equal(await demanderPasseOutre('Figé.'), true)
+  assert.equal(await demanderPasseOutre('Figé.', '', true), false)
+  vide()
 
   const config = avecPasseOutre({ data: '{"statut":"installe"}' }, motif)
   assert.equal(config.data, '{"statut":"installe"}') // premier rejeu : corps intact (routes strictes)

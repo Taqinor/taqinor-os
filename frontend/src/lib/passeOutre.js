@@ -56,13 +56,14 @@ const enPhrase = (texte) => (/[.!?…]$/.test(texte) ? texte : `${texte}.`)
 /** Le texte du dialogue — une seule formulation pour tout l'ERP : la phrase
  *  du refus, la conséquence si le serveur en annonce une, et la trace, dite
  *  une fois (C5-2 : l'effet servi dit souvent déjà où le geste est inscrit). */
-export function texteDuDialogue(message, effet = '') {
+export function texteDuDialogue(message, effet = '', motifExige = false) {
   return {
     title: 'Passer outre en tant que directeur ?',
     description: [message && enPhrase(message), effet && enPhrase(effet),
       !/\binscrite?s?\b/i.test(effet) && "Le geste sera inscrit au journal d'activité."].filter(Boolean).join(' '),
-    // P42-05 — un passe-outre se motive : « Passer outre » reste inactif tant que le motif est vide.
-    motif: true,
+    // Décision du fondateur (24/12/2026) — le motif est proposé, jamais obligatoire ; il ne le devient que
+    // si le SERVEUR vient de le réclamer (`motif_requis`), faute de quoi il refuserait encore.
+    motif: motifExige ? true : 'facultatif',
     confirmLabel: 'Passer outre',
     cancelLabel: 'Annuler',
     destructive: true,
@@ -73,9 +74,9 @@ const motifEcrit = (v) => (typeof v === 'string' ? v.trim() : '')
 
 let demander = null
 
-/** Branche la question (appelé par `ConfirmProvider`). `poser(message, effet)`
- *  rend une promesse — `{motif}` (ou vrai) si le Directeur a confirmé. Rend
- *  la fonction qui débranche. */
+/** Branche la question (appelé par `ConfirmProvider`). `poser(message, effet, motifExige)`
+ *  rend une promesse — `{motif}` (vide permis s'il n'est pas exigé, ou vrai) si le
+ *  Directeur a confirmé. Rend la fonction qui débranche. */
 export function brancherDemandePasseOutre(poser) {
   demander = typeof poser === 'function' ? poser : null
   return () => { if (demander === poser) demander = null }
@@ -87,12 +88,14 @@ let file = Promise.resolve()
 
 /** Pose la question au Directeur, après celles déjà en attente. Sans dialogue
  *  branché, ou s'il échoue : « non » (le refus du serveur tient). Rend le motif
- *  écrit, ou vrai si le dialogue n'en a pas rendu ; faux sinon. */
-export function demanderPasseOutre(message, effet = '') {
+ *  écrit, ou vrai si le dialogue n'en a pas rendu ; faux sinon. `motifExige` :
+ *  le serveur a réclamé le motif, un dialogue confirmé sans lui vaut « non ». */
+export function demanderPasseOutre(message, effet = '', motifExige = false) {
   const poser = () => {
     if (!demander) return false
     try {
-      return Promise.resolve(demander(message, effet)).then((v) => motifEcrit(v?.motif) || v === true, () => false)
+      return Promise.resolve(demander(message, effet, motifExige))
+        .then((v) => motifEcrit(v?.motif) || v === true || (!motifExige && typeof v?.motif === 'string'), () => false)
     } catch {
       return false
     }
