@@ -53,6 +53,9 @@ la sortie. Un devis en erreur est listé avec son motif, la commande continue.
 ``effet_economies`` reste vide : aucune fonction ne recalcule les économies pour une autre production
 sans refaire l'étude horaire du devis (un rendu).
 
+Sur une base de production : PVGIS n'est lu que de ses caches, jamais appelé (une température absente des
+caches le reste : la liste compare des chiffres rangés) et le cache n'est pas écrit.
+
 ACAL2147 (D-ACAL-310 construite le 21/12/2026, double contrôle) — ``change_au_rendu`` dit, pour chaque
 ligne du cas A, si le devis imprimera la production du rapport à son prochain rendu : « oui » pour un
 brouillon que le résolveur sert désormais (``ventes.selectors_calepinage.production_annoncee_du_devis``,
@@ -321,7 +324,8 @@ def _lignes_du_devis(devis_id, calepinage):
 class Command(BaseCommand):
     help = ('Lot 69 — liste en CSV (lecture seule) les devis dont la production changerait avec les '
             'décisions A et B du 21/12/2026, et (C) ceux dont le kWc que lisait la resynchronisation (câbles) '
-            'diffère du kWc des panneaux vendus.')
+            'diffère du kWc des panneaux vendus. N\'écrit ni en base ni dans le cache, ne met aucune tâche en file, '
+            'n\'appelle pas PVGIS.')
 
     def add_arguments(self, parser):
         parser.add_argument('--company-id', type=int, required=True, help='Identifiant de la société.')
