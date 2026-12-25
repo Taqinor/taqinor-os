@@ -1745,6 +1745,20 @@ class DegagementDesObstaclesTest(SimpleTestCase):
             # Le creux du L est suivi (l'enveloppe convexe passerait loin du coin rentrant).
             self.assertLess(min(math.dist(p, (2.5, 2.5)) for p in sommets), 0.1)
 
+    def test_p3_un_nom_de_trois_lignes_tient_au_dessus_de_l_obstacle(self):
+        """P3 (vu sur la page du pan) — « dégagement » fait une troisième ligne : la place « dessus » redescendait
+        sur l'obstacle, et le nom finissait sur le module du dessous alors que la place au-dessus était libre."""
+        from apps.calepinage.services.planche_mentions import _noms_des_obstacles
+
+        def bloc(x0, y0, x1, y1):
+            return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+
+        obstacle = {'type': 'cheminee', 'x': 100.0, 'y': 100.0, 'largeur': 10.0, 'hauteur': 10.0, 'degagement_m': 1.0}
+        voisins = [bloc(60, 60, 160, 88), bloc(60, 112, 160, 140), bloc(50, 99, 98, 112), bloc(112, 99, 160, 112)]
+        _textes, ((x0, y0, x1, y1),) = _noms_des_obstacles([obstacle], lambda p: p, voisins)
+        self.assertGreaterEqual(y0, 88.0)
+        self.assertLessEqual(y1, 99.0)
+
 
 class FlecheDuNordHorsDesModulesTest(SimpleTestCase):
     """G3 — quand le champ remplit la feuille, la flèche du nord du plan de pose ne se pose pas sur un module."""

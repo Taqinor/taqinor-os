@@ -265,20 +265,22 @@ def _boite_englobante(points):
     return (min(xs), min(ys), max(xs), max(ys))
 
 
-def _places_d_un_libelle(cadre, demi):
+def _places_d_un_libelle(cadre, demi, lignes=2, bords=()):
     """Les places essayées, dans l'ordre : dessous, dessus, à droite, à gauche, plus loin, puis en glissant."""
     x0, y0, x1, y1 = cadre
     x, y = (x0 + x1) / 2.0, (y0 + y1) / 2.0
+    dessus = 2.9 * lignes - 1.9  # la DERNIÈRE ligne reste au-dessus de l'obstacle
     for ecart in (0.0, 6.0, 12.0):
         yield x, y1 + 2.8 + ecart
-        yield x, y0 - 3.9 - ecart
+        yield x, y0 - dessus - ecart
         yield x1 + 1.0 + demi + ecart, y - 0.5
         yield x0 - 1.0 - demi - ecart, y - 0.5
     # P3 — puis les mêmes côtés en glissant le long de l'obstacle, tant que le libellé le borde encore.
-    for pas in range(1, int((demi + (x1 - x0) / 2.0) // 4.0) + 1):
-        for dx in (-4.0 * pas, 4.0 * pas):
-            yield x + dx, y1 + 2.8
-            yield x + dx, y0 - 3.9
+    for rang in (y1 + 2.8, y0 - dessus):  # au ras des voisins (``bords``) : le jeu peut n'être que de 0,2 mm
+        cales = {v for e in bords if e[1] < rang + 2.9 * lignes - 2.3 and e[3] > rang - 2.6
+                 for v in (e[0] - demi - 0.05, e[2] + demi + 0.05) if abs(v - x) <= demi + (x1 - x0) / 2.0}
+        for cale in sorted(cales, key=lambda v: (abs(v - x), v)):
+            yield cale, rang
     for dy in (-4.0, 4.0, -8.0, 8.0):
         yield x1 + 1.0 + demi, y - 0.5 + dy
         yield x0 - 1.0 - demi, y - 0.5 + dy
@@ -291,6 +293,7 @@ def _noms_des_obstacles(obstacles, vers_feuille, modules=(), reserves=()):
 
     # G2 — un nom se pose hors du pointillé de dégagement, pas seulement hors de l'obstacle.
     formes = [[vers_feuille(c) for c in _coins_de_degagement(o) or _coins_d_obstacle(o)] for o in obstacles]
+    bords = [_boite_englobante(p) for p in formes + list(modules)]
     boites, textes = [], []
     for obstacle, forme in zip(obstacles, formes):
         lignes = [NOMS_D_OBSTACLES.get(obstacle.get('type'), 'Obstacle'), _cotes_d_obstacle(obstacle)]
@@ -300,7 +303,7 @@ def _noms_des_obstacles(obstacles, vers_feuille, modules=(), reserves=()):
         def boite(place):
             return (place[0] - demi, place[1] - 2.6, place[0] + demi, place[1] + 2.9 * len(lignes) - 2.3)
 
-        places = list(_places_d_un_libelle(_boite_englobante(forme), demi))
+        places = list(_places_d_un_libelle(_boite_englobante(forme), demi, len(lignes), bords))
         x, y = next((p for p in places
                      if _libre(boite(p), boites + list(reserves), (), formes + list(modules))), places[0])
         boites.append(boite((x, y)))
