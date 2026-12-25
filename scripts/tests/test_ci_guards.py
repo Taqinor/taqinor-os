@@ -455,6 +455,10 @@ const r = fs.readdirSync('.').filter((f) => f.endsWith('.test.js')).map((f) => {
 fs.writeFileSync(sortie, JSON.stringify({ testResults: r }));
 process.exit(r.some((x) => x.status === 'failed') ? 1 : 0);
 '''
+# Test de logique pure qui balaie le dossier : aucun nom de fichier cité, comme ACAL1312 et SPL282.
+LOGIQUE = """import test from 'node:test'; import assert from 'node:assert'; import fs from 'node:fs';
+test('aucune feuille é', () => assert.deepEqual(fs.readdirSync('src').filter((f) => f.endsWith('.css')), []));
+"""
 ESLINT = """
 import fs from 'node:fs'; const a = process.argv; fs.writeFileSync(a[a.indexOf('-o') + 1], '[]');
 """
@@ -474,6 +478,7 @@ class TestControleBranche(unittest.TestCase):
         self.ecrire('.gitignore', 'node_modules\n__pycache__\n')
         for nom in ('a.txt', 'b.txt', 'frontend/x.test.js', 'frontend/y.test.js'):
             self.ecrire(nom, 'bon')
+        self.ecrire('frontend/src/feuilles.test.mjs', LOGIQUE)
         self.ecrire('frontend/package-lock.json', json.dumps({'packages': {}}))
         self.ecrire('frontend/node_modules/.package-lock.json', json.dumps({'packages': {}}))
         self.ecrire('frontend/node_modules/vitest/vitest.mjs', VITEST)
@@ -508,6 +513,13 @@ class TestControleBranche(unittest.TestCase):
         self.assertEqual(etat, cb.VERT, texte)
         self.assertIn('2 gardes', texte)
         self.assertIn('2 fichiers de test frontend', texte)
+
+    def test_feuille_neuve_jugee_par_les_tests_de_logique_pure(self):
+        self.ecrire('frontend/src/neuve.css', 'a{}')
+        etat, texte = self.controler()
+        self.assertEqual(etat, cb.ROUGE, texte)
+        self.assertIn('frontend/src/feuilles.test.mjs › aucune feuille é', texte)
+        self.assertIn('1 tests node:test', texte)
 
     def test_rouge_passager_dit_instable_et_branche_vide_non_jugee(self):
         self.ecrire('frontend/x.test.js', 'instable')
