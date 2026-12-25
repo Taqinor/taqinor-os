@@ -18,20 +18,56 @@ MOTIF_ANNULEE = (
 MOTIF_EXPIRE = (
     f"Clôture de plus de {DUREE_LIEN_RAPPORT_JOURS} jours : le lien public du "
     "compte rendu n'est plus ouvert. Téléchargez le PDF et envoyez-le au client.")
+MOTIF_AUTRE_CLIENT = (
+    "Le client du chantier a changé depuis la signature : ce compte rendu reste "
+    "à l'ancien client et n'est plus ouvert par le lien public.")
 
 
-def motif_non_partageable(interv):
+def changements_de_client(interventions):
+    """Les changements de client (journal d'audit) des chantiers dont une de
+    ces interventions est signée : une seule lecture pour toute une liste."""
+    signees = [i for i in interventions if getattr(i, 'signe_le', None)]
+    if not signees:
+        return {}
+    from core.audit_registry import anciennes_valeurs_du_champ
+
+    from .models import Installation
+    return anciennes_valeurs_du_champ(
+        Installation, {i.installation_id for i in signees}, 'client',
+        signees[0].company)
+
+
+def _signe_par_un_autre_client(interv, changements=None):
+    """D-CHL5-66 — le client du chantier À LA SIGNATURE (l'ancien du premier
+    changement postérieur) n'est plus celui d'aujourd'hui. Sans changement
+    journalisé depuis la signature : le même client."""
+    signe_le = getattr(interv, 'signe_le', None)
+    if not signe_le:
+        return False
+    if changements is None:
+        changements = changements_de_client([interv])
+    for quand, ancien in changements.get(str(interv.installation_id), ()):
+        if quand > signe_le:
+            return str(ancien) != str(interv.installation.client_id)
+    return False
+
+
+def motif_non_partageable(interv, changements=None):
     """Pourquoi le client ne peut pas ouvrir le compte-rendu, ``None`` s'il le
     peut. ACHT36 : terminée ou validée ; critique tour 3 (M1) : ni
     l'intervention ni le chantier n'est ANNULÉ ; APUB7 : au plus 90 jours après
     la clôture (``cloturee_notifiee_le``, repli ``date_realisee`` puis
-    ``date_creation``). Aucune requête quand le chantier est déjà chargé."""
+    ``date_creation``) ; D-CHL5-66 : jamais un compte rendu signé par un autre
+    client. Chantier déjà chargé : une requête au plus, et seulement pour un
+    compte rendu signé sans ``changements`` (``changements_de_client``)."""
     from .models import Intervention
     if interv.annulee or getattr(interv.installation, 'annule', False):
         return MOTIF_ANNULEE
     if interv.statut not in (
             Intervention.Statut.TERMINEE, Intervention.Statut.VALIDEE):
         return MOTIF_NON_TERMINEE
+    if _signe_par_un_autre_client(interv, changements):
+        return MOTIF_AUTRE_CLIENT
     ref = interv.cloturee_notifiee_le or interv.date_realisee or interv.date_creation
     if isinstance(ref, datetime.datetime):
         ref = timezone.localdate(ref)
@@ -40,5 +76,5 @@ def motif_non_partageable(interv):
     return None
 
 
-def rapport_partageable(interv):
-    return motif_non_partageable(interv) is None
+def rapport_partageable(interv, changements=None):
+    return motif_non_partageable(interv, changements) is None

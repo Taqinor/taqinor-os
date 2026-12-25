@@ -431,14 +431,16 @@ def _comptes_rendus(installation):
     """Seulement les comptes rendus dont le lien public EXISTE déjà et est
     servi aujourd'hui (même règle que la page publique du compte rendu)."""
     from .jours_reels import jour_du_compte_rendu
+    from .partage_rapport import changements_de_client
     from .public_views import _rapport_publiable
     docs = []
     interventions = (Intervention.objects
                      .filter(installation=installation, company_id=installation.company_id,
                              lien_rapport_token__isnull=False)
                      .order_by('date_realisee', 'id'))
+    changements = changements_de_client(interventions)
     for interv in interventions:
-        if _rapport_publiable(interv):
+        if _rapport_publiable(interv, changements):
             docs.append({
                 'libelle': "Compte rendu d'intervention",
                 'date': jour_du_compte_rendu(interv),

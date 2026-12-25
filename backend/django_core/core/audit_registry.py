@@ -29,6 +29,10 @@ _CURRENT_USER = None
 # Callable() -> request|None — ``apps.audit.recorder.current_request`` (la
 # requête que le middleware du journal a posée pour ce fil).
 _CURRENT_REQUEST = None
+# Callable(modele, object_ids, champ, company) —
+# ``apps.audit.selectors.anciennes_valeurs_du_champ`` (lecture du journal).
+# Enregistré à part : ``desenregistrer`` (écriture) ne le retire pas.
+_ANCIENNES_VALEURS = None
 
 
 def enregistrer(fn, current_user=None, current_request=None) -> None:
@@ -70,3 +74,18 @@ def current_request():
     if _CURRENT_REQUEST is None:
         return None
     return _CURRENT_REQUEST()
+
+
+def enregistrer_lecteur(anciennes_valeurs) -> None:
+    """Enregistre le lecteur du journal (idempotent)."""
+    global _ANCIENNES_VALEURS
+    _ANCIENNES_VALEURS = anciennes_valeurs
+
+
+def anciennes_valeurs_du_champ(modele, object_ids, champ, company):
+    """Lecture du journal : ``{object_id: [(horodatage, ancienne valeur)]}``.
+    Sans lecteur enregistré, une ERREUR : une règle de confidentialité ne se
+    décide pas sur un journal absent."""
+    if _ANCIENNES_VALEURS is None:
+        raise RuntimeError('core.audit_registry : aucun lecteur du journal.')
+    return _ANCIENNES_VALEURS(modele, object_ids, champ, company)

@@ -87,6 +87,25 @@ def reconstruct_as_of(instance_or_ct, object_id=None, dt=None, *, company=None):
     }
 
 
+def anciennes_valeurs_du_champ(modele, object_ids, champ, company):
+    """``{object_id: [(horodatage, ancienne valeur)]}`` des modifications
+    journalisées de ``champ``, de la plus ancienne à la plus récente, bornées
+    société. Une clé étrangère est lue comme le texte de son id."""
+    ids = [str(pk) for pk in object_ids]
+    if company is None or not ids:
+        return {}
+    lignes = AuditLog.objects.filter(
+        company=company, content_type=ContentType.objects.get_for_model(modele),
+        object_id__in=ids, changes__contains=[{'field': champ}],
+    ).order_by('timestamp', 'pk').values_list('object_id', 'timestamp', 'changes')
+    trouvees: Dict[str, list] = {}
+    for object_id, quand, changes in lignes:
+        for change in changes:
+            if change.get('field') == champ:
+                trouvees.setdefault(object_id, []).append((quand, change.get('old')))
+    return trouvees
+
+
 # ---------------------------------------------------------------------------
 # NTSEC15 — Journal de sécurité dédié & exportable.
 #

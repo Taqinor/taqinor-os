@@ -29,6 +29,7 @@ from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -500,6 +501,50 @@ class LienDeSuiviClientChangeTests(TestCase):
         self.assertEqual(self._servi(), (['Devis accepté'], devis_b.pk, 404))
         paiement_b = self._acompte(devis_b, payeur=organisme)
         self.assertEqual(self._servi(), (tout, devis_b.pk, paiement_b.pk))
+
+    def _compte_rendu_signe(self, nom):
+        interv = Intervention.objects.create(
+            company=self.company, installation=self.inst,
+            type_intervention=Intervention.Type.POSE,
+            statut=Intervention.Statut.TERMINEE, date_realisee=date.today(),
+            signataire_nom=nom, signature_client=SIG, signe_le=timezone.now())
+        interv.ensure_lien_rapport_token()
+        return interv
+
+    def _comptes_rendus_ouverts(self, *intervs):
+        """(annoncés sur la page, [(page du CR, PDF, clé de la liste)])."""
+        base = '/api/django/public/installations'
+        page = APIClient().get(f'{base}/intervention/{self.jeton}/').json()
+        annonces = [d['url'].rsplit('/', 1)[1]
+                    for d in page['suivi_client']['documents']
+                    if d['url'] and d['url'].startswith('/intervention-rapport/')]
+        liste = self.api.get(f'/api/django/installations/interventions/?installation={self.inst.pk}').json()
+        cles = {ligne['id']: ligne['rapport_partageable']
+                for ligne in liste.get('results', liste)}
+        with patch('apps.installations.intervention_pdf.compte_rendu_pdf',
+                   return_value=b'%PDF-cr'):
+            return annonces, [(
+                APIClient().get(f'{base}/intervention-rapport/{i.lien_rapport_token}/').status_code,
+                APIClient().get(f'{base}/intervention-rapport/{i.lien_rapport_token}/pdf/').status_code,
+                cles[i.pk]) for i in intervs]
+
+    def test_compte_rendu_signe_par_l_ancien_client(self):
+        cr_a = self._compte_rendu_signe('Signataire A')
+        ouvert, ferme = (200, 200, True), (404, 404, False)
+        self.assertEqual(self._comptes_rendus_ouverts(cr_a), ([cr_a.lien_rapport_token], [ouvert]))
+        self._passer_a(self.b)
+        self.assertEqual(self._comptes_rendus_ouverts(cr_a), ([], [ferme]))
+        # Le bureau ne peut pas en redonner le lien, mais garde le compte rendu.
+        interne = f'/api/django/installations/interventions/{cr_a.pk}/'
+        r = self.api.get(f'{interne}lien-rapport/')
+        self.assertEqual(r.status_code, 409, r.content)
+        self.assertIn('client du chantier a changé', r.content.decode())
+        self.assertEqual(self.api.get(interne).json()['signataire_nom'], 'Signataire A')
+        cr_b = self._compte_rendu_signe('Signataire B')
+        self.assertEqual(self._comptes_rendus_ouverts(cr_a, cr_b), ([cr_b.lien_rapport_token], [ferme, ouvert]))
+        # Retour à A : le sien revient, celui de B se ferme.
+        self._passer_a(self.a)
+        self.assertEqual(self._comptes_rendus_ouverts(cr_a, cr_b), ([cr_a.lien_rapport_token], [ouvert, ferme]))
 
 
 class ChatterCreationTests(TestCase):

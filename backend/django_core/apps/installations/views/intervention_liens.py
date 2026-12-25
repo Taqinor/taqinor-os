@@ -14,7 +14,7 @@ from ..droits_intervention import (
     droits_intervention, message_du_refus, refus_de_role,
 )
 from ..ecritures_ouvertes import ecritures_des_interventions
-from ..partage_rapport import rapport_partageable
+from ..partage_rapport import changements_de_client, rapport_partageable
 from ..permissions import la_route_accepte, peut_modifier_la_fiche
 from core.texte_libre import EcritureSansMentionMixin
 from . import _openapi as oa
@@ -210,7 +210,9 @@ class JourChantierMixin:
         lignes = corps.get('results') if isinstance(corps, dict) else corps
         if isinstance(lignes, list):
             droits = droits_intervention(request.user)
-            partageables = {i.pk: rapport_partageable(i) for i in self._page_servie}
+            changements = changements_de_client(self._page_servie)
+            partageables = {i.pk: rapport_partageable(i, changements)
+                            for i in self._page_servie}
             ecritures = ecritures_des_interventions(self._page_servie, request.user)
             for ligne in lignes:
                 if isinstance(ligne, dict):
