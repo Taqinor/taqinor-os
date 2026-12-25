@@ -38,6 +38,7 @@ from . import contenu as K
 from . import ecarts_vente as E
 from . import faits_chantier
 from . import gabarits as G
+from . import modele_livraison as ML
 from . import types as T
 
 logger = logging.getLogger(__name__)
@@ -1296,9 +1297,10 @@ def enregistrer_modele(acte, user=None):
     contenus = [K.construire_contenu(acte, 'fr', lecture),
                 K.construire_contenu(acte, 'ar', lecture)]
     valeurs = _valeurs_du_chantier(contenus)
-    ignores = []
-    fr = _modele_de_langue(acte, 'fr', valeurs, ignores)
-    ar = _modele_de_langue(acte, 'ar', valeurs, ignores)
+    ignores, propres = [], []
+    fr, ar = (ML.sans_textes_de_version(
+        _modele_de_langue(acte, langue, valeurs, ignores), acte.type, propres)
+        for langue in ('fr', 'ar'))
     ModeleActe.objects.update_or_create(
         company=acte.company, type=acte.type,
         defaults={'surcharges': fr, 'surcharges_ar': ar,
@@ -1308,6 +1310,9 @@ def enregistrer_modele(acte, user=None):
     if ignores:
         message += (' Non repris, car ils citent ce chantier : '
                     + ', '.join(dict.fromkeys(ignores)) + '.')
+    if propres:
+        message += (' Non repris, car ils sont propres à cette version de la '
+                    'livraison : ' + ', '.join(dict.fromkeys(propres)) + '.')
     return message
 
 

@@ -27,7 +27,7 @@ from apps.documents.contrats import services as S
 from apps.documents.contrats import types as T
 from apps.documents.tests.test_contrats_api import ACTE, api, figer
 from apps.documents.tests.test_contrats_dossier import (
-    SIG, Vente, charger_echantillon,
+    SIG, Ecran, Vente, ajouter, article, articles_ecran, charger_echantillon,
 )
 from apps.ventes.public.noyau import PublicLinkRateThrottle
 
@@ -1323,3 +1323,135 @@ class DateDEmissionTests(TestCase):
             for contenu in (acte.contenu, acte.contenu_ar):
                 self.assertEqual(contenu['emis_le'], f'2026-11-{jour}')
             acte = S.rouvrir(acte, v.user)
+
+
+# ── Le modèle de la société et les deux versions de la livraison ────────────
+
+RIEN_A_PAYER = "Rien n'est à payer à la livraison."
+PROPRES = ('Non repris, car ils sont propres à cette version de la livraison : '
+           'titre, article « Paiement ».')
+
+
+class ModeleLivraisonPurTests(SimpleTestCase):
+    """Un modèle pour deux versions : ni titre, ni « Paiement »."""
+
+    def _modele(self, corps, corps_ar=None, type_acte=T.LIVRAISON,
+                variante=T.RESTE_A_REGLER):
+        """``(modèle enregistré, message)`` depuis un brouillon ainsi corrigé."""
+        e = Ecran(type_acte, variante)
+        e.acte.company = None
+        for langue, demande in (('fr', corps), ('ar', corps_ar)):
+            if demande:
+                e.enregistrer(demande(e.lire(langue)), langue)
+        with mock.patch.object(S.K, 'Lecture', lambda _c: e.lecture()), \
+                mock.patch('apps.documents.models.ModeleActe') as Modele:
+            message = S.enregistrer_modele(e.acte)
+        return (mock.Mock(**Modele.objects.update_or_create
+                          .call_args.kwargs['defaults']), message)
+
+    @staticmethod
+    def _corps(c):
+        return {'titre': 'Reçu du matériel',
+                'paiement': {'modalites': 'Par chèque.'},
+                'articles': articles_ecran(c, {
+                    'paiement': ajouter(' Ajout paiement.'),
+                    'garde': ajouter(' Ajout garde.')})}
+
+    def _verifier(self, modele, langue='fr'):
+        """L'autre version garde son titre et son « Paiement »."""
+        lu = Ecran(T.LIVRAISON, T.TRANCHE_REGLEE,
+                   modeles={T.LIVRAISON: modele}).lire(langue)
+        nu = Ecran(T.LIVRAISON, T.TRANCHE_REGLEE).lire(langue)
+        self.assertEqual(lu['titre'], nu['titre'])
+        self.assertEqual(lu['paiement'], nu['paiement'])
+        self.assertEqual(article(lu, 'paiement'), article(nu, 'paiement'))
+        self.assertEqual([a['cle'] for a in lu['articles']],
+                         [a['cle'] for a in nu['articles']])
+        return lu
+
+    def test_enregistre_sans_les_textes_d_une_version(self):
+        modele, message = self._modele(self._corps, self._corps)
+        for stocke in (modele.surcharges, modele.surcharges_ar):
+            self.assertNotIn('titre', stocke)
+            self.assertNotIn('paiement', stocke)
+            self.assertIn({'cle': 'paiement'}, stocke['articles'])
+        self.assertTrue(message.endswith(
+            'Non repris, car ils sont propres à cette version de la livraison '
+            ': titre, paiement, article « Paiement ».'), message)
+        lu = self._verifier(modele)
+        self.assertIn(RIEN_A_PAYER, article(lu, 'paiement'))
+        self.assertIn('Ajout garde.', article(lu, 'garde'))
+        self._verifier(modele, 'ar')
+
+    def test_modele_deja_stocke_ignore_a_la_lecture(self):
+        surcharges = {
+            'titre': 'Reçu du matériel', 'paiement': {'modalites': 'Chèque.'},
+            'articles': [{'cle': 'paiement', 'titre': 'Paiement',
+                          'paragraphes': ['Le Client reconnaît devoir.'],
+                          'base': True}]}
+        ancien = mock.Mock(surcharges=surcharges, surcharges_ar=dict(surcharges))
+        avant = json.dumps(surcharges)
+        for langue in T.LANGUES:
+            with self.subTest(langue):
+                self._verifier(ancien, langue)
+        self.assertEqual(json.dumps(ancien.surcharges), avant)
+
+    def test_sans_texte_propre_aucun_mot_de_plus(self):
+        modele, message = self._modele(lambda c: {'articles': articles_ecran(
+            c, {'garde': ajouter(' Ajout garde.')})})
+        self.assertTrue(message.endswith('partiront de ces textes.'), message)
+        self._verifier(modele)
+
+    def test_les_actes_a_une_version_gardent_tout(self):
+        modele, message = self._modele(
+            lambda c: {'titre': 'Contrat de pose'}, type_acte=T.CONTRAT,
+            variante='')
+        self.assertEqual(modele.surcharges['titre'], 'Contrat de pose')
+        self.assertNotIn('propres', message)
+
+
+class ModeleLivraisonTests(TestCase):
+
+    def test_modele_de_livraison_sans_texte_propre_a_une_version(self):
+        from django.contrib.auth import get_user_model
+
+        from apps.documents.models import ModeleActe
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import DIRECTEUR_PERMISSIONS
+        v = Vente(self)
+        role = Role.objects.create(
+            company=v.company, nom='Directeur', est_systeme=True,
+            permissions=list(DIRECTEUR_PERMISSIONS))
+        client = api(get_user_model().objects.create_user(
+            username=f'ctr-modele-{v.company.pk}', password='x',
+            company=v.company, role=role))
+        source = v.acte(T.LIVRAISON, T.RESTE_A_REGLER)
+        autre = v.acte(T.LIVRAISON, T.TRANCHE_REGLEE)
+
+        def contenu(acte):
+            r = client.get(ACTE.format(acte.pk))
+            self.assertEqual(r.status_code, 200, r.data)
+            return r.data['contenu']
+
+        titre, paiement = contenu(autre)['titre'], article(
+            contenu(autre), 'paiement')
+        self.assertIn(RIEN_A_PAYER, paiement)
+        corps = {'titre': 'Reçu du matériel', 'articles': articles_ecran(
+            contenu(source), {'paiement': ajouter(' Ajout paiement.')})}
+        r = client.patch(ACTE.format(source.pk), {'surcharges': corps},
+                         format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        r = client.post(ACTE.format(source.pk) + 'modele/')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertIn(PROPRES, r.data['detail'])
+        modele = ModeleActe.objects.get(company=v.company, type=T.LIVRAISON)
+        self.assertNotIn('titre', modele.surcharges)
+        self.assertIn({'cle': 'paiement'}, modele.surcharges['articles'])
+        # Un modèle enregistré avant cette règle : ignoré à la lecture.
+        source.refresh_from_db()
+        for surcharges in (modele.surcharges, source.surcharges):
+            ModeleActe.objects.filter(pk=modele.pk).update(
+                surcharges=surcharges)
+            lu = contenu(autre)
+            self.assertEqual((lu['titre'], article(lu, 'paiement')),
+                             (titre, paiement))

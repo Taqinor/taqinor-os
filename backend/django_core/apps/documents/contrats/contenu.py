@@ -26,6 +26,7 @@ from django.utils import timezone
 from . import ecarts_vente as E
 from . import etapes_paiement as EP
 from . import faits_chantier as F
+from . import modele_livraison as ML
 from . import piece_vente as PV
 from . import types as T
 # Les textes personnalisés (gabarits, alignement, validation) vivent dans
@@ -1405,7 +1406,7 @@ def _construire(acte, langue='fr', lecture=None, *, avec_modele=True,
             for t in T.TYPES}
     contenu = _contenu_vivant(acte, langue, lecture, vente, refs)
     modele_contrat = lecture.modele(T.CONTRAT) if avec_modele else None
-    modele = lecture.modele(acte.type) if avec_modele else None
+    modele = ML.lu(lecture.modele(acte.type) if avec_modele else None, acte.type)
     date_fixee = _appliquer_modeles_communs(contenu, acte, modele_contrat,
                                             modele)
     if acte.type != T.CONTRAT:
