@@ -306,6 +306,31 @@ class RenduHtmlTests(unittest.TestCase):
                     self.assertNotIn(interdit, corps)
                 self.assertNotIn('paraphe', html)
 
+    def test_cadre_societe_imprime_la_vraie_date_d_emission(self):
+        """ACTR65 — « Émis électroniquement le … » porte le jour de l'émission
+        (``emis_le``, figé), « Fait à … le » la date du document ; un contenu
+        sans la clé (émis avant) garde la date du document aux deux."""
+        from apps.documents.contrats.rendu import composants
+        from apps.documents.contrats.rendu.libelles import libelle
+        for cle, langue, contenu in exemples_deux_langues():
+            contenu = {**contenu, 'brouillon': False,
+                       'date_document': '2030-01-01'}
+            document, emission = (composants.date_longue(jour, langue)
+                                  for jour in ('2030-01-01', '2026-12-05'))
+            for pose, attendue, autre in (
+                    ({'emis_le': '2026-12-05'}, emission, document),
+                    ({}, document, emission)):
+                with self.subTest(exemple=cle, langue=langue, pose=pose):
+                    bas = html_de({**contenu, **pose}).split(
+                        'class="signatures"')[1]
+                    fait_a, cadres = bas.split('</p>', 1)
+                    self.assertIn(texte_html(document), texte_html(fait_a))
+                    cadres = texte_html(cadres)
+                    self.assertIn(texte_html(libelle(
+                        'emis_le', langue, date=attendue)), cadres)
+                    self.assertNotIn(texte_html(libelle(
+                        'emis_le', langue, date=autre)), cadres)
+
     def test_cadre_societe_d_un_brouillon_ne_valide_rien(self):
         """Un brouillon n'est pas émis : son cadre le dit (« PROJET —
         document non émis ») et ne porte ni date d'émission ni engagement."""
@@ -604,8 +629,8 @@ class ReservesDuPvDeReceptionHtmlTests(unittest.TestCase):
         from apps.documents.tests.test_contrats_dossier import (
             LecturePure, acte_pur, chantier_pur, vente_pure)
         phrases = {  # donnée → (langue → les phrases qu'elle seule autorise)
-            'service': {'fr': ('votre installation fonctionne', 'documents et fonctionne,'),
-                        'ar': ('ومنظومتكم تشتغل', 'الوثيقتين وتشتغل،')},
+            'service': {'fr': ('votre installation fonctionne', 'conforme et fonctionne,'),
+                        'ar': ('ومنظومتكم تشتغل', 'لذلك وتشتغل،')},
             'notices': {'fr': ('sont remises au Client ce jour',),
                         'ar': ('وتُسلَّم إلى الزبون في هذا اليوم دلائل الاستعمال',)}}
         for service in (False, True):

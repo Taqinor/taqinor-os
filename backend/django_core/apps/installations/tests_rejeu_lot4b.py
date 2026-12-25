@@ -18,7 +18,8 @@ from apps.installations import (
     partage_rapport, public_views, tests_synthese_chantiers, whatsapp_client,
 )
 from apps.installations.droits_intervention import (
-    MESSAGE_COMPTE_RENDU_AU_BUREAU, MESSAGE_RESERVE_AU_BUREAU, message_du_refus,
+    GESTES_AU_BUREAU, MESSAGE_COMPTE_RENDU_AU_BUREAU, MESSAGE_RESERVE_AU_BUREAU,
+    message_du_refus,
 )
 from apps.installations.models import Installation, Intervention, Reserve, VoiceMemo
 from apps.records.models import Attachment
@@ -75,11 +76,13 @@ class PhraseDuRefusTests(SimpleTestCase):
     def test_phrase_selon_les_champs(self):
         for champs in ({'compte_rendu'}, {'compte_rendu', 'statut'}):
             self.assertEqual(message_du_refus(champs), MESSAGE_COMPTE_RENDU_AU_BUREAU)
-        for champs in ((), {'statut'}, {'date_prevue', 'statut'}):
+        for champs in ((), {'statut'}):
             self.assertEqual(message_du_refus(champs), MESSAGE_RESERVE_AU_BUREAU)
+        # ACHT1979 — la date changée est nommée, seule ou avec le compte rendu.
+        self.assertEqual(message_du_refus({'date_prevue', 'statut'}), GESTES_AU_BUREAU['redater'])
         mixte = message_du_refus({'compte_rendu', 'date_prevue'})
         self.assertIn(MESSAGE_COMPTE_RENDU_AU_BUREAU, mixte)
-        self.assertIn(MESSAGE_RESERVE_AU_BUREAU, mixte)
+        self.assertIn(GESTES_AU_BUREAU['redater'], mixte)
 
 
 class UnSonNEstPasUnePhotoTests(SimpleTestCase):
@@ -135,6 +138,36 @@ class DocumentDuClientSansBaseTests(SimpleTestCase):
         self.assertEqual(self._payload(False), [])
         self.assertEqual([li['quantite_utilisee'] for li in self._payload(True)], [216])
         self.assertEqual(intervention_pdf._consommation_payload(SimpleNamespace()), [])
+
+    def test_une_prestation_n_est_pas_du_materiel_pose(self):
+        """Rejeu du lot 4 : le client lisait « Installation et mise en service 1 »."""
+        def ligne(nom, pk=None, role=''):
+            produit = pk and SimpleNamespace(nom=nom, role_devis=role, categorie=None)
+            return SimpleNamespace(
+                produit_id=pk, produit=produit, designation=nom, hors_nomenclature=False,
+                quantite_prevue=1, quantite_utilisee=1, variance=0, justification='')
+        lignes = [ligne('Panneau 550 W', 1, 'panneau'),
+                  ligne('Installation et mise en service', 2),
+                  ligne('Forfait équipe', 3), ligne('Serre-câbles')]
+        servi = intervention_pdf._consommation_payload(SimpleNamespace(
+            installation=SimpleNamespace(bom=[{'produit_id': 3, 'nature': 'service'}]),
+            consommation=SimpleNamespace(
+                valide=True, lignes=SimpleNamespace(select_related=lambda *a: lignes))))
+        self.assertEqual([li['designation'] for li in servi], ['Panneau 550 W', 'Serre-câbles'])
+
+    def test_rentree_au_depot_suit_la_regle_de_ma_journee(self):
+        """Rejeu du lot 4 : journée finie, intervention encore « Sur site »."""
+        from datetime import timedelta
+        from django.utils import timezone
+        from apps.installations.serializers_gps import InterventionGpsChampsMixin
+        maintenant = timezone.now()
+        jour = timezone.localdate(maintenant)
+        for statut, retour, prevue, attendu in (
+                ('sur_site', maintenant, jour, True), ('en_route', maintenant, jour, True),
+                ('sur_site', None, jour, False), ('terminee', maintenant, jour, False),
+                ('sur_site', maintenant, jour + timedelta(days=1), False)):
+            iv = SimpleNamespace(statut=statut, retour_depot_le=retour, date_prevue=prevue)
+            self.assertIs(InterventionGpsChampsMixin().get_rentree_au_depot(iv), attendu)
 
     def _html(self, **contexte):
         return intervention_pdf._render_html('compte_rendu_intervention.html', {
@@ -270,7 +303,7 @@ class CompteRenduAuBureauTests(_Socle):
                          (MESSAGE_COMPTE_RENDU_AU_BUREAU, 'droit_manquant'))
         r = self._api('Technicien').patch(
             self.url, {'date_prevue': '2027-01-05'}, format='json')
-        self.assertEqual((r.status_code, r.data['detail']), (403, MESSAGE_RESERVE_AU_BUREAU))
+        self.assertEqual((r.status_code, r.data['detail']), (403, GESTES_AU_BUREAU['redater']))
         r = self._api('Technicien').post(
             f'{self.url}noter/', {'body': 'Pose finie.'}, format='json')
         self.assertEqual(r.status_code, 201, r.data)

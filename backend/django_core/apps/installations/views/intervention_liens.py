@@ -78,10 +78,10 @@ class InterventionReserveeAuBureauMixin(RequeteLisibleMixin):
                 or corps.get('statut') not in STATUTS_DU_TERRAIN)
 
     def _refuser_au_terrain(self, request):
-        # P48-04 — un PATCH est refusé avec la phrase des champs envoyés.
-        ecriture = getattr(self, 'action', None) in ('update', 'partial_update')
-        corps = request.data if ecriture and hasattr(request.data, 'keys') else {}
-        self.permission_denied(request, message=refus_de_role(message_du_refus(corps)))
+        # P48-04, ACHT1979 — la phrase nomme le geste essayé (action ou champs).
+        corps = request.data if hasattr(request.data, 'keys') else {}
+        self.permission_denied(request, message=refus_de_role(
+            message_du_refus(corps, getattr(self, 'action', None))))
 
     def check_permissions(self, request):
         refuse = (not peut_modifier_la_fiche(request.user)

@@ -16,7 +16,7 @@ from unittest import mock
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.db import connection
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
@@ -56,6 +56,47 @@ def _avec_un_acompte():
                        return_value=[facture]),
             mock.patch('apps.installations.fil_chantier.paiements_des_factures',
                        return_value=[PAIEMENT]))
+
+
+class PhrasesDuFilTests(SimpleTestCase):
+    """ACHT1982 — un seul point final, et le compte de l'écran Matériel."""
+
+    def test_un_motif_fini_par_un_point_n_en_a_pas_deux(self):
+        from apps.installations import annulation_intervention
+        interv = SimpleNamespace(annulee=False, statut='a_preparer', installation_id=None)
+        for motif in ('Client absent', 'Client absent.'):
+            with self.subTest(motif=motif), mock.patch.object(
+                    annulation_intervention, 'annuler_intervention') as annule:
+                annulation_intervention.annuler_intervention_motivee(interv, None, motif)
+                self.assertEqual(annule.call_args.args[3],
+                                 'Intervention annulée — motif : Client absent.')
+
+    def test_sorties_du_fil_et_ecran_materiel_disent_le_meme_compte(self):
+        from django.utils import timezone
+
+        from apps.installations import carte_chantier, fil_chantier
+        from apps.installations.models import Installation
+        produits = {pk: SimpleNamespace(pk=pk, nom=nom, role_devis=role, categorie=None)
+                    for pk, nom, role in ((1, 'Panneau 550 W', ''), (2, 'Onduleur 5 kW', ''),
+                                          (3, 'Transport', 'transport'))}
+        chantier = Installation(pk=7, company_id=1, statut='installe', bom=[])
+        # Le produit 1 soldé en deux fois reste UN article, comme à l'écran.
+        soldes = [SimpleNamespace(id=i, new_value=f'{pid}:1', old_value='DEV-1', body='',
+                                  created_at=timezone.now(), user_id=None, user=None,
+                                  field='reservation_soldee_vente', kind='note')
+                  for i, pid in enumerate((1, 2, 3, 1), 1)]
+        activites = mock.Mock()
+        activites.select_related.return_value.order_by.return_value = soldes
+        with mock.patch.object(carte_chantier, '_quantites', return_value={1: 1, 2: 1, 3: 1}), \
+                mock.patch('apps.installations.materiel_chantiers._produits',
+                           return_value=produits), \
+                mock.patch.object(carte_chantier, '_lectures_groupees',
+                                  return_value=({1: 0, 2: 0}, [], {}, {})):
+            total = carte_chantier.comptes_materiel([chantier])[7]['total']
+            titres = [e['titre'] for e in fil_chantier._journal(
+                mock.Mock(wraps=chantier, activites=activites, company_id=1, bom=[]))]
+        self.assertEqual(total, 2)
+        self.assertEqual(titres, [f'Matériel sorti du stock : {total} lignes'])
 
 
 class FilChantierTests(TestCase):
@@ -382,6 +423,27 @@ class FilChantierTests(TestCase):
         self.assertIn('Matériel rendu au stock : 1 ligne ', textes)
         self.assertEqual(self.inst.activites.filter(
             field='reservation_soldee_vente').count(), 8)
+
+    def test_acht1982_le_fil_et_l_ecran_materiel_disent_le_meme_compte(self):
+        """Une prestation soldée par la vente n'est pas du matériel sorti."""
+        from apps.installations.carte_chantier import comptes_materiel
+        from apps.stock.models import Produit
+        n = next(_seq)
+        produits = [Produit.objects.create(
+            company=self.company, nom=nom, sku=f'ACHT1982-{n}-{i}', role_devis=role,
+            prix_vente=Decimal('10'), quantite_stock=0)
+            for i, (nom, role) in enumerate((('Panneau 550 W', ''), ('Onduleur 5 kW', ''),
+                                             ('Transport', 'transport')))]
+        self.inst.bom = [{'produit_id': p.id, 'designation': p.nom, 'quantite': 1} for p in produits]
+        self.inst.save(update_fields=['bom'])
+        for p in produits:
+            self._solde('DEV-L5-01', p.id, 1, f'Réservation {p.sku} soldée par DEV-L5-01 '
+                        '(1 déjà sorti(s) par la vente).')
+        total = comptes_materiel([self.inst])[self.inst.pk]['total']
+        self.assertEqual(total, 2)
+        self.assertEqual([e['titre'] for e in self._fil(self.directeur).data['entrees']
+                          if e['id'].startswith('sortie-')],
+                         [f'Matériel sorti du stock : {total} lignes'])
 
     def test_technicien_sans_entree_paiement(self):
         a, b = _avec_un_acompte()

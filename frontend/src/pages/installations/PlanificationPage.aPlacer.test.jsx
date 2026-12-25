@@ -245,8 +245,7 @@ describe('PlanificationPage — Planning de la semaine : à placer', () => {
     api.getPlanningSemaine.mockReturnValue(new Promise(() => {}))
     await userEvent.click(screen.getByRole('button', { name: 'Planifier la pose' }))
     await waitFor(() => expect(carteDe(p.client).closest('.pl-bande')).toBe(bandeDe(libre.nom)))
-    expect(api.planifierPose.mock.calls[0][1]).toMatchObject({ date_pose_prevue: '2026-12-24', date_pose_fin_prevue: '2026-12-25' })
-    expect(api.updateIntervention).toHaveBeenCalledWith(612, expect.objectContaining({ date_prevue: '2026-12-25' }), { suppressErrorToast: true })
+    expect(api.deplacerPose.mock.calls[0][1]).toMatchObject({ jours: [{ intervention: 611, date: '2026-12-24' }, { intervention: 612, date: '2026-12-25' }], equipe: libre.equipe_id })
     expect(carteDe(p.client).closest('.pl-rang')).toHaveAttribute('data-au', '2026-12-25')
     expect(screen.queryByText((t) => t.startsWith(p.client), { selector: '.pl-placer__titre' })).toBeNull()
     // Posée par erreur : le bandeau mène droit au retrait.

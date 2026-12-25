@@ -118,6 +118,17 @@ def chantiers_du_compte(qs, user):
     return qs.filter(Q(pk__in=portee.order_by().values('pk')) | Q(Exists(siennes)))
 
 
+def mes_chantiers(qs, user):
+    """« Mes chantiers » (ACHT1916) : dans ``qs`` (déjà borné à la portée du
+    compte, jamais élargi ici), ceux dont ``user`` est le responsable OU où il
+    sort lui-même (``interventions_de_la_personne``, intervention non annulée).
+    Sans jointure : un chantier paraît une fois."""
+    from .models import Intervention
+    siennes = interventions_de_la_personne(Intervention.objects.filter(
+        installation=OuterRef('pk'), company_id=user.company_id, annulee=False), user)
+    return qs.filter(Q(technicien_responsable=user) | Q(Exists(siennes)))
+
+
 def scoper_chantiers_lus(qs, user):
     """Nom lu par la fiche et la recherche globale : ``chantiers_du_compte``."""
     return chantiers_du_compte(qs, user)

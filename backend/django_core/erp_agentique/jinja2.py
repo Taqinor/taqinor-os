@@ -2,6 +2,8 @@
 from django.utils import timezone
 from jinja2 import Environment, select_autoescape
 
+from core import affichage_chantier
+
 
 class _MaintenantVivant:
     """AUD308 — `now` évalué à CHAQUE rendu, jamais au démarrage du process.
@@ -53,5 +55,12 @@ def environment(**options):
         # AUD308 — proxy évalué au rendu (voir _MaintenantVivant) : cette
         # factory n'est exécutée qu'une fois par process.
         'now': _MaintenantVivant(),
+    })
+    # Filtres des gabarits PDF de chantier (nombres français, ville non répétée).
+    # Posés ICI, avec l'environnement : posés une fois au démarrage sur le moteur
+    # du moment, ils manquaient dès que Django en refaisait un.
+    env.filters.update({
+        nom: getattr(affichage_chantier, nom)
+        for nom in ('nombre_compact', 'adresse_et_ville', 'ville_manquante')
     })
     return env

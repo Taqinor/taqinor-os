@@ -546,6 +546,7 @@ describe('ACHT1380 — Réception avec le client', () => {
     installationsApi.getChantierReception.mockRejectedValue({ response: { status: 404 } })
     monter({ role: 'user', role_nom: 'Technicien', permissions: ['installation_voir'] })
     const note = await screen.findByText(/Les réserves de ce chantier ne sont pas disponibles pour votre compte/)
+    expect(screen.queryByText(/Tout est enregistré/)).toBeNull()
     const temps = document.querySelector('[data-etape="reserves"]')
     expect(temps.querySelector('small').textContent).toBe('non disponibles')
     expect(temps.dataset.fait).toBe('non')

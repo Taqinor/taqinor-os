@@ -88,7 +88,8 @@ class DateDePoseUniqueTests(TestCase):
         action = fiche['prochaine_action']
         self.assertEqual(action['cle'], 'confirmer_pose')
         self.assertTrue(action['libelle'].startswith('Confirmer la pose'), action)
-        self.assertEqual(action['detail'], f"Pose du {prochaine_action._jour(self.pose)} : "
+        self.assertEqual(action['detail'], "Tout est prêt de notre côté. "
+                                           f"Pose du {prochaine_action._jour(self.pose)} : "
                                            "le client n'a pas encore confirmé.")
 
         liste = self._get(BASE)

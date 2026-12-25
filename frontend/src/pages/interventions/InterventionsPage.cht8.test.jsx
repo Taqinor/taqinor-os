@@ -110,6 +110,29 @@ describe('InterventionsPage — CHT8 deep-link ?id=', () => {
     expect(installationsApi.getInterventionHistorique).toHaveBeenCalledWith(202)
   })
 
+  // Rejeu du lot 4 — journée finie, intervention ouverte : plus jamais dite « Sur site ».
+  it('une équipe rentrée se lit « Rentrée au dépôt », en liste comme dans la fiche', async () => {
+    installationsApi.getInterventions.mockResolvedValue({ data: [
+      { ...ITEMS[1], statut: 'sur_site', rentree_au_depot: true }] })
+    render(
+      <MemoryRouter initialEntries={['/interventions?id=202']}>
+        <InterventionsPage />
+      </MemoryRouter>,
+    )
+    const fiche = await screen.findByRole('dialog')
+    expect(within(fiche).getByText(/la journée est finie, l'intervention reste ouverte/)).toBeInTheDocument()
+    expect(screen.getAllByText('Rentrée au dépôt').length).toBeGreaterThanOrEqual(1)
+  })
+
+  it('le tableau ne compte plus une équipe rentrée parmi celles sur site', async () => {
+    localStorage.setItem('taqinor.interventions.view', 'kanban')
+    installationsApi.getInterventions.mockResolvedValue({ data: [
+      { ...ITEMS[1], statut: 'sur_site', rentree_au_depot: true }] })
+    render(<MemoryRouter initialEntries={['/interventions']}><InterventionsPage /></MemoryRouter>)
+    expect(await screen.findByText('0 · 1 rentrée')).toBeInTheDocument()
+    expect(screen.getByText('Rentrée au dépôt')).toBeInTheDocument()
+  })
+
   it("sans ?id=, aucune fiche ne s'ouvre automatiquement", async () => {
     render(
       <MemoryRouter initialEntries={['/interventions']}>

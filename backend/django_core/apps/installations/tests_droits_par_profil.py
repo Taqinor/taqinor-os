@@ -9,7 +9,7 @@ from unittest import mock
 
 from django.apps import apps as django_apps
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -35,6 +35,46 @@ def _api(user):
     api = APIClient()
     api.force_authenticate(user)
     return api
+
+
+class RefusNommeLeGesteTests(SimpleTestCase):
+    """ACHT1979 — le refus au Technicien nomme le geste essayé, lui seul."""
+
+    CAS = (
+        ('annuler', {'motif': 'Pluie'}, 'Annuler une intervention est réservé'),
+        ('destroy', {}, 'Supprimer une intervention est réservé'),
+        ('confirmer_rdv', {'date_prevue': '2027-01-05'},
+         "Changer la date d'une intervention est réservé"),
+        ('replanifier_en_masse', {'jour': '2027-01-05'},
+         "Changer la date d'une intervention est réservé"),
+        ('partial_update', {'date_prevue': '2027-01-05', 'statut': 'en_route'},
+         "Changer la date d'une intervention est réservé"),
+        ('partial_update', {'statut': 'validee'}, 'Valider une intervention est réservé'),
+        ('partial_update', {'technicien': 4}, 'Modifier une intervention est réservé'),
+        ('create', {'type_intervention': 'pose'},
+         'Créer ou planifier une intervention est réservé'),
+    )
+
+    def _phrase(self, action, corps):
+        from apps.installations.views.intervention_liens import (
+            InterventionReserveeAuBureauMixin,
+        )
+        vue = InterventionReserveeAuBureauMixin()
+        vue.action, vue.permission_denied = action, mock.Mock()
+        vue._refuser_au_terrain(mock.Mock(data=corps))
+        return vue.permission_denied.call_args.kwargs['message']['detail']
+
+    def test_chaque_refus_nomme_son_geste(self):
+        for action, corps, debut in self.CAS:
+            with self.subTest(action=action, corps=corps):
+                self.assertTrue(self._phrase(action, corps).startswith(debut),
+                                self._phrase(action, corps))
+
+    def test_deux_gestes_dans_le_meme_envoi_sont_dits_tous_les_deux(self):
+        phrase = self._phrase('partial_update', {
+            'compte_rendu': 'Fini.', 'statut': 'validee', 'date_prevue': '2027-01-05'})
+        for mot in ('Le compte rendu', 'Valider une', 'Changer la date'):
+            self.assertIn(mot, phrase)
 
 
 class RoutesSoeursParProfilTests(TestCase):
@@ -538,14 +578,18 @@ def _juge(vue, action, url, api, facon):
     """La vraie route, ses vraies gardes et sa vraie portée ; seul le corps de
     l'action est remplacé par la lecture de l'objet (aucun effet, aucun 404
     d'un sous-objet absent du corps)."""
+    from rest_framework.parsers import JSONParser
     from rest_framework.response import Response
 
     def lire(self, request, *args, **kwargs):
         self.get_object()
         return Response({})
+    # Une route d'envoi de fichier ne lit pas de JSON (415 avant tout refus).
+    formats = getattr(getattr(vue, action), 'kwargs', {}).get('parser_classes') or [JSONParser]
+    corps = {'format': 'json' if JSONParser in formats else 'multipart'}
     with mock.patch.object(vue, action, lire):
         methode = getattr(api, facon.get('methode', 'POST').lower())
-        return methode(url, facon.get('corps') or {}, format='json').status_code
+        return methode(url, facon.get('corps') or {}, **corps).status_code
 
 
 class EcrituresOuvertesTests(TestCase):

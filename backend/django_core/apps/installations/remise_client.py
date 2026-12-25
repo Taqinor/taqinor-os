@@ -100,6 +100,14 @@ def bloc_remise(installation, peut_cocher):
             'notice': notice(installation)}
 
 
+def fige_par_le_pv(installation, cle, remis):
+    """ACHT1973 — le client a signé le PV de réception avec cette pièce cochée :
+    la décocher réécrirait ce qu'il a reçu. Cocher reste libre (le PV signé est
+    lui-même une pièce à remettre) ; redemander le même état ne change rien."""
+    from .selectors_recette import pv_reception_signe
+    return not remis and cle in coches(installation) and pv_reception_signe(installation)
+
+
 def noter(installation, cle, libelle, remis, user):
     """Écrit la coche au journal (rien si l'état est déjà celui demandé)."""
     if (cle in coches(installation)) == remis:

@@ -695,6 +695,8 @@ class ReceptionChantierTests(TestCase):
                 self.assertIs(lu['peut_ajouter_reserve'], False)
                 self.assertIs(lu['peut_lever_reserve'], False)
                 api = _auth(user)
+                # Rejeu du lot 4 : il lit aussi la liste des réserves elle-même.
+                self.assertEqual(api.get(routes).status_code, 200)
                 self.assertEqual(api.post(routes, corps, format='json').status_code, 404)
                 self.assertEqual(api.post(
                     f'{routes}{reserve.id}/lever/', {}, format='json').status_code, 404)
