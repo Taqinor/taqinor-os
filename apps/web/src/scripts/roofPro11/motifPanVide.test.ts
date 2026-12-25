@@ -391,3 +391,23 @@ describe('ACAL2164 — « 1 panneau », jamais « 1 panneaux »', () => {
     expect(lu).not.toMatch(/\b1 (panneaux|couvrent|posés)\b/);
   });
 });
+
+// ACAL2164 — le comparatif des variantes et les notes de la pose : mêmes accords à UN panneau.
+describe('ACAL2164 — la carte de variante et les notes de pose à un seul panneau', () => {
+  it('la ligne de chiffres dit « 1 panneau », estimée ou posée, et « 2 panneaux »', async () => {
+    const { texteChiffresVariante } = await import('./chiffresVariante');
+    const { motPanneaux, motPoses } = await import('./affichageErp');
+    const fmt = (n: number) => String(n);
+    const un = { count: 1, kwc: 0.7, annualKwh: 1200 };
+    const posee = { count: 1, kwc: 0.7, annualKwh: 1200, estimee: false };
+    for (const erp of [false, true, 'pompage'] as const) {
+      for (const p of [null, posee, { ...posee, estimee: true }]) {
+        const lu = texteChiffresVariante(un, p as never, null, fmt, fmt, erp);
+        expect(lu).toContain('1 panneau ·');
+        expect(lu).not.toContain('1 panneaux');
+      }
+    }
+    expect(texteChiffresVariante({ ...un, count: 2 }, null, null, fmt, fmt)).toContain('2 panneaux ·');
+    expect([motPanneaux(1), motPanneaux(2), motPoses(1), motPoses(0), motPoses(2)]).toEqual(['panneau', 'panneaux', 'posé', 'posé', 'posés']);
+  });
+});

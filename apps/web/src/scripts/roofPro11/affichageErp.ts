@@ -166,6 +166,8 @@ const ecartALaCible = (placed: number, cible: number): string =>
 
 /** ACAL2164 — accord au singulier : « 1 panneau », « 4 panneaux ». */
 export const motPanneaux = (n: number): string => (n === 1 ? 'panneau' : 'panneaux');
+/** ACAL2164 — l'accord de « posé(s) » dans les notes de la pose. */
+export const motPoses = (n: number): string => (n > 1 ? 'posés' : 'posé');
 
 /** ACAL2164 — « 1 posé », « 4 posés » : accord au singulier à la source. */
 const comptePoses = (n: number): string => `${fmt(n)} ${n === 1 ? 'posé' : 'posés'}`;

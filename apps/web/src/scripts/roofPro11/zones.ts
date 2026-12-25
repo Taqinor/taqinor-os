@@ -20,7 +20,7 @@ import { type Obstacle } from '../../lib/obstacles';
 import { pivoterSite } from './siteRotation'; // ACAL514
 import { hasManualEdits } from '../../lib/layoutVariability'; // D-ACAL-250 — la même règle « à la main » que prefill.ts
 import { motifPanVerrouille } from './panVerrouille'; // ACAL520
-import { peindreTotalProduction, phraseTaillesDuChiffrage, texteTotalProduction } from './affichageErp'; import { partRaccordeeTotale } from './chiffresVariante'; // ACAL1418, T4-X9-007, lot 11
+import { motPanneaux, peindreTotalProduction, phraseTaillesDuChiffrage, texteTotalProduction } from './affichageErp'; import { partRaccordeeTotale } from './chiffresVariante'; // ACAL1418, T4-X9-007, lot 11
 import { kwcDuSite, peindrePhraseTailles } from './tailleConception'; // T4-X9-007, R26-5
 import { poseAfficheeDuPan } from './poseEnregistree'; // T4-X2-010
 import { garderPoseProposee, poseSeulementProposee } from './besoinDuPanVu'; // ACAL2167
@@ -618,7 +618,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     }).filter((p) => p.r != null && p.r.panels > 0);
     const watts = new Set(poses.map((p) => (p.module ?? MODULE_PAR_DEFAUT_ATELIER).pmaxWc));
     const watt = watts.size > 1 ? null : watts.size ? [...watts][0] : MODULE_PAR_DEFAUT_ATELIER.pmaxWc;
-    if (areasTotalPanelsEl) areasTotalPanelsEl.textContent = (watt ? `${fmt(total.panels)} × ${fmt(watt)} W` : `${fmt(total.panels)} panneaux`) + mentionDoublons(ctx);
+    if (areasTotalPanelsEl) areasTotalPanelsEl.textContent = (watt ? `${fmt(total.panels)} × ${fmt(watt)} W` : `${fmt(total.panels)} ${motPanneaux(total.panels)}`) + mentionDoublons(ctx);
     // W97 §2 — 2 décimales : la somme des zones affichées == le total affiché (cf. optimizer.ts).
     const kwcTotal = poses.some((p) => p.module) ? (poses.some((p) => p.kwc == null) ? null
       : poses.reduce((s, p) => s + (p.kwc as number), 0)) : total.kwc;
@@ -683,7 +683,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
           class="w-24 border border-white/15 bg-nuit-900/60 px-1.5 py-0.5 text-[11px] text-lune-soft focus:border-brass-400 focus:outline-none" />`;
         return `<li class="flex flex-wrap items-center gap-x-3 gap-y-1 border ${rowClass} p-3 text-sm" data-area-row="${a.id}">
           <span class="font-semibold text-white">${esc(areaLabel(i))}${etiquettePanExistant(a)}</span>
-          <span class="text-xs text-lune-faint">${propose ? `Aucune pose enregistrée · proposition de ${fmt(vivante?.panels ?? 0)} panneaux, non comptée` : `${panels} panneaux · ${kwc}`}${triParAcces && !(kwc === 'non calculé' && accesDe(a) == null) ? ` · ${mentionAcces(accesDe(a))}` : ''}</span>
+          <span class="text-xs text-lune-faint">${propose ? `Aucune pose enregistrée · proposition de ${fmt(vivante?.panels ?? 0)} ${motPanneaux(vivante?.panels ?? 0)}, non comptée` : `${panels} ${panels === '1' ? 'panneau' : 'panneaux'} · ${kwc}`}${triParAcces && !(kwc === 'non calculé' && accesDe(a) == null) ? ` · ${mentionAcces(accesDe(a))}` : ''}</span>
           ${buildingInput}
           <span class="ml-auto flex items-center gap-2">${garderBtn}${boutonReporterReglages(a.id, areas.length)}${lockBtn}${viewBtn}${delBtn}</span>
         </li>`;
@@ -700,7 +700,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
           .map((b, rang) => {
             const rows = ordre.filter((a) => (a.buildingId ?? null) === b.buildingId);
             const header = `<li class="border border-white/20 bg-nuit-900/60 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-lune-faint" data-building-header="${esc(b.buildingId ?? '')}">
-              ${esc(buildingLabel(b.buildingId, rang + 1))} — ${fmt(b.panels)} panneaux · ${b.kwc.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} kWc
+              ${esc(buildingLabel(b.buildingId, rang + 1))} — ${fmt(b.panels)} ${motPanneaux(b.panels)} · ${b.kwc.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} kWc
             </li>`;
             return header + rows.map((a) => rowHtml(a, indexOf.get(a.id) ?? 0)).join('');
           })
