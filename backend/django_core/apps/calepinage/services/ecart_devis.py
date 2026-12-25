@@ -271,11 +271,16 @@ def avec_batterie_du_devis(servi, calepinage):
 
 
 def pompe_du_devis(calepinage):
-    """D-ACAL-322 — la pompe que vend le devis agricole courant du lead :
-    ``{produit, designation, pompe_kw}`` ou ``None``. La MÊME lecture que celle de
-    l'atelier (``views.chiffrage_contexte``), bornée société, aucun prix. Même cliquet."""
+    """D-ACAL-322 — la pompe que vend le devis du calepinage : ``{produit, designation,
+    pompe_kw}`` ou ``None``. Le devis LIÉ d'abord, et lui seul quand il existe (jamais la
+    pompe d'un autre devis du lead sous sa référence) ; sans devis lié, le devis agricole
+    courant du lead, la lecture de l'atelier (``views.chiffrage_contexte``). Bornée société,
+    aucun prix. Même cliquet."""
     from apps.ventes.selectors_calepinage import cible_du_devis_agricole_du_lead as cible
+    from apps.ventes.selectors_pompage import pompe_du_devis_lie
 
+    if getattr(calepinage, 'devis_id', None):
+        return pompe_du_devis_lie(calepinage.devis_id, getattr(calepinage, 'company', None))
     lu = cible(getattr(calepinage, 'lead_id', None), getattr(calepinage, 'company', None))
     return (lu or {}).get('pompe')
 

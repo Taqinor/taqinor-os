@@ -75,6 +75,8 @@ _RESERVES = (
      'The pump sold in the quote does not suit this calculation: no water volume is published.'),
     # Note de l'équipe (aucune pompe au devis à garder) : à l'écran, jamais dans la pièce du client.
     ('aucun devis de pompage de ce lead', '', ''),
+    # Note de l'équipe sur les DROITS du compte (D-ACAL-106) : à l'écran, jamais dans la pièce du client.
+    ('demande le droit de lire les devis', '', ''),
     ('agricole_pump_hours',
      "Irradiation du site indisponible : le volume journalier est estimé à "
      "partir du débit et des heures de pompage habituelles de la société.",

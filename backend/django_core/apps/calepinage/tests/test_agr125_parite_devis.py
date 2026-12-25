@@ -498,6 +498,31 @@ class PariteVolumesDevisCalepinageTest(TestCase):
             rendu = self._calepinage(dict(self._complet(), pompe_gardee='devis'))
         self.assertEqual(rendu['pompe']['produit'], petite.pk)
         self.assertTrue(any('droit de lire les devis' in a for a in rendu['avertissements']), rendu['avertissements'])
+        # La phrase sur les droits est une note de l'équipe : jamais dans la pièce remise au client.
+        for langue in ('fr', 'en'):
+            page = self._rapport_imprime(langue)
+            self.assertNotIn('droit de lire les devis', page)
+            self.assertNotIn('garder la pompe du devis', page)
+
+    def test_dacal322_la_pompe_lue_est_celle_du_devis_lie_pas_du_plus_recent(self):
+        """Deux devis de pompage sur le lead : le calepinage est lié au PREMIER ; un devis plus récent du
+        même lead ne prête jamais sa pompe (ni au calcul gardé, ni au rapport)."""
+        from apps.calepinage.services.ecart_devis import pompe_du_devis
+
+        petite = self._petite_pompe()
+        lie = self._devis_de_pompage(petite, reference='DEV-202612-0401')
+        self._devis_de_pompage(self.pompe, reference='DEV-202612-0402')  # plus récent, autre pompe
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(devis_id=lie.pk)
+        self.calepinage.refresh_from_db()
+        self.assertEqual(pompe_du_devis(self.calepinage)['produit'], petite.pk)
+        rendu = self._calepinage(dict(self._complet(), pompe_gardee='devis'))
+        self.assertEqual(rendu['pompe']['produit'], petite.pk)
+        self.assertNotIn('Pompe du devis', self._rapport_imprime())
+        # Le devis lié d'une AUTRE société ne prête rien.
+        autre = Company.objects.create(nom='AGR125 Tiers', slug='agr125-tiers')
+        Devis = type(lie)
+        Devis.objects.filter(pk=lie.pk).update(company=autre)
+        self.assertIsNone(pompe_du_devis(self.calepinage))
 
     def test_dacal322_le_choix_est_range_et_recharge(self):
         self._petite_pompe()
