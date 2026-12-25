@@ -172,6 +172,57 @@ class VilleFigeeAuChiffrage(TestCase):
         self.assertEqual(rouvert['etude_params'].get('ville_calcul'),
                          {'ville': 'Agadir', 'reference': 'Agadir'})
 
+    FACTURES = {'factures_hiver_ete': {'hiver_mad': 900, 'ete_mad': 900, 'ete_differente': False}}
+
+    def _envoyer(self, devis):
+        from apps.ventes.domain.envoi import mark_devis_sent
+        mark_devis_sent(devis=devis, user=self.user)
+        return Devis.objects.get(pk=devis.pk)
+
+    def _reenregistrer(self, devis, **etude):
+        """Le geste de l'écran : mêmes lignes, les seuls choix d'écran (+ ``etude``)."""
+        from rest_framework.test import APIClient
+        from rest_framework_simplejwt.tokens import AccessToken
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.user)}')
+        lignes = [{'produit': ligne.produit_id, 'designation': ligne.designation,
+                   'quantite': str(ligne.quantite), 'prix_unitaire': str(ligne.prix_unitaire)}
+                  for ligne in LigneDevis.objects.filter(devis=devis).order_by('pk')]
+        reponse = api.post('/api/django/ventes/devis/%s/replace-lines/' % devis.pk, {
+            'lignes': lignes, 'etude_params': dict({'nombre_proprietes': None}, **etude)}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.content)
+        return Devis.objects.get(pk=devis.pk)
+
+    def _etude(self, devis):
+        etude = dict(devis.etude_params or {})
+        etude.pop('resync_apres_envoi', None)  # horodatage de la correction sur place
+        etude.pop('nombre_proprietes', None)
+        return etude
+
+    def test_sans_lead_envoye_reenregistre_a_l_identique_ne_change_rien(self):
+        for nom, saisie in (('ville du client', {}), ('ville saisie', {'site': {'ville': 'Agadir'}})):
+            with self.subTest(nom):
+                client = Client.objects.create(company=self.company, nom=nom, adresse='12 rue des Orangers, Agadir')
+                _rouvert, devis = self._sans_lead(client, dict(self.FACTURES, **saisie))
+                devis = self._envoyer(devis)
+                self.assertIn('etude_horaire', devis.etude_params)
+                avant, chiffres = self._etude(devis), self._chiffres(devis)
+                apres = self._reenregistrer(devis, **saisie)
+                self.assertEqual(self._etude(apres), avant)
+                self.assertEqual(self._chiffres(apres), chiffres)
+
+    def test_sans_lead_envoye_ville_effacee_garde_la_ville_figee(self):
+        """Un devis parti ne change pas de ville : ni ses chiffres, ni la ville qu'il affiche."""
+        client = Client.objects.create(company=self.company, nom='effacée', adresse='Bd Zerktouni, Casablanca')
+        _rouvert, devis = self._sans_lead(client, dict(self.FACTURES, site={'ville': 'Agadir'}))
+        devis = self._envoyer(devis)
+        chiffres = self._chiffres(devis)
+        apres = self._reenregistrer(devis, site=None)
+        self.assertNotIn('site', apres.etude_params)
+        self.assertEqual(apres.etude_params['ville_calcul'], {'ville': 'Agadir', 'reference': 'Agadir'})
+        self.assertIn('etude_horaire', apres.etude_params)
+        self.assertEqual(self._chiffres(apres), chiffres)
+
     def _chiffres(self, devis):
         from apps.ventes.quote_engine.builder import build_quote_data
         data = build_quote_data(Devis.objects.get(pk=devis.pk))
