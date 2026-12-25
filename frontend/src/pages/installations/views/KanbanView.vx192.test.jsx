@@ -603,6 +603,11 @@ describe('Tous les chantiers · verdict 1', () => {
       expect(/sans nouvelle depuis/.test(container.textContent)).toBe(relance)
     })
 
+  it('C5-4 — chantier en retard : le jour de reprise servi se lit entier, avec son jour de semaine', () => {
+    const { container } = etape([c(1, 'en_cours', { date_pose: '2026-12-27', retard: { en_retard: true, jours: 2 }, etat_carte: { niveau: 'a_regler', libelle: 'En retard de 2 jours, reprise le 27 déc.' } })])
+    expect([...container.querySelectorAll('.cte-etat-texte')].map((e) => e.textContent.replaceAll('\u00a0', ' '))).toEqual(['En retard de 2 jours, reprise dim. 27 déc.'])
+  })
+
   it('E11 — « Équipe à choisir » avant la pose, « Équipe non renseignée » après', () => {
     etape([c(1, 'planifie'), c(2, 'receptionne')])
     expect(screen.getAllByRole('img').map((i) => i.getAttribute('aria-label'))).toEqual(['Équipe à choisir', 'Équipe non renseignée'])
