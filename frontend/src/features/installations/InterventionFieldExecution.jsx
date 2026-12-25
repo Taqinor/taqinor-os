@@ -697,8 +697,29 @@ function Row({ label, value }) {
 }
 
 // ── F7/F8 — Capture guidée + galerie + photos obligatoires manquantes ────────
+function GestesCreneau({ slot, busy, camera, onPhoto, onRafale, onCamera }) {
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <Button size="sm" className="min-h-11" variant="outline" disabled={busy} onClick={() => onPhoto(slot.cle)}>
+        <Camera className="size-4" aria-hidden="true" /> Photo
+      </Button>
+      {/* VX44 — rafale : plusieurs photos d'affilée sans rouvrir
+          le sélecteur, revues avant l'envoi groupé. */}
+      <Button size="sm" className="min-h-11" variant="outline" disabled={busy} onClick={() => onRafale(slot)}
+        title="Prendre plusieurs photos de suite">
+        <Images className="size-4" aria-hidden="true" /> Rafale
+      </Button>
+      <Button size="sm" className="min-h-11" variant="outline" disabled={busy} onClick={() => onCamera(slot.cle)}
+        title="Prendre une photo avec la caméra en direct">
+        <Camera className="size-4" aria-hidden="true" /> {camera ? 'Fermer' : 'Caméra'}
+      </Button>
+    </div>
+  )
+}
 export function PhotosPanel({ intervention, onChanged }) {
   const id = intervention.id
+  // Ajout refusé par le serveur : les photos se voient, sans aucun geste de prise. La corbeille suit `peut_supprimer`.
+  const ajoutOuvert = ecritureOuverte(intervention, 'ajouter_photo')
   const navigate = useNavigate()
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -841,7 +862,7 @@ export function PhotosPanel({ intervention, onChanged }) {
       <Button variant="outline" className="min-h-12" onClick={load}>
         <RotateCw className="size-4" aria-hidden="true" /> Réessayer
       </Button>
-      {!echec?.refus && (
+      {!echec?.refus && ajoutOuvert && (
         <Button variant="outline" className="min-h-12" disabled={busy} onClick={() => pick(undefined)}>
           <Camera className="size-4" aria-hidden="true" /> Prendre une photo sans emplacement
         </Button>
@@ -860,10 +881,12 @@ export function PhotosPanel({ intervention, onChanged }) {
           Silencieux quand tout est envoyé. */}
       <OfflineSyncIndicator />
       {copieDu && <p role="status" className="text-[13px] text-muted-foreground">Copie gardée sur ce téléphone à {heureMaroc(copieDu)}</p>}
-      <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp"
-        className="hidden" onChange={onFile} />
-      <input ref={burstRef} type="file" accept="image/png,image/jpeg,image/webp"
-        multiple capture="environment" className="hidden" onChange={onBurstFiles} />
+      {ajoutOuvert && (<>
+        <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp"
+          className="hidden" onChange={onFile} />
+        <input ref={burstRef} type="file" accept="image/png,image/jpeg,image/webp"
+          multiple capture="environment" className="hidden" onChange={onBurstFiles} />
+      </>)}
 
       {/* VX44 — file de rafale : plusieurs photos prises « de suite » sont
           revues (tourner/retirer) puis envoyées d'un coup vers le créneau. */}
@@ -954,27 +977,12 @@ export function PhotosPanel({ intervention, onChanged }) {
                     {slot.libelle}
                     {slot.obligatoire && <Badge tone="danger">Obligatoire</Badge>}
                   </span>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Button size="sm" className="min-h-11" variant="outline" disabled={busy}
-                      onClick={() => pick(slot.cle)}>
-                      <Camera className="size-4" aria-hidden="true" /> Photo
-                    </Button>
-                    {/* VX44 — rafale : plusieurs photos d'affilée sans rouvrir
-                        le sélecteur, revues avant l'envoi groupé. */}
-                    <Button size="sm" className="min-h-11" variant="outline" disabled={busy}
-                      onClick={() => pickRafale(slot)}
-                      title="Prendre plusieurs photos de suite">
-                      <Images className="size-4" aria-hidden="true" /> Rafale
-                    </Button>
-                    <Button size="sm" className="min-h-11" variant="outline" disabled={busy}
-                      onClick={() => setCamSlot((s) => (s === slot.cle ? null : slot.cle))}
-                      title="Prendre une photo avec la caméra en direct">
-                      <Camera className="size-4" aria-hidden="true" />
-                      {camSlot === slot.cle ? 'Fermer' : 'Caméra'}
-                    </Button>
-                  </div>
+                  {ajoutOuvert && (
+                    <GestesCreneau slot={slot} busy={busy} camera={camSlot === slot.cle} onPhoto={pick} onRafale={pickRafale}
+                      onCamera={(cle) => setCamSlot((s) => (s === cle ? null : cle))} />
+                  )}
                 </div>
-                {camSlot === slot.cle && (
+                {ajoutOuvert && camSlot === slot.cle && (
                   <div className="mb-2 max-w-sm">
                     <CameraCapture
                       onCapture={(file) => uploadPhoto(file, slot.cle)}
@@ -1253,6 +1261,21 @@ function nomsCourts(consignes) {
 // L'heure du Maroc (formateur commun), jamais celle du téléphone ni de sa base de fuseaux.
 const heureDe = (iso) => (iso ? heureMaroc(iso) || null : null)
 
+// Photo demandée, pas encore prise. Ajout refusé par le serveur : la tuile dit ce qui manque, sans se toucher.
+function TuileAPrendre({ slot, suivante, ouverte, onPrendre }) {
+  const long = estLong(slot.libelle) || undefined
+  if (!ouverte) {
+    return <div className="ch-toit__tuile" data-long={long} data-etat="a-prendre"><NomTuile libelle={slot.libelle} /><small>à prendre</small></div>
+  }
+  return (
+    <button type="button" className="ch-toit__tuile" data-long={long} data-etat={suivante ? 'suivante' : 'a-prendre'}
+      aria-label={[slot.libelle, suivante && 'suivante'].filter(Boolean).join(' ')} onClick={() => onPrendre(slot)}>
+      <Camera aria-hidden="true" />
+      <NomTuile libelle={slot.libelle} />
+      {suivante && <small>suivante</small>}
+    </button>
+  )
+}
 // Les deux prochains points de la check-list. Coche refusée par le serveur : chaque point se lit avec son état.
 function PointsSuivants({ items, ouverte, coche, busy, onCocher }) {
   const Ligne = ouverte ? 'label' : 'div'
@@ -1429,6 +1452,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
     Math.min(pdServi.total, slots.filter((s) => s.photos?.length || priseDe(s.cle)).length)) }
   const cl = affiche.checklist
   const cochable = ecritureOuverte(stop, 'chantier_cocher_checklist')
+  const ajoutOuvert = ecritureOuverte(stop, 'ajouter_photo')
   const se = affiche.series
   const valeurs = [
     [arrivee, stop.arrivee_gps_lat != null
@@ -1523,14 +1547,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
             <i className="ch-toit__pastille" data-role="a-envoyer"><CloudUpload aria-hidden="true" /> à envoyer</i>
           </button>
         ) : (
-          <button key={s.cle} type="button" className="ch-toit__tuile" data-long={estLong(s.libelle) || undefined}
-            data-etat={s === suivante ? 'suivante' : 'a-prendre'}
-            aria-label={[s.libelle, s === suivante && 'suivante'].filter(Boolean).join(' ')}
-            onClick={() => prendre(s)}>
-            <Camera aria-hidden="true" />
-            <NomTuile libelle={s.libelle} />
-            {s === suivante && <small>suivante</small>}
-          </button>
+          <TuileAPrendre key={s.cle} slot={s} suivante={s === suivante} ouverte={ajoutOuvert} onPrendre={prendre} />
         )))}
       </div>
       {checklistRefus && items.length === 0 ? (
@@ -1558,7 +1575,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
 
   // La photo du bouton doré attend la pose ; une sécurité non lue faute de réseau ne la bloque pas (rien ne la
   // débloquerait sur le toit), une réponse en erreur du serveur si : « Réessayer » est sous le doigt.
-  const motifPhoto = journeeFinie || enLecture ? null
+  const motifPhoto = journeeFinie || enLecture || !ajoutOuvert ? null
     : !arrivee ? 'Photo possible une fois l’arrivée notée.'
       : safety && !safety.signe ? 'Photo possible une fois la sécurité signée.'
         : !safety && securiteEnPanne ? 'Photo possible une fois les consignes lues.' : null
@@ -1641,11 +1658,11 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
           <button type="button" className="ch-toit__micro" disabled={!online} aria-describedby={online ? undefined : motifPhoto ? 'ch-toit-micro' : 'ch-toit-pied'}
             aria-label={online ? 'Note vocale' : 'Note vocale, au retour du réseau'} onClick={() => setVolet('memos')}>
             <Mic aria-hidden="true" /></button>
-          <button type="button" className="ch-toit__or" disabled={enLecture || !!motifPhoto}
+          {ajoutOuvert && <button type="button" className="ch-toit__or" disabled={enLecture || !!motifPhoto}
             aria-describedby={motifPhoto ? 'ch-toit-pied' : undefined} onClick={() => prendre(suivante)}>
-            <Camera aria-hidden="true" /> Prendre la photo suivante</button>
+            <Camera aria-hidden="true" /> Prendre la photo suivante</button>}
         </div>)}
-        <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden onChange={onFile} />
+        {ajoutOuvert && <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden onChange={onFile} />}
       </footer>
       <VoletSurPlace ouvert={volet === 'trajet'} onFermer={() => setVolet(null)}
         titre="Arrivée" description="Les heures notées aujourd'hui. Refaire un geste remplace son heure, après confirmation.">

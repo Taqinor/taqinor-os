@@ -268,6 +268,20 @@ describe('PhotosPanel — rejeu P4-1', () => {
     expect(gestes).toHaveClass('flex-wrap')
     expect(gestes.closest('[data-tete-creneau]')).toHaveClass('flex-wrap')
   })
+  it.each(PRESENT_OU_NON)('ajout de photo %s : les gestes de prise vont ensemble, la photo prise se voit toujours', async (_cas, valeur, n) => {
+    api.getPhotos.mockResolvedValue(avecPhoto)
+    const { container } = render(<MemoryRouter><PhotosPanel intervention={{ id: 11, ...servies(['ajouter_photo'], valeur) }} /></MemoryRouter>)
+    expect(await screen.findByRole('button', { name: 'Voir la photo p.jpg' })).toBeInTheDocument()
+    expect(screen.queryAllByRole('button', { name: /^(Photo|Rafale|Caméra)$/ })).toHaveLength(n * 3)
+    expect(container.querySelectorAll('input[type=file]')).toHaveLength(n * 2)
+    expect(screen.getByText('Obligatoire')).toBeInTheDocument()
+  })
+  it.each(PRESENT_OU_NON)('photos non chargées, ajout %s : « Prendre une photo sans emplacement » suit la clé', async (_cas, valeur, n) => {
+    api.getPhotos.mockRejectedValue(new Error('Network Error'))
+    render(<MemoryRouter><PhotosPanel intervention={{ id: 987, ...servies(['ajouter_photo'], valeur) }} /></MemoryRouter>)
+    expect(await screen.findByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
+    expect(screen.queryAllByRole('button', { name: 'Prendre une photo sans emplacement' })).toHaveLength(n)
+  })
   it('défaut 1 — image en 404 : dite en clair, sur la vignette et en grand, jamais une image cassée', async () => {
     api.getPhotos.mockResolvedValue(avecPhoto)
     render(<MemoryRouter><PhotosPanel intervention={{ id: 11 }} /></MemoryRouter>)
@@ -528,6 +542,23 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
       expect(within(volet).getAllByText('À faire')).toHaveLength(3)
       expect(volet).not.toHaveTextContent(/coche/i)
     }
+  })
+
+  it.each(PRESENT_OU_NON)('ajout de photo %s : bouton or et tuiles à prendre suivent la clé, les photos prises s’ouvrent', async (_cas, valeur, n) => {
+    file.photos = []
+    const { container } = render(<MemoryRouter><SurLeToit intervention={arretServi('ajouter_photo', valeur)} /></MemoryRouter>)
+    expect(await screen.findByRole('button', { name: 'Voir la photo Rails' })).toBeInTheDocument()
+    expect(screen.queryAllByRole('button', { name: 'Prendre la photo suivante' })).toHaveLength(n)
+    expect(screen.queryAllByRole('button', { name: /^(Étiquettes|Vue d'ensemble)/ })).toHaveLength(n * 2)
+    expect(container.querySelectorAll('input[type=file]')).toHaveLength(n)
+    // Ce qui manque se lit toujours.
+    expect(screen.getByText('Étiquettes').closest('.ch-toit__tuile')).toHaveTextContent(n ? 'Étiquettessuivante' : 'Étiquettesà prendre')
+  })
+
+  it('photo refusée à ce compte, avant l’arrivée : pas de « Photo possible une fois… » sans bouton photo', async () => {
+    render(<MemoryRouter><SurLeToit intervention={{ ...arretServi('ajouter_photo', false), arrivee_site_le: null }} /></MemoryRouter>)
+    await screen.findByRole('button', { name: 'Note vocale' })
+    expect(screen.queryByText(/Photo possible/)).not.toBeInTheDocument()
   })
 
   it('verdict tour 1 — le Retour du téléphone depuis le détail ramène à « Sur le toit », pas à Ma journée', async () => {
