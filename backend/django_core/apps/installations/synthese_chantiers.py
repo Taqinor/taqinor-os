@@ -61,6 +61,7 @@ from core.dates import aujourd_hui_local, maintenant_local
 from .carte_chantier import (
     etape_utile, initiale_equipe, niveaux_des_chantiers, phrase_du_fait, phrase_finie,
     position_du_site, resumes_materiel)
+from .conflits_chantier import a_dire_hors_conflit, lignes_des_conflits, phrase_du_conflit
 from .date_de_pose import FENETRE_JOURS, poses_par_chantier
 from .jalon_reception import _STATUT_JALON_SUIVI, CLES_TRANCHE_PAR_PHASE, TRANCHE_INTERMEDIAIRE
 from .models import Equipe, Installation, Intervention, JalonProjet
@@ -396,7 +397,7 @@ def synthese(queryset, user, company, aujourd_hui=None):
 
     ``en_cours`` = ``a_l_heure`` + ``en_retard`` + ``nb_a_regler`` : ce dernier
     compte les chantiers que la carte et la fiche montrent « à régler » sans
-    être en retard (pose datée sans acompte, sans matériel…). Chacun a sa ligne
+    être en retard (conflit d'équipe, pose sans acompte…). Chacun a sa ligne
     dans « À régler » d'Aujourd'hui : ``_a_regler`` part de la même liste."""
     from .materiel_chantiers import chantiers_en_manque
     jour = aujourd_hui or aujourd_hui_local()
@@ -431,7 +432,7 @@ def synthese(queryset, user, company, aujourd_hui=None):
     # manque sur une pose en cours reste dit dans « À régler » (``manquants``).
     en_manque = chantiers_en_manque(avant, materiel)
     # Même niveau que la carte et la fiche ; un retard y est « à régler ».
-    faits, etats = niveaux_des_chantiers(actifs, jour, materiel, par)
+    faits, etats = niveaux_des_chantiers(actifs, jour, materiel, par, user)
     en_retard = {r['installation_id'] for r in retards}
     a_regler = [(c, etats[c.pk]) for c in actifs
                 if c.pk in etats and etats[c.pk]['niveau'] == 'a_regler' and c.pk not in en_retard]
@@ -751,10 +752,11 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
         absences, jour, peut_planifier, heritees, datees)
     a_regler = (
         _poses_du_jour_sans_equipe(planifiees, datees, equipes_dites, jour, peut_planifier)
-        + [_ligne_conflit(*c, jour) for c in conflits]
+        + lignes_des_conflits(conflits, donnees['_faits'], jour)
         + a_deplacer
         + _poses_a_confirmer(donnees['_a_confirmer'], planifiees, datees,
-                             {x['installation_id'] for x in a_deplacer})
+                             {x['installation_id'] for x in a_deplacer}
+                             | {pk for pk, f in donnees['_faits'].items() if f.get('conflit')})
         + _a_regler(donnees, actifs, materiel, peut_commander, jour))
     return {
         'date': jour.isoformat(), 'jour_libelle': _libelle_jour(jour),
@@ -920,7 +922,7 @@ def _poses_a_confirmer(a_confirmer, planifiees, datees, a_deplacer):
     (``prochaine_action``, clé ``confirmer_pose``, décidée par
     ``carte_chantier.etape_utile``) : un chantier à qui il manque l'acompte ou
     du matériel a cette étape-là d'abord, donc cette ligne-là. Une date à
-    déplacer (``a_deplacer``) ne se fait pas confirmer. ``planifiees`` et
+    déplacer (``a_deplacer``, conflits compris) ne se fait pas confirmer. ``planifiees`` et
     ``datees`` (``qui_sort``) bornent aux 7 jours, sans requête."""
     dans_les_jours = {i.installation_id for i in planifiees if i.type_intervention == 'pose'}
     dans_les_jours |= {c.pk for chantiers in datees.values() for c in chantiers}
@@ -1043,9 +1045,8 @@ def _ligne_conflit(conflit, ivs, jour):
     return {
         'genre': 'conflit', 'installation_id': chantier.pk, 'reference': chantier.reference,
         'titre': _titre(chantier),
-        'detail': phrase_finie(
-            f"Conflit {_quand(ivs[-1].date_prevue, jour)} : {conflit['equipe_nom']} "
-            f"aussi sur {', '.join(autres.values())}"),
+        'detail': phrase_finie(phrase_du_conflit(
+            ivs[-1].date_prevue, conflit['equipe_nom'], autres.values(), jour)),
         'bouton': 'Ouvrir le planning', 'geste': 'ouvrir_planning', 'conflit': conflit,
         'conflit_id': conflit_id(conflit),
         'installation_ids': list(dict.fromkeys(i.installation_id for i in ivs))}
@@ -1090,7 +1091,7 @@ def _a_regler(donnees, actifs, materiel, peut_commander, jour):
     Lot 2, cohérence 4 — un manque de matériel est TOUJOURS dit (Riad Fassi
     disparaissait pour qui n'a pas ``achats_commander``) : seul le bouton
     « Commander les manques » reste réservé à ce droit. Le conflit d'équipe
-    a SA ligne (``_conflits_a_venir``) : il n'est plus redit ici.
+    a SA ligne (``lignes_des_conflits``) : il n'est pas redit ici.
 
     ACHT1904 — une ligne par FAIT : un chantier en retard dont le client est
     aussi sans nouvelle a ses deux lignes, le retard d'abord.
@@ -1098,8 +1099,8 @@ def _a_regler(donnees, actifs, materiel, peut_commander, jour):
     ACHT1512 — le manque et l'argent dû se disent avec les mots de la carte
     (``carte_chantier.phrase_du_fait``), depuis les faits déjà lus.
 
-    Chaque chantier compté dans ``nb_a_regler`` (``donnees['_a_regler']``) a
-    UNE ligne dont ``etat`` est celui de sa carte : l'acompte à encaisser
+    Chaque chantier de ``nb_a_regler`` (``donnees['_a_regler']``) a sa ligne
+    « conflit » ou UNE ligne dont ``etat`` est celui de sa carte : l'acompte à encaisser
     (``a_encaisser``), sinon le manque, sinon ``acompte_attendu`` (acompte
     attendu sans tranche servie : pas d'échéancier, ou pas le droit aux
     ventes). Aucune limite de longueur.
@@ -1112,7 +1113,8 @@ def _a_regler(donnees, actifs, materiel, peut_commander, jour):
     faits = donnees.get('_faits', {})
     argent = [_ligne_argent(c, tranches, faits.get(c.pk)) for c, tranches in donnees.get('_argent', ())]
     dits = {x['installation_id'] for x in argent if x['etat']['niveau'] == 'a_regler'}
-    a_dire = {c.pk: (c, etat) for c, etat in donnees.get('_a_regler', ()) if c.pk not in dits}
+    a_dire = {c.pk: (c, etat) for c, etat in a_dire_hors_conflit(
+        donnees.get('_a_regler', ()), faits) if c.pk not in dits}
     par_pk = {c.pk: c for c in actifs}
     for r in donnees['retards']:
         n = r['jours_retard']
@@ -1150,7 +1152,7 @@ def _a_regler(donnees, actifs, materiel, peut_commander, jour):
             # ACHT1512, S1, N9 — l'étape, la phrase et le niveau de la carte et
             # de la fiche : une étape « tout va bien » (mise en service datée)
             # n'est pas à régler, elle n'a pas de ligne.
-            _cle, niveau, phrase = etape_utile(c, {'jour': jour, **faits.get(c.pk, {})})
+            _cle, niveau, phrase = etape_utile(c, {'jour': jour, **faits.get(c.pk, {}), 'conflit': None})
             if niveau == 'tout_va_bien':
                 continue
             a_regler.append({
