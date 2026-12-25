@@ -589,9 +589,19 @@ class TestControleBranche(unittest.TestCase):
         self.ecrire('frontend/package-lock.json',
                     json.dumps({'packages': {'node_modules/z': {'version': '2.0.0'}}}))
         self.ecrire('frontend/package.json', '{}')
-        etat, texte = self.controler()
+        vrai, installations = cb.lancer, []
+
+        def sans_npm(commande, *reste, **options):
+            if not str(commande).startswith('npm ci'):
+                return vrai(commande, *reste, **options)
+            installations.append(commande)
+            return 1  # installation refusée, quel que soit le npm du poste
+
+        with mock.patch.object(cb, 'lancer', sans_npm):
+            etat, texte = self.controler()
         self.assertEqual(etat, cb.NON_JUGE, texte)
-        self.assertIn('npm ci', texte)
+        self.assertIn('npm ci en échec', texte)
+        self.assertTrue(installations)
 
     def test_test_d_outil_joue_seulement_si_concerne(self):
         self.ecrire('b.txt', 'bon aussi')
