@@ -32,9 +32,9 @@ from apps.roles.models import Role
 User = get_user_model()
 
 
-def selectors_acte_public(acte_id):
+def selectors_acte_public(acte_id, version=1):
     from apps.documents.contrats import selectors
-    return selectors.acte_du_lien_public(acte_id)
+    return selectors.acte_du_lien_public(acte_id, version)
 
 
 def jeton_de(lien):
@@ -180,14 +180,14 @@ class ApiContratsTests(TestCase):
     # ── Remise au client par WhatsApp (lien public) ─────────────────────
 
     def test_jeton_du_lien_public_un_acte_une_langue(self):
-        """Le jeton nomme un acte et une langue, ne se fabrique pas, expire ;
+        """Le jeton nomme un acte, une langue et une version, ne se fabrique pas, expire ;
         un brouillon ne se sert pas (404 neutre), même avec un jeton vrai."""
         acte = self.v.acte(T.CONTRAT)
         autre = Vente(self).acte(T.CONTRAT)
         for langue in T.LANGUES:
             with self.subTest(langue=langue):
                 self.assertEqual(L.lire_jeton(L.jeton_public(acte, langue)),
-                                 (acte.pk, langue))
+                                 (acte.pk, langue, 1))
         jeton = L.jeton_public(acte)
         self.assertNotIn(':', jeton)
         self.assertNotIn('/', jeton)
@@ -299,7 +299,7 @@ class ApiContratsTests(TestCase):
             with self.subTest(langue=langue):
                 self.assertEqual(
                     L.lire_jeton(lien.rstrip('/').rsplit('/', 1)[1]),
-                    (acte.pk, langue))
+                    (acte.pk, langue, 1))
         notes = list(self.v.chantier.activites.filter(
             body__contains='Lien WhatsApp préparé'))
         self.assertEqual(len(notes), 2)
@@ -451,7 +451,7 @@ class ApiContratsTests(TestCase):
                 p = anonyme.get(lien)
             self.assertEqual(p.status_code, 404)
             self.assertNotIn(acte.reference, p.content.decode())
-            fantome = L.jeton_public(mock.Mock(pk=acte.pk + 10 ** 6))
+            fantome = L.jeton_public(mock.Mock(pk=acte.pk + 10 ** 6, version=1))
             self.assertEqual(anonyme.get(
                 L.CHEMIN_PUBLIC.format(jeton=fantome)).status_code, 404)
             actes.update(statut=T.BROUILLON)
@@ -752,10 +752,10 @@ class ApiContratsTests(TestCase):
         acte = figer(self.v.acte(T.CONTRAT), T.EMIS)
         jeton = L.jeton_public(acte)
         lu = self._corps(jeton)
-        # Régénéré entre la lecture et la signature : le contenu a changé.
+        # Le contenu a changé sous le même lien (même version).
         contenu = dict(acte.contenu, conditions_particulieres='Texte refait.')
         ActeContractuel.objects.filter(pk=acte.pk).update(
-            contenu=contenu, version=2)
+            contenu=contenu)
         quitus = figer(self.v.acte(T.CLOTURE), T.EMIS)
         jeton_quitus = L.jeton_public(quitus)
         with mock.patch('apps.documents.contrats.rendu.pdf_de') as rendu:
@@ -788,7 +788,7 @@ class ApiContratsTests(TestCase):
         jeton = L.jeton_public(acte)
         corps = self._corps(jeton)
         lignes = self.v.chantier.activites.count()
-        fantome = L.jeton_public(mock.Mock(pk=acte.pk + 10 ** 6))
+        fantome = L.jeton_public(mock.Mock(pk=acte.pk + 10 ** 6, version=1))
 
         def refuse(j):
             for r in (self._etat(j), self._signer(j, corps),
@@ -1633,8 +1633,8 @@ class ApiContratsPdfTests(TestCase):
     def test_lien_public_sert_le_vrai_pdf_emis_puis_signe(self):
         """Rendu réel : le lien reçu par WhatsApp sert le PDF de l'acte émis,
         en français et en arabe, sans rien déposer même quand le PDF rangé en
-        GED est périmé ; rouvert il ne montre plus rien ; signé, il sert la
-        version signée (le nom du signataire est dans le PDF)."""
+        GED est périmé ; rouvert il ne montre plus rien ; signé, un nouveau
+        lien sert la version signée (le nom du signataire est dans le PDF)."""
         acte = self.v.acte(T.CONTRAT)
         url = ACTE.format(acte.pk) + 'whatsapp/'
         self.assertEqual(self.api.post(
@@ -1681,7 +1681,7 @@ class ApiContratsPdfTests(TestCase):
         self.assertEqual(self.api.post(
             ACTE.format(acte.pk) + 'rouvrir/').status_code, 200)
         self.assertEqual(anonyme.get(fr).status_code, 404)
-        # Réémis puis signé : le même lien sert la version signée.
+        # Réémis puis signé : seul un nouveau lien sert la version signée.
         self.assertEqual(self.api.post(
             ACTE.format(acte.pk) + 'emettre/').status_code, 200)
         self.assertEqual(self.api.post(
@@ -1690,7 +1690,8 @@ class ApiContratsPdfTests(TestCase):
             format='json').status_code, 200)
         self.assertTrue(
             self.api.get(ACTE.format(acte.pk)).data['peut_envoyer'])
-        p = anonyme.get(fr)
+        self.assertEqual(anonyme.get(fr).status_code, 404)
+        p = anonyme.get(chemin(self.api.post(url)))
         self.assertEqual(p.status_code, 200)
         self.assertIn('Signataire TEMOIN', texte_pdf(p.content))
 

@@ -4,9 +4,9 @@ Le client ouvre le lien reçu par WhatsApp (``views_contrats.ActeWhatsappView``)
 sur la page publique ``/acte/<jeton>`` : il y lit son acte et, si l'acte est
 émis et signable à distance, le signe (fondateur, 04/12/2026 ; contrat :
 contract_samples/acte_public.json). Le jeton est signé par ce serveur pour UN
-acte et une langue (``contrats/liens.py``) ; tout refus qui tient au lien
-répond le même 404, sans rien révéler : jeton altéré ou expiré, acte rouvert
-ou annulé, chantier annulé.
+acte, UNE version et une langue (``contrats/liens.py``) ; tout refus qui tient
+au lien répond le même 404, sans rien révéler : jeton altéré ou expiré, acte
+rouvert, refait dans une autre version ou annulé, chantier annulé.
 
 Les deux GET sont des lectures pures : rien n'est écrit
 (``pdf_de_l_acte(deposer=False)``). Seul ``signer/`` écrit, par la même
@@ -43,8 +43,11 @@ def _acte_du_jeton(token):
     lien ne montre plus rien. ``liens.jeton_sans_montant`` dit ensuite si le
     lien ouvre la version sans montant (D-CHL5-18)."""
     lu = liens.lire_jeton(token)
-    acte = selectors.acte_du_lien_public(lu[0]) if lu else None
-    return (acte, lu[1]) if acte is not None else (None, None)
+    if lu is None:
+        return None, None
+    acte_id, langue, version = lu
+    acte = selectors.acte_du_lien_public(acte_id, version)
+    return (acte, langue) if acte is not None else (None, None)
 
 
 def _lien_mort():

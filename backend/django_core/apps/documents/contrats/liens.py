@@ -8,10 +8,11 @@ compte : le client y lit le PDF et, pour un acte émis signable à distance
 (``signable_a_distance``), y trace sa signature.
 
 Le jeton est signé (``django.core.signing``, sel propre à ce module) et ne
-nomme qu'UN acte et une langue ; il vit ``DUREE_JOURS`` jours. Aucune table :
-le lien suit l'acte. Il sert la version EN VIGUEUR tant que l'acte est émis ou
-signé, et plus rien dès que l'acte est rouvert (brouillon) ou annulé, ou que
-son chantier est annulé.
+nomme qu'UN acte, dans UNE version, et une langue ; il vit ``DUREE_JOURS``
+jours. Aucune table : le lien suit l'acte. Il sert la version pour laquelle il
+a été préparé tant qu'elle est émise ou signée, et plus rien dès que l'acte
+est rouvert, régénéré ou annulé, ou que son chantier est annulé : un acte
+ré-émis (version suivante) se remet par un nouveau lien.
 """
 from django.core import signing
 
@@ -70,11 +71,12 @@ def signable_a_distance(acte):
 
 
 def jeton_public(acte, langue=T.LANGUE_DEFAUT, sans_montant=False):
-    """Jeton du lien public de ``acte`` dans ``langue``. ``sans_montant``
+    """Jeton du lien public de ``acte``, dans sa version du moment
+    (ACTR33) et dans ``langue``. ``sans_montant``
     (D-CHL5-18, lien remis par qui ne voit pas les prix de vente) : la page,
     le PDF et la signature du lien sont ceux de la version sans montant ; la
     marque n'est posée que dans ce cas (les autres jetons sont inchangés)."""
-    donnees = {'a': acte.pk, 'l': langue}
+    donnees = {'a': acte.pk, 'l': langue, 'v': acte.version}
     if sans_montant and acte.type in T.TYPES_SANS_MONTANT:
         donnees['s'] = 1
     brut = signing.dumps(donnees, salt=_SEL)
@@ -85,18 +87,19 @@ def jeton_public(acte, langue=T.LANGUE_DEFAUT, sans_montant=False):
 
 
 def lire_jeton(jeton):
-    """``(id de l'acte, langue)`` d'un jeton valide, sinon ``None`` (absent,
-    altéré, expiré, de forme inattendue). Jamais d'exception : un jeton est
-    une entrée non fiable."""
+    """``(id de l'acte, langue, version)`` d'un jeton valide, sinon ``None``
+    (absent, altéré, expiré, sans version, de forme inattendue). Jamais
+    d'exception : un jeton est une entrée non fiable."""
     try:
         donnees = signing.loads(str(jeton or '').replace('.', ':'),
                                 salt=_SEL, max_age=_AGE_MAX_S)
         acte_id, langue = int(donnees['a']), donnees['l']
+        version = int(donnees['v'])
     except (signing.BadSignature, KeyError, TypeError, ValueError):
         return None
     if langue not in T.LANGUES:
         return None
-    return acte_id, langue
+    return acte_id, langue, version
 
 
 def jeton_sans_montant(jeton):

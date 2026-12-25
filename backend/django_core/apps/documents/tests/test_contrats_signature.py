@@ -9,10 +9,13 @@ import hashlib
 from datetime import datetime, time, timedelta
 from unittest import mock
 
-from django.test import TestCase
+from django.core import signing
+from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
+from rest_framework.test import APIClient
 
 from apps.documents.contrats import liens as L
+from apps.documents.contrats import selectors
 from apps.documents.contrats import services as S
 from apps.documents.contrats import types as T
 from apps.documents.tests.test_contrats_api import ACTE, api, figer
@@ -22,6 +25,93 @@ from apps.documents.tests.test_contrats_dossier import (
 
 DEPOT_RATE = ("Le PDF n'a pas pu être rangé dans les documents du chantier : "
               "l'acte reste émis.")
+
+
+class JetonLieALaVersionTests(SimpleTestCase):
+    """ACTR33 — sans base : le jeton nomme la version émise, et le lien ne
+    sert l'acte que tant qu'il porte cette version."""
+
+    def _acte(self, version=1):
+        return mock.Mock(pk=7, version=version, type=T.CONTRAT, statut=T.EMIS,
+                         chantier=mock.Mock(annule=False))
+
+    def _du_lien(self, acte, version):
+        """Ce que le sélecteur sert quand la base rend ``acte``."""
+        from apps.documents.models import ActeContractuel
+        with mock.patch.object(ActeContractuel, 'objects') as objets:
+            objets.select_related().filter().first.return_value = acte
+            return selectors.acte_du_lien_public(acte.pk, version)
+
+    def test_le_jeton_nomme_la_version_emise(self):
+        for version in (1, 2):
+            for langue in T.LANGUES:
+                with self.subTest(version=version, langue=langue):
+                    self.assertEqual(L.lire_jeton(L.jeton_public(
+                        self._acte(version), langue)), (7, langue, version))
+
+    def test_un_jeton_sans_version_lisible_est_refuse(self):
+        for corps in ({'a': 7, 'l': 'fr'}, {'a': 7, 'l': 'fr', 'v': None},
+                      {'a': 7, 'l': 'fr', 'v': 'x'}, [7, 'fr', 1]):
+            with self.subTest(corps=corps):
+                self.assertIsNone(L.lire_jeton(signing.dumps(
+                    corps, salt=L._SEL).replace(':', '.')))
+
+    def test_l_acte_ne_se_sert_que_dans_la_version_du_lien(self):
+        for statut in (T.EMIS, T.SIGNE):
+            with self.subTest(statut=statut):
+                acte = self._acte(version=2)
+                acte.statut = statut
+                self.assertIsNone(self._du_lien(acte, 1))
+                self.assertIs(self._du_lien(acte, 2), acte)
+
+
+class LienDeLaVersionEmiseTests(TestCase):
+    """ACTR33 — par les routes : l'ancien lien ne revit jamais."""
+
+    def setUp(self):
+        self.v = Vente(self)
+        self.api = api(self.v.user)
+        self.acte = figer(self.v.acte(T.CONTRAT), T.EMIS)
+
+    def _statuts(self, jeton):
+        """Ce que répondent ``etat/``, le PDF et ``signer/`` (corps vide)."""
+        base = L.CHEMIN_PUBLIC.format(jeton=jeton)
+        client = APIClient()
+        return (client.get(base + 'etat/').status_code,
+                client.get(base).status_code,
+                client.post(base + 'signer/', {}, format='json').status_code)
+
+    def _geste(self, geste):
+        r = self.api.post(ACTE.format(self.acte.pk) + geste)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.acte.refresh_from_db()
+
+    def test_lien_mort_apres_reemission_et_regeneration(self):
+        with mock.patch('apps.documents.contrats.rendu.pdf_de',
+                        return_value=b'%PDF-1.4 acte temoin'), \
+                mock.patch.object(S, '_deposer_langue', return_value=[]):
+            v1 = L.jeton_public(self.acte)
+            # Le corps vide de ``signer/`` : 400 sur un lien vivant.
+            self.assertEqual(self._statuts(v1), (200, 200, 400))
+            self._geste('rouvrir/')
+            self._geste('emettre/')
+            self.assertEqual((self.acte.statut, self.acte.version),
+                             (T.EMIS, 2))
+            self.assertEqual(self._statuts(v1), (404, 404, 404))
+            v2 = L.jeton_public(self.acte)
+            self.assertEqual(self._statuts(v2), (200, 200, 400))
+            self._geste('regenerer/')
+            self.assertEqual(self.acte.version, 3)
+            self.assertEqual(self._statuts(v2), (404, 404, 404))
+            v3 = L.jeton_public(self.acte)
+            etat = APIClient().get(
+                L.CHEMIN_PUBLIC.format(jeton=v3) + 'etat/')
+            self.assertEqual((etat.status_code, etat.data['version']),
+                             (200, 3))
+            # Signé : le lien de SA version le sert toujours.
+            S.marquer_signe_papier(self.acte, signataire_nom='Y. EXEMPLE')
+            self.assertEqual(self._statuts(v3), (200, 200, 400))
+            self.assertEqual(self._statuts(v2), (404, 404, 404))
 
 
 class LienWhatsappDitToutTests(TestCase):
@@ -369,8 +459,6 @@ class RienDInterneAuClientTests(TestCase):
     def test_aucune_note_d_acces_dans_un_acte_ni_sur_sa_page_publique(self):
         import json
 
-        from rest_framework.test import APIClient
-
         for type_acte in T.TYPES:
             for acte in self.v.actes().filter(type=type_acte):
                 with self.subTest(type=type_acte, variante=acte.variante):
@@ -482,8 +570,6 @@ class PortailApresCorbeilleTests(TestCase):
     PORTAIL = '/api/django/portail/mes-documents/'
 
     def setUp(self):
-        from rest_framework.test import APIClient
-
         from apps.portail.services import provisionner_compte_portail_client
         self.v = Vente(self)
         compte, _ = provisionner_compte_portail_client(
