@@ -420,7 +420,7 @@ APOD81 l'est maintenant. Les trois sont à relire.
 | Réserve rouverte : une ligne au fil du chantier | CONSTRUIT `48c881ce5f` | Sans base |
 | Chantier « Installé » : la note ne compte que ce qui sort du stock | CONSTRUIT `f199526015` | Sans base ; mouvements inchangés |
 | Vignettes du compte rendu et du fil pour le Technicien | DÉJÀ JUSTE | Règles jouées sans base |
-| Matériel, « Donner une équipe » : encore deux écritures (`MaterielChantiers.jsx`) | OUVERT | Même risque de pose à moitié écrite ; l'écran n'a pas le numéro de l'intervention |
+| Matériel, « Choisir l'équipe » d'une pose déjà datée : un seul appel, tout ou rien | CONSTRUIT `92dff705e8` | Écran : rouge avant, vert après ; route sur une vraie base : non jouée |
 | Fil du chantier : le Commercial voit des vignettes qui répondent 404 | ATTEND REDA | Lui montrer les photos, ou seulement leur nombre |
 | Six contrôles faits avec le client et heure de fin à la Réception | ATTEND REDA | Aucune donnée en base : demande une migration |
 | Rouvrir une réserve après le PV signé | ATTEND REDA | Permis aujourd'hui ; refuser à l'équipe ? |
