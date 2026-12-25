@@ -490,6 +490,7 @@ ProposalDataResponse = _ser('PublicProposalData', {
     'variants': s.ListField(child=s.DictField(), **_souple()),
     'gammes': s.JSONField(**_souple()),
     'resync_apres_envoi': s.JSONField(**_souple()),
+    'modifie_apres_acceptation': s.JSONField(**_souple()),
     'options_proposees': s.ListField(child=s.DictField(), **_souple()),
     'lignes_structure': s.ListField(child=s.DictField(), **_souple()),
     'niveau_masque': s.ListField(child=s.CharField(), **_souple()),

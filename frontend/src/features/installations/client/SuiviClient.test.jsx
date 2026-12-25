@@ -1,7 +1,7 @@
 // Nouveau fichier car : composant partagé neuf (page publique à jeton + aperçu interne).
 import { readFileSync } from 'node:fs'
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup, within, fireEvent } from '@testing-library/react'
+import { render, screen, cleanup, within, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
@@ -877,7 +877,8 @@ describe('InterventionSuiviPublicPage — ACHT1371', () => {
       api.getInterventionPublique.mockResolvedValue({ data: { statut: 'planifiee', suivi_client: SUIVI } })
       rendre()
       await screen.findByRole('heading', { level: 1 })
-      expect(document.title).toBe(`Suivi de votre installation · ${SUIVI.societe.nom}`)
+      // Le titre se pose dans un effet, juste après l'affichage du suivi.
+      await waitFor(() => expect(document.title).toBe(`Suivi de votre installation · ${SUIVI.societe.nom}`))
     } finally { cleanup(); document.title = avant }
   })
 

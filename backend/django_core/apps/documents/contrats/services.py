@@ -35,6 +35,7 @@ from django.utils import timezone
 from core import passe_outre as PO
 
 from . import contenu as K
+from . import ecarts_vente as E
 from . import faits_chantier
 from . import gabarits as G
 from . import types as T
@@ -70,8 +71,9 @@ class ErreurActe(Exception):
 
 #: Conséquence annoncée quand un acte SIGNÉ redevient un brouillon.
 EFFET_REOUVERTURE_SIGNE = ("L'acte redevient un brouillon à faire signer de "
-                           "nouveau ; la version signée et sa preuve restent "
-                           "conservées.")
+                           "nouveau ; ses PDF signés sont retirés du portail "
+                           "du client jusqu'à sa nouvelle signature ; la "
+                           "version signée et sa preuve restent conservées.")
 
 
 def _effet_reemission(acte):
@@ -89,8 +91,9 @@ def _effet_modification(acte):
 def _effet_garanties_au_contrat(contrat):
     if contrat.statut == T.SIGNE:
         return ("La garantie sera portée au contrat signé, qui redevient un "
-                "brouillon à faire signer de nouveau ; sa version signée et "
-                "sa preuve restent conservées.")
+                "brouillon à faire signer de nouveau ; ses PDF signés sont "
+                "retirés du portail du client jusqu'à sa nouvelle signature ; "
+                "sa version signée et sa preuve restent conservées.")
     return (f"La garantie sera portée au contrat, réémis en version "
             f"{contrat.version + 1}.")
 
@@ -161,6 +164,21 @@ def _remettre_en_brouillon(acte, user=None):
     return acte
 
 
+def _rouvrir_si_perime(acte, lecture, user=None):
+    """D-ACTR-1 : un acte ÉMIS que la vente d'aujourd'hui dément redevient
+    un brouillon, sans être réémis. Geste du système : ni passe-outre, ni
+    réglage. Il quitte le portail et son lien client ne vaut plus ; un acte
+    signé ne bouge jamais. L'état se relit sous le verrou (une signature a pu
+    passer entre-temps). Vrai si l'acte a été rouvert."""
+    if acte.statut != T.EMIS or not E.vente_a_change(acte, lecture):
+        return False
+    acte = _verrouiller(acte)
+    if acte.statut != T.EMIS or not E.vente_a_change(acte, lecture):
+        return False
+    _remettre_en_brouillon(acte, user)
+    return True
+
+
 def _modele_acte():
     from ..models import ActeContractuel
     return ActeContractuel
@@ -170,12 +188,14 @@ def _modele_acte():
 
 def preparer_dossier(chantier, user=None):
     """Crée les cinq brouillons du chantier s'ils manquent, rétablit les actes
-    annulés (chantier non annulé), aligne la référence des brouillons.
+    annulés (chantier non annulé), aligne la référence des brouillons et
+    rouvre un acte émis que la vente d'aujourd'hui dément (D-ACTR-1).
     Idempotent. Rend la liste des actes du dossier."""
     if chantier is None or chantier.company_id is None:
         return []
     from ..models import ActeContractuel
     user = user if getattr(user, 'pk', None) else None
+    lecture = K.Lecture(chantier)
     with transaction.atomic():
         for type_acte, variante, _rang in T.LIGNES_DOSSIER:
             reference = K.reference_acte(type_acte, chantier.reference,
@@ -198,10 +218,35 @@ def preparer_dossier(chantier, user=None):
                 champs.append('reference')
             if champs:
                 acte.save(update_fields=champs + ['updated_at'])
-                if acte.statut == T.EMIS:
-                    remettre_au_portail(acte)
+            # Comparer AVANT de partager : un acte rétabli que la vente
+            # corrigée dément ne revient jamais au portail.
+            if (chantier.annule or acte.statut != T.EMIS
+                    or _rouvrir_si_perime(acte, lecture, user)):
+                continue
+            if champs:
+                remettre_au_portail(acte)
     return list(ActeContractuel.objects.filter(
         company=chantier.company, chantier=chantier).order_by('id'))
+
+
+def rouvrir_quitus_non_solde(chantier):
+    """Le quitus ÉMIS atteste un paiement intégral : il redevient un
+    brouillon dès que la vente n'est plus soldée (même règle qu'à son
+    émission, ``motif_refus_emission``). Un quitus signé ne bouge pas. Rend
+    l'acte rouvert, ou None."""
+    if chantier is None or chantier.annule:
+        return None
+    with transaction.atomic():
+        acte = _modele_acte().objects.filter(
+            company=chantier.company, chantier=chantier, type=T.CLOTURE,
+            statut=T.EMIS).first()
+        acte = _verrouiller(acte) if acte is not None else None
+        if acte is None or acte.statut != T.EMIS:
+            return None
+        refus = motif_refus_emission(acte, K.Lecture(acte.chantier))
+        if refus is None or refus[0] != T.CODE_SOLDE_NON_REGLE:
+            return None
+        return _remettre_en_brouillon(acte)
 
 
 def annuler_dossier(chantier, motif=''):
@@ -635,8 +680,11 @@ def regenerer(acte, user=None, passe_outre=False, sans_montant=False):
                 'Cet acte est signé : il ne se régénère pas.',
                 effet=(f"L'acte est refait avec les textes et les données "
                        f"du jour et réémis (version {version + 1}), à faire "
-                       f"signer de nouveau ; la version signée et sa preuve "
-                       f"restent conservées.")) from exc
+                       f"signer de nouveau ; ses PDF signés sont retirés du "
+                       f"portail du client jusqu'à sa nouvelle signature : le "
+                       f"client y voit la version réémise (version "
+                       f"{version + 1}), non signée ; la version signée et sa "
+                       f"preuve restent conservées.")) from exc
         raise
 
 
