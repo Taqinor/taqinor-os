@@ -52,20 +52,20 @@ describe('PlanificationPage — Planning de la semaine : à placer', () => {
     expect(prete.firstElementChild).toHaveClass('pl-placer__poignee')
   })
 
-  it('RF-2 · le titre dit le nombre de prêts à poser SERVI, jamais la longueur de la liste « À placer »', async () => {
-    const titre = async (nb) => {
+  it('le titre compte les prêts à poser de la liste, tous sans date, jamais toute la liste ni les poses déjà datées', async () => {
+    const titre = async (pretes) => {
       cleanup()
-      servir({ ...lot3(), nb_prets_a_poser: nb })
+      const d = lot3()
+      d.a_placer = d.a_placer.map((p, i) => ({ ...p, prete: i < pretes }))
+      servir({ ...d, nb_prets_a_poser: 7 })
       renderPage('responsable', droits)
       await screen.findByText('Semaine du 21 décembre')
       return document.querySelector('.pl-placer .pl-cote__titre').textContent
     }
     expect(lot3().a_placer).toHaveLength(2)
-    expect(await titre(1)).toBe('À placer 1 prêt à poser, daté ou non')
-    expect(await titre(7)).toBe('À placer 7 prêts à poser, datés ou non')
-    expect(await titre(0)).toBe('À placer Aucun prêt à poser, daté ou non')
-    // Clé absente : aucun nombre, rien n'est recompté ici.
-    expect((await titre(undefined)).trim()).toBe('À placer')
+    expect(await titre(1)).toBe('À placer 1 prêt à poser, sans date')
+    expect(await titre(2)).toBe('À placer 2 prêts à poser, sans date')
+    expect(await titre(0)).toBe('À placer Aucun prêt à poser')
   })
 
   it('tour 2 (6) · « À placer » dit le nombre de panneaux dès qu’il est servi', async () => {
@@ -131,6 +131,47 @@ describe('PlanificationPage — Planning de la semaine : à placer', () => {
       fireEvent.scroll(cadre)
       expect(within(cadre).queryByRole('button', { name: /plus bas/ })).toBeNull()
     } finally { mesure.mockRestore() }
+  })
+
+  it('le mode d’emploi reste au bas du cadre quand quatre cartes entières tiennent au-dessus, sinon il suit la liste', async () => {
+    const d = lot3()
+    d.a_placer = [1, 2, 3, 4, 5].map((n) => ({ ...d.a_placer.find((p) => p.prete), installation_id: 990 + n, client: `Client ${n}` }))
+    servir(d)
+    // Cartes de 60 px à partir de 60 ; mode d'emploi de 30 px ; seul le bas du cadre change.
+    let basDuCadre = 344
+    const mesure = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
+      const cadre = this.closest('.pl-placer')
+      const rang = cadre ? [...cadre.querySelectorAll('.pl-placer__item')].indexOf(this) : -1
+      const bottom = this === cadre ? basDuCadre : rang < 0 ? 0 : 120 + rang * 60 - 20
+      return { top: 0, left: 0, right: 0, width: 0, height: this.className === 'pl-placer__aide' ? 30 : 0, bottom, x: 0, y: 0 }
+    })
+    try {
+      renderPage('responsable', droits)
+      const cadre = await screen.findByRole('region', { name: 'À placer' })
+      const aide = () => within(cadre).getByText('Glissez une carte sur un jour libre de la grille.').parentElement
+      appliquerFeuille()
+      await waitFor(() => expect(aide()).toHaveAttribute('data-colle', 'oui'))
+      expect(within(aide()).getByRole('button', { name: '+ 1 autre à voir plus bas' })).toBeInTheDocument()
+      basDuCadre = 310
+      fireEvent.scroll(cadre)
+      expect(aide()).not.toHaveAttribute('data-colle')
+      expect(within(aide()).queryByRole('button')).toBeNull()
+      expect(within(cadre).getByRole('button', { name: /plus bas$/ })).toBeInTheDocument()
+    } finally { mesure.mockRestore() }
+  })
+
+  it('charge de la semaine : chaque compte de jours finit au bord droit, même court', async () => {
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    appliquerFeuille()
+    const comptes = [...document.querySelectorAll('.pl-charge__ligne em')]
+    expect(comptes.length).toBeGreaterThan(0)
+    for (const em of comptes) {
+      expect(style(em).textAlign).toBe('right')
+      expect(style(em).minWidth).not.toBe('84px')
+      // La place libre passe entre le nom et le compte, jamais après lui.
+      expect(style(em.parentElement.querySelector('strong')).marginLeft).toBe('auto')
+    }
   })
 
   it('cinq équipes sous un conflit : une équipe sans jour pris tient sur une ligne, la place va à « À placer » ; à quatre, rien ne bouge', async () => {
