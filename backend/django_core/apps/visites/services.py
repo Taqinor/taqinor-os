@@ -25,6 +25,8 @@ import unicodedata
 
 import logging
 
+from core import texte_libre
+
 logger = logging.getLogger(__name__)
 
 # ERR-QAH-VISITES-COUVERTURE-ENUM-SANS-AFFORDANCE — mots vides qu'on retire
@@ -83,7 +85,8 @@ def _notifier_commercial_visite(visite, event_type, titre, corps):
         from apps.notifications.services import notify
 
         return notify(
-            destinataire, event_type, titre, body=corps,
+            destinataire, event_type, titre,
+            body=texte_libre.sans_montant(corps, destinataire),
             link=f'/visites/{visite.pk}', company=visite.company)
     except Exception:  # pragma: no cover - défensif
         logger.warning("notifier commercial visite : échec ignoré, comportement dégradé", exc_info=True)
@@ -250,7 +253,7 @@ def emettre_visite_terminee(visite, user, reprise=False, constat=False):
     return visite
 
 
-def enregistrer_qualification(visite, valeurs):
+def enregistrer_qualification(visite, valeurs, user=None, ignores=None):
     """VISITE-CADENCE — POSE la qualification de fin de visite.
 
     Renvoie ``(visite, erreurs)`` — même forme que ``enregistrer_mesures`` :
@@ -261,11 +264,13 @@ def enregistrer_qualification(visite, valeurs):
 
     Last-write-wins, comme la saisie de mesures : la qualification POSE des
     valeurs, jamais un incrément — rejouer deux fois la même saisie donne
-    exactement le même état.
+    exactement le même état. Un texte réservé pour ``user`` reste
+    (``textes_reserves``) ; ``ignores`` recueille ce qui n'est pas écrit.
     """
-    from . import qualification as vocabulaire
+    from . import qualification as vocabulaire, textes_reserves
 
-    propre, erreurs = vocabulaire.valider(valeurs)
+    propre, erreurs = vocabulaire.valider(textes_reserves.proteger_qualification(
+        visite, valeurs, user, ignores))
     if erreurs:
         return None, erreurs
     visite.qualification = propre
@@ -488,7 +493,7 @@ def appliquer_geste_hors_ligne(company, user, visite_id, geste, donnees=None):
     from . import selectors
     from .models import VisiteTerrain
 
-    donnees = donnees if isinstance(donnees, dict) else {}
+    donnees, ignores = donnees if isinstance(donnees, dict) else {}, []
     if geste not in GESTES_HORS_LIGNE:
         return None, f'Geste de visite inconnu : {geste}.'
     if isinstance(visite_id, bool) or not str(visite_id or '').isdigit():
@@ -522,7 +527,7 @@ def appliquer_geste_hors_ligne(company, user, visite_id, geste, donnees=None):
         if refus_transition(visite, 'qualification') is not None:
             return None, _MESSAGE_TERMINEE
         visite, erreurs = enregistrer_qualification(
-            visite, donnees.get('qualification'))
+            visite, donnees.get('qualification'), user, ignores)
         if erreurs:
             return None, ' '.join(
                 ' '.join(m) if isinstance(m, (list, tuple)) else str(m)
@@ -532,15 +537,20 @@ def appliquer_geste_hors_ligne(company, user, visite_id, geste, donnees=None):
         texte = '' if texte is None else texte
         if not isinstance(texte, str):
             return None, 'Le retour terrain doit être un texte.'
-        if (texte != (visite.retour_terrain or '')
+        if not texte_libre.ecrire(visite, 'retour_terrain', texte, user):
+            ignores.append({'champ': 'retour_terrain',
+                            'motif': texte_libre.MOTIF_RESERVE})
+        elif (texte != (visite.retour_terrain or '')
                 and refus_transition(visite, 'notes') is not None):
             return None, _MESSAGE_TERMINEE
-        poser_retour_terrain(visite, texte)
+        else:
+            poser_retour_terrain(visite, texte)
     else:  # terminer
         visite, manquants = terminer_visite(visite, user)
         if manquants:
             return None, message_terminer_incomplet(manquants)
-    return {'visite': visite.id, 'geste': geste, 'statut': visite.statut}, None
+    resultat = {'visite': visite.id, 'geste': geste, 'statut': visite.statut}
+    return dict(resultat, champs_ignores=ignores) if ignores else resultat, None
 
 
 def visite_en_attente(lead):
@@ -1393,7 +1403,7 @@ def renvoyer_visite(visite, user, *, photos=None, mesures=None, motif=''):
     Renvoie un message d'erreur FR si un id de photo ne correspond à rien sur
     cette visite (l'erreur NOMME ce qui cloche), sinon ``''``.
     """
-    from . import visite_checklist as checklist
+    from . import textes_reserves, visite_checklist as checklist
     from .models import VisiteTerrain
 
     ids = [int(pk) for pk in (photos or [])]
@@ -1406,7 +1416,8 @@ def renvoyer_visite(visite, user, *, photos=None, mesures=None, motif=''):
 
     for media in medias:
         media.a_refaire = True
-        media.motif_refaire = motif
+        media.motif_refaire = texte_libre.garder(
+            media, 'motif_refaire', motif, user)
         media.save(update_fields=['a_refaire', 'motif_refaire'])
 
     # Une mesure « à refaire » est une mesure à RE-RELEVER : on la vide, donc
@@ -1424,7 +1435,9 @@ def renvoyer_visite(visite, user, *, photos=None, mesures=None, motif=''):
                             **contexte) is None:
             continue
         bloc = dict(stockees.get(categorie) or {})
-        if code in bloc:
+        if textes_reserves.valeur_reservee(bloc.get(code), user):
+            texte_libre.noter_ignore(f'mesures.{categorie}.{code}', visite, user=user)
+        elif code in bloc:
             bloc[code] = None
             stockees[categorie] = bloc
             touchee = True
@@ -1666,16 +1679,17 @@ CATEGORIE_MESURES_INCONNUE = 'Catégorie de mesures inconnue'
 CHAMP_MESURE_INCONNU = 'Champ inconnu dans la catégorie'
 
 
-def enregistrer_mesures(visite, categorie, valeurs):
+def enregistrer_mesures(visite, categorie, valeurs, user=None, ignores=None):
     """POSE les mesures d'UNE catégorie. Renvoie ``(visite, erreurs)``.
 
     ``erreurs`` est le dict ``{champ: message FR}`` servi tel quel en 400 par
     la vue — chaque message NOMME son champ. Rien n'est écrit dès qu'une seule
-    valeur est refusée : la catégorie part entière ou pas du tout.
+    valeur est refusée : la catégorie part entière ou pas du tout. Un texte
+    réservé pour ``user`` reste (``textes_reserves``), dit dans ``ignores``.
     """
     from . import visite_checklist as checklist
 
-    from . import selectors
+    from . import selectors, textes_reserves
 
     declaration = checklist.categorie(
         categorie, visite.gabarit, **selectors.contexte_checklist(visite))
@@ -1685,6 +1699,8 @@ def enregistrer_mesures(visite, categorie, valeurs):
     if not isinstance(valeurs, dict):
         return None, {'valeurs': ('Les valeurs doivent être un objet '
                                   '{champ: valeur}.')}
+    valeurs = textes_reserves.proteger_mesures(
+        visite, categorie, valeurs, user, ignores)
 
     connus = {champ['code']: champ for champ in declaration['mesures']}
     erreurs = {}
@@ -1768,6 +1784,7 @@ def appliquer_mesures_hors_ligne(company, user, visite_id, categorie, valeurs):
     """
     from core.permissions import _user_has_or_legacy
 
+    from . import textes_reserves
     from .models import VisiteTerrain
 
     visite = (VisiteTerrain.objects
@@ -1785,11 +1802,14 @@ def appliquer_mesures_hors_ligne(company, user, visite_id, categorie, valeurs):
     if refus_transition(visite, 'mesures') is not None:
         return None, _MESSAGE_TERMINEE
 
-    visite, erreurs = enregistrer_mesures(visite, categorie, valeurs)
+    ignores = []
+    visite, erreurs = enregistrer_mesures(visite, categorie, valeurs, user, ignores)
     if erreurs:
         return None, ' '.join(str(message) for message in erreurs.values())
-    return {'visite': visite.id, 'categorie': categorie,
-            'mesures': visite.mesures.get(categorie, {})}, None
+    resultat = {'visite': visite.id, 'categorie': categorie,
+                'mesures': textes_reserves.lu_hors_ligne(
+                    visite.mesures.get(categorie, {}), user)}
+    return dict(resultat, champs_ignores=ignores) if ignores else resultat, None
 
 
 # ── AVIS29 (D-VIS-4) — LA SIGNATURE FACULTATIVE DU CLIENT ────────────────────
