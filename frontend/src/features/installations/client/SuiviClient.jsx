@@ -23,6 +23,9 @@ const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 
 const MOIS_COURT = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
 const NOMBRES = ['zéro', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix']
 const NB = '\u00a0'
+// pictogrammes des documents : le reçu de l'acompte est un ticket, les autres une feuille
+const FEUILLE = 'M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8zM14 3v5h5M9 13h6M9 17h4'
+const TICKET = 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6'
 
 function lireDate(iso) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '')
@@ -564,7 +567,7 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
               <li key={doc.url}>
                 <a className="ch-suivi__document" href={doc.url} target="_blank" rel="noopener noreferrer">
                   <span className="ch-suivi__doc-picto">
-                    <Icone taille={16} trait={1.9} d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8zM14 3v5h5M9 13h6M9 17h4" />
+                    <Icone taille={16} trait={1.9} d={String(doc.url).endsWith('/recu-acompte/') ? TICKET : FEUILLE} />
                   </span>
                   <span className="ch-suivi__doc-nom">
                     {doc.libelle}
