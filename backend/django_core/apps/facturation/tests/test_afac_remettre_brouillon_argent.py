@@ -292,6 +292,93 @@ class PasseOutreRemettreBrouillonTests(TestCase):
                  .values_list('pk', 'facture_id', 'montant')),
             [(self.paiement.pk, self.facture.pk, Decimal('50000'))])
 
+    def _envoyee(self):
+        """La facture est partie par e-mail ; son PDF est stocké."""
+        from apps.ventes.models import EmailLog
+        EmailLog.objects.create(
+            company=self.company, facture=self.facture,
+            direction=EmailLog.Direction.SORTANT,
+            statut=EmailLog.Statut.ENVOYE)
+        self.facture.fichier_pdf = (
+            f'factures/{self.company.pk}/{self.facture.reference}.pdf')
+        self.facture.save(update_fields=['fichier_pdf'])
+        return self.facture.fichier_pdf
+
+    def test_facture_envoyee_copie_figee_avant_brouillon(self):
+        """APOD69 — la dernière version rendue se relit à l'octet près sous sa
+        propre clé, nommée au journal et au fil, après un nouveau rendu."""
+        from apps.ventes.models import FactureActivity
+        from apps.ventes.utils import pdf
+        courante = self._envoyee()
+        magasin = {courante: b'%PDF version envoyee'}
+        with mock.patch.object(pdf, 'download_pdf', magasin.__getitem__), \
+                mock.patch.object(pdf, '_upload_pdf',
+                                  lambda octets, cle: magasin.update({cle: octets})):
+            r = self._remettre(self.directeur)
+            self.assertEqual(r.status_code, 409, r.data)
+            self.assertIn('la dernière version rendue est gardée',
+                          r.data['passe_outre_effet'])
+            self.assertEqual(list(magasin), [courante])
+            r = self._remettre(self.directeur, **ENTETE)
+            self.assertEqual(r.status_code, 200, r.data)
+            # La version corrigée est rendue sous la même clé qu'avant.
+            pdf._upload_pdf(b'%PDF version corrigee', courante)
+        figee, = set(magasin) - {courante}
+        self.assertTrue(figee.startswith(
+            f'factures/{self.company.pk}/envois/{self.facture.reference}-'), figee)
+        self.assertEqual(magasin[figee], b'%PDF version envoyee')
+        self.assertIn(figee, self._journal().get().detail)
+        self.assertEqual(self.facture.activites.filter(
+            kind=FactureActivity.Kind.NOTE, body__contains=figee).count(), 1)
+
+    def test_facture_envoyee_stockage_en_panne_rien_n_est_ecrit(self):
+        from botocore.exceptions import EndpointConnectionError
+        from apps.ventes.utils import pdf
+        self._envoyee()
+        with mock.patch.object(pdf, 'download_pdf', side_effect=(
+                EndpointConnectionError(endpoint_url='http://stockage'))):
+            r = self._remettre(self.directeur, **ENTETE)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertIn('stockage indisponible', r.data['detail'])
+        self.assertNotIn('passe_outre', r.data)
+        self.facture.refresh_from_db()
+        self.assertEqual(self.facture.statut, 'payee')
+        self.assertFalse(self._journal().exists())
+
+
+class FigerPdfEnvoyeTests(SimpleTestCase):
+    """APOD69 — la copie seule, stockage en mémoire, sans base."""
+
+    def _figer(self, magasin, fichier_pdf='factures/3/FAC-1.pdf', panne=None):
+        from botocore.exceptions import ClientError
+        from apps.ventes.utils import pdf
+
+        def lire(cle):
+            if panne or cle not in magasin:
+                raise ClientError({'Error': {'Code': panne or 'NoSuchKey'}},
+                                  'GetObject')
+            return magasin[cle]
+        with mock.patch.object(pdf, 'download_pdf', lire), \
+                mock.patch.object(pdf, '_upload_pdf',
+                                  lambda octets, cle: magasin.update({cle: octets})):
+            return pdf.figer_pdf_envoye(mock.Mock(
+                fichier_pdf=fichier_pdf, company_id=3, reference='FAC-1'))
+
+    def test_memes_octets_sous_une_cle_a_part(self):
+        magasin = {'factures/3/FAC-1.pdf': b'v1'}
+        cle = self._figer(magasin)
+        self.assertRegex(cle, r'^factures/3/envois/FAC-1-\d{8}T\d+\.pdf$')
+        self.assertEqual(magasin, {'factures/3/FAC-1.pdf': b'v1', cle: b'v1'})
+
+    def test_rien_a_garder(self):
+        self.assertIsNone(self._figer({}, fichier_pdf=''))
+        self.assertIsNone(self._figer({}))
+
+    def test_stockage_en_panne_refuse(self):
+        from core.conflit_etat import ConflitEtat
+        with self.assertRaises(ConflitEtat):
+            self._figer({}, panne='InternalError')
+
 
 class RefusTotalSousLePayeTests(SimpleTestCase):
     """APOD63 — le prédicat seul, sans base."""

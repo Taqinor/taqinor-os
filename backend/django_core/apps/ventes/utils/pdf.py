@@ -71,6 +71,27 @@ def download_pdf(key):
     return resp['Body'].read()
 
 
+def figer_pdf_envoye(facture):
+    """APOD69 — garde la dernière version RENDUE d'une facture sous une clé
+    qu'aucun rendu ne réécrit ; rend cette clé, None sans PDF stocké. Stockage
+    en panne : 409, l'appelant n'a encore rien écrit."""
+    from botocore.exceptions import BotoCoreError, ClientError
+    from django.utils import timezone
+    from core.conflit_etat import ConflitEtat
+    if not facture.fichier_pdf:
+        return None
+    cle = cle_document_pdf('factures', facture.company_id, (
+        f'envois/{facture.reference}-{timezone.now():%Y%m%dT%H%M%S%f}'))
+    try:
+        _upload_pdf(download_pdf(facture.fichier_pdf), cle)
+    except (BotoCoreError, ClientError) as exc:
+        if getattr(exc, 'response', {}).get('Error', {}).get('Code') == 'NoSuchKey':
+            return None
+        raise ConflitEtat("La version envoyée au client n'a pas pu être gardée (stockage "
+                          "indisponible) : rien n'est modifié. Réessayez.") from exc
+    return cle
+
+
 # ── Q4 — Rendu 3D de toiture (image) dans le bucket PDF ──────────────────────
 # Le snapshot 3D est stocké dans le MÊME bucket que les PDF (réutilise toute
 # l'infra existante : client MinIO + bucket erp-pdf), sous une clé scopée
