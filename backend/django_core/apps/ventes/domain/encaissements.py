@@ -1613,6 +1613,7 @@ def reaffecter_paiement(*, paiement, facture_cible, user=None):
     from django.db import transaction
 
     from apps.ventes.models import Facture, Paiement
+    from core.events import reste_du_facture_augmente
 
     with transaction.atomic():
         p = Paiement.objects.select_for_update().get(pk=paiement.pk)
@@ -1671,6 +1672,10 @@ def reaffecter_paiement(*, paiement, facture_cible, user=None):
                                    source='reaffectation_paiement')
         recalculer_statut_paiement(cible, user=user,
                                    source='reaffectation_paiement')
+        # Le reste dû de la facture QUITTÉE remonte (celui de la cible baisse).
+        reste_du_facture_augmente.send(
+            sender=Paiement, facture=source, company=source.company,
+            source='reaffectation_paiement')
     paiement.refresh_from_db()
     source.refresh_from_db()
     cible.refresh_from_db()
