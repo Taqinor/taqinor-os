@@ -64,6 +64,9 @@ const arret = (variante) => ({
   ...reponseContrat('installations', 'ma_tournee_journee', variante).data.stops[0],
   installation: 12, client_nom: 'Usine Atlas Plast', statut: 'sur_site', contact_site_telephone: '0661000000',
 })
+// L'exemple servi est celui d'un Technicien ; le bureau, lui, reçoit le lien du compte rendu.
+const avecEcritures = (stop, plus) => ({ ...stop, ecritures: { ...stop.ecritures, ...plus } })
+const duBureau = (stop) => avecEcritures(stop, { lien_rapport: true })
 const DATE = reponseContrat('installations', 'ma_tournee_journee').data.date
 // NEUF-C — le DERNIER jour de pose (ou un arrêt d'un jour) tente « Terminée ».
 const dernierJour = (stop) => ({ ...stop, jour_chantier: { n: stop.jour_chantier.total, total: stop.jour_chantier.total } })
@@ -418,9 +421,14 @@ describe('FinDeJournee (ACHT1361)', () => {
     })
   })
 
-  it.each([['Technicien', 0], ['Directeur', 1]])('lot 3 (ACHT1906, D-CHL5-15) — %s, journée terminée : le lien du compte rendu reste au bureau', async (role, attendu) => {
+  it.each([
+    ['Technicien', 'écriture acceptée', { lien_rapport: true }, 0],
+    ['Directeur', 'écriture acceptée', { lien_rapport: true }, 1],
+    ['Directeur', 'clé non servie', undefined, 1],
+    ['Directeur', 'écriture refusée', { lien_rapport: false }, 0],
+  ])('%s, %s, journée terminée : le lien du compte rendu reste au bureau', async (role, _cas, ecritures, attendu) => {
     const store = { getState: () => ({ auth: { role_nom: role } }), subscribe: () => () => {}, dispatch: () => {} }
-    render(<ReactReduxContext.Provider value={{ store }}><FinDeJournee stop={arret('exemple')} date={DATE} onRetour={() => {}} /></ReactReduxContext.Provider>)
+    render(<ReactReduxContext.Provider value={{ store }}><FinDeJournee stop={{ ...arret('exemple'), ecritures }} date={DATE} onRetour={() => {}} /></ReactReduxContext.Provider>)
     await userEvent.click(screen.getByRole('button', { name: /Terminer la journée/ }))
     await waitFor(() => expect(installationsApi.retourDepotMuet).toHaveBeenCalled())
     await waitFor(() => expect(screen.queryByRole('button', { name: /Terminer la journée/ })).not.toBeInTheDocument())
@@ -493,7 +501,7 @@ describe('FinDeJournee (ACHT1361)', () => {
 
     it('C5 — lien du compte rendu sans réseau : même vérité', async () => {
       installationsApi.getLienRapportIntervention.mockRejectedValue(RESEAU)
-      render(<FinDeJournee stop={terminee()} date={DATE} onRetour={() => {}} />)
+      render(<FinDeJournee stop={duBureau(terminee())} date={DATE} onRetour={() => {}} />)
       await userEvent.click(screen.getByRole('button', { name: /Envoyer le compte rendu/ }))
       expect(await screen.findByRole('alert')).toHaveTextContent(
         'Compte rendu : lien non disponible (pas de réseau, ou serveur injoignable).')
@@ -630,7 +638,7 @@ describe('FinDeJournee (ACHT1361)', () => {
   it('le compte rendu part au client en deux gestes (lien public + WhatsApp)', async () => {
     installationsApi.getLienRapportIntervention.mockResolvedValue({ data: { url: 'https://x.ma/intervention-rapport/abc', wa_url: 'https://wa.me/212661000000?text=intervention-rapport' } })
     const ouvrir = vi.spyOn(window, 'open').mockImplementation(() => null)
-    render(<FinDeJournee stop={arret('exemple')} date={DATE} onRetour={() => {}} />)
+    render(<FinDeJournee stop={duBureau(arret('exemple'))} date={DATE} onRetour={() => {}} />)
     // Action secondaire : proposée une fois la journée terminée.
     expect(screen.queryByRole('button', { name: /Envoyer le compte rendu/ })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /Terminer la journée/ }))
@@ -646,7 +654,7 @@ describe('FinDeJournee (ACHT1361)', () => {
   ])('fix-tel S2 — compte rendu %s : message clair, jamais « undefined »', async (_cas, rep, attendu) => {
     if (rep.reject) installationsApi.getLienRapportIntervention.mockRejectedValue(rep.reject)
     else installationsApi.getLienRapportIntervention.mockResolvedValue(rep)
-    const stop = { ...arret('exemple'), statut: 'terminee', retour_depot_le: '2026-12-18T17:30:00Z' }
+    const stop = { ...duBureau(arret('exemple')), statut: 'terminee', retour_depot_le: '2026-12-18T17:30:00Z' }
     render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} />)
     await userEvent.click(screen.getByRole('button', { name: /Envoyer le compte rendu/ }))
     expect(await screen.findByRole('alert')).toHaveTextContent(attendu)

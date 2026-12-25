@@ -17,6 +17,7 @@ import { copieDeTournee, surTourneeTardive } from '../../offlinesync/lectureRapi
 import { lirePhotos, lirePhotosClient } from './copieTerrain'
 import { ImageChantier, PreparationPanel, envoyerPhoto } from '../InterventionFieldExecution'
 import { interventionStatusLabel } from '../statuses'
+import { ecritureOuverte } from '../ecritures'
 import { etatJournee, journeeTermineeIci, noterJourneeTerminee, motEnvoyeId } from './etatJournee'
 import { arretAvecSaisies, useSaisiesEnAttente } from './saisiesEnAttente'
 import { makeOpId } from '../../../lib/offlineOutbox'
@@ -733,7 +734,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
                 : 'Enregistre votre retour au dépôt et le mot pour demain.'}
           </p>)}
         {/* Action SECONDAIRE, une fois la journée terminée (2 gestes : lien + WhatsApp). */}
-        {(fini || enSuspens) && !technicien && (
+        {(fini || enSuspens) && !technicien && ecritureOuverte(stop, 'lien_rapport') && (
           <button type="button" className="ch-fin__secondaire" onClick={envoyerCompteRendu}>
             <FileText className="size-5" aria-hidden="true" /> Envoyer le compte rendu au client
           </button>)}

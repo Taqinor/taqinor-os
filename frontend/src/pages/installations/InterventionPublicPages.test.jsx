@@ -223,4 +223,23 @@ describe('InterventionLiensPublicsPanel — WIR264 boutons « Partager »', () =
       expect(screen.queryByRole('button', { name: 'Couper le lien' })).toBeNull()
       expect(screen.getByRole('button', { name: /Générer le lien de suivi/ })).toBeInTheDocument()
     })
+
+  const SUIVI_LIEN = 'Générer le lien de suivi'
+  const RAPPORT_LIEN = 'Générer le lien du compte-rendu'
+  const COUPER = 'Couper le lien'
+  it.each([
+    ['tout accepté', { lien_client: true, lien_rapport: true, couper_lien_rapport: true }, [SUIVI_LIEN, RAPPORT_LIEN, COUPER]],
+    ['clés non servies', {}, [SUIVI_LIEN, RAPPORT_LIEN, COUPER]],
+    ['lien de suivi refusé', { lien_client: false }, [RAPPORT_LIEN, COUPER]],
+    ['lien du compte rendu refusé', { lien_rapport: false }, [SUIVI_LIEN, COUPER]],
+    ['coupure refusée', { couper_lien_rapport: false }, [SUIVI_LIEN, RAPPORT_LIEN]],
+    ['compte rendu et coupure refusés', { lien_rapport: false, couper_lien_rapport: false }, [SUIVI_LIEN]],
+    ['tout refusé', { lien_client: false, lien_rapport: false, couper_lien_rapport: false }, []],
+  ])('écritures servies, %s : seuls les gestes acceptés paraissent', (_nom, ecritures, attendus) => {
+    render(<InterventionLiensPublicsPanel intervention={{ id: 42, peut_partager_rapport: true, ecritures }} />)
+    expect(screen.queryAllByRole('button').map((b) => b.textContent.trim())).toEqual(attendus)
+    expect(screen.queryAllByTestId('intervention-liens-publics')).toHaveLength(attendus.length ? 1 : 0)
+    expect(screen.queryAllByText('Partager le compte-rendu signé'))
+      .toHaveLength(attendus.includes(RAPPORT_LIEN) || attendus.includes(COUPER) ? 1 : 0)
+  })
 })
