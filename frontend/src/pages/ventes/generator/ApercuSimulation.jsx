@@ -13,6 +13,7 @@ import { Link } from 'react-router-dom'
 import { BarChart3 } from 'lucide-react'
 import { Button, Card, CardContent, BarreDefilementCollante } from '../../../ui'
 import { formatNumber, formatMAD } from '../../../lib/format'
+import { heureMaroc } from '../../../lib/dateLocale'
 import {
   balayageStockageAffichable, LIBELLES_MOIS,
 } from '../../../features/ventes/etudeHorairePreview'
@@ -24,7 +25,7 @@ import CarteMetrique, { GenCardHeader } from './CarteMetrique'
 //: Revue de l'écran (25/11) — UNE règle pour tout retour en années de l'aperçu (cartes,
 //: tableau, falaise) : au dixième, virgule française (celle des cellules C&I voisines).
 const ansFr = (v) => formatNumber(v, { decimals: 1 })
-const heureFr = (d) => d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+const heureFr = (d) => heureMaroc(d)
 import { APERCU_INDISPONIBLE } from './hooks/useConceptionEcran'
 
 export default function ApercuSimulation({
