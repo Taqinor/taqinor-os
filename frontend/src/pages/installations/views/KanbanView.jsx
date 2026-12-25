@@ -356,7 +356,7 @@ const IconeListe = (props) => (
 // ACHT1400 — « Par étape / Liste / Carte » (maquette). « Carte » n'existe que si la
 // synthèse sert au moins une position de site.
 // L'ancien écran (tableau, export, actions groupées, Kanban, Calendrier) reste entier
-// derrière le lien « Tableau complet » du pied.
+// derrière « Tableau complet », dans « Plus ».
 const VUES = [{ value: 'etape', label: 'Par étape', Icone: IconeEtape }, { value: 'liste', label: 'Liste', Icone: IconeListe }]
 const IconeCarte = (props) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
@@ -606,7 +606,7 @@ const pluriel = (n) => `${n} chantier${n > 1 ? 's' : ''}`
 const allerA = (cle) => document.getElementById(`cte-col-${cle}`)?.scrollIntoView?.({ inline: 'start', block: 'nearest' })
 
 // ACHT1400 — cadre commun à « Par étape » et « Liste » : titre, filtres à pastilles,
-// sélecteur de vue, message « rien à montrer » et pied (légende, lien « Tableau »).
+// sélecteur de vue, message « rien à montrer » et pied (légende).
 export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTous, onVue, restreint = false, attente = false, aucun = null, bandeau, aide, children, filtre: filtreImpose, onFiltre }) {
   // La page tient la pastille pour qu'elle suive les vues ; sans elle, état local.
   const [filtreLocal, setFiltreLocal] = useState('tous')
@@ -682,10 +682,6 @@ export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTo
       <div className="cte-legende">
         <span className="cte-legende-texte">
           {aide}
-          {onVue && (
-            <button type="button" className="cte-lien cte-tableau" onClick={() => onVue('tableau')}
-              title="Export Excel, actions groupées, calendrier">Tableau complet</button>
-          )}
         </span>
         {Object.entries(NIVEAUX).map(([niveau, mot]) => <span key={niveau}><Forme niveau={niveau} taille={11} />{mot}</span>)}
       </div>

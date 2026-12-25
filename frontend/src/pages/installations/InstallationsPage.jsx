@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { useSearchParams } from 'react-router-dom'
-import { Download, ChevronLeft, ChevronRight, Link2 } from 'lucide-react'
+import { Download, ChevronLeft, ChevronRight, Link2, Table2 } from 'lucide-react'
 import { fetchInstallations, updateInstallation, upsertInstallation } from '../../features/installations/store/installationsSlice'
 import {
   EMPTY_FILTERS,
@@ -41,12 +41,14 @@ import { useDeepLinkId } from '../../hooks/useDeepLinkId'
 import { SelecteurVue } from '../../ui/SelecteurVue'
 import CelluleCalendrier from '../../ui/CelluleCalendrier'
 import { AJourModule, DansEnteteModule, ChampRechercheModule } from '../../features/installations/coque/EnteteModule'
-import { useCadrePlein } from '../../features/installations/coque/contexteCoque'
+import { useCadrePlein, useGesteDansPlus } from '../../features/installations/coque/contexteCoque'
 import VueEtatChantiers from './views/VueEtatChantiers'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
 import useEstTelephone from '../../hooks/useEstTelephone'
 
 const VIEW_KEY = 'taqinor.chantiers.view'
+// ACHT1950 — l'ancien écran (export, actions groupées, calendrier) s'ouvre depuis « Plus ».
+const TABLEAU_COMPLET = { label: 'Tableau complet', icon: <Table2 className="size-5" /> }
 const VALID_VIEWS = ['etape', 'liste', 'carte', 'tableau', 'kanban', 'calendrier']
 
 // VX218 — horodatage de la dernière visite de l'écran (localStorage), pour
@@ -621,6 +623,7 @@ export default function InstallationsPage() {
     })
   }
   const onClose = () => { setSelected(null); clearDeepLink() }
+  useGesteDansPlus(TABLEAU_COMPLET, vueComplete && ['etape', 'liste', 'carte'].includes(view), () => { onClose(); setView('tableau') })
   const onSaved = () => { refetch(); setSelected(null); clearDeepLink() }
   // C4 — « Mettre à jour » garde la fiche ouverte : on relit seulement la liste.
   const onEnregistre = () => { refetch() }
