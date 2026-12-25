@@ -5,6 +5,8 @@
   l'intervention (ou un membre de son équipe, ou le bureau) choisit au plus 3
   photos du jour ;
 * ``GET chantiers/<id>/photos-client/`` — le bureau lit les photos proposées ;
+* ``GET chantiers/<id>/photos-client/<photo_id>/fichier/`` — l'image d'une
+  photo acceptée, pour l'aperçu « Ce que voit le client » du bureau ;
 * ``POST chantiers/<id>/photos-client/<photo_id>/relire/`` — le bureau accepte
   ou retire.
 
@@ -167,6 +169,24 @@ class PhotosClientChantierView(_ChantierMixin, oa.JsonOnlyMixin, APIView):
         installation = self._chantier(request, pk)
         return Response(photos_client.photos_du_chantier(
             installation, _ecrit_au_bureau(request, self)))
+
+
+class PhotoApercuClientView(_ChantierMixin, oa.JsonOnlyMixin, APIView):
+    """Le FICHIER d'une photo acceptée, lu par la session de l'employé dans la
+    portée de la fiche. Autre société, hors portée, photo d'un autre chantier,
+    non acceptée ou fichier absent : 404."""
+    permission_classes = [LectureDeLEtatSeulement, LectureDuModule]  # refus d'état codé d'abord
+
+    @oa.extend_schema(responses={(200, '*/*'): oa.OpenApiTypes.BINARY})
+    def get(self, request, pk, photo_id):
+        from apps.records.storage import fetch_attachment
+        installation = self._chantier(request, pk)
+        att = (photos_client.photo_de_l_apercu(installation, photo_id)
+               if 1 <= int(photo_id) <= oa.ID_MAX else None)
+        data = fetch_attachment(att.file_key)[0] if att is not None else None
+        if not data:
+            raise NotFound('Photo introuvable.')
+        return _fichier(data, att.mime)
 
 
 class RelirePhotoClientView(_ChantierMixin, oa.JsonOnlyMixin, APIView):

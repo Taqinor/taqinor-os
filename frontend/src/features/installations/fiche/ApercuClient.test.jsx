@@ -1,7 +1,7 @@
 // Nouveau fichier car : composant neuf (« Ce que voit le client », ACHT1370 côté fiche)
 import { readFileSync } from 'node:fs'
-import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup, within } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
 
@@ -12,6 +12,13 @@ import ApercuClient from './ApercuClient'
 import SuiviClient from '../client/SuiviClient'
 import { dateLongue, heureParlee } from './dates'
 
+// Les photos de l'aperçu sont lues par la session, en blob (jsdom n'a pas d'adresse d'objet).
+beforeEach(() => {
+  let n = 0
+  URL.createObjectURL = vi.fn(() => `blob:apercu-${++n}`)
+  URL.revokeObjectURL = vi.fn()
+  api.getPhotoApercuClient = vi.fn(() => Promise.resolve({ data: new Blob(['image']) }))
+})
 afterEach(() => { cleanup(); vi.clearAllMocks(); vi.useRealTimers(); delete api.getInterventions })
 
 const suivi = reponseContrat('installations', 'chantier_suivi_client')
@@ -86,6 +93,22 @@ describe('ApercuClient — « Ce que voit le client »', () => {
     expect(boite.querySelector('.ch-suivi')).toHaveClass('chantiers-v2')
     const css = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/70-suivi-client.css`, 'utf8')
     expect(css).toMatch(/\.chantiers-v2\.ch-apercu \.chantiers-v2\.ch-suivi\s*\{\s*min-height:\s*0;\s*\}/)
+  })
+
+  it('décision du 24/12 — la photo relue est lue par la session, en image locale ; une photo illisible est dite en mots, jamais cassée', async () => {
+    const adresse = (n) => `/api/django/installations/chantiers/101/photos-client/${n}/fichier/`
+    const ligne = (n) => ({ type: 'photo', date: '2026-12-22', texte: 'Photo de votre chantier', photo_url: adresse(n) })
+    api.getSuiviClient = vi.fn(() => Promise.resolve({ data: { ...suivi.data, nouvelles: [ligne(1), ligne(2)] } }))
+    api.getPhotoApercuClient = vi.fn((url) => (url === adresse(1)
+      ? Promise.resolve({ data: new Blob(['image']) }) : Promise.reject({ response: { status: 404 } })))
+    const { unmount } = render(<ApercuClient id={101} ouvert onFermer={() => {}} />)
+    const boite = screen.getByRole('dialog', { name: 'Ce que voit le client' })
+    expect(await within(boite).findByText("Une photo n'a pas pu être chargée ici.")).toBeInTheDocument()
+    expect(api.getPhotoApercuClient.mock.calls).toEqual([[adresse(1)], [adresse(2)]])
+    expect([...boite.querySelectorAll('.ch-suivi__vignette img')].map((i) => i.getAttribute('src'))).toEqual(['blob:apercu-1'])
+    expect(boite.innerHTML).not.toContain('/api/django/')
+    unmount()
+    await waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:apercu-1'))
   })
 
   it('refus (403) dit en clair pourquoi ; « Fermer l’aperçu » remonte la fermeture', async () => {
