@@ -148,6 +148,22 @@ class RemiseClientTests(TestCase):
         self.assertEqual(self._noter(self.directeur, remis=False).data['remis'], {})
         self.assertEqual(lignes.count(), 2)  # rien d'effacé
 
+    def test_pv_signe_sans_coche_garde_l_ancien_compte(self):
+        """Chantier reçu avant les cases : l'écran compte les pièces au dossier,
+        jamais « 0 sur N ». La première coche, ou un PV non signé : les cases.
+        Mutant : servir ``False`` partout, ou ``True`` sans PV ⇒ échec."""
+        from django.utils import timezone
+        self._garantie_de_pose()
+        self.assertIs(self._remise()['compte_presentes'], False)  # pas signé
+        Installation.objects.filter(pk=self.inst.pk).update(signe_le=timezone.now())
+        remise = self._remise()
+        self.assertEqual((remise['compte_presentes'], remise['remis']), (True, {}))
+        r = self._noter(self.directeur)
+        self.assertIs(r.data['compte_presentes'], False)
+        self.assertEqual(list(self._remise()['remis']), ['garantie-pose'])
+        self._noter(self.directeur, remis=False)  # décochée : un geste a eu lieu
+        self.assertIs(self._remise()['compte_presentes'], False)
+
     def test_une_piece_absente_du_dossier_ne_se_remet_pas(self):
         for piece in ('garantie-pose', 'notice', 'numeros_serie'):
             r = self._noter(self.directeur, piece)

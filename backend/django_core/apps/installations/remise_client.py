@@ -16,7 +16,11 @@ REMIS, PAS_REMIS = 'Remis au client', 'Pas remis'
 #: Les mots du client pour les pièces que le pack nomme autrement (ceux de l'écran).
 LIBELLES = {'as_built': "Schéma de l'installation",
             'commissioning': "Certificat des essais de l'installation",
-            'monitoring': "Identifiants de l'application"}
+            'monitoring': "Identifiants de l'application",
+            # RC8-5 — ni numéro de loi ni sigle de chantier devant le client.
+            'dossier_8221': "Dossier administratif de l'installation",
+            'pv_mise_sous_tension': 'Compte rendu de mise en marche',
+            'note_structure': 'Vérification de la solidité du support'}
 
 
 def numeros_de_serie(installation):
@@ -61,25 +65,37 @@ def pieces_a_remettre(installation):
     return lignes
 
 
-def coches(installation):
-    """``{cle: {le, par}}`` des pièces remises : la dernière ligne du journal
-    de chaque pièce fait foi. Une requête."""
-    from django.utils import timezone
-
-    from .nom_client import nom_personne
+def _derniers_gestes(installation):
+    """``{cle: ligne}`` — la dernière ligne du journal de chaque pièce cochée
+    ou décochée ; vide : personne n'a jamais rien coché. Une requête."""
     dernieres = {}
     for a in (InstallationActivity.objects
               .filter(installation=installation, field__startswith=PREFIXE)
               .select_related('user').order_by('id')):
         dernieres[a.field.removeprefix(PREFIXE)] = a
+    return dernieres
+
+
+def coches(installation, gestes=None):
+    """``{cle: {le, par}}`` des pièces remises : la dernière ligne du journal
+    de chaque pièce fait foi."""
+    from django.utils import timezone
+
+    from .nom_client import nom_personne
+    gestes = _derniers_gestes(installation) if gestes is None else gestes
     return {cle: {'le': timezone.localtime(a.created_at).isoformat(timespec='seconds'),
                   'par': nom_personne(a.user)}
-            for cle, a in dernieres.items() if a.new_value == REMIS}
+            for cle, a in gestes.items() if a.new_value == REMIS}
 
 
 def bloc_remise(installation, peut_cocher):
-    """La clé ``remise`` de ``chantier_reception.json``."""
-    return {'peut_cocher': bool(peut_cocher), 'remis': coches(installation),
+    """La clé ``remise`` de ``chantier_reception.json``. ``compte_presentes`` :
+    PV de réception signé et aucune case jamais touchée (chantier reçu avant les
+    cases) : l'écran compte les pièces au dossier, jamais « 0 sur N »."""
+    from .selectors_recette import pv_reception_signe
+    gestes = _derniers_gestes(installation)
+    return {'peut_cocher': bool(peut_cocher), 'remis': coches(installation, gestes),
+            'compte_presentes': not gestes and pv_reception_signe(installation),
             'numeros_serie': numeros_de_serie(installation),
             'notice': notice(installation)}
 
