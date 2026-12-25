@@ -198,6 +198,10 @@ CATALOG = {
     'echeancier_vente_modifie': _e(
         "L'équipe réécrit l'échéancier convenu d'un devis accepté.",
         ['devis', 'user']),
+    'reste_du_facture_augmente': _e(
+        "Le reste dû d'une facture remonte : saisie de paiement annulée ou "
+        'note de débit créée.',
+        ['facture', 'company', 'source']),
     'facture_fournisseur_creee': _e(
         'Une facture fournisseur est créée.',
         ['instance', 'company', 'user']),

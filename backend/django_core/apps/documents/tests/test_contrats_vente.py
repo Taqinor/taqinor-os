@@ -40,7 +40,7 @@ from apps.installations.models import Installation
 from apps.ventes.models import Avoir, Devis, Facture, LigneDevis, Paiement
 from core.events import (
     avoir_annule, devis_accepted, echeancier_vente_modifie, facture_annulee,
-    paiement_rejete,
+    paiement_rejete, reste_du_facture_augmente,
 )
 
 
@@ -313,6 +313,8 @@ class AbonnesDeLaVentePursTests(SimpleTestCase):
                 (R._rouvrir_quitus_on_paiement_rejete,
                  {'paiement': avance, 'facture': None}),
                 (R._rouvrir_quitus_on_facture_annulee, {'instance': facture}),
+                (R._rouvrir_quitus_on_reste_du_facture_augmente,
+                 {'facture': facture, 'source': 'note_debit'}),
                 (R._rouvrir_quitus_on_avoir_annule,
                  {'instance': SimpleNamespace(facture=facture)})):
             with self.subTest(abonne.__name__, **envoi), \
@@ -323,6 +325,33 @@ class AbonnesDeLaVentePursTests(SimpleTestCase):
                     geste()
                 self.assertEqual([a.args for a in rouvrir.call_args_list],
                                  [(direct,), (du_bc,), (source,)])
+
+    def test_saisie_annulee_annonce_chaque_facture_touchee(self):
+        """Ce n'est pas un rejet : aucun ``paiement_rejete`` (AFAC17)."""
+        from apps.ventes.domain import encaissements
+        f1, f2 = (SimpleNamespace(pk=n, company=self) for n in (8, 9))
+        paiement = mock.MagicMock(
+            statut=Paiement.Statut.ENCAISSE, facture_id=8, facture=f1,
+            idempotency_key='')
+        paiement.affectations.select_related.return_value = [
+            SimpleNamespace(facture=f2)]
+        with mock.patch('django.db.transaction.atomic', nullcontext), \
+                mock.patch.object(Paiement, 'objects') as objets, \
+                mock.patch.object(encaissements, '_refus_si_remis'), \
+                mock.patch.object(encaissements, '_note_facture'), \
+                mock.patch.object(encaissements,
+                                  'recalculer_statut_paiement'), \
+                mock.patch.object(paiement_rejete, 'send') as rejet, \
+                mock.patch.object(reste_du_facture_augmente,
+                                  'send') as hausse:
+            objets.select_for_update.return_value.get.return_value = paiement
+            encaissements.annuler_saisie_paiement(
+                paiement=paiement, motif='Doublon')
+        rejet.assert_not_called()
+        self.assertEqual(
+            [(a.kwargs['facture'], a.kwargs['company'], a.kwargs['source'])
+             for a in hausse.call_args_list],
+            [(f, self, 'annulation_saisie_paiement') for f in (f1, f2)])
 
     def test_facture_sans_vente_ne_demande_rien(self):
         self.assertEqual(self._envoyer(
@@ -352,6 +381,8 @@ class AbonnesDeLaVentePursTests(SimpleTestCase):
                 (facture_annulee,
                  'documents_rouvrir_quitus_on_facture_annulee'),
                 (avoir_annule, 'documents_rouvrir_quitus_on_avoir_annule'),
+                (reste_du_facture_augmente,
+                 'documents_rouvrir_quitus_on_reste_du_facture_augmente'),
         ):
             self.assertEqual(
                 [cle[0] for cle, *_ in signal.receivers].count(uid), 1, uid)
@@ -749,6 +780,32 @@ class QuitusNonSoldeTests(TestCase):
             avoir_annule.send(sender=Avoir, instance=avoir,
                               company=avoir.company)
             avoir.delete()
+        self._rouvert(quitus)
+
+    def test_saisie_de_paiement_annulee_rouvre_le_quitus(self):
+        from apps.ventes.domain.encaissements import annuler_saisie_paiement
+        self.v.payer('49680.00')
+        solde = self.v.payer('5520.00')
+        quitus = self._quitus()
+        with self.captureOnCommitCallbacks(execute=True):
+            annuler_saisie_paiement(
+                paiement=solde.paiements.get(), motif='Montant mal tapé',
+                user=self.v.user)
+        self._rouvert(quitus)
+
+    def test_note_de_debit_rouvre_le_quitus(self):
+        facture = self.v.payer('55200.00')
+        quitus = self._quitus()
+        admin = get_user_model().objects.create_user(
+            username=f'ctr-vente-nd-{self.v.company.pk}', password='x',
+            company=self.v.company, role_legacy='admin')
+        with mock.patch('apps.ventes.utils.pdf.generate_note_debit_pdf'), \
+                self.captureOnCommitCallbacks(execute=True):
+            r = api(admin).post(
+                f'/api/django/ventes/factures/{facture.pk}/creer-note-debit/',
+                {'motif': 'Complément', 'montant': '1000', 'taux_tva': '20'},
+                format='json')
+        self.assertEqual(r.status_code, 201, getattr(r, 'data', r))
         self._rouvert(quitus)
 
 
