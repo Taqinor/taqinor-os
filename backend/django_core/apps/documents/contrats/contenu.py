@@ -26,6 +26,7 @@ from django.utils import timezone
 from . import ecarts_vente as E
 from . import etapes_paiement as EP
 from . import faits_chantier as F
+from . import modele_livraison as ML
 from . import piece_vente as PV
 from . import types as T
 # Les textes personnalisés (gabarits, alignement, validation) vivent dans
@@ -1405,7 +1406,7 @@ def _construire(acte, langue='fr', lecture=None, *, avec_modele=True,
             for t in T.TYPES}
     contenu = _contenu_vivant(acte, langue, lecture, vente, refs)
     modele_contrat = lecture.modele(T.CONTRAT) if avec_modele else None
-    modele = lecture.modele(acte.type) if avec_modele else None
+    modele = ML.lu(lecture.modele(acte.type) if avec_modele else None, acte.type)
     date_fixee = _appliquer_modeles_communs(contenu, acte, modele_contrat,
                                             modele)
     if acte.type != T.CONTRAT:
@@ -1783,17 +1784,19 @@ def avertissements(acte, contenu=None, lecture=None):
     vente absente, paiements non enregistrés, date limite à préciser,
     montant écrit à la main, article personnalisé masqué par une option,
     traduction arabe en retard sur le français. Un acte SIGNÉ que la vente
-    d'aujourd'hui dément demande un avenant ; un acte émis ne dit rien."""
+    d'aujourd'hui dément demande un avenant ; un acte ÉMIS dit
+    l'étape du chantier et des paiements qui ne le suivent plus."""
     lecture = lecture or Lecture(acte.chantier)
     if acte.statut == T.SIGNE:
         return E.avertissements_signe(acte, lecture)
+    sortie = F.avertissements_etape(acte)
     if acte.statut != T.BROUILLON:
-        return []
+        return sortie + (E.avertissements_emis(acte, lecture)
+                         if acte.statut == T.EMIS else [])
     vente = lecture.vente()
     if vente is None:
-        return ["Ce chantier n'a pas de devis accepté : le prix et "
-                "l'échéancier sont à préciser."]
-    sortie = []
+        return sortie + ["Ce chantier n'a pas de devis accepté : le prix et "
+                         "l'échéancier sont à préciser."]
     tranches = vente['tranches']
     if acte.type == T.LIVRAISON and tranches:
         i = index_livraison(tranches)

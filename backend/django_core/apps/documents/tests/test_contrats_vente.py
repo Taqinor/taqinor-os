@@ -23,14 +23,15 @@ from apps.documents import receivers as R
 from apps.documents.contrats import contenu as K
 from apps.documents.contrats import ecarts_vente as E
 from apps.documents.contrats import etapes_paiement as EP
+from apps.documents.contrats import faits_chantier as F
 from apps.documents.contrats import liens as L
 from apps.documents.contrats import piece_vente as PV
 from apps.documents.contrats import selectors as Sel
 from apps.documents.contrats import services as S
 from apps.documents.contrats import types as T
-from apps.documents.tests.test_contrats_api import DOSSIER, api, figer
+from apps.documents.tests.test_contrats_api import ACTE, DOSSIER, api, figer
 from apps.documents.tests.test_contrats_dossier import (
-    CINQ_ACTES, Ecran, LecturePure, Vente, acte_pur, chantier_pur, vente_pure,
+    CINQ_ACTES, SIG, Ecran, LecturePure, Vente, acte_pur, chantier_pur, vente_pure,
 )
 from apps.installations.models import Installation
 from apps.ventes.models import Avoir, Devis, Facture, LigneDevis, Paiement
@@ -155,7 +156,8 @@ class PreparerDossierPurTests(SimpleTestCase):
                                   lambda a: relu or a), \
                 mock.patch.object(
                     S, '_remettre_en_brouillon',
-                    lambda a, user=None: gestes.append(('brouillon', a.pk))), \
+                    lambda a, user=None, motif='': gestes.append(
+                        ('brouillon', a.pk))), \
                 mock.patch.object(
                     S, 'remettre_au_portail',
                     lambda a: gestes.append(('partage', a.pk))):
@@ -225,7 +227,8 @@ class QuitusNonSoldePurTests(SimpleTestCase):
                 mock.patch.object(S, '_verrouiller', lambda a: a), \
                 mock.patch.object(S, 'jumelle_emise', lambda a: False), \
                 mock.patch.object(S, '_remettre_en_brouillon',
-                                  lambda a, user=None: gestes.append(a)):
+                                  lambda a, user=None, motif='':
+                                  gestes.append(a)):
             Acte.objects.filter.return_value.first.return_value = acte
             S.rouvrir_quitus_non_solde(chantier)
             for appel in Acte.objects.filter.call_args_list:
@@ -477,6 +480,27 @@ class VenteChangeeTests(TestCase):
         self._rouvert(livraison)
         self.assertEqual(self._dossier()['prix_ttc'], '49680.00')
 
+    def test_reouverture_automatique_tracee_sans_auteur(self):
+        """ACTR44 — UNE ligne, sans auteur : quel acte, quelle version,
+        pourquoi, et qui l'avait émis."""
+        contrat = self.v.acte(T.CONTRAT)
+        figer(contrat, T.EMIS, emis_par=self.v.user)
+        self._v2(remise='10')
+        self._dossier()
+        ligne = self.v.chantier.activites.get(
+            body__contains='rouvert automatiquement')
+        self.assertIsNone(ligne.user_id)
+        self.assertIn(f'{contrat.reference} (version 1) rouvert '
+                      'automatiquement : la vente a changé', ligne.body)
+        self.assertIn(f'émis par {self.v.user.username} le ', ligne.body)
+
+    def test_historique_en_panne_la_reouverture_tient(self):
+        contrat = figer(self.v.acte(T.CONTRAT), T.EMIS)
+        with mock.patch('apps.installations.activity.log_note',
+                        side_effect=RuntimeError('panne')):
+            self._v2(remise='10')
+        self._rouvert(contrat)
+
     def test_v2_au_meme_prix_autre_echeancier_rouvre(self):
         contrat = figer(self.v.acte(T.CONTRAT), T.EMIS)
         self._v2(parts=(50, 40, 10))
@@ -642,6 +666,11 @@ class QuitusNonSoldeTests(TestCase):
             self._rejeter(solde.paiements.get())
         retrait.assert_called_once()
         self._rouvert(quitus)
+        ligne = self.v.chantier.activites.get(
+            body__contains='rouvert automatiquement')
+        self.assertIsNone(ligne.user_id)
+        self.assertIn("(version 1) rouvert automatiquement : la vente n'est "
+                      'plus soldée', ligne.body)
         r = api(self.v.user).get(DOSSIER.format(self.v.chantier.pk))
         self.assertEqual(r.status_code, 200, getattr(r, 'data', r))
         self.assertEqual(r.data['prochaine_action'], {
@@ -731,6 +760,7 @@ class DureeDePosePurTests(SimpleTestCase):
                 mock.patch.object(S, 'motif_refus_emission',
                                   lambda *_a: refus), \
                 mock.patch.object(S, 'deposer_pdfs', return_value=[]), \
+                mock.patch.object(S.H, 'noter_geste'), \
                 mock.patch.object(S.K, 'Lecture', lambda c: LecturePure(
                     c, vente_pure(), modeles=modeles)), \
                 mock.patch('apps.installations.services_garantie.'
@@ -1122,3 +1152,197 @@ class PieceVenteTests(SimpleTestCase):
                     a['paragraphes'] = ['Prévu au contrat CTR-2026-11-0007.']
                 self.assertEqual(E.ecarts_de_vente(
                     acte, lecture_de(acte, vente_pure())), set())
+
+
+# ── L'étape du chantier (D-ACTR-3) ──────────────────────────────────────────
+
+ETAPE_PV = ("Le chantier n'est pas encore « Installé » : en signant ce "
+            "procès-verbal, le client reconnaît une installation achevée et "
+            "les garanties commencent ce jour.")
+ETAPE_QUITUS = "Le chantier n'est pas encore « Réceptionné » : "
+
+
+class StatutChantierPurTests(SimpleTestCase):
+    """Le procès-verbal attend « Installé », le quitus « Réceptionné » : dit,
+    jamais imposé."""
+
+    def _dits(self, type_acte, statut_chantier, statut=T.BROUILLON):
+        chantier = Installation(statut=statut_chantier)
+        return F.avertissements_etape(SimpleNamespace(
+            type=type_acte, statut=statut, chantier=chantier))
+
+    def test_la_phrase_suit_l_etape(self):
+        for etape, pv, quitus in (
+                ('signe', True, True), ('en_cours', True, True),
+                ('installe', False, True), ('receptionne', False, False),
+                ('cloture', False, False),
+                # Anciens noms : « pose » vaut « Installé ».
+                ('pose', False, True), ('mise_en_service', False, False)):
+            with self.subTest(etape):
+                self.assertEqual(self._dits(T.RECEPTION, etape),
+                                 [ETAPE_PV] if pv else [])
+                dits = self._dits(T.CLOTURE, etape)
+                self.assertEqual(len(dits), int(quitus))
+                self.assertTrue(all(d.startswith(ETAPE_QUITUS) for d in dits))
+
+    def test_seuls_les_actes_encore_a_signer(self):
+        self.assertEqual(self._dits(T.RECEPTION, 'signe', T.EMIS), [ETAPE_PV])
+        for type_acte, statut in (
+                (T.RECEPTION, T.SIGNE), (T.RECEPTION, T.ANNULE),
+                (T.CLOTURE, T.EMIS), (T.CONTRAT, T.BROUILLON),
+                (T.LIVRAISON, T.BROUILLON)):
+            with self.subTest(type_acte, statut=statut):
+                self.assertEqual(self._dits(type_acte, 'signe', statut), [])
+
+    def test_servi_par_l_acte_meme_sans_devis(self):
+        for statut, vente in ((T.BROUILLON, vente_pure()),
+                              (T.BROUILLON, None), (T.EMIS, vente_pure())):
+            acte = acte_pur(T.RECEPTION)
+            lecture = lecture_de(acte, vente)
+            acte.statut, acte.contenu = statut, {}
+            acte.chantier = Installation(statut='planifie')
+            acte.surcharges_ar = {}
+            with self.subTest(statut, vente=bool(vente)), \
+                    mock.patch.object(K, '_avertissements_arabe',
+                                      lambda *a: []):
+                self.assertIn(ETAPE_PV, K.avertissements(acte, lecture=lecture))
+
+
+class StatutChantierTests(TestCase):
+
+    def test_pv_reception_et_quitus_avant_la_pose_avertissent(self):
+        v = Vente(self)
+
+        def dits(type_acte):
+            r = api(v.user).get(DOSSIER.format(v.chantier.pk))
+            self.assertEqual(r.status_code, 200, getattr(r, 'data', r))
+            acte = next(a for a in r.data['actes'] if a['type'] == type_acte)
+            return [a for a in acte['avertissements'] if 'pas encore «' in a]
+
+        for etape, pv, quitus in (
+                ('en_cours', 1, 1), ('installe', 0, 1), ('pose', 0, 1),
+                ('receptionne', 0, 0)):
+            Installation.objects.filter(pk=v.chantier.pk).update(statut=etape)
+            with self.subTest(etape):
+                self.assertEqual(dits(T.RECEPTION), [ETAPE_PV] * pv)
+                self.assertEqual(len(dits(T.CLOTURE)), quitus)
+        Installation.objects.filter(pk=v.chantier.pk).update(statut='en_cours')
+        figer(v.acte(T.RECEPTION), T.EMIS)
+        self.assertEqual(dits(T.RECEPTION), [ETAPE_PV])
+
+
+# ── Un acte émis que les paiements d'aujourd'hui démentent (D-ACTR-13) ──────
+
+PAIEMENTS = ("Les paiements ont changé depuis l'émission : cet acte compte {} "
+             "réglés, l'ERP en enregistre aujourd'hui {}. Régénérez-le avant "
+             "de le faire signer.")
+RESTE = ("Le reste à régler a changé depuis l'émission : cet acte dit {}, "
+         "l'ERP en compte aujourd'hui {}. Régénérez-le avant de le faire "
+         "signer.")
+
+
+class SignatureVenteDuJourPurTests(SimpleTestCase):
+
+    def _vente(self, paye, avoirs='0'):
+        return vente_pure(prix='110400', paiements=[('2026-12-02', paye)],
+                          avoirs=avoirs)
+
+    def _dits(self, avant, apres, type_acte=T.RECEPTION, variante='', **fige):
+        acte = acte_fige(type_acte, variante, vente=avant, **fige)
+        return K.avertissements(acte, lecture=lecture_de(acte, apres))
+
+    def test_paiement_en_baisse(self):
+        for type_acte, variante in ((T.LIVRAISON, T.TRANCHE_REGLEE),
+                                    (T.LIVRAISON, T.RESTE_A_REGLER),
+                                    (T.RECEPTION, '')):
+            with self.subTest(type_acte, variante=variante):
+                dits = self._dits(self._vente('99360'), self._vente('33120'),
+                                  type_acte, variante)
+                self.assertEqual(dits, [PAIEMENTS.format(
+                    K.C.montant('99360'), K.C.montant('33120'))])
+        self.assertIn('99 360,00', dits[0].replace('\u202f', ' ')
+                      .replace('\xa0', ' '))
+
+    def test_reste_du_en_hausse_sans_paiement_perdu(self):
+        self.assertEqual(
+            self._dits(self._vente('99360', avoirs='1200'),
+                       self._vente('99360')),
+            [RESTE.format(K.C.montant('9840'), K.C.montant('11040'))])
+
+    def test_paiement_arrive_depuis_l_emission_ne_dit_rien(self):
+        for apres in ('99360', '110400', '120000'):
+            for type_acte, variante in ((T.LIVRAISON, T.RESTE_A_REGLER),
+                                        (T.RECEPTION, '')):
+                with self.subTest(apres, type_acte=type_acte):
+                    self.assertEqual(self._dits(
+                        self._vente('33120'), self._vente(apres),
+                        type_acte, variante), [])
+
+    def test_hors_champ(self):
+        """Contrat, quitus, version sans montant, contenu absent, chantier
+        sans vente."""
+        avant, apres = self._vente('99360'), self._vente('33120')
+        self.assertEqual(self._dits(avant, apres, T.CONTRAT), [])
+        self.assertEqual(self._dits(avant, apres, T.CLOTURE), [])
+        self.assertEqual(self._dits(avant, apres, sans_montant=True), [])
+        self.assertEqual(self._dits(avant, None), [])
+        acte = acte_fige(T.RECEPTION, vente=avant)
+        acte.contenu = None
+        self.assertEqual(
+            K.avertissements(acte, lecture=lecture_de(acte, apres)), [])
+
+
+class SignatureVenteDuJourTests(TestCase):
+
+    def setUp(self):
+        self.v = Vente(self)
+
+    def _resume(self, acte):
+        r = api(self.v.user).get(DOSSIER.format(self.v.chantier.pk))
+        self.assertEqual(r.status_code, 200, getattr(r, 'data', r))
+        return next(a for a in r.data['actes'] if a['id'] == acte.pk)
+
+    def _dits(self, acte):
+        return [a for a in self._resume(acte)['avertissements']
+                if "a changé depuis l'émission" in a
+                or "ont changé depuis l'émission" in a]
+
+    def test_paiement_rejete_apres_emission_avertit_sans_bloquer(self):
+        from apps.ventes.domain.recouvrement import rejeter_paiement
+        self.v.payer('16560.00')
+        materiel = self.v.payer('33120.00')
+        acte = figer(self.v.acte(T.LIVRAISON, T.TRANCHE_REGLEE), T.EMIS)
+        self.assertEqual(self._dits(acte), [])
+        with self.captureOnCommitCallbacks(execute=True):
+            rejeter_paiement(paiement=materiel.paiements.get(),
+                             motif='Chèque impayé', user=self.v.user)
+        self.assertEqual(self._dits(acte), [PAIEMENTS.format(
+            K.C.montant('49680'), K.C.montant('16560'))])
+        self.assertTrue(self._resume(acte)['peut_signer'])
+        r = api(self.v.user).post(ACTE.format(acte.pk) + 'signer/', {
+            'signature_client': SIG, 'signataire_nom': 'Youssef EXEMPLE',
+            'version': acte.version},
+            format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data['statut'], T.SIGNE)
+
+    def test_solde_paye_apres_emission_ne_dit_rien(self):
+        self.v.payer('49680.00')
+        acte = figer(self.v.acte(T.RECEPTION), T.EMIS)
+        self.v.payer('5520.00')
+        self.assertEqual(self._dits(acte), [])
+
+    def test_avoir_annule_fait_remonter_le_reste_du(self):
+        facture = self.v.payer('55200.00')
+        facture.paiements.update(montant=Decimal('49680.00'))
+        avoir = Avoir.objects.create(
+            company=self.v.company, facture=facture, client=self.v.client,
+            reference=f'AV-{facture.reference}',
+            type=Avoir.Type.GESTE_COMMERCIAL, statut=Avoir.Statut.EMISE,
+            montant_ht=Decimal('1000.00'), montant_tva=Decimal('200.00'),
+            montant_ttc=Decimal('1200.00'))
+        acte = figer(self.v.acte(T.RECEPTION), T.EMIS)
+        self.assertEqual(self._dits(acte), [])
+        Avoir.objects.filter(pk=avoir.pk).update(statut=Avoir.Statut.ANNULEE)
+        self.assertEqual(self._dits(acte), [RESTE.format(
+            K.C.montant('4320'), K.C.montant('5520'))])
