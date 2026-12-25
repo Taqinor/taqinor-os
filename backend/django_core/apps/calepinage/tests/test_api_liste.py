@@ -797,6 +797,12 @@ class ActionsDeclareesTest(SimpleTestCase):
         for cle in self._actions():
             self.assertIn(cle, {a.key for a in registry.all_actions()})
 
+    def test_acal2146_le_libelle_de_publication_ne_fige_pas_le_numero_de_version(self):
+        """Un devis déjà en version 2 crée une version 3 : le libellé ne nomme aucun numéro."""
+        libelle = self._actions()['calepinage.publier_devis'].label
+        self.assertNotIn('version 2', libelle)
+        self.assertIn('une nouvelle version est créée', libelle)
+
 
 class ConfirmationTailleAssistantTest(SimpleTestCase):
     """Critique 22/11 (D6, ACAL922) — l'aperçu ANNONCE la question de taille
