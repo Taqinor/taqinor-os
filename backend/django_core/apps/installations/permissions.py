@@ -16,6 +16,10 @@ que la case correspondante soit administrable dans l'éditeur de rôles.
 """
 from __future__ import annotations
 
+import copy
+from types import SimpleNamespace
+
+from rest_framework.exceptions import NotAuthenticated, PermissionDenied
 from rest_framework.permissions import BasePermission
 
 from core.permissions import _user_has_or_legacy
@@ -198,3 +202,21 @@ class GardesDEntree(BasePermission):
             self.message = FicheReserveeAuBureau.message
             return False
         return True
+
+
+def la_route_accepte(vue, action, user):
+    """P411 — ``user`` passe-t-il les gardes de l'ÉCRITURE ``action`` (POST) de
+    ``vue`` ? Les gardes de la route elle-même (son ``check_permissions``),
+    jamais une copie de leur liste : le drapeau qu'un écran lit pour offrir un
+    bouton et le 403 de la route ne peuvent pas diverger. Jugé comme un POST :
+    la lecture en cours (GET) passerait pour tout lecteur du module. Ne dit
+    rien de l'objet ni de son état."""
+    route = copy.copy(vue)
+    route.action = action
+    route.request = SimpleNamespace(
+        user=user, method='POST', data={}, query_params={}, authenticators=())
+    try:
+        route.check_permissions(route.request)
+    except (PermissionDenied, NotAuthenticated):
+        return False
+    return True

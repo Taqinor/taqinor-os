@@ -655,6 +655,24 @@ class ReceptionChantierTests(TestCase):
         # la route l'accepte, l'écran le lui offre.
         self.assertIs(self._reception(self.technicien)['peut_lever_reserve'], True)
 
+    def test_p411_02_ajouter_et_lever_servis_sont_ceux_que_les_routes_acceptent(self):
+        """Drapeau faux ⇔ la route répond 403 ; vrai ⇔ elle accepte."""
+        from .models import Installation
+        for nom, attendu in (('Directeur', True), ('Technicien', True), ('Admin Ventes', False)):
+            with self.subTest(role=nom):
+                user = self._user(nom)
+                reserve = self._reserve()
+                Installation.objects.filter(pk=self.inst.pk).update(created_by=user)  # à sa portée
+                lu = self._reception(user)
+                self.assertIs(lu['peut_ajouter_reserve'], attendu)
+                self.assertIs(lu['peut_lever_reserve'], attendu)
+                routes = f'{BASE}{self.inst.id}/reserves/'
+                r = _auth(user).post(
+                    routes, {'description': 'Goulotte à refixer', 'origine': 'reception'}, format='json')
+                self.assertEqual(r.status_code, 201 if attendu else 403, getattr(r, 'data', None))
+                r = _auth(user).post(f'{routes}{reserve.id}/lever/', {}, format='json')
+                self.assertEqual(r.status_code, 200 if attendu else 403, getattr(r, 'data', None))
+
     def test_acht1528_apres_signature_le_directeur_seul_en_passe_outre(self):
         """ROUGE sans les champs du lot srv-terrain (voir plus haut)."""
         reserve = self._reserve()

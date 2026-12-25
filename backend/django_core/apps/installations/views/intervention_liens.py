@@ -13,7 +13,7 @@ from authentication.permissions import IsResponsableOrAdmin
 from ..droits_intervention import (
     MESSAGE_RESERVE_AU_BUREAU, droits_intervention, refus_de_role,
 )
-from ..permissions import peut_modifier_la_fiche
+from ..permissions import la_route_accepte, peut_modifier_la_fiche
 from core.texte_libre import EcritureSansMentionMixin
 from . import _openapi as oa
 
@@ -364,33 +364,19 @@ def serie_a_supprimer(interv, request):
     return serie
 
 
-def role_accepte(vue, geste):
-    """Ce compte passe-t-il l'entrée de la route ``geste`` de cette vue ? Les
-    gardes MÊMES de la route (``check_permissions`` : rôle, grille, mixins),
-    jouées sur une copie de la vue placée sur cette action, en écriture —
-    jamais une liste de rôles recopiée. Aucune requête en base."""
-    import copy
-
-    from rest_framework.exceptions import APIException
-
-    from .installation import _RequeteEcriture
-    jumelle = copy.copy(vue)
-    jumelle.action = geste
-    jumelle.request = _RequeteEcriture(vue.request)
-    try:
-        jumelle.check_permissions(jumelle.request)
-    except APIException:
-        return False
-    return True
-
-
 def photos_supprimables(vue, interv, pieces):
     """Les identifiants des ``pieces`` de l'intervention dont ``supprimer-photo``
-    acceptera la suppression (``peut_supprimer``) : l'entrée de la route, puis
-    ``refus_photo``. Mémos et légendes lus en une requête chacun."""
+    acceptera la suppression (``peut_supprimer``) : les gardes de la route
+    (``permissions.la_route_accepte``), puis ``refus_photo``. Mémos et légendes
+    lus en une requête chacun ; aucune pour qui voit les montants."""
     from django.db.models import prefetch_related_objects
-    if not role_accepte(vue, 'supprimer_photo'):
+
+    from core import texte_libre
+    user = vue.request.user
+    if not la_route_accepte(vue, 'supprimer_photo', user):
         return frozenset()
+    if not texte_libre.masque(user):
+        return frozenset(piece.pk for piece in pieces)
     pieces = list(pieces)
     prefetch_related_objects(pieces, 'annotation')
     memos = {}
@@ -398,7 +384,7 @@ def photos_supprimables(vue, interv, pieces):
         memos.setdefault(memo.audio_id, []).append(memo)
     return frozenset(
         piece.pk for piece in pieces
-        if refus_photo(piece, memos.get(piece.pk, ()), vue.request.user) is None)
+        if refus_photo(piece, memos.get(piece.pk, ()), user) is None)
 
 
 def serie_supprimable(serie, contexte):
@@ -409,7 +395,8 @@ def serie_supprimable(serie, contexte):
     if vue is None:
         return False
     if 'role_supprime_serie' not in contexte:
-        contexte['role_supprime_serie'] = role_accepte(vue, 'supprimer_serial')
+        contexte['role_supprime_serie'] = la_route_accepte(
+            vue, 'supprimer_serial', vue.request.user)
     return contexte['role_supprime_serie'] and refus_serie(serie, vue.request.user) is None
 
 
