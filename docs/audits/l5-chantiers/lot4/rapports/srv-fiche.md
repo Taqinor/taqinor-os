@@ -127,7 +127,33 @@ Fusions simulées à nouveau (`git merge-tree`). Lot 3 (`def50bce00`) : inclus. 
 `tests_montants_reserves.py`, déjà présent entre le lot 3 et cette lane. Cette branche ne touche aucun des deux
 fichiers.
 
-## Passation : arrêt de cette session (la suite se fait en local)
+## Troisième livraison : « Lever » sur la fiche de recette (P410-04)
+
+L'ordre d'arrêt a été annulé ; les points des verdicts 10 et 12 étaient déjà livrés (section précédente).
+
+Commit `7e6da2d23e` :
+
+- **Un seul verdict** : `views/chantier_fiche.py::peut_lever_une_reserve` interroge les permissions mêmes de la route
+  `reserves/<id>/lever/` (`get_permissions` de l'action `lever_reserve`), jugées comme une écriture. L'action
+  `reception` ne recopie plus la règle : elle l'appelle.
+- **Servi aussi au détail du chantier** : clé additive `peut_lever_reserve` (contrat `chantier_pret_a_poser.json`),
+  parce que la fiche de recette s'ouvre depuis la fiche, sans lire la réception.
+- **Écran** : `ChantierGateTimeline.jsx::ReservesPanel` et `ReceptionChantier.jsx` lisent la même fonction,
+  `statuses.js::peutLeverReserve` ; clé absente : bouton affiché.
+- **Tests d'écran** : clé fausse, vraie, absente dans `ChantierGateTimelineRecette.test.jsx`.
+- **Test par la route**, écrit et **non lancé** (base requise) : `tests_rejeu_droits_tour7.py`, quatre profils, même
+  valeur sur la fiche et la réception, et 200 ou 403 de la route en accord avec elle.
+- **Essai sans base** de la fonction, avec les listes de droits du registre : Admin Ventes non ; Technicien,
+  Responsable et Directeur oui.
+
+Contrôles : 82 fichiers et 1 718 tests d'écran passés ; eslint, flake8 (120), lint-imports (22 gardés, 0 rompu),
+check_api_contract, check_api_shapes, check_openapi_shapes, check_ownership, check_tenant_isolation,
+check_tests_source_regex, check_stages et check_forme_code OK. `docs/openapi-schema.yml` est à régénérer (clé ajoutée).
+
+Vu, pas touché : dans ce même panneau, « Ajouter la réserve » reste offert à tout compte alors que la route
+d'ajout porte les mêmes gardes que « Lever ».
+
+## Passation : ce qui reste après cette session
 
 Tout est commité et poussé sur `claude/focused-ritchie-d22ac9`. Dernier commit de code : `712365584f` ; viennent ensuite
 `16e73a66f4` (contrats régénérés), `a44730d9f8` (fusion du lot 3) et les commits de ce rapport. Le SHA de chaque point
