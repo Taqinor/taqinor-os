@@ -5925,7 +5925,7 @@ def _ordre_statuts_effectif(company):
     return [s for s in Installation.STATUT_ORDER if s in portes]
 
 
-def raison_machine_etats(installation, nouveau_statut):
+def raison_machine_etats(installation, nouveau_statut, ordre=None):
     """ACHT2 (D-ACHT-2) — table de transitions ADJACENTES du chantier, gardée
     par le serveur. Renvoie la raison française du refus, ou None.
 
@@ -5939,7 +5939,7 @@ def raison_machine_etats(installation, nouveau_statut):
         return None
     if getattr(installation, 'annule', False):
         return RAISON_CHANTIER_ANNULE
-    ordre = _ordre_statuts_effectif(installation.company)
+    ordre = _ordre_statuts_effectif(installation.company) if ordre is None else ordre
     if canon_old not in ordre or canon_new not in ordre:
         ordre = Installation.STATUT_ORDER
     if canon_old not in ordre or canon_new not in ordre:

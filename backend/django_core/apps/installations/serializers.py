@@ -577,8 +577,8 @@ _CLES_LISTE_SEULEMENT = ('equipe_nom', 'equipe_initiale', 'materiel_resume',
 #: Clés du détail ET de la liste, d'aucune autre action.
 _CLES_DETAIL_ET_LISTE = ('peut_modifier', 'date_pose')
 #: Clés du DÉTAIL seulement — ``get_fields`` les retire de la liste.
-_CLES_DETAIL_SEULEMENT = ('divergence_devis', 'pret_a_poser', 'prochaine_action',
-                          'peut_remplir', 'peut_lire_confirmation', 'etat_fiche', *_CLES_COMPLEMENTS_DETAIL)
+_CLES_DETAIL_SEULEMENT = ('divergence_devis', 'pret_a_poser', 'prochaine_action', 'etat_fiche',
+                          'peut_remplir', 'peut_lire_confirmation', 'etapes_offertes', *_CLES_COMPLEMENTS_DETAIL)
 
 
 class InstallationSerializer(SansMontantMixin, ClientNomChantierMixin, IdInconnu404Mixin,  # id inconnu → 404 (ENF11)
