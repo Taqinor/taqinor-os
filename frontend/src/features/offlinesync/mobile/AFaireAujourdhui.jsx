@@ -42,7 +42,7 @@ const TONE = {
 // comportement historique — la source est tentée, son échec reste silencieux.
 // ADRG122 — même lecture pour la tournée : `ma-tournee` exige la lecture des
 // interventions (un Commercial ne l'a pas → 403), règle `peutLireInterventions`.
-const TOUT_TENTER = { relances: true, tournee: true }
+const TOUT_TENTER = { relances: true, tournee: true, approuveAchats: true }
 
 function useDroitsDesSources() {
   let auth = null
@@ -55,6 +55,11 @@ function useDroitsDesSources() {
   return {
     relances: auth.role === 'admin' || (auth.permissions || []).includes('crm_voir'),
     tournee: peutLireInterventions(auth),
+    // Même règle que DemandesAchatList : palier responsable/admin ET code
+    // `approuver_demande_achat` (compte hérité sans codes : le palier suffit).
+    approuveAchats: ['responsable', 'admin'].includes(auth.role)
+      && (!(auth.permissions || []).length
+        || auth.permissions.includes('approuver_demande_achat')),
   }
 }
 
@@ -69,7 +74,9 @@ export default function AFaireAujourdhui({ exclure = [] }) {
   const [items, setItems] = useState(null)
   const [incomplet, setIncomplet] = useState(false)
   const [essai, setEssai] = useState(0)
-  const { relances: peutVoirRelances, tournee: peutLireTournee } = useDroitsDesSources()
+  const {
+    relances: peutVoirRelances, tournee: peutLireTournee, approuveAchats: peutApprouverAchats,
+  } = useDroitsDesSources()
   const exclureCle = exclure.join(',')
 
   useEffect(() => {
@@ -103,7 +110,7 @@ export default function AFaireAujourdhui({ exclure = [] }) {
         ? safe(() => reportingApi.approbationsEnAttente(undefined, SILENCIEUX), (r) => r.data?.items)
         : rien(),
       veut('intervention')
-        ? safe(() => installationsApi.getMaTournee(today, SILENCIEUX), (r) => r.data?.stops)
+        ? safe(() => installationsApi.getMaTournee(today, { ...SILENCIEUX, sansRepli: true }), (r) => r.data?.stops)
         : rien(),
       veut('facture')
         ? safe(() => reportingApi.getNotifications(SILENCIEUX), (r) => r.data?.factures_impayees) // AERR — la clé servie (reporting/search.py)
@@ -112,11 +119,11 @@ export default function AFaireAujourdhui({ exclure = [] }) {
       if (!alive) return
       setIncomplet(panne)
       setItems(aFaireAujourdhui(
-        { relances, approbations, interventions, factures }, today,
+        { relances, approbations, interventions, factures, peutApprouverAchats }, today,
       ))
     })
     return () => { alive = false }
-  }, [exclureCle, peutVoirRelances, peutLireTournee, essai])
+  }, [exclureCle, peutVoirRelances, peutLireTournee, peutApprouverAchats, essai])
 
   return (
     <CarteContenu data-widget="a-faire-aujourdhui"

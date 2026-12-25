@@ -12,6 +12,8 @@ vente. Dégrade proprement si XMFG14 (étapes) ou XMFG7 (séries) sont absents
 (aucune section vide affichée)."""
 from apps.ventes.utils.pdf import _company_context, _html_to_pdf, _render_html
 
+from .nom_client import nom_personne
+
 
 def _composants_payload(ordre):
     """Nomenclature à préparer — désignation, quantité, emplacement/dispo
@@ -53,11 +55,12 @@ def _etapes_payload(ordre):
     """XMFG14 — étapes de la gamme (instructions + case à cocher). Liste vide
     si le kit n'a pas de gamme définie (dégrade proprement, aucune section
     vide affichée par le template)."""
+    from core.texte_libre import pour_document
     return [
         {
             'ordre': e.ordre,
             'libelle': e.libelle,
-            'instructions': e.instructions,
+            'instructions': pour_document(e.instructions),
         }
         for e in ordre.kit.etapes_assemblage.all().order_by('ordre', 'id')
     ]
@@ -79,8 +82,7 @@ def bon_assemblage_pdf(ordre):
         'kit_nom': ordre.kit.nom if ordre.kit_id else '—',
         'quantite': ordre.quantite,
         'date_prevue': getattr(ordre, 'date_prevue', None),
-        'responsable': getattr(
-            getattr(ordre, 'responsable', None), 'username', None),
+        'responsable': nom_personne(getattr(ordre, 'responsable', None)),
         'statut': ordre.get_statut_display(),
         'composants': _composants_payload(ordre),
         'etapes': _etapes_payload(ordre),

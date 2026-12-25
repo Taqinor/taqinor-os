@@ -271,17 +271,67 @@ def renvois_de_visite_par_lead(company, lead_ids):
     return par_lead
 
 
+def ligne_assignable(user):
+    """ACHT1504 — une ligne de ``GET crm/assignable-users/`` (contrat
+    ``contract_samples/assignable_users.json``). ``nom`` = la personne telle
+    qu'un écran l'affiche (D-CHL5-25) : prénom et nom, à défaut l'adresse
+    courriel, à défaut un libellé neutre — jamais l'identifiant de connexion.
+    Les clés historiques (``username``, ``first_name``, ``poste``,
+    ``avatar_url``) restent servies telles quelles pour leurs lecteurs."""
+    from authentication.avatars import presign_avatar
+    nom = ((user.get_full_name() or '').strip() or (user.email or '').strip()
+           or "un membre de l'équipe")
+    return {
+        'id': user.id,
+        'username': user.username,
+        'first_name': user.first_name or '',
+        'last_name': user.last_name or '',
+        'nom': nom,
+        'poste': user.poste or None,
+        'avatar_url': presign_avatar(user.avatar_key),
+    }
+
+
+def suivi_du_lead(company, lead_id):
+    """ACHT1501 / ACHT1502 — ce que le chantier lit du lead ``lead_id`` de
+    ``company`` en UNE requête : ``{'civilite', 'commercial'}``. ``civilite``
+    = « M. » / « Mme » saisie sur le lead, ``None`` sinon (jamais un genre
+    supposé) ; ``commercial`` = le compte ``Lead.owner`` (l'appelant en tire
+    le nom et le téléphone), ``None`` sans lead, lead d'une autre société ou
+    lead sans commercial. Lecture seule."""
+    from .models import Lead
+    vide = {'civilite': None, 'commercial': None}
+    if not lead_id or company is None:
+        return vide
+    lead = (Lead.objects.filter(company=company, pk=lead_id)
+            .select_related('owner').first())
+    if lead is None:
+        return vide
+    return {'civilite': (lead.civilite or '').strip() or None,
+            'commercial': lead.owner}
+
+
 def commercial_du_lead(company, lead_id):
     """ACHT1410 — nom du commercial (``Lead.owner``) du lead ``lead_id`` de
-    ``company`` : nom complet, à défaut l'identifiant du compte ; ``None``
-    sans lead, lead d'une autre société ou lead sans commercial (jamais un
-    nom inventé). Lecture seule, une requête."""
-    from .models import Lead
-    if not lead_id or company is None:
-        return None
-    proprietaire = (Lead.objects.filter(company=company, pk=lead_id)
-                    .select_related('owner').first())
-    owner = getattr(proprietaire, 'owner', None)
+    ``company`` : prénom et nom, à défaut le courriel (D-CHL5-25 : jamais
+    l'identifiant de connexion) ; ``None`` sans lead, lead d'une autre société
+    ou lead sans commercial (jamais un nom inventé). Une requête."""
+    owner = suivi_du_lead(company, lead_id)['commercial']
     if owner is None:
         return None
-    return (owner.get_full_name() or '').strip() or owner.get_username() or None
+    return (owner.get_full_name() or '').strip() or (owner.email or '').strip() or None
+
+
+def derniers_contacts_par_lead(company, lead_ids):
+    """ACHT1904 — ``{lead_id: horodatage}`` du dernier contact qui donne une
+    nouvelle au client (appel, WhatsApp ou courriel notés ; un appel « non
+    joint » n'en est pas une) pour les leads ``lead_ids`` de ``company``. Un
+    lead sans contact est absent. Lecture seule, une requête pour N leads."""
+    from django.db.models import Max
+    from .models import LeadActivity
+    genres = LeadActivity.Kind
+    return dict(LeadActivity.objects.filter(
+        company=company, lead_id__in=list(lead_ids),
+        kind__in=(genres.APPEL, genres.WHATSAPP, genres.EMAIL),
+    ).exclude(kind=genres.APPEL, outcome='non_joint').order_by()
+        .values_list('lead_id').annotate(d=Max('created_at')))

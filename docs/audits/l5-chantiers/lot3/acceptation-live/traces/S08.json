@@ -1,0 +1,108 @@
+{
+ "profil": "rev_responsable",
+ "parcours": "S08",
+ "debut": "2026-12-25T02:08:23.631Z",
+ "connexion_ms": 2768,
+ "gestes": [
+  {
+   "nom": "ouvrir Planifier de 71",
+   "vu": {
+    "ou": "planning",
+    "par": "clic",
+    "dialogue": "Planifier la pose · Villa Idrissi | CHT-202612-0004 · l’acompte encaissé est exigé ; le statut du chantier ne change pas. | Date de pose | Technicien | Garder le technicien actuel | Le client n’est pa"
+   },
+   "ms": 8757,
+   "url": "/planification",
+   "texte": "Planning | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Autres vues | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | Planning | Semaine du 21 décembre | lun. 21 au dim. 27 · 3 équipes | Indisponibilité | Semaine | Mois | Carte | Équipes | Lun. | 21 | Mar. | 22 | Mer. | 23 | Jeu. | 24 | Ven. | 25 | Sam. | 26 | Dim. | 27 | Météo sur les sites | Position à renseigner | Aucun risque annoncé | Pluie · Fès | H | Équipe Hamza | 3 poseurs | Libre | Libre | Libre | Usine Atlas Plast — Mohammedia | Pose · 216 panneaux · 120 kWc · jours 1 à 4 | Hamza Chef : deux chantiers | Riad Fassi | Fès · Pose | Pluie annoncée | 2 manquent | Client à confirmer | Changer la date | En double | Deux chantiers le même jour | K | Équipe Karim | 3 poseurs | équipe Karim au garage jusqu’au sam. 26 | Libre | Libre | Libre | Libre | Équipe Karim au garage | ",
+   "dh": [],
+   "capture": "S08-01-ouvrir-Planifier-de-71.png",
+   "reponses_api_lues": 16,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "libellés du sélecteur Technicien",
+   "vu": {
+    "hamza": [
+     "Hamza Ouazzani…",
+     "Anas · Équipe …",
+     "Mehdi · Équipe…",
+     "Hamza Chef · É…"
+    ],
+    "distincts": true,
+    "choisi": "Hamza Chef · É…",
+    "tous": [
+     "Garder le tech…",
+     "Hamza Ouazzani…",
+     "Anas · Équipe …",
+     "Mehdi · Équipe…",
+     "Karim Poseur ·…",
+     "Rachid · Équip…",
+     "Ilyas · Équipe…",
+     "Hamza Chef · É…",
+     "Omar · Équipe …"
+    ],
+    "ident": []
+   },
+   "ms": 955,
+   "url": "/planification",
+   "texte": "Planning | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Autres vues | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | Planning | Semaine du 21 décembre | lun. 21 au dim. 27 · 3 équipes | Indisponibilité | Semaine | Mois | Carte | Équipes | Lun. | 21 | Mar. | 22 | Mer. | 23 | Jeu. | 24 | Ven. | 25 | Sam. | 26 | Dim. | 27 | Météo sur les sites | Position à renseigner | Aucun risque annoncé | Pluie · Fès | H | Équipe Hamza | 3 poseurs | Libre | Libre | Libre | Usine Atlas Plast — Mohammedia | Pose · 216 panneaux · 120 kWc · jours 1 à 4 | Hamza Chef : deux chantiers | Riad Fassi | Fès · Pose | Pluie annoncée | 2 manquent | Client à confirmer | Changer la date | En double | Deux chantiers le même jour | K | Équipe Karim | 3 poseurs | équipe Karim au garage jusqu’au sam. 26 | Libre | Libre | Libre | Libre | Équipe Karim au garage | ",
+   "dh": [],
+   "capture": "S08-02-libellés-du-sélecteur-Technicien.png",
+   "reponses_api_lues": 0,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "ANNULER sans rien écrire",
+   "vu": {
+    "a": "clic",
+    "dialogue_ferme": true,
+    "date_71": null
+   },
+   "ms": 3442,
+   "url": "/planification",
+   "texte": "Planning | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Autres vues | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | Planning | Semaine du 21 décembre | lun. 21 au dim. 27 · 3 équipes | Indisponibilité | Semaine | Mois | Carte | Équipes | Lun. | 21 | Mar. | 22 | Mer. | 23 | Jeu. | 24 | Ven. | 25 | Sam. | 26 | Dim. | 27 | Météo sur les sites | Position à renseigner | Aucun risque annoncé | Pluie · Fès | H | Équipe Hamza | 3 poseurs | Libre | Libre | Libre | Usine Atlas Plast — Mohammedia | Pose · 216 panneaux · 120 kWc · jours 1 à 4 | Hamza Chef : deux chantiers | Riad Fassi | Fès · Pose | Pluie annoncée | 2 manquent | Client à confirmer | Changer la date | En double | Deux chantiers le même jour | K | Équipe Karim | 3 poseurs | équipe Karim au garage jusqu’au sam. 26 | Libre | Libre | Libre | Libre | Équipe Karim au garage | ",
+   "dh": [],
+   "capture": "S08-03-ANNULER-sans-rien-écrire.png",
+   "reponses_api_lues": 0,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "JSON assignables",
+   "vu": {
+    "s": 200,
+    "hamza": [
+     {
+      "nom": "Hamza Ouazzani",
+      "username": "demo_tech2",
+      "prenom": "Hamza",
+      "fam": "Ouazzani"
+     },
+     {
+      "nom": "Hamza Poseur",
+      "username": "rev_solo",
+      "prenom": "Hamza",
+      "fam": "Poseur"
+     },
+     {
+      "nom": "Hamza Chef",
+      "username": "rev_technicien",
+      "prenom": "Hamza",
+      "fam": "Chef"
+     }
+    ]
+   },
+   "ms": 1035,
+   "url": "/planification",
+   "texte": "Planning | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Autres vues | Aujourd'hui | Chantiers | Planning | Matériel | 1 | chantier avec un manque | Parc posé | Plus | Planning | Semaine du 21 décembre | lun. 21 au dim. 27 · 3 équipes | Indisponibilité | Semaine | Mois | Carte | Équipes | Lun. | 21 | Mar. | 22 | Mer. | 23 | Jeu. | 24 | Ven. | 25 | Sam. | 26 | Dim. | 27 | Météo sur les sites | Position à renseigner | Aucun risque annoncé | Pluie · Fès | H | Équipe Hamza | 3 poseurs | Libre | Libre | Libre | Usine Atlas Plast — Mohammedia | Pose · 216 panneaux · 120 kWc · jours 1 à 4 | Hamza Chef : deux chantiers | Riad Fassi | Fès · Pose | Pluie annoncée | 2 manquent | Client à confirmer | Changer la date | En double | Deux chantiers le même jour | K | Équipe Karim | 3 poseurs | équipe Karim au garage jusqu’au sam. 26 | Libre | Libre | Libre | Libre | Équipe Karim au garage | ",
+   "dh": [],
+   "reponses_api_lues": 0,
+   "http": [],
+   "console": []
+  }
+ ],
+ "argentServi": [],
+ "fin": "2026-12-25T02:08:38.479Z"
+}

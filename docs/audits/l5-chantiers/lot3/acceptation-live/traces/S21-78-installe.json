@@ -1,0 +1,150 @@
+{
+ "argent": {
+  "installation": 78,
+  "reference": "CHT-202612-0011",
+  "vendu_ttc": "39000.00",
+  "acompte_ttc": "11700.00",
+  "acompte_recu": false,
+  "encaisse_ttc": "0.00",
+  "reste_ttc": "39000.00",
+  "prochaine_echeance": {
+   "libelle": "Acompte",
+   "pourcentage": 30,
+   "montant_ttc": "11700.00",
+   "a_facturer": true
+  },
+  "cout": {
+   "prevu": "25960.00",
+   "depense": "25960.00",
+   "source": "materiel_sorti"
+  }
+ },
+ "a_encaisser": {
+  "montant_ttc": "1474060.00",
+  "nb_etapes": 20,
+  "nb_tranches": 20,
+  "total_ttc": "1474060.00",
+  "tranches": [
+   {
+    "installation_id": 68,
+    "cle": "acompte",
+    "libelle": "Acompte",
+    "montant_ttc": "33120.00"
+   },
+   {
+    "installation_id": 68,
+    "cle": "materiel",
+    "libelle": "Livraison du matériel",
+    "montant_ttc": "66240.00"
+   },
+   {
+    "installation_id": 69,
+    "cle": "materiel",
+    "libelle": "Livraison du matériel",
+    "montant_ttc": "37200.00"
+   },
+   {
+    "installation_id": 70,
+    "cle": "acompte",
+    "libelle": "Acompte",
+    "montant_ttc": "16200.00"
+   },
+   {
+    "installation_id": 70,
+    "cle": "materiel",
+    "libelle": "Livraison du matériel",
+    "montant_ttc": "32400.00"
+   },
+   {
+    "installation_id": 71,
+    "cle": "materiel",
+    "libelle": "Livraison du matériel",
+    "montant_ttc": "28800.00"
+   },
+   {
+    "installation_id": 72,
+    "cle": "materiel",
+    "libelle": "Livraison du matériel",
+    "montant_ttc": "186000.00"
+   },
+   {
+    "installation_id": 73,
+    "cle": "materiel",
+    "libelle": "Livraison du matériel",
+    "montant_ttc": "588000.00"
+   },
+   {
+    "installation_id": 74,
+    "cle": "materiel",
+    "libelle": "Livraison du matériel",
+    "montant_ttc": "90000.00"
+   },
+   {
+    "installation_id": 76,
+    "cle": "solde",
+    "libelle": "Solde",
+    "montant_ttc": "21000.00"
+   },
+   {
+    "installation_id": 77,
+    "cle": "materiel",
+    "libelle": "Livraison du matériel",
+    "montant_ttc": "114000.00"
+   },
+   {
+    "installation_id": 77,
+    "cle": "solde",
+    "libelle": "Solde",
+    "montant_ttc": "19000.00"
+   },
+   {
+    "installation_id": 78,
+    "cle": "acompte",
+    "libelle": "Acompte",
+    "montant_ttc": "11700.00"
+   },
+   {
+    "installation_id": 78,
+    "cle": "materiel",
+    "libelle": "Livraison du matériel",
+    "montant_ttc": "23400.00"
+   },
+   {
+    "installation_id": 79,
+    "cle": "acompte",
+    "libelle": "Acompte",
+    "montant_ttc": "37500.00"
+   },
+   {
+    "installation_id": 80,
+    "cle": "acompte",
+    "libelle": "Acompte",
+    "montant_ttc": "39000.00"
+   },
+   {
+    "installation_id": 80,
+    "cle": "materiel",
+    "libelle": "Livraison du matériel",
+    "montant_ttc": "78000.00"
+   },
+   {
+    "installation_id": 81,
+    "cle": "acompte",
+    "libelle": "Acompte",
+    "montant_ttc": "12000.00"
+   },
+   {
+    "installation_id": 82,
+    "cle": "acompte",
+    "libelle": "Acompte",
+    "montant_ttc": "13500.00"
+   },
+   {
+    "installation_id": 82,
+    "cle": "materiel",
+    "libelle": "Livraison du matériel",
+    "montant_ttc": "27000.00"
+   }
+  ]
+ }
+}

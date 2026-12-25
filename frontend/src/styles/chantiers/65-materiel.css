@@ -6,6 +6,9 @@
   gap: 16px;
   color: var(--ch-texte-1);
   font-size: 14px;
+  /* Interligne de la maquette (celui de la police), pas le 1,5 hérité de l'ERP :
+     une ligne de chantier fait ~80 px au lieu de 88. */
+  line-height: normal;
   font-variant-numeric: tabular-nums;
   container: mat / inline-size;
 }
@@ -81,14 +84,20 @@
   box-shadow: 0 18px 40px color-mix(in srgb, var(--ch-navy) 28%, transparent);
 }
 .chantiers-v2 .mat-sept > span { font-size: 13px; font-weight: 500; color: var(--ch-navy-detail); }
-.chantiers-v2 .mat-sept__total { margin: 4px 0 0; display: flex; align-items: baseline; gap: 10px; color: var(--ch-navy-detail); }
+/* ACHT1403 écart 3 (lot 3) : si la phrase passe quand même à la ligne (écran
+   étroit), sa DERNIÈRE ligne reste sur la ligne de base du chiffre : le bloc
+   ne grandit pas. */
+.chantiers-v2 .mat-sept__total { margin: 4px 0 0; display: flex; align-items: baseline; align-items: last baseline; gap: 10px; color: var(--ch-navy-detail); }
 .chantiers-v2 .mat-sept__total > strong { font: 700 58px/1 var(--ch-police-titre); letter-spacing: -0.025em; color: var(--ch-navy-texte); }
 .chantiers-v2 .mat-sept__total b { font-weight: 600; color: var(--ch-navy-texte); }
 .chantiers-v2 .mat-sept__total b.mat-sept__manque,
-.chantiers-v2 .mat-sept__jour--manque span { color: color-mix(in srgb, var(--ch-or) 62%, var(--ch-navy-texte)); }
+.chantiers-v2 .mat-sept__jour.mat-sept__jour--manque span { color: color-mix(in srgb, var(--ch-or) 62%, var(--ch-navy-texte)); }
 .chantiers-v2 .mat-sept ul { margin: auto 0 0; padding: 0; list-style: none; display: flex; gap: 8px; font-size: 12px; }
 .chantiers-v2 .mat-sept__jour {
-  flex: 1;
+  /* ACHT1403 écart 3 (lot 3) : une pastille garde la largeur de la maquette
+     (un cinquième de la rangée) même quand deux jours seulement sont servis ;
+     au-delà de cinq jours elles se resserrent. */
+  flex: 0 1 calc((100% - 32px) / 5);
   min-width: 0;
   height: 42px;
   box-sizing: border-box;
@@ -101,11 +110,17 @@
 }
 .chantiers-v2 .mat-sept__jour strong { font-weight: 600; }
 .chantiers-v2 .mat-sept__jour span { display: flex; align-items: center; gap: 5px; color: var(--ch-navy-detail); }
+.chantiers-v2 .mat-sept__jour span > b { width: 12px; text-align: center; }
 .chantiers-v2 .mat-sept__jour svg { stroke: color-mix(in srgb, var(--ch-ok) 55%, var(--ch-navy-texte)); stroke-width: 3; }
 .chantiers-v2 .mat-sept__jour--manque {
   background: color-mix(in srgb, var(--ch-or) 16%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ch-or) 50%, transparent);
 }
+/* Six ou sept jours : date courte et état tiennent chacun sur UNE ligne. */
+.chantiers-v2 .mat-sept ul.mat-sept__serre { gap: 4px; }
+.chantiers-v2 .mat-sept__serre .mat-sept__jour { flex: 1 1 0; padding: 0 4px; align-items: center; white-space: nowrap; }
+.chantiers-v2 .mat-sept__serre .mat-sept__jour span { gap: 2px; }
+.chantiers-v2 .mat-sept__serre .mat-sept__jour span > b { width: auto; }
 
 /* Trois compteurs */
 .chantiers-v2 .mat-compte { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 20px 22px; }
@@ -121,7 +136,18 @@
 
 /* Par chantier */
 .chantiers-v2 .mat-liste { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 22px 22px 14px; }
-.chantiers-v2 .mat-liste > ul { margin: 12px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+.chantiers-v2 .mat-defile { position: relative; display: flex; flex-direction: column; margin-top: 12px; }
+.chantiers-v2 .mat-defile__suite {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 64px;
+  display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px;
+  background: linear-gradient(to top, var(--ch-surface) 45%, transparent); pointer-events: none;
+}
+.chantiers-v2 .mat-defile__suite button {
+  pointer-events: auto; height: 32px; display: flex; align-items: center; gap: 6px; padding: 0 14px;
+  border: 0; border-radius: 16px; background: var(--ch-navy); color: var(--ch-navy-texte);
+  font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.chantiers-v2 .mat-liste .mat-defile > ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
 .chantiers-v2 .mat-ligne { display: flex; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid var(--ch-filet); }
 .chantiers-v2 .mat-intertitre { padding: 14px 0 6px; border-top: 1px solid var(--ch-filet); font-size: 12px; font-weight: 600; color: var(--ch-texte-3); }
 .chantiers-v2 .mat-intertitre + .mat-ligne { border-top: 0; padding-top: 8px; }
@@ -142,6 +168,8 @@
 .chantiers-v2 .mat-tuile b { font-size: 12px; font-weight: 700; color: var(--ch-or-texte); white-space: nowrap; }
 .chantiers-v2 .mat-tuile--liv { background: color-mix(in srgb, var(--ch-or) 12%, var(--ch-surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ch-or) 40%, var(--ch-surface)); }
 .chantiers-v2 .mat-tuile--liv span { color: var(--ch-or-texte); }
+/* ACHT1403 (lot 3) : le jour de livraison a la teinte de sa pastille « En route » (maquette). */
+.chantiers-v2 .mat-tuile--liv strong { color: color-mix(in srgb, var(--ch-or-texte) 70%, var(--ch-texte-1)); }
 .chantiers-v2 .mat-tuile--libre { background: transparent; border: 1px dashed var(--ch-filet-fort); }
 .chantiers-v2 .mat-tuile--pose { background: var(--ch-navy); color: var(--ch-navy-texte); }
 .chantiers-v2 .mat-tuile--pose span,
@@ -156,6 +184,7 @@
 .chantiers-v2 .mat-ligne__texte > div span { min-width: 0; font-size: 13px; color: var(--ch-texte-3); overflow-wrap: anywhere; }
 .chantiers-v2 .mat-ligne__texte p { margin: 3px 0 0; font-size: 13px; color: var(--ch-texte-2); overflow-wrap: anywhere; }
 .chantiers-v2 .mat-manque { color: var(--ch-refus); font-weight: 600; }
+.chantiers-v2 .mat-ligne__texte .mat-avertissement { margin-top: 1px; color: var(--ch-texte-3); }
 .chantiers-v2 .mat-jauge { flex: none; width: 150px; }
 .chantiers-v2 .mat-jauge > div:first-child { display: flex; align-items: baseline; gap: 5px; }
 .chantiers-v2 .mat-jauge strong { font: 600 16px/1 var(--ch-police-titre); }
@@ -165,7 +194,11 @@
 .chantiers-v2 .mat-jauge__plein { height: 100%; border-radius: 3px; background: var(--ch-navy); }
 .chantiers-v2 .mat-jauge__plein--complet { background: var(--ch-ok); }
 .chantiers-v2 .mat-jauge__plein--a_commander { background: var(--ch-refus); }
-.chantiers-v2 .mat-jauge__plein--en_route { background: var(--ch-or); }
+.chantiers-v2 .mat-jauge__plein--en_route {
+  /* Or soutenu de la maquette, rgb(201,154,43), tiré du jeton ; repli pour un navigateur ancien. */
+  background: var(--ch-or);
+  background: rgb(from var(--ch-or) calc(r - 25) calc(g - 27) calc(b - 31));
+}
 .chantiers-v2 .mat-pastille {
   flex: none;
   width: 112px;
@@ -216,19 +249,26 @@
 .chantiers-v2 .mat-pied { margin: auto 0 0; padding-top: 12px; border-top: 1px solid var(--ch-filet); display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ch-texte-3); }
 
 /* Colonne droite */
-.chantiers-v2 .mat-colonne { flex: 0 0 400px; display: flex; flex-direction: column; gap: 16px; }
-.chantiers-v2 .mat-commande { flex: 1; display: flex; flex-direction: column; }
+/* ACHT1403 écart 1 (lot 3) : la colonne garde SA hauteur ; elle ne s'étire plus
+   à celle de la liste, le bouton or suit donc les articles au lieu de tomber
+   au bas d'un grand blanc. */
+.chantiers-v2 .mat-colonne { flex: 0 0 400px; align-self: flex-start; display: flex; flex-direction: column; gap: 16px; }
+.chantiers-v2 .mat-commande { flex: none; display: flex; flex-direction: column; }
 .chantiers-v2 .mat-commande .mat-sous { margin-top: 4px; }
 .chantiers-v2 .mat-commande ul { margin: 12px 0 0; padding: 0; list-style: none; }
 .chantiers-v2 .mat-commande li { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--ch-filet); }
 .chantiers-v2 .mat-commande li > div { flex: 1; min-width: 0; }
 .chantiers-v2 .mat-commande li strong,
 .chantiers-v2 .mat-commande li > div span { display: block; }
-.chantiers-v2 .mat-commande li > div span { margin-top: 2px; font-size: 13px; color: var(--ch-texte-2); }
+.chantiers-v2 .mat-commande li strong { font-weight: 600; }
+.chantiers-v2 .mat-commande li > div > span { margin-top: 2px; font-size: 13px; color: var(--ch-texte-2); }
+/* ACHT1403 (lot 3) : « × 20 m » dans la police des chiffres, sur la ligne du nom (maquette). */
+.chantiers-v2 .mat-commande li strong .mat-fois { display: inline; font-family: var(--ch-police-titre); }
 .chantiers-v2 .mat-icone { flex: none; width: 40px; height: 40px; border-radius: var(--ch-rayon-bouton); background: var(--ch-fond); display: flex; align-items: center; justify-content: center; color: var(--ch-texte-2); }
 .chantiers-v2 .mat-stock { flex: none; font-size: 12px; font-weight: 600; color: color-mix(in srgb, var(--ch-refus) 78%, var(--ch-texte-1)); }
 .chantiers-v2 .mat-bouton-or {
-  margin-top: auto;
+  flex: none;
+  margin-top: 16px;
   height: 52px;
   display: flex;
   align-items: center;
@@ -244,21 +284,127 @@
   box-shadow: var(--ch-action-ombre);
   cursor: pointer;
 }
+/* Ce qui dépasse d'une zone qui défile : compté dans le titre, bord fondu. */
+.chantiers-v2 .mat-reste { position: relative; margin: -4px 0 -4px auto; padding: 4px 10px; display: flex; align-items: center; gap: 5px; border: 0; border-radius: 14px; background: var(--ch-navy); color: var(--ch-navy-texte); font-family: inherit; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.chantiers-v2 .mat-reste::after { content: ''; position: absolute; inset: -10px; }
+.chantiers-v2 [data-dessous] { mask-image: linear-gradient(to top, transparent, var(--ch-texte-1) 28px); }
+.chantiers-v2 [data-dessus] { mask-image: linear-gradient(to bottom, transparent, var(--ch-texte-1) 28px); }
+.chantiers-v2 [data-dessous][data-dessus] { mask-image: linear-gradient(to bottom, transparent, var(--ch-texte-1) 28px, var(--ch-texte-1) calc(100% - 28px), transparent); }
 .chantiers-v2 .mat-note { margin-top: 8px; font-size: 12px; color: var(--ch-texte-3); text-align: center; }
 .chantiers-v2 .mat-charger { padding: 20px 22px; }
 .chantiers-v2 .mat-charger h2 { font-size: 16px; }
 .chantiers-v2 .mat-equipe { margin-top: 12px; display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: var(--ch-rayon-tuile); background: var(--ch-fond); }
 .chantiers-v2 .mat-equipe > div { flex: 1; min-width: 0; }
-.chantiers-v2 .mat-equipe strong { display: block; font-weight: 600; }
+.chantiers-v2 .mat-equipe strong { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chantiers-v2 .mat-equipe > div > span { display: block; margin-top: 2px; font-size: 13px; color: var(--ch-texte-2); }
+/* Cliquable : toute la carte de l'équipe est la cible (44 px et plus). */
+.chantiers-v2 .mat-equipe { position: relative; }
+.chantiers-v2 .mat-equipe button.mat-equipe__ouvrir { display: block; margin: 2px 0 0; padding: 0; min-height: 0; border: 0; background: none; font-family: inherit; font-size: 13px; line-height: inherit; text-align: left; color: var(--ch-or-texte); font-weight: 600; cursor: pointer; }
+.chantiers-v2 .mat-equipe button.mat-equipe__ouvrir::after { content: ''; position: absolute; inset: 0; border-radius: var(--ch-rayon-tuile); }
 .chantiers-v2 .mat-equipe b { color: var(--ch-texte-1); font-family: var(--ch-police-titre); }
 .chantiers-v2 .mat-initiale { flex: none; width: 34px; height: 34px; border-radius: 17px; background: var(--ch-navy); color: var(--ch-or); display: flex; align-items: center; justify-content: center; font: 700 13px var(--ch-police-titre); }
+/* Champ de recherche du module à la hauteur de la maquette (40 px, bureau). */
+.ch-coque .ch-entete__outils .mat-champ .ch-entete__champ { height: 40px; }
+
+/* Dialogues « Préparer la commande » et « Liste de chargement ». `padding-top` :
+   `safe-top` de DialogContent le ramène à 0 hors téléphone à encoche. */
+.chantiers-v2.mat-dialogue { padding-top: max(20px, env(safe-area-inset-top)); color: var(--ch-texte-1); font-size: 14px; }
+.chantiers-v2 .mat-articles { margin: 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+.chantiers-v2 .mat-articles li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--ch-filet); }
+.chantiers-v2 .mat-articles li > :first-child { flex: 1; min-width: 0; }
+.chantiers-v2 .mat-articles strong { font-weight: 600; overflow-wrap: anywhere; }
+.chantiers-v2 .mat-articles small { font-size: 12px; font-weight: 400; color: var(--ch-texte-3); }
+.chantiers-v2 .mat-articles div > span { display: block; margin-top: 2px; font-size: 13px; color: var(--ch-texte-2); }
+.chantiers-v2 .mat-articles .mat-fois { flex: none; font: 600 15px var(--ch-police-titre); }
+.chantiers-v2 .mat-dialogue__pied { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+.chantiers-v2 .mat-dialogue__bouton {
+  min-height: var(--ch-cible); display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px;
+  border: 0; border-radius: 12px; background: var(--ch-navy); color: var(--ch-navy-texte);
+  font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.chantiers-v2 .mat-dialogue__bouton--or { background: var(--ch-or); color: var(--ch-action-texte); font-weight: 700; box-shadow: var(--ch-action-ombre); }
+.chantiers-v2 .mat-dialogue__bouton--doux { background: var(--ch-fond); color: var(--ch-texte-1); }
+.chantiers-v2 .mat-dialogue__bouton:focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }
+.chantiers-v2 .mat-dialogue__bouton:disabled { opacity: 0.6; cursor: default; }
+/* L'aperçu WhatsApp est un dialogue commun à l'ERP : seule SA marge haute, ouverte d'ici, est rendue. */
+[role='dialog']:has(> .mat-apercu__pied) { padding-top: max(20px, env(safe-area-inset-top)); }
+/* « Choisir l'équipe » */
+.chantiers-v2 .mat-dialogue__form { display: flex; flex-direction: column; gap: 14px; }
+.chantiers-v2 .mat-choix { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; max-height: 40vh; overflow-y: auto; }
+.chantiers-v2 .mat-choix legend,
+.chantiers-v2 .mat-dialogue__champ { font-size: 13px; font-weight: 600; }
+.chantiers-v2 .mat-choix legend { padding: 0 0 6px; }
+.chantiers-v2 .mat-choix label { min-height: var(--ch-cible); box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 12px; background: var(--ch-fond); cursor: pointer; }
+.chantiers-v2 .mat-choix label:has(:checked) { box-shadow: inset 0 0 0 2px var(--ch-navy); }
+.chantiers-v2 .mat-choix label:focus-within { outline: 2px solid var(--ch-texte-1); outline-offset: -2px; }
+.chantiers-v2 .mat-choix input { flex: none; width: 18px; height: 18px; accent-color: var(--ch-navy); }
+.chantiers-v2 .mat-choix strong { display: block; font-weight: 600; }
+.chantiers-v2 .mat-choix small { font-size: 12px; color: var(--ch-texte-2); }
+.chantiers-v2 .mat-dialogue__champ { display: flex; flex-direction: column; gap: 6px; }
+.chantiers-v2 .mat-dialogue__champ input { min-height: var(--ch-cible); padding: 0 12px; border: 1px solid var(--ch-filet-fort); border-radius: var(--ch-rayon-bouton); background: var(--ch-surface); color: var(--ch-texte-1); font-family: inherit; font-size: 14px; font-weight: 400; }
+/* La liste de chargement sur papier : quand la feuille est là, elle SEULE
+   s'imprime (ni l'écran, ni le dialogue, ni son voile), noir sur blanc même en
+   thème sombre (`color-scheme` clair + couleurs système). */
+.mat-feuille { display: none; }
+@media print {
+  html:has(.mat-feuille),
+  body:has(> .mat-feuille) { height: auto !important; overflow: visible !important; position: static !important; }
+  body:has(> .mat-feuille) > :not(.mat-feuille) { display: none !important; }
+  .chantiers-v2.mat-feuille { display: block; color-scheme: light; background: Canvas; color: CanvasText; font-size: 12pt; line-height: 1.4; }
+  .chantiers-v2.mat-feuille :is(h1, h2) { margin: 0; color: inherit; font-family: var(--ch-police-titre); font-weight: 700; }
+  .chantiers-v2.mat-feuille h1 { font-size: 20pt; }
+  .chantiers-v2.mat-feuille h2 { font-size: 15pt; break-after: avoid; }
+  .chantiers-v2.mat-feuille section { margin-top: 14pt; }
+  .chantiers-v2.mat-feuille p { margin: 2pt 0 0; color: inherit; break-after: avoid; }
+  .chantiers-v2.mat-feuille table { width: 100% !important; margin-top: 8pt; }
+  .chantiers-v2.mat-feuille :is(th, td) { padding: 5pt 4pt; border-bottom: 1px solid CanvasText; background: transparent; color: inherit; text-align: left; font-size: 12pt; }
+  .chantiers-v2.mat-feuille :is(th, td):last-child:not([colspan]) { width: 90pt; text-align: right; font-weight: 700; }
+}
 .mat-bilan { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
 
 @media (hover: hover) {
   .chantiers-v2 .mat-geste:not(.mat-geste--vide):hover { background: var(--ch-surface-2); }
   .chantiers-v2 .mat-ligne__texte a:hover { text-decoration: underline; }
+  .chantiers-v2 .mat-equipe button.mat-equipe__ouvrir:hover { text-decoration: underline; }
   .chantiers-v2 .mat-bouton-or:hover { filter: brightness(1.04); }
+}
+
+/* ACHT1403 écart 1 (lot 3) — en plein cadre au bureau l'écran tient dans la
+   fenêtre, comme la maquette (en-tête 56 + écart 16 + marges 32 = 104 px, même
+   calcul que « Tous les chantiers » et le Planning) : la liste des chantiers
+   et celle des articles défilent CHACUNE dans sa carte ; le bouton or et « À
+   charger demain matin » restent visibles sans défiler. Fenêtre trop basse ou
+   trop étroite : la page défile comme avant, rien n'est rogné. */
+@media (min-width: 1366px) and (min-height: 760px) {
+  .ch-coque[data-cadre='plein'] .mat { height: calc(100vh - 104px); min-height: 0; }
+  .ch-coque[data-cadre='plein'] .mat-rangee { flex: none; }
+  .ch-coque[data-cadre='plein'] .mat-rangee--bas { flex: 1 1 0; min-height: 0; }
+  .ch-coque[data-cadre='plein'] .mat-liste { min-height: 0; }
+  .ch-coque[data-cadre='plein'] .mat-defile { flex: 0 1 auto; min-height: 0; }
+  .ch-coque[data-cadre='plein'] .mat-defile > ul { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+  .ch-coque[data-cadre='plein'] .mat-colonne { align-self: stretch; min-height: 0; }
+  .ch-coque[data-cadre='plein'] .mat-commande { flex: 1 1 0; min-height: 296px; }
+  .ch-coque[data-cadre='plein'] .mat-commande > :not(.mat-commande__liste) { flex: none; }
+  .ch-coque[data-cadre='plein'] .mat-commande__liste { flex: 0 1 auto; min-height: 0; overflow-y: auto; margin-bottom: 6px; }
+  .ch-coque[data-cadre='plein'] .mat-bouton-or { margin-top: auto; }
+  .ch-coque[data-cadre='plein'] .mat-charger { flex: 0 1 auto; min-height: 0; max-height: 60%; display: flex; flex-direction: column; }
+  /* Seules les équipes défilent : « Imprimer la liste » n'est jamais coupé. */
+  .ch-coque[data-cadre='plein'] .mat-charger__equipes { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+  .ch-coque[data-cadre='plein'] .mat-charger > .mat-geste { flex: none; }
+}
+/* Fenêtre basse (1366×768) : la colonne se resserre pour montrer deux articles et un
+   chargement ENTIERS ; le reste est compté dans le titre du bloc. */
+@media (min-width: 1366px) and (min-height: 760px) and (max-height: 859px) {
+  .ch-coque[data-cadre='plein'] .mat-colonne { gap: 12px; }
+  .ch-coque[data-cadre='plein'] .mat-commande { padding-block: 14px; min-height: 268px; }
+  .ch-coque[data-cadre='plein'] .mat-commande .mat-sous { display: none; }
+  .ch-coque[data-cadre='plein'] .mat-commande__liste { margin: 8px 0 10px; }
+  .ch-coque[data-cadre='plein'] .mat-commande li { padding: 9px 0; }
+  .ch-coque[data-cadre='plein'] .mat-bouton-or { height: 44px; }
+  .ch-coque[data-cadre='plein'] .mat-commande .mat-note { margin-top: 6px; }
+  .ch-coque[data-cadre='plein'] .mat-charger { padding-block: 12px; }
+  .ch-coque[data-cadre='plein'] .mat-charger .mat-equipe { margin-top: 8px; padding-block: 8px; }
+  .ch-coque[data-cadre='plein'] .mat-charger > .mat-geste { margin-top: 8px; }
 }
 
 /* Place réelle de l'écran (menu de l'application ouvert ou non) : quand la
@@ -266,10 +412,10 @@
    nom ; la colonne de droite reste visible. Plus étroit encore, tout s'empile. */
 @container mat (max-width: 1239px) {
   .chantiers-v2 .mat-sept { flex-basis: 440px; padding: 20px 22px; }
+  /* Place réduite : le mot et sa couleur suffisent, le signe s'efface. */
+  .chantiers-v2 .mat-sept__serre .mat-sept__jour span > :is(b, svg) { display: none; }
   .chantiers-v2 .mat-compte { padding: 18px; }
   .chantiers-v2 .mat-colonne { flex-basis: 340px; }
-  .chantiers-v2 .mat-commande { flex: none; }
-  .chantiers-v2 .mat-bouton-or { margin-top: 16px; }
   /* Une ligne par chantier reste sur UN étage (~78 px, maquette) : colonnes
      resserrées, textes coupés proprement par une ellipse (titre complet au survol). */
   .chantiers-v2 .mat-ligne { gap: 12px; padding: 9px 0; }
@@ -278,16 +424,33 @@
   .chantiers-v2 .mat-ligne__texte > div span { flex-basis: 100%; }
   .chantiers-v2 .mat-ligne__texte p { margin-top: 1px; }
   .chantiers-v2 .mat-jauge { width: 112px; }
-  .chantiers-v2 .mat-jauge > div:first-child { white-space: nowrap; overflow: hidden; }
+  .chantiers-v2 .mat-jauge > div:first-child { flex-wrap: wrap; white-space: nowrap; }
   .chantiers-v2 .mat-pastille { width: 104px; }
   .chantiers-v2 .mat-geste { width: 156px; padding: 0 8px; font-size: 13px; }
+  /* ACHT1403 (lot 3) : « Imprimer la liste de chargement » garde toute la largeur de sa carte. */
+  .chantiers-v2 .mat-geste--large { width: 100%; }
 }
 @container mat (max-width: 899px) {
   .chantiers-v2 .mat-rangee { flex-wrap: wrap; }
   .chantiers-v2 .mat-sept,
   .chantiers-v2 .mat-colonne { flex-basis: 100%; }
 }
+/* Liste trop étroite pour une ligne (1024 px avec la colonne de droite, ou petite
+   tablette) : le nom prend toute la largeur ; jauge, état et geste passent dessous. */
+@container mat ((min-width: 900px) and (max-width: 1099px)) or (max-width: 719px) {
+  .chantiers-v2 .mat-ligne { flex-wrap: wrap; row-gap: 8px; }
+  .chantiers-v2 .mat-ligne__texte { flex-basis: calc(100% - 68px); }
+  /* Jauge, état et geste tiennent sur UN étage : 2 px de trop envoyaient le geste, même
+     vide, seul sur un troisième. */
+  .chantiers-v2 .mat-ligne > .mat-jauge { flex: 1 1 136px; max-width: 150px; margin-left: 68px; }
+  .chantiers-v2 .mat-geste--vide { display: none; }
+}
 @media (max-width: 767px) {
+  /* Le beige du module jusqu'aux bords : au téléphone la coque est DANS le cadre
+     de l'ERP, dont la marge montrait le fond bleuté. L'ombre remplit le cadre
+     (il la coupe à ses bords) sans agrandir la page. */
+  .chantiers-v2.ch-coque:has(.mat) { background: var(--ch-fond); box-shadow: 0 0 0 100vmax var(--ch-fond); }
+  .chantiers-v2 .mat-dialogue__bouton { flex: 1 1 auto; min-height: 48px; }
   .chantiers-v2 .mat { font-size: 15px; }
   .chantiers-v2 .mat-entete { height: auto; flex-wrap: wrap; padding: 10px 14px; }
   .chantiers-v2 .mat-recherche { width: 100%; height: 48px; margin-left: 0; }
@@ -296,9 +459,12 @@
   .chantiers-v2 .mat-ligne__texte p { white-space: normal; }
   .chantiers-v2 .mat-ligne > .mat-jauge { margin-left: 72px; }
   .chantiers-v2 .mat-geste { width: 100%; min-height: 48px; font-size: 14px; }
+  /* Tour 4 (T4-J1) — le message prend sa ligne, le bouton passe dessous. */
+  .chantiers-v2 .mat-erreur { flex-wrap: wrap; }
   .chantiers-v2 .mat-geste--vide { display: none; }
   .chantiers-v2 .mat-bouton-or { height: 56px; }
   .chantiers-v2 .mat-sept ul { flex-wrap: wrap; }
   .chantiers-v2 .mat-sept__jour { flex-basis: 30%; }
+  .chantiers-v2 .mat-sept__serre .mat-sept__jour { flex-basis: 22%; }
   .chantiers-v2 .mat-compte { flex-basis: 40%; }
 }

@@ -1,6 +1,11 @@
-import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { screen, cleanup, waitFor, fireEvent } from '@testing-library/react'
+import { describe, it, expect, vi } from 'vitest'
+import { screen, waitFor, fireEvent } from '@testing-library/react'
+import { api, crm, preparer, carteDe, PROPOSE, renderPage, renderOutils, droits } from '../../test/planificationSemaineHarness'
 import userEvent from '@testing-library/user-event'
+import PlanificationPage from './PlanificationPage'
+import { moveInterventionLocal } from './PlanificationPage.helpers'
+import { renderAvecAuth } from '../../test/renderAvecAuth'
+import { reponseContrat } from '../../test/fixtures/contractSamples'
 
 /* WR10 — PlanificationPage : câble les surfaces de scheduling/logistique
    (calendrier techniciens FG68, ma tournée FG73, plan de charge / conflits /
@@ -10,38 +15,16 @@ import userEvent from '@testing-library/user-event'
    data-testid) ; (2) la synthèse coût/marge (admin-only) n'apparaît PAS pour
    un rôle non-admin. Toute la logique réseau est mockée. */
 
-const api = await vi.hoisted(async () => (await import('../../test/planificationApi')).apiPlanification(['getRegimeSuggestion', 'creerInterventionsStandard', 'getChantierCout', 'getPlanningSemaine', 'planifierPose', 'getInstallation', 'getLienWhatsappChantier']))
-const crm = vi.hoisted(() => ({ getAssignableUsers: vi.fn() }))
-
-vi.mock('../../api/installationsApi', () => ({ default: api }))
-vi.mock('../../api/crmApi', () => ({ default: crm }))
-vi.mock('../../ui/confirm', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
-
-import PlanificationPage, { OutilsChantierTab } from './PlanificationPage'
-import { moveInterventionLocal } from './PlanificationPage.helpers'
-import { renderAvecAuth } from '../../test/renderAvecAuth'
-import { reponseContrat } from '../../test/fixtures/contractSamples'
-
-// ACHT1331 — la vue « Planning » rend des liens vers la fiche : routeur requis.
-const renderPage = (role = 'responsable', permissions = []) => renderAvecAuth(<PlanificationPage />, { role, permissions })
-
-const renderOutils = (role = 'responsable') => renderAvecAuth(<OutilsChantierTab />, { role }, { routeur: false })
-
-beforeEach(() => {
-  api.getCalendrierInterventions.mockResolvedValue({ data: [] })
-  api.getMaTournee.mockResolvedValue(reponseContrat('installations', 'ma_tournee_journee'))
-  api.getPlanDeCharge.mockResolvedValue({ data: { techniciens: [], jours_ouvres: 5, capacite_heures: 40 } })
-  api.getConflitsAffectation.mockResolvedValue({ data: { conflits: [] } })
-  api.getNivellementCharge.mockResolvedValue({ data: { propositions: [] } })
-  api.getPlanningCamionnettes.mockResolvedValue({ data: { camionnettes: [] } })
-  api.getInstallations.mockResolvedValue({ data: [] })
-  api.getPlanningSemaine.mockResolvedValue(reponseContrat('installations', 'chantiers_planning_semaine'))
-  crm.getAssignableUsers.mockResolvedValue({ data: [{ id: 5, username: 'karim.b', first_name: 'Karim' }] })
-})
-
-afterEach(() => { cleanup(); vi.clearAllMocks() })
+preparer()
 
 describe('PlanificationPage (WR10)', () => {
+  it('AU5-1 — la liste des équipes refusée ne déclenche pas le bandeau global : l\'écran s\'en passe', async () => {
+    api.getEquipesTerrain.mockRejectedValue({ response: { status: 403, data: { detail: 'Accès réservé aux rôles du module.' } } })
+    renderPage()
+    await waitFor(() => expect(api.getEquipesTerrain).toHaveBeenCalled())
+    for (const [, config] of api.getEquipesTerrain.mock.calls) expect(config).toMatchObject({ suppressErrorToast: true })
+  })
+
   it('rend tous les onglets de planification', () => {
     renderPage()
     expect(screen.getByText('Calendrier techniciens')).toBeInTheDocument()
@@ -134,13 +117,23 @@ describe('VX251 · onglet dispatch (glisser-déposer)', () => {
 describe('PlanificationPage — droit de lecture du module (ADRG151)', () => {
   it('Commercial responsable : aucun GET calendrier, tournée ni plan de charge', async () => {
     renderPage('responsable', ['crm_voir', 'crm_modifier', 'ventes_voir', 'ventes_creer'])
-    await userEvent.click(screen.getByText('Ma tournée'))
-    await userEvent.click(screen.getByText('Plan de charge'))
-    await userEvent.click(screen.getByText('Calendrier techniciens'))
+    // P42-03 — les vues qui répondraient 403 ne sont plus proposées.
+    for (const nom of ['Ma tournée', 'Plan de charge', 'Calendrier techniciens', 'Camionnettes']) expect(screen.queryByText(nom)).toBeNull()
     expect(api.getCalendrierInterventions).not.toHaveBeenCalled()
     expect(api.getMaTournee).not.toHaveBeenCalled()
     expect(api.getPlanDeCharge).not.toHaveBeenCalled()
     expect(api.getPlanningSemaine).not.toHaveBeenCalled()
+  })
+
+  it('Admin Ventes : la semaine est lue, les vues d’interventions (403) ne sont pas proposées', async () => {
+    renderAvecAuth(<PlanificationPage />, { role: 'responsable', role_nom: 'Admin Ventes', permissions: ['ventes_voir', 'crm_voir', 'users_voir'] })
+    await waitFor(() => expect(api.getPlanningSemaine).toHaveBeenCalled())
+    expect(screen.queryByText('Ma tournée')).toBeNull()
+    expect(screen.getByText('Outils chantier')).toBeInTheDocument()
+    expect(api.getMaTournee).not.toHaveBeenCalled()
+    // AU5-1 — la semaine porte un conflit et son remède : ses interventions (403) ne sont pas demandées.
+    await screen.findAllByText(/Équipe Hamza/)
+    expect(api.getInterventions).not.toHaveBeenCalled()
   })
 
   it('Technicien responsable : le calendrier est chargé', async () => {
@@ -153,8 +146,6 @@ describe('PlanificationPage — droit de lecture du module (ADRG151)', () => {
 
 // ACHT1331 — vue « Planning » de la semaine, tout vient du contrat chantiers_planning_semaine.
 describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
-  const droits = ['installation_voir', 'installation_gerer', 'intervention_gerer', 'technicien_assign', 'crm_voir']
-
   it('grille de la semaine depuis le contrat ; un seul bouton or', async () => {
     const { data } = reponseContrat('installations', 'chantiers_planning_semaine')
     renderPage('responsable', droits)
@@ -166,8 +157,10 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
       expect(entete.parentElement).toHaveTextContent(abr[i])
     })
     expect(screen.getByText('Usine Atlas Plast')).toBeInTheDocument()
-    expect([...document.querySelectorAll('.pl-carte__detail')].map((e) => e.textContent)).toContain('Casablanca · Pose · 6,96 kWc')
-    expect(screen.getByText('Deux chantiers le même jour')).toBeInTheDocument()
+    expect([...document.querySelectorAll('.pl-carte__detail')].map((e) => e.textContent)).toContain('Casablanca\u00a0· Pose')
+    // Carte d'un jour : la puissance se lit dans l'infobulle (la maquette écrit « Fès · pose »).
+    expect(carteDe('Villa Bennani').title).toContain('6,96 kWc')
+    expect(screen.getByTitle('Deux chantiers le même jour')).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: /^Régler le conflit/ })).toHaveLength(1)
     expect(document.querySelectorAll('.pl-conflit__action')).toHaveLength(1)
     expect(screen.getByText(/Décaler .* au jeudi 24 décembre avec Karim/)).toBeInTheDocument()
@@ -187,7 +180,8 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     expect(screen.queryByRole('button', { name: /^Régler le conflit/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /^Planifier/ })).toBeNull()
     expect(document.querySelector('.pl-placer__item[draggable="true"]')).toBeNull()
-    expect(screen.queryByText('Glissez une carte sur un jour libre de la grille.')).toBeNull()
+    // Sans le droit, la carte prête montre la poignée de la maquette mais elle n'est pas un bouton.
+    expect(document.querySelector('button.pl-placer__poignee')).toBeNull()
   })
 
   // Lot 2 cohérence 3 : chantier daté SANS intervention (intervention_id / jour_* à null).
@@ -200,21 +194,6 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     api.getPlanningSemaine.mockResolvedValue({ data: fige })
   }
 
-  it('rejeu lot 2 R3 · la case du conflit porte ses deux cartes et l’alerte, jamais « Aucun chantier »', async () => {
-    renderPage('responsable', droits)
-    await screen.findByText('Semaine du 21 décembre')
-    const cases = [...document.querySelectorAll('.pl-case')]
-    const conflit = cases.filter((c) => c.getAttribute('data-conflit') === 'oui')
-    expect(conflit).toHaveLength(1)
-    expect(conflit[0].querySelectorAll('.pl-carte')).toHaveLength(2)
-    expect(conflit[0]).toHaveTextContent('Deux chantiers le même jour')
-    // Une case qui porte une carte ne dit jamais l'état vide ; une case vide le dit une fois.
-    for (const c of cases) {
-      const vide = c.querySelectorAll('.pl-case__vide').length
-      expect(vide).toBe(c.querySelector('.pl-carte') ? 0 : 1)
-    }
-  })
-
   it('lot 2 · carte sans intervention : rendue, non glissable, sans « jour N sur M », ouvre Planifier', async () => {
     avecCartesSansIntervention(1)
     renderPage('responsable', droits)
@@ -226,6 +205,7 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     expect(bloc.textContent).not.toMatch(/Jour \d+ sur/)
     await userEvent.click(screen.getByRole('button', { name: 'Planifier Sans pose 0' }))
     expect(await screen.findByText('Planifier la pose · Sans pose 0')).toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toHaveTextContent('l’acompte encaissé est exigé')
   })
 
   it('rejeu lot 2 V1 · « Planifier » vit dans la tuile de la carte, dans sa case du jour, et reste cliquable', async () => {
@@ -235,7 +215,8 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     const bouton = screen.getByRole('button', { name: 'Planifier Sans pose 0' })
     const bloc = bouton.closest('.pl-carte-bloc')
     expect(bloc).not.toBeNull()
-    expect(bloc.closest('.pl-case')).not.toBeNull()
+    expect(bloc).toHaveAttribute('data-du', '2026-12-21')
+    expect(bloc.closest('.pl-bande')).not.toBeNull()
     expect(bloc.querySelector('.pl-carte')).toHaveTextContent('Sans pose 0')
     expect(bouton).toHaveClass('pl-bouton')
     await userEvent.click(bouton)
@@ -286,26 +267,28 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     api.planifierPose.mockRejectedValue({ response: { status: 409, data: { detail: "L'acompte n'est pas encaissé.", field: 'date_prevue', code: 'acompte_non_encaisse' } } })
     renderPage('responsable', droits)
     await userEvent.click(await screen.findByRole('button', { name: 'Régler le conflit de lundi' }))
-    await waitFor(() => expect(screen.getByLabelText('Technicien')).toHaveValue('5'))
+    await waitFor(() => expect(screen.getByLabelText('Technicien')).toHaveValue(String(PROPOSE)))
     expect(screen.getByLabelText('Date de pose')).toHaveValue('2026-12-24')
     await userEvent.click(screen.getByRole('button', { name: 'Replanifier la pose' }))
-    await waitFor(() => expect(api.planifierPose).toHaveBeenCalledWith(103, { date_pose_prevue: '2026-12-24', technicien: 5 }))
+    await waitFor(() => expect(api.planifierPose).toHaveBeenCalledWith(103, { date_pose_prevue: '2026-12-24', technicien: PROPOSE }))
     expect(await screen.findByRole('alert')).toHaveTextContent("Date de pose : L'acompte n'est pas encaissé.")
     expect(screen.queryByText('karim.b')).toBeNull()
+    // Le serveur n'exige l'acompte qu'à la PREMIÈRE date : replanifier ne le promet pas.
+    expect(screen.getByRole('dialog')).not.toHaveTextContent('acompte encaissé est exigé')
   })
 
   it('lot 2 · régler un conflit REplanifie ; deux comptes au même prénom se distinguent', async () => {
     crm.getAssignableUsers.mockResolvedValue({ data: [
       { id: 8, username: 'youssef.a', first_name: 'Youssef', poste: 'Chef d’équipe' },
       { id: 9, username: 'youssef.t', first_name: 'Youssef', poste: 'Technicien' },
-      { id: 10, username: 'karim.b', first_name: 'Karim', poste: 'Technicien' },
+      { id: PROPOSE, username: 'karim.b', first_name: 'Karim', poste: 'Technicien' },
     ] })
     renderPage('responsable', droits)
     await userEvent.click(await screen.findByRole('button', { name: 'Régler le conflit de lundi' }))
     expect(await screen.findByRole('heading', { name: /^Replanifier la pose · / })).toBeInTheDocument()
-    await screen.findByRole('option', { name: 'Karim' })
+    await screen.findByRole('option', { name: 'Karim · Technicien' })
     const options = [...screen.getByLabelText('Technicien').querySelectorAll('option')].map((o) => o.textContent)
-    expect(options).toEqual(['Garder le technicien actuel', 'Youssef · Chef d’équipe', 'Youssef · Technicien', 'Karim'])
+    expect(options).toEqual(['Garder le technicien actuel', 'Youssef · Chef d’équipe', 'Youssef · Technicien', 'Karim · Technicien'])
   })
 
   it('rejeu 3 G · deux Youssef : prénom + nom, puis courriel ; jamais l’identifiant de connexion', async () => {
@@ -317,9 +300,10 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     ] })
     renderPage('responsable', droits)
     await userEvent.click(await screen.findByRole('button', { name: 'Régler le conflit de lundi' }))
-    await screen.findByRole('option', { name: 'Youssef Alaoui' })
+    await screen.findByRole('option', { name: 'Youssef Alaoui · Technicien' })
     const options = [...screen.getByLabelText('Technicien').querySelectorAll('option')].map((o) => o.textContent)
-    expect(options).toEqual(['Garder le technicien actuel', 'Youssef Alaoui', 'Youssef Technicien', 'Karim · k@exemple.ma', 'Karim · k2@exemple.ma'])
+    // Deux Karim, un seul nom court servi : l'écran demande le choix au lieu de garder l'ancien.
+    expect(options).toEqual(['Choisir le technicien', 'Garder le technicien actuel', 'Youssef Alaoui · Technicien', 'Youssef Technicien · Technicien', 'Karim · k@exemple.ma', 'Karim · k2@exemple.ma'])
     expect(options.join(' ')).not.toMatch(/demo_/)
   })
 
@@ -327,7 +311,7 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     crm.getAssignableUsers.mockResolvedValue({ data: [{ id: 7, username: 'hamza.i', first_name: 'Hamza' }] })
     renderPage('responsable', droits)
     await userEvent.click(await screen.findByRole('button', { name: 'Régler le conflit de lundi' }))
-    expect(await screen.findByText('Technicien proposé : Karim — technicien à confirmer : choisissez-le dans la liste.')).toBeInTheDocument()
+    expect(await screen.findByText('Technicien proposé : Karim Bennis — technicien à confirmer : choisissez-le dans la liste.')).toBeInTheDocument()
     expect(screen.getByLabelText('Technicien')).toHaveValue('')
     expect(screen.getByText(/Le client n’est pas prévenu automatiquement/)).toBeInTheDocument()
   })
@@ -338,8 +322,8 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     const ouvrir = vi.spyOn(window, 'open').mockImplementation(() => null)
     renderPage('responsable', droits)
     await userEvent.click(await screen.findByRole('button', { name: 'Régler le conflit de lundi' }))
-    await waitFor(() => expect(screen.getByLabelText('Technicien')).toHaveValue('5'))
-    expect(screen.getByText('Technicien proposé : Karim, présélectionné — technicien à confirmer.')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByLabelText('Technicien')).toHaveValue(String(PROPOSE)))
+    expect(screen.getByText('Technicien proposé : Karim Bennis, présélectionné — technicien à confirmer.')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Replanifier la pose' }))
     expect(await screen.findByText(/la pose de votre installation solaire est planifiée le jeudi 24 décembre/)).toBeInTheDocument()
     expect(api.getLienWhatsappChantier).toHaveBeenCalledWith(103, expect.stringContaining('planifiée'))

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { screen, cleanup, waitFor } from '@testing-library/react'
+import { screen, cleanup, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 
@@ -132,4 +132,29 @@ describe('TicketDetail — Instructions (WIR233)', () => {
     await user.type(zone, 'Couper le disjoncteur.', { delay: null })
     expect(zone).toHaveValue('Couper le disjoncteur.')
   }, 40000)
+
+  const MASQUE = 'Prévoir la nacelle (montant réservé au bureau)'
+  const RESERVE = "Ce texte contient un montant réservé au bureau : il n'a pas été modifié. Le reste est enregistré."
+  const enregistrer = () => fireEvent.click(screen.getByRole('button', { name: /Mettre à jour/ }))
+
+  it('un texte non touché ne part pas : seule la description changée est envoyée', async () => {
+    renderDetail({ ...baseTicket, instructions: MASQUE, description: 'Onduleur HS' })
+    fireEvent.change(await screen.findByDisplayValue('Onduleur HS'), { target: { value: 'Onduleur éteint' } })
+    enregistrer()
+    await waitFor(() => expect(updateTicketSpy).toHaveBeenCalledWith({ id: 1, data: { description: 'Onduleur éteint' } }))
+    expect(screen.queryByText(RESERVE)).toBeNull()
+  })
+
+  it('texte laissé intact par le serveur : dit près du champ, valeur servie remise', async () => {
+    const ticket = { ...baseTicket, instructions: MASQUE }
+    updateTicketSpy.mockImplementationOnce(() => ({ type: 'noop', unwrap: () => Promise.resolve({
+      ...ticket, champs_ignores: [{ champ: 'instructions', motif: 'montant_reserve_au_bureau' }] }) }))
+    renderDetail(ticket)
+    const zone = await screen.findByLabelText("Instructions d'intervention")
+    fireEvent.change(zone, { target: { value: 'Texte réécrit' } })
+    enregistrer()
+    const avis = await screen.findByText(RESERVE)
+    expect(zone.parentElement).toContainElement(avis)
+    expect(zone).toHaveValue(MASQUE)
+  })
 })

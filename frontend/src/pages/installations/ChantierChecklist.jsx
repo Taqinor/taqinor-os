@@ -8,7 +8,7 @@
 // puis ses métadonnées (étape + géoloc/horodatage serveur) via
 // installationsApi.ajouterChecklistPhotoMeta.
 // J43 — portée sur le système de design (Progress, Checkbox, Input, Spinner).
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useRef, useState, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import { Camera } from 'lucide-react'
 import installationsApi from '../../api/installationsApi'
@@ -19,11 +19,41 @@ import ProduitPicker from '../../components/ProduitPicker'
 import { ChecklistProgress, Checkbox, Input, Spinner, Button, toast } from '../../ui'
 import { cn } from '../../lib/cn'
 import { formatDate } from '../../lib/format'
+import { heureMaroc } from '../../lib/dateLocale'
+import { readCache } from '../../features/offlinesync/readCache'
 import { compressPhotoForUpload } from '../preferences/prefs'
 import CameraCapture from '../../features/pwa/CameraCapture'
 import {
   withOfflineFallback, FIELD_OPS,
 } from '../../features/installations/offline/fieldOutbox'
+import { direRefus, lireCoches, pointsAvecCoches, useSaisiesEnAttente } from '../../features/installations/terrain/saisiesEnAttente'
+
+// Même calcul que le serveur (`completion`), refait seulement quand des coches attendent.
+const pourcentage = (items) => (items.length
+  ? Math.round((100 * items.filter((it) => it.fait).length) / items.length) : null)
+
+// Verdict P4 n°1 (G2) — la réponse est gardée sur le téléphone ; sans réseau, la copie
+// s'ouvre. Les coches pas encore envoyées y sont toujours comptées. Un refus du serveur
+// (403, 404) reste un refus : jamais remplacé par une copie.
+async function lireChecklist(id) {
+  let data = null
+  let copieDe = null
+  try {
+    // Hors ligne, la copie d'emblée : l'appel ne ferait qu'annoncer « Connexion perdue ».
+    if (navigator.onLine === false) throw new Error('hors ligne')
+    data = (await installationsApi.getChecklist(id)).data
+    readCache.put('checklist', id, data).catch(() => undefined)
+  } catch (err) {
+    const statut = err?.response?.status
+    if (statut && statut < 500) return { data: null }
+    const copie = await readCache.get('checklist', id).catch(() => null)
+    if (!copie) return { data: null }
+    data = copie.data
+    copieDe = copie.cachedAt
+  }
+  const coches = await lireCoches(id)
+  return { data, copieDe, coches, points: pointsAvecCoches(data.items ?? [], coches) }
+}
 
 export default function ChantierChecklist({
   installationId, produits, series = [], interventionSeries = [], onChanged,
@@ -33,6 +63,8 @@ export default function ChantierChecklist({
   const [loading, setLoading] = useState(true)
   // ACHT71 — un échec de chargement n'est pas une liste vide.
   const [loadError, setLoadError] = useState(false)
+  // Verdict P4 n°1 (G2) — heure de la copie gardée affichée faute de réseau.
+  const [copieDe, setCopieDe] = useState(null)
   // Saisies de série en attente, par clé d'étape : { produit, numero_serie }
   const [serie, setSerie] = useState({})
   // NTMOB11 — clé de l'étape dont le panneau de capture photo est ouvert
@@ -56,13 +88,27 @@ export default function ChantierChecklist({
     return !!t && seriesSet.has(t)
   }
 
+  const demande = useRef(0)
   const load = useCallback(() => {
-    installationsApi.getChecklist(installationId)
-      .then((r) => { setItems(r.data.items ?? []); setCompletion(r.data.completion); setLoadError(false) })
-      .catch(() => setLoadError(true))
-      .finally(() => setLoading(false))
+    const n = ++demande.current
+    return lireChecklist(installationId).then(({ data, points, coches, copieDe: gardee }) => {
+      if (n !== demande.current) return
+      setLoading(false)
+      setLoadError(!data)
+      if (!data) return
+      setItems(points)
+      setCompletion(coches.size ? pourcentage(points) : data.completion)
+      setCopieDe(gardee)
+    })
   }, [installationId])
   useEffect(() => { load() }, [load])
+  // Une coche gardée puis refusée par le serveur : la case revient à son état.
+  const relire = useCallback((saisies) => {
+    setErreurs((prev) => Object.fromEntries(Object.entries(prev).filter(([cle]) => saisies.ops.some((o) => (
+      o.serverError && o.cible === `checklist:${installationId}:${cle}`)))))
+    return load()
+  }, [load, installationId])
+  useSaisiesEnAttente(relire)
 
   const toggle = async (item, fait) => {
     const payload = { cle: item.cle, fait }
@@ -79,12 +125,15 @@ export default function ChantierChecklist({
       // field_sync_cocher_checklist.json) : elle n'est plus perdue hors-ligne.
       const equipements = payload.equipements ?? []
       const r = await withOfflineFallback(
-        () => installationsApi.cocherChecklist(installationId, payload),
+        () => installationsApi.cocherChecklistMuet(installationId, payload),
         FIELD_OPS.COCHER_CHECKLIST,
-        { chantier: installationId, cle: item.cle, fait, equipements })
+        { chantier: installationId, cle: item.cle, fait, equipements },
+        { refus: { cible: `checklist:${installationId}:${item.cle}`, libelle: item.libelle } })
       if (r.queued) {
         // Reflète l'état localement ; la synchro reposera le serveur au retour.
-        setItems((prev) => prev.map((it) => it.cle === item.cle ? { ...it, fait } : it))
+        const points = items.map((it) => it.cle === item.cle ? { ...it, fait } : it)
+        setItems(points)
+        setCompletion(pourcentage(points))
         toast.success(equipements.length
           ? 'Hors ligne — coché, série enregistrée à la synchro.'
           : 'Hors ligne — coché, synchro au retour du réseau.')
@@ -92,6 +141,8 @@ export default function ChantierChecklist({
         // ERR117 — `withOfflineFallback` renvoie {queued, data:<réponse axios BRUTE>}.
         setItems(r.data.data?.items ?? [])
         setCompletion(r.data.data?.completion)
+        setCopieDe(null)
+        readCache.put('checklist', installationId, r.data.data).catch(() => undefined)
       }
       setSerie((prev) => ({ ...prev, [item.cle]: undefined }))
       setErreurs((prev) => ({ ...prev, [item.cle]: undefined }))
@@ -102,7 +153,7 @@ export default function ChantierChecklist({
         || (Array.isArray(data?.cle) ? data.cle[0] : null)
         || "Impossible d'enregistrer cette étape. Réessayez."
       setErreurs((prev) => ({ ...prev, [item.cle]: message }))
-      toast.error(message)
+      if (!await direRefus(`checklist:${installationId}:${item.cle}`, message, err)) setErreurs((prev) => ({ ...prev, [item.cle]: undefined }))
     }
   }
 
@@ -141,6 +192,11 @@ export default function ChantierChecklist({
           celui calculé par le SERVEUR (`completion`), passé tel quel. */}
       {completion != null && (
         <ChecklistProgress percent={completion} show="percent" />
+      )}
+      {copieDe != null && !loadError && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Copie gardée sur ce téléphone à {heureMaroc(copieDe)}. Vos coches partiront au retour du réseau.
+        </p>
       )}
       {loading ? (
         <p className="flex items-center gap-2 text-sm text-muted-foreground"><Spinner /> Chargement…</p>
@@ -207,7 +263,7 @@ export default function ChantierChecklist({
                     cette étape précise (indépendant du cochage). */}
                 <Button
                   type="button" size="sm" variant="ghost"
-                  className="shrink-0 gap-1"
+                  className="min-w-12 shrink-0 gap-1"
                   aria-label={`Photos — ${item.libelle}`}
                   onClick={() => setPhotoCle((prev) => prev === item.cle ? null : item.cle)}
                 >

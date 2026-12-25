@@ -7,21 +7,52 @@ paramétrables (pluie / vent). Panne API → no-op SILENCIEUX (aucune exception 
 remonte, `meteo_risque` reste inchangé) : c'est un confort opérationnel, jamais
 un blocage.
 
-Seuils par défaut (paramétrables via les constantes ci-dessous) :
-  * pluie ≥ 5 mm cumulés sur le jour cible ;
-  * vent ≥ 40 km/h en rafale sur le jour cible.
-Un dépassement de L'UN des deux seuils suffit à signaler le risque.
+Seuils (ACHT1901, décision D-CHL5-2 du 23/12/2026 — UN seul endroit, les
+constantes ci-dessous, lues par ``causes_du_risque``) :
+  * pluie annoncée : au moins ``SEUIL_PLUIE_MM`` mm cumulés sur le jour ;
+  * vent : rafale STRICTEMENT au-dessus de ``SEUIL_VENT_KMH`` km/h.
+Un dépassement de L'UN des deux suffit à signaler le risque.
+
+ACHT1901 — risque servi au bureau (Planning, « Aujourd'hui ») pour une pose ou
+un travail électrique daté : ``risques_meteo`` ne lit QUE le cache (aucun appel
+réseau dans une requête d'écran). Le cache est rempli par tout appel réussi de
+``fetch_forecast`` (balayage quotidien, météo de « Ma journée ») et par
+``memoriser_previsions`` (une plage de jours en un appel, pour un balayage).
+Sans prévision en cache : aucune entrée, jamais un risque supposé.
 """
 import logging
+from datetime import date, timedelta
 
 logger = logging.getLogger(__name__)
 
 _OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
 _TIMEOUT_S = 8
 
-# Seuils par défaut — pluie cumulée (mm) et rafale de vent (km/h) sur le jour.
+# Seuils — pluie cumulée (mm) et rafale de vent (km/h) sur le jour.
 SEUIL_PLUIE_MM = 5
 SEUIL_VENT_KMH = 40
+#: ACHT1901 — travaux exposés : la pose, et le travail électrique.
+TYPES_ELECTRIQUES = ('raccordement', 'mise_en_service', 'reverification_62446')
+NATURE_POSE, NATURE_ELECTRICITE = 'pose', 'electricite'
+#: Une prévision reste lisible jusqu'au jour visé (balayage à J-3 compris).
+CACHE_PREVISION_TTL_S = 4 * 24 * 3600
+#: ~1 km : assez pour « pluie sur le chantier », une clé par site et par jour.
+COORD_PRECISION = 2
+_JOURS = ('lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche')
+
+
+def cle_prevision(lat, lng, jour):
+    return (f'acht1901:prevision:{round(float(lat), COORD_PRECISION)}:'
+            f'{round(float(lng), COORD_PRECISION)}:{jour.isoformat()}')
+
+
+def _memoriser(lat, lng, jour, prevision):
+    """Range une prévision LUE dans le cache ; ne lève jamais (confort)."""
+    try:
+        from django.core.cache import cache
+        cache.set(cle_prevision(lat, lng, jour), prevision, CACHE_PREVISION_TTL_S)
+    except Exception as exc:  # pragma: no cover - cache indisponible
+        logger.info('Prévision non mise en cache : %s', exc)
 
 
 def _fetch_json(url, params):
@@ -74,28 +105,130 @@ def fetch_forecast(lat, lng, target_date):
         return None
     if precip is None and vent is None:
         return None
-    return {
+    prevision = {
         'precipitation_mm': precip,
         'windgusts_kmh': vent,
     }
+    _memoriser(lat, lng, target_date, prevision)   # ACHT1901 — lue sans réseau ensuite
+    return prevision
 
 
-def evaluate_risk(
-        forecast, seuil_pluie_mm=SEUIL_PLUIE_MM, seuil_vent_kmh=SEUIL_VENT_KMH):
-    """True si la prévision dépasse un des deux seuils, False sinon, None si
-    la prévision est absente/inexploitable."""
+def memoriser_previsions(lat, lng, debut, nb_jours=8):
+    """ACHT1901 — prévisions de ``nb_jours`` jours à partir de ``debut`` en UN
+    appel, rangées dans le cache jour par jour. Pour un balayage planifié
+    (jamais une requête d'écran). Renvoie le nombre de jours rangés ; 0 sur
+    point manquant ou panne (silencieux)."""
+    if lat is None or lng is None or debut is None:
+        return 0
+    data = _fetch_json(_OPEN_METEO_URL, {
+        'latitude': float(lat), 'longitude': float(lng),
+        'daily': 'precipitation_sum,windgusts_10m_max',
+        'timezone': 'Africa/Casablanca',
+        'start_date': debut.isoformat(),
+        'end_date': (debut + timedelta(days=nb_jours - 1)).isoformat(),
+    })
+    daily = (data or {}).get('daily') or {}
+    ranges = 0
+    try:
+        for jour, precip, vent in zip(daily.get('time') or [],
+                                      daily.get('precipitation_sum') or [],
+                                      daily.get('windgusts_10m_max') or []):
+            if precip is None and vent is None:
+                continue
+            _memoriser(lat, lng, date.fromisoformat(jour),
+                       {'precipitation_mm': precip, 'windgusts_kmh': vent})
+            ranges += 1
+    except (TypeError, ValueError):
+        return ranges
+    return ranges
+
+
+def causes_du_risque(forecast):
+    """ACHT1901 — LA règle du risque : ``None`` sans prévision exploitable,
+    sinon la liste (éventuellement vide) de ses causes, ``'pluie'`` (au moins
+    ``SEUIL_PLUIE_MM`` mm) et ``'vent'`` (rafale au-dessus de
+    ``SEUIL_VENT_KMH`` km/h, strictement)."""
     if not forecast:
         return None
     precip = forecast.get('precipitation_mm')
     vent = forecast.get('windgusts_kmh')
     if precip is None and vent is None:
         return None
-    risque = False
-    if precip is not None and precip >= seuil_pluie_mm:
-        risque = True
-    if vent is not None and vent >= seuil_vent_kmh:
-        risque = True
-    return risque
+    causes = []
+    if precip is not None and precip >= SEUIL_PLUIE_MM:
+        causes.append('pluie')
+    if vent is not None and vent > SEUIL_VENT_KMH:
+        causes.append('vent')
+    return causes
+
+
+def nature_exposee(type_intervention):
+    """``'pose'`` / ``'electricite'`` pour un travail exposé, ``None`` sinon."""
+    if type_intervention == NATURE_POSE:
+        return NATURE_POSE
+    return NATURE_ELECTRICITE if type_intervention in TYPES_ELECTRIQUES else None
+
+
+def _texte_risque(causes, jour, ville, nature, client):
+    annonce = {('pluie',): 'Pluie annoncée', ('vent',): 'Vent fort annoncé'}.get(
+        tuple(causes), 'Pluie et vent fort annoncés')
+    quoi = 'pose' if nature == NATURE_POSE else 'électricité'
+    ou = f' à {ville}' if ville else ''
+    qui = f' ({client})' if client else ''
+    return f'{annonce} {_JOURS[jour.weekday()]} {jour.day}{ou} : {quoi} à revoir{qui}.'
+
+
+def risques_meteo(travaux):
+    """ACHT1901 — risques des travaux datés, lus dans le SEUL cache.
+
+    ``travaux`` : ``[{jour, type, lat, lng, ...}]`` (les autres clés sont
+    rendues telles quelles). Renvoie ``(risques, connues)`` : ``risques`` =
+    les travaux exposés (pose ou électricité) dont la prévision en cache
+    dépasse un seuil, enrichis de ``nature``, ``causes`` et ``texte`` (clés
+    ``ville`` et ``client`` lues si présentes) ; ``connues`` = nombre de
+    travaux exposés dont une prévision est en cache. UN aller-retour au cache,
+    aucun appel réseau ; cache en panne = rien de connu."""
+    exposes = []
+    for t in travaux:
+        nature = nature_exposee(t.get('type'))
+        if nature and t.get('lat') is not None and t.get('lng') is not None and t.get('jour'):
+            exposes.append((cle_prevision(t['lat'], t['lng'], t['jour']), nature, t))
+    if not exposes:
+        return [], 0
+    try:
+        from django.core.cache import cache
+        previsions = cache.get_many(sorted({cle for cle, _n, _t in exposes}))
+    except Exception as exc:  # pragma: no cover - cache indisponible
+        logger.info('Prévisions illisibles : %s', exc)
+        return [], 0
+    risques, connues = [], 0
+    for cle, nature, t in exposes:
+        causes = causes_du_risque(previsions.get(cle))
+        if causes is None:
+            continue
+        connues += 1
+        if causes:
+            risques.append({**t, 'nature': nature, 'causes': causes,
+                            'texte': _texte_risque(causes, t['jour'], t.get('ville'),
+                                                   nature, t.get('client'))})
+    return risques, connues
+
+
+def evaluate_risk(
+        forecast, seuil_pluie_mm=SEUIL_PLUIE_MM, seuil_vent_kmh=SEUIL_VENT_KMH):
+    """True si la prévision dépasse un des deux seuils, False sinon, None si
+    la prévision est absente/inexploitable."""
+    if (seuil_pluie_mm, seuil_vent_kmh) == (SEUIL_PLUIE_MM, SEUIL_VENT_KMH):
+        causes = causes_du_risque(forecast)     # ACHT1901 — la règle unique
+        return None if causes is None else bool(causes)
+    if not forecast:
+        return None
+    precip = forecast.get('precipitation_mm')
+    vent = forecast.get('windgusts_kmh')
+    if precip is None and vent is None:
+        return None
+    return bool((precip is not None and precip >= seuil_pluie_mm)
+                or (vent is not None and vent > seuil_vent_kmh))
 
 
 # ── PUB79 — Prévision de TEMPÉRATURE (canicule ⇒ déclencheur créatif pub) ────

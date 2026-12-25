@@ -86,6 +86,12 @@ export function useEstDirecteur() {
   return role === 'admin'
 }
 
+// Rôle système Technicien — la règle de `peut_modifier_la_fiche`
+// (apps/installations/permissions.py) : il lit la planification, le bureau la change.
+export function useEstTechnicien() {
+  return useSelector((s) => s.auth?.role_nom) === 'Technicien'
+}
+
 // Alias lisibles pour les deux paliers les plus fréquents.
 export function useIsAdmin() {
   return useHasRole(['admin'])
