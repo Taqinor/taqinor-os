@@ -10045,3 +10045,14 @@ decisions:
     date: "2026-12-25"
     source: "fondateur, réponse directe dans la session de construction du 25/12/2026 (« Interdire ce geste »)"
     taches: []
+  - id: D-CHL5-72
+    question: "Passe-outre du Directeur : quand il force un changement que le statut interdit à l'équipe, le motif écrit doit-il être obligatoire ?"
+    options:
+      - cle: facultatif
+        texte: "Facultatif, tracé : le Directeur n'est jamais bloqué ; le motif est gardé au journal s'il l'écrit"
+      - cle: obligatoire
+        texte: "Obligatoire : sans motif écrit, le changement est refusé"
+    reponse: facultatif
+    date: "2026-12-24"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 24/12/2026 (« Facultatif, tracé »), inscrite au registre le 25/12/2026"
+    taches: [ACHT1970]
