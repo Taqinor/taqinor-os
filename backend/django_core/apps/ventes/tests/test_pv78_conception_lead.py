@@ -1773,8 +1773,8 @@ class RecommandationSuivieOuChoisieTests(*_fabriques_de_la_pose(), TestCase):
                     self._poster('replace-lines/', {'lignes': lignes, 'etude_params': {
                         'scenario': 'Les deux (Sans + Avec)', 'recommended_option': self.AUTO}})
                     document = self._recommande()[1]
-                    self.assertEqual((self._conseil_de_l_ecran(), self.api.get(self.url).json().get('option_recommandee')),
-                                     (document, document))
+                    servie = self.api.get(self.url).json().get('option_recommandee')
+                    self.assertEqual((self._conseil_de_l_ecran(), servie), (document, document))
 
     def test_majeur1i_l_apercu_ne_lit_que_le_devis_de_ce_lead_et_de_cette_societe(self):
         """Un devis d'une autre société est introuvable ; un identifiant illisible est refusé ; le devis d'un autre
@@ -1807,3 +1807,18 @@ class RecommandationSuivieOuChoisieTests(*_fabriques_de_la_pose(), TestCase):
         Devis.objects.filter(pk=self.devis.pk).update(company=Company.objects.create(
             nom='Autre société', slug='autre-societe-majeur1i'))
         self.assertEqual(apercu(self.devis.pk).status_code, 404)
+
+    def test_majeur1k_le_marqueur_du_serveur_ne_sort_pas_vers_le_client(self):
+        """La page publique du devis envoyé : l'option recommandée y est, son marqueur interne
+        n'y est à aucune profondeur ; la base le garde."""
+        from apps.ventes.models import ShareLink
+
+        self._devis_genere(self.NON_LIVRABLE)
+        self.assertIs(Devis.objects.get(pk=self.devis.pk).etude_params['recommended_option_auto'], True)
+        Devis.objects.filter(pk=self.devis.pk).update(statut='envoye')
+        lien = ShareLink.objects.create(company=self.company, devis=self.devis)
+        reponse = APIClient().get('/api/django/public/proposal/%s/data/' % lien.token)
+        self.assertEqual(reponse.status_code, 200, reponse.content[:400])
+        self.assertEqual(reponse.json()['quote']['etude']['recommended_option'], self.SANS)
+        self.assertNotIn('recommended_option_auto', reponse.content.decode())
+        self.assertIs(Devis.objects.get(pk=self.devis.pk).etude_params['recommended_option_auto'], True)

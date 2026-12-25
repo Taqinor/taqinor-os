@@ -132,7 +132,8 @@ def _texte_du_corps(request, *cles, defaut=''):
     return defaut, None
 
 
-_CONFIDENTIAL_KEY_MARKERS = ('prix_achat', 'achat', 'marge', 'revendeur')
+_CONFIDENTIAL_KEY_MARKERS = ('prix_achat', 'achat', 'marge', 'revendeur',
+                             'recommended_option_auto')  # MAJEUR1k — marqueur interne, jamais servi au client
 
 
 def _strip_confidential_deep(obj):
