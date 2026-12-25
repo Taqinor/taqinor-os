@@ -1253,6 +1253,11 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(regle(telephone, '.chantiers-v2 .ch-reception__grille')).toMatch(/grid-template-columns: minmax\(0, 1fr\)/)
   })
 
+  it('tablette · les blancs autour du filet et du paragraphe rendent sa place à la sixième pièce remise', () => {
+    expect(regle(tablette, '.chantiers-v2 .ch-reception__separateur')).toMatch(/margin: 0 0 6px/)
+    expect(regle(tablette, '.chantiers-v2 .ch-reception__signature .ch-reception__apres')).toMatch(/line-height: 19px/)
+  })
+
   it('ACHT1405 temps B · date de pose et équipe dans l\'en-tête, photo et note dictée de la réserve, tracé de la signature', async () => {
     const recu = reponseContrat('installations', 'chantier_reception')
     const [servie] = recu.data.reserves

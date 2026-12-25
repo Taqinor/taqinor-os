@@ -392,7 +392,8 @@ body:has(.chantiers-v2.ch-reception) .contrats-dialogue.safe-top { padding-top: 
   .chantiers-v2 .ch-reception__pieces li strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .chantiers-v2 .ch-reception__droite { gap: 0; }
   /* RC10-2 — les blancs autour des liens rendus à la liste : une ligne de pièce de plus sous un bandeau. */
-  .chantiers-v2 .ch-reception__separateur { margin: 10px 0; }
+  .chantiers-v2 .ch-reception__separateur { margin: 0 0 6px; }
+  .chantiers-v2 .ch-reception__signature .ch-reception__apres { line-height: 19px; }
   .chantiers-v2 .ch-reception__docs > .ch-reception__liens { margin-top: 0; }
   /* Fenêtre basse (tablette sous la barre du navigateur) : les trois cartes n'y tiennent pas, c'est la colonne qui défile. */
   @media (max-height: 759px) {
