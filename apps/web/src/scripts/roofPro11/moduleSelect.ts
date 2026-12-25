@@ -281,8 +281,8 @@ export function moduleIdDuPan(
 /** ACAL1273 — document relu SANS aucun module : le module de départ sur chaque pan (hors installation
  *  existante), donc écrit au premier enregistrement ; un document qui en désigne un reste tel quel.
  *  Quand le document DÉCLARE un module (`moduleDeclare`), il vaut pour tout pan non choisi et PAS ENCORE posé. Un pan déjà
- *  posé ne change pas à l'ouverture (son chiffre est peut-être au devis) : il ne prend le module déclaré que si son kWc
- *  enregistré est déjà celui de ce module ; sinon l'écran le dit et propose de reposer (`avisModuleDesPans`).
+ *  posé ne change pas à l'ouverture (son chiffre est peut-être au devis) : sans `moduleId`, rien n'est écrit dessus ; un
+ *  `moduleId` enregistré n'est ramené au module déclaré que si son kWc enregistré est déjà celui de ce module ; sinon l'écran le dit et propose de reposer (`avisModuleDesPans`).
  *  Sans module déclaré ni désigné, le module de départ ne va pas non plus à un pan posé à une autre puissance. */
 export function poserModuleDeDepart(
   pans: { id: string; moduleId?: string; existant?: boolean; moduleChoisi?: boolean }[],
@@ -297,7 +297,8 @@ export function poserModuleDeDepart(
       const geo = enregistre.get(p.id);
       const n = Number(geo?.count);
       const autrePose = n > 0 && !(Math.abs((Number(geo?.kwc) * 1000) / n - declare.pmaxWc) < 2.5);
-      if (!p.existant && !p.moduleChoisi && !autrePose) p.moduleId = declare.id;
+      // ACAL31 — un pan posé SANS module reste sans : `moduleIdDuPan` le lit à la fiche du dossier sans rien écrire.
+      if (!p.existant && !p.moduleChoisi && !autrePose && !(n > 0 && !p.moduleId)) p.moduleId = declare.id;
     }
     return;
   }
