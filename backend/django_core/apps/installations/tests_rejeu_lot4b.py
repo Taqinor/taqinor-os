@@ -340,7 +340,10 @@ class ConsommationDuClientTests(_Socle):
             self.assertNotIn('Rails du toit', html)
         cons = field_capture.ensure_consommation(Intervention.objects.get(pk=self.iv.pk))
         type(cons).objects.filter(pk=cons.pk).update(valide=True)
-        cons.lignes.update(justification='Erreur de métré du bureau')
+        # Un écart (200 posés pour 216 prévus) : sans écart, le PDF du bureau
+        # n'imprime pas la justification.
+        cons.lignes.update(justification='Erreur de métré du bureau',
+                           quantite_utilisee=200)
         servies, rendus = self._pages()
         self.assertEqual([(li['designation'], set(li)) for li in servies],
                          [('Rails du toit', {'designation', 'quantite_utilisee'})])
