@@ -1363,7 +1363,7 @@ export default function DevisGenerator({
   // AGNR17 — frappe / collage du VENDEUR sur hiver / été : saisie protégée.
   const saisirFHiver = (v) => { setFHiver(v); setFacturesTapees(true); setAvisFactures(null) }
   const saisirFEte = (v) => { setFEte(v); setFacturesTapees(true); setAvisFactures(null) }
-  const { oublierFactureHiver, rouvrirTaille } = gestesTailleFactures({ editId, fHiver, provenanceMois, setMonthly, setProvenanceMois, dispatchSizing })
+  const { oublierFactureHiver, rouvrirTaille, saisirRealBillMad, saisirRealBillKwh } = gestesTailleFactures({ editId, fHiver, provenanceMois, setMonthly, setProvenanceMois, dispatchSizing, setRealBillMad, setRealBillKwh, setRealBillSaisi })
   const syncBillEstimator = (hiverVal, eteVal) => {
     const hiver = parseFloat(hiverVal) || 0
     const ete = parseFloat(eteVal) || 0
@@ -1395,8 +1395,6 @@ export default function DevisGenerator({
   const onEtePaste = usePasteClean(parsePastedAmount,
     (clean) => { saisirFEte(clean); syncBillEstimator(fHiver, clean) })
   // COUV-HOR — gestes du VENDEUR sur la carte factures (`?edit=` / brouillon : setters bruts, jamais une saisie).
-  const saisirRealBillMad = (v) => { setRealBillMad(v); setRealBillSaisi(true); rouvrirTaille(v) }
-  const saisirRealBillKwh = (v) => { setRealBillKwh(v); setRealBillSaisi(true); rouvrirTaille(v) }
   const choisirDistributeur = (v) => { setDistributeur(v); setDistributeurChoisi(true) }
   const onRealBillPaste = usePasteClean(parsePastedAmount,
     (clean) => (realBillMode === 'mad' ? saisirRealBillMad(clean) : saisirRealBillKwh(clean)))

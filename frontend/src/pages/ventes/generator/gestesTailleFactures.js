@@ -3,7 +3,10 @@
 // « un nombre de panneaux TAPÉ tient ».
 import { DEFAULT_MONTHLY_BILLS } from '../../../features/ventes/solar'
 
-export function gestesTailleFactures({ editId, fHiver, provenanceMois, setMonthly, setProvenanceMois, dispatchSizing }) {
+export function gestesTailleFactures({
+  editId, fHiver, provenanceMois, setMonthly, setProvenanceMois, dispatchSizing,
+  setRealBillMad, setRealBillKwh, setRealBillSaisi,
+}) {
   // Facture d’hiver EFFACÉE (création) : ses mois dérivés repartent avec elle, la taille d’étude aussi.
   const oublierFactureHiver = () => {
     if (editId || !(parseFloat(fHiver) > 0)) return
@@ -15,5 +18,7 @@ export function gestesTailleFactures({ editId, fHiver, provenanceMois, setMonthl
   const rouvrirTaille = (v) => (v || !editId) && dispatchSizing({
     type: v || fHiver ? 'PROFIL_SITE_APPLIQUE' : 'CONSO_EFFACEE', profil: { facture_hiver: v || fHiver },
   })
-  return { oublierFactureHiver, rouvrirTaille }
+  const saisirRealBillMad = (v) => { setRealBillMad(v); setRealBillSaisi(true); rouvrirTaille(v) }
+  const saisirRealBillKwh = (v) => { setRealBillKwh(v); setRealBillSaisi(true); rouvrirTaille(v) }
+  return { oublierFactureHiver, rouvrirTaille, saisirRealBillMad, saisirRealBillKwh }
 }
