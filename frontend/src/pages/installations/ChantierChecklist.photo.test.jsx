@@ -16,6 +16,7 @@ vi.mock('../../features/installations/offline/fieldOutbox', () => (
   import('./ChantierChecklist.testkit.js').then((m) => m.fieldOutboxMock('chantier.cocher_checklist'))
 ))
 vi.mock('../../features/pwa/CameraCapture', () => ({ default: () => null }))
+vi.mock('../../components/ProduitPicker', () => ({ default: () => null }))
 vi.mock('../../ui', async (importOriginal) => {
   const actual = await importOriginal()
   return { ...actual, toast: { ...actual.toast, success: toasts.success, error: toasts.error } }
@@ -68,5 +69,34 @@ describe('ChantierChecklist — erreurs serveur et photo requise', () => {
     await screen.findByText('Pose des panneaux')
     expect(screen.queryByText('Photo requise')).not.toBeInTheDocument()
     expect(screen.getByRole('checkbox')).not.toBeDisabled()
+  })
+})
+
+describe('ChantierChecklist — droit de cocher servi par le serveur', () => {
+  const afficher = async (installation) => {
+    installationsApiMock.getChecklist.mockResolvedValue({ data: { completion: 50, items: [
+      item({ capture_serie: true }),
+      item({ id: 2, cle: 'depot', libelle: 'Départ dépôt', fait: true, fait_par_nom: 'Karim' }),
+    ] } })
+    render(<ChantierChecklist installationId={42} installation={installation} produits={[]} />)
+    await screen.findByText('Pose des panneaux')
+  }
+
+  it('droit fermé : ni case ni saisie de série ; l’état des étapes reste lisible', async () => {
+    await afficher({ id: 42, ecritures: { cocher_checklist: false } })
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0)
+    expect(screen.queryByPlaceholderText('N° de série (optionnel)')).toBeNull()
+    expect(screen.getByRole('img', { name: 'Étape faite' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Étape à faire' })).toBeInTheDocument()
+    expect(screen.getByText('par Karim')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['ouvert', { id: 42, ecritures: { cocher_checklist: true } }],
+    ['non servi', { id: 42 }],
+  ])('droit %s : cases et saisie de série présentes', async (_cas, installation) => {
+    await afficher(installation)
+    expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+    expect(screen.getByPlaceholderText('N° de série (optionnel)')).toBeInTheDocument()
   })
 })

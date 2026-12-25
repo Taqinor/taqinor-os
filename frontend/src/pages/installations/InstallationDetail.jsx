@@ -1610,9 +1610,9 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
               {/* FG386/N91/F21 — état de la synchro terrain hors-ligne (silencieux
                   si en ligne et file vide). */}
               <OfflineSyncIndicator />
-              <Hint>Un numéro de série s’enregistre quand vous cochez son étape.</Hint>
+              {current.ecritures?.cocher_checklist !== false && <Hint>Un numéro de série s’enregistre quand vous cochez son étape.</Hint>}
               <div id="ch-checklist">
-              <ChantierChecklist installationId={id} produits={produits}
+              <ChantierChecklist installationId={id} installation={current} produits={produits}
                                  series={equipements.map((eq) => eq.numero_serie).filter(Boolean)}
                                  onChanged={() => { refreshInstallation(); loadEquipements() }} />
               </div>
