@@ -537,7 +537,9 @@ def appliquer_geste_hors_ligne(company, user, visite_id, geste, donnees=None):
         texte = '' if texte is None else texte
         if not isinstance(texte, str):
             return None, 'Le retour terrain doit être un texte.'
-        if not texte_libre.ecrire(visite, 'retour_terrain', texte, user):
+        from .textes_reserves import retour_a_ecrire
+        texte = retour_a_ecrire(visite, texte, user)
+        if texte is None:
             ignores.append({'champ': 'retour_terrain',
                             'motif': texte_libre.MOTIF_RESERVE})
         elif (texte != (visite.retour_terrain or '')

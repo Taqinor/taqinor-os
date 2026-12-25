@@ -38,6 +38,7 @@ from . import contenu as K
 from . import ecarts_vente as E
 from . import faits_chantier
 from . import gabarits as G
+from . import garantie_chantier as GC
 from . import historique_chantier as H
 from . import identite_client as IC
 from . import modele_livraison as ML
@@ -441,10 +442,10 @@ def modifier(acte, surcharges, user=None, langue='fr', passe_outre=False):
         # Le contrat AVANT l'acte (ordre de création du dossier) : deux
         # enregistrements ne se croisent jamais sur leurs verrous.
         contrat = (_contrat_du_chantier(acte) if acte.type == T.CLOTURE
-                   and isinstance(garanties, list) else None)
+                   and langue == 'fr' and 'garanties' in propre else None)
         acte = _verrouiller(acte)
         _garde_chantier(acte)
-        contrat_gele = (contrat is not None
+        contrat_gele = (contrat is not None and isinstance(garanties, list)
                         and contrat.statut in (T.EMIS, T.SIGNE)
                         and PO.est_directeur(user)
                         and K.garanties_du_contrat_changees(contrat,
@@ -461,15 +462,24 @@ def modifier(acte, surcharges, user=None, langue='fr', passe_outre=False):
                        else 'émis (réémis)'), user)
             _remettre_en_brouillon(acte, user)
         champ = 'surcharges_ar' if langue == 'ar' else 'surcharges'
+        affichees = (K.construire_contenu(acte).get('garanties') or []
+                     if acte.type == T.CONTRAT and isinstance(garanties, list)
+                     else None)
         setattr(acte, champ, K.personnaliser(acte, propre, langue))
         acte.save(update_fields=[champ, 'updated_at'])
-        if contrat is not None and contrat.statut == T.BROUILLON:
+        if contrat is not None and contrat.statut == T.BROUILLON \
+                and garanties is None:
+            GC.retablir(contrat, lignes=True)
+        elif contrat is not None and contrat.statut == T.BROUILLON:
             _porter_garanties_au_contrat(contrat, garanties)
         elif contrat_gele:
             avertissements += _porter_garanties_au_contrat_fige(
                 contrat, garanties, user)
         elif acte.type == T.CONTRAT and isinstance(garanties, list):
-            _poser_duree_au_chantier(acte, garanties)
+            GC.oublier_les_lignes(acte)
+            GC.poser(acte, garanties, affichees)
+        elif acte.type == T.CONTRAT and langue == 'fr' and 'garanties' in propre:
+            GC.retablir(acte)
         if reemettre:
             acte, depot = emettre(acte, user, trace='')
             H.noter_geste(acte, 'modifié et réémis', user)
@@ -537,9 +547,11 @@ def _porter_garanties_au_contrat(contrat, garanties):
     lignes = K.garanties_portees_au_contrat(contrat, garanties)
     if lignes is None:
         return
+    affichees = K.construire_contenu(contrat).get('garanties') or []
+    GC.garder_les_lignes(contrat)
     contrat.surcharges = dict(contrat.surcharges or {}, garanties=lignes)
     contrat.save(update_fields=['surcharges', 'updated_at'])
-    _poser_duree_au_chantier(contrat, lignes)
+    GC.poser(contrat, lignes, affichees)
 
 
 def _porter_garanties_au_contrat_fige(contrat, garanties, user=None):
@@ -563,30 +575,6 @@ def _porter_garanties_au_contrat_fige(contrat, garanties, user=None):
     H.noter_geste(contrat, 'réémis avec les durées de garantie du certificat',
                   user)
     return avertissements
-
-
-def _duree_de_pose(lignes):
-    """Les mois de la ligne ``installation`` d'une liste de garanties, ou
-    None (ligne absente, durée non chiffrée)."""
-    for g in lignes or []:
-        if isinstance(g, dict) and g.get('cle') == 'installation':
-            mois = g.get('duree_mois')
-            return mois if isinstance(mois, int) and mois > 0 else None
-    return None
-
-
-def _poser_duree_au_chantier(contrat, lignes):
-    """La durée de pose du CONTRAT écrite sur le chantier
-    (``Installation.garantie_installation_mois``, lu par le SAV et par
-    ``contenu._garantie_installation``) : contrat, certificat et chantier
-    disent la même."""
-    mois = _duree_de_pose(lignes)
-    if mois is None:
-        return
-    from apps.installations import services_garantie
-    if services_garantie.poser_garantie_installation_mois(
-            contrat.company_id, contrat.chantier_id, mois):
-        contrat.chantier.garantie_installation_mois = mois
 
 
 # ── Émettre / rouvrir ───────────────────────────────────────────────────────
@@ -642,7 +630,7 @@ def emettre(acte, user=None, sans_montant=False, trace='émis'):
                                  'updated_at'])
         # Une durée déjà posée au chantier n'est jamais écrasée.
         if acte.type == T.CONTRAT and not acte.chantier.garantie_installation_mois:
-            _poser_duree_au_chantier(acte, acte.contenu.get('garanties'))
+            GC.poser(acte, acte.contenu.get('garanties'), None)
     H.noter_geste(acte, trace, user)
     return acte, deposer_pdfs(acte, user)
 

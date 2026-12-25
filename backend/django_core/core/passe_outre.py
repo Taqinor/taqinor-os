@@ -53,6 +53,9 @@ CLE_EFFET = 'passe_outre_effet'
 PREFIXE_JOURNAL = 'Passe-outre du directeur'
 #: Refus dit à qui touche au droit de passe-outre d'un rôle sans être Directeur.
 REFUS_OCTROI = 'Seul le Directeur octroie le passe-outre.'
+#: Refus dit à qui donne un rôle portant ce droit sans être Directeur.
+REFUS_ATTRIBUTION = 'Seul un Directeur peut donner le rôle « Directeur ».'
+CODE_ATTRIBUTION = 'role_directeur'
 #: Champ du corps où l'écran peut écrire le motif du passe-outre. Le motif est
 #: TRACÉ quand il est écrit, JAMAIS exigé ici (décision de l'orchestrateur du
 #: 24/12/2026 : aucune décision du fondateur ne l'impose à ces gels).
@@ -81,6 +84,22 @@ def octroi_refuse(user, avant, apres):
     sans être Directeur ? ``user`` absent = appel interne, permis."""
     change = (CODE_DROIT in (avant or [])) != (CODE_DROIT in (apres or []))
     return change and user is not None and not est_directeur(user)
+
+
+def attribution_refusee(user, role, role_id_avant=None):
+    """D-CHL5-71 — donner à un compte (ou à une fonction) un rôle qui porte le
+    passe-outre appartient au Directeur. Le rôle déjà porté (``role_id_avant``)
+    n'est pas donné. Sans auteur connu (annuaire externe), c'est refusé."""
+    return (role is not None and CODE_DROIT in (role.permissions or [])
+            and role.pk != role_id_avant and not est_directeur(user))
+
+
+def exiger_attribution(user, role, role_id_avant=None):
+    """403 ``role_directeur`` quand ``attribution_refusee``."""
+    if attribution_refusee(user, role, role_id_avant):
+        from rest_framework.exceptions import PermissionDenied
+        raise PermissionDenied(
+            {'detail': REFUS_ATTRIBUTION, 'code': CODE_ATTRIBUTION})
 
 
 def _requete(request=None):

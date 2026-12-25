@@ -10034,3 +10034,14 @@ decisions:
     date: "2026-12-25"
     source: "fondateur, questionnaire interactif du 25/12/2026, transmis par l'orchestrateur de la campagne L5 Chantiers"
     taches: [APOD1, APOD2, APOD10, APOD17, APOD20, APOD42, APOD79]
+  - id: D-CHL5-71
+    question: "Interdire à un Administrateur de donner le rôle « Directeur » à un compte ?"
+    options:
+      - cle: interdire
+        texte: "Seul un Directeur donne ce rôle : fiche du compte, inscription d'un collègue, rôle par défaut d'une fonction ; l'annuaire externe ne le donne jamais"
+      - cle: laisser
+        texte: "Comme avant : un Administrateur le donne, y compris à lui-même"
+    reponse: interdire
+    date: "2026-12-25"
+    source: "fondateur, réponse directe dans la session de construction du 25/12/2026 (« Interdire ce geste »)"
+    taches: []

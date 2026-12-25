@@ -261,6 +261,59 @@ def ecrire(objet, champ, nouveau, user=None, request=None):
     return False
 
 
+def _blocs_a_montant(ancien, portees):
+    """Les lignes d'``ancien`` qui portent un montant (deux lignes à cheval
+    sur un même montant font un bloc) : ``[(lu masqué, original)]``."""
+    blocs = []
+    for debut, fin in portees:
+        ligne = ancien.rfind('\n', 0, debut) + 1
+        suite = ancien.find('\n', fin)
+        suite = len(ancien) if suite < 0 else suite
+        if blocs and ligne < blocs[-1][1]:
+            blocs[-1][1] = suite
+            blocs[-1][2].append((debut, fin))
+        else:
+            blocs.append([ligne, suite, [(debut, fin)]])
+    sortie = []
+    for ligne, suite, dedans in blocs:
+        lu, curseur = '', ligne
+        for debut, fin in dedans:
+            lu += ancien[curseur:debut] + MENTION
+            curseur = fin
+        sortie.append(((lu + ancien[curseur:suite]).strip(), ancien[ligne:suite].strip()))
+    return sortie
+
+
+def completer(ancien, saisi):
+    """PUBLIC — ce qu'un compte qui lit ``ancien`` sans ses montants vient de
+    saisir S'AJOUTE : ``(texte à enregistrer, saisie perdue ?)``.
+
+    Chaque ligne à montant renvoyée telle qu'il la lit reprend son original ;
+    le reste de sa saisie s'écrit. Dès qu'une de ces lignes manque ou a été
+    retouchée, ``ancien`` reste ENTIER et seules ses lignes nouvelles le
+    suivent. La mention n'est jamais enregistrée. « Perdue » : il voulait
+    effacer, rien n'a été écrit ; renvoyer le texte lu n'est pas une perte."""
+    from . import montants_ecrits as M
+    lu = M.sans_montant(ancien, MENTION, expression=True)
+    if saisi.strip() in (ancien.strip(), lu.strip()):
+        return ancien, False
+    sortie, curseur = [], 0
+    for masque_lu, original in _blocs_a_montant(ancien, M.portees(ancien)):
+        ici = saisi.find(masque_lu, curseur)
+        if ici < 0:
+            break
+        sortie += [saisi[curseur:ici].replace(MENTION, '…'), original]
+        curseur = ici + len(masque_lu)
+    else:
+        return ''.join(sortie) + saisi[curseur:].replace(MENTION, '…'), False
+    connues = {ligne.strip() for ligne in (*lu.split('\n'), *ancien.split('\n'), '')}
+    neuves = [ligne.rstrip().replace(MENTION, '…') for ligne in saisi.split('\n')
+              if ligne.strip() not in connues]
+    if not neuves:
+        return ancien, True
+    return '\n'.join([ancien.rstrip(), *neuves]), False
+
+
 def garder(objet, champ, nouveau, user=None, request=None):
     """PUBLIC — ce qu'une ACTION qui réécrit un texte existant doit poser dans
     ``objet.champ`` : ``nouveau``, ou la valeur EN BASE quand le champ est
@@ -297,7 +350,11 @@ class SansMontantMixin:
     En lecture, toute chaîne de la réponse (imbriquée comprise) est servie
     sans montant écrit ; le champ dont le lecteur est l'auteur, en clair. En
     écriture d'un objet existant, le champ RÉSERVÉ (``reserve``) est retiré
-    de ce qui sera enregistré, noté pour la réponse et tracé."""
+    de ce qui sera enregistré, noté pour la réponse et tracé — sauf ceux de
+    ``champs_ajoutables`` : la saisie s'y ajoute (``completer``)."""
+
+    #: Champs où un compte sans le droit AJOUTE au texte du bureau.
+    champs_ajoutables = ()
 
     def _lecteur(self):
         requete = self.context.get('request')
@@ -313,8 +370,21 @@ class SansMontantMixin:
         AVANT la validation : un champ obligatoire renvoyé vide ou masqué par
         l'écran (PUT comme PATCH) ne fait donc jamais échouer la requête."""
         repris, requete = [], self.context.get('request')
+        self._completes = {}
         for nom in list(self.fields):
             source = self._source(nom)
+            if (source in self.champs_ajoutables and isinstance(data.get(nom), str)
+                    and not self.fields[nom].read_only and reserve(objet, source, user)):
+                ancien = getattr(objet, source)
+                texte, perdue = completer(ancien, data[nom])
+                if not perdue:
+                    data = data.copy()
+                    data[nom] = texte
+                    if texte == ancien:
+                        repris.append(source)
+                    else:
+                        self._completes[source] = True
+                    continue
             if (source and nom in data and not self.fields[nom].read_only
                     and not ecrire(objet, source, data[nom], user, requete)):
                 if not repris:
@@ -339,6 +409,7 @@ class SansMontantMixin:
                 for nom in list(self.fields):
                     source = self._source(nom)
                     if (source in valeurs and isinstance(valeurs[source], str)
+                            and source not in self._completes
                             and not ecrire(objet, source, valeurs[source], user,
                                            self.context.get('request'))):
                         valeurs.pop(source)

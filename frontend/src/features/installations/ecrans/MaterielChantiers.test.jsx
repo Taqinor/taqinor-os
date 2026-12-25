@@ -200,18 +200,18 @@ describe('MaterielChantiers — contrat chantiers_materiel.json', () => {
 })
 
 describe('MaterielChantiers — rejeu 4 F2', () => {
-  it('pastille sans jour : « à dater » en une ligne ; « 1 jour de pose » au singulier, « 2 jours » au pluriel', async () => {
+  it('pastille sans jour : « à dater » en une ligne ; « 1 jour d’intervention » au singulier, « 2 jours » au pluriel', async () => {
     const { container } = await rendre(reponse((d) => {
       d.deja_sur_chantier[0].jour = null
       d.deja_sur_chantier[0].date_pose = null
-      d.poses_7_jours.jours = 1
+      Object.assign(d.poses_7_jours, { jours: 1, libelle: "1 jour d'intervention" })
     }))
     expect(container.querySelector('.mat-tuile--pose b').textContent).toBe('à dater')
     expect(container.textContent).not.toMatch(/jour à renseigner/)
-    expect(container.querySelector('.mat-sept__total').textContent).toMatch(/^1\s*jour de pose, /)
+    expect(container.querySelector('.mat-sept__total').textContent).toMatch(/^1\s*jour d'intervention, /)
     cleanup()
-    const deux = await rendre(reponse((d) => { d.poses_7_jours.jours = 2 }))
-    expect(deux.container.querySelector('.mat-sept__total').textContent).toMatch(/^2\s*jours de pose, /)
+    const deux = await rendre(reponse((d) => Object.assign(d.poses_7_jours, { jours: 2, libelle: "2 jours d'intervention" })))
+    expect(deux.container.querySelector('.mat-sept__total').textContent).toMatch(/^2\s*jours d'intervention, /)
   })
 })
 
@@ -229,10 +229,10 @@ describe('MaterielChantiers — NEUF-5 rejeu 3', () => {
 })
 
 describe('MaterielChantiers — NEUF-4 rejeu 3', () => {
-  it('le bandeau compte des JOURS de début de pose et le dit, avec le mot « prêt » de la maquette (verdict du lot 3)', async () => {
+  it('ACHT1926 : le bandeau reprend le mot du serveur, avec le mot « prêt » de la maquette (verdict du lot 3)', async () => {
     const { container } = await rendre()
     const bandeau = container.querySelector('.mat-sept')
-    expect(bandeau.querySelector('.mat-sept__total').textContent).toMatch(/^5\s*jours de pose, 3 prêts et 2 avec un manque$/)
+    expect(bandeau.querySelector('.mat-sept__total').textContent).toMatch(/^5\s*jours d'intervention, 3 prêts et 2 avec un manque$/)
     expect(bandeau.textContent).not.toMatch(/complet/)
     expect(bandeau.querySelector('.mat-sept__jour--pret').textContent).toMatch(/prêt$/)
   })
@@ -626,7 +626,7 @@ describe('MaterielChantiers — ACHT1403, verdict 2 du lot 3', () => {
     expect(ligneDe(/Villa Idrissi/).textContent.match(/équipe à choisir/g)).toHaveLength(1)
     expect(within(ligneDe(/Villa Bennani/)).getByText("Complet, rangé pour l'Équipe Hamza")).toBeTruthy()
     expect(within(ligneDe(/Ferme Aït Lahcen/)).getByText('équipe à choisir')).toBeTruthy()
-    expect(container.querySelector('.mat-sept__total').textContent).toBe('5jours de pose, 3 prêts et 2 avec un manque')
+    expect(container.querySelector('.mat-sept__total').textContent).toBe("5jours d'intervention, 3 prêts et 2 avec un manque")
   })
 
   const TOUT_SORTI = [{ produit_id: 1, designation: 'Panneaux', requis: 216, deja_sorti: 216 }]
