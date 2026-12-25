@@ -233,7 +233,7 @@ class ResteVenteRecuTests(TestCase):
         html = self._html(paiement)
         self.assertIn(TEXTES_AR['Reste dû sur la vente'], html)
         self.assertNotIn('Reste dû sur la vente', html)
-        self.assertRegex(html, r'34(\s|&nbsp;|&#160;|&#8239;)000,00 DH')
+        self.assertRegex(html, r'34\s000,00\sDH')
 
     def test_paiement_sans_devis_recu_inchange(self):
         from apps.ventes.utils.pdf import reste_vente_recu
