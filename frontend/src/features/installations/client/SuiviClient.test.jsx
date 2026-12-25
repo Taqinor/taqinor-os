@@ -729,7 +729,7 @@ describe('SuiviClient — ACHT1406 écart 4, le pied joint le conseiller', () =>
   it('numéro du conseiller servi : WhatsApp et Appeler vont à lui ; sinon à la société', () => {
     render(<SuiviClient suivi={{ ...SUIVI, conseiller: EXEMPLE.conseiller }} />)
     const pied = screen.getByRole('contentinfo')
-    expect(pied).toHaveTextContent('Salma,')
+    expect(pied).toHaveTextContent('Salma,votre conseillère')
     expect(within(pied).getByRole('link', { name: /WhatsApp/ })).toHaveAttribute('href', 'https://wa.me/212600000000')
     expect(within(pied).getByRole('link', { name: /Appeler/ })).toHaveAttribute('href', 'tel:+212600000000')
     cleanup()
@@ -743,7 +743,7 @@ describe('SuiviClient — ACHT1406 écart 4, le pied joint le conseiller', () =>
     expect(screen.getByRole('link', { name: /Appeler/ })).toHaveAttribute('href', 'tel:+212522000000')
     cleanup()
     render(<SuiviClient suivi={{ ...SUIVI, conseiller: { prenom: 'Salma' } }} />)
-    expect(screen.getByRole('contentinfo')).toHaveTextContent('Salma,')
+    expect(screen.getByRole('contentinfo')).toHaveTextContent('Salma,votre contact')
     expect(screen.getByRole('link', { name: /Appeler/ })).toHaveAttribute('href', 'tel:+212522000000')
   })
 

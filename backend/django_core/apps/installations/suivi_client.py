@@ -292,8 +292,20 @@ def _salutation(installation):
     return lue
 
 
+def _role_du_poste(poste):
+    """« votre conseillère » / « votre conseiller » tel que le POSTE du compte
+    le dit, ``None`` sinon ou s'il porte les deux formes : le genre d'une
+    personne ne se devine jamais de son prénom."""
+    mots = _mots(poste)
+    if 'conseillere' in mots:
+        return None if 'conseiller' in mots else 'votre conseillère'
+    # « Conseiller(ère) », « Conseiller·e », « Conseiller/ère » : forme double.
+    double = {'ere', 'e', 're'}.intersection(mots)
+    return 'votre conseiller' if 'conseiller' in mots and not double else None
+
+
 def _conseiller(installation):
-    """ACHT1502 — ``{prenom, telephone}`` du conseiller : le commercial du lead
+    """ACHT1502 — ``{prenom, role, telephone}`` du conseiller : le commercial du lead
     et lui seul (sélecteur de l'en-tête, la MÊME règle que la fiche). L'auteur
     du devis n'est PAS un conseiller : sans commercial sur le lead, ``None``,
     et la page dit le contact de la société (clé ``societe``), jamais un nom
@@ -303,18 +315,15 @@ def _conseiller(installation):
     prenom = (lu.get('prenom') or '').strip()
     # Tout en minuscules (« hkarim ») ou tiré de l'identifiant (« Hkarim ») :
     # pas un prénom — l'écran dit alors « votre conseiller ».
-    if est_un_prenom(prenom) and not prenom.islower() \
-            and not _tire_de_l_identifiant(prenom, installation):
-        return {'prenom': prenom, 'telephone': (lu.get('telephone') or '').strip() or None}
-    return None
-
-
-def _tire_de_l_identifiant(prenom, installation):
-    """Le prénom du conseiller (commercial du lead) n'est que son identifiant
-    (``tire_de_l_identifiant``, la règle de toutes les sorties client)."""
+    if not est_un_prenom(prenom) or prenom.islower():
+        return None
     from apps.crm.selectors import suivi_du_lead
-    return tire_de_l_identifiant(prenom, suivi_du_lead(
-        getattr(installation, 'company', None), getattr(installation, 'lead_id', None))['commercial'])
+    commercial = suivi_du_lead(
+        getattr(installation, 'company', None), getattr(installation, 'lead_id', None))['commercial']
+    if tire_de_l_identifiant(prenom, commercial):
+        return None
+    return {'prenom': prenom, 'role': _role_du_poste(getattr(commercial, 'poste', '')),
+            'telephone': (lu.get('telephone') or '').strip() or None}
 
 
 def _chemin_compte_rendu(jeton):

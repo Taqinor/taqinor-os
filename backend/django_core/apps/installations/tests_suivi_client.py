@@ -252,11 +252,11 @@ class SuiviClientTests(TestCase):
                                                 'telephone': '0661000000'}):
             corps = self._public().json()['suivi_client']
             self.assertEqual(corps['salutation_client'], salut)
-            self.assertEqual(corps['conseiller'], {'prenom': 'Nadia', 'telephone': '0661000000'})
+            self.assertEqual(corps['conseiller'], {'prenom': 'Nadia', 'role': None, 'telephone': '0661000000'})
         with mock.patch.object(entete_chantier, 'conseiller_du_chantier', create=True,
                                return_value={'prenom': 'Nadia', 'nom': 'x', 'telephone': None}):
             self.assertEqual(self._personnel().json()['conseiller'],
-                             {'prenom': 'Nadia', 'telephone': None})
+                             {'prenom': 'Nadia', 'role': None, 'telephone': None})
         with mock.patch.object(entete_chantier, 'conseiller_du_chantier', create=True,
                                return_value=None):  # pas de commercial : personne
             self.assertIsNone(self._personnel().json()['conseiller'])
@@ -933,10 +933,10 @@ class SuiviClientTests(TestCase):
         suivi = self._public().json()['suivi_client']
         self.assertEqual(suivi['salutation_client']['civilite'], 'M.')
         self.assertEqual(suivi['salutation_client']['appel'], 'M. Bennani')
-        self.assertEqual(suivi['conseiller'], {'prenom': 'Salma', 'telephone': None})
-        User.objects.filter(pk=self.commercial.pk).update(phone_number='0600000000')
+        self.assertEqual(suivi['conseiller'], {'prenom': 'Salma', 'role': None, 'telephone': None})
+        User.objects.filter(pk=self.commercial.pk).update(phone_number='0600000000', poste='Conseillère commerciale')
         self.assertEqual(self._public().json()['suivi_client']['conseiller'],
-                         {'prenom': 'Salma', 'telephone': '0600000000'})
+                         {'prenom': 'Salma', 'role': 'votre conseillère', 'telephone': '0600000000'})
 
     def test_technicien_nomme_au_client_jamais_un_compte(self):
         """Racine publique ``technicien_nom`` : le prénom SEUL, sinon ``null`` ;
@@ -1908,6 +1908,9 @@ class ContratLot3FormeTests(SimpleTestCase):
                     mock.patch.object(crm, 'suivi_du_lead', return_value={'commercial': compte}):
                 lu = suivi_client._conseiller(SimpleNamespace(company=1, lead_id=2))
             self.assertEqual(lu and lu['prenom'], attendu, identifiant)
+        for poste, role in (('Conseillère commerciale', 'votre conseillère'), ('CONSEILLER VENTE', 'votre conseiller'),
+                            ('Conseiller(ère)', None), ('Commerciale', None), ('', None)):
+            self.assertEqual(suivi_client._role_du_poste(poste), role, poste)
         # PC5-03 — la MÊME règle pour le chef d'équipe et le compte rendu :
         # « Rev » d'un compte sans nom de famille (identifiant rev.chef) ne
         # donne pas « L'équipe de Rev ».

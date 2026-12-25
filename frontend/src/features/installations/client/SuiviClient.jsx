@@ -464,7 +464,7 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
   // par entete_chantier.conseiller_du_chantier) ; sinon le numéro de la société.
   const e164 = (prenom ? normalizePhoneE164(s.conseiller?.telephone) : null) || normalizePhoneE164(s.societe?.telephone)
   const nomContact = prenom ? `${prenom},` : s.societe?.nom || null
-  const roleContact = prenom ? 'suit votre dossier' : 'votre installateur'
+  const roleContact = prenom ? s.conseiller.role || 'votre contact' : 'votre installateur'
 
   return (
     <div className="chantiers-v2 ch-suivi">
