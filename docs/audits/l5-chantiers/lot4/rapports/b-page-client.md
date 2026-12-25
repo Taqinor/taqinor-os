@@ -56,3 +56,17 @@ Non établis ici : `check_forme_code` et `check_test_placement` (clone superfici
 **À faire au pli :** `docs/openapi-schema.yml` ne décrit pas les deux routes neuves, ni celle du fichier photo de l'aperçu (`reponses-2412`). `backend-openapi` sera rouge sans `python scripts/check_openapi_schema.py --write`. Fichier laissé intact : il était interdit aux lanes du lot 3 et plusieurs lanes y touchent.
 
 Signalé, non traité : un lien de compte rendu peut encore être créé pour une visite non faite et mène à « Ce lien n'est plus valide » (relevé au verdict 10, non revérifié) ; `docs/CODEMAP.md` ne liste pas les deux routes ; le repli squelette de l'ERP dans `router/index.jsx`.
+
+## 5. Passation (arrêt de la session cloud, reprise en local)
+
+Travail de la lane terminé ; aucun point commencé et laissé en plan, aucun sous-agent en cours. Dernier commit de contenu : e893cae87d (contrat : les deux différences entre aperçu et page publique, et ce rapport).
+
+**Reste à faire**
+1. `python scripts/check_openapi_schema.py --write`, puis committer. Contrôle exécuté ici en lecture : exactement 4 opérations absentes, 0 disparue, 0 avertissement neuf : `…/intervention/{token}/devis-signe/`, `…/intervention/{token}/recu-acompte/`, et `…/chantiers/{id}/photos-client/{photo_id}/fichier/` sous `/api/django` et sous `/api/v1`.
+2. Intégrer la branche au lot, puis faire rejouer la page du client sur la pile (390 et 360).
+
+**N'a pas tourné** : tous les tests Django, dont `tests_suivi_client.py`, `tests_montants_reserves.py` (conflit résolu à la main) et `tests_zfsm2_lien_rapport.py` ; le rendu réel des deux PDF ; `check_forme_code`, `check_test_placement` ; `stage-names` au complet.
+
+**Questions fermées pour Reda, sans réponse à ce jour**
+1. Quand une avance du client a servi en entier à cette vente, son reçu doit-il apparaître sur la page du chantier ? (oui / non, point 3)
+2. PC4-08, D-CHL5-48 : faut-il la ligne « Garanties et notices : remises le jour de la réception » ? (oui / non)
