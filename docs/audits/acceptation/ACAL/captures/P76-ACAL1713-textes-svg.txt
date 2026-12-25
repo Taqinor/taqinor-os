@@ -42,9 +42,9 @@ Barrette de terre
 Calibres et sections à calculer : aucune norme électrique choisie.
 Schéma de principe
 Client
-cloud8-J original my2hv2hv1
+cloud8-J original my2y8ff31
 Référence
-cloud8-J original my2hv3kp2 — Provisoire — conception
+cloud8-J original my2y8ggf2 — Provisoire — conception
 en recalcul
 Puissance crête
 12,07 kWc

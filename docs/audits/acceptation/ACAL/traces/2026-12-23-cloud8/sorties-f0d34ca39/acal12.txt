@@ -1,0 +1,127 @@
+$ ACCEPTATION_SHA=f0d34ca3992ece5756242573b6a647d6fae9eeef E2E_BASE_URL=http://localhost:4173 npx playwright test --project=acceptation e2e/acceptation/acal12.spec.js --trace on --reporter=list --output=/tmp/claude-0/s/596478613946/scratchpad/rejeu83/res-acal12
+début 2026-12-25T11:04:57Z
+
+Running 12 tests using 1 worker
+
+  ✓   1 [setup] › e2e/auth.setup.js:9:1 › authenticate (3.3s)
+[cloud8-B] DEV-202612-0003 : {"toiture":{"kwc":0,"pans":[{"kwc":0,"label":"Toit plat","roof_type":"flat","azimut_deg":null,"surface_m2":79.5,"nb_panneaux":0,"orientation":"","inclinaison_deg":null,"source_orientation":"toit"}],"nb_pans":1,"azimut_deg":null,"surface_m2":79.5,"nb_panneaux":0,"inclinaison_deg":null,"orientation_principale":""},"horaire":{"inclinaison_deg":20,"azimut_deg":null,"inclinaison_source":"supposee_pose_reelle"}}
+[cloud8-B] PDF lu (5059 caractères) : Cloud8-B ACAL2159 MY2VW048225 Casablanca Résidentielle I N G É N I E U R S S O L A I R E S · P E R F O R M A N C E G A R A N T I E 3 0 A N S · S U I V I E N T E M P S R É E L C E Q U E L E S O L A I R E C H A N G E P O U R V O U S −49 % sur votre facture d'électricité ≈ 3 000 MAD/mois aujourd'hui 1 520 MAD/mois soit 36 001 MAD/an → ≈ 18 244 MAD/an Montant recalculé au tarif par tranches à partir de votre consommation ; il peut différer légèrement de votre facture. É N E R G I E S O L A I R E de votre consommation annuelle assurée par le solaire (estimation) VOTRE FACTURE MOIS PAR MOIS — AVANT / APRÈS aujourd'hui avec TAQINOR Démo 17,04 kWc Puissance · 24 panneaux × 710 W 30 534 kWh/an Production estimée 17 757 MAD/an Économie calculée Et pour la planète : ≈ 25 tonnes de CO 2 évitées chaque année. R É F . D E V I S DEV-202612-0003 25/12/2026 Validité : jusqu’au 24/01/2027 · prix révisable au-delà P R O P O S I T I O N C O M M E R C I A L E — I N S T A L L A T I O N S O L A I R E Bonjour Cloud8-B, Votre facture d'électricité réduite d'environ 49 % — performance garantie 30 ans. V O T R E I N S T A L L A T I O N Sans batterie 62 600,00 MAD soit 3 674 MAD/kWc · TTC Rentabilisé en 3,5 ans Économie calculée ≈ 17 757 MAD/an 24 panneaux 710 W Onduleur réseau cloud8-B A 15.0kW Triphasé MY2VW048225 Structures + installation complète Détail & équipement en page 2 TAQINOR Démo · demo@taqinor.local · +212 5 22 00 00 00 Page 1 / 3 · Réf. DEV-202612-0003 V O T R E I N S T A L L A T I O N Le détail de votre projet 17,04 kWc installés 24 panneaux · 710 W 30 534 kWh / an produits V O T R E É Q U I P E M E N T DÉSIGNATION QTÉ P.U. HT TVA TOTAL HT Onduleur réseau cloud8-B A 15.0kW Triphasé MY2VW048225 1 1 500,00 20% 1 500,00 Panneau Canadian Solar 710W Canadian Solar 24 1 272,73 10% 30 545,52 Structures acier 24 375,00 20% 9 000,00 Socles 48 67,00 20% 3 216,00 Câble solaire Nexans 6 mm² (au mètre) Nexans 120 12,00 20% 1 440,00 Câble de terre Nexans 6 mm² (au mètre) Nexans 70 12,00 20% 840,00 Accessoires 1 1 667,00 20% 1 667,00 Tableau De Protection AC/DC 1 1 667,00 20% 1 667,00 Installation 1 4 000,00 20% 4 000,00 Transport 1 900,00 20% 900,00 Total — Sans batterie Sous-total HT 54 775,52 Arrondi commercial − 63,39 Total HT 54 712,13 TVA 10% 3 054,55 TVA 20% 4 833,32 TOTAL TTC 62 600,00 MAD TVA : 10% panneaux photovoltaïques · 20% autres équipements et prestations Rentabilité sur 25 ans gain cumulé — le point marque le retour sur investissement · remplacement onduleur provisionné en année 12 (1 800 MAD) R E TO U R S U R I N V E S T I S S E M E N T 3,5 ans l'installation se rembourse G A I N N E T S U R 2 5 A N S ≈ 354 000 MAD sans batterie — soit ≈ 5,7× votre investissement P E R F O R M A N C E G A R A N T I E 30 ans panneaux — 87,4 % garanti Projection à tarif électricité constant — toute hausse future du prix de l'électricité accélère votre rentabilité, votre coût solaire restant fixe. Le palier en année 12 : provision de remplacement de l'onduleur, déjà déduite. TAQINOR Démo · demo@taqinor.local · +212 5 22 00 00 00 Page 2 / 3 · Réf. DEV-202612-0003 C O N F I A N C E & E N G A G E M E N T Pourquoi TAQINOR Démo N O S G A R A N T I E S 2 ans — Installation · 12 ans — Panneaux · 30 ans — Performance (87,4 % garanti) Les garanties fabricant sont attachées au matériel : elles suivent votre installation, restent transférables avec le bien et demeurent valables quel que soit l'installateur. Conditions Prochaines étapes CONDITIONS GÉNÉRALES DU DEVIS Validité de l’offre : jusqu’au 24/01/2027 · Acompte à la commande : 30% · 60% à la réception du matériel · 10% après la mise en marche · TVA : 10% panneaux photovoltaïques · 20% autres équipements et prestations · Tarifs de référence : barème national de référence 1 Visite technique Gratuite, sans engagement sous 48-72 h (indicatif) 2 Signature du devis + acompte 30% 3 Installation 7-14 jours ouvrés (indicatif) 4 Mise en service tests + formation COMMENT NOUS CALCULONS VOS ÉCONOMIES Économies intégrées heure par heure : la production solaire de votre site (données PVGIS) confrontée à votre courbe de consommation, mois par mois, chaque mois valorisé au barème réel du distributeur. Le point de départ est VOTRE facture — c'est la méthode la plus fine de ce document. Facture actuelle ≈ 36 001 MAD/an → avec solaire ≈ 18 244 MAD/an → économie ≈ 17 757 MAD/an Montant recalculé au tarif par tranches à partir de votre consommation ; il peut différer légèrement de votre facture. Prêt à passer au solaire ? Validez votre devis en quelques clics, sans vous déplacer. Offre valable jusqu'au 24/01/2027. TAQINOR Démo · demo@taqinor.local · +212 5 22 00 00 00 · Estimations non contractuelles — hypothèses de calcul détaillées sur votre proposition en ligne. Bon pour accord Sans batterie BON POUR ACCORD — LE CLIENT Cloud8-B ACAL2159 MY2VW048225 Nom, date, mention « Bon pour accord » & signature POUR TAQINOR DÉMO Cachet et signature Le devis fait foi dès réception de l'acompte TAQINOR Démo · demo@taqinor.local · +212 5 22 00 00 00 Page 3 / 3 · Réf. DEV-202612-0003
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-25-f0d34ca39.md
+  ✘   2 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2159-CHAMP-AU-SOL — ACAL2159 (1.0m)
+  ✓   3 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2160-DEVIS — ACAL2160 (26.8s)
+[cloud8-B] panneau Optimiser : Balayage d’un pan à orientation libre (champ au sol, ombrière, toit plat à châssis). Rien n’est enregistré avant « Enregistrer le calepinage ». L’optimisation demande une année type ou une série horaire : si la météo de la société est réglée sur plusieurs années, passez la fenêtre météo à un an (Réglages simulation) avant de lancer. Champ n° Champ au sol (champ n° 1) Optimiser pour le mois de Toute l’année janvier février mars avril mai juin juillet août septembre octobre novembre décembre Inclinaison (°) min max pas Azimut (°, 180 = Sud) min max pas Lancer Inclinaison (°) Azimut (°, 180 = Sud) P50 (kWh) kWh/kWc 20 180 30 460 1 787,6 Pose actuelle 15 150 29 763 1 746,6 15 180 29 823 1 750,1 15 210 29 577 1 735,8 35 150 30 199 1 772,2 35 180 30 555 1 793,1 35 210 29 849 1 751,7 Optimum : Inclinaison (°) 35 · Azimut (°, 180 = Sud) 180 — 1 793,1 kWh/kWc Appliquer l’optimum
+  ✓   4 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2160-OPTIMISER — ACAL2160 (10.4s)
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-25-f0d34ca39.md
+  ✘   5 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2160-OPTIMISER-EXPERT — ACAL2160 (23.0s)
+  ✓   6 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2175-BUREAU — ACAL2175 (13.5s)
+  ✓   7 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2175-TEL — ACAL2175 (11.7s)
+  ✓   8 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2177-BUREAU — ACAL2177 (15.6s)
+  ✓   9 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2177-TEL — ACAL2177 (13.9s)
+  ✓  10 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2178-GARDER-DEVIS — ACAL2178 (1.4m)
+  ✓  11 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2178-GARDER-CALEPINAGE — ACAL2178 (1.7m)
+[cloud8-B] barre à l'ouverture : Calepinages cloud8-B ACAL2178O MY2W3WJV66 — Casablanca 24 panneaux · 17,04 kWc · 1 onduleur 15,1 kW Montrer au client Enregistré à 11:12 Mode expert Guidé Expert Resynchroniser le devis
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-25-f0d34ca39.md
+  ✓  12 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2178-OUVERTURE — ACAL2178 (1.8m)
+
+
+  1) [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2159-CHAMP-AU-SOL — ACAL2159 ──────────
+
+    Error: étude horaire : l’inclinaison saisie du champ au sol, jamais une supposée
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 3
+    + Received  + 4
+
+    - ObjectContaining {
+    -   "inclinaison_deg": 25,
+    -   "inclinaison_source": StringNotMatching /suppos/,
+    + Object {
+    +   "azimut_deg": null,
+    +   "inclinaison_deg": 20,
+    +   "inclinaison_source": "supposee_pose_reelle",
+      }
+
+       at acceptation/acal12.spec.js:266
+
+      264 |     expect(s.suppositions, 'toiture : aucune supposition').toBeNull()
+      265 |     // L'étude horaire rangée au devis : l'inclinaison SAISIE du champ (25°), jamais une supposée.
+    > 266 |     expect(s.horaire, 'étude horaire : l’inclinaison saisie du champ au sol, jamais une supposée').toEqual(
+          |                                                                                                    ^
+      267 |       expect.objectContaining({ inclinaison_deg: 25, inclinaison_source: expect.not.stringMatching(/suppos/) }))
+      268 |   } finally { await retirerMeteo(); await quitter(page); await nettoyer(c) }
+      269 | })
+        at /home/user/taqinor-os/frontend/e2e/acceptation/acal12.spec.js:266:100
+        at /home/user/taqinor-os/frontend/e2e/acceptation/_oracles.js:121:9
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83/res-acal12/acceptation-acal12-L73-2159-CHAMP-AU-SOL-—-ACAL2159-acceptation/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83/res-acal12/acceptation-acal12-L73-2159-CHAMP-AU-SOL-—-ACAL2159-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83/res-acal12/acceptation-acal12-L73-2159-CHAMP-AU-SOL-—-ACAL2159-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83/res-acal12/acceptation-acal12-L73-2159-CHAMP-AU-SOL-—-ACAL2159-acceptation/error-context.md
+
+    attachment #5: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83/res-acal12/acceptation-acal12-L73-2159-CHAMP-AU-SOL-—-ACAL2159-acceptation/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83/res-acal12/acceptation-acal12-L73-2159-CHAMP-AU-SOL-—-ACAL2159-acceptation/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2160-OPTIMISER-EXPERT — ACAL2160 ──────
+
+    Error: le refus nomme le mode
+
+    expect(locator).toContainText(expected) failed
+
+    Locator: getByTestId('acal469-message')
+    Expected substring: "Expert"
+    Received string:    "L’optimum n’est pas appliqué : pour « Champ au sol », il manque « Module — puissance (Wc) ». Renseignez ces champs : ouvrez l’étape Toit, onglet « Terrain »."
+    Timeout: 15000ms
+
+    Call log:
+      - le refus nomme le mode getByTestId('acal469-message') with timeout 15000ms
+      - waiting for getByTestId('acal469-message')
+        34 × locator resolved to <p role="status" class="text-sm" data-testid="acal469-message">L’optimum n’est pas appliqué : pour « Champ au so…</p>
+           - unexpected value "L’optimum n’est pas appliqué : pour « Champ au sol », il manque « Module — puissance (Wc) ». Renseignez ces champs : ouvrez l’étape Toit, onglet « Terrain »."
+
+
+       at acceptation/acal12.spec.js:359
+
+      357 |     await expect(message, 'le refus nomme l’étape et l’onglet').toContainText('étape Toit, onglet « Terrain »')
+      358 |     await capturer(page, 'ACAL2160-refus-optimiser-expert', message)
+    > 359 |     await expect(message, 'le refus nomme le mode').toContainText('Expert')
+          |                                                     ^
+      360 |   } finally { await retirerMeteo(); await quitter(page); await nettoyer(c) }
+      361 | })
+      362 |
+        at /home/user/taqinor-os/frontend/e2e/acceptation/acal12.spec.js:359:53
+        at /home/user/taqinor-os/frontend/e2e/acceptation/_oracles.js:121:9
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83/res-acal12/acceptation-acal12-L73-2160-OPTIMISER-EXPERT-—-ACAL2160-acceptation/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83/res-acal12/acceptation-acal12-L73-2160-OPTIMISER-EXPERT-—-ACAL2160-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83/res-acal12/acceptation-acal12-L73-2160-OPTIMISER-EXPERT-—-ACAL2160-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83/res-acal12/acceptation-acal12-L73-2160-OPTIMISER-EXPERT-—-ACAL2160-acceptation/error-context.md
+
+    attachment #5: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83/res-acal12/acceptation-acal12-L73-2160-OPTIMISER-EXPERT-—-ACAL2160-acceptation/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83/res-acal12/acceptation-acal12-L73-2160-OPTIMISER-EXPERT-—-ACAL2160-acceptation/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2 failed
+    [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2159-CHAMP-AU-SOL — ACAL2159 ───────────
+    [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2160-OPTIMISER-EXPERT — ACAL2160 ───────
+  10 passed (8.1m)
+exit 1

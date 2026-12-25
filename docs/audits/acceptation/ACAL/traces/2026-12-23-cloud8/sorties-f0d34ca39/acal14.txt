@@ -1,0 +1,169 @@
+$ ACCEPTATION_SHA=f0d34ca3992ece5756242573b6a647d6fae9eeef E2E_BASE_URL=http://localhost:4173 npx playwright test --project=acceptation e2e/acceptation/acal14.spec.js --trace on --reporter=list --output=/tmp/claude-0/s/596478613946/scratchpad/rejeu83/res-acal14
+début 2026-12-25T11:16:37Z
+
+Running 12 tests using 1 worker
+
+  ✓   1 [setup] › e2e/auth.setup.js:9:1 › authenticate (3.9s)
+[2166-PHOTO] vignette hors ligne : {"src":"blob:http://localhost:4173/61a566ff-6689-4257-8338-f6ae5b88fc13","l":1200,"h":900,"affichee":114}
+  ✓   2 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2166-PHOTO — ACAL2166 (4.2s)
+[2166-MONTANTS] bureau : 126 | panneaux | 89,46 | kWc de puissance | Les montants figurent dans le devis.
+[2166-MONTANTS] telephone : 126 | panneaux | 89,46 | kWc de puissance
+  ✓   3 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2166-MONTANTS — ACAL2166 (16.2s)
+[2166-SOLEIL] {"barre":{"haut":796,"bas":872,"h":76,"g":28,"d":1412,"milieu":834},"piste":{"haut":809,"bas":859,"h":50,"g":291,"d":1239.203125,"milieu":834},"curseur":{"haut":808,"bas":852,"h":44,"g":291,"d":1239.203125,"milieu":830},"reperes":{"haut":843,"bas":861,"h":18,"g":291,"d":1239.203125,"milieu":852},"libelles":["5 h","9 h","12 h","16 h","19 h"],"courant":"12 h"}
+  ✓   4 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2166-SOLEIL — ACAL2166 (4.6s)
+[2166-TITRE] {"h":38.375,"interligne":19.2,"lignes":2,"haut":17.8125,"bas":56.1875,"barreHaut":16,"barreBas":76,"debordePage":0}
+  ✓   5 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2166-TITRE — ACAL2166 (5.0s)
+[2166-TRACE] avant {"consigne":{"x":97.5,"y":583.84375,"width":195,"height":76},"texte":"1 · Localisez le toit : tapez l’adresse, puis touchez le premier coin","barre":{"x":195,"y":531.84375,"width":0,"height":0},"carteHaut":523.84375,"scene":989}
+[2166-TRACE] après, tout de suite {"consigne":{"x":97.5,"y":566.65625,"width":195,"height":96},"texte":"2 · Touchez la carte pour poser chaque coin, puis touchez le premier coin pour fermer","barre":{"x":104.5625,"y":514.65625,"width":180.875,"height":44},"carteHaut":506.65625,"scene":1089}
+[2166-TRACE] après {"consigne":{"x":97.5,"y":566.65625,"width":195,"height":96},"texte":"2 · Touchez la carte pour poser chaque coin, puis touchez le premier coin pour fermer","barre":{"x":104.5625,"y":514.65625,"width":180.875,"height":44},"carteHaut":506.65625,"scene":1089}
+[2166-TRACE] annulé {"consigne":{"x":97.5,"y":566.65625,"width":195,"height":76},"texte":"1 · Localisez le toit : tapez l’adresse, puis touchez le premier coin","barre":{"x":195,"y":514.65625,"width":0,"height":0},"carteHaut":506.65625,"scene":989}
+[2166-TRACE] reposé {"consigne":{"x":97.5,"y":566.65625,"width":195,"height":96},"texte":"2 · Touchez la carte pour poser chaque coin, puis touchez le premier coin pour fermer","barre":{"x":104.5625,"y":514.65625,"width":180.875,"height":44},"carteHaut":506.65625,"scene":1089}
+[2166-TRACE] coins [{"x":40,"y":674},{"x":90,"y":674},{"x":70,"y":618}]
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-25-f0d34ca39.md
+  ✘   6 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2166-TRACE — ACAL2166 (20.1s)
+[2166-TRACE-BUREAU] {"avant":{"x":352.125,"y":396.65625,"width":427.75,"height":36},"apres":{"x":382.0234375,"y":396.65625,"width":367.953125,"height":36},"barre":{"x":475.5625,"y":724,"width":180.875,"height":44}}
+  ✓   7 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2166-TRACE-BUREAU — ACAL2166 (8.2s)
+[2167-AUTO] B0 {"actif":"z1","neededAuto":true,"neededPanels":0,"poses":null,"champ":"—","note":"Aucune cible de puissance sur ce calepinage — on pose ce qui tient (126). Saisissez un nombre pour le plafonner.","ligne":"— panneaux · non calculé"}
+[2167-AUTO] A0 {"actif":"z1","neededAuto":true,"neededPanels":126,"poses":126,"champ":"—","note":"Aucune cible de puissance sur ce calepinage — on pose ce qui tient (126). Saisissez un nombre pour le plafonner.","ligne":"126 panneaux · 89,46 kWc"}
+[2167-AUTO] B1 {"actif":"z2","neededAuto":true,"neededPanels":0,"poses":null,"champ":"—","note":"Aucune cible de puissance sur ce calepinage — on pose ce qui tient (126). Saisissez un nombre pour le plafonner.","ligne":"Aucune pose enregistrée · proposition de 126 panneaux, non comptée"}
+[2167-AUTO] B2 {"actif":"z1","neededAuto":true,"neededPanels":0,"poses":null,"champ":"—","note":"126 posés / 126 à poser.","ligne":"— panneaux · non calculé"}
+[2167-AUTO] A2 {"actif":"z1","neededAuto":true,"neededPanels":126,"poses":126,"champ":"—","note":"126 posés / 126 à poser.","ligne":"126 panneaux · 89,46 kWc"}
+[2167-AUTO] B3 {"actif":"z2","neededAuto":true,"neededPanels":0,"poses":null,"champ":"—","note":"Aucune cible de puissance sur ce calepinage — on pose ce qui tient (126). Saisissez un nombre pour le plafonner.","ligne":"Aucune pose enregistrée · proposition de 126 panneaux, non comptée"}
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-25-f0d34ca39.md
+  ✘   8 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2167-AUTO — ACAL2167 (22.8s)
+[2167-NEUF] B0 {"actif":"z1","neededAuto":true,"neededPanels":0,"poses":null,"champ":"—","note":"Aucune cible de puissance sur ce calepinage — on pose ce qui tient (126). Saisissez un nombre pour le plafonner.","ligne":"— panneaux · non calculé"}
+[2167-NEUF] B1 {"actif":"z2","neededAuto":true,"poses":126,"champ":"—","note":"Aucune cible de puissance sur ce calepinage — on pose ce qui tient (126). Saisissez un nombre pour le plafonner.","ligne":"126 panneaux · 89,46 kWc"}
+[2167-NEUF] B2 {"actif":"z1","neededAuto":true,"poses":126,"champ":"—","note":"126 posés / 126 à poser.","ligne":"126 panneaux · 89,46 kWc"}
+[2167-NEUF] enregistré : [{"id":"z1","neededAuto":true,"neededPanels":126,"poses":126},{"id":"z2","neededAuto":true,"neededPanels":126,"poses":126}]
+  ✓   9 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2167-NEUF — ACAL2167 (14.6s)
+[2167-MAIN] B1 {"actif":"z2","neededAuto":false,"neededPanels":6,"poses":6,"champ":"6","note":"6 posés / 6 à poser — il reste de la place sur le toit, laissée libre.","ligne":"6 panneaux · 4,26 kWc"}
+[2167-MAIN] A {"actif":"z1","neededAuto":true,"poses":126,"champ":"—","note":"Aucune cible de puissance sur ce calepinage — on pose ce qui tient (126). Saisissez un nombre pour le plafonner.","ligne":"126 panneaux · 89,46 kWc"}
+[2167-MAIN] B2 {"actif":"z1","neededAuto":false,"neededPanels":6,"poses":6,"champ":"—","note":"Aucune cible de puissance sur ce calepinage — on pose ce qui tient (126). Saisissez un nombre pour le plafonner.","ligne":"6 panneaux · 4,26 kWc"}
+[2167-MAIN] B3 {"actif":"z2","neededAuto":false,"neededPanels":6,"poses":6,"champ":"6","note":"6 posés / 6 à poser — il reste de la place sur le toit, laissée libre.","ligne":"6 panneaux · 4,26 kWc"}
+  ✓  10 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2167-MAIN — ACAL2167 (29.6s)
+[2176-TEL] lien {"x":210.515625,"y":6.5,"width":44,"height":44} ; barre : Calepinages | cloud8-D TEL MY2WDTSY498 — Casablanca | Lead · facture 3 000 MAD / mois | Relevé | Montrer au client | Enregistrer le calepinage | Mode expert | Guidé | Expert |  | Aucun panneau posé : posez des panneaux à l’étape « Panneaux », puis générez le devis. |  | Générer le devis
+[2176-TEL] chargements [["navigation",65,"http://localhost:4173/calepinage/986/client"],["navigation",502,"http://localhost:4173/calepinage/986/client"],["document",896,"http://localhost:4173/calepinage/986/client"]]
+  ✓  11 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2176-TEL — ACAL2176 (10.3s)
+[2176-BUREAU] barre : Calepinages | cloud8-D BUREAU MY2WE1XV99 — Casablanca | Lead · facture 3 000 MAD / mois | Montrer au client | Enregistrer le calepinage | Mode expert | Guidé | Expert |  | Aucun panneau posé : posez des panneaux à l’étape « Panneaux », puis générez le devis. |  | Générer le devis
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-25-f0d34ca39.md
+  ✓  12 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2176-BUREAU — ACAL2176 (10.2s)
+
+
+  1) [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2166-TRACE — ACAL2166 ─────────────────
+
+    Error: la consigne n’a pas bougé à l’écran (haut)
+
+    expect(received).toBeLessThanOrEqual(expected)
+
+    Expected: <= 1
+    Received:    17.1875
+
+       at acceptation/acal14.spec.js:482
+
+      480 |     // Deux mesures : à l'ÉCRAN (ce que voit le commercial) et par rapport à la carte (la place réservée à la barre du tracé).
+      481 |     // `soft` : l'étape reste ROUGE, mais le reste du geste est joué et mesuré.
+    > 482 |     expect.soft(Math.abs(apres.consigne.y - avant.consigne.y), 'la consigne n’a pas bougé à l’écran (haut)').toBeLessThanOrEqual(1)
+          |                                                                                                              ^
+      483 |     expect.soft(Math.abs((apres.consigne.y - apres.carteHaut) - (avant.consigne.y - avant.carteHaut)), 'la consigne n’a pas bougé dans la carte').toBeLessThanOrEqual(1)
+      484 |     const chevauche = Math.min(apres.barre.y + apres.barre.height, apres.consigne.y + apres.consigne.height) - Math.max(apres.barre.y, apres.consigne.y)
+      485 |     expect(chevauche, 'barre et consigne ne se recouvrent pas').toBeLessThanOrEqual(0)
+        at /home/user/taqinor-os/frontend/e2e/acceptation/acal14.spec.js:482:110
+        at /home/user/taqinor-os/frontend/e2e/acceptation/_oracles.js:121:9
+
+    Error: mesures de la consigne du tracé
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "Error: la consigne n’a pas bougé à l’écran (haut)",
+    + ]
+
+       at acceptation/acal14.spec.js:509
+
+      507 |     await expect(terminer, '« Terminer le tracé » visible').toBeVisible()
+      508 |     // Les mesures « soft » ci-dessus ne lèvent pas : sans cette ligne, l'enregistrement écrirait PASS sur un test rouge.
+    > 509 |     expect(test.info().errors.map((e) => String(e.message).split('\n')[0]), 'mesures de la consigne du tracé').toEqual([])
+          |                                                                                                                ^
+      510 |   } finally {
+      511 |     await nettoyer(cal)
+      512 |   }
+        at /home/user/taqinor-os/frontend/e2e/acceptation/acal14.spec.js:509:112
+        at /home/user/taqinor-os/frontend/e2e/acceptation/_oracles.js:121:9
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83/res-acal14/acceptation-acal14-L73-2166-TRACE-—-ACAL2166-acceptation/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83/res-acal14/acceptation-acal14-L73-2166-TRACE-—-ACAL2166-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83/res-acal14/acceptation-acal14-L73-2166-TRACE-—-ACAL2166-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83/res-acal14/acceptation-acal14-L73-2166-TRACE-—-ACAL2166-acceptation/error-context.md
+
+    attachment #5: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83/res-acal14/acceptation-acal14-L73-2166-TRACE-—-ACAL2166-acceptation/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83/res-acal14/acceptation-acal14-L73-2166-TRACE-—-ACAL2166-acceptation/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2167-AUTO — ACAL2167 ──────────────────
+
+    Error: pan A inchangé par l’aller-retour
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 1
+
+    @@ -2,8 +2,8 @@
+        "actif": "z1",
+        "champ": "—",
+        "ligne": "126 panneaux · 89,46 kWc",
+        "neededAuto": true,
+        "neededPanels": 126,
+    -   "note": "Aucune cible de puissance sur ce calepinage — on pose ce qui tient (126). Saisissez un nombre pour le plafonner.",
+    +   "note": "126 posés / 126 à poser.",
+        "poses": 126,
+      }
+
+       at acceptation/acal14.spec.js:599
+
+      597 |     expect(journal.B2.poses, 'pan seulement regardé : aucune pose écrite').toBe(journal.B0.poses)
+      598 |     expect(journal.B2.ligne, 'la ligne du pan B est celle d’avant').toBe(journal.B0.ligne)
+    > 599 |     expect(journal.A2, 'pan A inchangé par l’aller-retour').toEqual(journal.A0)
+          |                                                             ^
+      600 |
+      601 |     // Regarder n'est pas modifier : rien à enregistrer, et le document stocké est inchangé.
+      602 |     await expect(page.getByTestId('cal-barre-projet').getByText(ENREGISTRE), 'regarder un pan ne modifie pas le document').toBeVisible(T)
+        at /home/user/taqinor-os/frontend/e2e/acceptation/acal14.spec.js:599:61
+        at /home/user/taqinor-os/frontend/e2e/acceptation/_oracles.js:121:9
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83/res-acal14/acceptation-acal14-L73-2167-AUTO-—-ACAL2167-acceptation/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83/res-acal14/acceptation-acal14-L73-2167-AUTO-—-ACAL2167-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83/res-acal14/acceptation-acal14-L73-2167-AUTO-—-ACAL2167-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83/res-acal14/acceptation-acal14-L73-2167-AUTO-—-ACAL2167-acceptation/error-context.md
+
+    attachment #5: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83/res-acal14/acceptation-acal14-L73-2167-AUTO-—-ACAL2167-acceptation/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83/res-acal14/acceptation-acal14-L73-2167-AUTO-—-ACAL2167-acceptation/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2 failed
+    [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2166-TRACE — ACAL2166 ──────────────────
+    [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2167-AUTO — ACAL2167 ───────────────────
+  10 passed (2.6m)
+exit 1

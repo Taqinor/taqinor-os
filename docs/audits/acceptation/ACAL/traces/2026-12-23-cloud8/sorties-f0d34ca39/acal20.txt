@@ -1,0 +1,149 @@
+$ ACCEPTATION_SHA=f0d34ca3992ece5756242573b6a647d6fae9eeef E2E_BASE_URL=http://localhost:4173 npx playwright test --project=acceptation e2e/acceptation/acal20.spec.js --trace on --reporter=list --output=/tmp/claude-0/s/596478613946/scratchpad/rejeu83/res-acal20
+début 2026-12-25T12:10:37Z
+
+Running 6 tests using 1 worker
+
+  ✓  1 [setup] › e2e/auth.setup.js:9:1 › authenticate (2.9s)
+[1253] original 1094 · conception {"produits":{"module":31,"onduleur":28},"noms":{"module":"Panneau Canadian Solar 710W","onduleur":"Onduleur hybride Deye 10kW Triphasé"},"prevus":17,"ecart":null,"non_propose":null,"avert":[]}
+[1253] original entrée {"module_produit":31} · repris null · p50 10315.3
+[1253] copie 1095 entrée {"module_produit":31} · repris null
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-25-f0d34ca39.md
+  ✘  2 [acceptation] › e2e/acceptation/_oracles.js:116:5 › P76.copie-onduleur — ACAL1253 (31.2s)
+[1713] norme société : {}
+[1713] vignette {"boite":[256,181],"svg":[256,181],"defile":[256,181,256,181]}
+[1713] viewBox [1122,794] · textes hors feuille []
+[1713] bandeau (3 lignes) : ["Calibres et sections non calculés : aucune norme électrique n'est choisie — choisissez-la dans « Norme électrique » des","réglages. Cette planche ne montre que les appareils, leur nombre et leurs repères. Côté alternatif non dessiné","(disjoncteur AC, compteur de production, TGBT, compteur du réseau) : il dépend de la norme."]
+[1713] rapport-etude.pdf 200
+[1713] bouton PDF : bandeau false · nomenclature false · client true
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-25-f0d34ca39.md
+  ✘  3 [acceptation] › e2e/acceptation/_oracles.js:116:5 › P76.schema-sans-norme — ACAL1713 (51.2s)
+[1314] tuiles [["client-tuile-kwh","10 315 Simulation à jour kWh la première année"],["client-tuile-panneaux","17 panneaux"],["client-tuile-couverture","43 % de votre consommation"]] · posés 17 · p50 10315.3 · texte « 21 juin · 12 h Hiver Été 10 315 Simulation à jour kWh la première année 17 panneaux 43 % de votre consommation Production la première année, simulée sur votre toit pour une année moyenne à Casablanca. Les montants figurent dans le devis. Production comptée sur 9 des 17 panneaux posés (6,39 kWc sur 12,07 kWc). »
+[1314] 3D prête après 38 ms de plus
+[1314] image changée après glissement : true
+[1314] soleil : ouverture « 21 juin · 12 h » · Hiver « 21 décembre · 12 h » · après curseur « 21 décembre · 13 h »
+[1314] lien 1 https://wa.me/212600642064?text=Bonjour cloud8-J original my2y8ff31, voici votre devis TAQINOR Démo (DEV-202612-0004) : https://taqinor.ma/proposition/AkX--STMU6quA8UapDzEu7KVtTwYW4pUwIQ8NVuiyJg
+[1314] liens en base {"devis":107,"n":1} puis {"devis":107,"n":1} · chemins https://taqinor.ma/proposition/AkX--STMU6quA8UapDzEu7KVtTwYW4pUwIQ8NVuiyJg / https://taqinor.ma/proposition/AkX--STMU6quA8UapDzEu7KVtTwYW4pUwIQ8NVuiyJg
+  ✓  4 [acceptation] › e2e/acceptation/_oracles.js:116:5 › P76.montrer-client — ACAL1314 (1.7m)
+[1311] colonnes ["Remplir","Réglage","Valeur proposée","Source","État"]
+[1311] bouton « Remplir les 6 réglages vides »
+[1311] clés brutes / JSON : null
+[1311] cases [{"nom":"Déjà en place, non remplacé : Reflets du verre","cochee":false,"grisee":true},{"nom":"Déjà en place, non remplacé : Façon de calculer les reflets","cochee":false,"grisee":true},{"nom":"Déjà en place, non remplacé : Qualité des panneaux à la sortie d’usine","cochee":false,"grisee":true},{"nom":"Remplir : Écarts entre panneaux","cochee":true,"grisee":false},{"nom":"Déjà en place, non remplacé : Échauffement selon la pose","cochee":false,"grisee":true},{"nom":"Remplir : Poussière sur les panneaux","cochee":true,"grisee":false},{"nom":"Remplir : Vieillissement de la première année","cochee":true,"grisee":false},{"nom":"Remplir : Arrêts de l’installation","cochee":true,"grisee":false},{"nom":"Remplir : Pertes dans les câbles côté panneaux","cochee":true,"grisee":false},{"nom":"Remplir : Câble entre l’onduleur et le tableau","cochee":true,"grisee":false},{"nom":"Déjà en place, non remplacé : Réflexion du sol","cochee":false,"grisee":true},{"nom":"Déjà en place, non remplacé : Panneaux double face : écart de la face arrière","cochee":false,"grisee":true},{"nom":"Déjà en place, non remplacé : Pas de temps du calcul","cochee":false,"grisee":true},{"nom":"Déjà en place, non remplacé : Écart acceptable entre chaînes","cochee":false,"grisee":true},{"nom":"Déjà en place, non remplacé : Écart bloquant entre chaînes","cochee":false,"grisee":true},{"nom":"Déjà en place, non remplacé : Taille minimale des panneaux face à l’onduleur","cochee":false,"grisee":true},{"nom":"Aucune valeur publiée : à saisir par vous","cochee":false,"grisee":true}]
+[1311] première source « Reflets du verre Le soleil rasant rebondit sur la vitre du panneau 0,05 PVsyst ouvrir Citation complète : Profil de départ — PVsyst, Array incidence loss (IAM) : des mesures sur des modules cristallins réels indiquent un coefficient bo de 0,05 — https://www.pvsyst.com/help/project-design/array-and-system-losses/array-incidence-loss-iam.html — lu le 20/11/2026 Déjà renseigné par vous (0,05) — conservé »
+[1311] réglages remis à l'identique : true
+  ✓  5 [acceptation] › e2e/acceptation/_oracles.js:116:5 › P76.demarrage-rapide — ACAL1311 (2.7s)
+[1280] étapes ["toit","panneaux","electrique","resultats","documents"]
+[1280] toit : [["cal-segmente","Guidé",62,32,[63,44],[13]],["cal-segmente","Expert",67,32,[68,44],[13]],["cal-segmente","Plan",57,38,[57,44],[13]],["cal-segmente","3D",48,38,[50,44],[13]],["cal-bouton-marine","Confirmer",166,44,[166,44],[14]],["cal-bouton-or","Poser les panneaux",340,52,[340,52],[15]]]
+[1280] toit : 5/6 pièces changent de fond ou d'encre en sombre
+[1280] panneaux : [["cal-segmente","Guidé",62,32,[63,44],[13]],["cal-segmente","Expert",67,32,[68,44],[13]],["cal-segmente","Hiver",63,38,[63,44],[13]],["cal-segmente","Été",51,38,[52,44],[13]],["cal-segmente","Portrait",111,44,[111,50],[13]],["cal-segmente","Paysage",111,44,[111,50],[13]],["cal-segmente","Au mieux",111,44,[112,50],[13]],["cal-bouton-or","Raccorder les panneaux",340,52,[340,52],[15]]]
+[1280] panneaux : 7/8 pièces changent de fond ou d'encre en sombre
+[1280] electrique : [["cal-segmente","Guidé",62,32,[63,44],[13]],["cal-segmente","Expert",67,32,[68,44],[13]],["cal-bouton-or","Voir les résultats",340,52,[340,52],[15]]]
+[1280] electrique : 2/3 pièces changent de fond ou d'encre en sombre
+[1280] resultats : [["cal-segmente","Guidé",62,32,[63,44],[13]],["cal-segmente","Expert",67,32,[68,44],[13]]]
+[1280] resultats : 2/2 pièces changent de fond ou d'encre en sombre
+[1280] documents : [["cal-segmente","Guidé",62,32,[63,44],[13]],["cal-segmente","Expert",67,32,[68,44],[13]]]
+[1280] documents : 2/2 pièces changent de fond ou d'encre en sombre
+[1280] pièces vues : ["cal-segmente","cal-bouton-marine","cal-bouton-or"]
+[1280] activation clavier : 3D par Entrée, Plan par Espace
+[1280] atteintes au clavier : {"segmente":{"sorte":"segmente","texte":"Plan","contour":"solid 2px rgb(35, 66, 181)","ombre":"rgba(12, 19, 53, 0.16) 0px 1px 3px 0px"},"cal-bouton-marine":{"sorte":"cal-bouton-marine","texte":"Confirmer","contour":"solid 2px rgb(35, 66, 181)","ombre":"none"},"cal-bouton-or":{"sorte":"cal-bouton-or","texte":"Poser les panneaux","contour":"solid 2px rgb(35, 66, 181)","ombre":"rgba(201, 154, 43, 0.38) 0px 8px 20px 0px, rgba(255, 255, 255, 0.45) 0px 1px 0px 0px inset"}}
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-25-f0d34ca39.md
+  ✓  6 [acceptation] › e2e/acceptation/_oracles.js:116:5 › P76.pieces-coque — ACAL1280 (1.6m)
+
+
+  1) [acceptation] › e2e/acceptation/_oracles.js:116:5 › P76.copie-onduleur — ACAL1253 ─────────────
+
+    Error: onduleur désigné explicitement sur la copie
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: 28
+    Received: undefined
+
+       at acceptation/acal20.spec.js:207
+
+      205 |   const copie = await lireResultat(copieId)
+      206 |   console.log(`[1253] copie ${copieId} entrée ${J(copie.entree)} · repris ${J(copie.repris)}`)
+    > 207 |   expect(copie.entree?.onduleur_produit, 'onduleur désigné explicitement sur la copie').toBe(conception.produits.onduleur)
+          |                                                                                         ^
+      208 |   expect(copie.repris, 'provenance « repris de l’original »').toEqual({ calepinage: cal.id, onduleur_produit: conception.produits.onduleur })
+      209 |
+      210 |   const refusCopie = await simuler(copieId)
+        at /home/user/taqinor-os/frontend/e2e/acceptation/acal20.spec.js:207:89
+        at /home/user/taqinor-os/frontend/e2e/acceptation/_oracles.js:121:9
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83/res-acal20/acceptation-acal20-P76-copie-onduleur-—-ACAL1253-acceptation/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83/res-acal20/acceptation-acal20-P76-copie-onduleur-—-ACAL1253-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83/res-acal20/acceptation-acal20-P76-copie-onduleur-—-ACAL1253-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83/res-acal20/acceptation-acal20-P76-copie-onduleur-—-ACAL1253-acceptation/error-context.md
+
+    attachment #5: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83/res-acal20/acceptation-acal20-P76-copie-onduleur-—-ACAL1253-acceptation/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83/res-acal20/acceptation-acal20-P76-copie-onduleur-—-ACAL1253-acceptation/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [acceptation] › e2e/acceptation/_oracles.js:116:5 › P76.schema-sans-norme — ACAL1713 ──────────
+
+    Error: rouvrir ⇒ mêmes textes
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 2
+    + Received  + 1
+
+    @@ -43,12 +43,11 @@
+        "Calibres et sections à calculer : aucune norme électrique choisie.",
+        "Schéma de principe",
+        "Client",
+        "cloud8-J original my2y8ff31",
+        "Référence",
+    -   "cloud8-J original my2y8ggf2 — Provisoire — conception",
+    -   "en recalcul",
+    +   "cloud8-J original my2y8ggf2",
+        "Puissance crête",
+        "12,07 kWc",
+        "Modules",
+        "Panneau Canadian Solar 710W",
+        "Onduleur",
+
+       at acceptation/acal20.spec.js:346
+
+      344 |   await expect(page.getByTestId('cal195-svg')).toBeVisible({ timeout: 240_000 })
+      345 |   const relu = await page.getByTestId('cal195-svg').evaluate((el) => [...el.querySelectorAll('text')].map((t) => t.textContent))
+    > 346 |   expect(relu, 'rouvrir ⇒ mêmes textes').toEqual(feuille.textes)
+          |                                          ^
+      347 | })
+      348 |
+      349 | // ═══════════════════════════ ACAL1314 ═══════════════════════════
+        at /home/user/taqinor-os/frontend/e2e/acceptation/acal20.spec.js:346:42
+        at /home/user/taqinor-os/frontend/e2e/acceptation/_oracles.js:121:9
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83/res-acal20/acceptation-acal20-P76-schema-sans-norme-—-ACAL1713-acceptation/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83/res-acal20/acceptation-acal20-P76-schema-sans-norme-—-ACAL1713-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83/res-acal20/acceptation-acal20-P76-schema-sans-norme-—-ACAL1713-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83/res-acal20/acceptation-acal20-P76-schema-sans-norme-—-ACAL1713-acceptation/error-context.md
+
+    attachment #5: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83/res-acal20/acceptation-acal20-P76-schema-sans-norme-—-ACAL1713-acceptation/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/claude-0/s/596478613946/scratchpad/rejeu83/res-acal20/acceptation-acal20-P76-schema-sans-norme-—-ACAL1713-acceptation/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2 failed
+    [acceptation] › e2e/acceptation/_oracles.js:116:5 › P76.copie-onduleur — ACAL1253 ──────────────
+    [acceptation] › e2e/acceptation/_oracles.js:116:5 › P76.schema-sans-norme — ACAL1713 ───────────
+  4 passed (4.9m)
+exit 1
