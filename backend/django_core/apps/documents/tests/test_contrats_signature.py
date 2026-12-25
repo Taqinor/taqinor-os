@@ -10,7 +10,9 @@ import hashlib
 import io
 import json
 import zlib
+from contextlib import nullcontext
 from datetime import datetime, time, timedelta
+from types import SimpleNamespace
 from unittest import mock
 
 from django.core import signing
@@ -1455,3 +1457,177 @@ class ModeleLivraisonTests(TestCase):
             lu = contenu(autre)
             self.assertEqual((lu['titre'], article(lu, 'paiement')),
                              (titre, paiement))
+
+
+class _ActeDuFil:
+    """Un contrat émis, écrit en mémoire."""
+
+    def __init__(self, statut=T.EMIS):
+        self.pk, self.type, self.reference = 7, T.CONTRAT, 'CTR-1'
+        self.company_id = self.chantier_id = 1
+        self.chantier = SimpleNamespace(
+            annule=False, garantie_installation_mois=12)
+        self.version, self.statut, self.sans_montant = 1, statut, False
+        self.emis_par = SimpleNamespace(
+            pk=3, username='adam', get_full_name=lambda: 'Adam EXEMPLE')
+        self.emis_le = timezone.make_aware(datetime(2026, 12, 4, 12))
+        self.signe_le, self.signataire_nom = self.emis_le, 'Y. EXEMPLE'
+        self.contenu, self.contenu_ar, self.preuve = {}, {}, {}
+        self.mode_signature = 'papier'
+
+    def save(self, update_fields=()):
+        if not isinstance(self.version, int):  # F('version') + 1
+            self.version = self.avant + 1
+        self.avant = self.version
+
+    def refresh_from_db(self, fields=None):
+        pass
+
+
+class HistoriqueDesGestesPurTests(SimpleTestCase):
+    """ACTR44 — sans base : une ligne au chantier par geste, jamais deux."""
+
+    AGENT = SimpleNamespace(pk=5, username='sara',
+                            get_full_name=lambda: 'Sara EXEMPLE')
+
+    def _lignes(self, geste, acte=None, panne=None):
+        """``[(auteur, texte)]`` que ``geste(acte)`` pose au chantier."""
+        acte = acte or _ActeDuFil()
+        acte.avant = acte.version
+        lignes = []
+
+        def log_note(_chantier, user, body, cite=''):
+            if panne:
+                raise panne
+            lignes.append((user, body))
+        modele = mock.MagicMock()
+        (modele.objects.select_for_update.return_value.select_related
+         .return_value.get.return_value) = acte
+        with mock.patch('django.db.transaction.atomic', nullcontext), \
+                mock.patch('apps.documents.models.ActeContractuel', modele), \
+                mock.patch.object(S, '_verrouiller', lambda a: a), \
+                mock.patch.object(S, '_tracer'), \
+                mock.patch.object(S, 'motif_refus_emission',
+                                  lambda *_a: None), \
+                mock.patch.object(S.K, 'construire_contenu',
+                                  lambda *_a: {}), \
+                mock.patch.object(S, 'deposer_pdfs', return_value=[]), \
+                mock.patch.object(S, 'document_ged', return_value=None), \
+                mock.patch.object(S, 'retirer_du_portail'), \
+                mock.patch.object(S.E, 'vente_a_change', lambda *_a: True), \
+                mock.patch('apps.installations.activity.log_note', log_note):
+            geste(acte)
+        return lignes
+
+    def _une(self, geste, acte=None):
+        lignes = self._lignes(geste, acte)
+        self.assertEqual(len(lignes), 1, lignes)
+        return lignes[0]
+
+    def test_chaque_geste_pose_une_ligne_avec_son_auteur(self):
+        nom, u = f'CTR-1 ({T.TITRES[T.CONTRAT]}, version ', self.AGENT
+        cas = {
+            'émis': (T.BROUILLON, lambda a: S.emettre(a, u), '1) émis.'),
+            'rouvert': (T.EMIS, lambda a: S.rouvrir(a, u),
+                        '1) rouvert, émis par Adam EXEMPLE le 4 décembre '
+                        '2026.'),
+            'signé rouvert': (T.SIGNE,
+                              lambda a: S.rouvrir(a, u, passe_outre=True),
+                              '1) rouvert, signé par Y. EXEMPLE le 4 décembre '
+                              '2026.'),
+            'régénéré': (T.EMIS, lambda a: S.regenerer(a, u),
+                         '2) régénéré.'),
+            'sur place': (T.EMIS, lambda a: S.signer_sur_place(
+                a, signature_client=SIG, signataire_nom='Y. EXEMPLE', user=u),
+                '1) signé sur place par Y. EXEMPLE.'),
+            'papier': (T.EMIS, lambda a: S.marquer_signe_papier(
+                a, signataire_nom='Y. EXEMPLE', user=u),
+                '1) signé sur papier par Y. EXEMPLE.'),
+        }
+        for cle, (statut, geste, fin) in cas.items():
+            with self.subTest(cle):
+                self.assertEqual(self._une(geste, _ActeDuFil(statut)),
+                                 (u, nom + fin))
+
+    def test_reouverture_automatique_sans_auteur(self):
+        auteur, texte = self._une(
+            lambda a: S._rouvrir_si_perime(a, None, self.AGENT))
+        self.assertIsNone(auteur)
+        self.assertEqual(texte, (
+            'CTR-1 (version 1) rouvert automatiquement : la vente a changé, '
+            'émis par Adam EXEMPLE le 4 décembre 2026.'))
+
+    def test_quitus_non_solde_dit_son_motif(self):
+        acte = _ActeDuFil()
+        with mock.patch.object(S, '_remettre_en_brouillon') as remis, \
+                mock.patch.object(S, '_modele_acte') as modele, \
+                mock.patch.object(S.K, 'Lecture'), \
+                mock.patch('django.db.transaction.atomic', nullcontext), \
+                mock.patch.object(S, '_verrouiller', lambda a: a), \
+                mock.patch.object(S, 'motif_refus_emission', lambda *_a: (
+                    T.CODE_SOLDE_NON_REGLE, 'dû')):
+            modele().objects.filter().first.return_value = acte
+            S.rouvrir_quitus_non_solde(mock.Mock(annule=False))
+        remis.assert_called_once_with(
+            acte, motif="la vente n'est plus soldée")
+
+    def test_une_panne_de_l_historique_ne_defait_rien(self):
+        for geste, statut in ((lambda a: S.rouvrir(a, self.AGENT),
+                               T.BROUILLON),
+                              (lambda a: S.regenerer(a, self.AGENT), T.EMIS),
+                              (lambda a: S._rouvrir_si_perime(a, None),
+                               T.BROUILLON)):
+            acte = _ActeDuFil()
+            with self.subTest(statut), self.assertLogs(
+                    'apps.documents.contrats.historique_chantier', 'WARNING'):
+                self._lignes(geste, acte, panne=RuntimeError('panne'))
+            self.assertEqual(acte.statut, statut)
+
+
+class HistoriqueDesGestesTests(TestCase):
+    """ACTR44 — par les routes : ce que l'historique du chantier garde."""
+
+    def setUp(self):
+        self.v = Vente(self)
+        self.api = api(self.v.user)
+        self.acte = self.v.acte(T.CONTRAT)
+        self.depart = set(self.v.chantier.activites.values_list(
+            'pk', flat=True))
+
+    def _geste(self, geste, corps=None):
+        with mock.patch.object(S, 'deposer_pdfs', return_value=[]):
+            r = self.api.post(ACTE.format(self.acte.pk) + geste, corps or {},
+                              format='json')
+        self.assertEqual(r.status_code, 200, getattr(r, 'data', r))
+
+    def _nouvelles(self):
+        return list(self.v.chantier.activites.exclude(
+            pk__in=self.depart).order_by('pk'))
+
+    def test_chaque_geste_trace_au_chantier(self):
+        signature = {'signature_client': SIG,
+                     'signataire_nom': 'Youssef EXEMPLE'}
+        for geste, corps in (('emettre/', None), ('rouvrir/', None),
+                             ('emettre/', None), ('regenerer/', None),
+                             ('signer/', signature)):
+            self._geste(geste, corps)
+        lignes = self._nouvelles()
+        self.assertEqual(len(lignes), 5, [x.body for x in lignes])
+        for ligne, attendu in zip(lignes, (
+                'version 1) émis.',
+                f'version 1) rouvert, émis par {self.v.user.username} le ',
+                'version 2) émis.', 'version 3) régénéré.',
+                'version 3) signé sur place par Youssef EXEMPLE.')):
+            self.assertEqual(ligne.user_id, self.v.user.pk)
+            self.assertIn(self.acte.reference, ligne.body)
+            self.assertIn(attendu, ligne.body)
+
+    def test_signe_sur_papier_trace_et_panne_sans_effet(self):
+        self._geste('emettre/')
+        with mock.patch('apps.installations.activity.log_note',
+                        side_effect=RuntimeError('panne')):
+            self._geste('regenerer/')
+        self._geste('marquer-signe/', {'signataire_nom': 'Youssef EXEMPLE'})
+        self.assertEqual(
+            [x.body.split(') ', 1)[1] for x in self._nouvelles()],
+            ['émis.', 'signé sur papier par Youssef EXEMPLE.'])

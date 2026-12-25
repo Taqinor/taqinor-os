@@ -156,7 +156,8 @@ class PreparerDossierPurTests(SimpleTestCase):
                                   lambda a: relu or a), \
                 mock.patch.object(
                     S, '_remettre_en_brouillon',
-                    lambda a, user=None: gestes.append(('brouillon', a.pk))), \
+                    lambda a, user=None, motif='': gestes.append(
+                        ('brouillon', a.pk))), \
                 mock.patch.object(
                     S, 'remettre_au_portail',
                     lambda a: gestes.append(('partage', a.pk))):
@@ -226,7 +227,8 @@ class QuitusNonSoldePurTests(SimpleTestCase):
                 mock.patch.object(S, '_verrouiller', lambda a: a), \
                 mock.patch.object(S, 'jumelle_emise', lambda a: False), \
                 mock.patch.object(S, '_remettre_en_brouillon',
-                                  lambda a, user=None: gestes.append(a)):
+                                  lambda a, user=None, motif='':
+                                  gestes.append(a)):
             Acte.objects.filter.return_value.first.return_value = acte
             S.rouvrir_quitus_non_solde(chantier)
             for appel in Acte.objects.filter.call_args_list:
@@ -478,6 +480,27 @@ class VenteChangeeTests(TestCase):
         self._rouvert(livraison)
         self.assertEqual(self._dossier()['prix_ttc'], '49680.00')
 
+    def test_reouverture_automatique_tracee_sans_auteur(self):
+        """ACTR44 — UNE ligne, sans auteur : quel acte, quelle version,
+        pourquoi, et qui l'avait émis."""
+        contrat = self.v.acte(T.CONTRAT)
+        figer(contrat, T.EMIS, emis_par=self.v.user)
+        self._v2(remise='10')
+        self._dossier()
+        ligne = self.v.chantier.activites.get(
+            body__contains='rouvert automatiquement')
+        self.assertIsNone(ligne.user_id)
+        self.assertIn(f'{contrat.reference} (version 1) rouvert '
+                      'automatiquement : la vente a changé', ligne.body)
+        self.assertIn(f'émis par {self.v.user.username} le ', ligne.body)
+
+    def test_historique_en_panne_la_reouverture_tient(self):
+        contrat = figer(self.v.acte(T.CONTRAT), T.EMIS)
+        with mock.patch('apps.installations.activity.log_note',
+                        side_effect=RuntimeError('panne')):
+            self._v2(remise='10')
+        self._rouvert(contrat)
+
     def test_v2_au_meme_prix_autre_echeancier_rouvre(self):
         contrat = figer(self.v.acte(T.CONTRAT), T.EMIS)
         self._v2(parts=(50, 40, 10))
@@ -643,6 +666,11 @@ class QuitusNonSoldeTests(TestCase):
             self._rejeter(solde.paiements.get())
         retrait.assert_called_once()
         self._rouvert(quitus)
+        ligne = self.v.chantier.activites.get(
+            body__contains='rouvert automatiquement')
+        self.assertIsNone(ligne.user_id)
+        self.assertIn("(version 1) rouvert automatiquement : la vente n'est "
+                      'plus soldée', ligne.body)
         r = api(self.v.user).get(DOSSIER.format(self.v.chantier.pk))
         self.assertEqual(r.status_code, 200, getattr(r, 'data', r))
         self.assertEqual(r.data['prochaine_action'], {
@@ -732,6 +760,7 @@ class DureeDePosePurTests(SimpleTestCase):
                 mock.patch.object(S, 'motif_refus_emission',
                                   lambda *_a: refus), \
                 mock.patch.object(S, 'deposer_pdfs', return_value=[]), \
+                mock.patch.object(S.H, 'noter_geste'), \
                 mock.patch.object(S.K, 'Lecture', lambda c: LecturePure(
                     c, vente_pure(), modeles=modeles)), \
                 mock.patch('apps.installations.services_garantie.'

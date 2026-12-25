@@ -38,6 +38,7 @@ from . import contenu as K
 from . import ecarts_vente as E
 from . import faits_chantier
 from . import gabarits as G
+from . import historique_chantier as H
 from . import modele_livraison as ML
 from . import types as T
 
@@ -139,9 +140,12 @@ def _archiver_version_signee(acte, user=None):
     return {T.CLE_VERSIONS_SIGNEES: historique}
 
 
-def _remettre_en_brouillon(acte, user=None):
+def _remettre_en_brouillon(acte, user=None, motif=''):
     """Émis ou signé → brouillon (acte verrouillé) ; ``version + 1`` à la
-    prochaine émission. Un acte signé archive d'abord sa version signée."""
+    prochaine émission. Un acte signé archive d'abord sa version signée.
+    ``motif`` : réouverture automatique, dite sans auteur au chantier (un
+    geste de l'équipe pose sa propre ligne)."""
+    texte = H.phrase_reouverture(acte, motif) if motif else ''
     champs = ['statut', 'contenu', 'contenu_ar', 'emis_le', 'emis_par',
               'version', 'updated_at']
     if acte.statut == T.SIGNE:
@@ -162,6 +166,7 @@ def _remettre_en_brouillon(acte, user=None):
     acte.save(update_fields=champs)
     acte.refresh_from_db(fields=['version'])
     retirer_du_portail(acte)
+    H.noter(acte, texte)
     return acte
 
 
@@ -176,7 +181,7 @@ def _rouvrir_si_perime(acte, lecture, user=None):
     acte = _verrouiller(acte)
     if acte.statut != T.EMIS or not E.vente_a_change(acte, lecture):
         return False
-    _remettre_en_brouillon(acte, user)
+    _remettre_en_brouillon(acte, user, motif=H.LA_VENTE_A_CHANGE)
     return True
 
 
@@ -247,7 +252,7 @@ def rouvrir_quitus_non_solde(chantier):
         refus = motif_refus_emission(acte, K.Lecture(acte.chantier))
         if refus is None or refus[0] != T.CODE_SOLDE_NON_REGLE:
             return None
-        return _remettre_en_brouillon(acte)
+        return _remettre_en_brouillon(acte, motif=H.VENTE_PAS_SOLDEE)
 
 
 def annuler_dossier(chantier, motif=''):
@@ -451,7 +456,7 @@ def modifier(acte, surcharges, user=None, langue='fr', passe_outre=False):
         elif acte.type == T.CONTRAT and isinstance(garanties, list):
             _poser_duree_au_chantier(acte, garanties)
         if reemettre:
-            acte, depot = emettre(acte, user)
+            acte, depot = emettre(acte, user, trace='')
             avertissements += depot
     acte.avertissements_depot = avertissements
     return acte
@@ -535,7 +540,7 @@ def _porter_garanties_au_contrat_fige(contrat, garanties, user=None):
     _porter_garanties_au_contrat(contrat, garanties)
     if not reemettre:
         return []
-    _contrat, avertissements = emettre(contrat, user)
+    _contrat, avertissements = emettre(contrat, user, trace='')
     return avertissements
 
 
@@ -575,13 +580,14 @@ def empreinte(contenu):
     return hashlib.sha256(_json_canonique(contenu or {})).hexdigest()
 
 
-def emettre(acte, user=None, sans_montant=False):
+def emettre(acte, user=None, sans_montant=False, trace='émis'):
     """Brouillon → émis : fige le contenu français et sa traduction arabe,
     rend et dépose les deux PDF en GED, les partage au portail du client.
     Rend ``(acte, avertissements)``. ``sans_montant`` (D-CHL5-18 : émis par
     qui ne voit pas les prix de vente) : livraison et réception sont figées
     dans leur version sans montant ; sinon la version à montants (une
-    émission du bureau remet donc celle-ci en vigueur)."""
+    émission du bureau remet donc celle-ci en vigueur). ``trace`` : le geste
+    dit à l'historique du chantier ('' : l'appelant dit le sien)."""
     with transaction.atomic():
         if acte.type == T.LIVRAISON:
             # Les deux variantes verrouillées (ordre stable) AVANT le
@@ -614,6 +620,7 @@ def emettre(acte, user=None, sans_montant=False):
         # Une durée déjà posée au chantier n'est jamais écrasée.
         if acte.type == T.CONTRAT and not acte.chantier.garantie_installation_mois:
             _poser_duree_au_chantier(acte, acte.contenu.get('garanties'))
+    H.noter_geste(acte, trace, user)
     return acte, deposer_pdfs(acte, user)
 
 
@@ -641,12 +648,13 @@ def _passer_sans_montant(acte, sans_montant):
 
 
 def rouvrir(acte, user=None, passe_outre=False,
-            geste="Réouverture d'un acte signé"):
+            geste="Réouverture d'un acte signé", trace=True):
     """Émis (non signé) → brouillon ; la ré-émission portera ``version + 1``.
 
     Signé : refusé à l'équipe ; passe-outre du directeur accordé → rouvert
     lui aussi, sa version signée et sa preuve conservées
-    (``preuve['versions_signees']``), à faire signer de nouveau."""
+    (``preuve['versions_signees']``), à faire signer de nouveau. ``trace``
+    faux : l'appelant pose lui-même la ligne du chantier."""
     from ..models import ActeContractuel
     with transaction.atomic():
         acte = (ActeContractuel.objects.select_for_update(of=('self',))
@@ -660,7 +668,9 @@ def rouvrir(acte, user=None, passe_outre=False,
             _tracer(acte, geste, user)
         elif acte.statut != T.EMIS:
             raise ErreurActe(T.CODE_ETAT, "Cet acte n'est pas émis.")
+        texte = H.phrase_reouverture(acte) if trace else ''
         _remettre_en_brouillon(acte, user)
+    H.noter(acte, texte, user)
     return acte
 
 
@@ -678,8 +688,9 @@ def regenerer(acte, user=None, passe_outre=False, sans_montant=False):
     try:
         with transaction.atomic():
             return emettre(rouvrir(acte, user, passe_outre=passe_outre,
-                                   geste="Régénération d'un acte signé"),
-                           user, sans_montant=sans_montant)
+                                   geste="Régénération d'un acte signé",
+                                   trace=False),
+                           user, sans_montant=sans_montant, trace='régénéré')
     except ErreurActe as exc:
         if exc.code == T.CODE_DEJA_SIGNE:
             raise ErreurActe(
@@ -857,6 +868,7 @@ def signer_sur_place(acte, *, signature_client, signataire_nom, lieu='',
         _poser_signature(acte, nom=nom, image=signature_client,
                          mode='sur_place', signe_le=timezone.now(), user=user,
                          ip=ip, agent=agent, lieu=lieu)
+    H.noter_geste(acte, f'signé sur place par {nom}', user)
     return acte, deposer_pdfs(acte, user, apres_signature=True)
 
 
@@ -889,6 +901,7 @@ def marquer_signe_papier(acte, *, signataire_nom, signe_le=None, version=None,
         _passer_sans_montant(acte, sans_montant)
         _poser_signature(acte, nom=nom, image='', mode='papier',
                          signe_le=quand, user=user, ip=ip, agent=agent)
+    H.noter_geste(acte, f'signé sur papier par {nom}', user)
     return acte, deposer_pdfs(acte, user, apres_signature=True)
 
 
