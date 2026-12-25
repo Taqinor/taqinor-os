@@ -23,6 +23,16 @@ Ce fichier est réécrit à chaque fin de tour.
 - ACAL2166 (consigne du tracé à 390 px) — NON CONSTRUITE : le bandeau est refait en vol (bloc « T109-6 » de `56-coque-responsive.css` sur integration-85 et cloud4b à 7b) et la preuve est une mesure à l'écran. RAISONNÉ, non mesuré : l'état « Modifications non enregistrées » en colonne hausse la 2e rangée d'environ 44 à 60 px ; correctif proposé après fusion : `.cal-barre-enregistrement { min-height: 60px; justify-content: flex-end; }` dans ce bloc, à mesurer à 390 × 844.
 - Gardes de la lane : `lint-imports` 22 contrats tenus ; `ci_guards` backend-lint-fast 58/59 (seul échec : `lint-imports` hors PATH, rejoué à part) ; `forme_code` et `test_placement` inopérantes sur clone superficiel : NON vérifiées ; eslint / tsc non lancés sur les `.ts` d'`apps/web`.
 
+### Tâches « code écrit au lot 69, preuve à faire » — vérificateur opus en lecture seule (détail : `cloud11-verif-lot69.md`)
+EXÉCUTÉ sur main 235d6c3b2a : backend 311 + 60 tests sans base, 235 avec base (`Ran 235 tests … OK`) ; front 552 + 54 + 163 tests passés. Réserve : base de test créée SANS migrations (gabarit pas prêt) ; aucun écran ouvert, donc la preuve à l'écran des 16 tâches reste due.
+- DÉJÀ FAITES, tenues par test exécuté (12) : ACAL2144, 2146, 2150, 2152, 2153, 2154, 2156, 2158, 2160, 2161, 2162, 2163. Réserves : 2146, le contrat partagé n'est tenu qu'à moitié (le test d'écran nommé écrit sa réponse à la main) ; 2160, l'optimisation refusée sur ombrière ou façade ne dit ni étape ni mode (`PanneauOptimiser.jsx` l. 292, hors du « Given »).
+- PARTIELLES (4) :
+  - ACAL2170 : le cas « Lot 69 (a) » n'est plus en `test.fixme`, mais aucun passage vert trouvé : rouge au nocturne du 24/12 (run 51560465653) dès `amorcerSession`, avant toute mesure ; `ci.yml` (l. 2469-2513) ne lance pas ce spec, donc « vert au job e2e de la PR » est impossible en l'état ; « garde sa hauteur » n'est testé que par « hauteur > 0 ».
+  - ACAL2155 : câblage, schéma et DXF disent « Provisoire » (exécuté) ; « Prêt à envoyer ? » dit « Désigné, conception en recalcul » (`pret_a_envoyer.py` l. 995) et le test nommé fige ce libellé. QUESTION à l'orchestrateur : « La ligne de "Prêt à envoyer ?" doit-elle contenir le mot "provisoire" (texte de la tâche) ou garder "Désigné, conception en recalcul" (test nommé) ? »
+  - ACAL2173 : 50 lignes sans mise en file ni devis composé (exécuté, `test_calx390_budgets_requetes.py`) ; « moins de 5 s sur la pile de revue » non mesuré ici (cloud8 : 3,1 à 3,3 s) ; écarts au texte : la liste ne lit pas un onduleur « rangé », et une ancienne simulation est dite périmée sans le recalcul « une fois ».
+  - ACAL2149 : commande en lecture seule verte ; reste à montrer la liste au fondateur (production : hors session cloud).
+- Textes de tâche périmés à corriger par qui coche : 2154 (le cas d'écran est dans `SchemaUnifilairePanel.test.jsx`), 2160 (le renvoi est dans `_NOM_ECRAN_SURFACE`), 2161 (test backend nommé inexistant, remplaçants verts), 2162 (« pas encore fusionné » périmé), 2170 (`fixme` périmé), 2173 (cas neufs hors de `test_api_liste.py`).
+
 ## Lanes en cours (aucun résultat encore : rien ci-dessous n'est prouvé)
 | Lane | Tâches | Modèle |
 |---|---|---|
@@ -30,8 +40,8 @@ Ce fichier est réécrit à chaque fin de tour.
 | 2 | ADEV163 (neuf lecteurs des lignes d'une option) | sonnet |
 | 5 | ACAL2159 (champ au sol à 25° lu 20° par l'étude), ACAL2150 (vérification) | sonnet |
 | 6 | ACAL2178 (restes : « Resynchroniser » sans issue, question encore posée, pompe non comparée) | opus |
+| 8 | ACAL2146 (a) : aperçu à 83 800 MAD, version 2 créée à 82 900 ; libellé « version 2 » en dur | sonnet |
 | 7 | ACAL2167 (recul), ACAL1917, ACAL1641 (reste) | sonnet |
-| V | Vérificateur en lecture seule : tests nommés d'ACAL2144, 2146, 2149, 2150, 2152 à 2156, 2158, 2160 à 2163, 2170, 2173 lancés sur main | opus |
 
 ## Constats de l'orchestrateur (lus sur le dépôt, exécutés par git grep, pas par test)
 - `origin/lot69/integration-85` est 303 commits devant main et corrige déjà ACAL2150 (`rapport/production.py` : `if pct != 0`) et ACAL2160 (phrase du mode Expert) : non refaits ici.
