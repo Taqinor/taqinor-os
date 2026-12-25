@@ -25,7 +25,7 @@ import { consommationImposeeDeEtat } from '../../../../features/ventes/quote/eta
 import {
   chiffresConception, compositionDesLignes, corpsApercuConception, useConceptionEcran,
 } from './useConceptionEcran'
-import { useChampDeLaVille } from './useVilleSansLead'
+import { lieuDuCalcul, useChampDeLaVille } from './useVilleSansLead'
 
 export function useApercuEtude(ctx) {
   const {
@@ -156,7 +156,7 @@ export function useApercuEtude(ctx) {
   const corpsConception = corpsApercuConception({
     leadId, modeInstallation, fHiver, fEte, consommation: consommationImposee, calepinage: calepinagePose,
     investissement: { sans: totals?.totalSans, avec: totals?.totalAvec },
-    clientId, ville: sansLead.ville,
+    ...lieuDuCalcul({ editId, editDevis, clientId, ville: sansLead.ville }),
   })
   // E7d — la composition des LIGNES par option montrée (compte, panneau, onduleur,
   // batterie) : la conception servie doit la porter ; sinon l'aperçu est redemandé en

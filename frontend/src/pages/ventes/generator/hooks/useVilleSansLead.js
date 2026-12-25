@@ -51,6 +51,15 @@ function useLieuSeul(actif, clientId, ville) {
   return actif ? lieu : null
 }
 
+// Un devis parti ne change pas de ville : son calcul garde la ville FIGÉE du
+// document (`villeFigee`), jamais celle de la fiche du client d'aujourd'hui.
+const estParti = (editId, editDevis) => Boolean(editId && editDevis && editDevis.statut !== 'brouillon')
+
+export function lieuDuCalcul({ editId, editDevis, clientId, ville }) {
+  if (!estParti(editId, editDevis)) return { clientId, ville }
+  return { clientId: null, ville: ville || editDevis.saisiesSansLead?.villeFigee || '' }
+}
+
 // Ce que le champ affiche. Résidentiel seul pour la liste servie et la
 // réouverture. La ville du client n'est dite que tant que le serveur la suit :
 // à la création et sur un brouillon (un devis parti ne change pas de ville).

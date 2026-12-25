@@ -122,6 +122,36 @@ describe('R11-20 — devis sans lead rouvert : « Ville » et « Phases du compt
     expect(screen.queryByText(/Ville retenue pour le calcul/)).toBeNull()
   })
 
+  // Une seule valeur à l'écran et au PDF : l'aperçu d'un devis parti se calcule avec
+  // la ville figée du document, jamais avec la fiche du client d'aujourd'hui.
+  const FACTURES = { factures_hiver_ete: { hiver_mad: 1800, ete_differente: false } }
+  const FIGEE = { ville_calcul: { ville: 'Agadir', reference: 'Agadir' } }
+  const apercuChiffre = async () => {
+    let corps
+    await waitFor(() => {
+      corps = ventesApi.apercuConception.mock.calls.map((c) => c[0]).findLast((c) => c.entrees.facture_hiver)
+      expect(corps).toBeTruthy()
+    }, { timeout: 5000 })
+    return corps
+  }
+
+  it.each([['ville figée', FIGEE, 'Agadir'], ['aucune ville figée', {}, undefined]])(
+    'envoyé, %s : l’aperçu ne demande pas la ville de la fiche du client', async (_, etude, ville) => {
+      ventesApi.apercuConception.mockClear()
+      ouvrir('exemple_envoye', { ...FACTURES, ...etude }, 'Casablanca')
+      const corps = await apercuChiffre()
+      expect(corps.entrees.ville).toBe(ville)
+      expect(corps).not.toHaveProperty('client')
+    })
+
+  it('brouillon : l’aperçu suit la fiche du client, pas une ville figée', async () => {
+    ventesApi.apercuConception.mockClear()
+    ouvrir('exemple_brouillon', { ...FACTURES, ...FIGEE }, 'Casablanca')
+    const corps = await apercuChiffre()
+    expect(corps.entrees.ville).toBeUndefined()
+    expect(corps.client).toBe(7)
+  })
+
   it('devis avec lead : aucun des deux champs', async () => {
     ventesApi.getDevisById.mockResolvedValue(devisRouvert('exemple_brouillon'))
     renderEdition(devisRouvert('exemple_brouillon').data.id)

@@ -104,7 +104,7 @@ export function useChargeurEdition(ctx) {
                      // R11-20 — ville et phases saisies sur le générateur (devis sans lead).
                      saisiesSansLead: {
                        client: String(d.client ?? ''), ville: d.etude_params?.site?.ville,
-                       phase: d.etude_params?.phases,
+                       phase: d.etude_params?.phases, villeFigee: d.etude_params?.ville_calcul?.reference,
                      },
                      // ADEV123/ADEV125 — les suppositions DITES à la création du
                      // devis automatique (contrat devis_journal_auto.json).
