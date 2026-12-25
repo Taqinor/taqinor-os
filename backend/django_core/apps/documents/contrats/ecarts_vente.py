@@ -70,3 +70,29 @@ def avertissements_signe(acte, lecture):
                 f"{getattr(lecture.devis, 'reference', '') or ''} : faites "
                 f"signer un avenant."]
     return []
+
+
+def avertissements_emis(acte, lecture):
+    """La phrase d'une livraison ou d'une réception ÉMISE qui dit la vente
+    mieux payée qu'elle ne l'est aujourd'hui (paiement rejeté, avoir annulé) :
+    la signature reste permise (D-ACTR-13). Un paiement arrivé depuis ne dit
+    rien. Seuls le payé et le reste dû se comparent, jamais ce qui est
+    exigible à l'étape ; un contenu figé sans paiement ne dit rien."""
+    if acte.type not in (T.LIVRAISON, T.RECEPTION):
+        return []
+    fige = (acte.contenu or {}).get('paiement') or {}
+    regle, reste = _d(fige.get('total_regle')), _d(fige.get('reste_a_regler'))
+    vente = lecture.vente() if regle is not None else None
+    if vente is None:
+        return []
+    if regle > vente['paye']:
+        return [f"Les paiements ont changé depuis l'émission : cet acte "
+                f"compte {C.montant(regle)} réglés, l'ERP en enregistre "
+                f"aujourd'hui {C.montant(vente['paye'])}. Régénérez-le avant "
+                f"de le faire signer."]
+    if reste is not None and vente['reste'] > reste:
+        return [f"Le reste à régler a changé depuis l'émission : cet acte dit "
+                f"{C.montant(reste)}, l'ERP en compte aujourd'hui "
+                f"{C.montant(vente['reste'])}. Régénérez-le avant de le "
+                f"faire signer."]
+    return []

@@ -1783,14 +1783,15 @@ def avertissements(acte, contenu=None, lecture=None):
     vente absente, paiements non enregistrés, date limite à préciser,
     montant écrit à la main, article personnalisé masqué par une option,
     traduction arabe en retard sur le français. Un acte SIGNÉ que la vente
-    d'aujourd'hui dément demande un avenant ; un acte émis ne dit que
-    l'étape du chantier."""
+    d'aujourd'hui dément demande un avenant ; un acte ÉMIS dit
+    l'étape du chantier et des paiements qui ne le suivent plus."""
     lecture = lecture or Lecture(acte.chantier)
     if acte.statut == T.SIGNE:
         return E.avertissements_signe(acte, lecture)
     sortie = F.avertissements_etape(acte)
     if acte.statut != T.BROUILLON:
-        return sortie
+        return sortie + (E.avertissements_emis(acte, lecture)
+                         if acte.statut == T.EMIS else [])
     vente = lecture.vente()
     if vente is None:
         return sortie + ["Ce chantier n'a pas de devis accepté : le prix et "

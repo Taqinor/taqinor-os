@@ -29,9 +29,9 @@ from apps.documents.contrats import piece_vente as PV
 from apps.documents.contrats import selectors as Sel
 from apps.documents.contrats import services as S
 from apps.documents.contrats import types as T
-from apps.documents.tests.test_contrats_api import DOSSIER, api, figer
+from apps.documents.tests.test_contrats_api import ACTE, DOSSIER, api, figer
 from apps.documents.tests.test_contrats_dossier import (
-    CINQ_ACTES, Ecran, LecturePure, Vente, acte_pur, chantier_pur, vente_pure,
+    CINQ_ACTES, SIG, Ecran, LecturePure, Vente, acte_pur, chantier_pur, vente_pure,
 )
 from apps.installations.models import Installation
 from apps.ventes.models import Avoir, Devis, Facture, LigneDevis, Paiement
@@ -1200,3 +1200,119 @@ class StatutChantierTests(TestCase):
         Installation.objects.filter(pk=v.chantier.pk).update(statut='en_cours')
         figer(v.acte(T.RECEPTION), T.EMIS)
         self.assertEqual(dits(T.RECEPTION), [ETAPE_PV])
+
+
+# ── Un acte émis que les paiements d'aujourd'hui démentent (D-ACTR-13) ──────
+
+PAIEMENTS = ("Les paiements ont changé depuis l'émission : cet acte compte {} "
+             "réglés, l'ERP en enregistre aujourd'hui {}. Régénérez-le avant "
+             "de le faire signer.")
+RESTE = ("Le reste à régler a changé depuis l'émission : cet acte dit {}, "
+         "l'ERP en compte aujourd'hui {}. Régénérez-le avant de le faire "
+         "signer.")
+
+
+class SignatureVenteDuJourPurTests(SimpleTestCase):
+
+    def _vente(self, paye, avoirs='0'):
+        return vente_pure(prix='110400', paiements=[('2026-12-02', paye)],
+                          avoirs=avoirs)
+
+    def _dits(self, avant, apres, type_acte=T.RECEPTION, variante='', **fige):
+        acte = acte_fige(type_acte, variante, vente=avant, **fige)
+        return K.avertissements(acte, lecture=lecture_de(acte, apres))
+
+    def test_paiement_en_baisse(self):
+        for type_acte, variante in ((T.LIVRAISON, T.TRANCHE_REGLEE),
+                                    (T.LIVRAISON, T.RESTE_A_REGLER),
+                                    (T.RECEPTION, '')):
+            with self.subTest(type_acte, variante=variante):
+                dits = self._dits(self._vente('99360'), self._vente('33120'),
+                                  type_acte, variante)
+                self.assertEqual(dits, [PAIEMENTS.format(
+                    K.C.montant('99360'), K.C.montant('33120'))])
+        self.assertIn('99 360,00', dits[0].replace('\u202f', ' ')
+                      .replace('\xa0', ' '))
+
+    def test_reste_du_en_hausse_sans_paiement_perdu(self):
+        self.assertEqual(
+            self._dits(self._vente('99360', avoirs='1200'),
+                       self._vente('99360')),
+            [RESTE.format(K.C.montant('9840'), K.C.montant('11040'))])
+
+    def test_paiement_arrive_depuis_l_emission_ne_dit_rien(self):
+        for apres in ('99360', '110400', '120000'):
+            for type_acte, variante in ((T.LIVRAISON, T.RESTE_A_REGLER),
+                                        (T.RECEPTION, '')):
+                with self.subTest(apres, type_acte=type_acte):
+                    self.assertEqual(self._dits(
+                        self._vente('33120'), self._vente(apres),
+                        type_acte, variante), [])
+
+    def test_hors_champ(self):
+        """Contrat, quitus, version sans montant, contenu absent, chantier
+        sans vente."""
+        avant, apres = self._vente('99360'), self._vente('33120')
+        self.assertEqual(self._dits(avant, apres, T.CONTRAT), [])
+        self.assertEqual(self._dits(avant, apres, T.CLOTURE), [])
+        self.assertEqual(self._dits(avant, apres, sans_montant=True), [])
+        self.assertEqual(self._dits(avant, None), [])
+        acte = acte_fige(T.RECEPTION, vente=avant)
+        acte.contenu = None
+        self.assertEqual(
+            K.avertissements(acte, lecture=lecture_de(acte, apres)), [])
+
+
+class SignatureVenteDuJourTests(TestCase):
+
+    def setUp(self):
+        self.v = Vente(self)
+
+    def _resume(self, acte):
+        r = api(self.v.user).get(DOSSIER.format(self.v.chantier.pk))
+        self.assertEqual(r.status_code, 200, getattr(r, 'data', r))
+        return next(a for a in r.data['actes'] if a['id'] == acte.pk)
+
+    def _dits(self, acte):
+        return [a for a in self._resume(acte)['avertissements']
+                if "a changé depuis l'émission" in a
+                or "ont changé depuis l'émission" in a]
+
+    def test_paiement_rejete_apres_emission_avertit_sans_bloquer(self):
+        from apps.ventes.domain.recouvrement import rejeter_paiement
+        self.v.payer('16560.00')
+        materiel = self.v.payer('33120.00')
+        acte = figer(self.v.acte(T.LIVRAISON, T.TRANCHE_REGLEE), T.EMIS)
+        self.assertEqual(self._dits(acte), [])
+        with self.captureOnCommitCallbacks(execute=True):
+            rejeter_paiement(paiement=materiel.paiements.get(),
+                             motif='Chèque impayé', user=self.v.user)
+        self.assertEqual(self._dits(acte), [PAIEMENTS.format(
+            K.C.montant('49680'), K.C.montant('16560'))])
+        self.assertTrue(self._resume(acte)['peut_signer'])
+        r = api(self.v.user).post(ACTE.format(acte.pk) + 'signer/', {
+            'signature_client': SIG, 'signataire_nom': 'Youssef EXEMPLE'},
+            format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data['statut'], T.SIGNE)
+
+    def test_solde_paye_apres_emission_ne_dit_rien(self):
+        self.v.payer('49680.00')
+        acte = figer(self.v.acte(T.RECEPTION), T.EMIS)
+        self.v.payer('5520.00')
+        self.assertEqual(self._dits(acte), [])
+
+    def test_avoir_annule_fait_remonter_le_reste_du(self):
+        facture = self.v.payer('55200.00')
+        facture.paiements.update(montant=Decimal('49680.00'))
+        avoir = Avoir.objects.create(
+            company=self.v.company, facture=facture, client=self.v.client,
+            reference=f'AV-{facture.reference}',
+            type=Avoir.Type.GESTE_COMMERCIAL, statut=Avoir.Statut.EMISE,
+            montant_ht=Decimal('1000.00'), montant_tva=Decimal('200.00'),
+            montant_ttc=Decimal('1200.00'))
+        acte = figer(self.v.acte(T.RECEPTION), T.EMIS)
+        self.assertEqual(self._dits(acte), [])
+        Avoir.objects.filter(pk=avoir.pk).update(statut=Avoir.Statut.ANNULEE)
+        self.assertEqual(self._dits(acte), [RESTE.format(
+            K.C.montant('4320'), K.C.montant('5520'))])
