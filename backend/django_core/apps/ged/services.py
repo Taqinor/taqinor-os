@@ -6675,8 +6675,7 @@ def router_document_module(source, *, company, file, filename='',
         return meta_
 
     # Clé (société, référence, client), jamais le dossier (ASOC50, APOD23).
-    existant = routage_source.document_deja_route(company, reference, contexte)
-    if existant is not None:
+    if (existant := routage_source.document_deja_route(company, reference, contexte)) is not None:
         if folder is not None:  # dossier cible changé : déplacé (no-op s'il est le même)
             move_document(existant, folder)
         versionner_si_modifie(
