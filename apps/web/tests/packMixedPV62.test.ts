@@ -439,6 +439,15 @@ describe('pose par ailes d’un L ou d’un T', () => {
     }
   }, 240000);
 
+  it('D11 — ramener la marge latérale de 0,3 m à 0 ne fait perdre aucun panneau (U 23×16,45)', () => {
+    const ring = ([[0, -16.45], [9.48, -16.45], [9.48, -6.69], [15.64, -6.69], [15.64, -16.45], [23, -16.45], [23, 0], [0, 0]] as Pt[]).map(([x, y]) => at(x, y));
+    const [avec, sans] = [0.3, 0].map((lateralM) => {
+      const pk = packFlushPlane({ ring, pitchDeg: 20, facingAzimuthDeg: 180 }, { setbacksM: { lateralM, extremityM: 0.5, parapetM: 0.3 } });
+      return (pk.mixed ?? pk.best).count;
+    });
+    expect(sans).toBeGreaterThanOrEqual(avec);
+  });
+
   it('D2 — au-delà du budget de calcul les ailes ne sont pas tentées : le grand L garde le résultat sans elles', () => {
     // L 53 × 40 m (plus de 500 panneaux) : les ailes y coûtaient des dizaines de secondes à l'écran pour 2 panneaux
     const l53: Pt[] = [[53, 40], [0, 40], [0, 18.8], [21.2, 18.8], [21.2, 0], [53, 0]];

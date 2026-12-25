@@ -18,7 +18,7 @@ interface Rect {
 
 const EPS = 1e-6;
 const MAX_CELLULES = 4000;
-const CRANS_MARGE_M = [0.5, 1, 1.5];
+const CRANS_MARGE_M = [0.3, 0.5, 1, 1.5]; // 0,3 m : la rive par défaut (sinon la ramener à 0 perdait des panneaux)
 
 /** Une aile déjà posée : ses panneaux et leur enveloppe. */
 interface AilePosee {
