@@ -526,7 +526,7 @@ class DureeEtDocumentsTests(SimpleTestCase):
         from unittest import mock
 
         from apps.installations import suivi_client
-        inst = N(pk=68, company=None, devis_id=4, annule=False)
+        inst = N(pk=68, company=None, devis_id=4, client_id=None, annule=False)
         vente = {'devis_id': 4, 'date_acceptation': None, 'acompte_le': date(2026, 12, 2)}
         with mock.patch('apps.ventes.selectors_portail.documents_du_chantier', return_value=vente), \
                 mock.patch('apps.installations.prochaine_action.voit_montants_vente', return_value=True), \

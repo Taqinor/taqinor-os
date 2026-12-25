@@ -85,7 +85,7 @@ class DocumentDuDevisTests(SimpleTestCase):
     def test_le_pdf_au_cadre_vide_ne_s_appelle_pas_signe(self):
         from apps.installations import suivi_client
         vente = {'devis_id': 5, 'date_acceptation': None, 'acompte_le': None}
-        chantier = SimpleNamespace(annule=False, devis_id=5, company=None)
+        chantier = SimpleNamespace(annule=False, devis_id=5, client_id=None, company=None)
         with mock.patch('apps.ventes.selectors_portail.documents_du_chantier', return_value=vente):
             documents = suivi_client._documents_de_la_vente(chantier, None, 'jeton', '2026-12-01')
         self.assertEqual([d['libelle'] for d in documents], ['Devis accepté'])
