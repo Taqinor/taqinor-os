@@ -385,6 +385,23 @@ describe('Taille ou étude périmée : rien n’est composé', () => {
     expect(compose.mock.calls[0][0].dimensionnement_avec.nb_panneaux).toBe(12)
   }, 90000)
 
+  it('C2 — la carte « Réessayer » réussit : le lien de la phrase d’échec remplit aussitôt', async () => {
+    const { clic, solder, retaper, compose } = await ouvrir()
+    await solder(rend(6, 7))
+    await retaper('5000')
+    await clic(auto())
+    await solder(echoue(DELAI))
+    await clic(carte())
+    await solder(rend(10, 12))
+    expect(compose).not.toHaveBeenCalled()
+    await clic(lien())
+    expect(texte()).not.toContain('Dimensionnement en cours')
+    expect(texte()).not.toContain('rien n’a été rempli')
+    expect(compose).toHaveBeenCalledTimes(1)
+    expect(compose.mock.calls[0][0].kwc).toBe(7.1)
+    expect(compose.mock.calls[0][0].dimensionnement_avec.nb_panneaux).toBe(12)
+  }, 90000)
+
   it('C3 — sans panne, « Recalculer » et « Appliquer » PENDANT le calcul ne composent rien', async () => {
     const { clic, solder, retaper, compose } = await ouvrir()
     await solder(rend(6, 7))

@@ -236,9 +236,10 @@ export function useCompositionEcran(ctx) {
   // finit par une phrase claire et « Réessayer », qui relance l'aperçu, rouvre l'attente et garde le clic retenu.
   const echecMoteur = useRef(null)
   useEffect(() => { echecMoteur.current = roi?.reessayer ? { message: roi.message, reessayer: roi.reessayer } : null })
+  // La carte a pu relancer (et réussir) entre-temps : sans échec en cours, le lien rejoue le clic tel quel.
   const rejouer = () => {
     const echec = echecMoteur.current
-    if (!echec) return
+    if (!echec) return relanceAutoFill.current?.()
     autoFillEnAttente.current = true
     dispatchSizing({ type: 'MOTEUR_RELANCE' })
     setErrors(e => ({ ...e, autofill: MESSAGE_ETUDE_EN_COURS }))
