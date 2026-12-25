@@ -2481,3 +2481,13 @@ Tests du delta : Django 187 (4 échecs + 1 erreur, tous ci-dessus) ; vitest 853/
 **Branches du banc** : aucune n'est dans la tête. `cloud-banc86` `db5489f070` : 0 conflit, **prenable** (lève les points 2, 3, 4, 10 et les 2 tests Django). `cloud-restes-87-corrige` : **ne pas la fusionner entière** (elle ramène tout `integration-85`, 652 fichiers, et les traces à jetons) — reprendre `07d9db2243`, `6e5842657c`, `01e1a83f31` ; branche propre en cours (`lot69/cloud-restes-87-propre`).
 
 Non vérifié : `estimatorRuntimePro10Pro11` entier, suites complètes, vrai téléphone.
+
+## `lot69/cloud-pose-en-l-corrige` @ `eae7e793ec` — les deux corrections exigées sont faites (lane du banc ; contre-vérification Opus lancée — **reprendre jusqu'à `fcf16610c8` en attendant**)
+
+**VU D'UN CLIENT — change l'affichage de documents ANCIENS (correction)** : le plan 2D des poses portrait fabriquées par `main`, dessiné à tort en paysage depuis le 21/11/2026, est remis dans le bon sens : 253 documents / 262 pans, **8 227 paires en chevauchement → 0**. Vues touchées : page client de l'ERP sans 3D, relevé de visite, calage photo. Documents paysage (249) et sans sens (104 pans) : identiques sur les 4 lecteurs. 3D et repli des portraits : identiques 262/262 — seul le plan 2D change.
+
+- `108cb9f7a3` — **« Auto » rend de nouveau la pose optimale** après un clic de sens en placement libre : après « portrait » 5/25 → **25/25**, après « paysage » 4/25 → **25/25** (ce cas, non testé avant, était cassé aussi). Cause : `roof-tool-pro11.ts:3567` rentrait en pose libre et `layoutEditor.ts:1474` re-figeait le sens ; le clic sur une puce le relâche (`freeMode.ts::relacherSensFige`).
+- `eae7e793ec` — plan 2D et repli lisent `panelOrientation` : sur 532 documents mixtes et uniformes, plan 2D 121 documents / 3 626 paires → 0, repli 2 / 63 → 0 ; 3D 0 → 0. Écart plan 2D / grille 3D : 760 mm → 0,001 mm.
+- **Reste visible (dit par la lane, « hérité »)** : un document sans `panelOrientation` — dont une pose libre avec un module tourné à la main — reste dessiné en paysage au plan 2D : 7 documents libres sur 114 (134 paires). À qualifier : la tête écrit-elle elle-même de tels documents ? (demandé à la contre-vérification). 33 documents de sonde gardent 82 à 99 mm d'écart avec la 3D (cause déduite, non prouvée).
+- Hérités non corrigés (à trancher) : inclinaison / est-ouest / marge gardent les positions après la confirmation « remplacera votre placement » ; 2 documents libres changent d'azimut à la réouverture.
+- Gros fichiers inchangés (4 409 / 5 352 / 3 030 / 2 040 / 3 165). Vitest 172 fichiers, 7 283 verts (1 rouge de `dist` périmé, 137/137 après build) ; `allerRetourDocument` 58/58 ; frontend 226/226 ; `check`, `build`, gardes rc 0 ; aucun conflit avec 86.
