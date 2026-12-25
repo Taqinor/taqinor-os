@@ -372,6 +372,9 @@ def _protection_et_cable_ac(catalogue, ondu, entrees, lignes, alertes,
             'protection_ac', disj,
             'Disjoncteur AC %g A %dP — sortie %s' % (calibre, poles, nom), 1, 'u',
             designation_moteur=True))
+        # Sa désignation nomme l'onduleur : sans rôle dit ici, le classement par
+        # mots-clés rangerait l'organe parmi les onduleurs (« 4 × » pour 2 vendus).
+        lignes[-1]['role_devis'] = 'tableau'
     longueur = _f(entrees.get('longueur_ac_m'))
     defaut = longueur is None or longueur <= 0
     if defaut:

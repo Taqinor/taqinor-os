@@ -2331,6 +2331,7 @@
       "produit": "<masque>",
       "quantite": 1,
       "role": "protection_ac",
+      "role_devis": "tableau",
       "unite": "u"
      },
      {
@@ -4829,7 +4830,7 @@
    "quantite": "1.00",
    "quantite_manuelle": false,
    "remise": "0.00",
-   "role_devis": "onduleur_reseau",
+   "role_devis": "tableau",
    "taux_tva": "20.00",
    "tva_base_legale": "",
    "type_ligne": "produit",

@@ -58,6 +58,10 @@ class _FauxProduit:
         self.nom = nom
         self.marque = marque
         self.description = description
+        # Rôles lus par le compte d'onduleurs : défauts du modèle ``Produit``.
+        self.role_devis = None
+        self.role_pompage = ""
+        self.role_ci = ""
         if fiche is not None:
             self.fiche_technique = fiche
 
