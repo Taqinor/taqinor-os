@@ -4,15 +4,22 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { todayLocalIso } from './dateLocale.js'
 
-test('23:30 UTC la veille = déjà le lendemain à Casablanca (UTC+1)', () => {
-  const t = new Date('2026-10-07T23:30:00Z')
-  // Décalage réel du fuseau selon la base tz du runtime (UTC+1 hors Ramadan ;
-  // certaines bases tz de runner CI diffèrent) : le test suit la base, pas une constante.
-  const off = new Intl.DateTimeFormat('en', { timeZone: 'Africa/Casablanca', timeZoneName: 'longOffset' })
-    .formatToParts(t).find((p) => p.type === 'timeZoneName').value
-  assert.equal(todayLocalIso(t), off === 'GMT+01:00' ? '2026-10-08' : '2026-10-07')
-  // La forme UTC naïve, elle, donnerait la veille : c'est le défaut corrigé.
-  assert.equal(t.toISOString().slice(0, 10), '2026-10-07')
+test('L5-CH4 — base de fuseaux périmée (Casablanca encore à UTC+1) : le jour affiché reste celui du serveur', () => {
+  // Entre 23 h et minuit, l'en-tête « Aujourd'hui » annonçait DEMAIN sur un tel
+  // poste, alors que le serveur (à l'heure GMT) comptait encore le jour courant.
+  const Reel = Intl.DateTimeFormat
+  Intl.DateTimeFormat = function (langue, options = {}) {
+    const perimee = options.timeZone === 'Africa/Casablanca'
+    return new Reel(langue, perimee ? { ...options, timeZone: 'Etc/GMT-1' } : options)
+  }
+  try {
+    assert.equal(todayLocalIso(new Date('2026-12-25T23:30:00Z')), '2026-12-25')
+    assert.equal(todayLocalIso(new Date('2026-12-26T00:30:00Z')), '2026-12-26')
+    // Avant le décret, l'heure du Maroc est bien UTC+1.
+    assert.equal(todayLocalIso(new Date('2026-09-19T23:30:00Z')), '2026-09-20')
+  } finally {
+    Intl.DateTimeFormat = Reel
+  }
 })
 
 test('23:30 UTC la veille, 2025 : lendemain à Casablanca en dur', () => {
@@ -29,19 +36,6 @@ test('P94-08 — heure du Maroc : GMT depuis le 20/09/2026, UTC+1 avant, quelle 
   assert.equal(heureMaroc('2026-09-19T03:40:00Z'), '04:40')
   assert.equal(heureMaroc('illisible'), '')
   assert.equal(todayLocalIso(new Date('2026-12-21T23:30:00Z'), fuseauMaroc('2026-12-21T23:30:00Z')), '2026-12-21')
-})
-
-test('T13 — aujourd\'hui à 23 h 30 au Maroc, navigateur à la base de fuseaux ancienne : la date du serveur, pas demain', (t) => {
-  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-24T23:30:00Z') })
-  const Vrai = Intl.DateTimeFormat
-  // Base d'avant le décret : Casablanca encore à UTC+1.
-  t.mock.method(Intl, 'DateTimeFormat', function Ancienne(langue, o) {
-    return new Vrai(langue, { ...o, timeZone: o?.timeZone === 'Africa/Casablanca' ? 'Etc/GMT-1' : o?.timeZone })
-  })
-  assert.equal(todayLocalIso(new Date()), '2026-12-25') // la base simulée est bien l'ancienne
-  assert.equal(todayLocalIso(), '2026-12-24')
-  t.mock.timers.setTime(Date.parse('2026-12-25T00:06:00Z'))
-  assert.equal(todayLocalIso(), '2026-12-25')
 })
 
 test('milieu de journée : même date', () => {
