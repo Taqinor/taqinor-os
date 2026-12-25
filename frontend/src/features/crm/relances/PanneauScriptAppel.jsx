@@ -34,6 +34,7 @@ import crmApi from '../../../api/crmApi'
 import fieldLabels from '../workspace/fieldLabels'
 import { COMMERCIAL_CATEGORY_QUESTIONS } from '../../ventes/solar'
 import MessageVisiteDialog from './MessageVisiteDialog'
+import { RAISON_WHATSAPP_OPPOSE } from '../stages'
 import {
   guidanceAppel, texteQuestion, decouperQuestion, scriptTouche,
   normaliserSaisie, messageErreurServeur, fenetreAppel,
@@ -397,6 +398,7 @@ export default function PanneauScriptAppel({
   const [score, setScore] = useState(null)
 
   const etapeId = etape?.id ?? null
+  const oppose = !!etape?.lead_ne_plus_contacter
   // Le script de la LIGNE : une touche d'APPEL qui porte un gabarit (CAD78).
   const scriptLigne = Boolean(etape) && etape.canal === 'appel' && Boolean(etape.template_cle)
 
@@ -823,12 +825,14 @@ export default function PanneauScriptAppel({
               {visitePointEau.motifs.map((m) => <li key={m}>{m}</li>)}
             </ul>
           )}
-          <Button
-            type="button" size="sm" variant="outline" className="self-start"
-            onClick={() => setMessagePointEau(true)}
-          >
-            Proposer la visite (message)
-          </Button>
+          {oppose ? <p>{RAISON_WHATSAPP_OPPOSE}</p> : (
+            <Button
+              type="button" size="sm" variant="outline" className="self-start"
+              onClick={() => setMessagePointEau(true)}
+            >
+              Proposer la visite (message)
+            </Button>
+          )}
           <MessageVisiteDialog
             leadId={leadId} cle="visite_releve_point_eau" etapeId={etapeId}
             open={messagePointEau} onOpenChange={setMessagePointEau}
@@ -848,12 +852,14 @@ export default function PanneauScriptAppel({
               {visitePro.motifs.map((m) => <li key={m}>{m}</li>)}
             </ul>
           )}
-          <Button
-            type="button" size="sm" variant="outline" className="self-start"
-            onClick={() => setMessageVisitePro(true)}
-          >
-            Proposer la visite (message)
-          </Button>
+          {oppose ? <p>{RAISON_WHATSAPP_OPPOSE}</p> : (
+            <Button
+              type="button" size="sm" variant="outline" className="self-start"
+              onClick={() => setMessageVisitePro(true)}
+            >
+              Proposer la visite (message)
+            </Button>
+          )}
           <MessageVisiteDialog
             leadId={leadId} cle="visite_proposition" etapeId={etapeId}
             open={messageVisitePro} onOpenChange={setMessageVisitePro}

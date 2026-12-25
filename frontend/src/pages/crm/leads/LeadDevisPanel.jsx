@@ -32,6 +32,7 @@ import { jumpToField } from '../../../features/crm/workspace/jumpToField'
 import EnvoiDevisDialog from '../../../features/crm/workspace/EnvoiDevisDialog'
 import ChampDecimal from '../../../features/crm/workspace/ChampDecimal'
 import { useEnvoiDevis } from '../../../features/crm/workspace/useEnvoiDevis'
+import { estOppose } from '../../../features/crm/stages'
 import { missingFieldTarget } from '../../../features/crm/workspace/missingFields'
 import fieldLabels from '../../../features/crm/workspace/fieldLabels'
 // AGQ25 — le journal du devis automatique, même rendu que le générateur.
@@ -169,6 +170,7 @@ export default function LeadDevisPanel({ lead, mode, onClose, onDevisChanged, ex
   // devis (canaux WhatsApp / e-mail / copier le lien, réglages sous « Avancé »).
   // Un envoi relit la fiche (le devis passe « envoyé », le funnel avance).
   const envoi = useEnvoiDevis({
+    oppose: estOppose(lead),
     leadPhone: (lead.whatsapp || lead.telephone || '').trim(),
     leadEmail: (lead.email || '').trim(),
     leadNom: `${lead.nom ?? ''} ${lead.prenom ?? ''}`.trim(),

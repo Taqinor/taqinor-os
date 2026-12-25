@@ -24,6 +24,7 @@ import PaiementDialog from '../../../pages/ventes/PaiementDialog'
 import {
   AnnulationFactureDialog, SuppressionBrouillonDialog,
 } from '../../../pages/ventes/factureList/AnnulationFactureDialog'
+import { RAISON_WHATSAPP_OPPOSE } from '../../crm/stages'
 import { useActionsVente } from './useActionsVente'
 import { CIBLE_TACTILE } from './venteEtat'
 
@@ -47,7 +48,7 @@ const estProvisoire = (reference) => String(reference || '').startsWith('BROUILL
 const normaliser = (v) => String(v ?? '').trim().replace(/\s/g, '').replace(',', '.')
 
 export default function LigneFactureVente({
-  facture: f, facturesVente = [], onRafraichir, lectureSeule = false,
+  facture: f, facturesVente = [], onRafraichir, lectureSeule = false, oppose = false,
 }) {
   const actions = useActionsVente({ onSucces: onRafraichir })
   const mobile = useIsMobile()
@@ -103,7 +104,7 @@ export default function LigneFactureVente({
     } },
     peut.encaisser === true && { cle: 'encaisser', label: 'Encaisser', onClick: () => setEncaisser(true) },
     peut.pdf === true && { cle: 'pdf', label: 'PDF', loading: occupe('pdf'), onClick: () => actions.pdf(f) },
-    peut.envoyer === true && { cle: 'whatsapp', label: 'WhatsApp', loading: occupe('envoyer'), onClick: whatsapp },
+    peut.envoyer === true && !oppose && { cle: 'whatsapp', label: 'WhatsApp', loading: occupe('envoyer'), onClick: whatsapp },
     peut.envoyer === true && { cle: 'email', label: 'E-mail', disabled: occupe('envoyer'), onClick: email },
     peut.modifier_montant === true && montant === null && {
       cle: 'montant', label: 'Modifier le montant', onClick: () => setMontant(String(f.total_ttc ?? '')),
@@ -166,6 +167,7 @@ export default function LigneFactureVente({
           )}
         </div>
       )}
+      {peut.envoyer === true && oppose && <p className="gen-hint">{RAISON_WHATSAPP_OPPOSE}</p>}
       {montant !== null && (
         <form className="flex flex-wrap items-end gap-2" onSubmit={enregistrerMontant} noValidate>
           <label className="grid gap-1">

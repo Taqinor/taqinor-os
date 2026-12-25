@@ -13,6 +13,7 @@ import { useState, useEffect, useCallback } from 'react'
 import crmApi from '../../../api/crmApi'
 import fetchAllPages from '../../../utils/fetchAllPages'
 import { formatDateTime } from '../../../lib/format'
+import { RAISON_WHATSAPP_OPPOSE } from '../../../features/crm/stages'
 import { Badge, Button, Input, Label } from '../../../ui'
 // LW6 — toast d'erreur explicite quand l'annulation échoue (import direct,
 // même convention que PlaybookChecklistPanel.jsx/KanbanView.jsx dans ce
@@ -20,6 +21,7 @@ import { Badge, Button, Input, Label } from '../../../ui'
 // `node --test`, donc aucune contrainte d'import paresseux ici).
 import { toast } from '../../../ui/confirm'
 import { useConfirmDialog } from '../../../ui/confirm'
+import { messageVisiteExistante } from '../../../features/visites/visiteExistante'
 import { downloadBlobInGesture, filenameFromResponse } from '../../../utils/downloadBlob'
 
 const STATUS_LABELS = {
@@ -32,7 +34,7 @@ const STATUS_LABELS = {
 // VX245(a)/(b) — l'endpoint .ics est authentifié JWT : jamais un `<a href>`
 // brut, le fichier passe par axios puis par le helper partagé de téléchargement.
 
-export default function AppointmentBooker({ leadId }) {
+export default function AppointmentBooker({ leadId, oppose = false }) {
   const [open, setOpen] = useState(false)
   const [scheduledAt, setScheduledAt] = useState('')
   const [notes, setNotes] = useState('')
@@ -62,6 +64,25 @@ export default function AppointmentBooker({ leadId }) {
 
   useEffect(() => { load() }, [load])
 
+  // D-CHL5-74 — un second rendez-vous REMPLACE la visite à venir : le serveur
+  // le refuse sans accord. Rend false si l'utilisateur garde celle qui existe.
+  async function creerOuRemplacer(corps) {
+    try {
+      await crmApi.createAppointment(corps)
+    } catch (err) {
+      const dejaPosee = messageVisiteExistante(err)
+      if (!dejaPosee) throw err
+      const ok = await confirm({
+        title: dejaPosee,
+        confirmLabel: 'Remplacer la visite',
+        cancelLabel: 'Garder',
+      })
+      if (!ok) return false
+      await crmApi.createAppointment({ ...corps, replanifier: true })
+    }
+    return true
+  }
+
   // LW6 — plus de balise `form` (soumission au clic ET à Entrée, gérée
   // localement ci-dessous) : `e` peut désormais être un KeyboardEvent, un
   // MouseEvent, ou absent — `preventDefault` optionnel, jamais requis
@@ -73,7 +94,7 @@ export default function AppointmentBooker({ leadId }) {
     setError(null)
     setChampNotes(false)
     try {
-      await crmApi.createAppointment({ lead: leadId, scheduled_at: scheduledAt, notes })
+      if (!await creerOuRemplacer({ lead: leadId, scheduled_at: scheduledAt, notes })) return
       setOpen(false)
       setScheduledAt('')
       setNotes('')
@@ -189,14 +210,16 @@ export default function AppointmentBooker({ leadId }) {
                 </button>
                 {/* VX245(b) — aperçu de confirmation WhatsApp (jamais un envoi
                     automatique — le commercial ouvre wa.me lui-même). */}
-                <button
-                  type="button"
-                  onClick={() => handleConfirmWhatsapp(a.id)}
-                  className="lw-booker-link lw-booker-link--success"
-                  title="Aperçu du message de confirmation WhatsApp"
-                >
-                  Confirmer par WhatsApp
-                </button>
+                {!oppose && (
+                  <button
+                    type="button"
+                    onClick={() => handleConfirmWhatsapp(a.id)}
+                    className="lw-booker-link lw-booker-link--success"
+                    title="Aperçu du message de confirmation WhatsApp"
+                  >
+                    Confirmer par WhatsApp
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => handleCancel(a.id)}
@@ -209,9 +232,10 @@ export default function AppointmentBooker({ leadId }) {
               </div>
             ))}
           </div>
+          {oppose && <p className="gen-hint">{RAISON_WHATSAPP_OPPOSE}</p>}
           {/* VX245(b) — aperçu inline (pas de Dialog ici — composant léger)
               avant ouverture de wa.me. Jamais un envoi automatique. */}
-          {waPreview && (
+          {waPreview && !oppose && (
             <div className="lw-booker-wa-preview">
               <div className="lw-booker-wa-preview-title">
                 Aperçu du message WhatsApp

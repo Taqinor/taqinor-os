@@ -117,7 +117,7 @@ function useMarqueSociete() {
  *  (le devis passe « envoyé », le funnel avance — QJ-FUNNEL). */
 export function useEnvoiDevis({
   leadPhone, leadEmail, leadNom, onRefresh, leadId = null, relanceActuelle = null,
-  agricole = false,
+  agricole = false, oppose = false,
 }) {
   const reglages = useReglagesLien()
   const relance = useRelanceJ3({ leadId, relanceActuelle })
@@ -136,7 +136,7 @@ export function useEnvoiDevis({
   // simple « Ouvrir » (qui n'envoie pas) ni l'aperçu interne.
   const [liensEnvoyes, setLiensEnvoyes] = useState({}) // id -> url absolue
   // Pourquoi un canal est grisé — tiré des données de la fiche, jamais deviné.
-  const raisonWhatsApp = leadPhoneOk ? null
+  const raisonWhatsApp = leadPhoneOk || oppose ? null
     : (leadPhone || '').trim()
       ? `le numéro « ${(leadPhone || '').trim()} » n’est pas un numéro exploitable`
       : 'aucun numéro de téléphone sur la fiche du lead'
@@ -211,7 +211,7 @@ export function useEnvoiDevis({
   })
   // WhatsApp PAR devis : on partage la PAGE CLIENT web, MÊME message que l'outil 3D.
   const envoyerWhatsAppUnique = (d) => {
-    if (!leadPhoneOk) return undefined
+    if (oppose || !leadPhoneOk) return undefined
     return lancer(`w-${d.id}`, 'Lien WhatsApp indisponible.', async () => {
       const url = await mint(d, { envoi: true })
       const waUrl = buildWaUrl(normalizePhoneE164(leadPhone), proposalWhatsappText(leadNom, url, { agricole, marque: marqueSociete() }))
@@ -248,7 +248,7 @@ export function useEnvoiDevis({
   }
 
   return {
-    ...reglages, leadPhoneOk, leadEmail, raisonWhatsApp, raisonEmail,
+    ...reglages, oppose, leadPhoneOk, leadEmail, raisonWhatsApp, raisonEmail,
     lienEnvoye: (d) => liensEnvoyes[d.id] ?? null,
     relance, linkBusy, copiedId, copiedInterneId,
     actionMsg, setActionMsg, editTaillesOuvert, setEditTaillesOuvert,

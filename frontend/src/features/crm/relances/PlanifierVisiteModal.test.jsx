@@ -133,6 +133,47 @@ describe('AVIS10 PlanifierVisiteModal — créneau', () => {
   })
 })
 
+describe('D-CHL5-74 PlanifierVisiteModal — une visite existe déjà', () => {
+  const refus = () => ({
+    response: {
+      status: 409,
+      data: documentContrat('crm', 'lead_visite_planifier').exemple_visite_existante,
+    },
+  })
+  const planifier = async () => {
+    await waitFor(() => expect(screen.getByRole('option', { name: 'Youssef Technicien' })).toBeInTheDocument())
+    fireEvent.change(screen.getByLabelText(/Date prévue/), { target: { value: '2026-12-10' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Planifier la visite' }))
+  }
+
+  it('dit la visite posée, ne remplace qu’après « Remplacer la visite »', async () => {
+    crmApi.planifierVisiteLead.mockRejectedValueOnce(refus())
+      .mockResolvedValueOnce({ data: exempleContrat('crm', 'lead_visite_planifier') })
+    const { onOpenChange, onPlanifie } = monter({ etapeId: 77, noteEtape: 'ok' })
+    await planifier()
+    expect(await screen.findByTestId('visite-existante'))
+      .toHaveTextContent('Une visite existe le 24/09/2026 à 9h30, avec Youssef Alami.')
+    expect(crmApi.planifierVisiteLead).toHaveBeenCalledTimes(1)
+    expect(onPlanifie).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Remplacer la visite' }))
+    await waitFor(() => expect(crmApi.planifierVisiteLead).toHaveBeenLastCalledWith(1489, {
+      date_prevue: '2026-12-10', etape: 77, note_etape: 'ok', replanifier: true,
+    }))
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+    expect(toastSuccess).toHaveBeenCalledWith(expect.stringContaining('Visite déplacée'))
+  })
+
+  it('« Annuler » garde la visite : aucun second appel', async () => {
+    crmApi.planifierVisiteLead.mockRejectedValueOnce(refus())
+    const { onOpenChange } = monter()
+    await planifier()
+    await screen.findByTestId('visite-existante')
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }))
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(crmApi.planifierVisiteLead).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('AVIS333 PlanifierVisiteModal — formulaire unique', () => {
   it('champ « Technicien » (nom complet), types nommés comme la page, durée 60 / 90', async () => {
     monter()

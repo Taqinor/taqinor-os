@@ -12,6 +12,7 @@ import { errorMessageFrom } from '../../../lib/toast'
 // Même helper WhatsApp que DevisTab.jsx (buildWaUrl) — un seul lien wa.me,
 // un seul endroit qui sait le construire.
 import { buildWaUrl } from '../../ventes/clientProposalLink'
+import { RAISON_WHATSAPP_OPPOSE, estOppose } from '../stages'
 import {
   sectionsVisibles, questionsDepuisReponse, questionsPourEnvoi,
   nbSectionsChoisies, questionnaireWhatsappText, messageRefusSection,
@@ -113,7 +114,7 @@ export default function QuestionnaireDialog({ lead, onClose }) {
 
   // Le lien ENVOYÉ au client est TOUJOURS `data.url` — jamais `url_interne`.
   const envoyerWhatsApp = () => {
-    if (!waPhone || !data?.url) return
+    if (estOppose(lead) || !waPhone || !data?.url) return
     const waUrl = buildWaUrl(waPhone, questionnaireWhatsappText(prenom, data.url))
     if (waUrl) window.open(waUrl, '_blank', 'noopener')
   }
@@ -180,16 +181,18 @@ export default function QuestionnaireDialog({ lead, onClose }) {
                   >
                     <ExternalLink size={14} aria-hidden="true" />
                   </Button>
-                  <Button
-                    type="button" size="sm" variant="outline"
-                    disabled={!waPhone}
-                    title={waPhone
-                      ? 'Envoyer le lien du questionnaire par WhatsApp'
-                      : 'Aucun numéro de téléphone exploitable'}
-                    onClick={envoyerWhatsApp}
-                  >
-                    <MessageCircle size={14} aria-hidden="true" /> WhatsApp
-                  </Button>
+                  {!estOppose(lead) && (
+                    <Button
+                      type="button" size="sm" variant="outline"
+                      disabled={!waPhone}
+                      title={waPhone
+                        ? 'Envoyer le lien du questionnaire par WhatsApp'
+                        : 'Aucun numéro de téléphone exploitable'}
+                      onClick={envoyerWhatsApp}
+                    >
+                      <MessageCircle size={14} aria-hidden="true" /> WhatsApp
+                    </Button>
+                  )}
                 </div>
 
                 {data.expires_at && (
@@ -228,6 +231,7 @@ export default function QuestionnaireDialog({ lead, onClose }) {
               </>
             )}
 
+            {estOppose(lead) && <p className="gen-hint">{RAISON_WHATSAPP_OPPOSE}</p>}
             {!leadPhone && (
               <p className="gen-hint">Aucun numéro de téléphone pour ce lead.</p>
             )}

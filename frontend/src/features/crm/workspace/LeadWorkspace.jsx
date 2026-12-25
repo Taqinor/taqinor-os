@@ -24,7 +24,7 @@ import { useFocusedRecordShortcuts, LEAD_STAGE_SHORTCUTS, dialogueParDessus } fr
 import { pushRecentEntity } from '../../../providers/commandActions'
 import { normalizePhoneE164 } from '../../../lib/format'
 import { buildWaUrl } from '../../../lib/contactLinks'
-import { COLD_STAGE, isStageMoveBackward } from '../stages'
+import { COLD_STAGE, RAISON_WHATSAPP_OPPOSE, isStageMoveBackward } from '../stages'
 import { useRaisonFroid } from '../useRaisonFroid'
 import { useSaisieCourte } from '../useSaisieCourte'
 import { isSortieSigne } from '../stages'
@@ -35,7 +35,7 @@ import { useConfirmerRecul } from '../confirmRecul'
 import { useLeadDraft, rememberVille } from './useLeadDraft'
 import useHistoriqueLead from './useHistoriqueLead'
 import { schedulePrefetch } from './leadPrefetch'
-import { getField, usersAvecResponsable } from './draftCore'
+import { getField, leadOppose, usersAvecResponsable } from './draftCore'
 import { sectionDuChamp } from './missingFields'
 import { jumpToField } from './jumpToField'
 import fieldLabels, { LIBELLES_SECTIONS } from './fieldLabels'
@@ -640,10 +640,11 @@ export default function LeadWorkspace({
   // rail contexte (LW19-LW21, ContextRail toujours un placeholder à ce jour)
   // n'a pas ses onglets — même patron d'événement `lw:open-*` que le
   // raccourci « n » ci-dessous, DOCUMENTÉ pour cette lane-là (voir rapport).
+  const oppose = leadOppose(state)
   const paletteActions = useMemo(() => {
     if (mode !== 'edit' || !leadId) return []
     return [
-      {
+      !oppose && {
         id: 'lw-wa-devis',
         label: 'Envoyer les devis par WhatsApp',
         run: () => window.dispatchEvent(new CustomEvent('lw:open-whatsapp-composer', { detail: { leadId } })),
@@ -669,8 +670,8 @@ export default function LeadWorkspace({
       ...SECTION_JUMP_TARGETS.map((s) => ({
         id: `lw-goto-${s.id}`, label: s.label, run: () => goToSection(s.id),
       })),
-    ]
-  }, [mode, leadId, leadArchived, onAction])
+    ].filter(Boolean)
+  }, [mode, leadId, leadArchived, onAction, oppose])
 
   useEffect(() => {
     if (!paletteActions.length) return undefined
@@ -1018,19 +1019,23 @@ export default function LeadWorkspace({
             <span aria-hidden="true">☎</span>
             <span>Appeler</span>
           </button>
-          <button
-            type="button"
-            className="lw-thumbbar-btn"
-            disabled={!waPhone}
-            onClick={() => {
-              // QJR635 — constructeur wa.me unique (lib/contactLinks).
-              const url = buildWaUrl(waPhone)
-              if (url) window.open(url, '_blank', 'noopener')
-            }}
-          >
-            <span aria-hidden="true">🟢</span>
-            <span>WhatsApp</span>
-          </button>
+          {oppose ? (
+            <p className="gen-hint flex-1 self-center px-2 text-center">{RAISON_WHATSAPP_OPPOSE}</p>
+          ) : (
+            <button
+              type="button"
+              className="lw-thumbbar-btn"
+              disabled={!waPhone}
+              onClick={() => {
+                // QJR635 — constructeur wa.me unique (lib/contactLinks).
+                const url = buildWaUrl(waPhone)
+                if (url) window.open(url, '_blank', 'noopener')
+              }}
+            >
+              <span aria-hidden="true">🟢</span>
+              <span>WhatsApp</span>
+            </button>
+          )}
           <button
             type="button"
             className="lw-thumbbar-btn"
