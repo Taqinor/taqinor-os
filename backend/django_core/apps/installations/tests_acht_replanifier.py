@@ -260,8 +260,8 @@ CONTRAT_PLANIFIER = (Path(__file__).resolve().parent / 'contract_samples'
 class PlanifierPoseAssistantTests(TestCase):
     """Copilote vague 2 (CHTA5) — ``POST chantiers/<pk>/planifier-pose/`` :
     la pose OUVERTE est déplacée par le service unique ``replanifier``
-    (compteur, confirmation remise à zéro), sinon créée ; date et technicien du
-    chantier posés ; statut INCHANGÉ ; refus nommés sans rien écrire.
+    (compteur, confirmation remise à zéro), sinon créée ; date du chantier
+    posée ; statut et responsable INCHANGÉS ; refus nommés sans rien écrire.
     Même jeu de données que :class:`ReplanifierTests`."""
 
     setUp = ReplanifierTests.setUp
@@ -298,6 +298,8 @@ class PlanifierPoseAssistantTests(TestCase):
         self.assertEqual(r.data['liens']['intervention_pose'], f'/interventions?id={self.iv.id}')
 
     def test_cree_la_pose_au_technicien_donne(self):
+        """ACHT1955 — le technicien va à l'intervention ; le responsable du
+        chantier reste (ici : personne), et plus rien ne dit « sans technicien »."""
         inst = self.iv.installation
         self.iv.delete()
         tech = User.objects.create_user(username='tech-chta5', password='x',
@@ -309,9 +311,40 @@ class PlanifierPoseAssistantTests(TestCase):
         pose = Intervention.objects.get(installation=inst, type_intervention='pose')
         self.assertEqual((pose.technicien_id, pose.date_prevue), (tech.id, jour))
         inst.refresh_from_db()
-        self.assertEqual(inst.technicien_responsable_id, tech.id)
+        self.assertIsNone(inst.technicien_responsable_id)
+        self.assertNotEqual(r.data['a_faire'], 'assigner_technicien')
         self.assertEqual(r.data['planning']['technicien']['id'], tech.id)
         self.assertEqual(r.data['planning']['intervention_pose']['id'], pose.id)
+
+    def test_dater_ne_change_jamais_le_responsable_mais_le_technicien_voit_le_chantier(self):
+        inst = self.iv.installation
+        chef, tech = [User.objects.create_user(
+            username=nom, password='x', company=self.company, role_legacy='responsable')
+            for nom in ('chef-acht1955', 'autre-acht1955')]
+        poseur = User.objects.create_user(
+            username='poseur-acht1955', password='x', company=self.company,
+            role=Role.objects.create(company=self.company, nom='Technicien',
+                                     permissions=list(TECHNICIEN_PERMISSIONS)))
+        Installation.objects.filter(pk=inst.pk).update(technicien_responsable=chef)
+        for corps_tech, url, corps in (
+                (tech, self._url(inst), {'date_pose_prevue': self._jour(3).isoformat()}),
+                (poseur, self._url(inst).replace('planifier-pose', 'deplacer-pose'),
+                 {'jours': [{'intervention': self.iv.pk, 'date': self._jour(4).isoformat()}]})):
+            with self.subTest(url=url):
+                r = self.api.post(url, dict(corps, technicien=corps_tech.pk), format='json')
+                self.assertEqual(r.status_code, 200, r.data)
+                inst.refresh_from_db()
+                self.iv.refresh_from_db()
+                self.assertEqual((inst.technicien_responsable_id, self.iv.technicien_id),
+                                 (chef.pk, corps_tech.pk))
+                self.assertEqual(r.data['planning']['technicien']['id'], corps_tech.pk)
+        terrain = APIClient()
+        terrain.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(poseur)}')
+        base = '/api/django/installations/chantiers/'
+        self.assertEqual(terrain.get(f'{base}{inst.pk}/').status_code, 200)
+        r = terrain.get(base, {'mine': '1'})
+        lignes = r.data['results'] if isinstance(r.data, dict) else r.data
+        self.assertEqual([li['id'] for li in lignes], [inst.pk])
 
     def test_refus_nommes_sans_ecriture(self):
         demain = self._jour(1).isoformat()
@@ -321,6 +354,8 @@ class PlanifierPoseAssistantTests(TestCase):
              'motif_override_acompte', 'champ_refuse'),
             ({'date_pose_prevue': demain, 'technicien': 2147483000}, 409, 'technicien',
              'technicien_inconnu'),
+            ({'date_pose_prevue': demain, 'technicien': self.user.id, 'creer_intervention': False},
+             409, 'technicien', 'technicien_sans_intervention'),
             ({'date_pose_prevue': demain, 'date_pose_fin_prevue': self._jour(0).isoformat()},
              409, 'date_pose_fin_prevue', 'fin_avant_debut'),
         ]

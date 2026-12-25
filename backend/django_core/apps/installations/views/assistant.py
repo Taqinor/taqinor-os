@@ -213,8 +213,8 @@ class ChantierAssistantMixin:
                                 DroitDeLaGrille('intervention_gerer'),
                                 DroitDeLaGrille('technicien_assign', champ='technicien')])
     def planifier_pose(self, request, pk=None):
-        """CHTA5 — pose la date et le technicien du chantier ET l'intervention
-        de pose ; le statut ne change pas ; refus nommés (409 / 400)."""
+        """CHTA5 — pose la date du chantier ET l'intervention de pose, avec
+        son technicien ; statut et responsable du chantier ne changent pas ; refus nommés (409 / 400)."""
         inst = self._chantier_assistant()  # 404 AVANT le corps : un autre id = 404
         corps = _corps_strict(request, PlanifierPoseRequete)
         try:
