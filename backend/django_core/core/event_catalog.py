@@ -199,8 +199,9 @@ CATALOG = {
         "L'équipe réécrit l'échéancier convenu d'un devis accepté.",
         ['devis', 'user']),
     'reste_du_facture_augmente': _e(
-        "Le reste dû d'une facture remonte : saisie de paiement annulée ou "
-        'note de débit créée.',
+        "Le reste dû d'une facture remonte : saisie de paiement annulée, "
+        'paiement réaffecté ou supprimé, abandon repris, facture remise en '
+        'brouillon ou note de débit créée.',
         ['facture', 'company', 'source']),
     'facture_fournisseur_creee': _e(
         'Une facture fournisseur est créée.',
