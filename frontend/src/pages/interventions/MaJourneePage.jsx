@@ -232,9 +232,14 @@ function usePrenom() {
   return useSyncExternalStore(store?.subscribe ?? sansAbonnement,
     () => String(store?.getState().auth?.user?.first_name ?? '').trim())
 }
+// ACHT1953 — le compte connecté, LU À L'INSTANT : le tampon GPS le relit avant chaque envoi.
+const useLireCompte = () => {
+  const store = useContext(ReactReduxContext)?.store
+  return useCallback(() => store?.getState().auth?.user?.id ?? null, [store])
+}
 const useIdCompte = () => {
   const store = useContext(ReactReduxContext)?.store
-  return useSyncExternalStore(store?.subscribe ?? sansAbonnement, () => store?.getState().auth?.user?.id ?? null)
+  return useSyncExternalStore(store?.subscribe ?? sansAbonnement, useLireCompte())
 }
 // Accord GPS gardé pour la lecture hors ligne : au nom du COMPTE, vidé à chaque déconnexion
 // (`session-bridge.js::PREFIXES_VIDES_A_LA_DECONNEXION`). Sans compte connu, rien n'est gardé ni lu.
@@ -949,7 +954,8 @@ export default function MaJourneePage() {
   // fermée hors ligne (le suivi s'est démonté à « terminée ») : envoyées à
   // l'ouverture de la page et au retour du réseau, une fois la tournée LUE : elle
   // dit jusqu'à quand une position est acceptée (avant elle, un 409 à l'ouverture).
-  useEffect(() => { if (tourneeServie) viderTamponsGpsEnAttente(tourneeServie) }, [tourneeServie])
+  const lireCompte = useLireCompte()
+  useEffect(() => { if (tourneeServie) viderTamponsGpsEnAttente(tourneeServie, lireCompte) }, [tourneeServie, lireCompte])
   useEffect(() => {
     // Une lecture ratée est déjà relancée au retour du réseau, plus haut.
     const enLigne = () => { if (!aRelire) load() }
@@ -1158,7 +1164,7 @@ export default function MaJourneePage() {
           <div className="ch-journee__gps">
             {/* L'accord de la personne connectée décide seul ; donné ici, il l'emporte aussi sur une
                 tournée lue avant lui (T4-J4). Pas encore de réponse : ni suivi, ni puce. */}
-            <GpsTrackingToggle key={sessionGps.id} compact
+            <GpsTrackingToggle key={`${compte}-${sessionGps.id}`} compact lireCompte={lireCompte}
               intervention={{ ...sessionGps, gps_consentement: consentementGps?.statut !== 'actif'
                 ? consentementGps?.statut ?? null
                 : sessionGps.gps_consentement === 'a_accepter' ? 'actif' : sessionGps.gps_consentement }}
