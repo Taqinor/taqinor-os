@@ -228,8 +228,15 @@ class JoursAEcrireSansBaseTests(SimpleTestCase):
                             / 'chantier_deplacer_pose.json').read_text('utf-8'))['corps_exemple']
         self.assertTrue(DeplacerPoseRequete(data=corps).is_valid())
         self.assertEqual(set(corps), set(DeplacerPoseRequete().fields))
-        double = DeplacerPoseRequete(data={'jours': corps['jours'][:1] * 2})
-        self.assertFalse(double.is_valid())
+        vide = DeplacerPoseRequete(data={'jours': []})
+        self.assertFalse(vide.is_valid())
+
+    def test_le_schema_dit_les_bornes_de_la_liste(self):
+        """Fuzz : « jours » vide passait pour conforme au schéma publié."""
+        from drf_spectacular.generators import SchemaGenerator
+        schema = SchemaGenerator().get_schema(request=None, public=True)
+        jours = schema['components']['schemas']['DeplacerPoseRequeteRequest']['properties']['jours']
+        self.assertEqual((jours['minItems'], jours['maxItems']), (1, 60))
 
     def test_un_jour_oublie_refuse_le_tout_et_le_nomme(self):
         """Un collègue a ajouté un jour depuis l'ouverture du planning."""
@@ -245,7 +252,7 @@ class JoursAEcrireSansBaseTests(SimpleTestCase):
     def test_un_jour_commence_ou_inconnu_refuse_le_tout(self):
         from apps.installations.planification_pose import PoseRefusee, jours_a_ecrire
         poses = [self._pose(1), self._pose(3, 'terminee')]
-        for pk, code in ((3, 'pose_commencee'), (99, 'jour_introuvable')):
+        for pk, code in ((3, 'pose_commencee'), (99, 'jour_introuvable'), (1, 'jour_en_double')):
             with self.subTest(pk=pk), self.assertRaises(PoseRefusee) as levee:
                 jours_a_ecrire(poses, [(1, self.LUNDI), (pk, self.MARDI)])
             self.assertEqual((levee.exception.statut_http, levee.exception.code),
@@ -512,9 +519,11 @@ class PoseSurEquipeAbsenteTests(TestCase):
     def test_deplacer_pose_corps_faux_400_et_jour_d_un_autre_chantier_409(self):
         poses, corps, url = self._trois_jours()
         double = [corps['jours'][0], dict(corps['jours'][1], intervention=poses[0].pk)]
-        for faux in ({}, {'jours': []}, {'jours': double}, dict(corps, motif='x')):
+        for faux in ({}, {'jours': []}, dict(corps, motif='x')):
             with self.subTest(corps=faux):
                 self.assertEqual(self.api.post(url, faux, format='json').status_code, 400)
+        r = self.api.post(url, {'jours': double}, format='json')
+        self.assertEqual((r.status_code, r.data['code']), (409, 'jour_en_double'))
         ailleurs = Installation.objects.create(company=self.company, reference='CH-AILLEURS')
         Intervention.objects.filter(pk=poses[2].pk).update(installation=ailleurs)
         r = self.api.post(url, corps, format='json')

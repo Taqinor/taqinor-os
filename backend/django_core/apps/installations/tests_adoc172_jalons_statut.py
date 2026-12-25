@@ -56,7 +56,8 @@ class JalonsStatutTests(TestCase):
         self._passer(Installation.Statut.MATERIEL_COMMANDE)
         _, ms = self._suivi()
         self.assertTrue(ms['materiel']['done'])
-        self.assertTrue(ms['materiel']['date'])
+        # ACHT1924 : le jour d'un clic n'est pas une date dite au client.
+        self.assertIsNone(ms['materiel']['date'])
         self.assertFalse(ms['installation']['done'])
 
     def test_installe_coche_installation(self):
@@ -64,8 +65,8 @@ class JalonsStatutTests(TestCase):
         self._passer(Installation.Statut.INSTALLE)
         data, ms = self._suivi()
         self.assertTrue(ms['installation']['done'])
-        self.assertTrue(ms['installation']['date'])
-        self.assertEqual(data['mis_a_jour_le'], ms['installation']['date'])
+        self.assertIsNone(ms['installation']['date'])
+        self.assertEqual(data['mis_a_jour_le'], ms['accepte']['date'])
 
     def test_annulation_decoche(self):
         self._passer(Installation.Statut.MATERIEL_COMMANDE)

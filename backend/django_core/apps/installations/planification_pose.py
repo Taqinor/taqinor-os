@@ -144,6 +144,11 @@ def _pose_commencee():
 def jours_a_ecrire(poses, jours):
     """ACHT1935 — ``[(pose, date)]``, le premier jour en tête, pour les couples
     ``(id, date)`` demandés ; un jour introuvable ou commencé refuse le TOUT."""
+    demandes = {pk for pk, _ in jours}
+    if len(demandes) < len(jours):
+        raise PoseRefusee(409, 'jours', 'jour_en_double',
+                          'Un même jour de pose est donné deux fois : '
+                          "rien n'a été déplacé.")
     par_id = {p.pk: p for p in poses}
     if any(pk not in par_id for pk, _ in jours):
         raise PoseRefusee(409, 'jours', 'jour_introuvable',
@@ -151,7 +156,6 @@ def jours_a_ecrire(poses, jours):
                           "rien n'a été déplacé. Rechargez le planning.")
     if not all(_est_ouverte(par_id[pk]) for pk, _ in jours):
         raise _pose_commencee()
-    demandes = {pk for pk, _ in jours}
     # Une pose sans date n'est pas encore un jour : le planning ne l'envoie pas.
     oublies = [p for p in poses if _est_ouverte(p) and p.date_prevue and p.pk not in demandes]
     if oublies:

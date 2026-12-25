@@ -493,7 +493,8 @@ class VenteChangeeTests(TestCase):
                          {contrat.pk, livraison.pk})
         self._rouvert(contrat)
         self._rouvert(livraison)
-        self.assertEqual(self._dossier()['prix_ttc'], '49680.00')
+        # 55 200 − 10 % = 49 680, ramené à la centaine inférieure (ARRONDI-100).
+        self.assertEqual(self._dossier()['prix_ttc'], '49600.00')
 
     def test_reouverture_automatique_tracee_sans_auteur(self):
         """ACTR44 — UNE ligne, sans auteur : quel acte, quelle version,
@@ -614,7 +615,7 @@ class VenteChangeeTests(TestCase):
         self._v2(remise='10')
         dossier = self._dossier()
         phrase = PHRASE_PRIX.format(K.C.montant('55200'),
-                                    K.C.montant('49680'))
+                                    K.C.montant('49600'))
         for acte in (contrat, livraison):
             self._intact(acte)
             self.assertEqual(self._dits(acte, avant), [])

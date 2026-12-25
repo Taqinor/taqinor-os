@@ -168,7 +168,7 @@ class TestBesoinSurfacesCheapest(PrixFournisseurBase):
         from django.utils import timezone
         from apps.stock.models import PalierPrixFournisseur
         from apps.stock.services import draft_bcfs_for_shortfall
-        hier = timezone.localdate() - datetime.datetime.timedelta(days=1)
+        hier = timezone.localdate() - datetime.timedelta(days=1)
         PrixFournisseur.objects.create(
             company=self.company, produit=self.produit, fournisseur=self.f_eco,
             prix_achat=Decimal('700'), date_fin=hier)
