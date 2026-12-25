@@ -3539,9 +3539,15 @@ def serials_attendus_intervention(intervention):
     pure, bornée à la société de l'intervention. Aucun prix."""
     from .selectors_lot import series_du_chantier
     inst = getattr(intervention, 'installation', None)
-    return {'intervention': intervention.pk,
-            'installation': getattr(inst, 'pk', None),
-            **series_du_chantier(intervention.company, inst)}
+    compte = series_du_chantier(intervention.company, inst)
+    return {
+        'intervention': intervention.pk,
+        'installation': getattr(inst, 'pk', None),
+        'complet': compte['complet'],
+        'nb_attendus': compte['nb_attendus'],
+        'nb_releves': compte['nb_releves'],
+        'produits': compte['produits'],
+    }
 
 
 def avertissement_series_manquantes(intervention):
