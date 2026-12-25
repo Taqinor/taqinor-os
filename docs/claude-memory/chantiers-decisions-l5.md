@@ -42,3 +42,52 @@ retard partout. Les dix écrans restent PROCHE de la maquette, aucun FIDÈLE : l
 ouvertes. Questions ouvertes pour Reda : D-CHL5-21 à 25 (saut d'étape par le Directeur, acte émis par le technicien,
 « à encaisser » avant la réception, promesse d'un message à chaque étape, nom d'un compte sans prénom ni nom).
 Reprise : `docs/audits/l5-chantiers/ETAT.md` et `PROMPT-SESSION-SUIVANTE.md` (lot 3).
+
+## Lot 3 (23-25/12/2026, PR #1725)
+Les dix écrans repris jusqu'à la maquette : sept FIDÈLE (Sur le toit, Ma journée, Matériel, Tous les chantiers, Fiche,
+Aujourd'hui, Fin de journée), trois PROCHE (Réception, Page du client, Planning). Fusion par la PR #1725 le 25/12/2026, NON déployée par Claude (geste de Reda). 48 tâches cochées, 42 prouvées en direct ; ACHT1508, 1533 et 1908 laissées ouvertes ; le rejeu final laisse deux écarts au lot 4 (pack de remise offert puis refusé à l'Admin Ventes ; position envoyée après la fin de journée) et un défaut déjà en production : le compte rendu remis au client dit « posé » du matériel non validé.
+Reprise : `docs/audits/l5-chantiers/ETAT.md`.
+
+### Règle du fondateur (24/12/2026)
+**Le Technicien lit tous les textes ; seul un montant est remplacé par « [montant réservé au bureau] ».** Les dates,
+références, quantités et téléphones restent lisibles (ACHT1909, `core/montants_ecrits.py`, `core/texte_libre.py`).
+
+**How to apply:** ne jamais cacher un texte entier au Technicien pour cacher un prix ; masquer à la lecture, sans changer
+le texte enregistré ; sur un document qui peut partir chez le client, jamais la mention interne.
+
+### Réponses de Reda des 23 et 24/12 (`lot3/DECISIONS-2312.md`)
+- D-CHL5-6 à 11 et 14 confirmés (le 11 remplacé en partie le 24/12, voir plus bas) ; « Nouveau chantier » non affiché.
+- Le Directeur saute des étapes par « Passer outre » avec ligne au journal ; les autres gardent un pas à la fois.
+- Le Technicien émet un acte sans montant ; le bordereau de remise lui reste caché.
+- Atteindre l'étape marque le jalon (« Matériel commandé » : tranche matériel ; « Installé » : tranche pose).
+- Pas de promesse « Nous vous écrivons à chaque étape ».
+- Nom d'un compte : prénom et nom, sinon courriel, sinon « un membre de l'équipe » ; identifiant au journal seulement.
+- PV de réception refusé avant « Installé » (le Directeur passe outre) ; « Matériel commandé » exige un bon envoyé.
+- Construire : indisponibilités d'équipe, météo à risque (bureau seul), confirmation de la date par le client, trois
+  photos sans envoi automatique, « client sans nouvelle » à 7 jours.
+- Le technicien de l'intervention peut noter ; lien du rapport au bureau ; lien expiré sans marque ; pages « Plus » en
+  plein cadre.
+- Retirer une réserve saisie par erreur : avec trace, bureau avant signature du PV, Directeur seul après.
+- Gel K10 : seul l'orchestrateur recale les attentes changées par une décision, chacune nommée.
+- Bureau seul pour valider, annuler et redater une intervention.
+- « À encaisser » : toute tranche exigible et non payée (remplace « acompte et solde »).
+- La signature du bon de livraison ne fige que le bon de livraison.
+- Tranche due à « Installé » : la mise en service si elle existe, sinon rien.
+- Continuer les tours jusqu'à FIDÈLE ou jusqu'à un écart qui demande Reda, puis une seule fusion.
+- Lot 4, D-CHL5-30 : rouvrir un chantier clôturé passe par le dialogue commun (`lot4/DECISIONS-2412.md`).
+
+### Choix pris par l'orchestrateur SANS demander — À CONFIRMER par Reda
+1. Le suivi GPS s'arrête quand la journée du technicien est terminée (`lot3/DECISIONS-2312.md` ; voir D-CHL5-54).
+2. Qui voit un arrêt dans sa journée y fait les gestes de terrain : élargissement d'écriture, question restée sans
+   réponse (`lot3/rapports/srv-syntheses.md`).
+3. L'acompte est exigible dès qu'un chantier non clôturé a un devis accepté ; un brouillon de facture compte comme non
+   payé (même fichier).
+4. « À encaisser » se déduit aussi du statut ; devis accepté seulement, rien pour un chantier annulé ; au réceptionné, tout
+   le reste à payer, retenue comprise (même fichier).
+5. Le Directeur peut reculer de plusieurs étapes (`contrat-de-sortie.md`), avec motif obligatoire.
+6. Le Technicien ne redate plus par l'agenda (`lot3/rapports/srv-regles.md`).
+7. « Aujourd'hui » garde la hauteur de la fenêtre, l'argent dû tient en une ligne (`lot3/rapports/aujourdhui.md`).
+8. Compte rendu par lien public : prénom seul ; section « Accès au site » retirée (`lot3/rapports/srv-terrain.md`).
+9. « Rapport d'intervention » SAV remis au client : jamais la mention interne (même fichier).
+Les questions D-CHL5-40 à 62 restent ouvertes (`docs/audits/decisions.yml`).
+- 24-25/12 : aperçu d'une photo par la session du bureau ; mémo du bureau sans montant supprimable par le Technicien avec trace ; les deux sortes de documents sur la page du client ; motif de passe-outre facultatif mais tracé ; 82-21 manquant : prévenir ; météo de la ville sans GPS ; mémo vocal à montant : « Son réservé au bureau ».

@@ -1,11 +1,114 @@
 # Chantiers L5 — état de la campagne (à lire EN PREMIER pour reprendre, sur ce poste ou un autre)
 
-Dernière écriture : 19/12/2026, registre du lot 1 (lane `registre`, branche `lane/l5ch-registre`, partie de
-`dev-l5-chantiers-lot1` tête `9b1afa99d2`). L'état du tour 0 (recherche, maquette, contrat) est dans `etat-archive.md`.
+Dernière écriture : 25/12/2026, fin du lot 3 (branche `dev-l5-chantiers-lot3`, PR #1725, une seule fusion par la file ;
+NON déployé : le déploiement est le geste de Reda). Les lots 1 et 2 sont sur `main`.
 
-**Prochaine action unique** : ouvrir le lot 2 avec `PROMPT-SESSION-SUIVANTE.md` : d'abord rendre verte la CI de
-`dev-l5-chantiers-lot1` (rouges listés plus bas), puis fusionner le lot 1 dans `main`, puis les tâches ouvertes du
-groupe « Lot 2 : écarts restants » de `docs/plans/PLAN_AUDIT_CHANTIERS.md`.
+**Prochaine action unique** : le lot 4. Reprendre `dev-l5-chantiers-lot4` (reconstruite par la session cloud « serveur
+fiche » : tête du lot 3 + toutes les branches `lane/l5ch4*`), lire sa CI, rebâtir la pile de revue, faire rejuger par des
+relecteurs neufs, une seule PR. En tête du lot 4 : le défaut B1 ci-dessous.
+
+## Lot 3 : état final (25/12/2026)
+- Acceptation en direct jouée par l'orchestrateur sur la pile re-semée (code `5ed2daa95e`) : 42 tâches couvertes,
+  `docs/audits/acceptation/ACHT/2026-12-25-5ed2daa95.md`. 48 tâches cochées par la PR.
+- Laissées OUVERTES faute de preuve à l'écran (construites et testées) : ACHT1508 (signature remontrée à la Réception),
+  ACHT1533 (tranche « mise en service »), ACHT1908 (bon en brouillon puis envoyé ; au plan transverse).
+- Contrat de sortie NON tenu en entier. Rejeu final d'un relecteur neuf (`lot3/rejeu-final-3/RAPPORT.md`) : P1, P3, P5,
+  P6, P7 PASS ; P2 FAIL pour l'Admin Ventes seul (« Générer le pack de remise » offert puis refusé 403, Réception de 73 et
+  75) ; P4 FAIL au sens strict (journée terminée : ouvrir « Ma journée » envoie encore une position, refusée 409, erreur
+  de console). Aucun montant vu par le Technicien ni le Commercial. Les deux écarts partent au lot 4, non corrigés ici
+  (périmètre gelé le 24/12).
+- Autres constats du rejeu final, lot 4 : fiche 73, onglet Matériel, « 0/216 » numéros de série quand les autres écrans
+  disent 97 sur 222 ; la corbeille d'une photo supprime sans confirmation (le relecteur a ainsi supprimé par erreur la
+  photo 155 de la pile de revue) ; journée finie encore dite « Sur site ».
+- Garde d'avant fusion (`lot3/garde-fusion-3/RAPPORT.md`) : parcours client PASS, sauf **B1, déjà sur `main` avant le
+  lot** : le compte rendu d'intervention remis au client (page publique et PDF) imprime comme posé le matériel
+  pré-rempli à l'ouverture de l'onglet « Consommé », sans validation (`field_capture.py::ensure_consommation`,
+  `intervention_pdf.py::_consommation_payload`). Envoyé à la session « serveur fiche » en tête du lot 4, avec quatre
+  mineurs (PDF « Aucune photo enregistrée », lien délivré avant la fin puis 404, boutons de lien offerts sur un client
+  opposé, pose de 80 au 30/12 d'un côté et 29/12 de l'autre).
+- Écrans : sept FIDÈLE, trois PROCHE (tableau plus bas, inchangé). ACHT1401, 1402 et 1408 restent ouvertes au plan bien
+  que les derniers verdicts les donnent FIDÈLE : à cocher au lot 4 avec un enregistrement.
+- Coût local au tarif API (`cout_session.py`, 25/12) : 702 $ (orchestrateur 223 $, 190 agents 480 $, dont opus 470 $) ;
+  0 % du coût des agents au-dessus de 200k de contexte ; les sessions cloud ne sont pas comptées.
+- CI de la branche : 24 passages en échec et 60 annulés avant la tête finale ; la fusion passe par la file.
+- Pile de revue `chl5` : sert `5ed2daa95e`, données marquées par l'acceptation et deux rejeux ; à re-semer avant le lot 4
+  (cela change aussi les mots de passe et jetons d'essai que des relecteurs ont laissé paraître).
+
+## Lot 3 (23-24/12/2026, PR #1725) : ce qui est livré
+- Les dix écrans repris jusqu'à la maquette ; les réponses de Reda des 23 et 24/12 construites (`lot3/DECISIONS-2312.md`).
+- Droits : bureau seul pour valider, annuler et redater une intervention ; « Matériel commandé » exige un bon envoyé
+  (le Directeur passe outre) ; le bon de livraison se signe seul, le PV n'existe qu'à partir de « Installé » ; montants
+  écrits dans un texte libre masqués à qui n'a pas le droit (ACHT1909) (`lot3/DECISIONS-2312.md`, plan Chantiers).
+- Ampleur (commandes git du 24/12, contre `origin/main` 235d6c3b2a) : 997 commits hors fusions ; 5 772 fichiers,
+  +77 166 / −5 176, dont hors `docs/` 491 fichiers, +56 393 / −5 078.
+
+## Lot 3 : verdict par écran (dernier relecteur neuf)
+| Écran | Verdict | Ce qui sépare de la maquette | Source |
+|---|---|---|---|
+| Sur le toit | FIDÈLE | rien vu (tour 9 : non-régression seule) | `lot3/verdicts-9/TelToit.md` |
+| Ma journée | FIDÈLE | mineur T8-J1, dit réglé ensuite | `lot3/verdicts-8/TelJournee.md`, `verdicts-10/Materiel.md` |
+| Matériel | FIDÈLE | 2 mineurs (dont T6-3, recherche « installation ») | `lot3/verdicts-10/Materiel.md` |
+| Tous les chantiers | FIDÈLE | mineurs C10-1 à C10-3, C5-4 ; points de forme pour Reda (C5-9, C5-10, D8) | `lot3/verdicts-10/Chantiers.md` |
+| Fiche | FIDÈLE | mineurs seulement (T6-3, T10-2, T10-3 à rejouer, F-10, F12-1…) | `lot3/verdicts-12/Fiche.md` |
+| Aujourd'hui | FIDÈLE | 8 mineurs corrigeables sans Reda ; météo (décision) | `lot3/verdicts-12/Aujourdhui.md` |
+| Fin de journée | FIDÈLE sur ce qui est visible | réserve : « Terminer la journée », choix de photo et note non rejouables ; T9-FIN-2, T12-FIN-1 | `lot3/verdicts-12/TelFin.md` |
+| Réception | PROCHE | RC7-3 (moyen) : pas de « Modifier » sur une réserve (ACHT1972, sans Reda) ; mineurs ACHT1973, 1974, 1959, RC12-1 ; RC7-10 à 14 attendent Reda (D-CHL5-42 à 46) | `lot3/verdicts-12/Reception.md` |
+| Page du client | PROCHE | PC12-01 (moyen) : pastille « Vous êtes ici » coupée à 390 et 360 px ; PC5-05 (ACHT1932), PC3-04 (ACHT1981) ; Reda : D-CHL5-47 et 48 | `lot3/verdicts-12/PageClient.md` |
+| Planning | PROCHE | aucun majeur ; T12-PLA-1 (hauteurs, plus de 4 px d'écart, sans Reda) et météo sans ciel ni température (D-CHL5-40) ; aussi D-CHL5-41 | `lot3/verdicts-12/Planning.md` |
+
+Attention : `verdicts-12` donnent FIDÈLE à Fiche, Aujourd'hui et Fin de journée, mais le patch de coches (fait sur les
+tours 9 et 10) laisse ACHT1401, 1402 et 1408 OUVERTES comme PROCHE. voir « Lot 3 : état final » : cocher ou dire pourquoi.
+
+## Lot 3 : parcours rejoués
+- Tête `85267443ff` (`lot3/rejeu-final-2/RAPPORT.md`) : P1, P2, P3, P5, P6, P7 et Terrain technicien PASS ; P4 joué à part.
+  Neufs : RF2-1 (pastille), RF2-2 (PDF du bon de livraison à +1 heure, cause non prouvée), RF2-3 (mémos comptés comme
+  photos). Toujours là : RF-1 photo cassée dans l'aperçu bureau (ACHT1903, D-CHL5-59), RF-3, RF-7 à RF-9. Non joués :
+  signatures, PV, contrat, envoi WhatsApp réel, boutons du client, hors ligne, météo et carte. À vérifier en production
+  avant le premier envoi : le lien client commençait par `http://127.0.0.1:8051` (sans doute un réglage de la pile).
+- P4 droits, même tête (`lot3/rejeu-p4-9/RAPPORT.md`) : Directeur et Commercial PASS ; Responsable, Technicien et Admin
+  Ventes FAIL (P49-01 mémos vocaux, P49-03 écran SAV, P49-05 planning du technicien). 46 PASS, 4 FAIL, aucune fuite de
+  montant. Corrections faites ensuite (6223973077, 036eb5caad, 2ac9da8a38, e13e201880), PAS ENCORE vues à l'écran :
+  `lot3/rejeu-p4-10/` n'a que des captures, pas de rapport. Résultat : voir « Lot 3 : état final ».
+
+## Lot 3 : tâches cochées et ouvertes
+Patch de coches (`cochage-v2/resume.md` du scratchpad), appliqué dans l'arbre mais PAS committé :
+- 51 cochées (45 prévues, 6 livrées sans tâche : ACHT1529 à 1533 et 1909).
+- 8 anciennes ouvertes : ACHT1401, 1402, 1404, 1405, 1406, 1408 (écrans), 1999 et 1429.
+- 62 nouvelles ouvertes : 23 GATED (D-CHL5-40 à 62), 39 à construire.
+- Il manque l'enregistrement d'acceptation : 45 coches à preuve en direct portent un marqueur d'enregistrement, rempli le 25/12
+  (`docs/audits/acceptation/ACHT/`). Sans preuve en direct suffisante : ACHT1903 (FAIL en aperçu), 1508, 1511, 1532,
+  1901 (non jouables), 1902, 1528 (non joués).
+- Rejugement à l'aveugle (`aveugle-J.md`, `aveugle-K.md`) : 49 tâches, 39 TENUE, 6 PARTIELLE (1515, 1517, 1999, 1506,
+  1509, 1516), 0 NON TENUE, 4 NON JUGEABLE (1403, 1405, 1525, 1909). ACHT1506, 1509, 1515, 1516, 1517 et 1525 sont
+  cochées au plan : suite donnée à ces verdicts : voir « Lot 3 : état final ».
+
+## Lot 3 : gel K10, figés et CI
+- Gel : quatre attentes recalées par l'orchestrateur seul (commit c0b22e877c), aucune valeur attendue changée
+  (`contrat-de-sortie.md`). 48 comportements figés au code `6fecc6f7be` : 43 tenus, 2 changés par décision (n° 8 et 9),
+  3 non jugés, 0 cassé ; 22 des 26 tests du gel non exécutés à ce contrôle (`figes-48-lot3.md` du scratchpad).
+- CI de la tête `4f299fd2f4` (run 51681900308) : ROUGE, `stage-names` seul (plus `ci-gate`) : `test_contrats_api.py` à
+  2 001 lignes (C20) et 30 fichiers de test mal placés (AMET84 ; le résumé des coches dit que la garde passe une fois le
+  patch committé, non vérifié en CI). Aucun passage vert sur la branche : 22 échecs, 54 annulés.
+- Critique adverse (`critique-finale-lot3.md`, code `6fecc6f7be`) : B1 (montant d'une réserve sur le PV) corrigé et revu au
+  rejeu P4 (PV 75) ; G1 (portail) : voir « Lot 3 : état final ». Ouverts, d'avant le lot : G2 (texte de réserve copié dans la note d'un devis),
+  M1 (les réglages de la société, commission comprise, lisibles par tout compte interne : `reglages-tout-role.md`), M2, M3.
+
+## Lot 3 : ce qui attend Reda
+- D-CHL5-40 à 62, toutes `reponse: ouverte` (`docs/audits/decisions.yml`).
+- Les choix de l'orchestrateur à confirmer (liste dans `docs/claude-memory/chantiers-decisions-l5.md`).
+- La fusion puis le déploiement (`scripts/deploy-prod.ps1`), son geste (corps de la PR #1725).
+
+## Reprise au lot 4 (`etat-lot4.md` du scratchpad, état du 24/12 à 19 h 14)
+- Base `dev-l5-chantiers-lot4` (2c4f857ed5 sur le distant) ; décision D-CHL5-30 (`lot4/DECISIONS-2412.md`) : la
+  réouverture d'un chantier clôturé passe par le dialogue commun ; deux attentes du gel à recaler par l'orchestrateur.
+- Ordre proposé : `test_contrats_api.py` à 2 000 lignes ou moins ; base ← lot 3 ; puis `contrats-onglet`,
+  `ecran-directeur`, `srv-directeur` avec le recalage du gel ; empreinte de `docs/CODEMAP.md` ; correction M2 (acte retiré
+  encore au portail, non faite).
+- 24 tâches sur 24 en code, 22 complètes, APOD10 et APOD17 partielles, aucune cochée ; 101 APOD et ACTR ouvertes ;
+  7 migrations (0142 à 0148).
+
+## Coût du lot 3
+voir « Lot 3 : état final » (aucun chiffre de coût ni de quota dans les sources lues).
 
 ## Ce que le lot 1 a livré (tout est sur `dev-l5-chantiers-lot1`, PAS encore sur `main`)
 Tâches cochées au registre (`docs/plans/PLAN_AUDIT_CHANTIERS.md`, groupe ACHT du 19/12, DONE LOG en fin de fichier) :
@@ -85,7 +188,7 @@ Chaque rejeu : un agent neuf sur la pile locale (base `erp_revue`), étapes P1 �
 Corrections faites après chaque rejeu : la fuite de prix des actes fermée par tous les chemins, GED comprise (D-CHL5-18) ; les refus dits à l'écran en mots clairs ; Aujourd'hui dit « pas encore parti » ; le chargement de la fiche sans fausse valeur ; les appels refusés du technicien supprimés.
 Constats restés ouverts après le rejeu 4, en tâches : ACHT1425 (verdict « prêt à poser » unique), ACHT1430 (nom de personne, Planning « Sans équipe »), ACHT1431 (date de pose stockée deux fois), ACHT1432 (pied offert au technicien, GATED avec ACHT1426), ACHT1433 (documents GED nés de devis ou factures, à vérifier, plan Documents), ACHT1434 (facture de démo hors échéancier, plan Sécurité).
 
-## Décisions : ouvertes, et défauts pris par l'orchestrateur À CONFIRMER
+## Décisions du lot 1 — historique (D-CHL5-1 à 17 répondues depuis, `decisions.yml`)
 Toutes dans `docs/audits/decisions.yml`, `reponse: ouverte`. Ce ne sont PAS des décisions de Reda.
 - Questions sans défaut (GATED, rien construit) : D-CHL5-1 à 5 (indisponibilités, météo, confirmation de date,
   trois photos, client sans nouvelle), D-CHL5-15 (droits du technicien sur noter / lien-rapport), D-CHL5-16 (marque
@@ -150,7 +253,7 @@ Session cloud ; quota hebdomadaire illisible. 38 fusions « Pli de la lane » ; 
 - Critique adverse du diff serveur : `lot2/CRITIQUE-SERVEUR.md` (0 bloquant, C1 à C6 corrigés). Gel K10 intact.
 - CI : verte sur `e83a4ced03` (36 jobs). Neuf passages au total (détail des rouges : `lot2/CI-RUN1.md` et l'historique de la PR).
 
-## Ce qui reste après le lot 2 (dans l'ordre)
+## Ce qui reste après le lot 2 (dans l'ordre) — historique, repris au lot 3
 1. Rejouer P4 en entier ; fermer R5-3 (après « Terminer la journée », « Ma journée » propose encore « Continuer le
    chantier » et « Sur le toit » dit « Fin de journée — à venir », `MaJourneePage.jsx` vers la ligne 250).
 2. Fidélité : fermer les écarts de `lot2/verdicts-2/`, écran par écran, « Ma journée » d'abord (contenu de 946 px pour
@@ -167,7 +270,7 @@ Session cloud ; quota hebdomadaire illisible. 38 fusions « Pli de la lane » ; 
    téléphone du conseiller ; aucune route pour supprimer une réserve.
 7. GATED, inchangé : ACHT1428, ACHT1900 à 1908.
 
-## Décisions à prendre par Reda (registre `docs/audits/decisions.yml`)
+## Décisions qui attendaient après le lot 2 — historique : toutes répondues le 23/12 (`lot3/DECISIONS-2312.md`)
 - D-CHL5-6 à 14 : défauts du lot 1, toujours à confirmer.
 - D-CHL5-21 : le Directeur peut-il sauter une étape du chantier ? (aujourd'hui non, « un pas à la fois »).
 - D-CHL5-22 : le Technicien peut-il émettre un acte ? (aujourd'hui oui, version sans montant).
