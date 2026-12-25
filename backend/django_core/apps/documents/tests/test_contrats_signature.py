@@ -1303,3 +1303,23 @@ class PdfNonRangeParLaRouteTests(TestCase):
                 self.assertEqual(lu(), [])
                 r = client.post(ACTE.format(acte.pk) + 'rouvrir/')
                 self.assertEqual(r.status_code, 200, r.data)
+
+
+class DateDEmissionTests(TestCase):
+    def test_emettre_fige_la_date_d_emission(self):
+        """ACTR65 : le jour de l'émission, pas la date tapée du document."""
+        from datetime import date, datetime
+        from unittest import mock
+        from zoneinfo import ZoneInfo
+        v = Vente(self)
+        acte = v.acte(T.CONTRAT)
+        acte.date_document = date(2030, 1, 1)
+        acte.save(update_fields=['date_document'])
+        for jour in (24, 25):
+            instant = datetime(2026, 11, jour, 12, tzinfo=ZoneInfo('Africa/Casablanca'))
+            with mock.patch('django.utils.timezone.now', return_value=instant):
+                acte, _ = S.emettre(acte, v.user)
+            acte.refresh_from_db()
+            for contenu in (acte.contenu, acte.contenu_ar):
+                self.assertEqual(contenu['emis_le'], f'2026-11-{jour}')
+            acte = S.rouvrir(acte, v.user)
