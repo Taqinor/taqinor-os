@@ -59,6 +59,7 @@ class FicheLot4Tests(TestCase):
                     (lu['reserves_ouvertes'], lu['sans_nouvelle_jours']), attendu)
             self.assertEqual(fiche['etat_fiche'], liste[inst.pk]['etat_carte'])
             self.assertNotIn('etat_carte', fiche)  # reste une clé de la liste
+            self.assertNotIn('equipements_parc', liste[inst.pk])  # clé du détail
         for exemple in EXEMPLES:
             self.assertLessEqual({'reserves_ouvertes', 'sans_nouvelle_jours'},
                                  set(CONTRAT[exemple]), exemple)

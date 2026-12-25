@@ -1,4 +1,4 @@
-"""P47-05 — les tickets SAV d'un chantier, vus d'une fiche : combien il y en a,
+"""P47-05 — les tickets SAV et les équipements d'un chantier, vus d'une fiche : combien il y en a,
 combien ce compte peut en ouvrir, et la raison de l'écart dite en clair. Un
 refus de droit ne se sert jamais comme une liste vide. Un nombre, jamais une
 référence, un texte, un statut ni un montant."""
@@ -31,6 +31,35 @@ def tickets_du_chantier(installation, user):
     return {'nombre': nombre, 'visibles': visibles, 'code': HORS_PORTEE,
             'motif': (f'{reste} ticket{"s" if reste > 1 else ""} de ce chantier '
                       f'suivi{"s" if reste > 1 else ""} par une autre personne du SAV')}
+
+
+def equipements_du_parc(installation, user):
+    """``{'nombre', 'visibles', 'code', 'motif'}`` des équipements du parc de ce
+    chantier, même sens que ``tickets_du_chantier``. ``nombre`` = le parc actif
+    (hors rebut, comme la liste ``sav/equipements/`` par défaut) ; ``visibles`` =
+    ceux que cette liste rendrait à ``user`` (droit ``equipement_voir``, puis sa
+    portée). Jamais un numéro de série ni un prix."""
+    from core.permissions import _user_has_or_legacy
+
+    from .models import Equipement
+    from .selectors_libelles import _equipements_visibles
+    nombre = Equipement.objects.filter(
+        company_id=installation.company_id, installation_id=installation.pk,
+        mis_au_rebut=False).count()
+    if not nombre:
+        return {'nombre': 0, 'visibles': 0, 'code': None, 'motif': None}
+    pluriel = 's' if nombre > 1 else ''
+    if user is None or not _user_has_or_legacy(user, 'equipement_voir'):
+        return {'nombre': nombre, 'visibles': 0, 'code': DROIT_MANQUANT,
+                'motif': f'{nombre} équipement{pluriel} — réservé{pluriel} au SAV'}
+    visibles = _equipements_visibles(user).filter(
+        installation_id=installation.pk, mis_au_rebut=False).count()
+    if visibles == nombre:
+        return {'nombre': nombre, 'visibles': visibles, 'code': None, 'motif': None}
+    reste = nombre - visibles
+    s = 's' if reste > 1 else ''
+    return {'nombre': nombre, 'visibles': visibles, 'code': HORS_PORTEE,
+            'motif': f"{reste} équipement{s} de ce chantier suivi{s} par une autre personne"}
 
 
 def chantiers_par_fragment_de_serie(company, fragment):

@@ -69,6 +69,34 @@ class RejeuDroitsTour7Tests(TestCase):
         self.assertEqual(servi['Directeur'], CONTRAT['exemple']['tickets_sav'])
         self.assertNotIn('SECRET', json.dumps(servi).upper())
 
+    # ── lot 4 — le parc du chantier, sur le même modèle ──────────────────
+    def test_equipements_du_parc_comptes_pour_tous_et_refus_dit(self):
+        """ROUGE sans la correction : la clé était absente et l'écran disait
+        « Aucun équipement ». Mutants : ``nombre`` = ``visibles`` ; le rebut
+        compté ; l'autre société comptée ⇒ échec."""
+        from apps.sav.models import Equipement
+        from apps.stock.models import Produit
+        for nom in PROFILS:
+            self.assertEqual(self._fiche(nom)['equipements_parc'],
+                             CONTRAT['exemple_vide']['equipements_parc'], nom)
+        produit = Produit.objects.create(
+            company=self.company, nom='Onduleur', sku='T7-PARC', prix_vente=1)
+        ailleurs = Company.objects.create(slug='rejeu-t7-b', nom='Ailleurs')
+        for n, (societe, rebut) in enumerate((
+                (self.company, False), (self.company, False), (self.company, False),
+                (self.company, True), (ailleurs, False))):
+            Equipement.objects.create(
+                company=societe, produit=produit, installation=self.inst,
+                numero_serie=f'SECRET-{n}', mis_au_rebut=rebut,
+                created_by=self.comptes['Directeur'])
+        servi = {nom: self._fiche(nom)['equipements_parc'] for nom in PROFILS}
+        self.assertEqual(servi['Admin Ventes'], {
+            'nombre': 3, 'visibles': 0, 'code': 'droit_manquant',
+            'motif': '3 équipements — réservés au SAV'})
+        for nom in ('Directeur', 'Responsable', 'Technicien'):
+            self.assertEqual(servi[nom], CONTRAT['exemple']['equipements_parc'], nom)
+        self.assertNotIn('SECRET', json.dumps(servi).upper())
+
     # ── P46-01 — l'opposition au contact, servie à tous les profils ───────
     def test_opposition_au_contact_servie_a_tous(self):
         """Mutant : lire l'opposition derrière un droit du CRM ⇒ échec."""
