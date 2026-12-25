@@ -20,6 +20,23 @@ Branche `lane/l5ch4-srv-terrain`, tirée de `origin/dev-l5-chantiers-lot3` (e6b4
 - Tests par la route : `tests_montants_reserves…test_telechargement_generique_du_son_reserve_404_sans_le_droit_des_prix` ; test de la commande dans `ged/tests/test_wir73_beat_task.py` (`ged/tests/test_ged.py` est un mur).
 - **RESTES, non traités (hors de la demande) :** (a) un son réservé DÉJÀ importé dans la GED y reste, de même qu'un son importé avant que son texte ne reçoive un montant ; (b) dans `records`, la liste, la fiche et la SUPPRESSION d'une pièce ne lisent pas la règle : un compte `roles_gerer` sans les prix voit encore le nom et la taille du fichier et, d'après le code, peut le supprimer ; (c) le journal de la tâche planifiée `ged/tasks.py` n'affiche pas le nouveau compteur.
 
-## Points 1, 3, 4, 5, 6
+## Point 4 — dates dites au client : une seule source — FAIT (tests par les routes non lancés ici)
+
+- **La règle** reste dans `installations/jours_reels.py` (`dates_dites_au_client`) ; elle est maintenant lue aussi par : le portail « Mes chantiers » (jalons, prochain jalon, réception provisoire — `portail/views_client.py`, par `jalons_dits_au_client` / `jalon_dit` / `jour_de_reception_provisoire`), la page publique du compte rendu et la liste des documents de la page de suivi (`jour_du_compte_rendu` : arrivée pointée, sinon date réalisée SAISIE, jamais le jour du clic « Terminée »), la date de la visite technique (`visites/selectors_delais.py` : arrivée pointée d'abord). Clés de réponse inchangées.
+- **« Même jour » corrigé** : une date réelle que le journal montre saisie AVANT le clic du même jour est retenue (`_jours_estampilles`, pur, testé sans base : `SaisieDuJourDuClicTests`, 13 tests sans base verts avec `ContratLot3FormeTests`). Vérifié à part : le journal écrit bien une date au format ISO (`activity._display` → `str(date)`), celui que la règle compare.
+- **CHOIX 1** : `date_signature` et `date_materiel_commande` entrent au journal du chantier (`activity.TRACKED_FIELDS`), sinon une saisie du jour est improuvable. EFFET : chaque geste qui remplit ces champs ajoute une ligne au fil du chantier. RISQUE DIT : un test existant qui compterait les lignes du fil peut rougir en CI — non vérifiable ici.
+- **CHOIX 2** : au portail, une date de jalon corrigée à la main par le bureau est gardée ; la « prévue le… » va dans le libellé. Compte rendu sans arrivée ni saisie : date nulle (pas de « prévue » : il faudrait une clé et un écran).
+- **CHOIX 3** : visite technique sans arrivée pointée : la date n'est dite que si elle n'est pas postérieure à la date prévue.
+- Le PDF du compte rendu n'imprime pas de date réalisée (« Date prévue » libellée et « Arrivée » pointée seulement) : inchangé.
+- Fichier hors de mes dossiers touché parce que la demande nomme la visite : `visites/selectors_delais.py` (sans test neuf). `installations/selectors.py` (mur) : lignes remplacées, aucune ajoutée en net (`check_forme_code` : aucun constat sur ce fichier).
+- **LIMITES** : une date posée à la création du chantier puis cliquée le même jour reste écartée ; une intervention créée déjà « Terminée » garde sa date automatique ; `ventes/selectors.py` (~l. 688) sert encore la date brute du jalon au suivi du DEVIS (non touché, hors module) ; réception définitive inchangée.
+
+## Point 5 — « Matériel commandé » : AUCUN champ d'envoi n'existe ; migration décrite, NON faite
+
+- Preuve lue : `achats.BonCommandeFournisseur` porte `statut` (« envoyé », non daté), `date_commande`, `date_livraison_prevue`, `date_confirmee_fournisseur`, `date_creation`, `date_mise_a_jour` — aucune date d'envoi ; `achats/selectors.py` l'écrit lui-même (« L'envoi lui-même n'est pas horodaté en base »). La page du client lit donc `date_commande` (la date saisie sur le chantier prime).
+- **Migration additive à faire (par la session propriétaire d'`achats`)** : `BonCommandeFournisseur.date_envoi = DateTimeField(null=True, blank=True, editable=False)`, sans reprise de l'existant. Écrite UNE fois par `_mark_bcf_envoye` (`stock/views/bon_commande_fournisseur.py` : envoyer, envoyer par e-mail, WhatsApp), jamais par la réception ni les recalculs de statut. Lue par `achats.selectors.date_de_commande_du_chantier` (plus ancien jour local d'envoi, au plus aujourd'hui).
+- **À trancher par Reda** : pour les bons déjà envoyés (sans date d'envoi), la page garde-t-elle la date de commande, ou ne dit-elle aucune date ?
+
+## Points 1, 3, 6
 
 En cours — sections ajoutées au fil des commits.
