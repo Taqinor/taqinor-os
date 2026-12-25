@@ -41,11 +41,11 @@ du devis lit le kWc INSTALLÉ (``geometrie.lire_layout`` : pans + surfaces au so
 * ``ecart_prix_ttc`` reste VIDE, motif dit : aucune fonction existante ne chiffre ce devis corrigé
   sans écrire (``ventes.services.apercu_de_resynchronisation`` joue la synchro en base puis l'annule,
   et ne recalcule les câbles que si le nombre de panneaux change) ;
-* listé quand les deux kWc diffèrent, sous l'un de trois motifs : surfaces de pose hors toit portant des
-  modules, ou pans « existant » que la racine comptait (l'écart dépasse la moitié de leur puissance)
-  (``MOTIF_C``) ; sinon la racine ``result.kwc`` ne vaut pas nombre × puissance de la fiche des modules
-  posés (``MOTIF_C_RACINE``) ; sinon, sans racine, c'est le kWc écrit sur les pans qui ne le vaut pas ou
-  qui manque (``MOTIF_C_PANS``).
+* listé quand les deux kWc diffèrent après arrondi à 0,001 kWc (``DECIMALES_KWC_CAS_C``), sous l'un de trois
+  motifs : surfaces de pose hors toit portant des modules, ou pans « existant » que la racine comptait
+  (l'écart dépasse la moitié de leur puissance) (``MOTIF_C``) ; sinon la racine ``result.kwc`` ne vaut pas
+  nombre × puissance de la fiche des modules posés (``MOTIF_C_RACINE``) ; sinon, sans racine, c'est le kWc
+  écrit sur les pans qui ne le vaut pas ou qui manque (``MOTIF_C_PANS``).
 
 Rien n'est écrit : toute requête d'écriture est REFUSÉE pendant la lecture et le devis concerné est
 listé avec ce motif ; aucune tâche n'est lancée, aucun rendu n'est rangé. Aucun nom de client dans
@@ -82,6 +82,8 @@ COLONNES = ('devis', 'reference', 'statut', 'date_envoi', 'cas', 'option', 'vale
             'valeur_future_kwh', 'ecart_kwh', 'ecart_pct', 'effet_economies', 'motif',
             'kwc_actuel', 'kwc_juste', 'ecart_prix_ttc', 'change_au_rendu')
 _ECRITURES = ('INSERT', 'UPDATE', 'DELETE', 'CREATE', 'ALTER', 'DROP', 'TRUNCATE', 'COPY')
+#: Cas C : les deux kWc sont comparés arrondis à ces décimales (0,001 kWc) ; un écart plus petit n'est pas listé.
+DECIMALES_KWC_CAS_C = 3
 MOTIF_ECRITURE_REFUSEE = 'écriture en base refusée pendant la lecture (%s)'
 MOTIF_B_NON_SIMULE = ("simulation de la pose à refaire avec l'onduleur que lit le calepinage, non lancée "
                       '(lecture seule)')
@@ -210,7 +212,8 @@ def _onduleur_lu_par_le_calepinage(calepinage):
 
 
 def _kwc(valeur):
-    return round(float(valeur), 3) + 0.0 if isinstance(valeur, (Real, str)) and str(valeur).strip() else None
+    lisible = isinstance(valeur, (Real, str)) and str(valeur).strip()
+    return round(float(valeur), DECIMALES_KWC_CAS_C) + 0.0 if lisible else None
 
 
 def _surfaces_ou_pans_existants(layout, actuel, juste):
