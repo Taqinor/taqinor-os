@@ -344,6 +344,45 @@ class FrontNginxUnePolitiqueTests(unittest.TestCase):
             self.assertIn(jeton, cc[0])
 
 
+def _directives_front():
+    arbre, _ = _blocs(_jetons(FRONT_NGINX.read_text(encoding="utf-8")))
+    return next(d for d in arbre if d[0] == "server")[2]
+
+
+class FrontPagesClientTests(unittest.TestCase):
+    """PC5-05 : les liens envoyés au client (suivi, compte rendu) reçoivent dès le
+    HTML brut un titre neutre et un « Chargement », jamais le titre de l'ERP."""
+
+    MOTIF = "^/intervention(-rapport)?/"
+
+    def _filtres(self):
+        enfants = next(e for args, e in (
+            (d[1], d[2]) for d in _directives_front() if d[0] == "location") if args[-1] == self.MOTIF)
+        return enfants, [d[1] for d in enfants if d[0] == "sub_filter"]
+
+    def test_seules_les_pages_du_client_sont_reecrites(self):
+        motif = re.compile(self.MOTIF)
+        for uri in ("/intervention/abc", "/intervention-rapport/abc"):
+            self.assertRegex(uri, motif)
+        for uri in ("/", "/login", "/interventions", "/interventions/12", "/chantiers", "/index.html"):
+            self.assertNotRegex(uri, motif)
+
+    def test_chaque_texte_remplace_existe_dans_index_html(self):
+        # Sans correspondance, nginx ne remplace rien et ne dit rien.
+        html = (ROOT / "frontend" / "index.html").read_text(encoding="utf-8")
+        enfants, filtres = self._filtres()
+        self.assertEqual(len(filtres), 3)
+        for avant, apres in filtres:
+            self.assertEqual(html.count(avant), 1, avant)
+            html = html.replace(avant, apres)
+        self.assertIn("<title>Votre installation solaire</title>", html)
+        self.assertIn("Chargement de votre page…", html)
+        for interdit in ("ERP", "CRM"):
+            visibles = re.sub(r"<!--.*?-->", "", html, flags=re.S)
+            self.assertNotIn(interdit, visibles)
+        self.assertIn(("add_header", ["Cache-Control", "no-cache"], None), enfants)
+
+
 # ── ADEP106 — jeton du calendrier abonné de Tâches hors des journaux ─────────
 AUTH_JETON = ROOT / "backend" / "django_core" / "apps" / "taches" / "auth_jeton.py"
 # Valeurs d'EXEMPLE à la forme d'un clair émis (préfixe d'usage + caractères
