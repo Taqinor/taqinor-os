@@ -9,9 +9,6 @@ import { withKeys } from '../../../../features/ventes/quote/ligneFabrique.js'
 import {
   lignesParDefautDuMarche, signatureGabarit, tableIntacte,
 } from '../../../../features/ventes/calc/lignesDefaut.js'
-import {
-  ROLES_DEVIS, classifyProduct, roleLigneOuProduit, texteClassement,
-} from '../../../../features/ventes/calc/classification.js'
 
 export function useGabaritMarche({
   produits, tvaStandard, modeInstallation, lines, setLines, editId, linesInitializedRef,
@@ -59,10 +56,9 @@ export function useGabaritMarche({
     if (remplacer) poserGabarit(m)
   }
   // Autre lead : les lignes composées pour le précédent ne sont jamais enregistrées pour lui — la table repart
-  // des lignes de départ du marché. Seule une ligne AJOUTÉE hors gabarit suit le vendeur : un produit du gabarit
-  // échangé, ou un rôle que « Auto-remplir » compose, repart aussi (jamais la quantité du précédent).
-  const ajoutee = (l) => !l.compose && !l.echange && (!l.produit || !ROLES_DEVIS.includes(
-    roleLigneOuProduit(l, produits) ?? classifyProduct(texteClassement(l, produits))))
+  // des lignes de départ du marché. Repartent aussi les produits ÉCHANGÉS sur une ligne du gabarit ; tout ce que
+  // le vendeur a AJOUTÉ lui-même (ligne neuve, modèle choisi) le suit.
+  const ajoutee = (l) => !l.compose && !l.echange
   const repartirPourAutreLead = () => {
     if (!gabaritRef.current) return
     const neuf = gabarit(modeInstallation)

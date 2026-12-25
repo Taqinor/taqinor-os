@@ -617,6 +617,27 @@ describe('Taille ou étude périmée : rien n’est composé', () => {
     expect(panneauxEnvoyes(await creer(clic, vue))).toEqual([3])
   }, 90000)
 
+  it('A composé puis lignes AJOUTÉES à la main : elles suivent le vendeur sur B', async () => {
+    const { clic, solder, compose, stable } = await ouvrir(LEAD_E, [LEAD_N])
+    composeFidele(compose)
+    await solder(rend(6, 7))
+    await clic(auto())
+    await solder(rend(6, 7))
+    const rangs = () => [...document.querySelectorAll('[data-line-key]')]
+    const ajouts = []
+    for (const option of [/Smart Meter/, /Onduleur réseau 5kW/, /Batterie lithium/, /Panneau Canadien/]) {
+      await clic(boutons().find((b) => /Ajouter ligne/.test(b.textContent)))
+      const cle = rangs().at(-1).getAttribute('data-line-key')
+      const ligne = () => document.querySelector(`[data-line-key="${cle}"]`)
+      await clic(ligne().querySelector('[role="combobox"]') || [...ligne().querySelectorAll('button')].find((b) => /Produit/.test(b.textContent)))
+      await clic([...document.querySelectorAll('[role="option"]')].find((o) => option.test(o.textContent)))
+      ajouts.push(cle)
+    }
+    await choisir(LEAD_N.id, stable)
+    const restantes = rangs().map((r) => r.getAttribute('data-line-key'))
+    expect(ajouts.filter((c) => !restantes.includes(c))).toEqual([])
+  }, 90000)
+
   it('lead sans facture : « Facture réelle » tapée puis EFFACÉE ne laisse pas la taille de l’étude périmée', async () => {
     const { clic, solder, compose, stable, vue } = await ouvrir(LEAD_N, [])
     composeFidele(compose)
