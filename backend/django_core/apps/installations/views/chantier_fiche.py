@@ -119,6 +119,7 @@ class ChantierFicheMixin(EcritureSansMentionMixin):
         from core import passe_outre
         from ..selectors_recette import (
             pv_reception_signe, reception_du_chantier, retrait_disponible)
+        from .photos_client import juge_des_sons
         installation = self.get_object()
         # ACHT1528 — la règle même de ``RetirerReserveView``.
         peut_retirer = (
@@ -132,6 +133,6 @@ class ChantierFicheMixin(EcritureSansMentionMixin):
         from types import SimpleNamespace
         ecriture = SimpleNamespace(user=request.user, method='POST')
         peut_lever = IsResponsableOrAdmin().has_permission(ecriture, self)
-        return Response({**reception_du_chantier(installation),
+        return Response({**reception_du_chantier(installation, juge_des_sons(request)),
                          'peut_retirer_reserve': bool(peut_retirer),
                          'peut_lever_reserve': bool(peut_lever)})

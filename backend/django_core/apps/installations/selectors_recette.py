@@ -101,18 +101,21 @@ def _piece(piece):
             'nom': piece.filename}
 
 
-def _memo(memo):
+def _memo(memo, audibles=None):
     """La note dictée d'une réserve ; ``transcription`` ``None`` tant qu'il
     n'y a aucun texte (le libellé « Non transcrit… » n'en est pas un).
-    ``audio_reserve`` : un son existe, réservé au bureau (``url`` ``None``)."""
+    ``audio_reserve`` : un son existe, que ce compte n'entend pas (``url``
+    ``None``) : texte réservé au bureau, ou (P410-01) route du son fermée pour
+    lui : intervention hors de ``audibles`` (``None`` : non jugé)."""
     from .field_services import son_reserve, url_son_memo
     from .swappable import TRANSCRIPTION_NON_CONFIGUREE
     from core.texte_libre import sans_montant
     if memo is None:
         return None
     texte = (memo.transcript or '').strip()
-    return {'id': memo.pk, 'url': url_son_memo(memo),
-            'audio_reserve': son_reserve(memo),
+    ferme = audibles is not None and memo.intervention_id not in audibles
+    return {'id': memo.pk, 'url': None if ferme else url_son_memo(memo),
+            'audio_reserve': (ferme and bool(memo.audio_id)) or son_reserve(memo),
             'transcription': (sans_montant(texte)
                               if texte != TRANSCRIPTION_NON_CONFIGUREE and texte else None)}
 
@@ -223,26 +226,32 @@ def pv_reception_signe(installation):
     return bool(installation.signe_le) or acte_de_reception_signe(installation) is not None
 
 
-def ligne_reserve(reserve):
+def ligne_reserve(reserve, juge_sons=None, audibles=None):
     """ACHT1509 — une réserve telle que l'écran Réception la lit : le bloc
     ``reserves`` de ``recette_ci.json`` plus l'intervention d'où elle vient
-    (``None`` : posée sur le chantier), sa photo et sa note dictée."""
+    (``None`` : posée sur le chantier), sa photo et sa note dictée.
+    ``juge_sons`` (``views.photos_client.juge_des_sons``) dit de quelles
+    interventions ce compte entend les mémos ; ``audibles`` : déjà jugé."""
     from .services import reserve_contrat
+    if juge_sons is not None:
+        audibles = juge_sons([reserve])
     return {**reserve_contrat(reserve), 'intervention': reserve.intervention_id,
             'photo': _piece(reserve.photo),
-            'memo': _memo(reserve.memo)}
+            'memo': _memo(reserve.memo, audibles)}
 
 
-def reserves_de_reception(installation):
+def reserves_de_reception(installation, juge_sons=None):
     """Toutes les réserves du chantier (les siennes et celles de ses
-    interventions), pièces chargées : une seule requête."""
+    interventions), pièces chargées : une seule requête (une de plus pour
+    juger les sons, quand il y en a)."""
     from .services import reserves_chantier_qs
     pieces = ['photo', 'memo'] + (['retiree_par'] if retrait_disponible() else [])
-    return [ligne_reserve(r) for r in reserves_chantier_qs(installation)
-            .select_related(*pieces)]
+    reserves = list(reserves_chantier_qs(installation).select_related(*pieces))
+    audibles = juge_sons(reserves) if juge_sons is not None else None
+    return [ligne_reserve(r, audibles=audibles) for r in reserves]
 
 
-def reception_du_chantier(installation):
+def reception_du_chantier(installation, juge_sons=None):
     """Lot 3 — ``GET chantiers/{id}/reception/`` (contrat
     ``contract_samples/chantier_reception.json``). Lecture seule, aucun prix.
 
@@ -258,5 +267,5 @@ def reception_du_chantier(installation):
         'date_pose_fin': fin.isoformat() if fin else None,
         'equipe_nom': equipe_nom_du_chantier(installation),
         'signature': signature_de_reception(installation),
-        'reserves': reserves_de_reception(installation),
+        'reserves': reserves_de_reception(installation, juge_sons),
     }

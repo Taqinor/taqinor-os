@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from django.contrib.auth import get_user_model
+from django.contrib.contenttypes.models import ContentType
 from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
@@ -12,11 +13,14 @@ from rest_framework.test import APIClient
 
 from authentication.models import Company
 from apps.crm.models import Client
-from apps.installations import field_services, partage_rapport, public_views, whatsapp_client
+from apps.installations import (
+    field_services, partage_rapport, public_views, selectors_recette, whatsapp_client,
+)
 from apps.installations.droits_intervention import (
     MESSAGE_COMPTE_RENDU_AU_BUREAU, MESSAGE_RESERVE_AU_BUREAU, message_du_refus,
 )
-from apps.installations.models import Installation, Intervention
+from apps.installations.models import Installation, Intervention, Reserve, VoiceMemo
+from apps.records.models import Attachment
 from apps.roles.models import Role
 from core.conflit_etat import ConflitEtat
 
@@ -101,6 +105,20 @@ class UnSonNEstPasUnePhotoTests(SimpleTestCase):
             field_services.missing_required_shots(self.iv, slots=creneaux), creneaux[1:])
 
 
+class SonFermeALaReceptionTests(SimpleTestCase):
+    """P410-01 — jamais l'adresse d'un son que la route refuse."""
+
+    def test_adresse_nulle_et_reserve_dite(self):
+        memo = SimpleNamespace(pk=7, intervention_id=88, audio_id=3, transcript='')
+        with mock.patch.object(field_services, 'son_reserve', return_value=False):
+            for audibles, servi in ((None, True), ({88}, True), (set(), False)):
+                lu = selectors_recette._memo(memo, audibles)
+                self.assertEqual((bool(lu['url']), lu['audio_reserve']), (servi, not servi))
+            memo.audio_id = None
+            lu = selectors_recette._memo(memo, set())
+            self.assertEqual((lu['url'], lu['audio_reserve']), (None, False))
+
+
 class _Socle(TestCase):
     def setUp(self):
         self.company = Company.objects.create(slug='rejeu-l4b', nom='Rejeu L4B')
@@ -177,3 +195,36 @@ class CompteRenduAuBureauTests(_Socle):
         r = self._api('Responsable').patch(
             self.url, {'compte_rendu': 'Pose finie.'}, format='json')
         self.assertEqual(r.status_code, 200, r.data)
+
+
+class SonDeLaReceptionTests(_Socle):
+    def test_adresse_servie_si_et_seulement_si_la_route_l_ouvre(self):
+        """P410-01 — mutant : servir l'adresse à tous ⇒ échec (Admin Ventes)."""
+        son = Attachment.objects.create(
+            company=self.company, content_type=ContentType.objects.get_for_model(Intervention),
+            object_id=self.iv.pk, file_key='test/son.webm', filename='son.webm', size=3,
+            mime='audio/webm')
+        memo = VoiceMemo.objects.create(
+            company=self.company, intervention=self.iv, audio=son,
+            transcript='Goulotte à refixer.', created_by=self.comptes['Directeur'])
+        Reserve.objects.create(company=self.company, intervention=self.iv, memo=memo,
+                               description='Goulotte')
+
+        def lu(nom):
+            api = self._api(nom)
+            r = api.get(f'{BASE}/chantiers/{self.inst.pk}/reception/')
+            self.assertEqual(r.status_code, 200, (nom, r.data))
+            servi = r.data['reserves'][0]['memo']
+            with mock.patch('apps.records.storage.fetch_attachment', return_value=(b'son', None)):
+                route = api.get(f'{self.url}memos/{memo.pk}/fichier/')
+            return servi, route.status_code
+        for nom in PROFILS:
+            servi, code = lu(nom)
+            ouvert = nom != 'Admin Ventes'
+            self.assertEqual(code, 200 if ouvert else 403, nom)
+            self.assertIs(bool(servi['url']), ouvert, nom)
+            self.assertIs(servi['audio_reserve'], not ouvert, nom)
+        # Technicien du chantier, mais pas de cette intervention : 404 → rien.
+        Intervention.objects.filter(pk=self.iv.pk).update(technicien=None)
+        servi, code = lu('Technicien')
+        self.assertEqual((code, servi['url'], servi['audio_reserve']), (404, None, True))

@@ -54,18 +54,23 @@ def _ecrit_au_bureau(request, view):
             and DroitDeLaGrille('installation_gerer')().has_permission(request, view))
 
 
+def _interventions_ouvertes(request):
+    """Les interventions dont CE compte lit les fichiers (hors : 404)."""
+    from ..models import Intervention
+    from ..selectors_portee import interventions_de_terrain
+    return interventions_de_terrain(
+        Intervention.objects.filter(company=request.user.company), request.user)
+
+
 class PhotosClientInterventionView(oa.JsonOnlyMixin, APIView):
     permission_classes = [LectureDeLEtatSeulement, LectureDuModule]  # refus d'état codé d'abord
 
     def _intervention(self, request, pk):
-        from ..models import Intervention
-        from ..selectors_portee import interventions_de_terrain
         if lit_seulement_l_etat(request.user):
             raise PermissionDenied(REFUS_VUE_ETAT)
         if not 1 <= int(pk) <= oa.ID_MAX:  # id hors borne : 404, jamais un 500 ORM
             raise NotFound('Intervention introuvable.')
-        intervention = interventions_de_terrain(Intervention.objects.filter(
-            company=request.user.company), request.user).filter(pk=pk).first()
+        intervention = _interventions_ouvertes(request).filter(pk=pk).first()
         if intervention is None:
             raise NotFound('Intervention introuvable.')
         return intervention
@@ -156,6 +161,23 @@ class SonMemoInterventionView(oa.JsonOnlyMixin, APIView):
         if not data:
             raise NotFound('Mémo introuvable.')
         return _fichier(data, son.mime)
+
+
+def juge_des_sons(request):
+    """P410-01 — pour les réserves d'un chantier, les interventions dont CE
+    compte entend les mémos : les permissions et la portée mêmes de
+    ``SonMemoInterventionView``. L'écran ne reçoit jamais l'adresse d'un son
+    que la route refuserait (Admin Ventes, sans code du module). Une requête au
+    plus, aucune sans son."""
+    def audibles(reserves):
+        ids = {r.memo.intervention_id for r in reserves if r.memo and r.memo.audio_id}
+        vue = SonMemoInterventionView()
+        if (not ids or lit_seulement_l_etat(request.user)
+                or not all(p.has_permission(request, vue) for p in vue.get_permissions())):
+            return set()
+        return set(_interventions_ouvertes(request).filter(pk__in=ids)
+                   .values_list('pk', flat=True))
+    return audibles
 
 
 class _ChantierMixin:
