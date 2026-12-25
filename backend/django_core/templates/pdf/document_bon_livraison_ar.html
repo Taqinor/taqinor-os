@@ -77,7 +77,7 @@
     </div>
     <div class="partie-block">
       <div class="partie-label">{{ L('livre_a') }}</div>
-      <div class="partie-nom">{{ client.nom }} {{ client.prenom }}</div>
+      <div class="partie-nom">{{ client.nom_complet }}</div>
       <div class="partie-detail">
         {% if client.telephone %}{{ client.telephone }}<br />{% endif %}
         {% if systeme.site_adresse %}{{ systeme.site_adresse|adresse_et_ville(systeme.site_ville) }}{% elif client.adresse %}{{ client.adresse }}{% endif %}
@@ -118,7 +118,7 @@
       {% else %}
       <div class="signature-mention">{{ L('reception_mention') }}</div>
       {% endif %}
-      <div class="signature-line">{{ signataire_nom or (client.nom ~ ' ' ~ client.prenom) }}</div>
+      <div class="signature-line">{{ signataire_nom or client.nom_complet }}</div>
     </div>
   </div>
 

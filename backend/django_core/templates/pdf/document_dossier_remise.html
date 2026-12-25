@@ -40,7 +40,7 @@
     <div class="header-left">
       {% if logo_uri %}<div class="logo">{% include "_logo.html" %}</div>{% endif %}
       <div class="doc-title">DOSSIER DE REMISE</div>
-      <div class="doc-ref">Chantier {{ chantier.reference }} — {{ client.nom }} {{ client.prenom }}</div>
+      <div class="doc-ref">Chantier {{ chantier.reference }} — {{ client.nom_complet }}</div>
     </div>
     <div class="company-info">
       <strong>{{ entreprise_nom }}</strong><br />

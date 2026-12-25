@@ -1,4 +1,4 @@
-"""Documents de chantier : nombres français, ville non répétée.
+"""Documents de chantier : nombres français, ville non répétée, prénom puis nom.
 
 Sans base : règles, gabarits et attestation sur des objets factices.
 """
@@ -69,7 +69,7 @@ class VilleSansDoublonTest(SimpleTestCase):
 
 
 class AttestationTest(SimpleTestCase):
-    def test_puissance_et_site(self):
+    def test_nom_puissance_et_site(self):
         chantier = SimpleNamespace(
             company=None, reference='CH-1', statut=None,
             type_installation=None, raccordement=None,
@@ -89,5 +89,7 @@ class AttestationTest(SimpleTestCase):
                 html = builders.generate_attestation(
                     chantier, type_attestation)
                 self.assertNotIn('Rabat, Rabat', html)
+                self.assertNotIn('Chraibi Omar', html)
                 self.assertNotIn('8.10', html)
+                self.assertIn('Omar Chraibi', html)
                 self.assertIn('8,1 kWc', html)
