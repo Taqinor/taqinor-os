@@ -1,7 +1,7 @@
 // Planning de la semaine — ce qui se DESSINE : cartes, bandes d'équipe, vue Mois, vue Carte, signes.
 // Sorti de PlanificationPage.jsx (moins de 2 000 lignes) ; aucune écriture ici : les gestes
 // remontent à la page, qui porte le dialogue.
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import installationsApi from '../../api/installationsApi'
 import RechercheAilleurs from './PlanningRecherche'
@@ -21,6 +21,36 @@ export const Alerte = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"
     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4l9 16H3z" /><path d="M12 10v4M12 17v.5" /></svg>
 )
+
+// Le pied de « À placer » : le mode d'emploi, puis le nombre de cartes que le cadre ne montre pas en
+// entier. La dernière carte sous le signe compte aussi : on ne la lit pas.
+const HAUTEUR_DU_SIGNE = 36
+export function PiedAPlacer({ glisser, retirable, nb }) {
+  const signe = useRef(null)
+  const [reste, setReste] = useState(0)
+  useEffect(() => {
+    const cadre = signe.current.parentElement
+    const compter = () => {
+      const bas = cadre.getBoundingClientRect().bottom
+      const fins = [...cadre.querySelectorAll('.pl-placer__item')].map((x) => x.getBoundingClientRect().bottom)
+      setReste(fins.some((y) => y > bas + 1) ? fins.filter((y) => y > bas - HAUTEUR_DU_SIGNE).length : 0)
+    }
+    compter()
+    cadre.addEventListener('scroll', compter, { passive: true })
+    const taille = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(compter)
+    for (const x of [cadre, ...cadre.querySelectorAll('.pl-placer__item')]) taille?.observe(x)
+    return () => { cadre.removeEventListener('scroll', compter); taille?.disconnect() }
+  }, [nb])
+  const suite = () => { const cadre = signe.current.parentElement; cadre.scrollTop += Math.max(cadre.clientHeight - 80, 60) }
+  return (
+    <>
+      {(glisser || retirable) && <p className="pl-placer__aide">{glisser && <span>Glissez une carte sur un jour libre de la grille.</span>}{retirable && <span>Glissez ici une pose de la grille pour lui retirer sa date.</span>}</p>}
+      <span ref={signe} className="pl-placer__reste">
+        {reste > 0 && <button type="button" onClick={suite}>{`+ ${reste} ${pluriel(reste, 'autre')} à voir plus bas`}</button>}
+      </span>
+    </>
+  )
+}
 
 export const Agenda = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9"

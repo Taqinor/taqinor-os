@@ -450,7 +450,7 @@ class RefusDEtapeEnFrancaisTests(SimpleTestCase):
             if isinstance(cle, ast.Constant) and cle.value == 'detail'
             and isinstance(valeur, ast.Constant) and isinstance(valeur.value, str)]
         self.assertEqual(
-            sum(d.startswith('Étape bloquée') for d in details), 3)
+            sum(d == 'Cette étape est bloquée.' for d in details), 3)
         self.assertEqual([d for d in details if 'gate' in d.lower()], [])
 
 

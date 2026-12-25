@@ -151,6 +151,7 @@ test('un rejeu refusé à son tour ne se repropose pas', () => {
 
 test('messageDuRefus : la phrase du serveur, sinon un repli', () => {
   assert.equal(messageDuRefus(refusDeGel({ detail: ' Cet acte est signé. ' })), 'Cet acte est signé.')
+  assert.equal(messageDuRefus(refusDeGel({ verrouillee: 'Le PV est signé.' })), 'Le PV est signé.')
   assert.equal(messageDuRefus(refusDeGel({})), 'Ce document est figé.')
   assert.equal(messageDuRefus(refusDeGel({ detail: ['x'] })), 'Ce document est figé.')
 })

@@ -127,7 +127,7 @@ const installationsApi = {
   // `recette_ci.json` bloc `reserves`) : liste, ajout, levée.
   getReservesChantier: (id) => api.get(`/installations/chantiers/${id}/reserves/`),
   ajouterReserveChantier: (id, payload) =>
-    api.post(`/installations/chantiers/${id}/reserves/`, payload),
+    api.post(`/installations/chantiers/${id}/reserves/`, payload, { suppressErrorToast: true }),
   leverReserveChantier: (id, reserveId, payload = {}) =>
     api.post(`/installations/chantiers/${id}/reserves/${reserveId}/lever/`, payload),
   // AGR613 — recette POMPAGE d'un chantier agricole (contrat

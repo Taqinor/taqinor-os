@@ -644,6 +644,19 @@ class ReceptionChantierTests(TestCase):
                 self.assertEqual(r.status_code, 400)
                 self.assertIn('motif', r.data)
 
+    def test_pv_signe_servi_est_celui_que_lit_le_refus_de_modifier(self):
+        """Faux ⇔ l'équipe modifie encore ; vrai ⇔ la route lui répond 409."""
+        reserve = self._reserve()
+        for signe, statut in ((False, 200), (True, 409)):
+            with self.subTest(signe=signe):
+                if signe:
+                    self._signer_le_pv()
+                self.assertIs(self._reception(self.directeur)['pv_signe'], signe)
+                r = _auth(self._user('Responsable')).post(
+                    f'{BASE}{self.inst.id}/reserves/{reserve.id}/modifier/',
+                    {'description': f'Rayure au panneau {statut}'}, format='json')
+                self.assertEqual(r.status_code, statut, getattr(r, 'data', None))
+
     def test_acht1528_technicien_et_commercial_ne_retirent_pas(self):
         reserve = self._reserve()
         self.inst.technicien_responsable = self.technicien

@@ -162,8 +162,9 @@ describe('InterventionRapportPublicPage — WIR264/ZFSM2', () => {
       new Function('location', 'document', script)({ pathname }, page)
       return page.title
     }
-    for (const lien of ['/intervention/abc', '/intervention-rapport/abc']) expect(titrePour(lien)).toBe('Votre installation solaire')
-    for (const interne of ['/', '/login', '/interventions', '/interventions/12', '/chantiers']) expect(titrePour(interne)).toBe('ERP')
+    for (const lien of ['/intervention/abc', '/intervention-rapport/abc']) expect(titrePour(lien)).toBe('Suivi de votre installation')
+    for (const lien of ['/acte/abc', '/pre-visite/abc', '/suivi/abc', '/e/abc', '/rdv/abc', '/payer/abc', '/depot-tiers/abc', '/ged/partage/abc', '/portail/client/devis']) expect(titrePour(lien)).toBe('Votre espace en ligne')
+    for (const interne of ['/', '/login', '/interventions', '/interventions/12', '/chantiers', '/ged', '/ged/documents/4', '/equipements', '/portail']) expect(titrePour(interne)).toBe('ERP')
   })
 
   it('PC3-04 — mise en forme de la page du client (compte rendu, refus, panne), plus de page nue', async () => {

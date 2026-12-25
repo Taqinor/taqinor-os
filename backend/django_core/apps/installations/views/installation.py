@@ -725,7 +725,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
                 inst, Installation.Statut.RECEPTIONNE, request, champs_supplementaires=champs)
         except TransitionRefusee as exc:  # ERR-ENF11 : refus d'état = 409
             return Response(
-                {'detail': 'Étape bloquée : une condition n’est pas remplie.',
+                {'detail': 'Cette étape est bloquée.',
                  'raisons': exc.raisons},
                 status=status.HTTP_409_CONFLICT)
         # Note de chatter explicite incluant les valeurs mesurées (production /
@@ -1935,7 +1935,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         raisons = verifier_avancement_etape(inst, cible)
         if raisons:
             return Response(
-                {'detail': 'Étape bloquée : une condition n’est pas remplie.', 'raisons': raisons},
+                {'detail': 'Cette étape est bloquée.', 'raisons': raisons},
                 status=status.HTTP_409_CONFLICT)
         # ADAPTATEUR (AUD316) — ce chemin, l'écran de timeline poussé par le
         # produit, écrivait `statut` lui-même et ne tirait qu'une PARTIE de la
@@ -1961,7 +1961,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
                     request.data.get('motif_derogation_8221') or '').strip())
         except TransitionRefusee as exc:
             return Response(
-                {'detail': 'Étape bloquée : une condition n’est pas remplie.',
+                {'detail': 'Cette étape est bloquée.',
                  'raisons': exc.raisons},
                 status=status.HTTP_409_CONFLICT)
         activity.log_note(

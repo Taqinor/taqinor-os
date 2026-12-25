@@ -265,6 +265,93 @@ describe('PlanificationPage — Planning de la semaine : report', () => {
     expect(document.querySelector('.pl-placee')).toBeNull()
   })
 
+  const refuser = (data, status = 409) => api.deplacerPose.mockRejectedValueOnce({ response: { status, data } })
+  const deplacerAu = async (jour) => {
+    await userEvent.click(await screen.findByRole('button', { name: 'Changer la date : Villa Bennani' }))
+    fireEvent.change(await screen.findByLabelText('Premier jour de la pose'), { target: { value: jour } })
+    await userEvent.click(screen.getByRole('button', { name: 'Replanifier la pose' }))
+  }
+
+  it('jour ajouté par un collègue : le refus est lu en entier, les jours sont relus, le second envoi les porte tous', async () => {
+    deuxJours()
+    const avant = (await api.getInterventions()).data
+    refuser({ detail: 'Cette pose a d\'autres jours, absents de la demande (samedi 26 décembre) : rien n\'a été déplacé. Rechargez le planning.', field: 'jours', code: 'jours_manquants' })
+    renderPage('responsable', droits)
+    await screen.findByRole('button', { name: 'Changer la date : Villa Bennani' })
+    const grille = document.querySelector('.pl-grille').textContent
+    await userEvent.click(screen.getByRole('button', { name: 'Changer la date : Villa Bennani' }))
+    fireEvent.change(await screen.findByLabelText('Premier jour de la pose'), { target: { value: '2026-12-28' } })
+    // Un collègue ajoute le samedi pendant que la fenêtre est ouverte.
+    api.getInterventions.mockResolvedValue({ data: [...avant, { ...avant[0], id: 305, date_prevue: '2026-12-26' }] })
+    await userEvent.click(screen.getByRole('button', { name: 'Replanifier la pose' }))
+    const alerte = await screen.findByRole('alert')
+    expect(alerte).toHaveTextContent(/^Cette pose a d'autres jours, absents de la demande \(samedi 26 décembre\) : rien n'a été déplacé\. Rechargez le planning\./)
+    expect(alerte).toHaveTextContent('Les jours de la pose viennent d’être relus : mercredi 23 décembre, jeudi 24 décembre, samedi 26 décembre. Vérifiez les nouvelles dates, puis validez de nouveau.')
+    expect(alerte).not.toHaveTextContent(/jours_manquants|jours :/)
+    expect(document.querySelector('.pl-placee')).toBeNull()
+    expect(document.querySelector('.pl-grille').textContent).toBe(grille)
+    expect(screen.getByRole('dialog')).toHaveTextContent('Pose de 3 jours')
+    api.deplacerPose.mockResolvedValueOnce({ data: { planning: { intervention_pose: { id: 303 } } } })
+    await userEvent.click(screen.getByRole('button', { name: 'Replanifier la pose' }))
+    await waitFor(() => expect(api.deplacerPose).toHaveBeenCalledTimes(2))
+    const { jours } = api.deplacerPose.mock.calls[1][1]
+    expect(jours.map((x) => x.intervention)).toEqual([303, 304, 305])
+    expect(jours[0].date).toBe('2026-12-28')
+    await waitFor(() => expect(document.querySelector('.pl-placee')).toHaveTextContent('déplacée du'))
+  })
+
+  it('jours périmés : relecture impossible ou sans nouveau jour, l’écran dit quoi faire', async () => {
+    deuxJours()
+    const corps = { detail: "Un des jours n'est plus une journée de pose de ce chantier : rien n'a été déplacé. Rechargez le planning.", field: 'jours', code: 'jour_introuvable' }
+    refuser(corps); refuser(corps)
+    renderPage('responsable', droits)
+    await deplacerAu('2026-12-28')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ce sont ceux déjà envoyés : demandez à un responsable')
+    api.getInterventions.mockRejectedValue(new Error('coupée'))
+    await userEvent.click(screen.getByRole('button', { name: 'Replanifier la pose' }))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('fermez cette fenêtre, puis rouvrez-la'))
+    expect(screen.getByRole('dialog')).toHaveTextContent('Pose de 2 jours')
+  })
+
+  it.each([
+    ['jour en double', { detail: "Un même jour de pose est donné deux fois : rien n'a été déplacé.", field: 'jours', code: 'jour_en_double' }, 409, /^Un même jour de pose est donné deux fois : rien n'a été déplacé\. Ouvrir/],
+    ['date passée', { detail: "date_pose_prevue : la date est passée ; choisissez aujourd'hui ou plus tard.", field: 'date_pose_prevue', code: 'date_passee' }, 409, /^Date de pose : la date est passée/],
+    ['technicien inconnu', { detail: "technicien : compte inconnu, inactif ou d'une autre société.", field: 'technicien', code: 'technicien_inconnu' }, 409, /^Technicien : compte inconnu/],
+    ['équipe inconnue', { detail: 'equipe : équipe inconnue.', field: 'equipe', code: 'equipe_inconnue' }, 409, /^Équipe : équipe inconnue/],
+    ['droit manquant', { error: { code: 'permission_denied', message: 'Vous n’avez pas la permission d’effectuer cette action.' } }, 403, /^Vous n’avez pas la permission/],
+  ])('refus du déplacement · %s : lu en français, sans nom technique', async (_nom, corps, statut, attendu) => {
+    deuxJours()
+    refuser(corps, statut)
+    renderPage('responsable', droits)
+    await deplacerAu('2026-12-28')
+    const alerte = await screen.findByRole('alert')
+    expect(alerte).toHaveTextContent(attendu)
+    expect(alerte).not.toHaveTextContent(/[a-z]+_[a-z]+|equipe|: technicien/)
+    expect(document.querySelector('.pl-placee')).toBeNull()
+  })
+
+  it('jour commencé entre-temps : la raison est dite et seuls les jours restants repartent', async () => {
+    deuxJours()
+    const [jeudi, mercredi] = (await api.getInterventions()).data
+    refuser({ detail: "La pose de ce chantier a déjà commencé : elle se replanifie depuis l'intervention, à l'écran.", field: 'intervention_pose', code: 'pose_commencee' })
+    renderPage('responsable', droits)
+    await userEvent.click(await screen.findByRole('button', { name: 'Changer la date : Villa Bennani' }))
+    fireEvent.change(await screen.findByLabelText('Premier jour de la pose'), { target: { value: '2026-12-28' } })
+    api.getInterventions.mockResolvedValue({ data: [jeudi, { ...mercredi, statut: 'en_cours' }] })
+    await userEvent.click(screen.getByRole('button', { name: 'Replanifier la pose' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^La pose de ce chantier a déjà commencé/)
+    expect(screen.getByRole('dialog')).toHaveTextContent('Déjà commencé, ne bouge pas : mercredi 23 décembre. Le jour restant se déplace')
+  })
+
+  it('client opposé au contact : la pose est déplacée et le bandeau dit pourquoi aucun message ne part', async () => {
+    deuxJours()
+    api.deplacerPose.mockResolvedValueOnce({ data: { planning: { intervention_pose: { id: 303 } } } })
+    api.getLienWhatsappChantier.mockRejectedValue({ response: { status: 409, data: { detail: 'Ce client a demandé à ne plus être contacté.', code: 'client_oppose' } } })
+    renderPage('responsable', droits)
+    await deplacerAu('2026-12-28')
+    await waitFor(() => expect(document.querySelector('.pl-placee')).toHaveTextContent('Aucun message au client : ce client a demandé à ne plus être contacté.'))
+  })
+
   it('F-10 · « Garder » nomme le technicien qui tient déjà la pose ; deux techniciens : aucun nom avancé', async () => {
     deuxJours()
     const { unmount } = renderPage('responsable', droits)
