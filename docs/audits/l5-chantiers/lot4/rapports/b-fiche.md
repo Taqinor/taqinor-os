@@ -53,3 +53,13 @@ Le verdict 12 ne laisse aucune décision en attente. Une question ancienne reste
 - `InstallationDetail.jsx` : 2 178 lignes (plafond 2 238).
 
 Travail fait sans sous-agents : de petits changements liés, souvent dans les mêmes fichiers. Aucune PR, aucun déploiement, ni docker ni base.
+
+## Arrêt et reprise
+Arrêt demandé : la suite se fait dans la session locale. Tout le code de cette lane est poussé, aucun point n'est commencé à moitié.
+
+À faire à la reprise :
+1. Exécuter `test_p410_04_lever_et_ajouter_suivent_le_droit_servi` (`tests_argent_chantier.py`), jamais lancé.
+2. Fusionner `lane/l5ch4b-fiche` dans le lot ; la branche contient `dev-l5-chantiers-lot3` jusqu'à `cd45cec818`.
+3. Regarder sur la pile les six points du premier tableau, à 390 et à 1440.
+4. Traiter la liste « Reste ouvert, côté serveur » et servir les quatre champs attendus.
+5. Obtenir la réponse à la question sur « Replanifier la pose » (Oui / Non).
