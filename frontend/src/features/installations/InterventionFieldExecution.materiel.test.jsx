@@ -145,6 +145,32 @@ describe('PreparationPanel — ERR-QAH-CHANTIERS-PREPARATION-MATERIEL-DISAPPEARS
   })
 })
 
+// Une écriture servie `false` retire son bouton ; servie `true` ou non servie (copie ancienne), rien ne change.
+const PRESENT_OU_NON = [['refusée', false, 0], ['ouverte', true, 1], ['non servie', undefined, 1]]
+const servies = (cles, valeur) => (valeur === undefined ? { ecritures: undefined }
+  : { ecritures: Object.fromEntries(cles.map((c) => [c, valeur])) })
+
+describe('PreparationPanel — écritures servies', () => {
+  const LISTE = {
+    ...prepPayload([1]), nb_manques: 1, outils: [{ id: 5, libelle: 'Perceuse', coche: true }],
+  }
+  LISTE.materiel[1].manquant = true
+  const ouvrir = async (droits, liste = LISTE) => {
+    api.getPreparation.mockResolvedValue({ data: liste })
+    render(<MemoryRouter><PreparationPanel intervention={{ id: 11, installation: 12, ...droits }} /></MemoryRouter>)
+    await screen.findByText('Ligne 2')
+  }
+
+  it.each(PRESENT_OU_NON)('« Commander les manques » %s : le manque reste lu', async (_cas, valeur, n) => {
+    await ouvrir(servies(['commander_manques'], valeur))
+    expect(screen.queryAllByRole('button', { name: /Commander les manques/ })).toHaveLength(n)
+    expect(screen.getByText('Manquant')).toBeInTheDocument()
+    expect(screen.queryAllByText(/^Lignes manquantes : 1$/)).toHaveLength(1 - n)
+    // Une autre écriture refusée ne touche pas la demande d'achat, simple lien.
+    expect(screen.getByRole('button', { name: /Nouvelle demande d'achat/ })).toBeInTheDocument()
+  })
+})
+
 describe('PhotosPanel — suppression avec motif (ACHT117)', () => {
   it('intervention terminée : 409 affiché, motif saisi, renvoi avec motif', async () => {
     const user = userEvent.setup()

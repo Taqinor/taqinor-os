@@ -60,6 +60,7 @@ import { garderDepuisImage, lireVignette } from './terrain/vignettes'
 import { lireAvecCopie, lirePhotos, lireSecurite } from './terrain/copieTerrain'
 import { arretAvecSaisies, direRefus, lireCoches, pointsAvecCoches, useSaisiesEnAttente } from './terrain/saisiesEnAttente'
 import { raisonEchec } from './terrain/raisonEchec'
+import { ecritureOuverte } from './ecritures'
 import { readCache } from '../offlinesync/readCache'
 import { surTourneeTardive } from '../offlinesync/lectureRapide'
 
@@ -202,6 +203,17 @@ const PHASES = [
 ]
 
 // ── F5 — Liste de préparation ────────────────────────────────────────────────
+// Manques → bon de commande brouillon. Le serveur refuserait la commande : le compte reste lu, sans bouton.
+function ManquesDuChantier({ nb, ouvert, busy, onCommander }) {
+  if (!(nb > 0)) return null
+  if (!ouvert) return <p className="text-muted-foreground">Lignes manquantes : {nb}</p>
+  return (
+    <Button size="sm" variant="outline" onClick={onCommander} disabled={busy}>
+      <PackageCheck className="size-4" aria-hidden="true" />
+      Commander les manques ({nb})
+    </Button>
+  )
+}
 export function PreparationPanel({ intervention, onChanged, versDemandeAchat = true }) {
   const id = intervention.id
   const navigate = useNavigate()
@@ -336,13 +348,8 @@ export function PreparationPanel({ intervention, onChanged, versDemandeAchat = t
           ))}
       </div>
 
-      {/* ── Manques → bon de commande brouillon ── */}
-      {(prep.nb_manques ?? 0) > 0 && (
-        <Button size="sm" variant="outline" onClick={commander} disabled={busy}>
-          <PackageCheck className="size-4" aria-hidden="true" />
-          Commander les manques ({prep.nb_manques})
-        </Button>
-      )}
+      <ManquesDuChantier nb={prep.nb_manques} busy={busy} onCommander={commander}
+        ouvert={ecritureOuverte(intervention, 'commander_manques')} />
 
       {/* VX227 — un besoin NON prévu par la nomenclature part vers une nouvelle
           demande d'achat, chantier pré-sélectionné (le tap ouvre la DA avec le
