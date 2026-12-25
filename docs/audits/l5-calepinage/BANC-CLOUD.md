@@ -4499,3 +4499,88 @@ l'autre azimut quand il en garde plus ? Aucune règle écrite trouvée. Avis du 
 userJourney, suite et allerRetour en entier, mutation azimut.
 **Non vérifié** : un vrai navigateur (atelier joué sous jsdom) ; parcours serveur avec base ; tests sur la fusion avec
 `8ae6cd6c0d` (seule l'absence de conflit est vue).
+
+## Juge Opus : `main` @ `7c806cd318` (comparé à f0d34ca399)
+
+**Verdict : PAS prêt à déployer. 1 bloquant ; aucun des 9 points du banc n'est levé ; aucun n'est aggravé.**
+`main` est depuis passé à `8ae6cd6c0d` (PR #1740) : non jugé ici (seuls les conflits y sont recomptés, et le fichier
+fautif y est inchangé) ; un juge est lancé sur ce delta.
+
+**Bloquant : un devis ENVOYÉ sans lead peut changer de chiffres** (second juge indépendant, même conclusion que la
+contre-vérification de `cloud-restes-91-ville`, avec une PRÉCISION DE PORTÉE que le banc reprend à son compte)
+
+- Pour qui : le client d'un devis envoyé, sans lead, dont `etude_params.site.ville` est rempli et sans ville figée.
+- Exemple résidentiel (ville du site : Agadir) : à la lecture, la page client montre 9 235 kWh à côté de 8 447 ; après
+  réenregistrement sans rien changer : production 8 447 → 9 235 kWh, **économie 8 431 → 5 528 DH/an, cumul 25 ans
+  181 800 → 113 417** ; le total TTC reste à 30 000. Autres marchés : 8 447 → 8 631 kWh, 8 869 → 9 063 DH/an.
+- Mesure : 32 devis envoyés fabriqués ; 4 bougent à la lecture, 8 au réenregistrement ; l'ancienne tête rejouée deux
+  fois ne donne aucun bruit. Cause : `crm/devis_selectors.py::_ville_sans_lead` (commit `897e8f5dfc`, R11-20) lit la ville
+  du site avant de regarder si le devis est parti.
+- **Portée (précision)** : état fabriqué par l'API ; sur l'ancien `main`, seul le profil industriel / commercial écrivait
+  cette ville à l'écran : la population réelle est sans doute ÉTROITE, elle n'a pas été comptée (aucun accès à la
+  production depuis le banc). L'en-tête écrit plus haut (« 15 / 48, 28 / 48 ») porte sur des devis fabriqués pour
+  exercer ce cas, pas sur une proportion des devis réels.
+- Correction : seulement sur `lot69/cloud-restes-91-ville` ; port en cours sur `lot69/cloud-ville-figee-sur-main`.
+
+**Argent, hors ce cas : 0 devis différent sur 111** (lecture ; réenregistrement : 74 acceptés par le serveur, 37 devis
+acceptés refusés en 409 ; resynchronisation du calepinage 0 / 57 ; 48 autres devis relus : 0 écart). Hérité, identique sur
+les deux têtes : réenregistrer change le HTML du PDF de 20 envoyés et 18 brouillons ; deux envoyés voient leur TVA de
+ligne passer de vide à 20 %.
+
+**Ce qui est entré (97 fichiers)** : dev-lot84, `module-ecrit`, `batterie-ecart` et `lot69/restes-91` SANS les corrections
+du banc ; aucune branche `cloud-*`. PR #1738 et #1739 : outils seulement. À savoir (lu dans le code, non mesuré) : un
+nombre de panneaux imposé garde maintenant la batterie du moteur pour cette taille : un nouveau devis ou un brouillon
+intact peut changer de batterie et de prix.
+**Tests affaiblis : aucun trouvé** (pas de skip, de garde élargie, de migration ni de fichier secret ;
+`allerRetourDocument.test.ts` passe de 30 à 120 s sur certains cas, attentes inchangées). Fichiers de plus de 2 000 lignes
+qui grossissent : `test_conception_lead.py` (+4), `56-coque-responsive.css` (+8).
+
+| Point du banc | Avant → après | État |
+|---|---|---|
+| a, boutons au téléphone | 62 états remesurés, 61 identiques | LÀ |
+| b, brouillon + avertissement | 70 touchers faux sur 230 → 70 (mesure dédiée non refaite) | LÀ |
+| f, kWc | 8,58 / 8,605 / 8,61 → pareil | LÀ |
+| M1, toit en L | 8 cas sur 24 → 8 | LÀ |
+| M2, étude d'un envoyé réécrite | code non touché | LÀ, par lecture |
+| M3 | 42 rouges sur 135 → pareil | LÀ |
+| M4 | 11 échecs + 2 erreurs sur 28 → pareil | LÀ |
+| e, carte de taille | 12 sur 63 → 12 | LÀ |
+| 5 attentes desserrées | fichiers non touchés | LÀ |
+| pose libre sud rouverte en est-ouest | mesuré, écart 538,54 mm | LÀ |
+| `panelOrientation` absent avec un module tourné | mesuré | LÀ |
+| kWh d'une autre pose (`affichageErp.ts`) ; « en cours de calcul » ; facture d'hiver | par lecture | LÀ |
+| alerte « 16 panneaux pour 15 » | 150 tests verts | **LEVÉ** |
+
+**CI rejouée** : verts : flake8 des fichiers touchés, lint-imports, eslint, build, OpenAPI, makemigrations, codemap,
+`node --test` 4 763, vitest touchés 304, 6 suites de références, Django ciblé (88, 150, 25, 52, 244, conception_lead).
+Rouges : `test_ci_guards.py::test_feuille_neuve_jugee_par_les_tests_de_logique_pure` (apporté par le delta, OUTIL
+seulement : rouge avec Node 22.24, vert avec Node 24.24 ; l'outil dit « non jugé », jamais un faux vert) ; M3 et M4
+hérités ; `allerRetourDocument` 1 délai et 11 cas sur 58 non jugés (machine chargée, non tranché).
+
+**Branches du banc** (FICHIERS en conflit ; sens jugé par lecture, aucun test sur un arbre fusionné)
+
+| Branche | contre `7c806cd318` | contre `8ae6cd6c0d` | Verdict du juge |
+|---|---|---|---|
+| chiffres-lecture-seule | 0 | 0 | utile |
+| telephone-carte-2 | 0 | 0 | utile |
+| onduleurs-annexe-2 | 0 | 0 | utile (lève M4) |
+| pose-libre-azimut | 0 | 0 | utile |
+| toit-en-l-complet | 0 | 2 | utile ; attention : les plans déjà livrés deviennent « périmés » |
+| comparer-poses-module | 1 | 3 | utile |
+| taille-sur-main | 0 | 3 | utile |
+| restes-90-sur-main (`28a8057875`) | 0 | 0 | utile |
+| lenteurs-sur-main | 1 | 2 | utile, à reporter |
+| restes-91-ville | 14 | 14 | conflit de sens : ne reprendre que la correction de ville |
+| sur-main-2, pose-en-l-*, chiffres-sur-main, telephone-sur-main, comparer-poses-sur-main, restes-90-corrige | – | – | doublons des précédentes |
+| assemblage-sur-main | 2 | 5 | essai périmé, à ne pas fusionner |
+
+Conflits ENTRE branches utiles (à l'assemblage) : toit-en-l-complet avec pose-libre-azimut (`freeMode.ts`), avec
+comparer-poses-module (`roof-tool-pro11.ts`) et avec lenteurs (3 fichiers) ; taille avec comparer-poses-module (4),
+telephone-carte-2 (1) et onduleurs (1) ; restes-90-sur-main avec comparer-poses-module (1) et lenteurs (1).
+
+**Refait après le redémarrage du banc** : réenregistrement des 111 sur les deux têtes, 48 relectures, kWc, build, vitest
+et références, conception_lead, gardes, téléphone. Quatre gardes vues rouges juste après le redémarrage venaient de
+l'arbre abîmé par l'orchestratrice : vertes une fois refaites.
+**Non vérifié** : tout le contenu de `8ae6cd6c0d` hors conflits ; le lot de gardes `stage-names` arrêté à 123 étapes sur
+198 (122 vertes) ; `backend-lint-fast` en groupe ; le résultat de la vraie CI. Mesures :
+`/tmp/claude-0/s/435173082571/scratchpad/juges/m84-out` (banc seulement).
