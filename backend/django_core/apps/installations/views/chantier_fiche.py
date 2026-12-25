@@ -104,10 +104,12 @@ class ChantierFicheMixin(EcritureSansMentionMixin):
             permission_classes=[LectureDuModule])
     def suivi_client(self, request, pk=None):
         """ACHT1370 — ce que voit le client (contrat ``chantier_suivi_client.json``),
-        IDENTIQUE à la clé ``suivi_client`` du lien public ; autre société ou
-        hors portée ⇒ 404."""
+        IDENTIQUE à la clé ``suivi_client`` du lien public, sauf l'adresse des
+        photos (lues par la session) ; autre société ou hors portée ⇒ 404."""
+        from ..photos_client import apercu_du_bureau
         from ..suivi_client import suivi_client
-        return Response(suivi_client(self.get_object(), request))
+        chantier = self.get_object()
+        return Response(apercu_du_bureau(chantier, suivi_client(chantier, request)))
 
     @oa.extend_schema(responses=oa.OBJ)
     @action(detail=True, methods=['get'], url_path='reception',

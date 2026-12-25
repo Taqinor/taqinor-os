@@ -24,6 +24,23 @@ const prochaineVisite = (id) => Promise.resolve()
     .sort((a, b) => a.date_prevue.localeCompare(b.date_prevue))[0] ?? null)
   .catch(() => null)
 
+/* Les photos relues, lues par la SESSION de l'employé (le client n'a peut-être pas encore son lien) :
+   chaque adresse servie devient une image locale. Une photo illisible est comptée et dite en mots,
+   jamais montrée cassée. `adresses` reçoit les images à libérer à la fermeture. */
+async function avecPhotos(suivi, adresses) {
+  if (!Array.isArray(suivi?.nouvelles)) return { suivi, manquantes: 0 }
+  const lues = await Promise.allSettled(suivi.nouvelles.map(async (n) => {
+    if (n?.type !== 'photo' || !n.photo_url) return n
+    const { data } = await installationsApi.getPhotoApercuClient(n.photo_url)
+    adresses.push(URL.createObjectURL(data))
+    return { ...n, photo_url: adresses.at(-1) }
+  }))
+  return {
+    suivi: { ...suivi, nouvelles: lues.filter((l) => l.status === 'fulfilled').map((l) => l.value) },
+    manquantes: lues.filter((l) => l.status === 'rejected').length,
+  }
+}
+
 // Monté à l'ouverture (la fiche le rend quand on le demande) : chaque ouverture relit.
 export default function ApercuClient({ id, ouvert = true, onFermer }) {
   const [etat, setEtat] = useState({ statut: 'chargement', suivi: null, visite: null })
@@ -31,10 +48,17 @@ export default function ApercuClient({ id, ouvert = true, onFermer }) {
   useEffect(() => {
     if (!ouvert) return undefined
     let vivant = true
-    Promise.all([Promise.resolve().then(() => installationsApi.getSuiviClient(id)), prochaineVisite(id)])
-      .then(([r, visite]) => { if (vivant) setEtat({ statut: r?.data ? 'pret' : 'vide', suivi: r?.data ?? null, visite }) })
+    const adresses = []
+    const liberer = () => adresses.splice(0).forEach((u) => URL.revokeObjectURL(u))
+    const lecture = Promise.resolve().then(() => installationsApi.getSuiviClient(id))
+      .then((r) => (vivant ? avecPhotos(r?.data ?? null, adresses) : { suivi: null, manquantes: 0 }))
+    Promise.all([lecture, prochaineVisite(id)])
+      .then(([lu, visite]) => {
+        if (!vivant) liberer() // fermé pendant la lecture
+        else setEtat({ statut: lu.suivi ? 'pret' : 'vide', visite, ...lu })
+      })
       .catch((e) => { if (vivant) setEtat({ statut: e?.response?.status === 403 ? 'refus' : 'erreur', suivi: null }) })
-    return () => { vivant = false }
+    return () => { vivant = false; liberer() }
   }, [id, ouvert])
 
   return (
@@ -50,6 +74,8 @@ export default function ApercuClient({ id, ouvert = true, onFermer }) {
         {etat.statut === 'vide' && <p className="ch-apercu__texte">Rien n&apos;est encore montré au client pour ce chantier.</p>}
         {etat.statut === 'pret' && <SuiviClient suivi={etat.suivi} niveauTitre={3}
           intervention={etat.visite} arrivee={etat.visite?.statut === 'en_route' ? { en_route: true } : null} />}
+        {etat.statut === 'pret' && etat.manquantes > 0 && <p className="ch-apercu__texte" role="status">
+          {etat.manquantes > 1 ? `${etat.manquantes} photos n'ont pas pu être chargées ici.` : "Une photo n'a pas pu être chargée ici."}</p>}
         <div className="ch-apercu__pied">
           <button type="button" className="ch-apercu__fermer" onClick={() => onFermer?.()}>Fermer l&apos;aperçu</button>
         </div>
