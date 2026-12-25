@@ -1991,8 +1991,7 @@ class ChantiersPosesEntreTests(TestCase):
                 company=self.company, installation=chantier,
                 type_intervention='pose', date_prevue=jour)
         saisi = self._chantier(date_pose_prevue=dedans)
-        self._chantier(date_pose_prevue=dedans,
-                       custom_data={'date_pose_estampillee': str(dedans)})
+        self._chantier(date_pose_prevue=dedans, custom_data={'date_pose_estampillee': str(dedans)})
         chantiers = Installation.objects.filter(company=self.company).order_by('pk')
         with self.assertNumQueries(2):
             lus = chantiers_poses_entre(
