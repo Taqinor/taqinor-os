@@ -1462,7 +1462,7 @@ describe('ACHT1380 — Réception avec le client', () => {
       expect(temps).toHaveAttribute('data-courant', 'non')
       fireEvent.click(screen.getByRole('button', { name: 'Voir les essais' }))
       expect(lignes()).toHaveLength(6)
-      expect(bilan().textContent).toBe('6 sur 6 · essais du 25 déc.')
+      expect(bilan().textContent).toBe('6 essais sur 6 · le 25 déc.')
       expect(bilan()).toHaveAttribute('data-fait', 'oui')
       expect(screen.getByText('Branchement et isolation des câbles')).toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: 'Revenir aux constats' }))
@@ -1498,11 +1498,11 @@ describe('ACHT1380 — Réception avec le client', () => {
     const tout = await lignesDesEssais()
     expect(tout.lu).toHaveLength(6)
     // Aucune heure de fin n'est servie : le jour des essais, jamais « fini à ».
-    expect(tout.bilan).toBe('6 sur 6 · essais du 25 déc.')
+    expect(tout.bilan).toBe('6 essais sur 6 · le 25 déc.')
     expect(tout.cables).toMatch(/2 sur 2 vérifiés · 25.* MΩ · Conforme$/)
     const refuse = await lignesDesEssais({ isolement_ok: false })
     expect(refuse.cables).toMatch(/^✕.*1 sur 2 vérifiés · 25.* MΩ · Isolation non conforme$/)
-    expect(refuse.bilan).toMatch(/^5 sur 6/)
+    expect(refuse.bilan).toMatch(/^5 essais sur 6 · /)
     const attente = await lignesDesEssais({ polarite_ok: null, isolement_ok: null, isolement_mohm: null })
     expect(attente.cables).toMatch(/0 sur 2 vérifiés · Sens et isolation à renseigner$/)
     // Un essai refusé et l'autre pas encore saisi : les deux se disent.
@@ -1511,11 +1511,11 @@ describe('ACHT1380 — Réception avec le client', () => {
   })
 
   it.each([
-    ['tous conformes', {}, 'oui', '6 sur 6', null],
-    ['un refusé, fiche encore « conforme »', { continuite_terre_ok: false }, 'non', '5 sur 6', 'Non conforme : Mise à la terre vérifiée'],
-    ['un refusé, fiche « non conforme »', { continuite_terre_ok: false, resultat: 'non_conforme' }, 'non', '5 sur 6', 'Non conforme : Mise à la terre vérifiée'],
-    ['deux refusés', { continuite_terre_ok: false, performance_ok: false, resultat: 'non_conforme' }, 'non', '4 sur 6', "Non conformes : Mise à la terre vérifiée, Production d'essai"],
-    ['un pas encore saisi', { performance_ok: null }, 'non', '5 sur 6', null],
+    ['tous conformes', {}, 'oui', '6 essais sur 6', null],
+    ['un refusé, fiche encore « conforme »', { continuite_terre_ok: false }, 'non', '5 essais sur 6', 'Non conforme : Mise à la terre vérifiée'],
+    ['un refusé, fiche « non conforme »', { continuite_terre_ok: false, resultat: 'non_conforme' }, 'non', '5 essais sur 6', 'Non conforme : Mise à la terre vérifiée'],
+    ['deux refusés', { continuite_terre_ok: false, performance_ok: false, resultat: 'non_conforme' }, 'non', '4 essais sur 6', "Non conformes : Mise à la terre vérifiée, Production d'essai"],
+    ['un pas encore saisi', { performance_ok: null }, 'non', '5 essais sur 6', null],
   ])('contrôle des essais, %s : vert seulement si tout est conforme, et les essais refusés sont nommés', async (_, plus, vert, compte, nommes) => {
     preparer()
     installationsApi.getRecette.mockResolvedValue(recetteNorme(plus))

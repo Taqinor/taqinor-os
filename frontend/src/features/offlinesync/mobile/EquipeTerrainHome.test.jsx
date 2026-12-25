@@ -2,7 +2,9 @@
 // + réaffectation, redirection desktop.
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { isMobileMock } from '../../../test/mobileMocks'
-import '../../../test/utilisateur7Mock'
+import { Provider } from 'react-redux'
+import { configureStore } from '@reduxjs/toolkit'
+import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 
@@ -19,7 +21,15 @@ vi.mock('../../../api/installationsApi', () => ({ default: installationsApiMock 
 
 import EquipeTerrainHome from './EquipeTerrainHome'
 
+// Le Responsable de chantier : le seul profil ici qui réaffecte.
+const RESPONSABLE = {
+  user: { id: 7, portee: 'interne' }, role: 'responsable', role_nom: 'Responsable',
+  permissions: ['intervention_gerer', 'technicien_assign'],
+}
+let auth = RESPONSABLE
+
 beforeEach(() => {
+  auth = RESPONSABLE
   vi.clearAllMocks()
   isMobileMock.mockReturnValue(true)
   coreApiMock.utilisateurs.list.mockResolvedValue({
@@ -33,7 +43,7 @@ beforeEach(() => {
   installationsApiMock.getInterventions.mockResolvedValue({
     data: {
       results: [
-        { id: 1, technicien: 11, client_nom: 'Client A', site_ville: 'Casablanca' },
+        { id: 1, technicien: 11, client_nom: 'Client A', site_ville: 'Casablanca', peut_redater: true },
         { id: 2, technicien: 13, client_nom: 'Client hors équipe' },
       ],
     },
@@ -43,13 +53,14 @@ beforeEach(() => {
 })
 
 function renderPage() {
+  const store = configureStore({ reducer: { auth: () => auth } })
   return render(
-    <MemoryRouter initialEntries={['/mobile/equipe-terrain']}>
+    <Provider store={store}><MemoryRouter initialEntries={['/mobile/equipe-terrain']}>
       <Routes>
         <Route path="/mobile/equipe-terrain" element={<EquipeTerrainHome />} />
         <Route path="/dashboard" element={<div>Dashboard desktop</div>} />
       </Routes>
-    </MemoryRouter>,
+    </MemoryRouter></Provider>,
   )
 }
 
@@ -90,5 +101,39 @@ describe('EquipeTerrainHome (NTMOB25)', () => {
     expect(await screen.findByText('Lecture impossible')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Réessayer' })).toBeTruthy()
     expect(screen.queryByText("Aucune intervention d'équipe aujourd'hui")).toBeNull()
+  })
+
+  const GESTE = "Réaffecter l'intervention 1"
+
+  it('Technicien : geste absent, la raison est écrite', async () => {
+    auth = { ...RESPONSABLE, role: 'normal', role_nom: 'Technicien', permissions: ['intervention_gerer'] }
+    installationsApiMock.getInterventions.mockResolvedValue({
+      data: { results: [{ id: 1, technicien: 11, client_nom: 'Client A', peut_redater: false }] },
+    })
+    renderPage()
+    await screen.findByText('Client A')
+    expect(screen.queryByLabelText(GESTE)).toBeNull()
+    expect(screen.getByText(/Vous ne pouvez pas réaffecter/)).toBeTruthy()
+  })
+
+  it('sans le droit d\'assigner des techniciens : geste absent', async () => {
+    auth = { ...RESPONSABLE, permissions: ['intervention_gerer'] }
+    renderPage()
+    await screen.findByText('Client A')
+    expect(screen.queryByLabelText(GESTE)).toBeNull()
+  })
+
+  it('un refus 403 du serveur est écrit à l\'écran', async () => {
+    const refus = 'Modifier une intervention est réservé au bureau.'
+    installationsApiMock.updateIntervention.mockRejectedValue({
+      response: { status: 403, data: { detail: refus, code: 'droit_manquant' } },
+    })
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('Client A')
+    await user.click(screen.getByLabelText(GESTE))
+    await user.click(await screen.findByRole('option', { name: 'said' }))
+    expect(installationsApiMock.updateIntervention).toHaveBeenCalledWith(1, { technicien: 12 })
+    expect(await screen.findByRole('alert')).toHaveTextContent(refus)
   })
 })

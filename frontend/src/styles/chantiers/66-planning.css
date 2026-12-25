@@ -339,6 +339,7 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
 .chantiers-v2 .pl-charge__barre { display: flex; gap: 3px; }
 .chantiers-v2 .pl-charge__barre span { flex: 1; height: 8px; border-radius: 3px; background: var(--ch-surface-2); }
 .chantiers-v2 .pl-charge__barre [data-etat='occupe'] { background: var(--ch-navy); }
+.chantiers-v2 .pl-charge__barre [data-etat='propose'] { box-sizing: border-box; border: 1.5px dashed var(--ch-navy); background: var(--ch-fond); }
 .chantiers-v2 .pl-charge__barre [data-etat='double'] { background: var(--ch-refus); }
 .chantiers-v2 .pl-charge__barre [data-etat='absence'] { background: repeating-linear-gradient(135deg, var(--ch-refus) 0 3px, var(--ch-fond) 3px 6px); }
 .chantiers-v2 .pl-charge__double { font-size: 12px; font-weight: 600; color: var(--ch-refus); }

@@ -1,19 +1,12 @@
-import { useEffect, useState, lazy, Suspense } from 'react'
-import {
-  FileText, FolderOpen, AlertTriangle, Download, Eye, X,
-} from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { FolderOpen, AlertTriangle, Download, Eye } from 'lucide-react'
 import api from '../../api/axios'
 import reportingApi from '../../api/reportingApi'
 import { downloadBlobInGesture } from '../../utils/downloadBlob'
 import { Button, Card, CardHeader, CardTitle, CardContent, Badge, Skeleton, EmptyState } from '../../ui'
 import { Table } from './Table'
 import { typeLabel, sortDocsDesc, dateLue } from './archiveDocs'
-
-// L865 — on réutilise le renderer PDF.js (canvas, même origine) du panneau
-// devis pour prévisualiser les documents d'archive INLINE, avec repli
-// téléchargement. Chargé en lazy : le worker PDF.js ne pèse que si on ouvre un
-// aperçu.
-const PdfCanvas = lazy(() => import('../../features/ventes/PdfCanvas'))
+import PdfPreviewSheet from '../../features/ventes/PdfPreviewSheet'
 
 // N32 — Archive documentaire (par client ou par chantier). Composant
 // réutilisable : agrège tous les documents générés (devis, factures, avoirs,
@@ -30,12 +23,8 @@ export default function DocumentsArchive({ kind, id }) {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
-  // L860 — erreur par ligne (clé = index) au lieu d'un pop-up bloquant.
-  const [rowError, setRowError] = useState({})
   const [exporting, setExporting] = useState(false)
-  // L865 — aperçu PDF inline : { reference, blob } | { reference, failed }.
-  const [preview, setPreview] = useState(null)
-  const [previewLoading, setPreviewLoading] = useState(false)
+  const [apercu, setApercu] = useState(null) // document ouvert dans l'aperçu
 
   useEffect(() => {
     let alive = true
@@ -58,34 +47,10 @@ export default function DocumentsArchive({ kind, id }) {
     return () => { alive = false }
   }, [kind, id])
 
-  // L860 + L865 — ouvre le document dans l'aperçu PDF.js inline ; en cas
-  // d'échec serveur, on affiche un message inline dans la ligne (jamais alert).
-  const openDoc = async (doc, i) => {
-    setRowError((e) => ({ ...e, [i]: null }))
-    if (!doc.download_url) {
-      setRowError((e) => ({ ...e, [i]: 'Ce document n’a pas de PDF.' }))
-      return
-    }
-    setPreviewLoading(true)
-    setPreview({ reference: doc.reference || typeLabel(doc) })
-    try {
-      // download_url commence par /api/ ; l'intercepteur axios ne le préfixe
-      // pas. Cookies httpOnly envoyés.
-      const r = await api.get(doc.download_url, { responseType: 'blob' })
-      setPreview({ reference: doc.reference || typeLabel(doc), blob: r.data, url: doc.download_url })
-    } catch {
-      setRowError((e) => ({ ...e, [i]: 'Document indisponible.' }))
-      setPreview(null)
-    } finally {
-      setPreviewLoading(false)
-    }
-  }
-
-  // Repli téléchargement depuis l'aperçu (ou si le canvas échoue à rendre).
-  const downloadPreview = () => {
-    if (!preview?.blob) return
-    downloadBlobInGesture().deliver(preview.blob, `${preview.reference || 'document'}.pdf`)
-  }
+  // `download_url` commence par /api/ ; l'intercepteur axios ne le préfixe pas.
+  const url = apercu?.download_url
+  const lirePdf = useCallback(
+    async (signal) => (await api.get(url, { responseType: 'blob', signal })).data, [url])
 
   // L864 — « Tout exporter (.xlsx) » : la liste filtrée (type/référence/date),
   // scopée société côté serveur, jamais de prix d'achat.
@@ -167,18 +132,10 @@ export default function DocumentsArchive({ kind, id }) {
                 key: 'action',
                 header: '',
                 align: 'right',
-                cell: (d, i) => ((d.has_pdf ?? !!d.download_url) ? (
-                  <div className="flex flex-col items-end gap-1">
-                    <Button variant="outline" size="sm" onClick={() => openDoc(d, i)}>
-                      <Eye /> Aperçu
-                    </Button>
-                    {/* L860 — erreur de fetch PDF montrée inline. */}
-                    {rowError[i] && (
-                      <span className="text-xs text-destructive" role="alert">
-                        {rowError[i]}
-                      </span>
-                    )}
-                  </div>
+                cell: (d) => ((d.has_pdf ?? !!d.download_url) ? (
+                  <Button variant="outline" size="sm" onClick={() => setApercu(d)}>
+                    <Eye /> Aperçu
+                  </Button>
                 ) : (
                   // L863 — bon de commande sans PDF : affordance claire.
                   <span className="text-xs text-muted-foreground">Pas de PDF</span>
@@ -190,65 +147,15 @@ export default function DocumentsArchive({ kind, id }) {
         )}
       </CardContent>
 
-      {/* L865 — aperçu PDF.js inline, même origine, avec repli téléchargement. */}
-      {preview && (
-        <div
-          className="fixed inset-0 z-[var(--z-overlay)] flex items-center justify-center bg-black/50 p-4"
-          role="dialog"
-          aria-modal="true"
-          onClick={() => setPreview(null)}
-        >
-          <div
-            className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-lg bg-card"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2">
-              <span className="truncate text-sm font-medium">{preview.reference}</span>
-              <div className="flex items-center gap-2">
-                {preview.blob && (
-                  <Button variant="outline" size="sm" onClick={downloadPreview}>
-                    <Download /> Télécharger
-                  </Button>
-                )}
-                <button
-                  type="button"
-                  aria-label="Fermer l’aperçu"
-                  onClick={() => setPreview(null)}
-                  className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-muted"
-                >
-                  <X className="size-4" />
-                </button>
-              </div>
-            </div>
-            <div className="ldp-pdf-area overflow-auto p-3">
-              {previewLoading && (
-                <p className="ldp-pdf-loading">⏳ Chargement de l’aperçu…</p>
-              )}
-              {preview.failed && (
-                <EmptyState
-                  role="alert"
-                  icon={AlertTriangle}
-                  title="Aperçu indisponible"
-                  description="Le document n’a pas pu s’afficher."
-                  action={preview.blob ? (
-                    <Button size="sm" onClick={downloadPreview}>
-                      <FileText /> Télécharger le PDF
-                    </Button>
-                  ) : null}
-                />
-              )}
-              {preview.blob && !preview.failed && (
-                <Suspense fallback={<p className="ldp-pdf-loading">⏳ Rendu de l’aperçu…</p>}>
-                  <PdfCanvas
-                    blob={preview.blob}
-                    onError={() => setPreview((p) => ({ ...p, failed: true }))}
-                  />
-                </Suspense>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Un refus du serveur se lit dans la fenêtre, avec sa raison. */}
+      <PdfPreviewSheet
+        open={!!apercu}
+        onOpenChange={(ouvert) => { if (!ouvert) setApercu(null) }}
+        title={apercu ? apercu.reference || typeLabel(apercu) : ''}
+        description="Téléchargeable ou ouvrable dans un onglet."
+        filename={apercu ? `${apercu.reference || typeLabel(apercu)}.pdf` : undefined}
+        fetchBlob={lirePdf}
+      />
     </Card>
   )
 }

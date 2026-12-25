@@ -14,6 +14,8 @@ import installationsApi from '../../../api/installationsApi'
 // L'annuaire de la société est DÉJÀ exposé par `coreApi.utilisateurs.list`
 // (PACT120, `GET /users/`) — aucun nouvel endpoint.
 import coreApi from '../../../api/coreApi'
+import { apiErrorMessage } from '../../../lib/apiError'
+import useDroitMetier from '../../sav/useDroitMetier'
 import fetchAllPages from '../../../utils/fetchAllPages'
 import {
   CardHeader, CardTitle, CardDescription, Spinner, EmptyState,
@@ -38,6 +40,11 @@ export default function EquipeTerrainHome() {
   const [interventions, setInterventions] = useState(null)
   const [conflits, setConflits] = useState([])
   const [busyId, setBusyId] = useState(null)
+  const [refus, setRefus] = useState(null) // { id, message }
+  // ACHT1933 — la route exige aussi ce droit ; `peut_redater` (servi par ligne)
+  // porte le reste : jamais le Technicien, il faut écrire dans les interventions.
+  const assigner = useDroitMetier('technicien_assign')
+  const peutReaffecter = (iv) => assigner && iv.peut_redater === true
 
   const charger = useCallback(() => {
     const jour = todayIso()
@@ -73,10 +80,13 @@ export default function EquipeTerrainHome() {
 
   const reaffecter = async (intervention, technicienId) => {
     setBusyId(intervention.id)
+    setRefus(null)
     try {
       await installationsApi.updateIntervention(
         intervention.id, { technicien: Number(technicienId) })
       charger()
+    } catch (e) {
+      setRefus({ id: intervention.id, message: apiErrorMessage(e, 'Réaffectation impossible.') })
     } finally {
       setBusyId(null)
     }
@@ -146,27 +156,37 @@ export default function EquipeTerrainHome() {
                         {iv.site_ville ? ` — ${iv.site_ville}` : ''}
                       </span>
                     </button>
-                    <Select
-                      value={String(iv.technicien ?? '')}
-                      disabled={busyId === iv.id}
-                      onValueChange={(v) => reaffecter(iv, v)}
-                    >
-                      <SelectTrigger
-                        className="h-9"
-                        aria-label={`Réaffecter l'intervention ${iv.id}`}
+                    {peutReaffecter(iv) && (
+                      <Select
+                        value={String(iv.technicien ?? '')}
+                        disabled={busyId === iv.id}
+                        onValueChange={(v) => reaffecter(iv, v)}
                       >
-                        <SelectValue placeholder="Réaffecter à…" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {(equipe || []).map((u) => (
-                          <SelectItem key={u.id} value={String(u.id)}>
-                            {u.username}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                        <SelectTrigger
+                          className="h-9"
+                          aria-label={`Réaffecter l'intervention ${iv.id}`}
+                        >
+                          <SelectValue placeholder="Réaffecter à…" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {(equipe || []).map((u) => (
+                            <SelectItem key={u.id} value={String(u.id)}>
+                              {u.username}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                    {refus?.id === iv.id && (
+                      <p role="alert" className="text-xs text-destructive">{refus.message}</p>
+                    )}
                   </li>
                 ))}
+                {!duJour.some(peutReaffecter) && (
+                  <li className="py-2 text-xs text-muted-foreground">
+                    Vous ne pouvez pas réaffecter : demandez à votre responsable ou au Directeur.
+                  </li>
+                )}
               </ul>
             )}
       </CarteContenu>

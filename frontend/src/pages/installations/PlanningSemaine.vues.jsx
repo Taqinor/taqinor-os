@@ -357,7 +357,7 @@ export function BandeEquipe({ eq, jours, absences, conflits, proposes, raisons, 
     }
     if (g.propose) {
       return (
-        <div key={`p${g.propose.installation_id}`} title={raisonRemede(g.propose)} className="pl-rang pl-propose" data-du={jours[g.debut].date} data-au={jours[g.fin].date}>
+        <div key={`p${g.propose.installation_id}`} title={raisonRemede(g.propose)} className="pl-rang pl-propose" data-du={jours[g.debut].date} data-au={jours[g.fin].date} style={place(g)}>
           <span className="pl-propose__titre">{`Proposé ici : ${g.propose.client}`}</span>
           {g.propose.jalon && <span className="pl-propose__qui">{`déplace aussi ${nomJalon(g.propose.jalon)} du ${abrege(g.propose.jalon.date)} ${quantieme(g.propose.jalon.date)}`}</span>}
           {g.propose.nom_personne && eq.technicien_id == null && <span className="pl-propose__qui">{`avec ${g.propose.nom_personne}`}</span>}

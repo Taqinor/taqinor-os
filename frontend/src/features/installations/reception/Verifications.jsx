@@ -35,7 +35,8 @@ export default function Verifications({ id, courant, lecture, bilan, resultat, d
     : [...points, ...(nettoye.photo ? [nettoye] : [])]
   // Le jour des essais se lit avec les essais.
   const montre = parConstats && !essais ? bilanConstats(lignes) : bilan
-  const jour = dateEssai && !(parConstats && !essais) ? `essais du ${dateEssai}` : null
+  // Le compte nomme déjà les essais : la date ne le répète pas.
+  const jour = dateEssai && !(parConstats && !essais) ? `${montre.compte ? 'le' : 'essais du'} ${dateEssai}` : null
   return (
     <section id="reception-verifier" className="ch-carte ch-reception__verifs" data-courant={courant}
       data-dense={lignes.length > 6 ? 'oui' : 'non'} aria-label="Ce que nous avons vérifié ensemble">

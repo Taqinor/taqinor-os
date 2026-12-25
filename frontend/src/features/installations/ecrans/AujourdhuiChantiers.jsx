@@ -649,7 +649,7 @@ function ARegler({ donnees, cible, voirPlanning, onFait, technicien }) {
 }
 
 // L'heure d'arrivée servie est celle promise au client, pas une estimation : passée au moment de la
-// lecture, elle ne s'annonce plus : pas encore partie, ou en route et attendue depuis cette heure.
+// lecture, elle ne s'annonce plus : pas encore partie, ou en route avec cette heure dite « prévue ».
 function heurePassee(t, lueA) {
   return Boolean(lueA && t.arrivee_prevue) && t.arrivee_prevue < heureMaroc(lueA)
 }
@@ -669,7 +669,7 @@ function etatEquipe(t, lueA) {
   }
   if (t.statut === 'rentre') return seul ? 'De retour au dépôt' : 'Rentrée au dépôt'
   if (!t.arrivee_prevue) return 'En route'
-  return passee ? `En route · attendue depuis ${t.arrivee_prevue}` : `En route · arrivée vers ${t.arrivee_prevue}`
+  return passee ? `En route · prévue à ${t.arrivee_prevue}` : `En route · arrivée vers ${t.arrivee_prevue}`
 }
 
 function Equipe({ t, lueA }) {

@@ -97,6 +97,14 @@ describe('ChantierApprovisionnement — contrat chantier_approvisionnement.json'
     expect(onChantierChange).toHaveBeenCalled()
   })
 
+  it('un bon au brouillon ne change pas l’étape : la raison du serveur se lit', async () => {
+    const raison = "Le chantier reste à l'étape « Signé » : un bon de commande au brouillon ne suffit pas."
+    mocks.commanderBesoin.mockResolvedValue({ data: { bons_commande: [], sans_fournisseur: [], statut_chantier: 'signe', statut_raison: raison } })
+    rendre()
+    await userEvent.click(screen.getByRole('button', { name: /Commander les manques/ }))
+    expect(await screen.findByText(raison)).toBeInTheDocument()
+  })
+
   it('un refus serveur (409) est affiché, jamais avalé', async () => {
     mocks.commanderBesoin.mockRejectedValue({ response: { data: { detail: 'Chantier annulé.' } } })
     const user = userEvent.setup()

@@ -274,6 +274,7 @@ export default function ChantierApprovisionnement({
                 </span>
               </p>
             )}
+            {resultat.statut_chantier === 'signe' && resultat.statut_raison && <p>{resultat.statut_raison}</p>}
           </div>
         )}
       </Bloc>

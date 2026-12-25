@@ -152,7 +152,7 @@ function PourLeClient({ interventionId, choixGarde, onRetenues }) {
     attendait.current = attend
   }, [attend, relire])
   // Le pied ne parle du client que sur un choix que le serveur connaît.
-  const retenu = !!donnees?.photos.some((p) => p.etat === 'choisie' || p.etat === 'acceptee')
+  const retenu = donnees?.photos.filter((p) => p.etat === 'choisie' || p.etat === 'acceptee').length ?? 0
   useEffect(() => { onRetenues(retenu) }, [retenu, onRetenues])
   // Sa place est tenue pendant la lecture : « Un mot pour demain » ne descend pas sous le doigt.
   if (!donnees && !lu) return <div className="ch-fin__carte ch-fin__client ch-fin__attente" aria-hidden="true" />
@@ -235,7 +235,7 @@ function PourLeClient({ interventionId, choixGarde, onRetenues }) {
       ) : (
         <p className="ch-fin__consigne">
           {photos.length === 0 ? 'Aucune photo prise aujourd’hui : rien à choisir pour le client.'
-            : peutChoisir ? `Choisissez ${max} photos. Le bureau les relit avant de les montrer au client.`
+            : peutChoisir ? `Choisissez ${max} photos. Le bureau les relit avant l’envoi.`
               : 'Photos proposées pour le client. Le bureau les relit avant de les montrer.'}
         </p>)}
       {montrees.length > 0 && (
@@ -460,7 +460,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
   const [refusMot, setRefusMot] = useState(null)
   const [enFile, setEnFile] = useState(false)
   const [apercu, setApercu] = useState(null)
-  const [photosRetenues, setPhotosRetenues] = useState(false)
+  const [photosRetenues, setPhotosRetenues] = useState(0)
   // fix-tel S2 — la journée est terminée (ici ou déjà côté serveur) ; le
   // verrou empêche un second « retour » sur un double appui.
   const [termine, setTermine] = useState(false)
@@ -782,11 +782,11 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
               : enAttente ? `Journée terminée${ici?.fin ? ` à ${heure(ici.fin)}` : ''}. Gardé sur le téléphone, envoyé au retour du réseau.`
                 : 'Journée terminée, envoyée.') + (jourIntermediaire ? ' L’intervention reste ouverte.' : '')}
           </p>
-        ) : (retourOuvert || retourLe || photosRetenues) && (
+        ) : (retourOuvert || retourLe || photosRetenues > 0) && (
           /* Une seule phrase sous le bouton or. Rien ne part seul au client. */
           <p className="ch-fin__aide">
             {retourLe ? `Retour au dépôt enregistré à ${retourLe}.`
-              : photosRetenues ? 'Le client verra les photos relues par le bureau.'
+              : photosRetenues > 0 ? `Le client verra l’étape et ${photosRetenues} photo${photosRetenues > 1 ? 's relues' : ' relue'} par le bureau.`
                 : `Enregistre votre retour au dépôt${motOuvert ? ' et le mot pour demain' : ''}.`}
           </p>)}
         {/* Action SECONDAIRE, une fois la journée terminée (2 gestes : lien + WhatsApp). */}

@@ -358,7 +358,7 @@ describe('FinDeJournee (ACHT1361)', () => {
       expect(within(bloc).getByRole('heading', { name: 'Pour le client' })).toBeInTheDocument()
       // Une choisie + une déjà relue par le bureau = 2 sur 3.
       expect(within(bloc).getByText('2 sur 3 choisies')).not.toHaveAttribute('data-complet')
-      expect(bloc).toHaveTextContent('Choisissez 3 photos. Le bureau les relit avant de les montrer au client.')
+      expect(bloc).toHaveTextContent('Choisissez 3 photos. Le bureau les relit avant l’envoi.')
       expect(within(bloc).getByRole('button', { name: 'Photo Panneaux en pose, choisie en premier' })).toHaveAttribute('aria-pressed', 'true')
       // Déjà relue : gardée, ni redemandée ni retirée d'ici.
       expect(within(bloc).getByRole('button', { name: 'Photo Cablage, relue par le bureau, gardée pour le client' })).toBeDisabled()
@@ -479,7 +479,7 @@ describe('FinDeJournee (ACHT1361)', () => {
     it('C3 — avec une photo retenue : une seule phrase, sur ce que le client verra', async () => {
       const { container } = await rendu()
       await waitFor(() => expect(pied(container)).toHaveTextContent(
-        'Le client verra les photos relues par le bureau.'))
+        'Le client verra l’étape et 2 photos relues par le bureau.'))
       expect(container.querySelectorAll('.ch-fin__pied .ch-fin__aide')).toHaveLength(1)
     })
 
@@ -1110,7 +1110,7 @@ describe('Fin de journée — photos, mot et pied sans réseau', () => {
       await userEvent.type(champ(), 'Voir le coffret.')
       expect(bandeau()).toHaveTextContent('Le mot pour demain partira avec « Terminer la journée ».')
       expect(bandeau()).toHaveAttribute('data-etat', 'attente')
-      expect(pied()).toHaveTextContent('Le client verra les photos relues par le bureau.')
+      expect(pied()).toHaveTextContent('Le client verra l’étape et 1 photo relue par le bureau.')
       expect(pied()).not.toHaveTextContent('Le mot part aussi')
     })
 
