@@ -703,8 +703,9 @@ def _boite_societe(contenu, langue):
     (fondateur, 04/12/2026 : « un document qui n'a besoin de rien »). Il se
     remplit seul, AU RENDU, depuis ce que le contenu figé porte déjà — un acte
     émis ou signé avant ce changement sort donc complet sans être ré-émis :
-    le signataire nommé, la date du document, la phrase d'émission
-    électronique. Brouillon : « document non émis », aucune validation.
+    le signataire nommé, le jour de l'émission (``emis_le``, ACTR65 ; sans
+    cette clé, la date du document), la phrase d'émission électronique.
+    Brouillon : « document non émis », aucune validation.
     Deux blocs (qui, puis l'émission) : empilés à côté du cadre du client,
     côte à côte dans le cadre seul du quitus."""
     societe = contenu.get('societe') or {}
@@ -718,7 +719,8 @@ def _boite_societe(contenu, langue):
         emission = (f'<div class="mention">'
                     f'{esc(libelle("filigrane_projet", langue))}</div>')
     else:
-        quand = date_longue(contenu.get('date_document'), langue)
+        quand = date_longue(
+            contenu.get('emis_le') or contenu.get('date_document'), langue)
         sceau = (libelle('emis_le', langue, date=esc(quand)) if quand
                  else libelle('emis', langue))
         emission = (f'<div class="sceau">{sceau}</div><div class="preuve">'
