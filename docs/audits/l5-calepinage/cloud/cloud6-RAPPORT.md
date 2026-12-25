@@ -43,7 +43,7 @@ Sur `07b32d9c78` (deux commits plus tôt ; depuis, seuls `BoutonDevis.jsx`, `Ate
 4. **QAH11 `pwsh introuvable`** : PowerShell absent de cette machine ; non rejoué sur main seul.
 5. **Outil de toiture, 56 échecs** : mêmes comptes par fichier sur main seul (`alignementRangees` 5, `cablageHooks2` 1, `edgesUi` 11, `entreeMoteur` 17, `obstaclesUi` 22 ; `allerRetourDocument` ne se charge pas : `ajv/dist/2020` introuvable ; « Denied ID …maplibre-gl.css ») — environnement de ma copie, pas le code.
 
-## 3. Découpage proposé (148 commits hors fusions, 178 fichiers contre main)
+## 3. Découpage proposé (164 commits hors fusions contre main)
 
 Mesuré par les fichiers touchés (`git log --grep` par préfixe de commit).
 
