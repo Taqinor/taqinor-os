@@ -429,9 +429,10 @@ export function bandeMeteo(data, aujourdhui) {
     const lus = new Set((data.meteo?.par_ville ?? []).filter((x) => x.date === date).map((x) => x.installation_id))
     const sans = chantiers.filter((c) => (c.latitude === null || c.longitude === null) && !lus.has(c.installation_id))
     const parVille = lus.size > 0
-    const ciels = (data.meteo?.ciels ?? []).filter((c) => c.date === date && direCiel(c))
     const etat = risques.length ? 'risque' : !chantiers.length || date < aujourdhui ? 'vide' : date > horizon ? 'attente'
       : sans.length ? 'sans' : data.meteo ? 'calme' : 'attente'
+    // Le ciel ne se lit que sur un jour calme : ailleurs il ne sépare pas deux jours voisins.
+    const ciels = etat === 'calme' ? (data.meteo.ciels ?? []).filter((c) => c.date === date && direCiel(c)) : []
     const avant = l[l.length - 1]
     if (avant?.etat === etat && etat !== 'risque' && avant.parVille === parVille && !ciels.length && !avant.ciels.length) {
       avant.fin = i
