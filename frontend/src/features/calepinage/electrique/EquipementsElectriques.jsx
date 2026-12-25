@@ -5,7 +5,7 @@ import calepinageApi from '../../../api/calepinageApi'
 import useResource from '../../../hooks/useResource'
 import { Button, Card, EmptyState, Spinner } from '../../../ui'
 import RetourAtelier from '../atelier/RetourAtelier'
-import { AvisConflit } from './AvisSaisies'
+import { AlerteEcriture, AvisConflit } from './AvisSaisies'
 import { refusParChamp } from './entreeElectrique'
 import { useEcritureElectrique } from './useEcritureElectrique'
 import { TYPES_EQUIPEMENT, libelleProduit, libelleType } from './EquipementsElectriques.helpers'
@@ -155,7 +155,7 @@ export default function EquipementsElectriques({ calepinageId, builderApi, docum
               </Button>
             </div>
             <AvisConflit conflits={conflits} onGarder={garder} onRecharger={recharger} lectureSeule={lectureSeule || enCours} />
-            {refusOnduleurs && <p role="alert" className="text-sm text-destructive" data-testid="acal634-refus">{refusOnduleurs}</p>}
+            {refusOnduleurs && <AlerteEcriture className="text-sm text-destructive" data-testid="acal634-refus">{refusOnduleurs}</AlerteEcriture>}
           </div>
         )}
 

@@ -403,11 +403,12 @@ class PansSuperposesTest(SimpleTestCase):
     def _rect(self, x, y, largeur, hauteur):
         return self._contour((x, y), (x + largeur, y), (x + largeur, y + hauteur), (x, y + hauteur))
 
-    def _controle(self, zones, surfaces=()):
+    def _controle(self, zones, surfaces=(), buildings=None):
         from apps.calepinage.services.pret_a_envoyer import controle_pans_superposes
 
         document = _Document([dict(zone, id=zone['label']) for zone in zones])
         document.roof_layout['poseSurfaces'] = list(surfaces)
+        document.roof_layout['buildings'] = buildings
         avant = copy.deepcopy(document.roof_layout)
         controle = controle_pans_superposes(document)
         _forme_du_contrat(self, [controle])
@@ -464,6 +465,50 @@ class PansSuperposesTest(SimpleTestCase):
         self.assertEqual(controle['etat'], 'bloquant')
         self.assertEqual(controle['valeur_texte'], 'Le pan B recouvre le pan A sur 20,0 m²')
         self.assertEqual(controle['geste'], 'Corrigez le contour du pan B ou du pan A')
+
+    def test_six_geometries_seules_les_vraies_superpositions_bloquent(self):
+        """Jumeau écran : « six géométries » de ``panStats.test.ts`` (mêmes contours, mêmes réponses)."""
+        pan = self._rect(0, 0, 10, 4)
+        for nom, autre, attendu in (
+                ('moitié du pan', self._rect(5, 0, 10, 4), 'bloquant'),
+                ('petit pan posé dedans', self._rect(2, 1, 1, 1), 'bloquant'),
+                ('arête commune à 5 cm près', self._rect(0, 3.95, 10, 4), 'ok'),
+                ('arête commune à 9 cm près', self._rect(0, 3.91, 10, 4), 'ok'),
+                ('au-delà de la tolérance', self._rect(0, 3.8, 10, 4), 'bloquant'),
+                ('pans disjoints', self._rect(0, 9, 10, 4), 'ok')):
+            with self.subTest(nom=nom):
+                self.assertEqual(self._controle([{'label': 'A', 'vertices': pan},
+                                                 {'label': 'B', 'vertices': autre}])['etat'], attendu)
+
+    def test_un_trait_epais_ne_cache_pas_un_vrai_recouvrement(self):
+        """Vingt mètres d'arête commune à 5 cm près, plus un décroché de 1 m² qui mord vraiment."""
+        haut = self._contour((0, 3.95), (20, 3.95), (20, 8), (0, 8))
+        mord = self._contour((0, 3.95), (9, 3.95), (9, 3), (10, 3), (10, 3.95), (20, 3.95), (20, 8), (0, 8))
+        for autre, attendu in ((haut, 'ok'), (mord, 'bloquant')):
+            self.assertEqual(self._controle([{'label': 'A', 'vertices': self._rect(0, 0, 20, 4)},
+                                             {'label': 'B', 'vertices': autre}])['etat'], attendu)
+
+    def test_un_etage_au_dessus_d_un_toit_bas_ne_bloque_pas(self):
+        """Le niveau est la hauteur SAISIE (avec sa provenance) du bâtiment de chaque pan ; sans elle, on bloque."""
+        haut = {'id': 'haut', 'hauteurM': 6.2, 'source': 'mesurée'}
+        bas = {'id': 'bas', 'hauteurM': 3.1, 'source': 'plan'}
+        for nom, batiments, attendu in (
+                ('deux niveaux', [bas, haut], 'ok'),
+                ('même hauteur', [bas, dict(haut, hauteurM=3.1)], 'bloquant'),
+                ('écart trop petit pour un niveau', [bas, dict(haut, hauteurM=3.6)], 'bloquant'),
+                ('hauteur sans provenance', [bas, dict(haut, source='')], 'bloquant'),
+                ('hauteur absente', [bas, {'id': 'haut'}], 'bloquant'),
+                ('bâtiments absents', None, 'bloquant')):
+            with self.subTest(nom=nom):
+                controle = self._controle([
+                    {'label': 'A', 'buildingId': 'bas', 'vertices': self._rect(0, 0, 10, 10)},
+                    {'label': 'B', 'buildingId': 'haut', 'vertices': self._rect(3, 3, 4, 4)}], buildings=batiments)
+                self.assertEqual(controle['etat'], attendu)
+        # Un pan qui ne nomme aucun bâtiment lit celui de la convention de l'atelier (« bat-sans-id »).
+        controle = self._controle([{'label': 'A', 'vertices': self._rect(0, 0, 10, 10)},
+                                   {'label': 'B', 'buildingId': 'haut', 'vertices': self._rect(3, 3, 4, 4)}],
+                                  buildings=[dict(bas, id='bat-sans-id'), haut])
+        self.assertEqual(controle['etat'], 'ok')
 
     def test_faitage_partage_ok(self):
         controle = self._controle([{'label': 'A', 'vertices': self._rect(0, 0, 10, 10)},

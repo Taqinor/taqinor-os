@@ -1171,7 +1171,7 @@
   ],
   "calepinages.schemaUnifilaire": [
     {
-      "config": null,
+      "config": 3,
       "data": null,
       "url": "/calepinage/calepinages/7/schema-unifilaire/",
       "verbe": "get"

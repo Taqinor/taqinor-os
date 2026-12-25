@@ -10,6 +10,7 @@ octet-identiques, prouvé par ``tests/golden/split_dm_envoi.json``.
 """
 import logging
 
+from apps.ventes.domain.cable_dc import TYPE_LONGUEUR_CABLE_VENDUE
 from apps.ventes.domain.reglages_figes_lecture import TYPE_REGLAGES_FIGES
 
 logger = logging.getLogger("apps.ventes.services")
@@ -95,7 +96,7 @@ TYPE_CONCEPTIONS_OPTIONS_FIGEES = 'conceptions_options_figees'
 
 TYPES_GELS_INTERNES = frozenset({
     TYPE_CGV_GELEES, TYPE_BAREMES_GELES, TYPE_DOC_TEXTS_GELES,
-    TYPE_REGLAGES_FIGES, TYPE_CONCEPTIONS_OPTIONS_FIGEES})
+    TYPE_REGLAGES_FIGES, TYPE_CONCEPTIONS_OPTIONS_FIGEES, TYPE_LONGUEUR_CABLE_VENDUE})
 
 
 def est_gel_interne(entree):
@@ -633,6 +634,9 @@ def geler_document_engage(devis, user, *, statut=None, acceptation=False):
         rafraichir_etude_horaire_devis(devis, force=True)
     batterie_envoi = bilan_a_ranger_a_l_envoi(devis)
     sans_envoi = bilan_sans_a_ranger_a_l_envoi(devis)  # D-ACAL-324 : le dossier sans batterie
+    # La longueur de câble DC qui chiffre ce devis : ses cartes de taille la gardent une fois parti.
+    from apps.ventes.domain.cable_dc import longueur_a_ranger, ranger_longueur_vendue
+    longueur_vendue = longueur_a_ranger(devis)
     naissance = _naissance_ecretage_demandee(devis)  # lot 69 : décidée en brouillon, avant la bascule
     champs = ['date_envoi']
     if statut is not None:
@@ -657,6 +661,7 @@ def geler_document_engage(devis, user, *, statut=None, acceptation=False):
     figer_baremes_forfaits(devis)
     # ADVS2 — fige les réglages de rendu et les fiches produit (D-ADVS-1).
     figer_reglages_rendu(devis)
+    ranger_longueur_vendue(devis, longueur_vendue)
     # D-ACAL-158 — devis à deux options : la conception de l'AUTRE option est
     # rangée aussi (jamais bloquant : une option incalculable n'est pas rangée).
     from apps.ventes.conceptions_options import figer_conceptions_des_options

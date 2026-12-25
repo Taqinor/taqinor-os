@@ -133,3 +133,10 @@ test('CALX121 — construireCoupe : pose affleurante ⇒ rangées jointives, auc
   assert.equal(r.longueurOmbreM, 0)
   assert.ok(Math.abs(r.rowPitchM - depthFootprintM) < 2e-3)
 })
+
+test('Lot 69 (D7) — deux ailes aux rangées décalées : le pas est celui de rangées qui se font face', () => {
+  // Aile de gauche (rangées tous les 3,3 m) et aile de droite, décalée de 0,04 m : 0,04 m n'est pas un pas.
+  const panels = [0, -3.3, -6.6].flatMap((cy) => rangee(cy, [0, 1.15]))
+    .concat([-0.04, -3.34].flatMap((cy) => rangee(cy, [2.3, 3.45])))
+  assert.equal(pasRangeeMesure(panels, 180), 3.3)
+})

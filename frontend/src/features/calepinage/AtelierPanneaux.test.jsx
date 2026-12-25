@@ -83,6 +83,7 @@ import BoutonDevis, {
 import { publierLecturePret } from './commun/lecturePretAEnvoyer'
 import { avertissementsDuContexte, oublierIssuesDevis } from './atelier/contexteAtelier'
 import { MESSAGE_GENERATION_NON_CONFIRMEE } from './delaiReseau'
+import { INTERVALLE_RELECTURE_VERSION_MS } from './useVersion2AConfirmer'
 import { brancherDemandePasseOutre, demanderPasseOutre } from '../../lib/passeOutre'
 import userEvent from '@testing-library/user-event'
 import { phraseSuccesDevis, redireSuccesDevis } from './commun/succesDevis'
@@ -1118,6 +1119,33 @@ describe('ACAL2146 — l’aperçu de resynchronisation survit au remontage de l
     render(<MemoryRouter><BoutonDevis calepinageId={retouche.id} detail={retouche} /></MemoryRouter>)
     expect(await screen.findByTestId('cal-devis-resync-ferme')).toBeInTheDocument()
     expect(screen.queryByTestId('cal-devis-resync-apercu')).not.toBeInTheDocument()
+  })
+
+  it('atelier quitté pendant la relecture d’une création sans réponse : le serveur n’est plus relu ; portail remonté : si', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    onTestFinished(() => vi.useRealTimers())
+    mocks.hasPermission.mockReturnValue(true)
+    oublierIssuesDevis()
+    const envoye = { ...DETAIL, id: 2148, devis: { ...DETAIL.devis, statut: 'envoye', signe: false } }
+    const { apercuResync, syncDevis } = calepinageApi.calepinages
+    const apercu = { data: exempleContrat('calepinage', 'calepinage_apercu_resync') }
+    apercuResync.mockResolvedValueOnce(apercu).mockResolvedValueOnce(apercu).mockResolvedValueOnce(apercu)
+    syncDevis.mockRejectedValueOnce(Object.assign(new Error('timeout of 120000ms exceeded'), { code: 'ECONNABORTED' }))
+    const ecran = <MemoryRouter><BoutonDevis calepinageId={envoye.id} detail={envoye} /></MemoryRouter>
+    const premier = render(ecran)
+    fireEvent.click(screen.getByTestId('cal-resynchroniser-devis'))
+    fireEvent.click(await screen.findByTestId('cal-devis-resync-confirmer'))
+    await waitFor(() => expect(apercuResync).toHaveBeenCalledTimes(2)) // l'aperçu, puis la relecture immédiate
+    // Le portail de Documents se remonte : l'atelier est toujours ouvert, la création est encore suivie.
+    premier.unmount()
+    render(ecran)
+    await vi.advanceTimersByTimeAsync(INTERVALLE_RELECTURE_VERSION_MS)
+    expect(apercuResync).toHaveBeenCalledTimes(3)
+    // L'atelier se ferme (`useAtelierBoot` oublie les issues du calepinage) : plus aucun appel.
+    cleanup()
+    oublierIssuesDevis(envoye.id)
+    await vi.advanceTimersByTimeAsync(3 * INTERVALLE_RELECTURE_VERSION_MS)
+    expect(apercuResync).toHaveBeenCalledTimes(3)
   })
 })
 
