@@ -3087,3 +3087,14 @@ Non vérifié : valeurs réelles du serveur ; état de GitHub depuis le dernier 
 - **1 rouge : `node --test` 4 748 / 4 752, `devisAutoRequis.test.mjs` (« agricole : chaque puce… »)** — fichier non touché par la lane, origine non établie (le vérificateur bisecte).
 - Verts : vitest 350/350 (60 fichiers ; 353 annoncés avant, écart non expliqué) ; Django 579 + 1 217 ; `test_pdf_ville_figee` 3 rouges → 22 OK ; contrat d'API, 4 gardes, imports 22, flake8, eslint, build. `DevisGenerator.jsx` intact.
 - Cinquième signalement PVGIS (2 tentatives refusées, origine non établie par la lane).
+
+## `lot69/cloud-sur-main` @ `4164bdd574` — la pose en L ne perd plus de panneaux face à `main`, et la branche est remise sur `main` `29793b5c2c` (lane du banc ; **contre-vérification Opus lancée — ne pas reprendre avant son verdict**)
+
+**VU D'UN CLIENT (annoncé par la lane)** : en remplissage automatique, 32 des 34 toits perdants sont rattrapés ; **les 2 restants posent 1 panneau de moins pour plus de kWh** (18 → 17 : 17 577 → 18 348 kWh ; 34 → 33 : 33 202 → 33 463, autre inclinaison). Pose directe : 68 perdants → 0.
+
+- `ceede83525` — cause : `remplissageAiles.ts:299-305` ne tentait que la coupe unique. Correctif : la pose « de `main` » (jusqu'à 3 ailes) est calculée aussi, dans un fichier neuf `remplissageAilesConvexes.ts` (183 lignes), et la plus fournie est gardée. `b5e289a72a` — « marge 0,3 → 0 » (à regarder). Tests D10, D11 rouges → verts (planchers 80 / 68 / 277).
+- Sonde (5 290 cas), avant → après : automatique 34 toits / 59 cas / −107 → **2 / 2 / −2**, total 61 824 → 61 929 (`main` 60 717) ; direct 68 / 145 / −199 → **0**, total 200 079 → 200 290 (`main` 195 361). Retraits et chevauchements : 0. Monotonie inchangée (direct 0 / 4 068 ; automatique 4 / 836).
+- 3D client : 24 cas 0 / 0 ; les 59 ex-perdants : 0 chevauchement, 0 panneau sans `orient`. Plan 2D : 0 paire sur 605.
+- **Lenteur apportée, à mesurer** : grand toit 1,6 → 2,7-3,2 s (plat), **15 ms → 0,5 s (pente 20°)** — deux poses calculées (machine chargée).
+- Fusion ordinaire de `main` `29793b5c2c` : 0 conflit. Verts après fusion : build, setbacks 44, packMixed 26, viewer 108, tracé 166. **Non rejoués après fusion** : `check`, proposition, layoutEditor, Pro10, CAL100, les 4 gardes, la sonde.
+- 2 tests de la version de `main` de `packMixed` restent différents (T2 : 37 attendu, 38 obtenu ; D1 lit `pack.mixed`) : versions de la branche gardées — le vérificateur dit si c'est un comportement voulu ou un test plié.
