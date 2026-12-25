@@ -1258,6 +1258,41 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(regle(tablette, '.chantiers-v2 .ch-reception__signature .ch-reception__apres')).toMatch(/line-height: 19px/)
   })
 
+  // Une fiche de la norme entièrement remplie, telle que la route de la recette la sert (décimales de la base comprises).
+  const recetteNorme = (plus = {}) => ({ data: { installation: 75, record: {
+    id: 31, date_essai: '2026-12-25', resultat: 'conforme',
+    doc_dossier_ok: true, doc_schema_ok: true, doc_datasheets_ok: true,
+    visuel_structure_ok: true, visuel_cablage_ok: true, visuel_terre_ok: true,
+    continuite_terre_ok: true, continuite_terre_ohm: '12.000', polarite_ok: true, isolement_ok: true, isolement_mohm: '25.00',
+    production_test_kw: '6.20', production_attendue_kw: '6.40', performance_ok: true,
+    securite_coupure_ok: true, securite_signalisation_ok: true, ...plus } } })
+  const lignesDesEssais = async (plus) => {
+    preparer()
+    installationsApi.getRecette.mockResolvedValue(recetteNorme(plus))
+    const { unmount } = monter()
+    await screen.findByText('Mise à la terre vérifiée')
+    const lu = [...document.querySelectorAll('.ch-reception__grille li')].map((li) => li.textContent)
+    const bilan = document.querySelector('.ch-reception__bilan').textContent
+    unmount()
+    return { lu, bilan, cables: lu.find((t) => t.includes('des câbles')) }
+  }
+
+  it('essais de la norme · six lignes sur trois rangs ; la ligne des câbles porte ses deux essais et nomme celui qui manque', async () => {
+    const tout = await lignesDesEssais()
+    expect(tout.lu).toHaveLength(6)
+    // Aucune heure de fin n'est servie : le jour des essais, jamais « fini à ».
+    expect(tout.bilan).toBe('6 sur 6 · essais du 25 déc.')
+    expect(tout.cables).toMatch(/2 sur 2 vérifiés · 25.* MΩ · Conforme$/)
+    const refuse = await lignesDesEssais({ isolement_ok: false })
+    expect(refuse.cables).toMatch(/^✕.*1 sur 2 vérifiés · 25.* MΩ · Isolation non conforme$/)
+    expect(refuse.bilan).toMatch(/^5 sur 6/)
+    const attente = await lignesDesEssais({ polarite_ok: null, isolement_ok: null, isolement_mohm: null })
+    expect(attente.cables).toMatch(/0 sur 2 vérifiés · Sens et isolation à renseigner$/)
+    // Un essai refusé et l'autre pas encore saisi : les deux se disent.
+    const mixte = await lignesDesEssais({ polarite_ok: false, isolement_ok: null })
+    expect(mixte.cables).toMatch(/^✕.*Sens non conforme, isolation à renseigner$/)
+  })
+
   it('ACHT1405 temps B · date de pose et équipe dans l\'en-tête, photo et note dictée de la réserve, tracé de la signature', async () => {
     const recu = reponseContrat('installations', 'chantier_reception')
     const [servie] = recu.data.reserves
