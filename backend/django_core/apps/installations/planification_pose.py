@@ -166,6 +166,38 @@ def jours_a_ecrire(poses, jours):
     return sorted(((par_id[pk], jour) for pk, jour in jours), key=lambda x: x[1])
 
 
+def jalons_a_ecrire(interventions, jalons):
+    """ACHT1935 — ``[(intervention, date)]`` des jalons qui suivent la pose
+    (raccordement, mise en service…), dans l'ordre demandé. Un jalon donné deux
+    fois, annulé, absent du chantier ou qui est une journée de pose refuse le
+    TOUT ; l'avancement ne refuse rien, comme sur la fiche."""
+    if len({pk for pk, _ in jalons}) < len(jalons):
+        raise PoseRefusee(409, 'jalons', 'jalon_en_double',
+                          "Un même rendez-vous est donné deux fois : rien n'a été déplacé.")
+    par_id = {i.pk: i for i in interventions
+              if not i.annulee and i.type_intervention != i.Type.POSE}
+    if any(pk not in par_id for pk, _ in jalons):
+        raise PoseRefusee(409, 'jalons', 'jalon_introuvable',
+                          "Un des rendez-vous qui suivent la pose n'est plus sur ce chantier : "
+                          "rien n'a été déplacé. Rechargez le planning.")
+    return [(par_id[pk], jour) for pk, jour in jalons]
+
+
+def _deplacer_jalons(inst, user, jalons):
+    """Chaque jalon par le service unique ``replanifier`` (compteur,
+    confirmation remise à zéro, gardes, fil), dans la transaction de l'appelant."""
+    from .models import Intervention
+    from .services import replanifier
+    if not jalons:
+        return
+    lues = Intervention.objects.select_for_update().filter(
+        company_id=inst.company_id, installation_id=inst.pk, pk__in=[pk for pk, _ in jalons])
+    for jalon, jour in jalons_a_ecrire(lues, jalons):
+        avant = copy.copy(jalon)
+        replanifier(jalon, jour, MOTIF_PLANNING, user)
+        intervention_activity.log_changes(avant, jalon, user)
+
+
 def _pose_ouverte(poses):
     """Parmi ``poses`` (:func:`_poses_actives`), la pose ouverte (à préparer /
     prête) la plus tôt datée, ou ``None`` s'il n'y a aucune pose ; 409 si les poses existantes ont toutes
@@ -446,11 +478,12 @@ def deplacer_pose_par_l_agenda(inst, user, date_pose, aujourdhui=None):
 
 
 def deplacer_jours(inst, user, jours, *, technicien_id=None, equipe_id=EQUIPE_NON_DITE,
-                   aujourdhui=None):
+                   jalons=(), aujourdhui=None):
     """ACHT1935 — déplace ENSEMBLE les jours d'une pose (``jours`` : couples
-    ``(id d'intervention, date)``) et la date du chantier : une seule
-    transaction, donc un refus (:class:`PoseRefusee`, ou le 409 ``date_prevue``
-    des gardes de ``replanifier``) ne laisse aucun jour déplacé."""
+    ``(id d'intervention, date)``), la date du chantier et les ``jalons`` qui
+    suivent la pose (mêmes couples) : une seule transaction, donc un refus
+    (:class:`PoseRefusee`, ou le 409 ``date_prevue`` des gardes de
+    ``replanifier``) ne laisse rien déplacé."""
     from . import garde_absence
     from .models import Equipe, Installation
     with transaction.atomic():
@@ -478,4 +511,5 @@ def deplacer_jours(inst, user, jours, *, technicien_id=None, equipe_id=EQUIPE_NO
                 garde_absence.tracer(pose, garde_absence.garder_pose(
                     inst.company, pose.type_intervention, pose.equipe_ref, jour))
             intervention_activity.log_changes(avant, pose, user)
+        _deplacer_jalons(inst, user, jalons)
     return inst

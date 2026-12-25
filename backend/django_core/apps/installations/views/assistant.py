@@ -132,6 +132,7 @@ class DeplacerPoseRequete(serializers.Serializer):
     # ``ListField`` : le schéma publie ``minItems`` et ``maxItems``. Un jour
     # donné deux fois, qu'aucun schéma ne dit, est un 409 (``jours_a_ecrire``).
     jours = serializers.ListField(child=JourDeplace(), min_length=1, max_length=60)
+    jalons = serializers.ListField(child=JourDeplace(), required=False, max_length=60)
     technicien = EntierStrict(min_value=1, max_value=oa.ID_MAX, required=False,
                               allow_null=True)
     equipe = EntierStrict(min_value=1, max_value=oa.ID_MAX, required=False,
@@ -236,7 +237,8 @@ class ChantierAssistantMixin:
                                 DroitDeLaGrille('intervention_gerer'),
                                 DroitDeLaGrille('technicien_assign', champ='technicien')])
     def deplacer_pose(self, request, pk=None):
-        """ACHT1935 — tous les jours d'une pose bougent ensemble, ou aucun."""
+        """ACHT1935 — tous les jours d'une pose, et les ``jalons`` qui la
+        suivent, bougent ensemble, ou aucun."""
         inst = self._chantier_assistant()  # 404 AVANT le corps
         corps = _corps_strict(request, DeplacerPoseRequete)
         try:
@@ -244,6 +246,7 @@ class ChantierAssistantMixin:
                 inst, request.user, [(j['intervention'], j['date']) for j in corps['jours']],
                 technicien_id=corps.get('technicien'),
                 equipe_id=corps.get('equipe', planification_pose.EQUIPE_NON_DITE),
+                jalons=[(j['intervention'], j['date']) for j in corps.get('jalons', ())],
                 aujourdhui=timezone.localdate())
         except planification_pose.PoseRefusee as refus:
             raise _refus_de_pose(refus, request) from refus
