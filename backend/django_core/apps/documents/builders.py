@@ -257,7 +257,8 @@ def _ligne_composant(designation, quantite, produit, marque='', devis=None):
         # Une ligne libre tapée avec son prix s'imprime sans le montant ; celle
         # d'un produit du catalogue, mot pour mot.
         'designation': designation_pour_document(
-            designation, getattr(produit, 'nom', '') if produit else '', du_devis=True),
+            designation, getattr(produit, 'nom', '') if produit else '', du_devis=True)
+        or ('—' if designation else ''),
         'quantite': quantite,
         'marque': marque,
         'garantie': garantie or DEFAULT_GARANTIE,

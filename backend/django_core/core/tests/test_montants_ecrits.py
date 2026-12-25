@@ -147,6 +147,7 @@ class ProduitOuMontantTests(SimpleTestCase):
         # Un petit mot, une devise ou un mot d'argent collé n'est pas une référence.
         ('PAR51 900 DH', 'PAR[x]', 'PAR'), ('A51 900 DH', 'A[x]', ''), ('PU51 900 DH', 'PU[x]', 'PU'),
         ('TOTAL51 900 DH', 'TOTAL[x]', ''), ('soit 51 900 DH', 'soit [x]', ''),
+        ('MC4 900 DH', 'MC4 [x]', 'MC4'), ('Disjoncteur C16 900 DH', 'Disjoncteur C16 [x]', 'Disjoncteur C16'),
         # P46-03 : une quantité n'est jamais réservée au bureau ; la somme, si.
         ('Il manque 1 800', 'Il manque 1 800', 'Il manque 1 800'),
         ('Il manque 1 800 m de câble', 'Il manque 1 800 m de câble', 'Il manque 1 800 m de câble'),
@@ -162,6 +163,20 @@ class ProduitOuMontantTests(SimpleTestCase):
             with self.subTest(texte=texte):
                 self.assertEqual(M.sans_montant(texte, '[x]', expression=True), lecture)
                 self.assertEqual(M.sans_proposition(texte), document)
+
+    def test_aucune_fuite_dans_le_doute(self):
+        """Contre-vérification adverse : un mot collé n'est pas une référence,
+        « 45K » écrit parmi des prix est un prix. Aucun chiffre ne reste."""
+        for texte in ('CLIENT A DONNE CHQ20 000 DH', 'SOLDE EST15 000 DH A ENCAISSER', 'RESTE MT7 500 DH',
+                      "C'EST7 500 DH", 'P.U7 500 DH', 'VIR7 500 DH', 'NON7 500 DH', 'B20 000 DH',
+                      'Prix onduleurs : Deye 12K, Huawei 15K', 'Prix onduleurs :\nDeye 45K\nHuawei 50K',
+                      'Tarifs : panneaux 900 DH, onduleur Deye 45K', 'Client négocie : onduleur Huawei 45K, Deye 40K',
+                      'Onduleur Deye 45K au lieu de 50K', 'Acheté onduleur Deye 45K', 'Offre onduleur Deye 45K',
+                      'Onduleur Deye 45K la pièce', 'Onduleur Deye 45K net', 'Onduleur Deye 45K + batterie 30K',
+                      'Deye 45K', 'Payé 4 500 goulotte', 'Avance 2 000 carton de tuile', 'Solde 4 500 boulon'):
+            with self.subTest(texte=texte):
+                self.assertNotRegex(M.sans_montant(texte, '[x]', expression=True), r'\d')
+        self.assertEqual([int(v) for v in M.montants_en_dirhams('CHQ20 000 DH, RESTE MT7 500 DH')], [20000, 7500])
 
     def test_la_somme_lue_est_celle_du_montant_seul(self):
         """ROUGE sans la correction : 51 900 lus pour « B51 900 DH »."""
