@@ -67,6 +67,16 @@ describe('ControleChaine (ACAL628)', () => {
     expect(corps.temperature_max_c).toBe(70)
   })
 
+  it('ELEC-EXPERT — une borne servie à une décimale fait écrire la valeur à une décimale', async () => {
+    await rendre()
+    const controles = ROUGE.controles.map((c) => (c.code === 'voc_froid'
+      ? { ...c, valeur: 1000.4, borne: 'tension maximale absolue de l’onduleur (1 000,0 V)' } : c))
+    calepinageApi.calepinages.controleChaine.mockResolvedValue({ data: { ...ROUGE, controles } })
+    await remplir('22')
+    await userEvent.click(screen.getByTestId('acal628-controler'))
+    expect(await screen.findByTestId('acal628-titre')).toHaveTextContent('Trop haut : 1 000,4 V')
+  })
+
   it('ACAL1546 — N et le froid suffisent ; le verdict rouge n’est écrit qu’une fois', async () => {
     await rendre()
     calepinageApi.calepinages.controleChaine.mockResolvedValue({ data: ROUGE })

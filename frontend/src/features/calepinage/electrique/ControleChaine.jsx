@@ -27,6 +27,10 @@ const ETATS = {
   refus: { icone: '✖', mot: 'Ne convient pas', classe: 'text-destructive' },
 }
 
+// ELEC-EXPERT — le serveur écrit sa borne à une décimale quand elle se confond avec la valeur à
+// l'unité : la valeur s'écrit alors avec la même précision.
+const valeurEcrite = (c) => volts(c.valeur, /,\d V/.test(c.borne) ? 1 : 0)
+
 const lireSession = () => {
   try { return JSON.parse(window.sessionStorage.getItem(CLE_SESSION) || 'null') ?? {} } catch { return {} }
 }
@@ -126,13 +130,13 @@ export default function ControleChaine({ calepinageId } = {}) {
         {verdict && (
           <section className="flex flex-col gap-2" data-testid="acal628-verdict" role="status">
             {refus
-              ? <p className={`text-sm font-semibold ${ETATS.refus.classe}`} data-testid="acal628-titre">{ETATS.refus.icone} Trop haut : {volts(refus.valeur)} — {refus.borne}</p>
+              ? <p className={`text-sm font-semibold ${ETATS.refus.classe}`} data-testid="acal628-titre">{ETATS.refus.icone} Trop haut : {valeurEcrite(refus)} — {refus.borne}</p>
               : <p className="text-sm font-semibold" data-testid="acal628-titre">{verdict.verdict === 'indetermine' ? 'Contrôle impossible : fiche à compléter.' : 'Aucune limite bloquante dépassée.'}</p>}
             <ul className="flex flex-col gap-1">
               {/* ACAL1546 — le refus bloquant est déjà le bloc rouge : il n'est pas répété ici. */}
               {(verdict.controles ?? []).filter((c) => c !== refus).map((c) => (
                 <li key={c.code} className={`text-sm ${etat(c).classe}`} data-testid={`acal628-controle-${c.code}`}>
-                  {etat(c).icone} {etat(c).mot} — {c.libelle} : {volts(c.valeur)} ({c.borne})
+                  {etat(c).icone} {etat(c).mot} — {c.libelle} : {valeurEcrite(c)} ({c.borne})
                 </li>
               ))}
             </ul>

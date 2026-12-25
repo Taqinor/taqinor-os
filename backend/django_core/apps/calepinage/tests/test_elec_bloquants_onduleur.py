@@ -215,6 +215,21 @@ class ControleChaineSansDessinTest(SimpleTestCase):
                          "tension maximale absolue de l'onduleur (1 000 V)")
         self.assertEqual(reponse['verdict'], 'bloquant')
 
+    def test_borne_egale_a_l_unite_passe_a_une_decimale(self):
+        # ELEC-EXPERT — jamais « 1 000 V » face à « 1 000 V » pour un
+        # dépassement ; 20 V d'écart restent à l'unité.
+        def borne(volts):
+            onduleur = dict(ONDULEUR, v_max_abs=self._voc(
+                self._controle(22))['valeur'] - volts)
+            return self._voc(self._controle(22, onduleur=onduleur))['borne']
+
+        # 1 177,2 V contre 1 176,8 V, puis contre 1 157,2 V.
+        self.assertTrue(borne(0.4).endswith('(1 176,8 V)'), borne(0.4))
+        self.assertTrue(borne(20.0).endswith('(1 157 V)'), borne(20.0))
+        # Valeur servie à 0,1 V : encore égales, l'écart est dit.
+        self.assertTrue(borne(0.04).endswith(
+            '(1 177,2 V, écart inférieur à 0,1 V)'), borne(0.04))
+
     def test_la_temperature_saisie_fait_le_calcul(self):
         # Mutant « 25 °C au lieu de la saisie » : 22 × 49,5 = 1 089 V.
         self.assertGreater(self._voc(self._controle(22))['valeur'],
