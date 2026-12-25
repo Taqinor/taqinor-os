@@ -1,7 +1,7 @@
 // Nouveau fichier car : composant partagé neuf (page publique à jeton + aperçu interne).
 import { readFileSync } from 'node:fs'
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup, within, fireEvent } from '@testing-library/react'
+import { render, screen, cleanup, within, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
@@ -507,7 +507,7 @@ describe('SuiviClient — relecture 3', () => {
       cleanup()
       return t
     }
-    for (const p of ['Maison', 'Immeuble', 'Dar', 'Hôtel', 'Usine', 'Ferme', 'Coopérative', 'École']) expect(salue(p)).toBe('Bonjour,')
+    for (const p of ['Maison', 'Immeuble', 'Riad', 'Dar', 'Hôtel', 'Usine', 'Ferme', 'Coopérative', 'École']) expect(salue(p)).toBe('Bonjour,')
     expect(salue('Youssef')).toBe('Bonjour Youssef')
     expect(salue('Salima')).toBe('Bonjour Salima')
     expect(salue('Ferme', 'M.')).toBe('Bonjour M. Atlas')
@@ -918,7 +918,7 @@ describe('InterventionSuiviPublicPage — ACHT1371', () => {
       api.getInterventionPublique.mockResolvedValue({ data: { statut: 'planifiee', suivi_client: SUIVI } })
       rendre()
       await screen.findByRole('heading', { level: 1 })
-      expect(document.title).toBe(`Suivi de votre installation · ${SUIVI.societe.nom}`)
+      await waitFor(() => expect(document.title).toBe(`Suivi de votre installation · ${SUIVI.societe.nom}`))
     } finally { cleanup(); document.title = avant }
   })
 
