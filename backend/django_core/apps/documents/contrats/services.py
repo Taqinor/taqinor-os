@@ -69,8 +69,9 @@ class ErreurActe(Exception):
 
 #: Conséquence annoncée quand un acte SIGNÉ redevient un brouillon.
 EFFET_REOUVERTURE_SIGNE = ("L'acte redevient un brouillon à faire signer de "
-                           "nouveau ; la version signée et sa preuve restent "
-                           "conservées.")
+                           "nouveau ; ses PDF signés sont retirés du portail "
+                           "du client jusqu'à sa nouvelle signature ; la "
+                           "version signée et sa preuve restent conservées.")
 
 
 def _effet_reemission(acte):
@@ -88,8 +89,9 @@ def _effet_modification(acte):
 def _effet_garanties_au_contrat(contrat):
     if contrat.statut == T.SIGNE:
         return ("La garantie sera portée au contrat signé, qui redevient un "
-                "brouillon à faire signer de nouveau ; sa version signée et "
-                "sa preuve restent conservées.")
+                "brouillon à faire signer de nouveau ; ses PDF signés sont "
+                "retirés du portail du client jusqu'à sa nouvelle signature ; "
+                "sa version signée et sa preuve restent conservées.")
     return (f"La garantie sera portée au contrat, réémis en version "
             f"{contrat.version + 1}.")
 
@@ -634,8 +636,11 @@ def regenerer(acte, user=None, passe_outre=False, sans_montant=False):
                 'Cet acte est signé : il ne se régénère pas.',
                 effet=(f"L'acte est refait avec les textes et les données "
                        f"du jour et réémis (version {version + 1}), à faire "
-                       f"signer de nouveau ; la version signée et sa preuve "
-                       f"restent conservées.")) from exc
+                       f"signer de nouveau ; ses PDF signés sont retirés du "
+                       f"portail du client jusqu'à sa nouvelle signature : le "
+                       f"client y voit la version réémise (version "
+                       f"{version + 1}), non signée ; la version signée et sa "
+                       f"preuve restent conservées.")) from exc
         raise
 
 

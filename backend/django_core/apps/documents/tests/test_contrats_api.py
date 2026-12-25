@@ -12,7 +12,7 @@ from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.db import connection
-from django.test import TestCase, tag
+from django.test import SimpleTestCase, TestCase, tag
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -1267,6 +1267,32 @@ def lignes_passe_outre():
     return AuditLog.objects.filter(detail__startswith=PREFIXE_JOURNAL)
 
 
+class EffetPortailActeSigneTests(SimpleTestCase):
+    """APOD22 (C-APOD-029) — sans base : l'effet relu avant « Passer outre »
+    sur un acte signé dit que ses PDF signés quittent le portail du client."""
+
+    PORTAIL = "retirés du portail du client jusqu'à sa nouvelle signature"
+
+    def test_rouvrir_modifier_et_porter_une_garantie(self):
+        signe = mock.Mock(statut=T.SIGNE, version=1)
+        emis = mock.Mock(statut=T.EMIS, version=1)
+        for effet in (S._effet_modification, S._effet_garanties_au_contrat):
+            with self.subTest(effet=effet.__name__):
+                self.assertIn(self.PORTAIL, effet(signe))
+                self.assertNotIn('portail', effet(emis))
+
+    def test_regenerer_dit_que_le_client_voit_la_version_non_signee(self):
+        refus = S.ErreurActe(T.CODE_DEJA_SIGNE, 'signé',
+                             effet=S.EFFET_REOUVERTURE_SIGNE)
+        with mock.patch.object(S, 'transaction', mock.MagicMock(
+                **{'atomic.return_value.__exit__.return_value': False})), \
+                mock.patch.object(S, 'rouvrir', side_effect=refus), \
+                self.assertRaises(S.ErreurActe) as leve:
+            S.regenerer(mock.Mock(statut=T.SIGNE, version=1))
+        self.assertIn(self.PORTAIL, leve.exception.effet)
+        self.assertIn('(version 2), non signée', leve.exception.effet)
+
+
 class PasseOutreDirecteurTests(TestCase):
     """Règle fondateur du 03/12/2026 : un acte émis ou signé reste figé pour
     l'équipe ; le Directeur passe outre (en-tête) et le geste est journalisé.
@@ -1307,6 +1333,7 @@ class PasseOutreDirecteurTests(TestCase):
         self.assertEqual(r.data['passe_outre'], 'directeur')
         self.assertEqual(r.data['passe_outre_effet'],
                          S.EFFET_REOUVERTURE_SIGNE)
+        self.assertIn('portail', r.data['passe_outre_effet'])
         r = self.api.post(url, **PASSE_OUTRE)
         self.assertEqual(r.status_code, 409)
         self.assertNotIn('passe_outre', r.data)
@@ -1496,6 +1523,7 @@ class PasseOutreDirecteurPdfTests(TestCase):
         self.assertEqual((r.status_code, r.data['code']),
                          (409, T.CODE_DEJA_SIGNE))
         self.assertIn('(version 2)', r.data['passe_outre_effet'])
+        self.assertIn('non signée', r.data['passe_outre_effet'])
         r = self.api.post(url, **PASSE_OUTRE)
         self.assertEqual(r.status_code, 409)
         self.assertNotIn('passe_outre', r.data)
