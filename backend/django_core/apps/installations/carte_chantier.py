@@ -551,11 +551,13 @@ def verdict_du_dossier(statut, refuse=False, non_concerne=False):
 
 
 def raison_du_dossier(statut):
-    """ACHT1982 — le refus d'étape quand le dossier 82-21 n'est pas en règle :
+    """ACHT1982 — le refus d'étape quand le dossier 82-21 n'est pas en règle
+    (``None`` s'il l'est) :
     la tournure de la fiche et de l'écran Matériel (« Dossier réseau
     (loi 82-21) à déposer. »), jamais une seconde."""
     from .selectors_lot import DOSSIER_RESEAU
-    return phrase_finie(f'{DOSSIER_RESEAU} {verdict_du_dossier(statut)[1]}')
+    ok, detail = verdict_du_dossier(statut)
+    return None if ok else phrase_finie(f'{DOSSIER_RESEAU} {detail}')
 
 
 def dossiers_en_lot(chantiers):

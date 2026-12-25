@@ -2692,8 +2692,6 @@ def _gate_check_dossier(installation, stage=None):
     statut, refuse, _resume = etat_dossier_8221(installation)
     if refuse:
         return RAISON_DOSSIER_REFUSE
-    if statut in _STATUTS_CHANTIER_APPROUVES:
-        return None
     from .carte_chantier import raison_du_dossier
     return raison_du_dossier(statut)
 

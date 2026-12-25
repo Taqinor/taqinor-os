@@ -168,6 +168,9 @@ class DossierReseauRefusDEtapeTests(SimpleTestCase):
                     {'cle': 'dossier_82_21', 'ok': ok, 'valeur': detail}]}}), attendu)
                 self.assertEqual(services._gate_check_dossier(Installation(
                     regime_8221=Installation.Regime8221.ACCORD_RACCORDEMENT)), f'{attendu}.')
+        with mock.patch.object(services, 'etat_dossier_8221', return_value=('approuve', False, {})):
+            self.assertIsNone(services._gate_check_dossier(Installation(
+                regime_8221=Installation.Regime8221.ACCORD_RACCORDEMENT)))
 
 
 class RemedesDistinctsTests(SimpleTestCase):
