@@ -10,7 +10,6 @@ import type { Ctx } from './context';
 import { createOptimizer } from './optimizer';
 import { createZones } from './zones';
 import { chiffresDeLaPose } from './chiffresVariante';
-import { type Ctx } from './context';
 import { createConsumption, type ConsumptionDom } from './consumption';
 import { CONS_WINDOW_HTML } from './consumptionMarkup';
 import { phraseVerdictOmbrage } from './verdictOmbrage';
