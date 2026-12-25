@@ -88,7 +88,8 @@ DEPLACEMENTS = {
 }
 
 #: Nombre total de symboles épinglés (somme des sept régions).
-NB_SYMBOLES = 65  # SPL313 : +3 agricole ; ACAL : build_devis_depuis_calepinage_retenu retiré (CAL185 remplacé)
+#: ``_composer_sonde`` : le corps de calcul, sorti de ``composer_sonde`` devenu une mémoire.
+NB_SYMBOLES = 66  # SPL313 : +3 agricole ; ACAL : build_devis_depuis_calepinage_retenu retiré (CAL185 remplacé)
 
 
 @functools.lru_cache(maxsize=None)
