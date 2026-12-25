@@ -39,7 +39,9 @@ sys.path.insert(0, os.path.join(REPO_ROOT, "scripts"))
 
 import ci_guards  # noqa: E402 — après sys.path/setup() (D-ENF22)
 import ci_fast_gate_steps  # noqa: E402 — après sys.path/setup() (D-ENF22)
+from scripts import assembler_branches as ab  # noqa: E402 — après sys.path/setup() (D-ENF22)
 from scripts import controle_branche as cb  # noqa: E402 — après sys.path/setup() (D-ENF22)
+from scripts import suivre_rapports as sr  # noqa: E402 — après sys.path/setup() (D-ENF22)
 
 _SCRIPT_RE = re.compile(r"python\s+(?:-\S+\s+)*scripts/([\w_]+\.py)")
 _UNITTEST_RE = re.compile(r"python\s+-m\s+unittest\s+scripts\.tests\.([\w_]+)")
@@ -608,6 +610,131 @@ class TestControleBranche(unittest.TestCase):
         rouges = cb.rouges_django(texte)
         self.assertEqual(rouges['apps.x.tests.test_y.Cas.test_a'], 'AssertionError: 1 != 2')
         self.assertEqual(cb.a_rejouer({'django': rouges})['django'], ['apps.x.tests.test_y', 'apps.x.tests.test_z'])
+
+
+
+class TestAssemblerBranches(unittest.TestCase):
+    def setUp(self):
+        self.racine = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.racine, ignore_errors=True)
+        self.depot = self.racine / 'depot'
+        self.depot.mkdir()
+        for commande in (['init', '-q', '-b', 'main'], ['config', 'user.email', 'essai@exemple.test'],
+                         ['config', 'user.name', 'Essai'], ['config', 'core.autocrlf', 'false']):
+            subprocess.run(['git', *commande], cwd=self.depot, check=True, capture_output=True)
+        self.commettre('main', 'commun.txt', 'départ')
+        for branche, fichier, texte in (('a', 'a.txt', 'a'), ('b', 'commun.txt', 'b'), ('c', 'commun.txt', 'c'),
+                                        ('d', 'd.txt', 'd')):
+            cb.git(self.depot, 'checkout', '-q', '-b', branche, 'main')
+            self.commettre(branche, fichier, texte)
+        cb.git(self.depot, 'checkout', '-q', 'main')
+        remplace = mock.patch.object(cb, 'RACINE', self.depot)
+        remplace.start()
+        self.addCleanup(remplace.stop)
+
+    def commettre(self, branche, fichier, texte):
+        (self.depot / fichier).write_text(texte, encoding='utf-8', newline='\n')
+        cb.git(self.depot, 'add', '-A')
+        cb.git(self.depot, 'commit', '-q', '-m', f'{branche} {fichier}')
+
+    def assembler(self, *branches):
+        reussi, lignes = ab.assembler('cible', 'main', branches, sans_fetch=True)
+        return reussi, '\n'.join(lignes)
+
+    def contient(self, branche):
+        return cb.git(self.depot, 'merge-base', 'cible', branche) == cb.git(self.depot, 'rev-parse', branche)
+
+    def test_conflit_nomme_puis_reprise(self):
+        reussi, texte = self.assembler('a', 'b', 'c', 'd')
+        self.assertFalse(reussi)
+        self.assertIn('CONFLIT avec c', texte)
+        self.assertIn('commun.txt', texte)
+        self.assertIn('Pas encore essayées : d', texte)
+        self.assertEqual([self.contient(x) for x in 'abcd'], [True, True, False, False])
+        # La lane règle le conflit dans SA branche ; la même commande reprend où elle en était.
+        cb.git(self.depot, 'checkout', '-q', 'c')
+        cb.git(self.depot, 'merge', '-q', '-X', 'ours', '-m', 'règle le conflit', 'b')
+        cb.git(self.depot, 'checkout', '-q', 'main')
+        reussi, texte = self.assembler('a', 'b', 'c', 'd')
+        self.assertTrue(reussi, texte)
+        self.assertIn('Fusionnées : 2 ; déjà dedans : 2', texte)
+        self.assertTrue(all(self.contient(x) for x in 'abcd'))
+
+    def test_conflit_d_empreinte_seule_regle(self):
+        (self.depot / 'docs').mkdir()
+
+        def carte(branche, empreinte, titre='Carte'):
+            cb.git(self.depot, 'checkout', '-q', '-B', branche, 'main' if branche != 'main' else 'HEAD')
+            (self.depot / 'docs').mkdir(exist_ok=True)
+            self.commettre(branche, 'docs/CODEMAP.md', f'{titre}\nStructure fingerprint: {empreinte}\n\nfin\n')
+        carte('main', '0' * 64)
+        carte('e', '1' * 64)
+        carte('f', '2' * 64)
+        carte('g', '3' * 64, 'Autre carte')
+        carte('h', '4' * 64, 'Encore une autre')
+        cb.git(self.depot, 'checkout', '-q', 'main')
+        reussi, texte = self.assembler('e', 'f')
+        self.assertTrue(reussi, texte)
+        self.assertEqual(cb.git(self.depot, 'show', 'cible:docs/CODEMAP.md'),
+                         f"Carte\nStructure fingerprint: {'1' * 64}\n\nfin")
+        reussi, texte = self.assembler('e', 'f', 'g', 'h')
+        self.assertFalse(reussi)
+        self.assertIn('docs/CODEMAP.md', texte)
+
+    def test_cible_ouverte_ailleurs_refusee(self):
+        with self.assertRaisesRegex(cb.NonJuge, 'ouverte'):
+            ab.assembler('main', 'main', ['a'], sans_fetch=True)
+
+    def test_branche_inconnue_ne_cree_pas_la_cible(self):
+        with self.assertRaisesRegex(cb.NonJuge, 'introuvable'):
+            self.assembler('a', 'inconnue')
+        self.assertIsNone(ab.commit_de('refs/heads/cible'))
+
+
+
+class TestSuivreRapports(unittest.TestCase):
+    def test_etat_lu_en_tete(self):
+        self.assertTrue(sr.est_pret('PRÊT À JUGER : tout est vert'))
+        self.assertTrue(sr.est_pret('Pret à juger'))
+        self.assertFalse(sr.est_pret('PAS PRÊT : une garde rouge'))
+        self.assertIsNone(sr.est_pret('Rapport de tour, presque prêt'))
+        self.assertEqual(sr.premiere_phrase('# Rapport\n\n> **PAS PRÊT** : lanes en cours\n'),
+                         'PAS PRÊT : lanes en cours')
+
+    def test_seul_le_changement_se_dit(self):
+        def vu(sha, phrase):
+            return {'sha': sha, 'phrases': {'r.md': phrase}}
+        avant = {'a': vu('1' * 40, 'PAS PRÊT : x'), 'b': vu('2' * 40, 'PAS PRÊT : y'), 'c': vu('3' * 40, 'z')}
+        apres = {'a': vu('4' * 40, 'PAS PRÊT : x'), 'b': vu('5' * 40, 'PRÊT À JUGER : y')}
+        lignes = sr.nouveautes(avant, apres)
+        self.assertEqual([pret for pret, _ in lignes], [True, False])
+        self.assertIn('PRÊT À JUGER', lignes[0][1])
+        self.assertIn('c — fusionnée ou supprimée', lignes[1][1])
+        self.assertEqual(sr.nouveautes(apres, apres), [])
+        self.assertEqual(len(sr.nouveautes(apres, apres, tout=True)), 2)
+
+    def test_lecture_dans_un_vrai_depot(self):
+        depot = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, depot, ignore_errors=True)
+
+        def git(*arguments):
+            subprocess.run(['git', *arguments], cwd=depot, check=True, capture_output=True)
+
+        def ecrire(nom, texte):
+            (depot / 'docs/audits/x').mkdir(parents=True, exist_ok=True)
+            (depot / 'docs/audits/x' / nom).write_text(texte, encoding='utf-8')
+            git('add', '-A')
+            git('commit', '-q', '-m', nom)
+        git('init', '-q', '-b', 'main')
+        git('config', 'user.email', 'essai@exemple.test')
+        git('config', 'user.name', 'Essai')
+        ecrire('vieux-RAPPORT.md', 'PRÊT À JUGER : ancien, venu de main')
+        git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+        ecrire('neuf-RAPPORT.md', 'PAS PRÊT : en cours')
+        git('update-ref', 'refs/remotes/origin/lot/un', 'HEAD')
+        with mock.patch.object(cb, 'RACINE', depot):
+            etat = sr.rapports(['lot/*'], 'docs/audits/**/*RAPPORT.md', {})
+        self.assertEqual(etat['lot/un']['phrases'], {'docs/audits/x/neuf-RAPPORT.md': 'PAS PRÊT : en cours'})
 
 
 if __name__ == "__main__":
