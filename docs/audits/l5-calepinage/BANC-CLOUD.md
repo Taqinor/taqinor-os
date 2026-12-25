@@ -3160,3 +3160,18 @@ Non vérifié : valeurs réelles du serveur ; état de GitHub depuis le dernier 
 - Fusion jetable tête + banc : 1 conflit, de sens, dans ce hook (`issueRecalcul` : garder les deux) ; tous les motifs levés sauf un (« rien n'a été rempli » reste après Réessayer, côté banc).
 - 0 conflit avec `main`. vitest 1 414, `node --test` 4 764 ; eslint, build ; `DevisGenerator.jsx` 2 266 = 2 266. Rouges : 1 apporté (constat 2). 0 secret.
 - Banc : disque à 95 % (4 Go libres) pendant ce jugement — ménage fait par l'orchestratrice.
+
+## CONTRE-VÉRIFIÉE (Opus, navigateur) : `lot69/cloud-restes-91-corrige` @ `8164e29d35` — **les 3 causes du refus précédent sont fermées ; NE PEUT PAS être reprise en l'état pour UNE raison bloquante : un test rouge apporté par la branche et joué en CI** (lane lancée)
+
+**VU D'UN CLIENT** : un devis envoyé, rouvert puis enregistré sans rien toucher, garde ses chiffres imprimés, ses graphiques, sa ville et son prix (seul ajout : « Document mis à jour le… »). **Envoyés réenregistrés au navigateur : faits par `restes-91` 0 changé sur 15 ; faits par `main` 0 sur 17** ; 2e enregistrement : 0 sur 12. **Prix : lignes et TTC identiques sur tous les envoyés comparés.**
+
+- **Correction 1 (bloquante)** : `devisAutoRequis.test.mjs`, cas « agricole : chaque puce… » — `main` 7/0, `df2ac191f3^` 7/0, **`df2ac191f3` 6/1** (apporté par la branche d'origine `restes-91`, R11-30) : `crm/workspace/missingFields.js` ajoute `lf-niveau-statique` et `lf-debit-forage`, le test n'a pas suivi. Joué par `ci.yml:1867` et `release-verify.yml:224`.
+- **Correction 2 (portée étroite)** : `ventes/domain/pipeline.py::consigner_ville_calcul` pose une ville de calcul sur un envoyé qui n'en avait pas — **5 devis C&I sans lead faits par `main` sur 5 : « Client casa » → « Client casa, Agadir », adresse « … · Agadir », `prod_kwh_sans` 9 292 → 9 494** (aucun chiffre du PDF changé sur les 3 comparés en entier).
+- `ete_mad` 1 800 → null : seulement quand « été différent » est décoché ; recalcul forcé sur 9 devis : chiffres identiques ; aucune saisie perdue.
+- Un seul chiffre avec ville figée : simulation, carte et PDF disent 10 159 / 10 357. Envoyés de `main` sans ville figée : « Ville inconnue du moteur… » au-dessus d'une carte à 9 292 ; l'enregistrement passe, le document garde 9 292 ; `main` affiche le même refus.
+- **Règle « un devis parti ne change pas de ville » : aucune décision écrite pour le résidentiel** (la plus proche : D-AGR-SITE-CLIENT, agricole). Elle ne bloque que l'EFFACEMENT ; corriger Agadir → Casablanca sur un envoyé marche (9 511 / 10 443 / 4,0 ans) : pas de contradiction avec D-QJR5-1. **À trancher : l'écrire ou non.**
+- **À trancher aussi** : envoyé dont la ville venait de la fiche client, passé à Casablanca : chiffres changés sans la phrase « au dernier enregistrement : Agadir » (`ChampVilleSansLead.jsx::villeDite`) ; lead créé APRÈS l'envoi : le réenregistrement prend la ville du lead (10 159 → 9 511 ; hérité de `main`).
+- Brouillon : ville effacée + client sans ville → 9 292 / 9 088 / 4,6 ans, l'écran dit la ville inconnue, **le PDF imprime 9 292 sans dire que la ville manque**. Brouillons de `main` sans lead réenregistrés : 9 088 → 10 357 (Agadir) / 10 443 (Casablanca), avec la phrase « (fiche du client) ».
+- **Faux dans le rapport de la lane** : « le chantier reçoit la ville figée » — `installations/services.py:940-943` ne lit que le lead (hérité).
+- Mutations toutes tuées (5) ; 0 assertion retirée. vitest 126/0 (17 fichiers), Django 118/0, contrat d'API, imports, flake8, eslint, build, 4 gardes. Conflit unique avec `main` : `useCompositionEcran.js`, résolution documentée confirmée.
+- Non vérifié : OpenAPI `--strict` et `test_conception_lead` (coupés par la charge), `node --test` complet.
