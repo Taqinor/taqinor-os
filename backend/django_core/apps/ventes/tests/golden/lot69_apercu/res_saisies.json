@@ -5455,6 +5455,15 @@
    }
   },
   {
+   "champ": "orientation",
+   "code": "suppose_orientation",
+   "message": "Orientation supposée plein sud : l'orientation de la fiche n'est pas prise en compte par ce calcul.",
+   "source": "defaut",
+   "valeur": {
+    "azimut_deg": 0
+   }
+  },
+  {
    "champ": "gps_lat",
    "code": "froid_suppose",
    "message": "froid : -5,0 °C supposé — ni épingle ni année type du lieu (minimum de l'année type du lieu)",
