@@ -26,7 +26,7 @@ from apps.roles.permissions_registre import (
 )
 from authentication import services
 from authentication.models import Company, UserSession
-from authentication.role_tiers import exiger_courriel
+from authentication.services import exiger_courriel
 from authentication.session_policy import SESSION_CLAIM
 
 User = get_user_model()

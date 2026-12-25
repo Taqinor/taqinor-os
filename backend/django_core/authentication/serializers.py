@@ -494,7 +494,7 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
         ou par lui-même (403 ``role_directeur``)."""
         request = self.context.get('request')
         if self.instance is not None and request is not None:
-            from .role_tiers import exiger_courriel
+            from .services import exiger_courriel
             exiger_courriel(getattr(request, 'user', None), self.instance, value)
         return value
 

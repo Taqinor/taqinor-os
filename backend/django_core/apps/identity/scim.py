@@ -252,7 +252,7 @@ class ScimUserDetailView(APIView):
             # D-CHL5-73 — l'annuaire n'est pas un Directeur : il ne remplace
             # pas l'adresse d'un Directeur.
             from rest_framework.exceptions import PermissionDenied
-            from authentication.role_tiers import exiger_courriel
+            from authentication.services import exiger_courriel
             try:
                 exiger_courriel(None, user, email)
             except PermissionDenied as refus:
