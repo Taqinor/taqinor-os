@@ -616,6 +616,20 @@ describe('FinDeJournee (ACHT1361)', () => {
       expect(await screen.findByText(/n’a pas pu être relu/)).toBeInTheDocument()
       expect(screen.queryByText(/Aucun mot laissé/)).not.toBeInTheDocument()
     })
+    it('réseau muet : le mot déjà relu ici reste affiché, sans attendre ; la réponse tardive le remplace', async () => {
+      const ouvrir = () => render(<FinDeJournee stop={rouverte()} date={DATE} onRetour={() => {}} />)
+      const lignes = (texte) => ({ data: [mot(3, '2026-12-18T17:29:00Z', `Un mot pour demain : ${texte}`)] })
+      installationsApi.getHistoriqueMuet.mockResolvedValueOnce(lignes('Rangée nord.'))
+      const vue = ouvrir()
+      await screen.findByText('Mot laissé pour demain : « Rangée nord. »')
+      vue.unmount()
+      let repondre
+      installationsApi.getHistoriqueMuet.mockReturnValueOnce(new Promise((ok) => { repondre = ok }))
+      ouvrir()
+      expect(await screen.findByText('Mot laissé pour demain : « Rangée nord. »', {}, { timeout: 3000 })).toBeInTheDocument()
+      await act(async () => { repondre(lignes('Rangée sud.')) })
+      expect(await screen.findByText('Mot laissé pour demain : « Rangée sud. »')).toBeInTheDocument()
+    })
   })
 
   it('fix-tel S2 — « 148 séries relevées · total à renseigner » (total null)', () => {

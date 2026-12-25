@@ -14,7 +14,7 @@ import { useFieldOutbox } from '../offline/useFieldOutbox'
 import { suivreEnvoi } from '../offline/envoisEnCours'
 import { readCache } from '../../offlinesync/readCache'
 import { copieDeTournee, surTourneeTardive } from '../../offlinesync/lectureRapide'
-import { lirePhotos, lirePhotosClient } from './copieTerrain'
+import { lireAvecCopie, lirePhotos, lirePhotosClient } from './copieTerrain'
 import { ImageChantier, PreparationPanel, envoyerPhoto } from '../InterventionFieldExecution'
 import { interventionStatusLabel } from '../statuses'
 import { etatJournee, journeeTermineeIci, noterJourneeTerminee, motEnvoyeId } from './etatJournee'
@@ -290,26 +290,34 @@ const PREFIXE_MOT = 'Un mot pour demain : '
 const MENTION_MONTANT = '[montant réservé au bureau]'
 const MASQUE = Symbol('mot masqué')
 const jourLocal = (d) => (d ? todayLocalIso(new Date(d), fuseauMaroc(d)) : null)
+const estUnMot = (a) => a.body?.startsWith(PREFIXE_MOT) || a.body?.trim() === MENTION_MONTANT
 function useMotLaisse(stop, date, actif) {
   const [mot, setMot] = useState(undefined)
   const { id, installation, retour_depot_le: retour } = stop
   useEffect(() => {
     if (!actif) return undefined
     let vivant = true
-    const lire = () => Promise.resolve(installation ? installationsApi.getHistoriqueMuet(installation)
-      : installationsApi.getInterventionHistoriqueMuet(id)).then((r) => {
+    const appel = async () => {
+      const r = await (installation ? installationsApi.getHistoriqueMuet(installation) : installationsApi.getInterventionHistoriqueMuet(id))
+      // Seules les lignes utiles au mot sont gardées sur le téléphone.
+      return { data: Array.isArray(r?.data) ? r.data.filter(estUnMot) : null }
+    }
+    const poser = ({ data, copieDu }) => {
       if (!vivant) return
-      if (!Array.isArray(r?.data)) { setMot(false); return }
+      if (!Array.isArray(data)) { setMot(false); return }
       const jours = [date, jourLocal(retour)]
       const envoye = motEnvoyeId(id)
-      const [dernier] = r.data.filter((a) => (a.body?.startsWith(PREFIXE_MOT) || a.body?.trim() === MENTION_MONTANT)
-        && jours.includes(jourLocal(a.created_at)))
+      const [dernier] = data.filter((a) => jours.includes(jourLocal(a.created_at)))
         .sort((x, y) => new Date(y.created_at) - new Date(x.created_at))
-      if (!dernier) setMot(null)
+      // Une copie sans mot ne prouve pas qu'il n'y en a pas : il a pu être écrit après elle.
+      if (!dernier) setMot((m) => (copieDu ? m || false : null))
       else if (dernier.body.startsWith(PREFIXE_MOT)) setMot(dernier.body.slice(PREFIXE_MOT.length))
       // Une ligne masquée qui n'est pas le mot envoyé d'ici peut être une autre note : on n'affirme rien.
       else setMot(String(dernier.id) === envoye ? MASQUE : false)
-    }).catch(() => { if (vivant) setMot((m) => m || false) })
+    }
+    // T12-FIN-1 — réseau muet ou coupé : le mot déjà relu sur ce téléphone reste lisible, la réponse le remplace.
+    const lire = () => lireAvecCopie('mot-demain', installation ? `chantier-${installation}` : id, appel, (data) => poser({ data, copieDu: null }))
+      .then(poser).catch(() => { if (vivant) setMot((m) => m || false) })
     lire()
     // Réseau revenu : le mot est relu sans recharger l'écran.
     window.addEventListener('online', lire)
