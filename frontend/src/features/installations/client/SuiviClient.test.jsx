@@ -1,7 +1,7 @@
 // Nouveau fichier car : composant partagé neuf (page publique à jeton + aperçu interne).
 import { readFileSync } from 'node:fs'
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup, within, fireEvent } from '@testing-library/react'
+import { render, screen, cleanup, within, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
@@ -193,11 +193,40 @@ describe('SuiviClient — ACHT1371', () => {
     expect(liens.map((l) => l.getAttribute('href'))).toEqual([...servis, DOCUMENT].map((d) => d.url))
     expect(liens[0]).toHaveTextContent(/Devis signé.*1.*déc.*Télécharger$/)
     expect(liens[1]).toHaveTextContent(/Reçu de l'acompte.*2.*déc.*Télécharger$/)
+    // pictogramme : un ticket pour le reçu, une feuille pour les autres
+    const traits = liens.map((l) => l.querySelector('.ch-suivi__doc-picto path').getAttribute('d'))
+    expect(traits[1]).toBe('M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6')
+    expect(traits[2]).toBe(traits[0])
+    expect(traits[0]).not.toBe(traits[1])
     // maquette : flèche de 16 px après le mot ; le compte rendu, lui, ouvre une page
     expect(liens.map((l) => l.querySelectorAll('.ch-suivi__ouvrir svg').length)).toEqual([1, 1, 0])
     expect(liens[2]).toHaveTextContent(/Ouvrir$/)
     liens.forEach((l) => expect(l).toHaveAttribute('rel', 'noopener noreferrer'))
     expect(container.textContent).not.toMatch(/\bDH\b|MAD|€|prix|marge|montant/i)
+  })
+
+  it('téléphone étroit : l’air entre les blocs se resserre, jamais les cibles du doigt', () => {
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/70-suivi-client.css`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    const etroit = css.split('@media (max-width: 379px) {')[1].split('@media')[0]
+    const px = (motif) => Number(motif.exec(etroit)?.[1])
+    expect(px(/\.chantiers-v2\.ch-suivi \{ gap: (\d+)px/)).toBe(8)
+    // l'en-tête reprend sur sa marge l'espace entre les blocs
+    expect(px(/\.ch-suivi__entete \{[^}]*margin-bottom: -(\d+)px/)).toBe(8)
+    expect(etroit).not.toMatch(/\.ch-suivi__(document|appel|autre|confirmer) \{[^}]*height/)
+  })
+
+  it('la date d’un document qui passe à la ligne n’a pas de point médian en tête de ligne', () => {
+    render(<SuiviClient suivi={{ ...SUIVI, documents: [exempleContrat('installations', 'chantier_suivi_client', 'exemple_document_recu_acompte')] }} />)
+    const quand = screen.getByRole('link', { name: /Reçu de l'acompte/ }).querySelector('.ch-suivi__quand')
+    expect(quand.closest('.ch-suivi__doc-nom').textContent).toBe("Reçu de l'acompte ·\u00a02\u00a0déc.")
+    expect(quand.querySelector('.ch-suivi__point').textContent).toBe('·\u00a0')
+    expect(quand.previousSibling).toHaveClass('ch-suivi__blanc')
+    // le point est posé dans l'espace AVANT la date : en tête de ligne il sort du nom, qui le coupe
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/70-suivi-client.css`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    const regle = (nom) => new RegExp(`\\.${nom} \\{([^}]*)\\}`).exec(css)[1]
+    expect(regle('ch-suivi__doc-nom')).toMatch(/overflow: hidden/)
+    expect(regle('ch-suivi__doc-nom \\.ch-suivi__quand')).toMatch(/position: relative; display: inline-block/)
+    expect(regle('ch-suivi__point')).toMatch(/position: absolute; right: 100%/)
   })
 })
 
@@ -478,7 +507,7 @@ describe('SuiviClient — relecture 3', () => {
       cleanup()
       return t
     }
-    for (const p of ['Maison', 'Immeuble', 'Dar', 'Hôtel', 'Usine', 'Ferme', 'Coopérative', 'École']) expect(salue(p)).toBe('Bonjour,')
+    for (const p of ['Maison', 'Immeuble', 'Riad', 'Dar', 'Hôtel', 'Usine', 'Ferme', 'Coopérative', 'École']) expect(salue(p)).toBe('Bonjour,')
     expect(salue('Youssef')).toBe('Bonjour Youssef')
     expect(salue('Salima')).toBe('Bonjour Salima')
     expect(salue('Ferme', 'M.')).toBe('Bonjour M. Atlas')
@@ -889,7 +918,7 @@ describe('InterventionSuiviPublicPage — ACHT1371', () => {
       api.getInterventionPublique.mockResolvedValue({ data: { statut: 'planifiee', suivi_client: SUIVI } })
       rendre()
       await screen.findByRole('heading', { level: 1 })
-      expect(document.title).toBe(`Suivi de votre installation · ${SUIVI.societe.nom}`)
+      await waitFor(() => expect(document.title).toBe(`Suivi de votre installation · ${SUIVI.societe.nom}`))
     } finally { cleanup(); document.title = avant }
   })
 
