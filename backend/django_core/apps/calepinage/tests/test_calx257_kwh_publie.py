@@ -458,8 +458,15 @@ class SupposeServiParLaRouteTest(BaseApiCalepinage):
         onduleur = Produit.objects.create(
             company=self.company, nom='Onduleur atelier 8 kW', sku='ACAL1648-O',
             prix_achat=Decimal('999'), prix_vente=Decimal('1500'), quantite_stock=1)
+        # Les deux onduleurs de la conception ne sont jamais celui de l'atelier, quel que soit l'identifiant
+        # que la base donne à ce dernier (il valait 5, celui de l'option « sans », selon l'ordre des tests).
+        conception = {'etat': 'complet', 'option_retenue': 'sans', 'valeurs': {
+            'sans': {'onduleur_produit': {'valeur': onduleur.pk + 1000}, 'onduleurs': {'valeur': [
+                {'produit': onduleur.pk + 1000, 'designation': 'Onduleur réseau 5 kW'}]}},
+            'avec': {'onduleur_produit': {'valeur': onduleur.pk + 1001}, 'onduleurs': {'valeur': [
+                {'produit': onduleur.pk + 1001, 'designation': 'Onduleur hybride 6 kW'}]}}}}
         with mock.patch('apps.calepinage.services.devis_retenu.conception_du_calepinage',
-                        return_value=SupposeTest.CONCEPTION_DEUX_ONDULEURS):
+                        return_value=conception):
             calepinage, _ = self._servi(lead_id=self.lead.pk)
             calepinage.resultat[CLE_ENTREE]['onduleur_produit'] = onduleur.pk
             calepinage.save(update_fields=['resultat'])
