@@ -1068,11 +1068,11 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         motif, refus = self._motif_suppression(interv)  # ACHT41
         if refus is not None:
             return refus
-        slot = field_services._slot_of_attachment(att)
+        slot = field_services.libelle_creneau(field_services._slot_of_attachment(att), interv.company)
         delete_attachment(att.file_key, liberee_par=(att,))  # ADOC200
         att.delete()
         self._tracer_suppression(
-            interv, f"Photo supprimée{(' — ' + field_services.libelle_creneau(slot, interv.company)) if slot else ''}", motif)
+            interv, f"Photo supprimée{(' — ' + slot) if slot else ''}", motif)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     # ── F9 — n° de série par composant (+ OCR swappable no-op) ───────────────

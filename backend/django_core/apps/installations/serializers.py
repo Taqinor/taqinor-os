@@ -24,7 +24,8 @@ from .garde_absence import PoseEquipePresenteMixin
 from .listes_prechargees import totaux_temps_memo
 from .carte_chantier import carte_de_la_fiche, champ_de_carte
 from .champs_detail import (
-    ComplementDetail, CorpsDHistorique, PeutSupprimerMemo, PeutSupprimerSerie, SonDuMemoSerializer, SortiesPrevuesSerializer,
+    ComplementDetail, CorpsDHistorique, PeutSupprimerMemo, PeutSupprimerSerie, SonDuMemoSerializer,
+    SortiesPrevuesSerializer,
 )
 from .serializers_droits import DroitsDuDetailMixin, NumeroDuJournalMixin
 from .nom_client import ClientNomChantierMixin, ClientNomInterventionMixin, NomPersonneLu, nom_personne
