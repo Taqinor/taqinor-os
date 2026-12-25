@@ -20,7 +20,7 @@ Session arrêtée sur demande de l'orchestrateur. Tout ce qui est propre est com
 | Plafond de `test_contrats_api.py` | `30ab17298a` | FAIT — `check_forme_code` OK |
 | ACTR35, 36, 38 | `9007c7f879` (un commit : `services.py` et `test_contrats_signature.py` partagés) | FAIT — tests Django non lancés |
 | ACTR47 | — | DÉJÀ FAIT (`e96f5b6198`, `ContratsChantier.jsx` l.196, 455-460 ; vitest 105/105) |
-| ACTR32 | — | NON COMMITÉ — question au fondateur (voir Q1) ; correctif prêt dans `../reprise/` |
+| ACTR32 | — | NON FAIT : Reda garde le refus (voir Q1) ; test contradictoire réaligné |
 | ACTR2, 3, 4, 5, 7 (lot L5) | — | INACHEVÉ, sous-agent arrêté en cours : travail NON RELU dans `../reprise/l5-inacheve-ACTR2-5-7.patch` |
 
 Derniers contrôles (sur `9007c7f879`) : `check_forme_code --base origin/main` OK, `check_ownership` OK ; sur l'état
@@ -32,8 +32,6 @@ d'avant : `check_api_shapes`, `check_api_contract`, `check_test_determinism`, `c
   refait le PDF de TOUS les actes émis ou signés (contenu figé et preuve inchangés). La tâche le demande ; c'est
   une écriture en production au déploiement.
 - 4a : un PV émis non signé portant une ligne brute à montant change d'empreinte (page publique ouverte : recharger).
-- Deux tests se contredisent toujours (`test_whatsapp_client_oppose_aucun_lien` attend 409,
-  `test_opposition_du_lead_du_chantier_seul_est_dite` attend 200) : l'un est rouge tant que Q1 n'est pas tranchée.
 - Le correctif « jour de l'écran » (`lib/dateLocale.js::todayLocalIso`) touche tous les écrans qui lisent le jour.
 - Le défaut « jour 3 / jour 2 » n'a PAS été reproduit : cause déduite du code.
 - `docs/openapi-schema.yml` non régénéré (Django absent).
@@ -41,11 +39,14 @@ d'avant : `check_api_shapes`, `check_api_contract`, `check_test_determinism`, `c
 - Libellés arabes à faire relire : « التحفظات غير المرفوعة », « غير مُبيَّن ».
 
 QUESTIONS FERMÉES POUR LE FONDATEUR
-- Q1 — Envoi d'un acte par WhatsApp à un client opposé au contact : PERMIS avec avertissement (D-ACTR-12 écrite,
-  05/12) ou REFUSÉ (409 posé le 24/12 par `228ab5b8b6`) ? Code actuel : refusé. Si « permis » :
-  `git apply docs/audits/l5-chantiers/lot4/reprise/actr32-envoi-permis.patch` puis remplacer le test
-  `test_whatsapp_client_oppose_aucun_lien` par `reprise/actr32-test-neuf.txt`. Si « refusé » : réaligner
-  `test_opposition_du_lead_du_chantier_seul_est_dite` et corriger D-ACTR-12.
+- Q1 — RÉPONDUE par Reda le 25/12/2026 : « Garder le refus ». L'envoi d'un acte par WhatsApp à un client opposé
+  au contact reste REFUSÉ (409 `client_oppose`). Fait : `test_opposition_du_lead_du_chantier_seul_est_dite` réaligné
+  sur le 409 (non lancé). `reprise/actr32-envoi-permis.patch` et `actr32-test-neuf.txt` sont donc CADUCS (ne pas
+  appliquer). RESTE, non fait : D-ACTR-12 (`docs/audits/decisions.yml:9078`, réponse `permis_affiche`) et les tâches
+  ACTR32 / ACTR47 du plan disent encore « permis » — à corriger par l'orchestrateur ; l'encadré d'avertissement de
+  `ContratsChantier.jsx` (l.196, 455-460) ne sert plus que le cas ci-dessous. TROU : le refus ne lit que le lead du
+  CHANTIER (`crm.portee_selectors.peut_contacter`) ; un lead opposé lié au seul DEVIS passe encore en 200 avec
+  `client_oppose: true` (`test_whatsapp_dit_l_opposition_sans_refuser`).
 - Q2 (lot 3) — Un poseur membre de l'équipe affectée lit-il la fiche avec les coordonnées du client et fait-il les
   gestes de terrain de son équipe ? (construit ainsi, isolé dans `selectors_portee._q_de_son_equipe`)
 - Q3 (lot 3) — `lien-whatsapp` du chantier doit-il exiger `client_pii_voir` ?

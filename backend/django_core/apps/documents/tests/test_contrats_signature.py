@@ -398,7 +398,8 @@ class RienDInterneAuClientTests(TestCase):
 class OppositionPorteeParLeChantierTests(TestCase):
     def test_opposition_du_lead_du_chantier_seul_est_dite(self):
         """Le lead n'est lié qu'au chantier (ni au devis, ni au client, et
-        sous un autre numéro) : l'opposition est dite quand même."""
+        sous un autre numéro) : l'envoi est refusé (409 ``client_oppose``,
+        décision du fondateur du 25/12/2026 : le refus est gardé)."""
         from apps.crm.models import Lead
 
         v = Vente(self)
@@ -409,8 +410,9 @@ class OppositionPorteeParLeChantierTests(TestCase):
         type(v.chantier).objects.filter(pk=v.chantier.pk).update(lead=lead)
         r = api(v.user).post(ACTE.format(acte.pk) + 'whatsapp/', {},
                              format='json')
-        self.assertEqual(r.status_code, 200, r.data)
-        self.assertIs(r.data['client_oppose'], True)
+        self.assertEqual((r.status_code, r.data['code']),
+                         (409, T.CODE_CLIENT_OPPOSE), r.data)
+        self.assertNotIn('wa_url', r.data)
 
 
 class UneSeuleVersionAuPortailTests(TestCase):
