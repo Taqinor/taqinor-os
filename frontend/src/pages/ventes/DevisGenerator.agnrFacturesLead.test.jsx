@@ -233,9 +233,9 @@ describe('Taille ou étude périmée : rien n’est composé', () => {
     .map((l) => document.getElementById(l.htmlFor))[0]?.value
   const pasAJour = () => document.querySelector('[data-testid="apercu-pas-a-jour"]')
 
-  async function ouvrir(lead = LEAD_E) {
+  async function ouvrir(lead = LEAD_E, autres = [LEAD_F]) {
     const appels = []
-    const vue = await monter(`/ventes/devis/nouveau?lead=${lead.id}`, { leads: [lead, LEAD_F], avant: ({ ventesApi }) => {
+    const vue = await monter(`/ventes/devis/nouveau?lead=${lead.id}`, { leads: [lead, ...autres], avant: ({ ventesApi }) => {
       ventesApi.getConceptionLead.mockResolvedValue({ data: exempleContrat('ventes', 'conception_lead', 'exemple_aucune') })
       ventesApi.apercuConception.mockImplementation(() => new Promise((resolve, reject) => { appels.push({ resolve, reject }) }))
       ventesApi.composerDevis.mockResolvedValue({ data: exempleContrat('ventes', 'devis_composition', 'exemple') })
@@ -246,7 +246,7 @@ describe('Taille ou étude périmée : rien n’est composé', () => {
     const solder = async (geste) => { await act(async () => { geste(appels.at(-1)) }); await stable() }
     const retaper = async (v) => { await taper(document.getElementById('gen-hiver'), v); await stable() }
     const compose = vue.ventesApi.composerDevis
-    return { clic, solder, retaper, compose, appels, stable }
+    return { clic, solder, retaper, compose, appels, stable, vue }
   }
   const rend = (sans, avec) => (a) => a.resolve(reponse(sans, avec))
   const echoue = (erreur) => (a) => a.reject(erreur)
@@ -441,5 +441,70 @@ describe('Taille ou étude périmée : rien n’est composé', () => {
     await clic(auto())
     expect(compose).not.toHaveBeenCalled()
     expect(texte()).toContain('rien n’a été rempli')
+  }, 90000)
+
+  // Taille et lignes d’un devis CRÉÉ : la composition factice rend autant de panneaux que demandé.
+  const composeFidele = (compose) => compose.mockImplementation(async (corps) => {
+    const ex = exempleContrat('ventes', 'devis_composition', 'exemple')
+    return { data: { ...ex, lignes: ex.lignes.map((l) => (/panneau/i.test(l.designation)
+      ? { ...l, quantite: Math.round(corps.kwc / 0.71) } : l)) } }
+  })
+  const champPanneaux = () => [...document.querySelectorAll('label')]
+    .filter((l) => /Nombre de panneaux/.test(l.textContent))
+    .map((l) => document.getElementById(l.htmlFor))[0]
+  const creer = async (clic, vue) => {
+    for (let i = 0; i < 3 && !vue.ventesApi.createDevisAtomic.mock.calls.length; i += 1) {
+      await clic(boutons().find((b) => /Créer le devis/.test(b.textContent || '')))
+    }
+    return vue.ventesApi.createDevisAtomic.mock.calls[0]?.[0]
+  }
+  const panneauxEnvoyes = (devis) => devis.lignes.filter((l) => /panneau/i.test(l.designation))
+    .map((l) => Number(l.quantite))
+
+  it('H1 — « Facture réelle » seule : le champ prend la taille conseillée, le devis est créé à cette taille', async () => {
+    const { clic, solder, compose, stable, vue } = await ouvrir()
+    composeFidele(compose)
+    await solder(rend(6, 7))
+    await reel('5000')
+    await stable()
+    await solder(rend(10, 12))
+    expect(panneaux()).toBe('10')
+    await clic(auto())
+    expect(compose).toHaveBeenCalledTimes(1)
+    expect(compose.mock.calls[0][0].kwc).toBe(7.1)
+    expect(compose.mock.calls[0][0].dimensionnement_avec.nb_panneaux).toBe(12)
+    expect(panneauxEnvoyes(await creer(clic, vue))).toEqual([10])
+  }, 90000)
+
+  it('H1 — « Facture réelle » effacée : la taille de la facture du lead revient', async () => {
+    const { solder, stable } = await ouvrir()
+    await solder(rend(6, 7))
+    await reel('5000')
+    await stable()
+    await solder(rend(10, 12))
+    expect(panneaux()).toBe('10')
+    await reel('')
+    await stable()
+    await solder(rend(6, 7))
+    expect(panneaux()).toBe('6')
+  }, 90000)
+
+  it('H1 — 13 panneaux tapés puis « Facture réelle » : l’étude répond 10, le champ reste à 13', async () => {
+    const { solder, stable } = await ouvrir()
+    await solder(rend(6, 7))
+    await taper(champPanneaux(), '13')
+    await reel('5000')
+    await stable()
+    await solder(rend(10, 12))
+    expect(panneaux()).toBe('13')
+  }, 90000)
+
+  it('H1 — 12 mois tapés à la main : le champ prend aussi la taille conseillée', async () => {
+    const { solder, stable } = await ouvrir()
+    await solder(rend(6, 7))
+    for (const champ of document.querySelectorAll('.gen-monthly-grid input')) await taper(champ, '5000')
+    await stable()
+    await solder(rend(10, 12))
+    expect(panneaux()).toBe('10')
   }, 90000)
 })

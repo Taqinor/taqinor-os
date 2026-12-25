@@ -1406,12 +1406,12 @@ export default function DevisGenerator({
     (clean) => { saisirFHiver(clean); syncBillEstimator(clean, fEte) })
   const onEtePaste = usePasteClean(parsePastedAmount,
     (clean) => { saisirFEte(clean); syncBillEstimator(fHiver, clean) })
-  // COUV-HOR — les gestes du VENDEUR sur la carte factures (frappe, collage,
-  // choix du distributeur) ; `?edit=` et le brouillon passent par les setters
-  // bruts et ne comptent donc jamais comme une saisie.
-  const saisirRealBillMad = (v) => { setRealBillMad(v); setRealBillSaisi(true) }
-  const saisirRealBillKwh = (v) => { setRealBillKwh(v); setRealBillSaisi(true) }
-  const choisirDistributeur = (v) => { setDistributeur(v); setDistributeurChoisi(true) }
+  // COUV-HOR — gestes du VENDEUR sur la carte factures (`?edit=` / brouillon : setters bruts, jamais une saisie).
+  // Ils changent la consommation imposée : comme hiver/été, la taille (non tapée) attend de nouveau le moteur.
+  const rouvrirTaille = (v) => dispatchSizing({ type: 'PROFIL_SITE_APPLIQUE', profil: { facture_hiver: v || fHiver } })
+  const saisirRealBillMad = (v) => { setRealBillMad(v); setRealBillSaisi(true); rouvrirTaille(v) }
+  const saisirRealBillKwh = (v) => { setRealBillKwh(v); setRealBillSaisi(true); rouvrirTaille(v) }
+  const choisirDistributeur = (v) => { setDistributeur(v); setDistributeurChoisi(true); rouvrirTaille(realBillMad) }
   const onRealBillPaste = usePasteClean(parsePastedAmount,
     (clean) => (realBillMode === 'mad' ? saisirRealBillMad(clean) : saisirRealBillKwh(clean)))
 
@@ -1423,11 +1423,11 @@ export default function DevisGenerator({
       return
     }
     setErrors(e => ({ ...e, bills: null }))
-    poserMoisDerives(estimerMois(hiver, ete))
+    poserMoisDerives(estimerMois(hiver, ete)); rouvrirTaille(hiver || ete)
   }
 
   const setMonth = (i, v) => {
-    setMonthly(m => m.map((old, idx) => (idx === i ? v : old)))
+    setMonthly(m => m.map((old, idx) => (idx === i ? v : old))); rouvrirTaille(v)
     // AGNR13 — une case vidée n'est pas « tapée ».
     const tapee = String(v ?? '').trim() !== ''
     setProvenanceMois(p => p.map((old, idx) => (idx === i ? (tapee ? 'tapee' : 'exemple') : old)))
