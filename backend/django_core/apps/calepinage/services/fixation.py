@@ -105,22 +105,45 @@ def _segments(positions, pas):
     return segments
 
 
+def _metre_du_pan(pan):
+    """``[(segment, pas)]`` des rails d'UN pan, chaque orientation métrée avec
+    SON pas : un pan qui mêle portrait et paysage (lot 69) a deux pas, et le
+    plus petit couperait le rail entre chaque module couché. Une orientation
+    sans aucun voisin (pas illisible) : le pan se métre d'un seul tenant."""
+    tous = pan.get('modules') or []
+    groupes = [tous]
+    if pan.get('orientation_modules') == 'mixed':
+        par_module = pan.get('orientations_par_module') or {}
+        par_pose = {}
+        for centre in groupes[0]:
+            par_pose.setdefault(par_module.get(centre), []).append(centre)
+        groupes = list(par_pose.values())
+    lus = [_rangees_orientees(modules, pan.get('azimut_deg'))
+           for modules in groupes]
+    if len(lus) > 1 and any(_pas_du_pan(lignes) is None for lignes in lus):
+        lus = [_rangees_orientees(tous, pan.get('azimut_deg'))]
+    return [(segment, pas) for lignes in lus
+            for pas in [_pas_du_pan(lignes)]
+            for positions in lignes for segment in _segments(positions, pas)]
+
+
 def _grandeurs_d_un_pan(pan):
     """ACAL592 — les grandeurs d'UN pan : ``(rangees, jonctions, extremites,
     longueur, sans_pas)``. ``sans_pas`` : aucun module n'a de voisin, la
     longueur n'est pas lisible."""
     lignes = _rangees_orientees(pan.get('modules') or [],
                                 pan.get('azimut_deg'))
-    pas = _pas_du_pan(lignes)
     jonctions = extremites = 0
     longueur = 0.0
-    for positions in lignes:
-        for segment in _segments(positions, pas):
-            jonctions += len(segment) - 1
-            extremites += 2
-            if pas is not None:
-                longueur += (segment[-1] - segment[0]) + pas
-    return len(lignes), jonctions, extremites, longueur, pas is None
+    sans_pas = False
+    for segment, pas in _metre_du_pan(pan):
+        jonctions += len(segment) - 1
+        extremites += 2
+        if pas is None:
+            sans_pas = True
+        else:
+            longueur += (segment[-1] - segment[0]) + pas
+    return len(lignes), jonctions, extremites, longueur, sans_pas
 
 
 def _orientations_d_un_pan(pan):
@@ -280,11 +303,9 @@ def _grandeur_pieds(roof_layout, pans, demandee=False):
         if portee is None:
             sans.append(str(pan.get('libelle') or pan.get('repere')))
             continue
-        lignes = _rangees_orientees(pan['modules'], pan.get('azimut_deg'))
-        pas = _pas_du_pan(lignes)
-        k = max(1, math.floor(portee / pas)) if pas else 1
-        total += sum(math.ceil(len(segment) / k) + 1
-                     for positions in lignes for segment in _segments(positions, pas))
+        total += sum(
+            math.ceil(len(segment) / (max(1, math.floor(portee / pas)) if pas else 1)) + 1
+            for segment, pas in _metre_du_pan(pan))
     if sans:
         # Le message nomme tous les pans sans portée (tous, si aucun n'en a).
         return None, ('Portée entre pieds non saisie sur le(s) pan(s) « ' + '», «'.join(sans)

@@ -34,6 +34,8 @@ import hashlib
 import json
 import logging
 
+from apps.ventes import organes_dc as _organes_dc
+
 logger = logging.getLogger(__name__)
 
 __all__ = ["build_electrical_design", "conception_electrique_stockee",
@@ -809,8 +811,7 @@ def construire_entree_et_source(devis, overrides=None, *,
 
     reglages = {clef: valeur for clef, valeur in (overrides or {}).items()
                 if clef in OVERRIDES_CONNUS}
-    site = _site_du_calepinage(devis) if avec_calepinage else None
-    site = site or {}
+    site = (_site_du_calepinage(devis) if avec_calepinage else None) or {}
     temperatures_site = site.get("temperatures") or {}
 
     variante = _option_choisie(devis)[1]
@@ -893,6 +894,7 @@ def construire_entree_et_source(devis, overrides=None, *,
         # LA porte unique : devis automatique ET moteur du lead passent ICI.
         # Hors de ``empreinte_entree``, qui énumère ses clés.
         chaines_inegales_sur_bloquant_seul=chaines_inegales_ouvertes(devis),
+        tensions_organes_dc=_organes_dc.tensions_du_devis(devis),
     )
 
     dc_m = saisies.get("dc_m") or site.get("dc_m") or DC_M_PAR_DEFAUT
@@ -940,6 +942,7 @@ def empreinte_entree(devis, entree, source=None):
         "longueur_chaine_forcee": entree.longueur_chaine_forcee,
         "zone_keraunique": entree.zone_keraunique,
         "inclure_prise_terre": entree.inclure_prise_terre,
+        **_organes_dc.pour_empreinte(entree),
     }
     if source is not None:
         # ACAL165 — devis LIÉ à un calepinage : la provenance entre dans

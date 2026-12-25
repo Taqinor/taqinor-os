@@ -312,6 +312,8 @@ export function useCompositionEcran(ctx) {
         // en résout la ville (lead de la société) et reprice la ligne
         // Transport dans l'étape composer. Sans lead : prix catalogue.
         if (selectedLead?.id) body.lead = selectedLead.id
+        // Le devis modifié : lié à un calepinage, le serveur chiffre son câble à la longueur tracée.
+        if (Number(editId) > 0) body.devis = Number(editId)
         // OFFGRID — champ additif optionnel (contrat backend) : absent quand
         // `horsReseau` est faux, le serveur dérive alors de
         // `lead.raccordement == 'aucun'` lui-même. Envoyé explicitement ici

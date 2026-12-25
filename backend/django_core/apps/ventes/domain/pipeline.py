@@ -903,7 +903,7 @@ def restamper_provenance(devis):
     return ecrire_etude(devis, proprietaire=PIPELINE, provenance=stamp)
 
 
-def reappliquer_lead(devis, *, user=None, company=None):
+def reappliquer_lead(devis, *, user=None, company=None, total_confirme=None, total_montre=False):
     """QJR588 (contrat QJR505) — « Reprendre les valeurs du lead ».
 
     Sous UNE transaction, sur le devis VIVANT (jamais une recomposition) :
@@ -920,14 +920,21 @@ def reappliquer_lead(devis, *, user=None, company=None):
        correction est tracée en un point (« valeurs du lead reprises »).
 
     La garde de statut est celle de l'appelant (``exiger_modifiable``) ; le
-    statut est LU, jamais écrit (règle #4). Rend ``{champs_repris,
+    statut est LU, jamais écrit (règle #4). Un devis parti chez le client et chiffré sur une longueur
+    de câble tracée lève ``DevisNonModifiable`` (``cable_dc.refus_sur_place``) ; un nouveau total où entre
+    une longueur de câble inhabituelle attend sa confirmation
+    (``cable_dc.exiger_total_confirme``). Rend ``{champs_repris,
     corrige_apres_envoi, avertissements}``.
     """
     from apps.crm.selectors import lead_du_devis, lead_values_changed_since
     from apps.ventes.domain.modifiabilite import (
-        consigner_correction_apres_envoi, debut_de_geste_devis,
+        DevisNonModifiable, consigner_correction_apres_envoi, debut_de_geste_devis,
         empreinte_visible, rebaser_echeancier_ou_409, ttc_du_devis)
+    from apps.ventes.domain.cable_dc import exiger_total_confirme, refus_sur_place
 
+    parti = refus_sur_place(devis)
+    if parti:
+        raise DevisNonModifiable(parti, statut=devis.statut, revision_possible=True)
     company = company or getattr(devis, 'company', None)
     ancienne = (getattr(devis, 'etude_params', None) or {}).get('provenance')
     champs = (lead_values_changed_since(ancienne, company=company)
@@ -959,6 +966,7 @@ def reappliquer_lead(devis, *, user=None, company=None):
                 devis, user=user, objet='lead',
                 resume='valeurs du lead reprises')
             corrige = True
+        exiger_total_confirme(devis, ttc_avant=ttc_avant, total_confirme=total_confirme, total_montre=total_montre)
     return {'champs_repris': list(champs), 'corrige_apres_envoi': corrige,
             'avertissements': avertissements}
 

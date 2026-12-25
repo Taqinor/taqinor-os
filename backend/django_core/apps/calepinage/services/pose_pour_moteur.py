@@ -223,6 +223,23 @@ def _chaines_de_la_pose(electrique):
     return len(chaines), (longueurs.pop() if len(longueurs) == 1 else None), sum(chaines.values())
 
 
+@sans_onduleur_du_devis()  # la même lecture à la génération et une fois le devis lié
+def micro_onduleurs_seuls(calepinage):
+    """Vrai quand le matériel retenu n'a que des micro-onduleurs (règle de ``chaines`` : aucun onduleur de chaîne,
+    une fiche de micro-onduleur) : sans chaîne, aucune liaison DC à chiffrer au devis. Lu sur le matériel et non
+    sur le résultat servi, qui lit lui-même l'écart du devis. Lecture pure."""
+    from .devis_retenu import lecture_de_liste
+    from .electrique import entree_stockee, resoudre_materiel
+    from .micro_onduleurs import est_micro_onduleur
+
+    entree = entree_stockee(calepinage) or {}
+    if entree.get('optimiseur_produit') in (None, ''):  # seule source d'un micro-onduleur
+        return False
+    with lecture_de_liste():
+        materiel = resoudre_materiel(calepinage.company, entree, calepinage=calepinage)
+    return not materiel.get('onduleur') and est_micro_onduleur(materiel.get('optimiseur'))
+
+
 @sans_onduleur_du_devis()  # rejeu 33 : la composition lit la pose pour DÉCIDER son onduleur
 def cablage_de_la_pose(company, calepinage_id, layout=None):
     """R47-3 / R48-1 (D-ACAL-278) — LA lecture de la pose pour qui juge un couple panneau / onduleur :
@@ -232,8 +249,10 @@ def cablage_de_la_pose(company, calepinage_id, layout=None):
     refus, reserves}`` : ``nb_chaines`` 0 = chaînes non conçues ; ``jugee`` = ces chaînes jugent le couple
     ``module`` / ``onduleur`` (faux sans verdict ou sous micro-onduleurs), ``refus`` ses phrases
     bloquantes et ``reserves`` les autres. ``layout`` : le document réellement chiffré ; s'il ne porte
-    qu'une partie des panneaux (surfaces choisies), son compte sert et les chaînes ne le jugent pas."""
+    qu'une partie des panneaux (surfaces choisies), son compte sert et les chaînes ne le jugent pas.
+    ``longueur_dc_m`` : la liaison DC retenue (``None`` : à dire), que le devis chiffre au câble solaire."""
     from .. import selectors
+    from ..selectors_devis import longueurs_de_cable_du_calepinage
     from .chaines import MOTIF_MICRO_SEUL
     from .devis_retenu import lecture_de_liste
     from .electrique import entree_stockee, resoudre_materiel
@@ -247,7 +266,10 @@ def cablage_de_la_pose(company, calepinage_id, layout=None):
     nb = mesures_du_document(pose)['modules']
     chiffres = nb if layout is None else mesures_du_document(layout)['modules']
     lecture = {'nb_panneaux': chiffres, 'nb_chaines': 0, 'longueur_chaine': None, 'raccordes': 0,
-               'module': None, 'onduleur': None, 'jugee': False, 'refus': [], 'reserves': []}
+               'module': None, 'onduleur': None, 'jugee': False, 'refus': [], 'reserves': [],
+               'longueur_dc_m': (longueurs_de_cable_du_calepinage(calepinage, layout) or {}).get('dc_m')}
+    if micro_onduleurs_seuls(calepinage):
+        del lecture['longueur_dc_m']  # aucune liaison DC : ni longueur à chiffrer, ni longueur à réclamer
     if not chiffres or chiffres != nb:
         return lecture if chiffres else None
     with lecture_de_liste():
@@ -256,6 +278,7 @@ def cablage_de_la_pose(company, calepinage_id, layout=None):
         electrique = (selectors.resultat_servi(calepinage) or {}).get('electrique') or {}
     verdicts = [v for v in electrique.get('verdicts') or () if v.get('code') in _CHAMP_DU_VERDICT_DE_CHAINE]
     nb_chaines, longueur, raccordes = _chaines_de_la_pose(electrique)
+    micro_seul = any(v.get('detail') == MOTIF_MICRO_SEUL for v in verdicts)
 
     def phrases(bloquant):
         dites = [_phrase_du_verdict(v, v.get('detail') or '') for v in verdicts
@@ -263,7 +286,7 @@ def cablage_de_la_pose(company, calepinage_id, layout=None):
         return [phrase[:1].lower() + phrase[1:] for phrase in dites]
     return dict(lecture, nb_chaines=nb_chaines, longueur_chaine=longueur, raccordes=raccordes,
                 module=produits.get('module'), onduleur=produits.get('onduleur'),
-                jugee=bool(verdicts) and not any(v.get('detail') == MOTIF_MICRO_SEUL for v in verdicts),
+                jugee=bool(verdicts) and not micro_seul,
                 refus=phrases(True), reserves=phrases(False))
 
 

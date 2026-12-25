@@ -804,19 +804,23 @@ def _emettre_pose_enregistree(calepinage, empreinte_pose):
     moteur unique : ``pose_enregistree`` part UNE fois, après validation de la
     transaction (``inchange`` ne passe jamais ici). Un calepinage sans lead
     porte ``lead_id=None``. Best-effort : un abonné en échec ne casse jamais
-    l'enregistrement."""
+    l'enregistrement. Lot 69 — ``passe_outre=True`` accompagne la pose écrite sur un
+    dossier figé par le passe-outre du directeur : sa re-simulation est un geste voulu."""
     import logging
 
     from django.db import transaction
 
+    from .verrou import passe_outre_en_cours
+
     company_id, calepinage_id = calepinage.company_id, calepinage.pk
     lead_id = calepinage.lead_id
+    geste = {'passe_outre': True} if passe_outre_en_cours(calepinage) else {}
 
     def _emettre():
         for _recepteur, erreur in pose_enregistree.send_robust(
                 sender='calepinage.Calepinage', company_id=company_id,
                 calepinage_id=calepinage_id, lead_id=lead_id,
-                empreinte_pose=empreinte_pose):
+                empreinte_pose=empreinte_pose, **geste):
             if isinstance(erreur, Exception):
                 logging.getLogger(__name__).warning(
                     'ACAL2011 : abonné de pose_enregistree en échec '

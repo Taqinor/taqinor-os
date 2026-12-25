@@ -37,6 +37,13 @@ import math
 from dataclasses import dataclass
 from typing import Optional, Tuple
 
+from core.electrique.protections import (
+    LONGUEUR_DC_SANS_PARAFOUDRE_M, SEUIL_CHAINES_PARALLELES_FUSIBLE,
+)
+from core.electrique.tensions_dc import (
+    CABLE, FUSIBLE, depasse, limite_toujours_exigee, limites_des_organes,
+    modules_max,
+)
 from core.electrique.types import (
     NATURE_FONCTIONNELLE, NATURE_MATERIELLE, STATUT_ALERTE, STATUT_BLOQUANT,
     STATUT_NON_VERIFIABLE, STATUTS_ALERTANTS, Chaine, VerdictElectrique, fr,
@@ -190,6 +197,23 @@ class FenetreChaine:
     #: calcul : elles accompagnent les verdicts que la fenêtre fait naître.
     temp_source: Optional[str] = None
     temp_mention: str = ""
+    #: Tensions assignées du matériel DC (``tensions_dc.limites_des_organes``)
+    #: et la longueur qu'elles permettent ; vide = non jugées (pompage).
+    limites_organes: tuple = ()
+    max_par_organe: Optional[int] = None
+
+    @property
+    def limite_organes_v(self):
+        """La plus basse tension assignée du matériel DC toujours posé."""
+        return limite_toujours_exigee(self.limites_organes)
+
+    @property
+    def organe_ferme_la_plage(self):
+        """Le matériel DC limite-t-il la chaîne AVANT l'onduleur ?"""
+        bornes = [b for b in (self.max_par_voc, self.max_par_mppt)
+                  if b is not None]
+        return self.max_par_organe is not None and (
+            not bornes or self.max_par_organe < min(bornes))
 
     def admet(self, longueur):
         """La longueur tient-elle dans la plage admissible ?"""
@@ -324,7 +348,7 @@ class ResultatChaines:
 
 # ----------------------------------------------------------- fenêtre de tension
 def fenetre_admissible(module, onduleur, temp_froid_c, temp_chaud_c,
-                       temp_source=None, temp_mention=""):
+                       temp_source=None, temp_mention="", limites_organes=()):
     """Plage [longueur_min, longueur_max] admissible pour le couple module/onduleur.
 
     Port À L'IDENTIQUE des quatre bornes de ``string_design`` :
@@ -338,6 +362,9 @@ def fenetre_admissible(module, onduleur, temp_froid_c, temp_chaud_c,
     températures, recopiée telle quelle sur la fenêtre puis sur chaque verdict
     qu'elle fait naître. Aucun calcul n'en dépend : elles rendent seulement
     opposable le « à −5 °C » que les phrases écrivaient déjà.
+
+    ``limites_organes`` — tensions assignées du matériel DC : elles bornent
+    aussi la longueur. Absentes, les quatre bornes ci-dessus restent seules.
 
     Quand la plage est VIDE (max < min), la fenêtre est déclarée « trop étroite »
     AVEC MOTIF : aucun couple module/onduleur ne satisfait à la fois la borne
@@ -382,7 +409,14 @@ def fenetre_admissible(module, onduleur, temp_froid_c, temp_chaud_c,
 
     longueur_min = max([1] + [b for b in (min_par_mppt, min_par_demarrage)
                               if b])
+    limite_organes = limite_toujours_exigee(limites_organes)
+    max_par_organe = (None if limite_organes is None
+                      else modules_max(limite_organes, voc_froid))
+    # Un onduleur muet laisse la plage ouverte : le matériel DC ne la ferme
+    # pas à sa place (la chaîne posée reste jugée par ``_verdicts_tension``).
     plafonds = [b for b in (max_par_voc, max_par_mppt) if b is not None]
+    if plafonds and max_par_organe is not None:
+        plafonds.append(max_par_organe)
     longueur_max = (max(1, min(plafonds)) if plafonds
                     else LONGUEUR_MAX_NON_BORNEE)
 
@@ -398,10 +432,15 @@ def fenetre_admissible(module, onduleur, temp_froid_c, temp_chaud_c,
             % (longueur_min, fr(temp_chaud_c, 0), fr_v(vmp_chaud),
                longueur_max, fr(temp_froid_c, 0), fr_v(voc_froid),
                fr_v(vmp_froid)))
+        if max_par_organe is not None and max_par_organe < min(
+                b for b in (max_par_voc, max_par_mppt) if b is not None):
+            motif += (" (c'est le matériel DC de %s qui limite la chaîne)"
+                      % fr_v(limite_organes, 0))
         # Repli « meilleur effort » : on ne garde que la sécurité MATÉRIEL
         # (le Voc à froid), ou à défaut la seule borne haute vérifiable.
-        longueur_max = max(1, max_par_voc if max_par_voc is not None
-                           else min(plafonds))
+        materiels = [b for b in (max_par_voc, max_par_organe)
+                     if b is not None]
+        longueur_max = max(1, min(materiels or plafonds))
         longueur_min = 1
 
     return FenetreChaine(
@@ -421,6 +460,8 @@ def fenetre_admissible(module, onduleur, temp_froid_c, temp_chaud_c,
         bornes_non_verifiables=tuple(non_verifiables),
         temp_source=temp_source or None,
         temp_mention=temp_mention or "",
+        limites_organes=tuple(limites_organes),
+        max_par_organe=max_par_organe,
     )
 
 
@@ -770,6 +811,14 @@ def _poser_chaines_inegales(chaines, repartitions, numero, groupe, entrees,
 
 
 # ------------------------------------------------------------------- conception
+def _parafoudre_a_prevoir(entree):
+    """Longueur DC non relevée (0) : le parafoudre reste à confirmer, il est
+    donc jugé comme s'il était posé."""
+    dc_m = float(entree.dc_m or 0.0)
+    return (bool(entree.zone_keraunique) or dc_m <= 0
+            or dc_m > LONGUEUR_DC_SANS_PARAFOUDRE_M)
+
+
 def concevoir_chaines(entree):
     """PV34 — conçoit les chaînes de TOUS les pans d'une ``EntreeElectrique``.
 
@@ -785,7 +834,9 @@ def concevoir_chaines(entree):
         # CALX214 — la provenance des températures traverse le moteur pour
         # atteindre CHAQUE verdict, pas seulement l'en-tête du résultat.
         temp_source=getattr(entree, "temp_source", None),
-        temp_mention=getattr(entree, "temp_mention", ""))
+        temp_mention=getattr(entree, "temp_mention", ""),
+        limites_organes=limites_des_organes(
+            entree, parafoudre=_parafoudre_a_prevoir(entree)))
 
     verdicts = []
     if fenetre.trop_etroite:
@@ -841,12 +892,16 @@ def concevoir_chaines(entree):
                 "longueur de chaîne imposée de %d modules refusée : hors de la "
                 "plage admissible (%s). Voc à froid unitaire %s → %s modules "
                 "maximum sous %s ; Vmp à chaud unitaire %s → %s modules minimum "
-                "pour démarrer le MPPT à %s"
+                "pour démarrer le MPPT à %s%s"
                 % (forcee, fenetre.texte, fr_v(fenetre.voc_froid_unitaire_v),
                    _borne_texte(fenetre.max_par_voc), fr_v(onduleur.v_max_abs),
                    fr_v(fenetre.vmp_chaud_unitaire_v),
                    _borne_texte(fenetre.min_par_mppt),
-                   fr_v(onduleur.mppt_v_min)),
+                   fr_v(onduleur.mppt_v_min),
+                   " ; le matériel DC de %s limite la chaîne à %d modules"
+                   % (fr_v(fenetre.limite_organes_v, 0),
+                      fenetre.max_par_organe)
+                   if fenetre.organe_ferme_la_plage else ""),
                 borne=float(fenetre.longueur_max), valeur=float(forcee),
                 source=SOURCE_SAISIE, fenetre=fenetre)
         else:
@@ -1016,6 +1071,7 @@ def _verdicts_tension(chaines, onduleur, fenetre, alertes, verdicts=None):
             valeur=float(plus_longue.voc_froid_v),
             source=SOURCE_FICHE_ONDULEUR, fenetre=fenetre,
             temperature_c=fenetre.temp_froid_c)
+    _verdict_organes_dc(chaines, fenetre, locaux)
     if onduleur.mppt_v_max > 0 and plus_longue.vmp_froid_v > onduleur.mppt_v_max:
         _verdict(
             locaux, "CH_VMP_FROID_AU_DESSUS_MPPT", NATURE_FONCTIONNELLE,
@@ -1050,6 +1106,45 @@ def _verdicts_tension(chaines, onduleur, fenetre, alertes, verdicts=None):
             source=SOURCE_FICHE_ONDULEUR, fenetre=fenetre,
             temperature_c=fenetre.temp_chaud_c)
     return _deverser(locaux, alertes, verdicts)
+
+
+def _verdict_organes_dc(chaines, fenetre, locaux):
+    """BLOQUANT quand aucun matériel DC disponible ne tient le Voc à froid
+    d'une chaîne : la phrase nomme les chaînes, l'organe et la longueur."""
+    limites = getattr(fenetre, "limites_organes", None) or ()
+    paralleles = {}
+    for chaine in chaines:
+        paralleles[chaine.mppt] = paralleles.get(chaine.mppt, 0) + 1
+    if max(paralleles.values()) < SEUIL_CHAINES_PARALLELES_FUSIBLE:
+        limites = tuple(couple for couple in limites
+                        if couple[0] != FUSIBLE)
+    haute = max(chaines, key=lambda c: c.voc_froid_v)
+    insuffisants = [(organe, tension) for organe, tension in limites
+                    if depasse(haute.voc_froid_v, tension)]
+    if not insuffisants:
+        return
+    limite = min(tension for _organe, tension in insuffisants)
+    hors = [c for c in chaines if depasse(c.voc_froid_v, limite)]
+    maximum = min(modules_max(limite, c.voc_froid_v / max(1, c.nb_modules))
+                  or 0 for c in hors)
+    organes = [organe for organe, _tension in insuffisants if organe != CABLE]
+    remede = "réduisez à %d panneaux par chaîne" % maximum
+    if organes and len(organes) == len(insuffisants):
+        remede += (" ou ajoutez au catalogue, pour une tension d'au moins %s V "
+                   "DC : %s" % (fr(math.ceil(haute.voc_froid_v), 0),
+                                ", ".join(organes)))
+    _verdict(
+        locaux, "CH_VOC_FROID_AU_DESSUS_ORGANES_DC", NATURE_MATERIELLE,
+        STATUT_BLOQUANT,
+        "%s %s : %s à %s °C, au-dessus des %s V DC du matériel disponible "
+        "(%s) — %s"
+        % ("chaîne" if len(hors) == 1 else "chaînes",
+           ", ".join(c.repere for c in hors), fr_v(haute.voc_froid_v),
+           fr(fenetre.temp_froid_c, 0), "%d" % round(limite),
+           ", ".join(organe for organe, _tension in insuffisants), remede),
+        borne=float(limite), valeur=float(haute.voc_froid_v),
+        source=SOURCE_FICHES, fenetre=fenetre,
+        temperature_c=fenetre.temp_froid_c)
 
 
 def _deverser(locaux, alertes, verdicts):
