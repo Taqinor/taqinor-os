@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useLocation } from 'react-router-dom'
 import { titleFor } from './routes.meta'
+import { getCurrentTenantTheme } from '../../design/tenantTheme'
 import { useT } from '../../i18n'
 
 /* VX197 — navigation SPA accessible (WCAG 2.4.1 « Bypass Blocks » / 2.4.3
@@ -70,6 +71,7 @@ export default function RouteFocus() {
     // L'annonce part toujours, même quand le focus n'est pas déplacé.
     if (announceRef.current) {
       announceRef.current.textContent = titleFor(location.pathname, tRef.current)
+        || getCurrentTenantTheme().nomAffichage
     }
   }, [location.pathname])
 

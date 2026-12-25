@@ -20,7 +20,8 @@ from core.dates import aujourd_hui_local
 
 # Noms ré-exportés volontairement (façade) : pas la surface complète du module.
 __all__ = [
-    'DECLENCHEUR_PEREMPTION_JOURS', '_absorber_arrondi', 'acompte_paye_pour_devis', 'acomptes_payes_par_devis',
+    'DECLENCHEUR_PEREMPTION_JOURS', '_absorber_arrondi', 'acompte_paye_pour_devis',
+    'acomptes_des_ventes', 'acomptes_payes_par_devis',
     'analyse_facturation', 'annotations_engagement_proposition', 'ca_devis_factures_par_clients',
     'calepinage_du_devis', 'carnet_commande_par_mois', 'classer_produit_nom',
     'comparaison_calepinage_devis', 'compatibilite_du_materiel', 'compatibilites_du_produit', 'comportement_paiement',
@@ -42,6 +43,7 @@ __all__ = [
     'resume_portail_client', 'schema_unifilaire_svg', 'logo_entete_html', 'logos_societe_html',
     'signature_velocity_by_month_and_mode',
     'signed_clients_cross_sell_segments', 'totaux_multi_proprietes', 'tranche_facturee', 'tranches_facturees',
+    'echeances_a_venir',
     'tva_buckets', 'verdict_batterie_onduleur', 'verdict_panneau_onduleur',
     'conception_courante', 'historique_conception', 'manques_du_moteur', 'ecart_devis', 'champs_entrees',
 ]
@@ -1763,7 +1765,7 @@ from .selectors_facturation import (  # noqa: E402 — ré-export (SPL143) (D-EN
     etat_recouvrement_client,
     analyse_facturation,
     devis_a_facturer,
-    tranche_facturee, tranches_facturees,
+    tranche_facturee, tranches_facturees, echeances_a_venir,
     jours_impaye_facture,
     carnet_commande_par_mois,
     factures_via_bon_commande,
@@ -1838,6 +1840,7 @@ from .selectors_sorties_vente import sorties_de_la_vente  # noqa: E402,F401 — 
 # Exception C20 : FACADE backend/django_core/apps/ventes/selectors.py car :
 # frontière M3, lecture cross-app par `selectors`.
 from .vente_facturation import (  # noqa: E402 — ré-export (VNT23) (D-ENF22)
+    acomptes_des_ventes,
     etat_vente,
     etat_vente_map,
 )

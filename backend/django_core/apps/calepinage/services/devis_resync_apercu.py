@@ -75,14 +75,21 @@ def apercu_resynchronisation(calepinage, *, user=None, devis_id=None, surfaces_c
     """
     from .devis import (
         _apercu_de_ventes, _avant_resynchro, _designations_de, _devis_a_resynchroniser, _refus_de_resynchro,
-        annonce_de_version, cree_une_version,
+        _relier_en_memoire, _version_suivante, annonce_de_version, cree_une_version,
     )
 
     variante, layout = _avant_resynchro(calepinage, devis_id)
     devis, layout = _devis_a_resynchroniser(calepinage, variante, layout, surfaces_chiffrees)
     # Revue du 26/11 — l'aperçu montre ce que la resynchro CONFIRMÉE écrirait (``apercu_confirme``).
-    reponse, refus = _apercu_de_ventes(devis, layout, user,
-                                       _designations_de(variante or calepinage, apercu_confirme=True))
+    # Un devis ENVOYÉ : jouée sur la version suivante que la confirmation créera (créée puis défaite ici), jamais
+    # sur le devis envoyé, qui ne suit ni la longueur de liaison ni la règle des paires d'un brouillon.
+    versionne = cree_une_version(calepinage, variante, devis)
+    try:
+        reponse, refus = _apercu_de_ventes(
+            devis, layout, user, _designations_de(variante or calepinage, apercu_confirme=True),
+            version_suivante=(lambda: _version_suivante(calepinage, variante, devis, user)) if versionne else None)
+    finally:
+        _relier_en_memoire(calepinage, variante, devis)  # la version suivante est défaite : le lien lu aussi
     if refus is not None:
         raise _refus_de_resynchro(calepinage, devis, refus) from refus
     # Lot 69 (D-ACAL-73) — un devis ENVOYÉ n'est plus corrigé sur place : la clé « corrigé après envoi »
@@ -91,7 +98,7 @@ def apercu_resynchronisation(calepinage, *, user=None, devis_id=None, surfaces_c
     reponse = {cle: valeur for cle, valeur in reponse.items() if cle != 'corrige_apres_envoi'}
     reponse['version_creee'] = (
         annonce_de_version(devis, (getattr(devis, 'version', None) or 1) + 1, lit_les_devis, 'la mise à jour')
-        if not reponse.get('inchange') and cree_une_version(calepinage, variante, devis) else None)
+        if not reponse.get('inchange') and versionne else None)
     # Lot 69 (version2-fin) — l'identifiant du devis lu : après une confirmation restée sans réponse,
     # l'écran relit l'aperçu et, si la version suivante existe, ouvre CE devis (référence + lien).
     reponse['devis_id'] = devis.pk

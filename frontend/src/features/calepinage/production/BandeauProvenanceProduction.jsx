@@ -12,6 +12,7 @@ import {
   abonnerPeremptionDatee, devisRecuServi, estIncomplet, ligneDuRegistre, nomDeComposante, nomDuReglage, periodeMeteo, peremptionDateeMontee,
   phraseSimulationARefaire, simulationARefaire, valeurDuReglage,
 } from './BandeauProvenanceProduction.helpers'
+import { plansDesPans, productionHorsPose } from '../productionDeLaPose' // P08-1
 import { libelleSource } from './DiagrammePertes.helpers'
 import { MOTIF_PRODUCTION_NULLE, productionNulleAvecPanneaux } from './chiffresServis'
 import Pourquoi from '../commun/Pourquoi'
@@ -150,7 +151,7 @@ export default function BandeauProvenanceProduction({ calepinageId, chiffrage = 
           disait « Conception du lead … » avant de changer de phrase. Rien de chiffré avant la lecture (échec : l'ancienne ligne). */}
       {!(enLecture && !data) && !annonceDansEtape && (
         <DevisAnnonce chiffrage={chiffrage} p50={aSimulation && !sansProduction ? p50 : null} borneHaute={borneHaute} devisLie={devisLie}
-          kwcPose={data?.pose?.kwc} conception={variante ? null : data?.conception}
+          kwcPose={data?.pose?.kwc} plans={plansDesPans(data?.pose?.pans)} conception={variante ? null : data?.conception}
           devisRecu={variante ? null : devisRecuServi(data)}
           motifEcart={variante || data?.ecart_devis != null ? '' : data?.ecart_devis_motif}
           nomDevisLie={data?.devis_lie_reference || data?.conception?.devis_lie?.reference || ''} />
@@ -220,6 +221,7 @@ export function AnnonceDuDevis({ calepinageId, data, contexte }) {
   const variante = Boolean(contexte?.variante)
   return (
     <DevisAnnonce chiffrage={contexte?.chiffrage} p50={aSimulation ? p50 : null} classe="block cal-res-sourdine"
+      plans={plansDesPans(data?.pose?.pans)} dejaDit={typeof data?.conception?.production_annuelle_kwh === 'number'}
       borneHaute={aSimulation ? mentionBorneHaute(total) : null}
       devisLie={Boolean(contexte?.calepinage?.devis_lie || contexte?.calepinage?.devis || contexte?.variante?.devis)}
       kwcPose={data?.pose?.kwc} conception={variante ? null : data?.conception}
@@ -227,7 +229,7 @@ export function AnnonceDuDevis({ calepinageId, data, contexte }) {
   )
 }
 
-function DevisAnnonce({ chiffrage, p50, borneHaute = null, devisLie = false, kwcPose = null, conception = null, motifEcart = '', nomDevisLie = '', devisRecu = null, classe = 'block' }) {
+function DevisAnnonce({ chiffrage, p50, plans = [], dejaDit = false, borneHaute = null, devisLie = false, kwcPose = null, conception = null, motifEcart = '', nomDevisLie = '', devisRecu = null, classe = 'block' }) {
   const prod = chiffrage?.production_annuelle_kwh
   if (!prod) return null
   if (prod.etat === 'non_servi' || prod.etat === 'indisponible') {
@@ -235,6 +237,17 @@ function DevisAnnonce({ chiffrage, p50, borneHaute = null, devisLie = false, kwc
     return <span className={classe} data-testid="acal995-devis-annonce">{`Le devis n’est pas encore chiffré : ${motif || 'motif non publié'}`}</span>
   }
   if (prod.etat !== 'servi' || !ORIGINE_ANNONCE[prod.source] || !prod.valeur) return null
+  // P08-1 — la conception n'est pas calculée pour la pose : ni son kWh ni un écart. La phrase, une fois (`dejaDit` : la carte
+  // de l'étape la porte) ; simulée, la simulation est le chiffre et la ligne se tait. Le motif servi du devis reste.
+  const horsPose = productionHorsPose({ chiffrage, plans })
+  if (horsPose) {
+    return (
+      <>
+        {typeof p50 !== 'number' && !dejaDit && <span className={classe} data-testid="acal995-devis-annonce">{horsPose.phrase}</span>}
+        {motifEcart && <span className={classe} data-testid="acal995-ecart-motif">{nomDevisLie ? `Le devis lié ${nomDevisLie} : ${motifEcart}` : `Devis lié : ${motifEcart}`}</span>}
+      </>
+    )
+  }
   // ACAL1274 — pose réelle : la ligne ne se tait que si le devis imprime la simulation à l'affichage près.
   if (prod.source === 'calepinage_enregistre' && (typeof p50 !== 'number' || Math.round(p50) === Math.round(prod.valeur))) return null
   // T4-X9-004 — le bloc `chiffrage` est TOUJOURS celui de la conception du lead (`chiffrer_conception`, devis lié ou non) :

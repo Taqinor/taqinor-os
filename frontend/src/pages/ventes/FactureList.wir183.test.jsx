@@ -83,6 +83,7 @@ vi.mock('../../api/uxviewsApi', async () =>
 
 import FactureList from './FactureList'
 import { renderFactureList } from './factureList.testHelpers.jsx'
+import { exempleContrat } from '../../test/fixtures/contractSamples'
 import { toast } from '../../ui/Toaster'
 
 const renderList = (opts) => renderFactureList(FactureList, opts)
@@ -307,8 +308,8 @@ describe('AERR161 — tuiles d’argent relues après note de débit / échéanc
   it('AERR161 — note de débit créée : tuiles relues', async () => {
     // Mutant : remettre `dispatch(fetchFactures())` ⇒ `getFacturesKpis` non rappelé.
     api.getFacturesKpis
-      .mockResolvedValueOnce({ data: { total_du: '12000' } })
-      .mockResolvedValueOnce({ data: { total_du: '12200' } })
+      .mockResolvedValueOnce({ data: { ...exempleContrat('ventes', 'factures_kpis', 'exemple_vide'), total_du: '12000' } })
+      .mockResolvedValueOnce({ data: { ...exempleContrat('ventes', 'factures_kpis', 'exemple_vide'), total_du: '12200' } })
     await monterAvecKpis()
     await waitFor(() => expect(tuileDu()).toHaveTextContent(/12\s?000/))
     await creerNote(userEvent.setup())
@@ -318,7 +319,7 @@ describe('AERR161 — tuiles d’argent relues après note de débit / échéanc
 
   it('AERR161 — relecture des tuiles rejetée : Indicateurs pas à jour', async () => {
     api.getFacturesKpis
-      .mockResolvedValueOnce({ data: { total_du: '12000' } })
+      .mockResolvedValueOnce({ data: { ...exempleContrat('ventes', 'factures_kpis', 'exemple_vide'), total_du: '12000' } })
       .mockRejectedValueOnce(new Error('réseau'))
     await monterAvecKpis()
     await waitFor(() => expect(tuileDu()).toHaveTextContent(/12\s?000/))
@@ -329,8 +330,8 @@ describe('AERR161 — tuiles d’argent relues après note de débit / échéanc
 
   it('AERR161 — échéance changée : tuiles relues', async () => {
     api.getFacturesKpis
-      .mockResolvedValueOnce({ data: { total_du: '12000' } })
-      .mockResolvedValueOnce({ data: { total_du: '12000' } })
+      .mockResolvedValueOnce({ data: { ...exempleContrat('ventes', 'factures_kpis', 'exemple_vide'), total_du: '12000' } })
+      .mockResolvedValueOnce({ data: { ...exempleContrat('ventes', 'factures_kpis', 'exemple_vide'), total_du: '12000' } })
     await monterAvecKpis()
     const user = userEvent.setup()
     await waitFor(() => expect(api.getFacturesKpis).toHaveBeenCalledTimes(1))
@@ -382,8 +383,8 @@ describe('WIR183 — ZFAC6 : encaissement groupé', () => {
   it('après l’encaissement groupé, la tuile Encaissé ce mois relit le serveur', async () => {
     // AERR3 (C-AERR-003) — mutant : retirer fetchFacturesKpis() du point de relecture ⇒ échec.
     api.getFacturesKpis
-      .mockResolvedValueOnce({ data: { encaisse_mois: '0' } })
-      .mockResolvedValueOnce({ data: { encaisse_mois: '12000' } })
+      .mockResolvedValueOnce({ data: { ...exempleContrat('ventes', 'factures_kpis', 'exemple_vide'), encaisse_mois: '0' } })
+      .mockResolvedValueOnce({ data: { ...exempleContrat('ventes', 'factures_kpis', 'exemple_vide'), encaisse_mois: '12000' } })
     await monterAvecKpis()
     const tuile = () => screen.getByText('Encaissé ce mois').parentElement.parentElement
     await waitFor(() => expect(api.getFacturesKpis).toHaveBeenCalledTimes(1))
@@ -403,8 +404,8 @@ describe('WIR183 — ZFAC6 : encaissement groupé', () => {
     const brouillon = { ...emise, id: 7, reference: 'BROUILLON-7', statut: 'brouillon', total_ttc: 21960, montant_du: 21960 }
     api.emettreFacture.mockResolvedValueOnce({ data: { ...brouillon, reference: 'FAC-7', statut: 'emise' } })
     api.getFacturesKpis
-      .mockResolvedValueOnce({ data: { total_du: '0' } })
-      .mockResolvedValueOnce({ data: { total_du: '21960' } })
+      .mockResolvedValueOnce({ data: { ...exempleContrat('ventes', 'factures_kpis', 'exemple_vide'), total_du: '0' } })
+      .mockResolvedValueOnce({ data: { ...exempleContrat('ventes', 'factures_kpis', 'exemple_vide'), total_du: '21960' } })
     await monterAvecKpis([brouillon])
     const tuile = () => screen.getByText('Total dû').parentElement.parentElement
     await waitFor(() => expect(api.getFacturesKpis).toHaveBeenCalledTimes(1))

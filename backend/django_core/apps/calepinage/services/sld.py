@@ -820,7 +820,7 @@ MOTIF_COTE_RESEAU_A_CALCULER = (
 
 
 def _document_electrique(calepinage, conception, materiel, donnees, document,
-                         resultat, gabarit, edition, norme):
+                         resultat, gabarit, edition):
     """SCHEL-B2 — le document « schéma électrique » de CE calepinage (contrat
     ``ventes/contract_samples/schema_electrique.json``), composé par le noyau."""
     from core.electrique.schema_electrique import (
@@ -830,12 +830,11 @@ def _document_electrique(calepinage, conception, materiel, donnees, document,
 
     from .batterie_du_dossier import batterie_du_dossier
     from .chaines import evaluer_onduleurs
-    from .troncons import troncons_de_la_conception
 
     batterie, option = batterie_du_dossier(calepinage, donnees, materiel)
     hors_reseau = bool(((donnees or {}).get('hors_reseau') or {}).get('actif'))
     evaluation = evaluer_onduleurs(conception)
-    troncons = troncons_de_la_conception(conception, document, norme).get('troncons') or ()
+    # N3 — aucun `troncons` passé : le dessin lit les câbles du résultat, ceux de la nomenclature.
     return document_schema_electrique(
         conception.entree, resultat,
         chaines=_chaines_de_l_affectation(conception, donnees),
@@ -847,7 +846,7 @@ def _document_electrique(calepinage, conception, materiel, donnees, document,
                      {'motif': MOTIF_COTE_RESEAU_A_CALCULER}),
         unites_batterie=(batterie or {}).get('unites'),
         nombre_onduleurs=getattr(evaluation, 'nombre', None),
-        libelles=edition.get('libelles'), troncons=troncons,
+        libelles=edition.get('libelles'),
         batterie=batterie or False)
 
 
@@ -1047,7 +1046,7 @@ def document_electrique_du_calepinage(calepinage, *, lecture=None):
         noyau=noyau_des_longueurs_servies(calepinage, lecture, norme))
     return _document_electrique_tolerant(
         calepinage, conception, materiel, donnees, document, resultat, gabarit,
-        edition_sld(calepinage), norme)
+        edition_sld(calepinage))
 
 
 def schema_du_calepinage(calepinage):
@@ -1117,5 +1116,5 @@ def schema_du_calepinage(calepinage):
     reponse['edition'] = _edition_publiee(edition, dessin)
     reponse['schema_electrique'] = _document_electrique_tolerant(
         calepinage, conception, materiel, donnees, document, resultat, gabarit,
-        edition, norme)
+        edition)
     return reponse

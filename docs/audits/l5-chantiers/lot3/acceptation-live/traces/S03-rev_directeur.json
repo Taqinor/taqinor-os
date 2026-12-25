@@ -1,0 +1,86 @@
+{
+ "profil": "rev_directeur",
+ "parcours": "S03-rev_directeur",
+ "debut": "2026-12-25T02:00:31.365Z",
+ "connexion_ms": 2829,
+ "gestes": [
+  {
+   "nom": "fiche JSON 69",
+   "vu": {
+    "s": 200,
+    "cles": [
+     "etape_rang=3",
+     "etape_total=7",
+     "etape=null"
+    ],
+    "prix_achat": false
+   },
+   "ms": 2161,
+   "url": "/apps",
+   "texte": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | DI",
+   "dh": [],
+   "reponses_api_lues": 6,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "fiche JSON 71",
+   "vu": {
+    "s": 200,
+    "cles": [
+     "etape_rang=3",
+     "etape_total=7",
+     "etape=null"
+    ],
+    "prix_achat": false
+   },
+   "ms": 1337,
+   "url": "/apps",
+   "texte": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | DI",
+   "dh": [],
+   "reponses_api_lues": 0,
+   "http": [],
+   "console": []
+  },
+  {
+   "nom": "fil 69",
+   "vu": {
+    "fil": "riel complet | K | Installé | 2 | 90 000 DH à encaisser | Omar Chraibi | Rabat | Résidentiel · 8,1 kWc | CHT-202612-0008 | à surveiller : | Réception à faire, posé il y a 8 jours | à surveiller : | 2 réserves ouvertes | Matériel posé | Y | Coopérative Agdal | Meknès | Agricole (pompage) · 8 kWc | CHT-202612-0007 | tout va bien : | Mise en service aujourd'hui | Matériel posé | Y | Réceptionné | 2 | 154 000 DH à encaisser | École Al Manar | Kénitra · 23 kWc | Industriel / Commercial | CHT-202612-0010 | à surveiller : | Livraison du matériel à encaisser | à surveiller : | 1 réserve ouverte | Matériel posé | Villa Tazi | Rabat | Résidentiel · 6 kWc | CHT-202612-0009 | à surveiller : | Solde à en",
+    "journal": {
+     "s": 200,
+     "n": 10,
+     "soldes": 6
+    }
+   },
+   "ms": 8862,
+   "url": "/chantiers?id=69",
+   "texte": "Chantiers | Vendredi 25 décembre | Ctrl K | Tout est à jour · 10:30 | Aujourd'hui | Chantiers | Plan",
+   "dh": [
+    "320 DH",
+    "500 DH",
+    "600 DH",
+    "000 DH",
+    "000 DH",
+    "000 DH",
+    " 18 600 DH",
+    "600 DH",
+    "000 DH",
+    "600 DH",
+    "400 DH",
+    "540 DH"
+   ],
+   "capture": "S03-rev_directeur-03-fil-69.png",
+   "reponses_api_lues": 24,
+   "http": [],
+   "console": []
+  }
+ ],
+ "argentServi": [
+  "prix_achat @ /stock/produits/",
+  "marge @ /stock/produits/",
+  "total_ttc @ /installations/chantiers/synthese/",
+  "montant @ /installations/chantiers/synthese/",
+  "montant @ /installations/chantiers/69/argent/"
+ ],
+ "fin": "2026-12-25T02:00:43.844Z"
+}

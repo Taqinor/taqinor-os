@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, render, screen, cleanup, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ColonneDocuments from '../documents/ColonneDocuments'
+import EtatEcranAtelier from './EtatEcranAtelier'
 import { MemoryRouter, Route, Routes, useLocation, useSearchParams } from 'react-router-dom'
 
 /* ============================================================================
@@ -188,25 +189,40 @@ describe('ACAL437 — le repli du rail est un squelette, pas une roue seule', ()
   })
 })
 
-/* ACAL437 — jsdom ne mesure rien : la règle testée est « le panneau déclare la hauteur de SON contenu, la même sous le
-   squelette et une fois chargé ». Hauteurs relevées à l'écran : Production 1 103 à 2 520 px, Pertes 2 671, Schéma 1 391,
-   Dossiers 144 (moins que le squelette de 192). */
-describe('ACAL437 — le panneau réserve la hauteur du contenu attendu', () => {
+/* ACAL437 — jsdom ne mesure rien : la règle testée est « la hauteur du contenu attendu est réservée PENDANT le chargement, et
+   seulement là ». Production et Pertes réservent `HAUTEUR_RESERVEE`, la hauteur que leur carte chargée garde (registre
+   `onglets.js`, seule source) : plus jamais 2 600 px qui se referment. Relevés à l'écran : Schéma 1 391 px, Dossiers 144. */
+describe('ACAL437 — la hauteur du contenu attendu, pendant le chargement seulement', () => {
+  const reservees = (panneau) => [panneau, ...panneau.querySelectorAll('*')].map((n) => n.style.minHeight).filter(Boolean)
+
   it.each([
-    ['production', '1100px'], ['pertes', '2600px'], ['schema', '1390px'], ['dossiers', '192px'],
-  ])('onglet %s : %s sous le squelette comme après', async (cle, hauteur) => {
+    ['production', HAUTEUR_RESERVEE], ['pertes', HAUTEUR_RESERVEE], ['schema', '1390px'], ['dossiers', '192px'],
+  ])('onglet %s : %s sous les deux squelettes, rien sous le contenu ni sous l’erreur', async (cle, hauteur) => {
     const entree = ongletParCle(cle)
     const original = entree.composant
     let arrivee
     entree.composant = lazy(() => new Promise((ok) => { arrivee = ok }))
+    const Contenu = () => {
+      const [lu, setLu] = useState(false)
+      return (
+        <>
+          <button type="button" onClick={() => setLu(true)}>fin de lecture</button>
+          <EtatEcranAtelier id={ID} loading={!lu} error="Indisponible." testIdErreur="acal437-erreur" />
+        </>
+      )
+    }
     try {
       rendreRail(`?mode=expert&onglet=${cle}`)
       const panneau = await screen.findByTestId('cal-onglet-panneau')
       within(panneau).getByRole('status', { name: 'Chargement…' })
-      expect(panneau.style.minHeight).toBe(hauteur)
-      arrivee({ default: () => <p data-testid="acal437-contenu">Contenu réel</p> })
-      await within(panneau).findByTestId('acal437-contenu')
-      expect(screen.getByTestId('cal-onglet-panneau').style.minHeight).toBe(hauteur)
+      expect(reservees(panneau)).toEqual([hauteur])
+      arrivee({ default: Contenu })
+      // Le panneau est monté, sa propre lecture court encore.
+      const fin = await within(panneau).findByRole('button', { name: 'fin de lecture' })
+      expect(reservees(panneau)).toEqual([hauteur])
+      fireEvent.click(fin)
+      within(panneau).getByTestId('acal437-erreur')
+      expect(reservees(panneau)).toEqual([])
     } finally {
       entree.composant = original
     }
@@ -1206,6 +1222,24 @@ describe('ACAL1714 — ouvrir un onglet en Expert défile jusqu’à son panneau
     expect(amenes.find((a) => a.el === screen.getByTestId('cal-onglet-panneau')).options).toMatchObject({ block: 'start' })
   })
 
+  // `scrollIntoView` fait défiler TOUS les conteneurs qui défilent, `overflow: hidden` compris : en Expert la coque
+  // glissait et sa barre du haut sortait de l'écran. jsdom ne défile pas : la VRAIE feuille 50 doit l'interdire (`clip`).
+  it('la coque n’est pas un conteneur qui défile : amener un panneau ne peut pas déplacer sa barre du haut', async () => {
+    const feuille = document.createElement('style')
+    const { readFile } = await import('node:fs/promises')
+    feuille.textContent = await readFile(`${globalThis.process.cwd()}/src/styles/calepinage/50-coque-atelier.css`, 'utf8')
+    const coque = document.createElement('div')
+    coque.className = 'rp9-host cal-coque'
+    document.head.appendChild(feuille)
+    document.body.appendChild(coque)
+    try {
+      expect(getComputedStyle(coque).overflow).toBe('clip')
+    } finally {
+      feuille.remove()
+      coque.remove()
+    }
+  })
+
   it('arrivée par `?onglet=` (navigation après « Créer les variantes ») : le panneau est amené dans la vue', async () => {
     rendreRail('?onglet=variantes&mode=expert')
     const panneau = await panneauOuvert()
@@ -1743,5 +1777,29 @@ describe('ColonneDocuments — péremption de la simulation (ACAL2155)', () => {
     render(<MemoryRouter><ColonneDocuments calepinageId={7} cartes={[carte]} enCoursDe={() => false} erreursDe={() => null} onTelecharger={() => {}} onApercu={() => {}} /></MemoryRouter>)
     expect(screen.getByTestId('cal-docs-pastille-note_calcul')).toHaveTextContent('Sans objet pour un pompage')
     expect(screen.queryByTestId('cal-docs-regler-chaines')).toBeNull()
+  })
+})
+
+/* ACAL437 (D-ACAL-197) — Production et Pertes : le panneau du rail ne dépasse jamais la hauteur réservée ; le contenu plus
+   haut défile DEDANS. Chargement et contenu chargé occupent donc la même boîte : la page ne saute pas (relevé : 720 → 2 671 px). */
+describe('ACAL437 — un contenu plus haut que la réserve défile dans le rail', () => {
+  it.each([
+    ['production', HAUTEUR_RESERVEE, 'auto'], ['pertes', HAUTEUR_RESERVEE, 'auto'],
+    ['pente', '', ''], ['schema', '', ''], ['dossiers', '', ''],
+  ])('onglet %s : plafond « %s » pendant le chargement comme une fois chargé', async (cle, plafond, defile) => {
+    const entree = ongletParCle(cle)
+    const original = entree.composant
+    let arrivee
+    entree.composant = lazy(() => new Promise((ok) => { arrivee = ok }))
+    try {
+      rendreRail(`?mode=expert&onglet=${cle}`)
+      const panneau = await screen.findByTestId('cal-onglet-panneau')
+      expect([panneau.style.maxHeight, panneau.style.overflowY]).toEqual([plafond, defile])
+      arrivee({ default: () => <p data-testid="acal437-haut" style={{ height: '2671px' }}>Contenu haut</p> })
+      await within(panneau).findByTestId('acal437-haut')
+      expect([panneau.style.maxHeight, panneau.style.overflowY]).toEqual([plafond, defile])
+    } finally {
+      entree.composant = original
+    }
   })
 })

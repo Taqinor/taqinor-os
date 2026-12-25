@@ -93,6 +93,10 @@ from .models_indispo import (
 from .models_astreinte import (
     Astreinte,
 )
+from .models_suivi_client import (
+    PhotoClient,
+    ReponseDatePose,
+)
 # DC34 — l'ancien référentiel parallèle (installations.SousTraitant, FG304) et
 # l'AP dédiée (installations.FactureSousTraitant/PaiementSousTraitant, FG306) sont
 # supprimés : un sous-traitant est un stock.Fournisseur(type='service') et son AP
@@ -279,6 +283,8 @@ __all__ = [
     'BudgetEngagement',
     'IndisponibiliteRessource',
     'Astreinte',
+    'PhotoClient',
+    'ReponseDatePose',
     'OrdreSousTraitance',
     'AttestationSousTraitant',
     'EvaluationSousTraitant',

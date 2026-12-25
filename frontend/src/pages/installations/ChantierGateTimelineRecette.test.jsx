@@ -93,10 +93,30 @@ describe('ChantierGateTimeline — WIR202 fiche de recette IEC 62446-1', () => {
     expect(api.ouvrirRecette).not.toHaveBeenCalled()
     expect(screen.getByText('Fiche de recette (IEC 62446-1)')).toBeInTheDocument()
     // Les 4 sections du sérialiseur sont là.
-    expect(screen.getByText('Documentation (§4)')).toBeInTheDocument()
-    expect(screen.getByText('Inspection visuelle (§5)')).toBeInTheDocument()
-    expect(screen.getByText('Essais électriques (§6)')).toBeInTheDocument()
-    expect(screen.getByText('Performance et sécurité (§7)')).toBeInTheDocument()
+    expect(screen.getByText('Documents')).toBeInTheDocument()
+    expect(screen.getByText('Inspection visuelle')).toBeInTheDocument()
+    expect(screen.getByText('Essais électriques')).toBeInTheDocument()
+    expect(screen.getByText('Performance et sécurité')).toBeInTheDocument()
+  })
+
+  // G2 — sans fiche, `recette/` sert `{record: null}` sans réserves : elles sont relues sur le chantier.
+  it('sans fiche enregistrée : les réserves ouvertes du chantier sont lues, jamais « Aucune réserve. »', async () => {
+    const [reserve] = exempleContrat('installations', 'recette_ci').reserves
+    api.getReservesChantier.mockResolvedValue({ data: [
+      { ...reserve, id: 1, description: 'Câble à fixer', statut: 'ouverte', retrait: null },
+      { ...reserve, id: 2, description: 'Étiquette manquante', statut: 'ouverte', retrait: null },
+    ] })
+    const dialog = await ouvrirFormulaire(userEvent.setup())
+    expect(await within(dialog).findByText('Câble à fixer')).toBeInTheDocument()
+    expect(within(dialog).getByText('Étiquette manquante')).toBeInTheDocument()
+    expect(within(dialog).queryByText('Aucune réserve.')).toBeNull()
+  })
+
+  it('réserves illisibles : l’écran le dit, sans affirmer qu’il n’y en a aucune', async () => {
+    api.getReservesChantier.mockRejectedValue(new Error('réseau'))
+    const dialog = await ouvrirFormulaire(userEvent.setup())
+    expect(await within(dialog).findByText(/Réserves illisibles/)).toBeInTheDocument()
+    expect(within(dialog).queryByText('Aucune réserve.')).toBeNull()
   })
 
   it('tous les champs numériques acceptent une valeur tapée (step="any", jamais de snap)', async () => {
@@ -113,7 +133,7 @@ describe('ChantierGateTimeline — WIR202 fiche de recette IEC 62446-1', () => {
     const user = userEvent.setup()
     await ouvrirFormulaire(user)
 
-    await user.selectOptions(screen.getByLabelText('Dossier as-built présent'), 'true')
+    await user.selectOptions(screen.getByLabelText('Dossier de l’installation réalisée présent'), 'true')
     await user.selectOptions(screen.getByLabelText('Structure'), 'true')
     await user.selectOptions(screen.getByLabelText('Continuité de terre'), 'true')
     const isolement = screen.getByLabelText('Résistance d’isolement (MΩ)')
@@ -154,11 +174,11 @@ describe('ChantierGateTimeline — WIR202 fiche de recette IEC 62446-1', () => {
     await user.click(screen.getByRole('button', { name: /Enregistrer la fiche/ }))
     await waitFor(() => expect(api.updateRecette).toHaveBeenCalled())
 
-    await user.type(await screen.findByLabelText('String'), 'S1')
+    await user.type(await screen.findByLabelText('Chaîne'), 'S1')
     await user.type(screen.getByLabelText('Voc mesuré (V)'), '412.5')
     await user.type(screen.getByLabelText('Isc mesuré (A)'), '9.8')
     await user.type(screen.getByLabelText('Pmax mesuré (W)'), '3400')
-    await user.click(screen.getByRole('button', { name: /Ajouter le relevé I-V/ }))
+    await user.click(screen.getByRole('button', { name: 'Ajouter le relevé' }))
 
     await waitFor(() => expect(api.ajouterReleveIv).toHaveBeenCalledWith(9, {
       string_label: 'S1',
@@ -264,6 +284,23 @@ describe('ChantierGateTimeline — CIQ636 recette C&I', () => {
     expect(within(dialog).queryByLabelText('Résultat')).toBeNull()
     expect(within(dialog).getByTestId('recette-resultat')).toHaveTextContent(
       'Conforme avec réserves')
+  })
+
+  it('ACHT1528 · réserve retirée : lisible « Retirée » sans geste, et « conforme avec réserves » reste refusé', async () => {
+    const user = userEvent.setup()
+    const { retrait } = exempleContrat('installations', 'chantier_reserve_retirer')
+    const retiree = { ...CI.reserves[0], statut: 'ouverte', origine: 'recette', bloquante: true, retrait }
+    const dialog = await ouvrirModifier(
+      user, CHANTIER_BT, { ...CI, reserves: [retiree] },
+      { ...ESSAIS_VRAIS, resultat: 'conforme' })
+    expect(within(dialog).getByLabelText('Conforme avec réserves')).toBeDisabled()
+    const panneau = within(within(dialog).getByTestId('recette-reserves'))
+    expect(panneau.getByText('Aucune réserve.')).toBeInTheDocument()
+    expect(panneau.getByText(retiree.description)).toBeInTheDocument()
+    expect(panneau.getByText('Retirée le 23/12/2026 par Nadia Berrada · motif : Saisie en double')).toBeInTheDocument()
+    expect(panneau.queryByText('Ouverte')).toBeNull()
+    expect(panneau.getByText(retiree.description).closest('li')).not.toHaveTextContent('Bloquante')
+    expect(panneau.queryByRole('button', { name: /^Lever/ })).toBeNull()
   })
 
   it('« conforme avec réserves » exige tous les essais vrais ET une réserve ouverte', async () => {
@@ -393,3 +430,45 @@ describe('ChantierGateTimeline — CIQ636 recette C&I', () => {
       .toBeInTheDocument()
   })
 })
+
+describe('ChantierGateTimeline — demandeRecette', () => {
+  const rendre = (demandeRecette) => <ChantierGateTimeline installationId={1} demandeRecette={demandeRecette} />
+
+  it('0 : rien ; 1 : ouverte ; fermée puis 2 : rouverte', async () => {
+    const user = userEvent.setup()
+    const { rerender } = render(rendre(0))
+    await screen.findByRole('button', { name: /Ouvrir la fiche de recette/ })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    rerender(rendre(1))
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Fiche de recette (IEC 62446-1)')
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    rerender(rendre(2))
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('remontée avec un compteur déjà traité (retour sur l’onglet) : ne se rouvre pas', async () => {
+    render(rendre(1))
+    await screen.findByRole('button', { name: /Ouvrir la fiche de recette/ })
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('demandée pendant la lecture de la recette : ouverte après, sur la fiche lue', async () => {
+    let servir
+    api.getRecette.mockReturnValue(new Promise((resolve) => { servir = resolve }))
+    const { rerender } = render(rendre(0))
+    rerender(rendre(1))
+    await screen.findByTestId('ch6-recette')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    servir({ data: FICHE_CONFORME })
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('recette verrouillée pour ce compte : jamais ouverte', async () => {
+    api.getRecette.mockResolvedValue({ data: { ...FICHE_CONFORME, verrouillee: true } })
+    render(rendre(1))
+    expect(await screen.findByText('Recette verrouillée (PV signé)')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+})
+

@@ -21,9 +21,13 @@ const detail = {
   gps_lng: null,
 }
 
+// Réponse du serveur « joignable » (useContactClient) pour un numéro.
+const joignable = (tel, wa) => ({ present: true, appeler: `tel:${tel}`, whatsapp: `https://wa.me/${wa}`, motif: null, refus: null })
+const CONTACT = joignable('0661234567', '212661234567')
+
 describe('ACHT1204 — ClientChantier', () => {
   it('nom, adresse, consignes et trois boutons avec leurs liens', () => {
-    render(<ClientChantier installation={detail} />)
+    render(<ClientChantier installation={detail} contact={CONTACT} />)
     expect(screen.getByRole('heading', { name: 'Bennani Youssef' })).toBeInTheDocument()
     expect(screen.getByText(/14, rue des Orangers, Californie, Casablanca/)).toBeInTheDocument()
     expect(screen.getByText(/Sonner au portail vert/)).toBeInTheDocument()
@@ -37,7 +41,7 @@ describe('ACHT1204 — ClientChantier', () => {
 
   it('client_site servi (contrat chantier_pret_a_poser) : la personne en titre, la ville une seule fois', () => {
     const { client_site: site } = reponseContrat('installations', 'chantier_pret_a_poser').data
-    render(<ClientChantier installation={{ ...detail, client_nom: 'Villa Bennani — Casablanca', client_site: site }} />)
+    render(<ClientChantier installation={{ ...detail, client_nom: 'Villa Bennani — Casablanca', client_site: site }} contact={joignable(site.telephone, '212600000000')} />)
     expect(screen.getByRole('heading', { name: site.nom })).toBeInTheDocument()
     expect(screen.getByText(`suivi par ${site.suivi_par}`)).toBeInTheDocument()
     const infos = screen.getByText(/rue des Orangers/)
@@ -53,7 +57,7 @@ describe('ACHT1204 — ClientChantier', () => {
   })
 
   it('sans téléphone ni Appeler ni WhatsApp', () => {
-    render(<ClientChantier installation={{ ...detail, contact_site_telephone: '' }} />)
+    render(<ClientChantier installation={{ ...detail, contact_site_telephone: '' }} contact={{ present: false, appeler: null, whatsapp: null, motif: null, refus: null }} />)
     expect(screen.queryByText('Appeler')).toBeNull()
     expect(screen.queryByText('WhatsApp')).toBeNull()
     expect(screen.getByRole('link', { name: 'Itinéraire' })).toBeInTheDocument()
@@ -71,5 +75,20 @@ describe('ACHT1204 — ClientChantier', () => {
     expect(screen.getByRole('link', { name: 'Itinéraire' }))
       .toHaveAttribute('href', 'https://www.google.com/maps/dir/?api=1&destination=33.573110,-7.589843')
     expect(screen.getByText('suivi par Salma')).toBeInTheDocument()
+  })
+
+  it('client opposé : « Appeler » et « WhatsApp » fermés, motif lisible à côté, itinéraire gardé', () => {
+    const motif = 'Contact refusé : la personne a demandé à ne plus être contactée'
+    render(<ClientChantier installation={detail} contact={{ present: true, appeler: null, whatsapp: null, motif, refus: motif }} />)
+    for (const nom of ['Appeler', 'WhatsApp']) {
+      expect(screen.getByRole('button', { name: nom })).toBeDisabled()
+      expect(screen.getByRole('button', { name: nom })).toHaveAccessibleDescription(motif)
+    }
+    expect(screen.getAllByRole('link').map((a) => a.textContent)).toEqual(['Itinéraire'])
+  })
+
+  it('sans réponse du serveur : le numéro seul n’ouvre aucun geste', () => {
+    render(<ClientChantier installation={detail} />)
+    expect(screen.getAllByRole('link').map((a) => a.textContent)).toEqual(['Itinéraire'])
   })
 })

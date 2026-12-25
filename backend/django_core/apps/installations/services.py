@@ -13,8 +13,14 @@ from decimal import Decimal
 
 from apps.ventes.utils.references import create_with_reference
 from core.verrous import sous_verrou
+from .date_de_pose import date_de_pose, marquer_estampille
 from .listes_prechargees import relation
-from .jalon_reception import CLE_RECEPTION_DEFAITE, defaire_jalons_quittes
+from core import texte_libre
+from . import garde_absence
+from .jalon_reception import (
+    CLE_RECEPTION_DEFAITE, cle_du_jalon, jalons_non_factures,
+    publier_jalon_statut,
+)
 from .models import (
     Installation, ChecklistTemplate, ChecklistEtapeModele,
     ChantierChecklistItem, StageModele, StockReservation,
@@ -2171,47 +2177,32 @@ def compute_chantier_readiness(installation, besoins=None):
         })
 
     # ── Dossier réglementaire loi 82-21 ──────────────────────────────────────
+    # Tour 5, N-1 — une seule règle : ``carte_chantier.verdict_du_dossier``.
+    from .carte_chantier import DOSSIER_A_RENSEIGNER, verdict_du_dossier
+    from .dossier_reseau import dit_non_concerne
     regime = installation.regime_8221
     # CIQ617 — état UNIQUE : le dossier réglementaire s'il existe, sinon la
     # saisie chantier ; un dossier refusé n'est jamais « en règle ».
     dossier_statut, dossier_refuse, _resume = etat_dossier_8221(installation)
-    NON_CONCERNE = Installation.Regime8221.NON_CONCERNE
-    dossier_requis = regime != NON_CONCERNE
-    # « Approuvé » ou « Compteur posé » = dossier en règle pour démarrer.
-    dossier_ok = (not dossier_requis) or (
-        not dossier_refuse and dossier_statut in _STATUTS_CHANTIER_APPROUVES)
-    statut_label = (RAISON_DOSSIER_REFUSE if dossier_refuse
-                    else Installation.DossierStatut(dossier_statut).label)
-    if not dossier_requis:
-        checks.append({
-            'cle': 'dossier',
-            'libelle': 'Dossier réglementaire (loi 82-21)',
-            'statut': 'ok',
-            'detail': 'Non concerné.',
-        })
-    elif dossier_ok:
-        checks.append({
-            'cle': 'dossier',
-            'libelle': 'Dossier réglementaire (loi 82-21)',
-            'statut': 'ok',
-            'detail': statut_label,
-        })
-    else:
-        checks.append({
-            'cle': 'dossier',
-            'libelle': 'Dossier réglementaire (loi 82-21)',
-            'statut': 'bloquant',
-            'detail': ('Dossier requis non approuvé '
-                       f'({statut_label}).'),
-        })
+    dossier_requis = regime != Installation.Regime8221.NON_CONCERNE
+    dossier_ok, dossier_detail = verdict_du_dossier(
+        dossier_statut, dossier_refuse, dit_non_concerne(installation))
+    a_renseigner = dossier_detail == DOSSIER_A_RENSEIGNER and not dossier_requis
+    checks.append({
+        'cle': 'dossier',
+        'libelle': 'Dossier réglementaire (loi 82-21)',
+        'statut': ('ok' if dossier_ok
+                   else 'avertissement' if a_renseigner else 'bloquant'),
+        'detail': dossier_detail,
+    })
 
     # ── Planning ──────────────────────────────────────────────────────────────
-    planning_defini = installation.date_pose_prevue is not None
+    date_pose = date_de_pose(installation)  # la règle commune, pas l'estampille
     checks.append({
         'cle': 'planning',
         'libelle': 'Date de pose planifiée',
-        'statut': 'ok' if planning_defini else 'avertissement',
-        'detail': (str(installation.date_pose_prevue) if planning_defini
+        'statut': 'ok' if date_pose else 'avertissement',
+        'detail': (str(date_pose) if date_pose
                    else 'Aucune date de pose prévue.'),
     })
 
@@ -2229,9 +2220,8 @@ def compute_chantier_readiness(installation, besoins=None):
             'ok': dossier_ok,
         },
         'planning': {
-            'date_pose_prevue': (str(installation.date_pose_prevue)
-                                 if planning_defini else None),
-            'defini': planning_defini,
+            'date_pose_prevue': str(date_pose) if date_pose else None,
+            'defini': date_pose is not None,
         },
     }
 
@@ -2765,18 +2755,17 @@ def reserves_chantier_qs(installation):
 
 
 def reserves_ouvertes(installation, *, bloquantes=None):
-    """CIQ628 — réserves OUVERTES du chantier (``bloquantes`` True/False
-    filtre, None = toutes)."""
-    from .models import Reserve
-    qs = reserves_chantier_qs(installation).filter(
-        statut=Reserve.Statut.OUVERTE)
+    """CIQ628 — réserves OUVERTES (et non retirées, ACHT1528) du chantier
+    (``bloquantes`` True/False filtre, None = toutes)."""
+    from .selectors_recette import filtre_reserves_ouvertes
+    qs = reserves_chantier_qs(installation).filter(filtre_reserves_ouvertes())
     if bloquantes is not None:
         qs = qs.filter(bloquante=bloquantes)
     return list(qs)
 
 
 def _descriptions_reserves(reserves):
-    return " ; ".join(r.description or f'réserve {r.id}' for r in reserves)
+    return " ; ".join(texte_libre.sans_montant(r.description) or f'réserve {r.id}' for r in reserves)
 
 
 def raison_reserves_bloquantes(installation):
@@ -2800,10 +2789,11 @@ def avertissement_reserves_ouvertes(installation):
 
 def reserve_contrat(reserve):
     """CIQ628 — une réserve au format du contrat ``recette_ci.json``
-    (bloc ``reserves``)."""
+    (bloc ``reserves``) ; ``retrait`` = ``None`` tant qu'elle est en vigueur."""
+    from .selectors_recette import retrait_reserve
     return {
         'id': reserve.id,
-        'description': reserve.description or '',
+        'description': texte_libre.sans_montant(reserve.description) or '',
         'origine': reserve.origine,
         'bloquante': reserve.bloquante,
         'date_echeance': (reserve.date_echeance.isoformat()
@@ -2812,12 +2802,14 @@ def reserve_contrat(reserve):
         'statut': reserve.statut,
         'levee_le': (reserve.resolue_le.isoformat()
                      if reserve.resolue_le else None),
+        'retrait': retrait_reserve(reserve),
     }
 
 
 def reserves_contrat(installation):
     """CIQ628 — bloc ``reserves`` du contrat pour un chantier."""
-    return [reserve_contrat(r) for r in reserves_chantier_qs(installation)]
+    return [reserve_contrat(r)
+            for r in reserves_chantier_qs(installation).select_related('retiree_par')]
 
 
 def creer_reserve_chantier(installation, user, *, description, origine,
@@ -2852,8 +2844,10 @@ def lever_reserve_chantier(reserve, user, *, resolution=''):
 
     from . import activity
     from .models import Reserve
+    from .selectors_recette import refuser_reserve_retiree
     with transaction.atomic():  # ACSV40 — relue sous verrou : jamais levée deux fois
-        verrou = Reserve.objects.select_for_update().get(pk=reserve.pk)
+        verrou = refuser_reserve_retiree(
+            Reserve.objects.select_for_update().get(pk=reserve.pk), 'levée')
         if verrou.statut == Reserve.Statut.RESOLUE:
             from core.conflit_etat import ConflitEtat
             raise ConflitEtat(f'Réserve déjà levée le {timezone.localtime(verrou.resolue_le):%d/%m/%Y}.'
@@ -2862,7 +2856,8 @@ def lever_reserve_chantier(reserve, user, *, resolution=''):
         verrou.resolue_le = timezone.now()
         verrou.levee_par = user if getattr(user, 'pk', None) else None
         if resolution:
-            verrou.resolution = resolution
+            from core import texte_libre
+            verrou.resolution = texte_libre.garder(verrou, 'resolution', resolution, user)
         verrou.save(update_fields=['statut', 'resolue_le', 'levee_par',
                                    'resolution', 'date_modification'])
     reserve.refresh_from_db()
@@ -2870,7 +2865,7 @@ def lever_reserve_chantier(reserve, user, *, resolution=''):
         reserve.intervention, 'installation', None)
     if chantier is not None:
         activity.log_note(chantier, user,
-                          f"Réserve levée : {reserve.description}")
+                          f"Réserve levée : {reserve.description}", cite='reserve')
     _resoudre_ticket_de_reserve(reserve, user, chantier)
     return reserve
 
@@ -2989,9 +2984,9 @@ def recette_a_reserve_ouverte(installation):
     """CIQ628 — vrai si le chantier porte au moins une réserve d'origine
     ``recette`` ouverte."""
     from .models import Reserve
+    from .selectors_recette import filtre_reserves_ouvertes
     return reserves_chantier_qs(installation).filter(
-        origine=Reserve.Origine.RECETTE,
-        statut=Reserve.Statut.OUVERTE).exists()
+        filtre_reserves_ouvertes(), origine=Reserve.Origine.RECETTE).exists()
 
 
 _GATE_CHECKS = [
@@ -3755,40 +3750,9 @@ def assemble_handover_pieces(installation):
             'obligatoire': True,
         })
 
-    # ── Dossier réglementaire loi 82-21 (obligatoire seulement si requis) ──
-    # AGR625 — « déclaration hors réseau » (art. 3) : modalités non sourcées
-    # → pièce FACULTATIVE, référence « modalités à préciser ».
-    hors_reseau_art3 = (installation.regime_8221
-                        == Installation.Regime8221.DECLARATION_HORS_RESEAU)
-    dossier_requis = (installation.regime_8221
-                      != Installation.Regime8221.NON_CONCERNE)
-    # CIQ617 — état UNIQUE (dossier réglementaire s'il existe) ; un dossier
-    # refusé n'est jamais une pièce présente.
-    statut_8221, refuse_8221, resume_8221 = etat_dossier_8221(installation)
-    reference_8221 = resume_8221.get('reference')
-    dossier_present = not refuse_8221 and (
-        bool(reference_8221)
-        or statut_8221 in _STATUTS_CHANTIER_APPROUVES)
-    if hors_reseau_art3:
-        pieces.append({
-            'type': 'dossier_8221',
-            'libelle': 'Dossier réglementaire loi 82-21',
-            'reference': (reference_8221
-                          or REFERENCE_DECLARATION_HORS_RESEAU),
-            'present': dossier_present,
-            'obligatoire': False,
-        })
-    else:
-        pieces.append({
-            'type': 'dossier_8221',
-            'libelle': 'Dossier réglementaire loi 82-21',
-            'reference': reference_8221 or (
-                (RAISON_DOSSIER_REFUSE if refuse_8221
-                 else Installation.DossierStatut(statut_8221).label)
-                if dossier_requis else 'Non concerné'),
-            'present': (not dossier_requis) or dossier_present,
-            'obligatoire': dossier_requis,
-        })
+    # ── Dossier réglementaire loi 82-21 (T7-4 : « à renseigner » sans réponse) ──
+    from .dossier_reseau import piece_de_remise
+    pieces.append(piece_de_remise(installation))
 
     # ── Accès monitoring / application ──
     pack = getattr(installation, 'handover_pack', None)
@@ -4777,15 +4741,16 @@ def parser_date_rdv(brut):
 
 
 def enregistrer_report_rdv(intervention, ancienne_date, motif, user, *,
-                           confirme=None, trace=True):
+                           confirme=None, trace=True, trace_chantier=True):
     """ACHT38 — effets d'un REPORT de rendez-vous (la date est déjà écrite) :
     confirmation remise à zéro (le client n'a pas accepté la nouvelle date),
     compteur `rdv_reschedule_count` incrémenté atomiquement (F, AUD829), trace
-    au chatter. `confirme` (optionnel) repose explicitement la confirmation
+    au chatter, et au fil du chantier sauf si l'appelant y a déjà écrit la date
+    (`trace_chantier=False`). `confirme` (optionnel) repose explicitement la confirmation
     après le report (geste « confirmer-rdv » avec nouvelle date)."""
     from django.db.models import F
     from django.utils import timezone
-    from . import intervention_activity
+    from . import activity, intervention_activity
 
     intervention.rdv_confirme = bool(confirme)
     intervention.rdv_confirme_le = timezone.now() if confirme else None
@@ -4801,11 +4766,13 @@ def enregistrer_report_rdv(intervention, ancienne_date, motif, user, *,
             f"{intervention.date_prevue}"
             f"{f' ({motif})' if motif else ''} "
             f"(report n°{intervention.rdv_reschedule_count}).")
+    if trace_chantier:
+        activity.log_rendez_vous_deplace(intervention, ancienne_date, user)
     return intervention
 
 
 def replanifier(intervention, date, motif, user, *, confirme=None,
-                technicien_id=None, trace=True):
+                technicien_id=None, trace=True, trace_chantier=True):
     """ACHT38 — SERVICE UNIQUE de report d'un rendez-vous d'intervention
     (`confirmer-rdv`, replanification de masse ; le PATCH de `date_prevue`
     passe par `enregistrer_report_rdv`). La date est PARSÉE avant toute
@@ -4820,15 +4787,18 @@ def replanifier(intervention, date, motif, user, *, confirme=None,
         intervention.technicien_id = technicien_id
         champs.append('technicien')
     report = nouvelle != ancienne
+    # Planning tour 2 (G1) — jamais sur une équipe absente ce jour-là.
+    franchi = garde_absence.garder_report(intervention, nouvelle) if report or champs else None
     if report:
         intervention.date_prevue = nouvelle
         champs.append('date_prevue')
     if champs:
         intervention.save(update_fields=champs)
+    garde_absence.tracer(intervention, franchi)
     if report:
         enregistrer_report_rdv(
             intervention, ancienne, motif, user, confirme=confirme,
-            trace=trace)
+            trace=trace, trace_chantier=trace_chantier)
     elif confirme is not None:
         from django.utils import timezone
         intervention.rdv_confirme = bool(confirme)
@@ -4848,6 +4818,7 @@ def appliquer_replanification_masse(company, *, jour, motif, user,
     créneau disponible dans la fenêtre XFSM2) sont laissées INTACTES et
     listées à part. Renvoie
     ``{jour, deplacees: [...], non_resolues: [intervention_id...]}``."""
+    from core.conflit_etat import ConflitEtat
     from django.db import transaction
     from . import intervention_activity
     from .models import Intervention
@@ -4872,8 +4843,12 @@ def appliquer_replanification_masse(company, *, jour, motif, user,
             nouveau_tech_id = proposition['technicien_id']
             # ACHT38 — service unique : date parsée, compteur, confirmation
             # remise à zéro (la trace de masse ci-dessous reste la ligne).
-            replanifier(interv, nouvelle_date, motif, user,
-                        technicien_id=nouveau_tech_id, trace=False)
+            try:
+                replanifier(interv, nouvelle_date, motif, user,
+                            technicien_id=nouveau_tech_id, trace=False)
+            except ConflitEtat:  # équipe absente ce jour-là : laissée intacte
+                non_resolues.append(interv.id)
+                continue
             intervention_activity.log_note(
                 interv, user,
                 f"Replanification en masse ({motif or 'sans motif'}) : "
@@ -5181,14 +5156,14 @@ def creer_intervention_depuis_ticket(*, ticket, user, company,
         raise ChantierAnnuleError(
             'Ce chantier est annulé — impossible de créer une nouvelle intervention.')
 
-    interv = Intervention.objects.create(
+    interv = garde_absence.creer_depuis_ticket(  # gardes de la création à l'écran
+        user,
         company=company,
         installation_id=ticket.installation_id,
         ticket=ticket,
         type_intervention=type_intervention or Intervention.Type.DEPANNAGE,
         technicien=ticket.technicien_responsable,
         date_prevue=ticket.date_tournee,
-        created_by=user,
     )
     _notifier_intervention_assignee(interv, user)  # ACSV69 — effet de la porte principale (CHT9)
     return interv
@@ -5706,54 +5681,13 @@ def _stamp_statut_dates(inst, old_statut, date_saisie=None):
         # ACSV21 — réception prononcée par la mise en service : sa date saisie.
         saisie = parse_date(str(date_saisie)) if date_saisie and field == 'date_reception' else None
         setattr(inst, field, saisie or timezone.localdate())
-        inst.save(update_fields=[field])
+        champs = [field]
+        if field == 'date_pose_prevue':  # le jour du clic, pas une pose fixée
+            marquer_estampille(inst)
+            champs.append('custom_data')
+        inst.save(update_fields=champs)
         return field
     return None
-
-
-# ADOC172 — statut canonique atteint → (phase du jalon, libellé, champ date).
-_STATUT_JALON_SUIVI = {
-    Installation.Statut.MATERIEL_COMMANDE: (
-        'appro', 'Matériel commandé', 'date_materiel_commande'),
-    Installation.Statut.INSTALLE: (
-        'pose', 'Installation', 'date_pose_reelle'),
-}
-
-
-def _publier_jalon_statut(inst, canon_old, canon_new, user):
-    """ADOC172 — à l'ARRIVÉE à ``materiel_commande`` / ``installe``, atteint le
-    jalon de phase correspondant (``appro`` / ``pose``) puis le publie au suivi
-    client par ``synchroniser_jalon_portail`` (même primitive que la réception).
-    Idempotent (contrainte unique installation+phase) ; un retour en arrière
-    n'atteint rien de nouveau ; best-effort, ne bloque jamais la transition.
-    AARG46 — le retour avant RÉCEPTIONNÉ défait le jalon RÉCEPTION."""
-    defaire_jalons_quittes(inst, canon_old, canon_new)  # AARG46, ACSV3
-    if canon_new == canon_old or canon_new not in _STATUT_JALON_SUIVI:
-        return None
-    phase, libelle, champ_date = _STATUT_JALON_SUIVI[canon_new]
-    try:
-        from django.db import transaction
-        from django.utils import timezone
-        with transaction.atomic():
-            jalon, _ = JalonProjet.obtenir_ou_creer_phase(
-                inst, phase,
-                defaults={'company': inst.company, 'libelle': libelle})
-            champs = []
-            if not jalon.atteint:
-                jalon.atteint = True
-                champs.append('atteint')
-            if jalon.date_reelle is None:
-                jalon.date_reelle = (getattr(inst, champ_date, None)
-                                     or timezone.localdate())
-                champs.append('date_reelle')
-            if champs:
-                jalon.save(update_fields=champs)
-        synchroniser_jalon_portail(jalon, user)
-        return phase
-    except Exception:  # pragma: no cover - défensif, best-effort
-        logger.warning('ADOC172 — jalon %s du chantier %s non publié',
-                       phase, inst.pk, exc_info=True)
-        return None
 
 
 def _apply_stock_statut_effects(inst, canon_old, canon_new, user):
@@ -6131,9 +6065,11 @@ def changer_statut_chantier(installation, nouveau_statut, user, *, etape=None,
     effets['date_jalon'] = _stamp_statut_dates(  # ACSV21
         installation, ancien_statut, (champs_supplementaires or {}).get('date_mise_en_service'))
     # ADOC172 — « Matériel » / « Installation » du suivi client.
-    effets['jalon_suivi'] = _publier_jalon_statut(
+    effets['jalon_suivi'] = publier_jalon_statut(
         installation, canon_old, canon_new, user)
     activity.log_changes(old, installation, user)
+    if effets['date_jalon'] == 'date_pose_prevue':
+        activity.log_passage_a_planifie(installation, user)
     if (canon_new == Installation.Statut.RECEPTIONNE
             and canon_old != Installation.Statut.RECEPTIONNE):
         activity.log_note(
@@ -6204,11 +6140,11 @@ def avancer_materiel_commande_si_couvert(installation, user=None, *,
                                          exiger_couverture=True, note=None):
     """Revue chantier (F2) — chantier « Signé » → « Matériel commandé » par
     ``changer_statut_chantier`` (gardes + cascade), UNE implémentation pour
-    `commander-besoin` (tentative au brouillon, ``exiger_couverture=False`` :
-    passe pour une société sans étapes) et l'ENVOI d'un BCF du chantier
-    (``stock`` : « Matériel commandé » est atteint quand les commandes sont
-    ENVOYÉES — avec l'étape bloquante `approvisionnement`, un brouillon ne
-    sécurise rien). Avec ``exiger_couverture``, rien n'est tenté tant que
+    `commander-besoin` (``regles_etape.avancer_apres_commande``) et l'ENVOI
+    d'un BCF du chantier (``stock``). ACHT1908 (D-CHL5-17) : les deux passent
+    ``exiger_couverture=False`` — UN bon envoyé suffit ; l'étape bloquante
+    `approvisionnement` d'une société à étapes garde sa propre garde (tout
+    le manque couvert). Avec ``exiger_couverture``, rien n'est tenté tant que
     ``compute_besoin_materiel`` montre un manque. Ne lève jamais : renvoie
     ``(avancé, raison)`` — raison None quand rien n'est à dire."""
     from apps.stock.services import compute_besoin_materiel
@@ -6232,7 +6168,10 @@ def avancer_materiel_commande_si_couvert(installation, user=None, *,
     activity.log_note(
         installation, user,
         note or ("Chantier passé à « Matériel commandé » (bons de commande "
-                 "fournisseur envoyés : le besoin matériel est couvert)."))
+                 "fournisseur envoyés : le besoin matériel est couvert)."
+                 if exiger_couverture else
+                 "Chantier passé à « Matériel commandé » (un bon de commande "
+                 "fournisseur de ce chantier est envoyé)."))
     return True, None
 
 
@@ -6561,7 +6500,7 @@ def notifier_jalon_a_facturer(jalon, user=None):
     if devis is None:
         return False
     from apps.ventes.selectors import tranche_facturee
-    if tranche_facturee(devis, jalon.tranche_echeancier):
+    if tranche_facturee(devis, jalon.tranche_echeancier, cle_du_jalon(jalon)):
         return False
     try:
         from apps.notifications.services import notify_many, resolve_recipients
@@ -6627,18 +6566,23 @@ def synchroniser_jalon_portail(jalon, user=None):
             'CHT11 — synchro portail du jalon %s (chantier %s) échouée',
             jalon.pk, installation.id, exc_info=True)
         return
-    _notifier_client_jalon_atteint(installation, jalon)
+    _notifier_client_jalon_atteint(installation, jalon, user)
 
 
-def _notifier_client_jalon_atteint(installation, jalon):
+def _notifier_client_jalon_atteint(installation, jalon, user=None):
     """CHT11 — avis best-effort au client d'un jalon atteint, jamais bloquant.
 
     AUCUN envoi WhatsApp automatique (le BSP n'est pas provisionné). ASOC27 —
     ``portail_jalon_chantier_atteint`` vers le compte portail ACTIF du client
     (cloche + e-mail selon sa préférence, défaut ON) via
-    ``notifier_portail_client`` : plus de ``send_mail`` direct."""
+    ``notifier_portail_client`` : plus de ``send_mail`` direct. Client opposé
+    au contact : aucun avis, une ligne au fil du chantier ; le jalon reste
+    lisible sur son espace client, qu'il ouvre lui-même."""
     client = getattr(installation, 'client', None)
     if client is None:
+        return
+    from .whatsapp_client import refuser_envoi
+    if refuser_envoi(installation, user, f'Avis « {jalon.libelle} atteint »'):
         return
     try:
         corps = (
@@ -6706,7 +6650,6 @@ def chantiers_a_facturer(company, user=None):
     tranches sont dues). Lecture seule ; import ventes via selectors seulement.
     ``user`` (optionnel) borne aux chantiers de SA portée, comme la liste des
     chantiers (``selectors.scoper_chantiers``)."""
-    from apps.ventes.selectors import tranches_facturees
     from .models import Installation, JalonProjet
     out = []
     jalons = (
@@ -6722,15 +6665,11 @@ def chantiers_a_facturer(company, user=None):
         visibles = scoper_chantiers(
             Installation.objects.filter(company=company), user)
         jalons = jalons.filter(installation__in=visibles)
-    # APRF24 — factures de TOUS les devis des jalons lues en lot (une
-    # résolution pour N jalons ; le queryset évalué ici est réutilisé par la
-    # boucle), même verdict que ``tranche_facturee`` unitaire.
-    facturees = tranches_facturees([getattr(j.installation, 'devis', None) for j in jalons])
-    for jalon in jalons:
+    # APRF24 — factures de TOUS les devis des jalons lues en lot, même
+    # verdict que ``tranche_facturee`` unitaire ; ACHT1533 — par CLÉ
+    # d'échéance quand le jalon la porte (``jalons_non_factures``).
+    for jalon in jalons_non_factures(jalons, user):
         installation = jalon.installation
-        devis = getattr(installation, 'devis', None)
-        if devis is None or jalon.tranche_echeancier in facturees.get(devis.pk, ()):
-            continue
         out.append({
             'installation_id': installation.id,
             'reference': installation.reference,
@@ -7154,7 +7093,7 @@ def generer_interventions_recurrentes(company, *, aujourd_hui=None):
 
     from django.db import transaction
 
-    from .models import Intervention, RecurrenceIntervention
+    from .models import RecurrenceIntervention
 
     if aujourd_hui is None:
         aujourd_hui = _date.today()
@@ -7186,7 +7125,7 @@ def generer_interventions_recurrentes(company, *, aujourd_hui=None):
                     rec.save(update_fields=['actif'])
                     break
 
-                interv = Intervention.objects.create(
+                interv = garde_absence.creer_depuis_recurrence(
                     company=rec.company,
                     installation=rec.installation,
                     type_intervention=rec.type_intervention,

@@ -1,0 +1,40 @@
+{
+ "installation": 75,
+ "date_pose": "2026-12-17",
+ "date_pose_fin": null,
+ "equipe_nom": "Équipe Youssef",
+ "signature": null,
+ "reserves": [
+  {
+   "id": 1,
+   "description": "Goulotte du garage à refixer",
+   "origine": "reception",
+   "bloquante": false,
+   "date_echeance": "2026-12-29",
+   "responsable": "Équipe Karim",
+   "statut": "ouverte",
+   "levee_le": null,
+   "retrait": null,
+   "intervention": null,
+   "photo": null,
+   "memo": null
+  },
+  {
+   "id": 2,
+   "description": "Étiquetage du tableau AC à compléter",
+   "origine": "reception",
+   "bloquante": false,
+   "date_echeance": "2026-12-31",
+   "responsable": "Équipe Hamza",
+   "statut": "ouverte",
+   "levee_le": null,
+   "retrait": null,
+   "intervention": null,
+   "photo": null,
+   "memo": null
+  }
+ ],
+ "peut_retirer_reserve": true,
+ "peut_lever_reserve": true,
+ "peut_ajouter_reserve": true
+}

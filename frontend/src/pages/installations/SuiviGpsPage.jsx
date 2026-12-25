@@ -159,7 +159,7 @@ function ConsentementDialog({ techniciens, onClose, onCreated }) {
         <select id="gps-tech" className="form-control" value={technicien}
           onChange={(e) => setTechnicien(e.target.value)} autoFocus>
           <option value="">— Choisir —</option>
-          {techniciens.map((u) => <option key={u.id} value={u.id}>{u.username}</option>)}
+          {techniciens.map((u) => <option key={u.id} value={u.id}>{u.nom}</option>)}
         </select>
         <label className="form-label" htmlFor="gps-ref">
           Référence du consentement signé (optionnel)
@@ -325,7 +325,7 @@ function CarteLiveTab({ techniciens }) {
           aria-label="Tracé du technicien"
           className="h-9 rounded-md border border-border bg-card px-3 text-sm">
           <option value="">— Tracé d&apos;un technicien —</option>
-          {techniciens.map((u) => <option key={u.id} value={u.id}>{u.username}</option>)}
+          {techniciens.map((u) => <option key={u.id} value={u.id}>{u.nom}</option>)}
         </select>
         <input type="date" value={jour} onChange={(e) => setJour(e.target.value)}
           aria-label="Jour du tracé"

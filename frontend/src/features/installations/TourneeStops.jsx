@@ -72,7 +72,7 @@ export default function TourneeStops({
         {stops.map((stop, i) => (
           <li key={stop.id}>
             <div className="flex items-center gap-3 rounded-lg border border-border bg-card p-3">
-              <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-foreground">
                 {i + 1}
               </span>
               <div className="min-w-0 flex-1">
@@ -86,7 +86,7 @@ export default function TourneeStops({
               </div>
               {stop.itineraire_url && (
                 <a href={stop.itineraire_url} target="_blank" rel="noreferrer"
-                  className="flex min-h-11 shrink-0 items-center gap-1 px-2 text-xs font-medium text-primary hover:underline"
+                  className="flex min-h-11 shrink-0 items-center gap-1 px-2 text-xs font-medium text-info hover:underline"
                   aria-label={`Itinéraire vers ${stop.client_nom ?? stop.installation_reference ?? `l'arrêt ${i + 1}`}`}>
                   <Navigation className="size-3.5" aria-hidden="true" />
                   Itinéraire

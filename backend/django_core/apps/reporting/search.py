@@ -45,6 +45,7 @@ from rest_framework.response import Response
 from authentication.permissions import IsAnyRole
 from core import platform
 from core.recherche_fts import requete_prefixe, trigramme_disponible
+from core.texte_libre import TexteLu, sans_montant
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers as drf_serializers
@@ -222,9 +223,13 @@ def _spec_ticket(co, q, user=None):
     qs = _classer(Ticket.objects.filter(**co).filter(_critere_fts(
         fts, Q(reference__icontains=q) | Q(description__icontains=q))),
         fts, '-id')
+    # P47-03 — le montant est masqué AVANT la coupe à 40 caractères : coupé
+    # d'abord, « 900 DH » deviendrait « 900 D » et ne serait plus reconnu.
+    # ``TexteLu`` : déjà jugé (auteur compris), le passage final le laisse.
     return 'ticket', 'Tickets SAV', qs, lambda t: {
         'id': t.id, 'label': t.reference,
-        'sublabel': (t.description or '')[:40]}
+        'sublabel': TexteLu((sans_montant(
+            t.description, user, t, 'description') or '')[:40])}
 
 
 def _spec_bon_commande(co, q, user=None):
@@ -475,6 +480,65 @@ def _groupe_permis(user, cle):
     return code is None or _user_has_or_legacy(user, code)
 
 
+# P47-03 — la PORTÉE de chaque groupe : les lignes que la route de détail
+# servirait à ce compte, lues chez l'app cible (jamais une règle réécrite ici).
+def _portee_clients(qs, user):
+    from core.scoping import scope_client_queryset
+    return scope_client_queryset(qs, user)
+
+
+def _portee_devis(qs, user):
+    from apps.ventes.selectors_libelles import _devis_visibles
+    return qs.filter(pk__in=_devis_visibles(user).values('pk'))
+
+
+def _portee_factures(qs, user):
+    from apps.ventes.selectors_libelles import _factures_visibles
+    return qs.filter(pk__in=_factures_visibles(user).values('pk'))
+
+
+def _portee_bons_commande(qs, user):
+    from core.scoping import scope_queryset
+    return scope_queryset(qs, user, ['devis__created_by'])
+
+
+def _portee_chantiers(qs, user):
+    from apps.installations.selectors_portee import scoper_chantiers_lus
+    return scoper_chantiers_lus(qs, user)
+
+
+def _portee_equipements(qs, user):
+    from apps.sav.selectors_assistant import equipements_visibles
+    return qs.filter(pk__in=equipements_visibles(user).values('pk'))
+
+
+def _portee_tickets(qs, user):
+    from apps.sav.selectors_assistant import tickets_visibles
+    return qs.filter(pk__in=tickets_visibles(user).values('pk'))
+
+
+_PORTEE_DES_GROUPES = {
+    'crm.client': _portee_clients,
+    'ventes.devis': _portee_devis,
+    'ventes.facture': _portee_factures,
+    'ventes.boncommande': _portee_bons_commande,
+    'installations.installation': _portee_chantiers,
+    'sav.equipement': _portee_equipements,
+    'sav.ticket': _portee_tickets,
+}
+#: Groupes sans portée à poser ici : elle est déjà dans leur spec (lead,
+#: calepinage, visite), ou leur liste n'en a pas (la société seule).
+_PORTEE_DANS_LA_SPEC = ('crm.lead', 'calepinage.calepinage', 'visites.visiteterrain')
+_SANS_PORTEE = ('sav.contratmaintenance', 'stock.produit', 'adsengine.adcampaignmirror')
+
+
+def _dans_la_portee(cle, qs, user):
+    """``qs`` borné à ce que ``user`` ouvre. Un compte sans société (super-
+    utilisateur de la plateforme) garde sa lecture transverse."""
+    borne = _PORTEE_DES_GROUPES.get(cle)
+    return borne(qs, user) if borne and user.company_id else qs
+
+
 # Registre LOCAL des specs de recherche, LISTE ORDONNÉE de couples
 # ``('app.model', spec_builder)`` — clé minuscule, alignée sur
 # ``core.platform`` / ``records.ALLOWED_TARGETS``. L'ORDRE est EXACTEMENT
@@ -573,11 +637,19 @@ def global_search(request):
     for cle, spec_builder in _SEARCH_SPECS:
         if cle not in cherchables or not _groupe_permis(request.user, cle):
             continue
-        add(*spec_builder(co, q, user=request.user))
+        type_key, label_fr, qs, mapper = spec_builder(co, q, user=request.user)
+        add(type_key, label_fr, _dans_la_portee(cle, qs, request.user), mapper)
 
     # NTEXT35 — objets personnalisés : un groupe par objet actif, jamais un
     # modèle natif câblé en dur (adapter générique, permission par objet).
     groups.extend(_custom_record_groups(request.user, co, q))
+
+    # P47-03 — UN point de passage : aucun montant écrit sans le droit, dans
+    # aucun extrait d'aucun groupe (objets personnalisés compris).
+    for groupe in groups:
+        for ligne in groupe['results']:
+            for cle in ('label', 'sublabel'):
+                ligne[cle] = sans_montant(ligne[cle], request.user)
 
     return Response({'query': requete, 'groups': groups})
 
@@ -616,7 +688,8 @@ def _sources_suggest(user, co):
         sources.append(('lead', portee_leads(Lead.objects.filter(**co), user), lambda le: (
             f"{le.nom} {le.prenom or ''}".strip(), le.societe or le.ville or '')))
     if 'crm.client' in cherchables and _groupe_permis(user, 'crm.client'):
-        sources.append(('client', Client.objects.filter(**co), lambda c: (
+        sources.append(('client', _dans_la_portee(
+            'crm.client', Client.objects.filter(**co), user), lambda c: (
             f"{c.nom} {c.prenom or ''}".strip(), '')))
     if 'stock.produit' in cherchables and _groupe_permis(user, 'stock.produit'):
         sources.append(('produit', Produit.objects.filter(**co, is_archived=False),
@@ -694,7 +767,8 @@ def notifications(request):
                     .select_related('assigned_to')
                     .order_by('due_date')[:20])
     activites = [
-        {'id': a.id, 'label': a.summary or 'Activité',
+        {'id': a.id,
+         'label': sans_montant(a.summary, request.user, a, 'summary') or 'Activité',
          'date': a.due_date.isoformat() if a.due_date else None,
          'lead_id': (a.object_id if a.content_type_id == _lead_ct_id() else None)}
         for a in overdue_acts

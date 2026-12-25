@@ -26,6 +26,8 @@ const CARTES = [
     // ACAL1721 — le DXF porte N, PAN et CHAINE par module ; la chaîne n'y est écrite que si l'affectation publiée
     // (`resultat/` › `electrique.affectation`, lue par `export_dxf.affectation_pour_dxf`) en donne une au module.
     descriptionSansChaine: 'Pour AutoCAD ou un autre logiciel de dessin : chaque panneau numéroté, avec son pan. Au sol, les tables sont numérotées.',
+    // ACAL1307 — aucun rendu DXF neuf : la colonne d'aperçu dit pourquoi il n'y a pas d'« Aperçu » et quoi ouvrir.
+    sansApercu: 'Pas d’aperçu : un fichier DXF s’ouvre dans un logiciel de dessin, pas dans le navigateur. Pour voir la pose, ouvrez « Plan de pose pour l’équipe ».',
     // Lot 69 — dit en clair pourquoi le plan ne porte pas les chaînes (`export_dxf.dxf_porte_les_chaines` : faux sans
     // affectation publiée, ou tant que la conception est en recalcul) et ce qu'il y a à faire.
     avisSansChaine: 'Enregistrez le calepinage pour que le plan porte les chaînes.',

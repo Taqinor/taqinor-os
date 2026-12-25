@@ -25,6 +25,8 @@ class RecordsConfig(AppConfig):
         # générique (ARC8). Import seul : le décorateur `@receiver` fait le
         # câblage, idempotent au rechargement grâce à son `dispatch_uid`.
         import_module(f'{self.name}.receivers')
+        # Textes réservés au bureau : qui est l'auteur d'un texte de `records`.
+        import_module(f'{self.name}.auteurs_textes').declarer()
         # ADOC193 — détenteur de clés du bucket uploads (registre append-only).
         from django.conf import settings
         from .cles_stockage import enregistrer_detenteur

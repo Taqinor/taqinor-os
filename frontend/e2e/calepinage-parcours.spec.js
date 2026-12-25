@@ -109,8 +109,10 @@ test('CAL221: /calepinage → créer depuis un lead → variante → retenir →
   // calepinage, exactement comme le geste « Enregistrer la variante » de
   // VariantesCompare.jsx ; `zones` garantit un document non vide sur un
   // calepinage tout juste créé.
-  const lu = await page.request.get(`${API}/calepinages/${calepinageId}/`)
-  expect(lu.ok(), `GET calepinage (${lu.status()})`).toBeTruthy()
+  // La conception se lit sur `layout/` : le détail du calepinage ne la sert pas, et une variante vide, retenue,
+  // effaçait la pose (sans aucun panneau, « Générer le devis » est inactif).
+  const lu = await page.request.get(`${API}/calepinages/${calepinageId}/layout/`)
+  expect(lu.ok(), `GET layout (${lu.status()})`).toBeTruthy()
   const courant = (await lu.json())?.roof_layout
   const conception = {
     ...(courant && typeof courant === 'object' ? courant : {}),
@@ -157,12 +159,12 @@ test('CAL221: /calepinage → créer depuis un lead → variante → retenir →
 
   if (await generer.count() > 0) {
     await generer.click()
-    // Le geste aboutit : soit le devis est créé (l'écran bascule sur la
-    // resynchronisation et affiche la référence liée), soit le SERVEUR refuse
-    // en NOMMANT le champ fautif — jamais un bouton muet.
-    await expect(
-      resynchroniser.or(page.getByTestId('cal-devis-refus')),
-    ).toBeVisible()
+    // Le geste aboutit : soit le devis est créé (l'écran navigue vers sa conception,
+    // ou bascule sur la resynchronisation), soit le SERVEUR refuse en NOMMANT le champ
+    // fautif — jamais un bouton muet.
+    await expect.poll(async () => /\/ventes\/devis\/\d+\/design/.test(page.url())
+      || await resynchroniser.or(page.getByTestId('cal-devis-refus')).first().isVisible(),
+    { timeout: 30_000 }).toBe(true)
   } else {
     // Déjà lié : le parcours s'achève sur la resynchronisation, qui est la
     // MÊME sortie CAL24/CAL25 côté serveur.
@@ -229,6 +231,8 @@ test('CALX1: l’atelier ouvre trois onglets de suite, sans quitter l’écran',
 
   // La route profonde historique reste servie : le lien envoyé hier s'ouvre
   // encore aujourd'hui, sur le même écran que l'onglet.
+  // Un toit avec ses panneaux : sans pose, le motif du devis inactif remplit la barre du haut et Guidé | Expert passe dans « Plus ».
+  await poserToitParApi(page.request, calepinageId)
   await page.goto(`/calepinage/${calepinageId}/pente`)
   await expect(page).toHaveURL(/onglet=pente/)
   // Coque (22/11) : le formulaire de pente vit dans le rail d'onglets du mode expert (l'étape Toit guidée a sa carte).

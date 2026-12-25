@@ -1,0 +1,195 @@
+"""Rejeu des droits du tour 7 à l'écran (chantiers L5, lot 3), côté serveur de
+la fiche. Chaque point est tenu par la ROUTE, un profil réel à la fois."""
+import json
+from pathlib import Path
+
+from django.contrib.auth import get_user_model
+from django.core.management import call_command
+from django.test import TestCase
+from rest_framework.test import APIClient
+
+from authentication.models import Company
+from apps.crm.models import Client, Lead
+from apps.installations.models import Installation
+from apps.roles.models import Role
+from apps.sav.models import Ticket
+
+User = get_user_model()
+BASE = '/api/django/installations/chantiers/'
+CONTRAT = json.loads((Path(__file__).resolve().parent / 'contract_samples'
+                      / 'chantier_pret_a_poser.json').read_text(encoding='utf-8'))
+#: Les profils qui lisent la fiche complète (le Commercial lit la forme « état »).
+PROFILS = ('Directeur', 'Responsable', 'Technicien', 'Admin Ventes')
+
+
+class RejeuDroitsTour7Tests(TestCase):
+    def setUp(self):
+        self.company = Company.objects.create(slug='rejeu-t7', nom='Rejeu T7')
+        call_command('init_roles', verbosity=0)
+        self.comptes = {nom: self._compte(nom) for nom in PROFILS}
+        self.lead = Lead.objects.create(company=self.company, nom='Opposée')
+        self.client_fiche = Client.objects.create(
+            company=self.company, nom='Opposée', telephone='0612345678')
+        self.inst = Installation.objects.create(
+            company=self.company, reference='CHT-T7', client=self.client_fiche,
+            lead=self.lead, created_by=self.comptes['Directeur'],
+            technicien_responsable=self.comptes['Technicien'])
+
+    def _compte(self, nom):
+        return User.objects.create_user(
+            username=f't7-{nom}', password='x', company=self.company,
+            role=Role.objects.get(company=self.company, nom=nom))
+
+    def _fiche(self, nom, suite=''):
+        api = APIClient()
+        api.force_authenticate(self.comptes[nom])
+        r = api.get(f'{BASE}{self.inst.pk}/{suite}')
+        self.assertEqual(r.status_code, 200, (nom, r.data))
+        return r.data
+
+    # ── P47-05 — un refus de droit n'est pas une liste vide ───────────────
+    def test_sans_ticket_zero_pour_tous(self):
+        for nom in PROFILS:
+            self.assertEqual(self._fiche(nom)['tickets_sav'],
+                             CONTRAT['exemple_vide']['tickets_sav'], nom)
+
+    def test_ticket_compte_pour_tous_et_refus_dit(self):
+        """Mutant : servir ``nombre`` = ``visibles`` ⇒ échec."""
+        Ticket.objects.create(
+            company=self.company, reference='SAV-T7-SECRET', client=self.client_fiche,
+            installation=self.inst, type=Ticket.Type.CORRECTIF,
+            description='Texte secret', created_by=self.comptes['Directeur'])
+        servi = {nom: self._fiche(nom)['tickets_sav'] for nom in PROFILS}
+        self.assertEqual(servi['Admin Ventes'], {
+            'nombre': 1, 'visibles': 0, 'code': 'droit_manquant',
+            'motif': '1 ticket — réservé au SAV'})
+        self.assertEqual(
+            servi['Technicien'],
+            CONTRAT['exemple_technicien_sans_ventes']['tickets_sav'])
+        self.assertEqual(servi['Directeur'], CONTRAT['exemple']['tickets_sav'])
+        self.assertNotIn('SECRET', json.dumps(servi).upper())
+
+    # ── P46-01 — l'opposition au contact, servie à tous les profils ───────
+    def test_opposition_au_contact_servie_a_tous(self):
+        """Mutant : lire l'opposition derrière un droit du CRM ⇒ échec."""
+        from apps.crm.selectors import MOTIF_CONTACT_REFUSE
+        for nom in PROFILS:
+            site = self._fiche(nom)['client_site']
+            self.assertEqual((site['peut_appeler'], site['motif']), (True, None), nom)
+        Lead.objects.filter(pk=self.lead.pk).update(ne_plus_contacter=True)
+        for nom in PROFILS:
+            site = self._fiche(nom)['client_site']
+            self.assertEqual((site['peut_appeler'], site['motif']),
+                             (False, MOTIF_CONTACT_REFUSE), nom)
+        self.assertIsNone(self._fiche('Technicien')['client_site']['telephone'])
+
+    # ── RF-4 — le droit servi est celui de la route de la confirmation ────
+    def test_droit_de_lire_la_confirmation_egal_a_la_route(self):
+        """Mutant : servir ``True`` à tous ⇒ échec pour l'Admin Ventes."""
+        for nom in PROFILS:
+            api = APIClient()
+            api.force_authenticate(self.comptes[nom])
+            r = api.get(f'{BASE}{self.inst.pk}/confirmation-date-pose/')
+            servi = self._fiche(nom)['peut_lire_confirmation']
+            self.assertIs(servi, nom != 'Admin Ventes', nom)
+            self.assertEqual(r.status_code, 200 if servi else 403, (nom, r.data))
+
+    # ── « Planifié » dit une seule fois au fil ────────────────────────────
+    def test_passage_a_planifie_une_seule_ligne_au_fil(self):
+        """Un geste, UNE ligne : au journal (``historique/``) comme au fil.
+        Mutant : reposer la note à côté du changement ⇒ échec. Les deux lignes
+        d'un chantier passé avant la correction sont fondues au fil."""
+        from apps.installations.activity import PASSAGE_A_PLANIFIE, log_note
+        Installation.objects.filter(pk=self.inst.pk).update(
+            statut=Installation.Statut.MATERIEL_COMMANDE)
+        api = APIClient()
+        api.force_authenticate(self.comptes['Directeur'])
+        r = api.patch(f'{BASE}{self.inst.pk}/', {'statut': 'planifie'}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        lignes = [e for e in self._fiche('Directeur', 'fil/')['entrees']
+                  if 'Planifié' in e['titre']]
+        self.assertEqual([(e['genre'], e['detail']) for e in lignes],
+                         [('statut', 'Date de pose à fixer')])
+        historique = self._fiche('Directeur', 'historique/')
+        dites = [a for a in historique
+                 if 'Planifié' in f'{a["new_value"] or ""}{a["body"] or ""}']
+        self.assertEqual([(a['kind'], a['body']) for a in dites],
+                         [('modification', 'Date de pose à fixer')])
+        # Ancien couple de lignes (changement nu, puis note du même geste).
+        self.inst.activites.filter(field='statut').update(
+            body=None, user=self.comptes['Directeur'])
+        log_note(self.inst, self.comptes['Directeur'],
+                 f'{PASSAGE_A_PLANIFIE}date de pose à fixer')
+        self.assertEqual(
+            [(e['genre'], e['detail'])
+             for e in self._fiche('Directeur', 'fil/')['entrees'] if 'Planifié' in e['titre']],
+            [('statut', 'Date de pose à fixer')])
+        # Une note seule, sans changement de statut du même geste, reste.
+        self.inst.activites.filter(field='statut').delete()
+        log_note(self.inst, self.comptes['Directeur'], f'{PASSAGE_A_PLANIFIE}seule')
+        self.assertIn(f'{PASSAGE_A_PLANIFIE}seule', [
+            e['titre'] for e in self._fiche('Directeur', 'fil/')['entrees']])
+
+    # ── T7-5 — « Matériel complet » exige une liste de matériel ───────────
+    def test_materiel_sans_liste_a_renseigner(self):
+        """Mutant : cocher le point quand aucun article n'est compté ⇒ échec."""
+        from apps.stock.models import Produit
+        produit = Produit.objects.create(
+            company=self.company, nom='Câble', sku='T7-CABLE', prix_vente=10, quantite_stock=5)
+
+        def lire(bom):
+            Installation.objects.filter(pk=self.inst.pk).update(bom=bom)
+            point = next(p for p in self._fiche('Directeur')['pret_a_poser']['points']
+                         if p['cle'] == 'materiel')
+            return (point['ok'], point['libelle'], point['valeur'])
+        vide = (False, 'Liste du matériel', 'à renseigner')
+        self.assertEqual(lire([]), vide)
+        self.assertEqual(
+            lire([{'produit_id': None, 'designation': 'Rails', 'quantite': 2}]), vide)
+        self.assertEqual(
+            lire([{'produit_id': produit.pk, 'designation': 'Câble', 'quantite': 1}]),
+            (True, 'Matériel complet', '1 / 1'))
+
+    # ── T7-4 — « Non concerné » dit par quelqu'un, ou rien de renseigné ────
+    def test_dossier_reseau_a_renseigner_ou_non_concerne_dit(self):
+        """Par les routes : fiche, Matériel, Planning. Mutant : lire la valeur
+        de départ comme une réponse (ou une réponse comme un vide) ⇒ échec."""
+        api = APIClient()
+        api.force_authenticate(self.comptes['Directeur'])
+
+        def lire():
+            point = next(p for p in self._fiche('Directeur')['pret_a_poser']['points']
+                         if p['cle'] == 'dossier_82_21')
+            r = api.get(f'{BASE}materiel/')
+            self.assertEqual(r.status_code, 200, r.data)
+            materiel = next(c for c in r.data['chantiers']
+                            if c['installation_id'] == self.inst.pk)['avertissement']
+            r = api.get(f'{BASE}planning-semaine/')
+            self.assertEqual(r.status_code, 200, r.data)
+            planning = next(c for c in r.data['a_placer']
+                            if c['installation_id'] == self.inst.pk)['avertissement_dossier']
+            return (point['ok'], point['valeur'], materiel, planning)
+
+        def envoyer(**champs):
+            r = api.patch(f'{BASE}{self.inst.pk}/', champs, format='json')
+            self.assertEqual(r.status_code, 200, r.data)
+        vide = (False, 'à renseigner', 'Dossier réseau (loi 82-21) à renseigner',
+                'Dossier réseau à renseigner')
+        self.assertEqual(lire(), vide)
+        envoyer(notes='autre champ')  # n'est pas une réponse
+        self.assertEqual(lire(), vide)
+        envoyer(dossier_statut='non_concerne')
+        self.assertEqual(lire(), (True, 'Non concerné', None, None))
+        self.assertEqual(
+            list(self.inst.activites.filter(field='dossier_statut')
+                 .values_list('old_value', 'new_value')), [('—', 'Non concerné')])
+        envoyer(custom_data={})  # la réponse n'est pas effaçable par ce champ
+        self.assertEqual(lire()[:2], (True, 'Non concerné'))
+        envoyer(dossier_statut='a_deposer')
+        self.assertEqual(lire()[:2], (False, 'Dossier requis non approuvé (À déposer).'))
+
+    def test_sans_numero_pas_d_appel_et_pas_de_motif(self):
+        Client.objects.filter(pk=self.client_fiche.pk).update(telephone=None)
+        site = self._fiche('Directeur')['client_site']
+        self.assertEqual((site['telephone'], site['peut_appeler'], site['motif']),
+                         (None, False, None))

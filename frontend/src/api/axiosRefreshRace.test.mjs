@@ -20,7 +20,7 @@ import { estPanneDeRefresh, reprendreApresPanne } from './refreshCoordinator.js'
 import {
   ENTETE_PASSE_OUTRE, avecPasseOutre, brancherDemandePasseOutre,
   demanderPasseOutre, effetDuPasseOutre, estRefusFranchissable, messageDuRefus,
-  texteDuDialogue,
+  texteDuDialogue, rejeuAvecMotif,
 } from '../lib/passeOutre.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -167,10 +167,22 @@ test('la conséquence annoncée par le serveur est relue entre le refus et la r�
   assert.equal(effetDuPasseOutre(refusDeGel({ passe_outre: 'directeur' })), '')
   assert.equal(effetDuPasseOutre(refusDeGel({ passe_outre_effet: ['x'] })), '')
   const t = texteDuDialogue(messageDuRefus(erreur), effetDuPasseOutre(erreur))
-  assert.match(t.description, /^Cet acte est émis\. Le contrat sera réémis en version 3\. Ce blocage/)
+  assert.match(t.description, /^Cet acte est émis\. Le contrat sera réémis en version 3\. Le geste sera inscrit au journal d'activité\.$/)
+  const deja = texteDuDialogue('Saut refusé', "Le saut sera inscrit à l'historique du chantier.")
+  assert.equal(deja.description, "Saut refusé. Le saut sera inscrit à l'historique du chantier.")
   // P95-08 — un point final manquant ne colle pas deux phrases.
   assert.match(texteDuDialogue('Devis accepté : révisez-le', 'Il reste accepté').description,
-    /^Devis accepté : révisez-le\. Il reste accepté\. Ce blocage/)
+    /^Devis accepté : révisez-le\. Il reste accepté\. Le geste sera inscrit/)
+})
+
+test('passe-outre court (tour 6, C5-2) : une conséquence en une phrase suffit, sinon le refus reste dit', () => {
+  const refus = (passe_outre_effet, config) => ({ config, response: { status: 409, data: { detail: 'Refusé : aucun bon envoyé. Créez-le.', passe_outre_effet } } })
+  const une = "Le chantier passera à « Matériel commandé » sans bon envoyé ; ce sera inscrit à l'historique du chantier."
+  const texte = (e) => texteDuDialogue(messageDuRefus(e), effetDuPasseOutre(e)).description
+  assert.equal(texte(refus(une, { passeOutreCourt: true })), une)
+  assert.equal(texte(refus(une, {})), `Refusé : aucun bon envoyé. Créez-le. ${une}`)
+  assert.match(texte(refus('Trois étapes. Le stock sortira.', { passeOutreCourt: true })), /^Refusé : aucun bon envoyé\. .*Trois étapes\. Le stock sortira\./)
+  assert.match(texte(refus(undefined, { passeOutreCourt: true })), /^Refusé/)
 })
 
 test('avecPasseOutre pose l’en-tête sur un objet simple et sur des AxiosHeaders', () => {
@@ -213,7 +225,33 @@ test('axios.js : le refus de gel marqué est proposé puis rejoué avec l’en-t
   const src = CLIENTS['axios.js']
   assert.match(src, /if \(estRefusFranchissable\(error\)\) \{/)
   assert.match(src, /await demanderPasseOutre\(messageDuRefus\(error\), effetDuPasseOutre\(error\)\)/)
-  assert.match(src, /return api\(avecPasseOutre\(originalRequest\)\)/)
+  assert.match(src, /return api\(avecPasseOutre\(originalRequest, motif\)\)/)
+  assert.match(src, /if \(motifDemande\(error\)\) \{/)
+})
+
+test('P42-05 : le motif écrit entre dans le corps au seul endroit où le serveur le nomme, une fois', async () => {
+  const debrancher = brancherDemandePasseOutre(() => ({ motif: '  Pose en avance ' }))
+  const motif = await demanderPasseOutre('Une étape à la fois.')
+  debrancher()
+  assert.equal(motif, 'Pose en avance')
+  assert.equal(texteDuDialogue('Figé.').motif, true)
+
+  const config = avecPasseOutre({ data: '{"statut":"installe"}' }, motif)
+  assert.equal(config.data, '{"statut":"installe"}') // premier rejeu : corps intact (routes strictes)
+  const second = refusDeGel({ passe_outre: 'directeur', motif_requis: 'motif_passe_outre' }, config)
+  assert.deepEqual(rejeuAvecMotif(second).data, { statut: 'installe', motif_passe_outre: 'Pose en avance' })
+  assert.equal(rejeuAvecMotif(second), null) // jamais deux fois
+
+  // Refus sans demande de motif, ou sans passe-outre confirmé : rien ne repart.
+  assert.equal(rejeuAvecMotif(refusDeGel({ passe_outre: 'directeur' }, avecPasseOutre({}, 'x'))), null)
+  assert.equal(rejeuAvecMotif(refusDeGel({ motif_requis: 'motif_passe_outre' }, { data: '{}' })), null)
+  // Même code d'erreur ailleurs (`code: "motif_requis"`, paiements) : ce n'est pas cette demande.
+  assert.equal(rejeuAvecMotif(refusDeGel({ code: 'motif_requis' }, avecPasseOutre({}, 'x'))), null)
+  // Envoi de fichier : le champ s'ajoute au formulaire.
+  const form = new FormData()
+  form.set('statut', 'installe')
+  const rejoue = rejeuAvecMotif(refusDeGel({ motif_requis: 'motif_passe_outre' }, avecPasseOutre({ data: form }, 'x')))
+  assert.equal(rejoue.data.get('motif_passe_outre'), 'x')
 })
 
 test('passe-outre : deux questions en vol se suivent, la seconde ne ferme pas la première', async () => {

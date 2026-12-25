@@ -607,7 +607,7 @@ class ReglesCalculTests(SimpleTestCase):
             return devis.etude_params['journal_auto']['alertes']
         alertes = rafraichir(10, pvgis=lambda angle, *a: angle != 10)  # PVGIS muet à 10°
         self.assertEqual(alertes[0], autre)
-        self.assertEqual(alertes[1]['champ_lead'], 'inclinaison_deg')
+        self.assertEqual([a['champ_lead'] for a in alertes[1:]], ['inclinaison_deg', 'orientation'])  # ADEV123
         self.assertTrue(alertes[1]['message'].startswith('Inclinaison de la fiche (10°) non appliquée'))
         self.assertEqual(devis.etude_params['etude_horaire']['inclinaison_source'], 'supposee_pvgis_indisponible')
         alertes = rafraichir(10)  # PVGIS répond : calculée à l'inclinaison de la fiche

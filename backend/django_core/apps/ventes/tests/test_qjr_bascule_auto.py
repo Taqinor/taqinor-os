@@ -33,6 +33,7 @@ Lancer :
         apps.ventes.tests.test_qjr_bascule_auto -v 2
 """
 from decimal import Decimal
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -458,7 +459,7 @@ class LeDevisAutoDitSesSuppositions(_BaseAuto):
     def test_lead_sans_occupation_jour_quatre_suppositions_nommees(self):
         devis, par_champ = self._journal(facture_hiver=Decimal('600'))
         self.assertEqual(set(par_champ), {'occupation_jour', 'facture_ete',
-                                          'conso_mensuelle_kwh', 'inclinaison_deg'})
+                                          'conso_mensuelle_kwh', 'inclinaison_deg', 'orientation'})
         self.assertEqual(par_champ['occupation_jour']['code'], 'suppose_presence')
         self.assertIn('20° plein sud', par_champ['inclinaison_deg']['message'])  # fondateur 03/12/2026
         # Aucun chiffre ne change : mêmes lignes que sans journal.
@@ -466,6 +467,57 @@ class LeDevisAutoDitSesSuppositions(_BaseAuto):
                                                   email='temoin-adev123@example.com'),
                                   user=self.user, company=self.company)
         self.assertEqual(self._par_designation(devis), self._par_designation(temoin))
+
+    def test_adev123_l_orientation_supposee_a_sa_propre_alerte(self):
+        """Clause : l'inclinaison ET l'orientation supposées, chacune avec le champ de la fiche à remplir."""
+        devis, par_champ = self._journal(facture_hiver=Decimal('600'))
+        self.assertEqual(par_champ['orientation'], {
+            'code': 'suppose_orientation', 'champ_lead': 'orientation',
+            'message': "Orientation supposée plein sud : l'orientation de la fiche n'est pas prise en compte "
+                       "par ce calcul."})
+        self.assertEqual(par_champ['inclinaison_deg']['code'], 'suppose_30_plein_sud')
+        devis.refresh_from_db()
+        rangees = [a['champ_lead'] for a in devis.etude_params['journal_auto']['alertes']]
+        self.assertEqual(rangees.count('orientation'), 1)
+        self.assertEqual(rangees.index('orientation'), rangees.index('inclinaison_deg') + 1)
+
+    def test_adev123_l_alerte_orientation_ne_change_aucun_chiffre(self):
+        """Dix fiches : même devis (lignes, totaux, étude hors journal) avec et sans l'alerte."""
+        fiches = (
+            dict(facture_hiver=Decimal('600')),
+            dict(facture_hiver=Decimal('1800'), facture_ete=Decimal('2400'), ete_differente=True),
+            dict(facture_hiver=Decimal('900'), occupation_jour='present'),
+            dict(facture_hiver=Decimal('2500'), orientation='est'),
+            dict(facture_hiver=Decimal('700'), inclinaison_deg=Decimal('20')),
+            dict(facture_hiver=Decimal('1200'), ville='casa'),
+            dict(conso_mensuelle_kwh=Decimal('300')),
+            dict(conso_mensuelle_kwh=Decimal('900'), facture_hiver=Decimal('1500'), raccordement='triphase'),
+            dict(facture_hiver=Decimal('3000'), raccordement='monophase'),
+            dict(facture_hiver=Decimal('450'), taille_souhaitee_kwc=None),
+        )
+
+        def sans_identite(v):
+            # Les identifiants et l'heure de capture diffèrent d'un devis à l'autre : ce ne sont pas des chiffres.
+            if isinstance(v, dict):
+                return {c: sans_identite(x) for c, x in v.items()
+                        if c not in ('id', 'captured_at', 'journal_auto') and not c.endswith('_id')}
+            return [sans_identite(x) for x in v] if isinstance(v, list) else v
+
+        def chiffres(devis):
+            devis.refresh_from_db()
+            return (self._par_designation(devis), devis.total_ht, devis.total_ttc,
+                    sans_identite(devis.etude_params or {}))
+
+        for i, champs in enumerate(fiches):
+            with self.subTest(fiche=i):
+                with mock.patch.object(_creation, 'alerte_orientation', return_value=None):
+                    avant = build_devis_auto(
+                        lead=self._lead(email='avant-adev123-%d@example.com' % i, **champs),
+                        user=self.user, company=self.company)
+                apres = build_devis_auto(
+                    lead=self._lead(email='apres-adev123-%d@example.com' % i, **champs),
+                    user=self.user, company=self.company)
+                self.assertEqual(chiffres(apres), chiffres(avant))
 
     def test_t4_u1_002_ville_casa_calcul_sur_la_reference_dit(self):
         """Lead « casa » sans GPS : le calcul part sur Casablanca, ville de
@@ -480,7 +532,7 @@ class LeDevisAutoDitSesSuppositions(_BaseAuto):
     def test_fiche_renseignee_seul_le_30_plein_sud_reste_suppose(self):
         _devis, par_champ = self._journal(conso_mensuelle_kwh=Decimal('300'),
                                           occupation_jour='present')
-        self.assertEqual(set(par_champ), {'inclinaison_deg'})
+        self.assertEqual(set(par_champ), {'inclinaison_deg', 'orientation'})
 
     def test_kwh_declare_facture_ete_differente_dite(self):
         """ADNV4 — kWh du mois répété ×12 : la facture d'été déclarée n'est pas

@@ -48,6 +48,10 @@ DEFAULT_SHOTLIST = [
 
 PHASE_ORDER = ['avant', 'pendant', 'apres']
 
+# ACHT1517 — créneau de la photo « chantier nettoyé » du bilan du soir : une
+# photo rangée sous cette clé est le seul fait qui dit le chantier nettoyé.
+CRENEAU_CHANTIER_NETTOYE = 'chantier_nettoye'
+
 
 def seed_shotlist_slots(company):
     """Amorce les créneaux de shot list par défaut une seule fois par société
@@ -299,9 +303,9 @@ def _sync_materiel(prep):
                 for li in prep.materiel.all()}
     seen = set()
     from apps.stock.selectors import get_produit_scoped
+    from apps.stock.selectors_prestation import est_prestation
     from apps.stock.services import en_commande_chantier_par_statut
     from .selectors import quantites_deja_sorties_chantier, reservations_anterieures_map
-    from .services import _nature_ligne_bom
     anterieures = reservations_anterieures_map(installation)
     en_commande_envoye, _brouillon = en_commande_chantier_par_statut(
         installation)
@@ -314,10 +318,9 @@ def _sync_materiel(prep):
         if b['produit_id']:
             produit = get_produit_scoped(company, b['produit_id'])
         # Rejeu V2 — une PRESTATION ne se charge pas et ne « manque » pas
-        # (préparation, « Il me manque ») : même règle de nature que « À
-        # charger » (``materiel_chantiers._a_charger``), lue AUSSI sur la catégorie
-        # du jour (rejeu 3 : nature « materiel » gelée avant le classement).
-        if 'service' in (b.get('nature'), _nature_ligne_bom(produit)):
+        # (préparation, « Il me manque ») : LA définition du stock, celle
+        # du besoin et d'« À charger » ; une ligne libre se lit à sa désignation.
+        if est_prestation(produit, b.get('nature'), b['designation']):
             continue
         key = (produit.id if produit else None, b['designation'])
         seen.add(key)
@@ -450,6 +453,68 @@ def can_confirm_charge(prep):
 
 
 # ── F7/F8 — photos de l'intervention par créneau de shot list ────────────────
+def url_page_client(path, request=None):
+    """Adresse ABSOLUE d'une page publique donnée au client, sur l'ÉCRAN et
+    non sur le serveur d'API : ``PUBLIC_BASE_URL`` (le réglage qui porte
+    l'adresse publique de l'ERP) d'abord ; sans lui, l'origine de l'écran qui
+    appelle (en-tête ``Origin``, seulement si elle est une origine connue du
+    serveur) ; à défaut le constructeur commun (hôte de la requête)."""
+    from django.conf import settings
+
+    from apps.ventes.services import public_url
+    origine = (request.headers.get('Origin') or '').rstrip('/') if request is not None else ''
+    connues = {o.rstrip('/') for o in (*getattr(settings, 'CORS_ALLOWED_ORIGINS', ()),
+                                       *getattr(settings, 'CSRF_TRUSTED_ORIGINS', ()))}
+    if not getattr(settings, 'PUBLIC_BASE_URL', '') and origine and origine in connues:
+        return origine + path
+    return public_url(path, request)
+
+
+def url_photo(intervention_id, attachment_id):
+    """Adresse du FICHIER d'une photo d'intervention, servie par le module
+    (``views.photos_client.PhotoInterventionView``) dans la portée de
+    l'intervention. L'adresse générique ``records/attachments/<id>/download/``
+    rend 404 à tout compte non administrateur : ``installations.intervention``
+    n'est pas une cible déclarée du module (rejeu P4 n° 1, défaut 1)."""
+    return (f'/api/django/installations/interventions/{intervention_id}'
+            f'/photos/{attachment_id}/fichier/')
+
+
+MESSAGE_SON_RESERVE = (
+    "Enregistrement réservé au bureau : ce mémo contient un montant.")
+
+
+def son_reserve(memo, user=None):
+    """Le SON de ``memo`` est-il réservé pour ``user`` (défaut : le lecteur de
+    la requête) ? Un son ne se masque pas en partie : quand le texte du mémo
+    est réservé (``core.texte_libre.reserve``, le verdict qui masque ce texte),
+    l'enregistrement l'est tout entier. Le bureau l'entend, et qui l'a
+    enregistré aussi, même si un autre a retouché le texte depuis. Un mémo sans
+    texte n'est pas réservé : rien n'y dit un montant."""
+    from core import texte_libre
+    user = texte_libre.lecteur(user)
+    return bool(memo.audio_id) and texte_libre.reserve(memo, 'transcript', user) and (
+        memo.created_by_id is None or memo.created_by_id != user.pk)
+
+
+def sons_reserves(intervention, user=None):
+    """Les pièces jointes de l'intervention qui sont le son d'un mémo réservé
+    pour ``user`` (``son_reserve``) ; aucune requête pour le bureau."""
+    from core import texte_libre
+    if not texte_libre.masque(user):
+        return set()
+    return {m.audio_id for m in intervention.voice_memos.all() if son_reserve(m, user)}
+
+
+def url_son_memo(memo, user=None):
+    """P49-01 — adresse du SON d'un mémo (``None`` : aucun son, ou son réservé
+    au bureau, ``son_reserve``), servie par
+    ``views.photos_client.SonMemoInterventionView`` à qui lit les mémos de
+    l'intervention ; même raison que ``url_photo``."""
+    return (f'/api/django/installations/interventions/{memo.intervention_id}'
+            f'/memos/{memo.pk}/fichier/') if memo.audio_id and not son_reserve(memo, user) else None
+
+
 def intervention_photos(intervention):
     """F7 — pièces jointes (records.Attachment) de l'intervention, réutilisant
     le stockage objet générique. Renvoie le queryset trié (récentes d'abord)."""
@@ -523,6 +588,14 @@ def photos_by_slot(intervention):
         cle = _slot_of_attachment(att)
         out.setdefault(cle, []).append(att)
     return out
+
+
+def pieces_lisibles_par_creneau(intervention, user):
+    """``photos_by_slot`` telle que ``user`` la lit : sans le son d'un mémo
+    réservé (``sons_reserves``) — ni son adresse, ni sa corbeille."""
+    reserves = sons_reserves(intervention, user)
+    return {cle: [att for att in pieces if att.pk not in reserves]
+            for cle, pieces in photos_by_slot(intervention).items()}
 
 
 _SLOT_PREFIX = 'slot:'

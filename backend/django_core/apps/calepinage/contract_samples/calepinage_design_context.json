@@ -153,6 +153,7 @@
       "autoconsommation_pct": {"valeur": 62.0, "unite": "%", "source": "devis", "etat": "servi"},
       "couverture_pct": {"valeur": 55.0, "unite": "%", "source": "conception", "etat": "servi"},
       "omissions": [],
+      "plan_conception": null,
       "recalcul_en_cours": false
     }
   },
@@ -316,6 +317,7 @@
       "autoconsommation_pct": {"valeur": 62.0, "unite": "%", "source": "devis", "etat": "servi"},
       "couverture_pct": {"valeur": 55.0, "unite": "%", "source": "conception", "etat": "servi"},
       "omissions": [],
+      "plan_conception": null,
       "recalcul_en_cours": false
     }
   },
@@ -517,6 +519,7 @@
         {"grandeur": "autoconsommation_pct", "motif": "aucun lead lié : le chiffrage du devis ne peut pas être calculé"},
         {"grandeur": "couverture_pct", "motif": "aucun lead lié : le chiffrage du devis ne peut pas être calculé"}
       ],
+      "plan_conception": null,
       "recalcul_en_cours": false
     }
   },

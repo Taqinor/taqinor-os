@@ -306,6 +306,7 @@ export function useApercuEtude(ctx) {
   const roi = (modeleServi || conceptionEcran.chargement)
     ? { modele: modeleServi, chargement: conceptionEcran.chargement, message: refusConception || null,
         champ: refusDesigne?.champ || conceptionEcran.champErreur || null, reessayer: conceptionEcran.reessayer,
+        perimee: conceptionEcran.perimee, delai: conceptionEcran.delai,
         surApercu, surPose: surApercu && calepinagePose != null,
         estimation: surApercu && calepinageDuDevis?.id != null && calepinagePose == null }
     : null

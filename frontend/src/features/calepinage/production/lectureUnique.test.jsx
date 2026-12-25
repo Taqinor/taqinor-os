@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { useEffect } from 'react'
 import { useModeExpert } from '../atelier/modeExpert'
 import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
-import { formatDate, dateHeureMaroc } from '../../../lib/format'
+import { formatDate, dateHeureMaroc, formatNumber } from '../../../lib/format'
 
 vi.mock('../../../api/calepinageApi', () => ({
   default: {
@@ -717,5 +717,49 @@ describe('Expert — Production et diagramme de pertes suivent la lecture publi�
     await screen.findByTestId('r27-deja-a-jour')
     act(() => publierResultat(1, perime()))
     expect(screen.queryByTestId('r27-deja-a-jour')).toBeNull()
+  })
+})
+
+/* ACAL2015 (D-ACAL-275) — devis envoyé ET brouillon plus récent : « annonce » est réservé au devis envoyé.
+   Module voisin : EtapeResultats.test.jsx dépasse 2 000 lignes (FICHIER_MUR). */
+describe('Étape Résultats — devis envoyé et brouillon plus récent (ACAL2015)', () => {
+  beforeEach(() => {
+    configure({ asyncUtilTimeout: 8000 })
+    oublierLecturesServies()
+    declarerSource(1, `acal2015-${Math.random()}`)
+    calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
+  })
+  afterEach(() => { configure({ asyncUtilTimeout: 1000 }) })
+
+  it('« annonce » nomme le devis envoyé avec son chiffre, le brouillon est dit à part', async () => {
+    const bloc = exempleContrat('calepinage', 'calepinage_resultat', 'acal2015_conception')
+    bloc.devis_envoye.production_annuelle_kwh = 9609
+    bloc.devis_lie = { devis: 999, reference: 'DEV-202612-0055', statut: 'brouillon', a_jour: true }
+    const d = JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat', 'exemple')))
+    d.conception = bloc
+    d.ecart_devis = { devis: 999, reference: 'DEV-202612-0055', production_devis_kwh: 10570, p50_calepinage_kwh: 10570, ecart_pct: 0, mention: '' }
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: d })
+    render(<MemoryRouter><EtapeResultats calepinageId={1} /></MemoryRouter>)
+    const nombre = (n) => formatNumber(n, { decimals: 0 }).replace(/\s+/g, ' ')
+    const ligne = await screen.findByTestId('acal1638-devis-annonce')
+    expect(ligne).toHaveTextContent(`Le devis ${bloc.devis_envoye.reference} annonce : ${nombre(9609)} kWh/an`)
+    expect(ligne).not.toHaveTextContent(nombre(10570))
+    expect(screen.getByTestId('acal2015-brouillon-a-part')).toHaveTextContent(`Brouillon DEV-202612-0055 : ${nombre(10570)} kWh/an`)
+    expect(document.body).not.toHaveTextContent('Le devis annonce')
+  })
+
+  it.each(['refuse', 'expire'])('devis envoyé puis « %s », un autre envoyé ensuite : « annonce » nomme le dernier envoyé', async (statut) => {
+    const bloc = exempleContrat('calepinage', 'calepinage_resultat', 'acal2015_conception')
+    Object.assign(bloc.devis_envoye, { statut, production_annuelle_kwh: 9609, version_plus_recente: null })
+    bloc.devis_lie = { devis: 999, reference: 'DEV-202612-0055', statut: 'envoye', a_jour: true }
+    const d = JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat', 'exemple')))
+    d.conception = bloc
+    d.ecart_devis = { devis: 999, reference: 'DEV-202612-0055', production_devis_kwh: 10570, p50_calepinage_kwh: 10570, ecart_pct: 0, mention: '' }
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: d })
+    render(<MemoryRouter><EtapeResultats calepinageId={1} /></MemoryRouter>)
+    const ligne = await screen.findByTestId('acal1638-devis-annonce')
+    expect(ligne).toHaveTextContent(`Le devis DEV-202612-0055 annonce : ${formatNumber(10570, { decimals: 0 }).replace(/\s+/g, ' ')} kWh/an`)
+    expect(screen.queryByTestId('acal2015-brouillon-a-part')).toBeNull()
+    expect(document.body).not.toHaveTextContent('Devis non envoyé')
   })
 })

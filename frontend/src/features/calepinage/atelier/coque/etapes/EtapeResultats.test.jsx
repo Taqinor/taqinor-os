@@ -1980,13 +1980,13 @@ describe('Étape Résultats — un seul chiffre tant que le devis est un brouill
     expect(document.body.textContent).not.toMatch(/Le devis annonce/)
   })
 
-  it('devis envoyé ⇒ la ligne « Le devis annonce » est là', async () => {
+  it('devis envoyé ⇒ la ligne « Le devis annonce » est là, nommée par sa référence', async () => {
     const d = COMPLET()
-    d.ecart_devis = ECART_275
-    d.conception = conceptionSans({})
+    const envoye = (d.conception = conceptionSans({})).devis_envoye
+    d.ecart_devis = { ...ECART_275, devis: envoye.devis, reference: envoye.reference }
     servir(d)
     rendre()
-    expect(await screen.findByTestId('acal1638-devis-annonce')).toHaveTextContent(/^Le devis annonce : 12\s600 kWh\/an/)
+    expect(await screen.findByTestId('acal1638-devis-annonce')).toHaveTextContent(new RegExp(`^Le devis ${envoye.reference} annonce : 12\\s600 kWh/an`))
   })
 })
 

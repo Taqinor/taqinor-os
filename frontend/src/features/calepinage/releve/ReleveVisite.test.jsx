@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import process from 'node:process'
 import { resolve } from 'node:path'
 import { creerRepere, metresVersLngLat } from '../repere'
-import { cotesDuToit, JOUR_JOINTIF_MAX_M, ligneProjet } from './releveTelephone'
+import { cotesDuToit, JOUR_JOINTIF_MAX_M, ligneProjet, mesureDuCapteur } from './releveTelephone'
 import { identiteCarte } from '../CalepinageList.helpers'
 import { CHAINE_VIDE, validerAvantEnvoi } from './corpsReleve'
 import { ConfirmProvider } from '../../../providers/ConfirmProvider'
@@ -132,6 +132,15 @@ describe('Relevé de visite — la maquette, dans son ordre', () => {
     expect(screen.getByTestId('releve-photo-drone').querySelector('input[type="file"]')).toBeNull()
     expect(screen.queryByTestId('releve-hors-ligne')).toBeNull()
     expect(screen.queryByTestId('releve-note-hors-ligne')).toBeNull()
+  })
+
+  // Lot 69 — cap 160° enregistré « 340° » : le haut du téléphone vise le faîte et le pan regarde à l'opposé (ACAL516,
+  // convention de `SaisiePente`). L'écran ne disait pas comment tenir l'appareil.
+  it('« Le toit regarde vers » dit comment tenir le téléphone, comme la saisie de la pente', async () => {
+    rendre()
+    expect(await screen.findByTestId('releve-orientation'))
+      .toHaveTextContent('Posez le téléphone à plat sur le toit, le haut vers le faîte.')
+    expect(mesureDuCapteur({ betaDeg: 22, gammaDeg: 0 }, { azimutDeg: 160 }).azimutDeg).toBe(340)
   })
 
   it('la pastille « Hors ligne » et la note portent le compte RÉEL de la file', async () => {
@@ -1042,6 +1051,15 @@ describe('Relevé de visite — la pente est celle du PAN, lue comme l’atelier
     expect(screen.getByTestId('releve-pente-bouton')).toHaveTextContent('Mesurer')
   })
 
+  it('lot 69 (ACAL1313) — un pan « Toit plat » n’a pas de pente à mesurer : bouton inactif, phrase dite, rien écrit sur le pan', async () => {
+    avecZone({ roofType: 'flat', pitchDeg: 22 })
+    rendre()
+    await waitFor(() => expect(screen.getByTestId('releve-pente-valeur')).toHaveTextContent('Toit plat'))
+    expect(screen.getByTestId('releve-pente-bouton')).toBeDisabled()
+    expect(screen.getByTestId('releve-pente-aide')).toHaveTextContent('Toit plat : ce pan n’a pas de pente à saisir.')
+    expect(screen.queryByTestId('releve-pente-main')).toBeNull()
+  })
+
   it('un pan en pente sans provenance : « à confirmer » + l’aide « valeur de départ » ; tapée = « saisie à la main »', async () => {
     avecZone({ roofType: 'pitched', pitchDeg: 22 })
     rendre()
@@ -1120,6 +1138,29 @@ describe('T4-U4-020..023 — ce qui est tapé n’est jamais perdu, l’écran d
     rendre()
     await waitFor(() => expect(api.enregistrerSectionLayout).toHaveBeenCalledTimes(1))
     expect(api.enregistrerSectionLayout.mock.calls[0][1].champs.pitchDeg).toBe(18)
+  })
+
+  it.each([
+    ['la pente seule', '', 0],
+    ['la pente et l’orientation', '170', 1],
+  ])('lot 69 — pente gardée hors ligne (%s), toit devenu plat : la pente est écartée et dite, jamais « enregistrée »', async (_cas, azimut, ecritures) => {
+    rendre()
+    await screen.findByTestId('releve-projet')
+    await ouvrirSaisiesMain()
+    enLigne = false
+    taper('releve-pente-main', '18')
+    if (azimut) taper('releve-azimut-main', azimut)
+    fireEvent.click(screen.getByTestId('releve-terminer'))
+    await waitFor(() => expect(screen.getByTestId('releve-message')).toHaveTextContent('partir'))
+    cleanup()
+    api.layout.mockResolvedValue({ data: { roof_layout: { zones: [{ ...ZONE, roofType: 'flat' }] }, empreinte_document: 'emp-2' } })
+    enLigne = true
+    rendre()
+    await waitFor(() => expect(screen.getByTestId('releve-message')).toHaveTextContent('Toit plat : aucune pente à enregistrer.'))
+    expect(screen.getByTestId('releve-message').textContent).not.toMatch(/Pente[^.]*enregistrée/)
+    await waitFor(() => expect(api.enregistrerSectionLayout).toHaveBeenCalledTimes(ecritures))
+    for (const [, corps] of api.enregistrerSectionLayout.mock.calls) expect(Object.keys(corps.champs)).not.toContain('pitchDeg')
+    await waitFor(() => expect(screen.getByTestId('releve-message').textContent).toContain(azimut ? 'Orientation du toit enregistrée.' : 'aucune pente'))
   })
 
   it('EZ16 : stockage du téléphone indisponible — l’écran le dit au lieu de promettre que les mesures sont gardées', async () => {
