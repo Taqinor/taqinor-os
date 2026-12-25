@@ -541,12 +541,13 @@ class ReceptionChantierTests(TestCase):
             'id': photo.id, 'nom': 'goulotte.jpg',
             'url': f'/api/django/records/attachments/{photo.id}/download/'})
         self.assertEqual(ligne['memo'], {
-            'id': memo.id, 'transcription': None,
+            'id': memo.id, 'transcription': None, 'audio_reserve': False,
             'url': f'/api/django/installations/interventions/{pose.id}/memos/{memo.id}/fichier/'})
         VoiceMemo.objects.filter(pk=memo.pk).update(audio=None, transcript='La goulotte se décolle.')
         ligne = self._reception()['reserves'][0]
         self.assertEqual(ligne['memo'], {
-            'id': memo.id, 'url': None, 'transcription': 'La goulotte se décolle.'})
+            'id': memo.id, 'url': None, 'audio_reserve': False,
+            'transcription': 'La goulotte se décolle.'})
 
     def test_acht1509_joindre_une_photo_du_chantier_a_une_reserve(self):
         reserve = self._reserve()

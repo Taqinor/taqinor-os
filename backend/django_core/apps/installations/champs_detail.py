@@ -7,7 +7,8 @@ nécessaire.
 
 ``PeutSupprimerTexteLu`` : le droit d'effacer la ligne qui porte un texte libre.
 
-``SonDuMemo`` : l'adresse du son d'un mémo vocal."""
+``SonDuMemo``, ``SonReserve`` : l'adresse du son d'un mémo vocal, ou le fait
+qu'il est réservé au bureau ; ``SonDuMemoSerializer`` porte les deux."""
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
@@ -35,11 +36,31 @@ class PeutSupprimerTexteLu(serializers.ReadOnlyField):
 
 @extend_schema_field(serializers.CharField(allow_null=True))
 class SonDuMemo(serializers.ReadOnlyField):
-    """P49-01 — l'adresse du son, servie à qui lit le mémo (``url_son_memo``)."""
+    """P49-01 — l'adresse du son, servie à qui a le droit de l'entendre
+    (``url_son_memo``) ; ``null`` sinon."""
 
     def __init__(self, **kwargs):
         super().__init__(source='*', **kwargs)
 
     def to_representation(self, memo):
         from .field_services import url_son_memo
-        return url_son_memo(memo)
+        return url_son_memo(memo, self.parent._lecteur())
+
+
+@extend_schema_field(serializers.BooleanField())
+class SonReserve(serializers.ReadOnlyField):
+    """Le mémo a un son que ce lecteur n'entend pas (``son_reserve``) : l'écran
+    le dit, au lieu d'un lecteur mort."""
+
+    def __init__(self, **kwargs):
+        super().__init__(source='*', **kwargs)
+
+    def to_representation(self, memo):
+        from .field_services import son_reserve
+        return son_reserve(memo, self.parent._lecteur())
+
+
+class SonDuMemoSerializer(serializers.Serializer):
+    """Les deux champs du son, à poser devant ``SansMontantMixin``."""
+    audio_url = SonDuMemo()
+    audio_reserve = SonReserve()

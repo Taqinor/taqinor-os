@@ -23,7 +23,7 @@ from core.unicite import UniciteEn409Mixin
 from .garde_absence import PoseEquipePresenteMixin
 from .listes_prechargees import totaux_temps_memo
 from .carte_chantier import champ_de_carte
-from .champs_detail import ComplementDetail, PeutSupprimerTexteLu, SonDuMemo
+from .champs_detail import ComplementDetail, PeutSupprimerTexteLu, SonDuMemoSerializer
 from .serializers_droits import DroitsDuDetailMixin
 from .nom_client import ClientNomChantierMixin, ClientNomInterventionMixin, NomPersonneLu, nom_personne
 from .selectors_recette import filtre_reserves_ouvertes, retrait_reserve
@@ -1088,15 +1088,14 @@ class MaterielConsommationSerializer(SansMontantMixin, serializers.ModelSerializ
 
 
 # ── F13/F14 — mémo vocal ──────────────────────────────────────────────────────
-class VoiceMemoSerializer(SansMontantMixin, serializers.ModelSerializer):
-    audio_url = SonDuMemo()  # P49-01
+class VoiceMemoSerializer(SonDuMemoSerializer, SansMontantMixin, serializers.ModelSerializer):  # P49-01
     created_by_nom = NomPersonneLu(source='created_by')  # ACHT1503
     peut_supprimer = PeutSupprimerTexteLu('transcript')  # P48-01
 
     class Meta:
         model = VoiceMemo
-        fields = ['id', 'intervention', 'cible', 'audio', 'audio_url', 'transcript', 'transcrit',
-                  'created_by_nom', 'date_creation', 'peut_supprimer']
+        fields = ['id', 'intervention', 'cible', 'audio', 'audio_url', 'audio_reserve', 'transcript',
+                  'transcrit', 'created_by_nom', 'date_creation', 'peut_supprimer']
         read_only_fields = ['intervention', 'audio', 'transcrit', 'date_creation']
 
 

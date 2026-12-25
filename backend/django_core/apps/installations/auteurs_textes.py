@@ -14,6 +14,7 @@ _PORTE_PAR = {
     'reserve': {'description': 'created_by_id', 'resolution': 'levee_par_id', 'motif_retrait': 'retiree_par_id'},
     'voicememo': {'transcript': 'created_by_id'},
     'photoannotation': {'caption': 'created_by_id'},
+    'componentserial': {'designation': 'created_by_id'},
 }
 
 

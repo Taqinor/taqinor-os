@@ -103,14 +103,16 @@ def _piece(piece):
 
 def _memo(memo):
     """La note dictée d'une réserve ; ``transcription`` ``None`` tant qu'il
-    n'y a aucun texte (le libellé « Non transcrit… » n'en est pas un)."""
-    from .field_services import url_son_memo
+    n'y a aucun texte (le libellé « Non transcrit… » n'en est pas un).
+    ``audio_reserve`` : un son existe, réservé au bureau (``url`` ``None``)."""
+    from .field_services import son_reserve, url_son_memo
     from .swappable import TRANSCRIPTION_NON_CONFIGUREE
     from core.texte_libre import sans_montant
     if memo is None:
         return None
     texte = (memo.transcript or '').strip()
     return {'id': memo.pk, 'url': url_son_memo(memo),
+            'audio_reserve': son_reserve(memo),
             'transcription': (sans_montant(texte)
                               if texte != TRANSCRIPTION_NON_CONFIGUREE and texte else None)}
 

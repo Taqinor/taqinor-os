@@ -573,6 +573,14 @@ describe('Mémos — corbeille selon le droit servi, jamais sans confirmation (P
     expect(screen.queryByRole('button', { name: 'Supprimer le mémo 1' })).toBeNull()
   })
 
+  it('son réservé au bureau : la phrase à la place du lecteur ; les autres s\'écoutent', async () => {
+    ouvrir([{ ...MEMO, audio_url: null, audio_reserve: true }, { ...MEMO, id: 4, audio_url: '/memos/4/fichier/', audio_reserve: false }])
+    expect(await screen.findAllByText('Enregistrement réservé au bureau')).toHaveLength(1)
+    const lecteurs = document.querySelectorAll('audio')
+    expect(lecteurs).toHaveLength(1)
+    expect(lecteurs[0]).toHaveAttribute('src', '/memos/4/fichier/')
+  })
+
   it('la question cite le mémo ; annuler ne supprime rien, confirmer supprime', async () => {
     const user = ouvrir([MEMO])
     const corbeille = await screen.findByRole('button', { name: 'Supprimer le mémo 1' })
