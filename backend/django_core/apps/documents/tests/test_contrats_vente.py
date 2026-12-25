@@ -23,6 +23,7 @@ from apps.documents import receivers as R
 from apps.documents.contrats import contenu as K
 from apps.documents.contrats import ecarts_vente as E
 from apps.documents.contrats import etapes_paiement as EP
+from apps.documents.contrats import faits_chantier as F
 from apps.documents.contrats import liens as L
 from apps.documents.contrats import piece_vente as PV
 from apps.documents.contrats import selectors as Sel
@@ -1122,3 +1123,80 @@ class PieceVenteTests(SimpleTestCase):
                     a['paragraphes'] = ['Prévu au contrat CTR-2026-11-0007.']
                 self.assertEqual(E.ecarts_de_vente(
                     acte, lecture_de(acte, vente_pure())), set())
+
+
+# ── L'étape du chantier (D-ACTR-3) ──────────────────────────────────────────
+
+ETAPE_PV = ("Le chantier n'est pas encore « Installé » : en signant ce "
+            "procès-verbal, le client reconnaît une installation achevée et "
+            "les garanties commencent ce jour.")
+ETAPE_QUITUS = "Le chantier n'est pas encore « Réceptionné » : "
+
+
+class StatutChantierPurTests(SimpleTestCase):
+    """Le procès-verbal attend « Installé », le quitus « Réceptionné » : dit,
+    jamais imposé."""
+
+    def _dits(self, type_acte, statut_chantier, statut=T.BROUILLON):
+        chantier = Installation(statut=statut_chantier)
+        return F.avertissements_etape(SimpleNamespace(
+            type=type_acte, statut=statut, chantier=chantier))
+
+    def test_la_phrase_suit_l_etape(self):
+        for etape, pv, quitus in (
+                ('signe', True, True), ('en_cours', True, True),
+                ('installe', False, True), ('receptionne', False, False),
+                ('cloture', False, False),
+                # Anciens noms : « pose » vaut « Installé ».
+                ('pose', False, True), ('mise_en_service', False, False)):
+            with self.subTest(etape):
+                self.assertEqual(self._dits(T.RECEPTION, etape),
+                                 [ETAPE_PV] if pv else [])
+                dits = self._dits(T.CLOTURE, etape)
+                self.assertEqual(len(dits), int(quitus))
+                self.assertTrue(all(d.startswith(ETAPE_QUITUS) for d in dits))
+
+    def test_seuls_les_actes_encore_a_signer(self):
+        self.assertEqual(self._dits(T.RECEPTION, 'signe', T.EMIS), [ETAPE_PV])
+        for type_acte, statut in (
+                (T.RECEPTION, T.SIGNE), (T.RECEPTION, T.ANNULE),
+                (T.CLOTURE, T.EMIS), (T.CONTRAT, T.BROUILLON),
+                (T.LIVRAISON, T.BROUILLON)):
+            with self.subTest(type_acte, statut=statut):
+                self.assertEqual(self._dits(type_acte, 'signe', statut), [])
+
+    def test_servi_par_l_acte_meme_sans_devis(self):
+        for statut, vente in ((T.BROUILLON, vente_pure()),
+                              (T.BROUILLON, None), (T.EMIS, vente_pure())):
+            acte = acte_pur(T.RECEPTION)
+            lecture = lecture_de(acte, vente)
+            acte.statut, acte.contenu = statut, {}
+            acte.chantier = Installation(statut='planifie')
+            acte.surcharges_ar = {}
+            with self.subTest(statut, vente=bool(vente)), \
+                    mock.patch.object(K, '_avertissements_arabe',
+                                      lambda *a: []):
+                self.assertIn(ETAPE_PV, K.avertissements(acte, lecture=lecture))
+
+
+class StatutChantierTests(TestCase):
+
+    def test_pv_reception_et_quitus_avant_la_pose_avertissent(self):
+        v = Vente(self)
+
+        def dits(type_acte):
+            r = api(v.user).get(DOSSIER.format(v.chantier.pk))
+            self.assertEqual(r.status_code, 200, getattr(r, 'data', r))
+            acte = next(a for a in r.data['actes'] if a['type'] == type_acte)
+            return [a for a in acte['avertissements'] if 'pas encore «' in a]
+
+        for etape, pv, quitus in (
+                ('en_cours', 1, 1), ('installe', 0, 1), ('pose', 0, 1),
+                ('receptionne', 0, 0)):
+            Installation.objects.filter(pk=v.chantier.pk).update(statut=etape)
+            with self.subTest(etape):
+                self.assertEqual(dits(T.RECEPTION), [ETAPE_PV] * pv)
+                self.assertEqual(len(dits(T.CLOTURE)), quitus)
+        Installation.objects.filter(pk=v.chantier.pk).update(statut='en_cours')
+        figer(v.acte(T.RECEPTION), T.EMIS)
+        self.assertEqual(dits(T.RECEPTION), [ETAPE_PV])
