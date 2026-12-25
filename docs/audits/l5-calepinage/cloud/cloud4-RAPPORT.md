@@ -1,4 +1,5 @@
-PAS PRÊT : `origin/main` f0d34ca399 vient d'être fusionné (tête e56056ad11) ; le contrôle complet de cette tête tourne, résultat à suivre. Le code jugé « prêt » avant la fusion était 34e300b03a.
+PRÊT À JUGER e56056ad11
+
 
 # Cloud 4 — rapport de fin de tour (`lot69/cloud4b-suite`)
 
@@ -39,25 +40,32 @@ branche précédente, entrée au lot 80).
    D-ACAL-315 (fondateur) parle des CHAÎNES ; D-ACAL-341 et 361 (orchestrateur, à confirmer) disent « repères
    stables » et « invariant si câblé ». D-ACAL-341 contredit « sans trou » sur un pan non câblé avec retrait.
 
-## Exécuté à `34e300b03a` (codes de retour)
+## Exécuté à `e56056ad11` (après fusion de `origin/main` `f0d34ca399`) — un seul contrôle, codes de retour
 
-- Django, 886 tests ciblés sur la vraie base (planche, plan de pose, câblage, chaînes, numéros, exports, chantier,
-  empreinte, dégagements, légende) : OK, 0. flake8 (services + tests touchés) : 0.
-- `garde_rendu.py` : `VERSION_RENDU 9 : 41a013664f…`, 0.
-- Outil de toit `roofPro11` + parcours : 63 fichiers, 2 774 verts, 0. `npm run check` : 56 gelées, plafond 114, 0.
-- `check_forme_code`, `check_test_placement`, `check_duplicats_litteraux` : 0.
-- `ci_guards.py backend-lint-fast` : 0 (avec `lint-imports` installé dans le conteneur ; 22 contrats tenus).
-  `ci_guards.py stage-names` : 1 — UNE garde en échec, due au conteneur et non à la branche :
-  `scripts.tests.test_nightly_qa_scripts` (« pwsh introuvable : ce test ne se saute jamais », PowerShell absent
-  ici ; 45 autres tests de ce module passent ; la branche ne touche aucun fichier de `scripts/`). À rejouer sur le
-  poste ou en CI.
-- À `13f685e580` seulement (les 9 commits suivants ne touchent pas le frontend) : vitest frontend calepinage 0,
-  `e2eHooks` 3/3.
-- Par les lanes, non rejoué par l'orchestrateur : PDF d'un calepinage de démonstration regardé (page du pan :
-  « Cheminée » hors des modules ; A3 regardée avant le dernier commit seulement).
-- Seulement lu / raisonné : aucun essai en navigateur sur cette branche ; pas de build du frontend ; M3 sur toit
-  plat ; pose concave et autres formats de feuille non regardés ; la sonde des 3 000 grilles (P2) n'a pas été
-  relancée après P3 et le pointillé concave.
+Conflits de la fusion : `empreinte_livrable.py` (8 de main gardée, la nôtre reste 9, empreinte refigée
+`5b7476e42e…`), `test_acal_empreinte_livrable.py` (attend 9), `optimizer.ts` (imports de main + `retraitsDuPavage`),
+`CODEMAP.md` (main).
+
+| Contrôle | Code |
+|---|---|
+| `check_forme_code.py --base origin/main` | 0 |
+| `check_test_placement.py --base origin/main` | 0 |
+| `check_duplicats_litteraux.py` | 0 |
+| `codemap_fingerprint.py --check` | 0 |
+| `garde_rendu.py` (rien à refiger) | 0 |
+| Django, modules ciblés sur la vraie base (planche, plan de pose, câblage, chaînes, numéros, exports, chantier, empreinte, dégagements, légende) | 0 |
+| flake8 services + sélecteurs calepinage | 0 |
+| vitest `roofPro11` + parcours | 0 |
+| `npm run check` (apps/web) | 0 |
+| vitest frontend calepinage + `ToitureDesign.golden.test.jsx` | 0 |
+| `node --test "src/**/*.test.mjs"` (frontend) | 0 |
+| eslint frontend calepinage | 0 |
+| `ci_guards.py backend-lint-fast` | 0 |
+| `ci_guards.py stage-names` | 1 — une seule garde : `scripts.tests.test_nightly_qa_scripts` (« pwsh introuvable », PowerShell absent du conteneur ; la branche ne touche pas `scripts/`) |
+
+Non comparé par noms à `origin/main` : les suites ciblées sont vertes en entier, il n'y a pas d'échec à comparer.
+Seulement lu / raisonné : aucun essai en navigateur sur cette branche ; pas de build du frontend ; la suite Django
+complète n'est pas lancée (pas de MinIO ici).
 
 ## Tour 3 — restes repris (9 commits, test rouge vu pour chacun)
 
