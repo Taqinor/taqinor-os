@@ -46,9 +46,9 @@ describe('PlanificationPage (WR10)', () => {
 
   // D-CHL5-65 — même règle que le serveur (`voit_le_cout`) : Directeur ET droit au prix d'achat.
   it.each([
-    ['Directeur', ['journal_activite_voir', 'prix_achat_voir'], true],
-    ['Directeur', ['journal_activite_voir'], false],
-    ['Administrateur', ['prix_achat_voir'], false],
+    ['Directeur', ['passe_outre_directeur', 'prix_achat_voir'], true],
+    ['Directeur', ['passe_outre_directeur'], false],
+    ['Administrateur', ['journal_activite_voir', 'prix_achat_voir'], false],
   ])('outils chantier : synthèse coût/marge, %s avec %j → %s', async (role_nom, permissions, visible) => {
     renderAvecAuth(<OutilsChantierTab />, { role: 'admin', role_nom, permissions }, { routeur: false })
     await waitFor(() => expect(api.getInstallations).toHaveBeenCalled())
