@@ -2,24 +2,23 @@ Schéma unifilaire — installation photovoltaïque
 Schéma de principe
 Panneau Canadian
 Solar 710W
-16 modules · 710 Wc
-2 × 8 modules
+17 modules · 710 Wc
+1 × 9 modules
 Coffret DC
-2 chaîne(s) raccordée(s)
+1 chaîne(s) raccordée(s)
 Onduleur hybride
 Deye 10kW Triphasé
 10,0 kW · triphasé
 2 entrée(s) MPPT · η 97,0 %
 Chaîne 1
-Chaîne 2
-MPPT · 1/1 chaîne(s)
+MPPT 1 · 1 chaîne(s)
 Barrette de terre unique — liaison équipotentielle des masses (T1 / T2)
 Nomenclature des équipements
 Repère
 Désignation
 Qté
 Panneau Canadian Solar 710W
-16 u
+17 u
 Onduleur hybride Deye 10kW Triphasé
 1 u
 QDC1
@@ -43,11 +42,12 @@ Barrette de terre
 Calibres et sections à calculer : aucune norme électrique choisie.
 Schéma de principe
 Client
-cloud8-J original my1cxcxe1
+cloud8-J original my2hv2hv1
 Référence
-cloud8-J original my1cxdvb2
+cloud8-J original my2hv3kp2 — Provisoire — conception
+en recalcul
 Puissance crête
-11,36 kWc
+12,07 kWc
 Modules
 Panneau Canadian Solar 710W
 Onduleur
@@ -55,7 +55,7 @@ Onduleur hybride Deye 10kW Triphasé
 Régime / phases
 Régime non précisé · triphasé
 Date
-24/12/2026
+25/12/2026
 Indice
 A
 Calibres et sections non calculés : aucune norme électrique n'est choisie — choisissez-la dans « Norme électrique » des

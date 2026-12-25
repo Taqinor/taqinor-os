@@ -1,6 +1,6 @@
 ===== resultats
 Calepinages
-cloud8-E 2152 MY2BSSS4203 — Casablanca
+cloud8-E 2152 MY2GI6I9739 — Casablanca
 16 panneaux · 11,52 kWc · 1 onduleur 10 kW — enregistré : 8 panneaux · 5,68 kWc
 Montrer au client
 
@@ -12,7 +12,7 @@ Guidé
 Expert
 Resynchroniser le devis
 
-Calepinage cloud8-E 2152 MY2BSSS4203 chargé. Ajustez la conception, puis « Enregistrer le calepinage ».
+Calepinage cloud8-E 2152 MY2GI6I9739 chargé. Ajustez la conception, puis « Enregistrer le calepinage ».
 
 À régler
 
@@ -50,7 +50,7 @@ kWh
 De la consommation
 46
 %
-Consommation comptée par an : 4 392 kWh au calepinage, d'après « saisie du calepinage » ; 18 930 kWh au devis DEV-202612-0004, d'après « fiche du lead : facture d'hiver et facture d'été ». La part de la consommation couverte n'est pas calculée sur la même base.
+Consommation comptée par an : 4 392 kWh au calepinage, d'après « saisie du calepinage » ; 18 930 kWh au devis DEV-202612-0003, d'après « fiche du lead : facture d'hiver et facture d'été ». La part de la consommation couverte n'est pas calculée sur la même base.
 Pourquoi ce chiffre ?
 Pertes au total
 26,5
@@ -60,7 +60,7 @@ Pertes au total
 %
 Même site, mêmes panneaux, sans la perte par faible éclairement, que PVGIS compte
 
-Le devis lié DEV-202612-0004 : L'économie annuelle n'est pas la même : 15 121 MAD par an au devis, 14 197 pour la conception du calepinage. « Resynchroniser le devis » (étape Documents) montre ce qui changerait.
+Le devis lié DEV-202612-0003 : L'économie annuelle n'est pas la même : 15 121 MAD par an au devis, 14 197 pour la conception du calepinage. « Resynchroniser le devis » (étape Documents) montre ce qui changerait.
 
 4 points électriques restent à régler : le résultat peut changer. Aller à l’étape Électrique
 
@@ -227,7 +227,7 @@ Production sur la durée : la fiche du module ne porte pas sa dégradation. Non 
 Préparer les documents
 ===== electrique
 Calepinages
-cloud8-E 2152 MY2BSSS4203 — Casablanca
+cloud8-E 2152 MY2GI6I9739 — Casablanca
 16 panneaux · 11,52 kWc · 1 onduleur 10 kW — enregistré : 8 panneaux · 5,68 kWc
 Montrer au client
 
@@ -239,7 +239,7 @@ Guidé
 Expert
 Resynchroniser le devis
 
-Calepinage cloud8-E 2152 MY2BSSS4203 chargé. Ajustez la conception, puis « Enregistrer le calepinage ».
+Calepinage cloud8-E 2152 MY2GI6I9739 chargé. Ajustez la conception, puis « Enregistrer le calepinage ».
 
 À régler
 
@@ -297,7 +297,7 @@ Onduleur réseau Huawei 5kW Monophasé (Huawei) · En stock
 Nombre d’onduleurs de ce modèle
 Enregistrer
 
-Repris du devis DEV-202612-0004 (option avec batterie) : Onduleur hybride Deye 10kW Triphasé · 1 onduleur · chaînes de 8 modules.
+Repris du devis DEV-202612-0003 (option avec batterie) : Onduleur hybride Deye 10kW Triphasé · 1 onduleur · chaînes de 8 modules.
 
 Schéma électrique
 Dessiné tout seul à partir du raccordement
@@ -309,10 +309,10 @@ Batterie Deye BOS-B Pro haute tension — 16 kWh (Deye) · En stock
 Batterie Dyness 10 kWh (Dyness) · En stock
 Batterie Dyness 5 kWh (Dyness) · En stock
 Batterie Dyness PowerBrick SC 16 kWh (Dyness) · En stock
-cloud8-E Batterie A MY2BSSST313 · En stock
-cloud8-E Batterie B MY2BSSST313 · En stock
+cloud8-E Batterie A MY2GI6IV49 · En stock
+cloud8-E Batterie B MY2GI6IV49 · En stock
 
-Aucune batterie désignée ici : le schéma montre la batterie du devis (« 1 × cloud8-E Batterie A MY2BSSST313 + 1 × cloud8-E Batterie B MY2BSSST313 », 2 unités).
+Aucune batterie désignée ici : le schéma montre la batterie du devis (« 1 × cloud8-E Batterie A MY2GI6IV49 + 1 × cloud8-E Batterie B MY2GI6IV49 », 2 unités).
 
 Réglages avancés
 Voir les résultats

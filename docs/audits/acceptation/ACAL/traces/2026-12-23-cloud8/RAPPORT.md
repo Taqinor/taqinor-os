@@ -4,9 +4,15 @@ Branche `lot69/cloud8-preuves`. Aucune tâche n'est cochée par cette session. P
 `pile/bouchon_pvgis.py`) : aucun chiffre de production n'est prouvé, seulement des écrans, phrases, états et égalités.
 
 ## FAIT FOI
-sha joué : 235d6c3b2a (`origin/main`, lot 80) — rejeu complet du 25/12/2026, 13 specs l'une après l'autre sur une pile propre, 144 étapes, 40 rouges. Tableau étape par étape : `sorties-235d6c3b2/TABLEAU.md` ; sorties brutes à côté ; traces Playwright des étapes couvertes : `playwright-235d6c3b2/` ; enregistrement : `../../2026-12-25-235d6c3b2.md`. Lot 81 : pas encore dans `origin/main`, non joué.
+sha joué : 728c389e12 (`origin/main`, lot 81) — rejeu complet du 25/12/2026, 13 specs l'une après l'autre sur une pile propre, 144 étapes, 32 rouges. Tableau : `sorties-728c389e1/TABLEAU.md` ; sorties brutes à côté ; traces Playwright des étapes couvertes : `playwright-728c389e1/` ; enregistrement : `../../2026-12-25-728c389e1.md`. Le rejeu du lot 80 (235d6c3b2a, 40 rouges) reste à côté (`sorties-235d6c3b2/`, `../../2026-12-25-235d6c3b2.md`).
 
-PROUVÉE (toutes étapes vertes à ce rejeu) : ACAL1298, 1311, 2052, 2150, 2152, 2153, 2154, 2161, 2162, 2163, 2170, 2171, 2172, 2174, 2175, 2176, 2177, 792, 813.
+Changements du lot 80 au lot 81 (étapes passées de rouge à vert, aucune de vert à rouge) : pans superposés `L74.P102-01-DEVIS-APPROBATEUR`, `-NON-APPROBATEUR`, `-CORRIGE` (le serveur refuse maintenant) ; `C7.2146`, `P81.ACAL2146-ecran`, `P81.ACAL2146-variante` ; `P81.ACAL2167-voir-pan-a-la-main` ; `P76.montrer-client`.
+- ACAL1314 passe à PROUVÉE (verte dans `acal20` et `acal23`).
+- ACAL2146 reste rouge par `C7.2146-assistant` et `P81.ACAL2146-assistant` seulement (« corrigé en place » dans la confirmation de l'assistant).
+- ACAL2167 reste rouge par `L73.2167-AUTO` seulement.
+Ce qui suit vaut pour le lot 81 avec ces trois corrections ; le reste des listes est inchangé.
+
+PROUVÉE (toutes étapes vertes à ce rejeu) : ACAL1298, 1311, 1314, 2052, 2150, 2152, 2153, 2154, 2161, 2162, 2163, 2170, 2171, 2172, 2174, 2175, 2176, 2177, 792, 813.
 - Nouvelles depuis b8fbad3093 : ACAL2150 (parcours à toutes clauses `acal21`, la ligne d'écart du PDF est affirmée), ACAL792 et ACAL813 (clauses manquantes jouées dans `acal23`).
 
 DÉFAUT (rouge à ce rejeu, défaut du produit lu dans le code) : ACAL2158 (« 1.1 KW », `PompagePanel.jsx` ~776) ; ACAL2159 (20° « supposée » au lieu des 25° saisis, `inclinaison_residentielle.py::plan_du_devis`) ; ACAL2166 (la consigne du tracé bouge encore au téléphone, 6,4 px, `BandeauxCoque.jsx`) ; ACAL2146 (annonce 83 800 MAD et câble 60→120, la V2 créée vaut 82 900 et garde 60, `apercu_resynchro.py::apercu_de_resynchronisation` ; « corrigé en place » dans `agent_actions.py` `PUBLIER_DEVIS.confirm_summary`) ; ACAL2164 (« 1 posés », « 1 panneaux », `affichageErp.ts`, `chiffresVariante.ts`, `constructeur.js::accorderNote`) ; ACAL2088 (toit à 29 % de la carte, `cadrageToit.ts::cadrerALaFermeture`) ; ACAL1312 et ACAL1835 (28 contrôles visibles pour 22 au plus) ; ACAL700 (« Renseigner » donne le focus à « Nom », `ResultatIncomplet.jsx::ficheDuPanneau`, `StockList.jsx` ~1071) ; pans superposés P102-01 (le serveur ne bloque pas ; lot 81 annoncé).
