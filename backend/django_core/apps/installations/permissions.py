@@ -63,7 +63,7 @@ ROLE_TECHNICIEN = 'Technicien'
 ACTIONS_FICHE_DU_BUREAU = frozenset({
     'create', 'update', 'partial_update', 'creer_depuis_devis',
     'annuler', 'reactiver', 'avancer_etape', 'mise_en_service',
-    'reception_definitive', 'planifier_pose',
+    'reception_definitive', 'planifier_pose', 'deplacer_pose',
     # Écrire au client du chantier est un geste du bureau (``peut_ecrire_au_client``).
     'lien_whatsapp',
 })

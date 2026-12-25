@@ -345,6 +345,7 @@ class FicheReserveeAuBureauTests(TestCase):
             ('post', self._url('mise-en-service/'), {}),
             ('post', self._url('reception-definitive/'), {}),
             ('post', self._url('planifier-pose/'), {}),
+            ('post', self._url('deplacer-pose/'), {}),
             ('post', f'{self.BASE}', {'reference': 'CH-X'}),
             ('post', f'{self.BASE}creer-depuis-devis/', {}),
         ]

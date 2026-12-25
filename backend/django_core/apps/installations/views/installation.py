@@ -286,10 +286,10 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
             qs = qs.filter(technicien_responsable_id=technicien)
         if type_inst:
             qs = qs.filter(type_installation=type_inst)
-        # N9 — « Mes chantiers » : ceux dont l'utilisateur courant est
-        # l'installateur responsable (résolu côté serveur, jamais du corps).
+        # N9 — « Mes chantiers » : dont je suis responsable, ou où je pose (ACHT1916).
         if params.get('mine') in ('1', 'true', 'only'):
-            qs = qs.filter(technicien_responsable=self.request.user)
+            from ..selectors_portee import mes_chantiers
+            qs = mes_chantiers(qs, self.request.user)
         # Annulé = drapeau, pas une étape (comme « Perdu »). Par défaut on
         # montre tout ; ?annule=only / ?annule=sans pour filtrer côté UI.
         if self.action == 'list':
@@ -347,7 +347,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         # ACHT1426 — décision fondateur 19/12/2026 : le Technicien remplit les
         # cases, la fiche (champs, dates, statut, annulation) reste au bureau.
         bureau = [FicheReserveeAuBureau()] if self.action in ACTIONS_FICHE_DU_BUREAU else []
-        if self.action == 'planifier_pose':  # CHTA5 — date + technicien + intervention de pose.
+        if self.action in ('planifier_pose', 'deplacer_pose'):  # CHTA5 — date + technicien + intervention de pose.
             return [IsResponsableOrAdmin(), DroitDeLaGrille('installation_gerer')(),
                     DroitDeLaGrille('intervention_gerer')(),
                     DroitDeLaGrille('technicien_assign', champ='technicien')()] + bureau

@@ -864,6 +864,9 @@ const installationsApi = {
     api.get(`/installations/chantiers/${id}/lien-whatsapp/`, { params: { message }, suppressErrorToast: true }),
   planifierPose: (id, corps) =>
     api.post(`/installations/chantiers/${id}/planifier-pose/`, corps, { suppressErrorToast: true }),
+  // ACHT1935 — tous les jours d'une pose, ou aucun (contrat chantier_deplacer_pose.json).
+  deplacerPose: (id, corps) =>
+    api.post(`/installations/chantiers/${id}/deplacer-pose/`, corps, { suppressErrorToast: true }),
   // ACHT1902 — réponse du CLIENT sur sa page publique (jeton du lien, sans compte) :
   // confirmer la date de pose ou en proposer une autre (contrat
   // chantier_confirmation_date_pose.json) ; la page dit elle-même un refus.

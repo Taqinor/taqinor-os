@@ -251,16 +251,17 @@ class LienWhatsappTests(TestCase):
 
     # ── Rejeu P4 n° 1 / D-CHL5-19 — le technicien coche et relève, il ne
     #    modifie, ne valide, n'annule ni ne supprime une intervention ──────
-    def _refus_bureau(self, reponse):
-        from apps.installations.droits_intervention import MESSAGE_RESERVE_AU_BUREAU
+    def _refus_bureau(self, reponse, geste):
+        """ACHT1979 — le refus nomme le geste essayé."""
+        from apps.installations.droits_intervention import GESTES_AU_BUREAU
         self.assertEqual(reponse.status_code, 403, reponse.content)
-        self.assertEqual(reponse.json()['detail'], MESSAGE_RESERVE_AU_BUREAU)
+        self.assertEqual(reponse.json()['detail'], GESTES_AU_BUREAU[geste])
 
     def test_technicien_ne_valide_pas_une_intervention_403(self):
         iv = self._intervention()
         avant = iv.statut
         self._refus_bureau(_auth(self.technicien).patch(
-            f'{INTERVENTIONS}{iv.pk}/', {'statut': 'validee'}, format='json'))
+            f'{INTERVENTIONS}{iv.pk}/', {'statut': 'validee'}, format='json'), 'valider')
         iv.refresh_from_db()
         self.assertEqual(iv.statut, avant)
 
@@ -269,20 +270,20 @@ class LienWhatsappTests(TestCase):
         avant = iv.date_prevue
         self._refus_bureau(_auth(self.technicien).patch(
             f'{INTERVENTIONS}{iv.pk}/',
-            {'statut': 'en_route', 'date_prevue': '2031-01-15'}, format='json'))
+            {'statut': 'en_route', 'date_prevue': '2031-01-15'}, format='json'), 'redater')
         iv.refresh_from_db()
         self.assertEqual(iv.date_prevue, avant)
 
     def test_technicien_n_annule_pas_une_intervention_403(self):
         iv = self._intervention()
         self._refus_bureau(_auth(self.technicien).post(
-            f'{INTERVENTIONS}{iv.pk}/annuler/', {'motif': 'Erreur'}, format='json'))
+            f'{INTERVENTIONS}{iv.pk}/annuler/', {'motif': 'Erreur'}, format='json'), 'annuler')
         iv.refresh_from_db()
         self.assertFalse(iv.annulee)
 
     def test_technicien_ne_supprime_pas_une_intervention_403(self):
         iv = self._intervention()
-        self._refus_bureau(_auth(self.technicien).delete(f'{INTERVENTIONS}{iv.pk}/'))
+        self._refus_bureau(_auth(self.technicien).delete(f'{INTERVENTIONS}{iv.pk}/'), 'supprimer')
         self.assertTrue(type(iv).objects.filter(pk=iv.pk).exists())
 
     # ── ACHT1529 — valider, annuler, redater : réservés au bureau ─────────
@@ -291,7 +292,7 @@ class LienWhatsappTests(TestCase):
         avant = iv.date_prevue
         self._refus_bureau(_auth(self.technicien).post(
             f'{INTERVENTIONS}{iv.pk}/confirmer-rdv/',
-            {'confirme': True, 'date_prevue': '2031-01-15'}, format='json'))
+            {'confirme': True, 'date_prevue': '2031-01-15'}, format='json'), 'redater')
         iv.refresh_from_db()
         self.assertEqual(iv.date_prevue, avant)
 
@@ -300,7 +301,7 @@ class LienWhatsappTests(TestCase):
         avant = iv.date_prevue
         self._refus_bureau(_auth(self.technicien).post(
             f'{INTERVENTIONS}replanifier-en-masse/',
-            {'jour': str(avant), 'intervention_ids': [iv.pk]}, format='json'))
+            {'jour': str(avant), 'intervention_ids': [iv.pk]}, format='json'), 'redater')
         iv.refresh_from_db()
         self.assertEqual(iv.date_prevue, avant)
 
@@ -322,7 +323,6 @@ class LienWhatsappTests(TestCase):
     def test_le_bureau_n_est_pas_refuse_sur_ces_gestes(self):
         """Profil bureau (Directeur) : aucun de ces chemins ne rend le refus
         réservé au Technicien (la machine à états peut répondre autre chose)."""
-        from apps.installations.droits_intervention import MESSAGE_RESERVE_AU_BUREAU
         iv = self._intervention()
         api = _auth(self.directeur)
         reponses = [
@@ -332,7 +332,7 @@ class LienWhatsappTests(TestCase):
             api.post(f'{INTERVENTIONS}{iv.pk}/annuler/', {'motif': 'Client absent'}, format='json'),
         ]
         for r in reponses:
-            self.assertNotIn(MESSAGE_RESERVE_AU_BUREAU, r.content.decode())
+            self.assertNotIn('est réservé au', r.content.decode())
         self.assertEqual(reponses[1].status_code, 200, reponses[1].content)
         self.assertEqual(reponses[2].status_code, 200, reponses[2].content)
 
