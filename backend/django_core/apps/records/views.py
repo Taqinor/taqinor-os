@@ -288,6 +288,15 @@ def pieces_visibles(qs, user, garder=None):
     return qs.exclude(hors & ~garder if garder is not None else hors)
 
 
+def sans_sons_reserves(qs, user):
+    """Pièces jointes sans le son des mémos réservés au bureau pour ``user``
+    (règle de ``installations``) : lue une fois pour toute la liste."""
+    from apps.installations.selectors_sons import cles_des_sons_reserves
+
+    cles = cles_des_sons_reserves(user)
+    return qs.exclude(file_key__in=cles) if cles else qs
+
+
 def sans_cibles_archivees(qs):
     """ASUP45 — retire les à-faire dont le lead cible est archivé ou supprimé
     (Ma file, Calendrier, flux ICS) ; restaurer le lead les fait réapparaître."""
@@ -1197,7 +1206,19 @@ class AttachmentViewSet(ParsersParActionMixin, viewsets.ModelViewSet):
             qs = qs.filter(content_type=ct, object_id=oid)
         else:
             qs = pieces_visibles(qs, self.request.user)
+        if self.action == 'list':
+            qs = sans_sons_reserves(qs, self.request.user)
         return qs
+
+    def get_object(self):
+        """Le son d'un mémo réservé au bureau pour ce compte : le 404 d'une
+        pièce inexistante, mot pour mot, quel que soit le geste (fiche,
+        téléchargement, phase, retouche, suppression)."""
+        from apps.installations.selectors_sons import piece_est_un_son_reserve
+        att = super().get_object()  # déjà borné à la société par get_queryset
+        if piece_est_un_son_reserve(att.pk, self.request.user):
+            get_object_or_404(Attachment.objects.none())
+        return att
 
     def create(self, request, *args, **kwargs):
         company = _company(request)
@@ -1262,11 +1283,9 @@ class AttachmentViewSet(ParsersParActionMixin, viewsets.ModelViewSet):
         ligne (inline) pour que PDF et images s'ouvrent dans le navigateur.
         Le son d'un mémo réservé au bureau pour ce compte : le 404 d'une pièce
         inexistante."""
-        from apps.installations.selectors_sons import piece_est_un_son_reserve
-        att = self.get_object()  # déjà borné à la société par get_queryset
+        att = self.get_object()  # borné à la société, son réservé déjà refusé
         # Même refus pour un document dont le NOM porte un montant réservé.
-        if (piece_est_un_son_reserve(att.pk, request.user)
-                or document_reserve_au_bureau(att, request.user)):
+        if document_reserve_au_bureau(att, request.user):
             # Le refus même d'un numéro inconnu, mot pour mot.
             get_object_or_404(Attachment.objects.none())
         data, err = fetch_attachment(att.file_key)
@@ -1511,6 +1530,7 @@ def attachments_all(request):
         request.user
     ).order_by('-created_at', '-id')
     qs = pieces_visibles(qs, request.user)  # APFS21 — même filtre que la liste
+    qs = sans_sons_reserves(qs, request.user)
 
     p = request.query_params
     # Un octet NUL dans un filtre texte fait lever ValueError côté base (500) :
@@ -1574,6 +1594,7 @@ def attachments_count(request):
         ct, _ = resolve_target(model, oid, _company(request), user=request.user)
     except ValueError:
         return Response({'count': 0})
-    n = _scoped(Attachment.objects.all(), request.user).filter(
-        content_type=ct, object_id=oid).count()
+    n = sans_sons_reserves(
+        _scoped(Attachment.objects.all(), request.user), request.user,
+    ).filter(content_type=ct, object_id=oid).count()
     return Response({'count': n})
