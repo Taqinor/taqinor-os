@@ -3,15 +3,16 @@ import {
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
 } from './Select'
 import { NO_TECH } from '../features/installations/statuses'
+import { nomDuCollegue } from '../features/installations/fiche/interventions'
 
 /* Éléments PARTAGÉS des kanbans Chantiers / Interventions : colonne de statut
    (zone de dépôt) et réaffectation rapide du technicien. */
 
-/** Items « utilisateur » d'un Select (login, sinon nom, sinon #id). */
+/** Items « utilisateur » d'un Select : le nom servi, jamais l'identifiant de connexion (D-CHL5-25). */
 export function ItemsUtilisateurs({ users }) {
   return (users ?? []).map((u) => (
     <SelectItem key={u.id} value={String(u.id)}>
-      {u.username ?? u.nom ?? `#${u.id}`}
+      {nomDuCollegue(u)}
     </SelectItem>
   ))
 }
