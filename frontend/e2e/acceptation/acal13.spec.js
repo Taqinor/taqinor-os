@@ -12,6 +12,7 @@ import { API_DJANGO, assurerSessionPage, lireJson, textePdf, uniq } from '../hel
 import { groupe } from './_oracles.js'
 import { RACINE } from './_enregistrement.js'
 import { py, fermerDjangoApresTout } from './_django.js'
+import { stable } from './_etats.js'
 
 const etape = groupe('ACAL', ['ACAL2153', 'ACAL2158', 'ACAL2171', 'ACAL2173', 'ACAL2170'])
 fermerDjangoApresTout()
@@ -660,7 +661,7 @@ sortie({'retirees': retirees, 'apercus_par_lecture': lectures, 'statuts': statut
   await expect(page.getByText(`cloud8-C 2173-${tag}-`, { exact: false }).first()).toBeVisible(T)
   console.log(`[ACAL2173 ${variante}] écran : compteur « ${await page.getByTestId('liste-compteur').innerText()} » en ${(Date.now() - debut) / 1000} s ; signaux visibles : ${J(await page.locator('[data-testid^="cal-signal-"]').allInnerTexts().then((t) => [...new Set(t)].slice(0, 8)))}`)
   await capture(page, `ACAL2173-${variante}`)
-  await page.waitForTimeout(3000)
+  await stable(async () => lireJournal(), { pas: 1500 })
   const apres = lireJournal()
   if (avant === null) console.log('[ACAL2173] journal celery absent')
   else {

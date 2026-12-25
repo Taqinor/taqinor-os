@@ -10,6 +10,7 @@ import { py, fermerDjangoApresTout } from './_django.js'
 import { RACINE } from './_enregistrement.js'
 import { API_DJANGO, assurerSessionPage, lireJson, sondeCarte, textePdf } from '../helpers.js'
 import { poserBanc } from '../calepinage-maquettes.banc.js'
+import { ecranStable, rendu, stable } from './_etats.js'
 
 const etape = groupe('ACAL', ['ACAL2164', 'ACAL2165', 'ACAL1641', 'ACAL2052', 'ACAL2035'])
 fermerDjangoApresTout()
@@ -267,7 +268,7 @@ etape('C7.2164-RELEVE', ['ACAL2164'], async ({ page }) => {
         const avant = await styles()
         await champ.click()
         await expect(champ).toBeFocused()
-        await page.waitForTimeout(400) // transition du style de focus
+        await rendu(page) // transition du style de focus
         const apres = await styles()
         const anneaux = apres.filter((x, i) => (x.ombre !== avant[i].ombre && x.ombre !== 'none') || (x.contour !== avant[i].contour && x.contour !== 'aucun'))
         console.log(`[2164-RELEVE ${nomTaille} ${t}] ${J(anneaux)}`)
@@ -444,7 +445,7 @@ async function saisirBesoin(page, n) {
   await champ.fill(String(n))
   await champ.press('Tab')
   await images(page, 60)
-  await page.waitForTimeout(1500)
+  await stable(async () => [await poses(page), await page.locator('#rp9-need-note').innerText()], { pas: 750 })
 }
 
 etape('C7.2164-ACCORDS', ['ACAL2164'], async ({ page: initiale, context, suivi }) => {
@@ -542,7 +543,7 @@ etape('C7.2164-KWC', ['ACAL2164'], async ({ page: initiale, context, suivi }) =>
           await images(page, 60)
           vu.allees = await lignes(page, 'kWc')
           await page.getByRole('button', { name: /Chercher l.allée gratuite/ }).first().click({ timeout: 5_000 }).catch(() => console.log('« Chercher l’allée gratuite » non cliquable ici'))
-          await page.waitForTimeout(2500)
+          await stable(() => page.getByTestId('cal-allees-suggestion').first().textContent({ timeout: 3_000 }).catch(() => 'absente'), { pas: 2500 })
           vu.suggestion = plat(await page.getByTestId('cal-allees-suggestion').first().textContent({ timeout: 3_000 }).catch(() => 'absente'))
           console.log(`[2164-KWC ${nomTaille} ${t} ${n}] suggestion=${J(vu.suggestion)}`)
           vu.panneauAllees = plat(await page.getByTestId('cal-panneau-allees').first().textContent({ timeout: 5_000 }).catch(() => 'absent'))
@@ -832,7 +833,7 @@ etape('C7.2165-ESTOUEST', ['ACAL2165'], async ({ page: initiale, context, suivi 
     await carte.click()
     await expect(carte).toHaveAttribute('aria-pressed', 'true', T)
     await images(page, 90)
-    await page.waitForTimeout(2000)
+    await stable(() => poses(page))
     const n = await poses(page)
     const apres = await lire()
     console.log(`[2165-ESTOUEST posé] ${n} panneaux posés · ${J(apres)} · note ${J(plat(await page.locator('#rp9-need-note').innerText()))}`)
@@ -875,7 +876,7 @@ etape('C7.2165-MONTRER', ['ACAL2165'], async ({ page, context, suivi, testInfo }
     await p.waitForLoadState('load')
     await expect.poll(() => p.evaluate(() => !!window.__carteAtelier?.()).catch(() => false), { ...T, message: 'carte de la vue client' }).toBe(true)
     await images(p, 120)
-    await p.waitForTimeout(4000)
+    await ecranStable(p, 2000)
     await attendreCarteImmobile(p)
     const cadre = await p.evaluate((sommets) => {
       const m = window.__carteAtelier()
@@ -996,7 +997,7 @@ etape('C7.2052', ['ACAL2052'], async ({ page, context, suivi }) => {
     // laisser l'écran finir ce qui suit la duplication avant de naviguer ailleurs
     await page.waitForURL(new RegExp(`/calepinage/${corps.calepinage}(\\D|$)`), T) // l'écran ouvre la copie
     await page.waitForLoadState('networkidle', { timeout: 60_000 }).catch(() => {})
-    await page.waitForTimeout(2000)
+    await ecranStable(page, 2000)
     return corps.calepinage
   }
   const nouveauLead = async (tag) => {
@@ -1016,7 +1017,7 @@ sortie({'id': l.pk})`)).id
       await versEtape(page, 'documents')
       const bloc = page.locator('[data-zone="apercu-materiel-devis"]').first()
       await expect(bloc).toContainText(/Onduleur/i, T)
-      await page.waitForTimeout(2000) // le bloc se redessine à l'arrivée de l'aperçu
+      await stable(() => bloc.innerText(), { pas: 2000 }) // le bloc se redessine à l'arrivée de l'aperçu
       await expect(async () => { await bloc.scrollIntoViewIfNeeded({ timeout: 5000 }) }).toPass({ timeout: 60_000 })
       const api = await lireApi(page, `calepinages/${id}/apercu-devis/`)
       const res = await lireApi(page, `calepinages/${id}/resultat/`)
@@ -1031,7 +1032,7 @@ sortie({k: v for k, v in (Calepinage.objects.get(pk=${Number(id)}).resultat or {
     // la phrase du devis est sous la ligne de flottaison : on fait défiler comme le ferait la personne,
     // puis on vérifie que rien ne la recouvre et on capture l'écran tel quel
     await un.bloc.evaluate((el) => el.scrollIntoView({ block: 'center' }))
-    await page.waitForTimeout(800)
+    await stable(() => un.bloc.evaluate((el) => Math.round(el.getBoundingClientRect().top)), { pas: 400 })
     const lisible = await un.bloc.evaluate((el) => {
       const r = el.getBoundingClientRect()
       const vus = [0.15, 0.5, 0.85].map((f) => el.contains(el.ownerDocument.elementFromPoint(r.left + 20, r.top + r.height * f)))
@@ -1180,7 +1181,7 @@ sortie(vu)`)
     await expect(page).toHaveURL(/\/ventes\/devis\/\d+/, T)
     const nouveau = Number(page.url().match(/\/ventes\/devis\/(\d+)/)[1])
     await page.waitForLoadState('networkidle', { timeout: 60_000 }).catch(() => {})
-    await page.waitForTimeout(4000)
+    await ecranStable(page, 2000)
     console.log(`[2035] après le clic : ${page.url()}`)
     await capturer(page, 'ACAL2035-version-suivante')
     const v2 = await devisApi(nouveau)

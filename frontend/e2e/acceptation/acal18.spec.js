@@ -11,6 +11,7 @@ import { API_DJANGO, assurerSessionPage, lireJson, uniq } from '../helpers.js'
 import { groupe } from './_oracles.js'
 import { RACINE } from './_enregistrement.js'
 import { py, fermerDjangoApresTout } from './_django.js'
+import { ecranStable, rendu, stable } from './_etats.js'
 
 const etape = groupe('ACAL', ['ACAL2170', 'ACAL2173', 'ACAL1298', 'ACAL1312', 'ACAL1835', 'ACAL2088'])
 fermerDjangoApresTout()
@@ -403,7 +404,7 @@ sortie({'retirees': retirees, 'apercus_par_lecture': lectures, 'statuts': statut
   await expect(page.getByText(`cloud8-H 2173-${tag}-`, { exact: false }).first()).toBeVisible(T)
   console.log(`[ACAL2173 ${variante}] écran : compteur « ${await page.getByTestId('liste-compteur').innerText()} » en ${(Date.now() - debut) / 1000} s ; signaux visibles : ${J(await page.locator('[data-testid^="cal-signal-"]').allInnerTexts().then((t) => [...new Set(t)].slice(0, 8)))}`)
   await capture(page, `ACAL2173-${variante}`)
-  await page.waitForTimeout(3000)
+  await stable(async () => lireJournal(), { pas: 1500 })
   const apres = lireJournal()
   if (avant === null) console.log('[ACAL2173] journal celery absent')
   else {
@@ -511,7 +512,8 @@ async function captureMaquette(context, nom, fichier, largeur, hauteur) {
     await p.setViewportSize({ width: largeur, height: hauteur })
     await p.route(/^https?:/, (r) => r.abort())
     await p.goto(pathToFileURL(join(MAQUETTES, fichier)).href)
-    await p.waitForTimeout(800)
+    await p.evaluate(() => document.fonts.ready.then(() => true))
+    await ecranStable(p)
     await capture(p, nom)
   } finally {
     await p.close()
@@ -624,7 +626,7 @@ etape('P75.panneaux-bureau', ['ACAL1298'], async ({ page, context, suivi }) => {
   await enregistrer.click()
   // L'écran finit SON enregistrement avant qu'on recharge : partir pendant qu'il écrit annule la navigation.
   const barre = page.locator('[data-testid="cal-barre-projet"]')
-  await page.waitForTimeout(500)
+  await stable(() => barre.innerText(), { pas: 500 })
   await expect(barre).not.toContainText(/Enregistrement/, { timeout: 180000 })
   console.log(`[ACAL1298] enregistrement fini à l'écran en ${Math.round((Date.now() - depart) / 1000)} s ; barre ${J((await barre.innerText()).replace(/\s+/g, ' '))}`)
   const lireDoc = () => py(`from apps.calepinage.models import Calepinage
@@ -642,7 +644,7 @@ sortie({'pans': [mods.get((z.get('geometry') or {}).get('moduleId') or z.get('mo
   if (defaut) {
     await page.locator('#cal-pan-module').click()
     await liste.locator('.cal-pan-option', { hasText: defaut.nom }).first().click()
-    await page.waitForTimeout(3000)
+    await stable(() => page.locator('#cal-pan-module').innerText())
     console.log(`[ACAL1298] après clic « ${defaut.nom} » (depuis « ${autre.nom} ») la carte dit : ${J((await page.locator('#cal-pan-module').innerText()).replace(/\s+/g, ' ').trim())} (liste : ${J(defaut)})`)
   }
 
@@ -652,7 +654,7 @@ sortie({'pans': [mods.get((z.get('geometry') or {}).get('moduleId') or z.get('mo
   await expect(page.locator('.cal-coque[data-expert="1"]')).toHaveCount(1, T)
   if (await page.getByTestId('cal-etape-panneaux').isVisible()) await page.getByTestId('cal-etape-panneaux').click()
   await page.waitForLoadState('networkidle', T).catch(() => undefined)
-  await page.waitForTimeout(3000)
+  await stable(() => page.locator('[data-testid^="cal-fiches-"]').evaluateAll((els) => els.map((e) => e.dataset.testid)), { pas: 1500 })
   await capture(page, 'ACAL1298-EXPERT')
   const fiches = await page.locator('[data-testid^="cal-fiches-"]').evaluateAll((els) => els.map((e) => e.dataset.testid))
   console.log(`[ACAL1298] expert : ${J(fiches)}`)
@@ -741,7 +743,7 @@ test.describe('tablette 1180 × 820 tactile', () => {
     if (await poig.count()) {
       await poig.tap()
       await expect(poig).toHaveAttribute('aria-expanded', 'false', T)
-      await page.waitForTimeout(600)
+      await rendu(page)
       const replie = { panneau: await boite(page, '[data-testid="cal-panneau-etape"]'), scene: await boite(page, '#rp9-studio-scene') }
       console.log(`[tablette] replié ${J(replie)}`)
       await capture(page, 'ACAL1312-TABLETTE-replie')
@@ -801,7 +803,7 @@ async function creerParCotes(page, longueur, largeur) {
   await cotes.getByLabel('Orientation (°)').fill('180')
   await cotes.getByRole('button', { name: 'Créer le toit' }).click()
   await expect(page.locator('#rp9-status')).toContainText('Toit créé', T)
-  await page.waitForTimeout(1500)
+  await ecranStable(page)
 }
 
 const texteDe = async (page, sel) => ((await page.locator(sel).first().textContent().catch(() => '')) ?? '').replace(/\s+/g, ' ').trim()
@@ -832,7 +834,7 @@ etape('P75.rejeu-retraits', ['ACAL2088'], async ({ page, context, suivi }) => {
     // La cause n'est rangée au document que pour un besoin > 0 : saisi au champ « Panneaux nécessaires ».
     await page.locator('#rp9-need-input').fill('4')
     await page.locator('#rp9-need-input').press('Tab')
-    await page.waitForTimeout(2000)
+    await ecranStable(page)
     console.log(`[ACAL549] besoin saisi 4 : note « ${await texteDe(page, '#rp9-need-note')} »`)
     await page.evaluate(() => window.scrollTo(0, 0))
     await capture(page, 'ACAL2088-549-pan-vide')
@@ -907,7 +909,7 @@ sortie({'un': second['libelle'], 'autres': actuel['libelle']})`)
   await ouvrirExpert(page, cal.id)
   for (const i of [1, 2, 0]) {
     await page.locator('#rp9-areas-list > li').nth(i).getByRole('button', { name: 'Voir' }).click()
-    await page.waitForTimeout(2000)
+    await ecranStable(page)
   }
   await enregistrerAtelier(page, cal.id)
   const origine = resumePans(await lireDocument(cal.id))
@@ -922,7 +924,7 @@ sortie({'un': second['libelle'], 'autres': actuel['libelle']})`)
   await capture(page, 'ACAL2088-554-confirmation')
   await boitePans.locator('[data-report="ok"]').click()
   await expect(page.locator('#rp9-status')).toContainText('appliqués', T)
-  await page.waitForTimeout(2500)
+  await ecranStable(page)
   await page.evaluate(() => window.scrollTo(0, 0))
   await capture(page, 'ACAL2088-554-apres')
   await enregistrerAtelier(page, cal.id)
@@ -932,7 +934,7 @@ sortie({'un': second['libelle'], 'autres': actuel['libelle']})`)
     for (const cle of ['type', 'pente', 'face', 'module']) if (p[cle] !== apres[0][cle]) ecarts.push(`554 ${p.id} ${cle} non copié : ${p[cle]} ≠ ${apres[0][cle]}`)
   }
   await page.getByRole('button', { name: 'Annuler la dernière action' }).first().click()
-  await page.waitForTimeout(2500)
+  await ecranStable(page)
   console.log(`[ACAL554] après ↶ statut « ${await texteDe(page, '#rp9-status')} »`)
   await enregistrerAtelier(page, cal.id)
   const rendu = resumePans(await lireDocument(cal.id))
@@ -947,7 +949,7 @@ sortie({'un': second['libelle'], 'autres': actuel['libelle']})`)
   await ouvrirExpert(page, cal.id)
   await page.locator('#rp9-areas-window summary', { hasText: 'Pan existant' }).first().click()
   await page.locator('#rp9-pan-existant').check()
-  await page.waitForTimeout(1500)
+  await ecranStable(page)
   const lire574 = async () => ({
     pente: await texteDe(page, '#rp9-pitch-value'), statut: await texteDe(page, '#rp9-status'),
     erreur: await texteDe(page, '#rp9-pan-geometry-erreur'), pans: await lignes.allInnerTexts(),
@@ -961,7 +963,7 @@ sortie({'un': second['libelle'], 'autres': actuel['libelle']})`)
   if (gris !== true || !/pan existant/.test(motif)) ecarts.push(`574 « Déplacer les panneaux » : grisé=${gris} motif « ${motif} »`)
   await page.locator('#rp9-pan-rotation').fill('10')
   await page.locator('#rp9-pan-pivoter').click()
-  await page.waitForTimeout(1000)
+  await ecranStable(page)
   const pivot = await lire574()
   console.log(`[ACAL574] pivoter ${J(pivot)}`)
   if (!/pan existant/.test(`${pivot.erreur} ${pivot.statut}`)) ecarts.push(`574 pivot sans motif : ${J(pivot)}`)
@@ -971,7 +973,7 @@ sortie({'un': second['libelle'], 'autres': actuel['libelle']})`)
     console.log('[ACAL574] curseur de pente masqué (pan plat) : puce d’inclinaison 15° à la place')
     await page.getByRole('button', { name: '15°', exact: true }).first().click()
   }
-  await page.waitForTimeout(1500)
+  await ecranStable(page)
   const pente = await lire574()
   console.log(`[ACAL574] pente ${J(pente)}`)
   if (pente.pente !== depart.pente) ecarts.push(`574 pente appliquée : ${depart.pente} → ${pente.pente}`)
@@ -980,14 +982,14 @@ sortie({'un': second['libelle'], 'autres': actuel['libelle']})`)
   const typeAvant = `${await plat.getAttribute('aria-pressed')}/${await enPente.getAttribute('aria-pressed')}`
   const cible = (await plat.getAttribute('aria-pressed')) === 'true' ? enPente : plat
   if (await cible.isVisible()) await cible.click()
-  await page.waitForTimeout(1500)
+  await ecranStable(page)
   const typeApres = `${await plat.getAttribute('aria-pressed')}/${await enPente.getAttribute('aria-pressed')}`
   console.log(`[ACAL574] type de toit plat/pente ${typeAvant} → ${typeApres} ; ${J(await lire574())}`)
   if (typeApres !== typeAvant) ecarts.push(`574 type de toit changé sur un pan existant : ${typeAvant} → ${typeApres}`)
   await page.evaluate(() => window.scrollTo(0, 0))
   await page.locator('#rp9-pan-largeur').fill('5')
   await page.locator('#rp9-pan-coter').click()
-  await page.waitForTimeout(1000)
+  await ecranStable(page)
   const cotes = await lire574()
   console.log(`[ACAL574] redimensionner erreur « ${cotes.erreur} » statut « ${cotes.statut} »`)
   if (!/pan existant/.test(cotes.erreur)) ecarts.push(`574 redimensionnement sans motif : « ${cotes.erreur} »`)
@@ -1015,12 +1017,12 @@ etape('P75.rejeu-soleil', ['ACAL2088'], async ({ page, context, suivi }) => {
   console.log(`[ACAL1408] à l'entrée ${await etat()}`)
   if ((await bascule.getAttribute('aria-pressed')) === 'true') await bascule.click()
   await expect(bascule).toHaveAttribute('aria-pressed', 'false', T)
-  await page.waitForTimeout(2500)
+  await ecranStable(page, 2000)
   const sans = await zone()
   await capture(page, 'ACAL2088-1408-sans')
   await bascule.click()
   await expect(bascule).toHaveAttribute('aria-pressed', 'true', T)
-  await page.waitForTimeout(4000)
+  await ecranStable(page, 2000)
   const avec = await zone()
   console.log(`[ACAL1408] après ${await etat()}`)
   await capture(page, 'ACAL2088-1408-avec')
@@ -1030,14 +1032,14 @@ etape('P75.rejeu-soleil', ['ACAL2088'], async ({ page, context, suivi }) => {
       .or(page.getByTestId('cal-carte-soleil').getByRole('radio', { name: saison, exact: true })).first()
     if (!(await b.isVisible().catch(() => false))) { ecarts.push(`1515 : bouton ${saison} absent`); continue }
     await b.click()
-    await page.waitForTimeout(3000)
+    await ecranStable(page, 2000)
     console.log(`[ACAL1515] ${saison} : bascule ${await etat()}`)
     await capture(page, `ACAL2088-1515-${saison === 'Été' ? 'ete' : 'hiver'}`)
     if ((await bascule.getAttribute('aria-pressed')) !== 'true') ecarts.push(`1515 : ${saison} éteint la teinte`)
   }
   await bascule.click()
   await expect(bascule).toHaveAttribute('aria-pressed', 'false', T)
-  await page.waitForTimeout(2000)
+  await ecranStable(page)
   await capture(page, 'ACAL2088-1408-retire')
   expect(ecarts).toEqual([])
 })
@@ -1060,7 +1062,7 @@ etape('P75.rejeu-cadrage', ['ACAL2088'], async ({ page, context, suivi }) => {
   const ecarts = []
   await ouvrirExpert(page, cal.id)
   await creerParCotes(page, '12,4', '8,6')
-  await page.waitForTimeout(3000)
+  await ecranStable(page)
   const statut = await texteDe(page, '#rp9-status')
   const mesurer = () => page.evaluate(async () => {
     const c = window.__cartes440.filter((m) => m.getContainer()?.isConnected && m.getContainer().id === 'rp9-map').pop()
@@ -1095,23 +1097,23 @@ etape('P75.rejeu-cadrage', ['ACAL2088'], async ({ page, context, suivi }) => {
   await expect.poll(() => page.evaluate(() => Boolean(window.__taqinorRoofBooted)), T).toBe(true)
   await expect(page.locator('#rp9-status')).not.toHaveText(/^Chargement/, T)
   await page.getByTestId('cal-etape-toit').click()
-  await page.waitForTimeout(1500)
+  await ecranStable(page)
   // Le geste de la tâche : un toit TRACÉ à 450 px, quatre coins puis « Terminer le tracé ».
   await page.evaluate(() => new Promise((resolve) => {
     const c = window.__cartes440.filter((m) => m.getContainer()?.isConnected && m.getContainer().id === 'rp9-map').pop()
+    c.once('idle', () => resolve())
     c.jumpTo({ zoom: 20, pitch: 0, bearing: 0 })
-    setTimeout(resolve, 3000)
   }))
   const boite = await page.locator('#rp9-map').boundingBox()
   const cx = boite.x + boite.width / 2
   const cy = boite.y + boite.height / 2
   for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
     await page.mouse.click(cx + sx * 225, cy + sy * 150)
-    await page.waitForTimeout(400)
+    await rendu(page)
   }
   console.log(`[ACAL1422] Guidé avant fermeture : mesure ${J(await mesurer())}`)
   await page.locator('#rp9-finish').click()
-  await page.waitForTimeout(4000)
+  await ecranStable(page)
   const g = await mesurer()
   console.log(`[ACAL1422] Guidé tracé 450 px puis « Terminer le tracé » : statut « ${await texteDe(page, '#rp9-status')} » ; mesure ${J(g)}`)
   if (!g || g.toit < 0.4 * g.carte || g.pente > 1) ecarts.push(`1422 Guidé : toit ${g?.toit} px sur carte ${g?.carte} px, inclinaison ${g?.pente}`)
@@ -1130,7 +1132,7 @@ etape('P75.rejeu-toit-sombre', ['ACAL2088'], async ({ page, context, suivi }) =>
   await expect(page.locator('#rp9-status')).not.toHaveText(/^Chargement/, T)
   await page.getByTestId('cal-etape-toit').click()
   await page.waitForLoadState('networkidle', T).catch(() => undefined)
-  await page.waitForTimeout(2000)
+  await ecranStable(page)
   const style = async (sel) => page.evaluate((s) => {
     const el = document.querySelector(s)
     if (!el) return null

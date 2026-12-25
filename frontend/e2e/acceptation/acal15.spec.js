@@ -11,6 +11,7 @@ import { test, expect } from '@playwright/test'
 import { groupe } from './_oracles.js'
 import { py, fermerDjangoApresTout } from './_django.js'
 import { RACINE } from './_enregistrement.js'
+import { stable } from './_etats.js'
 import { API_DJANGO, assurerSessionPage, lireJson, textePdf } from '../helpers.js'
 
 const etape = groupe('ACAL', ['ACAL2150', 'ACAL2163', 'ACAL2146', 'ACAL1917', 'ACAL2152'])
@@ -163,7 +164,7 @@ for cle, val in (('mode_meteo', 'pluriannuel'), ('fenetre_annees', '2020-2020'))
 ParametresCalepinage.objects.filter(pk=p.pk).update(simulation=sim)
 sortie(1)`)
 
-async function simuler(request, id, essai = 1) {
+async function unEssai(request, id) {
   await poserReglages()
   let r
   await expect.poll(async () => {
@@ -176,12 +177,19 @@ async function simuler(request, id, essai = 1) {
     job = await lireJson(await request.get(`${CAL}/moteur/resultat/${accuse.job_id}/`, T), 'job')
     return ['done', 'failed'].includes(job.statut)
   }, { timeout: 300_000, intervals: [2000] }).toBe(true)
+  return job
+}
+async function simuler(request, id) {
   // Échec transitoire (verrous entre la simulation de fond et l'écriture du devis, pile chargée) : relancée, et dite.
-  if (job.statut === 'failed' && essai < 3 && /erreur inattendue du serveur/.test(job.message_erreur ?? '')) {
-    console.log(`[simulation] ${id} : échec serveur à l'essai ${essai}, relancée`)
-    await new Promise((ok) => setTimeout(ok, 20_000))
-    return simuler(request, id, essai + 1)
-  }
+  let job
+  let essai = 0
+  await expect.poll(async () => {
+    essai += 1
+    job = await unEssai(request, id)
+    const transitoire = job.statut === 'failed' && essai < 3 && /erreur inattendue du serveur/.test(job.message_erreur ?? '')
+    if (transitoire) console.log(`[simulation] ${id} : échec serveur à l'essai ${essai}, relancée`)
+    return transitoire
+  }, { timeout: 1_500_000, intervals: [20_000] }).toBe(false)
   expect(job.statut, `simulation : ${J(job).slice(0, 600)}`).toBe('done')
   return resultat(request, id)
 }
@@ -415,14 +423,10 @@ etape('C7.1917', ['ACAL1917'], async ({ page, context, suivi }) => {
     await attendreSimulation(page.request, cal.id)
     await page.reload()
     await ouvrirPanneaux(page, cal.id)
-    // La part se maintient-elle ? Une lecture toutes les 5 s pendant 90 s après le rechargement.
-    const suite = []
-    for (let t = 0; t <= 90; t += 5) {
-      const vu = `facture « ${aplat(await carteFacture(page).innerText())} » ; max « ${aplat(await carteMax(page).innerText())} »`
-      if (suite.at(-1)?.vu !== vu) suite.push({ t, vu })
-      await page.waitForTimeout(5000)
-    }
-    console.log(`[1917] après rechargement « Le plus » (90 s) : ${J(suite)}`)
+    // La part se maintient-elle ? Simulation à jour, puis les deux cartes lues jusqu'à ne plus bouger.
+    await attendreSimulation(page.request, cal.id)
+    const lu = await stable(async () => `facture « ${aplat(await carteFacture(page).innerText())} » ; max « ${aplat(await carteMax(page).innerText())} »`, { pas: 5000 })
+    console.log(`[1917] après rechargement « Le plus » : ${J(lu)}`)
     const rechargeMax = await deuxCartes(page, 'rechargé après « Le plus »', ecarts)
     await capturer(page, 'ACAL1917-recharge-le-plus', carteMax(page))
     comparer('rechargé « Le plus » : carte max', rechargeMax.max, choisi.max)

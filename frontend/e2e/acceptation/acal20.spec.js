@@ -5,6 +5,7 @@ import { groupe } from './_oracles.js'
 import { py, fermerDjangoApresTout } from './_django.js'
 import { RACINE } from './_enregistrement.js'
 import { API_DJANGO, lireJson, textePdf, telephoneMobileUnique, uniq } from '../helpers.js'
+import { rendu, stable } from './_etats.js'
 
 /*
  * Preuve en direct du calepinage, lane J (session cloud8) : ACAL1253, ACAL1713, ACAL1311, ACAL1314, ACAL1280.
@@ -436,7 +437,7 @@ sortie(Calepinage.objects.get(pk=${Number(cal.id)}).devis_id)`)
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 80, y: 320 }] })
   for (let x = 100; x <= 320; x += 20) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: 320 }] })
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-  await p.waitForTimeout(2000)
+  await stable(() => p.screenshot({ clip: { x: 0, y: 120, width: 390, height: 380 } }))
   const apres = await p.screenshot({ clip: { x: 0, y: 120, width: 390, height: 380 } })
   await capture(p, 'ACAL1314-telephone-apres-glissement')
   const tourne = Buffer.compare(avant, apres) !== 0
@@ -606,11 +607,10 @@ etape('P76.pieces-coque', ['ACAL1280'], async ({ page, context, suivi }) => {
   const ecarts = [], vus = new Set()
   for (const cle of etapes) {
     await versEtape(page, cle)
-    await page.waitForTimeout(1500)
-    const clair = await mesurer(page)
+    const clair = await stable(() => mesurer(page))
     await capture(page, `ACAL1280-${cle}-clair`)
     await page.evaluate(() => document.documentElement.classList.add('dark'))
-    await page.waitForTimeout(400)
+    await rendu(page)
     const sombre = await mesurer(page)
     await capture(page, `ACAL1280-${cle}-sombre`)
     await page.evaluate(() => document.documentElement.classList.remove('dark'))
@@ -634,7 +634,7 @@ etape('P76.pieces-coque', ['ACAL1280'], async ({ page, context, suivi }) => {
   const atteintes = {}
   for (const cle of etapes) {
     await versEtape(page, cle)
-    await page.waitForTimeout(800)
+    await rendu(page)
     for (let i = 0; i < 80; i += 1) {
       await page.keyboard.press('Tab')
       const f = await page.evaluate((sel) => {
