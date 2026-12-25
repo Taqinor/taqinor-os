@@ -593,8 +593,8 @@ for (const passage of [1, 2]) {
   const id = banc.calId
   // L'atelier repave le pan sur SA lattice : la pose du banc (posée par l'API, pas de 1,2 m pour un module de 1,3 m de large) n'est
   // pas celle qu'il rend, et la table servie ne nomme alors aucun module rendu (« câblage à refaire », appariement refusé exprès :
-  // libellesAffectation.ts, lot 22). Comme un installateur, on retouche la pose (« − » puis « + ») et on ENREGISTRE le calepinage :
-  // la pose stockée est celle rendue, l'affectation servie la suit.
+  // libellesAffectation.ts, lot 22). Comme un installateur, on ENREGISTRE le calepinage quand
+  // l'atelier l'offre (pose modifiée à l'ouverture) : la pose stockée est celle rendue, l'affectation servie la suit.
   const ouvrirAtelier = async () => {
     await page.goto(`/calepinage/${id}?mode=expert`)
     await expect.poll(() => page.evaluate(() => Boolean(window.__taqinorRoofBooted)), { timeout: 240_000 }).toBe(true)
@@ -614,13 +614,7 @@ for (const passage of [1, 2]) {
   }
   const { barre, enregistrer } = await ouvrirAtelier()
   const aEnregistrer = await enregistrer.isVisible()
-  if (!aEnregistrer) {
-    await outilDeplacer()
-    await page.getByRole('button', { name: 'Retirer un panneau' }).click()
-    await page.getByRole('button', { name: 'Ajouter un panneau' }).click()
-  }
-  await expect(enregistrer).toBeVisible({ timeout: 60_000 })
-  await enregistrer.click()
+  if (aEnregistrer) await enregistrer.click()
   await expect(barre.locator('[data-testid="cal-etat-enregistrement"].cal-etat-ok')).toBeVisible({ timeout: 120_000 })
   const stockes = (await lireJson(await page.request.get(`${CAL}/calepinages/${id}/layout/`, T), 'layout')).roof_layout.zones[0].geometry.panels
   console.log(`[ACAL1641] atelier ouvert : modifié à l’ouverture ${aEnregistrer} · pose stockée ${JSON.stringify(stockes.map((q) => [q.n, q.cx, q.cy]))}`)
@@ -997,6 +991,9 @@ etape('C7.2052', ['ACAL2052'], async ({ page, context, suivi }) => {
     // laisser l'écran finir ce qui suit la duplication avant de naviguer ailleurs
     await page.waitForURL(new RegExp(`/calepinage/${corps.calepinage}(\\D|$)`), T) // l'écran ouvre la copie
     await page.waitForLoadState('networkidle', { timeout: 60_000 }).catch(() => {})
+    // la copie est chargée avant la première image : une capture prise pendant la navigation ne revient pas
+    await expect(page.getByTestId('cal-barre-projet')).toBeVisible({ timeout: 240_000 })
+    await expect(page.locator('#rp9-status')).not.toHaveText(/^Chargement/, { timeout: 240_000 })
     await ecranStable(page, 2000)
     return corps.calepinage
   }

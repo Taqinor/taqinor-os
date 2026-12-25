@@ -325,6 +325,8 @@ async function deuxEcarts({ page, context, suivi }, c) {
   await attendreConception(c.lead)
   await carteRefusee(context, suivi)
   suivi.attendre(/\/calepinages\/\d+\/simuler\//, 409)
+  // Le second choix peut partir avant la fin de la relecture : 409 « document_modifie », puis l'écran rejoue seul.
+  suivi.attendre(/entree-electrique/, 409)
   await ouvrirAtelier(page, c.id)
   const g = await genererDevis(page, c.id, suivi)
   expect(g.statut, `devis né (${J(g.corps).slice(0, 500)})`).toBe(201)
@@ -337,7 +339,8 @@ async function deuxEcarts({ page, context, suivi }, c) {
   await page.getByTestId('cal-etape-electrique').click()
   for (const [select, produit, carte] of [['#cel-onduleur-choix', c.onduleurs.B, 'cal-elec-onduleur'], ['#cel-batterie-choix', c.batteries.B, 'cal-elec-batterie']]) {
     await expect(page.locator(select)).toBeEnabled(T)
-    const poste = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes(`/calepinages/${c.id}/entree-electrique/`), T)
+    const poste = page.waitForResponse(async (r) => r.request().method() === 'POST' && r.url().includes(`/calepinages/${c.id}/entree-electrique/`)
+      && !(r.status() === 409 && (await r.text()).includes('document_modifie')), T)
     await page.locator(select).selectOption(String(produit.id))
     expect((await poste).status()).toBeLessThan(300)
     await expect(page.getByTestId(carte).locator('.cel-choix-nom').first()).toHaveText(produit.nom, T)

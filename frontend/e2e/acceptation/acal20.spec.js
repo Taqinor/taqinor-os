@@ -23,7 +23,9 @@ const CAPTURES = join(RACINE, 'docs/audits/acceptation/ACAL/captures')
 const PIN = { lat: 33.5731, lng: -7.5898 }
 const PAN_A = [[-7.5899, 33.5732], [-7.5897, 33.5732], [-7.5897, 33.5730], [-7.5899, 33.5730]]
 const COURBE24 = Array.from({ length: 24 }, (_, h) => (h >= 8 && h < 20 ? 0.75 : 0.25))
-const ETAT = '/tmp/claude-0/s/596478613946/scratchpad/laneJ/etat.json'
+const ETAT = '/tmp/claude-0/s/596478613946/scratchpad/laneJ/etat-16.json'
+// Une pose que la conception raccorde en entier (deux chaînes de 8) : sans reste ni ratio sous le seuil bas.
+const POSE = 16
 const plat = (t) => String(t ?? '').replace(/\s+/g, ' ').trim()
 
 const capture = async (page, nom, options = {}) => {
@@ -110,7 +112,7 @@ except SimulationRefusee as e:
 
 const lireResultat = (calId) => py(`from apps.calepinage.models import Calepinage
 r = Calepinage.objects.get(pk=${Number(calId)}).resultat or {}
-sortie({'entree': r.get('entree_electrique'), 'repris': r.get('onduleur_repris'), 'p50': ((r.get('production') or {}).get('total') or {}).get('p50_kwh'), 'cles': sorted(r)})`)
+sortie({'entree': r.get('entree_electrique'), 'repris': r.get('onduleur_repris'), 'non_repris': r.get('onduleur_non_repris'), 'p50': ((r.get('production') or {}).get('total') or {}).get('p50_kwh'), 'cles': sorted(r)})`)
 
 async function carteRefusee(context, suivi) {
   await context.route(/\/calepinage\/calepinages\/\d+\/design-context\//, async (route) => {
@@ -138,12 +140,19 @@ const versEtape = async (page, cle) => {
   }).toPass({ timeout: 90_000 })
 }
 
+/** La relance de la conception est finie : rien ne changera plus sans geste. */
+const attendreRecalcul = (page, calId) => expect.poll(async () => (await lireJson(await page.request.get(`${CAL}/calepinages/${calId}/resultat/`, T), 'résultat')).conception?.en_recalcul,
+  { timeout: 400_000, intervals: [5000], message: 'conception recalculée' }).toBe(false)
+
 /** Le calepinage de départ, partagé entre les parcours (refait s'il manque). */
 async function preparer(page) {
   try {
     const garde = JSON.parse(readFileSync(ETAT, 'utf8'))
     const r = await page.request.get(`${CAL}/calepinages/${garde.id}/`, T)
-    if (r.ok()) return garde
+    if (r.ok()) {
+      await attendreRecalcul(page, garde.id)
+      return garde
+    }
   } catch { /* aucun état gardé */ }
   const lead = await creerLead('original')
   const cal = await lireJson(await page.request.post(`${CAL}/calepinages/`, { ...T, data: { lead: lead.id, titre: uniq('cloud8-J original') } }), 'calepinage')
@@ -161,6 +170,13 @@ async function preparer(page) {
     return Boolean(c.produits.onduleur && c.produits.module && !c.ecart)
   }, { timeout: 400_000, intervals: [8000], message: 'conception avec onduleur, même compte que la pose' }).toBe(true)
   await designerModule(cal.id, c.produits.module)
+  await poserDocument(cal.id, POSE)
+  await expect.poll(async () => {
+    await page.request.get(`${CAL}/calepinages/${cal.id}/apercu-devis/`, T)
+    const x = await lireConception(cal.id)
+    return Boolean(x.produits.onduleur && x.prevus === POSE && !x.ecart)
+  }, { timeout: 400_000, intervals: [8000], message: `conception avec onduleur pour la pose de ${POSE} panneaux` }).toBe(true)
+  await attendreRecalcul(page, cal.id)
   const etat = { id: cal.id, lead: lead.id, nom: lead.nom }
   writeFileSync(ETAT, J(etat))
   return etat
@@ -181,6 +197,14 @@ etape('P76.copie-onduleur', ['ACAL1253'], async ({ page, context, suivi }) => {
   console.log(`[1253] original entrée ${J(original.entree)} · repris ${J(original.repris)} · p50 ${original.p50}`)
   expect(original.entree?.onduleur_produit ?? null, 'l’original ne désigne AUCUN onduleur (il le lit de la conception)').toBeNull()
   expect(original.p50, 'P50 de l’original').toBeTruthy()
+  const electrique = (await lireJson(await page.request.get(`${CAL}/calepinages/${cal.id}/resultat/`, T), 'résultat')).electrique
+  const seuilBas = await py(`from apps.calepinage.models import Calepinage
+from apps.calepinage.services.electrique import _reglages_electrique_societe
+from core.electrique.onduleurs import bornes_dc_ac
+sortie(bornes_dc_ac(_reglages_electrique_societe(Calepinage.objects.get(pk=${Number(cal.id)}))).seuil_bas.valeur)`)
+  console.log(`[1253] original chaînage ${J(electrique?.chainage)} · onduleurs ${J(electrique?.onduleurs)} · seuil bas ${seuilBas}`)
+  expect(electrique?.chainage?.reste, 'toute la pose de l’original est raccordée').toBe(0)
+  expect(electrique.onduleurs[0].ratio_dc_ac, 'ratio DC/AC au moins au seuil bas').toBeGreaterThanOrEqual(Number(seuilBas ?? 0))
 
   const autre = await creerLead('cible')
   await ouvrirAtelier(page, cal.id, '?mode=expert')
@@ -204,6 +228,7 @@ etape('P76.copie-onduleur', ['ACAL1253'], async ({ page, context, suivi }) => {
 
   const copie = await lireResultat(copieId)
   console.log(`[1253] copie ${copieId} entrée ${J(copie.entree)} · repris ${J(copie.repris)}`)
+  console.log(`[1253] copie ${copieId} onduleur_non_repris ${J(copie.non_repris)}`)
   expect(copie.entree?.onduleur_produit, 'onduleur désigné explicitement sur la copie').toBe(conception.produits.onduleur)
   expect(copie.repris, 'provenance « repris de l’original »').toEqual({ calepinage: cal.id, onduleur_produit: conception.produits.onduleur })
 
