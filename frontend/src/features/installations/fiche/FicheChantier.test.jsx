@@ -776,6 +776,11 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
       try {
         const points = detail.pret_a_poser.points.map((p) => (p.cle === 'dossier_82_21' ? { ...p, ok: false, valeur: 'à renseigner' } : p))
         ouvrir({ servi: { ...detail, dossier_statut: 'non_concerne', pret_a_poser: { ...detail.pret_a_poser, points }, prochaine_action: DOSSIER }, auth: { role: 'responsable', permissions: CODES } })
+        // PLA6-M2 — la ligne « Prêt à poser ? » mène au même endroit.
+        expect(await screen.findByRole('button', { name: 'Ouvrir le dossier réseau' })).toBeEnabled()
+        act(() => vus.pret.onDossier())
+        await vi.waitFor(() => expect(document.activeElement?.id).toBe('ch-dstatut'))
+        document.activeElement.blur()
         await userEvent.click(await screen.findByRole('button', { name: 'Ouvrir le dossier réseau' }))
         await vi.waitFor(() => expect(document.activeElement?.id).toBe('ch-dstatut'))
         expect(document.activeElement).toBeEnabled()
@@ -789,6 +794,7 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
       ouvrir({ servi: { ...detail, prochaine_action: DOSSIER, peut_modifier: false }, auth: { role: 'normal', role_nom: 'Technicien', permissions: CODES } })
       expect(await screen.findByText('Renseigner le dossier réseau')).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Ouvrir le dossier réseau' })).toBeNull()
+      expect(vus.pret.onDossier).toBeUndefined()
       expect(screen.getByText('À faire par le responsable du chantier.')).toBeInTheDocument()
     })
   })

@@ -166,4 +166,19 @@ describe('PretAPoser — point final d’une valeur texte', () => {
     expect(compteur(container)).toBe(`${nombre_ok} sur ${exemple.total}`)
     expect(within(container).queryAllByRole('img', { name: 'à faire' })).toHaveLength(etat === 'fait' ? 0 : 1)
   })
+
+  it('PLA6-M2 · le dossier réseau pas en règle s’ouvre de sa ligne ; en règle ou sans le droit, simple texte', async () => {
+    const avec = (ok, valeur) => ({ ...exemple, points: exemple.points.map((p) => (p.cle === 'dossier_82_21' ? { ...p, ok, valeur } : p)) })
+    const libelle = exemple.points.find((p) => p.cle === 'dossier_82_21').libelle
+    const ouvrir = vi.fn()
+    const { rerender } = render(<PretAPoser pretAPoser={avec(false, 'non approuvé (Déposé)')} onDossier={ouvrir} />)
+    expect(screen.getByText('non approuvé (Déposé)')).toBeInTheDocument()
+    screen.getByRole('button', { name: libelle }).click()
+    expect(ouvrir).toHaveBeenCalledTimes(1)
+    rerender(<PretAPoser pretAPoser={avec(true, 'Approuvé')} onDossier={ouvrir} />)
+    expect(screen.queryByRole('button', { name: libelle })).toBeNull()
+    rerender(<PretAPoser pretAPoser={avec(false, 'à renseigner')} />)
+    expect(screen.queryByRole('button', { name: libelle })).toBeNull()
+    expect(screen.getByText(libelle)).toBeInTheDocument()
+  })
 })
