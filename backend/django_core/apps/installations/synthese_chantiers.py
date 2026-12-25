@@ -521,9 +521,8 @@ def dernieres_nouvelles(company, chantiers):
     nouvelles » (``noter_nouvelle_donnee``). Plancher : la création du chantier (un
     chantier neuf n'est pas « sans nouvelle »).
 
-    Le CRM est lu par son sélecteur (``derniers_contacts_par_lead``), les
-    visites par leur nom de modèle (``apps.get_model``) : aucun import de
-    leurs modèles."""
+    Le CRM et les visites sont lus par leurs sélecteurs
+    (``derniers_contacts_par_lead``, ``dernieres_visites_par_lead``)."""
     chantiers = list(chantiers)
     dernier = {c.pk: _jour_local(c.date_creation) for c in chantiers}
     if not chantiers:
@@ -562,17 +561,11 @@ def dernieres_nouvelles(company, chantiers):
             par_lead.setdefault(lead_id, []).append(c.pk)
     if par_lead:
         from apps.crm.selectors import derniers_contacts_par_lead
-        visite = django_apps.get_model('visites', 'VisiteTerrain')
-        for lead_id, instant in derniers_contacts_par_lead(company, par_lead).items():
-            for pk in par_lead[lead_id]:
-                retenir(pk, instant)
-        for lead_id, instant in (visite.objects
-                                 .filter(company=company, lead_id__in=list(par_lead),
-                                         date_realisee__isnull=False)
-                                 .values('lead_id').annotate(d=Max('date_realisee'))
-                                 .values_list('lead_id', 'd')):
-            for pk in par_lead[lead_id]:
-                retenir(pk, instant)
+        from apps.visites.selectors_delais import dernieres_visites_par_lead
+        for lecture in (derniers_contacts_par_lead, dernieres_visites_par_lead):
+            for lead_id, instant in lecture(company, par_lead).items():
+                for pk in par_lead[lead_id]:
+                    retenir(pk, instant)
     return {pk: d or aujourd_hui_local() for pk, d in dernier.items()}
 
 

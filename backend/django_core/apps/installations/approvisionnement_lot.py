@@ -24,19 +24,6 @@ def lignes_du_besoin(besoins, produits, fournisseurs):
     return sorted(lignes, key=lambda li: li['designation'].lower())
 
 
-def _fournisseurs_les_moins_chers(catalogue):
-    """``{produit_id: nom}`` : la règle de ``stock.services.cheapest_prix_fournisseur``."""
-    from django.db.models import Q
-    from django.utils import timezone
-    jour, p = timezone.localdate(), 'prix_fournisseurs__'
-    # Du plus cher au moins cher : le moins cher, écrit en dernier, reste.
-    return dict(catalogue.filter(
-        Q(**{p + 'date_debut__isnull': True}) | Q(**{p + 'date_debut__lte': jour}),
-        Q(**{p + 'date_fin__isnull': True}) | Q(**{p + 'date_fin__gte': jour}),
-        **{p + 'prix_achat__gt': 0, p + 'fournisseur__is_archived': False},
-    ).order_by('-' + p + 'prix_achat').values_list('pk', p + 'fournisseur__nom'))
-
-
 def _sorties_a_la_pose(company, chantiers):
     """``{(pk, produit_id): quantité}`` sortie au passage « Installé » (N14) d'un
     chantier sans devis revenu en arrière : ``_deja_sorties_en_lot`` ne la lit pas."""
@@ -58,12 +45,13 @@ def approvisionnements(company, chantiers, preparations):
     """``{pk: {lignes, bons_commande, resume}}``, les seules clés que lit
     ``materiel_chantiers`` (``bons_commande`` : la prochaine livraison envoyée)."""
     from apps.stock.selectors import produits_qs
+    from apps.stock.selectors_fournisseur import fournisseurs_les_moins_chers
     from apps.stock.selectors_prestation import sans_prestations
     quantites = {c.pk: _quantites(c) for c in chantiers}
     ids = {pid for q in quantites.values() for pid in q}
     catalogue = produits_qs(company).filter(pk__in=ids)
     produits = {p.pk: p for p in catalogue.select_related('fournisseur', 'categorie')}
-    fournisseurs = _fournisseurs_les_moins_chers(catalogue)
+    fournisseurs = fournisseurs_les_moins_chers(catalogue)
     _stock, reservations, assemblage, envoyes = _lectures_groupees(chantiers, ids)
     sorties = _deja_sorties_en_lot(chantiers, quantites)
     a_la_pose = _sorties_a_la_pose(company, chantiers)

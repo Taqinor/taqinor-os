@@ -385,14 +385,14 @@ def _panneaux(company, chantiers):
     nomenclature GELÉE, même règle que l'entête de la fiche
     (``entete_chantier._materiel``), en UNE lecture du catalogue pour toute la
     semaine. ``None`` sans nomenclature ou sans panneau : jamais « 0 panneau »."""
-    from django.apps import apps as django_apps
+    from apps.stock.selectors import produits_qs
     from .entete_chantier import _genre
     boms = {i.pk: [li for li in (i.bom or []) if isinstance(li, dict) and li.get('produit_id')]
             for i in chantiers}
     ids = {li['produit_id'] for bom in boms.values() for li in bom}
     if not ids:
         return dict.fromkeys(boms)
-    panneaux = {p.pk for p in django_apps.get_model('stock', 'Produit').objects.filter(
+    panneaux = {p.pk for p in produits_qs().filter(
         company=company, id__in=ids).select_related('categorie', 'fiche_technique')
         if _genre(p) == 'panneau'}
     totaux = {}

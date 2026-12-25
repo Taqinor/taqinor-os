@@ -96,3 +96,17 @@ def equipements_series_des_chantiers(company, installation_ids):
         .exclude(numero_serie__isnull=True).exclude(numero_serie='')
         .order_by('id')
         .values('id', 'installation_id', 'produit_id', 'numero_serie'))
+
+
+def equipements_a_numero_de_serie(societes, installation_ids):
+    """``[(équipement, en service ?)]`` du parc de ces chantiers qui portent un
+    n° de série et un produit (catégorie et fiche technique chargées), en une
+    requête bornée à ``societes`` (ids). Hors service = remplacé ou au rebut :
+    servi quand même, son numéro reste connu du parc."""
+    from .models import Equipement
+    return [(e, e.statut != Equipement.Statut.REMPLACE and not e.mis_au_rebut) for e in (
+        Equipement.objects
+        .filter(installation_id__in=installation_ids, company_id__in=societes,
+                produit__isnull=False)
+        .exclude(numero_serie__isnull=True).exclude(numero_serie='')
+        .select_related('produit__categorie', 'produit__fiche_technique').order_by('id'))]
