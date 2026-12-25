@@ -149,7 +149,7 @@ def apercu_conception(request):
         return Response({'detail': exc.message, 'champ': exc.field or 'calepinage'}, status=409)
     if refus is not None:
         return Response({'detail': refus['message'], 'code': refus['code'], 'champ': refus['champ']}, status=409)
-    return Response(dire_le_lieu(sortie, tapees, entrees) if sans_porteur else sortie)  # R11-20
+    return Response(dire_le_lieu(sortie, tapees, entrees, corps.get('lieu')) if sans_porteur else sortie)  # R11-20
 
 
 def _lead_visible(user, company, lead_id):

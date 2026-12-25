@@ -455,7 +455,8 @@ class VilleSansLeadTests(_tcl._emprunt(_tcl.FigeageDevisAutoTests, 'setUp', '_pa
         base = {'type_installation': 'residentiel', 'facture_hiver': 1800}
 
         situe = Client.objects.create(company=company, nom='Client situe', adresse='12 rue X, Casablanca')
-        reponse = api.post(_tcl.URL_APERCU, {'client': situe.pk, 'entrees': base}, format='json')
+        reponse = api.post(_tcl.URL_APERCU, {'client': situe.pk, 'entrees': base, 'lieu': True},
+                           format='json')
         self.assertEqual(reponse.status_code, 200, reponse.content[:300])
         self.assertEqual(reponse.json()['etat'], 'complet')
         # La ville prise au client est SERVIE (l'écran la dit), avec la liste du champ.
@@ -473,14 +474,14 @@ class VilleSansLeadTests(_tcl._emprunt(_tcl.FigeageDevisAutoTests, 'setUp', '_pa
         self.assertIn('Casablanca', villes)
         self.assertEqual([v for v in villes if ancre_de_reference(v) is None], [])
 
-        saisie = api.post(_tcl.URL_APERCU, {'client': muet.pk, 'entrees': dict(base, ville='Casablanca')},
-                          format='json')
+        saisie = api.post(_tcl.URL_APERCU, {'client': muet.pk, 'entrees': dict(base, ville='Casablanca'),
+                                            'lieu': True}, format='json')
         self.assertEqual(saisie.status_code, 200, saisie.content[:300])
         self.assertEqual(saisie.json()['valeurs'], reponse.json()['valeurs'])
         self.assertEqual(saisie.json()['lieu']['ville_du_client'], '')
         # Devis rouvert sans facture : le champ demande son lieu seul, il est servi.
-        nu = api.post(_tcl.URL_APERCU, {'client': situe.pk, 'entrees': {'type_installation': 'residentiel'}},
-                      format='json')
+        nu = api.post(_tcl.URL_APERCU, {'client': situe.pk, 'lieu': True,
+                                        'entrees': {'type_installation': 'residentiel'}}, format='json')
         self.assertEqual(nu.status_code, 200, nu.content[:300])
         self.assertIn('Casablanca', nu.json()['lieu']['villes'])
 

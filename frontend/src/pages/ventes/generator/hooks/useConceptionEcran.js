@@ -55,7 +55,9 @@ export function corpsApercuConception({
   if (!lead && tape(ville)) entrees.ville = tape(ville)
   const client = !lead && Number(clientId) ? { client: Number(clientId) } : {}
   // Rejeu 25 — `calepinage` : celui du devis quand ses lignes sont celles de la pose (le moteur lit la pose simulée).
-  return { lead, calepinage: lead && calepinage ? Number(calepinage) : null, entrees, imposes, ...client,
+  // `lieu` : le serveur ne sert la liste des villes qu'à qui l'affiche (contrat ADEV152 inchangé sinon).
+  const lieu = !lead && modeInstallation === 'residentiel' ? { lieu: true } : {}
+  return { lead, calepinage: lead && calepinage ? Number(calepinage) : null, entrees, imposes, ...client, ...lieu,
     ...(Object.keys(prix).length ? { investissement: prix } : {}) }
 }
 

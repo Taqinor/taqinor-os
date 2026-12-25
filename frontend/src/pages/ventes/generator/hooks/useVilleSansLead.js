@@ -39,7 +39,7 @@ function useLieuSeul(actif, clientId, ville) {
     if (!actif) return undefined
     let vivant = true
     const corps = {
-      lead: null, calepinage: null, imposes: {}, ...(client ? { client } : {}),
+      lead: null, calepinage: null, imposes: {}, lieu: true, ...(client ? { client } : {}),
       entrees: { type_installation: 'residentiel', ...(ville ? { ville } : {}) },
     }
     // Une panne laisse la ville enregistrée seule à l'écran.

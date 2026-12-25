@@ -293,6 +293,7 @@ gen-cond-acompte-financeur=
         "lead": null,
         "calepinage": null,
         "imposes": {},
+        "lieu": true,
         "client": 9,
         "entrees": {
           "type_installation": "residentiel"
