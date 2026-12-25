@@ -2625,3 +2625,14 @@ Non vérifié : Safari / iOS, suites complètes, réponse serveur réelle de « 
 - `e45412f265` : **8 bornes de requêtes sur 8 tenues, 0 relevée** — par du code produit : `tensions_organes_dc` mémorisé par lecture de dossier (`produits_de_page.py`), noms des produits écartés lus en une requête (`apps/ventes/conception/porte_calepinage.py`). À contre-vérifier : identité des résultats, portée de la mémoire, société, donnée périmée.
 - Verts : `test_calx390_budgets_requetes` 44 ; `test_cal224_perf` 7 × 3 ; 29 + 179 + 51 ; `test_conception_lead` 216/219 (3 goldens hérités de l'assemblage) ; flake8, `lint-imports` 22, migrations, 4 gardes racine. Aucun conflit à blanc avec `6c28719792`.
 - Non vérifié : `test_pv78` entier, frontend, OpenAPI.
+
+## `lot69/cloud-banc86` @ `a5423a64c7` — les deux restes de la contre-vérification sont faits (lane du banc, mesurés au navigateur ; non recontre-vérifiés)
+
+- `2996dd61a9` — **« Dossier archivé » lisible au téléphone** : `BandeauArchive.jsx` porte la classe `cal-bandeau-fermeture`. Texte entièrement dans l'écran **18 cas sur 18** (3 tailles × 0 / 1 / 2 avertissements × avec / sans droit ; 6/18 avant) ; « Restaurer » 125 × 44, visible 27/27. Test rouge 2/107 → 107/107.
+  - **Prix, à connaître** : à 360 de large la carte perd 60 à 112 px (360 × 640 avec droit : 272 → 172 px sans avertissement, 228 → 168 avec) ; rien à 390 × 844.
+  - **Effet au-delà du téléphone** (la classe joue dès 640 px) : à 820 et 1280, le motif de l'archivé passe à côté du titre, bande 63 → 54 px à 820, 44 → 48 px à 1280 ; hauteur de carte inchangée.
+- `a5423a64c7` — **feuille 56 ramenée à 2 202 lignes** (= l'assemblage) ; les 18 lignes sont à la fin de `58-telephone.css` (901 → 919) ; l'assertion `padding-block` a suivi. Ce commit seul : 85 captures sur 85 identiques au pixel.
+- Avant / après des deux commits : 85 captures (17 cas × 5 tailles), 61 identiques, 24 différentes, **toutes « archivé »** ; lecture seule, devis figé, brouillon, avertissements : identiques.
+- `BandeauxCoque` 107/107, `Rail.usage` 69/69, avec `AtelierPanneaux` 245/245 ; `langageVisuel` 9/10 (ACAL1312, connu) ; eslint, build, hex, budgets, 4 gardes racine rc 0. 0 fichier interdit.
+- Vu, non traité : à 360, « En savoir plus » reste affiché alors que tout se lit ; le titre passe sur deux lignes.
+- Non vérifié : clic réel sur « Restaurer », appareil physique, CI.
