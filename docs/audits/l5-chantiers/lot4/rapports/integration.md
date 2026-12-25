@@ -61,7 +61,7 @@ photo et son auteur, avec « Garder » et « Photo supprimée. ».
 - Deux tests du serveur périmés par la fusion (`tests_montants_reserves.py`, `tests_materiel_chantiers.py`), trouvés
   par le relecteur : attentes alignées sur la règle gardée.
 - `tests_suivi_client.py` dépassait 2 000 lignes : `SaisieDuJourDuClicTests` déplacée telle quelle dans
-  `tests_rejeu_lot4b.py`.
+  `tests_rejeu_lot4b.py`. Même geste au pli 22 pour `ChantiersPosesEntreTests` (`tests_synthese_chantiers.py`).
 - `reporting/calendar.py::calendar_reschedule` : la garde de cloisonnement reconnaît maintenant le filtre par société
   (`_portee_d_ecriture`) ; son exception devenue inutile est retirée, comme la garde le demande.
 - Renvois du plan vers des fonctions renommées : ACTR39, ACHT1961, ACHT1970, ACHT1978.
@@ -79,7 +79,7 @@ photo et son auteur, avec « Garder » et « Photo supprimée. ».
 | `npx vitest run` complet, au pli 21 | 1 172 fichiers, 16 643 tests, tous verts |
 | vitest des dossiers Chantiers et des tests touchés, au pli 22 | 86 fichiers, 2 131 tests, tous verts |
 | tests `node --test`, au pli 22 | 4 770 joués, 4 767 verts, 0 échec, 3 non joués |
-| tests du serveur sans base, à la fin | @@SANSBASE@@ |
+| tests du serveur sans base, à la fin | 58 modules changés, 179 tests joués, 0 échec |
 | contrats d'API, schéma OpenAPI, empreinte de CODEMAP, à la fin | à jour |
 
 Les deux gardes rouges : `check_test_placement` (voir « Non vérifié ») et `test_nightly_qa_scripts`, qui échoue ici parce
@@ -87,7 +87,7 @@ que `pwsh` n'est pas installé dans ce conteneur.
 
 ## Non vérifié
 
-- **1 212 tests du serveur demandent une base et ne sont PAS lancés.** Les comptes de requêtes en font partie.
+- **1 244 tests du serveur demandent une base et ne sont PAS lancés.** Les comptes de requêtes en font partie.
 - Aucun écran rejoué en direct.
 - `check_test_placement` est ROUGE : 13 fichiers de test neufs sans « Nouveau fichier car » sur une tâche cochée. C'est
   la tenue du plan par l'orchestrateur ; rien n'est coché ici.

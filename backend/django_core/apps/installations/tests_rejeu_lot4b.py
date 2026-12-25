@@ -15,7 +15,7 @@ from authentication.models import Company
 from apps.crm.models import Client
 from apps.installations import (
     entete_chantier, field_capture, field_services, gps_tracking_service, intervention_pdf,
-    partage_rapport, public_views, whatsapp_client,
+    partage_rapport, public_views, tests_synthese_chantiers, whatsapp_client,
 )
 from apps.installations.droits_intervention import (
     MESSAGE_COMPTE_RENDU_AU_BUREAU, MESSAGE_RESERVE_AU_BUREAU, message_du_refus,
@@ -377,3 +377,33 @@ class SaisieDuJourDuClicTests(SimpleTestCase):
             self._compte_rendu([], date_realisee=jour, arrivee_site_le=arrivee),
             timezone.localtime(arrivee).date().isoformat())
         self.assertIsNone(self._compte_rendu([]))
+
+
+class ChantiersPosesEntreTests(TestCase):
+    """``selectors_lot.chantiers_poses_entre`` : le filtre par plage porte sur
+    la date de pose qui fait foi, pas sur la colonne ``date_pose_prevue``."""
+
+    setUp = tests_synthese_chantiers.SyntheseChantiersTests.setUp
+    _chantier = tests_synthese_chantiers.SyntheseChantiersTests._chantier
+
+    def test_plage_sur_la_date_de_pose_qui_fait_foi(self):
+        """Échouerait avec un filtre sur la colonne : elle retiendrait le
+        chantier replanifié hors plage et l'estampillé, et manquerait celui
+        dont seule l'intervention tombe dans la plage."""
+        from apps.installations.selectors_lot import chantiers_poses_entre
+        dedans = self.jour + timedelta(days=2)
+        dehors = self.jour + timedelta(days=30)
+        replanifie = self._chantier(date_pose_prevue=dedans)
+        avancee = self._chantier(date_pose_prevue=dehors)
+        for chantier, jour in ((replanifie, dehors), (avancee, dedans)):
+            Intervention.objects.create(
+                company=self.company, installation=chantier,
+                type_intervention='pose', date_prevue=jour)
+        saisi = self._chantier(date_pose_prevue=dedans)
+        self._chantier(date_pose_prevue=dedans, custom_data={'date_pose_estampillee': str(dedans)})
+        chantiers = Installation.objects.filter(company=self.company).order_by('pk')
+        with self.assertNumQueries(2):
+            lus = chantiers_poses_entre(
+                chantiers, self.jour, self.jour + timedelta(days=7), self.jour)
+        self.assertEqual([(i.pk, d) for i, d in lus],
+                         [(avancee.pk, dedans), (saisi.pk, dedans)])
