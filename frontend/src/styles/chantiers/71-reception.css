@@ -198,6 +198,9 @@
 .chantiers-v2 .ch-reception__liste .ch-reception__reserve[data-statut='retiree'] .ch-reception__statut { color: var(--ch-texte-2); }
 .ch-reception__motif { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; }
 .ch-reception__motif input { min-height: 44px; padding: 0 12px; border: 1px solid currentColor; border-radius: 11px; background: transparent; color: inherit; font: inherit; font-weight: 400; }
+.ch-reception__motif textarea { min-height: 64px; padding: 10px 12px; border: 1px solid currentColor; border-radius: 11px; background: transparent; color: inherit; font: inherit; font-weight: 400; resize: vertical; }
+.ch-reception__gravite { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.ch-reception__gravite input { width: 20px; height: 20px; flex: none; }
 .ch-reception__motif [role='alert'] { font-weight: 600; }
 .chantiers-v2 .ch-reception__liste:empty { display: none; }
 .chantiers-v2 .ch-reception__liste { margin: 14px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }

@@ -355,7 +355,8 @@ def etape_utile(chantier, faits):
     """ACHT1512 — ``(cle, niveau, libelle)`` : LA seule décision de l'étape
     utile d'un chantier, appelée par la carte (``etat_et_action``) ET par la
     fiche (``prochaine_action``). Même jeu de ``faits`` des deux côtés
-    (``faits_des_chantiers``), même ordre : acompte, matériel, date et équipe
+    (``faits_des_chantiers``), même ordre : conflit d'équipe du jour à J+7
+    (``conflits_chantier``, avant toute étape), acompte, matériel, date et équipe
     de pose, confirmation de la date par le client, pose (le dossier 82-21
     avertit en plus, sans bloquer), réception, argent, réserves, clôture.
     ``cle`` est celle de ``prochaine_action`` (``None`` : clôturé, rien à
@@ -363,6 +364,8 @@ def etape_utile(chantier, faits):
     from .entete_chantier import _jour
     S = Installation.Statut
     statut = Installation.canonical_statut(chantier.statut)
+    if faits.get('conflit') and statut != S.CLOTURE:
+        return 'regler_conflit', 'a_regler', faits['conflit']['phrase']
     if statut in (S.SIGNE, S.MATERIEL_COMMANDE, S.PLANIFIE):
         return _etape_avant_pose(chantier, faits)
     if statut == S.EN_COURS:
@@ -812,32 +815,38 @@ def etat_et_action(chantier, retard, faits):
     return {'niveau': niveau, 'libelle': libelle}, action
 
 
-def _faits_et_etats(chantiers, jour, materiel, par, livraisons=None, user=None, reserves=None):
+def _faits_et_etats(chantiers, jour, materiel, par, livraisons=None, user=None, reserves=None,
+                    compte=None):
     """``(faits, {pk: (etat_carte, action)})`` : LE calcul de l'état d'un lot de
     chantiers. La carte, la fiche (``etat_de_la_fiche``) et « à l'heure »
-    d'Aujourd'hui (``niveaux_des_chantiers``) en partent toutes les trois."""
+    d'Aujourd'hui (``niveaux_des_chantiers``) en partent toutes les trois.
+    ``compte`` : qui regarde, pour ne nommer dans un conflit que les chantiers
+    qu'il lit (à défaut ``user``, qui nomme en plus la tranche due)."""
+    from .conflits_chantier import conflits_par_chantier
     from .date_de_pose import poses_retenues
     from .retard_chantier import retard_du_chantier
     faits = faits_des_chantiers(chantiers, materiel, poses_retenues(chantiers, jour, par), jour,
                                 user=user, reserves=reserves)
     _ajouter_jours_de_pose(faits, chantiers, par, jour)
     _ajouter_pose_passee(faits, chantiers, par, jour)
-    etats = {}
+    conflits, etats = conflits_par_chantier(chantiers, jour, compte or user), {}
     for c in chantiers:
+        faits[c.pk]['conflit'] = conflits.get(c.pk)
         faits[c.pk]['livraison'] = (livraisons or {}).get(c.pk)
         etats[c.pk] = etat_et_action(c, retard_du_chantier(c, jour, par[c.pk]), faits[c.pk])
     return faits, etats
 
 
-def niveaux_des_chantiers(chantiers, jour, materiel, par):
+def niveaux_des_chantiers(chantiers, jour, materiel, par, compte=None):
     """``(faits, {pk: {'niveau', 'libelle'}})`` : l'état de la carte (niveau
     ``a_regler``, ``a_surveiller``, ``tout_va_bien`` et sa phrase) pour un lot,
     sans carte à construire, et les faits lus pour lui, que les lignes
     d'Aujourd'hui redisent (``phrase_du_fait``) sans rien relire : requêtes en
     nombre constant.
     ``materiel`` : ``resumes_materiel`` ; ``par`` :
-    ``poses_par_chantier``. Un chantier annulé n'a pas de niveau."""
-    faits, etats = _faits_et_etats(chantiers, jour, materiel, par)
+    ``poses_par_chantier`` ; ``compte`` : qui regarde (conflits). Un chantier
+    annulé n'a pas de niveau."""
+    faits, etats = _faits_et_etats(chantiers, jour, materiel, par, compte=compte)
     return faits, {pk: etat for pk, (etat, _action) in etats.items() if etat}
 
 
