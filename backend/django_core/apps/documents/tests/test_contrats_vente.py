@@ -1,0 +1,283 @@
+"""Le dossier contractuel suit la vente (D-ACTR-1).
+
+Un acte émis, non signé, que la vente d'aujourd'hui dément redevient un
+brouillon : V2 acceptée, ré-acceptation après correction, échéancier réécrit.
+Un acompte tapé d'un autre montant que le convenu n'est pas un changement
+(D-ACTR-14). Un acte signé ne change jamais : il demande un avenant.
+
+Run :
+    powershell -File scripts/test-backend.ps1 -RestoreDb \
+        -Modules "apps.documents.tests.test_contrats_vente"
+"""
+from contextlib import nullcontext
+from decimal import Decimal
+from types import SimpleNamespace
+from unittest import mock
+
+from django.test import SimpleTestCase, TestCase
+from django.utils import timezone
+
+from apps.documents.contrats import contenu as K
+from apps.documents.contrats import ecarts_vente as E
+from apps.documents.contrats import liens as L
+from apps.documents.contrats import services as S
+from apps.documents.contrats import types as T
+from apps.documents.tests.test_contrats_api import DOSSIER, api, figer
+from apps.documents.tests.test_contrats_dossier import (
+    CINQ_ACTES, LecturePure, Vente, acte_pur, chantier_pur, vente_pure,
+)
+from apps.installations.models import Installation
+from apps.ventes.models import Devis, LigneDevis
+from core.events import devis_accepted
+
+
+# ── Sans base : le comparateur et la préparation du dossier ─────────────────
+
+def lecture_de(acte, vente):
+    """La vente du jour du chantier de ``acte``."""
+    return LecturePure(acte.chantier, vente)
+
+
+def acte_fige(type_acte=T.CONTRAT, variante='', statut=T.EMIS, *, vente=None,
+              sans_montant=False):
+    """Un acte émis (ou signé) quand la vente valait ``vente``."""
+    acte = acte_pur(type_acte, variante)
+    acte.pk, acte.chantier_id, acte.company = 11, acte.chantier.pk, None
+    acte.contenu = K.construire_contenu(
+        acte, 'fr', lecture_de(acte, vente or vente_pure()))
+    if sans_montant:
+        acte.contenu = K.sans_montant(acte.contenu)
+    acte.statut = statut
+    return acte
+
+
+class EcartsDeVentePursTests(SimpleTestCase):
+
+    def _ecarts(self, acte, vente):
+        return E.ecarts_de_vente(acte, lecture_de(acte, vente))
+
+    def test_vente_inchangee_aucun_ecart_sur_les_cinq_actes(self):
+        for type_acte, variante in CINQ_ACTES:
+            for statut in (T.EMIS, T.SIGNE):
+                with self.subTest(type_acte, variante=variante, statut=statut):
+                    acte = acte_fige(type_acte, variante, statut)
+                    self.assertEqual(self._ecarts(acte, vente_pure()), set())
+                    self.assertFalse(E.vente_a_change(
+                        acte, lecture_de(acte, vente_pure())))
+
+    def test_prix_change(self):
+        ecarts = self._ecarts(acte_fige(), vente_pure(prix='90000'))
+        self.assertEqual(ecarts, {'prix', 'echeancier'})
+
+    def test_meme_prix_autre_echeancier(self):
+        acte = acte_fige()
+        for pcts, cles in (((50, 40, 10), ('acompte', 'materiel', 'solde')),
+                           ((30, 70), ('acompte', 'solde'))):
+            with self.subTest(pcts):
+                self.assertEqual(
+                    self._ecarts(acte, vente_pure(pcts=pcts, cles_=cles)),
+                    {'echeancier'})
+
+    def test_autre_devis(self):
+        acte = acte_fige()
+        acte.chantier.devis.reference = 'DEV-202612-0001'
+        self.assertEqual(self._ecarts(acte, vente_pure()), {'devis'})
+
+    def test_tranche_couverte_par_une_facture_ne_se_compare_pas(self):
+        """D-ACTR-14 : acompte facturé 29 900 au lieu de 30 000 convenus."""
+        vente = vente_pure()
+        vente['tranches'][0]['montant'] = Decimal('29900.00')
+        vente['tranches'][2]['montant'] = Decimal('10100.00')
+        self.assertEqual(self._ecarts(acte_fige(), vente), {'echeancier'})
+        vente['tranches'][0]['couverte'] = True
+        self.assertEqual(self._ecarts(acte_fige(), vente), set())
+
+    def test_l_echeancier_lu_dit_les_tranches_couvertes(self):
+        plan = [{'cle': f't{i}', 'key': f'k{i}', 'libelle': '', 'unite': 'pct',
+                 'valeur': Decimal(25), **statut} for i, statut in enumerate((
+                     {'statut': 'emise'}, {'statut': 'brouillon'},
+                     {'statut': 'a_faire'}, {}))]
+        self.assertEqual(
+            [t['couverte'] for t in K.tranches_convenues(plan, Decimal(100))],
+            [True, True, False, False])
+
+    def test_sans_vente_sans_contenu_ou_brouillon(self):
+        acte = acte_fige()
+        self.assertEqual(self._ecarts(acte, None), set())
+        acte.contenu = None
+        self.assertEqual(self._ecarts(acte, vente_pure()), E.ECARTS)
+        for statut in (T.SIGNE, T.BROUILLON, T.ANNULE):
+            with self.subTest(statut):
+                acte.statut = statut
+                self.assertEqual(self._ecarts(acte, vente_pure()), set())
+
+    def test_version_sans_montant_compare_le_devis_seulement(self):
+        acte = acte_fige(T.RECEPTION, sans_montant=True)
+        self.assertEqual(self._ecarts(acte, vente_pure(prix='90000')), set())
+        acte.chantier.devis.reference = 'DEV-202612-0001'
+        self.assertEqual(self._ecarts(acte, vente_pure()), {'devis'})
+
+
+class PreparerDossierPurTests(SimpleTestCase):
+    """``preparer_dossier`` sur des objets simples : cinq actes déjà créés,
+    la base et le portail remplacés par des témoins."""
+
+    def _preparer(self, acte, vente, *, chantier=None, relu=None):
+        """Les gestes faits, dans l'ordre : ``('brouillon' | 'partage', pk)``.
+        ``relu`` : l'acte tel que le verrou le rend."""
+        chantier = chantier or acte.chantier
+        chantier.company = SimpleNamespace(pk=1)
+        gestes = []
+
+        def lire(*, type, variante, **_reste):
+            if (type, variante) == (acte.type, acte.variante):
+                return acte, False
+            return SimpleNamespace(type=type, variante=variante,
+                                   reference='', statut=T.ANNULE,
+                                   statut_avant_annulation=T.BROUILLON,
+                                   save=mock.Mock()), False
+
+        acte.save, acte.reference = mock.Mock(), ''
+        with mock.patch('apps.documents.models.ActeContractuel') as Acte, \
+                mock.patch.object(S.transaction, 'atomic', nullcontext), \
+                mock.patch.object(K, 'Lecture',
+                                  lambda c: LecturePure(c, vente)), \
+                mock.patch.object(S, '_verrouiller',
+                                  lambda a: relu or a), \
+                mock.patch.object(
+                    S, '_remettre_en_brouillon',
+                    lambda a, user=None: gestes.append(('brouillon', a.pk))), \
+                mock.patch.object(
+                    S, 'remettre_au_portail',
+                    lambda a: gestes.append(('partage', a.pk))):
+            Acte.objects.get_or_create.side_effect = lire
+            S.preparer_dossier(chantier)
+        return gestes
+
+    def test_acte_emis_perime_redevient_un_brouillon(self):
+        for type_acte, variante in CINQ_ACTES:
+            with self.subTest(type_acte, variante=variante):
+                acte = acte_fige(type_acte, variante)
+                self.assertEqual(
+                    self._preparer(acte, vente_pure(prix='90000')),
+                    [('brouillon', 11)])
+
+    def test_vente_inchangee_ou_absente_ne_touche_a_rien(self):
+        for vente in (vente_pure(), None):
+            self.assertEqual(self._preparer(acte_fige(), vente), [])
+
+    def test_un_acte_signe_ne_bouge_jamais(self):
+        acte = acte_fige(statut=T.SIGNE)
+        self.assertEqual(self._preparer(acte, vente_pure(prix='90000')), [])
+        acte.save.assert_not_called()
+
+    def test_signe_ou_reemis_pendant_l_attente_du_verrou(self):
+        for relu in (acte_fige(statut=T.SIGNE),
+                     acte_fige(vente=vente_pure(prix='90000'))):
+            with self.subTest(relu.statut):
+                self.assertEqual(self._preparer(
+                    acte_fige(), vente_pure(prix='90000'), relu=relu), [])
+
+    def test_chantier_annule_rien_n_est_rouvert(self):
+        acte = acte_fige()
+        acte.chantier.annule = True
+        self.assertEqual(self._preparer(acte, vente_pure(prix='90000')), [])
+
+
+# ── Avec base ───────────────────────────────────────────────────────────────
+
+def tranches(devis, *parts):
+    """L'échéancier de ``devis``, aux pourcentages ``parts``."""
+    return [dict(t, pct_or_montant=p)
+            for t, p in zip(devis.echeancier, parts, strict=True)]
+
+
+class VenteChangeeTests(TestCase):
+
+    def setUp(self):
+        self.v = Vente(self)
+        self.v.devis.refresh_from_db()
+
+    def _v2(self, *, remise='0', parts=(30, 60, 10)):
+        """Une V2 acceptée : le chantier la suit, puis l'événement part."""
+        v1 = self.v.devis
+        v2 = Devis.objects.create(
+            company=v1.company, reference=f'{v1.reference}-V2',
+            client=v1.client, statut=Devis.Statut.ACCEPTE,
+            taux_tva=v1.taux_tva, remise_globale=Decimal(remise),
+            created_by=self.v.user, mode_installation=v1.mode_installation,
+            date_acceptation=timezone.localdate(),
+            echeancier=tranches(v1, *parts))
+        for ligne in v1.lignes.all():
+            LigneDevis.objects.create(
+                devis=v2, produit=ligne.produit,
+                designation=ligne.designation, quantite=ligne.quantite,
+                prix_unitaire=ligne.prix_unitaire)
+        Installation.objects.filter(pk=self.v.chantier.pk).update(devis=v2)
+        with self.captureOnCommitCallbacks(execute=True):
+            devis_accepted.send(sender=None, devis=v2, user=self.v.user,
+                                ancien_statut='envoye', avenant_de=v1.pk)
+        return v2
+
+    def _dossier(self):
+        r = api(self.v.user).get(DOSSIER.format(self.v.chantier.pk))
+        self.assertEqual(r.status_code, 200, getattr(r, 'data', r))
+        return r.data
+
+    def _rouvert(self, avant):
+        """``avant`` est redevenu un brouillon, à la version suivante."""
+        acte = self.v.actes().get(pk=avant.pk)
+        self.assertEqual(acte.statut, T.BROUILLON)
+        self.assertEqual(acte.version, avant.version + 1)
+        self.assertIsNone(acte.contenu)
+        self.assertIsNone(acte.contenu_ar)
+        self.assertFalse(L.envoyable(acte))
+
+    def _intact(self, avant):
+        acte = self.v.actes().get(pk=avant.pk)
+        self.assertEqual(
+            (acte.statut, acte.version, acte.contenu, acte.preuve),
+            (avant.statut, avant.version, avant.contenu, avant.preuve))
+
+    def test_v2_acceptee_rouvre_les_actes_emis_perimes(self):
+        contrat = figer(self.v.acte(T.CONTRAT), T.EMIS)
+        livraison = figer(self.v.acte(T.LIVRAISON, T.RESTE_A_REGLER), T.EMIS)
+        with mock.patch.object(S, 'retirer_du_portail') as retrait:
+            self._v2(remise='10')
+        self.assertEqual({appel.args[0].pk for appel in retrait.call_args_list},
+                         {contrat.pk, livraison.pk})
+        self._rouvert(contrat)
+        self._rouvert(livraison)
+        self.assertEqual(self._dossier()['prix_ttc'], '49680.00')
+
+    def test_v2_au_meme_prix_autre_echeancier_rouvre(self):
+        contrat = figer(self.v.acte(T.CONTRAT), T.EMIS)
+        self._v2(parts=(50, 40, 10))
+        self._rouvert(contrat)
+
+    def test_rejeu_sur_vente_inchangee_ne_rouvre_rien(self):
+        contrat = figer(self.v.acte(T.CONTRAT), T.EMIS)
+        self.v.accepter()
+        self._dossier()
+        self._intact(contrat)
+
+    def test_acompte_tape_ne_rouvre_pas_le_contrat(self):
+        from apps.ventes.domain.facturation_vente import facturer_vente
+        contrat = figer(self.v.acte(T.CONTRAT), T.EMIS)
+        avant = self.v.devis.echeancier
+        with self.captureOnCommitCallbacks(execute=True):
+            facturer_vente(self.v.devis, nature='acompte', user=self.v.user,
+                           montant_ttc='16460.00')  # convenu : 16 560,00
+        self.v.devis.refresh_from_db()
+        self.assertNotEqual(self.v.devis.echeancier, avant)
+        self._intact(contrat)
+        self._dossier()
+        self._intact(contrat)
+
+    def test_autre_societe_intacte(self):
+        voisine = Vente(self)
+        contrat = figer(voisine.acte(T.CONTRAT), T.EMIS)
+        self._v2(remise='10')
+        acte = voisine.acte(T.CONTRAT)
+        self.assertEqual((acte.statut, acte.version, acte.contenu),
+                         (T.EMIS, contrat.version, contrat.contenu))

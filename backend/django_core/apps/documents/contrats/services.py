@@ -34,6 +34,7 @@ from django.utils import timezone
 from core import passe_outre as PO
 
 from . import contenu as K
+from . import ecarts_vente as E
 from . import faits_chantier
 from . import gabarits as G
 from . import types as T
@@ -160,6 +161,21 @@ def _remettre_en_brouillon(acte, user=None):
     return acte
 
 
+def _rouvrir_si_perime(acte, lecture, user=None):
+    """D-ACTR-1 : un acte ÉMIS que la vente d'aujourd'hui dément redevient
+    un brouillon, sans être réémis. Geste du système : ni passe-outre, ni
+    réglage. Il quitte le portail et son lien client ne vaut plus ; un acte
+    signé ne bouge jamais. L'état se relit sous le verrou (une signature a pu
+    passer entre-temps). Vrai si l'acte a été rouvert."""
+    if acte.statut != T.EMIS or not E.vente_a_change(acte, lecture):
+        return False
+    acte = _verrouiller(acte)
+    if acte.statut != T.EMIS or not E.vente_a_change(acte, lecture):
+        return False
+    _remettre_en_brouillon(acte, user)
+    return True
+
+
 def _modele_acte():
     from ..models import ActeContractuel
     return ActeContractuel
@@ -169,12 +185,14 @@ def _modele_acte():
 
 def preparer_dossier(chantier, user=None):
     """Crée les cinq brouillons du chantier s'ils manquent, rétablit les actes
-    annulés (chantier non annulé), aligne la référence des brouillons.
+    annulés (chantier non annulé), aligne la référence des brouillons et
+    rouvre un acte émis que la vente d'aujourd'hui dément (D-ACTR-1).
     Idempotent. Rend la liste des actes du dossier."""
     if chantier is None or chantier.company_id is None:
         return []
     from ..models import ActeContractuel
     user = user if getattr(user, 'pk', None) else None
+    lecture = K.Lecture(chantier)
     with transaction.atomic():
         for type_acte, variante, _rang in T.LIGNES_DOSSIER:
             reference = K.reference_acte(type_acte, chantier.reference,
@@ -199,6 +217,8 @@ def preparer_dossier(chantier, user=None):
                 acte.save(update_fields=champs + ['updated_at'])
                 if acte.statut == T.EMIS:
                     remettre_au_portail(acte)
+            if not chantier.annule:
+                _rouvrir_si_perime(acte, lecture, user)
     return list(ActeContractuel.objects.filter(
         company=chantier.company, chantier=chantier).order_by('id'))
 
