@@ -29,6 +29,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -499,10 +500,11 @@ class TestControleBranche(unittest.TestCase):
         cb.git(self.depot, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'core.hooksPath=/dev/null',
                'commit', '--quiet', '-m', 'essai')
 
-    def controler(self, base='base'):
+    def controler(self, base='base', minutes=None):
         self.commettre()
         self.ecrire('frontend/node_modules/vitest/vitest.mjs', VITEST)
-        options = argparse.Namespace(jobs=2, complet=False, base=base, sans_django=True)
+        options = argparse.Namespace(jobs=2, complet=False, base=base, sans_django=True,
+                                     avec_django=False, minutes=minutes)
         tete = cb.git(self.depot, 'rev-parse', 'HEAD')
         # Ici le dépôt sert aussi de copie : ses faux node_modules sont un vrai dossier, à ne pas retirer.
         with mock.patch.object(cb, 'retirer_liens'):
@@ -515,6 +517,44 @@ class TestControleBranche(unittest.TestCase):
         self.assertEqual(etat, cb.VERT, texte)
         self.assertIn('2 gardes', texte)
         self.assertIn('2 fichiers de test frontend', texte)
+
+    def test_temps_ecoule_non_juge_jamais_vert(self):
+        self.ecrire('frontend/x.test.js', 'bon aussi')
+        etat, texte = self.controler(minutes=1e-9)
+        self.assertEqual(etat, cb.NON_JUGE, texte)
+        self.assertIn('temps écoulé, laissé à la CI', texte)
+
+    def test_gardes_courtes_d_abord_et_longues_dites_en_une_ligne(self):
+        controle = cb.Controle(self.depot, self.sorties, self.depot, self.racine / 'outils', jobs=1)
+        (self.racine / 'outils').mkdir()
+        (self.racine / 'outils' / 'durees-gardes.json').write_text('{"longue": 90, "courte": 1}', encoding='utf-8')
+        ordre = []
+
+        def lancer(commande, _, journal, *__, **___):
+            journal.touch()
+            ordre.append(commande)
+            if commande == 'longue':
+                raise cb.NonJuge(cb.ECOULE)
+            return 0
+        with mock.patch.object(cb, 'lancer', lancer):
+            rouges, non_juges = controle.jouer_gardes({'longue': ('longue', '.'), 'courte': ('courte', '.')})
+        self.assertEqual((ordre, rouges), (['courte', 'longue'], {}))
+        self.assertEqual(non_juges, [f'1 gardes, les plus longues : {cb.ECOULE}'])
+        self.assertEqual(json.loads(cb.lire(self.racine / 'outils' / 'durees-gardes.json'))['longue'], 90)
+
+    def test_echeance_arrete_la_commande_en_cours(self):
+        self.addCleanup(setattr, cb.Echeance, 'fin', None)
+        cb.Echeance.fin = time.monotonic() + 1
+        with self.assertRaisesRegex(cb.NonJuge, 'temps écoulé'):
+            cb.lancer([sys.executable, '-c', 'import time; time.sleep(60)'], self.racine, self.sorties / 'l.log', 900)
+        self.assertLess(time.monotonic() - cb.Echeance.fin, 30)
+
+    def test_rouge_non_compare_a_la_base_non_juge(self):
+        self.ecrire('a.txt', 'mauvais')
+        with mock.patch.object(cb, 'rouges_de_la_base', return_value=(set(), ['temps écoulé'])):
+            etat, texte = self.controler()
+        self.assertEqual(etat, cb.NON_JUGE, texte)
+        self.assertIn('PAS TOUS COMPARÉS à la base', texte)
 
     def test_feuille_neuve_jugee_par_les_tests_de_logique_pure(self):
         self.ecrire('frontend/src/neuve.css', 'a{}')
@@ -728,6 +768,20 @@ class TestAssemblerBranches(unittest.TestCase):
         reussi, texte = self.assembler('e', 'f', 'g', 'h')
         self.assertFalse(reussi)
         self.assertIn('docs/CODEMAP.md', texte)
+
+    def test_assemblage_sans_controle_et_sans_attendre_le_poste(self):
+        outils = self.racine / 'outils'
+        occupe = cb.Place(outils / 'file', 'autre')
+        self.addCleanup(occupe.rendre)
+        with mock.patch.object(cb, 'emplacements', return_value=(self.depot, outils)), \
+                mock.patch.object(cb, 'sortie_utf8'), mock.patch.object(cb, 'traiter') as traiter, \
+                redirect_stdout(io.StringIO()) as sortie:
+            code = ab.main(['--cible', 'cible', '--depart', 'main', '--sans-fetch',
+                            '--resultats', str(self.racine / 'res'), 'a'])
+        self.assertEqual(code, 0, sortie.getvalue())
+        self.assertIn('Poste occupé', sortie.getvalue())
+        self.assertTrue(self.contient('a'))
+        traiter.assert_not_called()
 
     def test_cible_ouverte_ailleurs_refusee(self):
         with self.assertRaisesRegex(cb.NonJuge, 'ouverte'):
