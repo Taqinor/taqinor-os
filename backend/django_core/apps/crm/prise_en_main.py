@@ -8,7 +8,7 @@ from django.db.models import Q
 
 from apps.onboarding.registre_gestes import GestePriseEnMain, declarer
 
-from .cadence_reperes import PREFIXE_NOTE_REPORT
+from .cadence_reperes import CHAMP_RAPPEL_POSE, CHAMP_WHATSAPP_OUVERT
 from .models import LeadActivity
 
 
@@ -38,17 +38,22 @@ def appel_note(user, depuis):
 
 
 def whatsapp_ouvert(user, depuis):
-    """WhatsApp OUVERT depuis la fiche (le serveur ne voit pas l'envoi)."""
-    return _premiere_ligne(
-        user, depuis,
-        Q(kind=LeadActivity.Kind.WHATSAPP, body__startswith='WhatsApp ouvert'))
+    """WhatsApp OUVERT depuis la fiche (le serveur ne voit pas l'envoi) : la
+    marque posée par le serveur, jamais le texte d'une ligne."""
+    return _premiere_ligne(user, depuis, Q(
+        kind=LeadActivity.Kind.WHATSAPP, field=CHAMP_WHATSAPP_OUVERT))
 
 
 def rappel_fixe(user, depuis):
-    """Issue « à rappeler » notée, ou touche reportée à la demande."""
+    """Une date de rappel posée par l'employé : touche reportée ou créneau
+    convenu (marque du serveur), ou date « Relance » saisie sur la fiche. Une
+    issue « à rappeler » sans date ou un texte tapé ne comptent pas."""
+    sur_la_fiche = Q(
+        kind=LeadActivity.Kind.MODIFICATION, field='relance_date',
+        lead__saisies_humaines__contains=['relance_date'])
     return _premiere_ligne(
         user, depuis,
-        Q(outcome='rappel') | Q(body__startswith=PREFIXE_NOTE_REPORT))
+        Q(field=CHAMP_RAPPEL_POSE) | (sur_la_fiche & ~Q(new_value='—')))
 
 
 def _geste(**champs):

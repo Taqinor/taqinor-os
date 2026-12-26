@@ -28,7 +28,7 @@ from .cadence_reperes import (
     FIN_NOTE_REPORT,
     MOTIF_PARQUE_AU_FROID,
     OUTCOME_VISITE_ACCEPTEE,
-    PREFIXE_NOTE_REPORT,
+    CHAMP_RAPPEL_POSE, PREFIXE_NOTE_REPORT,
     _CLOTURE_PLAFOND,
     _CLOTURE_TAGS,
     _LIBELLES_FILET_HORS_GABARIT,
@@ -1688,7 +1688,7 @@ def reporter_prochaine_touche(lead, user, quand, *, etape=None,
         quand_local = nouveau.astimezone(horaires.CASABLANCA)
         creer_activite(
             company=lead.company, lead=lead, user=user,
-            kind=LeadActivity.Kind.NOTE,
+            kind=LeadActivity.Kind.NOTE, field=CHAMP_RAPPEL_POSE,
             body=(PREFIXE_NOTE_REPORT
                   + f'{quand_local:%d/%m/%Y à %H:%M} — touche « '
                   + f'{(cible.libelle or cible.get_canal_display())} »'

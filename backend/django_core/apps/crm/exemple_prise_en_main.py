@@ -161,10 +161,16 @@ def creer_exemple(user):
 def retirer_exemple(user):
     """Efface la fiche d'exemple de ``user`` et rien d'autre : visée par son
     marqueur, sa société ET son propriétaire, jamais par son nom."""
+    from apps.onboarding.preuves_prise_en_main import relire_les_faits
     from apps.ventes.services import exemple_devis
 
     from .models import Client, Lead
 
+    # K6 — les preuves des gestes faits sur elle partent avec ses lignes
+    # d'historique : on les relève avant d'effacer.
+    accord = accord_exemple(user)
+    if accord:
+        relire_les_faits(accord)
     with transaction.atomic():
         miens = Lead.all_objects.select_for_update().filter(
             exemple=True, company_id=user.company_id, owner_id=user.pk)

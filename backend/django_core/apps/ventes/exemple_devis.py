@@ -32,6 +32,12 @@ def sans_devis_exemple(qs):
                      else reels | models.Q(lead_id=ouvert))
 
 
+#: Les lignes d'un devis d'essai. ``LigneDevis.objects`` ne les écarte pas :
+#: qui part d'une ligne pour relire son devis (``Devis.objects``) ou qui les
+#: publie doit les ``exclude`` lui-même.
+LIGNES_D_ESSAI = models.Q(devis__reference__startswith=PREFIXE_EXEMPLE)
+
+
 class DevisManager(models.Manager):
     def get_queryset(self):
         return sans_devis_exemple(super().get_queryset())
