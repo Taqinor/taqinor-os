@@ -176,7 +176,7 @@ describe('Inventaire : gestes', () => {
   })
 
   it('lit le catalogue jusqu’à la dernière page et dit les mètres', async () => {
-    lectures.comptage.mockResolvedValue(avec({ ...COMPTE, quantite_theorique: 120, quantite_comptee: 115, ecart: -5 }))
+    lectures.comptage.mockResolvedValue(avec({ ...COMPTE, quantite_theorique: 120, quantite_comptee: 115, ecart: -5, unite: 'm' }))
     lectures.produits.mockResolvedValueOnce({ next: 'p2', results: [] })
       .mockResolvedValue({ next: null, results: [{ id: LIGNE.produit, nom: 'Câble 6 mm²', nom_court: 'Câble 6 mm²', unite_stock: 'm' }] })
     monter({ file: false })
