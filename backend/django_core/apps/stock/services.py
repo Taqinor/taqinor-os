@@ -3652,7 +3652,7 @@ def produits_a_reapprovisionner(company):
     plutôt qu'un bon de commande fournisseur ; sinon 'acheter'.
     """
     from .models import Produit, ProfilSaisonnier
-    from .propositions import sans_les_ecartees
+    from .propositions import prefetches_de_proposition, sans_les_ecartees
     from .quantites import lecteur_en_lot
     from apps.installations.selectors import kit_map_for_produits_composes
 
@@ -3680,11 +3680,10 @@ def produits_a_reapprovisionner(company):
                     categorie_id=profil.categorie_id)
                 .values_list('id', flat=True))
 
-    qs = (Produit.objects
-          .filter(company=company, id__in=candidats_ids)
-          .prefetch_related('prix_fournisseurs__fournisseur', 'conditionnements'))
-
-    produits = list(qs)
+    produits = list(Produit.objects
+                    .filter(company=company, id__in=candidats_ids)
+                    .prefetch_related(*prefetches_de_proposition()))
+    index = profils_saisonniers_index(company)
     kit_map = kit_map_for_produits_composes(
         company, [p.id for p in produits])
     # Le besoin réel : le DISPONIBLE, puis ce qui est déjà commandé (en route
@@ -3694,7 +3693,7 @@ def produits_a_reapprovisionner(company):
     result = []
     for p in produits:
         seuil_effectif, cible_effective = seuil_effectif_produit(
-            company, p, mois=mois_actuel)
+            company, p, mois=mois_actuel, index=index)
         mots = lire(p)
         disponible = mots.disponible
         # YPROC9 — le produit reste candidat tant que le DISPONIBLE seul (hors
@@ -3707,7 +3706,7 @@ def produits_a_reapprovisionner(company):
         if disponible > (seuil_effectif or 0) or mots.sans_seuil:
             continue
         # ASUP61 — le moins cher COMMANDABLE (actif, prix > 0, en vigueur).
-        best = cheapest_prix_fournisseur(p)
+        best = next(iter(p.tarifs_proposables), None)
         # ERR-QAH-STOCK-REAPPRO-QTE-INCOHERENTE — la quantité SUGGÉRÉE est ce
         # qu'il MANQUE pour atteindre la cible : cible − disponible (stock −
         # réservations) − pipeline déjà en commande (YPROC9). Avant, elle

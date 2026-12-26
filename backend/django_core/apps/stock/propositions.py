@@ -7,7 +7,7 @@ les propositions écartées.
 from decimal import ROUND_CEILING, Decimal
 
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, Prefetch
 from django.utils import timezone
 from rest_framework.exceptions import NotFound
 
@@ -24,6 +24,18 @@ def _conditionnement(company, produit):
     choix = [c for c in produit.conditionnements.all()
              if c.company_id == company.id and c.facteur > 1]
     return min(choix, key=lambda c: (c.facteur, c.pk), default=None)
+
+
+def prefetches_de_proposition():
+    """Ce que les propositions lisent par article, en un nombre fixe de
+    requêtes : les tarifs commandables (le moins cher d'abord, comme
+    ``services.cheapest_prix_fournisseur``) et les conditionnements."""
+    from .models import PrixFournisseur
+    from .selectors_fournisseur import tarif_proposable
+
+    tarifs = (PrixFournisseur.objects.filter(tarif_proposable())
+              .select_related('fournisseur').order_by('prix_achat'))
+    return Prefetch('prix_fournisseurs', queryset=tarifs, to_attr='tarifs_proposables'), 'conditionnements'
 
 
 def arrondir(company, produit, manque, *, expliquer=False):

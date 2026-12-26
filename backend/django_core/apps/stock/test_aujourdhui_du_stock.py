@@ -4,8 +4,10 @@ from datetime import timedelta
 from pathlib import Path
 from unittest.mock import patch
 
+from django.db import connection
 from django.utils import timezone
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 
 from apps.crm.models import Client
@@ -14,8 +16,10 @@ from apps.installations.models import (
 from apps.roles.models import Role
 from apps.roles.permissions_registre import SCOPE_SELF
 from apps.stock.models import (
-    BonCommandeFournisseur, EmplacementStock, Fournisseur, GesteStock, LigneBonCommandeFournisseur,
-    LigneGeste, PointAVerifier, PreparationChargement, PrixFournisseur, Produit, ProfilLieu)
+    BonCommandeFournisseur, ConditionnementProduit, EmplacementStock,
+    Fournisseur, GesteStock, LigneBonCommandeFournisseur,
+    LigneGeste, PointAVerifier, PreparationChargement, PrixFournisseur, Produit, ProfilLieu,
+    PropositionEcartee)
 from authentication.models import Company, CustomUser as User
 from core.dates import aujourd_hui_local
 
@@ -190,6 +194,34 @@ class TestAujourdhuiDuStock(TestCase):
         self._comparer(json.loads(ECHANTILLON.read_text(encoding='utf-8'))['exemple'], corps, 'aujourdhui')
         for prix in ('7531', '9642', '6420'):
             self.assertNotIn(prix, json.dumps(corps))
+
+    def _proposition(self, rang):
+        """Une proposition avec conditionnement, une écartée, un bas mais en route."""
+        for genre in ('A', 'E'):
+            produit = self._article(f'{genre}{rang:02d}', f'AJ-{genre}-{rang}', stock=1, seuil=3)
+            PrixFournisseur.objects.create(
+                company=self.company, produit=produit, fournisseur=self.fournisseur, prix_achat='5')
+            ConditionnementProduit.objects.create(
+                company=self.company, produit=produit, nom='Boîte de 10', facteur=10)
+        PropositionEcartee.objects.create(
+            company=self.company, produit=produit, disponible=1, quantite=10, ecartee_le=timezone.now())
+        self._bon(f'CF-R{rang:02d}', self._article(f'R{rang:02d}', f'AJ-R-{rang}', stock=1, seuil=3), 50)
+
+    def test_requetes_constantes_de_3_a_30_propositions(self):
+        def mesurer(depuis, nombre):
+            for rang in range(depuis, nombre):
+                self._proposition(rang)
+            with CaptureQueriesContext(connection) as requetes:
+                corps = self._lire()
+            section = corps['a_commander']
+            proposes = [a for f in section['fournisseurs'] for a in f['articles']]
+            self.assertEqual(corps['sections_en_erreur'], [])
+            self.assertEqual(sum(1 for a in proposes if a['conditionnement']), nombre)
+            self.assertEqual(len(section['ecartees']), nombre)
+            self.assertEqual(len(section['bas_mais_en_route']), nombre + 1)  # le câble du jeu d'essai
+            return len(requetes)
+
+        self.assertEqual(mesurer(0, 3), mesurer(3, 30))
 
     def test_une_section_en_panne_ne_prive_pas_des_autres(self):
         def casser(company):
