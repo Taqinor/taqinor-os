@@ -527,7 +527,8 @@ describe('en-tête du téléphone : l’entrée du référent laisse sa place au
   })
 
   it.each([
-    ['référent seul', true, false, { '.header-brand': 'none', '.header-lang-code': 'none', '[data-acces-referent]': 'inline' }],
+    // C-12 — même sans « ? Aide », l'icône écrasait « Mes applications » (108 px pour 125 à 390 px).
+    ['référent seul', true, false, { '.header-brand': 'none', '.header-lang-code': 'none', '[data-acces-referent]': 'none' }],
     ['référent et « ? Aide »', true, true, { '.header-brand': 'none', '[data-acces-referent]': 'none', '[data-aide-bouton]': 'inline-block' }],
     // Z5-3 — « ? Aide » sans personne à accompagner : le titre tombait à 0 px (390 px).
     ['« ? Aide » seul', false, true, { '.header-brand': 'none', '.header-lang-code': 'none', '[data-aide-bouton]': 'inline-block' }],
