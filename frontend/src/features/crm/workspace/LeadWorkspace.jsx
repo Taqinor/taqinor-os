@@ -56,6 +56,7 @@ import ConvertirClientDialog from '../../../pages/crm/leads/ConvertirClientDialo
 import ChoisirDevisPourDesign, { DevisAutoImpossibleDialog } from '../../ventes/ChoisirDevisPourDesign'
 import { useCreerUnAutre } from '../../../hooks/useCreerUnAutre'
 import SwitchCreerUnAutre from '../../../ui/SwitchCreerUnAutre'
+import BandeauExemple from '../../onboarding/priseEnMain/BandeauExemple'
 
 // LW10 — Le shell `LeadWorkspace` : UNE fenêtre, deux enveloppes (Dialog quasi
 // plein écran depuis la liste/kanban ; pleine page à /crm/leads/:id), le scroll
@@ -845,6 +846,8 @@ export default function LeadWorkspace({
           <button type="button" className="modal-close" onClick={requestClose} aria-label="Fermer">✕</button>
         </div>
       </header>
+
+      {(state.server ?? lead)?.exemple && <BandeauExemple className="mx-3 mt-2" />}
 
       {state.restored && (
         <div role="status" className="lw-banner lw-banner--info">

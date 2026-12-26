@@ -72,7 +72,9 @@ export default function BlocAccordPriseEnMain({ gestes, corps, changer, role, us
               </div>
             ))}
           </div>
-          <p className="m-0 rounded-xl bg-[var(--f)] px-3.5 py-3 text-[13px] text-[color:var(--d)]">Si le rôle change, la liste suit toute seule.</p>
+          <p className="m-0 rounded-xl bg-[var(--f)] px-3.5 py-3 text-[13px] text-[color:var(--d)]">Si le rôle change, la liste suit toute seule.
+            {`${role.nom} `.startsWith('Commercial ') && ' Une fiche d’exemple lui sera proposée.'}
+          </p>
         </>
       )}
       {children}

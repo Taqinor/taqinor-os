@@ -7,13 +7,21 @@ import { configureStore } from '@reduxjs/toolkit'
 import contrat from '../../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_moi.json'
 import registre from '../../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_registre.json'
 import BienvenuePage from './BienvenuePage'
-import { remettrePlusTard } from './priseEnMainApi'
+import { creerFicheExemple, lireFicheExemple, remettrePlusTard } from './priseEnMainApi'
 
 vi.mock('./priseEnMainApi', () => ({
   lirePriseEnMain: vi.fn(),
   remettrePlusTard: vi.fn(() => Promise.resolve()),
   signalerOuverture: vi.fn(() => Promise.resolve()),
+  lireFicheExemple: vi.fn(() => Promise.resolve({ fiche: null })),
+  creerFicheExemple: vi.fn(),
+  retirerFicheExemple: vi.fn(),
 }))
+
+const FICHE = {
+  lead: 9, client: 4, etape: 31, nom: 'Exemple (votre fiche d’essai)',
+  telephone: '+212600000000', avis: null,
+}
 
 function monter(reponse = contrat.exemple) {
   const lire = vi.fn(() => Promise.resolve(reponse))
@@ -26,12 +34,13 @@ function monter(reponse = contrat.exemple) {
         <Routes>
           <Route path="/prise-en-main" element={<BienvenuePage lire={lire} />} />
           <Route path="/apps" element={<p>Accueil</p>} />
+          <Route path="/crm/leads/:id" element={<p>Fiche ouverte</p>} />
         </Routes>
       </MemoryRouter>
     </Provider>,
   )
 }
-const essayer = () => screen.findByRole('link', { name: /Essayer sur la fiche d’exemple/ })
+const essayer = () => screen.findByRole('button', { name: /Essayer sur la fiche d’exemple/ })
 
 describe('BienvenuePage', () => {
   beforeEach(() => vi.clearAllMocks())
@@ -48,12 +57,30 @@ describe('BienvenuePage', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('une seule action dorée, vers la file où se trouve la fiche', async () => {
+  it('une seule action dorée, qui crée la fiche d’exemple et l’ouvre', async () => {
+    creerFicheExemple.mockResolvedValue({ fiche: FICHE })
     const { container } = monter()
-    const lien = await essayer()
-    expect(lien.getAttribute('href')).toBe('/crm/relances')
+    const bouton = await essayer()
     const dorees = [...container.querySelectorAll('a, button')].filter((el) => el.className.includes('bg-[#e2b54a]'))
-    expect(dorees).toEqual([lien])
+    expect(dorees).toEqual([bouton])
+    await userEvent.click(bouton)
+    expect(creerFicheExemple).toHaveBeenCalledTimes(1)
+    expect(await screen.findByText('Fiche ouverte')).toBeTruthy()
+  })
+
+  it('le refus du serveur est dit près du bouton', async () => {
+    creerFicheExemple.mockRejectedValue({ response: { status: 409, data: { detail: 'Cette fiche est un exemple.' } } })
+    monter()
+    await userEvent.click(await essayer())
+    expect((await screen.findByRole('alert')).textContent).toBe('Cette fiche est un exemple.')
+  })
+
+  it('sans la route de la fiche d’exemple, rien ne l’annonce', async () => {
+    lireFicheExemple.mockRejectedValueOnce({ response: { status: 404 } })
+    monter()
+    const lien = await screen.findByRole('link', { name: /Commencer/ })
+    expect(lien.getAttribute('href')).toBe('/crm/relances')
+    expect(document.body.textContent).not.toContain('fiche d’exemple')
   })
 
   it('Plus tard appelle la route et replie', async () => {
@@ -78,6 +105,7 @@ describe('BienvenuePage', () => {
     expect(document.body.textContent).toContain('adressez-vous au Directeur')
     expect(screen.queryByText(/fiche d’exemple/)).toBeNull()
     expect(screen.getByRole('button', { name: 'Plus tard' })).toBeTruthy()
+    expect(lireFicheExemple).not.toHaveBeenCalled()
   })
 
   it('sans accord, on repart à l’accueil', async () => {
