@@ -1277,15 +1277,13 @@ def _poser_reservation_ecart(installation, produit_id, besoin,
     return resa
 
 
-def solder_reservations_consommation_terrain(
-        installation, quantites, cause='la consommation terrain ({} posé(s))'):
+def solder_reservations_consommation_terrain(installation, quantites):
     """ACHT1 — la consommation terrain F11 validée SOLDE la réservation N14
     du chantier (au lieu de la libérer) : pour chaque ``{produit_id: qte}``,
     la réservation active non consommée est décrémentée (bornée à 0) ; à 0
     elle porte ``consomme=True`` et une note « soldée par la consommation
     terrain ». `consume_reservations` à « Installé » ne sort donc plus ce
-    qui l'a déjà été. ``cause`` : ce que la note dit d'une autre sortie (celle
-    du magasin). Renvoie le nombre de réservations modifiées."""
+    qui l'a déjà été. Renvoie le nombre de réservations modifiées."""
     from decimal import ROUND_HALF_UP
     from django.utils import timezone
     from . import activity
@@ -1313,7 +1311,7 @@ def solder_reservations_consommation_terrain(
             activity.log_note(
                 installation, None,
                 f"Réservation {resa.produit.sku or resa.produit.nom} soldée "
-                f"par {cause.format(decompte)}.")
+                f"par la consommation terrain ({decompte} posé(s)).")
         resa.save(update_fields=changed)
         modifiees += 1
     return modifiees

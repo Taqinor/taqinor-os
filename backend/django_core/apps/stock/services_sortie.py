@@ -7,7 +7,6 @@ chantier, pour que la pose ne ressorte pas les mêmes unités.
 from django.db.models import Q
 
 CLES_DE_SORTIE = ('installation', 'emplacement_source', 'accepter_depassement')
-SORTIE_DU_MAGASIN = 'une sortie du magasin ({} sorti(s))'
 
 
 def noter_contexte(mouvement, *, installation=None, emplacement=None):
@@ -139,9 +138,8 @@ def sorties_retenues(installations, debut_note, notes):
 
 def solder_la_promesse(mouvement, installation):
     """La promesse du chantier baisse de ce qui vient de sortir pour lui."""
-    from apps.installations.services import solder_reservations_consommation_terrain
-    solder_reservations_consommation_terrain(
-        installation, {mouvement.produit_id: mouvement.quantite}, cause=SORTIE_DU_MAGASIN)
+    from apps.installations.promesse_du_magasin import solder
+    solder(installation, mouvement)
 
 
 class SortieDuMagasin:

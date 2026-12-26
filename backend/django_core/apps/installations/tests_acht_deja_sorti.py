@@ -381,6 +381,26 @@ class SortiDuMagasinTests(DejaSortiTests):
                     self.assertEqual(self._stock(), 90)
                     transaction.set_rollback(True)
 
+    def test_sortie_annulee_puis_installe_sort_du_stock_une_fois(self):
+        """Avec ou sans devis, entière ou non : la promesse rouverte ressort à
+        « Installé », et un recalcul ne promet rien de plus."""
+        for cree in (lambda: None, self._sans_devis):
+            for quantite in (10, 4):
+                with self.subTest(quantite=quantite, cree=cree), transaction.atomic():
+                    cree()
+                    sortie = self._sortie_magasin(quantite)
+                    self.assertEqual((self._stock(), self._resa().quantite), (100 - quantite, 10 - quantite))
+                    self._annule(sortie)
+                    resa = self._resa()
+                    self.assertEqual((self._stock(), resa.quantite, resa.consomme), (100, 10, False))
+                    services._poser_reservation_ecart(self.inst, self.panneau.pk, 10)
+                    self.assertEqual(self._resa().quantite, 10)
+                    self._installe()
+                    self.assertEqual((self._stock(), self._resa().consomme), (90, True))
+                    self._pose(10)
+                    self.assertEqual(self._stock(), 90)
+                    transaction.set_rollback(True)
+
     def _vendu_puis_charge(self):
         """La facture a sorti les 10 du stock, puis on les charge."""
         record_stock_movement(

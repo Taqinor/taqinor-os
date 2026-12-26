@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.test import TestCase
 from rest_framework.test import APIClient
 
@@ -14,6 +15,7 @@ from apps.crm.models import Client
 from apps.installations.models import Installation, StockReservation
 from apps.installations.services import _apply_stock_statut_effects
 from apps.stock.models import EmplacementStock, MouvementStock, Produit, StockEmplacement
+from apps.stock.quantites import quantites
 from authentication.models import Company
 
 URL = '/api/django/stock/mouvements/'
@@ -78,6 +80,58 @@ class SortiePourUnChantierTests(BaseSortie):
                          {'Dépôt principal': 2, 'Camionnette Hamza': 1})
         _apply_stock_statut_effects(inst, Installation.Statut.EN_COURS, Installation.Statut.INSTALLE, self.user)
         self.assertEqual(self._stock(), 3)
+
+    def _annuler(self, sortie):
+        r = self.api.post(f'{URL}{sortie["id"]}/annuler/', {}, format='json')
+        self.assertEqual(r.status_code, 201, r.data)
+        return r.json()['note']
+
+    def _soldes(self):
+        """(au dépôt, dans la camionnette, au total, promis)"""
+        total = self._stock()
+        return total - self._au_lieu(), self._au_lieu(), total, quantites(self.onduleur).promis
+
+    def test_annuler_la_sortie_rouvre_la_promesse(self):
+        """Entière ou en partie : lieu, total et promis reviennent d'où ils
+        partaient, une seule fois, et « Installé » ressort tout."""
+        self._range(3)
+        for sorti, reste in ((2, 0), (1, 1)):
+            with self.subTest(sorti=sorti), transaction.atomic():
+                inst = self._chantier('CHT-1', promis=2)
+                self.assertEqual(self._soldes(), (2, 3, 5, 2))
+                sortie = self._sortir(sorti, installation=inst.pk, emplacement_source=self.hamza.pk)
+                self.assertEqual(self._soldes(), (2, 3 - sorti, 5 - sorti, reste))
+                note = self._annuler(sortie)
+                self.assertIn('redevient promis' if sorti == 1 else '2 redeviennent promis', note)
+                self.assertNotIn('pas rouverte', note)
+                self.assertEqual(self._soldes(), (2, 3, 5, 2))
+                r = self.api.post(f'{URL}{sortie["id"]}/annuler/', {}, format='json')
+                self.assertEqual((r.status_code, self._soldes()), (409, (2, 3, 5, 2)))
+                self.assertTrue(inst.activites.filter(body__contains='la sortie du magasin est annulée').exists())
+                _apply_stock_statut_effects(
+                    inst, Installation.Statut.EN_COURS, Installation.Statut.INSTALLE, self.user)
+                self.assertEqual((self._stock(), quantites(self.onduleur).promis), (3, 0))
+                transaction.set_rollback(True)
+
+    def test_annuler_ne_promet_jamais_plus_que_le_besoin(self):
+        """Promis 3, sortis 3 puis 2 de trop : annuler dans un sens ou dans
+        l'autre finit à 3 promis ; un chantier annulé ne reprend rien."""
+        self._range(0)
+        for ordre, promis in (((1, 0), (0, 3)), ((0, 1), (1, 3))):
+            with self.subTest(ordre=ordre), transaction.atomic():
+                inst = self._chantier('CHT-1', promis=3)
+                sorties = [self._sortir(3, installation=inst.pk), self._sortir(2, installation=inst.pk)]
+                self.assertEqual(self._soldes(), (0, 0, 0, 0))
+                self._annuler(sorties[ordre[0]])
+                self.assertEqual(quantites(self.onduleur).promis, promis[0])
+                self._annuler(sorties[ordre[1]])
+                self.assertEqual(self._soldes(), (5, 0, 5, promis[1]))
+                transaction.set_rollback(True)
+        inst = self._chantier('CHT-1', promis=2)
+        sortie = self._sortir(2, installation=inst.pk)
+        Installation.objects.filter(pk=inst.pk).update(annule=True)
+        self.assertIn('pas rouverte', self._annuler(sortie))
+        self.assertEqual(self._soldes(), (5, 0, 5, 0))
 
     def test_la_reponse_suit_la_forme_promise(self):
         inst = self._chantier('CHT-1', promis=1)
