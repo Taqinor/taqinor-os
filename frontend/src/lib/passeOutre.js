@@ -121,7 +121,21 @@ function ecrireDansCorps(config, champ, valeur) {
   if (!corps || typeof corps !== 'object' || Array.isArray(corps)) return false
   const { [champ]: _ancien, ...reste } = corps
   config.data = valeur === undefined ? reste : { ...reste, [champ]: valeur }
+  corpsEnJson(config)
   return true
+}
+
+/** Le corps rejoué est un objet : il part en JSON. Un premier envoi SANS corps (« Émettre »,
+ *  « Remettre en brouillon ») a laissé `application/x-www-form-urlencoded` sur la config (axios
+ *  l'écrit lui-même) ; gardé, il encodait le motif en formulaire et le serveur répondait 415. */
+function corpsEnJson(config) {
+  const entetes = config.headers
+  if (entetes && typeof entetes.set === 'function') {
+    entetes.set('Content-Type', 'application/json')
+    return
+  }
+  const autres = Object.entries(entetes || {}).filter(([nom]) => nom.toLowerCase() !== 'content-type')
+  config.headers = { ...Object.fromEntries(autres), 'Content-Type': 'application/json' }
 }
 
 /** Pose l'en-tête sur une config axios (rejeu de l'intercepteur, ou écran qui

@@ -13,6 +13,7 @@ from core.champs_stricts import (
     DecimalSouple, IdInconnu404Mixin,
 )
 from core.conflit_etat import ConflitEtat
+from core.jetons import SansJetonMixin
 from core.parseurs import ObjetJSON
 from core.mixins import SameCompanyFKSerializerMixin, VerrouOptimisteSerializerMixin
 from core.serializers import (
@@ -106,7 +107,7 @@ def masquer_valeurs_chatter(field, old_value, new_value, user):
             PII_MASQUE if new_value else new_value)
 
 
-class LeadActivitySerializer(serializers.ModelSerializer):
+class LeadActivitySerializer(SansJetonMixin, serializers.ModelSerializer):
     user_nom = serializers.SerializerMethodField()
     # VX111 — pièce jointe optionnelle sur une note (photo prise depuis
     # mobile). Même forme d'URL que AttachmentSerializer.get_url (proxy

@@ -46,7 +46,9 @@ class SettingsAuditLog(models.Model):
 
     @classmethod
     def log_change(cls, company, user, section, field, field_label, old, new):
-        """Écrit une ligne d'audit (ancien→nouveau) en texte."""
+        """Écrit une ligne d'audit (ancien→nouveau) en texte, sans le jeton
+        d'un lien public (D10)."""
+        from core.jetons import valeur_de_fil
         return cls.objects.create(
             company=company,
             user=user if (user and getattr(
@@ -56,6 +58,6 @@ class SettingsAuditLog(models.Model):
             # faisait lever DataError (500) à l'écriture de l'audit.
             field=(field or '')[:100],
             field_label=(field_label or '')[:150],
-            old_value='' if old is None else str(old),
-            new_value='' if new is None else str(new),
+            old_value='' if old is None else valeur_de_fil(field, str(old)),
+            new_value='' if new is None else valeur_de_fil(field, str(new)),
         )

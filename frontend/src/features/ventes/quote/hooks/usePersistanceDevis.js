@@ -5,6 +5,7 @@
 // les noms `facturesEcartConfirmeRef` / `forcerSansJetonRef` (règle
 // react-hooks/immutability).
 import { erreursConditions, erreurEcheancier } from '../../echeancierEdition'
+import { gelFranchissable } from '../../devisStatuts'
 import { isPompe, texteClassement } from '../../calc/classification.js'
 import { equipementSolaireDesLignes } from '../gardeComposition.js'
 import { controlerFacturesSaisies, controlerKwhDeclare, MESSAGE_KWH_INCOHERENT } from '../../calc/tarifs.js'
@@ -92,7 +93,7 @@ export async function lierDevisALAtelier({ atelier, mode, leadId, devisId }) {
 export function usePersistanceDevis(ctx) {
   const {
     navigate, confirm, setClients, setLeads, setSaving, setErrors, setWarnings,
-    facturesEcartConfirmeRef, finish, editId, editDevis, dirty, jetonRef, forcerSansJetonRef,
+    facturesEcartConfirmeRef, finish, editId, editDevis, dirty, retoucheAbsorbeeRef = null, jetonRef, forcerSansJetonRef,
     setConflitVerrou, armerJeton, setRechargeEdit, recommendedChoice, overridesReg, produits,
     setOverridesReg, setOverridesErreur, messageErreurOverrides, leadId, setLeadId, clientId,
     setClientId, dateValidite, note, echeancierSaisie, echeancierAEnvoyer, conditions,
@@ -712,11 +713,25 @@ export function usePersistanceDevis(ctx) {
     }
   }
 
+  // D1 (relecture lot 5) — un devis accepté, refusé ou expiré ouvert par le
+  // Directeur et NON modifié : rien n'est écrit. Sinon les défauts de l'écran
+  // (scénario jamais déclaré…) partaient comme une modification, et le PDF du
+  // client disait « Modifié … après acceptation ». La ville et la phase d'un
+  // devis sans lead ne sont pas dans l'instantané que `dirty` compare.
+  const rienAEnregistrer = () => {
+    if (dirty || retoucheAbsorbeeRef?.current || !gelFranchissable(editDevis)) return false
+    const servies = editDevis.saisiesSansLead ?? {}
+    return Boolean(leadId)
+      || ((sansLead?.ville ?? '') === (servies.ville ?? '')
+        && (sansLead?.phase ?? '') === (servies.phase ?? ''))
+  }
+
   // QJR547 — « Enregistrer comme modèle » photographie l'ÉCRAN : le devis
   // est d'abord enregistré par le chemin unique (`persisterDevis`), sans
   // quitter l'écran ; un échec (validation ou serveur) → aucun modèle.
   const enregistrerAvantModele = async () => {
     if (!validate()) return false
+    if (rienAEnregistrer()) return true
     const res = await persisterDevis()
     if (!res || res.reserve) return false
     clear(); marquerEnregistre()
@@ -803,6 +818,11 @@ export function usePersistanceDevis(ctx) {
     if (signature && lignesEcarteesConfirmeRef.current !== signature) {
       lignesEcarteesConfirmeRef.current = signature
       montrerLignesEcartees()
+      return
+    }
+    if (rienAEnregistrer()) {
+      toast.info('Aucune modification à enregistrer : le devis reste tel quel.')
+      if (embedded && !onEnregistre) finish(editDevis.id, null)
       return
     }
     // EDC7 — capturé AVANT l'écriture : `editDevis` décide édition vs création.

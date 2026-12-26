@@ -604,6 +604,13 @@ export default function DevisRow({ d, ctx }) {
               >
                 Éditer
               </DropdownMenuItem>}
+              {/* D3 (relecture lot 5) — un devis fermé dit pourquoi ICI, avant
+                  l'éditeur (raison servie par le serveur). */}
+              {peutModifier && !peutEditerDevis(d, { estDirecteur }) && d.raison_non_modifiable && (
+                <DropdownMenuLabel className="max-w-[240px] text-xs font-normal text-muted-foreground">
+                  {d.raison_non_modifiable}
+                </DropdownMenuLabel>
+              )}
               {/* VX79 — « Copier le lien interne » : URL de l'ERP partageable
                   (/ventes/devis?devis=<pk>) à envoyer à un collègue. Distinct
                   du lien PUBLIC de proposition (règle #4) plus bas — celui-ci

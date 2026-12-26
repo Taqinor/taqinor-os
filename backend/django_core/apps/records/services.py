@@ -47,9 +47,12 @@ def log_activity(target, kind, *, user=None, field='', field_label='',
     """
     from django.contrib.contenttypes.models import ContentType
 
+    from core.jetons import valeur_de_fil
+
     ct = ContentType.objects.get_for_model(target.__class__)
     if company is None:
         company = getattr(target, 'company', None)
+    # D10 — jamais le jeton d'un lien public dans le fil d'une fiche.
     return Activity.objects.create(
         company=company,
         content_type=ct,
@@ -58,9 +61,9 @@ def log_activity(target, kind, *, user=None, field='', field_label='',
         kind=kind,
         field=field or '',
         field_label=field_label or '',
-        old_value=old_value or '',
-        new_value=new_value or '',
-        body=body or '',
+        old_value=valeur_de_fil(field, old_value or ''),
+        new_value=valeur_de_fil(field, new_value or ''),
+        body=valeur_de_fil('', body or ''),
         created_by=user,
     )
 

@@ -27,6 +27,7 @@ from core.champs_stricts import (
     DecimalSouple, EntierStrict, IdInconnu404Mixin, MOTIF_NON_BLANC_SANS_NUL,
 )
 from core.conflit_etat import ConflitEtat
+from core.jetons import SansJetonMixin
 from core.mixins import SameCompanyFKSerializerMixin, VerrouOptimisteSerializerMixin
 from core.unicite import UniciteEn409Mixin
 from apps.ventes.domain.bornes import (
@@ -935,7 +936,7 @@ class RelanceLogSerializer(SameCompanyFKSerializerMixin,
         read_only_fields = fields
 
 
-class FactureActivitySerializer(SameCompanyFKSerializerMixin,
+class FactureActivitySerializer(SansJetonMixin, SameCompanyFKSerializerMixin,
                                 serializers.ModelSerializer):
     """Chatter d'une facture — lecture seule côté API."""
     # ENF17 — FK en lecture seule (read_only_fields = fields) ; bornée

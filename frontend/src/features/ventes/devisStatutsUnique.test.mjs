@@ -67,6 +67,8 @@ test('peutEditerDevis : le Directeur ouvre un accepté / refusé / expiré en vi
     assert.equal(peutEditerDevis({ ...d, is_active: false, gel_par_statut: false }, { estDirecteur: true }), false, statut)
     // APOD38 — la clé servie décide seule : sans elle, le statut n'ouvre rien.
     assert.equal(peutEditerDevis({ ...d, gel_par_statut: undefined }, { estDirecteur: true }), false, statut)
+    // D3 (lot 5) — signé électroniquement : gel servi faux, fermé au Directeur aussi.
+    assert.equal(peutEditerDevis({ ...d, gel_par_statut: false }, { estDirecteur: true }), false, statut)
   }
   assert.equal(peutEditerDevis({ statut: 'envoye', modifiable: true, is_active: true }), true)
   assert.equal(peutEditerDevis({ statut: 'envoye', modifiable: false }, { estDirecteur: true }), false)

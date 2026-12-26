@@ -9,6 +9,7 @@ from core.champs_stricts import (
     DecimalStricte,
     DecimalSoupleMixin, IdInconnu404Mixin, TexteLie,
 )
+from core.jetons import SansJetonMixin
 from core.mixins import SameCompanyFKSerializerMixin, VerrouOptimisteSerializerMixin
 from core.parseurs import ListeJSON, ObjetJSON
 from core.serializer_mixins import _user_may_see
@@ -782,8 +783,10 @@ class DevisSerializer(SameCompanyFKSerializerMixin, TiersPayeurValidationMixin,
         return self._verdict_modifiabilite(obj)['revision_possible']
 
     def get_gel_par_statut(self, obj) -> bool:
-        from .domain.modifiabilite import gel_par_statut
-        return gel_par_statut(obj)
+        # D3 (relecture lot 5) — jamais sur un devis signé électroniquement :
+        # l'écran n'ouvre pas au Directeur un éditeur que le serveur refuse.
+        from .domain.modifiabilite import ENTETE, gel_du_geste
+        return gel_du_geste(obj, ENTETE)
 
     # Lecteurs aval (suite 4, contrat ``devis_classe_par_role.json``) — l'écran lit la coupure.
     classe_par_role = serializers.SerializerMethodField()
@@ -1430,7 +1433,7 @@ class DevisWriteSerializer(IdInconnu404Mixin, DecimalSoupleMixin,
         return super().create(validated_data)
 
 
-class DevisActivitySerializer(SameCompanyFKSerializerMixin,
+class DevisActivitySerializer(SansJetonMixin, SameCompanyFKSerializerMixin,
                               serializers.ModelSerializer):
     """Chatter d'un devis (N25) — lecture seule côté API."""
     # ENF17 — FK en lecture seule (read_only_fields = fields) ; bornées
@@ -1446,9 +1449,12 @@ class DevisActivitySerializer(SameCompanyFKSerializerMixin,
         read_only_fields = fields
 
 
-class EmailLogSerializer(SameCompanyFKSerializerMixin,
+class EmailLogSerializer(SansJetonMixin, SameCompanyFKSerializerMixin,
                          serializers.ModelSerializer):
     """Fil des emails (N87/N88) — lecture seule côté API."""
+    # D10 — le corps ENREGISTRÉ est celui qui est parti (lien compris) ; le fil
+    # le montre sans le jeton du lien.
+    champs_sans_jeton = ('sujet', 'corps', 'erreur')
     # ENF17 — FK en lecture seule (read_only_fields = fields) ; bornées
     # société si l'une redevient inscriptible.
     same_company_fields = ('client', 'devis', 'facture')

@@ -10,12 +10,13 @@ import importlib
 from django.apps import apps as django_apps
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
-from django.test import RequestFactory, TestCase
+from django.test import RequestFactory, SimpleTestCase, TestCase
 from rest_framework.test import APIClient
 
 from apps.audit import recorder
 from apps.audit.models import AuditLog
 from authentication.models import Company
+from core import jetons
 
 User = get_user_model()
 
@@ -161,3 +162,161 @@ class CaviardageSecretsTests(TestCase):
         temoin = {c['field']: (c['old'], c['new']) for x in lignes(Client, autre.pk) for c in x.changes}
         self.assertEqual(temoin['telephone'], ('0661111113', '0661111199'))
         self.assertTrue(verify_audit_chain(self.company.pk)['ok'])
+
+
+# Jeton FABRIQUÉ pour les tests (forme de ``secrets.token_urlsafe(32)``).
+JETON = 'Zx7Qm2Lp9Vt4Rk1-Nb8Hc3Ws6_Yd5Gf0Ja2Xe7Uo4Ti'
+
+
+class RegleDesJetonsTests(SimpleTestCase):
+    """D10 — ``core.jetons`` : 4 caractères au plus d'un jeton de lien public,
+    et rien d'autre n'est touché."""
+
+    def test_un_champ_de_jeton_ne_garde_que_quatre_caracteres(self):
+        for champ in ('lien_client_token', 'share_token', 'token', 'jeton'):
+            self.assertEqual(jetons.valeur_de_journal(champ, JETON), 'Zx7Q…')
+        self.assertEqual(jetons.valeur_de_journal('token', 'abc123'), '***')
+        self.assertEqual(jetons.valeur_de_journal('token', ''), '')
+        self.assertIsNone(jetons.valeur_de_journal('token', None))
+        self.assertEqual(jetons.valeur_de_journal('token', 'Zx7Q…'), 'Zx7Q…')
+        for champ in ('token_created_at', 'tokens_utilises', 'statut', ''):
+            self.assertFalse(jetons.champ_de_jeton(champ))
+
+    def test_un_jeton_dans_un_texte_est_coupe(self):
+        for texte in (f'Lien envoyé : {JETON}',
+                      f'https://erp.test/payer/{JETON}?r=1',
+                      f'« {JETON} » → « — »',
+                      f'BookingLink lead#4 ({JETON[:8]}…)'):
+            lu = jetons.masquer_jetons(texte)
+            self.assertNotIn(JETON[:5], lu)
+            self.assertIn(JETON[:4], lu)
+            self.assertEqual(jetons.masquer_jetons(lu), lu)
+        # Le début montré par un libellé, même sans signe distinctif.
+        self.assertEqual(jetons.masquer_jetons(
+            'Lien (abcdefgh…)', ('abcdefghijklmnopqrst',)), 'Lien (abcd…)')
+
+    def test_references_noms_uuid_et_empreintes_intacts(self):
+        for texte in ('DEV-202612-0005-BenchekrounMohamed',
+                      'pompe-immergee-solaire-15kw-triphasee',
+                      '3f2b8c1e-9d47-4a6b-8e21-0c5d7f9a1b34',
+                      'a3f5' * 16, 'SN HV2340AB12CD34EF56GH78', 'Installation…',
+                      'InterventionRapportPublicPage'):
+            self.assertEqual(jetons.masquer_jetons(texte), texte)
+
+    def test_un_lien_tiers_colle_dans_une_note_reste_lisible(self):
+        tiers = f'Plan : https://docs.google.com/document/d/{JETON}/edit'
+        self.assertEqual(jetons.masquer_liens_publics(tiers), tiers)
+        for adresse in ('https://taqinor.test/proposition/',
+                        'https://erp.test/intervention/', 'https://erp.test/e/',
+                        '/api/django/public/proposal/'):
+            self.assertEqual(
+                jetons.masquer_liens_publics(f'Voir {adresse}{JETON} svp'),
+                f'Voir {adresse}Zx7Q… svp')
+        uuid = '3f2b8c1e-9d47-4a6b-8e21-0c5d7f9a1b34'
+        self.assertEqual(jetons.masquer_liens_publics(f'/suivi/{uuid}/'),
+                         '/suivi/3f2b…/')
+
+
+class JetonHorsDuJournalTests(TestCase):
+    """D10 — le Journal d'activité montrait le jeton entier du lien client."""
+
+    def setUp(self):
+        self.company = Company.objects.create(nom='D10', slug='d10-co')
+        self.su = User.objects.create_superuser(
+            username='d10_su', password='x', email='su@d10.ma')
+        self.su.company = self.company
+        self.su.save()
+        self.Intervention = django_apps.get_model('installations', 'Intervention')
+        self.ct = ContentType.objects.get_for_model(self.Intervention)
+        self.api = APIClient()
+        self.api.force_authenticate(self.su)
+
+    def _ligne_ancienne(self, **kw):
+        """Une ligne écrite AVANT la correction : jeton entier en base."""
+        return AuditLog.objects.create(
+            company=self.company, action=AuditLog.Action.UPDATE,
+            content_type=self.ct, object_id='112', **kw)
+
+    def _journal(self):
+        reponse = self.api.get('/api/django/audit/entries/')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        lignes = reponse.data
+        return lignes['results'] if isinstance(lignes, dict) else lignes
+
+    def test_ecriture_sans_jeton(self):
+        recorder.record(
+            AuditLog.Action.UPDATE, content_type=self.ct, object_id='112',
+            object_repr=f'Lien ({JETON[:8]}…)', company=self.company,
+            user=self.su, detail=f'Lien client : {JETON}',
+            changes=[{'field': 'lien_client_token', 'old': '', 'new': JETON},
+                     {'field': 'notes', 'old': '', 'new': f'/suivi/{JETON}'},
+                     {'field': 'statut', 'old': 'a', 'new': 'b'}])
+        ligne = AuditLog.objects.get(object_id='112')
+        self.assertNotIn(JETON[:5], ligne.object_repr + ligne.detail
+                         + str(ligne.changes))
+        self.assertEqual(ligne.changes[0],
+                         {'field': 'lien_client_token', 'old': '', 'new': 'Zx7Q…'})
+        self.assertEqual(ligne.changes[2],
+                         {'field': 'statut', 'old': 'a', 'new': 'b'})
+        from apps.audit.selectors import verify_audit_chain
+        self.assertTrue(verify_audit_chain(self.company.pk)['ok'])
+
+    def test_lecture_des_lignes_deja_ecrites(self):
+        self._ligne_ancienne(object_repr=f'Lien ({JETON[:8]}…)', changes=[
+            {'field': 'lien_client_token', 'old': None, 'new': JETON}])
+        self._ligne_ancienne(detail=f'Lien client token : — → {JETON}')
+        lignes = [x for x in self._journal() if x['object_id'] == '112']
+        self.assertEqual(len(lignes), 2)
+        self.assertNotIn(JETON[:5], str(lignes))
+        self.assertIn('Lien client : créé', [x['detail'] for x in lignes])
+        # La base n'est pas réécrite : la chaîne de hash tient.
+        self.assertTrue(AuditLog.objects.filter(detail__contains=JETON).exists())
+
+    def test_as_of_et_admin_sans_jeton(self):
+        ligne = self._ligne_ancienne(detail=JETON, changes=[
+            {'field': 'lien_client_token', 'old': '', 'new': JETON}])
+        from django.contrib.admin.sites import site
+
+        from apps.audit.redaction import caviarder_valeur
+        self.assertEqual(caviarder_valeur(
+            self.Intervention, 'lien_client_token', JETON), 'Zx7Q…')
+        requete = RequestFactory().get('/admin/audit/auditlog/')
+        requete.user = self.su
+        admin = site._registry[AuditLog]
+        fiche = admin.get_object(requete, str(ligne.pk))
+        liste = admin.get_changelist_instance(requete)
+        for entree in [fiche, *liste.result_list]:
+            self.assertNotIn(JETON[:5], entree.detail + str(entree.changes))
+
+    def test_les_autres_fils_sans_jeton(self):
+        from apps.parametres.models import SettingsAuditLog
+        from apps.parametres.serializers_audit import SettingsAuditLogSerializer
+        from apps.records.serializers import ChatterActivitySerializer
+        from apps.records.services import log_activity
+        client = django_apps.get_model('crm', 'Client').objects.create(
+            company=self.company, nom='Client D10')
+        ecrite = log_activity(
+            client, 'modification', user=self.su, field='share_token',
+            old_value='', new_value=JETON,
+            body=f'https://erp.test/suivi/{JETON}')
+        self.assertEqual((ecrite.new_value, ecrite.body),
+                         ('Zx7Q…', 'https://erp.test/suivi/Zx7Q…'))
+        type(ecrite).objects.filter(pk=ecrite.pk).update(
+            new_value=JETON, body=f'https://erp.test/suivi/{JETON}')
+        ecrite.refresh_from_db()
+        self.assertNotIn(JETON[:5], str(ChatterActivitySerializer(ecrite).data))
+        reglage = SettingsAuditLog.log_change(
+            self.company, self.su, 'liens', 'share_token', 'Lien', None, JETON)
+        self.assertEqual(reglage.new_value, 'Zx7Q…')
+        SettingsAuditLog.objects.filter(pk=reglage.pk).update(new_value=JETON)
+        reglage.refresh_from_db()
+        self.assertNotIn(JETON[:5], str(SettingsAuditLogSerializer(reglage).data))
+
+    def test_fil_des_emails_sans_jeton(self):
+        from apps.ventes.models import EmailLog
+        from apps.ventes.serializers import EmailLogSerializer
+        log = EmailLog.objects.create(
+            company=self.company, to_email='c@d10.test', sujet='Votre facture',
+            corps=f'Payer : https://erp.test/payer/{JETON}')
+        self.assertEqual(EmailLogSerializer(log).data['corps'],
+                         'Payer : https://erp.test/payer/Zx7Q…')
