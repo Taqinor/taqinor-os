@@ -1322,6 +1322,14 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     expect(titres().slice(0, 3)).toEqual(['Villa Idrissi — Fès', 'Hôtel Al Kasbah — Marrakech', 'Équipe Karim'])
   })
 
+  it('D2 · conflit du planning dont une seule carte est servie : « et un autre chantier », sans le nommer', async () => {
+    const s = SEMAINE()
+    semaines(SEMAINE_CALME, { ...s, conflits: [{ ...s.conflits[0], equipe_nom: 'Équipe Karim', cartes: [303], remede: null }] })
+    rendre(exemple())
+    await waitFor(() => expect(titres()).toContain('Équipe Karim'))
+    expect(regler().textContent).toMatch(/En double [^.]+ : [^.]+ et un autre chantier\./)
+  })
+
   const sansPoseADeplacer = () => { const d = exemple(); for (const j of d.jours) for (const l of j.lignes) l.a_deplacer = false; return d }
   it('planning lu et tout dit : « Rien d\'autre ne demande votre attention » ; les deux semaines des 7 jours sont lues', async () => {
     rendre(sansPoseADeplacer())

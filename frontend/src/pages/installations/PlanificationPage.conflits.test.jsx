@@ -154,6 +154,26 @@ describe('PlanificationPage — Planning de la semaine : conflits', () => {
     expect(style(document.querySelector('.pl-case[data-conflit="oui"]')).outlineStyle).not.toBe('solid')
   })
 
+  // D2 — le serveur dit au technicien le conflit de sa fiche ; l'autre chantier, qu'il ne lit pas, n'est pas servi.
+  it.each([
+    ['équipe', {}, 'L’Équipe Hamza est aussi sur un autre chantier le même jour', 'Aussi sur un autre chantier'],
+    ['personne', { genre: 'personne', equipe_id: null, equipe_nom: 'Omar Idrissi', personnes: ['Omar Idrissi'] },
+      'Omar Idrissi est aussi sur un autre chantier le même jour', 'Omar Idrissi est aussi sur un autre chantier'],
+  ])('D2 · conflit dont une seule carte est servie (%s) : dit sans « un chantiers », sans remède inventé', async (_genre, qui, titre, alerte) => {
+    const d = lot3()
+    const eq = d.equipes[0]
+    const carte = eq.jours[2].cartes[0]
+    for (const j of eq.jours) j.cartes = j.cartes.map((c) => ({ ...c, conflit: c === carte }))
+    d.conflits = [{ ...d.conflits[0], ...qui, date: d.jours[2].date, cartes: [carte.intervention_id], remede: null }]
+    servir(d)
+    renderPage('technicien', ['installation_voir'])
+    expect(await screen.findByText(titre)).toBeInTheDocument()
+    expect(screen.getByText('L’autre chantier n’est pas parmi ceux que vous suivez.')).toBeInTheDocument()
+    expect(screen.getByText('Un conflit mercredi 23')).toBeInTheDocument()
+    expect([...document.querySelectorAll('.pl-case__alerte')].map((e) => e.textContent)).toContain(alerte)
+    expect(document.body).not.toHaveTextContent(/un chantiers|1 chantiers|Aucun créneau libre/i)
+  })
+
   it('conflit un jour d’une pose de plusieurs jours : une seule carte étirée, et dessous le cadre rouge nomme les deux chantiers', async () => {
     const d = poseLongue()
     const eq = d.equipes.find((e) => e.jours.some((j) => j.cartes.some((c) => c.installation_id === 101)))

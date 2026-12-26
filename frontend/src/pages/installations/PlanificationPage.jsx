@@ -48,7 +48,7 @@ import { toastWithUndo } from '../../lib/toast'
 import { formatDate } from '../../lib/format'
 import { HEURE_DEBUT, HEURE_FIN, NON_ASSIGNE, SLOT_PX, blocGeometry, chevauchements, colKey, deuxChiffres, moveInterventionLocal, payloadDeplacement } from './PlanificationPage.helpers'
 import {
-  jourFr, abrege, quantieme, moisFr, majuscule, minuscule, decaler, dateLongue, kwc, pluriel, norme, correspond, lundiDe, jalonsAvant, jalonsLus, jalonDeplace, joursOuverts, nomJalon, jugerRemede, NON_COMMENCEES, remedesDe, titreMois, moisVoisin, absencesDeLaLigne, conflitsDe, proposesDe, sansMotifs, placerCartes, joursSansDate, joursSuivis, joursDeplaces, dejaPris, direPris, duAu, cleLigne, ligneVisee, direAbsences, direPlaces, prenomDe, compteDuPropose, enPersonnes, raisonCourte, quandRemede, phraseConflit, bandeMeteo,
+  jourFr, abrege, quantieme, moisFr, majuscule, minuscule, decaler, dateLongue, kwc, pluriel, norme, correspond, lundiDe, jalonsAvant, jalonsLus, jalonDeplace, joursOuverts, nomJalon, jugerRemede, NON_COMMENCEES, remedesDe, titreMois, moisVoisin, absencesDeLaLigne, conflitsDe, proposesDe, sansMotifs, placerCartes, joursSansDate, joursSuivis, joursDeplaces, dejaPris, direPris, duAu, cleLigne, ligneVisee, direAbsences, direPlaces, prenomDe, compteDuPropose, enPersonnes, raisonCourte, quandRemede, phraseConflit, autreNonLu, bandeMeteo,
   refusServeur, auLarge, direArret, direPrets, direRelus, direSansMessage, joursPerimes, avecPropositions, absenceRedite, plagesDeCharge,
 } from './PlanningSemaine.helpers'
 import { Alerte, AutresVues, BandeEquipe, BandeMeteo, Coche, GesteIndisponibilite, PiedAPlacer, PlanningCarte, PlanningMois } from './PlanningSemaine.vues'
@@ -1783,6 +1783,8 @@ export function PlanningSemaine({ placeGeste }) {
               ? `Aucun créneau sûr à proposer pour ${remede.client} : ${remede.empeche}`
               : remede
               ? `Décaler ${remede.client} ${quandRemede(remede)} avec ${[remede.nom_personne?.trim() || remede.technicien_nom, remede.equipe_nom && `(${remede.equipe_nom})`].filter(Boolean).join(' ')}${raisonCourte(remede)}`
+              : autreNonLu(conflit, cartesServies)
+              ? 'L’autre chantier n’est pas parmi ceux que vous suivez.'
               : 'Aucun créneau libre trouvé dans les jours qui suivent : choisissez une date sur la fiche du chantier.'}
               {remede?.jalon && !remede.empeche && ` Déplace aussi ${nomJalon(remede.jalon)} du ${abrege(remede.jalon.date)} ${quantieme(remede.jalon.date)}${remede.jalon.vers ? ` au ${abrege(remede.jalon.vers)} ${quantieme(remede.jalon.vers)}` : ''}.`}</p>
             {conflit.genre === 'absence' && peutPlanifier && conflit.poses[0].peut_modifier !== false && (
