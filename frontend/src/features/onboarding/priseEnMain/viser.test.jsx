@@ -50,6 +50,7 @@ const Fiche = () => (useLocation().pathname.startsWith('/crm/leads/') ? (
   <>
     <button type="button" data-aide="geste-envoyer-whatsapp" style={{ display: 'none' }}>caché</button>
     <button type="button" data-aide="geste-envoyer-whatsapp">WhatsApp de la fiche</button>
+    <button type="button" data-aide="geste-fixer-rappel">Relance le</button>
   </>
 ) : null)
 const bouton = () => screen.findByRole('button', { name: 'WhatsApp de la fiche' })
@@ -101,6 +102,23 @@ describe('Le bouton doré de la carte', () => {
     await waitFor(() => expect(cible).toHaveFocus())
     expect(screen.queryByRole('status', { name: 'Geste introuvable' })).toBeNull()
     expect(creerFicheExemple).not.toHaveBeenCalled()
+  })
+
+  // Z11 A2-08 — même chose pour le rappel : le champ « Relance le » de la fiche.
+  it('rappel sans ligne : mène à la fiche d’exemple et y montre la date de relance', async () => {
+    lireFicheExemple.mockResolvedValue({ fiche: { lead: 4 } })
+    const rappel = {
+      ...donnees,
+      geste_suivant: 'fixer_rappel',
+      paliers: donnees.paliers.map((p) => ({
+        ...p, gestes: p.gestes.map((g) => (g.cle === 'fixer_rappel' ? { ...g, etat: 'a_faire' } : g)),
+      })),
+    }
+    monter(<><CartePriseEnMain variante="bureau" lire={() => Promise.resolve(rappel)} /><Fiche /></>)
+    await userEvent.click(await screen.findByRole('link', { name: /^Fixer un rappel/ }))
+    await waitFor(() => expect(ou()).toBe('/crm/leads/4'))
+    const cible = await screen.findByRole('button', { name: 'Relance le' })
+    await waitFor(() => expect(cible).toHaveFocus())
   })
 
   it('depuis un autre écran : y mène', async () => {

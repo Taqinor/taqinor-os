@@ -716,6 +716,7 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
           <span className="lw-rail-label">Relance le</span>
           <FieldSavedPulse pulseKey={relancePulse}>
             <DatePicker
+              data-aide={exemple ? 'geste-fixer-rappel' : undefined}
               value={relance ? new Date(`${relance}T00:00:00`) : null}
               onChange={onRelanceChange}
               disabled={!peutModifier}

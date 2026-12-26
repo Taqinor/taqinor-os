@@ -14,8 +14,8 @@ const ATTENTE = 8000
 
 const CACHE = '[hidden], [aria-hidden="true"], [inert]'
 const SAISISSABLE = 'a[href], button, input, select, textarea, [tabindex]'
-// Z11 A2-05 — les gestes dont la fiche d'exemple a toujours le repère.
-export const SUR_LA_FICHE = ['envoyer_whatsapp']
+// Z11 A2-05/08 — les gestes dont la fiche d'exemple a toujours le repère.
+export const SUR_LA_FICHE = ['envoyer_whatsapp', 'fixer_rappel']
 
 export const cibleDe = (geste) => [...document.querySelectorAll(`[data-aide="${geste.ancre}"]`)]
   .find((n) => !n.closest(CACHE) && getComputedStyle(n).display !== 'none') ?? null

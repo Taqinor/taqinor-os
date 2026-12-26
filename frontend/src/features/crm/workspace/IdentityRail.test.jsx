@@ -78,8 +78,9 @@ vi.mock('../../../ui', async (importOriginal) => {
   const actual = await importOriginal()
   return {
     ...actual,
-    DatePicker: ({ value, onChange, disabled }) => (
+    DatePicker: ({ value, onChange, disabled, ...reste }) => (
       <input
+        data-aide={reste['data-aide']}
         data-testid="relance-input"
         disabled={disabled}
         type="date"
@@ -1132,6 +1133,8 @@ describe('Z10 N-01 — WhatsApp ouvert depuis le rail', () => {
     // Z11 A2-05 — « Le faire maintenant » désigne ce bouton, sur l'exemple seulement.
     expect(screen.getByRole('button', { name: /WhatsApp$/ }).getAttribute('data-aide'))
       .toBe(exemple ? 'geste-envoyer-whatsapp' : null)
+    expect(screen.getByTestId('relance-input').getAttribute('data-aide'))
+      .toBe(exemple ? 'geste-fixer-rappel' : null)
     fireEvent.click(screen.getByRole('button', { name: /WhatsApp$/ }))
     expect(ouvrir.mock.calls.map(([url]) => url)).toEqual([adresse])
     expect(poster.mock.calls.map(([url]) => url))

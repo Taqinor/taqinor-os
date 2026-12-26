@@ -833,6 +833,18 @@ class AppelSurExempleTests(SocleExemple):
                  for g in palier['gestes'] if g['etat'] == 'fait']
         self.assertIn('envoyer_whatsapp', faits)
 
+    # Z11 A2-08 — le champ « Relance le » de la fiche, où la carte mène.
+    def test_la_date_saisie_sur_la_fiche_d_exemple_coche_le_rappel(self):
+        self.creer()
+        demain = str(timezone.localdate() + timedelta(days=1))
+        self.assertLess(self.api.patch(
+            f'{LEADS}{self.lead.pk}/', {'relance_date': demain},
+            format='json').status_code, 300)
+        rep = self.api.get('/api/django/onboarding/prise-en-main/moi/')
+        faits = [g['cle'] for palier in rep.json()['paliers']
+                 for g in palier['gestes'] if g['etat'] == 'fait']
+        self.assertIn('fixer_rappel', faits)
+
     def test_sans_texte_prepare_le_geste_whatsapp_reste_a_faire(self):
         self.creer()
         RelanceEtape.objects.filter(pk=self.etape.pk).update(template_cle='')
