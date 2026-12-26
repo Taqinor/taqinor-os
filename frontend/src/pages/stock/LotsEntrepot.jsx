@@ -152,8 +152,8 @@ function OutilFefo({ produits }) {
 }
 
 export default function LotsEntrepot() {
-  // ADRG35 — sortir un lot est un mouvement : `stock_mouvement`, comme le serveur.
-  const canWrite = usePeutEcrireStock('stock_mouvement')
+  // ASTK283 — sortir un lot est réservé au magasin, comme le serveur.
+  const canWrite = usePeutEcrireStock('stock_magasin')
 
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
