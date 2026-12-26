@@ -137,6 +137,36 @@ describe('ACHT1311 — vue Aujourd\'hui', () => {
     expect(await screen.findByRole('link', { name: /Équipe Hamza.*Non visible avec votre compte/ })).toBeInTheDocument()
   })
 
+  it('aucune équipe montrée à ce compte : « non visible avec votre compte », jamais « aucune équipe » ; sans équipe cachée, « aucune »', () => {
+    const d = exemple()
+    d.sur_le_terrain = []
+    d.jours = []
+    d.equipes_sorties = { sorties: 0, total: 0, detail: [], lecture_partielle: true }
+    const textes = () => ['Sur le terrain aujourd\'hui', 'Équipes sorties'].map((name) => screen.getByRole('region', { name }).textContent)
+    const vue = rendre(d)
+    for (const t of textes()) {
+      expect(t).toContain('Non visible avec votre compte')
+      expect(t).not.toContain('Aucune équipe')
+    }
+    vue.unmount()
+    d.equipes_sorties.lecture_partielle = false
+    rendre(d)
+    expect(textes()[0]).toContain('Aucune équipe sur le terrain aujourd\'hui.')
+    expect(textes()[1]).toContain('Aucune équipe active')
+  })
+
+  it('une équipe montrée et sortie, d\'autres cachées : jamais « Toutes les équipes sont sorties »', () => {
+    const d = exemple()
+    d.equipes_sorties = { sorties: 1, total: 1, detail: d.equipes_sorties.detail.slice(0, 1), lecture_partielle: true }
+    const vue = rendre(d)
+    const tuile = () => screen.getByRole('region', { name: 'Équipes sorties' }).textContent
+    expect(tuile()).not.toContain('Toutes les équipes')
+    vue.unmount()
+    d.equipes_sorties.lecture_partielle = false
+    rendre(d)
+    expect(tuile()).toContain('Toutes les équipes sont sorties')
+  })
+
   it('lot 5, D1 — l\'équipe d\'un autre, absente : son absence est dite, jamais « Pas de chantier »', () => {
     const d = exemple()
     d.sur_le_terrain = []
@@ -692,6 +722,23 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     expect(tranches[5].textContent.replace(/\s/g, ' ')).toContain('Client 305 — FèsSolde · 10 000 DH')
     await utilisateur.click(within(regler()).getByRole('button', { name: 'Masquer le détail' }))
     expect(screen.queryByRole('list', { name: 'Tranches à encaisser' })).toBeNull()
+  })
+
+  it('facture pas encore émise : la tranche est « à facturer », jamais « à encaisser », dans la ligne et dans son détail', async () => {
+    const utilisateur = userEvent.setup()
+    const d = beaucoupDArgent()
+    const lignes = d.a_regler.filter((l) => l.genre === 'a_encaisser' && l.reference.startsWith('CHT-3'))
+    lignes[5].cles_a_facturer = ['solde']
+    const vue = rendre(d)
+    expect(titres()[3].replace(/\s/g, ' ')).toBe('À encaisser : 12 tranches dues, 120 000 DH, dont 1 à facturer')
+    await utilisateur.click(within(regler()).getByRole('button', { name: 'Voir le détail' }))
+    const textes = within(screen.getByRole('list', { name: 'Tranches à encaisser' })).getAllByRole('listitem').map((l) => l.textContent.replace(/\s/g, ' '))
+    expect(textes.filter((t) => t.includes('à facturer'))).toHaveLength(1)
+    expect(textes[5]).toContain('Solde à facturer · 10 000 DH')
+    vue.unmount()
+    lignes.forEach((l, i) => { l.cles_a_facturer = [i ? 'solde' : 'acompte'] })
+    rendre(d)
+    expect(titres()[3].replace(/\s/g, ' ')).toBe('À facturer : 12 tranches dues, 120 000 DH')
   })
 
   it('hauteur — la page garde celle de la fenêtre, chaque panneau défile dans son cadre, « Ouvrir le planning » reste hors du défilement', () => {
@@ -1334,6 +1381,15 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     expect(within(await screen.findByRole('dialog')).getByLabelText('Date de pose')).toHaveValue('2026-12-18')
   })
 
+  it('le conflit servi ouvre le planning à SA semaine, sur son jour et son chantier', () => {
+    const d = exemple()
+    d.a_regler.unshift(CONFLIT())
+    rendre(d)
+    const liens = [...regler().querySelector("[data-genre='conflit']").closest('li').querySelectorAll('a')].map((a) => a.getAttribute('href'))
+    expect(liens).toContain('/planification?jour=2026-12-18&chantier=105')
+    expect(liens).not.toContain('/planification')
+  })
+
   it('un conflit servi par la journée ET par le planning ne fait qu\'une ligne ; une autre identité garde la sienne', async () => {
     const s = SEMAINE()
     const servi = { ...CONFLIT(), conflit: { ...s.conflits[0], cartes: [303, 301] } }
@@ -1370,7 +1426,7 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     await waitFor(() => expect(titres()[1]).toBe('Hamza Chef'))
     const ligne = within(regler()).getByText('Hamza Chef').closest('li')
     expect(ligne.textContent).toContain('En double lundi 21 : Usine Atlas Plast et Villa Bennani.')
-    expect(within(ligne).getByRole('link', { name: 'Ouvrir le planning' })).toHaveAttribute('href', '/planification')
+    expect(within(ligne).getByRole('link', { name: 'Ouvrir le planning' })).toHaveAttribute('href', '/planification?jour=2026-12-21&chantier=105')
     expect(regler().textContent).not.toContain('Rien d\'autre')
     expect(boutonsOr(regler())).toHaveLength(1)
   })
