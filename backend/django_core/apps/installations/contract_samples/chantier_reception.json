@@ -10,7 +10,7 @@
     "signature": {
       "image": "data:image/png;base64,iVBORw0KGgo=",
       "signataire_nom": "Omar Chraibi",
-      "signe_le": "2026-12-23T12:05:00+01:00",
+      "signe_le": "2026-12-23T12:05:00+00:00",
       "mode": "sur_place"
     },
     "pv_signe": true,
@@ -50,7 +50,7 @@
         "photo": null,
         "memo": null,
         "retrait": {
-          "le": "2026-12-23T11:40:00+01:00",
+          "le": "2026-12-23T11:40:00+00:00",
           "par": "Nadia Berrada",
           "motif": "Saisie en double"
         },
@@ -64,7 +64,7 @@
         "date_echeance": null,
         "responsable": "",
         "statut": "resolue",
-        "levee_le": "2026-12-23T11:55:00+01:00",
+        "levee_le": "2026-12-23T11:55:00+00:00",
         "photo": null,
         "memo": null,
         "retrait": null,
@@ -79,7 +79,7 @@
     "chantier_nettoye": {
       "id": 63,
       "url": "/api/django/installations/interventions/88/photos/63/fichier/",
-      "ajoutee_le": "2026-12-23T11:50:00+01:00"
+      "ajoutee_le": "2026-12-23T11:50:00+00:00"
     },
     "peut_retirer_reserve": false,
     "peut_lever_reserve": true,
@@ -87,7 +87,7 @@
       "peut_cocher": true,
       "remis": {
         "garantie-panneaux": {
-          "le": "2026-12-23T12:01:00+01:00",
+          "le": "2026-12-23T12:01:00+00:00",
           "par": "Youssef Alami"
         }
       },

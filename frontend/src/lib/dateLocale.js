@@ -25,6 +25,13 @@ export function heureMaroc(instant) {
   return d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: fuseauMaroc(d) })
 }
 
+/** « 23 déc. » : le jour du Maroc d'un instant, même règle que `heureMaroc` ; '' pour un instant illisible. */
+export function jourCourtMaroc(instant) {
+  const d = new Date(instant)
+  if (Number.isNaN(d.getTime())) return ''
+  return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: fuseauMaroc(d) })
+}
+
 /**
  * Date du jour `AAAA-MM-JJ` a Casablanca.
  * Sans argument, le jour est celui du serveur meme sur un telephone dont la base de fuseaux est en retard

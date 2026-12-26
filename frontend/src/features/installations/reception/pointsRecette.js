@@ -22,6 +22,8 @@
    etat : 'oui' (conforme) | 'non' (non conforme) | 'vide' (à renseigner) |
    'info' (relevé sans seuil : aucun verdict, jamais inventé). */
 
+import { heureMaroc, jourCourtMaroc } from '../../../lib/dateLocale'
+
 const vide = (v) => v === null || v === undefined || v === ''
 
 /** Nombre servi → texte français, sans arrondi (« 8.4 » → « 8,4 ») ; les zéros de fin de la base ne se disent pas (« 12.000 » → « 12 »). */
@@ -194,9 +196,7 @@ export function constatNettoye(reception) {
   const photo = reception?.chantier_nettoye
   if (!photo?.url) return point('nettoye', 'Chantier nettoyé', 'vide', null, null, reception ? null : 'Photo non lue')
   // L'heure servie est celle de l'ajout, pas de la prise de vue : la phrase dit « ajoutée ».
-  const quand = new Date(photo.ajoutee_le)
-  const dire = (options) => quand.toLocaleString('fr-FR', { ...options, timeZone: 'Africa/Casablanca' })
-  const mot = `photo ajoutée le ${dire({ day: 'numeric', month: 'short' })} à ${dire({ hour: '2-digit', minute: '2-digit' })}`
+  const mot = `photo ajoutée le ${jourCourtMaroc(photo.ajoutee_le)} à ${heureMaroc(photo.ajoutee_le)}`
   return { ...point('nettoye', 'Chantier nettoyé', 'oui', null, null, mot), photo: photo.url }
 }
 
