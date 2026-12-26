@@ -29,6 +29,7 @@ import TachesPresence from '../../features/taches/presence/TachesPresence'
 import { useMoi } from '../../features/onboarding/priseEnMain/commun'
 import { lirePriseEnMain } from '../../features/onboarding/priseEnMain/priseEnMainApi'
 import { isPortalUser } from '../../features/portail/portalScope'
+import { useModuleActif } from '../../hooks/useModuleActif'
 
 // I34 — État réduit de la sidebar persisté en localStorage. Défaut = false
 // (comportement actuel : sidebar dépliée). Lecture défensive : tout accès au
@@ -76,7 +77,9 @@ let memoire = { compte: null, donnees: undefined }
 
 function usePriseEnMainCoquille(user, connecte, pathname) {
   const navigate = useNavigate()
-  const interne = connecte && user?.id != null && !isPortalUser(user)
+  // Fonction éteinte pour la société : ni lecture, ni « ? Aide », ni accueil ; les anciennes aides restent.
+  const allumee = useModuleActif('prise_en_main')
+  const interne = allumee && connecte && user?.id != null && !isPortalUser(user)
   const compte = interne ? user.id : null
   const frais = useMoi(interne ? lirePriseEnMain : sansAide, `${compte}:${pathname}`)
   const garde = memoire.compte === compte ? memoire.donnees : undefined

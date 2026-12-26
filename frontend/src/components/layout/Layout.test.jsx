@@ -13,7 +13,9 @@ vi.mock('./Sidebar', () => ({
     </div>
   ),
 }))
-vi.mock('./Header', () => ({ default: () => <header className="header" /> }))
+vi.mock('./Header', () => ({
+  default: ({ priseEnMain }) => <header className="header">{priseEnMain && <button type="button">? Aide</button>}</header>,
+}))
 // PEM33 — la prise en main : sans accord sauf dans son propre bloc (échantillon).
 vi.mock('../../features/onboarding/priseEnMain/priseEnMainApi', () => ({
   lirePriseEnMain: vi.fn(() => Promise.resolve({ accorde: false })),
@@ -355,9 +357,9 @@ describe('Layout — prise en main (PEM33)', () => {
     })),
   }
   const Ou = () => <output>{useLocation().pathname}</output>
-  const ouvrir = async (chemin, user) => {
+  const ouvrir = async (chemin, user, modulesDesactives = []) => {
     const rendu = render(
-      <Provider store={makeStore({ user })}>
+      <Provider store={makeStore({ user, modulesDesactives })}>
         <MemoryRouter initialEntries={[chemin]}>
           <Layout><Ou /></Layout>
         </MemoryRouter>
@@ -404,5 +406,17 @@ describe('Layout — prise en main (PEM33)', () => {
     vi.mocked(lirePriseEnMain).mockResolvedValue(priseEnMain.exemple_non_accorde)
     await ouvrir('/crm/leads', { id: 45 })
     expect(screen.getByRole('dialog', { name: "Guide d'accueil" })).toBeInTheDocument()
+  })
+
+  it('fonction éteinte : ni « ? Aide », ni redirection, ni appel réseau ; l’ancien guide s’ouvre comme avant', async () => {
+    const eteinte = await ouvrir('/apps', { id: 46 }, ['prise_en_main'])
+    expect(eteinte.ou()).toBe('/apps')
+    expect(screen.queryByRole('button', { name: '? Aide' })).toBeNull()
+    expect(screen.getByRole('dialog', { name: "Guide d'accueil" })).toBeInTheDocument()
+    expect(lirePriseEnMain).not.toHaveBeenCalled()
+    eteinte.unmount()
+
+    await ouvrir('/apps', { id: 46 })
+    expect(screen.getByRole('button', { name: '? Aide' })).toBeInTheDocument()
   })
 })
