@@ -228,8 +228,10 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
             f'Voici notre bon de commande {bc.reference}. '
             f'Vous pouvez le consulter ici : {url}\n\n'
             f'Merci de nous confirmer la disponibilité.')
-        # ASTK292 — sans marquer, on ne sait pas encore si le message est parti.
-        noter(bc, request.user, 'whatsapp', True if marquer else None)
+        # ASTK292 — sans marquer, ou en relance, on ne sait pas encore si le
+        # message est parti : « inconnu » jusqu'à la confirmation.
+        parti = marquer and bc.statut == bc.Statut.BROUILLON
+        noter(bc, request.user, 'whatsapp', True if parti else None)
         if marquer:
             self._mark_bcf_envoye(bc)
         try:
@@ -272,7 +274,7 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
         ``sujet``, ``corps``, ``renvoyer``."""
         bc = self.get_object()
         cle = self._idempotency_key(request)
-        deja = rejouer(bc, cle)
+        deja = rejouer(bc, cle, self._mark_bcf_envoye)
         if deja is not None:
             return deja
         # ASTK22 — même garde d'approbation que `envoyer` (aucun EmailLog,
@@ -558,7 +560,8 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
                 noter(bc, request.user, canal, True)
                 self._mark_bcf_envoye(bc)
                 tracer_envoi(bc, canal, request.user)
-            elif not (bc.statut == BonCommandeFournisseur.Statut.ENVOYE
+            elif not (bc.statut in (BonCommandeFournisseur.Statut.ENVOYE,
+                                    BonCommandeFournisseur.Statut.RECU)
                       and confirmer_relance(bc, canal, request.user)):
                 return Response(
                     {'detail': 'Seule une commande en brouillon peut être '
@@ -751,7 +754,11 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
         """XPUR7 — liste des BCF ENVOYE en retard (prévue/confirmée dépassée
         sans réception complète). LECTURE SEULE."""
         from ..services import bcf_en_retard_list
-        en_retard = bcf_en_retard_list(request.user.company)
+        ids = [bc.pk for bc in bcf_en_retard_list(request.user.company)]
+        # Relues avec les préchargements de la liste : requêtes constantes.
+        par_id = {bc.pk: bc for bc in self.queryset.filter(
+            company=request.user.company, pk__in=ids)}
+        en_retard = [par_id[pk] for pk in ids]
         return Response(self.get_serializer(en_retard, many=True).data)
 
     @extend_schema(request=BcfRecevoirAvecNoteCorps,

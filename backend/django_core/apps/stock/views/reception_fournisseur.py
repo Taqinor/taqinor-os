@@ -55,7 +55,7 @@ class ReceptionFournisseurViewSet(DocumentFigeMixin,
     ne re-crée jamais de mouvement). Usage INTERNE."""
     queryset = ReceptionFournisseur.objects.select_related(
         'bon_commande', 'bon_commande__fournisseur', 'recu_par', 'created_by',
-    ).select_related('detail').prefetch_related(
+    ).select_related('detail', 'company').prefetch_related(
         'lignes__produit', 'lignes__abimes__regle_par', 'points_a_verifier').all()
     serializer_class = ReceptionAvecTropRecuSerializer
     # ASTK25 — confirmée (stock entré, BCF avancé) ou annulée : figée.

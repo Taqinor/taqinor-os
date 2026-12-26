@@ -12,7 +12,8 @@ Couvre :
   * ShareLink pour BCF : réutilisé tant que valide, borné à la société.
 """
 import json
-from datetime import date
+import threading
+from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
@@ -20,13 +21,14 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.db import connection
-from django.test import TestCase
+from django.test import TestCase, TransactionTestCase
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from authentication.models import Company
+from core.test_utils import WideTeardownTimeoutMixin
 from apps.records.models import Comment
 from apps.roles.models import Role
 from apps.stock.models import (
@@ -493,3 +495,107 @@ class BcfSuiviEnvoiTests(BcfSendBase):
         self.assertEqual(r.status_code, 200)
         self.assertEqual(
             len([q for q in requetes if 'stock_envoicommande' in q['sql']]), 1)
+
+    def test_coupure_apres_le_depart_le_rejeu_acheve(self):
+        """Courriel parti, commande pas encore écrite : rien à moitié."""
+        chemin = ('apps.stock.views.bon_commande_fournisseur.'
+                  'BonCommandeFournisseurViewSet._mark_bcf_envoye')
+        with self._parti() as envoi:
+            with patch(chemin, side_effect=RuntimeError('coupure')):
+                self.assertEqual(self._courriel('k1').status_code, 500)
+            data = self._lire()
+            self.assertEqual((data['statut'], data['envoi']['etat']),
+                             ('brouillon', 'inconnu'))
+            rejeu = self._courriel('k1')
+        self.assertEqual((rejeu.status_code, envoi.call_count), (200, 1), rejeu.data)
+        data = self._lire()
+        self.assertEqual((data['statut'], data['envoi']['etat']), ('envoye', 'parti'))
+
+    def test_annulee_pendant_l_envoi_reste_annulee(self):
+        def _annule(**_kwargs):
+            self._statut('annule')
+            return True, SimpleNamespace(id=1, statut='envoye')
+        with patch('apps.ventes.services.log_supplier_email', side_effect=_annule):
+            r = self._courriel('k1')
+        self.assertEqual((r.status_code, r.data['statut']), (200, 'annule'), r.data)
+        self.assertIn('annulée', r.data['detail'])
+        data = self._lire()
+        self.assertEqual((data['statut'], data['envoi']['etat']), ('annule', 'parti'))
+
+    def test_double_clic_en_cours_puis_inconnu(self):
+        vus = []
+
+        def _second(**_kwargs):
+            vus.extend([self._courriel('k1'), self._courriel('k2')])
+            return True, SimpleNamespace(id=1, statut='envoye')
+        with patch('apps.ventes.services.log_supplier_email', side_effect=_second):
+            self.assertEqual(self._courriel('k1').status_code, 200)
+        self.assertEqual([(r.status_code, r.data['code']) for r in vus],
+                         [(409, 'envoi_en_cours')] * 2)
+        self.assertEqual(vus[0].data['detail'], 'Envoi en cours, patientez.')
+        envoi = self.bcf.envois.get()
+        envoi.reussi, envoi.code_reponse, envoi.reponse = None, None, None
+        envoi.tente_le = timezone.now() - timedelta(minutes=3)
+        envoi.save()
+        self.assertEqual(self._courriel('k1').data['code'], 'envoi_inconnu')
+
+    def test_relance_courriel_au_sort_inconnu_confirmable(self):
+        self._post('envoyer')
+        with patch('apps.ventes.services.log_supplier_email',
+                   side_effect=TimeoutError('coupure')):
+            self.assertEqual(self._courriel('k1').status_code, 500)
+        r = self._post('confirmer-envoi', body={'canal': 'courriel'})
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data['derniere_relance']['canal'], 'courriel')
+
+    def test_relance_ratee_ne_dit_pas_brouillon(self):
+        self._post('envoyer')
+        with self._parti(ok=False):
+            r = self._courriel('k1')
+        self.assertEqual(r.status_code, 502)
+        self.assertNotIn('brouillon', r.data['detail'])
+        self.assertIn('ne change pas', r.data['detail'])
+
+    def test_whatsapp_sur_commande_envoyee_attend_la_confirmation(self):
+        self._post('envoyer')
+        self._post('whatsapp')
+        self.assertIsNone(self._lire()['derniere_relance'])
+        self.assertEqual(self._lignes()[-1], ('relance', 'whatsapp', None))
+        r = self._post('confirmer-envoi', body={'canal': 'whatsapp'})
+        self.assertEqual(r.data['derniere_relance']['canal'], 'whatsapp', r.data)
+
+
+class BcfDoubleClicConcurrentTests(WideTeardownTimeoutMixin, TransactionTestCase):
+    """Deux connexions : la même clé pendant que le premier envoi court."""
+
+    setUp = BcfSendBase.setUp
+
+    def test_second_clic_simultane_patiente_un_seul_courriel(self):
+        a_envoie, b_fini, res = threading.Event(), threading.Event(), {}
+
+        def _lent(**_kwargs):
+            a_envoie.set()
+            b_fini.wait(5)
+            return True, SimpleNamespace(id=1, statut='envoye')
+
+        def _clic(nom):
+            try:
+                res[nom] = _api(self.user).post(
+                    f'/api/django/stock/bons-commande-fournisseur/{self.bcf.id}'
+                    '/envoyer-email/', {}, format='json', HTTP_IDEMPOTENCY_KEY='k1')
+            finally:
+                connection.close()
+
+        with patch('apps.ventes.services.log_supplier_email',
+                   side_effect=_lent) as envoi:
+            premier = threading.Thread(target=_clic, args=('a',))
+            premier.start()
+            self.assertTrue(a_envoie.wait(5))
+            second = threading.Thread(target=_clic, args=('b',))
+            second.start()
+            second.join(10)
+            b_fini.set()
+            premier.join(10)
+        self.assertEqual((res['b'].status_code, res['b'].data['code']),
+                         (409, 'envoi_en_cours'))
+        self.assertEqual((res['a'].status_code, envoi.call_count), (200, 1))

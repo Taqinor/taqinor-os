@@ -6331,7 +6331,7 @@ def bcf_en_retard_list(company, *, a_la_date=None):
     qs = BonCommandeFournisseur.objects.filter(
         company=company,
         statut=BonCommandeFournisseur.Statut.ENVOYE,
-    ).select_related('fournisseur').prefetch_related('lignes')
+    ).select_related('fournisseur').prefetch_related('lignes__restes_abandonnes')
     return [bc for bc in qs if bcf_en_retard(bc, a_la_date=a_la_date)]
 
 

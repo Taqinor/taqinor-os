@@ -19,15 +19,16 @@ from .abimes_reception import (
     poser_detail, presenter, recalculer_abandons,
 )
 from .autres_reception import (
-    AutreArticleSerializer, autres_gardes, lignes_autres, ouvrir_points_autres, valider_autres,
+    AutreArticleSerializer, autres_gardes, lignes_autres, noms_des_autres,
+    ouvrir_points_autres, valider_autres,
 )
 from .brouillon_reception import remplacer_contenu, verrouiller_brouillon
 from .corps_achats import BcfRecevoirCorps, BcfRecevoirLigneCorps
 from .envoi_fournisseur import BcfSuiviSerializer
 from .erreurs_achats import ConflitEtat, EtatIncompatible
 from .models import (
-    ContexteMouvement, DetailReception, MouvementStock, PointAVerifier, Produit,
-    ReceptionFournisseur,
+    AbimeReception, ContexteMouvement, DetailReception, MouvementStock, PointAVerifier,
+    Produit, ReceptionFournisseur,
 )
 from .utils.params import ID_MAX
 from .serializers import (
@@ -81,7 +82,7 @@ def enregistrer_confirmation(reception, recu_par, lignes, user):
     abandonner_restes(reception, user)  # ASTK291 — avoir/remboursement
 
 
-def lignes_trop_recu(reception):
+def lignes_trop_recu(reception, noms=None):
     """Le trop-reçu d'une réception confirmée ; liste vide s'il n'y en a pas."""
     if reception.statut != ReceptionFournisseur.Statut.CONFIRME:
         return []
@@ -102,7 +103,7 @@ def lignes_trop_recu(reception):
             'produit_id': ligne.produit_id, 'nom': ligne.produit.nom,
             'attendu': ligne.quantite_appliquee, 'compte': ligne.quantite,
             'entre': ligne.quantite_appliquee, 'en_trop': en_trop, 'point_id': point.pk})
-    return sortie + lignes_autres(reception, points)
+    return sortie + lignes_autres(reception, points, noms)
 
 
 @extend_schema_serializer(component_name='LigneReceptionFournisseur')
@@ -115,6 +116,20 @@ class LigneReceptionAbimeeSerializer(LigneAbimeeMixin, LigneReceptionFournisseur
         if partiel and 'quantite' not in attrs:
             return attrs
         return super().validate(attrs)
+
+
+def _lot_de_page(receptions):
+    """Photos et noms de toute une page, lus une fois (requêtes constantes)."""
+    if not receptions:
+        return None
+    company = receptions[0].company
+    abimes = [a.pk for r in receptions for a in abimes_de(r)]
+    details = [r.detail.pk for r in receptions if getattr(r, 'detail', None)]
+    return {
+        'abimes': photos_par_objet(company, AbimeReception, abimes),
+        'bon': photos_par_objet(company, DetailReception, details),
+        'noms': noms_des_autres(company, receptions),
+    }
 
 
 @extend_schema_serializer(component_name='ReceptionFournisseur')  # même composant publié
@@ -135,6 +150,10 @@ class ReceptionAvecTropRecuSerializer(ReceptionFournisseurSerializer):
                   'autres']
 
     def to_representation(self, reception):
+        page = self.parent
+        if (isinstance(page, serializers.ListSerializer) and page is self.root
+                and 'lot' not in self.context):
+            self.context['lot'] = _lot_de_page(list(page.instance))
         sortie = super().to_representation(reception)
         sortie['numero_bon'] = sortie.get('numero_bon') or ''
         return sortie
@@ -188,14 +207,20 @@ class ReceptionAvecTropRecuSerializer(ReceptionFournisseurSerializer):
 
     @extend_schema_field(AbimeSerializer(many=True))
     def get_abimes(self, reception):
-        return presenter(abimes_de(reception), reception.company)
+        lot = self.context.get('lot')
+        return presenter(
+            abimes_de(reception), reception.company, lot and lot['abimes'])
 
     @extend_schema_field(PhotoSerializer(many=True))
     def get_photos_bon(self, reception):
-        detail = DetailReception.objects.filter(reception=reception).first()
+        lot = self.context.get('lot')
+        # Seul, on relit le détail : il a pu naître après le chargement.
+        detail = (getattr(reception, 'detail', None) if lot else
+                  DetailReception.objects.filter(reception=reception).first())
         if detail is None:
             return []
-        pieces = photos_par_objet(reception.company, DetailReception, [detail.pk])
+        pieces = lot['bon'] if lot else photos_par_objet(
+            reception.company, DetailReception, [detail.pk])
         return [photo(reception.pk, p) for p in pieces.get(detail.pk, [])]
 
     @extend_schema_field(serializers.DateTimeField())
@@ -204,7 +229,8 @@ class ReceptionAvecTropRecuSerializer(ReceptionFournisseurSerializer):
 
     @extend_schema_field(TropRecuLigneSerializer(many=True))
     def get_trop_recu(self, reception):
-        return lignes_trop_recu(reception)
+        lot = self.context.get('lot') or {}
+        return lignes_trop_recu(reception, lot.get('noms'))
 
 
 @extend_schema_serializer(component_name='BcfRecevoirCorps')
