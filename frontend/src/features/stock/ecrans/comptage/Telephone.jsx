@@ -12,7 +12,7 @@ const dessin = (article, ligne, taille) => <Vignette produit={article} genre={ge
 
 /* Un article à la fois : le nombre vu, puis l'attendu. Ce qui n'est pas gardé ne change pas. */
 export default function Telephone({ comptage, ligne: demandee, aller, avis, onFinir, onScanner }) {
-  const { session, lignes, article, saisir, conflit, prendre, garderLAutre, refus } = comptage
+  const { session, lignes, article, saisir, conflit, prendre, garderLAutre, refus, droitDAppliquer } = comptage
   const courante = lignes.find((l) => l.id === demandee) ?? lignes.find((l) => !l.compte) ?? null
   const [valeur, setValeur] = useState('')
   const [recompte, setRecompte] = useState(false)
@@ -33,6 +33,9 @@ export default function Telephone({ comptage, ligne: demandee, aller, avis, onFi
   }
 
   const { total, comptes, ecarts } = compteurs(lignes)
+  const fini = total > 0 && comptes === total
+  // Qui compte sans appliquer n'a rien à « terminer » : le gérant valide, il ne reste qu'à sortir.
+  const auGerant = droitDAppliquer === false
   const rang = lignes.findIndex((l) => l.id === idCourant)
   const apres = [...lignes.slice(rang + 1), ...lignes.slice(0, rang + 1)].filter((l) => l.id !== idCourant)
   const ensuite = tous ? lignes : apres.filter((l) => !l.compte)
@@ -78,7 +81,7 @@ export default function Telephone({ comptage, ligne: demandee, aller, avis, onFi
           <h1>{titreComptage(session)}</h1>
           <EtatEnvoi apres={chiffresDe(comptage.lueA)} />
         </div>
-        <button type="button" className="st-tc__finir" onClick={onFinir}>{total > 0 && comptes === total ? 'Terminé' : 'Finir plus tard'}</button>
+        {fini && auGerant ? null : <button type="button" className="st-tc__finir" onClick={onFinir}>{fini ? 'Terminé' : 'Finir plus tard'}</button>}
       </header>
       <button type="button" className="st-tc__avance" aria-expanded={tous} onClick={() => setTous((v) => !v)}>
         <Segments lignes={lignes} courant={idCourant} />
@@ -117,7 +120,8 @@ export default function Telephone({ comptage, ligne: demandee, aller, avis, onFi
         </section>
       ) : (
         <section className="st-carte st-tc__carte st-tc__carte--fin">
-          <p className="st-etat">{total ? 'Tout est compté. Les écarts se valident au bureau.' : 'Aucun article sur cette feuille.'}</p>
+          <p className="st-etat">{!total ? 'Aucun article sur cette feuille.' : auGerant && fini ? 'Comptage fini : le gérant valide les écarts.' : 'Tout est compté. Les écarts se valident au bureau.'}</p>
+          {auGerant && fini ? <button type="button" className="st-bouton st-bouton--contour" onClick={onFinir}>Revenir à Aujourd&apos;hui</button> : null}
           {question}
         </section>
       )}

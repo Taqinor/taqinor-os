@@ -82,8 +82,9 @@ function Ecart({ ligne, article, lieuId, onRaison }) {
 
 /* La colonne des écarts : une raison par écart, puis « Appliquer » pour qui en a le droit. */
 export default function Ecarts({ comptage }) {
-  const { session, lignes, article, choisirRaison, appliquer, refus } = comptage
+  const { session, lignes, article, choisirRaison, appliquer, refus, droitDAppliquer } = comptage
   const admin = useIsAdmin()
+  const peutAppliquer = droitDAppliquer ?? admin
   const [envoi, setEnvoi] = useState(false)
   const [fait, setFait] = useState(null)
   // Les manques d'abord : c'est ce qui coûte.
@@ -105,7 +106,7 @@ export default function Ecarts({ comptage }) {
     titre = sansRaison ? `${compte(ecarts.length, 'écart')} à expliquer`
       : `${compte(ecarts.length, 'écart')}, ${compte(expliques, 'raison choisie', 'raisons choisies')}`
   }
-  const sousTitre = [qui.length ? `Compté par ${qui.join(' et ')}` : null, admin && ecarts.length ? 'à valider par vous' : null].filter(Boolean).join(', ')
+  const sousTitre = [qui.length ? `Compté par ${qui.join(' et ')}` : null, peutAppliquer && ecarts.length ? 'à valider par vous' : null].filter(Boolean).join(', ')
 
   return (
     <aside className="st-carte st-inv__ecarts" aria-label="Les écarts">
@@ -116,12 +117,14 @@ export default function Ecarts({ comptage }) {
       {ecarts.map((l) => <Ecart key={l.id} ligne={l} article={article(l)} lieuId={session.emplacement} onRaison={choisirRaison} />)}
       {refus && <p className="st-inv__refus" role="alert">{refus}</p>}
       {fait && !ecarts.length && <p className="st-inv__fait" role="status">{`Enregistré, ${compte(fait, 'article corrigé', 'articles corrigés')}`}</p>}
-      {ecarts.length > 0 && admin && (
+      {ecarts.length > 0 && peutAppliquer && (
         <button type="button" className="st-bouton st-bouton--or st-inv__appliquer" disabled={sansRaison > 0 || envoi} onClick={valider}>
           {sansRaison ? `Il manque ${compte(sansRaison, 'raison')}` : ecarts.length === 1 ? "Appliquer l'écart" : `Appliquer les ${ecarts.length} écarts`}
         </button>
       )}
-      {ecarts.length > 0 && !admin && <p className="st-inv__legende">Un administrateur applique les écarts.</p>}
+      {ecarts.length > 0 && !peutAppliquer && droitDAppliquer !== false && <p className="st-inv__legende">Un administrateur applique les écarts.</p>}
+      {droitDAppliquer === false && lignes.length > 0 && restants === 0
+        && <p className="st-inv__fait" role="status">Comptage fini : le gérant valide les écarts.</p>}
       {inconnus > 0 && <p className="st-inv__legende">{`${compte(inconnus, 'écart à calculer', 'écarts à calculer')} au retour du réseau.`}</p>}
       {(ecarts.length > 0 || restants > 0) && (
         <p className="st-inv__legende">

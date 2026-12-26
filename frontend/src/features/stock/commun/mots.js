@@ -34,6 +34,13 @@ export function nombreDe(n, article) {
   if (!METIER[mot]) return `${combien} × ${nom}`
   return `${combien} ${[pluriel(toNumber(n), mot, METIER[mot]), ...reste].join(' ')}`
 }
+/** Le même, réduit au mot de métier pour une colonne étroite : « 24 panneaux », « 40 m de câble » ; mot inconnu : nom entier. */
+export function nombreCourtDe(n, article) {
+  const bref = nombreDe(n, { nom: nomCourt(article).split(' ')[0], unite: uniteDe(article) })
+  return bref.includes(' × ') || bref.includes(' · ') ? nombreDe(n, article) : bref
+}
+/** L'unité à écrire à côté d'un nombre : rien pour des pièces (même règle que `quantite`). */
+export const uniteAffichee = (unite) => (quantite(0, unite) === '0' ? '' : unite)
 
 /** « Disponible » servi négatif (plus promis qu'en stock) : l'écran écrit 0 et « il en manque N » (règle 3). */
 export const libre = (disponible) => {

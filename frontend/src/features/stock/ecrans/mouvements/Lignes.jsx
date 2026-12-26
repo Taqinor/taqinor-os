@@ -1,13 +1,11 @@
 /* Une ligne du journal, sa paire annulée, son bloc de pose. */
 import Icone from '../../dessin/Icone'
 import Vignette from '../../dessin/Vignette'
-import { heure } from '../../commun/mots'
-import { GENRES, motArticle, nombre, prenom, signe, titreArticles, trajet } from './journal'
-
-const uniteDe = (a) => (a.unite && a.unite !== 'u' ? a.unite : '')
+import { heure, libre, nombreCourtDe, quantite, uniteAffichee, uniteDe } from '../../commun/mots'
+import { GENRES, nombre, prenom, signe, titreArticles, trajet } from './journal'
 
 function Quantite({ ligne, article }) {
-  const u = uniteDe(article)
+  const u = uniteAffichee(uniteDe(article))
   return (
     <>
       <b>{ligne.deplace ? nombre(article.quantite) : signe(article.quantite)}</b>{u ? <span> {u}</span> : null}
@@ -16,8 +14,28 @@ function Quantite({ ligne, article }) {
   )
 }
 
+/* « En tout après » garde son signe : un total servi négatif se lit « 0, il en manque 3 ». */
 function EnTout({ article }) {
-  return <>{nombre(article.en_tout)}{uniteDe(article) ? <small> {article.unite}</small> : null}</>
+  const { disponible, manque } = libre(article.en_tout)
+  const u = uniteAffichee(uniteDe(article))
+  return (
+    <>
+      {quantite(disponible)}{u ? <small> {u}</small> : null}
+      {manque ? <>,<small className="mv-manque"> il en manque {quantite(manque)}</small></> : null}
+    </>
+  )
+}
+
+/* Une ligne par article d'un geste : le nombre en gras, puis le mot de l'article. */
+function DeQuoi({ article }) {
+  const n = Math.abs(Number(article.quantite))
+  const texte = nombreCourtDe(n, article)
+  const combien = quantite(n, uniteDe(article))
+  return (
+    <span className="mv-multi" title={texte}>
+      {texte.startsWith(combien) ? <><b>{combien}</b>{texte.slice(combien.length)}</> : texte}
+    </span>
+  )
 }
 
 function Vignettes({ ligne, attenue }) {
@@ -47,7 +65,7 @@ export function Ligne({ ligne, annulation, origine, onAnnuler }) {
   const ton = [annulee ? 'mv-annulee' : '', ligne.genre === 'casse' ? 'mv-casse' : '',
     ligne.genre === 'annulation' ? 'mv-annulation' : ''].filter(Boolean).join(' ')
   return (
-    <div className={`mv-grille mv-ligne ${ton}`} role="row">
+    <div className={`mv-grille mv-ligne ${multi ? 'mv-ligne--multi ' : ''}${ton}`} role="row">
       <span role="cell" className="mv-heure">{heure(ligne.date)}</span>
       <span role="cell" className="mv-genre"><Icone nom={genre.icone} taille={16} />{genre.mot}</span>
       <span role="cell"><Vignettes ligne={ligne} attenue={annulee} /></span>
@@ -57,9 +75,8 @@ export function Ligne({ ligne, annulation, origine, onAnnuler }) {
       </span>
       <span role="cell" className="mv-par">{prenom(ligne.par)}</span>
       <span role="cell" className="mv-qte">
-        {multi ? ligne.articles.map((a) => (
-          <span key={a.produit_id} className="mv-multi"><b>{nombre(a.quantite)}</b> {motArticle(a.nom)}</span>
-        )) : <Quantite ligne={ligne} article={ligne.articles[0]} />}
+        {multi ? ligne.articles.map((a) => <DeQuoi key={a.produit_id} article={a} />)
+          : <Quantite ligne={ligne} article={ligne.articles[0]} />}
       </span>
       <span role="cell" className="mv-tout">
         {multi ? ligne.articles.map((a) => <span key={a.produit_id} className="mv-multi"><EnTout article={a} /></span>)

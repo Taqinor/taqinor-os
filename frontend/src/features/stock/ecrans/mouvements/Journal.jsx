@@ -46,21 +46,33 @@ function useJournal(params, version) {
 
 export default function Journal({ filtres, onFiltre, personnes, chantiers, articles, version, onChange }) {
   const j = useJournal(parametres(filtres), version)
-  const { envoyer } = useEnvois()
+  const { envoyer, gardes = [], refuses = [] } = useEnvois()
   const peutExporter = useHasPermission('stock_export')
   const magasin = useHasPermission('stock_magasin')
   const cles = useCles()
   const [message, setMessage] = useState(null)
+  const [attente, setAttente] = useState(null) // la clé d'une annulation restée sur le poste
   const [serre, setSerre] = useState(() => window.localStorage?.getItem('stock.journal.serre') === '1')
   const auj = cleJour()
 
+  // Dès que la file a fait partir l'annulation, l'attente ne se dit plus et le journal se relit.
+  const attend = Boolean(attente) && gardes.some((g) => g.cle === attente)
+  const rejet = attente ? refuses.find((r) => r.cle === attente)?.raison : null
+  const parti = Boolean(attente) && !attend && !rejet
+  const suite = useRef(null)
+  useEffect(() => { suite.current = () => { j.relire(); onChange?.() } })
+  useEffect(() => { if (parti) suite.current() }, [parti])
+  const avis = (attend && "Annulation en attente d'envoi.") || (rejet && `Impossible : ${rejet}`) || message
+
   const annuler = async (l) => {
     setMessage(null)
+    setAttente(null)
     const [sorte, id] = l.cle.split('-')
+    const cle = cles.de(l.cle)
     try {
-      const r = await envoyer({ titre: 'Annuler', url: sorte === 'geste' ? adresses.annulerGeste(id) : adresses.annulerMouvement(id), corps: {}, cle: cles.de(l.cle) })
+      const r = await envoyer({ titre: 'Annuler', url: sorte === 'geste' ? adresses.annulerGeste(id) : adresses.annulerMouvement(id), corps: {}, cle })
       cles.fini(l.cle)
-      if (r?.etat === 'garde') { setMessage("Annulation en attente d'envoi."); return }
+      if (r?.etat === 'garde') { setAttente(cle); return }
       j.relire()
       onChange?.()
     } catch (err) {
@@ -101,7 +113,7 @@ export default function Journal({ filtres, onFiltre, personnes, chantiers, artic
         <button type="button" className="mv-exporter" onClick={exporter} disabled={!peutExporter}
           title={peutExporter ? undefined : "Demandez le droit d'exporter au gérant"}><Icone nom="telecharger" taille={16} />Exporter</button>
       </div>
-      {message ? <p className="mv-message" role="alert">{message}</p> : null}
+      {avis ? <p className="mv-message" role="alert">{avis}</p> : null}
       <div className="mv-table" role="table" aria-label="Mouvements">
         <div className="mv-grille mv-tete" role="row">
           <span role="columnheader" aria-sort="descending" className="mv-tri">Heure<Icone nom="bas" taille={11} /></span>

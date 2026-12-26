@@ -106,9 +106,3 @@ export function trajet(l, heureOrigine) {
 export const nombre = (q) => new Intl.NumberFormat('fr-FR').format(Math.abs(Number(q)))
 export const signe = (q) => `${Number(q) > 0 ? '+' : '−'}${nombre(q)}`
 export const prenom = (p) => (p?.nom || '').split(' ')[0]
-
-const MOTS_PLURIEL = [[/panneau/i, 'panneaux'], [/connecteur|mc4/i, 'connecteurs'], [/onduleur/i, 'onduleurs'],
-  [/batterie/i, 'batteries'], [/rail/i, 'rails'], [/coffret/i, 'coffrets'], [/crochet/i, 'crochets'],
-  [/c[âa]ble/i, 'câble'], [/pompe/i, 'pompes'], [/variateur/i, 'variateurs']]
-/** « 24 panneaux » : le mot court vient du nom du produit. */
-export const motArticle = (nom) => MOTS_PLURIEL.find(([re]) => re.test(nom))?.[1] || ''

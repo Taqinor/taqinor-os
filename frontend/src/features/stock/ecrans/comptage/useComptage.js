@@ -24,6 +24,8 @@ export default function useComptage(id) {
   const { donnees, erreur, chargement, lueA, relire } = useLecture(id ? lire : null)
   const { donnees: produits } = useLecture(id ? toutLeCatalogue : null)
   const { envoyer, abandonner, gardes = [], refuses = [] } = useEnvois()
+  // Le droit d'appliquer est servi (`aujourdhui/.droits`) ; tant qu'il ne l'est pas, `undefined`.
+  const droitDAppliquer = useLecture(id ? lectures.aujourdhui : null).donnees?.droits?.appliquer_un_ecart
   const [refus, setRefus] = useState(null)
   const [conflit, setConflit] = useState(null)
   const [posees, setPosees] = useState({})
@@ -142,6 +144,6 @@ export default function useComptage(id) {
 
   return {
     session, lignes, article, erreur, chargement: chargement && !session, lueA, relire,
-    refus, conflit: aTrancher, saisir, prendre, garderLAutre, choisirRaison, appliquer,
+    refus, conflit: aTrancher, saisir, prendre, garderLAutre, choisirRaison, appliquer, droitDAppliquer,
   }
 }

@@ -4,15 +4,21 @@ import Icone from '../../dessin/Icone'
 import Vignette from '../../dessin/Vignette'
 import stockApi from '../../../../api/stockApi'
 import BarcodeScanner from '../../../pwa/BarcodeScanner'
+import { libre, uniteAffichee } from '../../commun/mots'
 import { nombre } from './journal'
 import { qte } from './lignesGeste'
 
-/** `ligne` : { nom, unite, quantite, au_depot, pret? }. `reste={false}` : pas de « resteront au dépôt ». */
-export function LigneSaisie({ ligne, onQuantite, onRetirer, reste, children }) {
+/** `ligne` : { nom, unite, quantite, au_depot, dispo?, pret? }. `reste={false}` : pas de « resteront au dépôt ».
+    « Mettre N » propose ce que le serveur laissera partir : son chiffre s'il a refusé (`servi`), sinon le plus petit du
+    lieu et du disponible (`dispo`). */
+export function LigneSaisie({ ligne, onQuantite, onRetirer, reste, servi, children }) {
   const q = qte(ligne.quantite)
   const stock = ligne.au_depot ?? null
-  const trop = reste !== false && stock !== null && q > stock
-  const unite = ligne.unite && ligne.unite !== 'u' ? ligne.unite : ''
+  const bornes = [stock, ligne.dispo].filter((n) => n !== null && n !== undefined)
+  const refuse = servi !== undefined && servi !== null
+  const maximum = refuse ? libre(servi).disponible : (bornes.length ? Math.min(...bornes) : null)
+  const trop = reste !== false && maximum !== null && q > maximum
+  const unite = uniteAffichee(ligne.unite) || ''
   const apres = reste === false || stock === null || trop ? ''
     : `${nombre(stock - q)}${unite ? ` ${unite}` : ''} resteront au dépôt`
   return (
@@ -37,8 +43,12 @@ export function LigneSaisie({ ligne, onQuantite, onRetirer, reste, children }) {
       </div>
       {trop ? (
         <p className="mv-trop">
-          <Icone nom="alerte" taille={14} />Il n&apos;y en a que {nombre(stock)} au dépôt.
-          <button type="button" className="mv-lien" onClick={() => onQuantite(String(stock))}>Mettre {nombre(stock)}</button>
+          {/* Le serveur a déjà dit son refus : une seule phrase, il ne reste que la correction à proposer. */}
+          {refuse ? null : (
+            <><Icone nom="alerte" taille={14} />{maximum < stock || stock === null
+              ? `Il n'y en a que ${nombre(maximum)} de libres.` : `Il n'y en a que ${nombre(stock)} au dépôt.`}</>
+          )}
+          <button type="button" className="mv-lien" onClick={() => onQuantite(String(maximum))}>Mettre {nombre(maximum)}</button>
         </p>
       ) : null}
       {children}
