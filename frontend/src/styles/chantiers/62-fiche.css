@@ -174,7 +174,10 @@
   .chantiers-v2 .ch-interv td[data-titre='Gestes'] > span { flex-wrap: wrap; }
 }
 .chantiers-v2 .ch-fil__vignette { display: block; border-radius: 8px; }
-.chantiers-v2 .ch-fil__vignette:focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }
+/* « +7 » : les photos de l'entrée qui n'ont pas de vignette (maquette Fiche, tuile de 44 px). */
+.chantiers-v2 .ch-fil__reste { box-sizing: border-box; flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 8px; background: var(--ch-surface-2); color: var(--ch-texte-2); font-family: inherit; font-size: 12px; font-weight: 600; line-height: 1; }
+.chantiers-v2 button.ch-fil__reste { cursor: pointer; }
+.chantiers-v2 :is(.ch-fil__vignette, .ch-fil__reste):focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }
 .chantiers-v2 .ch-fiche .ch-prochaine__surtitre { font-family: inherit; }
 /* ACHT1512 — ligne d'état de la carte dans l'en-tête. L'ambre de la carte n'est
    posé que sur `.cte-ecran` (63-tous-les-chantiers.css) : mêmes valeurs ici. */
