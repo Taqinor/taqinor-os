@@ -545,6 +545,8 @@ def security_events_export(request):
 
     from django.http import HttpResponse
 
+    from core.jetons import masquer_jetons
+
     from .selectors import security_events as _security_events
 
     user = request.user
@@ -587,6 +589,6 @@ def security_events_export(request):
             entry.actor_username or (
                 entry.user.username if entry.user_id else ''),
             '',
-            (entry.detail or '').replace('\n', ' '),
+            masquer_jetons(entry.detail or '').replace('\n', ' '),
         ])
     return response

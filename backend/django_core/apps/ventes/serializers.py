@@ -9,6 +9,7 @@ from core.champs_stricts import (
     DecimalStricte,
     DecimalSoupleMixin, IdInconnu404Mixin, TexteLie,
 )
+from core.jetons import SansJetonMixin
 from core.mixins import SameCompanyFKSerializerMixin, VerrouOptimisteSerializerMixin
 from core.parseurs import ListeJSON, ObjetJSON
 from core.serializer_mixins import _user_may_see
@@ -1432,7 +1433,7 @@ class DevisWriteSerializer(IdInconnu404Mixin, DecimalSoupleMixin,
         return super().create(validated_data)
 
 
-class DevisActivitySerializer(SameCompanyFKSerializerMixin,
+class DevisActivitySerializer(SansJetonMixin, SameCompanyFKSerializerMixin,
                               serializers.ModelSerializer):
     """Chatter d'un devis (N25) — lecture seule côté API."""
     # ENF17 — FK en lecture seule (read_only_fields = fields) ; bornées
@@ -1448,9 +1449,12 @@ class DevisActivitySerializer(SameCompanyFKSerializerMixin,
         read_only_fields = fields
 
 
-class EmailLogSerializer(SameCompanyFKSerializerMixin,
+class EmailLogSerializer(SansJetonMixin, SameCompanyFKSerializerMixin,
                          serializers.ModelSerializer):
     """Fil des emails (N87/N88) — lecture seule côté API."""
+    # D10 — le corps ENREGISTRÉ est celui qui est parti (lien compris) ; le fil
+    # le montre sans le jeton du lien.
+    champs_sans_jeton = ('sujet', 'corps', 'erreur')
     # ENF17 — FK en lecture seule (read_only_fields = fields) ; bornées
     # société si l'une redevient inscriptible.
     same_company_fields = ('client', 'devis', 'facture')
