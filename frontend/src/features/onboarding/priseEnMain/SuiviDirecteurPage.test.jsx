@@ -112,12 +112,14 @@ describe('Prises en main — la fonction éteinte ne montre rien', () => {
     expect(tuiles([])).toHaveLength(1)
   })
 
-  it('ses trois routes passent par la garde de module, sous la clé de la fonction', () => {
+  it('ses cinq routes passent par la garde de module, sous la clé de la fonction', () => {
     const Cadre = ({ children }) => children
     const routes = buildModuleRoutes({
       WithLayout: Cadre, authLoader: null, roleLoader: () => null, moduleLoader: (cle) => cle,
-    }).filter((r) => r.path.startsWith('/prises-en-main'))
+    }).filter((r) => /^\/prises?-en-main/.test(r.path))
     expect(routes.map((r) => [r.path, r.loader])).toEqual([
+      ['/prise-en-main', 'prise_en_main'],
+      ['/prise-en-main/gestes', 'prise_en_main'],
       ['/prises-en-main', 'prise_en_main'],
       ['/prises-en-main/reglages', 'prise_en_main'],
       ['/prises-en-main/:id', 'prise_en_main'],

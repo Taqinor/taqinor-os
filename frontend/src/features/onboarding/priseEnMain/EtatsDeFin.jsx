@@ -1,0 +1,133 @@
+/* PEM34 — la fin validée et les gestes nouveaux (maquettes `Termine` et
+   `Nouveaute`). « Prête » ne vient que de `pret`, écrit par le référent :
+   jamais déduit des gestes faits. */
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { useSelector } from 'react-redux'
+import { ArrowRight, Check, CircleHelp, Minus, X } from 'lucide-react'
+import {
+  BOUTON, JETONS, OR, PANNEAU, TITRE, chemin, heure, jour, prenomDe,
+} from './commun'
+import { remettrePlusTard, signalerOuverture } from './priseEnMainApi'
+
+const gestesDe = (donnees) => donnees.paliers.flatMap((p) => p.gestes)
+
+const sans = (promesse) => { Promise.resolve(promesse).catch(() => {}) }
+const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`
+
+function detail(g) {
+  if (g.etat === 'fait') return g.fait_le ? `Fait le ${jour(g.fait_le)} à ${heure(g.fait_le)}` : 'Fait'
+  if (g.etat !== 'sait_deja') return 'Pas encore fait'
+  const par = g.preuve?.match(/^Coché par (.+), à l'accord$/)?.[1]
+  return `Vous saviez déjà${par ? `, noté par ${par}` : ''}`
+}
+
+function Rond({ etat }) {
+  const teinte = etat === 'fait' ? 'bg-[var(--vf)] text-[color:var(--v)]' : 'bg-[var(--p)] text-[color:var(--d)]'
+  return (
+    <span aria-hidden="true" className={`flex size-6 flex-none items-center justify-center rounded-full ${teinte}`}>
+      {etat === 'fait' && <Check size={14} strokeWidth={3} />}
+      {etat === 'sait_deja' && <Minus size={14} strokeWidth={3} />}
+    </span>
+  )
+}
+
+function Termine({ donnees, prenom }) {
+  const { pret, mot } = donnees
+  const faits = donnees.paliers.reduce((n, p) => n + p.faits, 0)
+  const total = donnees.paliers.reduce((n, p) => n + p.total, 0)
+  const sait = gestesDe(donnees).filter((g) => g.etat === 'sait_deja').length
+  const par = pret.valide_soi_meme ? null : prenomDe(pret.par)
+  return (
+    <article className={`${JETONS} ${PANNEAU} mx-auto flex max-w-[1000px] flex-col px-5 pb-[22px] pt-[30px] lg:min-h-[796px] lg:px-10`}>
+      <span aria-hidden="true" className="flex size-[72px] flex-none items-center justify-center self-center rounded-full bg-[#1e7a57] text-white"><Check size={40} strokeWidth={2.6} /></span>
+      <h1 className={`${TITRE} mt-3.5 text-center text-[30px] font-bold leading-[1.2] !tracking-[-0.02em] lg:text-[38px]`}>
+        Vous êtes autonome{prenom ? `, ${prenom}` : ''}.
+      </h1>
+      <p className="m-0 mt-1.5 text-center text-sm text-[color:var(--d)]">
+        {faits === total ? `Vos ${pluriel(total, 'geste')} sont faits` : `${faits} gestes faits sur ${total}`}
+        {sait > 0 && `, ${sait} que vous saviez déjà`}. Voici les dates, palier par palier.
+      </p>
+      <div className="mt-6 flex flex-col gap-7 lg:flex-row">
+        {donnees.paliers.map((p) => (
+          <section key={p.cle} aria-label={p.titre} className="min-w-0 flex-1">
+            <div className="flex min-h-[30px] items-baseline justify-between gap-2">
+              <h2 className={`${TITRE} text-base font-semibold`}>{p.titre}</h2>
+              <span className="text-xs font-semibold text-[color:var(--v)]">{p.faits} sur {p.total}{p.termine_le ? ` · ${jour(p.termine_le)}` : ''}</span>
+            </div>
+            <ul className="m-0 list-none p-0">
+              {p.gestes.map((g) => (
+                <li key={g.cle} className="flex min-h-[52px] items-center gap-2.5 border-0 border-t border-solid border-[var(--t)]">
+                  <Rond etat={g.etat} />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold leading-[18px]">{g.titre}</span>
+                    <span className="block text-xs text-[color:var(--d)]">{detail(g)}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+      <section aria-label="Validation" className="mt-5 flex min-h-[92px] flex-wrap items-center gap-4 rounded-2xl bg-[var(--f)] px-5 py-3">
+        <span aria-hidden="true" className="flex size-11 flex-none items-center justify-center rounded-full bg-[var(--a)] font-bold text-[color:var(--at)]">{(par ?? prenom ?? '')[0]}</span>
+        <div className="min-w-0 flex-1">
+          <span className={`${TITRE} block text-base font-semibold`}>
+            {par ? `${par} a validé : prête` : 'Vous avez validé vous-même'}, le {jour(pret.le)} à {heure(pret.le)}
+          </span>
+          {mot && <span className="mt-1 block text-sm text-[color:var(--d)]">« {mot.texte} »</span>}
+        </div>
+        <span className="flex h-7 items-center gap-1.5 rounded-full bg-[var(--vf)] px-3 text-[13px] font-bold text-[color:var(--v)]"><Check size={14} strokeWidth={3} aria-hidden="true" />Prête</span>
+      </section>
+      <div className="min-h-4 flex-1" />
+      <div className="flex flex-wrap items-center gap-4">
+        <span className="flex flex-1 items-center gap-2.5 text-sm text-[color:var(--d)]"><CircleHelp size={20} aria-hidden="true" />Tout reste sous ? Aide, pour revoir un geste quand vous voulez.</span>
+        <Link to="/crm/relances" className={`${OR} !text-base`}>Retour à ma file du jour<ArrowRight size={20} aria-hidden="true" /></Link>
+      </div>
+      <p className="m-0 mt-3.5 border-0 border-t border-solid border-[var(--t)] pt-3 text-center text-[13px] text-[color:var(--l)]">Quand une fonction changera, vous verrez seulement ce qui est nouveau.</p>
+    </article>
+  )
+}
+
+function Nouveaute({ donnees, nouveaux }) {
+  const navigate = useNavigate()
+  const [fermee, setFermee] = useState(false)
+  const { pret } = donnees
+  const [geste] = nouveaux
+  const plusTard = () => { sans(remettrePlusTard()); navigate('/apps') }
+  return (
+    <div className={`${JETONS} mx-auto flex w-full max-w-[340px] flex-col gap-4`}>
+      {!fermee && (
+        <section aria-label="Nouveau pour vous" className={`${PANNEAU} relative !rounded-[20px] px-5 pb-5 pt-[18px]`}>
+          <button type="button" aria-label="Fermer pour de bon" onClick={() => { sans(signalerOuverture(geste.cle)); setFermee(true) }}
+            className={`${BOUTON} absolute right-2 top-2 size-11 !px-0 bg-transparent !text-[color:var(--d)]`}><X size={18} aria-hidden="true" /></button>
+          <div className="flex items-center gap-2 pr-10">
+            <span className="flex h-6 items-center rounded-full bg-[var(--a)] px-2.5 text-xs font-bold text-[color:var(--at)]">Nouveau</span>
+            <span className="text-[13px] font-semibold text-[color:var(--d)]">Nouveau pour vous · {pluriel(nouveaux.length, 'geste')}</span>
+          </div>
+          <h1 className={`${TITRE} mt-4 text-lg font-semibold leading-6`}>{geste.titre}</h1>
+          <p className="m-0 mt-2 text-[13px] leading-[19px] text-[color:var(--d)]">À quoi ça sert : {geste.pourquoi} Se coche tout seul quand {geste.se_coche_quand}.</p>
+          <Link to={chemin(geste)} onClick={() => sans(signalerOuverture(geste.cle))}
+            className={`${BOUTON} mt-3.5 bg-[#0c1335] !text-white dark:bg-[#e2b54a] dark:!text-[#0c1335]`}>Essayer sur mon prochain devis</Link>
+          <button type="button" onClick={plusTard} className={`${BOUTON} mx-auto mt-2 bg-transparent !text-[color:var(--info)]`}>Plus tard</button>
+        </section>
+      )}
+      <section aria-label="Ma prise en main" className={`${PANNEAU} flex gap-3 !rounded-[20px] px-5 py-[18px]`}>
+        <span aria-hidden="true" className="flex size-8 flex-none items-center justify-center rounded-full bg-[var(--vf)] text-[color:var(--v)]"><Check size={18} strokeWidth={3} /></span>
+        <div>
+          <span className="block text-sm font-semibold">{pret ? 'Prise en main terminée, rien n’a été décoché.' : 'Rien n’a été décoché.'}</span>
+          {pret && <span className="mt-1 block text-[13px] text-[color:var(--d)]">Validée par {pret.valide_soi_meme ? 'vous-même' : prenomDe(pret.par)} le {jour(pret.le)}</span>}
+          <Link to="/prise-en-main/gestes" className="inline-flex min-h-11 items-center text-sm font-semibold text-[color:var(--info)] no-underline">Revoir mes gestes</Link>
+        </div>
+      </section>
+    </div>
+  )
+}
+
+export default function EtatsDeFin({ donnees }) {
+  const prenom = useSelector((s) => s.auth.user?.first_name)
+  const nouveaux = gestesDe(donnees).filter((g) => g.etat === 'nouveau')
+  return nouveaux.length
+    ? <Nouveaute donnees={donnees} nouveaux={nouveaux} />
+    : <Termine donnees={donnees} prenom={prenom} />
+}

@@ -92,3 +92,16 @@ describe('AGNR22 — restaurer une version rejoue SON étude, jamais l’écran 
     expect(erreur).toHaveBeenCalledWith('Version sans étude — restauration impossible.')
   }, 60000)
 })
+
+// PEM18 — ancre du geste « premier devis » (contrat de la prise en main).
+describe('PEM18 — ancre d’aide de l’écran de création', () => {
+  it('porte l’ancre d’aide sur « Créer le devis », sans validation du navigateur', async () => {
+    const vue = await monter('/ventes/devis/nouveau')
+    await attendreStable(vue.container, act, { stables: 5 })
+    const bouton = vue.container.querySelector('[data-aide="geste-creer-devis"]')
+    expect(bouton).toHaveTextContent('Créer le devis')
+    expect(bouton).toHaveAttribute('form', 'gen-form')
+    expect(vue.container.querySelectorAll('[data-aide="geste-creer-devis"]')).toHaveLength(1)
+    expect(vue.container.querySelector('#gen-form').noValidate).toBe(true)
+  }, 60000)
+})

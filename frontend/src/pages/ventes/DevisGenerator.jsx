@@ -2235,7 +2235,7 @@ export default function DevisGenerator({
                            agricole={modeInstallation === 'agricole'} optionArgent={optionArgent} />
             </div>
             <div className="flex flex-col gap-2 pt-1">
-              <Button type="submit" form="gen-form" loading={saving}>
+              <Button type="submit" form="gen-form" loading={saving} data-aide="geste-creer-devis">
                 {saving ? 'Enregistrement...'
                   : (editDevis ? <><Sun /> Enregistrer</> : <><Sun /> Créer le devis</>)}
               </Button>

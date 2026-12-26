@@ -1,6 +1,6 @@
 import { useState, useEffect, lazy, Suspense } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { useNavigation } from 'react-router-dom'
+import { useLocation, useNavigate, useNavigation } from 'react-router-dom'
 import { fetchMe } from '../../features/auth/store/authSlice'
 import { fetchProfile } from '../../features/parametres/store/parametresSlice'
 import Sidebar from './Sidebar'
@@ -26,6 +26,9 @@ import { useTachesActives } from '../../features/taches/presence/useTachesActive
 // à part, un « c t » tapé pendant son chargement ne faisait rien (acceptation de la fusion 4, P142.3). Ce qui pèse,
 // la feuille de saisie, reste chargé à part PAR lui.
 import TachesPresence from '../../features/taches/presence/TachesPresence'
+import { useMoi } from '../../features/onboarding/priseEnMain/commun'
+import { lirePriseEnMain } from '../../features/onboarding/priseEnMain/priseEnMainApi'
+import { isPortalUser } from '../../features/portail/portalScope'
 
 // I34 — État réduit de la sidebar persisté en localStorage. Défaut = false
 // (comportement actuel : sidebar dépliée). Lecture défensive : tout accès au
@@ -64,6 +67,40 @@ function writeCollapsed(v) {
   } catch { /* stockage indisponible : on ignore, l'état reste en mémoire */ }
 }
 
+/* PEM33 — la prise en main dans la coquille. Layout est remonté à chaque module :
+   la dernière réponse est gardée pour que « ? Aide » ne clignote pas. */
+const AidePosee = lazy(() => import('../../features/onboarding/priseEnMain/AidePosee'))
+const ACCUEILS = ['/', '/apps', '/dashboard']
+const sansAide = () => null
+let memoire = { compte: null, donnees: undefined }
+
+function usePriseEnMainCoquille(user, connecte, pathname) {
+  const navigate = useNavigate()
+  const interne = connecte && user?.id != null && !isPortalUser(user)
+  const compte = interne ? user.id : null
+  const frais = useMoi(interne ? lirePriseEnMain : sansAide, `${compte}:${pathname}`)
+  const garde = memoire.compte === compte ? memoire.donnees : undefined
+  const donnees = frais === undefined ? garde : frais
+  useEffect(() => { if (frais !== undefined) memoire = { compte, donnees: frais } }, [compte, frais])
+
+  // Une fois, à la première arrivée sur l'accueil ; jamais sur un lien précis.
+  useEffect(() => {
+    if (compte == null || !frais) return
+    const neuf = !frais.plus_tard_le && !frais.pret
+      && !frais.paliers.some((p) => p.gestes.some((g) => g.etat === 'fait'))
+    const cle = `priseEnMain.accueil.${compte}`
+    const vue = pathname === '/prise-en-main'
+    if (!vue && !(neuf && ACCUEILS.includes(pathname))) return
+    try {
+      if (window.localStorage.getItem(cle) && !vue) return
+      window.localStorage.setItem(cle, '1')
+    } catch { return /* sans mémoire, on ne redirige pas : mieux vaut jamais que toujours */ }
+    if (!vue) navigate('/prise-en-main', { replace: true })
+  }, [compte, frais, pathname, navigate])
+
+  return donnees
+}
+
 export default function Layout({ children }) {
   const dispatch = useDispatch()
   const [collapsed, setCollapsed] = useState(readCollapsed)
@@ -71,7 +108,10 @@ export default function Layout({ children }) {
   // hors media query). Fermé à chaque navigation.
   const [drawerOpen, setDrawerOpen] = useState(false)
   const isAuthenticated = useSelector(s => s.auth.isAuthenticated)
-  const userId = useSelector(s => s.auth.user?.id)
+  const user = useSelector(s => s.auth.user)
+  const userId = user?.id
+  const { pathname } = useLocation()
+  const priseEnMain = usePriseEnMainCoquille(user, isAuthenticated, pathname)
   const profile = useSelector(s => s.parametres.profile)
   const navigation = useNavigation()
   const peutTaches = useTachesActives() // F4 revue #15 : permission ET module Tâches actif
@@ -137,7 +177,7 @@ export default function Layout({ children }) {
         <div className="drawer-overlay" onClick={() => setDrawerOpen(false)} />
       )}
       <div className="layout-main">
-        <Header onMenu={() => setDrawerOpen(v => !v)} />
+        <Header onMenu={() => setDrawerOpen(v => !v)} priseEnMain={priseEnMain} />
         {/* NTDMO10 — bandeau « mode présentation » (rend null hors mode). */}
         <PresentationModeBanner />
         {/* NTDMO20 — bandeau « essai expiré », non-bloquant (rend null tant
@@ -186,15 +226,22 @@ export default function Layout({ children }) {
           <CopilotPanel />
         </Suspense>
       )}
+      {/* PEM33 — avec la prise en main, les deux anciennes aides ne s'ouvrent plus ;
+          on attend de savoir avant d'ouvrir l'une ou l'autre. */}
+      {priseEnMain && (
+        <Suspense fallback={null}>
+          <AidePosee donnees={priseEnMain} ecran={pathname} />
+        </Suspense>
+      )}
       {/* FG16 — Guide d'accueil (coachmarks) : monté une fois, ne s'affiche
           qu'à la première visite (drapeau localStorage) et rejouable depuis
           les Paramètres. Rend null le reste du temps. */}
-      <OnboardingCoachmarks />
+      {priseEnMain === null && <OnboardingCoachmarks />}
       {/* NTDMO14/15 — visites guidées PAR ÉCRAN (money-path : devis, leads,
           factures, chantiers, stock, dashboard), suivies côté serveur —
           distinct du guide global ci-dessus. Rend null hors des écrans
           ciblés / une fois vu. */}
-      <ProductTour />
+      {priseEnMain === null && <ProductTour />}
       {/* TCH123 — hôte des Tâches (saisie depuis n'importe quel écran) : rien sans `taches_voir`. */}
       {peutTaches && <TachesPresence />}
       {/* NTIDE9/NTIDE37 — ORDRE FONDATEUR 2026-08-04 : les deux boutons
