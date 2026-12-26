@@ -6,7 +6,8 @@ import usePriseEnMain from '../../onboarding/priseEnMain/usePriseEnMain'
 import { lirePriseEnMain } from '../../onboarding/priseEnMain/priseEnMainApi'
 
 // `version` change : la réponse se relit (un geste vient d'être fait sur l'écran).
-export default function useAideTerrain(version = 0) {
+// `ecran` : le geste que prouve l'ouverture de l'écran (K6).
+export default function useAideTerrain(version = 0, ecran = null) {
   const lire = useMemo(() => (version < 0 ? null : () => lirePriseEnMain()), [version])
-  return usePriseEnMain(useFonctionAllumee() ? lire : null)
+  return usePriseEnMain(useFonctionAllumee() ? lire : null, ecran)
 }

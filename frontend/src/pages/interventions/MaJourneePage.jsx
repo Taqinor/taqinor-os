@@ -24,7 +24,6 @@ import {
 import PlanPoseTerrain from '../../features/installations/PlanPoseTerrain'
 import { safeGet, safeRemove, safeSet } from '../../lib/safeStorage'
 import installationsApi from '../../api/installationsApi'
-import api from '../../api/axios'
 import CartePriseEnMain from '../../features/onboarding/priseEnMain/CartePriseEnMain'
 import useFonctionAllumee from '../../features/onboarding/priseEnMain/useFonctionAllumee'
 import BoutonAide from '../../features/installations/terrain/BoutonAide'
@@ -252,8 +251,6 @@ const garderAccord = (compte, statut) => {
   if (statut === 'actif') safeSet(cleAccordGps(compte), 'actif')
   else safeRemove(cleAccordGps(compte))
 }
-// PEM29 — « Ma prise en main » : toute réponse autre qu'un accord ne montre rien, sans message.
-const lirePriseEnMain = () => api.get('/onboarding/prise-en-main/moi/', { suppressErrorToast: true }).then((r) => r.data)
 // La croix vaut pour la session, et pour ce seul compte (téléphone partagé).
 const clePriseEnMain = (compte) => `mj.priseEnMainFermee.${compte}`
 const priseEnMainFermee = (compte) => {
@@ -1082,8 +1079,8 @@ export default function MaJourneePage() {
   // d'onglets de l'ERP, masquées en CSS) et porte sa propre barre du bas.
   const telephone = useEstTelephone()
   const [relu, setRelu] = useState(0) // un geste fait ici : la carte et l'aide se relisent
-  const donneesAide = useAideTerrain(relu)
-  const lireCarte = useMemo(() => (relu < 0 ? null : () => lirePriseEnMain()), [relu])
+  // UNE lecture pour la carte, « ? Aide » et la ligne du matériel : un seul « sur 5 ».
+  const donneesAide = useAideTerrain(relu, 'ouvrir_ma_journee')
   useEffect(() => {
     if (telephone && jourOuvert) jourRef.current?.scrollIntoView?.({ block: 'start' })
   }, [telephone, jourOuvert])
@@ -1143,7 +1140,7 @@ export default function MaJourneePage() {
   const manqueDit = manqueInfo ?? direDemande(courant?.demande_materiel)
   // PEM29 — sous le chantier en cours (TelJournee) ; sans chantier, sous l'en-tête.
   const priseEnMain = aideAllumee && !priseEnMainFermee(compte) && (
-    <CartePriseEnMain variante="journee" prenom={prenom} lire={lireCarte} ecran="ouvrir_ma_journee"
+    <CartePriseEnMain variante="journee" prenom={prenom} lire={null} donnees={donneesAide}
       onFermer={() => fermerPriseEnMain(compte)} className="shrink-0" />)
   const gesteMateriel = donneesAide?.paliers.flatMap((p) => p.gestes).find((g) => g.cle === 'cocher_materiel')
   const materiel = gesteMateriel && (aFaire(gesteMateriel) || gesteMateriel.attente) ? gesteMateriel : null
