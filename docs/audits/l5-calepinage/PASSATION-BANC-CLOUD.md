@@ -1,0 +1,88 @@
+# Passation du banc cloud à la session orchestratrice (26/12/2026)
+
+Décision du fondateur (26/12) : la session orchestratrice de la campagne tient désormais TOUT. Le banc cloud finit les
+agents déjà lancés, écrit leurs résultats ici, puis s'arrête. Il ne lance plus rien de neuf.
+
+Le détail de chaque verdict (mesures, commandes, nombres de tests) est dans `BANC-CLOUD.md`, même dossier, même branche
+(`lot69/cloud-banc74`). Ce fichier-ci est le résumé à lire en premier. Rien du banc n'est fusionné, aucune PR ouverte,
+aucun déploiement, aucun accès à la production. Aucune tâche cochée dans `docs/plans/**`.
+
+## 1. À savoir avant de faire entrer une branche cloud
+
+- **Fichiers à ne pas faire entrer dans le dépôt public** (noms comptés, aucun contenu ouvert) : l'historique de
+  `lot69/cloud8-preuves` en ajoute 111 (archives `.zip` de traces, `dump.rdb`, `env.sh`), `lot69/cloud5b-suite` 28,
+  `lot69/cloud9-lenteurs` 1 (`dump.rdb` sous `backend/django_core/`, absent de l'arbre final). `cloud4b-suite` et
+  `cloud6b-suite` : 0. Une fusion ordinaire fait entrer l'historique : reprendre par squash, ou purger d'abord.
+- **Bloquant ouvert sur `main`** (présent depuis `7c806cd318`, encore là à `c53c5a64fc`) : un devis SANS lead déjà ENVOYÉ,
+  avec une ville de site, change de chiffres à la relecture et au réenregistrement à l'identique (exemple : 8 447 →
+  9 235 kWh/an ; économie 8 431 → 5 528 DH/an). Cause : `apps/crm/devis_selectors.py::_ville_sans_lead`. Population
+  réelle sans doute étroite, non comptée en production. Correction : §2, `cloud-ville-figee-sur-main`.
+- **Trois défauts hors calepinage dans le code de la campagne chantiers** (dans `main` depuis `3eab225eb4`) : (1) après
+  changement du client d'un chantier, le lien de suivi ouvre le devis signé et le reçu de l'ancien client ; (2) un
+  technicien obtient ce lien, qui ouvre le devis chiffré (contraire à D-ACAL-165) ; (3) un Administrateur peut changer le
+  mot de passe d'un Directeur ou s'accorder l'accès d'urgence (correctif existant, non fusionné :
+  `lane/l5ch5-detours-directeur` `d2046fbf31`).
+
+## 2. Branches du banc (`origin/lot69/…`), état au moment de la passation
+
+| Branche | Tête | Verdict du banc | Ce qu'il reste |
+|---|---|---|---|
+| `cloud-chiffres-lecture-seule` | `bdf2e44c7f` | PEUT ENTRER (jugée sur `3eab225eb4`, 0 conflit) | refusionner `main` |
+| `cloud-telephone-carte-2` | `e52497a820` | PEUT ENTRER | à trancher : carte plus basse que `main` dans 33 états sur 43 à 360×640 |
+| `cloud-onduleurs-annexe-2` | `3321549c2b` | reprenable, 0 conflit | — |
+| `cloud-lien-suivi-client` | `a475c8d499` | PEUT ENTRER dans `c53c5a64fc` | conflit à prévoir avec `lane/l5ch4b-page-client` sur `_premier_acompte` : y garder la comparaison des clients |
+| `cloud-lien-suivi-client-2` | `d46f1ba390` | NE PEUT PAS ENTRER : rouvre le reçu de l'ancien client après une révision acceptée | corrigée sur la -3 (voir §3) |
+| `cloud-toit-en-l-sur-main` | `57b0cde1c7` | code BON, mais 3 conflits avec `main` (cran de rendu 13) | fusion en cours (voir §3) ; garder le cran 14 |
+| `cloud-toit-en-l-complet` | `f2db473178` | PEUT ENTRER (code jugé) ; remplacée par le port ci-dessus | — |
+| `cloud-pose-libre-azimut` | `1db9328988` | PEUT ENTRER | suite : `-2` (voir §3) |
+| `cloud-comparer-poses-module` | `fe3bcc0bed` | ne fait jamais pire que `main` ; reste : kWh de la pose A servis sur la pose B | suite : `-2` (voir §3) |
+| `cloud-ville-figee-sur-main` | `e4cf55c860` | rendue par la lane, lève le bloquant de `main` selon elle ; **retire un test de `main`** | contre-vérification en cours (voir §3) |
+| `cloud-restes-91-ville` | `fa7f478662` | correction JUSTE mais 14 conflits : remplacée par `cloud-ville-figee-sur-main` | — |
+| `cloud-restes-90-sur-main` | `987db4eb59` | NE PEUT PAS ENTRER : régression en édition (8 → 10 panneaux après « Auto-remplir »), 1 conflit | correction en cours (voir §3) |
+| `cloud-taille-sur-main` | `e437dd9f74` | calcul BON (63 / 63 contre 12 / 63 sur `main`), 3 conflits, un gros fichier de test grossit | port en cours → `-2` (voir §3) |
+| `cloud-lenteurs-sur-main` | `d1e198e463` | sur l'ANCIEN `main`, 4 conflits ; DOUBLON nettoyé de `cloud9-lenteurs` | port en cours → `-2` (voir §3) |
+
+Périmées, à ne pas reprendre : `cloud-assemblage-sur-main`, `cloud-sur-main-2`, `cloud-pose-en-l-sur-main`,
+`cloud-pose-en-l-cotes`, `cloud-chiffres-sur-main`, `cloud-telephone-sur-main`, `cloud-telephone-carte`,
+`cloud-comparer-poses-sur-main`, `cloud-restes-90-corrige`, `cloud-restes-91-sur-main`, `cloud-restes-91-corrige`.
+
+## 3. Agents encore en cours au moment de la passation
+
+Chaque ligne est mise à jour ci-dessous (§5) quand l'agent rend.
+
+| Agent | Branche visée | Rôle |
+|---|---|---|
+| lane | `cloud-lien-suivi-client-3` | ferme le reçu rouvert ; chantier sans client |
+| lane | `cloud-restes-90-sur-main` | régression en édition + fusion de `main` |
+| lane | `cloud-toit-en-l-sur-main` | fusion de `main`, cran 14 |
+| lane | `cloud-lenteurs-sur-main-2` | port sur `main` |
+| lane | `cloud-comparer-poses-module-2` | kWh liés à leur pose |
+| lane | `cloud-taille-sur-main-2` | port de la carte de taille |
+| lane | `cloud-candidat-sur-main` | assemblage de chiffres-lecture-seule + telephone-carte-2 + onduleurs-annexe-2 |
+| vérificateur Opus | `cloud-ville-figee-sur-main` | contre-vérification (dont le test retiré) |
+| vérificateur Opus | `cloud-pose-libre-azimut-2` `e04412101f` | contre-vérification, fusion à blanc avec le toit en L |
+| juge Opus | `main` `3eab225eb4..c53c5a64fc` | prête à déployer ? |
+
+Une branche rendue par une lane sans contre-vérification Opus N'EST PAS jugée : le banc s'arrête sans la faire
+contre-vérifier (aucun agent neuf). C'est à la session orchestratrice de la faire juger avant de la prendre.
+
+## 4. À trancher par le fondateur (cumul du banc)
+
+1. Lien de suivi : le renouveler à chaque changement de client ? (l'ancien client garde son lien et verra le devis du
+   nouveau) ; l'acompte de l'ancien client est-il acquis au nouveau (« reste dû ») ? ; technicien et prix (cinq options
+   dans `BANC-CLOUD.md`) ; compte rendu NON signé du temps de l'ancien client encore ouvert au nouveau ; lien envoyé au
+   contact sur site ; bouton pour couper un lien, trace des ouvertures ; D-CHL5-47 à consigner ; fusion des détours du
+   Directeur.
+2. Devis sans lead déjà envoyé : un vendeur qui choisit une ville le rechiffre (8 447 → 9 454) sans message au client.
+3. Écran du devis : en édition, hiver tapé puis effacé → 10 panneaux pour un conseil de 6 ; changement de client sans
+   lead : la taille de l'ancien client reste ; prix négocié perdu au changement de lead.
+4. Calepinage : après un obstacle, tenir l'azimut ou proposer l'autre ; calcul 1,6 fois plus long sur les grands toits
+   en L et 1 module de moins sur 2 toits ; « Recommandé » = la ligne au plus de kWh réels ?
+5. Brouillon « batterie seule » : 87 000 au lieu de 72 000 sans message ; prix « sans batterie » disparu.
+6. Hauteur de la carte au téléphone.
+7. Anciens points toujours ouverts : règle 1 000 V DC, `287bdededa`, gel de l'étude à 1 078,8 V, D-ACAL-341 / 361 / 365 /
+   366, purge d'historique et rotation des clés.
+
+## 5. Résultats arrivés après la passation
+
+(vide pour l'instant)
