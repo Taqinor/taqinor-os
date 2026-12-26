@@ -43,7 +43,8 @@ class SessionComptageViewSet(oa.CorpsObjetMixin, oa.JsonOnlyMixin, CompanyScoped
     def get_permissions(self):
         if self.action in READ_ACTIONS:
             return [LectureDuModule()]
-        if self.action in ('appliquer', 'terminer'):  # ADRG43 (D-ADRG-11) — poste des ajustements de stock : admin, comme le stock
+        if self.action in ('appliquer', 'terminer'):
+            # ADRG43 (D-ADRG-11) — poste des ajustements de stock : admin seul.
             return [IsAdminRole()]
         return [IsResponsableOrAdmin()]
 

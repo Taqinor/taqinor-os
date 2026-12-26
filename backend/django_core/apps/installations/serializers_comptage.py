@@ -35,7 +35,7 @@ class ComptageLigneSerializer(SameCompanyFKSerializerMixin,
             'compte_par', 'compte_le', 'compte_le_lu', 'raison', 'raison_note',
             'applique_le',
         ]
-        read_only_fields = ['session', 'compte_le', 'applique_le']
+        read_only_fields = ['session', 'compte_par', 'compte_le', 'applique_le']
 
     def to_representation(self, instance):
         donnees = super().to_representation(instance)

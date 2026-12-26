@@ -67,11 +67,10 @@ class _ReglageLieu(serializers.Serializer):
 def _dernier(session):
     if session is None:
         return None
-    from apps.installations.nom_client import nom_personne
     fin = session.termine_le
     return {'id': session.pk, 'reference': session.reference,
             'date': timezone.localtime(fin).date().isoformat() if fin else None,
-            'ecarts': session.ecarts, 'par': nom_personne(session.compte_par)}
+            'ecarts': session.ecarts, 'par': session.par}
 
 
 def _en_cours(session):

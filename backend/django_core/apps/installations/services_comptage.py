@@ -13,6 +13,7 @@ from apps.stock.lieux import camionnettes_des_equipes
 from core.conflit_etat import ConflitEtat
 
 from .models import ComptageLigne, Equipe, Intervention, SessionComptage
+from .nom_client import nom_personne
 from .selectors_portee import equipes_du_compte, interventions_de_la_personne
 
 _R = ComptageLigne.Raison
@@ -195,5 +196,5 @@ def comptages_par_lieu(company):
         auteurs[ligne.session_id] = ligne.compte_par
     for cases in lieux.values():
         if cases['dernier']:
-            cases['dernier'].compte_par = auteurs.get(cases['dernier'].pk)
+            cases['dernier'].par = nom_personne(auteurs.get(cases['dernier'].pk))
     return lieux
