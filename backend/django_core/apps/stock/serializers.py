@@ -23,7 +23,7 @@ from .erreurs_achats import (
     CapaciteMontantsBcfMixin, CapaciteMontantsFactureMixin, ConflitEtat, IdInconnu404LignesMixin,
     refus_corps_ou_etat)
 from .openapi_helpers import ChampsStrictsProduitMixin, ChampsStrictsSouplesMixin, DecimalLie
-from .permissions import MasquePrixVenteMixin  # D-ACAL-152 — prix de vente masqués
+from .permissions import MasqueCoordonneesFournisseurMixin, MasquePrixVenteMixin  # D-ACAL-152 — prix de vente
 from .serializers_quantites import ChampsQuantitesProduit
 from .models import (
     Produit, Categorie, Fournisseur, MouvementStock, Marque,
@@ -341,7 +341,7 @@ def _company_du_contexte(serializer):
     return company
 
 
-class ProduitSerializer(MasquePrixVenteMixin,  # D-ACAL-152
+class ProduitSerializer(MasquePrixVenteMixin, MasqueCoordonneesFournisseurMixin,  # D-ACAL-152
                         CompanyScopedRelationsMixin,
                         ChampsStrictsProduitMixin,
                         VerrouOptimisteSerializerMixin,  # NTPLT17 — opt-in

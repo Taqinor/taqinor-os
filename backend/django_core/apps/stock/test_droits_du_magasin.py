@@ -21,7 +21,7 @@ from apps.stock.droits_magasin import (
     exiger_son_chantier,
 )
 from apps.stock.models import (
-    EmplacementStock, LotEntrepot, MouvementStock, Produit, TransfertStock,
+    EmplacementStock, Fournisseur, LotEntrepot, MouvementStock, Produit, TransfertStock,
 )
 from authentication.models import Company
 
@@ -216,3 +216,47 @@ class PorteeDuTechnicienTests(DroitsDuMagasinBase):
         for compte in (self.omar, self.youssef):
             with self.assertRaises(PermissionDenied):
                 exiger_son_chantier(compte, ailleurs)
+
+
+class CoordonneesDuFournisseurTests(DroitsDuMagasinBase):
+    """L'article nomme son fournisseur ; ses coordonnées suivent les achats."""
+
+    COORDONNEES = {
+        'email': 'atlas@example.com', 'telephone': '0522000000', 'adresse': '12 rue du Port',
+        'contact_personne': 'M. Alami', 'rib': '011780000012345678901234'}
+
+    def setUp(self):
+        super().setUp()
+        self.fournisseur = Fournisseur.objects.create(
+            company=self.company, nom='Atlas', **self.COORDONNEES)
+        self.produit.fournisseur = self.fournisseur
+        self.produit.save(update_fields=['fournisseur'])
+
+    def _fournisseurs_lus(self, compte):
+        api = APIClient()
+        api.force_authenticate(compte)
+        fiche = api.get(f'{STOCK}/produits/{self.produit.pk}/')
+        liste = api.get(f'{STOCK}/produits/')
+        self.assertEqual((fiche.status_code, liste.status_code), (200, 200))
+        return [fiche.json()['fournisseur'], liste.json()['results'][0]['fournisseur']]
+
+    def test_sans_droit_d_achat_le_nom_seul(self):
+        comptes = [self.youssef, self._compte('nadia', 'Commercial'),
+                   self._compte('hind', 'Commercial responsable'), self._compte('lina', 'Viewer')]
+        for compte in comptes:
+            for lu in self._fournisseurs_lus(compte):
+                with self.subTest(compte=compte.username):
+                    self.assertEqual(lu, {'id': self.fournisseur.pk, 'nom': 'Atlas'})
+
+    def test_qui_commande_receptionne_ou_tient_la_fiche_les_lit(self):
+        comptes = [self.omar, self._compte('said', 'Technicien responsable'),
+                   self._compte('rim', 'Responsable'), self._compte('salma', 'Directeur')]
+        for compte in comptes:
+            for lu in self._fournisseurs_lus(compte):
+                with self.subTest(compte=compte.username):
+                    self.assertEqual({c: lu[c] for c in self.COORDONNEES}, self.COORDONNEES)
+
+    def test_article_sans_fournisseur(self):
+        self.produit.fournisseur = None
+        self.produit.save(update_fields=['fournisseur'])
+        self.assertEqual(self._fournisseurs_lus(self.youssef), [None, None])
