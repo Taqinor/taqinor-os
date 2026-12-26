@@ -9,11 +9,17 @@ Préfixe : `/api/django/stock/`.
 |---|---|---|---|---|
 | Main, TelAccueil, TelAccueilTech | `GET aujourdhui/` | `aujourdhui_stock.json` | ASTK287 | lot 1 |
 | Mouvements (panneau), TelCharger | `POST gestes/charger/`, `GET gestes/`, `GET gestes/<id>/` | `gestes_stock.json` | ASTK273 | lot 1 |
+| Mouvements (panneau), TelCharger : la liste d'un chantier et « prêt » | `GET gestes/a-charger/?installation=`, `POST gestes/preparer/` | `a_charger.json` | ASTK273 | lot 1 |
 | TelRendre | `POST gestes/rendre/`, `GET gestes/bilan/?installation=`, `GET gestes/a-rendre/` | `gestes_stock.json` | ASTK274 | lot 1 |
 | tous, « Enregistré · Annuler » | `POST gestes/<id>/annuler/`, `POST mouvements/<id>/annuler/` | `gestes_stock.json` | ASTK278 | lot 1 |
 | Main, « À vérifier » | `GET a-verifier/`, `POST a-verifier/<id>/regler/` | `points_a_verifier.json` | ASTK275 | lot 1 |
 | Mouvements | `GET journal/` | `journal_stock.json` | ASTK286 | lot 1 |
 | Produits, Fiche, TelProduit | `GET produits/` (filtre `etat`, tri `disponible`), `GET produits/compteurs/`, `GET produits/<id>/promis/` | `promis_et_compteurs.json` | ASTK271, 272, 288 | lot 1 |
+| Fiche, « Libérer » | `POST /api/django/installations/chantiers/<id>/promesses/liberer/` et `…/reserver/` | `promesses_chantier.json` (installations) | ASTK290 | lot 1 |
+| Fiche, Numero, TelProduit | `GET /api/django/installations/series-entrepot/?produit=` | `series_d_un_article.json` (installations) | ASTK290 | servi ; deux noms en plus au lot 1 |
+| Fiche, prix | `GET produits/<id>/`, clé `cout_moyen` (absente sans `prix_achat_voir`) | à écrire | lot 1 | lot 1 |
+| tous | `nom_court` (jamais vide) et `rangement` (texte ou null) sur les articles | à écrire | lot 1 | lot 1 |
+| TelAccueilTech, « Demander au bureau » | `POST /api/django/installations/demandes-achat/`, ouvert au technicien pour SON chantier | forme d'aujourd'hui | lot 1 | lot 1 |
 | Mouvements, « Sortir » | `POST mouvements/` avec `installation`, `emplacement_source`, `accepter_depassement` | `sortie_pour_un_chantier.json` | ASTK275, 277 | lot 1 |
 | Inventaire, TelComptage | `GET lieux/`, `PATCH lieux/<id>/` ; `/api/django/installations/sessions-comptage/`, `…/comptage-lignes/<id>/`, `…/appliquer/` | `lieux_stock.json`, `comptage_par_lieu.json` | ASTK279, 280, 281 | lot 1 |
 | Achats | `POST bons-commande-fournisseur/<id>/whatsapp/` avec `marquer: false`, puis `…/confirmer-envoi/` | `envoi_fournisseur.json` | ASTK285 | lot 1 |

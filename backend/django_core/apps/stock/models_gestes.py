@@ -181,3 +181,47 @@ class ProfilLieu(TenantModel):
 
     def __str__(self):
         return f'Profil du lieu {self.emplacement_id}'
+
+
+class PreparationChargement(TenantModel):
+    """« Prêt » : l'article d'un chantier posé à part au dépôt avant de partir.
+    Une marque, jamais un mouvement ; effacée par le chargement."""
+
+    installation = models.ForeignKey(
+        # on_delete: prépare CE chantier — n'existe pas sans lui
+        'installations.Installation', on_delete=models.CASCADE, related_name='preparations_chargement')
+    produit = models.ForeignKey(
+        # on_delete: marque sans valeur propre, l'article supprimé n'est plus à préparer
+        'stock.Produit', on_delete=models.CASCADE, related_name='preparations_chargement')
+    par = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='preparations_chargement')
+
+    class Meta:
+        verbose_name = 'Préparation de chargement'
+        verbose_name_plural = 'Préparations de chargement'
+        ordering = ['created_at', 'id']
+        constraints = [models.UniqueConstraint(
+            fields=['company', 'installation', 'produit'], name='stock_preparation_chargement_uniq')]
+
+    def __str__(self):
+        return f'{self.produit_id} prêt pour {self.installation_id}'
+
+
+class ProfilArticle(TenantModel):
+    """Ce que les écrans du stock ajoutent à une fiche : son nom court. Vide :
+    le nom complet est servi."""
+
+    produit = models.OneToOneField(
+        # on_delete: décrit CET article — n'existe pas sans lui
+        'stock.Produit', on_delete=models.CASCADE, related_name='profil_stock')
+    nom_court = models.CharField(max_length=60, blank=True, default='')
+    # « Ne plus prévenir » : choix écrit, distinct d'un seuil jamais réglé.
+    sans_seuil = models.BooleanField(default=False)
+
+    class Meta:
+        verbose_name = "Profil d'article"
+        verbose_name_plural = "Profils d'article"
+
+    def __str__(self):
+        return self.nom_court or f'Profil de {self.produit_id}'
