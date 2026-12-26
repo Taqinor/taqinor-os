@@ -225,6 +225,7 @@ class MouvementStockViewSet(IdempotentCreateMixin, CompanyScopedModelViewSet):  
         (le mouvement porte ``quantite`` = |écart|, avant → après)."""
         from rest_framework.exceptions import ValidationError
         from ..services import record_stock_movement
+        from ..services_sortie import SortieDuMagasin
         donnees = serializer.validated_data
         # ASTK5 — le produit d'une autre société est refusé dès la résolution
         # du champ (sérialiseur borné société : « objet inexistant »).
@@ -268,21 +269,11 @@ class MouvementStockViewSet(IdempotentCreateMixin, CompanyScopedModelViewSet):  
                 qte_apres = qte_avant + qte
                 quantite = qte
             elif type_mv == MouvementStock.TypeMouvement.SORTIE:
+                # ERR10, ASTK248 — jamais sous zéro, jamais la part en
+                # quarantaine : c'est l'ÉTAT du stock qui s'oppose -> 409.
+                sortie = SortieDuMagasin(produit, qte, donnees)
                 qte_apres = qte_avant - qte
                 quantite = qte
-                # ERR10 — une SORTIE ne peut jamais faire descendre le stock
-                # sous zéro (garde plancher). CI #997 fuzz : c'est l'ÉTAT du
-                # stock qui s'oppose, le corps était conforme -> 409.
-                if qte_apres < 0:
-                    raise ConflitEtat(
-                        'Stock insuffisant : la sortie dépasse le stock '
-                        f'disponible ({qte_avant}).')
-                # ASTK248 — jamais la part en quarantaine (garde unique WMS).
-                from ..services_wms import exiger_hors_quarantaine
-                try:
-                    exiger_hors_quarantaine(produit.company, produit, qte)
-                except ValueError as exc:
-                    raise ConflitEtat(str(exc))
             else:
                 # AJUSTEMENT — niveau visé → écart signé.
                 qte_apres = qte
@@ -313,4 +304,6 @@ class MouvementStockViewSet(IdempotentCreateMixin, CompanyScopedModelViewSet):  
                 MouvementStock.objects.filter(pk=mouvement.pk).update(
                     unite_logistique=unite)
                 mouvement.unite_logistique = unite
+            if type_mv == MouvementStock.TypeMouvement.SORTIE:
+                sortie.terminer(mouvement)
         serializer.instance = mouvement

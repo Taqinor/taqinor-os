@@ -1,0 +1,113 @@
+"""Sortir du stock pour un chantier (L5 Stock, D8 et D9).
+
+Une sortie faite au nom d'un chantier retient pour qui elle est partie, de quel
+lieu, et ce qui y reste (``ContexteMouvement``) ; elle solde la promesse du
+chantier, pour que la pose ne ressorte pas les mêmes unités.
+"""
+from django.db.models import Q
+
+SORTIE_DU_MAGASIN = 'une sortie du magasin ({} sorti(s))'
+
+
+def noter_contexte(mouvement, *, installation=None, emplacement=None):
+    """Retient le chantier, le lieu et les soldes par lieu APRÈS le mouvement.
+    Sans lieu, c'est le dépôt principal qui a baissé."""
+    from .models import ContexteMouvement
+    from .services import stock_breakdown
+    lignes = [li for li in stock_breakdown(mouvement.produit) if li['emplacement_id'] is not None]
+    depot = next((li['emplacement_id'] for li in lignes if li['is_principal']), None)
+    return ContexteMouvement.objects.create(
+        company=mouvement.company, mouvement=mouvement, installation=installation,
+        emplacement_id=emplacement.pk if emplacement is not None else depot,
+        soldes=[{'emplacement_id': li['emplacement_id'], 'nom': li['emplacement_nom'],
+                 'quantite': int(li['quantite'])} for li in lignes])
+
+
+def _parts_par_lieu(produit, quantite, charges, emplacement):
+    """``[(lieu ou None, quantité)]`` : d'abord ce qui est chargé pour ce
+    chantier, borné à ce que la camionnette contient ; le reste au lieu
+    habituel. ``charges`` (``bilan_chantier.reste_charge``) est décompté."""
+    if not charges:
+        return [(emplacement, quantite)]
+    from .lieux import quantite_du_lieu
+    from .models import EmplacementStock
+    pris, reste = {}, quantite
+    for cle in sorted(c for c in charges if c[0] == produit.pk):
+        part = min(reste, charges[cle], quantite_du_lieu(produit, cle[1]))
+        if part > 0:
+            charges[cle] -= part
+            pris[cle[1]], reste = part, reste - part
+    if reste > 0 or not pris:
+        habituel = emplacement.pk if emplacement is not None else None
+        pris[habituel] = pris.get(habituel, 0) + reste
+    lieux = EmplacementStock.objects.filter(company=produit.company).in_bulk([pk for pk in pris if pk])
+    return [(lieux.get(pk), part) for pk, part in pris.items()]
+
+
+def sortir_pour_la_pose(*, installation, produit, quantite, note, user, charges, emplacement=None):
+    """La pose vide la camionnette : une sortie par lieu, contexte compris.
+    ``produit`` est verrouillé et ``quantite`` déjà bornée par l'appelant. Sans
+    chargement pour ce chantier : un seul mouvement, au lieu habituel."""
+    from .services import mouvement_type_sortie, record_stock_movement
+    for lieu, part in _parts_par_lieu(produit, quantite, charges, emplacement):
+        avant = produit.quantite_stock
+        mouvement = record_stock_movement(
+            company=installation.company, produit=produit, type_mouvement=mouvement_type_sortie(),
+            quantite=part, quantite_avant=avant, quantite_apres=avant - part,
+            reference=installation.reference, note=note, created_by=user, emplacement_source=lieu)
+        noter_contexte(mouvement, installation=installation, emplacement=lieu)
+
+
+def sorties_retenues(installation, debut_note):
+    """``[(produit_id, note, quantité)]`` : les sorties non annulées faites pour
+    ce chantier, plus celles de sa référence dont la note commence par
+    ``debut_note`` (écrites avant que le contexte existe)."""
+    from .models import MouvementStock
+    return list(MouvementStock.objects.filter(
+        Q(contexte__installation=installation)
+        | Q(reference=installation.reference, note__startswith=debut_note),
+        company=installation.company, type_mouvement=MouvementStock.TypeMouvement.SORTIE,
+        contexte_annulation__isnull=True, contexte__annulation_de__isnull=True,
+    ).values_list('produit_id', 'note', 'quantite'))
+
+
+def solder_la_promesse(mouvement, installation):
+    """La promesse du chantier baisse de ce qui vient de sortir pour lui."""
+    from apps.installations.services import solder_reservations_consommation_terrain
+    solder_reservations_consommation_terrain(
+        installation, {mouvement.produit_id: mouvement.quantite}, cause=SORTIE_DU_MAGASIN)
+
+
+class SortieDuMagasin:
+    """Une sortie saisie au magasin : contrôlée avant, terminée après.
+
+    ``installation`` : celui de la référence tapée, si c'est exactement celle
+    d'un chantier de la société."""
+
+    def __init__(self, produit, quantite, donnees):
+        self.emplacement, self.reference = None, donnees.get('reference')
+        self.installation = self._chantier_de_la_reference(produit.company)
+        self._exiger_le_stock(produit, quantite)
+
+    def _chantier_de_la_reference(self, company):
+        from apps.installations.sorties_de_stock import chantier_de_reference
+        return chantier_de_reference(company, self.reference) if self.reference else None
+
+    @staticmethod
+    def _exiger_le_stock(produit, quantite):
+        """Jamais sous zéro (ERR10), jamais la part mise de côté (ASTK248)."""
+        from .erreurs_achats import ConflitEtat
+        from .services_wms import exiger_hors_quarantaine
+        if quantite > produit.quantite_stock:
+            raise ConflitEtat('Stock insuffisant : la sortie dépasse le stock '
+                              f'disponible ({produit.quantite_stock}).')
+        try:
+            exiger_hors_quarantaine(produit.company, produit, quantite)
+        except ValueError as exc:
+            raise ConflitEtat(str(exc))
+
+    def terminer(self, mouvement):
+        """Dans la transaction du mouvement : contexte et promesse."""
+        if self.installation is not None:
+            noter_contexte(mouvement, installation=self.installation, emplacement=self.emplacement)
+            solder_la_promesse(mouvement, self.installation)

@@ -376,11 +376,12 @@ def consommation_missing_justifications(cons):
 
 def _deja_sorti_vente(installation):
     """ASTK258 — ``{'sorti': T, 'cumul': posé F11 déjà appliqué}`` par
-    produit (T = ``sorties_de_la_vente``, F11 antérieures comprises) ; None
-    pour un chantier sans devis."""
+    produit (T = ``sorties_de_la_vente``, F11 antérieures comprises) ; pour un
+    chantier sans devis, les sorties du magasin, None s'il n'y en a pas."""
     from apps.ventes.selectors import sorties_de_la_vente
+    from .sorties_de_stock import deja_sorti_sans_devis
     if not installation.devis_id:
-        return None
+        return deja_sorti_sans_devis(installation, _deja_pose_f11(installation))
     return {'sorti': sorties_de_la_vente(
         installation.devis_id, installation.company),
         'cumul': _deja_pose_f11(installation)}
@@ -434,7 +435,8 @@ def sorties_prevues(cons):
 def _note_de_consommation(intervention_id, reference):
     """La note des mouvements de stock écrits par une validation : elle les
     écrit et les relit."""
-    return f'Consommation réelle intervention {intervention_id} ({reference})'
+    from .sorties_de_stock import DEBUT_NOTE_POSE
+    return f'{DEBUT_NOTE_POSE}{intervention_id} ({reference})'
 
 
 def references_sorties(cons):
@@ -468,10 +470,9 @@ def validate_consommation(cons, user):
     l'estimation, qui meut le stock, et le « déjà sorti » reste lisible par
     tout écrivain de réservation (V2, réactivation, reserver-stock)."""
     from django.db import transaction
+    from apps.stock.bilan_chantier import reste_charge
     from apps.stock.selectors import lock_produit
-    from apps.stock.services import (
-        mouvement_type_sortie, record_stock_movement,
-    )
+    from apps.stock.services_sortie import sortir_pour_la_pose
 
     missing = consommation_missing_justifications(cons)
     if missing:
@@ -488,6 +489,7 @@ def validate_consommation(cons, user):
         # antérieures) : sortie = max(0, posé F11 cumulé − T) ; sans devis :
         # toute la pose (inchangé).
         deja = _deja_sorti_vente(installation)
+        charges = reste_charge(cons.company, installation)
         lignes = (cons.lignes.select_for_update()
                   .filter(stock_applique=False, produit__isnull=False))
         prestations = prestations_parmi(installation, {li.produit_id for li in lignes})
@@ -506,21 +508,18 @@ def validate_consommation(cons, user):
             qte_sortie = _quantite_a_sortir(li.produit_id, qte, qte_avant, deja)
             # AAPV52 — la saisie refuse toute quantité non entière (vues et
             # synchro terrain) ; record_stock_movement reste le filet (ASTK45).
-            qte_apres = qte_avant - qte_sortie
-            record_stock_movement(
-                company=cons.company, produit=produit,
-                type_mouvement=mouvement_type_sortie(),
-                quantite=qte_sortie, quantite_avant=qte_avant,
-                quantite_apres=qte_apres,
-                reference=installation.reference,
+            # L5 Stock (D8) — ce qui est chargé pour ce chantier sort d'abord de
+            # sa camionnette.
+            sortir_pour_la_pose(
+                installation=installation, produit=produit, quantite=qte_sortie,
                 note=_note_de_consommation(cons.intervention_id, installation.reference),
-                created_by=user,
+                user=user, charges=charges,
                 # YSTCK3 — consommation DEPUIS la camionnette assignée à
                 # l'intervention (si posée) : décrémente CE StockEmplacement
                 # plutôt que de laisser le principal absorber la baisse à
                 # tort. Sans camionnette assignée : comportement historique
                 # inchangé (défaut None).
-                emplacement_source=cons.intervention.camionnette)
+                emplacement=cons.intervention.camionnette)
             li.stock_applique = True
             li.save(update_fields=['stock_applique'])
             sorties[li.produit_id] = sorties.get(li.produit_id, 0) + qte_sortie
