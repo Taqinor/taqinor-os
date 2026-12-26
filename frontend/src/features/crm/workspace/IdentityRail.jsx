@@ -889,6 +889,7 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
           className="lw-rail-actions-wa"
           disabled={!waPhone}
           onClick={openWhatsApp}
+          data-aide={exemple ? 'geste-envoyer-whatsapp' : undefined}
           title={waPhone ? 'Ouvrir WhatsApp avec ce contact' : raisonNumero}
         >
           🟢 WhatsApp

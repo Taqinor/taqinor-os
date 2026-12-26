@@ -4,10 +4,11 @@ import { useNavigate } from 'react-router-dom'
 import { getApiError } from '../../../lib/apiError'
 import { chemin, estTechnicien } from './commun'
 import useFicheExemple from './useFicheExemple'
+import { SUR_LA_FICHE, designerDesQuIlParait } from './viser'
 
 const BOUTON = 'mt-1 flex min-h-11 w-full cursor-pointer items-center justify-center rounded-xl border border-solid border-[var(--t)] bg-[var(--s)] px-3 text-sm font-semibold text-[color:var(--e)]'
 
-function OuvrirExemple({ onAller }) {
+function OuvrirExemple({ geste, onAller }) {
   const navigate = useNavigate()
   const { fiche, creer } = useFicheExemple(true)
   const [refus, setRefus] = useState(null)
@@ -20,6 +21,7 @@ function OuvrirExemple({ onAller }) {
       const f = fiche ?? await creer()
       onAller?.()
       navigate(`/crm/leads/${f.lead}`, fiche ? undefined : { state: { avisExemple: f.avis } })
+      if (SUR_LA_FICHE.includes(geste.cle)) designerDesQuIlParait(geste)
     } catch (erreur) {
       setRefus(getApiError(erreur).message)
       setEnCours(false)
@@ -45,7 +47,7 @@ export default function GesteAbsent({ geste, donnees, onAller }) {
       className="mt-2 rounded-xl bg-[var(--f)] p-3 text-left text-sm text-[color:var(--e)]">
       <p className="m-0 font-semibold">« {geste.titre} » n’est pas à l’écran pour l’instant.</p>
       <p className="m-0 mt-0.5">{suite}</p>
-      {exemple && <OuvrirExemple onAller={onAller} />}
+      {exemple && <OuvrirExemple geste={geste} onAller={onAller} />}
     </div>
   )
 }

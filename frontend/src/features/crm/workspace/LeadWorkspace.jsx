@@ -1031,6 +1031,7 @@ export default function LeadWorkspace({
             className="lw-thumbbar-btn"
             disabled={!waPhone}
             // Z11 A2-07 — même chemin que le bouton du rail (IdentityRail).
+            data-aide={leadExemple ? 'geste-envoyer-whatsapp' : undefined}
             onClick={() => window.dispatchEvent(new Event('lw:open-whatsapp'))}
           >
             <span aria-hidden="true">🟢</span>

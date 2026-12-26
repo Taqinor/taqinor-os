@@ -1129,6 +1129,9 @@ describe('Z10 N-01 — WhatsApp ouvert depuis le rail', () => {
     render(<IdentityRail state={makeState({ id: 54, telephone: '0661850999', exemple })}
                          onAction={vi.fn()} users={[]} />)
     await new Promise((r) => setTimeout(r, 0))
+    // Z11 A2-05 — « Le faire maintenant » désigne ce bouton, sur l'exemple seulement.
+    expect(screen.getByRole('button', { name: /WhatsApp$/ }).getAttribute('data-aide'))
+      .toBe(exemple ? 'geste-envoyer-whatsapp' : null)
     fireEvent.click(screen.getByRole('button', { name: /WhatsApp$/ }))
     expect(ouvrir.mock.calls.map(([url]) => url)).toEqual([adresse])
     expect(poster.mock.calls.map(([url]) => url))

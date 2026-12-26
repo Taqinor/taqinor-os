@@ -44,6 +44,15 @@ function monter(ui, chemin = '/crm/relances') {
 }
 const ou = () => screen.getByTestId('ou').textContent
 const dore = () => screen.findByRole('link', { name: /^Envoyer le message WhatsApp/ })
+/* La fiche d'exemple : son bouton WhatsApp porte le repère, comme sur le vrai écran. Celui que
+   la feuille de style cache (rail, au téléphone) ne compte pas. */
+const Fiche = () => (useLocation().pathname.startsWith('/crm/leads/') ? (
+  <>
+    <button type="button" data-aide="geste-envoyer-whatsapp" style={{ display: 'none' }}>caché</button>
+    <button type="button" data-aide="geste-envoyer-whatsapp">WhatsApp de la fiche</button>
+  </>
+) : null)
+const bouton = () => screen.findByRole('button', { name: 'WhatsApp de la fiche' })
 
 describe('Le bouton doré de la carte', () => {
   beforeEach(() => {
@@ -69,23 +78,28 @@ describe('Le bouton doré de la carte', () => {
     expect(signalerOuverture).toHaveBeenCalledWith('envoyer_whatsapp')
   })
 
-  it('déjà sur l’écran sans ligne : le dit et propose la fiche d’exemple', async () => {
+  it('déjà sur l’écran sans ligne ni fiche : le dit, propose la fiche, puis y montre le geste', async () => {
     creerFicheExemple.mockResolvedValue({ fiche: { lead: 9, avis: null } })
-    monter(<CartePriseEnMain variante="bureau" lire={lire} />)
+    monter(<><CartePriseEnMain variante="bureau" lire={lire} /><Fiche /></>)
     await userEvent.click(await dore())
     const dit = await screen.findByRole('status', { name: 'Geste introuvable' })
     expect(dit).toHaveTextContent('n’est pas à l’écran')
     expect(ou()).toBe('/crm/relances')
     await userEvent.click(await screen.findByRole('button', { name: 'Ouvrir ma fiche d’exemple' }))
     await waitFor(() => expect(ou()).toBe('/crm/leads/9'))
+    const cible = await bouton()
+    await waitFor(() => expect(cible).toHaveFocus())
   })
 
-  it('une fiche d’exemple déjà là se rouvre, sans en créer une autre', async () => {
+  // Z11 A2-05 — la ligne n'a plus le bouton (touche faite) : la fiche d'exemple l'a.
+  it('sans ligne, avec une fiche d’exemple : mène à elle et y montre le bouton', async () => {
     lireFicheExemple.mockResolvedValue({ fiche: { lead: 4 } })
-    monter(<CartePriseEnMain variante="bureau" lire={lire} />)
+    monter(<><CartePriseEnMain variante="bureau" lire={lire} /><Fiche /></>)
     await userEvent.click(await dore())
-    await userEvent.click(await screen.findByRole('button', { name: 'Ouvrir ma fiche d’exemple' }))
     await waitFor(() => expect(ou()).toBe('/crm/leads/4'))
+    const cible = await bouton()
+    await waitFor(() => expect(cible).toHaveFocus())
+    expect(screen.queryByRole('status', { name: 'Geste introuvable' })).toBeNull()
     expect(creerFicheExemple).not.toHaveBeenCalled()
   })
 
