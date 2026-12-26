@@ -223,13 +223,13 @@ class CleLibereeParLaLigneTests(TestCase):
             self.assertEqual(r.status_code, 204, getattr(r, 'data', r))
             item.refresh_from_db()
             self.assertTrue(item.fait)
-            self.assertEqual(notes(), ["Photo de l'étape « Photo du tableau » supprimée."])
+            self.assertEqual(notes(), ["Photo de l'étape « Photo du tableau » retirée."])
             r = api.delete(f'/api/django/records/attachments/{p2.id}/')
             self.assertEqual(r.status_code, 204, getattr(r, 'data', r))
         item.refresh_from_db()
         self.assertFalse(item.fait)
         self.assertIsNone(item.fait_par)
         self.assertIsNone(item.fait_le)
-        self.assertIn("Photo de l'étape « Photo du tableau » supprimée — étape décochée "
+        self.assertIn("Photo de l'étape « Photo du tableau » retirée — étape décochée "
                       '(aucune photo restante).', notes())
         self.assertIsNotNone(raison_refus_cocher_etape(item, True))

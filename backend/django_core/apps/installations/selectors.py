@@ -2898,24 +2898,29 @@ def affectations_pour(user):
 
 # ── PUB63/PUB73 — Photos de chantier exposées à la créathèque (adsengine) ────
 
-def chantier_photos(company, chantier_id, *, phase=None):
+def chantier_photos(company, chantier_id, *, phase=None, avec_retirees=False):
     """PUB63/PUB73 — Photos (``records.Attachment`` images) d'un chantier
     (Installation), optionnellement filtrées par ``phase`` (avant/pendant/après).
 
     Point d'entrée cross-app LECTURE SEULE pour ``apps.adsengine`` (la
     créathèque n'importe jamais ``installations.models`` ; ``records`` est une
     app socle, import autorisé). Company-scopé. Renvoie un queryset
-    ``Attachment`` (le plus récent d'abord, ordering du modèle)."""
+    ``Attachment`` (le plus récent d'abord, ordering du modèle).
+
+    Une photo retirée de la fiche n'y est pas ; ``avec_retirees`` (le fil) les
+    garde toutes, chacune disant ``est_retiree``."""
     from django.contrib.contenttypes.models import ContentType
 
     from apps.records.models import Attachment
 
     from .models import Installation
+    from .pieces_retirees import avec_marque_retrait, sans_pieces_retirees
 
     ct = ContentType.objects.get_for_model(Installation)
     qs = Attachment.objects.filter(
         company=company, content_type=ct, object_id=chantier_id,
         mime__startswith='image/')
+    qs = avec_marque_retrait(qs) if avec_retirees else sans_pieces_retirees(qs)
     if phase:
         qs = qs.filter(phase=phase)
     return qs

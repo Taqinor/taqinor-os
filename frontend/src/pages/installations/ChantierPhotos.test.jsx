@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach, beforeEach, beforeAll } from 'vitest'
-import { render, screen, cleanup, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
@@ -88,7 +88,35 @@ describe('ChantierPhotos — galerie unifiée (APX27)', () => {
 
     // Seule la photo CHANTIER a un bouton Supprimer (rôle admin) — la photo
     // d'intervention reste EN LECTURE (elle appartient à sa propre fiche).
-    expect(screen.getAllByRole('button', { name: 'Supprimer' })).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: 'Retirer' })).toHaveLength(1)
+  })
+
+  const ouvrirLeRetrait = async () => {
+    recordsApiMock.getAttachments.mockResolvedValueOnce({
+      data: [{ id: 7, filename: 'toit.jpg', mime: 'image/jpeg', phase: 'avant', url: '/a/7' }],
+    })
+    renderPage()
+    await screen.findByAltText('toit.jpg')
+    await userEvent.click(screen.getByRole('button', { name: 'Retirer' }))
+    return screen.findByRole('alertdialog')
+  }
+
+  it('D2 — le dialogue dit ce qui se passe : corbeille, 30 jours, trace au fil ; jamais « irréversible »', async () => {
+    const dialogue = await ouvrirLeRetrait()
+    expect(dialogue).toHaveTextContent('Retirer ce fichier du chantier ?')
+    expect(dialogue).toHaveTextContent(/part à la corbeille : il peut être restauré pendant 30 jours/)
+    expect(dialogue).toHaveTextContent(/Le fil\s+du chantier garde qui l’a retiré et quand/)
+    expect(dialogue).not.toHaveTextContent(/irréversible|supprim/i)
+    await userEvent.click(within(dialogue).getByRole('button', { name: 'Retirer' }))
+    await waitFor(() => expect(recordsApiMock.deleteAttachment).toHaveBeenCalledWith(7))
+  })
+
+  it('D2 — un retrait refusé se dit, la photo reste à l’écran', async () => {
+    recordsApiMock.deleteAttachment.mockRejectedValueOnce(new Error('500'))
+    const dialogue = await ouvrirLeRetrait()
+    await userEvent.click(within(dialogue).getByRole('button', { name: 'Retirer' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Le fichier n’a pas été retiré')
+    expect(screen.getByAltText('toit.jpg')).toBeInTheDocument()
   })
 
   it('RF2-3 — le compteur ne compte que les images : un PDF ou un son n’est pas une photo', async () => {
@@ -127,7 +155,7 @@ describe('ChantierPhotos — galerie unifiée (APX27)', () => {
       /^0 photo du chantier · 3 photos des interventions · 0\/3 phase couverte$/)
     // En lecture : rien à y déposer, rien à y supprimer, aucune obligation de plus.
     expect(screen.getAllByRole('button', { name: 'Ajouter' })).toHaveLength(3)
-    expect(screen.queryByRole('button', { name: 'Supprimer' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Retirer' })).toBeNull()
     expect(screen.getAllByText('À compléter')).toHaveLength(3)
   })
 

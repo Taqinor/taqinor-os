@@ -32,6 +32,7 @@ from .chantier_fiche import ACTIONS_FICHE, ChantierFicheMixin  # ACHT1002 — le
 from .chantier_synthese import ACTIONS_SYNTHESE, ChantierSyntheseMixin  # ACHT1310 — synthèse + « Aujourd'hui »
 from .intervention import dispatch_prefetches
 from ..nom_client import nom_personne
+from ..pieces_retirees import sans_pieces_retirees
 from ..recherche_serie import dire_serie_ignoree, filtrer_par_serie
 from apps.records.serializers import AttachmentSerializer
 from ..serializers_commissioning import (
@@ -1067,7 +1068,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
                             status=status.HTTP_400_BAD_REQUEST)
         # Garde de sécurité : la pièce jointe DOIT appartenir à CE chantier
         # (jamais un attachment_id d'un autre enregistrement/société lié ici).
-        attachment = Attachment.objects.filter(
+        attachment = sans_pieces_retirees(Attachment.objects).filter(
             id=attachment_id, company=inst.company,
             content_type=ct, object_id=inst.id).first()
         if attachment is None:
@@ -1463,7 +1464,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         from apps.records.models import Attachment
         inst = self.get_object()
         ct = ContentType.objects.get_for_model(Installation)
-        qs = Attachment.objects.filter(
+        qs = sans_pieces_retirees(Attachment.objects).filter(
             company=inst.company, content_type=ct, object_id=inst.id,
             phase__in=self._RELEVE_PHASES,
         ).order_by('-created_at')
@@ -1527,7 +1528,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         from apps.records.storage import delete_attachment
         inst = self.get_object()
         ct = ContentType.objects.get_for_model(Installation)
-        att = Attachment.objects.filter(
+        att = sans_pieces_retirees(Attachment.objects).filter(
             id=request.data.get('releve'), content_type=ct, object_id=inst.id,
             company=inst.company, phase__in=self._RELEVE_PHASES,
         ).first()

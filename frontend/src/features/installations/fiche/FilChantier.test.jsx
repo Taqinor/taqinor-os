@@ -126,6 +126,15 @@ describe('ACHT1201 — FilChantier', () => {
     expect(titres()).toHaveLength(fil.entrees.length)
   })
 
+  it('D2 — une photo retirée depuis n’est pas promise par « +1 », et le fil dit qu’elle est partie', () => {
+    const { container } = render(<FilChantier fil={{ compteurs: {}, entrees: [{
+      id: 'p', genre: 'photo', date_heure: '2026-12-20T09:00:00+01:00', titre: '3 photos ajoutées', detail: 'dont 1 retirée depuis',
+      vignettes: [1, 2].map((id) => ({ id, url: `/p/${id}`, nom: `p${id}` })) }] }} />)
+    expect(container.querySelectorAll('.ch-fil__vignettes img')).toHaveLength(2)
+    expect(container).toHaveTextContent('dont 1 retirée depuis')
+    expect(container).not.toHaveTextContent('+1')
+  })
+
   it('ACHT1401 — vignettes à droite de l’entrée (44 px), hors du bloc de texte', () => {
     render(<FilChantier fil={fil} />)
     const photo = fil.entrees.find((e) => e.genre === 'photo')
