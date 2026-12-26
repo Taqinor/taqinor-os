@@ -204,6 +204,42 @@ describe('Réseau tombé, puis revenu', () => {
       expect(await screen.findByText('Harnais, Ligne de vie et 2 autres')).toBeInTheDocument()
     })
 
+    it('Sécurité : les consignes du catalogue par leur mot du métier (maquette), jamais leur phrase', async () => {
+      api.getSafety.mockResolvedValue({ data: { signe: true, items: [
+        ['epi_portes', 'EPI portés (casque, gants, chaussures, harnais si hauteur)'], ['consignation_electrique', 'Consignation électrique effectuée (VAT)'],
+        ['zone_securisee', 'Zone de travail balisée et sécurisée'],
+      ].map(([cle, libelle]) => ({ cle, libelle, coche: true })) } })
+      toit(ARRET)
+      expect(await screen.findByText('EPI, consignation, balisage')).toBeInTheDocument()
+    })
+
+    it.each([
+      ['panneaux', [['Panneau mono 550W', 216]]],
+      ['panneaux et onduleurs', [['Panneau mono 550W', 216], ['Onduleur 100 kW', 2]]],
+      ['appareils', [['Panneau mono 550W', 10], ['Batterie 5 kWh', 1]]],
+      ['appareils', []],
+    ])('Numéros de série : « %s » selon ce que le total compte', async (mot, produits) => {
+      api.getSerialsAttendus.mockResolvedValue({ data: { produits: produits.map(([designation, attendu]) => ({ designation, attendu })) } })
+      const { container } = toit({ ...ARRET, series: { jour: 0, faits: 96, total: 216 } })
+      await screen.findByText('Rails posés')
+      await waitFor(() => expect(container.querySelector('[data-compteur="series"] > span > span').textContent).toBe(`96 / 216 ${mot}`))
+    })
+
+    it('hors réseau, ni photo gardée ni case cochée n’ouvrent de message : la tuile et « à envoyer » le disent', async () => {
+      const dire = vi.spyOn(toast, 'success')
+      const { container } = toit(ARRET)
+      const caseRails = await screen.findByRole('checkbox', { name: /Rails posés/ })
+      await userEvent.click(await screen.findByRole('button', { name: /^Rails/ }))
+      coupure()
+      await userEvent.upload(container.querySelector('footer input[type=file]'), photo())
+      await waitFor(() => expect(container.querySelector('.ch-toit__tuile')).toHaveAttribute('data-attente'))
+      await userEvent.click(caseRails)
+      await waitFor(async () => expect(await fieldOutbox.pending()).toHaveLength(1))
+      expect(await screen.findByText(/2 à envoyer/)).toBeInTheDocument()
+      expect(dire).not.toHaveBeenCalled()
+      dire.mockRestore()
+    })
+
     it('Trajet : l’heure seule pour un fait du jour, et le geste fait se dit fait', async () => {
       const depart = new Date().toISOString()
       toit({ ...ARRET, arrivee_site_le: null, depart_depot_le: depart })
