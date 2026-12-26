@@ -6,6 +6,8 @@ import { aFaire } from './commun'
 import { lirePriseEnMain, signalerOuverture } from './priseEnMainApi'
 
 const RIEN = { ops: [], ouvertures: [] }
+// Un geste vient d'être coché : la carte, l'aide et l'accueil relisent tous la réponse « moi ».
+const COCHEE = 'priseEnMain:cochee'
 // Les écrans déjà signalés comme ouverts (jour compris) : une écriture par jour et par session.
 const signales = new Set()
 globalThis.window?.addEventListener('taqinor:auth-logout', () => signales.clear())
@@ -44,11 +46,14 @@ export default function usePriseEnMain(lire = lirePriseEnMain, ecran = null) {
     }
     relire()
     const desabonner = onOfflineOutboxChange(relire)
+    const recharger = () => setTour((t) => t + 1)
     window.addEventListener(CHANGEMENT, relire)
+    window.addEventListener(COCHEE, recharger)
     return () => {
       vivant = false
       desabonner()
       window.removeEventListener(CHANGEMENT, relire)
+      window.removeEventListener(COCHEE, recharger)
     }
   }, [])
 
@@ -59,7 +64,7 @@ export default function usePriseEnMain(lire = lirePriseEnMain, ecran = null) {
     const marque = `${ecran}:${new Date().toDateString()}`
     if (signales.has(marque)) return
     signales.add(marque)
-    signalerOuverture(ecran).then(() => setTour((t) => t + 1)).catch(() => {})
+    signalerOuverture(ecran).then(() => window.dispatchEvent(new Event(COCHEE))).catch(() => {})
   }, [du, ecran])
 
   return useMemo(() => (lire ? marquer(donnees, saisies) : null), [lire, donnees, saisies])
