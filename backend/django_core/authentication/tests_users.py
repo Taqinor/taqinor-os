@@ -600,10 +600,10 @@ class TestTelephoneDuCompte(TestCase):
     def test_le_directeur_le_saisit_a_la_creation(self):
         resp = self.api(self.admin).post('/api/django/users/', {
             'username': 'tel_neuf', 'password': 'Nouv-Compte-2026!',
-            'phone_number': '06 61 85 04 10'}, format='json')
+            'phone_number': '06 61 00 06 14'}, format='json')
         self.assertEqual(resp.status_code, 201, resp.data)
         self.assertEqual(
-            User.objects.get(username='tel_neuf').phone_number, '0661850410')
+            User.objects.get(username='tel_neuf').phone_number, '0661000614')
 
     def test_le_directeur_le_modifie_puis_l_efface(self):
         url = f'/api/django/users/{self.employee.id}/'
