@@ -10,6 +10,8 @@ from rest_framework import status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from core.formats_fr import formater_montant_court
+
 from authentication.permissions import (
     IsAdminOrResponsableTier, IsAdminRole, IsResponsableOrAdmin,
 )
@@ -311,9 +313,9 @@ class FactureCycleActionsMixin:
         if reste > tolerance:
             return Response(
                 {'detail': (
-                    f'Cette facture a un reste dû de {reste:.2f} MAD, '
+                    f'Cette facture a un reste dû de {formater_montant_court(reste)}, '
                     f'au-dessus de la tolérance société '
-                    f'({tolerance:.2f} MAD). Utilisez « abandonner-solde » '
+                    f'({formater_montant_court(tolerance)}). Utilisez « abandonner-solde » '
                     f'pour l\'abandonner avec son écriture, ou enregistrez '
                     f'l\'encaissement.'
                 ),

@@ -3,6 +3,8 @@
 Notes manuelles + trace d'acceptation. Utilisateur et société toujours posés
 côté serveur.
 """
+from core.formats_fr import formater_montant_court
+
 from .models import DevisActivity
 
 
@@ -255,7 +257,7 @@ def log_facture_avoir(facture, user, avoir):
     montant = getattr(avoir, 'total_ttc', None)
     detail = f"Avoir {avoir.reference} créé"
     if montant is not None:
-        detail += f" ({montant} MAD TTC)"
+        detail += f" ({formater_montant_court(montant)} TTC)"
     return FactureActivity.objects.create(
         company=facture.company, facture=facture, user=user,
         kind=FactureActivity.Kind.MODIFICATION,
@@ -286,7 +288,7 @@ def log_facture_paiement(facture, user, paiement):
     from .models import FactureActivity
     mode = paiement.get_mode_display() if hasattr(paiement, 'get_mode_display') \
         else (getattr(paiement, 'mode', '') or '')
-    detail = f"Paiement encaissé : {paiement.montant} MAD"
+    detail = f"Paiement encaissé : {formater_montant_court(paiement.montant)}"
     if mode:
         detail += f" ({mode})"
     return FactureActivity.objects.create(
@@ -301,7 +303,8 @@ def log_facture_paiement_rejete(facture, user, paiement, motif):
     """YLEDG5 — consigne le rejet d'un paiement (chèque impayé / virement
     rejeté) dans le chatter de la facture rouverte."""
     from .models import FactureActivity
-    detail = (f"Paiement rejeté : {paiement.montant} MAD — motif : {motif}")
+    detail = (f"Paiement rejeté : {formater_montant_court(paiement.montant)} "
+              f"— motif : {motif}")
     return FactureActivity.objects.create(
         company=facture.company, facture=facture, user=user,
         kind=FactureActivity.Kind.MODIFICATION,
@@ -356,7 +359,7 @@ def log_facture_acompte_transfere_sortie(facture, user, cible, montant, nb):
         kind=FactureActivity.Kind.MODIFICATION,
         field='acompte', field_label='Acompte transféré',
         old_value=str(montant),
-        body=(f"Acompte de {montant} MAD ({nb} paiement(s)) transféré vers la "
+        body=(f"Acompte de {formater_montant_court(montant)} ({nb} paiement(s)) transféré vers la "
               f"facture {cible.reference} à l'annulation."),
     )
 
@@ -369,7 +372,7 @@ def log_facture_acompte_transfere_entree(facture, user, source, montant, nb):
         kind=FactureActivity.Kind.MODIFICATION,
         field='acompte', field_label='Acompte reçu',
         new_value=str(montant),
-        body=(f"Acompte de {montant} MAD ({nb} paiement(s)) reçu depuis la "
+        body=(f"Acompte de {formater_montant_court(montant)} ({nb} paiement(s)) reçu depuis la "
               f"facture {source.reference} annulée."),
     )
 
@@ -386,7 +389,7 @@ def log_facture_acompte_rembourse(facture, user, montant):
         kind=FactureActivity.Kind.MODIFICATION,
         field='acompte', field_label='Acompte remboursable',
         old_value=str(montant),
-        body=(f"Acompte de {montant} MAD marqué remboursable à l'annulation "
+        body=(f"Acompte de {formater_montant_court(montant)} marqué remboursable à l'annulation "
               f"(écriture négative de contre-passation)."),
     )
 
@@ -400,7 +403,7 @@ def log_facture_avance_affectee(facture, user, paiement, montant):
         kind=FactureActivity.Kind.MODIFICATION,
         field='avance', field_label='Avance affectée',
         new_value=str(montant),
-        body=(f"Avance de {montant} MAD affectée par {qui} "
+        body=(f"Avance de {formater_montant_court(montant)} affectée par {qui} "
               f"(paiement #{paiement.id})."),
     )
 
@@ -415,7 +418,7 @@ def log_facture_penalite_facturee(facture, user, facture_penalite, montant):
         kind=FactureActivity.Kind.MODIFICATION,
         field='penalite', field_label='Pénalité facturée',
         new_value=facture_penalite.reference,
-        body=(f"Pénalités de retard ({montant} MAD) facturées séparément "
+        body=(f"Pénalités de retard ({formater_montant_court(montant)}) facturées séparément "
               f"par {qui} — {facture_penalite.reference}."),
     )
 
@@ -430,7 +433,7 @@ def log_facture_retenue_subie(facture, user, retenue):
         field='retenue', field_label='Retenue à la source',
         new_value=str(retenue.montant),
         body=(f"Retenue à la source ({retenue.get_type_retenue_display()}) "
-              f"de {retenue.montant} MAD constatée par {qui}."),
+              f"de {formater_montant_court(retenue.montant)} constatée par {qui}."),
     )
 
 
@@ -444,6 +447,6 @@ def log_facture_abandon(facture, user, montant, motif_label, auto=False):
         kind=FactureActivity.Kind.MODIFICATION,
         field='abandon', field_label='Abandon de créance',
         new_value=str(montant),
-        body=(f"Solde résiduel de {montant} MAD abandonné {origine} "
+        body=(f"Solde résiduel de {formater_montant_court(montant)} abandonné {origine} "
               f"— motif : {motif_label}."),
     )

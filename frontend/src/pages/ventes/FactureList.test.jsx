@@ -175,6 +175,15 @@ describe('FactureList — AERR17 : émettre une ligne demande confirmation', () 
 })
 
 describe('FactureList — AERR20 : « Marquer payée sans détail »', () => {
+  it('l’aperçu PDF nomme le document : type et référence', async () => {
+    const user = userEvent.setup()
+    renderList({ factures: [{ ...baseFacture, id: 43, reference: 'FAC-2026-11-0043', fichier_pdf: 'factures/x.pdf' }], permissions: ['encaisser', 'ventes_pdf'] })
+    const row = screen.getByText('FAC-2026-11-0043').closest('tr')
+    await user.click(within(row).getByRole('button', { name: /Actions/ }))
+    await user.click(await screen.findByText('Aperçu du PDF'))
+    expect(await screen.findByRole('dialog', { name: 'Aperçu — Facture FAC-2026-11-0043' })).toBeInTheDocument()
+  })
+
   it('motif vide : boîte ouverte + erreur sous Motif ; refus serveur : motif gardé', async () => {
     // AERR20 (C-AERR-018) — mutant : remettre `setPayeeSecheMotif('')` avant le test ⇒ échec.
     const marquer = vi.spyOn(ventesApi, 'marquerPayeeFacture')

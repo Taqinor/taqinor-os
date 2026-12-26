@@ -154,7 +154,7 @@ export default function DocumentsArchive({ kind, id }) {
       <PdfPreviewSheet
         open={!!apercu}
         onOpenChange={(ouvert) => { if (!ouvert) setApercu(null) }}
-        title={apercu ? apercu.reference || typeLabel(apercu) : ''}
+        title={apercu ? [typeLabel(apercu), apercu.reference].filter(Boolean).join(' ') : ''}
         description="Téléchargeable ou ouvrable dans un onglet."
         filename={apercu ? `${apercu.reference || typeLabel(apercu)}.pdf` : undefined}
         fetchBlob={lirePdf}

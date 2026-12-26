@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom'
 import { Plus, Download, FileWarning, MessageCircle, Code2, Check, FileText, ReceiptText, MoreHorizontal, CreditCard, ShieldCheck, Zap, Eye } from 'lucide-react'
 import { Button, Badge, StatusPill, Input, Checkbox, DropdownMenuItem, Popover, PopoverTrigger, PopoverContent } from '../../../ui'
 import { formatMAD, toNumber, normalizePhoneE164 } from '../../../lib/format'
+import { confirmationEmission } from '../../../features/ventes/confirmationEmission'
 import DocumentStageTrack from '../../../ui/DocumentStageTrack'
 import MenuActionsLigne from '../../../ui/MenuActionsLigne'
 import { DOC_STATUT_TRACK, factureTrack } from '../../../features/ventes/documentChain'
@@ -81,7 +82,7 @@ export default function FactureRow({ f, ctx }) {
     openAvoirModal, handleWhatsApp, handleUbl, handleDgiExport, handleDgiConformite,
   } = ctx
   // AERR17 — émettre attribue un numéro légal : confirmation qui nomme la facture.
-  const confirmerEmission = `Émettre la facture ${f.reference} (${formatMAD(f.total_ttc)}) ? Un numéro légal lui sera attribué.`
+  const confirmerEmission = confirmationEmission(f)
   // Déstructuration en deux temps (ACAL345 : la liste miroir de rowCtx dans
   // FactureList.jsx ne doit pas former un bloc littéral identique ≥ 6 lignes).
   const {

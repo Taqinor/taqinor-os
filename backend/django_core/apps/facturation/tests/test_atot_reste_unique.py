@@ -23,6 +23,10 @@ User = get_user_model()
 _CTR = [0]
 
 
+def _lisible(phrase):
+    return phrase.replace('\xa0', ' ').replace('\u202f', ' ')
+
+
 def _nxt():
     _CTR[0] += 1
     return _CTR[0]
@@ -413,7 +417,7 @@ class EtatVenteVNT23Tests(TestCase):
         v2 = self._v2_avoir_a_confirmer()
         etat = etat_vente(v2, self.user)
         self.assertTrue(etat['peut']['confirmer_avoir_revision'])
-        self.assertIn('11000.00 MAD TTC', etat['raison_bloquee'])
+        self.assertIn('11 000 DH TTC', _lisible(etat['raison_bloquee']))
         exemple = self._contrat()['exemple_avoir_a_confirmer']['vente']
         self.assertEqual(set(etat['peut']), set(exemple['peut']))
         self.assertTrue(exemple['peut']['confirmer_avoir_revision'])
@@ -422,7 +426,7 @@ class EtatVenteVNT23Tests(TestCase):
             role_legacy='normal', company=self.company)
         sans = etat_vente(v2, normal)
         self.assertFalse(sans['peut']['confirmer_avoir_revision'])
-        self.assertNotIn('MAD TTC', sans['raison_bloquee'])
+        self.assertNotIn('11 000 DH', _lisible(sans['raison_bloquee']))
 
     def test_modification_sur_place_sous_le_facture_le_dit(self):
         """APOD60 — accepté ramené 20 000 TTC sous sa facture émise : la vente
@@ -435,20 +439,21 @@ class EtatVenteVNT23Tests(TestCase):
         devis = self._devis()
         prix = Decimal(etat_vente(devis, self.user)['prix_convenu_ttc'])
         facture = self._facture(devis, 'solde', str(prix + 20000), statut='payee')
-        phrase = ('Facturé au-delà du prix convenu de 20000.00 MAD TTC : faites '
+        phrase = ('Facturé au-delà du prix convenu de '
+                  '20 000 DH TTC : faites '
                   f'un avoir de correction sur la facture {facture.reference}.')
 
         def _etat():
             return etat_vente(Devis.objects.get(pk=devis.pk), self.user)
         etat = _etat()
-        self.assertIn(phrase, etat['raison_bloquee'])
+        self.assertIn(phrase, _lisible(etat['raison_bloquee']))
         self.assertFalse(etat['peut']['confirmer_avoir_revision'])
         Devis.objects.filter(pk=devis.pk).update(etude_params={
             'modifie_apres_acceptation': {
                 'date': '2026-12-01T10:00:00+00:00', 'instantane': 1}})
         for _lecture in range(2):  # relue : même phrase tant que rien n'est crédité
             etat = _etat()
-            self.assertIn(phrase, etat['raison_bloquee'])
+            self.assertIn(phrase, _lisible(etat['raison_bloquee']))
             self.assertTrue(etat['peut']['confirmer_avoir_revision'])
         creer_avoir_facture(
             facture=facture, user=self.user, motif='Correction',

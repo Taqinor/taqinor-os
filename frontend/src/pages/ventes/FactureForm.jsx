@@ -32,6 +32,7 @@ import { useServerFieldErrors } from '../../hooks/useServerFieldErrors'
 import { parsePastedAmount } from '../../hooks/usePasteClean'
 import { todayLocalIso } from '../../lib/dateLocale.js'
 import { TableauLignes } from '../../ui/TableauDefilant'
+import { ChoixMontant, TotauxFacture, NoteMontantFige, RefusEnregistrement } from './FactureFormBlocs'
 
 let _keyCounter = 0
 const newKey = () => ++_keyCounter
@@ -61,6 +62,10 @@ export default function FactureForm({ facture = null, onClose, onSaved, scopeRef
   // référence de commande client sont modifiables et envoyés. Le statut et la
   // télédéclaration DGI ne se posent plus depuis ce formulaire (actions dédiées).
   const horsBrouillon = isEdit && facture.statut !== 'brouillon'
+  // Montant FIGÉ (tranche, copie de devis) : le serveur le tient, les lignes, la
+  // TVA et la remise ne le changent pas — l'écran n'en propose donc aucun autre.
+  const montantFige = isEdit && facture.montant_ht != null
+  const argentVerrouille = horsBrouillon || montantFige
 
   // VX243(c) — garde d'édition périmée : re-GET léger de `updated_at` au
   // submit, bannière non bloquante si un autre utilisateur a sauvegardé
@@ -81,6 +86,7 @@ export default function FactureForm({ facture = null, onClose, onSaved, scopeRef
   const [saving, setSaving]             = useState(false)
   // VX171 — vérité serveur → champ ; le rouge s'efface à la frappe.
   const { errors, setErrors, setFromResponse, clearField } = useServerFieldErrors()
+  const [ecart, setEcart] = useState(null)
   const [dirty, setDirty]               = useState(false)
   const [clientQuickCreateOpen, setClientQuickCreateOpen] = useState(false)
   useDirtyGuard(dirty)
@@ -143,7 +149,7 @@ export default function FactureForm({ facture = null, onClose, onSaved, scopeRef
           remise: String(l.remise),
           taux_tva: l.taux_tva != null ? String(l.taux_tva) : '',
         }))
-      : [emptyLine()]
+      : (montantFige ? [] : [emptyLine()])
   )
 
   const [removedLineIds, setRemovedLineIds] = useState([])
@@ -208,15 +214,13 @@ export default function FactureForm({ facture = null, onClose, onSaved, scopeRef
   // ESTIMATION dont le TTC est toujours = HT affiché + TVA affichée (jamais un TTC JS
   // arrondi autrement sous le libellé « Total TTC »).
   const r2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100
-  const totauxServeur = isEdit && !dirty && facture?.montant_ttc != null
+  const totauxServeur = isEdit && (montantFige || !dirty) && facture?.montant_ttc != null
   const aff = totauxServeur
     ? {
         ht: toNumber(facture.montant_ht), tva: toNumber(facture.montant_tva),
         ttc: toNumber(facture.montant_ttc),
       }
     : { ht: r2(totalHT), tva: r2(totalTVA), ttc: r2(r2(totalHT) + r2(totalTVA)) }
-  const arrondiDevis = totauxServeur ? r2(aff.ttc - aff.ht - aff.tva) : 0
-  const tauxDistincts = Object.keys(tvaParTaux).filter(t => Number(t) > 0)
 
   // VX171 — le rouge ne doit jamais mentir pendant que l'utilisateur corrige.
   const setField = (k, v) => { setDirty(true); clearField(k); setFields(f => ({ ...f, [k]: v })) }
@@ -295,7 +299,7 @@ export default function FactureForm({ facture = null, onClose, onSaved, scopeRef
   const validate = () => {
     const e = {}
     if (!fields.client)          e.client = 'Client requis'
-    if (lines.length === 0)      e.lines  = 'Au moins une ligne est requise'
+    if (lines.length === 0 && !montantFige) e.lines = 'Au moins une ligne est requise'
     else if (lines.some(l => !l.produit)) e.lines = 'Chaque ligne doit avoir un produit'
     else if (lines.some(l => !(parseFloat(l.quantite) > 0))) e.lines = 'Quantité invalide (doit être > 0)'
     setErrors(e)
@@ -305,9 +309,11 @@ export default function FactureForm({ facture = null, onClose, onSaved, scopeRef
   // ACNC15 — jeton de version (NTPLT17) renvoyé à chaque enregistrement :
   // un onglet périmé reçoit 409 `conflit_version` au lieu d'écraser.
   const versionRef = useRef(facture?.lock_version)
-  const handleSubmit = async (e) => {
-    e.preventDefault()
+  // D-CHL5-81 — `montantRetenu` : lequel garder, devis ou facture.
+  const handleSubmit = async (e, montantRetenu) => {
+    e?.preventDefault()
     if (!validate()) return
+    setEcart(null)
     // VX243(c) — garde de fraîcheur AVANT le PATCH en édition (conflit → on
     // interrompt et on affiche la bannière, aucune mutation).
     if (isEdit) {
@@ -325,6 +331,7 @@ export default function FactureForm({ facture = null, onClose, onSaved, scopeRef
       }
       const payload = horsBrouillon ? nonFinanciers : {
         ...nonFinanciers,
+        ...(montantRetenu ? { montant_retenu: montantRetenu } : {}),
         client:         parseInt(fields.client),
         bon_commande:   fields.bon_commande ? parseInt(fields.bon_commande) : null,
         date_livraison: fields.date_livraison || null,
@@ -447,6 +454,7 @@ export default function FactureForm({ facture = null, onClose, onSaved, scopeRef
       onSaved?.()
       onClose()
     } catch (err) {
+      if (err?.code === 'montant_devis_different') { setEcart(err); return }
       // VX171 — mapping DRF générique (detail / objet champ → liste / array) : chaque
       // champ en erreur vire rouge, plus un toast anonyme.
       // AERR6 — hors brouillon `patchFacture` rejette une AxiosError brute : on
@@ -470,28 +478,6 @@ export default function FactureForm({ facture = null, onClose, onSaved, scopeRef
         <DialogHeader>
           <DialogTitle>{isEdit ? `Éditer — ${facture.reference}` : 'Nouvelle facture'}</DialogTitle>
         </DialogHeader>
-
-        {/* VX243(c) — bannière non bloquante : un autre utilisateur a
-            sauvegardé cette facture pendant l'édition en cours. */}
-        {staleGuard.staleInfo && (
-          <div role="alert" className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm text-warning">
-            <span>
-              Modifié par {staleGuard.staleInfo.by || 'un autre utilisateur'}
-              {' '}pendant votre édition — vérifiez avant d'enregistrer.
-            </span>
-            <span className="flex gap-2">
-              <Button type="button" size="sm" variant="outline" onClick={staleGuard.dismiss}>
-                Revoir
-              </Button>
-              <Button
-                type="button" size="sm" variant="outline"
-                onClick={() => { staleGuard.force(); handleSubmit({ preventDefault: () => {} }) }}
-              >
-                Enregistrer quand même
-              </Button>
-            </span>
-          </div>
-        )}
 
         <Form onSubmit={handleSubmit} className="gap-5">
           {/* ── Conformité Article 145 CGI (N29) — AVERTISSEMENT, jamais bloquant ── */}
@@ -600,11 +586,11 @@ export default function FactureForm({ facture = null, onClose, onSaved, scopeRef
 
             <FormField label="TVA (%)" htmlFor="fc-tva" error={errors.taux_tva}
                        hint="Taux global (par défaut 20 %). Le taux par ligne prime quand renseigné.">
-              <Input id="fc-tva" type="number" min="0" max="100" step="0.01" disabled={horsBrouillon}
+              <Input id="fc-tva" type="number" min="0" max="100" step="0.01" disabled={argentVerrouille}
                      value={fields.taux_tva} onChange={e => setField('taux_tva', e.target.value)} />
               <div className="mt-1 flex gap-1">
                 {['20', '10'].map(t => (
-                  <Button key={t} type="button" size="sm" disabled={horsBrouillon}
+                  <Button key={t} type="button" size="sm" disabled={argentVerrouille}
                           variant={fields.taux_tva === `${t}.00` || fields.taux_tva === t ? 'default' : 'outline'}
                           onClick={() => setField('taux_tva', t)}>
                     {t} %
@@ -614,7 +600,7 @@ export default function FactureForm({ facture = null, onClose, onSaved, scopeRef
             </FormField>
 
             <FormField label="Remise globale (%)" htmlFor="fc-remise" error={errors.remise_globale}>
-              <Input id="fc-remise" type="number" min="0" max="100" step="0.01" disabled={horsBrouillon}
+              <Input id="fc-remise" type="number" min="0" max="100" step="0.01" disabled={argentVerrouille}
                      value={fields.remise_globale} onChange={e => setField('remise_globale', e.target.value)} />
             </FormField>
           </div>
@@ -623,12 +609,14 @@ export default function FactureForm({ facture = null, onClose, onSaved, scopeRef
           <section className="flex flex-col gap-3">
             <div className="flex items-center justify-between">
               <h3 className="font-display text-base font-semibold text-foreground">Lignes de la facture</h3>
-              {!horsBrouillon && (
+              {!argentVerrouille && (
                 <Button type="button" size="sm" variant="outline" onClick={addLine}>
                   <Plus /> Ajouter une ligne
                 </Button>
               )}
             </div>
+
+            {montantFige && <NoteMontantFige facture={facture} />}
 
             {errors.lines && (
               <p role="alert" className="text-xs text-destructive">{errors.lines}</p>
@@ -637,6 +625,7 @@ export default function FactureForm({ facture = null, onClose, onSaved, scopeRef
             {/* VX184 — même comportement mobile que le générateur : `.lines-table`
                 bascule en cartes empilées sous 768px via `data-label`
                 (index.css ~2264-2296), au lieu du scroll horizontal permanent. */}
+            {(!montantFige || lines.length > 0) && (
             <TableauLignes enveloppe="lines-table-wrap" className="lines-table" ref={linesTableRef}
               tete={(
                 <thead>
@@ -663,7 +652,7 @@ export default function FactureForm({ facture = null, onClose, onSaved, scopeRef
                       {/* VX91 — picker partagé (recherche + prix), même
                           composant que DevisForm/DevisGenerator : fin du
                           <Select> natif non filtrable sur 50+ SKU. */}
-                      {horsBrouillon ? (
+                      {argentVerrouille ? (
                         <span className="text-xs">
                           {produits.find(p => String(p.id) === String(l.produit))?.nom ?? l.designation}
                         </span>
@@ -698,14 +687,14 @@ export default function FactureForm({ facture = null, onClose, onSaved, scopeRef
                       )}
                     </td>
                     <td data-label="Qté">
-                      <Input type="number" min="0.01" step="0.01" data-role="line-qty" disabled={horsBrouillon}
+                      <Input type="number" min="0.01" step="0.01" data-role="line-qty" disabled={argentVerrouille}
                              className="h-[var(--control-h-sm)] text-right text-xs"
                              value={l.quantite}
                              onChange={e => setLine(l._key, 'quantite', e.target.value)} />
                     </td>
                     <td data-label="Prix HT (DH)">
-                      <Input type="number" min="0" step="0.01" disabled={horsBrouillon}
-                             className="h-[var(--control-h-sm)] text-right text-xs"
+                      <Input type="number" min="0" step="0.01" disabled={argentVerrouille}
+                             className="h-[var(--control-h-sm)] min-w-[7.5rem] text-right text-xs"
                              value={l.prix_unitaire}
                              onChange={e => setLine(l._key, 'prix_unitaire', e.target.value)}
                              // VX237 — montant collé d'Excel ("12 500,00",
@@ -719,13 +708,13 @@ export default function FactureForm({ facture = null, onClose, onSaved, scopeRef
                              }} />
                     </td>
                     <td data-label="Rem. %">
-                      <Input type="number" min="0" max="100" step="0.01" disabled={horsBrouillon}
+                      <Input type="number" min="0" max="100" step="0.01" disabled={argentVerrouille}
                              className="h-[var(--control-h-sm)] text-right text-xs"
                              value={l.remise}
                              onChange={e => setLine(l._key, 'remise', e.target.value)} />
                     </td>
                     <td data-label="TVA %">
-                      <Input type="number" min="0" max="100" step="0.01" disabled={horsBrouillon}
+                      <Input type="number" min="0" max="100" step="0.01" disabled={argentVerrouille}
                              className="h-[var(--control-h-sm)] text-right text-xs"
                              value={l.taux_tva}
                              placeholder={String(tva)}
@@ -734,7 +723,7 @@ export default function FactureForm({ facture = null, onClose, onSaved, scopeRef
                     </td>
                     <td className="line-total" data-label="Total HT">{formatMAD(lineTotal, { withSymbol: false })} DH</td>
                     <td>
-                      {!horsBrouillon && lines.length > 1 && (
+                      {!argentVerrouille && lines.length > 1 && (
                         <IconButton type="button" label="Supprimer la ligne" size="sm"
                                     className="text-destructive hover:bg-destructive/10"
                                     onClick={() => removeLine(l._key)}>
@@ -746,65 +735,12 @@ export default function FactureForm({ facture = null, onClose, onSaved, scopeRef
                 )
               })}
             </TableauLignes>
+            )}
           </section>
 
           {/* ── Totaux ── */}
-          <div className="ml-auto w-full max-w-xs rounded-lg border border-border bg-muted/30 p-3 text-sm">
-            {!totauxServeur && (
-              <p data-testid="totaux-estimation" className="m-0 mb-1 text-xs font-medium text-warning">
-                Estimation — le total définitif est calculé à l&apos;enregistrement
-              </p>
-            )}
-            <div className="flex justify-between py-0.5">
-              <span className="text-muted-foreground">Sous-total HT</span>
-              <span className="tabular-nums">{formatMAD(subtotalHT, { withSymbol: false })} DH</span>
-            </div>
-            {remGlobal > 0 && (
-              <div className="flex justify-between py-0.5 text-warning">
-                <span>Remise globale ({remGlobal}%)</span>
-                <span className="tabular-nums">−{formatMAD(subtotalHT * remGlobal / 100, { withSymbol: false })} DH</span>
-              </div>
-            )}
-            <div className="flex justify-between py-0.5">
-              <span className="text-muted-foreground">Total HT</span>
-              <strong className="tabular-nums">{formatMAD(aff.ht, { withSymbol: false })} DH</strong>
-            </div>
-            {tauxDistincts.length > 1 && !totauxServeur ? (
-              <>
-                {tauxDistincts
-                  .sort((a, b) => Number(a) - Number(b))
-                  .map(taux => (
-                    <div key={taux} className="flex justify-between py-0.5">
-                      <span className="text-muted-foreground">
-                        TVA {Number(taux)} %
-                      </span>
-                      <span className="tabular-nums">
-                        {formatMAD(tvaParTaux[taux] * Number(taux) / 100, { withSymbol: false })} DH
-                      </span>
-                    </div>
-                  ))}
-                <div className="flex justify-between py-0.5">
-                  <span className="text-muted-foreground">TVA totale</span>
-                  <span className="tabular-nums">{formatMAD(aff.tva, { withSymbol: false })} DH</span>
-                </div>
-              </>
-            ) : (
-              <div className="flex justify-between py-0.5">
-                <span className="text-muted-foreground">{totauxServeur ? 'TVA' : `TVA (${tva}%)`}</span>
-                <span className="tabular-nums">{formatMAD(aff.tva, { withSymbol: false })} DH</span>
-              </div>
-            )}
-            {arrondiDevis !== 0 && (
-              <div className="flex justify-between py-0.5">
-                <span className="text-muted-foreground">Arrondi du devis</span>
-                <span className="tabular-nums">{formatMAD(arrondiDevis, { withSymbol: false })} DH</span>
-              </div>
-            )}
-            <div className="mt-1 flex justify-between border-t border-border pt-1.5 text-base">
-              <span className="font-semibold">{totauxServeur ? 'Total TTC' : 'Total TTC (estimation)'}</span>
-              <strong className="tabular-nums text-primary">{formatMAD(aff.ttc, { withSymbol: false })} DH</strong>
-            </div>
-          </div>
+          <TotauxFacture serveur={totauxServeur} fige={montantFige} sousTotal={subtotalHT}
+                         remise={remGlobal} aff={aff} tva={tva} tvaParTaux={tvaParTaux} />
 
           {/* ── Conditions et mode de paiement (mention Art. 145) ── */}
           <div className="grid gap-1.5">
@@ -856,18 +792,37 @@ export default function FactureForm({ facture = null, onClose, onSaved, scopeRef
             {errors.note && <p role="alert" className="text-xs text-destructive">{errors.note}</p>}
           </div>
 
-          {errors.submit && (
-            <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
-              {errors.submit}
-            </p>
-          )}
-
           {isEdit && facture?.id && (
             <div className="border-t border-border pt-4">
               <p className="mb-2 text-sm font-semibold text-foreground">Pièces jointes</p>
               <AttachmentsPanel model="facturation.facture" id={facture.id} />
             </div>
           )}
+
+          {/* VX243(c) — bannière non bloquante : un autre utilisateur a
+              sauvegardé cette facture pendant l'édition en cours. */}
+          {staleGuard.staleInfo && (
+            <div role="alert" className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm text-warning">
+              <span>
+                Modifié par {staleGuard.staleInfo.by || 'un autre utilisateur'}
+                {' '}pendant votre édition — vérifiez avant d'enregistrer.
+              </span>
+              <span className="flex gap-2">
+                <Button type="button" size="sm" variant="outline" onClick={staleGuard.dismiss}>
+                  Revoir
+                </Button>
+                <Button
+                  type="button" size="sm" variant="outline"
+                  onClick={() => { staleGuard.force(); handleSubmit({ preventDefault: () => {} }) }}
+                >
+                  Enregistrer quand même
+                </Button>
+              </span>
+            </div>
+          )}
+
+          <RefusEnregistrement errors={errors} />
+          {ecart && <ChoixMontant ecart={ecart} saving={saving} choisir={(v) => handleSubmit(null, v)} />}
 
           <FormActions sticky={false}>
             <Button type="button" variant="ghost" onClick={() => confirmLeaveIfDirty(dirty).then((ok) => ok && onClose())}>Annuler</Button>

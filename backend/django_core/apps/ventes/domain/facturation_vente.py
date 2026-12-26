@@ -22,6 +22,8 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 from django.db import transaction
 
+from core.formats_fr import formater_montant_court
+
 from .bornes import MOTIF_MONTANT_DEMANDE, MOTIF_POURCENTAGE_DEMANDE
 
 #: Les natures d'une facture de vente (``Facture.TypeFacture``).
@@ -400,7 +402,7 @@ def ecrire_echeancier_depuis_acompte(devis, montant, *, user=None,
         devis.echeancier = entrees
         consigner_correction_apres_envoi(
             devis, user=user, objet='echeancier',
-            resume=f'échéancier — acompte {_q(montant)} MAD',
+            resume=f'échéancier — acompte {formater_montant_court(_q(montant))}',
             apres_acceptation=True)
     return cles_tranches(valider_echeancier(
         entrees, controler_somme=False))[rang]
@@ -816,6 +818,29 @@ def modifier_echeancier_vente(devis, tranches, *, user, passe_outre=False):
     return devis
 
 
+def montant_devis_divergent(facture):
+    """D-CHL5-81 — le montant d'acompte que l'échéancier du devis annonce
+    quand il diffère de celui de la facture en brouillon, sinon ``None``."""
+    from apps.ventes.utils.echeancier import (
+        UNITE_MONTANT, cles_tranches, tranches_normalisees)
+    from apps.ventes.utils.options import option_totaux
+    if (facture.statut != 'brouillon' or facture.type_facture != 'acompte'
+            or not facture.devis_id or not facture.cle_tranche
+            or facture.montant_ttc is None):
+        return None
+    devis = facture.devis
+    tranches = tranches_normalisees(devis)
+    tranche = dict(zip(cles_tranches(tranches), tranches)
+                   ).get(facture.cle_tranche)
+    if tranche is None:
+        return None
+    montant = Decimal(str(tranche['valeur']))
+    if tranche['unite'] != UNITE_MONTANT:
+        montant = Decimal(str(option_totaux(devis)['ttc'])) * montant / 100
+    montant = _q(montant)
+    return None if montant == _q(facture.montant_ttc) else montant
+
+
 # ── VNT67 — le TTC d'un BROUILLON de tranche (D-VNT-1 « modifient librement ») ─
 
 def modifier_montant_tranche(facture, montant_ttc, *, user):
@@ -893,7 +918,7 @@ def modifier_montant_tranche(facture, montant_ttc, *, user):
         devis.echeancier = entrees
         consigner_correction_apres_envoi(
             devis, user=user, objet='echeancier',
-            resume=f'échéancier — {facture.libelle} {montant} MAD',
+            resume=f'échéancier — {facture.libelle} {formater_montant_court(montant)}',
             apres_acceptation=True)
         ht, tva, vent = montants_au_prorata(devis, plan, montant)
         tranche = next(t for t in plan_facturation(devis)['tranches']
