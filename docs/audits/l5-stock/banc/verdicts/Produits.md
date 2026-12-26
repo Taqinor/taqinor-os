@@ -74,3 +74,55 @@ Serveur réel (tout est simulé par le banc), téléphone, enregistrement d'un n
 
 - `lireCategories` ne lit que la première page (50 familles).
 - Les articles cochés le restent quand le filtre change.
+
+## Relecture 2
+
+Œil neuf, sur `f747bbd98b`, port 5323, capture reprise le 26/12/2026. Tout est joué sur le banc simulé, sauf mention.
+
+**VERDICT : FIDÈLE.** 172 textes sur 178 identiques (position à 2 px près, taille, graisse, couleur, police) ; quatre autres
+ne diffèrent que par leur découpage dans la page, à la même place. Restent « tous rouleaux », non servi, et « 640 m » 8,5 px plus bas de ce
+fait. Les cinq écarts du verdict 1 sont corrigés. Ombre du bloc nuit différente dans le style (`0 6px 14px .28` contre
+`0 12px 26px .24`), 15 niveaux sur 255 au plus sur la colonne lue : non visible. Capture : aucun débordement, aucune erreur, un seul or.
+Le verdict porte sur la planche à 1440 × 900 ; les défauts ci-dessous restent à corriger.
+
+### Défauts du verdict 1
+
+| # | Défaut | Verdict | Preuve |
+|---|---|---|---|
+| 1 | Étiquettes | partiel | Le PDF (`application/pdf`) arrive dans l'onglet, `opener` nul, plus de faux « bloqué ». Reste : en 403 ou 500, l'onglet blanc reste ouvert, devant le message. `Produits.jsx::etiquettes` ne ferme pas `attente.win` |
+| 2 | Droit des étiquettes | ok | Bouton présent pour l'administrateur ; absent pour omar et le responsable |
+| 3 | `?ci=`, `?pompage=` | ok | Mènent à `/stock/catalogue` avec la requête ; 2 lignes au lieu de 12. `?produit=3` ouvre sa fenêtre, `?scan=1` mène à Chercher |
+| 4 | Second dépôt | partiel | « 5 · Dépôt Rabat » et « 8 dans 2 autres lieux » justes. Avec une camionnette en plus : « 4 en camionnette, 5 · » puis coupé sans signe (183 px dans 122) |
+| 5 | Mis de côté | ok | « 8 en stock − 2 promis − 3 mis de côté = 3 disponible » ; rien à 0 ou `null` |
+| 6 | Articles archivés | ok | Retiré des filtres ; reste dans « Plus d'actions », vers le catalogue |
+| 7 | Panne en page 2 | ok | Message au pied (y 793 sur 900) ; « Réessayer » donne 100 lignes, puis 130 en descendant |
+| 8 | 1180 × 820 | partiel | « État » en vue (668 à 828, cadre 708 sans défilement). Restent les défauts A et B |
+| 9 | Exporter sans permissions fines | ok | Présent pour administrateur et responsable, absent pour normal |
+
+### Défauts restants ou nouveaux
+
+- **A. Quantité amputée, donc fausse à lire.** `78-produits-l5.css`, `.pr-col` (`overflow: hidden`, aligné à droite) coupe le premier
+  chiffre. « 10 480 m » promis perd 4 px à 1440 et 6 px à 1180 (il se lit « 0 480 m ») ; « 11 160 m » disponible perd 11 px à 1180.
+  Il faut 10 000 m ou plus : juste à 1 480 m. Correction : élargir Promis à 60 px au moins (Disponible à 82 px à 1180).
+- **B. 1180 × 820, noms longs** (nom de quatre lignes) : la ligne de 54 px coupe le DÉBUT du nom et la référence, l'article n'est plus
+  reconnaissable. Correction : deux lignes au plus, puis points de suspension. Les noms de la planche passent.
+- **C. À 1180 × 820**, « Commander 5 » est à moitié sous le bord du panneau (700 px de contenu pour 606), atteint en
+  défilant ; « Plus d'actions » passe seul sur une seconde ligne.
+
+### Filtre par lieu
+
+Envoie `emplacement=<id>`, se cumule avec l'état, se retire par « Tous les lieux ». Hamza : 3 lignes, « 3 articles » ; Youssef :
+« Aucun article pour ce filtre. ». Les pastilles restent 64, 4 et 3 : elles comptent tout le stock. Serveur : le filtre n'est pas sur
+`origin/main`, il est écrit dans `origin/claude/l5-stock-lot1` (`profil_article.py::filtrer_par_lieu`, borné à la société ; lu, non joué).
+Ne pas livrer l'écran avant lui : le code de `main` ne lit pas ce paramètre sur `produits/`, la liste resterait entière sous le nom d'un lieu.
+
+### « Commander la sélection »
+
+Un article : « Préparer la commande », `?article=2&quantite=5`. Trois : `?articles=2:5,6:10,8:500`. Un article sans quantité proposée est
+annoncé « hors commande ». Un seul or. **D. L'arrivée ne suit pas** : `Achats.jsx` de `origin/lane/l5stk-achats` ne lit que `article` et
+`quantite` ; `articles` est ignoré, la sélection se perd sans un mot (lu ; ici Achats est encore une page vide). À corriger dans cette lane.
+
+### Contrôles et limites
+
+`Produits.test.jsx` : 14 sur 14. `pdfBlob.test.mjs` : 11 sur 11. Non couvert : serveur réel, Safari, affichage du PDF par un navigateur avec
+visionneuse (le Chromium du banc le télécharge), téléphone, enregistrement d'un nouvel article.
