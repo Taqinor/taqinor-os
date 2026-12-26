@@ -10,6 +10,7 @@ from apps.installations import selectors_series_relevees as chantiers
 from apps.installations.nom_client import nom_personne
 from apps.installations.selectors_rangement import rangements_du_depot
 
+from .lieux import est_camionnette
 from .models import LigneGeste, LigneReceptionFournisseur, Produit, ReceptionFournisseur
 from .profil_article import poser_noms_courts
 from .services_gestes import nom_du_chantier
@@ -88,12 +89,13 @@ def _vie(company, produit, cle, traces):
     # Une ligne du registre écrite PAR un geste (numéro inconnu jusque-là) n'est pas une étape de plus.
     if registre is not None and not etapes and not any(m['instant'] <= registre.date_creation for m in mouvements):
         etapes.append(_etape('enregistre', registre.date_creation, 'libre', registre.created_by))
-    etapes = sorted(etapes + mouvements, key=lambda e: (e['date'], e['instant']))
+    etapes = sorted(etapes + mouvements, key=_rang)
     etat, derniere = _etat(registre, etapes, mouvements)
-    if etat in ('promis', 'sorti', 'retourne') and derniere['etape'] != etat:
-        derniere = _etape(etat, registre.date_modification, etat, chantier=registre.installation)
+    if derniere is None or (etat in ('promis', 'sorti', 'retourne') and derniere['etape'] != etat):
+        derniere = _du_registre(registre, etat)
         etapes.append(derniere)
-    chantier = derniere['chantier'] if etat in ('promis', 'charge', 'pose', 'sorti') else None
+    chantier = (registre.installation if registre else derniere['chantier']) if etat in (
+        'promis', 'charge', 'pose', 'sorti') else None
     return {
         'etat': etat, 'lieu': _lieu(company, produit, etat, registre, derniere),
         'chantier': _chantier(chantier), 'depuis': derniere['date'].isoformat(),
@@ -105,18 +107,34 @@ def _vie(company, produit, cle, traces):
 
 
 def _etat(registre, etapes, mouvements):
-    """Le dernier mouvement décide ; le registre complète (promesse, retour au
-    fournisseur) ou parle seul quand rien n'a bougé."""
-    bouge = max(mouvements, key=lambda e: (e['date'], e['instant']), default=None)
-    etat = bouge['etat'] if bouge else None
-    ecrit = _DU_REGISTRE.get(registre.statut) if registre is not None else None
-    sorti_depuis = ecrit == 'sorti' and bouge is not None and registre.date_modification > bouge['instant']
-    if ecrit == 'retourne' or sorti_depuis or (etat is None and ecrit) or (etat == 'libre' and ecrit == 'promis'):
-        etat = ecrit
-    if etat is None:
+    """Le registre fait foi quand il connaît le numéro : une seule vérité. Rend
+    ``(état, étape qui l'a donné)`` ; None quand aucune étape ne le raconte."""
+    bouge = max(mouvements, key=_rang, default=None)
+    if registre is None:
+        if bouge:
+            return bouge['etat'], bouge
         annulee = etapes[-1]['reception'] is not None and etapes[-1]['etat'] == 'retourne'
-        etat = 'retourne' if annulee else 'libre'
-    return etat, bouge or etapes[-1]
+        return ('retourne' if annulee else 'libre'), etapes[-1]
+    etat = _DU_REGISTRE[registre.statut]
+    if registre.statut in ('en_stock', 'reserve') and est_camionnette(registre.emplacement):
+        etat = 'charge'
+    du_meme = [m for m in mouvements if m['etat'] == etat and (
+        etat not in ('charge', 'pose') or getattr(m['chantier'], 'pk', None) == registre.installation_id)]
+    derniere = max(du_meme, key=_rang, default=None)
+    if derniere is None and etat == 'libre':
+        derniere = bouge or etapes[-1]
+    return etat, derniere
+
+
+def _du_registre(registre, etat):
+    """L'étape que seul le registre connaît, à la date où il a été écrit."""
+    return _etape(etat, registre.date_modification, etat,
+                  chantier=None if etat == 'retourne' else registre.installation,
+                  lieu=registre.emplacement if etat == 'charge' else None)
+
+
+def _rang(etape):
+    return etape['date'], etape['instant']
 
 
 def _reception(ligne):
@@ -159,7 +177,7 @@ def _lieu(company, produit, etat, registre, derniere):
     """Où est l'appareil ; rien quand il a quitté la société."""
     if etat not in ('libre', 'promis', 'charge'):
         return None
-    lieu = derniere['lieu'] if etat == 'charge' else (registre and registre.emplacement) or derniere['lieu']
+    lieu = (registre and registre.emplacement) or derniere['lieu']
     if lieu is None:
         return None
     casier = None
