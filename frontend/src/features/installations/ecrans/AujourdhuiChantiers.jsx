@@ -776,6 +776,18 @@ function Equipe({ t, lueA }) {
    `causes` absent (ancien contrat) = le pictogramme de la maquette. */
 const ventSeul = (m) => Array.isArray(m.causes) && m.causes.includes('vent') && !m.causes.includes('pluie')
 
+// Lot 5, D1 — la phrase du Planning : ce compte ne lit pas toute la journée de cette équipe
+// (`lecture_partielle`), il ne peut donc pas la dire sans chantier.
+const NON_VISIBLE = 'Non visible avec votre compte'
+function phraseRestee(e) {
+  if (e.statut === 'indisponible') {
+    const motif = motifEquipe(e) ? `${motifEquipe(e)}${e.jusquau ? ' inclus' : ''}` : `indisponible, motif ${A_RENSEIGNER}`
+    return e.lecture_partielle ? motif[0].toUpperCase() + motif.slice(1) : `Pas de chantier : ${motif}`
+  }
+  if (e.statut === 'dispo') return e.lecture_partielle ? NON_VISIBLE : 'Pas de chantier aujourd\'hui'
+  return faitReel(e) ?? (e.statut === 'rentre' ? 'Rentrée au dépôt' : 'Travail terminé')
+}
+
 function Terrain({ terrain, equipes, meteo, voirPlanning, lueA }) {
   const dehors = new Set(terrain.map((t) => t.equipe))
   const restees = equipes.filter((e) => !dehors.has(e.nom) && ['indisponible', 'dispo', 'rentre', 'terminee'].includes(e.statut))
@@ -792,11 +804,7 @@ function Terrain({ terrain, equipes, meteo, voirPlanning, lueA }) {
             <span className="ch-auj__initiale" aria-hidden="true">{e.initiale || '·'}</span>
             <div className="ch-auj__ligne-texte">
               <span className="ch-auj__fort">{e.nom}</span>
-              <span className="ch-auj__detail">
-                {e.statut === 'indisponible'
-                  ? `Pas de chantier : ${motifEquipe(e) ? `${motifEquipe(e)}${e.jusquau ? ' inclus' : ''}` : `indisponible, motif ${A_RENSEIGNER}`}`
-                  : e.statut === 'dispo' ? 'Pas de chantier aujourd\'hui' : faitReel(e) ?? (e.statut === 'rentre' ? 'Rentrée au dépôt' : 'Travail terminé')}
-              </span>
+              <span className="ch-auj__detail">{phraseRestee(e)}</span>
             </div>
             {voirPlanning ? <Link to={PLANNING} className="ch-auj__lien-action">Voir le planning</Link> : null}
           </div>
@@ -923,7 +931,7 @@ function trouver(q, donnees, { liste, series }, voirPlanning) {
     }))
   const occupees = new Set([...connus.values()].flatMap((c) => [...c.equipes]))
   const libres = (donnees.equipes_sorties?.detail ?? []).filter((e) => e.nom && !occupees.has(e.nom) && contient(e.nom))
-    .map((e) => ({ cle: `e${e.nom}`, vers: voirPlanning ? PLANNING : null, titre: e.nom, detail: 'Aucun chantier dans les 7 prochains jours' }))
+    .map((e) => ({ cle: `e${e.nom}`, vers: voirPlanning ? PLANNING : null, titre: e.nom, detail: e.lecture_partielle ? NON_VISIBLE : 'Aucun chantier dans les 7 prochains jours' }))
   return [...libres, ...chantiers]
 }
 
@@ -1053,10 +1061,10 @@ function phraseEquipes(eq, terrain) {
   const de = (garde) => new Set(terrain.filter(garde).map((t) => t.equipe))
   // La tuile s'appelle « Équipes sorties » : les noms seuls, pour tenir en deux lignes.
   const [attendues, revenues] = [de(() => true), de((t) => t.statut === 'rentre')]
-  const quoi = (e) => (e.statut !== 'dispo' ? e.statut : revenues.has(e.nom) ? 'rentre' : attendues.has(e.nom) ? 'attendue' : 'libre')
+  const quoi = (e) => (e.statut !== 'dispo' ? e.statut : revenues.has(e.nom) ? 'rentre' : attendues.has(e.nom) ? 'attendue' : e.lecture_partielle ? 'cachee' : 'libre')
   // T12-AU-3 — « Hamza : rentrée » ne se coupe pas : le dernier nom garde son état sur sa ligne.
   const dire = (es, suite) => (es.length ? `${enMots(es.map((e) => e.nom.replace(/^Équipe /, '')))}${` : ${suite(es.length > 1 ? 's' : '')}`.replaceAll(' ', '\u00a0')}` : null)
-  return [['libre', () => 'sans chantier'], ['terminee', () => 'travail terminé'], ['rentre', (s) => `rentrée${s}`], ['attendue', (s) => `pas encore partie${s}`]]
+  return [['libre', () => 'sans chantier'], ['terminee', () => 'travail terminé'], ['rentre', (s) => `rentrée${s}`], ['attendue', (s) => `pas encore partie${s}`], ['cachee', (s) => `non visible${s} avec votre compte`]]
     .map(([cle, suite]) => dire(libres.filter((e) => quoi(e) === cle), suite)).filter(Boolean).join(' · ')
 }
 

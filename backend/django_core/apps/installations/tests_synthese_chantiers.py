@@ -1644,6 +1644,56 @@ class ContratLot3SyntheseTests(TestCase):
                          [(hamza.pk, 'sur_site')])
         self.assertEqual((bloc['sorties'], bloc['total']), (1, 1))
 
+    def test_equipe_d_un_autre_dite_en_lecture_partielle_sans_nommer_le_chantier(self):
+        """Lot 5, D1 — l'équipe Karim pose aujourd'hui sur un chantier que ce
+        technicien ne lit pas : il lisait « Pas de chantier aujourd'hui ». Sa
+        ligne est dite en ``lecture_partielle``, comme au Planning, et rien de
+        la réponse ne nomme le chantier. Une équipe d'un autre vraiment libre
+        est dite pareil (rien n'est révélé) ; la sienne ne l'est pas ; le
+        Responsable et le Directeur lisent tout, comme avant."""
+        import json
+
+        from django.core.serializers.json import DjangoJSONEncoder
+
+        from apps.installations.models import Equipe, Intervention
+        tech = self._profil('Technicien')
+        karim, omar, sienne = (
+            Equipe.objects.create(company=self.company, nom=nom)
+            for nom in ('Équipe Karim', 'Équipe Omar', 'Équipe Hamza'))
+        sienne.membres.set([tech])
+        cache = self._chantier(site_ville='Ouarzazate')
+
+        def pose(inst, equipe, date, **champs):
+            return Intervention.objects.create(
+                company=self.company, installation=inst, type_intervention='pose',
+                date_prevue=date, equipe_ref=equipe, statut='prete', **champs)
+        pose(cache, karim, self.jour)
+        # Demain, il épaule les deux équipes : elles lui sont donc montrées.
+        for equipe in (karim, omar):
+            pose(self._chantier(), equipe, self.jour + timedelta(days=1), technicien=tech)
+        data = self._get('aujourdhui', _api(tech))
+        detail = {d['nom']: (d['statut'], d['etat_libelle'], d['lecture_partielle'])
+                  for d in data['equipes_sorties']['detail']}
+        self.assertEqual(detail, {'Équipe Karim': ('dispo', None, True),
+                                  'Équipe Omar': ('dispo', None, True),
+                                  'Équipe Hamza': ('dispo', None, False)})
+        servi = json.dumps(data, cls=DjangoJSONEncoder, ensure_ascii=False)
+        self.assertNotIn(cache.reference, servi)
+        self.assertNotIn('Ouarzazate', servi)
+        # La même équipe, la même réponse à son Planning.
+        lundi = self.jour - timedelta(days=self.jour.weekday())
+        r = _api(tech).get(f'{BASE}planning-semaine/', {'debut': lundi.isoformat()})
+        self.assertEqual(r.status_code, 200, r.data)
+        planning = {e['nom']: e['lecture_partielle'] for e in r.data['equipes']}
+        self.assertEqual({nom: planning[nom] for nom in detail},
+                         {nom: d[2] for nom, d in detail.items()})
+        for role in ('Responsable', 'Directeur'):
+            with self.subTest(role=role):
+                data = self._get('aujourdhui', _api(self._profil(role)))
+                self.assertFalse(any(d['lecture_partielle']
+                                     for d in data['equipes_sorties']['detail']))
+                self.assertIn(cache.pk, [t['installation_id'] for t in data['sur_le_terrain']])
+
     def test_a_deplacer_pose_et_raccordement_de_la_meme_equipe(self):
         """Une équipe attendue le même jour en pose chez l'un et en
         raccordement chez l'autre : les deux lignes sont « à déplacer ». Échoue

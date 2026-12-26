@@ -122,6 +122,30 @@ describe('ACHT1311 — vue Aujourd\'hui', () => {
     expect(etat.closest('.ch-auj__equipe').textContent).not.toContain('En route')
   })
 
+  it('lot 5, D1 — l\'équipe d\'un autre, lue en partie : « non visible avec votre compte », jamais « sans chantier »', async () => {
+    const d = exemple()
+    d.sur_le_terrain = []
+    d.jours = []
+    d.equipes_sorties = { sorties: 0, total: 2, detail: d.equipes_sorties.detail.slice(0, 2)
+      .map((e, i) => ({ ...e, statut: 'dispo', depuis: null, etat_libelle: null, lecture_partielle: i === 0 })) }
+    const { container } = rendre(d)
+    const lignes = [...container.querySelectorAll('.ch-auj__equipe--libre')].map((l) => l.querySelector('.ch-auj__detail').textContent)
+    expect(lignes).toEqual(['Non visible avec votre compte', 'Pas de chantier aujourd\'hui'])
+    const tuile = screen.getByRole('region', { name: 'Équipes sorties' }).textContent.replaceAll('\u00a0', ' ')
+    expect(tuile).toContain('Youssef : sans chantier · Hamza : non visible avec votre compte')
+    await userEvent.setup().type(screen.getByRole('searchbox'), 'hamza')
+    expect(await screen.findByRole('link', { name: /Équipe Hamza.*Non visible avec votre compte/ })).toBeInTheDocument()
+  })
+
+  it('lot 5, D1 — l\'équipe d\'un autre, absente : son absence est dite, jamais « Pas de chantier »', () => {
+    const d = exemple()
+    d.sur_le_terrain = []
+    d.equipes_sorties.detail = d.equipes_sorties.detail.slice(2).map((e) => ({ ...e, lecture_partielle: true }))
+    const { container } = rendre(d)
+    const ligne = container.querySelector('.ch-auj__equipe--libre .ch-auj__detail').textContent
+    expect(ligne).toMatch(/^Véhicule au garage jusqu'à .* inclus$/)
+  })
+
   it('ACHT1444 — arrivée puis retour au dépôt : « Rentrée au dépôt », jamais « Pas de chantier aujourd\'hui »', () => {
     const d = exemple()
     d.sur_le_terrain = [{ ...d.sur_le_terrain[0], statut: 'rentre', depuis: null, etat_libelle: null, arrivee_prevue: null }]
