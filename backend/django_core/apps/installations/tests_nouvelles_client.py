@@ -71,7 +71,7 @@ class NouvellesApresLaPoseTests(SimpleTestCase):
                 _, etapes = _etapes(Installation(statut=atteint), pose)
                 self.assertEqual([(n['date'], n['texte']) for n in nouvelles(etapes)], [
                     (pose.isoformat(), 'La pose a commencé.'),
-                    (signe.isoformat(), 'Votre devis est signé.')])
+                    (signe.isoformat(), 'Votre devis est accepté.')])
 
 
 class NouvellesSurLaPageTests(TestCase):
