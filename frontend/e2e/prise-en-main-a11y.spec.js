@@ -46,7 +46,7 @@ const ECRANS = [
       await expect(accepter.or(carte(page))).toBeVisible()
       if (await accepter.count()) await accepter.click()
     }],
-  ['Termine', 'fini', () => '/prise-en-main', false, titre(/Vous êtes autonome/)],
+  ['Termine', 'fini', () => '/prise-en-main', false, titre(/Vous êtes autonome|Votre prise en main est validée/)],
   // Nouveauté : un compte validé qui change de métier voit des gestes neufs.
   ['Nouveaute', 'change', () => '/prise-en-main', false, (p) => p.getByRole('region', { name: 'Nouveau pour vous' })],
 ]

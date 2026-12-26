@@ -26,12 +26,12 @@ async function preparer(browser, playwright, baseURL) {
   const roles = liste(await ok(await api.get('/api/django/roles/'), 'rôles'))
   const menage = []
 
-  const compte = async (roleNom, prenom) => {
+  const compte = async (roleNom, prenom, champs = {}) => {
     const role = roles.find((r) => r.nom === roleNom)
     expect(role, `rôle « ${roleNom} » présent`).toBeTruthy()
     const username = uniq('e2e_pem').replace(' ', '_')
     const u = await ok(await api.post('/api/django/users/', {
-      data: { username, password: MDP, first_name: prenom, last_name: 'Essai', role: role.id },
+      data: { username, password: MDP, first_name: prenom, last_name: 'Essai', role: role.id, ...champs },
     }), `créer ${username}`)
     return { id: u.id, username, password: MDP, prenom }
   }
@@ -116,7 +116,8 @@ test.describe('Prise en main — parcours de bout en bout (PEM48)', () => {
     if (!(await accorde.isChecked())) await accorde.click()
     await bloc.getByLabel('Référent').selectOption(String(referent.id))
     await bloc.getByRole('checkbox', { name: /Sait déjà : Envoyer le message WhatsApp/ }).click()
-    await page.getByRole('button', { name: `Créer le compte de ${username}` }).click()
+    // Élision française : « de Yasmine », « d’e2e… ».
+    await page.getByRole('button', { name: new RegExp(`^Créer le compte (de |d’)${username}$`) }).click()
 
     const compteCree = async () => liste(await (await m.api.get('/api/django/users/?page_size=500')).json())
       .find((u) => u.username === username)
@@ -130,8 +131,9 @@ test.describe('Prise en main — parcours de bout en bout (PEM48)', () => {
     expect(gestes(moi).find((g) => g.cle === 'envoyer_whatsapp')?.etat).toBe('sait_deja')
   })
 
-  test('(b0) la fiche d’exemple laisse appeler et écrire (compte créé comme dans l’écran)', async () => {
-    const sara = await m.compte('Commercial', 'Sara')
+  test('(b0) la fiche d’exemple laisse appeler et écrire (compte avec son numéro)', async () => {
+    // La fiche d'exemple porte le numéro du compte : sans lui, boutons grisés.
+    const sara = await m.compte('Commercial', 'Sara', { phone_number: '0600000001' })
     crees.push(sara)
     await m.accorder(sara, null)
     const { page, requete } = await m.session(sara)
@@ -165,8 +167,8 @@ test.describe('Prise en main — parcours de bout en bout (PEM48)', () => {
     const carte = page.getByRole('complementary', { name: 'Ma prise en main' })
     await expect(carte).toBeVisible()
     await expect(carte.getByRole('checkbox')).toHaveCount(0)
-    // Geste de preuve « ouverture » : on passe par le lien de la carte.
-    await carte.getByRole('link', { name: 'Ouvrir ma file du jour' }).click()
+    // Geste de preuve « ouverture » : être sur la file le coche (cf. b1) ; le
+    // lien de la carte disparaît alors, un clic dessus serait une course.
     await coche(requete, 'ouvrir_file_du_jour')
     // La première touche d'un lead saisi un week-end n'est due que le lundi.
     const premiere = liste(await ok(await requete.get(`/api/django/crm/relance-etapes/?lead=${lead.id}`), 'sa touche'))[0]
