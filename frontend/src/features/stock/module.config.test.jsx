@@ -23,7 +23,12 @@ describe('stock — module.config (ODY17)', () => {
     // par un lien depuis /stock/fournisseurs (comme FournisseurFiche360
     // partout ailleurs dans l'app) — jamais une entrée de nav dédiée.
     const PARAM_ROUTES_EXEMPTES = new Set(['/stock/fournisseurs/:id/360'])
-    const navPaths = new Set(config.nav.items.map((i) => i.to))
+    // Stock L5 : une adresse rangée sous « Plus » (vues.js) est atteignable aussi.
+    const { GROUPES_PLUS } = await import('./vues.js')
+    const navPaths = new Set([
+      ...config.nav.items.map((i) => i.to),
+      ...GROUPES_PLUS.flatMap((g) => g.lignes).map((l) => (l.to ?? l.hors).split('?')[0]),
+    ])
     const orphelines = config.routes
       .map((r) => r.path)
       .filter((p) => !PARAM_ROUTES_EXEMPTES.has(p) && !navPaths.has(p))

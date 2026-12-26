@@ -1,0 +1,34 @@
+/* Stock L5 — le genre de dessin d'un article : d'abord le type déclaré de sa catégorie, sinon les mots de
+   son nom et de sa catégorie. `null` = inconnu (l'écran dessine une boîte, jamais un autre matériel). */
+const PAR_TYPE = {
+  panneau: 'panneau', onduleur: 'onduleur', batterie: 'batterie', pompe: 'pompe', variateur: 'variateur', cable: 'cable',
+  protection: 'coffret', coffret: 'coffret',
+}
+// Ordre voulu : le plus précis d'abord (« coffret variateur » est un coffret, « câble de pompe » un câble).
+const PAR_MOT = [
+  [/\bmc4\b|connecteur/, 'connecteur'],
+  [/coffret|disjoncteur|parafoudre|sectionneur|fusible/, 'coffret'],
+  [/\bcables?\b|touret/, 'cable'],
+  [/crochet|fixation|\bvis\b|bride/, 'crochet'],
+  [/\brails?\b|structure|profile/, 'rail'],
+  [/variateur|\bvfd\b/, 'variateur'],
+  [/pompe/, 'pompe'],
+  [/batterie/, 'batterie'],
+  [/onduleur/, 'onduleur'],
+  [/panneau|module pv/, 'panneau'],
+]
+const sansAccent = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
+export function genreArticle(produit) {
+  if (!produit) return null
+  const categorie = produit.categorie && typeof produit.categorie === 'object' ? produit.categorie : null
+  const type = produit.categorie_type ?? categorie?.type_equipement
+  if (PAR_TYPE[type]) return PAR_TYPE[type]
+  const nom = sansAccent(produit.nom ?? produit.designation ?? produit.produit_nom)
+  const famille = sansAccent(categorie?.nom ?? produit.categorie_nom)
+  for (const texte of [nom, famille]) {
+    const trouve = texte && PAR_MOT.find(([motif]) => motif.test(texte))
+    if (trouve) return trouve[1]
+  }
+  return null
+}
