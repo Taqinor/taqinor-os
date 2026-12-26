@@ -492,6 +492,14 @@ describe('FinDeJournee (ACHT1361)', () => {
       expect(regle('.chantiers-v2 .ch-fin__photo-nettoye::before')).toMatch(/inset: -12px -4px/)
     })
 
+    it('la photo du chantier nettoyé, fermée, ne ressemble plus à un lien à toucher', async () => {
+      const regle = await feuille()
+      const ferme = regle('.chantiers-v2 .ch-fin__photo-nettoye:disabled')
+      expect(ferme).toContain('color: var(--ch-texte-3)')
+      expect(ferme).toContain('text-decoration: none')
+      expect(ferme).toContain('cursor: not-allowed')
+    })
+
     it('tour 4 — mot pour demain sans réseau : gardé dans la file, sans alerte', async () => {
       installationsApi.noterMuet.mockRejectedValueOnce(RESEAU)
       render(<FinDeJournee stop={arret('exemple')} date={DATE} onRetour={() => {}} />)
