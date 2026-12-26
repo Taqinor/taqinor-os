@@ -4,17 +4,16 @@
 //
 // Auto-déclenché à la première connexion d'un administrateur (fenêtre de 30
 // jours depuis `Company.date_creation`, même patron que NTDMO15) — voir le
-// petit effet ajouté dans `components/PremiersPasWidget.jsx`, qui navigue ici
+// petit effet de `pages/Dashboard.jsx`, qui navigue ici
 // dès que l'item de catalogue `assistant_demarrage` (NTDMO26, ajouté à
 // `apps/onboarding/services.py::DEFAULT_ITEMS`) est présent et non fait.
 //
 // 4 étapes, JAMAIS bloquant : « Passer, je configurerai plus tard » ferme le
 // wizard DÉFINITIVEMENT pour cet utilisateur (masque l'item `assistant_
 // demarrage` via l'endpoint générique `POST onboarding/progress/{id}/
-// ignorer/`, déjà utilisé par le widget « Premiers pas » — aucun nouvel
-// endpoint backend). Chaque étape complétée coche directement l'item de
+// ignorer/` — aucun nouvel endpoint backend). Chaque étape complétée coche directement l'item de
 // checklist pertinent (`POST onboarding/progress/{id}/marquer-fait/`, WIR59)
-// pour qu'il apparaisse fait dans le widget « Premiers pas » (NTDMO13).
+// pour que l'avancement serveur le compte.
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import api from '../../api/axios'

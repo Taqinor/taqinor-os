@@ -106,9 +106,8 @@ const MODELES_BRANDES_TAB = { key: 'modeles_brandes', label: 'Modèles brandés'
 // PACT123 — onglet « Exports planifiés » (core.ScheduledExport FG383 : livraison
 // récurrente SFTP/S3, distincte de l'export manuel de l'onglet « Données »).
 const EXPORTS_PLANIFIES_TAB = { key: 'exports_planifies', label: 'Exports planifiés', group: 'avance' }
-// NTDMO27 — onglet « Démo & Onboarding » (regroupe mode présentation NTDMO10,
-// reset démo NTDMO7, « Revoir les visites guidées » NTDMO16 et le toggle
-// global `tours_actifs`). Ajouté localement, même logique que N96/N94/etc.
+// NTDMO27 — onglet « Démo & Onboarding » (mode présentation NTDMO10, reset
+// démo NTDMO7). Ajouté localement, même logique que N96/N94/etc.
 const DEMO_ONBOARDING_TAB = { key: 'demo_onboarding', label: 'Démo & Onboarding', group: 'general' }
 
 // APAR38 — onglets qui ÉCRIVENT des réglages de la société (garde serveur
@@ -118,7 +117,7 @@ const DEMO_ONBOARDING_TAB = { key: 'demo_onboarding', label: 'Démo & Onboarding
 const TABS_ECRITURE_PARAMETRES = [
   'societe', 'leads', 'devis', 'avance', 'messages', 'email', 'statuts',
   'automatisations', 'notifications',
-  // APUB57 — masquer/démasquer un conseil « Premiers pas » exige parametres_modifier.
+  // Mode présentation et remise à zéro de la démo écrivent sur la société.
   'demo_onboarding',
 ]
 
@@ -167,7 +166,9 @@ export default function ParametresEntreprise() {
   const searchResults = searchSettings(search)
   // Liste d'onglets affichée = onglets partagés + N96 (2FA) + N94 (traductions)
   // + XPLT23 (confidentialité) + ODX5 (applications).
-  const allTabs = TOUS_LES_ONGLETS
+  // PEM50 — l'onglet « Démo » n'a de contenu que sur une société de démonstration.
+  const estDemo = useSelector(s => Boolean(s.auth?.user?.company_est_demo))
+  const allTabs = estDemo ? TOUS_LES_ONGLETS : TOUS_LES_ONGLETS.filter(t => t !== DEMO_ONBOARDING_TAB)
   // VX35 — onglets rangés en familles pour la sidebar verticale (ordre =
   // SETTINGS_GROUPS). groupTabs garantit qu'aucun onglet ne disparaît.
   const tabGroups = groupTabs(allTabs)

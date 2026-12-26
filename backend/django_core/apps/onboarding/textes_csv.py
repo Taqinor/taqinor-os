@@ -1,11 +1,10 @@
-"""NTDMO36 — export/réimport CSV des textes FR du produit (visites guidées
-NTDMO14 + checklist « Premiers pas » NTDMO11) pour relecture hors-ERP.
+"""NTDMO36 — export/réimport CSV des textes FR du produit (checklist
+« Premiers pas » NTDMO11) pour relecture hors-ERP.
 
 Trois colonnes : ``cle_stable``, ``ecran_cible``, ``texte_fr``. La clé stable
 sert d'identifiant de correspondance à la réimportation (jamais de doublon) :
 
-* ``item:<key>``                 → ``OnboardingChecklistItem.libelle`` ;
-* ``tour:<tour_key>#<ordre>:titre`` / ``…:texte`` → ``ProductTourStep``.
+* ``item:<key>`` → ``OnboardingChecklistItem.libelle``.
 
 Portée : les lignes du catalogue GLOBAL (``company`` NULL) et celles de la
 société de l'appelant. À la réimportation, une ligne de catalogue global n'est
@@ -19,7 +18,7 @@ import io
 from django.db import transaction
 from django.db.models import Q
 
-from .models import OnboardingChecklistItem, ProductTourStep
+from .models import OnboardingChecklistItem
 
 COLONNES = ['cle_stable', 'ecran_cible', 'texte_fr']
 _DANGEREUX = ('=', '+', '-', '@')
@@ -49,19 +48,13 @@ def lignes_export(company):
     catalogue global (même ``key``), seule sa surcharge est exportée — deux
     lignes ``item:<key>`` se résoudraient sur la même surcharge à la
     réimportation et le texte global écraserait la modification de la
-    société. (Les étapes de tour sont uniques par ``tour_key``/``ordre``.)"""
+    société."""
     items = {}
     for it in _portee(OnboardingChecklistItem.objects.all(), company).order_by(
             'ordre', 'key'):
         if it.key not in items or it.company_id is not None:
             items[it.key] = it  # la surcharge société l'emporte, place gardée
-    lignes = [[f'item:{it.key}', it.lien, it.libelle] for it in items.values()]
-    for st in _portee(ProductTourStep.objects.all(), company).order_by(
-            'tour_key', 'ordre'):
-        base = f'tour:{st.tour_key}#{st.ordre}'
-        lignes.append([f'{base}:titre', st.ecran_cible, st.titre])
-        lignes.append([f'{base}:texte', st.ecran_cible, st.texte])
-    return lignes
+    return [[f'item:{it.key}', it.lien, it.libelle] for it in items.values()]
 
 
 def exporter_csv(company):
@@ -117,20 +110,8 @@ def importer_csv(contenu, company, *, peut_ecrire_global=False):
 
 def _resoudre(cle, company):
     """``(objet, champ)`` pour une clé stable, ``(None, None)`` si inconnue."""
-    try:
-        if cle.startswith('item:'):
-            obj = _portee(OnboardingChecklistItem.objects.all(), company).filter(
-                key=cle[5:]).order_by('company_id').first()
-            return (obj, 'libelle') if obj else (None, None)
-        if cle.startswith('tour:'):
-            reste, champ = cle[5:].rsplit(':', 1)
-            tour_key, ordre = reste.rsplit('#', 1)
-            if champ not in ('titre', 'texte'):
-                return None, None
-            obj = _portee(ProductTourStep.objects.all(), company).filter(
-                tour_key=tour_key, ordre=int(ordre)).order_by(
-                'company_id').first()
-            return (obj, champ) if obj else (None, None)
-    except ValueError:
-        return None, None
+    if cle.startswith('item:'):
+        obj = _portee(OnboardingChecklistItem.objects.all(), company).filter(
+            key=cle[5:]).order_by('company_id').first()
+        return (obj, 'libelle') if obj else (None, None)
     return None, None

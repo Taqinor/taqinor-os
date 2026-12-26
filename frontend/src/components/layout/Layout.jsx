@@ -8,8 +8,6 @@ import Header from './Header'
 import BottomTabBar from './BottomTabBar'
 import RouteFocus from './RouteFocus'
 import UsageTracker from './UsageTracker'
-import OnboardingCoachmarks from '../../features/onboarding/OnboardingCoachmarks'
-import ProductTour from '../ProductTour'
 import { OfflineBanner } from '../../ui/OfflineState'
 import AppLockGate from '../../features/pwa/AppLockGate'
 import PrechargementTournee from '../../features/offlinesync/PrechargementTournee'
@@ -77,7 +75,7 @@ let memoire = { compte: null, donnees: undefined }
 
 function usePriseEnMainCoquille(user, connecte, pathname) {
   const navigate = useNavigate()
-  // Fonction éteinte pour la société : ni lecture, ni « ? Aide », ni accueil ; les anciennes aides restent.
+  // Fonction éteinte pour la société : ni lecture, ni « ? Aide », ni accueil.
   const allumee = useModuleActif('prise_en_main')
   const interne = allumee && connecte && user?.id != null && !isPortalUser(user)
   const compte = interne ? user.id : null
@@ -229,22 +227,12 @@ export default function Layout({ children }) {
           <CopilotPanel />
         </Suspense>
       )}
-      {/* PEM33 — avec la prise en main, les deux anciennes aides ne s'ouvrent plus ;
-          on attend de savoir avant d'ouvrir l'une ou l'autre. */}
+      {/* PEM33 — l'aide posée, seule aide à l'écran ; on attend de savoir. */}
       {priseEnMain && (
         <Suspense fallback={null}>
           <AidePosee donnees={priseEnMain} ecran={pathname} />
         </Suspense>
       )}
-      {/* FG16 — Guide d'accueil (coachmarks) : monté une fois, ne s'affiche
-          qu'à la première visite (drapeau localStorage) et rejouable depuis
-          les Paramètres. Rend null le reste du temps. */}
-      {priseEnMain === null && <OnboardingCoachmarks />}
-      {/* NTDMO14/15 — visites guidées PAR ÉCRAN (money-path : devis, leads,
-          factures, chantiers, stock, dashboard), suivies côté serveur —
-          distinct du guide global ci-dessus. Rend null hors des écrans
-          ciblés / une fois vu. */}
-      {priseEnMain === null && <ProductTour />}
       {/* TCH123 — hôte des Tâches (saisie depuis n'importe quel écran) : rien sans `taches_voir`. */}
       {peutTaches && <TachesPresence />}
       {/* NTIDE9/NTIDE37 — ORDRE FONDATEUR 2026-08-04 : les deux boutons

@@ -2,15 +2,21 @@ import { useEffect, useMemo, useState } from 'react'
 import { onOfflineOutboxChange } from '../../../lib/offlineOutbox'
 import { binaryOutbox, fieldOutbox } from '../../installations/offline/fieldOutbox'
 import { CHANGEMENT, lireAvecCopie, marquer, ouverturesGardees } from './copieLocale'
-import { lirePriseEnMain } from './priseEnMainApi'
+import { aFaire } from './commun'
+import { lirePriseEnMain, signalerOuverture } from './priseEnMainApi'
 
 const RIEN = { ops: [], ouvertures: [] }
+// Les écrans déjà signalés comme ouverts (jour compris) : une écriture par jour et par session.
+const signales = new Set()
+globalThis.window?.addEventListener('taqinor:auth-logout', () => signales.clear())
 
 /* La réponse « moi » pour l'employé connecté. Rend null tant qu'il n'y a rien à montrer : non
    accordé, ou interrupteur éteint. Sans réseau : la dernière copie (PEM38), et les gestes encore
    dans une file sont marqués « à envoyer » ou « à refaire ».
-   `lire` nul (fonction éteinte pour la société) : aucune lecture, pas même la copie. */
-export default function usePriseEnMain(lire = lirePriseEnMain) {
+   `lire` nul (fonction éteinte pour la société) : aucune lecture, pas même la copie.
+   `ecran` : la clé du geste prouvé par l'ouverture de l'écran hôte (K6). Il se coche d'où qu'on
+   vienne (menu, adresse, carte) ; rien ne part sans accord ni pour un geste déjà coché. */
+export default function usePriseEnMain(lire = lirePriseEnMain, ecran = null) {
   const [donnees, setDonnees] = useState(null)
   const [saisies, setSaisies] = useState(RIEN)
   const [tour, setTour] = useState(0)
@@ -45,6 +51,16 @@ export default function usePriseEnMain(lire = lirePriseEnMain) {
       window.removeEventListener(CHANGEMENT, relire)
     }
   }, [])
+
+  const du = Boolean(ecran) && Boolean(lire) && Boolean(donnees?.paliers.some(
+    (p) => p.gestes.some((g) => g.cle === ecran && aFaire(g))))
+  useEffect(() => {
+    if (!du) return
+    const marque = `${ecran}:${new Date().toDateString()}`
+    if (signales.has(marque)) return
+    signales.add(marque)
+    signalerOuverture(ecran).then(() => setTour((t) => t + 1)).catch(() => {})
+  }, [du, ecran])
 
   return useMemo(() => (lire ? marquer(donnees, saisies) : null), [lire, donnees, saisies])
 }
