@@ -16,6 +16,7 @@ export const OR = 'flex h-[52px] flex-none cursor-pointer items-center justify-c
 export const BOUTON = 'flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border-0 px-4 text-sm font-semibold text-[color:var(--e)] no-underline'
 export const TITRE = 'm-0 font-[family-name:var(--font-display)] tracking-[-0.01em]'
 
+export const aFaire = (g) => g.etat === 'a_faire' || g.etat === 'nouveau'
 export const prenomDe = (nom) => (nom ?? '').split(' ')[0]
 export const chemin = (g) => g.chemin.replace(/\/:[^/]+/g, '')
 
@@ -28,8 +29,8 @@ export const jour = (iso) => format(iso, { weekday: 'short', day: 'numeric', mon
 export const heure = (iso) => format(iso, { hour: 'numeric', minute: '2-digit' }).replace(':', ' h ').replace(/^0/, '')
 
 /* La réponse `moi` : `undefined` pendant la lecture, `null` sans accord ou en
-   erreur. `lire` doit être stable. */
-export function useMoi(lire = lirePriseEnMain) {
+   erreur. `lire` doit être stable ; `cle` qui change fait relire. */
+export function useMoi(lire = lirePriseEnMain, cle = '') {
   const [donnees, setDonnees] = useState(undefined)
   useEffect(() => {
     let vivant = true
@@ -38,6 +39,6 @@ export function useMoi(lire = lirePriseEnMain) {
       .then((d) => { if (vivant) setDonnees(d?.accorde && d.paliers?.length ? d : null) })
       .catch(() => { if (vivant) setDonnees(null) })
     return () => { vivant = false }
-  }, [lire])
+  }, [lire, cle])
   return donnees
 }
