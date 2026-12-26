@@ -207,6 +207,7 @@ export default function LeadWorkspace({
   // entier — on ne dépend que de scalaires.
   const leadId = lead?.id ?? null
   const leadArchived = !!lead?.is_archived
+  const leadExemple = !!(state.server ?? lead)?.exemple // PEM21 (A-14)
   // Ordre fondateur 2026-08-01 — scalaires du recul confirmé, hoistés pour la
   // même raison que ci-dessus (deps du useCallback = scalaires uniquement).
   // L'étape de RÉFÉRENCE est celle du serveur, jamais celle du draft : `stage`
@@ -670,8 +671,8 @@ export default function LeadWorkspace({
       ...SECTION_JUMP_TARGETS.map((s) => ({
         id: `lw-goto-${s.id}`, label: s.label, run: () => goToSection(s.id),
       })),
-    ]
-  }, [mode, leadId, leadArchived, onAction])
+    ].filter((a) => !(leadExemple && ['lw-archive', 'lw-convert'].includes(a.id)))
+  }, [mode, leadId, leadArchived, leadExemple, onAction])
 
   useEffect(() => {
     if (!paletteActions.length) return undefined
@@ -847,7 +848,7 @@ export default function LeadWorkspace({
         </div>
       </header>
 
-      {(state.server ?? lead)?.exemple && <BandeauExemple className="mx-3 mt-2" />}
+      {leadExemple && <BandeauExemple className="mx-3 mt-2" onRetiree={() => { onSaved?.(); onClose?.() }} />}
 
       {state.restored && (
         <div role="status" className="lw-banner lw-banner--info">

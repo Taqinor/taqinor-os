@@ -1076,3 +1076,21 @@ describe('CinClientLie — le CIN du client depuis la fiche du lead', () => {
     expect(screen.getByTestId('lw-cin-ouvrir')).toBeDisabled()
   })
 })
+
+describe('PEM21 (A-14) — sur la fiche d’exemple', () => {
+  it('les gestes d’une vraie fiche sont absents ou grisés, jamais offerts puis refusés', async () => {
+    crmApi.getLeadDuplicates.mockResolvedValueOnce({ data: [{ id: 99, nom: 'Double' }] })
+    render(<IdentityRail state={makeState({ exemple: true })} onAction={vi.fn()} users={[]} />)
+    await waitFor(() => expect(crmApi.getLeadClientMatch).toHaveBeenCalled())
+    expect(screen.queryByText(/doublon/)).toBeNull()
+    expect(screen.queryByRole('button', { name: /Dessiner le toit/ })).toBeNull()
+    expect(screen.getByTestId('assignee')).toBeDisabled()
+    expect(screen.getByText('Fiche d’exemple : elle reste à votre nom.')).toBeInTheDocument()
+    ouvrirPlus()
+    expect(screen.getByRole('menuitem', { name: /Appeler/ })).toBeInTheDocument()
+    for (const nom of [/Archiver/, /Convertir/, /Relancer la cadence/, /Arrêter la cadence/,
+      /questionnaire/, /assistant/]) {
+      expect(screen.queryByRole('menuitem', { name: nom })).toBeNull()
+    }
+  })
+})
