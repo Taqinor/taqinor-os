@@ -8,7 +8,7 @@ import { ArrowLeft, Check } from 'lucide-react'
 import { envoyerMot, lireReferents, lireSuivi, marquerSaitDeja, poserAccord, relancerGeste, validerPret } from './directeurApi'
 import { Attente, Avatar, Cadre, Erreur, Interrupteur } from './directeur'
 import {
-  BOUTON, CARTE, CHAMP, LIEN, OR, TITRE, compter, dateSeule, de, erreursDe, gestesDe, jour, jourHeure, prenom, useLecture,
+  BOUTON, CARTE, CHAMP, LIEN, OR, TITRE, compter, dateSeule, de, erreursDe, gestesDe, heure, jour, jourAHeure, jourHeure, prenom, useLecture,
 } from './outils'
 
 const PROFILS = [
@@ -63,7 +63,9 @@ export default function FicheEmployePage() {
   const [choix, setChoix] = useState(null)
   const [mot, setMot] = useState(null)
   const [confirme, setConfirme] = useState(false)
-  const [relance, setRelance] = useState('')
+  const [retour, setRetour] = useState({})
+  // Le geste déjà relancé dont le renvoi attend un « oui ».
+  const [aRenvoyer, setARenvoyer] = useState('')
 
   if (!suivi.donnees) return <Attente erreur={suivi.erreur} />
   const fiche = suivi.donnees.employes.find((f) => f.employe.id === id)
@@ -75,18 +77,22 @@ export default function FicheEmployePage() {
   const aRegler = gestesDe(fiche).filter((g) => g.etat === 'a_faire' || g.etat === 'nouveau')
   // Le geste qui bloque est proposé d'office.
   const geste = choix ?? (aRegler.some((g) => g.cle === blocage?.geste) ? blocage.geste : '')
-  const texteMot = mot ?? fiche.mot?.texte ?? ''
+  const texteMot = mot ?? ''
+  const titres = new Map(gestesDe(fiche).map((g) => [g.cle, g.titre]))
+  const relances = (fiche.relances ?? []).filter((r) => titres.has(r.geste))
+  const dejaRelance = relances.find((r) => r.geste === geste)
   const possibles = liste.donnees?.referents ?? []
 
   // `ou` : la carte qui porte le geste — l'erreur du serveur s'affiche à côté.
   async function agir(ou, appel, ensuite) {
     setEnvoi(true)
     setErreurs({})
-    setRelance('')
+    setRetour({})
+    setARenvoyer('')
     try {
       const nouvelle = await appel()
       suivi.remplacer({ ...suivi.donnees, employes: suivi.donnees.employes.map((f) => (f.employe.id === id ? nouvelle : f)) })
-      ensuite?.()
+      ensuite?.(nouvelle)
     } catch (e) {
       setErreurs({ [ou]: erreursDe(e) })
     } finally {
@@ -96,6 +102,12 @@ export default function FicheEmployePage() {
   const accord = (champs) => agir('accord', () => poserAccord(id, { accorde: fiche.accorde, ...champs }))
   const valider = (decision) => agir('pret', () => validerPret(id, { decision }), () => setConfirme(false))
   const messages = (ou) => Object.values(erreurs[ou] ?? {}).join(' ')
+  const relancer = () => agir('geste', () => relancerGeste(id, { cle: geste }), () => setRetour({ geste: `Rappel envoyé à ${nom}.` }))
+  const direMot = (texte) => agir('mot', () => envoyerMot(id, { mot: texte }), (nouvelle) => {
+    setMot(null)
+    if (nouvelle.mot) setRetour({ mot: `Envoyé à ${nom}, ${heure(nouvelle.mot.le)}` })
+  })
+  const dit = (ou) => retour[ou] && <p role="status" className="m-0 text-[13px] font-semibold text-[color:var(--v)]">{retour[ou]}</p>
 
   return (
     <Cadre actif="suivi">
@@ -151,28 +163,47 @@ export default function FicheEmployePage() {
           {fiche.accorde && aRegler.length > 0 && (
             <>
               <label className="text-xs text-[color:var(--l)]">Un geste en particulier
-                <select className={`${CHAMP} mt-1`} value={geste} onChange={(e) => setChoix(e.target.value)}>
+                <select className={`${CHAMP} mt-1`} value={geste} onChange={(e) => { setChoix(e.target.value); setARenvoyer('') }}>
                   <option value="">Choisissez un geste</option>
                   {aRegler.map((g) => <option key={g.cle} value={g.cle}>{g.titre}</option>)}
                 </select>
               </label>
               <div className="flex flex-wrap gap-2">
                 <button type="button" className={BOUTON} disabled={envoi || !geste} onClick={() => agir('geste', () => marquerSaitDeja(id, { cle: geste, sait_deja: true }), () => setChoix(null))}>Marquer « sait déjà »</button>
-                <button type="button" className={BOUTON} disabled={envoi || !geste} onClick={() => agir('geste', () => relancerGeste(id, { cle: geste }), () => setRelance(`Rappel envoyé à ${nom}.`))}>Relancer ce geste</button>
+                <button type="button" className={BOUTON} disabled={envoi || !geste} onClick={() => (dejaRelance ? setARenvoyer(geste) : relancer())}>Relancer ce geste</button>
               </div>
+              {dejaRelance && aRenvoyer === geste && (
+                <div role="group" aria-label="Confirmer la relance" className="flex flex-wrap items-center gap-2">
+                  <p className="m-0 w-full text-[13px]">Déjà relancé le {jourAHeure(dejaRelance.le)}. Envoyer un second rappel ?</p>
+                  <button type="button" className={BOUTON} disabled={envoi} onClick={relancer}>Oui, relancer</button>
+                  <button type="button" className={LIEN} onClick={() => setARenvoyer('')}>Annuler</button>
+                </div>
+              )}
             </>
           )}
           <Erreur>{messages('geste')}</Erreur>
-          {relance && <p role="status" className="m-0 text-[13px] font-semibold text-[color:var(--v)]">{relance}</p>}
+          {dit('geste')}
+          {relances.length > 0 && (
+            <ul aria-label="Relances envoyées" className="m-0 list-none p-0 text-xs text-[color:var(--d)]">
+              {relances.map((r) => <li key={r.geste}>{titres.get(r.geste)} : relancé le {jourAHeure(r.le)}</li>)}
+            </ul>
+          )}
         </section>
 
         {fiche.accorde && (
           <section className={`${CARTE} flex flex-col gap-3 p-5`}>
             <h2 className={`${TITRE} text-base`}>Un mot pour {nom}</h2>
             <input aria-label={`Un mot pour ${nom}`} className={CHAMP} maxLength={500} placeholder="Une phrase courte" value={texteMot} onChange={(e) => setMot(e.target.value)} />
-            <button type="button" className={`${BOUTON} self-start`} disabled={envoi || texteMot === (fiche.mot?.texte ?? '')}
-              onClick={() => agir('mot', () => envoyerMot(id, { mot: texteMot }), () => setMot(null))}>Envoyer le mot</button>
+            <button type="button" className={`${BOUTON} self-start`} disabled={envoi || !texteMot.trim()} onClick={() => direMot(texteMot)}>Envoyer le mot</button>
             <Erreur>{messages('mot')}</Erreur>
+            {dit('mot')}
+            {fiche.mot && (
+              <div className="border-0 border-t border-solid border-[var(--t)] pt-2">
+                <p className="m-0 text-[13px] font-semibold">« {fiche.mot.texte} »</p>
+                <p className="m-0 text-xs text-[color:var(--d)]">{[fiche.mot.le && jourAHeure(fiche.mot.le), fiche.mot.auteur && `par ${fiche.mot.auteur}`].filter(Boolean).join(', ')}</p>
+                <button type="button" className={`${LIEN} self-start`} disabled={envoi} onClick={() => direMot('')}>Retirer le mot</button>
+              </div>
+            )}
           </section>
         )}
 

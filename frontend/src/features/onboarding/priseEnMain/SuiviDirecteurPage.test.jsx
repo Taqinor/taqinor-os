@@ -9,7 +9,7 @@ import contrat from '../../../../../backend/django_core/apps/onboarding/contract
 import listeReferents from '../../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_referents.json'
 import SuiviDirecteurPage from './SuiviDirecteurPage'
 import FicheEmployePage from './FicheEmployePage'
-import { lireReferents, lireSuivi, validerPret } from './directeurApi'
+import { envoyerMot, lireReferents, lireSuivi, relancerGeste, validerPret } from './directeurApi'
 import { compter, de } from './outils'
 import { buildModuleRoutes, moduleConfigs, moduleNavSections } from '../../../router/moduleRoutes'
 import { filterNavSections } from '../../../router/moduleGating'
@@ -163,6 +163,38 @@ describe('Prises en main — Directeur', () => {
     monter()
     const carte = await screen.findByRole('article', { name: 'Yasmine El Fassi' })
     expect(carte.textContent).toContain('M. Karim Bennis (Casablanca) · lun. 4 janv. 9 h 31')
+  })
+
+  it('D-08 — la relance laisse sa trace, et le second clic le dit avant d’envoyer', async () => {
+    const relancee = { ...anas, relances: [{ geste: anas.blocage.geste, le: '2026-12-29T09:31:00+01:00' }] }
+    lireSuivi.mockResolvedValue({ ...suivi, employes: [relancee, ...suivi.employes.slice(1)] })
+    relancerGeste.mockResolvedValue(relancee)
+    monter('/prises-en-main/31')
+    const traces = await screen.findByRole('list', { name: 'Relances envoyées' })
+    expect(traces.textContent).toBe('Scanner les numéros de série : relancé le mar. 29 déc. à 8 h 31')
+    await userEvent.click(screen.getByRole('button', { name: 'Relancer ce geste' }))
+    expect(relancerGeste).not.toHaveBeenCalled()
+    expect(screen.getByRole('group', { name: 'Confirmer la relance' }).textContent).toContain('Déjà relancé le mar. 29 déc. à 8 h 31.')
+    await userEvent.click(screen.getByRole('button', { name: 'Oui, relancer' }))
+    expect(relancerGeste).toHaveBeenCalledTimes(1)
+    expect(await screen.findByRole('status')).toHaveTextContent('Rappel envoyé à Anas.')
+  })
+
+  it('D-09 — « Un mot » : envoi confirmé avec l’heure, champ vidé, mot gardé sur la fiche', async () => {
+    const avec = { ...anas, mot: { texte: 'Courage', auteur: 'Reda', le: '2026-12-29T09:31:00+01:00' } }
+    envoyerMot.mockResolvedValue(avec)
+    monter('/prises-en-main/31')
+    const champ = await screen.findByRole('textbox', { name: 'Un mot pour Anas' })
+    await userEvent.type(champ, 'Courage')
+    await userEvent.click(screen.getByRole('button', { name: 'Envoyer le mot' }))
+    expect(envoyerMot).toHaveBeenCalledWith(31, { mot: 'Courage' })
+    expect(await screen.findByRole('status')).toHaveTextContent('Envoyé à Anas, 8 h 31')
+    expect(champ).toHaveValue('')
+    expect(screen.getByText('« Courage »')).toBeInTheDocument()
+    expect(screen.getByText('mar. 29 déc. à 8 h 31, par Reda')).toBeInTheDocument()
+    envoyerMot.mockResolvedValue({ ...avec, mot: null })
+    await userEvent.click(screen.getByRole('button', { name: 'Retirer le mot' }))
+    expect(envoyerMot).toHaveBeenLastCalledWith(31, { mot: '' })
   })
 
   it('interrupteur éteint (404) : rien n’est montré', async () => {

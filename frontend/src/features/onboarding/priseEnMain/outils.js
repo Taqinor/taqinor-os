@@ -26,11 +26,13 @@ const JOUR = { weekday: 'short', day: 'numeric', month: 'short' }
 // Une date seule (« 2026-12-28 ») ne change pas de jour avec le fuseau.
 export const dateSeule = (iso, options = JOUR) => format(new Date(`${iso}T12:00:00Z`), 'UTC', options)
 export const jour = (iso) => format(new Date(iso), fuseauMaroc(new Date(iso)), JOUR)
-export const jourHeure = (iso) => {
+export const heure = (iso) => {
   const d = new Date(iso)
-  const heure = format(d, fuseauMaroc(d), { hour: 'numeric', minute: '2-digit' }).replace(':', ' h ').replace(/^0(?=\d h)/, '')
-  return `${jour(iso)} ${heure}`
+  return format(d, fuseauMaroc(d), { hour: 'numeric', minute: '2-digit' }).replace(':', ' h ').replace(/^0(?=\d h)/, '')
 }
+export const jourHeure = (iso) => `${jour(iso)} ${heure(iso)}`
+// « mar. 29 déc. à 9 h 31 », pour une trace dite en phrase.
+export const jourAHeure = (iso) => `${jour(iso)} à ${heure(iso)}`
 export const prenom = (nom) => nom.split(' ')[0]
 // « de Nour », « d’Anas », « d’Hamid » ; un y suivi d'une voyelle ne s'élide pas (« de Youssef »).
 const ELIDE = /^([aàâeéèêëiîïoôöuùûü]|h|y(?![aàâeéèêëiîïoôöuùûü]))/i

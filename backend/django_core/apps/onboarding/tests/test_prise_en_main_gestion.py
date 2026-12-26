@@ -303,6 +303,26 @@ class GestionTests(ApiTestCase):
                     'sait-deja', {'cle': cle}, self.directeur).status_code,
                     400)
 
+    def test_la_fiche_garde_la_trace_de_la_relance(self):
+        def relancer():
+            return self.agir(
+                'relance', {'cle': 'noter_appel'}, self.referent).json()
+
+        def lue():
+            suivi = self.appeler('suivi', user=self.directeur).json()
+            return next(e for e in suivi['employes']
+                        if e['employe']['id'] == self.employe.pk)
+
+        self.assertEqual(lue()['relances'], [])
+        premiere = relancer()['relances']
+        self.assertEqual([r['geste'] for r in premiere], ['noter_appel'])
+        seconde = relancer()['relances']
+        # Une ligne par geste, à l'heure du dernier envoi, relue de la base.
+        self.assertEqual([r['geste'] for r in seconde], ['noter_appel'])
+        self.assertGreater(instants(seconde[0]['le']),
+                           instants(premiere[0]['le']))
+        self.assertEqual(lue()['relances'], seconde)
+
     def test_mot_et_relance(self):
         rendu = self.agir('mot', {'mot': 'Courage'}, self.referent).json()
         self.assertEqual((rendu['mot']['texte'], rendu['mot']['auteur']),

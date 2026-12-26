@@ -9,16 +9,19 @@ La société vient toujours de l'acteur, jamais du corps de la requête.
 from collections import Counter
 
 from django.contrib.auth import get_user_model
+from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import (
     NotFound, PermissionDenied, ValidationError,
 )
 
+from apps.audit.models import AuditLog
 from apps.notifications.services import notify
 from apps.notifications.types_evenements import EventType
 from apps.roles.models import Role
 from authentication.role_tiers import rang
+from core import audit_registry
 from core.feature_flags import modules_desactives
 
 from . import preuves_prise_en_main as preuves
@@ -29,6 +32,7 @@ from .models import (
 
 MOI_MEME = 'moi_meme'
 JOURS_AVANT_AIDE = 3
+CHAMP_RELANCE = 'relance'
 PALIERS_REQUIS = {
     'aujourd_hui': "aujourd'hui", 'cette_semaine': 'cette semaine'}
 
@@ -205,6 +209,25 @@ def relancer(acteur, cible, cle):
            body=f'{preuves.nom_de(acteur)} vous propose de faire ce geste. '
                 f'{geste.pourquoi}',
            link=geste.chemin, company=cible.company)
+    # La trace que la fiche relit : une ligne du journal, jamais un champ.
+    audit_registry.record(
+        AuditLog.Action.NOTIFY, instance=cible.prise_en_main, user=acteur,
+        company=cible.company,
+        detail=f'Relance « {geste.titre} » à {preuves.nom_de(cible)}',
+        changes=[{'field': CHAMP_RELANCE, 'old': None, 'new': cle}])
+
+
+def _relances(accord):
+    """Les rappels partis, lus au journal : le dernier envoi par geste."""
+    derniers = {}
+    for ligne in AuditLog.objects.filter(
+            company_id=accord.company_id, action=AuditLog.Action.NOTIFY,
+            content_type=ContentType.objects.get_for_model(PriseEnMainAccord),
+            object_id=str(accord.pk)).order_by('timestamp', 'pk'):
+        for champ in ligne.changes or ():
+            if champ.get('field') == CHAMP_RELANCE:
+                derniers[champ['new']] = preuves.heure(ligne.timestamp)
+    return [{'geste': cle, 'le': le} for cle, le in derniers.items()]
 
 
 # ── Valider « Prêt » ───────────────────────────────────────────────────────
@@ -286,7 +309,7 @@ def fiche(cible, accord, masques):
     rendu = {
         **preuves.NON_ACCORDE, 'situation': 'non_accordee', 'a_aider': False,
         'blocage': None, 'dernier_fait': None, 'validation_possible': False,
-        'validation_raison': None, 'employe': {
+        'validation_raison': None, 'relances': [], 'employe': {
             **preuves.compte(cible),
             'arrive_le': timezone.localdate(cible.date_joined)}}
     if accord is None or not accord.accorde:
@@ -295,6 +318,7 @@ def fiche(cible, accord, masques):
     if not accord.pret_le:
         preuves.relire_les_faits(accord)
     rendu.update(preuves.prise_en_main_de(accord, masques))
+    rendu['relances'] = _relances(accord)
     faits = [g for p in rendu['paliers'] for g in p['gestes'] if g['fait_le']]
     dernier = max(faits, key=lambda g: g['fait_le'], default=None)
     rendu['dernier_fait'] = dernier and {
