@@ -4,7 +4,7 @@ export const MAINTENANT = '2026-12-28T08:40:00+01:00'
 const jour = (d, h = '09:00') => `2026-12-${String(d).padStart(2, '0')}T${h}:00+01:00`
 export const page = (results) => ({ count: results.length, next: null, previous: null, results })
 
-const DROITS = ['achats_commander', 'achats_receptionner', 'achats_payer', 'stock_mouvement', 'stock_creer', 'stock_export', 'stock_modifier',
+const DROITS = ['stock_magasin', 'achats_commander', 'achats_receptionner', 'achats_payer', 'stock_mouvement', 'stock_creer', 'stock_export', 'stock_modifier',
   'stock_supprimer', 'stock_voir', 'prix_achat_voir', 'catalogue_prix_modifier', 'installations_voir', 'installation_voir', 'roles_gerer', 'parametres_voir', 'parametres_modifier']
 const personne = (id, prenom, role, role_nom, permissions) => ({
   id, username: prenom.toLowerCase(), email: `${prenom.toLowerCase()}@taqinor.ma`, first_name: prenom, last_name: '', role, menu_tier: role, role_legacy: role,
@@ -12,10 +12,10 @@ const personne = (id, prenom, role, role_nom, permissions) => ({
 })
 export const PERSONNES = {
   reda: personne(1, 'Reda', 'admin', 'Directeur', DROITS),
-  omar: personne(2, 'Omar', 'normal', 'Magasinier', ['stock_voir', 'stock_mouvement', 'achats_receptionner', 'installation_voir']),
+  omar: personne(2, 'Omar', 'normal', 'Magasinier', ['stock_voir', 'stock_magasin', 'stock_mouvement', 'achats_receptionner', 'installation_voir']),
   youssef: personne(3, 'Youssef', 'normal', 'Technicien', ['stock_voir', 'installation_voir']),
 }
-export const LIEUX = [[1, 'Dépôt', true], [2, 'Camionnette Hamza', false], [3, 'Camionnette Karim', false], [4, 'Camionnette Youssef', false]]
+export const LIEUX = [[1, 'Dépôt principal', true], [2, 'Camionnette Hamza', false], [3, 'Camionnette Karim', false], [4, 'Camionnette Youssef', false]]
   .map(([id, nom, is_principal], ordre) => ({ id, nom, is_principal, ordre, archived: false, type_proprietaire: 'interne', tiers_nom: '' }))
 export const FOURNISSEURS = [[1, 'Atlas Solaire', 5], [2, 'Électro Casa', 2], [3, 'Métal Toiture', 4], [4, 'Pompes du Sud', 7]]
   .map(([id, nom, delai]) => ({ id, nom, delai_livraison_jours: delai, email: 'ventes@exemple.ma', telephone: '0522000000', is_archived: false }))
@@ -41,7 +41,8 @@ export const PRODUITS = A.map(([nom, nom_court, sku, allee, f, c, unite, lieux, 
   return {
     id: i + 1, nom, nom_court, sku, allee, unite, marque: '', description: '', garantie: '', image_url: null, is_archived: false,
     categorie: CATEGORIES[c - 1], fournisseur: f ? FOURNISSEURS[f - 1] : null, fournisseur_nom: f ? FOURNISSEURS[f - 1].nom : null,
-    quantite_stock: total, quantite_reservee: promis, quantite_disponible: total - promis, quantite_en_commande: route, seuil_alerte: seuil,
+    quantite_stock: total, quantite_reservee: promis, quantite_disponible: total - promis, quantite_en_commande: route, quantite_en_route: route, quantite_en_brouillon: 0, quantite_mise_de_cote: 0, seuil_alerte: seuil,
+    etat_stock: total - promis >= seuil && !(total - promis === seuil && route) ? 'bon' : route ? 'bas_en_route' : 'a_commander',
     prix_achat: String(achat), prix_vente: String(Math.round(achat * 1.3)), tva: '20.00',
     stock_par_emplacement: lieux.map((quantite, k) => ({ emplacement_id: LIEUX[k].id, emplacement_nom: LIEUX[k].nom, is_principal: k === 0, quantite })),
   }

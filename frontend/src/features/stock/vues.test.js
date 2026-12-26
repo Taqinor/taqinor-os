@@ -18,7 +18,7 @@ describe('Stock L5 — cinq vues et « Plus »', () => {
       ...GROUPES_PLUS.flatMap((g) => g.lignes).filter((l) => l.to).map((l) => chemin(l.to)),
     ])
     // Ouverts depuis un écran, pas depuis le menu : la liste ne peut grandir qu'ici, à la main.
-    const depuisUnEcran = new Set(['/stock/receptions-fournisseur'])
+    const depuisUnEcran = new Set(['/stock/receptions-fournisseur', '/stock/recevoir', '/stock/rendre', '/stock/numero', '/stock/mouvements/detail'])
     const perdus = config.routes.map((r) => r.path)
       .filter((p) => !p.includes(':') && !ranges.has(p) && !depuisUnEcran.has(p))
     expect(perdus).toEqual([])
