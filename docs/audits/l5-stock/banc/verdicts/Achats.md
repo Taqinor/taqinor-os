@@ -73,3 +73,64 @@ Cause commune de B1, B2, B4 et D1 : `commun/fileEnvois.js::envoyer` ne lève pas
 ## Non vérifié
 
 Vrai serveur, vrai courriel, vrai WhatsApp ; suite de tests non rejouée ; clavier et lecteur d'écran ; téléphone au-delà d'un contrôle de débordement à 360 px (aucun).
+
+## Relecture 2
+
+Relu : `3daf5cb40f` (corrections : `ca1217d263`), port 5328, par un œil neuf. Réponses du serveur simulées, jamais le vrai serveur.
+
+**Planche : PROCHE**, à trois retouches de 3 px ou de graisse. **Code : tous les défauts bloquants de la première relecture sont corrigés ; un nouveau à corriger avant fusion (N1).**
+
+### Défauts rejoués
+
+| # | Scénario | Vu | Verdict |
+|---|---|---|---|
+| B1 | Courriel en 502, puis « Réessayer » | « Pas partie : L'e-mail n'est pas parti… Le bon CF-0090 est gardé en brouillon. » Puis « Envoyée » : même clé, 1 bon | ok |
+| B1 | WhatsApp, `confirmer-envoi` en 502, puis nouvel appui | « Pas notée envoyée : le serveur est en panne (erreur 502). » Puis « Envoyée », même clé | ok |
+| B5 | `marquer: false` ignoré (`statut: envoye`), double clic | « Marquée envoyée par le serveur. », question non posée, 1 fenêtre, 1 bon | ok |
+| B2 | Brouillon en 503, second appui, retour du serveur, double clic | « Brouillon pas gardé : … » ; rien ne part tout seul ; 3 appels de même clé, 1 bon, puis bouton inactif | ok |
+| B4 | Création en 503 depuis l'envoi, puis « Réessayer » | Raison dite, puis 1 bon envoyé | ok |
+| B3 | `?article=12&quantite=3` | Carte « Pompes du Sud », quantité 3, corps `"fournisseur":4` | ok |
+| B6 | Coffret à découvert | « 0 », et « il en manque 2 » | ok |
+| D1 | Relancer : double clic, serveur lent ; puis 503 et reprise | 1 envoi, 1 fenêtre ; en 503 la raison est dite, la reprise garde la clé | ok |
+| D1 | Noter la date en 503 | « Date gardée sur ce téléphone : elle n'est pas encore notée sur le serveur. » | ok |
+| D2 | Brouillon puis envoi ; WhatsApp « Pas partie », Fermer, Relire, courriel | 1 seul bon dans les deux cas | ok |
+| D2 | Brouillon de 10, quantité passée à 11, envoi | 2 bons : CF-0091 part, CF-0090 (10) reste en brouillon, sans un mot | partiel (N3) |
+| D3 | 1 disponible, 3 en brouillon, 2 proposés | « on vise 6 » | ok |
+| D4 | Fournisseurs en panne | « inconnu », « Réessayer », envoi inactif | ok |
+| D5 | Aujourd'hui en panne | CF-0028 reste « En retard de 4 jours » ; l'absence de Relancer est expliquée | ok |
+
+`Achats.test.jsx` : 14 tests sur 14.
+
+### Défauts trouvés à cette relecture
+
+- **N1, à corriger avant fusion.** `Achats.jsx` (`choisies`, `avecAjout`, `onFermer`). Avec `?articles=12:5` : envoyer, Fermer. La carte revient avec « 5 » et le bouton actif ; un second envoi crée CF-0091, soit **deux commandes de 5 pompes parties chez le fournisseur**. Rien ne prévient.
+  Correction : après un envoi, retirer de l'adresse les articles envoyés et effacer leur quantité.
+- **N2.** `Achats.jsx::figer`. Les quantités figées ne sont jamais libérées. Taper 4 au lieu de 10, envoyer, Fermer : le serveur propose alors 6, l'écran montre toujours 4. Même correction que N1 : effacer `quantites` des articles envoyés.
+- **N3.** `Achats.jsx::creer`. Voir D2 : après un brouillon, une quantité changée laisse l'ancien brouillon sans le dire. Correction : le dire, avec le lien vers l'ancien bon. Limite : si le serveur retire la carte dès que le brouillon existe, le cas ne se présente pas.
+- **N4.** `achats/APreparer.jsx` (`garde`). Si le serveur retire l'article une fois mis en brouillon, la carte disparaît et « Brouillon gardé : CF-0090 » avec elle : aucun message. Correction : garder ce message hors de la carte.
+
+### Planche contre réel (1440 × 900)
+
+`capturer.mjs Achats` : rien ne déborde, rien de trop petit ni trop bas, 1 bouton doré, aucune erreur, aucune route non servie. La capture reprise est identique à celle de la branche.
+Textes comparés un à un (127 sur la planche, 126 sur le réel) et boîtes. Les boîtes tiennent à 2 px près, sauf « Pas cette fois », absent.
+
+| Zone | Planche | Réel | Correction |
+|---|---|---|---|
+| Tuile des retours, « Pompes du Sud » | 13 px, graisse 700 | graisse 600 | 700 ici ; laisser 600 à « La plus proche ». **Régression** de `ca1217d263` (`.st-achats__tuile b`) |
+| Unité « m » dans le champ du câble | x 677 | x 680 | 3 px à gauche |
+| « DH » de la tuile Factures | x 1231 | x 1234 | 3 px à gauche |
+
+Tous les autres écarts du premier tableau sont corrigés.
+Dus au serveur : « Pas cette fois » ; « vendu par rouleau de 500 m » (le nom du câble descend de 7 px) ; canal et date d'envoi (3 cartes) ; réclamation (titre, photos, avoir, relance).
+
+### Adresse, fenêtre étroite, sans prix
+
+- `?articles=12:5,13:6` : une carte « Pompes du Sud », quantités 5 et 6, total 63 100 DH, un bon à 2 lignes. Le banc n'a que 12 articles : le 13 est simulé, chez le même fournisseur.
+- `?articles=12:5,10:6` : le 10 va dans « Sans fournisseur », avec « Choisir un fournisseur ». `6:7,12:abc` : le 6 passe à 7, le champ du 12 reste vide. `12:5,99:6` : le 99, introuvable, est omis **sans un mot** (facultatif : le dire).
+- 1180 × 820, données normales : aucun chevauchement ; « 160 m » finit à x 369, « 300 m » commence à x 379.
+- 1180 × 820, noms longs et quantités à 4 chiffres : rien de superposé ni de rogné, « 1250 » entier. Mais « 1 234 m », « 1 300 m » et « 1 480 m » ne sont séparés que de 2 px et se lisent mal. À 1440, le « m » du seuil mord de 2 à 3 px sur « 1 480 ».
+- Compte sans `prix_achat_voir` : ni « DH », ni « prix », ni montant ; aucune lecture de prix fournisseurs ni de factures ; aucun prix dans le bon envoyé. Le délai de livraison disparaît aussi, car il est lu avec les tarifs.
+
+### Non vérifié
+
+Vrai serveur, courriel et WhatsApp. `marquer`, `confirmer-envoi` et `en_brouillon` ne sont pas dans le serveur de cette branche, seulement dans ses documents. Clavier, lecteur d'écran, téléphone, liste de 30 lignes : non rejoués.
