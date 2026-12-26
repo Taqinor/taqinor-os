@@ -783,6 +783,10 @@ export default function ParametresEntreprise() {
 
   const handleSave = (e) => {
     e.preventDefault()
+    // Un seul <form> couvre tous les onglets : un bouton sans `type`, la touche
+    // Entrée ou un dialogue (portail React) d'une section qui s'enregistre
+    // elle-même ne doit jamais écrire le profil de la société.
+    if (saveModelForTab(tab) !== 'form') return
     // APAR16 — le payload est construit par la MÊME coercition pour l'état
     // chargé (`initialSnapshot`) et pour la saisie : seuls les champs dont la
     // valeur envoyée diffère partent, avec l'`updated_at` lu au chargement
@@ -906,7 +910,7 @@ export default function ParametresEntreprise() {
   const accent = form.couleur_principale || '#1d4ed8'
   // Le bouton d'enregistrement du profil n'apparaît que sur les onglets qui
   // portent des champs du profil (les autres réglages s'enregistrent seuls).
-  const showSave = ['societe', 'leads', 'devis', 'avance'].includes(tab)
+  const showSave = saveModelForTab(tab) === 'form'
   const lectureSeule = !canModifier && TABS_ECRITURE_PARAMETRES.includes(tab)
 
   // AERR169 — écran d'attente seulement tant qu'AUCUN profil n'est là : une relecture

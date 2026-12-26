@@ -1,9 +1,10 @@
-import { definirProfil, rendreParametresEntreprise } from '../../test/parametresEntrepriseHarness'
+import { definirProfil, rendreParametresEntreprise, updateProfile } from '../../test/parametresEntrepriseHarness'
 import crmApi from '../../api/crmApi'
 import installationsApi from '../../api/installationsApi'
 import notificationsApi from '../../api/notificationsApi'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { screen, cleanup, waitFor } from '@testing-library/react'
+import { fireEvent, screen, cleanup, waitFor } from '@testing-library/react'
+import { toast } from '../../ui/confirm'
 
 // AERR169 — panneaux de l'onglet Notifications : chaque lecture répond vide (le
 // test compte les lectures des règles de routage).
@@ -74,6 +75,62 @@ describe("CCAT101 — ?onglet=<clé> ouvre l'onglet demandé", () => {
     const autre = rendreParametresEntreprise({ role: 'admin', permissions: [] })
     await waitFor(() => expect(autre.container.querySelector('input[name="nom"]')).not.toBeNull())
     expect(screen.queryByTestId('prestations-ci')).toBeNull()
+  })
+})
+
+describe("Étapes chantier — « Ajouter » n'écrit que l'étape", () => {
+  const DIRECTEUR = { role: 'admin', role_nom: 'Directeur', permissions: ['parametres_modifier', 'passe_outre_directeur'] }
+  beforeEach(() => {
+    definirProfil(PROFIL)
+    updateProfile.mockReset()
+    updateProfile.mockResolvedValue({ data: PROFIL })
+    installationsApi.saveStageChantier.mockReset()
+  })
+  afterEach(() => { cleanup(); vi.restoreAllMocks() })
+
+  const saisir = async (libelle) => {
+    rendreParametresEntreprise(DIRECTEUR, '/parametres?onglet=etapes_chantier')
+    const champ = await screen.findByPlaceholderText('Nouvelle étape…')
+    fireEvent.change(champ, { target: { value: libelle } })
+    return champ
+  }
+
+  it.each([
+    ['le bouton', () => fireEvent.click(screen.getByRole('button', { name: 'Ajouter' }))],
+    ['la touche Entrée', (champ) => {
+      // Le navigateur soumet le <form> quand Entrée n'est pas retenue.
+      if (fireEvent.keyDown(champ, { key: 'Enter' })) fireEvent.submit(champ.form)
+    }],
+  ])('%s : une seule écriture, jamais le profil de la société', async (_, geste) => {
+    installationsApi.saveStageChantier.mockResolvedValue({ data: {} })
+    const champ = await saisir('Contrôle final')
+    geste(champ)
+    await waitFor(() => expect(installationsApi.saveStageChantier).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(champ).toHaveValue(''))
+    expect(updateProfile).not.toHaveBeenCalled()
+  })
+
+  it('refus 403 : la raison du serveur, aucun message de succès', async () => {
+    const erreur = vi.spyOn(toast, 'error')
+    installationsApi.saveStageChantier.mockRejectedValue({ response: {
+      status: 403, data: { detail: 'Configuration réservée au Directeur.', code: 'droit_manquant' } } })
+    await saisir('Contrôle final')
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter' }))
+    await waitFor(() => expect(erreur).toHaveBeenCalledWith('Configuration réservée au Directeur.'))
+    expect(updateProfile).not.toHaveBeenCalled()
+    expect(screen.queryByText(/enregistré avec succès/)).toBeNull()
+  })
+
+  it("une section qui s'enregistre seule ne soumet jamais le profil ; l'onglet Société, si", async () => {
+    const champ = await saisir('Contrôle final')
+    fireEvent.submit(champ.form)
+    expect(updateProfile).not.toHaveBeenCalled()
+    cleanup()
+    const { container } = rendreParametresEntreprise(DIRECTEUR)
+    await waitFor(() => expect(container.querySelector('input[name="nom"]')).not.toBeNull())
+    fireEvent.change(container.querySelector('input[name="nom"]'), { target: { name: 'nom', value: 'Autre' } })
+    fireEvent.click(screen.getByRole('button', { name: /Enregistrer/ }))
+    await waitFor(() => expect(updateProfile).toHaveBeenCalledTimes(1))
   })
 })
 
