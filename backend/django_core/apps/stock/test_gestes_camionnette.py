@@ -501,3 +501,53 @@ class RendreTests(BaseGestes):
             restes = restes_charges(self.co, chantiers)
         self.assertLessEqual(len(plusieurs), len(un))
         self.assertEqual(restes, {c.pk: reste_charge(self.co, c) for c in chantiers})
+
+
+class CasseEnCamionnetteTests(BaseGestes):
+    """Ce qui est cassé dans la camionnette n'est plus à rendre par personne."""
+
+    def setUp(self):
+        super().setUp()
+        self.riad = self.chantier('CHT-2', 'Riad Fassi')
+
+    def casser(self, quantite, reference=None):
+        self.rail.refresh_from_db()
+        return services.rebuter_produit(
+            company=self.co, produit=self.rail, quantite=quantite, motif='casse', user=self.omar,
+            emplacement=self.van, reference_chantier=reference)['mouvement']
+
+    def sortir(self, quantite, chantier):
+        return self.poster('sortir/', {'source': self.van.pk, 'installation': chantier.pk, 'lignes': [
+            {'produit': self.rail.pk, 'quantite': quantite}]})
+
+    def a_rendre(self, chantier):
+        return reste_charge(self.co, chantier).get((self.rail.pk, self.van.pk), 0)
+
+    def test_le_casse_n_est_plus_a_rendre_et_son_annulation_retablit_la_dette(self):
+        self.assertEqual(self.charger([(self.rail, 5)]).status_code, 201)
+        casse = self.casser(2)
+        self.assertEqual(self.a_rendre(self.villa), 3)
+        self.assertEqual(self.sortir(3, self.villa).status_code, 201)
+        bilan = self.api(self.omar).get(f'{ROUTE}bilan/?installation={self.villa.pk}').data['lignes'][0]
+        self.assertEqual([bilan[c] for c in ('charge', 'pose', 'rendu', 'a_rendre')], [5, 3, 0, 0])
+        annulee = self.api(self.omar).post(f'/api/django/stock/mouvements/{casse.pk}/annuler/', {}, format='json')
+        self.assertEqual(annulee.status_code, 201, annulee.data)
+        self.assertEqual((self.a_rendre(self.villa), self.soldes(self.rail)), (2, (55, 2, 57)))
+
+    def test_ce_qu_un_chantier_a_casse_ne_retient_pas_le_materiel_du_suivant(self):
+        self.assertEqual(self.charger([(self.rail, 5)]).status_code, 201)
+        self.casser(5)
+        self.assertEqual(self.charger([(self.rail, 5)], installation=self.riad.pk).status_code, 201)
+        reponse = self.sortir(5, self.riad)
+        self.assertEqual(reponse.status_code, 201, reponse.data)
+        self.assertEqual((self.a_rendre(self.villa), self.a_rendre(self.riad)), (0, 0))
+
+    def test_une_casse_dite_pour_un_chantier_baisse_sa_dette_a_lui(self):
+        for chantier in (self.villa, self.riad):
+            self.assertEqual(self.charger([(self.rail, 5)], installation=chantier.pk).status_code, 201)
+        self.casser(2, reference='CHT-2')
+        self.assertEqual((self.a_rendre(self.villa), self.a_rendre(self.riad)), (5, 3))
+        # Plus que le contenu : la camionnette n'a perdu que ce qu'elle avait.
+        self.casser(9)
+        self.assertEqual((self.a_rendre(self.villa), self.a_rendre(self.riad)), (0, 0))
+        self.assertEqual(self.soldes(self.rail)[1], 0)
