@@ -382,6 +382,21 @@ class ContratLot3PlanningTests(TestCase):
         self.assertEqual((cartes[a.pk]['latitude'], cartes[a.pk]['longitude']), (33.6861, -7.3828))
         self.assertEqual((cartes[b.pk]['latitude'], cartes[b.pk]['longitude']), (34.0331, -5.0003))
 
+    def test_la_carte_dit_si_la_ville_du_chantier_est_reconnue(self):
+        """D-CHL5-40 — sans position, une ville reconnue suffit à la météo : la
+        carte le dit, l'écran ne demande pas de position."""
+        connue = self._chantier('Connue')
+        self._interv(connue, LUNDI)
+        inconnue = self._chantier('Inconnue', statut='planifie', date_pose_prevue=LUNDI)
+        for chantier, ville in ((connue, 'Casablanca'), (inconnue, 'Douar Zzzz')):
+            chantier.site_ville = ville
+            chantier.save(update_fields=['site_ville'])
+        r = self._get()
+        cartes = {c['installation_id']: c for e in r.data['equipes']
+                  for j in e['jours'] for c in j['cartes']}
+        self.assertIs(cartes[connue.pk]['ville_reconnue'], True)
+        self.assertIs(cartes[inconnue.pk]['ville_reconnue'], False)
+
     def test_acht1527_charge_chiffree_et_remede_nomme_par_une_personne(self):
         """ACHT1527 — la charge porte son nombre de jours et leur étendue ; le
         remède d'un conflit nomme une personne (prénom et nom) et son équipe,

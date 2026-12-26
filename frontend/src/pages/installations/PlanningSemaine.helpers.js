@@ -408,6 +408,8 @@ export const alerteConflit = (k, cartes, ligne) => (k.genre === 'absence' ? (k.p
 export const CAUSES_METEO = { pluie: 'Pluie', vent: 'Vent fort' }
 export const causesDe = (risques) => [...new Set(risques.flatMap((r) => r.causes ?? []))].map((k) => CAUSES_METEO[k]).filter(Boolean)
 
+// Une ville reconnue (`ville_reconnue`, D-CHL5-40) n'est jamais « à renseigner » : pas encore
+// lue, sa prévision est « pas encore disponible ».
 // Décision du 24/12 — la bande météo ne disparaît jamais sans le dire, jour par jour : risque
 // annoncé, météo inconnue dès qu'UN chantier du jour n'a ni position ni prévision lue à sa ville
 // (`meteo.par_ville`, servi et écrit « météo de la ville »), jamais la météo d'une autre ville,
@@ -427,10 +429,11 @@ export function bandeMeteo(data, aujourdhui) {
     const risques = (data.meteo?.risques ?? []).filter((r) => r.date === date)
     const chantiers = [...new Map(cartes.filter((c) => c.date === date).map((c) => [c.installation_id, c])).values()]
     const lus = new Set((data.meteo?.par_ville ?? []).filter((x) => x.date === date).map((x) => x.installation_id))
-    const sans = chantiers.filter((c) => (c.latitude === null || c.longitude === null) && !lus.has(c.installation_id))
+    const nonLus = chantiers.filter((c) => (c.latitude === null || c.longitude === null) && !lus.has(c.installation_id))
+    const sans = nonLus.filter((c) => !c.ville_reconnue)
     const parVille = lus.size > 0
     const etat = risques.length ? 'risque' : !chantiers.length || date < aujourdhui ? 'vide' : date > horizon ? 'attente'
-      : sans.length ? 'sans' : data.meteo ? 'calme' : 'attente'
+      : sans.length ? 'sans' : data.meteo && !nonLus.length ? 'calme' : 'attente'
     // Le ciel ne se lit que sur un jour calme : ailleurs il ne sépare pas deux jours voisins.
     const ciels = etat === 'calme' ? (data.meteo.ciels ?? []).filter((c) => c.date === date && direCiel(c)) : []
     const avant = l[l.length - 1]

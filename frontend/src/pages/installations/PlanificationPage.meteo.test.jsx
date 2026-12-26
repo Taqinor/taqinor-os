@@ -1,11 +1,18 @@
 import { describe, it, expect, vi } from 'vitest'
 import { screen, cleanup, within } from '@testing-library/react'
-import { api, preparer, renderPage, droits, lot3, avantLot3, servir, appliquerFeuille, style } from '../../test/planificationSemaineHarness'
+import { api, preparer, renderPage, droits, lot3 as exempleLot3, avantLot3, servir, appliquerFeuille, style } from '../../test/planificationSemaineHarness'
 import userEvent from '@testing-library/user-event'
 
 /* « Planning » (`/planification`) — la météo par jour et la vue Carte. */
 
 preparer()
+
+// Ici « sans position » veut dire sans position NI ville reconnue (D-CHL5-40).
+const lot3 = () => {
+  const d = exempleLot3()
+  for (const c of d.equipes.flatMap((e) => e.jours.flatMap((j) => j.cartes))) if (c.latitude === null) c.ville_reconnue = false
+  return d
+}
 
 describe('PlanificationPage — Planning de la semaine : meteo', () => {
   it('ACHT1901 · ligne météo : seul le jour à risque porte une pastille, la carte le redit ; rien sans prévision', async () => {
@@ -234,6 +241,30 @@ describe('PlanificationPage — Planning de la semaine : meteo', () => {
       await screen.findByText('Semaine du 21 décembre')
       expect(screen.queryByText('Aucun risque annoncé')).toBeNull()
       expect(document.querySelector('.pl-meteo__jour[data-du="2026-12-25"]')).toHaveTextContent('Position à saisir')
+    } finally { vi.useRealTimers() }
+  })
+
+  it('une ville reconnue dont la météo n’est pas encore relevée n’est pas « à renseigner »', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-21T10:00:00') })
+    try {
+      const d = lot3()
+      const c = d.equipes[0].jours[2].cartes[0]
+      const nue = { ...c, latitude: null, longitude: null, peut_modifier: true }
+      d.equipes[1].jours[4].cartes = [{ ...nue, installation_id: 901, intervention_id: 901, client: 'Villa Connue', ville_reconnue: true }]
+      servir(d)
+      renderPage('responsable', droits)
+      await screen.findByText('Semaine du 21 décembre')
+      const vendredi = () => document.querySelector('.pl-meteo__jour[data-du="2026-12-25"]')
+      expect(vendredi()).toHaveTextContent('Prévision pas encore disponible')
+      expect(vendredi()).not.toHaveTextContent(/renseigner|à saisir|Aucun risque/)
+      cleanup()
+      // Aucune prévision du tout dans la semaine : même règle.
+      d.equipes[1].jours[4].cartes.push({ ...nue, installation_id: 902, intervention_id: 902, client: 'Villa Sans Ville', ville_reconnue: false })
+      d.meteo = null
+      servir(d)
+      renderPage('responsable', droits)
+      await screen.findByText('Semaine du 21 décembre')
+      expect(within(vendredi()).getByRole('button', { name: /^Météo inconnue pour 1 chantier\./ })).toHaveTextContent('Position à saisir')
     } finally { vi.useRealTimers() }
   })
 

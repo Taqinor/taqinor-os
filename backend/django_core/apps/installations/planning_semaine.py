@@ -239,6 +239,11 @@ def _client(inst):
     return f'{c.prenom or ""} {c.nom}'.strip() if inst.client_id else None
 
 
+def _ville_reconnue(inst):
+    """D-CHL5-40 — la ville seule suffit-elle à lire la météo de ce chantier ?"""
+    return weather.point_meteo(None, None, inst.site_ville)['source'] == 'ville'
+
+
 def _kwc(inst):
     return float(inst.puissance_installee_kwc) if inst.puissance_installee_kwc is not None else None
 
@@ -466,7 +471,7 @@ def _carte_sans_intervention(inst, complement):
             'type_libelle': Intervention.Type.POSE.label,
             'puissance_kwc': _kwc(inst), 'statut': 'confirmee',
             'jour_rang': None, 'jour_total': None, 'conflit': False,
-            'latitude': latitude, 'longitude': longitude,
+            'latitude': latitude, 'longitude': longitude, 'ville_reconnue': _ville_reconnue(inst),
             **_cles_du_chantier(complement, True)}
 
 
@@ -625,7 +630,7 @@ def _carte(iv, jours_pose, en_conflit, complement):
             'puissance_kwc': _kwc(inst), 'statut': 'confirmee',
             'jour_rang': jour.get('n'), 'jour_total': jour.get('total'),
             'conflit': iv.id in en_conflit,
-            'latitude': latitude, 'longitude': longitude,
+            'latitude': latitude, 'longitude': longitude, 'ville_reconnue': _ville_reconnue(inst),
             **_cles_du_chantier(complement, iv.type_intervention == Intervention.Type.POSE)}
 
 
