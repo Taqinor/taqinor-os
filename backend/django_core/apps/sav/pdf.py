@@ -51,7 +51,7 @@ def _interventions_payload(ticket, lire=_lu):
     return rows
 
 
-def _pieces_payload(ticket):
+def _pieces_payload(ticket, lire=_lu):
     """Pièces consommées — JAMAIS de prix d'achat ni de marge côté client.
 
     Lecture DÉFENSIVE : le modèle Ticket ne porte pas (encore) de pièces ; on
@@ -72,8 +72,8 @@ def _pieces_payload(ticket):
     for p in rows_qs:
         produit = getattr(p, 'produit', None)
         rows.append({
-            'designation': produit.nom if produit else '—',
-            'marque': (produit.marque or '') if produit else '',
+            'designation': lire(produit.nom) if produit else '—',
+            'marque': lire(produit.marque) if produit else '',
             'quantite': getattr(p, 'quantite', None),
         })
     return rows
@@ -92,13 +92,13 @@ def _worksheet_payload(ticket, lire=_lu):
     for champ in (worksheet.modele.champs or []):
         cle = champ.get('cle')
         rows.append({
-            'libelle': champ.get('libelle', cle),
+            'libelle': lire(champ.get('libelle', cle)),
             'type': champ.get('type', 'texte'),
             'valeur': (lire(valeurs.get(cle)) if isinstance(valeurs.get(cle), str)
                        else valeurs.get(cle)),
         })
     return {
-        'modele_nom': worksheet.modele.nom,
+        'modele_nom': lire(worksheet.modele.nom),
         'complete': worksheet.complete,
         'champs': rows,
     }
@@ -125,7 +125,8 @@ def rapport_intervention_pdf(ticket):
         'description': _document(ticket.description),
         'garantie_legale_seule': garantie_legale_seule,
         'interventions': _interventions_payload(ticket, _document),
-        'pieces': _pieces_payload(ticket),
+        # Noms du catalogue : mot pour mot sur le document du client.
+        'pieces': _pieces_payload(ticket, str),
         # ZMFG6 — section conditionnelle : None quand pas de worksheet.
         'worksheet': _worksheet_payload(ticket, _document),
         # APDF42 — signature : nom d'intervenant, jamais l'identifiant de
@@ -195,7 +196,7 @@ def _signature_payload(ticket):
                 quand and not meilleure['signe_le']):
             meilleure = {
                 'image': itv.signature_client,
-                'nom': getattr(itv, 'signataire_nom', '') or '',
+                'nom': _lu(getattr(itv, 'signataire_nom', '')),
                 'signe_le': quand,
             }
     return meilleure
@@ -227,10 +228,12 @@ def fiche_synthese_ticket_pdf(ticket):
         'installation_reference': (ticket.installation.reference
                                    if ticket.installation else ''),
         'equipement': equipement,
+        'equipement_nom': (_lu(equipement.produit.nom)
+                           if equipement and equipement.produit else ''),
         'description': _lu(ticket.description),
-        'cause_nom': getattr(ticket.cause, 'nom', '') or '',
-        'remede_nom': getattr(ticket.remede, 'nom', '') or '',
-        'categorie_nom': getattr(ticket.categorie, 'libelle', '') or '',
+        'cause_nom': _lu(getattr(ticket.cause, 'nom', '')),
+        'remede_nom': _lu(getattr(ticket.remede, 'nom', '')),
+        'categorie_nom': _lu(getattr(ticket.categorie, 'libelle', '')),
         'statut_label': ticket.get_statut_display(),
         'priorite_label': ticket.get_priorite_display(),
         # ASAV34 — « Technicien » : nom d'intervenant, jamais le username.
