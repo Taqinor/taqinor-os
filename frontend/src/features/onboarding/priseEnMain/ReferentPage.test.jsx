@@ -114,6 +114,12 @@ describe('Référent — son écran', () => {
     page()
     await userEvent.type(await screen.findByLabelText('Un mot pour Anas'), 'Beau travail')
     await userEvent.click(screen.getByRole('button', { name: 'Je l’ai vu faire' }))
+    // Z10 N-15 — un appui ne valide pas : on peut revenir, ou confirmer.
+    expect(validerPret).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Annuler' }))
+    expect(screen.queryByRole('group', { name: 'Confirmer la validation' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Je l’ai vu faire' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Oui, je l’ai vu faire' }))
     expect(validerPret).toHaveBeenCalledWith(31, { decision: 'vu_faire', mot: 'Beau travail' })
     expect(await screen.findByText(/Vu faire par Hamza Alaoui/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Pas encore' })).toBeNull()

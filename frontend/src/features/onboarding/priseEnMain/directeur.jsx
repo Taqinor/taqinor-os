@@ -60,6 +60,17 @@ export function Interrupteur({ libelle, actif, onChange, disabled }) {
   )
 }
 
+/* Z10 N-15 — « Je l’ai vu faire » est définitif : il se confirme, sur place (aucune boîte). */
+export function ConfirmerVuFaire({ nom, disabled, oui, annuler, classe }) {
+  return (
+    <div role="group" aria-label="Confirmer la validation" className="flex flex-wrap items-center gap-2">
+      <p className="m-0 w-full text-[13px]">Vous avez vu {nom} faire ces gestes ? Sa prise en main sera terminée, sans retour possible.</p>
+      <button type="button" className={classe} disabled={disabled} onClick={oui}>Oui, je l’ai vu faire</button>
+      <button type="button" className={LIEN} disabled={disabled} onClick={annuler}>Annuler</button>
+    </div>
+  )
+}
+
 /* Z10 N-07 — tous les mots laissés, le dernier en tête : aucun n'en écrase un autre.
    `retirer` (le Directeur) ne retire que le dernier. */
 export function MotsLaisses({ mots, retirer, disabled }) {

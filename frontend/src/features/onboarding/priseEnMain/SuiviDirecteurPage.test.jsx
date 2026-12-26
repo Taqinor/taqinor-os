@@ -217,6 +217,20 @@ describe('Prises en main — Directeur', () => {
     expect(envoyerMot).toHaveBeenLastCalledWith(31, { mot: '' })
   })
 
+  it('Z10 N-15 — Directeur référent : « Je l’ai vu faire » se confirme ou s’annule', async () => {
+    const sien = { ...anas, referent: { ...anas.referent, id: 1 }, validation_possible: true, validation_raison: null }
+    lireSuivi.mockResolvedValue({ ...suivi, employes: [sien, ...suivi.employes.slice(1)] })
+    validerPret.mockResolvedValue(sien)
+    monter('/prises-en-main/31')
+    await userEvent.click(await screen.findByRole('button', { name: 'Je l’ai vu faire' }))
+    expect(validerPret).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Annuler' }))
+    expect(validerPret).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Je l’ai vu faire' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Oui, je l’ai vu faire' }))
+    expect(validerPret).toHaveBeenCalledWith(31, { decision: 'vu_faire' })
+  })
+
   it('interrupteur éteint (404) : rien n’est montré', async () => {
     lireSuivi.mockRejectedValue({ response: { status: 404 } })
     monter()

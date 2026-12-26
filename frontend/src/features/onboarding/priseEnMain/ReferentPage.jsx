@@ -9,7 +9,7 @@ import { telHref, waHref } from '../../../lib/contactLinks'
 import { fuseauMaroc } from '../../../lib/dateLocale'
 import { envoyerMot, lireSuivi, relancerGeste, validerPret } from './directeurApi'
 import { PAGE, CARTE, TITRE, OR, BOUTON, LIEN, CHAMP, dateSeule, jour, jourFinDePhrase, jourHeure, prenom, de, gestesDe, erreursDe, useLecture } from './outils'
-import { Attente, Erreur, MotsLaisses } from './directeur'
+import { Attente, ConfirmerVuFaire, Erreur, MotsLaisses } from './directeur'
 import { decompte } from './commun'
 
 const LONG = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }
@@ -79,6 +79,7 @@ function Barres({ paliers }) {
 function Suivi({ fiche, onFiche, telephone }) {
   const [mot, setMot] = useState('')
   const [envoi, setEnvoi] = useState(false)
+  const [aConfirmer, setAConfirmer] = useState(false)
   const [suite, setSuite] = useState({}) // le refus du serveur ou la confirmation, par geste
   const { employe, blocage, pret } = fiche
   const nom = prenom(employe.nom)
@@ -135,8 +136,9 @@ function Suivi({ fiche, onFiche, telephone }) {
       <MotsLaisses mots={fiche.mots} />
       <input id="mot-referent" aria-describedby="mot-facultatif" placeholder="Une phrase courte" value={mot}
         onChange={(e) => setMot(e.target.value)} className={`${CHAMP} !min-h-12 !text-base`} />
-      {!pret && fiche.validation_possible && (
-        <button type="button" disabled={envoi} className={`${OR} mt-2`} onClick={() => repondre('vu_faire')}>Je l’ai vu faire</button>
+      {!pret && fiche.validation_possible && (aConfirmer
+        ? <ConfirmerVuFaire nom={nom} disabled={envoi} classe={`${OR} mt-1 w-full`} oui={() => repondre('vu_faire')} annuler={() => setAConfirmer(false)} />
+        : <button type="button" disabled={envoi} className={`${OR} mt-2`} onClick={() => setAConfirmer(true)}>Je l’ai vu faire</button>
       )}
       {!pret && <button type="button" disabled={envoi} className={`${BOUTON} !min-h-12`} onClick={() => repondre('pas_encore')}>Pas encore</button>}
       {texte && (
