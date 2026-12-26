@@ -218,4 +218,39 @@ describe('CartePriseEnMain', () => {
     expect(await screen.findByRole('status', { name: 'Geste introuvable' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: suivant.titre })).toBeNull()
   })
+
+  // Z22 — un geste que la fiche d’exemple ne permet pas : la phrase, jamais un bouton vers rien.
+  const SUR_UN_VRAI = 'Ce geste se fera sur votre premier vrai client.'
+  const attend = (cle, plus) => {
+    const donnees = structuredClone(contrat.exemple)
+    donnees.geste_suivant = cle
+    const geste = donnees.paliers.flatMap((p) => p.gestes).find((g) => g.cle === cle)
+    Object.assign(geste, plus)
+    return { donnees, geste }
+  }
+  const CAS = [['noter_decision'], ['encaisser_paiement'], ['planifier_visite', { chemin: '/visites', detourne: true }]]
+
+  it.each(CAS.flatMap(([cle, plus]) => ['bureau', 'journee', 'paliers'].map((v) => [cle, v, plus])))(
+    '%s, carte « %s » : « sur votre premier vrai client », aucun lien vers le geste', async (cle, variante, plus) => {
+      const { donnees, geste } = attend(cle, plus)
+      render(<MemoryRouter><CartePriseEnMain donnees={donnees} variante={variante} /></MemoryRouter>)
+      const c = await carte()
+      expect(c.textContent).toContain(SUR_UN_VRAI)
+      expect(within(c).queryByRole('link', { name: 'Le faire maintenant' })).toBeNull()
+      expect(within(c).queryByRole('link', { name: geste.titre })).toBeNull()
+    })
+
+  it('au téléphone, l’aide dit la même phrase au lieu de son bouton doré', () => {
+    const avant = window.matchMedia
+    window.matchMedia = () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} })
+    try {
+      const { donnees } = attend('encaisser_paiement')
+      render(<MemoryRouter><PanneauAide donnees={donnees} ecran="/ventes/paiements" onFermer={() => {}} /></MemoryRouter>)
+      const aide = screen.getByRole('complementary', { name: 'Aide' })
+      expect(aide.textContent).toContain(SUR_UN_VRAI)
+      expect(within(aide).queryByRole('link', { name: 'Le faire maintenant' })).toBeNull()
+    } finally {
+      window.matchMedia = avant
+    }
+  })
 })

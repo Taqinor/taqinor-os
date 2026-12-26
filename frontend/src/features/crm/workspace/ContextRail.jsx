@@ -290,7 +290,8 @@ export default function ContextRail({
 
         {/* VT5 — visite technique terrain. */}
         <TabsContent value="visite">
-          <VisiteTab leadId={leadId} exemple={!!state.server?.exemple} />
+          <VisiteTab leadId={leadId} exemple={!!state.server?.exemple}
+            datePrevue={state.server?.visite_prevue_le ?? null} />
         </TabsContent>
       </Tabs>
     </aside>

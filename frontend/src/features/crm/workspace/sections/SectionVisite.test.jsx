@@ -88,13 +88,18 @@ describe('VISCAD5 SectionVisite', () => {
     expect(screen.getByTestId('planifier-modal-ouverte')).toBeInTheDocument()
   })
 
-  it('A3-02 — fiche d’exemple : « Planifier la visite technique » porte le repère du geste', async () => {
+  it('A3-02 — fiche d’exemple : le repère du geste est sur la date « Visite prévue le », le bouton y mène', async () => {
     crmApi.getLeadVisites.mockResolvedValue({ data: { visites: [] } })
     const { unmount } = render(<SectionVisite state={initState({ lead: { id: 1489, exemple: true }, mode: 'edit' })} {...base} />)
-    expect(screen.getByRole('button', { name: /Planifier la visite technique/ })).toHaveAttribute('data-aide', 'geste-planifier-visite')
+    const date = screen.getByLabelText('Visite prévue le')
+    expect(date).toHaveAttribute('data-aide', 'geste-planifier-visite')
+    // La fenêtre de planification est refusée sur l'exemple : le bouton mène à la date.
+    fireEvent.click(screen.getByRole('button', { name: /Planifier la visite technique/ }))
+    await waitFor(() => expect(date).toHaveFocus())
+    expect(screen.queryByTestId('planifier-modal-ouverte')).toBeNull()
     unmount()
     render(<SectionVisite state={initState({ lead: { id: 1489 }, mode: 'edit' })} {...base} />)
-    expect(screen.getByRole('button', { name: /Planifier la visite technique/ })).not.toHaveAttribute('data-aide')
+    expect(screen.getByLabelText('Visite prévue le')).not.toHaveAttribute('data-aide')
   })
 
   it('AppointmentBooker (RDV général) est REPLIÉ derrière une disclosure, jamais supprimé', async () => {

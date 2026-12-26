@@ -1187,7 +1187,7 @@ function VisiteWizard() {
             </div>
           ) : etape === 'route' ? (
             <div className="flex gap-2">
-              <Button type="button" className="min-h-14 flex-1" disabled={jalonEnVol} onClick={() => progresser('route')}>
+              <Button type="button" className="min-h-14 flex-1" disabled={jalonEnVol} onClick={() => progresser('route')} data-aide="geste-terminer-visite">
                 En route
               </Button>
               <Button type="button" variant="outline" className="min-h-14" disabled={jalonEnVol} onClick={() => progresser('arrivee')}>
@@ -1196,7 +1196,7 @@ function VisiteWizard() {
             </div>
           ) : etape === 'arrivee' ? (
             <div className="flex gap-2">
-              <Button type="button" className="min-h-14 flex-1" disabled={jalonEnVol} onClick={() => progresser('arrivee')}>
+              <Button type="button" className="min-h-14 flex-1" disabled={jalonEnVol} onClick={() => progresser('arrivee')} data-aide="geste-terminer-visite">
                 Arrivé
               </Button>
               {joignable && (

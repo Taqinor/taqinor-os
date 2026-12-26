@@ -115,6 +115,8 @@ describe('MaJourneePage — VTA9/VTA12', () => {
     rendre()
     await screen.findByText('Client Démo')
 
+    // Z22 — le bouton principal de la visite épinglée est l'endroit du geste « Enregistrer une visite ».
+    expect(screen.getByRole('button', { name: 'En route' })).toHaveAttribute('data-aide', 'geste-terminer-visite')
     await user.click(screen.getByRole('button', { name: 'En route' }))
     await waitFor(() => expect(demarrerRouteVisite).toHaveBeenCalledWith(7, undefined, expect.objectContaining({ silencieuxExpiration: true })))
     // L'heure vient de la RÉPONSE serveur, jamais d'une horloge locale.
@@ -127,7 +129,8 @@ describe('MaJourneePage — VTA9/VTA12', () => {
     // propose la reprise (AVIS50 — bouton principal piloté par le statut).
     expect(screen.queryByRole('button', { name: 'En route' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Arrivé' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Reprendre la visite en cours/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Reprendre la visite en cours/ }))
+      .toHaveAttribute('data-aide', 'geste-terminer-visite')
     expect(screen.getByRole('heading', { name: 'En cours' })).toBeInTheDocument()
   })
 
@@ -136,6 +139,7 @@ describe('MaJourneePage — VTA9/VTA12', () => {
     getMaJournee.mockResolvedValue({ data: { ...JOURNEE, en_retard_count: 0, visites: [] } })
     rendre()
     expect(await screen.findByText(/Aucune visite aujourd/)).toBeInTheDocument()
+    expect(document.querySelector('[data-aide="geste-terminer-visite"]')).toHaveTextContent(/Aucune visite/)
     expect(screen.queryByText(/en retard/)).not.toBeInTheDocument()
   })
 

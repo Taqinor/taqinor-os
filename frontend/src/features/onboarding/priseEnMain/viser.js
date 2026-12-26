@@ -6,7 +6,7 @@
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { toast } from '../../../lib/toast'
-import { LIEUX, adresseDe, chemin } from './commun'
+import { LIEUX, MONTRER_EXEMPLE, adresseDe, chemin } from './commun'
 import { lireFicheExemple } from './priseEnMainApi'
 
 const CHANTIER = /^\/ma-journee\/(sur-le-toit|fin-de-journee)\/(\d+)$/
@@ -30,6 +30,8 @@ const FICHE = {
   terminer_visite: onglet('visite'),
 }
 export const surLaFiche = (geste) => !geste.detourne && Object.hasOwn(FICHE, geste.cle)
+// Ceux dont le repère est aussi sur une ligne de la file « Suivi des relances ».
+const DANS_LA_FILE = ['noter_appel', 'envoyer_whatsapp', 'fixer_rappel']
 
 // Z18 A3-01 — sous l'en-tête fixe, au-dessus de la barre du bas du téléphone.
 const HAUT = 64
@@ -104,6 +106,11 @@ export function designerDesQuIlParait(geste) {
   }, ATTENTE)
 }
 
+/* Sur la fiche d'exemple, une visite se planifie par la date « Visite prévue le » de la fiche : la
+   fenêtre de planification y est refusée par le serveur. */
+export const montrerDateDeVisite = () => designerDesQuIlParait(
+  { cle: 'planifier_visite', ancre: 'geste-planifier-visite', titre: 'Planifier une visite' })
+
 /* `viser(geste, clic, fermer)` : `fermer` ferme ce qui recouvre l'écran avant de montrer.
    `absent` : le geste dont le repère manque sur l'écran où l'on est (null sinon). */
 export function useViser() {
@@ -130,7 +137,7 @@ export function useViser() {
     if (!cible && surLaFiche(geste)) {
       clic.preventDefault()
       setManque(null)
-      Promise.resolve(lireFicheExemple()).catch(() => null).then((d) => {
+      const versLaFiche = () => Promise.resolve(lireFicheExemple()).catch(() => null).then((d) => {
         const fiche = d?.fiche && `/crm/leads/${d.fiche.lead}`
         // Sans fiche : l'écran du geste ; si l'on y est déjà, on le dit.
         if (!fiche && chemin(geste) === pathname) { setManque({ geste, pathname }); return }
@@ -138,6 +145,10 @@ export function useViser() {
         if ((fiche || chemin(geste)) !== pathname) navigate(fiche || chemin(geste))
         designerDesQuIlParait(geste)
       })
+      const demande = new CustomEvent(MONTRER_EXEMPLE, { cancelable: true, detail: {
+        montrer: () => designerDesQuIlParait(geste), sinon: versLaFiche } })
+      if (!DANS_LA_FILE.includes(geste.cle) || window.dispatchEvent(demande)) versLaFiche()
+      else fermer?.()
       return
     }
     // Écran de repli (le compte n'ouvre pas celui du geste) : le lien mène, sans repère à attendre.

@@ -21,6 +21,7 @@ vi.mock('../../../api/visitesApi', () => ({
   },
 }))
 vi.mock('../../../ui/confirm', () => ({ toast: { error: vi.fn() } }))
+vi.mock('../../../api/crmApi', () => ({ default: { getLeadVisites: vi.fn() } }))
 
 // AVIS54 — le dialogue est remplacé par un témoin qui expose ses props.
 vi.mock('../relances/MessageVisiteDialog', () => ({
@@ -31,6 +32,7 @@ vi.mock('../relances/MessageVisiteDialog', () => ({
 import visitesApi from '../../../api/visitesApi'
 import VisiteTab from './VisiteTab'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
+import crmApi from '../../../api/crmApi'
 
 const ligne = (o) => ({
   id: 1, statut: 'brouillon', statut_libelle: 'Planifiée', gabarit: 'toiture',
@@ -76,13 +78,50 @@ describe('AVIS13 — historique des visites du lead', () => {
     expect(dates[0].textContent).toContain('Karim')
   })
 
-  it('A3-07 — fiche d’exemple : la ligne de sa visite porte le repère « terminer la visite »', async () => {
-    visitesApi.getVisitesResume.mockResolvedValue({ data: [ligne({ statut: 'brouillon' })] })
+  // Fiche d'exemple : le « résumé » du module Visites l'écarte, l'onglet lit les visites de la fiche.
+  const visitesDeLaFiche = () => exempleContrat('crm', 'lead_visites')
+  const monterExemple = (props) => render(<MemoryRouter><VisiteTab leadId={118} exemple {...props} /></MemoryRouter>)
+
+  it('A3-07 — fiche d’exemple : « Ouvrir la visite » porte le repère « terminer la visite »', async () => {
+    crmApi.getLeadVisites.mockResolvedValue({ data: visitesDeLaFiche() })
     visitesApi.getVisite.mockResolvedValue({ data: AGREGAT })
-    render(<MemoryRouter><VisiteTab leadId={118} exemple /></MemoryRouter>)
-    await waitFor(() => expect(document.querySelectorAll('[data-aide="geste-terminer-visite"]')).toHaveLength(1))
+    monterExemple()
+    const bouton = await screen.findByRole('button', { name: 'Ouvrir la visite' })
+    expect(crmApi.getLeadVisites).toHaveBeenCalledWith(118)
+    expect(visitesApi.getVisitesResume).not.toHaveBeenCalled()
+    expect(bouton).toHaveAttribute('data-aide', 'geste-terminer-visite')
+    expect(document.querySelectorAll('[data-aide="geste-terminer-visite"]')).toHaveLength(1)
+    fireEvent.click(bouton)
+    expect(navigate).toHaveBeenCalledWith('/visites/3')
+  })
+
+  it('fiche d’exemple, détail de la visite illisible : sa ligne porte le repère', async () => {
+    crmApi.getLeadVisites.mockResolvedValue({ data: visitesDeLaFiche() })
+    visitesApi.getVisite.mockRejectedValue(new Error('boom'))
+    monterExemple()
+    await waitFor(() => expect(document.querySelector('[data-aide="geste-terminer-visite"]')).not.toBeNull())
     fireEvent.click(document.querySelector('[data-aide="geste-terminer-visite"]'))
-    expect(navigate).toHaveBeenCalledWith('/visites/1')
+    expect(navigate).toHaveBeenCalledWith(expect.stringMatching(/^\/visites\/(9|12)$/))
+  })
+
+  it('Z22 — fiche d’exemple sans visite : « Planifier une visite » porte le repère et mène à la date de la fiche', async () => {
+    crmApi.getLeadVisites.mockResolvedValue({ data: { ...visitesDeLaFiche(), visites: [] } })
+    render(<MemoryRouter><input type="date" aria-label="date de la fiche" data-aide="geste-planifier-visite" />
+      <VisiteTab leadId={118} exemple /></MemoryRouter>)
+    const bouton = await screen.findByRole('button', { name: 'Planifier une visite' })
+    expect(bouton).toHaveAttribute('data-aide', 'geste-terminer-visite')
+    fireEvent.click(bouton)
+    await waitFor(() => expect(screen.getByLabelText('date de la fiche')).toHaveFocus())
+    // La création directe est refusée sur l'exemple.
+    expect(visitesApi.createVisite).not.toHaveBeenCalled()
+  })
+
+  it('Z22 — la date posée sur la fiche relit les visites de l’onglet', async () => {
+    crmApi.getLeadVisites.mockResolvedValue({ data: { ...visitesDeLaFiche(), visites: [] } })
+    const { rerender } = monterExemple({ datePrevue: null })
+    await waitFor(() => expect(crmApi.getLeadVisites).toHaveBeenCalledTimes(1))
+    rerender(<MemoryRouter><VisiteTab leadId={118} exemple datePrevue="2026-12-31" /></MemoryRouter>)
+    await waitFor(() => expect(crmApi.getLeadVisites).toHaveBeenCalledTimes(2))
   })
 
   it('sans visite : message vide', async () => {

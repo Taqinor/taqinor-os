@@ -94,6 +94,18 @@ export const marquerFinVue = (fin) => {
 }
 export const chemin = (g) => g.chemin.replace(/\/:[^/]+/g, '')
 
+/* Ces gestes ne se font pas sur la fiche d'exemple : une décision ou un encaissement demandent un
+   vrai client, et sans la fiche (`detourne`) il n'y a pas de visite à planifier. Ni bouton doré,
+   ni « Y aller » : la phrase. */
+export const surUnVraiClient = (g) => g.cle === 'noter_decision' || g.cle === 'encaisser_paiement'
+  || (g.cle === 'planifier_visite' && !!g.detourne)
+export const PHRASE_VRAI_CLIENT = 'Ce geste se fera sur votre premier vrai client.'
+
+/* Z22 A3-09 — un rappel posé reporte la touche : depuis la file, la ligne de la fiche d'exemple
+   est sous « 7 prochains jours ». La file qui répond annule l'événement, puis appelle `montrer`
+   (sa ligne est affichée) ou `sinon` (elle n'y est pas : la fiche la montre). */
+export const MONTRER_EXEMPLE = 'relances:montrer-exemple'
+
 // Heure du Maroc, quelle que soit la base de fuseaux du poste (P94-08).
 const format = (iso, options) => {
   const d = new Date(iso)

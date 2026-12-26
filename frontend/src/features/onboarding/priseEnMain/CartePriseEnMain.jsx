@@ -10,7 +10,10 @@ import { telHref, waHref } from '../../../lib/contactLinks'
 import { fuseauMaroc } from '../../../lib/dateLocale'
 import { remettrePlusTard, signalerOuverture } from './priseEnMainApi'
 import usePriseEnMain from './usePriseEnMain'
-import { decompte, estTechnicien, marquerFinVue, poserCarteDoree, useActionDoree, useFin } from './commun'
+import {
+  PHRASE_VRAI_CLIENT, decompte, estTechnicien, marquerFinVue, poserCarteDoree, surUnVraiClient,
+  useActionDoree, useFin,
+} from './commun'
 import { nomEcran } from './nomEcran'
 import useFicheExemple from './useFicheExemple'
 import GesteAbsent from './GesteAbsent'
@@ -279,7 +282,8 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
             <h3 className={`${TITRE} mt-3 text-lg font-bold leading-6`}>{geste.titre}</h3>
             <p className="m-0 mt-0.5 text-[15px] leading-[21px]">{geste.pourquoi}</p>
             <p className="m-0 mt-0.5 text-[15px] leading-[21px] text-[color:var(--d)]">Dans {nomEcran(geste)}.<br />{coche}</p>
-            {introuvable || <LienDore to={chemin(geste)} onClick={faire(geste)} className={`${action} mt-2.5 rounded-2xl text-[17px]`}>Le faire maintenant<ArrowRight size={20} aria-hidden="true" /></LienDore>}
+            {surUnVraiClient(geste) ? <p className="m-0 mt-2.5 text-[15px] font-semibold leading-[21px]">{PHRASE_VRAI_CLIENT}</p>
+              : introuvable || <LienDore to={chemin(geste)} onClick={faire(geste)} className={`${action} mt-2.5 rounded-2xl text-[17px]`}>Le faire maintenant<ArrowRight size={20} aria-hidden="true" /></LienDore>}
           </>
         )}
         {/* Chaque palier qui attend un envoi liste les siens sous son titre (C11). */}
@@ -310,10 +314,17 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
               {ordonnes(p.gestes).map((g) => (g !== geste ? <Ligne key={g.cle} geste={g} maintenant={maintenant} /> : (
                 <li key={g.cle} aria-current="step" className="-mx-1.5 rounded-2xl bg-[var(--a)] p-3.5 text-[color:var(--at)]">
                   <span className="block text-sm font-bold text-[color:var(--ao)]">Le geste en cours</span>
-                  <Link to={chemin(g)} onClick={faire(g)} className="flex min-h-11 items-center justify-between gap-2 text-[color:var(--at)] no-underline">
-                    <span className={`${TITRE} text-[19px] font-bold leading-[23px]`}>{g.titre}</span>
-                    <ArrowRight size={20} aria-hidden="true" className="flex-none" />
-                  </Link>
+                  {surUnVraiClient(g) ? (
+                    <>
+                      <span className={`${TITRE} block py-2.5 text-[19px] font-bold leading-[23px]`}>{g.titre}</span>
+                      <p className="m-0 mb-2 text-[15px] font-semibold leading-5">{PHRASE_VRAI_CLIENT}</p>
+                    </>
+                  ) : (
+                    <Link to={chemin(g)} onClick={faire(g)} className="flex min-h-11 items-center justify-between gap-2 text-[color:var(--at)] no-underline">
+                      <span className={`${TITRE} text-[19px] font-bold leading-[23px]`}>{g.titre}</span>
+                      <ArrowRight size={20} aria-hidden="true" className="flex-none" />
+                    </Link>
+                  )}
                   <p className="m-0 text-[15px] leading-5">À quoi ça sert : {g.pourquoi}</p>
                   <p className="m-0 mt-2 text-sm leading-[19px] opacity-80">{coche} Dans {nomEcran(g)}.</p>
                   {g.moitie && <p className="m-0 mt-1 text-sm font-bold">{g.moitie}</p>}
@@ -380,7 +391,8 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
         <PalierReplie key={p.cle} palier={p} maintenant={maintenant} className="max-h-[40%] flex-none overflow-y-auto border-0 border-t border-solid border-[var(--t)]" />
       ))}
       {!estTechnicien(donnees) && <div className="mt-2 flex-none empty:hidden"><LigneExemple /></div>}
-      {geste && !introuvable && (
+      {geste && surUnVraiClient(geste) && <p className="m-0 mt-2.5 flex-none text-sm font-semibold">{PHRASE_VRAI_CLIENT}</p>}
+      {geste && !surUnVraiClient(geste) && !introuvable && (
         <LienDore to={chemin(geste)} onClick={faire(geste)} className={`${action} mt-2.5 rounded-[14px] text-sm`}>
           {geste.cle.includes('whatsapp') ? <MessageCircle size={18} aria-hidden="true" /> : <ArrowRight size={18} aria-hidden="true" />}
           {geste.titre}

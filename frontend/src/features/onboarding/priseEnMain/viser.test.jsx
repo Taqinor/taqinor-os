@@ -19,6 +19,13 @@ import identityRail from '../../crm/workspace/IdentityRail.jsx?raw'
 import sectionVisite from '../../crm/workspace/sections/SectionVisite.jsx?raw'
 import devisTab from '../../crm/workspace/DevisTab.jsx?raw'
 import visiteTab from '../../crm/workspace/VisiteTab.jsx?raw'
+import maJournee from '../../../pages/visites/MaJourneePage.jsx?raw'
+import { Provider } from 'react-redux'
+import { matchPath } from 'react-router-dom'
+import { estAutoriseEntree } from '../../../router/moduleGating'
+import crm from '../../crm/module.config'
+import ventes from '../../ventes/module.config'
+import visites from '../../visites/module.config'
 
 vi.mock('./priseEnMainApi', () => ({
   lirePriseEnMain: vi.fn(),
@@ -413,6 +420,18 @@ describe('Z18 A3-02/07/09 — une destination par geste de la commerciale', () =
 
   beforeEach(() => { vi.clearAllMocks(); lireFicheExemple.mockResolvedValue({ fiche: { lead: 103 } }) })
 
+  it('A3-09 : depuis la file, la file qui répond garde la main, sans quitter l’écran', async () => {
+    const geste = gestes.find((g) => g.cle === 'noter_appel')
+    const repondre = (e) => { e.preventDefault(); e.detail.montrer() }
+    window.addEventListener('relances:montrer-exemple', repondre)
+    try {
+      monter(<><Aller geste={geste} /><Centre /></>, '/crm/relances')
+      await userEvent.click(screen.getByRole('link', { name: 'Y aller' }))
+      expect(ou()).toBe('/crm/relances')
+      expect(lireFicheExemple).not.toHaveBeenCalled()
+    } finally { window.removeEventListener('relances:montrer-exemple', repondre) }
+  })
+
   it('la table couvre tous les gestes du contrat', () => {
     expect([...Object.keys(DESTINATIONS), ...AILLEURS].sort()).toEqual(gestes.map((g) => g.cle).sort())
     expect(relancesPage).toContain('geste-ouvrir-file-du-jour')
@@ -432,5 +451,76 @@ describe('Z18 A3-02/07/09 — une destination par geste de la commerciale', () =
       if (onglet) await waitFor(() => expect(demandes).toContain(onglet))
       if (cle === 'planifier_visite') await waitFor(() => expect(screen.getByRole('button', { name: 'Planifier' })).toHaveFocus())
     } finally { window.removeEventListener('lw:open-onglet', noter) }
+  })
+})
+
+/* Z22 — la table de vérité : pour chaque geste de chaque rôle, le bouton doré mène à un écran que
+   ce compte ouvre ET qui porte le repère ; sinon la phrase, sans bouton. Jamais un bouton vers rien.
+   Les droits sont ceux de `apps/roles/permissions_registre.py` (ceux qu'une route lit). */
+describe('Z22 — chaque geste du Commercial et du Commercial terrain', () => {
+  const gestes = donnees.paliers.flatMap((p) => p.gestes)
+  const ROLES = {
+    Commercial: {
+      permissions: ['crm_voir', 'crm_modifier', 'visites_voir', 'visites_creer', 'ventes_voir', 'ventes_creer', 'encaisser'],
+      cles: gestes.map((g) => g.cle),
+    },
+    // Ses deux seuls gestes : les droits des autres lui manquent, le serveur ne les lui envoie pas.
+    'Commercial terrain': {
+      permissions: ['visites_voir', 'visites_creer', 'visites_modifier', 'app_visites_voir'],
+      cles: ['planifier_visite', 'terminer_visite'],
+    },
+  }
+  const PHRASE = 'Ce geste se fera sur votre premier vrai client.'
+  const VRAI_CLIENT = {
+    Commercial: ['noter_decision', 'encaisser_paiement'], 'Commercial terrain': ['planifier_visite'],
+  }
+  const SUR_LA_FICHE = {
+    noter_appel: identityRail, envoyer_whatsapp: identityRail, fixer_rappel: identityRail,
+    planifier_visite: sectionVisite, creer_devis: devisTab, voir_pdf_devis: devisTab,
+    envoyer_devis: devisTab, terminer_visite: visiteTab,
+  }
+  const ECRANS = { '/crm/relances': relancesPage, '/visites': maJournee }
+  const routes = [crm, ventes, visites].flatMap((c) => c.routes)
+  const CAS = Object.entries(ROLES).flatMap(([role, { cles }]) => cles.map((cle) => [role, cle]))
+
+  beforeEach(() => vi.clearAllMocks())
+
+  it.each(CAS)('%s · %s', async (role, cle) => {
+    const { permissions } = ROLES[role]
+    const auth = { role: 'normal', role_nom: role, permissions }
+    const store = { getState: () => ({ auth }), subscribe: () => () => {}, dispatch: () => {} }
+    // La fiche d'exemple se lit avec `crm_voir` : sans lui, le serveur répond 403.
+    if (permissions.includes('crm_voir')) lireFicheExemple.mockResolvedValue({ fiche: { lead: 103 } })
+    else lireFicheExemple.mockRejectedValue({ response: { status: 403 } })
+    // Ce que le serveur envoie à ce rôle, le geste visé encore à faire.
+    const moi = { ...donnees, geste_suivant: cle, paliers: donnees.paliers.map((p) => ({
+      ...p,
+      gestes: p.gestes.filter((g) => ROLES[role].cles.includes(g.cle))
+        .map((g) => (g.cle === cle ? { ...g, etat: 'a_faire', fait_le: null } : g)),
+    })).filter((p) => p.gestes.length) }
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/prise-en-main/gestes']}>
+          <CartePriseEnMain lire={() => Promise.resolve(moi)} variante="journee" /><Ou />
+        </MemoryRouter>
+      </Provider>,
+    )
+    await screen.findByRole('complementary', { name: 'Ma prise en main' })
+    if (VRAI_CLIENT[role].includes(cle)) {
+      expect(screen.getByRole('complementary', { name: 'Ma prise en main' }).textContent).toContain(PHRASE)
+      expect(screen.queryByRole('link', { name: 'Le faire maintenant' })).toBeNull()
+      return
+    }
+    expect(screen.queryByText(PHRASE)).toBeNull()
+    await userEvent.click(screen.getByRole('link', { name: 'Le faire maintenant' }))
+    await waitFor(() => expect(ou()).not.toBe('/prise-en-main/gestes'))
+    const arrivee = ou()
+    const route = routes.find((r) => matchPath(r.path, arrivee))
+    expect(route, arrivee).toBeTruthy()
+    if (route.roles) expect(estAutoriseEntree(route, 'normal', permissions, role), arrivee).toBe(true)
+    if (!permissions.includes('crm_voir')) expect(arrivee).not.toMatch(/^\/crm/)
+    const ecran = arrivee === '/crm/leads/103' ? SUR_LA_FICHE[cle] : ECRANS[arrivee]
+    expect(ecran, `écran de ${arrivee}`).toBeTruthy()
+    expect(ecran, arrivee).toMatch(new RegExp(`${gestes.find((g) => g.cle === cle).ancre}['"]`))
   })
 })

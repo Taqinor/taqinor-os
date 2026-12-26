@@ -17,6 +17,7 @@ import { formatDate } from '../../../../lib/format'
 import { getField, leadOppose } from '../draftCore'
 import crmApi from '../../../../api/crmApi'
 import PlanifierVisiteModal from '../../relances/PlanifierVisiteModal'
+import { montrerDateDeVisite } from '../../../onboarding/priseEnMain/viser'
 import { STATUT_VISITE_TONE } from '../../relances/visiteGuidance'
 import AppointmentBooker from '../../../../pages/crm/leads/AppointmentBooker'
 
@@ -44,6 +45,9 @@ export default function SectionVisite({ state, setField, errors = {}, mode, refD
   const v = (k) => getField(state, k) ?? ''
   const visiteEffectuee = !!getField(state, 'visite_effectuee')
   const { leadId } = refData
+  const exemple = !!state.server?.exemple
+  // Une date posée sur la fiche crée ou déplace la visite : la liste se relit après l'enregistrement.
+  const datePrevue = state.server?.visite_prevue_le ?? null
 
   const [visites, setVisites] = useState([])
   // CAD123 — textes du SERVEUR (contrat `lead_visites`) : la règle « la
@@ -80,7 +84,7 @@ export default function SectionVisite({ state, setField, errors = {}, mode, refD
   }, [leadId])
 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement initial au montage, même patron que VisiteTab.jsx (D-ENF22)
-  useEffect(() => { charger() }, [charger])
+  useEffect(() => { charger() }, [charger, datePrevue])
 
   return (
     <>
@@ -88,8 +92,8 @@ export default function SectionVisite({ state, setField, errors = {}, mode, refD
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2">
             <h4 className="text-sm font-medium">Visites techniques</h4>
-            <Button type="button" size="sm" onClick={() => setPlanifierOuvert(true)}
-              data-aide={state.server?.exemple ? 'geste-planifier-visite' : undefined}>
+            <Button type="button" size="sm"
+              onClick={exemple ? montrerDateDeVisite : () => setPlanifierOuvert(true)}>
               <MapPin className="size-3.5" /> Planifier la visite technique
             </Button>
           </div>
@@ -158,6 +162,7 @@ export default function SectionVisite({ state, setField, errors = {}, mode, refD
         <FormField label="Visite prévue le" htmlFor="lf-visite-prevue" error={errors.visite_prevue_le}>
           <Input
             id="lf-visite-prevue" type="date" invalid={!!errors.visite_prevue_le}
+            data-aide={exemple ? 'geste-planifier-visite' : undefined}
             value={v('visite_prevue_le')} onChange={(e) => setField('visite_prevue_le', e.target.value)}
           />
         </FormField>
