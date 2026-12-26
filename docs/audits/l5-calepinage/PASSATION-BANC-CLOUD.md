@@ -85,4 +85,26 @@ contre-vérifier (aucun agent neuf). C'est à la session orchestratrice de la fa
 
 ## 5. Résultats arrivés après la passation
 
-(vide pour l'instant)
+
+### `lot69/cloud-comparer-poses-module-2` @ `a34d75e73f` : RENDUE PAR LA LANE, NON JUGÉE (aucune contre-vérification Opus)
+
+Annonce de la lane (rien n'est revérifié par le banc) :
+
+- **Chiffre client corrigé** : pose Est-Ouest 10° à 550 W : le document portait 6 825 kWh au lieu de 5 612 (kWh de la
+  pose A servis sur la pose B). Après correction : 0 document faux sur 351 séquences « pose A puis clic sur B ».
+- Contient `cloud-comparer-poses-module` (`fe3bcc0bed`) et fusionne `main` `c53c5a64fc` (conflits d'imports dans
+  `affichageErp.ts`, `optimizer.ts`, `zones.ts` : les deux côtés gardés). `main` est depuis à `8b8099a442` (un document
+  seul en plus).
+- Commits : `15c54187b2` (kWh liés à leur pose : l'hôte envoie la pose avec le bloc, l'outil refuse un bloc d'une autre
+  pose), `e769241cff` (tableau périmé quand le besoin change), `a34d75e73f` (**délai de son propre test porté à 420 s**).
+- Rouge puis vert sur les deux défauts. Tests : 356 / 356, 139 / 139, `userJourneyPro11` 57 / 57 ; suite du tableau
+  49 / 51 : ses 2 cas neufs dépassaient 180 s sous charge (délai, pas assertion), d'où le commit de délai ; la suite
+  entière n'a PAS été relancée après. `npm run check` : 0 dépassement ; 225 clics, 0 écart ; pose automatique 30 / 30
+  identique à `fe3bcc0bed`.
+- Lignes `main` → tête : `optimizer.ts` 2 034 = 2 034 ; `roof-tool-pro11.ts` 4 409 = 4 409 ; `zones.ts` 1 950 → 1 951 ;
+  `affichageErp.ts` 499 → 567 ; `ToitureDesign.jsx` 1 562 = 1 562.
+
+À faire juger avant de la prendre : le test à 420 s (lent sur la vraie CI ? à mesurer) ; le vitest complet de
+`features/calepinage` (arrêté après 31 minutes) ; le serveur réel ; le clic sur une carte de variante, qui change aussi
+le besoin sans recalculer le tableau (lu dans `optimizer.ts::applyVariant`, non testé). Non touché : « Recommandé »
+(`matrix.ts::isMatrixWinner`), à trancher.
