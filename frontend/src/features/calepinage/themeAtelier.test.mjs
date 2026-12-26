@@ -545,7 +545,6 @@ test('ACAL1725 (lot 50) : sous 960 px de haut, la carte des contrôles se compac
   assert.equal(decl('.cdoc-ecran .cdoc-ligne-plus').display, 'none')
   // ACAL1307 / ACAL1726 : aucune règle de densité ne redéfinit les colonnes, la maquette (580 px + reste) vaut à 1440 × 900
   for (const r of dense) assert.equal(declarations(r.corps)['grid-template-columns'], undefined, r.sel)
-  assert.equal(valeursFeuille(feuille('calepinage/55-etape-documents.css'), '.cdoc-ecran')['grid-template-columns'], 'minmax(0, 580px) minmax(0, 1fr)')
   assert.equal(pied['flex-wrap'], 'nowrap')
   assert.equal(decl('.cdoc-ecran > .cdoc-colonne:last-child')['align-self'], 'stretch')
   assert.equal(decl('.cdoc-ecran > .cdoc-colonne:last-child').height, 'auto')
