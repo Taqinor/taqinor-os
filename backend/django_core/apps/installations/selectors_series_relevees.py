@@ -63,4 +63,4 @@ def numeros_promis(company, produit_id):
     from .models import SerieEntrepot
     return list(SerieEntrepot.objects.filter(
         company=company, produit_id=produit_id, statut=SerieEntrepot.Statut.RESERVE, installation__isnull=False,
-    ).select_related('installation__client').order_by('numero_serie'))
+    ).select_related('installation__client', 'emplacement__profil').order_by('numero_serie'))

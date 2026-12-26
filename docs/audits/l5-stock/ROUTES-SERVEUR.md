@@ -27,6 +27,7 @@ Préfixe : `/api/django/stock/`.
 | Achats | `POST bons-commande-fournisseur/<id>/whatsapp/` avec `marquer: false`, puis `…/confirmer-envoi/` ; « Relancer » : `relance: true` (409 si rien n’est attendu) | `envoi_fournisseur.json` | ASTK285 | lot 1 |
 | Reception, TelReception | `POST receptions-fournisseur/<id>/confirmer/`, clé neuve `trop_recu` | `envoi_fournisseur.json` | ASTK284 | lot 1 |
 | Numero, TelNumero | frise d'un numéro | `GET series/frise/?numero=&produit=` | `frise_serie.json` | ASTK294, lot 2 |
+| TelNumero « Prendre celui-ci pour <chantier> » | `POST gestes/echanger-numero/` `{installation, produit, numero_promis, numero}`, `Idempotency-Key` ; 200 : la frise du numéro pris ; 409 `{detail, produit, numero}` ; annuler : la même route, numéros inversés | `echanger_numero.json` | ASTK327 | lot 2 |
 | Demarrage | `GET demarrage/`, `POST demarrage/import/` (fichier, `ecrire`), `POST demarrage/imports/<id>/annuler/`, `POST demarrage/etapes/<cle>/` | `demarrage_guide.json` | ASTK297 | lot 2 |
 | Reception, TelReception, Achats : abîmés, photos, numéro du bon, réclamations | `…/recevoir/` (clés `abimes`, `numero_bon`), `receptions-fournisseur/<id>/photos/`, `abimes-reception/` | `reception_abimes.json` | ASTK291 | lot 2, en construction |
 | Achats, Aujourd'hui : « il manque 440 m, vendu par rouleau de 500 m », « Pas cette fois » | `POST propositions/{produit_id}/pas-cette-fois/` (défaire : `DELETE`, 204 / 404) ; `aujourdhui/` → `a_commander` (`arrondi`, `conditionnement`, `ecartees`) — l’écart est consommé à la première baisse écrite (mouvement qui retire, promesse, mise de côté) ; `ecartees` ne liste que les articles encore dans le besoin | `pas_cette_fois.json`, `aujourdhui_stock.json` | ASTK293 | lot 2 |
@@ -52,7 +53,8 @@ Préfixe : `/api/django/stock/`.
 - `gestes/<id>/annuler/` : 409 si un numéro du geste a bougé depuis (autre geste, pose, sortie, retour fournisseur).
 - `series/frise/` : l'état affiché est celui du registre quand il connaît le numéro ; l'équipement d'un relevé annulé
   ne compte pas. Hors `stock_magasin`, `chantier` vaut `null` (et la ligne disparaît d'`attendus`) pour les chantiers
-  des autres ; sans droit d'achat non plus, `reception.fournisseur_nom` vaut `null`.
+  des autres ; sans droit d'achat non plus, `reception.fournisseur_nom` vaut `null`. Un numéro promis et déjà
+  monté dans une camionnette n'est plus dans `attendus`.
 - 409 `code=chantier_requis` (`gestes/rendre/` sans `installation`) : montrer `chantiers`, puis renvoyer le même corps avec `installation`.
 - 409 sur `bons-commande-fournisseur/<id>/annuler/` : la commande vient d’être annulée par un autre geste (ou une réception vient d’entrer) — recharger la commande, le motif déjà enregistré reste.
 - Une section interdite vaut `null` : dire la phrase du plan, jamais un zéro ni une carte vide.

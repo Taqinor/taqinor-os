@@ -218,7 +218,7 @@ def _attendus(company, cle, montre):
     return [{'chantier': _chantier(s.installation), 'numero_serie': s.numero_serie,
              'date_prevue': _jour(s.installation.date_pose_prevue)}
             for s in chantiers.numeros_promis(company, cle[0])
-            if s.numero_serie != cle[1] and montre(s.installation)]
+            if s.numero_serie != cle[1] and not est_camionnette(s.emplacement) and montre(s.installation)]
 
 
 def _jour(date):

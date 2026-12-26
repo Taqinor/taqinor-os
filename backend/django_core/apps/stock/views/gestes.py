@@ -14,9 +14,9 @@ from core.idempotency import IdempotentCreateMixin
 from core.openapi_operations import mots_operation
 from core.pagination import StandardPagination
 
-from .. import corps_gestes, services_annulation, services_gestes, services_sortie
+from .. import corps_gestes, services_annulation, services_echange_numero, services_gestes, services_sortie
 from ..bilan_chantier import bilans, chantiers_a_rendre
-from ..droits_gestes import chantiers_lisibles, gestes_lisibles
+from ..droits_gestes import PeutEchangerUnNumero, chantiers_lisibles, gestes_lisibles
 from ..droits_magasin import PeutSortirDuStock
 from ..frise_serie import ETAPES, ETATS, frise
 from ..gestes_servis import avec_ses_liens, bilans_servis, geste_servi, gestes_servis
@@ -248,3 +248,22 @@ class FriseSerieView(_LectureGeste):
         numero = valeur_unique_ou_400(request, 'numero') or ''
         produit = id_requete_ou_400(request, 'produit') or None
         return Response(frise(request.user.company, numero, produit, request.user))
+
+
+# headless: écran du Stock L5 construit dans la PR des écrans (ASTK310 à 327)
+class EchangerNumeroView(_EcritureGeste):
+    """``POST gestes/echanger-numero/`` : le chantier prend le numéro scanné à la
+    place de celui qu'il attendait ; l'échange inverse l'annule."""
+
+    permission_classes = [PeutEchangerUnNumero]
+
+    @extend_schema(
+        request=corps_gestes.ECHANGER_NUMERO,
+        responses={200: FRISE, 404: detail_reponse(), 415: detail_reponse(), **_REFUS})
+    def post(self, request):
+        return self._avec_idempotence(request, lambda: self._echanger(request))
+
+    def _echanger(self, request):
+        lu = corps_gestes.lire_echange(request)
+        services_echange_numero.echanger_numero(company=request.user.company, user=request.user, **lu)
+        return Response(frise(request.user.company, lu['numero'], lu['produit'], request.user))
