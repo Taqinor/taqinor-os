@@ -5,6 +5,7 @@ de ``contract_samples/gestes_stock.json``.
 """
 import json
 import sys
+import threading
 from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -12,14 +13,18 @@ from types import SimpleNamespace
 from unittest import mock
 
 from django.contrib.auth import get_user_model
+from django.test import TransactionTestCase
 from rest_framework.test import APIClient
 
+from apps.installations.tests_verrous_du_chantier import attendre_qu_on_me_bloque, ensemble
 from apps.roles.models import Role
 from apps.stock import selectors, services
 from apps.stock.models import EmplacementStock, MouvementStock, PointAVerifier
 from apps.stock.models_wms import BlocageQualite
 from apps.stock.services_a_verifier import inscrire_point
 from apps.stock.test_sortie_pour_un_chantier import BaseSortie
+from apps.stock.test_ystck6_annulation_reception_confirmee import Ystck6Base
+from apps.stock.views import reception_fournisseur as vue_receptions
 from authentication.models import Company
 from testkit.time import frozen
 
@@ -215,3 +220,43 @@ class PointsTests(BaseSortie):
     def test_un_lieu_sans_profil_se_nomme_camionnette(self):
         self._point(emplacement=EmplacementStock.objects.get(pk=self.hamza.pk))
         self.assertTrue(self._lire()['results'][0]['emplacement']['est_camionnette'])
+
+
+class TrancherPendantUneAnnulationTests(TransactionTestCase):
+    """Trancher un trop-reçu pendant que sa réception s'annule."""
+    _bcf_et_reception_confirmee = Ystck6Base._bcf_et_reception_confirmee
+
+    def setUp(self):
+        Ystck6Base.setUp(self)
+        self.user.role.permissions = [*self.user.role.permissions, 'stock_magasin']
+        self.user.role.save()
+
+    def test_personne_ne_reste_bloque(self):
+        _bc, _ligne, reception = self._bcf_et_reception_confirmee()
+        point = PointAVerifier.objects.create(
+            company=self.company, type=PointAVerifier.Type.TROP_RECU, message='2 en trop.', produit=self.produit,
+            quantite=2, reception=reception, created_by=self.user)
+        tenu, vraie = threading.Event(), vue_receptions.cloturer_annulation
+
+        def lente(*args):
+            tenu.set()
+            attendre_qu_on_me_bloque()
+            return vraie(*args)
+
+        def poster(url, corps):
+            api = APIClient(raise_request_exception=False)
+            api.force_authenticate(self.user)
+            return api.post(url, corps, format='json').status_code
+
+        def trancher():
+            tenu.wait(30)
+            return poster(f'{POINTS}{point.pk}/regler/', {'decision': 'garder'})
+
+        def annuler():
+            return poster(f'/api/django/stock/receptions-fournisseur/{reception.pk}/annuler/', {})
+
+        with mock.patch.object(vue_receptions, 'cloturer_annulation', lente):
+            rendus = ensemble(trancher, annuler)
+        self.assertEqual(rendus, [409, 200])
+        self.produit.refresh_from_db()
+        self.assertEqual(self.produit.quantite_stock, 0)
