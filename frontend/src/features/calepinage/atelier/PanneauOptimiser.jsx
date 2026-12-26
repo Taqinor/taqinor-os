@@ -290,7 +290,7 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
     const nom = surface.label ? `« ${surface.label} »` : (surface.kind === KIND_SOL ? 'ce champ au sol' : 'cette surface')
     // Le mode Guidé ne montre pas les onglets Terrain et Ombrière : on dit d'abord de choisir « Expert » (boutons « Guidé | Expert » de la barre, ou menu « Plus »).
     const ouvrirOnglet = (onglet) => (expert ? '' : 'choisissez « Expert » (boutons « Guidé | Expert », en haut de l’écran ou dans le menu « Plus »), puis ')
-      + `ouvrez l’étape Toit, onglet « ${onglet} »`
+      + `ouvrez l’étape Toit, onglet « ${onglet} »` + (expert ? ' (mode Expert)' : '')
     if (surface.kind !== KIND_SOL) {
       // ACAL2160 — la seule autre surface optimisable est l'ombrière (le serveur refuse la façade).
       setMessage(`L’optimum n’est pas appliqué : ${nom} n’est pas un champ au sol. Pour reporter l’inclinaison et l’azimut, ${ouvrirOnglet('Ombrière')}.`)
