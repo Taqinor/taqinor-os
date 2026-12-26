@@ -777,7 +777,7 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
         if info and d['statut'] == 'dispo':
             d.update(statut='indisponible', motif=info['libelle'],
                      jusquau=info['jusquau'].isoformat(), etat_libelle=None)
-    sorties = sum(1 for d in detail if d['statut'] in ('sur_site', 'en_route'))
+    equipes = [d for d in detail if d['equipe_id'] is not None]
     peut_planifier = peut_modifier_la_fiche(user)
     conflits = _conflits_a_venir(planifiees, jour)
     terrain, sur_le_terrain_ids = _sur_le_terrain(company, du_jour, equipes_dites, heritees)
@@ -807,8 +807,11 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
     return {
         'date': jour.isoformat(), 'jour_libelle': _libelle_jour(jour),
         'synthese': _public(donnees),
-        'equipes_sorties': {'sorties': sorties, 'total': _total_equipes(detail),
-                            'detail': detail},
+        # « Équipes sorties : N sur M » compte des ÉQUIPES, celles du Planning ; un
+        # technicien seul, même sur site, reste dans ``detail`` et ``sur_le_terrain``.
+        'equipes_sorties': {
+            'sorties': sum(1 for d in equipes if d['statut'] in ('sur_site', 'en_route')),
+            'total': len(equipes), 'detail': detail},
         'a_regler': a_regler,
         # Deux unités pour « À régler » : la tuile compte des CHANTIERS
         # (``synthese.nb_a_regler``), le panneau liste des FAITS (ses lignes,
@@ -817,16 +820,6 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
         'sur_le_terrain': terrain,
         'meteo_a_risque': _meteo_a_risque(interventions, datees, user, jour), 'jours': jours,
     }
-
-
-def _total_equipes(detail):
-    """Dénominateur d'« Équipes sorties » : les ÉQUIPES actives servies au
-    compte. Un technicien seul n'est pas une équipe : il n'entre dans le total
-    que lorsqu'il est réellement sorti (il compte alors aussi dans
-    ``sorties``) ; sinon (rentré compris) il reste dans ``detail``, sans
-    gonfler le total."""
-    return sum(1 for d in detail
-               if d['equipe_id'] is not None or d['statut'] in ('sur_site', 'en_route'))
 
 
 def _equipes_sorties(interventions, du_jour, company, user, heritees,
