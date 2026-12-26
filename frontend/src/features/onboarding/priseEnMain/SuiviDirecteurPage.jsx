@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { Check } from 'lucide-react'
 import { lireSuivi } from './directeurApi'
 import { Attente, Avatar, Cadre } from './directeur'
+import { decompte } from './commun'
 import {
   BOUTON, CARTE, NOUVEL_EMPLOYE, OR, TITRE, compter, dateSeule, de, gestesDe, jourHeure, prenom, useLecture,
 } from './outils'
@@ -14,17 +15,17 @@ const ouvrir = (f) => (
 )
 
 function Palier({ palier }) {
-  const complet = palier.total > 0 && palier.faits === palier.total
+  const { faits, total, fini, texte } = decompte(palier.gestes)
   return (
     <div className="w-[124px] flex-none">
       <p className="m-0 mb-2 text-xs text-[color:var(--l)]">{palier.titre}</p>
       <div aria-hidden="true" className="flex gap-[3px]">
-        {Array.from({ length: palier.total }, (_, i) => (
-          <span key={i} className={`h-2 flex-1 rounded ${i < palier.faits ? 'bg-[var(--v)]' : 'bg-[var(--p)]'}`} />
+        {Array.from({ length: total }, (_, i) => (
+          <span key={i} className={`h-2 flex-1 rounded ${i < faits ? 'bg-[var(--v)]' : 'bg-[var(--p)]'}`} />
         ))}
       </div>
-      <p className={`m-0 mt-2 flex items-center gap-1 text-[13px] font-semibold ${complet ? 'text-[color:var(--v)]' : ''}`}>
-        {palier.faits} sur {palier.total}{complet && <Check size={14} strokeWidth={3} aria-hidden="true" />}
+      <p className={`m-0 mt-2 flex items-center gap-1 text-[13px] font-semibold ${fini ? 'text-[color:var(--v)]' : ''}`}>
+        {texte}{fini && <Check size={14} strokeWidth={3} aria-hidden="true" />}
       </p>
     </div>
   )

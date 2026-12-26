@@ -151,6 +151,22 @@ describe('Prises en main — Directeur', () => {
     expect(await screen.findByRole('heading', { name: 'La prise en main de Yasmine est terminée' })).toBeInTheDocument()
   })
 
+  // Z5-6 — un palier entièrement « déjà su » ne se lit pas « 0 sur 0 » en vert (un seul décompte : `commun.js`).
+  const toutSu = {
+    ...anas,
+    paliers: anas.paliers.map((p, i) => (i !== 1 ? p
+      : { ...p, faits: 0, total: 0, gestes: p.gestes.map((g) => ({ ...g, etat: 'sait_deja' })) })),
+  }
+  const attendu = `${toutSu.paliers[1].gestes.length} déjà sus`
+
+  it.each(['/prises-en-main', '/prises-en-main/31'])('Z5-6 — %s : « déjà sus », jamais « 0 sur 0 »', async (url) => {
+    lireSuivi.mockResolvedValue({ ...suivi, employes: [toutSu] })
+    const { container } = monter(url)
+    await screen.findAllByText(toutSu.paliers[1].titre)
+    expect(container.textContent).toContain(attendu)
+    expect(container.textContent).not.toMatch(/0 sur 0/)
+  })
+
   it('D-13 — un seul geste, un seul jour : au singulier', async () => {
     expect([compter(0, 'geste'), compter(1, 'geste'), compter(2, 'jour')]).toEqual(['0 geste', '1 geste', '2 jours'])
     lireSuivi.mockResolvedValue({ ...suivi, employes: [{ ...anas, blocage: { ...anas.blocage, jours: 1 } }] })

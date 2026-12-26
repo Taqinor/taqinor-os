@@ -76,6 +76,13 @@ describe('EtatsDeFin', () => {
     expect(screen.queryByText(/autonome|vous-même/)).not.toBeInTheDocument()
   })
 
+  it('Z5-6 — validé sans aucun geste fait : pas de « Voici les dates »', async () => {
+    const paliers = valide.paliers.map((p) => ({ ...p, faits: 0, termine_le: null, gestes: p.gestes.map((g) => ({ ...g, etat: 'a_faire', fait_le: null })) }))
+    monter({ ...valide, paliers })
+    expect(await screen.findByText(/^0 geste fait sur/)).toBeInTheDocument()
+    expect(document.body.textContent).not.toContain('Voici les dates')
+  })
+
   it('jamais « Terminée » sans validation, même tous les gestes faits', async () => {
     monter({ ...sansNeuf(valide), pret: null, mot: null })
     expect(await screen.findByRole('heading', { name: 'Ma prise en main' })).toBeInTheDocument()

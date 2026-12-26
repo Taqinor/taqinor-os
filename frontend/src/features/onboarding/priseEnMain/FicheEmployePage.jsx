@@ -7,6 +7,7 @@ import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, Check } from 'lucide-react'
 import { envoyerMot, lireReferents, lireSuivi, marquerSaitDeja, poserAccord, relancerGeste, validerPret } from './directeurApi'
 import { Attente, Avatar, Cadre, Erreur, Interrupteur } from './directeur'
+import { decompte } from './commun'
 import {
   BOUTON, CARTE, CHAMP, LIEN, OR, TITRE, compter, dateSeule, de, erreursDe, gestesDe, heure, jour, jourAHeure, jourHeure, prenom, useLecture,
 } from './outils'
@@ -44,7 +45,7 @@ function Palier({ palier, blocage }) {
     <section aria-label={palier.titre}>
       <div className="mb-2 flex items-baseline justify-between gap-2">
         <h2 className={`${TITRE} text-base`}>{palier.titre}</h2>
-        <span className="text-[13px] font-semibold text-[color:var(--d)]">{palier.faits} sur {palier.total}</span>
+        <span className="text-[13px] font-semibold text-[color:var(--d)]">{decompte(palier.gestes).texte}</span>
       </div>
       <ul className="m-0 list-none p-0">
         {palier.gestes.map((g) => <Geste key={g.cle} geste={g} blocage={blocage} />)}

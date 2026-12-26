@@ -10,6 +10,7 @@ import { fuseauMaroc } from '../../../lib/dateLocale'
 import { envoyerMot, lireSuivi, relancerGeste, validerPret } from './directeurApi'
 import { PAGE, CARTE, TITRE, OR, BOUTON, LIEN, CHAMP, dateSeule, jour, jourFinDePhrase, jourHeure, prenom, de, gestesDe, erreursDe, useLecture } from './outils'
 import { Attente, Erreur } from './directeur'
+import { decompte } from './commun'
 
 const LONG = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }
 const fait = (g) => g.etat === 'fait' || g.etat === 'sait_deja'
@@ -32,11 +33,12 @@ const ROND = {
 const Introuvable = () => <p role="alert" className="p-6 text-sm">Cette prise en main est introuvable.</p>
 
 function Colonne({ palier }) {
+  const compte = decompte(palier.gestes)
   return (
     <section aria-label={palier.titre} className="min-w-[200px] flex-1">
       <div className="flex min-h-[30px] items-baseline justify-between gap-2">
         <h2 className={`${TITRE} text-base`}>{palier.titre}</h2>
-        <span className="text-xs font-semibold text-[color:var(--v)]">{palier.faits} sur {palier.total}</span>
+        <span className={`text-xs font-semibold ${compte.fini ? 'text-[color:var(--v)]' : 'text-[color:var(--d)]'}`}>{compte.texte}</span>
       </div>
       <ul className="m-0 list-none p-0">
         {palier.gestes.map((g) => (
@@ -63,7 +65,7 @@ function Barres({ paliers }) {
         <section key={p.cle} aria-label={p.titre} className="border-0 border-b border-solid border-[var(--t)] py-2.5 last:border-b-0">
           <div className="flex items-baseline justify-between">
             <h2 className={`${TITRE} text-base`}>{p.titre}</h2>
-            <span className={`text-sm font-bold ${p.faits === p.total ? 'text-[color:var(--v)]' : ''}`}>{p.faits} sur {p.total}</span>
+            <span className={`text-sm font-bold ${decompte(p.gestes).fini ? 'text-[color:var(--v)]' : ''}`}>{decompte(p.gestes).texte}</span>
           </div>
           <div aria-hidden="true" className="mt-2.5 flex gap-1">
             {p.gestes.map((g) => <span key={g.cle} className={`h-1.5 flex-1 rounded-full ${fait(g) ? 'bg-[var(--v)]' : 'bg-[var(--p)]'}`} />)}

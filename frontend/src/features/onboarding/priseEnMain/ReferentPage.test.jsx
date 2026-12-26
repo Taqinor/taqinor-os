@@ -63,6 +63,23 @@ describe('Référent — son écran', () => {
     expect(container.textContent).toContain('4 sur 6')
   })
 
+  // Z5-6 — un palier entièrement « déjà su » ne se lit pas « 0 sur 0 » en vert (un seul décompte : `commun.js`).
+  const toutSu = {
+    ...anas,
+    paliers: anas.paliers.map((p, i) => (i !== 1 ? p
+      : { ...p, faits: 0, total: 0, gestes: p.gestes.map((g) => ({ ...g, etat: 'sait_deja' })) })),
+  }
+  const attendu = `${toutSu.paliers[1].gestes.length} déjà sus`
+
+  it.each([['bureau', false], ['téléphone', true]])('Z5-6 — %s : « déjà sus », jamais « 0 sur 0 »', async (_nom, tel) => {
+    telephone.mockReturnValue(tel)
+    lireSuivi.mockResolvedValue(avec(toutSu))
+    const { container } = page()
+    expect(await screen.findByRole('region', { name: toutSu.paliers[1].titre })).toHaveTextContent(attendu)
+    expect(screen.getByText(attendu).className).not.toContain('--v)')
+    expect(container.textContent).not.toMatch(/0 sur 0/)
+  })
+
   it('au téléphone, sans numéro : une phrase utile, jamais un bouton mort', async () => {
     telephone.mockReturnValue(true)
     lireSuivi.mockResolvedValue(avec({ ...anas, employe: { ...anas.employe, telephone: null } }))

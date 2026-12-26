@@ -55,7 +55,7 @@ function Termine({ donnees, prenom }) {
         {autonome ? 'Vous êtes autonome' : 'Votre prise en main est validée'}{prenom ? `, ${prenom}` : ''}.
       </h1>
       <p className="m-0 mt-1.5 text-center text-sm text-[color:var(--d)]">
-        {bilan(faits, total, sus)}. Voici les dates, palier par palier.
+        {bilan(faits, total, sus)}.{faits > 0 && ' Voici les dates, palier par palier.'}
       </p>
       <div className="mt-6 flex flex-col gap-7 lg:flex-row">
         {donnees.paliers.map((p) => (
