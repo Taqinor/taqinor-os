@@ -308,16 +308,20 @@ def _duree_jours(installation, debut, fin, faite=False):
     return None
 
 
-def nouvelles(etapes, photos=()):
+def nouvelles(etapes, photos=(), pv_signe=False):
     """ACHT1520 — « Dernières nouvelles » : les passages d'étape ATTEINTS et
     DATÉS (dates déjà filtrées par ``_etapes``), plus les ``photos`` relues
     (lignes prêtes, ACHT1903) ; de la plus récente à la plus ancienne, au plus
-    ``MAX_NOUVELLES``. Une étape sans date ne produit aucune ligne."""
+    ``MAX_NOUVELLES``. Une étape sans date ne produit aucune ligne.
+
+    ``pv_signe`` — « La réception est faite avec vous » dit un PV SIGNÉ, jamais
+    une date saisie seule (la mise en service prononce le statut)."""
     lignes = [{'type': 'etape', 'date': e['date'],
                'texte': NOUVELLE_DU_LIBELLE.get(e['libelle']) or NOUVELLE_D_ETAPE[e['cle']],
                'photo_url': None}
               for e in etapes
-              if e['date'] and e['etat'] != 'a_venir' and e['cle'] in NOUVELLE_D_ETAPE]
+              if e['date'] and e['etat'] != 'a_venir' and e['cle'] in NOUVELLE_D_ETAPE
+              and (pv_signe or e['cle'] != 'receptionne')]
     lignes += list(photos)
     # Tri stable : à date égale, l'étape la plus avancée d'abord.
     lignes.reverse()
@@ -479,6 +483,7 @@ def suivi_client(installation):
     """Le suivi du chantier tel que le client le voit (liste blanche ``CLES``)."""
     from .confirmation_pose import confirmation_client
     from .photos_client import nouvelles_du_chantier
+    from .selectors_recette import pv_reception_signe
 
     # PC3-02 — UNE période de pose pour toute la page, celle de l'en-tête de la
     # fiche : jours réels dès qu'ils sont connus, sinon la date prévue.
@@ -517,7 +522,8 @@ def suivi_client(installation):
         'prochain_passage': _prochain_passage(installation, periode),
         'equipe': _equipe_montree(installation, pose_interv, debut),
         'nouvelles': nouvelles(etapes, [*nouvelle_de_visite(installation),
-                                        *nouvelles_du_chantier(installation)]),
+                                        *nouvelles_du_chantier(installation)],
+                               pv_signe=pv_reception_signe(installation)),
         'garanties': garanties(installation),
         'documents': _comptes_rendus(installation),
         'conseiller': _conseiller(installation),
