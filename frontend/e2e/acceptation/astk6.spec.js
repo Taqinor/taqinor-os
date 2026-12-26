@@ -122,7 +122,10 @@ sortie(dict(retard=retard.reference, dujour=dujour.reference, inst=i.pk, pan=pan
   const bandeau = page.getByRole('banner')
   await expect(bandeau.getByText(/\d+ commandes? à préparer/).first()).toBeVisible(T)
   const prepares = Number((await texte(bandeau)).match(/(\d+) commandes? à préparer/)[1])
-  expect(prepares, `Aujourd'hui annonce « Relire les ${groupes} commandes », Achats en prépare ${prepares}`).toBe(groupes)
+  // Achats y ajoute les brouillons déjà ouverts chez un fournisseur où plus rien ne manque : ils gardent leur carte.
+  const brouillons = await base(`sortie([b.fournisseur_id for b in Bon.objects.filter(company_id=1, statut='brouillon') if LBon.objects.filter(bon_commande=b, produit__isnull=False).exists()])`)
+  const seuls = new Set(brouillons.filter((f) => !s.a_commander.fournisseurs.some((g) => g.fournisseur_id === f))).size
+  expect(prepares, `Aujourd'hui annonce « Relire les ${groupes} commandes » (et ${seuls} brouillon(s) déjà ouvert(s)), Achats en prépare ${prepares}`).toBe(groupes + seuls)
 })
 
 // ── ASTK311 · verdict : banc/verdicts/Produits.md ───────────────────────────────────────────────────────────────────
@@ -353,7 +356,8 @@ sortie(dict(a=a.pk, b=b.pk, na=a.nom, nb=b.nom, lieu=lieu.pk, cam=lieu.nom))`)
   const feuille = page.getByRole('region', { name: /^Comptage : / })
   await expect(feuille).toBeVisible(T)
   await expect(feuille).toContainText('0 sur 2 comptés')
-  await feuille.getByRole('button', { name: 'Compter les 2 restants ici' }).click()
+  // La feuille qu'on vient d'ouvrir a ses cases prêtes : plus de geste « Compter les 2 restants ici » (K6).
+  await expect(feuille.getByRole('button', { name: 'Fermer la saisie' })).toBeVisible(T)
   for (const [nom, q] of [[d.na, '6'], [d.nb, '7']]) {
     const champ = feuille.getByRole('textbox', { name: `Quantité comptée : ${nom}` })
       .or(feuille.getByRole('spinbutton', { name: `Quantité comptée : ${nom}` }))

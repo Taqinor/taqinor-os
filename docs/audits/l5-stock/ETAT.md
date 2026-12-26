@@ -1,18 +1,16 @@
 # Stock L5 — état de la campagne (à lire EN PREMIER pour reprendre, sur ce poste ou un autre)
 
-Dernière écriture : 26/12/2026, session 2 (lots 1 et 2, serveur).
+Dernière écriture : 26/12/2026, session front, avec la dernière PR de la campagne.
 
 ## Reprendre ici
-- **Lot 0** : fusionné le 26/12 (PR #1751) : gel K10 et tâches chez leurs propriétaires.
-- **Lot 1, le serveur** (PR #1753, branche `claude/l5-stock-lot1`) : ASTK270 à 288 et 290. Fait foi pour les écrans :
-  `ROUTES-SERVEUR.md` et `apps/stock/contract_samples/`. Relecture adverse faite, défauts corrigés avec leur test.
-- **Lot 2, le serveur** (branche `claude/l5-stock-lot2`) : ASTK291 à 297, écrit, relu deux fois et corrigé.
-- Une autre session construit la coque (fusionnée, PR #1750) et les écrans (`frontend/src`, ASTK300 à 334) : le serveur ne touche pas au
-  front, le front ne touche pas au serveur.
-- Ordre : lots 1 et 2 serveur, lot 3 coque, lot 4 un écran par tâche avec sa planche, lot 5 états, puis acceptation ASTK340.
-- Migrations : ASTK270, 281, 282, 291, 292, 293, 296, 297. Droits : ASTK282, 283. ASTK291 et 292 attendent ACHT1960 (PR #1743 des
-  Chantiers, même table des commandes).
-- Déploiement : jamais par ces sessions, geste de Reda.
+- **Tout est construit** : le serveur (lots 1 à 3 : PR #1753, #1755 portée par #1763, #1762), la coque et les 18 écrans (PR #1750, #1754, #1760, #1763),
+  les états particuliers (ASTK330 à 334) et la recette finale ASTK340 (PASS, `docs/audits/acceptation/ASTK/2026-12-26-9937f0ed0.md`).
+- **Rien n'est déployé** : c'est le geste de Reda (des migrations de la base partent avec).
+- **Reste, et ne peut se faire ici** : un vrai téléphone (iPhone surtout : hors ligne, clavier, caméra), une vraie caméra sur un code-barres et une étiquette
+  de numéro de série, un vrai courriel à un fournisseur, et une relecture au poste par Reda ou Omar sur leurs vraies données.
+- Ouverte au plan du Stock, hors de la campagne : ASTK265.
+- Pour rejouer la recette : `frontend/e2e/acceptation/astk6`, `astk7` et `astk8.spec.js`, sur une base de démonstration jetable.
+- `ROUTES-SERVEUR.md` et `apps/stock/contract_samples/` font foi pour ce que les écrans lisent.
 
 ## Restes nommés du serveur (à planifier chez leurs propriétaires)
 Réglés au lot 3 du serveur : écriture d'un RIB, tiers décoché, coordonnées des sous-traitants, demandes d'achat du Technicien,
@@ -24,18 +22,39 @@ encore chargé, doublon de nom à l'import. Restent :
 - Frise d'un numéro échangé : ni auteur ni journal ; bon de pose imprimable ; RIB des partenaires du CRM (hors périmètre).
 - Anciennes feuilles d'inventaire (quantité saisie, case « compté » vide) : ne s'appliquent plus tant que la ligne n'est pas recomptée.
 
+## Décisions prises sans question à Reda (D11 à D24)
+La liste complète, chacune réversible, est dans `contrat-de-sortie.md` §3 : D11 réception conforme en 3 gestes ; D12 retour du technicien « à vérifier » ;
+D13 il compte sa camionnette ; D14 « Promis » ; D15 et D20 qui lit et écrit coordonnées et RIB ; D16 le gérant termine un comptage ; D17 prendre ce qui est
+chargé pour un autre chantier ; D18 et D21 quoi proposer à commander ; D19 qui voit une demande d'achat ; D22 à D24 choix de la recette finale.
+
 ## Écrans (session front, 26/12/2026)
 « FIDÈLE » = capture à la taille de la planche, posée à côté d'elle, jugée par un relecteur NEUF (`banc/verdicts/`), sur les données simulées du banc.
 Les écrans ont ensuite été joués contre un vrai serveur jetable (données de démo, bureau et téléphone émulé) : les gestes et le stock y sont exacts,
-les défauts d'écran trouvés sont corrigés. Pas encore essayé : un vrai téléphone, une vraie caméra. Rien n'est déployé.
+les défauts d'écran trouvés sont corrigés.
 
-| Planche | État au 26/12 | Branche |
+| # | Planche | Dernier verdict d'un relecteur neuf |
 |---|---|---|
-| Coque, Plus | fusionnées (PR #1750, #1754) | main |
-| Main, Produits, Fiche, Achats, Mouvements, Inventaire, Numero, Demarrage | FIDÈLE | fusionnés le 26/12 (PR #1760) |
-| TelAccueil, TelAccueilTech, TelProduit, TelCharger, TelRendre, TelComptage, TelNumero | FIDÈLE | fusionnés le 26/12 (PR #1760) |
-| Reception, TelReception | FIDÈLE | `claude/l5-stock-ecrans-lot2`, après le lot serveur 2 (PR #1755) |
-| Frise d'un numéro, échange de numéro, avancement du démarrage, `envoi` d'un bon, relances, pose du jour | construits, joués sur un vrai serveur | `claude/l5-stock-ecrans-lot2` |
+| 1 | Coque et Plus | fusionnées (PR #1750, #1754) |
+| 2 | Main (« Aujourd'hui ») | FIDÈLE |
+| 3 | Produits | FIDÈLE |
+| 4 | Fiche | FIDÈLE |
+| 5 | Achats | FIDÈLE au départ ; PROCHE depuis la carte « Réclamations » (« Relancée lundi 21 par WhatsApp » et la date de livraison ne sont pas servies) |
+| 6 | Reception | FIDÈLE |
+| 7 | Mouvements | FIDÈLE |
+| 8 | Inventaire | FIDÈLE |
+| 9 | Numero | FIDÈLE |
+| 10 | Demarrage | FIDÈLE |
+| 11 | TelAccueil | FIDÈLE |
+| 12 | TelAccueilTech | FIDÈLE |
+| 13 | TelProduit | FIDÈLE |
+| 14 | TelCharger | FIDÈLE |
+| 15 | TelRendre | FIDÈLE |
+| 16 | TelReception | FIDÈLE |
+| 17 | TelComptage | FIDÈLE |
+| 18 | TelNumero | FIDÈLE |
+
+Retouches de la recette finale, relues par un relecteur neuf (`banc/verdicts/Finale.md`) : Produits, Inventaire, Numero, TelRendre FIDÈLE ; Main et Achats
+PROCHE, puis corrigés (encart trop serré, « 48 300DH » collé) et recapturés, sans nouvelle relecture neuve.
 
 Un écran ne se livre jamais avant le lot serveur cité : un champ ignoré en silence montrerait du faux.
 
@@ -56,6 +75,10 @@ refusée, « qui a commencé la réception et combien », l'annulation groupée 
 - Sur l'accueil, les poses du jour passent avant les livraisons.
 - Relancer une réclamation ouvre WhatsApp avec un message prêt : l'écran ne dit jamais qu'il est parti. « Réglée » la ferme, après confirmation.
 - Annuler un mouvement depuis la fiche montre d'abord le mouvement inverse.
+- Au bureau, un envoi en attente ou refusé se dit dans le bandeau, à côté de la recherche, et seulement dans ce cas.
+- Ouvrir un comptage ouvre aussi la saisie ; au téléphone, la touche « Suivant » du clavier garde le nombre et passe à l'article suivant.
+- « Entrée sans commande » est visible d'emblée dans le panneau « Recevoir ».
+- « BCF » ne s'écrit plus comme un mot (« commande ») ; il reste dans le numéro imprimé du bon.
 - Un ancien lien vers une rubrique de « Plus » sans le droit dit « Réservé au gérant. »
 
 **Correction de Reda (26/12, en cours de session), mot pour mot** : « when you said i want it an l5 you were wrong i
