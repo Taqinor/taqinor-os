@@ -348,9 +348,11 @@ def stock_breakdown_map(company):
     from .models import EmplacementStock, Produit, StockEmplacement
     if company is None:
         return {}
-    ensure_emplacements(company)
-    emplacements = list(EmplacementStock.objects.filter(
-        company=company, archived=False))
+    ouverts = EmplacementStock.objects.filter(company=company, archived=False)
+    emplacements = list(ouverts)
+    if not emplacements:
+        ensure_emplacements(company)
+        emplacements = list(ouverts.all())
     # {produit_id: {emplacement_id: quantite}} pour les non principaux
     records = {}
     for se in StockEmplacement.objects.filter(
