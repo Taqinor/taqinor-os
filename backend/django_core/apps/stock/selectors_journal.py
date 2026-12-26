@@ -242,7 +242,7 @@ def _ligne_mouvement(m, contexte, annule_par, principal, series):
         'vers': lieu_servi(lieu) if entree else None,
         'deplace': deplace,
         'articles': [_article(m.produit, quantite, None if deplace else m.quantite_apres,
-                              (contexte.soldes if contexte else None) or [], series)],
+                              [s for s in (contexte.soldes if contexte else None) or [] if 'series' not in s], series)],
         'annulable': mouvement_annulable(m, annule_par),
         'annulee_par': _cle(MOUVEMENT, annule_par),
         'annule_ligne': _cle(MOUVEMENT, contexte.annulation_de_id if contexte else None),

@@ -518,13 +518,14 @@ class TestLeRegistreSuitLeNumero(TestCase):
 
     def setUp(self):
         from apps.roles.models import Role
+        from apps.roles.permissions_registre import MAGASINIER_PERMISSIONS
         from apps.stock.models import EmplacementStock
         from apps.stock.services import ensure_emplacements
         from apps.installations.models import SerieEntrepot
 
         self.company = make_company('resa-serie', 'Resa Serie')
         role = Role.objects.create(
-            company=self.company, nom='Magasin serie', permissions=['stock_voir', 'stock_magasin'])
+            company=self.company, nom='Magasinier', permissions=MAGASINIER_PERMISSIONS)
         self.magasin = User.objects.create_user(
             username='serie_magasin', password='x', company=self.company, role=role)
         self.depot = ensure_emplacements(self.company)
@@ -645,3 +646,106 @@ class TestLeRegistreSuitLeNumero(TestCase):
         self.assertEqual(self.lire(), ('reserve', self.chantier.pk, None))
         self.autre.refresh_from_db()
         self.assertEqual(self.autre.statut, 'pose')
+
+    INCONNU = 'HW6K-INCONNU'
+
+    def rangee(self, numero=INCONNU):
+        from apps.installations.models import SerieEntrepot
+        lignes = SerieEntrepot.objects.filter(company=self.company, produit=self.onduleur, numero_serie=numero)
+        return list(lignes.values_list('statut', 'installation_id', 'emplacement_id'))
+
+    def envoyer(self, nom, numero=INCONNU, **corps):
+        return auth(self.magasin).post(f'/api/django/stock/gestes/{nom}/', {
+            'installation': self.chantier.pk,
+            'lignes': [{'produit': self.onduleur.pk, 'quantite': 1, 'numeros_serie': [numero]}],
+            **corps}, format='json')
+
+    def test_charger_inscrit_un_numero_inconnu_une_seule_fois(self):
+        for _ in range(2):
+            self.assertEqual(self.envoyer('charger', destination=self.van.pk).status_code, 201)
+            self.assertEqual(self.rangee(), [('reserve', self.chantier.pk, self.van.pk)])
+
+    def test_rendre_inscrit_un_numero_inconnu(self):
+        self.charger()
+        reponse = self.envoyer('rendre', source=self.van.pk, destination=self.depot.pk)
+        self.assertEqual(reponse.status_code, 201, reponse.content)
+        self.assertEqual(self.rangee(), [('en_stock', None, self.depot.pk)])
+
+    def test_sortir_inscrit_un_numero_inconnu_et_met_a_jour_un_connu(self):
+        for numero in (self.INCONNU, self.NUMERO):
+            reponse = self.envoyer('sortir', numero, source=self.depot.pk)
+            self.assertEqual(reponse.status_code, 201, reponse.content)
+            self.assertEqual(self.rangee(numero), [('sorti', self.chantier.pk, self.depot.pk)])
+        frise = auth(self.magasin).get('/api/django/stock/series/frise/', {'numero': self.INCONNU}).json()
+        self.assertEqual((frise['appareil']['etat'], frise['appareil']['chantier']['nom']), ('sorti', 'Villa Tazi'))
+        self.assertEqual(frise['appareil']['frise'][-1]['etape'], 'sorti')
+
+    def test_pose_ailleurs_ou_reparti_chez_le_fournisseur_est_refuse(self):
+        ailleurs = Installation.objects.create(
+            company=self.company, reference='CHT-SERIE-3', client=self.chantier.client)
+        self.chantier, ici = ailleurs, self.chantier
+        self.poser()                     # posé sur CHT-SERIE-3
+        self.chantier = ici
+        self.autre.statut = 'retourne'
+        self.autre.save()
+        gestes = (('charger', {'destination': self.van.pk}), ('sortir', {'source': self.depot.pk}),
+                  ('rendre', {'source': self.van.pk, 'destination': self.depot.pk}))
+        self.charger_sans_numero()
+        for numero, attendu in ((self.NUMERO, 'CHT-SERIE-3'), ('HW6K-AUTRE', 'fournisseur')):
+            avant = self.rangee(numero)
+            for nom, corps in gestes:
+                with self.subTest(nom=nom, numero=numero):
+                    reponse = self.envoyer(nom, numero, **corps)
+                    self.assertEqual(reponse.status_code, 409, reponse.content)
+                    self.assertIn(attendu, reponse.json()['detail'])
+                    self.assertIn(numero, reponse.json()['detail'])
+                    self.assertEqual(self.rangee(numero), avant)
+
+    def test_un_numero_releve_ailleurs_sans_etre_au_registre_est_refuse(self):
+        ailleurs = Installation.objects.create(
+            company=self.company, reference='CHT-SERIE-4', client=self.chantier.client)
+        self.chantier, ici = ailleurs, self.chantier
+        self.NUMERO = self.INCONNU
+        self.poser()
+        self.chantier = ici
+        reponse = self.envoyer('charger', destination=self.van.pk)
+        self.assertEqual(reponse.status_code, 409, reponse.content)
+        self.assertIn('CHT-SERIE-4', reponse.json()['detail'])
+        self.assertEqual(self.rangee(), [])
+
+    def charger_sans_numero(self):
+        reponse = auth(self.magasin).post('/api/django/stock/gestes/charger/', {
+            'installation': self.chantier.pk, 'destination': self.van.pk,
+            'lignes': [{'produit': self.onduleur.pk, 'quantite': 2}]}, format='json')
+        self.assertEqual(reponse.status_code, 201, reponse.content)
+
+    def annuler(self, chemin):
+        reponse = auth(self.magasin).post(f'/api/django/stock/{chemin}/annuler/', {}, format='json')
+        self.assertEqual(reponse.status_code, 201, reponse.content)
+
+    def test_annuler_le_chargement_qui_l_a_inscrit_le_garde_au_depot(self):
+        charge = self.envoyer('charger', destination=self.van.pk).json()
+        self.annuler(f"gestes/{charge['id']}")
+        self.assertEqual(self.rangee(), [('en_stock', None, self.depot.pk)])
+
+    def test_annuler_le_retour_qui_l_a_inscrit_le_garde_au_depot(self):
+        self.charger_sans_numero()
+        rendu = self.envoyer('rendre', source=self.van.pk, destination=self.depot.pk).json()
+        self.annuler(f"gestes/{rendu['id']}")
+        self.assertEqual(self.rangee(), [('en_stock', None, self.depot.pk)])
+
+    def test_annuler_la_sortie_rend_chaque_numero_a_son_etat(self):
+        promis = Installation.objects.create(
+            company=self.company, reference='CHT-SERIE-5', client=self.chantier.client)
+        self.serie.statut, self.serie.installation = 'reserve', promis
+        self.serie.save()
+        for numero in (self.INCONNU, self.NUMERO):
+            sortie = self.envoyer('sortir', numero, source=self.depot.pk).json()
+            self.annuler(f"mouvements/{sortie['mouvements'][0]['id']}")
+        self.assertEqual(self.rangee(), [('en_stock', None, self.depot.pk)])
+        self.assertEqual(self.rangee(self.NUMERO), [('reserve', promis.pk, self.depot.pk)])
+        journal = auth(self.magasin).get('/api/django/stock/journal/')
+        self.assertEqual(journal.status_code, 200, journal.content)
+        soldes = [s for ligne in journal.json()['results'] for a in ligne['articles'] for s in a['soldes']]
+        self.assertTrue(soldes)
+        self.assertEqual({tuple(sorted(s)) for s in soldes} - {('emplacement_id', 'nom', 'quantite')}, set())

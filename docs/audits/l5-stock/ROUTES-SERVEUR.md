@@ -40,6 +40,9 @@ Préfixe : `/api/django/stock/`.
 ## Règles à respecter à l'écran
 - Tout geste d'écriture envoie l'en-tête `Idempotency-Key` ; la MÊME clé sert au rejeu d'un envoi gardé sur le téléphone.
 - 409 `code=depassement` : montrer les phrases `lignes[].message`, puis renvoyer le même corps avec `accepter_depassement: true`.
+- `numeros_serie` (`gestes/charger/`, `rendre/`, `sortir/`) : un numéro inconnu du registre y entre (article, statut,
+  lieu, chantier), un numéro connu est mis à jour ; posé sur un autre chantier ou reparti chez le fournisseur → 409 qui
+  le nomme. Annuler le geste qui l'a inscrit le remet « en stock » au dépôt.
 - 409 `code=chantier_requis` (`gestes/rendre/` sans `installation`) : montrer `chantiers`, puis renvoyer le même corps avec `installation`.
 - Une section interdite vaut `null` : dire la phrase du plan, jamais un zéro ni une carte vide.
 - Droits : `stock_magasin` (code neuf ; Magasinier, Technicien responsable, Responsable, Administrateur, Directeur). Le Technicien ne l'a pas :

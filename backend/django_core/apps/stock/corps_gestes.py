@@ -16,6 +16,10 @@ def _texte(maxi):
     return ChaineStricte(required=False, allow_blank=True, max_length=maxi)
 
 
+def _series():
+    return serializers.ListField(required=False, child=ChaineStricte(max_length=SERIE_MAX))
+
+
 # Une seule CLASSE par nom publié ; chaque emploi en prend une instance.
 _lieu = type(corps('GesteLieu', id=serializers.IntegerField(), nom=serializers.CharField(),
                    est_camionnette=serializers.BooleanField()))
@@ -28,7 +32,7 @@ CHARGER = corps(
     lignes=serializers.ListField(min_length=1, child=corps(
         'GesteChargerLigne', produit=serializers.IntegerField(**_ID),
         quantite=serializers.IntegerField(min_value=1, max_value=QUANTITE_MAX),
-        numeros_serie=serializers.ListField(required=False, child=ChaineStricte(max_length=SERIE_MAX)))))
+        numeros_serie=_series())))
 
 RENDRE = corps(
     'GesteRendreCorps', source=serializers.IntegerField(**_ID), destination=serializers.IntegerField(**_LIEN),
@@ -37,14 +41,15 @@ RENDRE = corps(
     lignes=serializers.ListField(min_length=1, child=corps(
         'GesteRendreLigne', produit=serializers.IntegerField(**_ID),
         quantite=serializers.IntegerField(min_value=1, max_value=QUANTITE_MAX),
-        etat=serializers.ChoiceField(choices=['bon', 'abime'], required=False), note=_texte(255))))
+        etat=serializers.ChoiceField(choices=['bon', 'abime'], required=False), note=_texte(255),
+        numeros_serie=_series())))
 
 SORTIR = corps(
     'SortieGroupeeCorps', source=serializers.IntegerField(**_LIEN), installation=serializers.IntegerField(**_LIEN),
     note=_texte(2000), accepter_depassement=serializers.BooleanField(required=False),
     lignes=serializers.ListField(min_length=1, child=corps(
         'SortieGroupeeLigne', produit=serializers.IntegerField(**_ID),
-        quantite=serializers.IntegerField(min_value=1, max_value=QUANTITE_MAX))))
+        quantite=serializers.IntegerField(min_value=1, max_value=QUANTITE_MAX), numeros_serie=_series())))
 
 BILAN = corps(
     'BilanChantier', installation=serializers.DictField(), pose_dite=serializers.BooleanField(),

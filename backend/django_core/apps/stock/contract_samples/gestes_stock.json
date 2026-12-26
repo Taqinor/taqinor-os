@@ -142,7 +142,8 @@
             "produit": 12,
             "quantite": 6,
             "etat": "bon",
-            "note": ""
+            "note": "",
+            "numeros_serie": []
           }
         ]
       },
@@ -159,7 +160,8 @@
       "lignes": [
        {
         "produit": 12,
-        "quantite": 6
+        "quantite": 6,
+        "numeros_serie": []
        }
       ]
      },
