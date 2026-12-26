@@ -931,6 +931,7 @@ retiré plus un hook ajouté.
 | `cal-biblio-marquer-choix` | bibliothèque : sélecteur du calepinage à marquer comme modèle. |
 | `cal-devis-ce-qui-est-chiffre` | devis : ce que le devis chiffre (conception courante, variante retenue incluse). |
 | `cal-devis-bloquants` | devis : bloc des bloquants électriques nommés. |
+| `cal-devis-bloquants-etat` | devis : titre du bloc des bloquants (« Bloquant : N point(s) du dossier »). |
 | `cal-devis-bloquant` | devis : un bloquant électrique. |
 | `cal-devis-bloque-avant` | devis : bloqué avant tout clic (point bloquant connu, utilisateur sans droit de dérogation). |
 | `cal-devis-bloque-plus` | devis : détail replié du point qui bloque le devis. |

@@ -539,12 +539,11 @@ test('ACAL1725 (lot 50) : sous 960 px de haut, la carte des contrôles se compac
   assert.equal(pied['padding-bottom'], '14px')
   assert.equal(pied['row-gap'], '4px')
   assert.equal(decl('.cdoc-ecran .cdoc-devis').gap, '0')
-  // Rejeu 20 (ACAL1725) : détail lu en entier (ni coupure ni « Tout voir »), devis à droite du texte du pied, colonne de droite à la hauteur du cadre
+  // Rejeu 20 (ACAL1725) : détail lu en entier (ni coupure ni « Tout voir »), colonne de gauche élargie, devis à droite du texte du pied, colonne de droite à la hauteur du cadre
   assert.equal(decl('.cdoc-ecran .cdoc-ligne-detail')['-webkit-line-clamp'], 'unset')
   assert.equal(decl('.cdoc-ecran .cdoc-ligne-detail').overflow, 'visible')
   assert.equal(decl('.cdoc-ecran .cdoc-ligne-plus').display, 'none')
-  // ACAL1307 / ACAL1726 : aucune règle de densité ne redéfinit les colonnes, la maquette (580 px + reste) vaut à 1440 × 900
-  for (const r of dense) assert.equal(declarations(r.corps)['grid-template-columns'], undefined, r.sel)
+  assert.equal(decl('.cdoc-ecran')['grid-template-columns'], 'minmax(0, 700px) minmax(0, 1fr)')
   assert.equal(pied['flex-wrap'], 'nowrap')
   assert.equal(decl('.cdoc-ecran > .cdoc-colonne:last-child')['align-self'], 'stretch')
   assert.equal(decl('.cdoc-ecran > .cdoc-colonne:last-child').height, 'auto')
@@ -597,7 +596,7 @@ test('lot 69 : un pied de devis refusé ne se serre plus et ne recouvre plus « 
     assert.ok(debut >= 0, `bloc ${entete} absent`)
     return regles(src.slice(debut, src.indexOf('\n}\n', debut)))
   }
-  const refuse = ".cdoc-pied:has(.cdoc-refus-detail, [data-testid='cal-devis-bloquants'], [data-testid='cal-devis-bloque-avant'], [data-testid='cal-ecarts-devis'], [data-testid='cal-devis-resync-apercu'])"
+  const refuse = ".cdoc-pied:has(.cdoc-refus-detail, [data-testid='cal-devis-bloquants'], [data-testid='cal-devis-bloque-avant'])"
   const vise = (bloc, sel) => Object.assign({}, ...bloc.filter((r) => r.sel === sel).map((r) => declarations(r.corps)))
   const colle = vise(dernierBloc('@media (min-width: 901px)'), `.cdoc-pret > ${refuse}`)
   assert.equal(colle.position, 'static')
