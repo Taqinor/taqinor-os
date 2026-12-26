@@ -98,6 +98,22 @@ class BaseGestes(TestCase):
         return lieux[self.depot.pk], lieux[self.van.pk], produit.quantite_stock
 
 
+def _sans_cle_en_double(paires):
+    doubles = sorted({cle for cle, _v in paires if sum(autre == cle for autre, _w in paires) > 1})
+    if doubles:
+        raise ValueError(f'clés en double : {doubles}')
+    return dict(paires)
+
+
+class EchantillonsDuStockTests(TestCase):
+    def test_aucun_echantillon_du_stock_ne_porte_une_cle_en_double(self):
+        fichiers = sorted((Path(__file__).parent / 'contract_samples').glob('*.json'))
+        self.assertTrue(fichiers)
+        for fichier in fichiers:
+            with self.subTest(fichier=fichier.name):
+                json.loads(fichier.read_text(encoding='utf-8'), object_pairs_hook=_sans_cle_en_double)
+
+
 class TablesDesGestesTests(BaseGestes):
     def test_les_tables_existent_et_sont_bornees_a_la_societe(self):
         self.assertEqual(self.charger([(self.panneau, 1)]).status_code, 201)
