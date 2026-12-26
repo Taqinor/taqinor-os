@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import { useSelector } from 'react-redux'
 import { useSearchParams } from 'react-router-dom'
 import Icone from '../dessin/Icone'
 import { adresses } from '../commun/api'
@@ -29,7 +30,12 @@ function Retour({ chantier, reserve, retour }) {
   const [etats, setEtats] = useState({})
   const [volet, setVolet] = useState(null)
   const [rendus, setRendus] = useState({ n: 0, phrase: '' })
-  const geste = useGeste(adresses.rendre, 'Rendre du matériel')
+  const compteId = useSelector((s) => s.auth?.user?.id) ?? 0
+  const geste = useGeste({
+    url: adresses.rendre, titre: 'Rendre du matériel', brouillon: `stock-l5:rendre:${compteId}:${chantier ? `c${chantier}` : `r${reserve}`}`, relire,
+    vise: (c) => (chantier ? c.installation === chantier : c.installation == null && c.source === reserve),
+  })
+  const bloque = geste.attente ? 'Déjà fait, en attente d’envoi' : geste.refuse ? 'Envoi refusé : voyez plus haut' : null
 
   const attendues = donnees?.lignes ?? []
   const reserveLieu = donnees?.lieux.find((l) => l.id === reserve) ?? null
@@ -76,7 +82,7 @@ function Retour({ chantier, reserve, retour }) {
       {!donnees ? <EtatLecture chargement={chargement} erreur={erreur} relire={relire} />
         : interdit ? <p className="st-etat">Votre compte ne permet pas de rendre du matériel. Demandez au magasinier.</p>
           : fini ? (
-            <Suite geste={geste} titre={`${compte(rendus.n, 'article')} ${pluriel(rendus.n, 'rendu')}`} onSuite={retour}>
+            <Suite geste={geste} titre={`${compte(rendus.n, 'article')} ${pluriel(rendus.n, 'rendu')}`} titreGarde={`Retour gardé · ${compte(rendus.n, 'article')}`} onSuite={retour}>
               <p>{rendus.phrase}</p>
               {geste.suite.gestes?.some((g) => g.a_verifier > 0) && <p>Le magasinier vérifiera ce retour et le rangera.</p>}
             </Suite>
@@ -107,15 +113,15 @@ function Retour({ chantier, reserve, retour }) {
                 <button type="button" className="st-bouton st-bouton--contour st-ren__autre" onClick={() => setVolet({ type: 'cherche' })}><Icone nom="plus" taille={20} />Un autre article revient</button>
               </div>
               <div className="st-geste__pied st-ren__pied">
-                <strong>{geste.suite?.type === 'refus' ? <span role="alert">{geste.suite.message}</span> : phrase}</strong>
-                <button type="button" className="st-bouton st-bouton--or" disabled={!choisies.length || !origine || geste.occupe} onClick={envoyer}>
+                <strong>{geste.suite?.type === 'refus' ? <span role="alert">{geste.suite.message}</span> : bloque ?? phrase}</strong>
+                <button type="button" className="st-bouton st-bouton--or" disabled={!choisies.length || !origine || geste.occupe || Boolean(bloque)} onClick={envoyer}>
                   <Icone nom="coche" taille={22} trait={2.4} />{choisies.length ? `Rendre ${compte(choisies.length, 'article')}` : 'Dites l’état de chaque article'}
                 </button>
               </div>
             </>
           )}
 
-      {volet?.type === 'quantite' && <VoletQuantite titre={volet.ligne.court} valeur={valeur(volet.ligne)} unite={volet.ligne.unite}
+      {volet?.type === 'quantite' && <VoletQuantite titre={volet.ligne.court} valeur={valeur(volet.ligne)} unite={volet.ligne.unite} max={volet.ligne.aRendre}
         onValider={(n) => { setValeurs((v) => ({ ...v, [volet.ligne.id]: n })); setVolet(null) }} onFermer={() => setVolet(null)} />}
       {volet?.type === 'cherche' && <VoletCherche titre="Un autre article revient" onChoisir={ajouter} onFermer={() => setVolet(null)} />}
       <Depassement geste={geste} verbe="Rendre" />

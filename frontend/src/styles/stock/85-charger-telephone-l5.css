@@ -34,13 +34,13 @@
 .stock-l5 .st-cha__serie > * { position: relative; top: -4px; }
 .stock-l5 .st-cha__serie > span { flex: 1; display: flex; flex-direction: column; justify-content: center; height: 48px; font-size: 13px; line-height: 17px; color: var(--st-texte-2); white-space: nowrap; }
 .stock-l5 .st-cha__serie strong { font-size: 15px; color: var(--st-texte); }
-.stock-l5 .st-cha__serie .st-bouton { flex: none; height: 48px; min-height: 48px; gap: 8px; padding: 0; font-size: 15px; font-weight: 600; }
-.stock-l5 .st-cha__serie .st-bouton:nth-of-type(1) { width: 180px; }
-.stock-l5 .st-cha__serie .st-bouton:nth-of-type(2) { width: 118px; }
+.stock-l5 .st-cha__serie .st-bouton { min-width: 0; height: 48px; min-height: 48px; gap: 8px; padding: 0; border-radius: 14px; font-size: 15px; font-weight: 600; line-height: 17px; white-space: normal; }
+.stock-l5 .st-cha__serie .st-bouton:nth-of-type(1) { flex: 0 1 180px; }
+.stock-l5 .st-cha__serie .st-bouton:nth-of-type(2) { flex: 0 1 118px; }
 .stock-l5 .st-cha__outils { flex: none; display: flex; gap: 8px; height: 48px; margin: 8px 0; padding: 0 16px; }
-.stock-l5 .st-cha__outils .st-bouton { flex: 1; height: 48px; gap: 8px; padding: 0; font-size: 15px; font-weight: 600; }
+.stock-l5 .st-cha__outils .st-bouton { flex: 1; height: 48px; gap: 8px; padding: 0; border-radius: 14px; font-size: 15px; font-weight: 600; }
 .stock-l5 .st-cha__pied { height: 134px; }
-.stock-l5 .st-cha__pied > strong { top: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.stock-l5 .st-cha__pied > strong { top: 12px; font-weight: 700; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .stock-l5 .st-cha__pied > span { position: absolute; top: 32px; left: 16px; right: 16px; font-size: 13px; line-height: 18px; color: var(--st-texte-3); }
 .stock-l5 .st-cha__pied > span .st-bouton { min-height: 48px; margin-top: -15px; }
 .stock-l5 .st-cha__pied > .st-bouton--or { bottom: 16px; }

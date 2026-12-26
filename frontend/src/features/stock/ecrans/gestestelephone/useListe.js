@@ -18,7 +18,7 @@ export default function useListe({ cle, chantier, attendues }) {
   const ajouts = brouillon.ajoutes.filter((a) => !attendues.some((l) => l.id === a.id))
   const lignes = [...attendues, ...ajouts].map((l) => ({
     ...l, quantite: brouillon.qtes[l.id] ?? l.quantite ?? 1,
-    pret: marques[l.id] ?? Boolean(l.pret), serie: brouillon.series[l.id] ?? '',
+    pret: marques[l.id] ?? Boolean(l.pret), series: brouillon.series[l.id] ?? [], sans: Boolean(brouillon.sans[l.id]),
     corrigee: brouillon.qtes[l.id] != null,
   }))
 
@@ -44,8 +44,20 @@ export default function useListe({ cle, chantier, attendues }) {
   return {
     lignes, alerte, marquer, ajouter,
     corriger: (id, n) => changer((b) => ({ qtes: { ...b.qtes, [id]: n } })),
-    donnerSerie: (id, serie) => { changer((b) => ({ series: { ...b.series, [id]: serie } })); marquer(id, true) },
-    /* Après l'envoi : seuls les articles ajoutés et non chargés restent. */
-    vider: useCallback(() => setBrouillon((b) => ({ ...VIDE, ajoutes: b.ajoutes.filter((a) => !a.pret) })), []),
+    /* Un numéro par pièce : au-delà de la quantité, le dernier est remplacé. Sans numéro : « à compléter ». */
+    donnerSerie: (id, serie, combien) => {
+      changer((b) => {
+        if (!serie) return { sans: { ...b.sans, [id]: true } }
+        const lus = b.series[id] ?? []
+        return lus.includes(serie) ? {} : { series: { ...b.series, [id]: [...lus.slice(0, Math.max(0, combien - 1)), serie] } }
+      })
+      marquer(id, true)
+    },
+    /* Après l'envoi : seules les lignes parties s'effacent ; les corrections des autres restent. */
+    vider: useCallback((partis) => {
+      const reste = (o) => Object.fromEntries(Object.entries(o).filter(([id]) => !partis.includes(Number(id))))
+      setBrouillon((b) => ({ qtes: reste(b.qtes), series: reste(b.series), sans: reste(b.sans), ajoutes: b.ajoutes.filter((a) => !partis.includes(a.id)) }))
+      setMarques(reste)
+    }, []),
   }
 }

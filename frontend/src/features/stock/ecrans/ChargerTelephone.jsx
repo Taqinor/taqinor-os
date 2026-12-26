@@ -32,22 +32,27 @@ function Chargement({ chantier, reserve, retour }) {
   const [volet, setVolet] = useState(null)
   const [camionChoisi, setCamion] = useState(reserve)
   const [charges, setCharges] = useState({ faits: 0, restent: 0 })
-  const geste = useGeste(adresses.charger, 'Charger la camionnette', liste.vider)
 
   const { lignes } = liste
   const pretes = lignes.filter((l) => l.pret)
   const restent = lignes.filter((l) => !l.pret)
   const camion = camionChoisi ? donnees?.lieux.find((l) => l.id === camionChoisi) : donnees?.camionnette
   const interdit = donnees && donnees.auj.droits?.charger !== true
+  const geste = useGeste({
+    url: adresses.charger, titre: 'Charger la camionnette', brouillon: cle, relire,
+    vise: (c) => (chantier ? c.installation === chantier : c.installation == null && c.destination === camion?.id),
+    apres: (c) => liste.vider(c.lignes.map((l) => l.produit)),
+  })
+  const bloque = geste.attente ? 'Déjà fait, en attente d’envoi' : geste.refuse ? 'Envoi refusé : voyez plus haut' : null
 
   const trouve = (a) => { liste.ajouter(a); setVolet(null) }
-  const donnerSerie = (id, serie) => { liste.donnerSerie(id, serie); setVolet(null) }
+  const donnerSerie = (l, serie) => { liste.donnerSerie(l.id, serie, l.quantite); setVolet(null) }
   const envoyer = () => {
     setCharges({ faits: pretes.length, restent: restent.length })
     geste.envoyer([{
       destination: camion.id, source: null, installation: chantier, intervention: null,
       remis_a: donnees.equipe ?? camion.equipe?.nom ?? '', note: '', accepter_depassement: false,
-      lignes: pretes.map((l) => ({ produit: l.id, quantite: l.quantite, numeros_serie: l.serie ? [l.serie] : [] })),
+      lignes: pretes.map((l) => ({ produit: l.id, quantite: l.quantite, numeros_serie: l.series.slice(0, l.quantite) })),
     }])
   }
 
@@ -70,7 +75,7 @@ function Chargement({ chantier, reserve, retour }) {
       {!donnees ? <EtatLecture chargement={chargement} erreur={erreur} relire={relire} />
         : interdit ? <p className="st-etat">Votre compte ne permet pas de charger une camionnette. Demandez au magasinier.</p>
           : fini ? (
-            <Suite geste={geste} titre={`Camionnette chargée · ${compte(charges.faits, 'article')}`} onSuite={retour}>
+            <Suite geste={geste} titre={`Camionnette chargée · ${compte(charges.faits, 'article')}`} titreGarde={`Chargement gardé · ${compte(charges.faits, 'article')}`} onSuite={retour}>
               {charges.restent > 0 && <p>{charges.restent} {pluriel(charges.restent, 'reste', 'restent')} à charger</p>}
             </Suite>
           ) : (
@@ -101,12 +106,12 @@ function Chargement({ chantier, reserve, retour }) {
                 <button type="button" className="st-bouton st-bouton--contour" onClick={() => setVolet({ type: 'cherche' })}><Icone nom="loupe" taille={20} />Chercher par nom</button>
               </div>
               <div className="st-geste__pied st-cha__pied">
-                <strong>{restent.length === 0 ? (lignes.length ? 'Tout est prêt à partir' : 'Rien dans la liste')
-                  : `${restent.length} ${pluriel(restent.length, 'reste', 'restent')} à charger : ${restent.map((l) => motArticle(l, l.quantite)).join(', ')}`}</strong>
+                <strong>{bloque ?? (restent.length === 0 ? (lignes.length ? 'Tout est prêt à partir' : 'Rien dans la liste')
+                  : `${restent.length} ${pluriel(restent.length, 'reste', 'restent')} à charger : ${restent.map((l) => motArticle(l, l.quantite)).join(', ')}`)}</strong>
                 <span>{alerte ? <b role="alert">{alerte}</b>
                   : !camion ? <button type="button" className="st-bouton st-bouton--lien" onClick={() => setVolet({ type: 'camion' })}>Choisir la camionnette</button>
                     : restent.length ? 'Ils gardent leur place dans cette liste.' : lieu(camion.nom)}</span>
-                <button type="button" className="st-bouton st-bouton--or" disabled={!pretes.length || !camion || geste.occupe} onClick={envoyer}>
+                <button type="button" className="st-bouton st-bouton--or" disabled={!pretes.length || !camion || geste.occupe || Boolean(bloque)} onClick={envoyer}>
                   <Icone nom="camion" taille={22} />{pretes.length ? `Charger ${compte(pretes.length, 'article')}` : 'Aucun article prêt'}
                 </button>
               </div>
@@ -115,9 +120,9 @@ function Chargement({ chantier, reserve, retour }) {
 
       {volet?.type === 'quantite' && <VoletQuantite titre={volet.ligne.court} valeur={volet.ligne.quantite} unite={volet.ligne.unite}
         onValider={(n) => { liste.corriger(volet.ligne.id, n); setVolet(null) }} onFermer={() => setVolet(null)} />}
-      {volet?.type === 'serie' && <VoletSerie valeur={volet.ligne.serie} onValider={(s) => donnerSerie(volet.ligne.id, s)}
-        onSans={() => donnerSerie(volet.ligne.id, '')} onFermer={() => setVolet(null)} />}
-      {volet?.type === 'scanserie' && <VoletScanSerie onValider={(s) => donnerSerie(volet.ligne.id, s)}
+      {volet?.type === 'serie' && <VoletSerie valeur={volet.ligne.series.length >= volet.ligne.quantite ? volet.ligne.series.at(-1) : ''} onValider={(s) => donnerSerie(volet.ligne, s)}
+        onSans={() => donnerSerie(volet.ligne, '')} onFermer={() => setVolet(null)} />}
+      {volet?.type === 'scanserie' && <VoletScanSerie onValider={(s) => donnerSerie(volet.ligne, s)}
         onTaper={() => setVolet({ type: 'serie', ligne: volet.ligne })} onFermer={() => setVolet(null)} />}
       {volet?.type === 'scan' && <VoletScanArticle onArticle={trouve} onChercher={() => setVolet({ type: 'cherche' })} onFermer={() => setVolet(null)} />}
       {volet?.type === 'cherche' && <VoletCherche onChoisir={trouve} onFermer={() => setVolet(null)} />}

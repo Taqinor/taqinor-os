@@ -1,7 +1,7 @@
 import { toNumber } from '../../../../lib/format'
 import { lectures } from '../../commun/api'
 import { genreArticle } from '../../dessin/genreArticle'
-import { quantite } from '../../commun/mots'
+import { quantite, uniteDe } from '../../commun/mots'
 
 /* Stock L5 — ce que « Charger » et « Rendre » lisent, et les mots qu'ils partagent. */
 const ORDRE = ['panneau', 'rail', 'crochet', 'onduleur', 'batterie', 'variateur', 'coffret', 'cable', 'connecteur', 'pompe']
@@ -23,7 +23,7 @@ export const liste = (mots) => (mots.length > 1 ? `${mots.slice(0, -1).join(', '
 export function article(p) {
   const depot = (p.stock_par_emplacement ?? []).find((e) => e.is_principal)
   return {
-    id: p.id, nom: p.nom, court: p.nom_court ?? p.nom, unite: p.unite ?? '', rangement: p.rangement ?? null, image_url: p.image_url ?? null,
+    id: p.id, nom: p.nom, court: p.nom_court ?? p.nom, unite: uniteDe(p), rangement: p.rangement ?? null, image_url: p.image_url ?? null,
     categorie: p.categorie ? { nom: p.categorie.nom, type_equipement: p.categorie.type_equipement } : null,
     depot: depot ? nombre(depot.quantite) : null,
   }
@@ -31,8 +31,8 @@ export function article(p) {
 
 /** Une ligne de `gestes/a-charger/` : ce qui reste à charger, tel que le serveur le dit. */
 const aCharger = (l) => ({
-  id: l.produit_id, nom: l.nom, court: l.nom_court ?? l.nom, unite: l.unite ?? '', rangement: l.rangement ?? null,
-  quantite: nombre(l.quantite), depot: toNumber(l.au_depot), resteApres: toNumber(l.reste_au_depot_apres),
+  id: l.produit_id, nom: l.nom, court: l.nom_court ?? l.nom, unite: uniteDe(l), rangement: l.rangement ?? null,
+  quantite: nombre(l.quantite), depot: toNumber(l.au_depot), resteApres: toNumber(l.reste_au_depot_apres), manque: nombre(l.manque),
   pret: Boolean(l.pret), promis: l.numeros_serie ?? [],
 })
 
@@ -52,18 +52,19 @@ export async function lireReserve() {
 export async function lireRetour(installation) {
   const [auj, bilan, lieux] = await Promise.all([lectures.aujourdhui(), lectures.bilan(installation), lectures.lieux()])
   const lignes = bilan.lignes ?? []
-  const vus = await Promise.all(lignes.map((l) => lectures.produit(l.produit_id).then(article)))
+  const vus = await Promise.all(lignes.map((l) => // Une fiche illisible ne bloque pas le retour : la ligne du bilan suffit, sans image ni rangement.
+    lectures.produit(l.produit_id).then(article).catch(() => article({ id: l.produit_id, nom: l.nom, unite_stock: l.unite }))))
   return {
     auj, lieux, installation: bilan.installation, poseDite: bilan.pose_dite !== false,
     lignes: trier(vus.map((a, k) => ({
-      ...a, charge: nombre(lignes[k].charge), pose: nombre(lignes[k].pose), aRendre: nombre(lignes[k].a_rendre), emplacement: lignes[k].emplacement,
+      ...a, unite: uniteDe(lignes[k]) || a.unite, charge: nombre(lignes[k].charge), pose: nombre(lignes[k].pose), aRendre: nombre(lignes[k].a_rendre), emplacement: lignes[k].emplacement,
     }))),
   }
 }
 
 /* Ce que le téléphone garde si on ferme : les quantités corrigées à la main, les numéros lus et les articles
    ajoutés, par compte et par chantier (ou camionnette). « Prêt » est la marque partagée du serveur. */
-export const VIDE = { qtes: {}, series: {}, ajoutes: [] }
+export const VIDE = { qtes: {}, series: {}, sans: {}, ajoutes: [] }
 export function lireBrouillon(cle) {
   try { return { ...VIDE, ...JSON.parse(localStorage.getItem(cle) || '{}') } } catch { return { ...VIDE } }
 }

@@ -18,7 +18,7 @@ const bilan = gestes.autres_routes.bilan.reponse_200
 let auj
 const servir = (url) => Promise.resolve({
   data: url.includes('aujourdhui') ? auj : url.includes('bilan') ? clone(bilan) : url.includes('lieux') ? clone(lieux.exemple)
-    : { id: 12, nom: bilan.lignes[0].nom, unite: 'u', rangement: 'allée B, B1' },
+    : { id: 12, nom: bilan.lignes[0].nom, unite: 1, unite_stock: 'u', rangement: 'allée B, B1' },
 })
 const envois = () => api.request.mock.calls.map(([c]) => c).filter((c) => c.url.endsWith('/gestes/rendre/'))
 
@@ -84,5 +84,38 @@ describe('Rendre du matériel', () => {
     ouvrir()
     expect(await screen.findByText(/ne permet pas de rendre/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Rendre \d/ })).not.toBeInTheDocument()
+  })
+
+  it('fermer, rouvrir, second appui = un seul retour', async () => {
+    api.request.mockImplementation(() => Promise.reject(new Error('Network Error')))
+    ouvrir()
+    await userEvent.click(await dire())
+    expect(await screen.findByText('Retour gardé · 1 article')).toBeInTheDocument()
+    cleanup()
+    ouvrir()
+    await userEvent.click(await screen.findByRole('button', { name: 'Bon' }))
+    expect(screen.getByText('Déjà fait, en attente d’envoi')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Rendre 1 article/ })).toBeDisabled()
+    expect(new Set(envois().map((c) => c.headers['Idempotency-Key'])).size).toBe(1)
+  })
+
+  it('une fiche illisible ne bloque pas le retour', async () => {
+    api.get.mockImplementation((url) => (url.includes('produits') ? Promise.reject({ response: { status: 500, data: {} } }) : servir(url)))
+    ouvrir()
+    await userEvent.click(await dire())
+    await waitFor(() => expect(envois()).toHaveLength(1))
+    expect(envois()[0].data).toEqual(gestes.autres_routes.rendre.corps)
+  })
+
+  it('pièces entières, et le maximum est dit', async () => {
+    ouvrir()
+    await userEvent.click(await screen.findByRole('button', { name: /^Quantité de/ }))
+    const champ = screen.getByRole('textbox', { name: 'Quantité' })
+    await userEvent.clear(champ)
+    await userEvent.type(champ, '50')
+    expect(screen.getByRole('alert')).toHaveTextContent(`Trop : ${bilan.lignes[0].a_rendre} au plus`)
+    await userEvent.clear(champ)
+    await userEvent.type(champ, '2.5')
+    expect(screen.getByRole('button', { name: 'Garder cette quantité' })).toBeDisabled()
   })
 })

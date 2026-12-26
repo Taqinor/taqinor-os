@@ -48,6 +48,7 @@ function publier(ops = connues) {
   const miennes = compte ? ops.filter((o) => o.payload.compte === compte) : []
   const refuses = miennes.filter((o) => o.serverError).map((o) => ({
     cle: o.client_op_id, titre: o.payload.titre || 'Geste de stock', raison: o.serverError, url: o.payload.url, corps: o.payload.corps,
+    ...(o.depassement ? { depassement: o.depassement } : {}),
   }))
   // Ce qui attend, avec son adresse et son contenu : un écran rouvert sait que CE geste est déjà fait et ne le redemande pas.
   const gardes = miennes.filter((o) => !o.serverError).map((o) => ({
@@ -121,6 +122,12 @@ async function envoyerUn(op, compte, bilan) {
       return { client_op_id: cle, status: 'replayed' }
     }
     const phrase = frenchError(err, 'Refusé par le serveur.')
+    const { status, data } = err.response
+    if (status === 409 && data?.code === 'depassement') { // refusé au rejeu : ses phrases restent, « quand même » reste possible
+      const phrases = (data.lignes ?? []).map((l) => l.message).filter(Boolean)
+      await changer(cle, { depassement: phrases })
+      return { client_op_id: cle, status: 'error', error: phrases.join(' ') || phrase }
+    }
     return { client_op_id: cle, status: 'error', error: /Idempotency-Key/i.test(phrase) ? DEJA_RECU : phrase }
   }
 }
@@ -224,7 +231,16 @@ export async function envoyer({ titre = '', methode = 'post', url, corps, cle = 
 
 /** « Réessayer » : avec `cle`, le geste refusé repart à sa place avec la même clé ; sans, relance ce qui attend. */
 export async function rejouer(cle) {
-  if (cle) await changer(cle, { serverError: undefined, essaye_le: null })
+  if (cle) await changer(cle, { serverError: undefined, essaye_le: null, depassement: undefined })
+  echecs = 0
+  return reprendre()
+}
+/** « Passer quand même » : le geste refusé pour dépassement repart à sa place, même clé (un refus n'est pas mémorisé). */
+export async function passerQuandMeme(cle) {
+  await modifier((ops) => ops.map((o) => (o.client_op_id === cle ? {
+    ...o, serverError: undefined, depassement: undefined, essaye_le: null,
+    payload: { ...o.payload, corps: { ...o.payload.corps, accepter_depassement: true } },
+  } : o)))
   echecs = 0
   return reprendre()
 }

@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import Icone from '../../dessin/Icone'
+import useEnvois from '../../commun/useEnvois'
 import { Volet } from './Volet'
 
 /* Après l'envoi : « Enregistré · Annuler », « Gardé sur le téléphone », et le dépassement à confirmer. */
@@ -14,7 +15,22 @@ export function Depassement({ geste, verbe }) {
   )
 }
 
-export default function Suite({ geste, titre, children, onSuite }) {
+/* Gardé n'est pas compté : ni « chargée » ni « rendu » tant que le serveur n'a pas répondu. */
+function useGarde(cles, titre) {
+  const { gardes, refuses } = useEnvois()
+  if (refuses.some((r) => cles.includes(r.cle))) return ['Envoi refusé', 'Pas compté : voyez la raison plus haut.']
+  return [titre, gardes.some((g) => cles.includes(g.cle)) ? 'Gardé sur le téléphone : il partira au retour du réseau.' : 'Plus rien en attente : la liste dit ce qui est compté.']
+}
+
+export default function Suite(props) {
+  return props.geste.suite.type === 'garde' ? <Gardee {...props} /> : <Fin {...props} />
+}
+function Gardee(props) {
+  const [titre, phrase] = useGarde(props.geste.suite.cles, props.titreGarde)
+  return <Fin {...props} titre={titre} phrase={phrase} />
+}
+
+function Fin({ geste, titre, phrase = null, children, onSuite }) {
   const { suite } = geste
   return (
     <div className="st-fait">
@@ -22,7 +38,7 @@ export default function Suite({ geste, titre, children, onSuite }) {
         <Icone nom={suite.type === 'fait' ? 'coche' : 'nuage'} taille={28} trait={2.4} />
         <strong>{suite.type === 'annule' ? 'Annulé' : titre}</strong>
       </p>
-      {suite.type === 'garde' && <p>Gardé sur le téléphone : il partira au retour du réseau.</p>}
+      {phrase && <p>{phrase}</p>}
       {suite.type === 'fait' && (
         <p>Enregistré{suite.gestes.some((g) => g.annulable) && <> · <button type="button" className="st-bouton st-bouton--lien" disabled={geste.occupe} onClick={geste.annuler}>Annuler</button></>}</p>
       )}

@@ -4,9 +4,11 @@ import Vignette from '../../dessin/Vignette'
 import { quantite } from '../../commun/mots'
 import { aSerie } from './donnees'
 
-/* « Prévu 0412 » : le numéro promis au chantier ; « Lu » quand il a été scanné ou tapé. */
-function etatSerie({ serie, promis, pret }) {
-  if (serie) return ['Lu', serie.slice(-4)]
+/* « Prévu 0412 » : le numéro promis au chantier ; « Lu » quand il a été scanné ou tapé, « 1 sur 2 » à plusieurs. */
+function etatSerie({ series, sans, promis, pret, quantite: combien }) {
+  const lus = series.slice(0, combien)
+  if (lus.length && (lus.length >= combien || !sans)) return ['Lu', combien > 1 ? `${lus.length} sur ${combien}` : lus[0].slice(-4)]
+  if (sans) return ['Série', 'à compléter']
   if (promis?.length) return ['Prévu', promis[0].slice(-4)]
   return ['Série', pret ? 'à compléter' : 'à lire']
 }
@@ -17,8 +19,10 @@ const insecable = (nom) => nom.replace(/(\d) (?=[^\d\s]\S{0,2}(\s|$))/g, '$1\u00
 /* Une ligne du chargement ; sous un appareil à numéro, la rangée de série. */
 export default function LigneCharger({ ligne, onQuantite, onPret, onScanner, onSans }) {
   const metre = ligne.unite === 'm'
-  const apres = !ligne.corrigee && ligne.resteApres != null ? ligne.resteApres
-    : ligne.depot == null ? null : ligne.depot - ligne.quantite
+  // Le serveur borne « reste après » à 0 et dit à part ce qui manque.
+  const apres = !ligne.corrigee && ligne.manque > 0 ? -ligne.manque
+    : !ligne.corrigee && ligne.resteApres != null ? ligne.resteApres
+      : ligne.depot == null ? null : ligne.depot - ligne.quantite
   const [mot, numero] = etatSerie(ligne)
   return (
     <>
@@ -38,7 +42,7 @@ export default function LigneCharger({ ligne, onQuantite, onPret, onScanner, onS
           {ligne.pret ? 'Prêt' : 'Pas encore'}
         </button>
       </li>
-      {(ligne.promis?.length > 0 || aSerie(ligne)) && (
+      {(ligne.promis?.length > 0 || ligne.series.length > 0 || aSerie(ligne)) && (
         <li className="st-cha__serie">
           <span>{mot}<strong>{numero}</strong></span>
           <button type="button" className="st-bouton st-bouton--contour" onClick={onScanner}><Icone nom="scan" taille={20} />Scanner le numéro</button>

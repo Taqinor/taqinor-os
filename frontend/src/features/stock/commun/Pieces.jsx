@@ -4,6 +4,7 @@ import Icone from '../dessin/Icone'
 import { frenchError } from '../../../lib/frenchError'
 import { quantite } from './mots'
 import useEnvois from './useEnvois'
+import { passerQuandMeme } from './fileEnvois'
 import { useConfirmation } from '../useConfirmation'
 
 /* Stock L5 — pièces communes aux écrans de la maquette (styles : 75-commun-l5.css). */
@@ -97,7 +98,9 @@ export function EtatEnvoi({ apres = null }) {
               <Icone nom="alerte" taille={18} trait={2} />
               <p><strong>Refusé : {r.titre}</strong><span>{r.raison}</span></p>
               <div>
-                <button type="button" className="st-bouton st-bouton--contour" aria-label={`Réessayer : ${r.titre}`} onClick={() => rejouer(r.cle)}>Réessayer</button>
+                {r.depassement
+                  ? <button type="button" className="st-bouton st-bouton--contour" aria-label={`Passer quand même : ${r.titre}`} onClick={() => passerQuandMeme(r.cle)}>Passer quand même</button>
+                  : <button type="button" className="st-bouton st-bouton--contour" aria-label={`Réessayer : ${r.titre}`} onClick={() => rejouer(r.cle)}>Réessayer</button>}
                 <button type="button" className="st-bouton st-bouton--lien" aria-label={`Abandonner : ${r.titre}`} onClick={() => laisser(r)}>Abandonner</button>
               </div>
             </li>

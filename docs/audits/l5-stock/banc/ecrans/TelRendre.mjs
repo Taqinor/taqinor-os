@@ -12,7 +12,7 @@ export default {
     if (p === '/stock/aujourdhui/') return { genere_le: '2026-12-28T08:40:00+01:00', droits: { charger: true, gerer_le_magasin: true }, a_charger: [], a_rendre: [], sections_en_erreur: [] }
     if (p === '/stock/lieux/') return { lieux: [{ ...hamza, est_principal: false, equipe: { id: 5, nom: 'Hamza' } }] }
     if (p === '/stock/gestes/bilan/') {
-      return { installation, pose_dite: true, lignes: BILAN.map(([sku, charge, pose]) => ({ produit_id: produit(sku).id, nom: produit(sku).nom, sku, unite: produit(sku).unite, charge, pose, rendu: 0, a_rendre: charge - pose, emplacement: hamza })) }
+      return { installation, pose_dite: true, lignes: BILAN.map(([sku, charge, pose]) => ({ produit_id: produit(sku).id, nom: produit(sku).nom, sku, unite: produit(sku).unite_stock, charge, pose, rendu: 0, a_rendre: charge - pose, emplacement: hamza })) }
     }
     return undefined
   },

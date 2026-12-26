@@ -23,6 +23,13 @@ const servir = (url) => Promise.resolve({
 const envois = () => api.request.mock.calls.map(([c]) => c).filter((c) => c.url.endsWith('/gestes/charger/'))
 const cles = () => envois().map((c) => c.headers['Idempotency-Key'])
 
+const coupe = () => Promise.reject(new Error('Network Error'))
+const saisir = async (nom, texte) => { const c = screen.getByRole('textbox', { name: nom }); await userEvent.clear(c); await userEvent.type(c, texte) }
+const mettre = async (article, n) => {
+  await userEvent.click(await screen.findByRole('button', { name: new RegExp(`^Quantité de ${article}`) }))
+  await saisir('Quantité', n)
+}
+
 function ouvrir() {
   const store = configureStore({ reducer: { auth: (s = { user: { id: 7, active_company_id: 1 } }) => s } })
   render(
@@ -104,5 +111,92 @@ describe('Charger la camionnette', () => {
     ouvrir()
     expect(await screen.findByRole('button', { name: 'Choisir la camionnette' })).toBeInTheDocument()
     expect(await bouton()).toBeDisabled()
+  })
+
+  it('fermer, rouvrir, second appui = un seul chargement', async () => {
+    api.request.mockImplementation(coupe)
+    ouvrir()
+    await userEvent.click(await bouton())
+    expect(await screen.findByText('Chargement gardé · 1 article')).toBeInTheDocument()
+    cleanup()
+    ouvrir()
+    expect(await screen.findByText('Déjà fait, en attente d’envoi')).toBeInTheDocument()
+    expect(await bouton()).toBeDisabled()
+    expect(new Set(cles()).size).toBe(1)
+  })
+
+  it('la clé survit à la fermeture : même contenu, même clé', async () => {
+    api.request.mockRejectedValueOnce({ response: { status: 400, data: { detail: 'Camionnette fermée.' }, headers: {} } })
+    ouvrir()
+    await userEvent.click(await bouton())
+    expect(await screen.findByRole('alert')).toHaveTextContent('Camionnette fermée.')
+    cleanup()
+    expect(localStorage.getItem('stock-l5:charger:7:c41:cles')).toContain(cles()[0])
+  })
+
+  it('refusé au retour du réseau : « Passer quand même », jamais « Camionnette chargée »', async () => {
+    api.request.mockImplementationOnce(coupe)
+      .mockRejectedValueOnce({ response: { status: 409, data: gestes.exemple_409_depassement, headers: {} } })
+    ouvrir()
+    await userEvent.click(await bouton())
+    await screen.findByText('Chargement gardé · 1 article')
+    act(() => { window.dispatchEvent(new Event('online')) })
+    const passer = await screen.findByRole('button', { name: /^Passer quand même/ })
+    expect(screen.getByText('Envoi refusé')).toBeInTheDocument()
+    expect(screen.queryByText(/Camionnette chargée/)).not.toBeInTheDocument()
+    await userEvent.click(passer)
+    await waitFor(() => expect(envois()).toHaveLength(3))
+    expect(envois()[2].data.accepter_depassement).toBe(true)
+    expect(cles()[2]).toBe(cles()[0])
+  })
+
+  it('dit ce qui manque', async () => {
+    Object.assign(liste.lignes[0], { au_depot: 0, reste_au_depot_apres: 0, manque: 1 })
+    ouvrir()
+    expect(await screen.findByText('il en manque 1')).toBeInTheDocument()
+  })
+
+  it('un article ajouté montre le code de son unité, pas son identifiant', async () => {
+    const cable = { id: 99, nom: 'Câble 6 mm²', unite: 2, unite_stock: 'm', stock_par_emplacement: [{ is_principal: true, quantite: '600' }] }
+    api.get.mockImplementation((url) => (url.includes('produits') ? Promise.resolve({ data: { count: 1, results: [cable] } }) : servir(url)))
+    ouvrir()
+    await userEvent.click(await screen.findByRole('button', { name: 'Chercher par nom' }))
+    await userEvent.type(screen.getByRole('searchbox'), 'cab')
+    await userEvent.click(await screen.findByRole('button', { name: 'Câble 6 mm²' }))
+    expect(screen.getByText('599 m au dépôt après')).toBeInTheDocument()
+  })
+
+  it('une pièce se compte en entiers, et la correction non partie reste', async () => {
+    ouvrir()
+    await mettre('Huawei', '2.5')
+    expect(screen.getByText('Un nombre entier seulement')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Garder cette quantité' })).toBeDisabled()
+    await saisir('Quantité', '2')
+    await userEvent.click(screen.getByRole('button', { name: 'Garder cette quantité' }))
+    await userEvent.click(await bouton())
+    await screen.findByText('Camionnette chargée · 1 article')
+    expect(JSON.parse(localStorage.getItem('stock-l5:charger:7:c41')).qtes).toEqual({ 9: 2 })
+  })
+
+  it('« Continuer sans numéro » laisse « à compléter »', async () => {
+    ouvrir()
+    await userEvent.click(await screen.findByRole('button', { name: 'Sans scanner' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Continuer sans numéro' }))
+    expect(screen.getByText('à compléter')).toBeInTheDocument()
+  })
+
+  it('deux pièces, deux numéros de série', async () => {
+    ouvrir()
+    await mettre('Huawei', '2')
+    await userEvent.click(screen.getByRole('button', { name: 'Garder cette quantité' }))
+    for (const numero of ['SN-1', 'SN-2']) {
+      await userEvent.click(screen.getByRole('button', { name: 'Sans scanner' }))
+      await userEvent.type(screen.getByRole('textbox', { name: 'Taper le numéro' }), numero)
+      await userEvent.click(screen.getByRole('button', { name: 'Garder ce numéro' }))
+    }
+    expect(screen.getByText('2 sur 2')).toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: /^Charger 2 articles/ }))
+    await screen.findByText('Camionnette chargée · 2 articles')
+    expect(envois()[0].data.lignes[1].numeros_serie).toEqual(['SN-1', 'SN-2'])
   })
 })

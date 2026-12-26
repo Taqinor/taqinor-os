@@ -9,7 +9,7 @@ function ligne([sku, quantite, pret, series = []]) {
   const p = produit(sku)
   const au_depot = Number(p.stock_par_emplacement.find((e) => e.is_principal).quantite)
   return {
-    produit_id: p.id, nom: p.nom, nom_court: p.nom_court, sku, unite: p.unite, rangement: p.rangement, besoin: quantite, deja_charge: 0, quantite,
+    produit_id: p.id, nom: p.nom, nom_court: p.nom_court, sku, unite: p.unite_stock, rangement: p.rangement, besoin: quantite, deja_charge: 0, quantite,
     au_depot, reste_au_depot_apres: au_depot - quantite, manque: 0, pret, pret_par: pret ? 'Omar' : null, numeros_serie: series,
   }
 }

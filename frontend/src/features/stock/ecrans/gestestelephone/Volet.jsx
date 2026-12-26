@@ -5,8 +5,9 @@ import { frenchError } from '../../../../lib/frenchError'
 import { toNumber } from '../../../../lib/format'
 import Icone from '../../dessin/Icone'
 import { lectures } from '../../commun/api'
-import { EtatLecture } from '../../commun/Pieces'
+import { Compteur, EtatLecture } from '../../commun/Pieces'
 import useLecture from '../../commun/useLecture'
+import { quantite as quantiteDite } from '../../commun/mots'
 import { article } from './donnees'
 
 /* Les volets qui montent du bas : quantité, numéro de série, recherche, lecture d'un code. */
@@ -25,17 +26,23 @@ export function Volet({ titre, onFermer, children }) {
   )
 }
 
-export function VoletQuantite({ titre, valeur, unite, onValider, onFermer }) {
-  const [texte, setTexte] = useState(String(valeur))
-  const n = toNumber(texte.replace(',', '.')) ?? 0
+/* Une pièce se compte en entiers (`Compteur`) ; seul le mètre prend des décimales. `max` : ce qui est sorti, signalé
+   sans bloquer (le serveur tranche). */
+export function VoletQuantite({ titre, valeur, unite, max = 0, onValider, onFermer }) {
+  const [saisie, setSaisie] = useState(valeur)
+  const metre = unite === 'm'
+  const n = toNumber(String(saisie).replace(',', '.')) ?? 0
   return (
     <Volet titre={titre} onFermer={onFermer}>
-      <div className="st-volet__pave">
-        <button type="button" className="st-bouton st-bouton--contour" aria-label="Un de moins" disabled={n <= 0} onClick={() => setTexte(String(Math.max(0, n - 1)))}><Icone nom="moins" taille={22} /></button>
-        <input type="text" inputMode="decimal" aria-label="Quantité" value={texte} onChange={(e) => setTexte(e.target.value)} />
-        {unite === 'm' && <span>m</span>}
-        <button type="button" className="st-bouton st-bouton--contour" aria-label="Un de plus" onClick={() => setTexte(String(n + 1))}><Icone nom="plus" taille={22} /></button>
-      </div>
+      {metre ? (
+        <div className="st-volet__pave">
+          <button type="button" className="st-bouton st-bouton--contour" aria-label="Un de moins" disabled={n <= 0} onClick={() => setSaisie(Math.max(0, n - 1))}><Icone nom="moins" taille={22} /></button>
+          <input type="text" inputMode="decimal" aria-label="Quantité" value={saisie} onChange={(e) => setSaisie(e.target.value)} />
+          <span>m</span>
+          <button type="button" className="st-bouton st-bouton--contour" aria-label="Un de plus" onClick={() => setSaisie(n + 1)}><Icone nom="plus" taille={22} /></button>
+        </div>
+      ) : <Compteur valeur={saisie} onChange={setSaisie} libelle="Quantité" />}
+      {max > 0 && <p className="st-volet__phrase" role={n > max ? 'alert' : undefined}>{n > max ? 'Trop : ' : ''}{quantiteDite(max, unite)} au plus</p>}
       <button type="button" className="st-bouton st-bouton--or" disabled={n <= 0} onClick={() => onValider(n)}>Garder cette quantité</button>
     </Volet>
   )
