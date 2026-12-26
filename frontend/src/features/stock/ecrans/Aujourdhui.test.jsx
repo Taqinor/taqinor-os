@@ -70,7 +70,7 @@ describe("Aujourd'hui", () => {
   })
 
   it('sans droit : ni bouton ni carte interdite', async () => {
-    monter({ ...SERVI, droits: {}, a_commander: null, a_verifier: null, comptages: null, comptage_initial: null })
+    monter({ ...SERVI, droits: {}, a_commander: null, a_verifier: null, comptages: null, demandes: [], comptage_initial: null })
     await carte('À faire, par urgence')
     expect(screen.queryByRole('link', { name: 'Relancer' })).toBeNull()
     expect(await carte('À commander')).toHaveTextContent("Vous n'avez pas accès aux commandes.")
@@ -109,5 +109,29 @@ describe("Aujourd'hui", () => {
   it('dit l’absence de droit plutôt qu’un écran blanc', async () => {
     monter({ ...SERVI, en_retard: null, livraisons: null, a_charger: null, a_rendre: null, a_commander: null, a_verifier: null, comptages: null, comptage_initial: null })
     expect(await screen.findByText("Ce compte n'a pas accès au stock du jour.")).toBeInTheDocument()
+  })
+
+  it('garde une demande en texte libre, même sans rien d’autre à vérifier', async () => {
+    const [d] = SERVI.demandes
+    monter({ ...SERVI, a_verifier: null, comptages: null, droits: {}, demandes: [{ ...d, articles: [], deja_compris: null }] })
+    const verifier = await carte('À vérifier')
+    expect(verifier).toHaveTextContent(`Pour ${d.chantier}.`)
+    expect(within(verifier).queryByRole('link')).toBeNull()
+  })
+
+  it('écrit l’unité de ce qui est déjà compris', async () => {
+    const [f] = SERVI.a_commander.fournisseurs
+    const cable = { ...f.articles[0], produit_id: 99, quantite: 500, unite: 'm' }
+    const demande = { ...SERVI.demandes[0], articles: [{ produit_id: 99, nom: 'Câble solaire', quantite: 40, unite: 'm' }] }
+    monter({ ...SERVI, a_commander: { ...SERVI.a_commander, fournisseurs: [{ ...f, articles: [cable] }] }, demandes: [demande] })
+    expect(await carte('À vérifier')).toHaveTextContent('Déjà compris dans les 500 m à commander.')
+  })
+
+  it('garde la date de pose et l’équipe quand l’article arrive après la pose', async () => {
+    const [c] = SERVI.a_charger.filter((x) => x.manque.length)
+    const installation = { ...c.installation, date_pose: '2026-12-30' }
+    const manque = [{ ...c.manque[0], commande: 'non', au_plus_tot: '2027-01-02' }]
+    monter({ ...SERVI, a_charger: [{ ...c, installation, equipe: 'Youssef', manque }] })
+    expect(await carte('À faire, par urgence')).toHaveTextContent(/au plus tôt .*, après la pose du mercredi 30, Équipe Youssef\./)
   })
 })

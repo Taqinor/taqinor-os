@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import Icone from '../../dessin/Icone'
 import useEnvois from '../../commun/useEnvois'
 import { adresses } from '../../commun/api'
-import { compte, nombreDe, pluriel } from '../../commun/mots'
+import { compte, nombreDe, pluriel, quantite, uniteDe } from '../../commun/mots'
 import { makeOpId } from '../../../../lib/offlineOutbox'
 import { equipe } from './textes'
 import { frenchError } from '../../../../lib/frenchError'
@@ -27,22 +27,30 @@ function Comptage({ comptage: c, valide }) {
   )
 }
 
-/* La ligne mène à un geste réel (commander, sinon charger) ; sans geste permis, elle ne se montre pas. */
+/* La ligne mène à un geste réel (commander, sinon charger) ; sans geste permis, elle reste lisible. */
 function Demande({ demande: d, commandes, droits }) {
   const vers = d.deja_compris && droits.commander ? '/stock/achats'
     : droits.charger && d.installation_id ? `/stock/mouvements?geste=charger&chantier=${d.installation_id}` : null
-  if (!vers || !d.articles?.length) return null
-  const quoi = d.articles.map((a) => nombreDe(a.quantite, a)).join(', ')
-  const propose = d.articles.length === 1 ? commandes.find((a) => a.produit_id === d.articles[0].produit_id)?.quantite : null
-  const compris = d.deja_compris === true ? ` Déjà compris dans ${propose ? `les ${propose}` : 'les articles'} à\u00a0commander.`
+  const articles = d.articles ?? []
+  const quoi = articles.map((x) => nombreDe(x.quantite, x)).join(', ')
+  const propose = articles.length === 1 ? commandes.find((x) => x.produit_id === articles[0].produit_id) : null
+  const combien = propose?.quantite ? `les ${quantite(propose.quantite, uniteDe(propose))}` : 'les articles'
+  const compris = d.deja_compris === true ? ` Déjà compris dans ${combien} à\u00a0commander.`
     : d.deja_compris === false ? " Pas compris dans ce qu'on propose de commander." : ''
-  return (
-    <Link className="aj-point" to={vers}>
+  const phrase = quoi ? `${quoi}${d.chantier ? ` pour ${d.chantier}` : ''}.` : d.chantier ? `Pour ${d.chantier}.` : ''
+  const contenu = (
+    <>
       <span className="aj-point__icone" aria-hidden="true"><Icone nom="message" taille={20} trait={2} /></span>
       <span className="aj-point__textes">
         <strong>Demande{equipe(d.equipe) ? ` de l'${equipe(d.equipe)}` : ''}</strong>
-        <span>{quoi}{d.chantier ? ` pour ${d.chantier}` : ''}.{compris}</span>
+        <span>{phrase}{compris}</span>
       </span>
+    </>
+  )
+  if (!vers) return <div className="aj-point">{contenu}</div>
+  return (
+    <Link className="aj-point" to={vers}>
+      {contenu}
       <Icone nom="droite" taille={18} trait={2} />
     </Link>
   )
@@ -86,7 +94,7 @@ export default function AVerifier({ donnees }) {
   const { a_verifier: aVerifier, comptages, demandes, droits = {} } = donnees
   const commandes = (donnees.a_commander?.fournisseurs ?? []).flatMap((f) => f.articles)
   const [regles, setRegles] = useState({})
-  if (!aVerifier && !comptages) return null
+  if (!aVerifier && !comptages && !demandes?.length) return null
   const lignes = aVerifier?.lignes ?? []
   const autres = Math.max(0, (aVerifier?.total ?? 0) - lignes.length)
   return (

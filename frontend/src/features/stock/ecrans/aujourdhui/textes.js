@@ -34,15 +34,17 @@ export function avancement({ commence_par: par, articles_prets: prets, articles_
 export const manques = (c) => (c.manque ?? []).filter((m) => m?.nom)
 
 /** Où en est la commande de ce qui manque, d'après les clés servies ; `null` = rien de servi. */
-export function suiteManque(m, datePose, dire) {
+export function suiteManque(m, datePose, dire, qui = null) {
   const le = (iso) => dire(iso, { relatif: false })
+  // Arrivée après la pose : la phrase garde la date de pose et l'équipe, pour que le retard se voie.
+  const apres = (iso) => (iso && datePose && iso > datePose ? `, après la pose du ${le(datePose)}${qui ? `, ${qui}` : ''}` : '')
   if (m.commande === 'non') {
     if (!m.au_plus_tot) return 'Pas encore commandé.'
-    const pose = m.au_plus_tot === datePose ? ', le jour de la pose' : ''
+    const pose = m.au_plus_tot === datePose ? ', le jour de la pose' : apres(m.au_plus_tot)
     return `Pas encore commandé. Commandé aujourd'hui, il arrive au plus tôt ${le(m.au_plus_tot)}${pose}.`
   }
   if (m.commande === 'brouillon') return 'Commande en brouillon, pas encore envoyée.'
-  if (m.commande === 'envoyee') return m.arrivee_prevue ? `Commande envoyée, attendue ${le(m.arrivee_prevue)}.` : 'Commande envoyée.'
+  if (m.commande === 'envoyee') return m.arrivee_prevue ? `Commande envoyée, attendue ${le(m.arrivee_prevue)}${apres(m.arrivee_prevue)}.` : 'Commande envoyée.'
   return null
 }
 

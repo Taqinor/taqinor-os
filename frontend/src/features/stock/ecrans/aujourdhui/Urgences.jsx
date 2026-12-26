@@ -70,7 +70,7 @@ function uneLigne(x, droits, dire) {
   const dateEtEquipe = [majuscule(quand({ relatif: false })), qui].filter(Boolean).join(', ')
   if (manque.length) {
     const seul = manque.length === 1 ? manque[0] : null
-    const suite = seul ? suiteManque(seul, pose, dire) : null
+    const suite = seul ? suiteManque(seul, pose, dire, qui) : null
     return (
       <Ligne key={x.cle} dessin={<Dessin noms={[manque[0].nom]} />}
         titre={`${nom} : il manque ${seul ? nombreDe(seul.quantite, seul) : compte(manque.length, 'article')}`}
