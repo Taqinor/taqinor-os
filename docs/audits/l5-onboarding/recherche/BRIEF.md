@@ -59,3 +59,17 @@ can point to evidence for; if something is not yet verified, say so explicitly. 
 the output.
 
 ## Ton message final : ≤ 15 lignes — compteurs réels, 5 motifs les plus forts (avec id), ce qui manque.
+
+## Ajouts du tour 2 (mesurés au tour 1 — ils priment sur ce qui précède)
+- **`curl` d'abord.** `WebFetch` ne résout PAS les hôtes ajoutés récemment ; `curl -sL -m 30 -A "Mozilla/5.0" <url>`
+  les lit. Hôtes ouverts en plus de la liste ci-dessus : api.openalex.org, api.semanticscholar.org, api.crossref.org,
+  www.nngroup.com, hn.algolia.com (`/api/v1/search?query=…&tags=comment`), en.wikipedia.org, www.useronboard.com,
+  growth.design, goodux.appcues.com, www.appcues.com, userpilot.com, www.chameleon.io, www.g2.com, arxiv.org,
+  dl.acm.org, www.ncbi.nlm.nih.gov, eric.ed.gov, lobste.rs. Refusés au tour 1 (n'insiste pas) : forums.mikeholt.com,
+  community.getjobber.com, community.servicetitan.com, fr.trustpilot.com en curl (403 du site), www.odoo.com en partie.
+- **Vérifie tes citations par script** : télécharge la page, puis contrôle en python que chaque citation est une
+  sous-chaîne exacte du texte téléchargé ; une citation rendue seulement par WebFetch est marquée « WebFetch, à revérifier ».
+- **Scratch privé** : tes fichiers temporaires vont dans `/tmp/claude-0/s/070322659643/scratchpad/<ta-lane>/`
+  (crée le dossier) — au tour 1 des lanes se sont écrasé des scripts dans le dossier commun.
+- Ne refais pas le tour 1 : ses fichiers sont dans `recherche/R1/` (tu peux lire le « Résumé » de celui qui touche
+  ta surface pour éviter les doublons, pas plus).
