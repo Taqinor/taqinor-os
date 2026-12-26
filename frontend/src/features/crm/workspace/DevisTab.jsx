@@ -291,6 +291,7 @@ export default function DevisTab({
           variant="outline"
           size="sm"
           data-testid="lw-devis-edition"
+          data-aide={state.server?.exemple ? 'geste-creer-devis' : undefined}
           onClick={() => onAction?.('open-devis', 'edit')}
         >
           <FileText size={14} aria-hidden="true" /> Nouveau devis (édition complète)…
@@ -461,6 +462,7 @@ export default function DevisTab({
                   <Button
                     type="button" size="sm" variant="default"
                     onClick={() => setEnvoiOuvert(d.id)}
+                    data-aide={state.server?.exemple ? 'geste-envoyer-devis' : undefined}
                   >
                     <Send size={14} aria-hidden="true" /> Envoyer au client
                   </Button>
@@ -469,6 +471,7 @@ export default function DevisTab({
                   type="button" size="sm" variant="outline"
                   title="Ouvre le PDF client sans notifier le lead ni marquer le devis consulté (chemin interne /proposal — ne touche jamais le ShareLink public)"
                   onClick={() => onAction?.('view-devis', d.id)}
+                  data-aide={state.server?.exemple ? 'geste-voir-pdf-devis' : undefined}
                 >
                   <Eye size={14} aria-hidden="true" /> Aperçu interne (sans notification)
                 </Button>

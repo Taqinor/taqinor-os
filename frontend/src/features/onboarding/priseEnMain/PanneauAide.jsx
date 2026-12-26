@@ -272,6 +272,7 @@ export default function PanneauAide({ donnees: recues, ecran, onFermer }) {
 
 export function PageGestes({ lire }) {
   const donnees = useMarquage(useMoi(lire))
+  const { absent, viser } = useViser()
   if (donnees === undefined) return <p role="status" className="p-6 text-sm">Chargement…</p>
   if (!donnees) return <Navigate to="/apps" replace />
   return (
@@ -280,9 +281,10 @@ export function PageGestes({ lire }) {
       {donnees.paliers.map((p) => (
         <section key={p.cle} aria-label={p.titre}>
           <h2 className="m-0 mb-2 flex justify-between text-base font-semibold">{p.titre}<span className="text-[13px] text-[color:var(--d)]">{decompte(p.gestes).texte}</span></h2>
-          {liste(p.gestes, enTete(donnees.paliers.flatMap((x) => x.gestes), donnees.geste_suivant)?.cle)}
+          {liste(p.gestes, enTete(donnees.paliers.flatMap((x) => x.gestes), donnees.geste_suivant)?.cle, (g, clic) => viser(g, clic))}
         </section>
       ))}
+      {absent && <GesteAbsent geste={absent} donnees={donnees} />}
       <Demander referent={donnees.referent} />
     </div>
   )

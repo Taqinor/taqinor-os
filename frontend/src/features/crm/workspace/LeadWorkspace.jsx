@@ -172,10 +172,12 @@ export default function LeadWorkspace({
       const evt = new CustomEvent(e.type, { detail: { ...(e.detail || {}), relayed: true } })
       requestAnimationFrame(() => requestAnimationFrame(() => window.dispatchEvent(evt)))
     }
+    window.addEventListener('lw:open-onglet', relay)
     window.addEventListener('lw:show-kwc-cible', relay)
     window.addEventListener('lw:open-note-composer', relay)
     window.addEventListener('lw:open-whatsapp-composer', relay)
     return () => {
+      window.removeEventListener('lw:open-onglet', relay)
       window.removeEventListener('lw:show-kwc-cible', relay)
       window.removeEventListener('lw:open-note-composer', relay)
       window.removeEventListener('lw:open-whatsapp-composer', relay)

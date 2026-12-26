@@ -88,6 +88,15 @@ describe('VISCAD5 SectionVisite', () => {
     expect(screen.getByTestId('planifier-modal-ouverte')).toBeInTheDocument()
   })
 
+  it('A3-02 — fiche d’exemple : « Planifier la visite technique » porte le repère du geste', async () => {
+    crmApi.getLeadVisites.mockResolvedValue({ data: { visites: [] } })
+    const { unmount } = render(<SectionVisite state={initState({ lead: { id: 1489, exemple: true }, mode: 'edit' })} {...base} />)
+    expect(screen.getByRole('button', { name: /Planifier la visite technique/ })).toHaveAttribute('data-aide', 'geste-planifier-visite')
+    unmount()
+    render(<SectionVisite state={initState({ lead: { id: 1489 }, mode: 'edit' })} {...base} />)
+    expect(screen.getByRole('button', { name: /Planifier la visite technique/ })).not.toHaveAttribute('data-aide')
+  })
+
   it('AppointmentBooker (RDV général) est REPLIÉ derrière une disclosure, jamais supprimé', async () => {
     crmApi.getLeadVisites.mockResolvedValue({ data: { visites: [] } })
     render(<SectionVisite state={initState({ lead: { id: 1489 }, mode: 'edit' })} {...base} />)

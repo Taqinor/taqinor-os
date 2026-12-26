@@ -19,7 +19,7 @@ import Nouvelles from './Nouvelles'
 import PanneauAide from './PanneauAide'
 import { remettrePlusTard, signalerOuverture } from './priseEnMainApi'
 import useFicheExemple from './useFicheExemple'
-import { SUR_LA_FICHE, designerDesQuIlParait, useViser } from './viser'
+import { surLaFiche, designerDesQuIlParait, useViser } from './viser'
 import { getApiError } from '../../../lib/apiError'
 import { ecrireStockage } from '../../../lib/stockageBestEffort'
 
@@ -203,7 +203,7 @@ export default function BienvenuePage({ lire }) {
   // La fiche d'exemple n'est annoncée que si sa route a répondu.
   const proposee = exemple.fiche !== undefined
   // Z18 A3-01 — sur la fiche ouverte, on montre le geste qui suit celui que l'essai vient de cocher.
-  const suivant = premier.gestes.find((g) => g !== aEssayer && g.etat === 'a_faire' && SUR_LA_FICHE.includes(g.cle))
+  const suivant = premier.gestes.find((g) => g !== aEssayer && g.etat === 'a_faire' && surLaFiche(g))
   const essayer = async () => {
     ouvrir(aEssayer)
     setRefus(null)

@@ -4,15 +4,21 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useEffect, useState } from 'react'
-import { MemoryRouter, useLocation } from 'react-router-dom'
+import { Link, MemoryRouter, useLocation } from 'react-router-dom'
 import contrat from '../../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_moi.json'
 import CartePriseEnMain from './CartePriseEnMain'
 import PanneauAide from './PanneauAide'
 import { creerFicheExemple, lireFicheExemple, signalerOuverture } from './priseEnMainApi'
-import { LIEUX } from './commun'
+import { LIEUX, chemin } from './commun'
 import { useViser } from './viser'
 import { nomEcran } from './nomEcran'
 import { tailles } from './taillesEcrites'
+// Z18 A3-02 — les écrans où vivent les repères (lus comme texte).
+import relancesPage from '../../../pages/crm/RelancesSuiviPage.jsx?raw'
+import identityRail from '../../crm/workspace/IdentityRail.jsx?raw'
+import sectionVisite from '../../crm/workspace/sections/SectionVisite.jsx?raw'
+import devisTab from '../../crm/workspace/DevisTab.jsx?raw'
+import visiteTab from '../../crm/workspace/VisiteTab.jsx?raw'
 
 vi.mock('./priseEnMainApi', () => ({
   lirePriseEnMain: vi.fn(),
@@ -371,5 +377,60 @@ describe('Le technicien n’est jamais dans une impasse (C01, C02)', () => {
   it('la carte nomme le vrai endroit, pas « Ma journée »', () => {
     expect(nomEcran(gesteDe('signaler_reserve'))).toBe('le chantier du jour')
     expect(nomEcran(gesteDe('cloturer_chantier'))).toBe('la fin de journée')
+  })
+})
+
+describe('Z18 A3-02/07/09 — une destination par geste de la commerciale', () => {
+  const gestes = donnees.paliers.flatMap((p) => p.gestes)
+  // Le geste → l'écran qui porte son repère, et ce qui s'ouvre sur la fiche pour le montrer.
+  const DESTINATIONS = {
+    noter_appel: { ecran: identityRail },
+    envoyer_whatsapp: { ecran: identityRail },
+    fixer_rappel: { ecran: identityRail },
+    planifier_visite: { ecran: sectionVisite },
+    creer_devis: { ecran: devisTab, onglet: 'devis' },
+    voir_pdf_devis: { ecran: devisTab, onglet: 'devis' },
+    envoyer_devis: { ecran: devisTab, onglet: 'devis' },
+    terminer_visite: { ecran: visiteTab, onglet: 'visite' },
+  }
+  // La file du jour a son propre écran ; les deux derniers, la fiche d'exemple ne les permet pas.
+  const AILLEURS = ['ouvrir_file_du_jour', 'noter_decision', 'encaisser_paiement']
+  const Aller = ({ geste }) => {
+    const { viser } = useViser()
+    return <Link to={chemin(geste)} onClick={(clic) => viser(geste, clic)}>Y aller</Link>
+  }
+  // La section « Visite technique » du centre, repliée comme sur la vraie fiche.
+  const Centre = () => {
+    const [ouverte, setOuverte] = useState(false)
+    if (!useLocation().pathname.startsWith('/crm/leads/')) return null
+    return (
+      <div className="lw-center"><section data-nav-id="visite">
+        <button type="button" className="lw-section-head" aria-expanded={ouverte} onClick={() => setOuverte(true)}>Visite</button>
+        {ouverte && <button type="button" data-aide="geste-planifier-visite">Planifier</button>}
+      </section></div>
+    )
+  }
+
+  beforeEach(() => { vi.clearAllMocks(); lireFicheExemple.mockResolvedValue({ fiche: { lead: 103 } }) })
+
+  it('la table couvre tous les gestes du contrat', () => {
+    expect([...Object.keys(DESTINATIONS), ...AILLEURS].sort()).toEqual(gestes.map((g) => g.cle).sort())
+    expect(relancesPage).toContain('geste-ouvrir-file-du-jour')
+  })
+
+  it.each(Object.keys(DESTINATIONS))('%s : mène à la fiche d’exemple, qui porte son repère', async (cle) => {
+    const geste = gestes.find((g) => g.cle === cle)
+    const { ecran, onglet } = DESTINATIONS[cle]
+    expect(ecran).toMatch(new RegExp(`${geste.ancre}['"]`))
+    const demandes = []
+    const noter = (e) => demandes.push(e.detail.onglet)
+    window.addEventListener('lw:open-onglet', noter)
+    try {
+      monter(<><Aller geste={geste} /><Centre /></>, '/prise-en-main/gestes')
+      await userEvent.click(screen.getByRole('link', { name: 'Y aller' }))
+      await waitFor(() => expect(ou()).toBe('/crm/leads/103'))
+      if (onglet) await waitFor(() => expect(demandes).toContain(onglet))
+      if (cle === 'planifier_visite') await waitFor(() => expect(screen.getByRole('button', { name: 'Planifier' })).toHaveFocus())
+    } finally { window.removeEventListener('lw:open-onglet', noter) }
   })
 })

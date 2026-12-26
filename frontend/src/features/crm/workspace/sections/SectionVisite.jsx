@@ -88,7 +88,8 @@ export default function SectionVisite({ state, setField, errors = {}, mode, refD
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2">
             <h4 className="text-sm font-medium">Visites techniques</h4>
-            <Button type="button" size="sm" onClick={() => setPlanifierOuvert(true)}>
+            <Button type="button" size="sm" onClick={() => setPlanifierOuvert(true)}
+              data-aide={state.server?.exemple ? 'geste-planifier-visite' : undefined}>
               <MapPin className="size-3.5" /> Planifier la visite technique
             </Button>
           </div>

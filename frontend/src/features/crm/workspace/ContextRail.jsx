@@ -123,10 +123,16 @@ export default function ContextRail({
         champ?.focus()
       })
     }
+    // Z18 A3-02 — la prise en main ouvre l'onglet qui porte le geste demandé.
+    const ouvrirOnglet = (e) => {
+      if (ONGLETS_PAR_LIEN.includes(e.detail?.onglet)) changeTab(e.detail.onglet)
+    }
+    window.addEventListener('lw:open-onglet', ouvrirOnglet)
     window.addEventListener('lw:show-kwc-cible', montrerCible)
     window.addEventListener('lw:open-note-composer', openNote)
     window.addEventListener('lw:open-whatsapp-composer', openWa)
     return () => {
+      window.removeEventListener('lw:open-onglet', ouvrirOnglet)
       window.removeEventListener('lw:show-kwc-cible', montrerCible)
       window.removeEventListener('lw:open-note-composer', openNote)
       window.removeEventListener('lw:open-whatsapp-composer', openWa)
@@ -284,7 +290,7 @@ export default function ContextRail({
 
         {/* VT5 — visite technique terrain. */}
         <TabsContent value="visite">
-          <VisiteTab leadId={leadId} />
+          <VisiteTab leadId={leadId} exemple={!!state.server?.exemple} />
         </TabsContent>
       </Tabs>
     </aside>

@@ -76,6 +76,15 @@ describe('AVIS13 — historique des visites du lead', () => {
     expect(dates[0].textContent).toContain('Karim')
   })
 
+  it('A3-07 — fiche d’exemple : la ligne de sa visite porte le repère « terminer la visite »', async () => {
+    visitesApi.getVisitesResume.mockResolvedValue({ data: [ligne({ statut: 'brouillon' })] })
+    visitesApi.getVisite.mockResolvedValue({ data: AGREGAT })
+    render(<MemoryRouter><VisiteTab leadId={118} exemple /></MemoryRouter>)
+    await waitFor(() => expect(document.querySelectorAll('[data-aide="geste-terminer-visite"]')).toHaveLength(1))
+    fireEvent.click(document.querySelector('[data-aide="geste-terminer-visite"]'))
+    expect(navigate).toHaveBeenCalledWith('/visites/1')
+  })
+
   it('sans visite : message vide', async () => {
     visitesApi.getVisitesResume.mockResolvedValue({ data: [] })
     monter()

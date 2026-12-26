@@ -1,8 +1,8 @@
 /* B04 — un bouton « Le faire maintenant » ou « Y aller » a toujours un effet. Si le repère du
    geste (`data-aide`) est à l'écran, on le montre et on y pose le focus. Sinon, un geste du
    technicien mène à son endroit (partie du chantier, fin de journée ; hors d'un chantier, « Ma
-   journée » le trouve) ; un geste que la fiche d'exemple porte mène à elle quand la file n'a plus
-   de ligne ; ailleurs on le dit sur son écran, et le lien navigue depuis un autre. */
+   journée » le trouve) ; un geste de la commerciale mène à sa fiche d'exemple ; ailleurs on le
+   dit sur son écran, et le lien navigue depuis un autre. */
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { toast } from '../../../lib/toast'
@@ -14,8 +14,22 @@ const ATTENTE = 8000
 
 const CACHE = '[hidden], [aria-hidden="true"], [inert]'
 const SAISISSABLE = 'a[href], button, input, select, textarea, [tabindex]'
-// Z11 A2-05/08 — les gestes dont la fiche d'exemple a toujours le repère.
-export const SUR_LA_FICHE = ['noter_appel', 'envoyer_whatsapp', 'fixer_rappel']
+/* Z18 A3-02/07/09 — chaque geste de la commerciale a sa destination sur SA fiche d'exemple : le
+   repère y est, après ce qu'il faut ouvrir (onglet du volet, section du centre). */
+const onglet = (nom) => () => window.dispatchEvent(new CustomEvent('lw:open-onglet', { detail: { onglet: nom } }))
+const deplier = (nom) => () => document
+  .querySelector(`.lw-center [data-nav-id="${nom}"] .lw-section-head[aria-expanded="false"]`)?.click()
+const FICHE = {
+  noter_appel: null,
+  envoyer_whatsapp: null,
+  fixer_rappel: null,
+  planifier_visite: deplier('visite'),
+  creer_devis: onglet('devis'),
+  voir_pdf_devis: onglet('devis'),
+  envoyer_devis: onglet('devis'),
+  terminer_visite: onglet('visite'),
+}
+export const surLaFiche = (geste) => Object.hasOwn(FICHE, geste.cle)
 
 // Z18 A3-01 — sous l'en-tête fixe, au-dessus de la barre du bas du téléphone.
 const HAUT = 64
@@ -68,7 +82,8 @@ export function designerDesQuIlParait(geste) {
   arreter()
   let veille = null
   let minuteur = null
-  arreter = () => { veille?.disconnect(); clearTimeout(minuteur) }
+  let relance = null
+  arreter = () => { veille?.disconnect(); clearTimeout(minuteur); clearInterval(relance) }
   const essai = () => {
     const cible = cibleDe(geste)
     if (!cible) return false
@@ -77,6 +92,9 @@ export function designerDesQuIlParait(geste) {
     return true
   }
   if (essai()) return
+  // L'onglet ou la section s'ouvre quand la fiche est là : on le redemande tant qu'elle se lit.
+  const ouvrir = FICHE[geste.cle]
+  if (ouvrir) relance = setInterval(() => { if (!essai()) ouvrir() }, 300)
   veille = new MutationObserver(essai)
   veille.observe(document.body, { childList: true, subtree: true, attributeFilter: ['aria-hidden', 'hidden', 'inert'] })
   minuteur = setTimeout(() => {
@@ -108,19 +126,22 @@ export function useViser() {
       designerDesQuIlParait(geste)
       return
     }
-    // Le lien mène à l'écran du geste : le repère s'y montre dès qu'il paraît.
-    if (!cible && chemin(geste) !== pathname) { fermer?.(); designerDesQuIlParait(geste); return }
-    if (!cible && SUR_LA_FICHE.includes(geste.cle)) {
+    // Absent d'ici : la fiche d'exemple le porte, d'où que l'on vienne.
+    if (!cible && surLaFiche(geste)) {
       clic.preventDefault()
       setManque(null)
       Promise.resolve(lireFicheExemple()).catch(() => null).then((d) => {
-        if (!d?.fiche) { setManque({ geste, pathname }); return }
+        const fiche = d?.fiche && `/crm/leads/${d.fiche.lead}`
+        // Sans fiche : l'écran du geste ; si l'on y est déjà, on le dit.
+        if (!fiche && chemin(geste) === pathname) { setManque({ geste, pathname }); return }
         fermer?.()
-        navigate(`/crm/leads/${d.fiche.lead}`)
+        if ((fiche || chemin(geste)) !== pathname) navigate(fiche || chemin(geste))
         designerDesQuIlParait(geste)
       })
       return
     }
+    // Le lien mène à l'écran du geste : le repère s'y montre dès qu'il paraît.
+    if (!cible && chemin(geste) !== pathname) { fermer?.(); designerDesQuIlParait(geste); return }
     clic.preventDefault()
     setManque(cible ? null : { geste, pathname })
     if (!cible) return
