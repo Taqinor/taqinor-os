@@ -25,6 +25,7 @@ import {
 } from './parcours'
 import { refusConflit } from '../../../lib/apiError'
 import BasculeReplie from './BasculeReplie'
+import { recouvrirEcran, useCarteDoree } from '../../onboarding/priseEnMain/commun'
 
 /* ============================================================================
    MRY31 — `RelanceEtapeRow` EXTRAIT de `pages/crm/RelancesDuJourWidget.jsx`
@@ -553,6 +554,15 @@ export default function RelanceEtapeRow({
   // CAD152 — le panneau d'appel guidé (script + questions + issue) : déplié
   // par sa bascule ou par « Appeler », qui l'ouvre AVANT de composer.
   const [panneauAppelOuvert, setPanneauAppelOuvert] = useState(panneauAppelInitial)
+  // A2-02 — une seule action dorée par écran (K17) : au repos celle de la carte « Ma prise en
+  // main », dès qu'une réponse est ouverte ici, la sienne.
+  const carteDoree = useCarteDoree()
+  const reponseOuverte = panel !== '' || Boolean(panneauAppelOuvert)
+  useEffect(() => {
+    if (!reponseOuverte) return undefined
+    recouvrirEcran(true)
+    return () => recouvrirEcran(false)
+  }, [reponseOuverte])
   // CAD101 — le geste « pièce reçue » : quelle pièce, le fichier éventuel,
   // l'envoi en cours et l'erreur de CHAMP renvoyée par le serveur.
   const [typePiece, setTypePiece] = useState('')
@@ -1270,7 +1280,8 @@ export default function RelanceEtapeRow({
             </Button>
           )}
           {!faitVerrouille && (
-            <Button size="sm" disabled={busy} onClick={() => { setParAppel(false); setPanel('fait') }}>
+            <Button size="sm" variant={carteDoree ? 'outline' : 'default'} disabled={busy}
+              onClick={() => { setParAppel(false); setPanel('fait') }}>
               <Check className="size-3.5" /> Fait
             </Button>
           )}

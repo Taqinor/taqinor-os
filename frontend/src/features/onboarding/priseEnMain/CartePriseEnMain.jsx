@@ -10,7 +10,7 @@ import { telHref, waHref } from '../../../lib/contactLinks'
 import { fuseauMaroc } from '../../../lib/dateLocale'
 import { remettrePlusTard, signalerOuverture } from './priseEnMainApi'
 import usePriseEnMain from './usePriseEnMain'
-import { decompte, estTechnicien, marquerFinVue, useActionDoree, useFin } from './commun'
+import { decompte, estTechnicien, marquerFinVue, poserCarteDoree, useActionDoree, useFin } from './commun'
 import { nomEcran } from './nomEcran'
 import useFicheExemple from './useFicheExemple'
 import GesteAbsent from './GesteAbsent'
@@ -49,6 +49,12 @@ const ordonnes = (gestes) => [...gestes.filter((g) => !dejaSu(g)), ...gestes.fil
 // Une ouverture d'écran n'a pas de client à citer.
 const client = (g) => (g.cle.startsWith('ouvrir_') ? null : g.preuve?.replace(/\s*\([^)]*\)$/, ''))
 const chemin = (g) => g.chemin.replace(/\/:[^/]+/g, '')
+
+// A2-02 — le bouton doré de la carte se signale à l'écran qui la porte.
+function LienDore(props) {
+  useEffect(poserCarteDoree, [])
+  return <Link {...props} />
+}
 const prenomDe = (nom) => nom.split(' ')[0]
 // Ouvrir l'écran d'un geste se signale ; un échec ne gêne pas la navigation.
 const ouvrir = (g) => () => { Promise.resolve(signalerOuverture(g.cle)).catch(() => {}) }
@@ -271,7 +277,7 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
             <h3 className={`${TITRE} mt-3 text-lg font-bold leading-6`}>{geste.titre}</h3>
             <p className="m-0 mt-0.5 text-[15px] leading-[21px]">{geste.pourquoi}</p>
             <p className="m-0 mt-0.5 text-[15px] leading-[21px] text-[color:var(--d)]">Dans {nomEcran(geste)}.<br />{coche}</p>
-            <Link to={chemin(geste)} onClick={faire(geste)} className={`${action} mt-2.5 rounded-2xl text-[17px]`}>Le faire maintenant<ArrowRight size={20} aria-hidden="true" /></Link>
+            <LienDore to={chemin(geste)} onClick={faire(geste)} className={`${action} mt-2.5 rounded-2xl text-[17px]`}>Le faire maintenant<ArrowRight size={20} aria-hidden="true" /></LienDore>
             {introuvable}
           </>
         )}
@@ -374,10 +380,10 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
       ))}
       {!estTechnicien(donnees) && <div className="mt-2 flex-none empty:hidden"><LigneExemple /></div>}
       {geste && (
-        <Link to={chemin(geste)} onClick={faire(geste)} className={`${action} mt-2.5 rounded-[14px] text-sm`}>
+        <LienDore to={chemin(geste)} onClick={faire(geste)} className={`${action} mt-2.5 rounded-[14px] text-sm`}>
           {geste.cle.includes('whatsapp') ? <MessageCircle size={18} aria-hidden="true" /> : <ArrowRight size={18} aria-hidden="true" />}
           {geste.titre}
-        </Link>
+        </LienDore>
       )}
       {introuvable}
     </>,
