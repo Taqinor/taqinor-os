@@ -193,3 +193,51 @@ Annonce de la lane (rien n'est revérifié par le banc) :
    l'organisme.
 3. Non rejoué : une reprise de factures déclenchée par « confirmer l'avoir » ou par le prix négocié (même fonction).
 4. Les sorties du vérificateur précédent avaient été supprimées : la lane a refait les scénarios elle-même.
+
+### `lot69/cloud-pose-libre-azimut-2` @ `e04412101f` : JUGÉE par un vérificateur Opus : NE PEUT PAS ENTRER en l'état
+
+**Un seul défaut bloque, apporté par la branche : les versants faux chez le client.** `lot69/cloud-pose-libre-azimut`
+(`1db9328988`) reste jugée PEUT ENTRER ; c'est la suite -2 qui est refusée.
+
+- **Ce que voit un poseur** : en placement libre sur toit plat, cliquer une puce Famille ou Azimut ne fait plus se
+  chevaucher les modules (géométrie juste). Mais après sud → est-ouest, le plan de pose PDF et le devis répartissent mal
+  les modules entre versants : toit 9 × 7, 12 modules posés, le PDF imprime « Est : 2 panneaux, 2,88 kWc ; Ouest :
+  4 panneaux, 5,76 kWc ».
+- **Cause** : `panExistant.ts::tenirPoseLibre` garde tels quels les modules qui tiennent encore, donc sans `face` ; seuls
+  les modules déplacés reçoivent E ou O ; `freeMode.ts::repaverSiAzimutChange` y fait maintenant passer chaque puce.
+- **Étendue** : 28 clics « sud ou aligné → est-ouest » sur 28 enregistrent un compte par face différent de la pose. Lu par
+  les vrais lecteurs du serveur (`planche_mentions.py::_versants_est_ouest`, `geometrie.py::extract_roof_config`) :
+  20 modules comptés 3 et 6 ; 36 comptés 4 et 4 ; la part Est / Ouest sert aussi à la simulation. Le total (nombre, kWc)
+  reste juste. Sur `main`, le même clic ne pose aucune face (le serveur prend moitié-moitié et n'imprime aucun chiffre
+  par versant), mais la géométrie y est fausse.
+- **Piste, non testée** : au changement de famille, donner à chaque module gardé la face de sa rangée, ou effacer toutes
+  les faces ; ajouter au test des puces « somme des faces = modules posés ».
+
+| Point | Résultat |
+|---|---|
+| Périmètre | 4 commits, 3 fichiers ; aucun interdit, aucun test neuf, aucune assertion retirée ; `freeMode.ts` 247 → 318, `optimizer.ts` 2 034 → 2 032, `layoutEditor.ts` 3 030 inchangé |
+| Puces, 10 toits, 180 cas | géométrie : cas en chevauchement 134 → 0, paires 2 096 → 0, modules hors toit 690 → 0, carte différente de la pose 68 → 0 ; 550 modules retirés, tous annoncés |
+| Travail du poseur | confirmation 180 / 180 ; un refus laisse tout intact ; azimut inchangé : pose identique 70 / 70 ; annuler / rétablir : 0 échec sur 180 |
+| Autres gestes | hérités de `main`, mêmes comptes (puce de sens, « Appliquer l'optimum », puce 10°, curseur) : à traiter ailleurs |
+| Défaut d'origine | levé : 9 × 7 rouvert à 180°, 12 modules, 0 paire ; `main` bascule en est-ouest avec 10 paires |
+| Mutations | un test rougit à chaque fois |
+| Tests | optimizer 151, layoutEditor 109, géométrie 141, userJourney 57, allerRetourDocument par lots : tous verts ; `npm run check` 0 dépassement |
+| `main` | 0 conflit avec `c53c5a64fc` et `8b8099a442` |
+
+**Assemblage avec le toit en L (`cloud-toit-en-l-sur-main`) : 2 fichiers en conflit, `freeMode.ts` et `layoutEditor.ts`.**
+La résolution essayée par le vérificateur est copiée dans le dépôt :
+`docs/audits/l5-calepinage/passation-banc/freeMode.resolution.patch` et `layoutEditor.resolution.patch` (deux diffs à
+appliquer au fichier EN CONFLIT ; faits contre `57b0cde1c7`, à revoir contre `f31f79fdaa`). **Ne pas garder
+`relacherSensFige` du toit en L telle quelle** : une puce de sens sur un dossier rouvert le ferait passer de sud en
+est-ouest dans 6 clics sur 12. La bonne résolution :
+`if (pin?.sens) { const { sens: _sens, ...reste } = pin; ctx.poseLibreFigee = reste; }`
+Avec elle : 0 bascule sur 12 toits, 0 paire sur 60 clics ; le défaut des faces y reste.
+
+**Correction non bloquante** : dans 46 des 76 cas avec retrait, l'atelier dit « plus de place sur le toit » alors que le
+plan affiché tient au moins le nombre de départ (exemple : 60 → 36 modules, le plan en tient 72).
+
+**À trancher par le fondateur** : après une puce Famille ou Azimut, garder les modules en place et en perdre
+(aujourd'hui), ou refaire toute la pose sur le nouveau plan ? La seconde réglerait sans doute les faces et ces retraits,
+mais effacerait les déplacements faits à la main.
+
+Non vérifié : le PDF réellement imprimé, un navigateur réel.

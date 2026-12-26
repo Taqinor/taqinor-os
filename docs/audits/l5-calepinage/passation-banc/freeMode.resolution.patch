@@ -1,0 +1,60 @@
+--- a/apps/web/src/scripts/roofPro11/freeMode.ts (fichier EN CONFLIT)
++++ b/apps/web/src/scripts/roofPro11/freeMode.ts (résolu)
+@@ -264,28 +264,20 @@
+ }
+ 
+ /**
+-<<<<<<< e04412101f
+- * Les verrous que la pose libre FIGÉE impose au re-pavage du pan actif (sens ; sur toit plat, inclinaison, orientation
+- * et azimut). Vides sans pose libre figée ou pour un autre pan. Le mode libre n'est PAS exigé : à la réouverture, la
+- * géométrie enregistrée est posée AVANT le premier pavage (qui précède la reprise des panneaux libres). Elle est effacée
+- * en revenant aux emplacements calculés et à toute reprise d'une pose réseau. Un verrou EXPLICITE de l'utilisateur passe
+- * avant (l'appelant ne complète que ce qui est libre : `completerVerrousPoseLibre`).
+-=======
+- * Un clic sur une puce de sens reprend la main sur le sens FIGÉ (l'inclinaison reste) : sans cela « Auto »
++ * Un clic sur une puce de sens reprend la main sur le sens FIGÉ (inclinaison, famille et azimut restent) : sans cela « Auto »
+  * repavait dans le sens de la puce précédente au lieu de chercher l'optimum. Nouvel objet : l'historique tient l'ancien.
+  */
+ export function relacherSensFige(ctx: { poseLibreFigee?: PoseLibreFigee | null }): void {
+   const pin = ctx.poseLibreFigee;
+-  if (pin?.sens) ctx.poseLibreFigee = { areaId: pin.areaId, tiltDeg: pin.tiltDeg };
++  if (pin?.sens) { const { sens: _sens, ...reste } = pin; ctx.poseLibreFigee = reste; }
+ }
+ 
+ /**
+- * Les verrous que la pose libre FIGÉE impose au re-pavage du pan actif (sens, inclinaison sur toit plat). Vides sans
+- * pose libre figée ou pour un autre pan. Le mode libre n'est PAS exigé : à la réouverture, la géométrie enregistrée est
+- * posée AVANT le premier pavage (qui précède la reprise des panneaux libres). Elle est effacée en revenant aux
+- * emplacements calculés et à toute reprise d'une pose réseau. Un verrou EXPLICITE de l'utilisateur passe avant
+- * (l'appelant ne complète que ce qui est libre).
+->>>>>>> 57b0cde1c7
++ * Les verrous que la pose libre FIGÉE impose au re-pavage du pan actif (sens ; sur toit plat, inclinaison, orientation
++ * et azimut). Vides sans pose libre figée ou pour un autre pan. Le mode libre n'est PAS exigé : à la réouverture, la
++ * géométrie enregistrée est posée AVANT le premier pavage (qui précède la reprise des panneaux libres). Elle est effacée
++ * en revenant aux emplacements calculés et à toute reprise d'une pose réseau. Un verrou EXPLICITE de l'utilisateur passe
++ * avant (l'appelant ne complète que ce qui est libre : `completerVerrousPoseLibre`).
+  */
+ export function verrousPoseLibre(ctx: {
+   activeAreaId?: string | null;
+@@ -320,7 +312,6 @@
+   return freeStateFrom(centers);
+ }
+ 
+-<<<<<<< e04412101f
+ /** Une puce Famille ou Azimut re-résout le plan SANS `recalc` : en placement libre, les panneaux tournaient sur place
+  *  (chevauchements, modules hors toit, enregistrés tels quels). À appeler AVANT la re-résolution ; une fois le geste
+  *  fini, si l'orientation du plan n'est plus celle de la pose figée, la pose est remise sur le nouveau plan par
+@@ -338,7 +329,7 @@
+     repaver([], origine);
+   });
+ }
+-=======
++
+ /** Lot 69 — les cellules occupées devenues panneaux libres : centre, face et, sur un pan à pose MIXTE, la pose de CHACUNE
+  *  (la lattice ne la porte pas : elle se relit du plan, au même rang). */
+ export function panneauxDesCellules(plan: LayoutPlan, cellules: readonly { index: number; cx: number; cy: number; face?: 'E' | 'W' }[]) {
+@@ -359,4 +350,3 @@
+   return sens === 'portrait' || sens === 'landscape' ? { panels: etat.panels.map(({ orient: _orient, ...p }) => p) } : etat;
+ }
+ 
+->>>>>>> 57b0cde1c7
