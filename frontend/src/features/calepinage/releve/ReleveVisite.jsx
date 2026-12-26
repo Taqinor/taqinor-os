@@ -558,18 +558,18 @@ export default function ReleveVisite() {
               <ChampDecimal id="releve-largeur" testId="releve-largeur" libelle="Largeur" unite="m"
                 valeur={largeur} onChange={(v) => majMesure(LARGEUR, v)} />
             </div>
-            {/* Lot 40 (ACAL1836, fidélité v2) — les explications des cotes reprises se replient derrière un « ? » : la maquette
-                Telephone.dc.html enchaîne Longueur / Largeur et la carte Pente / Orientation, qui restaient sous le pied. */}
-            {(reprises || pansNommes.length > 0 || toitSansPanRectangle) && (
+            {/* ACAL1836 — la mention des cotes reprises se LIT sous les champs (une ligne), jamais derrière un « ? » : sans elle
+                un technicien les prend pour ses mesures. Seul le détail (pan par pan, contour non rectangle) reste replié. */}
+            {reprises && (
+              <p className="cal-tel-aide" data-testid="releve-cotes-reprises">
+                {nomsRepris.length === 2 ? 'Reprises' : `${nomsRepris[0]} reprise`} du toit (cotes vues de dessus), non mesurée{nomsRepris.length === 2 ? 's' : ''}.
+              </p>
+            )}
+            {(pansNommes.length > 0 || toitSansPanRectangle) && (
             <details className="cal-tel-explication" data-testid="releve-cotes-explication">
               <summary className="cal-tel-explication-q" title="D’où viennent ces cotes ?">
                 <span aria-hidden="true">?</span><span className="sr-only">D’où viennent ces cotes ?</span>
               </summary>
-            {reprises && (
-              <p className="cal-tel-aide" data-testid="releve-cotes-reprises">
-                Reprises du toit dessiné (cotes vues de dessus), jamais mesurées : tapez votre mesure sur place pour l’envoyer avec le relevé.
-              </p>
-            )}
             {pansNommes.length > 0 && (
               // ACAL1836 — un toit de plusieurs pans : les cotes dessinées de CHAQUE pan, nommé (jamais une seule cote de pan
               // prise pour celle du toit) ; un contour non rectangle n'a pas de cote inventée.

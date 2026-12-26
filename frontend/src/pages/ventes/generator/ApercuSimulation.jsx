@@ -43,6 +43,10 @@ export default function ApercuSimulation({
 }) {
   // Deux options montrées ET deux champs PV : une production par option.
   const productionParOption = apercuProductionKwhAvec != null && showSans && showAvec
+  // ACAL1216 — un chiffre non servi (`null`) dit pourquoi à la place du nombre, jamais « 0 ».
+  const motifSiAbsent = (v) => (v != null ? null
+    : facturesSaisies ? 'non chiffré par le moteur pour cet aperçu'
+      : `à chiffrer : renseignez la facture hiver / été${leadId ? ' du lead' : ''}`)
   // R2-07 — une facture déclarée recalée par le barème (saut de tranche) est DITE.
   // Revue de l'écran (25/11) — la ligne sous le tableau, composée des valeurs servies.
   const motivation = motivationAffichable(etudeHoraireDonnees?.dimensionnement)
@@ -465,6 +469,7 @@ export default function ApercuSimulation({
                 <CarteMetrique label="Production annuelle"
                                valeur={moteur(fmtNum(Math.round(apercuProductionKwh)))}
                                unit="kWh / an" accent
+                               motifAbsent={motifSiAbsent(apercuProductionKwh)}
                                figure="production_annuelle_kwh" />
               )}
               {/* ERR-QAH-FIG-EDITION-ETUDE-LIVE-VS-DOCUMENT — champs PV
@@ -477,6 +482,7 @@ export default function ApercuSimulation({
                   <CarteMetrique label="Production annuelle (sans batterie)"
                                  valeur={moteur(fmtNum(Math.round(apercuProductionKwh)))}
                                  unit="kWh / an" accent
+                                 motifAbsent={motifSiAbsent(apercuProductionKwh)}
                                  figure="production_annuelle_kwh" figureOption="sans" />
                   <CarteMetrique label="Production annuelle (avec batterie)"
                                  valeur={moteur(fmtNum(Math.round(apercuProductionKwhAvec)))}
@@ -518,7 +524,7 @@ export default function ApercuSimulation({
                       texte), `moteur()` n'en porte aucune. */}
                   <CarteMetrique label="Économies"
                                  valeur={signerEcoOuRoi(fmtNum(Math.round(apercuEcoSans)))}
-                                 unit="MAD / an"
+                                 unit="MAD / an" motifAbsent={motifSiAbsent(apercuEcoSans)}
                                  figure="economie_annuelle" figureOption="sans" />
                   <CarteMetrique label="ROI"
                                  valeur={signerEcoOuRoi(
@@ -563,7 +569,7 @@ export default function ApercuSimulation({
                         <>
                           <CarteMetrique label="Économies"
                                          valeur={signerEcoOuRoi(fmtNum(Math.round(apercuEcoAvec)))}
-                                         unit="MAD / an"
+                                         unit="MAD / an" motifAbsent={motifSiAbsent(apercuEcoAvec)}
                                          figure="economie_annuelle" figureOption="avec" />
                           <CarteMetrique label="ROI"
                                          valeur={signerEcoOuRoi(

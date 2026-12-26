@@ -194,10 +194,10 @@ def _table_pans(pans):
 
 def _page1_html(document):
     totaux = document['totaux']
-    resume = ('<p class="grandeur">%s module(s) — %s kWc — %s pan(s)</p>'
-              % (nombre_tel_que_servi(totaux['total_modules']),
+    resume = ('<p class="grandeur">%s module%s — %s kWc — %s pan%s</p>'
+              % (nombre_tel_que_servi(totaux['total_modules']), '' if totaux['total_modules'] in (0, 1) else 's',
                  puissance_kwc_fr(totaux['total_kwc']),
-                 nombre_tel_que_servi(totaux['nombre_pans'])))
+                 nombre_tel_que_servi(totaux['nombre_pans']), '' if totaux['nombre_pans'] in (0, 1) else 's'))
     plan = ('<div class="plan-embarque">%s</div>' % document['svg_planche']
             if document['svg_planche'] else '')
     return (
@@ -271,8 +271,9 @@ def _production_du_devis_lie(calepinage):
 
 
 def _taille(modules, kwc):
-    """« 6 module(s) — 4,26 kWc » (le kWc omis quand il n'est pas connu)."""
-    return '%s module(s)%s' % (modules, ' — %s kWc' % puissance_kwc_fr(kwc) if kwc is not None else '')
+    """« 6 modules — 4,26 kWc » (le kWc omis quand il n'est pas connu)."""
+    return '%s module%s%s' % (modules, '' if modules in (0, 1) else 's',
+                              ' — %s kWc' % puissance_kwc_fr(kwc) if kwc is not None else '')
 
 
 def _production_du_devis_html(production_devis, totaux):
