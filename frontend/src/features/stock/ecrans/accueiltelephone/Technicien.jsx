@@ -60,7 +60,6 @@ function Carte({ chantier: c, genere, nuit, to }) {
 /* Le technicien : SES chantiers d'aujourd'hui et de demain. Aucun fournisseur, aucune livraison, aucun prix. */
 export default function Technicien({ donnees }) {
   const { droits, genere_le: genere } = donnees
-  const { peutDemander, demande, relire } = useDemandes()
   const [formulaire, setFormulaire] = useState(false)
   const [envoyee, setEnvoyee] = useState(false)
   const chargements = donnees.a_charger ?? []
@@ -69,10 +68,14 @@ export default function Technicien({ donnees }) {
     .sort((a, b) => String(a.installation.date_pose).localeCompare(String(b.installation.date_pose)))
   const cible = droits.charger ? proches.find((c) => !c.charge) : null
   const retour = droits.charger ? donnees.a_rendre?.[0] : null
+  const sansChargement = donnees.sans_chargement ?? []
+  const peutDemander = droits.demander_au_bureau === true
   const chantiers = [
+    ...sansChargement.map((s) => ({ id: s.installation_id, nom: s.nom })),
     ...chargements.map((c) => ({ id: c.installation.id, nom: c.installation.nom })),
     ...(donnees.a_rendre ?? []).map((r) => ({ id: r.installation_id, nom: r.nom })),
   ].filter((c, i, tous) => tous.findIndex((x) => x.id === c.id) === i)
+  const { demande, relire } = useDemandes(donnees.demandes, chantiers)
 
   if (formulaire) {
     return (
@@ -84,11 +87,18 @@ export default function Technicien({ donnees }) {
   return (
     <>
       <Recherche invite="Est-ce qu'on l'a ?" />
+      {sansChargement.map((s) => (
+        <section key={s.installation_id} className="st-at-carte">
+          <p className="st-at-carte__jour">Aujourd&apos;hui</p>
+          <h2>{[s.nom, s.ville].filter(Boolean).join(', ')}</h2>
+          <p>{s.genre ? `${s.genre} : rien à charger.` : 'Rien à charger.'}</p>
+        </section>
+      ))}
       {proches.map((c) => (
         <Carte key={c.installation.id} chantier={c} genere={genere} nuit={c === cible}
           to={droits.charger && !c.charge ? versCharger(c) : null} />
       ))}
-      {!proches.length && Array.isArray(donnees.a_charger)
+      {!proches.length && !sansChargement.length && Array.isArray(donnees.a_charger)
         ? <p className="st-etat">Aucun chantier aujourd&apos;hui ni demain.</p> : null}
       {droits.charger || peutDemander ? (
         <div className="st-at-gestes">
@@ -103,7 +113,7 @@ export default function Technicien({ donnees }) {
         </div>
       ) : null}
       {envoyee ? <p className="st-at-merci" role="status">Demande envoyée au bureau.</p> : null}
-      <VotreDemande demande={demande} chantiers={chantiers} />
+      <VotreDemande demande={demande} />
       {cible ? <Link className="st-bouton st-bouton--or st-at-or" to={versCharger(cible)}>{libelleCharger(cible)}</Link>
         : retour ? <Link className="st-bouton st-bouton--or st-at-or" to={versRendre(retour)}>Rendre du matériel</Link> : null}
     </>

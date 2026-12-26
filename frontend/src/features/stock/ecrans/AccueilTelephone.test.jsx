@@ -16,6 +16,7 @@ const technicien = {
   ...serveur,
   droits: { ...serveur.droits, commander: false, recevoir: false, gerer_le_magasin: false, compter: false },
   comptage_initial: null, en_retard: null, livraisons: null, a_commander: null, comptages: null, a_verifier: null,
+  a_charger: serveur.a_charger.slice(0, 1),
 }
 
 const servir = (aujourdhui, demandes = { ...DEMANDES.exemple, results: [] }) => api.get.mockImplementation((url) => (
@@ -38,12 +39,14 @@ describe('AccueilTelephone — magasinier', () => {
     expect(within(liste).getByRole('link', { name: /Recevoir Atlas Solaire/ })).toHaveAttribute('href', '/stock/recevoir?commande=31')
     expect(within(liste).getByText("Aujourd'hui · 72 panneaux")).toBeInTheDocument()
     expect(within(liste).getByRole('link', { name: /Charger Villa Idrissi/ })).toHaveAttribute('href', '/stock/charger?chantier=41')
-    expect(within(liste).getByRole('link', { name: /Rendre, Camionnette Hamza/ })).toHaveAttribute('href', '/stock/rendre?chantier=37')
+    expect(within(liste).getByRole('link', { name: /Rendre, Équipe Hamza/ })).toHaveAttribute('href', '/stock/rendre?chantier=37')
     const dore = document.querySelectorAll('.st-bouton--or')
     expect(dore).toHaveLength(1)
     expect(dore[0]).toHaveAttribute('href', '/stock/recevoir?commande=31')
     expect(screen.getByRole('link', { name: /Compter/ })).toHaveTextContent('9 sur 12')
     expect(screen.getByRole('link', { name: 'Scanner' })).toHaveAttribute('href', '/stock/chercher?scan=1')
+    expect(liste).toHaveTextContent('Il manque 1 Coffret AC 63 A, pas commandé.')
+    expect(liste).toHaveTextContent('Au plus tôt mercredi 30, le jour de la pose.')
   })
 
   it('sans le droit de recevoir : pas de tuile, pas de lien, le doré passe à la ligne suivante', async () => {
@@ -98,8 +101,17 @@ describe('AccueilTelephone — technicien', () => {
     expect(await screen.findByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
   })
 
-  it('sans le droit de créer (serveur), aucun bouton « Demander au bureau »', async () => {
-    servir(technicien, { ...DEMANDES.exemple, peut_creer: false, results: [] })
+  it('montre le chantier du jour sans rien à charger et la demande servie', async () => {
+    servir(technicien)
+    monter('Youssef')
+    expect(await screen.findByRole('heading', { name: 'Boulangerie Nour' })).toBeInTheDocument()
+    expect(screen.getByText('Dépannage : rien à charger.')).toBeInTheDocument()
+    expect(screen.getByText('Votre demande : 1 Coffret AC 63 A')).toBeInTheDocument()
+    expect(screen.getByText(/Pour Boulangerie Nour/)).toHaveTextContent('reçue par le bureau.')
+  })
+
+  it('sans `droits.demander_au_bureau`, aucun bouton « Demander au bureau »', async () => {
+    servir({ ...technicien, droits: { ...technicien.droits, demander_au_bureau: false } })
     monter('Youssef')
     await screen.findByRole('link', { name: 'Rendre' })
     expect(screen.queryByRole('button', { name: /Demander/ })).toBeNull()

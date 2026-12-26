@@ -46,7 +46,7 @@
 .stock-l5 .st-at-carte p { font-size: 14px; line-height: 20px; margin-top: 2px; color: var(--st-texte-2); }
 .stock-l5 .st-at-carte p.st-at-carte__jour { margin: 0; font-size: 13px; line-height: 18px; font-weight: 700; color: var(--st-texte-3); }
 .stock-l5 .st-at-carte h2 { margin-top: 2px; font: 700 17px/24px var(--st-titre); }
-.stock-l5 .st-at .st-at-carte--nuit { border-radius: 22px; color: rgb(255 255 255); background: radial-gradient(circle at 96% 0%, rgb(226 181 74 / 0.34) 0, rgb(226 181 74 / 0.06) 38%, rgb(226 181 74 / 0) 70%), var(--st-nuit); box-shadow: 0 16px 34px rgb(12 19 53 / 0.28); }
+.stock-l5 .st-at .st-at-carte--nuit { border-radius: 22px; padding-bottom: 8px; color: rgb(255 255 255); background: radial-gradient(circle at 96% 0%, rgb(226 181 74 / 0.34) 0, rgb(226 181 74 / 0.06) 38%, rgb(226 181 74 / 0) 70%), var(--st-nuit); box-shadow: 0 16px 34px rgb(12 19 53 / 0.28); }
 .stock-l5 .st-at-carte--nuit p, .stock-l5 .st-at-carte--nuit p.st-at-carte__jour { color: rgb(199 204 227); line-height: 26px; }
 .stock-l5 .st-at-carte--nuit p.st-at-carte__jour { line-height: 18px; }
 .stock-l5 .st-at-carte--nuit strong { color: rgb(255 255 255); }

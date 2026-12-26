@@ -29,6 +29,7 @@ function Ligne({ ligne }) {
         {ligne.alerte ? (
           <span>
             <b className="st-at-alerte">{ligne.sansIcone ? null : <Icone nom="alerte" taille={15} trait={2.2} />}{ligne.alerte}</b>
+            {ligne.complement ? ` ${ligne.complement}` : null}
             {ligne.suite ? <><br />{ligne.suite}</> : null}
           </span>
         ) : <span>{ligne.phrase}</span>}

@@ -1,6 +1,8 @@
 import { genreArticle } from '../../dessin/genreArticle'
 import { compte, quantite } from '../../commun/mots'
-import { majQuand, manques, nombre, phraseManque, quand, resume, versCharger, versRendre } from './phrases'
+import {
+  majQuand, manques, nomDe, nombre, partiesManque, quand, quandArrive, resume, versCharger, versRendre,
+} from './phrases'
 
 /* « À faire, par urgence » : retard, livraisons, chargements prêts, retours, puis ce qui manque.
    `or` = le bouton doré que ce compte peut faire depuis cette ligne (sinon absent). */
@@ -9,7 +11,7 @@ export function lignesDuJour(d) {
   const retards = (d.en_retard ?? []).map((c) => ({
     cle: `retard-${c.bon_commande_id}`,
     genre: genreArticle(c.articles?.[0]),
-    titre: c.articles?.length === 1 ? c.articles[0].nom : `Commande ${c.fournisseur}`,
+    titre: c.articles?.length === 1 ? nomDe(c.articles[0]) : `Commande ${c.fournisseur}`,
     alerte: `En retard de ${compte(c.jours_de_retard, 'jour')}`,
     suite: droits.commander ? null : 'au bureau de relancer',
   }))
@@ -39,7 +41,8 @@ export function lignesDuJour(d) {
     if (manque.length) {
       bloques.push({
         ...commun, genre: genreArticle(manque[0]), titre: c.installation.nom,
-        alerte: phraseManque(manque[0]), sansIcone: true, suite: pose(c) ? `Pose ${pose(c)}` : null,
+        alerte: partiesManque(manque[0]).fort, complement: partiesManque(manque[0]).suite, sansIcone: true,
+        suite: quandArrive(manque[0], c.installation.date_pose, genere),
       })
     } else {
       prets.push({
@@ -53,7 +56,7 @@ export function lignesDuJour(d) {
     const to = droits.charger ? versRendre(r) : null
     return {
       cle: `rendre-${r.installation_id}`, genre: genreArticle(r.articles?.[0]), to,
-      titre: `Rendre, ${r.emplacement?.nom ?? r.nom}`, phrase: resume(r.articles, 'quantite'),
+      titre: `Rendre, ${r.equipe ? `Équipe ${r.equipe}` : r.emplacement?.nom ?? r.nom}`, phrase: resume(r.articles, 'quantite'),
       or: to ? 'Rendre du matériel' : null,
     }
   })

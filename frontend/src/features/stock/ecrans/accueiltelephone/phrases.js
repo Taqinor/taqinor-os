@@ -8,6 +8,8 @@ const GENRES = {
 }
 
 export const nombre = (v) => Number(v) || 0
+/** Au téléphone et dans les phrases : le nom court quand le serveur le donne. */
+export const nomDe = (a) => a?.nom_court ?? a?.nom
 
 /** « 72 panneaux, 2 onduleurs » ; « 6 rails, 40 m de câble » ; un genre inconnu garde le nom de l'article. */
 export function resume(articles, champ) {
@@ -23,7 +25,7 @@ export function resume(articles, champ) {
   return [...groupes.values()].map(({ total, article, cle }) => {
     if (cle === 'cable') return `${quantite(total, 'm')} de câble`
     if (GENRES[cle]) return compte(total, ...GENRES[cle])
-    return `${quantite(total, article.unite)} ${article.nom}`
+    return `${quantite(total, article.unite)} ${nomDe(article)}`
   }).join(', ')
 }
 
@@ -32,9 +34,29 @@ export const quand = (iso, genere, options) => jour(iso, { auj: genere?.slice(0,
 export const majQuand = (iso, genere, options) => majuscule(quand(iso, genere, options))
 
 export const manques = (c) => (Array.isArray(c.manque) ? c.manque : [])
-export const phraseManque = (m) => {
+const COMMANDE = { non: 'pas commandé', brouillon: 'commande en brouillon', envoyee: 'commandé' }
+
+/** « Il manque 1 » en gras, puis « coffret AC, pas commandé. » ; l'état de commande seulement s'il est servi. */
+export function partiesManque(m) {
   const q = quantite(m.reste ?? m.quantite, m.unite)
-  return q && m.nom ? `Il manque ${q} ${m.nom}` : 'Il manque du matériel'
+  if (!q || !nomDe(m)) return { fort: 'Il manque du matériel', suite: null }
+  const etat = COMMANDE[m.commande]
+  return { fort: `Il manque ${q}`, suite: etat ? `${nomDe(m)}, ${etat}.` : nomDe(m) }
+}
+export const phraseManque = (m) => {
+  const { fort, suite } = partiesManque(m)
+  return [fort, suite].filter(Boolean).join(' ')
+}
+
+/** L'arrivée prévue de la commande envoyée, sinon l'arrivée au plus tôt, puis le jour de la pose. */
+export function quandArrive(m, datePose, genere) {
+  const arrivee = m.commande === 'envoyee' && m.arrivee_prevue
+    ? `Arrivée prévue ${quand(m.arrivee_prevue, genere)}`
+    : m.au_plus_tot ? `Au plus tôt ${quand(m.au_plus_tot, genere)}` : null
+  const pose = datePose ? `Pose ${quand(datePose, genere)}` : null
+  if (!arrivee) return pose
+  if (m.au_plus_tot && m.au_plus_tot === datePose) return `${arrivee}, le jour de la pose.`
+  return [`${arrivee}.`, pose ? `${pose}.` : null].filter(Boolean).join(' ')
 }
 export const resteACharger = (c) => Math.max(0, nombre(c.articles_total) - nombre(c.articles_prets))
 export const libelleCharger = (c) => (

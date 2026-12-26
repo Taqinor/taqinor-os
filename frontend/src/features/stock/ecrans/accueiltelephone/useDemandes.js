@@ -2,9 +2,11 @@ import { useCallback } from 'react'
 import { useSelector } from 'react-redux'
 import installationsApi from '../../../../api/installationsApi'
 import useLecture from '../../commun/useLecture'
+import { nomDe } from './phrases'
 
-/* « Demander au bureau » : la demande d'achat du module Chantiers. Le bouton n'existe que si le serveur dit
-   que ce compte peut créer (`peut_creer`). */
+/* La demande d'achat du module Chantiers. Le bouton suit `droits.demander_au_bureau` de `aujourdhui/` ;
+   « Votre demande » vient de `demandes[]` d'`aujourdhui/`, et son état de la liste des demandes quand elle
+   se lit. */
 export const DEMANDES = '/installations/demandes-achat/'
 export const SUITES = {
   soumise: 'reçue par le bureau, pas encore commandé.',
@@ -13,12 +15,37 @@ export const SUITES = {
   refusee: 'refusée par le bureau.',
 }
 
-export function useDemandes() {
+const suiteDe = (d) => SUITES[d?.statut]
+
+/** La demande à montrer : celle qu'`aujourdhui/` sert, sinon la dernière des miennes. */
+export function useDemandes(servies, chantiers) {
   const moi = useSelector((s) => s.auth.user?.id)
   const lire = useCallback(() => installationsApi.getDemandesAchat().then((r) => r.data), [])
   const { donnees, relire } = useLecture(lire)
-  const miennes = (donnees?.results ?? [])
-    .filter((d) => moi != null && d.created_by === moi && SUITES[d.statut] && d.lignes?.length)
+  const liste = donnees?.results ?? []
+  const servie = (servies ?? []).find((d) => d.articles?.length)
+  if (servie) {
+    const lue = liste.find((d) => d.id === servie.id)
+    const [a] = servie.articles
+    return {
+      demande: {
+        quantite: a.quantite, nom: nomDe(a), chantier: servie.chantier,
+        suite: suiteDe(lue) ?? 'reçue par le bureau.', motif: lue?.statut === 'refusee' ? lue.motif_refus : null,
+      },
+      relire,
+    }
+  }
+  const [mienne] = liste
+    .filter((d) => moi != null && d.created_by === moi && suiteDe(d) && d.lignes?.length)
     .sort((a, b) => b.id - a.id)
-  return { peutDemander: donnees?.peut_creer === true, demande: miennes[0] ?? null, relire }
+  if (!mienne) return { demande: null, relire }
+  const [ligne] = mienne.lignes
+  return {
+    demande: {
+      quantite: ligne.quantite, nom: ligne.designation || ligne.produit_nom || '',
+      chantier: chantiers.find((c) => c.id === mienne.chantier)?.nom,
+      suite: suiteDe(mienne), motif: mienne.statut === 'refusee' ? mienne.motif_refus : null,
+    },
+    relire,
+  }
 }

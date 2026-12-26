@@ -2,19 +2,17 @@ import { useRef, useState } from 'react'
 import { frenchError } from '../../../../lib/frenchError'
 import useEnvois from '../../commun/useEnvois'
 import { quantite } from '../../commun/mots'
-import { DEMANDES, SUITES } from './useDemandes'
+import { DEMANDES } from './useDemandes'
 
-export function VotreDemande({ demande, chantiers }) {
+export function VotreDemande({ demande }) {
   if (!demande) return null
-  const [ligne] = demande.lignes
-  const chantier = chantiers.find((c) => c.id === demande.chantier)
-  const motif = demande.statut === 'refusee' && demande.motif_refus ? ` ${demande.motif_refus}` : ''
-  const suite = SUITES[demande.statut]
+  const { chantier, suite } = demande
+  const motif = demande.motif ? ` ${demande.motif}` : ''
   return (
     <section className="st-at-demande">
-      <strong>{`Votre demande : ${quantite(ligne.quantite)} ${ligne.designation || ligne.produit_nom || ''}`}</strong>
+      <strong>{`Votre demande : ${quantite(demande.quantite)} ${demande.nom}`}</strong>
       <span>
-        {chantier ? <>Pour {chantier.nom} · {suite}</> : suite.replace(/^./, (l) => l.toUpperCase())}{motif}
+        {chantier ? <>Pour {chantier} · {suite}</> : suite.replace(/^./, (l) => l.toUpperCase())}{motif}
       </span>
     </section>
   )
