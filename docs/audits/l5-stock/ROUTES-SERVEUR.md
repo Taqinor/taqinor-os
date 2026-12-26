@@ -27,7 +27,7 @@ Préfixe : `/api/django/stock/`.
 | Achats | `POST bons-commande-fournisseur/<id>/whatsapp/` avec `marquer: false`, puis `…/confirmer-envoi/` | `envoi_fournisseur.json` | ASTK285 | lot 1 |
 | Reception, TelReception | `POST receptions-fournisseur/<id>/confirmer/`, clé neuve `trop_recu` | `envoi_fournisseur.json` | ASTK284 | lot 1 |
 | Numero, TelNumero | frise d'un numéro | à écrire | ASTK294 | lot 2 |
-| Demarrage | avancement et annulation d'import | à écrire | ASTK297 | lot 2 |
+| Demarrage | `GET demarrage/`, `POST demarrage/import/` (fichier, `ecrire`), `POST demarrage/imports/<id>/annuler/`, `POST demarrage/etapes/<cle>/` | `demarrage_guide.json` | ASTK297 | lot 2 |
 | Reception, TelReception, Achats : abîmés, photos, numéro du bon, réclamations | `…/recevoir/` (clés `abimes`, `numero_bon`), `receptions-fournisseur/<id>/photos/`, `abimes-reception/` | `reception_abimes.json` | ASTK291 | lot 2, en construction |
 
 ## Les quatre mots
@@ -49,6 +49,7 @@ Préfixe : `/api/django/stock/`.
 Même clé et même corps : un seul effet, même réponse. Lisent la clé, côté stock : `gestes/charger/`,
 `gestes/rendre/`, `gestes/sortir/`, `gestes/preparer/`, `gestes/<id>/annuler/`, `mouvements/<id>/annuler/`,
 `a-verifier/<id>/regler/`, `lieux/<id>/` (PATCH), `bons-commande-fournisseur/<id>/recevoir/` et
-`confirmer-envoi/`, `produits/<id>/rebuter/`, `mouvements-rebut/`, et la création d'un mouvement et d'un
+`confirmer-envoi/`, `produits/<id>/rebuter/`, `mouvements-rebut/`, `demarrage/import/`,
+`demarrage/imports/<id>/annuler/`, `demarrage/etapes/<cle>/`, et la création d'un mouvement et d'un
 transfert. Côté installations (lane terrain, commit `0b60d362a9`) : `demandes-achat/demander/`, les gestes des
 sessions de comptage et de leurs lignes, et les gestes sur un article d'une promesse de chantier.

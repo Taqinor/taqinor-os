@@ -43,6 +43,7 @@ from .views.aujourdhui import AujourdhuiStockView
 from .views.journal import JournalStockView
 from .views.a_charger import AChargerView, PreparerChargementView
 from .views.a_verifier import PointsAVerifierView, ReglerPointView
+from .views.demarrage import AnnulerImportView, DemarrageView, EtapeDemarrageView, ImportDemarrageView
 from .views.panneau_par_defaut import (  # D-ACAL-169
     DefinirPanneauParDefautView, PanneauParDefautView, RetirerPanneauParDefautView,
 )
@@ -222,5 +223,9 @@ urlpatterns = [
     path('abimes-reception/<int:pk>/regler/', AbimeReceptionViewSet.as_view({'post': 'regler'})),
     path('a-verifier/', PointsAVerifierView.as_view(), name='stock-a-verifier'),
     path('a-verifier/<int:pk>/regler/', ReglerPointView.as_view(), name='stock-a-verifier-regler'),
+    path('demarrage/', DemarrageView.as_view(), name='stock-demarrage'),
+    path('demarrage/import/', ImportDemarrageView.as_view(), name='stock-demarrage-import'),
+    path('demarrage/imports/<int:pk>/annuler/', AnnulerImportView.as_view(), name='stock-demarrage-annuler'),
+    path('demarrage/etapes/<str:cle>/', EtapeDemarrageView.as_view(), name='stock-demarrage-etape'),
     path('', include(router.urls)),
 ]
