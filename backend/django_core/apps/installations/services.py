@@ -3981,11 +3981,14 @@ def release_reservations_assemblage(ordre):
 def disponibilite_par_ligne(ordre):
     """XMFG2 — disponibilité par composant pour l'écran ordre : liste de dicts
     {produit_id, designation, requis, disponible, statut}, `statut` ∈
-    {'disponible','partiel','manquant'}. `disponible` = stock total − réservé
-    (engagé non consommé, TOUTES réservations confondues, y compris celles de
-    CET ordre puisqu'elles sont déjà comptées dans le besoin affiché)."""
+    {'disponible','partiel','manquant'}. `disponible` = stock libre POUR CET
+    ordre : stock total − réservé par les autres (chantiers et ordres). La
+    réservation de l'ordre lui-même n'est pas retirée (ACHT2021) : c'est le
+    besoin affiché, la compter deux fois annonçait un manque inexistant."""
     from apps.stock.services import reserved_quantity, available_quantity
     besoins = _ordre_besoin_composants(ordre)
+    propres = dict(ordre.reservations.filter(active=True, consomme=False)
+                   .values_list('produit_id', 'quantite'))
     out = []
     produits = {p.id: p for p in
                 _produits_for_ids(ordre.company, list(besoins))}
@@ -3993,7 +3996,8 @@ def disponibilite_par_ligne(ordre):
         produit = produits.get(produit_id)
         if produit is None:
             continue
-        disponible = available_quantity(produit, reserved_quantity(produit))
+        disponible = available_quantity(
+            produit, reserved_quantity(produit) - propres.get(produit_id, 0))
         if disponible >= requis:
             statut = 'disponible'
         elif disponible > 0:
