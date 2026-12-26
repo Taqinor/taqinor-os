@@ -48,6 +48,8 @@ from apps.installations.services import (
 from apps.sav.models import Equipement
 from apps.stock.models import Categorie, Produit
 from apps.ventes.models import Devis, Facture, LigneDevis, Paiement
+from apps.ventes.domain.cycle_vie import accept_devis
+from apps.ventes.domain.revision import reviser_devis
 from authentication.models import Company
 
 User = get_user_model()
@@ -501,6 +503,61 @@ class LienDeSuiviClientChangeTests(TestCase):
         self.assertEqual(self._servi(), (['Devis accepté'], devis_b.pk, 404))
         paiement_b = self._acompte(devis_b, payeur=organisme)
         self.assertEqual(self._servi(), (tout, devis_b.pk, paiement_b.pk))
+
+    def _vente_financee_par_un_organisme(self):
+        """Devis de A avec une ligne, organisme payeur, acompte réglé par lui."""
+        organisme = make_client(self.company)
+        Devis.objects.filter(pk=self.devis_a.pk).update(tiers_payeur=organisme)
+        LigneDevis.objects.create(
+            devis=self.devis_a, designation='Installation',
+            produit=make_produit(self.company, 'Installation'),
+            quantite=Decimal('1'), prix_unitaire=Decimal('1000'),
+            taux_tva=Decimal('20'))
+        self.devis_a.refresh_from_db()
+        return organisme, self._acompte(self.devis_a, payeur=organisme)
+
+    def _reviser_et_accepter(self, devis, client):
+        """Le bouton « Réviser », la V+1 au nom de ``client``, puis SA signature
+        (le vrai chemin : les factures de la version remplacée sont reprises)."""
+        user = make_user(self.company)
+        suivante = reviser_devis(devis, user=user)
+        Devis.objects.filter(pk=suivante.pk).update(
+            client=client, statut=Devis.Statut.ENVOYE)
+        suivante.refresh_from_db()
+        with patch('apps.ventes.domain.cycle_vie._send_acceptance_emails'), \
+                patch('apps.ventes.domain.cycle_vie._store_signed_pdf'):
+            accept_devis(devis=suivante, user=user, nom='Signataire',
+                         date_acceptation=date.today())
+        return Devis.objects.get(pk=suivante.pk)
+
+    def test_tiers_payeur_la_v2_acceptee_par_un_autre_n_herite_pas_du_recu(self):
+        _organisme, paiement_a = self._vente_financee_par_un_organisme()
+        self._passer_a(self.b)
+        v2 = self._reviser_et_accepter(self.devis_a, self.b)
+        paiement_a.facture.refresh_from_db()
+        self.assertEqual(paiement_a.facture.devis_id, v2.pk)
+        self.assertEqual(self._servi(), (['Devis accepté'], v2.pk, 404))
+        # Une version plus tard, toujours à B : l'acompte reste celui de A.
+        v3 = self._reviser_et_accepter(v2, self.b)
+        self.assertEqual(self._servi(), (['Devis accepté'], v3.pk, 404))
+
+    def test_tiers_payeur_la_v2_du_meme_client_garde_son_recu(self):
+        _organisme, paiement_a = self._vente_financee_par_un_organisme()
+        v2 = self._reviser_et_accepter(self.devis_a, self.a)
+        paiement_a.facture.refresh_from_db()
+        self.assertEqual(paiement_a.facture.devis_id, v2.pk)
+        self.assertEqual(
+            self._servi(),
+            (['Devis accepté', "Reçu de l'acompte"], v2.pk, paiement_a.pk))
+
+    def test_acompte_au_nom_d_un_inconnu_jamais_servi(self):
+        inconnu = make_client(self.company)
+        self._acompte(self.devis_a, payeur=inconnu)
+        rien = (['Devis accepté'], self.devis_a.pk, 404)
+        self.assertEqual(self._servi(), rien)
+        Devis.objects.filter(pk=self.devis_a.pk).update(
+            tiers_payeur=make_client(self.company))
+        self.assertEqual(self._servi(), rien)
 
     def _compte_rendu_signe(self, nom):
         interv = Intervention.objects.create(

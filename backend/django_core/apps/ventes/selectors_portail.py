@@ -405,15 +405,38 @@ def _devis_signe_du_chantier(devis_id, company, client_id=None):
     return devis
 
 
+#: Début de la note que ``domain/revision.py`` pose, dans la même transaction,
+#: sur la version qui REPREND les factures de la version qu'elle remplace.
+_NOTE_FACTURES_REPRISES = 'Factures reprises de la version remplacée'
+
+
+def _reprise_d_un_autre_client(version):
+    """Des factures ont été reprises sur ``version`` et une version qu'elle
+    remplace était au nom d'un autre client : ``facture.devis`` ne dit plus
+    pour qui une facture a été émise."""
+    from .models import Devis
+    from .selectors import devis_predecesseurs_revision_ids
+    if not version.activites.filter(
+            company_id=version.company_id,
+            body__startswith=_NOTE_FACTURES_REPRISES).exists():
+        return False
+    return (Devis.objects
+            .filter(company_id=version.company_id,
+                    pk__in=devis_predecesseurs_revision_ids(version))
+            .exclude(client_id=version.client_id).exists())
+
+
 def _facturee_a_la_vente(facture, devis):
     """Au nom du client de ``devis``, ou de l'organisme payeur (CIQ213) de la
-    version facturée quand elle est établie pour ce même client : ce qu'a réglé
-    un AUTRE client, ou l'organisme sur la version d'un autre, reste à lui."""
+    version facturée quand elle est établie pour ce même client et que la
+    facture n'a pas pu lui venir de la version d'un autre : ce qu'a réglé un
+    AUTRE client, ou l'organisme pour un autre, reste à lui."""
     if facture.client_id == devis.client_id:
         return True
     version = facture.devis
     return (version.client_id == devis.client_id
-            and facture.client_id == version.tiers_payeur_id)
+            and facture.client_id == version.tiers_payeur_id
+            and not _reprise_d_un_autre_client(version))
 
 
 def _premier_acompte(devis):
