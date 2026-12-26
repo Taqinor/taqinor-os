@@ -50,6 +50,8 @@ class SessionComptage(models.Model):
     statut = models.CharField(
         max_length=20, choices=Statut.choices, default=Statut.PLANIFIE)
     date_planifiee = models.DateField(null=True, blank=True)
+    # Fin du comptage : « dernier comptage » d'un lieu. Vide sur les anciens.
+    termine_le = models.DateTimeField(null=True, blank=True)
     note = models.TextField(blank=True, null=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
@@ -78,6 +80,15 @@ class ComptageLigne(models.Model):
     """FG324 — ligne de comptage : SKU + quantité théorique (snapshot) +
     quantité comptée. L'écart est dérivé (comptée − théorique)."""
 
+    class Raison(models.TextChoices):
+        CASSE = 'casse', 'Casse'
+        PERTE = 'perte', 'Perte'
+        SORTIE_OUBLIEE = 'sortie_oubliee', 'Sortie oubliée'
+        RETOUR_OUBLIE = 'retour_oublie', 'Retour oublié'
+        ENTREE_OUBLIEE = 'entree_oubliee', 'Entrée oubliée'
+        ERREUR_PRECEDENTE = 'erreur_de_comptage_precedent', 'Erreur du comptage précédent'
+        AUTRE = 'autre', 'Autre'
+
     session = models.ForeignKey(
         SessionComptage,
         on_delete=models.CASCADE,  # on_delete: ligne de SessionComptage — n'existe pas sans son document parent
@@ -90,6 +101,18 @@ class ComptageLigne(models.Model):
     quantite_theorique = models.IntegerField(default=0)
     quantite_comptee = models.IntegerField(null=True, blank=True)
     compte = models.BooleanField(default=False)
+    # Qui a compté, quand, et pourquoi l'écart (posés côté serveur, sauf la raison).
+    compte_par = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='+')
+    compte_le = models.DateTimeField(null=True, blank=True)
+    raison = models.CharField(max_length=40, blank=True, default='', choices=Raison.choices)
+    raison_note = models.CharField(max_length=255, blank=True, default='')
+    # Écart déjà corrigé au stock : jamais une seconde fois.
+    applique_le = models.DateTimeField(null=True, blank=True)
+    applique_par = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='+')
 
     class Meta:
         verbose_name = 'Ligne de comptage'

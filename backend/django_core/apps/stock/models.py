@@ -2705,6 +2705,11 @@ from .models_portail_fournisseur import (  # noqa: E402 — fin de module (anti-
     CompteFournisseurPortail,
 )
 
+# ── L5 Stock — gestes de camionnette, points à vérifier, contexte de mouvement ─
+from .models_gestes import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
+    ContexteMouvement, GesteStock, LigneGeste, PointAVerifier, ProfilLieu,
+)
+
 # ── SPL113 — FICHE TECHNIQUE (FicheTechnique + validateurs de courbe CALX60) ─
 # Définis dans `models_fiche_technique.py` (move only) ; ré-exportés ici :
 # Django enregistre les modèles par models.py et la migration
@@ -2748,6 +2753,7 @@ __all__ += [
     'LigneBonCommandeFournisseur', 'LigneFactureFournisseur', 'LigneReceptionFournisseur',
     'LigneRetourFournisseur', 'PaiementFournisseur', 'PrixFournisseur', 'ReceptionFournisseur',
     'RetourFournisseur', 'valider_courbe_irradiance', 'valider_courbe_rendement_onduleur',
+    'ContexteMouvement', 'GesteStock', 'LigneGeste', 'PointAVerifier', 'ProfilLieu',
 ]
 
 
