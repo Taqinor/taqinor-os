@@ -78,7 +78,8 @@ export function useFin(donnees) {
   return { fin, retiree }
 }
 export const marquerFinVue = (fin) => {
-  try { window.localStorage.setItem(FIN_VUE, fin) } catch { /* stockage refusé : la carte reste */ }
+  // Stockage refusé : la carte reste, rien d'autre à dire.
+  try { window.localStorage.setItem(FIN_VUE, fin); return true } catch { return false }
 }
 export const chemin = (g) => g.chemin.replace(/\/:[^/]+/g, '')
 
