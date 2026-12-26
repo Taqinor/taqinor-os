@@ -27,7 +27,7 @@ function Quantite({ ligne, corriger }) {
   )
 }
 
-function Blocage({ ligne }) {
+function Blocage({ ligne, incertain }) {
   const { sorte, autre, champ, par, raison } = ligne.blocage
   if (sorte === 'nom') return <span>Le nom manque.{ligne.sku && ` Référence : ${ligne.sku}.`}</span>
   if (sorte === 'quantite') return <span>Quantité écrite « {ligne.quantite_stock} » : il faut un nombre seul.</span>
@@ -36,7 +36,7 @@ function Blocage({ ligne }) {
   return (
     <span className="dm-doublon">
       <Icone nom="alerte" taille={14} />
-      <span>{sorte === 'catalogue' ? `Déjà au catalogue (même ${par}). La quantité du tableur ne sera pas ajoutée.`
+      <span>{sorte === 'catalogue' ? `Déjà au catalogue (même ${par}). ${incertain ? "Un envoi resté sans réponse a pu l'écrire, avec sa quantité." : 'La quantité du tableur ne sera pas ajoutée.'}`
         : `Doublon : même ${par} que la ligne ${autre}${ligne.sku ? `, ${ligne.sku}` : ''}.`}</span>
     </span>
   )
@@ -56,7 +56,7 @@ function Correction({ ligne, corriger, ecarter }) {
   )
 }
 
-export default function CarteCorriger({ lignes, corriger, ecarter }) {
+export default function CarteCorriger({ lignes, corriger, ecarter, incertain }) {
   return (
     <section className="st-carte dm-corriger" aria-label="Lignes à corriger">
       <header>
@@ -75,7 +75,7 @@ export default function CarteCorriger({ lignes, corriger, ecarter }) {
                     : <span className="dm-sansnom" aria-hidden="true"><Icone nom="etiquette" taille={18} /></span>}
                   {l.nom ? <strong>{l.nom}</strong> : <em>Sans nom</em>}
                 </span>
-                <span className="dm-blocage"><Blocage ligne={l} /></span>
+                <span className="dm-blocage"><Blocage ligne={l} incertain={incertain} /></span>
                 <span className="dm-correction"><Correction ligne={l} corriger={corriger} ecarter={ecarter} /></span>
               </li>
             ))}

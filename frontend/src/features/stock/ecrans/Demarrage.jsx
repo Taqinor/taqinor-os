@@ -16,16 +16,16 @@ import useImport from './demarrage/useImport'
 /* Stock L5 — démarrage guidé, étape 1 : importer le tableur. RIEN ne s'écrit avant le bouton doré. */
 const dateLongue = () => new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Africa/Casablanca' })
 
-function Bilan({ bilan }) {
+function Bilan({ bilan, incertain }) {
   const deja = compte(bilan.deja, 'article déjà au catalogue', 'articles déjà au catalogue')
   const seulementDeja = !bilan.ecrits && bilan.deja > 0
   return (
     <section className="st-carte dm-bilan" role="status">
       <h2>{seulementDeja ? deja : compte(bilan.ecrits, 'article écrit', 'articles écrits')}</h2>
-      {bilan.deja > 0 && (bilan.incertain
+      {bilan.deja > 0 && (incertain
         ? <p>{seulementDeja ? 'Ces articles sont au catalogue' : `${deja} : ils sont au catalogue`}. L&apos;envoi précédent a pu les écrire.</p>
         : <p>{seulementDeja ? 'Rien de nouveau à écrire' : deja} : la quantité du tableur n&apos;a pas été ajoutée.</p>)}
-      {bilan.memes > 0 && <p>{compte(bilan.memes, 'ligne écartée', 'lignes écartées')} comme même article : quantité non ajoutée.</p>}
+      {bilan.memes > 0 && <p>{compte(bilan.memes, 'ligne écartée', 'lignes écartées')} comme même article{incertain ? '' : ' : quantité non ajoutée'}.</p>}
       {bilan.restees > 0 && <p>{compte(bilan.restees, 'ligne gardée', 'lignes gardées')} pour plus tard : pas au catalogue.</p>}
       {bilan.refusees.length > 0 && (
         <ul>{bilan.refusees.map((r) => <li key={r.ligne}>Ligne {r.ligne} : {r.raison}</li>)}</ul>
@@ -43,7 +43,7 @@ export default function Demarrage() {
   const { donnees: auj } = useLecture(lectures.aujourdhui)
   const { donnees: lieux } = useLecture(lectures.lieux)
   const { donnees: compteurs } = useLecture(lectures.compteurs)
-  const { brouillon, lignes, pretes, bloquees, bilan, erreur, occupe, choisir, corriger, ecarter, ecrire } = useImport()
+  const { incertain, brouillon, lignes, pretes, bloquees, bilan, erreur, occupe, choisir, corriger, ecarter, ecrire } = useImport()
   const liste = etapes({ brouillon, bilan, comptage: auj?.comptage_initial, lieux, compteurs })
 
   return (
@@ -63,7 +63,7 @@ export default function Demarrage() {
             <CarteFichier brouillon={brouillon} lues={lignes.length} pretes={pretes.length} aCorriger={bloquees.length}
               occupe={occupe} choisir={choisir} />
             {erreur && <p className="st-carte dm-erreur" role="alert">{erreur}</p>}
-            {bilan && <Bilan bilan={bilan} />}
+            {bilan && <Bilan bilan={bilan} incertain={incertain} />}
             {brouillon && (
               <>
                 {brouillon.achatRetire && voitPrix && (
@@ -71,7 +71,7 @@ export default function Demarrage() {
                     Les prix d&apos;achat ne sont pas gardés sur cet appareil. Rechoisissez le fichier avant d&apos;écrire pour les reprendre.
                   </p>
                 )}
-                {!tout && <CarteCorriger lignes={bloquees} corriger={corriger} ecarter={ecarter} />}
+                {!tout && <CarteCorriger lignes={bloquees} corriger={corriger} ecarter={ecarter} incertain={incertain} />}
                 <CartePrets lignes={pretes} tout={tout} voirTout={voirTout} />
                 <section className="st-carte dm-valider" aria-label="Valider">
                   <p>Ces quantités seront « à compter » : le premier comptage dira la vérité.</p>

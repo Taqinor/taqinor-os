@@ -160,6 +160,64 @@ describe('Démarrage guidé', () => {
     expect(screen.queryByText(/n'a pas été ajoutée/)).toBeNull()
   })
 
+  const partout = () => Object.keys(localStorage).map((k) => localStorage.getItem(k)).join()
+  const auCatalogue = (ligne) => ({ ligne, action: 'ignoree', raison: 'doublon (SKU existe)', cible_libelle: 'Rail',
+    ecrasements: [{ champ: 'prix_achat', ancienne: '987.65', nouvelle: '1391,55' }] })
+
+  it('aucun prix du catalogue ni du fichier ne reste sur l\'appareil', async () => {
+    apercuDe({ nom: 'nom', sku: 'sku', prix_achat: 'prix_achat' }, { conflits: [auCatalogue(1)] })
+    importApi.commit.mockResolvedValue({ data: { created: 0, skipped: [{ ligne: 1, raison: 'prix_achat hors bornes : « 1391,55 »' }] } })
+    monter()
+    choisir('nom;sku;prix_achat\nRail;A;1391,55\nVis;B;1391,55\n;C;1391,55\n')
+    await bouton('Écrire 1 article prêt')
+    expect(partout()).not.toMatch(/1391|987/)
+    fireEvent.click(await bouton('Écrire 1 article prêt'))
+    await screen.findByRole('status')
+    expect(partout()).toMatch(/Vis/)
+    expect(partout()).not.toMatch(/1391|987/)
+  })
+
+  it('nettoie au montage un ancien brouillon qui porte les prix du serveur', () => {
+    localStorage.setItem('stock:demarrage:1', JSON.stringify({
+      nom: 's', lu: '2026-11-02T15:12:00Z', entetes: ['nom'], lignes: [['Rail']], colonnes: { nom: 0 }, laissees: [], vides: [],
+      conflits: [auCatalogue(1)], corrections: {}, ecartees: [], faites: [], refus: {}, ecrits: 0, deja: 0,
+    }))
+    monter()
+    expect(partout()).not.toMatch(/1391|987/)
+  })
+
+  it('après une coupure puis une ligne corrigée, ne dit jamais la quantité non ajoutée', async () => {
+    apercuDe({ nom: 'nom', sku: 'sku' })
+    importApi.commit.mockRejectedValueOnce(new Error('réseau'))
+      .mockResolvedValueOnce({ data: { created: 0, skipped: [{ ligne: 1, raison: 'doublon (SKU existe)' }] } })
+      .mockResolvedValue({ data: { created: 1, skipped: [] } })
+    monter()
+    choisir('nom;sku\nRail;A\n;B\n')
+    fireEvent.click(await bouton('Écrire 1 article prêt'))
+    await screen.findByRole('alert')
+    fireEvent.click(await bouton('Écrire 1 article prêt'))
+    const saisie = await screen.findByLabelText('Écrire le nom')
+    fireEvent.change(saisie, { target: { value: 'Vis' } })
+    fireEvent.blur(saisie)
+    fireEvent.click(await bouton('Écrire 1 article prêt'))
+    await screen.findByText('1 article écrit')
+    expect(screen.getByRole('status').textContent).toMatch(/a pu les écrire/)
+    expect(screen.getByRole('status').textContent).not.toMatch(/pas été ajoutée/)
+  })
+
+  it('après une coupure, rechoisir le fichier ne dit pas que la quantité ne sera pas ajoutée', async () => {
+    apercuDe({ nom: 'nom', sku: 'sku' })
+    importApi.commit.mockRejectedValue(new Error('réseau'))
+    monter()
+    choisir('nom;sku\nRail;A\n')
+    fireEvent.click(await bouton('Écrire 1 article prêt'))
+    await screen.findByRole('alert')
+    apercuDe({ nom: 'nom', sku: 'sku' }, { conflits: [auCatalogue(1)] })
+    choisir('nom;sku\nRail;A\n')
+    expect(await screen.findByText(/a pu l'écrire/)).toBeTruthy()
+    expect(screen.queryByText(/ne sera pas ajoutée/)).toBeNull()
+  })
+
   it('additionne les articles écrits en plusieurs fois', async () => {
     apercuDe({ nom: 'nom' })
     importApi.commit.mockResolvedValueOnce({ data: { created: 1, skipped: [] } }).mockResolvedValue({ data: { created: 2, skipped: [] } })

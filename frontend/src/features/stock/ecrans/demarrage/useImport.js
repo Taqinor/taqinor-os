@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useSelector } from 'react-redux'
 import importApi from '../../../../api/importApi'
 import { frenchError } from '../../../../lib/frenchError'
@@ -8,6 +8,9 @@ import { analyser, colonnesDe, fichierCorrige, fichierDepuis, lireTableur } from
    Le brouillon est gardé sur cet appareil, par compte, pour reprendre où l'on s'est arrêté. */
 const relu = (cle) => { try { return JSON.parse(localStorage.getItem(cle)) } catch { return null } }
 
+/* Du serveur, seuls ces trois champs : ses « écrasements » portent les prix d'achat (catalogue et fichier). */
+const sansPrix = (conflits) => (conflits || []).map(({ ligne, action, raison }) => ({ ligne, action, raison }))
+
 /* Ce qui reste sur l'appareil : les seules colonnes reprises, et JAMAIS un prix d'achat (colonne non reconnue et
    corrections comprises), quel que soit le droit. */
 function aGarder(b) {
@@ -16,6 +19,9 @@ function aGarder(b) {
   const corrections = Object.fromEntries(Object.entries(b.corrections).map(([n, c]) => [n, Object.fromEntries(Object.entries(c).filter(([champ]) => champ !== 'prix_achat'))]))
   return {
     ...b,
+    conflits: sansPrix(b.conflits),
+    // Un refus du serveur cite la valeur refusée.
+    refus: Object.fromEntries(Object.entries(b.refus || {}).map(([n, r]) => [n, /prix_achat/.test(r) ? "prix d'achat refusé" : r])),
     corrections,
     lignes: b.lignes.map((l) => l.map((c, i) => (gardees.has(i) ? c : ''))),
     achatRetire: b.achatRetire || (achat !== undefined && b.lignes.some((l) => String(l[achat] ?? '').trim())),
@@ -44,6 +50,14 @@ export default function useImport() {
   const [bilan, setBilan] = useState(null)
   const [erreur, setErreur] = useState(null)
   const [occupe, setOccupe] = useState(false)
+  // Un envoi resté sans réponse : gardé à part, il survit au brouillon et au nouveau choix du fichier.
+  const cleSans = `${cle}:sans-reponse`
+  const [incertain, setIncertain] = useState(() => Boolean(localStorage.getItem(cleSans)))
+
+  useEffect(() => {
+    const ancien = relu(cle)
+    if (ancien) try { localStorage.setItem(cle, JSON.stringify(aGarder(ancien))) } catch { localStorage.removeItem(cle) }
+  }, [cle])
 
   const garder = (b) => {
     setBrouillon(b)
@@ -67,7 +81,7 @@ export default function useImport() {
         garder({
           vides: lignes.flatMap((l, i) => (l.some((c) => String(c).trim()) ? [] : [i + 1])),
           nom: fichier.name.replace(/\.(csv|xlsx)$/i, ''), lu: new Date().toISOString(), entetes, lignes, colonnes,
-          laissees: data.non_mappees || [], conflits: data.conflits, corrections: {}, ecartees: [], faites: [], refus: {}, ecrits: 0, deja: 0,
+          laissees: data.non_mappees || [], conflits: sansPrix(data.conflits), corrections: {}, ecartees: [], faites: [], refus: {}, ecrits: 0, deja: 0,
         })
       }
     } catch (e) {
@@ -87,8 +101,12 @@ export default function useImport() {
 
   const ecrire = async () => {
     setOccupe(true); setErreur(null)
+    // Posé avant l'envoi : une page fermée en route compte aussi comme « sans réponse ».
+    const marquer = (oui) => { try { if (oui) localStorage.setItem(cleSans, '1'); else localStorage.removeItem(cleSans) } catch { /* sans place */ } }
+    marquer(true)
     try {
       const { data } = await importApi.commit(fichierCorrige(brouillon, pretes, brouillon.nom), 'products', { mode: 'creer' })
+      marquer(incertain)
       // Les numéros rendus par le serveur sont ceux du fichier envoyé : on revient à ceux du tableur d'origine.
       const ecartes = (data.skipped || []).map((s) => ({ ...s, ligne: pretes[s.ligne - 1]?.n ?? s.ligne }))
       const deja = ecartes.filter((s) => /^doublon/.test(s.raison))
@@ -99,15 +117,16 @@ export default function useImport() {
       // Totaux depuis le choix du fichier : une écriture en plusieurs fois s'additionne.
       const total = { ecrits: brouillon.ecrits + data.created, deja: brouillon.deja + deja.length }
       setBilan({
-        ...total, restees, incertain: Boolean(brouillon.incertain),
+        ...total, restees,
         memes: brouillon.ecartees.filter((n) => !brouillon.refus[n]).length, refusees,
       })
       // Les lignes laissées « pour plus tard » restent ; sans elles, le brouillon est terminé.
-      garder(restees ? { ...brouillon, ...total, faites, refus, incertain: false } : null)
+      garder(restees ? { ...brouillon, ...total, faites, refus } : null)
     } catch (e) {
       // Sans réponse (ou passerelle en panne), l'écriture a pu aboutir : on ne dit pas le contraire.
       const sansReponse = !e?.response || e.response.status >= 500
-      if (sansReponse) garder({ ...brouillon, incertain: true })
+      if (sansReponse) setIncertain(true)
+      else marquer(incertain)
       setErreur(sansReponse
         ? "La réponse n'est pas arrivée : l'écriture a peut-être eu lieu. Vous pouvez relancer : un article déjà au catalogue n'est pas recréé."
         : frenchError(e, "Rien n'a été écrit."))
@@ -115,5 +134,5 @@ export default function useImport() {
     setOccupe(false)
   }
 
-  return { brouillon, lignes, pretes, bloquees, bilan, erreur, occupe, choisir, corriger, ecarter, ecrire }
+  return { incertain, brouillon, lignes, pretes, bloquees, bilan, erreur, occupe, choisir, corriger, ecarter, ecrire }
 }
