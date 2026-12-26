@@ -3652,7 +3652,7 @@ def produits_a_reapprovisionner(company, *, lire=None, index=None):
     plutôt qu'un bon de commande fournisseur ; sinon 'acheter'.
     """
     from .models import Produit, ProfilSaisonnier
-    from .propositions import prefetches_de_proposition, sans_les_ecartees
+    from .propositions import prefetches_de_proposition, sans_les_ecartees, tarif_et_fournisseur
     from .quantites import lecteur_en_lot
     from apps.installations.selectors import kit_map_for_produits_composes
 
@@ -3681,7 +3681,7 @@ def produits_a_reapprovisionner(company, *, lire=None, index=None):
                 .values_list('id', flat=True))
 
     produits = list(Produit.objects
-                    .filter(company=company, id__in=candidats_ids)
+                    .filter(company=company, id__in=candidats_ids).select_related('fournisseur')
                     .prefetch_related(*prefetches_de_proposition()))
     index = profils_saisonniers_index(company) if index is None else index
     kit_map = kit_map_for_produits_composes(
@@ -3705,8 +3705,8 @@ def produits_a_reapprovisionner(company, *, lire=None, index=None):
         # produit une fois le pipeline prix en compte.
         if disponible > (seuil_effectif or 0) or mots.sans_seuil:
             continue
-        # ASUP61 — le moins cher COMMANDABLE (actif, prix > 0, en vigueur).
-        best = next(iter(p.tarifs_proposables), None)
+        # ASUP61 — le moins cher COMMANDABLE ; à défaut de tarif, l'habituel.
+        best, chez = tarif_et_fournisseur(p)
         # ERR-QAH-STOCK-REAPPRO-QTE-INCOHERENTE — la quantité SUGGÉRÉE est ce
         # qu'il MANQUE pour atteindre la cible : cible − disponible (stock −
         # réservations) − pipeline déjà en commande (YPROC9). Avant, elle
@@ -3734,8 +3734,8 @@ def produits_a_reapprovisionner(company, *, lire=None, index=None):
             'quantite_suggeree': qte_suggere,
             'disponible': disponible,
             'en_commande': mots.en_route,
-            'fournisseur_id': best.fournisseur_id if best else None,
-            'fournisseur_nom': best.fournisseur.nom if best else None,
+            'fournisseur_id': chez.pk if chez else None,
+            'fournisseur_nom': chez.nom if chez else None,
             'prix_achat': str(best.prix_achat) if best else None,
             'action': 'assembler' if kit_id else 'acheter',
             'kit_id': kit_id,
@@ -3761,6 +3761,7 @@ def generer_bcf_reappro(company, user, fournisseur_id):
     fournisseur."""
     from apps.ventes.utils.references import create_with_reference
     from .models import BonCommandeFournisseur, LigneBonCommandeFournisseur, Fournisseur
+    from .propositions import prix_de_ligne_proposee
 
     besoins = produits_a_reapprovisionner(company)
     if fournisseur_id:
@@ -3768,7 +3769,7 @@ def generer_bcf_reappro(company, user, fournisseur_id):
             id=fournisseur_id, company=company).first()
         if not fournisseur:
             raise ValueError("Fournisseur introuvable.")
-        lignes = [(b['produit_id'], b['quantite_suggere'], b['prix_achat'])
+        lignes = [(b['produit_id'], b['quantite_suggere'], b)
                   for b in besoins]
     else:
         # Filtre sur les besoins qui ont un fournisseur
@@ -3778,7 +3779,7 @@ def generer_bcf_reappro(company, user, fournisseur_id):
             raise ValueError("Aucun fournisseur associé aux produits à réapprovisionner."
                              if besoins else "Aucun produit à réapprovisionner.")
         fournisseur = Fournisseur.objects.get(id=fournisseur_id_premier, company=company)
-        lignes = [(b['produit_id'], b['quantite_suggere'], b['prix_achat'])
+        lignes = [(b['produit_id'], b['quantite_suggere'], b)
                   for b in besoins if b['fournisseur_id'] == fournisseur_id_premier]
 
     if not lignes:
@@ -3787,10 +3788,10 @@ def generer_bcf_reappro(company, user, fournisseur_id):
 
     from .models import Produit
     lignes_produits = [
-        (produit, qte, prix_bcf_en_vigueur(produit, fournisseur, qte))  # AAPV16
-        for produit, qte, prix in (
-            (Produit.objects.get(id=pid, company=company), qte, prix)
-            for pid, qte, prix in lignes)
+        (produit, qte, prix_de_ligne_proposee(produit, fournisseur, qte, besoin))
+        for produit, qte, besoin in (
+            (Produit.objects.get(id=pid, company=company), qte, besoin)
+            for pid, qte, besoin in lignes)
     ]
 
     # Dernier BROUILLON réappro auto du MÊME fournisseur (le plus récent).
