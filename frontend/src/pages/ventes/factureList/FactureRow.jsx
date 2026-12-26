@@ -432,8 +432,7 @@ export default function FactureRow({ f, ctx }) {
                     disabled={isWaBusy || !waPhoneOk || relanceSuspendue}
                     title={relanceSuspendue ? 'Facture contestée : la relance est suspendue.'
                       : !waPhoneOk ? 'Numéro invalide' : undefined}
-                    onSelect={(e) => {
-                      e.preventDefault()
+                    onSelect={() => {
                       // VX245(c) — une facture EN RETARD envoie le gabarit
                       // « relance » (déjà supporté par `whatsappFacture`,
                       // jamais construit ailleurs) plutôt que le gabarit
@@ -464,7 +463,7 @@ export default function FactureRow({ f, ctx }) {
                 {peutExporter && dgiActif && ['emise', 'payee', 'en_retard'].includes(f.statut) && (
                   <DropdownMenuItem
                     disabled={isDgiBusy}
-                    onSelect={(e) => { e.preventDefault(); handleDgiExport(f) }}>
+                    onSelect={() => handleDgiExport(f)}>
                     <ShieldCheck /> Export DGI
                   </DropdownMenuItem>
                 )}
@@ -478,7 +477,7 @@ export default function FactureRow({ f, ctx }) {
                   <DropdownMenuItem
                     data-testid="remettre-brouillon"
                     disabled={wir183Busy}
-                    onSelect={(e) => { e.preventDefault(); handleRemettreBrouillon(f) }}>
+                    onSelect={() => handleRemettreBrouillon(f)}>
                     Remettre en brouillon
                   </DropdownMenuItem>
                 )}
@@ -486,7 +485,7 @@ export default function FactureRow({ f, ctx }) {
                   <DropdownMenuItem
                     data-testid="facturer-penalites"
                     disabled={wir183Busy}
-                    onSelect={(e) => { e.preventDefault(); handleFacturerPenalites(f) }}>
+                    onSelect={() => handleFacturerPenalites(f)}>
                     Facturer les pénalités de retard
                   </DropdownMenuItem>
                 )}

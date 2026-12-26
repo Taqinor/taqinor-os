@@ -13,6 +13,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 from authentication.models import Company
 from apps.crm.models import Client
 from apps.stock.models import Produit
+from core.conflit_etat import ConflitEtat
 from apps.ventes.models import Devis, LigneDevis
 
 User = get_user_model()
@@ -646,6 +647,58 @@ class PasseOutreDirecteurDevisTests(TestCase):
         livree.refresh_from_db()
         self.assertEqual(livree.ligne_devis_id, neuve.id)
 
+    def test_lignes_accepte_jamais_sous_le_livre(self):
+        """Ramener une ligne livrée sous ce qui est sorti : 409 sur les deux
+        routes, avec les deux quantités ; le reste à livrer jamais négatif."""
+        from apps.ventes.domain.lignes import porter_quantite
+        from apps.ventes.models import BonCommande, LigneLivraisonBC
+        devis = self._devis(14, Devis.Statut.ACCEPTE)
+        ligne = LigneDevis.objects.create(
+            devis=devis, produit=self.produit, designation='Panneau',
+            quantite=Decimal('10'), prix_unitaire=Decimal('1000'),
+            remise=Decimal('0'))
+        bc = BonCommande.objects.create(
+            company=self.company, reference=f'BC-{MONTH}-9514', devis=devis,
+            client=self.client_obj, statut=BonCommande.Statut.CONFIRME)
+        r = auth(self.responsable).post(
+            f'/api/django/ventes/bons-commande/{bc.id}/livrer-partiel/',
+            {'lignes': [{'ligne_devis': ligne.id, 'quantite': '5'}]},
+            format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        api = auth(self.directeur)
+        url_ligne = f'/api/django/ventes/devis-lignes/{ligne.id}/'
+        for reponse in (
+                api.post(f'/api/django/ventes/devis/{devis.id}/replace-lines/',
+                         {'lignes': [{'produit': self.produit.id,
+                                      'designation': 'Panneau',
+                                      'quantite': '3',
+                                      'prix_unitaire': '1000'}]},
+                         format='json', **ENTETE_PASSE_OUTRE),
+                api.patch(url_ligne, {'quantite': '3'}, format='json',
+                          **ENTETE_PASSE_OUTRE)):
+            self.assertEqual(reponse.status_code, 409, reponse.data)
+            self.assertEqual(reponse.data['code'], 'livraison_enregistree')
+            self.assertIn('5 déjà livré(s), vous en demandez 3',
+                          reponse.data['detail'])
+            self.assertIn('retour', reponse.data['detail'])
+        r = api.patch(url_ligne, {'optionnelle': True}, format='json',
+                      **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 409, r.data)
+        ligne.refresh_from_db()
+        self.assertEqual(ligne.quantite, Decimal('10'))
+        with self.assertRaises(ConflitEtat):
+            porter_quantite(ligne, Decimal('3'))
+        r = api.patch(url_ligne, {'quantite': '5'}, format='json',
+                      **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 200, r.data)
+        # Des données déjà sous le livré se lisent à zéro, jamais en négatif.
+        LigneDevis.objects.filter(pk=ligne.pk).update(quantite=Decimal('3'))
+        reste = BonCommande.objects.get(pk=bc.pk).reliquat_par_ligne[0]
+        self.assertEqual(reste['reliquat'], Decimal('0'))
+        self.assertEqual(
+            LigneLivraisonBC.objects.get(livraison__bon_commande=bc)
+            .quantite_livree, Decimal('5'))
+
 
 class PasseOutreSuppressionDevisTests(TestCase):
     """Supprimer un devis non brouillon : règle de l'équipe inchangée ; le
@@ -840,3 +893,27 @@ class PasseOutreTailleOffreTests(_FabriquesOffres):
             sorted(devis.lignes.values_list('designation', 'quantite')),
             avant)
         self.assertFalse(lignes_passe_outre(devis.pk).exists())
+
+    def test_appliquer_une_taille_sous_le_livre_est_refuse(self):
+        """La resynchronisation d'une taille ne baisse jamais une ligne sous
+        la quantité déjà livrée : 409, rien ne bouge."""
+        from apps.ventes.models import BonCommande, LigneLivraisonBC, LivraisonBC
+        devis, api = self._accepte_et_directeur('api-app-po4')
+        panneau = devis.lignes.get(designation__startswith='Panneau')
+        bc = BonCommande.objects.create(
+            company=devis.company, reference='BC-YDOCF2-TAILLE', devis=devis,
+            client=devis.client, statut=BonCommande.Statut.CONFIRME)
+        LigneLivraisonBC.objects.create(
+            livraison=LivraisonBC.objects.create(
+                company=devis.company, bon_commande=bc,
+                date_livraison=timezone.now().date()),
+            ligne_devis=panneau, quantite_livree=panneau.quantite)
+        ot.enregistrer_config(devis, 'recommande', {'nb_panneaux': 4})
+        avant = sorted(devis.lignes.values_list('designation', 'quantite'))
+        with mock.patch.object(ot, '_contexte', side_effect=self._contexte):
+            resp = api.post(self.URL % devis.pk, {'cle': 'recommande'},
+                            format='json', **ENTETE_PASSE_OUTRE)
+        self.assertEqual(resp.status_code, 409, resp.content)
+        self.assertIn('livré', resp.json()['detail'])
+        self.assertEqual(
+            sorted(devis.lignes.values_list('designation', 'quantite')), avant)

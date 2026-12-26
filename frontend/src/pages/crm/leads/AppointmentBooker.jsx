@@ -12,7 +12,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import crmApi from '../../../api/crmApi'
 import fetchAllPages from '../../../utils/fetchAllPages'
-import { formatDateTime } from '../../../lib/format'
+import { dateHeureMaroc } from '../../../lib/format'
 import { RAISON_WHATSAPP_OPPOSE } from '../../../features/crm/stages'
 import { Badge, Button, Input, Label } from '../../../ui'
 // LW6 — toast d'erreur explicite quand l'annulation échoue (import direct,
@@ -123,7 +123,7 @@ export default function AppointmentBooker({ leadId, oppose = false }) {
     // AERR105 — une confirmation NOMMÉE avant l'annulation (aucun envoi au client).
     const rdv = appointments.find((a) => a.id === apptId)
     const ok = await confirm({
-      title: `Annuler le rendez-vous du ${formatDateTime(rdv?.scheduled_at).replace(/[\s\u202f]+/, ' à ')} ?`,
+      title: `Annuler le rendez-vous du ${dateHeureMaroc(rdv?.scheduled_at).replace(/[\s\u202f]+/, ' à ')} ?`,
       confirmLabel: 'Annuler le rendez-vous',
       cancelLabel: 'Garder',
     })
@@ -186,10 +186,10 @@ export default function AppointmentBooker({ leadId, oppose = false }) {
               <div key={a.id} className="lw-booker-row">
                 <span className="lw-booker-datetime">
                   {/* VX75 — variante lisible « 18 juin 2026, 14:05 » via
-                      formatDateTime(..., { long: true }), une seule source
+                      dateHeureMaroc(..., { long: true }), une seule source
                       de vérité (lib/format.js) au lieu d'un toLocaleString
                       natif dupliqué. */}
-                  {formatDateTime(a.scheduled_at, { long: true })}
+                  {dateHeureMaroc(a.scheduled_at, { long: true })}
                 </span>
                 {/* LW36 — pastille de statut : ui/Badge (tons tokenisés),
                     remplace le fond/texte conditionnel en inline. */}
