@@ -1140,7 +1140,7 @@ export default function MaJourneePage() {
       <IndicateurTirerPourActualiser pullDistance={pullDistance} refreshing={refreshing} />
       {/* ACHT1341 — TelJournee : le prénom (jamais l'identifiant de connexion)
           et l'état d'envoi de la file hors ligne, toujours visible. */}
-      <header ref={repere} className="ch-journee__entete">
+      <header ref={repere} className="ch-journee__entete" data-aide="geste-ouvrir-ma-journee">
         <div className="min-w-0">
           <h1 className="ch-journee__bonjour" data-long={prenom.length > 10 || undefined}>{prenom ? `Bonjour ${prenom}` : 'Bonjour'}</h1>
           {/* Verdict P4 n°1 (1) — « Hors ligne » se dit ICI, sans hauteur : au téléphone

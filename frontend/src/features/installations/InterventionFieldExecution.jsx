@@ -223,7 +223,7 @@ function ConfirmationCharge({ confirme, complet, ouverte, busy, onConfirmer }) {
   }
   return (
     <>
-      <Button size="sm" onClick={onConfirmer} disabled={busy || confirme || !complet}
+      <Button size="sm" data-aide="geste-cocher-materiel" onClick={onConfirmer} disabled={busy || confirme || !complet}
         variant={confirme ? 'success' : 'default'}>
         {confirme ? (
           <><CheckCircle2 className="size-4" aria-hidden="true" /> Tout est chargé</>
@@ -571,7 +571,7 @@ function GestesTrajet({ intervention, busy, onDepart, onArrivee, onRetour }) {
         {/* Une fois l'arrivée notée, ce n'est plus le geste à faire : plus de bouton plein. */}
         {arriveeOuverte && position && (
           <GesteHeure fait={arrivee} icone={Navigation} premier="Check-in (arrivée)" refaire="Changer l’heure d’arrivée"
-            variant={arrivee ? 'outline' : undefined} onClick={onArrivee} disabled={busy} />
+            variant={arrivee ? 'outline' : undefined} data-aide="geste-pointer-arrivee" onClick={onArrivee} disabled={busy} />
         )}
         {ecritureOuverte(intervention, 'retour') && (
           <GesteHeure fait={retour} icone={Truck} premier="Retour dépôt" refaire="Changer l’heure du retour dépôt"
@@ -929,7 +929,7 @@ export function PhotosPanel({ intervention, onChanged }) {
   const manquants = data.obligatoires_manquants ?? []
 
   return (
-    <div className="flex flex-col gap-4 py-2 text-sm">
+    <div className="flex flex-col gap-4 py-2 text-sm" data-aide="geste-prendre-photos">
       {/* EZ8 — badge de synchro À L'ENDROIT où les photos partent en file :
           compteur exact (actions + photos) et bouton « Synchroniser ».
           Silencieux quand tout est envoyé. */}
@@ -1725,7 +1725,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
           {dicteeOuverte && <button type="button" className="ch-toit__micro" disabled={!online} aria-describedby={online ? undefined : motifPhoto ? 'ch-toit-micro' : 'ch-toit-pied'}
             aria-label={online ? 'Note vocale' : 'Note vocale, au retour du réseau'} onClick={() => setVolet('memos')}>
             <Mic aria-hidden="true" /></button>}
-          {ajoutOuvert && <button type="button" className="ch-toit__or" disabled={enLecture || !!motifPhoto}
+          {ajoutOuvert && <button type="button" className="ch-toit__or" data-aide="geste-prendre-photos" disabled={enLecture || !!motifPhoto}
             aria-describedby={motifPhoto ? 'ch-toit-pied' : undefined} onClick={() => prendre(suivante)}>
             <Camera aria-hidden="true" /> Prendre la photo suivante</button>}
         </div>)}

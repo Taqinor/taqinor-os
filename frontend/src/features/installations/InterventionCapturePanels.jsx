@@ -412,7 +412,7 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
             value={designation} onChange={(e) => setDesignation(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (!busy) add() } }} />
         )}
-        <Button type="button" size="lg" variant="secondary" onClick={ouvrirScanner}>
+        <Button type="button" size="lg" variant="secondary" data-aide="geste-scanner-series" onClick={ouvrirScanner}>
           <ScanLine className="size-5" aria-hidden="true" /> Scanner
         </Button>
         {scanAbsent && (
@@ -641,7 +641,7 @@ export function ConsommationPanel({ intervention, onChanged }) {
 
   return (
     <ErrorBoundary>
-    <div className="flex flex-col gap-3 py-2 text-sm">
+    <div className="flex flex-col gap-3 py-2 text-sm" data-aide="geste-noter-consommation">
       {data.valide && <Badge tone="success">{`Validée${effetSurLeStock(data)}`}</Badge>}
       {!data.valide && peutCorriger && (data.lignes || []).some((li) => !li.hors_nomenclature) && (
         <p role="note" className="rounded border border-border p-2 text-[13px]">
@@ -896,7 +896,7 @@ export function ReservesPanel({ intervention, onChanged }) {
             <Checkbox checked={creerTicket} onCheckedChange={(v) => setCreerTicket(!!v)} />
             Créer un ticket SAV
           </label>
-          <Button size="sm" disabled={busy} onClick={add}>Ajouter la réserve</Button>
+          <Button size="sm" data-aide="geste-signaler-reserve" disabled={busy} onClick={add}>Ajouter la réserve</Button>
         </div>
       )}
       {enVigueur.length === 0 && <span className="text-[12px] text-muted-foreground">Aucune réserve.</span>}
@@ -1043,7 +1043,7 @@ export function SafetyPanel({ intervention, onChanged, onLu }) {
       {data.signe
         ? <Badge tone="success">Signé par {data.signe_par_nom} le {dateHeureMaroc(data.signe_le)}</Badge>
         : peutSigner
-          ? <Button size="sm" disabled={busy || gestes.size > 0 || coches.size > 0 || items.some((it) => !it.coche)} onClick={sign}>{signature}</Button>
+          ? <Button size="sm" disabled={busy || gestes.size > 0 || coches.size > 0 || items.some((it) => !it.coche)} data-aide="geste-signer-securite" onClick={sign}>{signature}</Button>
           : <Badge tone="warning">Consignes non signées</Badge>}
       {/* Sous les cases : son arrivée ne les déplace pas sous le doigt. */}
       {!data.signe && peutCocher && (copieDu || coches.size > 0) && (
@@ -1096,7 +1096,7 @@ export function FichePanel({ intervention, onChanged }) {
   const lue = (v) => (v.champ_type === 'case' ? ({ true: 'Oui', false: 'Non' }[v.valeur] ?? '—') : v.valeur || '—')
   return (
     <ErrorBoundary>
-    <div className="flex flex-col gap-2 py-2 text-sm">
+    <div className="flex flex-col gap-2 py-2 text-sm" data-aide="geste-remplir-fiche">
       {releve.valeurs.map((v) => (
         <div key={v.id} className="flex flex-col gap-1 rounded border border-border p-2">
           {!peutRemplir ? (<>

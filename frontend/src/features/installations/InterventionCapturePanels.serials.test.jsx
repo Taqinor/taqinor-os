@@ -126,6 +126,12 @@ describe('SerialsPanel — séries attendues (revue chantier 26/10/2026)', () =>
     expect(corps.designation).toBe('Smart meter')
   })
 
+  it('porte l’ancre du scan', async () => {
+    render(<SerialsPanel intervention={INTERVENTION} />)
+    const scanner = await screen.findByRole('button', { name: /Scanner/ })
+    expect(scanner.getAttribute('data-aide')).toBe('geste-scanner-series')
+  })
+
   it('le scan remplit le numéro et marque la source « scan »', async () => {
     const user = userEvent.setup()
     render(<SerialsPanel intervention={INTERVENTION} />)

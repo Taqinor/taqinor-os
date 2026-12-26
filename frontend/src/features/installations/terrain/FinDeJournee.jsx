@@ -410,12 +410,12 @@ function CarteMot({
 function GesteFin({ stop, enSuspens, fini, busy, onRetour, onStatut }) {
   if (enSuspens) {
     return ecritureOuverte(stop, 'statut') && (
-      <button type="button" className="ch-fin__or" disabled={busy} onClick={onStatut}>
+      <button type="button" className="ch-fin__or" data-aide="geste-cloturer-chantier" disabled={busy} onClick={onStatut}>
         Terminer l’intervention
       </button>)
   }
   return (fini || ecritureOuverte(stop, 'retour')) && (
-    <button type="button" className="ch-fin__or" disabled={busy || fini} onClick={onRetour}>
+    <button type="button" className="ch-fin__or" data-aide="geste-signer-fin-journee" disabled={busy || fini} onClick={onRetour}>
       <Check className="size-5" aria-hidden="true" /> {fini ? 'Journée terminée' : 'Terminer la journée'}
     </button>)
 }
