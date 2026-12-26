@@ -149,6 +149,7 @@ def _assembler(installation, resume, montant_acompte, faits, montants, ecrire=Fa
             'points': [{'cle': c, 'ok': bool(ok), 'libelle': lib, 'valeur': val}
                        for c, ok, lib, val in points]}
     return {'pret_a_poser': pret,
+            'etat_materiel': faits['etat_materiel'],
             'avertissement_dossier': f'{dossier[0].upper()}{dossier[1:]}' if dossier else None,
             'prochaine_action': _prochaine(installation, faits, montants, ecrire, tout_pret)}
 

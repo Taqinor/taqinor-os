@@ -470,6 +470,21 @@ def _carte_sans_intervention(inst, complement):
             **_cles_du_chantier(complement, True)}
 
 
+def _raisons_du_materiel(chantiers, preparations):
+    """``{pk: raison}`` des chantiers qui attendent leur matériel : « commandé,
+    en route » (tout est commandé), « commandé en partie », ou « pas encore
+    commandé » (aucun bon parti ; un brouillon ne compte pas). Une requête."""
+    from apps.achats.selectors import chantiers_deja_commandes
+    a_commander = [c for c in chantiers
+                   if preparations[c.pk].get('etat_materiel') == 'a_commander']
+    partis = chantiers_deja_commandes(
+        {c.company_id for c in a_commander}, [c.pk for c in a_commander]) if a_commander else set()
+    raisons = {c.pk: 'commandé en partie' if c.pk in partis else 'pas encore commandé'
+               for c in a_commander}
+    return {**raisons, **{c.pk: 'commandé, en route' for c in chantiers
+                          if preparations[c.pk].get('etat_materiel') == 'en_route'}}
+
+
 def _a_placer(installations, user):
     """Chantiers avant « En cours », non annulés, sans date de pose au sens
     de ``date_de_pose`` (règle unique, rejeu C1) : ni ``date_pose_prevue`` ni
@@ -491,6 +506,7 @@ def _a_placer(installations, user):
               .order_by('date_creation', 'pk')[:MAX_A_PLACER])
     lignes = list(lignes)
     preparations = preparations_chantiers(lignes, user)
+    raisons = _raisons_du_materiel(lignes, preparations)
     res = []
     for inst in lignes:
         manques = manques_avant_pose(preparations[inst.pk])
@@ -500,7 +516,7 @@ def _a_placer(installations, user):
                     'puissance_kwc': _kwc(inst), 'prete': prete,
                     'prete_libelle': 'Prête, date de pose à fixer' if prete else None,
                     'avertissement_dossier': preparations[inst.pk].get('avertissement_dossier'),
-                    'manques': manques})
+                    'manques': manques, 'raison_materiel': raisons.get(inst.pk)})
     return res
 
 
