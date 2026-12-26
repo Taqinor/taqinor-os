@@ -1,0 +1,186 @@
+"""PEM26 — la fiche d'exemple n'entre dans aucun chiffre (contrat K7).
+
+Nouveau fichier car : test transverse, aucune app ne le porte seule."""
+from datetime import timedelta
+from decimal import Decimal
+from io import BytesIO
+
+from django.db import transaction
+from django.test import override_settings
+from django.utils import timezone
+from openpyxl import load_workbook
+
+from apps.adsengine import audiences as aud
+from apps.adsengine.tests.test_audiences import RecordingClient
+from apps.crm import cadence_selectors, mesure_cadence, stages
+from apps.crm.controle_suivi import controle_suivi
+from apps.crm.models import EquipeCommerciale, Lead, LeadActivity
+from apps.crm.selectors import cold_reactivation_by_age_bucket
+from apps.crm.tests_fiche_exemple import FILE, LEADS, SocleExemple
+from apps.dataimport.export_registry import REGISTRY
+from apps.stock.models import Produit
+from apps.ventes.domain.catalogue_events import (
+    resynchroniser_devis_pour_produit)
+from apps.ventes.models import Devis, ShareLink
+from apps.ventes.utils.references import next_reference
+from apps.visites.models import VisiteTerrain
+
+#: Les chiffres servis, par app (préfixe ``/api/django/<app>/``).
+SORTIES = {app: chemins.split() for app, chemins in {
+    'reporting': '''dashboard/ commercial/dashboard/ pipeline/
+        commercial/win-loss-by-source/ pipeline/velocity/ reports/sales/
+        reports/stock/ reports/service/ reports/kpi-federes/ calendar/ geo/
+        insights/sales-leaderboard/ insights/analytics/ insights/commissions/
+        insights/audit-log/ insights/cohorts/ insights/profitability/
+        notifications/ search/?q=Exemple search/?q=Vrai
+        search/suggest/?q=Exemple''',
+    'crm': '''cockpit-equipe/ equipes/statistiques/ rapports/attribution/
+        forecast/rollup/ forecast/historique/ objectifs/ leads/
+        assistant/a-relancer/ assistant/leads/?q=Exemple''',
+    'ventes': '''devis/ devis-lignes/ dashboard/ insights/cash-flow/
+        etats/analyse-facturation/ numerotation-audit/ relances/
+        balance-agee/''',
+    'audit': 'stats/ analytics/',
+    'adminops': 'health-score/ adoption/',
+}.items()}
+ATOMIC = '/api/django/ventes/devis/atomic/'
+
+
+@override_settings(META_CUSTOM_AUDIENCE_CONSENT='1')
+class HorsChiffresTests(SocleExemple):
+    """Une société mesurée, puis la fiche d'exemple et tous ses gestes."""
+
+    def setUp(self):
+        super().setUp()
+        self.referent.is_superuser = True
+        self.referent.save(update_fields=['is_superuser'])
+        role = self.employe.role  # celui que l'API lit
+        role.permissions = [*role.permissions, 'ventes_valider']
+        role.save(update_fields=['permissions'])
+        self.equipe = EquipeCommerciale.objects.create(
+            company=self.company, nom='Équipe', responsable=self.referent)
+        self.equipe.membres.add(self.employe)
+        self.produit = Produit.objects.create(
+            company=self.company, nom='Panneau', sku='PEM26',
+            prix_vente=Decimal('1000'), quantite_stock=100)
+        self.vrai = Lead.objects.create(
+            company=self.company, nom='Vrai', owner=self.employe,
+            telephone='+212661850111', email='vrai@example.ma',
+            stage=stages.QUOTE_SENT, canal=Lead.Canal.META_ADS,
+            gps_lat=33.5, gps_lng=-7.6)
+        self.suivre(self.vrai)
+
+    def suivre(self, lead):
+        """Les gestes d'un commercial sur ``lead``, puis sa visite planifiée
+        et un devis accepté avec ses lignes."""
+        fiche = f'{LEADS}{lead.pk}/'
+        devis_de = {'lead': lead.pk, 'taux_tva': '20', 'lignes': [{
+            'produit': self.produit.pk, 'designation': 'Panneau',
+            'quantite': '3', 'prix_unitaire': '90000'}]}
+        for chemin, corps in (
+                (f'{fiche}noter/', {'body': 'Exemple de note'}),
+                (f'{fiche}log-interaction/',
+                 {'kind': 'appel', 'outcome': 'joint'}),
+                (ATOMIC, devis_de), (ATOMIC, devis_de)):
+            rep = self.api.post(chemin, corps, format='json')
+            self.assertLess(rep.status_code, 300, rep.content)
+        devis = rep.json()['id']  # le premier reste brouillon
+        rep = self.api.post(f'/api/django/ventes/devis/{devis}/accepter/',
+                            {'nom': 'Signataire'}, format='json')
+        self.assertLess(rep.status_code, 300, rep.content)
+        ShareLink.objects.create(
+            company=self.company, devis_id=devis, view_count=2)
+        for etape in (stages.COLD, stages.SIGNED):
+            LeadActivity.objects.create(
+                company=self.company, lead=lead, user=self.employe,
+                kind=LeadActivity.Kind.MODIFICATION, field='stage',
+                new_value=stages.STAGE_LABELS[etape])
+        VisiteTerrain._base_manager.create(
+            company=self.company, lead=lead, commercial=self.referent,
+            statut='validee', validee_le=timezone.now(),
+            date_prevue=timezone.localdate() + timedelta(days=1))
+
+    def servi(self, chemin, api, corps=None):
+        rep = (api.post(chemin, corps, format='json') if corps
+               else api.get(chemin))
+        self.assertEqual(rep.status_code, 200, f'{chemin} {rep.content[:300]}')
+        if 'spreadsheet' in rep.get('Content-Type', ''):
+            feuille = load_workbook(BytesIO(rep.content)).active
+            return list(feuille.iter_rows(values_only=True))
+        donnees = rep.json()
+        if isinstance(donnees, dict):
+            donnees.pop('generated_at', None)
+        return donnees
+
+    def releve(self):
+        """Chaque chiffre servi, puis tout est annulé : mesurer n'écrit rien
+        (l'export journalise, la resynchronisation réécrit des lignes)."""
+        with transaction.atomic():
+            rendu = self.chiffres()
+            transaction.set_rollback(True)
+        return rendu
+
+    def chiffres(self):
+        chef = self.api_de(self.referent)
+        rendu = {
+            f'{app}/{chemin}': self.servi(
+                f'/api/django/{app}/{chemin}', chef)
+            for app, chemins in SORTIES.items() for chemin in chemins}
+        rendu['recherche de l’employé'] = self.servi(
+            '/api/django/reporting/search/?q=Exemple', self.api)
+        rendu['file de l’employé (compte)'] = self.servi(
+            FILE, self.api)['count']
+        rendu['export des leads'] = self.servi(
+            f'{LEADS}export-xlsx/', chef,
+            {'ids': list(Lead.all_objects.values_list('pk', flat=True))})
+        rendu['cadences'] = (
+            controle_suivi(self.company, self.referent,
+                           maintenant=self.instant),
+            mesure_cadence.mesure_cadence(self.company),
+            cadence_selectors.kpi_cadences(self.company))
+        client = RecordingClient()
+        for sync in (aud.sync_devis_view_audiences,
+                     aud.sync_expired_devis_audience,
+                     aud.sync_installed_base_upsell_audiences,
+                     aud.build_signed_customers_lookalike):
+            sync(self.company, client=client)
+        rendu['audiences'] = sorted(
+            str(appel['data']) for nom, appel in client.calls
+            if nom == 'add_users_to_audience')
+        self.assertTrue(rendu['audiences'])
+        rendu.update(
+            (f'export {cle}', list(spec.rows(self.company)))
+            for cle, spec in REGISTRY.items())
+        rendu['reconversion des froids'] = cold_reactivation_by_age_bucket(
+            self.company)
+        self.assertTrue(
+            any(case['total'] for case in rendu['reconversion des froids']))
+        for entite, cle in (
+                ('devis', 'devis'), ('factures', 'factures'),
+                ('chantiers', 'chantiers'), ('equipements', 'equipements'),
+                ('tickets', 'tickets_sav')):
+            tous = REGISTRY[cle].model._base_manager.values_list(
+                'pk', flat=True)
+            rendu[f'liste {entite}'] = self.servi(
+                f'/api/django/imports/export/{entite}/', chef,
+                {'ids': list(tous) or [1]})
+        rendu['resynchronisation catalogue'] = (
+            resynchroniser_devis_pour_produit(
+                produit=self.produit, company=self.company,
+                champs={'prix_vente': ['500.00', '1000.00']}))
+        rendu['prochain numéro de devis'] = next_reference(
+            Devis, 'DEV', self.company)
+        return rendu
+
+    def test_chaque_sortie_identique(self):
+        self.instant = timezone.now()
+        avant = self.releve()
+        self.creer()
+        Lead.all_objects.filter(pk=self.lead.pk).update(
+            email='essai@example.ma', canal=Lead.Canal.META_ADS,
+            gps_lat=33.5, gps_lng=-7.6)
+        self.suivre(self.lead)
+        apres = self.releve()
+        for sortie in avant:
+            with self.subTest(sortie=sortie):
+                self.assertEqual(apres[sortie], avant[sortie])
