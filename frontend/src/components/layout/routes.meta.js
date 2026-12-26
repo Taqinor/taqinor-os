@@ -49,6 +49,7 @@ const BASE_PAGE_TITLES = [
   ['/crm/visiteurs', 'Visiteurs & alertes'],
   ['/crm/attribution', 'Attribution des leads'],
   ['/crm/cockpit-equipe', 'Cockpit d’équipe'],
+  ['/crm/relances', 'Suivi des relances'],
   ['/crm', 'Clients'],
   ['/activites', 'Mes activités'],
   ['/calendrier', 'Calendrier'],
