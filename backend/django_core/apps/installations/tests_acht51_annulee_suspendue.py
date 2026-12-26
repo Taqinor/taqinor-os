@@ -80,6 +80,18 @@ class AnnuleeSuspendueTests(TestCase):
         self.assertIn('acht51-D@example.invalid', destinataires)
         self.assertEqual(res['cibles'], 1)
 
+    @override_settings(ANYMAIL={'SENDGRID_API_KEY': 'sg-test-key'},
+                       EMAIL_BACKEND='django.core.mail.backends.locmem.'
+                                     'EmailBackend',
+                       SOCIETES_ESSAI_SLUGS=['co-acht51'])
+    def test_rappel_aucun_pour_une_societe_essai(self):
+        from apps.installations.tests_xfsm6_rappel_rdv import ouvrir_la_fenetre
+        ouvrir_la_fenetre(self)
+        mail.outbox.clear()
+        res = tasks.rappel_rdv_j1()
+        self.assertEqual(res['cibles'], 0)
+        self.assertEqual(mail.outbox, [])
+
     def test_meteo_ni_annulee_ni_suspendue(self):
         appels = []
 

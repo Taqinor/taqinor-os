@@ -28,6 +28,7 @@ from celery import shared_task
 # AARG43 — UN préchargement de module pour les trois beats de recouvrement :
 # tout ce que lisent `montant_exigible` / `jours_retard` (APRF11, survivant).
 from apps.facturation.selectors import RELATIONS_MONTANT_DU
+from core.societes_essai import hors_societes_essai
 
 logger = logging.getLogger(__name__)
 
@@ -409,7 +410,7 @@ def relance_reminders():
 
     # AFAC43 — sociétés suspendues ignorées (SCA19).
     from authentication.selectors import active_company_ids
-    factures = Facture.objects.filter(
+    factures = hors_societes_essai(Facture.objects).filter(
         prochaine_relance__lte=today, exclu_relances=False,
         company_id__in=active_company_ids(),
     ).exclude(
@@ -616,7 +617,7 @@ def pre_echeance_reminders():
     # exclusions que la relance : promesse active, client MANUEL, contestée.
     from authentication.selectors import active_company_ids
     from .recouvrement import facture_relancable
-    candidates = Facture.objects.filter(
+    candidates = hors_societes_essai(Facture.objects).filter(
         statut=Facture.Statut.EMISE, exclu_relances=False,
         date_echeance__isnull=False,
         company_id__in=active_company_ids(),
