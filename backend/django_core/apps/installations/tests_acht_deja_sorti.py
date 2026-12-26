@@ -226,6 +226,11 @@ class SortiDuMagasinTests(DejaSortiTests):
             'produit': self.panneau.pk, 'type_mouvement': 'sortie', 'quantite': quantite,
             'reference': self.inst.reference}, format='json')
         self.assertEqual(r.status_code, attendu, r.data)
+        return r.data.get('id')
+
+    def _annule(self, mouvement):
+        r = self.api.post(f'/api/django/stock/mouvements/{mouvement}/annuler/', {}, format='json')
+        self.assertEqual(r.status_code, 201, r.data)
 
     def _pose(self, quantite, camionnette=None):
         interv = Intervention.objects.create(
@@ -353,6 +358,28 @@ class SortiDuMagasinTests(DejaSortiTests):
         self.assertEqual((self._sortie(self.panneau), self._stock()), (6, 94))
         self._pose(4)
         self.assertEqual((self._sortie(self.panneau), self._stock()), (10, 90))
+
+    def test_sortie_annulee_puis_pose_validee_sort_du_stock(self):
+        """100, 90, 100, 90 ; le témoin sans annulation finit aussi à 90."""
+        for cree in (lambda: None, self._sans_devis):
+            for annulee, avant_la_pose in ((True, 100), (False, 90)):
+                with self.subTest(annulee=annulee, cree=cree), transaction.atomic():
+                    cree()
+                    sortie = self._sortie_magasin(10)
+                    self.assertEqual(self._stock(), 90)
+                    if annulee:
+                        self._annule(sortie)
+                    deja = 0 if annulee else 10
+                    self.assertEqual(self._stock(), avant_la_pose)
+                    self.assertEqual(services.quantite_deja_sortie_chantier(self.inst, self.panneau.pk), deja)
+                    self.assertEqual(_deja_sorties_en_lot(
+                        [self.inst], {self.inst.pk: {self.panneau.pk: 10}})[self.inst.pk][self.panneau.pk], deja)
+                    self.assertEqual(services.quantite_retournable(self.inst, self.panneau.pk), deja)
+                    self._pose(10)
+                    self.assertEqual(self._stock(), 90)
+                    self._installe()
+                    self.assertEqual(self._stock(), 90)
+                    transaction.set_rollback(True)
 
     def _vendu_puis_charge(self):
         """La facture a sorti les 10 du stock, puis on les charge."""
