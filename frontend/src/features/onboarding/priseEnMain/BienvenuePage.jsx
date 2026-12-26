@@ -84,7 +84,7 @@ function AccueilTechnicien({ donnees, premier, prenom, ouvrir, plusTard, quitter
   const journee = premier.gestes.find((g) => g.cle === 'ouvrir_ma_journee') ?? premier.gestes[0]
   // Portée sur `body` : la coquille enferme la page sous son en-tête et sa barre d'onglets.
   return createPortal(
-    <div className={`${JETONS} fixed inset-0 z-[1200] overflow-y-auto bg-[var(--f)] text-[15px]`}>
+    <div className={`${JETONS} fixed inset-0 z-[var(--z-overlay)] overflow-y-auto bg-[var(--f)] text-[15px]`}>
       <div className="mx-auto flex min-h-full max-w-[480px] flex-col px-4 pb-4">
         <div className="flex h-16 flex-none items-center gap-1">
           <p className={`${TITRE} flex-1 text-[15px] font-bold text-[color:var(--d)]`}>TAQINOR · Prise en main</p>
