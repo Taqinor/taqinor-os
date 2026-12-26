@@ -89,7 +89,11 @@
   <div class="meta-row">
     <div class="meta-item"><strong>Type</strong><span>{{ type_intervention }}</span></div>
     <div class="meta-item"><strong>Statut</strong><span>{{ statut }}</span></div>
+    {% if date_realisee %}
+    <div class="meta-item"><strong>Réalisée le</strong><span>{{ date_realisee.strftime('%d/%m/%Y') }}</span></div>
+    {% else %}
     <div class="meta-item"><strong>Date prévue</strong><span>{{ date_prevue.strftime('%d/%m/%Y') if date_prevue else '—' }}</span></div>
+    {% endif %}
     <div class="meta-item"><strong>Arrivée</strong><span>{{ arrivee_site_le.strftime('%d/%m/%Y %H:%M') if arrivee_site_le else '—' }}</span></div>
     <div class="meta-item"><strong>Retour</strong><span>{{ retour_depot_le.strftime('%d/%m/%Y %H:%M') if retour_depot_le else '—' }}</span></div>
   </div>

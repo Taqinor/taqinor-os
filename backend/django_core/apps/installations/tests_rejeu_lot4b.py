@@ -254,6 +254,22 @@ class DocumentDuClientSansBaseTests(SimpleTestCase):
         self.assertIn('7 photos non reproduites', avec)
         self.assertNotIn('Aucune photo enregistrée', avec)
 
+    def test_le_pdf_date_la_realisation_comme_la_page(self):
+        """Rejugé : « Date prévue 22/12/2026 » au PDF, « Réalisée le
+        21/12/2026 » à la page. Même source ; à défaut, la date prévue."""
+        prevue = date(2026, 12, 22)
+        source = 'apps.installations.jours_reels.jour_du_compte_rendu'
+        for statut, jour, dit, tu in (
+                (Statut.TERMINEE, '2026-12-21', 'Réalisée le</strong><span>21/12/2026', 'Date prévue'),
+                (Statut.VALIDEE, None, 'Date prévue</strong><span>22/12/2026', 'Réalisée le'),
+                (Statut.SUR_SITE, '2026-12-21', 'Date prévue</strong><span>22/12/2026', 'Réalisée le')):
+            iv = SimpleNamespace(statut=statut, Statut=Statut)
+            with self.subTest(statut=statut), mock.patch(source, return_value=jour):
+                html = self._html(date_prevue=prevue,
+                                  date_realisee=intervention_pdf.jour_realise_imprime(iv))
+                self.assertIn(dit, html)
+                self.assertNotIn(tu, html)
+
     def test_le_client_ne_lit_ni_le_prevu_ni_la_justification(self):
         ligne = SimpleNamespace(
             produit_id=None, designation='Câble 6 mm²', hors_nomenclature=True,
