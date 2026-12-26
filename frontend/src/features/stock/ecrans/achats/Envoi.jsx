@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { toNumber } from '../../../../lib/format'
 import { adresses } from '../../commun/api'
-import { heure, quantite } from '../../commun/mots'
+import { heure, jour, quantite } from '../../commun/mots'
 import { montant, phraseEnvoi, quantiteNommee, raison, sansReponse } from './donnees'
 
 const prixDit = (v) => (toNumber(v) > 0 ? toNumber(v) : null)
@@ -16,6 +16,12 @@ const signature = (lignes, voitPrix) => lignes.map((l) => `${l.article.produit_i
 /* Stock L5 — Achats : relire puis envoyer. Le bon est créé en brouillon ; il est relu sur le serveur avant de partir,
    et ce qui s'affiche est ce qu'il porte. Il n'est dit « envoyé » que si le serveur le dit, ou si la personne confirme
    que WhatsApp est parti. */
+/* Un collègue l'a envoyée avant : son nom et son heure, le jour en plus quand ce n'est pas aujourd'hui. */
+const dejaPartie = ({ par, le }, auj) => {
+  const leJour = le && le.slice(0, 10) !== auj ? `, ${jour(le.slice(0, 10), { relatif: false, auj })}` : ''
+  return `Déjà envoyée par ${par}${leJour}${le ? ` à ${heure(le)}` : ''}.`
+}
+
 export default function Envoi({ groupe, contact, fiches, lignes, voitPrix, envoyer, creer, relireBon, cleDe, cleFinie, auj, incertain, onIncertain, onPartie, onFermer }) {
   const [choix, setCanal] = useState(null)
   const canal = choix ?? (!contact || contact.email || !contact.telephone ? 'courriel' : 'whatsapp')
@@ -37,14 +43,14 @@ export default function Envoi({ groupe, contact, fiches, lignes, voitPrix, envoy
   /* Rien n'est gardé sur le téléphone : « envoyée » ne se dit qu'après la réponse du serveur. */
   const engager = (titre, url, corps, nom) => envoyer({ titre, url, corps, cle: cleDe(nom), gardable: false })
   const lire = (id) => relireBon(id).then((b) => b, () => null)
-  const dejaEnvoyee = () => { setEtape({ nom: 'confirmee' }); onPartie() }
+  const dejaEnvoyee = (envoi) => { setEtape({ nom: 'confirmee', envoi }); onPartie() }
   const partir = (renvoyer = false) => tenter(async () => {
     const cree = bon ?? await creer(lignes)
     setBon(cree)
     const { id } = cree
     const servi = await lire(id)
     if (!servi) throw { phrase: `Le bon ${cree.reference} n'a pas pu se relire : rien n'a été envoyé.` }
-    if (servi.statut === 'envoye') { dejaEnvoyee(); return }
+    if (servi.statut === 'envoye') { dejaEnvoyee(servi.envoi); return }
     const porte = duServeur(servi, lignes)
     if (signature(porte, voitPrix) !== signature(montrees, voitPrix)) {
       setServies(porte)
@@ -158,7 +164,7 @@ export default function Envoi({ groupe, contact, fiches, lignes, voitPrix, envoy
             : <button type="button" className="st-bouton st-bouton--or" disabled={etape.encours || !contact?.email} onClick={() => setEtape((e) => ({ ...e, accord: true }))}>Renvoyer quand même</button>}
         </>
       )}
-      {etape.nom === 'confirmee' && <p role="status" className="st-achats__ok">Envoyée : le serveur marque le bon {bon.reference} envoyé.</p>}
+      {etape.nom === 'confirmee' && <p role="status" className="st-achats__ok">{etape.envoi?.par ? dejaPartie(etape.envoi, auj) : `Envoyée : le serveur marque le bon ${bon.reference} envoyé.`}</p>}
       {etape.nom === 'demander' && (
         <>
           <p>WhatsApp est ouvert avec le message prêt. L&apos;avez-vous envoyé ?</p>

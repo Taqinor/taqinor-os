@@ -81,6 +81,7 @@ export default function useReception({ telephone = false } = {}) {
   const [jetes, setJetes] = useState([])
   // La saisie attend sur l'appareil : `repris` quand l'écran vient de la reprendre.
   const [attend, setAttend] = useState(null)
+  const [repriseA, setRepriseA] = useState(null)
   const [essai, setEssai] = useState(0) // « Relire » remonte les champs : un nombre refusé ne leur reste pas
   const dernier = useRef(null)
   const monte = useRef(true)
@@ -98,6 +99,8 @@ export default function useReception({ telephone = false } = {}) {
     setEnPlus(local ? local.enPlus : donnees.enPlus ?? [])
     setRefusees([])
     setAttend(local ? { repris: true, le: local.le } : null)
+    // Gardée à l’écran même une fois la saisie remontée : on dit où l’on en était.
+    setRepriseA(local?.a ?? null)
     if (local?.refus) setEtat({ ...REPOS, erreur: local.refus, conflit: !surLaSaisie(local.servi) })
     else if (donnees.depasse) setEtat({ ...REPOS, avis: "Une réception a été validée depuis : ce qui était gardé sur cet appareil n'est plus repris." })
   }, [donnees])
@@ -254,6 +257,7 @@ export default function useReception({ telephone = false } = {}) {
   const relireTout = () => {
     oublierLocal(nom)
     setAttend(null)
+    setRepriseA(null)
     setEssai((n) => n + 1)
     setEtat(REPOS)
     relire()
@@ -278,6 +282,6 @@ export default function useReception({ telephone = false } = {}) {
     attente: etat.encours ? null : attente, refus: etat.encours ? null : refus,
     recu, rienAValider, erreurSaisie, garderBrouillon, valider, annuler, reprendrePhotos, ...etat, ...(corrige ? { vise: null, erreur: null } : {}),
     validable: droit && !rienAValider && !erreurSaisie && !etat.encours && !etat.conflit,
-    enPlus, setEnPlus, signalerRefus, ici, relireTout, garde, essai,
+    enPlus, setEnPlus, signalerRefus, ici, relireTout, garde, essai, repriseA,
   }
 }

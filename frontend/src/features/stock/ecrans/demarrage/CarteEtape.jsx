@@ -39,7 +39,7 @@ export default function CarteEtape({ etape, lieux, guide, relire }) {
       <p>{etape.texte}</p>
       <ul>
         {lignes?.map((l) => (
-          <li key={l.id}><strong>{lieu(l.nom)}</strong>{comptage ? <span>{l.comptes} comptés sur {l.total}</span> : null}</li>
+          <li key={l.id}><strong>{lieu(l.nom)}</strong>{comptage ? <span>{l.comptes ? `${l.comptes} comptés sur ${l.total}` : 'pas encore compté'}</span> : null}</li>
         ))}
       </ul>
       {comptage ? <Link className="st-bouton st-bouton--contour" to="/stock/inventaire">Ouvrir l&apos;inventaire</Link> : null}

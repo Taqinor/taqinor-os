@@ -101,8 +101,15 @@ export default function useImport(suivre) {
   const choisir = async (fichier) => {
     if (!fichier) return
     setOccupe(true); setErreur(null); setBilan(null); setRelus(null)
+    const illisible = "Ce fichier ne se lit pas. Essayez de l'enregistrer en .xlsx ou .csv."
+    let tableur
     try {
-      const tableur = await lireTableur(fichier)
+      tableur = await lireTableur(fichier)
+    } catch {
+      setErreur(illisible); setOccupe(false)
+      return
+    }
+    try {
       const data = await apercu(fichier, tableur)
       const { entetes, lignes } = tableur
       const colonnes = colonnesDe(entetes, data.mapping)
@@ -117,7 +124,8 @@ export default function useImport(suivre) {
         partir(fichier, false, `lu:${fichier.name}:${fichier.size}`).then(suivre, () => {})
       }
     } catch (e) {
-      setErreur(frenchError(e, "Le fichier n'a pas pu être lu."))
+      // Refusé par le serveur (400) : le fichier ; sinon c'est la liaison, pas lui.
+      setErreur(e?.response?.status === 400 ? illisible : frenchError(e, "Le fichier n'a pas pu être lu."))
     }
     setOccupe(false)
   }

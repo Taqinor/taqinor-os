@@ -44,7 +44,12 @@
 .stock-l5 .dm-rangee { display: flex; align-items: center; gap: 10px; max-width: 100%; font-size: 14px; line-height: 22px; }
 .stock-l5 .dm-rangee strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stock-l5 .dm-rangee span { flex: none; font-size: 13px; color: var(--st-texte-3); }
-.stock-l5 .dm .dm-fichier__aide { flex: 1; padding-left: 20px; font-size: 13px; line-height: 18px; color: var(--st-texte-2); }
+.stock-l5 .dm :is(.dm-fichier__aide, .dm-fichier__avis) { font-size: 13px; line-height: 18px; color: var(--st-texte-2); }
+.stock-l5 .dm-fichier--vide { flex-direction: column; align-items: flex-start; gap: 12px; }
+.stock-l5 .dm-fichier--vide .dm-fichier__nom { flex: none; }
+.stock-l5 .dm-fichier--avis { flex-wrap: wrap; row-gap: 8px; }
+.stock-l5 .dm .dm-fichier__avis { flex: 0 0 100%; }
+.stock-l5 .dm-etapes li:has(.dm-etape__texte ~ .dm-etape__texte) { height: auto; min-height: 128px; padding-bottom: 12px; }
 .stock-l5 .dm-chiffres { flex: 1 0 auto; height: 92px; display: flex; align-items: center; justify-content: center; gap: 24px; border-inline: 1px solid var(--st-filet); }
 .stock-l5 .dm-chiffres p { width: 96px; display: flex; flex-direction: column; align-items: center; }
 .stock-l5 .dm-chiffres b { font-size: 20px; line-height: 30px; letter-spacing: -0.02em; }
@@ -107,6 +112,7 @@
 .stock-l5 .dm-valider .dm-doux { flex: 0 1 190px; }
 .stock-l5 .dm-valider .st-bouton--or { flex: 0 1 290px; }
 .stock-l5 .dm-bilan { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 20px; }
+.stock-l5 .dm p.dm-bilan { flex: none; padding: 20px; }
 .stock-l5 .dm .dm-erreur { flex: none; padding: 14px 20px; color: var(--st-manque); font-weight: 600; }
 
 /* Téléphone (dans le cadre de l'ERP) : tout en une colonne. */

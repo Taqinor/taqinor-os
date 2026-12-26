@@ -7,7 +7,7 @@ import { compte, jour } from '../../commun/mots'
 import { CANAL, jourEntier, nomDe, quantiteNommee, raison, resteDe } from './donnees'
 
 /* Stock L5 — Achats : une commande envoyée. « Relancer » ouvre WhatsApp sans rien changer à la commande. */
-export default function EnRoute({ bon, retard, choisie, droits, envoyer, cleDe, cleFinie, onChange, auj, contact }) {
+export default function EnRoute({ bon, retard, commencee, choisie, droits, envoyer, cleDe, cleFinie, onChange, auj, contact }) {
   const naviguer = useNavigate()
   const boite = useRef(null)
   const [date, setDate] = useState(null)
@@ -30,7 +30,10 @@ export default function EnRoute({ bon, retard, choisie, droits, envoyer, cleDe, 
     : attendue === auj ? { ton: 'ok', icone: 'boite', mot: "Attendue aujourd'hui" }
       : bon.etat_affiche === 'en_retard' ? { ton: 'manque', icone: 'alerte', mot: 'En retard' }
         : { ton: 'neutre', icone: 'horloge', mot: partie ? 'Reçue en partie' : 'Envoyée' }
-  const contenu = restantes.map((l) => quantiteNommee(resteDe(l), { nom: nomDe(l) })).join(', ')
+  const noms = restantes.map((l) => quantiteNommee(resteDe(l), { nom: nomDe(l) }))
+  const attendus = restantes.length > 1 || resteDe(restantes[0] ?? {}) > 1 ? 'attendus' : 'attendu'
+  const contenu = !partie || noms.length === 0 ? noms.join(', ')
+    : `${[noms.slice(0, -1).join(', '), noms.at(-1)].filter(Boolean).join(' et ')} encore ${attendus}`
   const echeance = attendue && attendue !== auj ? `prévue ${retard ? jourEntier(attendue) : jour(attendue, { auj })}` : null
   const leJour = (iso) => jour(iso.slice(0, 10), { relatif: false, auj })
   const { envoi, derniere_relance: relance } = bon
@@ -107,6 +110,7 @@ export default function EnRoute({ bon, retard, choisie, droits, envoyer, cleDe, 
         <strong data-ton={etat.ton}><Icone nom={etat.icone} taille={14} trait={2} />{etat.mot}</strong>
       </header>
       <p className="st-achats__contenu">{[contenu, echeance].filter(Boolean).join(' · ')}</p>
+      {commencee && <p className="st-achats__contenu">Réception commencée</p>}
       <p className="st-achats__histoire" role={avis ? (avis.bon ? 'status' : 'alert') : undefined} data-ton={avis && !avis.bon ? 'manque' : undefined}>{avis?.texte ?? histoire}</p>
       {choix && (
         <div className="st-achats__demande">
@@ -148,7 +152,7 @@ export default function EnRoute({ bon, retard, choisie, droits, envoyer, cleDe, 
         )}
         {droits.recevoir && (
           <button type="button" className={`st-bouton ${etat.ton === 'ok' ? 'st-bouton--nuit' : 'st-bouton--discret'}`}
-            onClick={() => naviguer(`/stock/recevoir?commande=${bon.id}`)}>Recevoir</button>
+            onClick={() => naviguer(`/stock/recevoir?commande=${bon.id}`)}>{commencee ? 'Reprendre' : 'Recevoir'}</button>
         )}
       </footer>
     </article>

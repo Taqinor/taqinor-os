@@ -1,16 +1,20 @@
 import { useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import Icone from '../../dessin/Icone'
 import { compte, heure, pluriel } from '../../commun/mots'
 import { CHAMPS } from './fichier'
 
 /* « Le fichier » : ce qui a été lu, combien est prêt, quelles colonnes sont reprises. */
-export default function CarteFichier({ brouillon, lues, pretes, aCorriger, occupe, choisir }) {
+const MODELE = `data:text/csv;charset=utf-8,${encodeURIComponent('\ufeffnom;référence;marque;quantité\r\n')}`
+
+export default function CarteFichier({ brouillon, lues, pretes, aCorriger, existants, aZero, occupe, choisir }) {
   const champ = useRef(null)
   const [detail, setDetail] = useState(false)
   const reconnues = brouillon ? Object.keys(brouillon.colonnes).sort((a, b) => brouillon.colonnes[a] - brouillon.colonnes[b]) : []
   const laissees = brouillon?.laissees || []
   return (
-    <section className="st-carte dm-fichier" aria-label="Le fichier">
+    <section className={`st-carte dm-fichier${brouillon ? (existants || aZero ? ' dm-fichier--avis' : '') : ' dm-fichier--vide'}`} aria-label="Le fichier" onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => { e.preventDefault(); if (!occupe) choisir(e.dataTransfer.files[0]) }}>
       <div className="dm-fichier__nom">
         <span className="dm-rangee">
           <Icone nom="liste" taille={20} />
@@ -43,8 +47,17 @@ export default function CarteFichier({ brouillon, lues, pretes, aCorriger, occup
               </ul>
             )}
           </div>
+          {existants > 0 && <p className="dm-fichier__avis">{compte(existants, 'article existe déjà : il ne sera pas touché', 'articles existent déjà : ils ne seront pas touchés')}.</p>}
+          {aZero > 0 && <p className="dm-fichier__avis">{aZero} {pluriel(aZero, 'article')} sur {lues} {aZero > 1 ? 'ont' : 'a'} une quantité de 0. Est-ce voulu ?</p>}
         </>
-      ) : <p className="dm-fichier__aide">Un tableur CSV ou XLSX, une ligne par article : nom, référence, marque, quantité. Rien n&apos;est écrit sans votre accord.</p>}
+      ) : (
+        <>
+          <p className="dm-fichier__aide"><strong>Déposez votre tableur ici</strong></p>
+          <p className="dm-fichier__aide">Un tableur CSV ou XLSX, une ligne par article : nom, référence, marque, quantité. Rien n&apos;est écrit sans votre accord.</p>
+          <a className="st-bouton dm-doux" href={MODELE} download="modele-stock.csv">Télécharger un modèle</a>
+          <p className="dm-fichier__aide">Je n&apos;ai pas de tableur : <Link to="/stock/produits">ajouter à la main</Link></p>
+        </>
+      )}
     </section>
   )
 }

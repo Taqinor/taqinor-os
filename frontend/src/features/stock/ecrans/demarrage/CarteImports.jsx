@@ -12,11 +12,13 @@ export default function CarteImports({ imports, relire }) {
   const { envoyer } = useEnvois()
   const [confirme, setConfirme] = useState(null)
   const [refus, setRefus] = useState(null)
+  const [retires, setRetires] = useState(null)
   if (!imports?.length) return null
   const annuler = async (id) => {
     setRefus(null)
     try {
-      await envoyer({ titre: 'Annuler un import', methode: 'post', url: adresses.annulerImport(id), gardable: false })
+      const { donnees } = await envoyer({ titre: 'Annuler un import', methode: 'post', url: adresses.annulerImport(id), gardable: false })
+      setRetires(donnees?.retires ?? null)
       relire()
     } catch (e) {
       const d = e?.response?.data
@@ -28,6 +30,7 @@ export default function CarteImports({ imports, relire }) {
   return (
     <section className="st-carte dm-imports" aria-label="Imports faits">
       <h2>Imports faits</h2>
+      {retires !== null && <p role="status">{compte(retires, 'article retiré', 'articles retirés')}, quantités remises à zéro par un mouvement inverse.</p>}
       <ul>
         {imports.map((i) => (
           <li key={i.id}>
