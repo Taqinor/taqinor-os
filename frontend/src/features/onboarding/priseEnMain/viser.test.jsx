@@ -173,6 +173,12 @@ describe('Le bouton doré de l’aide, au téléphone', () => {
     expect(screen.getByText('Les gestes de cet écran')).toBeInTheDocument()
   })
 
+  it('sans référent, « rien trouvé » ne renvoie pas vers lui (C04)', async () => {
+    monter(<PanneauAide donnees={{ ...technicien, referent: null }} ecran="/crm/relances" onFermer={() => {}} />)
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Chercher un geste' }), 'zzz')
+    expect(screen.getByText('Essayez un autre mot.')).toBeInTheDocument()
+  })
+
   it('pas plus de cinq tailles de texte (K15, B13)', async () => {
     const [palier] = technicien.paliers
     const avecNouvelle = {

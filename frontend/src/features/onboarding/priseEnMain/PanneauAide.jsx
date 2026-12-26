@@ -139,7 +139,7 @@ function AideTelephone({ donnees, ecran, onFermer, croix }) {
             {trouves.length ? <div className={`${CARTE} !py-1`}>{liste(trouves, undefined, aller)}</div> : (
               <>
                 <p role="status" className="m-0 font-semibold">Rien trouvé pour « {cherche.trim()} »</p>
-                <p className="m-0 mt-1 text-[color:var(--d)]">Essayez un autre mot, ou demandez à votre référent plus bas.</p>
+                <p className="m-0 mt-1 text-[color:var(--d)]">{donnees.referent ? 'Essayez un autre mot, ou demandez à votre référent plus bas.' : 'Essayez un autre mot.'}</p>
                 <button type="button" onClick={() => setCherche('')} className={`${BOUTON} !min-h-12 self-start bg-transparent !px-0 !text-[15px] !text-[color:var(--info)]`}>Effacer la recherche</button>
               </>
             )}
