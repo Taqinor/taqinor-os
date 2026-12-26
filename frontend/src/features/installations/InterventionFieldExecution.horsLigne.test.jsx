@@ -1013,7 +1013,7 @@ describe('Sur le toit — arrivée déclarée, chargement pas confirmé', () => 
   })
   const monter = async (plus) => {
     render(<MemoryRouter><SurLeToit intervention={arret(plus)} /></MemoryRouter>)
-    await screen.findByText(/sur 5 aujourd'hui/)
+    await screen.findByText((_t, el) => /^Étape \d sur 5$/.test(el.textContent.trim()), { selector: 'p' })
   }
   beforeEach(() => {
     reseau.mockReturnValue(true)

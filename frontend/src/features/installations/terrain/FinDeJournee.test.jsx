@@ -323,8 +323,8 @@ describe('FinDeJournee (ACHT1361)', () => {
   })
 
   it.each([
-    ['rien n’était parti', 0, /Au total : 1 série relevée sur 17, à envoyer/],
-    ['deux déjà sur le serveur', 2, /Au total : 3 séries relevées sur 17, dont 1 à envoyer/],
+    ['rien n’était parti', 0, /Au total : 1 sur 17, série relevée, à envoyer/],
+    ['deux déjà sur le serveur', 2, /Au total : 3 sur 17, séries relevées, dont 1 à envoyer/],
   ])('C09 — une série gardée sur le téléphone est comptée (%s)', async (_cas, envoyees, attendu) => {
     const base = arret('exemple')
     const stop = { ...base, series: { jour: envoyees, faits: envoyees, total: 17 }, bilan_du_jour: { ...base.bilan_du_jour, series_jour: envoyees, series_total: envoyees } }
