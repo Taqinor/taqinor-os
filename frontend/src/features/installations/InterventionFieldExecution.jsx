@@ -1725,7 +1725,9 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
                 : i < courant ? 'fait' : i === courant ? 'courant' : 'a-venir'} />))}
           </div>
           <p className="ch-toit__compte">{journeeFinie ? <b>Journée terminée</b>
-            : <><b>{courant + 1}</b> sur 5 aujourd'hui</>}</p>
+            // B07 — le rang de l'étape à l'écran, pas un compte du jour : « N sur 5 aujourd'hui »
+            // n'est dit que par la carte « Ma prise en main », d'après la réponse de `moi/`.
+            : <>Étape <b>{courant + 1}</b> sur 5</>}</p>
         </div>
         {journeeFinie ? <ol className="ch-toit__liste">{[0, 1, 2, 3, 4].map(ligne)}</ol> : (<>
         {courant > 0 && <ol className="ch-toit__liste">{[0, 1].slice(0, courant).map(ligne)}</ol>}
