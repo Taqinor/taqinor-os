@@ -436,7 +436,7 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     // Les 12 parties restent atteignables d'ici.
     expect(screen.getByRole('navigation', { name: 'Parties de l’intervention' }).querySelectorAll('button')).toHaveLength(12)
     await user.click(screen.getByRole('button', { name: 'Préparation' }))
-    await waitFor(() => expect(api.getPreparation).toHaveBeenCalledWith(STOP.id))
+    await waitFor(() => expect(api.getPreparation).toHaveBeenCalledWith(STOP.id, { suppressErrorToast: true }))
     // Pas de saut vers la page bureau des demandes d'achat (champ « Prix estimé ») depuis le téléphone.
     expect(await screen.findByRole('button', { name: 'Confirmer « Tout est chargé »' })).toBeInTheDocument()
     expect(screen.queryByText(/Nouvelle demande d'achat/)).not.toBeInTheDocument()
