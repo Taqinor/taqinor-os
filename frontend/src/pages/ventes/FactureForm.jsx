@@ -62,7 +62,7 @@ export default function FactureForm({ facture = null, onClose, onSaved, scopeRef
   // référence de commande client sont modifiables et envoyés. Le statut et la
   // télédéclaration DGI ne se posent plus depuis ce formulaire (actions dédiées).
   const horsBrouillon = isEdit && facture.statut !== 'brouillon'
-  // Montant FIGÉ (tranche, copie de devis) : le serveur le tient, les lignes, la
+  // Montant FIGÉ (tranche, issue du devis) : le serveur le tient, les lignes, la
   // TVA et la remise ne le changent pas — l'écran n'en propose donc aucun autre.
   const montantFige = isEdit && facture.montant_ht != null
   const argentVerrouille = horsBrouillon || montantFige

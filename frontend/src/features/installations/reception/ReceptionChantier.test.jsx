@@ -13,6 +13,7 @@ import installationsApi from '../../../api/installationsApi'
 import documentsApi from '../../../api/documentsApi'
 import recordsApi from '../../../api/recordsApi'
 import ReceptionChantier from './ReceptionChantier'
+import { chantier, dossier, preparer } from './aidesDeTest'
 import { binaryOutbox } from '../offline/fieldOutbox'
 import { notifyOfflineOutboxChange } from '../../../lib/offlineOutbox'
 
@@ -41,32 +42,6 @@ vi.mock('../../../utils/downloadBlob', () => ({ downloadBlob: vi.fn() }))
 const file = vi.hoisted(() => ({ etat: { online: true, pending: 0, pendingPhotos: 0 } }))
 vi.mock('../offline/useFieldOutbox', () => ({ useFieldOutbox: () => file.etat }))
 
-const chantier = (extra = {}) => {
-  const { data } = reponseContrat('installations', 'chantier_pret_a_poser')
-  return { data: { id: 101, reference: 'CHT-202612-0101', type_installation: 'residentiel', ...data, ...extra } }
-}
-const dossier = (annule = false) => {
-  const { data } = reponseContrat('documents', 'dossier_contractuel')
-  if (!annule) return { data }
-  return { data: {
-    ...data,
-    chantier: { ...data.chantier, annule: true },
-    actes: data.actes.map((a) => (a.type === 'pv_reception'
-      ? { ...a, statut: 'annule', peut_emettre: false, peut_signer: false } : a)),
-  } }
-}
-
-function preparer({ argent = reponseContrat('installations', 'chantier_argent'), inst = chantier(), dos = dossier() } = {}) {
-  installationsApi.getInstallation.mockResolvedValue(inst)
-  installationsApi.getRecette.mockResolvedValue(reponseContrat('installations', 'recette_ci'))
-  installationsApi.getReservesChantier.mockResolvedValue({ data: [] })
-  installationsApi.getPackRemise.mockResolvedValue({ data: { pieces: [], complet: false, persiste: true } })
-  documentsApi.dossierContrats.mockResolvedValue(dos)
-  // Par défaut la route de la réception ne répond pas (lecture refusée) : l'écran s'en passe.
-  installationsApi.getChantierReception.mockRejectedValue({ response: { status: 403 } })
-  if (argent instanceof Error) installationsApi.getChantierArgent.mockRejectedValue(argent)
-  else installationsApi.getChantierArgent.mockResolvedValue(argent)
-}
 // « Lever » et « Retirer » sont dans la fenêtre « Modifier » de la réserve.
 const gesteDansModifier = async (reserve, geste) => {
   fireEvent.click(await screen.findByRole('button', { name: `Modifier la réserve : ${reserve.description}` }))
