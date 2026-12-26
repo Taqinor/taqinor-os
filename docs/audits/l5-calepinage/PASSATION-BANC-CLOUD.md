@@ -338,3 +338,24 @@ la lane (fonction → clé) :
 
 À vérifier par un relecteur : qu'aucun cache ne survit à la requête, et qu'une fiche produit modifiée pendant la requête
 n'est pas servie périmée là où un chiffre client en dépend.
+
+### `lot69/cloud-ville-figee-sur-main` `e4cf55c860` : contre-vérifiée, PEUT ENTRER (26/12)
+
+Contre-vérification Opus indépendante. Aucune correction demandée, aucun test rouge apporté.
+
+- **Chiffre client.** Devis sans lead déjà envoyés par l'ancien main (`f0d34ca399`), réenregistrés à l'identique : main en change 8 / 32 (8 447 → 9 235 kWh/an ; économie 8 431 → 5 528 DH/an), la branche 0 / 32. À la simple lecture, sur 48 devis : main change 15 pages client, la branche 0.
+- **Périmètre.** Diff avec `c53c5a64fc` : 4 fichiers, +215/−27. Aucun fichier `frontend/`, aucune migration, aucun force-push.
+- **Le test retiré** (`test_sans_lead_la_ville_de_l_adresse_reste_apres_l_envoi`, né le 25/12 dans `ec548bf95c`) : retrait jugé LÉGITIME. Il figeait une valeur interne (`site_location_for_devis()['site_ville']`) qui était justement le défaut. Par l'API (brouillon, envoi, acceptation, chantier ; 10 cas) : main et la branche affichent la même ville sur le PDF et la page client, 10/10. Aucun libellé vu par un client ne disparaît. Ce retrait reste une décision de l'orchestrateur (règle « aucun test retiré »).
+- **Tests.** 233 modules, 4 357 tests, 1 seul rouge : `test_full_format_three_pages` (« diff visuel de 18.40% »), rouge aussi sur `c53c5a64fc` seul. Mutations : remettre le code de main fait rougir 2 puis 3 tests de `test_pdf_ville_figee`. flake8 0, lint-imports 22 tenus, `check_forme_code`, `check_test_placement`, `check_stages` OK.
+- **main a bougé** (`b6e625bf1d`) : `git merge-tree` sans conflit ; tests non rejoués sur la fusion.
+
+Restes, antérieurs à la branche :
+- 6 devis AVEC lead (4 commerciaux ou industriels, 2 agricoles) changent encore une fois au réenregistrement, sur main comme sur la branche (une économie apparaît ; 143,5 → 77,5 et 169,2 → 127,0 m³/jour).
+- 1 brouillon sur 48 passe de 9 455 à 8 447 kWh à l'envoi : propre au banc (clé de mise en service `ville_ancree` absente) ; avec la clé, 5/5 stables.
+
+À trancher par le fondateur :
+1. Choisir une ville sur un devis déjà envoyé change les chiffres du client (8 447 → 9 454 kWh/an, TTC inchangé) sans avertir ni vendeur ni client : le garder ?
+2. Lancer l'étude horaire quand des factures arrivent après l'envoi ? (la branche garde 8 631 kWh ; main passait à 9 235)
+3. Ouvrir une correction à part pour les 6 devis avec lead ?
+
+Non vérifié : la production (clé `ville_ancree`), la suite complète, les autres modules de `apps/ventes/tests` et d'`installations`, le nombre de pages physiques du PDF agricole.
