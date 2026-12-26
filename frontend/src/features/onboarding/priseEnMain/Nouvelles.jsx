@@ -1,0 +1,45 @@
+/* Ce que le référent ou le Directeur a dit à l'employé : le mot, « pas encore », la validation.
+   Le plus récent en tête, toujours signé et daté (C-10, D-11, C-18). Rien sans nouvelle. */
+import { Link } from 'react-router-dom'
+import { heure, jour } from './commun'
+
+const quand = (iso) => `le ${jour(iso)} à ${heure(iso)}`
+
+export default function Nouvelles({ donnees, lien = false, className = '' }) {
+  const { pret, mot, reponse_referent: reponse, referent } = donnees
+  const nouvelles = [
+    pret && {
+      cle: 'pret',
+      le: pret.le,
+      texte: (
+        <p className="m-0 font-bold text-[color:var(--v)]">
+          {pret.par ?? 'Votre référent'} a validé votre prise en main, {quand(pret.le)}.
+          {lien && <>{' '}<Link to="/prise-en-main" className="inline-flex min-h-11 items-center font-semibold text-[color:var(--info)]">Voir le détail</Link></>}
+        </p>
+      ),
+    },
+    !pret && reponse?.reponse === 'pas_encore' && {
+      cle: 'pas_encore',
+      le: reponse.le,
+      texte: <p className="m-0 font-semibold">{referent?.nom ?? 'Votre référent'} a répondu « pas encore », {quand(reponse.le)}.</p>,
+    },
+    mot && {
+      cle: 'mot',
+      le: mot.le,
+      texte: (
+        <p className="m-0">
+          <span className="block">« {mot.texte} »</span>
+          <span className="block text-xs text-[color:var(--d)]">{[mot.auteur, quand(mot.le)].filter(Boolean).join(', ')}</span>
+        </p>
+      ),
+    },
+  ].filter(Boolean)
+    // À la minute près : « pas encore » et sa raison partent ensemble et restent dans cet ordre.
+    .sort((a, b) => b.le.slice(0, 16).localeCompare(a.le.slice(0, 16)))
+  if (!nouvelles.length) return null
+  return (
+    <section aria-label="Nouvelles" className={`flex flex-col gap-1.5 rounded-[14px] bg-[var(--f)] px-3 py-2.5 text-sm ${className}`}>
+      {nouvelles.map((n) => <div key={n.cle}>{n.texte}</div>)}
+    </section>
+  )
+}

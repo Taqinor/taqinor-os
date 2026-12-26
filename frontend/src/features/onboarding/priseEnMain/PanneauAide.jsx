@@ -11,6 +11,7 @@ import {
 } from './commun'
 import { signalerOuverture } from './priseEnMainApi'
 import GesteAbsent from './GesteAbsent'
+import Nouvelles from './Nouvelles'
 import { useViser } from './viser'
 
 // La fiche d'un lead porte les mêmes gestes que sa ligne de la file (A-06).
@@ -112,6 +113,7 @@ function AideTelephone({ donnees, ecran, onFermer, croix }) {
         {estTechnicien(donnees) && <Link to="/ma-journee" onClick={onFermer} className="inline-flex min-h-12 items-center px-2 font-semibold text-[color:var(--info)]">Ma journée</Link>}
       </div>
       <div className="flex flex-col px-4 pb-8 pt-3">
+        <Nouvelles donnees={donnees} className="mb-3 flex-none !bg-[var(--s)]" />
         <label className="flex h-12 items-center gap-2 rounded-xl border-2 border-solid border-[rgba(12,19,53,0.2)] bg-[var(--s)] px-3">
           <Search size={18} aria-hidden="true" />
           <input type="search" aria-label="Chercher un geste" placeholder="Chercher un geste" value={cherche} onChange={(e) => setCherche(e.target.value)}
@@ -206,6 +208,7 @@ export default function PanneauAide({ donnees, ecran, onFermer }) {
         <h2 className={`${TITRE} text-2xl font-bold`}>? Aide</h2>
         <button ref={croix} type="button" aria-label="Fermer l’aide" onClick={onFermer} className={`${BOUTON} size-11 bg-[var(--f)] !px-0`}><X size={18} aria-hidden="true" /></button>
       </div>
+      <Nouvelles donnees={donnees} className="mt-3 flex-none" />
       <div className="mb-2 mt-3 flex items-baseline justify-between gap-2 text-[13px]">
         <h3 className="m-0 text-[13px] font-semibold">Les gestes de cet écran</h3>
         {premier && <span className="text-[color:var(--d)]"><strong className="text-[color:var(--e)]">{premier.faits} sur {premier.total}</strong> aujourd’hui</span>}

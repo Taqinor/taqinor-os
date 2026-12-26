@@ -101,6 +101,12 @@ describe('BienvenuePage', () => {
     expect(screen.getByText('Accueil')).toBeTruthy()
   })
 
+  it('le mot écrit à l’accord se voit dès le premier jour (C-10)', async () => {
+    monter({ ...PREMIER_JOUR, mot: { texte: 'Bienvenue à vous.', le: '2027-01-04T08:00:00+01:00', auteur: 'Reda' } })
+    await essayer()
+    expect(screen.getByRole('region', { name: 'Nouvelles' }).textContent).toContain('« Bienvenue à vous. »')
+  })
+
   it('tous les gestes du jour déjà sus : pas de « première journée » (A-18)', async () => {
     const [jour1, ...suite] = PREMIER_JOUR.paliers
     const su = { ...jour1, total: 0, gestes: jour1.gestes.map((g) => ({ ...g, etat: 'sait_deja' })) }

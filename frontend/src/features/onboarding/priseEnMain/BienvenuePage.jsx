@@ -15,6 +15,7 @@ import {
 } from './commun'
 import CartePriseEnMain from './CartePriseEnMain'
 import EtatsDeFin from './EtatsDeFin'
+import Nouvelles from './Nouvelles'
 import PanneauAide from './PanneauAide'
 import { remettrePlusTard, signalerOuverture } from './priseEnMainApi'
 import useFicheExemple from './useFicheExemple'
@@ -225,6 +226,7 @@ export default function BienvenuePage({ lire }) {
         </p>
         {par && <p className="m-0 mt-2 text-[13px] text-[color:var(--l)]">{par} vous a ouvert cette prise en main.</p>}
         {referent && <Referent referent={referent} />}
+        <Nouvelles donnees={donnees} className="mt-4" />
       </section>
 
       <section aria-labelledby="premiere-journee" className={`${PANNEAU} flex min-w-0 flex-1 flex-col px-5 pb-6 pt-7 lg:px-9 lg:pt-[34px]`}>

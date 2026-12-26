@@ -13,6 +13,7 @@ import usePriseEnMain from './usePriseEnMain'
 import { estTechnicien, useActionDoree } from './commun'
 import useFicheExemple from './useFicheExemple'
 import GesteAbsent from './GesteAbsent'
+import Nouvelles from './Nouvelles'
 import { useViser } from './viser'
 import { getApiError } from '../../../lib/apiError'
 
@@ -207,12 +208,15 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
 
   if (replie) {
     return cadre(
-      <button type="button" aria-expanded="false" onClick={() => setRepliChoisi(false)}
-        className="flex h-[52px] w-full items-center gap-2.5 border-0 bg-transparent px-3.5 text-left text-[color:var(--e)]">
-        <span className={`${TITRE} flex-1 text-base font-semibold`}>Ma prise en main</span>
-        <span className="text-[13px] font-semibold text-[color:var(--d)]">{palier.faits} sur {palier.total}</span>
-        <ChevronDown size={18} aria-hidden="true" />
-      </button>, CARTE,
+      <>
+        <button type="button" aria-expanded="false" onClick={() => setRepliChoisi(false)}
+          className="flex h-[52px] w-full items-center gap-2.5 border-0 bg-transparent px-3.5 text-left text-[color:var(--e)]">
+          <span className={`${TITRE} flex-1 text-base font-semibold`}>Ma prise en main</span>
+          <span className="text-[13px] font-semibold text-[color:var(--d)]">{palier.faits} sur {palier.total}</span>
+          <ChevronDown size={18} aria-hidden="true" />
+        </button>
+        <Nouvelles donnees={donnees} lien className="mx-2 mb-2" />
+      </>, CARTE,
     )
   }
 
@@ -231,6 +235,7 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
             className={`${BOUTON} bg-transparent px-2.5 text-[15px] !text-[color:var(--d)]`}>Replier<ChevronUp size={18} aria-hidden="true" /></button>
           {croix}
         </div>
+        <Nouvelles donnees={donnees} lien className="mb-2" />
         <p className="m-0 text-[15px] leading-[22px] text-[color:var(--d)]">{palier.titre} · <strong className="text-[color:var(--e)]">{palier.faits}</strong> sur {palier.total}</p>
         <div className="mt-1.5"><Barre palier={palier} courant={geste?.cle} /></div>
         {aEnvoyer.length > 0 && <ul className="m-0 mt-1.5 list-none p-0">{aEnvoyer.map((g) => <Ligne key={g.cle} geste={g} maintenant={maintenant} />)}</ul>}
@@ -257,6 +262,7 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
     const bloc = `${CARTE} !rounded-2xl px-3.5`
     return cadre(
       <>
+        <Nouvelles donnees={donnees} lien className="!bg-[var(--s)]" />
         {paliers.map((p) => (p !== palier || !geste ? <PalierReplie key={p.cle} palier={p} maintenant={maintenant} className={bloc} /> : (
           <section key={p.cle} aria-label={p.titre} className={`${CARTE} px-3.5 pt-3`}>
             <h2 className={`${TITRE} text-[17px] font-semibold leading-[30px]`}>{p.titre} · {p.faits} sur {p.total}</h2>
@@ -297,6 +303,7 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
         {croix}
       </div>
       <h2 className={`${TITRE} mt-0.5 text-2xl font-bold leading-[30px]`}>{prenom ? `Bonjour ${prenom}` : 'Bonjour'}</h2>
+      <Nouvelles donnees={donnees} lien className="mt-3 flex-none" />
       {referent && (
         <div className="mt-3 flex flex-none items-center gap-2 rounded-[14px] bg-[var(--f)] px-2 py-2.5">
           <span aria-hidden="true" className="flex size-9 flex-none items-center justify-center rounded-full bg-[var(--a)] text-[13px] font-bold text-[color:var(--ao)]">{nomReferent[0]}</span>
