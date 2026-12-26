@@ -5,6 +5,8 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { Provider } from 'react-redux'
+import { configureStore } from '@reduxjs/toolkit'
 import { documentContrat } from '../../../test/fixtures/contractSamples.js'
 
 const CONTRAT = documentContrat('ventes', 'devis_facturer')
@@ -258,6 +260,42 @@ describe('FacturerVenteDialog (VNT45)', () => {
     await user.click(screen.getByRole('button', { name: 'Émettre le brouillon' }))
     await waitFor(() => expect(ventesApi.emettreFacture).toHaveBeenCalledWith(117))
     await waitFor(() => expect(ventesApi.apercuFacturerVente).toHaveBeenCalledTimes(2))
+  })
+
+  // Sortie de lot 5, D5 — Admin Ventes : « Émettre tout de suite » était coché d'office, « Créer » répondait 403.
+  const monterAvec = (permissions) => {
+    const auth = { user: { portee: 'interne' }, role: 'responsable', role_nom: 'Admin Ventes', permissions }
+    return render(
+      <Provider store={configureStore({ reducer: { auth: (s = auth) => s } })}>
+        <FacturerVenteDialog devis={DEVIS} onOpenChange={() => {}} />
+      </Provider>)
+  }
+
+  it("sans le droit d'encaissement : options éteintes, raison dite, le brouillon se crée", async () => {
+    const user = userEvent.setup()
+    monterAvec(['ventes_voir', 'ventes_creer'])
+    await attendreApercu()
+    for (const name of ['Émettre tout de suite', 'Déjà payé']) {
+      const option = screen.getByRole('switch', { name })
+      expect(option.getAttribute('aria-checked')).toBe('false')
+      expect(option.disabled).toBe(true)
+      expect(document.getElementById(option.getAttribute('aria-describedby')).textContent)
+        .toContain("droit d'encaissement")
+    }
+    await user.click(screen.getByRole('button', { name: 'Créer la facture' }))
+    await waitFor(() => expect(ventesApi.facturerVente).toHaveBeenCalled())
+    const corps = ventesApi.facturerVente.mock.calls[0][1]
+    expect(corps.emettre).toBe(false)
+    expect(corps).not.toHaveProperty('paiements')
+  })
+
+  it("avec le droit d'encaissement : émission cochée d'office, aucune raison affichée", async () => {
+    monterAvec(['ventes_voir', 'encaisser'])
+    await attendreApercu()
+    const option = screen.getByRole('switch', { name: 'Émettre tout de suite' })
+    expect(option.getAttribute('aria-checked')).toBe('true')
+    expect(option.disabled).toBe(false)
+    expect(screen.queryByText(/droit d'encaissement/)).toBeNull()
   })
 
   it('brouillons_a_remplacer : confirmation listant les brouillons puis remplacer_brouillons', async () => {

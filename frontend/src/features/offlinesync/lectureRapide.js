@@ -24,12 +24,14 @@ const suivi = (type, id) => {
 }
 
 /** Rend la réponse de `appel`, ou rejette (code `REPLI_COPIE`) quand elle tarde et qu'une copie existe (à l'appelant de la
-    lire). `garder(reponse)` = ce qui va dans la copie ; `tard(reponse)` = la réponse arrivée après le repli, sauf si une
-    lecture plus récente est partie depuis. */
+    lire). `garder(reponse)` = ce qui va dans la copie ; `tard(reponse)` = la réponse arrivée après le repli, quel que soit
+    son délai (une relecture partie entre-temps, toutes les 10 s, ne la fait pas taire : elle vaut mieux que la copie), sauf
+    si une réponse plus récente est déjà là, ou si une saisie acceptée depuis attend sa propre relecture. */
 export function lectureRapide(type, id, appel, { garder, tard } = {}) {
   const s = suivi(type, id)
   s.rang += 1
   const rang = s.rang
+  const partie = Date.now()
   return new Promise((rendre, rejeter) => {
     let finie = false
     let repliee = false
@@ -48,7 +50,7 @@ export function lectureRapide(type, id, appel, { garder, tard } = {}) {
       if (recente) s.livre = rang
       if (repliee && recente) {
         Promise.resolve(readCache.put(type, id, garder(reponse))).catch(() => undefined)
-        if (rang === s.rang) tard?.(reponse)
+        if (rang === s.rang || ecriteLe < partie) tard?.(reponse)
       }
       rendre(reponse)
     }, (err) => { clore(); rejeter(err) })
@@ -60,26 +62,30 @@ const abonnes = new Set()
 const tardifs = new Set()
 let copieDu = null
 let arrivee = null
+let servies = 0 // réponses du serveur : l'heure d'une copie lue pendant que l'une d'elles arrivait ne se dit plus
 const dater = (valeur) => { if (valeur !== copieDu) { copieDu = valeur; abonnes.forEach((f) => f()) } }
 export const copieDeTournee = {
   lire: () => copieDu,
   suivre: (f) => { abonnes.add(f); return () => abonnes.delete(f) },
 }
+const duServeur = () => { servies += 1; dater(null) }
 /** `relire` est appelé quand la réponse arrive après le repli : sa lecture reçoit cette réponse, sans nouvelle requête. */
 export const surTourneeTardive = (relire) => { tardifs.add(relire); return () => tardifs.delete(relire) }
 
 export function tourneeRapide(date, appel) {
   if (arrivee?.date === date) return Promise.resolve(arrivee.reponse)
+  const avant = servies
   return lectureRapide('tournee', date, appel, {
     garder: (r) => r.data?.stops ?? [],
     tard: (reponse) => {
-      dater(null)
+      duServeur()
       arrivee = { date, reponse }
       try { tardifs.forEach((f) => f()) } finally { arrivee = null }
     },
-  }).then((r) => { dater(null); return r }, async (err) => {
+  }).then((r) => { duServeur(); return r }, async (err) => {
     if (!(err?.response?.status < 500)) {
-      dater((await Promise.resolve(readCache.get('tournee', date)).catch(() => null))?.cachedAt ?? null)
+      const copie = await Promise.resolve(readCache.get('tournee', date)).catch(() => null)
+      if (servies === avant) dater(copie?.cachedAt ?? null)
     }
     throw err
   })

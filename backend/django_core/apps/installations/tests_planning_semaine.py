@@ -1009,6 +1009,28 @@ class RelectureProduitPlanningTests(TestCase):
         self.assertEqual((remede['equipe_id'], remede['technicien_id'], remede['date']),
                          (karim.id, youssef.id, '2026-12-24'))
 
+    def test_equipes_sorties_d_aujourd_hui_compte_les_equipes_du_planning(self):
+        """Trois équipes dont une sans chantier, et un technicien seul en route :
+        « Aujourd'hui » dit 2 sur 3 (il disait 3 sur 4), les équipes de cette page."""
+        from core.dates import aujourd_hui_local
+        jour = aujourd_hui_local()
+        karim, _ = [Equipe.objects.create(company=self.company, nom=nom)
+                    for nom in ('Équipe Karim', 'Équipe Youssef')]
+        seul = User.objects.create_user(
+            username=f'seul-{next(_seq)}', password='x', company=self.company,
+            role=Role.objects.get(company=self.company, nom='Technicien'))
+        for qui in ({'equipe_ref': self.equipe}, {'equipe_ref': karim}, {'technicien': seul}):
+            Intervention.objects.create(
+                company=self.company, installation=self._chantier('Villa'),
+                type_intervention='pose', date_prevue=jour, statut='en_route', **qui)
+        r = self.api.get('/api/django/installations/chantiers/aujourdhui/')
+        self.assertEqual(r.status_code, 200, r.data)
+        bloc = r.data['equipes_sorties']
+        self.assertEqual((bloc['sorties'], bloc['total']), (2, 3))
+        semaine = self._get(debut=jour - datetime.timedelta(days=jour.weekday())).data
+        self.assertEqual({e['equipe_id'] for e in semaine['equipes'] if e['equipe_id']},
+                         {d['equipe_id'] for d in bloc['detail'] if d['equipe_id']})
+
     def test_nombre_de_requetes_constant(self):
         """Les clés ajoutées sont lues EN LOT : 2 ou 6 chantiers, même nombre de
         requêtes (échouerait avec une lecture par carte)."""

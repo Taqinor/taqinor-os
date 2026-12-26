@@ -75,6 +75,12 @@
 .chantiers-v2 button.ch-toit__envoi { position: relative; flex: none; }
 .chantiers-v2 button.ch-toit__envoi::before { content: ''; position: absolute; inset: -8px -4px; }
 .chantiers-v2 .ch-toit__corps { display: flex; flex: 1 1 auto; flex-direction: column; gap: 8px; padding: 10px 12px 8px; }
+/* Le rappel de « Ma journée » (chargement non confirmé), écrit pour le navy, ici sur fond clair. */
+.chantiers-v2.ch-toit .ch-journee__retenue {
+  margin-top: 0; padding: 10px 12px; border-radius: var(--ch-rayon-tuile); color: var(--ch-texte-1);
+  border: 1px solid color-mix(in srgb, var(--ch-or) 45%, var(--ch-surface)); background: color-mix(in srgb, var(--ch-or) 14%, var(--ch-surface));
+}
+.chantiers-v2.ch-toit .ch-journee__retenue button { border-color: var(--ch-filet); background: var(--ch-surface); color: var(--ch-texte-1); }
 .chantiers-v2 .ch-toit__progression { display: flex; align-items: center; gap: 12px; min-height: 22px; }
 .chantiers-v2 .ch-toit__barres { display: flex; flex: 1 1 auto; gap: 4px; }
 .chantiers-v2 .ch-toit__barres span { flex: 1 1 0; height: 5px; border-radius: 3px; background: var(--ch-a-venir); }

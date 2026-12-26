@@ -64,6 +64,7 @@ import AvisPhotoSecurite from './terrain/AvisPhotoSecurite'
 import { arretAvecSaisies, direRefus, lireCoches, pointsAvecCoches, renvoyerRefus, useSaisiesEnAttente } from './terrain/saisiesEnAttente'
 import { phraseDuRefus, raisonEchec } from './terrain/raisonEchec'
 import PastilleEnvoi from './terrain/PastilleEnvoi'
+import ChargementNonConfirme from './terrain/ChargementNonConfirme'
 import { ecritureOuverte } from './ecritures'
 import { readCache } from '../offlinesync/readCache'
 import { surTourneeTardive } from '../offlinesync/lectureRapide'
@@ -1723,6 +1724,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
           <p className="ch-toit__compte">{journeeFinie ? <b>Journée terminée</b>
             : <><b>{courant + 1}</b> sur 5 aujourd'hui</>}</p>
         </div>
+        <ChargementNonConfirme stop={stop} onConfirmer={() => setDetail('prep')} />
         {journeeFinie ? <ol className="ch-toit__liste">{[0, 1, 2, 3, 4].map(ligne)}</ol> : (<>
         {courant > 0 && <ol className="ch-toit__liste">{[0, 1].slice(0, courant).map(ligne)}</ol>}
         <section className="ch-toit__courante" data-etape={ETAPES_TOIT[courant][0]}>

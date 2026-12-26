@@ -853,6 +853,48 @@ describe('Rafale — chaque photo à son emplacement', () => {
   })
 })
 
+// Sortie de lot 5, D2 — après le check-in, « Sur le toit » taisait le chargement non confirmé que « Ma journée » dit.
+describe('Sur le toit — arrivée déclarée, chargement pas confirmé', () => {
+  const arret = (plus) => ({
+    ...exempleContrat('installations', 'ma_tournee_journee').stops[0], id: 77, installation: 40, statut: 'a_preparer',
+    arrivee_site_le: new Date().toISOString(), retour_depot_le: null, preparation_confirmee: false, ...plus,
+  })
+  const monter = async (plus) => {
+    render(<MemoryRouter><SurLeToit intervention={arret(plus)} /></MemoryRouter>)
+    await screen.findByText(/sur 5 aujourd'hui/)
+  }
+  beforeEach(() => {
+    reseau.mockReturnValue(true)
+    api.getPhotos.mockResolvedValue({ data: { autres: [], obligatoires_manquants: [], groupes: {} } })
+    api.getSafety.mockResolvedValue({ data: { signe: true, items: [] } })
+    api.getChecklist.mockResolvedValue({ data: { items: [] } })
+    api.getSerialsAttendus.mockResolvedValue({ data: [] })
+    api.getPreparation?.mockResolvedValue({ data: { completion: 0, materiel: [], outils: [] } })
+  })
+
+  it('le rappel de Ma journée est dit, et son geste ouvre la préparation', async () => {
+    await monter()
+    expect(screen.getByText(/^Arrivée déclarée à .*« À préparer » : le chargement n.est pas confirmé\.$/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmer le chargement' }))
+    expect(await screen.findByText('Tout le détail')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Préparation', pressed: true })).toBeInTheDocument()
+  })
+
+  it.each([
+    ['chargement confirmé', { preparation_confirmee: true }],
+    ['statut déjà « sur site »', { statut: 'sur_site' }],
+  ])('%s : rien à rappeler', async (_cas, plus) => {
+    await monter(plus)
+    expect(screen.queryByText(/chargement n.est pas confirmé/)).toBeNull()
+  })
+
+  it('sans le droit de confirmer : prévenir le responsable, sans bouton', async () => {
+    await monter({ ecritures: { confirmer_charge: false } })
+    expect(screen.getByText(/pas confirmé\. Prévenez votre responsable\.$/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Confirmer le chargement' })).toBeNull()
+  })
+})
+
 describe('D-CHL5-75 — aucune photo de chantier avant la sécurité signée', () => {
   const PHRASE = 'Photo possible une fois la sécurité signée.'
   const consignes = (signe) => ({ data: { signe, items: [{ cle: 'epi', libelle: 'EPI portés', coche: true }] } })

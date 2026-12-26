@@ -366,7 +366,7 @@ class SyntheseChantiersTests(TestCase):
 
         Intervention.objects.filter(pk=interv.pk).update(arrivee_site_le=timezone.now())
         data = self._get('aujourdhui')
-        self.assertEqual((data['equipes_sorties']['sorties'], data['equipes_sorties']['total']), (1, 1))
+        self.assertEqual((data['equipes_sorties']['sorties'], data['equipes_sorties']['total']), (0, 0))
         self.assertEqual(data['equipes_sorties']['detail'][0]['statut'], 'sur_site')
         terrain = data['sur_le_terrain'][0]
         self.assertEqual((terrain['installation_id'], terrain['equipe'], terrain['statut']),
@@ -448,7 +448,7 @@ class SyntheseChantiersTests(TestCase):
 
         Intervention.objects.filter(installation=inst).update(statut='en_route')
         data = self._get('aujourdhui')
-        self.assertEqual((data['equipes_sorties']['sorties'], data['equipes_sorties']['total']), (1, 2))
+        self.assertEqual((data['equipes_sorties']['sorties'], data['equipes_sorties']['total']), (0, 1))
         terrain = {t['equipe']: t['statut'] for t in data['sur_le_terrain']}
         self.assertEqual(terrain, {'Youssef Technicien': 'en_route', 'Équipe Karim': 'pas_parti'})
 
@@ -1608,8 +1608,8 @@ class ContratLot3SyntheseTests(TestCase):
     def test_equipes_sorties_total_est_le_nombre_d_equipes(self):
         """« Équipes sorties : N sur 5 » pour TROIS équipes : deux techniciens
         seuls, pas partis, gonflaient le total (``len(detail)``). Le total est
-        le nombre d'équipes actives ; un technicien seul ne s'y ajoute que
-        lorsqu'il sort, dans ``sorties`` aussi ; il reste dans ``detail``."""
+        le nombre d'équipes actives ; un technicien seul, même sorti, ne s'y
+        ajoute pas, ni à ``sorties`` ; il reste dans ``detail``."""
         from apps.installations.models import Equipe, Intervention
         for nom in ('Équipe Hamza', 'Équipe Karim', 'Équipe Youssef'):
             Equipe.objects.create(company=self.company, nom=nom)
@@ -1623,7 +1623,7 @@ class ContratLot3SyntheseTests(TestCase):
         self.assertEqual((bloc['sorties'], bloc['total'], len(bloc['detail'])), (0, 3, 5))
         Intervention.objects.filter(pk=seuls[0].pk).update(statut='en_route')
         bloc = self._get('aujourdhui')['equipes_sorties']
-        self.assertEqual((bloc['sorties'], bloc['total'], len(bloc['detail'])), (1, 4, 5))
+        self.assertEqual((bloc['sorties'], bloc['total'], len(bloc['detail'])), (0, 3, 5))
 
     def test_equipier_non_designe_voit_son_equipe_sortie(self):
         """L'équipe est sur site, le chef est le technicien désigné : son

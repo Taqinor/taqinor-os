@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import usePhotosReservees, { PHOTOS_RESERVEES } from '../fiche/usePhotosReservees'
 import { bilanConstats, constatNettoye, constatsClient } from './pointsRecette'
 import { Coche } from './pictos'
 
@@ -7,14 +8,15 @@ const PUCE = { oui: '✓', non: '✕', vide: '…', info: 'i' }
 /** Un constat ou un essai. Une photo que ce compte ne peut pas ouvrir se dit, elle ne vaut plus une preuve à l'écran. */
 function Ligne({ p }) {
   const [illisible, setIllisible] = useState(null)
-  const fermee = !!p.photo && illisible === p.photo
+  const reservee = usePhotosReservees() && !!p.photo
+  const fermee = reservee || (!!p.photo && illisible === p.photo)
   const etat = fermee ? 'info' : p.etat
   return (
     <li data-etat={etat}>
       <span className="ch-reception__puce" aria-hidden="true">{PUCE[etat]}</span>
       <span><strong>{p.titre}</strong>
         <small className="ch-reception__mesure">{[p.mesure, p.attendu].filter(Boolean).map((t) => `${t} · `).join('')}
-          <span className="ch-reception__mot">{fermee ? "La photo ne s'ouvre pas ici" : p.mot}</span></small></span>
+          <span className="ch-reception__mot">{reservee ? PHOTOS_RESERVEES : fermee ? "La photo ne s'ouvre pas ici" : p.mot}</span></small></span>
       {p.photo && !fermee ? (
         <img className="ch-reception__preuve" src={p.photo} alt="Le chantier nettoyé" onError={() => setIllisible(p.photo)} />
       ) : null}

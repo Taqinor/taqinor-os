@@ -64,6 +64,7 @@ import { SignatureClientPanel } from '../../features/installations/SignatureClie
 import ChantierChecklist from '../installations/ChantierChecklist'
 import ManqueMateriel from '../../features/installations/terrain/ManqueMateriel'
 import { direDemande } from '../../features/installations/terrain/direDemande'
+import ChargementNonConfirme from '../../features/installations/terrain/ChargementNonConfirme'
 import BarreJournee from '../../features/installations/terrain/BarreJournee'
 import useLignesEntieres from '../../features/installations/terrain/useLignesEntieres'
 import PastilleEnvoi from '../../features/installations/terrain/PastilleEnvoi'
@@ -74,6 +75,7 @@ import TourneeStops from '../../features/installations/TourneeStops'
 import AFaireAujourdhui from '../../features/offlinesync/mobile/AFaireAujourdhui'
 import MeteoTerrainCard from '../../features/installations/MeteoTerrainCard'
 import { readCache } from '../../features/offlinesync/readCache'
+import { surTourneeTardive } from '../../features/offlinesync/lectureRapide'
 import { prefetchRoute } from '../../router/prefetchMap'
 import {
   chargementAConfirmer, declareAujourdhui, estDuJour, etatJournee, finDeJourneeLe, finDuSuivi,
@@ -456,16 +458,7 @@ function ChantierEnCours({ stop, onToit, onLigne, gps = null }) {
           </div>)}
         {/* ACHT1516 — refus de contact : la phrase du serveur, telle quelle. */}
         {contact.motif && <p id="mj-contact-refus" className="ch-journee__contact-refus">{contact.motif}</p>}
-        {declare && chargementAConfirmer(stop) && (
-          <div className="ch-journee__retenue">
-            <p role="status">{surSite ? 'Arrivée déclarée' : 'Départ déclaré'} à {heure(declare.le)}. L&apos;intervention reste
-              « {interventionStatusLabel(stop.statut)} » : le chargement n&apos;est pas confirmé.
-              {!ecritureOuverte(stop, 'confirmer_charge') && ' Prévenez votre responsable.'}</p>
-            {ecritureOuverte(stop, 'confirmer_charge') && (
-              <button type="button" onClick={() => onLigne(stop, 'prep')}>
-                <Package className="size-5" aria-hidden="true" /> Confirmer le chargement
-              </button>)}
-          </div>)}
+        <ChargementNonConfirme stop={stop} onConfirmer={() => onLigne(stop, 'prep')} />
       </section>
       <section className="ch-journee__bloc" aria-labelledby="mj-afaire-titre">
         <div className="ch-journee__h2-rang">
@@ -846,12 +839,17 @@ export default function MaJourneePage() {
       })
     }
   }, [])
-  const load = useCallback(() => (!peutLire ? Promise.resolve([]) : installationsApi
+  // Les arrêts de la dernière réponse du serveur : une lecture qui échoue après elle ne remet pas la copie à l'écran.
+  const serviRef = useRef(null)
+  const load = useCallback(() => {
+    const avant = serviRef.current
+    return (!peutLire ? Promise.resolve([]) : installationsApi
     // Pas de message passager : une lecture ratée est dite par l'écran lui-même.
     .getMaTournee(today, { suppressErrorToast: true })
     .then((r) => {
       // Réponse : { date, stops: [ {...intervention, itineraire_url} ] }.
       const stops = r.data?.stops ?? []
+      serviRef.current = stops
       setRows(stops)
       setTourneeServie(r.data ?? null)
       // ACHT1341 — `demain` (clé additive) : `null` = rien demain ; absente = inconnu.
@@ -909,6 +907,7 @@ export default function MaJourneePage() {
     // vide « aucune intervention » qui ferait croire à une journée libre.
     .catch((e) => Promise.all(['tournee', 'demain'].map((cle) => readCache.get(cle, today).catch(() => null))) // copie illisible = sans copie
       .then(([entree, garde]) => {
+        if (serviRef.current !== avant) return serviRef.current
         setARelire(!(e?.response?.status < 500))
         if (!e?.response) premiereErreurDeLaCoupure() // dite par l'écran
         setDemain(garde?.data.demain) // dernière valeur connue ; sans copie : illisible
@@ -921,8 +920,11 @@ export default function MaJourneePage() {
         return entree.data
       })
       .catch(() => { setRows([]); setErreur(true); return [] }))
-    .finally(() => setLoading(false))), [today, peutLire, garderFeuilles])
+    .finally(() => setLoading(false)))
+  }, [today, peutLire, garderFeuilles])
   useEffect(() => { load() }, [load])
+  // Le serveur a répondu après le repli sur la copie : sa réponse la remplace, quel que soit son délai.
+  useEffect(() => surTourneeTardive(() => { load() }), [load])
   // Tour 7 — « Tournée indisponible » avec du réseau restait affichée : l'écran relit seul toutes les
   // 10 s tant que la lecture échoue, et dès le retour du réseau. Plus rien une fois lue.
   const coupeRef = useRef(false)
