@@ -16,29 +16,20 @@ Dernière écriture : 26/12/2026, session 2 (lot 1, serveur).
 - Déploiement : jamais par ces sessions, geste de Reda.
 
 ## Écrans (session front, 26/12/2026)
-« FIDÈLE » = capture à la taille de la planche, posée à côté d'elle, jugée par un relecteur NEUF (`banc/verdicts/`). Données simulées par le banc :
-aucun écran n'a encore été essayé contre un vrai serveur, un vrai téléphone ou une vraie caméra. Rien n'est déployé.
+« FIDÈLE » = capture à la taille de la planche, posée à côté d'elle, jugée par un relecteur NEUF (`banc/verdicts/`), sur les données simulées du banc.
+Les écrans ont ensuite été joués contre un vrai serveur jetable (données de démo, bureau et téléphone émulé) : les gestes et le stock y sont exacts,
+les défauts d'écran trouvés sont corrigés. Pas encore essayé : un vrai téléphone, une vraie caméra. Rien n'est déployé.
 
-| Planche | État au 26/12 | Branche | Attend du serveur |
-|---|---|---|---|
-| Coque (rail, bandeau, onglets) | fusionnée (PR #1750) | main | rien |
-| Plus | FIDÈLE, PR #1754 | `claude/l5-stock-plus-liens` | rien |
-| Main (Aujourd'hui) | FIDÈLE | `claude/l5-stock-ecrans` | lot 1 |
-| Produits | FIDÈLE | `claude/l5-stock-ecrans` | lot 1 (filtre par lieu, états) |
-| Fiche | FIDÈLE | `claude/l5-stock-ecrans` | lot 1 (promis, numéros au journal) |
-| Numero, TelNumero | FIDÈLE | `claude/l5-stock-ecrans` | lot 1 (bilan), lot 2 (frise) |
-| Demarrage | FIDÈLE, derniers défauts de code corrigés | `claude/l5-stock-ecrans` | rien ; lot 2 (avancement, annulation) |
-| Inventaire, TelComptage | FIDÈLE | `claude/l5-stock-ecrans` | lot 1 (feuille remplie et démarrée) |
-| TelAccueil, TelAccueilTech, TelProduit | FIDÈLE | `claude/l5-stock-ecrans` | lot 1 |
-| TelCharger, TelRendre | FIDÈLE | `claude/l5-stock-ecrans` | lot 1 (`chantier_requis`) |
-| Mouvements | FIDÈLE | `claude/l5-stock-ecrans` | lot 1 (`gestes/sortir/`, clé de `rebuter`) |
-| Achats | FIDÈLE | `claude/l5-stock-ecrans` | lot 1 ; lot 2 (`envoi` du bon) |
-| Reception, TelReception | FIDÈLE | `lane/l5stk-reception` | lot 2 (brouillon, `autres`, abîmés) |
+| Planche | État au 26/12 | Branche |
+|---|---|---|
+| Coque, Plus | fusionnées (PR #1750, #1754) | main |
+| Main, Produits, Fiche, Achats, Mouvements, Inventaire, Numero, Demarrage | FIDÈLE | `claude/l5-stock-ecrans`, après le lot serveur 1 (PR #1753) |
+| TelAccueil, TelAccueilTech, TelProduit, TelCharger, TelRendre, TelComptage, TelNumero | FIDÈLE | la même |
+| Reception, TelReception | FIDÈLE | `claude/l5-stock-ecrans-lot2`, après le lot serveur 2 (PR #1755) |
+| Frise d'un numéro, avancement du démarrage, `envoi` d'un bon, relances, pose du jour | construits, à relire à côté de leur planche | `claude/l5-stock-ecrans-lot2` |
 
-En attendant le lot 2, `/stock/recevoir` mène à l'écran de réception actuel, sur la commande demandée (`adresses/Reception.jsx`). À la fusion de
-`lane/l5stk-reception`, remettre la version `ParForme` de ce fichier (celle de la lane).
-
-Ne pas livrer un écran avant le lot serveur cité : un champ ignoré en silence ou un filtre non lu montrerait du faux.
+Avant la fusion du lot 2, `/stock/recevoir` mène à l'écran de réception actuel, sur la commande demandée (`adresses/Reception.jsx`) ; le lot 2 remet
+la version `ParForme`. Un écran ne se livre jamais avant le lot serveur cité : un champ ignoré en silence montrerait du faux.
 
 ### Choix pris par la session front, sans question à Reda (réversibles)
 - L'ancien catalogue complet reste ouvert à `/stock/catalogue` ; « Plus » y renvoie pour les outils non redessinés.
@@ -50,6 +41,7 @@ Ne pas livrer un écran avant le lot serveur cité : un champ ignoré en silence
 - Une quantité choisie dans un brouillon d'achat ne grossit jamais seule : ce qui manque encore se propose par un geste (« Ajouter 3 »).
 - Un brouillon de réception sans réseau reste sur l'appareil, un seul par commande ; il n'entre pas dans la file.
 - Un courriel dont la réponse s'est perdue ne se renvoie qu'avec un accord explicite.
+- Sur l'accueil, les poses du jour passent avant les livraisons.
 
 **Correction de Reda (26/12, en cours de session), mot pour mot** : « when you said i want it an l5 you were wrong i
 wanted an l5 with multiple extra rounds of reasearch and enhancement before making the maquete ». Donc : plusieurs tours
