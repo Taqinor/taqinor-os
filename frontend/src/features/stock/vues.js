@@ -38,17 +38,16 @@ const VUE_DE = {
   '/stock/charger': 'mouvements',
   '/stock/rendre': 'mouvements',
   '/stock/inventaire': 'inventaire',
-  '/stock/compter': 'inventaire',
 }
 const ONGLET_DE = {
   '/stock/aujourdhui': 'accueil',
   '/stock/recevoir': 'accueil',
-  '/stock/compter': 'accueil',
+  '/stock/inventaire': 'accueil', // au téléphone, compter s'ouvre depuis l'accueil
   '/stock/chercher': 'chercher',
   '/stock/produits': 'chercher',
   '/stock/numero': 'chercher',
   '/stock/charger': 'chargements',
-  '/stock/rendre': 'chargements',
+  '/stock/rendre': 'accueil',
 }
 const couvre = (prefixe, chemin) => chemin === prefixe || chemin.startsWith(`${prefixe}/`)
 function selon(table, chemin) {

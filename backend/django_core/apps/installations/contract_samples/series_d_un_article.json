@@ -1,0 +1,30 @@
+{
+  "endpoint": "GET /api/django/installations/series-entrepot/",
+  "pourquoi": "Les numéros de série d'un article au dépôt, lus par la Fiche, « Suivre un numéro » et « Est-ce qu'on l'a ? ». Filtres : `produit`, `statut`, `numero_serie` (partie d'un numéro), `emplacement`. Statuts d'aujourd'hui : `en_stock` (libre), `reserve` (promis à `installation`), `sorti`, `retourne`. `installation_nom` et `emplacement_nom` sont les clés neuves. La vie datée d'un numéro viendra avec ASTK294. Aucun prix.",
+  "exemple": {
+    "count": 1,
+    "next": null,
+    "previous": null,
+    "results": [
+      {
+        "id": 77,
+        "produit": 9,
+        "produit_nom": "Onduleur réseau Huawei 6 kW",
+        "numero_serie": "HW6K-2611-0412",
+        "emplacement": 1,
+        "emplacement_nom": "Dépôt principal",
+        "bin": null,
+        "bin_code": null,
+        "statut": "reserve",
+        "statut_display": "Réservé",
+        "installation": 41,
+        "installation_nom": "Villa Idrissi",
+        "reference_reception": null,
+        "note": null,
+        "created_by": 7,
+        "date_creation": "2026-11-12T10:20:00+01:00",
+        "date_modification": "2026-12-20T09:00:00+01:00"
+      }
+    ]
+  }
+}
