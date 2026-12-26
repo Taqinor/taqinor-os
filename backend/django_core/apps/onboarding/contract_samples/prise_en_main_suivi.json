@@ -1,0 +1,71 @@
+{
+  "endpoint": "GET /api/django/onboarding/prise-en-main/suivi/",
+  "pourquoi": "PEM1. Ce que lisent le Directeur et le référent : pour chaque employé, les mêmes clés que `prise_en_main_moi.json`, plus sa situation (en_cours, terminee, non_accordee), ce qui le bloque et si « Prêt » peut être validé. Tout est calculé par le serveur ; le référent ne reçoit que ses employés.",
+  "exemple": {
+    "en_cours": 2, "a_aider": 1,
+    "employes": [
+      {
+        "employe": {"id": 31, "nom": "Anas Berrada", "role": "Technicien", "telephone": "+212600000031", "arrive_le": "2026-12-28"},
+        "situation": "en_cours", "a_aider": true, "blocage": {"geste": "scanner_series", "jours": 3, "ouvertures": 4},
+        "dernier_fait": {"geste": "signer_fin_journee", "fait_le": "2026-12-30T17:20:00+01:00", "preuve": "Villa Bennani"},
+        "validation_possible": false, "validation_raison": "Il reste 2 gestes à faire cette semaine.", "accorde": true, "profil": "debute",
+        "referent": {"id": 14, "nom": "Hamza Alaoui", "role": "Technicien", "telephone": "+212600000014"}, "mot": null, "plus_tard_le": null,
+        "reponse_referent": null, "pret": null, "geste_suivant": "scanner_series",
+        "paliers": [
+          {"cle": "aujourd_hui", "titre": "Aujourd'hui", "faits": 5, "total": 5, "termine_le": "2026-12-28T11:40:00+01:00", "gestes": [
+              {"cle": "ouvrir_ma_journee", "titre": "Ouvrir Ma journée", "pourquoi": "Vos chantiers du jour sont là, dans l'ordre.", "se_coche_quand": "Ma journée est ouverte", "module": "Ma journée", "chemin": "/ma-journee", "ancre": "geste-ouvrir-ma-journee", "etat": "fait", "fait_le": "2026-12-28T07:52:00+01:00", "preuve": "Votre journée"},
+              {"cle": "cocher_materiel", "titre": "Cocher le matériel", "pourquoi": "Rien ne manque une fois sur place.", "se_coche_quand": "le matériel est confirmé", "module": "Ma journée", "chemin": "/ma-journee", "ancre": "geste-cocher-materiel", "etat": "fait", "fait_le": "2026-12-28T07:58:00+01:00", "preuve": "Villa Bennani"},
+              {"cle": "pointer_arrivee", "titre": "Pointer l'arrivée", "pourquoi": "Le bureau sait que vous êtes sur place.", "se_coche_quand": "l'arrivée est pointée", "module": "Ma journée", "chemin": "/ma-journee", "ancre": "geste-pointer-arrivee", "etat": "fait", "fait_le": "2026-12-28T08:05:00+01:00", "preuve": "Villa Bennani"},
+              {"cle": "signer_securite", "titre": "Contrôle sécurité et signature", "pourquoi": "Personne ne monte sur le toit sans protection.", "se_coche_quand": "le contrôle sécurité est signé", "module": "Chantier", "chemin": "/ma-journee", "ancre": "geste-signer-securite", "etat": "fait", "fait_le": "2026-12-28T08:18:00+01:00", "preuve": "Villa Bennani"},
+              {"cle": "prendre_photos", "titre": "Prendre les photos", "pourquoi": "Les photos prouvent le travail fait.", "se_coche_quand": "une photo du chantier est enregistrée", "module": "Chantier", "chemin": "/ma-journee", "ancre": "geste-prendre-photos", "etat": "fait", "fait_le": "2026-12-28T11:40:00+01:00", "preuve": "Villa Bennani"}
+            ]},
+          {"cle": "cette_semaine", "titre": "Cette semaine", "faits": 4, "total": 6, "termine_le": null, "gestes": [
+              {"cle": "remplir_fiche", "titre": "Remplir la fiche", "pourquoi": "Le bureau a les mesures sans vous rappeler.", "se_coche_quand": "la fiche du chantier est remplie", "module": "Chantier", "chemin": "/ma-journee", "ancre": "geste-remplir-fiche", "etat": "fait", "fait_le": "2026-12-28T16:10:00+01:00", "preuve": "Villa Bennani"},
+              {"cle": "scanner_series", "titre": "Scanner les numéros de série", "pourquoi": "La garantie suit chaque panneau posé.", "se_coche_quand": "un numéro de série est enregistré", "module": "Chantier", "chemin": "/ma-journee", "ancre": "geste-scanner-series", "etat": "a_faire", "fait_le": null, "preuve": null},
+              {"cle": "noter_consommation", "titre": "Noter la consommation", "pourquoi": "Le stock reste juste après le chantier.", "se_coche_quand": "le matériel utilisé est noté", "module": "Chantier", "chemin": "/ma-journee", "ancre": "geste-noter-consommation", "etat": "fait", "fait_le": "2026-12-28T16:25:00+01:00", "preuve": "Villa Bennani"},
+              {"cle": "signaler_reserve", "titre": "Signaler une réserve", "pourquoi": "Un défaut écrit est un défaut réparé.", "se_coche_quand": "une réserve est enregistrée", "module": "Chantier", "chemin": "/ma-journee", "ancre": "geste-signaler-reserve", "etat": "fait", "fait_le": "2026-12-29T10:15:00+01:00", "preuve": "Villa Bennani"},
+              {"cle": "signer_fin_journee", "titre": "Signature du client et fin de journée", "pourquoi": "Le client confirme le travail du jour.", "se_coche_quand": "le client a signé et la journée est finie", "module": "Chantier", "chemin": "/ma-journee", "ancre": "geste-signer-fin-journee", "etat": "fait", "fait_le": "2026-12-30T17:20:00+01:00", "preuve": "Villa Bennani"},
+              {"cle": "cloturer_chantier", "titre": "Clôturer", "pourquoi": "Le chantier passe à la suite sans attendre.", "se_coche_quand": "l'intervention est terminée", "module": "Chantier", "chemin": "/ma-journee", "ancre": "geste-cloturer-chantier", "etat": "a_faire", "fait_le": null, "preuve": null}
+            ]},
+          {"cle": "ensuite", "titre": "Ensuite", "faits": 0, "total": 2, "termine_le": null, "gestes": [
+              {"cle": "traiter_ticket", "titre": "Traiter un ticket SAV", "pourquoi": "Le client en panne a sa réponse.", "se_coche_quand": "un ticket est résolu", "module": "SAV", "chemin": "/sav", "ancre": "geste-traiter-ticket", "etat": "a_faire", "fait_le": null, "preuve": null},
+              {"cle": "mouvement_stock", "titre": "Faire un mouvement de stock", "pourquoi": "Le dépôt sait ce qui est sorti.", "se_coche_quand": "un mouvement est enregistré", "module": "Stock", "chemin": "/stock/mouvements", "ancre": "geste-mouvement-stock", "etat": "a_faire", "fait_le": null, "preuve": null}
+            ]}
+        ]
+      },
+      {
+        "employe": {"id": 32, "nom": "Yasmine El Fassi", "role": "Commercial", "telephone": "+212600000032", "arrive_le": "2027-01-04"},
+        "situation": "en_cours", "a_aider": false, "blocage": null,
+        "dernier_fait": {"geste": "noter_appel", "fait_le": "2027-01-04T10:31:00+01:00", "preuve": "M. Karim Bennis (Casablanca)"},
+        "validation_possible": false, "validation_raison": "Il reste 1 geste à faire aujourd'hui et 5 cette semaine.", "accorde": true,
+        "profil": "metier", "referent": {"id": 12, "nom": "Salma Idrissi", "role": "Commercial", "telephone": "+212600000012"}, "mot": null,
+        "plus_tard_le": null, "reponse_referent": null, "pret": null, "geste_suivant": "envoyer_whatsapp",
+        "paliers": [
+          {"cle": "aujourd_hui", "titre": "Aujourd'hui", "faits": 2, "total": 3, "termine_le": null, "gestes": [
+              {"cle": "ouvrir_file_du_jour", "titre": "Ouvrir ma file du jour", "pourquoi": "Vous voyez d'un coup qui appeler aujourd'hui.", "se_coche_quand": "la file du jour est ouverte", "module": "Suivi des leads", "chemin": "/crm/relances", "ancre": "geste-ouvrir-file-du-jour", "etat": "fait", "fait_le": "2027-01-04T09:12:00+01:00", "preuve": "Votre file du jour"},
+              {"cle": "noter_appel", "titre": "Appeler et noter le résultat", "pourquoi": "La suite se prépare toute seule selon la réponse du client.", "se_coche_quand": "le résultat d'un appel est noté", "module": "Suivi des leads", "chemin": "/crm/relances", "ancre": "geste-noter-appel", "etat": "fait", "fait_le": "2027-01-04T10:31:00+01:00", "preuve": "M. Karim Bennis (Casablanca)"},
+              {"cle": "envoyer_whatsapp", "titre": "Envoyer le message WhatsApp de l'étape", "pourquoi": "Le client a de vos nouvelles, le texte est déjà prêt.", "se_coche_quand": "WhatsApp est ouvert depuis la fiche", "module": "Suivi des leads", "chemin": "/crm/relances", "ancre": "geste-envoyer-whatsapp", "etat": "a_faire", "fait_le": null, "preuve": null},
+              {"cle": "fixer_rappel", "titre": "Fixer un rappel", "pourquoi": "Le client est rappelé le jour où il l'a demandé.", "se_coche_quand": "un rappel est enregistré", "module": "Suivi des leads", "chemin": "/crm/relances", "ancre": "geste-fixer-rappel", "etat": "sait_deja", "fait_le": null, "preuve": "Coché par Reda, à l'accord"}
+            ]},
+          {"cle": "cette_semaine", "titre": "Cette semaine", "faits": 0, "total": 5, "termine_le": null, "gestes": [
+              {"cle": "planifier_visite", "titre": "Planifier une visite", "pourquoi": "Le technicien sait où aller et quand.", "se_coche_quand": "une visite a une date", "module": "Visites", "chemin": "/crm/relances", "ancre": "geste-planifier-visite", "etat": "a_faire", "fait_le": null, "preuve": null},
+              {"cle": "creer_devis", "titre": "Faire un premier devis", "pourquoi": "Le client a un prix clair, avec son étude.", "se_coche_quand": "un devis est créé", "module": "Devis", "chemin": "/ventes/devis/nouveau", "ancre": "geste-creer-devis", "etat": "a_faire", "fait_le": null, "preuve": null},
+              {"cle": "voir_pdf_devis", "titre": "Voir son PDF", "pourquoi": "Vous relisez ce que le client va recevoir.", "se_coche_quand": "le PDF du devis est ouvert", "module": "Devis", "chemin": "/ventes/devis", "ancre": "geste-voir-pdf-devis", "etat": "a_faire", "fait_le": null, "preuve": null},
+              {"cle": "envoyer_devis", "titre": "Envoyer le devis", "pourquoi": "Le client peut décider, et ses relances sont prévues.", "se_coche_quand": "le devis part au client", "module": "Devis", "chemin": "/ventes/devis", "ancre": "geste-envoyer-devis", "etat": "a_faire", "fait_le": null, "preuve": null},
+              {"cle": "terminer_visite", "titre": "Enregistrer une visite sur place", "pourquoi": "Le devis s'appuie sur ce que vous avez vu.", "se_coche_quand": "la visite faite est enregistrée", "module": "Visites", "chemin": "/visites/:id", "ancre": "geste-terminer-visite", "etat": "a_faire", "fait_le": null, "preuve": null}
+            ]},
+          {"cle": "ensuite", "titre": "Ensuite", "faits": 0, "total": 2, "termine_le": null, "gestes": [
+              {"cle": "noter_decision", "titre": "Noter la décision du client", "pourquoi": "Le chantier peut se préparer dès que le client dit oui.", "se_coche_quand": "la décision est notée", "module": "Devis", "chemin": "/ventes/devis", "ancre": "geste-noter-decision", "etat": "a_faire", "fait_le": null, "preuve": null},
+              {"cle": "encaisser_paiement", "titre": "Encaisser un paiement", "pourquoi": "Le reste à payer du client est juste.", "se_coche_quand": "un paiement est enregistré", "module": "Paiements", "chemin": "/ventes/paiements", "ancre": "geste-encaisser-paiement", "etat": "a_faire", "fait_le": null, "preuve": null}
+            ]}
+        ]
+      },
+      {
+        "employe": {"id": 40, "nom": "Compte sous-traitant", "role": "Technicien", "telephone": "", "arrive_le": "2026-11-02"},
+        "situation": "non_accordee", "a_aider": false, "blocage": null, "dernier_fait": null, "validation_possible": false,
+        "validation_raison": null, "accorde": false, "profil": null, "referent": null, "mot": null, "plus_tard_le": null,
+        "reponse_referent": null, "pret": null, "geste_suivant": null, "paliers": []
+      }
+    ]
+  }
+}
