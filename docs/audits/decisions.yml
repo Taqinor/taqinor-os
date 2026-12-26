@@ -8876,6 +8876,15 @@ decisions:
     date: "2026-12-24"
     source: "décision prise par l'orchestrateur le 24/12/2026, à confirmer par le fondateur ; ce n'est pas une réponse de Reda ; règle : un chiffre client est réel, traçable, ou omis"
     taches: [ACAL765]
+  - id: D-ACAL-375
+    question: "Revues à l'écran : crée-t-on des sociétés d'essai dans l'ERP en ligne pour y jouer les parcours qui écrivent ?"
+    options:
+      - cle: societe_essai
+        texte: "Oui. Créée le 26/12/2026 après une sauvegarde de base : « Taqinor Essai » (slug taqinor-essai), directeur essai_admin sans mot de passe (le fondateur le pose et se connecte lui-même ; Claude n'en tape jamais sur l'hôte de production). Leads d'essai préfixés par session, e-mails en @example.invalid, téléphones inventés ; la vraie société reste en lecture seule ; un lot qui change un chiffre servi ou un PDF client est jugé d'abord sur la pile privée. La PR #1765 (réglage SOCIETES_ESSAI_SLUGS) coupe pour elle l'envoi CAPI « devis signé » et quatre relances automatiques : aucun devis d'essai accepté avant son déploiement"
+    reponse: societe_essai
+    date: "2026-12-26"
+    source: "fondateur, le 26/12/2026 dans la conversation de l'orchestrateur (« oui crée la société d'essai », puis « crée une deuxième société […] et utilise-les »)"
+    taches: []
   - id: D-APOD-1
     question: "Le passe-outre du Directeur reconnaît le Directeur au droit « Voir le journal », que tout Administrateur peut octroyer à n'importe quel rôle : qui est Directeur ?"
     options:
