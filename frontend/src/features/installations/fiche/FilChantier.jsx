@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useIsMobile } from '../../../ui/ResponsiveDialog'
 import { VignettesServies } from './PhotoServie'
 import { phraseDuTitre } from './phrases'
+import { estMessageClient } from './messageClient'
 
 /* ACHT1201 — « Le fil du chantier » (maquette Fiche). Présentation pure : rend
    le fil servi (contrat chantier_fil.json), du plus récent au plus ancien ;
@@ -41,6 +42,14 @@ const compteurMateriel = (mat, servi) => {
   return m ? `${+m[1]} / ${+m[2]}` : null
 }
 
+// Maquette : deux vignettes puis « +7 ». Le total est celui que dit le titre servi
+// (« 9 photos ajoutées ») ; à défaut, celui des vignettes. Trois photos ou moins : toutes.
+const photosDe = (e) => {
+  const total = Math.max(Number(/^(\d+) photos?(?!\p{L})/u.exec(e.titre ?? '')?.[1] ?? 0), e.vignettes.length)
+  const montrees = e.vignettes.slice(0, total > Math.min(3, e.vignettes.length) ? 2 : 3)
+  return { vignettes: montrees, reste: total - montrees.length }
+}
+
 const instant = (e) => {
   const t = Date.parse(e.date_heure)
   return Number.isNaN(t) ? -Infinity : t
@@ -69,7 +78,7 @@ const styles = {
   // des 64 px de la maquette. Jour et heure restent sur deux lignes.
   entree: (dernier) => ({ display: 'flex', gap: 14, padding: '13px 0', lineHeight: 1.3, borderBottom: dernier ? 0 : '1px solid var(--ch-filet)' }),
   date: { flex: 'none', width: 64, fontSize: 12, lineHeight: 1.3, color: 'var(--ch-texte-3)', paddingTop: 2 },
-  detail: (genre) => ({ display: 'block', marginTop: 2, fontSize: 13, color: genre === 'message_client' ? 'var(--ch-or-texte)' : 'var(--ch-texte-2)' }),
+  detail: (message) => ({ display: 'block', marginTop: 2, fontSize: 13, color: message ? 'var(--ch-or-texte)' : 'var(--ch-texte-2)' }),
   // Maquette : vignettes de 44 px à droite de l'entrée, écart 4 px.
   vignettes: { flex: 'none', display: 'flex', gap: 4, alignSelf: 'flex-start' },
   vignette: { width: 44, height: 44, objectFit: 'cover', borderRadius: 8, background: 'var(--ch-surface-2)' },
@@ -226,10 +235,10 @@ export default function FilChantier({ fil, onNoter, onDeposer, filtre = null, on
                 <span style={styles.date}>{jour}{heure ? <><br />{heure}</> : null}</span>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <span style={{ display: 'block', fontWeight: 600 }}>{lisible(titre)}</span>
-                  {ligne ? <span style={styles.detail(e.genre)}>{ligne}</span> : null}
+                  {ligne ? <span style={styles.detail(estMessageClient(e))}>{ligne}</span> : null}
                 </div>
                 {Array.isArray(e.vignettes) && e.vignettes.length > 0 ? (
-                  <VignettesServies vignettes={e.vignettes.slice(0, 4)} style={styles.vignettes} styleImage={styles.vignette} />
+                  <VignettesServies {...photosDe(e)} onReste={onPastille ? () => onPastille('photos') : undefined} style={styles.vignettes} styleImage={styles.vignette} />
                 ) : null}
               </li>
             )

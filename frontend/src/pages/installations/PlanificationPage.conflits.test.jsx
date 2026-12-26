@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { screen, cleanup, waitFor, fireEvent, within } from '@testing-library/react'
 import { api, crm, preparer, appliquerFeuille, style, surLaCase, carteDe, renderPage, droits, lot3, avantLot3, cartesDe, poseLongue, servir, surDeuxLignes, bandeDe, ouvrirRemede, deuxSemaines, sansConflit, sansPhrase } from '../../test/planificationSemaineHarness'
 import userEvent from '@testing-library/user-event'
+import { proposesDe } from './PlanningSemaine.helpers'
 
 /* « Planning » (`/planification`) — les conflits, leur remède et « Proposé ici ». */
 
@@ -63,7 +64,7 @@ describe('PlanificationPage — Planning de la semaine : conflits', () => {
     const conflit = cases.filter((c) => c.getAttribute('data-conflit') === 'oui')
     expect(conflit).toHaveLength(1)
     expect(surLaCase(conflit[0], '.pl-carte')).toHaveLength(2)
-    expect(surLaCase(conflit[0], '.pl-case__alerte').map((e) => e.textContent)).toEqual(['En doubleDeux chantiers le même jour'])
+    expect(surLaCase(conflit[0], '.pl-case__alerte').map((e) => e.textContent)).toEqual(['Deux chantiers le même jour'])
     // Une case qui porte une carte (ou une indisponibilité) ne dit jamais l'état vide ; une case vide le dit une fois.
     for (const c of cases) {
       const vide = c.querySelectorAll('.pl-case__vide').length
@@ -102,7 +103,7 @@ describe('PlanificationPage — Planning de la semaine : conflits', () => {
     const jeudi = [...document.querySelectorAll('.pl-case[data-jour="2026-12-24"][data-conflit="oui"]')]
     expect(jeudi).toHaveLength(2)
     // Dans la ligne de son équipe, l'alerte la NOMME ; dans la sienne, son nom est déjà en tête.
-    expect(jeudi.flatMap((c) => surLaCase(c, '.pl-case__alerte').map((e) => e.textContent))).toEqual(['Hamza Chef : deux chantiers', 'En doubleDeux chantiers le même jour'])
+    expect(jeudi.flatMap((c) => surLaCase(c, '.pl-case__alerte').map((e) => e.textContent))).toEqual(['Hamza Chef : deux chantiers', 'Deux chantiers le même jour'])
     // Chaque cadre nomme les deux chantiers, même quand l'autre est sur l'autre ligne.
     const noms = [...document.querySelectorAll('.pl-pile[data-conflit="oui"]')].map((p) => [...p.querySelectorAll('.pl-cadre__nom, .pl-carte__client')].map((e) => e.textContent).sort())
     expect(noms.filter((n) => n.includes('Omar Test'))).toEqual([['Omar Test', 'Usine Test'], ['Omar Test', 'Usine Test']])
@@ -144,7 +145,7 @@ describe('PlanificationPage — Planning de la semaine : conflits', () => {
     await screen.findByText('Semaine du 21 décembre')
     const pile = document.querySelector('.pl-pile[data-conflit="oui"]')
     expect(pile.querySelectorAll('.pl-carte')).toHaveLength(2)
-    expect(pile.lastElementChild).toHaveTextContent(/^En doubleDeux chantiers le même jour$/)
+    expect(pile.lastElementChild).toHaveTextContent(/^Deux chantiers le même jour$/)
     expect(document.querySelector('.pl-cadre-haut')).toBeNull()
     appliquerFeuille()
     expect(style(pile).alignSelf).toBe('start')
@@ -255,6 +256,34 @@ describe('PlanificationPage — Planning de la semaine : conflits', () => {
     await screen.findByText('Semaine du 21 décembre')
     expect([...document.querySelectorAll('.pl-propose__titre')].map((e) => e.textContent)).toEqual(['Proposé ici : Riad Fassi'])
     expect(document.querySelector('.pl-conflit')).toHaveTextContent('mercredi 23. Son créneau sera cherché une fois le premier conflit réglé.')
+  })
+
+  it('FID6-1 · une semaine quittée ne prend pas le créneau : le panneau et la grille proposent le même chantier', async () => {
+    const d = lot3()
+    const suivante = deuxSemaines(d)
+    const carte = { ...d.equipes[0].jours[0].cartes[0], intervention_id: 911, installation_id: 191, client: 'Omar Test' }
+    suivante.equipes[0].jours[0].cartes = [carte, { ...carte, intervention_id: 912, installation_id: 192, client: 'Usine Test' }]
+    suivante.conflits = [{ ...d.conflits[0], date: '2026-12-28', cartes: [911, 912], remede: { ...d.conflits[0].remede, installation_id: 191 } }]
+    renderPage('responsable', droits)
+    await userEvent.click(await screen.findByRole('button', { name: 'Riad Fassi proposé ici le mar. 29 décembre' }))
+    await screen.findByText('Semaine du 28 décembre')
+    await waitFor(() => expect(document.querySelector('.pl-conflit')).toHaveTextContent('Décaler Omar Test au mardi 29 décembre'))
+    expect([...document.querySelectorAll('.pl-propose__titre')].map((e) => e.textContent)).toEqual(['Proposé ici : Omar Test'])
+  })
+
+  it('proposesDe · deux poses ne se proposent jamais le même jour sur la même ligne, jours suivants compris', () => {
+    const pose = (installation_id, equipe_id, jours, suite = {}) => ({ installation_id, equipe_id, date: jours[0], jours, ...suite })
+    const garde = proposesDe([pose(1, 7, ['2026-12-28', '2026-12-29']), pose(2, 7, ['2026-12-29']), pose(3, 8, ['2026-12-29']), pose(4, 7, ['2026-12-30'], { empeche: 'x' }), pose(5, 7, ['2026-12-30'])])
+    expect(garde.map((x) => x.installation_id)).toEqual([1, 3, 5])
+  })
+
+  it('FID6-4 · la grille contient ses éléments hors flux : rien n’allonge la page sous la légende', async () => {
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    appliquerFeuille()
+    expect(style(document.querySelector('.pl-grille')).position).toBe('relative')
+    expect(style(document.querySelector('.pl-placer')).position).toBe('relative')
+    expect(document.querySelector('.pl-rang--alerte .sr-only')).toBeNull()
   })
 
   it('ACHT1527 · l’entrée « conflit » de la légende servie montre un cadre plein et le signe ⚠', async () => {

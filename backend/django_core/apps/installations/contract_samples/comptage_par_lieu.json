@@ -1,0 +1,66 @@
+{
+  "endpoint": "GET /api/django/installations/sessions-comptage/<int:pk>/",
+  "pourquoi": "L'écran Inventaire et le comptage au téléphone. `emplacement` choisi = l'attendu est celui DE CE LIEU, à l'heure de la saisie ; sans lieu, celui de la société (inchangé). `quantite_theorique` vaut null tant que l'article n'est pas compté, puis sa valeur ; null aussi pour qui n'a pas le droit d'appliquer tant que la ligne n'est pas saisie. Compter et appliquer sont deux droits : appliquer = administrateur (D-ADRG-11).",
+  "exemple": {
+    "id": 6,
+    "reference": "CYC-202612-0002",
+    "intitule": "Allée B",
+    "emplacement": 1,
+    "emplacement_nom": "Dépôt principal",
+    "statut": "en_cours",
+    "comptes": 9,
+    "total": 12,
+    "ecarts": 2,
+    "lignes": [
+      {
+        "id": 51,
+        "produit": 15,
+        "designation": "Coffret DC 2 entrées",
+        "quantite_theorique": 9,
+        "quantite_comptee": 8,
+        "ecart": -1,
+        "compte": true,
+        "compte_par": "Omar",
+        "compte_le": "2026-12-28T08:31:00+01:00",
+        "raison": "",
+        "raison_note": "",
+        "applique_le": null
+      }
+    ]
+  },
+  "raisons": {
+    "manque": [
+      "casse",
+      "perte",
+      "sortie_oubliee",
+      "erreur_de_comptage_precedent",
+      "autre"
+    ],
+    "surplus": [
+      "retour_oublie",
+      "entree_oubliee",
+      "erreur_de_comptage_precedent",
+      "autre"
+    ]
+  },
+  "saisie": {
+    "endpoint": "PATCH /api/django/installations/comptage-lignes/<int:pk>/",
+    "corps": {
+      "quantite_comptee": 8,
+      "raison": "casse",
+      "raison_note": ""
+    },
+    "regle": "409 si la ligne est déjà appliquée"
+  },
+  "appliquer": {
+    "endpoint": "POST /api/django/installations/sessions-comptage/<int:pk>/appliquer/",
+    "corps": {
+      "lignes": [
+        51,
+        54
+      ]
+    },
+    "reponse_200": "la feuille, restée ouverte",
+    "regle": "une raison par écart (400 qui nomme la ligne) ; une ligne déjà appliquée est ignorée : un second clic n'écrit rien ; 403 pour qui n'est pas administrateur"
+  }
+}

@@ -429,6 +429,16 @@ function CarteMot({
   )
 }
 
+/* FID6-10 — la phrase de la maquette sous le bouton or, avec « verra » : rien n'est envoyé au client (D-CHL5-4).
+   « retour demain » : le serveur dit que ce chantier est aussi celui de demain. L'heure d'arrivée du lendemain
+   n'est pas servie : elle n'est pas écrite. */
+function ceQueVerraLeClient(stop, photos, demain) {
+  const { n, total } = stop.jour_chantier ?? {}
+  const revient = stop.installation != null && n < total
+    && [demain?.installation, ...(demain?.installations ?? [])].includes(stop.installation)
+  return `Le client verra : étape, ${photos} photo${photos > 1 ? 's relues' : ' relue'} par le bureau${revient ? ', retour demain' : ''}.`
+}
+
 // Le geste qui clôt la journée ; absent quand le serveur le refusera à ce compte.
 function GesteFin({ stop, enSuspens, fini, busy, onRetour, onStatut }) {
   if (enSuspens) {
@@ -458,7 +468,7 @@ function CompteRenduClient({ stop, onEnvoyer }) {
 const versQui = (apercu) => (apercu?.wa_url ? 'Au client, par WhatsApp. Rien ne part sans vous.'
   : `${sansPoint(apercu?.motif || 'Pas de lien WhatsApp pour ce client')}. Copiez le lien pour le lui transmettre.`)
 
-export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTerminee, onCompleter, arretsDuJour }) {
+export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTerminee, onCompleter, arretsDuJour, demain }) {
   // Brouillon par arrêt et par jour : Retour ou rechargement ne le perd pas.
   const cleMot = `taqinor.fin-mot.${stop.id}`
   const jourMot = date ?? todayLocalIso()
@@ -798,7 +808,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
           /* Une seule phrase sous le bouton or. Rien ne part seul au client. */
           <p className="ch-fin__aide">
             {retourLe ? `Retour au dépôt enregistré à ${retourLe}.`
-              : photosRetenues > 0 ? `Le client verra l’étape et ${photosRetenues} photo${photosRetenues > 1 ? 's relues' : ' relue'} par le bureau.`
+              : photosRetenues > 0 ? ceQueVerraLeClient(stop, photosRetenues, demain)
                 : `Enregistre votre retour au dépôt${motOuvert ? ' et le mot pour demain' : ''}.`}
           </p>)}
         {/* Action SECONDAIRE, une fois la journée terminée (2 gestes : lien + WhatsApp). */}

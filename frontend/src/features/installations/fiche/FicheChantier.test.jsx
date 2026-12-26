@@ -36,6 +36,9 @@ vi.mock('../../../api/savApi', async () => (await import('../../../test/selectNa
 
 import InstallationDetail from '../../../pages/installations/InstallationDetail'
 import FicheChantier from './FicheChantier'
+import { detailAvecMessage } from './messageClient'
+import { dateCourte } from './dates'
+import { todayLocalIso } from '../../../lib/dateLocale'
 import { EtatCarte } from '../../../pages/installations/views/KanbanView'
 import { ContexteCoque } from '../coque/contexteCoque'
 
@@ -419,6 +422,46 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
     await userEvent.click(screen.getByRole('button', { name: /Ouvrir WhatsApp/ }))
     expect(ouvrirWa).toHaveBeenCalledWith('https://wa.me/212600000000?text=x', '_blank', 'noopener')
     ouvrirWa.mockRestore()
+  })
+
+  describe('FID6-3 — Aujourd’hui dit la pose à déplacer', () => {
+    const servi = { ...detail, prochaine_action: { ...ACTION, geste: 'envoyer_rappel_whatsapp' } }
+    const lignes = documentContrat('installations', 'chantiers_aujourdhui')
+    afterEach(() => { delete api.getChantiersAujourdhui })
+    const aujourdhui = (a_regler) => { api.getChantiersAujourdhui = vi.fn(() => Promise.resolve({ data: { a_regler } })) }
+
+    it.each([['exemple_ligne_pose_a_deplacer', 'installation_id', 'Replanifier et prévenir'], ['exemple_ligne_conflit', 'installation_ids', 'Régler le conflit au planning']])(
+      '%s : la raison est dite, le planning remplace le rappel', async (cle, champ, titre) => {
+        aujourdhui([{ ...lignes[cle], [champ]: champ === 'installation_ids' ? [7, 101] : 101 }])
+        ouvrir({ servi })
+        expect(await screen.findByText(lignes[cle].detail)).toBeInTheDocument()
+        expect(screen.getByText(titre)).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Envoyer le rappel par WhatsApp' })).toBeNull()
+        await userEvent.click(screen.getByRole('button', { name: 'Ouvrir le planning' }))
+        expect(screen.getByTestId('ou')).toHaveTextContent('/planification')
+      })
+
+    it('la ligne d’un AUTRE chantier ne change rien ; sans rappel à offrir, aucune lecture', async () => {
+      aujourdhui([lignes.exemple_ligne_pose_a_deplacer])
+      ouvrir({ servi })
+      expect(await screen.findByRole('button', { name: 'Envoyer le rappel par WhatsApp' })).toBeInTheDocument()
+      await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Envoyer le rappel par WhatsApp' })).toBeEnabled())
+      cleanup(); aujourdhui([])
+      ouvrir({ servi: { ...detail, prochaine_action: { cle: 'terminer_pose', libelle: 'Terminer la pose', geste: null } } })
+      await screen.findByText('Terminer la pose')
+      expect(api.getChantiersAujourdhui).not.toHaveBeenCalled()
+    })
+
+    it('maquette : « Il n’a pas encore répondu au message du … » quand le fil porte ce message, jamais sans', async () => {
+      const detailServi = "Tout est prêt de notre côté. Pose du 23 déc. : le client n'a pas encore confirmé."
+      const phrase = (fil) => detailAvecMessage(detailServi, fil)
+      const message = (date) => ({ entrees: [{ genre: 'message_client', date_heure: `${date}T16:05:00+01:00` }] })
+      expect(phrase({ entrees: [] })).toBe(detailServi)
+      expect(phrase(null)).toBe(detailServi)
+      expect(phrase(message('2020-11-16'))).toBe("Tout est prêt de notre côté. Il n'a pas encore répondu au message du 16 nov.")
+      expect(phrase(message(todayLocalIso()))).toBe(`Tout est prêt de notre côté. Il n'a pas encore répondu au message du ${dateCourte(todayLocalIso()).split(' ')[0]}.`)
+      expect(detailAvecMessage('Pose du 23 déc. : le client propose plutôt le 27 déc., à confirmer avec lui.', message('2026-12-16'))).toMatch(/propose plutôt/)
+    })
   })
 
   it('client opposé APRÈS l’ouverture de la fiche (409 au clic) : la phrase du serveur est dite, aucun aperçu', async () => {

@@ -1691,6 +1691,7 @@ export function FinDeJourneePage() {
   const today = useMemo(() => todayISO(), [])
   const [rows, setRows] = useState(null)
   const [nonLue, setNonLue] = useState(false)
+  const [demain, setDemain] = useState(null)
   const load = useCallback(() => (!peutLire ? Promise.resolve([]).then((s) => { setRows(s); return s })
     // Muet : l'écran dit lui-même la panne, et une journée gardée ne se réessaie pas.
     : installationsApi.getMaTournee(today, { suppressErrorToast: true })
@@ -1699,7 +1700,7 @@ export function FinDeJourneePage() {
         // Verdict du tour 3 — ouvert par son adresse, l'écran garde aussi sa copie : sans elle, terminer sans
         // réseau le vidait.
         Promise.resolve(readCache.put('tournee', today, stops)).catch(() => undefined)
-        setNonLue(false); setRows(stops); return stops
+        setNonLue(false); setRows(stops); setDemain(r.data?.demain ?? null); return stops
       })
       // Une panne ne retire jamais ce qui est affiché.
       .catch((e) => readCache.get('tournee', today).catch(() => null)
@@ -1739,7 +1740,7 @@ export function FinDeJourneePage() {
         <p className="p-4 text-sm">Cette intervention n'est pas dans votre journée.{' '}
           <Link to="/ma-journee" className="underline">Ma journée</Link></p>
       ) : (
-        <FinDeJournee stop={stop} arretsDuJour={rows} date={today} indiceStatut={indiceStatut}
+        <FinDeJournee stop={stop} arretsDuJour={rows} demain={demain} date={today} indiceStatut={indiceStatut}
           onRetour={() => navigate('/ma-journee')} onTerminee={onFieldChanged}
           onCompleter={(s) => navigate(`/ma-journee/sur-le-toit/${s.id}`)} />
       )}

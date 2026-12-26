@@ -1,0 +1,88 @@
+# Contrat de sortie — module Stock (go-deep L5, écrit au tour 0, AVANT tout relecteur)
+
+En-tête
+- Demande, mot pour mot : « i want you to do an L5 on the stock module making it have the best functionalities and
+  also much easiier to use and very pretty . so start with multiple rounds of searches in forums on how people like
+  the stock to be and what they liike about every one of the 3 elements i said ( functionality, easy to use, beautty).
+  i really want multiple rounds gathering thousants of solid proofs on how it should be and making a first maqutte and
+  following it. and i want you to use and much parallel lanes as possible »
+- Régime : EXISTANT (27 entrées de menu, environ 28 écrans servis), lu sur `origin/main@c53c5a64f` ; niveau L5 nommé
+  par Reda, avec recherche d'utilisateurs en plusieurs tours et maquette d'abord.
+- Écrans dans le périmètre (liste fermée, ce sont ceux de la maquette) : au bureau « Aujourd'hui » (neuf), Produits,
+  la fiche d'un article, Achats, la réception d'une livraison, Mouvements, Inventaire ; au téléphone l'accueil du
+  magasinier, « Est-ce qu'on l'a ? », la sortie pour un chantier, la réception, le comptage.
+  Écrans CENTRAUX : « Aujourd'hui » (bureau) et la sortie pour un chantier (téléphone).
+- Points de couture, lecture seule sauf mention : besoin de matériel d'un chantier (`/chantiers/materiel`, que le
+  module Chantiers possède : on ne le double pas), bons de commande et factures fournisseur, numéros de série vers le
+  parc posé et le SAV, stock visible dans le générateur de devis, assistant, pilotage.
+- Hors périmètre (signalé, jamais retiré) : casiers et entrepôt avancé, préparation par vagues, lots et péremption,
+  import et douane, kits, outillage : ces écrans restent servis, rangés sous « Plus » (D-ASTK-4 : une surface
+  construite ne se supprime pas).
+- Référence de forme : `maquettes/` (douze écrans) ; langage visuel du calepinage v2
+  (`../l5-calepinage/maquettes-v2/LANGAGE.md`).
+- Appareils : téléphone 390 × 844 tactile ; tablette 1180 × 820 ; bureau 1440 × 900 ; thème clair partout, sombre au
+  bureau seulement.
+- Ce que la recherche vaut : environ 1 590 points en 17 dossiers, TOUS tirés de résumés de moteur de recherche ; aucune
+  page ouverte (`SYNTHESE.md`). Les seuils ci-dessous viennent donc d'abord des gestes COMPTÉS sur l'ERP d'aujourd'hui
+  (`inventaire/I2`, `I3`), la recherche donnant le sens, pas le chiffre.
+
+## 1. Critères
+
+| id | Axe | Critère | Seuil de sortie | Mesure |
+|---|---|---|---|---|
+| K1 | tous | constats S1-S2 ouverts | 0 | registre |
+| K2 | tous | constats S3 ouverts par écran | ≤ 2 par écran | registre |
+| K3 | tous | corrections contre-vérifiées par un relecteur neuf | ≥ 85 % `ok` à la finale, 0 `régression` | registre |
+| K4 | maquette | fidélité de chaque écran à sa maquette, capture à la même taille posée à côté | 12 / 12 FIDÈLE ou PROCHE, dont les 2 écrans centraux FIDÈLE ; 0 ÉLOIGNÉ, 0 ABSENT | relecteur neuf, verdict par écran |
+| K5 | fonction | parcours bout en bout : manque vu sur « Aujourd'hui » → commande créée par fournisseur → livraison reçue en partie (reçu + abîmé + reste) → stock et disponible justes → sortie pour un chantier en une validation → retour du reste → comptage d'une allée sans rien remettre à zéro ; plus : annuler une erreur par le mouvement inverse ; retrouver un numéro de série jusqu'au chantier | 100 % verts, 3 essais tous verts | specs `frontend/e2e/acceptation/stock*.spec.js`, écrites après les constats |
+| K6 | simplicité | gestes comptés (aujourd'hui → cible) | savoir si un article est disponible : 2 → 1 (0 depuis « Aujourd'hui » pour ce qui manque) ; entrée sans commande : 6 par article → ≤ 3 pour le premier, 1 par article suivant ; recevoir une commande conforme : 6 → ≤ 2 ; commander ce qui manque : 3 à 4 par produit → ≤ 2 par fournisseur ; charger une camionnette : 10 par produit → ≤ 3 + 1 par article ; retrouver un numéro de série : 4 → ≤ 2 ; compter une étagère : 4 + 1 par produit → ≤ 2 + 1 par produit ; finir une sortie de chantier au téléphone : impossible pour le technicien → ≤ 3 hors quantités | relecteur, gestes comptés sur l'instrument ; base `inventaire/I3` |
+| K7 | simplicité | densité et mots | « Aujourd'hui » : 1 action dorée, ≤ 7 commandes visibles sans dérouler ; menu du module : 5 entrées + « Plus » ; 0 sigle à l'écran (FEFO, ATP, RFA, 3PL, ASN, BCF…) ; les quatre mots « En stock », « Promis », « Disponible », « En route » partout, avec UNE formule chacun | script de mesure DOM + liste de mots interdits |
+| K8 | beauté / terrain | mesures DOM | cibles ≥ 44 px au bureau, ≥ 48 px au téléphone, action principale ≥ 56 px ; contraste ≥ 4,5:1 ; aucun texte sous 12 px (13 px au téléphone) ; aucun état par la couleur seule ; un dessin ou une photo sur chaque ligne d'article ; chiffres alignés à droite en chiffres tabulaires | script de mesure DOM |
+| K9 | beauté | paires avant / après et contre une référence nommée | ≥ 5 paires sur 6 préférées, 2 relecteurs aveugles, accord rapporté | relecteurs L5 ; « avant » : `captures/avant-*.png` |
+| K10 | données | gel : quantités et gestes servis aujourd'hui (effet de chaque mouvement sur le stock, la réservation, la quarantaine, le coût moyen ; refus et leurs raisons ; réception partielle ; écart d'inventaire calculé sur le stock à la saisie) | inchangés sauf correction nommée au journal | goldens enregistrés sur `c53c5a64f` AVANT tout code (lane de figeage) |
+| K11 | décisions | la liste « NE PAS CHANGER » (33 lignes, `inventaire/I3` §2) | 33 / 33 tenues, dont : aucun prix d'achat ni marge sans le droit `prix_achat_voir`, aucun prix de vente pour le technicien, facture jamais bloquée par la quarantaine, `seed_catalogue` ne comble que les fiches vides | relecteur + tests existants |
+| K12 | serveur | critique adverse du diff de chaque lot | 0 bloquant (cloisonnement par société, droits, perte de données, quantité fausse) | critique par lot + finale |
+| K13 | hors ligne | perte de données au téléphone | 0 après fermeture de l'appli et mode avion (sortie, réception, comptage) ; état d'envoi visible ; un envoi rejoué ne compte jamais deux fois | parcours WebKit + test de la file |
+| K14 | vitesse | écran utile | « Aujourd'hui » et Produits ≤ 2 s sur la pile de revue ; recherche d'un article ≤ 300 ms après la frappe | mesure sur l'instrument |
+| K15 | justesse | un seul chiffre par notion | « Disponible » et « En route » donnent le MÊME nombre sur tous les écrans, le devis et l'assistant pour un même article (aujourd'hui : plusieurs formules, `inventaire/I1` §2) | test de parité sur un jeu de données + sonde |
+| K16 | accessibilité | violations axe | 0 (version de la CI) | spec a11y |
+| K17 | L5 | reste estimé (Chapman) | rapporté seulement | 2 relecteurs, écrans centraux |
+
+## 2. Plafonds
+- Tours : k = min(3, floor((90 − u − 10) / 21)), u = quota hebdomadaire utilisé ; **illisible dans cette session
+  cloud** : cette session ne joue que le tour 0 (recherche, inventaire, maquette, contrat). La session suivante lit le
+  quota avant tout relecteur.
+- Finale : réserve de 10 points, toujours jouée avant la dernière fusion. Disjoncteur : 3 tentatives par constat.
+- Coût : non mesuré pour ce module. Tour 0 : nombre d'agents à écrire dans `ETAT.md`.
+
+## 3. Décisions de produit (un seul lot posé à Reda, recommandation d'abord)
+
+| # | Question | Recommandation | Réponse |
+|---|---|---|---|
+| D1 | La maquette fait-elle foi pour le module Stock ? | oui, après ses retouches | Reda 26/12 : « Maquette approuvée » (maquette 1, 18 planches, canevas version `1798248659-5a3f`) |
+| D2 | Menu du module : cinq vues (Aujourd'hui, Produits, Achats, Mouvements, Inventaire), le reste sous « Plus » | oui ; rien n'est supprimé | en attente |
+| D3 | Les quatre mots et leur formule : Disponible = En stock − Promis (la quarantaine sort de « En stock ») ; En route = commandes ENVOYÉES seulement, jamais les brouillons | oui, une formule partout | en attente |
+| D4 | Un rôle « Magasinier » (voit tout le stock, reçoit, sort, compte ; aucun prix) | oui : aujourd'hui un compte normal ne voit que Produits et Mouvements | Reda 26/12 : oui, « Rôle Magasinier + technicien limité » |
+| D5 | Le technicien valide lui-même la sortie de son chantier au téléphone | oui, sans prix, avec bon de sortie | Reda 26/12 : oui, le chargement de SON chantier et le retour de ce qu'il rapporte, sans prix |
+| D6 | « Envoyer au fournisseur » envoie vraiment (courriel ; WhatsApp en un toucher) | oui ; envoi automatique seulement quand la clé existe (D-ADEP-3) | en attente |
+| D7 | Le stock disponible montré dans le choix d'un produit du devis | oui, en lecture, sans bloquer le devis | pris par défaut, réversible |
+| D8 | La veille d'une pose : chargé dans la camionnette ou sorti ? | chargé (la camionnette est un lieu ; seule la pose retire du stock) | Reda 26/12 : « Chargé dans la camionnette » |
+| D9 | Écrans en plus : Rendre, Charger la camionnette, Suivre un numéro de série, Démarrage guidé | les quatre | Reda 26/12 : les quatre |
+| D10 | Article à zéro ou tout promis, et quelqu'un veut le sortir | laisser passer, liste « à vérifier » | Reda 26/12 : « Laisser passer, à vérifier » |
+| D11 | Réception conforme : 3 gestes (rien de prérempli, « Tout est arrivé comme commandé ») au lieu des 2 visés par K6 | 3 gestes | tranché par l'orchestrateur le 26/12 (Reda : « dont ask me »), option prudente et réversible ; K6 se lit 3 pour ce parcours |
+| D12 | Retour fait par un technicien | compté tout de suite au dépôt, marqué « à vérifier » pour le magasinier qui contrôle l'état | tranché par l'orchestrateur le 26/12, réversible |
+| D13 | Le technicien compte-t-il sa camionnette ? | oui, il COMPTE ; seul le gérant valide les écarts (règle 8) | tranché par l'orchestrateur le 26/12, réversible |
+| D14 | « Promis » ou « Réservé » | « Promis », comme la maquette approuvée ; un seul mot à changer si le dépôt dit autrement | tranché par l'orchestrateur le 26/12, réversible |
+
+## 4. Journal du contrat
+- 26/12/2026 — contrat écrit au tour 0 (session cloud). K10 non enregistré : première tâche de la session suivante,
+  avant tout code.
+- 26/12/2026 — correction de Reda : plusieurs tours de recherche et d'amélioration AVANT la maquette. Périmètre rouvert
+  par D9 : la liste des écrans passe de 12 à 18 (`amelioration/A2-DECISIONS.md`) ; K4 se lira « 18 / 18 » quand la
+  maquette sera approuvée. D4, D5, D8, D9, D10 répondues.
+- 26/12/2026 — D1 répondue : Reda approuve la maquette 1 (18 planches) comme référence. K4 se lit désormais « 18 / 18 ».
+- 26/12/2026 — Reda : « iam going to sleep dont ask me ». D11 à D14 tranchées par l'orchestrateur (option la plus prudente et réversible), à lui montrer dans le prochain rapport.
+- 26/12/2026 — session 2 : K10 enregistré AVANT tout code (`GEL-K10.md`). La classe `ChangeraAuLotServeurTests` du gel nomme les
+  comportements que le lot 1 change volontairement (D3, D5, D6, D8, D10) ; tout le reste du gel ne se modifie pas.
+- 26/12/2026 — « Disponible » retire aussi le matériel mis de côté, compté « En stock » (harmonisation B4 n° 28, qui prime sur la
+  parenthèse de D3). Tranché par l'orchestrateur, réversible.

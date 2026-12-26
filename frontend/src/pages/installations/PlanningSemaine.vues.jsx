@@ -9,7 +9,7 @@ import { createPortal } from 'react-dom'
 import { CalendarOff, ChevronDown } from 'lucide-react'
 import { Spinner } from '../../ui'
 import {
-  abrege, quantieme, moisFr, majuscule, decaler, dateLongue, kwc, pluriel, correspond, lundisDuMois, ATTENTE, attenteClient, remedesDe, rangerBande, nomsDuCadre, place, conflitsDe, sansMotifs, cleLigne, alerteConflit, causesDe, direCiel, direDegres, raisonRemede, materielRemede, nomJalon,
+  abrege, quantieme, moisFr, majuscule, decaler, dateLongue, kwc, pluriel, correspond, lundisDuMois, ATTENTE, attenteClient, remedesDe, proposesDe, rangerBande, nomsDuCadre, place, conflitsDe, sansMotifs, cleLigne, alerteConflit, causesDe, direCiel, direDegres, raisonRemede, materielRemede, nomJalon,
 } from './PlanningSemaine.helpers'
 
 // La carte (Leaflet) est un gros module : chargée à la demande, comme « Ma tournée ».
@@ -195,7 +195,7 @@ export function BandeMeteo({ bande, jours, onPosition }) {
 // Vue « Mois » : les semaines qui couvrent le mois, lues par la MÊME route que la semaine
 // (six jours, sept quand on pose un dimanche). Un jour dit ses chantiers, toutes équipes
 // confondues, en pointillé tant que le client n'a pas confirmé ; son numéro ouvre la semaine.
-export function PlanningMois({ mois, q, saisie, juger, onSemaine, onMois }) {
+export function PlanningMois({ mois, q, saisie, juger, affiche, onSemaine, onMois }) {
   const [semaines, setSemaines] = useState(null)
   const [erreur, setErreur] = useState(false)
   useEffect(() => {
@@ -207,7 +207,7 @@ export function PlanningMois({ mois, q, saisie, juger, onSemaine, onMois }) {
   }, [mois])
   if (erreur) return <p role="alert" className="pl-refus">Le planning du mois n’a pas pu être lu.</p>
   if (!semaines) return <Spinner />
-  const proposes = remedesDe(semaines).filter((x) => !x.pris).map((x) => juger(x, semaines)).filter((x) => !x.empeche)
+  const proposes = proposesDe(remedesDe(semaines, affiche).map((x) => juger(x, semaines)))
   const trouve = semaines.some((s) => (s.equipes ?? []).some((eq) => (eq.jours ?? []).some((j) => (j.cartes ?? []).some((c) => correspond(q, c.client, c.ville, c.reference, eq.nom))))
     || (s.indisponibilites ?? []).some((x) => correspond(q, x.libelle, x.equipe_nom, ...(x.personnes ?? []))))
   const colonnes = Array.from({ length: Math.max(6, ...semaines.map((s) => (s.jours ?? []).length)) }, (_, i) => i)
@@ -443,8 +443,7 @@ function PileDuJour({ pile, rang, date, conflits, cartesServies, ligne, children
       {children}
       {alertes.length > 0 && (
         <div className="pl-rang pl-rang--alerte" data-du={date} data-au={date}>
-          {/* Une case fait 93 px : « En double » tient sur une ligne, la phrase entière reste à l'infobulle et aux lecteurs d'écran. */}
-          {alertes.map((t) => <span key={t} className="pl-case__alerte" title={t}><Alerte />{t.endsWith(' le même jour') ? <><span aria-hidden="true">En double</span><span className="sr-only">{t}</span></> : <span>{t}</span>}</span>)}
+          {alertes.map((t) => <span key={t} className="pl-case__alerte" title={t}><Alerte /><span>{t}</span></span>)}
         </div>
       )}
     </div>

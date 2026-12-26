@@ -14,12 +14,13 @@ const titres = () => within(screen.getByRole('list')).getAllByRole('listitem')
   .map((li) => li.querySelector('span + div > span').textContent)
 
 describe('ACHT1201 — FilChantier', () => {
-  it('ACHT1413 — une entrée photo rend ses vignettes servies (au plus quatre) ; les autres entrées aucune image', () => {
+  it('ACHT1413 — une entrée photo rend deux vignettes puis « +7 » (maquette, le titre servi compte 9 photos) ; les autres entrées aucune image', () => {
     render(<FilChantier fil={fil} />)
     const photo = fil.entrees.find((e) => e.genre === 'photo')
     const li = screen.getByText(photo.titre).closest('li')
     const images = within(li).getAllByRole('img')
-    expect(images).toHaveLength(Math.min(4, photo.vignettes.length))
+    expect(images).toHaveLength(2)
+    expect(li.querySelector('.ch-fil__reste').textContent).toBe('+7')
     expect(images[0]).toHaveAttribute('src', photo.vignettes[0].url)
     expect(within(screen.getByRole('list')).getAllByRole('img')).toHaveLength(images.length)
   })
@@ -255,11 +256,35 @@ describe('ACHT1201 — FilChantier', () => {
     expect(within(li).getByText(`${avant} photos non accessibles`)).toBeInTheDocument()
   })
 
+  it.each([['3 photos ajoutées', 3, 3, null], ['1 photo ajoutée', 1, 1, null], ['Photos ajoutées', 4, 2, '+2'], ['12 photos ajoutées', 4, 2, '+10']])(
+    '« %s » avec %i vignettes : %i montrées, reste %s', (titre, n, montrees, reste) => {
+      const vignettes = Array.from({ length: n }, (_, i) => ({ id: i, url: `/p/${i}`, nom: `p${i}` }))
+      render(<FilChantier fil={{ compteurs: {}, entrees: [{ id: 'p', genre: 'photo', date_heure: '2026-12-20T09:00:00+01:00', titre, vignettes }] }} />)
+      expect(screen.getAllByRole('img')).toHaveLength(montrees)
+      expect(document.querySelector('.ch-fil__reste')?.textContent ?? null).toBe(reste)
+    })
+
+  it('dans la fiche, « +7 » mène aux photos du chantier', async () => {
+    const onPastille = vi.fn()
+    render(<FilChantier fil={fil} onPastille={onPastille} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Voir les photos du chantier (7 de plus)' }))
+    expect(onPastille).toHaveBeenCalledWith('photos')
+  })
+
+  it('maquette : la ligne d’un message WhatsApp au client est dorée, les autres restent grises', () => {
+    const entree = (id, genre, detail) => ({ id, genre, date_heure: '2026-12-16T16:05:00+01:00', titre: `t-${id}`, detail })
+    render(<FilChantier fil={{ compteurs: {}, entrees: [entree('a', 'message_client', 'Envoyé'), entree('b', 'note', 'WhatsApp · lu, pas encore de réponse'), entree('c', 'note', 'Rappeler demain')] }} />)
+    const couleur = (t) => screen.getByText(t).getAttribute('style')
+    expect(couleur('Envoyé')).toContain('--ch-or-texte')
+    expect(couleur('WhatsApp · lu, pas encore de réponse')).toContain('--ch-or-texte')
+    expect(couleur('Rappeler demain')).toContain('--ch-texte-2')
+  })
+
   it('T6-6 — une vignette du fil s’ouvre en grand', () => {
     render(<FilChantier fil={fil} />)
     const photo = fil.entrees.find((e) => e.genre === 'photo')
     const liens = within(screen.getByText(photo.titre).closest('li')).getAllByRole('link', { name: /^Voir en grand/ })
-    expect(liens.map((a) => a.getAttribute('href'))).toEqual(photo.vignettes.slice(0, 4).map((v) => v.url))
+    expect(liens.map((a) => a.getAttribute('href'))).toEqual(photo.vignettes.slice(0, 2).map((v) => v.url))
     expect(liens[0]).toHaveAttribute('target', '_blank')
   })
 })

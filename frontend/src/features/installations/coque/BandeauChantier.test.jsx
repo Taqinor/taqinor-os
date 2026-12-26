@@ -18,6 +18,12 @@ describe('ACHT1102 — BandeauChantier', () => {
     expect(screen.getByText(`${contrat.entete.type_libelle} · ${contrat.entete.resume_materiel}`)).toBeInTheDocument()
   })
 
+  it.each([['Industriel / Commercial', 'Industrie'], ['Agricole (pompage)', 'Pompage agricole'], ['commercial', 'Commerce']])(
+    'type « %s » : le mot de la maquette, comme sur la carte (« %s »)', (type_libelle, dit) => {
+      rendre({ entete: { ...contrat.entete, type_libelle }, retard: contrat.retard })
+      expect(screen.getByText(`${dit} · ${contrat.entete.resume_materiel}`)).toBeInTheDocument()
+    })
+
   it("dit « À l'heure » quand le serveur le dit", () => {
     expect(contrat.retard.en_retard).toBe(false)
     rendre({ entete: contrat.entete, retard: contrat.retard })
