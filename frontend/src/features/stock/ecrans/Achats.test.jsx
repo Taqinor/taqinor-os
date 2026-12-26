@@ -74,7 +74,7 @@ beforeEach(() => {
   stockApi.performanceFournisseur.mockResolvedValue({ data: { otd_nb_mesures: 2, otd_a_lheure_pct: 100 } })
   window.open = vi.fn()
 })
-afterEach(() => { cleanup(); document.body.innerHTML = ''; vi.clearAllMocks() })
+afterEach(() => { cleanup(); document.body.innerHTML = ''; localStorage.clear(); vi.clearAllMocks() })
 
 describe('Achats', () => {
   it('montre les articles servis, le montant et la ponctualité prudente', async () => {
@@ -266,7 +266,7 @@ describe('Achats', () => {
     expect(champ(c).value).toBe('5')
     await moi.click(c.getByRole('button', { name: 'Garder en brouillon' }))
     await waitFor(() => expect(ou()).toBe(''))
-    expect(champ(c).value).toBe(String(article.quantite))
+    expect(champ(c).value).toBe('5')
   })
 
   it("après l'envoi l'écran suit le serveur ; une quantité tapée et non envoyée reste", async () => {
@@ -320,5 +320,30 @@ describe('Achats', () => {
     lectures.produit.mockImplementation((id) => (id === 99 ? Promise.reject(PANNE) : Promise.resolve({ id, prix_achat: '620' })))
     monter('/stock/achats?articles=99:6')
     expect(await screen.findByText('Article n° 99 introuvable ou illisible : il n’est pas ajouté.')).toBeTruthy()
+  })
+
+  it.each([['sans', false], ['avec', true]])('gardé à 11 puis envoyé : le même bon part à 11, %s rechargement', async (_, recharger) => {
+    const moi = userEvent.setup()
+    const lignes = [{ id: 501, produit: article.produit_id, quantite: 11 }]
+    etat.envoyer = vi.fn(() => Promise.resolve({ etat: 'envoye', donnees: { id: 90, reference: 'CF-0090', lignes } }))
+    const premier = monter()
+    let c = await relire()
+    await moi.clear(champ(c))
+    await moi.type(champ(c), '11')
+    stockApi.getBonsCommandeFournisseur.mockImplementation(() => page([{ id: 90, reference: 'CF-0090', statut: 'brouillon', lignes }]))
+    await moi.click(c.getByRole('button', { name: 'Garder en brouillon' }))
+    await screen.findByText('CF-0090')
+    expect(champ(c).value).toBe('11')
+    if (recharger) {
+      premier.unmount(); document.body.innerHTML = ''
+      monter()
+      c = await relire()
+      await waitFor(() => expect(champ(c).value).toBe('11'))
+    }
+    await envoyerCourriel(moi, c)
+    expect(appels(BONS)).toHaveLength(1)
+    expect(appels(BONS)[0].corps.lignes[0].quantite).toBe(11)
+    expect(appels(`${BONS}90/`)).toHaveLength(0)
+    expect(appels('/90/envoyer-email/')).toHaveLength(1)
   })
 })

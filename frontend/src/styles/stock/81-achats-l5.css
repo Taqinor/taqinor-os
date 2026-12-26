@@ -43,7 +43,9 @@
 .stock-l5 .st-achats__saisie .st-compteur button { width: 44px; height: 44px; box-sizing: border-box; border: 1.5px solid var(--st-contour-fort); border-radius: 12px; }
 .stock-l5 .st-achats__saisie .st-compteur input { width: 36px; text-align: center; }
 .stock-l5 .st-achats__saisie .st-compteur__unite { position: relative; left: -3px; margin-right: 6px; color: var(--st-texte-3); }
-.stock-l5 .st-achats__saisie[data-long] .st-compteur__unite { left: 0; }
+/* Quatre chiffres : l'unité passe sous le nombre, elle ne touche plus le bouton. */
+.stock-l5 .st-achats__saisie[data-long] .st-compteur__unite { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; text-align: center; font-size: 12px; line-height: 14px; pointer-events: none; }
+.stock-l5 .st-achats__saisie[data-long] .st-compteur input:has(+ .st-compteur__unite) { padding-bottom: 12px; }
 .stock-l5 .st-achats__total { min-height: 40px; display: flex; align-items: center; justify-content: space-between; border-top: 1px solid rgba(12, 19, 53, 0.09); font-size: 14px; font-weight: 600; }
 .stock-l5 .st-achats__total strong { font: 700 20px/28px var(--st-titre); letter-spacing: -0.02em; }
 .stock-l5 .st-achats__total strong small { font: 500 13px var(--st-police); letter-spacing: 0; color: var(--st-texte-3); }
