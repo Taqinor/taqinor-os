@@ -9,18 +9,27 @@ from django.db.models import Q
 CLES_DE_SORTIE = ('installation', 'emplacement_source', 'accepter_depassement')
 
 
-def noter_contexte(mouvement, *, installation=None, emplacement=None):
+def noter_contexte(mouvement, *, installation=None, emplacement=None, **retenu):
     """Retient le chantier, le lieu et les soldes par lieu APRÈS le mouvement.
-    Sans lieu, c'est le dépôt principal qui a baissé."""
+    Sans lieu, c'est le dépôt principal qui a baissé. ``retenu`` s'ajoute au
+    solde de ce lieu, pour l'annulation : ``perdu`` (ce qu'il a vraiment perdu
+    quand il n'avait pas tout), ``mis_de_cote`` (ce qu'une casse y a pris)."""
     from .models import ContexteMouvement
     from .services import stock_breakdown
     lignes = [li for li in stock_breakdown(mouvement.produit) if li['emplacement_id'] is not None]
     depot = next((li['emplacement_id'] for li in lignes if li['is_principal']), None)
+    lieu = emplacement.pk if emplacement is not None else depot
     return ContexteMouvement.objects.create(
-        company=mouvement.company, mouvement=mouvement, installation=installation,
-        emplacement_id=emplacement.pk if emplacement is not None else depot,
+        company=mouvement.company, mouvement=mouvement, installation=installation, emplacement_id=lieu,
         soldes=[{'emplacement_id': li['emplacement_id'], 'nom': li['emplacement_nom'],
-                 'quantite': int(li['quantite'])} for li in lignes])
+                 'quantite': int(li['quantite']), **(retenu if li['emplacement_id'] == lieu else {})}
+                for li in lignes])
+
+
+def solde_retenu(contexte, emplacement_id):
+    """Le solde de CE lieu retenu par :func:`noter_contexte`, ``{}`` sans contexte."""
+    soldes = contexte.soldes if contexte is not None else None
+    return next((s for s in soldes or [] if s['emplacement_id'] == emplacement_id), {})
 
 
 def verrouiller_les_articles_du_chantier(installation, produits=None):
@@ -212,7 +221,8 @@ class SortieDuMagasin:
     def terminer(self, mouvement):
         """Dans la transaction du mouvement : contexte, promesse, point à vérifier."""
         if self.guidee or self.installation is not None:
-            noter_contexte(mouvement, installation=self.installation, emplacement=self.emplacement)
+            retenu = {'perdu': li['au_lieu'] for li in self.lignes if li['au_lieu'] < mouvement.quantite}
+            noter_contexte(mouvement, installation=self.installation, emplacement=self.emplacement, **retenu)
         if self.installation is not None:
             solder_la_promesse(mouvement, self.installation)
         for ligne in self.lignes:

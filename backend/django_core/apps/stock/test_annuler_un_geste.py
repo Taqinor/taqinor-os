@@ -9,8 +9,9 @@ from apps.stock.models import (
     ContexteMouvement, GesteStock, LigneGeste, MouvementStock, PointAVerifier, StockEmplacement,
 )
 from apps.stock.models_wms import BlocageQualite
-from apps.stock.services import record_stock_movement
-from apps.stock.services_wms import lever_quarantaine, quantite_en_quarantaine
+from apps.stock.quantites import quantites
+from apps.stock.services import rebuter_produit, record_stock_movement
+from apps.stock.services_wms import lever_quarantaine, mettre_en_quarantaine, quantite_en_quarantaine
 from apps.stock.test_gestes_camionnette import FORME, BaseGestes, cles
 
 MOUVEMENTS = '/api/django/stock/mouvements/'
@@ -152,14 +153,43 @@ class AnnulerUnMouvementTests(BaseGestes):
         self.assertEqual(MouvementStock.objects.count(), 3)
         self.assertFalse(ContexteMouvement.objects.filter(annulation_de=premiere).exists())
 
-    def test_entree_ajustement_et_casse_s_annulent(self):
+    def test_entree_et_ajustement_s_annulent(self):
         for type_mouvement, quantite in (('entree', 4), ('ajustement', 2), ('ajustement', 30)):
             mouvement = self.saisir(type_mouvement, quantite)
             self.assertEqual(self.annuler(mouvement).status_code, 201)
             self.assertEqual(self.soldes(self.onduleur), (9, 0, 9))
-        casse = self.ecrire(2, 'rebut', reference='REBUT', note='Rebut (Casse)')
+
+    def rebuter(self, quantite, emplacement=None):
+        self.onduleur.refresh_from_db()
+        return rebuter_produit(company=self.co, produit=self.onduleur, quantite=quantite, motif='casse',
+                               user=self.omar, emplacement=emplacement)['mouvement']
+
+    def test_une_casse_annulee_retrouve_son_lieu(self):
+        StockEmplacement.objects.create(company=self.co, produit=self.onduleur, emplacement=self.van, quantite=3)
+        for quantite, lieu, reste in ((2, self.van, (6, 1, 7)), (4, self.van, (5, 0, 5)), (2, None, (4, 3, 7))):
+            casse = self.rebuter(quantite, lieu)
+            self.assertEqual(self.soldes(self.onduleur), reste)
+            self.assertEqual(self.annuler(casse).status_code, 201)
+            self.assertEqual(self.soldes(self.onduleur), (6, 3, 9))
+
+    def test_une_casse_annulee_remet_de_cote_ce_qui_l_etait(self):
+        for quantite, motif in ((2, 'Rendu fissuré'), (3, 'Boîte ouverte')):
+            mettre_en_quarantaine(company=self.co, produit=self.onduleur, quantite=quantite, motif=motif)
+        casse = self.rebuter(4)
+        self.assertEqual(quantite_en_quarantaine(self.co, produit=self.onduleur), 1)
         self.assertEqual(self.annuler(casse).status_code, 201)
         self.assertEqual(self.soldes(self.onduleur), (9, 0, 9))
+        self.onduleur.refresh_from_db()
+        self.assertEqual(quantites(self.onduleur).disponible, 4)
+        self.assertEqual(sorted(BlocageQualite.objects.filter(statut='en_quarantaine').values_list(
+            'motif', 'quantite')), [('Boîte ouverte', 1), ('Boîte ouverte', 2), ('Rendu fissuré', 2)])
+
+    def test_une_casse_ancienne_ne_se_devine_pas(self):
+        casse = self.ecrire(2, 'rebut', reference='REBUT', note='Rebut (Casse)')
+        refus = self.annuler(casse)
+        self.assertEqual(refus.status_code, 409)
+        self.assertIn('avant que le lieu et le matériel mis de côté soient retenus', refus.data['detail'])
+        self.assertEqual(self.soldes(self.onduleur), (7, 0, 7))
 
     def test_le_lieu_d_origine_est_recredite_et_la_reservation_dite(self):
         StockEmplacement.objects.create(company=self.co, produit=self.onduleur, emplacement=self.van, quantite=3)
@@ -171,6 +201,20 @@ class AnnulerUnMouvementTests(BaseGestes):
         self.assertEqual(self.soldes(self.onduleur), (6, 3, 9))
         self.assertIn('remis à « Camionnette Youssef ». La réservation du chantier n’est pas rouverte.',
                       reponse.data['note'])
+
+    def test_une_sortie_au_dela_du_lieu_ne_lui_rend_que_ce_qu_il_a_perdu(self):
+        coffret = self.article('Coffret DC', 'COF-DC', 12)
+        StockEmplacement.objects.create(company=self.co, produit=coffret, emplacement=self.van, quantite=2)
+        for quantite, reste, rendu in (
+                (5, (7, 0, 7), '2 remis à « Camionnette Youssef » et 3 au dépôt principal'),
+                (2, (10, 0, 10), 'remis à « Camionnette Youssef »')):
+            sortie = self.api(self.omar).post(MOUVEMENTS, {
+                'produit': coffret.pk, 'type_mouvement': 'sortie', 'quantite': quantite,
+                'emplacement_source': self.van.pk, 'accepter_depassement': True}, format='json')
+            self.assertEqual((sortie.status_code, self.soldes(coffret)), (201, reste), sortie.data)
+            reponse = self.annuler(MouvementStock.objects.get(pk=sortie.data['id']))
+            self.assertEqual((reponse.status_code, self.soldes(coffret)), (201, (10, 2, 12)))
+            self.assertIn(rendu, reponse.data['note'])
 
     def test_une_entree_deja_ressortie_ne_s_annule_pas(self):
         entree = self.saisir('entree', 4)

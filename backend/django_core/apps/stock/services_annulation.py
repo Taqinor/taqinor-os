@@ -14,6 +14,7 @@ from core.exceptions import ConflitEtat
 from .droits_gestes import exiger_le_droit, gestes_lisibles
 from .droits_magasin import gere_le_magasin
 from .lieux import quantite_du_lieu
+from .services_rebut import exiger_l_origine, origine_connue, remettre_de_cote
 
 POSES, RENDUS = ('déjà posé', 'déjà posés'), ('déjà rendu', 'déjà rendus')
 RESERVATION = ' La réservation du chantier n’est pas rouverte.'
@@ -31,7 +32,7 @@ REFERENCE_DE_DOCUMENT = re.compile(
 
 def mouvement_annulable(mouvement, annule_par):
     """Ce que le journal et les réponses servent : saisi à la main, pas encore annulé."""
-    return annule_par is None and mouvement_manuel(mouvement)
+    return annule_par is None and mouvement_manuel(mouvement) and origine_connue(mouvement)
 
 
 def geste_annulable(geste, inverse):
@@ -173,10 +174,11 @@ def annuler_un_mouvement(*, company, user, pk):
         raise ConflitEtat(f'Ce mouvement est déjà annulé (à {_a(deja.mouvement.date)}).')
     if not mouvement_manuel(mouvement):
         raise ConflitEtat('Ce mouvement vient d’un document : corrigez-le depuis ce document.')
+    exiger_l_origine(mouvement)
     contexte = getattr(mouvement, 'contexte', None)
     lieu = (contexte.emplacement if contexte is not None else None) or EmplacementStock.objects.filter(
         company=company, is_principal=True).first()
-    inverse = _ecrire_l_inverse(mouvement, lieu, contexte and contexte.installation, user)
+    inverse = _ecrire_l_inverse(mouvement, lieu, contexte, user)
     _fermer_les_points(company, user, mouvement=mouvement)
     return inverse
 
@@ -196,13 +198,34 @@ def _phrase_promesse(installation, rouvert):
     return f' {rouvert} {"redevient promis" if rouvert == 1 else "redeviennent promis"} à ce chantier.'
 
 
-def _ecrire_l_inverse(mouvement, lieu, installation, user):
+def _rendu_au_lieu(contexte, lieu, ecart):
+    """Ce que ce lieu retrouve : ce qu'il avait vraiment perdu ; le reste est au
+    dépôt principal, qui se déduit du total."""
+    from .services_sortie import solde_retenu
+    if ecart <= 0 or lieu is None or lieu.is_principal:
+        return ecart
+    return min(ecart, solde_retenu(contexte, lieu.pk).get('perdu', ecart))
+
+
+def _phrase_du_lieu(lieu, ecart, rendu):
+    if lieu is None:
+        return ''
+    if ecart < 0:
+        return f', repris à « {lieu.nom} »'
+    if not rendu:
+        return ', remis au dépôt principal'
+    if rendu < ecart:
+        return f', {rendu} remis à « {lieu.nom} » et {ecart - rendu} au dépôt principal'
+    return f', remis à « {lieu.nom} »'
+
+
+def _ecrire_l_inverse(mouvement, lieu, contexte, user):
     """Article verrouillé, puis ce que le lieu peut rendre, puis l'écriture. Une
     sortie faite pour un chantier lui redevient promise."""
     from apps.installations.promesse_du_magasin import a_rouvrir, rouvrir
     from .models import ContexteMouvement, Produit
     from .services import credit_emplacement_destination, record_stock_movement, stock_breakdown
-    company = mouvement.company
+    company, installation = mouvement.company, contexte and contexte.installation
     produit = Produit.objects.select_for_update(of=('self',)).get(company=company, pk=mouvement.produit_id)
     ecart = mouvement.quantite_avant - mouvement.quantite_apres  # l'inverse de ce qu'il a fait
     reste = _reste_au_lieu(company, produit, lieu) if ecart < 0 and lieu is not None else -ecart
@@ -212,15 +235,17 @@ def _ecrire_l_inverse(mouvement, lieu, installation, user):
     type_inverse = types.ENTREE if ecart > 0 else types.SORTIE
     if mouvement.type_mouvement == types.AJUSTEMENT and (lieu is None or lieu.is_principal):
         type_inverse = types.AJUSTEMENT
-    fait = f'{mouvement.get_type_mouvement_display().lower()} du {_a(mouvement.date, True)}'
-    ou = f', {"remis à" if ecart > 0 else "repris à"} « {lieu.nom} »' if lieu is not None else ''
+    rendu = _rendu_au_lieu(contexte, lieu, ecart)
+    fait = (f'{mouvement.get_type_mouvement_display().lower()} du {_a(mouvement.date, True)}'
+            f'{_phrase_du_lieu(lieu, ecart, rendu)}')
     rouvert = a_rouvrir(installation, mouvement)
     inverse = record_stock_movement(
         company=company, produit=produit, type_mouvement=type_inverse, quantite=abs(ecart),
         quantite_avant=produit.quantite_stock, quantite_apres=produit.quantite_stock + ecart,
         reference=f'ANNUL-{mouvement.pk}', created_by=user, emplacement_source=lieu if ecart < 0 else None,
-        note=f'Annulation {ecart:+d} : {fait}{ou}.{_phrase_promesse(installation, rouvert)}')
-    credit_emplacement_destination(company, produit, lieu, ecart)
+        note=f'Annulation {ecart:+d} : {fait}.{_phrase_promesse(installation, rouvert)}')
+    credit_emplacement_destination(company, produit, lieu, rendu)
+    remettre_de_cote(contexte, lieu, produit, user)
     ContexteMouvement.objects.create(
         company=company, mouvement=inverse, annulation_de=mouvement, installation=installation,
         emplacement=lieu, soldes=[{

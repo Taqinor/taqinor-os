@@ -3319,7 +3319,7 @@ def rebuter_produit(
     méthode société ou ``method`` explicite). Renvoie {mouvement,
     valeur_perdue}."""
     from django.db import transaction
-    from .models import MouvementStock, Produit, StockEmplacement
+    from .models import MouvementStock, Produit
 
     if quantite is None or quantite <= 0:
         raise ValueError('La quantité de rebut doit être positive.')
@@ -3345,16 +3345,8 @@ def rebuter_produit(
             quantite=quantite, quantite_avant=avant, quantite_apres=apres,
             reference=reference_chantier or 'REBUT', note=note,
             motif_rebut=motif, created_by=user)
-        from .services_wms import imputer_sortie_sur_quarantaine  # AAPV37
-        imputer_sortie_sur_quarantaine(
-            company=company, produit=p, quantite=quantite, user=user,
-            motif=f'évacué par le rebut ({motif})')
-        if emplacement is not None and not emplacement.is_principal:
-            se, _ = StockEmplacement.objects.select_for_update().get_or_create(
-                company=company, produit=p, emplacement=emplacement,
-                defaults={'quantite': 0})
-            se.quantite = max(se.quantite - quantite, 0)
-            se.save(update_fields=['quantite'])
+        from .services_rebut import evacuer  # AAPV37 : le mis de côté d'abord
+        evacuer(mouvement, emplacement, motif)
     return {'mouvement': mouvement, 'valeur_perdue': valeur_perdue}
 
 
