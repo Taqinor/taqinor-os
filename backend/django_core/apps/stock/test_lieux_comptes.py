@@ -89,7 +89,32 @@ class LieuxTests(TestCase):
         lieu = next(x for x in lieux if x['id'] == self.camionnette.id)
         self.assertEqual(lieu['comptage_en_cours']['id'], session)
         self.assertEqual(lieu['comptage_en_cours']['comptes'], 1)
+        with open(Path(__file__).parent / 'contract_samples' / 'lieux_stock.json',
+                  encoding='utf-8') as f:
+            forme = json.load(f)['comptage_en_cours_exemple']
+        self.assertEqual(cles(lieu['comptage_en_cours']), cles(forme))
+        self.assertTrue(lieu['comptage_en_cours']['par'] and lieu['comptage_en_cours']['depuis'])
         self.assertIsNone(lieu['dernier_comptage'])
+
+    def test_en_cours_sans_requete_par_lieu(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        def requetes():
+            with CaptureQueriesContext(connection) as vues:
+                self.assertEqual(self.api.get(f'{BASE}/stock/lieux/').status_code, 200)
+            return len(vues)
+
+        def ouvrir(lieu):
+            SessionComptage.objects.create(
+                company=self.company, reference=f'CYC-L-{next(_seq)}', emplacement=lieu,
+                created_by=self.admin, statut=SessionComptage.Statut.EN_COURS)
+
+        ouvrir(self.camionnette)
+        avant = requetes()
+        for n in range(5):
+            ouvrir(EmplacementStock.objects.create(company=self.company, nom=f'Annexe {n}'))
+        self.assertEqual(requetes(), avant)
 
     def test_refus(self):
         url = f'{BASE}/stock/lieux/'

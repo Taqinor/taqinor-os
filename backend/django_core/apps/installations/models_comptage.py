@@ -50,6 +50,8 @@ class SessionComptage(models.Model):
     statut = models.CharField(
         max_length=20, choices=Statut.choices, default=Statut.PLANIFIE)
     date_planifiee = models.DateField(null=True, blank=True)
+    # Allée comptée du lieu ; vide = tout le lieu.
+    allee = models.CharField(max_length=20, blank=True, default='')
     # Fin du comptage : « dernier comptage » d'un lieu. Vide sur les anciens.
     termine_le = models.DateTimeField(null=True, blank=True)
     note = models.TextField(blank=True, null=True)
