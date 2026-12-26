@@ -42,6 +42,8 @@ describe('HomeMenu — la prise en main au téléphone', () => {
     monter()
     const aside = await screen.findByRole('complementary', { name: 'Ma prise en main' })
     expect(aside.getAttribute('data-variante')).toBe('paliers')
+    // Sur « Mes applications », rien d'autre ne nomme ce bloc : il porte son titre.
+    expect(screen.getByRole('heading', { name: 'Ma prise en main' })).toBeInTheDocument()
     expect(aside.textContent).toContain('Cette semaine')
     expect((await screen.findByRole('link', { name: /Ma fiche d’exemple/ })).getAttribute('href')).toBe('/crm/leads/9')
     expect(aside.textContent).toContain('Demander à Salma')
