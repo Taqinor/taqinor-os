@@ -149,6 +149,7 @@ LIGNE_INVENTAIRE = corps('ProduitInventaireLigneCorps',
 
 from .fournisseur_scm import ScmProduitTcoMixin  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
 from .negoce import AtpProduitMixin  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
+from .promis import QuantitesProduitMixin  # noqa: E402 — fin de module (anti-cycle)
 
 
 def _texte_champ(valeur):
@@ -333,8 +334,11 @@ def _texte_references(comptes):
                                                    P('show_archived', STR, False,
                                                      'true pour inclure les produits archivés', ['true', 'false']),
                                                    P('entite', ID_OU_VIDE, False,
-                                                     'Filtre optionnel par entité juridique (NTADM2)')]))
-class ProduitViewSet(MasquePrixVenteProduitMixin,  # D-ACAL-152 — prix de vente masqués
+                                                     'Filtre optionnel par entité juridique (NTADM2)'),
+                                                   P('etat', STR, False, 'État de stock de l\'article',
+                                                     ['a_commander', 'bas_en_route', 'bon',
+                                                      'seuil_a_definir'])]))
+class ProduitViewSet(QuantitesProduitMixin, MasquePrixVenteProduitMixin,  # D-ACAL-152 — prix de vente masqués
                      MasqueAchatRapportsProduitMixin, ScmProduitTcoMixin, AtpProduitMixin, EntiteScopeMixin,
                      IdempotentCreateMixin, CompanyScopedModelViewSet):
     # YOPSB13 — le FournisseurSerializer imbriqué (ProduitSerializer.fournisseur)
@@ -366,7 +370,7 @@ class ProduitViewSet(MasquePrixVenteProduitMixin,  # D-ACAL-152 — prix de vent
     filter_backends = [RechercheProduitSansAccents, filters.OrderingFilter]
     search_fields = ['nom', 'sku', 'description', 'categorie__nom']
     ordering_fields = [
-        'nom', 'quantite_stock', 'prix_vente', 'date_creation'
+        'nom', 'quantite_stock', 'prix_vente', 'date_creation', 'disponible'
     ]
     ordering = ['nom']
 
@@ -395,7 +399,7 @@ class ProduitViewSet(MasquePrixVenteProduitMixin,  # D-ACAL-152 — prix de vent
                 # l'@action, sinon repli IsAdminRole.
                 'utilise_dans',
                 # NTDST10 — `atp` est LECTURE SEULE (aucun prix, aucun coût).
-                'atp',
+                'atp', 'promis', 'compteurs',
                 # NTRET17 — étiquette PRIX de rayon : impression, LECTURE
                 # SEULE, jamais de prix d'achat (même garde qu'`etiquettes`).
                 'etiquettes_prix',

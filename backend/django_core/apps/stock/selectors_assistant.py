@@ -4,9 +4,9 @@
 
 Des QUANTITÉS seulement, calculées par les mêmes fonctions que la liste
 catalogue (``ProduitSerializer``) : réservé aux chantiers, quarantaine qualité,
-pipeline des commandes fournisseur ouvertes, seuil effectif (profil saisonnier
+commandes fournisseur en route, seuil effectif (profil saisonnier
 actif) et quantité suggérée. ``disponible`` est le chiffre que l'écran Stock
-affiche et qu'un commercial peut promettre : stock − réservé − quarantaine.
+affiche et qu'un commercial peut promettre : stock − réservé − quarantaine (``quantites.py``).
 JAMAIS un prix (vente ou achat) ni une valeur de stock, pour aucun compte.
 
 Portée = celle de la liste produits : société de l'utilisateur, périmètre
@@ -39,34 +39,24 @@ def _produits_visibles(user, q, categorie):
 
 def _agregats(company):
     """Les cartes société lues une seule fois pour toutes les lignes."""
-    from .selectors import bcf_sources_en_commande_map
-    from .services import (profils_saisonniers_index, quantite_en_quarantaine,
-                           reserved_quantities)
+    from .quantites import lecteur_en_lot
+    from .services import profils_saisonniers_index
 
-    commandes = bcf_sources_en_commande_map(company)
-    return {
-        'reserve': reserved_quantities(company),
-        'quarantaine': quantite_en_quarantaine(company),
-        'en_commande': {pid: sum(s['quantite_restante'] for s in sources)
-                        for pid, sources in commandes.items()},
-        'profils': profils_saisonniers_index(company),
-    }
+    return {'lire': lecteur_en_lot(company), 'profils': profils_saisonniers_index(company)}
 
 
 def _ligne(company, produit, agregats):
     from .services import quantite_suggeree_nette, seuil_effectif_produit
 
-    reserve = agregats['reserve'].get(produit.id, 0)
-    quarantaine = agregats['quarantaine'].get(produit.id, 0)
-    en_commande = agregats['en_commande'].get(produit.id, 0)
+    mots = agregats['lire'](produit)
     seuil, _cible = seuil_effectif_produit(company, produit, index=agregats['profils'])
     seuil = seuil or 0
-    # Seuil d'alerte du catalogue : sur le stock net des réservations
+    # Seuil d'alerte du catalogue : sur le disponible
     # (``is_low_stock_disponible``), avec le seuil saisonnier s'il est actif.
-    sous_seuil = seuil > 0 and produit.quantite_stock - reserve <= seuil
+    sous_seuil = seuil > 0 and mots.disponible <= seuil
     suggeree = quantite_suggeree_nette(
-        company, produit, disponible=produit.quantite_stock - reserve,
-        en_commande=en_commande, index=agregats['profils'])
+        company, produit, disponible=mots.disponible,
+        en_commande=mots.deja_commande, index=agregats['profils'])
     return {
         'produit_id': produit.id,
         'nom': produit.nom,
@@ -75,10 +65,10 @@ def _ligne(company, produit, agregats):
         'categorie': produit.categorie.nom if produit.categorie_id else '',
         'unite': produit.unite_stock or '',
         'stock': produit.quantite_stock,
-        'reserve': reserve,
-        'disponible': produit.quantite_stock - reserve - quarantaine,
-        'en_commande': en_commande,
-        'en_quarantaine': quarantaine,
+        'reserve': mots.promis,
+        'disponible': mots.disponible,
+        'en_commande': mots.en_route,
+        'en_quarantaine': mots.mis_de_cote,
         'seuil_alerte': seuil,
         'sous_seuil': sous_seuil,
         'quantite_suggeree': suggeree,
