@@ -195,7 +195,7 @@ def _materiel(bons):
     """Un bon parti est daté de son envoi, un brouillon de sa création."""
     for b in bons:
         quand = (b['cree_le'] if b['statut'] == 'brouillon'
-                 else b['envoye_le'] or b['date_commande'])
+                 else b['date_envoi'] or b['date_commande'])
         if quand:
             n = b['nb_lignes']
             verbe = ('Commande en préparation (brouillon)' if b['statut'] == 'brouillon'
@@ -248,7 +248,7 @@ def _nombre_documents(installation):
 def fil_du_chantier(installation, user, page=1, taille=TAILLE_PAGE):
     photos = list(chantier_photos(installation.company, installation.id)
                   .select_related('uploaded_by'))
-    bons = bcf_du_chantier(installation)
+    bons = bcf_du_chantier(installation, avec_jours=True)
     entrees = [*_journal(installation, user), *_photos(photos), *_materiel(bons)]
     if installation.devis_id and voit_montants_vente(user):
         entrees += _paiements(installation)

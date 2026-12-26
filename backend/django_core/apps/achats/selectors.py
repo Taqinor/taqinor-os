@@ -11,7 +11,7 @@ direct de ``apps.achats.models`` depuis l'extérieur.
 """
 
 
-def bcf_du_chantier(installation):
+def bcf_du_chantier(installation, *, avec_jours=False):
     """Revue chantier 26/10/2026 — les BCF dont ``chantier_origine`` est ce
     chantier (tous statuts, annulés exclus), bornés à SA société, avec
     l'avancement de réception par ligne. AUCUN prix (D-ASTK-2 : le prix
@@ -20,9 +20,10 @@ def bcf_du_chantier(installation):
     Rend une liste de dicts (forme ``bons_commande`` du contrat
     ``installations/contract_samples/chantier_approvisionnement.json``) :
     ``{id, reference, statut, statut_display, fournisseur_id,
-    fournisseur_nom, date_commande, envoye_le, cree_le, date_livraison_prevue, nb_lignes,
+    fournisseur_nom, date_commande, date_livraison_prevue, nb_lignes,
     quantite_commandee, quantite_recue, lignes: [{produit_id, designation,
-    quantite, quantite_recue}]}``."""
+    quantite, quantite_recue}]}``. ``avec_jours`` (fil du chantier) ajoute
+    ``date_envoi`` et ``cree_le``."""
     from django.utils.timezone import localdate
 
     from .models import BonCommandeFournisseur
@@ -57,8 +58,8 @@ def bcf_du_chantier(installation):
                                 else None),
             'date_commande': (bon.date_commande.isoformat()
                               if bon.date_commande else None),
-            'envoye_le': bon.envoye_le.isoformat() if bon.envoye_le else None,
-            'cree_le': localdate(bon.date_creation).isoformat(),
+            **({'date_envoi': bon.date_envoi.isoformat() if bon.date_envoi else None,
+                'cree_le': localdate(bon.date_creation).isoformat()} if avec_jours else {}),
             'date_livraison_prevue': (
                 bon.date_livraison_prevue.isoformat()
                 if bon.date_livraison_prevue else None),
@@ -73,7 +74,7 @@ def bcf_du_chantier(installation):
 def date_de_commande_du_chantier(installation):
     """Jour où le premier bon de commande est PARTI pour ce chantier (envoyé ou
     reçu ; ni brouillon ni annulé), jamais un jour futur ; ``None`` sans date.
-    ACHT1960 — ``envoye_le`` fait foi ; un bon parti avant ce champ garde la
+    ACHT1960 — ``date_envoi`` fait foi ; un bon parti avant ce champ garde la
     date de commande qu'il porte. Lue par la page publique du chantier : une
     date, AUCUN prix, aucun nom de fournisseur."""
     from django.db.models.functions import Coalesce
@@ -88,7 +89,7 @@ def date_de_commande_du_chantier(installation):
             .filter(company_id=installation.company_id,
                     chantier_origine_id=installation.pk,
                     statut__in=[Statut.ENVOYE, Statut.RECU])
-            .annotate(parti_le=Coalesce('envoye_le', 'date_commande'))
+            .annotate(parti_le=Coalesce('date_envoi', 'date_commande'))
             .filter(parti_le__lte=aujourd_hui_local())
             .order_by('parti_le').values_list('parti_le', flat=True).first())
 

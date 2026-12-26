@@ -152,8 +152,8 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
         installations, import paresseux ; ne lève jamais)."""
         if bc.statut == BonCommandeFournisseur.Statut.BROUILLON:
             bc.statut = BonCommandeFournisseur.Statut.ENVOYE
-            bc.envoye_le = aujourd_hui_local()
-            bc.save(update_fields=['statut', 'envoye_le'])
+            bc.date_envoi = aujourd_hui_local()
+            bc.save(update_fields=['statut', 'date_envoi'])
             if bc.chantier_origine_id:
                 from apps.installations.services import (
                     avancer_materiel_commande_si_couvert,

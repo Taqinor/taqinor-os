@@ -107,14 +107,14 @@ class BcfStatutTests(TestCase):
         rep = self._post(self.brouillon, 'envoyer')
         self.assertEqual(rep.status_code, 200, rep.data)
         self.brouillon.refresh_from_db()
-        self.assertEqual(self.brouillon.envoye_le, jour)
+        self.assertEqual(self.brouillon.date_envoi, jour)
         self.assertEqual(date_de_commande_du_chantier(chantier), jour)
         # Un second envoi ne déplace pas le jour ; un bon d'avant le champ
         # garde la date qu'il porte.
-        bons.update(envoye_le=jour - timedelta(days=2))
+        bons.update(date_envoi=jour - timedelta(days=2))
         self._post(self.brouillon, 'whatsapp')
         self.assertEqual(date_de_commande_du_chantier(chantier), jour - timedelta(days=2))
-        bons.update(envoye_le=None)
+        bons.update(date_envoi=None)
         self.assertEqual(date_de_commande_du_chantier(chantier), jour - timedelta(days=9))
 
     def test_patch_statut_ignore(self):

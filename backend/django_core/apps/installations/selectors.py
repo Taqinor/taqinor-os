@@ -3078,6 +3078,11 @@ _ESSAIS_PV_CI = (
     ('securite_coupure_ok', 'Coupure de sécurité'),
     ('securite_signalisation_ok', 'Signalisation'),
 )
+#: D-CHL5-83 — constats faits avec le client ; vides, ils ne s'impriment pas.
+_CONSTATS_PV = (
+    ('etancheite_toit_ok', 'Étanchéité des passages de toit'),
+    ('production_vue_client_ok', 'Production visible par le client'),
+)
 
 
 def pv_recette_ci(chantier):
@@ -3100,7 +3105,9 @@ def pv_recette_ci(chantier):
             'pr': pr_mesure_recette(record),
             'pr_libelle': LIBELLE_PR,
             'essais': [{'libelle': libelle, 'ok': getattr(record, champ)}
-                       for champ, libelle in _ESSAIS_PV_CI],
+                       for champ, libelle in _ESSAIS_PV_CI] + [
+                {'libelle': libelle, 'ok': getattr(record, champ)}
+                for champ, libelle in _CONSTATS_PV if getattr(record, champ) is not None],
         }
     from core.texte_libre import reserve_pour_document  # N° 40 : document du client
     return {

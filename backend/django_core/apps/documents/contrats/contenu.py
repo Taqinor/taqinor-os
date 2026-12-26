@@ -211,6 +211,10 @@ class Lecture:
             return reserves_pour_acte(self.chantier)
         return self._une_fois('reserves_ouvertes', lire)
 
+    def constats_de_recette(self):
+        from apps.installations.selectors_recette import constats_pour_acte
+        return self._une_fois('constats_de_recette', lambda: constats_pour_acte(self.chantier))
+
     def _acte(self, type_acte):
         """L'acte ``type_acte`` (non annulé) du chantier, ou None."""
         def lire():
@@ -1470,6 +1474,7 @@ def _construire(acte, langue='fr', lecture=None, *, avec_modele=True,
         _faits_du_francais(contenu, acte.surcharges or {},
                            acte.surcharges_ar or {})
     F.reserves_du_chantier(contenu, lecture)
+    F.constats_de_la_recette(contenu, lecture, textes)
     F.date_de_pose_relue(contenu, lecture, langue)
     F.faits_de_reception(contenu)
     # Le contexte APRÈS les personnalisations de l'acte : {modalites_paiement}

@@ -569,7 +569,7 @@ class FilChantierTests(TestCase):
         self.assertEqual(du_bon(), ('Commande en préparation (brouillon) : 1 ligne',
                                     localdate(bon.date_creation).isoformat()))
         BonCommandeFournisseur.objects.filter(pk=bon.pk).update(
-            statut=BonCommandeFournisseur.Statut.ENVOYE, envoye_le='2026-10-26')
+            statut=BonCommandeFournisseur.Statut.ENVOYE, date_envoi='2026-10-26')
         self.assertEqual(du_bon(), ('Matériel commandé : 1 ligne', '2026-10-26'))
         fil = self._fil(self.directeur)
         self.assertEqual(fil.data['compteurs']['materiel'],
