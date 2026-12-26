@@ -10,7 +10,7 @@ import {
 } from 'lucide-react'
 import { telHref, waHref } from '../../../lib/contactLinks'
 import {
-  BOUTON, JETONS, OR, PANNEAU, TITRE, chemin, dateDite, estTechnicien, heure, prenomDe, useMoi,
+  BOUTON, JETONS, OR, PANNEAU, TITRE, chemin, dateDite, estTechnicien, heure, prenomDe, useActionDoree, useMoi,
 } from './commun'
 import EtatsDeFin from './EtatsDeFin'
 import PanneauAide from './PanneauAide'
@@ -81,6 +81,7 @@ function ReferentTelephone({ referent }) {
 
 function AccueilTechnicien({ donnees, premier, prenom, ouvrir, plusTard, quitter }) {
   const [aide, setAide] = useState(false)
+  const action = useActionDoree()
   const maintenant = new Date().toISOString()
   const date = dateDite(maintenant, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
   const journee = premier.gestes.find((g) => g.cle === 'ouvrir_ma_journee') ?? premier.gestes[0]
@@ -117,7 +118,7 @@ function AccueilTechnicien({ donnees, premier, prenom, ouvrir, plusTard, quitter
           <span><strong>Tout marche sans réseau.</strong> Chaque geste se coche tout seul.</span>
         </p>
         <div className="min-h-3 flex-1" />
-        <Link to={chemin(journee)} onClick={() => ouvrir(journee)} className={`${OR} !rounded-2xl !text-[17px]`}>Ouvrir ma journée<ArrowRight size={18} aria-hidden="true" /></Link>
+        <Link to={chemin(journee)} onClick={() => ouvrir(journee)} className={`${action} !rounded-2xl !text-[17px]`}>Ouvrir ma journée<ArrowRight size={18} aria-hidden="true" /></Link>
         <button type="button" onClick={plusTard} className={`${BOUTON} !min-h-12 self-center bg-transparent underline !text-[color:var(--info)]`}>Plus tard</button>
       </div>
       {aide && <PanneauAide donnees={donnees} ecran={chemin(journee)} onFermer={() => setAide(false)} />}

@@ -151,35 +151,6 @@ def marquer_fait_manuel(company, user, item_id):
     return marquer_item_complete(company, user, item.key)
 
 
-# ── NTDMO28 — masquage/démasquage par société (jamais une suppression) ─────
-def masquer_item_pour_societe(company, item_id):
-    """Masque un item de catalogue GLOBAL pour ``company`` (idempotent) —
-    l'item reste intact pour toute autre société. Renvoie ``True`` si l'item
-    existe (global, actif), ``False`` sinon (aucun effet)."""
-    if company is None:
-        return False
-    from .models import OnboardingChecklistItem
-    item = OnboardingChecklistItem.objects.filter(
-        pk=item_id, company__isnull=True).first()
-    if item is None:
-        return False
-    item.masque_pour.add(company)
-    return True
-
-
-def demasquer_item_pour_societe(company, item_id):
-    """Réaffiche un item précédemment masqué pour ``company`` (idempotent)."""
-    if company is None:
-        return False
-    from .models import OnboardingChecklistItem
-    item = OnboardingChecklistItem.objects.filter(
-        pk=item_id, company__isnull=True).first()
-    if item is None:
-        return False
-    item.masque_pour.remove(company)
-    return True
-
-
 def completer_par_evenement(event_key, company, user):
     """Coche tous les items dont ``event_key`` correspond (NTDMO12)."""
     if not event_key or company is None or user is None:
@@ -191,7 +162,9 @@ def completer_par_evenement(event_key, company, user):
         marquer_item_complete(company, user, key)
 
 
-# ── NTDMO14 — catalogue des 6 visites guidées (product tours) ──────────────
+# ── NTDMO14 — écrans money-path (catalogue du kit de démonstration) ─────────
+# PEM51 — les visites guidées ne sont plus servies ; ce catalogue reste semé
+# (migration 0005) et lu par ``selectors.catalogue_ecrans_money_path``.
 # Un tour par écran money-path déjà construit. Chaque tuple :
 # (tour_key, ordre, sélecteur CSS, titre, texte FR, écran_cible).
 # ``écran_cible`` est répété sur chaque étape (dénormalisé, lecture simple) —
@@ -262,40 +235,3 @@ def seed_default_tour_steps(model=None):
             for field, val in values.items():
                 setattr(obj, field, val)
             obj.save()
-
-
-def marquer_tour_vu(company, user, tour_key, issue=''):
-    """NTDMO16 — marque un tour comme vu/fermé pour ``user`` (idempotent,
-    company-scopé). Renvoie le ``TourProgress`` ou None si company/user
-    manquent. ``issue`` ('termine'/'ferme', sinon ignorée) n'est posée qu'à la
-    1re fois : un tour déjà vu garde son issue d'origine."""
-    if company is None or user is None or not getattr(user, 'pk', None):
-        return None
-    from django.utils import timezone
-
-    from .models import TourProgress
-    progress = TourProgress.objects.filter(user=user, tour_key=tour_key).first()
-    if progress is None:
-        progress = TourProgress.objects.create(
-            company=company, user=user, tour_key=tour_key)
-    if progress.vu_le is None:
-        progress.vu_le = timezone.now()
-        progress.issue = issue if issue in ('termine', 'ferme') else ''
-        progress.save(update_fields=['vu_le', 'issue'])
-    return progress
-
-
-def reinitialiser_tour(company, user, tour_key):
-    """NTDMO16 — bouton « Revoir » : remet le tour à zéro (``vu_le=None``)
-    pour cet utilisateur SEULEMENT, afin qu'il réapparaisse à la prochaine
-    visite de l'écran cible."""
-    if company is None or user is None or not getattr(user, 'pk', None):
-        return None
-    from .models import TourProgress
-    progress = TourProgress.objects.filter(
-        company=company, user=user, tour_key=tour_key).first()
-    if progress is not None and progress.vu_le is not None:
-        progress.vu_le = None
-        progress.issue = ''
-        progress.save(update_fields=['vu_le', 'issue'])
-    return progress

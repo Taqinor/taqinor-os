@@ -10,37 +10,28 @@
        une affaire), on ne félicite pas pour un clic.
      • HONNÊTE : une erreur reste une erreur ; on rassure sans minimiser.
    Ce module N'EST PAS un rewrite de toute l'interface (VX45 possède la microcopie
-   générale) : il porte SEULEMENT les ~6 moments à forte charge émotionnelle.
+   générale) : il porte SEULEMENT les ~5 moments à forte charge émotionnelle.
 
    NOTE d'intégration : chaque moment expose une chaîne prête à l'emploi que
-   l'écran concerné importe (`import { voice } from '../../lib/voice'`). Le moment
-   « première connexion » est câblé par <WelcomeMoment>. */
+   l'écran concerné importe (`import { voice } from '../../lib/voice'`). */
 
 export const voice = {
-  // 1) Première connexion (câblé par WelcomeMoment).
-  welcome: {
-    title: 'Bienvenue chez Taqinor',
-    mission: 'Ici, chaque devis, chaque chantier et chaque mise en service font avancer le solaire au Maroc. On s’occupe de la paperasse — vous, des panneaux.',
-    cta: 'Commencer',
-    skip: 'Plus tard',
-  },
-  // 2) File de travail vide (rien en attente).
+  // 1) File de travail vide (rien en attente).
   emptyQueue: 'Tout est à jour — belle journée pour poser des panneaux.',
-  // 3) Devis envoyé au client.
+  // 2) Devis envoyé au client.
   devisSent: 'Devis envoyé. La balle est dans le camp du client.',
-  // 4) Affaire signée (le moment le plus important de l’ERP).
+  // 3) Affaire signée (le moment le plus important de l’ERP).
   dealSigned: 'Affaire signée. Un toit de plus qui passe au solaire.',
-  // 5) Chantier terminé / mis en service.
+  // 4) Chantier terminé / mis en service.
   chantierDone: 'Chantier livré. L’installation produit désormais ses kWh.',
-  // 6) Erreur réseau : phrase de TOUTES les requêtes, donc sans promesse de renvoi. Les files hors ligne qui
+  // 5) Erreur réseau : phrase de TOUTES les requêtes, donc sans promesse de renvoi. Les files hors ligne qui
   //    renvoient vraiment (tâches, visites, chantiers, photos) portent leur propre message.
   networkError: 'Connexion perdue. Vérifiez le réseau, puis réessayez.',
 }
 
-/* Les 6 clés de moment (dans l’ordre du guide) : sert de contrat testable —
+/* Les 5 clés de moment (dans l’ordre du guide) : sert de contrat testable —
    chaque moment DOIT porter une chaîne non vide. */
 export const VOICE_MOMENTS = [
-  'welcome',
   'emptyQueue',
   'devisSent',
   'dealSigned',

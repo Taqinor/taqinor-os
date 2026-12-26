@@ -164,7 +164,6 @@ frontend/src/api/ventesApi.xsal3.test.mjs  # ATST53 stock gele
 frontend/src/api/ventesApiNoDeadMethods.test.mjs  # ATST53 stock gele
 frontend/src/components/ApprobationsAttentionCard.test.mjs  # ATST53 stock gele
 frontend/src/components/MesEquipesCard.test.mjs  # ATST53 stock gele
-frontend/src/components/ProductTour.determinism.test.mjs  # ATST53 stock gele
 frontend/src/components/SavedViewsBar.test.mjs  # ATST53 stock gele
 frontend/src/components/layout/ImpactPastille.test.mjs  # ATST53 stock gele
 frontend/src/components/layout/NotificationBellVX249Pastille.test.mjs  # ATST53 stock gele

@@ -19,9 +19,9 @@ from core.exemple_ouverture import NOM_FICHE_EXEMPLE, fermee, ouvrir
 
 LIBELLE_ETAPE = 'Exemple : premier appel d’essai'
 NUMERO_MANQUANT = (
-    'Votre compte ne porte pas de numéro de téléphone : les boutons Appeler et '
-    'WhatsApp de cette fiche ne peuvent pas servir. Ajoutez votre numéro à '
-    'votre profil, puis retirez et reprenez la fiche d’exemple.')
+    'Votre compte ne porte pas de numéro de téléphone : cette fiche d’exemple '
+    'est donc sans numéro, et ses boutons Appeler et WhatsApp ne servent pas. '
+    'Rien n’est envoyé depuis une fiche d’exemple.')
 GESTE_REFUSE = (
     'Cette fiche est un exemple : ce geste ne vaut que sur une vraie fiche.')
 #: Ce qui dit que c'est un exemple, à qui il est et quel numéro il porte.
@@ -65,6 +65,17 @@ class OuvreMonExemple:
             raise ConflitEtat(GESTE_REFUSE)
         ouvrir(lead)
         return True
+
+    def avec_exemple(self, lignes, **filtres):
+        """Le Suivi, précédé de la fiche d'exemple de SON employé.
+
+        ``count`` et ``resume`` sont comptés avant : elle n'y entre jamais."""
+        from .selectors import relance_etapes_periode
+
+        user = self.request.user
+        etapes, _resume = relance_etapes_periode(
+            user.company, user, exemple=True, **filtres)
+        return [*self.get_serializer(etapes, many=True).data, *lignes]
 
 
 def lead_ouvrable(user, lead_id, *, lecture=False):
