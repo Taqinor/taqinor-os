@@ -1,0 +1,286 @@
+/* PEM27 — la carte « Ma prise en main ». Dessin : docs/audits/l5-onboarding/maquettes
+   (`Main` = bureau, `TelJournee` = « journee », `TelCommercial` = « paliers »). */
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import {
+  ArrowRight, Check, ChevronDown, ChevronUp, MessageCircle, Minus, Phone, X,
+} from 'lucide-react'
+import useEstTelephone from '../../../hooks/useEstTelephone'
+import { telHref, waHref } from '../../../lib/contactLinks'
+import { fuseauMaroc } from '../../../lib/dateLocale'
+import { remettrePlusTard } from './priseEnMainApi'
+import usePriseEnMain from './usePriseEnMain'
+
+// Jetons du langage v2 (LANGAGE.md), clair puis sombre.
+const JETONS = [
+  '[--e:#0c1335] dark:[--e:#f3f5fb] [--d:#4a5072] dark:[--d:#a4abcb] [--l:#656b8c] dark:[--l:#8087a9]',
+  '[--s:#fff] dark:[--s:#121a3f] [--f:#f5f4f0] dark:[--f:#1a2350] [--p:#ebe9e2] dark:[--p:#2a3566]',
+  '[--t:rgba(12,19,53,0.1)] dark:[--t:rgba(255,255,255,0.14)] [--v:#1e7a57] dark:[--v:#3dbe8b]',
+  '[--a:#0c1335] dark:[--a:#e2b54a] [--at:#fff] dark:[--at:#0c1335] [--ao:#f0d48a] dark:[--ao:#0c1335]',
+  'text-[color:var(--e)] tabular-nums text-left',
+].join(' ')
+const CARTE = 'rounded-[20px] bg-[var(--s)] shadow-[0_8px_24px_rgba(12,19,53,0.07),0_1px_2px_rgba(12,19,53,0.06)]'
+const OR = 'flex h-[52px] w-full flex-none items-center justify-center gap-2 bg-[#e2b54a] px-3 font-bold text-[#0c1335] no-underline shadow-[0_8px_20px_rgba(201,154,43,0.38)]'
+const BOUTON = 'flex min-h-11 items-center justify-center gap-1.5 rounded-xl border-0 font-semibold text-[color:var(--e)] no-underline'
+const TITRE = 'm-0 font-[family-name:var(--font-display)] tracking-[-0.01em]'
+
+// Heure du Maroc, quelle que soit la base de fuseaux du poste (P94-08).
+const format = (instant, options) => new Intl.DateTimeFormat('fr-FR', { timeZone: fuseauMaroc(instant), ...options }).format(instant)
+const jour = (instant) => format(instant, { weekday: 'short', day: 'numeric', month: 'short' })
+
+// « 9 h 12 » le jour même, « lun. 4 janv. » ensuite.
+function quand(iso, maintenant) {
+  const d = new Date(iso)
+  if (jour(d) !== jour(maintenant)) return { aujourdhui: false, texte: jour(d) }
+  return { aujourdhui: true, texte: format(d, { hour: 'numeric', minute: '2-digit' }).replace(':', ' h ').replace(/^0/, '') }
+}
+
+const fait = (g) => g.etat === 'fait'
+const dejaSu = (g) => g.etat === 'sait_deja'
+// Les gestes comptés d'abord, les « sait déjà » sous la liste.
+const ordonnes = (gestes) => [...gestes.filter((g) => !dejaSu(g)), ...gestes.filter(dejaSu)]
+// Une ouverture d'écran n'a pas de client à citer.
+const client = (g) => (g.cle.startsWith('ouvrir_') ? null : g.preuve?.replace(/\s*\([^)]*\)$/, ''))
+const chemin = (g) => g.chemin.replace(/\/:[^/]+/g, '')
+const prenomDe = (nom) => nom.split(' ')[0]
+
+function detailDe(g, maintenant) {
+  if (dejaSu(g)) {
+    const par = g.preuve?.split(',')[0]
+    return par ? `Vous savez déjà, ${par[0].toLowerCase()}${par.slice(1)}` : 'Vous savez déjà'
+  }
+  if (!fait(g)) return g.etat === 'nouveau' ? 'Nouveau' : null
+  if (!g.fait_le) return 'Fait'
+  const q = quand(g.fait_le, maintenant)
+  return [`Fait ${q.aujourdhui ? 'à ' : ''}${q.texte}`, client(g)].filter(Boolean).join(' · ')
+}
+
+function Pastille({ geste }) {
+  const rond = 'box-border flex size-6 flex-none items-center justify-center rounded-full'
+  if (fait(geste)) return <span aria-hidden="true" className={`${rond} bg-[var(--v)] text-[color:var(--s)]`}><Check size={14} strokeWidth={3} /></span>
+  if (dejaSu(geste)) return <span aria-hidden="true" className={`${rond} bg-[var(--p)] text-[color:var(--d)]`}><Minus size={14} strokeWidth={3} /></span>
+  return <span aria-hidden="true" className={`${rond} border-2 border-solid border-[var(--a)]`} />
+}
+
+function Ligne({ geste, maintenant }) {
+  const detail = detailDe(geste, maintenant)
+  return (
+    <li className="flex min-h-12 items-center gap-3 py-1">
+      <Pastille geste={geste} />
+      <span className="min-w-0 flex-1">
+        <span className={`block text-sm font-semibold ${dejaSu(geste) ? 'text-[color:var(--d)]' : ''}`}>{geste.titre}</span>
+        {detail && <span className={`block text-xs ${fait(geste) ? 'font-semibold text-[color:var(--v)]' : 'text-[color:var(--l)]'}`}>{detail}</span>}
+      </span>
+    </li>
+  )
+}
+
+function Barre({ palier, courant }) {
+  const comptes = palier.gestes.filter((g) => !dejaSu(g))
+  return (
+    <div role="img" aria-label={`${palier.titre} : ${palier.faits} sur ${palier.total}`} className="flex gap-[5px]">
+      {comptes.map((g) => (
+        <span key={g.cle} className={`h-1.5 flex-1 rounded-full ${fait(g) ? 'bg-[var(--v)]' : g.cle === courant ? 'bg-[var(--a)]' : 'bg-[var(--p)]'}`} />
+      ))}
+    </div>
+  )
+}
+
+// Un palier replié : « Cette semaine · 5 gestes », qui s'ouvre sur sa liste.
+function PalierReplie({ palier, maintenant, className }) {
+  const [ouvert, setOuvert] = useState(false)
+  const fini = palier.total > 0 && palier.faits === palier.total
+  const compte = fini
+    ? `${palier.faits} sur ${palier.total}, fait`
+    : palier.faits ? `${palier.faits} sur ${palier.total}` : `${palier.total} ${palier.total > 1 ? 'gestes' : 'geste'}`
+  return (
+    <div className={className}>
+      <button type="button" aria-expanded={ouvert} onClick={() => setOuvert((v) => !v)}
+        className="flex min-h-[46px] w-full items-center gap-2.5 border-0 bg-transparent p-0 text-left text-sm font-semibold text-[color:var(--e)]">
+        <span className="flex-1">{palier.titre}</span>
+        <span className={`text-[13px] font-medium ${fini ? 'text-[color:var(--v)]' : 'text-[color:var(--l)]'}`}>{compte}</span>
+        <ChevronDown size={16} aria-hidden="true" className={`text-[color:var(--l)] ${ouvert ? 'rotate-180' : ''}`} />
+      </button>
+      {ouvert && <ul className="m-0 list-none p-0">{ordonnes(palier.gestes).map((g) => <Ligne key={g.cle} geste={g} maintenant={maintenant} />)}</ul>}
+    </div>
+  )
+}
+
+function Contacts({ referent, classe }) {
+  const nom = prenomDe(referent.nom)
+  const tel = telHref(referent.telephone)
+  const wa = waHref(referent.telephone)
+  return (
+    <>
+      {tel && <a href={tel} aria-label={`Appeler ${nom}`} className={`${BOUTON} ${classe}`}><Phone size={15} aria-hidden="true" />Appeler</a>}
+      {wa && <a href={wa} target="_blank" rel="noreferrer" aria-label={`Écrire à ${nom} sur WhatsApp`} className={`${BOUTON} ${classe}`}><MessageCircle size={15} aria-hidden="true" />WhatsApp</a>}
+    </>
+  )
+}
+
+/**
+ * Carte « Ma prise en main ». Ne rend rien sans accord.
+ * @param {string} [prenom] prénom de l'employé (« Bonjour … », bureau)
+ * @param {'bureau'|'journee'|'paliers'} [variante] défaut : selon la taille d'écran
+ * @param {() => Promise<object>} [lire] source des données (stable)
+ * @param {Date} [maintenant] « aujourd'hui »
+ * @param {() => void} [onFermer] prévient l'hôte quand la croix ferme la carte
+ */
+export default function CartePriseEnMain({ prenom, variante, lire, maintenant = new Date(), onFermer, className = '' }) {
+  const donnees = usePriseEnMain(lire)
+  const telephone = useEstTelephone()
+  const [repliChoisi, setRepliChoisi] = useState(null)
+  const [fermee, setFermee] = useState(false)
+  if (!donnees || fermee) return null
+
+  const { paliers, referent } = donnees
+  const tous = paliers.flatMap((p) => p.gestes)
+  const aFaire = (g) => g.etat === 'a_faire' || g.etat === 'nouveau'
+  const geste = tous.find((g) => g.cle === donnees.geste_suivant && aFaire(g)) ?? tous.find(aFaire)
+  const palier = paliers.find((p) => p.gestes.includes(geste)) ?? paliers[paliers.length - 1]
+  const forme = variante ?? (telephone ? 'journee' : 'bureau')
+  const replie = repliChoisi ?? Boolean(donnees.plus_tard_le)
+  const nomReferent = referent ? prenomDe(referent.nom) : null
+
+  const plusTard = () => {
+    setRepliChoisi(true)
+    Promise.resolve(remettrePlusTard()).catch(() => {}) // le repli reste, même hors ligne
+  }
+  const fermer = () => { setFermee(true); onFermer?.() }
+  const croix = (
+    <button type="button" aria-label="Fermer la prise en main" onClick={fermer} className={`${BOUTON} size-11 flex-none bg-[var(--f)]`}>
+      <X size={18} aria-hidden="true" />
+    </button>
+  )
+  const cadre = (contenu, classes) => (
+    <aside aria-label="Ma prise en main" data-variante={forme} className={`${JETONS} box-border max-w-full ${classes} ${className}`}>{contenu}</aside>
+  )
+
+  if (replie) {
+    return cadre(
+      <button type="button" aria-expanded="false" onClick={() => setRepliChoisi(false)}
+        className="flex h-[52px] w-full items-center gap-2.5 border-0 bg-transparent px-3.5 text-left text-[color:var(--e)]">
+        <span className={`${TITRE} flex-1 text-base font-semibold`}>Ma prise en main</span>
+        <span className="text-[13px] font-semibold text-[color:var(--d)]">{palier.faits} sur {palier.total}</span>
+        <ChevronDown size={18} aria-hidden="true" />
+      </button>, CARTE,
+    )
+  }
+
+  const termine = !geste && <p className="my-3 text-sm font-semibold text-[color:var(--v)]">Tous vos gestes sont faits.</p>
+  const coche = geste && `Se coche tout seul quand ${geste.se_coche_quand}.`
+
+  if (forme === 'journee') {
+    const lien = referent && (waHref(referent.telephone) ?? telHref(referent.telephone))
+    return cadre(
+      <>
+        <div className="flex h-11 items-center gap-2">
+          <h2 className={`${TITRE} flex-1 text-lg font-semibold`}>Ma prise en main</h2>
+          <button type="button" aria-expanded="true" aria-label="Replier Ma prise en main en une ligne" onClick={() => setRepliChoisi(true)}
+            className={`${BOUTON} bg-transparent px-2.5 text-[15px] !text-[color:var(--d)]`}>Replier<ChevronUp size={18} aria-hidden="true" /></button>
+          {croix}
+        </div>
+        <p className="m-0 text-[15px] leading-[22px] text-[color:var(--d)]">{palier.titre} · <strong className="text-[color:var(--e)]">{palier.faits}</strong> sur {palier.total}</p>
+        <div className="mt-1.5"><Barre palier={palier} courant={geste?.cle} /></div>
+        {termine}
+        {geste && (
+          <>
+            <h3 className={`${TITRE} mt-3 text-lg font-bold leading-6`}>{geste.titre}</h3>
+            <p className="m-0 mt-0.5 text-[15px] leading-[21px]">{geste.pourquoi}</p>
+            <p className="m-0 mt-0.5 text-[15px] leading-[21px] text-[color:var(--d)]">Dans {geste.module}.<br />{coche}</p>
+            <Link to={chemin(geste)} className={`${OR} mt-2.5 rounded-2xl text-[17px]`}>Le faire maintenant<ArrowRight size={20} aria-hidden="true" /></Link>
+          </>
+        )}
+        <div className="mt-2.5 flex gap-2">
+          {lien && <a href={lien} target="_blank" rel="noreferrer" className={`${BOUTON} min-h-12 flex-1 !border border-solid border-[var(--t)] bg-[var(--f)] text-[15px]`}>Demander à {nomReferent}</a>}
+          <button type="button" onClick={plusTard} className={`${BOUTON} ml-auto min-h-12 bg-transparent px-3 text-[15px] !text-[color:var(--info)]`}>Plus tard</button>
+        </div>
+      </>, `${CARTE} px-3.5 pb-2 pt-2`,
+    )
+  }
+
+  if (forme === 'paliers') {
+    const bloc = `${CARTE} !rounded-2xl px-3.5`
+    return cadre(
+      <>
+        {paliers.map((p) => (p !== palier || !geste ? <PalierReplie key={p.cle} palier={p} maintenant={maintenant} className={bloc} /> : (
+          <section key={p.cle} aria-label={p.titre} className={`${CARTE} px-3.5 pt-3`}>
+            <h2 className={`${TITRE} text-[17px] font-semibold leading-[30px]`}>{p.titre} · {p.faits} sur {p.total}</h2>
+            <ul className="m-0 list-none p-0">
+              {ordonnes(p.gestes).map((g) => (g !== geste ? <Ligne key={g.cle} geste={g} maintenant={maintenant} /> : (
+                <li key={g.cle} aria-current="step" className="-mx-1.5 rounded-2xl bg-[var(--a)] p-3.5 text-[color:var(--at)]">
+                  <span className="block text-sm font-bold text-[color:var(--ao)]">Le geste en cours</span>
+                  <Link to={chemin(g)} className="flex min-h-11 items-center justify-between gap-2 text-[color:var(--at)] no-underline">
+                    <span className={`${TITRE} text-[19px] font-bold leading-[23px]`}>{g.titre}</span>
+                    <ArrowRight size={20} aria-hidden="true" className="flex-none" />
+                  </Link>
+                  <p className="m-0 text-[15px] leading-5">À quoi ça sert : {g.pourquoi}</p>
+                  <p className="m-0 mt-2 text-sm leading-[19px] opacity-80">{coche} Dans {g.module}.</p>
+                </li>
+              )))}
+            </ul>
+          </section>
+        )))}
+        {termine}
+        {referent && (
+          <div className="flex items-center gap-2">
+            <span className="flex-1 text-sm font-semibold">Demander à {nomReferent}</span>
+            <Contacts referent={referent} classe={`${CARTE} !rounded-xl px-3 text-sm`} />
+          </div>
+        )}
+        <button type="button" onClick={plusTard} className={`${BOUTON} self-end bg-transparent px-3 text-sm !text-[color:var(--info)]`}>Plus tard</button>
+      </>, 'flex flex-col gap-2',
+    )
+  }
+
+  return cadre(
+    <>
+      <div className="flex h-11 flex-none items-center gap-2">
+        <span className="flex-1 text-[13px] font-semibold text-[color:var(--d)]">Ma prise en main</span>
+        <button type="button" onClick={plusTard} className={`${BOUTON} bg-transparent px-3 text-[13px] !text-[color:var(--d)]`}>Plus tard</button>
+        {croix}
+      </div>
+      <h2 className={`${TITRE} mt-0.5 text-2xl font-bold leading-[30px]`}>{prenom ? `Bonjour ${prenom}` : 'Bonjour'}</h2>
+      {referent && (
+        <div className="mt-3 flex flex-none items-center gap-2 rounded-[14px] bg-[var(--f)] px-2 py-2.5">
+          <span aria-hidden="true" className="flex size-9 flex-none items-center justify-center rounded-full bg-[var(--a)] text-[13px] font-bold text-[color:var(--ao)]">{nomReferent[0]}</span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold">{nomReferent}</span>
+            <span className="block text-xs text-[color:var(--d)]">Votre référent</span>
+          </span>
+          <Contacts referent={referent} classe="bg-[var(--s)] px-[9px] text-[13px]" />
+        </div>
+      )}
+      <div className="mt-4 flex items-baseline gap-2.5">
+        <h3 className={`${TITRE} flex-1 text-lg font-semibold`}>{palier.titre}</h3>
+        <span className="text-[13px] text-[color:var(--d)]"><strong className="text-[color:var(--e)]">{palier.faits} sur {palier.total}</strong> {palier.titre.toLowerCase()}</span>
+      </div>
+      <div className="mt-2.5"><Barre palier={palier} /></div>
+      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 -mx-3">
+        <ul className="m-0 mt-2 flex list-none flex-col gap-1 p-0">
+          {ordonnes(palier.gestes).map((g) => (g !== geste ? <Ligne key={g.cle} geste={g} maintenant={maintenant} /> : (
+            <li key={g.cle} aria-current="step" className="-mx-3 my-0.5 flex gap-3 rounded-[14px] p-3 shadow-[inset_0_0_0_2px_var(--a)]">
+              <Pastille geste={g} />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-bold">{g.titre}</span>
+                <span className="mt-1 block text-[13px] leading-[1.4] text-[color:var(--d)]">{g.pourquoi}</span>
+                <span className="mt-1 block text-xs leading-[1.4] text-[color:var(--l)]">Dans {g.module}. {coche}</span>
+              </span>
+            </li>
+          )))}
+        </ul>
+        {termine}
+      </div>
+      {paliers.filter((p) => p !== palier).map((p) => (
+        <PalierReplie key={p.cle} palier={p} maintenant={maintenant} className="max-h-[40%] flex-none overflow-y-auto border-0 border-t border-solid border-[var(--t)]" />
+      ))}
+      {geste && (
+        <Link to={chemin(geste)} className={`${OR} mt-2.5 rounded-[14px] text-sm`}>
+          {geste.cle.includes('whatsapp') ? <MessageCircle size={18} aria-hidden="true" /> : <ArrowRight size={18} aria-hidden="true" />}
+          {geste.titre}
+        </Link>
+      )}
+    </>,
+    'flex h-full w-[400px] flex-col rounded-[22px] bg-[var(--s)] px-5 pb-5 pt-4 shadow-[0_18px_48px_rgba(12,19,53,0.14)]',
+  )
+}

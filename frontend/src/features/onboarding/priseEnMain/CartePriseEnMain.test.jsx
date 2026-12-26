@@ -1,0 +1,92 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import contrat from '../../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_moi.json'
+import CartePriseEnMain from './CartePriseEnMain'
+import { remettrePlusTard } from './priseEnMainApi'
+
+vi.mock('./priseEnMainApi', () => ({
+  lirePriseEnMain: vi.fn(),
+  remettrePlusTard: vi.fn(() => Promise.resolve()),
+}))
+
+const MAINTENANT = new Date('2027-01-04T10:40:00+01:00')
+
+function monter(reponse = contrat.exemple, props = {}) {
+  const lire = vi.fn(() => Promise.resolve(reponse))
+  const rendu = render(
+    <MemoryRouter>
+      <CartePriseEnMain prenom="Yasmine" lire={lire} maintenant={MAINTENANT} {...props} />
+    </MemoryRouter>,
+  )
+  return { ...rendu, lire }
+}
+const carte = () => screen.findByRole('complementary', { name: 'Ma prise en main' })
+
+describe('CartePriseEnMain', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('compte 2 sur 3 sans les gestes déjà sus', async () => {
+    monter()
+    const c = await carte()
+    expect(c.textContent).toContain('2 sur 3 aujourd\'hui')
+    const barre = within(c).getByRole('img', { name: "Aujourd'hui : 2 sur 3" })
+    expect(barre.children).toHaveLength(3)
+    expect(c.textContent).toContain('Vous savez déjà, coché par Reda')
+  })
+
+  it('montre les faits datés, le geste suivant, les autres paliers et le référent', async () => {
+    monter()
+    const c = await carte()
+    expect(c.textContent).toContain('Bonjour Yasmine')
+    // Le Maroc est à GMT depuis le 20/09/2026 : « 09:12+01:00 » se lit 8 h 12.
+    expect(c.textContent).toContain('Fait à 8 h 12')
+    expect(c.textContent).not.toContain('Votre file du jour')
+    expect(c.textContent).toContain('Fait à 9 h 31 · M. Karim Bennis')
+    expect(within(c).getByRole('link', { name: /Envoyer le message WhatsApp/ })).toHaveAttribute('href', '/crm/relances')
+    expect(within(c).getByRole('button', { name: /Cette semaine/ })).toHaveTextContent('5 gestes')
+    expect(within(c).getByRole('button', { name: /Ensuite/ })).toHaveTextContent('2 gestes')
+    expect(within(c).getByRole('link', { name: 'Écrire à Salma sur WhatsApp' }))
+      .toHaveAttribute('href', 'https://wa.me/212600000012')
+    expect(c.innerHTML).not.toMatch(/onboarding|checklist|tutoriel|\btour\b/i)
+  })
+
+  it('ne rend rien sans accord', async () => {
+    const { container, lire } = monter(contrat.exemple_non_accorde)
+    await vi.waitFor(() => expect(lire).toHaveBeenCalled())
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('ne rend rien quand la route échoue', async () => {
+    const lire = vi.fn(() => Promise.reject(new Error('404')))
+    const { container } = render(<CartePriseEnMain lire={lire} />)
+    await vi.waitFor(() => expect(lire).toHaveBeenCalled())
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('« Plus tard » replie', async () => {
+    monter()
+    const c = await carte()
+    await userEvent.click(within(c).getByRole('button', { name: 'Plus tard' }))
+    expect(remettrePlusTard).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText('Fixer un rappel')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Ma prise en main/ })).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('au téléphone : le geste suivant, « Demander à » et le repli', async () => {
+    monter(contrat.exemple, { variante: 'journee' })
+    const c = await carte()
+    expect(within(c).getByRole('link', { name: 'Le faire maintenant' })).toBeInTheDocument()
+    expect(within(c).getByRole('link', { name: 'Demander à Salma' })).toBeInTheDocument()
+    await userEvent.click(within(c).getByRole('button', { name: /Replier/ }))
+    expect(screen.queryByRole('link', { name: 'Le faire maintenant' })).not.toBeInTheDocument()
+  })
+
+  it('en paliers : le geste en cours est ouvert, sans action or', async () => {
+    monter(contrat.exemple, { variante: 'paliers' })
+    const c = await carte()
+    expect(c.textContent).toContain('Le geste en cours')
+    expect(within(c).queryByRole('link', { name: 'Le faire maintenant' })).not.toBeInTheDocument()
+  })
+})
