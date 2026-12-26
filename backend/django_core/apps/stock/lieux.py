@@ -91,20 +91,25 @@ def camionnette_de_la_pose(company, pose):
     """LA camionnette d'une pose : celle dite sur l'intervention, sinon celle de
     son équipe, sinon celle de l'équipe du technicien. ``None`` sans pose, sans
     camionnette, ou quand deux sont possibles."""
+    return camionnette_et_raison(company, pose)[0]
+
+
+def camionnette_et_raison(company, pose):
+    """``(camionnette, None)``, ou ``(None, 'aucune' | 'plusieurs')``."""
     from apps.installations.selectors_portee import equipes_du_compte
     from .models import EmplacementStock
     if pose is None:
-        return None
+        return None, 'aucune'
     if pose.camionnette_id:
-        return pose.camionnette
+        return pose.camionnette, None
     ids = set()
     if pose.equipe_ref_id:
         ids = camionnettes_des_equipes(company, [pose.equipe_ref_id])
     if not ids and pose.technicien_id:
         ids = camionnettes_des_equipes(company, equipes_du_compte(pose.technicien))
     if len(ids) != 1:
-        return None
-    return EmplacementStock.objects.select_related('profil').get(company=company, pk=ids.pop())
+        return None, 'plusieurs' if ids else 'aucune'
+    return EmplacementStock.objects.select_related('profil').get(company=company, pk=ids.pop()), None
 
 
 def lieux_ouverts(company):

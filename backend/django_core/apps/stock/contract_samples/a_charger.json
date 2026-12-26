@@ -1,6 +1,6 @@
 {
   "endpoint": "GET /api/django/stock/gestes/a-charger/?installation=41",
-  "pourquoi": "La liste de chargement d'UN chantier, lue par Charger (bureau et téléphone) : l'écran ne calcule rien. `quantite` = ce qui reste à charger (besoin moins déjà sorti moins déjà en camionnette). `pret` = posé à part au dépôt, marque partagée entre collègues, écrite par `preparer`, effacée par le chargement. `numeros_serie` = numéros promis à ce chantier. `camionnette` = celle de l'intervention de pose, sinon celle de son équipe, sinon celle de l'équipe du technicien ; null s'il n'y en a pas ou si deux sont possibles. Même portée que « charger » : 403 hors de SON chantier. Aucun prix.",
+  "pourquoi": "La liste de chargement d'UN chantier, lue par Charger (bureau et téléphone) : l'écran ne calcule rien. `quantite` = ce qui reste à charger (besoin moins déjà sorti moins déjà en camionnette). `pret` = posé à part au dépôt, marque partagée entre collègues, écrite par `preparer`, effacée par le chargement. `numeros_serie` = numéros promis à ce chantier. `camionnette` = celle de l'intervention de pose, sinon celle de son équipe, sinon celle de l'équipe du technicien ; null s'il n'y en a pas ou si deux sont possibles ; `camionnette_raison` dit alors `aucune` ou `plusieurs` (null quand une camionnette est servie). Même portée que « charger » : 403 hors de SON chantier. Aucun prix.",
   "exemple": {
     "installation": {
       "id": 41,
@@ -15,6 +15,7 @@
       "nom": "Camionnette Youssef",
       "est_camionnette": true
     },
+    "camionnette_raison": null,
     "commence_par": "Omar",
     "articles_total": 5,
     "articles_prets": 3,

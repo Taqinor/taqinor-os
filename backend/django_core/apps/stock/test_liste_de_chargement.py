@@ -173,15 +173,20 @@ class ListeDeChargementTests(TestCase):
         lieu = self._lire().json()['camionnette']
         return lieu and lieu['nom']
 
+    def _raison(self):
+        return self._lire().json()['camionnette_raison']
+
     def test_la_camionnette_vient_de_l_equipe_de_la_pose_ou_du_technicien(self):
         technicien = _user(self.company, 'youssef-273', 'Technicien')
         pose = Intervention.objects.create(
             company=self.company, installation=self.chantier, technicien=technicien,
             type_intervention=Intervention.Type.POSE, date_prevue=date.today() + timedelta(days=2))
         self.assertIsNone(self._camion_servi())  # technicien sans équipe
+        self.assertEqual(self._raison(), 'aucune')
         sienne = self._equipe('Youssef', technicien)
         self._camionnette_de('Camion Youssef', sienne)
         self.assertEqual(self._camion_servi(), 'Camion Youssef')
+        self.assertIsNone(self._raison())
         # L'équipe de l'intervention passe d'abord ; sans camionnette, le technicien.
         autre = self._equipe('Karim')
         pose.equipe_ref = autre
@@ -191,6 +196,7 @@ class ListeDeChargementTests(TestCase):
         self.assertEqual(self._camion_servi(), 'Camion Karim')
         self._camionnette_de('Camion Karim 2', autre)
         self.assertIsNone(self._camion_servi())  # deux possibles
+        self.assertEqual(self._raison(), 'plusieurs')
         pose.equipe_ref = None
         pose.save()
         self._camionnette_de('Camion bis', self._equipe('Bis', technicien))
