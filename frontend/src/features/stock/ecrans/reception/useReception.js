@@ -13,7 +13,7 @@ import {
   autresServeur, bons, depuisBrouillon, entre, lignesDuBrouillon, lignesServeur, nomAutre, nombre, nomCourt, photosServies, recusSelon, resteDe, saisieDe, surLaSaisie, totalAbimes, trierBrouillons,
 } from './modele'
 import { envoyerPhotos, preparerPhotos } from './photos'
-import { bilanEnvoi, contenu, relu, retrouver } from './serveur'
+import { bilanEnvoi, contenu, dejaValidee, relu, retrouver } from './serveur'
 import useGarder, { sansReseau } from './useGarder'
 import useApresFile, { retenirEnvois } from './useApresFile'
 import { lireLocal, nomLocal, oublierLocal } from './local'
@@ -247,7 +247,13 @@ export default function useReception({ telephone = false } = {}) {
       corpsLignes: lignesServeur(lignes, saisie), autres: autresSaisis, saisie, enPlus, bl: bl.trim(), photos: nombrePhotos(),
     }),
   })
-  const valider = () => agir(recevoir)
+  /* Refusée parce qu'un collègue a validé entre-temps : on dit qui, quand et combien, et la saisie ne repart pas. */
+  const valider = () => agir(() => recevoir().catch(async (err) => {
+    if (err?.response?.status !== 409 || surLaSaisie(err.response.data)) throw err
+    const detail = await dejaValidee({ commande, connues: donnees.connues ?? [], lignes, moi }).catch(() => null)
+    if (!detail) throw err
+    throw Object.assign(err, { relire: true, response: { ...err.response, data: { ...err.response.data, detail } } })
+  }))
   const jeter = (perime) => agir(async () => {
     const r = await ecrire({ url: `${adresses.receptions}${perime.id}/annuler/`, corps: { statut_vu: 'brouillon' } })
     if (r.etat === 'garde') return { avis: "Sans réseau : l'annulation partira au retour du réseau." }

@@ -80,6 +80,15 @@ describe('TelCharger', () => {
     expect(screen.queryByText('Aucun article prêt')).not.toBeInTheDocument()
   })
 
+  it('sans le droit de charger, la liste refusée (403) dit le droit, pas « ce chantier »', async () => {
+    lu.aujourdhui.droits.charger = false
+    lu['a-charger'] = Object.assign(new Error('403'), { response: { status: 403, data: { detail: 'Ce chantier n’est pas le vôtre.' } } })
+    charger()
+    expect(await screen.findByText(/ne permet pas de charger une camionnette/)).toBeInTheDocument()
+    expect(screen.queryByText(/pas le vôtre/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).not.toBeInTheDocument()
+  })
+
   it('chargé par soi-même, ou journal illisible : aucun nom supposé', async () => {
     lu['a-charger'] = toutCharge()
     charger(geste.par.id)

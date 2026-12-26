@@ -3,6 +3,7 @@ import { todayLocalIso } from '../../../../lib/dateLocale'
 import { lireToutesLesPages } from '../../../../utils/fetchAllPages'
 import { makeOpId } from '../../../../lib/offlineOutbox'
 import { adresses } from '../../commun/api'
+import { heure, majuscule } from '../../commun/mots'
 import { enMots, lignesDuBrouillon, recusSelon, signature, signatureAutres, surLaSaisie, trierBrouillons } from './modele'
 
 /* Stock L5 — réception : les échanges à plusieurs temps avec le serveur, sans écran. */
@@ -96,6 +97,18 @@ export async function enregistrer({ bc, local, noter, envoyer, moi }) {
     url: adresses.receptions,
     corps: { bon_commande: bc.id, date_reception: todayLocalIso(), ...bl, lignes: local.lignes, ...autres },
   }))
+}
+
+/* Un refus à la validation : quelqu'un a-t-il validé cette commande depuis notre lecture ? Qui, quand, et ses nombres. */
+export async function dejaValidee({ commande, connues, lignes, moi }) {
+  const toutes = await lireToutesLesPages((p) => stockApi.getReceptionsFournisseur({ bon_commande: commande, ...p }))
+  const autre = toutes.filter((r) => r.statut === 'confirme' && !connues.includes(r.id))
+    .sort((a, b) => String(b.modifiee_le ?? '').localeCompare(String(a.modifiee_le ?? '')))[0]
+  if (!autre) return null
+  const nombres = enMots((autre.lignes ?? []).map((x) => [lignes.find((l) => l.id === x.ligne_commande), x.quantite]).filter(([l]) => l))
+  const qui = autre.recu_par_username
+  const debut = qui && qui === moi ? 'Vous l’avez' : qui ? `${majuscule(qui)} l’a` : 'Elle a été'
+  return `${debut} déjà validée${heure(autre.modifiee_le) ? ` à ${heure(autre.modifiee_le)}` : ''}${nombres ? ` : ${nombres}` : ''}. Vos nombres ne sont pas partis.`
 }
 
 /* Une réception gardée vient de partir : on la retrouve (confirmée, inconnue avant, mêmes lignes) pour dire ce qui est

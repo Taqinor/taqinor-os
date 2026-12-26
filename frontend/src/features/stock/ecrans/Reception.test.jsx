@@ -314,6 +314,20 @@ describe('Brouillon, reste dû et photos', () => {
   })
 })
 
+describe('Un collègue a validé entre-temps', () => {
+  it.each([['au bureau', Reception], ['au téléphone', RecevoirTelephone]])('%s : qui, quand, combien ; la saisie ne repart pas', async (_, Ecran) => {
+    monter(Ecran)
+    await userEvent.type(await screen.findByRole('textbox', { name: 'En bon état, Panneau 710' }), '72')
+    banc.receptions = [brouillon(72, { id: 301, reference: 'REC-0301', statut: 'confirme', recu_par_username: 'reda', modifiee_le: LU })]
+    request.mockRejectedValue(Object.assign(new Error('409'), { response: { status: 409, data: { detail: 'Seul un BCF envoyé peut recevoir.' }, headers: {} } }))
+    await userEvent.click(await screen.findByRole('button', { name: /^Valider/ }))
+    expect(await screen.findByText(/^Reda l’a déjà validée à \d{2}:\d{2} : 72 panneaux\. Vos nombres ne sont pas partis\.$/)).toBeInTheDocument()
+    expect(screen.queryByText(/BCF/)).toBeNull()
+    expect(screen.getByRole('button', { name: /^Valider/ })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /^Relire/ })).toBeInTheDocument()
+  })
+})
+
 describe('Un numéro ou `autres` refusé n’est pas un conflit de brouillon', () => {
   const dejaEnStock = CONTRAT.refus_de_numero.deja_en_stock_409
   it.each([
