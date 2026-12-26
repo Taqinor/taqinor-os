@@ -782,8 +782,10 @@ class DevisSerializer(SameCompanyFKSerializerMixin, TiersPayeurValidationMixin,
         return self._verdict_modifiabilite(obj)['revision_possible']
 
     def get_gel_par_statut(self, obj) -> bool:
-        from .domain.modifiabilite import gel_par_statut
-        return gel_par_statut(obj)
+        # D3 (relecture lot 5) — jamais sur un devis signé électroniquement :
+        # l'écran n'ouvre pas au Directeur un éditeur que le serveur refuse.
+        from .domain.modifiabilite import ENTETE, gel_du_geste
+        return gel_du_geste(obj, ENTETE)
 
     # Lecteurs aval (suite 4, contrat ``devis_classe_par_role.json``) — l'écran lit la coupure.
     classe_par_role = serializers.SerializerMethodField()

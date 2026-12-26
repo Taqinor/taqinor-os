@@ -24,14 +24,14 @@ function ctx() {
     dispatch: noop, navigate: noop, setFacturerTarget: noop, setRoofOpenId: noop,
   }
 }
-function rendre(d, auth = { user: {} }) {
+function rendre(d, auth = { user: {} }, plus = {}) {
   const store = configureStore({
     reducer: { auth: (s = auth) => s, ventes: (s = {}) => s },
   })
   return render(
     <Provider store={store}>
       <MemoryRouter>
-        <table><tbody><DevisRow d={d} ctx={ctx()} /></tbody></table>
+        <table><tbody><DevisRow d={d} ctx={{ ...ctx(), ...plus }} /></tbody></table>
       </MemoryRouter>
     </Provider>,
   )
@@ -61,6 +61,29 @@ describe('ADEV8 — version remplacée en lecture seule', () => {
     expect(screen.queryByTestId('devis-remplacee-par')).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: /plus d'actions/i }))
     expect(screen.getByText(/Copier le lien de la proposition/i)).toBeTruthy()
+  })
+})
+
+// D3 (relecture lot 5) — un devis réellement signé dit AVANT l'éditeur pourquoi
+// il est fermé, au Directeur aussi ; accepté au bureau, il s'ouvre pour lui.
+describe('D3 — « Éditer » d’un devis accepté, vu par le Directeur', () => {
+  const RAISON = 'Devis signé électroniquement : il ne peut plus être modifié.'
+  const ouvrir = async (extra) => {
+    rendre({ ...BASE, statut: 'accepte', modifiable: false, ...extra }, undefined, { estDirecteur: true })
+    await userEvent.click(screen.getByRole('button', { name: /plus d'actions/i }))
+    return screen.getByRole('menuitem', { name: 'Éditer' })
+  }
+
+  it('signé par le client : éteint, la raison servie est écrite dessous', async () => {
+    const editer = await ouvrir({ gel_par_statut: false, raison_non_modifiable: RAISON })
+    expect(editer).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByText(RAISON)).toBeTruthy()
+  })
+
+  it('accepté au bureau : allumé, aucune raison affichée', async () => {
+    const editer = await ouvrir({ gel_par_statut: true, raison_non_modifiable: 'Devis accepté : révisez-le' })
+    expect(editer).not.toHaveAttribute('aria-disabled', 'true')
+    expect(screen.queryByText('Devis accepté : révisez-le')).toBeNull()
   })
 })
 

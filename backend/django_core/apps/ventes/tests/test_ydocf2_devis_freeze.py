@@ -445,6 +445,63 @@ class PasseOutreDirecteurDevisTests(TestCase):
         self.assertNotEqual(devis.note, 'x')
         self.assertFalse(lignes_passe_outre(devis.id).exists())
 
+    # ── D3 (relecture du lot 5) : accepté au bureau ≠ signé par le client ───
+
+    def test_accepte_au_bureau_reste_modifiable_par_le_directeur(self):
+        """« Accepter » au bureau écrit une trace SANS consentement : ce n'est
+        pas une signature électronique, le Directeur passe toujours outre."""
+        from apps.ventes.models import DevisSignature
+        devis = self._devis(18, Devis.Statut.ENVOYE)
+        self._ligne(devis)
+        url = f'/api/django/ventes/devis/{devis.id}/'
+        r = auth(self.directeur).post(
+            f'{url}accepter/', {'nom': 'M. Bennani', 'date': '2026-06-10'},
+            format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        # Témoin : la trace existe bien, sans consentement électronique.
+        trace = DevisSignature.objects.get(devis=devis)
+        self.assertFalse(trace.consentement_explicite)
+        self.assertFalse(trace.consent_esign)
+        servi = auth(self.directeur).get(url).data
+        self.assertIs(servi['gel_par_statut'], True)
+        self.assertNotIn('signé électroniquement',
+                         str(servi['raison_non_modifiable']))
+        r = auth(self.responsable).patch(url, {'note': 'x'}, format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertNotIn('passe_outre', r.data)
+        r = auth(self.directeur).patch(url, {'note': 'x'}, format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        r = auth(self.directeur).patch(
+            url, {'note': 'x'}, format='json', **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 200, r.data)
+        r = self._remplacer(devis, '1200', **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 200, r.data)
+        devis.refresh_from_db()
+        self.assertEqual(devis.statut, Devis.Statut.ACCEPTE)
+        self.assertEqual(devis.note, 'x')
+
+    def test_signe_par_le_client_le_dit_avant_l_editeur(self):
+        """Signé par le client : le détail sert le gel et sa raison, l'écran
+        n'ouvre donc pas un éditeur qui refuserait à l'enregistrement."""
+        from django.utils import timezone
+
+        from apps.ventes.models import DevisSignature
+        for num, preuve in ((19, 'consentement_explicite'),
+                            (20, 'consent_esign')):
+            with self.subTest(preuve=preuve):
+                devis = self._devis(num, Devis.Statut.ACCEPTE)
+                DevisSignature.objects.create(
+                    company=self.company, devis=devis,
+                    signataire_nom='Client', signed_at=timezone.now(),
+                    **{'consentement_explicite': False,
+                       'consent_esign': False, preuve: True})
+                servi = auth(self.directeur).get(
+                    f'/api/django/ventes/devis/{devis.id}/').data
+                self.assertIs(servi['gel_par_statut'], False)
+                self.assertIn('signé électroniquement',
+                              servi['raison_non_modifiable'])
+
     # ── APOD31 : la version acceptée est gardée, la modification datée ──────
 
     def _remplacer(self, devis, prix, **entetes):
@@ -718,6 +775,25 @@ class PasseOutreSuppressionDevisTests(TestCase):
         self.assertTrue(Devis.objects.filter(pk=devis.pk).exists())
         self.assertTrue(BonCommande.objects.filter(devis=devis).exists())
         self.assertFalse(lignes_passe_outre(devis.pk).exists())
+
+    def test_acceptation_au_bureau_nommee_dans_les_dependances(self):
+        """D3 — la trace d'acceptation bloque la suppression sous son vrai
+        nom, jamais « signature électronique »."""
+        from django.utils import timezone
+
+        from apps.ventes.models import DevisSignature
+        devis = self._devis(6, Devis.Statut.ACCEPTE)
+        DevisSignature.objects.create(
+            company=self.company, devis=devis, signataire_nom='M. Bennani',
+            consentement_explicite=False, consent_esign=False,
+            signed_at=timezone.now())
+        r = auth(self.directeur).delete(
+            f'/api/django/ventes/devis/{devis.id}/', **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertIn('1 acceptation enregistrée au bureau',
+                      r.data['dependances'])
+        self.assertNotIn('signature électronique', str(r.data['dependances']))
+        self.assertTrue(Devis.objects.filter(pk=devis.pk).exists())
 
     def test_devis_inactif_jamais_supprime_par_passe_outre(self):
         devis = self._devis(4, Devis.Statut.ENVOYE, is_active=False)

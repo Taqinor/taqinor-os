@@ -616,6 +616,9 @@ _LIBELLES_DEPENDANCES = {
     'renouvellements': ('renouvellement', 'renouvellements'),
 }
 
+#: La preuve rangée par « Accepter » au bureau : aucune signature du client.
+LIBELLE_ACCEPTATION_BUREAU = "1 acceptation enregistrée au bureau"
+
 
 def _libelle_dependance(relation, nombre):
     noms = _LIBELLES_DEPENDANCES.get(relation.get_accessor_name())
@@ -649,6 +652,8 @@ def dependances_suppression_devis(devis):
                 superseded_by=devis).order_by('pk')
                 .values_list('reference', flat=True))
             detaches.append(f'{refs} redevient la version en vigueur')
+        elif acces == 'signature' and not signe_electroniquement(devis):
+            bloquants.append(LIBELLE_ACCEPTATION_BUREAU)
         else:
             bloquants.append(_libelle_dependance(relation, nombre))
     return {'bloquants': bloquants, 'parties': parties, 'detaches': detaches}
