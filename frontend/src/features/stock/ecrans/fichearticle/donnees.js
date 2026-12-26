@@ -1,7 +1,7 @@
 import api from '../../../../api/axios'
 import fetchAllPages from '../../../../utils/fetchAllPages'
 import { lectures } from '../../commun/api'
-import { jour, lieu, quantite } from '../../commun/mots'
+import { jour, lieu, nombreDe, quantite } from '../../commun/mots'
 import { genreArticle } from '../../dessin/genreArticle'
 
 /* Fiche d'un article : ses numéros de série (route de l'entrepôt) et la mise en mots des données servies. */
@@ -128,4 +128,14 @@ export function geste(entree, produitId) {
   const fin = [numerosCourts(article?.numeros_serie) || null, entree.par?.nom ? `par ${entree.par.nom}` : null, entree.annulee_par ? 'annulé' : null].filter(Boolean).join(' · ')
   if (fin) lignes.push(fin)
   return { titre, icone, lignes, total: article?.en_tout ?? null, date: jourMois(entree.date) }
+}
+
+/* Le mouvement inverse, dit avant d'être écrit : « 1 onduleur, camionnette Youssef → dépôt, n° 0414 ». */
+export function mouvementInverse(entree) {
+  const { deplace, de, vers } = entree
+  return (entree.articles ?? []).map((a) => {
+    const numeros = numerosCourts(a.numeros_serie)
+    const sens = deplace && de && vers ? `${bas(lieu(vers.nom))} → ${bas(lieu(de.nom))}` : Number(a.quantite) > 0 ? 'retiré du stock' : 'remis au stock'
+    return [nombreDe(Math.abs(Number(a.quantite)), a), sens, numeros ? `n° ${numeros}` : null].filter(Boolean).join(', ')
+  }).join(' ; ')
 }

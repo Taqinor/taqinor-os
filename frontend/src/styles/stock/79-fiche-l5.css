@@ -158,3 +158,5 @@
   .stock-l5 .sfi-commande { gap: 6px; }
   .stock-l5 .sfi .sfi-calcul { padding: 6px 12px; }
 }
+/* Sans bloc des numéros, « Promis à » prend toute la colonne. */
+.stock-l5 .sfi-milieu > .sfi-promis:only-child { flex: 1; min-height: 0; }

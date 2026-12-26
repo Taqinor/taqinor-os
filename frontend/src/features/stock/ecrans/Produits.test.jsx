@@ -87,11 +87,13 @@ describe('Produits — bureau', () => {
     expect(lectures.produits).toHaveBeenCalledTimes(2)
   })
 
-  it('sans droit d’acheter ni d’exporter, les gestes ne sont pas montrés', async () => {
+  it('sans droit d’acheter ni d’exporter : pas de commande, « Exporter » grisé avec sa raison', async () => {
     monter({ role: 'normal', permissions: [] })
     await screen.findByText('Villa Idrissi')
     expect(screen.queryByRole('link', { name: /Commander/ })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Exporter' })).toBeNull()
+    const exporter = screen.getByRole('button', { name: 'Exporter' })
+    expect(exporter.disabled).toBe(true)
+    expect(exporter.title).toBe("Demandez le droit d'exporter au gérant")
   })
 
   it('une section absente ne devient ni zéro ni carte vide', async () => {

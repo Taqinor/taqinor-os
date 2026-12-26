@@ -7,6 +7,7 @@ import { Compteur, EtatLecture } from '../../commun/Pieces'
 import useLecture from '../../commun/useLecture'
 import { compte, jour, libre, quantite, uniteDe } from '../../commun/mots'
 import { arrivee, explication, nombre, ou } from './regles'
+import Bureau from './Bureau'
 
 const MONTRES = 4
 
@@ -100,6 +101,7 @@ export default function Panneau({ p, camionnettes, droits, or }) {
         </div>
       ) : null}
       {droits.commander && or && nombre(p.quantite_suggeree) > 0 ? <Commander key={`commander-${p.id}`} p={p} /> : null}
+      {droits.commander ? null : <Bureau key={`bureau-${p.id}`} produit={p} />}
       <Link className="pr-fiche" to={`/stock/produits/${p.id}`}>Ouvrir la fiche<Icone nom="droite" taille={16} /></Link>
     </aside>
   )

@@ -118,7 +118,7 @@ describe('Numero — bureau', () => {
 
   it('numéro inconnu, numéro partiel, panne', async () => {
     const inconnu = monter(Numero, 'ZZZ')
-    expect(await screen.findByText("Ce numéro n'est pas au registre du dépôt.")).toBeInTheDocument()
+    expect(await screen.findByText("Ce numéro n'est pas chez nous.")).toBeInTheDocument()
     inconnu.unmount()
     const partiel = monter(Numero, 'BAT-000')
     expect(await screen.findByText('3 numéros contiennent « BAT-000 ».')).toBeInTheDocument()

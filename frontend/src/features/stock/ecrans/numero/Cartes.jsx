@@ -85,6 +85,24 @@ export function SaVie({ fiche, children }) {
   )
 }
 
+/* « Ce n'est pas le bon appareil » : les corrections qui mènent quelque part ; rien n'est écrit sur le serveur. */
+export function PasLeBon({ classe, mal, corriger, taille }) {
+  const [ouvert, setOuvert] = useState(false)
+  return (
+    <>
+      <button type="button" className={classe} aria-expanded={ouvert} onClick={() => setOuvert((o) => !o)}>
+        <Icone nom="crayon" taille={taille} />Ce n&apos;est pas le bon appareil
+      </button>
+      {ouvert ? (
+        <>
+          <button type="button" className={classe} onClick={() => { setOuvert(false); corriger() }}>{mal}</button>
+          <Link className={classe} to="/stock/chercher">C&apos;est un autre article</Link>
+        </>
+      ) : null}
+    </>
+  )
+}
+
 /* « Enregistré · Annuler », ou le refus du serveur en clair. */
 export function Retour({ signalement }) {
   const { fait, id, erreur, annuler } = signalement

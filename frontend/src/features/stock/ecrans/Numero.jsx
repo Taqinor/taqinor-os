@@ -3,10 +3,10 @@ import { Link } from 'react-router-dom'
 import { ActionBandeau, SousTitre, TitreBandeau } from '../coque/Bandeau'
 import { EtatLecture } from '../commun/Pieces'
 import Icone from '../dessin/Icone'
-import { Garantie, Heros, NumerosChantier, SaVie } from './numero/Cartes'
+import { Garantie, Heros, NumerosChantier, PasLeBon, SaVie } from './numero/Cartes'
 import Liste from './numero/Liste'
 import Resultats from './numero/Resultats'
-import { phraseEtat } from './numero/donnees'
+import { nomChantier, phraseEtat } from './numero/donnees'
 import useNumero from './numero/useNumero'
 import { useEtiquette, useSignalement } from './numero/actions'
 
@@ -19,6 +19,7 @@ export default function Numero() {
   const etiquette = useEtiquette(f)
   const trouves = recherche.donnees ? (choisi ? 1 : recherche.donnees.coupe ? recherche.donnees.auMoins : recherche.donnees.trouves.length) : null
   const posee = f?.unite.appareil
+  const promis = f && f.chantierId && phraseEtat(f).etat === 'promis'
   return (
     <div className="st-num">
       <TitreBandeau>{choisi?.serie ?? 'Numéro de série'}</TitreBandeau>
@@ -38,7 +39,7 @@ export default function Numero() {
             <Heros fiche={f} />
             <SaVie fiche={f}>
               <div className="st-num__gestes">
-                <button type="button" className="st-num__bouton" onClick={() => { saisie.current.focus(); saisie.current.select() }}><Icone nom="crayon" taille={17} />Ce n&apos;est pas le bon appareil</button>
+                <PasLeBon key={f.unite.serie} classe="st-num__bouton" taille={17} mal="Le numéro est mal écrit" corriger={() => { saisie.current.focus(); saisie.current.select() }} />
                 {etiquette.imprimer ? <button type="button" className="st-num__bouton" onClick={etiquette.imprimer}><Icone nom="imprimer" taille={17} />Imprimer l&apos;étiquette</button> : null}
               </div>
               {etiquette.erreur ? <p className="st-num__erreur" role="alert">{etiquette.erreur}</p> : null}
@@ -46,7 +47,8 @@ export default function Numero() {
           </div>
           <div className="st-num__droite">
             <Garantie fiche={f} signalement={signalement}
-              repli={posee?.installation ? { vers: `/chantiers?id=${posee.installation}`, mot: 'Ouvrir le chantier' }
+              repli={promis ? { vers: `/stock/charger?chantier=${f.chantierId}`, mot: `Charger pour ${nomChantier(f, f.unite) ?? 'ce chantier'}` }
+                : posee?.installation ? { vers: `/chantiers?id=${posee.installation}`, mot: 'Ouvrir le chantier' }
                 : f.produit ? { vers: `/stock/produits/${f.produit.id}`, mot: 'Ouvrir la fiche article' } : null} />
             <NumerosChantier fiche={f} chercher={chercher} />
           </div>

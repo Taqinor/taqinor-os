@@ -15,6 +15,7 @@ import { ConfirmDialog } from '../../ui/ConfirmDialog'
 
    `confirmer(opts)` résout `true` (bouton d'action) ou `false` (Annuler,
    Échap, clic hors boîte). `opts` : { title, description?, confirmLabel?,
+   cancelLabel?,
    severity? ('low'|'medium'), } — une chaîne seule vaut `title`. */
 export function useConfirmation() {
   const [options, setOptions] = useState(null)
@@ -41,6 +42,7 @@ export function useConfirmation() {
       title={options?.title ?? ''}
       description={options?.description}
       confirmLabel={options?.confirmLabel ?? 'Confirmer'}
+      cancelLabel={options?.cancelLabel}
       onConfirm={() => fermer(true)}
     />
   )
