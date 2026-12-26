@@ -656,6 +656,31 @@ class RefusEtFranchirTests(TestCase):
         self.assertEqual(ligne.object_id, str(self.societe.pk))
         self.assertEqual(ligne.changes[0]['old'], 'emise')
 
+    def test_tracer_inscrit_le_motif_du_corps_sans_que_l_appelant_y_pense(self):
+        """L5 Chantiers lot 5 (D4) — le motif écrit est tracé partout ; un
+        corps illisible n'annule pas un geste déjà fait."""
+        from rest_framework.exceptions import UnsupportedMediaType
+        requete = _requete(self.directeur, 'directeur')
+        requete.data = {'motif_passe_outre': ' Accord du client '}
+        passe_outre.tracer(self.societe, 'Essai', request=requete)
+        passe_outre.tracer(self.societe, 'Essai', request=requete, motif='Dit ici')
+
+        class Illisible:
+            user = self.directeur
+            headers = requete.headers
+
+            @property
+            def data(self):
+                raise UnsupportedMediaType('application/x-www-form-urlencoded')
+        passe_outre.tracer(self.societe, 'Essai', request=Illisible())
+        self.assertEqual(
+            list(AuditLog.objects.filter(
+                detail__startswith=passe_outre.PREFIXE_JOURNAL)
+                .order_by('pk').values_list('detail', flat=True)),
+            ['Passe-outre du directeur : Essai — motif : Accord du client',
+             'Passe-outre du directeur : Essai — motif : Dit ici',
+             'Passe-outre du directeur : Essai'])
+
     def test_tracer_depuis_un_service_sans_requete(self):
         passe_outre.tracer(self.societe, 'Acte signé rouvert',
                            user=self.directeur)

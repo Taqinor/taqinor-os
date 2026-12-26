@@ -111,6 +111,9 @@ class FactureCycleActionsMixin:
         effet = (effet_credit_trop_percu(facture)
                  if refus_total_sous_le_paye(facture) else None)
         crediter = bool(effet) and passe_outre.accorde(request)
+        # Lu AVANT d'émettre : un corps illisible refuse sans rien écrire. Lu
+        # après, il répondait 415 sur une facture pourtant émise, sans trace.
+        motif = passe_outre.motif_ecrit(request) if crediter else ''
         try:
             anomalies = emettre_facture(  # VNT32 : lignes OU libellé
                 facture, user=request.user, source='ecran_facture',
@@ -131,7 +134,7 @@ class FactureCycleActionsMixin:
         if crediter:
             passe_outre.tracer(
                 facture, request=request,
-                motif=passe_outre.motif_ecrit(request) or None,
+                motif=motif or None,
                 geste=f'Émission de la facture {facture.reference} sous son '
                       f'payé — {effet}')
         data = FactureSerializer(facture, context={'request': request}).data
