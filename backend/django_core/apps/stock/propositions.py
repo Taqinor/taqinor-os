@@ -18,12 +18,21 @@ def _en_nombre(valeur):
     return int(valeur) if valeur == int(valeur) else float(valeur)
 
 
-def _conditionnement(company, produit):
-    """Le plus petit conditionnement de plus d'une unité : celui qui commande
-    le moins en trop. ``all()`` profite du ``prefetch_related`` des listes."""
-    choix = [c for c in produit.conditionnements.all()
-             if c.company_id == company.id and c.facteur > 1]
-    return min(choix, key=lambda c: (c.facteur, c.pk), default=None)
+def _conditionnement(company, produit, manque):
+    """``(conditionnement, nombre, quantité)`` qui couvre ``manque`` avec le
+    moins de surplus, puis le moins de colis ; ``None`` sans conditionnement de
+    plus d'une unité. ``all()`` profite du ``prefetch_related`` des listes."""
+    choix = []
+    for c in produit.conditionnements.all():
+        if c.company_id != company.id or c.facteur <= 1:
+            continue
+        nombre = (Decimal(manque) / c.facteur).to_integral_value(rounding=ROUND_CEILING)
+        quantite = int((nombre * c.facteur).to_integral_value(rounding=ROUND_CEILING))
+        choix.append((quantite, int(nombre), c.facteur, c.pk, c))
+    if not choix:
+        return None
+    quantite, nombre, _facteur, _pk, cond = min(choix)
+    return cond, nombre, quantite
 
 
 def prefetches_de_proposition():
@@ -41,13 +50,12 @@ def prefetches_de_proposition():
 def arrondir(company, produit, manque, *, expliquer=False):
     """La quantité à commander pour combler ``manque``. Avec ``expliquer`` :
     ``(quantité, {'arrondi': phrase ou None, 'conditionnement': … ou None})``."""
-    cond = _conditionnement(company, produit) if manque > 0 else None
+    choisi = _conditionnement(company, produit, manque) if manque > 0 else None
     quantite, dit = manque, {'arrondi': None, 'conditionnement': None}
-    if cond is not None:
-        nombre = (Decimal(manque) / cond.facteur).to_integral_value(rounding=ROUND_CEILING)
-        quantite = int((nombre * cond.facteur).to_integral_value(rounding=ROUND_CEILING))
+    if choisi is not None:
+        cond, nombre, quantite = choisi
         contenance = _en_nombre(cond.facteur)
-        dit['conditionnement'] = {'nom': cond.nom, 'contenance': contenance, 'nombre': int(nombre)}
+        dit['conditionnement'] = {'nom': cond.nom, 'contenance': contenance, 'nombre': nombre}
         if quantite != manque:
             unite = produit.unite_stock or ''
             unite = '' if unite in ('', 'unité') else f' {unite}'

@@ -171,6 +171,23 @@ class ArrondiEtPasCetteFoisTests(TestCase):
         article = self._section()['sans_fournisseur'][0]
         self.assertEqual((article['quantite'], article['arrondi']), (500, None))
 
+    def test_plusieurs_conditionnements_le_moins_de_surplus(self):
+        for stock, seuil, contenances, attendu in (
+                (0, 20, ('10', '25'), (25, 25, 1)),
+                (0, 20, ('7', '3.333'), (21, 7, 3)),
+                (0, 25, ('25', '5'), (25, 25, 1))):
+            Produit.objects.filter(pk=self.cable.pk).update(
+                quantite_stock=stock, seuil_alerte=seuil,
+                quantite_reappro_cible=21 if attendu[0] == 21 else 25)
+            self.cable.conditionnements.all().delete()
+            for contenance in contenances:
+                ConditionnementProduit.objects.create(
+                    company=self.company, produit=self.cable, nom=f'Lot de {contenance}',
+                    facteur=Decimal(contenance))
+            article = self._section()['sans_fournisseur'][0]
+            lot = article['conditionnement']
+            self.assertEqual((article['quantite'], lot['contenance'], lot['nombre']), attendu)
+
     def test_ecartee_relue_puis_revient_a_la_baisse(self):
         resp = self._ecarter()
         self.assertEqual(resp.status_code, 201, resp.content)
