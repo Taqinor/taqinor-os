@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Send } from 'lucide-react'
 import installationsApi from '../../../api/installationsApi'
-import { apiErrorMessage } from '../../../lib/apiError'
 import { useEnLigne } from '../../taches/lib/enLigne'
 import { VoletSurPlace } from '../InterventionFieldExecution'
+import { direDemande } from './direDemande'
+import { phraseDuRefus } from './raisonEchec'
 
 /* fin-tel (TelJournee A, comportement gelé n° 12/13 : le technicien ne voit
    aucun prix) — « Il me manque du matériel » s'ouvre en feuille basse SUR
@@ -23,12 +24,13 @@ function refusEnClair(err) {
   const statut = err?.response?.status
   if (!err?.response) return HORS_LIGNE
   if (statut === 403) return 'Vous n’avez pas le droit de demander du matériel depuis le téléphone : prévenez votre responsable.'
-  return `Demande non envoyée : ${apiErrorMessage(err, 'réessayez')}.`
+  return `Demande non envoyée : ${phraseDuRefus(err, 'réessayez')}.`
 }
 
 export default function ManqueMateriel({ stop, libelleIntervention, ouvert, onFermer, onEnvoyee }) {
   const enLigne = useEnLigne()
   const [materiel, setMateriel] = useState([])
+  const [nonLu, setNonLu] = useState(false)
   const [designation, setDesignation] = useState('')
   const [quantite, setQuantite] = useState('1')
   const [note, setNote] = useState('')
@@ -42,8 +44,8 @@ export default function ManqueMateriel({ stop, libelleIntervention, ouvert, onFe
     if (!ouvert || !stop?.id) return undefined
     let vivant = true
     installationsApi.getPreparation(stop.id)
-      .then((r) => { if (vivant) setMateriel((r?.data?.materiel ?? []).filter(estArticle)) })
-      .catch(() => { if (vivant) setMateriel([]) })
+      .then((r) => { if (vivant) { setNonLu(false); setMateriel((r?.data?.materiel ?? []).filter(estArticle)) } })
+      .catch(() => { if (vivant) { setNonLu(true); setMateriel([]) } })
     return () => { vivant = false }
   }, [ouvert, stop?.id])
 
@@ -85,7 +87,7 @@ export default function ManqueMateriel({ stop, libelleIntervention, ouvert, onFe
       await installationsApi.soumettreDemandeAchat(id)
       reprise.current = { id: null, ligne: false }
       setDesignation(''); setQuantite('1'); setNote('')
-      onEnvoyee?.(`Demande de matériel envoyée : ${q} × ${texte}`)
+      onEnvoyee?.(direDemande({ designation: texte, quantite: q }))
       onFermer()
     } catch (err) {
       setRefus(refusEnClair(err))
@@ -102,6 +104,7 @@ export default function ManqueMateriel({ stop, libelleIntervention, ouvert, onFe
             <div><dt>Intervention</dt><dd>{libelleIntervention || '—'}</dd></div>
           </dl>
           {!enLigne && <p role="status" className="ch-manque__refus">{HORS_LIGNE}</p>}
+          {enLigne && nonLu && <p role="status">Liste du chantier non chargée : écrivez la désignation.</p>}
           {materiel.length > 0 && (
             <label className="ch-manque__champ">
               <span>Choisir dans le matériel du chantier</span>

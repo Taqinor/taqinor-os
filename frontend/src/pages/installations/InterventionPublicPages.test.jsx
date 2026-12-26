@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -151,6 +152,21 @@ describe('InterventionRapportPublicPage — WIR264/ZFSM2', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/introuvable ou a été révoqué/)
   })
 
+  it('onglet : dès le HTML brut, sans attendre le serveur web ni React, un lien du client a un titre neutre', () => {
+    const html = readFileSync(`${globalThis.process.cwd()}/index.html`, 'utf8')
+    // le script suit le titre : rien ne se charge entre les deux
+    const script = /<title>[^<]*<\/title>\s*(?:<!--[\s\S]*?-->\s*)?<script>([\s\S]*?)<\/script>/.exec(html)?.[1]
+    expect(script).toBeTruthy()
+    const titrePour = (pathname) => {
+      const page = { title: 'ERP' }
+      new Function('location', 'document', script)({ pathname }, page)
+      return page.title
+    }
+    for (const lien of ['/intervention/abc', '/intervention-rapport/abc']) expect(titrePour(lien)).toBe('Suivi de votre installation')
+    for (const lien of ['/acte/abc', '/pre-visite/abc', '/suivi/abc', '/e/abc', '/rdv/abc', '/payer/abc', '/depot-tiers/abc', '/ged/partage/abc', '/portail/client/devis']) expect(titrePour(lien)).toBe('Votre espace en ligne')
+    for (const interne of ['/', '/login', '/interventions', '/interventions/12', '/chantiers', '/ged', '/ged/documents/4', '/equipements', '/portail']) expect(titrePour(interne)).toBe('ERP')
+  })
+
   it('PC3-04 — mise en forme de la page du client (compte rendu, refus, panne), plus de page nue', async () => {
     const ouvre = () => renderRoute('/intervention-rapport/JETON', '/intervention-rapport/:token', <InterventionRapportPublicPage />)
     const { container, unmount } = ouvre()
@@ -200,7 +216,7 @@ describe('InterventionRapportPublicPage — WIR264/ZFSM2', () => {
 describe('InterventionLiensPublicsPanel — WIR264 boutons « Partager »', () => {
   it('génère les DEUX liens de page (jetons distincts)', async () => {
     const user = userEvent.setup()
-    render(<InterventionLiensPublicsPanel intervention={{ id: 42, peut_partager_rapport: true }} />)
+    render(<InterventionLiensPublicsPanel intervention={{ id: 42, peut_partager_rapport: true, statut: 'terminee' }} />)
     expect(screen.getByRole('button', { name: 'Couper le lien' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /Générer le lien de suivi/ }))
@@ -214,6 +230,20 @@ describe('InterventionLiensPublicsPanel — WIR264 boutons « Partager »', () =
       .toHaveValue('https://erp.example.ma/intervention-rapport/T2')
   })
 
+  it.each([
+    ['en cours', { statut: 'en_cours', rapport_partageable: false }, /Disponible quand l’intervention est terminée/],
+    ['planifiée', { statut: 'planifiee', annulee: false, rapport_partageable: false }, /Disponible quand l’intervention est terminée/],
+    ['annulée', { statut: 'validee', annulee: true, rapport_partageable: false }, /intervention ou chantier annulé/],
+    ['annulée avant d’être faite', { statut: 'planifiee', annulee: true, rapport_partageable: false }, /intervention ou chantier annulé/],
+    ['terminée depuis plus de 90 jours', { statut: 'terminee', annulee: false, rapport_partageable: false }, /terminé depuis plus de 90 jours/],
+  ])('P48-02 — %s : pas de lien mort à envoyer, la raison est dite, « Couper » reste', async (_nom, etat, raison) => {
+    render(<InterventionLiensPublicsPanel intervention={{ id: 42, peut_partager_rapport: true, ...etat }} />)
+    expect(screen.getByRole('button', { name: /Générer le lien du compte-rendu/ })).toBeDisabled()
+    expect(screen.getByText(raison)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Couper le lien' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /Générer le lien de suivi/ })).toBeEnabled()
+  })
+
   // P47-07 — le Technicien voyait ces deux gestes puis recevait un refus (403).
   it.each([['droit refusé', { peut_partager_rapport: false }], ['droit non servi', {}]])(
     'compte-rendu, %s : ni « Générer » ni « Couper », le suivi reste offert', (_nom, droits) => {
@@ -223,4 +253,23 @@ describe('InterventionLiensPublicsPanel — WIR264 boutons « Partager »', () =
       expect(screen.queryByRole('button', { name: 'Couper le lien' })).toBeNull()
       expect(screen.getByRole('button', { name: /Générer le lien de suivi/ })).toBeInTheDocument()
     })
+
+  const SUIVI_LIEN = 'Générer le lien de suivi'
+  const RAPPORT_LIEN = 'Générer le lien du compte-rendu'
+  const COUPER = 'Couper le lien'
+  it.each([
+    ['tout accepté', { lien_client: true, lien_rapport: true, couper_lien_rapport: true }, [SUIVI_LIEN, RAPPORT_LIEN, COUPER]],
+    ['clés non servies', {}, [SUIVI_LIEN, RAPPORT_LIEN, COUPER]],
+    ['lien de suivi refusé', { lien_client: false }, [RAPPORT_LIEN, COUPER]],
+    ['lien du compte rendu refusé', { lien_rapport: false }, [SUIVI_LIEN, COUPER]],
+    ['coupure refusée', { couper_lien_rapport: false }, [SUIVI_LIEN, RAPPORT_LIEN]],
+    ['compte rendu et coupure refusés', { lien_rapport: false, couper_lien_rapport: false }, [SUIVI_LIEN]],
+    ['tout refusé', { lien_client: false, lien_rapport: false, couper_lien_rapport: false }, []],
+  ])('écritures servies, %s : seuls les gestes acceptés paraissent', (_nom, ecritures, attendus) => {
+    render(<InterventionLiensPublicsPanel intervention={{ id: 42, peut_partager_rapport: true, ecritures }} />)
+    expect(screen.queryAllByRole('button').map((b) => b.textContent.trim())).toEqual(attendus)
+    expect(screen.queryAllByTestId('intervention-liens-publics')).toHaveLength(attendus.length ? 1 : 0)
+    expect(screen.queryAllByText('Partager le compte-rendu signé'))
+      .toHaveLength(attendus.includes(RAPPORT_LIEN) || attendus.includes(COUPER) ? 1 : 0)
+  })
 })

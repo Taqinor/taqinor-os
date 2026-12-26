@@ -1,0 +1,45 @@
+{
+ "etape": "c06",
+ "taches": [
+  "ACHT1968"
+ ],
+ "sha_servi": "faf2e59ff1",
+ "date": "2026-12-25T17:36:45.412Z",
+ "jour_du_semis": "2026-12-25",
+ "profil": "rev_directeur",
+ "taille": "1440x900",
+ "gestes": [
+  {
+   "quoi": "avec le droit, fiche 76 : tous les équipements paraissent",
+   "attendu": "au moins un, et chaque numéro de série à l’écran",
+   "lu": "[[null,true],[null,true]]",
+   "ok": true
+  },
+  {
+   "quoi": "avec le droit, fiche 76 : ni réserve ni « aucun »",
+   "attendu": "jamais /réservés au SAV|Aucun équipement enregistré/",
+   "lu": "absent",
+   "ok": true
+  },
+  {
+   "quoi": "avec le droit, fiche 77 : tous les équipements paraissent",
+   "attendu": "au moins un, et chaque numéro de série à l’écran",
+   "lu": "[[null,true],[null,true]]",
+   "ok": true
+  },
+  {
+   "quoi": "avec le droit, fiche 77 : ni réserve ni « aucun »",
+   "attendu": "jamais /réservés au SAV|Aucun équipement enregistré/",
+   "lu": "absent",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "c06-….png",
+  "c06-….png"
+ ],
+ "notes": [],
+ "verdict": "PASS"
+}

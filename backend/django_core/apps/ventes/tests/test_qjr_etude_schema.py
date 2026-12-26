@@ -51,6 +51,18 @@ class SchemaTests(SimpleTestCase):
         }
         self.assertEqual(attendues - set(S.SCHEMA), set())
 
+    def test_majeur1e_marqueur_de_la_recommandation_automatique(self):
+        """MAJEUR1e — rangé par le serveur seul, hors empreinte C&I ; toute autre écriture de l'option le retire."""
+        from apps.ventes.domain.etude_ci import cles_hors_empreinte
+        self.assertEqual(S.cles_refusees_pour(S.ECRAN, ['recommended_option_auto']), ['recommended_option_auto'])
+        self.assertIn('recommended_option_auto', cles_hors_empreinte())
+        suivie = S.fusionner({}, proprietaire=S.PIPELINE, recommended_option='Sans batterie',
+                             recommended_option_auto=True)
+        self.assertEqual(suivie, {'recommended_option': 'Sans batterie', 'recommended_option_auto': True})
+        self.assertEqual(S.fusionner(suivie, proprietaire=S.ECRAN, scenario='x')['recommended_option_auto'], True)
+        for option, reste in (('Sans batterie', {'recommended_option': 'Sans batterie'}), (None, {})):
+            self.assertEqual(S.fusionner(suivie, proprietaire=S.ECRAN, recommended_option=option), reste)
+
     def test_marque_rapide_du_devis_automatique(self):
         """ACAL1004 — clé DÉRIVÉE du devis automatique, hors empreinte C&I,
         jamais écrivable par l'écran ; la marque passe le validateur."""

@@ -5,7 +5,8 @@
    `{ [code]: { libelle, onClick, icone? } }`. Code inconnu ou absent : le texte
    reste, aucun faux bouton. Le libellé servi par le contrat (geste objet
    `{ code, libelle }`) prime sur celui de la table. `refus` : texte d'un envoi
-   refusé, dit avant le bouton ; `occupe` : envoi en cours. */
+   refusé, dit avant le bouton ; `occupe` : envoi en cours. `fin` : le chantier est
+   terminé (« Chantier clôturé »), rien n'est « à renseigner ». */
 
 function lireGeste(geste) {
   if (geste && typeof geste === 'object') return { code: geste.code ?? null, libelle: geste.libelle ?? null }
@@ -25,7 +26,7 @@ const QUI_AGIT = {
 }
 const QUI_AGIT_CHANTIER = 'À faire par le responsable du chantier.'
 
-export default function ProchaineAction({ action = null, gestes = {}, niveauTitre = 2, refus = null, occupe = false }) {
+export default function ProchaineAction({ action = null, gestes = {}, niveauTitre = 2, refus = null, occupe = false, fin = null }) {
   const Titre = `h${niveauTitre}`
   const servi = lireGeste(action?.geste)
   const branche = servi.code ? gestes?.[servi.code] : null
@@ -35,7 +36,7 @@ export default function ProchaineAction({ action = null, gestes = {}, niveauTitr
   return (
     <section className="ch-prochaine" aria-label="Prochaine action">
       <Titre className="ch-prochaine__surtitre">Prochaine action</Titre>
-      <p className="ch-prochaine__titre">{action?.libelle || 'À renseigner'}</p>
+      <p className="ch-prochaine__titre">{action?.libelle || fin || 'À renseigner'}</p>
       {action?.detail ? <p className="ch-prochaine__detail">{action.detail}</p> : null}
       {refus ? <p role="alert" className="ch-prochaine__detail">{refus}</p> : null}
       {avecBouton ? (

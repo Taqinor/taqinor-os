@@ -474,6 +474,14 @@ def souhait_explicite(lead):
     return COMPOSITION_AVEC if choix == 'avec' else None
 
 
+def batterie_choisie(layout, lead):
+    """MAJEUR1d — le vendeur a-t-il CHOISI la batterie : dans la pose, sinon sur la fiche du lead (pose muette) ?
+    « Les deux options », ou rien d'écrit, n'est pas un choix de la batterie."""
+    if scenario_ambigu(layout):
+        return souhait_explicite(lead) == COMPOSITION_AVEC
+    return scenario_du_layout(layout) == COMPOSITION_AVEC
+
+
 def deux_options_ecrites(lead):
     """P93-07 — « Les deux options » ÉCRIT sur la fiche : une demande de batterie, jamais un champ vide
     (``option_de_la_pose`` rend ``'les_deux'`` dans les deux cas)."""

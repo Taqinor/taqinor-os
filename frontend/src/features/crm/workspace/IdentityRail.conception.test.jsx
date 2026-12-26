@@ -1,7 +1,10 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, act, waitFor } from '@testing-library/react'
 import { initState } from './draftCore'
 import IdentityRail from './IdentityRail'
+import { useLeadDraft } from './useLeadDraft'
+import crmApi from '../../../api/crmApi'
+import calepinageApi from '../../../api/calepinageApi'
 
 /* PV22 — chip « conception 3D » du rail identité. Les données viennent du bloc
    `conception` {kwc, image_url} DÉJÀ servi par la fiche lead (PV78) : aucun
@@ -16,7 +19,12 @@ vi.mock('../../../api/crmApi', () => ({
     getLeadDuplicates: vi.fn(() => Promise.resolve({ data: [] })),
     getLeadClientMatch: vi.fn(() => Promise.resolve({ data: [] })),
     mergeLeads: vi.fn(() => Promise.resolve({ data: {} })),
+    getLead: vi.fn(),
+    updateLead: vi.fn(),
   },
+}))
+vi.mock('../../../api/calepinageApi', () => ({
+  default: { calepinages: { depuisLead: vi.fn() } },
 }))
 vi.mock('../../../hooks/useDuplicateCheck', () => ({ useDuplicateCheck: () => [] }))
 vi.mock('../../../components/AssigneePicker', () => ({
@@ -269,5 +277,68 @@ describe('PV22 — chip conception 3D (IdentityRail)', () => {
         state={makeState({ conception: { kwc: 0, image_url: '' } })}
         onAction={vi.fn()} users={[]} />)
     expect(screen.queryByTestId('lw-chip-conception')).toBeNull()
+  })
+})
+
+/* MAJEUR2 — la réponse du PATCH (autosauvegarde de la facture) n'embarque pas `conception` : la fiche garde son
+   calepinage pendant le recalcul, puis relit le détail ; « Ouvrir le calepinage » l'ouvre (200, calepinage existant). */
+describe('MAJEUR2 — le calepinage reste sur la fiche après l’enregistrement', () => {
+  const calepinage = { id: 12, statut: 'brouillon', reference: 'CAL-2026-12' }
+  const lead = {
+    id: 7, nom: 'Karim', telephone: '0612345678', is_archived: false,
+    conception: { kwc: 5.72, image_url: null, calepinage, devis: null },
+  }
+  let draft
+  function Fiche() {
+    draft = useLeadDraft(lead, { mode: 'edit' })
+    return <IdentityRail state={draft.state} onAction={vi.fn()} users={[]} />
+  }
+
+  it('garde kWc, référence et bouton, relit le détail, et ouvre le calepinage existant', async () => {
+    const onglet = { location: { href: '' }, close: vi.fn() }
+    vi.spyOn(window, 'open').mockReturnValue(onglet)
+    // Sérialiseur d'écriture : aucune des clés « détail seulement ».
+    crmApi.updateLead.mockResolvedValue({ data: { id: 7, nom: 'Karim', facture_hiver: '900' } })
+    let repondreDetail
+    crmApi.getLead.mockReturnValue(new Promise((resolve) => { repondreDetail = resolve }))
+    calepinageApi.calepinages.depuisLead.mockResolvedValue({
+      status: 200, data: { calepinage: 12, reference: 'CAL-2026-12', lead: 7, cree: false },
+    })
+
+    render(<Fiche />)
+    act(() => { draft.setField('facture_hiver', '900') })
+    await act(async () => { await draft.flush() })
+
+    // Pendant la relecture : rien ne s'efface.
+    expect(screen.getByTestId('lw-chip-conception')).toHaveTextContent('5,72 kWc conçus')
+    expect(screen.getByTestId('lw-lien-calepinage')).toHaveTextContent('CAL-2026-12')
+    expect(screen.queryByText(/Dessiner le toit/)).toBeNull()
+
+    // Après : le chiffre relu au serveur fait foi.
+    await act(async () => {
+      repondreDetail({ data: { ...lead, facture_hiver: '900', conception: { ...lead.conception, kwc: 6.1 } } })
+    })
+    expect(screen.getByTestId('lw-chip-conception')).toHaveTextContent('6,10 kWc conçus')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ouvrir le calepinage' }))
+    await waitFor(() => expect(onglet.location.href).toBe('/calepinage/12'))
+  })
+})
+
+/* MAJEUR2b — le navigateur bloque la nouvelle fenêtre (`window.open` rend null) : le serveur a répondu 200, l'écran
+   le dit et donne un lien direct vers l'atelier. */
+describe('MAJEUR2b — fenêtre bloquée : jamais un clic sans effet', () => {
+  it('dit que la fenêtre est bloquée et offre le lien vers le calepinage', async () => {
+    vi.spyOn(window, 'open').mockReturnValue(null)
+    calepinageApi.calepinages.depuisLead.mockResolvedValue({ status: 200, data: { calepinage: 12, cree: false } })
+    const conception = { kwc: 5.72, calepinage: { id: 12, reference: 'CAL-2026-12' }, devis: null }
+    render(<IdentityRail state={makeState({ conception })} onAction={vi.fn()} users={[]} />)
+    expect(screen.queryByTestId('lw-calepinage-bloque')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ouvrir le calepinage' }))
+
+    const message = await screen.findByTestId('lw-calepinage-bloque')
+    expect(message).toHaveTextContent('Le navigateur a bloqué la nouvelle fenêtre.')
+    expect(screen.getByRole('link', { name: 'Ouvrir le calepinage ici' })).toHaveAttribute('href', '/calepinage/12')
   })
 })

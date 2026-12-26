@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import dataclasses
 
+from core.calepinage.lieux_atelier import lieu_affiner_consommation
 from core.calepinage.types import Parametres
 
 from .degagements import SECTION, allee_technique
@@ -144,7 +145,7 @@ def supposition_conso_du_lead(consommation, calepinage):
     return [{
         'code': 'consommation_facture_lead',
         'libelle': (source + " (rien n'est saisi dans l'atelier : "
-                    "affinez-la dans « Affiner ma consommation »)"),
+                    "affinez-la dans %s)" % CHAMP_CONSO_ATELIER),
         'valeur': consommation.get('total_base_kwh'),
         'champ': champ,
         'cible': _cible_fiche_du_lead(lead_id)}]
@@ -161,7 +162,7 @@ RAISON_HORS_RESEAU = ("Installation hors réseau : rien n'est échangé avec le 
 RAISON_SANS_PRODUCTION = ("La simulation n'a pas de production heure par heure à comparer à la consommation"
                           + _NON_CALCULES)
 #: Sans lead, l'endroit de l'atelier où la consommation se saisit (aucune cible servie ne l'ouvre).
-CHAMP_CONSO_ATELIER = "« Affiner ma consommation » à l'étape Panneaux"
+CHAMP_CONSO_ATELIER = lieu_affiner_consommation()
 
 
 def _champ_de_la_consommation(calepinage):

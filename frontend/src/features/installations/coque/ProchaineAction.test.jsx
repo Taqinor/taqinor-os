@@ -25,6 +25,14 @@ describe('ACHT1104 — ProchaineAction', () => {
     expect(onClick).toHaveBeenCalledTimes(1)
   })
 
+  it('chantier clôturé : le bloc le dit, rien n’est « À renseigner » ; sans fin dite, la donnée manque', () => {
+    const { rerender } = render(<ProchaineAction action={null} fin="Chantier clôturé" />)
+    expect(screen.getByText('Chantier clôturé')).toBeInTheDocument()
+    expect(screen.queryByText('À renseigner')).toBeNull()
+    rerender(<ProchaineAction action={null} />)
+    expect(screen.getByText('À renseigner')).toBeInTheDocument()
+  })
+
   it('code inconnu ⇒ aucun bouton, le texte servi reste', () => {
     render(<ProchaineAction action={{ ...action, geste: 'geste_que_personne_ne_branche' }} gestes={tableAvec(vi.fn())} />)
     expect(screen.queryByRole('button')).toBeNull()

@@ -33,7 +33,8 @@ SOURCES_PRODUCTION = {'pose': SOURCE_POSE, 'plan_par_defaut': SOURCE_PLAN_PAR_DE
 ENTREES_FACTURE = ('facture_hiver', 'facture_ete', 'conso_mensuelle_kwh', 'bill_kwh', 'releve_conso')
 
 
-def _bloc(marche, regles, valeurs, *, motif=MOTIF_FACTURE, etat='omis', option=None, motifs_propres=None):
+def _bloc(marche, regles, valeurs, *, motif=MOTIF_FACTURE, etat='omis', option=None, motifs_propres=None,
+          livrabilite=None):
     """Le contrat : ``valeurs`` = ``{grandeur: (valeur, source)}`` ; une
     grandeur absente prend ``etat`` et son motif (``motifs_propres[grandeur]`` d'abord)
     dans ``omissions``."""
@@ -50,6 +51,7 @@ def _bloc(marche, regles, valeurs, *, motif=MOTIF_FACTURE, etat='omis', option=N
     sortie['omissions'] = omissions
     sortie['plan_conception'] = None  # P08-1 — posé quand la production est celle de la conception
     sortie['recalcul_en_cours'] = False  # lot 58 — vrai seulement quand une file recalcule (``chiffrer_conception``)
+    sortie['livrabilite'] = livrabilite  # MAJEUR1 — le verdict de la conception, tel quel
     return sortie
 
 
@@ -71,15 +73,21 @@ def _valeur(table, cle):
     return (table.get(cle) or {}).get('valeur')
 
 
-def _depuis_conception(conception, marche_du_lead):
-    """Le bloc d'une conception rangée : ``valeurs[option retenue]`` lues telles quelles."""
+def _depuis_conception(conception, marche_du_lead, *, layout=None, lead=None):
+    """Le bloc d'une conception rangée : ``valeurs[option à montrer]`` lues telles quelles. MAJEUR1 — l'option est
+    celle du verdict de livrabilité que la fiche du lead lit ; une batterie choisie par le vendeur reste."""
+    from apps.ventes.conception.livrabilite import option_a_montrer
+    from apps.ventes.domain.geometrie import batterie_choisie
+
     marche, regles = conception.get('marche') or marche_du_lead, conception.get('niveau_regles')
     if marche == 'agricole':
         return _bloc(marche, regles, {}, motif=MOTIF_AGRICOLE, etat='non_servi')
     if conception.get('etat') != 'complet':
         motif = (conception.get('refus') or {}).get('message') or MOTIF_ECHEC
         return _bloc(marche, regles, {}, motif=motif, etat='indisponible')
-    option = conception.get('option_retenue') or 'sans'
+    verdict = conception.get('livrabilite')
+    montree = option_a_montrer(conception, batterie_choisie=bool(verdict) and batterie_choisie(layout, lead))
+    option = montree or conception.get('option_retenue') or 'sans'
     table = (conception.get('valeurs') or {}).get(option) or {}
     source = SOURCES_PRODUCTION.get((table.get('production_annuelle') or {}).get('source'), SOURCE_VILLE)
     valeurs = {'kwc': (_valeur(table, 'puissance_kwc'), SOURCE_CONCEPTION),
@@ -97,7 +105,9 @@ def _depuis_conception(conception, marche_du_lead):
         # celle-ci seulement sans simulation à jour ni périmée, et pour une option sans batterie (avec batterie :
         # « — » et « simulation à lancer ») — ``vueClient.helpers.js::partDeLaConsommation``.
         valeurs['couverture_pct'] = (_pct(_valeur(table, 'couverture')), SOURCE_CONCEPTION)
-    bloc = _bloc(marche, regles, valeurs, option='avec_batterie' if option == 'avec' else 'sans_batterie')
+    # La batterie non livrable est la seule option, sans choix du vendeur : ses chiffres, dits d'aucune option retenue.
+    dite = None if verdict and montree is None else 'avec_batterie' if option == 'avec' else 'sans_batterie'
+    bloc = _bloc(marche, regles, valeurs, option=dite, livrabilite=verdict)
     if source in (SOURCE_VILLE, SOURCE_PLAN_PAR_DEFAUT):  # la pose réelle se lit sur elle-même
         bloc['plan_conception'] = _plan_de_la_conception(conception, marche, option)
     return bloc
@@ -192,7 +202,7 @@ def chiffrer_conception(*, calepinage, company):
             if not en_cours:
                 return _bloc(marche, regles, {}, motif=MOTIF_NON_LANCE, etat='indisponible')
             return dict(_bloc(marche, regles, {}, motif=MOTIF_EN_COURS), recalcul_en_cours=True)
-        return dict(_depuis_conception(conception, marche),
+        return dict(_depuis_conception(conception, marche, layout=calepinage.roof_layout, lead=lead),
                     recalcul_en_cours=_recalcul_en_cours(company, calepinage.lead_id, conception))
     except Exception:  # noqa: BLE001 — lecture servie à l'atelier, jamais bloquante (D-ENF22-BLE001)
         logger.warning('chiffrage de la conception indisponible (calepinage %s)',

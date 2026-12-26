@@ -10,10 +10,13 @@ Run :
     docker compose exec django_core python manage.py test \
         apps.ventes.tests.test_xfac13_abandon_creance -v 2
 """
+from contextlib import nullcontext
 from decimal import Decimal
+from types import SimpleNamespace
+from unittest import mock
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
@@ -216,3 +219,44 @@ class XFAC13AbandonCreanceTests(TestCase):
             'montant': '1200', 'date_paiement': jour, 'mode': 'virement'},
             format='json')
         self.assertEqual(r.status_code, 201, r.data)
+
+
+class RepriseAbandonAnnonceeTests(SimpleTestCase):
+    """Reprendre un abandon fait remonter le reste dû : l'événement part, le
+    quitus émis est relu (``apps/documents/receivers.py``)."""
+
+    def _reprendre(self, abandon):
+        from apps.ventes.domain import encaissements, recouvrement
+        from apps.ventes.models import AbandonCreance, FactureActivity
+        from core.events import reste_du_facture_augmente
+        facture = SimpleNamespace(
+            pk=8, company=self, statut=Facture.Statut.PAYEE, save=mock.Mock())
+        with mock.patch('django.db.transaction.atomic', nullcontext), \
+                mock.patch.object(Facture, 'objects') as factures, \
+                mock.patch.object(AbandonCreance, 'objects') as abandons, \
+                mock.patch.object(FactureActivity, 'objects'), \
+                mock.patch.object(recouvrement,
+                                  '_assurer_abandons_enregistres'), \
+                mock.patch.object(recouvrement, '_somme_abandons_actifs',
+                                  return_value=Decimal('0')), \
+                mock.patch.object(encaissements, 'recalculer_statut_paiement'), \
+                mock.patch.object(reste_du_facture_augmente, 'send') as hausse:
+            factures.select_for_update.return_value.get.return_value = facture
+            (abandons.select_for_update.return_value.filter.return_value
+             .order_by.return_value.first.return_value) = abandon
+            try:
+                recouvrement.reprendre_abandon_creance(
+                    facture, motif='Le client paie')
+            except recouvrement.RepriseAbandonRefusee:
+                pass
+        return facture, [
+            (a.kwargs['facture'], a.kwargs['company'], a.kwargs['source'])
+            for a in hausse.call_args_list]
+
+    def test_reprise_annonce_la_hausse_du_reste_du(self):
+        facture, emis = self._reprendre(
+            mock.Mock(montant=Decimal('120.00')))
+        self.assertEqual(emis, [(facture, self, 'reprise_abandon')])
+
+    def test_reprise_refusee_n_annonce_rien(self):
+        self.assertEqual(self._reprendre(None)[1], [])

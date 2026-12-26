@@ -3,7 +3,7 @@
 // d'ombrage (hourlyShadeFactors, etc.) est déjà testé ailleurs (shadingWJ19.test.ts) ;
 // ce fichier couvre uniquement la résolution PURE de la hauteur (le reste de
 // `createShadingUi` a besoin d'une carte MapLibre + du DOM, hors de portée d'un test pur).
-import { atelierPanneauBatiment } from './harnaisAtelier';
+import { atelierPanneauBatiment, ctxChemineeAuSud } from './harnaisAtelier';
 import { sunDirection } from '../../lib/roofPro2'; // ACAL459
 import { afficherSensDePose, lignesSensDePose, marquerSensDePose } from './orientationOmbre'; // ACAL552, Lot 13 (seuil), lot 20
 import { annualShadeFactor, MID_MONTH_DAY_OF_YEAR, DIFFUSE_FRACTION_WHEN_SHADED } from '../../lib/shadingEngine'; // ACAL459
@@ -604,7 +604,7 @@ describe('ACAL441 : la légende reprend les couleurs de solarAccessColorRGB', ()
       choisirPaletteAcces('atelier');
       const phrase = phraseCouleursAcces('en décembre');
       expect(phrase).not.toMatch(/vert|rouge/);
-      expect(phrase).toContain('de l’ombre (0 %) au plein soleil (100 %) en décembre');
+      expect(phrase).toContain('du panneau le moins ensoleillé au plus ensoleillé du toit en décembre'); // ACAL2088
     } finally { choisirPaletteAcces('site'); }
     expect(phraseCouleursAcces('toute l’année')).toBe('vert = plein soleil toute l’année, rouge = souvent à l’ombre');
     const rangee = document.createElement('div');
@@ -904,15 +904,7 @@ describe('ACAL1515 — buildHeatmapColorFn : une couleur par module, celle de la
   it('le module à accès faible et le module à accès fort reçoivent chacun la couleur de leur valeur', async () => {
     document.body.innerHTML = '';
     const LAT = 33.5;
-    const ctx = {
-      // ACAL2143 — le pan porte la cheminée (hors du pan elle ombrerait aussi, sans rien retirer) ; panneaux et accès inchangés.
-      areas: [], activeAreaId: 'z1', vertices: [[-7.60002, 33.49995], [-7.5999, 33.49995], [-7.5999, 33.5001], [-7.60002, 33.5001]], closed: true,
-      // Cheminée 3 × 3 m, 5 m de haut, 3 m au sud du premier module (cf. CAL95 ci-dessus).
-      obstacles: [{ id: 'o1', centerLng: -7.6, centerLat: LAT - 3 / 111320, lengthM: 3, widthM: 3, heightM: 5 }],
-      batiments: [], shadeObstructions: [], environment: [], activeArea: () => null, pushWorkshopHistory: () => {},
-      centroid: [-7.6, LAT], centroidLat: LAT, prodPerKwc: null, shadeFactors: null,
-      layoutPlan: { grid: { panels: [{ cx: 0, cy: 0 }, { cx: 40, cy: 0 }], kwc: 1 } },
-    } as unknown as Ctx;
+    const ctx = ctxChemineeAuSud([{ cx: 0, cy: 0 }, { cx: 40, cy: 0 }]); // cheminée au sud du premier module (ACAL2143)
     const map = new Proxy({}, { get: () => () => undefined }) as never;
     const teintes: Array<((i: number) => { r: number; g: number; b: number }) | null> = [];
     const ui = createShadingUi(ctx, { map, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: (f) => teintes.push(f as never) });

@@ -1,8 +1,10 @@
 import { plansDesPans, productionHorsPose } from '../../../productionDeLaPose' // P08-1
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { panneauxDuModule } from '../../cibleAuModule'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import useResource from '../../../../../hooks/useResource'
+import { useOnlineStatus } from '../../../../../ui/OfflineState'
+import { VALEURS_HORS_LIGNE, VALEURS_RELECTURE_EN_COURS, VALEURS_RELECTURE_IMPOSSIBLE } from '@roofpro/affichageErp'
 import calepinageApi from '../../../../../api/calepinageApi'
 import { ecartEstNul, formatDate, formatEcartPct, formatNumber } from '../../../../../lib/format'
 import { reviserDepuisAtelier } from '../../gardeSortie'
@@ -33,7 +35,7 @@ import OutilPosePompage from '../../../commun/OutilPosePompage'
 import { useModeExpert } from '../../modeExpert'
 import { PARAM_ONGLET } from '../../onglets'
 import { premierOngletEtape } from '../../parcoursGuide'
-import { ecouterResultat, relireResultatPartage, erreurDefinitive, raisonDeRelance, usePoseModifiee } from '../../simulationFraiche'
+import { dernierResultat, ecouterResultat, relireResultatPartage, erreurDefinitive, raisonDeRelance, usePoseModifiee } from '../../simulationFraiche'
 import { publierRefus } from '../../../production/refusPublie'
 import { GESTE_PRODUCTION_NULLE, TITRE_PRODUCTION_NULLE, causesProductionNulle, raisonsProductionNulle } from '../../../production/productionNulle'
 import PanneauPertes from '../../PanneauPertes'
@@ -712,14 +714,44 @@ export default function EtapeResultats({
   const [avanceOuvert, setAvanceOuvert] = useState(null) // null = suit le mode ; sinon le choix de l'utilisateur
   const [sourcesOuvertes, setSourcesOuvertes] = useState(false)
   const { data: lu, loading, error, refetch } = useResource(
-    () => relireResultatPartage(id), id, // lecture partagée : une requête pour tous les écrans, publiée seulement si elle vaut pour la pose courante
-    { select: (r) => r.data, errorMessage: messageResultatIndisponible },
+    // lecture partagée : une requête pour tous les écrans, publiée seulement si elle vaut pour la pose courante. ACAL2029 —
+    // aucune réponse du serveur et un résultat déjà lu : il est redit (un refus du serveur, lui, reste un refus).
+    () => relireResultatPartage(id).then((r) => ({ id, data: r.data }), (err) => {
+      const garde = err?.response ? null : dernierResultat(id)
+      if (garde) return { id, data: garde, nonRelu: true }
+      throw err
+    }), id,
+    { errorMessage: messageResultatIndisponible },
   )
   // N12 — la dernière lecture PUBLIÉE prime (relecture de l'enregistrement, fin de la simulation relancée, lue par la coque ou un
   // autre écran) : « Simulation à jour » (en-tête) et le chiffre viennent de la MÊME lecture ; « en cours » publié se suit ici.
   const [publie, setPublie] = useState(null)
   useEffect(() => ecouterResultat(id, (d) => setPublie({ id, data: d })), [id])
-  const data = publie?.id === id ? publie.data : lu
+  const data = publie?.id === id ? publie.data : lu?.id === id ? lu.data : null
+  // ACAL2029 — hors ligne, les valeurs lues restent et le disent ; au retour du réseau, relues (elles restent affichées).
+  const enLigne = useOnlineStatus()
+  const coupe = useRef(false)
+  useEffect(() => {
+    if (!enLigne) { coupe.current = true; return }
+    if (coupe.current) { coupe.current = false; refetch() }
+  }, [enLigne, refetch])
+  // HORSLIGNE — les valeurs à l'écran pendant la coupure restent dites telles tant qu'une autre lecture ne les a pas remplacées.
+  const [datantDeLaCoupure, setDatantDeLaCoupure] = useState(null)
+  if (!enLigne && data && datantDeLaCoupure !== data) setDatantDeLaCoupure(data)
+  // Un résultat redit (`nonRelu`) reste dit tel tant qu'aucune lecture plus récente n'a été publiée.
+  const nonRelu = !!error || (!!lu?.nonRelu && (publie?.id !== id || publie.data === lu.data))
+  const echec = nonRelu && !loading // la relecture a répondu : sans résultat neuf
+  const valeursGardees = (!enLigne || nonRelu || (!!data && datantDeLaCoupure === data)) && (
+    <p className="cal-res-sourdine m-0" role="status" data-zone="valeurs-gardees">
+      <span>{!enLigne ? VALEURS_HORS_LIGNE : echec ? VALEURS_RELECTURE_IMPOSSIBLE : VALEURS_RELECTURE_EN_COURS}</span>
+      {enLigne && echec && (
+        <button type="button" onClick={refetch} data-testid="cal-reessayer-lecture"
+          className="ml-2 min-h-11 rounded-md border border-border bg-card px-4 text-sm font-semibold text-foreground">
+          Réessayer
+        </button>
+      )}
+    </p>
+  )
   // T4-X8-013 — le résultat lu ici est celui que reprennent le résumé de la feuille « Avancé » et le Total du constructeur :
   // `relireResultatPartage` le publie, et jamais une lecture partie avant un enregistrement (critique K, A2).
   // ACAL1650 — en guidé le blocage vient de `simulation_automatique.manquants` (pas du bouton de calcul) : publié, le
@@ -736,7 +768,7 @@ export default function EtapeResultats({
   // R104-9 — la scène diffère du document enregistré (signal de la coque) : la pose à l'écran est suivie elle aussi.
   const sceneModifiee = usePoseModifiee(id)
   const poseEcran = usePoseVivante(data?.pose?.total_modules === 0 || sansKwcServi(data?.pose) || sceneModifiee, builderApi)
-  if (loading || error) {
+  if (!data && (loading || error)) { // ACAL2029 — un résultat déjà lu ne cède jamais la place au squelette ni à l'erreur
     return (
       <EtatEcranAtelier id={id} loading={loading} error={error} testIdErreur="cal236-erreur" forme="resultats"
         onRetry={refetch} />
@@ -750,6 +782,7 @@ export default function EtapeResultats({
       ? ` Pose : ${formatNumber(pose.total_modules, { decimals: 0 })} panneaux${typeof pose.kwc === 'number' ? ` · ${formatNumber(pose.kwc, { decimals: 2 })} kWc` : ''}.` : ''
     return (
       <div className="cal-res" data-zone="etape-resultats">
+        {valeursGardees}
         <OutilPosePompage contexte={contexteAtelier}
           phrase={`Lead de pompage : l’atelier pose les panneaux, sans économies ni énergie du réseau.${taille}`} />
         {!expert && <EntreeVersions calepinageId={id} />}
@@ -784,6 +817,7 @@ export default function EtapeResultats({
   // D-ACAL-275 — un devis lié encore en BROUILLON n'annonce rien, quelle que soit la taille ou la complétude du résultat.
   const brouillonLie = !data?.conception?.devis_envoye
     && (data?.conception?.devis_lie?.statut === 'brouillon' || data?.ecart_devis?.recu === false) // `recu` : servi sans conception
+
 
   const nonEnregistrees = data?.pose?.total_modules === 0 && poseEcran?.panneaux > 0
   // R104-9 — des panneaux enregistrés, une scène modifiée : les chiffres servis sont ceux de la pose ENREGISTRÉE.
@@ -836,6 +870,7 @@ export default function EtapeResultats({
 
   return (
     <div className="cal-res" data-zone="etape-resultats">
+      {valeursGardees}
       {/* N23 — pendant l'enregistrement, ou la simulation déjà repartie, le geste n'est plus demandé. */}
       {autrePose && <PoseEcranDifferente enregistres={data.pose.total_modules} ecran={poseEcran?.panneaux ?? null} sansGeste={enregistrementEnCours || auto?.en_cours === true} />}
       {!complet && paves}

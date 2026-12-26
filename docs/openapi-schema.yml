@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5427, operations: 8305, components: 4177}
+counts: {paths: 5447, operations: 8325, components: 4183}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -1788,6 +1788,7 @@ operations:
 - post /api/django/installations/chantiers/{id}/confirmation-date-pose/ -> django_installations_chantiers_confirmation_date_pose_create
 - get /api/django/installations/chantiers/{id}/cout/ -> django_installations_chantiers_cout_retrieve
 - post /api/django/installations/chantiers/{id}/creer-interventions-standard/ -> django_installations_chantiers_creer_interventions_standard_create
+- post /api/django/installations/chantiers/{id}/deplacer-pose/ -> django_installations_chantiers_deplacer_pose_create
 - get /api/django/installations/chantiers/{id}/etapes/ -> django_installations_chantiers_etapes_retrieve
 - get /api/django/installations/chantiers/{id}/etat-assistant/ -> django_installations_chantiers_etat_assistant_retrieve
 - get /api/django/installations/chantiers/{id}/fil/ -> django_installations_chantiers_fil_retrieve
@@ -1799,6 +1800,7 @@ operations:
 - get /api/django/installations/chantiers/{id}/pack-remise/ -> django_installations_chantiers_pack_remise_retrieve
 - post /api/django/installations/chantiers/{id}/pack-remise/ -> django_installations_chantiers_pack_remise_create
 - get /api/django/installations/chantiers/{id}/photos-client/ -> django_installations_chantiers_photos_client_retrieve
+- get /api/django/installations/chantiers/{id}/photos-client/{photo_id}/fichier/ -> django_installations_chantiers_photos_client_fichier_retrieve
 - post /api/django/installations/chantiers/{id}/photos-client/{photo_id}/relire/ -> django_installations_chantiers_photos_client_relire_create
 - get /api/django/installations/chantiers/{id}/plan-pose/ -> django_installations_chantiers_plan_pose_retrieve
 - post /api/django/installations/chantiers/{id}/planifier-pose/ -> django_installations_chantiers_planifier_pose_create
@@ -1812,12 +1814,16 @@ operations:
 - get /api/django/installations/chantiers/{id}/recette/ -> django_installations_chantiers_recette_retrieve
 - post /api/django/installations/chantiers/{id}/recette/ -> django_installations_chantiers_recette_create
 - get /api/django/installations/chantiers/{id}/releves/ -> django_installations_chantiers_releves_list
+- post /api/django/installations/chantiers/{id}/remise-client/ -> django_installations_chantiers_remise_client_create
 - get /api/django/installations/chantiers/{id}/remise-garantie/ -> django_installations_chantiers_remise_garantie_retrieve
 - post /api/django/installations/chantiers/{id}/reserver-stock/ -> django_installations_chantiers_reserver_stock_create
 - get /api/django/installations/chantiers/{id}/reserves/ -> django_installations_chantiers_reserves_list
 - post /api/django/installations/chantiers/{id}/reserves/ -> django_installations_chantiers_reserves_create
 - post /api/django/installations/chantiers/{id}/reserves/{rid}/lever/ -> django_installations_chantiers_reserves_lever_create
+- get /api/django/installations/chantiers/{id}/reserves/{rid}/memos/{memo_id}/fichier/ -> django_installations_chantiers_reserves_memos_fichier_retrieve
+- post /api/django/installations/chantiers/{id}/reserves/{rid}/modifier/ -> django_installations_chantiers_reserves_modifier_create
 - post /api/django/installations/chantiers/{id}/reserves/{rid}/photo/ -> django_installations_chantiers_reserves_photo_create
+- get /api/django/installations/chantiers/{id}/reserves/{rid}/photo/fichier/ -> django_installations_chantiers_reserves_photo_fichier_retrieve
 - post /api/django/installations/chantiers/{id}/reserves/{rid}/retirer/ -> django_installations_chantiers_reserves_retirer_create
 - post /api/django/installations/chantiers/{id}/series-lot/ -> django_installations_chantiers_series_lot_create
 - post /api/django/installations/chantiers/{id}/signer-client/ -> django_installations_chantiers_signer_client_create
@@ -2054,12 +2060,14 @@ operations:
 - get /api/django/installations/interventions/{id}/presence/ -> django_installations_interventions_presence_retrieve
 - post /api/django/installations/interventions/{id}/renseigner-fiche/ -> django_installations_interventions_renseigner_fiche_create
 - get /api/django/installations/interventions/{id}/reserves/ -> django_installations_interventions_reserves_list
+- get /api/django/installations/interventions/{id}/reserves/{rid}/photo/fichier/ -> django_installations_interventions_reserves_photo_fichier_retrieve
 - post /api/django/installations/interventions/{id}/resoudre-reserve/ -> django_installations_interventions_resoudre_reserve_create
 - post /api/django/installations/interventions/{id}/retour/ -> django_installations_interventions_retour_create
 - get /api/django/installations/interventions/{id}/reverifications/ -> django_installations_interventions_reverifications_list
 - get /api/django/installations/interventions/{id}/safety/ -> django_installations_interventions_safety_retrieve
 - get /api/django/installations/interventions/{id}/serials-attendus/ -> django_installations_interventions_serials_attendus_retrieve
 - get /api/django/installations/interventions/{id}/serials/ -> django_installations_interventions_serials_list
+- get /api/django/installations/interventions/{id}/serials/{sid}/plaque/fichier/ -> django_installations_interventions_serials_plaque_fichier_retrieve
 - post /api/django/installations/interventions/{id}/signer-client/ -> django_installations_interventions_signer_client_create
 - post /api/django/installations/interventions/{id}/signer-safety/ -> django_installations_interventions_signer_safety_create
 - post /api/django/installations/interventions/{id}/supprimer-ligne-consommation/ -> django_installations_interventions_supprimer_ligne_consommation_create
@@ -2693,8 +2701,12 @@ operations:
 - get /api/django/public/installations/intervention-rapport/{token}/pdf/ -> django_public_installations_intervention_rapport_pdf_retrieve
 - get /api/django/public/installations/intervention-rapport/{token}/photo/{att_id}/ -> django_public_installations_intervention_rapport_photo_retrieve
 - get /api/django/public/installations/intervention-rapport/{token}/photos/{att_id}/ -> django_public_installations_intervention_rapport_photos_retrieve
+- get /api/django/public/installations/intervention-rapport/{token}/societe/ -> django_public_installations_intervention_rapport_societe_retrieve
 - get /api/django/public/installations/intervention/{token}/ -> django_public_installations_intervention_retrieve
 - post /api/django/public/installations/intervention/{token}/date-de-pose/ -> django_public_installations_intervention_date_de_pose_create
+- get /api/django/public/installations/intervention/{token}/devis-signe/ -> django_public_installations_intervention_devis_signe_retrieve
+- get /api/django/public/installations/intervention/{token}/recu-acompte/ -> django_public_installations_intervention_recu_acompte_retrieve
+- get /api/django/public/installations/intervention/{token}/societe/ -> django_public_installations_intervention_societe_retrieve
 - get /api/django/public/installations/photo-client/{token}/ -> django_public_installations_photo_client_retrieve
 - get /api/django/public/pay/{token}/ -> django_public_pay_retrieve
 - post /api/django/public/pay/{token}/webhook/ -> django_public_pay_webhook_create
@@ -5986,6 +5998,7 @@ operations:
 - post /api/v1/installations/chantiers/{id}/confirmation-date-pose/ -> v1_installations_chantiers_confirmation_date_pose_create
 - get /api/v1/installations/chantiers/{id}/cout/ -> v1_installations_chantiers_cout_retrieve
 - post /api/v1/installations/chantiers/{id}/creer-interventions-standard/ -> v1_installations_chantiers_creer_interventions_standard_create
+- post /api/v1/installations/chantiers/{id}/deplacer-pose/ -> v1_installations_chantiers_deplacer_pose_create
 - get /api/v1/installations/chantiers/{id}/etapes/ -> v1_installations_chantiers_etapes_retrieve
 - get /api/v1/installations/chantiers/{id}/etat-assistant/ -> v1_installations_chantiers_etat_assistant_retrieve
 - get /api/v1/installations/chantiers/{id}/fil/ -> v1_installations_chantiers_fil_retrieve
@@ -5997,6 +6010,7 @@ operations:
 - get /api/v1/installations/chantiers/{id}/pack-remise/ -> v1_installations_chantiers_pack_remise_retrieve
 - post /api/v1/installations/chantiers/{id}/pack-remise/ -> v1_installations_chantiers_pack_remise_create
 - get /api/v1/installations/chantiers/{id}/photos-client/ -> v1_installations_chantiers_photos_client_retrieve
+- get /api/v1/installations/chantiers/{id}/photos-client/{photo_id}/fichier/ -> v1_installations_chantiers_photos_client_fichier_retrieve
 - post /api/v1/installations/chantiers/{id}/photos-client/{photo_id}/relire/ -> v1_installations_chantiers_photos_client_relire_create
 - get /api/v1/installations/chantiers/{id}/plan-pose/ -> v1_installations_chantiers_plan_pose_retrieve
 - post /api/v1/installations/chantiers/{id}/planifier-pose/ -> v1_installations_chantiers_planifier_pose_create
@@ -6010,12 +6024,16 @@ operations:
 - get /api/v1/installations/chantiers/{id}/recette/ -> v1_installations_chantiers_recette_retrieve
 - post /api/v1/installations/chantiers/{id}/recette/ -> v1_installations_chantiers_recette_create
 - get /api/v1/installations/chantiers/{id}/releves/ -> v1_installations_chantiers_releves_list
+- post /api/v1/installations/chantiers/{id}/remise-client/ -> v1_installations_chantiers_remise_client_create
 - get /api/v1/installations/chantiers/{id}/remise-garantie/ -> v1_installations_chantiers_remise_garantie_retrieve
 - post /api/v1/installations/chantiers/{id}/reserver-stock/ -> v1_installations_chantiers_reserver_stock_create
 - get /api/v1/installations/chantiers/{id}/reserves/ -> v1_installations_chantiers_reserves_list
 - post /api/v1/installations/chantiers/{id}/reserves/ -> v1_installations_chantiers_reserves_create
 - post /api/v1/installations/chantiers/{id}/reserves/{rid}/lever/ -> v1_installations_chantiers_reserves_lever_create
+- get /api/v1/installations/chantiers/{id}/reserves/{rid}/memos/{memo_id}/fichier/ -> v1_installations_chantiers_reserves_memos_fichier_retrieve
+- post /api/v1/installations/chantiers/{id}/reserves/{rid}/modifier/ -> v1_installations_chantiers_reserves_modifier_create
 - post /api/v1/installations/chantiers/{id}/reserves/{rid}/photo/ -> v1_installations_chantiers_reserves_photo_create
+- get /api/v1/installations/chantiers/{id}/reserves/{rid}/photo/fichier/ -> v1_installations_chantiers_reserves_photo_fichier_retrieve
 - post /api/v1/installations/chantiers/{id}/reserves/{rid}/retirer/ -> v1_installations_chantiers_reserves_retirer_create
 - post /api/v1/installations/chantiers/{id}/series-lot/ -> v1_installations_chantiers_series_lot_create
 - post /api/v1/installations/chantiers/{id}/signer-client/ -> v1_installations_chantiers_signer_client_create
@@ -6252,12 +6270,14 @@ operations:
 - get /api/v1/installations/interventions/{id}/presence/ -> v1_installations_interventions_presence_retrieve
 - post /api/v1/installations/interventions/{id}/renseigner-fiche/ -> v1_installations_interventions_renseigner_fiche_create
 - get /api/v1/installations/interventions/{id}/reserves/ -> v1_installations_interventions_reserves_list
+- get /api/v1/installations/interventions/{id}/reserves/{rid}/photo/fichier/ -> v1_installations_interventions_reserves_photo_fichier_retrieve
 - post /api/v1/installations/interventions/{id}/resoudre-reserve/ -> v1_installations_interventions_resoudre_reserve_create
 - post /api/v1/installations/interventions/{id}/retour/ -> v1_installations_interventions_retour_create
 - get /api/v1/installations/interventions/{id}/reverifications/ -> v1_installations_interventions_reverifications_list
 - get /api/v1/installations/interventions/{id}/safety/ -> v1_installations_interventions_safety_retrieve
 - get /api/v1/installations/interventions/{id}/serials-attendus/ -> v1_installations_interventions_serials_attendus_retrieve
 - get /api/v1/installations/interventions/{id}/serials/ -> v1_installations_interventions_serials_list
+- get /api/v1/installations/interventions/{id}/serials/{sid}/plaque/fichier/ -> v1_installations_interventions_serials_plaque_fichier_retrieve
 - post /api/v1/installations/interventions/{id}/signer-client/ -> v1_installations_interventions_signer_client_create
 - post /api/v1/installations/interventions/{id}/signer-safety/ -> v1_installations_interventions_signer_safety_create
 - post /api/v1/installations/interventions/{id}/supprimer-ligne-consommation/ -> v1_installations_interventions_supprimer_ligne_consommation_create
@@ -11046,6 +11066,7 @@ components:
 - DensiteEnum
 - Departement
 - DepartementRequest
+- DeplacerPoseRequeteRequest
 - DepotConsignation
 - DepotConsignationRequest
 - DepotPublic
@@ -11316,6 +11337,7 @@ components:
 - EtapeAssemblage
 - EtapeAssemblageRequest
 - EtapeEnum
+- EtapeOfferte
 - EtapeOrdre
 - EtapePlanActivite
 - EtapePlanActiviteRequest
@@ -11682,6 +11704,7 @@ components:
 - IssueEnum
 - JalonChantierPortail
 - JeuEnum
+- JourDeplaceRequest
 - JournalAcces
 - JournalAuditPage
 - JournalAuditSection
@@ -11915,6 +11938,7 @@ components:
 - ModelesCatalogueReponse
 - ModifierLigneConsommationRequeteRequest
 - ModifierMemoRequeteRequest
+- ModifierReserveInterventionRequeteRequest
 - ModifierReserveRequeteRequest
 - ModifierSerialRequeteRequest
 - ModuleActives
@@ -12873,6 +12897,7 @@ components:
 - PompeActuellePhasesEnum
 - PompeActuelleTypeEnum
 - PompeAlimActuelleEnum
+- PompeGardeeEnum
 - PompeHmtSourceEnum
 - PompeSurVariateurRequest
 - PortailClientConsommationPoint
@@ -13228,6 +13253,7 @@ components:
 - RelirePhotoRequeteRequest
 - RemedeDefaillance
 - RemedeDefaillanceRequest
+- RemiseClientRequeteRequest
 - RemiseEncaissement
 - RemiseEncaissementRequest
 - RemiseEncaissementStatutEnum

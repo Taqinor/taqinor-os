@@ -1,0 +1,678 @@
+diff --git a/backend/django_core/apps/documents/contrats/contenu.py b/backend/django_core/apps/documents/contrats/contenu.py
+index 3bcd95e80c..1ca434b953 100644
+--- a/backend/django_core/apps/documents/contrats/contenu.py
++++ b/backend/django_core/apps/documents/contrats/contenu.py
+@@ -356,6 +356,7 @@ def tranches_convenues(tranches_plan, prix):
+             'cle': t['cle'], 'key': t['key'], 'libelle': t['libelle'],
+             'montant': montant, 'cible': cumul,
+             'pourcentage': _q(montant / prix * 100) if prix > 0 else ZERO,
++            'couverte': t.get('statut') in ('brouillon', 'emise'),
+         })
+     return sortie
+ 
+@@ -1766,14 +1767,70 @@ def garanties_portees_au_contrat(contrat, lignes, lecture=None):
+ 
+ # ── Avertissements ──────────────────────────────────────────────────────────
+ 
++def ecarts_de_vente(acte, lecture):
++    """D-ACTR-1 — ce qu'un acte émis ou signé dit autrement que la vente
++    d'aujourd'hui : ``prix``, ``echeancier``, ``devis`` (ensemble). Une
++    section absente du contenu figé (version sans montant) ne se compare pas.
++    D-ACTR-14 : la valeur d'une tranche déjà facturée (``couverte`` : un
++    acompte tapé) n'est pas un changement ; la dernière suit le prix. Un acte
++    émis sans contenu figé n'est jamais à jour."""
++    vente = lecture.vente()
++    if vente is None or acte.statut not in (T.EMIS, T.SIGNE):
++        return set()
++    if not acte.contenu:
++        return ({'prix', 'echeancier', 'devis'} if acte.statut == T.EMIS
++                else set())
++    ecarts = set()
++    prix = _d((acte.contenu.get('prix') or {}).get('total_ttc'))
++    if prix is not None and prix != vente['prix_ttc']:
++        ecarts.add('prix')
++    figees, vives = acte.contenu.get('echeancier'), vente['tranches']
++    if figees is not None and (len(figees) != len(vives) or any(
++            _d(f.get('montant_ttc')) != v['montant']
++            for f, v in zip(figees[:-1], vives) if not v.get('couverte'))):
++        ecarts.add('echeancier')
++    devis = (acte.contenu.get('chantier') or {}).get('devis_reference')
++    if devis and devis != (getattr(lecture.devis, 'reference', '') or ''):
++        ecarts.add('devis')
++    return ecarts
++
++
++def vente_a_change(acte, lecture):
++    """L'acte émis ou signé ne dit plus la vente d'aujourd'hui."""
++    return bool(ecarts_de_vente(acte, lecture))
++
++
++def _avertissements_signe(acte, lecture):
++    """D-ACTR-1 — l'acte signé ne change jamais : il dit son premier écart
++    avec la vente d'aujourd'hui, à régler par un avenant."""
++    ecarts = ecarts_de_vente(acte, lecture)
++    if 'prix' in ecarts:
++        return [f"Cet acte signé dit "
++                f"{C.montant(acte.contenu['prix']['total_ttc'])} ; la vente "
++                f"dit aujourd'hui {C.montant(lecture.vente()['prix_ttc'])} : "
++                f"faites signer un avenant."]
++    if 'echeancier' in ecarts:
++        return ["L'échéancier de la vente a changé depuis la signature de "
++                "cet acte : faites signer un avenant."]
++    if 'devis' in ecarts:
++        return [f"Cet acte signé cite le devis "
++                f"{acte.contenu['chantier']['devis_reference']} ; la vente "
++                f"est aujourd'hui le devis {lecture.devis.reference} : "
++                f"faites signer un avenant."]
++    return []
++
++
+ def avertissements(acte, contenu=None, lecture=None):
+-    """Ce que l'écran doit dire avant l'émission (brouillon seulement) :
++    """Ce que l'écran doit dire avant l'émission d'un brouillon :
+     vente absente, paiements non enregistrés, date limite à préciser,
+     montant écrit à la main, article personnalisé masqué par une option,
+-    traduction arabe en retard sur le français."""
+-    if acte.statut != T.BROUILLON:
++    traduction arabe en retard sur le français. Un acte signé dit seulement
++    ce que la vente a changé depuis (``_avertissements_signe``)."""
++    if acte.statut not in (T.BROUILLON, T.SIGNE):
+         return []
+     lecture = lecture or Lecture(acte.chantier)
++    if acte.statut == T.SIGNE:
++        return _avertissements_signe(acte, lecture)
+     vente = lecture.vente()
+     if vente is None:
+         return ["Ce chantier n'a pas de devis accepté : le prix et "
+diff --git a/backend/django_core/apps/documents/contrats/selectors.py b/backend/django_core/apps/documents/contrats/selectors.py
+index a7fe389f21..0347177ebc 100644
+--- a/backend/django_core/apps/documents/contrats/selectors.py
++++ b/backend/django_core/apps/documents/contrats/selectors.py
+@@ -154,9 +154,10 @@ def _ordre(acte):
+     return (T.RANGS[acte.type], variantes.get(acte.variante, 2), acte.pk)
+ 
+ 
+-def _prochaine_action(chantier, actes, vente):
++def _prochaine_action(chantier, actes, vente, lecture):
+     """Le premier acte non terminé dans l'ordre des rangs ; None quand tout
+-    est fait, sans devis ou chantier annulé."""
++    est fait, sans devis ou chantier annulé. D-ACTR-1 : un contrat signé que
++    la vente dément passe d'abord (avenant à faire signer)."""
+     if chantier.annule or vente is None:
+         return None
+     for rang in (1, 2, 3, 4):
+@@ -164,6 +165,11 @@ def _prochaine_action(chantier, actes, vente):
+                   and a.statut != T.ANNULE]
+         if not groupe:
+             continue
++        perime = next((a for a in groupe if rang == 1 and a.statut == T.SIGNE
++                       and K.vente_a_change(a, lecture)), None)
++        if perime is not None:
++            return {'acte_id': perime.pk, 'type': perime.type,
++                    'libelle': 'Faire signer un avenant au contrat'}
+         termines = (T.EMIS, T.SIGNE) if rang == 4 else (T.SIGNE,)
+         if any(a.statut in termines for a in groupe):
+             continue
+@@ -211,7 +217,8 @@ def dossier_du_chantier(chantier, user=None, *, droits=None):
+         'prix_ttc': K._s(vente['prix_ttc']) if chiffre else None,
+         'regle_ttc': K._s(vente['paye']) if chiffre else None,
+         'reste_ttc': K._s(K.reste_du(vente)) if chiffre else None,
+-        'prochaine_action': _prochaine_action(chantier, actes, vente),
++        'prochaine_action': _prochaine_action(chantier, actes, vente,
++                                              lecture),
+         'actes': [resume_acte(a, lecture, actes, droits=droits)
+                   for a in actes],
+     }
+diff --git a/backend/django_core/apps/documents/contrats/services.py b/backend/django_core/apps/documents/contrats/services.py
+index e5113bf71b..6b70bc5192 100644
+--- a/backend/django_core/apps/documents/contrats/services.py
++++ b/backend/django_core/apps/documents/contrats/services.py
+@@ -170,11 +170,14 @@ def _modele_acte():
+ def preparer_dossier(chantier, user=None):
+     """Crée les cinq brouillons du chantier s'ils manquent, rétablit les actes
+     annulés (chantier non annulé), aligne la référence des brouillons.
+-    Idempotent. Rend la liste des actes du dossier."""
++    D-ACTR-1 : un acte émis, non signé, que la vente d'aujourd'hui dément
++    redevient un brouillon — rétabli après une dés-acceptation, il n'est pas
++    repartagé au client. Idempotent. Rend la liste des actes du dossier."""
+     if chantier is None or chantier.company_id is None:
+         return []
+     from ..models import ActeContractuel
+     user = user if getattr(user, 'pk', None) else None
++    lecture = K.Lecture(chantier)  # paresseuse : la vente d'un acte émis
+     with transaction.atomic():
+         for type_acte, variante, _rang in T.LIGNES_DOSSIER:
+             reference = K.reference_acte(type_acte, chantier.reference,
+@@ -197,8 +200,14 @@ def preparer_dossier(chantier, user=None):
+                 champs.append('reference')
+             if champs:
+                 acte.save(update_fields=champs + ['updated_at'])
+-                if acte.statut == T.EMIS:
+-                    remettre_au_portail(acte)
++            if acte.statut != T.EMIS or chantier.annule:
++                continue
++            if K.vente_a_change(acte, lecture):
++                acte = _verrouiller(acte)
++                if acte.statut == T.EMIS:  # signé entre-temps : intouché
++                    _remettre_en_brouillon(acte, user)
++            elif champs:
++                remettre_au_portail(acte)
+     return list(ActeContractuel.objects.filter(
+         company=chantier.company, chantier=chantier).order_by('id'))
+ 
+@@ -611,6 +620,26 @@ def rouvrir(acte, user=None, passe_outre=False,
+     return acte
+ 
+ 
++def rouvrir_quitus_non_solde(chantier):
++    """Le quitus émis du chantier redevient un brouillon quand la vente n'est
++    plus soldée (chèque rejeté, avoir ou facture annulés) — même règle que
++    son émission (``motif_refus_emission``). Rend l'acte rouvert, ou None."""
++    if chantier is None or chantier.annule:
++        return None
++    Acte = _modele_acte()
++    with transaction.atomic():
++        acte = Acte.objects.filter(
++            company=chantier.company_id, chantier=chantier, type=T.CLOTURE,
++            statut=T.EMIS).first()
++        acte = acte and _verrouiller(acte)
++        if acte is None or acte.statut != T.EMIS:
++            return None
++        refus = motif_refus_emission(acte, K.Lecture(acte.chantier))
++        if not refus or refus[0] != T.CODE_SOLDE_NON_REGLE:
++            return None
++        return _remettre_en_brouillon(acte)
++
++
+ def regenerer(acte, user=None, passe_outre=False, sans_montant=False):
+     """Émis (non signé) → émis de nouveau, en UN geste : le contenu figé et
+     les PDF sont refaits avec les textes et les données d'aujourd'hui
+diff --git a/backend/django_core/apps/documents/receivers.py b/backend/django_core/apps/documents/receivers.py
+index bd25bec54e..891b6a984c 100644
+--- a/backend/django_core/apps/documents/receivers.py
++++ b/backend/django_core/apps/documents/receivers.py
+@@ -12,6 +12,10 @@ app métier au chargement : le chantier d'un devis est lu par
+ - ``devis_acceptation_annulee`` et ``chantier_annule`` → les actes non signés
+   passent « annulé » (best-effort, point de sauvegarde) ; une ré-acceptation
+   les rétablit (``preparer_dossier``).
++- ``echeancier_vente_modifie`` → après le commit, le dossier est préparé de
++  nouveau : un acte émis que l'échéancier dément redevient un brouillon.
++- ``paiement_rejete``, ``avoir_annule`` et ``facture_annulee`` → après le
++  commit, le quitus émis d'une vente qui n'est plus soldée est rouvert.
+ """
+ import logging
+ 
+@@ -19,8 +23,9 @@ from django.db import transaction
+ from django.dispatch import receiver
+ 
+ from core.events import (
+-    abonne_best_effort, chantier_annule, devis_acceptation_annulee,
+-    devis_accepted,
++    abonne_best_effort, avoir_annule, chantier_annule,
++    devis_acceptation_annulee, devis_accepted, echeancier_vente_modifie,
++    facture_annulee, paiement_rejete,
+ )
+ 
+ logger = logging.getLogger(__name__)
+@@ -86,3 +91,66 @@ def _annuler_dossier_on_chantier_annule(sender, installation, user=None,
+     from .contrats.services import annuler_dossier
+     annuler_dossier(installation, getattr(installation, 'motif_annulation', '')
+                     or MOTIF_CHANTIER_ANNULE)
++
++
++@receiver(echeancier_vente_modifie,
++          dispatch_uid='documents_rouvrir_actes_on_echeancier_vente_modifie')
++@abonne_best_effort
++def _rouvrir_actes_on_echeancier_modifie(sender, devis, user=None, **kwargs):
++    """D-ACTR-1 / D-ACTR-14 — l'équipe a réécrit l'échéancier convenu."""
++    transaction.on_commit(lambda: preparer_dossier_du_devis(devis, user))
++
++
++def _devis_de_la_facture(facture):
++    """Les devis que ``facture`` facture : le sien, celui de son bon de
++    commande, ou les sources d'une facture consolidée."""
++    devis = facture.devis or getattr(facture.bon_commande, 'devis', None)
++    if devis is not None:
++        return [devis]
++    return [s.devis for s in facture.sources.select_related('devis')]
++
++
++def _rouvrir_quitus(devis_factures):
++    """Rouvre le quitus émis du chantier de chaque vente qui n'est plus
++    soldée ; le chantier suit la version en vigueur, la facture peut être
++    restée sur une version précédente. Ne lève jamais."""
++    try:
++        from apps.ventes.vente_facturation import chaine_vente
++        from .contrats.services import rouvrir_quitus_non_solde
++        for devis in devis_factures:
++            for version in chaine_vente(devis):
++                rouvrir_quitus_non_solde(_chantier_du_devis(version))
++    except Exception:  # noqa: BLE001 — jamais bloquant pour l'encaissement
++        logger.exception('contrats : réouverture du quitus impossible')
++
++
++def _rouvrir_quitus_apres_commit(factures):
++    # Les devis se lisent tout de suite (un avoir supprimé perd sa facture),
++    # le solde après le commit.
++    devis = [d for f in factures if f is not None
++             for d in _devis_de_la_facture(f)]
++    if devis:
++        transaction.on_commit(lambda: _rouvrir_quitus(devis))
++
++
++@receiver(paiement_rejete,
++          dispatch_uid='documents_rouvrir_quitus_on_paiement_rejete')
++@abonne_best_effort
++def _rouvrir_quitus_on_paiement_rejete(sender, paiement, facture=None,
++                                       **kwargs):
++    # Une avance n'a pas de facture : celles qu'elle a servies.
++    _rouvrir_quitus_apres_commit([facture] if facture is not None else [
++        a.facture for a in paiement.affectations.select_related('facture')])
++
++
++@receiver(avoir_annule, dispatch_uid='documents_rouvrir_quitus_on_avoir_annule')
++@abonne_best_effort
++def _rouvrir_quitus_on_avoir_annule(sender, instance, **kwargs):
++    _rouvrir_quitus_apres_commit([instance.facture])
++
++
++@receiver(facture_annulee,
++          dispatch_uid='documents_rouvrir_quitus_on_facture_annulee')
++@abonne_best_effort
++def _rouvrir_quitus_on_facture_annulee(sender, instance, **kwargs):
++    _rouvrir_quitus_apres_commit([instance])
+diff --git a/backend/django_core/apps/documents/tests/test_contrats_dossier.py b/backend/django_core/apps/documents/tests/test_contrats_dossier.py
+index c56ba404e5..2995d43ae6 100644
+--- a/backend/django_core/apps/documents/tests/test_contrats_dossier.py
++++ b/backend/django_core/apps/documents/tests/test_contrats_dossier.py
+@@ -185,8 +185,8 @@ class CycleDeVieTests(TestCase):
+         v = Vente(self)
+         ActeContractuel.objects.filter(pk=v.acte(T.CONTRAT).pk).update(
+             statut=T.SIGNE, signataire_nom='Youssef EXEMPLE')
+-        ActeContractuel.objects.filter(
+-            pk=v.acte(T.RECEPTION).pk).update(statut=T.EMIS)
++        ActeContractuel.objects.filter(pk=v.acte(T.RECEPTION).pk).update(
++            statut=T.EMIS, contenu=K.contenu_de(v.acte(T.RECEPTION), 'fr'))
+         v.desaccepter()
+         statuts = dict(v.actes().values_list('type', 'statut'))
+         self.assertEqual(statuts[T.CONTRAT], T.SIGNE)
+diff --git a/backend/django_core/apps/documents/tests/test_contrats_vente.py b/backend/django_core/apps/documents/tests/test_contrats_vente.py
+new file mode 100644
+index 0000000000..a7e7c4c56b
+--- /dev/null
++++ b/backend/django_core/apps/documents/tests/test_contrats_vente.py
+@@ -0,0 +1,349 @@
++"""Le dossier contractuel suit la vente (D-ACTR-1 = brouillon_auto).
++
++Un acte émis, non signé, que la vente d'aujourd'hui dément redevient un
++brouillon : V2 acceptée, ré-acceptation après correction, échéancier réécrit.
++Un acompte tapé d'un autre montant que le convenu n'est pas un changement
++(D-ACTR-14). Un acte signé ne change jamais : il demande un avenant. Un quitus
++émis redevient un brouillon dès que la vente n'est plus soldée.
++
++Run :
++    powershell -File scripts/test-backend.ps1 -RestoreDb \
++        -Modules "apps.documents.tests.test_contrats_vente"
++"""
++from decimal import Decimal
++from unittest import mock
++
++from django.contrib.auth import get_user_model
++from django.test import TestCase
++from django.utils import timezone
++
++from apps.documents.contrats import contenu as K
++from apps.documents.contrats import liens as L
++from apps.documents.contrats import services as S
++from apps.documents.contrats import types as T
++from apps.documents.tests.test_contrats_api import DOSSIER, api, figer
++from apps.documents.tests.test_contrats_dossier import Vente
++from apps.installations.models import Installation
++from apps.roles.models import Role
++from apps.ventes.models import Avoir, Devis, LigneDevis, Paiement
++from core.events import avoir_annule, devis_accepted
++
++User = get_user_model()
++AVENANT = 'Faire signer un avenant au contrat'
++PARTAGE = 'apps.ged.services.partager_document_avec_client_portail'
++
++
++def tranches(devis, *parts):
++    """L'échéancier de ``devis``, aux pourcentages ``parts``."""
++    return [dict(t, pct_or_montant=p)
++            for t, p in zip(devis.echeancier, parts, strict=True)]
++
++
++class VenteChangeeTests(TestCase):
++
++    def setUp(self):
++        self.v = Vente(self)
++        self.v.devis.refresh_from_db()
++
++    def _v2(self, *, remise='0', parts=(30, 60, 10)):
++        """Une V2 acceptée : le chantier la suit, puis l'événement part."""
++        v1 = self.v.devis
++        v2 = Devis.objects.create(
++            company=v1.company, reference=f'{v1.reference}-V2',
++            client=v1.client, statut=Devis.Statut.ACCEPTE,
++            taux_tva=v1.taux_tva, remise_globale=Decimal(remise),
++            created_by=self.v.user, mode_installation=v1.mode_installation,
++            date_acceptation=timezone.localdate(),
++            echeancier=tranches(v1, *parts))
++        for ligne in v1.lignes.all():
++            LigneDevis.objects.create(
++                devis=v2, produit=ligne.produit,
++                designation=ligne.designation, quantite=ligne.quantite,
++                prix_unitaire=ligne.prix_unitaire)
++        Installation.objects.filter(pk=self.v.chantier.pk).update(devis=v2)
++        with self.captureOnCommitCallbacks(execute=True):
++            devis_accepted.send(sender=None, devis=v2, user=self.v.user,
++                                ancien_statut='envoye', avenant_de=v1.pk)
++        return v2
++
++    def _dossier(self):
++        r = api(self.v.user).get(DOSSIER.format(self.v.chantier.pk))
++        self.assertEqual(r.status_code, 200, getattr(r, 'data', r))
++        return r.data
++
++    def _resume(self, acte, dossier):
++        return next(a for a in dossier['actes'] if a['id'] == acte.pk)
++
++    def _rouvert(self, avant):
++        """``avant`` est redevenu un brouillon, à la version suivante."""
++        acte = self.v.actes().get(pk=avant.pk)
++        self.assertEqual(acte.statut, T.BROUILLON)
++        self.assertEqual(acte.version, avant.version + 1)
++        self.assertIsNone(acte.contenu)
++        self.assertIsNone(acte.contenu_ar)
++        self.assertFalse(L.envoyable(acte))
++
++    def _intact(self, avant):
++        acte = self.v.actes().get(pk=avant.pk)
++        self.assertEqual(
++            (acte.statut, acte.version, acte.contenu, acte.preuve),
++            (avant.statut, avant.version, avant.contenu, avant.preuve))
++
++    # ── ACTR2 ───────────────────────────────────────────────────────────
++
++    def test_v2_acceptee_rouvre_les_actes_emis_perimes(self):
++        contrat = figer(self.v.acte(T.CONTRAT), T.EMIS)
++        livraison = figer(self.v.acte(T.LIVRAISON, T.RESTE_A_REGLER), T.EMIS)
++        with mock.patch.object(S, 'retirer_du_portail') as retrait:
++            self._v2(remise='10')
++        self.assertEqual({appel.args[0].pk for appel in retrait.call_args_list},
++                         {contrat.pk, livraison.pk})
++        self._rouvert(contrat)
++        self._rouvert(livraison)
++        self.assertEqual(self._dossier()['prix_ttc'], '49680.00')
++
++    def test_v2_au_meme_prix_autre_echeancier_rouvre(self):
++        contrat = figer(self.v.acte(T.CONTRAT), T.EMIS)
++        v2 = self._v2(parts=(50, 40, 10))
++        self._rouvert(contrat)
++        # C'est bien l'échéancier qui compte, pas seulement le devis cité.
++        fige = figer(self.v.acte(T.CONTRAT), T.EMIS)
++        Devis.objects.filter(pk=v2.pk).update(
++            echeancier=tranches(v2, 30, 60, 10))
++        self.assertEqual(K.ecarts_de_vente(fige, K.Lecture(fige.chantier)),
++                         {'echeancier'})
++
++    def test_rejeu_sur_vente_inchangee_ne_rouvre_rien(self):
++        contrat = figer(self.v.acte(T.CONTRAT), T.EMIS)
++        self.v.accepter()
++        self._dossier()
++        self._intact(contrat)
++
++    # ── ACTR3 ───────────────────────────────────────────────────────────
++
++    def test_v2_acceptee_contrat_signe_demande_un_avenant(self):
++        contrat = figer(self.v.acte(T.CONTRAT), T.SIGNE)
++        livraison = figer(self.v.acte(T.LIVRAISON, T.RESTE_A_REGLER), T.SIGNE)
++        avant = self._dossier()
++        for acte in (contrat, livraison):
++            self.assertEqual(self._resume(acte, avant)['avertissements'], [])
++        self.assertNotEqual(avant['prochaine_action']['libelle'], AVENANT)
++        self._v2(remise='10')
++        apres = self._dossier()
++        phrase = (f"Cet acte signé dit {K.C.montant('55200.00')} ; la vente "
++                  f"dit aujourd'hui {K.C.montant('49680.00')} : faites signer "
++                  f"un avenant.")
++        for acte in (contrat, livraison):
++            self.assertEqual(self._resume(acte, apres)['avertissements'],
++                             [phrase])
++            self._intact(acte)
++        self.assertEqual(apres['prochaine_action'], {
++            'acte_id': contrat.pk, 'type': T.CONTRAT, 'libelle': AVENANT})
++
++    def test_livraison_signee_perimee_ne_change_pas_la_prochaine_action(self):
++        livraison = figer(self.v.acte(T.LIVRAISON, T.RESTE_A_REGLER), T.SIGNE)
++        self._v2(remise='10')
++        dossier = self._dossier()
++        self.assertEqual(
++            len(self._resume(livraison, dossier)['avertissements']), 1)
++        self.assertEqual(dossier['prochaine_action']['libelle'],
++                         'Envoyer et faire signer le contrat')
++
++    def test_contrat_signe_echeancier_change_dit_l_echeancier(self):
++        contrat = figer(self.v.acte(T.CONTRAT), T.SIGNE)
++        self._v2(parts=(50, 40, 10))
++        dossier = self._dossier()
++        self.assertEqual(
++            self._resume(contrat, dossier)['avertissements'],
++            ["L'échéancier de la vente a changé depuis la signature de cet "
++             "acte : faites signer un avenant."])
++        self.assertEqual(dossier['prochaine_action']['libelle'], AVENANT)
++
++    def test_contrat_signe_autre_devis_dit_le_devis(self):
++        contrat = figer(self.v.acte(T.CONTRAT), T.SIGNE)
++        v2 = self._v2()
++        self.assertEqual(
++            self._resume(contrat, self._dossier())['avertissements'],
++            [f"Cet acte signé cite le devis {self.v.devis.reference} ; la "
++             f"vente est aujourd'hui le devis {v2.reference} : faites signer "
++             f"un avenant."])
++
++    # ── ACTR4 ───────────────────────────────────────────────────────────
++
++    def _reaccepter(self, remise):
++        """Dés-acceptation, remise corrigée, ré-acceptation. Rend l'espion du
++        partage au portail ; un document existe pour chaque langue."""
++        self.v.desaccepter()
++        self.assertEqual(self.v.acte(T.CONTRAT).statut, T.ANNULE)
++        Devis.objects.filter(pk=self.v.devis.pk).update(
++            remise_globale=Decimal(remise))
++        self.v.devis.refresh_from_db()
++        with mock.patch(PARTAGE) as partage, mock.patch.object(
++                S, 'document_ged', side_effect=lambda acte, langue: langue):
++            self.v.accepter()
++        return partage
++
++    def test_reacceptation_apres_correction_ne_repartage_pas(self):
++        contrat = figer(self.v.acte(T.CONTRAT), T.EMIS)
++        partage = self._reaccepter('10')
++        partage.assert_not_called()
++        self._rouvert(contrat)
++        acte = self.v.acte(T.CONTRAT)
++        self.assertEqual(
++            (acte.statut_avant_annulation, acte.motif_annulation), ('', ''))
++
++    def test_reacceptation_a_vente_egale_retablit_et_repartage(self):
++        contrat = figer(self.v.acte(T.CONTRAT), T.EMIS)
++        partage = self._reaccepter('0')
++        self._intact(contrat)
++        self.assertEqual([appel.args for appel in partage.call_args_list],
++                         [(langue, self.v.client.pk) for langue in T.LANGUES])
++
++    # ── ACTR5 ───────────────────────────────────────────────────────────
++
++    def _reecrire(self, *parts):
++        from apps.ventes.domain.facturation_vente import (
++            modifier_echeancier_vente)
++        self.v.devis.refresh_from_db()
++        with self.captureOnCommitCallbacks() as rappels:
++            modifier_echeancier_vente(
++                self.v.devis, tranches(self.v.devis, *parts), user=self.v.user)
++        return rappels
++
++    def test_echeancier_reecrit_rouvre_le_contrat_emis(self):
++        # Le brouillon d'acompte posé à l'acceptation fige sa tranche (30 %) :
++        # l'équipe réécrit les suivantes.
++        contrat = figer(self.v.acte(T.CONTRAT), T.EMIS)
++        rappels = self._reecrire(30, 50, 20)
++        self._intact(contrat)  # rien avant le commit de la vente
++        with mock.patch.object(S, 'retirer_du_portail') as retrait:
++            for rappel in rappels:
++                rappel()
++        retrait.assert_called_once()
++        self._rouvert(contrat)  # aucune lecture du dossier entre-temps
++
++    def test_echeancier_identique_ne_rouvre_rien(self):
++        contrat = figer(self.v.acte(T.CONTRAT), T.EMIS)
++        for rappel in self._reecrire(30, 60, 10):
++            rappel()
++        self._intact(contrat)
++
++    def test_acompte_tape_ne_rouvre_pas_le_contrat(self):
++        from apps.ventes.domain.facturation_vente import facturer_vente
++        contrat = figer(self.v.acte(T.CONTRAT), T.EMIS)
++        avant = self.v.devis.echeancier
++        with self.captureOnCommitCallbacks(execute=True):
++            facturer_vente(self.v.devis, nature='acompte', user=self.v.user,
++                           montant_ttc='16460.00')  # convenu : 16 560,00
++        self.v.devis.refresh_from_db()
++        self.assertNotEqual(self.v.devis.echeancier, avant)
++        self._intact(contrat)
++        self._dossier()
++        self._intact(contrat)
++
++
++class QuitusNonSoldeTests(TestCase):
++    """ACTR7 — le quitus atteste un paiement intégral : il ne survit pas à une
++    vente qui n'est plus soldée."""
++
++    def setUp(self):
++        self.v = Vente(self)
++
++    def _payer(self, montant):
++        return self.v.payer(montant, jour=timezone.localdate())
++
++    def _quitus(self):
++        self.assertEqual(self.v.solde()['restant'], Decimal('0'))
++        return figer(self.v.acte(T.CLOTURE), T.EMIS)
++
++    def _rouvert(self, avant):
++        acte = self.v.acte(T.CLOTURE)
++        self.assertEqual((acte.statut, acte.version, acte.contenu),
++                         (T.BROUILLON, avant.version + 1, None))
++        self.assertFalse(L.envoyable(acte))
++
++    def _rejeter(self, paiement):
++        from apps.ventes.domain.recouvrement import rejeter_paiement
++        with self.captureOnCommitCallbacks(execute=True):
++            rejeter_paiement(paiement=paiement, motif='Chèque impayé',
++                             user=self.v.user)
++
++    def test_cheque_du_solde_rejete_rouvre_le_quitus(self):
++        for type_acte, variante in ((T.CONTRAT, ''),
++                                    (T.LIVRAISON, T.RESTE_A_REGLER),
++                                    (T.RECEPTION, '')):
++            figer(self.v.acte(type_acte, variante), T.SIGNE)
++        self._payer('49680.00')
++        solde = self._payer('5520.00')
++        quitus = self._quitus()
++        with mock.patch.object(S, 'retirer_du_portail') as retrait:
++            self._rejeter(solde.paiements.get())
++        retrait.assert_called_once()
++        self._rouvert(quitus)
++        r = api(self.v.user).get(DOSSIER.format(self.v.chantier.pk))
++        self.assertEqual(r.status_code, 200, getattr(r, 'data', r))
++        self.assertEqual(r.data['prochaine_action'], {
++            'acte_id': quitus.pk, 'type': T.CLOTURE,
++            'libelle': 'Solde non réglé : enregistrez le paiement avant de '
++                       'remettre le quitus'})
++
++    def test_rejet_couvert_par_un_autre_paiement_ne_rouvre_rien(self):
++        facture = self._payer('55200.00')
++        en_trop = Paiement.objects.create(
++            company=self.v.company, facture=facture, montant=Decimal('1000'),
++            date_paiement=timezone.localdate(), mode=Paiement.Mode.CHEQUE)
++        quitus = self._quitus()
++        self._rejeter(en_trop)
++        self.assertEqual(self.v.solde()['restant'], Decimal('0'))
++        acte = self.v.acte(T.CLOTURE)
++        self.assertEqual((acte.statut, acte.version),
++                         (T.EMIS, quitus.version))
++
++    def test_facture_annulee_rouvre_le_quitus(self):
++        from apps.ventes.domain.annulation_facture import annuler_facture
++        self._payer('49680.00')
++        solde = self._payer('5520.00')
++        quitus = self._quitus()
++        with self.captureOnCommitCallbacks(execute=True):
++            annuler_facture(solde, user=self.v.user,
++                            directive={'action': 'garder_en_avance'})
++        self._rouvert(quitus)
++
++    def _solder_par_avoir(self):
++        """55 200 facturés, 54 000 payés, 1 200 de geste commercial."""
++        facture = self._payer('55200.00')
++        facture.paiements.update(montant=Decimal('54000.00'))
++        return Avoir.objects.create(
++            company=self.v.company, facture=facture, client=self.v.client,
++            reference=f'AV-{facture.reference}',
++            type=Avoir.Type.GESTE_COMMERCIAL, statut=Avoir.Statut.EMISE,
++            montant_ht=Decimal('1000.00'), montant_tva=Decimal('200.00'),
++            montant_ttc=Decimal('1200.00'))
++
++    def test_avoir_annule_rouvre_le_quitus(self):
++        from apps.roles.permissions_registre import ALL_PERMISSIONS
++        avoir = self._solder_par_avoir()
++        quitus = self._quitus()
++        role = Role.objects.create(
++            company=self.v.company, nom='Administrateur',
++            permissions=ALL_PERMISSIONS, est_systeme=True)
++        admin = User.objects.create_user(
++            username=f'ctr-vente-adm-{self.v.company.pk}', password='x',
++            company=self.v.company, role=role, role_legacy='admin')
++        with mock.patch('apps.ventes.utils.pdf.generate_avoir_pdf'), \
++                self.captureOnCommitCallbacks(execute=True):
++            r = api(admin).post(
++                f'/api/django/ventes/avoirs/{avoir.pk}/annuler/')
++        self.assertEqual(r.status_code, 200, getattr(r, 'data', r))
++        self._rouvert(quitus)
++
++    def test_avoir_supprime_rouvre_le_quitus(self):
++        """La suppression envoie ``avoir_annule`` AVANT d'effacer la ligne :
++        le solde se relit après le commit."""
++        avoir = self._solder_par_avoir()
++        quitus = self._quitus()
++        with self.captureOnCommitCallbacks(execute=True):
++            avoir_annule.send(sender=Avoir, instance=avoir,
++                              company=avoir.company)
++            avoir.delete()
++        self._rouvert(quitus)
+diff --git a/backend/django_core/core/event_coverage.py b/backend/django_core/core/event_coverage.py
+index 66c5c8ca72..7a00569cd3 100644
+--- a/backend/django_core/core/event_coverage.py
++++ b/backend/django_core/core/event_coverage.py
+@@ -136,9 +136,9 @@ ALLOWED_UNCONSUMED = {
+     # ASTK263 — ``facture_annulee`` RETIRÉ : abonné vivant (installations,
+     # réouverture de la réservation soldée par la vente).
+     "avoir_cree",                       # compta (ecriture d'avoir)
+-    "avoir_annule",                     # compta (extourne d'avoir)
++    # ACTR7 — ``avoir_annule`` et ``paiement_rejete`` RETIRÉS : abonnés vivants
++    # (documents, réouverture du quitus d'une vente qui n'est plus soldée).
+     "paiement_enregistre",              # compta (ecriture d'encaissement)
+-    "paiement_rejete",                  # compta (delettrage)
+     "paiement_fournisseur_enregistre",  # compta (ecriture de decaissement)
+     "mouvement_stock_enregistre",       # compta (valorisation des mouvements)
+     "contrat_resilie",                  # sav (deprovision du contrat resilie)
+@@ -166,7 +166,7 @@ ALLOWED_UNCONSUMED = {
+     # ACAL2010 (D-ACAL-97) — les signaux du moteur unique étaient réservés ici
+     # avant leurs abonnés : ``lead_entrees_modifiees`` et ``pose_enregistree``
+     # sont RETIRÉS par ADEV139 (abonné vivant ``apps/ventes/conception/receivers.py``).
+-    "echeancier_vente_modifie",         # documents — retirée par ACTR5
++    # ACTR5 — ``echeancier_vente_modifie`` RETIRÉ : abonné vivant (documents).
+ }
+ 
+ # APAR43 — signaux qui ont un abonné VIVANT mais AUCUN émetteur statique dans

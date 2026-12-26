@@ -76,11 +76,11 @@ def _valeur_du_materiel_sorti(installation):
     SORTI du stock pour ce chantier. ``None`` si rien n'est sorti ou si un
     article sorti, prévu ou non, n'a pas de prix d'achat : un total partiel
     mentirait."""
-    from django.apps import apps as django_apps
+    from apps.stock.selectors import produits_qs
     sorties = _quantites_sorties(installation)
     if not sorties:
         return None
-    prix = dict(django_apps.get_model('stock', 'Produit').objects.filter(
+    prix = dict(produits_qs().filter(
         company_id=installation.company_id, id__in=sorties,
     ).values_list('id', 'prix_achat'))
     if any((prix.get(pid) or 0) <= 0 for pid in sorties):

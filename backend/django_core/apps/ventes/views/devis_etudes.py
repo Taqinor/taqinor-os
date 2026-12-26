@@ -407,16 +407,19 @@ class DevisEtudesActionsMixin:
                 {'detail': "Clé d'étude invalide : les noms de clés doivent "
                            'être des identifiants simples.'},
                 status=status.HTTP_400_BAD_REQUEST)
-        if entrees_du_moteur(corps.keys()) or phrase_demandee(devis.etude_params) != phrase_avant:
-            # Best-effort, comme sur les trois autres chemins d'écriture : une
-            # étude qui échoue ne doit JAMAIS annuler une entrée correctement
-            # enregistrée.
-            from ..services import rafraichir_etudes_du_devis
-            try:
+        # Best-effort, comme sur les trois autres chemins d'écriture : une
+        # étude qui échoue ne doit JAMAIS annuler une entrée correctement
+        # enregistrée.
+        from ..conception.recommandation import recommander_l_option_livrable
+        from ..services import rafraichir_etudes_du_devis
+        try:
+            if entrees_du_moteur(corps.keys()) or phrase_demandee(devis.etude_params) != phrase_avant:
                 rafraichir_etudes_du_devis(devis)
-            except Exception:  # noqa: BLE001 — journalisé, dégradation propre (D-ENF22-BLE001)
-                logger.warning(
-                    "devis_etudes.DevisEtudesActionsMixin.etude_params : erreur ignorée (mode dégradé)", exc_info=True)
+            # MAJEUR1e — un brouillon rendu à « Auto » reprend la recommandation du serveur (un choix écrit reste).
+            recommander_l_option_livrable(devis)
+        except Exception:  # noqa: BLE001 — journalisé, dégradation propre (D-ENF22-BLE001)
+            logger.warning(
+                "devis_etudes.DevisEtudesActionsMixin.etude_params : erreur ignorée (mode dégradé)", exc_info=True)
         fin_de_geste_devis(devis, request.user, avant=avant_geste,
                            objet='étude')
         # La réponse reste LE BLOC FUSIONNÉ — ce que l'appelant vient de poser,

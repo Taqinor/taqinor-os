@@ -4,9 +4,8 @@ Point d'entrée des LECTURES cross-app du domaine Achats (CLAUDE.md : les autres
 apps lisent ``achats`` via ``apps.achats.selectors`` ou par string-FK, jamais via
 ``apps.achats.models``).
 
-Volontairement vide pour l'instant : aucune autre app ne lit finement les
-modèles achats fournisseurs (les lectures existantes passent par
-``apps.stock.selectors``/``services``, shims transitoires ODX19). Ajouter ici une
+Les lectures plus anciennes passent encore par
+``apps.stock.selectors``/``services`` (shims transitoires ODX19). Ajouter ici une
 fonction de lecture fine dès qu'une autre app en aura besoin — jamais un import
 direct de ``apps.achats.models`` depuis l'extérieur.
 """
@@ -107,3 +106,43 @@ def date_materiel_recu_du_chantier(installation):
     dates = [rec.date_reception for bon in bons for rec in bon.receptions.all()
              if rec.statut == 'confirme' and rec.date_reception]
     return max(dates) if dates else None
+
+
+def quantites_en_route_des_chantiers(societes, chantier_ids, produit_ids):
+    """``{(chantier_id, produit_id): quantité}`` commandée et pas encore reçue
+    sur les BCF ENVOYÉS dont le chantier est l'origine : une requête, bornée à
+    ``societes`` (ids). AUCUN prix."""
+    from .models import BonCommandeFournisseur, LigneBonCommandeFournisseur
+    en_route = {}
+    for cid, pid, qte, recue in LigneBonCommandeFournisseur.objects.filter(
+            bon_commande__company_id__in=societes,
+            bon_commande__statut=BonCommandeFournisseur.Statut.ENVOYE,
+            bon_commande__chantier_origine_id__in=chantier_ids,
+            produit_id__in=produit_ids,
+    ).values_list('bon_commande__chantier_origine_id', 'produit_id',
+                  'quantite', 'quantite_recue'):
+        cle = (cid, pid)
+        en_route[cle] = en_route.get(cle, 0) + max((qte or 0) - (recue or 0), 0)
+    return en_route
+
+
+def livraisons_prevues_des_chantiers(societes, chantier_ids):
+    """``{chantier_id: date}`` : plus proche date de livraison prévue des BCF
+    ENVOYÉS dont le chantier est l'origine, une requête bornée à ``societes``."""
+    from django.db.models import Min
+
+    from .models import BonCommandeFournisseur
+    return dict(BonCommandeFournisseur.objects.filter(
+        company_id__in=societes,
+        statut=BonCommandeFournisseur.Statut.ENVOYE,
+        chantier_origine_id__in=chantier_ids,
+        date_livraison_prevue__isnull=False,
+    ).values('chantier_origine_id').annotate(
+        d=Min('date_livraison_prevue')).values_list('chantier_origine_id', 'd'))
+
+
+def facture_fournisseur_de(company, facture_id):
+    """ACHT1983 — la facture fournisseur ``facture_id`` de ``company``, ou
+    ``None``. Une requête. Montants INTERNES : jamais dans une sortie client."""
+    from .models import FactureFournisseur
+    return FactureFournisseur.objects.filter(id=facture_id, company=company).first()

@@ -57,16 +57,17 @@ export function bulkResultMessage(result) {
 // un Directeur peut franchir (archiver un lead signé dont la vente a une
 // suite). On lui pose la question du dialogue commun (`demander`, celle de
 // `lib/passeOutre`), puis on rejoue ces seuls leads avec l'en-tête
-// (`relancer(ids)` rend le bilan du rejeu). Sans saut marqué, ou sur « Annuler »,
-// le bilan reste celui du serveur, tel quel.
+// et le motif s'il est écrit (`relancer(ids, motif)` rend le bilan du rejeu).
+// Sans saut marqué, ou sur « Annuler », le bilan reste celui du serveur, tel quel.
 export async function rejouerSautsPasseOutre(result, { demander, relancer }) {
   const skipped = result?.skipped ?? []
   const franchissables = skipped.filter((s) => s.passe_outre === 'directeur')
   if (!franchissables.length) return result
   const message = franchissables.map((s) => `« ${s.nom} » : ${s.reason}`).join(' ')
   const effet = [...new Set(franchissables.map((s) => s.passe_outre_effet).filter(Boolean))].join(' ')
-  if (!(await demander(message, effet))) return result
-  const rejoue = (await relancer(franchissables.map((s) => s.id))) ?? {}
+  const reponse = await demander(message, effet)
+  if (!reponse) return result
+  const rejoue = (await relancer(franchissables.map((s) => s.id), typeof reponse === 'string' ? reponse : '')) ?? {}
   return {
     ...result,
     updated: (result.updated ?? 0) + (rejoue.updated ?? 0),

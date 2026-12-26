@@ -7,7 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   construireCorpsPreview, etiquetteSource, lignesAffichables, batteriesDesLignes,
-  verdictBatteriePourTaille,
+  verdictOptionAvec, phraseNonLivrable,
   libelleTranche, falaiseAffichable, glitchAnnuel, balayageStockageAffichable,
   estimationConsoAffichable, facturesRecaleesAffichables,
   donneesHorairesDeConception, serieEconomiesMensuelles, motivationAffichable,
@@ -188,35 +188,28 @@ test('lignesAffichables : dimensionnement absent/nul -> tableau vide, jamais une
 // général. Sans cela, l'écran promet l'économie d'une installation que le
 // catalogue ne peut pas livrer (trou réel exhumé par CJ2a).
 
-const LIGNES_VERDICT = lignesAffichables({
-  tableau: [
-    { ...LIGNE_BATTERIE_DISPONIBLE, kwc: 4.26, panneaux: 6 },
-    { ...LIGNE_BATTERIE_INDISPONIBLE, kwc: 5.68, panneaux: 8 },
-  ],
-})
-
-test('verdictBatteriePourTaille : rend le verdict de la taille la plus proche', () => {
-  const v = verdictBatteriePourTaille(LIGNES_VERDICT, 5.68)
+// MAJEUR1 — la fiche du lead et l'écran de devis lisent `livrabilite` SERVI, par la même fonction.
+test('verdictOptionAvec : non livrable, la raison servie en mots ; la même phrase pour les deux écrans', () => {
+  const v = verdictOptionAvec({ livrabilite: { option: 'sans', avec: { livrable: false, verdicts_bloquants_avec: [],
+    stockage_refuse: { capacite_kwh: 4.6, remplissage: { pire_mois: { mois: 12, ratio: 0.08 } } } } } })
   assert.equal(v.vendable, false)
-  assert.equal(v.kwc, 5.68)
-  assert.ok(v.raison.length > 0, 'la raison FR doit être portée')
+  assert.equal(phraseNonLivrable(v), 'Option batterie non livrable pour cette taille : Batterie de ce devis : en '
+    + 'décembre, le surplus solaire d’une journée ne remplirait la batterie de 4,6 kWh qu’à 8 %.')
 })
 
-test('verdictBatteriePourTaille : une autre taille peut être vendable', () => {
-  assert.equal(verdictBatteriePourTaille(LIGNES_VERDICT, 4.26).vendable, true)
+test('verdictOptionAvec : les verdicts bloquants du serveur sont dits tels quels', () => {
+  const v = verdictOptionAvec({ livrabilite: { avec: { livrable: false, verdicts_bloquants_avec: ['Isc trop haut.'],
+    stockage_refuse: null } } })
+  assert.equal(v.raison, 'Isc trop haut.')
 })
 
-test('verdictBatteriePourTaille : tolérance — une puissance tapée proche retrouve son palier', () => {
-  assert.equal(verdictBatteriePourTaille(LIGNES_VERDICT, 5.5).vendable, false)
-})
-
-test('verdictBatteriePourTaille : null quand le moteur ne dit rien sur cette taille', () => {
-  // Trop loin de tout palier : on n'invente aucun verdict, ni dans un sens ni
-  // dans l'autre — l'écran garde alors son comportement d'avant.
-  assert.equal(verdictBatteriePourTaille(LIGNES_VERDICT, 30), null)
-  assert.equal(verdictBatteriePourTaille([], 5.68), null)
-  assert.equal(verdictBatteriePourTaille(null, 5.68), null)
-  assert.equal(verdictBatteriePourTaille(LIGNES_VERDICT, 0), null)
+test('verdictOptionAvec : livrable, aucune phrase ; null quand le moteur ne dit rien', () => {
+  const v = verdictOptionAvec({ livrabilite: { option: 'avec', avec: { livrable: true } } })
+  assert.deepEqual(v, { vendable: true, raison: '' })
+  assert.equal(phraseNonLivrable(v), null)
+  assert.equal(verdictOptionAvec({ livrabilite: null }), null)
+  assert.equal(verdictOptionAvec(null), null)
+  assert.equal(phraseNonLivrable(null), null)
 })
 
 // ── L-FRONT lot 4 — falaise / résiduel / remplissage / glitch / estimation ──

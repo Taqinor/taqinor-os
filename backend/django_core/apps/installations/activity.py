@@ -3,6 +3,7 @@ Journal d'activité (chatter) d'un chantier — strictement le même patron que
 apps/crm/activity.py. Une entrée par champ suivi modifié, libellés français,
 utilisateur et société posés côté serveur.
 """
+import re
 from operator import attrgetter
 
 from .models import Installation, InstallationActivity
@@ -17,6 +18,8 @@ TRACKED_FIELDS = {
     'puissance_installee_kwc': 'Puissance installée (kWc)',
     'raccordement': 'Raccordement',
     'type_installation': "Type d'installation",
+    'date_signature': 'Date de signature',
+    'date_materiel_commande': 'Date de commande du matériel',
     'date_pose_prevue': 'Date de pose prévue',
     'date_pose_reelle': 'Date de pose réelle',
     'date_mise_en_service': 'Date de mise en service',
@@ -92,6 +95,24 @@ def log_changes(old: Installation, new: Installation, user):
         )
 
 
+#: Marque (``field``) d'une note qui recopie le numéro du client.
+CITE_TELEPHONE = 'telephone'
+
+
+def corps_lu(ligne, user=None):
+    """Le texte d'une ligne du journal tel que ``user`` (défaut : le lecteur de
+    la requête) le lit : le numéro du client y est masqué sans
+    ``client_pii_voir``, comme sur la fiche."""
+    from core.texte_libre import lecteur
+    corps = ligne.body
+    if getattr(ligne, 'field', None) != CITE_TELEPHONE or not corps:
+        return corps
+    user = lecteur(user)
+    if user is None or getattr(user, 'can_view_client_pii', False):
+        return corps
+    return re.sub(r'\+?\d{9,15}', '•••', corps)
+
+
 def log_note(inst: Installation, user, body: str, cite: str = '') -> InstallationActivity:
     """``cite`` : la note RECOPIE un autre texte (``'reserve'``) — elle n'est
     alors le texte de personne (``auteurs_textes``) : qui lève une réserve
@@ -122,7 +143,7 @@ def log_passage_a_planifie(inst, user):
     que ``log_changes`` vient d'écrire ; sans lui, une note."""
     from .date_de_pose import date_de_pose
     pose = date_de_pose(inst)
-    suite = f'pose prévue le {_jour_dit(pose)}' if pose else 'date de pose à fixer'
+    suite = f'pose prévue le {_jour_dit(pose)}' if pose else 'date à fixer'
     ligne = inst.activites.filter(
         kind=InstallationActivity.Kind.MODIFICATION, field='statut',
         new_value=str(Installation.Statut.PLANIFIE.label)).order_by('-id').first()

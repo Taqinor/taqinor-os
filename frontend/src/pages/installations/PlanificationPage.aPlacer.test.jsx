@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { screen, cleanup, waitFor, fireEvent, within } from '@testing-library/react'
 import { api, preparer, appliquerFeuille, style, renderPage, droits, lot3, servir, carteDe, bandeDe, sansConflit, sansPhrase } from '../../test/planificationSemaineHarness'
 import userEvent from '@testing-library/user-event'
@@ -11,6 +11,24 @@ import { reponseContrat } from '../../test/fixtures/contractSamples'
 preparer()
 
 describe('PlanificationPage — Planning de la semaine : à placer', () => {
+  it('T12 (F1) · au-delà de deux cartes, « Se place dès que… » cède sa ligne ; jusqu’à deux, la colonne garde les espaces de la maquette', async () => {
+    const d = lot3()
+    const attend = d.a_placer.find((p) => !p.prete)
+    servir(d)
+    const { unmount } = renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    expect(screen.getAllByText(/^Se place dès que/)).toHaveLength(1)
+    expect(document.querySelector('.pl-cote')).toHaveAttribute('data-aise', 'oui')
+    unmount()
+    d.a_placer = [...d.a_placer, { ...attend, installation_id: 990, client: 'Riad Zitoun' }]
+    servir(d)
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    expect(screen.queryByText(/^Se place dès que/)).toBeNull()
+    expect(screen.getAllByText(/^Attend /)).toHaveLength(2)
+    expect(document.querySelector('.pl-cote')).not.toHaveAttribute('data-aise')
+  })
+
   it('ACHT1404 écart 5 · « À placer » : poignée sur la carte prête, cadenas sur celle qui attend, phrase « Glissez… » quand une carte se glisse', async () => {
     const { data } = reponseContrat('installations', 'chantiers_planning_semaine')
     const sansPrete = JSON.parse(JSON.stringify(data))
@@ -34,20 +52,20 @@ describe('PlanificationPage — Planning de la semaine : à placer', () => {
     expect(prete.firstElementChild).toHaveClass('pl-placer__poignee')
   })
 
-  it('RF-2 · le titre dit le nombre de prêts à poser SERVI, jamais la longueur de la liste « À placer »', async () => {
-    const titre = async (nb) => {
+  it('le titre compte les prêts à poser de la liste, tous sans date, jamais toute la liste ni les poses déjà datées', async () => {
+    const titre = async (pretes) => {
       cleanup()
-      servir({ ...lot3(), nb_prets_a_poser: nb })
+      const d = lot3()
+      d.a_placer = d.a_placer.map((p, i) => ({ ...p, prete: i < pretes }))
+      servir({ ...d, nb_prets_a_poser: 7 })
       renderPage('responsable', droits)
       await screen.findByText('Semaine du 21 décembre')
       return document.querySelector('.pl-placer .pl-cote__titre').textContent
     }
     expect(lot3().a_placer).toHaveLength(2)
-    expect(await titre(1)).toBe('À placer 1 chantierprêt à poser, avec ou sans date')
-    expect(await titre(7)).toBe('À placer 7 chantiersprêts à poser, avec ou sans date')
-    expect(await titre(0)).toBe('À placer Aucun chantierprêt à poser, avec ou sans date')
-    // Clé absente : aucun nombre, rien n'est recompté ici.
-    expect((await titre(undefined)).trim()).toBe('À placer')
+    expect(await titre(1)).toBe('À placer 1 prêt à poser, sans date')
+    expect(await titre(2)).toBe('À placer 2 prêts à poser, sans date')
+    expect(await titre(0)).toBe('À placer Aucun prêt à poser')
   })
 
   it('tour 2 (6) · « À placer » dit le nombre de panneaux dès qu’il est servi', async () => {
@@ -87,6 +105,92 @@ describe('PlanificationPage — Planning de la semaine : à placer', () => {
     const panneau = document.querySelector('.pl-conflit')
     expect(within(panneau).getAllByText(/^Aussi : /)).toHaveLength(2)
     expect(panneau).toHaveTextContent('Et 2 autres, encadrés en rouge dans la grille.')
+  })
+
+  it('cartes sous le bord de « À placer » : leur nombre se lit, un appui les montre, le signe s’en va quand tout est vu', async () => {
+    const d = lot3()
+    const attend = d.a_placer.find((p) => !p.prete)
+    d.a_placer = [1, 2, 3, 4, 5].map((n) => ({ ...attend, installation_id: 990 + n, client: `Client ${n}` }))
+    servir(d)
+    // Cadre de 100 à 300 ; cinq cartes de 60 px ; le défilement les remonte.
+    const mesure = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
+      const cadre = this.closest('.pl-placer')
+      const rang = cadre ? [...cadre.querySelectorAll('.pl-placer__item')].indexOf(this) : -1
+      const bottom = this === cadre ? 300 : rang < 0 ? 0 : 160 + rang * 60 - cadre.scrollTop
+      return { top: 0, left: 0, right: 0, width: 0, height: 0, bottom, x: 0, y: 0 }
+    })
+    try {
+      renderPage('responsable', droits)
+      const cadre = await screen.findByRole('region', { name: 'À placer' })
+      const signe = await within(cadre).findByRole('button', { name: '+ 3 autres à voir plus bas' })
+      fireEvent.click(signe)
+      expect(cadre.scrollTop).toBeGreaterThan(0)
+      fireEvent.scroll(cadre)
+      expect(within(cadre).getByRole('button', { name: '+ 2 autres à voir plus bas' })).toBeInTheDocument()
+      cadre.scrollTop = 200
+      fireEvent.scroll(cadre)
+      expect(within(cadre).queryByRole('button', { name: /plus bas/ })).toBeNull()
+    } finally { mesure.mockRestore() }
+  })
+
+  it('le mode d’emploi reste au bas du cadre quand quatre cartes entières tiennent au-dessus, sinon il suit la liste', async () => {
+    const d = lot3()
+    d.a_placer = [1, 2, 3, 4, 5].map((n) => ({ ...d.a_placer.find((p) => p.prete), installation_id: 990 + n, client: `Client ${n}` }))
+    servir(d)
+    // Cartes de 60 px à partir de 60 ; mode d'emploi de 30 px ; seul le bas du cadre change.
+    let basDuCadre = 344
+    const mesure = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
+      const cadre = this.closest('.pl-placer')
+      const rang = cadre ? [...cadre.querySelectorAll('.pl-placer__item')].indexOf(this) : -1
+      const bottom = this === cadre ? basDuCadre : rang < 0 ? 0 : 120 + rang * 60 - 20
+      return { top: 0, left: 0, right: 0, width: 0, height: this.className === 'pl-placer__aide' ? 30 : 0, bottom, x: 0, y: 0 }
+    })
+    try {
+      renderPage('responsable', droits)
+      const cadre = await screen.findByRole('region', { name: 'À placer' })
+      const aide = () => within(cadre).getByText('Glissez une carte sur un jour libre de la grille.').parentElement
+      appliquerFeuille()
+      await waitFor(() => expect(aide()).toHaveAttribute('data-colle', 'oui'))
+      expect(within(aide()).getByRole('button', { name: '+ 1 autre à voir plus bas' })).toBeInTheDocument()
+      basDuCadre = 310
+      fireEvent.scroll(cadre)
+      expect(aide()).not.toHaveAttribute('data-colle')
+      expect(within(aide()).queryByRole('button')).toBeNull()
+      expect(within(cadre).getByRole('button', { name: /plus bas$/ })).toBeInTheDocument()
+    } finally { mesure.mockRestore() }
+  })
+
+  it('charge de la semaine : chaque compte de jours finit au bord droit, même court', async () => {
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    appliquerFeuille()
+    const comptes = [...document.querySelectorAll('.pl-charge__ligne em')]
+    expect(comptes.length).toBeGreaterThan(0)
+    for (const em of comptes) {
+      expect(style(em).textAlign).toBe('right')
+      expect(style(em).minWidth).not.toBe('84px')
+      // La place libre passe entre le nom et le compte, jamais après lui.
+      expect(style(em.parentElement.querySelector('strong')).marginLeft).toBe('auto')
+    }
+  })
+
+  it('cinq équipes sous un conflit : une équipe sans jour pris tient sur une ligne, la place va à « À placer » ; à quatre, rien ne bouge', async () => {
+    const d = lot3()
+    const libre = (n) => ({ ...d.charge[0], equipe_id: 90 + n, nom: `Équipe N${n}`, nb_cartes: 0, jours_occupes: 0, jours_en_double: [], premier_jour: null, dernier_jour: null, jours_indisponibles: [], raisons_indisponibles: [] })
+    const sens = (nom) => style(screen.getByRole('img', { name: new RegExp(`^${nom} : `) })).flexDirection
+    d.charge = [...d.charge, libre(1)].slice(-4)
+    servir(d)
+    const { unmount } = renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    appliquerFeuille()
+    expect(sens('Équipe N1')).toBe('column')
+    unmount()
+    d.charge = [...d.charge, libre(2), libre(3)].slice(-5)
+    servir(d)
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    expect(sens('Équipe N1')).toBe('row')
+    expect(sens(d.charge[0].nom)).toBe('column')
   })
 
   it('tour 3 · « À placer » : les panneaux non servis se lisent sur la fiche du chantier', async () => {
@@ -227,8 +331,7 @@ describe('PlanificationPage — Planning de la semaine : à placer', () => {
     api.getPlanningSemaine.mockReturnValue(new Promise(() => {}))
     await userEvent.click(screen.getByRole('button', { name: 'Planifier la pose' }))
     await waitFor(() => expect(carteDe(p.client).closest('.pl-bande')).toBe(bandeDe(libre.nom)))
-    expect(api.planifierPose.mock.calls[0][1]).toMatchObject({ date_pose_prevue: '2026-12-24', date_pose_fin_prevue: '2026-12-25' })
-    expect(api.updateIntervention).toHaveBeenCalledWith(612, expect.objectContaining({ date_prevue: '2026-12-25' }), { suppressErrorToast: true })
+    expect(api.deplacerPose.mock.calls[0][1]).toMatchObject({ jours: [{ intervention: 611, date: '2026-12-24' }, { intervention: 612, date: '2026-12-25' }], equipe: libre.equipe_id })
     expect(carteDe(p.client).closest('.pl-rang')).toHaveAttribute('data-au', '2026-12-25')
     expect(screen.queryByText((t) => t.startsWith(p.client), { selector: '.pl-placer__titre' })).toBeNull()
     // Posée par erreur : le bandeau mène droit au retrait.

@@ -88,3 +88,12 @@ test('rejouerSautsPasseOutre : « Passer outre » rejoue les seuls sauts marqué
   assert.equal(r.updated, 2)
   assert.deepEqual(r.skipped, [{ id: 3, nom: 'C', reason: 'autre' }])
 })
+
+test('rejouerSautsPasseOutre : le motif, facultatif, suit le rejeu s’il est écrit', async () => {
+  const bilan = { updated: 0, skipped: [{ id: 2, nom: 'B', reason: 'facture', passe_outre: 'directeur' }] }
+  const recus = []
+  const relancer = async (ids, motif) => { recus.push([ids, motif]); return { updated: 1, skipped: [] } }
+  await rejouerSautsPasseOutre(bilan, { demander: async () => 'Client disparu', relancer })
+  await rejouerSautsPasseOutre(bilan, { demander: async () => true, relancer })
+  assert.deepEqual(recus, [[[2], 'Client disparu'], [[2], '']])
+})

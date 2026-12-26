@@ -2,7 +2,10 @@
    détail existant du chantier (InstallationSerializer). Un champ non servi
    n'est pas rendu ; chaque bouton n'existe que si sa donnée existe ; aucun
    prix. `contact` (useContactClient) : « Appeler » et « WhatsApp » viennent de la
-   réponse du serveur, fermés avec leur motif sinon, jamais bâtis ici depuis le numéro. `commercial_nom` (« suivi par ») n'est rendu que s'il est servi. */
+   réponse du serveur, fermés avec leur motif sinon, jamais bâtis ici depuis le numéro ;
+   « WhatsApp » est un geste, son lien se demande à l'appui. `commercial_nom` (« suivi par ») n'est rendu que s'il est servi ;
+   le numéro du collègue (`suivi_par_telephone`) seulement à côté du nom servi avec lui. */
+import { formatPhoneMA } from '../../../lib/format'
 
 const texte = (v) => (typeof v === 'string' ? v.trim() : '') || null
 
@@ -10,6 +13,7 @@ const styles = {
   tete: { display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: 8 },
   nom: { margin: 0, font: '600 18px/1.2 var(--ch-police-titre)', letterSpacing: '-0.01em' },
   suivi: { fontSize: 13, color: 'var(--ch-texte-3)' },
+  suiviTel: { display: 'inline-flex', alignItems: 'center', minHeight: 'var(--ch-cible)', fontSize: 13, color: 'var(--ch-texte-2)' },
   infos: { margin: '6px 0 0', fontSize: 13, lineHeight: 1.45, color: 'var(--ch-texte-2)' },
   // Poussés en bas de la carte (maquette), sous l'adresse et l'accès.
   boutons: { marginTop: 'auto', paddingTop: 14, display: 'flex', gap: 8 },
@@ -41,20 +45,22 @@ export default function ClientChantier({ installation, contact = null }) {
   const site = i.client_site || {}
   const nom = texte(site.nom) || texte(i.client_nom) || texte(i.contact_site_nom)
   const suiviPar = texte(site.suivi_par) || texte(i.commercial_nom)
+  const telSuivi = texte(site.suivi_par) ? texte(site.suivi_par_telephone) : null
   const adresse = texte(site.adresse) || adresseSite(texte(i.site_adresse), texte(i.site_ville))
   const consignes = texte(site.acces)
     || [texte(i.acces_instructions), texte(i.horaires_acces)].filter(Boolean).join(' · ') || null
   const liens = [
     { libelle: 'Appeler', href: contact?.appeler, ferme: contact?.present },
-    { libelle: 'WhatsApp', href: contact?.whatsapp, externe: true, ferme: contact?.present },
+    { libelle: 'WhatsApp', geste: contact?.whatsapp, ferme: contact?.present && contact.ecrire !== false },
     { libelle: 'Itinéraire', href: itineraire(i, adresse), externe: true },
-  ].filter((l) => l.href || l.ferme)
+  ].filter((l) => l.href || l.geste || l.ferme)
 
   return (
     <section className="ch-carte ch-client" aria-label="Le client">
       <div style={styles.tete}>
         <h2 style={styles.nom}>{nom || 'Client à renseigner'}</h2>
         {suiviPar ? <span style={styles.suivi}>{`suivi par ${suiviPar}`}</span> : null}
+        {telSuivi ? <a href={`tel:${telSuivi.replace(/\s/g, '')}`} style={styles.suiviTel} aria-label={`Appeler ${suiviPar}, ${formatPhoneMA(telSuivi)}`}>{formatPhoneMA(telSuivi)}</a> : null}
       </div>
       {adresse || consignes ? (
         <p style={styles.infos}>
@@ -66,8 +72,8 @@ export default function ClientChantier({ installation, contact = null }) {
       {liens.length ? (
         <div style={styles.boutons}>
           {liens.map((l) => (!l.href ? (
-            <button key={l.libelle} type="button" disabled className="ch-client__bouton" style={styles.bouton}
-              aria-describedby={contact.motif ? 'ch-client-motif' : undefined}>{l.libelle}</button>
+            <button key={l.libelle} type="button" disabled={!l.geste} onClick={l.geste || undefined} className="ch-client__bouton" style={styles.bouton}
+              aria-describedby={!l.geste && contact.motif ? 'ch-client-motif' : undefined}>{l.libelle}</button>
           ) : (
             <a key={l.libelle} href={l.href} className="ch-client__bouton" style={styles.bouton}
                {...(l.externe ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>

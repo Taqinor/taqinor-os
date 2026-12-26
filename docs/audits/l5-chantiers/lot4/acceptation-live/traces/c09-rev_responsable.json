@@ -1,0 +1,73 @@
+{
+ "etape": "c09",
+ "taches": [
+  "ACHT1911",
+  "ACHT1971"
+ ],
+ "sha_servi": "ac6e6096bd",
+ "date": "2026-12-25T18:20:18.622Z",
+ "jour_du_semis": "2026-12-25",
+ "profil": "rev_responsable",
+ "taille": "1440x900",
+ "gestes": [
+  {
+   "quoi": "PDF du bureau, par 127.0.0.1:8051 (adresse interne)",
+   "attendu": "200 application/pdf",
+   "lu": "200 application/pdf",
+   "ok": true
+  },
+  {
+   "quoi": "« N photos non reproduites dans ce document »",
+   "attendu": "phrase présente",
+   "lu": "6 photos non reproduites dans ce document",
+   "ok": true
+  },
+  {
+   "quoi": "N est le nombre réel",
+   "attendu": "total − publiées = 6",
+   "lu": "6",
+   "ok": true
+  },
+  {
+   "quoi": "jamais « aucune photo »",
+   "attendu": "jamais /Aucune photo enregistrée/",
+   "lu": "absent",
+   "ok": true
+  },
+  {
+   "quoi": "aucune adresse interne dans le PDF",
+   "attendu": "que http://127.0.0.1:5261, ou aucun lien",
+   "lu": "aucun lien http dans le PDF",
+   "ok": true
+  },
+  {
+   "quoi": "un PDF qui porte un lien porte l’adresse publique",
+   "attendu": "http://127.0.0.1:5261",
+   "lu": "aucun PDF parmi 1 à 5 ne porte de lien : preuve à faire par l’orchestrateur",
+   "ok": false
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "c09-….png"
+ ],
+ "notes": [
+  "photos lues par la route : 6 ; publiées au compte rendu : non lisible (409) ; forme : {\"intervention\":4,\"groupes\":{\"avant\":[{\"cle\":\"toiture_avant\",\"libelle\":\"Toiture avant pose\",\"phase\":\"avant\",\"obligatoire\":true,\"photos\":[]},{\"cle\":\"zone_onduleur_avant\",\"libelle\":\"Emplacement onduleur",
+  "compte rendu public non lisible (HTTP 409) : 0 photo publiée retenu",
+  "intervention 3 : liens aucun",
+  "intervention 2 : liens aucun",
+  "intervention 5 : liens aucun"
+ ],
+ "verdict": "FAIL",
+ "pdf": {
+  "pages": 4,
+  "liens": [],
+  "urls": []
+ },
+ "photos": {
+  "total": 6,
+  "publiees": null,
+  "dit": 6
+ }
+}

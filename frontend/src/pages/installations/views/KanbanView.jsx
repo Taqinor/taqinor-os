@@ -14,7 +14,7 @@ import {
   statusLabel,
   STATUS_COLORS,
   canonicalStatus,
-  adjacentStatuses,
+  etapesOffertes,
   refusDuGlisser,
   canonicalRank,
   datePoseDe,
@@ -45,14 +45,14 @@ const DROP_ANIMATION_REDUCED = { duration: 1, easing: 'linear' }
 
 // VX192 — alternative CLAVIER au glisser-déposer pour les chantiers (miroir du
 // StageMover du kanban leads). Un <select> natif sous chaque carte n'offre que
-// les statuts atteignables (règle « un seul pas dans l'entonnoir »,
-// adjacentStatuses) ; le changement passe par onChangeStatus (optimistic géré
+// les statuts atteignables (« un seul pas dans l'entonnoir » ; toutes les étapes
+// ouvertes par le serveur au Directeur, `etapesOffertes`) ; le changement passe par onChangeStatus (optimistic géré
 // par le parent). stopPropagation : manipuler le select ne démarre jamais un
 // drag ni n'ouvre la fiche.
-export function StatusMover({ inst, onChangeStatus }) {
+export function StatusMover({ inst, onChangeStatus, sautDirecteur = false }) {
   if (!onChangeStatus) return null
   const current = canonicalStatus(inst.statut)
-  const options = adjacentStatuses(current)
+  const options = etapesOffertes({ ...inst, statut: current }, sautDirecteur)
   const stop = (e) => e.stopPropagation()
   return (
     <div
@@ -142,7 +142,7 @@ function ChantierCard({ inst, isNew }) {
   )
 }
 
-function DraggableCard({ inst, users, onReassign, isNew, onOpen, onChangeStatus }) {
+function DraggableCard({ inst, users, onReassign, isNew, onOpen, onChangeStatus, sautDirecteur }) {
   // ACHT1426 — `peut_modifier` SERVI par carte : faux = ni glisser, ni sélecteur
   // d'étape, ni réaffectation (le serveur répondrait 403).
   const fige = inst.peut_modifier === false
@@ -167,7 +167,7 @@ function DraggableCard({ inst, users, onReassign, isNew, onOpen, onChangeStatus 
         <ChantierCard inst={inst} isNew={isNew} />
       </button>
       <ChantierReassign inst={inst} users={users} onReassign={fige ? undefined : onReassign} />
-      <StatusMover inst={inst} onChangeStatus={fige ? undefined : onChangeStatus} />
+      <StatusMover inst={inst} sautDirecteur={sautDirecteur} onChangeStatus={fige ? undefined : onChangeStatus} />
     </div>
   )
 }
@@ -182,11 +182,7 @@ function DraggableCard({ inst, users, onReassign, isNew, onOpen, onChangeStatus 
 // eslint-disable-next-line react-refresh/only-export-components -- règle pure testée, lue par les seules vues de ce fichier
 export function refusDuDepot(inst, versStatut, sautDirecteur = false) {
   const refus = refusDuGlisser(inst, versStatut)
-  if (!refus) return null
-  const rang = canonicalRank(inst.statut)
-  const passeOutre = sautDirecteur && !inst.annule && rang >= 0
-    && canonicalStatus(inst.statut) !== 'cloture'
-  return passeOutre ? null : refus
+  return refus && etapesOffertes(inst, sautDirecteur).includes(versStatut) ? null : refus
 }
 
 const UN_PAS = "un chantier ne peut avancer ou reculer que d'une étape à la fois."
@@ -309,7 +305,7 @@ export default function KanbanView({ items, onOpen, onChangeStatus, users, onRea
         {columns.map((col) => (
           <ColonneStatut key={col.key} col={col} vide="Aucun chantier">
             {col.items.map((inst) => (
-              <DraggableCard key={inst.id} inst={inst} users={users}
+              <DraggableCard key={inst.id} inst={inst} users={users} sautDirecteur={sautDirecteur}
                              onReassign={onReassign} onOpen={onOpen}
                              onChangeStatus={onChangeStatus}
                              isNew={nouveauxIds?.has(inst.id)} />
@@ -463,7 +459,7 @@ export function EtatCarte({ inst, sansDate, carte = false }) {
   const relance = jours && `Client sans nouvelle depuis ${jours}`
   const courte = carte && niveau === 'a_regler'
   // Tour 8 (C8-2) — sur la carte, l'avertissement du dossier réseau, servi au bout de la phrase, prend sa propre ligne.
-  const [, sansDossier, dossier] = (carte && /^(.+), (dossier réseau (?:à renseigner|non approuvé))$/.exec(phrase ?? '')) || [null, phrase]
+  const [, sansDossier, dossier] = (carte && /^(.+), (dossier réseau (?:à renseigner|refusé|non approuvé))$/.exec(phrase ?? '')) || [null, phrase]
   // Tour 7 (C6-2) — chantier planifié servi SANS date de pose (`date_pose` nul) : dit en seconde ligne quand la
   // phrase parle d'autre chose, tant que le serveur ne liste pas lui-même les autres manques.
   const sansDatePose = canonicalStatus(inst.statut) === 'planifie' && inst.date_pose === null
@@ -581,7 +577,8 @@ function ColonneEtape({ cle, ligne, replie, onBasculer, vide, sansCarte, sautDir
       aria-label={`${libelle}${n == null ? '' : `, ${n} chantier${n > 1 ? 's' : ''}`}${replie ? ', colonne repliée' : ''}`}>
       <div className="cte-col-tete">
         <div className="cte-col-titre"><h2>{libelle}</h2>{n != null && <span className="cte-compte">{n}</span>}</div>
-        {!replie && sous && (
+        {/* Repliée, la colonne garde son montant : le total affiché est la somme des colonnes. */}
+        {sous && (!replie || Number(ttc) > 0) && (
           <span className="cte-col-sous" title={ligne?.filtree && ttc != null ? 'À encaisser sur toute l’étape, filtre non compté' : undefined}>{sous}</span>
         )}
       </div>
@@ -629,12 +626,14 @@ export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTo
   const enCours = synthese?.en_cours
   const actif = filtre !== 'tous' || restreint
   const affiches = INSTALLATION_STATUSES.filter((s) => s !== 'cloture').reduce((n, s) => n + colonnes[s].length, 0)
+  // Rien en cours ne correspond, mais un chantier clôturé si : il est trouvé, et dit clôturé.
+  const clos = actif && affiches === 0 ? colonnes.cloture.length : 0
   let titre = 'Tous les chantiers'
   // Verdict 1 (G3) — le titre garde la largeur du titre plein (`data-gabarit`) : les
   // pastilles ne bougent pas quand un filtre s'active.
   const plein = Number.isInteger(enCours) ? `${pluriel(enCours)} en cours` : titre
   if (attente) titre = 'Chargement…'
-  else if (Number.isInteger(enCours)) titre = actif ? `${affiches} affiché${affiches > 1 ? 's' : ''} sur ${enCours}` : plein
+  else if (Number.isInteger(enCours)) titre = clos ? `${clos} trouvé${clos > 1 ? 's' : ''} (clôturé${clos > 1 ? 's' : ''})` : actif ? `${affiches} affiché${affiches > 1 ? 's' : ''} sur ${enCours}` : plein
   // lot 2 (G1) — « Tous » retire TOUT : le filtre de la vue et, via la page,
   // « Mes chantiers » et la recherche. Il n'est pressé que si rien ne restreint.
   const choisir = (cle) => { setFiltre(cle); if (cle === 'tous') onTous?.() }
@@ -673,7 +672,7 @@ export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTo
         {aucun && !attente && (
           <p className="cte-vide cte-vide--filtre cte-vide--aucun" role="status">{aucun}</p>
         )}
-        {!aucun && actif && !attente && affiches === 0 && (
+        {!aucun && actif && !attente && affiches === 0 && !clos && (
           <p className="cte-vide cte-vide--filtre" role="status">
             Aucun chantier en cours ne correspond à ces filtres ou à cette recherche.{onTous ? ' « Tous » les retire.' : ''}
           </p>
@@ -735,7 +734,7 @@ export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onM
             <div className="cte-board" ref={boardRef}>
               {INSTALLATION_STATUSES.map((cle) => (
                 <ColonneEtape key={cle} cle={cle} sautDirecteur={sautDirecteur} ligne={comptes ? comptes[cle] : synthese?.par_etape?.find((l) => l.cle === cle)}
-                  replie={cle === 'cloture' && !clotureOuverte} sansCarte={colonnes[cle].length === 0}
+                  replie={cle === 'cloture' && !clotureOuverte && !(actif && remplies.length === 1 && remplies[0] === 'cloture')} sansCarte={colonnes[cle].length === 0}
                   onBasculer={cle === 'cloture' ? () => setClotureOuverte((o) => !o) : undefined}
                   vide={cle === 'cloture' && colonnes[cle].length === 0 ? (
                     // Fin de lot L5 — Clôturé déplié sans carte chargée : jamais muet.

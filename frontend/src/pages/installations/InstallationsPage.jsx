@@ -31,10 +31,12 @@ import KanbanView, { VueParEtape, estSituee } from './views/KanbanView'
 import InstallationsSkeleton from './views/InstallationsSkeleton'
 import { useConfirmDialog } from '../../ui/confirm'
 import { toastWithUndo } from '../../lib/toast'
+import { dateDuJourMaroc, todayLocalIso } from '../../lib/dateLocale'
 import { MESSAGE_ECRITURE_EXPIREE, estEcritureExpiree } from '../../lib/apiError'
 import { estRefusFranchissable } from '../../lib/passeOutre'
 import InstallationDetail from './InstallationDetail'
 import FicheChantier from '../../features/installations/fiche/FicheChantier'
+import { resteAEncaisser } from '../../features/installations/fiche/useReservesOuvertes'
 import { useDeepLinkId } from '../../hooks/useDeepLinkId'
 import { SelecteurVue } from '../../ui/SelecteurVue'
 import CelluleCalendrier from '../../ui/CelluleCalendrier'
@@ -43,10 +45,6 @@ import { useCadrePlein } from '../../features/installations/coque/contexteCoque'
 import VueEtatChantiers from './views/VueEtatChantiers'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
 import useEstTelephone from '../../hooks/useEstTelephone'
-
-// ACHT1400 — « Tout est à jour · HH:MM » de la maquette : heure RÉELLE de la fin
-// du dernier chargement réussi, jamais une heure inventée ; rien avant.
-const heureFr = (d) => d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
 
 const VIEW_KEY = 'taqinor.chantiers.view'
 const VALID_VIEWS = ['etape', 'liste', 'carte', 'tableau', 'kanban', 'calendrier']
@@ -98,11 +96,13 @@ async function chercherParSerie(serie) {
   return { ids: ignoree ? AUCUN_ID : lignes.map((c) => c.id), ignoree }
 }
 
-// Même règle qu'« Aujourd'hui » : quatre signes au moins, dont un chiffre.
+// Même règle qu'« Aujourd'hui » : quatre signes au moins, dont un chiffre. Une référence de chantier ou de
+// devis (« CHT-202612-0010 ») n'est pas un numéro de série (C10-3).
+const REFERENCE = /^(cht|dev)-\d{6}(-\d*)?$/i
 function useChantiersParSerie(texte) {
   const [lu, setLu] = useState({ texte: '', ids: AUCUN_ID, echec: false })
   const [ignoree, setIgnoree] = useState(false)
-  const serie = !ignoree && texte.length >= 4 && /\d/.test(texte) ? texte : ''
+  const serie = !ignoree && texte.length >= 4 && /\d/.test(texte) && !REFERENCE.test(texte) ? texte : ''
   useEffect(() => {
     if (!serie) return undefined
     let perime = false
@@ -190,7 +190,7 @@ const EFFETS_STATUT = { // AERR28 — statuts à effets durables (confirmation n
 
 function CalendarView({ items, onOpen, onReschedule }) {
   const [monthStart, setMonthStart] = useState(() => {
-    const now = new Date()
+    const now = dateDuJourMaroc()
     return new Date(now.getFullYear(), now.getMonth(), 1)
   })
   const [expandedDays, setExpandedDays] = useState({})
@@ -210,7 +210,7 @@ function CalendarView({ items, onOpen, onReschedule }) {
   }
 
   const goToday = () => {
-    const now = new Date()
+    const now = dateDuJourMaroc()
     setMonthStart(new Date(now.getFullYear(), now.getMonth(), 1))
   }
   const goMonth = (delta) =>
@@ -250,8 +250,7 @@ function CalendarView({ items, onOpen, onReschedule }) {
     return out
   }, [monthStart])
 
-  const now = new Date()
-  const todayKey = localKey(now.getFullYear(), now.getMonth() + 1, now.getDate())
+  const todayKey = todayLocalIso()
 
   // Aucune pose planifiée pour le mois affiché (aucune cellule du mois ne porte
   // de chantier) → indice FR explicite plutôt qu'un calendrier vide silencieux.
@@ -316,6 +315,7 @@ export default function InstallationsPage() {
   const dispatch = useDispatch()
   const { items, loading, error, vue, vueLue } = useSelector(s => s.installations)
   useDocumentTitle('Chantiers — Tous les chantiers') // titre d'onglet de la maquette Chantiers
+  // ACHT1400 — « Tout est à jour » : l'instant RÉEL de la fin du dernier chargement réussi ; rien avant.
   const [chargeA, setChargeA] = useState(null)
   // ACHT1427 — vue SERVIE (`vue: "etat"`) : lecture de l'état seulement. L'écran
   // lit ce drapeau, jamais le rôle ; la coque garde son en-tête et son rail, qui
@@ -382,8 +382,8 @@ export default function InstallationsPage() {
 
   const texteCherche = filters.q?.trim() ?? ''
   const litLesSeries = useDroitMetier('installation_voir')
-  // Le droit du PATCH d'un chantier (`installation_gerer`) ; la liste ne sert `peut_modifier` faux
-  // qu'au Technicien, pas à un rôle sans ce code (Admin Ventes).
+  // Le droit du PATCH d'un chantier (`installation_gerer`) ; en plus, la liste sert
+  // `peut_modifier` par chantier : faux là où ce PATCH répondrait 403 ou 404.
   const peutGerer = useDroitMetier('installation_gerer')
   const parSerie = useChantiersParSerie(vueEtat ? '' : texteCherche)
   const filtered = useMemo(() => {
@@ -463,7 +463,11 @@ export default function InstallationsPage() {
   }
   const changeStatusStrict = (inst, statut) =>
     dispatch(updateInstallation({ id: inst.id, data: { statut } })).unwrap()
-      .catch((err) => { throw new Error(raisonRefus(err, 'Changement de statut impossible.')) })
+      .catch((err) => {
+        // « Annuler » du dialogue « Passer outre » (refus marqué) : rien n'a échoué.
+        throw Object.assign(new Error(raisonRefus(err, 'Changement de statut impossible.')),
+          { sansSuite: err?.passe_outre === 'directeur' })
+      })
   // Tour 4 (C4-10) — la réponse d'une écriture n'a pas l'état de la carte : elle garde ses autres
   // clés et dit « Mise à jour… » jusqu'à la relecture, jamais une ligne vide ni l'ancien verdict.
   const poserCarte = (carte, libelle) => dispatch(upsertInstallation({ ...carte, action: null, etat_carte: { niveau: null, libelle } }))
@@ -486,9 +490,10 @@ export default function InstallationsPage() {
   const onChangeStatus = async (inst, statut, { auGlisser = false } = {}) => {
     const nom = inst.reference || `#${inst.id}`
     const effet = EFFETS_STATUT[canonicalStatus(statut)]
+    const reste = canonicalStatus(statut) === 'cloture' ? await resteAEncaisser(inst.id) : ''
     if (effet && !(await confirm({
       title: `Passer ${nom} à « ${statusLabel(statut)} » ?`,
-      description: `${nom} passera à « ${statusLabel(statut)} » : ${effet}.`,
+      description: `${nom} passera à « ${statusLabel(statut)} » : ${effet}.${reste && ` ${reste}`}`,
       confirmLabel: 'Confirmer', cancelLabel: 'Annuler', destructive: false,
     }))) return
     const avant = inst.statut
@@ -514,7 +519,7 @@ export default function InstallationsPage() {
         })
     }
     return changeStatusStrict(inst, statut).then(reussi)
-      .catch((e) => { toast.error(e?.message || 'Changement de statut impossible.'); refetch() })
+      .catch((e) => { if (e?.sansSuite) return; toast.error(e?.message || 'Changement de statut impossible.'); refetch() })
   }
   const onReassign = (inst, technicien) =>
     reassignStrict(inst, technicien).then(refetch)
@@ -787,7 +792,7 @@ export default function InstallationsPage() {
           {/* Le numéro de série n'est promis que si le compte lit les chantiers (droit du module) et que le serveur ne l'a pas ignoré. */}
           <ChampRechercheModule libelle="Rechercher un chantier" placeholder={litLesSeries && !parSerie.ignoree ? 'Client, ville, référence ou numéro de série' : 'Client, ville ou référence'}
             valeur={filters.q} onChange={(q) => setFilters((f) => ({ ...f, q }))} />
-          <AJourModule heure={chargeA && heureFr(chargeA)} />
+          <AJourModule lueA={chargeA} />
         </DansEnteteModule>
       )}
 

@@ -242,6 +242,7 @@ export default function ContextRail({
             state={state}
             historique={historique}
             refreshHistorique={refreshHistorique}
+            onAction={onAction}
             composer={composer}
             setComposer={setComposer}
             resetComposer={resetComposer}

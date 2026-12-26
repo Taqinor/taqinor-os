@@ -1,5 +1,5 @@
 // La page ouverte par son adresse, avec le VRAI client HTTP et son message commun.
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -72,6 +72,27 @@ it('T4-FIN-2 — terminer sans réseau, mot compris : gardé et dit ; « Connexi
   expect(toasts).toEqual([])
 })
 
+it('pendant le chargement, et journée non lue : « Retour à Ma journée » reste offert', async () => {
+  let echouer
+  api.defaults.adapter = (config) => (config.url.includes('ma-tournee')
+    ? new Promise((_ok, ko) => { echouer = () => ko(new AxiosError('Network Error', 'ERR_NETWORK', config)) })
+    : Promise.resolve({ status: 200, data: {}, headers: {}, config, statusText: '' }))
+  render(
+    <MemoryRouter initialEntries={[`/ma-journee/fin-de-journee/${ARRET.id}`]}>
+      <Routes>
+        <Route path="/ma-journee/fin-de-journee/:id" element={<FinDeJourneePage />} />
+        <Route path="/ma-journee" element={<p>ma journée ouverte</p>} />
+      </Routes>
+    </MemoryRouter>)
+  expect(screen.getByText(/Chargement…/)).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Retour à Ma journée' })).toBeInTheDocument()
+  await waitFor(() => expect(echouer).toBeTypeOf('function'))
+  echouer()
+  await screen.findByText(/Journée non chargée/)
+  await userEvent.click(screen.getByRole('link', { name: 'Retour à Ma journée' }))
+  expect(screen.getByText('ma journée ouverte')).toBeInTheDocument()
+})
+
 describe('un geste gardé dans la file ne déclenche jamais « Connexion perdue »', () => {
   const cocher = () => withOfflineFallback(() => installationsApi.cocherChecklist(12, { cle: 'a', fait: true }),
     FIELD_OPS.COCHER_CHECKLIST, { chantier: 12, cle: 'a', fait: true })
@@ -115,6 +136,33 @@ describe('un geste gardé dans la file ne déclenche jamais « Connexion perdue 
   })
 })
 
+describe('sur les écrans de « Ma journée », seul l’écran dit ses pannes', () => {
+  const ADRESSE = window.location.pathname
+  afterEach(() => window.history.replaceState({}, '', ADRESSE))
+
+  it.each([['réseau coupé', 'ERR_NETWORK'], ['délai dépassé', 'ECONNABORTED']])('%s : une lecture de fond ne lève aucun message, une écriture se dit', async (_nom, code) => {
+    api.defaults.adapter = async (config) => { throw new AxiosError('sans réponse', code, config) }
+    window.history.replaceState({}, '', '/ma-journee')
+    await Promise.allSettled([api.get('/notifications/attention-summary/'), api.get('/core/jobs-status/')])
+    expect(toasts).toEqual([])
+    await Promise.allSettled([api.post('/installations/essai/', {})])
+    expect(toasts).toHaveLength(1)
+    // Ailleurs dans l'ERP, la même lecture se dit comme avant.
+    finDeCoupure()
+    window.history.replaceState({}, '', '/chantiers')
+    await Promise.allSettled([api.get('/core/jobs-status/')])
+    expect(toasts).toHaveLength(2)
+  })
+
+  it('numéro de série déjà relevé : le message commun se tait, la feuille le dit', async () => {
+    api.defaults.adapter = async (config) => {
+      throw new AxiosError('409', 'ERR_BAD_REQUEST', config, null, { status: 409, data: { numero_serie: ['N° de série déjà relevé.'] }, headers: {}, config })
+    }
+    await expect(installationsApi.ajouterSerial(4, { designation: 'Onduleur', numero_serie: 'SN-1' })).rejects.toMatchObject({ response: { status: 409 } })
+    expect(toasts).toEqual([])
+  })
+})
+
 describe('Page gardée quand le réseau tombe', () => {
   const TITRE = `Fin de journée de ${ARRET.id}`
 
@@ -125,6 +173,26 @@ describe('Page gardée quand le réseau tombe', () => {
 
   beforeEach(() => { doublure.active = true })
   afterEach(() => { doublure.active = false })
+
+  // Le retour noté fait passer à « Terminée » : ce second envoi ne part pas s'il sera refusé.
+  it.each([
+    ['refusé', { statut: false }, 0, false],
+    ['accepté', { statut: true }, 1, true],
+    ['clé non servie', undefined, 1, true],
+  ])('changement de statut %s après le retour', async (_nom, ecritures, envois, applique) => {
+    const changer = vi.spyOn(installationsApi, 'updateIntervention').mockResolvedValue({ data: { id: ARRET.id, statut: 'terminee' } })
+    onTestFinished(() => changer.mockRestore())
+    const normal = api.defaults.adapter
+    api.defaults.adapter = async (config) => (config.url.includes('ma-tournee')
+      ? { status: 200, data: { ...TOURNEE, stops: [{ ...ARRET, ecritures, retour_depot_le: '2026-12-18T17:30:00Z' }] }, headers: {}, config, statusText: '' }
+      : normal(config))
+    ouvrir()
+    await screen.findByText(TITRE)
+    let issue
+    await act(async () => { issue = await doublure.terminee({ ...ARRET, ecritures }) })
+    expect(issue).toMatchObject({ cible: 'terminee', applique })
+    expect(changer).toHaveBeenCalledTimes(envois)
+  })
 
   describe('Fin de journée ouverte par son adresse', () => {
     it('terminer sans réseau ne vide pas l’écran, et la rouvrir sans réseau la montre', async () => {

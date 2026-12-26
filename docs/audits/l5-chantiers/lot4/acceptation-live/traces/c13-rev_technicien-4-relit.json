@@ -1,0 +1,47 @@
+{
+ "etape": "c13",
+ "taches": [
+  "ACHT1967"
+ ],
+ "sha_servi": "faf2e59ff1",
+ "date": "2026-12-25T17:23:06.735Z",
+ "jour_du_semis": "2026-12-25",
+ "profil": "rev_technicien",
+ "taille": "390x844",
+ "gestes": [
+  {
+   "quoi": "Technicien : son mémo supprimé, qui, quand, le texte",
+   "attendu": "auteur · date · « Clé chez le gardien »",
+   "lu": "Hamza Chef · 2026-12-25T17:22 · Mémo vocal supprimé — par Hamza Chef — texte effacé : « Clé chez le gardien »",
+   "ok": true
+  },
+  {
+   "quoi": "Technicien : le mémo au montant, montant masqué",
+   "attendu": "« Supplément de … » sans 7 300",
+   "lu": "Directeur · 2026-12-25T17:22 · Mémo vocal supprimé — par Directeur — texte effacé : « Supplément de [montant réservé au bureau] à voir avec le client »",
+   "ok": true
+  },
+  {
+   "quoi": "Technicien : 7 300 nulle part (écran)",
+   "attendu": "jamais /7 ?300/",
+   "lu": "absent",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "c13-….png"
+ ],
+ "notes": [],
+ "verdict": "PASS",
+ "historique": [
+  "Directeur · 2026-12-25T17:22 · Mémo vocal supprimé — par Directeur — texte effacé : « Supplément de [montant réservé au bureau] à voir avec le client »",
+  "Responsable · 2026-12-25T17:22 · Mémo vocal : Non transcrit — service non configuré → Supplément de [montant réservé au bureau] à voir avec le client",
+  "Hamza Chef · 2026-12-25T17:22 · Mémo vocal supprimé — par Hamza Chef — texte effacé : « Clé chez le gardien »",
+  "Hamza Chef · 2026-12-25T17:22 · Mémo vocal : Non transcrit — service non configuré → Clé chez le gardien",
+  "Hamza Chef · 2026-12-25T17:21 · N° de série ZC-ACC4-SERIE-1 supprimé — par Hamza Chef",
+  "Hamza Chef · 2026-12-25T17:20 · Photo supprimée — motif : photo d'essai — par Hamza Chef",
+  "Hamza Chef · 2026-12-25T17:20 · Photo ajoutée."
+ ]
+}

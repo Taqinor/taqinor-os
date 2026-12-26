@@ -659,6 +659,16 @@ describe('ACAL2023 — la vue client lit la conception courante servie', () => {
     expect(tuilesClient(document, memePose, CHIFFRAGE).find((t) => t.cle === 'couverture').valeur).toBe('82 %')
   })
 
+  it('ACAL2024 — simulation faite sans consommation : le taux de la conception servi à l’atelier n’est jamais montré au client', async () => {
+    const { tuilesClient } = await tuilesAvecMoteur()
+    const document = { zones: [ZONE] }
+    const sansConso = { ...RESULTAT, autoconsommation: { motif_absence: 'Aucune consommation connue.',
+      taux_couverture: 0.6397, taux_autoconsommation: 0.7748, taux_source: 'conception' } }
+    const tuiles = tuilesClient(document, sansConso, CHIFFRAGE)
+    expect(tuiles.map((t) => t.cle)).toEqual(['panneaux', 'kwh'])
+    expect(tuiles.map((t) => t.valeur).join(' ')).not.toMatch(/64|82/)
+  })
+
   it('T4-X7-002 — aucun taux de conception à la simulation (`pose`), ou résultat rangé sans clé : une part reste dite, celle de l’atelier', async () => {
     const { tuilesClient } = await tuilesAvecMoteur()
     const document = { zones: [ZONE] }

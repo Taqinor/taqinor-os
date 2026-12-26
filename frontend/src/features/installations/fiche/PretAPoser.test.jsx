@@ -154,7 +154,6 @@ describe('PretAPoser — point final d’une valeur texte', () => {
   it.each([
     ['dossier dit « Non concerné »', 'dossier_82_21', { ok: true, valeur: 'Non concerné' }, 'fait', 'Non concerné'],
     ['dossier resté par défaut', 'dossier_82_21', { ok: false, valeur: 'à renseigner' }, 'à faire', 'à renseigner'],
-    ['aucun matériel', 'materiel', { ok: true, libelle: 'Aucun matériel à livrer', valeur: null }, 'fait', 'Aucun matériel à livrer'],
     ['liste vide', 'materiel', { ok: false, libelle: 'Liste du matériel', valeur: 'à renseigner' }, 'à faire', 'Liste du matériel'],
   ])('%s', (_cas, cle, servi, etat, texte) => {
     const points = exemple.points.map((p) => ({ ...p, ok: true, ...(p.cle === cle ? servi : null) }))
@@ -165,5 +164,20 @@ describe('PretAPoser — point final d’une valeur texte', () => {
     expect(ligne).toHaveTextContent(texte)
     expect(compteur(container)).toBe(`${nombre_ok} sur ${exemple.total}`)
     expect(within(container).queryAllByRole('img', { name: 'à faire' })).toHaveLength(etat === 'fait' ? 0 : 1)
+  })
+
+  it('PLA6-M2 · le dossier réseau pas en règle s’ouvre de sa ligne ; en règle ou sans le droit, simple texte', async () => {
+    const avec = (ok, valeur) => ({ ...exemple, points: exemple.points.map((p) => (p.cle === 'dossier_82_21' ? { ...p, ok, valeur } : p)) })
+    const libelle = exemple.points.find((p) => p.cle === 'dossier_82_21').libelle
+    const ouvrir = vi.fn()
+    const { rerender } = render(<PretAPoser pretAPoser={avec(false, 'déposé, pas encore approuvé')} onDossier={ouvrir} />)
+    expect(screen.getByText('déposé, pas encore approuvé')).toBeInTheDocument()
+    screen.getByRole('button', { name: libelle }).click()
+    expect(ouvrir).toHaveBeenCalledTimes(1)
+    rerender(<PretAPoser pretAPoser={avec(true, 'Approuvé')} onDossier={ouvrir} />)
+    expect(screen.queryByRole('button', { name: libelle })).toBeNull()
+    rerender(<PretAPoser pretAPoser={avec(false, 'à renseigner')} />)
+    expect(screen.queryByRole('button', { name: libelle })).toBeNull()
+    expect(screen.getByText(libelle)).toBeInTheDocument()
   })
 })

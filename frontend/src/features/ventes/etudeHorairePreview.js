@@ -21,7 +21,7 @@ import ventesApi from '../../api/ventesApi'
 // exécutables sous `node --test` (voir l'en-tête de ce module-là).
 export {
   construireCorpsPreview, etiquetteSource, lignesAffichables,
-  verdictBatteriePourTaille,
+  verdictOptionAvec,
   libelleTranche, falaiseAffichable, glitchAnnuel, balayageStockageAffichable,
   estimationConsoAffichable, LIBELLES_MOIS,
 } from './etudeHorairePreviewPur'

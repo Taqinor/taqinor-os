@@ -16,11 +16,13 @@ from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.utils import timezone
 
 from apps.crm.models import Client
 from apps.stock.models import Produit, Fournisseur, PrixFournisseur
 from apps.installations.models import Installation
 from apps.ventes.models import Devis, LigneDevis
+from apps.stock.selectors_fournisseur import fournisseurs_les_moins_chers
 from apps.stock.services import (
     cheapest_prix_fournisseur, record_purchase_price,
     compute_besoin_materiel, resolve_fournisseur,
@@ -78,6 +80,33 @@ class TestCheapest(PrixFournisseurBase):
             fournisseur=self.f_cher, prix_achat=Decimal('1350'))
         Fournisseur.objects.filter(pk=self.f_eco.pk).update(is_archived=True)
         self.assertEqual(cheapest_prix_fournisseur(self.produit).fournisseur_id, self.f_cher.id)
+
+    def test_la_lecture_en_lot_rend_le_meme_fournisseur(self):
+        """ACHT1983 — mutant : une condition perdue dans le lot (prix nul,
+        archivé, tarif échu ou futur) ⇒ un autre nom que la règle unitaire."""
+        jour = timezone.localdate()
+        veille, lendemain = jour - datetime.timedelta(days=1), jour + datetime.timedelta(days=1)
+        cas = ({'prix_achat': 0}, {'archive': True}, {'date_fin': veille},
+               {'date_debut': lendemain}, {'date_debut': jour, 'date_fin': jour})
+        attendus = {}
+        for n, champs in enumerate(cas):
+            champs = dict(champs)
+            produit = Produit.objects.create(
+                company=self.company, nom=f'Article {n}', sku=f'LOT-{n}',
+                prix_achat=Decimal('1000'), prix_vente=Decimal('1500'))
+            eco = Fournisseur.objects.create(
+                company=self.company, nom=f'Éco {n}', is_archived=champs.pop('archive', False))
+            PrixFournisseur.objects.create(
+                company=self.company, produit=produit, fournisseur=eco,
+                **{'prix_achat': Decimal('800'), **champs})
+            PrixFournisseur.objects.create(
+                company=self.company, produit=produit, fournisseur=self.f_cher,
+                prix_achat=Decimal('900'))
+            attendus[produit.pk] = cheapest_prix_fournisseur(produit).fournisseur.nom
+        self.assertEqual(list(attendus.values()), [self.f_cher.nom] * 4 + ['Éco 4'])
+        with self.assertNumQueries(1):  # self.produit, sans tarif : absent
+            lus = fournisseurs_les_moins_chers(Produit.objects.filter(company=self.company))
+        self.assertEqual(lus, attendus)
 
 
 class TestRecordPurchasePrice(PrixFournisseurBase):

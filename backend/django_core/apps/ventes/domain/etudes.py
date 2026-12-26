@@ -553,6 +553,7 @@ def rafraichir_dimensionnement_devis(devis, *, force=False):
     """
     try:
         from apps.ventes.conception.etudes_lignes import dimensionnement_des_lignes
+        from apps.ventes.conception.recommandation import recommander_l_option_livrable
         from apps.ventes.domain.etude_schema import (
             MOTEUR_DIMENSIONNEMENT, ecrire)
 
@@ -567,6 +568,10 @@ def rafraichir_dimensionnement_devis(devis, *, force=False):
         if etat == 'calcule':
             ecrire(devis, proprietaire=MOTEUR_DIMENSIONNEMENT,
                    dimensionnement=bloc)
+        else:
+            # MAJEUR1h — table inchangée, mais les lignes ou la pose ont pu bouger : ``ecrire`` relit la
+            # recommandation quand il range la table, ce geste la relit quand il n'y a rien à ranger.
+            recommander_l_option_livrable(devis)
         return bloc
     except Exception:  # noqa: BLE001 — un rafraîchissement raté n'empêche (D-ENF22-BLE001)
         # jamais une sauvegarde de devis/ligne.

@@ -1,3 +1,4 @@
+import { dateDuJourMaroc } from '../../lib/dateLocale.js'
 import { formatDate } from '../../lib/format.js'
 
 // Statuts du chantier (réalisation physique) — couche INDÉPENDANTE de
@@ -102,6 +103,18 @@ export function adjacentStatuses(from) {
   return INSTALLATION_STATUSES.filter((s) => canMoveStatus(from, s) || s === from)
 }
 
+// Contrat `chantier_changer_statut` — les étapes qu'un sélecteur propose. L'équipe : courant ±1.
+// Le Directeur : toutes, en avant comme en arrière (le serveur marque son refus « passe-outre » et
+// lui demande de confirmer), sauf les deux cas que le serveur refuse à tous : chantier annulé, et
+// Clôturé (il se rouvre d'un pas, avec un motif). Règle unique du champ, du kanban et du dépôt.
+// `etapes_offertes` (`[{statut, …}]` pour CE compte, au détail seulement) : servie, elle remplace la règle écrite ici.
+export function etapesOffertes({ statut, annule = false, etapes_offertes: servies } = {}, directeur = false) {
+  if (Array.isArray(servies)) return INSTALLATION_STATUSES.filter((s) => s === canonicalStatus(statut) || servies.some((e) => e?.statut === s))
+  const ici = canonicalStatus(statut)
+  if (!directeur || annule || canonicalRank(statut) < 0 || ici === 'cloture') return adjacentStatuses(statut)
+  return INSTALLATION_STATUSES.filter((s) => s === statut || s !== ici)
+}
+
 // Rejeu 2 N4/R5 — la liste lit la MÊME source que l'entête de la fiche (« Date et équipe ») et le kanban :
 // `equipe_nom` et `date_pose` servis EN LOT par carte_chantier. Repli sur le champ du chantier seulement quand
 // la clé n'est pas servie ; une clé servie nulle reste nulle (équipe à choisir), jamais le créateur du chantier.
@@ -112,7 +125,7 @@ export const datePoseDe = (it) => (it?.date_pose !== undefined ? it.date_pose : 
 // pose réelle n'est pas saisie, et qu'il n'a pas encore atteint « Installé »
 // (donc ni installé/réceptionné/clôturé) et n'est pas annulé. Calcul à la
 // lecture (aucune donnée serveur supplémentaire).
-export function isPoseEnRetard(item, today = new Date()) {
+export function isPoseEnRetard(item, today = dateDuJourMaroc()) {
   if (!item || item.annule) return false
   if (item.date_pose_reelle) return false
   const prevue = datePoseDe(item)
@@ -141,7 +154,7 @@ export function nextBestAction(item) {
 
 // N13 — poses « à venir » : chantiers PLANIFIÉ (canonique) dont la date prévue
 // tombe entre aujourd'hui et J+`days` inclus, non annulés. Calcul à la lecture.
-export function upcomingPoses(items, days = 7, today = new Date()) {
+export function upcomingPoses(items, days = 7, today = dateDuJourMaroc()) {
   const t = new Date(today)
   const start = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`
   const end = new Date(t)
@@ -158,7 +171,7 @@ export function upcomingPoses(items, days = 7, today = new Date()) {
 
 // N14 — charge par installateur : nb de poses À VENIR (≤ `days` j) par
 // technicien responsable. Renvoie [{ nom, count }] trié décroissant.
-export function installerLoad(items, days = 14, today = new Date()) {
+export function installerLoad(items, days = 14, today = dateDuJourMaroc()) {
   const counts = new Map()
   for (const it of upcomingPoses(items, days, today)) {
     const nom = equipeDe(it) || 'Non assigné'
@@ -171,7 +184,7 @@ export function installerLoad(items, days = 14, today = new Date()) {
 
 // N14 — synthèse funnel : compte des chantiers par statut canonique + total en
 // retard. Renvoie { rows: [{ key, label, count }], retard }.
-export function funnelSummary(items, today = new Date()) {
+export function funnelSummary(items, today = dateDuJourMaroc()) {
   const counts = Object.fromEntries(INSTALLATION_STATUSES.map((s) => [s, 0]))
   let retard = 0
   for (const it of items ?? []) {
@@ -237,6 +250,12 @@ export const INTERVENTION_STATUS_COLORS = {
 
 export function interventionStatusLabel(key) {
   return INTERVENTION_STATUS_LABELS[key] ?? key ?? '—'
+}
+
+// Journée finie, intervention encore ouverte : le serveur dit `rentree_au_depot` (même règle
+// qu'Aujourd'hui et Ma journée) ; l'équipe n'est alors plus dite « Sur site ».
+export function interventionEtatLabel(it) {
+  return it?.rentree_au_depot ? 'Rentrée au dépôt' : interventionStatusLabel(it?.statut)
 }
 
 export function interventionStatusColor(key) {
@@ -518,6 +537,10 @@ export function refusDuGlisser(inst, versStatut) {
 /* ACHT1528 — réserve RETIRÉE (saisie par erreur) : le serveur garde son `statut` et
    remplit `retrait` = {le, par, motif}. Elle n'est plus ni ouverte ni levée. */
 export const estReserveOuverte = (r) => !r.retrait && r.statut === 'ouverte'
+/* P410-04 / P411-02 — le serveur dit s'il refusera « Lever », « Ajouter » à ce compte (mêmes clés sur la fiche et
+   la réception) ; clé absente : offert. */
+export const peutLeverReserve = (servi) => servi?.peut_lever_reserve !== false
+export const peutAjouterReserve = (servi) => servi?.peut_ajouter_reserve !== false
 export const libelleRetrait = ({ le, par, motif }) => [
   `Retirée${le ? ` le ${formatDate(String(le).slice(0, 10))}` : ''}`,
   par ? `par ${par}` : null, motif ? `· motif : ${motif}` : null,

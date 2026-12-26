@@ -2788,7 +2788,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
     }
     activeAreaId = id;
     const besoinEtaitAuto = target.neededAuto; chargerSansRetailler(ctx, target, () => loadArea(target, garderCamera));
-    neededAuto = modeDuBesoinApresChargement(besoinEtaitAuto, neededAuto); rendreBesoinAuto(ctx); // « Voir » ne fige pas le besoin du pan regardé (calcul de chargement)
+    neededAuto = modeDuBesoinApresChargement(besoinEtaitAuto, neededAuto); rendreBesoinAuto(ctx); optimizer.repeindreNoteBesoin(); // « Voir » ne fige pas le besoin du pan regardé (calcul de chargement) ; ACAL2167 — la note le redit
     noterVu(); // ACAL2167 — sans pose au document : calculée pour l'écran, jamais émise
   }
 
@@ -2808,7 +2808,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
     if (wasActive) {
       const next = areas[0];
       activeAreaId = next.id;
-      const auto = next.neededAuto; chargerSansRetailler(ctx, next, () => loadArea(next)); neededAuto = modeDuBesoinApresChargement(auto, neededAuto); rendreBesoinAuto(ctx); noterVu();
+      const auto = next.neededAuto; chargerSansRetailler(ctx, next, () => loadArea(next)); neededAuto = modeDuBesoinApresChargement(auto, neededAuto); rendreBesoinAuto(ctx); optimizer.repeindreNoteBesoin(); noterVu();
     } else {
       renderAreasPanel();
     }

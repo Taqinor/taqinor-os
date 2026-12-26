@@ -56,6 +56,17 @@ class InterventionGpsChampsMixin(serializers.Serializer):
     gps_tracking_required = serializers.BooleanField(read_only=True)
     gps_consentement = serializers.SerializerMethodField()
     gps_suivi_interrompu_depuis_min = serializers.SerializerMethodField()
+    rentree_au_depot = serializers.SerializerMethodField()
+
+    @extend_schema_field(serializers.BooleanField())
+    def get_rentree_au_depot(self, obj):
+        """La journée est finie mais l'intervention reste ouverte : l'équipe
+        n'est plus ni en route ni sur site, quoi que dise encore ``statut``.
+        Même règle que « Ma journée » et Aujourd'hui (``fin_de_l_arret``),
+        sans requête."""
+        from .gps_tracking_service import fin_de_l_arret
+        return (obj.statut in ('en_route', 'sur_site')
+                and fin_de_l_arret(obj) is not None)
 
     @extend_schema_field(serializers.ChoiceField(choices=STATUTS_CONSENTEMENT_GPS))
     def get_gps_consentement(self, obj):

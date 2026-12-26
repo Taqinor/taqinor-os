@@ -13,7 +13,7 @@ from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
-from django.test import TestCase
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 
 from authentication.models import Company
 
@@ -24,6 +24,22 @@ from apps.records.models import Attachment
 User = get_user_model()
 PUBLIC = '/api/django/public/installations/intervention-rapport'
 OCTETS = b'\xff\xd8\xff\xe0JFIF-test'
+
+
+@override_settings(PUBLIC_BASE_URL='https://erp.example.invalid/', ALLOWED_HOSTS=['testserver'])
+class AdressePubliqueDuCompteRenduTests(SimpleTestCase):
+    """ACHT1971 — le lien du client part de ``PUBLIC_BASE_URL`` dès qu'elle est
+    réglée, jamais de l'hôte de la requête (un relais interne) ; sans réglage,
+    l'hôte de la requête, sinon le chemin seul."""
+
+    def test_adresse_reglee_d_abord(self):
+        from apps.installations.intervention_pdf import _public_url
+        requete = RequestFactory().get('/', HTTP_HOST='testserver')
+        self.assertEqual(_public_url('/x/', requete), 'https://erp.example.invalid/x/')
+        self.assertEqual(_public_url('/x/'), 'https://erp.example.invalid/x/')
+        with override_settings(PUBLIC_BASE_URL=''):
+            self.assertEqual(_public_url('/x/', requete), 'http://testserver/x/')
+            self.assertEqual(_public_url('/x/'), '/x/')
 
 
 class PhotosPagePubliqueTests(TestCase):
@@ -113,3 +129,14 @@ class PhotosPagePubliqueTests(TestCase):
                     f'{PUBLIC}/{self.token}/{route}/{self.p1.id}/')
                 self.assertEqual(rep.status_code, 200, route)
                 self.assertEqual(rep['Content-Type'], 'image/jpeg')
+
+    @override_settings(PUBLIC_BASE_URL='https://erp.example.invalid')
+    def test_photos_et_pdf_a_l_adresse_publique(self):
+        """ACHT1971 — page ouverte par un hôte interne : les adresses servies
+        au client restent celles de ``PUBLIC_BASE_URL``."""
+        corps = self.client.get(f'{PUBLIC}/{self.token}/').json()
+        urls = [corps['pdf_url']] + [
+            p['url'] for groupe in corps['photos'].values() for p in groupe]
+        self.assertGreater(len(urls), 1)
+        for url in urls:
+            self.assertTrue(url.startswith('https://erp.example.invalid/api/django/public/'), url)

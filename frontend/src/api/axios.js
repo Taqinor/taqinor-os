@@ -30,8 +30,7 @@ import { noterRequete } from '../lib/tamponDiagnostic'
 import { noterEcritureAcceptee } from '../features/offlinesync/lectureRapide'
 // Passe-outre du directeur (03/12/2026) — module pur, branché par ConfirmProvider.
 import {
-  avecPasseOutre, demanderPasseOutre, effetDuPasseOutre, estRefusFranchissable, motifDemande, rejeuAvecMotif,
-  messageDuRefus,
+  avecPasseOutre, demanderPasseOutre, effetDuPasseOutre, estRefusFranchissable, messageDuRefus, rejeuSansMotif,
 } from '../lib/passeOutre'
 
 const ORIGIN = originFrom(import.meta.env.VITE_API_URL)
@@ -183,15 +182,10 @@ api.interceptors.response.use(
       if (motif) return api(avecPasseOutre(originalRequest, motif))
       return Promise.reject(error)
     }
-    // P42-05 — le serveur demande le motif (`motif_requis`) : il vient d'être écrit
-    // dans le dialogue, il part dans le champ qu'il nomme, sans seconde question.
-    // Requête partie avec l'en-tête sans dialogue : il s'ouvre, avec la phrase du serveur.
-    if (motifDemande(error)) {
-      const motif = originalRequest._motifPasseOutre
-        || await demanderPasseOutre(messageDuRefus(error), effetDuPasseOutre(error))
-      const motive = motif && rejeuAvecMotif({ ...error, config: avecPasseOutre(originalRequest, motif) })
-      return motive ? api(motive) : Promise.reject(error)
-    }
+    // Décision du 25/12/2026 — le motif écrit part toujours ; une route qui refuse la clé
+    // (400 qui la nomme) est rejouée une fois sans lui : son passe-outre ne se ferme pas.
+    const sansMotif = rejeuSansMotif(error)
+    if (sansMotif) return api(sansMotif)
 
     // YJPB1 — JOURNAL DES PROBLÈMES VÉCUS. Jusqu'ici, une requête sans
     // réponse (le délai de 20 s ci-dessus, réseau coupé) ou une 5xx ne
@@ -215,7 +209,11 @@ api.interceptors.response.use(
     // L53 — Bridge global : toute requête échouée surface un toast d'erreur FR,
     // sauf si l'appelant a explicitement opté pour la gestion locale
     // (`config.suppressErrorToast = true`) ou s'il s'agit d'une annulation.
-    if (!originalRequest.suppressErrorToast && !axios.isCancel?.(error)) {
+    // T9-FIN-2 — sur « Ma journée » et ses écrans, une LECTURE sans réponse (cloche, compteurs relus en fond) ne lève
+    // rien : ils datent eux-mêmes leurs données gardées, et le message couvrait l'arrêt en cours. Une écriture se dit.
+    const lectureDeFondTerrain = !error.response && (originalRequest.method || 'get') === 'get'
+      && globalThis.location?.pathname?.startsWith('/ma-journee')
+    if (!originalRequest.suppressErrorToast && !lectureDeFondTerrain && !axios.isCancel?.(error)) {
       // VX55 — un timeout (ECONNABORTED, `timeout: 20000` ci-dessus) est
       // distinct d'une annulation volontaire (AbortController, cf. thunks
       // {signal}) : celle-ci ne doit PAS toaster (l'écran a changé/démonté),

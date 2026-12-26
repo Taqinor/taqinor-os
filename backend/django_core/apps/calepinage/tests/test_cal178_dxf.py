@@ -12,6 +12,7 @@ Run :
 """
 import io
 from types import SimpleNamespace
+from unittest import mock
 
 from django.test import SimpleTestCase
 
@@ -115,6 +116,15 @@ class DxfPorteLesChainesTest(SimpleTestCase):
         self.assertEqual(chaines_ecrites_dans(octets), [('attribut', '1')])
         self.assertNotIn('CHZZ9', octets.decode('utf-8'))
         self.assertEqual(chaines_ecrites_dans(exporter_dxf(self.calepinage, affectation=())), [])
+
+    def test_acal2154_sans_table_passee_l_indicateur_lit_celle_de_l_export(self):
+        """La liste des sorties n'en passe aucune : la table lue est ``affectation_pour_dxf``, celle que
+        la vue d'export donne à ``exporter_dxf``."""
+        affectation = [{'module': self.modules[0]['module'], 'chaine': 'CHZZ9'}]
+        with mock.patch('apps.calepinage.services.export_dxf.affectation_pour_dxf',
+                        return_value=affectation) as lue:
+            self.assertTrue(dxf_porte_les_chaines(self.calepinage))
+        lue.assert_called_once_with(self.calepinage)
 
     def test_sans_conception_lisible_l_indicateur_est_faux(self):
         self.assertFalse(dxf_porte_les_chaines(SimpleNamespace(roof_layout=None), ()))

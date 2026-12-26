@@ -247,6 +247,11 @@ def _kwc_du_devis(devis):
 def diagnostic_base_de_production(devis, *, kwc=None, marches=('residentiel',)):
     """``(base | None, motif)`` — le motif dit pourquoi la ville sert.
     ``marches`` : ACAL1195 — seule l'étude C&I passe ``('commercial', 'industriel')``."""
+    ouvert = getattr(devis, 'devis_ouvert', None)
+    if ouvert is not None and getattr(devis, 'pk', None) is None:
+        # MAJEUR1i — l'aperçu d'un devis ENREGISTRÉ à une autre taille que sa pose : la base de CE devis, celle que
+        # lisent son étude rangée et son document (figée une fois parti), au kWc de l'écran.
+        return diagnostic_base_de_production(ouvert, kwc=_kwc_du_devis(devis) if kwc is None else kwc, marches=marches)
     servi_moteur = getattr(devis, 'productible_pose_moteur', None)
     if servi_moteur is not None and getattr(devis, 'pk', None) is None:
         # Relecture E6 M1 — le devis EN MÉMOIRE du moteur unique (jamais enregistré) porte

@@ -15,7 +15,7 @@ from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -35,6 +35,31 @@ def _company():
     from authentication.models import Company
     n = next(_seq)
     return Company.objects.create(slug=f'acht1330-{n}', nom=f'ACHT1330 {n}')
+
+
+class JourDuMarocTests(SimpleTestCase):
+    """T13 — « aujourd'hui » est le jour du Maroc (``core.dates``), jamais celui
+    de l'horloge du système (``date.today()``), dont la base de fuseaux peut
+    encore dire UTC+1 : dès 23 h, elle donnait le lendemain."""
+
+    def test_dimanche_23h30_au_maroc_la_semaine_reste_la_semaine_en_cours(self):
+        from types import SimpleNamespace
+
+        from apps.installations.views import chantier_fiche
+        dimanche = datetime.datetime(2026, 11, 15, 23, 30, tzinfo=datetime.timezone.utc)
+        vue = SimpleNamespace(get_queryset=lambda: None)
+        requete = SimpleNamespace(query_params={}, user=SimpleNamespace(company=None))
+        with mock.patch('django.utils.timezone.now', return_value=dimanche), \
+                mock.patch.object(chantier_fiche.planning_semaine, 'planning_semaine',
+                                  return_value={}) as calcul:
+            chantier_fiche.ChantierFicheMixin.planning_semaine(vue, requete)
+        self.assertEqual(calcul.call_args.args[-1], datetime.date(2026, 11, 9))
+
+    def test_23h30_au_maroc_le_jour_servi_est_le_jour_meme(self):
+        from core.dates import aujourd_hui_local
+        with mock.patch('django.utils.timezone.now', return_value=datetime.datetime(
+                2026, 12, 24, 23, 30, tzinfo=datetime.timezone.utc)):
+            self.assertEqual(aujourd_hui_local(), datetime.date(2026, 12, 24))
 
 
 class PlanningSemaineTests(TestCase):
@@ -86,6 +111,67 @@ class PlanningSemaineTests(TestCase):
             for item in r.data['a_placer']:
                 self.assertIs(item['peut_modifier'], attendu)
             self.assertEqual(set(cartes[0]), set(CONTRAT['equipes'][0]['jours'][0]['cartes'][0]))
+
+    def test_calendrier_des_techniciens_redater_faux_ssi_la_route_refuse(self):
+        """« Calendrier techniciens » : une carte se glisse seulement si le PATCH de
+        CETTE intervention est accepté. ROUGE avant : aucune clé ``ecritures``."""
+        role = 'Technicien responsable'
+        chef = User.objects.create_user(
+            username=f'calendrier-{next(_seq)}', password='x', company=self.company,
+            role=Role.objects.get(company=self.company, nom=role))
+        self.equipe.membres.add(chef)
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(chef)}')
+        sienne = self._interv(self._chantier('Sienne', created_by=chef), LUNDI)
+        equipe = self._interv(self._chantier('Equipe', created_by=self.user), LUNDI)
+        Intervention.objects.filter(pk=sienne.pk).update(technicien=chef)
+        routes = '/api/django/installations/interventions/'
+        for client, attendu in ((self.api, {sienne.pk: True, equipe.pk: True}),
+                                (api, {sienne.pk: True, equipe.pk: False})):
+            r = client.get(f'{routes}calendrier/', {'date_from': LUNDI, 'date_to': LUNDI})
+            self.assertEqual(r.status_code, 200, r.data)
+            servis = {iv['id']: iv['ecritures']['redater'] for g in r.data for iv in g['interventions']}
+            self.assertEqual(servis, attendu)
+            for pk, peut in servis.items():
+                code = client.patch(f'{routes}{pk}/', {'date_prevue': 'x'}, format='json').status_code
+                self.assertIs(peut, code not in (403, 404), (pk, code))
+
+    def test_peut_modifier_faux_ssi_les_routes_refusent_ce_chantier(self):
+        """Le Technicien responsable LIT la semaine de son équipe et n'écrit que
+        ce qu'il porte. ROUGE sans la portée : vrai partout, puis un 404."""
+        role = 'Technicien responsable'
+        chef = User.objects.create_user(
+            username=f'portee-{next(_seq)}', password='x', company=self.company,
+            role=Role.objects.get(company=self.company, nom=role))
+        self.equipe.membres.add(chef)
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(chef)}')
+        sien, bureau, date_seule, melange = (
+            self._chantier('Sien', created_by=chef), self._chantier('Bureau', created_by=self.user),
+            self._chantier('Date', created_by=chef, statut='planifie', date_pose_prevue=LUNDI),
+            self._chantier('Mélange', created_by=chef))
+        a_dater = self._chantier('A dater', created_by=chef, statut='signe')
+        for i, inst in enumerate((sien, bureau, melange)):
+            iv = self._interv(inst, LUNDI + datetime.timedelta(days=i))
+            if inst is sien:
+                iv.technicien = chef
+                iv.save(update_fields=['technicien'])
+        routes = '/api/django/installations/'
+        for compte, client in (('directeur', self.api), (role, api)):
+            data, vus = self._get(client).data, {}
+            for c in [c for e in data['equipes'] for j in e['jours'] for c in j['cartes']] + data['a_placer']:
+                # Un corps refusé (400) après les droits : rien n'est écrit.
+                codes = {client.post(f"{routes}chantiers/{c['installation_id']}/planifier-pose/",
+                                     {'date_pose_prevue': 'x'}, format='json').status_code}
+                if c.get('intervention_id'):
+                    codes.add(client.patch(f"{routes}interventions/{c['intervention_id']}/",
+                                           {'date_prevue': 'x'}, format='json').status_code)
+                vus[c['installation_id']] = c['peut_modifier']
+                self.assertIs(c['peut_modifier'], not codes & {403, 404}, (compte, c['client'], codes))
+            attendus = {sien.pk: True, date_seule.pk: True, a_dater.pk: True, bureau.pk: False, melange.pk: False}
+            if compte == 'directeur':
+                attendus = dict.fromkeys(attendus, True)
+            self.assertEqual({k: vus.get(k) for k in attendus}, attendus, compte)
 
     def test_jour_n_sur_m_regle_unique(self):
         """Critique C4 — même scénario que « Ma journée » et « Aujourd'hui » :
@@ -452,6 +538,36 @@ class ContratLot3PlanningTests(TestCase):
             (lundi.isoformat(), a.pk, iv.pk, 'pose', ['pluie']))
         self.assertEqual(risque['texte'],
                          f'Pluie annoncée lundi {lundi.day} à Fès : pose à revoir (Riad Fassi).')
+        self.assertEqual((risque['source'], meteo['par_ville']), ('site', []))
+
+    def test_sans_position_la_meteo_est_celle_de_la_ville_et_le_dit(self):
+        """Décision du 24/12/2026 — sans position : la prévision de la ville,
+        marquée ``source: ville`` ; prévision absente ou ville inconnue : le
+        chantier n'est pas dit lu."""
+        from django.core.cache import cache
+        from apps.installations import weather
+        from core.dates import aujourd_hui_local
+        auj = aujourd_hui_local()
+        lundi = auj + datetime.timedelta(days=7 - auj.weekday())
+        mardi = lundi + datetime.timedelta(days=1)
+        riad = self._chantier('Riad Fassi', gps_lat=None, gps_lng=None)   # Fès
+        inconnu = self._chantier('Ferme', gps_lat=None, gps_lng=None)
+        Installation.objects.filter(pk=inconnu.pk).update(site_ville='Zzz')
+        for jour in (lundi, mardi):
+            self._interv(riad, jour)
+            self._interv(inconnu, jour, equipe=False)
+        point = weather.point_meteo(None, None, 'Fès')
+        cle = weather.cle_prevision(point['lat'], point['lng'], lundi)
+        cache.set(cle, {'precipitation_mm': 9.0, 'windgusts_kmh': 0.0}, 60)
+        self.addCleanup(cache.delete, cle)
+        meteo = self._get(debut=lundi).data['meteo']
+        self.assertEqual(meteo['par_ville'],
+                         [{'date': lundi.isoformat(), 'installation_id': riad.pk}])
+        risque, = meteo['risques']
+        self.assertEqual((risque['installation_id'], risque['source'], risque['ville']),
+                         (riad.pk, 'ville', 'Fès'))
+        self.assertEqual(risque['texte'], f'Pluie annoncée lundi {lundi.day} à Fès '
+                                          '(météo de la ville) : pose à revoir (Riad Fassi).')
 
     def test_acht1901_meteo_bureau_seulement_et_jamais_sur_un_travail_passe(self):
         """ACHT1901 (D-CHL5-2, critique S1 et M1) — le rôle Technicien reçoit
@@ -798,6 +914,26 @@ class RelectureProduitPlanningTests(TestCase):
         cles = ('nb_panneaux', 'materiel_manques', 'retard_jours')
         self.assertEqual([cartes[a.id][1][c] for c in cles], [12, 2, 2])
         self.assertEqual([cartes[b.id][1][c] for c in cles], [None, None, None])
+
+    def test_t82_carte_dit_la_livraison_attendue(self):
+        """T8-2 — Ferme Aït Lahcen, livrée la veille de la pose : le Matériel
+        disait « manque », la carte rien. ROUGE sans la correction : pas de clé.
+        ``null`` quand un article manque vraiment ou que tout est là."""
+        from unittest import mock
+        from apps.installations import planning_semaine as module
+        ferme, sans_date, manque = (self._chantier(n) for n in ('Ferme', 'Sans date', 'Manque'))
+
+        def resume(etat, manques=0):
+            return {'manques': manques, 'etat': etat}
+        with mock.patch.object(module, 'resumes_materiel', return_value={
+                ferme.pk: resume('en_route'), sans_date.pk: resume('en_route'),
+                manque.pk: resume('a_commander', 1)}), \
+                mock.patch.object(module, '_livraisons_prevues',
+                                  return_value={ferme.pk: datetime.date(2026, 12, 27)}) as lues:
+            dits = module._complements(self.company, [ferme, sans_date, manque], self.user)
+        self.assertEqual([dits[c.pk]['materiel_en_route'] for c in (ferme, sans_date, manque)],
+                         [{'livraison_prevue': '2026-12-27'}, {'livraison_prevue': None}, None])
+        self.assertEqual({c.pk for c in lues.call_args[0][0]}, {ferme.pk, sans_date.pk})
 
     def test_raison_du_jour_hache_dans_la_charge(self):
         """« Véhicule au garage » : la charge ne donnait que des dates (échoue
@@ -1185,3 +1321,24 @@ class UneSourceMesChantiersTests(TestCase):
                 self.assertEqual(vus & attendus, attendus)
                 vus = {e['id'] for e in self._lire(self._api(etranger), self.CALENDRIER)['events']}
                 self.assertEqual(vus & attendus, set())
+
+
+class SemaineParDefautTests(TestCase):
+    """Sans ``debut`` : la semaine du jour LOCAL, pas celle de l'horloge du système."""
+
+    def test_dimanche_23h30_puis_lundi_00h30(self):
+        company = _company()
+        call_command('init_roles', verbosity=0)
+        api = APIClient()
+        api.force_authenticate(User.objects.create_user(
+            username=f'l5-semaine-{next(_seq)}', password='x', company=company,
+            role=Role.objects.get(company=company, nom='Directeur')))
+        utc = datetime.timezone.utc
+        for instant, lundi in (
+                (datetime.datetime(2026, 7, 12, 22, 30, tzinfo=utc), '2026-07-06'),
+                (datetime.datetime(2026, 7, 12, 23, 30, tzinfo=utc), '2026-07-13')):
+            with self.subTest(lundi=lundi), \
+                    mock.patch('django.utils.timezone.now', return_value=instant):
+                r = api.get(URL)
+                self.assertEqual(r.status_code, 200, r.data)
+                self.assertEqual(r.data['debut'], lundi)

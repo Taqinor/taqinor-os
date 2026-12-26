@@ -4,26 +4,27 @@
 // le plan de charge / conflits / nivellement (FG299-301), le planning
 // camionnettes (FG303) et deux outils par chantier (suggestion de régime
 // loi 82-21 N43 + génération des interventions standard FG79). La synthèse
-// coût/marge (FG71, INTERNE admin-only) vit dans un onglet séparé, jamais
-// exposée hors du rôle admin. SOLMVP41 — le Gantt multi-chantier (FG74) est
+// coût/marge (FG71, INTERNE, Directeur seul) vit dans un onglet séparé, jamais
+// exposée à un autre profil. SOLMVP41 — le Gantt multi-chantier (FG74) est
 // parti : il dépendait de `features/gestion_projet/gantt` (Groupe SOLMVP).
 //
 // Ne touche PAS à InstallationDetail.jsx / InstallationsPage.jsx (Group CH
 // possède la refonte du statut/stepper) : ce module est une surface neuve,
 // autonome, réutilisant le kit ui/ existant (Card, Tabs, DataTable, Select…).
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   DndContext, DragOverlay, PointerSensor, TouchSensor,
   useDraggable, useDroppable, useSensor, useSensors,
 } from '@dnd-kit/core'
-import { useHasPermission, useIsAdmin, useIsAdminOrResponsable, useCanListAssignableUsers, useEstTechnicien } from '../../hooks/useHasPermission'
+import { useEstDirecteur, useHasPermission, useIsAdmin, useIsAdminOrResponsable, useCanListAssignableUsers, useEstTechnicien } from '../../hooks/useHasPermission'
 import { Link } from 'react-router-dom'
 import crmApi from '../../api/crmApi'
 import useDroitMetier from '../../features/sav/useDroitMetier'
 import useLitChantiers from '../../features/installations/useLitChantiers'
+import { ecritureOuverte } from '../../features/installations/ecritures'
 import {
   CalendarRange, Navigation, Users, AlertTriangle, Scale, Truck,
-  Wrench, Gauge, GripVertical, ChevronDown,
+  Wrench, Gauge, GripVertical,
 } from 'lucide-react'
 import installationsApi from '../../api/installationsApi'
 import fetchAllPages from '../../utils/fetchAllPages'
@@ -46,13 +47,13 @@ import { toastWithUndo } from '../../lib/toast'
 import { formatDate } from '../../lib/format'
 import { HEURE_DEBUT, HEURE_FIN, NON_ASSIGNE, SLOT_PX, blocGeometry, chevauchements, colKey, deuxChiffres, moveInterventionLocal, payloadDeplacement } from './PlanificationPage.helpers'
 import {
-  jourFr, abrege, quantieme, moisFr, majuscule, minuscule, decaler, dateLongue, kwc, pluriel, norme, correspond, lundiDe, jalonsAvant, jalonsLus, jalonDeplace, joursOuverts, nomJalon, jugerRemede, NON_COMMENCEES, remedesDe, titreMois, moisVoisin, absencesDeLaLigne, conflitsDe, sansMotifs, placerCartes, joursSansDate, joursSuivis, joursDeplaces, dejaPris, direPris, duAu, cleLigne, ligneVisee, direAbsences, direPlaces, prenomDe, compteDuPropose, enPersonnes, raisonRemede, phraseConflit, bandeMeteo,
-  refusServeur,
+  jourFr, abrege, quantieme, moisFr, majuscule, minuscule, decaler, dateLongue, kwc, pluriel, norme, correspond, lundiDe, jalonsAvant, jalonsLus, jalonDeplace, joursOuverts, nomJalon, jugerRemede, NON_COMMENCEES, remedesDe, titreMois, moisVoisin, absencesDeLaLigne, conflitsDe, sansMotifs, placerCartes, joursSansDate, joursSuivis, joursDeplaces, dejaPris, direPris, duAu, cleLigne, ligneVisee, direAbsences, direPlaces, prenomDe, compteDuPropose, enPersonnes, raisonCourte, direJours, phraseConflit, bandeMeteo,
+  refusServeur, auLarge, direArret, direPrets, direRelus, direSansMessage, joursPerimes,
 } from './PlanningSemaine.helpers'
-import { Alerte, BandeEquipe, BandeMeteo, Coche, PlanningCarte, PlanningMois } from './PlanningSemaine.vues'
+import { Alerte, AutresVues, BandeEquipe, BandeMeteo, Coche, GesteIndisponibilite, PiedAPlacer, PlanningCarte, PlanningMois } from './PlanningSemaine.vues'
 import RechercheAilleurs from './PlanningRecherche'
 import DialoguePosition from './PlanningPosition'
-import { todayLocalIso } from '../../lib/dateLocale'
+import { dateDuJourMaroc, heureMaroc, todayLocalIso } from '../../lib/dateLocale'
 import { TableauLignes } from '../../ui/TableauDefilant'
 // Après la planification : le message au client, prêt, jamais envoyé seul.
 import ApercuWhatsAppDialog from '../../components/ApercuWhatsAppDialog'
@@ -73,7 +74,7 @@ function mondayOf(date) {
 function isoOf(d) { return todayLocalIso(d) }
 
 function defaultWeek() {
-  const today = new Date()
+  const today = dateDuJourMaroc()
   const debut = mondayOf(today)
   const fin = new Date(debut)
   fin.setDate(fin.getDate() + 6)
@@ -92,7 +93,9 @@ const GUTTER_TOP_PX = ENTETE_PX + BANDE_PX + 2
 
 // Carte intervention draggable — l'original reste en place (fantôme) pendant
 // que le DragOverlay suit le pointeur.
-function DispatchCard({ iv, technicienId, conflit = false, compact = false, style, draggable = true }) {
+function DispatchCard({ iv, technicienId, conflit = false, compact = false, style, draggable: ouvert = true }) {
+  // La route de CETTE intervention la refuserait : ni poignée, ni glisser.
+  const draggable = ouvert && ecritureOuverte(iv, 'redater')
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: `iv-${iv.id}`,
     data: { iv, fromTechnicien: technicienId },
@@ -171,8 +174,8 @@ function BandeSansCreneau({ techKey, interventions, draggable, children }) {
 
 // APX28 — la grille du JOUR : axe 7 h → 19 h × colonnes techniciens.
 function GrilleJour({ data, jour, estAujourdhui, draggable }) {
-  const maintenant = new Date()
-  const minutesMaintenant = maintenant.getHours() * 60 + maintenant.getMinutes()
+  const [h, min] = heureMaroc(new Date()).split(':').map(Number)
+  const minutesMaintenant = h * 60 + min
   const ligneNow = estAujourdhui
     && minutesMaintenant >= HEURE_DEBUT * 60 && minutesMaintenant <= HEURE_FIN * 60
     ? ((minutesMaintenant - HEURE_DEBUT * 60) / 60) * SLOT_PX
@@ -312,7 +315,8 @@ function CalendrierTab() {
   const isMobile = useIsMobile()
   // ADRG21 — glisser une carte peut changer son technicien : `technicien_assign`.
   const peutAffecter = useHasPermission('technicien_assign')
-  const draggable = !isMobile && peutAffecter
+  // Aucune carte que ce compte peut redater : pas d'invite à glisser.
+  const draggable = !isMobile && peutAffecter && (data ?? []).some((g) => g.interventions?.some((iv) => ecritureOuverte(iv, 'redater')))
 
   const debut = mode === 'jour' ? jour : range.debut
   const fin = mode === 'jour' ? jour : range.fin
@@ -509,7 +513,8 @@ function CalendrierTab() {
         <>
           <p className="text-xs text-muted-foreground">
             {isMobile ? 'Lecture seule sur mobile — la replanification se fait au bureau.'
-              : 'Lecture seule : déplacer une intervention demande le droit « Assigner techniciens ».'}
+              : peutAffecter ? 'Lecture seule : votre compte ne peut déplacer aucune de ces interventions.'
+                : 'Lecture seule : déplacer une intervention demande le droit « Assigner techniciens ».'}
           </p>
           {contenu}
         </>
@@ -802,9 +807,10 @@ function CamionnettesTab() {
 }
 
 // ── Outils par chantier — N43 (régime 82-21) + FG79 (interventions standard) +
-// FG71 (coût/marge, admin-only) ──────────────────────────────────────────────
+// FG71 (coût/marge, Directeur) ───────────────────────────────────────────────
 export function OutilsChantierTab() {
-  const isAdmin = useIsAdmin()
+  // D-CHL5-65 — coût et marge : la règle du serveur (`voit_le_cout`), Directeur ET prix d'achat.
+  const [estDirecteur, prixAchat] = [useEstDirecteur(), useHasPermission('prix_achat_voir')]
   // « Générer » est un geste du bureau : le serveur le refuse aussi au Technicien.
   const technicien = useEstTechnicien()
   const ecrit = useEcritChantiers() && !technicien
@@ -849,7 +855,7 @@ export function OutilsChantierTab() {
     setCoutError(null)
     installationsApi.getChantierCout(chantierId, tarifJour || undefined)
       .then((r) => setCout(r.data))
-      .catch(() => setCoutError('Synthèse coût indisponible (réservé admin).'))
+      .catch(() => setCoutError('Synthèse coût indisponible (réservée au Directeur).'))
   }
 
   return (
@@ -913,13 +919,13 @@ export function OutilsChantierTab() {
         </Button>
       </CarteContenu>}
 
-      {/* FG71 — coût/marge (INTERNE, admin-only) */}
-      {isAdmin && (
+      {/* FG71 — coût/marge (INTERNE, Directeur seul) */}
+      {estDirecteur && prixAchat && (
         <CarteContenu contenu="flex flex-col gap-3 pt-0"
           entete={(
           <CardHeader className="pb-2">
             <CardTitle className="text-sm">Synthèse coût / marge (interne)</CardTitle>
-            <CardDescription>Réservé admin — jamais affiché ni exporté sur un document client.</CardDescription>
+            <CardDescription>Réservé au Directeur — jamais affiché ni exporté sur un document client.</CardDescription>
           </CardHeader>
           )}>
           <div className="flex flex-wrap items-center gap-2">
@@ -947,7 +953,7 @@ export function OutilsChantierTab() {
 // la langue du navigateur. Indisponibilités, météo et « à confirmer par le
 // client » sont servies null (ACHT1900-1902) : rien n'est dessiné pour elles.
 const MANQUES = { acompte: "l'acompte", materiel: 'le matériel' }
-const CHAMPS_REFUS = { date_prevue: 'Date de pose', date_pose_prevue: 'Date de pose', date_pose_fin_prevue: 'Fin de pose', technicien: 'Technicien' }
+const CHAMPS_REFUS = { date_prevue: 'Date de pose', date_pose_prevue: 'Date de pose', date_pose_fin_prevue: 'Fin de pose', technicien: 'Technicien', equipe: 'Équipe' }
 
 // Planifier = la route EXISTANTE planifier-pose (garde d'acompte serveur). Le refus
 // est dit tel que le serveur l'écrit ; le passe-outre du Directeur reste celui de
@@ -1006,9 +1012,8 @@ const lireEquipes = async () => {
   try { const l = await toutesLesPages((params) => installationsApi.getEquipesTerrain(params, { suppressErrorToast: true }), { actif: true }); return Array.isArray(l) ? l : [] } catch { return [] }
 }
 
-// `cible.equipe_id` : l'équipe ANNONCÉE (remède, ligne où la carte est déposée). `planifier-pose`
-// ne pose pas l'équipe : elle s'écrit ensuite sur l'intervention, comme dans Matériel, sinon la
-// pose s'afficherait sur la ligne de la personne (relecture du 24/12, tour 3, G3).
+// `cible.equipe_id` : l'équipe ANNONCÉE (remède, ligne où la carte est déposée). `deplacer-pose` l'écrit avec
+// la date ; `planifier-pose` (première date) non : elle s'écrit ensuite, sinon la pose irait à la personne (G3).
 // `cible.replanifier` : le chantier a déjà une date (en cours, en retard, conflit) —
 // le dialogue dit « Replanifier la pose », le geste est le même.
 // `onEcrit` : appelé dès que la pose est écrite, avant le message au client, pour relire la grille
@@ -1076,7 +1081,23 @@ function DialogueRetirer({ cible, onFerme, onFait }) {
   )
 }
 
-function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer }) {
+// Les interventions d'un chantier, et de quoi les relire. Une relecture en échec garde la lecture d'avant.
+function useSuite(chantier) {
+  const [suite, setSuite] = useState(null)
+  const lire = useCallback(async () => {
+    try { const l = await toutesLesPages((params) => installationsApi.getInterventions(params, { suppressErrorToast: true }), { installation: chantier }); return Array.isArray(l) ? l : null } catch { return null }
+  }, [chantier])
+  useEffect(() => {
+    let vivant = true
+    lire().then((lignes) => { if (vivant) setSuite({ lignes }) })
+    return () => { vivant = false }
+  }, [lire])
+  return [suite, async () => { const lignes = await lire(); if (lignes) setSuite({ lignes }); return lignes }]
+}
+
+// `onPret` (tour 9) : rien ne s'affiche tant que les premières lectures n'ont pas répondu, en échec
+// compris ; la fenêtre s'ouvre alors une fois, avec tout son contenu.
+function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer, onPret = null }) {
   const [saisie, setDate] = useState(null)
   const [choisi, setTech] = useState('')
   const [comptes, setComptes] = useState(null)
@@ -1084,6 +1105,8 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer }) {
   const [envoi, setEnvoi] = useState(false)
   const [apercu, setApercu] = useState(null)
   const [equipes, setEquipes] = useState([])
+  const [equipesLues, setEquipesLues] = useState(false)
+  const [montre, setMontre] = useState(!onPret)
   const [tous, setTous] = useState(false)
   // La date est écrite mais l'équipe a été refusée : fermer doit relire la grille.
   const [aMoitie, setAMoitie] = useState(null)
@@ -1110,13 +1133,7 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer }) {
   // G10 — qui est absent le jour choisi : dit dans la liste et sous elle, le serveur décide.
   // Et ce que la ligne visée porte déjà (M2). `suite` = les interventions du chantier : les
   // jours de sa pose (M5) et ce qui la suit (M6). Une lecture en échec ne dit rien.
-  const [suite, setSuite] = useState(null)
-  useEffect(() => {
-    let vivant = true
-    const lire = async () => toutesLesPages((params) => installationsApi.getInterventions(params, { suppressErrorToast: true }), { installation: cible.installation_id })
-    lire().then((l) => (Array.isArray(l) ? l : null)).catch(() => null).then((lignes) => { if (vivant) setSuite({ lignes }) })
-    return () => { vivant = false }
-  }, [cible.installation_id])
+  const [suite, relireSuite] = useSuite(cible.installation_id)
   const poses = (suite?.lignes ?? []).filter((x) => x.type_intervention === 'pose' && x.date_prevue)
   // Les jours qui bougent : pas commencés, dans l'ordre où `planifier-pose` les prend.
   const datees = joursOuverts(suite?.lignes ?? [])
@@ -1127,6 +1144,9 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer }) {
   const origine = rangees.length > 0 && rangees.every((x) => avantDe.has(x.id))
   const ouvertes = origine ? [...rangees].sort((a, b) => (avantDe.get(a.id) < avantDe.get(b.id) ? -1 : 1)) : rangees
   const plusieurs = ouvertes.length > 1
+  // F-10 — « garder » nomme qui tient déjà ces jours : lu sur les interventions, jamais sur la personne PROPOSÉE.
+  const nomsActuels = [...new Set(ouvertes.map((x) => x.technicien_nom?.trim() || null))]
+  const actuel = nomsActuels.length === 1 ? nomsActuels[0] : null
   // PLA5-J1 — UNE source pour les jours d'une pose : ses interventions, lues ici. `jour_total` servi
   // est la durée PRÉVUE (« jour 3 sur 4 »), pas un compte de jours posés : il ne bloque plus rien.
   // Une pose commencée se reporte : les jours faits restent, les jours ouverts bougent.
@@ -1137,24 +1157,30 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer }) {
   const date = saisie ?? (ouvertes.length > 0 && poses.length > 1 && cible.date === cible.ancienne_date ? ouvertes[0].date_prevue : cible.date || '')
   const jours = !date ? [] : !plusieurs ? [date] : !origine && !datees.length ? joursSuivis(ouvertes.length, date) : joursDeplaces(ouvertes.map((x) => (origine ? avantDe.get(x.id) : x.date_prevue)), date)
   const [semaines, setSemaines] = useState([])
+  const [lundisLus, setLundisLus] = useState(null)
   const lundis = [...new Set(jours.map(lundiDe))].join(',')
   useEffect(() => {
     let vivant = true
     const lire = async () => Promise.all(lundis.split(',').filter(Boolean).map(async (l) => (await installationsApi.getPlanningSemaine(l)).data ?? {}))
-    lire().catch(() => []).then((l) => { if (vivant) setSemaines(l) })
+    lire().catch(() => []).then((l) => { if (vivant) { setSemaines(l); setLundisLus(lundis) } })
     return () => { vivant = false }
   }, [lundis])
   const absences = semaines.flatMap((s) => s.indisponibilites ?? [])
   useEffect(() => {
     let vivant = true
-    lireEquipes().then((l) => { if (vivant) setEquipes(l) })
+    lireEquipes().then((l) => { if (vivant) { setEquipes(l); setEquipesLues(true) } })
     return () => { vivant = false }
   }, [])
+  const pret = suite !== null && equipesLues && lundisLus === lundis && (!peutLister || comptes !== null)
+  useEffect(() => { if (pret && !montre) { setMontre(true); onPret?.() } }, [pret, montre, onPret])
   const compte = compteDuPropose(cible.technicien_id, [nomPropose, nomCourt], comptes ?? [])
   // L'écran a promis quelqu'un que la liste ne permet pas de désigner : le choix est
   // DEMANDÉ, jamais « garder le technicien actuel » en silence.
   const enLecture = Boolean(propose) && peutLister && comptes === null
   const aChoisir = Boolean(propose) && peutLister && comptes !== null && !compte
+  // F-10 — aucune journée lue ne porte la pose : celui de la carte, à défaut son équipe.
+  const deLaCarte = comptes?.find((u) => u.id === cible.ligne?.technicien_id)
+  const nomGarde = actuel ?? (suite && ouvertes.length === 0 ? (deLaCarte && nomDistinct(deLaCarte, comptes)) || equipes.find((x) => x.id === cible.ligne?.equipe_id)?.nom : null)
   const titre = cible.replanifier ? 'Replanifier la pose' : 'Planifier la pose'
   // Le serveur rend tous ceux qui ont le droit de poser, bureau compris. On propose le terrain
   // (poste, ou membre d'une équipe) ; les comptes du bureau restent à un geste, jamais retirés.
@@ -1181,12 +1207,15 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer }) {
   const option = (u) => <option key={u.id} value={u.id}>{[avecPoste(nomDistinct(u, comptes), u.poste?.trim()), ...equipesDe(u.id).map((e) => e.nom), absenceDe(u) && 'absent ce jour-là'].filter(Boolean).join(' · ')}</option>
   const genante = (tech && comptes?.some((u) => String(u.id) === tech) && absenceDe(comptes.find((u) => String(u.id) === tech)))
     || (equipeJugee != null && absences.find((x) => x.toute_l_equipe && x.equipe_id === equipeJugee && tombe(x)))
+  // Le refus du serveur dit déjà CETTE absence, ce jour-là : l'avis ne la redit pas.
+  const dejaRefusee = Boolean(genante) && (refus?.texte ?? '').includes(`Pose refusée le ${tombe(genante).split('-').reverse().join('/')} :`)
+    && [genante.equipe_nom, ...(genante.personnes ?? [])].some((n) => n && refus.texte.includes(n))
   const pris = dejaPris(semaines, jours, { equipe: equipeJugee, technicien: Number(tech) || (equipeJugee == null ? cible.ligne?.technicien_id : null), terrains: equipes }, cible.installation_id)
   // Ce qui suit la pose et tomberait avant sa fin ; sans la lecture, ce que la grille en savait.
   const fin = jours[jours.length - 1]
   const jalons = !date ? [] : suite?.lignes ? jalonsLus(suite.lignes, fin) : jalonsAvant(cible.jalon ? [cible.jalon] : [], fin)
   // « Remettre » rend aussi leur date à ceux qui avaient suivi la pose ; sinon, même écart qu'avant.
-  const rendus = cible.jalons_avant && date === cible.date ? cible.jalons_avant.filter((x) => x.date > fin && x.date >= todayISO()) : []
+  const rendus = cible.jalons_avant && date === cible.date ? cible.jalons_avant.filter((x) => x.date > fin && x.date >= todayISO() && (suite?.lignes ?? [x]).some((l) => l.id === x.id && !l.annulee)) : []
   const ancienneFin = ouvertes.length > 0 ? ouvertes.map((x) => x.date_prevue).sort().at(-1) : cible.ancienne_date
   const suivent = jalons.length > 0 && jalons.every((x) => x.id != null && NON_COMMENCEES.includes(x.statut))
     ? jalons.map((x) => ({ ...x, vers: jalonDeplace(x.date, ancienneFin, fin) })) : []
@@ -1213,30 +1242,26 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer }) {
       setRefus({ champ: 'Date de pose', texte: `cette pose est déjà ${duAu(jours)}, rien n’a été changé. Choisissez un autre jour ou une autre personne.` })
       return
     }
-    const fait = aMoitie ? { ...aMoitie, date, jours } : { jours, jalons_avant: aSuivre.length ? aSuivre.map(({ id, type, date: d }) => ({ id, type, date: d })) : undefined, jours_avant: ouvertes.map((x) => ({ id: x.id, date: x.date_prevue })), installation_id: cible.installation_id, reference: cible.reference, client: cible.client, intervention_id: cible.intervention_id, date, avant }
+    const fait = aMoitie ? { ...aMoitie, partie: undefined, date, jours } : { jours, jalons_avant: aSuivre.length ? aSuivre.map(({ id, type, date: d }) => ({ id, type, date: d })) : undefined, jours_avant: ouvertes.map((x) => ({ id: x.id, date: x.date_prevue })), installation_id: cible.installation_id, reference: cible.reference, client: cible.client, intervention_id: cible.intervention_id, date, avant }
     // Redonner sa pose à la même personne ne s'écrit pas : le serveur en ferait aussi le
     // responsable du chantier, à la place de celui qui l'est (relecture du tour 5).
     const aNommer = (x) => Number(tech) > 0 && Number(tech) !== (x?.technicien ?? null)
-    let datee = false
-    let enCours = null
-    let jalonEnCours = null
+    // ACHT1935 — les jours DÉJÀ datés que l'on déplace ; liste non lue : le jour de la carte.
+    const aBouger = datees.length || plusieurs ? ouvertes : !suite?.lignes && cible.ancienne_date && cible.intervention_id != null ? [{ ...lue, id: cible.intervention_id }] : []
+    const enUnAppel = aBouger.length > 0
+    let [datee, jalonEnCours] = [false, null]
+    const jalonsVers = [...aSuivre.filter((x) => !rendus.some((r) => r.id === x.id)), ...rendus.map((r) => ({ ...r, vers: r.date }))]
     try {
-      const { data } = await installationsApi.planifierPose(cible.installation_id,
-        { date_pose_prevue: date, ...(plusieurs ? { date_pose_fin_prevue: jours[jours.length - 1] } : {}), ...(aNommer(lue) ? { technicien: Number(tech) } : {}) }) ?? {}
+      // Pose déjà datée : UN appel, tout bouge ou rien, avec son équipe et ce qui la suit (`deplacer-pose`).
+      const { data } = await (enUnAppel
+        ? installationsApi.deplacerPose(cible.installation_id, { jours: aBouger.map((x, i) => ({ intervention: x.id, date: jours[i] })), ...(aBouger.some(aNommer) ? { technicien: Number(tech) } : {}), ...(equipeVisee !== undefined ? { equipe: equipeVisee } : {}), ...(jalonsVers.length ? { jalons: jalonsVers.map((x) => ({ intervention: x.id, date: x.vers })) } : {}) })
+        : installationsApi.planifierPose(cible.installation_id, { date_pose_prevue: date, ...(aNommer(lue) ? { technicien: Number(tech) } : {}) })) ?? {}
       datee = true
-      const pose = data?.planning?.intervention_pose?.id ?? (plusieurs ? ouvertes[0].id : cible.intervention_id)
-      if (pose != null && equipeVisee !== undefined && equipeVisee !== (lue?.equipe_ref ?? null)) {
+      const pose = data?.planning?.intervention_pose?.id ?? cible.intervention_id
+      if (!enUnAppel && pose != null && equipeVisee !== undefined && equipeVisee !== (lue?.equipe_ref ?? null)) {
         await installationsApi.updateIntervention(pose, { equipe_ref: equipeVisee }, { suppressErrorToast: true })
       }
-      // `planifier-pose` n'a déplacé qu'un jour : les autres suivent un à un, avec la même équipe.
-      for (const [i, x] of (plusieurs ? ouvertes : []).entries()) {
-        if (x.id === pose && jours[i] === date) continue
-        enCours = jours[i]
-        const equipe = equipeVisee !== undefined ? { equipe_ref: equipeVisee } : Number(tech) && Number(tech) !== x.technicien ? { equipe_ref: null } : {}
-        await installationsApi.updateIntervention(x.id, { date_prevue: jours[i], ...(aNommer(x) ? { technicien: Number(tech) } : {}), ...equipe }, { suppressErrorToast: true })
-      }
-      enCours = null
-      for (const x of [...aSuivre, ...rendus.map((r) => ({ ...r, vers: r.date }))]) {
+      for (const x of enUnAppel ? [] : jalonsVers) {
         jalonEnCours = x
         await installationsApi.updateIntervention(x.id, { date_prevue: x.vers }, { suppressErrorToast: true })
       }
@@ -1244,20 +1269,20 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer }) {
       setEcrit(fait)
       const ligneEcrite = equipeVisee != null ? { equipe_id: equipeVisee } : Number(tech) ? { technicien_id: Number(tech) } : cible.ligne
       onEcrit?.({ installation_id: cible.installation_id, ligne: ligneEcrite,
-        places: [...(plusieurs ? ouvertes.map((x, i) => ({ id: x.id, date: jours[i] })) : [{ id: pose, date }]), ...aSuivre.map((x) => ({ id: x.id, date: x.vers, suit: true })), ...rendus.map((x) => ({ id: x.id, date: x.date, suit: true }))] })
+        places: [...(enUnAppel ? aBouger.map((x, i) => ({ id: x.id, date: jours[i] })) : [{ id: pose, date }]), ...aSuivre.map((x) => ({ id: x.id, date: x.vers, suit: true })), ...rendus.map((x) => ({ id: x.id, date: x.date, suit: true }))] })
       // Sur le Planning le bandeau au-dessus de la grille le dit : l'avis du coin couvrait la charge.
       if (!onEcrit) toast.success(`Pose planifiée ${duAu(jours)}.`)
       // ACRM50 : le lien WhatsApp est bâti par le serveur, qui refuse un client opposé (409).
       const message = messagePose(jours)
       const lien = await installationsApi.getLienWhatsappChantier(cible.installation_id, message)
-        .then((r) => r?.data?.wa_url ?? null).catch(() => null)
+        .then((r) => r?.data?.wa_url ?? null).catch((err) => { fait.sans_message = direSansMessage(err); if (fait.sans_message && !onEcrit) toast.info(fait.sans_message); return null })
       if (!lien) { rendre(fait, Boolean(onEcrit)); return }
       setApercu({ fait, reference: cible.reference, message, url: null, tel: Boolean(lien && !lien.includes('wa.me/?')), wa_url: lien ?? '' })
     } catch (err) {
       const dit = refusServeur(err, '', CHAMPS_REFUS)
-      if (datee) setAMoitie(fait)
-      setRefus(jalonEnCours ? { texte: `La pose est déplacée, mais pas ${nomJalon(jalonEnCours)} (${dateLongue(jalonEnCours.date)}) : ${dit.texte || 'réessayez.'}` } : enCours ? { texte: `La pose est déplacée en partie : elle commence le ${dateLongue(date)}, mais le jour du ${dateLongue(enCours)} n’a pas suivi : ${dit.texte || 'réessayez.'}` } : datee ? { texte: `La date du ${dateLongue(date)} est enregistrée, mais pas l’équipe${nomEquipe ? ` (${nomEquipe})` : ''} : ${dit.texte || 'réessayez.'}` }
-        : dit.texte ? dit : { texte: 'la planification n’a pas abouti, réessayez.' })
+      const arret = datee ? direArret({ jour: date, jalon: jalonEnCours, equipe: nomEquipe, raison: dit.texte || 'réessayez.' }) : null
+      if (arret) setAMoitie({ ...fait, partie: arret })
+      setRefus(arret ? { texte: arret } : dit.texte ? { ...dit, relus: joursPerimes(err) ? direRelus(await relireSuite(), ouvertes) : '' } : { texte: 'la planification n’a pas abouti, réessayez.' })
     } finally { setEnvoi(false) }
   }
   if (apercu) {
@@ -1272,6 +1297,7 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer }) {
     )
   }
   const retirable = onRetirer && suite && cible.ancienne_date && !cible.conflit && !envoi && !aMoitie && !ecrit
+  if (!montre) return null
   // Pendant l'écriture la fenêtre reste : fermée, elle laissait une grille d'avant (PLA6-F1).
   const fermer = () => { if (ecrit) rendre(ecrit, Boolean(onEcrit)); else if (envoi) return; else if (aMoitie) rendre(aMoitie); else onFerme() }
   return (
@@ -1290,7 +1316,7 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer }) {
             <select value={enLecture ? '' : tech} disabled={enLecture} onChange={(e) => setTech(e.target.value)}>
               {enLecture && <option value="">{`${propose}, la liste se charge…`}</option>}
               {aChoisir && <option value="">Choisir le technicien</option>}
-              <option value={enLecture || aChoisir || parDefaut ? 'garder' : ''}>Garder le technicien actuel</option>
+              <option value={enLecture || aChoisir || parDefaut ? 'garder' : ''}>{nomGarde ? `Garder ${nomGarde} (technicien actuel)` : 'Garder le technicien actuel'}</option>
               {terrain.length > 0 && bureau.length > 0 && tous
                 ? <><optgroup label="Terrain">{terrain.map(option)}</optgroup><optgroup label="Comptes du bureau">{bureau.map(option)}</optgroup></>
                 : (terrain.length > 0 ? terrain : bureau).map(option)}
@@ -1303,7 +1329,7 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer }) {
           {plusieurs && date && commences.length === 0 && <p className="pl-dialogue__note">{`Pose de ${ouvertes.length} jours, ${datees.length ? 'déplacée' : 'placée'} en entier : ${jours.map(dateLongue).join(', ')}.`}</p>}
           {passes.length > 0 && <p className="pl-dialogue__note">{`${majuscule(passes.map(dateLongue).join(', '))} : ${passes.length > 1 ? 'jours passés, jamais marqués commencés, donc déplacés' : 'jour passé, jamais marqué commencé, donc déplacé'} aussi. Si le travail a été fait, marquez-le d’abord sur l’intervention.`}</p>}
           {nomEquipe && <p className="pl-dialogue__note">{`Équipe : ${nomEquipe}. La pose s’affichera sur sa ligne.`}</p>}
-          {genante && <p role="status" className="pl-avis">{`${genante.toute_l_equipe ? genante.equipe_nom : (genante.personnes ?? []).join(', ')} : ${minuscule(genante.libelle ?? genante.type_libelle ?? 'indisponible')} le ${dateLongue(tombe(genante))}. Choisissez un autre jour ou une autre personne.`}</p>}
+          {genante && !dejaRefusee && <p role="status" className="pl-avis">{`${genante.toute_l_equipe ? genante.equipe_nom : (genante.personnes ?? []).join(', ')} : ${minuscule(genante.libelle ?? genante.type_libelle ?? 'indisponible')} le ${dateLongue(tombe(genante))}. Choisissez un autre jour ou une autre personne.`}</p>}
           {pris.length > 0 && <p role="status" className="pl-avis">{direPris(pris)}</p>}
           {jalons.length > 0 && <p role="status" className="pl-avis">{`${jalons.map((x) => `${x.type_libelle} ${x.type === 'raccordement' ? 'prévu' : 'prévue'} le ${dateLongue(x.date)}`).join(', ')}, avant la fin de cette pose : ${suivent.length ? (suivre ? 'sa date change aussi.' : 'choisissez un jour plus tôt, ou déplacez-le aussi.') : 'choisissez un jour plus tôt, ou changez aussi cette date sur la fiche du chantier.'}`}</p>}
           {suivent.length > 0 && <label className="pl-dialogue__case"><input type="checkbox" checked={suivre} onChange={(e) => setSuivre(e.target.checked)} />{`Déplacer aussi ${suivent.map((x) => `${nomJalon(x)} au ${dateLongue(x.vers)}`).join(' et ')}`}</label>}
@@ -1324,6 +1350,7 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer }) {
               <Link to={`/chantiers?id=${cible.installation_id}`}>Ouvrir la fiche du chantier</Link>
             </p>
           )}
+          {refus?.relus && <p className="pl-dialogue__note" data-relus>{refus.relus}</p>}
           <div className="pl-dialogue__pied">
             {envoi && <span role="status" className="pl-dialogue__encours">{ecrit ? 'Pose enregistrée. Le message au client se prépare…' : 'Enregistrement en cours…'}</span>}
             {/* PLA8-F2 — offert une fois les jours lus : une pose commencée ne se retire plus, elle le dit. */}
@@ -1433,14 +1460,16 @@ function DialogueIndisponibilite({ equipes, depart, onFerme, onFait }) {
 // Le geste « planifier ce chantier » pour les autres vues (Aujourd'hui, Matériel) :
 // le bouton ouvre CE dialogue ; sans les droits (ou au téléphone), il devient le
 // lien « Ouvrir le planning », qui dit ce qu'il fait — ou rien (`sansRepli`).
-export function GestePlanifier({ cible, libelle, className, onFait, sansRepli = false }) {
+export function GestePlanifier({ cible, libelle, className, onFait, sansRepli = false, attendre = false }) {
   const peut = usePeutPlanifier()
   const [ouvert, setOuvert] = useState(false)
+  const [prepare, setPrepare] = useState(false)
+  const pret = useCallback(() => setPrepare(false), [])
   if (!peut) return sansRepli ? null : <Link to="/planification" className={className}>Ouvrir le planning</Link>
   return (
     <>
-      <button type="button" className={className} onClick={() => setOuvert(true)}>{libelle}</button>
-      {ouvert && <DialoguePlanifier cible={cible} onFerme={() => setOuvert(false)} onFait={() => { setOuvert(false); onFait?.() }} />}
+      <button type="button" className={className} aria-busy={prepare || undefined} onClick={() => { if (attendre && !ouvert) setPrepare(true); setOuvert(true) }}>{prepare ? 'Préparation…' : libelle}</button>
+      {ouvert && <DialoguePlanifier onPret={attendre ? pret : null} cible={cible} onFerme={() => setOuvert(false)} onFait={() => { setOuvert(false); onFait?.() }} />}
     </>
   )
 }
@@ -1465,7 +1494,7 @@ const Fleche = ({ d }) => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
 )
-export function PlanningSemaine() {
+export function PlanningSemaine({ placeGeste }) {
   const [debut, setDebut] = useState(null)
   const [tour, setTour] = useState(0)
   const [data, setData] = useState(null)
@@ -1485,6 +1514,8 @@ export function PlanningSemaine() {
   const [placee, setPlacee] = useState(null)
   // Une écriture vient de partir : la grille la montre déjà, le serveur n'a pas encore resservi la semaine.
   const [enMaj, setEnMaj] = useState(false)
+  // La semaine demandée, tant qu'elle n'est pas lue : dite, et un second clic n'en saute pas deux.
+  const [enRoute, setEnRoute] = useState(null)
   // PLA7-F1 — la pose à retirer du planning, à confirmer.
   const [aRetirer, setARetirer] = useState(null)
   const [sansPosition, setSansPosition] = useState(null)
@@ -1515,10 +1546,9 @@ export function PlanningSemaine() {
     installationsApi.getPlanningSemaine(debut)
       .then(({ data: d }) => {
         if (!vivant) return
-        const h = new Date()
-        setData(sansMotifs(d)); setErreur(null); setEnMaj(false); setLuA(`${deuxChiffres(h.getHours())}:${deuxChiffres(h.getMinutes())}`)
+        setData(sansMotifs(d)); setErreur(null); setEnMaj(false); setEnRoute(null); setLuA(Date.now())
       })
-      .catch(() => { if (vivant) setErreur('Le planning de la semaine n’a pas pu être lu.') })
+      .catch(() => { if (vivant) { setEnRoute(null); setErreur('Le planning de la semaine n’a pas pu être lu.') } })
     return () => { vivant = false }
   }, [debut, tour])
   // G7 — la première carte trouvée vient sous les yeux, dans la grille ou dans « À placer ».
@@ -1579,7 +1609,8 @@ export function PlanningSemaine() {
   }
   const poser = (ecrits) => { setData((d) => placerCartes(d, ecrits, quittees)); relire() }
   const fini = (fait, relu) => { setCible(null); setPlacee(fait ?? null); if (!relu) relire() }
-  const aller = (lundi) => { setQuittees((l) => [...l.filter((s) => s.debut !== data.debut), data]); setDebut(lundi) }
+  const aller = (lundi) => { setQuittees((l) => [...l.filter((s) => s.debut !== data.debut), data]); if (lundi !== debut) setEnRoute(lundi); setDebut(lundi) }
+  const tourner = (sens) => (mois ? setMois(moisVoisin(mois, sens)) : !enRoute && aller(decaler(data.debut, 7 * sens)))
   // ACHT1900 — indisponibilités SERVIES (liste, vide si aucune ; `null` avant le lot 3).
   // Saisir et retirer : `peut_saisir_indisponibilite` servi ET droit d'écrire les chantiers (P43-03).
   const indispos = data.indisponibilites ?? []
@@ -1668,23 +1699,21 @@ export function PlanningSemaine() {
   const outils = (
     <>
       <ChampRechercheModule valeur={recherche} onChange={setRecherche} libelle="Rechercher dans le planning" placeholder="Chantier, équipe, ville ou référence" />
-      <AJourModule heure={luA} />
+      <AJourModule lueA={luA} />
     </>
   )
   return (
     <div className="pl-planning" ref={cadre}>
       {plein ? <DansEnteteModule>{outils}</DansEnteteModule> : null}
-      <section className="pl-semaine" aria-label={mois ? 'Planning du mois' : 'Planning de la semaine'}>
+      <section className="pl-semaine" data-large={auLarge([...equipes, ...ajoutees])} aria-label={mois ? 'Planning du mois' : 'Planning de la semaine'}>
         {!plein && <div className="pl-outils">{outils}</div>}
         <div className="pl-barre">
-          <button type="button" className="pl-nav" aria-label={mois ? 'Mois précédent' : 'Semaine précédente'} onClick={() => (mois ? setMois(moisVoisin(mois, -1)) : aller(decaler(data.debut, -7)))}><Fleche d="M15 18l-6-6 6-6" /></button>
-          <button type="button" className="pl-nav" aria-label={mois ? 'Mois suivant' : 'Semaine suivante'} onClick={() => (mois ? setMois(moisVoisin(mois, 1)) : aller(decaler(data.debut, 7)))}><Fleche d="M9 18l6-6-6-6" /></button>
+          <button type="button" className="pl-nav" aria-label={mois ? 'Mois précédent' : 'Semaine précédente'} aria-disabled={(!mois && enRoute) ? true : undefined} onClick={() => tourner(-1)}><Fleche d="M15 18l-6-6 6-6" /></button>
+          <button type="button" className="pl-nav" aria-label={mois ? 'Mois suivant' : 'Semaine suivante'} aria-disabled={(!mois && enRoute) ? true : undefined} onClick={() => tourner(1)}><Fleche d="M9 18l6-6-6-6" /></button>
           <h2 className="pl-barre__titre">{mois ? titreMois(mois) : `Semaine du ${quantieme(data.debut)} ${moisFr(data.debut)}`}</h2>
-          {!mois && enMaj && <span className="pl-barre__sous" role="status">Mise à jour de la semaine…</span>}
-          {!mois && !enMaj && <span className="pl-barre__sous">{`${abrege(premier)} ${quantieme(premier)} au ${abrege(dernier)} ${quantieme(dernier)} · ${equipesNommees.length} ${pluriel(equipesNommees.length, 'équipe')}`}</span>}
-          {!mois && !enCarte && peutSaisir && equipesNommees.length > 0 && (
-            <button type="button" className="pl-bouton pl-bouton--doux pl-barre__geste" aria-label="Équipe indisponible : saisir une indisponibilité" onClick={() => setIndispo(true)}>Indisponibilité</button>
-          )}
+          {!mois && (enMaj || enRoute) && <span className="pl-barre__sous" role="status">{enRoute ? `Lecture du ${quantieme(enRoute)} ${moisFr(enRoute)}…` : 'Mise à jour de la semaine…'}</span>}
+          {!mois && !enMaj && !enRoute && <span className="pl-barre__sous">{`${abrege(premier)} ${quantieme(premier)} au ${abrege(dernier)} ${quantieme(dernier)} · ${equipesNommees.length} ${pluriel(equipesNommees.length, 'équipe')}`}</span>}
+          {!mois && !enCarte && peutSaisir && equipesNommees.length > 0 && <GesteIndisponibilite place={placeGeste} ouvert={!!indispo} onSaisir={() => setIndispo(true)} />}
           <SelecteurAffichage affichage={mois ? 'mois' : enCarte ? 'carte' : 'semaine'} choisir={choisirAffichage} avecCarte={avecCarte} />
         </div>
         {placee?.retiree && (
@@ -1696,7 +1725,7 @@ export function PlanningSemaine() {
         )}
         {placee && !placee.retiree && (
           <div className="pl-placee" role="status">
-            <span>{`${placee.client} : pose ${placee.avant && placee.avant.date === placee.date ? 'gardée le' : placee.avant ? `déplacée du ${abrege(placee.avant.date)} ${quantieme(placee.avant.date)} au` : 'placée le'} ${abrege(placee.date)} ${quantieme(placee.date)} ${moisFr(placee.date)}.`}{placee.avant && placee.avant.date !== placee.date && placee.avant.date < todayISO() ? ' L’ancien jour est passé.' : ''}{placee.jours?.length > 1 ? ` La pose finit le ${dateLongue(placee.jours[placee.jours.length - 1])}.` : ''}</span>
+            <span>{placee.partie ? `${placee.client} : ${minuscule(placee.partie)}` : `${placee.client} : pose ${placee.avant && placee.avant.date === placee.date ? 'gardée le' : placee.avant ? `déplacée du ${abrege(placee.avant.date)} ${quantieme(placee.avant.date)} au` : 'placée le'} ${abrege(placee.date)} ${quantieme(placee.date)} ${moisFr(placee.date)}.`}{!placee.partie && placee.avant && placee.avant.date !== placee.date && placee.avant.date < todayISO() ? ' L’ancien jour est passé.' : ''}{!placee.partie && placee.jours?.length > 1 ? ` La pose finit le ${dateLongue(placee.jours[placee.jours.length - 1])}.` : ''}{placee.sans_message ? ` ${placee.sans_message}` : ''}</span>
             {placee.avant && placee.avant.date >= todayISO()
               ? <button type="button" className="pl-bouton pl-bouton--doux" onClick={() => setCible({ ...placee, replanifier: true, date: placee.avant.date, technicien_id: placee.avant.technicien_id, nom_personne: placee.avant.nom_personne, equipe_id: placee.avant.equipe_id, ancienne_date: placee.date })}>{placee.avant.date === placee.date ? 'Remettre comme avant' : `Remettre au ${abrege(placee.avant.date)} ${quantieme(placee.avant.date)}`}</button>
               : <button type="button" className="pl-bouton pl-bouton--doux" onClick={() => setCible({ ...placee, jours_avant: undefined, replanifier: true, ancienne_date: placee.date })}>Changer la date</button>}
@@ -1713,7 +1742,7 @@ export function PlanningSemaine() {
         {!mois && <RechercheAilleurs saisie={recherche} trouve={trouve} periode="cette semaine" annee={Number(data.debut.slice(0, 4))} dansLaPeriode={(d) => lundiDe(d) === data.debut} onAller={(d) => aller(lundiDe(d))} />}
         {mois && <PlanningMois key={mois} juger={juger} mois={mois} q={q} saisie={recherche} onMois={setMois} onSemaine={(lundi) => { aller(lundi); setMois(null) }} />}
         {enCarte && <PlanningCarte equipes={equipes} q={q} onPosition={peutPlanifier ? setSansPosition : null} />}
-        {!mois && !enCarte && <div className="pl-grille" role="region" aria-label="Grille de la semaine" tabIndex={0} data-meteo={meteo ? 'oui' : undefined} data-glisse={glisse ? 'oui' : undefined} style={{ '--pl-jours': jours.length }}>
+        {!mois && !enCarte && <div className="pl-grille" role="region" aria-label="Grille de la semaine" tabIndex={0} aria-busy={enRoute ? true : undefined} data-meteo={meteo ? 'oui' : undefined} data-glisse={glisse ? 'oui' : undefined} style={{ '--pl-jours': jours.length }}>
           <span className="pl-grille__coin">Équipes</span>
           {jours.map((j) => (
             <span key={j.date} className="pl-grille__jour"><span>{majuscule(abrege(j.date))}</span><strong>{quantieme(j.date)}</strong></span>
@@ -1739,7 +1768,7 @@ export function PlanningSemaine() {
             )}
         </div>
       </section>
-      <div className="pl-cote">
+      <div className="pl-cote" data-large={auLarge(equipes, data.a_placer, conflits)} data-aise={equipes.length <= 4 && (data.a_placer ?? []).length <= 2 ? 'oui' : undefined}>
         {conflit && (
           <section className="pl-conflit" aria-label="Conflit à régler">
             <span className="pl-conflit__sur"><Alerte />{conflits.length === 1 ? `Un conflit ${jourFr(conflit.date)} ${quantieme(conflit.date)}` : `${conflits.length} conflits, le premier ${jourFr(conflit.date)} ${quantieme(conflit.date)}`}</span>
@@ -1749,9 +1778,9 @@ export function PlanningSemaine() {
               : remede?.empeche
               ? `Aucun créneau sûr à proposer pour ${remede.client} : ${remede.empeche}`
               : remede
-              ? `Décaler ${remede.client} au ${dateLongue(remede.date)} avec ${[remede.nom_personne?.trim() || remede.technicien_nom, remede.equipe_nom && `(${remede.equipe_nom})`].filter(Boolean).join(' ')}. ${raisonRemede(remede)}`
-              : 'Aucun créneau libre trouvé dans les jours qui suivent : choisissez une date sur la fiche du chantier.'}</p>
-            {remede?.jalon && !remede.empeche && <p className="pl-conflit__texte">{`Déplace aussi ${nomJalon(remede.jalon)} du ${dateLongue(remede.jalon.date)}, prévu${remede.jalon.type === 'raccordement' ? '' : 'e'} avant cette pose.`}</p>}
+              ? `Décaler ${remede.client} au ${dateLongue(remede.date)} avec ${[remede.nom_personne?.trim() || remede.technicien_nom, remede.equipe_nom && `(${remede.equipe_nom})`].filter(Boolean).join(' ')}. ${raisonCourte(remede)}`
+              : 'Aucun créneau libre trouvé dans les jours qui suivent : choisissez une date sur la fiche du chantier.'}
+              {remede?.jalon && !remede.empeche && ` Déplace aussi ${nomJalon(remede.jalon)} du ${dateLongue(remede.jalon.date)}, prévu${remede.jalon.type === 'raccordement' ? '' : 'e'} avant cette pose.`}</p>
             {conflit.genre === 'absence' && peutPlanifier && conflit.poses[0].peut_modifier !== false && (
               <button type="button" className="pl-conflit__action" onClick={() => (conflit.poses[0].intervention_id == null ? viser(conflit.poses[0], conflit.date) : redater(conflit.poses[0], conflit.date, conflit.eq))}>
                 <Coche taille={18} />{`Régler le conflit de ${jourFr(conflit.date)}`}
@@ -1762,16 +1791,16 @@ export function PlanningSemaine() {
                 <Coche taille={18} />{`Régler le conflit de ${jourFr(conflit.date)}`}
               </button>
             )}
-            {conflits.slice(1, 3).map((k) => <p key={`${k.genre}${k.date}${k.ligne ?? ''}${(k.cartes ?? []).join('-')}`} className="pl-conflit__texte">{`Aussi : ${phraseConflit(k, cartesServies)} ${jourFr(k.date)} ${quantieme(k.date)}.${remedesDe([data]).find((x) => x.conflit === k)?.pris ? ' Son créneau sera cherché une fois le premier conflit réglé.' : ''}`}</p>)}
+            {conflits.slice(1, 3).map((k) => <p key={`${k.genre}${k.date}${k.ligne ?? ''}${(k.cartes ?? []).join('-')}`} className="pl-conflit__texte pl-conflit__texte--aussi">{`Aussi : ${phraseConflit(k, cartesServies)} ${jourFr(k.date)} ${quantieme(k.date)}.${remedesDe([data]).find((x) => x.conflit === k)?.pris ? ' Son créneau sera cherché une fois le premier conflit réglé.' : ''}`}</p>)}
             {conflits.length > 3 && <p className="pl-conflit__texte">{`Et ${conflits.length - 3} ${pluriel(conflits.length - 3, 'autre')}, encadrés en rouge dans la grille.`}</p>}
-            {!isMobile && !peutPlanifier && <p className="pl-conflit__texte">Lecture seule avec votre compte : un responsable des chantiers règle ce conflit.</p>}
+            {!isMobile && !peutPlanifier && <p className="pl-conflit__texte">{`Lecture seule avec votre compte : un responsable des chantiers règle ce conflit${(data.a_placer ?? []).length > 0 ? ' et fixe les dates' : ''}.`}</p>}
             {remede && isMobile && <p className="pl-conflit__texte">Lecture seule sur téléphone : la replanification se fait au bureau.</p>}
           </section>
         )}
         <section className="pl-placer" aria-label="À placer" data-survol={survol === 'a_placer' ? 'oui' : undefined} {...retour}>
-          <h2 className="pl-cote__titre">À placer {Number.isInteger(data.nb_prets_a_poser) && <span><strong>{`${data.nb_prets_a_poser || 'Aucun'} ${pluriel(data.nb_prets_a_poser, 'chantier')}`}</strong><span>{`${pluriel(data.nb_prets_a_poser, 'prêt')} à poser, avec ou sans date`}</span></span>}</h2>
+          <h2 className="pl-cote__titre">À placer {(data.a_placer ?? []).length > 0 && <span>{direPrets(data.a_placer)}</span>}</h2>
           {(data.a_placer ?? []).length === 0 && <p className="pl-placer__detail">{equipes.some((e) => e.lecture_partielle) ? 'Aucun chantier sans date parmi ceux que vous suivez.' : 'Aucun chantier sans date.'}</p>}
-          {(data.a_placer ?? []).length > 0 && !peutPlanifier && !isMobile && <p className="pl-placer__detail pl-placer__lecture">Lecture seule avec votre compte : un responsable des chantiers fixe les dates.</p>}
+          {(data.a_placer ?? []).length > 0 && !conflit && !peutPlanifier && !isMobile && <p className="pl-placer__detail pl-placer__lecture">Lecture seule avec votre compte : un responsable des chantiers fixe les dates.</p>}
           {[...(data.a_placer ?? [])].sort((a, b) => Boolean(b.prete) - Boolean(a.prete)).map((p) => {
             const prete = Boolean(p.prete)
             // Le dossier réseau avertit sans bloquer : dit tel que servi, et jamais « en règle » : `null` veut aussi dire « non concerné ».
@@ -1798,14 +1827,15 @@ export function PlanningSemaine() {
                     ? <span className="pl-placer__ok"><Coche taille={12} />Prête : matériel et acompte en règle</span>
                     : <span className="pl-placer__manque">{`Attend ${manques.join(' et ') || 'sa préparation'}`}</span>}
                   {dossier && <Link to={`/chantiers?id=${p.installation_id}`} className="pl-placer__dossier" title="N’empêche pas de fixer la date. Le champ est sur la fiche, dans « Tout le détail », Dossier réglementaire." aria-label={`${dossier} : ouvrir la fiche de ${p.client}`}>{dossier}</Link>}
-                  {!prete && manques.length > 0 && (
+                  {/* Plus de deux cartes : « Attend l'acompte » suffit, la phrase cède sa ligne à la carte suivante (F1). */}
+                  {!prete && manques.length > 0 && data.a_placer.length <= 2 && (
                     <span className="pl-placer__detail pl-placer__suite">{`Se place dès que ${manques.join(' et ')} ${manques.length > 1 ? 'sont' : 'est'} en règle.`}</span>
                   )}
                 </div>
               </div>
             )
           })}
-          {(placables.length > 0 || retirable) && <p className="pl-placer__aide">{placables.length > 0 && <span>Glissez une carte sur un jour libre de la grille.</span>}{retirable && <span>Glissez ici une pose de la grille pour lui retirer sa date.</span>}</p>}
+          <PiedAPlacer glisser={placables.length > 0} retirable={retirable} nb={(data.a_placer ?? []).length} />
         </section>
         <section className="pl-charge" aria-label="Charge de la semaine">
           <h2 className="pl-cote__titre">Charge de la semaine</h2>
@@ -1828,7 +1858,7 @@ export function PlanningSemaine() {
             const servi = ch.premier_jour !== undefined && !troue
             const [du, au] = [ch.premier_jour, ch.dernier_jour]
             const plageCartes = dates.length === 0 ? null : dates.length === 1 ? court(dates[0])
-              : suivis ? `${court(dates[0])} au ${court(dates[dates.length - 1])}` : dates.map(court).join(', ')
+              : suivis ? `${court(dates[0])} au ${court(dates[dates.length - 1])}` : direJours(dates, jours.map((j) => j.date), court)
             const longCartes = dates.length > 1 && suivis ? `du ${jourFr(dates[0])} ${quantieme(dates[0])} au ${jourFr(dates[dates.length - 1])} ${quantieme(dates[dates.length - 1])}` : dates.map((d) => `${jourFr(d)} ${quantieme(d)}`).join(', ')
             const plageServie = !du ? null : !au || au === du ? court(du) : `${court(du)} au ${court(au)}`
             const longServi = !du ? '' : !au || au === du ? `${jourFr(du)} ${quantieme(du)}` : `du ${jourFr(du)} ${quantieme(du)} au ${jourFr(au)} ${quantieme(au)}`
@@ -1858,7 +1888,7 @@ export function PlanningSemaine() {
               <div key={ch.equipe_id ?? (ch.technicien_id ? `t${ch.technicien_id}` : 'sans')} className="pl-charge__equipe" role="img"
                 aria-label={`${ch.nom} : ${[nombre, compte].filter((x) => x != null).join(' ')}${long ? `, ${long}` : ''}${enDoubleLe ? `, ${enDoubleLe} en double` : ''}${poseAbsent ? `, ${poseAbsent}` : ''}`}>
                 <div className="pl-charge__ligne"><span>{ch.nom}</span>{nombre != null && <strong>{nombre}</strong>}
-                  <em>{[compte, plage].filter(Boolean).join(' · ')}</em></div>
+                  <em>{[compte, plage].filter(Boolean).join(' · ').replace(/\. (\d)/g, '.\u00a0$1')}</em></div>
                 <div className="pl-charge__barre">
                   {jours.map((j) => <span key={j.date} data-etat={surAbsence.includes(j.date) ? 'absence' : doubles.has(j.date) ? 'double' : occupes.has(j.date) ? 'occupe' : absents.has(j.date) ? 'indisponible' : 'libre'} />)}
                 </div>
@@ -1901,36 +1931,6 @@ const TABS = [
   { value: 'outils', label: 'Outils chantier', icon: Wrench },
 ]
 
-/* fin-ecrans (Planning-N1) — les vues d'avant restent joignables, mais par UN accès
-   discret de l'en-tête (« Autres vues ») et non par une bande d'onglets au-dessus de la
-   grille : la semaine tient dans l'écran. Le menu se referme au choix. */
-function AutresVues({ vue, choisir, vues }) {
-  const [ouvert, setOuvert] = useState(false)
-  const courante = TABS.find((t) => t.value === vue)
-  return (
-    <details className="pl-autres" open={ouvert} onToggle={(e) => setOuvert(e.currentTarget.open)}>
-      <summary className="pl-autres__bouton">
-        {vue === 'planning' ? 'Autres vues' : `Vue : ${courante?.label}`}
-        <ChevronDown className="size-4" aria-hidden="true" />
-      </summary>
-      <ul className="pl-autres__menu" aria-label="Vues de la planification">
-        {vues.map((tab) => {
-          const Icon = tab.icon
-          return (
-            <li key={tab.value}>
-              <button type="button" className="pl-autres__choix" aria-current={tab.value === vue ? 'true' : undefined}
-                onClick={() => { choisir(tab.value); setOuvert(false) }}>
-                <Icon className="size-4" aria-hidden="true" />
-                {tab.label}
-              </button>
-            </li>
-          )
-        })}
-      </ul>
-    </details>
-  )
-}
-
 export default function PlanificationPage() {
   // ADRG151 — calendrier, tournée et plan de charge : lecture du module (LectureDuModule), sinon 403.
   const peutLire = useDroitMetier('installation_voir')
@@ -1942,7 +1942,8 @@ export default function PlanificationPage() {
   // ACHT1331 — « Planning » de la semaine d'abord ; les vues d'aujourd'hui restent
   // joignables par « Autres vues » (fin-ecrans, Planning-N1).
   const [vue, setVue] = useState('planning')
-  const acces = <AutresVues vue={vue} choisir={setVue} vues={vues} />
+  const [placeGeste, setPlaceGeste] = useState(null)
+  const acces = <AutresVues vue={vue} choisir={setVue} vues={vues} placeDuGeste={setPlaceGeste} />
   return (
     <div className="page lp-page">
       {/* La racine reste « page lp-page », sans attribut de vue (scoping APX3) ; la mise en
@@ -1959,7 +1960,7 @@ export default function PlanificationPage() {
             {acces}
           </header>
         )}
-        {vue === 'planning' && litChantiers && <PlanningSemaine />}
+        {vue === 'planning' && litChantiers && <PlanningSemaine placeGeste={placeGeste} />}
         {vue === 'calendrier' && peutLire && <CalendrierTab />}
         {vue === 'ma-tournee' && peutLire && <MaTourneeTab />}
         {vue === 'charge' && peutLire && <ChargeTab />}

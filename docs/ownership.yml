@@ -160,6 +160,7 @@ owners:
       - backend/django_core/core/events/facturation.py
       - backend/django_core/templates/pdf/_chaine_totaux.html
       - backend/django_core/templates/pdf/_logo.html
+      - backend/django_core/templates/pdf/_mentions_societe.html
       - backend/django_core/templates/pdf/avoir.html
       - backend/django_core/templates/pdf/bon_commande.html
       - backend/django_core/templates/pdf/bordereau_remise.html

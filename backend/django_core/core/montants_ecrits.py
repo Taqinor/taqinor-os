@@ -26,7 +26,8 @@ Ce qui n'en est pas un : un mot d'argent SANS nombre introduit (« Prix du
 câble à revoir, rangée 3 panneau 12 ») ; « remise en état » (pas une remise
 d'argent) ; un nombre suivi d'un nom d'objet ou d'un mois (« avoir 3 câbles »,
 « doit poser 4 chevrons », « le 15 janvier ») ; « doit revenir le 15 » ; un
-téléphone, même après « prix convenu » ; « montant » pièce de structure
+téléphone, même après « prix convenu » ; un MODÈLE de matériel (« Onduleur Deye
+12K ») ; la RÉFÉRENCE collée devant un montant (« B51 900 DH » : 900 DH) ; « montant » pièce de structure
 (« Montant 45 tordu ») ; un rang ou une référence (« Tranche 2
 du chantier », « semaine 12 », « Facture ONEE 45872 ») ; un nombre nu ailleurs
 (« 96 panneaux », « 3 jours », « 10 mm² », une date, « 15 % du solde ») ; un
@@ -133,6 +134,11 @@ _QUANTITE = re.compile(
     r"|novembre|d[ée]cembre|c[âa]ble|chevron|tuile|rail|crochet|panneau|module|onduleur|batterie|coffret"
     r"|disjoncteur|rang[ée]e|[ée]tage)\b",
     re.IGNORECASE)
+#: « Reste 1 800 boulon à poser » : la petite fourniture écrite au singulier,
+#: lue après « reste » SEULEMENT (« Payé 4 500 goulotte » est une somme).
+_FOURNITURE = re.compile(
+    rf"[{_ESP}]+(?:boulon|[ée]crou|rondelle|cheville|cosse|connecteur|collier|tige|profil[ée]"
+    r"|goulotte|m[èe]tre|rouleau|touret|carton|fusible)\b", re.IGNORECASE)
 #: Un téléphone n'est jamais un montant.
 _TELEPHONE = re.compile(r"(?:\+|00)?(?:212)?0?[5-8]\d{8}(?!\d)|0\d(?:[ .]\d\d){4}")
 _FIN_DE_PROPOSITION = re.compile(r"[;!?\n]|\.(?:\s|$)")
@@ -196,12 +202,73 @@ def _est_une_date(texte, debut, fin):
     return bool(_MOIS.match(texte, fin) or _AVANT_UN_JOUR.search(texte, max(0, debut - 12), debut))
 
 
+#: Le calibre d'un MODÈLE d'onduleur (« Onduleur Deye 12K ») : une marque, au
+#: plus trois mots de type, puis le nombre et un K CAPITAL. Listes FERMÉES : une
+#: batterie, un onduleur sans marque, un prénom ou « à » entre les deux, un
+#: « 12k » minuscule (la façon d'écrire une somme) restent des montants.
+_CALIBRE = re.compile(
+    rf"\b(?:deye|huawei|veichi|growatt|sungrow|solis|goodwe|sma|fronius|victron|sofar|solax|schneider|ingeteam|kstar)"
+    rf"(?:[{_ESP}]+(?:onduleurs?|variateurs?|hybrides?|sun|solaires?|r[ée]seau|triphas[ée]s?|monophas[ée]s?"
+    rf"|basse\s+tension|haute\s+tension)){{0,3}}[{_ESP}]+$", re.IGNORECASE)
+_NOMBRE_K = re.compile(r"\d+(?:[.,]\d+)?K")
+_UN_NOMBRE_K = re.compile(r"\d\s?k\b", re.IGNORECASE)
+_APPAREIL = re.compile(r"\b(?:onduleurs?|variateurs?)\b", re.IGNORECASE)
+#: Les tournures d'un prix, propres au doute sur « 12K » : elles s'ajoutent aux
+#: noms et aux verbes d'argent, où qu'elles soient dans le texte.
+_TOURNURE_DE_PRIX = re.compile(
+    r"\b(?:ach(?:at|et|èt)\w*|devis|offre\w*|propos\w+|px|p\.?\s?u|au\s+lieu|(?:la|par)\s+pi[èe]ce"
+    r"|(?:l['’]|[àa]\s+l['’])unit[ée]|unitaires?|chacune?s?|nets?|bruts?|hors\s+taxes?|ht|ttc|tva|remis\w*"
+    r"|rabais|promo\w*|ch(?:er|ère)s?|compris\w*|inclus\w*|vaut|val(?:oir|eur)\w*|sommes?|argent|cash"
+    r"|comptant|liquide|accord\w*|demand\w+|veut|concurren\w+|march[ée]|moyennant|contre|pour|[àa])"
+    r"(?![^\W\d_])", re.IGNORECASE)
+
+
+def _est_un_calibre(texte, debut, fin):
+    """« 12K » de « Onduleur Deye 12K » : le modèle, pas une somme. Dans le
+    doute c'en est une : sans le mot « onduleur » ou « variateur », dès qu'un
+    mot d'argent ou une tournure de prix est QUELQUE PART dans le texte (« Prix :
+    Deye 45K, Huawei 50K », « Onduleur Deye 12K vendu »), ou qu'un autre
+    nombre y est écrit en K."""
+    return bool(
+        _NOMBRE_K.fullmatch(texte, debut, fin) and _CALIBRE.search(texte, 0, debut)
+        and _APPAREIL.search(texte) and len(_UN_NOMBRE_K.findall(texte)) == 1
+        and not any(m.search(texte) for m in (_MOT_D_ARGENT, _VERBE_D_ARGENT, _TOURNURE_DE_PRIX)))
+
+
+#: Une RÉFÉRENCE collée au premier groupe d'un nombre. Listes FERMÉES : une
+#: capitale seule autre que A (« B51 900 DH », « C16 900 DH ») ou un préfixe de
+#: produit connu (« MC4 900 DH »). Tout autre mot collé (« CHQ20 000 DH »,
+#: « PAR51 900 DH », « C'EST7 500 DH ») laisse le nombre entier.
+_REFERENCE = re.compile(r"(?<![^\s(:;,])(?:[B-Z]|MC|JKM|JAM|LR|TSM)$")
+#: « F-2026-0042 900 DH » : le numéro d'une pièce, reconnu à son dernier groupe,
+#: qu'aucun millier ne commence (zéro en tête, ou quatre chiffres).
+_NUMERO_DE_PIECE = re.compile(r"(?<![^\W_])[A-Z]{1,3}-(?:\d+-)+$")
+_GROUPE_DE_PIECE = re.compile(rf"(?:0\d+|\d{{4,}})[{_ESP}]+(?=[1-9])")
+_PREMIER_GROUPE = re.compile(rf"\d+[{_ESP}]+(?=[1-9])")
+
+
+def _avec_devise(texte):
+    """``(début, fin, nombre, correspondance)`` de chaque somme écrite avec sa
+    devise — la référence collée au premier groupe n'en fait pas partie, un
+    calibre de matériel n'en est pas une."""
+    for m in AVEC_DEVISE.finditer(texte):
+        debut, nombre = m.start(), m.group('n') or m.group('n2')
+        if m.group('n') and debut == m.start('n'):
+            groupe = ((_REFERENCE.search(texte, 0, debut) and _PREMIER_GROUPE.match(texte, debut, m.end('n')))
+                      or (_NUMERO_DE_PIECE.search(texte, 0, debut)
+                          and _GROUPE_DE_PIECE.match(texte, debut, m.end('n'))))
+            if groupe:
+                debut, nombre = groupe.end(), nombre[groupe.end() - debut:]
+        if not _est_un_calibre(texte, debut, m.end()):
+            yield debut, m.end(), nombre, m
+
+
 def portees(texte):
     """Les portées ``(début, fin)`` de chaque montant écrit de ``texte``,
     dans l'ordre, sans chevauchement."""
     if not isinstance(texte, str) or not texte:
         return []
-    trouvees = [m.span() for m in AVEC_DEVISE.finditer(texte)]
+    trouvees = [(debut, fin) for debut, fin, _nombre, _m in _avec_devise(texte)]
     for mots, lien in ((_MOT_D_ARGENT, _INTRODUIT), (_VERBE_D_ARGENT, _GOUVERNE)):
         for mot in mots.finditer(texte):
             fin = _FIN_DE_PROPOSITION.search(texte, mot.end())
@@ -216,7 +283,7 @@ def portees(texte):
                  if _A_PAYER.match(texte, m.end()) and _est_une_somme(texte, m)]
     for reste in _RESTE.finditer(texte):
         m = _NU.match(texte, reste.end())
-        if m and _est_une_somme(texte, m):
+        if m and not _FOURNITURE.match(texte, m.end()) and _est_une_somme(texte, m):
             trouvees.append(m.span())
     for _debut, fin in list(trouvees):
         sur = _SUR_TOTAL.match(texte, fin)
@@ -245,8 +312,8 @@ def montants_en_dirhams(texte):
     """Les montants en DIRHAMS écrits en chiffres dans ``texte`` (Decimal),
     par la même détection (« 5 KDH » = 5 000)."""
     sortie = []
-    for m in AVEC_DEVISE.finditer(str(texte or '')):
-        nombre, devise = m.group('n') or m.group('n2'), (m.group('d') or m.group('d2') or '').lower()
+    for _debut, _fin, nombre, m in _avec_devise(str(texte or '')):
+        devise = (m.group('d') or m.group('d2') or '').lower()
         if nombre and not devise.startswith(('eu', '€')):
             mille = devise.startswith('k') or bool(m.group('k'))
             sortie.append(_valeur(nombre) * (1000 if mille else 1))
@@ -332,7 +399,7 @@ def _propre(texte):
         texte = re.sub(r"\s+(?:et|mais|puis)\s+(?=(?:et|mais|puis)\s)", ' ', texte, flags=re.IGNORECASE)
         texte = re.sub(r"\(\s*\)", '', texte)
         texte = re.sub(r"[ \t]+\n|\n[ \t]+", '\n', texte)
-    texte = re.sub(r"^(?:[\s,;.!?–—-]|(?:et|mais|puis)\s)+", '', texte, flags=re.IGNORECASE)
+    texte = re.sub(r"^(?:[\s,;:.!?–—-]|(?:et|mais|puis)\s)+", '', texte, flags=re.IGNORECASE)
     texte = re.sub(r"[\s,;–—-]+$", '', texte)
     texte = re.sub(r"[\s,;–—-]+(?=\s\()", '', texte)
     return texte[:1].upper() + texte[1:]
@@ -345,6 +412,9 @@ _RETENUE = re.compile(
     re.IGNORECASE)
 #: Ce qui explique la retenue (« car le coffret est bruyant ») dit le défaut.
 _RAISON = re.compile(r"\b(?:car|parce\s+qu(?:e\s+|['’]\s*)|puisqu(?:e\s+|['’]\s*))\s*", re.IGNORECASE)
+#: RC10-1 — « retenue de 900 DH tant que le coffret n'est pas fermé » : sans la
+#: retenue, « tant que » ne porte plus rien ; le défaut se lit seul.
+_TANT_QUE = re.compile(r"^\s*tant\s+qu(?:e\s+|['’]\s*)", re.IGNORECASE)
 _VIDE = re.compile(
     r"\b(?:on|nous|sur|pour|le|la|les|du|de|des|au|aux|solde|facture|prix|total|[àa]|est|sera|seront|a|[ée]t[ée]"
     r"|et|mais|puis|car)\b", re.IGNORECASE)
@@ -373,6 +443,8 @@ def _sans_orphelins(texte):
             # Le montant ouvrait la proposition : son complément (« sur le
             # coffret ») ne garde que l'objet nommé.
             partie = re.sub(r"^\s*(?:(?:sur|pour)\s+)+", ' ', partie, flags=re.IGNORECASE)
+        if not _RETENUE.sub('', texte[debut:ici]).strip():
+            partie = _TANT_QUE.sub(' ', partie)
         if not _DEFAUT.search(partie) and _sans_mots(partie):
             partie = ''
         suite = texte[raison.end():fin] if raison else ''

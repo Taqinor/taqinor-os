@@ -1,0 +1,79 @@
+{
+ "etape": "k20",
+ "taches": [
+  "ACTR6"
+ ],
+ "sha_servi": "faf2e59ff",
+ "date": "2026-12-25",
+ "joue_le": "2026-12-25T17:05:56.184Z",
+ "gestes": [
+  {
+   "quoi": "dialogue d’émission",
+   "attendu": null,
+   "lu": "Émettre « Livraison du matériel — 90 % réglés » ? Émettre fige le texte et le PDF. Tant que l'acte n'est pas signé, vous pourrez le rouvrir ; il repartira alors en version suivante. Annuler Émettre l'acte",
+   "ok": null
+  },
+  {
+   "quoi": "bouton prêt : Émettre l’acte reglee",
+   "attendu": "visible et actif",
+   "lu": {
+    "vu": true,
+    "actif": true
+   },
+   "ok": true
+  },
+  {
+   "quoi": "GESTE Émettre l’acte reglee",
+   "attendu": null,
+   "lu": "joué",
+   "ok": null
+  },
+  {
+   "quoi": "acte émis",
+   "attendu": "statut emis",
+   "lu": {
+    "statut": "emis",
+    "reference": "LIV-202612-0029",
+    "version": 1
+   },
+   "ok": true
+  },
+  {
+   "quoi": "paiement de 36 000 rejeté",
+   "attendu": 200,
+   "lu": {
+    "s": 200
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR6 : la carte le dit",
+   "attendu": "/Les paiements ont changé depuis l'émission : cet acte compte 54 ?000,00 DH réglés, l'ERP en enregistre aujourd'hui 18 ?000,00 DH\\. Régénérez-le avant de le faire signer\\./",
+   "lu": {
+    "trouve": [
+     "…glés LIV-202612-0029 Émis le 25/12/2026 Les paiements ont changé depuis l'émission : cet acte compte 54 000,00 DH réglés, l'ERP en enregistre aujourd'hui 18 000,00 DH. Régénérez-le avant de le faire s…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "« Faire signer » reste offert, acte toujours émis",
+   "attendu": true,
+   "lu": {
+    "b": true,
+    "statut": "emis"
+   },
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "k20-01-emission-dialogue.png",
+  "k20-02-emission-apres.png",
+  "k20-03-paiements-changes.png"
+ ],
+ "verdict": "PASS"
+}
