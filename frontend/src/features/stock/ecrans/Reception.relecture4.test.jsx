@@ -244,18 +244,18 @@ describe('le reste', () => {
   })
 
   for (const [nom, Ecran] of [['bureau', Reception], ['téléphone', RecevoirTelephone]]) {
-    it(`4. ${nom} : un article non commandé seul n'est pas accepté, hors ligne compris`, async () => {
+    it(`4. ${nom} : un article non commandé seul est accepté, « Valider » s’allume`, async () => {
       monter(Ecran)
       await champ()
-      enLigne = false
       await userEvent.click(bouton('Autre chose est arrivé'))
       await userEvent.type(screen.getByRole('searchbox'), 'câble')
       await userEvent.click(await screen.findByRole('button', { name: /Câble 6 mm²/ }))
       await userEvent.type(screen.getByRole('textbox', { name: 'Quantité arrivée, Câble 6 mm²' }), '2')
-      expect(screen.getByText(/au moins un article de la commande/)).toBeTruthy()
-      expect(bouton(/^Valider/).disabled).toBe(true)
-      await ecrireBon(1)
+      expect(screen.queryByText(/au moins un article de la commande/)).toBeNull()
       expect(bouton(/^Valider/).disabled).toBe(false)
+      await valider()
+      await waitFor(() => expect(envois('post')).toHaveLength(1))
+      expect(envois('post')[0].data).toMatchObject({ receptions: [], autres: [expect.objectContaining({ quantite: 2 })] })
     })
   }
 

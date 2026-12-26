@@ -166,8 +166,8 @@ describe('relecture 5', () => {
     expect(screen.queryByRole('button', { name: /^Annuler le brouillon/ })).toBeNull()
   })
 
-  for (const [article, serie] of [['Onduleur Deye 12 kW', true], ['Crochet de toiture', false]]) {
-    it(`3. « Garder » ${article} : ${serie ? 'les' : 'pas de'} numéros de série`, async () => {
+  for (const article of ['Onduleur Deye 12 kW', 'Crochet de toiture']) {
+    it(`3. « Garder » ${article} : rien ne dit les numéros de série perdus`, async () => {
       const [trop] = CONTRAT.autre_arrive.trop_recu
       get.mockImplementation((url) => {
         if (url.includes('/receptions-fournisseur/')) return Promise.resolve({ data: { results: [] } })
@@ -181,7 +181,7 @@ describe('relecture 5', () => {
       await valider()
       await userEvent.click(await screen.findByRole('button', { name: 'Garder' }))
       expect(await screen.findByText(/Noté : à garder\./)).toBeTruthy()
-      expect(Boolean(screen.queryByText(/numéros de série ne sont pas encore enregistrés au stock/))).toBe(serie)
+      expect(screen.queryByText(/numéros de série ne sont pas encore enregistrés/)).toBeNull()
     })
   }
 })

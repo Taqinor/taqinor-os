@@ -128,7 +128,6 @@ export default function useReception({ telephone = false } = {}) {
   const nomRefuse = refusee && (refusee[0] === 'autre' ? nomAutre(enPlus.find((a) => String(a.produit) === refusee[1]))
     : nomCourt(lignes.find((l) => String(l.id) === refusee[1]) ?? {}))
   const sansQuantite = enPlus.find((a) => !nombre(a.quantite))
-  const sansLigne = autresServeur(enPlus).length > 0 && !lignesServeur(lignes, saisie).length
   const erreurSaisie = (refusee ? `Un nombre refusé sur ${nomRefuse} : écrivez un nombre entier.` : null)
     ?? (sansQuantite ? `Écrivez la quantité de ${nomAutre(sansQuantite)}, ou retirez-le.` : null)
     ?? enPlus.map((a) => erreurComptageSeries(a.series, nombre(a.quantite))).find(Boolean)
@@ -136,7 +135,6 @@ export default function useReception({ telephone = false } = {}) {
     const s = saisieDe(saisie, l)
     return erreurComptageSeries(s.series, Math.min(nombre(s.bon), resteDe(l))) || erreurComptageSeries(s.seriesAbimes, nombre(s.abime))
   }).find(Boolean)
-    ?? (sansLigne ? "Écrivez au moins un article de la commande : ce qui n'est pas commandé ne s'enregistre pas seul." : null)
   const recu = entre(lignes, saisie)
   const autresSaisis = autresServeur(enPlus)
   const rienAValider = !recu.some(([, n]) => n > 0) && totalAbimes(lignes, saisie) === 0 && !autresSaisis.length
