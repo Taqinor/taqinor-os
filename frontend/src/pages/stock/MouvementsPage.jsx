@@ -45,6 +45,7 @@ const TYPE_META = {
   sortie:     { label: 'Sortie',     tone: 'danger' },
   ajustement: { label: 'Ajustement', tone: 'warning' },
   transfert:  { label: 'Transfert',  tone: 'info' },
+  rebut:      { label: 'Casse',      tone: 'danger' },
 }
 
 const TABS = [
@@ -219,8 +220,9 @@ export default function MouvementsPage() {
     {
       id: 'type', header: 'Type', width: 130, searchable: false,
       accessor: (m) => m.type_mouvement,
-      cell: (v) => {
-        const meta = TYPE_META[v] ?? TYPE_META.entree
+      cell: (v, m) => {
+        // Un genre inconnu ne se déguise jamais en « Entrée » : on écrit ce que le serveur en dit.
+        const meta = TYPE_META[v] ?? { label: m?.type_mouvement_display || v, tone: 'neutral' }
         return <Badge tone={meta.tone}>{meta.label}</Badge>
       },
     },
