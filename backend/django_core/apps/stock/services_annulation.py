@@ -125,19 +125,28 @@ def _parti_du_depart(ligne):
     return ligne.transfert.quantite if ligne.transfert else ligne.quantite
 
 
-def _exiger_encore_la(geste, demandes, lignes):
+def _encore_du_chargement(geste):
+    """``{article: ligne de bilan}`` : ``encore`` = ce que son chantier devrait
+    en moins sans CE chargement. Ce qui l'a suivi ne compte pas pour lui."""
     from .bilan_chantier import a_rendre_du_lieu
-    du_chantier = {}
-    if geste.type == geste.Type.CHARGEMENT and geste.installation_id:
-        du_chantier = a_rendre_du_lieu(geste.company, geste.installation, geste.destination)
+    if geste.type != geste.Type.CHARGEMENT or not geste.installation_id:
+        return {}
+    avec = a_rendre_du_lieu(geste.company, geste.installation, geste.destination)
+    sans = a_rendre_du_lieu(geste.company, geste.installation, geste.destination, sauf_geste=geste)
+    return {pk: {**ligne, 'encore': ligne['a_rendre'] - (sans[pk]['a_rendre'] if pk in sans else 0)}
+            for pk, ligne in avec.items()}
+
+
+def _exiger_encore_la(geste, demandes, lignes):
+    du_chantier = _encore_du_chargement(geste)
     for produit, quantite in demandes.items():
         repris = quantite
         if geste.destination.is_principal:
             repris = sum(_parti_du_depart(li) for li in lignes if li.produit_id == produit.pk)
         reste, etat = _reste_au_lieu(geste.company, produit, geste.destination), _parti(geste.destination)
         bilan = du_chantier.get(produit.pk)
-        if bilan is not None and bilan['a_rendre'] < min(reste, repris):
-            reste, etat = bilan['a_rendre'], POSES if bilan['pose'] else RENDUS
+        if bilan is not None and bilan['encore'] < min(reste, repris):
+            reste, etat = bilan['encore'], POSES if bilan['pose'] else RENDUS if bilan['rendu'] else etat
         elif bilan is not None and reste < repris and bilan['pose'] >= repris - reste:
             etat = POSES
         if reste < repris:

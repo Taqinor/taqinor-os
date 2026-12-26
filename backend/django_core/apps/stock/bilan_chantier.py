@@ -8,38 +8,22 @@ sorti du stock la quitte sans second mouvement (``services_sortie.vidages``).
 
 def reste_charge(company, installation):
     """``{(produit_id, emplacement_id): quantité}`` encore dans une camionnette
-    pour ce chantier : chargé net moins ce que la pose en a sorti (lignes à zéro
-    absentes). Lu dans l'ordre des faits : ce qui est posé ou rendu AU-DELÀ du
-    chargé ne se retranche jamais du chargement suivant."""
-    from .models import ContexteMouvement, GesteStock, LigneGeste, MouvementStock
-    from .services_sortie import vidages
-    faits, solde = [], {}
-    lignes = LigneGeste.objects.filter(
-        geste__company=company, geste__installation=installation, geste__annulation_de__isnull=True,
-        geste__annule_par__isnull=True).values_list(
-            'geste__created_at', 'geste__type', 'geste__source_id', 'geste__destination_id', 'produit_id', 'quantite')
-    for le, genre, source, destination, produit_id, quantite in lignes:
-        if genre == GesteStock.Type.CHARGEMENT:
-            faits.append((le, (produit_id, destination), quantite))
-        else:
-            faits.append((le, (produit_id, source), -quantite))
-    faits += [(le, (produit_id, emplacement_id), -quantite) for le, produit_id, emplacement_id, quantite in
-              ContexteMouvement.objects.filter(
-                  company=company, installation=installation, emplacement__isnull=False,
-                  mouvement__type_mouvement=MouvementStock.TypeMouvement.SORTIE,
-                  mouvement__contexte_annulation__isnull=True,
-              ).values_list('mouvement__date', 'mouvement__produit_id', 'emplacement_id', 'mouvement__quantite')]
-    faits += [(le, (produit_id, lieu), -quantite)
-              for le, _chantier, produit_id, lieu, quantite in vidages(company, [installation])]
-    for _le, cle, quantite in sorted(faits, key=lambda fait: fait[0]):
-        solde[cle] = max(solde.get(cle, 0) + quantite, 0)
-    return {cle: q for cle, q in solde.items() if q > 0}
+    pour ce chantier (lignes à zéro absentes)."""
+    from .camionnettes_chargees import portages
+    from .models import GesteStock, LigneGeste
+    chargees = set(LigneGeste.objects.filter(
+        geste__company=company, geste__installation=installation, geste__type=GesteStock.Type.CHARGEMENT,
+        geste__annule_par__isnull=True).values_list('produit_id', 'geste__destination_id'))
+    portes = portages(company, {produit for produit, _lieu in chargees}, {lieu for _produit, lieu in chargees})
+    restes = {cle: portage.par_chantier().get(installation.pk, 0) for cle, portage in portes.items()}
+    return {cle: q for cle, q in restes.items() if q > 0}
 
 
-def bilans(company, installations):
+def bilans(company, installations, sauf_geste=None):
     """``{installation_id: [ligne]}`` : chargé, posé, rendu et à rendre, par
     article et par camionnette. Un nombre fixe de requêtes, quel que soit le
-    nombre de chantiers.
+    nombre de chantiers. ``a_rendre`` part du même compte que ``reste_charge`` ;
+    ``sauf_geste`` : comme si ce geste n'avait jamais eu lieu.
 
     Posé = ce que la pose a sorti de la camionnette, plus ce que le chantier a
     consommé sans en dire le lieu, imputé aux camionnettes qui en portent encore
@@ -47,12 +31,13 @@ def bilans(company, installations):
     sorti, la pose est dite pour cet article : plus rien ne lui est imputé."""
     from apps.installations.carte_chantier import _deja_sorties_en_lot
 
+    from .camionnettes_chargees import portages
     from .models import GesteStock, LigneGeste
     from .services_sortie import vidages
     par_id, tout = {i.pk: i for i in installations}, {}
     lignes = LigneGeste.objects.filter(
         geste__company=company, geste__installation__in=par_id, geste__annulation_de__isnull=True,
-        geste__annule_par__isnull=True).select_related(
+        geste__annule_par__isnull=True).exclude(geste=sauf_geste).select_related(
             'produit', 'geste__source__profil', 'geste__destination__profil').order_by('pk')
     for li in lignes:
         charge = li.geste.type == GesteStock.Type.CHARGEMENT
@@ -75,10 +60,13 @@ def bilans(company, installations):
     for _le, chantier, produit, lieu, quantite in vidages(company, [par_id[pk] for pk in articles]):
         dites[(chantier, produit, lieu)] = dites.get((chantier, produit, lieu), 0) + quantite
         ailleurs[(chantier, produit)] = 0
+    portes = portages(company, {cle[1] for cle in tout}, {cle[2] for cle in tout}, sauf_geste)
     rendus = {pk: [] for pk in par_id}
     for (chantier, produit, lieu), ligne in tout.items():
         ligne['pose'] = dites.get((chantier, produit, lieu), 0)
-        reste = max(ligne['charge'] - ligne['rendu'] - ligne['pose'], 0)
+        portage = portes[(produit, lieu)]
+        ligne['rendu'] += portage.rendus.get(chantier, 0)
+        reste = portage.par_chantier().get(chantier, 0)
         sans_lieu = min(reste, max(ailleurs.get((chantier, produit), 0), 0))
         ailleurs[(chantier, produit)] = ailleurs.get((chantier, produit), 0) - sans_lieu
         ligne['pose'] += sans_lieu
@@ -100,9 +88,9 @@ def _sorties_dites(company, articles):
         'installation_id', 'mouvement__produit_id', 'emplacement_id').annotate(Sum('mouvement__quantite'))}
 
 
-def a_rendre_du_lieu(company, installation, emplacement):
+def a_rendre_du_lieu(company, installation, emplacement, sauf_geste=None):
     """``{produit_id: ligne de bilan}`` de CE chantier dans CETTE camionnette."""
-    return {ligne['produit'].pk: ligne for ligne in bilans(company, [installation])[installation.pk]
+    return {ligne['produit'].pk: ligne for ligne in bilans(company, [installation], sauf_geste)[installation.pk]
             if ligne['emplacement'].pk == emplacement.pk}
 
 

@@ -17,6 +17,7 @@ from apps.installations.models import (
 )
 from apps.roles.models import Role
 from apps.roles.permissions_registre import SCOPE_SELF
+from apps.stock.bilan_chantier import reste_charge
 from apps.stock.lieux import soldes_par_lieu
 from apps.stock.models import (
     AchatsParametres, ContexteMouvement, EmplacementStock, GesteStock, MouvementStock, PointAVerifier, Produit,
@@ -345,6 +346,22 @@ class RendreTests(BaseGestes):
         self.assertEqual(self.soldes(self.rail), (26, 0, 26))
         point = PointAVerifier.objects.get()
         self.assertEqual((point.type, point.quantite), ('retour_au_dela', 3))
+
+    def test_un_retour_au_dela_ne_mange_pas_le_chargement_suivant(self):
+        premier = GesteStock.objects.get()
+        self.assertEqual(self.rendre([(self.rail, 45)], accepter_depassement=True).status_code, 201)
+        second = self.charger([(self.rail, 5)])
+        self.assertEqual(self.bilan()['lignes'][0]['a_rendre'], 5)
+        self.assertEqual(reste_charge(self.co, self.villa), {(self.rail.pk, self.van.pk): 5})
+        # Le premier chargement est déjà rendu, le second est intact.
+        refus = self.poster(f'{premier.pk}/annuler/', {})
+        self.assertEqual((refus.status_code, refus.data['detail']), (
+            409, 'Impossible : 40 de ces 40 « Rail 4,20 m » sont déjà rendus.'))
+        self.assertEqual(self.poster(f'{second.data["id"]}/annuler/', {}).status_code, 201)
+        self.assertEqual(self.bilan()['lignes'][0]['a_rendre'], 0)
+        self.assertEqual(self.charger([(self.rail, 5)]).status_code, 201)
+        self.assertEqual(self.rendre([(self.rail, 5)]).status_code, 201)
+        self.assertEqual((self.bilan()['lignes'][0]['a_rendre'], self.soldes(self.rail)), (0, (60, 0, 60)))
 
     def test_rendre_part_d_une_camionnette_et_de_son_chantier(self):
         self.assertEqual(self.rendre([(self.rail, 1)], source=self.atelier.pk).status_code, 409)
