@@ -263,7 +263,7 @@ class BonCommandeFournisseur(VerrouOptimisteMixin, models.Model):
     def est_entierement_recu(self):
         lignes = list(self.lignes.all())
         return bool(lignes) and all(
-            ligne.quantite_recue >= ligne.quantite for ligne in lignes
+            ligne.quantite_restante == 0 for ligne in lignes
         )
 
 
@@ -343,7 +343,9 @@ class LigneBonCommandeFournisseur(models.Model):
 
     @property
     def quantite_restante(self):
-        return max(self.quantite - self.quantite_recue, 0)
+        # ASTK291 — ce qui est abandonné (avoir, remboursement) n'est plus attendu.
+        abandonne = sum(r.quantite for r in self.restes_abandonnes.all())
+        return max(self.quantite - self.quantite_recue - abandonne, 0)
 
     @property
     def total_achat(self):

@@ -125,6 +125,65 @@ def constater_creance_ras_acompte(imputation):
     return create_with_reference(AvoirFournisseur, 'AVF', company, _save)
 
 
+def verrouiller_commande(bon_commande_id):
+    """Le premier verrou de toute écriture sur une réception : la commande,
+    puis ses lignes par numéro, puis leurs articles par numéro. Le même ordre
+    partout, sinon deux gestes simultanés se bloquent l'un l'autre. Rend la
+    commande relue (``None`` sans commande)."""
+    from .models import BonCommandeFournisseur
+    if bon_commande_id is None:
+        return None
+    commande = BonCommandeFournisseur.objects.select_for_update().get(pk=bon_commande_id)
+    lignes = list(commande.lignes.select_for_update().order_by('pk'))
+    verrouiller_articles(ligne.produit_id for ligne in lignes)
+    return commande
+
+
+def receptions_entrees(bon_commande):
+    """Les réceptions confirmées de la commande, par numéro."""
+    from .models import ReceptionFournisseur
+    return set(ReceptionFournisseur.objects.filter(
+        bon_commande=bon_commande, statut=ReceptionFournisseur.Statut.CONFIRME,
+    ).values_list('pk', flat=True))
+
+
+def verrouiller_pour_annulation(bon_commande, entrees):
+    """Avant d'annuler une commande : elle est relue sous verrou, et refusée
+    (409) si, depuis la lecture, elle a été annulée par un autre geste ou si
+    une réception est entrée (``entrees``)."""
+    from .erreurs_achats import ConflitEtat
+    commande = verrouiller_commande(bon_commande.pk)
+    if commande.statut == commande.Statut.ANNULE != bon_commande.statut:
+        raise ConflitEtat('Cette commande vient d’être annulée : rechargez-la.')
+    if (commande.statut == commande.Statut.RECU
+            or receptions_entrees(commande) - entrees):
+        raise ConflitEtat('Une réception vient d’entrer sur cette commande : '
+                          'rechargez-la avant de l’annuler.')
+
+
+def verrouiller_articles(produits):
+    """Verrouille des articles par numéro croissant."""
+    from .models import Produit
+    voulus = {pk for pk in produits if pk is not None}
+    list(Produit.objects.select_for_update().filter(
+        pk__in=voulus).order_by('pk').values_list('pk', flat=True))
+
+
+def verrouiller_pour_reception(reception):
+    """La réception relue sous verrou, après sa commande. Un brouillon d'une
+    commande annulée entre-temps est refusé (``EtatIncompatible``, 409)."""
+    from .erreurs_achats import EtatIncompatible
+    from .models import BonCommandeFournisseur, ReceptionFournisseur
+    commande = verrouiller_commande(reception.bon_commande_id)
+    verrou = ReceptionFournisseur.objects.select_for_update().get(pk=reception.pk)
+    if (commande is not None and verrou.statut == ReceptionFournisseur.Statut.BROUILLON
+            and commande.statut == BonCommandeFournisseur.Statut.ANNULE):
+        raise EtatIncompatible(
+            'Ce bon de commande fournisseur est annulé : la réception ne '
+            'peut pas être confirmée.')
+    return verrou
+
+
 def borner_retour_au_recu(bon_commande, lignes):
     """ACNC28 (C-ACNC-012) — un retour lié à un BCF ne rend jamais plus que ce
     qui reste reçu : par produit, Σ quantités des lignes du retour ≤ Σ
@@ -133,7 +192,8 @@ def borner_retour_au_recu(bon_commande, lignes):
     objet (aucune quantité reçue de référence)."""
     from .erreurs_achats import EtatIncompatible
     if bon_commande is None:
-        return
+        return verrouiller_articles(ligne.produit_id for ligne in lignes)
+    verrouiller_commande(bon_commande.pk)
     demande = {}
     for ligne in lignes:
         demande[ligne.produit_id] = demande.get(ligne.produit_id, 0) + ligne.quantite

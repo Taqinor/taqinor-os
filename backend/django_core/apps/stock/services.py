@@ -8,8 +8,10 @@ import logging
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from django.db import models, transaction
 
-from .erreurs_achats import ConflitEtat, EtatIncompatible, IntrouvableMetier, delta_revalorisation_borne
+from .erreurs_achats import (
+    ConflitEtat, EtatIncompatible, IntrouvableMetier, NumeroDejaPris, delta_revalorisation_borne)
 from .services_produit import get_or_create_produit
+from .services_verrous import verrouiller_commande, verrouiller_pour_reception
 
 logger = logging.getLogger('stock.audit')
 
@@ -346,9 +348,11 @@ def stock_breakdown_map(company):
     from .models import EmplacementStock, Produit, StockEmplacement
     if company is None:
         return {}
-    ensure_emplacements(company)
-    emplacements = list(EmplacementStock.objects.filter(
-        company=company, archived=False))
+    ouverts = EmplacementStock.objects.filter(company=company, archived=False)
+    emplacements = list(ouverts)
+    if not emplacements:
+        ensure_emplacements(company)
+        emplacements = list(ouverts.all())
     # {produit_id: {emplacement_id: quantite}} pour les non principaux
     records = {}
     for se in StockEmplacement.objects.filter(
@@ -1577,19 +1581,6 @@ def motif_series_en_trop(nb, qte):
     return None
 
 
-def _refuser_series_deja_en_stock(company, lignes):
-    """AAPV67 — un n° de série déjà « en stock »/« réservé » pour le produit
-    (registre installations, lu par son sélecteur) ne se reçoit pas deux
-    fois : ``EtatIncompatible`` (409). Une série « retournée » repasse."""
-    from apps.installations.selectors import series_en_stock
-    for ligne in lignes:
-        numeros = [n.strip() for n in (ligne.numeros_serie or []) if isinstance(n, str) and n.strip()]
-        deja = series_en_stock(company, ligne.produit_id, numeros) if numeros else {}
-        for numero, ref in deja.items():
-            raise EtatIncompatible(
-                f'N° de série {numero} déjà en stock ({ref}) pour {ligne.produit.nom}.')
-
-
 def confirm_reception_fournisseur(reception, user):
     """Confirme une réception fournisseur : crée un MouvementStock ENTREE par
     ligne reçue, incrémente le stock + `quantite_recue` du BCF, puis avance le
@@ -1614,13 +1605,12 @@ def confirm_reception_fournisseur(reception, user):
         raise EtatIncompatible(
             'Ce bon de commande fournisseur est annulé : la réception ne '
             'peut pas être confirmée.')
-    lignes = list(reception.lignes.select_related('ligne_commande', 'produit'))
-    if not lignes:
-        raise EtatIncompatible('La réception ne contient aucune ligne.')
     # NTWMS34 — un plan d'échantillonnage applicable BLOQUE la confirmation
     # tant que le résultat du contrôle qualité n'est pas saisi. No-op total
     # pour une société sans plan (comportement historique inchangé).
     from .services_qualite_reception import verifier_controle_reception
+    from .autres_reception import autres_gardes
+    from .series_reception import verifier_a_la_confirmation
     verifier_controle_reception(reception)
 
     today = timezone.now().date()
@@ -1629,13 +1619,17 @@ def confirm_reception_fournisseur(reception, user):
         # ASTK49 — la réception est relue SOUS verrou et son statut
         # re-contrôlé DANS la transaction : une 2e confirmation sur une
         # instance périmée (double clic) n'ajoute rien (patron AUD217).
-        verrou = (ReceptionFournisseur.objects.select_for_update()
-                  .get(pk=reception.pk))
+        verrou = verrouiller_pour_reception(reception)
         if verrou.statut != ReceptionFournisseur.Statut.BROUILLON:
             raise EtatIncompatible(
                 'Seule une réception en brouillon peut être confirmée '
                 '(déjà confirmée ou annulée).')
-        _refuser_series_deja_en_stock(reception.company, lignes)  # AAPV67
+        # Lignes lues SOUS verrou : un brouillon peut être corrigé en parallèle.
+        lignes = list(reception.lignes.select_related('ligne_commande', 'produit'))
+        autres = autres_gardes(reception)  # articles arrivés sans être commandés
+        if not lignes and not autres:
+            raise EtatIncompatible('La réception ne contient aucune ligne.')
+        verifier_a_la_confirmation(reception)  # AAPV67
         applique_total = 0
         for ligne in lignes:
             qte = int(ligne.quantite or 0)
@@ -1650,7 +1644,7 @@ def confirm_reception_fournisseur(reception, user):
             qte = min(qte, ligne_cmd.quantite_restante)
             motif = motif_series_en_trop(len(ligne.numeros_serie or []), qte)  # AAPV68
             if motif:
-                raise EtatIncompatible(motif)
+                raise NumeroDejaPris(motif, ligne.produit_id, ligne.numeros_serie[max(qte, 0)])
             # ASTK59 — la quantité RÉELLEMENT appliquée est persistée : la
             # facturation et l'annulation la relisent (jamais `quantite`).
             _poser_quantite_appliquee(ligne, max(qte, 0))
@@ -1713,7 +1707,8 @@ def confirm_reception_fournisseur(reception, user):
                     quantite=qte,
                     reference_reception=reception.reference,
                     user=user)
-        if applique_total <= 0:
+        if applique_total <= 0 and (lignes or not autres) and not any(
+                lg.abimes.all() for lg in lignes):
             # ASTK59 — toutes les lignes tombent à 0 (reste dû déjà reçu) :
             # confirmer créerait une réception « confirmée » qui n'a rien
             # fait entrer — puis facturable. Refus (transaction annulée).
@@ -1908,8 +1903,7 @@ def annuler_reception_confirmee(reception, user):
     with transaction.atomic():
         # ASTK49 — statut relu SOUS verrou : une 2e annulation sur une
         # instance périmée ne contre-passe pas une seconde fois.
-        verrou = (ReceptionFournisseur.objects.select_for_update()
-                  .get(pk=reception.pk))
+        verrou = verrouiller_pour_reception(reception)
         if verrou.statut != ReceptionFournisseur.Statut.CONFIRME:
             raise ValueError(
                 'Seule une réception confirmée peut être annulée par '
@@ -2601,7 +2595,7 @@ def _bcf_ouverts_chantier(installation):
         company=installation.company, chantier_origine=installation,
         statut__in=[BonCommandeFournisseur.Statut.BROUILLON,
                     BonCommandeFournisseur.Statut.ENVOYE],
-    ).prefetch_related('lignes'))
+    ).prefetch_related('lignes__restes_abandonnes'))
 
 
 def _en_commande_chantier(installation, statuts=None):
@@ -2615,8 +2609,8 @@ def _en_commande_chantier(installation, statuts=None):
             continue
         for ligne in bon.lignes.all():
             if ligne.produit_id:
-                out[ligne.produit_id] = out.get(ligne.produit_id, 0) + max(
-                    ligne.quantite - ligne.quantite_recue, 0)
+                out[ligne.produit_id] = out.get(ligne.produit_id, 0) + (
+                    ligne.quantite_restante)
     return out
 
 
@@ -2633,8 +2627,8 @@ def en_commande_chantier_par_statut(installation):
                  else brouillon)
         for ligne in bon.lignes.all():
             if ligne.produit_id:
-                cible[ligne.produit_id] = cible.get(ligne.produit_id, 0) + max(
-                    ligne.quantite - ligne.quantite_recue, 0)
+                cible[ligne.produit_id] = cible.get(ligne.produit_id, 0) + (
+                    ligne.quantite_restante)
     return envoye, brouillon
 
 
@@ -3107,7 +3101,7 @@ def _notify_seuil_atteint_si_franchi(*, company, produit, quantite_avant,
     SERVICE publicapi (jamais son modèle) — cross-app via services.py comme
     l'exige la frontière inter-app."""
     try:
-        seuil, _cible = seuil_effectif_produit(company, produit)
+        seuil, _cible = seuil_effectif_produit(company, produit, index=getattr(produit, 'profils_lus', None))
         if seuil is None or seuil <= 0 or getattr(getattr(produit, 'profil_stock', None), 'sans_seuil', False):
             return
         if quantite_avant > seuil and quantite_apres <= seuil:
@@ -3611,7 +3605,7 @@ def creer_profil_saisonnier(
 
 def quantite_suggeree_nette(company, produit, *, disponible=None,
                             en_commande=None, cible=None, mois=None,
-                            index=None):
+                            index=None, expliquer=False):
     """ASTK207 (C-ASTK-053, MVT-21) — LA quantité à commander pour un
     produit, seule formule du module : ``cible − disponible − en commande``
     (jamais négative). Lue par a-reapprovisionner, previsions-reappro et le
@@ -3626,6 +3620,8 @@ def quantite_suggeree_nette(company, produit, *, disponible=None,
     * ``disponible`` : en stock − promis − mis de côté (``quantites.py``).
     * ``en_commande`` : en route + en brouillon, jamais commandé deux fois.
     Les trois peuvent être fournis pré-agrégés (liste) pour éviter un N+1.
+    Le manque est arrondi au conditionnement d'achat (``propositions``) ;
+    ``expliquer`` rend aussi la phrase de cet arrondi.
     """
     if cible is None:
         seuil_effectif, cible_effective = seuil_effectif_produit(
@@ -3634,97 +3630,56 @@ def quantite_suggeree_nette(company, produit, *, disponible=None,
             (seuil_effectif or 0) * 2)
     if disponible is None:
         disponible = available_quantity(produit)
+    from . import propositions, quantites
     if en_commande is None:
-        from .quantites import quantites
-        en_commande = quantites(produit).deja_commande
-    return max((cible or 0) - disponible - en_commande, 0)
+        en_commande = quantites.quantites(produit).deja_commande
+    return propositions.arrondir(
+        company, produit, max((cible or 0) - disponible - en_commande, 0),
+        expliquer=expliquer)
 
 
-def produits_a_reapprovisionner(company):
-    """Retourne les produits dont la POSITION NETTE (disponible N14 + déjà EN
-    COMMANDE via BCF brouillon/envoyé, YPROC9) est <= seuil EFFECTIF (XSTK17 :
-    le profil saisonnier ACTIF prime sur `seuil_alerte` pendant sa fenêtre ;
-    hors saison, repli byte-identique sur `seuil_alerte`), groupés par
-    fournisseur le moins cher (PrixFournisseur). INTERNE.
+def produits_a_reapprovisionner(company, *, lire=None, index=None):
+    """Les articles « à commander » (``quantites.etat_stock``, seuil saisonnier
+    compris : ce qui est parti chez le fournisseur et couvre le seuil ne se
+    propose pas), chacun chez le fournisseur le moins cher. INTERNE.
 
     Chaque item : {produit_id, nom, quantite_stock, seuil_alerte,
     quantite_suggere, disponible, en_commande, fournisseur_id,
     fournisseur_nom, prix_achat, action, kit_id}. ``quantite_suggere`` est
-    NETTE du disponible ET du pipeline déjà en route (0 → produit exclu du tout : ce qui
-    arrive déjà suffit). ``action`` = 'assembler' (kit_id renseigné) quand le
-    produit sous seuil est le ``produit_compose`` d'un kit ACTIF
-    (`installations.Kit`, XMFG3) — la suggestion devient « assembler N »
-    plutôt qu'un bon de commande fournisseur ; sinon 'acheter'.
+    NETTE du disponible et du déjà commandé, brouillon compris (0 → article
+    absent). ``action`` = 'assembler' (kit_id renseigné) quand l'article est le
+    ``produit_compose`` d'un kit ACTIF (`installations.Kit`, XMFG3), sinon
+    'acheter'.
     """
     from .models import Produit
-    from .quantites import lecteur_en_lot
+    from .propositions import prefetches_de_proposition, sans_les_ecartees, tarif_et_fournisseur
+    from .quantites import cible_a_proposer, lecteur_en_lot
     from apps.installations.selectors import kit_map_for_produits_composes
 
-    # XSTK17 — exclut seulement les produits SANS seuil_alerte ET sans
-    # profil saisonnier actif (repli inchangé : seuil_alerte=0 = pas de
-    # suivi de seuil, comme avant). Les candidats avec un profil actif
-    # passent même si seuil_alerte=0 (le profil peut définir un seuil que
-    # le produit n'a pas statiquement).
-    candidats_ids = set(
-        Produit.objects.filter(
-            company=company, is_archived=False)
-        .exclude(seuil_alerte=0).values_list('id', flat=True))
-    from .models import ProfilSaisonnier
-    from django.utils import timezone
-    mois_actuel = timezone.now().month
-    for profil in ProfilSaisonnier.objects.filter(
-            company=company, actif=True).select_related('categorie'):
-        if not profil.couvre_mois(mois_actuel):
-            continue
-        if profil.produit_id:
-            candidats_ids.add(profil.produit_id)
-        elif profil.categorie_id:
-            candidats_ids.update(
-                Produit.objects.filter(
-                    company=company, is_archived=False,
-                    categorie_id=profil.categorie_id)
-                .values_list('id', flat=True))
-
-    qs = (Produit.objects
-          .filter(company=company, id__in=candidats_ids)
-          .prefetch_related('prix_fournisseurs__fournisseur'))
-
-    produits = list(qs)
+    produits = list(Produit.objects
+                    .filter(company=company, is_archived=False).select_related('fournisseur')
+                    .prefetch_related(*prefetches_de_proposition()))
+    index = profils_saisonniers_index(company) if index is None else index
     kit_map = kit_map_for_produits_composes(
         company, [p.id for p in produits])
-    # Le besoin réel : le DISPONIBLE, puis ce qui est déjà commandé (en route
-    # ou en brouillon) — sinon `generer_bcf_reappro` recommande le même manque.
-    lire = lecteur_en_lot(company)
+    lire = lire or lecteur_en_lot(company)
 
     result = []
     for p in produits:
         seuil_effectif, cible_effective = seuil_effectif_produit(
-            company, p, mois=mois_actuel)
+            company, p, index=index)
         mots = lire(p)
         disponible = mots.disponible
-        # YPROC9 — le produit reste candidat tant que le DISPONIBLE seul (hors
-        # pipeline) est sous seuil (comportement historique inchangé) : un
-        # BCF ouvert qui ne couvre qu'UNE PARTIE du manque (position nette
-        # au-dessus du seuil mais toujours sous la cible) doit continuer à
-        # être suggéré pour le reliquat — seul `qte_suggere <= 0` (calculé
-        # plus bas contre la CIBLE, pas le seuil) exclut réellement le
-        # produit une fois le pipeline prix en compte.
-        if disponible > (seuil_effectif or 0) or mots.sans_seuil:
+        cible = cible_a_proposer(mots, seuil_effectif, cible_effective)
+        if cible is None:
             continue
-        # ASUP61 — le moins cher COMMANDABLE (actif, prix > 0, en vigueur).
-        best = cheapest_prix_fournisseur(p)
-        # ERR-QAH-STOCK-REAPPRO-QTE-INCOHERENTE — la quantité SUGGÉRÉE est ce
-        # qu'il MANQUE pour atteindre la cible : cible − disponible (stock −
-        # réservations) − pipeline déjà en commande (YPROC9). Avant, elle
-        # valait la cible PLEINE (12 pour stock 2 / seuil 6) alors que la ligne
-        # produit disait « commander ~10 » : deux quantités pour un même
-        # produit, et un BCF auto qui sur-commandait le stock déjà présent.
-        # Une quantité nette <= 0 exclut le produit (ce qui est là + ce qui
-        # arrive suffit). ASTK207 — calculée par LA fonction partagée.
-        qte_suggere = quantite_suggeree_nette(
-            company, p, disponible=disponible, en_commande=mots.deja_commande,
-            cible=(cible_effective if cible_effective
-                   else (seuil_effectif or 0) * 2))
+        # ASUP61 — le moins cher COMMANDABLE ; à défaut de tarif, l'habituel.
+        best, chez = tarif_et_fournisseur(p)
+        # ASTK207 — LA fonction de quantité : ce qu'il manque pour atteindre la
+        # cible, net du disponible et du déjà commandé (YPROC9).
+        qte_suggere, explication = quantite_suggeree_nette(
+            company, p, disponible=disponible, en_commande=mots.deja_commande, expliquer=True,
+            cible=cible)
         if qte_suggere <= 0:
             continue
         kit_id = kit_map.get(p.id)
@@ -3740,13 +3695,14 @@ def produits_a_reapprovisionner(company):
             'quantite_suggeree': qte_suggere,
             'disponible': disponible,
             'en_commande': mots.en_route,
-            'fournisseur_id': best.fournisseur_id if best else None,
-            'fournisseur_nom': best.fournisseur.nom if best else None,
+            'fournisseur_id': chez.pk if chez else None,
+            'fournisseur_nom': chez.nom if chez else None,
             'prix_achat': str(best.prix_achat) if best else None,
             'action': 'assembler' if kit_id else 'acheter',
             'kit_id': kit_id,
+            **explication,
         })
-    return result
+    return sans_les_ecartees(company, result)
 
 
 REAPPRO_NOTE_MARKER = 'Réapprovisionnement automatique (stock < seuil)'
@@ -3766,6 +3722,7 @@ def generer_bcf_reappro(company, user, fournisseur_id):
     fournisseur."""
     from apps.ventes.utils.references import create_with_reference
     from .models import BonCommandeFournisseur, LigneBonCommandeFournisseur, Fournisseur
+    from .propositions import prix_de_ligne_proposee
 
     besoins = produits_a_reapprovisionner(company)
     if fournisseur_id:
@@ -3773,7 +3730,7 @@ def generer_bcf_reappro(company, user, fournisseur_id):
             id=fournisseur_id, company=company).first()
         if not fournisseur:
             raise ValueError("Fournisseur introuvable.")
-        lignes = [(b['produit_id'], b['quantite_suggere'], b['prix_achat'])
+        lignes = [(b['produit_id'], b['quantite_suggere'], b)
                   for b in besoins]
     else:
         # Filtre sur les besoins qui ont un fournisseur
@@ -3783,7 +3740,7 @@ def generer_bcf_reappro(company, user, fournisseur_id):
             raise ValueError("Aucun fournisseur associé aux produits à réapprovisionner."
                              if besoins else "Aucun produit à réapprovisionner.")
         fournisseur = Fournisseur.objects.get(id=fournisseur_id_premier, company=company)
-        lignes = [(b['produit_id'], b['quantite_suggere'], b['prix_achat'])
+        lignes = [(b['produit_id'], b['quantite_suggere'], b)
                   for b in besoins if b['fournisseur_id'] == fournisseur_id_premier]
 
     if not lignes:
@@ -3792,10 +3749,10 @@ def generer_bcf_reappro(company, user, fournisseur_id):
 
     from .models import Produit
     lignes_produits = [
-        (produit, qte, prix_bcf_en_vigueur(produit, fournisseur, qte))  # AAPV16
-        for produit, qte, prix in (
-            (Produit.objects.get(id=pid, company=company), qte, prix)
-            for pid, qte, prix in lignes)
+        (produit, qte, prix_de_ligne_proposee(produit, fournisseur, qte, besoin))
+        for produit, qte, besoin in (
+            (Produit.objects.get(id=pid, company=company), qte, besoin)
+            for pid, qte, besoin in lignes)
     ]
 
     # Dernier BROUILLON réappro auto du MÊME fournisseur (le plus récent).
@@ -4102,13 +4059,12 @@ def facturer_reception(company, user, reception):
     """
     from decimal import Decimal
     from django.db import transaction
-    from .models import FactureFournisseur, ReceptionFournisseur
+    from .models import FactureFournisseur
 
     with transaction.atomic():
         # ERR-ASTK53 — statut et « déjà facturée » relus SOUS verrou : deux
         # « Facturer » concurrents ne créent jamais deux factures.
-        reception = ReceptionFournisseur.objects.select_for_update().get(
-            pk=reception.pk)
+        reception = verrouiller_pour_reception(reception)
         if reception.statut != 'confirme':
             raise EtatIncompatible("Seule une réception confirmée peut être facturée.")
 
@@ -4921,7 +4877,8 @@ def previsions_reappro(company, nb_mois=6):
     produits = Produit.objects.filter(
         company=company, id__in=list(sorties_map.keys()),
         is_archived=False).exclude(profil_stock__sans_seuil=True).only(
-            'id', 'nom', 'sku', 'quantite_stock', 'seuil_alerte', 'quantite_reappro_cible')
+            'id', 'nom', 'sku', 'quantite_stock', 'seuil_alerte', 'quantite_reappro_cible',
+            'unite_stock').prefetch_related('conditionnements')
     # ASTK207 — réservations et pipeline agrégés UNE fois (pas de N+1).
     from .quantites import lecteur_en_lot
     lire = lecteur_en_lot(company)
@@ -4936,6 +4893,8 @@ def previsions_reappro(company, nb_mois=6):
                       if p.quantite_reappro_cible
                       else max(round(conso_moy * 2), p.seuil_alerte * 2 if p.seuil_alerte else 1))
         mots = lire(p)
+        if mots.prestation:
+            continue
         qte_suggeree = quantite_suggeree_nette(
             company, p, disponible=mots.disponible, en_commande=mots.deja_commande,
             cible=cible_prev)
@@ -6334,7 +6293,7 @@ def bcf_en_retard_list(company, *, a_la_date=None):
     qs = BonCommandeFournisseur.objects.filter(
         company=company,
         statut=BonCommandeFournisseur.Statut.ENVOYE,
-    ).select_related('fournisseur').prefetch_related('lignes')
+    ).select_related('fournisseur').prefetch_related('lignes__restes_abandonnes')
     return [bc for bc in qs if bcf_en_retard(bc, a_la_date=a_la_date)]
 
 
@@ -6380,23 +6339,24 @@ def annuler_receptions_brouillon_bcf(bc, user=None):
     from .models import ReceptionFournisseur
 
     from django.db import transaction
+    from .abimes_reception import clore_a_l_annulation
 
     today = timezone.now().date()
-    count = 0
     with transaction.atomic():  # AAPV11 — brouillons relus sous verrou
+        verrouiller_commande(bc.pk)
         receptions = list(bc.receptions.select_for_update().filter(
             statut=ReceptionFournisseur.Statut.BROUILLON))
-    for reception in receptions:
-        note_annulation = (
-            f'[{today.isoformat()}] Annulée automatiquement (BCF '
-            f'{bc.reference} annulé).')
-        reception.statut = ReceptionFournisseur.Statut.ANNULE
-        reception.note = (
-            f'{reception.note}\n{note_annulation}'.strip()
-            if reception.note else note_annulation)
-        reception.save(update_fields=['statut', 'note'])
-        count += 1
-    return count
+        for reception in receptions:
+            note_annulation = (
+                f'[{today.isoformat()}] Annulée automatiquement (BCF '
+                f'{bc.reference} annulé).')
+            reception.statut = ReceptionFournisseur.Statut.ANNULE
+            reception.note = (
+                f'{reception.note}\n{note_annulation}'.strip()
+                if reception.note else note_annulation)
+            reception.save(update_fields=['statut', 'note'])
+            clore_a_l_annulation(reception, user)  # ses articles abîmés aussi
+    return len(receptions)
 
 
 def annuler_reception_brouillon(reception):

@@ -121,7 +121,8 @@ class SortiePourUnChantierTests(BaseSortie):
         for ordre, promis in (((1, 0), (0, 3)), ((0, 1), (1, 3))):
             with self.subTest(ordre=ordre), transaction.atomic():
                 inst = self._chantier('CHT-1', promis=3)
-                sorties = [self._sortir(3, installation=inst.pk), self._sortir(2, installation=inst.pk)]
+                sorties = [self._sortir(3, installation=inst.pk), self._sortir(
+                    2, installation=inst.pk, accepter_depassement=True)]
                 self.assertEqual(self._soldes(), (0, 0, 0, 0))
                 self._annuler(sorties[ordre[0]])
                 self.assertEqual(quantites(self.onduleur).promis, promis[0])

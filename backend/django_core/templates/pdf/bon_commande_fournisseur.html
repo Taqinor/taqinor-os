@@ -152,8 +152,12 @@
         <td>{{ ref_produit_fournisseur.get(ligne.id, '') or '—' }}</td>
         <td>{{ ligne.produit.nom }}{% if ligne.produit.description %}<br /><span style="font-size:10px;color:#777">{{ ligne.produit.description }}</span>{% endif %}</td>
         <td class="text-right">{{ ligne.quantite }}</td>
+        {% if montants_ligne[ligne.id].pu %}
         <td class="text-right">{{ "%.2f"|format(montants_ligne[ligne.id].pu) }} {{ devise_doc }}</td>
         <td class="text-right"><strong>{{ "%.2f"|format(montants_ligne[ligne.id].total) }} {{ devise_doc }}</strong></td>
+        {% else %}
+        <td class="text-right" colspan="2">prix à renseigner</td>
+        {% endif %}
       </tr>
       {% endfor %}
     </tbody>

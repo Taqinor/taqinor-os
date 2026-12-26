@@ -6,7 +6,9 @@ from decimal import Decimal
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -16,7 +18,7 @@ from apps.installations.models import (
 from apps.roles.models import Role
 from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES, SCOPE_TEAM
 from apps.stock.models import (
-    BonCommandeFournisseur, Fournisseur, LigneBonCommandeFournisseur, Produit,
+    BonCommandeFournisseur, Fournisseur, LigneBonCommandeFournisseur, Produit, ProfilSaisonnier,
 )
 from apps.stock.models_gestes import PointAVerifier
 from apps.stock.models_wms import BlocageQualite
@@ -134,6 +136,20 @@ class EnRouteEtBrouillon(Base):
         previsionnel = forecast_produit(self.company, produit)
         self.assertEqual(previsionnel['solde_projete'], 9 + 72)
         self.assertEqual(len(previsionnel['entrees_attendues']), 1)
+
+    def test_la_source_en_route_dit_la_date_confirmee_du_fournisseur(self):
+        import datetime
+        produit = self.article('Huawei', 1, 2)
+        confirmee = datetime.date(2027, 1, 12)
+        self.commande(produit, 3, BonCommandeFournisseur.Statut.ENVOYE)
+        self.commande(produit, 4, BonCommandeFournisseur.Statut.ENVOYE,
+                      date_confirmee_fournisseur=confirmee)
+        liste = self.api.get(PRODUITS, {'search': 'Huawei'}).data
+        for servi in (self.fiche(produit), liste.get('results', liste)[0]):
+            self.assertEqual(
+                sorted((s['quantite_restante'], s['date_confirmee_fournisseur'])
+                       for s in servi['bcf_sources_en_commande']),
+                [(3, None), (4, confirmee)])
 
     def test_la_promesse_ne_lit_pas_un_brouillon(self):
         produit = self.article('Deye', 0, 1)
@@ -298,3 +314,140 @@ class PromisCompteursEtTri(Base):
         self.assertEqual([p['id'] for p in monte], [a.pk, c.pk, b.pk])
         descend = self.api.get(PRODUITS, {'ordering': '-disponible'}).json()['results']
         self.assertEqual([p['id'] for p in descend], [b.pk, c.pk, a.pk])
+
+    def _cinq_etats(self, suffixe=''):
+        retard = self.article(f'Retard{suffixe}', 0, 4, route=10)
+        BonCommandeFournisseur.objects.filter(lignes__produit=retard).update(
+            date_livraison_prevue=date_(2020, 1, 1))
+        return [retard, self.article(f'Commander B{suffixe}', 0, 4), self.article(f'Commander A{suffixe}', 1, 4),
+                self.article(f'Route{suffixe}', 0, 4, route=10), self.article(f'Regler{suffixe}', 3, 0),
+                self.article(f'Bon{suffixe}', 9, 1)]
+
+    def test_le_tri_par_urgence(self):
+        retard, b, a, route, regler, bon = self._cinq_etats()
+
+        def noms(**params):
+            return [p['nom'] for p in self.api.get(PRODUITS, params).json()['results']]
+
+        attendu = [p.nom for p in (retard, a, b, route, regler, bon)]
+        self.assertEqual(noms(ordering='urgence'), attendu)
+        self.assertEqual(noms(ordering='-urgence'), [p.nom for p in (bon, regler, route, a, b, retard)])
+        self.assertEqual(noms(ordering='urgence', page_size=4) + noms(ordering='urgence', page_size=4, page=2),
+                         attendu)
+        self.assertEqual(noms(ordering='urgence', etat='a_commander'), [a.nom, b.nom])
+
+    def test_le_tri_par_urgence_en_requetes_constantes(self):
+        def compter():
+            with CaptureQueriesContext(connection) as requetes:
+                self.assertEqual(self.api.get(PRODUITS, {'ordering': 'urgence'}).status_code, 200)
+            return len(requetes)
+
+        self._cinq_etats()
+        compter()
+        peu = compter()
+        for i in range(3):
+            self._cinq_etats(f' {i}')
+        self.assertEqual(compter(), peu)
+
+
+class Prestations(Base):
+    """Une prestation n'est pas un article suivi : ni état, ni seuil, ni commande."""
+
+    def test_hors_propositions_etats_compteurs_et_seuils(self):
+        self.article('Installation', 999, 1000)
+        transport = self.article('Transport', 0, 5)
+        rail = self.article('Rail', 0, 5)
+        from apps.stock.services import produits_a_reapprovisionner
+        self.assertEqual([p['produit_id'] for p in produits_a_reapprovisionner(self.company)], [rail.pk])
+        fiche = self.fiche(transport)
+        self.assertEqual((fiche['etat_stock'], fiche['quantite_suggeree'], fiche['is_low_stock']), (None, 0, False))
+        compteurs = self.api.get(f'{PRODUITS}compteurs/').data
+        self.assertEqual((compteurs['total'], compteurs['a_commander']), (1, 1))
+        seuils = self.api.get('/api/django/stock/seuils/').data['results']
+        self.assertEqual([a['produit_id'] for a in seuils], [rail.pk])
+        tries = self.api.get(f'{PRODUITS}?ordering=urgence').data['results']
+        self.assertEqual(tries[0]['id'], rail.pk)
+
+
+class SeuilsAReglerEtProposes(Base):
+    """``GET seuils/`` : à définir, proposé d'après les chantiers, ou muet."""
+
+    def _lire(self, filtres=''):
+        resp = self.api.get(f'/api/django/stock/seuils/{filtres}')
+        self.assertEqual(resp.status_code, 200, resp.content)
+        return resp.json()
+
+    def test_profil_saisonnier_en_cours_fait_le_seuil_servi(self):
+        article = self.article('Pompe', 0, 0)
+        ProfilSaisonnier.objects.create(
+            company=self.company, produit=article, mois_debut=1, mois_fin=12, seuil_min=9)
+        ligne = self._lire()['results'][0]
+        self.assertEqual((ligne['seuil'], ligne['etat'], ligne['proposition']), (9, 'a_commander', None))
+        # La liste, la fiche et les compteurs lisent ce même seuil, pas le 0 écrit.
+        self.assertEqual(self.api.get(PRODUITS).json()['results'][0]['etat_stock'], 'a_commander')
+        self.assertEqual(self.fiche(article)['etat_stock'], 'a_commander')
+        compteurs = self.api.get(f'{PRODUITS}compteurs/').json()
+        self.assertEqual((compteurs['a_commander'], compteurs['seuil_a_definir']), (1, 0))
+
+    def test_sans_seuil_n_est_pas_bon(self):
+        cable = self.article('Câble', 640, 0, promis=480)
+        self.article('Rail', 210, 0)
+        corps = self._lire()
+        servis = {a['produit_id']: a for a in corps['results']}
+        self.assertEqual(corps['count'], 2)
+        ligne = servis[cable.pk]
+        self.assertEqual((ligne['seuil'], ligne['etat']), (None, 'seuil_a_definir'))
+        self.assertEqual(ligne['proposition']['valeur'], 480)
+        self.assertIn("d'après vos chantiers signés", ligne['proposition']['origine'])
+        rail = next(a for a in corps['results'] if a['produit_id'] != cable.pk)
+        self.assertEqual(rail['proposition'], {'valeur': None, 'origine': 'à vous de dire'})
+
+    def test_ne_plus_prevenir_est_ecrit_et_relu(self):
+        coffret = self.article('Coffret', 2, 0)
+        resp = self.api.patch(f'/api/django/stock/produits/{coffret.pk}/', {'sans_seuil': True}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.content)
+        ligne, = self._lire()['results']
+        self.assertEqual((ligne['ne_plus_prevenir'], ligne['seuil'], ligne['proposition']), (True, None, None))
+
+    def test_forme_de_l_echantillon_et_societe(self):
+        self.article('Câble', 640, 0, promis=480)
+        Produit.objects.create(
+            company=Company.objects.create(nom='voisine', slug='voisine-seuils'),
+            nom='Voisin', sku='V-1', prix_vente=Decimal('1'))
+        corps = self._lire()
+        chemin = Path(__file__).resolve().parent / 'contract_samples' / 'seuils_stock.json'
+        exemple = json.loads(chemin.read_text(encoding='utf-8'))['exemple']
+        self.assertEqual(corps['count'], 1)
+        self.assertEqual(set(corps), set(exemple))
+        self.assertEqual(set(corps['results'][0]), set(exemple['results'][0]))
+        self.assertEqual(set(corps['results'][0]['proposition']), set(exemple['results'][0]['proposition']))
+
+    def test_pagine_comme_les_autres_listes(self):
+        for rang in range(3):
+            self.article(f'Art {rang}', 1, 0, promis=2)
+        corps = self._lire('?page_size=2')
+        self.assertEqual(set(corps), {'count', 'next', 'previous', 'results'})
+        self.assertEqual((corps['count'], len(corps['results']), corps['previous']), (3, 2, None))
+        self.assertIn('page=2', corps['next'])
+        self.assertEqual([a['nom'] for a in self._lire('?page_size=2&page=2')['results']], ['Art 2'])
+        self.assertEqual(self.api.get('/api/django/stock/seuils/?page_size=abc').status_code, 400)
+        self.assertEqual(self.api.get('/api/django/stock/seuils/?page=9').status_code, 404)
+
+    def test_requetes_constantes_de_3_a_30_lignes(self):
+        def mesurer(nombre):
+            for rang in range(Produit.objects.filter(company=self.company).count(), nombre):
+                self.article(f'Art {rang:02d}', 1, rang % 2, promis=2, cote=1, route=1)
+            with CaptureQueriesContext(connection) as requetes:
+                corps = self._lire()
+            self.assertEqual(len(corps['results']), nombre)
+            return len(requetes)
+
+        self.assertEqual(mesurer(3), mesurer(30))
+
+    def test_ne_plus_prevenir_n_est_pas_stock_bas_dans_l_explorateur(self):
+        from apps.stock.bi_datasets import produits_queryset
+        bas = self.article('Bas', 1, 5)
+        muet = self.article('Muet', 1, 5)
+        self.api.patch(f'/api/django/stock/produits/{muet.pk}/', {'sans_seuil': True}, format='json')
+        lus = dict(produits_queryset(self.company, self.user).values_list('pk', 'est_low_stock'))
+        self.assertEqual((lus[bas.pk], lus[muet.pk]), (True, False))

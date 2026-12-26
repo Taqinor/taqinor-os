@@ -193,7 +193,8 @@ class SortieDuMagasin:
     lieu qui baisse (None : le dépôt principal). ``guidee`` : le corps porte une
     des clés de sortie."""
 
-    def __init__(self, produit, quantite, donnees):
+    def __init__(self, produit, quantite, donnees, lecteur=None):
+        self.lecteur = lecteur
         self.emplacement = donnees.get('emplacement_source')
         self.reference = donnees.get('reference')
         self.guidee = any(cle in donnees for cle in CLES_DE_SORTIE)
@@ -216,7 +217,8 @@ class SortieDuMagasin:
         self._refuser_la_part_de_cote(produit, quantite)
         self.lieu_de_depart = self.emplacement or EmplacementStock.objects.filter(
             company=produit.company, is_principal=True, archived=False).first()
-        self.lignes = depassements(produit.company, {produit: quantite}, self.lieu_de_depart, self.installation)
+        self.lignes = depassements(produit.company, {produit: quantite}, self.lieu_de_depart, self.installation,
+                                   None if accepte else self.lecteur)
         if self.lignes and not accepte:
             raise Depassement(self.lignes)
 
@@ -249,15 +251,36 @@ class SortieDuMagasin:
 
     def _inscrire(self, mouvement, ligne):
         """Ce qui est passé quand même, avec ce qu'il y avait avant la sortie."""
-        from .services_a_verifier import inscrire_point, reste_de_libre
+        from .services_a_verifier import LigneAuDelaDuBesoin, inscrire_point, reste_de_libre
         lieu, au_lieu, libre = self.lieu_de_depart, ligne['au_lieu'], ligne['disponible']
         constat = (f'« {lieu.nom if lieu else "Le stock"} » en comptait {au_lieu}'
                    if ligne['demande'] > au_lieu else reste_de_libre(libre, passe=True))
+        if isinstance(ligne, LigneAuDelaDuBesoin):
+            constat = ligne['message'].rstrip('.')
         inscrire_point(
             company=mouvement.company, type='sortie_au_dela', produit=mouvement.produit,
             message=f'Sortie de {ligne["demande"]} « {ligne["nom"][:150]} » : {constat}.',
             quantite=ligne['demande'] - min(au_lieu, libre), user=mouvement.created_by,
             emplacement=lieu, installation=self.installation, mouvement=mouvement)
+
+
+def _retenir_les_numeros(contexte, numeros, avant):
+    """À part des soldes (lieu 0, aucun lieu réel) : l'annulation les relit."""
+    contexte.soldes = [*contexte.soldes, {'emplacement_id': 0, 'series': numeros, 'avant': avant}]
+    contexte.save(update_fields=['soldes'])
+
+
+def rendre_les_numeros(mouvement, contexte, lieu):
+    """Annulation d'une sortie : les numéros qu'elle citait reprennent leur état."""
+    from apps.installations import series_du_depot
+    from .models import EmplacementStock
+    retenu = solde_retenu(contexte, 0)
+    if not retenu:
+        return
+    depot = EmplacementStock.objects.get(company=mouvement.company, is_principal=True, archived=False)
+    series_du_depot.annuler_la_sortie(
+        mouvement.company_id, mouvement.produit_id, retenu['series'], retenu['avant'],
+        lieu.pk if lieu is not None else depot.pk, depot.pk)
 
 
 def sortir_du_magasin(*, company, user, source, installation, lignes, note, accepter_depassement):
@@ -267,9 +290,13 @@ def sortir_du_magasin(*, company, user, source, installation, lignes, note, acce
     from .services import mouvement_type_sortie, record_stock_movement
     from .services_a_verifier import Depassement, depassements
     from .services_gestes import verrouiller_les_articles
+    from .services_series import exiger_numeros
     from .services_wms import note_sortie_sans_lot
+    from apps.installations import series_du_depot
+    from apps.installations.promesse_du_magasin import verrouiller_le_chantier
+    verrouiller_le_chantier(installation)
     demandes = verrouiller_les_articles(company, lignes)
-    au_dela = depassements(company, demandes, source, installation)
+    au_dela = depassements(company, demandes, source, installation, None if accepter_depassement else user)
     if au_dela and not accepter_depassement:
         raise Depassement(au_dela)
     reference = installation.reference if installation is not None else None
@@ -277,11 +304,18 @@ def sortir_du_magasin(*, company, user, source, installation, lignes, note, acce
     for produit, quantite in demandes.items():
         sortie = SortieDuMagasin(produit, quantite, {
             'emplacement_source': source, 'installation': installation, 'accepter_depassement': True})
+        numeros = [n for li in lignes if li['produit'] == produit.pk for n in li.get('numeros_serie') or []]
+        exiger_numeros(company.pk, produit.pk, numeros, 'sortie', installation and installation.pk, source,
+                       lecteur=user)
         avant = produit.quantite_stock
         mouvement = record_stock_movement(
             company=company, produit=produit, type_mouvement=mouvement_type_sortie(), quantite=quantite,
             quantite_avant=avant, quantite_apres=avant - quantite, reference=reference,
             note=note_sortie_sans_lot(company, produit, note), created_by=user, emplacement_source=source)
         sortie.terminer(mouvement)
+        if numeros:
+            avant_sortie = series_du_depot.sortir_du_depot(
+                company.pk, produit.pk, numeros, installation and installation.pk, source.pk, user.pk)
+            _retenir_les_numeros(mouvement.contexte, numeros, avant_sortie)
         faites.append((mouvement, len(sortie.lignes)))
     return faites

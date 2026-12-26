@@ -1,19 +1,29 @@
 # Stock L5 — état de la campagne (à lire EN PREMIER pour reprendre, sur ce poste ou un autre)
 
-Dernière écriture : 26/12/2026, session 2 (lot 1, serveur).
+Dernière écriture : 26/12/2026, session 2 (lots 1 et 2, serveur).
 
 ## Reprendre ici
 - **Lot 0** : fusionné le 26/12 (PR #1751) : gel K10 et tâches chez leurs propriétaires.
 - **Lot 1, le serveur** (PR #1753, branche `claude/l5-stock-lot1`) : ASTK270 à 288 et 290. Fait foi pour les écrans :
   `ROUTES-SERVEUR.md` et `apps/stock/contract_samples/`. Relecture adverse faite, défauts corrigés avec leur test.
-- **Lot 2, le serveur** (branche `claude/l5-stock-lot2`) : ASTK291 (abîmés, brouillon, « autre chose est arrivé ») et 292 (envois d'une
-  commande) écrits et relus ; restent ASTK293 à 297.
+- **Lot 2, le serveur** (branche `claude/l5-stock-lot2`) : ASTK291 à 297, écrit, relu deux fois et corrigé.
 - Une autre session construit la coque (fusionnée, PR #1750) et les écrans (`frontend/src`, ASTK300 à 334) : le serveur ne touche pas au
   front, le front ne touche pas au serveur.
 - Ordre : lots 1 et 2 serveur, lot 3 coque, lot 4 un écran par tâche avec sa planche, lot 5 états, puis acceptation ASTK340.
 - Migrations : ASTK270, 281, 282, 291, 292, 293, 296, 297. Droits : ASTK282, 283. ASTK291 et 292 attendent ACHT1960 (PR #1743 des
   Chantiers, même table des commandes).
 - Déploiement : jamais par ces sessions, geste de Reda.
+
+## Restes nommés du serveur (à planifier chez leurs propriétaires)
+- Qui ne lit pas un RIB peut encore en saisir un non vide ; décocher « fournisseur » sur un tiers rendrait son RIB lisible (lu, non testé) ;
+  les sous-traitants servent toujours téléphone, courriel et adresse à tout lecteur.
+- « Ne plus prévenir » est ignoré par `apps/reporting/views.py`, `apps/reporting/reports.py` et `apps/automation/signals.py`.
+- D'autres « disponible » hors du Stock : `installations/approvisionnement_lot`, `installations/field_services`, `ventes/views/bon_commande`.
+- Demandes d'achat trop ouvertes au Technicien (il voit toutes celles de la société, avec le fournisseur suggéré).
+- Un brouillon de réception avec plus de numéros que d'unités s'enregistre puis est refusé à la confirmation (test existant qui le fige).
+- Imports faits depuis l'ancien écran : ni listés ni annulables ; un doublon de nom passe si la référence manque d'un seul côté.
+- `generer-bcf-reappro` avec un fournisseur choisi met tous les besoins chez lui.
+- Supprimer un chantier « En cours » encore chargé (passe-outre du directeur) perd le lien « à rendre » ; le stock reste juste.
 
 **Correction de Reda (26/12, en cours de session), mot pour mot** : « when you said i want it an l5 you were wrong i
 wanted an l5 with multiple extra rounds of reasearch and enhancement before making the maquete ». Donc : plusieurs tours

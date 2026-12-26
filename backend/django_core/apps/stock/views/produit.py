@@ -18,6 +18,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from core.champs_stricts import ChaineStricte, DecimalStricte, MOTIF_NON_BLANC_SANS_NUL, MOTIF_SANS_NUL
 from core.entite_scoping import EntiteScopeMixin
+from ..autres_reception import brouillons_avec_article
 from ..openapi_helpers import (
     BINARY, DATE, DATE_OU_VIDE, ID_OU_VIDE, INT, LISTE, OBJET, P, PDF, STR, XLSX, QuantiteComptee, corps,
 )
@@ -151,7 +152,9 @@ LIGNE_INVENTAIRE = corps('ProduitInventaireLigneCorps',
 
 from .fournisseur_scm import ScmProduitTcoMixin  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
 from .negoce import AtpProduitMixin  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
-from .promis import QuantitesProduitMixin  # noqa: E402 — fin de module (anti-cycle)
+from .promis import (  # noqa: E402 — fin de module (anti-cycle)
+    CHAMPS_DE_TRI, TRI_PRODUITS, TRIS_PRODUITS, QuantitesProduitMixin,
+)
 
 
 def _texte_champ(valeur):
@@ -293,7 +296,7 @@ def _references_vivantes(produit, exclure=(), avec_protegees=True):
     from django.db import router
     collector = NestedObjects(using=router.db_for_write(Produit))
     collector.collect([produit])
-    comptes = {}
+    comptes = brouillons_avec_article(produit)
 
     def _ajoute(modele, nombre):
         if modele._meta.model_name in ('produit', 'profilarticle') or modele in exclure or not nombre:
@@ -313,10 +316,9 @@ def _references_vivantes(produit, exclure=(), avec_protegees=True):
                 continue
             for modele in {o.__class__ for o in lot}:
                 _ajoute(modele, sum(1 for o in lot if o.__class__ is modele))
-    if avec_protegees:
-        for modele in {o.__class__ for o in collector.protected}:
-            _ajoute(modele, sum(
-                1 for o in collector.protected if o.__class__ is modele))
+    for modele in {o.__class__ for o in collector.protected if avec_protegees}:
+        _ajoute(modele, sum(
+            1 for o in collector.protected if o.__class__ is modele))
     return comptes
 
 
@@ -341,7 +343,8 @@ def _texte_references(comptes):
                                                      ['a_commander', 'bas_en_route', 'bon',
                                                       'seuil_a_definir']),
                                                    P('emplacement', INT, False,
-                                                     'Id d\'un lieu : seuls les articles présents dans ce lieu')]))
+                                                     'Id d\'un lieu : seuls les articles présents dans ce lieu'),
+                                                   P('ordering', STR, False, TRI_PRODUITS, TRIS_PRODUITS)]))
 class ProduitViewSet(QuantitesProduitMixin, MasquePrixVenteProduitMixin,  # D-ACAL-152 — prix de vente masqués
                      MasqueAchatRapportsProduitMixin, ScmProduitTcoMixin, AtpProduitMixin, EntiteScopeMixin,
                      IdempotentCreateMixin, CompanyScopedModelViewSet):
@@ -366,6 +369,7 @@ class ProduitViewSet(QuantitesProduitMixin, MasquePrixVenteProduitMixin,  # D-AC
                 nb_bons_commande_annot=Count('bons_commande', distinct=True),
             ).prefetch_related('contacts'),
         ),
+        'conditionnements',
     ).all()
     serializer_class = ProduitSerializer
     # STKCAT27 — `RechercheProduitSansAccents` EST un `SearchFilter` : mêmes
@@ -374,9 +378,7 @@ class ProduitViewSet(QuantitesProduitMixin, MasquePrixVenteProduitMixin,  # D-AC
     # l'enveloppe `public.f_unaccent` ; sinon il délègue au parent.
     filter_backends = [RechercheProduitSansAccents, filters.OrderingFilter]
     search_fields = ['nom', 'sku', 'description', 'categorie__nom']
-    ordering_fields = [
-        'nom', 'quantite_stock', 'prix_vente', 'date_creation', 'disponible'
-    ]
+    ordering_fields = list(CHAMPS_DE_TRI)
     ordering = ['nom']
 
     parser_classes = [JSONParser]

@@ -64,6 +64,7 @@
           "ville": "Mohammedia",
           "date_pose": "2026-12-29"
         },
+        "jour": "demain",
         "equipe": "Youssef",
         "articles_total": 5,
         "articles_prets": 3,
@@ -79,6 +80,7 @@
           "ville": "Fès",
           "date_pose": "2026-12-30"
         },
+        "jour": "demain",
         "equipe": "Karim",
         "articles_total": 6,
         "articles_prets": 0,
@@ -142,13 +144,48 @@
               "quantite": 5,
               "raison": "1 disponible, seuil 3, 0 en route",
               "etat": "a_commander",
-              "regle_quantite": "On vise 6 : deux fois le seuil."
+              "regle_quantite": "On vise 6 : deux fois le seuil.",
+              "arrondi": null,
+              "conditionnement": null
             }
           ],
           "delai_jours": 2
         }
       ],
-      "sans_fournisseur": [],
+      "sans_fournisseur": [
+        {
+          "produit_id": 4,
+          "nom": "Câble solaire 6 mm² noir",
+          "nom_court": "Câble 6 mm² noir",
+          "sku": "CAB-6N",
+          "unite": "m",
+          "en_stock": 640,
+          "promis": 480,
+          "mis_de_cote": 0,
+          "disponible": 160,
+          "seuil": 300,
+          "en_route": 0,
+          "en_brouillon": 0,
+          "quantite": 500,
+          "raison": "160 disponible, seuil 300, 0 en route",
+          "etat": "a_commander",
+          "regle_quantite": "On vise 600 : deux fois le seuil.",
+          "arrondi": "il manque 440 m, vendu par rouleau de 500 m",
+          "conditionnement": {"nom": "Rouleau de 500 m", "contenance": 500, "nombre": 1}
+        }
+      ],
+      "ecartees": [
+        {
+          "produit_id": 21,
+          "nom": "Coffret AC 63 A",
+          "sku": "COF-AC-63",
+          "unite": "u",
+          "nom_court": "Coffret AC 63 A",
+          "quantite": 10,
+          "disponible": -2,
+          "ecartee_le": "2026-12-28T08:40:00+01:00"
+        }
+      ],
       "bas_mais_en_route": [
         {
           "produit_id": 10,
@@ -206,6 +243,9 @@
     ]
   },
   "precisions": {
+    "comptages": "`ecarts` = les écarts à valider : une ligne sans écart ou dont l'écart est déjà appliqué n'y est pas",
+    "comptage_initial": "un article est compté dès qu'une ligne le compte, avec ou sans écart, feuille fermée ou non ; les prestations (installation, transport, suivi) ne sont ni à compter ni dans le total",
+    "a_charger": "ce qui n'est pas entièrement chargé, dans l'ordre : `jour` = en_retard (pose passée sans pose dite), aujourdhui, demain. `articles_total`, `articles_prets` et `manque` ne comptent que ce qui reste à charger ; un chantier entièrement chargé reste servi aujourd'hui et demain avec `charge` = true et zéro article ; en retard, il n'est plus servi",
     "manque[].commande": "non | brouillon | envoyee ; `arrivee_prevue` = date de la commande envoyée ; `au_plus_tot` = aujourd'hui + délai du fournisseur, seulement si rien n'est commandé et que le délai est connu, sinon null",
     "delai_jours": "délai connu du fournisseur en jours, null s'il n'est pas renseigné",
     "regle_quantite": "la règle réellement appliquée à CET article : deux fois le seuil, ou la quantité visée réglée sur sa fiche",

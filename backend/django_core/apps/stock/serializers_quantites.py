@@ -4,11 +4,20 @@ Les champs sont déclarés ici et mêlés à ``ProduitSerializer`` ; chaque nomb
 vient de ``quantites.py``, lu une fois par sérialisation (pas de N+1). Des
 quantités seulement : aucun prix.
 """
-from drf_spectacular.utils import extend_schema_field
+from drf_spectacular.utils import extend_schema_field, inline_serializer
 from rest_framework import serializers
 
 from .profil_article import ChampsProfilArticle
-from .quantites import ETATS, Quantites, etat_stock, lecteur_en_lot
+from .quantites import ETATS, Quantites, cible_a_proposer, etat_stock, lecteur_en_lot
+
+_SOURCES = inline_serializer('StockSourceEnCommande', many=True, fields={
+    'bon_commande_id': serializers.IntegerField(),
+    'reference': serializers.CharField(),
+    'fournisseur_nom': serializers.CharField(allow_null=True),
+    'quantite_restante': serializers.IntegerField(),
+    'date_livraison_prevue': serializers.DateField(allow_null=True),
+    'date_confirmee_fournisseur': serializers.DateField(allow_null=True),
+})
 
 
 class ChampsQuantitesProduit(ChampsProfilArticle):
@@ -60,7 +69,7 @@ class ChampsQuantitesProduit(ChampsProfilArticle):
     def get_quantite_en_commande(self, obj):
         return self._mots(obj).en_route
 
-    @extend_schema_field(serializers.ListField(child=serializers.DictField()))
+    @extend_schema_field(_SOURCES)
     def get_bcf_sources_en_commande(self, obj):
         return self._sources_map().get(obj.id, [])
 
@@ -76,14 +85,16 @@ class ChampsQuantitesProduit(ChampsProfilArticle):
     def get_quantite_mise_de_cote(self, obj):
         return self._mots(obj).mis_de_cote
 
-    @extend_schema_field(serializers.ChoiceField(choices=ETATS))
-    def get_etat_stock(self, obj):
+    def _seuil_et_cible(self, obj):
         from .services import seuil_effectif_produit
         societe = self._societe()
-        seuil = obj.seuil_alerte
-        if societe is not None:
-            seuil = seuil_effectif_produit(societe, obj, index=self._profils_index())[0]
-        return etat_stock(self._mots(obj), seuil)
+        if societe is None:
+            return obj.seuil_alerte, None
+        return seuil_effectif_produit(societe, obj, index=self._profils_index())
+
+    @extend_schema_field(serializers.ChoiceField(choices=ETATS, allow_null=True))
+    def get_etat_stock(self, obj):
+        return etat_stock(self._mots(obj), self._seuil_et_cible(obj)[0])
 
     @extend_schema_field(serializers.IntegerField(allow_null=True))
     def get_quantite_suggeree(self, obj):
@@ -93,8 +104,9 @@ class ChampsQuantitesProduit(ChampsProfilArticle):
         if societe is None:
             return None
         mots = self._mots(obj)
-        if mots.sans_seuil:
+        cible = cible_a_proposer(mots, *self._seuil_et_cible(obj))
+        if cible is None:
             return 0
         return quantite_suggeree_nette(
             societe, obj, disponible=mots.disponible,
-            en_commande=mots.deja_commande, index=self._profils_index())
+            en_commande=mots.deja_commande, cible=cible)
