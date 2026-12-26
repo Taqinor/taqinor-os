@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, fireEvent } from '@testing-library/react'
+import { act, render, screen, cleanup, fireEvent } from '@testing-library/react'
+import { configureStore } from '@reduxjs/toolkit'
+import { Provider } from 'react-redux'
 import { MemoryRouter, Routes, Route, Link, useLocation } from 'react-router-dom'
 import Chercher from './Chercher'
 import { ContexteStock } from '../coque/contexteCoque'
@@ -234,5 +236,90 @@ describe('Chercher au téléphone', () => {
     monter()
     await screen.findByRole('link', { name: /Charger pour/ })
     expect(screen.queryByRole('button', { name: 'Demander au bureau' })).toBeNull()
+  })
+})
+
+// La file des envois demande un compte connecté : sans lui, l'envoi part en direct et rien n'est gardé.
+describe('Demander au bureau, sans réseau (fiche au téléphone)', () => {
+  const coupe = { response: { status: 503, data: {} } }
+  const CONFLIT = 'Cette « Idempotency-Key » a déjà été utilisée avec un corps de requête différent.'
+  const conflit = { response: { status: 409, data: { detail: CONFLIT, error: { code: 'api_error', message: CONFLIT } } } }
+  const connecte = () => {
+    cleanup()
+    return render(
+      <Provider store={configureStore({ reducer: { auth: () => ({ user: { id: 3 } }) } })}>
+        <ContexteStock.Provider value={{}}>
+          <MemoryRouter initialEntries={['/stock/produits/9']}>
+            <Routes><Route path="/stock/produits/:id" element={<Chercher />} /></Routes>
+          </MemoryRouter>
+        </ContexteStock.Provider>
+      </Provider>,
+    )
+  }
+  const demander = async (combien) => {
+    fireEvent.click(await screen.findByRole('button', { name: 'Demander au bureau' }))
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Combien' }), { target: { value: combien } })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Envoyer au bureau' })) })
+  }
+  const reseau = async () => { await act(async () => { window.dispatchEvent(new Event('online')) }) }
+  const garde = () => screen.findByText('Gardé sur le téléphone : la demande partira avec le réseau.')
+  beforeEach(() => { servir({ droits: { demander_au_bureau: true } }) })
+  afterEach(async () => { await act(async () => { window.dispatchEvent(new Event('taqinor:auth-logout')) }) })
+
+  it('une fois la demande gardée partie, dit qu’elle est envoyée', async () => {
+    const ecrire = vi.spyOn(api, 'request').mockRejectedValue(coupe)
+    connecte()
+    await demander('2')
+    await garde()
+    ecrire.mockResolvedValue({ data: {} })
+    await reseau()
+    expect(await screen.findByText('Demande envoyée au bureau.')).toBeTruthy()
+  })
+
+  it('refusée au renvoi, elle n’est pas dite envoyée', async () => {
+    const ecrire = vi.spyOn(api, 'request').mockRejectedValue(coupe)
+    connecte()
+    await demander('2')
+    await garde()
+    ecrire.mockRejectedValue({ response: { status: 403, data: { detail: 'Réservé au bureau.' } } })
+    await reseau()
+    expect(await screen.findByRole('button', { name: 'Demander au bureau' })).toBeTruthy()
+    expect(screen.queryByText('Demande envoyée au bureau.')).toBeNull()
+  })
+
+  it('quantité corrigée alors que la première est arrivée : le dit, et ne repart pas sous une autre clé', async () => {
+    // Le serveur a reçu « 2 » (réponse perdue) : la même clé avec « 3 » lui est refusée.
+    const ecrire = vi.spyOn(api, 'request').mockImplementation((c) => Promise.reject(c.data.lignes[0].quantite === 2 ? coupe : conflit))
+    connecte()
+    await demander('2')
+    await garde()
+    connecte()
+    await demander('3')
+    const dit = await screen.findByRole('alert')
+    expect(dit.textContent).toMatch(/^La première demande \(2 [^)]+\) est déjà au bureau\. Pour changer la quantité, appelez le bureau\.$/)
+    expect(document.body.textContent).not.toMatch(/Idempotency/i)
+    const appels = ecrire.mock.calls.length
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Envoyer au bureau' })) })
+    connecte()
+    await demander('3')
+    expect(screen.getByRole('alert').textContent).toBe(dit.textContent)
+    expect(ecrire).toHaveBeenCalledTimes(appels)
+  })
+
+  it('le même refus reçu au renvoi : la demande refaite ne repart pas', async () => {
+    const ecrire = vi.spyOn(api, 'request').mockRejectedValue(coupe)
+    connecte()
+    await demander('2')
+    await garde()
+    connecte()
+    await demander('3')
+    await garde()
+    ecrire.mockRejectedValue(conflit)
+    await reseau()
+    const appels = ecrire.mock.calls.length
+    connecte()
+    await demander('3')
+    expect(screen.getByRole('alert').textContent).toBe('La première demande est déjà au bureau. Pour changer la quantité, appelez le bureau.')
+    expect(ecrire).toHaveBeenCalledTimes(appels)
   })
 })
