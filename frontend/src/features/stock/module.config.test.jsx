@@ -1,4 +1,17 @@
-import { describe, it, expect } from 'vitest'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { configureStore } from '@reduxjs/toolkit'
+import { Provider } from 'react-redux'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
+import stockApi from '../../api/stockApi'
+import { estAutoriseEntree } from '../../router/moduleGating'
+import config from './module.config.jsx'
+import CoqueStock from './coque/CoqueStock'
+import { genreArticle } from './dessin/genreArticle'
+import PlusStock from './plus/PlusStock'
+import { GROUPES_PLUS, ONGLETS, PLUS, VUES, groupesOuverts, titreDe, vueCourante, vuesOuvertes } from './vues'
+
+vi.mock('../../api/stockApi', () => ({ default: { getProduits: vi.fn() } }))
 
 /* ODY17 — Passe Stock + Magasin/Logistique (Groupe ODY, checklist commune :
    « module.config COMPLET — zéro route orpheline vs router/index.jsx »).
@@ -64,5 +77,168 @@ describe('stock — module.config (ODY17)', () => {
       expect(item.items).toBeUndefined()
       expect(item.children).toBeUndefined()
     }
+  })
+})
+
+const pour = (role, permissions = []) => (e) => estAutoriseEntree(e, role, permissions)
+const chemin = (to) => to.split('?')[0]
+
+describe('Stock L5 — cinq vues et « Plus »', () => {
+  it('nomme les cinq vues et les quatre onglets de la maquette', () => {
+    expect([...VUES, PLUS].map((v) => v.libelle)).toEqual(["Aujourd'hui", 'Produits', 'Achats', 'Mouvements', 'Inventaire', 'Plus'])
+    expect(ONGLETS.map((o) => o.libelle)).toEqual(['Accueil', 'Chercher', 'Chargements', 'Plus'])
+  })
+
+  it('rien de supprimé : chaque écran routé est une vue, un onglet, une ligne de « Plus » ou s’ouvre depuis Achats', () => {
+    const ranges = new Set([
+      ...[...VUES, ...ONGLETS].flatMap((v) => v.chemins),
+      ...GROUPES_PLUS.flatMap((g) => g.lignes).filter((l) => l.to).map((l) => chemin(l.to)),
+    ])
+    // Ouverts depuis un écran, pas depuis le menu : la liste ne peut grandir qu'ici, à la main.
+    const depuisUnEcran = new Set(['/stock/receptions-fournisseur'])
+    const perdus = config.routes.map((r) => r.path)
+      .filter((p) => !p.includes(':') && !ranges.has(p) && !depuisUnEcran.has(p))
+    expect(perdus).toEqual([])
+  })
+
+  it('l’ancien menu garde toutes ses entrées, avec leurs rôles', () => {
+    expect(config.nav.items.length).toBeGreaterThanOrEqual(27)
+    expect(config.nav.items.every((i) => i.roles?.length > 0)).toBe(true)
+  })
+
+  it('n’affiche jamais une vue dont l’écran n’est pas routé', () => {
+    const vues = vuesOuvertes([...VUES, PLUS], { routes: [{ path: '/stock' }], nav: { items: [] } }, pour('admin'))
+    expect(vues.map((v) => v.cle)).toEqual(['produits'])
+  })
+
+  it('le compte normal ne voit ni les achats, ni les factures, ni la valeur du stock', () => {
+    const vues = vuesOuvertes([...VUES, PLUS], config, pour('normal')).map((v) => v.cle)
+    expect(vues).not.toContain('achats')
+    const titres = groupesOuverts(config, pour('normal')).map((g) => g.titre)
+    expect(titres).not.toContain('Fournisseurs et factures')
+    expect(titres).not.toContain('Valeur du stock')
+    expect(titres).not.toContain('Réglages')
+  })
+
+  it('l’administrateur a tous les groupes de la maquette', () => {
+    expect(groupesOuverts(config, pour('admin', ['stock_export'])).map((g) => g.titre)).toEqual(GROUPES_PLUS.map((g) => g.titre))
+  })
+
+  it('allume la bonne vue et dit le nom simple de l’écran', () => {
+    expect(vueCourante('/stock')).toBe('produits')
+    expect(vueCourante('/stock/receptions-fournisseur')).toBe('achats')
+    expect(vueCourante('/stock/entrepot/casiers')).toBe('plus')
+    expect(titreDe('/stock/lots-entrepot')).toBe('Lots et dates')
+    expect(titreDe('/stock/fournisseurs/12/360')).toBe('Fournisseur')
+  })
+
+  it('aucun sigle dans « Plus »', () => {
+    const mots = GROUPES_PLUS.flatMap((g) => [g.titre, ...g.lignes.flatMap((l) => [l.nom, l.mot])]).join(' ')
+    expect(mots).not.toMatch(/\b(FEFO|ATP|RFA|3PL|ASN|BCF|OCR|SKU|DSU|ROP)\b/)
+  })
+})
+
+describe('genreArticle', () => {
+  it.each([
+    [{ nom: 'Coffret AC 63 A' }, 'coffret'],
+    [{ nom: 'Câble solaire 6 mm² noir' }, 'cable'],
+    [{ nom: 'Connecteur MC4, la paire' }, 'connecteur'],
+    [{ nom: 'Rail aluminium 4,20 m' }, 'rail'],
+    [{ nom: 'Crochet de toit pour tuile' }, 'crochet'],
+    [{ nom: 'Jinko Tiger Neo', categorie: { nom: 'Divers', type_equipement: 'panneau' } }, 'panneau'],
+    [{ nom: 'SUN2000-6KTL', categorie: { nom: 'Onduleurs réseau' } }, 'onduleur'],
+    [{ nom: 'Onduleur hybride Deye 12 kW' }, 'onduleur'],
+    [{ nom: 'Bride de fixation' }, 'crochet'],
+    [{ nom: 'Transport' }, null],
+    [null, null],
+  ])('%j → %s', (produit, genre) => expect(genreArticle(produit)).toBe(genre))
+})
+
+
+const monter = (chemin, { role = 'admin', permissions = [], cfg = config, enfant = <p>écran</p> } = {}) => render(
+  <Provider store={configureStore({ reducer: { auth: () => ({ role, permissions }) } })}>
+    <MemoryRouter initialEntries={[chemin]}><CoqueStock config={cfg}>{enfant}</CoqueStock></MemoryRouter>
+  </Provider>)
+
+const enTelephone = () => vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }))
+
+afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
+
+describe('CoqueStock — bureau', () => {
+  it('montre le rail, la vue courante et le nom simple de l’écran', () => {
+    monter('/stock/entrepot/casiers')
+    const rail = screen.getByRole('navigation', { name: 'Vues du module' })
+    expect(within(rail).getByRole('link', { name: 'Plus' })).toHaveAttribute('aria-current', 'page')
+    expect(within(rail).getByRole('link', { name: 'Produits' })).toHaveAttribute('href', '/stock')
+    expect(screen.getByTestId('st-bandeau')).toHaveTextContent('Casiers')
+    // L'écran d'avant garde SON titre de page : pas de second titre au bandeau.
+    expect(screen.queryByRole('heading', { name: 'Casiers' })).toBeNull()
+    expect(screen.getByRole('main')).toHaveTextContent('écran')
+  })
+
+  it('un compte normal ne voit pas Achats', () => {
+    monter('/stock', { role: 'normal' })
+    expect(screen.queryByRole('link', { name: 'Achats' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Mouvements' })).toBeInTheDocument()
+  })
+
+  it('« Plus » range les écrans par usage, avec la sortie vers les autres applications', () => {
+    monter('/stock/plus', { enfant: <PlusStock /> })
+    expect(screen.getByRole('heading', { level: 1, name: 'Plus' })).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Qualité et pertes' })).getByRole('link', { name: /Lots et dates/ }))
+      .toHaveAttribute('href', '/stock/lots-entrepot')
+    expect(screen.getByRole('link', { name: 'Toutes les applications' })).toHaveAttribute('href', '/apps')
+    expect(screen.getByText('Gérant seulement')).toBeInTheDocument()
+  })
+})
+
+describe('CoqueStock — recherche', () => {
+  beforeEach(() => { vi.useFakeTimers(); stockApi.getProduits.mockReset() })
+  const taper = async (texte) => {
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Rechercher dans le stock' }), { target: { value: texte } })
+    await act(async () => { await vi.advanceTimersByTimeAsync(300) })
+  }
+
+  it('propose les articles trouvés par le serveur', async () => {
+    stockApi.getProduits.mockResolvedValue({ data: { results: [{ id: 7, nom: 'Onduleur Huawei 6 kW', sku: 'OND-HW-6K' }] } })
+    monter('/stock')
+    await taper('huawei')
+    expect(stockApi.getProduits).toHaveBeenCalledWith({ search: 'huawei', page_size: 6 }, { suppressErrorToast: true })
+    expect(screen.getByRole('link', { name: /Onduleur Huawei 6 kW/ })).toBeInTheDocument()
+  })
+
+  it('dit qu’il en reste d’autres quand la réponse a une page suivante', async () => {
+    stockApi.getProduits.mockResolvedValue({ data: { count: 40, next: '/x?page=2', results: Array.from({ length: 6 }, (_, i) => ({ id: i + 1, nom: `Panneau ${i}` })) } })
+    monter('/stock')
+    await taper('panneau')
+    expect(screen.getByText('34 autres articles correspondent : précisez la recherche.')).toBeInTheDocument()
+  })
+
+  it('dit qu’aucun article ne correspond, et dit une panne', async () => {
+    stockApi.getProduits.mockResolvedValueOnce({ data: [] }).mockRejectedValueOnce(new Error('panne'))
+    monter('/stock')
+    await taper('zz')
+    expect(screen.getByText('Aucun article ne porte « zz ».')).toBeInTheDocument()
+    await taper('zzz')
+    expect(screen.getByText(/n.a pas répondu/)).toBeInTheDocument()
+  })
+})
+
+describe('CoqueStock — téléphone', () => {
+  const routee = { ...config, routes: [...config.routes, { path: '/stock/aujourdhui', plein: true }, { path: '/stock/chercher', plein: true }, { path: '/stock/charger', plein: true }] }
+
+  it('remplace le rail par les quatre onglets', () => {
+    enTelephone()
+    monter('/stock/aujourdhui', { cfg: routee })
+    expect(screen.queryByTestId('st-bandeau')).toBeNull()
+    const onglets = screen.getByRole('navigation', { name: 'Onglets du stock' })
+    expect(within(onglets).getAllByRole('link').map((l) => l.textContent)).toEqual(['Accueil', 'Chercher', 'Chargements', 'Plus'])
+    expect(within(onglets).getByRole('link', { name: 'Accueil' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('sans écran d’accueil routé, laisse la barre de l’ERP', () => {
+    enTelephone()
+    monter('/stock', { cfg: { ...config, routes: config.routes.filter((r) => r.path !== '/stock/aujourdhui') } })
+    expect(screen.queryByRole('navigation', { name: 'Onglets du stock' })).toBeNull()
   })
 })
