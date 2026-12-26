@@ -10,8 +10,28 @@ export function quantite(valeur, unite = '') {
   const n = toNumber(valeur)
   if (n === null) return null
   const texte = formatNumber(n, { decimals: Number.isInteger(n) ? 0 : 2 })
-  return unite && !['u', 'unite', 'unité', 'pce'].includes(String(unite).toLowerCase()) ? `${texte} ${unite}` : texte
+  return unite && !['u', 'unite', 'unité', 'pce', 'pièce', 'piece'].includes(String(unite).toLowerCase()) ? `${texte} ${unite}` : texte
 }
+/** Unité d'un article. Sur `produits/`, `unite` est un IDENTIFIANT et le code est `unite_stock` ; dans les réponses des
+    gestes, du journal et d'aujourdhui/, `unite` est déjà le code. */
+export const uniteDe = (a) => a?.unite_stock ?? (typeof a?.unite === 'string' ? a.unite : '')
+/** Nom à dire au téléphone et dans une phrase. */
+export const nomCourt = (a) => a?.nom_court || a?.nom || ''
+// Mots de métier qui prennent la marque du pluriel ; une marque ou un modèle en tête du nom ne se met jamais au pluriel.
+const METIER = { panneau: 'panneaux', onduleur: 'onduleurs', batterie: 'batteries', variateur: 'variateurs', coffret: 'coffrets', connecteur: 'connecteurs', rail: 'rails',
+  crochet: 'crochets', pompe: 'pompes', disjoncteur: 'disjoncteurs', parafoudre: 'parafoudres', sectionneur: 'sectionneurs', compteur: 'compteurs', structure: 'structures' }
+/** 72, article → « 72 panneaux Jinko 710 Wc » ; 40 m → « 40 m de câble 6 mm² noir » ; mot de tête inconnu → « 3 × Jinko Tiger Neo ». */
+export function nombreDe(n, article) {
+  const nom = nomCourt(article)
+  const combien = quantite(n, uniteDe(article))
+  if (combien === null) return nom
+  const [tete, ...reste] = nom.split(' ')
+  const mot = tete.toLowerCase()
+  if (/[^\d\s.,]/.test(combien)) return /^câble$/i.test(tete) ? `${combien} de ${[mot, ...reste].join(' ')}` : `${combien} · ${nom}`
+  if (!METIER[mot]) return `${combien} × ${nom}`
+  return `${combien} ${[pluriel(toNumber(n), mot, METIER[mot]), ...reste].join(' ')}`
+}
+
 /** « Disponible » servi négatif (plus promis qu'en stock) : l'écran écrit 0 et « il en manque N » (règle 3). */
 export const libre = (disponible) => {
   const n = toNumber(disponible)
