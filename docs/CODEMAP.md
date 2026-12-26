@@ -1,7 +1,7 @@
 # CODEMAP — TAQINOR OS
 
 Generated from commit `dev-qah1-20260928` on 2026-09-28, regenerated from source by SOLMVP51 for the **MVP solaire** perimeter (Groupe SOLMVP: 47 backend apps left the code as migration shells, 36 frontend feature folders moved to `frontend/parked/`).
-Structure fingerprint: eddb11b8e41a6d4cad62d2b0b0d6c71371ef6217960a51b2379cb88887c6a803
+Structure fingerprint: 84c297ce6cedb1e7c63eb084796ca52e08fad8ed1445ab8da339173d052532af
 Plan fingerprint: 7d827af704344a044c43baf8cfefe07ef22a81ca4cf56f3a5a1436a4aadfa15a
 
 
@@ -257,7 +257,7 @@ Model counts are the real class count across `models*.py`/`models/`.
 | `uxviews` | `uxviews/` | 4 | Server-side saved views, favourites, recent screens, UX prefs (NTUX). |
 | `trash` | `trash/` | 1 | Cross-app 30-day recycle bin (`ElementSupprime`) + per-model restorer registry. |
 | `offlinesync` | `offlinesync/` | 1 | Single offline write outbox (`OfflineOperation`), one `operations/batch/` sync point. |
-| `onboarding` | `onboarding/` | 4 | « Premiers pas » checklist + product tours, auto-completed via `core.events`. `GET onboarding/progress/resume/` (ApiKey scope `read:licence`, pourcentage seul — NTDMO35) ; textes CSV `onboarding/export-textes.csv` / `import-textes.csv` (`textes_csv.py`, NTDMO36) ; webhook `onboarding.item_complete` (NTDMO34). |
+| `onboarding` | `onboarding/` | 8 | « Premiers pas » checklist + product tours, auto-completed via `core.events`. « Prise en main » (PEM, L5 26/12/2026, éteinte) : registre des gestes `registre_gestes.py` (chaque app déclare les siens dans `apps/<app>/prise_en_main.py`), `PriseEnMainAccord`/`Avancement`/`Ouverture`/`Reglages`, échantillons `contract_samples/prise_en_main_*.json` ; contrat `docs/audits/l5-onboarding/contrat-de-sortie.md`. `GET onboarding/progress/resume/` (ApiKey scope `read:licence`, pourcentage seul — NTDMO35) ; textes CSV `onboarding/export-textes.csv` / `import-textes.csv` (`textes_csv.py`, NTDMO36) ; webhook `onboarding.item_complete` (NTDMO34). |
 | `statuspage` | `statuspage/` | 6 | Public status page: components, incidents, 90-day uptime buckets, subscribers. `core` reads its models for SLA/uptime. |
 | `taches` | `taches/` | 21 | Gestionnaire de tâches et agenda personnel PRIVÉ par utilisateur : projets, tâches, plan du jour, rythme, rappels, agendas externes, jetons d'accès par usage (Siri, grande tuile, flux d'agenda), actions du Copilote (`agent_actions.py`), modèles de projet et duplication, étiquettes et vues enregistrées, suggestions venues de l'ERP (abonnés aux événements dans `receivers.py`) ; visible du SEUL rôle Administrateur (droit `taches_voir`) ; tâches planifiées `taches.nocturne` (03:00) et `taches.balayer` (chaque minute, coupe-circuit par société `reglages-societe/`) ; modules purs `moteur/` et `saisie/` ; dossier `docs/taches/README.md`. |
 | `contact` | `contact/` | 0 | Public landing contact form — **PARKED by flag** (`CONTACT_FORM_ENABLED=0` -> 404, no email). No models. |
