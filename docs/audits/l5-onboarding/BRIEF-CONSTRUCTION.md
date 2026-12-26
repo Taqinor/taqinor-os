@@ -60,3 +60,32 @@ Par tâche : fait / partiel / bloqué ; le SHA du commit ; la commande de vérif
 ce qui n'a PAS pu être vérifié ici ; les faits du code qui contredisent le texte de la tâche ; les notes hors périmètre.
 
 Before reporting progress, audit each claim against a tool result from this session. Only report work you can point to evidence for; if something is not yet verified, say so explicitly. If tests fail, say so with the output.
+
+## Formes posées par le socle (PEM1-PEM3, à utiliser telles quelles)
+Tout est sous `backend/django_core/apps/onboarding/`.
+1. Échantillons du contrat : `contract_samples/prise_en_main_{moi,suivi,registre}.json`, pour
+   `GET /api/django/onboarding/prise-en-main/{moi,suivi,registre}/`. Ils font foi pour toute réponse d'API et tout écran.
+2. `moi` : accorde, profil (debute|metier), referent{id,nom,role,telephone}, mot{texte,le,auteur}, plus_tard_le,
+   reponse_referent{reponse: vu_faire|pas_encore, le}, pret{le,par,valide_soi_meme}, geste_suivant,
+   paliers[{cle: aujourd_hui|cette_semaine|ensuite, titre, faits, total, termine_le, gestes[{cle,titre,pourquoi,
+   se_coche_quand,module,chemin,ancre,etat: a_faire|fait|sait_deja|nouveau,fait_le,preuve}]}]. `faits`/`total` ne
+   comptent jamais `sait_deja`.
+3. `registre` : les 24 clés de gestes sont dans cet échantillon ; `ancre` = `geste-<cle-en-tirets>` = la valeur de
+   l'attribut `data-aide` à poser sur l'élément d'écran.
+4. Déclarer un geste, dans `apps/<app>/prise_en_main.py` :
+   `from apps.onboarding.registre_gestes import GestePriseEnMain, declarer` puis
+   `GESTES = declarer(GestePriseEnMain(cle=…, …), …)` (arguments nommés seulement).
+5. `preuve` : `'ouverture'` (sans `lire`) | `'fait'` → `lire(user, depuis)` | `'evenement:nom[,nom2]'` →
+   `lire(**kwargs_du_signal)`. `lire` rend `(auteur, le, texte)` ou None.
+6. `collecter_gestes()` → dict clé→geste trié ; `gestes_pour(user)` ; `RegistreGestesError` ; `PALIERS`.
+7. Modèles (tous `TenantModel`) : `PriseEnMainAccord` (user OneToOne, related `prise_en_main` ; accorde, accorde_par,
+   accorde_le, profil, referent, mot, mot_par, mot_le, plus_tard_le, reponse_referent, reponse_referent_le, pret_le,
+   pret_par, valide_soi_meme) ; `PriseEnMainAvancement` (user, cle, version, etat, fait_le, preuve, sait_deja_par ;
+   unique user+cle) ; `PriseEnMainOuverture` (user, cle, nombre, premiere_le, derniere_le) ; `PriseEnMainReglages`
+   (gestes_masques, proposer_nouveaux_comptes ; un par société).
+8. À corriger en PEM4/PEM5 : `gestes_pour` compare le NOM exact du rôle ; les rôles semés « Commercial terrain » et
+   « Technicien responsable » ne recevraient aucun geste. Un geste se donne à qui a le droit (`has_erp_permission`)
+   ET dont le rôle appartient à la famille visée (Commercial*, Technicien*) — décider par le droit d'abord.
+9. Base de test locale : Postgres 16 tourne dans le conteneur (paquet pgvector installé). Crée TA base
+   (`createdb pem_<lettre>`), ne réutilise pas celles d'une autre lane. Un `migrate` complet prend plus de 25 minutes :
+   lance les tests de tes modules avec `--keepdb`, pas un migrate à vide.
