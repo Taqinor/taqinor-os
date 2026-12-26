@@ -10,7 +10,7 @@ from rest_framework import serializers
 from ..erreurs_achats import controler_capacite_bcf, EtatIncompatible, IntrouvableMetier
 from ..utils.params import corps_objet, id_requete_ou_400
 from ..corps_achats import (
-    BcfConfirmerCorps, BcfEnvoyerEmailCorps, BcfRecevoirCorps, BcfReviserCorps, valider_corps)
+    BcfConfirmerCorps, BcfEnvoyerEmailCorps, BcfReviserCorps, valider_corps)
 from ..openapi_helpers import (
     BINARY, DATE_OU_VIDE, ID_ENTIER, ID_OU_VIDE, INT, LISTE, P, PDF, STR, corps, detail_reponse,
 )
@@ -20,6 +20,10 @@ from core.viewsets import CompanyScopedModelViewSet
 from apps.ventes.utils.references import create_with_reference
 from ..models import Fournisseur, BonCommandeFournisseur, ReceptionFournisseur
 from ..serializers import BonCommandeFournisseurSerializer, FactureFournisseurSerializer
+from ..trop_recu import (
+    BcfRecevoirAvecNoteCorps, BcfRecuSerializer, lignes_trop_recu, note_reception)
+from ..envoi_fournisseur import (
+    ConfirmerEnvoiCorps, LienWhatsappCorps, tracer_echec_courriel, tracer_envoi)
 from authentication.permissions import LectureDuModule, IsAdminRole, HasPermissionOrLegacy
 import logging
 
@@ -30,7 +34,7 @@ WRITE_ACTIONS = ['create', 'update', 'partial_update']
 # ASTK17 — gestes « commander » gardés par ``achats_commander``.
 COMMANDER_ACTIONS = WRITE_ACTIONS + [
     'envoyer', 'annuler', 'rouvrir', 'confirmer', 'reviser', 'dupliquer',
-    'fusionner', 'whatsapp', 'envoyer_email',
+    'fusionner', 'whatsapp', 'envoyer_email', 'confirmer_envoi',
 ]
 
 # NOTE: ce module fait partie du découpage de l'ancien views.py monolithe
@@ -162,9 +166,10 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
             return True
         return False
 
-    @extend_schema(request=None, responses=corps('BcfWhatsappReponse', wa_url=serializers.CharField(),
-                                                 phone=serializers.CharField(), message=serializers.CharField(),
-                                                 url=serializers.CharField(), statut=serializers.CharField()))
+    @extend_schema(request=LienWhatsappCorps, responses=corps(
+        'BcfWhatsappReponse', wa_link=serializers.CharField(), wa_url=serializers.CharField(),
+        phone=serializers.CharField(), message=serializers.CharField(),
+        url=serializers.CharField(), statut=serializers.CharField()))
     @action(detail=True, methods=['post'], url_path='whatsapp')
     def whatsapp(self, request, pk=None):
         """QS3 — Lien wa.me PRÊT à envoyer vers le FOURNISSEUR + lien tokenisé
@@ -175,13 +180,18 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
         (30 j) vers le PDF du BCF — destiné au FOURNISSEUR (il voit légitimement
         les prix d'achat), imprévisible + expirant, jamais surfacé côté client.
 
-        Marque le BCF « envoyé » (idempotent, ne régresse jamais RECU/ANNULE).
+        Marque le BCF « envoyé » (idempotent, ne régresse jamais RECU/ANNULE),
+        sauf avec ``{"marquer": false}`` : le lien est rendu, rien ne change.
         Le numéro vient de ``fournisseur.telephone``. 400 si aucun numéro."""
         from apps.ventes.utils.phone import normalize_phone_e164
         from apps.ventes.utils.whatsapp import build_wa_url
         from apps.ventes.services import bcf_share_url
 
         bc = self.get_object()
+        saisie = valider_corps(LienWhatsappCorps, request)
+        # Absent d'un formulaire, un booléen vaudrait « faux » : lu seulement
+        # s'il est envoyé.
+        marquer = 'marquer' not in request.data or saisie['marquer']
         # ASTK22 — même garde d'approbation que `envoyer` : aucune commande
         # non approuvée ne part chez le fournisseur.
         refus = self._refus_approbation(bc)
@@ -199,7 +209,8 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
             f'Voici notre bon de commande {bc.reference}. '
             f'Vous pouvez le consulter ici : {url}\n\n'
             f'Merci de nous confirmer la disponibilité.')
-        self._mark_bcf_envoye(bc)
+        if marquer:
+            self._mark_bcf_envoye(bc)
         try:
             from apps.audit.recorder import record
             from apps.audit.models import AuditLog
@@ -209,8 +220,9 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
             logger.warning(
                 "bon_commande_fournisseur.BonCommandeFournisseurViewSet.whatsapp "
                 ": erreur ignorée (mode dégradé)", exc_info=True)
+        lien = build_wa_url(phone, message)
         return Response({
-            'wa_url': build_wa_url(phone, message),
+            'wa_link': lien, 'wa_url': lien,
             'phone': phone, 'message': message, 'url': url,
             'statut': bc.statut,
         })
@@ -261,6 +273,7 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
             logger.warning(
                 "bon_commande_fournisseur.BonCommandeFournisseurViewSet.envoyer_email "
                 ": PDF indisponible, envoi refusé", exc_info=True)
+            tracer_echec_courriel(bc, request.user)
             return Response(
                 {'detail': "PDF du bon de commande indisponible : rien n'est parti."},
                 status=status.HTTP_502_BAD_GATEWAY)
@@ -281,11 +294,13 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
             reference=bc.reference, user=request.user)
         if not ok:
             # AAPV46 : l'e-mail n'est pas parti -> le BCF reste en brouillon.
+            tracer_echec_courriel(bc, request.user)
             return Response({
                 'detail': "L'e-mail n'est pas parti : le bon de commande reste en brouillon.",
                 'log_id': log.id, 'email_statut': log.statut, 'statut': bc.statut,
             }, status=status.HTTP_502_BAD_GATEWAY)
         self._mark_bcf_envoye(bc)
+        tracer_envoi(bc, 'courriel', request.user)
         try:
             from apps.audit.recorder import record
             from apps.audit.models import AuditLog
@@ -534,6 +549,31 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
         self._mark_bcf_envoye(bc)
         return Response(self.get_serializer(bc).data)
 
+    @extend_schema(request=ConfirmerEnvoiCorps,
+                   responses={200: BonCommandeFournisseurSerializer, 409: detail_reponse()})
+    @action(detail=True, methods=['post'], url_path='confirmer-envoi')
+    def confirmer_envoi(self, request, pk=None):
+        """« L'avez-vous envoyé ? » — oui : la commande passe « envoyée ».
+
+        Mêmes gardes que ``envoyer`` ; 409 hors brouillon."""
+        bc = self.get_object()
+        canal = valider_corps(ConfirmerEnvoiCorps, request)['canal']
+        with transaction.atomic():
+            # Verrou : deux réponses simultanées n'écrivent qu'un envoi.
+            bc = BonCommandeFournisseur.objects.select_for_update().get(
+                pk=bc.pk, company=request.user.company)
+            if bc.statut != BonCommandeFournisseur.Statut.BROUILLON:
+                return Response(
+                    {'detail': 'Seule une commande en brouillon peut être '
+                               'marquée envoyée.'},
+                    status=status.HTTP_409_CONFLICT)
+            refus = self._refus_approbation(bc)
+            if refus is not None:
+                return refus
+            self._mark_bcf_envoye(bc)
+            tracer_envoi(bc, canal, request.user)
+        return Response(self.get_serializer(self.get_object()).data)
+
     @extend_schema(request=corps('BcfAnnulerCorps', motif_annulation=serializers.CharField(
                        validators=[RegexValidator(MOTIF_NON_BLANC_SANS_NUL)])),
                    responses={200: BonCommandeFournisseurSerializer, 409: detail_reponse()})
@@ -722,13 +762,14 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
         en_retard = bcf_en_retard_list(request.user.company)
         return Response(self.get_serializer(en_retard, many=True).data)
 
-    @extend_schema(request=BcfRecevoirCorps,
-                   responses={200: BonCommandeFournisseurSerializer, 409: detail_reponse()})
+    @extend_schema(request=BcfRecevoirAvecNoteCorps,
+                   responses={200: BcfRecuSerializer, 409: detail_reponse()})
     @action(detail=True, methods=['post'], url_path='recevoir')
     def recevoir(self, request, pk=None):
         """Réception (totale ou partielle) — incrémente le stock par ENTREE.
 
-        Corps : {"receptions": [{"ligne": <id>, "quantite": <int>}, ...]}.
+        Corps : {"receptions": [{"ligne": <id>, "quantite": <int>}, ...],
+        "note": <texte facultatif>}. ``quantite`` est le COMPTÉ.
         Idempotent/sûr : on ne reçoit jamais plus que le reste dû ; le stock
         n'augmente que des quantités effectivement reçues.
 
@@ -739,15 +780,16 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
         directe chantier), événement de confirmation (GR/IR, réservation MTO,
         séries), annulation et facturation sont donc IDENTIQUES par les deux
         portes ; la réception créée est visible, annulable et facturable. Une
-        quantité non entière répond 400 (plus de ``int()`` muet). Réponse
-        inchangée : le BCF sérialisé.
+        quantité non entière répond 400 (plus de ``int()`` muet). Réponse :
+        le BCF sérialisé, plus ``trop_recu`` (liste vide s'il n'y en a pas)
+        et ``reception`` {id, reference}.
         """
         # ACNC23 — même ``Idempotency-Key`` + même corps ⇒ une seule réception.
         return self._avec_idempotence(request, lambda: self._recevoir(request), suffixe=f'recevoir.{pk}')
 
     def _recevoir(self, request):
         bc = self.get_object()
-        receptions = valider_corps(BcfRecevoirCorps, request)['receptions']
+        saisie = valider_corps(BcfRecevoirAvecNoteCorps, request)
         if bc.statut in (
             BonCommandeFournisseur.Statut.BROUILLON,
             BonCommandeFournisseur.Statut.ANNULE,
@@ -767,8 +809,8 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
         from ..services import (
             convertir_en_unites_stock, resoudre_conditionnement,
         )
-        plan = []
-        for rec in receptions:
+        plan, series_en_trop = [], []
+        for rec in saisie['receptions']:
             ligne_id = rec['ligne']
             ligne = lignes.get(ligne_id)
             # ASTK2 — une ligne (héritée) pointant le produit d'une autre
@@ -796,18 +838,20 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
                         {'detail': 'Conditionnement introuvable.'},
                         status=status.HTTP_404_NOT_FOUND)
                 qte = convertir_en_unites_stock(qte, conditionnement)
-            # Plafonnement au reste dû — jamais plus que commandé (idempotence).
-            qte = min(qte, ligne.quantite_restante)
+            # La ligne de réception garde le COMPTÉ ; seule la confirmation
+            # plafonne au reste dû et dit le surplus (``trop_recu``).
+            compte, qte = qte, min(qte, ligne.quantite_restante)
             series = rec.get('numeros_serie') or []
             from ..services import motif_series_en_trop  # ACHT122/AAPV68 : règle unique
-            motif_series = motif_series_en_trop(len(series), qte)
+            motif_series = motif_series_en_trop(len(series), compte)
             if motif_series:
                 return Response({'detail': motif_series}, status=status.HTTP_400_BAD_REQUEST)
-            if qte > 0:
-                plan.append((ligne, qte, series, (rec.get('numero_lot') or '').strip() or None,
+            series_en_trop += series[qte:]  # leurs unités n'entrent pas
+            if compte > 0:
+                plan.append((ligne, compte, series[:qte], (rec.get('numero_lot') or '').strip() or None,
                              rec.get('date_peremption')))  # AAPV39
 
-        if not plan:
+        if not any(ligne.quantite_restante > 0 for ligne, *_reste in plan):
             return Response(
                 {'detail': 'Rien à recevoir (quantités déjà reçues).'},
                 status=status.HTTP_409_CONFLICT,
@@ -825,7 +869,7 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
                         statut=ReceptionFournisseur.Statut.BROUILLON,
                         date_reception=today, recu_par=request.user,
                         created_by=request.user,
-                        note=f'Réception par le BCF {bc.reference}')
+                        note=note_reception(bc, saisie.get('note'), series_en_trop))
 
                 reception = create_with_reference(
                     ReceptionFournisseur, 'REC', bc.company, _creer)
@@ -846,7 +890,8 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
             return Response(
                 {'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         bc.refresh_from_db()
-        return Response(self.get_serializer(bc).data)
+        bc.trop_recu, bc.reception = lignes_trop_recu(reception), reception
+        return Response(BcfRecuSerializer(bc, context=self.get_serializer_context()).data)
 
     @extend_schema(responses={PDF: BINARY})
     @action(detail=True, methods=['get'], url_path='pdf')
