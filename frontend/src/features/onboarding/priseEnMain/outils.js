@@ -1,0 +1,53 @@
+/* PEM45/46 — jetons (maquettes `Dir*`, LANGAGE.md), dates, erreurs et lecture du Directeur. */
+import { useEffect, useState } from 'react'
+import { fuseauMaroc } from '../../../lib/dateLocale'
+
+// Jetons du langage v2, clair puis sombre.
+export const PAGE = [
+  '[--e:#0c1335] dark:[--e:#f3f5fb] [--d:#4a5072] dark:[--d:#a4abcb] [--l:#656b8c] dark:[--l:#8087a9]',
+  '[--s:#fff] dark:[--s:#121a3f] [--f:#f5f4f0] dark:[--f:#1a2350] [--p:#ebe9e2] dark:[--p:#2a3566]',
+  '[--t:rgba(12,19,53,0.08)] dark:[--t:rgba(255,255,255,0.14)] [--v:#1e7a57] dark:[--v:#3dbe8b]',
+  '[--af:#fbf6e6] dark:[--af:#2b2a2a] [--ab:#efdfae] dark:[--ab:#6b5a22] [--at:#5b4a12] dark:[--at:#f0d48a]',
+  'mx-auto max-w-[1364px] tabular-nums text-left text-[color:var(--e)]',
+].join(' ')
+export const CARTE = 'rounded-[22px] bg-[var(--s)] shadow-[0_8px_24px_rgba(12,19,53,0.07),0_1px_2px_rgba(12,19,53,0.06)]'
+export const TITRE = 'm-0 font-[family-name:var(--font-display)] font-semibold tracking-[-0.01em]'
+const BASE = 'inline-flex items-center justify-center gap-2 border-0 font-semibold no-underline cursor-pointer disabled:cursor-default disabled:opacity-50'
+export const OR = `${BASE} h-[52px] rounded-[14px] bg-[#e2b54a] px-6 text-[15px] !font-bold text-[#0c1335] shadow-[0_8px_20px_rgba(201,154,43,0.36),inset_0_1px_0_rgba(255,255,255,0.45)]`
+export const BOUTON = `${BASE} min-h-11 rounded-xl bg-[var(--f)] px-4 text-sm text-[color:var(--e)]`
+export const LIEN = `${BASE} min-h-11 bg-transparent px-1 text-[13px] text-[#1f4fd8] dark:text-[#8fb0ff]`
+export const CHAMP = 'box-border min-h-11 w-full rounded-xl border border-solid border-[var(--t)] bg-[var(--s)] px-3 text-sm text-[color:var(--e)]'
+
+const format = (instant, fuseau, options) => new Intl.DateTimeFormat('fr-FR', { timeZone: fuseau, ...options }).format(instant)
+const JOUR = { weekday: 'short', day: 'numeric', month: 'short' }
+// Une date seule (« 2026-12-28 ») ne change pas de jour avec le fuseau.
+export const dateSeule = (iso, options = JOUR) => format(new Date(`${iso}T12:00:00Z`), 'UTC', options)
+export const jour = (iso) => format(new Date(iso), fuseauMaroc(new Date(iso)), JOUR)
+export const jourHeure = (iso) => {
+  const d = new Date(iso)
+  const heure = format(d, fuseauMaroc(d), { hour: 'numeric', minute: '2-digit' }).replace(':', ' h ').replace(/^0(?=\d h)/, '')
+  return `${jour(iso)} ${heure}`
+}
+export const prenom = (nom) => nom.split(' ')[0]
+export const gestesDe = (fiche) => fiche.paliers.flatMap((p) => p.gestes)
+
+// Le message du serveur, rangé par champ ; `detail` quand il n'en nomme aucun.
+export function erreursDe(erreur) {
+  const corps = erreur?.response?.data
+  if (!corps || typeof corps !== 'object') return { detail: 'La demande n’a pas abouti. Réessayez.' }
+  return Object.fromEntries(Object.entries(corps).map(([champ, m]) => [champ, [m].flat().join(' ')]))
+}
+
+/* Charge une lecture ; `indisponible` quand l'API répond 404 (interrupteur éteint). */
+export function useLecture(lire) {
+  const [etat, setEtat] = useState({ donnees: null, erreur: null })
+  useEffect(() => {
+    let vivant = true
+    lire().then(
+      (donnees) => vivant && setEtat({ donnees, erreur: null }),
+      (e) => vivant && setEtat({ donnees: null, erreur: e }),
+    )
+    return () => { vivant = false }
+  }, [lire])
+  return { ...etat, remplacer: (donnees) => setEtat({ donnees, erreur: null }) }
+}
