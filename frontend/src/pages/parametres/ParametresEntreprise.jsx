@@ -222,6 +222,7 @@ export default function ParametresEntreprise() {
     // Ramadan « YYYY-MM-DD » ou vides). Défauts = ceux du Guide de Meryem,
     // avec la scission du 07/09/2026 : message dès 08:30, appel jamais avant
     // 09:00.
+    heure_depart_depot: '', // ACHT1951 — vide = non réglée, rien n'est affiché
     message_heure_debut: '08:30',
     appel_heure_debut: '09:00',
     appel_heure_fin: '20:00',
@@ -692,6 +693,7 @@ export default function ParametresEntreprise() {
       lead_sla_hours: profile.lead_sla_hours ?? '',
       dgi_export_actif: profile.dgi_export_actif ?? false,
       // MRY28/MRY8 — fenêtres de contact (message ≠ appel, 07/09/2026).
+      heure_depart_depot: profile.heure_depart_depot ?? '',
       message_heure_debut: profile.message_heure_debut ?? '08:30',
       appel_heure_debut: profile.appel_heure_debut ?? '09:00',
       appel_heure_fin: profile.appel_heure_fin ?? '20:00',
@@ -848,6 +850,7 @@ export default function ParametresEntreprise() {
         lead_sla_hours: keepNum(f.lead_sla_hours),
         // MRY28/MRY8 — fenêtres de contact : dates Ramadan vides = null (jamais
         // une période devinée), heures conservées telles quelles (« HH:MM »).
+        heure_depart_depot: f.heure_depart_depot || null,
         message_heure_debut: f.message_heure_debut || '08:30',
         appel_heure_debut: f.appel_heure_debut || '09:00',
         appel_heure_fin: f.appel_heure_fin || '20:00',

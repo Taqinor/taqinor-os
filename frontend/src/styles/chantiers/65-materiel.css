@@ -116,10 +116,10 @@
   background: color-mix(in srgb, var(--ch-or) 16%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ch-or) 50%, transparent);
 }
-/* Six ou sept jours : date courte et état tiennent chacun sur UNE ligne. */
+/* Six ou sept jours : date et état tiennent chacun sur UNE ligne, sept dans 60 px. */
 .chantiers-v2 .mat-sept ul.mat-sept__serre { gap: 4px; }
 .chantiers-v2 .mat-sept__serre .mat-sept__jour { flex: 1 1 0; padding: 0 4px; align-items: center; white-space: nowrap; }
-.chantiers-v2 .mat-sept__serre .mat-sept__jour span { gap: 2px; }
+.chantiers-v2 .mat-sept__serre .mat-sept__jour span { gap: 4px; }
 .chantiers-v2 .mat-sept__serre .mat-sept__jour span > b { width: auto; }
 
 /* Trois compteurs */

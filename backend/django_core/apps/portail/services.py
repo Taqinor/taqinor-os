@@ -394,6 +394,15 @@ def provisionner_compte_portail_client(company, client_id, avec_envoi=False):
                   _envoyer_identifiants_portail(user, mot_de_passe, company))
 
 
+def phrase_du_provisionnement(cree, envoye):
+    """Le résultat dit au bureau — AMSG58 : « envoyé » seulement si l'e-mail
+    est réellement parti."""
+    if not cree:
+        return 'Un accès portail existe déjà pour ce client.'
+    return ('Accès portail créé — mot de passe temporaire envoyé par email.' if envoye
+            else 'Accès portail créé — e-mail non opérationnel : identifiants non envoyés.')
+
+
 # ── NTPRT4 — Provisionnement d'un VRAI compte utilisateur portail partenaire ─
 #
 # Même mécanique que NTPRT2 ci-dessus, pour ``crm.Partenaire`` (apporteurs/

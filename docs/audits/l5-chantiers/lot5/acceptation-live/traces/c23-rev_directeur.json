@@ -1,0 +1,221 @@
+{
+ "etape": "c23",
+ "taches": [
+  "APOD14",
+  "APOD21",
+  "APOD22"
+ ],
+ "sha_servi": "51fbb9b14",
+ "date": "2026-12-26T16:47:37.047Z",
+ "jour_du_semis": "2026-12-26",
+ "profil": "rev_directeur",
+ "taille": "1440x900",
+ "gestes": [
+  {
+   "quoi": "client B présent",
+   "attendu": "ZC Repreneur — test",
+   "lu": "ZC Repreneur — test",
+   "ok": true
+  },
+  {
+   "quoi": "au départ : contrat signé, chantier clôturé",
+   "attendu": "signe / cloture",
+   "lu": "[\"signe\",\"cloture\"]",
+   "ok": true
+  },
+  {
+   "quoi": "au portail de A au départ : contrat, bon de livraison, PV définitif",
+   "attendu": "au moins 3 documents, dont un contrat, un bon de livraison, un PV définitif",
+   "lu": "[\"Bon de livraison CHT-202612-0050\",\"PV de réception définitive CHT-202612-0050\",\"Contrat d'installation CTR-202612-0050\",\"Contrat d'installation CTR-202612-0050 (traduction arabe)\"]",
+   "ok": true
+  },
+  {
+   "quoi": "1. « Rouvrir » un acte signé",
+   "attendu": "clic",
+   "lu": "clic",
+   "ok": true
+  },
+  {
+   "quoi": "1. le dialogue dit le retrait du portail du client",
+   "attendu": "/retir[ée]s? du portail/i",
+   "lu": "n brouillon à faire signer de nouveau ; ses PDF signés sont retirés du portail du client jusqu'à sa nouvelle signature ; la version signée et sa preuve restent conservées. Le geste sera inscrit au journal d'activité. | Motif (facultatif) | Annuler | Passer out",
+   "ok": true
+  },
+  {
+   "quoi": "1. « Annuler » : le contrat est toujours signé",
+   "attendu": "signe",
+   "lu": "signe",
+   "ok": true
+  },
+  {
+   "quoi": "2. le dialogue dit A → B",
+   "attendu": "/client : .* → /i",
+   "lu": "ifiable. Le chantier clôturé CHT-202612-0050 sera modifié — client : ZC Actes — test → ZC Repreneur — test . Déjà remis à ZC Actes — test sur son portail : Bon de livraison CHT-202612-0050, PV de réception définitive CHT-202612-0050, Contrat d'installation CTR",
+   "ok": true
+  },
+  {
+   "quoi": "2. chaque document remis à A est nommé, aucun document non partagé",
+   "attendu": "« Déjà remis à A sur son portail : … » avec Bon de livraison CHT-202612-0050, PV de réception définitive CHT-202612-0050, Contrat d'installation CTR-202612-0050, Contrat d'installation CTR-202612-0050 (traduction arabe)",
+   "lu": "{\"dialogue\":\"Déjà remis à ZC Actes — test sur son portail : Bon de livraison CHT-202612-0050, PV de réception définitive CHT-202612-0050, Contrat d'installation CTR-202612-0050, Contrat d'installation CTR-202612-0050 (traduction arabe).\",\"manquent\":[],\"en_trop\":[]}",
+   "ok": true
+  },
+  {
+   "quoi": "2. le chantier est au client B",
+   "attendu": "ZC Repreneur — test",
+   "lu": "ZC Repreneur — test",
+   "ok": true
+  },
+  {
+   "quoi": "3. portail de A : ces documents n’y sont plus",
+   "attendu": "aucun",
+   "lu": "[]",
+   "ok": true
+  },
+  {
+   "quoi": "3. portail de B : aucun document établi au nom de A (D-CHL5-66)",
+   "attendu": "aucun",
+   "lu": "[]",
+   "ok": true
+  },
+  {
+   "quoi": "3. l’onglet Contrats dit pourquoi",
+   "attendu": "/signé au nom de l'ancien client/",
+   "lu": "-0050 | Signé le 26/12/2026 par ZC Actes — test | Établi et signé au nom de l'ancien client : il reste dans l'historique du chantier, le client d'aujourd'hui ne le reçoit pas. | Aperçu (PDF) | Modifier | Régénérer | Rouvrir | Envoyer par WhatsApp | Télécharger",
+   "ok": true
+  },
+  {
+   "quoi": "4. remis à A : les documents reviennent à A, B n’a rien",
+   "attendu": [
+    "Bon de livraison CHT-202612-0050",
+    "PV de réception définitive CHT-202612-0050",
+    "Contrat d'installation CTR-202612-0050",
+    "Contrat d'installation CTR-202612-0050 (traduction arabe)"
+   ],
+   "lu": "[{\"nom\":\"Bon de livraison CHT-202612-0050\",\"A\":true,\"B\":false},{\"nom\":\"PV de réception définitive CHT-202612-0050\",\"A\":true,\"B\":false},{\"nom\":\"Contrat d'installation CTR-202612-0050\",\"A\":true,\"B\":false},{\"nom\":\"Contrat d'installation CTR-202612-0050 (traduction arabe)\",\"A\":true,\"B\":false}]",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [
+  "409 POST /api/django/documents/actes/76/rouvrir/ :: Cet acte est signé : il ne se rouvre pas.",
+  "409 PATCH /api/django/installations/chantiers/117/ :: Chantier clôturé — champ gelé, non modifiable.",
+  "409 PATCH /api/django/installations/chantiers/117/ :: Chantier clôturé — champ gelé, non modifiable."
+ ],
+ "console_erreurs": [
+  "Failed to load resource: the server responded with a status of 409 (Conflict)",
+  "Failed to load resource: the server responded with a status of 409 (Conflict)",
+  "Failed to load resource: the server responded with a status of 409 (Conflict)"
+ ],
+ "captures": [
+  "c23-….png",
+  "c23-….png",
+  "c23-….png",
+  "c23-….png",
+  "c23-….png"
+ ],
+ "notes": [
+  "passe-outre hors écran : GESTE joué : contrat émis → HTTP 200",
+  "passe-outre hors écran : GESTE joué : contrat signé sur place → HTTP 200",
+  "passe-outre hors écran : GESTE joué : bon de livraison signé → HTTP 200",
+  "passe-outre hors écran : GESTE joué : réception prononcée (chantier Réceptionné, date de réception posée) → HTTP 200",
+  "passe-outre hors écran : GESTE joué : réception définitive prononcée → HTTP 200",
+  "passe-outre hors écran : GESTE joué : chantier clôturé → HTTP 200",
+  "PV définitif émis : HTTP 200, bon de livraison : HTTP 200"
+ ],
+ "verdict": "PASS",
+ "clients": {
+  "A": {
+   "id": 2681,
+   "nom": "ZC Actes — test"
+  },
+  "B": {
+   "id": 2682,
+   "nom": "ZC Repreneur — test"
+  },
+  "regle": "reemission"
+ },
+ "contrat_depart": {
+  "statut": "brouillon"
+ },
+ "partages_depart": [
+  {
+   "id": 7,
+   "nom": "Bon de livraison CHT-202612-0050",
+   "clients": [
+    2681
+   ]
+  },
+  {
+   "id": 8,
+   "nom": "PV de réception définitive CHT-202612-0050",
+   "clients": [
+    2681
+   ]
+  },
+  {
+   "id": 5,
+   "nom": "Contrat d'installation CTR-202612-0050",
+   "clients": [
+    2681
+   ]
+  },
+  {
+   "id": 6,
+   "nom": "Contrat d'installation CTR-202612-0050 (traduction arabe)",
+   "clients": [
+    2681
+   ]
+  }
+ ],
+ "partages_B": [
+  {
+   "id": 7,
+   "nom": "Bon de livraison CHT-202612-0050",
+   "clients": []
+  },
+  {
+   "id": 8,
+   "nom": "PV de réception définitive CHT-202612-0050",
+   "clients": []
+  },
+  {
+   "id": 5,
+   "nom": "Contrat d'installation CTR-202612-0050",
+   "clients": []
+  },
+  {
+   "id": 6,
+   "nom": "Contrat d'installation CTR-202612-0050 (traduction arabe)",
+   "clients": []
+  }
+ ],
+ "partages_retour": [
+  {
+   "id": 7,
+   "nom": "Bon de livraison CHT-202612-0050",
+   "clients": [
+    2681
+   ]
+  },
+  {
+   "id": 8,
+   "nom": "PV de réception définitive CHT-202612-0050",
+   "clients": [
+    2681
+   ]
+  },
+  {
+   "id": 5,
+   "nom": "Contrat d'installation CTR-202612-0050",
+   "clients": [
+    2681
+   ]
+  },
+  {
+   "id": 6,
+   "nom": "Contrat d'installation CTR-202612-0050 (traduction arabe)",
+   "clients": [
+    2681
+   ]
+  }
+ ]
+}

@@ -18,14 +18,14 @@ from rest_framework_simplejwt.tokens import AccessToken
 from apps.automation.models import ActionType, AutomationRule, TriggerType
 from apps.parametres.models_company import CompanyProfile
 from apps.parametres.montants_reglages import (
-    CHAMPS_ADMINISTRATEUR, CHAMPS_ARGENT, CHAMPS_COMMISSION, CLES_ARGENT_REGLE, ecarter,
-    montants_visibles, retirer,
+    CHAMPS_ADMINISTRATEUR, CHAMPS_ARGENT, CHAMPS_COMMISSION, CLES_ARGENT_REGLE,
+    VALEUR_RESERVEE, ecarter, montants_visibles, retirer,
 )
 from apps.parametres.serializers_company import CompanyProfileSerializer
 from apps.parametres.views_config import PROFILE_CONFIG_FIELDS
 from apps.roles.models import Role
 from apps.roles.permissions_registre import (
-    COMMERCIAL_PERMISSIONS, COMMERCIAL_RESP_PERMISSIONS,
+    ADMIN_PERMISSIONS, COMMERCIAL_PERMISSIONS, COMMERCIAL_RESP_PERMISSIONS,
     DIRECTEUR_PERMISSIONS, TECHNICIEN_PERMISSIONS, TECHNICIEN_RESP_PERMISSIONS,
 )
 from authentication.models import Company
@@ -63,7 +63,7 @@ NON_ARGENT = {
         'facteur_co2_reseau_date garantie_production_autorisee '
         'garantie_production_validation overage_seuil_pct',
     'délais, horaires, compteurs':
-        'delai_visite_technique delai_installation '
+        'delai_visite_technique delai_installation heure_depart_depot '
         'delai_intervention_suivi_heures delai_reception_definitive_mois '
         'lead_sla_hours lead_sla_deassign_hours message_heure_debut '
         'appel_heure_debut appel_heure_fin vendredi_pause_debut '
@@ -213,6 +213,41 @@ class ClassementSansBaseTests(SimpleTestCase):
             {'champ': 'commission_mode', 'motif': texte_libre.MOTIF_RESERVE},
             {'champ': 'remise_max_pct', 'motif': texte_libre.MOTIF_RESERVE}])
 
+    def test_journal_commission_et_prix_cible_au_directeur_seul(self):
+        """Le changement se lit par tous, ses valeurs par le Directeur seul,
+        dans les trois lectures du journal ; la ligne n'est pas modifiée."""
+        from django.contrib.contenttypes.models import ContentType
+
+        from apps.audit.models import AuditLog
+        from apps.audit.serializers import AuditLogSerializer
+        from apps.parametres.models import SettingsAuditLog
+        from apps.parametres.serializers_audit import SettingsAuditLogSerializer
+        from apps.reporting.insights import _resume_reglage
+        profil = ContentType(app_label='parametres', model='companyprofile')
+        lecteurs = ((_requete(DIRECTEUR_PERMISSIONS), True), (_requete(ADMIN_PERMISSIONS), False),
+                    (None, False))
+        for champ in sorted(CHAMPS_ADMINISTRATEUR) + ['nom']:
+            reglage = SettingsAuditLog(
+                section='entreprise', field=champ, field_label='Réglage',
+                old_value='7311', new_value='7322')
+            entree = AuditLog(changes=[{'field': champ, 'old': '7311', 'new': '7322'}])
+            entree._state.fields_cache['content_type'] = profil
+            for requete, directeur in lecteurs:
+                lisible = directeur or champ == 'nom'
+                with self.subTest(champ=champ, directeur=directeur, requete=bool(requete)):
+                    contexte = {'request': requete}
+                    ligne = SettingsAuditLogSerializer(reglage, context=contexte).data
+                    self.assertEqual(ligne['field'], champ)
+                    self.assertEqual(
+                        (ligne['old_value'], ligne['new_value']),
+                        ('7311', '7322') if lisible else (VALEUR_RESERVEE,) * 2)
+                    for texte in (
+                            _resume_reglage(reglage, getattr(requete, 'user', None)),
+                            AuditLogSerializer(context=contexte).get_detail(entree)):
+                        self.assertEqual('7311' in texte and '7322' in texte, lisible, texte)
+                        self.assertEqual(VALEUR_RESERVEE in texte, not lisible, texte)
+            self.assertEqual((reglage.old_value, reglage.new_value), ('7311', '7322'))
+
 
 #: profil -> (droits, voit les montants, statut de l'export de configuration)
 PROFILS = {
@@ -293,6 +328,32 @@ class ReglagesArgentParLaRouteTests(TestCase):
                             'referral_enabled', 'tva_standard'):
                     self.assertIn(cle, r.data)
                 self.assertEqual('9876.00' in r.content.decode(), nom in ADMINISTRATEURS)
+
+    def test_journal_par_les_routes(self):
+        from django.contrib.contenttypes.models import ContentType
+
+        from apps.audit.models import AuditLog
+        from apps.parametres.models import SettingsAuditLog
+        self.apis['Administrateur'] = self._api(
+            98, 'Administrateur', [*ADMIN_PERMISSIONS, 'journal_activite_voir'])
+        SettingsAuditLog.objects.create(
+            company=self.company, section='entreprise', field='commission_valeur',
+            field_label='Commission', old_value='7311', new_value='7322')
+        AuditLog.objects.create(
+            company=self.company, action=AuditLog.Action.UPDATE,
+            content_type=ContentType.objects.get_for_model(CompanyProfile),
+            object_id=str(self.profil.pk),
+            changes=[{'field': 'commission_valeur', 'old': '7311', 'new': '7322'}])
+        objet = f'/api/django/audit/objets/parametres.companyprofile/{self.profil.pk}/'
+        for url in (f'{BASE}audit/', '/api/django/reporting/insights/audit-log/?type=parametres',
+                    '/api/django/audit/entries/', f'{objet}history/', f'{objet}as-of/'):
+            for nom in ('Directeur', 'Administrateur'):
+                with self.subTest(url=url, profil=nom):
+                    r = self.apis[nom].get(url)
+                    self.assertEqual(r.status_code, 200, r.content)
+                    texte = r.content.decode()
+                    self.assertEqual('7322' in texte, nom == 'Directeur')
+                    self.assertEqual(VALEUR_RESERVEE in texte, nom != 'Directeur')
 
     def test_export_de_configuration(self):
         for nom, (_, voit, statut) in PROFILS.items():

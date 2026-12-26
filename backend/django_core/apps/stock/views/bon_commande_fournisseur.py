@@ -176,10 +176,15 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
         UN bon envoyé suffit (ACHT1908, D-CHL5-17 — service de l'app
         installations, import paresseux ; ne lève jamais)."""
         if bc.statut == BonCommandeFournisseur.Statut.BROUILLON:
+            dates = bc.dater_depart()
             bc.statut = BonCommandeFournisseur.Statut.ENVOYE
+<<<<<<< HEAD
             # Envoyée sans date de commande : elle la reçoit (jour local).
             bc.date_commande = bc.date_commande or aujourd_hui_local()
             bc.save(update_fields=['statut', 'date_commande'])
+=======
+            bc.save(update_fields=['statut', *dates])
+>>>>>>> origin/main
             if bc.chantier_origine_id:
                 from apps.installations.services import (
                     avancer_materiel_commande_si_couvert,

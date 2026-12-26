@@ -2,7 +2,7 @@
 // Les étapes viennent EXCLUSIVEMENT de features/crm/stages (miroir de
 // STAGES.py) : aucune liste d'étapes n'est déclarée ici.
 import { Fragment, useCallback, useEffect, useMemo, useReducer, useRef, useState, memo } from 'react'
-import { MoreHorizontal, PhoneCall, MessageCircle, List } from 'lucide-react'
+import { MoreHorizontal, PhoneCall, MessageCircle, MessageCircleOff, List } from 'lucide-react'
 import { useDispatch } from 'react-redux'
 import { EmptyState } from '../../../../ui'
 import { useIsAdmin } from '../../../../hooks/useHasPermission'
@@ -19,6 +19,8 @@ import {
   CANAL_LABELS,
   PRIORITE_LABELS,
   PRIORITE_STARS,
+  estOppose,
+  RAISON_WHATSAPP_OPPOSE,
   isPerdu,
   isSortieSigne,
   isStageMoveBackward,
@@ -328,7 +330,13 @@ const ListRow = memo(function ListRow({
                   <PhoneCall className="size-3.5" aria-hidden="true" />
                 </a>
               )}
-              {waHref(lead.whatsapp) && (
+              {estOppose(lead) && (
+                <span role="img" className="text-muted-foreground"
+                      title={RAISON_WHATSAPP_OPPOSE} aria-label={RAISON_WHATSAPP_OPPOSE}>
+                  <MessageCircleOff className="size-3.5" aria-hidden="true" />
+                </span>
+              )}
+              {!estOppose(lead) && waHref(lead.whatsapp) && (
                 <ExternalLink href={waHref(lead.whatsapp)}
                    title="Ouvrir WhatsApp" aria-label={`WhatsApp ${fullName(lead) || 'ce lead'}`}
                    className="text-muted-foreground hover:text-foreground">

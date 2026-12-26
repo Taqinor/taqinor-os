@@ -156,7 +156,7 @@ def blocages_du_chantier(inst, aujourdhui, acompte_bloque, poses):
     blocages = []
     if date_pose is None:
         blocages.append('sans_date')
-    if not inst.technicien_responsable_id:
+    if not inst.technicien_responsable_id and not any(p.technicien_id for p in poses):
         blocages.append('sans_technicien')
     if date_pose is not None and not poses:
         blocages.append('pose_sans_intervention')
@@ -184,6 +184,14 @@ def a_faire(inst, blocages, nb_manques=0):
     return 'poser'
 
 
+def _technicien(inst, pose):
+    """Qui pose : le technicien de l'intervention de pose ; à défaut, le
+    responsable du chantier (D-CHL5-55 : dater une pose ne le change plus)."""
+    if pose is not None and pose.technicien_id:
+        return pose.technicien
+    return inst.technicien_responsable if inst.technicien_responsable_id else None
+
+
 def _pose_ligne(pose):
     if pose is None:
         return None
@@ -200,8 +208,7 @@ def ligne_chantier(inst, pose, blocages, date_pose):
         'client_nom': _client_nom(inst),
         'statut': Installation.canonical_statut(inst.statut),
         'date_pose_prevue': _iso(date_pose),  # la règle commune
-        'technicien_nom': _nom(inst.technicien_responsable
-                               if inst.technicien_responsable_id else None),
+        'technicien_nom': _nom(_technicien(inst, pose)),
         'pose_intervention': _pose_ligne(pose),
         'blocages': blocages,
         'a_faire': a_faire(inst, blocages),
@@ -222,7 +229,8 @@ def _q_bloque_sql(aujourdhui):
         annulee=False, date_prevue__isnull=False)
     return Q(statut__in=avant) & (
         ~Exists(pose_datee)
-        | Q(technicien_responsable__isnull=True)
+        | (Q(technicien_responsable__isnull=True)
+           & ~Exists(pose_datee.filter(technicien__isnull=False)))
         | Q(fin_pose_assistant__lt=aujourdhui))
 
 
@@ -328,7 +336,7 @@ def _materiel(appro):
 
 
 def _planning(inst, pose, jour):
-    tech = inst.technicien_responsable if inst.technicien_responsable_id else None
+    tech = _technicien(inst, pose)
     return {
         'date_pose_prevue': _iso(date_de_pose(inst, jour)),
         'date_pose_fin_prevue': _iso(inst.date_pose_fin_prevue),

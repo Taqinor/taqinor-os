@@ -660,3 +660,15 @@ describe('Remise du devis automatique — saisie illisible', () => {
     expect(ventesApi.creerDevisAuto).not.toHaveBeenCalled()
   })
 })
+
+describe('D-CHL5-61 — client qui ne veut plus être contacté : l’aperçu du devis', () => {
+  it('« Envoyer au client » : plus de WhatsApp, la raison s’affiche', async () => {
+    await ouvrirEdition({ lead: { id: 77, nom: 'Khalid', telephone: '0612345678', ne_plus_contacter: true } })
+    await echap()
+    await userEvent.click(await screen.findByRole('button', { name: /Envoyer au client/ }))
+    const boite = await screen.findByTestId('envoi-canaux-indisponibles')
+    expect(boite).toHaveTextContent('Ce client ne veut plus être contacté : pas de message WhatsApp.')
+    expect(screen.queryByRole('button', { name: 'WhatsApp' })).toBeNull()
+    expect(screen.getByRole('button', { name: /Copier le lien/ })).toBeEnabled()
+  })
+})

@@ -1,0 +1,83 @@
+{
+ "etape": "c16",
+ "taches": [
+  "ACHT1929",
+  "ACHT1970",
+  "ACHT1982"
+ ],
+ "sha_servi": "51fbb9b14",
+ "date": "2026-12-26T16:35:19.171Z",
+ "jour_du_semis": "2026-12-26",
+ "profil": "rev_directeur",
+ "taille": "1440x900",
+ "gestes": [
+  {
+   "quoi": "fiche « Signé », Directeur : toutes les étapes suivantes",
+   "attendu": "les sept étapes",
+   "lu": "[\"Signé\",\"Matériel commandé\",\"Planifié\",\"En cours\",\"Installé\",\"Réceptionné\",\"Clôturé\"]",
+   "ok": true
+  },
+  {
+   "quoi": "le Directeur voit les sept étapes",
+   "attendu": "7 colonnes",
+   "lu": "[\"Signé | 26\",\"Matériel commandé | 2\",\"Planifié | 14\",\"En cours | 8\",\"Installé | 10\",\"Réceptionné | 3\",\"Clôturé | 1\"]",
+   "ok": true
+  },
+  {
+   "quoi": "« Passer outre » avec le motif « Essai. » : Installé",
+   "attendu": "installe",
+   "lu": "installe",
+   "ok": true
+  },
+  {
+   "quoi": "UNE ligne de passe-outre, avec le motif",
+   "attendu": "1 ligne avec « Essai »",
+   "lu": "[\"Directeur · 2026-12-26T16:36 · Passe-outre du directeur : Saut du chantier CHT-202612-0046 de « Signé » à « Installé » (étapes traversées dans l'ordre : Matériel commandé, Planifié, En cours, Installé) ; aucun bon de commande fournisseur envoyé — motif : Essai.\",\"Directeur · 2026-12-26T16:36 · Stock consommé — 1 référence(s) sortie(s) du stock (chantier « Installé »).\",\"Directeur · 2026-12-26T16:36 · Date de pose réelle : — → 2026-12-26\",\"Directeur · 2026-12-26T16:36 · Statut : En cours → Installé\",\"Directeur · 2026-12-26T16:36 · Statut : Planifié → En cours\",\"Directeur · 2026-12-26T16:36 · Statut : Matériel commandé → Planifié\",\"Directeur · 2026-12-26T16:36 · Statut : Signé → Matériel com",
+   "ok": true
+  },
+  {
+   "quoi": "un seul point après le motif",
+   "attendu": "jamais /Essai\\.\\s*\\./",
+   "lu": "absent",
+   "ok": true
+  },
+  {
+   "quoi": "au fil aussi, un seul point",
+   "attendu": "jamais /Essai\\.\\s*\\./",
+   "lu": "absent",
+   "ok": true
+  },
+  {
+   "quoi": "remise : chantier revenu à Signé",
+   "attendu": "signe",
+   "lu": "{\"http\":200,\"statut\":\"signe\"}",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [
+  "409 PATCH /api/django/installations/chantiers/113/ :: Passage de Signé à Installé refusé : un pas à la fois."
+ ],
+ "console_erreurs": [
+  "Failed to load resource: the server responded with a status of 409 (Conflict)"
+ ],
+ "captures": [
+  "c16-….png",
+  "c16-….png",
+  "c16-rev_directeur-1440-fil.png"
+ ],
+ "notes": [
+  "passe-outre hors écran : chantier revenu à Signé avant le geste → HTTP 200",
+  "passe-outre hors écran : chantier revenu à Signé → HTTP 200"
+ ],
+ "verdict": "PASS",
+ "geste": {
+  "g": "glissé puis Confirmer",
+  "po": {
+   "pas": [
+    "motif",
+    "confirme:clic"
+   ],
+   "dialogue": "Passer outre en tant que directeur ? | Passage de Signé à Installé refusé : un pas à la fois. Le chantier traversera dans l'ordre : Matériel commandé, Planifié, En cours, Installé. Chaque étape produira ses effets (dates, jalons, stock sorti à « Installé », pa"
+  }
+ }
+}

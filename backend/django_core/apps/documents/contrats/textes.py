@@ -487,6 +487,15 @@ def quitus_par_defaut(ctx, options=None):
 
 # ── Constats à cocher ───────────────────────────────────────────────────────
 
+#: Relus sur la recette du chantier (étanchéité, production visible).
+CONSTATS_DE_RECETTE = (
+    "L'**étanchéité** des passages de toit a été vérifiée avec moi : rien ne "
+    "goutte.",
+    "Je vois la **production** de mon installation sur l'application de mon "
+    "téléphone.",
+)
+
+
 def constats_par_defaut(type_acte):
     if type_acte == 'pv_livraison':
         textes = (

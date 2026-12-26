@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { render, screen, cleanup, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 
@@ -36,6 +36,7 @@ import installationsApi from '../../api/installationsApi'
 import MaJourneePage, { statutDerive, statutsProposables } from './MaJourneePage'
 import { reponseContrat } from '../../test/fixtures/contractSamples'
 import { ouvrirFiche } from './ouvrirFiche.aide'
+import { heureMaroc } from '../../lib/dateLocale'
 
 const todayISO = () => {
   const d = new Date()
@@ -106,6 +107,62 @@ describe('EZ6 · le Select manuel ne propose que les voisins', () => {
   it('une transition NON adjacente n’est jamais proposée', () => {
     expect(statutsProposables('a_preparer')).not.toContain('terminee')
     expect(statutsProposables('prete')).not.toContain('validee')
+  })
+})
+
+// Défaut A du relecteur de sortie — arrivée enregistrée, passage à « Sur site » refusé tant que « Tout est chargé »
+// n'est pas confirmé : l'écran dit l'arrivée, ce qui retient la suite, et donne le geste.
+describe('EZ6 · arrivée déclarée, chargement pas encore confirmé', () => {
+  const maintenant = () => new Date().toISOString()
+  const arret = (plus) => ({
+    id: 7, statut: 'a_preparer', client_nom: 'Client Sept', type_intervention: 'pose', date_prevue: todayISO(),
+    arrivee_site_le: maintenant(), preparation_confirmee: false, ...plus,
+  })
+  const ecran = async (stop) => {
+    installationsApi.getMaTournee.mockResolvedValue({ data: { stops: [stop] } })
+    render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
+    await screen.findByText('Client Sept')
+  }
+
+  it('le chargement confirmé après coup : l’horodatage du jour fait enfin le statut', () => {
+    const avant = arret()
+    expect(statutDerive(avant, { ...avant, preparation_confirmee: true })).toBe('sur_site')
+    expect(statutDerive(avant, { ...avant })).toBeNull() // une simple coche ne change rien
+    const hier = arret({ arrivee_site_le: '2026-08-01T08:00:00Z' })
+    expect(statutDerive(hier, { ...hier, preparation_confirmee: true })).toBeNull()
+  })
+
+  it('l’écran dit l’arrivée et ce qui retient ; confirmer le chargement passe « Sur site »', async () => {
+    const stop = arret()
+    const heure = heureMaroc(stop.arrivee_site_le)
+    installationsApi.getPreparation.mockResolvedValue({ data: { completion: 100, materiel: [], outils: [] } })
+    installationsApi.confirmerCharge = vi.fn().mockResolvedValue({ data: { completion: 100, tout_charge: true, materiel: [], outils: [] } })
+    await ecran(stop)
+    expect(screen.getByRole('region', { name: 'Maintenant' })).toHaveTextContent(`Sur site depuis ${heure}`)
+    expect(screen.queryByText('Prochaine intervention')).toBeNull()
+    expect(screen.getByText(/^Arrivée déclarée à/)).toHaveTextContent(
+      `Arrivée déclarée à ${heure}. L'intervention reste « À préparer » : le chargement n'est pas confirmé.`)
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmer le chargement' }))
+    const feuille = await screen.findByRole('dialog', { name: 'Confirmer le chargement' })
+    installationsApi.getMaTournee.mockResolvedValue({ data: { stops: [{ ...stop, preparation_confirmee: true }] } })
+    await userEvent.click(await within(feuille).findByRole('button', { name: /Confirmer « Tout est chargé »/ }))
+    await waitFor(() => expect(installationsApi.updateIntervention)
+      .toHaveBeenCalledWith(7, { statut: 'sur_site' }, { suppressErrorToast: true }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Confirmer le chargement' })).toBeNull())
+    expect(screen.queryByText(/^Arrivée déclarée à/)).toBeNull()
+  })
+
+  it('départ déclaré seulement, compte qui ne confirme pas : dit, sans bouton refusé', async () => {
+    await ecran(arret({ arrivee_site_le: null, depart_depot_le: maintenant(), ecritures: { confirmer_charge: false } }))
+    expect(screen.getByRole('region', { name: 'Maintenant' })).toHaveTextContent(/En route depuis \d\d:\d\d/)
+    expect(screen.getByText(/^Départ déclaré à/)).toHaveTextContent('Prévenez votre responsable.')
+    expect(screen.queryByRole('button', { name: 'Confirmer le chargement' })).toBeNull()
+  })
+
+  it('une heure d’un autre jour ne dit pas « Maintenant »', async () => {
+    await ecran(arret({ arrivee_site_le: '2026-08-01T08:00:00Z' }))
+    expect(screen.getByRole('region', { name: 'Prochaine intervention' })).toBeInTheDocument()
+    expect(screen.queryByText(/^Arrivée déclarée à/)).toBeNull()
   })
 })
 

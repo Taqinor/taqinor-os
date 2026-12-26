@@ -266,6 +266,8 @@
     bons_commande:inconnu, detail:texte, fournisseur:texte, fournisseurs:objet, sans_fournisseur:inconnu, statut_chantier:inconnu, statut_raison:inconnu
 - frontend/src/api/installationsApi.js :: confirmerToolReturn -> /api/django/installations/interventions/<>/confirmer-tool-return
     detail:texte, non_rendus:inconnu, tool_returns:inconnu
+- frontend/src/api/installationsApi.js :: creerAccesClient -> /api/django/installations/chantiers/<>/acces-client
+    acces_client:inconnu, cree:inconnu, detail:inconnu, email_envoye:inconnu
 - frontend/src/api/installationsApi.js :: creerInterventionsStandard -> /api/django/installations/chantiers/<>/creer-interventions-standard
     created:inconnu, detail:texte, existants:inconnu
 - frontend/src/api/installationsApi.js :: declarerRebutAssemblage -> /api/django/installations/ordres-assemblage/<>/declarer-rebut
@@ -294,6 +296,8 @@
     conflits:inconnu, debut:inconnu, fin:inconnu, totaux:objet
 - frontend/src/api/installationsApi.js :: getCrewTime -> /api/django/installations/interventions/<>/crew-time
     arrivee_site_le:inconnu, depart_depot_le:inconnu, duree_sur_site_min:inconnu, labour_jours:inconnu, retour_depot_le:inconnu, trajet_aller_min:inconnu
+- frontend/src/api/installationsApi.js :: getDocumentsVente -> /api/django/installations/chantiers/<>/documents-vente
+    documents:inconnu
 - frontend/src/api/installationsApi.js :: getEtapesChantier -> /api/django/installations/chantiers/<>/etapes
     etape_courante:inconnu, etapes:inconnu, installation:inconnu, reference:inconnu
 - frontend/src/api/installationsApi.js :: getInterventionPublique -> /api/django/public/installations/intervention/<>
@@ -351,7 +355,7 @@
 - frontend/src/api/installationsApi.js :: noterNouvelleDonnee -> /api/django/installations/chantiers/<>/nouvelle-donnee
     derniere_nouvelle:texte, installation_id:inconnu
 - frontend/src/api/installationsApi.js :: noterRemiseClient -> /api/django/installations/chantiers/<>/remise-client
-    compte_presentes:booleen, notice:inconnu, numeros_serie:inconnu, peut_cocher:booleen, remis:inconnu
+    compte_presentes:booleen, numeros_serie:inconnu, peut_cocher:booleen, remis:inconnu
 - frontend/src/api/installationsApi.js :: ouvrirRecettePompage -> /api/django/installations/chantiers/<>/recette-pompage
     detail:texte, installation:inconnu, record:inconnu
 - frontend/src/api/installationsApi.js :: overageReview -> /api/django/installations/interventions/overage-review
@@ -441,7 +445,7 @@
 - frontend/src/api/portailApi.js :: photos -> /api/django/portail/mes-chantiers/<>/photos
     detail:texte, results:inconnu
 - frontend/src/api/portailApi.js :: provisionnerAcces -> /api/django/portail/comptes-portail/<>/provisionner-acces
-    actif:inconnu, cree:inconnu, detail:texte, email:inconnu, email_envoye:inconnu, username:inconnu, utilisateur_id:inconnu
+    actif:inconnu, cree:inconnu, detail:inconnu, email:inconnu, email_envoye:inconnu, username:inconnu, utilisateur_id:inconnu
 - frontend/src/api/portailApi.js :: recherche -> /api/django/portail/client/recherche
     groups:inconnu, query:inconnu
 - frontend/src/api/portailApi.js :: regenererJeton -> /api/django/portail/comptes-portail/<>/regenerer-jeton
@@ -893,7 +897,7 @@
 - frontend/src/api/coreApi.js :: updateLayout -> /api/django/core/dashboards/<>  [DashboardSerializer]
     champs: created_at, description, id, layout, owner, partage, titre, updated_at
 - frontend/src/api/crmApi.js :: createAppointment -> /api/django/crm/appointments  [AppointmentSerializer]
-    champs: company, created_by, date_creation, date_modification, id, lead, lead_nom, notes, reminder_sent, scheduled_at, statut, statut_display
+    champs: company, created_by, date_creation, date_modification, id, lead, lead_nom, notes, reminder_sent, replanifier, scheduled_at, statut, statut_display
     statut ∈ {annule, confirme, effectue, no_show, planifie}
 - frontend/src/api/crmApi.js :: createConcurrentPerte -> /api/django/crm/concurrents-perte  [ConcurrentPerteSerializer]
     champs: company, concurrent_nom, concurrent_prix, date_modification, devise, id, lead, lead_nom, motif, notes, saisi_le, saisi_par, saisi_par_nom
@@ -915,7 +919,7 @@
 - frontend/src/api/crmApi.js :: creerExperienceCadence -> /api/django/crm/experiences-cadence  [ExperienceCadenceSerializer]
     champs: changement, date, date_lecture, effet_attendu, id, metrique, resultat
 - frontend/src/api/crmApi.js :: deleteAppointment -> /api/django/crm/appointments/<>  [AppointmentSerializer]
-    champs: company, created_by, date_creation, date_modification, id, lead, lead_nom, notes, reminder_sent, scheduled_at, statut, statut_display
+    champs: company, created_by, date_creation, date_modification, id, lead, lead_nom, notes, reminder_sent, replanifier, scheduled_at, statut, statut_display
     statut ∈ {annule, confirme, effectue, no_show, planifie}
 - frontend/src/api/crmApi.js :: deleteEquipe -> /api/django/crm/equipes/<>  [EquipeCommercialeSerializer]
     champs: actif, commercial_par_defaut, company, confirmation_responsable, date_creation, delai_attribution_minutes, departement, file_a_prendre, id, membres, nb_membres, nom, recoit_leads, responsable, responsable_nom
@@ -929,7 +933,7 @@
 - frontend/src/api/crmApi.js :: deleteSavedView -> /api/django/crm/vues-enregistrees/<>  [SavedViewSerializer]
     champs: created_at, id, name, page, payload, rank, user
 - frontend/src/api/crmApi.js :: getAppointments -> /api/django/crm/appointments  [AppointmentSerializer]
-    champs: company, created_by, date_creation, date_modification, id, lead, lead_nom, notes, reminder_sent, scheduled_at, statut, statut_display
+    champs: company, created_by, date_creation, date_modification, id, lead, lead_nom, notes, reminder_sent, replanifier, scheduled_at, statut, statut_display
     statut ∈ {annule, confirme, effectue, no_show, planifie}
 - frontend/src/api/crmApi.js :: getConcurrentsPerte -> /api/django/crm/concurrents-perte  [ConcurrentPerteSerializer]
     champs: company, concurrent_nom, concurrent_prix, date_modification, devise, id, lead, lead_nom, motif, notes, saisi_le, saisi_par, saisi_par_nom
@@ -969,7 +973,7 @@
 - frontend/src/api/crmApi.js :: majExperienceCadence -> /api/django/crm/experiences-cadence/<>  [ExperienceCadenceSerializer]
     champs: changement, date, date_lecture, effet_attendu, id, metrique, resultat
 - frontend/src/api/crmApi.js :: updateAppointment -> /api/django/crm/appointments/<>  [AppointmentSerializer]
-    champs: company, created_by, date_creation, date_modification, id, lead, lead_nom, notes, reminder_sent, scheduled_at, statut, statut_display
+    champs: company, created_by, date_creation, date_modification, id, lead, lead_nom, notes, reminder_sent, replanifier, scheduled_at, statut, statut_display
     statut ∈ {annule, confirme, effectue, no_show, planifie}
 - frontend/src/api/crmApi.js :: updateSiteProfile -> /api/django/crm/site-profiles/<>  [SiteProfileSerializer]
     champs: client, company, conso_mensuelle_kwh, date_creation, date_modification, ete_differente, facture_ete, facture_hiver, gps_lat, gps_lng, id, inclinaison_deg, ombrage, ombrage_notes, orientation, pompe_actuelle_cv, pompe_debit_m3h, pompe_hmt_m, raccordement, regularisation_8221, surface_toiture_m2, tranche_onee, type_installation, type_toiture
@@ -1366,7 +1370,7 @@
 - frontend/src/api/installationsApi.js :: getReceptionsNonFacturees -> /api/django/installations/receptions-non-facturees  [ReceptionNonFactureeSerializer]
     champs: bon_commande, created_by, date_creation, date_lettrage, date_modification, date_reception, facture, id, lettre, libelle, montant_a_provisionner, montant_provision, note, reception
 - frontend/src/api/installationsApi.js :: getRecetteRecord -> /api/django/installations/recettes-commissioning/<>  [CommissioningRecordSerializer]
-    champs: comparaison, continuite_terre_ohm, continuite_terre_ok, date_essai, decouplage, decouplage_etat, decouplage_piece, doc_datasheets_ok, doc_dossier_ok, doc_schema_ok, echantillon_iv, echantillon_iv_chaines, energie, energie_fenetre_debut, energie_fenetre_fin, energie_mesuree_kwh, id, installation, instrument_etalonnage_expire, instrument_id, instrument_nom, instrument_numero_serie, instruments_par_essai, irradiance, irradiance_poa_wm2, irradiance_source, irradiation_kwh_m2, isolement_mohm, isolement_ok, iv_readings, limitation_injection, limitation_injection_consigne, limitation_injection_etat, observations, passe, performance_ok, polarite_ok, production_attendue_kw, production_test_kw, promesse_figee, reception, reserves, resultat, resultat_display, securite_coupure_ok, securite_signalisation_ok, technicien, temperature_module_c, terre_installation_ohm, thermographie, thermographie_constats, thermographie_faite, ventes_recette_id, verrouillee, visuel_cablage_ok, visuel_structure_ok, visuel_terre_ok
+    champs: comparaison, continuite_terre_ohm, continuite_terre_ok, date_essai, decouplage, decouplage_etat, decouplage_piece, doc_datasheets_ok, doc_dossier_ok, doc_schema_ok, echantillon_iv, echantillon_iv_chaines, energie, energie_fenetre_debut, energie_fenetre_fin, energie_mesuree_kwh, etancheite_toit_ok, id, installation, instrument_etalonnage_expire, instrument_id, instrument_nom, instrument_numero_serie, instruments_par_essai, irradiance, irradiance_poa_wm2, irradiance_source, irradiation_kwh_m2, isolement_mohm, isolement_ok, iv_readings, limitation_injection, limitation_injection_consigne, limitation_injection_etat, observations, passe, performance_ok, polarite_ok, production_attendue_kw, production_test_kw, production_vue_client_ok, promesse_figee, reception, reserves, resultat, resultat_display, securite_coupure_ok, securite_signalisation_ok, technicien, temperature_module_c, terre_installation_ohm, thermographie, thermographie_constats, thermographie_faite, ventes_recette_id, verrouillee, visuel_cablage_ok, visuel_structure_ok, visuel_terre_ok
     decouplage_etat ∈ {a_faire, non_ok, ok, sans_objet}
     irradiance_source ∈ {estimee, mesuree}
     limitation_injection_etat ∈ {a_faire, non_ok, ok, sans_objet}
@@ -1431,7 +1435,7 @@
 - frontend/src/api/installationsApi.js :: updatePreuveLivraison -> /api/django/installations/preuves-livraison/<>  [PreuveLivraisonSerializer]
     champs: created_by, date_creation, date_modification, gps_lat, gps_lng, horodatage, id, livraison, note, photo, signataire_nom, signature_data
 - frontend/src/api/installationsApi.js :: updateRecette -> /api/django/installations/recettes-commissioning/<>  [CommissioningRecordSerializer]
-    champs: comparaison, continuite_terre_ohm, continuite_terre_ok, date_essai, decouplage, decouplage_etat, decouplage_piece, doc_datasheets_ok, doc_dossier_ok, doc_schema_ok, echantillon_iv, echantillon_iv_chaines, energie, energie_fenetre_debut, energie_fenetre_fin, energie_mesuree_kwh, id, installation, instrument_etalonnage_expire, instrument_id, instrument_nom, instrument_numero_serie, instruments_par_essai, irradiance, irradiance_poa_wm2, irradiance_source, irradiation_kwh_m2, isolement_mohm, isolement_ok, iv_readings, limitation_injection, limitation_injection_consigne, limitation_injection_etat, observations, passe, performance_ok, polarite_ok, production_attendue_kw, production_test_kw, promesse_figee, reception, reserves, resultat, resultat_display, securite_coupure_ok, securite_signalisation_ok, technicien, temperature_module_c, terre_installation_ohm, thermographie, thermographie_constats, thermographie_faite, ventes_recette_id, verrouillee, visuel_cablage_ok, visuel_structure_ok, visuel_terre_ok
+    champs: comparaison, continuite_terre_ohm, continuite_terre_ok, date_essai, decouplage, decouplage_etat, decouplage_piece, doc_datasheets_ok, doc_dossier_ok, doc_schema_ok, echantillon_iv, echantillon_iv_chaines, energie, energie_fenetre_debut, energie_fenetre_fin, energie_mesuree_kwh, etancheite_toit_ok, id, installation, instrument_etalonnage_expire, instrument_id, instrument_nom, instrument_numero_serie, instruments_par_essai, irradiance, irradiance_poa_wm2, irradiance_source, irradiation_kwh_m2, isolement_mohm, isolement_ok, iv_readings, limitation_injection, limitation_injection_consigne, limitation_injection_etat, observations, passe, performance_ok, polarite_ok, production_attendue_kw, production_test_kw, production_vue_client_ok, promesse_figee, reception, reserves, resultat, resultat_display, securite_coupure_ok, securite_signalisation_ok, technicien, temperature_module_c, terre_installation_ohm, thermographie, thermographie_constats, thermographie_faite, ventes_recette_id, verrouillee, visuel_cablage_ok, visuel_structure_ok, visuel_terre_ok
     decouplage_etat ∈ {a_faire, non_ok, ok, sans_objet}
     irradiance_source ∈ {estimee, mesuree}
     limitation_injection_etat ∈ {a_faire, non_ok, ok, sans_objet}
@@ -1578,7 +1582,7 @@
 - frontend/src/api/parametresApi.js :: updateUniteMesure -> /api/django/parametres/unites-mesure/<>  [UniteMesureSerializer]
     champs: actif, code, id, libelle
 - frontend/src/api/portailApi.js :: patch -> /api/django/portail/comptes-portail/<>  [ComptePortailClientSerializer]
-    champs: actif, client, date_creation, derniere_connexion, email, id, token_apercu
+    champs: actif, client, client_nom, date_creation, derniere_connexion, email, id, token_apercu
 - frontend/src/api/recordsApi.js :: createTag -> /api/django/records/tags  [TagSerializer]
     champs: couleur, created_at, id, nom
 - frontend/src/api/recordsApi.js :: deleteTag -> /api/django/records/tags/<>  [TagSerializer]

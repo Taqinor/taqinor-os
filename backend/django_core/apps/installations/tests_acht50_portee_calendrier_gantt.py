@@ -127,7 +127,9 @@ class ListeAssistantTests(TestCase):
                          [li['id'] for li in self._liste(self.t1)['lignes']])
 
     def test_bloques_cles_du_contrat_sans_materiel(self):
-        # La date vient des poses de setUp : seul le responsable manque.
+        # La date vient des poses de setUp : personne n'est désigné, ni au
+        # chantier ni aux poses.
+        Intervention.objects.filter(installation=self.chantier).update(technicien=None)
         Installation.objects.filter(pk=self.chantier.pk).update(
             technicien_responsable=None)
         echantillon = json.loads(CONTRAT_LISTE.read_text(encoding='utf-8'))
@@ -238,6 +240,7 @@ class BriefChantiersTests(TestCase):
         jour = self.i1.date_prevue
         Installation.objects.filter(pk=self.chantier.pk).update(
             technicien_responsable=None)
+        Intervention.objects.filter(installation=self.chantier).update(technicien=None)
         bloc = brief_chantiers(self.admin, jour)
         self.assertEqual(set(bloc), set(attendu))
         self.assertEqual(set(bloc['bloques']), set(attendu['bloques']))

@@ -15,6 +15,7 @@ Couvre :
 Run :
     python manage.py test apps.installations.tests_yserv1_gate_acompte -v2
 """
+import datetime
 import itertools
 from decimal import Decimal
 
@@ -274,3 +275,65 @@ class IsolationSocieteTests(TestCase):
         profil1.save(update_fields=['exiger_acompte_avant_planification'])
         profil2 = CompanyProfile.get(co2)
         self.assertFalse(profil2.exiger_acompte_avant_planification)
+
+
+class ToutesLesVoiesDeDatationTests(TestCase):
+    """La première date d'une pose passe la même garde par toutes les voies."""
+
+    def setUp(self):
+        from apps.roles.models import Role
+        self.company = make_company()
+        self.user = make_user(self.company)
+        role = Role.objects.create(
+            company=self.company, nom='Directeur', est_systeme=True,
+            permissions=['passe_outre_directeur', 'installation_voir',
+                         'installation_gerer', 'intervention_gerer',
+                         'technicien_assign'])
+        self.directeur = make_user(self.company)
+        self.directeur.role = role
+        self.directeur.save(update_fields=['role'])
+        self.inst, self.devis, self.client_ = make_chantier_avec_devis(
+            self.company, self.user)
+        profil = CompanyProfile.get(self.company)
+        profil.exiger_acompte_avant_planification = True
+        profil.save(update_fields=['exiger_acompte_avant_planification'])
+        self.url = f'{BASE}/chantiers/{self.inst.id}/'
+        self.jour = (datetime.date.today() + datetime.timedelta(days=7)).isoformat()
+
+    def _refuse(self, r):
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertIn('acompte', str(r.data))
+        self.inst.refresh_from_db()
+        self.assertIsNone(self.inst.date_pose_prevue)
+
+    def test_date_seule_par_planifier_pose_refusee(self):
+        self._refuse(auth(self.user).post(
+            f'{self.url}planifier-pose/',
+            {'date_pose_prevue': self.jour, 'creer_intervention': False},
+            format='json'))
+
+    def test_premiere_date_sur_la_fiche_refusee_puis_motif_note(self):
+        self._refuse(auth(self.user).patch(
+            self.url, {'date_pose_prevue': self.jour}, format='json'))
+        r = auth(self.user).patch(
+            self.url, {'date_pose_prevue': self.jour,
+                       'motif_override_acompte': 'Accord verbal'}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(InstallationActivity.objects.filter(
+            installation=self.inst, body__icontains='Accord verbal').count(), 1)
+
+    def test_le_directeur_passe_outre_une_seule_trace(self):
+        from apps.audit.models import AuditLog
+        url = f'{self.url}planifier-pose/'
+        r = auth(self.directeur).post(url, {'date_pose_prevue': self.jour},
+                                      format='json')
+        self._refuse(r)
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        avant = AuditLog.objects.filter(company=self.company,
+                                        detail__icontains='acompte').count()
+        r = auth(self.directeur).post(url, {'date_pose_prevue': self.jour},
+                                      format='json',
+                                      HTTP_X_TAQINOR_PASSE_OUTRE='directeur')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(AuditLog.objects.filter(
+            company=self.company, detail__icontains='acompte').count(), avant + 1)

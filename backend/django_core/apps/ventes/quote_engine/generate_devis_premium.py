@@ -22,9 +22,9 @@ logger = logging.getLogger(__name__)
 # démarrable hors Django, et importable directement depuis son dossier (d'où le
 # double chemin d'import : paquet d'abord, module voisin ensuite).
 try:
-    from . import i18n_labels
+    from . import i18n_labels, i18n_labels_residentiel
 except ImportError:  # exécution directe du moteur depuis son dossier
-    import i18n_labels
+    import i18n_labels, i18n_labels_residentiel  # noqa: E401
 
 # QA-FIGURES — ancres ``data-figure`` masquées posées À CÔTÉ de chaque chiffre
 # client (jamais dedans : aucune chaîne existante ne change ; ``hidden`` =
@@ -225,7 +225,8 @@ WATERMARK_STANDARD = None
 REF          = ""
 DATE_STR     = ""
 # QJR628 — « Document mis à jour le … » / « Remplace le devis … » ('' = rien).
-MIS_A_JOUR_LE = ""
+# APOD32 — « Modifié le … après acceptation », à la place de la première.
+MIS_A_JOUR_LE = MODIFIE_ACCEPTE_LE = ""
 REMPLACE_REF  = ""
 KWC          = 0.0
 NB_PAN       = 0
@@ -1245,11 +1246,14 @@ def _filigrane_suffixe():
 def _marques_correction_html(style):
     """QJR628 — « Document mis à jour le … » / « Remplace le devis … » sous la
     date d'en-tête ; '' quand le devis n'a été ni corrigé après envoi ni
-    révisé (octet-identique)."""
+    révisé (octet-identique). APOD32 — un accepté modifié par passe-outre dit
+    « Modifié le … après acceptation » à la place de la première ligne."""
     out = ""
-    if MIS_A_JOUR_LE:
+    if MODIFIE_ACCEPTE_LE or MIS_A_JOUR_LE:
         out += (f'<div style="{style}">'
-                f'{_L("lg_mis_a_jour_le").format(date=MIS_A_JOUR_LE)}</div>')
+                + (i18n_labels_residentiel.MODIFIE_APRES_ACCEPTATION[LANGUE_SORTIE]
+                   if MODIFIE_ACCEPTE_LE else _L("lg_mis_a_jour_le"))
+                .format(date=MODIFIE_ACCEPTE_LE or MIS_A_JOUR_LE) + '</div>')
     if REMPLACE_REF:
         out += f'<div style="{style}">{_L("lg_remplace_devis").format(ref=REMPLACE_REF)}</div>'
     return out
@@ -3536,7 +3540,7 @@ def apply_quote_data(data: dict) -> None:
     les données de deux devis dans un même document.
     """
     global CLIENT_NAME, CLIENT_ADDR, CLIENT_PHONE, CLIENT_ICE, REF, DATE_STR
-    global MIS_A_JOUR_LE, REMPLACE_REF
+    global MIS_A_JOUR_LE, MODIFIE_ACCEPTE_LE, REMPLACE_REF
     global KWC, NB_PAN, WP, PROD_KWH, TOTAL_SANS, TOTAL_AVEC
     global DISCOUNT_PCT, TOTAL_SANS_BEFORE, TOTAL_AVEC_BEFORE
     global ECO_S_ANN, ECO_A_ANN, ROI_S, ROI_A, INST_TYPE, VILLE_CALCUL
@@ -3600,7 +3604,9 @@ def apply_quote_data(data: dict) -> None:
     CLIENT_ICE   = _esc(data.get("client_ice", ""))
     REF          = str(data["ref"])
     DATE_STR     = data["date"]
-    MIS_A_JOUR_LE = _esc(data.get("mis_a_jour_le") or "")
+    MIS_A_JOUR_LE, MODIFIE_ACCEPTE_LE = (
+        _esc(data.get(cle) or "")
+        for cle in ("mis_a_jour_le", "modifie_apres_acceptation_le"))
     REMPLACE_REF  = _esc(data.get("remplace_reference") or "")
     # M2/M3 — puissance, compte de panneaux et watt unitaire peuvent être
     # INCONNUS (None) : ils ne sont plus jamais déduits du prix. 0 = « rien à

@@ -151,6 +151,9 @@ describe('écrans Chantiers — garde de route = droit du serveur, par rôle et 
     '/planification': CHANTIERS,
     '/chantiers/reception': CHANTIERS,
     '/interventions': INTERVENTIONS,
+    '/atelier': INTERVENTIONS,
+    // Le palier responsable/admin ET la lecture du module : l'Admin Ventes n'y a plus d'entrée.
+    '/atelier/kits': [1, 1, 1, 0, 0, 0, 0],
     '/ma-journee': INTERVENTIONS,
     '/ma-journee/sur-le-toit/:id': INTERVENTIONS,
     '/ma-journee/fin-de-journee/:id': INTERVENTIONS,
@@ -174,5 +177,8 @@ describe('écrans Chantiers — garde de route = droit du serveur, par rôle et 
     expect(estAutoriseEntree(route('/interventions'), 'responsable', ['ventes_voir'], 'Admin Ventes')).toBe(false)
     expect(estAutoriseEntree(LECTURE_RECEPTION, 'normal', [], null)).toBe(true)
     expect(estAutoriseEntree(route('/planification'), 'responsable', [], null)).toBe(true)
+    // Paramétrage des kits : le compte hérité garde le palier qu'il avait.
+    expect(['normal', 'responsable', 'admin'].map((t) => estAutoriseEntree(route('/atelier/kits'), t, [], null)))
+      .toEqual([false, true, true])
   })
 })

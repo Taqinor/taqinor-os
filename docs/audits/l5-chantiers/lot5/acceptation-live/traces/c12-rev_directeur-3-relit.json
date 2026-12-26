@@ -1,0 +1,29 @@
+{
+ "etape": "c12",
+ "taches": [
+  "ACHT1956"
+ ],
+ "sha_servi": "51fbb9b14",
+ "date": "2026-12-26T16:26:06.162Z",
+ "jour_du_semis": "2026-12-26",
+ "profil": "rev_directeur",
+ "taille": "1440x900",
+ "gestes": [
+  {
+   "quoi": "le Directeur relit « 80 000 DH » intact",
+   "attendu": "budget 80 000 DH, prévoir 12 panneaux le 30/12/2026",
+   "lu": "budget 80 000 DH, prévoir 12 panneaux le 30/12/2026",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "c12-….png",
+  "c12-….png"
+ ],
+ "notes": [
+  "à l’écran : note non affichée ici"
+ ],
+ "verdict": "PASS"
+}

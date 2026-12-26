@@ -52,28 +52,32 @@ const LOT_TAILLE = 20
 // `gps-tampon-<id>` : il survit à un rechargement ET au démontage du composant
 // quand la session se ferme (« terminée ») hors ligne. Le serveur accepte ce
 // rattrapage tant que les points datent d'avant la fin de la session.
+// ACHT1953 (téléphone partagé) — la clé porte l'AUTEUR : `gps-tampon-<compte>-<id>`. Un tampon ne part que
+// sous la session de son auteur ; pour tout autre compte il attend, intact.
 const PREFIXE_TAMPON = 'gps-tampon-'
-// Ids dont un composant monté gère lui-même le tampon.
+// Tampons (`<compte>-<id>`) qu'un composant monté gère lui-même.
 const tamponsMontes = new Set()
 let attenteEnCours = false
+const SANS_COMPTE = () => null
+const cleTampon = (auteur, id) => `${auteur}-${id}`
 
 function estHorsLigne() {
   return typeof navigator !== 'undefined' && navigator.onLine === false
 }
 
-function lireTampon(id) {
+function lireTampon(cle) {
   try {
-    const brut = JSON.parse(window.localStorage.getItem(PREFIXE_TAMPON + id) || '[]')
+    const brut = JSON.parse(window.localStorage.getItem(PREFIXE_TAMPON + cle) || '[]')
     return Array.isArray(brut) ? brut : []
   } catch { return [] }
 }
 
 // Rend `false` quand le stockage est indisponible (navigation privée) : le
 // tampon mémoire reste alors seul gardien des points, sans bruit à l'écran.
-function ecrireTampon(id, points) {
+function ecrireTampon(cle, points) {
   try {
-    if (points.length) window.localStorage.setItem(PREFIXE_TAMPON + id, JSON.stringify(points))
-    else window.localStorage.removeItem(PREFIXE_TAMPON + id)
+    if (points.length) window.localStorage.setItem(PREFIXE_TAMPON + cle, JSON.stringify(points))
+    else window.localStorage.removeItem(PREFIXE_TAMPON + cle)
     return true
   } catch {
     return false
@@ -83,22 +87,24 @@ function ecrireTampon(id, points) {
 // Envoie `tampon` (muté sur place) par lots de 20, du plus ancien au plus
 // récent (F2 : le serveur juge chaque franchissement d'après le relevé
 // précédent). Un refus serveur (4xx) jette le lot (le renvoyer en boucle ne
-// servirait à rien), une coupure garde le reste. `persister` après chaque lot.
+// servirait à rien), une coupure ou une session expirée (401) garde le reste. `persister` après chaque lot.
+// `estAuteur` : relu avant CHAQUE lot, la session peut changer pendant l'envoi.
 // `fin` : la fin servie par le serveur. Un point pris après elle serait refusé
 // (409, et tout son lot avec lui) : il est jeté ici, ceux d'avant partent.
-async function envoyerTampon(id, tampon, persister, fin = null) {
+async function envoyerTampon(id, tampon, persister, estAuteur, fin = null) {
+  if (!estAuteur()) return
   if (fin && !estHorsLigne()) {
     const limite = new Date(fin)
     const gardes = tampon.filter((p) => !(new Date(p.captured_at) > limite))
     if (gardes.length < tampon.length) { tampon.splice(0, tampon.length, ...gardes); persister() }
   }
   tampon.sort((a, b) => String(a.captured_at).localeCompare(String(b.captured_at)))
-  while (tampon.length && !estHorsLigne()) {
+  while (tampon.length && !estHorsLigne() && estAuteur()) {
     const lot = tampon.slice(0, LOT_TAILLE)
     try {
       await installationsApi.pingPositionsBatch(id, lot)
     } catch (err) {
-      if (!err?.response) break // réseau : on garde, on réessaiera
+      if (!err?.response || err.response.status === 401) break // on garde, on réessaiera
     }
     tampon.splice(0, lot.length)
     persister()
@@ -109,26 +115,31 @@ async function envoyerTampon(id, tampon, persister, fin = null) {
  *  fermée hors ligne (composant démonté) : envoyées par « Ma journée » à
  *  l'ouverture et au retour du réseau. Ignore les tampons d'un suivi monté.
  *  `tournee` : la réponse du serveur (`stops`, `journee_terminee_le`), qui dit
- *  jusqu'à quand une position est encore acceptée. */
+ *  jusqu'à quand une position est encore acceptée. `lireCompte` rend l'identifiant du compte connecté.
+ *  Les tampons d'un autre compte ne sont pas touchés. Un tampon d'avant ACHT1953 (sans auteur) ne pourrait
+ *  plus jamais partir : jeté, comme toute position que le serveur ne prendra pas. */
 // eslint-disable-next-line react-refresh/only-export-components -- helper pur co-localisé avec le tampon qu'il vide (D-ENF22)
-export async function viderTamponsGpsEnAttente(tournee = null) {
-  if (attenteEnCours || typeof window === 'undefined' || estHorsLigne()) return
+export async function viderTamponsGpsEnAttente(tournee = null, lireCompte = SANS_COMPTE) {
+  const auteur = lireCompte()
+  if (auteur == null || attenteEnCours || typeof window === 'undefined' || estHorsLigne()) return
   attenteEnCours = true
   try {
-    const ids = []
+    const cles = []
     try {
       for (let i = 0; i < window.localStorage.length; i += 1) {
         const cle = window.localStorage.key(i)
-        if (cle?.startsWith(PREFIXE_TAMPON)) ids.push(cle.slice(PREFIXE_TAMPON.length))
+        if (cle?.startsWith(PREFIXE_TAMPON)) cles.push(cle.slice(PREFIXE_TAMPON.length))
       }
     } catch { return }
-    for (const id of ids) {
-      if (!/^\d+$/.test(id) || tamponsMontes.has(Number(id))) continue
-      const tampon = lireTampon(id)
+    for (const cle of cles) {
+      if (/^\d+$/.test(cle)) { ecrireTampon(cle, []); continue } // sans auteur connu
+      const id = cle.split('-').pop()
+      if (!/^\d+$/.test(id) || cle !== cleTampon(auteur, id) || tamponsMontes.has(cle)) continue
+      const tampon = lireTampon(cle)
       const arret = tournee?.stops?.find((s) => String(s.id) === id)
       const fin = arret ? finDuSuivi(arret) : tournee?.journee_terminee_le
-      await envoyerTampon(Number(id), tampon, () => ecrireTampon(id, tampon), fin)
-      if (!tampon.length) ecrireTampon(id, tampon)
+      await envoyerTampon(Number(id), tampon, () => ecrireTampon(cle, tampon), () => lireCompte() === auteur, fin)
+      if (!tampon.length) ecrireTampon(cle, tampon)
     }
   } finally { attenteEnCours = false }
 }
@@ -215,8 +226,12 @@ function CarteAccord({ onAccepte }) {
    relevé n'est pris et la puce le dit ; les positions prises AVANT la fin et
    gardées hors ligne partent encore, comme à toute fermeture de session (F3).
    `compact` : puce d'une seule ligne pour le téléphone (texte court visible,
-   libellé entier pour les lecteurs d'écran et l'infobulle). */
-export default function GpsTrackingToggle({ intervention, journeeFinie = false, compact = false }) {
+   libellé entier pour les lecteurs d'écran et l'infobulle).
+   `lireCompte` (ACHT1953) : rend le compte connecté à l'instant. L'auteur est celui du montage ; l'appelant
+   remonte le composant quand le compte change. Compte inconnu : rien n'est gardé sur l'appareil. */
+export default function GpsTrackingToggle({ intervention, journeeFinie = false, compact = false, lireCompte = SANS_COMPTE }) {
+  const [auteur] = useState(lireCompte)
+  const estAuteur = useCallback(() => auteur != null && lireCompte() === auteur, [auteur, lireCompte])
   // L'accord donné ICI bascule le suivi sans attendre le rechargement de la
   // tournée (le serveur, lui, le sait déjà).
   const [accepteIci, setAccepteIci] = useState(false)
@@ -237,6 +252,7 @@ export default function GpsTrackingToggle({ intervention, journeeFinie = false, 
   const statut = intervention?.statut
   const sessionOuverte = STATUTS_SESSION_OUVERTE.includes(statut) && !intervention?.annulee
   const interventionId = intervention?.id
+  const cle = interventionId && auteur != null ? cleTampon(auteur, interventionId) : null
   const consentement = (accepteIci && intervention?.gps_consentement === 'a_accepter')
     ? 'actif' : intervention?.gps_consentement
   const geoDisponible = typeof navigator !== 'undefined' && !!navigator.geolocation
@@ -246,35 +262,35 @@ export default function GpsTrackingToggle({ intervention, journeeFinie = false, 
     const t = tamponRef.current
     t.push(point)
     if (t.length > TAMPON_MAX) t.splice(0, t.length - TAMPON_MAX)
-    if (interventionId) ecrireTampon(interventionId, t)
-  }, [interventionId])
+    if (cle) ecrireTampon(cle, t)
+  }, [cle])
 
   // Vide le tampon (mémoire + copie locale) par lots de 20, chronologique.
   const viderTampon = useCallback(async () => {
-    if (envoiLotRef.current || !interventionId) return
+    if (envoiLotRef.current || !cle) return
     envoiLotRef.current = true
     try {
       await envoyerTampon(interventionId, tamponRef.current,
-        () => ecrireTampon(interventionId, tamponRef.current), finRef.current)
+        () => ecrireTampon(cle, tamponRef.current), estAuteur, finRef.current)
     } finally { envoiLotRef.current = false }
-  }, [interventionId])
+  }, [interventionId, cle, estAuteur])
 
   // F3 — au montage : reprend le tampon laissé par une page rechargée et
   // l'envoie ; au démontage (session fermée) : dernier envoi best-effort —
   // ce qui ne part pas reste dans `localStorage` pour « Ma journée ».
   useEffect(() => {
-    if (!interventionId) return undefined
-    tamponsMontes.add(interventionId)
-    const restaure = lireTampon(interventionId)
+    if (!cle) return undefined
+    tamponsMontes.add(cle)
+    const restaure = lireTampon(cle)
     if (restaure.length) {
       tamponRef.current = [...restaure, ...tamponRef.current]
       viderTampon()
     }
     return () => {
-      tamponsMontes.delete(interventionId)
+      tamponsMontes.delete(cle)
       viderTampon()
     }
-  }, [interventionId, viderTampon])
+  }, [cle, viderTampon])
 
   // Appelé par le callback `watchPosition` (asynchrone, jamais synchrone
   // dans le corps de l'effet) — seul endroit où `Date.now()` est lu.

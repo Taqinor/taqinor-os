@@ -13,6 +13,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 from authentication.models import Company
 from apps.crm.models import Client
 from apps.stock.models import Produit
+from core.conflit_etat import ConflitEtat
 from apps.ventes.models import Devis, LigneDevis
 
 User = get_user_model()
@@ -445,6 +446,414 @@ class PasseOutreDirecteurDevisTests(TestCase):
         self.assertNotEqual(devis.note, 'x')
         self.assertFalse(lignes_passe_outre(devis.id).exists())
 
+    # ── D3 (relecture du lot 5) : accepté au bureau ≠ signé par le client ───
+
+    def test_accepte_au_bureau_reste_modifiable_par_le_directeur(self):
+        """« Accepter » au bureau écrit une trace SANS consentement : ce n'est
+        pas une signature électronique, le Directeur passe toujours outre."""
+        from apps.ventes.models import DevisSignature
+        devis = self._devis(18, Devis.Statut.ENVOYE)
+        self._ligne(devis)
+        url = f'/api/django/ventes/devis/{devis.id}/'
+        r = auth(self.directeur).post(
+            f'{url}accepter/', {'nom': 'M. Bennani', 'date': '2026-06-10'},
+            format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        # Témoin : la trace existe bien, sans consentement électronique.
+        trace = DevisSignature.objects.get(devis=devis)
+        self.assertFalse(trace.consentement_explicite)
+        self.assertFalse(trace.consent_esign)
+        servi = auth(self.directeur).get(url).data
+        self.assertIs(servi['gel_par_statut'], True)
+        self.assertNotIn('signé électroniquement',
+                         str(servi['raison_non_modifiable']))
+        r = auth(self.responsable).patch(url, {'note': 'x'}, format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertNotIn('passe_outre', r.data)
+        r = auth(self.directeur).patch(url, {'note': 'x'}, format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        r = auth(self.directeur).patch(
+            url, {'note': 'x'}, format='json', **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 200, r.data)
+        r = self._remplacer(devis, '1200', **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 200, r.data)
+        devis.refresh_from_db()
+        self.assertEqual(devis.statut, Devis.Statut.ACCEPTE)
+        self.assertEqual(devis.note, 'x')
+
+    def test_signe_par_le_client_le_dit_avant_l_editeur(self):
+        """Signé par le client : le détail sert le gel et sa raison, l'écran
+        n'ouvre donc pas un éditeur qui refuserait à l'enregistrement."""
+        from django.utils import timezone
+
+        from apps.ventes.models import DevisSignature
+        for num, preuve in ((19, 'consentement_explicite'),
+                            (20, 'consent_esign')):
+            with self.subTest(preuve=preuve):
+                devis = self._devis(num, Devis.Statut.ACCEPTE)
+                DevisSignature.objects.create(
+                    company=self.company, devis=devis,
+                    signataire_nom='Client', signed_at=timezone.now(),
+                    **{'consentement_explicite': False,
+                       'consent_esign': False, preuve: True})
+                servi = auth(self.directeur).get(
+                    f'/api/django/ventes/devis/{devis.id}/').data
+                self.assertIs(servi['gel_par_statut'], False)
+                self.assertIn('signé électroniquement',
+                              servi['raison_non_modifiable'])
+
+    # ── APOD31 : la version acceptée est gardée, la modification datée ──────
+
+    def _remplacer(self, devis, prix, **entetes):
+        return auth(self.directeur).post(
+            f'/api/django/ventes/devis/{devis.id}/replace-lines/',
+            {'lignes': [{'produit': self.produit.id, 'quantite': '1',
+                         'prix_unitaire': prix, 'ordre': 0,
+                         'designation': 'Panneau'}]},
+            format='json', **entetes)
+
+    def _prix_des_instantanes(self, devis):
+        r = auth(self.directeur).get(
+            f'/api/django/ventes/devis/{devis.id}/historique-configuration/')
+        self.assertEqual(r.status_code, 200, r.data)
+        return {s['id']: [Decimal(li['prix_unitaire'])
+                          for li in s['contenu']['lignes']]
+                for s in r.data['snapshots']}
+
+    def test_accepte_modifie_garde_la_version_acceptee(self):
+        devis = self._devis(12, Devis.Statut.ACCEPTE)
+        self._ligne(devis)
+        self.assertEqual(self._remplacer(devis, '1200').status_code, 409)
+        self.assertEqual(self._prix_des_instantanes(devis), {})
+        r = self._remplacer(devis, '1200', **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 200, r.data)
+        devis.refresh_from_db()
+        marque = devis.etude_params['modifie_apres_acceptation']
+        self.assertEqual(set(marque), {'date', 'instantane'})
+        self.assertEqual(self._prix_des_instantanes(devis),
+                         {marque['instantane']: [Decimal('1000')]})
+        # 2e geste : la date avance, la version acceptée reste la même.
+        r = self._remplacer(devis, '1300', **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 200, r.data)
+        devis.refresh_from_db()
+        seconde = devis.etude_params['modifie_apres_acceptation']
+        self.assertEqual(seconde['instantane'], marque['instantane'])
+        self.assertGreater(seconde['date'], marque['date'])
+        self.assertEqual(self._prix_des_instantanes(devis),
+                         {marque['instantane']: [Decimal('1000')]})
+        self.assertEqual(devis.statut, Devis.Statut.ACCEPTE)
+
+    def test_accepte_instantane_identique_id_repris(self):
+        from apps.ventes.domain.historique_config import (
+            capturer_configuration_devis)
+        devis = self._devis(13, Devis.Statut.ENVOYE)
+        self._ligne(devis)
+        devis.refresh_from_db()  # le contenu capturé est celui de la base
+        envoi = capturer_configuration_devis(devis, envoye=True)
+        Devis.objects.filter(pk=devis.pk).update(
+            statut=Devis.Statut.ACCEPTE)
+        r = self._remplacer(devis, '1200', **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 200, r.data)
+        devis.refresh_from_db()
+        self.assertEqual(
+            devis.etude_params['modifie_apres_acceptation']['instantane'],
+            envoi.pk)
+        self.assertEqual(self._prix_des_instantanes(devis),
+                         {envoi.pk: [Decimal('1000')]})
+
+    def test_entete_accepte_sans_changement_aucune_trace(self):
+        """APOD35 — des valeurs déjà en base : 200, ni journal ni note."""
+        from apps.ventes.models import DevisActivity
+        devis = self._devis(14, Devis.Statut.ACCEPTE, note='A')
+        ligne = self._ligne(devis)
+        notes = DevisActivity.objects.filter(
+            devis=devis, body__startswith='Passe-outre du directeur')
+        url = f'/api/django/ventes/devis/{devis.id}/'
+        url_ligne = f'/api/django/ventes/devis-lignes/{ligne.id}/'
+        for adresse, corps, lignes in (
+                (url, {'note': 'A'}, 0),
+                (url_ligne, {'quantite': '1'}, 0),
+                (url, {'note': 'B'}, 1),
+                (url_ligne, {'quantite': '2'}, 2)):
+            with self.subTest(corps=corps):
+                r = auth(self.directeur).patch(
+                    adresse, corps, format='json', **ENTETE_PASSE_OUTRE)
+                self.assertEqual(r.status_code, 200, r.data)
+                self.assertEqual(lignes_passe_outre(devis.id).count(), lignes)
+                self.assertEqual(notes.count(), lignes)
+
+    def test_enregistrement_a_l_identique_aucune_trace(self):
+        """D1 (relecture du lot 5) — l'éditeur renvoie le même contenu
+        (``replace-lines`` puis ``etude-params``) : 200, le devis n'est pas
+        daté « modifié après acceptation » et le journal ne prend rien. Une
+        vraie modification, elle, est datée et journalisée."""
+        from apps.ventes.domain.lignes import creer_ligne
+        devis = self._devis(21, Devis.Statut.ACCEPTE, note='A',
+                            etude_params={'scenario': 'Sans batterie'})
+        # Par l'écrivain unique, comme l'écran : rôle et taux déjà rangés.
+        creer_ligne(devis, produit=self.produit, designation='Panneau',
+                    quantite=Decimal('1'), prix_unitaire=Decimal('1000'),
+                    remise=Decimal('0'))
+        base = f'/api/django/ventes/devis/{devis.id}/'
+
+        def lignes(prix, note, scenario):
+            return ('post', f'{base}replace-lines/', {
+                'lignes': [{'produit': self.produit.id, 'quantite': '1',
+                            'prix_unitaire': prix, 'ordre': 3,
+                            'designation': 'Panneau'}],
+                'entete': {'note': note, 'client': self.client_obj.id},
+                'etude_params': {'scenario': scenario}})
+
+        def etude(scenario):
+            return ('patch', f'{base}etude-params/',
+                    {'scenario': scenario, 'nombre_proprietes': None})
+
+        sans, deux = 'Sans batterie', 'Les deux (Sans + Avec)'
+        # (geste, lignes au journal après lui, devis daté ?)
+        for (methode, url, corps), attendu, date in (
+                (lignes('1000', 'A', sans), 0, False),
+                (etude(sans), 0, False),
+                (lignes('1000', 'B', sans), 1, True),
+                (lignes('1200', 'B', sans), 2, True),
+                (lignes('1200', 'B', sans), 2, True),
+                (etude(deux), 3, True),
+                (etude(deux), 3, True)):
+            with self.subTest(corps=corps):
+                marque = Devis.objects.get(pk=devis.pk).etude_params.get(
+                    'modifie_apres_acceptation')
+                trace_avant = lignes_passe_outre(devis.id).count()
+                r = getattr(auth(self.directeur), methode)(
+                    url, corps, format='json', **ENTETE_PASSE_OUTRE)
+                self.assertEqual(r.status_code, 200, r.data)
+                self.assertEqual(
+                    lignes_passe_outre(devis.id).count(), attendu)
+                apres = Devis.objects.get(pk=devis.pk).etude_params.get(
+                    'modifie_apres_acceptation')
+                self.assertIs(apres is not None, date)
+                if attendu == trace_avant:
+                    self.assertEqual(apres, marque)
+
+    def test_accepte_modifie_emet_devis_modifie_apres_acceptation(self):
+        """APOD80 — un geste qui change un accepté s'annonce UNE fois, devis
+        relu et auteur compris ; sans changement, ou sur un envoyé : rien."""
+        from core.events import devis_modifie_apres_acceptation
+        recus = []
+
+        def temoin(sender, devis, user=None, **_reste):
+            self.assertIn('modifie_apres_acceptation', devis.etude_params)
+            recus.append((devis.pk, devis.statut, getattr(user, 'pk', None)))
+
+        devis = self._devis(16, Devis.Statut.ACCEPTE)
+        url = f'/api/django/ventes/devis-lignes/{self._ligne(devis).id}/'
+        envoye = self._devis(17, Devis.Statut.ENVOYE)
+        url_envoye = f'/api/django/ventes/devis-lignes/{self._ligne(envoye).id}/'
+        devis_modifie_apres_acceptation.connect(temoin)
+        self.addCleanup(devis_modifie_apres_acceptation.disconnect, temoin)
+        annonce = [(devis.pk, Devis.Statut.ACCEPTE, self.directeur.pk)]
+        for adresse, quantite, attendu in (
+                (url, '2', annonce), (url, '2', []), (url_envoye, '2', [])):
+            with self.subTest(adresse=adresse, attendu=attendu):
+                recus.clear()
+                r = auth(self.directeur).patch(
+                    adresse, {'quantite': quantite}, format='json',
+                    **ENTETE_PASSE_OUTRE)
+                self.assertEqual(r.status_code, 200, r.data)
+                self.assertEqual(recus, attendu)
+        recus.clear()
+        r = self._remplacer(devis, '1200', **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(recus, annonce)
+
+    def test_entete_accepte_client_change_effet_nomme_bc_et_factures(self):
+        """APOD34 — changer le client d'un accepté : l'effet annoncé nomme le
+        bon de commande et la facture, qui gardent bien l'ancien client."""
+        from apps.ventes.models import BonCommande, Facture
+        devis = self._devis(15, Devis.Statut.ACCEPTE)
+        self._ligne(devis)
+        bon = BonCommande.objects.create(
+            company=self.company, reference='BC-YDOCF2-PO-15',
+            client=self.client_obj, devis=devis,
+            statut=BonCommande.Statut.EN_ATTENTE)
+        facture = Facture.objects.create(
+            company=self.company, reference='FAC-YDOCF2-PO-15', devis=devis,
+            client=self.client_obj, statut='emise', type_facture='acompte',
+            montant_ht=Decimal('100'), montant_tva=Decimal('20'),
+            montant_ttc=Decimal('120'))
+        autre = Client.objects.create(
+            company=self.company, nom='Autre', prenom='B',
+            email='ydocf2po-b@example.com', telephone='+212600000094')
+        url = f'/api/django/ventes/devis/{devis.id}/'
+        api = auth(self.directeur)
+        r = api.patch(url, {'note': 'x'}, format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertNotIn('Les documents déjà créés',
+                         r.data['passe_outre_effet'])
+        r = api.patch(url, {'client': autre.pk}, format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        self.assertIn('1 bon de commande, 1 facture',
+                      r.data['passe_outre_effet'])
+        self.assertIn("gardent le client, le lead et le tiers payeur d'avant",
+                      r.data['passe_outre_effet'])
+        r = api.patch(url, {'client': autre.pk}, format='json',
+                      **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 200, r.data)
+        for objet, client in ((devis, autre), (bon, self.client_obj),
+                              (facture, self.client_obj)):
+            objet.refresh_from_db()
+            self.assertEqual(objet.client_id, client.pk)
+
+    def test_lignes_accepte_livraisons_gardees(self):
+        """APOD30 — remplacer les lignes d'un accepté garde ses livraisons
+        partielles ; retirer une ligne déjà livrée est refusé à tous."""
+        from apps.ventes.models import BonCommande, LigneLivraisonBC
+        cable = Produit.objects.create(
+            company=self.company, nom='Câble', sku='APOD30-C',
+            prix_vente=Decimal('10'), quantite_stock=100)
+        devis = self._devis(12, Devis.Statut.ACCEPTE)
+        ligne = LigneDevis.objects.create(
+            devis=devis, produit=self.produit, designation='Panneau',
+            quantite=Decimal('10'), prix_unitaire=Decimal('1000'),
+            remise=Decimal('0'))
+        bc = BonCommande.objects.create(
+            company=self.company, reference=f'BC-{MONTH}-9512', devis=devis,
+            client=self.client_obj, statut=BonCommande.Statut.CONFIRME)
+        r = auth(self.responsable).post(
+            f'/api/django/ventes/bons-commande/{bc.id}/livrer-partiel/',
+            {'lignes': [{'ligne_devis': ligne.id, 'quantite': '5'}]},
+            format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        api = auth(self.directeur)
+        url = f'/api/django/ventes/devis/{devis.id}/replace-lines/'
+        autre = {'produit': cable.id, 'designation': 'Câble',
+                 'quantite': '3', 'prix_unitaire': '10'}
+        panneau = {'produit': self.produit.id, 'designation': 'Panneau',
+                   'quantite': '10', 'prix_unitaire': '1100'}
+        r = api.post(url, {'lignes': [autre, panneau]}, format='json',
+                     **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 200, r.data)
+        neuve = devis.lignes.get(produit=self.produit)
+        self.assertEqual(neuve.prix_unitaire, Decimal('1100'))
+        livree = LigneLivraisonBC.objects.get(livraison__bon_commande=bc)
+        self.assertEqual(livree.ligne_devis_id, neuve.id)
+        self.assertEqual(livree.quantite_livree, Decimal('5'))
+        reliquat = {x['ligne_devis_id']: x for x in BonCommande.objects.get(
+            pk=bc.pk).reliquat_par_ligne}[neuve.id]
+        self.assertEqual(reliquat['quantite_livree'], Decimal('5'))
+        self.assertEqual(reliquat['reliquat'], Decimal('5'))
+        # Sans la ligne livrée, ou en la supprimant : 409, rien ne bouge.
+        for reponse in (
+                api.post(url, {'lignes': [autre]}, format='json',
+                         **ENTETE_PASSE_OUTRE),
+                api.delete(f'/api/django/ventes/devis-lignes/{neuve.id}/',
+                           **ENTETE_PASSE_OUTRE)):
+            self.assertEqual(reponse.status_code, 409, reponse.data)
+            self.assertEqual(reponse.data['code'], 'livraison_enregistree')
+            self.assertNotIn('passe_outre', reponse.data)
+        self.assertEqual(devis.lignes.count(), 2)
+        livree.refresh_from_db()
+        self.assertEqual(livree.ligne_devis_id, neuve.id)
+
+    def test_lignes_accepte_jamais_sous_le_livre(self):
+        """Ramener une ligne livrée sous ce qui est sorti : 409 sur les deux
+        routes, avec les deux quantités ; le reste à livrer jamais négatif."""
+        from apps.ventes.domain.lignes import porter_quantite
+        from apps.ventes.models import BonCommande, LigneLivraisonBC
+        devis = self._devis(14, Devis.Statut.ACCEPTE)
+        ligne = LigneDevis.objects.create(
+            devis=devis, produit=self.produit, designation='Panneau',
+            quantite=Decimal('10'), prix_unitaire=Decimal('1000'),
+            remise=Decimal('0'))
+        bc = BonCommande.objects.create(
+            company=self.company, reference=f'BC-{MONTH}-9514', devis=devis,
+            client=self.client_obj, statut=BonCommande.Statut.CONFIRME)
+        r = auth(self.responsable).post(
+            f'/api/django/ventes/bons-commande/{bc.id}/livrer-partiel/',
+            {'lignes': [{'ligne_devis': ligne.id, 'quantite': '5'}]},
+            format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        api = auth(self.directeur)
+        url_ligne = f'/api/django/ventes/devis-lignes/{ligne.id}/'
+        for reponse in (
+                api.post(f'/api/django/ventes/devis/{devis.id}/replace-lines/',
+                         {'lignes': [{'produit': self.produit.id,
+                                      'designation': 'Panneau',
+                                      'quantite': '3',
+                                      'prix_unitaire': '1000'}]},
+                         format='json', **ENTETE_PASSE_OUTRE),
+                api.patch(url_ligne, {'quantite': '3'}, format='json',
+                          **ENTETE_PASSE_OUTRE)):
+            self.assertEqual(reponse.status_code, 409, reponse.data)
+            self.assertEqual(reponse.data['code'], 'livraison_enregistree')
+            self.assertIn('5 déjà livré(s), vous en demandez 3',
+                          reponse.data['detail'])
+            self.assertIn('retour', reponse.data['detail'])
+        r = api.patch(url_ligne, {'optionnelle': True}, format='json',
+                      **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 409, r.data)
+        ligne.refresh_from_db()
+        self.assertEqual(ligne.quantite, Decimal('10'))
+        with self.assertRaises(ConflitEtat):
+            porter_quantite(ligne, Decimal('3'))
+        r = api.patch(url_ligne, {'quantite': '5'}, format='json',
+                      **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 200, r.data)
+        # Des données déjà sous le livré se lisent à zéro, jamais en négatif.
+        LigneDevis.objects.filter(pk=ligne.pk).update(quantite=Decimal('3'))
+        reste = BonCommande.objects.get(pk=bc.pk).reliquat_par_ligne[0]
+        self.assertEqual(reste['reliquat'], Decimal('0'))
+        self.assertEqual(
+            LigneLivraisonBC.objects.get(livraison__bon_commande=bc)
+            .quantite_livree, Decimal('5'))
+
+    def test_livraison_d_un_bon_annule_ne_retient_plus_la_ligne(self):
+        """Défaut attrapé : bon livré de 5 sur 10, annulé par le Directeur
+        (stock rendu) ; baisser ou supprimer la ligne répondait encore 409
+        « 5 déjà livré(s) », sans issue. Un bon vivant, lui, retient toujours
+        la ligne, à SA seule quantité livrée."""
+        from apps.ventes.domain.lignes import porter_quantite, quantites_livrees
+        from apps.ventes.models import BonCommande, LigneLivraisonBC
+        devis = self._devis(16, Devis.Statut.ACCEPTE)
+        ligne = LigneDevis.objects.create(
+            devis=devis, produit=self.produit, designation='Panneau',
+            quantite=Decimal('10'), prix_unitaire=Decimal('1000'),
+            remise=Decimal('0'))
+        LigneDevis.objects.create(
+            devis=devis, designation='Pose', quantite=Decimal('1'),
+            prix_unitaire=Decimal('500'), remise=Decimal('0'))
+        bc = BonCommande.objects.create(
+            company=self.company, reference=f'BC-{MONTH}-9516', devis=devis,
+            client=self.client_obj, statut=BonCommande.Statut.CONFIRME)
+        base = f'/api/django/ventes/bons-commande/{bc.id}'
+        r = auth(self.responsable).post(
+            f'{base}/livrer-partiel/',
+            {'lignes': [{'ligne_devis': ligne.id, 'quantite': '5'}]},
+            format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(quantites_livrees(devis), {ligne.pk: Decimal('5')})
+        api = auth(self.directeur)
+        r = api.post(f'{base}/annuler/', **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.produit.refresh_from_db()
+        self.assertEqual(self.produit.quantite_stock, 100)
+        # L'histoire du bon annulé reste en base ; elle ne retient plus rien.
+        self.assertTrue(LigneLivraisonBC.objects.filter(
+            livraison__bon_commande=bc).exists())
+        self.assertEqual(quantites_livrees(devis), {})
+        url_ligne = f'/api/django/ventes/devis-lignes/{ligne.id}/'
+        r = api.patch(url_ligne, {'quantite': '4'}, format='json',
+                      **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 200, r.data)
+        ligne.refresh_from_db()
+        self.assertEqual(ligne.quantite, Decimal('4'))
+        porter_quantite(ligne, Decimal('3'))
+        # (Un devis ne porte qu'un bon de commande : le cas « bon vivant qui
+        # retient la ligne » est tenu par les tests APOD30 ci-dessus.)
+        r = api.delete(url_ligne, **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 204, getattr(r, 'data', None))
+        self.assertFalse(LigneDevis.objects.filter(pk=ligne.pk).exists())
+
 
 class PasseOutreSuppressionDevisTests(TestCase):
     """Supprimer un devis non brouillon : règle de l'équipe inchangée ; le
@@ -518,6 +927,25 @@ class PasseOutreSuppressionDevisTests(TestCase):
         self.assertTrue(BonCommande.objects.filter(devis=devis).exists())
         self.assertFalse(lignes_passe_outre(devis.pk).exists())
 
+    def test_acceptation_au_bureau_nommee_dans_les_dependances(self):
+        """D3 — la trace d'acceptation bloque la suppression sous son vrai
+        nom, jamais « signature électronique »."""
+        from django.utils import timezone
+
+        from apps.ventes.models import DevisSignature
+        devis = self._devis(6, Devis.Statut.ACCEPTE)
+        DevisSignature.objects.create(
+            company=self.company, devis=devis, signataire_nom='M. Bennani',
+            consentement_explicite=False, consent_esign=False,
+            signed_at=timezone.now())
+        r = auth(self.directeur).delete(
+            f'/api/django/ventes/devis/{devis.id}/', **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertIn('1 acceptation enregistrée au bureau',
+                      r.data['dependances'])
+        self.assertNotIn('signature électronique', str(r.data['dependances']))
+        self.assertTrue(Devis.objects.filter(pk=devis.pk).exists())
+
     def test_devis_inactif_jamais_supprime_par_passe_outre(self):
         devis = self._devis(4, Devis.Statut.ENVOYE, is_active=False)
         r = auth(self.directeur).delete(
@@ -525,6 +953,35 @@ class PasseOutreSuppressionDevisTests(TestCase):
         self.assertEqual(r.status_code, 409, r.data)
         self.assertNotIn('passe_outre', r.data)
         self.assertTrue(Devis.objects.filter(pk=devis.pk).exists())
+
+    def test_accepte_commission_apporteur_annoncee(self):
+        """APOD40 — la commission à payer du lead est nommée avant le oui, et
+        reste à payer après la suppression."""
+        from apps.crm.models import Apporteur, DealEnregistre, Lead
+        lead = Lead.objects.create(company=self.company, nom='Lead SUP')
+        devis = self._devis(5, Devis.Statut.ACCEPTE, lead=lead)
+        url = f'/api/django/ventes/devis/{devis.id}/'
+        api = auth(self.directeur)
+        r = api.delete(url)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertNotIn('commission', r.data['passe_outre_effet'])
+        deal = DealEnregistre.objects.create(
+            company=self.company, lead=lead,
+            apporteur=Apporteur.objects.create(
+                company=self.company, nom='Apporteur SUP'),
+            statut=DealEnregistre.Statut.A_PAYER,
+            montant_commission_du=Decimal('10000'))
+        r = api.delete(url)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        self.assertIn("commission d'apporteur de 10 000,00 MAD à payer",
+                      r.data['passe_outre_effet'])
+        self.assertIn('reste due', r.data['passe_outre_effet'])
+        r = api.delete(url, **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 204, getattr(r, 'data', None))
+        deal.refresh_from_db()
+        self.assertEqual(deal.statut, DealEnregistre.Statut.A_PAYER)
+        self.assertEqual(deal.montant_commission_du, Decimal('10000'))
 
 
 # ── Passe-outre du directeur, vague 2 : appliquer une taille d'offre ────────
@@ -610,3 +1067,27 @@ class PasseOutreTailleOffreTests(_FabriquesOffres):
             sorted(devis.lignes.values_list('designation', 'quantite')),
             avant)
         self.assertFalse(lignes_passe_outre(devis.pk).exists())
+
+    def test_appliquer_une_taille_sous_le_livre_est_refuse(self):
+        """La resynchronisation d'une taille ne baisse jamais une ligne sous
+        la quantité déjà livrée : 409, rien ne bouge."""
+        from apps.ventes.models import BonCommande, LigneLivraisonBC, LivraisonBC
+        devis, api = self._accepte_et_directeur('api-app-po4')
+        panneau = devis.lignes.get(designation__startswith='Panneau')
+        bc = BonCommande.objects.create(
+            company=devis.company, reference='BC-YDOCF2-TAILLE', devis=devis,
+            client=devis.client, statut=BonCommande.Statut.CONFIRME)
+        LigneLivraisonBC.objects.create(
+            livraison=LivraisonBC.objects.create(
+                company=devis.company, bon_commande=bc,
+                date_livraison=timezone.now().date()),
+            ligne_devis=panneau, quantite_livree=panneau.quantite)
+        ot.enregistrer_config(devis, 'recommande', {'nb_panneaux': 4})
+        avant = sorted(devis.lignes.values_list('designation', 'quantite'))
+        with mock.patch.object(ot, '_contexte', side_effect=self._contexte):
+            resp = api.post(self.URL % devis.pk, {'cle': 'recommande'},
+                            format='json', **ENTETE_PASSE_OUTRE)
+        self.assertEqual(resp.status_code, 409, resp.content)
+        self.assertIn('livré', resp.json()['detail'])
+        self.assertEqual(
+            sorted(devis.lignes.values_list('designation', 'quantite')), avant)

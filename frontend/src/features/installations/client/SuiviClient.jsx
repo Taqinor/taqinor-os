@@ -22,9 +22,8 @@ const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 
 const MOIS_COURT = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
 const NOMBRES = ['zéro', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix']
 const NB = '\u00a0'
-// pictogrammes des documents : le reçu de l'acompte est un ticket, les autres une feuille
+// pictogramme d'un document : une feuille
 const FEUILLE = 'M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8zM14 3v5h5M9 13h6M9 17h4'
-const TICKET = 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6'
 
 function lireDate(iso) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '')
@@ -57,7 +56,7 @@ const ROLES = new Set(['responsable', 'admin', 'administrateur', 'administratric
 const estPrenom = (p) => typeof p === 'string' && p.trim() !== '' && !ROLES.has(p.trim().toLowerCase())
 
 // ACHT1406 écart 3 / ACHT1501 — le serveur décide qui saluer (`salutation_client.appel` :
-// « M. Bennani », le prénom, ou la personne à joindre dans l'entreprise). Nul : « Bonjour »
+// « M. Bennani », le prénom, la personne à joindre ou le nom de l'entreprise). Nul : « Bonjour »
 // seul, sans virgule ; `client_nom` n'est jamais lu pour saluer.
 const appelClient = (salutation) => (typeof salutation?.appel === 'string' ? salutation.appel.trim() : '')
 
@@ -81,21 +80,25 @@ function momentAttendu(jourIso, debut, fin) {
   if (hhmm < '12') return 'ce matin'
   return (debut || fin) >= '12' && hhmm < '18' ? 'cet après-midi' : "aujourd'hui"
 }
+// Chaque date dit son objet : `libelle` (type de la visite) et `annonce` (« Raccordement prévu »)
+// sont écrits par le serveur.
 function ligneFenetre(intervention) {
+  const objet = intervention?.libelle
   const debut = heure(intervention?.fenetre_debut)
   const prevue = /^\d{4}-\d{2}-\d{2}/.exec(intervention?.date_prevue || '')
   if (prevue && prevue[0] < aujourdhuiIso()) return null
   if (!debut) {
     // PC4-04 — passage prévu sans heure saisie (un contrôle, par exemple) : le jour seul.
     if (!prevue) return null
-    return `Passage prévu ${prevue[0] === aujourdhuiIso() ? "aujourd'hui" : dateLongue(prevue[0])}.`
+    return `${intervention.annonce || 'Passage prévu'} ${prevue[0] === aujourdhuiIso() ? "aujourd'hui" : dateLongue(prevue[0])}.`
   }
   const fin = heure(intervention?.fenetre_fin)
   const moment = momentAttendu(intervention?.date_prevue, intervention.fenetre_debut, intervention.fenetre_fin)
-  if (moment) return `L'équipe est attendue ${moment}.`
+  if (moment) return objet ? `${objet}${NB}: l'équipe est attendue ${moment}.` : `L'équipe est attendue ${moment}.`
   const jour = dateLongue(intervention?.date_prevue)
   const quand = jour ? ` ${jour},` : ''
-  return fin ? `Arrivée prévue${quand} ${plage(debut, fin)}.` : `Arrivée prévue${quand} à partir de ${debut}.`
+  const tete = objet ? `${objet}${NB}: arrivée prévue` : 'Arrivée prévue'
+  return fin ? `${tete}${quand} ${plage(debut, fin)}.` : `${tete}${quand} à partir de ${debut}.`
 }
 // Distance à la française (« 4,2 km ») ; rien sans valeur servie.
 function lignesArrivee(arrivee, enRoute) {
@@ -124,10 +127,6 @@ function dureeDePose(pose) {
   if (jours < 1 || new Date(debut).getUTCDay() + jours > 7) return null
   return jours
 }
-
-const LigneDocument = ({ url, className, children }) => (url
-  ? <a className={className} href={url} target="_blank" rel="noopener noreferrer">{children}</a>
-  : <span className={className}>{children}</span>)
 
 function lignesEquipe(pose, equipe) {
   // prénom absent, vide ou qui n'est pas une personne (un rôle) → « Notre équipe »
@@ -263,8 +262,10 @@ function ConfirmationDate({ confirmation, onRepondre }) {
   }
 
   let etat = null
+  const laPose = jourPose ? `la pose du ${jourPose}` : 'la date de votre pose'
   if (c.etat === 'confirmee') {
-    etat = c.canal === 'telephone' ? 'Date confirmée avec vous par téléphone.' : 'Vous avez confirmé cette date. Merci.'
+    etat = c.canal === 'telephone'
+      ? `${majuscule(laPose)}${NB}: confirmée avec vous par téléphone.` : `Vous avez confirmé ${laPose}. Merci.`
   } else if (c.etat === 'autre_date_proposee') {
     const jour = dateLongue(c.date_proposee)
     etat = `${jour ? `Vous avez proposé ${jour}. ` : ''}Votre demande est transmise à la personne qui suit votre dossier.`
@@ -277,7 +278,7 @@ function ConfirmationDate({ confirmation, onRepondre }) {
       {ouvert ? (
         <form className="ch-suivi__proposer" onSubmit={proposer} noValidate>
           <label className="ch-suivi__proposer-champ">
-            <span>Quel jour vous conviendrait ?</span>
+            <span>Quel jour vous conviendrait pour la pose ?</span>
             <input type="date" value={proposee} min={isoLocal(1)} max={isoLocal(DELAI_MAX_JOURS)}
               onChange={(ev) => { setProposee(ev.target.value); setRefus(null) }} />
           </label>
@@ -295,7 +296,14 @@ function ConfirmationDate({ confirmation, onRepondre }) {
             <button type="button" className="ch-suivi__confirmer" disabled={inerte || envoi}
               onClick={() => envoyer({ reponse: 'confirmer', date: c.date })}>
               <Icone taille={18} trait={2.4} d="M20 6L9 17l-5-5" />
-              {envoi ? 'Envoi…' : c.etat === 'autre_date_proposee' ? 'Garder la date prévue' : 'Confirmer cette date'}
+              {envoi ? 'Envoi…' : (
+                <span className="ch-suivi__confirmer-texte">
+                  {/* ACHT2024 — le bouton nomme la pose qu'il confirme : la carte peut écrire juste
+                      au-dessus une autre date (raccordement, date proposée). Jamais « cette date ». */}
+                  <span>{c.etat === 'autre_date_proposee' ? 'Garder la pose' : 'Confirmer la pose'}</span>{' '}
+                  {dateCourte(c.date) && <span>du {dateCourte(c.date)}</span>}
+                </span>
+              )}
             </button>
           )}
           <button type="button" className="ch-suivi__autre" disabled={inerte || envoi}
@@ -314,7 +322,8 @@ function ConfirmationDate({ confirmation, onRepondre }) {
 const Fort = ({ children }) => <span className="ch-suivi__date">{children}</span>
 function titreDeLEtape(etape, datePose, passee) {
   switch (etape?.cle) {
-    case 'signe': return <>Votre devis est <Fort>signé</Fort></>
+    case 'signe':
+      return <>Votre devis est <Fort>{etape.libelle === 'Devis accepté' ? 'accepté' : 'signé'}</Fort></>
     case 'materiel_commande':
       return <>Votre matériel est <Fort>{etape.libelle === 'Matériel reçu' ? 'reçu' : 'commandé'}</Fort></>
     case 'planifie':
@@ -331,6 +340,7 @@ function titreDeLEtape(etape, datePose, passee) {
    défaut : sa date est tue. Une nouvelle d'étape restée sans date n'est pas montrée. */
 const ETAPE_DE_LA_NOUVELLE = {
   'Votre devis est signé.': 'signe',
+  'Votre devis est accepté.': 'signe',
   'Votre matériel est commandé.': 'materiel_commande',
   'Votre matériel est reçu.': 'materiel_commande',
   'La pose a commencé.': 'en_cours',
@@ -445,7 +455,9 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
   const jourDejaDit = enRoute || (rang === 4 && !!s.pose?.jour && jourDuLien === aujourdhuiIso())
     || (avantPose && !!jourDuLien && (jourDuLien === finDePose.slice(0, 10)
       || (rang === 4 && !!s.pose?.commencee && jourDuLien <= finDePose.slice(0, 10))))
-  const dejaDit = (avantPose && !!heure(s.pose?.fenetre_debut))
+  // L'heure de la pose dit les jours de la pose, jamais une visite d'après (le raccordement).
+  const apresLaPose = jourDuLien > (s.pose?.date_fin || s.pose?.date_debut || '').slice(0, 10)
+  const dejaDit = (avantPose && !!heure(s.pose?.fenetre_debut) && !apresLaPose)
     || (jourDejaDit && !heure(intervention?.fenetre_debut))
   const lignes = [
     ...lignesArrivee(arrivee, enRoute),
@@ -506,14 +518,15 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
         <ol className="ch-suivi__etapes">
           {etapes.map((e) => {
             const date = e.etat === 'fait' ? dateCourte(datePassee(e.date)) : null
+            const recu = date && e.libelle === 'Matériel reçu'
             return (
               <li key={e.cle} className="ch-suivi__etape" data-etat={e.etat}
                 aria-current={e.etat === 'en_cours' ? 'step' : undefined}>
                 <Puce etat={e.etat} />
                 <span className="ch-suivi__libelle">
-                  {dateInsecable(e.libelle)}
-                  {/* PC3-12 — « Matériel reçu le 15 déc. » */}
-                  {date && <span className="ch-suivi__quand">{e.libelle === 'Matériel reçu' ? ' le ' : ' · '}{date}</span>}
+                  {/* La maquette : « Matériel commandé · reçu le 15 déc. » — la date servie est celle de la réception. */}
+                  {recu ? 'Matériel commandé' : dateInsecable(e.libelle)}
+                  {date && <span className="ch-suivi__quand">{recu ? ' · reçu le ' : ' · '}{date}</span>}
                 </span>
                 {e.etat === 'en_cours' && <span className="ch-suivi__ici">Vous êtes ici</span>}
               </li>
@@ -549,10 +562,10 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
         {documents.length > 0 ? (
           <ul className="ch-suivi__documents">
             {documents.map((doc) => (
-              <li key={doc.url ?? doc.libelle}>
-                <LigneDocument className="ch-suivi__document" url={doc.url}>
+              <li key={doc.url}>
+                <a className="ch-suivi__document" href={doc.url} target="_blank" rel="noopener noreferrer">
                   <span className="ch-suivi__doc-picto">
-                    <Icone taille={16} trait={1.9} d={String(doc.url).endsWith('/recu-acompte/') ? TICKET : FEUILLE} />
+                    <Icone taille={16} trait={1.9} d={FEUILLE} />
                   </span>
                   <span className="ch-suivi__doc-nom">
                     {doc.libelle}
@@ -564,15 +577,9 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
                       </>
                     )}
                   </span>
-                  {/* Un PDF servi par l'API se télécharge ; un compte rendu est une page qui s'ouvre. */}
-                  {/* Sans adresse (aperçu du bureau, lien pas encore créé) : annoncé, il s'ouvre chez le client. */}
-                  {!doc.url ? <span className="ch-suivi__quand">Sur la page du client</span> : String(doc.url).includes('/api/') ? (
-                    <span className="ch-suivi__ouvrir">
-                      Télécharger
-                      <Icone taille={16} trait={2.2} d="M12 4v11M7 10.5l5 5 5-5M5 20h14" />
-                    </span>
-                  ) : <span className="ch-suivi__ouvrir">Ouvrir</span>}
-                </LigneDocument>
+                  {/* D-CHL5-47 — seuls les comptes rendus sont servis ici : une page qui s'ouvre, jamais un PDF à montants. */}
+                  <span className="ch-suivi__ouvrir">Ouvrir</span>
+                </a>
               </li>
             ))}
           </ul>

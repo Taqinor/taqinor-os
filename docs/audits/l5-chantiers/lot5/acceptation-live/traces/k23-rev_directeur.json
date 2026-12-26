@@ -1,0 +1,124 @@
+{
+ "etape": "k23",
+ "taches": [
+  "ACTR71"
+ ],
+ "sha_servi": "51fbb9b14",
+ "date": "2026-12-26",
+ "joue_le": "2026-12-26T17:11:07.837Z",
+ "gestes": [
+  {
+   "quoi": "dialogue d’émission",
+   "attendu": null,
+   "lu": "Émettre « Contrat d'installation » ? Émettre fige le texte et le PDF. Tant que l'acte n'est pas signé, vous pourrez le rouvrir ; il repartira alors en version suivante. Annuler Émettre l'acte",
+   "ok": null
+  },
+  {
+   "quoi": "bouton prêt : Émettre l’acte contrat",
+   "attendu": "visible et actif",
+   "lu": {
+    "vu": true,
+    "actif": true
+   },
+   "ok": true
+  },
+  {
+   "quoi": "GESTE Émettre l’acte contrat",
+   "attendu": null,
+   "lu": "joué",
+   "ok": null
+  },
+  {
+   "quoi": "acte émis",
+   "attendu": "statut emis",
+   "lu": {
+    "statut": "emis",
+    "reference": "CTR-202612-0031",
+    "version": 1
+   },
+   "ok": true
+  },
+  {
+   "quoi": "émission : réponse vue par l’écran",
+   "attendu": null,
+   "lu": {
+    "reponse": [
+     "HTTP 200"
+    ],
+    "apres": "6 s",
+    "avis": "",
+    "dialogue": "Chantier — CHT-202612-0031\nZK Stockage — test — Casablanca\nCHT-202612-0031 · Résidentiel · 5,5 kWc\nà régler :\nPose jeu. 7 janv., acompte non reçu\nCe que voit le client\nAujourd'hui\nChantiers\nPlanning\nMatériel\n4\nchantiers avec un manque\nParc posé\nPlus\nSigné\nétape 1 sur 7 · pose le jeudi 7 janvier\nSigné\n— étape en cours\nVous êtes ici\nMatériel commandé\n— étape à venir\nPlanifié\n— étape à venir\nà venir\n"
+   },
+   "ok": null
+  },
+  {
+   "quoi": "durées",
+   "attendu": null,
+   "lu": [
+    [
+     "GET",
+     "/api/django/documents/chantiers/98/contrats/",
+     "0 s"
+    ],
+    [
+     "POST",
+     "/api/django/documents/actes/176/emettre/",
+     "6 s"
+    ],
+    [
+     "GET",
+     "/api/django/documents/chantiers/98/contrats/",
+     "0 s"
+    ],
+    [
+     "GET",
+     "/api/django/documents/chantiers/98/contrats/",
+     "0 s"
+    ]
+   ],
+   "ok": null
+  },
+  {
+   "quoi": "ACTR71 : avertissement encore à l’écran 14 s après",
+   "attendu": "/Le PDF .+ n'a pas pu être rangé dans les documents du chantier : l'acte reste émis\\./ ; SANS /Acte émis\\./",
+   "lu": {
+    "trouve": [],
+    "manque": [
+     "/Le PDF .+ n'a pas pu être rangé dans les documents du chantier : l'acte reste émis\\./"
+    ],
+    "en_trop": [],
+    "texte": ""
+   },
+   "ok": false
+  },
+  {
+   "quoi": "ACTR71 : la carte le dit encore après rechargement",
+   "attendu": "/Le PDF .+ n'est pas rangé dans les documents du chantier : téléchargez l'acte pour le ranger de nouveau\\./",
+   "lu": {
+    "trouve": [],
+    "manque": [
+     "/Le PDF .+ n'est pas rangé dans les documents du chantier : téléchargez l'acte pour le ranger de nouveau\\./"
+    ],
+    "en_trop": [],
+    "texte": "Contrat d'installation CTR-202612-0031 Émis le 26/12/2026 Aperçu (PDF) Modifier Faire signer sur place Signé sur papier Régénérer Rouvrir Faire signer par WhatsApp Télécharger"
+   },
+   "ok": false
+  },
+  {
+   "quoi": "document au GED",
+   "attendu": null,
+   "lu": 35,
+   "ok": null
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "k23-….png",
+  "k23-….png",
+  "k23-03-fin-emission.png",
+  "k23-….png",
+  "k23-05-carte-apres-rechargement.png"
+ ],
+ "verdict": "FAIL"
+}

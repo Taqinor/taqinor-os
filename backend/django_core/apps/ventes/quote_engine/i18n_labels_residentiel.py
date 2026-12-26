@@ -112,6 +112,15 @@ LIBELLES_RESIDENTIEL = {
 }
 
 
+#: APOD32 — en-tête du repli premium et du une-page d'un devis accepté modifié
+#: par passe-outre. HORS du catalogue fusionné : la table publiée
+#: ``libelles_document`` d'un devis ordinaire ne gagne aucune clé.
+MODIFIE_APRES_ACCEPTATION = {
+    'fr': 'Modifié le {date} après acceptation',
+    'en': 'Modified on {date} after acceptance',
+    'ar': 'تم التعديل في {date} بعد القبول'}
+
+
 def accord_annees_ar(texte, n):
     """RPDF (constat RWEB, 27/10) — l'arabe accorde « ans » au nombre :
     « سنوات » de 3 à 10 ans entiers, « سنة » sinon (12,5 → « 12,5 سنة »).

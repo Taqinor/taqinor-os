@@ -1,0 +1,164 @@
+{
+ "etape": "c18",
+ "taches": [
+  "ACHT1924",
+  "ACHT1961",
+  "ACHT1978",
+  "ACHT1981"
+ ],
+ "sha_servi": "9f1a17487",
+ "date": "2026-12-26T18:57:39.161Z",
+ "jour_du_semis": "2026-12-26",
+ "profil": "rev_responsable",
+ "taille": "1440x900",
+ "gestes": [
+  {
+   "quoi": "passage planifié : le bloc des liens dit pourquoi",
+   "attendu": "/Disponible quand l'intervention est terminée\\./",
+   "lu": "eton distinct du suivi. | Générer le lien du compte-rendu | Disponible quand l'intervention est terminée. | Couper le lien",
+   "ok": true
+  },
+  {
+   "quoi": "passage terminé : le lien se crée ou se copie, sans envoi",
+   "attendu": "un bouton « Générer », « Créer » ou « Copier » qui répond",
+   "lu": "{\"boutons\":[\"Générer le lien de suivi\",\"Générer le lien du compte-rendu\",\"Couper le lien\"],\"geste\":\"clic\",\"avis\":[]}",
+   "ok": true
+  },
+  {
+   "quoi": "le lien s’ouvre sans compte",
+   "attendu": "/Compte rendu d'intervention/",
+   "lu": "TAQINOR DÉMO | Compte rendu d'intervention | CHT-202612-0006 · Mohammedia | Pose | Réalisée le 25/12/2026 | Télécharger le compte rendu (PDF) | Équipe | Hamza, Anas, Mehdi | TAQINOR Démo | votre installateur | Whats",
+   "ok": true
+  },
+  {
+   "quoi": "jamais une page morte",
+   "attendu": "jamais /introuvable|expiré|erreur/i",
+   "lu": "absent",
+   "ok": true
+  },
+  {
+   "quoi": "« Dernières nouvelles » avec des faits datés",
+   "attendu": "le titre, puis au moins une ligne datée",
+   "lu": "{\"h2\":[\"Les étapes\",\"Dernières nouvelles\",\"Vos documents\"],\"news\":\"Dernières nouvelles | 25 déc. | La pose a commencé. | Vos documents | Compte rendu d'intervention | · | 25 déc. | Ouvrir\"}",
+   "ok": true
+  },
+  {
+   "quoi": "pied du compte rendu : la société et comment la joindre",
+   "attendu": "/TAQINOR[^|]*\\|[^|]*votre installateur|TAQINOR.*(WhatsApp|Appeler|\\+212|@)/i",
+   "lu": "TAQINOR DÉMO | Compte rendu d'intervention | CHT-202612-0006 · Mohammedia | Pose | Réalisée le 25/12/2026 | Télécharger le compte rendu (PDF) | Équipe | Hamza, Anas, Mehdi | TAQINOR Démo | votre insta",
+   "ok": true
+  },
+  {
+   "quoi": "PDF : la société et un contact",
+   "attendu": "/TAQINOR.*(\\+?212|0[5-7]\\d|@)|(\\+?212|0[5-7]\\d|@).*TAQINOR/i",
+   "lu": "COMPTE-RENDU | D'INTERVENTION | Chantier CHT-202612-0006 | TAQINOR Démo | 12 Boulevard Zerktouni, | Casablanca | Tél : +212 5 22 00 00 00 | demo@taqinor.local | PRESTATAIRE | TAQINOR Démo | 12 Boulevard Zerktouni, Casablanca | CLIENT & SITE | Usine Atlas Plas",
+   "ok": true
+  },
+  {
+   "quoi": "(a) compte rendu en ligne : lundi",
+   "attendu": "le 21/12/2026",
+   "lu": "HT-202612-0043 · Casablanca | Mise en service | Réalisée le 21/12/2026 | Télécharger le compte rendu (PDF) | Équipe | Youssef | Photos — Avant | Toiture avant pose | Ouvrir | Tableau électrique (avant) | Ouvrir | Photos — Après | Toiture après pose | Ouvrir | ",
+   "ok": true
+  },
+  {
+   "quoi": "(a) PDF : lundi",
+   "attendu": "le 21/12/2026",
+   "lu": " TYPE | Mise en service | STATUT | Terminée | DATE PRÉVUE | 21/12/2026 | ARRIVÉE | — | RETOUR | — | Équipe | Youssef | Photos (avant / pendant / après) | Avant | Toiture avant pose Tableau électrique (avant) | Après | Toiture après pose Onduleur installé et ra",
+   "ok": true
+  },
+  {
+   "quoi": "(a) la date du clic n’est pas dite pour la mise en service",
+   "attendu": "jamais « Mise en service … aujourd’hui »",
+   "lu": "(rien)",
+   "ok": true
+  },
+  {
+   "quoi": "(a) page de suivi : veille",
+   "attendu": "le 25/12/2026",
+   "lu": "tion : Réception avec vous | Réception avec vous : vendredi 25 décembre. | Étape suivante : Dossier complet et garanties. | Les étapes | étape 6 sur 7 | Devis accepté | Matériel commandé | Pose planifiée | Pose · 23 déc. | Mise en service · 25 déc. | Réception",
+   "ok": true
+  },
+  {
+   "quoi": "(a) compte rendu en ligne : veille",
+   "attendu": "le 25/12/2026",
+   "lu": "HT-202612-0044 · Casablanca | Mise en service | Réalisée le 25/12/2026 | Télécharger le compte rendu (PDF) | Équipe | Youssef | Photos — Avant | Toiture avant pose | Ouvrir | Tableau électrique (avant) | Ouvrir | Photos — Après | Toiture après pose | Ouvrir | ",
+   "ok": true
+  },
+  {
+   "quoi": "(a) PDF : veille",
+   "attendu": "le 25/12/2026",
+   "lu": " TYPE | Mise en service | STATUT | Terminée | DATE PRÉVUE | 25/12/2026 | ARRIVÉE | — | RETOUR | — | Équipe | Youssef | Photos (avant / pendant / après) | Avant | Toiture avant pose Tableau électrique (avant) | Après | Toiture après pose Onduleur installé et ra",
+   "ok": true
+  },
+  {
+   "quoi": "(a) la date du clic n’est pas dite pour la mise en service",
+   "attendu": "jamais « Mise en service … aujourd’hui »",
+   "lu": "Mise en service · 25 déc. | Réception avec vous | Vous êtes ici ",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [
+  "404 GET /api/django/public/inst…/intervention/js0W…/ :: Lien invalide ou expiré."
+ ],
+ "console_erreurs": [
+  "Failed to load resource: the server responded with a status of 404 (Not Found)"
+ ],
+ "captures": [
+  "c18-….png",
+  "c18-….png",
+  "c18-….png",
+  "c18-….png",
+  "c18-….png",
+  "c18-….png",
+  "c18-….png",
+  "c18-….png",
+  "c18-….png"
+ ],
+ "notes": [
+  "préparation : mise en service datée du 21/12/2026, saisie aujourd’hui → HTTP 200",
+  "préparation : photos obligatoires déposées : toiture_avant, tableau_electrique_avant, toiture_apres, onduleur_installe, tableau_electrique_apres, vue_ensemble",
+  "préparation : mise en service terminée → HTTP 200",
+  "page de suivi du lundi : lien éteint, règle PC5-01",
+  "préparation : mise en service datée du 25/12/2026, saisie aujourd’hui → HTTP 200",
+  "préparation : photos obligatoires déposées : toiture_avant, tableau_electrique_avant, toiture_apres, onduleur_installe, tableau_electrique_apres, vue_ensemble",
+  "préparation : mise en service terminée → HTTP 200",
+  "préparation : photos obligatoires déposées : toiture_avant, tableau_electrique_avant, toiture_apres, onduleur_installe, tableau_electrique_apres, vue_ensemble"
+ ],
+ "verdict": "PASS",
+ "interventions": [
+  [
+   6,
+   "prete",
+   "2026-12-28"
+  ],
+  [
+   5,
+   "prete",
+   "2026-12-27"
+  ],
+  [
+   4,
+   "sur_site",
+   "2026-12-26"
+  ],
+  [
+   3,
+   "terminee",
+   "2026-12-25"
+  ]
+ ],
+ "bloc_fini": "Partager le suivi « en route » | Lien public à envoyer au client — statut, technicien et heure d'arrivée estimée. Aucun prix, aucune note interne. | Générer le lien de suivi | Partager le compte-rendu signé | Lien public du compte-rendu (photos, matériel posé, réserves, signature) avec son PDF. Jeto",
+ "suivi73": {
+  "t": "TAQINOR DÉMO | Votre installation solaire | Bonjour | Votre pose est en cours | Votre équipe est sur place aujourd'hui. | Aujourd'hui, jour 2 sur 4. | Pose commencée vendredi 25 décembre. | Votre équipe revient dimanche 27 décembre. | Fin de la pose prévue lundi 28 décembre. | L'équipe de Hamza s'occupe de votre pose. | Trois personnes, pendant quatre jours. | Les étapes | étape 4 sur 7 | Devis accepté | Matériel commandé | Pose planifiée | Pose | Vous êtes ici | Mise en service | Réception avec vous | Dossier complet et garanties | Dernières nouvelles | 25 déc. | La pose a commencé. | Vos documents | Compte rendu d'intervention | · | 25 déc. | Ouvrir | TAQINOR Démo | votre installateur | WhatsApp | Appeler",
+  "marque": "TAQINOR DÉMO",
+  "h2": [
+   "Les étapes",
+   "Dernières nouvelles",
+   "Vos documents"
+  ],
+  "news": "Dernières nouvelles | 25 déc. | La pose a commencé. | Vos documents | Compte rendu d'intervention | · | 25 déc. | Ouvrir"
+ },
+ "lundi": {
+  "attendu": "/25\\/12\\/2026|\\b25\\sdéc/i"
+ }
+}

@@ -1,0 +1,95 @@
+{
+ "etape": "c16",
+ "taches": [
+  "ACHT1929",
+  "ACHT1970",
+  "ACHT1982"
+ ],
+ "sha_servi": "51fbb9b14",
+ "date": "2026-12-26T16:32:54.130Z",
+ "jour_du_semis": "2026-12-26",
+ "profil": "rev_responsable",
+ "taille": "1440x900",
+ "gestes": [
+  {
+   "quoi": "par la route, Signé vers Installé est refusé en français (le bandeau de la fiche se lit au bloc « fiche »)",
+   "attendu": "4xx et une phrase",
+   "lu": "{\"http\":409,\"phrase\":\"Passage de Signé à Installé refusé : un pas à la fois.\"}",
+   "ok": true
+  },
+  {
+   "quoi": "refus de la route : jamais « gate »",
+   "attendu": "jamais /\\bgate/i",
+   "lu": "absent",
+   "ok": true
+  },
+  {
+   "quoi": "jamais « gate »",
+   "attendu": "jamais /\\bgate/i",
+   "lu": "absent",
+   "ok": true
+  },
+  {
+   "quoi": "aucun « Passer outre » pour le Responsable",
+   "attendu": "0",
+   "lu": "0",
+   "ok": true
+  },
+  {
+   "quoi": "le chantier n’a pas bougé",
+   "attendu": "signe",
+   "lu": "signe",
+   "ok": true
+  },
+  {
+   "quoi": "73 : même nombre au fil et à Matériel",
+   "attendu": "6 aux deux endroits",
+   "lu": "{\"pastille\":\"Matériel | 6 / 6\",\"fil\":[\"Matériel sorti du stock : 6 lignes\"],\"materiel\":[\"0 article en commande \",\"0 article reçu \"]}",
+   "ok": true
+  },
+  {
+   "quoi": "73 : autant de photos vues que dit la pastille",
+   "attendu": "Photos | 6",
+   "lu": "6 images",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "c16-rev_responsable-1440-refus.png",
+  "c16-….png",
+  "c16-….png",
+  "c16-….png"
+ ],
+ "notes": [
+  "glisser de plusieurs étapes : Mouvement impossible : un chantier ne peut avancer ou reculer que d'une étape à la fois. "
+ ],
+ "verdict": "PASS",
+ "geste": "glissé",
+ "refus_route": {
+  "s": 409,
+  "j": {
+   "detail": "Passage de Signé à Installé refusé : un pas à la fois.",
+   "statut": [
+    "Passage de Signé à Installé refusé : un pas à la fois."
+   ],
+   "error": {
+    "code": "state_conflict",
+    "message": "Passage de Signé à Installé refusé : un pas à la fois.",
+    "fields": null,
+    "request_id": "2b4f…"
+   }
+  }
+ },
+ "comptes": {
+  "pastille": "Matériel | 6 / 6",
+  "fil": [
+   "Matériel sorti du stock : 6 lignes"
+  ],
+  "materiel": [
+   "0 article en commande ",
+   "0 article reçu "
+  ]
+ }
+}

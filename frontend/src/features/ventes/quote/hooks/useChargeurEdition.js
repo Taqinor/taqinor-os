@@ -80,7 +80,7 @@ export function useChargeurEdition(ctx) {
                      date_creation: d.date_creation ?? null,
                      // QJR548 — verdict SERVI (QJR516), relu par les gestes
                      // de l'écran qui disent AVANT le clic s'ils sont permis.
-                     modifiable: d.modifiable,
+                     modifiable: d.modifiable, gel_par_statut: d.gel_par_statut === true,
                      raison_non_modifiable: d.raison_non_modifiable || '',
                      // QJR580 — le lead / client DU DEVIS, lus par leurs noms
                      // servis (jamais `leads.find` : lead hors page 1).

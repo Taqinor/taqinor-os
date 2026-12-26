@@ -158,7 +158,8 @@ describe('AFAC71 — FactureForm hors brouillon', () => {
   })
 
   it('brouillon : formulaire complet sans Statut/DGI, aucun statut envoyé', async () => {
-    base.facture.statut = 'brouillon'
+    // brouillon saisi à la main : aucun montant figé
+    Object.assign(base.facture, { statut: 'brouillon', montant_ht: null, montant_tva: null, montant_ttc: null })
     rendre({ ...base.facture, lignes: [{ ...LIGNE }] })
     expect(screen.queryByLabelText('Statut')).toBeNull()
     expect(screen.queryByLabelText(/Télédéclaration DGI/)).toBeNull()
@@ -170,5 +171,57 @@ describe('AFAC71 — FactureForm hors brouillon', () => {
     await waitFor(() => expect(base.facture.remise_globale).toBe('5'))
     expect(base.facture.statut).toBe('emise')
     expect(base.facture.statut_teledeclaration).toBe('non_soumise')
+  })
+})
+
+// Acompte en brouillon : montant figé par le serveur, aucune ligne produit.
+const acompte = () => Object.assign(base.facture, {
+  reference: 'BROUILLON-77', statut: 'brouillon', type_facture: 'acompte', cle_tranche: 'acompte',
+  montant_ht: '50000.00', montant_tva: '10000.00', montant_ttc: '60000.00', lignes: [],
+})
+
+describe('Acompte en brouillon (montant figé)', () => {
+  it('annonce le seul montant du serveur et dit pourquoi les lignes ne le changent pas', () => {
+    rendre({ ...acompte() })
+    expect(screen.getByTestId('fc-montant-fige')).toHaveTextContent('Modifier le montant')
+    expect(screen.queryByRole('button', { name: /Ajouter une ligne/ })).toBeNull()
+    expect(screen.queryByTestId('totaux-estimation')).toBeNull()
+    expect(document.querySelector('#fc-tva')).toBeDisabled()
+    expect(document.querySelector('#fc-remise')).toBeDisabled()
+  })
+
+  it('enregistre date et conditions sans ajouter de produit', async () => {
+    rendre({ ...acompte() })
+    fireEvent.change(document.querySelector('#fc-conditions'), { target: { value: 'Virement' } })
+    fireEvent.change(document.querySelector('#fc-echeance'), { target: { value: '2027-01-15' } })
+    enregistrer()
+    await waitFor(() => expect(base.facture.conditions_paiement).toBe('Virement'))
+    expect(base.facture.date_echeance).toBe('2027-01-15')
+    expect(screen.queryByTestId('fc-refus')).toBeNull()
+  })
+
+  it('montant du devis différent : montre les deux et demande avant d’enregistrer', async () => {
+    const ventesApi = (await import('../../api/ventesApi')).default
+    ventesApi.updateFacture.mockImplementationOnce(() => Promise.reject({ response: { status: 409, data: {
+      code: 'montant_devis_different', detail: 'Choisissez lequel garder.',
+      montant_facture: '60000.00', montant_devis: '48000.00' } } }))
+    rendre({ ...acompte() })
+    enregistrer()
+    const choix = await screen.findByTestId('fc-choix-montant')
+    expect(choix.textContent.replace(/\s/g, ' ')).toContain('facture (60 000,00 DH)')
+    expect(choix.textContent.replace(/\s/g, ' ')).toContain('devis (48 000,00 DH)')
+    fireEvent.click(screen.getByRole('button', { name: /Prendre celui du devis/ }))
+    await waitFor(() => expect(base.facture.montant_retenu).toBe('devis'))
+  })
+
+  it('un refus se lit à côté du bouton', async () => {
+    rendre({ ...acompte(), client: '' })
+    enregistrer()
+    expect(await screen.findByTestId('fc-refus')).toHaveTextContent('Client : Client requis')
+  })
+
+  it('le champ du prix garde la place de « 40000 »', () => {
+    rendre({ ...base.facture, lignes: [{ ...LIGNE }] })
+    expect(cellule('Prix HT (DH)').className).toContain('min-w-[7.5rem]')
   })
 })
