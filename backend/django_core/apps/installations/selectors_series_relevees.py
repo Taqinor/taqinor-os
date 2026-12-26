@@ -11,3 +11,28 @@ def series_relevees(company, intervention_ids):
             'intervention_id', 'produit_id', 'intervention__installation__reference', 'numero_serie'):
         releves.setdefault((intervention, produit), (reference, []))[1].append(numero)
     return releves
+
+
+def releves_du_numero(company, fragment):
+    """ASTK294 — relevés d'intervention (non annulée) dont le numéro contient
+    ``fragment``, du plus ancien au plus récent."""
+    from .models import ComponentSerial
+    return list(ComponentSerial.objects.filter(
+        company=company, numero_serie__icontains=fragment, produit__isnull=False,
+        intervention__annulee=False,
+    ).select_related('intervention__installation__client', 'created_by').order_by('date_creation', 'pk'))
+
+
+def registre_du_numero(company, fragment):
+    """ASTK294 — lignes du registre du dépôt dont le numéro contient ``fragment``."""
+    from .models import SerieEntrepot
+    return list(SerieEntrepot.objects.filter(company=company, numero_serie__icontains=fragment).select_related(
+        'installation__client', 'emplacement', 'bin', 'created_by').order_by('pk'))
+
+
+def numeros_promis(company, produit_id):
+    """ASTK294 — les numéros de cet article promis à un chantier."""
+    from .models import SerieEntrepot
+    return list(SerieEntrepot.objects.filter(
+        company=company, produit_id=produit_id, statut=SerieEntrepot.Statut.RESERVE, installation__isnull=False,
+    ).select_related('installation__client').order_by('numero_serie'))

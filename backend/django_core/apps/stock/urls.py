@@ -49,7 +49,7 @@ from .views.panneau_par_defaut import (  # D-ACAL-169
 from .views.abimes_reception import AbimeReceptionViewSet
 from .views.gestes import (
     AnnulerGesteView, AnnulerMouvementView, ARendreGestesView, BilanGestesView, ChargerGesteView, GestesView,
-    GesteView, RendreGesteView, SortirGesteView,
+    FriseSerieView, GesteView, RendreGesteView, SortirGesteView,
 )
 
 router = DefaultRouter()
@@ -131,6 +131,7 @@ router.register(r'accords-rfa-fournisseur', AccordRFAFournisseurViewSet)
 router.register(r'profils-saisonniers', ProfilSaisonnierViewSet)
 
 urlpatterns = [
+    path('series/frise/', FriseSerieView.as_view(), name='stock-series-frise'),
     path('gestes/charger/', ChargerGesteView.as_view(), name='stock-gestes-charger'),
     path('gestes/rendre/', RendreGesteView.as_view(), name='stock-gestes-rendre'),
     path('gestes/sortir/', SortirGesteView.as_view(), name='stock-gestes-sortir'),
