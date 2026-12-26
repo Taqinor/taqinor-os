@@ -21,8 +21,11 @@ from django.utils import timezone
 from apps.crm.models import Client, Lead
 from apps.crm.tests_fiche_exemple import NUMERO, URL, SocleExemple
 from apps.roles.models import Role
+from apps.stock.models import Produit
 from apps.ventes import services, selectors_cadence, selectors_publicite
 from apps.ventes.bi_datasets import devis_queryset
+from apps.ventes.domain.catalogue_events import (
+    resynchroniser_devis_pour_produit)
 from apps.ventes.domain.envoi import mark_devis_sent
 from apps.ventes.email_service import send_document_email
 from apps.ventes.models import Devis, BonCommande, Facture, LigneDevis, ShareLink
@@ -522,6 +525,27 @@ class DevisExempleTests(SocleExemple):
             pk=self.lead.client_id).exists())
         vrai.refresh_from_db()
         self.assertEqual(vrai.lead_id, jumeau.pk)
+
+    def test_prix_catalogue_suit_les_vrais_brouillons_seuls(self):
+        """Un essai portant le produit n'annule pas la propagation."""
+        produit = Produit.objects.create(
+            company=self.company, nom='Panneau', prix_vente=Decimal('1000'),
+            prix_achat=Decimal('600'), tva=Decimal('20'), quantite_stock=5)
+        vrai = Devis.objects.get(pk=self.poster(self.vrai_lead).data['id'])
+        lignes = [LigneDevis.objects.create(
+            devis=devis, produit=produit, designation='Panneau', quantite=2,
+            prix_unitaire=Decimal('1000')) for devis in (vrai, self.essai())]
+        produit.prix_vente = Decimal('1200')
+        produit.save()
+        bilan = resynchroniser_devis_pour_produit(
+            produit=produit, company=self.company,
+            champs={'prix_vente': ('1000', '1200')})
+        for ligne in lignes:
+            ligne.refresh_from_db()
+        self.assertEqual(
+            [ligne.prix_unitaire for ligne in lignes],
+            [Decimal('1200'), Decimal('1000')])
+        self.assertEqual(bilan['devis_touches'], 1)
 
     def test_annuler_l_acceptation_ne_publie_rien(self):
         devis = self.essai(Devis.Statut.ACCEPTE)
