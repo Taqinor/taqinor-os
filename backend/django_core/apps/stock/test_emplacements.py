@@ -195,7 +195,7 @@ class TestEmplacementApi(EmplacementBase):
 
     def test_lectures_declarees_refusees_a_un_commercial(self):
         # ENF15 — `van-stock/a-reapprovisionner` DÉCLARE IsAdminRole et
-        # `emplacements` (produit) le droit du transfert `stock_mouvement`
+        # `emplacements` (produit) le droit du transfert `stock_magasin`
         # (AAPV74) : un Commercial hérité reçoit le 403 de la permission
         # déclarée (garde ASTK243 du balayage stock).
         commercial = User.objects.create_user(
@@ -218,17 +218,17 @@ class TestEmplacementApi(EmplacementBase):
 
     def test_ventilation_lisible_avec_le_droit_du_transfert(self):
         # AAPV74 (rejeu 08/11) — le dialogue « Transférer » lit la ventilation :
-        # quiconque peut POSTer un transfert (`stock_mouvement`) doit la lire.
+        # quiconque peut POSTer un transfert (`stock_magasin`) doit la lire.
         # Avant : IsAdminRole → 403 pour un Responsable → « dispo 0 ».
         resp = self._role_user('Responsable', 'emp_resp')
-        self.assertTrue(resp.has_erp_permission('stock_mouvement'))
+        self.assertTrue(resp.has_erp_permission('stock_magasin'))
         url = f'/api/django/stock/produits/{self.produit.id}/emplacements/'
         r = auth(resp).get(url)
         self.assertEqual(r.status_code, 200, r.content)
         self.assertEqual(sum(b['quantite'] for b in r.json()), 10)
         # Un rôle sans le droit du transfert reste refusé.
         viewer = self._role_user('Viewer', 'emp_viewer')
-        self.assertFalse(viewer.has_erp_permission('stock_mouvement'))
+        self.assertFalse(viewer.has_erp_permission('stock_magasin'))
         self.assertEqual(auth(viewer).get(url).status_code, 403)
 
     def test_ventilation_autre_societe_404(self):

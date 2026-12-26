@@ -34,6 +34,7 @@
         "id": 31,
         "produit_id": 5,
         "nom": "Panneau Jinko Tiger Neo 710 Wc",
+        "nom_court": "Jinko 710 Wc",
         "sku": "PAN-JK-710",
         "quantite": 10,
         "unite": "u",
@@ -48,6 +49,7 @@
         "id": 32,
         "produit_id": 9,
         "nom": "Onduleur réseau Huawei 6 kW",
+        "nom_court": "Huawei 6 kW",
         "sku": "OND-HW-6K",
         "quantite": 1,
         "unite": "u",
@@ -97,6 +99,7 @@
       {
         "produit_id": 9,
         "nom": "Onduleur réseau Huawei 6 kW",
+        "nom_court": "Huawei 6 kW",
         "demande": 3,
         "au_lieu": 5,
         "disponible": 1,
@@ -110,6 +113,14 @@
         ],
         "message": "Il n'en reste qu'un de libre : les autres sont promis à Riad Fassi."
       }
+    ]
+  },
+  "exemple_409_chantier_requis": {
+    "detail": "Ce matériel a été chargé pour plusieurs chantiers : dites lequel.",
+    "code": "chantier_requis",
+    "chantiers": [
+      {"id": 37, "nom": "Usine Atlas Plast"},
+      {"id": 44, "nom": "Riad Fassi"}
     ]
   },
   "types": [
@@ -136,7 +147,24 @@
         ]
       },
       "reponse_201": "la forme `exemple`, `type` = `retour`",
-      "regle": "`etat` = `bon` ou `abime`. L'abîmé rentre au dépôt et passe « mis de côté » : compté en stock, pas disponible. Rendu par un technicien : compté tout de suite, une ligne « à vérifier » de type `retour_a_controler` (D12). Plus que « à rendre » : même 409 `depassement`."
+      "regle": "`etat` = `bon` ou `abime`. L'abîmé rentre au dépôt et passe « mis de côté » : compté en stock, pas disponible. Rendu par un technicien : compté tout de suite, une ligne « à vérifier » de type `retour_a_controler` (D12). Plus que « à rendre » : même 409 `depassement`. Matériel chargé pour un autre chantier : même 409, dont le message nomme ce chantier. L'abîmé ne se rend qu'au dépôt principal (409). Sans `installation` : le retour compte pour les chantiers de cette camionnette, le plus ancien chargement d'abord, et la `note` du geste dit lesquels ; si plusieurs chantiers sont possibles, 409 `exemple_409_chantier_requis`, à renvoyer avec `installation`."
+    },
+    "sortir": {
+     "endpoint": "POST /api/django/stock/gestes/sortir/",
+     "corps": {
+      "source": null,
+      "installation": 37,
+      "note": "",
+      "accepter_depassement": false,
+      "lignes": [
+       {
+        "produit": 12,
+        "quantite": 6
+       }
+      ]
+     },
+     "reponse_201": "`{mouvements: [forme `exemple` de sortie_pour_un_chantier.json], a_verifier: nombre de points à vérifier créés}`",
+     "regle": "Droit `stock_magasin`. Tout ou rien, en-tête `Idempotency-Key`. `source` vide = le dépôt principal. Un article répété est cumulé en un seul mouvement. Au-delà du libre : un seul 409 `depassement` qui liste tous les articles en cause ; rien n'est écrit."
     },
     "liste": {
       "endpoint": "GET /api/django/stock/gestes/",
@@ -160,7 +188,7 @@
     "annuler_mouvement": {
       "endpoint": "POST /api/django/stock/mouvements/<int:pk>/annuler/",
       "corps": {},
-      "reponse_201": "le mouvement inverse, lié ; 409 si déjà annulé ou si le mouvement vient d’un document (réception, facture, chantier)"
+      "reponse_201": "le mouvement inverse, lié (forme d’un mouvement, plus `annule_mouvement_id`) ; 409 si déjà annulé ou si le mouvement vient d’un document (réception, facture, chantier)"
     },
     "bilan": {
       "endpoint": "GET /api/django/stock/gestes/bilan/?installation=37",
@@ -176,6 +204,7 @@
           {
             "produit_id": 12,
             "nom": "Rail aluminium 4,20 m",
+            "nom_court": "Rail aluminium 4,20 m",
             "sku": "STR-R42",
             "unite": "u",
             "charge": 40,
@@ -194,7 +223,13 @@
     },
     "bilans": {
       "endpoint": "GET /api/django/stock/gestes/a-rendre/",
-      "reponse_200": "liste de la forme du bilan, chantiers où il reste à rendre, le plus ancien d’abord"
+      "parametres": ["page", "page_size"],
+      "reponse_200": {
+        "count": 1,
+        "next": null,
+        "previous": null,
+        "results": ["la forme `autres_routes.bilan.reponse_200`, chantiers où il reste à rendre, le plus ancien d’abord"]
+      }
     }
   }
 }

@@ -20,7 +20,8 @@ from authentication.permissions import (
     IsResponsableOrAdmin,
     HasPermissionOrLegacy,
 )
-from ..permissions import PeutSupprimerStock  # ADRG44
+from ..permissions import (  # ADRG44
+    PeutLireCoordonneesFournisseur, PeutSupprimerStock, lit_les_coordonnees_fournisseur)
 from apps.roles.permissions import DroitDeLaGrille, droits_de_la_grille  # ASEC92
 import logging
 
@@ -132,6 +133,13 @@ class FournisseurViewSet(ScmFournisseurActionsMixin,
         elif self.action in ('destroy', 'force_delete'):
             return [PeutSupprimerStock() if self.action == 'destroy' else IsAdminRole()]  # ADRG44
         return [IsAdminRole()]
+
+    def filter_queryset(self, queryset):
+        """Chercher ou trier sur le courriel ou le contact les ferait deviner."""
+        if not lit_les_coordonnees_fournisseur(self.request.user):
+            self.search_fields = ['nom']
+            self.ordering_fields = ['nom', 'type', 'statut']
+        return super().filter_queryset(queryset)
 
     def get_queryset(self):
         # L699 — annote les compteurs (produits liés + BCF associés) en lecture
@@ -496,7 +504,8 @@ class FournisseurViewSet(ScmFournisseurActionsMixin,
                 'progression': stock_selectors.progression_onboarding(None),
             })
         return Response({
-            'dossier': DossierOnboardingFournisseurSerializer(dossier).data,
+            'dossier': DossierOnboardingFournisseurSerializer(
+                dossier, context=self.get_serializer_context()).data,
             'obligatoire': stock_selectors.onboarding_fournisseur_obligatoire(
                 request.user.company),
             'progression': stock_selectors.progression_onboarding(dossier),
@@ -725,7 +734,7 @@ class ContactFournisseurViewSet(CompanyScopedModelViewSet):
 
     def get_permissions(self):
         if self.action in READ_ACTIONS:
-            return [LectureDuModule()]
+            return [LectureDuModule(), PeutLireCoordonneesFournisseur()]
         elif self.action == 'destroy':
             return [PeutSupprimerStock()]  # ADRG44
         return [HasPermissionOrLegacy('stock_modifier')()]

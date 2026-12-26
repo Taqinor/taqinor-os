@@ -673,7 +673,7 @@ ALL_PERMISSIONS = [
     # TTC d'étiquette, prix des composants de kit) : sans lui, le serveur
     # RETIRE ces clés (``apps.stock.permissions.PRIX_VENTE_CHAMPS``), comme
     # ``prix_achat_voir`` retire le prix d'achat. Porté par TOUS les rôles
-    # système internes SAUF Technicien et Technicien responsable (« aucun
+    # système internes SAUF Technicien, Technicien responsable et Magasinier (« aucun
     # devis ni aucun prix », D-ACAL-106) ; jamais par un rôle portail (axe
     # externe, NTPRT1). Repli légacy : un compte SANS rôle fin garde l'accès
     # (``User.can_view_sale_prices``). Rôles déjà en base (personnalisés
@@ -687,6 +687,11 @@ ALL_PERMISSIONS = [
     # par statut. Le rôle système « Directeur » seul ; octroyé ou retiré par un
     # Directeur seulement (``core.passe_outre.octroi_refuse``). Migration 0017.
     'passe_outre_directeur',
+    # ── Magasin (fondateur, 26/12/2026) — sortir librement, déplacer, charger et
+    # rendre pour n'importe quel chantier (``apps.stock.droits_magasin``). Tout
+    # rôle qui portait ``stock_mouvement`` le reçoit (migration 0018), sauf le
+    # rôle système « Technicien » : lui charge et rend SON chantier.
+    'stock_magasin',
 ]
 
 # ───────────────────────────────────────────────────────────────────────────
@@ -984,6 +989,7 @@ RESPONSABLE_PERMISSIONS = [
     'sav_export', 'installation_export', 'ventes_supprimer',
     # D-ACAL-152 — voit les prix de vente (tous les rôles sauf les techniciens).
     'prix_vente_voir',
+    'stock_magasin',  # tout le magasin, comme avant.
 ]
 
 UTILISATEUR_PERMISSIONS = [
@@ -1247,6 +1253,7 @@ TECHNICIEN_RESP_PERMISSIONS = [
     # ``IsAdminOrResponsableTier``, le code préserve cet accès (décochable ;
     # migration roles 0008_asec10_users_gerer_alignement).
     'users_gerer',
+    'stock_magasin',  # tout le magasin, comme avant.
 ]
 
 # Technicien : Chantiers/Installations et SAV pour le travail assigné, Stock en
@@ -1290,6 +1297,16 @@ TECHNICIEN_PERMISSIONS = [
     # aucun ``ventes_*`` : ni devis ni prix.
     'visites_voir', 'visites_modifier',
     'calepinage_voir', 'calepinage_releve',
+]
+
+# Magasinier (fondateur, 26/12/2026) : il voit tout le stock, reçoit, charge,
+# sort, rend et compte. AUCUN prix (ni vente, ni achat, ni marge, ni export), ni
+# coordonnées de client, ni commande, ni paiement. Il lit les chantiers qu'il
+# sert (``installation_voir``) sans rien y écrire. Pas de ``ged_voir`` : les
+# documents rangés portent des devis et des factures, donc des prix.
+MAGASINIER_PERMISSIONS = [
+    'stock_voir', 'stock_mouvement', 'stock_magasin', 'achats_receptionner',
+    'installation_voir', 'kb_voir',
 ]
 
 # Viewer : lecture seule partout dans sa portée ; aucune création/édition/
@@ -1390,6 +1407,7 @@ ADMIN_VENTES_PERMISSIONS = [
     'ged_voir', 'ged_gerer',
     # D-ACAL-152 — voit les prix de vente (tous les rôles sauf les techniciens).
     'prix_vente_voir',
+    'stock_magasin',  # tout le magasin, comme avant.
 ]
 
 ROLE_ADMIN_RH = 'Admin RH'
@@ -1515,6 +1533,7 @@ CANONICAL_SYSTEM_ROLES = [
     ('Commercial terrain', COMMERCIAL_TERRAIN_PERMISSIONS),
     ('Technicien responsable', TECHNICIEN_RESP_PERMISSIONS),
     ('Technicien', TECHNICIEN_PERMISSIONS),
+    ('Magasinier', MAGASINIER_PERMISSIONS),
     ('Viewer', VIEWER_PERMISSIONS),
     # Rôles légacy conservés pour les comptes/données déjà en place.
     ('Responsable', RESPONSABLE_PERMISSIONS),
@@ -1537,7 +1556,7 @@ CANONICAL_SYSTEM_ROLES = [
 CODES_NON_OCTROYABLES = {
     'encaisser': frozenset({
         'Commercial terrain', 'Technicien', 'Technicien responsable',
-        ROLE_ADMIN_RH,
+        'Magasinier', ROLE_ADMIN_RH,
     }),
     # APOD1 — tout rôle système sauf « Directeur ».
     'passe_outre_directeur': frozenset(

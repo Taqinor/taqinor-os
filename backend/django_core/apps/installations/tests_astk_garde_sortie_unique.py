@@ -94,6 +94,15 @@ HORS_VENTE = {
         'sortie manuelle d\'un lot d\'entrepôt',
     'apps/stock/views/mouvement.py::MouvementStockViewSet.perform_create':
         'mouvement manuel saisi au stock',
+    'apps/stock/services_sortie.py::sortir_du_magasin':
+        'sortie du magasin à plusieurs articles ; faite pour un chantier, elle '
+        'solde sa promesse (joué par test_sortie_pour_un_chantier)',
+    'apps/stock/services_annulation.py::_ecrire_l_inverse':
+        "l'inverse d'un geste du magasin annulé : reprend une entrée, ne livre "
+        'aucune vente',
+    'apps/stock/services_sortie.py::sortir_pour_la_pose':
+        'la pose du chantier (« Installé », consommation validée) : ne sort '
+        "que ce que la vente n'a pas déjà sorti",
     'apps/facturation/views/avoir.py::AvoirViewSet._contre_passer_restockage':
         "annulation d'un avoir de retour (AFAC28) : SORTIE miroir des "
         'ENTRÉES du retour, aucune vente de chantier',

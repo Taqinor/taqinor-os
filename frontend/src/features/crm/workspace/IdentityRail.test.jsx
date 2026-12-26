@@ -38,6 +38,7 @@ vi.mock('../../../api/crmApi', () => ({
     // aucune touche ouverte ici → le script seul, comme avant.
     getRelanceEtapesLead: vi.fn(() => Promise.resolve({ data: { results: [] } })),
     getRelanceEtapeMessage: vi.fn(() => Promise.resolve({ data: {} })),
+    getMessagePremiereTouche: vi.fn(() => Promise.resolve({ data: {} })),
     getLeadVisites: vi.fn(() => Promise.resolve({ data: { visites: [] } })),
     recontacterLead: vi.fn(),
     // Le CIN de la fiche client liée (CinClientLie) : lu au clic, écrit par PATCH.
@@ -1123,8 +1124,7 @@ describe('Z10 N-01 — WhatsApp ouvert depuis le rail', () => {
     ['fiche d’exemple sans texte', true, '', 'https://wa.me/212661850999', 0],
     ['vrai lead', false, 'Bonjour', 'https://wa.me/212661850999', 0],
   ])('%s', async (_cas, exemple, message, adresse, appels) => {
-    crmApi.getRelanceEtapesLead.mockResolvedValueOnce({ data: { results: [{ id: 7 }] } })
-    crmApi.getRelanceEtapeMessage.mockResolvedValueOnce({ data: { message, wa_url: PREPARE } })
+    crmApi.getMessagePremiereTouche.mockResolvedValueOnce({ data: { message, wa_url: PREPARE } })
     const ouvrir = vi.spyOn(window, 'open').mockImplementation(() => null)
     const poster = vi.spyOn(api, 'post').mockResolvedValue({ data: null })
     render(<IdentityRail state={makeState({ id: 54, telephone: '0661850999', exemple })}
@@ -1144,8 +1144,7 @@ describe('Z10 N-01 — WhatsApp ouvert depuis le rail', () => {
   })
 
   it('la barre du pouce passe par le même chemin', async () => {
-    crmApi.getRelanceEtapesLead.mockResolvedValueOnce({ data: { results: [{ id: 7 }] } })
-    crmApi.getRelanceEtapeMessage.mockResolvedValueOnce({ data: { message: 'Bonjour', wa_url: PREPARE } })
+    crmApi.getMessagePremiereTouche.mockResolvedValueOnce({ data: { message: 'Bonjour', wa_url: PREPARE } })
     const ouvrir = vi.spyOn(window, 'open').mockImplementation(() => null)
     const poster = vi.spyOn(api, 'post').mockResolvedValue({ data: null })
     render(<IdentityRail state={makeState({ id: 54, telephone: '0661850999', exemple: true })}

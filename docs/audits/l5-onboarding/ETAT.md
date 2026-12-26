@@ -98,3 +98,38 @@ Maquette v1.2 : `maquettes/CORRECTIONS-v1.2.md`.
 - Lanes en cours : S (fiche d'exemple à l'écran, `lane/pem-s`), T (PEM24-26, `lane/pem-t`), U (PEM48, `lane/pem-u`), V (retrait des cinq anciens mécanismes PEM49-51, `lane/pem-v` — à ne fusionner qu'après K5 vert, K18), relecture adverse du serveur (rapport `scratchpad/revue-serveur.md`), pile de revue sans Docker (`scratchpad/pile/`, migration de la base en cours).
 - Chemin critique : la pile de revue → rejeux en direct (PEM30, 35, 39, 41, 43, 47) par des relecteurs neufs → enregistrements PASS → cocher les tâches d'écran → `check_test_placement` vert → la CI joue enfin les tests.
 - PEM52 (sixième mécanisme, aide de terrain du téléphone) : PAS construit, la question reste à Reda ; la lane V n'y touche pas.
+
+## Point du 26/12/2026, 20:40 UTC (après trois tours de relecteurs neufs sur le produit réel)
+
+- Branche `claude/gallant-mendel-qn8nn0`, PR brouillon #1752, `main` fusionné à 20:10 UTC (4b9b38b6d5). Tout est construit
+  sauf PEM52 ; rien n'est coché au-delà du point précédent, rien n'est en ligne, la fonction `prise_en_main` reste éteinte.
+- Pile de revue : `scratchpad/pile/` (fiche `FICHE.md`), servie en **build de production** (`vite build` puis `vite preview`)
+  depuis le tour 2 — en mode développement la liste « CRM > Leads » est vide (défaut du dépôt, hors périmètre, voir « À déposer »).
+- **Tour 1** (3 relecteurs) → 68 constats corrigés. **Tour 2** → Directeur 20/23, Technicien 11/14, Commerciale 24/31 ;
+  lanes Z8 à Z13 et Z15 fusionnées. **Tour 3** (sur 07c454c074) :
+  - Directeur et référent : **utilisable seul**, aucun écart de droits (API et écran), 16 corrigés, 0 régression ;
+    restes D3-01 (corrigé depuis), C-12 (titre « Mes a… » du bandeau à 390 px : coquille de l'ERP, hors périmètre).
+  - Technicien : 12 corrigés, 0 régression, TelBienvenue et TelJournee FIDÈLES ; **4 nouveaux** (B3-01 fiche sans modèle,
+    B3-02 consommation jamais cochée, B3-03 bouton de fin vers un 403, B3-04 « ? Aide » hors ligne) → lane Z16, fusionnée.
+  - Commerciale : 14 sur 20 rejouables corrigés (70 %, sous le seuil K3) ; **2 bloquants** : « Envoyer le devis » et
+    « Enregistrer une visite sur place » impossibles sur la seule fiche d'exemple (A3-04, A3-08) → lane Z17 ;
+    guidage hors écran ou vers le mauvais endroit (A3-01, 02, 07, 09, 10) et restes du tour 2 → lane Z18.
+- **Choix pris sans demander (à dire à Reda)** : sur la fiche d'exemple, chaque geste se fait EN ENTIER et À BLANC
+  (mêmes écrans, le bouton dit « exemple, rien ne part », rien n'atteint un client ni un chiffre) — il remplace le choix
+  précédent « le devis d'exemple n'est jamais envoyable », qui rendait la prise en main infinissable. Un geste que le
+  produit ne peut pas offrir (aucun modèle de fiche) n'est ni proposé ni compté. La preuve d'un geste est toujours un
+  acte que le rôle peut faire lui-même (consommation : la ligne notée, pas la validation du bureau).
+- **Questions ouvertes pour Reda, non bloquantes** : (1) relance d'un geste et « sait déjà » ouverts à tout porteur de
+  `users_gerer`, même non référent ; (2) un responsable d'un métier peut accorder ou valider pour un employé d'un autre
+  métier ; (3) un rôle sur mesure avec `users_gerer` sans `roles_gerer` n'écrit un mot que s'il est référent ; (4) PEM52 ;
+  (5) Paramètres garde un onglet plus ancien nommé lui aussi « Prise en main » (mise en route de la société).
+- **Reste avant la fusion** : recevoir Z17 et Z18 ; rafraîchir la pile ; rejouer les cinq parcours K5 ×3 et le contrôle
+  d'accessibilité ; contre-vérifier sur le produit les corrections du tour 3 (dont la bulle de Z15) ; écrire les
+  enregistrements PASS `docs/audits/acceptation/PEM/` (PEM30, 35, 39, 41, 43, 47, 53) ; cocher les tâches d'écran avec
+  « Nouveau fichier car : » pour les 18 fichiers de test neufs et la tâche PEM54 (lignes de `crm/views.py`) ;
+  une passe critique finale ; fusion par la file. Gardes rouges CONNUES jusqu'au cochage : `check_test_placement`,
+  `check_ancres_taches` (PEM50).
+- **À déposer à part (hors périmètre, non touché)** : liste des leads vide en mode développement (double montage +
+  promesse partagée annulée) ; course sur `interventions/<id>/safety/` (500 IntegrityError à deux lectures simultanées).
+- **Limites à dire** : schéma de la pile tiré des modèles (les deux migrations neuves ne sont jouées que par la CI) ;
+  Chromium seulement, aucun vrai téléphone ; les tests serveur complets ne tournent que dans la file de fusion.

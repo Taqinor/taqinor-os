@@ -214,9 +214,13 @@ describe('Prises en main — Directeur', () => {
     expect(screen.getByText('mar. 29 déc. à 8 h 31, par Reda')).toBeInTheDocument()
     // Z10 N-07 — le mot d'avant reste lisible, sous le dernier.
     expect(screen.getByText('lun. 28 déc. à 9 h 00, par Salma')).toBeInTheDocument()
-    envoyerMot.mockResolvedValue({ ...avec, mot: null, mots: [] })
+    // D3-01 — retirer le dernier mot fait remonter le précédent : la
+    // confirmation ne doit pas dire que CE mot vient d'être envoyé.
+    envoyerMot.mockResolvedValue({ ...avec, mot: avant, mots: [avant] })
     await userEvent.click(screen.getByRole('button', { name: 'Retirer le mot' }))
     expect(envoyerMot).toHaveBeenLastCalledWith(31, { mot: '' })
+    expect(await screen.findByText('Mot retiré.')).toHaveAttribute('role', 'status')
+    expect(screen.queryByText(/Envoyé à Anas/)).toBeNull()
   })
 
   it('Z10 N-15 — Directeur référent : « Je l’ai vu faire » se confirme ou s’annule', async () => {

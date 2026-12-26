@@ -205,7 +205,7 @@ class ResponsableParModuleTests(TestCase):
                 self.assertTrue(responsable(codes))
         sans_ecriture = {'Viewer', 'Utilisateur', 'Portail client',
                          'Portail fournisseur', 'Portail partenaire'}
-        self.assertEqual(len(CANONICAL_SYSTEM_ROLES), 15)
+        self.assertEqual(len(CANONICAL_SYSTEM_ROLES), 16)
         for nom, permissions in CANONICAL_SYSTEM_ROLES:
             with self.subTest(role=nom):
                 self.assertEqual(responsable(list(permissions)),

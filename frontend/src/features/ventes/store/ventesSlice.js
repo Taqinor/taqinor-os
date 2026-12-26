@@ -62,10 +62,10 @@ async function chargerPageDevis(requete, signal, { dispatch, getState } = {}) {
 
 export const fetchDevis = createCancellableThunk('ventes/fetchDevis', (requete, { signal, dispatch, getState }) => {
   const charger = () => (requete && typeof requete === 'object'
-    ? dedupeInFlight(`ventes/fetchDevis:${JSON.stringify(requete)}`, () => chargerPageDevis(requete, signal, { dispatch, getState }))
+    ? dedupeInFlight(`ventes/fetchDevis:${JSON.stringify(requete)}`, () => chargerPageDevis(requete, signal, { dispatch, getState }), signal)
     : dedupeInFlight('ventes/fetchDevis', () =>
       fetchAllPages((page, { page_size: pageSize } = {}) => ventesApi.getDevis({ page, page_size: pageSize }, { signal }).then((r) => r.data), { concurrency: DEVIS_PAGE_CONCURRENCY })
-        .then((results) => ({ results }))))
+        .then((results) => ({ results })), signal))
   // CE2E8 — StrictMode : la promesse partagée appartient au 1er montage, annulée
   // à son démontage ; ce 2e appel (signal vivant) la relance au lieu de la subir.
   return charger().catch((err) => (isCancelledError(err) && !signal.aborted ? charger() : Promise.reject(err)))
@@ -227,7 +227,7 @@ export const fetchFactures = createCancellableThunk('ventes/fetchFactures', (_, 
   dedupeInFlight('ventes/fetchFactures', () =>
     fetchAllPages((page, { page_size: pageSize } = {}) => ventesApi.getFactures({ page, page_size: pageSize }, { signal }).then((r) => r.data), { concurrency: 20 })
       .then((results) => ({ results })),
-  ),
+  signal),
 )
 
 // AUD157 (FAC-13) — LES KPI D'ARGENT VIENNENT DU SERVEUR. Ils étaient sommés

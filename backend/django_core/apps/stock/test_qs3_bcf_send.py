@@ -11,7 +11,11 @@ Couvre :
     fuite (le lien n'est jamais surfacé côté client) ;
   * ShareLink pour BCF : réutilisé tant que valide, borné à la société.
 """
+import json
 from decimal import Decimal
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -20,6 +24,7 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from authentication.models import Company
+from apps.records.models import Comment
 from apps.roles.models import Role
 from apps.stock.models import (
     BonCommandeFournisseur, Fournisseur, LigneBonCommandeFournisseur, Produit,
@@ -47,6 +52,13 @@ def _api(user):
     api = APIClient()
     api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
     return api
+
+
+def _fil(bcf):
+    return list(Comment.objects.filter(
+        company=bcf.company, object_id=bcf.pk,
+        content_type__model='boncommandefournisseur',
+    ).order_by('pk').values_list('body', flat=True))
 
 
 class BcfSendBase(TestCase):
@@ -114,6 +126,49 @@ class BcfWhatsappTests(BcfSendBase):
         self.assertEqual(self.bcf.statut,
                          BonCommandeFournisseur.Statut.BROUILLON)
 
+    def test_ouvrir_whatsapp_ne_marque_rien(self):
+        r = self._post('whatsapp', body={'marquer': False})
+        self.assertEqual(r.status_code, 200, r.data)
+        forme = json.loads((Path(__file__).parent / 'contract_samples'
+                            / 'envoi_fournisseur.json').read_text(encoding='utf-8'))
+        self.assertLessEqual(set(forme['exemple']), set(r.data))
+        self.assertEqual(r.data['statut'], 'brouillon')
+        self.assertIn('wa.me', r.data['wa_link'])
+        self.bcf.refresh_from_db()
+        self.assertEqual(self.bcf.statut, BonCommandeFournisseur.Statut.BROUILLON)
+        self.assertEqual(_fil(self.bcf), [])
+
+    def test_confirmer_envoi_dit_canal_personne_et_heure(self):
+        r = self._post('confirmer-envoi', body={'canal': 'whatsapp'})
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data['statut'], 'envoye')
+        [ligne] = _fil(self.bcf)
+        self.assertRegex(
+            ligne, r'^Envoyée par WhatsApp, le \d{2}/\d{2}/\d{4} à \d{2}:\d{2} par qs3-user$')
+        r = self._post('confirmer-envoi', body={'canal': 'telephone'})
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(len(_fil(self.bcf)), 1)
+
+    def test_confirmer_envoi_canal_inconnu_400(self):
+        r = self._post('confirmer-envoi', body={'canal': 'pigeon'})
+        self.assertEqual(r.status_code, 400)
+        self.assertIn('canal', r.data)
+        self.bcf.refresh_from_db()
+        self.assertEqual(self.bcf.statut, BonCommandeFournisseur.Statut.BROUILLON)
+
+    def test_confirmer_envoi_exige_le_droit_de_commander(self):
+        lecteur = _user(self.company, 'qs3-lecteur', permissions=['stock_voir'])
+        r = self._post('confirmer-envoi', api=_api(lecteur), body={'canal': 'autre'})
+        self.assertEqual(r.status_code, 403)
+
+    def test_confirmer_envoi_refuse_un_fournisseur_bloque(self):
+        self.fournisseur.statut = Fournisseur.Statut.BLOQUE_COMMANDES
+        self.fournisseur.save(update_fields=['statut'])
+        r = self._post('confirmer-envoi', body={'canal': 'autre'})
+        self.assertEqual(r.status_code, 409, r.data)
+        self.bcf.refresh_from_db()
+        self.assertEqual(self.bcf.statut, BonCommandeFournisseur.Statut.BROUILLON)
+
     def test_permission_required(self):
         weak = _user(self.company, 'qs3-weak', permissions=['stock_voir'])
         resp = self._post('whatsapp', api=_api(weak))
@@ -135,6 +190,14 @@ class BcfEmailTests(BcfSendBase):
         self.bcf.refresh_from_db()
         self.assertEqual(self.bcf.statut,
                          BonCommandeFournisseur.Statut.BROUILLON)
+
+    def test_email_ecrit_au_fil_echec_puis_depart(self):
+        with patch('apps.ventes.services.log_supplier_email',
+                   return_value=(False, SimpleNamespace(id=1, statut='echec'))):
+            self.assertEqual(self._post('envoyer-email').status_code, 502)
+        self.assertEqual(_fil(self.bcf), ["Pas partie : le courriel n'a pas pu partir"])
+        self.assertEqual(self._post('envoyer-email').status_code, 200)
+        self.assertTrue(_fil(self.bcf)[-1].startswith('Envoyée par courriel, le '))
 
     def test_email_sends_and_logs_and_marks_envoye(self):
         resp = self._post('envoyer-email')

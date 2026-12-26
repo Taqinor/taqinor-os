@@ -13,6 +13,7 @@
         "produit": {
           "id": 9,
           "nom": "Onduleur réseau Huawei 6 kW",
+          "nom_court": "Huawei 6 kW",
           "sku": "OND-HW-6K"
         },
         "quantite": 2,

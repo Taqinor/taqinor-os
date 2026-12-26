@@ -23,7 +23,7 @@ from django.test import TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
-from apps.installations.models import DemandeAchat
+from apps.installations.models import DemandeAchat, Installation
 
 User = get_user_model()
 _seq = itertools.count(1)
@@ -247,3 +247,43 @@ class TestScopeAndRole(TestCase):
             for cle, ouverte in ligne['ecritures'].items():
                 code = api.post(f"{url}{da.pk}/{cle.replace('_', '-')}/").status_code
                 self.assertEqual(code, 409 if ouverte else 403, (nom, cle))
+
+
+class TestTechnicienDemandeAuBureau(TestCase):
+    """« Demander au bureau » : le rôle Technicien passe déjà par la route des
+    demandes d'achat (« Il me manque du matériel »). Aucun second chemin."""
+
+    def setUp(self):
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import TECHNICIEN_PERMISSIONS
+        self.company = make_company()
+        role = Role.objects.create(
+            company=self.company, nom='Technicien',
+            permissions=list(TECHNICIEN_PERMISSIONS))
+        self.tech = User.objects.create_user(
+            username=f'fg310-tech-{next(_seq)}', password='x',
+            company=self.company, role=role)
+        self.assertFalse(self.tech.can_view_buy_prices)
+        self.chantier = Installation.objects.create(
+            company=self.company, reference='CH-DEMANDE')
+
+    def test_cree_envoie_et_relit_sans_prix_ni_decision(self):
+        api = auth(self.tech)
+        r = api.post(f'{BASE}/demandes-achat/', {
+            'objet': 'Il manque du câble', 'chantier': self.chantier.id,
+        }, format='json')
+        self.assertEqual(r.status_code, 201, r.content)
+        url = f'{BASE}/demandes-achat/{r.data["id"]}/'
+        r2 = api.post(f'{BASE}/demandes-achat-lignes/', {
+            'demande': r.data['id'], 'designation': 'Câble 6 mm²', 'quantite': 3,
+        }, format='json')
+        self.assertEqual(r2.status_code, 201, r2.content)
+        self.assertEqual(api.post(f'{url}soumettre/').status_code, 200)
+        DemandeAchat.objects.get(pk=r.data['id']).lignes.update(prix_estime=820)
+        lu = api.get(url)
+        self.assertEqual((lu.status_code, lu.data['statut']), (200, 'soumise'))
+        for cle in ('montant_estime', 'prix_estime', 'total_estime', 'prix_achat'):
+            self.assertNotIn(cle, lu.content.decode())
+        for geste in ('approuver', 'refuser', 'approuver-etape',
+                      'rejeter-etape', 'generer-bcf'):
+            self.assertEqual(api.post(f'{url}{geste}/').status_code, 403, geste)

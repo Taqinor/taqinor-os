@@ -106,7 +106,8 @@ export default function FicheEmployePage() {
   const relancer = () => agir('geste', () => relancerGeste(id, { cle: geste }), () => setRetour({ geste: `Rappel envoyé. ${nom} le verra à sa prochaine connexion.` }))
   const direMot = (texte) => agir('mot', () => envoyerMot(id, { mot: texte }), (nouvelle) => {
     setMot(null)
-    if (nouvelle.mot) setRetour({ mot: `Envoyé à ${nom}, ${heure(nouvelle.mot.le)}` })
+    if (!texte) setRetour({ mot: 'Mot retiré.' })
+    else if (nouvelle.mot) setRetour({ mot: `Envoyé à ${nom}, ${heure(nouvelle.mot.le)}` })
   })
   const dit = (ou) => retour[ou] && <p role="status" className="m-0 text-[13px] font-semibold text-[color:var(--v)]">{retour[ou]}</p>
 

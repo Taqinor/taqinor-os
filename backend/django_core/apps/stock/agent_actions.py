@@ -35,7 +35,7 @@ TYPES_MOUVEMENT_ASSISTANT = ('entree', 'sortie')
 
 # Action 1 — une ENTRÉE ou une SORTIE de stock. Endpoint réel : POST
 # /api/django/stock/mouvements/ (MouvementStockViewSet). Garde de la route à la
-# création : ``HasPermissionOrLegacy('stock_mouvement')`` (``get_permissions``).
+# création : ``PeutSortirDuStock``, code ``stock_magasin`` (``get_permissions``).
 # Registre append-only (une erreur se corrige par un mouvement inverse) : une
 # quantité de stock change → proposition À CONFIRMER (REP1), plus jamais une
 # exécution au vol. La société est forcée côté serveur.
@@ -75,7 +75,7 @@ AJUSTER_STOCK = AgentAction(
         },
         'required': ['produit', 'type_mouvement', 'quantite'],
     },
-    required_permission='stock_mouvement',
+    required_permission='stock_magasin',
     risk=RISK_OUTWARD,
     confirm_summary=(
         "Poser un mouvement de stock : une entrée AJOUTE la quantité au "
