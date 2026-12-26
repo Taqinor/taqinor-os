@@ -53,10 +53,10 @@ describe('ASTK220 — ExpeditionsPage', () => {
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/stock/unites-logistiques/12/sceller/'))
   })
 
-  it('ASTK283 — `stock_mouvement` sans `stock_magasin` : pas de déplacement d\'unité', async () => {
+  it('ASTK283 — `stock_mouvement` sans `stock_magasin` : ni déplacement ni geste d\'expédition', async () => {
     monter(['stock_voir', 'stock_modifier', 'stock_mouvement'])
     await screen.findByLabelText(/Dimensions de l'unité 000000000000000012/)
-    expect(screen.getByRole('button', { name: 'Ajouter la ligne' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ajouter la ligne' })).toBeNull()
     expect(screen.queryByRole('button', { name: /Déplacer l.unité/ })).toBeNull()
     expect(screen.queryByLabelText('Casier de destination')).toBeNull()
   })

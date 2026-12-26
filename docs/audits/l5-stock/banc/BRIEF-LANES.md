@@ -67,3 +67,5 @@ La planche est l'état ; si le serveur ne permet pas un texte de la planche, dis
 - Commits sur ta branche, puis `git push -u origin HEAD`. Arrête ton vite (`kill` de TON pid seulement). Pas de PR.
 - Rapport de 15 lignes au plus : SHA, verdict honnête de ta paire (écarts restants chiffrés), données ou routes qui manquent au serveur, ce qui n'est pas vérifié.
 Before reporting progress, audit each claim against a tool result from this session. Only report work you can point to evidence for; if something is not yet verified, say so explicitly. If tests fail, say so with the output.
+
+Dossier temporaire PARTAGÉ entre agents : tes scripts vont dans TON sous-dossier (`<temporaire>/<écran>-<port>/`), jamais à la racine ; n'écrase ni n'exécute un fichier que tu n'as pas écrit.
