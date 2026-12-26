@@ -1815,16 +1815,18 @@
    serre plus : (1) il quitte le collage au bas de la carte, sinon, grandi de l'encadré rouge, il recouvrait « Le devis
    portera » posé juste au-dessus ; le défilement vers l'encadré (`scrollIntoView`) montre les deux ensemble ; (2) sous 960 px
    de haut le texte du pied reprend une rangée entière (il était serré à côté d'un devis de 60 %), le devis et son encadré une
-   autre, à pleine largeur. Sans refus, rien ne change (pied collé, devis à droite du texte). */
+   autre, à pleine largeur. Sans refus, rien ne change (pied collé, devis à droite du texte).
+   ACAL1726 — même traitement quand le pied porte « Quel matériel garder ? » ou la confirmation de resynchronisation : collé,
+   un pied de 630 à 720 px recouvrait toute la liste des points (dossiers à devis lié). */
 @media (min-width: 901px) {
-  .cdoc-pret > .cdoc-pied:has(.cdoc-refus-detail, [data-testid='cal-devis-bloquants'], [data-testid='cal-devis-bloque-avant']) {
+  .cdoc-pret > .cdoc-pied:has(.cdoc-refus-detail, [data-testid='cal-devis-bloquants'], [data-testid='cal-devis-bloque-avant'], [data-testid='cal-ecarts-devis'], [data-testid='cal-devis-resync-apercu']) {
     position: static; margin-bottom: 0;
   }
 }
 @media (min-width: 1301px) and (max-height: 960px) {
-  .cdoc-ecran .cdoc-pret > .cdoc-pied:has(.cdoc-refus-detail, [data-testid='cal-devis-bloquants'], [data-testid='cal-devis-bloque-avant']) { flex-wrap: wrap; }
-  .cdoc-ecran .cdoc-pret > .cdoc-pied:has(.cdoc-refus-detail, [data-testid='cal-devis-bloquants'], [data-testid='cal-devis-bloque-avant']) > .cdoc-pied-texte { flex: 1 1 100%; min-width: 0; }
-  .cdoc-ecran .cdoc-pret > .cdoc-pied:has(.cdoc-refus-detail, [data-testid='cal-devis-bloquants'], [data-testid='cal-devis-bloque-avant']) > .cdoc-devis { flex: 1 1 100%; max-width: 100%; }
+  .cdoc-ecran .cdoc-pret > .cdoc-pied:has(.cdoc-refus-detail, [data-testid='cal-devis-bloquants'], [data-testid='cal-devis-bloque-avant'], [data-testid='cal-ecarts-devis'], [data-testid='cal-devis-resync-apercu']) { flex-wrap: wrap; }
+  .cdoc-ecran .cdoc-pret > .cdoc-pied:has(.cdoc-refus-detail, [data-testid='cal-devis-bloquants'], [data-testid='cal-devis-bloque-avant'], [data-testid='cal-ecarts-devis'], [data-testid='cal-devis-resync-apercu']) > .cdoc-pied-texte { flex: 1 1 100%; min-width: 0; }
+  .cdoc-ecran .cdoc-pret > .cdoc-pied:has(.cdoc-refus-detail, [data-testid='cal-devis-bloquants'], [data-testid='cal-devis-bloque-avant'], [data-testid='cal-ecarts-devis'], [data-testid='cal-devis-resync-apercu']) > .cdoc-devis { flex: 1 1 100%; max-width: 100%; }
 }
 
 /* Lot 69 (parcours 390 × 844, constats 6a, 6b, 12) — trois défauts du téléphone, à la FIN de la feuille pour l'emporter (requête écrite « all and … », même sens : le test des systèmes de fixation repère le dernier bloc « (max-width: 639px) »).

@@ -597,7 +597,7 @@ test('lot 69 : un pied de devis refusé ne se serre plus et ne recouvre plus « 
     assert.ok(debut >= 0, `bloc ${entete} absent`)
     return regles(src.slice(debut, src.indexOf('\n}\n', debut)))
   }
-  const refuse = ".cdoc-pied:has(.cdoc-refus-detail, [data-testid='cal-devis-bloquants'], [data-testid='cal-devis-bloque-avant'])"
+  const refuse = ".cdoc-pied:has(.cdoc-refus-detail, [data-testid='cal-devis-bloquants'], [data-testid='cal-devis-bloque-avant'], [data-testid='cal-ecarts-devis'], [data-testid='cal-devis-resync-apercu'])"
   const vise = (bloc, sel) => Object.assign({}, ...bloc.filter((r) => r.sel === sel).map((r) => declarations(r.corps)))
   const colle = vise(dernierBloc('@media (min-width: 901px)'), `.cdoc-pret > ${refuse}`)
   assert.equal(colle.position, 'static')
