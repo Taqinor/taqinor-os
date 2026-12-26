@@ -3,10 +3,10 @@ import { render, screen } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { MemoryRouter } from 'react-router-dom'
 import { configureStore } from '@reduxjs/toolkit'
-import { exempleContrat } from '../test/fixtures/contractSamples'
-import { Component as Reporting } from './Reporting.jsx'
+import { exempleContrat } from '../../test/fixtures/contractSamples'
+import { Component as Reporting } from '../Reporting.jsx'
 
-vi.mock('../api/axios', () => ({ default: { get: vi.fn(() => Promise.resolve({ data: {} })) } }))
+vi.mock('../../api/axios', () => ({ default: { get: vi.fn(() => Promise.resolve({ data: {} })) } }))
 
 /* Le serveur sert `kpis.valeur_stock: null` à un compte sans le droit aux montants du stock
    de la société : la tuile est absente, jamais « — » ni « 0 DH ». */
