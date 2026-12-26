@@ -56,7 +56,7 @@ function Retour({ chantier, reserve, retour }) {
     const parLieu = new Map()
     for (const l of choisies) {
       const source = (l.emplacement ?? origine)?.id
-      parLieu.set(source, [...(parLieu.get(source) ?? []), { produit: l.id, quantite: valeur(l), etat: etats[l.id], note: '' }])
+      parLieu.set(source, [...(parLieu.get(source) ?? []), { produit: l.id, quantite: valeur(l), etat: etats[l.id], note: '', numeros_serie: [] }])
     }
     setRendus({ n: choisies.length, phrase })
     geste.envoyer([...parLieu].map(([source, lignes]) => ({
