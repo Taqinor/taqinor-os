@@ -58,20 +58,14 @@ export function etatSerie(serie, promis) {
   return { ton: 'libre', texte: 'libre' }
 }
 
-/* La casier commun à tous les numéros présents, sinon rien. */
-export function casierCommun(series) {
-  const casiers = new Set((series ?? []).filter(estPresent).map((s) => s.bin_code || ''))
-  return casiers.size === 1 ? [...casiers][0] : ''
-}
-
 /* « 5 au dépôt, allée B · 0 en camionnette » : seules les lignes servies, les camionnettes d'après les lieux. */
-export function ouEstIl(produit, lieux, casier) {
+export function ouEstIl(produit, lieux) {
   const lignes = produit.stock_par_emplacement
   if (!lignes) return null
   const camionnettes = new Set((lieux ?? []).filter((l) => l.est_camionnette).map((l) => l.id))
   const somme = (liste) => liste.reduce((s, l) => s + Number(l.quantite || 0), 0)
   const depot = somme(lignes.filter((l) => l.is_principal))
-  const morceaux = [`${quantite(depot)} au dépôt${casier ? `, ${casier}` : ''}`]
+  const morceaux = [`${quantite(depot)} au dépôt${produit.rangement ? `, ${produit.rangement}` : ''}`]
   if (lieux) morceaux.push(`${quantite(somme(lignes.filter((l) => camionnettes.has(l.emplacement_id))))} en camionnette`)
   for (const l of lignes.filter((x) => !x.is_principal && !camionnettes.has(x.emplacement_id) && Number(x.quantite))) {
     morceaux.push(`${quantite(l.quantite)} : ${lieu(l.emplacement_nom)}`)

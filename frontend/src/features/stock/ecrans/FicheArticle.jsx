@@ -12,7 +12,7 @@ import Historique from './fichearticle/Historique'
 import LigneAcces from './fichearticle/LigneAcces'
 import Numeros from './fichearticle/Numeros'
 import Promis from './fichearticle/Promis'
-import { casierCommun, lireSeries, ouEstIl } from './fichearticle/donnees'
+import { lireSeries, ouEstIl } from './fichearticle/donnees'
 
 /* Stock L5 — la fiche d'un article au bureau (planche Fiche). */
 export default function FicheArticle() {
@@ -57,7 +57,7 @@ function Fiche({ id }) {
         ouvrirOnglet={(onglet) => ouvrir({ genre: 'detail', onglet })} />
       <div className="sfi-colonnes">
         <Combien produit={produit} voitPrix={voitPrix} peutCommander={peutCommander} peutRegler={peutModifier}
-          ou={ouEstIl(produit, lieux.donnees, casierCommun(series.donnees))}
+          ou={ouEstIl(produit, lieux.donnees)}
           onRegler={() => ouvrir({ genre: 'modifier', champ: 'seuil_alerte' })} />
         <div className="sfi-milieu">
           <Promis produit={produit} lecture={promis} />
