@@ -5269,3 +5269,28 @@ d'admin Django) ; la purge ne touche rien avant 365 jours. Reste une panne d'éc
 
 Optionnel : même client, V2 sans organisme : son reçu disparaît (même perte attendue sur `a475c8d499`, non rejoué).
 Non vérifié : l'export du bureau, les fuseaux horaires, la correction proposée.
+
+## COORDINATION avec la session de reprise (26/12, 00:50 UTC) : À LIRE AVANT DE FAIRE ENTRER UNE BRANCHE CLOUD
+
+Le fondateur signale que deux sessions travaillent peut-être sur la même chose. Vérifié dans le dépôt et dans
+`REPRISE-2026-12-25.md` (entré dans `main` `8b8099a442`, PR #1744) : ce fichier de reprise ne cite ni ce rapport ni
+aucune des branches `lot69/cloud-*` du banc. Recouvrements mesurés :
+
+| Sujet | Session de reprise | Banc | Mesure |
+|---|---|---|---|
+| Lenteurs du calepinage | veut faire entrer `lot69/cloud9-lenteurs` | porte la même chose, nettoyée, sur `cloud-lenteurs-sur-main` puis `-2` (en cours) | 30 fichiers communs sur 35 : **DOUBLON** |
+| Écran du devis, carte « Couvrir la facture » (ACAL1829, 101 px au lieu de 78) | prévoit un petit lot (1807, 1829, 2164) | `cloud-taille-sur-main-2` (carte de taille, en cours) | même zone d'écran : risque de conflit, pas mesuré |
+| Lien de suivi d'un chantier | la campagne chantiers a `dev-l5-chantiers-lot5` (288 fichiers, poussée à 00:35) | `cloud-lien-suivi-client` (-2, -3) | `installations/public_views.py` et `tests_suivi_client.py` touchés des deux côtés ; `selectors_portail.py` et `partage_rapport.py` : du banc seul |
+| Ville figée (bloquant de `main`) | rien | `cloud-ville-figee-sur-main` | 3 fichiers communs avec `dev-l5-chantiers-lot5` |
+| Toit en L, pose libre, comparer les poses, restes-90 | rien | branches du banc | 0 fichier commun avec `dev-l5-chantiers-lot5` |
+
+**ALERTE (noms de fichiers seulement, aucun contenu ouvert)** : l'historique de trois branches que la reprise liste
+« prêtes à juger » ajoute des fichiers que le dépôt public ne doit pas recevoir (`dump.rdb`, archives `.zip` de traces,
+`env.sh`) : `cloud8-preuves` : 111 ; `cloud5b-suite` : 28 ; `cloud9-lenteurs` : 1 (`dump.rdb` sous
+`backend/django_core/`, absent de l'arbre final mais présent dans l'historique). `cloud4b-suite` et `cloud6b-suite` : 0.
+Une fusion ordinaire ferait entrer cet historique dans `main`. Pour les lenteurs, la branche du banc est une reprise par
+squash sans ces fichiers (0 dans l'arbre, 0 dans l'historique).
+
+Ce que le banc fait à partir de maintenant : il finit les agents déjà lancés, et ne lance plus rien de neuf sur ces
+trois sujets partagés (lenteurs, carte de taille, lien de suivi) tant que le fondateur ou l'orchestrateur n'a pas dit qui
+les tient. `main` est à `8b8099a442` (un document seul en plus de `c53c5a64fc` : aucune branche du banc n'est touchée).
