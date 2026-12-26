@@ -86,3 +86,9 @@ En-tête
   comportements que le lot 1 change volontairement (D3, D5, D6, D8, D10) ; tout le reste du gel ne se modifie pas.
 - 26/12/2026 — « Disponible » retire aussi le matériel mis de côté, compté « En stock » (harmonisation B4 n° 28, qui prime sur la
   parenthèse de D3). Tranché par l'orchestrateur, réversible.
+- 26/12/2026 — lot 1, valeurs du gel changées VOLONTAIREMENT (`ChangeraAuLotServeurTests` et `DroitsRolesLivresTests`) :
+  « Attendu » d'un comptage = quantité du LIEU compté (20 → 8 dans l'exemple), cachée tant que la ligne n'est pas comptée
+  (D8, règle 8) ; un bon en brouillon ne compte plus « En route » (10 → 0) ; le prévisionnel part du disponible
+  ((20, 18) → (3, 3)) (D3) ; le Technicien ne fait plus de sortie libre, de transfert libre ni de comptage hors de sa
+  camionnette (201 → 403) (D5, D13). L'ancienne clé `is_low_stock` garde sa règle sur le stock brut. Aucune autre valeur
+  du gel n'a bougé.
