@@ -27,3 +27,18 @@ export const accord = (l) => {
   return nom.replace(ACCORD, (_, n, adj) => `${n}${/eau$/i.test(n) ? 'x' : 's'}${adj.replace(/(\S)(?= |$)/g, '$1s')}`)
 }
 export const deLigne = (l) => `${l.quantite}${unite(l)} ${de(l)}${accord(l)}`
+
+/* La demande du terrain au pied d'une carte (maquette « Crochets 3 demandés ») : le premier mot de
+   l'article et sa quantité, ou le nombre d'articles ; `entiere` dit tout, au survol. */
+const FEMININ = /^(?:batterie|structure|fixation|pompe|prise|vis|bo[iî]te|gaine|barre|bride|cosse|équerre|patte|goulotte|plaque|attache|borne|vanne)s?$/i
+export const demandeCourte = (lignes) => {
+  const servies = (lignes ?? []).filter((l) => l.designation && Number(l.quantite) > 0).map((l) => ({ ...l, quantite: Number(l.quantite) }))
+  if (servies.length === 0) return null
+  const entiere = `Demande du chantier : ${servies.map(deLigne).join(', ')}`
+  if (servies.length > 1) return { nom: null, compte: `${servies.length} articles demandés`, entiere }
+  const [l] = servies
+  const mot = accord(l).split(' ')[0]
+  const e = !unite(l) && FEMININ.test(mot) ? 'e' : ''
+  const compte = `${String(l.quantite).replace('.', ',')}${unite(l)} demandé${e}${l.quantite > 1 ? 's' : ''}`
+  return { nom: mot.charAt(0).toUpperCase() + mot.slice(1), compte, entiere }
+}

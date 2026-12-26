@@ -26,6 +26,7 @@ import PageErreurChargement from '../../components/PageErreurChargement'
 import { useDelayedLoading } from '../../hooks/useDelayedLoading'
 import useStatutConfig from '../../features/parametres/useStatutConfig'
 import FilterBar from './FilterBar'
+import useDemandesTerrain from '../../features/installations/useDemandesTerrain'
 import ListView, { CarteChantiers, ListeChantiers } from './views/ListView'
 import KanbanView, { VueParEtape, estSituee } from './views/KanbanView'
 import InstallationsSkeleton from './views/InstallationsSkeleton'
@@ -425,6 +426,10 @@ export default function InstallationsPage() {
   const sautDirecteur = useEstDirecteur()
   // ACHT1427 — attendre la vue servie : la vue « etat » n'affecte personne.
   const vueComplete = vueLue && !vueEtat
+  // Maquette « Crochets 3 demandés » : les cartes et la liste portent la demande du chantier, pas les autres vues.
+  const demandesTerrain = useDemandesTerrain(vueComplete && litLesSeries)
+  const avecDemandes = useMemo(() => (demandesTerrain.size === 0 ? filtered
+    : filtered.map((it) => (demandesTerrain.has(it.id) ? { ...it, demande_terrain: demandesTerrain.get(it.id) } : it))), [filtered, demandesTerrain])
   useEffect(() => {
     if (peutListerUsers && vueComplete) crmApi.getAssignableUsers().then(r => setUsers(r.data ?? [])).catch(() => {})
   }, [peutListerUsers, vueComplete])
@@ -860,14 +865,14 @@ export default function InstallationsPage() {
           </>
         )}
         {!showSkeleton && enEtape && (
-          <VueParEtape items={filtered} enRoute={enRoute} filtre={pastille} onFiltre={setPastille} sautDirecteur={sautDirecteur} synthese={syntheseServeur} onOpen={onOpen} onChangeStatus={onChangeStatus}
+          <VueParEtape items={avecDemandes} enRoute={enRoute} filtre={pastille} onFiltre={setPastille} sautDirecteur={sautDirecteur} synthese={syntheseServeur} onOpen={onOpen} onChangeStatus={onChangeStatus}
             mine={filters.mine === 'only'} onVue={setView} onTous={toutRetirer}
             restreint={Boolean(filters.q?.trim()) || filters.mine === 'only'}
             onListeStatut={(statut) => { setFilters((f) => ({ ...f, statut })); setView('tableau') }}
             onMine={basculerMine} attente={attenteMine || serieEnCours || relecture} aucun={aucun} />
         )}
         {!showSkeleton && view === 'liste' && (
-          <ListeChantiers items={filtered} filtre={pastille} onFiltre={setPastille} nouveauxIds={nouveauxIds} synthese={syntheseServeur} onOpen={onOpen}
+          <ListeChantiers items={avecDemandes} filtre={pastille} onFiltre={setPastille} nouveauxIds={nouveauxIds} synthese={syntheseServeur} onOpen={onOpen}
             mine={filters.mine === 'only'} onVue={setView} onTous={toutRetirer}
             restreint={Boolean(filters.q?.trim()) || filters.mine === 'only'}
             onMine={basculerMine} attente={attenteMine || serieEnCours || relecture} aucun={aucun} />
