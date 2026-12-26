@@ -17,7 +17,6 @@ from core.conflit_etat import ConflitEtat
 
 from core.exemple_ouverture import NOM_FICHE_EXEMPLE, fermee, ouvrir
 
-NOM = NOM_FICHE_EXEMPLE
 LIBELLE_ETAPE = 'Exemple : premier appel d’essai'
 NUMERO_MANQUANT = (
     'Votre compte ne porte pas de numéro de téléphone : les boutons Appeler et '
@@ -144,7 +143,7 @@ def creer_exemple(user):
         if deja is not None:
             return deja, False
         numero = (getattr(user, 'phone_number', '') or '').strip() or None
-        commun = {'company': user.company, 'exemple': True, 'nom': NOM}
+        commun = {'company': user.company, 'exemple': True, 'nom': NOM_FICHE_EXEMPLE}
         client, = Client.all_objects.bulk_create([
             Client(telephone=numero, **commun)])
         Client.all_objects.filter(pk=client.pk).update(
