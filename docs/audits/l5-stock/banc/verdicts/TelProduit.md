@@ -109,4 +109,4 @@ Les défauts 1 à 9 du verdict 1, rejoués, donnent la même sortie qu'avant.
 - **D. Phrase périmée au retour du réseau.** « Gardé sur le téléphone : la demande partira avec le réseau. » reste sous « Tout est envoyé » une fois la demande partie, tant que l'écran reste ouvert.
 
 Connu et corrigé ailleurs, non recompté : demande gardée puis refaite après réouverture. L'écran `/stock/numero` est encore vide sur cette tête (`Numero.jsx` et `NumeroTelephone.jsx` rendent `null`) : après le scan d'un numéro, rien ne s'affiche tant que sa lane n'est pas fusionnée.
-Non vérifié : vrai serveur (la route `demander` n'y a pas été cherchée au-delà de l'échantillon), vrai téléphone, vraie caméra, thème sombre.
+Non vérifié : vrai serveur (la route `demandes-achat/demander/` n'est pas dans le code serveur de cette branche, seulement dans l'échantillon), vrai téléphone, vraie caméra, thème sombre.
