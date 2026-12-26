@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent } from '@testing-library/react'
-import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
+import { MemoryRouter, Routes, Route, Link, useLocation } from 'react-router-dom'
 import Chercher from './Chercher'
 import { ContexteStock } from '../coque/contexteCoque'
 import api from '../../../api/axios'
@@ -56,6 +56,7 @@ const monter = (adresse = '/stock/produits/9') => render(
         <Route path="*" element={null} />
       </Routes>
       <Ici />
+      <Link to="/stock/chercher">onglet Chercher</Link>
     </MemoryRouter>
   </ContexteStock.Provider>,
 )
@@ -206,6 +207,17 @@ describe('Chercher au téléphone', () => {
     expect(champ.value).toBe('ondXuleur')
     expect(champ.selectionStart).toBe(4)
     expect(screen.getByTestId('ici').textContent).toBe('/stock/chercher?q=ondXuleur')
+  })
+
+  it('C : toucher l’onglet « Chercher » après une frappe vide le champ', async () => {
+    servir()
+    monter('/stock/chercher')
+    const champ = screen.getByLabelText('Article cherché')
+    fireEvent.change(champ, { target: { value: 'zzz' } })
+    await vi.waitFor(() => expect(screen.getByTestId('ici').textContent).toBe('/stock/chercher?q=zzz'))
+    expect(champ.value).toBe('zzz')
+    fireEvent.click(screen.getByRole('link', { name: 'onglet Chercher' }))
+    await vi.waitFor(() => expect(champ.value).toBe(''))
   })
 
   it('B : scanner un numéro de série ouvre son histoire', async () => {

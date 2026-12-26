@@ -13,7 +13,7 @@ export default function Chercher() {
   const { id } = useParams()
   const [params, setParams] = useSearchParams()
   const naviguer = useNavigate()
-  const { key, pathname } = useLocation()
+  const { key, pathname, state } = useLocation()
   const demande = params.get('q')
   const [nom, setNom] = useState('')
   const [scan, setScan] = useState(params.get('scan') === '1')
@@ -21,14 +21,17 @@ export default function Chercher() {
   const enRecherche = !id || params.get('cherche') === '1'
   // La frappe vit ici, pour que le curseur reste où il est ; l'adresse suit. Elle ne vaut que sur sa page.
   const [saisie, setSaisie] = useState(null)
+  // Une adresse venue d'ailleurs que de la frappe (l'onglet « Chercher », Retour) reprend la main sur le champ.
+  const [vue, setVue] = useState(key)
+  if (vue !== key) { setVue(key); if (!state?.frappe) setSaisie(null) }
   const texte = (saisie?.chemin === pathname ? saisie.texte : null) ?? demande ?? (id ? nom : '')
 
   const chercher = useCallback((q) => {
     setRefus(null)
     setSaisie({ chemin: pathname, texte: q })
     // Depuis un article, on reste sur la même route : le champ garde ce qu'on y écrit.
-    if (id) setParams({ q, cherche: '1' }, { replace: true })
-    else setParams(q ? { q } : {}, { replace: true })
+    if (id) setParams({ q, cherche: '1' }, { replace: true, state: { frappe: true } })
+    else setParams(q ? { q } : {}, { replace: true, state: { frappe: true } })
   }, [id, pathname, setParams])
 
   const lu = useCallback(async (code) => {
