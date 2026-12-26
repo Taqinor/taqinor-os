@@ -14,6 +14,7 @@ from core.champs_stricts import (
     ChaineStricte, ChampsStrictsEntiersMixin, ChampsStrictsMixin,
     ChampsStrictsSansDecimalMixin, IdInconnu404Mixin, ListesStrictesMixin)
 from core.conflit_etat import ConflitEtat
+from core.jetons import SansJetonMixin
 from core.parseurs import sans_nul
 from core.mixins import SameCompanyFKSerializerMixin
 from core.champs_stricts import TypageStrictMixin
@@ -238,7 +239,8 @@ class EquipementSerializer(SansMontantMixin, IdInconnu404Mixin,
         return 'sous_garantie'
 
 
-class TicketActivitySerializer(SansMontantMixin, serializers.ModelSerializer):
+class TicketActivitySerializer(SansJetonMixin, SansMontantMixin,
+                               serializers.ModelSerializer):
     user_nom = serializers.SerializerMethodField()
     # NTSRV5 — libellé FR de l'issue d'appel ('' pour toute autre entrée).
     outcome_label = serializers.SerializerMethodField()

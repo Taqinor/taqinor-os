@@ -4,11 +4,13 @@ Domaine « Avancé / Journal d'audit ». Extrait de l'ancien ``serializers.py``
 sans aucun changement de champ ni de comportement."""
 from rest_framework import serializers
 
+from core.jetons import SansJetonMixin
+
 from .models import SettingsAuditLog
 from .montants_reglages import VALEUR_RESERVEE, valeur_de_journal_reservee
 
 
-class SettingsAuditLogSerializer(serializers.ModelSerializer):
+class SettingsAuditLogSerializer(SansJetonMixin, serializers.ModelSerializer):
     user_nom = serializers.CharField(source='user.username', read_only=True, allow_null=True)
 
     class Meta:

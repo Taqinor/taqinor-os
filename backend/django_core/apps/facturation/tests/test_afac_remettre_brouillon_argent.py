@@ -333,6 +333,45 @@ class PasseOutreRemettreBrouillonTests(TestCase):
         self.assertEqual(avance.reference, self.facture.reference)
         self.assertEqual(self._journal().count(), 2)
 
+    def test_motif_ecrit_inscrit_au_journal(self):
+        """L5 Chantiers lot 5 (D4) — le motif du dialogue, envoyé en JSON :
+        remise en brouillon et émission répondent 200 et l'inscrivent."""
+        url = f'/api/django/ventes/factures/{self.facture.id}/'
+        r = self._api(self.directeur).post(
+            url + 'remettre-brouillon/', {'motif_passe_outre': 'Total à corriger'},
+            format='json', **ENTETE)
+        self.assertEqual(r.status_code, 200, r.data)
+        self._baisser(Decimal('30000'))
+        r = self._api(self.directeur).post(
+            url + 'emettre/', {'motif_passe_outre': 'Accord du client'},
+            format='json', **ENTETE)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.facture.refresh_from_db()
+        self.assertEqual(self.facture.statut, 'payee')
+        lignes = list(self._journal().order_by('pk').values_list('detail', flat=True))
+        self.assertEqual(len(lignes), 2, lignes)
+        self.assertTrue(lignes[0].endswith(' — motif : Total à corriger'), lignes)
+        self.assertIn('Émission de la facture', lignes[1])
+        self.assertTrue(lignes[1].endswith(' — motif : Accord du client'), lignes)
+
+    def test_corps_illisible_refuse_sans_rien_emettre(self):
+        """D4 — un corps que la route ne lit pas (formulaire encodé) est
+        refusé AVANT l'émission : jamais une facture émise sur une réponse
+        d'échec, ni sans sa ligne au journal."""
+        from apps.ventes.models import Paiement
+        self.assertEqual(
+            self._remettre(self.directeur, **ENTETE).status_code, 200)
+        self._baisser(Decimal('30000'))
+        r = self._api(self.directeur).post(
+            f'/api/django/ventes/factures/{self.facture.id}/emettre/',
+            'motif_passe_outre=Accord', content_type='application/x-www-form-urlencoded',
+            **ENTETE)
+        self.assertEqual(r.status_code, 415, r.data)
+        self.facture.refresh_from_db()
+        self.assertEqual(self.facture.statut, 'brouillon')
+        self.assertEqual(Paiement.objects.filter(company=self.company).count(), 1)
+        self.assertEqual(self._journal().count(), 1)  # la remise en brouillon
+
     def test_reemission_deduction_au_dela_du_total_jamais_proposee(self):
         """Le trop vient d'une retenue, pas d'argent encaissé : aucune avance
         à créer, le refus tient pour le Directeur, en-tête compris."""

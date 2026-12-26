@@ -11,6 +11,7 @@ from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.parsers import MultiPartParser, JSONParser
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
+from core.passe_outre import memoriser_requete
 from core.viewsets import CompanyScopedModelViewSet
 from .models import Lead, PointContact
 from .serializers import LeadSerializer, PointContactSerializer, masquer_pii_dict
@@ -147,6 +148,12 @@ class LeadIntakeActionsMixin:
     get_permissions() PRIME sur le ``permission_classes`` de l'@action (bug
     CI #25) : les gardes vivent donc ICI, avec leurs actions.
     """
+
+    def initial(self, request, *args, **kwargs):
+        """D4 — le motif du passe-outre reste lisible à la trace, que les
+        services des leads (archivage, lot) écrivent sans la requête."""
+        memoriser_requete(request)
+        super().initial(request, *args, **kwargs)
 
     def get_permissions(self):
         if self.action == 'deleguer':

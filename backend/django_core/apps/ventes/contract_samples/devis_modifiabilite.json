@@ -6,7 +6,7 @@
     "regle_modifiable": "is_active ET statut dans {brouillon, envoye} (D-QJR5-1).",
     "regle_revision_possible": "is_active ET statut != brouillon (D-QJR5-2). Un devis remplacé (is_active false) n'est NI modifiable NI révisable : on révise sa remplaçante.",
     "raison_non_modifiable": "Toujours une chaîne (jamais null) : '' quand modifiable.",
-    "regle_gel_par_statut": "is_active ET statut dans {accepte, refuse, expire} (APOD38) : le seul refus d'édition que le Directeur peut passer outre. L'écran lit cette clé, il ne recopie pas la liste des statuts.",
+    "regle_gel_par_statut": "is_active ET statut dans {accepte, refuse, expire} (APOD38) ET non signé électroniquement par le client (une acceptation au bureau n'est pas une signature) : le seul refus d'édition que le Directeur peut passer outre. L'écran lit cette clé, il ne recopie pas la liste des statuts.",
     "additif": "Quatre clés ajoutées ; aucune clé existante n'est retirée ni renommée."
   },
   "exemple": {

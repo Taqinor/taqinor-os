@@ -108,9 +108,10 @@ class SelectorCalepinageTest(TestCase):
         self.assertIsNone(calepinage_du_devis(self.devis))
 
     def test_acal2056_production_annoncee_dit_si_le_devis_est_signe(self):
-        """ACAL2056 — clé additive ``signe`` : une ``DevisSignature`` sur le
-        devis ⇒ vrai, aucune ⇒ faux (l'accès inverse absent n'est pas une
-        erreur). Mutant : clé absente ou toujours fausse ⇒ rouge."""
+        """ACAL2056 — clé additive ``signe`` : une ``DevisSignature`` avec
+        consentement ⇒ vrai ; aucune, ou une acceptation enregistrée au bureau
+        (sans consentement, D3) ⇒ faux. Mutant : clé absente, toujours fausse,
+        ou vraie dès qu'une ligne existe ⇒ rouge."""
         from unittest import mock
 
         from django.utils import timezone
@@ -125,10 +126,15 @@ class SelectorCalepinageTest(TestCase):
             self.assertIs(bloc['signe'], False)
             self.assertEqual(set(bloc), {
                 'regles_a_jour', 'servie', 'incomplete', 'motif', 'signe', 'cree_apres_le_niveau'})
-            DevisSignature.objects.create(
+            trace = DevisSignature.objects.create(
                 company=self.company, devis=self.devis,
-                signataire_nom='Signataire', consentement_explicite=True,
-                signed_at=timezone.now())
+                signataire_nom='Signataire', consentement_explicite=False,
+                consent_esign=False, signed_at=timezone.now())
+            self.assertIs(
+                production_annoncee_du_devis(self.devis.pk, self.company)['signe'],
+                False)
+            DevisSignature.objects.filter(pk=trace.pk).update(
+                consentement_explicite=True)
             self.assertIs(
                 production_annoncee_du_devis(self.devis.pk, self.company)['signe'],
                 True)

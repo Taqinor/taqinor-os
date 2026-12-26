@@ -445,6 +445,63 @@ class PasseOutreDirecteurDevisTests(TestCase):
         self.assertNotEqual(devis.note, 'x')
         self.assertFalse(lignes_passe_outre(devis.id).exists())
 
+    # ── D3 (relecture du lot 5) : accepté au bureau ≠ signé par le client ───
+
+    def test_accepte_au_bureau_reste_modifiable_par_le_directeur(self):
+        """« Accepter » au bureau écrit une trace SANS consentement : ce n'est
+        pas une signature électronique, le Directeur passe toujours outre."""
+        from apps.ventes.models import DevisSignature
+        devis = self._devis(18, Devis.Statut.ENVOYE)
+        self._ligne(devis)
+        url = f'/api/django/ventes/devis/{devis.id}/'
+        r = auth(self.directeur).post(
+            f'{url}accepter/', {'nom': 'M. Bennani', 'date': '2026-06-10'},
+            format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        # Témoin : la trace existe bien, sans consentement électronique.
+        trace = DevisSignature.objects.get(devis=devis)
+        self.assertFalse(trace.consentement_explicite)
+        self.assertFalse(trace.consent_esign)
+        servi = auth(self.directeur).get(url).data
+        self.assertIs(servi['gel_par_statut'], True)
+        self.assertNotIn('signé électroniquement',
+                         str(servi['raison_non_modifiable']))
+        r = auth(self.responsable).patch(url, {'note': 'x'}, format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertNotIn('passe_outre', r.data)
+        r = auth(self.directeur).patch(url, {'note': 'x'}, format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        r = auth(self.directeur).patch(
+            url, {'note': 'x'}, format='json', **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 200, r.data)
+        r = self._remplacer(devis, '1200', **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 200, r.data)
+        devis.refresh_from_db()
+        self.assertEqual(devis.statut, Devis.Statut.ACCEPTE)
+        self.assertEqual(devis.note, 'x')
+
+    def test_signe_par_le_client_le_dit_avant_l_editeur(self):
+        """Signé par le client : le détail sert le gel et sa raison, l'écran
+        n'ouvre donc pas un éditeur qui refuserait à l'enregistrement."""
+        from django.utils import timezone
+
+        from apps.ventes.models import DevisSignature
+        for num, preuve in ((19, 'consentement_explicite'),
+                            (20, 'consent_esign')):
+            with self.subTest(preuve=preuve):
+                devis = self._devis(num, Devis.Statut.ACCEPTE)
+                DevisSignature.objects.create(
+                    company=self.company, devis=devis,
+                    signataire_nom='Client', signed_at=timezone.now(),
+                    **{'consentement_explicite': False,
+                       'consent_esign': False, preuve: True})
+                servi = auth(self.directeur).get(
+                    f'/api/django/ventes/devis/{devis.id}/').data
+                self.assertIs(servi['gel_par_statut'], False)
+                self.assertIn('signé électroniquement',
+                              servi['raison_non_modifiable'])
+
     # ── APOD31 : la version acceptée est gardée, la modification datée ──────
 
     def _remplacer(self, devis, prix, **entetes):
@@ -524,6 +581,57 @@ class PasseOutreDirecteurDevisTests(TestCase):
                 self.assertEqual(r.status_code, 200, r.data)
                 self.assertEqual(lignes_passe_outre(devis.id).count(), lignes)
                 self.assertEqual(notes.count(), lignes)
+
+    def test_enregistrement_a_l_identique_aucune_trace(self):
+        """D1 (relecture du lot 5) — l'éditeur renvoie le même contenu
+        (``replace-lines`` puis ``etude-params``) : 200, le devis n'est pas
+        daté « modifié après acceptation » et le journal ne prend rien. Une
+        vraie modification, elle, est datée et journalisée."""
+        from apps.ventes.domain.lignes import creer_ligne
+        devis = self._devis(21, Devis.Statut.ACCEPTE, note='A',
+                            etude_params={'scenario': 'Sans batterie'})
+        # Par l'écrivain unique, comme l'écran : rôle et taux déjà rangés.
+        creer_ligne(devis, produit=self.produit, designation='Panneau',
+                    quantite=Decimal('1'), prix_unitaire=Decimal('1000'),
+                    remise=Decimal('0'))
+        base = f'/api/django/ventes/devis/{devis.id}/'
+
+        def lignes(prix, note, scenario):
+            return ('post', f'{base}replace-lines/', {
+                'lignes': [{'produit': self.produit.id, 'quantite': '1',
+                            'prix_unitaire': prix, 'ordre': 3,
+                            'designation': 'Panneau'}],
+                'entete': {'note': note, 'client': self.client_obj.id},
+                'etude_params': {'scenario': scenario}})
+
+        def etude(scenario):
+            return ('patch', f'{base}etude-params/',
+                    {'scenario': scenario, 'nombre_proprietes': None})
+
+        sans, deux = 'Sans batterie', 'Les deux (Sans + Avec)'
+        # (geste, lignes au journal après lui, devis daté ?)
+        for (methode, url, corps), attendu, date in (
+                (lignes('1000', 'A', sans), 0, False),
+                (etude(sans), 0, False),
+                (lignes('1000', 'B', sans), 1, True),
+                (lignes('1200', 'B', sans), 2, True),
+                (lignes('1200', 'B', sans), 2, True),
+                (etude(deux), 3, True),
+                (etude(deux), 3, True)):
+            with self.subTest(corps=corps):
+                marque = Devis.objects.get(pk=devis.pk).etude_params.get(
+                    'modifie_apres_acceptation')
+                trace_avant = lignes_passe_outre(devis.id).count()
+                r = getattr(auth(self.directeur), methode)(
+                    url, corps, format='json', **ENTETE_PASSE_OUTRE)
+                self.assertEqual(r.status_code, 200, r.data)
+                self.assertEqual(
+                    lignes_passe_outre(devis.id).count(), attendu)
+                apres = Devis.objects.get(pk=devis.pk).etude_params.get(
+                    'modifie_apres_acceptation')
+                self.assertIs(apres is not None, date)
+                if attendu == trace_avant:
+                    self.assertEqual(apres, marque)
 
     def test_accepte_modifie_emet_devis_modifie_apres_acceptation(self):
         """APOD80 — un geste qui change un accepté s'annonce UNE fois, devis
@@ -718,6 +826,25 @@ class PasseOutreSuppressionDevisTests(TestCase):
         self.assertTrue(Devis.objects.filter(pk=devis.pk).exists())
         self.assertTrue(BonCommande.objects.filter(devis=devis).exists())
         self.assertFalse(lignes_passe_outre(devis.pk).exists())
+
+    def test_acceptation_au_bureau_nommee_dans_les_dependances(self):
+        """D3 — la trace d'acceptation bloque la suppression sous son vrai
+        nom, jamais « signature électronique »."""
+        from django.utils import timezone
+
+        from apps.ventes.models import DevisSignature
+        devis = self._devis(6, Devis.Statut.ACCEPTE)
+        DevisSignature.objects.create(
+            company=self.company, devis=devis, signataire_nom='M. Bennani',
+            consentement_explicite=False, consent_esign=False,
+            signed_at=timezone.now())
+        r = auth(self.directeur).delete(
+            f'/api/django/ventes/devis/{devis.id}/', **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertIn('1 acceptation enregistrée au bureau',
+                      r.data['dependances'])
+        self.assertNotIn('signature électronique', str(r.data['dependances']))
+        self.assertTrue(Devis.objects.filter(pk=devis.pk).exists())
 
     def test_devis_inactif_jamais_supprime_par_passe_outre(self):
         devis = self._devis(4, Devis.Statut.ENVOYE, is_active=False)
