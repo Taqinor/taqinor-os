@@ -51,6 +51,8 @@ function detailDe(g, maintenant) {
     const par = g.preuve?.split(',')[0]
     return par ? `Vous savez déjà, ${par[0].toLowerCase()}${par.slice(1)}` : 'Vous savez déjà'
   }
+  if (g.attente) return 'Fait, à envoyer'
+  if (g.refus) return `À refaire : ${g.refus}`
   if (!fait(g)) return g.etat === 'nouveau' ? 'Nouveau' : null
   if (!g.fait_le) return 'Fait'
   const q = quand(g.fait_le, maintenant)
@@ -71,7 +73,7 @@ function Ligne({ geste, maintenant }) {
       <Pastille geste={geste} />
       <span className="min-w-0 flex-1">
         <span className={`block text-sm font-semibold ${dejaSu(geste) ? 'text-[color:var(--d)]' : ''}`}>{geste.titre}</span>
-        {detail && <span className={`block text-xs ${fait(geste) ? 'font-semibold text-[color:var(--v)]' : 'text-[color:var(--l)]'}`}>{detail}</span>}
+        {detail && <span className={`block text-xs ${fait(geste) ? 'font-semibold text-[color:var(--v)]' : geste.attente || geste.refus ? 'font-semibold text-[color:var(--d)]' : 'text-[color:var(--l)]'}`}>{detail}</span>}
       </span>
     </li>
   )
@@ -137,9 +139,10 @@ export default function CartePriseEnMain({ prenom, variante, lire, maintenant = 
 
   const { paliers, referent } = donnees
   const tous = paliers.flatMap((p) => p.gestes)
-  const aFaire = (g) => g.etat === 'a_faire' || g.etat === 'nouveau'
+  const aFaire = (g) => (g.etat === 'a_faire' || g.etat === 'nouveau') && !g.attente
+  const aEnvoyer = tous.filter((g) => g.attente)
   const geste = tous.find((g) => g.cle === donnees.geste_suivant && aFaire(g)) ?? tous.find(aFaire)
-  const palier = paliers.find((p) => p.gestes.includes(geste)) ?? paliers[paliers.length - 1]
+  const palier = paliers.find((p) => p.gestes.includes(geste ?? aEnvoyer[0])) ?? paliers[paliers.length - 1]
   const forme = variante ?? (telephone ? 'journee' : 'bureau')
   const replie = repliChoisi ?? Boolean(donnees.plus_tard_le)
   const nomReferent = referent ? prenomDe(referent.nom) : null
@@ -169,7 +172,7 @@ export default function CartePriseEnMain({ prenom, variante, lire, maintenant = 
     )
   }
 
-  const termine = !geste && <p className="my-3 text-sm font-semibold text-[color:var(--v)]">Tous vos gestes sont faits.</p>
+  const termine = !geste && !aEnvoyer.length && <p className="my-3 text-sm font-semibold text-[color:var(--v)]">Tous vos gestes sont faits.</p>
   const coche = geste && `Se coche tout seul quand ${geste.se_coche_quand}.`
 
   if (forme === 'journee') {
@@ -184,9 +187,11 @@ export default function CartePriseEnMain({ prenom, variante, lire, maintenant = 
         </div>
         <p className="m-0 text-[15px] leading-[22px] text-[color:var(--d)]">{palier.titre} · <strong className="text-[color:var(--e)]">{palier.faits}</strong> sur {palier.total}</p>
         <div className="mt-1.5"><Barre palier={palier} courant={geste?.cle} /></div>
+        {aEnvoyer.length > 0 && <ul className="m-0 mt-1.5 list-none p-0">{aEnvoyer.map((g) => <Ligne key={g.cle} geste={g} maintenant={maintenant} />)}</ul>}
         {termine}
         {geste && (
           <>
+            {geste.refus && <p role="status" className="m-0 mt-2.5 text-[15px] font-bold">À refaire : {geste.refus}</p>}
             <h3 className={`${TITRE} mt-3 text-lg font-bold leading-6`}>{geste.titre}</h3>
             <p className="m-0 mt-0.5 text-[15px] leading-[21px]">{geste.pourquoi}</p>
             <p className="m-0 mt-0.5 text-[15px] leading-[21px] text-[color:var(--d)]">Dans {geste.module}.<br />{coche}</p>
