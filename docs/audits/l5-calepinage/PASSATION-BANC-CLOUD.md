@@ -163,3 +163,33 @@ Annonce de la lane (rien n'est revérifié par le banc) :
 
 Recouvrement possible avec le petit lot prévu par la session orchestratrice sur la carte « Couvrir la facture »
 (ACAL1829) : même zone d'écran, non mesuré.
+
+### `lot69/cloud-lien-suivi-client-3` @ `3d0493248b` : RENDUE PAR LA LANE, NON JUGÉE (aucune contre-vérification Opus)
+
+**Rappel : la seule tête de cette famille jugée PEUT ENTRER est `a475c8d499` (`cloud-lien-suivi-client`).** La -2
+(`d46f1ba390`) rouvrait une fuite ; la -3 dit la refermer, mais personne ne l'a contre-vérifiée.
+
+Annonce de la lane (rien n'est revérifié par le banc) :
+
+- **Défaut bloquant de la -2, corrigé** (`a2230007db`, `ventes/selectors_portail.py::_facturee_a_la_vente` +
+  `_reprise_d_un_autre_client`) : le reçu de l'acompte payé par un organisme pour l'ancien client A ne sort plus sur le
+  lien de B, même après que B a accepté la V2. Règle : la facture d'un tiers est refusée si la version porte la note
+  « Factures reprises de la version remplacée » ET qu'une version remplacée de la chaîne était à un autre client.
+  Pas de migration, `revision.py` intact. Rouge puis vert ; mutation « facture à n'importe quel nom » : rouge.
+- **Second défaut, corrigé** (`3d0493248b`, `installations/partage_rapport.py::_signe_par_un_autre_client`) : une ancienne
+  valeur vide du journal ne compte plus comme un autre client. Rouge puis vert ; mutation « filtre société retiré » :
+  rouge.
+- Tests annoncés verts : 178 sur les 5 modules ; reçu / tiers payeur / révision 120 ; comptes rendus 143 ; `apps.audit`
+  126 ; `apps.portail` 538 ; 30 chantiers sur 30 sans changement de client (dont 5 avec organisme, 3 avec V1 → V2 du même
+  client) ; flake8, lint-imports 22 / 0, migrations, cloisonnement, codemap, placement, forme : OK.
+- Fusion avec `main` `8b8099a442` : `git merge-tree` sans conflit.
+
+**Points fragiles à faire juger**
+
+1. **La règle reconnaît la reprise des factures par le TEXTE d'une note** écrite par `revision.py`. Si ce texte change, la
+   protection tombe (un test rougirait, dit la lane). Une donnée structurée serait plus sûre.
+2. Refus prudents, donc des clients légitimes sans reçu : après A → B, si la V2 a repris des factures de A, un NOUVEL
+   acompte payé pour B par un organisme ne donne pas de reçu ; après A → B → A, A perd aussi le reçu payé par
+   l'organisme.
+3. Non rejoué : une reprise de factures déclenchée par « confirmer l'avoir » ou par le prix négocié (même fonction).
+4. Les sorties du vérificateur précédent avaient été supprimées : la lane a refait les scénarios elle-même.
