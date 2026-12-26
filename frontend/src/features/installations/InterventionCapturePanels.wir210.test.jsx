@@ -25,6 +25,7 @@ const outbox = vi.hoisted(() => {
       SIGNER_SAFETY: 'intervention.signer_safety',
       CONSOMMATION_LIGNE: 'intervention.consommation_ligne',
       RESERVE: 'intervention.reserve',
+      SIGNER_CLIENT: 'intervention.signer_client',
     },
     // Reproduit fidèlement la règle du vrai helper : pas de `response` axios
     // = panne réseau (on enfile) ; sinon c'est une erreur applicative (on
@@ -1117,6 +1118,21 @@ describe('Signature du client — droit servi par le serveur', () => {
     await monter({ ...signee, ecritures: { signer_client: false } })
     expect(screen.getByText('M. Alami')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Re-signer/ })).toBeNull()
+  })
+
+  // Z8-4 — sans réseau, le client a signé : l'écran le dit, même rouvert.
+  it('signature gardée, pas encore partie : dite « à envoyer », pas de cadre vide à resigner', async () => {
+    outbox.pending.mockImplementation(() => Promise.resolve([{
+      client_op_id: 's1', op_type: 'intervention.signer_client',
+      payload: { intervention: 12, signataire_nom: 'M. Alami', signature_client: 'data:image/png;base64,AAAA' },
+    }]))
+    await monter({ ecritures: { signer_client: true } })
+    expect(await screen.findByText('Signature de M. Alami gardée sur le téléphone, à envoyer au retour du réseau.'))
+      .toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Signature du client' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Enregistrer la signature/ })).toBeNull()
+    expect(screen.getByRole('button', { name: /Re-signer/ })).toBeInTheDocument()
+    outbox.pending.mockImplementation(() => Promise.resolve([]))
   })
 
   it('permis ou clé absente : les boutons sont là', async () => {
