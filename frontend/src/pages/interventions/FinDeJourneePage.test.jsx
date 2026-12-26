@@ -285,3 +285,40 @@ describe('B4-01 — dernier jour sans signature', () => {
     expect(screen.queryByRole('button', { name: 'Faire signer le client' })).toBeNull()
   })
 })
+
+// B4-02 — revenu après un refus, l'écran dit la raison que le serveur sert, et son geste la lève.
+describe('B4-02 — intervention non terminée relue', () => {
+  const monter = (plus) => {
+    const servir = api.defaults.adapter
+    api.defaults.adapter = async (config) => (config.url.includes('ma-tournee')
+      ? { status: 200, headers: {}, config, statusText: '', data: { ...TOURNEE, stops: [{ ...ARRET,
+        statut: 'a_preparer', jour_chantier: { n: 1, total: 1 }, retour_depot_le: new Date().toISOString(),
+        journee_terminee_le: new Date().toISOString(), ...plus }] } }
+      : servir(config))
+    return render(
+      <MemoryRouter initialEntries={[`/ma-journee/fin-de-journee/${ARRET.id}`]}>
+        <Routes>
+          <Route path="/ma-journee/fin-de-journee/:id" element={<FinDeJourneePage />} />
+          <Route path="/ma-journee/sur-le-toit/:id" element={<AdresseDite />} />
+        </Routes>
+      </MemoryRouter>)
+  }
+  const AdresseDite = () => { const { pathname, search } = useLocation(); return <p>ouvert {pathname + search}</p> }
+
+  it('photos manquantes : la vraie raison, et « Ajouter les photos » y mène', async () => {
+    const motif = 'Photos obligatoires manquantes avant « Terminée » : Avant.'
+    monter({ refus_terminee: { motif, partie: 'photos' } })
+    expect(await screen.findByRole('alert')).toHaveTextContent(motif)
+    expect(screen.getByRole('alert')).not.toHaveTextContent('encore')
+    expect(screen.queryByRole('button', { name: 'Ouvrir la liste de préparation' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Ajouter les photos' }))
+    expect(screen.getByText(`ouvert /ma-journee/sur-le-toit/${ARRET.id}?detail=photos`)).toBeInTheDocument()
+  })
+
+  it('plus rien ne manque : le dit, sans envoyer vers la préparation', async () => {
+    monter({ refus_terminee: { motif: null, partie: null } })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Plus rien ne manque')
+    expect(screen.queryByRole('button', { name: 'Ouvrir la liste de préparation' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Terminer l’intervention' })).toBeInTheDocument()
+  })
+})

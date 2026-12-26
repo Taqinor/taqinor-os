@@ -1871,7 +1871,7 @@ export function FinDeJourneePage() {
       ) : (
         <FinDeJournee stop={stop} arretsDuJour={rows} demain={demain} date={today} indiceStatut={indiceStatut}
           onRetour={() => navigate('/ma-journee')} onTerminee={onFieldChanged}
-          onCompleter={(s) => navigate(`/ma-journee/sur-le-toit/${s.id}`)}
+          onCompleter={(s, partie) => navigate(`/ma-journee/sur-le-toit/${s.id}${partie ? `?detail=${partie}` : ''}`)}
           onSigner={(s) => navigate(adresseDe('signer_fin_journee', s.id))} />
       )}
     </>

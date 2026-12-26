@@ -588,6 +588,12 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
   // C10 — retour gardé puis parti, journée relue : c'est l'état du serveur qui est dit.
   const nonTermineServeur = etat === 'retour' && (!termine || (enFile && !retourEnFile && !!retourLe))
   const enSuspens = statutRefuse != null || nonTermineServeur
+  // B4-02 — la raison relue du serveur fait foi (`refus_terminee`), et dit quelle partie la lève.
+  const refusServi = stop.refus_terminee
+  const raisonSuspens = refusServi?.motif || statutRefuse
+  const partie = refusServi?.motif ? refusServi.partie : null
+  const prepBloque = refusServi ? partie === 'prep' : stop.statut === 'a_preparer'
+  const aCompleter = refusServi ? !!refusServi.motif && partie !== 'signature' : true
   const fini = !enSuspens && (termine || (etat === 'finie' && (!!retourLe || !!ici)))
   const motLaisse = useMotLaisse(stop, date, fini && !motGarde)
   const motConnu = motEnFile?.meta.corps.slice(PREFIXE_MOT.length) || motLaisse || ici?.mot
@@ -798,18 +804,19 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
           <section aria-label="Intervention non terminée" className="ch-fin__carte">
             <p role="alert" className="ch-fin__refus">
               {`Retour au dépôt noté${retourLe ? ` à ${retourLe}` : ''}. L’intervention n’est pas passée à « Terminée » : `}
-              {statutRefuse ?? `elle est encore « ${interventionStatusLabel(stop.statut)} ».`}
+              {raisonSuspens ?? (refusServi ? 'Plus rien ne manque : appuyez sur « Terminer l’intervention ».'
+                : `elle est encore « ${interventionStatusLabel(stop.statut)} ».`)}
             </p>
-            {stop.statut === 'a_preparer' && (
+            {prepBloque && (
               <button type="button" className="ch-fin__secondaire" aria-expanded={prepOuverte}
                 onClick={() => setPrepOuverte((o) => !o)}>
                 {prepOuverte ? 'Fermer la liste de préparation' : 'Ouvrir la liste de préparation'}
               </button>)}
             {prepOuverte && <PreparationPanel intervention={stop} versDemandeAchat={false} />}
             {/* NEUF-C — le chemin pour compléter (photos, check-list, séries). */}
-            {onCompleter && stop.statut !== 'a_preparer' && (
-              <button type="button" className="ch-fin__secondaire" onClick={() => onCompleter(stop)}>
-                Compléter sur « Sur le toit »
+            {onCompleter && !prepBloque && aCompleter && (
+              <button type="button" className="ch-fin__secondaire" onClick={() => onCompleter(stop, partie)}>
+                {partie === 'photos' ? 'Ajouter les photos' : partie === 'fiche' ? 'Remplir la fiche' : 'Compléter sur « Sur le toit »'}
               </button>)}
           </section>)}
         {/* fix-tel S2 — écran plein : le statut non appliqué automatiquement

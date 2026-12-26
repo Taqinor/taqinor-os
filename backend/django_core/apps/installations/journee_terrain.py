@@ -253,7 +253,7 @@ def calculer_arrets(company, interventions, user=None):
     contact_site}}`` ; ``user`` : le compte qui lit (coordonnées client)."""
     from apps.crm.selectors import partager_oppositions
 
-    from .field_services import active_shotlist
+    from .field_services import active_shotlist, refus_terminee
     from .droits_intervention import droits_intervention
     from .ecritures_ouvertes import ecritures_des_interventions
     from .photos_client import compteurs_par_intervention
@@ -299,6 +299,9 @@ def calculer_arrets(company, interventions, user=None):
             'peut_redater': droits['peut_redater'],
             **({'ecritures': ecritures[iv.pk]} if iv.pk in ecritures else {}),
             **fins.get(iv.pk, {}),
+            # B4-02 — retour noté : pourquoi « Terminée » serait refusé maintenant.
+            **({'refus_terminee': refus_terminee(iv)}
+               if user is not None and iv.retour_depot_le else {}),
             'photos_demandees': _paire(couverts, len(obligatoires)),
             'checklist': checklist,
             'series': {'jour': series_jour[iv.pk], 'faits': cumul,
