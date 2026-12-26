@@ -405,6 +405,12 @@ class LegendeAccesSolaireTest(unittest.TestCase):
             self.assertNotIn(rampe, html)
         self.assertIn(rapport_ombrage.LEGENDE_ECHELLE_IMAGE, html)
 
+    def test_une_carte_haute_est_bornee_en_hauteur(self):
+        """ACAL2161 : une capture 1832 × 5249 débordait de la page et perdait
+        son échelle (en pied d'image) : bornée en hauteur ET en largeur."""
+        html = self._rendu(piece=self._piece(2026, 12, 23), fraiche=True)
+        self.assertIn('style="max-width:100%;max-height:210mm"', html)
+
     @staticmethod
     def _piece(*jour):
         import datetime

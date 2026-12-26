@@ -494,6 +494,13 @@ def _date_de_depot(moment):
     return moment.strftime('%d/%m/%Y')
 
 
+#: ACAL2161 — la carte tient ENTIÈRE sur sa page. Bornée en largeur seule,
+#: une capture haute débordait du bas de la feuille A4 et son échelle, en pied
+#: d'image, n'était pas imprimée. 210 mm : la hauteur utile (297 − 24 − 20 de
+#: marges) moins le titre et les deux notes ; les proportions sont gardées.
+STYLE_CARTE = 'max-width:100%;max-height:210mm'
+
+
 def html_carte_de_chaleur(calepinage):
     """ACAL224 — la carte de chaleur à imprimer, pour les DEUX rapports.
 
@@ -529,10 +536,10 @@ def html_carte_de_chaleur(calepinage):
         return '<p class="note">%s</p>' % escape(MOTIF_CARTE_ABSENTE)
     if not data_uri:
         return '<p class="note">%s</p>' % escape(MOTIF_CARTE_ABSENTE)
-    return ('<img class="ombrage-image" style="max-width:100%%" src="%s" '
+    return ('<img class="ombrage-image" style="%s" src="%s" '
             'alt="Carte de chaleur d’ombrage"><p class="note">%s</p>'
             '<p class="note">%s</p>'
-            % (escape(data_uri, quote=True),
+            % (STYLE_CARTE, escape(data_uri, quote=True),
                escape(LEGENDE_CARTE.format(date=date)),
                escape(LEGENDE_ECHELLE_IMAGE)))
 
