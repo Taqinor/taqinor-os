@@ -270,6 +270,19 @@ class BonCommandeFournisseur(VerrouOptimisteMixin, models.Model):
             ligne.quantite_recue >= ligne.quantite for ligne in lignes
         )
 
+    def dater_depart(self):
+        """ACHT1960 — LA règle des dates d'un bon qui quitte le brouillon, quel
+        que soit le geste : ``date_envoi`` = aujourd'hui ; REV6A-02 —
+        ``date_commande`` aussi, sauf date déjà saisie (la liste et la fiche la
+        lisent). À appeler AVANT de changer le statut ; n'enregistre rien et
+        renvoie les champs posés (aucun si le bon était déjà parti)."""
+        from core.dates import aujourd_hui_local
+        if self.statut != self.Statut.BROUILLON:
+            return []
+        self.date_envoi = aujourd_hui_local()
+        self.date_commande = self.date_commande or self.date_envoi
+        return ['date_envoi', 'date_commande']
+
 
 class LigneBonCommandeFournisseur(models.Model):
     """Ligne d'un bon de commande fournisseur : SKU, quantité, prix d'achat

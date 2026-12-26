@@ -14,7 +14,6 @@ from ..corps_achats import (
 from ..openapi_helpers import (
     BINARY, DATE_OU_VIDE, ID_ENTIER, ID_OU_VIDE, INT, LISTE, P, PDF, STR, corps, detail_reponse,
 )
-from core.dates import aujourd_hui_local
 from core.champs_stricts import MOTIF_NON_BLANC_SANS_NUL
 from core.idempotency import IdempotentCreateMixin  # ACNC23
 from core.viewsets import CompanyScopedModelViewSet
@@ -151,12 +150,9 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
         UN bon envoyé suffit (ACHT1908, D-CHL5-17 — service de l'app
         installations, import paresseux ; ne lève jamais)."""
         if bc.statut == BonCommandeFournisseur.Statut.BROUILLON:
+            dates = bc.dater_depart()
             bc.statut = BonCommandeFournisseur.Statut.ENVOYE
-            bc.date_envoi = aujourd_hui_local()
-            # REV6A-02 — la liste et la fiche lisent la date de commande : sans
-            # date saisie, c'est le jour de l'envoi ; une date saisie reste.
-            bc.date_commande = bc.date_commande or bc.date_envoi
-            bc.save(update_fields=['statut', 'date_envoi', 'date_commande'])
+            bc.save(update_fields=['statut', *dates])
             if bc.chantier_origine_id:
                 from apps.installations.services import (
                     avancer_materiel_commande_si_couvert,

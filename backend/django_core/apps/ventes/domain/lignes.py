@@ -819,7 +819,7 @@ def porter_quantite(ligne, quantite):
     """
     from django.db.models import Sum
     if quantite < (ligne.quantite or 0):
-        livree = ligne.lignes_livraison_bc.aggregate(
+        livree = livraisons_en_vigueur(ligne_devis_id=ligne.pk).aggregate(
             t=Sum('quantite_livree'))['t']
         if livree:
             exiger_quantite_livree(ligne.devis, ligne, quantite, livree)
@@ -1160,15 +1160,26 @@ def _refus_ligne_livree(ligne):
         'être retirée du devis.') % ligne.designation})
 
 
+def livraisons_en_vigueur(**filtre):
+    """Les lignes de livraison dont le matériel est encore dehors : celles d'un
+    bon de commande ANNULÉ ne comptent plus (son annulation a rendu le stock,
+    ses livraisons restent en base comme histoire)."""
+    from ..models import BonCommande, LigneLivraisonBC
+    return LigneLivraisonBC.objects.filter(**filtre).exclude(
+        livraison__bon_commande__statut=BonCommande.Statut.ANNULE)
+
+
 def quantites_livrees(devis):
     """APOD30 — ``{ligne_id: quantité livrée}`` des livraisons partielles du
-    devis, celles d'un bon de commande rattaché à sa révision comprises."""
+    devis, celles d'un bon de commande rattaché à sa révision comprises ;
+    jamais celles d'un bon annulé (:func:`livraisons_en_vigueur`)."""
     from django.db.models import Sum
-    from ..models import BonCommande, LigneLivraisonBC
-    livrees = dict(LigneLivraisonBC.objects.filter(
-        ligne_devis__devis_id=devis.pk).values_list('ligne_devis_id')
-        .annotate(total=Sum('quantite_livree')))
-    for bon in BonCommande.objects.filter(devis_id=devis.pk):
+    from ..models import BonCommande
+    livrees = dict(livraisons_en_vigueur(ligne_devis__devis_id=devis.pk)
+                   .values_list('ligne_devis_id')
+                   .annotate(total=Sum('quantite_livree')))
+    for bon in BonCommande.objects.filter(devis_id=devis.pk).exclude(
+            statut=BonCommande.Statut.ANNULE):
         for reste in bon.reliquat_par_ligne:
             cle = reste['ligne_devis_id']
             if reste['quantite_livree'] > livrees.get(cle, 0):
@@ -1572,8 +1583,9 @@ def supprimer_ligne(ligne):
     (``LigneDevisViewSet.perform_destroy``) : supprime la ligne et, si elle
     appartient à une classe de kit complétable, l'inscrit dans le marqueur
     ``kit_retire`` — la resynchro ne la recréera plus (D-ACAL-22).
-    APOD30 — une ligne déjà livrée, même en partie, ne se supprime pas."""
-    if ligne.lignes_livraison_bc.exists():
+    APOD30 — une ligne déjà livrée, même en partie, ne se supprime pas ; la
+    livraison d'un bon annulé ne retient plus rien."""
+    if livraisons_en_vigueur(ligne_devis_id=ligne.pk).exists():
         raise _refus_ligne_livree(ligne)
     devis = ligne.devis
     classe = _classe_completable(ligne)

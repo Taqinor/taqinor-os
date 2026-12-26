@@ -807,6 +807,68 @@ class PasseOutreDirecteurDevisTests(TestCase):
             LigneLivraisonBC.objects.get(livraison__bon_commande=bc)
             .quantite_livree, Decimal('5'))
 
+    def test_livraison_d_un_bon_annule_ne_retient_plus_la_ligne(self):
+        """Défaut attrapé : bon livré de 5 sur 10, annulé par le Directeur
+        (stock rendu) ; baisser ou supprimer la ligne répondait encore 409
+        « 5 déjà livré(s) », sans issue. Un bon vivant, lui, retient toujours
+        la ligne, à SA seule quantité livrée."""
+        from apps.ventes.domain.lignes import porter_quantite, quantites_livrees
+        from apps.ventes.models import (
+            BonCommande, LigneLivraisonBC, LivraisonBC)
+        devis = self._devis(16, Devis.Statut.ACCEPTE)
+        ligne = LigneDevis.objects.create(
+            devis=devis, produit=self.produit, designation='Panneau',
+            quantite=Decimal('10'), prix_unitaire=Decimal('1000'),
+            remise=Decimal('0'))
+        LigneDevis.objects.create(
+            devis=devis, designation='Pose', quantite=Decimal('1'),
+            prix_unitaire=Decimal('500'), remise=Decimal('0'))
+        bc = BonCommande.objects.create(
+            company=self.company, reference=f'BC-{MONTH}-9516', devis=devis,
+            client=self.client_obj, statut=BonCommande.Statut.CONFIRME)
+        base = f'/api/django/ventes/bons-commande/{bc.id}'
+        r = auth(self.responsable).post(
+            f'{base}/livrer-partiel/',
+            {'lignes': [{'ligne_devis': ligne.id, 'quantite': '5'}]},
+            format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(quantites_livrees(devis), {ligne.pk: Decimal('5')})
+        api = auth(self.directeur)
+        r = api.post(f'{base}/annuler/', **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.produit.refresh_from_db()
+        self.assertEqual(self.produit.quantite_stock, 100)
+        # L'histoire du bon annulé reste en base ; elle ne retient plus rien.
+        self.assertTrue(LigneLivraisonBC.objects.filter(
+            livraison__bon_commande=bc).exists())
+        self.assertEqual(quantites_livrees(devis), {})
+        url_ligne = f'/api/django/ventes/devis-lignes/{ligne.id}/'
+        r = api.patch(url_ligne, {'quantite': '4'}, format='json',
+                      **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 200, r.data)
+        ligne.refresh_from_db()
+        self.assertEqual(ligne.quantite, Decimal('4'))
+        porter_quantite(ligne, Decimal('3'))
+        # Un second bon, vivant, livré de 2 : lui seul compte.
+        vivant = BonCommande.objects.create(
+            company=self.company, reference=f'BC-{MONTH}-9517', devis=devis,
+            client=self.client_obj, statut=BonCommande.Statut.CONFIRME)
+        livree = LigneLivraisonBC.objects.create(
+            livraison=LivraisonBC.objects.create(
+                company=self.company, bon_commande=vivant,
+                date_livraison=timezone.localdate()),
+            ligne_devis=ligne, quantite_livree=Decimal('2'))
+        for reponse in (
+                api.patch(url_ligne, {'quantite': '1'}, format='json',
+                          **ENTETE_PASSE_OUTRE),
+                api.delete(url_ligne, **ENTETE_PASSE_OUTRE)):
+            self.assertEqual(reponse.status_code, 409, reponse.data)
+            self.assertEqual(reponse.data['code'], 'livraison_enregistree')
+        livree.delete()
+        r = api.delete(url_ligne, **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 204, getattr(r, 'data', None))
+        self.assertFalse(LigneDevis.objects.filter(pk=ligne.pk).exists())
+
 
 class PasseOutreSuppressionDevisTests(TestCase):
     """Supprimer un devis non brouillon : règle de l'équipe inchangée ; le
