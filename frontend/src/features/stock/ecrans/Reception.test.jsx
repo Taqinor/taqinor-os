@@ -280,7 +280,7 @@ describe('Un numéro ou `autres` refusé n’est pas un conflit de brouillon', (
     request.mockRejectedValue(Object.assign(new Error('409'), { response: { status: 409, data: body, headers: {} } }))
     monter(Ecran)
     await screen.findByRole('textbox', { name: 'En bon état, Panneau 710' })
-    await userEvent.click(boutonValider())
+    await userEvent.click(await screen.findByRole('button', { name: /^Valider/ }))
     const dit = await screen.findByText(body.detail, { exact: false })
     if (ligne) {
       expect(dit.closest(ligne)).not.toBeNull()
