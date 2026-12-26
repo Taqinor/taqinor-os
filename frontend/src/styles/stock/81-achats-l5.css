@@ -79,6 +79,9 @@
 .stock-l5 .st-achats__contenu { font-size: 14px; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stock-l5 .st-achats__histoire { font-size: 13px; line-height: 18px; color: var(--st-texte-3); }
 .stock-l5 .st-achats__bon footer { margin-top: 6px; display: flex; align-items: center; gap: 8px; }
+.stock-l5 .st-achats__demande { margin-top: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
+.stock-l5 .st-achats__demande p { flex: 1 0 100%; }
+.stock-l5 .st-achats__demande .st-bouton { min-height: 44px; border-radius: 12px; font-size: 14px; font-weight: 600; }
 .stock-l5 .st-achats__images { display: flex; gap: 6px; }
 .stock-l5 .st-achats__bon footer .st-bouton { min-width: 128px; min-height: 44px; border-radius: 12px; font-size: 14px; font-weight: 600; }
 .stock-l5 .st-achats__bon footer input { min-height: 44px; font-size: 14px; }

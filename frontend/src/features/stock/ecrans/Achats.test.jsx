@@ -776,3 +776,18 @@ describe('Stock L5 — Achats : les mots', () => {
     await waitFor(() => expect(stockApi.getBonsCommandeFournisseur.mock.calls.length).toBeGreaterThan(avant + 1))
   })
 })
+
+describe('Stock L5 — Achats : la relance', () => {
+  it('B19 : après WhatsApp, « L’avez-vous envoyé ? » ; oui appelle la confirmation d’envoi', async () => {
+    const moi = userEvent.setup()
+    stockApi.getBonsCommandeFournisseur.mockImplementation(() => page([{ ...BON, nb_relances: 2 }]))
+    lectures.aujourdhui.mockResolvedValue({ ...SERVI, en_retard: [{ bon_commande_id: 28, jours_de_retard: 3 }] })
+    monter()
+    expect(await screen.findByText(/relancée 2 fois/)).toBeTruthy()
+    await moi.click(await screen.findByRole('button', { name: 'Relancer' }))
+    expect(appels('confirmer-envoi/')).toHaveLength(0)
+    await moi.click(await screen.findByRole('button', { name: 'Oui, envoyée' }))
+    expect(appels('confirmer-envoi/')[0]).toMatchObject({ corps: { canal: 'whatsapp' }, gardable: false })
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Oui, envoyée' })).toBeNull())
+  })
+})
