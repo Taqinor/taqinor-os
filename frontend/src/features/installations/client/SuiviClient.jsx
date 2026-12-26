@@ -456,7 +456,9 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
   const jourDejaDit = enRoute || (rang === 4 && !!s.pose?.jour && jourDuLien === aujourdhuiIso())
     || (avantPose && !!jourDuLien && (jourDuLien === finDePose.slice(0, 10)
       || (rang === 4 && !!s.pose?.commencee && jourDuLien <= finDePose.slice(0, 10))))
-  const dejaDit = (avantPose && !!heure(s.pose?.fenetre_debut))
+  // L'heure de la pose dit les jours de la pose, jamais une visite d'après (le raccordement).
+  const apresLaPose = jourDuLien > (s.pose?.date_fin || s.pose?.date_debut || '').slice(0, 10)
+  const dejaDit = (avantPose && !!heure(s.pose?.fenetre_debut) && !apresLaPose)
     || (jourDejaDit && !heure(intervention?.fenetre_debut))
   const lignes = [
     ...lignesArrivee(arrivee, enRoute),

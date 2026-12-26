@@ -446,6 +446,14 @@ describe('SuiviClient — relecture 4 (jeudi 24 décembre 2026)', () => {
     expect(passage(3, { date_debut: '2026-12-28', date_fin: null, a_venir: true }, '2026-12-28')).toBeNull()
   }))
 
+  it('une pose dont l’heure est promise ne cache pas le raccordement qui la suit', () => le24(() => {
+    const base = avecConfirmation(A_CONFIRMER)
+    const passage = { libelle: 'Raccordement', annonce: 'Raccordement prévu', date_prevue: '2026-12-29' }
+    const pose = { ...base.pose, date_fin: '2026-12-28', fenetre_debut: '08:00:00', fenetre_fin: '09:00:00' }
+    render(<SuiviClient suivi={{ ...base, pose, prochain_passage: passage }} onRepondre={vi.fn()} />)
+    expect(document.body.textContent).toMatch(/Raccordement prévu mardi 29\sdécembre\./)
+  }))
+
   it('chaque date porte son objet : le passage par son type, le bouton par la pose qu’il confirme', () => le24(() => {
     const passage = { libelle: 'Raccordement', annonce: 'Raccordement prévu', date_prevue: '2026-12-29' }
     const base = avecConfirmation(A_CONFIRMER)
@@ -538,7 +546,7 @@ describe('SuiviClient — relecture 3', () => {
 
   it('PC3-09 — une photo ou une étape faite ne porte jamais un jour futur', () => a(9, 0, () => {
     const nouvelles = [{ ...EXEMPLE.nouvelles[0], date: '2026-12-28' }, { ...EXEMPLE.nouvelles[0], date: '2026-12-23', photo_url: '/b/' }]
-    render(<SuiviClient suivi={{ ...aLEtape(3, {}, { 1: '2026-12-30' }), nouvelles }} />)
+    render(<SuiviClient suivi={{ ...aLEtape(3, {}, { 1: '2026-12-30' }), nouvelles, prochain_passage: null }} />)
     expect(screen.getByRole('link', { name: 'Voir la photo' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Voir la photo du mercredi 23\sdécembre/ })).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/(28|30)\sdéc/)
