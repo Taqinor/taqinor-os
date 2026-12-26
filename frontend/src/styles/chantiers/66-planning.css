@@ -515,6 +515,9 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
   .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-equipe { gap: 8px; padding: 16px 8px 12px 0; }
   .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-equipe__qui { gap: 8px; }
   .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-equipe__membres ~ span { margin-top: -6px; }
+  /* Une quatrième ligne (la personne proposée) : la première colonne se serre sous son nom, les cartes gardent leur place. */
+  .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-grille:has(> .pl-bande ~ .pl-bande ~ .pl-bande ~ .pl-bande) .pl-equipe { gap: 3px; padding-bottom: 6px; }
+  .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-grille:has(> .pl-bande ~ .pl-bande ~ .pl-bande ~ .pl-bande) .pl-equipe__membres ~ span { margin-top: -2px; }
   .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-case { padding-top: 18px; }
   .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-bande > .pl-rang { margin: 14px 4px 6px; }
   .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-pile { gap: 6px; margin: 14px 4px 8px; }
