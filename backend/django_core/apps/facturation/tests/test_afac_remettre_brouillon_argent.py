@@ -30,6 +30,25 @@ def _nxt():
     return _CTR[0]
 
 
+def _lisible(phrase):
+    """Espaces insécables du formateur commun ramenés à l'espace simple."""
+    return phrase.replace('\xa0', ' ').replace('\u202f', ' ')
+
+
+class DecrireArgentRattacheTests(SimpleTestCase):
+    """ACHT2010 — la phrase de la boîte : « 3 000 DH », les centimes seulement
+    s'il y en a, et rien pour une nature sans argent."""
+
+    def test_montants_ecrits_par_le_formateur_commun(self):
+        from apps.ventes.domain.encaissements import decrire_argent_rattache
+        phrase = decrire_argent_rattache({
+            'paiements': Decimal('3000.00'), 'affectations': Decimal('0'),
+            'retenues': Decimal('1250.50'), 'avoirs_actifs': None})
+        self.assertEqual(
+            _lisible(phrase),
+            'paiements 3 000 DH, retenues à la source subies 1 250,50 DH')
+
+
 class RemettreBrouillonArgentTests(TestCase):
     def setUp(self):
         from apps.crm.models import Client
@@ -195,7 +214,8 @@ class PasseOutreRemettreBrouillonTests(TestCase):
         self.assertEqual(r.status_code, 409, r.data)
         self.assertEqual(r.data['detail'], REFUS_STATUT)
         self.assertEqual(r.data['passe_outre'], 'directeur')
-        self.assertIn('paiements 50000.00 MAD', r.data['passe_outre_effet'])
+        # ACHT2010 — le montant s'écrit comme partout, jamais « 50000.00 MAD ».
+        self.assertIn('paiements 50 000 DH', _lisible(r.data['passe_outre_effet']))
         self.assertIn('reste attaché', r.data['passe_outre_effet'])
         self.assertIn(self.facture.reference, r.data['passe_outre_effet'])
         r = self._remettre(self.responsable)

@@ -808,18 +808,18 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
     const contact = () => vus.client.contact
     const liensDeContact = () => document.querySelectorAll('a[href^="tel:"], a[href*="wa.me"]')
 
-    // Chaque rôle du registre, avec ses codes réels. Le serveur garde le numéro à tous sauf au Technicien.
+    // Chaque rôle du registre, avec ses codes réels. Le numéro n'est servi à personne (ACHT1923) ; le champ saisi par le bureau l'est encore.
     const ROLES = JSON.parse(readFileSync('../backend/django_core/apps/roles/golden/registre_permissions.json', 'utf8'))
       .registres_roles.CANONICAL_SYSTEM_ROLES
     it('le registre porte bien les rôles attendus', () => {
       expect(ROLES.map(([nom]) => nom)).toEqual(expect.arrayContaining(['Directeur', 'Admin Ventes', 'Commercial', 'Technicien responsable', 'Technicien']))
     })
     it.each(ROLES.flatMap(([nom, codes]) => ['admin', 'responsable', 'normal'].map((palier) => [nom, palier, codes])))('client opposé, rôle %s (palier %s) : le motif servi, aucun renvoi, aucun lien tel: ni wa.me', async (nom, palier, codes) => {
-      const tel = nom === 'Technicien' ? null : telephone
-      ouvrir({ servi: { ...servi({ ...OPPOSE, telephone: tel }), contact_site_telephone: tel, peut_modifier: codes.includes('installation_gerer') && nom !== 'Technicien' },
+      const saisi = nom === 'Technicien' ? null : telephone
+      ouvrir({ servi: { ...servi({ ...OPPOSE, telephone: null }), contact_site_telephone: saisi, peut_modifier: codes.includes('installation_gerer') && nom !== 'Technicien' },
         auth: { role: palier, role_nom: nom, permissions: codes } })
       await vi.waitFor(() => expect(contact()?.motif).toBe(MOTIF))
-      expect(contact()).toMatchObject({ present: Boolean(tel), appeler: null, whatsapp: null, refus: MOTIF })
+      expect(contact()).toMatchObject({ present: false, appeler: null, whatsapp: null, refus: MOTIF })
       expect(vus.fil.enTete.props.refusContact).toBe(MOTIF)
       expect(screen.getAllByText(MOTIF).length).toBeGreaterThan(0)
       expect(document.body).not.toHaveTextContent(/fiche commerciale/)

@@ -762,7 +762,7 @@ LIBELLES_ARGENT_RATTACHE = {
 def decrire_argent_rattache(argent):
     """AFAC11 — phrase française qui NOMME l'argent rattaché (ou '' si aucun)."""
     morceaux = [
-        f"{LIBELLES_ARGENT_RATTACHE[cle]} {montant:.2f} MAD"
+        f"{LIBELLES_ARGENT_RATTACHE[cle]} {formater_montant_court(montant)}"
         for cle, montant in argent.items() if montant and montant > 0]
     return ', '.join(morceaux)
 

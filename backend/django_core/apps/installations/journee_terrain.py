@@ -177,10 +177,12 @@ def telephone_servi_au_terrain(installation, user, telephone):
     """ACHT1516 — LA règle du téléphone du client servi au terrain : ``None``
     pour une personne qui a demandé à ne plus être contactée, sauf pour un
     compte du bureau (``peut_modifier_la_fiche``), qui garde le numéro. Sans
-    compte connu (document imprimé) : traité comme le terrain. Lecteurs : la
-    fiche (``entete_chantier.client_site``), toute lecture d'une intervention
-    (``masquer_contact_refuse``), le compte rendu et le rapport de production
-    (PDF)."""
+    compte connu (document imprimé) : traité comme le terrain. Lecteurs : le
+    champ SAISISSABLE ``contact_site_telephone`` de la fiche (le bureau le
+    corrige ; le vider l'effacerait à l'enregistrement), le compte rendu et le
+    rapport de production (PDF). Les lectures qui servent à appeler
+    (``entete_chantier.client_site``, ``masquer_contact_refuse``) ne font
+    aucune exception pour le bureau (ACHT1923)."""
     from apps.crm.selectors import peut_contacter
 
     from .permissions import peut_modifier_la_fiche
@@ -192,17 +194,19 @@ def telephone_servi_au_terrain(installation, user, telephone):
 
 
 def masquer_contact_refuse(data, intervention, contexte):
-    """Applique ``telephone_servi_au_terrain`` à UNE intervention sérialisée
-    (``contact_site_telephone`` ; le nom du contact part avec le numéro). Le
-    verdict d'un chantier est gardé dans le contexte du sérialiseur : une
-    lecture par chantier, aucune pour un compte du bureau."""
-    tel = data.get('contact_site_telephone')
-    if not tel:
+    """ACHT1923 — UNE intervention sérialisée d'un client opposé ne sert
+    ``contact_site_telephone`` à personne, bureau compris : l'écran en fait un
+    lien d'appel et une fiche contact (le nom part avec le numéro). Le verdict
+    d'un chantier est gardé dans le contexte du sérialiseur : une lecture par
+    chantier."""
+    from apps.crm.selectors import partager_oppositions, peut_contacter
+    if not data.get('contact_site_telephone'):
         return
     vus = contexte.setdefault('_telephone_terrain', {})
     cle = intervention.installation_id
     if cle not in vus:
-        vus[cle] = telephone_de_la_liste(intervention.installation, contexte, tel) is not None
+        partager_oppositions([intervention.installation], contexte.setdefault('_oppositions', {}))
+        vus[cle] = peut_contacter(intervention.installation)
     if not vus[cle]:
         data['contact_site_telephone'] = None
         data['contact_site_nom'] = None

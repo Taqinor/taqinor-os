@@ -21,6 +21,7 @@ import { Link } from 'react-router-dom'
 import crmApi from '../../api/crmApi'
 import useDroitMetier from '../../features/sav/useDroitMetier'
 import useLitChantiers from '../../features/installations/useLitChantiers'
+import { autresChantiersDuConflit, chantiersDuConflit } from '../../features/installations/phraseConflit'
 import { ecritureOuverte } from '../../features/installations/ecritures'
 import {
   CalendarRange, Navigation, Users, AlertTriangle, Scale, Truck,
@@ -707,7 +708,7 @@ function ChargeTab() {
                     className="rounded border border-destructive/40 p-2 text-sm">
                     <span className="font-medium">{c.ressource_nom}</span>
                     {' — '}{formatDate(c.date)} · {c.count} interventions ({c.type})
-                    <span className="block">{[...new Set((c.interventions ?? []).map((iv) => iv.chantier).filter(Boolean))].join(', ')}</span>
+                    <span className="block">{[chantiersDuConflit(c), autresChantiersDuConflit(c)].filter(Boolean).join(' — ')}</span>
                   </li>
                 ))}
               </ul>

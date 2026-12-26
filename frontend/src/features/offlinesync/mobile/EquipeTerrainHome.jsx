@@ -19,6 +19,7 @@ import crmApi from '../../../api/crmApi'
 import { useCanListAssignableUsers } from '../../../hooks/useHasPermission'
 import { apiErrorMessage } from '../../../lib/apiError'
 import useDroitMetier from '../../sav/useDroitMetier'
+import { autresChantiersDuConflit, chantiersDuConflit } from '../../installations/phraseConflit'
 import fetchAllPages from '../../../utils/fetchAllPages'
 import { formatDate } from '../../../lib/format'
 import {
@@ -100,8 +101,9 @@ export default function EquipeTerrainHome() {
   const lectureRatee = (voitAnnuaire && equipe === false) || interventions === false
   const phraseConflit = (c) => [
     c.ressource_nom,
-    [...new Set((c.interventions ?? []).map((i) => i.chantier).filter(Boolean))].join(', '),
+    chantiersDuConflit(c),
     formatDate(c.date),
+    autresChantiersDuConflit(c),
   ].filter(Boolean).join(' — ')
 
   const reaffecter = async (intervention, technicienId) => {
