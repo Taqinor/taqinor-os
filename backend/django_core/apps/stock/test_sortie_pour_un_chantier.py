@@ -171,8 +171,8 @@ class SortiePourUnChantierTests(BaseSortie):
         for corps in ({'installation': inst.pk}, {'emplacement_source': self.hamza.pk}):
             r = self.api.post(URL, {'produit': self.onduleur.pk, 'type_mouvement': 'entree',
                                     'quantite': 1, **corps}, format='json')
-            self.assertEqual(r.status_code, 400, r.data)
-            self.assertIn(next(iter(corps)), r.json())
+            self.assertEqual(r.status_code, 409, r.data)
+            self.assertIn('Seule une sortie', r.json()['detail'])
 
 
 class SortirPlusieursArticlesTests(BaseSortie):

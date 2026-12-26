@@ -397,6 +397,14 @@ class _SchemaFicheFournisseur(_SchemaClesFacultatives):
         return cle in self.target.cles_toujours_servies
 
 
+class _SchemaArticle(_SchemaClesFacultatives):
+    """Le coût moyen n'est servi que sur la fiche, à qui voit les prix d'achat."""
+    target_class = 'apps.stock.profil_article.ChampsProfilArticle'
+
+    def toujours_servie(self, cle):
+        return cle != 'cout_moyen'
+
+
 class _SchemaPieceFournisseur(_SchemaClesFacultatives):
     target_class = 'apps.stock.permissions.PieceFournisseurMasqueeMixin'
 

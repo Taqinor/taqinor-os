@@ -5,6 +5,7 @@ prix d'achat moyen de la fiche, et le filtre de la liste par lieu.
 """
 from decimal import Decimal
 
+from drf_spectacular.extensions import OpenApiSerializerFieldExtension
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
@@ -12,6 +13,7 @@ from core.champs_stricts import BooleenStrict, ChaineUneLigne, entier_ou_400
 
 from .models_gestes import ProfilArticle
 
+NOM_COURT_MAX = 60
 _CENTIME = Decimal('0.01')
 _CHAMPS_ECRITS = ('nom_court', 'sans_seuil')
 
@@ -111,8 +113,27 @@ def ecrire_profil(produit, champs):
 
 
 class NomCourt(ChaineUneLigne):
+    """60 caractères au plus à l'écriture ; servi, c'est le nom complet à défaut."""
+    default_error_messages = {'trop_long': f'{NOM_COURT_MAX} caractères au plus.'}
+
+    def to_internal_value(self, data):
+        valeur = super().to_internal_value(data)
+        if len(valeur) > NOM_COURT_MAX:
+            self.fail('trop_long')
+        return valeur
+
     def get_attribute(self, instance):
         return nom_court_de(instance)
+
+
+class _SchemaNomCourt(OpenApiSerializerFieldExtension):
+    target_class = 'apps.stock.profil_article.NomCourt'
+    priority = 1  # avant l'extension générique de ``ChaineStricte``
+
+    def map_serializer_field(self, auto_schema, direction):
+        if direction == 'response':
+            return {'type': 'string'}
+        return {'type': 'string', 'maxLength': NOM_COURT_MAX, 'pattern': ChaineUneLigne.motif_publie}
 
 
 class SansSeuil(BooleenStrict):
@@ -121,7 +142,7 @@ class SansSeuil(BooleenStrict):
 
 
 class ChampsProfilArticle(serializers.Serializer):
-    nom_court = NomCourt(max_length=60, required=False, allow_blank=True)
+    nom_court = NomCourt(required=False, allow_blank=True)
     sans_seuil = SansSeuil(required=False)
     rangement = serializers.SerializerMethodField()
     cout_moyen = serializers.SerializerMethodField()

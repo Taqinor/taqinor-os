@@ -114,11 +114,12 @@ class TestDemanderAuBureau(TestCase):
         etranger = Produit.objects.create(
             company=self.autre, nom='Ailleurs', prix_vente=1, quantite_stock=0)
         for champ, corps in (
-                ('lignes', self._corps(lignes=[])),
                 ('lignes', self._corps(lignes=[{'produit': etranger.id, 'quantite': 1}])),
                 ('lignes', self._corps(lignes=[{'produit': self.produit.id, 'quantite': 0}])),
                 ('installation', self._corps(installation=999999))):
             r = self._envoyer(corps)
             self.assertEqual(r.status_code, 400, r.content)
             self.assertIn(champ, json.dumps(r.json()))
+        # Corps lisible mais vide : une règle d'ensemble, donc 409.
+        self.assertEqual(self._envoyer(self._corps(lignes=[])).status_code, 409)
         self.assertEqual(DemandeAchat.objects.count(), 0)
