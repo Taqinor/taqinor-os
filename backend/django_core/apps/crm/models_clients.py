@@ -788,7 +788,23 @@ class AppareilEquipe(TenantModel):
         return self.libelle or self.appareil_id[:8]
 
 
+class ClientManager(models.Manager):
+    """PEM20 — ``Client.objects`` : sans le client d'exemple de la « Prise en
+    main ». ``Client.all_objects`` rend tout ; l'accès direct (``devis.client``)
+    passe par ``_base_manager`` et reste lisible."""
+
+    def get_queryset(self):
+        return super().get_queryset().filter(exemple=False)
+
+
 class Client(RechercheFTSMixin, models.Model):
+    objects = ClientManager()  # le premier déclaré = manager par défaut
+    all_objects = models.Manager()
+
+    # PEM20 — fiche d'exemple : hors de ``objects``, jamais saisie par une API.
+    exemple = models.BooleanField(
+        'Fiche d\'exemple', default=False, db_default=False, editable=False)
+
     company = models.ForeignKey(
         'authentication.Company',
         on_delete=models.CASCADE,  # on_delete: donnée propre à la société — supprimée avec elle (multi-tenant)
@@ -1052,7 +1068,7 @@ class Client(RechercheFTSMixin, models.Model):
             # second save() re-déclenche le post_save (le miroir tiers ARC18
             # créerait alors un DOUBLON pour un client sans clé). .update() pose
             # le champ en base sans signal ; l'instance le porte déjà.
-            type(self).objects.filter(pk=self.pk).update(
+            type(self)._base_manager.filter(pk=self.pk).update(
                 code_parrainage=self.code_parrainage)
 
     def clean(self):
