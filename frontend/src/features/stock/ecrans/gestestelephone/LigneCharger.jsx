@@ -1,0 +1,47 @@
+import { Link } from 'react-router-dom'
+import Icone from '../../dessin/Icone'
+import Vignette from '../../dessin/Vignette'
+import { quantite } from '../../commun/mots'
+import { aSerie } from './donnees'
+
+/* « Prévu 0412 » : le numéro promis au chantier ; « Lu » quand il a été scanné ou tapé. */
+function etatSerie({ serie, promis, pret }) {
+  if (serie) return ['Lu', serie.slice(-4)]
+  if (promis?.length) return ['Prévu', promis[0].slice(-4)]
+  return ['Série', pret ? 'à compléter' : 'à lire']
+}
+
+/* Une ligne du chargement ; sous un appareil à numéro, la rangée de série. */
+export default function LigneCharger({ ligne, onQuantite, onPret, onScanner, onSans }) {
+  const metre = ligne.unite === 'm'
+  const apres = !ligne.corrigee && ligne.resteApres != null ? ligne.resteApres
+    : ligne.depot == null ? null : ligne.depot - ligne.quantite
+  const [mot, numero] = etatSerie(ligne)
+  return (
+    <>
+      <li className="st-cha__ligne">
+        <Vignette produit={ligne} taille={40} />
+        <Link className="st-cha__nom" to={`/stock/produits/${ligne.id}`}>
+          <strong>{ligne.court}</strong>
+          {apres === null ? null : apres < 0
+            ? <span className="st-cha__manque">il en manque {quantite(-apres, ligne.unite)}</span>
+            : <span>{quantite(apres, ligne.unite)} au dépôt après</span>}
+        </Link>
+        <button type="button" className="st-cha__qte" aria-label={`Quantité de ${ligne.court} : ${quantite(ligne.quantite, ligne.unite)}`} onClick={onQuantite}>
+          {quantite(ligne.quantite)}{metre && <small>m</small>}
+        </button>
+        <button type="button" className="st-cha__etat" aria-pressed={ligne.pret} aria-label={`${ligne.court} : ${ligne.pret ? 'Prêt' : 'Pas encore'}`} onClick={onPret}>
+          {ligne.pret ? <Icone nom="coche" taille={17} trait={2.6} /> : <span className="st-cha__rond" aria-hidden="true" />}
+          {ligne.pret ? 'Prêt' : 'Pas encore'}
+        </button>
+      </li>
+      {(ligne.promis?.length > 0 || aSerie(ligne)) && (
+        <li className="st-cha__serie">
+          <span>{mot}<strong>{numero}</strong></span>
+          <button type="button" className="st-bouton st-bouton--contour" onClick={onScanner}><Icone nom="scan" taille={20} />Scanner le numéro</button>
+          <button type="button" className="st-bouton st-bouton--contour" onClick={onSans}>Sans scanner</button>
+        </li>
+      )}
+    </>
+  )
+}
