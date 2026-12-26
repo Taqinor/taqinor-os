@@ -148,6 +148,11 @@ function EtatCourant({ donnees, ouvrir }) {
   const journee = estTechnicien(donnees)
     ? donnees.paliers.flatMap((p) => p.gestes).find((g) => g.cle === 'ouvrir_ma_journee')
     : null
+  // A2-15 — le bouton mène au geste en cours (celui de la carte), jamais à un geste déjà coché.
+  const tous = donnees.paliers.flatMap((p) => p.gestes)
+  const enCours = tous.find((g) => g.cle === donnees.geste_suivant && aFaire(g)) ?? tous.find(aFaire)
+  const autre = !journee && enCours && enCours.cle !== 'ouvrir_file_du_jour' ? enCours : null
+  const cible = journee ?? autre
   return (
     <div className={`${JETONS} mx-auto flex w-full max-w-[480px] flex-col gap-2`}>
       <div>
@@ -156,9 +161,9 @@ function EtatCourant({ donnees, ouvrir }) {
       </div>
       {/* Elle est venue la lire : « Plus tard » déjà dit ne la replie pas ici. */}
       <CartePriseEnMain variante="paliers" donnees={{ ...donnees, plus_tard_le: null }} />
-      <Link to={journee ? chemin(journee) : '/crm/relances'} onClick={journee ? () => ouvrir(journee) : undefined}
+      <Link to={cible ? chemin(cible) : '/crm/relances'} onClick={cible ? () => ouvrir(cible) : undefined}
         className={`${action} !rounded-2xl !text-[17px]`}>
-        {journee ? 'Ouvrir ma journée' : 'Ouvrir ma file du jour'}<ArrowRight size={18} aria-hidden="true" />
+        {journee ? 'Ouvrir ma journée' : autre ? 'Le faire maintenant' : 'Ouvrir ma file du jour'}<ArrowRight size={18} aria-hidden="true" />
       </Link>
     </div>
   )

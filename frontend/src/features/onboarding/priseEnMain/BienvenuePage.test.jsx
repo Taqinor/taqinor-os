@@ -187,10 +187,24 @@ describe('BienvenuePage', () => {
     expect(carte.textContent).toContain('Cette semaine')
     expect(await screen.findByRole('button', { name: 'Créer ma fiche d’exemple' })).toBeTruthy()
     expect(carte.textContent).toContain('Demander à Salma')
-    const file = screen.getByRole('link', { name: 'Ouvrir ma file du jour' })
-    expect(file.getAttribute('href')).toBe('/crm/relances')
+    // A2-15 — « Ouvrir ma file du jour » est déjà coché : le bouton mène au geste en cours.
+    expect(screen.queryByRole('link', { name: 'Ouvrir ma file du jour' })).toBeNull()
+    const action = screen.getByRole('link', { name: 'Le faire maintenant' })
+    expect(action.getAttribute('href')).toBe('/crm/relances')
     const dorees = [...container.querySelectorAll('a, button')].filter((el) => el.className.includes('bg-[#e2b54a]'))
-    expect(dorees).toEqual([file])
+    expect(dorees).toEqual([action])
+  })
+
+  it('après le premier jour, la file pas encore ouverte : le bouton le dit (A2-15)', async () => {
+    monter({
+      ...contrat.exemple,
+      geste_suivant: 'ouvrir_file_du_jour',
+      plus_tard_le: '2026-12-26T08:00:00Z',
+      paliers: PREMIER_JOUR.paliers,
+    })
+    await etatCourant()
+    const [doree] = screen.getAllByRole('link', { name: 'Ouvrir ma file du jour' }).filter((el) => el.className.includes('bg-[#e2b54a]'))
+    expect(doree.getAttribute('href')).toBe('/crm/relances')
   })
 
   it('stockage fermé : la page du premier jour reste, sans erreur ; ouvert, le jour est noté', async () => {
