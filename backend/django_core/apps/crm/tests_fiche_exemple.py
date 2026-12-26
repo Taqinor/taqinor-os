@@ -826,6 +826,7 @@ class AppelSurExempleTests(SocleExemple):
         rendu = self.api.get(f'{url}message/').json()
         self.assertTrue(rendu['message'].strip())
         self.assertIn(NUMERO.lstrip('+'), rendu['wa_url'])
+        self.assertFalse(rendu['crochets'])  # Z11-2 : le bouton vert l'ouvre tel quel
         self.assertEqual(self.api.post(f'{url}whatsapp/').status_code, 200)
         rep = self.api.get('/api/django/onboarding/prise-en-main/moi/')
         faits = [g['cle'] for palier in rep.json()['paliers']

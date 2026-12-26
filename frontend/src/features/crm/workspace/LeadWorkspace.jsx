@@ -23,8 +23,6 @@ import { isTypingTarget } from '../../../providers/shortcuts'
 import { useFocusedRecordShortcuts, LEAD_STAGE_SHORTCUTS, dialogueParDessus } from '../../../providers/focusedRecordShortcuts'
 import { pushRecentEntity } from '../../../providers/commandActions'
 import { normalizePhoneE164 } from '../../../lib/format'
-import { buildWaUrl } from '../../../lib/contactLinks'
-import { signalerWhatsAppExemple } from '../../onboarding/priseEnMain/priseEnMainApi'
 import { COLD_STAGE, isStageMoveBackward } from '../stages'
 import { useRaisonFroid } from '../useRaisonFroid'
 import { useSaisieCourte } from '../useSaisieCourte'
@@ -1032,12 +1030,8 @@ export default function LeadWorkspace({
             type="button"
             className="lw-thumbbar-btn"
             disabled={!waPhone}
-            onClick={() => {
-              // QJR635 — constructeur wa.me unique (lib/contactLinks).
-              const url = buildWaUrl(waPhone)
-              if (url) window.open(url, '_blank', 'noopener')
-              if (url && leadExemple) signalerWhatsAppExemple(leadId)
-            }}
+            // Z11 A2-07 — même chemin que le bouton du rail (IdentityRail).
+            onClick={() => window.dispatchEvent(new Event('lw:open-whatsapp'))}
           >
             <span aria-hidden="true">🟢</span>
             <span>WhatsApp</span>
