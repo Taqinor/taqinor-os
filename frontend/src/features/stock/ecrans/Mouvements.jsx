@@ -1,4 +1,84 @@
-/* Stock L5 — à construire (voir docs/audits/l5-stock/banc/BRIEF-LANES.md). */
+/* Stock L5 — Mouvements au bureau : le journal à gauche, le geste en cours à droite (`?geste=`). */
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import '../../../styles/stock/84-mouvements-l5.css'
+import { lectures } from '../commun/api'
+import useLecture from '../commun/useLecture'
+import { ActionBandeau, SousTitre } from '../coque/Bandeau'
+import Icone from '../dessin/Icone'
+import { useHasPermission } from '../../../hooks/useHasPermission'
+import Journal from './mouvements/Journal'
+import Panneau from './mouvements/Panneau'
+import { TITRES } from './mouvements/titres'
+import { cleJour, jourLong } from './mouvements/journal'
+
+const uniques = (liste) => [...new Map(liste.map((x) => [x.cle, x])).values()]
+
 export default function Mouvements() {
-  return null
+  const [recherche, setRecherche] = useSearchParams()
+  const magasin = useHasPermission('stock_magasin')
+  const geste = recherche.get('nouveau') === '1' ? 'sortir' : recherche.get('geste')
+  const ouvert = magasin && Boolean(TITRES[geste])
+  const [filtres, setFiltres] = useState({
+    genre: '', periode: '7', chantier: '', personne: '', article: recherche.get('produit') || '',
+  })
+  const [version, setVersion] = useState(0)
+  const [reperes, setReperes] = useState({ auj: 0, lignes: [] })
+  const aujourdhui = useLecture(lectures.aujourdhui)
+  const lireLieux = useCallback(() => lectures.lieux().catch(() => []), [])
+  const lireProduits = useCallback(() => lectures.produits({ page_size: 500 }).then((d) => d.results || d), [])
+  const lieux = useLecture(lireLieux).donnees
+  const produits = useLecture(lireProduits).donnees
+  const auj = cleJour()
+
+  /* Le sous-titre compte les lignes du jour ; les listes de filtres viennent des 100 dernières lignes. */
+  useEffect(() => {
+    let vivant = true
+    Promise.all([
+      lectures.journal({ date_min: auj, date_max: auj, page_size: 1 }),
+      lectures.journal({ page_size: 100 }),
+    ]).then(([jour, tout]) => { if (vivant) setReperes({ auj: jour.count, lignes: tout.results }) })
+      .catch(() => { if (vivant) setReperes({ auj: null, lignes: [] }) })
+    return () => { vivant = false }
+  }, [auj, version])
+
+  const personnes = useMemo(() => uniques(reperes.lignes.filter((l) => l.par).map((l) => ({ cle: l.par.id, mot: l.par.nom }))), [reperes])
+  const chantiers = useMemo(() => uniques([
+    ...reperes.lignes.filter((l) => l.installation).map((l) => ({ cle: l.installation.id, mot: l.installation.nom })),
+    ...(aujourdhui.donnees?.a_charger || []).map((c) => ({ cle: c.installation.id, mot: c.installation.nom })),
+  ]), [reperes, aujourdhui.donnees])
+  const listeProduits = useMemo(() => produits || [], [produits])
+  const listeLieux = useMemo(() => lieux || [], [lieux])
+  const articles = useMemo(() => listeProduits.map((p) => ({ cle: p.id, mot: p.nom })), [listeProduits])
+
+  const aller = (champs) => setRecherche((p) => {
+    const q = new URLSearchParams(p)
+    q.delete('nouveau')
+    Object.entries(champs).forEach(([k, v]) => (v ? q.set(k, v) : q.delete(k)))
+    return q
+  }, { replace: true })
+  const ecrit = () => { setVersion((v) => v + 1); aujourdhui.relire() }
+
+  return (
+    <div className="mv-ecran">
+      <SousTitre>
+        {jourLong(auj)}{reperes.auj ? ` · ${reperes.auj} ligne${reperes.auj > 1 ? 's' : ''} depuis ce matin` : ''}
+      </SousTitre>
+      {magasin && !ouvert ? (
+        <ActionBandeau>
+          <button type="button" className="st-bouton st-bouton--nuit" onClick={() => aller({ geste: 'charger' })}>
+            <Icone nom="plus" taille={18} />Nouveau mouvement
+          </button>
+        </ActionBandeau>
+      ) : null}
+      <Journal filtres={filtres} onFiltre={(k, v) => setFiltres((f) => ({ ...f, [k]: v }))} personnes={personnes}
+        chantiers={chantiers} articles={articles} version={version} onChange={ecrit} />
+      {ouvert ? (
+        <Panneau geste={geste} onGeste={(g) => aller({ geste: g })} onFermer={() => aller({ geste: '', article: '', chantier: '' })}
+          onChantier={(c) => aller({ chantier: String(c) })} onEcrit={ecrit}
+          auj={aujourdhui.donnees} chantier={recherche.get('chantier')} article={recherche.get('article')}
+          produits={listeProduits} lieux={listeLieux} personnes={personnes} />
+      ) : null}
+    </div>
+  )
 }
