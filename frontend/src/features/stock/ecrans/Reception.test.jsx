@@ -21,8 +21,8 @@ const COMMANDE = {
   emplacement_destination: null,
   lignes: [{ id: 311, produit: 1, produit_nom: 'Panneau 710', produit_sku: 'PAN-710', quantite: 72, quantite_recue: 0 }],
 }
-// La réception telle que le serveur la rend (échantillon), remise en brouillon.
-const RECEPTION = documentContrat('stock', 'envoi_fournisseur').reception_confirmer.cle_neuve
+// Le trop reçu tel que le serveur le rend (échantillon) ; `reception` s'ajoute à la réponse de « recevoir ».
+const SERVI = documentContrat('stock', 'envoi_fournisseur').reception_confirmer.cle_neuve
 let commande
 let articleEnPanne
 let magasin = 100
@@ -33,7 +33,10 @@ beforeEach(() => {
   articleEnPanne = false
   magasin += 1
   request.mockReset()
-  request.mockImplementation((c) => Promise.resolve({ data: c.url.endsWith('/confirmer/') ? RECEPTION : { id: 90, lignes: [] } }))
+  request.mockImplementation((c) => Promise.resolve({ data: {
+    id: 31, reception: { id: 90, reference: 'REC-0090' },
+    trop_recu: c.data.receptions?.[0].quantite > 72 ? SERVI.trop_recu : [],
+  } }))
   get.mockReset()
   get.mockImplementation((url) => {
     if (url.includes('/receptions-fournisseur/')) return Promise.resolve({ data: { results: [] } })
@@ -65,7 +68,7 @@ const valider = () => screen.getByRole('button', { name: /^Valider/ })
 const tout = () => userEvent.click(screen.getByRole('button', { name: /Tout est arrivé comme commandé/ }))
 
 describe('Recevoir au bureau', () => {
-  it('ne préremplit rien, puis crée et confirme ce qui est compté, abîmés dans la note', async () => {
+  it('ne préremplit rien, puis reçoit en un appel, abîmés dans la note', async () => {
     monter(Reception)
     const bon = await screen.findByRole('textbox', { name: 'En bon état, Panneau 710' })
     expect(bon.value).toBe('')
@@ -77,12 +80,20 @@ describe('Recevoir au bureau', () => {
     expect(bon.value).toBe('71')
     await userEvent.click(valider())
     await screen.findByText('Reçu : 71 panneaux.')
-    expect(envois()).toEqual([
-      ['post', '/stock/receptions-fournisseur/', expect.objectContaining({
-        bon_commande: 31, note: 'Abîmés, pas entrés en stock : 1 × PAN-710.', lignes: [{ ligne_commande: 311, quantite: 71 }],
-      })],
-      ['post', '/stock/receptions-fournisseur/90/confirmer/', {}],
-    ])
+    expect(envois()).toEqual([['post', '/stock/bons-commande-fournisseur/31/recevoir/', {
+      note: 'Abîmés, pas entrés en stock : 1 × PAN-710.', receptions: [{ ligne: 311, quantite: 71 }],
+    }]])
+    await userEvent.click(screen.getByRole('button', { name: 'Annuler' }))
+    expect(envois()[1]).toEqual(['post', '/stock/receptions-fournisseur/90/annuler/', { statut_vu: 'confirme' }])
+  })
+
+  it('envoie le nombre compté et montre le trop reçu servi', async () => {
+    monter(Reception)
+    const bon = await screen.findByRole('textbox', { name: 'En bon état, Panneau 710' })
+    await userEvent.type(bon, '80')
+    await userEvent.click(valider())
+    await screen.findByText('Panneau Jinko Tiger Neo 710 Wc : 8 en trop, non ajouté au stock.')
+    expect(envois()[0][2].receptions).toEqual([{ ligne: 311, quantite: 80 }])
   })
 
   it('montre le refus du serveur et garde la saisie', async () => {
@@ -121,7 +132,7 @@ describe('Recevoir au téléphone', () => {
     await tout()
     await userEvent.dblClick(valider())
     await screen.findByText('Reçu : 72 panneaux.')
-    expect(envois()).toEqual([['post', '/stock/bons-commande-fournisseur/31/recevoir/', { receptions: [{ ligne: 311, quantite: 72 }] }]])
+    expect(envois()).toEqual([['post', '/stock/bons-commande-fournisseur/31/recevoir/', { note: '', receptions: [{ ligne: 311, quantite: 72 }] }]])
     expect(request.mock.calls[0][0].headers['Idempotency-Key']).toBeTruthy()
   })
 

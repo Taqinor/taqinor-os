@@ -102,8 +102,8 @@ function Saisie({ reception }) {
 
 export default function Reception() {
   const reception = useReception()
-  const { bc, brouillon, commande, livraisons, fait } = reception
-  const attendues = livraisons ? livraisonsAttendues(livraisons).length : null
+  const { bc, brouillon, commande, livraisons, tronque, fait } = reception
+  const attendues = livraisons && !tronque ? livraisonsAttendues(livraisons).length : null
   const qui = brouillon?.created_by_username
   const sous = bc
     ? [`Commande ${bc.reference}`, bc.fournisseur_nom, qui ? `commencée par ${majuscule(qui)} à ${heure(brouillon.date_creation)}` : null].filter(Boolean).join(' · ')

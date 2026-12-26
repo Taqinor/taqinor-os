@@ -9,7 +9,7 @@ import { usePermissionAchats } from '../../useVoitPrixAchat'
 import { adresses, lectures } from '../../commun/api'
 import useLecture from '../../commun/useLecture'
 import useEnvois from '../../commun/useEnvois'
-import { composerNote, depuisBrouillon, entre, lignesServeur, nombre, resteDe, saisieDe, signature, totalAbimes } from './modele'
+import { composerNote, depuisBrouillon, entre, lignesServeur, nombre, resteDe, saisieDe, signature } from './modele'
 
 const liste = (d) => d?.results ?? d ?? []
 
@@ -19,7 +19,10 @@ export default function useReception({ telephone = false } = {}) {
   const commande = params.get('commande')
   const droit = usePermissionAchats('achats_receptionner')
   const lire = useCallback(async () => {
-    if (!commande) return { livraisons: liste((await stockApi.getBonsCommandeFournisseur({ page_size: 200 })).data) }
+    if (!commande) {
+      const { data } = await stockApi.getBonsCommandeFournisseur({ page_size: 200 })
+      return { livraisons: liste(data), tronque: Boolean(data?.next) } // liste paginée : une page ne se compte pas
+    }
     const [bc, br] = await Promise.all([
       stockApi.getBonCommandeFournisseur(commande),
       stockApi.getReceptionsFournisseur({ bon_commande: commande, statut: 'brouillon' }),
@@ -60,23 +63,24 @@ export default function useReception({ telephone = false } = {}) {
     return envoyer({ titre: `Réception ${donnees.bc.reference}`, ...requete, cle: cles.current[sig] })
   }
 
-  /* Au téléphone, sans abîmé ni brouillon à reprendre, tout tient en UN appel : lui seul se garde sans réseau. */
-  const enUnAppel = telephone && !brouillon && totalAbimes(lignes, saisie) === 0
-  const HORS_LIGNE = 'Sans réseau : avec des abîmés ou un brouillon, rien ne peut être gardé ici. Recommencez avec du réseau.'
+  const HORS_LIGNE = 'Sans réseau : le brouillon ne se garde pas. Validez : la réception partira au retour du réseau.'
   const sansReseau = () => typeof navigator !== 'undefined' && navigator.onLine === false
 
+  /* UN seul appel, avec la clé : créée et confirmée ensemble, donc gardable sans réseau. Le nombre COMPTÉ part tel quel,
+     le serveur dit ce qui est en trop. Un brouillon repris est ensuite annulé : il est remplacé par cette réception. */
   const recevoir = async () => {
     const receptions = lignesServeur(lignes, saisie).map(({ ligne_commande, ...reste }) => ({ ligne: ligne_commande, ...reste }))
     const r = await envoyer({
-      titre: `Réception ${donnees.bc.reference}`, url: `/stock/bons-commande-fournisseur/${donnees.bc.id}/recevoir/`,
-      corps: { receptions }, cle: cleRecevoir,
+      titre: `Réception ${donnees.bc.reference}`, url: adresses.recevoir(donnees.bc.id),
+      corps: { note: composerNote(lignes, saisie, bl), receptions }, cle: cleRecevoir,
     })
+    if (brouillon) {
+      await ecrireUneFois('jeter', { url: `${adresses.receptions}${brouillon.id}/annuler/`, corps: { statut_vu: 'brouillon' } }).catch(() => null)
+    }
     if (r.etat === 'garde') return { gardee: true }
     setCleRecevoir(makeOpId())
-    // La réponse est la commande, pas la réception : on la retrouve pour pouvoir l'annuler.
-    const faite = await stockApi.getReceptionsFournisseur({ bon_commande: donnees.bc.id, statut: 'confirme' })
-      .then((x) => liste(x.data).reduce((a, b) => (a && a.id > b.id ? a : b), null)).catch(() => null)
-    return { gardee: false, fait: { id: faite?.id ?? null, paires: recu, trop: [] } }
+    setBrouillon(null)
+    return { gardee: false, fait: { id: r.donnees?.reception?.id ?? null, paires: recu, trop: r.donnees?.trop_recu ?? [] } }
   }
 
   /* Le serveur ne change pas les lignes d'un brouillon : des nombres différents l'annulent et en créent un. */
@@ -116,22 +120,14 @@ export default function useReception({ telephone = false } = {}) {
     if (telephone && sansReseau()) return { erreur: HORS_LIGNE }
     return { garde: !(await garder()) }
   })
-  const valider = () => agir(async () => {
-    if (enUnAppel) return recevoir()
-    if (telephone && sansReseau()) return { erreur: HORS_LIGNE }
-    const reception = await garder()
-    if (!reception) return { garde: true }
-    const r = await ecrireUneFois('confirmer', { url: adresses.confirmerReception(reception.id), corps: {} })
-    if (r.etat === 'garde') return { garde: true }
-    return { fait: { id: reception.id, paires: recu, trop: r.donnees?.trop_recu ?? [] } }
-  })
+  const valider = () => agir(recevoir)
   const annuler = () => agir(async () => {
     const r = await ecrireUneFois('annuler', { url: `${adresses.receptions}${etat.fait.id}/annuler/`, corps: { statut_vu: 'confirme' } })
     return r.etat === 'garde' ? { erreur: "Sans réseau : l'annulation partira au retour du réseau." } : { annule: true }
   })
 
   return {
-    commande, droit, lecture, bc: donnees?.bc, lignes, livraisons: donnees?.livraisons, brouillon, saisie, bl, setBl, changer, setSaisie,
+    commande, droit, lecture, bc: donnees?.bc, lignes, livraisons: donnees?.livraisons, tronque: donnees?.tronque, brouillon, saisie, bl, setBl, changer, setSaisie,
     recu, rienAValider, erreurSaisie, garderBrouillon, valider, annuler, ...etat,
     validable: droit && !rienAValider && !erreurSaisie && !etat.encours,
   }

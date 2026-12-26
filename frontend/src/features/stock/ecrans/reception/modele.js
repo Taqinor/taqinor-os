@@ -1,5 +1,5 @@
 import { genreArticle } from '../../dessin/genreArticle'
-import { jour, libre, lieu, majuscule, pluriel, quantite } from '../../commun/mots'
+import { jour, libre, lieu, majuscule, pluriel, quantite, uniteDe } from '../../commun/mots'
 import { parseSeries } from '../../../../pages/stock/numerosSerie'
 
 /* Stock L5 — réception : les calculs sans écran. Tout part du bon de commande servi et de ce qui est tapé. */
@@ -15,11 +15,18 @@ export const nomLong = (l) => l.produit_nom || l.designation || 'Article sans no
 export const nomCourt = (l) => l.article?.nom_court || nomLong(l)
 export const nomGenre = (l) => NOMS[genreDe(l)]
 
-/** « 70 panneaux, 1 onduleur » à partir de [ligne, nombre]. */
+/** « 70 panneaux, 1 onduleur » à partir de [ligne, nombre] ; un article compté en mètres : « 100 m de câble ». */
 export function enMots(paires, liaison = ', ') {
   const totaux = new Map()
-  for (const [l, n] of paires) if (n > 0) totaux.set(nomGenre(l), (totaux.get(nomGenre(l)) ?? 0) + n)
-  const morceaux = [...totaux].map(([mot, n]) => `${quantite(n)} ${pluriel(n, mot, PLURIELS[mot])}`)
+  for (const [l, n] of paires) {
+    if (!(n > 0)) continue
+    const cle = `${nomGenre(l)}|${uniteDe(l.article)}`
+    totaux.set(cle, { mot: nomGenre(l), unite: uniteDe(l.article), n: (totaux.get(cle)?.n ?? 0) + n })
+  }
+  const morceaux = [...totaux.values()].map(({ mot, unite, n }) => {
+    const combien = quantite(n, unite)
+    return combien === quantite(n) ? `${combien} ${pluriel(n, mot, PLURIELS[mot])}` : `${combien} de ${mot}`
+  })
   if (liaison === ', ' || morceaux.length < 2) return morceaux.join(', ')
   return `${morceaux.slice(0, -1).join(', ')} et ${morceaux.at(-1)}`
 }
