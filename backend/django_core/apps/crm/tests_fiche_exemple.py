@@ -783,3 +783,16 @@ class DevisAutoExempleTests(SocleExemple):
                             {'lead': self.lead.pk, 'kwc': 3}, format='json')
         self.assertEqual(rep.status_code, 200, rep.content)
         self.assertNotIn('Lead introuvable', rep.content.decode())
+
+
+class AppelSurExempleTests(SocleExemple):
+    def test_fait_sur_la_touche_d_appel_coche_le_geste(self):
+        self.creer()
+        reponse = self.api.post(
+            f'/api/django/crm/relance-etapes/{self.etape.pk}/fait/', {},
+            format='json')
+        self.assertEqual(reponse.status_code, 200)
+        rep = self.api.get('/api/django/onboarding/prise-en-main/moi/')
+        faits = [g['cle'] for palier in rep.json()['paliers']
+                 for g in palier['gestes'] if g['etat'] == 'fait']
+        self.assertIn('noter_appel', faits)
