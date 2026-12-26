@@ -44,6 +44,7 @@ Préfixe : `/api/django/stock/`.
   lieu, chantier), un numéro connu est mis à jour ; posé sur un autre chantier ou reparti chez le fournisseur → 409 qui
   le nomme. Annuler le geste qui l'a inscrit le remet « en stock » au dépôt.
 - 409 `code=chantier_requis` (`gestes/rendre/` sans `installation`) : montrer `chantiers`, puis renvoyer le même corps avec `installation`.
+- 409 sur `bons-commande-fournisseur/<id>/annuler/` : la commande vient d’être annulée par un autre geste (ou une réception vient d’entrer) — recharger la commande, le motif déjà enregistré reste.
 - Une section interdite vaut `null` : dire la phrase du plan, jamais un zéro ni une carte vide.
 - Droits : `stock_magasin` (code neuf ; Magasinier, Technicien responsable, Responsable, Administrateur, Directeur). Le Technicien ne l'a pas :
   il charge et rend SON chantier. Lire `droits` dans `aujourdhui/`, ne pas déduire d'un nom de rôle.
