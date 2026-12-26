@@ -133,7 +133,7 @@ class DevisPdfActionsMixin:
         from ..tasks import ouvrir_demande_pdf_devis
         demande = ouvrir_demande_pdf_devis(devis, pdf_options)
         task = task_generate_devis_pdf.delay(
-            devis.id, pdf_options, demande=demande)
+            devis.id, pdf_options, demande=demande, user_id=request.user.id)
         # ADEV22 (C-ADEV-028) — l'entrée d'audit « PDF devis généré » n'est
         # plus écrite à la DEMANDE (202) : la tâche l'émet à son rendu réussi.
         return Response(

@@ -163,3 +163,37 @@ class AuditPdfAuRenduTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertTrue(resp.content.startswith(b'%PDF'))
         self.assertEqual(len(recus), 1)
+
+    def _rendre_tache(self, *args, **kwargs):
+        with mock.patch('apps.ventes.tasks._idempotent_cached_key',
+                        return_value=None), \
+                mock.patch('apps.ventes.tasks._remember_render'):
+            resultat = task_generate_devis_pdf.apply(args=args, kwargs=kwargs)
+        self.assertTrue(resultat.successful(), resultat.traceback)
+
+    def test_generer_pdf_porte_l_utilisateur(self):
+        """La vue met en file, la tâche rend : l'événement porte le demandeur."""
+        self._doubler_stockage()
+        recus = self._abonner()
+        with mock.patch('apps.ventes.tasks.task_generate_devis_pdf.delay') \
+                as delay:
+            delay.return_value = mock.Mock(id='t-pem11')
+            resp = self.api.post(
+                '/api/django/ventes/devis/%s/generer-pdf/' % self.devis.pk,
+                {}, format='json')
+        self.assertEqual(resp.status_code, 202)
+        self.assertEqual(recus, [])
+        # Rejoue EXACTEMENT ce que la vue a mis en file.
+        self._rendre_tache(*delay.call_args.args, **delay.call_args.kwargs)
+        self.assertEqual(len(recus), 1)
+        self.assertEqual(recus[0]['kind'], 'devis')
+        self.assertEqual(recus[0]['user'], self.user)
+
+    def test_tache_deja_en_file_sans_user_id(self):
+        """Message mis en file avant PEM11 : accepté, événement sans ``user``."""
+        self._doubler_stockage()
+        recus = self._abonner()
+        self._rendre_tache(self.devis.pk, {'pdf_mode': 'onepage'}, demande=None)
+        self.assertEqual(len(recus), 1)
+        self.assertNotIn('user', recus[0])
+        self.assertEqual(self._lignes_audit(), 1)
