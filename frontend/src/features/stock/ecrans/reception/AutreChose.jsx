@@ -7,7 +7,7 @@ import useEnvois from '../../commun/useEnvois'
 import { EtatLecture } from '../../commun/Pieces'
 import { quantite } from '../../commun/mots'
 import { frenchError } from '../../../../lib/frenchError'
-import { Stepper } from './Communs'
+import { RefusNumero, Stepper } from './Communs'
 import { nomAutre, suivi } from './modele'
 
 /* Stock L5 — « Autre chose est arrivé » : ce qui n'est sur aucune ligne de la commande. Rien n'en entre en stock ;
@@ -68,6 +68,7 @@ export default function AutreChose({ reception, telephone = false }) {
             <input aria-label={`Numéros de série, ${nomAutre(a)}`} placeholder="Numéros de série (facultatif)" value={a.series}
               onChange={(e) => changer(a.produit, { series: e.target.value })} />
           )}
+          <RefusNumero reception={reception} produit={a.produit} />
         </div>
       ))}
       {cherche && <Recherche choisir={choisir} commandes={commandes} />}

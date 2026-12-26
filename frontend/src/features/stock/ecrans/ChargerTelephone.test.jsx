@@ -339,18 +339,19 @@ describe('Charger : rejeu contre un vrai serveur', () => {
 })
 
 describe('Charger la camionnette — un numéro refusé', () => {
-  it('met la phrase du serveur sur la ligne de l’article en cause', async () => {
-    liste.lignes = [{ ...liste.lignes[0], pret: true, quantite: 1, numeros_serie: ['HW-1'] }]
-    const phrase = 'Le numéro HW-1 est déjà posé sur un autre chantier.'
+  it('met la phrase du serveur sur la ligne de l’article désigné et montre le numéro fautif', async () => {
+    const body = gestes.refus_de_numero.etat_409
+    liste.lignes = [{ ...liste.lignes[0], produit_id: body.produit, pret: true, quantite: 1, numeros_serie: [body.numero] }]
     api.request.mockImplementation((c) => (c.url.endsWith('/gestes/charger/')
-      ? Promise.reject(Object.assign(new Error('409'), { response: { status: 409, data: { detail: phrase } } }))
+      ? Promise.reject(Object.assign(new Error('409'), { response: { status: 409, data: body } }))
       : Promise.resolve({ data: {} })))
     ouvrir()
     await userEvent.click(await screen.findByRole('button', { name: 'Sans scanner' }))
-    await saisir('Taper le numéro', 'HW-1')
+    await saisir('Taper le numéro', body.numero)
     await userEvent.click(screen.getByRole('button', { name: 'Garder ce numéro' }))
     await userEvent.click(await bouton())
-    expect((await screen.findByText(phrase)).closest('li')).not.toBeNull()
+    expect((await screen.findByText(body.detail)).closest('li')).not.toBeNull()
     expect(screen.getByText("Rien n'est parti : voyez l'article en cause.")).toBeInTheDocument()
+    expect(screen.getByText(body.numero, { selector: '.st-cha__fautif' })).toBeInTheDocument()
   })
 })

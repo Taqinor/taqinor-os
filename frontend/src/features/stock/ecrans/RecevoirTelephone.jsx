@@ -6,7 +6,7 @@ import { EtatEnvoi, TeteTelephone } from '../commun/Pieces'
 import { chiffresDe, compte, quantite } from '../commun/mots'
 import useReception from './reception/useReception'
 import Liste from './reception/Liste'
-import { Bloque, EnAttente, Messages, Question, Resultat, Series, Stepper } from './reception/Communs'
+import { Bloque, EnAttente, Messages, Question, RefusNumero, Resultat, Series, Stepper } from './reception/Communs'
 import Abimes, { Photo, Servies } from './reception/Abimes'
 import AutreChose from './reception/AutreChose'
 import useToutArrive from './reception/useToutArrive'
@@ -41,6 +41,7 @@ function Ouvert({ ligne, reception }) {
       {phrase && <p className="rec-phrase" data-ton={phrase.ton}><Icone nom={phrase.ton === 'ok' ? 'coche' : 'alerte'} taille={14} trait={2.4} />{phrase.texte}</p>}
       {abime > 0 && <Abimes ligne={ligne} reception={reception} telephone />}
       {suivi(ligne) && nombre(s.bon) > 0 && <Series ligne={ligne} reception={reception} />}
+      <RefusNumero reception={reception} produit={ligne.produit} />
     </section>
   )
 }
@@ -65,6 +66,13 @@ function Replie({ ligne, reception, ouvrir }) {
 function Saisie({ reception }) {
   const { lignes, saisie } = reception
   const [ouvert, setOuvert] = useState(null)
+  // La ligne refusée s'ouvre.
+  const [vu, setVu] = useState(null)
+  if (reception.vise !== vu) {
+    setVu(reception.vise)
+    const l = lignes.find((x) => x.produit === reception.vise?.produit)
+    if (l) setOuvert(l.id)
+  }
   const courant = lignes.some((l) => l.id === ouvert) ? ouvert : lignes[0]?.id
   const tout = useToutArrive(reception, () => reception.setSaisie(toutArrive(lignes, saisie)))
   return (

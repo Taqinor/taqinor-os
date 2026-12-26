@@ -81,5 +81,6 @@ export default function useGeste(onFait, suivi) {
   /** Le disponible que le serveur vient d'opposer pour cet article. */
   const servi = (produit) => refus?.lignes?.find((l) => l.produit_id === produit)?.disponible
   const dit = (produit) => (refus?.cause?.produit === produit ? refus.cause.phrase : null)
-  return { lancer, avant, enCours, refus, servi, dit, passage }
+  const fautif = (produit) => (refus?.cause?.produit === produit ? refus.cause.numero : null)
+  return { lancer, avant, enCours, refus, servi, dit, fautif, passage }
 }

@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
+import gestes from '../../../../../backend/django_core/apps/stock/contract_samples/gestes_stock.json'
 import { exporterJournal, lectures } from '../commun/api'
 import { ajouter, article, charge, deux, monter, preparer } from '../../../test/mouvementsStockHarness'
 import { envoyer, garder, publier } from '../../../test/mouvementsStockMocks'
@@ -311,17 +312,17 @@ describe('Mouvements — défauts vus contre un vrai serveur', () => {
 })
 
 describe('Mouvements — un numéro refusé', () => {
-  it('dit la phrase du serveur à côté de l’article, sans rien perdre', async () => {
-    const phrase = 'Le numéro HW-1 est déjà posé sur un autre chantier.'
-    lectures.aCharger.mockResolvedValue({ ...charge, lignes: [{ ...charge.lignes[0], quantite: 2, numeros_serie: ['HW-1'] }] })
-    envoyer.mockRejectedValueOnce({ response: { status: 409, data: { detail: phrase } } })
+  it('dit la phrase du serveur à côté de l’article désigné et montre le numéro fautif, sans rien perdre', async () => {
+    const body = gestes.refus_de_numero.etat_409
+    lectures.aCharger.mockResolvedValue({ ...charge, lignes: [{ ...charge.lignes[0], produit_id: body.produit, quantite: 2, numeros_serie: [body.numero] }] })
+    envoyer.mockRejectedValueOnce({ response: { status: 409, data: body } })
     monter('/stock/mouvements?geste=charger&chantier=41')
     const b = await screen.findByRole('button', { name: /^Charger \d+ article/ })
     await waitFor(() => expect(b.disabled).toBe(false))
     fireEvent.click(b)
-    const dit = await screen.findByText(phrase)
+    const dit = await screen.findByText(body.detail)
     expect(dit.closest('li').textContent).toContain(charge.lignes[0].nom)
+    expect(screen.getByText(body.numero, { selector: 'mark' })).toBeInTheDocument()
     expect(screen.getByLabelText(`Quantité de ${charge.lignes[0].nom}`).value).toBe('2')
   })
 })
-

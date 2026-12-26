@@ -155,3 +155,4 @@
 }
 /* écran bas : la liste qui défile le montre */
 @media (max-height: 860px) { .stock-l5 .mv-corps, .stock-l5 .mv-defile { scrollbar-width: thin; } }
+.stock-l5 .mv-serie mark { background: none; color: var(--st-manque); }

@@ -122,6 +122,7 @@ export default function useGeste({ url, titre, brouillon, vise, apres, relire })
       const cause = articleEnCause(corps, d)
       if ([400, 409].includes(e?.response?.status)) {
         setReponses(new Map((corps.lignes ?? []).map((l) => [l.produit, { quantite: l.quantite,
+          numero: cause?.produit === l.produit ? cause.numero : null,
           message: cause?.produit === l.produit ? cause.phrase : d?.lignes?.find((x) => x.produit_id === l.produit)?.message ?? null }])))
       }
       if (e?.response?.status === 409 && d?.code === 'depassement') {

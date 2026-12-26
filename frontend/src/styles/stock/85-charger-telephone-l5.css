@@ -73,3 +73,4 @@
 .stock-l5 .st-volet__liste { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .stock-l5 .st-volet__liste .st-bouton { width: 100%; }
 .stock-l5 .st-cha__pourquoi { margin: 0 0 10px; font-size: 14px; font-weight: 600; }
+.stock-l5 .st-cha__serie strong.st-cha__fautif { color: var(--st-manque); }
