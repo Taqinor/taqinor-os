@@ -23,6 +23,10 @@ from .models import LeadActivity, RelanceEtape
 from .activity import creer_activite
 
 
+def _lead_premier_argument(lead, *args, **kwargs):
+    return lead
+
+
 def _lead_porte_tag(lead, tag) -> bool:
     """``lead`` porte-t-il l'étiquette ``tag`` ?
 
