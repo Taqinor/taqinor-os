@@ -1,7 +1,8 @@
 /* PEM31 — l'écran d'accueil de la première connexion (maquette `Bienvenue`).
    Une page ordinaire : on la quitte par le menu, rien ne bloque.
-   PEM36 — celui du Technicien, au téléphone (maquette `TelBienvenue`). */
-import { useState } from 'react'
+   PEM36 — celui du Technicien, au téléphone (maquette `TelBienvenue`).
+   Passé le premier jour, la même adresse montre l'état courant (maquette `TelCommercial`). */
+import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useSelector } from 'react-redux'
@@ -12,6 +13,7 @@ import { telHref, waHref } from '../../../lib/contactLinks'
 import {
   BOUTON, JETONS, OR, PANNEAU, TITRE, chemin, dateDite, estTechnicien, heure, prenomDe, useActionDoree, useMoi,
 } from './commun'
+import CartePriseEnMain from './CartePriseEnMain'
 import EtatsDeFin from './EtatsDeFin'
 import PanneauAide from './PanneauAide'
 import { remettrePlusTard, signalerOuverture } from './priseEnMainApi'
@@ -126,14 +128,55 @@ function AccueilTechnicien({ donnees, premier, prenom, ouvrir, plusTard, quitter
   )
 }
 
+/* Le premier jour : rien de fait, rien remis à plus tard, et la page jamais vue un autre jour
+   (gardé sur ce poste, aucun champ serveur). */
+const DEJA_VUE = 'taqinor.priseEnMain.bienvenue.'
+function premierJour(donnees, userId) {
+  if (donnees.plus_tard_le || donnees.paliers.some((p) => p.faits > 0)) return false
+  try {
+    const vue = window.localStorage.getItem(DEJA_VUE + userId)
+    return !vue || vue === new Date().toDateString()
+  } catch { return true }
+}
+
+function EtatCourant({ donnees, ouvrir }) {
+  const action = useActionDoree()
+  const date = dateDite(new Date().toISOString(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+  const journee = estTechnicien(donnees)
+    ? donnees.paliers.flatMap((p) => p.gestes).find((g) => g.cle === 'ouvrir_ma_journee')
+    : null
+  return (
+    <div className={`${JETONS} mx-auto flex w-full max-w-[480px] flex-col gap-2`}>
+      <div>
+        <h1 className={`${TITRE} text-2xl font-bold`}>Ma prise en main</h1>
+        <p className="m-0 text-sm text-[color:var(--d)]">{date[0].toUpperCase() + date.slice(1)}</p>
+      </div>
+      {/* Elle est venue la lire : « Plus tard » déjà dit ne la replie pas ici. */}
+      <CartePriseEnMain variante="paliers" donnees={{ ...donnees, plus_tard_le: null }} />
+      <Link to={journee ? chemin(journee) : '/crm/relances'} onClick={journee ? () => ouvrir(journee) : undefined}
+        className={`${action} !rounded-2xl !text-[17px]`}>
+        {journee ? 'Ouvrir ma journée' : 'Ouvrir ma file du jour'}<ArrowRight size={18} aria-hidden="true" />
+      </Link>
+    </div>
+  )
+}
+
 export default function BienvenuePage({ lire }) {
   const navigate = useNavigate()
   const prenom = useSelector((s) => s.auth.user?.first_name)
+  const userId = useSelector((s) => s.auth.user?.id)
   const societe = useSelector((s) => s.parametres?.profile?.nom)
   const donnees = useMoi(lire)
-  const exemple = useFicheExemple(Boolean(donnees) && !estTechnicien(donnees))
+  const bienvenue = Boolean(donnees) && premierJour(donnees, userId)
+  const exemple = useFicheExemple(bienvenue && !estTechnicien(donnees))
   const [refus, setRefus] = useState(null)
   const [enCours, setEnCours] = useState(false)
+  useEffect(() => {
+    if (!bienvenue) return
+    try {
+      if (!window.localStorage.getItem(DEJA_VUE + userId)) window.localStorage.setItem(DEJA_VUE + userId, new Date().toDateString())
+    } catch { /* stockage fermé */ }
+  }, [bienvenue, userId])
 
   if (donnees === undefined) return <p role="status" className="p-6 text-sm">Chargement…</p>
   if (!donnees) return <Navigate to="/apps" replace />
@@ -164,6 +207,7 @@ export default function BienvenuePage({ lire }) {
     Promise.resolve(remettrePlusTard()).catch(() => {})
     navigate('/apps')
   }
+  if (!bienvenue) return <EtatCourant donnees={donnees} ouvrir={ouvrir} />
   if (estTechnicien(donnees)) {
     return <AccueilTechnicien donnees={donnees} premier={premier} prenom={prenom} ouvrir={ouvrir} plusTard={plusTard} quitter={() => navigate('/apps')} />
   }

@@ -23,10 +23,20 @@ const FICHE = {
   telephone: '+212600000000', avis: null,
 }
 
-function monter(reponse = contrat.exemple) {
+// Le tout premier jour : rien n'est encore fait.
+const PREMIER_JOUR = {
+  ...contrat.exemple,
+  paliers: contrat.exemple.paliers.map((p) => ({
+    ...p,
+    faits: 0,
+    gestes: p.gestes.map((g) => (g.etat === 'fait' ? { ...g, etat: 'a_faire', fait_le: null } : g)),
+  })),
+}
+
+function monter(reponse = PREMIER_JOUR) {
   const lire = vi.fn(() => Promise.resolve(reponse))
   const store = configureStore({
-    reducer: { auth: (s = { user: { first_name: 'Yasmine' } }) => s, parametres: (s = { profile: { nom: 'Société Démo' } }) => s },
+    reducer: { auth: (s = { user: { id: 7, first_name: 'Yasmine' } }) => s, parametres: (s = { profile: { nom: 'Société Démo' } }) => s },
   })
   return render(
     <Provider store={store}>
@@ -43,7 +53,7 @@ function monter(reponse = contrat.exemple) {
 const essayer = () => screen.findByRole('button', { name: /Essayer sur la fiche d’exemple/ })
 
 describe('BienvenuePage', () => {
-  beforeEach(() => vi.clearAllMocks())
+  beforeEach(() => { vi.clearAllMocks(); window.localStorage.clear() })
 
   it('dit bienvenue, le référent et les gestes du premier jour, sans fenêtre', async () => {
     const { container } = monter()
@@ -95,7 +105,7 @@ describe('BienvenuePage', () => {
     const gestes = registre.exemple.gestes.filter((g) => g.role === 'Technicien' && g.palier === 'aujourd_hui')
       .map((g) => ({ ...g, etat: 'a_faire', fait_le: null }))
     monter({
-      ...contrat.exemple, referent: null,
+      ...PREMIER_JOUR, referent: null,
       paliers: [{ cle: 'aujourd_hui', titre: 'Aujourd\'hui', faits: 0, total: gestes.length, gestes }],
     })
     const lien = await screen.findByRole('link', { name: /Ouvrir ma journée/ })
@@ -111,5 +121,58 @@ describe('BienvenuePage', () => {
   it('sans accord, on repart à l’accueil', async () => {
     monter(contrat.exemple_non_accorde)
     expect(await screen.findByText('Accueil')).toBeTruthy()
+  })
+
+  // C-04 : la page du premier jour ne revient pas après le premier jour.
+  const etatCourant = async () => {
+    const carte = await screen.findByRole('complementary', { name: 'Ma prise en main' })
+    expect(carte.getAttribute('data-variante')).toBe('paliers')
+    expect(document.body.textContent).not.toContain('Bienvenue')
+    return carte
+  }
+
+  it('après le premier jour : les paliers, la fiche d’exemple, le référent et la file', async () => {
+    const { container } = monter(contrat.exemple)
+    const carte = await etatCourant()
+    expect(carte.textContent).toContain('Cette semaine')
+    expect(await screen.findByRole('button', { name: 'Créer ma fiche d’exemple' })).toBeTruthy()
+    expect(carte.textContent).toContain('Demander à Salma')
+    const file = screen.getByRole('link', { name: 'Ouvrir ma file du jour' })
+    expect(file.getAttribute('href')).toBe('/crm/relances')
+    const dorees = [...container.querySelectorAll('a, button')].filter((el) => el.className.includes('bg-[#e2b54a]'))
+    expect(dorees).toEqual([file])
+  })
+
+  it('le lendemain, même sans geste fait : l’état courant', async () => {
+    window.localStorage.setItem('taqinor.priseEnMain.bienvenue.7', new Date(Date.now() - 86400000).toDateString())
+    monter()
+    await etatCourant()
+  })
+
+  it('le même jour, la page du premier jour reste', async () => {
+    monter().unmount()
+    await new Promise((r) => { setTimeout(r, 0) })
+    const premiere = monter()
+    await essayer()
+    premiere.unmount()
+    monter()
+    await essayer()
+  })
+
+  it('« Plus tard » déjà dit : l’état courant, déplié', async () => {
+    monter({ ...PREMIER_JOUR, plus_tard_le: '2027-01-04T09:00:00Z' })
+    expect((await etatCourant()).textContent).toContain('Le geste en cours')
+  })
+
+  it('après le premier jour, le Technicien voit ses paliers et sa journée', async () => {
+    const gestes = registre.exemple.gestes.filter((g) => g.role === 'Technicien' && g.palier === 'aujourd_hui')
+      .map((g, i) => ({ ...g, etat: i === 0 ? 'fait' : 'a_faire', fait_le: i === 0 ? '2027-01-04T09:00:00Z' : null }))
+    monter({
+      ...contrat.exemple,
+      paliers: [{ cle: 'aujourd_hui', titre: 'Aujourd\'hui', faits: 1, total: gestes.length, gestes }],
+    })
+    await etatCourant()
+    expect(screen.getByRole('link', { name: 'Ouvrir ma journée' }).getAttribute('href')).toBe('/ma-journee')
+    expect(screen.queryByText(/fiche d’exemple/)).toBeNull()
   })
 })
