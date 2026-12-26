@@ -1602,7 +1602,7 @@
 - frontend/src/api/parametresApi.js :: updateUniteMesure -> /api/django/parametres/unites-mesure/<>  [UniteMesureSerializer]
     champs: actif, code, id, libelle
 - frontend/src/api/portailApi.js :: patch -> /api/django/portail/comptes-portail/<>  [ComptePortailClientSerializer]
-    champs: actif, client, date_creation, derniere_connexion, email, id, token_apercu
+    champs: actif, client, client_nom, date_creation, derniere_connexion, email, id, token_apercu
 - frontend/src/api/recordsApi.js :: createTag -> /api/django/records/tags  [TagSerializer]
     champs: couleur, created_at, id, nom
 - frontend/src/api/recordsApi.js :: deleteTag -> /api/django/records/tags/<>  [TagSerializer]
