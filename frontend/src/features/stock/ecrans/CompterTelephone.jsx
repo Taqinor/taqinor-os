@@ -35,7 +35,7 @@ export default function CompterTelephone() {
   return (
     <>
       <Telephone comptage={comptage} ligne={ligne ? Number(ligne) : null} aller={aller} avis={avis}
-        onFinir={() => naviguer('/stock')} onScanner={() => setScan(true)} />
+        onFinir={() => naviguer('/stock/aujourdhui')} onScanner={() => setScan(true)} />
       {scan && (
         <div className="st-tc__scan" role="dialog" aria-label="Scanner un article">
           <BarcodeScanner onDetected={lu} onClose={() => setScan(false)} />

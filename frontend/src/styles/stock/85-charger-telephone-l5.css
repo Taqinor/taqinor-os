@@ -44,6 +44,9 @@
 .stock-l5 .st-cha__pied > span { position: absolute; top: 32px; left: 16px; right: 16px; font-size: 13px; line-height: 18px; color: var(--st-texte-3); }
 .stock-l5 .st-cha__pied > span .st-bouton { min-height: 48px; margin-top: -15px; }
 .stock-l5 .st-cha__pied > .st-bouton--or { bottom: 16px; }
+/* Refus : le pied s'empile et grandit, la raison ne passe jamais sous le bouton. */
+.stock-l5 .st-cha__pied--alerte { height: auto; display: flex; flex-direction: column; gap: 8px; padding: 12px 16px 16px; }
+.stock-l5 .st-cha__pied.st-cha__pied--alerte > * { position: static; flex: none; overflow: visible; white-space: normal; }
 
 .stock-l5 .st-choix__liste { display: flex; flex-direction: column; gap: 8px; margin: 0 16px 16px; padding: 0; list-style: none; }
 .stock-l5 .st-choix__liste a { display: flex; flex-direction: column; justify-content: center; min-height: 56px; padding: 10px 16px; border-radius: 16px; background: var(--st-surface); box-shadow: var(--st-ombre); color: var(--st-texte); text-decoration: none; }

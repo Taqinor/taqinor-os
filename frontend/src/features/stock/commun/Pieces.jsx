@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useLocation } from 'react-router-dom'
 import Icone from '../dessin/Icone'
 import { frenchError } from '../../../lib/frenchError'
 import { compte, quantite } from './mots'
@@ -118,10 +118,12 @@ export function EtatEnvoi({ apres = null }) {
 /** Tête d'un écran du téléphone : retour de 48 px, titre, une ou deux lignes. */
 export function TeteTelephone({ titre, retour = null, children }) {
   const naviguer = useNavigate()
+  // Page ouverte directement : rien derrière elle, on revient à l'accueil du téléphone.
+  const direct = useLocation().key === 'default'
   return (
     <header className="st-tete">
       {retour === null
-        ? <button type="button" className="st-tete__retour" aria-label="Revenir" onClick={() => naviguer(-1)}><Icone nom="gauche" taille={20} trait={2.2} /></button>
+        ? <button type="button" className="st-tete__retour" aria-label="Revenir" onClick={() => (direct ? naviguer('/stock/aujourdhui') : naviguer(-1))}><Icone nom="gauche" taille={20} trait={2.2} /></button>
         : <Link to={retour} className="st-tete__retour" aria-label="Revenir"><Icone nom="gauche" taille={20} trait={2.2} /></Link>}
       <div className="st-tete__textes"><h1>{titre}</h1>{children}</div>
     </header>

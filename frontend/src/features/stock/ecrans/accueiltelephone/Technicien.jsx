@@ -103,7 +103,7 @@ export default function Technicien({ donnees, relire }) {
           to={droits.charger && !c.charge ? versCharger(c) : null} />
       ))}
       {!proches.length && !sansChargement.length && Array.isArray(donnees.a_charger)
-        ? <p className="st-etat">Aucun chantier aujourd&apos;hui ni demain.</p> : null}
+        ? <p className="st-etat">Rien à charger d’annoncé pour l’instant.</p> : null}
       {droits.charger || peutDemander ? (
         <div className="st-at-gestes">
           {droits.charger ? (

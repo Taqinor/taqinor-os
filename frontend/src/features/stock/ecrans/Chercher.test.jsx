@@ -23,7 +23,7 @@ const PRODUIT = {
 const promis = promisEchantillon.exemple ?? promisEchantillon.promis.exemple
 const jour = (charger) => ({ ...jourEchantillon.exemple, droits: { ...jourEchantillon.exemple.droits, charger, gerer_le_magasin: false } })
 
-function servir({ charger = true, panne = false, series = [], sections = {}, droits = {}, produit = {}, reponses, lignes, total } = {}) {
+function servir({ charger = true, panne = false, series = [], sections = {}, droits = {}, produit = {}, reponses, lignes, total, chargement } = {}) {
   const article = { ...PRODUIT, ...produit }
   return vi.spyOn(api, 'get').mockImplementation((url, options) => {
     if (url.endsWith('/promis/')) {
@@ -41,6 +41,7 @@ function servir({ charger = true, panne = false, series = [], sections = {}, dro
       const results = toutes.slice((page - 1) * 2, page * 2)
       return Promise.resolve({ data: { count: toutes.length, next: page * 2 < toutes.length ? 'suite' : null, results } })
     }
+    if (url === '/stock/gestes/a-charger/' && chargement) return Promise.resolve({ data: chargement })
     if (url === '/stock/produits/9/') return Promise.resolve({ data: article })
     return Promise.resolve({ data: reponses ?? { count: total ?? 1, results: [article] } })
   })
@@ -321,5 +322,30 @@ describe('Demander au bureau, sans réseau (fiche au téléphone)', () => {
     await demander('3')
     expect(screen.getByRole('alert').textContent).toBe('La première demande est déjà au bureau. Pour changer la quantité, appelez le bureau.')
     expect(ecrire).toHaveBeenCalledTimes(appels)
+  })
+})
+
+describe('Chercher au téléphone : rejeu contre un vrai serveur', () => {
+  it('la fiche ouverte directement revient à l’accueil du téléphone', async () => {
+    servir()
+    monter()
+    await screen.findByText('OND-HW-6K')
+    fireEvent.click(screen.getByRole('button', { name: /Revenir|Retour/ }))
+    expect(screen.getByTestId('ici').textContent).toBe('/stock/aujourdhui')
+  })
+
+  it('dit les articles mis de côté, pour que le compte tombe juste', async () => {
+    servir({ produit: { quantite_stock: 7, quantite_disponible: 1, quantite_reservee: 4, quantite_mise_de_cote: 2 } })
+    monter()
+    expect(await screen.findByText('Sous le seuil de 3. 4 sont promis, 2 mis de côté.')).toBeTruthy()
+  })
+
+  it('tout étant chargé, pas de bouton doré « Charger pour… »', async () => {
+    const api_ = servir({ chargement: { charge: true, lignes: [] } })
+    monter()
+    await screen.findByText('OND-HW-6K')
+    await screen.findByText('Villa Idrissi')
+    await vi.waitFor(() => expect(api_.mock.calls.some(([u]) => u === '/stock/gestes/a-charger/')).toBe(true))
+    await vi.waitFor(() => expect(screen.queryByRole('link', { name: /^Charger pour/ })).toBeNull())
   })
 })

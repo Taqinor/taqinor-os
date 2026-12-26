@@ -1,10 +1,13 @@
 import { genreArticle } from '../../dessin/genreArticle'
-import { compte, nomCourt, quantite } from '../../commun/mots'
+import { compte, equipeDite, lieu, nomCourt, quantite } from '../../commun/mots'
 import {
   majQuand, manques, nombre, partiesManque, quand, quandArrive, resume, versCharger, versRendre,
 } from './phrases'
 
 const fiche = (a) => (a?.produit_id ? `/stock/produits/${a.produit_id}` : null)
+
+const ouvertes = (d) => (d.comptages ?? []).filter((c) => nombre(c.comptes) < nombre(c.total))
+const auDepot = (c) => lieu(c.lieu ?? '') === 'Dépôt'
 
 /* « À faire, par urgence » : retard, livraisons, chargements prêts, retours, puis ce qui manque.
    `or` = le bouton doré que ce compte peut faire depuis cette ligne (sinon absent). */
@@ -60,14 +63,18 @@ export function lignesDuJour(d) {
     const to = droits.charger ? versRendre(r) : null
     return {
       cle: `rendre-${r.installation_id}`, genre: genreArticle(r.articles?.[0]), to,
-      titre: `Rendre, ${r.equipe ? `Équipe ${r.equipe}` : r.emplacement?.nom ?? r.nom}`, phrase: resume(r.articles, 'quantite'),
+      titre: `Rendre, ${r.equipe ? equipeDite(r.equipe) : r.emplacement?.nom ?? r.nom}`, phrase: resume(r.articles, 'quantite'),
       or: to ? 'Rendre du matériel' : null,
     }
   })
   const debut = d.comptage_initial
+  // La feuille du dépôt déjà ouverte dit le compte, pas le bilan du démarrage.
+  const feuille = ouvertes(d).find(auDepot)
+  const compte_ = feuille ?? debut
   const initial = debut && !debut.fini && droits.compter ? [{
-    cle: 'comptage-initial', genre: null, titre: 'Comptage de départ', to: '/stock/inventaire',
-    phrase: `${quantite(debut.comptes)} articles comptés sur ${quantite(debut.total)}`,
+    cle: 'comptage-initial', genre: null, titre: 'Comptage de départ',
+    to: feuille ? `/stock/inventaire?comptage=${feuille.id}` : '/stock/inventaire',
+    phrase: `${feuille ? 'Dépôt : ' : ''}${quantite(compte_.comptes)} articles comptés sur ${quantite(compte_.total)}`,
     or: 'Continuer le comptage',
   }] : []
   return [...initial, ...retards, ...livraisons, ...prets, ...retours, ...bloques]
@@ -75,6 +82,8 @@ export function lignesDuJour(d) {
 
 /** Ce que dit la tuile « Compter » : le comptage ouvert, sinon le comptage de départ pas fini. */
 export function comptageEnCours(d) {
-  const c = d.comptages?.[0] ?? (d.comptage_initial && !d.comptage_initial.fini ? d.comptage_initial : null)
+  const libres = ouvertes(d)
+  const c = libres.find(auDepot) ?? libres[0] ?? d.comptages?.[0]
+    ?? (d.comptage_initial && !d.comptage_initial.fini ? d.comptage_initial : null)
   return c && nombre(c.total) > 0 ? c : null
 }

@@ -16,6 +16,9 @@ export default function ChoixLieu({ onComptage }) {
   const { creer, envoi, refus, aReprendre, horsLigne } = useCreation()
   const auj = todayLocalIso()
 
+  // `peut_compter` absent : le lieu reste proposé, le serveur tranche.
+  const lieux = donnees?.filter((l) => l.peut_compter !== false)
+
   const choisir = async (l) => {
     const id = l.comptage_en_cours?.id ?? await creer(l)
     if (id) onComptage(id)
@@ -23,12 +26,12 @@ export default function ChoixLieu({ onComptage }) {
 
   return (
     <div className="st-tc st-tc--choix">
-      <TeteTelephone titre="Compter quel lieu ?" retour="/stock" />
-      <EtatLecture chargement={chargement && !donnees} erreur={erreur} relire={relire} vide={donnees && !donnees.length ? 'Aucun lieu à compter.' : null} />
+      <TeteTelephone titre="Compter quel lieu ?" retour="/stock/aujourdhui" />
+      <EtatLecture chargement={chargement && !donnees} erreur={erreur} relire={relire} vide={lieux && !lieux.length ? 'Aucun lieu à compter.' : null} />
       {refus && <p className="st-tc__refus" role="alert">{refus}</p>}
       {aReprendre && <Link className="st-bouton st-bouton--contour" to={`/stock/inventaire?comptage=${aReprendre}`}>Reprendre ce comptage</Link>}
       {horsLigne && <p className="st-tc__refus" role="status">Sans réseau : seuls les comptages déjà ouverts se reprennent.</p>}
-      {(donnees ?? []).map((l) => {
+      {(lieux ?? []).map((l) => {
         const [etat, sous] = textesLieu(l, auj, heure)
         return (
           <button key={l.id} type="button" className="st-tc__lieu" disabled={envoi || (horsLigne && !l.comptage_en_cours)} onClick={() => choisir(l)}>

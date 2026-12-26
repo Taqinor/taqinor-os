@@ -72,4 +72,7 @@ export const heure = (instant) => (instant ? heureMaroc(instant) : null)
 /** « chiffres de 08:40 » */
 export const chiffresDe = (instant) => (instant ? `chiffres de ${heure(instant)}` : null)
 /** « Dépôt principal » se dit « Dépôt » à l'écran. */
+/** « Équipe Youssef », que le serveur nomme l'équipe « Youssef » ou « Équipe Youssef ». */
+export const equipeDite = (nom) => (nom ? (/^équipe(\s|$)/i.test(nom) ? nom : `Équipe ${nom}`) : null)
+
 export const lieu = (nom) => String(nom ?? '').replace(/^dépôt principal$/i, 'Dépôt')

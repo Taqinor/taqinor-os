@@ -58,7 +58,14 @@ export function phrase(p) {
   const morceaux = []
   if (disponible !== null && seuil > 0 && disponible < seuil) morceaux.push(`Sous le seuil de ${quantite(seuil, unite)}.`)
   if (manque > 0) morceaux.push(`Il en manque ${quantite(manque, unite)}.`)
-  if (disponible !== null && promis > 0) {
+  const cote = toNumber(p.quantite_mise_de_cote) ?? 0
+  if (disponible !== null && cote > 0) {
+    // Avec du mis de côté, on le nomme : disponible + promis + mis de côté = en stock.
+    const dits = (n, mot) => `${quantite(n, unite)} ${n < 2 ? 'est' : 'sont'} ${mot}`
+    morceaux.push(promis > 0
+      ? `${dits(promis, 'promis')}, ${quantite(cote, unite)} mis de côté.`
+      : `${dits(cote, 'mis de côté')}.`)
+  } else if (disponible !== null && promis > 0) {
     const texte = quantite(promis, unite)
     if (disponible === 0) morceaux.push('Tout est promis.')
     else if (/[^\d\s.,]/.test(texte)) morceaux.push(`Le reste, ${texte}, est promis.`)

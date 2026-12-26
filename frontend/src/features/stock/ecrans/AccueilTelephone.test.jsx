@@ -235,3 +235,32 @@ describe('AccueilTelephone — phrases et liens du magasinier', () => {
     expect(within(liste).getByRole('link', { name: /En retard de 4 jours/ })).toHaveAttribute('href', '/stock/produits/16')
   })
 })
+
+describe('AccueilTelephone — rejeu contre un vrai serveur', () => {
+  it('la tuile Compter et la ligne disent le compte de la même feuille, avec son lieu', async () => {
+    const [feuille] = serveur.comptages
+    servir({ ...serveur,
+      comptages: [{ ...feuille, id: 70, lieu: 'Camionnette 1', comptes: 7, total: 7 }, { ...feuille, id: 71, lieu: 'Dépôt principal', comptes: 2, total: 13 }],
+      comptage_initial: { comptes: 0, total: 13, fini: false } })
+    monter()
+    await screen.findByRole('region', { name: 'À faire, par urgence' })
+    expect(screen.getByRole('link', { name: /^Compter/ })).toHaveTextContent('2 sur 13')
+    const ligne = screen.getByRole('link', { name: /Comptage de départ/ })
+    expect(ligne).toHaveTextContent('Dépôt : 2 articles comptés sur 13')
+    expect(ligne).toHaveAttribute('href', '/stock/inventaire?comptage=71')
+  })
+
+  it('la tuile Compter nomme une camionnette, jamais le dépôt (planche)', async () => {
+    servir({ ...serveur, comptages: [{ ...serveur.comptages[0], lieu: 'Camionnette 1', comptes: 3, total: 7 }] })
+    monter()
+    await screen.findByRole('region', { name: 'À faire, par urgence' })
+    expect(screen.getByRole('link', { name: /^Compter/ })).toHaveTextContent('Camionnette 1 : 3 sur 7')
+  })
+
+  it('sans chantier servi, n’affirme rien sur aujourd’hui et garde « Chercher »', async () => {
+    servir({ ...technicien, a_charger: [], sans_chargement: [] })
+    monter('Youssef')
+    expect(await screen.findByText('Rien à charger d’annoncé pour l’instant.')).toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent('Aucun chantier')
+  })
+})

@@ -50,7 +50,7 @@ export default function Chercher() {
   return (
     <div className="ch-page">
       <div className="ch-barre">
-        <button type="button" className="ch-retour" aria-label="Retour" onClick={() => (key === 'default' ? naviguer('/stock') : naviguer(-1))}>
+        <button type="button" className="ch-retour" aria-label="Retour" onClick={() => (key === 'default' ? naviguer('/stock/aujourdhui') : naviguer(-1))}>
           <Icone nom="gauche" taille={24} trait={2} />
         </button>
         <label className="ch-champ">

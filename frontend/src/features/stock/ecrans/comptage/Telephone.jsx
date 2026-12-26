@@ -78,7 +78,7 @@ export default function Telephone({ comptage, ligne: demandee, aller, avis, onFi
           <h1>{titreComptage(session)}</h1>
           <EtatEnvoi apres={chiffresDe(comptage.lueA)} />
         </div>
-        <button type="button" className="st-tc__finir" onClick={onFinir}>Finir plus tard</button>
+        <button type="button" className="st-tc__finir" onClick={onFinir}>{total > 0 && comptes === total ? 'Terminé' : 'Finir plus tard'}</button>
       </header>
       <button type="button" className="st-tc__avance" aria-expanded={tous} onClick={() => setTous((v) => !v)}>
         <Segments lignes={lignes} courant={idCourant} />

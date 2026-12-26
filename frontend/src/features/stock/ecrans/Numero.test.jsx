@@ -107,7 +107,7 @@ describe('Numero — bureau', () => {
 
   it('numéro inconnu, numéro partiel, panne', async () => {
     const inconnu = monter(Numero, 'ZZZ')
-    expect(await screen.findByText("Ce numéro n'est pas chez nous.")).toBeInTheDocument()
+    expect(await screen.findByText("Ce numéro n'est pas au registre du dépôt.")).toBeInTheDocument()
     inconnu.unmount()
     const partiel = monter(Numero, 'BAT-000')
     expect(await screen.findByText('3 numéros contiennent « BAT-000 ».')).toBeInTheDocument()
@@ -255,5 +255,15 @@ describe('Numero — téléphone, parc refusé', () => {
     expect(await screen.findByRole('heading', { name: 'Posé ou sorti' })).toBeInTheDocument()
     expect(screen.getByText('Votre compte ne voit pas le parc installé.', { selector: '.st-numtel__reclamation' })).toBeInTheDocument()
     expect(screen.queryByText(/Réclamation : aucune/)).toBeNull()
+  })
+})
+
+describe('Numero — absent des réponses, pas « pas chez nous »', () => {
+  it('dit que le numéro n’est pas au registre, et le parc refusé', async () => {
+    refus = ['/sav/equipements/']
+    monter(Numero, 'ZZZ')
+    expect(await screen.findByText("Ce numéro n'est pas au registre du dépôt.")).toBeInTheDocument()
+    expect(screen.getByText('Votre compte ne voit pas le parc installé.')).toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent('pas chez nous')
   })
 })

@@ -26,12 +26,19 @@ export default function Article({ id, onNom }) {
   const nom = nomCourt(p)
   useEffect(() => { if (nom) onNom(nom) }, [nom, onNom])
 
-  if (!p) return <EtatLecture chargement={produit.chargement} erreur={produit.erreur} relire={produit.relire} />
-
   const droits = jourJ.donnees?.droits
   const lignes = promis.donnees?.lignes ?? []
   const sien = lignes.find((l) => l.votre_chantier)
   const proche = sien ?? (droits?.gerer_le_magasin ? lignes[0] : null)
+  // Ce chantier a-t-il encore quelque chose à charger ? Sans réponse, le bouton reste.
+  const vise = droits?.charger ? proche?.installation_id : null
+  const lireListe = useCallback(() => lectures.aCharger(vise), [vise])
+  const aCharger = useLecture(vise ? lireListe : null).donnees
+  const toutCharge = aCharger?.charge === true
+    || Boolean(aCharger?.lignes?.length && aCharger.lignes.every((l) => !(Number(l.quantite) > 0)))
+
+  if (!p) return <EtatLecture chargement={produit.chargement} erreur={produit.erreur} relire={produit.relire} />
+
   const arrivage = prochainArrivage(p)
   const serie = series.donnees
   const serieRefusee = series.erreur?.response?.status === 403
@@ -91,7 +98,7 @@ export default function Article({ id, onNom }) {
         </div>
       ) : null}
       {numeros && serie ? <Numeros series={serie.lignes} /> : null}
-      {droits?.charger ? (
+      {droits?.charger && !toutCharge ? (
         <Link className="st-bouton st-bouton--or ch-or" to={proche ? `/stock/charger?chantier=${proche.installation_id}` : '/stock/charger'}>
           Charger pour {proche ? proche.nom : 'un chantier'}
         </Link>
