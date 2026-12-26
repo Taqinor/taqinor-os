@@ -1,6 +1,7 @@
 // Magasinier, lundi 28 à 08:40 : la table de vérité, dans la forme de aujourdhui_stock.json.
 const art = (produit_id, nom, champ, n, unite = 'u') => ({ produit_id, nom, [champ]: n, unite })
 const chantier = (id, nom, ville, date_pose, prets, total, commence_par, manque) => ({
+  jour: date_pose === '2026-12-29' ? 'demain' : null,
   installation: { id, reference: `CHT-202612-00${id}`, nom, ville, date_pose }, equipe: 'Youssef',
   articles_total: total, articles_prets: prets, commence_par, charge: false, manque,
 })

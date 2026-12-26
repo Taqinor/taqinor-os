@@ -2,6 +2,7 @@
 const manque = { produit_id: 6, nom: 'Coffret AC', quantite: 1, unite: 'u', commande: 'non', arrivee_prevue: null, au_plus_tot: '2026-12-30' }
 const art = (produit_id, nom, reste, unite = 'u') => ({ produit_id, nom, reste, unite })
 const chantier = (id, nom, ville, date_pose, equipe, total, prets, commence_par, charge = false, manque = []) => ({
+  jour: date_pose === '2026-12-29' ? 'demain' : null,
   installation: { id, reference: `CHT-202612-00${id}`, nom, ville, date_pose }, equipe, articles_total: total, articles_prets: prets, commence_par, charge, manque,
 })
 const commander = (produit_id, nom, sku, unite, quantite, raison, seuil) => ({ produit_id, nom, sku, unite, quantite, raison, etat: 'a_commander', regle_quantite: `On vise ${2 * seuil} : deux fois le seuil.` })
