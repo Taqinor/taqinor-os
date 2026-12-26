@@ -292,3 +292,15 @@ describe('Numero — garantie de l’appareil', () => {
     } finally { PRODUIT.garantie_mois = durable }
   })
 })
+
+describe('Numero — article non suivi par numéro', () => {
+  it('ne dit jamais que le compte ne tombe pas juste', async () => {
+    registre = []
+    PRODUIT.suivi_serie = false
+    try {
+      monter(Numero, SERIE)
+      expect(await screen.findByText('Cet article n’est pas suivi par numéro de série.')).toBeInTheDocument()
+      expect(screen.queryByText(/le compte/)).toBeNull()
+    } finally { delete PRODUIT.suivi_serie }
+  })
+})
