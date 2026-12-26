@@ -11,8 +11,7 @@ from apps.installations.nom_client import nom_personne
 from apps.installations.prochaine_action import preparations_chantiers
 
 from .bilan_chantier import reste_charge
-from .lieux import lieu_servi
-from .models import EmplacementStock
+from .lieux import camionnette_de_la_pose, lieu_servi
 from .models_gestes import GesteStock, PreparationChargement
 from .profil_article import noms_courts
 from .selectors import produits_qs
@@ -85,19 +84,6 @@ def _lignes(company, installation, user, marques):
     return lignes
 
 
-def _camionnette(company, pose):
-    """Celle de la pose retenue, sinon celle de son équipe, sinon aucune."""
-    if pose is None:
-        return None
-    if pose.camionnette_id:
-        return lieu_servi(pose.camionnette)
-    if not pose.equipe_ref_id:
-        return None
-    return lieu_servi(EmplacementStock.objects.filter(
-        company=company, archived=False, profil__equipe_id=pose.equipe_ref_id,
-    ).select_related('profil').order_by('pk').first())
-
-
 def _commence_par(company, installation, marques):
     """Auteur de la première marque « prêt » ou du premier chargement."""
     premiers = [(m.created_at, m.par) for m in list(marques.values())[:1]]
@@ -131,7 +117,7 @@ def liste_a_charger(company, installation, user):
     return {
         'installation': _entete(installation, pose),
         'equipe': equipe_de_pose(pose) if pose else None,
-        'camionnette': _camionnette(company, pose),
+        'camionnette': lieu_servi(camionnette_de_la_pose(company, pose)),
         'commence_par': _commence_par(company, installation, marques),
         'articles_total': len(lignes),
         'articles_prets': sum(1 for li in lignes if li['pret']),

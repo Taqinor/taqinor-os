@@ -152,7 +152,9 @@ LIGNE_INVENTAIRE = corps('ProduitInventaireLigneCorps',
 
 from .fournisseur_scm import ScmProduitTcoMixin  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
 from .negoce import AtpProduitMixin  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
-from .promis import QuantitesProduitMixin  # noqa: E402 — fin de module (anti-cycle)
+from .promis import (  # noqa: E402 — fin de module (anti-cycle)
+    CHAMPS_DE_TRI, TRI_PRODUITS, TRIS_PRODUITS, QuantitesProduitMixin,
+)
 
 
 def _texte_champ(valeur):
@@ -341,7 +343,8 @@ def _texte_references(comptes):
                                                      ['a_commander', 'bas_en_route', 'bon',
                                                       'seuil_a_definir']),
                                                    P('emplacement', INT, False,
-                                                     'Id d\'un lieu : seuls les articles présents dans ce lieu')]))
+                                                     'Id d\'un lieu : seuls les articles présents dans ce lieu'),
+                                                   P('ordering', STR, False, TRI_PRODUITS, TRIS_PRODUITS)]))
 class ProduitViewSet(QuantitesProduitMixin, MasquePrixVenteProduitMixin,  # D-ACAL-152 — prix de vente masqués
                      MasqueAchatRapportsProduitMixin, ScmProduitTcoMixin, AtpProduitMixin, EntiteScopeMixin,
                      IdempotentCreateMixin, CompanyScopedModelViewSet):
@@ -375,9 +378,7 @@ class ProduitViewSet(QuantitesProduitMixin, MasquePrixVenteProduitMixin,  # D-AC
     # l'enveloppe `public.f_unaccent` ; sinon il délègue au parent.
     filter_backends = [RechercheProduitSansAccents, filters.OrderingFilter]
     search_fields = ['nom', 'sku', 'description', 'categorie__nom']
-    ordering_fields = [
-        'nom', 'quantite_stock', 'prix_vente', 'date_creation', 'disponible'
-    ]
+    ordering_fields = list(CHAMPS_DE_TRI)
     ordering = ['nom']
 
     parser_classes = [JSONParser]

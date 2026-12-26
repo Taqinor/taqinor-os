@@ -41,6 +41,15 @@ def _en_retard(company, ids):
     return set(lignes.values_list('produit_id', flat=True))
 
 
+def rangs_d_urgence(company, produits):
+    """``{produit_id: rang}``, 0 = le plus urgent : en retard (la définition du
+    compteur), à commander, bas mais en route, seuil à définir, bon."""
+    etats = etats_des_articles(company, produits)
+    retards = _en_retard(company, [p for p, e in etats.items() if e == 'bas_en_route'])
+    rangs = {'a_commander': 1, 'bas_en_route': 2, 'seuil_a_definir': 3, 'bon': 4}
+    return {pid: 0 if pid in retards else rangs[etat] for pid, etat in etats.items()}
+
+
 def compteurs_des_articles(company, produits):
     """Les compteurs de la liste. ``en_retard`` est une partie de
     ``bas_en_route`` ; ``a_verifier`` compte les articles qui ont un point ouvert."""

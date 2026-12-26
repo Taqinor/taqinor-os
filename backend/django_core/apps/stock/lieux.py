@@ -79,11 +79,32 @@ def tracer_le_lieu(mouvement, emplacement):
 
 
 def camionnettes_des_equipes(company, equipes):
-    """Ids des lieux (hors dépôt principal) rattachés à l'une de ces équipes."""
+    """Ids des lieux (hors dépôt principal et archivés) rattachés à l'une de ces équipes."""
     from .models import ProfilLieu
     return set(ProfilLieu.objects.filter(
         company=company, equipe__in=equipes, emplacement__is_principal=False,
+        emplacement__archived=False,
     ).values_list('emplacement_id', flat=True))
+
+
+def camionnette_de_la_pose(company, pose):
+    """LA camionnette d'une pose : celle dite sur l'intervention, sinon celle de
+    son équipe, sinon celle de l'équipe du technicien. ``None`` sans pose, sans
+    camionnette, ou quand deux sont possibles."""
+    from apps.installations.selectors_portee import equipes_du_compte
+    from .models import EmplacementStock
+    if pose is None:
+        return None
+    if pose.camionnette_id:
+        return pose.camionnette
+    ids = set()
+    if pose.equipe_ref_id:
+        ids = camionnettes_des_equipes(company, [pose.equipe_ref_id])
+    if not ids and pose.technicien_id:
+        ids = camionnettes_des_equipes(company, equipes_du_compte(pose.technicien))
+    if len(ids) != 1:
+        return None
+    return EmplacementStock.objects.select_related('profil').get(company=company, pk=ids.pop())
 
 
 def lieux_ouverts(company):

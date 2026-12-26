@@ -301,6 +301,40 @@ class PromisCompteursEtTri(Base):
         descend = self.api.get(PRODUITS, {'ordering': '-disponible'}).json()['results']
         self.assertEqual([p['id'] for p in descend], [b.pk, c.pk, a.pk])
 
+    def _cinq_etats(self, suffixe=''):
+        retard = self.article(f'Retard{suffixe}', 0, 4, route=10)
+        BonCommandeFournisseur.objects.filter(lignes__produit=retard).update(
+            date_livraison_prevue=date_(2020, 1, 1))
+        return [retard, self.article(f'Commander B{suffixe}', 0, 4), self.article(f'Commander A{suffixe}', 1, 4),
+                self.article(f'Route{suffixe}', 0, 4, route=10), self.article(f'Regler{suffixe}', 3, 0),
+                self.article(f'Bon{suffixe}', 9, 1)]
+
+    def test_le_tri_par_urgence(self):
+        retard, b, a, route, regler, bon = self._cinq_etats()
+
+        def noms(**params):
+            return [p['nom'] for p in self.api.get(PRODUITS, params).json()['results']]
+
+        attendu = [p.nom for p in (retard, a, b, route, regler, bon)]
+        self.assertEqual(noms(ordering='urgence'), attendu)
+        self.assertEqual(noms(ordering='-urgence'), [p.nom for p in (bon, regler, route, a, b, retard)])
+        self.assertEqual(noms(ordering='urgence', page_size=4) + noms(ordering='urgence', page_size=4, page=2),
+                         attendu)
+        self.assertEqual(noms(ordering='urgence', etat='a_commander'), [a.nom, b.nom])
+
+    def test_le_tri_par_urgence_en_requetes_constantes(self):
+        def compter():
+            with CaptureQueriesContext(connection) as requetes:
+                self.assertEqual(self.api.get(PRODUITS, {'ordering': 'urgence'}).status_code, 200)
+            return len(requetes)
+
+        self._cinq_etats()
+        compter()
+        peu = compter()
+        for i in range(3):
+            self._cinq_etats(f' {i}')
+        self.assertEqual(compter(), peu)
+
 
 class SeuilsAReglerEtProposes(Base):
     """``GET seuils/`` : à définir, proposé d'après les chantiers, ou muet."""
