@@ -6,7 +6,7 @@ import { useIsAdmin } from '../../../../hooks/useHasPermission'
 import { todayLocalIso } from '../../../../lib/dateLocale'
 import { lectures } from '../../commun/api'
 import useLecture from '../../commun/useLecture'
-import { compte, heure, libre, majuscule, quantite, uniteDe } from '../../commun/mots'
+import { compte, enClair, heure, libre, majuscule, quantite, uniteDe } from '../../commun/mots'
 import { Coche, Stock, Triangle } from './Signes'
 import { aAppliquer, codeCase, ecartDe, enPhrase, nomDit, jourCourt, motEcart, personnes, RAISONS, sensDe, signe, stockDit } from './regles'
 
@@ -41,7 +41,7 @@ function Mouvements({ produit, lieuId }) {
           {lignes.map(({ g, a, reste, manque }) => (
             <tr key={g.cle}>
               <td>{[jourCourt(g.date), heure(g.date)].filter(Boolean).join(', ')}</td>
-              <td>{[GENRES[g.genre] ?? majuscule(g.genre), g.installation?.nom || g.note].filter(Boolean).join(', ')}</td>
+              <td>{[GENRES[g.genre] ?? majuscule(g.genre), g.installation?.nom || enClair(g.note)].filter(Boolean).join(', ')}</td>
               <td>{g.deplace || a.quantite === undefined ? a.quantite : signe(a.quantite)}</td>
               <td><Stock disponible={reste} manque={manque} /></td>
             </tr>

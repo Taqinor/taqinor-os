@@ -54,10 +54,10 @@
 .stock-l5 .sfi-commande { flex: none; display: flex; flex-direction: column; gap: 10px; }
 .stock-l5 .sfi .sfi-calcul { padding: 10px 14px; border-radius: 12px; background: var(--st-surface-2); font-size: 13px; line-height: 1.45; }
 .stock-l5 .sfi-commande__ligne { display: flex; gap: 8px; }
-.stock-l5 .sfi-commande .sfi-compteur { flex: none; width: 136px; border-radius: 14px; box-shadow: inset 0 0 0 1px rgb(12 19 53 / .18); }
+.stock-l5 .sfi-commande .sfi-compteur { flex: none; width: 136px; height: 56px; border-radius: 14px; box-shadow: inset 0 0 0 1px rgb(12 19 53 / .18); }
 .stock-l5 .sfi-commande .sfi-compteur svg { stroke-width: 1.9; }
 .stock-l5 .sfi-commande .sfi-compteur input { width: 45px; }
-.stock-l5 .sfi-or { box-sizing: border-box; padding-top: 5px; flex: 1; height: 52px; display: flex; align-items: center; justify-content: center; border-radius: 14px; background: var(--st-or); box-shadow: var(--st-ombre-or); font-weight: 700; font-size: 14px; color: var(--st-or-texte); }
+.stock-l5 .sfi-or { box-sizing: border-box; padding-top: 5px; flex: 1; height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 14px; background: var(--st-or); box-shadow: var(--st-ombre-or); font-weight: 700; font-size: 14px; color: var(--st-or-texte); }
 .stock-l5 .sfi .sfi-commande__chez { text-align: center; font-size: 12px; color: var(--st-texte-3); }
 
 .stock-l5 .sfi-milieu { flex: 0 1 512px; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 16px; }

@@ -139,7 +139,7 @@ export async function installer(page, adresse) {
 
 /** Ferme l'appli sans réseau, la rouvre : le geste doit toujours attendre ; puis le réseau revient. */
 export async function fermerRouvrirPuisReseau({ ctx, nouvelle }, page, adresse, serveur, attendu,
-  horsReseau = 'Sans réseau : gardé sur le téléphone') {
+  horsReseau = 'Sans réseau : gardé sur le téléphone', rouvert = horsReseau) {
   // Hors réseau, l'écran le dit (A2-DECISIONS, règle 5) ; le compte « à envoyer » se lit dès que le réseau revient.
   // Un écran du bureau dit la même chose autrement : l'appelant passe alors SES mots.
   await expect(ecran(page)).toContainText(horsReseau, T)
@@ -148,7 +148,8 @@ export async function fermerRouvrirPuisReseau({ ctx, nouvelle }, page, adresse, 
   const rouverte = await nouvelle()
   await rouverte.goto(adresse)
   // `soft` : l'écran manquant rougit l'étape, et la suite (rien de perdu, un seul envoi) est tout de même vérifiée.
-  await expect.soft(rouverte.getByText(horsReseau).first(), 'appli rouverte sans réseau : l’état d’envoi est dit').toBeVisible(T)
+  await expect.soft(rouverte.getByText(rouvert).first(), 'appli rouverte sans réseau : l’état d’envoi est dit').toBeVisible(T)
+  if (process.env.VUE_HORS_RESEAU) await rouverte.screenshot({ path: process.env.VUE_HORS_RESEAU })
   expect(await serveur(), 'toujours rien au serveur').toEqual(attendu.avant)
   // Le réseau revient, le serveur tarde à répondre : le geste gardé se compte à l'écran. La réponse est retenue
   // moins longtemps que le délai d'abandon de l'appli (20 s), pour ne pas fabriquer une coupure de plus.

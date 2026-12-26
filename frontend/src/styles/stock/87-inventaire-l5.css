@@ -51,7 +51,7 @@
 .stock-l5 .st-inv__colonnes [data-colonne='case'] { width: 90px; }
 .stock-l5 .st-inv__case { flex: none; width: 90px; font-size: 14px; color: var(--st-texte-2); white-space: nowrap; overflow: hidden; }
 .stock-l5 .st-inv__attendu { flex: none; width: 80px; text-align: right; font-size: 14px; color: var(--st-texte-2); }
-.stock-l5 .st-inv__compte { flex: none; width: 80px; text-align: right; font: 700 18px var(--st-titre); }
+.stock-l5 .st-inv__compte { flex: none; width: 80px; text-align: right; font: 700 18px var(--st-titre); font-variant-numeric: tabular-nums; }
 .stock-l5 button.st-inv__compte { height: 44px; padding: 0; border: 0; background: transparent; color: var(--st-texte); cursor: pointer; }
 .stock-l5 .st-inv__ecart { flex: none; box-sizing: border-box; width: 150px; padding-left: 26px; font-size: 13px; line-height: 17px; }
 .stock-l5 .st-inv__etat { flex: none; width: 150px; font-size: 13px; line-height: 17px; }
@@ -100,7 +100,7 @@
 .stock-l5 .st-inv__mvt td:nth-child(2) { color: var(--st-texte-2); }
 .stock-l5 .st-inv__mvt td:nth-child(3) { text-align: right; font-weight: 600; }
 .stock-l5 .st-inv__mvt td:nth-child(4) { text-align: right; font-weight: 700; }
-.stock-l5 .st-inv__appliquer { width: 100%; height: 52px; margin-top: 10px; border-radius: 14px; justify-content: center; font: 700 14px var(--st-police); }
+.stock-l5 .st-inv__appliquer { width: 100%; height: 56px; margin-top: 10px; border-radius: 14px; justify-content: center; font: 700 14px var(--st-police); }
 .stock-l5 .st-inv__legende { margin: 8px 0 0; text-align: center; font-size: 13px; line-height: 17px; color: var(--st-texte-2); }
 .stock-l5 .st-inv__refus { margin: 8px 0 0; font-size: 13px; color: var(--st-manque); }
 .stock-l5 .st-inv__fait { margin: 8px 0 0; font-weight: 700; color: var(--st-ok); }

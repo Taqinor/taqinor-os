@@ -141,7 +141,7 @@ export default function Journal({ filtres, onFiltre, personnes, chantiers, artic
             </div>
           ) : null}
           {enJours(j.lignes).map((jour) => (
-            <div key={jour.cle} role="rowgroup" className="mv-jour">
+            <div key={jour.cle} className="mv-jour">
               <div role="row"><span role="cell" className="mv-jour__titre">{titreJour(jour.cle, auj)}</span></div>
               {jour.blocs.map((b) => {
                 if (b.paire) return <Paire key={b.cle} paire={b.paire} onAnnuler={magasin ? annuler : null} />

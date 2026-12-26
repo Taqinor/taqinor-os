@@ -29,6 +29,7 @@
 .stock-l5 .pr-ligne { height: 54px; box-sizing: border-box; border-bottom: 1px solid var(--st-filet); cursor: pointer; }
 .stock-l5 .pr-table--serre .pr-ligne { height: 46px; }
 .stock-l5 .pr-ligne[aria-selected='true'] { background: rgb(226, 231, 248); box-shadow: inset 3px 0 0 var(--st-nuit); }
+.stock-l5 .pr-coche { flex: none; display: flex; align-self: stretch; }
 .stock-l5 .pr-case { flex: none; width: 44px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; margin: 0; padding-left: 6px; }
 .stock-l5 .pr-case input { width: 18px; height: 18px; min-height: 0; margin: 0; accent-color: var(--st-nuit); }
 .stock-l5 .pr-col { min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; white-space: nowrap; overflow: hidden; font: 500 14px/1.25 var(--st-police); font-variant-numeric: tabular-nums; }
@@ -41,7 +42,7 @@
 .stock-l5 .pr-ligne .pr-col--article a { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: 0; color: var(--st-texte); text-decoration: none; }
 .stock-l5 .pr-col--article a span { overflow: hidden; text-overflow: ellipsis; font: 600 14px/1.25 var(--st-police); }
 .stock-l5 .pr-col small { margin-top: 2px; font: 400 12px/1.25 var(--st-police); color: var(--st-texte-3); }
-.stock-l5 .pr-col--dispo strong { font: 700 20px/1.1 var(--st-titre); letter-spacing: -0.015em; }
+.stock-l5 .pr-col--dispo strong { font: 700 20px/1.1 var(--st-titre); font-variant-numeric: tabular-nums; letter-spacing: -0.015em; }
 .stock-l5 .pr-col--dispo strong[data-manque] { color: var(--st-manque); }
 .stock-l5 .pr-col--dispo small { margin-top: 1px; }
 .stock-l5 .pr-ligne[aria-selected='true'] :is(small, .st-etat-article small, span[data-zero]) { color: var(--st-texte-2); }
@@ -96,9 +97,9 @@
 .stock-l5 .pr-commander { display: flex; flex-direction: column; gap: 10px; }
 .stock-l5 .pr-commander > div { display: flex; gap: 12px; }
 .stock-l5 .pr-note { box-sizing: border-box; min-height: 60px; padding: 11px 14px !important; border-radius: 12px; background: var(--st-surface-2); font-size: 13px; line-height: 1.5; white-space: pre-line; }
-.stock-l5 .pr-commander .st-compteur { flex: none; width: 136px; border-radius: 14px; }
+.stock-l5 .pr-commander .st-compteur { flex: none; width: 136px; height: 56px; border-radius: 14px; }
 .stock-l5 .pr-commander .st-compteur:not([data-refus]) { box-shadow: inset 0 0 0 1px rgba(12, 19, 53, 0.18); }
-.stock-l5 .pr-commander .st-bouton--or { flex: 1; min-height: 52px; border-radius: 14px; text-decoration: none; }
+.stock-l5 .pr-commander .st-bouton--or { flex: 1; min-height: 56px; border-radius: 14px; text-decoration: none; }
 .stock-l5 .pr-commander > small { text-align: center; font-size: 12px; line-height: 1.25; color: var(--st-texte-3); }
 .stock-l5 .pr-fiche { height: 44px; margin: -4px 0 -8px; display: flex; align-items: center; justify-content: center; gap: 6px; font: 600 14px/1.25 var(--st-police); color: var(--st-lien); text-decoration: none; }
 

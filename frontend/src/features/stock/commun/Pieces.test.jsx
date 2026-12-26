@@ -1,8 +1,12 @@
 import { useState } from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
-import { Compteur } from './Pieces'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { AttenteBureau, Compteur } from './Pieces'
+import useEnvois from './useEnvois'
+import { trajet } from '../ecrans/mouvements/journal'
 import { libre, nombreDe, quantite, uniteDe } from './mots'
+
+vi.mock('./useEnvois', () => ({ default: vi.fn() }))
 
 function Essai() {
   const [v, setV] = useState(5)
@@ -27,6 +31,41 @@ describe('Compteur', () => {
     expect(screen.getByText('6')).toBeInTheDocument()
     taper('0')
     expect(screen.getByRole('button', { name: 'Un de moins' })).toBeDisabled()
+  })
+})
+
+describe('Compteur, touche « Suivant »', () => {
+  it('Entrée fait le geste de l’écran quand il est donné', () => {
+    const onEntree = vi.fn()
+    render(<Compteur valeur={5} onChange={() => {}} libelle="Quantité" onEntree={onEntree} />)
+    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' })
+    expect(onEntree).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('AttenteBureau', () => {
+  afterEach(() => useEnvois.mockReset())
+  const avec = (etat) => { useEnvois.mockReturnValue({ aEnvoyer: 0, sansReseau: false, refuses: [], ...etat }); render(<AttenteBureau />) }
+  it('rien n’attend : rien à l’écran', () => {
+    avec({})
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+  it('un geste gardé se dit, sans réseau puis au retour du réseau', () => {
+    avec({ aEnvoyer: 1 })
+    expect(screen.getByRole('status')).toHaveTextContent('1 à envoyer')
+    avec({ sansReseau: true, aEnvoyer: 1 })
+    expect(screen.getByText('Sans réseau : gardé sur cet ordinateur')).toBeInTheDocument()
+  })
+  it('un envoi refusé se compte dans le bandeau et s’ouvre sur sa raison', () => {
+    avec({ refuses: [{ cle: 'a', titre: 'Sortie', raison: 'Refusé par le stock.' }] })
+    expect(screen.getByText('1 envoi refusé')).toBeInTheDocument()
+    expect(screen.getByText('Refusé par le stock.')).toBeInTheDocument()
+  })
+})
+
+describe('journal', () => {
+  it('le motif du serveur se lit sans sigle, le numéro reste', () => {
+    expect(trajet({ genre: 'entree', articles: [], note: 'Réception REC-1 (BCF BCF-202612-0004)' })).toBe('Réception REC-1 (commande BCF-202612-0004)')
   })
 })
 

@@ -54,9 +54,11 @@ function Ligne({ p, lieuChoisi, camionnettes, choisie, cochee, choisir, cocher }
   const { lignes: places, detail } = ou(p, camionnettes)
   return (
     <div role="row" className="pr-ligne" aria-selected={choisie} onClick={() => choisir(p.id)}>
-      <label className="pr-case" onClick={(e) => e.stopPropagation()}>
-        <input type="checkbox" aria-label={`Cocher ${p.nom}`} checked={cochee} onChange={() => cocher(p)} />
-      </label>
+      <div role="cell" className="pr-coche">
+        <label className="pr-case" onClick={(e) => e.stopPropagation()}>
+          <input type="checkbox" aria-label={`Cocher ${p.nom}`} checked={cochee} onChange={() => cocher(p)} />
+        </label>
+      </div>
       <div role="cell" className="pr-col pr-col--vignette"><Vignette produit={p} taille={40} /></div>
       <div role="cell" className="pr-col pr-col--article">
         <Link to={`/stock/produits/${p.id}`} title={p.nom} onClick={(e) => e.stopPropagation()}><span>{p.nom}</span><small>{p.sku}</small></Link>
@@ -85,8 +87,10 @@ export default function Tableau({ liste, choisi, choisir, coches, cocher, cocher
     <section role="table" aria-label="Articles en stock" className={`pr-table${serre ? ' pr-table--serre' : ''}`}>
       <div className="pr-defile" onScroll={bas}>
         <div role="row" className="pr-tete">
-          <label className="pr-case"><input type="checkbox" aria-label="Cocher tous les articles" checked={tout} onChange={() => cocherTout(!tout)} /></label>
-          <div className="pr-col pr-col--vignette" />
+          <div role="columnheader" className="pr-coche">
+            <label className="pr-case"><input type="checkbox" aria-label="Cocher tous les articles" checked={tout} onChange={() => cocherTout(!tout)} /></label>
+          </div>
+          <div role="columnheader" aria-label="Image" className="pr-col pr-col--vignette" />
           {COLONNES.map((c) => (c.cle === 'stock' && lieuChoisi ? { cle: c.cle, libelle: titreLieu(lieuChoisi), lieu: true } : c)).map((c) => <EnTete key={c.cle} colonne={c} ordre={ordre || (TRI_PAR_URGENCE ? '' : 'nom')} trier={trier} avecEtats={avecEtats} />)}
         </div>
         <EtatLecture chargement={liste.chargement} erreur={liste.lignes.length ? null : liste.erreur} relire={liste.relire}
