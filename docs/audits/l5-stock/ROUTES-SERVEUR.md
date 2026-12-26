@@ -24,7 +24,7 @@ Préfixe : `/api/django/stock/`.
 | Mouvements, « Sortir » | `POST mouvements/` avec `installation`, `emplacement_source`, `accepter_depassement` | `sortie_pour_un_chantier.json` | ASTK275, 277 | lot 1 |
 | Mouvements, « Sortir » plusieurs articles | `POST gestes/sortir/` (tout ou rien, un seul 409 `depassement`, droit `stock_magasin`) | `gestes_stock.json` (`autres_routes.sortir`) | lot 1 | lot 1 |
 | Inventaire, TelComptage | `GET lieux/`, `PATCH lieux/<id>/` ; `/api/django/installations/sessions-comptage/`, `…/comptage-lignes/<id>/`, `…/appliquer/` | `lieux_stock.json`, `comptage_par_lieu.json` | ASTK279, 280, 281 | lot 1 |
-| Achats | `POST bons-commande-fournisseur/<id>/whatsapp/` avec `marquer: false`, puis `…/confirmer-envoi/` | `envoi_fournisseur.json` | ASTK285 | lot 1 |
+| Achats | `POST bons-commande-fournisseur/<id>/whatsapp/` avec `marquer: false`, puis `…/confirmer-envoi/` ; « Relancer » : `relance: true` (409 si rien n’est attendu) | `envoi_fournisseur.json` | ASTK285 | lot 1 |
 | Reception, TelReception | `POST receptions-fournisseur/<id>/confirmer/`, clé neuve `trop_recu` | `envoi_fournisseur.json` | ASTK284 | lot 1 |
 | Numero, TelNumero | frise d'un numéro | `GET series/frise/?numero=&produit=` | `frise_serie.json` | ASTK294, lot 2 |
 | Demarrage | `GET demarrage/`, `POST demarrage/import/` (fichier, `ecrire`), `POST demarrage/imports/<id>/annuler/`, `POST demarrage/etapes/<cle>/` | `demarrage_guide.json` | ASTK297 | lot 2 |

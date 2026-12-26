@@ -28,6 +28,7 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from authentication.models import Company
+from core.dates import aujourd_hui_local
 from core.test_utils import WideTeardownTimeoutMixin
 from apps.records.models import Comment
 from apps.roles.models import Role
@@ -154,6 +155,16 @@ class BcfWhatsappTests(BcfSendBase):
         r = self._post('confirmer-envoi', body={'canal': 'telephone'})
         self.assertEqual(r.status_code, 409, r.data)
         self.assertEqual(len(_fil(self.bcf)), 1)
+
+    def test_envoi_date_la_commande_et_sert_le_nom_complet(self):
+        BonCommandeFournisseur.objects.filter(pk=self.bcf.pk).update(created_by=self.user)
+        type(self.user).objects.filter(pk=self.user.pk).update(first_name='Reda', last_name='Alami')
+        r = self._post('confirmer-envoi', body={'canal': 'telephone'})
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data['date_commande'], aujourd_hui_local().isoformat())
+        self.assertEqual(r.data['created_by_username'], 'Reda Alami')
+        self.assertEqual(r.data['envoi']['par'], 'Reda Alami')
+        self.assertTrue(_fil(self.bcf)[-1].endswith(' par Reda Alami'))
 
     def test_confirmer_envoi_canal_inconnu_400(self):
         r = self._post('confirmer-envoi', body={'canal': 'pigeon'})
@@ -389,6 +400,39 @@ class BcfSuiviEnvoiTests(BcfSendBase):
             self.assertLessEqual(set(attendu), set(servi))
             for cle, valeur in attendu.items():
                 self._memes_cles(valeur, servi[cle])
+
+    def _relancer(self, attendu=200):
+        r = self._post('whatsapp', body={'relance': True})
+        self.assertEqual(r.status_code, attendu, r.data)
+        return r.data
+
+    def test_relance_texte_sans_prix_et_compteur_a_la_confirmation(self):
+        self._relancer(409)  # en brouillon, rien à relancer
+        prevue = date.today() - timedelta(days=4)
+        self._statut('envoye', date_livraison_prevue=prevue)
+        texte = self._relancer()['message']
+        for mot in ('BCF-QS3-0001', prevue.strftime('%d/%m/%Y'), 'en retard de 4 jours', 'Panneau : 10'):
+            self.assertIn(mot, texte)
+        for prix in ('600', 'http', 'DH', 'MAD'):
+            self.assertNotIn(prix, texte)
+        data = self._lire()
+        self.assertEqual((data['nb_relances'], data['derniere_relance']), (0, None))
+        r = self._post('confirmer-envoi', body={'canal': 'whatsapp'})
+        self.assertEqual((r.data['nb_relances'], r.data['derniere_relance']['canal']), (1, 'whatsapp'), r.data)
+
+        self._statut('envoye', date_livraison_prevue=date.today() + timedelta(days=3))
+        self.assertNotIn('retard', self._relancer()['message'])
+        with self._parti() as envoi:
+            self.assertEqual(self._courriel(body={'relance': True}).status_code, 200)
+        parti = envoi.call_args.kwargs
+        self.assertIn('Relance', parti['sujet'])
+        self.assertIn('Nous attendons encore', parti['corps'])
+        self.assertNotIn('retard', parti['corps'])
+        data = self._lire()
+        self.assertEqual((data['nb_relances'], data['derniere_relance']['canal']), (2, 'courriel'))
+
+        self._statut('brouillon')
+        self.assertEqual(self._courriel(body={'relance': True}).status_code, 409)
 
     def test_meme_cle_un_seul_courriel_meme_reponse(self):
         with self._parti() as envoi:

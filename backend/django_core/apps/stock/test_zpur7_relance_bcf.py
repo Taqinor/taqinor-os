@@ -3,7 +3,7 @@
 Couvre :
   * société non gated (relance_bcf_actif=False) : no-op total ;
   * société gated : un BCF en retard voit un brouillon de relance proposé
-    (notification distincte BCF_RELANCE_PROPOSEE) + `nb_relances` incrémenté ;
+    (notification distincte BCF_RELANCE_PROPOSEE), sans compter de relance ;
   * jamais de doublon avec l'alerte buyer XPUR7 (BCF_LATE) ;
   * idempotence : deux lancements le même jour ne proposent pas deux fois ;
   * un BCF non en retard (statut brouillon/reçu/dans les temps) n'est jamais
@@ -92,12 +92,13 @@ class TestGateOn(Zpur7Base):
         AchatsParametres.objects.create(
             company=self.company, relance_bcf_actif=True)
 
-    def test_bcf_en_retard_propose_relance_et_incremente_compteur(self):
+    def test_bcf_en_retard_propose_relance_sans_la_compter(self):
         bcf = self._bcf_en_retard()
         result = relancer_bcf_en_retard_task()
         self.assertEqual(result[self.company.id], 1)
         bcf.refresh_from_db()
-        self.assertEqual(bcf.nb_relances, 1)
+        # Une proposition n'est pas une relance : seul « confirmer-envoi » compte.
+        self.assertEqual(bcf.nb_relances, 0)
         notifs = Notification.objects.filter(
             company=self.company,
             event_type=EventType.BCF_RELANCE_PROPOSEE)
@@ -130,7 +131,8 @@ class TestGateOn(Zpur7Base):
         relancer_bcf_en_retard_task()
         relancer_bcf_en_retard_task()
         bcf.refresh_from_db()
-        self.assertEqual(bcf.nb_relances, 1)
+        # Une proposition n'est pas une relance : seul « confirmer-envoi » compte.
+        self.assertEqual(bcf.nb_relances, 0)
         notifs = Notification.objects.filter(
             company=self.company,
             event_type=EventType.BCF_RELANCE_PROPOSEE)

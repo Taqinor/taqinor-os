@@ -1,6 +1,6 @@
 {
   "endpoint": "GET /api/django/stock/bons-commande-fournisseur/ et /<int:pk>/",
-  "pourquoi": "ASTK292 — par quel canal la commande est partie, quand, par qui, sa dernière relance et son état montré. `envoi.etat` : jamais, parti, echec, inconnu. `etat_affiche` : brouillon, envoyee, confirmee, en_retard, recue_en_partie, recue, annulee. Une commande partie avant ce suivi : `parti`, le reste à null. `derniere_relance` peut être null.",
+  "pourquoi": "ASTK292 — par quel canal la commande est partie, quand, par qui, sa dernière relance et son état montré. `envoi.etat` : jamais, parti, echec, inconnu. `etat_affiche` : brouillon, envoyee, confirmee, en_retard, recue_en_partie, recue, annulee. Une commande partie avant ce suivi : `parti`, le reste à null. `par` et `created_by_username` : prénom et nom quand ils existent, sinon l’identifiant. `derniere_relance` peut être null.",
   "exemple": {
     "envoi": {
       "etat": "parti",
