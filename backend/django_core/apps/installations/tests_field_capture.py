@@ -352,6 +352,29 @@ class TestConsommation(_Base):
         # Validée, la première ne bouge plus.
         self.assertEqual(self._ligne_panneau()[1], (5, 'series'))
 
+    def test_sans_numero_lisible_ajoute_a_la_main(self):
+        """D-CHL5-86 — justifié, il sort du stock avec les autres et ne fausse
+        pas le compte du passage suivant."""
+        self._relever(5)
+        cons = field_capture.ensure_consommation(self.interv)
+        cons.lignes.filter(designation='Onduleur 5kW').update(quantite_utilisee=F('quantite_prevue'))
+        corps = {'produit': self.panneau.id, 'designation': 'Panneau 550W', 'quantite_utilisee': '1'}
+        url = f'{self.url}/ajouter-ligne-consommation/'
+        r = self.api.post(url, corps, format='json')
+        self.assertEqual(r.status_code, 400, r.data)
+        self.assertEqual(cons.lignes.filter(hors_nomenclature=True).count(), 0)
+        r = self.api.post(url, {**corps, 'justification': 'étiquette arrachée'}, format='json')
+        self.assertEqual(r.status_code, 201, r.data)
+        avant = self.panneau.quantite_stock
+        r = self.api.post(f'{self.url}/valider-consommation/', {}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.panneau.refresh_from_db()
+        self.assertEqual(self.panneau.quantite_stock, avant - 6)
+        suivante = make_intervention(self.inst, self.company, self.user)
+        prevu = int(cons.lignes.get(designation='Panneau 550W', hors_nomenclature=False).quantite_prevue)
+        self._relever(prevu, interv=suivante, prefixe='J2')
+        self.assertEqual(self._ligne_panneau(suivante)[1], (prevu, 'series'))
+
     def test_variance_requires_justification(self):
         cons = self._tout_pose()
         ligne = cons.lignes.get(designation='Panneau 550W')

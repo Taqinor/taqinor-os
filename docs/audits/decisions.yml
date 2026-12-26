@@ -10245,3 +10245,14 @@ decisions:
     date: "2026-12-26"
     source: "fondateur, réponse au questionnaire de la session de construction du 26/12/2026 (« Un Directeur seulement »)"
     taches: [ASEC97]
+  - id: D-CHL5-86
+    question: "Un panneau ou un onduleur posé sans numéro lisible peut-il s'ajouter à la main au compte des numéros de série ?"
+    options:
+      - cle: oui_justifie
+        texte: "Oui, avec une justification obligatoire"
+      - cle: non
+        texte: "Non : seuls les numéros comptent"
+    reponse: oui_justifie
+    date: "2026-12-26"
+    source: "fondateur, réponse à la session de construction du 26/12/2026 (« Oui avec justification »)"
+    taches: [ACHT1984]

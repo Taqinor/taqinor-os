@@ -545,6 +545,31 @@ function QuantiteDesSeries({ ligne }) {
     </p>
   )
 }
+// D-CHL5-86 — appareil posé dont le numéro est illisible : ajouté à la main, sur sa propre ligne, justifié.
+function AjoutSansNumero({ ligne, busy, onAjouter }) {
+  const [saisie, setSaisie] = useState(null)
+  if (!saisie) {
+    return (
+      <Button type="button" variant="outline" className="mt-1 min-h-[44px]" disabled={busy}
+        aria-label={`Ajouter sans numéro : ${ligne.designation}`}
+        onClick={() => setSaisie({ quantite_utilisee: '1', justification: '' })}>Ajouter sans numéro lisible</Button>
+    )
+  }
+  const complet = toNumber(saisie.quantite_utilisee) > 0 && saisie.justification.trim()
+  return (
+    <div role="group" aria-label={`Sans numéro lisible : ${ligne.designation}`} className="mt-1 flex flex-col gap-2">
+      <Input type="number" step="any" aria-label="Quantité sans numéro" value={saisie.quantite_utilisee}
+        onChange={(e) => setSaisie({ ...saisie, quantite_utilisee: e.target.value })} />
+      <Input aria-label="Justification (obligatoire)" placeholder="Pourquoi le numéro manque (obligatoire)" value={saisie.justification}
+        onChange={(e) => setSaisie({ ...saisie, justification: e.target.value })} />
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="outline" className="min-h-[44px]" onClick={() => setSaisie(null)}>Annuler</Button>
+        <Button type="button" className="min-h-[44px]" disabled={busy || !complet}
+          onClick={async () => { if (await onAjouter({ produit: ligne.produit, designation: ligne.designation, ...saisie })) setSaisie(null) }}>Ajouter</Button>
+      </div>
+    </div>
+  )
+}
 // Ce qui n'a pas pu être enregistré reste tapé dans le champ, et la ligne le dit.
 function EchecsDeLaLigne({ echecs, ligne, onReessayer }) {
   return ['quantite', 'justification'].map((champ) => echecs[`${ligne.id}:${champ}`]).filter(Boolean).map((e) => (
@@ -587,6 +612,13 @@ export function ConsommationPanel({ intervention, onChanged }) {
   // jamais enfilé) — seule une panne réseau met l'op en file.
   const { echecs, enregistrer, enchainer, terminer } = useSaisiesConsommees(id, dernier, poser, QUEUED_MSG)
   const { affichees, saisir, champ } = useQuantitesUtilisees(dernier, enregistrer)
+  const ajouterSansNumero = async (corps) => {
+    setBusy(true)
+    try {
+      await enchainer(() => suivreEnvoi(() => installationsApi.ajouterLigneConsommation(id, corps)))
+      return true
+    } catch (err) { toastErreurNonAffichee(err, 'Ajout impossible.'); return false } finally { setBusy(false) }
+  }
   const addExtra = async () => {
     if (!extra.designation.trim()) return
     setBusy(true)
@@ -652,6 +684,8 @@ export function ConsommationPanel({ intervention, onChanged }) {
   if (loading) return <PanelLoading label="du matériel consommé" />
   if (!data) return <PanelUnavailable label="Réconciliation indisponible." />
   const peutCorriger = ecritureOuverte(intervention, 'modifier_ligne_consommation')
+  const peutAjouter = !data.valide && ecritureOuverte(intervention, 'ajouter_ligne_consommation')
+  const sansNumero = (li) => li.hors_nomenclature && !!li.produit && data.lignes.some((l) => suitLesSeries(l) && l.produit === li.produit)
   const peutValider = intervention.peut_valider !== false && ecritureOuverte(intervention, 'valider_consommation')
 
   return (
@@ -661,7 +695,7 @@ export function ConsommationPanel({ intervention, onChanged }) {
       {!data.valide && peutCorriger && (data.lignes || []).some((li) => !li.hors_nomenclature) && (
         <p role="note" className="rounded border border-border p-2 text-[13px]">
           {data.lignes.some(suitLesSeries)
-            ? 'Les panneaux et les onduleurs dont les numéros de série sont relevés se comptent seuls : pour corriger, ajoutez ou retirez un numéro. Sans numéro relevé, saisissez ce qui est réellement posé dans « Utilisé ». '
+            ? 'Les panneaux et les onduleurs dont les numéros de série sont relevés se comptent seuls : pour corriger, ajoutez ou retirez un numéro, ou ajoutez l’appareil dont le numéro est illisible. Sans aucun numéro relevé, saisissez ce qui est réellement posé dans « Utilisé ». '
             : 'Comptez les panneaux et les onduleurs réellement posés et saisissez-les dans « Utilisé ». '}
           Les autres articles sont pré-remplis avec le prévu : corrigez-les avant de valider.
         </p>
@@ -670,7 +704,7 @@ export function ConsommationPanel({ intervention, onChanged }) {
         <div key={li.id} className="rounded border border-border p-2">
           <div className="flex items-center justify-between gap-2">
             <span className="truncate font-medium">{li.designation}
-              {li.hors_nomenclature && <Badge className="ml-1">hors devis</Badge>}</span>
+              {li.hors_nomenclature && <Badge className="ml-1">{sansNumero(li) ? 'sans numéro lisible' : 'hors devis'}</Badge>}</span>
             <span className="text-[12px] text-muted-foreground">Prévu : {toNumber(li.quantite_prevue) === null ? 'à renseigner' : formatNumber(li.quantite_prevue)}</span>
           </div>
           <div className="mt-1 flex items-center gap-2">
@@ -707,11 +741,12 @@ export function ConsommationPanel({ intervention, onChanged }) {
               valeur={li.justification} disabled={data.valide || validation} ouvert={peutCorriger}
               onEnregistrer={async (texte) => !!(await enregistrer(li, { ligne: li.id, justification: texte }))} />
           )}
+          {peutAjouter && suitLesSeries(li) && li.produit && <AjoutSansNumero ligne={li} busy={busy} onAjouter={ajouterSansNumero} />}
           <EchecsDeLaLigne echecs={echecs} ligne={li} onReessayer={enregistrer} />
         </div>
       ))}
 
-      {!data.valide && ecritureOuverte(intervention, 'ajouter_ligne_consommation') && (
+      {peutAjouter && (
         <div className="flex flex-col gap-2 rounded border border-dashed border-border p-2">
           <span className="text-[12px] font-medium text-muted-foreground">Ligne hors devis (câble, vis, MC4…)</span>
           <Input ref={extraFirstRef} placeholder="Désignation" value={extra.designation}

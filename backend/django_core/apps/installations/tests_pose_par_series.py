@@ -160,3 +160,34 @@ class LigneSuivieSansBaseTests(SimpleTestCase):
             for public in (True, False):
                 servi = intervention_pdf._consommation_payload(iv, public=public)
                 self.assertEqual([li['quantite_utilisee'] for li in servi], [96])
+
+    def test_un_appareil_sans_numero_s_ajoute_avec_une_justification(self):
+        """D-CHL5-86 — refus au champ sans texte ; un article non compté sur
+        ses séries s'ajoute comme avant."""
+        from rest_framework.exceptions import ValidationError
+        suivi = True
+        cons = SimpleNamespace(lignes=mock.Mock(
+            filter=lambda **k: SimpleNamespace(exists=lambda: suivi)))
+        with self.assertRaises(ValidationError) as refus:
+            pose_par_series.justification_exigee(cons, object(), '  ')
+        self.assertIn('Justification obligatoire', str(refus.exception.detail['justification']))
+        pose_par_series.justification_exigee(cons, object(), 'étiquette arrachée')
+        pose_par_series.justification_exigee(cons, None, '')
+        suivi = False
+        pose_par_series.justification_exigee(cons, object(), '')
+
+    def test_sans_numero_dit_au_client_en_un_seul_nombre(self):
+        """96 numéros et 2 appareils sans numéro : le client lit 98, le bureau
+        lit les deux lignes et la justification."""
+        produit = SimpleNamespace(pk=7, nom='Panneau 710 W', role_devis='panneau', categorie=None)
+        lignes = [_ligne(utilisee=96, source='series', produit=produit),
+                  _ligne(2, prevue=0, utilisee=2, produit=produit, hors_nomenclature=True,
+                         justification='étiquette arrachée')]
+        iv = SimpleNamespace(installation=SimpleNamespace(bom=[]), consommation=SimpleNamespace(
+            valide=True, lignes=SimpleNamespace(select_related=lambda *a: lignes)))
+        with mock.patch('apps.installations.selectors_lot.poses_au_plus', return_value={7: 96}):
+            client = intervention_pdf._consommation_payload(iv, public=True)
+            bureau = intervention_pdf._consommation_payload(iv)
+        self.assertEqual([li['quantite_utilisee'] for li in client], [98])
+        self.assertEqual([li['quantite_utilisee'] for li in bureau], [96, 2])
+        self.assertEqual(bureau[1]['justification'], 'étiquette arrachée')

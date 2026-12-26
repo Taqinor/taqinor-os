@@ -3,12 +3,36 @@ onduleurs vient des numéros de série relevés sur le chantier, sans saisie.
 
 Le compte est celui des autres écrans (``selectors_lot.series_suivies``). Un
 genre sans aucun numéro reste saisi à la main. Une réconciliation validée
-n'est jamais recalculée."""
+n'est jamais recalculée. Un appareil posé sans numéro lisible s'ajoute à la
+main, sur sa propre ligne hors devis, avec une justification (D-CHL5-86)."""
 from decimal import Decimal, InvalidOperation
 
 MESSAGE_QUANTITE_DES_SERIES = (
     "Cette quantité vient des numéros de série relevés : elle ne se tape pas. "
     "Ajoutez ou retirez un numéro de série pour la changer.")
+
+MESSAGE_SANS_NUMERO = (
+    "Justification obligatoire : dites pourquoi le numéro de série de cet "
+    "appareil n'est pas relevé.")
+
+
+def justification_exigee(cons, produit, justification):
+    """D-CHL5-86 — 400 au champ quand un article compté sur ses séries
+    s'ajoute à la main sans dire pourquoi."""
+    if produit is None or justification.strip():
+        return
+    if cons.lignes.filter(hors_nomenclature=False, produit=produit, quantite_source='series').exists():
+        from rest_framework.exceptions import ValidationError
+        raise ValidationError({'justification': [MESSAGE_SANS_NUMERO]})
+
+
+def sans_numero(lignes):
+    """``{produit_id: quantité}`` ajoutée à la main à côté du compte des séries."""
+    suivis, ajouts = {li.produit_id for li in lignes if getattr(li, 'quantite_source', '') == 'series'}, {}
+    for li in lignes:
+        if li.hors_nomenclature and li.produit_id in suivis:
+            ajouts[li.produit_id] = ajouts.get(li.produit_id, 0) + li.quantite_utilisee
+    return ajouts
 
 
 def contredit_les_series(ligne, saisie):
@@ -78,11 +102,12 @@ def _lignes(cons):
 
 
 def _passages_valides(installation):
+    """Hors lignes ajoutées à la main : elles n'ont, par définition, aucun numéro."""
     from django.db.models import Sum
     from .models import ConsommationLigne
     return list(ConsommationLigne.objects.filter(
         consommation__intervention__installation=installation,
-        stock_applique=True, produit__isnull=False).order_by()
+        stock_applique=True, hors_nomenclature=False, produit__isnull=False).order_by()
         .values('consommation__intervention_id', 'produit_id', 'quantite_source')
         .annotate(t=Sum('quantite_utilisee')))
 

@@ -92,4 +92,22 @@ describe('ConsommationPanel : quantité comptée sur les séries', () => {
     await waitFor(() => expect(toasts.error).toHaveBeenCalledWith(expect.stringMatching(/n’ont pas pu être relues/)))
     expect(api.validerConsommation).not.toHaveBeenCalled()
   })
+
+  it('un appareil sans numéro lisible s’ajoute à la main, avec une justification obligatoire', async () => {
+    api.getConsommation.mockResolvedValueOnce(servir(ligne(), cable)).mockResolvedValue(servir(ligne(), cable,
+      ligne({ id: 11, quantite_prevue: '0.00', quantite_utilisee: '2.00', quantite_source: 'saisie', variance: 2, justification: 'étiquette arrachée', hors_nomenclature: true })))
+    api.ajouterLigneConsommation.mockResolvedValue({ data: {} })
+    ouvrir()
+    fireEvent.click(await screen.findByRole('button', { name: 'Ajouter sans numéro : Panneau 710 W' }))
+    expect(screen.queryByRole('button', { name: 'Ajouter sans numéro : Câble' })).toBeNull()
+    fireEvent.change(screen.getByLabelText('Quantité sans numéro'), { target: { value: '2' } })
+    const ajouter = screen.getByRole('button', { name: 'Ajouter' })
+    expect(ajouter).toBeDisabled()
+    fireEvent.change(screen.getByLabelText('Justification (obligatoire)'), { target: { value: 'étiquette arrachée' } })
+    fireEvent.click(ajouter)
+    await waitFor(() => expect(api.ajouterLigneConsommation).toHaveBeenCalledWith(42, {
+      produit: 7, designation: 'Panneau 710 W', quantite_utilisee: '2', justification: 'étiquette arrachée' }))
+    expect(await screen.findByText('sans numéro lisible')).toBeInTheDocument()
+    expect(screen.queryByText('hors devis')).toBeNull()
+  })
 })

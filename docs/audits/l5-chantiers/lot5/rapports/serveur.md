@@ -18,12 +18,12 @@ Corrigé en passant : enregistrer la fiche d'un propriétaire sans rôle lui ret
 
 - ASEC97, sans base : 7 tests, rouges sur la base (3 échecs, 4 erreurs car la règle n'existait pas), verts maintenant ; 18 verts avec les modules voisins. Écran : 64 verts sur `pages/admin`. eslint et flake8 sans erreur sur les fichiers touchés, `lint-imports` 22 sur 22, `check_decisions`, `check_ancres_taches`, `check_ownership`, `check_forme_code` verts, description d'API à jour.
 - **Jamais joués ici : les tests qui demandent une base** (6 pour ASEC97). La CI les jouera pour la première fois.
-  S'y ajoutent 5 tests d'ACHT1984 avec base, qui prouvent la sortie de stock.
+  S'y ajoutent 6 tests d'ACHT1984 avec base, qui prouvent la sortie de stock.
 - ACHT1984, sans base : rouge d'abord (10 échecs, 5 erreurs, dit par la lane), puis vert. Tout le serveur rejoué après la reprise de la base : 67 verts. Écran, `features/installations` et `pages/admin` : 1353 verts. `makemigrations --check` : rien à ajouter. `backend-lint-fast` : 59 gardes vertes.
 
 ## Limites connues d'ACHT1984
 
-- Dès qu'un genre (panneaux ou onduleurs) a un numéro relevé, un appareil sans numéro lisible n'est pas compté et ne peut pas s'ajouter à la main sur sa ligne. À trancher par le fondateur.
+- Un appareil sans numéro lisible s'ajoute à la main sur sa propre ligne, justification obligatoire (400 au champ sinon) : D-CHL5-86. Il sort du stock avec les autres ; le client lit un seul nombre, le bureau lit les deux lignes. Si son numéro est relevé APRÈS la validation, il compte une seconde fois au passage suivant. L'ajout demande le réseau (pas de file hors ligne).
 - Après un passage validé à la main, un dépassement du prévu n'est pas compté, pour ne jamais sortir deux fois le même matériel.
 - Un numéro retiré après validation fait compter une unité de moins au passage suivant.
 - Taille : 204 lignes nettes hors tests, au-dessus de la cible de 160.
@@ -35,6 +35,7 @@ Enregistrées sous les numéros 84 et 85 : 77 à 83 ont été pris entre-temps s
 - D-CHL5-77 : l'accès d'urgence donne les droits d'Administrateur.
 - D-CHL5-78 : un Directeur seulement retire le rôle Directeur, jamais au dernier.
 - Migration d'ACHT1984 acceptée.
+- D-CHL5-86 : un appareil sans numéro lisible s'ajoute à la main, avec justification.
 - Poussée sur `lane/l5ch5-serveur` acceptée.
 
 ## Non corrigé, à traiter

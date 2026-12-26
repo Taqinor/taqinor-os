@@ -240,8 +240,13 @@ def _consommation_payload(intervention, public=False):
     from .selectors_lot import poses_au_plus
     reste = poses_au_plus(
         intervention.installation, materiel.values()) if materiel else {}
+    from .pose_par_series import sans_numero
+    ajouts = sans_numero(lignes)  # D-CHL5-86 : posés sans numéro lisible
     dites = {}
     for li in lignes:
+        if li.hors_nomenclature and li.produit_id in ajouts:
+            dites[id(li)] = li.quantite_utilisee
+            continue
         dites[id(li)] = min(li.quantite_utilisee, reste.get(li.produit_id, li.quantite_utilisee))
         if getattr(li, 'quantite_source', '') == 'series':  # ACHT1984 : déjà le compte des séries
             dites[id(li)] = li.quantite_utilisee
@@ -251,7 +256,11 @@ def _consommation_payload(intervention, public=False):
         li for li in lignes
         if (li.produit_id in materiel if li.produit_id
             else not est_prestation(None, designation=li.designation))]
-    if public:
+    if public:  # le client lit un seul nombre par article, sans numéro compris
+        servies = [li for li in servies if not (li.hors_nomenclature and li.produit_id in ajouts)]
+        for li in servies:
+            if li.produit_id in ajouts and li.quantite_source == 'series':
+                dites[id(li)] += ajouts.pop(li.produit_id, 0)
         return [{'designation': _designation_imprimee(li, du_devis=not li.hors_nomenclature),
                  'quantite_utilisee': dites[id(li)]} for li in servies]
     return [
