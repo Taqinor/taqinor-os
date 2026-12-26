@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('installations', '0148_jalon_cle_echeance'),
+        ('installations', '0149_comptage_par_lieu'),
     ]
 
     operations = [
