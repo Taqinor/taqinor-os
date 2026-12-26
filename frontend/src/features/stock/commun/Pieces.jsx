@@ -3,6 +3,7 @@ import Icone from '../dessin/Icone'
 import { frenchError } from '../../../lib/frenchError'
 import { quantite } from './mots'
 import useEnvois from './useEnvois'
+import { useConfirmation } from '../useConfirmation'
 
 /* Stock L5 — pièces communes aux écrans de la maquette (styles : 75-commun-l5.css). */
 
@@ -61,14 +62,38 @@ export function Nombre({ valeur, unite = '' }) {
   return <span className="st-nombre">{n}{u ? <small> {u}</small> : null}</span>
 }
 
-/** État d'envoi réel du téléphone (A2-DECISIONS, règle 5) : trois textes possibles, jamais une phrase fixe. */
+/** État d'envoi réel du téléphone (A2-DECISIONS, règle 5) : trois textes possibles, jamais une phrase fixe. Un geste
+    refusé après coup compte « à envoyer » et se lit dessous, avec sa raison, jusqu'à la décision de la personne. */
 export function EtatEnvoi({ apres = null }) {
-  const { aEnvoyer, sansReseau } = useEnvois()
-  const texte = sansReseau ? 'Sans réseau : gardé sur le téléphone' : aEnvoyer > 0 ? `${aEnvoyer} à envoyer` : 'Tout est envoyé'
+  const { aEnvoyer, sansReseau, refuses = [], rejouer, abandonner } = useEnvois()
+  const [confirmer, dialogue] = useConfirmation()
+  const reste = aEnvoyer + refuses.length
+  const texte = sansReseau ? 'Sans réseau : gardé sur le téléphone' : reste > 0 ? `${reste} à envoyer` : 'Tout est envoyé'
+  const laisser = async ({ cle, titre }) => {
+    const oui = await confirmer({ title: 'Abandonner cet envoi ?', description: `« ${titre} » sera effacé du téléphone et ne sera pas compté.`, confirmLabel: 'Abandonner' })
+    if (oui) await abandonner(cle)
+  }
   return (
-    <p className="st-envoi" role="status" data-ton={sansReseau || aEnvoyer > 0 ? 'attente' : 'ok'}>
-      <Icone nom="nuage" taille={18} trait={2} />{texte}{apres ? <> · {apres}</> : null}
-    </p>
+    <>
+      <p className="st-envoi" role="status" data-ton={sansReseau || reste > 0 ? 'attente' : 'ok'}>
+        <Icone nom="nuage" taille={18} trait={2} />{texte}{apres ? <> · {apres}</> : null}
+      </p>
+      {refuses.length > 0 && (
+        <ul className="st-refuses" aria-label="Envois refusés">
+          {refuses.map((r) => (
+            <li key={r.cle}>
+              <Icone nom="alerte" taille={18} trait={2} />
+              <p><strong>Refusé : {r.titre}</strong><span>{r.raison}</span></p>
+              <div>
+                <button type="button" className="st-bouton st-bouton--contour" aria-label={`Réessayer : ${r.titre}`} onClick={() => rejouer(r.cle)}>Réessayer</button>
+                <button type="button" className="st-bouton st-bouton--lien" aria-label={`Abandonner : ${r.titre}`} onClick={() => laisser(r)}>Abandonner</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {dialogue}
+    </>
   )
 }
 

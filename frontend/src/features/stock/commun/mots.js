@@ -12,6 +12,11 @@ export function quantite(valeur, unite = '') {
   const texte = formatNumber(n, { decimals: Number.isInteger(n) ? 0 : 2 })
   return unite && !['u', 'unite', 'unité', 'pce'].includes(String(unite).toLowerCase()) ? `${texte} ${unite}` : texte
 }
+/** « Disponible » servi négatif (plus promis qu'en stock) : l'écran écrit 0 et « il en manque N » (règle 3). */
+export const libre = (disponible) => {
+  const n = toNumber(disponible)
+  return n === null ? { disponible: null, manque: 0 } : { disponible: Math.max(0, n), manque: Math.max(0, -n) }
+}
 export const pluriel = (n, mot, mots = `${mot}s`) => (Math.abs(n) >= 2 ? mots : mot)
 /** 3, 'article' → « 3 articles ». */
 export const compte = (n, mot, mots) => `${quantite(n)} ${pluriel(n, mot, mots)}`
