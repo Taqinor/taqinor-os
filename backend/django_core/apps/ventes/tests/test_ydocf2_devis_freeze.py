@@ -813,8 +813,7 @@ class PasseOutreDirecteurDevisTests(TestCase):
         « 5 déjà livré(s) », sans issue. Un bon vivant, lui, retient toujours
         la ligne, à SA seule quantité livrée."""
         from apps.ventes.domain.lignes import porter_quantite, quantites_livrees
-        from apps.ventes.models import (
-            BonCommande, LigneLivraisonBC, LivraisonBC)
+        from apps.ventes.models import BonCommande, LigneLivraisonBC
         devis = self._devis(16, Devis.Statut.ACCEPTE)
         ligne = LigneDevis.objects.create(
             devis=devis, produit=self.produit, designation='Panneau',
@@ -849,22 +848,8 @@ class PasseOutreDirecteurDevisTests(TestCase):
         ligne.refresh_from_db()
         self.assertEqual(ligne.quantite, Decimal('4'))
         porter_quantite(ligne, Decimal('3'))
-        # Un second bon, vivant, livré de 2 : lui seul compte.
-        vivant = BonCommande.objects.create(
-            company=self.company, reference=f'BC-{MONTH}-9517', devis=devis,
-            client=self.client_obj, statut=BonCommande.Statut.CONFIRME)
-        livree = LigneLivraisonBC.objects.create(
-            livraison=LivraisonBC.objects.create(
-                company=self.company, bon_commande=vivant,
-                date_livraison=timezone.localdate()),
-            ligne_devis=ligne, quantite_livree=Decimal('2'))
-        for reponse in (
-                api.patch(url_ligne, {'quantite': '1'}, format='json',
-                          **ENTETE_PASSE_OUTRE),
-                api.delete(url_ligne, **ENTETE_PASSE_OUTRE)):
-            self.assertEqual(reponse.status_code, 409, reponse.data)
-            self.assertEqual(reponse.data['code'], 'livraison_enregistree')
-        livree.delete()
+        # (Un devis ne porte qu'un bon de commande : le cas « bon vivant qui
+        # retient la ligne » est tenu par les tests APOD30 ci-dessus.)
         r = api.delete(url_ligne, **ENTETE_PASSE_OUTRE)
         self.assertEqual(r.status_code, 204, getattr(r, 'data', None))
         self.assertFalse(LigneDevis.objects.filter(pk=ligne.pk).exists())
