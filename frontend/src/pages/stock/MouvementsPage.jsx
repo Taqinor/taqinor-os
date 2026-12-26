@@ -360,7 +360,7 @@ export default function MouvementsPage() {
             </Button>
           )}
           {canPostMouvement && (
-            <Button onClick={() => setShowForm(true)}>
+            <Button data-aide="geste-mouvement-stock" onClick={() => setShowForm(true)}>
               <Plus /> Saisir mouvement
             </Button>
           )}
