@@ -10,7 +10,7 @@ from core.models import TenantModel
 from core.product_roles import ROLES_DEVIS
 # L3 lien public — champs de preuve déportés (mixins abstraits, models_preuves).
 from .models_preuves import PreuveSignatureB2B, SuiviLienPublic
-from .exemple_devis import DevisManager, garder_exemple, refuser_exemple
+from .exemple_devis import DevisAvecExemple, refuser_exemple
 import logging
 import secrets
 from datetime import timedelta
@@ -35,7 +35,7 @@ __all__ = [
 # stock⇄ventes import cycles without any schema change).
 
 
-class Devis(VerrouOptimisteMixin, RechercheFTSMixin, models.Model):
+class Devis(DevisAvecExemple, VerrouOptimisteMixin, RechercheFTSMixin, models.Model):
     class Statut(models.TextChoices):
         BROUILLON = 'brouillon', 'Brouillon'
         ENVOYE = 'envoye', 'Envoyé'
@@ -462,9 +462,6 @@ class Devis(VerrouOptimisteMixin, RechercheFTSMixin, models.Model):
         verbose_name='Entité',
     )
 
-    objects = DevisManager()  # PEM23 — sans les devis d'exemple
-    all_objects = models.Manager()
-
     class Meta:
         verbose_name = 'Devis'
         verbose_name_plural = 'Devis'
@@ -511,8 +508,7 @@ class Devis(VerrouOptimisteMixin, RechercheFTSMixin, models.Model):
         corrigé sur place (D-QJR5-1). Le ``help_text`` du champ garde son
         ancien libellé (le changer créerait une migration sans effet).
         """
-        with garder_exemple(self):  # PEM23
-            super().save(*args, **kwargs)
+        super().save(*args, **kwargs)
         self.rafraichir_prix_par_kwc()
 
     def rafraichir_prix_par_kwc(self):
@@ -1374,17 +1370,6 @@ class ShareLink(SuiviLienPublic, models.Model):
                 'visits': int(v.get('visits', 0) or 0),
             }
             for section, v in data.items()
-        }
-
-    @property
-    def friction_alert(self):
-        """ANALYT1 — résumé de l'alerte de relecture (``None`` tant qu'aucune
-        section n'a franchi le seuil de visites distinctes)."""
-        if not self.friction_alert_logged_at:
-            return None
-        return {
-            'section': self.friction_alert_section,
-            'declenche_le': self.friction_alert_logged_at.isoformat(),
         }
 
     @classmethod

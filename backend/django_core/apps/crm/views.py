@@ -9,12 +9,10 @@ from rest_framework.exceptions import APIException
 from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.response import Response
-from core.conflit_etat import ConflitEtat
 from core.entite_scoping import EntiteScopeMixin
 from core.mixins import TenantMixin
 from core.viewsets import CompanyScopedModelViewSet
 from apps.core.destroy_mixins import UsageGuardedDestroyMixin
-from authentication.scoping import scope_queryset
 from .params_requete import (
     CORPS_NOTER_JSON, CORPS_NOTER_MULTIPART, CORPS_REORDER_VUE, CORPS_RESOUDRE_GPS, CORPS_VILLE_STATUT,
     NOTER_REPERE, PARAMETRES_MENU, RESOUDRE_GPS_REPERE, booleen_param, corps_lu, corps_objet, liste_ids,
@@ -28,10 +26,9 @@ from .serializers import (
     CanalSerializer, _tag_en_usage, _motif_en_usage, SiteProfileSerializer,
     WebsiteLeadPayloadSerializer, SavedViewSerializer,
 )
-from core.exemple_ouverture import lead_ouvert
-from .exemple_prise_en_main import (
-    GESTE_REFUSE, OuvreMonExemple, refuser_champs_figes)
-from .actions_crud import READ_ACTIONS, WRITE_ACTIONS, _PorteeEnfantsMixin
+from .exemple_prise_en_main import refuser_champs_figes, refuser_piece_exemple
+from .exemple_views import ExempleDuLead, _leads_avec_jointures
+from .actions_crud import READ_ACTIONS, WRITE_ACTIONS, _PorteeEnfantsMixin, _RepliIsAdminMixin
 from .leads_views import LeadIntakeActionsMixin
 from .clients_views import LeadClientsActionsMixin, _RechercheSansPii
 from .visites_views import LeadVisitesActionsMixin
@@ -39,7 +36,7 @@ from .devis_views import LeadDevisActionsMixin
 from .cadence_views import (
     DateRappelPubliee, LeadCadenceActionsMixin, MOTIF_HEURE_RAPPEL, _best_effort,
     _geste_atomique, _parse_rappel, rappel_saisi)
-from . import activity, lead_devis_payload, stages
+from . import activity, stages
 from .fiche_bulk import BULK_ACTIONS  # SPL3 (main) : déplacé de services ; ENF6 l'expose au schéma
 from . import schema_docs as sd
 from authentication.permissions import (
@@ -123,26 +120,8 @@ def assignable_users(request):
     return Response([ligne_assignable(u) for u in qs])  # ACHT1504 — nom servi
 
 
-class _RepliIsAdminMixin:
-    """SPL75 — fin de la chaîne des ``get_permissions`` coopératifs de
-    LeadViewSet : toute action qu'aucun mixin ni LeadViewSet ne garde
-    retombe sur ``[IsAdminRole()]`` (repli final, prouvé par l'action
-    absente du golden SPL70). Placé AVANT ``EntiteScopeMixin`` dans les
-    bases."""
-
-    def get_permissions(self):
-        return [IsAdminRole()]
-
-
-def _leads_avec_jointures():
-    """Les leads et tout ce que lit leur fiche (voir ``LeadViewSet.queryset``)."""
-    return Lead.objects.select_related(
-        'owner', 'client', 'updated_by', 'archived_by').prefetch_related(
-        *lead_devis_payload.prefetch_devis_liste_leads()).all()
-
-
 @extend_schema_view(list=extend_schema(parameters=[sd.param('stage'), sd.param('source'), sd.P_ARCHIVED, sd.P_ENTITE]))
-class LeadViewSet(OuvreMonExemple, LeadCadenceActionsMixin, LeadIntakeActionsMixin,
+class LeadViewSet(ExempleDuLead, LeadCadenceActionsMixin, LeadIntakeActionsMixin,
                   LeadClientsActionsMixin, LeadVisitesActionsMixin,
                   LeadDevisActionsMixin, _RepliIsAdminMixin, EntiteScopeMixin,
                   CompanyScopedModelViewSet):
@@ -164,10 +143,6 @@ class LeadViewSet(OuvreMonExemple, LeadCadenceActionsMixin, LeadIntakeActionsMix
     # ``authentication_customuser`` PAR LEAD sans elles (mesuré le 02/11/2026 :
     # 155 des 177 requêtes d'une page de 200 leads).
     queryset = _leads_avec_jointures()
-    #: PEM21 — les écritures permises sur la fiche d'exemple (toute autre = 409).
-    GESTES_EXEMPLE = frozenset({
-        'update', 'partial_update', 'noter', 'log_interaction', 'epingler',
-        'desepingler'})
     serializer_class = LeadSerializer
     # VTA4 (12/09/2026) — la frontière « pas d'accès CRM » est SERVEUR : la
     # liste/lecture des leads exige désormais le code fin `crm_voir`. Sans
@@ -325,17 +300,8 @@ class LeadViewSet(OuvreMonExemple, LeadCadenceActionsMixin, LeadIntakeActionsMix
         return out
 
     def get_queryset(self):
-        if lead_ouvert():
-            # PEM21 — SA fiche d'exemple, déjà vérifiée par ``ouvrir_exemple``.
-            # La jointure est refaite : celle de la classe exclut l'exemple.
-            qs = _leads_avec_jointures().filter(
-                pk=lead_ouvert(), company=self.request.user.company)
-        else:
-            qs = super().get_queryset()
-            # Portée de visibilité (Feature F) : un rôle restreint ne voit que
-            # ses leads (responsable). 'all' → inchangé. Un utilisateur voit
-            # toujours ses propres leads (son id est inclus dans la portée).
-            qs = scope_queryset(qs, self.request.user, ['owner'])
+        # PEM21 — société puis portée, sauf quand SA fiche d'exemple est ouverte.
+        qs = self.portee_des_leads(super().get_queryset)
         # Optional filters: ?stage=NEW  &  ?source=odoo_import_test
         stage = self.request.query_params.get('stage')
         source = self.request.query_params.get('source')
@@ -530,8 +496,7 @@ class LeadViewSet(OuvreMonExemple, LeadCadenceActionsMixin, LeadIntakeActionsMix
         # Snapshot avant écriture pour journaliser ancien → nouveau.
         old = Lead.objects.get(pk=serializer.instance.pk)
         instance = serializer.instance
-        if old.exemple:
-            refuser_champs_figes(old, serializer.validated_data)
+        refuser_champs_figes(old, serializer.validated_data)  # PEM21
 
         # ALEA29 — un PATCH SANS changement réel (corps vide ou valeurs
         # identiques) n’écrit rien : ni date_modification ni updated_by
@@ -1291,8 +1256,7 @@ class LeadViewSet(OuvreMonExemple, LeadCadenceActionsMixin, LeadIntakeActionsMix
         lead = self.get_object()
         body = texte_verifie(request, 'body')
         file = request.FILES.get('file')
-        if file and lead.exemple:  # PEM21 — aucune vraie pièce sur l'exemple
-            raise ConflitEtat(GESTE_REFUSE)
+        refuser_piece_exemple(lead, file)  # PEM21 — aucune vraie pièce
         if not body and not file:
             return Response({'body': 'Note vide.'},
                             status=status.HTTP_400_BAD_REQUEST)

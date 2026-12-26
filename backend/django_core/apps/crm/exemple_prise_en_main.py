@@ -113,10 +113,18 @@ def accord_exemple(user):
 
 def refuser_champs_figes(ancien, valeurs):
     """409 si ``valeurs`` change ce qui dit que la fiche est un exemple."""
+    if not ancien.exemple:
+        return
     for champ in CHAMPS_FIGES:
         if champ in valeurs and (valeurs[champ] or None) != (
                 getattr(ancien, champ) or None):
             raise ConflitEtat(GESTE_REFUSE)
+
+
+def refuser_piece_exemple(lead, fichier):
+    """409 : aucune pièce jointe sur une fiche d'exemple."""
+    if fichier and lead.exemple:
+        raise ConflitEtat(GESTE_REFUSE)
 
 
 # ── Créer, lire, retirer ───────────────────────────────────────────────────

@@ -10,7 +10,8 @@ from .views import (
 )
 # SPL74 — cadence de relance (cockpit des relances + modèles de message).
 from .cadence_views import (
-    MessageTemplateViewSet, RelanceEtapeViewSet, fiche_exemple)
+    MessageTemplateViewSet, RelanceEtapeViewSet)
+from .exemple_views import fiche_exemple
 from .experiences_cadence import ExperienceCadenceViewSet
 from .webhooks import website_lead_webhook, meta_lead_ads_webhook
 from .webhooks import demande_rdv_webhook

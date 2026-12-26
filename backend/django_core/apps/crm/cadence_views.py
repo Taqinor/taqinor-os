@@ -14,7 +14,7 @@ from drf_spectacular.utils import (
     extend_schema, extend_schema_field, extend_schema_view, inline_serializer)
 from rest_framework import serializers as drf_serializers
 from rest_framework import filters, mixins, serializers, status, viewsets
-from rest_framework.decorators import action, api_view, permission_classes
+from rest_framework.decorators import action
 from rest_framework.exceptions import APIException, NotFound
 from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
@@ -29,7 +29,7 @@ from .cadence_selectors import STATUTS_SUIVI
 from .cadence_temps import instant_utc
 from .controle_suivi import SEGMENTS_ADMIS
 from core.exemple_ouverture import lead_ouvert
-from .exemple_prise_en_main import OuvreMonExemple
+from .exemple_views import ExempleDansLeSuivi
 from .params_requete import CorpsTexteMixin, corps_objet, entier_param, texte_verifie, verifier_corps_texte
 from .cadence_reponses import CANAUX_RECONTACT_API, CLES_MESSAGE_REPONSE, REPONSES_TOUCHE, TYPES_PIECE_RECUE
 from core.champs_stricts import ChaineStricte, entier_ou_400
@@ -253,7 +253,7 @@ def _prochaine_touche_publique(etape):
 @extend_schema_view(list=extend_schema(parameters=[sd.param_entier_ou_vide('lead', 'Identifiant du lead.'),
                                                    sd.param_entier_ou_vide('owner', 'Identifiant du responsable.'),
                                                    sd.P_SCOPE], responses=sd.OBJ))
-class RelanceEtapeViewSet(OuvreMonExemple, CorpsTexteMixin, TenantMixin, mixins.ListModelMixin,
+class RelanceEtapeViewSet(ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin, mixins.ListModelMixin,
                           viewsets.GenericViewSet):
     """Étapes de plan de relance structuré (``RelanceEtape``). AUCUNE création/
     édition brute exposée : les étapes sont matérialisées UNIQUEMENT par
@@ -269,10 +269,6 @@ class RelanceEtapeViewSet(OuvreMonExemple, CorpsTexteMixin, TenantMixin, mixins.
                     'type_piece', 'mode', 'due_at', 'raison_attente')
     queryset = RelanceEtape.objects.select_related('lead', 'lead__owner').all()
     serializer_class = RelanceEtapeSerializer
-    #: PEM21 — les gestes permis sur la fiche d'exemple (toute autre = 409).
-    GESTES_EXEMPLE = frozenset({
-        'fait', 'sauter', 'annuler', 'reporter', 'whatsapp', 'appel_compose',
-        'langue'})
     # ENF15 — ``list`` est écrit à la main (``{count, results}`` de la file due
     # complète) : jamais paginé par DRF.
     pagination_class = None
@@ -325,19 +321,6 @@ class RelanceEtapeViewSet(OuvreMonExemple, CorpsTexteMixin, TenantMixin, mixins.
             self.request.user, self.request.user.company)
         return qs.filter(lead_id__in=visibles.values('id'))
 
-    def lead_de_la_route(self):
-        """PEM21 — l'URL porte une étape : le lead est le sien."""
-        return RelanceEtape.objects.filter(
-            pk=self.kwargs.get('pk'), company=self.request.user.company,
-        ).values_list('lead_id', flat=True).first()
-
-    def _etapes_du_lead(self, lead_id):
-        # APRF21 — ``traite_par`` chargé (``traite_par_nom`` par touche).
-        return (self.get_queryset().filter(lead_id=lead_id)
-                .select_related('lead', 'lead__owner', 'lead__client',  # ERR-PERF-CRM-N1
-                                'lead__company', 'devis', 'traite_par')
-                .defer('devis__etude_params').order_by('cadence', 'ordre', 'due_date'))  # ACVI77
-
     def list(self, request, *args, **kwargs):
         """File « Relances du jour ». ``?scope=overdue|today|all`` (défaut
         today) + ``?owner=<id>``.
@@ -359,21 +342,7 @@ class RelanceEtapeViewSet(OuvreMonExemple, CorpsTexteMixin, TenantMixin, mixins.
         # « null » levait ValueError dans le filtre (500) ou était ignoré.
         lead_id = entier_param(request, 'lead')
         owner = entier_param(request, 'owner')
-        if lead_id is not None:
-            exemples = []
-            qs = self._etapes_du_lead(lead_id)
-            if not qs.exists() and self.ouvrir_exemple(lead_id):
-                qs = self._etapes_du_lead(lead_id)
-        else:
-            from .selectors import relance_etapes_dues
-            scope = request.query_params.get('scope', 'today')
-            qs = relance_etapes_dues(
-                request.user.company, request.user, scope=scope, owner=owner)
-            # PEM21 — la fiche d'exemple ouvre la file de SON employé ; ni
-            # ``count`` ni ``file`` ne la comptent.
-            exemples = self.get_serializer(relance_etapes_dues(
-                request.user.company, request.user, scope=scope, owner=owner,
-                exemple=True), many=True).data
+        exemples, qs = self.touches_listees(lead_id, owner)
         serializer = self.get_serializer(qs, many=True)
         payload = {'count': qs.count(), 'results': exemples + serializer.data}
         if not lead_id and 'scope' in request.query_params:
@@ -495,18 +464,12 @@ class RelanceEtapeViewSet(OuvreMonExemple, CorpsTexteMixin, TenantMixin, mixins.
         404 « Lead inconnu. » quand le lead n'existe pas OU sort de la portée de
         visibilité du demandeur : les deux cas sont indistinguables exprès — un
         message différent servirait d'oracle d'existence."""
-        from .selectors import journal_relance
-
         lead_id = entier_param(request, 'lead')
         if lead_id is None:
             return Response(
                 {'lead': 'Identifiant de lead obligatoire.'},
                 status=status.HTTP_400_BAD_REQUEST)
-        journal = journal_relance(
-            request.user.company, request.user, lead_id)
-        if journal is None and self.ouvrir_exemple(lead_id):
-            journal = journal_relance(
-                request.user.company, request.user, lead_id)
+        journal = self.journal_du_lead(lead_id)
         if journal is None:
             return Response({'detail': 'Lead inconnu.'},
                             status=status.HTTP_404_NOT_FOUND)
@@ -2036,41 +1999,3 @@ class LeadCadenceActionsMixin:
         from .panneau_appel import panneau_appel as _panneau
         lead = self.get_object()
         return Response(_panneau(lead, request=request, user=request.user))
-
-
-# ── PEM21 — la fiche d'exemple de l'employé en prise en main ────────────────
-_FICHE_EXEMPLE = inline_serializer('CrmFicheExemple', {
-    'fiche': inline_serializer('CrmFicheExempleDetail', {
-        'lead': serializers.IntegerField(),
-        'client': serializers.IntegerField(allow_null=True),
-        'etape': serializers.IntegerField(allow_null=True),
-        'nom': serializers.CharField(),
-        'telephone': serializers.CharField(allow_null=True),
-        'avis': serializers.CharField(allow_null=True),
-    }, allow_null=True)})
-
-
-@extend_schema(methods=['GET'], responses=_FICHE_EXEMPLE)
-@extend_schema(methods=['POST'], request=None,
-               responses={200: _FICHE_EXEMPLE, 201: _FICHE_EXEMPLE})
-@extend_schema(methods=['DELETE'], responses={204: None})
-@api_view(['GET', 'POST', 'DELETE'])
-@permission_classes([DroitDeLaGrille('crm_voir')])
-def fiche_exemple(request):
-    """La fiche d'exemple de l'utilisateur : la lire, la créer à sa demande
-    (une seule à la fois), la retirer. 404 sans prise en main accordée."""
-    from .services import accord_exemple, creer_exemple, exemple_de, resume_exemple, retirer_exemple
-
-    accord = accord_exemple(request.user)
-    if request.method == 'DELETE':
-        # Une fiche restée après la fin de l'accord se retire aussi.
-        if not retirer_exemple(request.user) and not accord:
-            raise NotFound()
-        return Response(status=status.HTTP_204_NO_CONTENT)
-    if not accord:
-        raise NotFound()
-    if request.method == 'GET':
-        return Response({'fiche': resume_exemple(exemple_de(request.user))})
-    lead, cree = creer_exemple(request.user)
-    return Response({'fiche': resume_exemple(lead)}, status=(
-        status.HTTP_201_CREATED if cree else status.HTTP_200_OK))

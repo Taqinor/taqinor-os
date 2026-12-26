@@ -29,6 +29,7 @@ from .cadence_reperes import (
     MOTIF_PARQUE_AU_FROID,
     OUTCOME_VISITE_ACCEPTEE,
     CHAMP_RAPPEL_POSE, PREFIXE_NOTE_REPORT,
+    _lead_premier_argument,
     _CLOTURE_PLAFOND,
     _CLOTURE_TAGS,
     _LIBELLES_FILET_HORS_GABARIT,
@@ -83,10 +84,6 @@ def _sous_verrou_du_lead(lead_de):
                 return fonction(*args, **kwargs)
         return enveloppe
     return decorer
-
-
-def _lead_premier_argument(lead, *args, **kwargs):
-    return lead
 
 
 def sync_relance_activity(lead, user):

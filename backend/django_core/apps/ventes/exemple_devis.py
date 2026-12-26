@@ -73,6 +73,23 @@ def garder_exemple(devis):
             reference=devis.reference)
 
 
+class DevisAvecExemple(models.Model):
+    """La base de ``Devis`` : ses deux gestionnaires et la garde de ``save``.
+
+    Placée EN TÊTE des bases : ``garder_exemple`` entoure ainsi tout le reste
+    de la chaîne ``save`` (verrou optimiste compris)."""
+
+    objects = DevisManager()  # PEM23 — sans les devis d'exemple
+    all_objects = models.Manager()
+
+    class Meta:
+        abstract = True
+
+    def save(self, *args, **kwargs):
+        with garder_exemple(self):  # PEM23
+            super().save(*args, **kwargs)
+
+
 def retirer_devis_exemple(*, company_id, lead_ids):
     """Efface les devis d'essai de ces fiches : par leur marqueur, leur
     société ET leur fiche. Appelé par ``apps.crm`` au retrait de l'exemple."""
