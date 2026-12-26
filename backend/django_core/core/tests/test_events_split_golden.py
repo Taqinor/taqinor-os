@@ -102,7 +102,8 @@ OWNER_MODULE = {
     # SPL289 — lead / visites (propriétaire lead).
     'lead': [
         'lead_erased', 'lead_created', 'visite_validee', 'visite_planifiee',
-        'visite_terminee', 'lead_stage_changed', 'deal_commission_due',
+        'visite_terminee', 'visite_exemple_terminee',
+        'lead_stage_changed', 'deal_commission_due',
         'appointment_effectue', 'salle_vente_signal_interet',
     ],
     # SPL289 — acquisition (émetteur crm/webhooks.py, D-EV-3).

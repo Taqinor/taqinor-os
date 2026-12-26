@@ -771,6 +771,7 @@ class ChiffresTests(SocleExemple):
         self.assertEqual(sortie(), avant)
 
 
+VISITES = '/api/django/visites/visites/'
 DEVIS = '/api/django/ventes/devis/'
 
 
@@ -794,6 +795,22 @@ class SocleDevisExemple(SocleExemple):
         rep = self.api.get('/api/django/onboarding/prise-en-main/moi/')
         return {g['cle'] for palier in rep.json()['paliers']
                 for g in palier['gestes'] if g['etat'] == 'fait'}
+
+    def trace(self):
+        """Tout ce qu'un envoi réel laisserait derrière lui."""
+        from apps.ventes.models import EmailLog, ShareLink
+        from apps.ventes.models import Devis
+        from apps.ventes.utils.references import next_reference
+        self.lead.refresh_from_db()
+        return {
+            'liens': ShareLink.objects.count(),
+            'courriels': EmailLog.objects.count(),
+            'notifications': Notification.objects.count(),
+            'etapes': sorted(RelanceEtape.objects.values_list(
+                'pk', 'statut', 'due_date', 'devis_id')),
+            'etape_du_lead': self.lead.stage,
+            'journal_du_lead': self.lead.activites.count(),
+            'numero': next_reference(Devis, 'DEV', self.company)}
 
 
 class DevisAutoExempleTests(SocleDevisExemple):
@@ -1005,22 +1022,6 @@ class EnvoiABlancTests(SocleDevisExemple):
         self.assertEqual(self.devis.statut, 'brouillon')
         self.assertFalse(ShareLink.objects.filter(devis=self.devis).exists())
 
-    def trace(self):
-        """Tout ce qu'un envoi réel laisserait derrière lui."""
-        from apps.ventes.models import EmailLog, ShareLink
-        from apps.ventes.models import Devis
-        from apps.ventes.utils.references import next_reference
-        self.lead.refresh_from_db()
-        return {
-            'liens': ShareLink.objects.count(),
-            'courriels': EmailLog.objects.count(),
-            'notifications': Notification.objects.count(),
-            'etapes': sorted(RelanceEtape.objects.values_list(
-                'pk', 'statut', 'due_date', 'devis_id')),
-            'etape_du_lead': self.lead.stage,
-            'journal_du_lead': self.lead.activites.count(),
-            'numero': next_reference(Devis, 'DEV', self.company)}
-
     def test_envoi_a_blanc_coche_le_geste_et_rien_ne_part(self):
         from core.events import devis_sent
         recu = mock.Mock()
@@ -1086,3 +1087,118 @@ class EnvoiABlancTests(SocleDevisExemple):
             self.assertEqual(self.trace(), avant)
             self.api.post(f'{self.url}envoyer-exemple/', {}, format='json')
         recu.assert_not_called()
+
+
+class VisiteABlancTests(SocleDevisExemple):
+    """A3-08 — la visite de SA fiche d'exemple s'ouvre, se remplit et se
+    termine ; rien ne part et rien ne s'inscrit ailleurs."""
+
+    def setUp(self):
+        super().setUp()
+        for user in (self.employe, self.referent):
+            user.role.permissions = [
+                *user.role.permissions, 'visites_voir', 'visites_creer',
+                'visites_modifier']
+            user.role.save()
+        self.visite = self.visite_d_essai()
+        self.url = f'{VISITES}{self.visite.pk}/'
+
+    def visite_d_essai(self):
+        from apps.visites.models import VisiteTerrain
+        demain = timezone.localdate() + timedelta(days=1)
+        rep = self.api.patch(f'{LEADS}{self.lead.pk}/', {
+            'visite_prevue_le': demain.isoformat()}, format='json')
+        self.assertEqual(rep.status_code, 200, rep.content)
+        return VisiteTerrain._base_manager.get(lead_id=self.lead.pk)
+
+    def trace(self):
+        from apps.crm.models import Appointment
+        from apps.records.models import Attachment
+        return {
+            **super().trace(),
+            'agenda': Appointment._base_manager.count(),
+            'pieces': Attachment.objects.count()}
+
+    def test_ouverte_pour_son_employe_et_son_referent(self):
+        for api in (self.api, self.api_de(self.referent)):
+            rep = api.get(self.url)
+            self.assertEqual(rep.status_code, 200, rep.content)
+            self.assertIs(rep.json()['exemple'], True)
+            self.assertEqual(rep.json()['lead'], self.lead.pk)
+        collegue = self.api_de(self.compte('collegue', 'Commercial responsable'))
+        self.assertEqual(collegue.get(self.url).status_code, 404)
+        for api in (collegue, self.api_de(self.referent)):
+            rep = api.post(f'{self.url}terminer/', {}, format='json')
+            self.assertEqual(rep.status_code, 404, rep.content)
+        self.assertEqual(self.api.get(VISITES).json()['count'], 0)
+        for inconnu in (self.visite.pk + 1, 'abc'):
+            self.assertEqual(
+                self.api.get(f'{VISITES}{inconnu}/').status_code, 404)
+
+    def test_faite_a_blanc_coche_le_geste_et_rien_ne_part(self):
+        from core.events import visite_terminee
+        recu = mock.Mock()
+        visite_terminee.connect(recu, weak=False)
+        self.addCleanup(visite_terminee.disconnect, recu)
+        self.assertNotIn('terminer_visite', self.gestes_faits())
+        avant = self.trace()
+        with mock.patch('django.core.mail.message.EmailMessage.send') as mail, \
+                mock.patch('requests.sessions.Session.request') as reseau, \
+                mock.patch('apps.notifications.services.notify') as cloche:
+            for geste, corps in (
+                    ('demarrer-route', {}), ('arriver', {}),
+                    ('terminer', {}), ('terminer', {'constat': True})):
+                rep = self.api.post(f'{self.url}{geste}/', corps, format='json')
+                self.assertEqual(rep.status_code, 200, (geste, rep.content))
+                if geste == 'arriver':
+                    rep = self.api.patch(self.url, {
+                        'retour_terrain': 'Toit plat, accès facile.'},
+                        format='json')
+                    self.assertEqual(rep.status_code, 200, rep.content)
+            for espion in (mail, reseau, cloche):
+                espion.assert_not_called()
+        recu.assert_not_called()
+        self.assertEqual(rep.json()['statut'], 'terminee')
+        self.assertEqual(self.trace(), avant)
+        self.visite.refresh_from_db()
+        self.assertEqual(self.visite.statut, 'terminee')
+        self.assertIsNotNone(self.visite.date_realisee)
+        self.assertEqual(
+            self.visite.retour_terrain, 'Toit plat, accès facile.')
+        self.assertIn('terminer_visite', self.gestes_faits())
+
+    def test_l_evenement_d_essai_n_a_que_la_prise_en_main(self):
+        """Aucun abonné réel (historique, relances, bureau) ne l'écoute."""
+        from core.events import visite_exemple_terminee
+        self.assertEqual(
+            [cle[0] for cle, *_ in visite_exemple_terminee.receivers],
+            ['prise_en_main:visite_exemple_terminee'])
+
+    def test_ce_qui_sortirait_de_l_essai_reste_refuse(self):
+        """K22 — ni créneau d'agenda, ni autre personne, ni pièce, ni message."""
+        collegue = self.compte('collegue', 'Commercial responsable')
+        avant = self.trace()
+        for corps in ({'heure_debut': '09:00'}, {'commercial': collegue.pk},
+                      {'date_prevue': '2030-01-01', 'notes': 'x'}):
+            rep = self.api.patch(self.url, corps, format='json')
+            self.assertEqual(rep.status_code, 409, (corps, rep.content))
+        for geste in ('annuler', 'signature',
+                      'messages-client/confirmation/journaliser'):
+            rep = self.api.post(f'{self.url}{geste}/', {}, format='json')
+            self.assertEqual(rep.status_code, 409, (geste, rep.content))
+        rep = self.api.post(f'{self.url}photos/', {}, format='multipart')
+        self.assertEqual(rep.status_code, 409, rep.content)
+        self.assertEqual(self.api.delete(self.url).status_code, 409)
+        self.assertEqual(self.trace(), avant)
+
+    def test_une_vraie_visite_garde_ses_regles(self):
+        from apps.visites.models import VisiteTerrain
+        vrai = Lead.objects.create(
+            company=self.company, nom='Vrai', owner=self.employe)
+        visite = VisiteTerrain.objects.create(
+            company=self.company, lead=vrai, commercial=self.employe)
+        url = f'{VISITES}{visite.pk}/'
+        self.assertIs(self.api.get(url).json()['exemple'], False)
+        rep = self.api.post(f'{url}terminer/', {}, format='json')
+        self.assertEqual(rep.status_code, 409, rep.content)
+        self.assertTrue(rep.json()['manquants'])

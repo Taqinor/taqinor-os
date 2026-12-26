@@ -424,6 +424,34 @@ def terminer_visite(visite, user):
 JOURS_CONSTAT_AVEC_DEBRIEF = 3
 
 
+def terminer_a_blanc(visite, user):
+    """A3-08 — termine la visite d'une fiche d'EXEMPLE : le geste est fait,
+    rien ne part (ni historique, ni agenda, ni bureau d'études, ni relance).
+
+    Le relevé complet n'est pas exigé — aucune photo n'entre sur une fiche
+    d'exemple. Idempotent, sous le même verrou que :func:`terminer_visite`."""
+    from django.db import transaction
+    from django.utils import timezone
+
+    from core.events import visite_exemple_terminee
+
+    from .models import VisiteTerrain
+
+    S = VisiteTerrain.Statut
+    if not visite.lead.exemple:
+        raise ValueError("terminer_a_blanc : réservé à la fiche d'exemple.")
+    with transaction.atomic():
+        visite = VisiteTerrain.objects.select_for_update().get(pk=visite.pk)
+        if visite.statut in (S.TERMINEE, S.VALIDEE, S.ANNULEE):
+            return visite
+        visite.statut = S.TERMINEE
+        visite.date_realisee = timezone.now()
+        visite.save(update_fields=['statut', 'date_realisee'])
+    visite_exemple_terminee.send(
+        sender=VisiteTerrain, visite=visite, user=user)
+    return visite
+
+
 def constater_visite_faite(visite, user):
     """CADV133 — « Visite faite » en un geste, SANS relevé. ``(visite, refus)``.
 

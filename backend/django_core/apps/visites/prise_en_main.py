@@ -43,5 +43,6 @@ GESTES = declarer(
         pourquoi="Le devis s'appuie sur ce que vous avez vu.",
         se_coche_quand='la visite faite est enregistrée',
         chemin='/visites/:id',
-        preuve='evenement:visite_terminee', lire=visite_faite),
+        preuve='evenement:visite_terminee,visite_exemple_terminee',
+        lire=visite_faite),
 )

@@ -124,7 +124,7 @@ from .stock import (
 from .lead import (
     lead_erased, lead_created, visite_validee, visite_planifiee, visite_terminee,
     lead_stage_changed, deal_commission_due, appointment_effectue, salle_vente_signal_interet,
-    lead_entrees_modifiees,
+    lead_entrees_modifiees, visite_exemple_terminee,
 )
 from .acquisition import (
     meta_lead_captured, lead_trace_toit_recu,
@@ -157,6 +157,7 @@ __all__ = [
     'paiement_fournisseur_enregistre', 'mouvement_stock_enregistre', 'produit_modifie',
     'demande_achat_approuvee', 'rfq_attribuee', 'lead_erased', 'lead_created', 'visite_validee',
     'visite_planifiee', 'visite_terminee', 'lead_stage_changed', 'deal_commission_due',
+    'visite_exemple_terminee',
     'appointment_effectue', 'salle_vente_signal_interet', 'meta_lead_captured',
     'lead_trace_toit_recu', 'intervention_completed', 'chantier_annule', 'chantier_receptionne',
     'ticket_resolu', 'equipement_remplace', 'calepinage_simule',

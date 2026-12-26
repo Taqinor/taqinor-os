@@ -629,9 +629,9 @@ def contexte_visite_terrain(visite, user=None):
         'lead': visite.lead_id,
         'commercial': None if commercial is None else {
             'id': commercial.id,
-            'nom_affiche': (commercial.get_full_name()
-                            or commercial.username),
+            'nom_affiche': commercial.get_full_name() or commercial.username,
         },
+        'exemple': visite.lead.exemple,
         'statut': visite.statut,
         # AGR412 — la checklist servie est celle de CE gabarit.
         'gabarit': _gabarit(visite),

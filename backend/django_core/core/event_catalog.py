@@ -109,6 +109,10 @@ CATALOG = {
         '(vocabulaire fermé) redescendent sur le lead.',
         ['visite', 'lead_id', 'user', 'retour', 'qualification', 'reprise',
          'constat']),
+    'visite_exemple_terminee': _e(
+        "La visite d'une fiche d'exemple est terminée à blanc : rien ne part, "
+        'seule la prise en main coche le geste.',
+        ['visite', 'user']),
     'devis_refused': _e(
         'Un devis passe à « refusé ».',
         ['devis', 'user', 'motif_refus', 'marquer_lead_perdu']),
