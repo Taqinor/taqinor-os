@@ -651,9 +651,8 @@ class RelanceEtapeViewSet(OuvreMonExemple, CorpsTexteMixin, TenantMixin, mixins.
         note = (request.data.get('note') or '').strip()
         outcome = (request.data.get('outcome') or '').strip()
         body = (request.data.get('body') or '').strip()
-        from .models import LeadActivity as _LeadActivity
         if outcome and outcome not in {
-                k for k, _ in _LeadActivity.OUTCOMES}:
+                k for k, _ in LeadActivity.OUTCOMES}:
             return Response(
                 {'outcome': 'Issue inconnue.'},
                 status=status.HTTP_400_BAD_REQUEST)
@@ -782,7 +781,7 @@ class RelanceEtapeViewSet(OuvreMonExemple, CorpsTexteMixin, TenantMixin, mixins.
         if frein:
             definir_frein_principal(etape.lead, request.user, frein)
         from .cadence_config import CLE_MESSAGE_CRENEAU, CLE_PLANIFIER
-        from .cadence_touche import marquer_etape_relance
+        from .cadence_touche import declarer_canal, marquer_etape_relance
         from .cadence_plan import est_etape_de_filet, reporter_prochaine_touche
         from .cadence_reperes import est_etape_de_visite
         from .cadence_reponses import (
@@ -792,6 +791,7 @@ class RelanceEtapeViewSet(OuvreMonExemple, CorpsTexteMixin, TenantMixin, mixins.
             repondre_planifier_sans_reponse,
             repondre_rappel_convenu,
         )
+        declarer_canal(etape, request.data)  # D6 : saisi après un appel
         # SUIVI E12 (30/09/2026) — « Planifier la visite » sans réponse :
         # l'appel compte et l'étape est REPOSÉE pour demain — jamais
         # « Préparer et envoyer le devis » (le client a accepté la visite).
@@ -954,8 +954,10 @@ class RelanceEtapeViewSet(OuvreMonExemple, CorpsTexteMixin, TenantMixin, mixins.
             repondre_visite_abandonnee,
             reponse_touche,
         )
+        from .cadence_touche import declarer_canal
 
         etape = self.get_object()
+        declarer_canal(etape, request.data)
         if etape.statut != RelanceEtape.Statut.A_FAIRE:
             # SUIVI E8 — « déjà traitée » PRIME sur tout autre refus, sous le
             # même champ que pour « Fait » / « Sauter » / « Reporter ».
@@ -1177,7 +1179,6 @@ class RelanceEtapeViewSet(OuvreMonExemple, CorpsTexteMixin, TenantMixin, mixins.
         autre valeur est refusée en 400 nommant le champ ``langue``."""
         etape = self.get_object()
         from .cadence_messages import garde_rendu_whatsapp, message_pour_etape, refus_langue_relance
-        from .cadence_reponses import CLES_MESSAGE_REPONSE
         cle = (request.query_params.get('cle') or '').strip()
         if cle and cle not in CLES_MESSAGE_REPONSE:
             # Levée, jamais un second `return` : la forme du contrat
@@ -1577,7 +1578,6 @@ def _message_ouvert_sur_touche(etape):
     Coût : une requête d'existence, et seulement quand la clôture arrive SANS
     issue sur un canal « appel » — le seul cas où la réponse sert.
     """
-    from .models import LeadActivity
     from .cadence_reperes import prefixe_activite_message_ouvert
     return LeadActivity.objects.filter(
         company_id=etape.company_id, lead_id=etape.lead_id,
