@@ -175,6 +175,30 @@ describe('AERR76 — verrou de version à l’enregistrement', () => {
   })
 })
 
+describe('B14 — « Régler le seuil » quand la réponse se perd', () => {
+  it('message en français, fiche relue, et le second appui reconnaît sa propre valeur', async () => {
+    espionsStock.updateProduitApi.mockRejectedValueOnce(Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' }))
+      .mockRejectedValueOnce({ response: { status: 409, data: { detail: 'Modifié par quelqu’un d’autre.', code: 'conflit_version' } } })
+    const fiche = { ...BATTERIE, lock_version: 3 }
+    stockApi.getProduit = vi.fn(() => Promise.resolve({ data: { ...fiche, seuil_alerte: 4, lock_version: 4 } }))
+    const onClose = vi.fn()
+    const onSaved = vi.fn()
+    render(<ProduitForm produit={fiche} champInitial="seuil_alerte" onClose={onClose} onSaved={onSaved} />,
+      { wrapper: wrapperProduitForm })
+    await screen.findByText('Données maîtres')
+    await waitFor(() => expect(reseau.options).toHaveBeenCalledWith('/stock/produits/'))
+    fireEvent.change(screen.getByLabelText(/Seuil d.alerte/), { target: { value: '4' } })
+    enregistrer()
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
+    expect(screen.queryByText('Network Error')).toBeNull()
+    expect(onClose).not.toHaveBeenCalled()
+    enregistrer()
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
+    expect(stockApi.getProduit).toHaveBeenCalledWith(fiche.id)
+    expect(screen.queryByText(/quelqu’un d’autre/)).toBeNull()
+  })
+})
+
 describe('CCAT5 — rôle de devis : libellés français et aide batterie C&I', () => {
   it('les options sont en français, le « Rôle effectif » aussi', async () => {
     await ouvrir({ ...BATTERIE, role_devis_effectif: 'onduleur_hybride', role_devis_source: 'déclaré' })

@@ -24,6 +24,7 @@ import {
 } from '../../ui'
 import { isDirty } from '../../ui/form-utils'
 import { compressImage, validateFile } from '../../ui/file-utils'
+import { frenchError } from '../../lib/frenchError'
 import { useServerFieldErrors } from '../../hooks/useServerFieldErrors'
 import CustomFieldsInput from '../../components/CustomFieldsInput'
 import ChampsRendementEtPvMaxOnduleur from './ChampsRendementEtPvMaxOnduleur'
@@ -424,6 +425,25 @@ function champsMaitresModifies(fields, initiaux) {
   return out
 }
 
+/* Après une réponse perdue : le serveur porte-t-il déjà ce que ce formulaire voulait enregistrer ? Seules les
+   valeurs changées depuis l'ouverture comptent ; vide, `null` et objet vide se valent, « 7200 » vaut « 7200.00 ». */
+function valeurNue(v) {
+  if (v === null || v === undefined || v === '') return null
+  if (typeof v !== 'object') return typeof v !== 'boolean' && /^-?\d+(\.\d+)?$/.test(v) && (typeof v === 'number' || String(v).includes('.')) ? Number(v) : v
+  if (!Array.isArray(v) && 'id' in v) return valeurNue(v.id)
+  const paires = Object.entries(v).map(([k, x]) => [k, valeurNue(x)]).filter(([, x]) => x !== null).sort()
+  return paires.length ? JSON.stringify(paires) : null
+}
+const memeValeur = (a, b) => {
+  const [x, y] = [valeurNue(a), valeurNue(b)]
+  return x === null || y === null ? x === y : typeof x === 'number' || typeof y === 'number' ? Number(x) === Number(y) : x === y
+}
+function dejaEnregistre(voulu, avant, serveur) {
+  const cle = (k) => (k === 'categorie_id' || k === 'fournisseur_id' ? k.slice(0, -3) : k)
+  const changes = Object.keys(voulu).filter((k) => k !== 'lock_version' && !memeValeur(voulu[k], avant[cle(k)]))
+  return changes.length > 0 && changes.every((k) => memeValeur(voulu[k], serveur[cle(k)]))
+}
+
 export default function ProduitForm({ produit = null, onClose, onSaved, champInitial = null }) {
   const dispatch = useDispatch(); useChampInitial(champInitial) // CCAT12
   const { categories, fournisseurs, produits } = useSelector(s => s.stock)
@@ -438,6 +458,9 @@ export default function ProduitForm({ produit = null, onClose, onSaved, champIni
   const [saving, setSaving] = useState(false)
   // VX171 — vérité serveur → champ ; le rouge s'efface à la frappe.
   const { errors, setErrors, setFromResponse, clearField } = useServerFieldErrors()
+  // B14 — la fiche telle qu'ouverte, et la trace d'un envoi resté sans réponse.
+  const [ficheOuverte] = useState(produit)
+  const reponsePerdue = useRef(false)
 
   // VX92 — « Créer un autre » : uniquement pertinent à la création (jamais en
   // édition), persisté (localStorage), défaut OFF.
@@ -969,7 +992,15 @@ export default function ProduitForm({ produit = null, onClose, onSaved, champIni
       }
       let enregistre
       if (isEdit) {
-        enregistre = await dispatch(updateProduit({ id: produit.id, data: payload })).unwrap()
+        try {
+          enregistre = await dispatch(updateProduit({ id: produit.id, data: payload })).unwrap()
+        } catch (refus) {
+          // B14 — « conflit » après une réponse perdue : c'est souvent notre propre envoi qui est passé.
+          if (refus?.code !== 'conflit_version' || !reponsePerdue.current) throw refus
+          const serveur = (await stockApi.getProduit(produit.id)).data
+          if (!dejaEnregistre(payload, ficheOuverte, serveur)) throw refus
+          enregistre = serveur
+        }
       } else {
         enregistre = await dispatch(createProduit(payload)).unwrap()
         ecrireLastTva(fields.tva)  // VX93 — mémorise la TVA pour le prochain produit
@@ -1096,6 +1127,13 @@ export default function ProduitForm({ produit = null, onClose, onSaved, champIni
     } catch (err) {
       // VX171 — mapping DRF générique (detail, champ → liste de messages ou array) ; le
       // message SKU (contrainte d'unicité) reste traduit en français lisible.
+      // B14 — réponse perdue : le thunk ne rend que le message du navigateur. On le dit en français et on relit.
+      if (isEdit && typeof err === 'string' && /^(Network Error|timeout |Request aborted)/.test(err)) {
+        reponsePerdue.current = true
+        setFromResponse({ detail: frenchError({ message: 'Network Error' }) })
+        onSaved?.()
+        return
+      }
       const skuMsg = err && typeof err === 'object'
         ? (Array.isArray(err.sku) ? err.sku[0] : err.sku)
         : null
