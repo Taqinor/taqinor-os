@@ -201,7 +201,7 @@ class ComptageLigneViewSet(IdempotentCreateMixin, oa.JsonOnlyMixin, viewsets.Mod
     session parente. Filtrable par `session`. Lecture tout rôle, écriture
     responsable/admin (saisie de `quantite_comptee` / `compte`)."""
     queryset = ComptageLigne.objects.select_related(
-        'session', 'produit', 'compte_par').all()
+        'session__emplacement', 'produit', 'compte_par').all()
     serializer_class = ComptageLigneSerializer
     # ENF2 — lignes GÉNÉRÉES serveur (action `generer-lignes` de la session),
     # `session` en lecture seule : un POST ne pouvait QUE violer le NOT NULL

@@ -34,7 +34,11 @@
         "compte_le": "2026-12-28T08:31:00+01:00",
         "raison": "",
         "raison_note": "",
-        "applique_le": null
+        "applique_le": null,
+        "sku": "COF-DC-2",
+        "nom_court": "Coffret DC 2E",
+        "rangement": "allée B, 03",
+        "unite": "unité"
       }
     ]
   },

@@ -217,6 +217,29 @@ class TestComptageADeux(TestCase):
             forme = json.load(f)['exemple']
         self.assertEqual(cles(feuille), cles(forme))
 
+    def test_lignes_portent_reference_casier_et_nom_court(self):
+        from apps.installations.models import BinAffectation, BinLocation
+        from apps.stock.models import Produit, ProfilArticle
+        depot = make_emplacement(self.company, 'Dépôt principal')
+        depot.is_principal = True
+        depot.save()
+        produit = Produit.objects.get(
+            pk=ComptageLigne.objects.get(pk=self.lignes[0]).produit_id)
+        Produit.objects.filter(pk=produit.pk).update(sku='A-1', unite_stock='m')
+        ProfilArticle.objects.create(company=self.company, produit=produit, nom_court='Art. 1')
+        casier = BinLocation.objects.create(
+            company=self.company, emplacement=depot, code='B-03', allee='B', casier='03')
+        BinAffectation.objects.create(company=self.company, bin=casier, produit=produit, quantite=2)
+        url = f'{BASE}/sessions-comptage/{self.session.id}/'
+        un, deux = self.api.get(url).json()['lignes'][:2]
+        self.assertEqual(
+            (un['sku'], un['unite'], un['nom_court'], un['rangement']), ('A-1', 'm', 'Art. 1', 'allée B, 03'))
+        self.assertEqual((deux['nom_court'], deux['rangement']), ('Article 2', None))
+        # Sur la feuille d'une camionnette, le casier du dépôt ne dit rien.
+        SessionComptage.objects.filter(pk=self.session.pk).update(
+            emplacement=make_emplacement(self.company, 'Camionnette X'))
+        self.assertIsNone(self.api.get(url).json()['lignes'][0]['rangement'])
+
     def test_appliquer_deux_ecarts_sans_fermer(self):
         a, b, c = self.lignes
         self._compter(a, quantite_comptee=8, raison='casse')
