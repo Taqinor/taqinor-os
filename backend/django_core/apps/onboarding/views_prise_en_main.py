@@ -10,7 +10,7 @@ la réponse « non accordée » du contrat et toutes les autres routes réponden
 """
 from django.utils import timezone
 from drf_spectacular.utils import (
-    OpenApiResponse, extend_schema, inline_serializer,
+    OpenApiParameter, OpenApiResponse, extend_schema, inline_serializer,
 )
 from rest_framework import serializers as s
 from rest_framework.exceptions import (
@@ -167,6 +167,11 @@ REGISTRE = _forme('Registre', {
         'version': s.IntegerField(), 'ordre': s.IntegerField(),
         'en_service': s.BooleanField(), 'masque': s.BooleanField()},
         many=True)})
+REFERENTS = _forme('Referents', {
+    'referents': _forme('ReferentPermis', {
+        'id': s.IntegerField(), 'nom': s.CharField(),
+        'role': s.CharField()}, many=True),
+})
 REFUS_403 = OpenApiResponse(
     _forme('Interdit', {'detail': s.CharField()}),
     description="Ni le Directeur, ni le référent nommé, ou l'employé "
@@ -204,6 +209,18 @@ class ValidationSerializer(s.Serializer):
         *PriseEnMainAccord.REPONSE_CHOICES,
         (services.MOI_MEME, 'Valider moi-même')])
     mot = _mot(required=False, default='')
+
+
+class ReferentsSerializer(s.Serializer):
+    """Pour un compte (``employe``) ou un rôle à créer (``role``)."""
+    employe = s.IntegerField(required=False, min_value=1)
+    role = s.IntegerField(required=False, min_value=1)
+
+    def validate(self, champs):
+        if len(champs) != 1:
+            raise ValidationError(
+                {'detail': ["Précisez l'employé ou le rôle."]})
+        return champs
 
 
 class ReglageSerializer(s.Serializer):
@@ -258,6 +275,20 @@ class SuiviView(GestionView):
         """Les prises en main que je suis : toutes, ou celles qu'on m'a
         confiées."""
         return Response(services.suivi(request.user, self.directeur))
+
+
+class ReferentsView(GestionView):
+    @extend_schema(parameters=[
+        OpenApiParameter('employe', int), OpenApiParameter('role', int)],
+        responses={200: REFERENTS, 400: REFUS_400, 403: REFUS_403,
+                   404: INTROUVABLE})
+    def get(self, request):
+        """Les référents que ``accord`` acceptera (Directeur)."""
+        self.exiger_directeur()
+        question = ReferentsSerializer(data=request.query_params.dict())
+        question.is_valid(raise_exception=True)
+        return Response(services.liste_referents(
+            request.user.company, **question.validated_data))
 
 
 class AccordView(GestionView):

@@ -25,7 +25,7 @@ import { useServerFieldErrors } from '../../hooks/useServerFieldErrors'
 import { frenchError } from '../../lib/frenchError'
 import { useEstDirecteur } from '../../hooks/useHasPermission'
 import { useModuleActif } from '../../hooks/useModuleActif'
-import { lireRegistre, poserAccord } from '../../features/onboarding/priseEnMain/directeurApi'
+import { lireReferents, lireRegistre, poserAccord } from '../../features/onboarding/priseEnMain/directeurApi'
 import { CARTE, OR, PAGE, erreursDe, useLecture } from '../../features/onboarding/priseEnMain/outils'
 import { Cadre } from '../../features/onboarding/priseEnMain/directeur'
 import BlocAccordPriseEnMain, { CarteSansGeste } from './BlocAccordPriseEnMain'
@@ -67,12 +67,20 @@ function useAccord(role, ouvert) {
   const [choix, setChoix] = useState({})
   const gestes = (donnees?.gestes ?? []).filter((g) => g.en_service && !g.masque
     && `${role?.nom} `.startsWith(`${g.role} `) && role.permissions?.includes(g.droit))
-  if (!actif || gestes.length === 0) return { bloc: null, lecture: !!donnees, setChoix }
+  // Les référents permis pour ce rôle, servis par le serveur (la règle de son refus).
+  const pour = actif && gestes.length > 0 ? role.id : null
+  const lireListe = useCallback(
+    () => (pour ? lireReferents({ role: pour }).then((r) => ({ ...r, pour })) : sansRegistre()), [pour])
+  const { donnees: liste } = useLecture(lireListe)
+  if (!pour) return { bloc: null, lecture: !!donnees, setChoix }
+  const referents = liste?.pour === pour ? liste.referents : []
   const corps = {
-    accorde: donnees.proposer_nouveaux_comptes, profil: 'debute', referent: null, ...choix,
+    accorde: donnees.proposer_nouveaux_comptes, profil: 'debute', ...choix,
+    // Un référent choisi pour l'ancien rôle et plus permis ne part pas.
+    referent: referents.some((r) => r.id === choix.referent) ? choix.referent : null,
     sait_deja: gestes.map((g) => g.cle).filter((cle) => choix.sait_deja?.includes(cle)),
   }
-  return { bloc: { gestes, corps, changer: (champs) => setChoix((c) => ({ ...c, ...champs })) }, setChoix }
+  return { bloc: { gestes, referents, corps, changer: (champs) => setChoix((c) => ({ ...c, ...champs })) }, setChoix }
 }
 
 export default function UsersManagement() {
@@ -668,7 +676,7 @@ export default function UsersManagement() {
               </FormSection>
               {accord ? (
                 <BlocAccordPriseEnMain {...accord} role={roleChoisi} username={compteCree?.username ?? form.username}
-                  users={users} compteCree={!!compteCree}>
+                  compteCree={!!compteCree}>
                   {piedCreation}
                 </BlocAccordPriseEnMain>
               ) : pourEmploye ? (

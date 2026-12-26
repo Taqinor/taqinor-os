@@ -6,15 +6,16 @@ import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import contrat from '../../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_suivi.json'
+import listeReferents from '../../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_referents.json'
 import SuiviDirecteurPage from './SuiviDirecteurPage'
 import FicheEmployePage from './FicheEmployePage'
-import { lireSuivi, validerPret } from './directeurApi'
+import { lireReferents, lireSuivi, validerPret } from './directeurApi'
 import { buildModuleRoutes, moduleConfigs, moduleNavSections } from '../../../router/moduleRoutes'
 import { filterNavSections } from '../../../router/moduleGating'
 import { buildInstalledApps } from '../../../lib/apps/useInstalledApps'
 
 vi.mock('./directeurApi', () => ({
-  lireSuivi: vi.fn(), lireComptes: vi.fn(() => Promise.resolve([])), poserAccord: vi.fn(),
+  lireSuivi: vi.fn(), lireReferents: vi.fn(), poserAccord: vi.fn(),
   marquerSaitDeja: vi.fn(), envoyerMot: vi.fn(), relancerGeste: vi.fn(), validerPret: vi.fn(),
 }))
 
@@ -36,6 +37,7 @@ describe('Prises en main — Directeur', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     lireSuivi.mockResolvedValue(suivi)
+    lireReferents.mockResolvedValue(listeReferents.exemple)
   })
 
   it('« à aider » vient du serveur', async () => {
@@ -70,6 +72,19 @@ describe('Prises en main — Directeur', () => {
     expect(screen.getByText(anas.validation_raison)).toBeInTheDocument()
     // Le Directeur n'est pas le référent : ses deux réponses ne lui sont pas proposées.
     expect(screen.queryByRole('button', { name: 'Je l’ai vu faire' })).toBeNull()
+  })
+
+  it('D-03 — la fiche ne propose que les référents servis, rôle à côté du nom', async () => {
+    monter('/prises-en-main/31')
+    const liste = await screen.findByRole('combobox', { name: /^Référent/ })
+    await within(liste).findByRole('option', { name: 'Salma Idrissi (Commercial)' })
+    expect(lireReferents).toHaveBeenCalledWith({ employe: 31 })
+    const attendus = ['Aucun', 'Salma Idrissi (Commercial)', 'Reda Kasri (Directeur)']
+    // Le référent en place qui n'est plus permis reste lisible, sans être un choix.
+    const enPlace = anas.referent && !listeReferents.exemple.referents.some((r) => r.id === anas.referent.id)
+    if (enPlace) attendus.splice(1, 0, anas.referent.nom)
+    expect([...liste.options].map((o) => o.textContent)).toEqual(attendus)
+    expect([...liste.options].filter((o) => o.disabled).map((o) => o.textContent)).toEqual(enPlace ? [anas.referent.nom] : [])
   })
 
   it('« Valider moi-même » est tracé comme tel, après confirmation', async () => {

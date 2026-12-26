@@ -9,7 +9,6 @@ const PROFILS = [
 ]
 const PALIERS = [['aujourd_hui', 'Aujourd’hui'], ['cette_semaine', 'Cette semaine'], ['ensuite', 'Ensuite']]
 const compter = (n) => `${n} geste${n > 1 ? 's' : ''}`
-const nomDe = (u) => [u.first_name, u.last_name].filter(Boolean).join(' ') || u.username
 
 // Depuis « Nouvel employé », la carte est là avant même le rôle : elle dit ce qui manque.
 export function CarteSansGeste({ role, lecture, children }) {
@@ -25,10 +24,7 @@ export function CarteSansGeste({ role, lecture, children }) {
   )
 }
 
-export default function BlocAccordPriseEnMain({ gestes, corps, changer, role, username, users, compteCree, children }) {
-  // Les collègues du même rôle d'abord.
-  const referents = users.filter((u) => u.is_active && u.username !== username)
-    .sort((a, b) => (b.role === role.id) - (a.role === role.id))
+export default function BlocAccordPriseEnMain({ gestes, corps, changer, role, username, referents, compteCree, children }) {
   const choisi = referents.find((u) => u.id === corps.referent)
   const cocher = (cle, su) => changer({ sait_deja: su ? [...corps.sait_deja, cle] : corps.sait_deja.filter((c) => c !== cle) })
 
@@ -54,9 +50,9 @@ export default function BlocAccordPriseEnMain({ gestes, corps, changer, role, us
               <select className={`${CHAMP} mt-1 font-normal`} value={corps.referent ?? ''}
                 onChange={(e) => changer({ referent: e.target.value ? Number(e.target.value) : null })}>
                 <option value="">Choisir un référent…</option>
-                {referents.map((u) => <option key={u.id} value={u.id}>{nomDe(u)}{u.role_nom && ` (${u.role_nom})`}</option>)}
+                {referents.map((u) => <option key={u.id} value={u.id}>{u.nom}{u.role && ` (${u.role})`}</option>)}
               </select>
-              {choisi && <span className="mt-1 block text-xs font-normal">C’est {nomDe(choisi)} qui dira quand {username || 'l’employé'} est prêt.</span>}
+              {choisi && <span className="mt-1 block text-xs font-normal">C’est {choisi.nom} qui dira quand {username || 'l’employé'} est prêt.</span>}
             </label>
           </div>
           <p className="m-0 text-sm font-semibold">{compter(gestes.length)}, tirés de ce que le rôle {role.nom} a le droit de faire</p>

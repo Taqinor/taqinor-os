@@ -2,6 +2,7 @@
 from datetime import datetime, timedelta
 from unittest import mock
 
+from django.contrib.auth import get_user_model
 from django.utils import timezone
 
 from apps.notifications.models import Notification
@@ -224,6 +225,54 @@ class GestionTests(ApiTestCase):
                     'accorde': True, 'referent': admis.pk,
                 }, self.directeur).status_code, 200)
 
+    def test_la_liste_des_referents_est_la_regle_du_refus(self):
+        # D-03 / C-07 : ce que la liste propose passe, tout le reste est refusé.
+        autre = self.creer_societe('Société C', 'pem-c')
+        self.creer_compte('lointain', autre)
+        self.creer_compte('parti', self.societe, is_active=False)
+        self.creer_compte('client', self.societe, portee='client')
+        self.creer_compte('ali', self.societe, role='Technicien')
+        self.creer_compte('jean', self.societe, role='Comptable')
+        self.creer_compte('chef', self.societe, role='Commercial responsable',
+                          droits=['users_voir'])
+        for jumeau in ('sami-1', 'sami-2'):
+            self.creer_compte(jumeau, self.societe, first_name='Sami')
+
+        def demander(question, user=self.directeur):
+            return self.appeler(
+                'referents', question, user=user, methode='get')
+
+        def liste(question):
+            reponse = demander(question)
+            self.assertEqual(reponse.status_code, 200, reponse.content)
+            return reponse.json()['referents']
+
+        proposes = liste({'employe': self.employe.pk})
+        ids = {c['id'] for c in proposes}
+        self.assertIn(self.collegue.pk, ids)
+        for compte in get_user_model().objects.all():
+            with self.subTest(compte=compte.username):
+                statut = self.agir('accord', {
+                    'accorde': True, 'referent': compte.pk},
+                    self.directeur).status_code
+                self.assertEqual(statut == 200, compte.pk in ids)
+        # Le rôle à côté du nom, et deux homonymes ne se confondent pas.
+        paires = [(c['nom'], c['role']) for c in proposes]
+        self.assertEqual(len(paires), len(set(paires)))
+        self.assertIn(('Sami · sami-1', 'Commercial'), paires)
+        # Avant que le compte existe : la même liste, depuis le rôle choisi.
+        a_creer = liste({'role': self.employe.role_id})
+        self.assertEqual({c['id'] for c in a_creer} - {self.employe.pk}, ids)
+        # La liste est au Directeur seul, et à sa société.
+        self.assertEqual(demander(
+            {'employe': self.employe.pk}, self.collegue).status_code, 403)
+        ailleurs = get_user_model().objects.get(username='lointain')
+        for question, statut in (
+                ({}, 400), ({'employe': ailleurs.pk}, 404),
+                ({'role': ailleurs.role_id}, 404)):
+            self.assertEqual(
+                demander(question).status_code, statut, question)
+
     def test_changer_de_referent_efface_sa_reponse(self):
         self.repondre('pas_encore', self.referent)
         rendu = self.agir('accord', {
@@ -331,6 +380,7 @@ class GestionTests(ApiTestCase):
         suivi = echantillon('suivi')['exemple']
         registre_attendu = echantillon('registre')['exemple']
         for forme, bloc in (
+                (vues.REFERENTS, echantillon('referents')['exemple']),
                 (vues.MOI, echantillon('moi')['exemple']),
                 (vues.SUIVI, suivi),
                 (vues.SUIVI_EMPLOYE, suivi['employes'][0]),

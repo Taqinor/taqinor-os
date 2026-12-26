@@ -7,7 +7,7 @@ from .views import (
 )
 from .views_prise_en_main import (
     AccordView, MoiView, MotView, OuverturesView, PlusTardView, RegistreView,
-    RelanceView, SaitDejaView, SuiviView, ValidationView,
+    ReferentsView, RelanceView, SaitDejaView, SuiviView, ValidationView,
 )
 
 router = DefaultRouter()
@@ -31,6 +31,8 @@ urlpatterns = [
     # PEM6 — le Directeur et le référent ; ``pk`` est le compte de l'employé.
     path('prise-en-main/suivi/', SuiviView.as_view(),
          name='prise-en-main-suivi'),
+    path('prise-en-main/referents/', ReferentsView.as_view(),
+         name='prise-en-main-referents'),
     path('prise-en-main/registre/', RegistreView.as_view(),
          name='prise-en-main-registre'),
     path('prise-en-main/employes/<int:pk>/accord/', AccordView.as_view(),

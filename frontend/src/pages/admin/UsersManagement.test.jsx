@@ -51,6 +51,7 @@ import { confirmerSuppression } from './confirmation.testHelpers.js'
 import { toast } from '../../ui/confirm'
 import { mockMatchMedia } from '../../test/matchMedia'
 import registre from '../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_registre.json'
+import referents from '../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_referents.json'
 
 const ROLES = [
   { id: 1, nom: 'Administrateur', est_systeme: true, permissions: ['roles_gerer'] },
@@ -435,13 +436,14 @@ describe('UsersManagement — accorder la prise en main à la création (PEM44)'
   const ACCORD = '/onboarding/prise-en-main/employes/77/accord/'
   const lu = () => apiMock.get.mock.calls.some(([url]) => url.includes('prise-en-main'))
   const postes = () => apiMock.post.mock.calls.map(([url]) => url)
+  const servir = (lu, comptes) => (url) => Promise.resolve({
+    data: (url.endsWith('/registre/') && lu) || (url.endsWith('/referents/') && referents.exemple) || comptes,
+  })
 
   beforeEach(() => {
     vi.spyOn(toast, 'success')
     rolesApiMock.getRoles.mockResolvedValue({ data: [...ROLES, COMMERCIAL] })
-    apiMock.get.mockImplementation((url) => Promise.resolve({
-      data: url.endsWith('/registre/') ? registre.exemple : [...USERS, SALMA],
-    }))
+    apiMock.get.mockImplementation(servir(registre.exemple, [...USERS, SALMA]))
     apiMock.post.mockImplementation((url, corps) => Promise.resolve({
       data: url === '/users/' ? { ...SALMA, id: 77, username: corps.username } : {},
     }))
@@ -462,7 +464,7 @@ describe('UsersManagement — accorder la prise en main à la création (PEM44)'
   // Les deux gestes de plus : l'interrupteur et le référent.
   async function accorder(user) {
     await user.click(await screen.findByRole('switch', { name: 'Accorder la prise en main' }))
-    await user.selectOptions(screen.getByRole('combobox', { name: /^Référent/ }), 'salma (Commercial)')
+    await user.selectOptions(screen.getByRole('combobox', { name: /^Référent/ }), 'Salma Idrissi (Commercial)')
   }
 
   it('D-04 — depuis « Nouvel employé » : le formulaire est ouvert, le rôle demandé d’abord, la carte visible', async () => {
@@ -496,7 +498,12 @@ describe('UsersManagement — accorder la prise en main à la création (PEM44)'
     await ouvrir(user, 'Commercial')
     await accorder(user)
     expect(screen.getByText('11 gestes, tirés de ce que le rôle Commercial a le droit de faire')).toBeInTheDocument()
-    expect(screen.getByText('C’est salma qui dira quand yasmine est prêt.')).toBeInTheDocument()
+    expect(screen.getByText('C’est Salma Idrissi qui dira quand yasmine est prêt.')).toBeInTheDocument()
+    // D-03 — la liste est celle du serveur, pour ce rôle, avec le rôle à côté du nom.
+    expect(apiMock.get).toHaveBeenCalledWith('/onboarding/prise-en-main/referents/',
+      { params: { role: 4 }, suppressErrorToast: true })
+    expect([...screen.getByRole('combobox', { name: /^Référent/ }).options].map((o) => o.textContent))
+      .toEqual(['Choisir un référent…', 'Salma Idrissi (Commercial)', 'Reda Kasri (Directeur)'])
     expect(screen.getByText(/Une fiche d’exemple lui sera proposée\./)).toBeInTheDocument()
     await user.click(screen.getByRole('checkbox', { name: 'Sait déjà : Fixer un rappel' }))
     await user.click(screen.getByRole('button', { name: /A déjà du métier/ }))
@@ -542,9 +549,7 @@ describe('UsersManagement — accorder la prise en main à la création (PEM44)'
     expect(postes()).toEqual(['/users/'])
 
     cleanup()
-    apiMock.get.mockImplementation((url) => Promise.resolve({
-      data: url.endsWith('/registre/') ? { ...registre.exemple, proposer_nouveaux_comptes: true } : USERS,
-    }))
+    apiMock.get.mockImplementation(servir({ ...registre.exemple, proposer_nouveaux_comptes: true }, USERS))
     await ouvrir(user, 'Commercial')
     expect(await screen.findByRole('switch', { name: 'Accorder la prise en main' })).toHaveAttribute('aria-checked', 'true')
   })
@@ -553,9 +558,7 @@ describe('UsersManagement — accorder la prise en main à la création (PEM44)'
     const [premier, second, ...reste] = gestes
     rolesApiMock.getRoles.mockResolvedValue({ data: [...ROLES,
       { ...COMMERCIAL, permissions: gestes.map((g) => g.droit).filter((d) => d !== premier.droit) }] })
-    apiMock.get.mockImplementation((url) => Promise.resolve({
-      data: url.endsWith('/registre/') ? { ...registre.exemple, gestes: [premier, { ...second, masque: true }, ...reste] } : USERS,
-    }))
+    apiMock.get.mockImplementation(servir({ ...registre.exemple, gestes: [premier, { ...second, masque: true }, ...reste] }, USERS))
     const user = userEvent.setup()
     await ouvrir(user, 'Commercial')
     await user.click(await screen.findByRole('switch', { name: 'Accorder la prise en main' }))

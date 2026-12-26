@@ -1,11 +1,11 @@
 /* PEM45 — la fiche d'un employé (maquette `DirFiche`). Écart voulu avec le dessin : « Prêt » est
    validé par le référent (« Je l'ai vu faire » / « Pas encore ») ; le Directeur garde
    « Valider moi-même », tracé. Chaque route rend la fiche relue : l'écran l'affiche telle quelle. */
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useSelector } from 'react-redux'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, Check } from 'lucide-react'
-import { envoyerMot, lireComptes, lireSuivi, marquerSaitDeja, poserAccord, relancerGeste, validerPret } from './directeurApi'
+import { envoyerMot, lireReferents, lireSuivi, marquerSaitDeja, poserAccord, relancerGeste, validerPret } from './directeurApi'
 import { Attente, Avatar, Cadre, Erreur, Interrupteur } from './directeur'
 import {
   BOUTON, CARTE, CHAMP, LIEN, OR, TITRE, dateSeule, erreursDe, gestesDe, jour, jourHeure, prenom, useLecture,
@@ -15,7 +15,6 @@ const PROFILS = [
   ['debute', 'Débute dans le métier', 'Tous les gestes, pas à pas'],
   ['metier', 'A déjà du métier', 'L’essentiel de la maison'],
 ]
-const nomDeCompte = (c) => [c.first_name, c.last_name].filter(Boolean).join(' ') || c.username
 
 function Geste({ geste, blocage }) {
   const fait = geste.etat === 'fait'
@@ -58,7 +57,7 @@ export default function FicheEmployePage() {
   const id = Number(useParams().id)
   const moi = useSelector((s) => s.auth.user?.id)
   const suivi = useLecture(lireSuivi)
-  const comptes = useLecture(lireComptes)
+  const liste = useLecture(useCallback(() => lireReferents({ employe: id }), [id]))
   const [erreurs, setErreurs] = useState({})
   const [envoi, setEnvoi] = useState(false)
   const [choix, setChoix] = useState(null)
@@ -77,7 +76,7 @@ export default function FicheEmployePage() {
   // Le geste qui bloque est proposé d'office.
   const geste = choix ?? (aRegler.some((g) => g.cle === blocage?.geste) ? blocage.geste : '')
   const texteMot = mot ?? fiche.mot?.texte ?? ''
-  const possibles = (comptes.donnees ?? []).filter((c) => c.is_active !== false && c.id !== id)
+  const possibles = liste.donnees?.referents ?? []
 
   // `ou` : la carte qui porte le geste — l'erreur du serveur s'affiche à côté.
   async function agir(ou, appel, ensuite) {
@@ -142,8 +141,8 @@ export default function FicheEmployePage() {
                 <select className={`${CHAMP} mt-1`} value={referent?.id ?? ''} disabled={envoi}
                   onChange={(e) => accord({ referent: e.target.value ? Number(e.target.value) : null })}>
                   <option value="">Aucun</option>
-                  {referent && !possibles.some((c) => c.id === referent.id) && <option value={referent.id}>{referent.nom}</option>}
-                  {possibles.map((c) => <option key={c.id} value={c.id}>{nomDeCompte(c)}</option>)}
+                  {referent && !possibles.some((c) => c.id === referent.id) && <option value={referent.id} disabled>{referent.nom}</option>}
+                  {possibles.map((c) => <option key={c.id} value={c.id}>{c.nom}{c.role && ` (${c.role})`}</option>)}
                 </select>
               </label>
             </>

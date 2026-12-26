@@ -6,6 +6,8 @@ le référent NOMMÉ sur cet accord. Jamais l'employé lui-même (contrat K21).
 
 La société vient toujours de l'acteur, jamais du corps de la requête.
 """
+from collections import Counter
+
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.utils import timezone
@@ -15,6 +17,7 @@ from rest_framework.exceptions import (
 
 from apps.notifications.services import notify
 from apps.notifications.types_evenements import EventType
+from apps.roles.models import Role
 from authentication.role_tiers import rang
 from core.feature_flags import modules_desactives
 
@@ -68,20 +71,56 @@ def _metier(user):
                  if f'{nom} '.startswith(f'{g.role} ')), None)
 
 
+def _peut_accompagner(choisi, cible):
+    """Même rôle, ou rôle qui encadre l'employé."""
+    if cible.role_id and choisi.role_id == cible.role_id:
+        return True
+    metier, ecart = _metier(choisi), rang(choisi) - rang(cible)
+    return ecart > 0 if metier is None else (
+        metier == _metier(cible) and ecart >= 0)
+
+
+def referents_permis(cible):
+    """La règle du référent, une seule : elle sert la liste et fait le refus.
+
+    ``cible`` est le compte, ou un compte pas encore enregistré (son rôle).
+    """
+    comptes = _comptes(cible.company).exclude(pk=cible.pk)
+    return sorted(
+        (c for c in comptes if _peut_accompagner(c, cible)),
+        key=lambda c: (c.role_id != cible.role_id,
+                       preuves.nom_de(c).lower()))
+
+
+def liste_referents(company, *, employe=None, role=None):
+    """Les référents à proposer, pour un compte ou pour un rôle à créer."""
+    if employe is not None:
+        cible = _comptes(company).filter(pk=employe).first()
+    else:
+        choisi = Role.objects.filter(company=company, pk=role).first()
+        cible = choisi and get_user_model()(company=company, role=choisi)
+    if cible is None:
+        raise NotFound()
+    lignes = [(c, preuves.compte(c)) for c in referents_permis(cible)]
+    paires = Counter((ligne['nom'], ligne['role']) for _, ligne in lignes)
+    return {'referents': [{
+        'id': ligne['id'], 'role': ligne['role'],
+        # Deux homonymes du même rôle : l'identifiant les sépare.
+        'nom': (ligne['nom'] if paires[ligne['nom'], ligne['role']] == 1
+                else f"{ligne['nom']} · {compte.username}"),
+    } for compte, ligne in lignes]}
+
+
 def _referent(cible, pk):
-    """Compte actif, même société, même rôle ou rôle qui encadre l'employé."""
+    """Le compte ``pk`` s'il est dans la liste servie, sinon le refus."""
     if pk is None:
         return None
-    choisi = _comptes(cible.company).exclude(pk=cible.pk).filter(pk=pk).first()
-    if choisi is not None:
-        meme_role = cible.role_id and choisi.role_id == cible.role_id
-        metier, ecart = _metier(choisi), rang(choisi) - rang(cible)
-        if meme_role or (metier is None and ecart > 0) or (
-                metier and metier == _metier(cible) and ecart >= 0):
-            return choisi
-    raise ValidationError({'referent': [
-        "Choisissez un collègue actif du même rôle, ou d'un rôle qui "
-        "l'encadre."]})
+    choisi = next((c for c in referents_permis(cible) if c.pk == pk), None)
+    if choisi is None:
+        raise ValidationError({'referent': [
+            "Choisissez un collègue actif du même rôle, ou d'un rôle qui "
+            "l'encadre."]})
+    return choisi
 
 
 def _geste_montre(cible, cle, champ='cle'):
