@@ -9,7 +9,8 @@ from .views import (
     WebsiteLeadPayloadViewSet,
 )
 # SPL74 — cadence de relance (cockpit des relances + modèles de message).
-from .cadence_views import MessageTemplateViewSet, RelanceEtapeViewSet
+from .cadence_views import (
+    MessageTemplateViewSet, RelanceEtapeViewSet, fiche_exemple)
 from .experiences_cadence import ExperienceCadenceViewSet
 from .webhooks import website_lead_webhook, meta_lead_ads_webhook
 from .webhooks import demande_rdv_webhook
@@ -144,6 +145,9 @@ urlpatterns = [
     # headless: appele par le site public (apps/web), jamais par un ecran ERP
     path('public/lead-affiner/<str:idempotency_key>/', lead_affiner_pro,
          name='public-lead-affiner'),
+    # PEM21 — fiche d'exemple de l'employé en prise en main (lire, créer, retirer).
+    # headless: l'écran « Ma prise en main » (PEM28/PEM31) la branche
+    path('fiche-exemple/', fiche_exemple, name='fiche-exemple'),
     # Employés assignables (sélecteur de responsable) — ouvert à la Commerciale.
     path('assignable-users/', assignable_users, name='assignable-users'),
     # ZSAL3 — Tableau de bord « Mes équipes ». Doit précéder include(router.urls)

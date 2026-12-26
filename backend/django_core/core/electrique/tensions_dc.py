@@ -28,11 +28,30 @@ CABLE = "câble solaire"
 _TOLERANCE = 1e-6
 
 
+def tension_integree_commune(onduleurs):
+    """LA règle, partagée par l'étude et la composition C&I : la tension des
+    protections DC intégrées commune à TOUS les onduleurs posés ensemble (la
+    plus basse) ; ``None`` dès qu'un seul n'en déclare pas."""
+    tensions = [getattr(appareil, "prot_dc_integrees_v", None)
+                for appareil in onduleurs]
+    return float(min(tensions)) if tensions and all(tensions) else None
+
+
+def _tension_integree(entree):
+    """:func:`tension_integree_commune` des onduleurs posés de ``entree``."""
+    poses = [impose.onduleur for impose
+             in getattr(entree, "onduleurs_imposes", None) or ()]
+    return tension_integree_commune(poses or [getattr(entree, "onduleur", None)])
+
+
 def _tensions_disponibles(entree, organe):
     """Tensions assignées disponibles pour ``organe``, croissantes."""
     declarees = [float(tension) for nom, tension
                  in getattr(entree, "tensions_organes_dc", None) or ()
                  if nom == organe and tension]
+    integree = _tension_integree(entree)
+    if integree and organe in (SECTIONNEUR, PARAFOUDRE):
+        declarees.append(integree)
     return sorted({TENSION_ORGANE_DC_V, *declarees})
 
 

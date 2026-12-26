@@ -50,6 +50,7 @@ import { ThemeProvider } from '../../design/ThemeProvider'
 import { confirmerSuppression } from './confirmation.testHelpers.js'
 import { toast } from '../../ui/confirm'
 import { mockMatchMedia } from '../../test/matchMedia'
+import registre from '../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_registre.json'
 
 const ROLES = [
   { id: 1, nom: 'Administrateur', est_systeme: true, permissions: ['roles_gerer'] },
@@ -423,5 +424,140 @@ describe('UsersManagement — DataTable (J145)', () => {
       expect(ligne.textContent).toContain('Inactif')
     })
     expect(screen.queryByRole('button', { name: 'Désactiver le compte' })).toBeNull()
+  })
+})
+
+// ── PEM44 — la prise en main accordée dès la création du compte ──
+describe('UsersManagement — accorder la prise en main à la création (PEM44)', () => {
+  const gestes = registre.exemple.gestes.filter((g) => g.role === 'Commercial')
+  const COMMERCIAL = { id: 4, nom: 'Commercial', est_systeme: true, permissions: gestes.map((g) => g.droit) }
+  const SALMA = { ...USERS[1], id: 12, username: 'salma', role: 4, role_nom: 'Commercial' }
+  const ACCORD = '/onboarding/prise-en-main/employes/77/accord/'
+  const lu = () => apiMock.get.mock.calls.some(([url]) => url.includes('prise-en-main'))
+  const postes = () => apiMock.post.mock.calls.map(([url]) => url)
+
+  beforeEach(() => {
+    vi.spyOn(toast, 'success')
+    rolesApiMock.getRoles.mockResolvedValue({ data: [...ROLES, COMMERCIAL] })
+    apiMock.get.mockImplementation((url) => Promise.resolve({
+      data: url.endsWith('/registre/') ? registre.exemple : [...USERS, SALMA],
+    }))
+    apiMock.post.mockImplementation((url, corps) => Promise.resolve({
+      data: url === '/users/' ? { ...SALMA, id: 77, username: corps.username } : {},
+    }))
+  })
+  afterEach(() => { compteMock.actuel = {} })
+
+  async function ouvrir(user, role) {
+    renderPage()
+    await screen.findAllByText('sami')
+    await user.click(screen.getByRole('button', { name: '+ Nouvel utilisateur' }))
+    const form = screen.getByRole('button', { name: 'Créer' }).closest('form')
+    await user.type(form.querySelector('input:not([type])'), 'yasmine')
+    await user.type(form.querySelector('input[type="password"]'), 'Az9ployxQ!')
+    await user.click(within(form).getByRole('combobox', { name: /^Rôle/ }))
+    await user.click(await screen.findByRole('option', { name: new RegExp(`^${role} `) }))
+    return form
+  }
+  // Les deux gestes de plus : l'interrupteur et le référent.
+  async function accorder(user) {
+    await user.click(await screen.findByRole('switch', { name: 'Accorder la prise en main' }))
+    await user.selectOptions(screen.getByRole('combobox', { name: /^Référent/ }), 'salma (Commercial)')
+  }
+
+  it('crée puis accorde', async () => {
+    const user = userEvent.setup()
+    await ouvrir(user, 'Commercial')
+    await accorder(user)
+    expect(screen.getByText('11 gestes, tirés de ce que le rôle Commercial a le droit de faire')).toBeInTheDocument()
+    expect(screen.getByText('C’est salma qui dira quand yasmine est prêt.')).toBeInTheDocument()
+    await user.click(screen.getByRole('checkbox', { name: 'Sait déjà : Fixer un rappel' }))
+    await user.click(screen.getByRole('button', { name: /A déjà du métier/ }))
+    await user.click(screen.getByRole('button', { name: 'Créer le compte de yasmine' }))
+
+    await waitFor(() => expect(postes()).toEqual(['/users/', ACCORD]))
+    expect(apiMock.post).toHaveBeenLastCalledWith(ACCORD, {
+      accorde: true, profil: 'metier', referent: 12, sait_deja: ['fixer_rappel'],
+    }, { suppressErrorToast: true }) // le refus se lit dans le formulaire, sans second message
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Prise en main' })).toBeNull())
+  })
+
+  it('l’accord raté se réessaie sans recréer le compte', async () => {
+    const user = userEvent.setup()
+    const reussir = apiMock.post.getMockImplementation()
+    let rate = true
+    apiMock.post.mockImplementation((url, corps) => {
+      if (url !== ACCORD || !rate) return reussir(url, corps)
+      rate = false
+      return Promise.reject({ response: { status: 400, data: {
+        referent: ['Choisissez un collègue actif du même rôle.'],
+        // L'enveloppe que core/exceptions.py ajoute à côté des champs.
+        error: { code: 'validation_error', message: 'Requête invalide.', fields: {}, request_id: 'r1' },
+      } } })
+    })
+    await ouvrir(user, 'Commercial')
+    await accorder(user)
+    await user.click(screen.getByRole('button', { name: 'Créer le compte de yasmine' }))
+
+    expect(await screen.findByText(/^Le compte de yasmine est créé, mais sa prise en main n’est pas accordée\. Choisissez un collègue actif du même rôle\.$/))
+      .toHaveAttribute('role', 'alert')
+    await user.click(await screen.findByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Prise en main accordée.'))
+    expect(postes()).toEqual(['/users/', ACCORD, ACCORD])
+  })
+
+  it('sans accord, le compte seul est créé ; le réglage « nouveaux comptes » allume l’accord d’office', async () => {
+    const user = userEvent.setup()
+    await ouvrir(user, 'Commercial')
+    expect(await screen.findByRole('switch', { name: 'Accorder la prise en main' })).toHaveAttribute('aria-checked', 'false')
+    await user.click(screen.getByRole('button', { name: 'Créer le compte de yasmine' }))
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Prise en main' })).toBeNull())
+    expect(postes()).toEqual(['/users/'])
+
+    cleanup()
+    apiMock.get.mockImplementation((url) => Promise.resolve({
+      data: url.endsWith('/registre/') ? { ...registre.exemple, proposer_nouveaux_comptes: true } : USERS,
+    }))
+    await ouvrir(user, 'Commercial')
+    expect(await screen.findByRole('switch', { name: 'Accorder la prise en main' })).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('un geste hors des droits du rôle n’est pas montré ; un geste masqué non plus', async () => {
+    const [premier, second, ...reste] = gestes
+    rolesApiMock.getRoles.mockResolvedValue({ data: [...ROLES,
+      { ...COMMERCIAL, permissions: gestes.map((g) => g.droit).filter((d) => d !== premier.droit) }] })
+    apiMock.get.mockImplementation((url) => Promise.resolve({
+      data: url.endsWith('/registre/') ? { ...registre.exemple, gestes: [premier, { ...second, masque: true }, ...reste] } : USERS,
+    }))
+    const user = userEvent.setup()
+    await ouvrir(user, 'Commercial')
+    await user.click(await screen.findByRole('switch', { name: 'Accorder la prise en main' }))
+    expect(screen.getAllByRole('checkbox', { name: /^Sait déjà/ })).toHaveLength(gestes.length - 2)
+  })
+
+  it('fonction éteinte ou autre rôle : l’écran de création est celui d’avant', async () => {
+    const user = userEvent.setup()
+    // Les textes du formulaire d'avant PEM44, figés.
+    const avant = ['Nouvel utilisateur', 'Nom d\'utilisateur', 'Email', 'Mot de passe', 'Rôle',
+      'Superviseur direct (optionnel)', 'Sécurité', 'Demander un changement de mot de passe à la première connexion',
+      'Annuler', 'Créer']
+    const textes = (form) => [...form.querySelectorAll('h3, label, button:not([role]), p')]
+      .map((e) => e.textContent.replace('*', '').trim())
+    // Les identifiants de Radix changent à chaque montage.
+    const html = (form) => form.parentElement.outerHTML.replace(/radix-[^"\s]+|_r_\w+_|«\w+»|:r\w+:/g, 'ID')
+
+    compteMock.actuel = { modulesDesactives: ['prise_en_main'] }
+    const eteinte = await ouvrir(user, 'Commercial')
+    expect(lu()).toBe(false)
+    expect(textes(eteinte)).toEqual(avant)
+    cleanup()
+    const rendus = []
+    for (const modulesDesactives of [['prise_en_main'], []]) {
+      compteMock.actuel = { modulesDesactives }
+      rendus.push(html(await ouvrir(user, 'Administrateur')))
+      cleanup()
+    }
+    expect(lu()).toBe(true)
+    expect(rendus[1]).toBe(rendus[0])
   })
 })

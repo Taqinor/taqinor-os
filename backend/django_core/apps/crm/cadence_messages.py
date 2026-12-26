@@ -667,12 +667,15 @@ def _crochets_a_completer(texte):
 def refus_rendu_whatsapp(lead, *, etape=None, cle=None):
     """ACVI44 — LA garde de tout rendu WhatsApp de cadence : le motif du refus,
     ``''`` si le rendu est permis. L'accusé ``stop_contact`` reste permis : c'est
-    la réponse à l'opposition elle-même."""
+    la réponse à l'opposition elle-même. PEM21 — la fiche d'exemple porte le
+    numéro de l'employé : il s'entraîne à ouvrir WhatsApp vers lui-même."""
     from .portee_selectors import peut_contacter
 
     if cle == 'stop_contact':
         return ''
-    if not peut_contacter(lead):
+    exemple_joignable = (getattr(lead, 'exemple', False)
+                         and not lead.ne_plus_contacter)
+    if not exemple_joignable and not peut_contacter(lead):
         return 'ne plus contacter'
     if getattr(lead, 'perdu', False) or getattr(lead, 'is_archived', False):
         return 'perdu/archivé'

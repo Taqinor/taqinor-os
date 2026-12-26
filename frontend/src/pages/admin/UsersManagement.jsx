@@ -24,6 +24,10 @@ import { useConfirmDialog, toast } from '../../ui/confirm'
 import { useServerFieldErrors } from '../../hooks/useServerFieldErrors'
 import { frenchError } from '../../lib/frenchError'
 import { useEstDirecteur } from '../../hooks/useHasPermission'
+import { useModuleActif } from '../../hooks/useModuleActif'
+import { lireRegistre, poserAccord } from '../../features/onboarding/priseEnMain/directeurApi'
+import { CARTE, OR, PAGE, erreursDe, useLecture } from '../../features/onboarding/priseEnMain/outils'
+import BlocAccordPriseEnMain from './BlocAccordPriseEnMain'
 import { roleReserve, SUFFIXE_RESERVE } from './roleReserveDirecteur'
 
 // AERR54 — le toast global (api/axios) dit déjà le refus servi ; seul le 404,
@@ -53,6 +57,23 @@ const isAdminRole = (r) => {
   return n.includes('admin') || n.includes('directeur')
 }
 
+// PEM44 — l'accord proposé à la création. `null` (rien à l'écran) quand la fonction est éteinte
+// ou que le registre n'a aucun geste pour ce rôle, dans ses droits (même règle que le serveur).
+const sansRegistre = () => Promise.resolve(null)
+function useAccord(role, ouvert) {
+  const actif = useModuleActif('prise_en_main') && ouvert
+  const { donnees } = useLecture(actif ? lireRegistre : sansRegistre)
+  const [choix, setChoix] = useState({})
+  const gestes = (donnees?.gestes ?? []).filter((g) => g.en_service && !g.masque
+    && `${role?.nom} `.startsWith(`${g.role} `) && role.permissions?.includes(g.droit))
+  if (!actif || gestes.length === 0) return { bloc: null, setChoix }
+  const corps = {
+    accorde: donnees.proposer_nouveaux_comptes, profil: 'debute', referent: null, ...choix,
+    sait_deja: gestes.map((g) => g.cle).filter((cle) => choix.sait_deja?.includes(cle)),
+  }
+  return { bloc: { gestes, corps, changer: (champs) => setChoix((c) => ({ ...c, ...champs })) }, setChoix }
+}
+
 export default function UsersManagement() {
   const currentUsername = useSelector(s => s.auth.user?.username)
   const estDirecteur = useEstDirecteur()
@@ -75,6 +96,10 @@ export default function UsersManagement() {
   const [form, setForm] = useState({ username: '', email: '', password: '', role: '', fonction: '', supervisor: '', must_change_password: false })
   const [saving, setSaving] = useState(false)
   const [createError, setCreateError] = useState(null)
+  // PEM44 — compte déjà créé dont l'accord a échoué : on réessaie l'accord, jamais la création.
+  const [compteCree, setCompteCree] = useState(null)
+  const roleChoisi = roles.find(r => String(r.id) === String(form.role))
+  const { bloc: accord, setChoix: setChoixAccord } = useAccord(roleChoisi, showForm)
   // AERR54 — refus serveur rattaché au champ (jamais « Request failed … »).
   const { errors: erreursChamps, setFromResponse, clearAll: effacerErreursChamps } = useServerFieldErrors()
 
@@ -209,10 +234,48 @@ export default function UsersManagement() {
       .catch(() => setLicenceStatut(null))
   }, [])
 
+  const viderFormulaire = () => {
+    setForm({
+      username: '', email: '', password: '',
+      role: roles.find(r => r.nom === 'Utilisateur')?.id || roles[0]?.id || '',
+      fonction: '', supervisor: '', must_change_password: false,
+    })
+    setCompteCree(null)
+    setChoixAccord({})
+    setShowForm(false)
+  }
+  const annulerCreation = () => {
+    if (compteCree) viderFormulaire()
+    setShowForm(false)
+    setCreateError(null)
+  }
+
+  // PEM44 — vrai si rien n'était à accorder, ou si l'accord est posé.
+  const accorder = async (compte) => {
+    if (!accord?.corps.accorde) return true
+    try {
+      await poserAccord(compte.id, accord.corps)
+      return true
+    } catch (err) {
+      setCompteCree(compte)
+      setCreateError(`Le compte de ${compte.username} est créé, mais sa prise en main n’est pas accordée. ${Object.values(erreursDe(err)).join(' ')}`)
+      return false
+    }
+  }
+
   const handleCreate = async (e) => {
     e.preventDefault()
     setCreateError(null)
     effacerErreursChamps()
+    if (compteCree) {
+      setSaving(true)
+      if (await accorder(compteCree)) {
+        viderFormulaire()
+        toast.success('Prise en main accordée.')
+      }
+      setSaving(false)
+      return
+    }
     // La fonction est obligatoire dès que la société en a défini (le rôle en découle).
     if (postes.length > 0 && !form.fonction) {
       setCreateError('Choisissez une fonction.')
@@ -228,14 +291,13 @@ export default function UsersManagement() {
         supervisor: form.supervisor ? Number(form.supervisor) : null,
         fonction: form.fonction ? Number(form.fonction) : undefined,
       }
-      await api.post('/users/', payload)
+      const { data: compte } = await api.post('/users/', payload)
+      if (!(await accorder(compte))) {
+        await load()
+        return
+      }
       const hadSupervisor = !!form.supervisor
-      setForm({
-        username: '', email: '', password: '',
-        role: roles.find(r => r.nom === 'Utilisateur')?.id || roles[0]?.id || '',
-        fonction: '', supervisor: '', must_change_password: false,
-      })
-      setShowForm(false)
+      viderFormulaire()
       if (hadSupervisor) {
         toast.success('Utilisateur créé.')
       } else {
@@ -434,6 +496,22 @@ export default function UsersManagement() {
     },
   ]
 
+  const piedCreation = (
+    <>
+      {(createError || erreursChamps.submit) && (
+        <p role="alert" className="text-sm text-destructive">{createError || erreursChamps.submit}</p>
+      )}
+      <FormActions sticky={false} className={accord ? 'mt-auto border-0 bg-transparent' : undefined}>
+        <Button type="button" variant="ghost" onClick={annulerCreation}>
+          {compteCree ? 'Fermer' : 'Annuler'}
+        </Button>
+        <Button type="submit" loading={saving} className={accord ? OR : undefined}>
+          {compteCree ? 'Réessayer' : <><UserPlus /> {accord && form.username ? `Créer le compte de ${form.username}` : 'Créer'}</>}
+        </Button>
+      </FormActions>
+    </>
+  )
+
   return (
     <TooltipProvider delayDuration={200}>
       <div className="flex flex-col gap-6">
@@ -441,7 +519,7 @@ export default function UsersManagement() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-display text-xl font-semibold tracking-tight">Gestion des utilisateurs</h2>
           {showForm ? (
-            <Button variant="outline" onClick={() => { setShowForm(false); setCreateError(null) }}>
+            <Button variant="outline" onClick={annulerCreation}>
               Annuler
             </Button>
           ) : (
@@ -465,9 +543,9 @@ export default function UsersManagement() {
 
         {/* ── Formulaire de création ── */}
         {showForm && (
-          <Card className="p-4 sm:p-5">
-            <Form onSubmit={handleCreate} className="gap-4">
-              <FormSection title="Nouvel utilisateur">
+          <Card className={accord ? `${PAGE} mx-0 max-w-none border-0 bg-transparent shadow-none` : 'p-4 sm:p-5'}>
+            <Form onSubmit={handleCreate} className={accord ? 'gap-4 xl:flex-row' : 'gap-4'}>
+              <FormSection title="Nouvel utilisateur" className={accord ? `${compteCree ? 'hidden' : ''} ${CARTE} px-6 py-5 xl:w-[420px] xl:flex-none [&>div:last-child]:sm:grid-cols-1` : undefined}>
                 <FormField label="Nom d'utilisateur" required htmlFor="new-username" error={erreursChamps.username}>
                   {/* IMPORTANT : champ sans attribut `type` (sélecteur e2e
                       input:not([type]) = nom d'utilisateur). On ne passe pas par
@@ -573,17 +651,12 @@ export default function UsersManagement() {
                   </div>
                 </FormField>
               </FormSection>
-              {(createError || erreursChamps.submit) && (
-                <p role="alert" className="text-sm text-destructive">{createError || erreursChamps.submit}</p>
-              )}
-              <FormActions sticky={false}>
-                <Button type="button" variant="ghost" onClick={() => { setShowForm(false); setCreateError(null) }}>
-                  Annuler
-                </Button>
-                <Button type="submit" loading={saving}>
-                  <UserPlus /> Créer
-                </Button>
-              </FormActions>
+              {accord ? (
+                <BlocAccordPriseEnMain {...accord} role={roleChoisi} username={compteCree?.username ?? form.username}
+                  users={users} compteCree={!!compteCree}>
+                  {piedCreation}
+                </BlocAccordPriseEnMain>
+              ) : piedCreation}
             </Form>
           </Card>
         )}

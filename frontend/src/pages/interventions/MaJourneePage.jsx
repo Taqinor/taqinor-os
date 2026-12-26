@@ -26,6 +26,7 @@ import { safeGet, safeRemove, safeSet } from '../../lib/safeStorage'
 import installationsApi from '../../api/installationsApi'
 import api from '../../api/axios'
 import CartePriseEnMain from '../../features/onboarding/priseEnMain/CartePriseEnMain'
+import useFonctionAllumee from '../../features/onboarding/priseEnMain/useFonctionAllumee'
 import { premiereErreurDeLaCoupure } from '../../lib/apiError'
 import { deLigne, mesure } from '../../features/installations/libelleArticle'
 import {
@@ -1020,6 +1021,7 @@ export default function MaJourneePage() {
   // ouvrent le suivi ; ni l'accord d'un collègue, ni la tournée (son champ `gps_consentement`
   // est celui du technicien de l'intervention, et sa copie hors ligne est commune au téléphone).
   const compte = useIdCompte()
+  const aideAllumee = useFonctionAllumee()
   const [lectureGps, setLectureGps] = useState(null) // { compte, data } ; data `null` : sans réponse
   const [essaiGps, setEssaiGps] = useState(0)
   const lueGps = lectureGps?.compte === compte ? lectureGps : null
@@ -1116,7 +1118,7 @@ export default function MaJourneePage() {
   // La demande envoyée se relit sur l'arrêt servi : elle reste dite après un rechargement.
   const manqueDit = manqueInfo ?? direDemande(courant?.demande_materiel)
   // PEM29 — sous le chantier en cours (TelJournee) ; sans chantier, sous l'en-tête.
-  const priseEnMain = !priseEnMainFermee(compte) && (
+  const priseEnMain = aideAllumee && !priseEnMainFermee(compte) && (
     <CartePriseEnMain variante="journee" prenom={prenom} lire={lirePriseEnMain}
       onFermer={() => fermerPriseEnMain(compte)} className="shrink-0" />)
   const besoin = courant && (manqueDit ? (

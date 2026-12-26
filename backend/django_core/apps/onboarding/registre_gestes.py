@@ -74,6 +74,10 @@ class GestePriseEnMain:
         return tuple(self.preuve.removeprefix(EVENEMENT).split(','))
 
 
+CHAMPS_AFFICHES = tuple(
+    f.name for f in fields(GestePriseEnMain) if f.name != 'lire')
+
+
 def declarer(*gestes):
     """À affecter à ``GESTES`` dans le ``prise_en_main.py`` d'une app."""
     for geste in gestes:
@@ -110,8 +114,26 @@ def collecter_gestes():
         PALIERS.index(paire[1].palier), paire[1].ordre)))
 
 
+def gestes_des_modules(modules):
+    """Clés des gestes déclarés par les apps de ces modules (interrupteurs)."""
+    return {
+        geste.cle for config in django_apps.get_app_configs()
+        if getattr(config, 'module_manifest', {}).get(
+            'key', config.label) in modules
+        for geste in _gestes_de_l_app(config.name)}
+
+
+def geste_pour(geste, user):
+    """Vrai si ce geste est dans le rôle de l'employé ET dans ses droits.
+
+    Le rôle d'un geste vaut pour toute sa famille : « Commercial » couvre
+    « Commercial terrain » et « Commercial responsable ».
+    """
+    nom = getattr(getattr(user, 'role', None), 'nom', None) or ''
+    return (f'{nom} '.startswith(f'{geste.role} ')
+            and user.has_erp_permission(geste.droit))
+
+
 def gestes_pour(user):
-    """Gestes du rôle de l'employé, sans ceux dont il n'a pas le droit."""
-    role = getattr(getattr(user, 'role', None), 'nom', None)
-    return [g for g in collecter_gestes().values()
-            if g.role == role and user.has_erp_permission(g.droit)]
+    """Gestes de la famille de rôle de l'employé, dans ses droits."""
+    return [g for g in collecter_gestes().values() if geste_pour(g, user)]

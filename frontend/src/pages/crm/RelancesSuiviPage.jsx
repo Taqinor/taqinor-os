@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import { CalendarClock } from 'lucide-react'
@@ -21,6 +21,9 @@ import BoutonDeleguerDossiers from '../../features/crm/relances/DelegationDialog
 import { useIsAdminOrResponsable } from '../../hooks/useHasPermission'
 import { toastError } from '../../lib/toast'
 import { TableauLignes } from '../../ui/TableauDefilant'
+import CartePriseEnMain from '../../features/onboarding/priseEnMain/CartePriseEnMain'
+import usePriseEnMain from '../../features/onboarding/priseEnMain/usePriseEnMain'
+import { useModuleActif } from '../../hooks/useModuleActif'
 
 /* ============================================================================
    MRY31 — Écran « Suivi des relances » (`/crm/relances`) : Meryem et sa
@@ -528,10 +531,25 @@ function AnnulerArreterControl({ etape, onAnnuler, onArreter }) {
   )
 }
 
+// PEM28 — la croix de « Ma prise en main » vaut pour la session, et pour ce seul compte.
+const clePriseEnMain = (compte) => `crm.priseEnMainFermee.${compte}`
+function priseEnMainFermee(compte) {
+  try { return sessionStorage.getItem(clePriseEnMain(compte)) === '1' } catch { return false }
+}
+function fermerPriseEnMain(compte) {
+  try { sessionStorage.setItem(clePriseEnMain(compte), '1') } catch { console.warn('RelancesSuiviPage (fermerPriseEnMain) : stockage indisponible') }
+}
+
 export default function RelancesSuiviPage() {
   const navigate = useNavigate()
   const isResponsableOuAdmin = useIsAdminOrResponsable()
   const currentUserId = useSelector((s) => s.auth.user?.id)
+  const prenom = useSelector((s) => s.auth.user?.first_name)
+  // PEM28 — `null` sans accord, ou fonction éteinte (aucune lecture) : l'écran reste alors exactement le même.
+  const priseEnMain = usePriseEnMain(useModuleActif('prise_en_main') ? undefined : null)
+  const lirePriseEnMain = useCallback(() => Promise.resolve(priseEnMain), [priseEnMain])
+  const [carteFermee, setCarteFermee] = useState(false)
+  const carte = priseEnMain && !carteFermee && !priseEnMainFermee(currentUserId)
   const [onglet, setOnglet] = useState('aujourdhui')
   // CAD112 — défaut aligné sur le Cockpit (`RelancesDuJourWidget.jsx`), qui
   // n'envoie AUCUN filtre propriétaire : à « Moi », un admin/responsable
@@ -736,9 +754,11 @@ export default function RelancesSuiviPage() {
       ? visiblesPourStatuts(statutsCoches, visiblesPourOnglet(onglet, donnees.results, today), today)
       : []
     const map = new Map()
-    for (const etape of lignes) {
-      if (!map.has(etape.due_date)) map.set(etape.due_date, [])
-      map.get(etape.due_date).push(etape)
+    // PEM28 — la fiche d'exemple (`exemple`, PEM21) passe devant les jours.
+    for (const etape of [...lignes].sort((a, b) => Number(Boolean(b.exemple)) - Number(Boolean(a.exemple)))) {
+      const cle = etape.exemple ? 'exemple' : etape.due_date
+      if (!map.has(cle)) map.set(cle, [])
+      map.get(cle).push(etape)
     }
     return [...map.entries()]
   }, [donnees, onglet, today, statutsCoches])
@@ -747,8 +767,23 @@ export default function RelancesSuiviPage() {
     a_faire: 0, en_retard: 0, fait: 0, sautee: 0, annulee: 0,
   }
 
+  // PEM16 — la ligne de la file qui porte les ancres : la première à faire
+  // qui offre Appeler et WhatsApp, à défaut la première à faire.
+  const ouvertes = groupes.flatMap(([, liste]) => liste).filter((e) => e.statut === 'a_faire')
+  const etapeAncree = (ouvertes.find((e) => e.canal !== 'email' && e.lead_telephone) ?? ouvertes[0])?.id
+
+  // PEM28 — « N leads dans votre file » : ce qu'il reste à faire, la fiche
+  // d'exemple à part. Dit seulement quand la file affichée est la sienne.
+  let enTete = null
+  if (priseEnMain && donnees && !loading && !erreur && onglet === 'aujourdhui'
+    && (!isResponsableOuAdmin || ownerFiltre === 'moi')) {
+    const aFaire = visiblesPourOnglet(onglet, donnees.results, today).filter((e) => e.statut === 'a_faire')
+    const n = new Set(aFaire.filter((e) => !e.exemple).map((e) => e.lead)).size
+    enTete = `${n} ${n > 1 ? 'leads' : 'lead'} dans votre file${aFaire.some((e) => e.exemple) ? ', plus votre fiche d’exemple' : ''}.`
+  }
+
   return (
-    <div className="page">
+    <div className={carte ? 'page xl:relative xl:!max-w-[1616px] xl:min-h-[calc(100dvh-7rem)] xl:pr-[416px]' : 'page'}>
       <div className="lp-controlbar crm-controlbar mb-3">
         <h1 className="lp-cb-title flex items-center gap-2">
           <CalendarClock className="h-5 w-5" aria-hidden="true" />
@@ -774,6 +809,18 @@ export default function RelancesSuiviPage() {
           onDone={() => charger({ enPlace: true })}
         />
       </div>
+
+      {enTete && <p className="mb-3 text-sm text-muted-foreground">{enTete}</p>}
+
+      {/* PEM28 — à droite de la file sur grand écran (maquette `Main`). */}
+      {carte && (
+        <div className="mb-3 xl:absolute xl:bottom-0 xl:right-0 xl:top-0 xl:mb-0 xl:w-[400px]">
+          <div className="xl:sticky xl:top-0 xl:h-[calc(100dvh-7rem)]">
+            <CartePriseEnMain prenom={prenom} lire={lirePriseEnMain}
+              onFermer={() => { fermerPriseEnMain(currentUserId); setCarteFermee(true) }} />
+          </div>
+        </div>
+      )}
 
       {/* SUIVI-ÉQUIPE — la vue d'équipe des responsables, AVANT la file ; elle
           suit le sélecteur Responsable ci-dessus (tuiles, frise) et sert la
@@ -816,7 +863,7 @@ export default function RelancesSuiviPage() {
         )}
       </div>
 
-      <Card className="mt-3">
+      <Card className="mt-3" data-aide="geste-ouvrir-file-du-jour">
         <CardContent className="pt-4">
           {/* SUIVI-RELOAD — le serveur n'a pas répondu, mais les touches
               affichées restent : on le DIT au lieu de vider l'écran, et on
@@ -849,13 +896,15 @@ export default function RelancesSuiviPage() {
             <div className="flex flex-col gap-4">
               {groupes.map(([jour, etapesJour]) => (
                 <div key={jour}>
-                  <h3 className="mb-1.5 text-sm font-semibold capitalize">{jourTitre(jour)}</h3>
+                  {jour === 'exemple'
+                    ? <h3 className="mb-1.5 text-sm font-semibold">Exemple</h3>
+                    : <h3 className="mb-1.5 text-sm font-semibold capitalize">{jourTitre(jour)}</h3>}
                   <ul className="space-y-2">
                     {etapesJour.map((etape) => (
                       <Fragment key={etape.id}>
                         <RelanceEtapeRow
                           etape={etape} busyId={busyId} navigate={navigate}
-                          showStatut
+                          showStatut porteAncres={etape.id === etapeAncree}
                           readOnly={etape.statut !== 'a_faire'}
                           enAvance={Boolean(etape.due_date) && etape.due_date > today}
                           onFait={(id, payload) => traiter(id, 'fait', payload)}

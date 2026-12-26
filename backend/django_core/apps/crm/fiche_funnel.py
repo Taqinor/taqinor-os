@@ -65,8 +65,9 @@ _STAGE_CONTACTED = 'CONTACTED'
 def _emit_stage_changed(lead, old_stage, new_stage, user=None):
     """NTCRM12 — Émet ``core.events.lead_stage_changed`` pour TOUT point
     d'entrée qui fait bouger ``Lead.stage``. No-op si l'étape n'a pas changé.
-    Best-effort : n'échoue jamais l'appelant."""
-    if old_stage == new_stage:
+    Best-effort : n'échoue jamais l'appelant. Rien n'est émis d'une fiche
+    d'exemple (PEM21) : ni Meta, ni relance, ni tableau n'en entend parler."""
+    if old_stage == new_stage or getattr(lead, 'exemple', False):
         return
     try:
         from core.events import lead_stage_changed

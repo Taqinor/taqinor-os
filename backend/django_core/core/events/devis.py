@@ -61,7 +61,8 @@ les émetteurs et abonnés continuent d'importer ``core.events``.
     Arguments du signal :
 
     * ``instance`` — l'objet ``Devis`` ou ``Facture`` concerné ;
-    * ``kind`` — ``'devis'`` ou ``'facture'`` (sert au libellé d'audit).
+    * ``kind`` — ``'devis'`` ou ``'facture'`` (sert au libellé d'audit) ;
+    * ``user`` — (optionnel) le compte connecté qui a demandé le PDF.
 """
 import django.dispatch
 

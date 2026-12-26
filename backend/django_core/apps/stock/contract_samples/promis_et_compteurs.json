@@ -1,0 +1,63 @@
+{
+  "endpoint": "GET /api/django/stock/produits/<int:pk>/promis/",
+  "pourquoi": "« Promis à » : les chantiers qui attendent l'article, la pose la plus proche d'abord, sans date en dernier. Compteurs et filtres côté serveur : un compte fait sur une page serait faux.",
+  "exemple": {
+    "produit_id": 9,
+    "total": 4,
+    "lignes": [
+      {
+        "installation_id": 41,
+        "reference": "CHT-202612-0009",
+        "nom": "Villa Idrissi",
+        "ville": "Mohammedia",
+        "quantite": 1,
+        "date_pose": "2026-12-29",
+        "equipe": "Youssef",
+        "votre_chantier": false,
+        "numeros_serie": [
+          "HW6K-2611-0412"
+        ]
+      }
+    ]
+  },
+  "compteurs": {
+    "endpoint": "GET /api/django/stock/produits/compteurs/",
+    "reponse_200": {
+      "total": 64,
+      "a_commander": 4,
+      "bas_en_route": 3,
+      "en_retard": 1,
+      "bon": 57,
+      "seuil_a_definir": 0,
+      "a_verifier": 1
+    }
+  },
+  "liste": {
+    "endpoint": "GET /api/django/stock/produits/",
+    "parametres_neufs": {
+      "etat": [
+        "a_commander",
+        "bas_en_route",
+        "bon",
+        "seuil_a_definir"
+      ],
+      "ordering": [
+        "disponible",
+        "-disponible"
+      ]
+    },
+    "cles_neuves": {
+      "quantite_en_route": 0,
+      "quantite_en_brouillon": 0,
+      "quantite_mise_de_cote": 0,
+      "etat_stock": "a_commander"
+    },
+    "cles_changees": "`quantite_en_commande` et `bcf_sources_en_commande` ne comptent plus que les commandes ENVOYÉES (D3) ; `is_low_stock_disponible` retire aussi le matériel mis de côté"
+  },
+  "etats": [
+    "bon",
+    "a_commander",
+    "bas_en_route",
+    "seuil_a_definir"
+  ]
+}

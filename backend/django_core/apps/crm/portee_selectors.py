@@ -21,14 +21,15 @@ def peut_contacter(instance, canal=None):
     d'automatisation, réveils, envois en masse) ne lui écrit. Vrai sinon (une
     instance sans lead n'est pas concernée par ce drapeau). ``canal`` est
     accepté pour l'avenir (consentement par canal, ACRM59) ; le drapeau
-    actuel couvre TOUS les canaux. Lecture pure."""
+    actuel couvre TOUS les canaux. Faux aussi pour la fiche d'exemple (PEM21) :
+    aucun envoi réel n'en part. Lecture pure."""
     from .models import Lead
 
     lead = instance if isinstance(instance, Lead) else getattr(
         instance, 'lead', None)
     if not isinstance(lead, Lead):
         return True
-    return not getattr(lead, 'ne_plus_contacter', False)
+    return not (getattr(lead, 'ne_plus_contacter', False) or lead.exemple)
 
 
 def masquer_objectifs_hors_portee(lignes, user):
@@ -59,16 +60,29 @@ def portee_leads(qs, user):
         scope_queryset(qs, user, ['owner']), user, 'entite')
 
 
-def leads_visibles(user, company=None):
+def leads_visibles(user, company=None, *, exemple=False):
     """ACRM28 — LES leads visibles de ``user`` : société (``company``, ou
     la société active par ``company_qs``), portée propriétaire et périmètre
     d'entités (``portee_leads``). Une seule définition, lue par toutes les
     files (relances, cockpit, « Ma file », clôture des cadences) et par les
     viewsets enfants d'un lead (ACRM8 — ``leads_en_portee`` en est l'alias) :
-    un lead qui répond 404 à l'utilisateur n'apparaît nulle part."""
+    un lead qui répond 404 à l'utilisateur n'apparaît nulle part.
+
+    PEM21 — ``exemple=True`` (la file et la fiche seulement) rend, À LA PLACE,
+    la fiche d'exemple dont ``user`` est lui-même le responsable, tant que sa
+    prise en main est accordée : ni la portée du rôle ni celle du Directeur ne
+    l'ouvrent à un autre."""
     from core.mixins import company_qs
 
     from .models import Lead
+
+    if exemple:
+        from apps.onboarding.preuves_prise_en_main import accord_de
+        if accord_de(user) is None:
+            return Lead.all_objects.none()
+        return Lead.all_objects.filter(
+            company_id=user.company_id, owner_id=user.pk, exemple=True,
+            is_deleted=False)
 
     qs = (Lead.objects.filter(company=company) if company is not None
           else company_qs(Lead.objects.all(), user))

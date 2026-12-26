@@ -1,0 +1,85 @@
+"""PEM9 — les gestes du suivi commercial (prise en main).
+
+Chaque coche vient d'un fait déjà écrit par le geste lui-même (ligne
+d'historique du lead, signée de son auteur) : aucune écriture nouvelle, et le
+geste d'un collègue ne coche rien.
+"""
+from django.db.models import Q
+
+from apps.onboarding.registre_gestes import GestePriseEnMain, declarer
+
+from .cadence_reperes import PREFIXE_NOTE_REPORT
+from .models import LeadActivity
+
+
+def _client(lead):
+    """« M. Karim Bennis (Casablanca) » — ce que la fiche sait, sans plus."""
+    nom = ' '.join(filter(None, (lead.civilite, lead.prenom, lead.nom)))
+    return f'{nom} ({lead.ville})' if lead.ville else nom
+
+
+def _premiere_ligne(user, depuis, *filtres):
+    """La première ligne d'historique de CET employé qui prouve le geste."""
+    lignes = LeadActivity.objects.filter(
+        *filtres, company=user.company, user=user)
+    if depuis is not None:
+        lignes = lignes.filter(created_at__gte=depuis)
+    ligne = lignes.select_related('lead').order_by('created_at', 'pk').first()
+    if ligne is None:
+        return None
+    return user, ligne.created_at, _client(ligne.lead)
+
+
+def appel_note(user, depuis):
+    """Un appel dont le résultat est noté (depuis la file ou la fiche)."""
+    return _premiere_ligne(
+        user, depuis,
+        Q(kind=LeadActivity.Kind.APPEL) & ~Q(outcome=''))
+
+
+def whatsapp_ouvert(user, depuis):
+    """WhatsApp OUVERT depuis la fiche (le serveur ne voit pas l'envoi)."""
+    return _premiere_ligne(
+        user, depuis,
+        Q(kind=LeadActivity.Kind.WHATSAPP, body__startswith='WhatsApp ouvert'))
+
+
+def rappel_fixe(user, depuis):
+    """Issue « à rappeler » notée, ou touche reportée à la demande."""
+    return _premiere_ligne(
+        user, depuis,
+        Q(outcome='rappel') | Q(body__startswith=PREFIXE_NOTE_REPORT))
+
+
+def _geste(**champs):
+    return GestePriseEnMain(
+        version=1, role='Commercial', palier='aujourd_hui',
+        module='Suivi des leads', chemin='/crm/relances',
+        ancre=f"geste-{champs['cle'].replace('_', '-')}", **champs)
+
+
+GESTES = declarer(
+    _geste(
+        cle='ouvrir_file_du_jour', ordre=1, droit='crm_voir',
+        titre='Ouvrir ma file du jour',
+        pourquoi="Vous voyez d'un coup qui appeler aujourd'hui.",
+        se_coche_quand='la file du jour est ouverte', preuve='ouverture'),
+    _geste(
+        cle='noter_appel', ordre=2, droit='crm_modifier',
+        titre='Appeler et noter le résultat',
+        pourquoi='La suite se prépare toute seule selon la réponse du client.',
+        se_coche_quand="le résultat d'un appel est noté", preuve='fait',
+        lire=appel_note),
+    _geste(
+        cle='envoyer_whatsapp', ordre=3, droit='crm_modifier',
+        titre="Envoyer le message WhatsApp de l'étape",
+        pourquoi='Le client a de vos nouvelles, le texte est déjà prêt.',
+        se_coche_quand='WhatsApp est ouvert depuis la fiche', preuve='fait',
+        lire=whatsapp_ouvert),
+    _geste(
+        cle='fixer_rappel', ordre=4, droit='crm_modifier',
+        titre='Fixer un rappel',
+        pourquoi="Le client est rappelé le jour où il l'a demandé.",
+        se_coche_quand='un rappel est enregistré', preuve='fait',
+        lire=rappel_fixe),
+)

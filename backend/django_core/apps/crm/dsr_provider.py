@@ -523,7 +523,7 @@ def prospects_hors_duree(now=None):
     limite = now - datetime.timedelta(days=DUREE_CONSERVATION_PROSPECTS_JOURS)
     # ASOC74 (D-ASOC-4) — un client SANS facture reste un prospect (le
     # client est posé dès le premier devis) ; relation inverse à chaîne.
-    return (Lead.all_objects  # ASUP8 — corbeille comprise
+    return (Lead.all_objects.filter(exemple=False)  # ASUP8 — corbeille comprise
             .filter(Q(client__isnull=True) | Q(client__factures__isnull=True))
             .distinct()
             .exclude(stage=stages.SIGNED)

@@ -4,6 +4,7 @@ import { vi } from 'vitest'
    l'utilisateur connecté vaut 7, sans vrai Provider redux. Importer ce module
    enregistre le `vi.mock('react-redux')`. `portee` : comme tout profil servi par
    `/auth/me/` (ADRG122 — sans elle, le profil vaut « pas encore chargé »). */
+export const authUtilisateur7 = { user: { id: 7, portee: 'interne' }, modulesDesactives: [] }
 vi.mock('react-redux', () => ({
-  useSelector: (sel) => sel({ auth: { user: { id: 7, portee: 'interne' } } }),
+  useSelector: (sel) => sel({ auth: authUtilisateur7 }),
 }))

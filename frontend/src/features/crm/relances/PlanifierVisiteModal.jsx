@@ -298,7 +298,7 @@ export default function PlanifierVisiteModal({
                 Date pas encore fixée
               </Button>
             )}
-            <Button type="submit" disabled={saving || !date} loading={saving}>
+            <Button type="submit" disabled={saving || !date} loading={saving} data-aide="geste-planifier-visite">
               Planifier la visite
             </Button>
           </DialogFooter>

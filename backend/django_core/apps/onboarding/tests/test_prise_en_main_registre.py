@@ -87,6 +87,19 @@ class RegistreTests(SimpleTestCase):
             [g.cle for g in registre.gestes_pour(user)],
             ['file', 'creer_devis'])
 
+    def test_famille_de_role(self):
+        """« Commercial » couvre ses déclinaisons, jamais un nom voisin."""
+        self.installer(app_factice=source(CHAMPS))
+        for role, attendu in (
+                ('Commercial', 1), ('Commercial terrain', 1),
+                ('Commercial responsable', 1), ('Commerciale', 0),
+                ('Technicien', 0), ('', 0), (None, 0)):
+            with self.subTest(role=role):
+                user = SimpleNamespace(
+                    role=SimpleNamespace(nom=role),
+                    has_erp_permission=lambda code: True)
+                self.assertEqual(len(registre.gestes_pour(user)), attendu)
+
     def test_champs_du_contrat(self):
         champs = {f.name for f in fields(registre.GestePriseEnMain)}
         self.assertEqual(champs - {'lire'}, CLES_REGISTRE - {

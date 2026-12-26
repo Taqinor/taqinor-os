@@ -10,6 +10,7 @@ from core.models import TenantModel
 from core.product_roles import ROLES_DEVIS
 # L3 lien public — champs de preuve déportés (mixins abstraits, models_preuves).
 from .models_preuves import PreuveSignatureB2B, SuiviLienPublic
+from .exemple_devis import DevisManager, garder_exemple, refuser_exemple
 import logging
 import secrets
 from datetime import timedelta
@@ -461,6 +462,9 @@ class Devis(VerrouOptimisteMixin, RechercheFTSMixin, models.Model):
         verbose_name='Entité',
     )
 
+    objects = DevisManager()  # PEM23 — sans les devis d'exemple
+    all_objects = models.Manager()
+
     class Meta:
         verbose_name = 'Devis'
         verbose_name_plural = 'Devis'
@@ -507,7 +511,8 @@ class Devis(VerrouOptimisteMixin, RechercheFTSMixin, models.Model):
         corrigé sur place (D-QJR5-1). Le ``help_text`` du champ garde son
         ancien libellé (le changer créerait une migration sans effet).
         """
-        super().save(*args, **kwargs)
+        with garder_exemple(self):  # PEM23
+            super().save(*args, **kwargs)
         self.rafraichir_prix_par_kwc()
 
     def rafraichir_prix_par_kwc(self):
@@ -1392,6 +1397,7 @@ class ShareLink(SuiviLienPublic, models.Model):
         # CIQ511 — le lien vit AU MOINS jusqu'à la fin du jour de validité
         # effective du devis : à la création comme à la réutilisation (un lien
         # qui expirerait avant est prolongé, jamais raccourci).
+        refuser_exemple(devis)  # PEM23 — jamais de lien client
         cible = cls.expiration_pour_devis(devis)
         link = cls.objects.filter(
             models.Q(expires_at__gt=timezone.now())

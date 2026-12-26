@@ -314,6 +314,15 @@ def capacite_publiee_hybride(onduleur, nombre=1):
     return capacite_dc_appareil_kwc(dc_max * nombre, dc_max * nombre, hybride=True)
 
 
+def appareils_du_champ(entree, nombre):
+    """``(nombre, kW AC par appareil)`` : les onduleurs imposés quand il y en a, sinon ``nombre``
+    appareils de la fiche. Modèles mêlés ⇒ la moyenne, pour que le total AC reste le vrai."""
+    kws = [float(i.onduleur.ac_kw or 0.0) for i in entree.onduleurs_imposes]
+    if len(set(kws)) > 1:
+        return len(kws), sum(kws) / len(kws)
+    return len(kws) or nombre, float(entree.onduleur.ac_kw or 0.0)
+
+
 def dimensionner_onduleurs(entree, puissance_dc_kwc=None, reglages=None):
     """PV34 — nombre d'onduleurs, puissance AC totale, et les deux ratios bornés.
 
@@ -346,8 +355,9 @@ def dimensionner_onduleurs(entree, puissance_dc_kwc=None, reglages=None):
     dc = float(entree.puissance_kwc if puissance_dc_kwc is None
                else puissance_dc_kwc)
     plafond = entree.plafond_kwc_par_onduleur
-    nombre = nombre_onduleurs(dc, plafond)
-    ac_total = nombre * float(onduleur.ac_kw or 0.0)
+    nombre, ac_unitaire = appareils_du_champ(
+        entree, nombre_onduleurs(dc, plafond))
+    ac_total = nombre * ac_unitaire
 
     bornes = bornes_dc_ac(reglages)
     ratio_dc_ac, ratio_ac_dc = ratios(dc, ac_total, bornes)
@@ -412,7 +422,7 @@ def dimensionner_onduleurs(entree, puissance_dc_kwc=None, reglages=None):
 
     return EvaluationOnduleurs(
         nombre=nombre,
-        ac_kw_unitaire=float(onduleur.ac_kw or 0.0),
+        ac_kw_unitaire=ac_unitaire,
         puissance_dc_kwc=dc,
         ratio_dc_ac=ratio_dc_ac,
         ratio_ac_dc=ratio_ac_dc,

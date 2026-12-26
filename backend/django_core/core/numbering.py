@@ -36,11 +36,18 @@ MAX_ATTEMPTS = 5
 #: « BROUILLON-<id> », HORS de toute série légale (aucun « FAC-… » consommé).
 #: Le numéro légal n'est attribué qu'à l'émission.
 PREFIXE_PROVISOIRE = 'BROUILLON-'
+#: PEM23 — devis d'une fiche d'exemple : « EXEMPLE-<id> », hors série lui aussi.
+PREFIXE_EXEMPLE = 'EXEMPLE-'
 
 
 def est_reference_provisoire(reference):
     """Vrai pour une référence provisoire de brouillon (hors série)."""
     return str(reference or '').startswith(PREFIXE_PROVISOIRE)
+
+
+def est_reference_exemple(reference):
+    """Vrai pour la référence d'un devis d'exemple (hors série)."""
+    return str(reference or '').startswith(PREFIXE_EXEMPLE)
 
 
 def reserver_id(model, using=None):

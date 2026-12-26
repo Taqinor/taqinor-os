@@ -88,6 +88,8 @@ _BOQ_FAMILLES = (
     ('parafoudre', (('parafoudre',),)),
     ('differentiel', (('differentiel',), ('ddr',))),
     ('disjoncteur', (('disjoncteur',),)),
+    # « Liaison équipotentielle des masses (structure, cadres, coffrets) » n'est pas un coffret.
+    ('liaison_terre', (('equipotentiel',),)),
     ('coffret', (('coffret',),)),
 )
 
@@ -287,27 +289,58 @@ def _boq_role_de_ligne(ligne):
         {'produit': ligne.produit, 'designation': ligne.designation})
 
 
-def _boq_meme_role(devis, lignes_existantes, role, intitule):
-    """T4-X6-019 — ``(remplacees, avertissements)`` pour une ligne de bordereau de rôle
-    ``role`` : chaque ligne produit COMMUNE du devis de ce rôle est retirée (le bordereau la
-    remplace), sauf quand la retirer n'est pas sûr — quantité ou prix tapés à la main, ligne
-    ajoutée à la main, ligne d'une option, devis déjà envoyé — : elle reste et c'est DIT.
-    Jamais un double compte silencieux."""
+#: La phrase servie quand la ligne CHIFFRÉE du devis garde sa place : la ligne du bordereau
+#: n'est pas ajoutée, et la raison est donnée.
+BOQ_AVERTISSEMENT_GARDEE = '« %s » reste au devis : « %s » du bordereau %s, elle n’est pas ajoutée'
+BOQ_RAISON_SANS_PRIX = 'n’a pas de prix au catalogue'
+BOQ_RAISON_MOINS_CHERE = 'est moins chère que la ligne déjà chiffrée'
+
+#: Les câbles qu'un NOM sépare : ils partagent les mots-clés du câble DC (aucun rôle de devis
+#: pour un câble AC), mais un câble DC n'en remplace jamais un.
+_BOQ_CABLES_NOMMES = frozenset({'cable_ac', 'cable_batterie', 'cable_terre'})
+
+
+def _boq_meme_poste(ligne, famille):
+    """La ligne du devis tient-elle le poste que la ligne de bordereau de ``famille`` couvre ?"""
+    nom = _boq_famille(ligne.designation)
+    if nom == 'cable' and _boq_courant_alternatif(ligne.designation):
+        nom = 'cable_ac'
+    if nom in _BOQ_CABLES_NOMMES or famille in _BOQ_CABLES_NOMMES - {'cable_terre'}:
+        return nom == famille
+    role = _BOQ_ROLE_DE_FAMILLE.get(famille)
+    return role is not None and _boq_role_de_ligne(ligne) == role
+
+
+def _boq_meme_role(devis, lignes_existantes, famille, intitule, montant):
+    """T4-X6-019 — ``(remplacees, avertissements, ajouter)`` pour une ligne de bordereau de
+    ``famille`` et de ``montant`` HT (0 : sans prix au catalogue) : chaque ligne produit COMMUNE
+    du devis au même poste est retirée (le bordereau la remplace), sauf quand la retirer n'est
+    pas sûr — quantité ou prix tapés à la main, ligne ajoutée à la main, ligne d'une option,
+    devis déjà envoyé — : elle reste et c'est DIT. Jamais un double compte silencieux.
+
+    Une ligne CHIFFRÉE ne cède sa place qu'à un équivalent chiffré au moins au même montant :
+    sinon elle reste, la ligne du bordereau n'est pas ajoutée, et la raison est dite."""
     from .lignes import supprimer_ligne
 
-    remplacees, avertissements = [], []
-    for ligne in list(lignes_existantes):
-        if ligne.type_ligne != 'produit' or _boq_role_de_ligne(ligne) != role:
-            continue
-        gardee = (devis.statut != 'brouillon' or ligne.quantite_manuelle or ligne.prix_manuel
-                  or ligne.ligne_composee is False or (ligne.variante or ''))
-        if gardee:
-            avertissements.append(BOQ_AVERTISSEMENT_DOUBLON % (ligne.designation, intitule))
-            continue
-        remplacees.append({'ancienne': ligne.designation, 'nouvelle': intitule})
+    gardees, retirables = [], []
+    for ligne in lignes_existantes:
+        if ligne.type_ligne == 'produit' and _boq_meme_poste(ligne, famille):
+            gardee = (devis.statut != 'brouillon' or ligne.quantite_manuelle or ligne.prix_manuel
+                      or ligne.ligne_composee is False or (ligne.variante or ''))
+            (gardees if gardee else retirables).append(ligne)
+    chiffrees = [li for li in (retirables if montant else gardees + retirables) if li.total_ht > 0]
+    if montant and any(li.total_ht > 0 for li in gardees):
+        # La ligne gardée est facturée : celle du bordereau la compterait une seconde fois.
+        return [], [BOQ_AVERTISSEMENT_DOUBLON % (li.designation, intitule) for li in gardees], False
+    if chiffrees and montant < sum(li.total_ht for li in chiffrees):
+        raison = BOQ_RAISON_MOINS_CHERE if montant else BOQ_RAISON_SANS_PRIX
+        return [], [BOQ_AVERTISSEMENT_GARDEE % (li.designation, intitule, raison)
+                    for li in chiffrees], False
+    for ligne in retirables:
         lignes_existantes.remove(ligne)
         supprimer_ligne(ligne)
-    return remplacees, avertissements
+    return ([{'ancienne': li.designation, 'nouvelle': intitule} for li in retirables],
+            [BOQ_AVERTISSEMENT_DOUBLON % (li.designation, intitule) for li in gardees], True)
 
 
 #: Le champ de l'écran « Conception électrique » dont dépend le métrage de chaque câble.
@@ -357,11 +390,17 @@ def ajouter_lignes_boq_electrique(devis, user=None):
     * ``manques`` — les lignes de bordereau qu'AUCUN produit du catalogue ne
       couvre. C'est la liste de courses du référencement, pas une erreur ;
     * ``deja_presentes`` — lignes ignorées parce que le devis les portait déjà
-      (garde anti-double-clic : ré-appeler l'action ne duplique rien) ;
+      (garde anti-double-clic : ré-appeler l'action ne duplique rien), ou parce
+      qu'il facture déjà cet organe sous un autre intitulé (``bordereau_organes`` :
+      disjoncteur par onduleur, protections DC par chaîne, coffrets) — seule la
+      quantité qui manque est ajoutée ;
     * ``remplacees`` — T4-X6-019 : ``[{ancienne, nouvelle}]``, les lignes du devis de MÊME
-      RÔLE (câble DC, câble de terre, tableau) que la ligne du bordereau remplace ;
+      RÔLE (câble DC, câble AC, câble de terre, tableau) que la ligne du bordereau remplace —
+      jamais une ligne chiffrée contre une ligne sans prix ou moins chère : le total HT du
+      devis ne baisse pas ;
     * ``avertissements`` — les phrases à montrer quand une telle ligne reste (tapée à la
-      main, d'une option, devis envoyé) : jamais un double compte silencieux — et quand une
+      main, d'une option, devis envoyé, équivalent sans prix) : jamais un double compte
+      silencieux — et quand une
       ligne du bordereau n'a pas de quantité (absente ou nulle) : elle est omise, le champ
       à remplir est nommé.
 
@@ -371,6 +410,7 @@ def ajouter_lignes_boq_electrique(devis, user=None):
     """
     from django.db import transaction
     from ..models import LigneDevis
+    from .bordereau_organes import BOQ_AVERTISSEMENT_DEJA_FACTURE, couvertures
 
     design = getattr(devis, 'electrical_design', None)
     bom = (design or {}).get('bom') if isinstance(design, dict) else None
@@ -383,12 +423,14 @@ def ajouter_lignes_boq_electrique(devis, user=None):
     existantes = {(li.designation or '').strip() for li in lignes_existantes}
     ordre = max([int(li.ordre or 0) for li in lignes_existantes] or [0]) + 1
 
+    deja_factures = couvertures(bom, lignes_existantes)
+
     creees = []
     manques = []
     deja = []
     remplacees, avertissements = [], []
     with transaction.atomic():
-        for item in bom:
+        for rang, item in enumerate(bom):
             if not isinstance(item, dict):
                 continue
             designation = (item.get('designation') or '').strip()
@@ -408,15 +450,25 @@ def ajouter_lignes_boq_electrique(devis, user=None):
             if intitule in existantes:
                 deja.append(designation)
                 continue
-            role = _BOQ_ROLE_DE_FAMILLE.get(famille)
-            if role:
-                retirees, dites = _boq_meme_role(devis, lignes_existantes, role, intitule)
-                remplacees += retirees
-                avertissements += dites
-
+            facturee, factures = deja_factures.get(rang, (0, ()))
+            quantite -= facturee
+            if quantite <= 0:
+                deja.append(designation)
+                avertissements.append(BOQ_AVERTISSEMENT_DEJA_FACTURE % (
+                    designation, ' », « '.join(factures)))
+                continue
             if produit is None:
                 manques.append({'designation': designation,
                                 'quantite': float(quantite), 'spec': spec})
+            retirees, dites, ajouter = _boq_meme_role(
+                devis, lignes_existantes, famille, designation if a_chiffrer else intitule,
+                Decimal('0') if a_chiffrer else quantite * _boq_prix(produit))
+            remplacees += retirees
+            avertissements += dites
+            if not ajouter:
+                continue
+
+            if produit is None:
                 creer_ligne(
                     devis, produit=None, designation=intitule,
                     quantite=None, prix_unitaire=None, remise=Decimal('0'),

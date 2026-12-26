@@ -74,3 +74,17 @@ Maquette v1.2 : `maquettes/CORRECTIONS-v1.2.md`.
 - Aucune mesure du délai jusqu'à la première vente solaire.
 - Chiffres primaires RH des petites entreprises : sites fermés à la lecture automatique.
 - Rien n'est construit ; rien n'est en ligne.
+
+## Point du 26/12/2026, 03 h 30 UTC (construction, vague 1)
+- Fusionné sur la branche et poussé : PEM1, PEM2, PEM3 (cochées), PEM27 (carte) et PEM29 (carte montée dans
+  « Ma journée ») livrées, preuve en direct due ; recherche tour 3 complète (W : 311 preuves).
+- `main` fusionné dans la branche (conflits de plans avec la campagne L5 Stock : les deux groupes gardés).
+- Garde rouge CONNUE tant que l'acceptation du lot 1 (PEM30) n'est pas jouée : `check_test_placement` veut le test de
+  la carte cité sur une tâche COCHÉE, `check_acceptation` veut un enregistrement PASS avant de cocher PEM27. On ne
+  contourne ni l'une ni l'autre : jouer PEM30 sur la pile de revue, enregistrer, cocher.
+- Lanes en cours : D (PEM4-6, serveur), E (PEM9, PEM16), F (PEM10, PEM18, PEM12), G (PEM13, PEM19, PEM14, PEM15),
+  B (PEM20), C (PEM11 + chemin `generer-pdf`), pile de revue légère sans Docker (`scratchpad/pile/`).
+- Ensuite : PEM7-8 (gardes) et PEM21-26 (fiche d'exemple) dès que B et D rendent ; PEM28 (écran Main) ; lots 2 à 6.
+- Choix pris sans demander (Reda dort, « stop asking ») : la croix de la carte la replie pour la session seulement
+  (la maquette disait « fermer pour de bon » : à trancher par un relecteur, défaut = session) ; heures affichées en
+  GMT (règle P94-08 du dépôt), l'échantillon du contrat sera aligné.

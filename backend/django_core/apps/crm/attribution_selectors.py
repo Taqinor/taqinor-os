@@ -530,7 +530,8 @@ def lead_capi_identifiers(company, lead_id):
     lead = (Lead.objects
             .filter(pk=lead_id, company=company)
             .only('id', 'external_system', 'external_id', 'telephone', 'email',
-                  'fbclid', 'canal', 'source', 'nom', 'ne_plus_contacter')
+                  'fbclid', 'canal', 'source', 'nom', 'ne_plus_contacter',
+                  'exemple')
             .first())
     if lead is None:
         return None

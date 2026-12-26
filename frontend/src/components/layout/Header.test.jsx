@@ -35,6 +35,10 @@ vi.mock('../../design/theme-context', () => ({
 }))
 
 import { exempleContrat } from '../../test/fixtures/contractSamples'
+import priseEnMain from '../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_moi.json'
+import contratSuivi from '../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_suivi.json'
+import api from '../../api/axios'
+import { oublierSuivis } from '../../features/onboarding/priseEnMain/referentAcces'
 import Header from './Header'
 import { resetTenantTheme, setTenantTheme } from '../../design/tenantTheme'
 import { useLibelleFil } from './libelleFil'
@@ -454,5 +458,48 @@ describe('Lot 66 — en-tête commun : rien ne se recouvre, le champ se replie d
       expect(cs('.gs-input').display).toBe('none')
       expect(cs('.gs-mobile-toggle').display).toBe('flex')
     })
+  })
+})
+
+describe('Header — « ? Aide » (PEM33)', () => {
+  const monter = (moi) => render(
+    <Provider store={makeStore()}>
+      <MemoryRouter initialEntries={['/crm/relances']}>
+        <Header onMenu={() => {}} priseEnMain={moi} />
+      </MemoryRouter>
+    </Provider>,
+  )
+
+  it('« ? Aide » absent sans accord', () => {
+    monter(null)
+    expect(screen.queryByRole('button', { name: '? Aide' })).toBeNull()
+  })
+
+  it('accordé : « ? Aide » ouvre et ferme le panneau', async () => {
+    monter(priseEnMain.exemple)
+    const bouton = screen.getByRole('button', { name: '? Aide' })
+    expect(bouton.className).toContain('min-h-11')
+    await userEvent.click(bouton)
+    expect(await screen.findByRole('complementary', { name: 'Aide' })).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('complementary', { name: 'Aide' })).toBeNull()
+  })
+
+  // PEM42 — le référent qui prend lui-même en main a les deux ; fonction éteinte : ni l'un ni l'autre.
+  it.each([[[], 1], [['prise_en_main'], 0]])('« Accompagner » à côté de « ? Aide » (éteintes : %j)', async (modulesDesactives, lectures) => {
+    oublierSuivis()
+    const suivi = contratSuivi.exemple
+    const lecture = vi.spyOn(api, 'get').mockImplementation((url) => (url.endsWith('/prise-en-main/suivi/')
+      ? Promise.resolve({ data: suivi }) : Promise.reject({ response: { status: 404 } })))
+    const auth = { user: { id: suivi.employes[0].referent.id, username: 'hamza' }, modulesDesactives }
+    try {
+      render(<Provider store={configureStore({ reducer: { auth: (s = auth) => s } })}>
+        <MemoryRouter><Header onMenu={() => {}} priseEnMain={lectures ? priseEnMain.exemple : null} /></MemoryRouter></Provider>)
+      if (lectures) expect(await screen.findByRole('link', { name: 'Accompagner Anas' })).toBeInTheDocument()
+      await act(() => new Promise((r) => setTimeout(r, 50)))
+      expect(screen.queryAllByRole('link', { name: /^Accompagner/ })).toHaveLength(lectures)
+      expect(screen.queryAllByRole('button', { name: '? Aide' })).toHaveLength(lectures)
+      expect(lecture.mock.calls.filter(([url]) => url === '/onboarding/prise-en-main/suivi/')).toHaveLength(lectures)
+    } finally { lecture.mockRestore(); oublierSuivis() }
   })
 })
