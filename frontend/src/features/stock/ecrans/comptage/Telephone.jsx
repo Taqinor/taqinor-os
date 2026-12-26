@@ -110,7 +110,7 @@ export default function Telephone({ comptage, ligne: demandee, aller, avis, onFi
                 <strong data-sens={ecart ? sensDe(ecart) : 'juste'}>
                   {ecart ? <><Triangle ecart={ecart} taille={13} />{motEcart(ecart, code).replace(/^il/, 'Il')}</> : 'Le nombre tombe juste'}
                 </strong>
-                <span>{`Le système en attendait ${quantite(attendu, code)}${codeCase(p) ? ` sur ${codeCase(p)}` : ''}.`}</span>
+                <span>{`Le système en attendait ${quantite(Math.max(0, attendu), code)}${codeCase(p) ? ` sur ${codeCase(p)}` : ''}${attendu < 0 ? `, il en manquait ${quantite(-attendu, code)}` : ''}.`}</span>
                 {recompte && inchange && courante.compte_le && <span>{`Même nombre qu'à ${heure(courante.compte_le)}.`}</span>}
               </div>
               <button type="button" onClick={recompter}>Recompter</button>
