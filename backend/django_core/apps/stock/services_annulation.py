@@ -93,6 +93,7 @@ def annuler_un_geste(*, company, user, pk):
     """Le geste inverse, lié. L'auteur annule le sien, le magasin les annule tous."""
     from .models import GesteStock
     from .services_gestes import ecrire_geste, verrouiller_les_articles
+    from .services_series import exiger_numeros_intacts
     geste = gestes_lisibles(company, user).filter(pk=pk).select_related('source', 'destination', 'installation').first()
     if geste is None:
         raise Http404
@@ -109,6 +110,7 @@ def annuler_un_geste(*, company, user, pk):
     lignes = list(geste.lignes.select_related('transfert').order_by('pk'))
     demandes = verrouiller_les_articles(
         company, [{'produit': li.produit_id, 'quantite': li.quantite} for li in lignes])
+    exiger_numeros_intacts(geste, lignes)
     _reprendre_l_abime(geste, lignes, user)
     _exiger_encore_la(geste, demandes, lignes)
     _fermer_les_points(company, user, ligne_geste__geste=geste)
@@ -241,12 +243,23 @@ def _phrase_du_lieu(lieu, ecart, rendu):
     return f', remis à « {lieu.nom} »'
 
 
+def _ce_qui_est_annule(mouvement, lieu, ecart, rendu):
+    return (f'Annulation {ecart:+d} : {mouvement.get_type_mouvement_display().lower()} du {_a(mouvement.date, True)}'
+            f'{_phrase_du_lieu(lieu, ecart, rendu)}.')
+
+
+def _soldes(ventilation):
+    return [{'emplacement_id': li['emplacement_id'], 'nom': li['emplacement_nom'], 'quantite': int(li['quantite'])}
+            for li in ventilation if li['emplacement_id'] is not None]
+
+
 def _ecrire_l_inverse(mouvement, lieu, contexte, user):
     """Article verrouillé, puis ce que le lieu peut rendre, puis l'écriture. Une
     sortie faite pour un chantier lui redevient promise."""
     from apps.installations.promesse_du_magasin import a_rouvrir, rouvrir
     from .models import ContexteMouvement, Produit
     from .services import credit_emplacement_destination, record_stock_movement, stock_breakdown
+    from .services_sortie import rendre_les_numeros
     company, installation = mouvement.company, contexte and contexte.installation
     produit = Produit.objects.select_for_update(of=('self',)).get(company=company, pk=mouvement.produit_id)
     ecart = mouvement.quantite_avant - mouvement.quantite_apres  # l'inverse de ce qu'il a fait
@@ -258,21 +271,55 @@ def _ecrire_l_inverse(mouvement, lieu, contexte, user):
     if mouvement.type_mouvement == types.AJUSTEMENT and (lieu is None or lieu.is_principal):
         type_inverse = types.AJUSTEMENT
     rendu = _rendu_au_lieu(contexte, lieu, ecart)
-    fait = (f'{mouvement.get_type_mouvement_display().lower()} du {_a(mouvement.date, True)}'
-            f'{_phrase_du_lieu(lieu, ecart, rendu)}')
     rouvert = a_rouvrir(installation, mouvement)
     inverse = record_stock_movement(
         company=company, produit=produit, type_mouvement=type_inverse, quantite=abs(ecart),
         quantite_avant=produit.quantite_stock, quantite_apres=produit.quantite_stock + ecart,
         reference=f'ANNUL-{mouvement.pk}', created_by=user, emplacement_source=lieu if ecart < 0 else None,
-        note=f'Annulation {ecart:+d} : {fait}.{_phrase_promesse(installation, rouvert)}')
+        note=f'{_ce_qui_est_annule(mouvement, lieu, ecart, rendu)}{_phrase_promesse(installation, rouvert)}')
     credit_emplacement_destination(company, produit, lieu, rendu)
     remettre_de_cote(contexte, lieu, produit, user)
+    rendre_les_numeros(mouvement, contexte, lieu)
     ContexteMouvement.objects.create(
         company=company, mouvement=inverse, annulation_de=mouvement, installation=installation,
-        emplacement=lieu, soldes=[{
-            'emplacement_id': li['emplacement_id'], 'nom': li['emplacement_nom'], 'quantite': int(li['quantite'])}
-            for li in stock_breakdown(produit) if li['emplacement_id'] is not None])
+        emplacement=lieu, soldes=_soldes(stock_breakdown(produit)))
     if rouvert:
         rouvrir(installation, mouvement, rouvert, user)
     return inverse
+
+
+def retirer_des_articles(company, user, articles, entrees):
+    """Reprend l'entrée de chaque article et l'archive, en une écriture par article.
+
+    ``entrees`` : ``{article: son seul mouvement}``. À appeler articles
+    verrouillés, dont on sait que rien d'autre ne les cite (aucun lieu, aucune
+    mise de côté) : tout est donc au dépôt principal.
+    """
+    from .models import ContexteMouvement, EmplacementStock, MouvementStock
+    from .services import profils_saisonniers_index, record_stock_movement, stock_breakdown_map
+    depot = EmplacementStock.objects.filter(company=company, is_principal=True).first()
+    profils, inverses = profils_saisonniers_index(company), []
+    for article in articles:
+        article.company, article.profils_lus, champs = company, profils, []
+        entree = entrees.get(article.pk)
+        if entree is not None:
+            ecart = entree.quantite_avant - entree.quantite_apres
+            reste = article.quantite_stock + ecart
+            if reste < 0:
+                raise _impossible(-reste, -ecart, article.nom, _parti(depot))
+            inverses.append((entree, record_stock_movement(
+                company=company, produit=article, type_mouvement=MouvementStock.TypeMouvement.SORTIE,
+                quantite=-ecart, quantite_avant=article.quantite_stock, quantite_apres=reste,
+                reference=f'ANNUL-{entree.pk}', created_by=user, emplacement_source=depot,
+                note=_ce_qui_est_annule(entree, depot, ecart, ecart), save_produit=False,
+                verrouiller_produit=False)))
+            article.quantite_stock, champs = reste, ['quantite_stock']
+        if not article.is_archived:
+            article.is_archived = True
+            champs.append('is_archived')
+        if champs:
+            article.save(update_fields=champs)
+    ventilation = stock_breakdown_map(company) if inverses else {}
+    ContexteMouvement.objects.bulk_create([
+        ContexteMouvement(company=company, mouvement=inverse, annulation_de=entree, emplacement=depot,
+                          soldes=_soldes(ventilation[inverse.produit_id])) for entree, inverse in inverses])

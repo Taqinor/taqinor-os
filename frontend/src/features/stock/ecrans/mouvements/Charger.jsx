@@ -1,14 +1,16 @@
 /* Charger une camionnette : la liste d'un chantier est lue telle quelle (`gestes/a-charger/`), rien n'est calculé ici. */
-import { useCallback, useState } from 'react'
+import { Fragment, useCallback, useState } from 'react'
 import Icone from '../../dessin/Icone'
 import { genreArticle } from '../../dessin/genreArticle'
 import { adresses, lectures } from '../../commun/api'
-import { lieu, pluriel } from '../../commun/mots'
+import { lieu, pluriel, quantite } from '../../commun/mots'
+import { Link } from 'react-router-dom'
+import Collegue from '../gestestelephone/Collegue'
 import useLecture from '../../commun/useLecture'
 import { EtatLecture } from '../../commun/Pieces'
 import { jourCourt, prenom } from './journal'
 import { Ajout, LigneSaisie } from './articles'
-import { ligneDe, qte } from './lignesGeste'
+import { ligneDe, pourquoiChoisir, qte } from './lignesGeste'
 import useGeste from './useGeste'
 import { MOTS } from './titres'
 import Pied from './Pied'
@@ -30,7 +32,7 @@ const sansChantier = (id, auj, aujLu) => {
   return auj ? 'Aucun chantier annoncé à charger' : ''
 }
 
-function Serie({ numeros, onChanger }) {
+function Serie({ numeros, fautif, onChanger }) {
   const [ouvert, setOuvert] = useState(false)
   return (
     <div className="mv-serie">
@@ -39,12 +41,28 @@ function Serie({ numeros, onChanger }) {
         <input type="text" aria-label="Numéro de série" value={numeros.join(', ')}
           onChange={(e) => onChanger(e.target.value.split(',').map((x) => x.trimStart()))} />
       ) : (
-        <span>{numeros.some(Boolean) ? <>Numéro de série : <b>{numeros.join(', ')}</b></> : 'Série à compléter'}</span>
+        <span>{numeros.some(Boolean) ? <>Numéro de série : <b>{numeros.map((x, i) => (
+          <Fragment key={i}>{i ? ', ' : ''}{x === fautif ? <mark>{x}</mark> : x}</Fragment>
+        ))}</b></> : 'Série à compléter'}</span>
       )}
       <button type="button" className="mv-lien" aria-label="Changer le numéro de série" onClick={() => setOuvert(!ouvert)}>
         {ouvert ? 'Garder' : 'Changer'}
       </button>
     </div>
+  )
+}
+
+/* « 112 au dépôt · 12 camionnette Hamza » : où est le reste, quand le dépôt n'en a pas assez. */
+const ailleurs = (produit, ligne) => {
+  const vans = (produit?.stock_par_emplacement ?? []).filter((e) => !e.is_principal && !e.is_transit && e.quantite > 0)
+  return vans.length ? [`${quantite(ligne.au_depot)} au dépôt`, ...vans.map((e) => `${quantite(e.quantite)} ${e.emplacement_nom.replace(/^C/, 'c')}`)].join(' · ') : ''
+}
+function AuDela({ ailleurs: ou }) {
+  return (
+    <p className="mv-ailleurs">
+      {ou ? <span>{ou}</span> : null}
+      <Link className="mv-lien" to="/stock/mouvements?geste=recevoir">Recevoir une commande</Link>
+    </p>
   )
 }
 
@@ -105,12 +123,17 @@ export default function Charger({ auj, aujLu, chantier, article, onChantier, pro
     },
   }]
 
+  // liste d'un chantier en erreur : son nom reste celui d'Aujourd'hui, et le bouton ne compte pas
+  const inst = d?.installation || liste.find((c) => c.installation.id === id)?.installation
+
+  const toutCharge = Boolean(d?.lignes.length) && d.lignes.every((l) => !Number(l.quantite))
+
   return (
     <>
       <div className="mv-chantier">
         <Icone nom="camion" taille={24} />
         <span>
-          <b>{d ? `${d.installation.nom}, ${d.installation.ville}` : sansChantier(id, auj, aujLu)}</b>
+          <b>{inst ? [inst.nom, inst.ville].filter(Boolean).join(', ') : sansChantier(id, auj, aujLu)}</b>
           <span>
             {[van ? `Dépôt → ${lieu(van.nom).replace(/^C/, 'c')}` : '',
               d?.installation.date_pose ? `pose ${jourCourt(d.installation.date_pose)}` : ''].filter(Boolean).join(' · ')}
@@ -126,17 +149,20 @@ export default function Charger({ auj, aujLu, chantier, article, onChantier, pro
         ) : null}
       </div>
       <p className="mv-phrase">
-        {d?.commence_par ? `Commencé par ${d.commence_par} sur son téléphone : ${d.articles_prets} ${pluriel(d.articles_prets, 'prêt')} sur ${d.articles_total}. ` : ''}
+        {d?.commence_par && !toutCharge ? `Commencé par ${d.commence_par} : ${d.articles_prets} ${pluriel(d.articles_prets, 'prêt')} sur ${d.articles_total}. ` : ''}
         {marques.length ? `Charger ${n} marque aussi ${marques.join(' et ')} comme ${charges(marques)}.` : ''}
       </p>
       <div className="mv-corps">
         {!id && aujLu.erreur ? <EtatLecture erreur={aujLu.erreur} relire={aujLu.relire} /> : null}
         {lu.chargement || lu.erreur ? <EtatLecture chargement={lu.chargement} erreur={lu.erreur} relire={geste.passage.reessayer || lu.relire} /> : null}
+        {toutCharge
+          ? <Collegue chantier={id} genre="chargement" auj={auj} className="mv-phrase mv-collegue" /> : null}
         <ul className="mv-saisies">
           {lignes.map((l, i) => (
-            <LigneSaisie key={l.produit_id} ligne={l} servi={geste.servi(l.produit_id)} onQuantite={(v) => changer(i, 'quantite', v)}
+            <LigneSaisie key={l.produit_id} ligne={l} servi={geste.servi(l.produit_id)} dit={geste.dit(l.produit_id)} onQuantite={(v) => changer(i, 'quantite', v)}
               onRetirer={() => setLignes((x) => x.filter((_, k) => k !== i))}>
-              {l.attendue ? <Serie numeros={l.numeros} onChanger={(v) => changer(i, 'numeros', v)} /> : null}
+              {l.attendue ? <Serie numeros={l.numeros} fautif={geste.fautif(l.produit_id)} onChanger={(v) => changer(i, 'numeros', v)} /> : null}
+              {l.au_depot !== null && qte(l.quantite) > l.au_depot ? <AuDela ailleurs={ailleurs(produits.find((x) => x.id === l.produit_id), l)} /> : null}
             </LigneSaisie>
           ))}
         </ul>
@@ -155,7 +181,7 @@ export default function Charger({ auj, aujLu, chantier, article, onChantier, pro
       {aChoisir ? (
         <>
           <p className="mv-refus" role="status">
-            Aucune camionnette n&apos;est connue pour {d.equipe || 'ce chantier'} : choisissez celle qui part.
+            {pourquoiChoisir(d.equipe, d.camionnette_raison)}
           </p>
           <label className="mv-remis">
             <b>Camionnette</b>
@@ -168,7 +194,7 @@ export default function Charger({ auj, aujLu, chantier, article, onChantier, pro
       ) : null}
       <p className="mv-rappel"><b>Le total ne change pas.</b><br />Le matériel sortira du stock à la pose.</p>
       <Pied geste={geste} titre="Charger" envois={envois} pret={Boolean(id && van && aPartir.length)}
-        libelle={d && !van ? `Charger ${n} : choisissez la camionnette`
+        libelle={lu.erreur && !d ? 'Charger' : d && !van ? `Charger ${n} : choisissez la camionnette`
           : aVerifier ? `Charger ${n}, ${aVerifier} à vérifier` : `Charger ${n}`} />
     </>
   )

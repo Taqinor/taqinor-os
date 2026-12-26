@@ -15,7 +15,9 @@ export default function Combien({ p }) {
     const t = quantite(valeur, unite)
     return <div><dt>{nom}</dt><dd className={t === null ? 'ch-absent' : undefined}>{t ?? 'à renseigner'}</dd></div>
   }
-  const dit = phrase(p)
+  // Plus rien de libre : la phrase prend la place du nombre.
+  const toutPromis = disponible === 0 && !libre(p.quantite_disponible).manque && Number(p.quantite_reservee) > 0
+  const dit = toutPromis ? phrase(p).replace('Tout est promis.', '').trim() : phrase(p)
   return (
     <section className="ch-nuit" aria-label="Combien">
       <div className="ch-nuit__haut">
@@ -23,7 +25,8 @@ export default function Combien({ p }) {
         <div className="ch-nuit__textes">
           <h1>{nomCourt(p)}</h1>
           <span className="ch-ref">{p.sku}</span>
-          {chiffre === null ? <p className="ch-absent">Disponible à renseigner</p> : (
+          {toutPromis ? <p><span className="ch-nombre" data-promis><strong data-taille="petit">Tout est promis</strong></span></p>
+            : chiffre === null ? <p className="ch-absent">Disponible à renseigner</p> : (
             <p>
               <span className="ch-nombre"><strong data-taille={taille}>{chiffre}</strong>{suffixe ? <small>{suffixe}</small> : null}</span>
               <span className="ch-dispo">disponible</span>

@@ -207,17 +207,14 @@ sortie(dict(retard=retard.reference, dujour=dujour.reference, inst=i.pk, pan=pan
   const groupes = s.a_commander.fournisseurs.length
   const or = ecran(page).locator('.st-bouton--or:visible')
   await expect(or, 'un seul bouton doré').toHaveCount(1)
-  // Un article sans fournisseur servi peut rejoindre une autre carte dans Achats : l'écran ne dit alors aucun nombre.
-  const sans = s.a_commander.sans_fournisseur.length
-  await expect(or).toHaveText(sans ? /Relire les commandes/ : new RegExp(`Relire les ${groupes} commandes`))
+  await expect(or).toHaveText(new RegExp(`Relire les ${groupes} commandes`))
   await or.click()
   await expect(page).toHaveURL(/\/stock\/achats/)
   // Le nombre annoncé doit être celui des commandes que l'écran d'arrivée donne à préparer.
   const bandeau = page.getByRole('banner')
   await expect(bandeau.getByText(/\d+ commandes? à préparer/).first()).toBeVisible(T)
   const prepares = Number((await texte(bandeau)).match(/(\d+) commandes? à préparer/)[1])
-  if (sans) expect(prepares, 'Achats en prépare au moins autant que de fournisseurs servis').toBeGreaterThanOrEqual(groupes)
-  else expect(prepares, `Aujourd'hui annonce « Relire les ${groupes} commandes », Achats en prépare ${prepares}`).toBe(groupes)
+  expect(prepares, `Aujourd'hui annonce « Relire les ${groupes} commandes », Achats en prépare ${prepares}`).toBe(groupes)
 })
 
 // ── ASTK311 · verdict : banc/verdicts/Produits.md ───────────────────────────────────────────────────────────────────
@@ -292,6 +289,11 @@ sortie(dict(pk=p.pk, nom=p.nom, inst=i.pk, chez=i.client.nom, lieu=lieu.pk))`)
   await expect(annuler.first(), "historique avec « Annuler »").toBeVisible(T)
   const nbAvant = await base(`sortie(MouvementStock.objects.filter(produit_id=${d.pk}).count())`)
   await annuler.first().click()
+  // Le mouvement inverse se montre d'abord ; rien n'est écrit avant la confirmation.
+  const apercu = page.getByRole('alertdialog').or(page.getByRole('dialog')).filter({ hasText: 'Annuler ce geste ?' })
+  await expect(apercu).toBeVisible(T)
+  expect(await base(`sortie(MouvementStock.objects.filter(produit_id=${d.pk}).count())`), 'rien avant la confirmation').toBe(nbAvant)
+  await apercu.getByRole('button', { name: 'Annuler', exact: true }).click()
   await expect(page.getByText('Annulation enregistrée.')).toBeVisible(T)
   await page.reload()
   await expect(page.getByRole('heading', { name: d.nom, level: 1 })).toBeVisible(T)
@@ -317,8 +319,11 @@ sortie(dict(pk=p.pk, nom=p.nom, inst=i.pk, chez=i.client.nom, lieu=lieu.pk))`)
   await expect(ligne).toBeVisible(T)
   const plus = ligne.getByRole('button', { name: "Plus d'actions sur la ligne" })
   // La page défile en douceur : on attend le bouton dans l'écran avant d'ouvrir son menu (le menu gèle le défilement).
-  await plus.evaluate((el) => el.scrollIntoView({ block: 'center' }))
-  await expect(plus).toBeInViewport({ ratio: 1 })
+  // La liste se redessine en arrivant et peut couper le défilement : on le redemande tant que le bouton n'y est pas.
+  await expect(async () => {
+    await plus.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+    await expect(plus).toBeInViewport({ ratio: 1, timeout: 1_000 })
+  }).toPass(T)
   await plus.click()
   // Validé au clavier : ouvert en plein défilement, le menu peut se poser hors de l'écran.
   await page.getByRole('menuitem', { name: 'Éditer' }).press('Enter')
@@ -354,7 +359,9 @@ sortie(dict(pk=p.pk, nom=p.nom, four=f'Alpha {m}', idf=a.pk, motif=f'Casse {m}')
     .toContain(attendu.replace(/ /g, ''))
   const page_ = await texte(ecran(page))
   expect(page_, 'en route').toMatch(/En retard de 3 jours/)
-  expect(page_, 'réclamations / retours en attente').toContain(d.motif)
+  // La carte des réclamations compte aussi les retours encore à valider, autant que le serveur.
+  await expect(ecran(page), 'réclamations / retours en attente').toContainText(/Réclamation/, T)
+  await expect(ecran(page)).toContainText(/\d+ retours? à valider/, T)
   expect(page_, 'factures à payer').toContain('Factures à payer')
   const du = await api(page, '/stock/factures-fournisseur/')
   const total = (du.results ?? du).filter((f) => f.statut !== 'payee').reduce((s, f) => s + Number(f.solde_du || 0), 0)
@@ -406,14 +413,13 @@ sortie(dict(ids=[p.pk for p in ps], noms=[p.nom for p in ps], inst=i.pk, chez=i.
   await page.goto('/stock/mouvements')
   await expect(ecran(page).getByText(`${d.chez} · 5 articles`).first(), 'le journal du jour dit le geste').toBeVisible(T)
   expect(await etat(), 'rien de plus après rechargement').toEqual(voulu)
-  const t = await texte(page.locator('body'))
   // La planche ne dessine pas de colonne de soldes par lieu : le trajet « d'où vers où » et « En tout après ».
   const ligne = ecran(page).getByRole('row').filter({ hasText: `${d.chez} · 5 articles` }).first()
   await expect(ligne, 'trajet du chargement').toContainText(new RegExp(`Dépôt → .*${echapper(d.cam)}`, 'i'))
   await expect(ligne, 'En tout après : le total des cinq articles').toContainText(/(10\D*){5}/)
   const j = await api(page, '/stock/journal/')
   const total = j.count ?? j.total ?? (j.results ?? j.lignes ?? []).length
-  expect(t, `nombre de lignes du jour servi (${total})`).toContain(`${total} lignes depuis ce matin`)
+  await expect(page.getByRole('banner'), `nombre de lignes du jour servi (${total})`).toContainText(`${total} lignes depuis ce matin`, T)
 })
 
 // ── ASTK316 · verdict : banc/verdicts/Inventaire.md ─────────────────────────────────────────────────────────────────
@@ -484,7 +490,7 @@ p = art(m,'Onduleur', stock=0, achat=${PRIX}, chez=a, serie=True, tarif=True, ga
 sn = f'SN-{m}-7001'
 libre = f'SN-{m}-7002'
 b = commande(m, a, [(p,2)], -40, statut='recu')
-r = ReceptionFournisseur.objects.create(company_id=1, reference=f'REC-{m}', bon_commande=b, statut='confirmee', date_reception=jour(-40),
+r = ReceptionFournisseur.objects.create(company_id=1, reference=f'REC-{m}', bon_commande=b, statut='confirme', date_reception=jour(-40),
     recu_par=qui('demo_omar'), created_by=qui('demo_omar'))
 LigneReceptionFournisseur.objects.create(reception=r, ligne_commande=b.lignes.first(), produit=p, quantite=2, quantite_appliquee=2, numeros_serie=[sn, libre])
 i = chantier(m, [(p,1)], -30)

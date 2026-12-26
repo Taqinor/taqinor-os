@@ -1,0 +1,76 @@
+{
+  "endpoint": "GET /api/django/stock/demarrage/",
+  "pourquoi": "Le démarrage guidé du stock en quatre étapes (écran Demarrage). `etat` : `a_faire`, `en_cours` ou `fait`, gardé par société. `commence` et `termine` disent qui et quand (heure à fuseau). `lus` et `fichier` : dernier fichier d'articles lu, `null` avant. Une société sans rien : quatre étapes `a_faire`, 200. `importer` et `avancer` : droits du compte (sans `importer`, l'étape 1 est en lecture). `annulable` tient compte de l'état ET du compte. `servis` nomme ce qui empêche d'annuler. Un import fait depuis l'ancien écran d'import n'est pas listé : ses articles ne sont pas connus. Aucun prix.",
+  "exemple": {
+    "termine": false,
+    "importer": true,
+    "avancer": true,
+    "etapes": [
+      {
+        "cle": "articles", "numero": 1, "titre": "Vos articles", "etat": "en_cours",
+        "fichier": "stock-depot.csv", "lus": 64,
+        "commence": {"par": "Reda", "le": "2026-11-02T15:12:00+01:00"},
+        "termine": null
+      },
+      {"cle": "lieux", "numero": 2, "titre": "Vos lieux", "etat": "a_faire", "fichier": null, "lus": null, "commence": null, "termine": null},
+      {"cle": "comptage", "numero": 3, "titre": "Premier comptage", "etat": "a_faire", "fichier": null, "lus": null, "commence": null, "termine": null},
+      {"cle": "seuils", "numero": 4, "titre": "Seuils", "etat": "a_faire", "fichier": null, "lus": null, "commence": null, "termine": null}
+    ],
+    "comptage": [
+      {"id": 1, "nom": "Dépôt", "etat": "en_cours", "comptes": 12, "total": 64},
+      {"id": 3, "nom": "Camionnette Hamza", "etat": "a_faire", "comptes": 0, "total": 0}
+    ],
+    "imports": [
+      {
+        "id": 7, "fichier": "stock-depot.csv", "ecrits": 61, "a_corriger": 3,
+        "fait": {"par": "Reda", "le": "2026-11-02T15:14:00+01:00"},
+        "annule": null,
+        "annulable": false,
+        "servis": [{"id": 412, "nom": "Rail aluminium 3,30 m"}, {"id": 415, "nom": "Câble solaire 6 mm² noir"}]
+      }
+    ]
+  },
+  "autres_routes": {
+    "importer": {
+      "endpoint": "POST /api/django/stock/demarrage/import/",
+      "pourquoi": "Formulaire `multipart/form-data` : `file` (CSV ou XLSX, 5 Mo) et `ecrire` (`true` ou `false`, absent = `false`). `false` : le fichier est lu, rien n'est écrit, l'étape 1 passe « en cours ». `true` : les articles prêts sont écrits. Lit `Idempotency-Key`. `import` et `lignes_a_corriger` sont vides sans écriture ; l'aperçu ligne par ligne vient de l'application d'import.",
+      "exemple": {
+        "fichier": "stock-depot.csv",
+        "lus": 64,
+        "import": {
+          "id": 7, "fichier": "stock-depot.csv", "ecrits": 61, "a_corriger": 3,
+          "fait": {"par": "Reda", "le": "2026-11-02T15:14:00+01:00"},
+          "annule": null, "annulable": true, "servis": []
+        },
+        "lignes_a_corriger": [{"ligne": 41, "raison": "doublon (SKU existe)"}]
+      }
+    },
+    "annuler": {
+      "endpoint": "POST /api/django/stock/demarrage/imports/<int:pk>/annuler/",
+      "pourquoi": "Tout ou rien, sans corps. Chaque article est archivé (jamais supprimé), sa quantité ramenée à zéro par un mouvement inverse. Refusé en 409 dès qu'un article a servi, ou si l'import est déjà annulé. Réimporter le fichier reprend ces articles ; un article archivé à la main reste un doublon refusé. Lit `Idempotency-Key`.",
+      "exemple": {
+        "retires": 61,
+        "import": {
+          "id": 7, "fichier": "stock-depot.csv", "ecrits": 61, "a_corriger": 3,
+          "fait": {"par": "Reda", "le": "2026-11-02T15:14:00+01:00"},
+          "annule": {"par": "Reda", "le": "2026-11-02T15:20:00+01:00"},
+          "annulable": false, "servis": []
+        }
+      },
+      "refus_409": {
+        "detail": "2 articles ont déjà servi : on ne peut plus annuler tout l’import.",
+        "code": "import_deja_servi",
+        "articles": [{"id": 412, "nom": "Rail aluminium 3,30 m"}, {"id": 415, "nom": "Câble solaire 6 mm² noir"}]
+      }
+    },
+    "etape": {
+      "endpoint": "POST /api/django/stock/demarrage/etapes/<str:cle>/",
+      "pourquoi": "`{\"etat\": \"en_cours\"}` (commencer, reprendre) ou `{\"etat\": \"fait\"}`. Rend l'étape. « Premier comptage » n'est `fait` que quand tous les lieux ont un comptage terminé : sinon 409 qui nomme les lieux restants. Clé inconnue : 404. Lit `Idempotency-Key`.",
+      "exemple": {
+        "cle": "lieux", "numero": 2, "titre": "Vos lieux", "etat": "fait", "fichier": null, "lus": null,
+        "commence": {"par": "Reda", "le": "2026-11-02T15:30:00+01:00"},
+        "termine": {"par": "Reda", "le": "2026-11-02T15:31:00+01:00"}
+      }
+    }
+  }
+}

@@ -90,7 +90,7 @@ class VerrousDuChantierTests(TransactionTestCase):
 
     def test_le_statut_change_pendant_une_sortie_du_magasin(self):
         """Le passage à « Installé » tient le chantier : la sortie qui le nomme
-        tient déjà l'article et n'attend pas derrière lui."""
+        l'attend sans tenir l'article, puis voit que le besoin est déjà posé."""
         pret, tenu = threading.Event(), threading.Event()
         consommer, noter = services.consume_reservations, services_sortie.noter_contexte
 
@@ -116,7 +116,7 @@ class VerrousDuChantierTests(TransactionTestCase):
         with mock.patch.object(services, 'consume_reservations', lent), mock.patch.object(
                 services_sortie, 'noter_contexte', tient):
             rendus = ensemble(installe, magasin)
-        self.assertEqual((rendus, self._stock()), ([200, 201], 3))
+        self.assertEqual((rendus, self._stock()), ([200, 409], 3))
         self.assertTrue(StockReservation.objects.get(installation=self.inst).consomme)
 
     def test_deux_poses_croisees(self):

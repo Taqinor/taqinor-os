@@ -92,7 +92,7 @@ export default function RechercheStock() {
           {articles.map((p) => (
             <Link key={p.id} to={versArticle(p.id)} className="st-recherche__ligne">
               <Vignette produit={p} taille={36} />
-              <span><strong>{p.nom}</strong>{p.sku ? <small>{p.sku}</small> : null}</span>
+              <span><strong>{p.nom}</strong><small>{[p.sku, p.quantite_stock != null && Number(p.quantite_stock) === 0 ? '0 en stock' : null].filter(Boolean).join(' · ')}</small></span>
             </Link>
           ))}
           {aJour?.encore > 0 && (

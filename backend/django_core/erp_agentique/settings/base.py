@@ -1027,6 +1027,9 @@ SPECTACULAR_SETTINGS = {
         # réception », forme de sortie) : un nom fixé, sans suffixe aléatoire.
         'BonCommandeFournisseurStatutEnum': 'apps.achats.models.BonCommandeFournisseur.Statut',
         'TypeMouvementEnum': 'apps.stock.models.MouvementStock.TypeMouvement',
+        'SuiteAbimeEnum': 'apps.stock.models_abimes.AbimeReception.Suite',
+        'AttenteAbimeEnum': 'apps.stock.models_abimes.AbimeReception.Attente',
+        'EtatEtapeDemarrageEnum': 'apps.stock.demarrage.ETATS_D_ETAPE',
         # SOLMVP-sweep (2026-09-21) — `TypeEvenementEnum`
         # (marketing.EvenementMarketing.Type) et `TypeEvenementDemandeEnum`
         # (scm.EvenementDemande.TypeEvenement) sont retirés : les deux apps du

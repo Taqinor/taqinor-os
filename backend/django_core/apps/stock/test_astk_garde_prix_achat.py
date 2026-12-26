@@ -451,7 +451,7 @@ class GardePrixAchat(TestCase):
         palier administrateur retirent leurs valeurs d'achat pour un rôle
         administrateur SANS `prix_achat_voir` (mêmes lignes, quantités
         gardées) ; l'Administrateur qui porte le droit reçoit tout, inchangé."""
-        Produit.objects.filter(pk=self.produit.pk).update(quantite_stock=12, seuil_alerte=20)
+        Produit.objects.filter(pk=self.produit.pk).update(quantite_stock=12, seuil_alerte=500)
         perms = [c for c in dict(CANONICAL_SYSTEM_ROLES)['Administrateur'] if c != 'prix_achat_voir']
         sans = User.objects.create_user(
             username='astk14-admin-sans-prix', password='x', company=self.company,

@@ -5,6 +5,7 @@ import { libre, quantite } from '../../commun/mots'
 import Icone from '../../dessin/Icone'
 import Vignette from '../../dessin/Vignette'
 import { enRoute, garantie } from './donnees'
+import Bureau from '../produits/Bureau'
 
 /* « Combien » : le disponible, les trois nombres servis, le seuil, où, et la commande proposée. */
 export default function Combien({ produit, ou, voitPrix, peutRegler, onRegler, peutCommander }) {
@@ -78,7 +79,7 @@ export default function Combien({ produit, ou, voitPrix, peutRegler, onRegler, p
         {ou && <div><dt>Où</dt><dd>{ou}</dd></div>}
         <div>
           <dt>Fournisseur habituel</dt>
-          <dd>{fournisseur ? `${fournisseur}${delai ? `, livre en ${delai} jours` : ''}` : 'à renseigner'}</dd>
+          <dd>{fournisseur ? `${fournisseur}${delai ? `, livre en ${delai} jours` : delai === null ? ', délai non renseigné' : ''}` : 'à renseigner'}</dd>
         </div>
         <div className="sfi-fiche__double">
           <dt>Garantie</dt>
@@ -120,6 +121,7 @@ function Commande({ produit, route, peutCommander }) {
   return (
     <div className="sfi-commande">
       <Calcul produit={produit} route={route} />
+      {peutCommander === false && <Bureau produit={produit} />}
       {peutCommander && (
         <>
           <div className="sfi-commande__ligne">

@@ -128,6 +128,7 @@ GENRE_TOUCHE, GENRE_WAME, GENRE_MAIL = "touche", "wa.me", "email"
 FRONT_DIR, GENRE_WAME_FRONT = ROOT / "frontend" / "src", "wa.me-front"
 _SERVEUR = "garde serveur : ventes/devis/<id>/{}/ refuse 409 avant de servir le texte (exiger_contact_permis)"
 LISTE_BLANCHE_FRONT: dict[str, str] = {f"frontend/src/{k}::wa.me-front": v for k, v in {
+    "features/stock/ecrans/achats/Reclamations.jsx::relancer": _FOURNISSEUR,
     "features/crm/workspace/QuestionnaireDialog.jsx::envoyerWhatsApp": "A CORRIGER (AMSG1)",
     "pages/ventes/DevisActionBoardPage.jsx::DevisActionBoardPage": "A CORRIGER (AMSG2)",
     "features/crm/workspace/useEnvoiDevis.js::envoyerWhatsAppUnique": _SERVEUR.format("share-link (envoi)"),

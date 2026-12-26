@@ -39,7 +39,8 @@ def droits(user):
 
 
 def comptage_initial(company):
-    """Articles comptés au moins une fois, sur les articles non archivés."""
+    """Articles comptés au moins une fois, avec ou sans écart, feuille fermée
+    ou non, sur les articles non archivés."""
     from django.db.models import Q
 
     from .models import Produit
@@ -48,8 +49,8 @@ def comptage_initial(company):
     articles = sans_prestations({p.pk: p for p in actifs.select_related('categorie')}, [])
     comptes = set(actifs.filter(
         Q(installations_comptage_lignes__session__company=company,
-          installations_comptage_lignes__session__statut='termine',
-          installations_comptage_lignes__compte=True)
+          installations_comptage_lignes__compte=True,
+          installations_comptage_lignes__quantite_comptee__isnull=False)
         | Q(installations_comptage_lignes__session__company=company,
             installations_comptage_lignes__applique_le__isnull=False)
         | Q(lignes_inventaire__session__company=company, lignes_inventaire__session__statut='valide')
@@ -71,8 +72,7 @@ def comptages(company):
             'id': s.pk, 'reference': s.reference,
             'lieu': s.emplacement.nom if s.emplacement else None, 'intitule': s.intitule or None,
             'comptes': len(faites), 'total': len(lignes),
-            'ecarts': sum(1 for li in faites
-                          if li.quantite_comptee is not None and li.quantite_comptee != li.quantite_theorique),
+            'ecarts': sum(1 for li in faites if li.ecart and li.applique_le is None),  # à valider
             'par': nom_personne(s.created_by)})
     return servis
 
@@ -126,17 +126,19 @@ def aujourdhui(user):
     commandes = commander or peut['recevoir']
     chantiers = peut['charger'] or _user_has_or_legacy(user, 'installation_voir')
     propositions = _section('a_commander', commander, lambda: achats.a_commander(company), erreurs)
+    bons = achats.commandes_envoyees(company)  # une lecture pour « en retard » et « livraisons »
+    sorties = terrain.lecture_des_sorties(user)  # « à charger » et « sans chargement »
     sections = (
         ('comptage_initial', magasin, lambda: comptage_initial(company)),
-        ('en_retard', commandes, lambda: achats.en_retard(company)),
-        ('livraisons', commandes, lambda: achats.livraisons(company)),
-        ('a_charger', chantiers, lambda: terrain.a_charger(user)),
+        ('en_retard', commandes, lambda: achats.en_retard(company, bons)),
+        ('livraisons', commandes, lambda: achats.livraisons(company, bons)),
+        ('a_charger', chantiers, lambda: terrain.a_charger(user, sorties)),
         ('a_rendre', chantiers, lambda: terrain.a_rendre(user)),
         ('comptages', magasin, lambda: comptages(company)),
         ('a_verifier', magasin, lambda: a_verifier(company)),
         ('demandes', commander or magasin or peut['demander_au_bureau'],
          lambda: achats.demandes(company, propositions, None if commander or magasin else user)),
-        ('sans_chargement', chantiers, lambda: terrain.sans_chargement(user)),
+        ('sans_chargement', chantiers, lambda: terrain.sans_chargement(user, sorties)),
     )
     corps = {'genere_le': timezone.localtime().isoformat(timespec='seconds'), 'droits': peut,
              'a_commander': propositions}

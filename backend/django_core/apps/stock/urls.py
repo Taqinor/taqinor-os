@@ -40,15 +40,18 @@ from .views import (
 from .views.lieux import LieuView, LieuxView
 from .views.negoce import NiveauxStockAssistantView  # STK3 (copilote vague 2)
 from .views.aujourdhui import AujourdhuiStockView
+from .views.propositions import PasCetteFoisView, SeuilsView
 from .views.journal import JournalStockView
 from .views.a_charger import AChargerView, PreparerChargementView
 from .views.a_verifier import PointsAVerifierView, ReglerPointView
+from .views.demarrage import AnnulerImportView, DemarrageView, EtapeDemarrageView, ImportDemarrageView
 from .views.panneau_par_defaut import (  # D-ACAL-169
     DefinirPanneauParDefautView, PanneauParDefautView, RetirerPanneauParDefautView,
 )
+from .views.abimes_reception import AbimeReceptionViewSet
 from .views.gestes import (
     AnnulerGesteView, AnnulerMouvementView, ARendreGestesView, BilanGestesView, ChargerGesteView, GestesView,
-    GesteView, RendreGesteView, SortirGesteView,
+    EchangerNumeroView, FriseSerieView, GesteView, RendreGesteView, SortirGesteView,
 )
 
 router = DefaultRouter()
@@ -130,9 +133,11 @@ router.register(r'accords-rfa-fournisseur', AccordRFAFournisseurViewSet)
 router.register(r'profils-saisonniers', ProfilSaisonnierViewSet)
 
 urlpatterns = [
+    path('series/frise/', FriseSerieView.as_view(), name='stock-series-frise'),
     path('gestes/charger/', ChargerGesteView.as_view(), name='stock-gestes-charger'),
     path('gestes/rendre/', RendreGesteView.as_view(), name='stock-gestes-rendre'),
     path('gestes/sortir/', SortirGesteView.as_view(), name='stock-gestes-sortir'),
+    path('gestes/echanger-numero/', EchangerNumeroView.as_view(), name='stock-gestes-echanger-numero'),
     path('gestes/bilan/', BilanGestesView.as_view(), name='stock-gestes-bilan'),
     path('gestes/a-rendre/', ARendreGestesView.as_view(), name='stock-gestes-a-rendre'),
     path('gestes/<int:pk>/annuler/', AnnulerGesteView.as_view(), name='stock-geste-annuler'),
@@ -170,6 +175,11 @@ urlpatterns = [
     path('tache-retour/', tache_retour_view, name='stock-tache-retour'),
     path('journal/', JournalStockView.as_view(), name='stock-journal'),
     path('aujourdhui/', AujourdhuiStockView.as_view(), name='stock-aujourdhui'),
+    # headless: écran Démarrage (étape Seuils) construit par une autre session (ASTK296)
+    path('seuils/', SeuilsView.as_view(), name='stock-seuils'),
+    # headless: ligne « Pas cette fois » de l'écran Achats, construit ailleurs (ASTK293)
+    path('propositions/<int:produit_id>/pas-cette-fois/', PasCetteFoisView.as_view(),
+         name='stock-proposition-ecarter'),
     # NTDST18 - catalogue B2B temps reel resolu pour un client (jamais de
     # prix d'achat) : donnee du futur portail client, pas d'ecran public ici.
     # headless: donnee du futur portail client B2B, aucun ecran ERP en face
@@ -217,7 +227,13 @@ urlpatterns = [
          name='stock-produit-retirer-panneau-par-defaut'),
     path('gestes/a-charger/', AChargerView.as_view(), name='stock-a-charger'),
     path('gestes/preparer/', PreparerChargementView.as_view(), name='stock-preparer-chargement'),
+    path('abimes-reception/', AbimeReceptionViewSet.as_view({'get': 'list'})),
+    path('abimes-reception/<int:pk>/regler/', AbimeReceptionViewSet.as_view({'post': 'regler'})),
     path('a-verifier/', PointsAVerifierView.as_view(), name='stock-a-verifier'),
     path('a-verifier/<int:pk>/regler/', ReglerPointView.as_view(), name='stock-a-verifier-regler'),
+    path('demarrage/', DemarrageView.as_view(), name='stock-demarrage'),
+    path('demarrage/import/', ImportDemarrageView.as_view(), name='stock-demarrage-import'),
+    path('demarrage/imports/<int:pk>/annuler/', AnnulerImportView.as_view(), name='stock-demarrage-annuler'),
+    path('demarrage/etapes/<str:cle>/', EtapeDemarrageView.as_view(), name='stock-demarrage-etape'),
     path('', include(router.urls)),
 ]

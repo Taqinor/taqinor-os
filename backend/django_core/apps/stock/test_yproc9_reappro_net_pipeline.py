@@ -70,14 +70,14 @@ class TestNettingPipeline(Yproc9Base):
             fournisseur=self.fournisseur,
             statut=BonCommandeFournisseur.Statut.ENVOYE)
         bc.lignes.create(
-            produit=self.produit, quantite=10,
+            produit=self.produit, quantite=4,
             prix_achat_unitaire=Decimal('20'))
         besoins = produits_a_reapprovisionner(self.company)
         self.assertEqual(len(besoins), 1)
         # ERR-QAH-STOCK-REAPPRO-QTE-INCOHERENTE — la cible est nettée du
-        # disponible ET du pipeline : cible 30 − disponible 5 − en_commande 10.
-        self.assertEqual(besoins[0]['en_commande'], 10)
-        self.assertEqual(besoins[0]['quantite_suggere'], 15)
+        # disponible ET du pipeline : cible 30 − disponible 5 − en_commande 4.
+        self.assertEqual(besoins[0]['en_commande'], 4)
+        self.assertEqual(besoins[0]['quantite_suggere'], 21)
 
     def test_bcf_annule_ou_recu_nignore_pas_dans_en_commande(self):
         bc_annule = BonCommandeFournisseur.objects.create(

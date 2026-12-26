@@ -5,6 +5,7 @@ Le magasin fait tout ; le technicien charge et rend SON chantier seulement.
 from django.db.models import Q
 from rest_framework.exceptions import PermissionDenied
 
+from authentication.permissions import IsAnyRole
 from core.permissions import _user_has_or_legacy
 
 from .droits_magasin import REFUS_HORS_DE_SON_CHANTIER, gere_le_magasin
@@ -21,6 +22,13 @@ def chantiers_lisibles(company, user):
     return chantiers if gere_le_magasin(user) else chantiers_du_compte(chantiers, user)
 
 
+def chantiers_lus(company, lecteur, ids):
+    """Parmi ``ids``, ceux qu'un refus peut nommer à ``lecteur`` (sans lecteur : tous)."""
+    if lecteur is None:
+        return set(ids)
+    return set(chantiers_lisibles(company, lecteur).filter(pk__in=list(ids)).values_list('pk', flat=True))
+
+
 def exiger_le_droit(company, user, installation):
     """403 si ce compte ne peut ni gérer le magasin ni agir pour CE chantier."""
     if gere_le_magasin(user):
@@ -29,6 +37,15 @@ def exiger_le_droit(company, user, installation):
     if (not du_terrain or installation is None
             or not chantiers_lisibles(company, user).filter(pk=installation.pk).exists()):
         raise PermissionDenied(REFUS_HORS_DE_SON_CHANTIER)
+
+
+class PeutEchangerUnNumero(IsAnyRole):
+    """Le magasin ou le terrain ; SON chantier se juge sur le corps (``exiger_le_droit``)."""
+
+    def has_permission(self, request, view):
+        return super().has_permission(request, view) and (
+            gere_le_magasin(request.user)
+            or any(_user_has_or_legacy(request.user, code) for code in GESTES_DU_TERRAIN))
 
 
 def gestes_lisibles(company, user):

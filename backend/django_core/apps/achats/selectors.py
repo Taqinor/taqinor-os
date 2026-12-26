@@ -118,21 +118,24 @@ def date_materiel_recu_du_chantier(installation):
 
 def quantites_en_route_des_chantiers(societes, chantier_ids, produit_ids):
     """``(envoyées, au brouillon)``, chacune ``{(chantier_id, produit_id):
-    quantité}`` pas encore reçue sur les BCF dont le chantier est l'origine :
-    une requête, bornée à ``societes`` (ids). Seul l'ENVOYÉ couvre un manque ;
-    le brouillon évite de le commander deux fois. AUCUN prix."""
+    quantité}`` encore attendue (reçu et abandonné déduits) sur les BCF dont
+    le chantier est l'origine : requêtes constantes, bornées à ``societes``
+    (ids). Seul l'ENVOYÉ couvre un manque ; le brouillon évite de le commander
+    deux fois. AUCUN prix."""
     from .models import BonCommandeFournisseur, LigneBonCommandeFournisseur
     Statut = BonCommandeFournisseur.Statut
     envoyees, au_brouillon = {}, {}
-    for statut, cid, pid, qte, recue in LigneBonCommandeFournisseur.objects.filter(
-            bon_commande__company_id__in=societes,
-            bon_commande__statut__in=[Statut.ENVOYE, Statut.BROUILLON],
-            bon_commande__chantier_origine_id__in=chantier_ids,
-            produit_id__in=produit_ids,
-    ).values_list('bon_commande__statut', 'bon_commande__chantier_origine_id',
-                  'produit_id', 'quantite', 'quantite_recue'):
-        cible, cle = envoyees if statut == Statut.ENVOYE else au_brouillon, (cid, pid)
-        cible[cle] = cible.get(cle, 0) + max((qte or 0) - (recue or 0), 0)
+    lignes = (LigneBonCommandeFournisseur.objects.filter(
+        bon_commande__company_id__in=societes,
+        bon_commande__statut__in=[Statut.ENVOYE, Statut.BROUILLON],
+        bon_commande__chantier_origine_id__in=chantier_ids,
+        produit_id__in=produit_ids,
+    ).select_related('bon_commande').prefetch_related('restes_abandonnes'))
+    for ligne in lignes:
+        bon = ligne.bon_commande
+        cible = envoyees if bon.statut == Statut.ENVOYE else au_brouillon
+        cle = (bon.chantier_origine_id, ligne.produit_id)
+        cible[cle] = cible.get(cle, 0) + ligne.quantite_restante
     return envoyees, au_brouillon
 
 

@@ -155,3 +155,7 @@
 }
 /* écran bas : la liste qui défile le montre */
 @media (max-height: 860px) { .stock-l5 .mv-corps, .stock-l5 .mv-defile { scrollbar-width: thin; } }
+.stock-l5 .mv-serie mark { background: none; color: var(--st-manque); }
+.stock-l5 .mv-ailleurs { margin: 4px 0 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; line-height: 16px; color: var(--st-texte-2); }
+.stock-l5 .mv-collegue { display: flex; align-items: center; gap: 12px; }
+.stock-l5 .mv-collegue .st-collegue__voir { min-height: 44px; }
