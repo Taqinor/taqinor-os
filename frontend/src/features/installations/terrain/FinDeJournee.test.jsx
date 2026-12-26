@@ -1282,7 +1282,9 @@ describe('Fin de journée — photos, mot et pied sans réseau', () => {
         expect(bloc).toMatch(/-webkit-line-clamp: 2;/)
         expect(bloc).not.toMatch(/nowrap/)
       }
-      expect(regle(lire('68-sur-le-toit.css'), '.chantiers-v2 .ch-toit__titre small')).not.toMatch(/nowrap/)
+      expect(regle(lire('68-sur-le-toit.css'), '.chantiers-v2 .ch-toit__titre small')).toMatch(/text-wrap: balance;/)
+      // À quatre lignes, le bandeau garde un air : le titre ne touche pas le bord de l’écran.
+      expect(regle(lire('68-sur-le-toit.css'), '.chantiers-v2 .ch-toit__tete')).toMatch(/padding: 4px 12px 4px 4px;/)
     })
     it('la feuille : titre à x 70, corps à y 78, phrase du pied centrée sur 36 px', () => {
       const css = readFileSync('src/styles/chantiers/69-fin-de-journee.css', 'utf8')
