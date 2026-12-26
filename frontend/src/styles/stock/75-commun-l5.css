@@ -31,3 +31,6 @@
 .stock-l5 .st-tete h1 { margin: 0; font: 600 20px/1.2 var(--st-titre); letter-spacing: -0.01em; color: var(--st-texte); }
 .stock-l5 .st-tete__textes { min-width: 0; }
 .stock-l5 .st-tete p { margin: 0; }
+.stock-l5 .st-compteur { position: relative; }
+.stock-l5 .st-compteur[data-refus] { box-shadow: inset 0 0 0 2px var(--st-manque); }
+.stock-l5 .st-compteur__motif { position: absolute; left: 0; top: calc(100% + 4px); z-index: 1; padding: 2px 8px; border-radius: 6px; background: var(--st-manque-fond); color: var(--st-manque); font-size: 13px; font-weight: 600; white-space: nowrap; }
