@@ -28,6 +28,21 @@ def quantite_du_lieu(produit, emplacement_id):
     return soldes_par_lieu(produit).get(emplacement_id, 0)
 
 
+def quantite_au_comptage(produit, emplacement_id):
+    """Le théorique d'un comptage. Au dépôt principal, la quantité DÉDUITE sans
+    la borne à 0 de l'affichage : après un dépassement confirmé elle est
+    négative, et l'écart reste juste."""
+    from .models import EmplacementStock, StockEmplacement
+    from .services import quantite_en_transit
+    company = produit.company
+    if not EmplacementStock.objects.filter(pk=emplacement_id, company=company, is_principal=True).exists():
+        return quantite_du_lieu(produit, emplacement_id)
+    ailleurs = sum(StockEmplacement.objects.filter(
+        company=company, produit=produit, emplacement__is_principal=False, emplacement__archived=False,
+    ).values_list('quantite', flat=True))
+    return produit.quantite_stock - ailleurs - quantite_en_transit(company, produit)
+
+
 def lieu_servi(emplacement):
     """``{id, nom, est_camionnette}`` : la forme d'un lieu dans les réponses."""
     if emplacement is None:

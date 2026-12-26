@@ -103,6 +103,7 @@ def _servis(company, lieux):
     return servis
 
 
+# headless: écran du Stock L5 construit dans la PR des écrans (ASTK310 à 327)
 class LieuxView(APIView):
     parser_classes = [JSONParser]
     permission_classes = [LectureDuModule]
@@ -114,6 +115,7 @@ class LieuxView(APIView):
         return Response({'lieux': _servis(company, lieux) if company else []})
 
 
+# headless: écran du Stock L5 construit dans la PR des écrans (ASTK310 à 327)
 class LieuView(IdempotentCreateMixin, APIView):
     parser_classes = [JSONParser]
     permission_classes = [_GereLeMagasin]

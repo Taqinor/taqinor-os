@@ -4,7 +4,6 @@ Un seul ordre de verrous : le chantier, ses articles (par numéro), puis ses
 promesses. Chaque test met les deux gestes face à face au pire moment.
 """
 import threading
-import time
 from unittest import mock
 
 from django.db import connection
@@ -18,6 +17,20 @@ from apps.stock.models import Produit
 from apps.stock.test_sortie_pour_un_chantier import URL, BaseSortie
 
 ATTENTE = 1.5  # assez pour que l'autre arrive, moins que l'arbitrage de la base
+
+
+def attendre_qu_on_me_bloque():
+    """Depuis le fil qui tient un verrou : rend la main dès qu'un autre geste
+    l'attend (vu dans la base), au plus tard après ``ATTENTE``."""
+    pas = 0.02
+    for _ in range(int(ATTENTE / pas)):
+        with connection.cursor() as curseur:
+            curseur.execute('SELECT 1 FROM pg_locks WHERE NOT granted '
+                            'AND pg_backend_pid() = ANY(pg_blocking_pids(pid)) LIMIT 1')
+            if curseur.fetchone():
+                return True
+        threading.Event().wait(pas)
+    return False
 
 
 def ensemble(*gestes):
@@ -63,7 +76,7 @@ class VerrousDuChantierTests(TransactionTestCase):
 
         def lent(*args, **kwargs):
             tenu.set()
-            time.sleep(ATTENTE)
+            attendre_qu_on_me_bloque()
             return vrai(*args, **kwargs)
 
         def installe():

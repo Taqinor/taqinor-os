@@ -14,6 +14,7 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.installations.models import Equipe, SessionComptage
+from apps.stock.lieux import soldes_par_lieu
 from apps.stock.models import EmplacementStock, Produit, StockEmplacement
 from apps.stock.services import ensure_emplacements
 from authentication.models import Company
@@ -115,6 +116,28 @@ class LieuxTests(TestCase):
         for n in range(5):
             ouvrir(EmplacementStock.objects.create(company=self.company, nom=f'Annexe {n}'))
         self.assertEqual(requetes(), avant)
+
+    def test_comptage_du_depot_apres_un_depassement(self):
+        """Sortie ou chargement au-delà du stock : compter 4 au dépôt y laisse 4."""
+        for total, au_vehicule in ((-3, 4), (3, 10)):
+            with self.subTest(total=total, au_vehicule=au_vehicule):
+                Produit.objects.filter(pk=self.produit.pk).update(quantite_stock=total)
+                StockEmplacement.objects.filter(produit=self.produit).update(quantite=au_vehicule)
+                url = f'{BASE}/installations/sessions-comptage/'
+                session = self.api.post(url, {'emplacement': self.depot.id}, format='json').data['id']
+                ligne = self.api.post(
+                    f'{url}{session}/ajouter-ligne/', {'produit': self.produit.id}, format='json').data['id']
+                r = self.api.patch(
+                    f'{BASE}/installations/comptage-lignes/{ligne}/', {'quantite_comptee': 4}, format='json')
+                self.assertEqual((r.data['quantite_theorique'], r.data['ecart']),
+                                 (total - au_vehicule, 4 - (total - au_vehicule)), r.data)
+                self.api.post(f'{url}{session}/demarrer/')
+                r = self.api.post(f'{url}{session}/terminer/')
+                self.assertEqual(r.status_code, 200, r.content)
+                self.produit.refresh_from_db()
+                self.assertEqual(self.produit.quantite_stock, au_vehicule + 4)
+                self.assertEqual(soldes_par_lieu(self.produit)[self.depot.id], 4)
+                SessionComptage.objects.filter(pk=session).delete()
 
     def test_refus(self):
         url = f'{BASE}/stock/lieux/'

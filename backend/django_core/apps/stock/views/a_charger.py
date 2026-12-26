@@ -80,6 +80,7 @@ def _chantier_autorise(user, pk):
     raise PermissionDenied(REFUS_HORS_DE_SON_CHANTIER)
 
 
+# headless: écran du Stock L5 construit dans la PR des écrans (ASTK310 à 327)
 class AChargerView(APIView):
     """``GET stock/gestes/a-charger/?installation=<id>`` — la liste d'un chantier."""
 

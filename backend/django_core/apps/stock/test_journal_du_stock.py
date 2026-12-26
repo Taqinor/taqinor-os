@@ -12,13 +12,14 @@ from openpyxl import load_workbook
 from rest_framework.test import APIClient
 
 from apps.crm.models import Client
-from apps.installations.models import Installation
+from apps.installations.models import ComponentSerial, Installation, Intervention
 from apps.roles.models import Role
 from apps.roles.permissions_registre import SCOPE_SELF
 from apps.stock.models import (
     ContexteMouvement, EmplacementStock, GesteStock, LigneGeste, MouvementStock, PointAVerifier,
     Produit, ProfilLieu, TransfertStock,
 )
+from apps.stock.services_sortie import note_deja_sorti
 from authentication.models import Company
 
 User = get_user_model()
@@ -94,6 +95,32 @@ class JournalDuStockTests(TestCase):
         self.assertEqual(ligne['installation']['nom'], 'Sami Idrissi')
         self.assertTrue(ligne['vers']['est_camionnette'])
         self.assertTrue(ligne['annulable'])
+
+    def test_le_vidage_de_la_camionnette_se_lit_comme_la_pose(self):
+        vidage = TransfertStock.objects.create(
+            company=self.company, produit=self.articles[0], source=self.camion, destination=self.depot,
+            quantite=3, statut=TransfertStock.Statut.RECU, note=note_deja_sorti(self.chantier),
+            created_by=self.magasinier)
+        for params in ({}, {'installation': self.chantier.pk}, {'genre': 'pose'}):
+            with self.subTest(params=params):
+                [ligne] = self._lire(**params)['results']
+                self.assertEqual((ligne['cle'], ligne['genre']), (f'transfert-{vidage.pk}', 'pose'))
+                self.assertEqual((ligne['deplace'], ligne['vers'], ligne['articles'][0]['quantite']), (False, None, -3))
+                self.assertEqual(ligne['installation']['id'], self.chantier.pk)
+
+    def test_numeros_de_serie_d_une_pose_quand_le_lien_est_certain(self):
+        intervention = Intervention.objects.create(company=self.company, installation=self.chantier)
+        for article, numero in ((self.articles[0], 'SN-A'), (self.articles[0], 'SN-B'), (self.articles[1], 'SN-C')):
+            ComponentSerial.objects.create(
+                company=self.company, intervention=intervention, produit=article, numero_serie=numero)
+        note = f'Consommation réelle intervention {intervention.pk} ({self.chantier.reference})'
+        commun = {'reference': self.chantier.reference, 'note': note}
+        certaine = self._mouvement('sortie', 2, 50, 48, **commun)
+        # Deux lieux pour le même article : on ne sait pas quel numéro vient d'où.
+        partagees = [self._mouvement('sortie', 1, 50, 49, produit=self.articles[1], **commun) for _ in range(2)]
+        lignes = {li['cle']: li['articles'][0]['numeros_serie'] for li in self._lire()['results']}
+        self.assertEqual(lignes[f'mouvement-{certaine.pk}'], ['SN-A', 'SN-B'])
+        self.assertEqual([lignes[f'mouvement-{m.pk}'] for m in partagees], [[], []])
 
     def test_genres_signes_annulation_et_a_verifier(self):
         entree = self._mouvement('entree', 4, 50, 54)

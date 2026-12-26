@@ -3,18 +3,22 @@
 Source réelle : routes, services et base réels ; aucun double.
 """
 import json
+import threading
 from pathlib import Path
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, connection, transaction
-from django.test import TestCase
+from django.test import TestCase, TransactionTestCase
 from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 
 from apps.crm.models import Client
 from apps.installations.models import (
-    ConsommationLigne, Installation, Intervention, MaterielConsommation,
+    ComptageLigne, ConsommationLigne, Installation, Intervention, MaterielConsommation, SessionComptage,
 )
+from apps.installations.tests_verrous_du_chantier import attendre_qu_on_me_bloque, ensemble
+from apps.stock import services
 from apps.roles.models import Role
 from apps.roles.permissions_registre import SCOPE_SELF
 from apps.stock.lieux import soldes_par_lieu
@@ -217,6 +221,47 @@ class ChargerTests(BaseGestes):
                 (f'emplacement={self.atelier.pk}', 0), ('date_min=2099-01-01', 0), ('date_max=2099-01-01', 4)):
             self.assertEqual(api.get(f'{ROUTE}?{filtre}').data['count'], attendu, filtre)
         self.assertEqual(api.get(f'{ROUTE}?type=vol').status_code, 400)
+
+
+class CroisementAvecUnComptageTests(TransactionTestCase):
+    """Terminer un comptage et charger les mêmes articles en même temps."""
+    compte, article, chantier, soldes = BaseGestes.compte, BaseGestes.article, BaseGestes.chantier, BaseGestes.soldes
+    api, poster, charger = BaseGestes.api, BaseGestes.poster, BaseGestes.charger
+
+    def setUp(self):
+        BaseGestes.setUp(self)
+
+    def test_personne_ne_reste_bloque(self):
+        """Les lignes du comptage sont dans l'ordre inverse des articles."""
+        administrateur = get_user_model().objects.create_user(
+            username='nadia', password='x', company=self.co, role_legacy='admin')
+        session = SessionComptage.objects.create(
+            company=self.co, reference='CYC-1', emplacement=self.depot, statut=SessionComptage.Statut.EN_COURS)
+        for produit, theorique in ((self.rail, 60), (self.panneau, 112)):
+            ComptageLigne.objects.create(
+                session=session, produit=produit, designation=produit.nom,
+                quantite_theorique=theorique, quantite_comptee=theorique - 1)
+        tenu, vrai = threading.Event(), services.appliquer_ecart_inventaire
+
+        def lent(**kwargs):
+            rendu = vrai(**kwargs)
+            if not tenu.is_set():
+                tenu.set()
+                attendre_qu_on_me_bloque()
+            return rendu
+
+        def terminer():
+            return self.api(administrateur).post(
+                f'/api/django/installations/sessions-comptage/{session.pk}/terminer/').status_code
+
+        def charger():
+            tenu.wait(30)
+            return self.charger([(self.panneau, 1), (self.rail, 1)]).status_code
+
+        with mock.patch.object(services, 'appliquer_ecart_inventaire', lent):
+            rendus = ensemble(terminer, charger)
+        self.assertEqual(rendus, [200, 201])
+        self.assertEqual((self.soldes(self.panneau), self.soldes(self.rail)), ((110, 1, 147), (58, 1, 59)))
 
 
 class RendreTests(BaseGestes):

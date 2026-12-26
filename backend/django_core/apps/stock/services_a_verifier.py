@@ -138,8 +138,12 @@ def regler_point(*, company, pk, user, note='', decision=None):
     from rest_framework.exceptions import ValidationError
 
     from .erreurs_achats import ConflitEtat
-    from .models import PointAVerifier
+    from .models import PointAVerifier, ReceptionFournisseur
     with transaction.atomic():
+        # La réception d'abord, comme son annulation : sinon les deux gestes
+        # s'attendent l'un l'autre.
+        reception = PointAVerifier.objects.filter(company=company, pk=pk).values('reception_id')
+        list(ReceptionFournisseur.objects.select_for_update().filter(company=company, pk__in=reception))
         point = PointAVerifier.objects.select_for_update().filter(company=company, pk=pk).first()
         if point is None:
             return None
