@@ -26,6 +26,21 @@ export function recouvrirEcran(oui) { recouvert = oui; abonnes.forEach((r) => r(
 export const useActionDoree = (dore = OR) => (useSyncExternalStore(abonner, () => recouvert) ? RECOUVERT : dore)
 
 export const aFaire = (g) => g.etat === 'a_faire' || g.etat === 'nouveau'
+/* C-17, K21 — le SEUL décompte de la prise en main : un « savait déjà » n'est
+   ni fait ni à faire. `gestes` : ceux d'un palier, ou de plusieurs. */
+export function decompte(gestes) {
+  const sus = gestes.filter((g) => g.etat === 'sait_deja').length
+  const faits = gestes.filter((g) => g.etat === 'fait').length
+  const total = gestes.length - sus
+  const dejaSus = sus ? `${sus} déjà ${sus > 1 ? 'sus' : 'su'}` : ''
+  return {
+    faits, sus, total, dejaSus,
+    restants: total - faits,
+    fini: total > 0 && faits === total,
+    // Sans rien à compter, pas de « 0 sur 0 ».
+    texte: [total ? `${faits} sur ${total}` : '', dejaSus].filter(Boolean).join(' · '),
+  }
+}
 export const prenomDe = (nom) => (nom ?? '').split(' ')[0]
 export const chemin = (g) => g.chemin.replace(/\/:[^/]+/g, '')
 

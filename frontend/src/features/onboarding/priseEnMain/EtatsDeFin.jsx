@@ -6,7 +6,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import { ArrowRight, Check, CircleHelp, Minus, X } from 'lucide-react'
 import {
-  BOUTON, JETONS, OR, PANNEAU, TITRE, chemin, heure, jour, prenomDe,
+  BOUTON, JETONS, OR, PANNEAU, TITRE, chemin, decompte, heure, jour, prenomDe,
 } from './commun'
 import { remettrePlusTard, signalerOuverture } from './priseEnMainApi'
 
@@ -43,9 +43,7 @@ function Rond({ etat }) {
 
 function Termine({ donnees, prenom }) {
   const { pret, mot } = donnees
-  const faits = donnees.paliers.reduce((n, p) => n + p.faits, 0)
-  const total = donnees.paliers.reduce((n, p) => n + p.total, 0)
-  const sait = gestesDe(donnees).filter((g) => g.etat === 'sait_deja').length
+  const { faits, total, sus } = decompte(gestesDe(donnees))
   // `valide_soi_meme` : le Directeur a validé à la place du référent. `par` est son nom.
   const par = pret.valide_soi_meme ? pret.par : prenomDe(pret.par)
   const quand = `le ${jour(pret.le)} à ${heure(pret.le)}`
@@ -57,14 +55,14 @@ function Termine({ donnees, prenom }) {
         {autonome ? 'Vous êtes autonome' : 'Votre prise en main est validée'}{prenom ? `, ${prenom}` : ''}.
       </h1>
       <p className="m-0 mt-1.5 text-center text-sm text-[color:var(--d)]">
-        {bilan(faits, total, sait)}. Voici les dates, palier par palier.
+        {bilan(faits, total, sus)}. Voici les dates, palier par palier.
       </p>
       <div className="mt-6 flex flex-col gap-7 lg:flex-row">
         {donnees.paliers.map((p) => (
           <section key={p.cle} aria-label={p.titre} className="min-w-0 flex-1">
             <div className="flex min-h-[30px] items-baseline justify-between gap-2">
               <h2 className={`${TITRE} text-base font-semibold`}>{p.titre}</h2>
-              <span className="text-xs font-semibold text-[color:var(--v)]">{p.faits} sur {p.total}{p.termine_le ? ` · ${jour(p.termine_le)}` : ''}</span>
+              <span className={`text-xs font-semibold ${decompte(p.gestes).fini ? 'text-[color:var(--v)]' : 'text-[color:var(--d)]'}`}>{decompte(p.gestes).texte}{p.termine_le ? ` · ${jour(p.termine_le)}` : ''}</span>
             </div>
             <ul className="m-0 list-none p-0">
               {p.gestes.map((g) => (
