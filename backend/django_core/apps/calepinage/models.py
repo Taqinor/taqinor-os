@@ -1504,7 +1504,7 @@ class PoseReelle(TenantModel):
         ]
 
     def __str__(self):
-        return f'{self.pan} — {self.modules_poses} module(s)'
+        return f'{self.pan} — {self.modules_poses} module' + ('s' if self.modules_poses > 1 else '')
 
     def clean(self):
         """Refuse, EN FRANÇAIS et en NOMMANT le champ, une saisie indatable."""

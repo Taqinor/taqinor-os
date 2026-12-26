@@ -275,10 +275,11 @@ def _surfaces_de_pose(document, espace, geometrie):
                 place(centre))
         modules = surface['modules']
         espace.add_text(
-            '%s — %s module(s)' % (
+            '%s — %s' % (
                 titre_de_surface(surface['libelle'],
                                  LIBELLE_GENRE_SURFACE.get(surface['kind'], surface['kind'])),
-                modules if modules is not None else 'non publié'),
+                'nombre de modules non publié' if modules is None
+                else '%s module%s' % (modules, '' if modules in (0, 1) else 's')),
             height=HAUTEUR_TEXTE_M, dxfattribs=attributs).set_placement(
                 place((sx0, sy1 + HAUTEUR_TEXTE_M * 2.0)))
         _coter(espace, (sx0 + dx, sy0 + dy, sx1 + dx, sy1 + dy))

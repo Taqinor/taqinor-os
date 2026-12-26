@@ -39,7 +39,7 @@ export default function ImportAffectation({ calepinageId, onProposer, lectureSeu
       setBloquants(donnees.bloquants ?? [])
       if ((donnees.refus ?? []).length === 0 && (donnees.lignes ?? []).length > 0) {
         onProposer(donnees.lignes)
-        setMessage(`${donnees.lignes.length} module(s) proposés : vérifiez le verdict puis enregistrez.`)
+        setMessage(`${donnees.lignes.length} ${donnees.lignes.length === 1 ? 'module proposé' : 'modules proposés'} : vérifiez le verdict puis enregistrez.`)
       }
     } catch (err) {
       const texte = Object.values(refusParChamp(err?.response?.data))[0]

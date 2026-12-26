@@ -1597,8 +1597,8 @@ def bloc_electrique(conception, *, verdicts=(), imposee=None, cablee=None):
     imposee, reancrees = _reancrer_par_position(conception, imposee)
     if reancrees:
         avertissements.append(
-            "%d module(s) ont changé de chaîne, voir Affectation : %s" % (len(reancrees), ', '.join(
-                dict.fromkeys(pan_en_clair(neuve, conception.pans) for _ancienne, neuve in reancrees))))
+            ("%d modules ont" if len(reancrees) > 1 else "%d module a") % len(reancrees) + " changé de chaîne, voir "
+            "Affectation : %s" % ', '.join(dict.fromkeys(pan_en_clair(n, conception.pans) for _a, n in reancrees)))
     table = list(affectation(conception, imposee=imposee))
     # ACAL1912 — les panneaux posés mais raccordés à rien sont DITS (le P50
     # ne les compte pas) ; tous non raccordés (micro-onduleurs…) : aucun dit.
@@ -1935,8 +1935,8 @@ def verdict_affectation(conception, imposee, *, specs_onduleur=None,
     for numero, nombre in sorted(modules_par_chaine.items()):
         pans = sorted(pans_par_chaine.get(numero, ()))
         if motif := _hors_fenetre(conception, pans, nombre):
-            refus.append("Chaîne %d (pan %s) : %d modules, %s."
-                         % (rangs.get(numero, numero), ', '.join(pans), nombre, motif))
+            refus.append("Chaîne %d (pan %s) : %d module%s, %s." % (
+                rangs.get(numero, numero), ', '.join(pans), nombre, 's' if nombre > 1 else '', motif))
 
     refus.extend([*_refus_paralleles_inegales(conception, imposee),
                   *(phrase for _champ, phrase in refus_numeros(conception, imposee))])  # Lot 50 (rejeu 18)

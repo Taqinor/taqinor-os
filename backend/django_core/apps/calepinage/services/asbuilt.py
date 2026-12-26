@@ -593,8 +593,9 @@ def _libelle_version(ecarts):
             en_ecart.append(f"{ligne['pan']} (hors prévu)")
         elif ligne['ecart']:
             en_ecart.append(f"{ligne['pan']} ({ligne['ecart']:+d})")
-    morceaux = [f"{PREFIXE_VERSION_POSE} — {ecarts['total_pose']} module(s) "
-                f"posé(s) sur {ecarts['total_prevu']} prévu(s)"]
+    morceaux = [f"{PREFIXE_VERSION_POSE} — {ecarts['total_pose']} module{'s' if ecarts['total_pose'] > 1 else ''} "
+                f"posé{'s' if ecarts['total_pose'] > 1 else ''} sur {ecarts['total_prevu']} "
+                f"prévu{'s' if ecarts['total_prevu'] > 1 else ''}"]
     morceaux.append('écarts : ' + ', '.join(en_ecart) if en_ecart
                     else 'aucun écart sur les pans relevés')
     if non_releves:
