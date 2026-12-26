@@ -73,7 +73,7 @@ export function ConfirmerVuFaire({ nom, disabled, oui, annuler, classe }) {
 
 /* Z10 N-07 — tous les mots laissés, le dernier en tête : aucun n'en écrase un autre.
    `retirer` (le Directeur) ne retire que le dernier. */
-export function MotsLaisses({ mots, retirer, disabled }) {
+export function MotsLaisses({ mots = [], retirer, disabled }) {
   if (!mots.length) return null
   return (
     <ul aria-label="Mots laissés" className="m-0 flex list-none flex-col gap-2 p-0">
