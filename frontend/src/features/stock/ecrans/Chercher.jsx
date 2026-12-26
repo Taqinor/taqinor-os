@@ -13,26 +13,30 @@ export default function Chercher() {
   const { id } = useParams()
   const [params, setParams] = useSearchParams()
   const naviguer = useNavigate()
-  const { key } = useLocation()
+  const { key, pathname } = useLocation()
   const demande = params.get('q')
   const [nom, setNom] = useState('')
   const [scan, setScan] = useState(params.get('scan') === '1')
   const [refus, setRefus] = useState(null)
   const enRecherche = !id || params.get('cherche') === '1'
-  const texte = demande ?? (id ? nom : '')
+  // La frappe vit ici, pour que le curseur reste où il est ; l'adresse suit. Elle ne vaut que sur sa page.
+  const [saisie, setSaisie] = useState(null)
+  const texte = (saisie?.chemin === pathname ? saisie.texte : null) ?? demande ?? (id ? nom : '')
 
   const chercher = useCallback((q) => {
     setRefus(null)
+    setSaisie({ chemin: pathname, texte: q })
     // Depuis un article, on reste sur la même route : le champ garde ce qu'on y écrit.
     if (id) setParams({ q, cherche: '1' }, { replace: true })
     else setParams(q ? { q } : {}, { replace: true })
-  }, [id, setParams])
+  }, [id, pathname, setParams])
 
   const lu = useCallback(async (code) => {
     setScan(false)
     try {
       const { data } = await stockApi.resolveCode(code)
-      if (data?.type === 'produit') naviguer(`/stock/produits/${data.id}`)
+      if (data?.type === 'produit') { setSaisie(null); naviguer(`/stock/produits/${data.id}`) }
+      else if (data?.type === 'serie_entrepot') naviguer(`/stock/numero?n=${encodeURIComponent(data.numero_serie)}`)
       else chercher(code)
     } catch (erreur) {
       if (erreur?.response?.status === 404) chercher(code)

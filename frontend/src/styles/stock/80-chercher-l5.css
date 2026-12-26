@@ -81,3 +81,5 @@
 .stock-l5 .ch-reponses strong, .stock-l5 .ch-reponses small { display: block; }
 .stock-l5 .ch-reponses small { font-size: 13px; color: var(--st-texte-2); }
 .stock-l5 .ch-page .st-etat { margin-top: 12px; }
+/* Un seul doré à l'écran : le formulaire de demande ouvert prend la place de « Charger ». */
+.stock-l5 .ch-page:has(.st-demander) .ch-or { display: none; }

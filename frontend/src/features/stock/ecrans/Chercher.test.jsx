@@ -183,20 +183,38 @@ describe('Chercher au téléphone', () => {
     expect(screen.getByTestId('ici').textContent).toBe('/stock/produits/9?q=&cherche=1')
   })
 
-  it('« Demander au bureau » envoie la demande sans prix, avec une clé qui ne change pas', async () => {
+  it('« Demander au bureau » passe par la pièce commune, au nom de mon chantier', async () => {
     servir({ droits: { demander_au_bureau: true } })
-    const ecrire = vi.spyOn(api, 'request')
-      .mockRejectedValueOnce({ response: { status: 400, data: { detail: 'Refusé par le bureau.' } } })
-      .mockResolvedValue({ data: { id: 1 } })
+    const ecrire = vi.spyOn(api, 'request').mockResolvedValue({ data: { id: 1 } })
     monter()
     fireEvent.click(await screen.findByRole('button', { name: 'Demander au bureau' }))
-    expect(await screen.findByText(/Refusé par le bureau/)).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Demander au bureau' }))
-    expect(await screen.findByText(/Demande envoyée au bureau/)).toBeTruthy()
-    const [a, b] = ecrire.mock.calls.map(([c]) => c)
-    expect(a.url).toBe('/installations/demandes-achat/')
-    expect(a.data).toEqual({ objet: 'Onduleur réseau Huawei 6 kW (OND-HW-6K)', chantier: promis.lignes[0].installation_id })
-    expect(b.headers).toEqual(a.headers)
+    fireEvent.click(screen.getByRole('button', { name: 'Envoyer au bureau' }))
+    expect(await screen.findByText('Demande envoyée au bureau.')).toBeTruthy()
+    expect(ecrire).toHaveBeenCalledTimes(1)
+    expect(ecrire.mock.calls[0][0].data).toEqual({ installation: promis.lignes[0].installation_id, lignes: [{ produit: 9, quantite: 1 }] })
+  })
+
+  it('A : corriger au milieu du nom laisse le curseur en place', async () => {
+    servir()
+    monter('/stock/chercher?q=onduleur')
+    const champ = screen.getByLabelText('Article cherché')
+    // Une frappe comme le navigateur la fait : la valeur et le curseur changent, puis l'événement part.
+    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(champ, 'ondXuleur')
+    champ.setSelectionRange(4, 4)
+    fireEvent.input(champ)
+    await screen.findByRole('link', { name: /Onduleur/ })
+    expect(champ.value).toBe('ondXuleur')
+    expect(champ.selectionStart).toBe(4)
+    expect(screen.getByTestId('ici').textContent).toBe('/stock/chercher?q=ondXuleur')
+  })
+
+  it('B : scanner un numéro de série ouvre son histoire', async () => {
+    servir()
+    vi.spyOn(stockApi, 'resolveCode').mockResolvedValue({ data: { type: 'serie_entrepot', id: 3, numero_serie: 'HW6K-2611-0412' } })
+    monter('/stock/chercher')
+    fireEvent.click(screen.getByRole('button', { name: 'Scanner' }))
+    fireEvent.click(screen.getByRole('button', { name: 'lire le code' }))
+    await vi.waitFor(() => expect(screen.getByTestId('ici').textContent).toBe('/stock/numero?n=HW6K-2611-0412'))
   })
 
   it('sans ce droit, pas de « Demander au bureau »', async () => {

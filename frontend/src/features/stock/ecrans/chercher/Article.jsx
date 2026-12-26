@@ -42,6 +42,11 @@ export default function Article({ id, onNom }) {
       ? `${jour(arrivage.date, { relatif: false }) ?? 'date à confirmer'} : ${q(arrivage.quantite)}`
       : 'rien de prévu'}</p>
   )
+  // Les chantiers d'une demande : ceux à qui l'article est promis (les miens sans le magasin), puis ceux à charger.
+  const chantiers = [...new Map([
+    ...lignes.filter((l) => droits?.gerer_le_magasin || l.votre_chantier).map((l) => [l.installation_id, l.nom]),
+    ...(jourJ.donnees?.a_charger ?? []).map((c) => [c.installation?.id, c.installation?.nom]),
+  ].filter(([cle]) => cle))].map(([cle, nom]) => ({ id: cle, nom }))
   const chantier = sien ? `?chantier=${sien.installation_id}` : ''
 
   return (
@@ -69,8 +74,8 @@ export default function Article({ id, onNom }) {
         ? <EtatLecture erreur={promis.erreur} relire={promis.relire} />
         : <Promis lignes={lignes} />}
 
-      {droits?.demander_au_bureau === true
-        ? <Demander article={p} chantier={proche?.installation_id}>{prochain}</Demander>
+      {droits?.demander_au_bureau === true && (droits.gerer_le_magasin || chantiers.length)
+        ? <Demander article={p} chantiers={chantiers} initial={proche?.installation_id}>{prochain}</Demander>
         : <div className="ch-arrivage">{prochain}</div>}
 
       {jourJ.erreur ? <EtatLecture erreur={jourJ.erreur} relire={jourJ.relire} /> : null}
