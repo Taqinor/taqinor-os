@@ -10,6 +10,7 @@ from rest_framework.views import APIView
 
 from authentication.permissions import IsAnyRole, LectureDuModule
 from core.idempotency import IdempotentCreateMixin
+from core.openapi_operations import mots_operation
 from core.pagination import StandardPagination
 
 from .. import corps_gestes, services_annulation, services_gestes
@@ -89,7 +90,7 @@ class BilanGestesView(_LectureGeste):
 class ARendreGestesView(_LectureGeste):
     """``GET gestes/a-rendre/`` : pose commencée et matériel encore en camionnette."""
 
-    @extend_schema(responses={200: serializers.ListField(child=corps_gestes.BILAN)})
+    @extend_schema(responses={200: type(corps_gestes.BILAN)(many=True)})
     def get(self, request):
         company = request.user.company
         return Response(bilans_servis(chantiers_a_rendre(company, chantiers_lisibles(company, request.user))))
@@ -97,6 +98,8 @@ class ARendreGestesView(_LectureGeste):
 
 class GestesView(_LectureGeste):
     """``GET gestes/`` : les gestes, le plus récent d'abord."""
+
+    schema = mots_operation(get='list')  # distinct du détail
 
     @extend_schema(
         parameters=[P('type', STR, enum=GesteStock.Type.values, vide=True), P('installation', ID_OU_VIDE),

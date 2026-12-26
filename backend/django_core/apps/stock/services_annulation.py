@@ -149,7 +149,7 @@ def _reprendre_l_abime(geste, lignes, user):
 @transaction.atomic
 def annuler_un_mouvement(*, company, user, pk):
     """Le mouvement inverse, lié. Seul le magasin, et seulement une saisie à la main."""
-    from .models import ContexteMouvement, EmplacementStock, MouvementStock, Produit
+    from .models import ContexteMouvement, EmplacementStock, MouvementStock
     if not gere_le_magasin(user):
         raise PermissionDenied('Seul le magasin annule un mouvement.')
     mouvement = MouvementStock.objects.select_for_update(of=('self',)).filter(company=company, pk=pk).first()
@@ -160,21 +160,22 @@ def annuler_un_mouvement(*, company, user, pk):
         raise ConflitEtat(f'Ce mouvement est déjà annulé (à {_a(deja.mouvement.date)}).')
     if not mouvement_manuel(mouvement):
         raise ConflitEtat('Ce mouvement vient d’un document : corrigez-le depuis ce document.')
-    produit = Produit.objects.select_for_update(of=('self',)).get(company=company, pk=mouvement.produit_id)
     contexte = getattr(mouvement, 'contexte', None)
     lieu = (contexte.emplacement if contexte is not None else None) or EmplacementStock.objects.filter(
         company=company, is_principal=True).first()
-    ecart = mouvement.quantite_avant - mouvement.quantite_apres  # l'inverse de ce qu'il a fait
-    if ecart < 0 and lieu is not None:
-        reste = _reste_au_lieu(company, produit, lieu)
-        if reste < -ecart:
-            raise _impossible(-ecart - reste, -ecart, produit.nom, _parti(lieu))
-    return _ecrire_l_inverse(mouvement, produit, lieu, ecart, contexte and contexte.installation, user)
+    return _ecrire_l_inverse(mouvement, lieu, contexte and contexte.installation, user)
 
 
-def _ecrire_l_inverse(mouvement, produit, lieu, ecart, installation, user):
-    from .models import ContexteMouvement
+def _ecrire_l_inverse(mouvement, lieu, installation, user):
+    """Article verrouillé, puis ce que le lieu peut rendre, puis l'écriture."""
+    from .models import ContexteMouvement, Produit
     from .services import credit_emplacement_destination, record_stock_movement, stock_breakdown
+    company = mouvement.company
+    produit = Produit.objects.select_for_update(of=('self',)).get(company=company, pk=mouvement.produit_id)
+    ecart = mouvement.quantite_avant - mouvement.quantite_apres  # l'inverse de ce qu'il a fait
+    reste = _reste_au_lieu(company, produit, lieu) if ecart < 0 and lieu is not None else -ecart
+    if reste < -ecart:
+        raise _impossible(-ecart - reste, -ecart, produit.nom, _parti(lieu))
     types = mouvement.TypeMouvement
     type_inverse = types.ENTREE if ecart > 0 else types.SORTIE
     if mouvement.type_mouvement == types.AJUSTEMENT and (lieu is None or lieu.is_principal):
@@ -182,13 +183,13 @@ def _ecrire_l_inverse(mouvement, produit, lieu, ecart, installation, user):
     fait = f'{mouvement.get_type_mouvement_display().lower()} du {_a(mouvement.date, True)}'
     ou = f', {"remis à" if ecart > 0 else "repris à"} « {lieu.nom} »' if lieu is not None else ''
     inverse = record_stock_movement(
-        company=mouvement.company, produit=produit, type_mouvement=type_inverse, quantite=abs(ecart),
+        company=company, produit=produit, type_mouvement=type_inverse, quantite=abs(ecart),
         quantite_avant=produit.quantite_stock, quantite_apres=produit.quantite_stock + ecart,
         reference=f'ANNUL-{mouvement.pk}', created_by=user, emplacement_source=lieu if ecart < 0 else None,
         note=f'Annulation {ecart:+d} : {fait}{ou}.{RESERVATION if installation is not None else ""}')
-    credit_emplacement_destination(mouvement.company, produit, lieu, ecart)
+    credit_emplacement_destination(company, produit, lieu, ecart)
     ContexteMouvement.objects.create(
-        company=mouvement.company, mouvement=inverse, annulation_de=mouvement, installation=installation,
+        company=company, mouvement=inverse, annulation_de=mouvement, installation=installation,
         emplacement=lieu, soldes=[{
             'emplacement_id': li['emplacement_id'], 'nom': li['emplacement_nom'], 'quantite': int(li['quantite'])}
             for li in stock_breakdown(produit) if li['emplacement_id'] is not None])

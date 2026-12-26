@@ -16,9 +16,9 @@ def _texte(maxi):
     return ChaineStricte(required=False, allow_blank=True, max_length=maxi)
 
 
-def _lieu():
-    return corps('GesteLieu', id=serializers.IntegerField(), nom=serializers.CharField(),
-                 est_camionnette=serializers.BooleanField())
+# Une seule CLASSE par nom publié ; chaque emploi en prend une instance.
+_lieu = type(corps('GesteLieu', id=serializers.IntegerField(), nom=serializers.CharField(),
+                   est_camionnette=serializers.BooleanField()))
 
 
 CHARGER = corps(
