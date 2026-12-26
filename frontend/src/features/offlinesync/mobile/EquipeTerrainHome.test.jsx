@@ -165,6 +165,24 @@ describe('EquipeTerrainHome (NTMOB25)', () => {
       'Karim Alaoui — Omar Tazi (CHT-1), Sara Idrissi (CHT-2) — 25/12/2026')).toBeTruthy()
   })
 
+  it.each([
+    ['technicien', 2, 'un autre chantier occupe la même équipe ce jour-là'],
+    ['technicien', 3, '2 autres chantiers occupent la même équipe ce jour-là'],
+    ['camionnette', 2, 'un autre chantier occupe la même camionnette ce jour-là'],
+  ])('Technicien : %s, %i interventions dont une seule lisible, l\'autre est dite sans être nommée', async (type, count, dit) => {
+    auth = { ...RESPONSABLE, role: 'normal', role_nom: 'Technicien', permissions: ['intervention_gerer'] }
+    installationsApiMock.getConflitsAffectation.mockResolvedValue({
+      data: {
+        conflits: [{
+          type, ressource_id: 11, ressource_nom: 'Karim Alaoui', date: '2026-12-25', count,
+          interventions: [{ id: 1, chantier: 'Omar Tazi (CHT-1)' }],
+        }],
+      },
+    })
+    renderPage()
+    expect(await screen.findByText(`Karim Alaoui — Omar Tazi (CHT-1) — 25/12/2026 — ${dit}`)).toBeTruthy()
+  })
+
   it('sans le droit d\'assigner des techniciens : geste absent', async () => {
     auth = { ...RESPONSABLE, permissions: ['intervention_gerer'] }
     renderPage()
