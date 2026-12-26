@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import CONTRAT from '../../../../backend/django_core/apps/installations/contract_samples/intervention_serials_attendus.json'
+import MOI from '../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_moi.json'
+import REGISTRE from '../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_registre.json'
 
 /* Revue chantier 26/10/2026 — écran « N° série » : jauge par produit depuis
    `serials-attendus` (PAYLOAD = l'exemple du contrat, jamais inventé), choix
@@ -45,6 +47,11 @@ vi.mock('../pwa/useBarcodeScanner', () => ({
     }
   },
 }))
+
+const priseEnMain = vi.hoisted(() => ({
+  lirePriseEnMain: vi.fn(() => Promise.resolve(null)), remettrePlusTard: vi.fn(() => Promise.resolve()),
+}))
+vi.mock('../onboarding/priseEnMain/priseEnMainApi', () => priseEnMain)
 
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 vi.mock('../../ui', (importOriginal) => (
@@ -211,6 +218,36 @@ describe('SerialsPanel — séries attendues (revue chantier 26/10/2026)', () =>
 })
 
 // AERR78 — une lecture rejetée n'est pas « aucun » : avis + « Réessayer ».
+describe('SerialsPanel — aide du scan (PEM37)', () => {
+  const avec = (etat) => ({
+    ...MOI.exemple, plus_tard_le: null,
+    paliers: [{ cle: 'cette_semaine', titre: 'Cette semaine', faits: 0, total: 1,
+      gestes: [{ ...REGISTRE.exemple.gestes.find((g) => g.cle === 'scanner_series'), etat }] }],
+  })
+
+  it('l’aide est au-dessus du scan et se replie', async () => {
+    const user = userEvent.setup()
+    priseEnMain.lirePriseEnMain.mockResolvedValue(avec('a_faire'))
+    render(<SerialsPanel intervention={INTERVENTION} />)
+    const aide = await screen.findByRole('complementary', { name: 'Aide pour scanner' })
+    const scan = screen.getByRole('button', { name: /^Scanner/ })
+    expect(aide.compareDocumentPosition(scan) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(aide.textContent).toContain('Sans réseau, c’est gardé sur le téléphone.')
+    await user.type(screen.getByLabelText('N° de série'), 'CS710-0003')
+    await user.click(screen.getByRole('button', { name: /Ajouter le relevé/ }))
+    await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Aide pour scanner' })).toBeNull())
+  })
+
+  it('un geste déjà fait ne montre rien', async () => {
+    priseEnMain.lirePriseEnMain.mockResolvedValue(avec('fait'))
+    render(<SerialsPanel intervention={INTERVENTION} />)
+    await screen.findByRole('combobox', { name: 'Composant' })
+    await act(async () => {})
+    expect(screen.queryByText(/Aide pour scanner/)).toBeNull()
+    expect(screen.queryByRole('complementary')).toBeNull()
+  })
+})
+
 describe('SerialsPanel — AERR78 lecture rejetée', () => {
   it('lecture des séries rejetée : avis + Réessayer, jamais l’état vide', async () => {
     api.getSerials.mockRejectedValueOnce(new Error('réseau'))
