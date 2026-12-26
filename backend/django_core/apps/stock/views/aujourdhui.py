@@ -1,8 +1,8 @@
 """``GET /api/django/stock/aujourdhui/`` : l'écran « Aujourd'hui » (L5 Stock)."""
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
-from rest_framework.generics import GenericAPIView
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from authentication.permissions import LectureDuModule
 
@@ -26,7 +26,7 @@ _REPONSE = corps(
     sections_en_erreur=serializers.ListField(child=serializers.CharField()))
 
 
-class AujourdhuiStockView(GenericAPIView):
+class AujourdhuiStockView(APIView):
     """Une section interdite au compte vaut ``null``. Aucun prix."""
 
     permission_classes = [LectureDuModule]
