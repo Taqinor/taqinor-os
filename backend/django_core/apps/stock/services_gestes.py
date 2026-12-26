@@ -1,4 +1,4 @@
-"""« Charger » (L5 Stock, D8 et D9) : un geste déplace plusieurs articles
+"""« Charger » et « Rendre » (L5 Stock, D8 et D9) : un geste déplace plusieurs articles
 entre deux lieux, tout ou rien. Le total de la société ne change jamais :
 chaque ligne s'écrit par un ``TransfertStock``, aucun mouvement.
 """
@@ -8,6 +8,7 @@ from rest_framework.exceptions import ValidationError
 from core.conflit_etat import ConflitEtat
 
 from .droits_gestes import exiger_le_droit
+from .droits_magasin import gere_le_magasin
 from .lieux import est_camionnette, quantite_du_lieu, soldes_par_lieu
 from .services_a_verifier import Depassement, depassements, inscrire_point
 
@@ -42,6 +43,71 @@ def charger(*, company, user, source, destination, lignes, installation=None, in
         remis_a=remis_a, note=note)
     signaler_les_depassements(geste, demandes, trop, PointAVerifier.Type.CHARGEMENT_AU_DELA)
     return geste
+
+
+@transaction.atomic
+def rendre(*, company, user, source, destination, lignes, installation=None, note='', accepter_depassement=False):
+    """D'une camionnette vers le dépôt. L'abîmé rentre aussi, mis de côté :
+    compté en stock, pas disponible. ``lignes`` : ``[{produit, quantite, etat, note}]``."""
+    from .models import GesteStock, PointAVerifier
+    exiger_le_droit(company, user, installation)
+    exiger_chantier_ouvert(installation)
+    if not est_camionnette(source):
+        raise ConflitEtat(f'« {source.nom} » n’est pas une camionnette : choisissez celle à vider.')
+    demandes = verrouiller_les_articles(company, lignes)
+    exiger_deplacable(company, demandes, source, destination)
+    trop = _au_dela_du_reste(company, demandes, source, installation)
+    if trop and not accepter_depassement:
+        refus = Depassement(trop)
+        refus.detail['detail'] = refus.detail['detail'].replace('ce qui est libre', 'ce qui restait à rendre')
+        raise refus
+    geste = ecrire_geste(
+        company=company, user=user, type=GesteStock.Type.RETOUR, source=source, destination=destination,
+        lignes=lignes, demandes=demandes, installation=installation, note=note)
+    signaler_les_depassements(geste, demandes, trop, PointAVerifier.Type.RETOUR_AU_DELA)
+    _controler_le_retour(geste)
+    return geste
+
+
+def _au_dela_du_reste(company, demandes, source, installation):
+    """Les articles rendus au-delà du reste du chantier ou de la camionnette, forme du 409."""
+    from .bilan_chantier import a_rendre_du_lieu
+    restes = a_rendre_du_lieu(company, installation, source) if installation is not None else {}
+    trop = []
+    for produit, demande in demandes.items():
+        au_lieu = quantite_du_lieu(produit, source.pk)
+        reste = au_lieu if installation is None else restes.get(produit.pk, {}).get('a_rendre', 0)
+        if demande <= min(reste, au_lieu):
+            continue
+        phrase = f'Il ne restait que {reste} à rendre.' if reste else 'Il ne restait rien à rendre.'
+        if au_lieu < reste or installation is None:
+            phrase = f'« {source.nom} » en compte {au_lieu}.'
+        trop.append({'produit_id': produit.pk, 'nom': produit.nom, 'demande': demande, 'au_lieu': au_lieu,
+                     'disponible': reste, 'promis_a': [], 'message': phrase})
+    return trop
+
+
+def motif_abime(geste):
+    """La référence du geste y reste : son annulation retrouve ce qu'il a mis de côté."""
+    de = nom_du_chantier(geste.installation) if geste.installation else geste.source.nom
+    return f'Abîmé, rendu de {de} ({geste.reference})'
+
+
+def _controler_le_retour(geste):
+    """L'abîmé est mis de côté ; ce que le terrain rend se recompte au magasin (D12)."""
+    from .models import LigneGeste, PointAVerifier
+    from .services_wms import mettre_en_quarantaine
+    par_le_terrain = not gere_le_magasin(geste.created_by)
+    for ligne in geste.lignes.select_related('produit'):
+        if ligne.etat == LigneGeste.Etat.ABIME:
+            mettre_en_quarantaine(company=geste.company, produit=ligne.produit, quantite=ligne.quantite,
+                                  user=geste.created_by, motif=motif_abime(geste))
+        if par_le_terrain:
+            inscrire_point(
+                company=geste.company, type=PointAVerifier.Type.RETOUR_A_CONTROLER, produit=ligne.produit,
+                message=f'{ligne.quantite} × {ligne.produit.nom} rendu(s) de « {geste.source.nom} » : à recompter.',
+                quantite=ligne.quantite, user=geste.created_by, emplacement=geste.destination,
+                installation=geste.installation, ligne_geste=ligne)
 
 
 def exiger_chantier_ouvert(installation):

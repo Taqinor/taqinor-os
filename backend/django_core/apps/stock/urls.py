@@ -41,7 +41,9 @@ from .views.negoce import NiveauxStockAssistantView  # STK3 (copilote vague 2)
 from .views.panneau_par_defaut import (  # D-ACAL-169
     DefinirPanneauParDefautView, PanneauParDefautView, RetirerPanneauParDefautView,
 )
-from .views.gestes import ChargerGesteView, GestesView, GesteView
+from .views.gestes import (
+    ARendreGestesView, BilanGestesView, ChargerGesteView, GestesView, GesteView, RendreGesteView,
+)
 
 router = DefaultRouter()
 router.register(r'produits', ProduitViewSet)
@@ -123,6 +125,9 @@ router.register(r'profils-saisonniers', ProfilSaisonnierViewSet)
 
 urlpatterns = [
     path('gestes/charger/', ChargerGesteView.as_view(), name='stock-gestes-charger'),
+    path('gestes/rendre/', RendreGesteView.as_view(), name='stock-gestes-rendre'),
+    path('gestes/bilan/', BilanGestesView.as_view(), name='stock-gestes-bilan'),
+    path('gestes/a-rendre/', ARendreGestesView.as_view(), name='stock-gestes-a-rendre'),
     path('gestes/<int:pk>/', GesteView.as_view(), name='stock-geste'),
     path('gestes/', GestesView.as_view(), name='stock-gestes'),
     # ASTK233 - les routes publiques quai-checkin et tiers/<token>/solde ne

@@ -30,6 +30,23 @@ CHARGER = corps(
         quantite=serializers.IntegerField(min_value=1, max_value=QUANTITE_MAX),
         numeros_serie=serializers.ListField(required=False, child=ChaineStricte(max_length=SERIE_MAX)))))
 
+RENDRE = corps(
+    'GesteRendreCorps', source=serializers.IntegerField(**_ID), destination=serializers.IntegerField(**_LIEN),
+    installation=serializers.IntegerField(**_LIEN), note=_texte(2000),
+    accepter_depassement=serializers.BooleanField(required=False),
+    lignes=serializers.ListField(min_length=1, child=corps(
+        'GesteRendreLigne', produit=serializers.IntegerField(**_ID),
+        quantite=serializers.IntegerField(min_value=1, max_value=QUANTITE_MAX),
+        etat=serializers.ChoiceField(choices=['bon', 'abime'], required=False), note=_texte(255))))
+
+BILAN = corps(
+    'BilanChantier', installation=serializers.DictField(), pose_dite=serializers.BooleanField(),
+    lignes=serializers.ListField(child=corps(
+        'BilanChantierLigne', produit_id=serializers.IntegerField(), nom=serializers.CharField(),
+        sku=serializers.CharField(allow_null=True), unite=serializers.CharField(),
+        charge=serializers.IntegerField(), pose=serializers.IntegerField(), rendu=serializers.IntegerField(),
+        a_rendre=serializers.IntegerField(), emplacement=_lieu())))
+
 GESTE = corps(
     'GesteStockServi', id=serializers.IntegerField(),
     type=serializers.ChoiceField(choices=['chargement', 'retour', 'annulation']),

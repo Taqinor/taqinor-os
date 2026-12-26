@@ -64,3 +64,14 @@ def _ligne(ligne):
         'numeros_serie': ligne.numeros_serie, 'reste_source': ligne.reste_source,
         'reste_destination': ligne.reste_destination, 'en_tout': ligne.en_tout,
         'a_verifier': any(p.regle_le is None for p in ligne.points.all())}
+
+
+def bilans_servis(paires):
+    """``[(chantier, lignes de bilan)]`` → la forme du bilan, dans le même ordre."""
+    chantiers = chantiers_servis([installation for installation, _lignes in paires])
+    return [{
+        'installation': chantiers[installation.pk], 'lignes': [{
+            'produit_id': li['produit'].pk, 'nom': li['produit'].nom, 'sku': li['produit'].sku,
+            'unite': li['produit'].unite_stock, 'charge': li['charge'], 'pose': li['pose'], 'rendu': li['rendu'],
+            'a_rendre': li['a_rendre'], 'emplacement': lieu_servi(li['emplacement'])} for li in lignes],
+        'pose_dite': any(li['pose'] for li in lignes)} for installation, lignes in paires]

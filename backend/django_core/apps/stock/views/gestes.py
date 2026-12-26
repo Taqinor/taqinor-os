@@ -1,8 +1,9 @@
-"""Gestes de stock du terrain : charger, relire (L5 Stock, D8, D9)."""
+"""Gestes de stock du terrain : charger, rendre, relire, dire ce qui reste (L5 Stock, D8, D9)."""
 from django.db.models import Q
 from django.http import Http404
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status
+from rest_framework.exceptions import ValidationError
 from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -12,8 +13,9 @@ from core.idempotency import IdempotentCreateMixin
 from core.pagination import StandardPagination
 
 from .. import corps_gestes, services_gestes
-from ..droits_gestes import gestes_lisibles
-from ..gestes_servis import avec_ses_liens, geste_servi, gestes_servis
+from ..bilan_chantier import bilans, chantiers_a_rendre
+from ..droits_gestes import chantiers_lisibles, gestes_lisibles
+from ..gestes_servis import avec_ses_liens, bilans_servis, geste_servi, gestes_servis
 from ..models import GesteStock
 from ..openapi_helpers import DATE_OU_VIDE, ID_OU_VIDE, INT, STR, P, corps, detail_reponse
 from ..utils.params import choix_ou_400, date_ou_400, id_requete_ou_400, valeur_unique_ou_400
@@ -47,6 +49,43 @@ class ChargerGesteView(_EcritureGeste):
         geste = services_gestes.charger(
             company=request.user.company, user=request.user, intervention=intervention, remis_a=remis_a, **lu)
         return Response(geste_servi(geste, request.user), status=status.HTTP_201_CREATED)
+
+
+class RendreGesteView(_EcritureGeste):
+    """``POST gestes/rendre/`` : d'une camionnette vers le dépôt, bon ou abîmé."""
+
+    @extend_schema(request=corps_gestes.RENDRE, responses={201: corps_gestes.GESTE, **_REFUS})
+    def post(self, request):
+        return self._avec_idempotence(request, lambda: self._rendre(request))
+
+    def _rendre(self, request):
+        lu, _intervention, _remis_a = corps_gestes.lire_corps(request, exige='source')
+        geste = services_gestes.rendre(company=request.user.company, user=request.user, **lu)
+        return Response(geste_servi(geste, request.user), status=status.HTTP_201_CREATED)
+
+
+class BilanGestesView(_LectureGeste):
+    """``GET gestes/bilan/?installation=`` : chargé, posé, rendu, à rendre d'UN chantier."""
+
+    @extend_schema(parameters=[P('installation', INT, required=True)],
+                   responses={200: corps_gestes.BILAN, 400: detail_reponse(), 404: detail_reponse()})
+    def get(self, request):
+        company, pk = request.user.company, id_requete_ou_400(request, 'installation')
+        if not pk:
+            raise ValidationError({'installation': ['Choisissez le chantier.']})
+        chantier = chantiers_lisibles(company, request.user).filter(pk=pk).select_related('client').first()
+        if chantier is None:
+            raise Http404
+        return Response(bilans_servis([(chantier, bilans(company, [chantier])[chantier.pk])])[0])
+
+
+class ARendreGestesView(_LectureGeste):
+    """``GET gestes/a-rendre/`` : pose commencée et matériel encore en camionnette."""
+
+    @extend_schema(responses={200: serializers.ListField(child=corps_gestes.BILAN)})
+    def get(self, request):
+        company = request.user.company
+        return Response(bilans_servis(chantiers_a_rendre(company, chantiers_lisibles(company, request.user))))
 
 
 class GestesView(_LectureGeste):

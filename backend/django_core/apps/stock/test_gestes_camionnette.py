@@ -12,16 +12,19 @@ from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 
 from apps.crm.models import Client
-from apps.installations.models import Installation, Intervention
+from apps.installations.models import (
+    ConsommationLigne, Installation, Intervention, MaterielConsommation,
+)
 from apps.roles.models import Role
 from apps.roles.permissions_registre import SCOPE_SELF
 from apps.stock.lieux import soldes_par_lieu
 from apps.stock.models import (
-    AchatsParametres, EmplacementStock, GesteStock, MouvementStock, PointAVerifier, Produit, StockEmplacement,
-    TransfertStock,
+    AchatsParametres, ContexteMouvement, EmplacementStock, GesteStock, MouvementStock, PointAVerifier, Produit,
+    StockEmplacement, TransfertStock,
 )
-from apps.stock.services import ensure_emplacements
-from apps.stock.services_wms import mettre_en_quarantaine
+from apps.stock.services import ensure_emplacements, record_stock_movement
+from apps.stock.models_wms import BlocageQualite
+from apps.stock.services_wms import mettre_en_quarantaine, quantite_en_quarantaine
 from authentication.models import Company
 
 ROUTE = '/api/django/stock/gestes/'
@@ -214,3 +217,113 @@ class ChargerTests(BaseGestes):
                 (f'emplacement={self.atelier.pk}', 0), ('date_min=2099-01-01', 0), ('date_max=2099-01-01', 4)):
             self.assertEqual(api.get(f'{ROUTE}?{filtre}').data['count'], attendu, filtre)
         self.assertEqual(api.get(f'{ROUTE}?type=vol').status_code, 400)
+
+
+class RendreTests(BaseGestes):
+    """40 rails chargés, 34 posés : il en reste 6 à rendre."""
+
+    def setUp(self):
+        super().setUp()
+        self.villa.statut = 'en_cours'
+        self.villa.save(update_fields=['statut'])
+        self.assertEqual(self.charger([(self.rail, 40)]).status_code, 201)
+
+    def poser(self, quantite, chantier=None, produit=None):
+        produit = produit or self.rail
+        produit.refresh_from_db()
+        avant = produit.quantite_stock
+        mouvement = record_stock_movement(
+            company=self.co, produit=produit, type_mouvement='sortie', quantite=quantite, quantite_avant=avant,
+            quantite_apres=avant - quantite, reference='CHT-1', note='Consommation chantier CHT-1',
+            created_by=self.omar, emplacement_source=self.van)
+        ContexteMouvement.objects.create(
+            company=self.co, mouvement=mouvement, installation=chantier or self.villa, emplacement=self.van)
+        return mouvement
+
+    def rendre(self, articles, compte=None, etat='bon', **champs):
+        corps = {'source': self.van.pk, 'installation': self.villa.pk, 'lignes': [
+            {'produit': p.pk, 'quantite': q, 'etat': etat} for p, q in articles], **champs}
+        return self.poster('rendre/', corps, compte)
+
+    def bilan(self, compte=None):
+        return self.api(compte or self.omar).get(f'{ROUTE}bilan/?installation={self.villa.pk}').data
+
+    def test_rendre_ne_change_pas_le_total(self):
+        self.poser(34)
+        self.assertEqual(self.soldes(self.rail), (20, 6, 26))
+        mouvements = MouvementStock.objects.count()
+        reponse = self.rendre([(self.rail, 6)], self.hamza)
+        self.assertEqual(reponse.status_code, 201, reponse.data)
+        self.assertEqual(self.soldes(self.rail), (26, 0, 26))
+        self.assertEqual(MouvementStock.objects.count(), mouvements)
+        self.assertEqual((reponse.data['type'], cles(reponse.data).keys()), ('retour', FORME['exemple'].keys()))
+        point = PointAVerifier.objects.get()
+        self.assertEqual((point.type, point.quantite), ('retour_a_controler', 6))
+        ligne = self.bilan()['lignes'][0]
+        self.assertEqual([ligne[c] for c in ('charge', 'pose', 'rendu', 'a_rendre')], [40, 34, 6, 0])
+        self.assertEqual(self.bilan(), self.bilan())
+
+    def test_le_bilan_a_sa_forme_et_dit_si_la_pose_est_dite(self):
+        forme = FORME['autres_routes']['bilan']['reponse_200']
+        self.assertEqual((self.bilan()['pose_dite'], self.bilan()['lignes'][0]['a_rendre']), (False, 40))
+        self.poser(34)
+        bilan = self.bilan()
+        self.assertEqual(cles(bilan), cles(forme))
+        self.assertEqual((bilan['pose_dite'], bilan['lignes'][0]['a_rendre']), (True, 6))
+        self.assertNotIn('prix', json.dumps(bilan))
+        riad = self.chantier('CHT-2', 'Riad')
+        for compte, chantier, code in ((self.hamza, riad.pk, 404), (self.omar, 999999, 404), (self.omar, '', 400)):
+            self.assertEqual(self.api(compte).get(f'{ROUTE}bilan/?installation={chantier}').status_code, code)
+
+    def test_une_consommation_sans_lieu_compte_comme_posee(self):
+        pose = Intervention.objects.create(company=self.co, installation=self.villa, type_intervention='pose')
+        fiche = MaterielConsommation.objects.create(company=self.co, intervention=pose)
+        ConsommationLigne.objects.create(
+            company=self.co, consommation=fiche, produit=self.rail, quantite_utilisee=34, stock_applique=True)
+        self.assertEqual(self.bilan()['lignes'][0]['pose'], 34)
+        self.poser(30)
+        self.assertEqual(self.bilan()['lignes'][0]['pose'], 34)
+
+    def test_l_abime_est_mis_de_cote(self):
+        reponse = self.rendre([(self.rail, 2)], etat='abime')
+        self.assertEqual(reponse.status_code, 201, reponse.data)
+        self.assertEqual(self.soldes(self.rail), (22, 38, 60))
+        self.assertEqual(quantite_en_quarantaine(self.co, produit=self.rail), 2)
+        self.assertIn('Abîmé, rendu de Villa Idrissi', BlocageQualite.objects.get().motif)
+        self.assertFalse(PointAVerifier.objects.exists())
+        self.assertEqual(self.rendre([(self.rail, 1)], etat='casse').status_code, 400)
+
+    def test_plus_que_le_reste_se_confirme_et_se_verifie(self):
+        self.poser(34)
+        refus = self.rendre([(self.rail, 9)])
+        self.assertEqual((refus.status_code, refus.data['code']), (409, 'depassement'))
+        self.assertEqual(refus.data['detail'], '1 article dépasse ce qui restait à rendre.')
+        self.assertEqual(refus.data['lignes'][0].keys(), FORME['exemple_409_depassement']['lignes'][0].keys())
+        self.assertEqual(self.soldes(self.rail), (20, 6, 26))
+        self.assertEqual(self.rendre([(self.rail, 9)], accepter_depassement=True).status_code, 201)
+        self.assertEqual(self.soldes(self.rail), (26, 0, 26))
+        point = PointAVerifier.objects.get()
+        self.assertEqual((point.type, point.quantite), ('retour_au_dela', 3))
+
+    def test_rendre_part_d_une_camionnette_et_de_son_chantier(self):
+        self.assertEqual(self.rendre([(self.rail, 1)], source=self.atelier.pk).status_code, 409)
+        self.assertEqual(self.rendre([(self.rail, 1)], source=None).status_code, 400)
+        self.assertEqual(self.rendre([(self.rail, 1)], self.hamza, installation=None).status_code, 403)
+        self.assertEqual(self.rendre([(self.rail, 1)], installation=None).status_code, 201)
+
+    def test_a_rendre_ne_dit_que_les_poses_commencees_sans_requete_par_chantier(self):
+        api = self.api(self.omar)
+        with CaptureQueriesContext(connection) as un:
+            self.assertEqual(len(api.get(f'{ROUTE}a-rendre/').data), 1)
+        ancien = self.chantier('CHT-2', 'Riad Fassi', statut='installe', date_pose_prevue='2020-01-01')
+        rendu = self.chantier('CHT-3', 'Tout rendu', statut='en_cours')
+        a_venir = self.chantier('CHT-4', 'À venir', statut='planifie')
+        for chantier in (ancien, rendu, a_venir):
+            self.assertEqual(self.charger([(self.panneau, 5)], installation=chantier.pk).status_code, 201)
+        self.assertEqual(self.rendre([(self.panneau, 5)], installation=rendu.pk).status_code, 201)
+        with CaptureQueriesContext(connection) as plusieurs:
+            liste = api.get(f'{ROUTE}a-rendre/').data
+        self.assertEqual([b['installation']['nom'] for b in liste], ['Riad Fassi', 'Villa Idrissi'])
+        self.assertEqual(cles(liste[0]).keys(), FORME['autres_routes']['bilan']['reponse_200'].keys())
+        self.assertLessEqual(len(plusieurs), len(un))
+        self.assertEqual(len(self.api(self.hamza).get(f'{ROUTE}a-rendre/').data), 1)
