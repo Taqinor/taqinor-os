@@ -220,6 +220,8 @@ class TestChatter(TestCase):
 
     def test_historique_lisible_tout_role_noter_gate(self):
         lecteur = make_user(self.company, role='normal')
+        # Hors achats et magasin, on ne lit que ses demandes.
+        DemandeAchat.objects.filter(pk=self.da.pk).update(created_by=lecteur)
         r = auth(lecteur).get(
             f'{BASE}/demandes-achat/{self.da.id}/chatter/historique/')
         self.assertEqual(r.status_code, 200, r.data)

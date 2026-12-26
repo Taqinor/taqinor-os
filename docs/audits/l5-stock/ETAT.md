@@ -15,15 +15,14 @@ Dernière écriture : 26/12/2026, session 2 (lots 1 et 2, serveur).
 - Déploiement : jamais par ces sessions, geste de Reda.
 
 ## Restes nommés du serveur (à planifier chez leurs propriétaires)
-- Qui ne lit pas un RIB peut encore en saisir un non vide ; décocher « fournisseur » sur un tiers rendrait son RIB lisible (lu, non testé) ;
-  les sous-traitants servent toujours téléphone, courriel et adresse à tout lecteur.
-- « Ne plus prévenir » est ignoré par `apps/reporting/views.py`, `apps/reporting/reports.py` et `apps/automation/signals.py`.
-- D'autres « disponible » hors du Stock : `installations/approvisionnement_lot`, `installations/field_services`, `ventes/views/bon_commande`.
-- Demandes d'achat trop ouvertes au Technicien (il voit toutes celles de la société, avec le fournisseur suggéré).
+Réglés au lot 3 du serveur : écriture d'un RIB, tiers décoché, coordonnées des sous-traitants, demandes d'achat du Technicien,
+« Ne plus prévenir » dans les rapports et l'automatisation, disponible des chantiers sans le mis de côté, suppression d'un chantier
+encore chargé, doublon de nom à l'import. Restent :
 - Un brouillon de réception avec plus de numéros que d'unités s'enregistre puis est refusé à la confirmation (test existant qui le fige).
-- Imports faits depuis l'ancien écran : ni listés ni annulables ; un doublon de nom passe si la référence manque d'un seul côté.
-- `generer-bcf-reappro` avec un fournisseur choisi met tous les besoins chez lui.
-- Supprimer un chantier « En cours » encore chargé (passe-outre du directeur) perd le lien « à rendre » ; le stock reste juste.
+- Imports faits depuis l'ancien écran : ni listés ni annulables.
+- `generer-bcf-reappro` avec un fournisseur choisi met tous les besoins chez lui : gardé (contrat D21).
+- Frise d'un numéro échangé : ni auteur ni journal ; bon de pose imprimable ; RIB des partenaires du CRM (hors périmètre).
+- Anciennes feuilles d'inventaire (quantité saisie, case « compté » vide) : ne s'appliquent plus tant que la ligne n'est pas recomptée.
 
 ## Écrans (session front, 26/12/2026)
 « FIDÈLE » = capture à la taille de la planche, posée à côté d'elle, jugée par un relecteur NEUF (`banc/verdicts/`), sur les données simulées du banc.
