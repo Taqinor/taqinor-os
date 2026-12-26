@@ -33,5 +33,28 @@
         }
       ]
     }
+  },
+  "recevoir": {
+    "endpoint": "POST /api/django/stock/bons-commande-fournisseur/<int:pk>/recevoir/",
+    "entete": "Idempotency-Key",
+    "corps": {
+      "receptions": [{"ligne": 12, "quantite": 80}],
+      "note": "Carton ouvert"
+    },
+    "reponse_200": "la commande, plus les clés ci-dessous",
+    "cles_neuves": {
+      "trop_recu": [
+        {
+          "produit_id": 5,
+          "nom": "Panneau Jinko Tiger Neo 710 Wc",
+          "attendu": 72,
+          "compte": 80,
+          "entre": 72,
+          "en_trop": 8,
+          "point_id": 9
+        }
+      ],
+      "reception": {"id": 3, "reference": "REC-2026-0003"}
+    }
   }
 }

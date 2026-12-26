@@ -23,13 +23,18 @@ export const lectures = {
   bilan: (installation) => lire(`${S}/gestes/bilan/`, { installation }),
   aVerifier: (params) => lire(`${S}/a-verifier/`, params),
   lieux: () => lire(`${S}/lieux/`).then((d) => d.lieux),
+  series: (params) => lire(`${I}/series-entrepot/`, params),
   comptages: (params) => lire(`${I}/sessions-comptage/`, params),
   comptage: (id) => lire(`${I}/sessions-comptage/${id}/`),
 }
 
+/* Le journal filtré, en tableur (droit `stock_export`). */
+export const exporterJournal = (params) => api.get(`${S}/journal/`, { params: { ...params, export: 'xlsx' }, responseType: 'blob' })
+
 /* Adresses d'écriture (à passer à `ecrire` ou à `useEnvois().envoyer`). */
 export const adresses = {
   charger: `${S}/gestes/charger/`,
+  sortir: `${S}/gestes/sortir/`, // plusieurs articles, tout ou rien, une seule clé
   preparer: `${S}/gestes/preparer/`,
   rendre: `${S}/gestes/rendre/`,
   annulerGeste: (id) => `${S}/gestes/${id}/annuler/`,
@@ -42,6 +47,13 @@ export const adresses = {
   ligneComptage: (id) => `${I}/comptage-lignes/${id}/`,
   receptions: `${S}/receptions-fournisseur/`,
   confirmerReception: (id) => `${S}/receptions-fournisseur/${id}/confirmer/`,
+  /* Crée ET confirme la réception en une fois, avec la clé : la seule forme qui se garde hors ligne. */
+  recevoir: (id) => `${S}/bons-commande-fournisseur/${id}/recevoir/`,
+  photosReception: (id) => `${S}/receptions-fournisseur/${id}/photos/`,
+  abimes: `${S}/abimes-reception/`,
+  demander: `${I}/demandes-achat/demander/`, // « Demander au bureau », en un seul envoi (demander_au_bureau.json)
+  liberer: (chantier) => `${I}/chantiers/${chantier}/promesses/liberer/`,
+  promettre: (chantier) => `${I}/chantiers/${chantier}/promesses/reserver/`,
   whatsapp: (id) => `${S}/bons-commande-fournisseur/${id}/whatsapp/`,
   courriel: (id) => `${S}/bons-commande-fournisseur/${id}/envoyer-email/`,
   confirmerEnvoi: (id) => `${S}/bons-commande-fournisseur/${id}/confirmer-envoi/`,
