@@ -5,6 +5,7 @@ from pathlib import Path
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
+from apps.onboarding.preuves_prise_en_main import PALIERS_ESSENTIELS
 from apps.onboarding.registre_gestes import collecter_gestes
 from apps.ventes.tasks import _signaler_pdf_genere
 from apps.ventes.tests._quote_engine_common import (
@@ -38,7 +39,10 @@ class GestesVentesTests(TestCase):
         for cle in CLES:
             geste = self.gestes[cle]
             for champ, valeur in attendus[cle].items():
-                if champ not in ('en_service', 'masque'):
+                if champ == 'essentiel':  # calculé du palier (D-15)
+                    self.assertEqual(geste.palier in PALIERS_ESSENTIELS,
+                                     valeur, f'{cle}.{champ}')
+                elif champ not in ('en_service', 'masque'):
                     self.assertEqual(getattr(geste, champ), valeur,
                                      f'{cle}.{champ}')
 

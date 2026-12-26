@@ -580,7 +580,10 @@ EMPREINTES_SUR_IDS = frozenset({('etude_ci', 'empreinte'), ('provenance_pompage'
 #: (``crm.fiche_selectors.lead_provenance_stamp``). Aucun ne relance le moteur.
 #: ADEV142 : la création relance la conception, dont la garde d'effacement
 #: (``crm.selectors.lead_efface``, loi 09-08) lit ``nom`` sans rien calculer.
-LECTEURS_HORS_CALCUL = frozenset({'resolve_client_for_lead', 'lead_provenance_stamp', 'lead_efface'})
+#: PEM23 : la garde de ``Devis.save`` (``exemple_devis.garder_exemple``) lit
+#: ``exemple`` pour refuser de mêler un devis d'essai au réel, sans rien calculer.
+LECTEURS_HORS_CALCUL = frozenset({
+    'resolve_client_for_lead', 'lead_provenance_stamp', 'lead_efface', 'garder_exemple'})
 #: Colonnes lues par un sélecteur de calcul sans entrer dans aucun chiffre :
 #: ``crm.devis_selectors.site_location_for_devis`` rend aussi l'adresse du
 #: chantier (``site_adresse``), qu'aucune étude ne lit (ville et GPS seuls).

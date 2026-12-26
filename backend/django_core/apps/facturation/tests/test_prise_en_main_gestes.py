@@ -9,6 +9,7 @@ from django.test import TestCase
 from django.utils import timezone
 
 from apps.facturation.models import Paiement
+from apps.onboarding.preuves_prise_en_main import PALIERS_ESSENTIELS
 from apps.onboarding.registre_gestes import collecter_gestes
 from authentication.models import Company
 
@@ -45,7 +46,10 @@ class GesteEncaisserTests(TestCase):
                 CONTRAT.read_text(encoding='utf-8'))['exemple']['gestes']
             if g['cle'] == 'encaisser_paiement')
         for champ, valeur in attendu.items():
-            if champ not in ('en_service', 'masque'):
+            if champ == 'essentiel':  # calculé du palier (D-15)
+                self.assertEqual(
+                    self.geste.palier in PALIERS_ESSENTIELS, valeur, champ)
+            elif champ not in ('en_service', 'masque'):
                 self.assertEqual(getattr(self.geste, champ), valeur, champ)
 
     def test_auteur_seul(self):

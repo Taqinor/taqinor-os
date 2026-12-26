@@ -47,8 +47,6 @@ class CrmConfig(AppConfig):
         # M6 — abonne le CRM aux événements métier (core.events) : avance
         # l'étape du lead à l'acceptation d'un devis sans couplage direct.
         importlib.import_module(f'{self.name}.receivers')
-        # La fiche d'exemple suit le numéro du compte (post_save).
-        importlib.import_module(f'{self.name}.exemple_prise_en_main')
         # AG6 — enregistre les actions agentiques CRM dans le registre AG1.
         from .agent_actions import register_crm_actions
         register_crm_actions()

@@ -13,6 +13,7 @@ from apps.crm.cadence_reperes import journaliser_whatsapp_ouvert
 from apps.crm.cadence_reponses import repondre_rappel_convenu
 from apps.crm.cadence_touche import marquer_etape_relance
 from apps.crm.models import Lead, RelanceEtape
+from apps.onboarding.preuves_prise_en_main import PALIERS_ESSENTIELS
 from apps.onboarding.registre_gestes import collecter_gestes
 from apps.parametres.models import CompanyProfile
 from apps.visites import services as visites
@@ -70,7 +71,11 @@ class GestesCrmTests(TestCase):
         attendus = {g['cle']: g for g in echantillon if g['cle'] in CLES}
         for cle in CLES:
             for champ, valeur in attendus[cle].items():
-                if champ not in ('en_service', 'masque', 'essentiel'):
+                if champ == 'essentiel':  # calculé du palier (D-15)
+                    self.assertEqual(
+                        self.gestes[cle].palier in PALIERS_ESSENTIELS, valeur,
+                        f'{cle}.{champ}')
+                elif champ not in ('en_service', 'masque'):
                     self.assertEqual(
                         getattr(self.gestes[cle], champ), valeur,
                         f'{cle}.{champ}')

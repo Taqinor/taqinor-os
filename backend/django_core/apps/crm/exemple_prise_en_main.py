@@ -10,10 +10,7 @@ temps d'UNE requête sur SA fiche, ``OuvreMonExemple`` la rouvre à ces
 gestionnaires — à elle seule, et seulement après un 404 : une vraie fiche ne
 coûte aucune requête de plus.
 """
-from django.conf import settings
 from django.db import transaction
-from django.db.models.signals import post_save
-from django.dispatch import receiver
 from django.http import Http404
 
 from core.conflit_etat import ConflitEtat
@@ -152,13 +149,11 @@ def numero_du_compte(user):
     return (getattr(user, 'phone_number', '') or '').strip() or None
 
 
-@receiver(post_save, sender=settings.AUTH_USER_MODEL,
-          dispatch_uid='crm.exemple_suit_le_numero')
-def suivre_numero_du_compte(sender, instance, created, raw=False,
-                            update_fields=None, **kwargs):
+def suivre_numero_du_compte(instance, created, raw=False, update_fields=None):
     """La fiche d'exemple suit le numéro de son employé, sans être reprise.
 
-    ``update`` : aucun signal de fiche ne part (voir ``creer_exemple``)."""
+    Branché sur l'enregistrement du compte par ``receivers.py``. ``update`` :
+    aucun signal de fiche ne part (voir ``creer_exemple``)."""
     from .models import Client, Lead
 
     if raw or created or not instance.company_id:

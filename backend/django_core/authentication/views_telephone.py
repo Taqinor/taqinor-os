@@ -1,19 +1,19 @@
 """PATCH /api/django/auth/me/telephone/ — le numéro de l'utilisateur courant.
 
-En libre service, comme la langue d'interface : sa propre ligne et elle seule,
-rien d'autre n'est lu du corps."""
+En libre service : sa propre ligne et elle seule, rien d'autre n'est lu du
+corps. Réservé aux comptes internes (ASEC51) : un compte portail est refusé."""
 from drf_spectacular.utils import extend_schema, inline_serializer
-from rest_framework import permissions
 from rest_framework import serializers as drf_serializers
 from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from .permissions import IsAuthenticatedInterne
 from .telephone import SCHEMA_PATCH_TELEPHONE, TelephoneRequete
 
 
 class MonTelephoneView(APIView):  # ENF15 : toujours LA ligne de l'appelant
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [IsAuthenticatedInterne]
     parser_classes = [JSONParser]
 
     @extend_schema(

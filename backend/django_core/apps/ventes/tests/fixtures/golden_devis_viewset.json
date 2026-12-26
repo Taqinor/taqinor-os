@@ -725,6 +725,7 @@
     "atomic",
     "authentication_classes",
     "auto",
+    "avec_exemple",
     "avenant_demander_signature",
     "check_object_permissions",
     "check_permissions",
