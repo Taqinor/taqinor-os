@@ -507,6 +507,22 @@ describe('UsersManagement — accorder la prise en main à la création (PEM44)'
     })))
   })
 
+  it('D-15 — « A déjà du métier » : sans « Ensuite », et rien de masqué n’est envoyé', async () => {
+    const user = userEvent.setup()
+    await ouvrir(user, 'Commercial')
+    await accorder(user)
+    await user.click(screen.getByRole('checkbox', { name: 'Sait déjà : Fixer un rappel' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Sait déjà : Encaisser un paiement' }))
+    await user.click(screen.getByRole('button', { name: /A déjà du métier/ }))
+    expect(screen.getByText('9 gestes, tirés de ce que le rôle Commercial a le droit de faire')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Ensuite' })).toBeNull()
+    expect(screen.queryByRole('checkbox', { name: 'Sait déjà : Encaisser un paiement' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Créer le compte de yasmine' }))
+    await waitFor(() => expect(apiMock.post).toHaveBeenLastCalledWith(ACCORD, {
+      accorde: true, profil: 'metier', referent: 12, sait_deja: ['fixer_rappel'],
+    }, { suppressErrorToast: true }))
+  })
+
   it('crée puis accorde', async () => {
     const user = userEvent.setup()
     await ouvrir(user, 'Commercial')

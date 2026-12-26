@@ -35,7 +35,7 @@ def gestes_du_contrat(lire=None, evenement=None):
     gestes = {}
     for ligne in echantillon('registre')['exemple']['gestes']:
         champs = {k: v for k, v in ligne.items()
-                  if k not in ('en_service', 'masque')}
+                  if k not in ('en_service', 'masque', 'essentiel')}
         if evenement and champs['preuve'].startswith(registre.EVENEMENT):
             champs['preuve'] = registre.EVENEMENT + evenement
         if champs['preuve'] != registre.OUVERTURE:

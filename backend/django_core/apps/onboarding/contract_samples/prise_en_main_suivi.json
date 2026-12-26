@@ -38,7 +38,7 @@
         "situation": "en_cours", "a_aider": false, "blocage": null,
         "dernier_fait": {"geste": "noter_appel", "fait_le": "2027-01-04T10:31:00+01:00", "preuve": "M. Karim Bennis (Casablanca)"},
         "relances": [], "validation_possible": false, "validation_raison": "Il reste 1 geste à faire aujourd'hui et 5 cette semaine.", "accorde": true,
-        "profil": "metier", "referent": {"id": 12, "nom": "Salma Idrissi", "role": "Commercial", "telephone": "+212600000012"}, "mot": null,
+        "profil": "debute", "referent": {"id": 12, "nom": "Salma Idrissi", "role": "Commercial", "telephone": "+212600000012"}, "mot": null,
         "plus_tard_le": null, "reponse_referent": null, "pret": null, "geste_suivant": "envoyer_whatsapp",
         "paliers": [
           {"cle": "aujourd_hui", "titre": "Aujourd'hui", "faits": 2, "total": 3, "termine_le": null, "gestes": [

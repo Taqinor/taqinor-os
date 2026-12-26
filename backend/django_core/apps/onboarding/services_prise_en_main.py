@@ -127,9 +127,11 @@ def _referent(cible, pk):
     return choisi
 
 
-def _geste_montre(cible, cle, champ='cle'):
+def _geste_montre(cible, cle, champ='cle', accord=None):
+    accord = accord or getattr(cible, 'prise_en_main', None)
     for geste in preuves.gestes_montres(
-            cible, preuves.masques_de(cible.company)):
+            cible, preuves.masques_de(cible.company),
+            getattr(accord, 'profil', '')):
         if geste.cle == cle:
             return geste
     raise ValidationError({champ: ["Ce geste n'est pas dans son parcours."]})
@@ -160,7 +162,7 @@ def accorder(acteur, cible, champs):
     accord.save()
     for cle in champs.get('sait_deja', ()):
         marquer_sait_deja(
-            acteur, accord, _geste_montre(cible, cle, 'sait_deja'),
+            acteur, accord, _geste_montre(cible, cle, 'sait_deja', accord),
             ", à l'accord")
     return accord
 
@@ -367,6 +369,8 @@ def registre_de(company):
     gestes = [{
         **{champ: getattr(g, champ) for champ in registre.CHAMPS_AFFICHES},
         'en_service': g.cle not in eteints, 'masque': g.cle in masques,
+        # Montré aussi au profil « A déjà du métier » (l'écran ne le redéduit pas).
+        'essentiel': g.palier in preuves.PALIERS_ESSENTIELS,
     } for g in registre.collecter_gestes().values()]
     return {
         'total': len(gestes),

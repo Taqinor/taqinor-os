@@ -21,7 +21,7 @@ CLES_FIXES = {
 CLES_GESTE = CLES_FIXES | {'etat', 'fait_le', 'preuve'}
 CLES_REGISTRE = CLES_FIXES | {
     'version', 'role', 'palier', 'ordre', 'droit', 'preuve', 'en_service',
-    'masque'}
+    'masque', 'essentiel'}
 ETATS = {'a_faire', 'fait', 'sait_deja', 'nouveau'}
 
 

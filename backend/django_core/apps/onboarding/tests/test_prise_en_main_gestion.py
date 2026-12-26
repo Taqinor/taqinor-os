@@ -323,6 +323,29 @@ class GestionTests(ApiTestCase):
                            instants(premiere[0]['le']))
         self.assertEqual(lue()['relances'], seconde)
 
+    def test_a_deja_du_metier_ne_montre_que_l_essentiel(self):
+        def fiche(profil):
+            return self.agir(
+                'accord', {'accorde': True, 'profil': profil},
+                self.directeur).json()
+
+        def cles(rendu):
+            return [g['cle'] for p in rendu['paliers'] for g in p['gestes']]
+
+        debute, metier = fiche('debute'), fiche('metier')
+        ensuite = [g['cle'] for p in debute['paliers']
+                   if p['cle'] == 'ensuite' for g in p['gestes']]
+        self.assertTrue(ensuite)
+        self.assertEqual(
+            cles(metier), [c for c in cles(debute) if c not in ensuite])
+        self.assertEqual([p['cle'] for p in metier['paliers']],
+                         ['aujourd_hui', 'cette_semaine'])
+        # L'employé voit la même chose, et ce qui est caché lui est refusé.
+        self.assertEqual(cles(self.appeler('moi').json()), cles(metier))
+        self.assertEqual(self.appeler(
+            'ouvertures', {'cle': ensuite[0]}).status_code, 400)
+        self.assertEqual(cles(fiche('debute')), cles(debute))
+
     def test_mot_et_relance(self):
         rendu = self.agir('mot', {'mot': 'Courage'}, self.referent).json()
         self.assertEqual((rendu['mot']['texte'], rendu['mot']['auteur']),

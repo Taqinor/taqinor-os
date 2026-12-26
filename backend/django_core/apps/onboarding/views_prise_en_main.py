@@ -122,7 +122,7 @@ class OuverturesView(PriseEnMainView):
         corps = OuvertureSerializer(data=request.data)
         corps.is_valid(raise_exception=True)
         servis = {g.cle: g for g in preuves.gestes_montres(
-            accord.user, preuves.masques_de(accord.company))}
+            accord.user, preuves.masques_de(accord.company), accord.profil)}
         geste = servis.get(corps.validated_data['cle'])
         if geste is None:
             raise ValidationError({'cle': ["Ce geste n'est pas le vôtre."]})
@@ -167,7 +167,8 @@ REGISTRE = _forme('Registre', {
     'gestes': _forme('GesteDuRegistre', {
         **{champ: s.CharField() for champ in CHAMPS_AFFICHES},
         'version': s.IntegerField(), 'ordre': s.IntegerField(),
-        'en_service': s.BooleanField(), 'masque': s.BooleanField()},
+        'en_service': s.BooleanField(), 'masque': s.BooleanField(),
+        'essentiel': s.BooleanField()},
         many=True)})
 REFERENTS = _forme('Referents', {
     'referents': _forme('ReferentPermis', {

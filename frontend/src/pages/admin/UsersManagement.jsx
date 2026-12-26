@@ -77,13 +77,15 @@ function useAccord(role, ouvert) {
   const { donnees: liste } = useLecture(lireListe)
   if (!pour) return { bloc: null, lecture: !!donnees, setChoix }
   const referents = liste?.pour === pour ? liste.referents : []
+  // « A déjà du métier » : le serveur dit quels gestes restent (`essentiel`).
+  const montres = choix.profil === 'metier' ? gestes.filter((g) => g.essentiel) : gestes
   const corps = {
     accorde: donnees.proposer_nouveaux_comptes, profil: 'debute', ...choix,
     // Un référent choisi pour l'ancien rôle et plus permis ne part pas.
     referent: referents.some((r) => r.id === choix.referent) ? choix.referent : null,
-    sait_deja: gestes.map((g) => g.cle).filter((cle) => choix.sait_deja?.includes(cle)),
+    sait_deja: montres.map((g) => g.cle).filter((cle) => choix.sait_deja?.includes(cle)),
   }
-  return { bloc: { gestes, referents, corps, changer: (champs) => setChoix((c) => ({ ...c, ...champs })) }, setChoix }
+  return { bloc: { gestes: montres, referents, corps, changer: (champs) => setChoix((c) => ({ ...c, ...champs })) }, setChoix }
 }
 
 export default function UsersManagement() {

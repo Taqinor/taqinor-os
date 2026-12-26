@@ -103,4 +103,4 @@ class RegistreTests(SimpleTestCase):
     def test_champs_du_contrat(self):
         champs = {f.name for f in fields(registre.GestePriseEnMain)}
         self.assertEqual(champs - {'lire'}, CLES_REGISTRE - {
-            'en_service', 'masque'})
+            'en_service', 'masque', 'essentiel'})

@@ -2,7 +2,7 @@
   "endpoint": "GET /api/django/onboarding/prise-en-main/moi/",
   "pourquoi": "PEM1. Ce que lit l'employé : son accord, son référent, ses gestes par palier. `faits` et `total` ne comptent jamais un geste « sait_deja ». `etat` : a_faire, fait, sait_deja, nouveau. `preuve` est le texte lisible du fait (client ou document), null tant que rien n'est prouvé. `profil` : debute ou metier. `reponse` : vu_faire ou pas_encore. Compte non accordé ou interrupteur éteint : `exemple_non_accorde`.",
   "exemple": {
-    "accorde": true, "profil": "metier",
+    "accorde": true, "profil": "debute",
     "referent": {"id": 12, "nom": "Salma Idrissi", "role": "Commercial", "telephone": "+212600000012"}, "mot": null,
     "plus_tard_le": null, "reponse_referent": null, "pret": null, "geste_suivant": "envoyer_whatsapp",
     "paliers": [
@@ -26,7 +26,7 @@
     ]
   },
   "exemple_valide": {
-    "accorde": true, "profil": "metier",
+    "accorde": true, "profil": "debute",
     "referent": {"id": 12, "nom": "Salma Idrissi", "role": "Commercial", "telephone": "+212600000012"},
     "mot": {"texte": "Beau démarrage, Yasmine. Si un cas vous bloque, je suis là.", "le": "2027-01-15T16:10:00+01:00", "auteur": "Salma Idrissi"},
     "plus_tard_le": null, "reponse_referent": {"reponse": "vu_faire", "le": "2027-01-15T16:10:00+01:00"},
