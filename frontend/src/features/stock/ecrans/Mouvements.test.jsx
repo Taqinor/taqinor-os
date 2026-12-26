@@ -256,6 +256,19 @@ describe('Mouvements — défauts vus contre un vrai serveur', () => {
     expect(screen.queryByText(/Il n'y en a que/)).toBeNull()
   })
 
+  it('au-delà du besoin : la phrase du serveur, « Mettre 0 » (ce qui reste à prendre) et « quand même »', async () => {
+    const refus = gestes.exemple_409_depassement_du_besoin
+    const ligne = refus.lignes[0]
+    lectures.produits.mockResolvedValue({ results: [article(ligne.produit_id, 'Onduleur', { quantite_disponible: ligne.au_lieu })] })
+    envoyer.mockRejectedValue({ response: { status: 409, data: refus } })
+    monter('/stock/mouvements?geste=sortir')
+    await ajouter(ligne.produit_id)
+    fireEvent.click(screen.getByRole('button', { name: 'Sortir 1 article' }))
+    await screen.findByText(ligne.message)
+    expect(screen.getByRole('button', { name: `Mettre ${ligne.disponible}` })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /quand même$/ })).toBeTruthy()
+  })
+
   it('Recevoir liste d’abord les commandes en retard, avec le retard', async () => {
     monter('/stock/mouvements?geste=recevoir')
     const liens = () => screen.getAllByRole('link').filter((a) => a.getAttribute('href')?.startsWith('/stock/recevoir?commande='))

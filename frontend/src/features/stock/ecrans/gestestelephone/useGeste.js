@@ -22,6 +22,9 @@ const noterRefus = (nom, cle, refusee) => {
 /* Retour de réserve ambigu : 409 `{ code, detail, chantiers: [{ id, nom }] }`, on choisit et le même envoi repart. */
 export const CODE_CHANTIER = 'chantier_requis'
 
+// Fin du `detail` servi quand toutes les lignes dépassent le besoin du chantier, pas le stock libre.
+const AU_DELA_DU_BESOIN = 'ce que le chantier demande.'
+
 /* Envoi d'un chargement ou d'un retour (un geste par lieu d'origine). Au-delà du disponible, le serveur répond
    409 `depassement` : on montre sa phrase, et le même envoi repart avec `accepter_depassement`, sous la même clé (le
    serveur ne mémorise pas un refus). La clé est gardée sur le téléphone avec le brouillon (`brouillon`), une par
@@ -126,7 +129,7 @@ export default function useGeste({ url, titre, brouillon, vise, apres, relire })
           message: cause?.produit === l.produit ? cause.phrase : d?.lignes?.find((x) => x.produit_id === l.produit)?.message ?? null }])))
       }
       if (e?.response?.status === 409 && d?.code === 'depassement') {
-        setSuite({ type: 'depasse', phrases: (d.lignes ?? []).map((l) => l.message), envois: [{ corps: { ...corps, accepter_depassement: true }, cle }, ...reste], faits })
+        setSuite({ type: 'depasse', besoin: d.detail?.endsWith(AU_DELA_DU_BESOIN) ?? false, phrases: (d.lignes ?? []).map((l) => l.message), envois: [{ corps: { ...corps, accepter_depassement: true }, cle }, ...reste], faits })
       } else if (e?.response?.status === 409 && d?.code === CODE_CHANTIER) {
         setSuite({ type: 'chantier', message: d.detail, chantiers: d.chantiers ?? [], envois, faits })
       } else setSuite({ type: 'refus', message: cause ? PAS_PARTI : frenchError(e, "L'envoi n'a pas abouti.") })

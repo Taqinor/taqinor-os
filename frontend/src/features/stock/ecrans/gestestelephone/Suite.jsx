@@ -5,11 +5,16 @@ import useEnvois from '../../commun/useEnvois'
 import { Volet } from './Volet'
 
 /* Après l'envoi : « Enregistré · Annuler », « Gardé sur le téléphone », et le dépassement à confirmer. */
+const titreDepassement = (verbe, besoin) => {
+  if (verbe === 'Rendre') return 'Plus que ce qui reste à rendre'
+  return besoin ? 'Plus que le besoin du chantier' : 'Plus que le disponible'
+}
+
 export function Depassement({ geste, verbe }) {
   const { suite } = geste
   if (suite?.type !== 'depasse') return null
   return (
-    <Volet titre={verbe === 'Rendre' ? 'Plus que ce qui reste à rendre' : 'Plus que le disponible'} onFermer={geste.fermer}>
+    <Volet titre={titreDepassement(verbe, suite.besoin)} onFermer={geste.fermer}>
       {suite.phrases.map((p) => <p key={p} className="st-volet__phrase">{p}</p>)}
       <button type="button" className="st-bouton st-bouton--or" disabled={geste.occupe} onClick={geste.forcer}>{verbe} quand même</button>
     </Volet>

@@ -101,6 +101,19 @@ describe('Charger la camionnette', () => {
     expect(cles()[1]).toBe(cles()[0])
   })
 
+  it('au-delà du besoin du chantier, le titre le dit et « quand même » reste possible', async () => {
+    const refus = gestes.exemple_409_depassement_du_besoin
+    api.request.mockRejectedValueOnce({ response: { status: 409, data: refus, headers: {} } })
+    ouvrir()
+    await userEvent.click(await bouton())
+    expect(await screen.findByText(refus.lignes[0].message)).toBeInTheDocument()
+    expect(screen.getByText('Plus que le besoin du chantier')).toBeInTheDocument()
+    expect(screen.queryByText('Plus que le disponible')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Charger quand même' }))
+    await waitFor(() => expect(envois()).toHaveLength(2))
+    expect(envois()[1].data.accepter_depassement).toBe(true)
+  })
+
   it('sans le droit de charger, aucun bouton d’envoi', async () => {
     auj.droits.charger = false
     ouvrir()
