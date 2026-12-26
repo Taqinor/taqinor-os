@@ -293,3 +293,48 @@ enregistrés mais conseil affiché 3 ; changement de client sans lead : 10 pour 
 
 Non vérifié : la CI, le serveur Django, un navigateur réel, le vrai moteur de calcul (tailles simulées) ; les deux
 mutations ont été jouées avant la fusion de `main`.
+
+### `lot69/cloud-lenteurs-sur-main-2` @ `5776db7782` : RENDUE PAR LA LANE, NON JUGÉE (aucune contre-vérification Opus)
+
+**DOUBLON nettoyé de `lot69/cloud9-lenteurs`** (30 fichiers communs sur 35) : n'en prendre qu'UNE. Celle-ci est une
+reprise par squash, sans le `dump.rdb` que l'historique de `cloud9-lenteurs` contient, et elle est déjà fusionnée avec
+`main` `c53c5a64fc` (contre `8b8099a442` : `git merge-tree` sans conflit).
+
+Annonce de la lane (rien n'est revérifié par le banc) :
+
+- **Le gain, en requêtes SQL, `main` → tête** (dossier « conception » / « saisi ») : résultat 94 → 52 / 37 → 33 ;
+  entrée électrique 96 → 61 / 45 → 40 ; configurations d'onduleur 157 → 58 / 96 → 34 ; raccordement 117 → 53 /
+  54 → 32 ; tronçons 87 → 48 / 26 → 24 ; aperçu du devis 69 → 41 / 9 → 9 ; prêt à envoyer 102 → 55 / 76 → 52 ;
+  évaluer l'électrique 165 → 55 / 148 → 55. Sur 186 aperçus de lead : 26 226 → 11 375 requêtes. Aucune lecture n'en
+  fait plus qu'avant. Temps : environ −30 % (bruités).
+- **Aucun chiffre ne change** : 111 devis sur 111 identiques (HTML des PDF et page client ; résidentiel, commercial,
+  industriel, agricole) ; 794 lectures d'API : 791 identiques, les 3 écarts portent sur le drapeau « (provisoire) », que
+  `main` seul fait aussi basculer à entrée égale sur ce banc.
+- Aucun cran de rendu pris : `empreinte_livrable.py` identique à `main` (cran 13). Aucun budget de requêtes relevé.
+- L'optimisation de `planche.py` / `planche_mentions.py` est ABANDONNÉE (fichiers identiques à `main`) : elle touchait le
+  rendu gardé sans économiser de requête.
+- **Ajout par rapport à la branche d'origine** (`5776db7782`) : une relecture des lignes apportée par `main` (ADEV163)
+  faisait dépasser 4 budgets de 2 requêtes ; les lignes sont maintenant lues une fois, dans
+  `ventes/domain/dimensionnement_devis.lignes_produit_de_l_equipement`. **Code de vente neuf, écrit par la lane : à relire.**
+- 6 fichiers de référence régénérés avec le code de `main` (`lot69_electrique_reference.json`, 5
+  `golden/lot69_apercu/*.json`) : à relire (une référence régénérée peut cacher un changement).
+- Les tests que la branche ajoutait à `test_pv78_conception_lead.py` sont déplacés dans `test_chiffrage_conception.py`
+  (31 → 42 tests, aucun perdu) ; le premier est identique à `main`.
+- Tests annoncés : pv78 74 ; `cal224_perf` 7 / 7 quatre fois ; lots 2 839 + 329 + 118 + 786 verts ; flake8, lint-imports
+  22, migrations, OpenAPI strict, stages, codemap, placement, forme : verts. Rouges restants : 2 erreurs d'import
+  propres à la machine du banc (les deux modules passent seuls).
+
+**Le point à faire juger en premier : les caches.** Un devis ne doit jamais lire la valeur d'un autre. Liste rendue par
+la lane (fonction → clé) :
+
+- carnet des ventes, ouvert seulement dans `calculer_conception` et `apercu_conception` : `_reglage_gammes`,
+  `_produits_a_choisir`, `catalogue_de_la_societe`, `panneau_auto` → société ; `reglages_de_composition` → société +
+  gamme ; `composer_sonde` → société, réglages, nombre, avec batterie, cible et module en kWh, et tous les champs du
+  contexte (panneau, gamme, structure, phase, MPPT, TVA, hors réseau, ville, règles, froid, pose câblée) ;
+  `dimensionnement_balayage` → tous les arguments, dont la pose figée du devis ;
+- mémoire d'une lecture du calepinage : `_empreinte_de_lecture` → calepinage, pose, résultat, devis, société, décision,
+  document, entrée ; `get_produit_scoped`, `_produit_actif`, `specs_for_produit` → société + produit ;
+  `tensions_organes_dc` → société.
+
+À vérifier par un relecteur : qu'aucun cache ne survit à la requête, et qu'une fiche produit modifiée pendant la requête
+n'est pas servie périmée là où un chiffre client en dépend.
