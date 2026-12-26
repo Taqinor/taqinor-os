@@ -1,8 +1,8 @@
-import { useContext, useEffect, useSyncExternalStore } from 'react'
+import { useCallback, useContext, useEffect, useRef, useSyncExternalStore } from 'react'
 import { ReactReduxContext } from 'react-redux'
 import { makeOpId } from '../../../lib/offlineOutbox'
 import { ecrire } from './api'
-import { abandonner, brancher, envoyer, lireEtat, observer, rejouer } from './fileEnvois'
+import { abandonner, brancher, detacher, envoyer, lireEtat, observer, rejouer } from './fileEnvois'
 
 /* Un geste qui engage un tiers (courriel au fournisseur, « envoyée »), ou dont l'écran a besoin de la réponse pour
    continuer (créer un bon, un comptage), ne se garde JAMAIS : `gardable: false` l'envoie tout de suite et lève la panne
@@ -22,5 +22,19 @@ export default function useEnvois() {
   const store = useContext(ReactReduxContext)?.store
   useEffect(() => brancher(store), [store])
   const etat = useSyncExternalStore(observer, lireEtat)
-  return { ...etat, envoyer: partir, rejouer, abandonner }
+  const attendues = useRef(new Set())
+  const parti = useRef(false)
+  useEffect(() => {
+    parti.current = false
+    const cles = attendues.current
+    return () => { parti.current = true; cles.forEach(detacher) }
+  }, [])
+  const suivi = useCallback((geste) => {
+    const cle = geste.cle ?? makeOpId()
+    attendues.current.add(cle)
+    const reponse = partir({ ...geste, cle })
+    if (parti.current) detacher(cle) // le geste suivant d'un envoi en plusieurs, l'écran déjà quitté
+    return reponse.finally(() => attendues.current.delete(cle))
+  }, [])
+  return { ...etat, envoyer: suivi, rejouer, abandonner }
 }

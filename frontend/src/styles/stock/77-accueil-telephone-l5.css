@@ -3,7 +3,7 @@
 .stock-l5 .st-at :is(h1, h2, p, ul) { margin: 0; padding: 0; }
 .stock-l5 .st-at ul { list-style: none; }
 .stock-l5 .st-at a { color: inherit; text-decoration: none; }
-.stock-l5 .st-at-tete { height: 52px; display: flex; flex-direction: column; justify-content: space-between; padding: 0; }
+.stock-l5 .st-at-tete { min-height: 52px; display: flex; flex-direction: column; justify-content: space-between; padding: 0; }
 .stock-l5 .st-at-tete h1 { font: 700 20px/28px var(--st-titre); letter-spacing: -0.015em; }
 .stock-l5 .st-at-partiel { margin-top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; color: var(--st-manque); }
 
