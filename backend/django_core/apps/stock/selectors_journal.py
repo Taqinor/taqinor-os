@@ -73,7 +73,7 @@ def _sources(company):
     """Les trois sources, chacune avec son ``nature`` (le genre)."""
     chantiers = chantiers_de_la_societe(company)
     mouvements = MouvementStock.objects.filter(company=company).annotate(
-        nature=_genre_mouvement(chantiers))
+        nature=_genre_mouvement(chantiers)).exclude(nature='pose', quantite=0)
     gestes = GesteStock.objects.filter(company=company).annotate(nature=F('type'))
     transferts = TransfertStock.objects.filter(
         company=company, ligne_geste__isnull=True,

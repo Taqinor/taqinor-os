@@ -108,6 +108,14 @@ class JournalDuStockTests(TestCase):
                 self.assertEqual((ligne['deplace'], ligne['vers'], ligne['articles'][0]['quantite']), (False, None, -3))
                 self.assertEqual(ligne['installation']['id'], self.chantier.pk)
 
+    def test_une_pose_de_quantite_zero_ne_se_montre_pas(self):
+        for quantite in (0, 2):
+            self._mouvement('sortie', quantite, 50, 50 - quantite, reference=self.chantier.reference,
+                            note=f'Consommation chantier {self.chantier.reference}')
+        self._mouvement('ajustement', 0, 48, 48)
+        corps = self._lire()
+        self.assertEqual((corps['count'], [ligne['genre'] for ligne in corps['results']]), (2, ['ajustement', 'pose']))
+
     def test_numeros_de_serie_d_une_pose_quand_le_lien_est_certain(self):
         intervention = Intervention.objects.create(company=self.company, installation=self.chantier)
         for article, numero in ((self.articles[0], 'SN-A'), (self.articles[0], 'SN-B'), (self.articles[1], 'SN-C')):
