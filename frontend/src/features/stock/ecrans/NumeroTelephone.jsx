@@ -9,7 +9,7 @@ import Resultats from './numero/Resultats'
 import { etapesFrise } from './numero/frise'
 import { dateDite, dureeGarantie, etatDe, garantieAppareil, nomArticle, nomChantier, phraseEtat, pourquoiParc } from './numero/donnees'
 import useNumero from './numero/useNumero'
-import { useSignalement } from './numero/actions'
+import { useEchange, useSignalement } from './numero/actions'
 
 /* La frise sert `appareil.attendus` : les numéros promis du même article, quand celui-ci est libre. */
 function attenteServie(frise) {
@@ -35,14 +35,16 @@ export default function NumeroTelephone() {
   const f = fiche.donnees
   const saisie = useRef(null)
   const signalement = useSignalement(f, fiche.relire)
+  const echange = useEchange(f, fiche.relire)
   const autre = f ? attente(f) : null
+  const aPrendre = autre?.servi && autre.id ? autre : null
   const etat = f ? phraseEtat(f) : null
   const servie = garantieAppareil(f?.unite.appareil)
   const duree = f ? dureeGarantie(f.produit) : null
   const nb = f?.reclamations?.length
   const u = f?.unite
   let geste = null
-  if (autre) geste = { vers: `/stock/charger?chantier=${autre.id}`, mot: `Charger pour ${autre.nom}` }
+  if (autre?.id && !autre.servi) geste = { vers: `/stock/charger?chantier=${autre.id}`, mot: `Charger pour ${autre.nom}` }
   else if (etat?.etat === 'promis' && f.chantierId) geste = { vers: `/stock/charger?chantier=${f.chantierId}`, mot: `Charger pour ${nomChantier(f, u) ?? 'ce chantier'}` }
   else if (f?.produit) geste = { vers: `/stock/produits/${f.produit.id}`, mot: 'Ouvrir la fiche article' }
   return (
@@ -101,7 +103,13 @@ export default function NumeroTelephone() {
             <Icone nom="crayon" taille={18} />Ce n&apos;est pas le bon appareil
           </button>
           <Retour signalement={signalement} />
-          {signalement.permis && !signalement.fait
+          <Retour signalement={echange} />
+          {aPrendre ? (
+            <>
+              <button type="button" className="st-numtel__or" disabled={echange.enCours} onClick={() => echange.prendre(aPrendre)}>Prendre celui-ci pour {aPrendre.nom}</button>
+              <p className="st-numtel__sousor">Le numéro {aPrendre.serie} redevient libre.{aPrendre.date ? <><br />La pose de {dateDite(aPrendre.date)} ne change pas.</> : null}</p>
+            </>
+          ) : signalement.permis && !signalement.fait
             ? <button type="button" className="st-numtel__or" disabled={signalement.enCours} onClick={signalement.signaler}>Signaler un problème</button>
             : geste ? <Link className="st-numtel__or" to={geste.vers}>{geste.mot}</Link> : null}
         </>

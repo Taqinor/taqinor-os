@@ -368,6 +368,7 @@ describe('Numero — photo de l’étiquette', () => {
 
 const ATTENDU = friseSerie.element_de_attendus
 const libreAttendu = (attendus = [ATTENDU]) => friseDe('BAT-0002', 1, { etat: 'libre', chantier: null, depuis: null, jours_depuis_la_pose: null, attendus })
+const PRENDRE = `Prendre celui-ci pour ${ATTENDU.chantier.nom}`
 
 describe('Numero — numéros attendus servis', () => {
   it('dit le chantier et le numéro servis par `attendus`', async () => {
@@ -382,5 +383,39 @@ describe('Numero — numéros attendus servis', () => {
     monter(NumeroTelephone, 'BAT-0002')
     await screen.findByRole('heading', { name: 'Sa vie' })
     expect(screen.queryByText(/attend un autre numéro/)).toBeNull()
+  })
+})
+
+describe('Numero — « Prendre celui-ci »', () => {
+  const appels = () => api.request.mock.calls.map(([c]) => c)
+  const corps = { installation: ATTENDU.chantier.id, produit: 1, numero_promis: ATTENDU.numero_serie, numero: 'BAT-0002' }
+
+  it('échange le numéro, garde la clé après un refus, et « Annuler » inverse avec une autre clé', async () => {
+    frise = libreAttendu()
+    const refus409 = { detail: 'Ce numéro vient de bouger.', produit: 1, numero: ATTENDU.numero_serie }
+    api.request.mockRejectedValueOnce({ response: { status: 409, data: refus409 } }).mockResolvedValue({ data: friseSerie.exemple })
+    monter(NumeroTelephone, 'BAT-0002')
+    fireEvent.click(await screen.findByRole('button', { name: PRENDRE }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(refus409.detail)
+    fireEvent.click(screen.getByRole('button', { name: PRENDRE }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(appels()).toHaveLength(3))
+    const [un, deux, trois] = appels()
+    expect(un).toMatchObject({ method: 'post', url: '/stock/gestes/echanger-numero/', data: corps })
+    expect(deux.data).toEqual(corps)
+    expect(deux.headers['Idempotency-Key']).toBe(un.headers['Idempotency-Key'])
+    expect(trois.data).toEqual({ ...corps, numero_promis: 'BAT-0002', numero: ATTENDU.numero_serie })
+    expect(trois.headers['Idempotency-Key']).not.toBe(un.headers['Idempotency-Key'])
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Annuler' })).toBeNull())
+  })
+
+  it('un double appui n’envoie qu’un échange', async () => {
+    frise = libreAttendu()
+    api.request.mockReturnValue(new Promise(() => {}))
+    monter(NumeroTelephone, 'BAT-0002')
+    const bouton = await screen.findByRole('button', { name: PRENDRE })
+    fireEvent.click(bouton)
+    fireEvent.click(bouton)
+    expect(appels()).toHaveLength(1)
   })
 })
