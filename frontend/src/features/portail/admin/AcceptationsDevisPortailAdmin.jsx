@@ -36,7 +36,7 @@ export default function AcceptationsDevisPortailAdmin() {
   useEffect(() => { fetchAcceptations() }, [])
 
   const columns = [
-    { id: 'devis', header: 'Devis', width: 110, accessor: (r) => `Devis #${r.devis_id}` },
+    { id: 'devis', header: 'Devis', width: 160, accessor: (r) => r.devis_reference || '—' },
     { id: 'option_choisie', header: 'Option choisie', width: 160, accessor: (r) => r.option_choisie || '—' },
     { id: 'nom_signataire', header: 'Signataire', width: 180, accessor: (r) => r.nom_signataire || '—' },
     {

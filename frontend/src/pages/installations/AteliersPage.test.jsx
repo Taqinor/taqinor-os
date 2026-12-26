@@ -69,6 +69,23 @@ describe('AteliersPage (XMFG1-16)', () => {
       expect(screen.getAllByText('DSM-001').length).toBeGreaterThan(0))
   })
 
+  it('chaque composant dit sa quantité requise et sa disponibilité', async () => {
+    api.getOrdresAssemblage.mockResolvedValue({
+      data: [{ id: 1, reference: 'ASM-001', kit_nom: 'Kit', quantite: 1, statut: 'planifie', date_creation: '2026-01-01' }],
+    })
+    api.getDisponibiliteAssemblage.mockResolvedValue({ data: [
+      { produit_id: 7, designation: 'Rail 4,4 m', requis: '4.00', disponible: 1, statut: 'partiel' },
+    ] })
+    api.getHistoriqueAssemblage.mockResolvedValue({ data: [] })
+    api.getEtapesAssemblage.mockResolvedValue({ data: [] })
+    api.getLignesAssemblage.mockResolvedValue({ data: [] })
+    api.getControleQualiteAssemblage.mockResolvedValue({ data: [] })
+    renderPage('responsable')
+    fireEvent.click((await screen.findAllByText('ASM-001'))[0])
+    const composant = (await screen.findByText('Rail 4,4 m')).closest('li')
+    await waitFor(() => expect(composant.textContent).toBe('Rail 4,4 m×4Partiel'))
+  })
+
   // ACHT115 — valeurs du serveur (pass/fail/en_attente), blocage = tout sauf pass.
   it("contrôle qualité : envoie pass/fail, Forcer visible tant qu'un item n'est pas pass", async () => {
     api.getOrdresAssemblage.mockResolvedValue({

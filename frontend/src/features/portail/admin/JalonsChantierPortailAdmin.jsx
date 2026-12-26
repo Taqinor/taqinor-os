@@ -80,7 +80,7 @@ export default function JalonsChantierPortailAdmin() {
   const enEdition = (row) => edit?.id === row.id
 
   const columns = [
-    { id: 'chantier', header: 'Chantier', width: 110, accessor: (r) => (r.chantier_id ? `#${r.chantier_id}` : '—') },
+    { id: 'chantier', header: 'Chantier', width: 200, accessor: (r) => r.chantier_nom || '—' },
     {
       id: 'libelle', header: 'Jalon', width: 200, accessor: (r) => r.libelle,
       cell: (_v, row) => (enEdition(row) ? (
