@@ -814,8 +814,12 @@ def porter_quantite(ligne, quantite):
     cette SEULE colonne (``update_fields=['quantite']``) : ni statut, ni prix,
     ni autre ligne ne bougent (règle #4). La garde des quantités TAPÉES
     (QJR60 / D12, ``quantite_manuelle``) reste chez l'appelant, qui filtre son
-    vivier avant d'appeler.
+    vivier avant d'appeler. Jamais sous la quantité déjà livrée (409).
     """
+    from django.db.models import Sum
+    livree = ligne.lignes_livraison_bc.aggregate(t=Sum('quantite_livree'))['t']
+    if livree:
+        exiger_quantite_livree(ligne.devis, ligne, quantite, livree)
     ligne.quantite = quantite
     ligne.save(update_fields=['quantite'])
 
@@ -1153,20 +1157,96 @@ def _refus_ligne_livree(ligne):
         'être retirée du devis.') % ligne.designation})
 
 
+def quantites_livrees(devis):
+    """APOD30 — ``{ligne_id: quantité livrée}`` des livraisons partielles du
+    devis, celles d'un bon de commande rattaché à sa révision comprises."""
+    from django.db.models import Sum
+    from ..models import BonCommande, LigneLivraisonBC
+    livrees = dict(LigneLivraisonBC.objects.filter(
+        ligne_devis__devis_id=devis.pk).values_list('ligne_devis_id')
+        .annotate(total=Sum('quantite_livree')))
+    for bon in BonCommande.objects.filter(devis_id=devis.pk):
+        for reste in bon.reliquat_par_ligne:
+            cle = reste['ligne_devis_id']
+            if reste['quantite_livree'] > livrees.get(cle, 0):
+                livrees[cle] = reste['quantite_livree']
+    return livrees
+
+
+def exiger_quantite_livree(devis, ligne, quantite, livree):
+    """409 ``livraison_enregistree`` quand ``quantite`` (par villa) descend
+    sous ``livree`` : une quantité déjà sortie reste au devis."""
+    from decimal import Decimal, InvalidOperation
+    from core.conflit_etat import ConflitEtat
+    from ..multivilla import nombre_proprietes
+    try:
+        demandee = Decimal(str(quantite)) * nombre_proprietes(devis)
+    except (InvalidOperation, TypeError, ValueError):
+        return  # quantité illisible : les bornes d'argent la refusent
+    if demandee >= livree:
+        return
+
+    def texte(q):
+        return format(Decimal(q).normalize(), 'f').replace('.', ',')
+    raise ConflitEtat({'code': 'livraison_enregistree', 'detail': (
+        '« %s » : %s déjà livré(s), vous en demandez %s. Gardez au moins %s '
+        'dans le devis. Si du matériel est revenu, enregistrez d\'abord son '
+        'retour (« Retour client… » sur la facture) : il crédite le client '
+        'sans modifier le devis.'
+    ) % (ligne.designation, texte(livree), texte(demandee), texte(livree))})
+
+
+def verifier_livraisons(devis, livrees):
+    """Après un geste qui écrit sur les lignes en place (sous SA transaction) :
+    chaque ligne livrée est toujours vendue, au moins à la quantité livrée.
+    ``livrees`` = ``lignes_livrees(devis)`` prise AVANT le geste."""
+    restantes = {li.pk: li for li in devis.lignes.model.objects.filter(
+        devis_id=devis.pk)}
+    for ligne, livree in livrees:
+        actuelle = restantes.get(ligne.pk)
+        if (actuelle is None or actuelle.optionnelle
+                or actuelle.type_ligne != 'produit'):
+            raise _refus_ligne_livree(ligne)
+        exiger_quantite_livree(devis, actuelle, actuelle.quantite, livree)
+
+
+def lignes_livrees(devis):
+    """``[(ligne, quantité livrée)]``, dans l'ordre du devis."""
+    livrees = quantites_livrees(devis)
+    if not livrees:
+        return []
+    return [(li, livrees[li.pk]) for li in devis.lignes.model.objects.filter(
+        devis_id=devis.pk, pk__in=livrees).order_by('ordre', 'pk')]
+
+
+def garder_les_livraisons(geste):
+    """Décore ``reconcilier(devis, …)`` : le geste entier est annulé quand il
+    retire ou baisse sous le livré une ligne (:func:`verifier_livraisons`)."""
+    from functools import wraps
+    from django.db import transaction
+
+    @wraps(geste)
+    def garde(devis, *args, **kwargs):
+        with transaction.atomic():
+            livrees = lignes_livrees(devis)
+            resultat = geste(devis, *args, **kwargs)
+            verifier_livraisons(devis, livrees)
+        return resultat
+    return garde
+
+
 def _livraisons_a_garder(devis, lignes_in):
     """APOD30 — ``[(livraison_id, quantité, rang)]`` des livraisons partielles
     du devis ; ``rang`` = la ligne vendue reçue qui les porte (même produit, à
-    défaut même désignation). Aucune : 409, rien n'est écrit."""
+    défaut même désignation). Aucune, ou une quantité sous le livré : 409,
+    rien n'est écrit."""
     from ..models import LigneLivraisonBC
     recues = [li for li in lignes_in if isinstance(li, dict)]
     vendues = [(rang, li) for rang, li in enumerate(recues)
                if str(li.get('type_ligne') or 'produit') not in ('section', 'note')
                and not li.get('optionnelle')]
-    livrees = list(LigneLivraisonBC.objects.filter(
-        ligne_devis__devis_id=devis.pk).select_related('ligne_devis')
-        .order_by('ligne_devis__ordre', 'ligne_devis_id', 'pk'))
-    rangs = {}
-    for ligne in {v.ligne_devis_id: v.ligne_devis for v in livrees}.values():
+    rangs, portees = {}, {}
+    for ligne, livree in lignes_livrees(devis):
         def meme_nom(li):
             return li.get('designation') == ligne.designation
         cibles = [c for c in vendues if ligne.produit_id
@@ -1175,11 +1255,17 @@ def _livraisons_a_garder(devis, lignes_in):
         if not cibles:
             raise _refus_ligne_livree(ligne)
         # Doublons : même variante, puis ligne encore libre, puis même nom.
-        rangs[ligne.pk] = min(cibles, key=lambda c: (
+        rang = rangs[ligne.pk] = min(cibles, key=lambda c: (
             str(c[1].get('variante') or '') != ligne.variante,
             c[0] in rangs.values(), not meme_nom(c[1]), c[0]))[0]
+        portees[rang] = (ligne, portees.get(rang, (ligne, 0))[1] + livree)
+    for rang, (ligne, livree) in portees.items():
+        exiger_quantite_livree(
+            devis, ligne, recues[rang].get('quantite', 1), livree)
     return [(v.livraison_id, v.quantite_livree, rangs[v.ligne_devis_id])
-            for v in livrees]
+            for v in LigneLivraisonBC.objects.filter(
+                ligne_devis__devis_id=devis.pk).order_by('pk')
+            if v.ligne_devis_id in rangs]
 
 
 def remplacer_lignes(devis, lignes_in, company, *, avertissements=None,
