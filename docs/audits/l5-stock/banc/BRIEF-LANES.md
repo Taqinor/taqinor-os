@@ -37,6 +37,9 @@ Tu construis UN écran (ou deux) à l'identique de sa planche approuvée. **La p
 
 Disponible négatif : jamais « −2 » ; `libre(disponible)` (`commun/mots.js`) donne 0 et le manque (« 0 », « il en manque 2 » en brique).
 
+**Unité et noms (défaut trouvé à la première relecture).** Sur `produits/`, `unite` est un IDENTIFIANT ; toujours `uniteDe(article)`, jamais `p.unite`. Noms : `nomCourt(article)`, « 72 panneaux Jinko » : `nombreDe(n, article)` (`commun/mots.js`).
+Les routes à listes sont PAGINÉES (`{count, next, results}`) : compter avec `count`, jamais la longueur d'une page. `resolveCode` rend `{ type: 'produit' }` en minuscules.
+
 **Clé d'un geste.** `envoyer` reçoit une `cle` STABLE tenue par l'écran (`useState(makeOpId)`), la même pour un second appui, une panne ou « quand même » (409) ; une neuve seulement après une réussite. Sans elle, deux appuis = deux gestes.
 Recevoir en deux appels (créer, puis confirmer par id) ne se garde pas hors ligne : une seule route avec la clé (`bons-commande-fournisseur/<id>/recevoir/`, vérifie ce qu'elle rend).
 

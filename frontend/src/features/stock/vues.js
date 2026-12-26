@@ -38,12 +38,11 @@ const VUE_DE = {
   '/stock/charger': 'mouvements',
   '/stock/rendre': 'mouvements',
   '/stock/inventaire': 'inventaire',
-  '/stock/compter': 'inventaire',
 }
 const ONGLET_DE = {
   '/stock/aujourdhui': 'accueil',
   '/stock/recevoir': 'accueil',
-  '/stock/compter': 'accueil',
+  '/stock/inventaire': 'accueil', // au téléphone, compter s'ouvre depuis l'accueil
   '/stock/chercher': 'chercher',
   '/stock/produits': 'chercher',
   '/stock/numero': 'chercher',
