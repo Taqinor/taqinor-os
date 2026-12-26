@@ -378,6 +378,8 @@ describe('PEM21 (A-13) — la fiche d’exemple ne compte pas dans le cockpit', 
     expect(screen.getByText('Tout (0)')).toBeInTheDocument()
     expect(screen.getByText('Appels (0)')).toBeInTheDocument()
     expect(screen.getByText('Tâches (0)')).toBeInTheDocument()
+    // A2-17 — la ligne listée sous des compteurs à 0 est expliquée.
+    expect(screen.getByText('Plus votre fiche d’exemple, hors compteurs.')).toBeInTheDocument()
     expect(screen.queryByText(/Arrêter la cadence/)).not.toBeInTheDocument()
   })
 
