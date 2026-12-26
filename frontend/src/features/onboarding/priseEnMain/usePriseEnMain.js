@@ -41,6 +41,12 @@ function useSaisies(onEnvoi) {
   return saisies
 }
 
+/* Z18 — la coquille le monte une fois : quand la file part, tout ce qui affiche la réponse « moi »
+   (« ? Aide » de l'en-tête compris, panneau fermé ou ouvert) la relit, sans attendre un autre écran. */
+export function useRelireApresEnvoi() {
+  useSaisies(relirePriseEnMain)
+}
+
 // Pour qui reçoit déjà la réponse « moi » (« ? Aide ») : les mêmes marques que la carte.
 export function useMarquage(donnees) {
   const saisies = useSaisies()
