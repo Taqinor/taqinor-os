@@ -654,6 +654,7 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
           {callPhone && (
             <a
               className="lw-rail-contact-link" href={`tel:${callPhone}`}
+              data-aide={exemple ? 'geste-noter-appel' : undefined}
               onClick={(e) => {
                 if (!leadId) return
                 e.preventDefault()

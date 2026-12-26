@@ -11,14 +11,16 @@ import {
 } from 'lucide-react'
 import { telHref, waHref } from '../../../lib/contactLinks'
 import {
-  BOUTON, JETONS, OR, PANNEAU, TITRE, aFaire, chemin, dateDite, estTechnicien, heure, prenomDe, useActionDoree, useMoi,
+  BOUTON, JETONS, OR, PANNEAU, TITRE, aFaire, chemin, dateDite, estTechnicien, heure, prenomDe, retourDuMetier, useActionDoree, useMoi,
 } from './commun'
+import { usePourLeCompte } from './acces'
 import CartePriseEnMain from './CartePriseEnMain'
 import EtatsDeFin from './EtatsDeFin'
 import Nouvelles from './Nouvelles'
 import PanneauAide from './PanneauAide'
 import { remettrePlusTard, signalerOuverture } from './priseEnMainApi'
 import useFicheExemple from './useFicheExemple'
+import { surLaFiche, designerDesQuIlParait, useViser } from './viser'
 import { getApiError } from '../../../lib/apiError'
 import { ecrireStockage } from '../../../lib/stockageBestEffort'
 
@@ -144,6 +146,7 @@ function premierJour(donnees, userId) {
 
 function EtatCourant({ donnees, ouvrir }) {
   const action = useActionDoree()
+  const { viser } = useViser()
   const date = dateDite(new Date().toISOString(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
   const journee = estTechnicien(donnees)
     ? donnees.paliers.flatMap((p) => p.gestes).find((g) => g.cle === 'ouvrir_ma_journee')
@@ -153,6 +156,10 @@ function EtatCourant({ donnees, ouvrir }) {
   const enCours = tous.find((g) => g.cle === donnees.geste_suivant && aFaire(g)) ?? tous.find(aFaire)
   const autre = !journee && enCours && enCours.cle !== 'ouvrir_file_du_jour' ? enCours : null
   const cible = journee ?? autre
+  const retour = retourDuMetier(donnees)
+  const file = retour.vers === '/crm/relances'
+  // Z18 A3-01 — à l'arrivée, le geste en cours est amené sous les yeux.
+  const toucher = (clic) => { if (autre) viser(autre, clic); ouvrir(cible) }
   return (
     <div className={`${JETONS} mx-auto flex w-full max-w-[480px] flex-col gap-2`}>
       <div>
@@ -161,9 +168,9 @@ function EtatCourant({ donnees, ouvrir }) {
       </div>
       {/* Elle est venue la lire : « Plus tard » déjà dit ne la replie pas ici. */}
       <CartePriseEnMain variante="paliers" donnees={{ ...donnees, plus_tard_le: null }} />
-      <Link to={cible ? chemin(cible) : '/crm/relances'} onClick={cible ? () => ouvrir(cible) : undefined}
+      <Link to={cible ? chemin(cible) : retour.vers} onClick={cible ? toucher : undefined}
         className={`${action} !rounded-2xl !text-[17px]`}>
-        {journee ? 'Ouvrir ma journée' : autre ? 'Le faire maintenant' : 'Ouvrir ma file du jour'}<ArrowRight size={18} aria-hidden="true" />
+        {journee ? 'Ouvrir ma journée' : autre ? 'Le faire maintenant' : file ? 'Ouvrir ma file du jour' : retour.libelle}<ArrowRight size={18} aria-hidden="true" />
       </Link>
     </div>
   )
@@ -174,7 +181,7 @@ export default function BienvenuePage({ lire }) {
   const prenom = useSelector((s) => s.auth.user?.first_name)
   const userId = useSelector((s) => s.auth.user?.id)
   const societe = useSelector((s) => s.parametres?.profile?.nom)
-  const donnees = useMoi(lire)
+  const donnees = usePourLeCompte(useMoi(lire))
   const bienvenue = Boolean(donnees) && premierJour(donnees, userId)
   const exemple = useFicheExemple(bienvenue && !estTechnicien(donnees))
   const [refus, setRefus] = useState(null)
@@ -198,6 +205,8 @@ export default function BienvenuePage({ lire }) {
   const ouvrir = (g) => { Promise.resolve(signalerOuverture(g.cle)).catch(() => {}) }
   // La fiche d'exemple n'est annoncée que si sa route a répondu.
   const proposee = exemple.fiche !== undefined
+  // Z18 A3-01 — sur la fiche ouverte, on montre le geste qui suit celui que l'essai vient de cocher.
+  const suivant = premier.gestes.find((g) => g !== aEssayer && g.etat === 'a_faire' && surLaFiche(g))
   const essayer = async () => {
     ouvrir(aEssayer)
     setRefus(null)
@@ -205,6 +214,7 @@ export default function BienvenuePage({ lire }) {
     try {
       const fiche = exemple.fiche ?? await exemple.creer()
       navigate(`/crm/leads/${fiche.lead}`, { state: { avisExemple: fiche.avis } })
+      if (suivant) designerDesQuIlParait(suivant)
     } catch (erreur) {
       setRefus(getApiError(erreur).message)
       setEnCours(false)
@@ -226,7 +236,7 @@ export default function BienvenuePage({ lire }) {
         <h1 id="bienvenue-titre" className={`${TITRE} mt-2 text-[40px] font-bold leading-[1.08] !tracking-[-0.03em] lg:text-[58px]`}>
           Bienvenue<br />{prenom}
         </h1>
-        <p className="m-0 mt-6 text-lg leading-[1.55]">
+        <p className="m-0 mt-6 text-base leading-[1.55] lg:text-lg">
           {societe ? `Bienvenue chez ${societe}. ` : ''}Prenez vos marques à votre rythme{referent ? `, ${prenomDe(referent.nom)} est avec vous` : ''}.
         </p>
         {par && <p className="m-0 mt-2 text-[13px] text-[color:var(--l)]">{par} vous a ouvert cette prise en main.</p>}
@@ -250,7 +260,7 @@ export default function BienvenuePage({ lire }) {
                   <span className="block text-[13px] text-[color:var(--d)]">{g.pourquoi}</span>
                 </span>
                 {(g.etat === 'sait_deja' || g.etat === 'fait') && (
-                  <span className="flex h-[26px] flex-none items-center rounded-[9px] bg-[var(--p)] px-2.5 text-xs font-semibold text-[color:var(--d)]">
+                  <span className="flex h-[26px] flex-none items-center rounded-[9px] bg-[var(--p)] px-2.5 text-[13px] font-semibold text-[color:var(--d)]">
                     {g.etat === 'fait' ? 'Fait' : 'Vous savez déjà'}
                   </span>
                 )}
@@ -261,7 +271,10 @@ export default function BienvenuePage({ lire }) {
         <div className="min-h-4 flex-1" />
         {proposee ? (
           <>
-            <button type="button" onClick={essayer} disabled={enCours} className={OR}>Essayer sur la fiche d’exemple<ArrowRight size={18} aria-hidden="true" /></button>
+            {/* Z18 A3-10 — au téléphone, l'action dorée reste dans le premier écran. */}
+            <div className="flex flex-col max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:bg-[var(--s)] max-lg:py-2">
+              <button type="button" onClick={essayer} disabled={enCours} className={OR}>Essayer sur la fiche d’exemple<ArrowRight size={18} aria-hidden="true" /></button>
+            </div>
             {refus && <p role="alert" className="m-0 mt-2 text-center text-[13px] font-semibold text-destructive">{refus}</p>}
             <p className="m-0 mt-2 text-center text-[13px] text-[color:var(--l)]">Une fausse fiche, rien que pour vous. Elle n’entre dans aucun chiffre.</p>
           </>

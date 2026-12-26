@@ -3,15 +3,22 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, useLocation } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, MemoryRouter, useLocation } from 'react-router-dom'
 import contrat from '../../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_moi.json'
 import CartePriseEnMain from './CartePriseEnMain'
 import PanneauAide from './PanneauAide'
 import { creerFicheExemple, lireFicheExemple, signalerOuverture } from './priseEnMainApi'
-import { LIEUX } from './commun'
+import { LIEUX, chemin } from './commun'
 import { useViser } from './viser'
 import { nomEcran } from './nomEcran'
 import { tailles } from './taillesEcrites'
+// Z18 A3-02 — les écrans où vivent les repères (lus comme texte).
+import relancesPage from '../../../pages/crm/RelancesSuiviPage.jsx?raw'
+import identityRail from '../../crm/workspace/IdentityRail.jsx?raw'
+import sectionVisite from '../../crm/workspace/sections/SectionVisite.jsx?raw'
+import devisTab from '../../crm/workspace/DevisTab.jsx?raw'
+import visiteTab from '../../crm/workspace/VisiteTab.jsx?raw'
 
 vi.mock('./priseEnMainApi', () => ({
   lirePriseEnMain: vi.fn(),
@@ -122,10 +129,75 @@ describe('Le bouton doré de la carte', () => {
     await waitFor(() => expect(cible).toHaveFocus())
   })
 
-  it('depuis un autre écran : y mène', async () => {
-    monter(<CartePriseEnMain variante="paliers" lire={lire} />, '/apps')
+  // Z18 A3-01 — l'écran d'arrivée se lit après le clic : le repère est montré dès qu'il paraît.
+  it('depuis un autre écran : y mène et montre le repère dès qu’il paraît', async () => {
+    const Relances = () => {
+      const { pathname } = useLocation()
+      const [lue, setLue] = useState(false)
+      useEffect(() => {
+        if (pathname !== '/crm/relances') return undefined
+        const t = setTimeout(() => setLue(true), 50)
+        return () => clearTimeout(t)
+      }, [pathname])
+      return lue ? <button type="button" data-aide="geste-envoyer-whatsapp">WhatsApp de la ligne</button> : null
+    }
+    monter(<><CartePriseEnMain variante="paliers" lire={lire} /><Relances /></>, '/apps')
     await userEvent.click(await screen.findByRole('link', { name: /Envoyer le message WhatsApp/ }))
     expect(ou()).toBe('/crm/relances')
+    const cible = await screen.findByRole('button', { name: 'WhatsApp de la ligne' })
+    await waitFor(() => expect(cible).toHaveFocus())
+  })
+
+  // Z18 A3-01 — la page s'allonge après coup (fiche lue, consigne posée) : le repère reparti
+  // hors de l'écran est ramené ; la main posée sur l'écran arrête ce recadrage.
+  const repousse = async () => {
+    const vu = vi.fn()
+    monter(
+      <>
+        <CartePriseEnMain variante="bureau" lire={lire} />
+        <button type="button" data-aide="geste-envoyer-whatsapp" ref={(n) => {
+          if (!n) return
+          n.scrollIntoView = vu
+          n.getBoundingClientRect = () => ({ top: window.innerHeight + 300, bottom: window.innerHeight + 344 })
+        }}>WhatsApp</button>
+      </>,
+    )
+    await userEvent.click(await dore())
+    expect(vu).toHaveBeenCalledTimes(1)
+    return vu
+  }
+
+  it('le repère repoussé hors de l’écran est ramené en vue', async () => {
+    const vu = await repousse()
+    await waitFor(() => expect(vu.mock.calls.length).toBeGreaterThan(1))
+  })
+
+  // Au téléphone, la zone de la fiche s'arrête avant le bas de la fenêtre : le repère peut y
+  // être masqué alors que ses coordonnées sont dans la fenêtre.
+  it('le repère dans la fenêtre mais masqué est ramené en vue', async () => {
+    document.elementFromPoint = () => document.body
+    const vu = vi.fn()
+    monter(
+      <>
+        <CartePriseEnMain variante="bureau" lire={lire} />
+        <button type="button" data-aide="geste-envoyer-whatsapp" ref={(n) => {
+          if (!n) return
+          n.scrollIntoView = vu
+          n.getBoundingClientRect = () => ({ top: 636, bottom: 657, left: 30, width: 90, height: 21 })
+        }}>WhatsApp</button>
+      </>,
+    )
+    await userEvent.click(await dore())
+    try {
+      await waitFor(() => expect(vu.mock.calls.length).toBeGreaterThan(1))
+    } finally { delete document.elementFromPoint }
+  })
+
+  it('la personne fait défiler : on ne ramène plus', async () => {
+    const vu = await repousse()
+    window.dispatchEvent(new Event('wheel'))
+    await new Promise((fini) => { setTimeout(fini, 900) })
+    expect(vu).toHaveBeenCalledTimes(1)
   })
 
   it('technicien : un bouton éteint se montre par ce qui l’entoure', async () => {
@@ -305,5 +377,60 @@ describe('Le technicien n’est jamais dans une impasse (C01, C02)', () => {
   it('la carte nomme le vrai endroit, pas « Ma journée »', () => {
     expect(nomEcran(gesteDe('signaler_reserve'))).toBe('le chantier du jour')
     expect(nomEcran(gesteDe('cloturer_chantier'))).toBe('la fin de journée')
+  })
+})
+
+describe('Z18 A3-02/07/09 — une destination par geste de la commerciale', () => {
+  const gestes = donnees.paliers.flatMap((p) => p.gestes)
+  // Le geste → l'écran qui porte son repère, et ce qui s'ouvre sur la fiche pour le montrer.
+  const DESTINATIONS = {
+    noter_appel: { ecran: identityRail },
+    envoyer_whatsapp: { ecran: identityRail },
+    fixer_rappel: { ecran: identityRail },
+    planifier_visite: { ecran: sectionVisite },
+    creer_devis: { ecran: devisTab, onglet: 'devis' },
+    voir_pdf_devis: { ecran: devisTab, onglet: 'devis' },
+    envoyer_devis: { ecran: devisTab, onglet: 'devis' },
+    terminer_visite: { ecran: visiteTab, onglet: 'visite' },
+  }
+  // La file du jour a son propre écran ; les deux derniers, la fiche d'exemple ne les permet pas.
+  const AILLEURS = ['ouvrir_file_du_jour', 'noter_decision', 'encaisser_paiement']
+  const Aller = ({ geste }) => {
+    const { viser } = useViser()
+    return <Link to={chemin(geste)} onClick={(clic) => viser(geste, clic)}>Y aller</Link>
+  }
+  // La section « Visite technique » du centre, repliée comme sur la vraie fiche.
+  const Centre = () => {
+    const [ouverte, setOuverte] = useState(false)
+    if (!useLocation().pathname.startsWith('/crm/leads/')) return null
+    return (
+      <div className="lw-center"><section data-nav-id="visite">
+        <button type="button" className="lw-section-head" aria-expanded={ouverte} onClick={() => setOuverte(true)}>Visite</button>
+        {ouverte && <button type="button" data-aide="geste-planifier-visite">Planifier</button>}
+      </section></div>
+    )
+  }
+
+  beforeEach(() => { vi.clearAllMocks(); lireFicheExemple.mockResolvedValue({ fiche: { lead: 103 } }) })
+
+  it('la table couvre tous les gestes du contrat', () => {
+    expect([...Object.keys(DESTINATIONS), ...AILLEURS].sort()).toEqual(gestes.map((g) => g.cle).sort())
+    expect(relancesPage).toContain('geste-ouvrir-file-du-jour')
+  })
+
+  it.each(Object.keys(DESTINATIONS))('%s : mène à la fiche d’exemple, qui porte son repère', async (cle) => {
+    const geste = gestes.find((g) => g.cle === cle)
+    const { ecran, onglet } = DESTINATIONS[cle]
+    expect(ecran).toMatch(new RegExp(`${geste.ancre}['"]`))
+    const demandes = []
+    const noter = (e) => demandes.push(e.detail.onglet)
+    window.addEventListener('lw:open-onglet', noter)
+    try {
+      monter(<><Aller geste={geste} /><Centre /></>, '/prise-en-main/gestes')
+      await userEvent.click(screen.getByRole('link', { name: 'Y aller' }))
+      await waitFor(() => expect(ou()).toBe('/crm/leads/103'))
+      if (onglet) await waitFor(() => expect(demandes).toContain(onglet))
+      if (cle === 'planifier_visite') await waitFor(() => expect(screen.getByRole('button', { name: 'Planifier' })).toHaveFocus())
+    } finally { window.removeEventListener('lw:open-onglet', noter) }
   })
 })

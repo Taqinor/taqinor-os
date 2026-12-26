@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, cleanup } from '@testing-library/react'
+import { render, screen, cleanup, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { Provider } from 'react-redux'
@@ -34,7 +34,7 @@ const PREMIER_JOUR = {
   })),
 }
 
-function monter(reponse = PREMIER_JOUR) {
+function monter(reponse = PREMIER_JOUR, fiche = null, relances = <p>Relances</p>) {
   const lire = vi.fn(() => Promise.resolve(reponse))
   const store = configureStore({
     reducer: { auth: (s = { user: { id: 7, first_name: 'Yasmine' } }) => s, parametres: (s = { profile: { nom: 'Société Démo' } }) => s },
@@ -45,7 +45,8 @@ function monter(reponse = PREMIER_JOUR) {
         <Routes>
           <Route path="/prise-en-main" element={<BienvenuePage lire={lire} />} />
           <Route path="/apps" element={<p>Accueil</p>} />
-          <Route path="/crm/leads/:id" element={<p>Fiche ouverte</p>} />
+          <Route path="/crm/relances" element={relances} />
+          <Route path="/crm/leads/:id" element={<><p>Fiche ouverte</p>{fiche}</>} />
         </Routes>
       </MemoryRouter>
     </Provider>,
@@ -78,6 +79,29 @@ describe('BienvenuePage', () => {
     await userEvent.click(bouton)
     expect(creerFicheExemple).toHaveBeenCalledTimes(1)
     expect(await screen.findByText('Fiche ouverte')).toBeTruthy()
+  })
+
+  // Z18 A3-01 — arrivée sur la fiche d'exemple, le geste suivant est amené sous les yeux.
+  it('Essayer montre sur la fiche le geste qui suit', async () => {
+    creerFicheExemple.mockResolvedValue({ fiche: FICHE })
+    monter(PREMIER_JOUR, <button type="button" data-aide="geste-noter-appel">Numéro de la fiche</button>)
+    await userEvent.click(await essayer())
+    const cible = await screen.findByRole('button', { name: 'Numéro de la fiche' })
+    await waitFor(() => expect(cible).toHaveFocus())
+  })
+
+  // Z18 A3-10 — à 390×844 le bouton doré tombait à y=942 : au téléphone il reste en bas d'écran.
+  it('au téléphone, l’action dorée reste dans le premier écran', async () => {
+    monter()
+    const bouton = await essayer()
+    expect(bouton.parentElement.className.split(' ')).toEqual(expect.arrayContaining(['max-lg:sticky', 'max-lg:bottom-0']))
+  })
+
+  // Z18 A3-11 — la commerciale voyait six tailles de texte.
+  it('Commercial : pas plus de cinq tailles de texte au téléphone (K15)', async () => {
+    monter()
+    await essayer()
+    expect(tailles(document.body).length).toBeLessThanOrEqual(5)
   })
 
   it('le refus du serveur est dit près du bouton', async () => {
@@ -175,6 +199,15 @@ describe('BienvenuePage', () => {
     expect(action.getAttribute('href')).toBe('/crm/relances')
     const dorees = [...container.querySelectorAll('a, button')].filter((el) => el.className.includes('bg-[#e2b54a]'))
     expect(dorees).toEqual([action])
+  })
+
+  // Z18 A3-01 — « Le faire maintenant » de la page montre le geste sur l'écran d'arrivée.
+  it('après le premier jour : « Le faire maintenant » montre le geste à l’arrivée', async () => {
+    monter(contrat.exemple, null, <button type="button" data-aide="geste-envoyer-whatsapp">WhatsApp de la ligne</button>)
+    await etatCourant()
+    await userEvent.click(screen.getByRole('link', { name: 'Le faire maintenant' }))
+    const cible = await screen.findByRole('button', { name: 'WhatsApp de la ligne' })
+    await waitFor(() => expect(cible).toHaveFocus())
   })
 
   it('après le premier jour, la file pas encore ouverte : le bouton le dit (A2-15)', async () => {

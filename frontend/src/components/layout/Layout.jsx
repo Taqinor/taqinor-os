@@ -26,6 +26,7 @@ import { useTachesActives } from '../../features/taches/presence/useTachesActive
 import TachesPresence from '../../features/taches/presence/TachesPresence'
 import { useMoi } from '../../features/onboarding/priseEnMain/commun'
 import { lirePriseEnMain } from '../../features/onboarding/priseEnMain/priseEnMainApi'
+import { useRelireApresEnvoi } from '../../features/onboarding/priseEnMain/usePriseEnMain'
 import { isPortalUser } from '../../features/portail/portalScope'
 import { useModuleActif } from '../../hooks/useModuleActif'
 
@@ -80,6 +81,7 @@ function usePriseEnMainCoquille(user, connecte, pathname) {
   const interne = allumee && connecte && user?.id != null && !isPortalUser(user)
   const compte = interne ? user.id : null
   const frais = useMoi(interne ? lirePriseEnMain : sansAide, `${compte}:${pathname}`)
+  useRelireApresEnvoi()
   const garde = memoire.compte === compte ? memoire.donnees : undefined
   const donnees = frais === undefined ? garde : frais
   useEffect(() => { if (frais !== undefined) memoire = { compte, donnees: frais } }, [compte, frais])

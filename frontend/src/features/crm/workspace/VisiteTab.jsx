@@ -106,7 +106,7 @@ function CarteVisiteRiche({ visite, ligne, onOuvrir, onMessage, children }) {
   )
 }
 
-export default function VisiteTab({ leadId }) {
+export default function VisiteTab({ leadId, exemple }) {
   const navigate = useNavigate()
   const [visites, setVisites] = useState([])
   const [loading, setLoading] = useState(true)
@@ -204,9 +204,10 @@ export default function VisiteTab({ leadId }) {
         <p className="text-sm text-muted-foreground">Aucune visite technique planifiée pour ce lead.</p>
       ) : (
         <ul className="space-y-2">
-          {visites.map((v) => (
+          {visites.map((v, i) => (
             <li key={v.id}>
               <Card
+                data-aide={exemple && i === 0 ? 'geste-terminer-visite' : undefined}
                 className="cursor-pointer p-3 text-sm hover:border-primary/50"
                 onClick={() => navigate(`/visites/${v.id}`)}
               >

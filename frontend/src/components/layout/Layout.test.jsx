@@ -48,6 +48,8 @@ import { todayLocalIso } from '../../lib/dateLocale'
 import { reponseContrat } from '../../test/fixtures/contractSamples'
 import { lirePriseEnMain } from '../../features/onboarding/priseEnMain/priseEnMainApi'
 import priseEnMain from '../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_moi.json'
+import { fieldOutbox } from '../../features/installations/offline/fieldOutbox'
+import { CHANGEMENT } from '../../features/onboarding/priseEnMain/copieLocale'
 
 // Store minimal (`auth` : droits du compte connecté, compte hérité par défaut).
 function makeStore(auth = {}) {
@@ -413,5 +415,19 @@ describe('Layout — prise en main (PEM33)', () => {
 
     await ouvrir('/apps', { id: 46 })
     expect(screen.getByRole('button', { name: '? Aide' })).toBeInTheDocument()
+  })
+
+  it('Z18 — la file hors ligne part : « ? Aide » relit le serveur, une seule fois', async () => {
+    const attendre = () => act(() => new Promise((r) => setTimeout(r, 30)))
+    const file = vi.spyOn(fieldOutbox, 'pending').mockResolvedValue([{ id: 'op-1' }])
+    await ouvrir('/crm/leads', { id: 47 })
+    await attendre()
+    expect(lirePriseEnMain).toHaveBeenCalledTimes(1)
+    file.mockResolvedValue([]) // la saisie gardée est partie
+    act(() => { window.dispatchEvent(new Event(CHANGEMENT)) })
+    await attendre()
+    await attendre()
+    expect(lirePriseEnMain).toHaveBeenCalledTimes(2)
+    file.mockRestore()
   })
 })

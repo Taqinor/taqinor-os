@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { getApiError } from '../../../lib/apiError'
 import { chemin, estTechnicien } from './commun'
 import useFicheExemple from './useFicheExemple'
-import { SUR_LA_FICHE, designerDesQuIlParait } from './viser'
+import { surLaFiche, designerDesQuIlParait } from './viser'
 
 const BOUTON = 'mt-1 flex min-h-11 w-full cursor-pointer items-center justify-center rounded-xl border border-solid border-[var(--t)] bg-[var(--s)] px-3 text-sm font-semibold text-[color:var(--e)]'
 
@@ -21,7 +21,7 @@ function OuvrirExemple({ geste, onAller }) {
       const f = fiche ?? await creer()
       onAller?.()
       navigate(`/crm/leads/${f.lead}`, fiche ? undefined : { state: { avisExemple: f.avis } })
-      if (SUR_LA_FICHE.includes(geste.cle)) designerDesQuIlParait(geste)
+      if (surLaFiche(geste)) designerDesQuIlParait(geste)
     } catch (erreur) {
       setRefus(getApiError(erreur).message)
       setEnCours(false)
@@ -37,8 +37,8 @@ function OuvrirExemple({ geste, onAller }) {
 
 export default function GesteAbsent({ geste, donnees, onAller }) {
   const technicien = estTechnicien(donnees)
-  // La fiche d'exemple porte les gestes de la file du jour, pas ceux des autres écrans.
-  const exemple = !technicien && chemin(geste) === '/crm/relances'
+  // La fiche d'exemple porte les gestes de la commerciale ; la file du jour s'y lit aussi.
+  const exemple = !technicien && (surLaFiche(geste) || chemin(geste) === '/crm/relances')
   const suite = technicien
     ? 'Il apparaît quand un chantier de votre journée est ouvert.'
     : exemple ? 'Essayez-le sur la fiche d’exemple.' : 'Il apparaît dès qu’une ligne de la liste le permet.'

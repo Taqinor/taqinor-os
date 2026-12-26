@@ -201,6 +201,14 @@ describe('LW19 — ContextRail : onglets + badges', () => {
       expect(screen.getByRole('checkbox', { name: /Sélectionner DEV-2026-001 pour WhatsApp/ })).toHaveFocus()
     })
   })
+
+  it('A3-02 — « lw:open-onglet » ouvre l’onglet demandé, et ignore un nom inconnu', async () => {
+    renderWithStore(<ContextRail {...baseProps()} />)
+    window.dispatchEvent(new CustomEvent('lw:open-onglet', { detail: { onglet: 'visite' } }))
+    await waitFor(() => expect(screen.getByRole('tab', { name: /visite/i })).toHaveAttribute('data-state', 'active'))
+    window.dispatchEvent(new CustomEvent('lw:open-onglet', { detail: { onglet: 'nimporte' } }))
+    expect(screen.getByRole('tab', { name: /visite/i })).toHaveAttribute('data-state', 'active')
+  })
 })
 
 // LW43 — garde d'identité sur les compteurs d'onglets (Activités/Pièces) :
