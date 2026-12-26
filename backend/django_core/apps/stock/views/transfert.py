@@ -7,6 +7,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework import serializers
 from core.champs_stricts import ChaineStricte
+from ..droits_magasin import PeutSortirDuStock
 from ..erreurs_achats import EtatIncompatible, statut_refus_metier
 from ..openapi_helpers import P, STR, corps
 from ..utils.params import ID_MAX, corps_objet, types_corps_ou_400
@@ -75,7 +76,9 @@ class TransfertStockViewSet(IdempotentCreateMixin, CompanyScopedModelViewSet):  
         # chaque action NTRET7 est listée explicitement ici.
         if self.action in READ_ACTIONS + ['bon_pdf']:
             return [LectureDuModule()]
-        if self.action in ('create', 'demander', 'expedier', 'receptionner'):
+        if self.action in ('create', 'expedier', 'receptionner'):
+            return [PeutSortirDuStock()]
+        if self.action == 'demander':  # une demande ne déplace rien
             return [HasPermissionOrLegacy('stock_mouvement')()]
         return [IsAdminRole()]
 

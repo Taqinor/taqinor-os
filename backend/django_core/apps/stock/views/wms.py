@@ -23,6 +23,7 @@ from ..utils.params import (
     id_requete_ou_400, statut_requete_ou_400, texte_sans_nul_ou_400, types_corps_ou_400, valeur_unique_ou_400,
 )
 from ..corps_achats import UniteAjouterLigneCorps, UniteControlerScanCorps, valider_corps
+from ..droits_magasin import PeutSortirDuStock
 from ..erreurs_achats import (
     ConflitEtat, EtatIncompatible, debordement_compteur_en_409, statut_refus_metier)
 from authentication.permissions import (
@@ -298,9 +299,10 @@ class UniteLogistiqueViewSet(CompanyScopedModelViewSet):
     def get_permissions(self):
         if self.action in READ_ACTIONS + ['etiquette_pdf', 'export_asn']:
             return [LectureDuModule()]
+        if self.action == 'deplacer':  # déplace du stock de casier à casier
+            return [IsResponsableOrAdmin(), PeutSortirDuStock()]
         if self.action in WRITE_ACTIONS + [
-                'sceller', 'ajouter_ligne', 'controler_scan', 'deplacer',
-                'import_asn']:
+                'sceller', 'ajouter_ligne', 'controler_scan', 'import_asn']:
             return [IsResponsableOrAdmin(), DroitDeLaGrille('stock_mouvement')()]  # ADRG35
         return [PeutSupprimerStock() if self.action == 'destroy' else IsAdminRole()]  # ADRG44
 
