@@ -17,7 +17,7 @@ from apps.installations.models import (
 )
 from apps.roles.models import Role
 from apps.roles.permissions_registre import SCOPE_SELF
-from apps.stock.bilan_chantier import reste_charge
+from apps.stock.bilan_chantier import reste_charge, restes_charges
 from apps.stock.lieux import soldes_par_lieu
 from apps.stock.models import (
     AchatsParametres, ContexteMouvement, EmplacementStock, GesteStock, MouvementStock, PointAVerifier, Produit,
@@ -448,3 +448,10 @@ class RendreTests(BaseGestes):
         suite = api.get(f'{ROUTE}a-rendre/?page=2&page_size=1').data
         self.assertEqual((suite['count'], suite['next'], len(suite['results'])), (2, None, 1))
         self.assertEqual(suite['results'][0]['installation']['nom'], 'Villa Idrissi')
+        chantiers = [self.villa, ancien, rendu, a_venir]
+        with CaptureQueriesContext(connection) as un:
+            reste_charge(self.co, self.villa)
+        with CaptureQueriesContext(connection) as plusieurs:
+            restes = restes_charges(self.co, chantiers)
+        self.assertLessEqual(len(plusieurs), len(un))
+        self.assertEqual(restes, {c.pk: reste_charge(self.co, c) for c in chantiers})

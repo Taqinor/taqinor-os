@@ -9,14 +9,23 @@ sorti du stock la quitte sans second mouvement (``services_sortie.vidages``).
 def reste_charge(company, installation):
     """``{(produit_id, emplacement_id): quantité}`` encore dans une camionnette
     pour ce chantier (lignes à zéro absentes)."""
+    return restes_charges(company, [installation])[installation.pk]
+
+
+def restes_charges(company, installations):
+    """``{installation_id: reste_charge}`` : un nombre fixe de requêtes."""
     from .camionnettes_chargees import portages
     from .models import GesteStock, LigneGeste
+    restes = {i.pk: {} for i in installations}
     chargees = set(LigneGeste.objects.filter(
-        geste__company=company, geste__installation=installation, geste__type=GesteStock.Type.CHARGEMENT,
+        geste__company=company, geste__installation__in=restes, geste__type=GesteStock.Type.CHARGEMENT,
         geste__annule_par__isnull=True).values_list('produit_id', 'geste__destination_id'))
     portes = portages(company, {produit for produit, _lieu in chargees}, {lieu for _produit, lieu in chargees})
-    restes = {cle: portage.par_chantier().get(installation.pk, 0) for cle, portage in portes.items()}
-    return {cle: q for cle, q in restes.items() if q > 0}
+    for cle, portage in portes.items():
+        for chantier, quantite in portage.par_chantier().items():
+            if chantier in restes:
+                restes[chantier][cle] = quantite
+    return restes
 
 
 def bilans(company, installations, sauf_geste=None):

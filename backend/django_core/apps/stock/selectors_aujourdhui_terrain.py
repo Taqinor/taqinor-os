@@ -158,11 +158,11 @@ def _chantiers_a_rendre(user):
 
 def a_rendre(user):
     """Ce qui est encore dans une camionnette pour un chantier commencé."""
-    from .bilan_chantier import reste_charge
+    from .bilan_chantier import restes_charges
     from .models import EmplacementStock, Produit
     company = user.company
     chantiers = _chantiers_a_rendre(user)
-    restes = {c.pk: reste_charge(company, c) for c in chantiers}
+    restes = restes_charges(company, chantiers)
     lieux = {e.pk: e for e in EmplacementStock.objects.filter(
         company=company, pk__in={lieu for r in restes.values() for _p, lieu in r})
         .select_related('profil__equipe')}
