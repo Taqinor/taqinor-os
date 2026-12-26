@@ -60,24 +60,30 @@ export const aFaire = (g) => g.etat === 'a_faire' || g.etat === 'nouveau'
 // Ce qui reste à proposer : un geste fait sur ce téléphone, en file d'envoi, ne l'est plus.
 export const reste = (g) => aFaire(g) && !g.attente
 /* C-17, K21 — le SEUL décompte de la prise en main : un « savait déjà » n'est
-   ni fait ni à faire. `gestes` : ceux d'un palier, ou de plusieurs. */
+   ni fait ni à faire. `gestes` : ceux d'un palier, ou de plusieurs.
+   K11/B4-06 — un « nouveau » est arrivé après coup : il s'annonce à part (`annexe`), sans rouvrir
+   un palier fait. */
 export function decompte(gestes) {
+  const nouveaux = gestes.filter((g) => g.etat === 'nouveau').length
   const sus = gestes.filter((g) => g.etat === 'sait_deja').length
   const faits = gestes.filter((g) => g.etat === 'fait').length
-  const total = gestes.length - sus
+  const total = gestes.length - sus - nouveaux
   // Fait sur ce téléphone, pas encore reçu : compté à part, jamais comme une preuve (C11).
-  const enAttente = gestes.filter((g) => g.attente && aFaire(g)).length
+  const enAttente = gestes.filter((g) => g.attente && g.etat === 'a_faire').length
   const dits = faits + enAttente
   const aEnvoyer = enAttente ? `dont ${enAttente} à envoyer` : ''
   const dejaSus = sus ? `${sus} déjà ${sus > 1 ? 'sus' : 'su'}` : ''
+  const annexe = [nouveaux ? `${nouveaux} ${nouveaux > 1 ? 'nouveaux' : 'nouveau'}` : '', dejaSus]
+    .filter(Boolean).join(' · ')
   return {
-    faits, dits, aEnvoyer, sus, total, dejaSus,
+    faits, dits, aEnvoyer, sus, total, annexe,
     restants: total - faits,
     fini: total > 0 && faits === total,
     // Sans rien à compter, pas de « 0 sur 0 ».
-    texte: [total ? `${dits} sur ${total}` : '', aEnvoyer, dejaSus].filter(Boolean).join(' · '),
+    texte: [total ? `${dits} sur ${total}` : '', aEnvoyer, annexe].filter(Boolean).join(' · '),
   }
 }
+export const PASTILLE_NOUVEAU = 'inline-flex h-6 items-center rounded-full bg-[var(--a)] px-2.5 text-xs font-bold text-[color:var(--at)]'
 export const prenomDe = (nom) => (nom ?? '').split(' ')[0]
 
 /* Z10 N-09 — validée et rien de nouveau : l'état de fin se voit une fois sur ce poste, puis plus

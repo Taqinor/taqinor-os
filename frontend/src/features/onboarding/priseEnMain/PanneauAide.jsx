@@ -6,7 +6,7 @@ import { Check, ChevronLeft, ChevronRight, MessageCircle, Minus, Phone, Search, 
 import useEstTelephone from '../../../hooks/useEstTelephone'
 import { telHref, waHref } from '../../../lib/contactLinks'
 import {
-  BOUTON, JETONS, OR, PANNEAU, PHRASE_VRAI_CLIENT, TITRE, aFaire, chemin, dateDite, decompte, estTechnicien, heure,
+  BOUTON, JETONS, OR, PANNEAU, PASTILLE_NOUVEAU, PHRASE_VRAI_CLIENT, TITRE, aFaire, chemin, dateDite, decompte, estTechnicien, heure,
   jour, prenomDe, proposeAide, recouvrirEcran, reglerAide, reste, signalerClic, surUnVraiClient, useMoi,
 } from './commun'
 import GesteAbsent from './GesteAbsent'
@@ -160,6 +160,7 @@ function AideTelephone({ donnees, ecran, onFermer, croix }) {
           {ici.length ? (
             <div className={courant ? CARTE : `${CARTE} !py-1`}>
               {courant && (<>
+                {courant.etat === 'nouveau' && <span className={`${PASTILLE_NOUVEAU} mb-2`}>Nouveau</span>}
                 <p className="m-0 text-[17px] font-semibold">{courant.titre}</p>
                 <p className="m-0 mb-3 mt-1 text-[color:var(--d)]">{courant.pourquoi}</p>
                 {sansCible(courant) ? <p className="m-0 mb-1 font-semibold">{PHRASE_VRAI_CLIENT}</p>
@@ -203,15 +204,15 @@ function AideTelephone({ donnees, ecran, onFermer, croix }) {
           <h3 className="m-0 mb-2 text-[17px] font-semibold">Ma prise en main</h3>
           <dl className="m-0 flex gap-2">
             {donnees.paliers.map((p) => {
-              const { dits: n, total, fini, dejaSus, aEnvoyer } = decompte(p.gestes)
+              const { dits: n, total, fini, annexe, aEnvoyer } = decompte(p.gestes)
               return (
                 <div key={p.cle} className="min-w-0 flex-1">
                   <dt className="text-[13px] text-[color:var(--d)]">{p.titre}</dt>
-                  <dd className="m-0 flex items-center gap-1 text-[22px] font-bold">{total ? `${n} sur ${total}` : dejaSus}
+                  <dd className="m-0 flex items-center gap-1 text-[22px] font-bold">{total ? `${n} sur ${total}` : annexe}
                     {fini && <Check size={16} strokeWidth={3} aria-label="terminé" className="text-[color:var(--v)]" />}
                   </dd>
                   {aEnvoyer && <dd className="m-0 text-[13px] text-[color:var(--d)]">{aEnvoyer}</dd>}
-                  {total > 0 && dejaSus && <dd className="m-0 text-[13px] text-[color:var(--l)]">{dejaSus}</dd>}
+                  {total > 0 && annexe && <dd className="m-0 text-[13px] text-[color:var(--l)]">{annexe}</dd>}
                 </div>
               )
             })}
@@ -262,7 +263,7 @@ export default function PanneauAide({ donnees: recues, ecran, onFermer }) {
       <Nouvelles donnees={donnees} className="mt-3 flex-none" />
       <div className="mb-2 mt-3 flex items-baseline justify-between gap-2 text-[13px]">
         <h3 className="m-0 text-[13px] font-semibold">Les gestes de cet écran</h3>
-        {compte && <span className="text-[color:var(--d)]">{compte.total ? <><strong className="text-[color:var(--e)]">{compte.dits} sur {compte.total}</strong>{duJour && ' aujourd’hui'}{compte.aEnvoyer && ` · ${compte.aEnvoyer}`}{compte.dejaSus && ` · ${compte.dejaSus}`}</> : compte.dejaSus}</span>}
+        {compte && <span className="text-[color:var(--d)]">{compte.total ? <><strong className="text-[color:var(--e)]">{compte.dits} sur {compte.total}</strong>{duJour && ' aujourd’hui'}{compte.aEnvoyer && ` · ${compte.aEnvoyer}`}{compte.annexe && ` · ${compte.annexe}`}</> : compte.annexe}</span>}
       </div>
       {ici.length ? liste(ici, courant, (g, clic) => viser(g, clic, onFermer)) : <p className="m-0 text-[13px] text-[color:var(--d)]">Aucun geste sur cet écran.</p>}
       {absent && <GesteAbsent geste={absent} donnees={donnees} onAller={onFermer} />}

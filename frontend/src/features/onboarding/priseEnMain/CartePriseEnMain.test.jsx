@@ -67,6 +67,23 @@ describe('CartePriseEnMain', () => {
     expect(texte()).not.toContain('Fait, à envoyer')
   })
 
+  it('après « Prêt », un geste nouveau ne rouvre pas le palier : la carte et l’aide le disent nouveau (B4-06)', () => {
+    const g = (cle, etat) => ({ cle, titre: cle === 'n' ? 'Remplir la fiche' : `Geste ${cle}`, pourquoi: 'p', se_coche_quand: 'q',
+      chemin: '/ma-journee', ancre: cle, etat, fait_le: null, preuve: null })
+    const donnees = {
+      ...contrat.exemple, geste_suivant: 'n', pret: { le: '2027-01-04T09:00:00+01:00', par: 'Salim Bennis' },
+      paliers: [{ cle: 'aujourd_hui', titre: 'Aujourd’hui', gestes: [g('j', 'fait')] },
+        { cle: 'cette_semaine', titre: 'Cette semaine', gestes: [g('a', 'fait'), g('b', 'fait'), g('n', 'nouveau')] }],
+    }
+    const { rerender } = render(<MemoryRouter><CartePriseEnMain donnees={donnees} variante="journee" /></MemoryRouter>)
+    const c = screen.getByRole('complementary', { name: 'Ma prise en main' })
+    expect(c.textContent).toContain('Cette semaine · 2 sur 2 · 1 nouveau')
+    expect(within(c).getByText('Nouveau', { exact: true })).toBeInTheDocument()
+    expect(within(c).getByRole('img', { name: 'Cette semaine : 2 sur 2' }).children).toHaveLength(2)
+    rerender(<MemoryRouter><PanneauAide donnees={donnees} ecran="/ma-journee" onFermer={() => {}} /></MemoryRouter>)
+    expect(screen.getByRole('complementary', { name: 'Aide' }).textContent).toContain('3 sur 3 · 1 nouveau')
+  })
+
   it('compte 2 sur 3 sans les gestes déjà sus', async () => {
     monter()
     const c = await carte()
