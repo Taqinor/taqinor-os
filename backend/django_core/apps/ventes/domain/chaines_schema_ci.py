@@ -24,9 +24,9 @@ def _est_ci(devis):
 def _appareils_vendus(devis, variante):
     """Les onduleurs de l'option, au format des candidats du moteur C&I + ``quantite``
     (jamais une ligne en option), dans l'ordre des lignes ; ``[]`` dès qu'une fiche manque : on ne devine pas."""
-    from apps.calepinage.services.chaines import specs_onduleur
     from apps.stock.selectors import specs_for_produit
     from apps.ventes import electrical_service as service
+    from apps.ventes.conception.porte_calepinage import specs_onduleur_du_calepinage
 
     from .onduleurs_du_schema import est_onduleur
 
@@ -43,7 +43,7 @@ def _appareils_vendus(devis, variante):
         nom = service._designation_materiel(
             produit, ligne.designation or getattr(produit, "nom", ""),
             service._texte_grandeur(specs.get("ac_kw"), "kW", 1))
-        spec = specs_onduleur(specs, nom)[0] if specs else None
+        spec = specs_onduleur_du_calepinage(specs, nom)[0] if specs else None
         if spec is None or not specs.get("ac_kw"):
             return []
         cle = getattr(produit, "pk", None) or 0
