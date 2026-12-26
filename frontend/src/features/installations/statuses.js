@@ -201,9 +201,18 @@ export function funnelSummary(items, today = dateDuJourMaroc()) {
 
 export const TYPE_LABELS = {
   residentiel: 'Résidentiel',
-  industriel: 'Industriel / Commercial',
-  agricole: 'Agricole (pompage)',
+  industriel: 'Industrie',
+  agricole: 'Pompage agricole',
 }
+// Mots de la maquette pour le type de marché : l'écran seul change, la valeur stockée et le libellé
+// servi restent. Un type inconnu passe tel quel, avec sa majuscule.
+const MOTS_DU_MARCHE = {
+  commercial: 'Commerce', industriel: TYPE_LABELS.industriel, agricole: TYPE_LABELS.agricole,
+  'industriel / commercial': TYPE_LABELS.industriel, 'agricole (pompage)': TYPE_LABELS.agricole,
+}
+export const motDuMarche = (servi) => (servi
+  ? MOTS_DU_MARCHE[String(servi).trim().toLowerCase()] ?? servi.charAt(0).toUpperCase() + servi.slice(1)
+  : servi)
 
 export const RACCORDEMENT_LABELS = {
   monophase: 'Monophasé',
