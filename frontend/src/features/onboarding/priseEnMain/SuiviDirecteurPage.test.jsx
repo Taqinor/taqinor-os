@@ -213,6 +213,20 @@ describe('Prises en main — Directeur', () => {
     expect(envoyerMot).toHaveBeenLastCalledWith(31, { mot: '' })
   })
 
+  it('N-12 — le serveur dit « pas d’écriture » : ni champ ni bouton du mot, le dernier reste lisible', async () => {
+    const lecteur = { ...anas, peut_ecrire: false }
+    lireSuivi.mockResolvedValue({ ...suivi, employes: [lecteur] })
+    const { unmount } = monter('/prises-en-main/31')
+    expect(await screen.findByRole('button', { name: 'Valider moi-même' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Un mot pour Anas' })).toBeNull()
+    unmount()
+    lireSuivi.mockResolvedValue({ ...suivi, employes: [{ ...lecteur, mot: { texte: 'Courage', auteur: 'Reda', le: '2026-12-29T09:31:00+01:00' } }] })
+    monter('/prises-en-main/31')
+    expect(await screen.findByText('« Courage »')).toBeInTheDocument()
+    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(screen.queryByRole('button', { name: /le mot$/ })).toBeNull()
+  })
+
   it('interrupteur éteint (404) : rien n’est montré', async () => {
     lireSuivi.mockRejectedValue({ response: { status: 404 } })
     monter()

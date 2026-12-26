@@ -191,18 +191,19 @@ export default function FicheEmployePage() {
           )}
         </section>
 
-        {fiche.accorde && (
+        {/* `peut_ecrire` : le serveur dit qui peut laisser un mot (N-12) ; les autres lisent le dernier. */}
+        {fiche.accorde && (fiche.peut_ecrire || fiche.mot) && (
           <section className={`${CARTE} flex flex-col gap-3 p-5`}>
             <h2 className={`${TITRE} text-base`}>Un mot pour {nom}</h2>
-            <input aria-label={`Un mot pour ${nom}`} className={CHAMP} maxLength={500} placeholder="Une phrase courte" value={texteMot} onChange={(e) => setMot(e.target.value)} />
-            <button type="button" className={`${BOUTON} self-start`} disabled={envoi || !texteMot.trim()} onClick={() => direMot(texteMot)}>Envoyer le mot</button>
+            {fiche.peut_ecrire && <input aria-label={`Un mot pour ${nom}`} className={CHAMP} maxLength={500} placeholder="Une phrase courte" value={texteMot} onChange={(e) => setMot(e.target.value)} />}
+            {fiche.peut_ecrire && <button type="button" className={`${BOUTON} self-start`} disabled={envoi || !texteMot.trim()} onClick={() => direMot(texteMot)}>Envoyer le mot</button>}
             <Erreur>{messages('mot')}</Erreur>
             {dit('mot')}
             {fiche.mot && (
               <div className="border-0 border-t border-solid border-[var(--t)] pt-2">
                 <p className="m-0 text-[13px] font-semibold">« {fiche.mot.texte} »</p>
                 <p className="m-0 text-xs text-[color:var(--d)]">{[fiche.mot.le && jourAHeure(fiche.mot.le), fiche.mot.auteur && `par ${fiche.mot.auteur}`].filter(Boolean).join(', ')}</p>
-                <button type="button" className={`${LIEN} self-start`} disabled={envoi} onClick={() => direMot('')}>Retirer le mot</button>
+                {fiche.peut_ecrire && <button type="button" className={`${LIEN} self-start`} disabled={envoi} onClick={() => direMot('')}>Retirer le mot</button>}
               </div>
             )}
           </section>

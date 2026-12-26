@@ -3,8 +3,11 @@ from datetime import datetime, timedelta
 from unittest import mock
 
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.utils import timezone
+from rest_framework.test import APIClient
 
+from apps.crm.services import creer_exemple
 from apps.notifications.models import Notification
 from apps.onboarding import preuves_prise_en_main as preuves
 from apps.onboarding import registre_gestes as registre
@@ -20,13 +23,16 @@ from apps.onboarding.tests.test_prise_en_main_contrat import echantillon
 from apps.onboarding.tests.test_prise_en_main_preuves import (
     gestes_du_contrat,
 )
+from apps.roles.permissions_registre import (
+    COMMERCIAL_RESP_PERMISSIONS, TECHNICIEN_RESP_PERMISSIONS,
+)
 from core.models import ModuleToggle
 
 DROITS_DIRECTEUR = ['users_gerer', 'users_voir', 'roles_gerer']
 RAISON = "Il reste 4 gestes à faire aujourd'hui et 5 cette semaine."
 
 
-class GestionTests(ApiTestCase):
+class SocleGestion(ApiTestCase):
     def setUp(self):
         super().setUp()
         self.directeur = self.creer_directeur('reda', self.societe)
@@ -67,6 +73,8 @@ class GestionTests(ApiTestCase):
         self.accord.refresh_from_db()
         return self.accord
 
+
+class GestionTests(SocleGestion):
     # ── Qui a le droit ────────────────────────────────────────────────────
     def test_employe_ne_se_valide_pas(self):
         self.tout_regler()
@@ -541,3 +549,187 @@ class GestionTests(ApiTestCase):
                 masques=preuves.masques_de(self.societe)))
         self.assertEqual(
             (rendu['total'], rendu['en_service']), (24, 23))
+
+
+# N-12 — qui peut quoi : une ligne par appel, une colonne par acteur.
+ACTEURS = (
+    'directeur', 'referent', 'referent_d_un_autre', 'commercial_resp',
+    'technicien_resp', 'employe', 'collegue', 'etranger', 'portail', 'anonyme')
+_P = 'onboarding/prise-en-main/'
+_E = _P + 'employes/{employe}/'
+#: ``commercial_resp`` et ``technicien_resp`` portent ``users_gerer`` par leur
+#: rôle (ASEC10) : ils lisent, accordent, relancent et règlent comme le
+#: Directeur, mais ne laissent un mot que s'ils accompagnent l'employé.
+#: ``etranger`` est le Directeur d'une AUTRE société.
+MATRICE = (
+    ('get', _P + 'moi/', None,
+     (200, 200, 200, 200, 200, 200, 200, 200, 403, 401)),
+    ('post', _P + 'ouvertures/', {'cle': 'noter_appel'},
+     (404, 404, 404, 404, 404, 200, 404, 404, 403, 401)),
+    ('post', _P + 'plus-tard/', {},
+     (404, 404, 404, 404, 404, 200, 404, 404, 403, 401)),
+    ('get', _P + 'suivi/', None,
+     (200, 200, 200, 200, 200, 403, 403, 200, 403, 401)),
+    ('get', _P + 'referents/?employe={employe}', None,
+     (200, 403, 403, 200, 200, 403, 403, 404, 403, 401)),
+    ('get', _P + 'registre/', None,
+     (200, 403, 403, 200, 200, 403, 403, 200, 403, 401)),
+    ('patch', _P + 'registre/', {'cle': 'noter_appel', 'masque': True},
+     (200, 403, 403, 200, 200, 403, 403, 200, 403, 401)),
+    ('patch', _P + 'registre/', {'proposer_nouveaux_comptes': True},
+     (200, 403, 403, 200, 200, 403, 403, 200, 403, 401)),
+    ('post', _E + 'accord/', {'accorde': False},
+     (200, 403, 403, 200, 200, 403, 403, 404, 403, 401)),
+    ('post', _E + 'accord/', {'accorde': True, 'referent': None},
+     (200, 403, 403, 200, 200, 403, 403, 404, 403, 401)),
+    ('post', _E + 'accord/', {'accorde': True, 'mot': 'Bravo'},
+     (200, 403, 403, 403, 403, 403, 403, 404, 403, 401)),
+    ('post', _E + 'sait-deja/', {'cle': 'noter_appel'},
+     (200, 200, 403, 200, 200, 403, 403, 404, 403, 401)),
+    ('post', _E + 'mot/', {'mot': 'Bravo'},
+     (200, 200, 403, 403, 403, 403, 403, 404, 403, 401)),
+    ('post', _E + 'mot/', {'mot': ''},
+     (200, 200, 403, 403, 403, 403, 403, 404, 403, 401)),
+    ('post', _E + 'relance/', {'cle': 'noter_appel'},
+     (200, 200, 403, 200, 200, 403, 403, 404, 403, 401)),
+    ('post', _E + 'validation/', {'decision': 'pas_encore'},
+     (403, 200, 403, 403, 403, 403, 403, 404, 403, 401)),
+    ('post', _E + 'validation/', {'decision': 'vu_faire'},
+     (403, 200, 403, 403, 403, 403, 403, 404, 403, 401)),
+    ('post', _E + 'validation/', {'decision': 'moi_meme'},
+     (200, 403, 403, 200, 200, 403, 403, 404, 403, 401)),
+    ('post', _E + 'validation/', {'decision': 'moi_meme', 'mot': 'Bravo'},
+     (200, 403, 403, 403, 403, 403, 403, 404, 403, 401)),
+    # « crm_voir » manque au Directeur d'essai comme au Technicien
+    # responsable ; un compte sans prise en main n'a pas de fiche d'exemple.
+    ('get', 'crm/fiche-exemple/', None,
+     (403, 404, 404, 404, 403, 200, 404, 403, 404, 401)),
+    ('get', 'crm/leads/{exemple}/', None,
+     (403, 200, 404, 404, 403, 200, 404, 403, 404, 401)),
+    ('patch', 'auth/me/telephone/', {'phone_number': '+212661850111'},
+     (200, 200, 200, 200, 200, 200, 200, 200, 200, 401)),
+)
+
+
+class MatriceDesDroitsTests(SocleGestion):
+    """N-12 (contrat K19, K21) — chaque case de ``MATRICE`` est jouée."""
+
+    def setUp(self):
+        super().setUp()
+        ailleurs = self.creer_societe('Société B', 'pem-b')
+        self.anas = self.creer_compte(
+            'anas', self.societe, role='Technicien')
+        self.comptes = {
+            'directeur': self.directeur, 'referent': self.referent,
+            'referent_d_un_autre': self.creer_compte('sara', self.societe),
+            'commercial_resp': self.creer_compte(
+                'rachid', self.societe, role='Commercial responsable',
+                droits=list(COMMERCIAL_RESP_PERMISSIONS)),
+            'technicien_resp': self.creer_compte(
+                'khalid', self.societe, role='Technicien responsable',
+                droits=list(TECHNICIEN_RESP_PERMISSIONS)),
+            'employe': self.employe, 'collegue': self.collegue,
+            'etranger': self.creer_directeur('omar', ailleurs),
+            'portail': self.creer_compte(
+                'client', self.societe, portee='client'),
+            'anonyme': None}
+        # Le constat N-12 : Khalid accompagne Anas, pas Yasmine.
+        self.accorder(self.anas, referent=self.comptes['technicien_resp'])
+        self.voisine = self.creer_compte('nadia', self.societe)
+        self.accorder(
+            self.voisine, referent=self.comptes['referent_d_un_autre'])
+        self.tout_regler(sauf=('noter_appel',))
+        self.exemple, _ = creer_exemple(self.employe)
+
+    def jouer(self, acteur, methode, route, corps):
+        client = APIClient()
+        if self.comptes[acteur]:
+            client.force_authenticate(
+                get_user_model().objects.get(pk=self.comptes[acteur].pk))
+        return getattr(client, methode)('/api/django/' + route.format(
+            employe=self.employe.pk, exemple=self.exemple.pk),
+            corps, format='json')
+
+    def etat(self):
+        """Ce qu'un refus doit laisser intact chez l'employé."""
+        return (
+            PriseEnMainAccord.objects.filter(user=self.employe).values().get(),
+            list(PriseEnMainAvancement.objects.filter(
+                user=self.employe).order_by('pk').values()),
+            list(PriseEnMainReglages.objects.filter(
+                company=self.societe).values()),
+            Notification.objects.filter(recipient=self.employe).count())
+
+    def test_matrice(self):
+        for methode, route, corps, attendus in MATRICE:
+            for acteur, attendu in zip(ACTEURS, attendus, strict=True):
+                with self.subTest(route=f'{methode} {route}', corps=corps,
+                                  acteur=acteur), transaction.atomic():
+                    if (corps or {}).get('decision') == 'vu_faire':
+                        PriseEnMainAvancement.objects.create(
+                            company=self.societe, user=self.employe,
+                            cle='noter_appel', etat='fait', preuve='x',
+                            fait_le=timezone.now())
+                    avant = self.etat()
+                    try:
+                        recu = self.jouer(acteur, methode, route, corps)
+                        self.assertEqual(
+                            recu.status_code, attendu, recu.content[:200])
+                        if attendu >= 400 or acteur == 'etranger':
+                            self.assertEqual(self.etat(), avant)
+                    finally:
+                        transaction.set_rollback(True)
+
+    def test_chacun_ne_lit_que_ce_qu_il_suit(self):
+        tous = {self.employe.pk, self.anas.pk, self.voisine.pk}
+        for acteur, attendus in {
+                'directeur': tous, 'commercial_resp': tous,
+                'technicien_resp': tous, 'referent': {self.employe.pk},
+                'referent_d_un_autre': {self.voisine.pk},
+                'etranger': set()}.items():
+            with self.subTest(acteur=acteur):
+                fiches = self.jouer(
+                    acteur, 'get', _P + 'suivi/', None).json()['employes']
+                self.assertEqual({f['employe']['id'] for f in fiches
+                                  if f['accorde']}, attendus)
+
+    def test_l_ecran_sait_a_qui_on_peut_ecrire(self):
+        """``peut_ecrire`` dit d'avance ce que ``mot/`` répondra :
+        l'écran n'a aucune règle à recopier."""
+        for acteur, attendus in {
+                'directeur': {'yasmine', 'anas', 'nadia'},
+                'commercial_resp': set(), 'technicien_resp': {'anas'},
+                'referent': {'yasmine'}}.items():
+            with self.subTest(acteur=acteur):
+                fiches = self.jouer(
+                    acteur, 'get', _P + 'suivi/', None).json()['employes']
+                self.assertEqual({f['employe']['nom'] for f in fiches
+                                  if f['peut_ecrire']}, attendus)
+
+    def test_moi_et_le_telephone_ne_touchent_que_soi(self):
+        for acteur, compte in self.comptes.items():
+            if acteur in ('portail', 'anonyme'):
+                continue
+            with self.subTest(acteur=acteur):
+                self.assertIs(self.jouer(acteur, 'get', (
+                    _P + 'moi/?employe={employe}&user={employe}'),
+                    None).json()['accorde'], acteur == 'employe')
+                numero = f'+2126618501{compte.pk % 100:02d}'
+                self.assertEqual(self.jouer(
+                    acteur, 'patch', 'auth/me/telephone/', {
+                        'phone_number': numero, 'id': self.voisine.pk,
+                        'user': self.voisine.pk}).status_code, 200)
+                compte.refresh_from_db()
+                self.assertEqual(compte.phone_number, numero)
+        self.voisine.refresh_from_db()
+        self.assertFalse(self.voisine.phone_number)
+
+    def test_accorder_en_se_nommant_referent_permet_le_mot(self):
+        """Le mot de l'accord suit le référent que CET appel nomme."""
+        rachid = self.comptes['commercial_resp']
+        reponse = self.agir('accord', {
+            'accorde': True, 'referent': rachid.pk, 'mot': 'Bienvenue',
+        }, rachid)
+        self.assertEqual(reponse.status_code, 200, reponse.content)
+        self.assertTrue(reponse.json()['peut_ecrire'])
+        self.assertEqual(self.relu().mot, 'Bienvenue')
