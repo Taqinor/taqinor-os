@@ -96,7 +96,9 @@ class NouvellesSurLaPageTests(TestCase):
             corps, etape, textes = self._page()
             self.assertEqual(etape['date'], prevus[0].isoformat(), statut)
             self.assertEqual(textes, ['La pose a commencé.', 'Votre matériel est commandé.',
-                                      'Votre devis est signé.'], statut)
+                                      # « accepté » : ce devis n'a pas de signature en ligne ;
+                                      # « signé » est réservé à celle-ci (rapports/ecrans.md, lot 5).
+                                      'Votre devis est accepté.'], statut)
 
     def test_visite_technique_faite_dans_les_nouvelles_sinon_omise(self):
         from apps.visites.models import VisiteTerrain
