@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5523, operations: 8403, components: 4297}
+counts: {paths: 5523, operations: 8403, components: 4300}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -10785,6 +10785,7 @@ components:
 - CalepinageVersionLigne
 - CalepinageVersionRestauree
 - CalepinageVersionsDiff
+- CamionnetteRaisonEnum
 - Canal
 - CanalAcquisitionEnum
 - CanalEnvoiRapportEnum
@@ -11657,6 +11658,7 @@ components:
 - FriseEtapeLieu
 - FriseEtapeReception
 - FriseLieu
+- FrisePhotoEtiquette
 - FriseSerie
 - FtEnum
 - FuseauHoraireEnum
@@ -13819,6 +13821,7 @@ components:
 - StockScannerRetourErreur
 - StockScannerRetourFournisseurLigne
 - StockSimulationCapacite
+- StockSourceEnCommande
 - StockTacheReapproExecutee
 - StockTacheRetour
 - StockTracabiliteChaine

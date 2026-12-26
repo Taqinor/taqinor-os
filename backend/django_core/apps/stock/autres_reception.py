@@ -8,8 +8,9 @@ saisie est gardée sur le détail de la réception. Aucun prix.
 from rest_framework import serializers
 
 from core.champs_stricts import ChaineStricte, EntierStrict, QUANTITE_MAX
+from core.refus_numero import NumeroRefuse
 
-from .erreurs_achats import EtatIncompatible
+from .erreurs_achats import ConflitEtat, EtatIncompatible
 from .models import DetailReception, PointAVerifier, Produit, ReceptionFournisseur
 from .utils.params import ID_MAX
 
@@ -90,13 +91,16 @@ def valider_autres(company, bon_commande, autres):
     for autre in autres:
         produit, numeros = autre['produit'], [
             n.strip() for n in autre.get('numeros_serie') or [] if n.strip()]
-        motif = motif_series_en_trop(len(numeros), autre['quantite'])
+        en_trop = motif = motif_series_en_trop(len(numeros), autre['quantite'])
         if produit not in noms:
             motif = 'Article inconnu.'
         elif produit in commandes:
-            motif = f'« {noms[produit]} » est dans la commande : saisissez-le sur sa ligne.'
+            raise ConflitEtat(
+                f'« {noms[produit]} » est dans la commande : saisissez-le sur sa ligne.')
         elif ids.count(produit) > 1:
-            motif = f'« {noms[produit]} » est saisi deux fois.'
+            raise ConflitEtat(f'« {noms[produit]} » est saisi deux fois.')
+        if motif and motif == en_trop:
+            raise NumeroRefuse('autres', motif, produit, numeros[autre['quantite']])
         if motif:
             raise serializers.ValidationError({'autres': [motif]})
         propres.append({'produit': produit, 'quantite': autre['quantite'],

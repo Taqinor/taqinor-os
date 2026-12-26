@@ -1,6 +1,17 @@
 {
   "endpoint": "GET /api/django/stock/series/frise/?numero=HW6K-2611-0410",
-  "pourquoi": "ASTK294, écrans Numero et TelNumero : un numéro nu, scanné ou tapé, ouvre sa vie. Paramètres : `numero` (le numéro entier ou une partie d'au moins 3 signes), `produit` (identifiant, quand le même numéro existe sur deux articles). `trouves` = longueur de `appareils`. `appareil` est null quand rien n'est saisi, quand le numéro est inconnu ou quand plusieurs appareils répondent : la réponse reste 200. `etat` : libre, promis, charge, pose, sorti, retourne. `etape` : recu (réception connue), enregistre (entré au registre sans réception), promis, charge, rendu, pose, sorti, annule, retourne ; dans l'ordre des dates. `jours_depuis_la_pose` est null hors de `pose`. `attendus` : quand `etat` vaut libre, les autres numéros du même article promis à un chantier. `reception.autres` : les autres numéros de la même ligne de réception. La liste « Les numéros de cet article » se lit sur GET /api/django/installations/series-entrepot/?produit=. Aucun prix, aucune fin de garantie (le départ est à confirmer sur le certificat).",
+  "pourquoi": "ASTK294, écrans Numero et TelNumero : un numéro nu, scanné ou tapé, ouvre sa vie. Paramètres : `numero` (le numéro entier ou une partie d'au moins 3 signes), `produit` (identifiant, quand le même numéro existe sur deux articles). `trouves` = longueur de `appareils`. `appareil` est null quand rien n'est saisi, quand le numéro est inconnu ou quand plusieurs appareils répondent : la réponse reste 200. `etat` : libre, promis, charge, pose, sorti, retourne. `etape` : recu (réception connue), enregistre (entré au registre sans réception), promis, charge, rendu, pose, sorti, annule, retourne ; dans l'ordre des dates. `jours_depuis_la_pose` est null hors de `pose`. `attendus` : quand `etat` vaut libre, les autres numéros du même article promis à un chantier. `reception.autres` : les autres numéros de la même ligne de réception. La liste « Les numéros de cet article » se lit sur GET /api/django/installations/series-entrepot/?produit=. Aucun prix, aucune fin de garantie (le départ est à confirmer sur le certificat). `photo_etiquette` : {\"url\"} de la photo de l'étiquette prise au relevé sur place, null s'il n'y en a pas ou si le chantier n'est pas montré. `element_de_attendus` : la forme d'un élément de `appareil.attendus`. L'enregistrement chez le fabricant n'est saisi nulle part : il n'est pas servi.",
+  "element_de_attendus": {
+    "chantier": {
+      "id": 43,
+      "reference": "CH-2612-0002",
+      "nom": "Ferme Alami",
+      "ville": "Meknès",
+      "date_prevue": "2027-01-06"
+    },
+    "numero_serie": "HW6K-2611-0412",
+    "date_prevue": "2027-01-06"
+  },
   "exemple": {
     "numero": "HW6K-2611-0410",
     "trouves": 1,
@@ -32,6 +43,7 @@
       "jours_depuis_la_pose": 33,
       "reception_connue": true,
       "garantie_mois": 120,
+      "photo_etiquette": null,
       "attendus": [],
       "frise": [
         {

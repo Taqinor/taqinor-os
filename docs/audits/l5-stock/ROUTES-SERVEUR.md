@@ -41,6 +41,9 @@ Préfixe : `/api/django/stock/`.
 ## Règles à respecter à l'écran
 - Tout geste d'écriture envoie l'en-tête `Idempotency-Key` ; la MÊME clé sert au rejeu d'un envoi gardé sur le téléphone.
 - 409 `code=depassement` : montrer les phrases `lignes[].message`, puis renvoyer le même corps avec `accepter_depassement: true`.
+- Besoin du chantier (`gestes/charger/`, `gestes/sortir/`, sortie d'un chantier) : un article promis au chantier ne
+  se prend pas deux fois. Chargé encore en camionnette (hors lieu de départ) + posé ou sorti + demande au-delà du
+  besoin : même 409 (`exemple_409_depassement_du_besoin`). Un article hors du besoin (complément) n'est pas concerné.
 - `numeros_serie` (`gestes/charger/`, `rendre/`, `sortir/`) : un numéro inconnu du registre y entre (article, statut,
   lieu, chantier), un numéro connu est mis à jour. 400 : plus de numéros que la quantité, ou un numéro cité deux fois.
   409 qui le nomme : reparti chez le fournisseur ; posé sur un autre chantier (posé tout court pour un chargement) ;

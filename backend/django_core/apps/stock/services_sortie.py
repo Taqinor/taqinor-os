@@ -251,10 +251,12 @@ class SortieDuMagasin:
 
     def _inscrire(self, mouvement, ligne):
         """Ce qui est passé quand même, avec ce qu'il y avait avant la sortie."""
-        from .services_a_verifier import inscrire_point, reste_de_libre
+        from .services_a_verifier import LigneAuDelaDuBesoin, inscrire_point, reste_de_libre
         lieu, au_lieu, libre = self.lieu_de_depart, ligne['au_lieu'], ligne['disponible']
         constat = (f'« {lieu.nom if lieu else "Le stock"} » en comptait {au_lieu}'
                    if ligne['demande'] > au_lieu else reste_de_libre(libre, passe=True))
+        if isinstance(ligne, LigneAuDelaDuBesoin):
+            constat = ligne['message'].rstrip('.')
         inscrire_point(
             company=mouvement.company, type='sortie_au_dela', produit=mouvement.produit,
             message=f'Sortie de {ligne["demande"]} « {ligne["nom"][:150]} » : {constat}.',
@@ -291,6 +293,8 @@ def sortir_du_magasin(*, company, user, source, installation, lignes, note, acce
     from .services_series import exiger_numeros
     from .services_wms import note_sortie_sans_lot
     from apps.installations import series_du_depot
+    from apps.installations.promesse_du_magasin import verrouiller_le_chantier
+    verrouiller_le_chantier(installation)
     demandes = verrouiller_les_articles(company, lignes)
     au_dela = depassements(company, demandes, source, installation, None if accepter_depassement else user)
     if au_dela and not accepter_depassement:

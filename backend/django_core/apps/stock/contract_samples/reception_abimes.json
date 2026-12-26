@@ -1,6 +1,6 @@
 {
   "endpoint": "POST /api/django/stock/bons-commande-fournisseur/<int:pk>/recevoir/",
-  "pourquoi": "ASTK291 — l'abîmé d'une livraison. `receptions[].quantite` = le BON état seulement : lui seul entre en stock. `abimes` dit combien sont abîmés, ce qu'on en fait (`suite` : `refuse` = reparti avec le livreur, `garde` = gardé à part au dépôt, jamais en stock) et ce qu'on attend du fournisseur (`attente`). `remplacement` ou `a_decider` : la quantité reste attendue (« En route »). `avoir` ou `remboursement` : elle n'est plus attendue. Tout est facultatif : sans ces clés, la route répond comme avant. Bon + abîmé au-delà du reste : le trop-reçu ne compte que le bon. Aucun prix. `brouillon` (facultatif, id de réception) : le brouillon de cette commande que cette réception remplace ; il est annulé dans la même opération (`brouillon_annule` : true, false sans la clé), ses photos suivent, le corps envoyé fait foi ; 404 s'il est inconnu, 409 s'il n'est plus un brouillon de cette commande, et rien n'est alors reçu. `modifiee_le_lu` (facultatif, lu avec `brouillon`) : le `modifiee_le` lu ; si le brouillon a changé depuis, 409 (même `detail` que `correction.reponse_409`) et rien n'est reçu. `autres` (facultatif) : ce qui est arrivé sans être dans la commande ; rien n'entre, une ligne « à vérifier » par article (`trop_recu`, `attendu` : 0), tranchée par garder ou rendre ; 400 sur `autres` si l'article est inconnu, déjà dans la commande ou saisi deux fois. `receptions` peut être vide si `autres` ne l'est pas ; les deux vides : 400 sur `receptions`. Numéro de série (bon, abîmé ou autre) : saisi deux fois pour un même article, 400 sur le champ ; déjà en stock, 409 et rien n'est reçu. Un trop-reçu gardé entre avec les numéros de série saisis pour lui ; rendu, ils ne sont inscrits nulle part.",
+  "pourquoi": "ASTK291 — l'abîmé d'une livraison. `receptions[].quantite` = le BON état seulement : lui seul entre en stock. `abimes` dit combien sont abîmés, ce qu'on en fait (`suite` : `refuse` = reparti avec le livreur, `garde` = gardé à part au dépôt, jamais en stock) et ce qu'on attend du fournisseur (`attente`). `remplacement` ou `a_decider` : la quantité reste attendue (« En route »). `avoir` ou `remboursement` : elle n'est plus attendue. Tout est facultatif : sans ces clés, la route répond comme avant. Bon + abîmé au-delà du reste : le trop-reçu ne compte que le bon. Aucun prix. `brouillon` (facultatif, id de réception) : le brouillon de cette commande que cette réception remplace ; il est annulé dans la même opération (`brouillon_annule` : true, false sans la clé), ses photos suivent, le corps envoyé fait foi ; 404 s'il est inconnu, 409 s'il n'est plus un brouillon de cette commande, et rien n'est alors reçu. `modifiee_le_lu` (facultatif, lu avec `brouillon`) : le `modifiee_le` lu ; si le brouillon a changé depuis, 409 (même `detail` que `correction.reponse_409`) et rien n'est reçu. `autres` (facultatif) : ce qui est arrivé sans être dans la commande ; rien n'entre, une ligne « à vérifier » par article (`trop_recu`, `attendu` : 0), tranchée par garder ou rendre ; 400 sur `autres` si l'article est inconnu, 409 s'il est déjà dans la commande ou saisi deux fois. `receptions` peut être vide si `autres` ne l'est pas ; les deux vides : 400 sur `receptions`. Numéro de série (bon, abîmé ou autre) : saisi deux fois pour un même article, 400 sur le champ ; déjà en stock, 409 et rien n'est reçu. Un trop-reçu gardé entre avec les numéros de série saisis pour lui ; rendu, ils ne sont inscrits nulle part.",
   "corps": {
     "note": "",
     "numero_bon": "BL-88213",
@@ -231,5 +231,18 @@
         "point_id": 12
       }
     ]
+  },
+  "refus_de_numero": {
+    "pourquoi": "Un refus qui vise un numéro dit `produit` et `numero` à côté de `detail`. Saisi deux fois, ou abîmé en trop : 400 aussi sur le champ (`receptions`, `abimes`, `autres`, `lignes`) ; trop de numéros sur la ligne : 400 ; déjà en stock : 409, à la saisie comme à la confirmation et au trop-reçu gardé. Exception : un brouillon écrit par POST receptions-fournisseur/ avec trop de numéros garde son refus imbriqué, sans ces deux clés.",
+    "trop_de_numeros_400": {
+      "detail": "2 n° de série saisis pour 1 reçu(s) : retirez-en 1.",
+      "produit": 9,
+      "numero": "N2"
+    },
+    "deja_en_stock_409": {
+      "detail": "N° de série N6 déjà en stock (REC-202612-0001) pour Panneau Jinko 710 Wc.",
+      "produit": 9,
+      "numero": "N6"
+    }
   }
 }

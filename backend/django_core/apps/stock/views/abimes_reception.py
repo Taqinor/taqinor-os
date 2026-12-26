@@ -95,7 +95,7 @@ class PhotosReceptionActionsMixin(RejeuSansDoublonMixin):
             raise ConflitEtat('Réception annulée : aucune photo ne s’y ajoute.')
         if saisie['genre'] == 'abime':
             if not saisie.get('abime'):
-                raise serializers.ValidationError({'abime': ['Indiquez l’article abîmé.']})
+                raise ConflitEtat('Indiquez l’article abîmé.')
             cible = get_object_or_404(
                 AbimeReception, pk=saisie['abime'], company=company,
                 ligne_reception__reception=reception)

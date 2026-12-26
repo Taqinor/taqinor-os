@@ -23,6 +23,12 @@ def releves_du_numero(company, fragment):
     ).select_related('intervention__installation__client', 'created_by').order_by('date_creation', 'pk'))
 
 
+def adresse_plaque(releve):
+    """La photo de l'étiquette d'un relevé, sur la route qui la sert."""
+    from django.urls import reverse
+    return reverse('installations-intervention-plaque-fichier', args=[releve.intervention_id, releve.pk])
+
+
 def parc_du_numero(company, fragment):
     """L'équipement du parc issu d'un relevé annulé ne pose rien : il est écarté,
     sauf relevé encore valable du même numéro sur le même chantier."""

@@ -30,10 +30,12 @@ def charger(*, company, user, source, destination, lignes, installation=None, in
     """Du dépôt vers une camionnette. ``lignes`` : ``[{produit, quantite, numeros_serie}]``."""
     from .models import GesteStock, PointAVerifier
     from .selectors_a_charger import effacer_preparations
+    from apps.installations.promesse_du_magasin import verrouiller_le_chantier
     exiger_le_droit(company, user, installation)
     exiger_chantier_ouvert(installation)
     if not est_camionnette(destination):
         raise ConflitEtat(f'« {destination.nom} » n’est pas une camionnette : choisissez celle à charger.')
+    verrouiller_le_chantier(installation)
     demandes = verrouiller_les_articles(company, lignes)
     exiger_deplacable(company, demandes, source, destination)
     lecteur = None if accepter_depassement else user  # un refus tait les chantiers non lus

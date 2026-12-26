@@ -25,7 +25,7 @@ from .autres_reception import (
 from .brouillon_reception import remplacer_contenu, verrouiller_brouillon
 from .corps_achats import BcfRecevoirCorps, BcfRecevoirLigneCorps
 from .envoi_fournisseur import BcfSuiviSerializer
-from .erreurs_achats import ConflitEtat, EtatIncompatible
+from .erreurs_achats import ConflitEtat, EtatIncompatible, NumeroPrisAuStock
 from .models import (
     AbimeReception, ContexteMouvement, DetailReception, MouvementStock, PointAVerifier,
     Produit, ReceptionFournisseur,
@@ -199,6 +199,8 @@ class ReceptionAvecTropRecuSerializer(ReceptionFournisseurSerializer):
             lignes = self.instance.lignes.all() if lignes is None else lignes
             autres = autres_gardes(self.instance) if autres is None else autres
         if not lignes and not autres:
+            if self.instance is not None:  # rien d'écrit et rien d'envoyé
+                raise ConflitEtat('Au moins une ligne est requise.')
             raise serializers.ValidationError({'lignes': ['Au moins une ligne est requise.']})
         return attrs
 
@@ -346,7 +348,8 @@ def trancher(point, decision, user):
             try:
                 _entrer(verrou, reception, user)
             except EtatIncompatible as exc:  # numéro de série déjà en stock
-                raise ConflitEtat(str(exc)) from exc
+                vise = getattr(exc, 'vise', None)
+                raise (NumeroPrisAuStock(str(exc), **vise) if vise else ConflitEtat(str(exc))) from exc
         verrou.decision = decision
         verrou.regle_le = timezone.now()
         verrou.regle_par = user

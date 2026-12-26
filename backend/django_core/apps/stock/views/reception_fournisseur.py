@@ -10,7 +10,7 @@ from ..corps_achats import ReceptionCrossDockCorps, valider_corps
 from ..utils.params import etiquette_options_ou_400
 from core.viewsets import CompanyScopedModelViewSet
 from apps.ventes.utils.references import create_with_reference
-from ..erreurs_achats import statut_refus_metier
+from ..erreurs_achats import corps_du_refus, statut_refus_metier
 from ..models import Produit, ReceptionFournisseur
 from ..serializers import FactureFournisseurSerializer
 from ..trop_recu import ReceptionAvecTropRecuSerializer, cloturer_annulation
@@ -358,8 +358,7 @@ class ReceptionFournisseurViewSet(DocumentFigeMixin,
         try:
             confirm_reception_fournisseur(reception, request.user)
         except ValueError as exc:
-            return Response({'detail': str(exc)},
-                            status=statut_refus_metier(exc))
+            return Response(corps_du_refus(exc), status=statut_refus_metier(exc))
         # La réponse dit la quantité entrée et le trop-reçu sans relecture.
         reception._prefetched_objects_cache = {}
         return Response(self.get_serializer(reception).data)

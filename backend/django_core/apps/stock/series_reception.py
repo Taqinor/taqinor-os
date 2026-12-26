@@ -4,10 +4,10 @@
 Un numéro ne se saisit qu'une fois par article dans une réception, et un
 numéro déjà en stock ne se reçoit pas une seconde fois. Aucun prix.
 """
-from rest_framework import serializers
-
 from .autres_reception import autres_gardes, saisie_gardee
-from .erreurs_achats import EtatIncompatible
+from core.refus_numero import NumeroRefuse
+
+from .erreurs_achats import NumeroDejaPris
 from .models import Produit
 
 
@@ -55,12 +55,14 @@ def saisies_gardees(reception):
 
 
 def _repetition(saisies):
-    """(champ, motif) du premier numéro saisi deux fois pour un même article."""
+    """(champ, motif, article, numéro) du premier numéro saisi deux fois pour un
+    même article ; article None pour une ligne libre."""
     vus = set()
     for champ, article, numeros in saisies:
         for numero in numeros:
             if (article, numero) in vus:
-                return champ, f'N° de série {numero} saisi deux fois.'
+                produit = article if isinstance(article, int) else None
+                return champ, f'N° de série {numero} saisi deux fois.', produit, numero
             vus.add((article, numero))
     return None
 
@@ -69,7 +71,7 @@ def refuser_repetitions(saisies):
     """400 sur le champ fautif."""
     trouvee = _repetition(saisies)
     if trouvee:
-        raise serializers.ValidationError({trouvee[0]: [trouvee[1]]})
+        raise NumeroRefuse(*trouvee)
 
 
 def refuser_deja_en_stock(company, produit_id, numeros):
@@ -80,7 +82,7 @@ def refuser_deja_en_stock(company, produit_id, numeros):
     deja = series_en_stock(company, produit_id, numeros) if numeros else {}
     for numero, ref in deja.items():
         nom = Produit.objects.get(company=company, pk=produit_id).nom
-        raise EtatIncompatible(f'N° de série {numero} déjà en stock ({ref}) pour {nom}.')
+        raise NumeroDejaPris(f'N° de série {numero} déjà en stock ({ref}) pour {nom}.', produit_id, numero)
 
 
 def verifier_a_la_confirmation(reception):
@@ -88,7 +90,8 @@ def verifier_a_la_confirmation(reception):
     saisies = saisies_gardees(reception)
     trouvee = _repetition(saisies)
     if trouvee:
-        raise EtatIncompatible(f'{trouvee[1]} Corrigez la réception.')
+        _champ, motif, produit, numero = trouvee
+        raise NumeroDejaPris(f'{motif} Corrigez la réception.', produit, numero)
     for _champ, article, numeros in saisies:
         if isinstance(article, int):
             refuser_deja_en_stock(reception.company, article, numeros)
