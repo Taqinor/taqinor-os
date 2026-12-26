@@ -819,7 +819,7 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
       ouvrir({ servi: { ...servi({ ...OPPOSE, telephone: null }), contact_site_telephone: saisi, peut_modifier: codes.includes('installation_gerer') && nom !== 'Technicien' },
         auth: { role: palier, role_nom: nom, permissions: codes } })
       await vi.waitFor(() => expect(contact()?.motif).toBe(MOTIF))
-      expect(contact()).toMatchObject({ present: false, appeler: null, whatsapp: null, refus: MOTIF })
+      expect(contact()).toMatchObject({ present: true, appeler: null, whatsapp: null, refus: MOTIF })
       expect(vus.fil.enTete.props.refusContact).toBe(MOTIF)
       expect(screen.getAllByText(MOTIF).length).toBeGreaterThan(0)
       expect(document.body).not.toHaveTextContent(/fiche commerciale/)
