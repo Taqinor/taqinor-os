@@ -75,13 +75,13 @@ etape('V4.59', ['ATOT59'], async ({ page, testInfo }) => {
   expect(await avoirsDe(lead.id), 'aucun avoir avant confirmation').toEqual([])
   const vente = (await lireJson(await r.get(`${API}/ventes/devis/${v2.id}/`, T), 'détail V2')).vente
   expect(vente?.peut?.confirmer_avoir_revision, `peut.confirmer_avoir_revision (${JSON.stringify(vente?.peut)})`).toBe(true)
-  expect(vente.raison_bloquee, 'raison_bloquee nomme le montant').toContain('11000.00 MAD TTC')
+  expect(vente.raison_bloquee, 'raison_bloquee nomme le montant').toMatch(/11\s000\sDH TTC/)
   // Rôle sans palier vente : drapeau faux, phrase absente.
   const vu = await session(testInfo, `atot59viewer_${m}`, 'Viewer')
   const lu = await vu.ctx.get(`${API}/ventes/devis/${v2.id}/`, T)
   if (lu.status() === 200) {
     const v = (await lu.json()).vente
-    expect([v?.peut?.confirmer_avoir_revision ?? false, String(v?.raison_bloquee || '').includes('11000.00')], 'Viewer : faux, phrase absente').toEqual([false, false])
+    expect([v?.peut?.confirmer_avoir_revision ?? false, /11\s000\sDH/.test(String(v?.raison_bloquee || ''))], 'Viewer : faux, phrase absente').toEqual([false, false])
   } else {
     expect([403, 404], `Viewer ne lit pas la V2 (${lu.status()})`).toContain(lu.status())
   }
@@ -89,7 +89,7 @@ etape('V4.59', ['ATOT59'], async ({ page, testInfo }) => {
   // Avoir confirmé : drapeau faux, phrase absente (recalculé au GET).
   await lireJson(await r.post(`${API}/ventes/devis/${v2.id}/confirmer-avoir-revision/`, { ...T, data: {} }), 'confirmation')
   const apres = (await lireJson(await r.get(`${API}/ventes/devis/${v2.id}/`, T), 'détail V2 relu')).vente
-  expect([apres.peut?.confirmer_avoir_revision, String(apres.raison_bloquee || '').includes('11000.00 MAD TTC')], 'après confirmation : faux, phrase absente').toEqual([false, false])
+  expect([apres.peut?.confirmer_avoir_revision, /11\s000\sDH TTC/.test(String(apres.raison_bloquee || ''))], 'après confirmation : faux, phrase absente').toEqual([false, false])
 })
 
 etape('V4.62', ['ATOT62'], async ({ page, testInfo }) => {
@@ -124,8 +124,8 @@ etape('V4.60', ['ATOT60'], async ({ page, suivi }) => {
   const puce = page.getByRole('button', { name: new RegExp(`^Vente de ${v2.reference.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) })
   await expect(puce, 'puce de vente de la V2').toBeVisible({ timeout: 60_000 })
   await puce.click()
-  const panneau = page.getByTestId('panneau-vente').filter({ hasText: '11000.00' })
-  await expect(panneau, 'raison affichée avec le montant serveur').toContainText('11000.00 MAD TTC', { timeout: 30_000 })
+  const panneau = page.getByTestId('panneau-vente').filter({ hasText: /11\s000\sDH/ })
+  await expect(panneau, 'raison affichée avec le montant serveur').toContainText(/11\s000\sDH TTC/, { timeout: 30_000 })
   const bouton = panneau.getByRole('button', { name: "Confirmer l'avoir" })
   await expect(bouton, 'bouton « Confirmer l\'avoir »').toBeVisible()
   const appels = []

@@ -33,9 +33,10 @@ const FACTURE = {
   }],
 }
 const AUTH = { user: { id: 1 }, role: 'responsable', permissions: [], isAuthenticated: true, loading: false }
-const rendre = () => render(
+const NON_FIGEE = { ...FACTURE, montant_ht: null, montant_tva: null, montant_ttc: null }
+const rendre = (facture = FACTURE) => render(
   <Provider store={configureStore({ reducer: { auth: authReducer, ventes: ventesReducer }, preloadedState: { auth: AUTH } })}>
-    <FactureForm facture={FACTURE} onClose={() => {}} onSaved={() => {}} />
+    <FactureForm facture={facture} onClose={() => {}} onSaved={() => {}} />
   </Provider>,
 )
 
@@ -53,7 +54,7 @@ describe('AFAC68 — FactureForm : totaux serveur puis estimation', () => {
   })
 
   it('après modification : « Estimation », TTC = HT affiché + TVA affichée', () => {
-    rendre()
+    rendre(NON_FIGEE)
     const qte = document.querySelector('[data-role="line-qty"]')
     fireEvent.change(qte, { target: { value: '3' } })
     expect(screen.getByTestId('totaux-estimation'))

@@ -31,6 +31,8 @@ from __future__ import annotations
 from contextlib import contextmanager
 from decimal import Decimal, ROUND_HALF_UP
 
+from core.formats_fr import formater_montant_court
+
 ZERO = Decimal('0')
 CENT = Decimal('0.01')
 #: Statuts d'une facture ÉMISE (numéro légal) : la seule comptée « facturée ».
@@ -700,7 +702,7 @@ def _avoir_revision_a_confirmer(tete, plan):
         return ZERO, ''
     from apps.ventes.selectors import predecesseurs_acceptes
     if predecesseurs_acceptes(tete):
-        return ecart, (f'Avoir de révision de {ecart:.2f} MAD TTC à confirmer : '
+        return ecart, (f'Avoir de révision de {formater_montant_court(ecart)} TTC à confirmer : '
                        'confirmez-le pour ramener la facturation au prix convenu.')
     ecart = _q(plan['emis_net'] - plan['prix_convenu_ttc'])
     if ecart <= 0:  # seul un brouillon dépasse : rien à créditer
@@ -708,7 +710,8 @@ def _avoir_revision_a_confirmer(tete, plan):
     marque = (tete.etude_params or {}).get('modifie_apres_acceptation') or {}
     derniere = max(emises, key=lambda f: f.pk)
     return ecart if marque.get('instantane') else ZERO, (
-        f'Facturé au-delà du prix convenu de {ecart:.2f} MAD TTC : faites un '
+        'Facturé au-delà du prix convenu de '
+        f'{formater_montant_court(ecart)} TTC : faites un '
         f'avoir de correction sur la facture {derniere.reference}.')
 
 

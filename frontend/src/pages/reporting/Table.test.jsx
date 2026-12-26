@@ -73,7 +73,7 @@ describe('Archive documentaire — aperçu d’un document', () => {
     const page = await screen.findByText('page du PDF')
     // La hauteur vient de cette zone : sans elle, l'aperçu se réduisait à une bande.
     expect(page.closest('.apx-pdf-preview')).not.toBeNull()
-    expect(screen.getByRole('dialog', { name: 'DEV-202612-0079' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Devis DEV-202612-0079' })).toBeInTheDocument()
     fireEvent.keyDown(document.activeElement, { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })

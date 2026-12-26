@@ -259,6 +259,62 @@ class MontantTrancheBrouillonTests(TestCase):
         self.assertEqual(r.status_code, 409, r.data)
         self.assertEqual(r.data['code'], 'facture_emise')
 
+    def _annoncer_au_devis(self, montant):
+        """D-CHL5-81 — l'échéancier du devis annonce ``montant`` d'acompte."""
+        from apps.ventes.models import Devis
+        entrees = list(self.devis.echeancier)
+        entrees[0] = dict(entrees[0], unite='MAD', pct_or_montant=montant)
+        Devis.objects.filter(pk=self.devis.pk).update(echeancier=entrees)
+
+    def _patch(self, user=None, **corps):
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=(
+            f'Bearer {AccessToken.for_user(user or self.user)}'))
+        return api.patch(f'/api/django/ventes/factures/{self.brouillon.id}/',
+                         {'date_echeance': '2027-01-31', **corps},
+                         format='json')
+
+    def _relu(self):
+        self.brouillon.refresh_from_db()
+        return (self.brouillon.montant_ttc, str(self.brouillon.date_echeance))
+
+    def test_montant_du_devis_different_demande_lequel_garder(self):
+        self._annoncer_au_devis(12000)
+        avant = self._relu()
+        r = self._patch()
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(
+            (r.data['code'], r.data['montant_facture'],
+             r.data['montant_devis']),
+            ('montant_devis_different', '14700.00', '12000.00'))
+        self.assertEqual(self._relu(), avant)
+        r = self._patch(montant_retenu='facture')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(self._relu(), (Decimal('14700.00'), '2027-01-31'))
+
+    def test_montant_du_devis_retenu_est_enregistre(self):
+        self._annoncer_au_devis(12000)
+        r = self._patch(montant_retenu='devis')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data['montant_ttc'], '12000.00')
+        self.assertEqual(self._relu(), (Decimal('12000.00'), '2027-01-31'))
+        self.assertEqual(self._patch().status_code, 200)
+
+    def test_montant_du_devis_different_sans_droit_aucun_montant(self):
+        from apps.roles.models import Role
+        role = Role.objects.create(
+            company=self.company, nom='Sans prix',
+            permissions=['ventes_voir', 'ventes_modifier'])
+        lecteur = User.objects.create_user(
+            username=f'chl581_{_nxt()}', password='x', role=role,
+            role_legacy='responsable', company=self.company)
+        self._annoncer_au_devis(12000)
+        r = self._patch(user=lecteur)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertNotIn('montant_facture', r.data)
+        self.assertNotIn('montant_devis', r.data)
+        self.assertNotIn('12000', str(r.data))
+
     def test_commercial_403(self):
         from apps.roles.models import Role
         from apps.roles.permissions_registre import COMMERCIAL_PERMISSIONS
