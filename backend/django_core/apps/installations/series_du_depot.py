@@ -8,11 +8,10 @@ from django.db.models.signals import post_delete, post_save, pre_save
 from django.dispatch import receiver
 from django.utils import timezone
 
-from apps.sav.selectors_numeros import equipements_du_numero
 from core.conflit_etat import ConflitEtat
 
 from .models_serie_entrepot import SerieEntrepot
-from .selectors_series_relevees import releves_du_numero
+from .selectors_series_relevees import parc_du_numero, releves_du_numero
 
 Statut = SerieEntrepot.Statut
 
@@ -99,7 +98,7 @@ def _pose_sur(company_id, produit_id, numero, entree):
     for releve in releves_du_numero(company_id, numero):
         if (releve.produit_id, releve.numero_serie) == (produit_id, numero):
             return releve.intervention.installation
-    for equipement in equipements_du_numero(company_id, numero):
+    for equipement in parc_du_numero(company_id, numero):
         if (equipement.produit_id, equipement.numero_serie) == (produit_id, numero) and equipement.installation_id:
             return equipement.installation
     return None

@@ -9,7 +9,6 @@ from django.utils import timezone
 from apps.installations import selectors_series_relevees as chantiers
 from apps.installations.nom_client import nom_personne
 from apps.installations.selectors_rangement import rangements_du_depot
-from apps.sav.selectors_numeros import equipements_du_numero
 
 from .models import LigneGeste, LigneReceptionFournisseur, Produit, ReceptionFournisseur
 from .profil_article import poser_noms_courts
@@ -62,7 +61,7 @@ def _traces(company, fragment):
         'geste': [((li.produit_id, n), li) for li in gestes.order_by('pk') for n in numeros_de(li)],
         'releve': [((r.produit_id, r.numero_serie), r) for r in chantiers.releves_du_numero(company, fragment)],
         'registre': [((s.produit_id, s.numero_serie), s) for s in chantiers.registre_du_numero(company, fragment)],
-        'parc': [((e.produit_id, e.numero_serie), e) for e in equipements_du_numero(company, fragment)],
+        'parc': [((e.produit_id, e.numero_serie), e) for e in chantiers.parc_du_numero(company, fragment)],
     }
 
 

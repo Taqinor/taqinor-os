@@ -287,6 +287,19 @@ class TestFriseDUnNumero(Xstk7Base):
         for recue, publiee in zip(appareil['frise'], attendu['frise']):
             self.assertEqual(_cles(recue), _cles(publiee))
 
+    def test_l_equipement_d_un_releve_annule_ne_dit_plus_pose(self):
+        from apps.installations.field_capture import push_serials_to_parc
+
+        self.charger([self.NUMERO])
+        intervention = self.poser(self.NUMERO).intervention
+        push_serials_to_parc(intervention, self.magasin)
+        self.assertEqual(self.frise(self.NUMERO)['appareil']['etat'], 'pose')
+        intervention.annulee = True
+        intervention.save(update_fields=['annulee'])
+        appareil = self.frise(self.NUMERO)['appareil']
+        self.assertNotEqual(appareil['etat'], 'pose')
+        self.assertNotIn('pose', [e['etape'] for e in appareil['frise']])
+
     def test_saisi_a_la_main_sans_reception_puis_rendu(self):
         from apps.installations.models import SerieEntrepot
         SerieEntrepot.objects.create(company=self.company, produit=self.produit, numero_serie=self.NUMERO)

@@ -23,6 +23,20 @@ def releves_du_numero(company, fragment):
     ).select_related('intervention__installation__client', 'created_by').order_by('date_creation', 'pk'))
 
 
+def parc_du_numero(company, fragment):
+    """L'équipement du parc issu d'un relevé annulé ne pose rien : il est écarté,
+    sauf relevé encore valable du même numéro sur le même chantier."""
+    from apps.sav.selectors_numeros import equipements_du_numero
+
+    from .models import ComponentSerial
+    releves = ComponentSerial.objects.filter(company=company, numero_serie__icontains=fragment)
+    champs = ('produit_id', 'numero_serie', 'intervention__installation_id')
+    annules = (set(releves.filter(intervention__annulee=True).values_list(*champs))
+               - set(releves.filter(intervention__annulee=False).values_list(*champs)))
+    return [e for e in equipements_du_numero(company, fragment)
+            if (e.produit_id, e.numero_serie, e.installation_id) not in annules]
+
+
 def registre_du_numero(company, fragment):
     """ASTK294 — lignes du registre du dépôt dont le numéro contient ``fragment``."""
     from .models import SerieEntrepot
