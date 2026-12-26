@@ -95,7 +95,8 @@ export const SW_MEDIA_CACHE = 'taqinor-media-v1'
 export const PREFIXES_VIDES_A_LA_DECONNEXION = ['taches:', 'taqinor:draft:taches:', 'taqinor.releve.',
   // Accord GPS gardé par « Ma journée » : sur un téléphone partagé, il ne vaut que pour la session de son auteur.
   'taqinor.gps-accord.']
-export const FILES_VIDEES_A_LA_DECONNEXION = ['taches']
+// Stock L5 — 'stock-gestes' : gestes de stock gardés sans réseau (`features/stock/commun/fileEnvois.js`).
+export const FILES_VIDEES_A_LA_DECONNEXION = ['taches', 'stock-gestes']
 // ACAL1949 (revue) — photos et relevés de visite gardés hors ligne par le CALEPINAGE (file binaire partagée) : vidés à
 // chaque déconnexion, même quand aucun écran du calepinage n'a été ouvert depuis le rechargement (son module n'est
 // atteint que par des écrans chargés à la demande). Types seulement : rien du module n'est importé ; les entrées des

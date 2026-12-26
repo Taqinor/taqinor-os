@@ -18,6 +18,7 @@ export const lectures = {
   compteurs: () => lire(`${S}/produits/compteurs/`),
   promis: (id) => lire(`${S}/produits/${id}/promis/`),
   journal: (params) => lire(`${S}/journal/`, params),
+  aCharger: (installation) => lire(`${S}/gestes/a-charger/`, { installation }),
   aRendre: () => lire(`${S}/gestes/a-rendre/`),
   bilan: (installation) => lire(`${S}/gestes/bilan/`, { installation }),
   aVerifier: (params) => lire(`${S}/a-verifier/`, params),
@@ -29,6 +30,7 @@ export const lectures = {
 /* Adresses d'écriture (à passer à `ecrire` ou à `useEnvois().envoyer`). */
 export const adresses = {
   charger: `${S}/gestes/charger/`,
+  preparer: `${S}/gestes/preparer/`,
   rendre: `${S}/gestes/rendre/`,
   annulerGeste: (id) => `${S}/gestes/${id}/annuler/`,
   annulerMouvement: (id) => `${S}/mouvements/${id}/annuler/`,
