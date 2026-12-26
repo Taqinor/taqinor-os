@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, MessageCircle, Phone, SquarePen, X } from 'lucide-react'
-import { BOUTON, JETONS, TITRE, aFaire } from './commun'
+import { BOUTON, JETONS, TITRE, aFaire, proposeAide } from './commun'
 import { remettrePlusTard, signalerOuverture } from './priseEnMainApi'
 
 // Les aides fermées restent fermées tant que l'application est ouverte.
@@ -62,7 +62,7 @@ export default function AidePosee({ donnees, ecran = '' }) {
   const [pose, setPose] = useState(null)
   const [muette, setMuette] = useState('') // écran sur lequel on a fermé
   const [plusTard, setPlusTard] = useState(false)
-  const actif = Boolean(donnees && !donnees.plus_tard_le && !plusTard && muette !== `${ecran}|`)
+  const actif = Boolean(donnees && proposeAide() && !donnees.plus_tard_le && !plusTard && muette !== `${ecran}|`)
 
   useEffect(() => {
     if (!actif) return undefined

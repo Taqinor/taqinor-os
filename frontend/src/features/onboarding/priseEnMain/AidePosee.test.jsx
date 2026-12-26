@@ -8,6 +8,9 @@ import AidePosee from './AidePosee'
 import PanneauAide from './PanneauAide'
 import { remettrePlusTard, signalerOuverture } from './priseEnMainApi'
 
+let telephone = false
+vi.mock('../../../hooks/useEstTelephone', () => ({ default: () => telephone }))
+
 vi.mock('./priseEnMainApi', () => ({
   lirePriseEnMain: vi.fn(),
   remettrePlusTard: vi.fn(() => Promise.resolve()),
@@ -30,7 +33,7 @@ const Ecran = ({ ancres, ...props }) => (
 )
 
 describe('AidePosee', () => {
-  beforeEach(() => vi.clearAllMocks())
+  beforeEach(() => { vi.clearAllMocks(); telephone = false; window.localStorage.clear() })
 
   it('ancre absente, rien', () => {
     const { container } = render(<Ecran ancres={['autre-repere']} />)
@@ -86,5 +89,28 @@ describe('AidePosee', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     await userEvent.keyboard('{Escape}')
     expect(onFermer).toHaveBeenCalled()
+  })
+
+  it('le panneau liste les gestes faits', async () => {
+    telephone = true
+    const techniciens = registre.exemple.gestes.filter((g) => g.role === 'Technicien')
+      .map((g, i) => ({ ...g, etat: i < 4 ? 'fait' : 'a_faire', fait_le: i < 4 ? `2026-12-28T0${i}:00:00+01:00` : null }))
+    const tech = donnees({
+      referent: null, geste_suivant: 'prendre_photos',
+      paliers: [{ cle: 'aujourd_hui', titre: 'Aujourd\'hui', faits: 4, total: techniciens.length, gestes: techniciens }],
+    })
+    const { unmount } = render(<MemoryRouter><PanneauAide donnees={tech} ecran="/ma-journee" onFermer={() => {}} /></MemoryRouter>)
+    const faits = screen.getByRole('list', { name: 'Gestes faits' })
+    expect(faits.querySelectorAll('li')).toHaveLength(3)
+    await userEvent.click(screen.getByRole('button', { name: 'Voir les 4 gestes faits' }))
+    expect(faits.querySelectorAll('li')).toHaveLength(4)
+    expect(faits.textContent).toContain('fait le 28 décembre')
+    expect(screen.getByRole('link', { name: 'Le faire maintenant' })).toBeTruthy()
+    expect(screen.getByText(`4 sur ${techniciens.length}`)).toBeTruthy()
+    expect(screen.getByText(/adressez-vous au Directeur/)).toBeTruthy()
+    await userEvent.click(screen.getByRole('switch', { name: /Me proposer de l’aide/ }))
+    unmount()
+    render(<Ecran ancres={['geste-noter-appel']} />)
+    expect(bulles()).toHaveLength(0)
   })
 })

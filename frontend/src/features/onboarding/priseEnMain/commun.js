@@ -25,6 +25,16 @@ const format = (iso, options) => {
   const d = new Date(iso)
   return new Intl.DateTimeFormat('fr-FR', { timeZone: fuseauMaroc(d), ...options }).format(d)
 }
+export const dateDite = (iso, options = { day: 'numeric', month: 'long' }) => format(iso, options)
+
+// Le réglage « me proposer de l'aide » : gardé sur ce téléphone, aucun champ serveur.
+const SANS_AIDE = 'priseEnMain.sansAide'
+export const proposeAide = () => { try { return window.localStorage.getItem(SANS_AIDE) !== '1' } catch { return true } }
+export const reglerAide = (oui) => {
+  try { if (oui) window.localStorage.removeItem(SANS_AIDE); else window.localStorage.setItem(SANS_AIDE, '1') } catch { /* stockage fermé */ }
+}
+// `moi` ne porte pas de rôle : le Technicien se reconnaît à son premier geste.
+export const estTechnicien = (donnees) => donnees.paliers.some((p) => p.gestes.some((g) => g.cle === 'ouvrir_ma_journee'))
 export const jour = (iso) => format(iso, { weekday: 'short', day: 'numeric', month: 'short' })
 export const heure = (iso) => format(iso, { hour: 'numeric', minute: '2-digit' }).replace(':', ' h ').replace(/^0/, '')
 

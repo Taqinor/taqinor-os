@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import contrat from '../../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_moi.json'
+import registre from '../../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_registre.json'
 import BienvenuePage from './BienvenuePage'
 import { remettrePlusTard } from './priseEnMainApi'
 
@@ -61,6 +62,22 @@ describe('BienvenuePage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Plus tard, je connais déjà' }))
     expect(remettrePlusTard).toHaveBeenCalledTimes(1)
     expect(screen.getByText('Accueil')).toBeTruthy()
+  })
+
+  it('l\'action du Technicien est Ouvrir ma journée', async () => {
+    const gestes = registre.exemple.gestes.filter((g) => g.role === 'Technicien' && g.palier === 'aujourd_hui')
+      .map((g) => ({ ...g, etat: 'a_faire', fait_le: null }))
+    monter({
+      ...contrat.exemple, referent: null,
+      paliers: [{ cle: 'aujourd_hui', titre: 'Aujourd\'hui', faits: 0, total: gestes.length, gestes }],
+    })
+    const lien = await screen.findByRole('link', { name: /Ouvrir ma journée/ })
+    expect(lien.getAttribute('href')).toBe('/ma-journee')
+    expect(screen.getAllByRole('listitem')).toHaveLength(5)
+    expect(document.body.textContent).toContain('Tout marche sans réseau.')
+    expect(document.body.textContent).toContain('adressez-vous au Directeur')
+    expect(screen.queryByText(/fiche d’exemple/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Plus tard' })).toBeTruthy()
   })
 
   it('sans accord, on repart à l’accueil', async () => {
