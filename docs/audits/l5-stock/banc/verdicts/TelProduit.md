@@ -87,3 +87,26 @@ Doré « Charger pour Villa Idrissi » vers `/stock/charger?chantier=41` (premi�
 
 ## Non vérifié
 Vrai serveur (`nom_court`, `rangement` et `demander_au_bureau` ne sont pas encore dans le code serveur de cette branche, seulement dans le brief et un échantillon), vrai téléphone, vraie caméra, thème sombre, écrans ouverts par les boutons.
+
+---
+# Relecture 3 (même relecteur, version finale 6df8992eba)
+
+**Verdict : FIDÈLE.** Capture refaite identique à celle déposée, `dores` 1, listes vides ; mesures inchangées (seul écart : « de Casablanca », non servi). Test de l'écran : 17 sur 17 verts. Tout ce qui suit est joué dans Chromium, serveur simulé.
+
+| Point | Rejoué | Constat | Verdict |
+|---|---|---|---|
+| A (et défaut 8) | X, Y, Z tapés après « ond », à 0, 40 et 120 ms, liste et article ; deux effacements au milieu | « ondXYZuleur huawei », curseur à 6 ; « ondeurr huawei » ; en fin de texte, rien ne se perd | ok |
+| B | Caméra simulée, `serie_entrepot`, dont un numéro « A/B 1+2&3 » | `/stock/numero?n=…`, numéro relu intact ; Retour ramène à la recherche | ok |
+| Demande en ligne | 360 px, quantité 2 | un envoi vers `/installations/demandes-achat/demander/`, `{"installation":41,"lignes":[{"produit":2,"quantite":2}]}`, avec clé ; rien ne déborde, un seul doré | ok |
+| Demande hors ligne | réseau coupé, puis rendu | « Gardé sur le téléphone… » ; au retour, un seul nouvel envoi, même clé, même contenu | ok |
+| Demande refusée (400) | puis second appui | « Refusé. », formulaire gardé, même clé, puis « Demande envoyée au bureau. » | ok |
+| Droit sans chantier | omar ; youssef | omar : formulaire sans chantier, envoi sans `installation` ; youssef : bouton caché | ok |
+
+Les défauts 1 à 9 du verdict 1, rejoués, donnent la même sortie qu'avant.
+
+## Reste, mineur
+- **C. Toucher l'onglet « Chercher » ne vide plus la recherche.** `Chercher.jsx`, `saisie` : sur `/stock/chercher?q=zzz`, l'onglet ramène l'adresse à `/stock/chercher`, mais le champ garde « zzz » et « Rien trouvé ». Avant, le champ suivait l'adresse. La croix et « Effacer » marchent.
+- **D. Phrase périmée au retour du réseau.** « Gardé sur le téléphone : la demande partira avec le réseau. » reste sous « Tout est envoyé » une fois la demande partie, tant que l'écran reste ouvert.
+
+Connu et corrigé ailleurs, non recompté : demande gardée puis refaite après réouverture. L'écran `/stock/numero` est encore vide sur cette tête (`Numero.jsx` et `NumeroTelephone.jsx` rendent `null`) : après le scan d'un numéro, rien ne s'affiche tant que sa lane n'est pas fusionnée.
+Non vérifié : vrai serveur (la route `demander` n'y a pas été cherchée au-delà de l'échantillon), vrai téléphone, vraie caméra, thème sombre.
