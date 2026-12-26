@@ -269,7 +269,7 @@ def comptages_par_lieu(company):
     compte = Q(lignes__quantite_comptee__isnull=False)
     sessions = SessionComptage.objects.filter(
         company=company, emplacement__isnull=False,
-    ).exclude(statut=SessionComptage.Statut.PLANIFIE).annotate(
+    ).select_related('created_by').exclude(statut=SessionComptage.Statut.PLANIFIE).annotate(
         total=Count('lignes'), comptes=Count('lignes', filter=compte),
         ecarts=Count('lignes', filter=compte & ~Q(
             lignes__quantite_comptee=F('lignes__quantite_theorique'))),
@@ -280,12 +280,22 @@ def comptages_par_lieu(company):
         cases = lieux.setdefault(session.emplacement_id, {'dernier': None, 'en_cours': None})
         cle = 'dernier' if clos else 'en_cours'
         cases[cle] = cases[cle] or session
-    auteurs = {}
-    for ligne in ComptageLigne.objects.filter(
-            session__in=[c['dernier'] for c in lieux.values() if c['dernier']],
-            compte_par__isnull=False).select_related('compte_par').order_by('compte_le'):
-        auteurs[ligne.session_id] = ligne.compte_par
-    for cases in lieux.values():
-        if cases['dernier']:
-            cases['dernier'].par = nom_personne(auteurs.get(cases['dernier'].pk))
+    _nommer_les_auteurs(lieux.values())
     return lieux
+
+
+def _nommer_les_auteurs(cases):
+    """Pose ``par`` sur les feuilles retenues, en une requête : celui qui a
+    compté en dernier une feuille close ; celui qui a ouvert la feuille en cours."""
+    retenues = [s for c in cases for s in c.values() if s]
+    premiers, derniers = {}, {}
+    for ligne in ComptageLigne.objects.filter(
+            session__in=retenues, compte_par__isnull=False,
+    ).select_related('compte_par').order_by('compte_le'):
+        premiers.setdefault(ligne.session_id, ligne.compte_par)
+        derniers[ligne.session_id] = ligne.compte_par
+    for case in cases:
+        if case['dernier']:
+            case['dernier'].par = nom_personne(derniers.get(case['dernier'].pk))
+        if case['en_cours']:
+            case['en_cours'].par = _auteur(case['en_cours'], premiers.get(case['en_cours'].pk))

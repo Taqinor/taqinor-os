@@ -42,6 +42,8 @@ class _ComptageEnCours(serializers.Serializer):
     reference = serializers.CharField()
     comptes = serializers.IntegerField()
     total = serializers.IntegerField()
+    par = serializers.CharField(allow_null=True)
+    depuis = serializers.DateTimeField()
 
 
 class _Lieu(serializers.Serializer):
@@ -77,7 +79,8 @@ def _en_cours(session):
     if session is None:
         return None
     return {'id': session.pk, 'reference': session.reference,
-            'comptes': session.comptes, 'total': session.total}
+            'comptes': session.comptes, 'total': session.total, 'par': session.par,
+            'depuis': timezone.localtime(session.date_creation).isoformat()}
 
 
 def _servis(company, lieux):
