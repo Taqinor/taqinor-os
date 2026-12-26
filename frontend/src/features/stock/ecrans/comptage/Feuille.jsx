@@ -2,9 +2,9 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Vignette from '../../dessin/Vignette'
 import { genreArticle } from '../../dessin/genreArticle'
-import { heure, quantite, uniteDe } from '../../commun/mots'
+import { heure, libre, quantite, uniteDe } from '../../commun/mots'
 import Segments from './Segments'
-import { Coche, Note, Triangle } from './Signes'
+import { Coche, Note, Stock, Triangle } from './Signes'
 import { codeCase, compteurs, ecartDe, motEcart, nomRaison, personnes, sensDe, titreComptage } from './regles'
 
 const COLONNES = [
@@ -135,7 +135,7 @@ export default function Feuille({ comptage }) {
                   </span>
                 ) : l.compte ? (
                   <>
-                    <span className="st-inv__attendu">{quantite(l.quantite_theorique, unite)}</span>
+                    <span className="st-inv__attendu"><Stock {...libre(l.quantite_theorique)} unite={unite} /></span>
                     {saisissable(l) ? (
                       <button type="button" className="st-inv__compte" aria-label={`Recompter : ${l.designation}`} onClick={() => recompter(l)}>
                         {quantite(l.quantite_comptee, unite)}
