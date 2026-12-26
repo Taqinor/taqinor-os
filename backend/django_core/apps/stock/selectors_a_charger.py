@@ -14,6 +14,7 @@ from .bilan_chantier import reste_charge
 from .lieux import lieu_servi
 from .models import EmplacementStock
 from .models_gestes import GesteStock, PreparationChargement
+from .profil_article import noms_courts
 from .selectors import produits_qs
 from .services import stock_breakdown_map
 
@@ -60,6 +61,7 @@ def _lignes(company, installation, user, marques):
     charges, depot = _deja_charge(company, installation), _au_depot(company)
     series = _series_reservees(company, installation)
     produits = produits_qs(company).in_bulk([b['produit_id'] for b in besoins])
+    courts = noms_courts(company, produits)
     lignes = []
     for besoin in besoins:
         pid = besoin['produit_id']
@@ -71,7 +73,8 @@ def _lignes(company, installation, user, marques):
         au_depot = depot.get(pid, 0)
         marque = marques.get(pid)
         lignes.append({
-            'produit_id': pid, 'nom': produit.nom, 'sku': produit.sku or '',
+            'produit_id': pid, 'nom': produit.nom, 'nom_court': courts[pid],
+            'sku': produit.sku or '',
             'unite': produit.unite_stock or 'u', 'besoin': besoin['requis'],
             'deja_charge': deja, 'quantite': quantite, 'au_depot': au_depot,
             'reste_au_depot_apres': max(0, au_depot - quantite),

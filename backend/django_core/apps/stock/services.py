@@ -2479,7 +2479,8 @@ def _own_reservation_map(installation):
 def is_low_stock_available(produit, reserved=None):
     """Alerte de stock bas N14 : compare le DISPONIBLE (et non le stock brut) au
     seuil d'alerte. Un seuil ≤ 0 désactive l'alerte (comportement historique)."""
-    if produit.seuil_alerte is None or produit.seuil_alerte <= 0:
+    if (produit.seuil_alerte is None or produit.seuil_alerte <= 0
+            or getattr(getattr(produit, 'profil_stock', None), 'sans_seuil', False)):
         return False
     return available_quantity(produit, reserved) <= produit.seuil_alerte
 
@@ -3108,7 +3109,7 @@ def _notify_seuil_atteint_si_franchi(*, company, produit, quantite_avant,
     l'exige la frontière inter-app."""
     try:
         seuil, _cible = seuil_effectif_produit(company, produit)
-        if seuil is None or seuil <= 0:
+        if seuil is None or seuil <= 0 or getattr(getattr(produit, 'profil_stock', None), 'sans_seuil', False):
             return
         if quantite_avant > seuil and quantite_apres <= seuil:
             from apps.publicapi.services import notify_stock_seuil_atteint
@@ -3717,7 +3718,7 @@ def produits_a_reapprovisionner(company):
         # être suggéré pour le reliquat — seul `qte_suggere <= 0` (calculé
         # plus bas contre la CIBLE, pas le seuil) exclut réellement le
         # produit une fois le pipeline prix en compte.
-        if disponible > (seuil_effectif or 0):
+        if disponible > (seuil_effectif or 0) or mots.sans_seuil:
             continue
         # ASUP61 — le moins cher COMMANDABLE (actif, prix > 0, en vigueur).
         best = cheapest_prix_fournisseur(p)
@@ -4928,8 +4929,8 @@ def previsions_reappro(company, nb_mois=6):
 
     produits = Produit.objects.filter(
         company=company, id__in=list(sorties_map.keys()),
-        is_archived=False).only('id', 'nom', 'sku', 'quantite_stock',
-                                'seuil_alerte', 'quantite_reappro_cible')
+        is_archived=False).exclude(profil_stock__sans_seuil=True).only(
+            'id', 'nom', 'sku', 'quantite_stock', 'seuil_alerte', 'quantite_reappro_cible')
     # ASTK207 — réservations et pipeline agrégés UNE fois (pas de N+1).
     from .quantites import lecteur_en_lot
     lire = lecteur_en_lot(company)

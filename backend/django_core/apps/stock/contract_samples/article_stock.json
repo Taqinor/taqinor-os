@@ -1,0 +1,29 @@
+{
+  "endpoint": "GET /api/django/stock/produits/<int:pk>/",
+  "pourquoi": "Ce que la fiche d'article (bureau et téléphone) lit en plus. `nom_court` n'est jamais vide (le nom complet à défaut). `rangement` : casier le plus fourni du dépôt principal, null sans casier. `cout_moyen` : sur la fiche seule et pour un compte qui voit les prix d'achat ; la clé est absente sinon, null sans coût connu. Seules les clés neuves sont montrées.",
+  "exemple": {
+    "nom_court": "Huawei 6 kW",
+    "rangement": "allée B, B1",
+    "cout_moyen": "6150.00",
+    "sans_seuil": false
+  },
+  "liste": {
+    "endpoint": "GET /api/django/stock/produits/",
+    "cles_neuves": {
+      "nom_court": "Huawei 6 kW",
+      "rangement": "allée B, B1",
+      "sans_seuil": false
+    },
+    "cles_absentes": [
+      "cout_moyen"
+    ]
+  },
+  "ecriture": {
+    "endpoint": "PATCH /api/django/stock/produits/<int:pk>/",
+    "corps": {
+      "nom_court": "Huawei 6 kW",
+      "sans_seuil": true
+    },
+    "regle": "droit de modification d'une fiche ; `nom_court` 60 caractères au plus, chaîne vide = effacé ; `sans_seuil` = ne plus prévenir : état `bon` (sauf disponible négatif), aucune alerte, rien à commander. Pour reposer un seuil, envoyer aussi `sans_seuil: false`."
+  }
+}

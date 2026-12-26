@@ -22,6 +22,8 @@ class Quantites:
     mis_de_cote: int
     en_route: int = 0
     en_brouillon: int = 0
+    # « Ne plus prévenir » : choix écrit sur le profil de l'article.
+    sans_seuil: bool = False
 
     @property
     def disponible(self):
@@ -40,6 +42,10 @@ def etat_stock(mots, seuil):
     disponible au moins au seuil. Un brouillon n'est pas parti : il ne change
     pas l'état."""
     seuil = max(seuil or 0, 0)
+    if mots.sans_seuil:
+        if mots.disponible >= 0:
+            return 'bon'
+        seuil = 0
     if seuil == 0 and mots.disponible >= 0:
         return 'seuil_a_definir'
     if mots.disponible > seuil:
@@ -62,6 +68,7 @@ def disponible_de(produit, promis=None):
 def quantites(produit):
     """Les quantités d'UN article."""
     from .models import BonCommandeFournisseur
+    from .profil_article import sans_seuil
     from .selectors import quantite_en_commande_produit
     from .services import reserved_quantity
     from .services_wms import quantite_en_quarantaine
@@ -72,13 +79,15 @@ def quantites(produit):
         mis_de_cote=int(quantite_en_quarantaine(company, produit=produit) or 0),
         en_route=quantite_en_commande_produit(company, produit.pk),
         en_brouillon=quantite_en_commande_produit(
-            company, produit.pk, statut=BonCommandeFournisseur.Statut.BROUILLON))
+            company, produit.pk, statut=BonCommandeFournisseur.Statut.BROUILLON),
+        sans_seuil=sans_seuil(produit))
 
 
 def lecteur_en_lot(company):
     """``lire(produit) -> Quantites`` sur toute la société : les agrégats sont
     lus une fois, quel que soit le nombre d'articles."""
     from .models import BonCommandeFournisseur
+    from .profil_article import lecteur_sans_seuil
     from .selectors import bcf_sources_en_commande_map
     from .services import reserved_quantities
     from .services_wms import quantite_en_quarantaine
@@ -89,11 +98,12 @@ def lecteur_en_lot(company):
 
     promis, cote = reserved_quantities(company), quantite_en_quarantaine(company)
     route, brouillon = restes(), restes(BonCommandeFournisseur.Statut.BROUILLON)
+    muet = lecteur_sans_seuil(company)
 
     def lire(p):
         return Quantites(
             int(p.quantite_stock or 0), int(promis.get(p.pk, 0)), int(cote.get(p.pk, 0)),
-            route.get(p.pk, 0), brouillon.get(p.pk, 0))
+            route.get(p.pk, 0), brouillon.get(p.pk, 0), muet(p))
     return lire
 
 
