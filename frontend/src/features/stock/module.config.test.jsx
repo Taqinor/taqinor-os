@@ -122,6 +122,12 @@ describe('Stock L5 — cinq vues et « Plus »', () => {
     expect(titres).not.toContain('Réglages')
   })
 
+  it('un magasinier arrive sur les livraisons par « Achats », et compte par « Inventaire »', () => {
+    const vues = vuesOuvertes([...VUES, PLUS], config, pour('normal', ['stock_voir', 'stock_magasin', 'achats_receptionner']))
+    expect(vues.find((v) => v.cle === 'achats')?.to).toBe('/stock/recevoir')
+    expect(vues.find((v) => v.cle === 'inventaire')?.to).toBe('/stock/inventaire')
+  })
+
   it('l’administrateur a tous les groupes de la maquette', () => {
     expect(groupesOuverts(config, pour('admin', ['stock_export'])).map((g) => g.titre)).toEqual(GROUPES_PLUS.map((g) => g.titre))
   })
