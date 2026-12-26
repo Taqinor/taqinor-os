@@ -10,6 +10,7 @@ import { useFieldOutbox } from './useFieldOutbox'
 import { garderVignette, lireVignette, VIGNETTES_MAX } from '../terrain/vignettes'
 import { lireAvecCopie, lireSeries, lireSeriesAttendues } from '../terrain/copieTerrain'
 import { readCache } from '../../offlinesync/readCache'
+import http from '../../../api/axios'
 import { APRES_ECRITURE_MS, ATTENTE_MS, ATTENTE_MUET_MS, noterEcritureAcceptee, surTourneeTardive, tourneeRapide } from '../../offlinesync/lectureRapide'
 
 function Temoin() {
@@ -270,5 +271,26 @@ describe('réseau muet — la copie d’abord, la réponse ensuite', () => {
     apres.ok('fraîche')
     await avancer(APRES_ECRITURE_MS)
     expect(vu2.etat).toBe('fraîche')
+  })
+
+  // Défaut attrapé : l'adresse porte déjà « /api/django » quand la réponse arrive, l'écriture n'était jamais notée et
+  // un point coché sur « Sur le toit » se décochait quand la relecture tardait.
+  it('une écriture acceptée sur le chantier fait attendre la relecture ; celle d’un autre module, non', async () => {
+    await readCache.put('tournee', JOUR, [{ id: 1 }])
+    const adapter = vi.fn(async (config) => ({ status: 200, statusText: 'OK', data: {}, headers: {}, config }))
+    const relireApres = async (adresse) => {
+      vi.setSystemTime(Date.now() + 60000) // loin de toute écriture notée avant
+      await http.post(adresse, {}, { adapter })
+      const relecture = pendante()
+      const vu = suivre(tourneeRapide(JOUR, () => relecture.p))
+      await avancer(ATTENTE_MS)
+      const etat = vu.etat
+      relecture.ok({ data: { stops: [{ id: 1 }] } })
+      await avancer(0)
+      return etat
+    }
+    expect(await relireApres('/installations/interventions/4/reception/')).toBe('attend')
+    expect(await relireApres('/crm/leads/')).toBe('REPLI_COPIE')
+    expect(adapter).toHaveBeenCalledTimes(2)
   })
 })
