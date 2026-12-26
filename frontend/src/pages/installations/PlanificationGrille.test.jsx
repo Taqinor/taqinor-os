@@ -134,6 +134,8 @@ describe('APX28 · la grille du jour', () => {
     expect(screen.getByTestId('iv-10')).toHaveAttribute('data-conflit', 'true')
     expect(screen.getByTestId('iv-11')).toHaveAttribute('data-conflit', 'true')
     expect(screen.getByTestId('iv-12')).not.toHaveAttribute('data-conflit')
+    // Delta 9 (D5) : blanc sur fond pâle, le nom d'une carte en conflit ne se lisait pas.
+    expect(screen.getByTestId('iv-10')).toHaveClass('text-foreground')
     expect(screen.getByText(/2 en conflit/)).toBeInTheDocument()
   })
 

@@ -113,7 +113,7 @@ function DispatchCard({ iv, technicienId, conflit = false, compact = false, styl
       className={[
         'flex shrink-0 items-center gap-2 overflow-hidden rounded border px-2 py-1.5 text-sm',
         conflit
-          ? 'border-destructive bg-destructive/10 text-destructive-foreground'
+          ? 'border-destructive bg-destructive/10 text-foreground'
           : 'border-border bg-card',
         isDragging ? 'opacity-40' : '',
         compact ? 'text-xs' : '',

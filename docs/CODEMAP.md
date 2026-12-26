@@ -1,7 +1,7 @@
 # CODEMAP — TAQINOR OS
 
 Generated from commit `dev-qah1-20260928` on 2026-09-28, regenerated from source by SOLMVP51 for the **MVP solaire** perimeter (Groupe SOLMVP: 47 backend apps left the code as migration shells, 36 frontend feature folders moved to `frontend/parked/`).
-Structure fingerprint: 44affcf45d332e5e6b813ffff2ed2899dd605e937cea46e491484286592b56b2
+Structure fingerprint: dd680f172b69dc4b896be63b341695e91f8f2ed76ea9d19cad75784185ed57da
 Plan fingerprint: 7d827af704344a044c43baf8cfefe07ef22a81ca4cf56f3a5a1436a4aadfa15a
 
 
@@ -465,6 +465,7 @@ commercial section above). Both JWT-protected, both no-op without their key.
 
 - Front : coque du module sous `frontend/src/features/installations/coque/` (`CoqueChantiers`, `RailChantiers`, `Carte`, `BandeauChantier`, `FriseEtapes`, `ProchaineAction`) et fiche sous `frontend/src/features/installations/fiche/` (`FicheChantier`, `FilChantier`, `PretAPoser`, `ArgentChantier`, `ClientChantier`), montées par `pages/installations/InstallationDetail.jsx` ; jetons `--ch-*` dans `frontend/src/styles/chantiers/60-jetons-v2.css`.
 - Front, écrans neufs : `features/installations/ecrans/` (`AujourdhuiChantiers`, `MaterielChantiers`), `client/` (`SuiviClient`), `reception/` (`ReceptionChantier`) et `terrain/` (`FinDeJournee`, plus `SurLeToitPage` dans `InterventionFieldExecution.jsx`) ; routes d'écran `/chantiers/aujourdhui`, `/chantiers/materiel`, `/chantiers/reception`, `/ma-journee/sur-le-toit/:id`, `/ma-journee/fin-de-journee/:id`.
+- Front, planning : `features/installations/cheminPlanning.js` = l'adresse `/planification?jour=AAAA-MM-JJ&chantier=<id>` qui ouvre la semaine d'un conflit (`prochaine_action.jour`, servi) ; `GET interventions/calendrier/` rend un groupe par technicien, puis par équipe nommée (`equipe: {id, nom}`), puis « Non assigné ».
 - Serveur, routes neuves de `/api/django/installations/chantiers/` : `synthese/`, `aujourdhui/`, `materiel/`, `planning-semaine/` (niveau liste), `{id}/argent/`, `{id}/fil/`, `{id}/suivi-client/`, `{id}/documents-vente/` et ses deux PDF à montants, au bureau seulement (`views/chantier_synthese.py`, `views/chantier_fiche.py`) et `{id}/lien-whatsapp/` ; `interventions/{id}/lien-rapport/` rend aussi `wa_url`. Les liens WhatsApp vers le client passent par `whatsapp_client.py`, derrière `peut_contacter` (409 si le client est opposé).
 - Réponses du fondateur du 25/12/2026 : `{id}/acces-client/` (accès du client créé depuis la Réception, administrateur seul, par `apps/portail/services.py`) ; messages prêts au client (`messages_client` dans `whatsapp_client.py`) ; photos proposées, adresse signée de dix minutes (`views/photos_client.py`) ; `effacer_fin_caduque` (`planification_pose.py`), seule règle de la fin prévue après un report ; `meteo.ciels` du planning (`weather.py`).
 - Serveur, fichiers joints servis dans la portée de leur fiche (`views/fichiers_reserves.py`, `views/photos_client.py`) : photo et note dictée d'une réserve, plaque d'un relevé de n° de série, photo proposée au client. Un son dont le texte porte un montant est réservé au bureau et à son auteur (`selectors_sons.py`), y compris sa copie dans la GED (`apps/ged/selectors.py`).
