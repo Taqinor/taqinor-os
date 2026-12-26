@@ -1046,11 +1046,11 @@ class ConsommationLigneSerializer(SansMontantMixin, SameCompanyFKSerializerMixin
     class Meta:
         model = ConsommationLigne
         fields = ['id', 'produit', 'produit_nom', 'designation',
-                  'quantite_prevue', 'quantite_utilisee', 'hors_nomenclature',
+                  'quantite_prevue', 'quantite_utilisee', 'origine_quantite', 'hors_nomenclature',
                   'justification', 'justification_memo', 'stock_applique',
                   'variance', 'justification_requise', 'ordre',
                   'date_modification']
-        read_only_fields = ['stock_applique', 'ordre', 'date_modification']
+        read_only_fields = ['origine_quantite', 'stock_applique', 'ordre', 'date_modification']
 
     # api-fuzz-full 27/10 (ENF11) : l'écart (Decimal) est SERVI en nombre JSON
     # (encodeur DRF) — publié ``number`` (il était annoncé chaîne).

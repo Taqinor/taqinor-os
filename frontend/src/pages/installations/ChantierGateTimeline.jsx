@@ -39,7 +39,7 @@ const TRI_ETAT = RECETTE_TRI_ETAT
 
 const RESULTATS = RECETTE_RESULTATS
 
-// Les 4 sections du sérialiseur `CommissioningRecordSerializer`.
+// Les sections du sérialiseur `CommissioningRecordSerializer`.
 const SECTIONS = [
   {
     titre: 'Documents',
@@ -82,6 +82,16 @@ const SECTIONS = [
       ['production_test_kw', 'Production d’essai (kW)'],
       ['production_attendue_kw', 'Production attendue (kW)'],
     ],
+  },
+  // ACHT1405 — dits au client sur l'écran « Réception », hors du résultat calculé.
+  {
+    titre: 'Constats avec le client',
+    horsResultat: true,
+    essais: [
+      ['etancheite_toit_ok', 'Étanchéité des passages de toit : vue sous le toit, rien qui goutte'],
+      ['production_vue_client_ok', 'Production visible par le client, sur l’application de son téléphone'],
+    ],
+    mesures: [],
   },
 ]
 
@@ -216,7 +226,7 @@ function payloadDepuisEtat(etat, record, { industriel, mt }) {
 }
 
 const tousEssaisVrais = (etat) => SECTIONS.every(
-  (s) => s.essais.every(([cle]) => etat[cle] === 'true'))
+  (s) => s.horsResultat || s.essais.every(([cle]) => etat[cle] === 'true'))
 
 const reserveRecetteOuverte = (reserves) => reserves.some(
   (r) => estReserveOuverte(r) && r.origine === 'recette')

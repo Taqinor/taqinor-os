@@ -266,6 +266,10 @@ class CommissioningRecord(models.Model):
     # ── Sécurité ──
     securite_coupure_ok = models.BooleanField(null=True, blank=True)
     securite_signalisation_ok = models.BooleanField(null=True, blank=True)
+    # ACHT1405 — constats faits avec le client à la réception ; hors du résultat
+    # calculé (``ESSAIS_RECETTE``) : vides, ils ne retiennent rien.
+    etancheite_toit_ok = models.BooleanField(null=True, blank=True)
+    production_vue_client_ok = models.BooleanField(null=True, blank=True)
     resultat = models.CharField(
         max_length=14, choices=Resultat.choices, default=Resultat.EN_COURS)
     observations = models.TextField(blank=True, null=True)

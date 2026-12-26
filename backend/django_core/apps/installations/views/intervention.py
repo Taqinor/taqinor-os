@@ -153,14 +153,14 @@ def seed_types_intervention(company):
 # package __init__ ré-exporte toutes les vues publiques.
 
 
-def _quantite_f11(request):
-    """AAPV52 — quantité F11 bornée ET entière (le stock se compte en unités) :
-    refusée dès la saisie, jamais à la validation de toute la F11. Corps
+def _quantite_f11(request, ligne=None):
+    """AAPV52 — quantité F11 bornée ET entière (le stock se compte en unités), refusée
+    dès la saisie ; une ligne comptée sur ses séries ne se saisit pas (ACHT1984). Corps
     conforme au schéma (décimal publié) ⇒ règle d'état 409 (ENF11), au champ."""
     qte = oa.quantite_bornee(request, 'quantite_utilisee')
-    if qte != qte.to_integral_value():
+    if motif := field_capture.refus_quantite_f11(ligne, qte):
         from core.conflit_etat import ConflitEtat
-        raise ConflitEtat({'quantite_utilisee': [field_capture.MESSAGE_QTE_ENTIERE_F11]})
+        raise ConflitEtat({'quantite_utilisee': [motif]})
     return qte
 
 
@@ -1421,7 +1421,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                             status=oa.statut_inconnu(request.data.get('ligne')))
         fields = []
         if 'quantite_utilisee' in request.data:
-            ligne.quantite_utilisee = _quantite_f11(request)
+            ligne.quantite_utilisee = _quantite_f11(request, ligne)
             fields.append('quantite_utilisee')
         if 'justification' in request.data:
             ligne.justification = intervention_liens.texte_garde(

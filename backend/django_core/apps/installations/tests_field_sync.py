@@ -173,6 +173,25 @@ class LastWriteWinsTests(FieldSyncBaseTest):
         ligne.refresh_from_db()
         self.assertEqual(ligne.quantite_utilisee, Decimal('7'))  # remplacé, pas 10
 
+    def test_quantite_comptee_sur_les_series_n_est_pas_remplacee(self):
+        """ACHT1984 — la quantité partie hors ligne est ignorée et l'op le dit
+        (contrat ``field_sync_ops.json``) ; la justification est gardée."""
+        inst = make_chantier(self.company, self.user, lines=[(make_produit(self.company), 5)])
+        iv = make_intervention(inst, self.company, self.user)
+        from apps.installations import field_capture
+        ligne = field_capture.ensure_consommation(iv).lignes.first()
+        ComponentSerial.objects.create(
+            company=self.company, intervention=iv, produit=ligne.produit, numero_serie='SN-1')
+        op = {'client_op_id': 'q3', 'op_type': 'intervention.consommation_ligne',
+              'payload': {'intervention': iv.id, 'ligne': ligne.id,
+                          'quantite_utilisee': 7, 'justification': 'Suite demain'}}
+        r = self.api.post(SYNC_URL, {'ops': [op]}, format='json')
+        self.assertEqual(r.data['results'][0]['result'], {
+            'champs_ignores': [{'champ': 'quantite_utilisee', 'motif': 'comptee_par_series'}],
+            'ligne': ligne.id, 'quantite_utilisee': '1.00', 'origine_quantite': 'series'})
+        ligne.refresh_from_db()
+        self.assertEqual((ligne.quantite_utilisee, ligne.justification), (1, 'Suite demain'))
+
 
 class CompanyIsolationTests(FieldSyncBaseTest):
     def test_cannot_target_other_company_intervention(self):

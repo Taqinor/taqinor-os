@@ -1216,7 +1216,7 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(une.slice(0, une.indexOf('}'))).toMatch(/white-space: nowrap; overflow: hidden; text-overflow: ellipsis/)
   })
 
-  it('lot 4 · « Remis au client » : les cases se cochent, la notice et les numéros de série se lisent ; refus : la case revient et le dit', async () => {
+  it('lot 4 · « Remis au client » : les cases se cochent, les numéros de série relevés comptent, aucune notice ; refus : la case revient et le dit', async () => {
     const lue = reponseContrat('installations', 'chantier_reception', 'exemple_avant_signature').data
     const { remise } = reponseContrat('installations', 'chantier_reception').data
     preparer({ inst: chantier({ garantie_installation_mois: 36 }) })
@@ -1230,8 +1230,8 @@ describe('ACHT1380 — Réception avec le client', () => {
     const carte = pose.closest('section')
     const compte = () => carte.querySelector('.ch-reception__compte').textContent
     // Une seule garantie notée remise par le contrat ; le schéma manque : pas de case, « manque ».
-    expect(compte()).toBe('1 sur 4')
-    expect(document.querySelector('[data-etape="documents"] small').textContent).toBe('1 sur 4 · 1 manque')
+    expect(compte()).toBe('1 sur 5')
+    expect(document.querySelector('[data-etape="documents"] small').textContent).toBe('1 sur 5 · 1 manque')
     expect(screen.getByRole('checkbox', { name: 'Garantie des panneaux : remis au client' })).toBeChecked()
     expect(pose).not.toBeChecked()
     // Qui a coché, et quand, lus du serveur ; rien sous une case vide.
@@ -1240,8 +1240,8 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(ligne('Garantie des panneaux').textContent).toContain(geste)
     expect(ligne('Garantie de pose').textContent).not.toMatch(/cochée/)
     expect(screen.queryByRole('checkbox', { name: /Schéma/ })).toBeNull()
-    expect(carte.textContent).toContain('Numéros de sériefacultatif15 sur 15 relevés')
-    expect(screen.getByRole('checkbox', { name: "Notice simple d'utilisation : remis au client" })).toBeEnabled()
+    expect(carte.textContent).toContain('Numéros de série15 sur 15 relevés')
+    expect(carte.textContent).not.toContain('Notice')
 
     // Refus du serveur : sa phrase s'affiche, la case revient.
     installationsApi.noterRemiseClient.mockRejectedValueOnce({ response: { status: 409, data: { detail: 'Chantier annulé.' } } })
@@ -1254,15 +1254,14 @@ describe('ACHT1380 — Réception avec le client', () => {
     installationsApi.noterRemiseClient.mockResolvedValue(reponseContrat('installations', 'chantier_remise_client'))
     installationsApi.getChantierReception.mockResolvedValue({ data: { ...lue, remise: { ...remise, remis: { ...remise.remis, 'garantie-pose': remise.remis['garantie-panneaux'] } } } })
     fireEvent.click(screen.getByRole('checkbox', { name: 'Garantie de pose : remis au client' }))
-    await waitFor(() => expect(compte()).toBe('2 sur 4'))
+    await waitFor(() => expect(compte()).toBe('2 sur 5'))
     await waitFor(() => expect(ligne('Garantie de pose').textContent).toContain(geste))
     cleanup()
 
-    // Sans le droit : les cases se lisent, éteintes ; sans notice ni série servies : « à joindre », aucune ligne de séries.
+    // Sans le droit : les cases se lisent, éteintes ; sans série servie : aucune ligne de séries.
     installationsApi.getChantierReception.mockResolvedValue({ data: { ...lue, remise: { ...lue.remise, peut_cocher: false } } })
     monter()
     expect(await screen.findByRole('checkbox', { name: 'Garantie de pose : remis au client' })).toBeDisabled()
-    expect(screen.getByText('à joindre')).toBeInTheDocument()
     expect(screen.queryByText('Numéros de série')).toBeNull()
   })
 
@@ -1321,7 +1320,7 @@ describe('ACHT1380 — Réception avec le client', () => {
     await screen.findByRole('group', { name: 'Pièces remises' })
     const facultatives = [...document.querySelectorAll('.ch-reception__piece')].filter((li) => li.textContent.includes('facultatif'))
     expect(facultatives.map((li) => li.querySelector('strong').textContent)).toEqual(
-      ["Notice simple d'utilisation", 'Numéros de série', 'Fiches techniques', 'Vérification de la solidité du support'])
+      ['Numéros de série', 'Fiches techniques', 'Vérification de la solidité du support'])
     const section = document.getElementById('reception-documents')
     expect(section.querySelector('.ch-reception__tete').textContent).toContain('1 sur 3')
     expect(section.textContent).not.toMatch(/hors compte/)

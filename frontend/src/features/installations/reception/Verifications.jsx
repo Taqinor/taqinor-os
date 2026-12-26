@@ -34,7 +34,7 @@ export default function Verifications({ id, courant, lecture, bilan, resultat, d
     ? (essais ? points : [...constatsClient(fiche), nettoye])
     : [...points, ...(nettoye.photo ? [nettoye] : [])]
   // Le jour des essais se lit avec les essais.
-  const montre = parConstats && !essais ? bilanConstats(lignes) : bilan
+  const montre = parConstats && !essais ? bilanConstats(lignes, reception?.pv_signe) : bilan
   // Le compte nomme déjà les essais : la date ne le répète pas.
   const jour = dateEssai && !(parConstats && !essais) ? `${montre.compte ? 'le' : 'essais du'} ${dateEssai}` : null
   return (

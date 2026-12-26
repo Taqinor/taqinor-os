@@ -100,6 +100,7 @@ class CommissioningRecordSerializer(SansMontantMixin, IdInconnu404Mixin, Unicite
             'isolement_mohm', 'isolement_ok',
             'production_test_kw', 'production_attendue_kw', 'performance_ok',
             'securite_coupure_ok', 'securite_signalisation_ok',
+            'etancheite_toit_ok', 'production_vue_client_ok',
             'resultat', 'resultat_display', 'passe', 'verrouillee', 'observations',
             'ventes_recette_id', 'iv_readings',
             # CIQ626 — sections C&I (saisies à plat ; servies groupées).
