@@ -22,6 +22,7 @@ from apps.stock.models import (
     AchatsParametres, ContexteMouvement, EmplacementStock, GesteStock, MouvementStock, PointAVerifier, Produit,
     StockEmplacement, TransfertStock,
 )
+from apps.stock.quantites import quantites
 from apps.stock.services import ensure_emplacements, record_stock_movement
 from apps.stock.models_wms import BlocageQualite
 from apps.stock.services_wms import mettre_en_quarantaine, quantite_en_quarantaine
@@ -309,6 +310,21 @@ class RendreTests(BaseGestes):
         self.assertIn('Abîmé, rendu de Villa Idrissi', BlocageQualite.objects.get().motif)
         self.assertFalse(PointAVerifier.objects.exists())
         self.assertEqual(self.rendre([(self.rail, 1)], etat='casse').status_code, 400)
+
+    def test_l_abime_au_dela_du_charge_ne_met_de_cote_que_le_deplace(self):
+        reponse = self.rendre([(self.rail, 500)], etat='abime', accepter_depassement=True)
+        self.assertEqual(reponse.status_code, 201, reponse.data)
+        self.assertEqual(self.soldes(self.rail), (60, 0, 60))
+        self.assertEqual(quantite_en_quarantaine(self.co, produit=self.rail), 40)
+        self.assertEqual(quantites(self.rail).disponible, 20)
+        self.assertEqual(PointAVerifier.objects.get(type='retour_au_dela').quantite, 460)
+        # Plus rien à déplacer : rien de plus n'est mis de côté.
+        self.assertEqual(self.rendre([(self.rail, 1)], etat='abime', accepter_depassement=True).status_code, 201)
+        self.assertEqual(quantite_en_quarantaine(self.co, produit=self.rail), 40)
+        annule = self.poster(f'{reponse.data["id"]}/annuler/', {})
+        self.assertEqual(annule.status_code, 201, annule.data)
+        self.assertEqual(self.soldes(self.rail), (20, 40, 60))
+        self.assertEqual(quantite_en_quarantaine(self.co, produit=self.rail), 0)
 
     def test_l_abime_ne_se_rend_qu_au_depot_principal(self):
         refus = self.rendre([(self.rail, 2)], etat='abime', destination=self.atelier.pk)

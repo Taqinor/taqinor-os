@@ -147,7 +147,7 @@ def _reprendre_l_abime(geste, lignes, user):
     """Lève ce que CE retour avait mis de côté ; refusé si le magasin l'a déjà traité."""
     from .models_wms import BlocageQualite
     from .services_wms import lever_quarantaine
-    abimes = sum(li.quantite for li in lignes if li.etat == li.Etat.ABIME)
+    abimes = sum(_parti_du_depart(li) for li in lignes if li.etat == li.Etat.ABIME)
     if not abimes or geste.type != geste.Type.RETOUR:
         return
     blocages = list(BlocageQualite.objects.select_for_update(of=('self',)).filter(

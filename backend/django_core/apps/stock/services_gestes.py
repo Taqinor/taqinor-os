@@ -102,13 +102,14 @@ def motif_abime(geste):
 
 
 def _controler_le_retour(geste):
-    """L'abîmé est mis de côté ; ce que le terrain rend se recompte au magasin (D12)."""
+    """L'abîmé est mis de côté, pour ce qui a vraiment quitté la camionnette (le
+    reste est dans le point « au-delà ») ; ce que le terrain rend se recompte au magasin (D12)."""
     from .models import LigneGeste, PointAVerifier
     from .services_wms import mettre_en_quarantaine
     par_le_terrain = not gere_le_magasin(geste.created_by)
-    for ligne in geste.lignes.select_related('produit'):
-        if ligne.etat == LigneGeste.Etat.ABIME:
-            mettre_en_quarantaine(company=geste.company, produit=ligne.produit, quantite=ligne.quantite,
+    for ligne in geste.lignes.select_related('produit', 'transfert'):
+        if ligne.etat == LigneGeste.Etat.ABIME and ligne.transfert.quantite:
+            mettre_en_quarantaine(company=geste.company, produit=ligne.produit, quantite=ligne.transfert.quantite,
                                   user=geste.created_by, motif=motif_abime(geste))
         if par_le_terrain:
             inscrire_point(
