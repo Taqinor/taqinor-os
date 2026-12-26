@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { renderLeadWorkspace, echecReseauAutosaveVille } from '../../../test/leadWorkspaceHarness'
-import { LEAD_A, dupMatches, assigneeReel, installerHooksLeadWorkspace } from '../../../test/leadWorkspaceMocks'
+import { LEAD_A, dupMatches, assigneeReel, installerHooksLeadWorkspace, mockMatchMedia } from '../../../test/leadWorkspaceMocks'
 import { render, screen, fireEvent, waitFor, cleanup, act } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import crmApi from '../../../api/crmApi'
@@ -366,5 +366,21 @@ describe('PEM44 — bandeau de la fiche d’exemple', () => {
     renderEdit()
     await settled()
     expect(screen.queryByText(BANDEAU)).toBeNull()
+  })
+})
+
+describe('A-12 — barre du pouce : la raison d’un bouton grisé est écrite au-dessus', () => {
+  it.each([
+    [{}, 'Aucun numéro sur cette fiche'],
+    [{ telephone: '123' }, 'Numéro de téléphone invalide'],
+    [{ telephone: '0612345678' }, null],
+  ])('%j', async (contact, raison) => {
+    mockMatchMedia(true)
+    crmApi.getLead.mockResolvedValueOnce({ data: { ...LEAD_A, ...contact } })
+    renderEdit({ lead: { ...LEAD_A, ...contact } })
+    await settled()
+    const barre = screen.getByRole('toolbar', { name: 'Actions rapides' })
+    if (raison) expect(barre.previousElementSibling).toHaveTextContent(raison)
+    else expect(screen.queryByText(/Numéro de téléphone invalide|Aucun numéro sur cette fiche/)).toBeNull()
   })
 })

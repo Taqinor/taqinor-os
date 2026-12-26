@@ -785,6 +785,8 @@ export default function LeadWorkspace({
   const whatsappWs = (getField(state, 'whatsapp') || '').trim()
   const callPhone = telephoneWs || whatsappWs
   const waPhone = normalizePhoneE164(whatsappWs || telephoneWs)
+  const raisonNumero = !callPhone ? 'Aucun numéro sur cette fiche'
+    : (!waPhone ? 'Numéro de téléphone invalide' : null)
 
   // ── Rendu du contenu (partagé dialog / sheet / page) ──────────────────────
   const renderBody = (TitleComp) => (
@@ -1007,6 +1009,9 @@ export default function LeadWorkspace({
           toujours atteignables sans défiler le formulaire. La « Note »
           réutilise l'événement `lw:open-note-composer` déjà écouté par
           ContextRail (câblage lane 4, inchangé). */}
+      {mode === 'edit' && isMobile && !leadLoading && raisonNumero && (
+        <p className="lw-raison-numero lw-raison-numero--pouce">{raisonNumero}</p>
+      )}
       {mode === 'edit' && isMobile && (
         <div className="lw-thumbbar" role="toolbar" aria-label="Actions rapides">
           {/* SUIVI-BLOCAGE (30/09/2026) — plus un `tel:` nu : le bouton ouvre la

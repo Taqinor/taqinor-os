@@ -151,6 +151,19 @@ describe('LW14 — IdentityRail identité + actions', () => {
     expect(screen.getByRole('button', { name: /WhatsApp/ })).toBeDisabled()
   })
 
+  it('A-12 — la raison vraie est écrite à côté des boutons : aucun numéro, ou numéro invalide', () => {
+    const rail = (over) => <IdentityRail state={makeState(over)} onAction={onAction} users={[]} />
+    const { rerender } = render(rail({ telephone: '', whatsapp: '' }))
+    expect(screen.getByText('Aucun numéro sur cette fiche')).toBeVisible()
+    expect(screen.queryByText('Numéro de téléphone invalide')).toBeNull()
+    expect(screen.getByRole('button', { name: /WhatsApp/ })).toHaveAttribute('title', 'Aucun numéro sur cette fiche')
+    rerender(rail({ telephone: '123', whatsapp: '' }))
+    expect(screen.getByText('Numéro de téléphone invalide')).toBeVisible()
+    expect(screen.queryByText('Aucun numéro sur cette fiche')).toBeNull()
+    rerender(rail())
+    expect(screen.queryByText(/Numéro de téléphone invalide|Aucun numéro sur cette fiche/)).toBeNull()
+  })
+
   it('Devis auto verrouillé tant que devis_auto.pret est faux', () => {
     render(<IdentityRail state={makeState()} onAction={onAction} users={[]} />)
     expect(screen.getByRole('button', { name: /Devis auto/ })).toBeDisabled()

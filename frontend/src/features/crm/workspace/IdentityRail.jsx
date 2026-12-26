@@ -305,6 +305,9 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
   // LW7 — bouton WhatsApp armé UNIQUEMENT sur un numéro normalisable (sinon
   // null). 25/08/2026 — E.164 générale : un numéro étranger arme aussi.
   const waPhone = normalizePhoneE164(whatsapp || telephone)
+  // La raison d'un bouton grisé, écrite à côté (« invalide » seulement quand un numéro existe).
+  const raisonNumero = !callPhone ? 'Aucun numéro sur cette fiche'
+    : (!waPhone ? 'Numéro de téléphone invalide' : null)
 
   // ── Préparation (chips QX28) ────────────────────────────────────────────────
   // L-TRACE (fondateur 25/08 : « when client draws his roof i still only
@@ -877,7 +880,7 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
           className="lw-rail-actions-wa"
           disabled={!waPhone}
           onClick={openWhatsApp}
-          title={waPhone ? 'Ouvrir WhatsApp avec ce contact' : 'Numéro de téléphone invalide'}
+          title={waPhone ? 'Ouvrir WhatsApp avec ce contact' : raisonNumero}
         >
           🟢 WhatsApp
         </Button>
@@ -925,7 +928,7 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
             <DropdownMenuItem
               disabled={!callPhone}
               onSelect={call}
-              title={callPhone ? 'Appeler ce contact' : 'Aucun numéro de téléphone'}
+              title={callPhone ? 'Appeler ce contact' : raisonNumero}
             >
               ☎ Appeler
             </DropdownMenuItem>
@@ -989,6 +992,7 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      {leadId && raisonNumero && <p className="lw-raison-numero lw-raison-numero--rail">{raisonNumero}</p>}
     </aside>
 
     {/* CAD152 — le panneau d'appel guidé, portalisé hors du rail (288 px :
