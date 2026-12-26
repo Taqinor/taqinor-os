@@ -1,0 +1,22 @@
+{
+  "endpoint": "POST /api/django/installations/chantiers/<int:pk>/promesses/liberer/",
+  "pourquoi": "ASTK290 — « Libérer » une ligne de « Promis à » : l'article redevient disponible, le chantier garde son besoin et le fil du chantier dit qui l'a libéré. `reserver` défait le geste (promet de nouveau ce qui reste nécessaire). Droit : `stock_magasin`. 409 si rien n'est promis (libérer) ou si le besoin est déjà couvert (réserver), ou si le chantier est annulé ou clôturé. Aucun mouvement de stock, aucun prix.",
+  "corps": {
+    "produit": 9,
+    "motif": ""
+  },
+  "exemple": {
+    "installation_id": 43,
+    "produit_id": 9,
+    "quantite": 1,
+    "promis": 0,
+    "disponible": 2
+  },
+  "reserver": {
+    "endpoint": "POST /api/django/installations/chantiers/<int:pk>/promesses/reserver/",
+    "corps": {
+      "produit": 9
+    },
+    "reponse_200": "la forme `exemple` ; `quantite` = ce qui vient d’être promis"
+  }
+}
