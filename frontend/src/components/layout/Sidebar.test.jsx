@@ -184,7 +184,7 @@ describe('Sidebar — pastille d’impact : appel seulement si la route l’acce
 /* PEM42 (constat C-13) — au téléphone, l'accès du référent n'était qu'une icône dans l'en-tête : le tiroir l'écrit. */
 describe('Sidebar — l’entrée du référent dans le tiroir du téléphone', () => {
   const monter = (onNavigate = () => {}) => {
-    const auth = { role: 'normal', role_nom: null, permissions: [], modulesDesactives: [], user: { id: 7 } }
+    const auth = { role: 'normal', role_nom: null, permissions: [], modulesDesactives: [], user: { id: 7, accompagne: true } }
     const store = configureStore({ reducer: { auth: (s = auth) => s, parametres: (s = { profile: null }) => s } })
     return render(<Provider store={store}><MemoryRouter initialEntries={['/stock']}>
       <Sidebar collapsed={false} onToggle={() => {}} onNavigate={onNavigate} />

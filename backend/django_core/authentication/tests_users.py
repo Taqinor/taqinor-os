@@ -9,6 +9,7 @@ from io import BytesIO
 from unittest import mock
 from urllib.parse import quote
 
+from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
@@ -655,3 +656,42 @@ class TestTelephoneDuCompte(TestCase):
             '/api/django/auth/me/telephone/', {'phone_number': ''},
             format='json')
         self.assertEqual(resp.status_code, 401)
+
+
+class TestAccompagneDansMe(TestCase):
+    """D-14 — /auth/me/ dit si ce compte accompagne quelqu'un : l'écran ne
+    demande ``prise-en-main/suivi/`` (403 sinon) que dans ce cas."""
+
+    def setUp(self):
+        self.company = Company.objects.create(nom='Acc Co', slug='acc-co')
+        self.referent, self.employe = [
+            User.objects.create_user(
+                username=nom, password='x', role_legacy='normal',
+                company=self.company)
+            for nom in ('acc_referent', 'acc_employe')]
+        self.accord = apps.get_model('onboarding', 'PriseEnMainAccord')
+
+    def accompagne(self, user):
+        client = APIClient()
+        client.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+        return client.get('/api/django/auth/me/').data['accompagne']
+
+    def test_vrai_pour_le_seul_referent_d_un_accord_en_cours(self):
+        self.assertIs(self.accompagne(self.referent), False)
+        accord = self.accord.objects.create(
+            company=self.company, user=self.employe, referent=self.referent,
+            accorde=True)
+        self.assertIs(self.accompagne(self.referent), True)
+        self.assertIs(self.accompagne(self.employe), False)
+        accord.accorde = False
+        accord.save()
+        self.assertIs(self.accompagne(self.referent), False)
+
+    def test_un_employe_desactive_ne_compte_plus(self):
+        self.accord.objects.create(
+            company=self.company, user=self.employe, referent=self.referent,
+            accorde=True)
+        self.employe.is_active = False
+        self.employe.save()
+        self.assertIs(self.accompagne(self.referent), False)

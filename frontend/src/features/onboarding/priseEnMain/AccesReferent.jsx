@@ -15,7 +15,8 @@ export default function AccesReferent({ tiroir = false, onNavigate }) {
   const allumee = useModuleActif('prise_en_main') // éteinte : aucune lecture
   const telephone = useEstTelephone()
   const utile = allumee && (!tiroir || telephone) // le tiroir n'existe qu'au téléphone
-  const compte = utile && user?.id != null && !isPortalUser(user) ? user.id : null
+  // `accompagne` vient de /auth/me/ : sans lui, aucune demande (la liste répond 403).
+  const compte = utile && user?.accompagne && !isPortalUser(user) ? user.id : null
   const [suivis, setSuivis] = useState({ compte: null, liste: [] })
   useEffect(() => {
     if (compte == null) return undefined

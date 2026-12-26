@@ -1,6 +1,6 @@
-/* PEM42 — « est-ce que j'accompagne quelqu'un ? » : aucun champ déjà servi ne le dit,
-   donc UNE lecture de `suivi/` par compte et par session (rien si la fonction est
-   éteinte). 403 et 404 sont des réponses ordinaires : « personne ». */
+/* PEM42 — QUI j'accompagne : UNE lecture de `suivi/` par compte et par session, et
+   seulement quand /auth/me/ dit `accompagne` (rien si la fonction est éteinte).
+   403 et 404 (le Directeur a retiré l'accord entre-temps) valent « personne ». */
 import api from '../../../api/axios'
 
 let memoire = null

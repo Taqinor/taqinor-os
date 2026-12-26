@@ -23,7 +23,7 @@ const anas = suivi.employes[0]
 const prete = { ...anas, blocage: null, validation_possible: true, validation_raison: null }
 const avec = (fiche) => ({ ...suivi, employes: [fiche] })
 
-const monter = (element, user = { id: anas.referent.id }, url = '/prise-en-main/suivi/31', modulesDesactives = []) => render(
+const monter = (element, user = { id: anas.referent.id, accompagne: true }, url = '/prise-en-main/suivi/31', modulesDesactives = []) => render(
   <Provider store={configureStore({ reducer: { auth: (s = { user, modulesDesactives }) => s } })}>
     <MemoryRouter initialEntries={[url]}>
       <Routes>
@@ -138,9 +138,17 @@ describe('Référent — son entrée dans la coque', () => {
     expect(api.get).toHaveBeenCalledTimes(1)
   })
 
+  it('qui n’accompagne personne (/auth/me/) : aucune lecture de suivi/, donc aucun 403', async () => {
+    monter(<AccesReferent />, { id: 99, accompagne: false })
+    monter(<AccesReferent />, { id: 98 }) // profil pas encore relu (juste après la connexion)
+    await new Promise((fini) => setTimeout(fini, 0))
+    expect(api.get).not.toHaveBeenCalled()
+    expect(screen.queryByRole('link')).toBeNull()
+  })
+
   it('rien pour qui ne suit personne (403), ni fonction éteinte (aucun appel)', async () => {
     api.get.mockRejectedValue({ response: { status: 403 } })
-    monter(<AccesReferent />, { id: 99 })
+    monter(<AccesReferent />, { id: 99, accompagne: true })
     await Promise.resolve()
     expect(screen.queryByRole('link')).toBeNull()
     api.get.mockClear()

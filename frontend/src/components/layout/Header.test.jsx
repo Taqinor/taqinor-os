@@ -491,7 +491,7 @@ describe('Header — « ? Aide » (PEM33)', () => {
     const suivi = contratSuivi.exemple
     const lecture = vi.spyOn(api, 'get').mockImplementation((url) => (url.endsWith('/prise-en-main/suivi/')
       ? Promise.resolve({ data: suivi }) : Promise.reject({ response: { status: 404 } })))
-    const auth = { user: { id: suivi.employes[0].referent.id, username: 'hamza' }, modulesDesactives }
+    const auth = { user: { id: suivi.employes[0].referent.id, username: 'hamza', accompagne: true }, modulesDesactives }
     try {
       render(<Provider store={configureStore({ reducer: { auth: (s = auth) => s } })}>
         <MemoryRouter><Header onMenu={() => {}} priseEnMain={lectures ? priseEnMain.exemple : null} /></MemoryRouter></Provider>)
