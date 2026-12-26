@@ -9,7 +9,7 @@ import config from './module.config.jsx'
 import CoqueStock from './coque/CoqueStock'
 import { genreArticle } from './dessin/genreArticle'
 import PlusStock from './plus/PlusStock'
-import { GROUPES_PLUS, ONGLETS, PLUS, VUES, groupesOuverts, titreDe, vueCourante, vuesOuvertes } from './vues'
+import { GROUPES_PLUS, ONGLETS, PLUS, VUES, groupesOuverts, ongletCourant, titreDe, vueCourante, vuesOuvertes } from './vues'
 
 vi.mock('../../api/stockApi', () => ({ default: { getProduits: vi.fn() } }))
 
@@ -35,13 +35,15 @@ describe('stock — module.config (ODY17)', () => {
     // Seule route paramétrée du module : la fiche 360 fournisseur, atteinte
     // par un lien depuis /stock/fournisseurs (comme FournisseurFiche360
     // partout ailleurs dans l'app) — jamais une entrée de nav dédiée.
-    const PARAM_ROUTES_EXEMPTES = new Set(['/stock/fournisseurs/:id/360'])
+    const PARAM_ROUTES_EXEMPTES = new Set(['/stock/fournisseurs/:id/360', '/stock/produits/:id'])
     // Stock L5 : une adresse rangée sous « Plus » (vues.js) est atteignable aussi.
     const { GROUPES_PLUS } = await import('./vues.js')
     const navPaths = new Set([
       ...config.nav.items.map((i) => i.to),
       ...GROUPES_PLUS.flatMap((g) => g.lignes).map((l) => (l.to ?? l.hors).split('?')[0]),
     ])
+    // Ouvertes par un geste d'un écran (onglet du téléphone, recherche, bouton) : `vues.test.js` en tient la liste.
+    for (const p of ['/stock/chercher', '/stock/charger', '/stock/rendre', '/stock/numero', '/stock/mouvements/detail']) navPaths.add(p)
     const orphelines = config.routes
       .map((r) => r.path)
       .filter((p) => !PARAM_ROUTES_EXEMPTES.has(p) && !navPaths.has(p))
@@ -95,7 +97,7 @@ describe('Stock L5 — cinq vues et « Plus »', () => {
       ...GROUPES_PLUS.flatMap((g) => g.lignes).filter((l) => l.to).map((l) => chemin(l.to)),
     ])
     // Ouverts depuis un écran, pas depuis le menu : la liste ne peut grandir qu'ici, à la main.
-    const depuisUnEcran = new Set(['/stock/receptions-fournisseur'])
+    const depuisUnEcran = new Set(['/stock/receptions-fournisseur', '/stock/recevoir', '/stock/rendre', '/stock/numero', '/stock/mouvements/detail'])
     const perdus = config.routes.map((r) => r.path)
       .filter((p) => !p.includes(':') && !ranges.has(p) && !depuisUnEcran.has(p))
     expect(perdus).toEqual([])
@@ -120,6 +122,12 @@ describe('Stock L5 — cinq vues et « Plus »', () => {
     expect(titres).not.toContain('Réglages')
   })
 
+  it('un magasinier arrive sur les livraisons par « Achats », et compte par « Inventaire »', () => {
+    const vues = vuesOuvertes([...VUES, PLUS], config, pour('normal', ['stock_voir', 'stock_magasin', 'achats_receptionner']))
+    expect(vues.find((v) => v.cle === 'achats')?.to).toBe('/stock/recevoir')
+    expect(vues.find((v) => v.cle === 'inventaire')?.to).toBe('/stock/inventaire')
+  })
+
   it('l’administrateur a tous les groupes de la maquette', () => {
     expect(groupesOuverts(config, pour('admin', ['stock_export'])).map((g) => g.titre)).toEqual(GROUPES_PLUS.map((g) => g.titre))
   })
@@ -138,6 +146,18 @@ describe('Stock L5 — cinq vues et « Plus »', () => {
     ['Paiements', 'responsable', ['stock_voir'], null],
     ['Paiements', 'responsable', ['prix_achat_voir'], '/stock/paiements-fournisseur'],
     ['Paiements', 'responsable', ['achats_payer'], '/stock/paiements-fournisseur'],
+    ['Casiers', 'responsable', ['stock_voir'], null],
+    ['Casiers', 'responsable', ['intervention_gerer'], '/stock/entrepot/casiers'],
+    ['Casiers', 'responsable', [], '/stock/entrepot/casiers'],
+    ['Poste de scan', 'responsable', ['stock_voir'], null],
+    ['Poste de scan', 'responsable', ['stock_magasin'], '/stock/entrepot/scanner'],
+    ['Poste de scan', 'responsable', [], '/stock/entrepot/scanner'],
+    ['Réglages des achats', 'responsable', ['ventes_voir'], null],
+    ['Réglages des achats', 'responsable', ['achats_payer'], '/parametres/achats'],
+    ['Réglages des achats', 'normal', ['stock_voir'], null],
+    ['Fiches techniques', 'responsable', ['stock_voir'], null],
+    ['Remplacer un article', 'responsable', [], null],
+    ['Remplacer un article', 'admin', ['stock_voir'], '/parametres?onglet=donnees'],
   ])('« Plus » suit la garde du serveur : %s pour %s %j', (nom, role, droits, vers) => {
     const ligne = groupesOuverts(config, pour(role, droits)).flatMap((g) => g.lignes).find((l) => l.nom === nom)
     expect(ligne?.vers ?? null).toBe(vers)
@@ -154,6 +174,8 @@ describe('Stock L5 — cinq vues et « Plus »', () => {
     expect(vueCourante('/stock')).toBe('produits')
     expect(vueCourante('/stock/receptions-fournisseur')).toBe('achats')
     expect(vueCourante('/stock/entrepot/casiers')).toBe('plus')
+    expect(ongletCourant('/stock/inventaire')).toBe('accueil')
+    expect(ongletCourant('/stock/rendre')).toBe('accueil')
     expect(titreDe('/stock/lots-entrepot')).toBe('Lots et dates')
     expect(titreDe('/stock/fournisseurs/12/360')).toBe('Fournisseur')
   })
@@ -179,7 +201,6 @@ describe('genreArticle', () => {
     [null, null],
   ])('%j → %s', (produit, genre) => expect(genreArticle(produit)).toBe(genre))
 })
-
 
 const monter = (chemin, { role = 'admin', permissions = [], cfg = config, enfant = <p>écran</p> } = {}) => render(
   <Provider store={configureStore({ reducer: { auth: () => ({ role, permissions }) } })}>

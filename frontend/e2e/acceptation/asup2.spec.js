@@ -463,7 +463,7 @@ etape('PF10.2-ASUP52', ['ASUP52'], async ({ page }) => {
       crees.produits.push((await lireJson(await r.post(`${API}/stock/produits/`, { ...T, data: { nom: `Produit ASUP52 ${m} n${n}`, prix_vente: '100.00' } }), `produit ${n}`)).id)
     }
     // À l'écran : liste du stock, 2 produits cochés, panneau « Marque » de la barre groupée.
-    await page.goto('/stock')
+    await page.goto('/stock/catalogue')
     await page.getByPlaceholder('Chercher partout…').fill(`Produit ASUP52 ${m}`)
     for (const n of [1, 2]) await page.getByRole('checkbox', { name: `Sélectionner Produit ASUP52 ${m} n${n}` }).click({ timeout: 60_000 })
     const barre = page.getByRole('region', { name: 'Actions produits en masse' })
