@@ -1,1 +1,42 @@
 /* Stock L5 — numero-telephone. */
+.stock-l5 .st-numtel { box-sizing: border-box; display: flex; flex-direction: column; padding: 12px 16px 16px; color: var(--st-texte); }
+.stock-l5 .st-numtel h2, .stock-l5 .st-numtel p { margin: 0; }
+.stock-l5 .st-numtel .st-tete { height: 52px; gap: 12px; }
+.stock-l5 .st-numtel .st-tete h1 { font-size: 16px; line-height: 22px; }
+.stock-l5 .st-numtel .st-envoi { margin-top: 2px; font-size: 13px; line-height: 18px; gap: 6px; }
+.stock-l5 .st-numtel .st-envoi svg { width: 16px; height: 16px; }
+.stock-l5 .st-numtel__recherche { display: flex; gap: 8px; height: 52px; margin: 10px 0 0; }
+.stock-l5 .st-numtel__recherche label { box-sizing: border-box; flex: 1; min-width: 0; height: 52px; display: flex; align-items: center; padding: 0 16px; border-radius: 16px; background: var(--st-surface); box-shadow: var(--st-ombre); }
+.stock-l5 .st-numtel__recherche input { width: 100%; min-width: 0; height: 48px; padding: 0; border: 0; background: transparent; font: 600 16px var(--st-titre); letter-spacing: 0.01em; color: var(--st-texte); }
+.stock-l5 .st-numtel__recherche a { flex: none; width: 104px; height: 52px; display: flex; align-items: center; justify-content: center; gap: 7px; border-radius: 16px; background: var(--st-surface); box-shadow: var(--st-ombre); color: var(--st-texte); font-weight: 600; font-size: 14px; text-decoration: none; }
+.stock-l5 .st-numtel__carte { margin-top: 10px; padding: 16px; border-radius: 20px; background: var(--st-surface); box-shadow: var(--st-ombre); }
+
+.stock-l5 .st-numtel__heros { box-sizing: border-box; min-height: 142px; margin-top: 10px; display: flex; align-items: center; gap: 16px; padding: 0 16px; border-radius: 24px; color: var(--st-surface); box-shadow: var(--st-ombre-nuit);
+  background: radial-gradient(75% 75% at 96% 0%, rgb(226 181 74 / 0.38), rgb(226 181 74 / 0.06) 55%, rgb(226 181 74 / 0) 100%), var(--st-nuit); }
+.stock-l5 .st-numtel__heros > div:last-child { min-width: 0; }
+.stock-l5 .st-numtel__heros h2 { font: 700 22px/28px var(--st-titre); letter-spacing: -0.015em; }
+.stock-l5 .st-numtel__heros p { margin-top: 10px; font-size: 14px; line-height: 20px; color: var(--st-nuit-texte); }
+.stock-l5 .st-numtel__heros .st-numtel__lieu { margin-top: 4px; display: flex; align-items: center; gap: 7px; font-weight: 600; color: var(--st-surface); }
+.stock-l5 .st-numtel__lieu i { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--st-or); }
+.stock-l5 .st-numtel__lieu i[data-etat='libre'] { background: rgb(61 190 139); }
+.stock-l5 .st-numtel__heros .st-numtel__serie { margin-top: 1px; font-size: 13px; line-height: 18px; }
+
+.stock-l5 .st-numtel__alerte { box-sizing: border-box; min-height: 114px; margin-top: 12px; display: flex; gap: 10px; padding: 12px 14px 0; border: 1px solid rgb(239 223 174); border-radius: 20px; background: rgb(251 246 230); color: rgb(91 74 18); }
+.stock-l5 .st-numtel__alerte > svg { flex: none; }
+.stock-l5 .st-numtel__alerte h2 { font: 700 16px/22px var(--st-police); }
+.stock-l5 .st-numtel__alerte p { margin-top: 4px; font-size: 14px; line-height: 20px; }
+
+.stock-l5 .st-numtel__vie { box-sizing: border-box; min-height: 170px; margin-top: 12px; padding: 13px 16px 0; border-radius: 20px; background: var(--st-surface); box-shadow: var(--st-ombre); }
+.stock-l5 .st-numtel__vie h2 { font: 600 16px/20px var(--st-titre); }
+.stock-l5 .st-numtel__etape { min-height: 40px; margin-top: 6px; display: flex; align-items: center; gap: 12px; }
+.stock-l5 .st-numtel__etape > span { flex: none; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--st-vignette); }
+.stock-l5 .st-numtel__etape > div { display: flex; flex-direction: column; }
+.stock-l5 .st-numtel__etape strong { font-size: 14px; line-height: 20px; }
+.stock-l5 .st-numtel__etape div span { font-size: 13px; line-height: 18px; color: var(--st-texte-2); }
+.stock-l5 .st-numtel__garantie { margin-top: 7px; padding-top: 7px; border-top: 1px solid var(--st-filet); }
+.stock-l5 .st-numtel__garantie p { font-size: 14px; line-height: 20px; }
+.stock-l5 .st-numtel__garantie p + p { font-size: 13px; line-height: 18px; color: var(--st-texte-2); }
+.stock-l5 .st-numtel .st-numtel__reclamation { margin-top: 7px; padding: 7px 0 5px; border-top: 1px solid var(--st-filet); font-size: 13px; line-height: 18px; color: var(--st-texte-2); }
+
+.stock-l5 .st-numtel__contour { box-sizing: border-box; height: 48px; flex: none; margin-top: 10px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid var(--st-filet-2); border-radius: 14px; background: var(--st-surface); color: var(--st-texte); font: 600 14px var(--st-police); }
+.stock-l5 .st-numtel__or { box-sizing: border-box; min-height: 56px; flex: none; margin-top: 10px; display: flex; align-items: center; justify-content: center; padding: 0 12px; text-align: center; border: 0; border-radius: 16px; background: var(--st-or); color: var(--st-or-texte); font: 700 16px var(--st-police); text-decoration: none; box-shadow: var(--st-ombre-or); }

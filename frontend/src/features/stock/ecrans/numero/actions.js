@@ -1,0 +1,66 @@
+import { useState } from 'react'
+import { useHasPermission, useHasRole } from '../../../../hooks/useHasPermission'
+import { todayLocalIso } from '../../../../lib/dateLocale'
+import { frenchError } from '../../../../lib/frenchError'
+import savApi from '../../../../api/savApi'
+import useEnvois from '../../commun/useEnvois'
+import { ecrire } from '../../commun/api'
+import { RECLAMATIONS } from './donnees'
+
+/* « Signaler une panne » : ouvre la demande de garantie (statut « Ouvert », rien n'est envoyé au fabricant).
+   L'écriture de la route est réservée aux responsables. */
+export function useSignalement(fiche, relire) {
+  const permis = useHasRole(['responsable', 'admin'])
+  const { envoyer } = useEnvois()
+  const [etat, setEtat] = useState({ de: null })
+  const appareil = fiche?.unite.appareil
+  const courant = etat.de === appareil?.id ? etat : {}
+  const signaler = async () => {
+    const de = appareil.id
+    setEtat({ de, enCours: true })
+    try {
+      const reponse = await envoyer({
+        titre: `Demande de garantie ${appareil.numero_serie}`, methode: 'post', url: RECLAMATIONS,
+        corps: { equipement: de, date_signalement: todayLocalIso() },
+      })
+      setEtat({ de, fait: reponse.etat, id: reponse.donnees?.id })
+      relire()
+    } catch (erreur) {
+      setEtat({ de, erreur: frenchError(erreur, "La demande n'a pas été enregistrée.") })
+    }
+  }
+  const annuler = async () => {
+    try {
+      await ecrire('delete', `${RECLAMATIONS}${courant.id}/`)
+      setEtat({ de: null })
+      relire()
+    } catch (erreur) {
+      setEtat({ ...courant, erreur: frenchError(erreur, "La demande n'a pas été annulée.") })
+    }
+  }
+  return { permis: permis && Boolean(appareil), ...courant, signaler, annuler }
+}
+
+/* Étiquette imprimable : la route du parc, ouverte dans un onglet. `null` sans le droit ou sans appareil. */
+export function useEtiquette(fiche) {
+  const voir = useHasPermission('equipement_voir')
+  const responsable = useHasRole(['responsable', 'admin'])
+  const [erreur, setErreur] = useState(null)
+  const id = fiche?.unite.appareil?.id
+  if (!id || !(voir || responsable)) return { imprimer: null, erreur: null }
+  const imprimer = async () => {
+    const fenetre = window.open('', '_blank')
+    setErreur(null)
+    try {
+      const res = await savApi.etiquettesEquipements([id], { public: false })
+      const url = URL.createObjectURL(new Blob([res.data], { type: 'text/html' }))
+      if (fenetre && !fenetre.closed) fenetre.location = url
+      else window.open(url, '_blank', 'noopener')
+      setTimeout(() => URL.revokeObjectURL(url), 60000)
+    } catch {
+      fenetre?.close()
+      setErreur("L'étiquette n'a pas pu être préparée.")
+    }
+  }
+  return { imprimer, erreur }
+}
