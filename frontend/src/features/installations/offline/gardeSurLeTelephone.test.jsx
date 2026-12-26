@@ -10,7 +10,8 @@ import { useFieldOutbox } from './useFieldOutbox'
 import { garderVignette, lireVignette, VIGNETTES_MAX } from '../terrain/vignettes'
 import { lireAvecCopie, lireSeries, lireSeriesAttendues } from '../terrain/copieTerrain'
 import { readCache } from '../../offlinesync/readCache'
-import { APRES_ECRITURE_MS, ATTENTE_MS, ATTENTE_MUET_MS, noterEcritureAcceptee, surTourneeTardive, tourneeRapide } from '../../offlinesync/lectureRapide'
+import http from '../../../api/axios'
+import { APRES_ECRITURE_MS, ATTENTE_MS, ATTENTE_MUET_MS, copieDeTournee, noterEcritureAcceptee, surTourneeTardive, tourneeRapide } from '../../offlinesync/lectureRapide'
 
 function Temoin() {
   const { enCours, pending, pendingPhotos } = useFieldOutbox()
@@ -243,13 +244,38 @@ describe('réseau muet — la copie d’abord, la réponse ensuite', () => {
     const cesser = surTourneeTardive(() => { relue = tourneeRapide(JOUR, appel) })
     premiere.ok({ data: { stops: [{ id: 2 }] } })
     await avancer(0)
-    expect(relue).toBeUndefined() // une lecture plus récente est partie : sa réponse seule s'affiche
+    // Une lecture plus récente est partie, sans réponse : celle-ci remplace déjà la copie, la suivante la remplacera.
+    expect((await relue).data.stops).toEqual([{ id: 2 }])
+    expect(copieDeTournee.lire()).toBeNull()
     const reponse = { data: { stops: [{ id: 3 }] } }
     seconde.ok(reponse)
     await avancer(0)
     expect(await relue).toBe(reponse)
     expect(appel).toHaveBeenCalledTimes(1)
     expect((await readCache.get('tournee', JOUR)).data).toEqual([{ id: 3 }])
+    cesser()
+  })
+
+  it('relue toutes les 10 s, chaque réponse plus lente que cela : elle s’affiche quand même, jamais après une saisie acceptée', async () => {
+    await readCache.put('tournee', JOUR, [{ id: 1 }])
+    const lues = [pendante(), pendante(), pendante()]
+    const vues = []
+    const cesser = surTourneeTardive(() => tourneeRapide(JOUR, vi.fn()).then((r) => vues.push(r.data.stops[0].id)))
+    for (const l of lues.slice(0, 2)) { suivre(tourneeRapide(JOUR, () => l.p)); await avancer(10_000) }
+    lues[0].ok({ data: { stops: [{ id: 2 }] } })
+    await avancer(0)
+    expect(vues).toEqual([2])
+    // Une saisie est acceptée après le départ de la deuxième ; la troisième, partie ensuite, seule la montre.
+    noterEcritureAcceptee()
+    await avancer(10_000)
+    suivre(tourneeRapide(JOUR, () => lues[2].p))
+    await avancer(ATTENTE_MS)
+    lues[1].ok({ data: { stops: [{ id: 3 }] } })
+    await avancer(0)
+    expect(vues).toEqual([2])
+    lues[2].ok({ data: { stops: [{ id: 4 }] } })
+    await avancer(0)
+    expect(vues).toEqual([2, 4])
     cesser()
   })
 
@@ -270,5 +296,26 @@ describe('réseau muet — la copie d’abord, la réponse ensuite', () => {
     apres.ok('fraîche')
     await avancer(APRES_ECRITURE_MS)
     expect(vu2.etat).toBe('fraîche')
+  })
+
+  // Défaut attrapé : l'adresse porte déjà « /api/django » quand la réponse arrive, l'écriture n'était jamais notée et
+  // un point coché sur « Sur le toit » se décochait quand la relecture tardait.
+  it('une écriture acceptée sur le chantier fait attendre la relecture ; celle d’un autre module, non', async () => {
+    await readCache.put('tournee', JOUR, [{ id: 1 }])
+    const adapter = vi.fn(async (config) => ({ status: 200, statusText: 'OK', data: {}, headers: {}, config }))
+    const relireApres = async (adresse) => {
+      vi.setSystemTime(Date.now() + 60000) // loin de toute écriture notée avant
+      await http.post(adresse, {}, { adapter })
+      const relecture = pendante()
+      const vu = suivre(tourneeRapide(JOUR, () => relecture.p))
+      await avancer(ATTENTE_MS)
+      const etat = vu.etat
+      relecture.ok({ data: { stops: [{ id: 1 }] } })
+      await avancer(0)
+      return etat
+    }
+    expect(await relireApres('/installations/interventions/4/reception/')).toBe('attend')
+    expect(await relireApres('/crm/leads/')).toBe('REPLI_COPIE')
+    expect(adapter).toHaveBeenCalledTimes(2)
   })
 })

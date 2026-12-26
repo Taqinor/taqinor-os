@@ -28,6 +28,8 @@ import crmApi from '../../../api/crmApi'
 import { toastSuccess, toastWarning } from '../../../lib/toast'
 import MicDicteeButton from '../../../components/MicDicteeButton'
 import ChampDecimal from '../workspace/ChampDecimal'
+import VisiteExistanteAvertissement from '../../visites/VisiteExistanteAvertissement'
+import { messageVisiteExistante } from '../../visites/visiteExistante'
 
 // SUIVI-BLOCAGE — ce que fait chacun des deux boutons quand la modale vient
 // de la réponse « Visite acceptée » : dit AVANT le clic (règle CAD17, jamais
@@ -116,6 +118,8 @@ export default function PlanifierVisiteModal({
   const [saving, setSaving] = useState(false)
   const [erreurs, setErreurs] = useState({})
   const [erreurGenerale, setErreurGenerale] = useState('')
+  // D-CHL5-74 — phrase du serveur : une visite à venir existe déjà.
+  const [existante, setExistante] = useState('')
 
   // Réinitialise le formulaire à CHAQUE ouverture (jamais les valeurs d'une
   // planification précédente qui traîneraient sur le lead suivant). Même
@@ -128,7 +132,7 @@ export default function PlanifierVisiteModal({
       if (!active) return
       setDate(''); setCommercial(''); setNotes('')
       setHeure(''); setGabarit('toiture'); setDuree(String(DUREE_PAR_GABARIT.toiture))
-      setErreurs({}); setErreurGenerale(''); setSaving(false)
+      setErreurs({}); setErreurGenerale(''); setExistante(''); setSaving(false)
     })
     return () => { active = false }
   }, [open])
@@ -147,13 +151,14 @@ export default function PlanifierVisiteModal({
 
   const fermer = () => { if (!saving) onOpenChange(false) }
 
-  const soumettre = async (e) => {
+  const soumettre = async (e, remplacer = replanifier) => {
     e?.preventDefault?.()
     if (!leadId || !date) return
-    if (e?.currentTarget?.querySelector('[data-refus]')) return // durée illisible
+    if (e?.currentTarget?.closest('form')?.querySelector('[data-refus]')) return // durée illisible
     setSaving(true)
     setErreurs({})
     setErreurGenerale('')
+    setExistante('')
     const payload = { date_prevue: date }
     if (commercial) payload.commercial = Number(commercial)
     if (notes.trim()) payload.notes = notes.trim()
@@ -163,11 +168,11 @@ export default function PlanifierVisiteModal({
     }
     if (etapeId != null) payload.etape = etapeId
     if (etapeId != null && noteEtape) payload.note_etape = noteEtape
-    if (replanifier) payload.replanifier = true
+    if (remplacer) payload.replanifier = true
     try {
       const res = await crmApi.planifierVisiteLead(leadId, payload)
       const conflit = phraseConflits(res?.data?.conflits)
-      toastSuccess(replanifier
+      toastSuccess(remplacer
         ? 'Visite déplacée — ses étapes suivent la nouvelle date'
         : 'Visite planifiée — relances décalées après la visite')
       if (conflit) toastWarning(conflit)
@@ -177,11 +182,14 @@ export default function PlanifierVisiteModal({
       onOpenChange(false)
     } catch (err) {
       const data = err?.response?.data
+      const dejaPosee = messageVisiteExistante(err)
       // CKP4 — même distinction que RelanceEtapeRow : une 400 de VALIDATION
       // (objet de champs) s'affiche SOUS les champs + un bandeau qui les
       // nomme ; toute autre erreur (réseau, 500…) affiche UNE phrase claire,
       // jamais « Non enregistré ».
-      if ([400, 404, 409].includes(err?.response?.status) && data && typeof data === 'object' && !Array.isArray(data)) {
+      if (dejaPosee) {
+        setExistante(dejaPosee)
+      } else if ([400, 404, 409].includes(err?.response?.status) && data && typeof data === 'object' && !Array.isArray(data)) {
         setErreurs(data)
       } else {
         setErreurGenerale('La planification de la visite a échoué — réessayez.')
@@ -281,6 +289,7 @@ export default function PlanifierVisiteModal({
           {erreurGenerale && (
             <p role="alert" className="text-sm text-destructive">{erreurGenerale}</p>
           )}
+          <VisiteExistanteAvertissement message={existante} disabled={saving} onRemplacer={(e) => soumettre(e, true)} />
           {onSansDate && (
             <p className="text-xs text-muted-foreground" data-testid="pv-consigne-sans-date">
               {CONSIGNE_SANS_DATE}

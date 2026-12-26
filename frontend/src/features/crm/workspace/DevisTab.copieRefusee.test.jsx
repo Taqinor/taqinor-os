@@ -1,9 +1,10 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import DevisTab from './DevisTab'
 import { leadState, ouvrirEnvoi, installerHooksDevisTab } from '../../../test/devisTabHarness'
+import { exempleContrat } from '../../../test/fixtures/contractSamples'
 
 /* ACAL1243 — sorti de `DevisTab.test.jsx` (fichier gelé, C20) : presse-papier
    refusé APRÈS l'envoi. Même harnais que ce fichier (mêmes mocks d'API, même
@@ -99,5 +100,46 @@ describe('A3-02 — fiche d’exemple : la section devis porte le repère de cha
     unmount()
     renderTab({ state: leadState({ devis }) })
     expect(gestes()).toEqual([null, null, null])
+  })
+})
+
+const RAISON_OPPOSE = 'Ce client ne veut plus être contacté : pas de message WhatsApp.'
+
+describe('D-CHL5-61 — client qui ne veut plus être contacté : l’onglet Devis', () => {
+  const devis1 = {
+    id: 1, reference: 'DEV-1', statut: 'envoye', total_ttc: '5000',
+    date_creation: '2026-01-01', chantier: null,
+  }
+  const oppose = (devis, plus = {}) => leadState({ devis: [devis], ne_plus_contacter: true, ...plus })
+
+  it('envoi groupé : ni case, ni bouton, ni aperçu ; la raison s’affiche', () => {
+    renderTab({
+      state: oppose(devis1),
+      wa: { selected: [1], langue: 'fr', preview: { message: 'Bonjour', links: [], wa_url: 'https://wa.me/1' } },
+    })
+    expect(screen.queryByRole('button', { name: /WhatsApp/ })).toBeNull()
+    expect(screen.queryByRole('checkbox', { name: /pour WhatsApp/ })).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByText(RAISON_OPPOSE)).toBeInTheDocument()
+  })
+
+  it('« Envoyer au client » : plus de WhatsApp, e-mail et copie du lien restent', async () => {
+    const user = userEvent.setup()
+    renderTab({ state: oppose(devis1, { email: 'karim@ex.ma' }) })
+    await ouvrirEnvoi(user, { avance: false })
+    const boite = within(screen.getByRole('dialog'))
+    expect(boite.queryByRole('button', { name: 'WhatsApp' })).toBeNull()
+    expect(boite.getByTestId('envoi-canaux-indisponibles').textContent).toBe(RAISON_OPPOSE)
+    expect(boite.getByRole('button', { name: /E-mail/ })).toBeEnabled()
+    expect(boite.getByRole('button', { name: /Copier le lien/ })).toBeEnabled()
+  })
+
+  it('facture : « WhatsApp » disparaît avec sa raison, « E-mail » reste', () => {
+    const ex = exempleContrat('ventes', 'vente_etat', 'exemple_acompte_paye_solde_a_faire')
+    renderTab({ state: oppose({ ...devis1, id: ex.id, reference: ex.reference, statut: 'accepte', vente: ex.vente }) })
+    const facture = within(screen.getByTestId('facture-vente-118'))
+    expect(facture.queryByRole('button', { name: 'WhatsApp' })).toBeNull()
+    expect(facture.getByText(RAISON_OPPOSE)).toBeInTheDocument()
+    expect(facture.getByRole('button', { name: 'E-mail' })).toBeInTheDocument()
   })
 })

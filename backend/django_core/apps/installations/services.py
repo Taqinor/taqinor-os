@@ -3416,11 +3416,10 @@ def etalonnage_expire(instrument):
 
 def instruments_par_essai_detail(record):
     """CIQ626 — ``{essai: {instrument_id, etalonnage_expire}}``."""
-    from apps.outillage.models import Outillage
+    from apps.outillage.selectors import outils_par_id
     ids = {essai: iid for essai, iid
            in (record.instruments_par_essai or {}).items() if iid}
-    outils = {o.pk: o for o in Outillage.objects.filter(
-        pk__in=list(ids.values()), company=record.company)}
+    outils = outils_par_id(record.company_id, ids.values())
     return {essai: {'instrument_id': iid,
                     'etalonnage_expire': etalonnage_expire(outils.get(iid))}
             for essai, iid in ids.items()}
@@ -3429,14 +3428,12 @@ def instruments_par_essai_detail(record):
 def instruments_supprimes_recette(record):
     """ACHT73 — essais dont l'instrument (``instruments_par_essai``) ne
     pointe plus un outil de la société (supprimé avant la garde d'usage)."""
-    from apps.outillage.models import Outillage
+    from apps.outillage.selectors import outils_par_id
     ids = {essai: iid for essai, iid
            in (record.instruments_par_essai or {}).items() if iid}
     if not ids:
         return []
-    vivants = set(Outillage.objects.filter(
-        pk__in=list(ids.values()), company=record.company
-    ).values_list('pk', flat=True))
+    vivants = outils_par_id(record.company_id, ids.values())
     return [essai for essai, iid in ids.items() if iid not in vivants]
 
 
@@ -3961,11 +3958,14 @@ def release_reservations_assemblage(ordre):
 def disponibilite_par_ligne(ordre):
     """XMFG2 — disponibilité par composant pour l'écran ordre : liste de dicts
     {produit_id, designation, requis, disponible, statut}, `statut` ∈
-    {'disponible','partiel','manquant'}. `disponible` = stock total − réservé
-    (engagé non consommé, TOUTES réservations confondues, y compris celles de
-    CET ordre puisqu'elles sont déjà comptées dans le besoin affiché)."""
+    {'disponible','partiel','manquant'}. `disponible` = stock libre POUR CET
+    ordre : stock total − réservé par les autres (chantiers et ordres). La
+    réservation de l'ordre lui-même n'est pas retirée (ACHT2021) : c'est le
+    besoin affiché, la compter deux fois annonçait un manque inexistant."""
     from apps.stock.services import reserved_quantity, available_quantity
     besoins = _ordre_besoin_composants(ordre)
+    propres = dict(ordre.reservations.filter(active=True, consomme=False)
+                   .values_list('produit_id', 'quantite'))
     out = []
     produits = {p.id: p for p in
                 _produits_for_ids(ordre.company, list(besoins))}
@@ -3973,7 +3973,8 @@ def disponibilite_par_ligne(ordre):
         produit = produits.get(produit_id)
         if produit is None:
             continue
-        disponible = available_quantity(produit, reserved_quantity(produit))
+        disponible = available_quantity(
+            produit, reserved_quantity(produit) - propres.get(produit_id, 0))
         if disponible >= requis:
             statut = 'disponible'
         elif disponible > 0:
@@ -3992,10 +3993,10 @@ def disponibilite_par_ligne(ordre):
 
 
 def _produits_for_ids(company, ids):
-    from apps.stock.models import Produit
+    from apps.stock.selectors import produits_qs
     if not ids:
-        return Produit.objects.none()
-    return Produit.objects.filter(company=company, id__in=ids)
+        return produits_qs().none()
+    return produits_qs().filter(company=company, id__in=ids)
 
 
 def alerter_penurie_assemblage(ordre):
@@ -4110,12 +4111,11 @@ def enregistrer_series_assemblage(ordre, *, series_composite, series_composants,
         composite_ref = None
         if isinstance(idx, int) and 0 <= idx < len(composite_objs):
             composite_ref = composite_objs[idx]
-        from apps.stock.models import Produit
+        from apps.stock.selectors import get_produit_scoped
         produit = None
         produit_id = entry.get('produit_id')
         if produit_id:
-            produit = Produit.objects.filter(
-                id=produit_id, company=ordre.company).first()
+            produit = get_produit_scoped(ordre.company, produit_id)
         obj = SerieAssemblage.objects.create(
             company=ordre.company, ordre=ordre, produit=produit,
             numero_serie=numero, role=SerieAssemblage.Role.COMPOSANT,
@@ -6432,10 +6432,9 @@ def reactiver_interventions_du_ticket(ticket_id, user):
 def rattacher_interventions_au_ticket(source_id, cible_id):
     """ACSV102 — fusion SAV : interventions de ``source_id`` portées par ``cible_id`` (même société)."""
     from .models_intervention import Intervention
-    cible = Intervention._meta.get_field('ticket').related_model.objects.filter(
-        pk=cible_id).values_list('company_id', flat=True).first()
+    from apps.sav.selectors_chantier import societe_du_ticket
     return Intervention.objects.filter(
-        ticket_id=source_id, company_id=cible).update(ticket_id=cible_id)
+        ticket_id=source_id, company_id=societe_du_ticket(cible_id)).update(ticket_id=cible_id)
 
 
 # ── YSERV7 — jalons atteints & réception → rappel de facturation d'échéancier
@@ -6656,32 +6655,6 @@ def chantiers_a_facturer(company, user=None):
 # `consume_reservations` (sortie réelle à « Installé ») — ceci est un
 # TRANSFERT interne (dépôt → van/site), pas une consommation.
 
-def _emplacement_van(company):
-    """Emplacement « Camionnette » (van/site) de la société — créé à la
-    volée par `ensure_emplacements` si la société n'a encore aucun
-    emplacement. `ensure_emplacements` ne sème le dépôt+camionnette que
-    lorsque la société n'a AUCUN emplacement du tout : si un dépôt a déjà été
-    créé par un autre chemin (ex. directement en base, sans passer par ce
-    helper), il ne recrée jamais la camionnette manquante. On la garantit
-    donc nous-mêmes ici via `get_or_create`, sans toucher au comportement
-    (idempotent, additif) d'`ensure_emplacements` pour ses autres appelants."""
-    from apps.stock.services import ensure_emplacements
-    from apps.stock.models import EmplacementStock
-    ensure_emplacements(company)
-    van = (
-        EmplacementStock.objects
-        .filter(company=company, is_principal=False, archived=False)
-        .order_by('ordre', 'id')
-        .first()
-    )
-    if van is not None:
-        return van
-    van, _created = EmplacementStock.objects.get_or_create(
-        company=company, nom='Camionnette',
-        defaults={'is_principal': False, 'ordre': 10})
-    return van
-
-
 def ventiler_stock_livraison(livraison, user):
     """YSTCK5 — à `expedier` : transfère chaque ligne du dépôt de la
     livraison vers l'emplacement van. No-op sûr (renvoie 0) si la livraison
@@ -6702,7 +6675,8 @@ def ventiler_stock_livraison(livraison, user):
         return 0
     if livraison.depot_id is None:
         return 0
-    van = _emplacement_van(livraison.company)
+    from apps.stock.services_emplacements import emplacement_camionnette
+    van = emplacement_camionnette(livraison.company)
     if van is None:
         return 0
     from apps.stock.services import transfer_stock
@@ -6757,7 +6731,8 @@ def contre_transferer_stock_livraison(livraison, user):
         return 0
     if livraison.depot_id is None:
         return 0
-    van = _emplacement_van(livraison.company)
+    from apps.stock.services_emplacements import emplacement_camionnette
+    van = emplacement_camionnette(livraison.company)
     if van is None:
         return 0
     from apps.stock.services import transfer_stock
@@ -6854,6 +6829,7 @@ def valider_retour_livraison(retour, user):
     from django.db import transaction
     from django.utils import timezone
     from apps.stock.services import transfer_stock
+    from apps.stock.services_emplacements import emplacement_camionnette
     from .models_livraison import Livraison
     from .models_retour_livraison import RetourLivraison
 
@@ -6883,7 +6859,7 @@ def valider_retour_livraison(retour, user):
             raise ValueError(
                 'Livraison jamais ventilée depuis le dépôt : aucun '
                 'transfert à reprendre.')
-        van = _emplacement_van(livraison.company) if a_transferer else None
+        van = emplacement_camionnette(livraison.company) if a_transferer else None
         for ligne in lignes:
             if ligne not in a_transferer:
                 if not ligne.stock_applique:

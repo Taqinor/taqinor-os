@@ -25,8 +25,8 @@ import ScoreBadge from '../ScoreBadge'
 import StageControl from './StageControl'
 // QJR654 — libellés de statut devis : la table unique de devisStatuts.js.
 import { STATUT_DEVIS_LABELS as STATUT_DEVIS } from '../../ventes/devisStatuts'
-import { CANAL_LABELS, latestDevisTotal, formatMAD } from '../stages'
-import { getField } from './draftCore'
+import { CANAL_LABELS, RAISON_WHATSAPP_OPPOSE, latestDevisTotal, formatMAD } from '../stages'
+import { getField, leadOppose } from './draftCore'
 import { releveEauRequis } from './missingFields'
 import BadgeParcage from './BadgeParcage'
 import RecontactFroid from './RecontactFroid'
@@ -310,6 +310,7 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
   // La raison d'un bouton grisé, écrite à côté (« invalide » seulement quand un numéro existe).
   const raisonNumero = !callPhone ? 'Aucun numéro sur cette fiche'
     : (!waPhone ? 'Numéro de téléphone invalide' : null)
+  const oppose = leadOppose(state)
 
   // ── Préparation (chips QX28) ────────────────────────────────────────────────
   // L-TRACE (fondateur 25/08 : « when client draws his roof i still only
@@ -437,6 +438,7 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
   }
   const messageExemple = useWhatsAppExemple(leadId, exemple)
   const openWhatsApp = () => {
+    if (oppose) return
     const url = messageExemple || buildWaUrl(waPhone)  // QJR635 — constructeur unique
     if (url) window.open(url, '_blank', 'noopener')
     if (messageExemple) signalerWhatsAppExemple(leadId)
@@ -885,18 +887,21 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
           <a href={calepinageBloque.chemin}>Ouvrir le calepinage ici</a>
         </div>
       )}
+      {oppose && <p className="gen-hint">{RAISON_WHATSAPP_OPPOSE}</p>}
       <div className="lw-rail-actions">
-        <Button
-          type="button"
-          variant="success"
-          className="lw-rail-actions-wa"
-          disabled={!waPhone}
-          onClick={openWhatsApp}
-          data-aide={exemple ? 'geste-envoyer-whatsapp' : undefined}
-          title={waPhone ? 'Ouvrir WhatsApp avec ce contact' : raisonNumero}
-        >
-          🟢 WhatsApp
-        </Button>
+        {!oppose && (
+          <Button
+            type="button"
+            variant="success"
+            className="lw-rail-actions-wa"
+            disabled={!waPhone}
+            onClick={openWhatsApp}
+            data-aide={exemple ? 'geste-envoyer-whatsapp' : undefined}
+            title={waPhone ? 'Ouvrir WhatsApp avec ce contact' : raisonNumero}
+          >
+            🟢 WhatsApp
+          </Button>
+        )}
         <Button
           type="button"
           disabled={!devisReady}

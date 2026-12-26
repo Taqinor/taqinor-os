@@ -331,7 +331,11 @@ def _h_consommation_ligne(company, user, payload):
         })
     from decimal import Decimal, InvalidOperation
     avant = ligne.quantite_utilisee
-    if 'quantite_utilisee' in payload:
+    # ACHT1984 — comptée sur les numéros relevés : la quantité envoyée est ignorée, l'op le dit.
+    ignores = []
+    if 'quantite_utilisee' in payload and field_capture.comptee_par_series(ligne):
+        ignores.append({'champ': 'quantite_utilisee', 'motif': field_capture.MOTIF_PAR_SERIES})
+    elif 'quantite_utilisee' in payload:
         try:
             ligne.quantite_utilisee = Decimal(str(payload.get('quantite_utilisee')))
         except (InvalidOperation, TypeError, ValueError):
@@ -339,7 +343,6 @@ def _h_consommation_ligne(company, user, payload):
         if (not ligne.quantite_utilisee.is_finite()
                 or ligne.quantite_utilisee != ligne.quantite_utilisee.to_integral_value()):
             raise FieldOpError(field_capture.MESSAGE_QTE_ENTIERE_F11)  # AAPV52
-    sortie = {}
     if 'justification' in payload:
         nouvelle = (payload.get('justification') or '').strip()
         if texte_libre.ecrire(ligne, 'justification', nouvelle, user):
@@ -350,14 +353,14 @@ def _h_consommation_ligne(company, user, payload):
         else:
             # Elle porte un montant réservé au bureau : jamais écrasée, quoi
             # que ce profil envoie ; la quantité, elle, est posée. L'op le dit.
-            sortie = {'champs_ignores': [
-                {'champ': 'justification', 'motif': texte_libre.MOTIF_RESERVE}]}
+            ignores.append({'champ': 'justification', 'motif': texte_libre.MOTIF_RESERVE})
     ligne.save(update_fields=[
         'quantite_utilisee', 'justification', 'date_modification'])
     from .auteurs_textes import quantite_notee
     quantite_notee(ligne, avant, user)
-    return dict(sortie, ligne=ligne.id,
-                quantite_utilisee=str(ligne.quantite_utilisee))
+    return dict({'champs_ignores': ignores} if ignores else {}, ligne=ligne.id,
+                quantite_utilisee=str(ligne.quantite_utilisee),
+                origine_quantite=ligne.origine_quantite)
 
 
 def _h_reserve(company, user, payload):
@@ -405,7 +408,22 @@ def _h_confirmer_charge(company, user, payload):
         intervention_activity.log_note(
             iv, user,
             f'Préparation confirmée — « Tout est chargé »{_suffixe(payload)}.')
+        return _statut_retenu(iv, user, {'tout_charge': True})
     return {'tout_charge': True}
+
+
+def _statut_retenu(iv, user, res):
+    """Un départ ou une arrivée du jour, refusés tant que « Tout est chargé »
+    manquait : en ligne l'écran repose le statut après la confirmation ;
+    rejouée hors connexion, c'est ici (même règle que ``statutDerive``)."""
+    if iv.statut != Intervention.Statut.A_PREPARER:
+        return res
+    for instant, cible in ((iv.arrivee_site_le, Intervention.Statut.SUR_SITE),
+                           (iv.depart_depot_le, Intervention.Statut.EN_ROUTE)):
+        if (instant and timezone.localdate(instant) == timezone.localdate()
+                and not (iv.retour_depot_le and instant <= iv.retour_depot_le)):
+            return _deriver_statut(iv, cible, user, res)
+    return res
 
 
 def _h_signer_safety(company, user, payload):

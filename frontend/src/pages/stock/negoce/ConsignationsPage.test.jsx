@@ -35,7 +35,7 @@ function brancher() {
 
 // ADRG34 — « Déclarer » suit `ventes_creer` : le store de test le porte par défaut.
 // ADRG38 — « Réglages » suit `parametres_modifier` : porté par défaut aussi.
-const monter = (permissions = ['stock_voir', 'stock_modifier', 'stock_mouvement', 'ventes_creer', 'parametres_modifier']) =>
+const monter = (permissions = ['stock_voir', 'stock_modifier', 'stock_mouvement', 'stock_magasin', 'ventes_creer', 'parametres_modifier']) =>
   renderStockPage(ConsignationsPage, makeAuthStore({ permissions }))
 
 beforeEach(() => { vi.clearAllMocks(); brancher() })
@@ -46,6 +46,12 @@ describe('ASTK221 — ConsignationsPage', () => {
     monter(['stock_voir', 'stock_modifier', 'stock_mouvement'])
     expect((await screen.findAllByRole('button', { name: /Relevé PDF/ })).length).toBeGreaterThan(0)
     expect(screen.queryByRole('button', { name: /Déclarer la consommation/i })).toBeNull()
+  })
+
+  it('sans `stock_magasin` : pas de « Créer le dépôt »', async () => {
+    monter(['stock_voir', 'stock_modifier', 'stock_mouvement'])
+    await screen.findAllByRole('button', { name: /Relevé PDF/ })
+    expect(screen.queryByRole('button', { name: /Créer le dépôt/ })).toBeNull()
   })
 
   it('déclarer affiche la facture créée', async () => {

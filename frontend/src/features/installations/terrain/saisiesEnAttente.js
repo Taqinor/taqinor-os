@@ -98,6 +98,20 @@ export function useGesteGarde(lu, ops, type, intervention) {
   return { fait: !!(id ?? vu.id), aEnvoyer: !!id }
 }
 
+/** Les interventions dont la signature des consignes est partie de ce téléphone (`Map` identifiant en texte -> saisie) : gardée,
+    ou acceptée depuis (une signature ne se défait pas) ; refusée ou annulée, elle n'y est plus. */
+export function useSignaturesGardees() {
+  const { ops } = useSaisiesEnAttente()
+  const [vues, setVues] = useState({ ops: null, signees: new Map() })
+  if (vues.ops === ops) return vues.signees
+  const signatures = ops.filter((o) => o.op_type === FIELD_OPS.SIGNER_SAFETY)
+  const refusees = new Set(signatures.filter((o) => o.serverError).map((o) => o.client_op_id))
+  const signees = new Map([...vues.signees].filter(([, id]) => !annulees.has(id) && !refusees.has(id)))
+  for (const o of signatures) if (!o.serverError) signees.set(String(o.payload?.intervention), o.client_op_id)
+  setVues({ ops, signees })
+  return signees
+}
+
 /** Les lignes d'une préparation, coches gardées comprises. */
 export function preparationAvecCoches(prep, ops, intervention) {
   const poser = (lignes, type, champ) => {
@@ -112,7 +126,7 @@ export function preparationAvecCoches(prep, ops, intervention) {
   }
 }
 
-/** Un arrêt de « Ma journée », saisies gardées comprises : heures de trajet, check-list, photos, séries.
+/** Un arrêt de « Ma journée », saisies gardées comprises : heures de trajet, « Tout est chargé », check-list, photos, séries.
     Un compte que le serveur ne sert pas reste absent (jamais inventé). */
 export function arretAvecSaisies(stop, { ops, photos }) {
   let ecart = 0
@@ -123,10 +137,15 @@ export function arretAvecSaisies(stop, { ops, photos }) {
     && meme(o.payload?.intervention, stop.id))
     .map((o) => String(o.payload.numero_serie ?? '').trim().toUpperCase()).filter(Boolean)).size
   const la = avecHeures(stop, gestesDeTrajet(ops, stop.id))
-  if (!ecart && !enPhotos && !enSeries) return la
+  // « Tout est chargé » gardé : le rappel « Confirmer le chargement » ne le redemande pas.
+  const charge = 'preparation_confirmee' in stop && ops.some((o) => o.op_type === FIELD_OPS.CONFIRMER_CHARGE
+    && !o.serverError && meme(o.payload?.intervention, stop.id))
+  const enPlus = charge ? { preparation_confirmee: true } : null
+  if (!ecart && !enPhotos && !enSeries) return enPlus ? { ...la, ...enPlus } : la
   const { checklist: ck, series, bilan_du_jour: bilan } = stop
   return {
     ...la,
+    ...enPlus,
     ...(ck && { checklist: { ...ck, faits: Math.min(ck.total, Math.max(0, ck.faits + ecart)) } }),
     ...(series && { series: { ...series, faits: series.faits + enSeries } }),
     ...(bilan && { bilan_du_jour: {

@@ -16,6 +16,7 @@ import {
   libelleTypePose, libellePrixCi,
 } from '../../features/stock/catalogue'
 import { champCibleMotif } from '../../features/stock/libellesProduitCi.js'
+import { libre, quantite } from '../../features/stock/commun/mots'
 import { useHasPermission, useIsAdmin } from '../../hooks/useHasPermission'
 import {
   Spinner, Badge, RelationCounters,
@@ -419,13 +420,15 @@ function OngletPrevisionnel({ produitId }) {
   if (!data) return <Chargement />
 
   const timeline = data.timeline ?? []
+  const { disponible, manque } = libre(data.disponible)
 
   return (
     <div className="flex flex-col gap-3">
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-lg border border-border bg-muted/30 p-3">
           <p className="text-xs text-muted-foreground">Disponible</p>
-          <p className="mt-1 text-lg font-semibold tabular-nums">{data.disponible}</p>
+          <p className="mt-1 text-lg font-semibold tabular-nums">{disponible}</p>
+          {manque > 0 && <p className="text-xs text-destructive">il en manque {quantite(manque)}</p>}
         </div>
         <div className="rounded-lg border border-border bg-muted/30 p-3">
           <p className="text-xs text-muted-foreground">Sorties attendues</p>

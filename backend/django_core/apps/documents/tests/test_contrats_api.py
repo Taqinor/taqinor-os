@@ -28,6 +28,7 @@ from apps.documents.tests.test_contrats_dossier import (
 )
 from apps.installations.models import Installation
 from apps.roles.models import Role
+from apps.ventes.domain.modifiabilite import effet_edition_passe_outre
 
 User = get_user_model()
 
@@ -1312,6 +1313,22 @@ class PasseOutreDirecteurTests(TestCase):
         r = self.api.get(ACTE.format(self.v.acte(T.CLOTURE).pk))
         return [dict(g, **pose) if g['cle'] == 'installation' else g
                 for g in r.data['contenu']['garanties']]
+
+    def test_devis_accepte_modifie_nomme_les_actes_qui_suivent_le_prix(self):
+        devis = self.v.devis
+        devis.refresh_from_db()
+        self.assertNotIn('actes', effet_edition_passe_outre(devis).lower())
+        # Personne n'a signé ce devis : la phrase ne parle pas de signature.
+        self.assertNotIn('sign', effet_edition_passe_outre(devis).lower())
+        figer(self.v.acte(T.CONTRAT), T.EMIS)
+        figer(self.v.acte(T.RECEPTION), T.SIGNE)
+        effet = effet_edition_passe_outre(devis)
+        self.assertNotIn('actes déjà émis ne changent pas', effet)
+        self.assertIn('leur lien client ne vaudra plus) : '
+                      f'{T.TITRES[T.CONTRAT]}.', effet)
+        self.assertIn(f'Actes signés, inchangés : {T.TITRES[T.RECEPTION]}.',
+                      effet)
+        self.assertNotIn(T.TITRES[T.CLOTURE], effet)
 
     def test_rouvrir_signe_refus_marque_pour_le_directeur_seul(self):
         acte = figer(self.v.acte(T.CONTRAT), T.SIGNE)

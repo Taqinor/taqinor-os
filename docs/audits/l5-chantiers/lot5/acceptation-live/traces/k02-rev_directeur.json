@@ -1,0 +1,113 @@
+{
+ "etape": "k02",
+ "taches": [
+  "ACTR9",
+  "ACTR14"
+ ],
+ "sha_servi": "51fbb9b14",
+ "date": "2026-12-26",
+ "joue_le": "2026-12-26T16:52:23.411Z",
+ "gestes": [
+  {
+   "quoi": "ACTR9 : 900 000 payés sur 1 000 000, reste à la réception définitive",
+   "attendu": "/R[ée]ception d[ée]finitive.{0,160}À venir/i ; /R\\s*e\\s*s\\s*t\\s*e\\s*d\\s*u\\s*p\\s*r\\s*i\\s*x\\s*,\\s*à\\s*r\\s*é\\s*g\\s*l\\s*e\\s*r\\s*p\\s*l\\s*u\\s*s\\s*t\\s*a\\s*r\\s*d/i ; /100 ?000,00 DH/ ; Aucune somme n'est due à la signature ; /Retard de paiement/i ; SANS /reconnaît devoir/i",
+   "lu": {
+    "trouve": [
+     "…· 20 % Réglé le 26 décembre 2026 4 À LA RÉCEPTION DÉFINITIVE Réception définitive 100 000,00 DH · 10 % À venir En signant, le Client reconnaît que TAQINOR Démo a achevé les travaux prévus au devis DEV…",
+     "… 1 sur 2 Le solde de votre installation R E S T E D U P R I X , À R É G L E R P LU S TA R D 100 000,00 DH Aucune somme n'est due à la signature de ce procès-verbal. Ce reste se règle aux échéances con…",
+     "…TAQINOR Démo SARL (essai) au capital de 100 000,00 DH RC ESSAI-RC-0001 · ICE 000000000000001 · IF ESSAI-IF-0001 · Patente ESSAI-PAT-0001 12 Boulevard Zerktouni, Casablanca +212 5 22 00 00 00 · demo@ta…",
+     "…R É G L E R P LU S TA R D 100 000,00 DH Aucune somme n'est due à la signature de ce procès-verbal. Ce reste se règle aux échéances convenues. Déjà réglé : 900 000,00 DH Ce que la réception change Fait…",
+     "…iel resté sa propriété. A R T I C L E 3 Retard de paiement PROJET — DOCUMENT NON ÉMIS ACTE 3 SUR 4 · RÉCEPTION REC-202612-0022 TAQINOR Démo SARL (essai) au capital de 100 000,00 DH RC ESSAI-RC-0001 · …"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR9 : exigible maintenant 0 et réception définitive à venir",
+   "attendu": "exigible_maintenant = 0.00 ; reception_definitive a_venir",
+   "lu": {
+    "exigible": "0.00",
+    "restera": "100000.00",
+    "rd": {
+     "cle": "reception_definitive",
+     "libelle": "Réception définitive",
+     "pourcentage": "10",
+     "montant_ttc": "100000.00",
+     "reste_ttc": "100000.00",
+     "exigibilite": "À la réception définitive",
+     "statut": "a_venir",
+     "regle_le": null,
+     "note": ""
+    }
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR14 : reste payable aux échéances (articles)",
+   "attendu": "/Aucune somme n'est due à la signature du présent procès-verbal.{0,60}le reste du prix dû par le Client, 100 ?000,00 DH.{0,40}est payable aux échéances/i ; SANS /reconnaît devoir/i",
+   "lu": {
+    "trouve": [
+     "…e de clôture. | solde | Solde du prix | Aucune somme n'est due à la signature du présent procès-verbal ; le reste du prix dû par le Client, 100 000,00 DH, est payable aux échéances du devis DEV-ZK-07.…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR14 : tout est payé (PDF)",
+   "attendu": "/ne doit plus rien/i ; SANS /Retard de paiement/i ; SANS /reconnaît devoir/i ; SANS /\\(\\)/",
+   "lu": {
+    "trouve": [
+     "… E 1 Ce que vaut la réception Le Client ne doit plus rien à TAQINOR Démo au titre du prix du devis DEV-ZK-15. Jusqu'au paiement complet, le matériel reste la propriété de TAQINOR Démo. A R T I C L E 2…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR14 : aucun « 0,00 » dans les articles",
+   "attendu": "/ne doit plus rien/i ; SANS /(^|[^\\d ] ?)0,00/ ; SANS /Retard de paiement/i",
+   "lu": {
+    "trouve": [
+     "…re. | solde | Solde du prix | Le Client ne doit plus rien à TAQINOR Démo au titre du prix du devis DEV-ZK-15. | Jusqu'au paiement complet, le matériel reste la propriété de TAQINOR Démo.…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR14 : ligne du solde dans l’encadré (à juger sur la capture)",
+   "attendu": null,
+   "lu": "60000.00 | 100 | 0.00 |  | 0.00 | 0.00 | Le Client reconnaît devoir cette somme à TAQINOR Démo au titre du solde du prix. | Paiement par virement ou par chèque à l'ordre de TAQINOR Démo.",
+   "ok": null
+  },
+  {
+   "quoi": "ACTR14 : arabe, aucun « 0,00 » dans les articles",
+   "attendu": "/[\\u0600-\\u06ff]{4}/ ; SANS /(^|[^\\d ] ?)0,00/",
+   "lu": {
+    "trouve": [
+     "…portee | ما يعنيه التسلُّم | بتوقيعه، يقرّ الزبون بأن TAQINOR Démo أتمّت الأشغال المنصوص عليها في عرض الأثمان DEV-ZK-15، وبأن المنظومة مطابقة لذلك، وبأنه لم يلاحظ أي عيب ظا…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "k02-….png",
+  "k02-reception-industriel.pdf",
+  "k02-reception-industriel-p1.png",
+  "k02-04-apercu-reception-solde.png",
+  "k02-reception-solde.pdf",
+  "k02-reception-solde-p1.png"
+ ],
+ "verdict": "PASS"
+}

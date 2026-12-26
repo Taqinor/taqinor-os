@@ -38,6 +38,14 @@ test('geste frais : deliver() redirige la fenêtre pré-ouverte vers le blob', (
   assert.equal(win.document.title, 'devis.pdf')
 })
 
+test("geste frais : jamais 'noopener' (un vrai navigateur rendrait null), lien vers la page coupé", () => {
+  const win = { ...fakeWindow(), opener: {} }
+  global.window = { open: (...args) => (String(args[2] ?? '').includes('noopener') ? null : win) }
+  global.URL = { createObjectURL: () => 'blob:fake-url', revokeObjectURL: () => {} }
+  assert.equal(openPdfInGesture().deliver(new Blob(['x']), 'a.pdf'), true)
+  assert.equal(win.opener, null)
+})
+
 test('blocage : window.open renvoie null -> deliver() renvoie false (repli à l\'appelant)', () => {
   global.window = { open: () => null }
   global.URL = { createObjectURL: () => 'blob:fake-url', revokeObjectURL: () => {} }

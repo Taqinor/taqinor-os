@@ -25,7 +25,7 @@ describe('AcceptationsDevisPortailAdmin — PACT97', () => {
   it("affiche l'IP et le nom du signataire tels que renvoyés par le serveur", async () => {
     portailApi.admin.acceptationsDevis.liste.mockResolvedValue({
       data: enveloppe([{
-        id: 1, devis_id: 42, option_choisie: 'Autoconsommation 6kWc',
+        id: 1, devis_id: 42, devis_reference: 'DEV-202612-0042', option_choisie: 'Autoconsommation 6kWc',
         nom_signataire: 'Karim Alaoui', signature_ip: '41.248.12.34',
         accepte: true, signe_le: '2026-08-01T09:12:00Z', date_creation: '2026-08-01T09:10:00Z',
       }]),
@@ -34,7 +34,7 @@ describe('AcceptationsDevisPortailAdmin — PACT97', () => {
     await waitFor(() => expect(
       screen.getAllByText('Karim Alaoui').length).toBeGreaterThan(0))
     expect(screen.getAllByText('41.248.12.34').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('Devis #42').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('DEV-202612-0042').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Accepté').length).toBeGreaterThan(0)
   })
 

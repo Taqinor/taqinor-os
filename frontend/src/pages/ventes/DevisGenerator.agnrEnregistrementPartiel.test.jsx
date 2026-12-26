@@ -99,6 +99,44 @@ describe('AGNR21 — enregistrement partiel', () => {
   }, 60000)
 })
 
+// APOD70 — un seul « Passer outre » par enregistrement.
+describe('édition d’un devis gelé : passe-outre du Directeur', () => {
+  it('un oui reporte l’en-tête aux appels suivants', async () => {
+    const vue = await monter(`/ventes/devis/nouveau?edit=${DEVIS_REGISTRE.id}`, {
+      devis: DEVIS_REGISTRE,
+      avant: ({ ventesApi }) => {
+        ventesApi.replaceLignesDevis.mockResolvedValue({
+          data: { ...DEVIS_REGISTRE }, config: { _passeOutre: true },
+        })
+        ventesApi.patchEtudeParams.mockResolvedValue({ data: {} })
+      },
+    })
+    await attendreStable(vue.container, act)
+    await cliquerEnregistrer(/Enregistrer les modifications/)
+    await waitFor(() => expect(vue.ventesApi.patchEtudeParams).toHaveBeenCalled())
+    const [, , config] = vue.ventesApi.patchEtudeParams.mock.calls[0]
+    expect(config?.headers?.['X-Taqinor-Passe-Outre']).toBe('directeur')
+  }, 60000)
+
+  it('un non ne laisse aucun message d’erreur', async () => {
+    const vue = await monter(`/ventes/devis/nouveau?edit=${DEVIS_REGISTRE.id}`, {
+      devis: DEVIS_REGISTRE,
+      avant: ({ ventesApi }) => {
+        ventesApi.replaceLignesDevis.mockRejectedValue({
+          config: {},
+          response: { status: 409, data: { passe_outre: 'directeur', detail: 'Ce devis est accepté.' } },
+        })
+      },
+    })
+    await attendreStable(vue.container, act)
+    await cliquerEnregistrer(/Enregistrer les modifications/)
+    await waitFor(() => expect(vue.ventesApi.replaceLignesDevis).toHaveBeenCalled())
+    await attendreStable(vue.container, act)
+    expect(screen.queryByTestId('erreur-enregistrement')).toBeNull()
+    expect(screen.queryByText('Ce devis est accepté.')).toBeNull()
+  }, 60000)
+})
+
 // D-AGR-16 — le devis agricole créé depuis l'atelier est LIÉ au calepinage qui
 // l'a produit (`depuis-modele` adopte l'ouvert du lead).
 describe('D-AGR-16 — devis agricole créé depuis l’atelier', () => {

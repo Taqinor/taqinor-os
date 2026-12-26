@@ -738,7 +738,7 @@ export default function DevisGenerator({
   // SPL54 — brouillon local + garde de sortie (déplacés tels quels dans le hook, même position : l'ordre des hooks est inchangé).
   const {
     restored, discard, clear, savedAt, brouillonProposable, marquerEnregistre, handleRestoreDraft,
-    dirty,
+    dirty, retoucheAbsorbeeRef,
   } = useBrouillonEcran({
     editId, leadId, clientId, dateValidite, scenario,
     recommendedChoice, note, fHiver, fEte, monthly,
@@ -1612,7 +1612,7 @@ export default function DevisGenerator({
   } = usePersistanceDevis({
     navigate, confirm, setClients, setLeads, setSaving,
     setErrors, setWarnings, facturesEcartConfirmeRef,
-    finish, editId, editDevis, dirty, jetonRef, forcerSansJetonRef,
+    finish, editId, editDevis, dirty, retoucheAbsorbeeRef, jetonRef, forcerSansJetonRef,
     setConflitVerrou, armerJeton, setRechargeEdit,
     recommendedChoice, overridesReg, produits,
     setOverridesReg, setOverridesErreur,

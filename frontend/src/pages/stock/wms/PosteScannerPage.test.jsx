@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { screen, fireEvent, waitFor, cleanup } from '@testing-library/react'
+import { makeAuthStore, renderStockPage } from '../stockPage.testHelpers'
 import { documentContrat } from '../../../test/fixtures/contractSamples'
 
 /* ============================================================================
@@ -44,7 +44,8 @@ function brancher() {
   })
 }
 
-const monter = () => render(<MemoryRouter><PosteScannerPage /></MemoryRouter>)
+const monter = (permissions = ['stock_voir', 'stock_magasin']) =>
+  renderStockPage(PosteScannerPage, makeAuthStore({ permissions }))
 
 async function scanner(code) {
   fireEvent.change(screen.getByLabelText('Code scanné'), { target: { value: code } })
@@ -55,6 +56,14 @@ beforeEach(() => { vi.clearAllMocks(); brancher() })
 afterEach(() => { cleanup() })
 
 describe('ASTK216 — PosteScannerPage', () => {
+  it('sans `stock_magasin` : « Valider le mouvement » éteint, avec sa raison', async () => {
+    monter(['stock_voir', 'stock_mouvement'])
+    await scanner('MIC-001')
+    expect(await screen.findByText(/Micro-onduleur/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Valider le mouvement/ })).toBeDisabled()
+    expect(screen.getByText(/réservé au magasin/)).toBeInTheDocument()
+  })
+
   it('résout un code puis pose le mouvement', async () => {
     api.post.mockResolvedValue({ data: MV.exemple })
     monter()

@@ -65,7 +65,7 @@ etape('PF9.4-ACNC24-ecran-filtre', ['ACNC24'], async ({ page, suivi, testInfo })
   const p = await onglet(page, suivi, ctx)
   const envois = []
   p.on('request', (q) => { if (q.method() === 'POST' && rx.test(chemin(q.url()))) envois.push({ cle: q.headers()['idempotency-key'] ?? null, corps: q.postDataJSON() }) })
-  await p.goto('/stock')
+  await p.goto('/stock/catalogue')
   await p.getByPlaceholder('Chercher partout…').fill(m, { timeout: 60_000 })
   await p.getByRole('checkbox', { name: `Sélectionner ${x.n1}`, exact: true }).click({ timeout: 60_000 })
   await p.getByRole('checkbox', { name: `Sélectionner ${x.n2}`, exact: true }).click()
@@ -106,7 +106,7 @@ etape('PF9.4-ACNC24-ecran-coupure-filtre', ['ACNC24'], async ({ page, suivi, tes
   const p = await onglet(page, suivi, ctx)
   const envois = []
   p.on('request', (q) => { if (q.method() === 'POST' && rx.test(chemin(q.url()))) envois.push({ cle: q.headers()['idempotency-key'] ?? null }) })
-  await p.goto('/stock')
+  await p.goto('/stock/catalogue')
   await p.getByPlaceholder('Chercher partout…').fill(m, { timeout: 60_000 })
   await p.getByRole('checkbox', { name: `Sélectionner ${x.n1}`, exact: true }).click({ timeout: 60_000 })
   await p.getByRole('checkbox', { name: `Sélectionner ${x.n2}`, exact: true }).click()

@@ -7,7 +7,7 @@ d'origine.
 """
 import datetime  # façade : `datetime` reste exposé (golden SPL70)
 from .portee_selectors import (
-    MOTIF_CONTACT_REFUSE, peut_contacter, portee_leads, leads_visibles,
+    MOTIF_CONTACT_REFUSE, partager_oppositions, peut_contacter, portee_leads, leads_visibles,
     leads_en_portee, lead_signe_q, est_lead_signe, cles_numeros_lead,
     lead_ids_du_responsable, lead_ids_anonymises, client_ids_anonymises,
 )
@@ -64,7 +64,7 @@ from .devis_selectors import (
     toiture_pour_devis, PROFILS_ACTIVITE, profil_activite_pour_devis,
     occupation_jour_pour_devis, equipements_pour_lead, equipements_pour_devis,
     lead_devis_ids_by_id, _kwh_positif, SEGMENTS_REPLI_KWH_SITE,
-    conso_mensuelle_kwh_pour_devis,
+    conso_mensuelle_kwh_pour_devis, commission_a_payer_du_lead,
 )
 from .roof_selectors import (
     conception_3d_du_lead, REPERE_SOURCE_ROOF_POINT, REPERE_SOURCE_GPS,
@@ -135,7 +135,7 @@ __all__ = [
     'classement_defi', 'cles_numeros_lead', 'client_base_qs', 'client_credit_warning',
     'client_ids_anonymises', 'client_ids_par_identifiant', 'client_label',
     'clients_contact_identifiers', 'clients_pour_controle_ice', 'cold_reactivation_by_age_bucket',
-    'comptes_dormants', 'compute_attainment', 'conception_3d_du_lead',
+    'commission_a_payer_du_lead', 'comptes_dormants', 'compute_attainment', 'conception_3d_du_lead',
     'conso_mensuelle_kwh_pour_devis', 'consolidation_client', 'contour_lnglat', 'credit_hold_check', 'datetime',
     'delai_paiement_client', 'dernier_contact_lead', 'devis_a_cadence_active',
     'devis_expirant_bientot', 'doublons_foyer_probables', 'entrees_ci_du_lead',
@@ -162,7 +162,7 @@ __all__ = [
     'ma_file_commercial_items', 'mesure_cadence', 'meta_lead_match_coverage',
     'metrique_pipeline_pondere', 'nb_devis_envoyes_periode', 'new_leads_by_mode_meta',
     'normalize_email_key', 'normalize_name_key', 'normalize_phone_key', 'objection_mining_rows',
-    'occupation_jour_pour_devis', 'organic_referral_lead_series', 'partenaire_peut_soumettre',
+    'occupation_jour_pour_devis', 'organic_referral_lead_series', 'partager_oppositions', 'partenaire_peut_soumettre',
     'partenaire_pour_certification', 'partenaires_certifies_qs', 'peut_contacter',
     'pipeline_pondere_par_entite', 'pipeline_stage_order', 'portee_leads',
     'portefeuille_commercial', 'prochaine_touche_par_lead', 'profil_activite_pour_devis',

@@ -447,14 +447,14 @@ etape('PF4.4-ADRG24', ['ADRG24'], async ({ page, suivi, testInfo }) => {
   const prod = await produitApi(page.request, `Panneau ADRG24 ${m}`)
   async function exports(c, avecSelection) {
     const e = await ecranDe(page, suivi, testInfo, c)
-    await ouvrir(e.p, '/stock/mouvements', /\/stock\/mouvements\/?$/)
+    await ouvrir(e.p, '/stock/mouvements/detail', /\/stock\/mouvements\/?$/)
     const mouvements = await bouton(e.p, /Exporter Excel/).count()
     await ouvrir(e.p, '/stock/fournisseurs/conformite', null)
     await expect(e.p.getByRole('heading', { name: 'Conformité fournisseurs' }), 'conformité rendue').toBeVisible(V)
     const conformite = await bouton(e.p, /Exporter en Excel/).count()
     let masse = null
     if (avecSelection) {
-      await ouvrir(e.p, '/stock', /\/stock\/produits\/?$/)
+      await ouvrir(e.p, '/stock/catalogue', /\/stock\/produits\/?$/)
       await e.p.getByPlaceholder('Chercher partout…').fill(prod.nom)
       await e.p.getByRole('checkbox', { name: `Sélectionner ${prod.nom}` }).check(V)
       const barre = e.p.getByRole('region', { name: 'Actions produits en masse' })

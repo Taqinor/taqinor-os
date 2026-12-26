@@ -42,7 +42,9 @@ const installationsApi = {
     api.get(`/installations/chantiers/${id}/fil/`, { params: { page }, suppressErrorToast: true }),
   // « Ce que voit le client » (contrat chantier_suivi_client) : lecture seule, refus dit dans l'aperçu.
   getSuiviClient: (id) => api.get(`/installations/chantiers/${id}/suivi-client/`, { suppressErrorToast: true }),
-  // Photo de l'aperçu : l'adresse est servie par `suivi-client/`, lue par la session (blob).
+  // Devis accepté et reçu de l'acompte, au bureau seulement (contrat chantier_documents_vente).
+  getDocumentsVente: (id) => api.get(`/installations/chantiers/${id}/documents-vente/`, { suppressErrorToast: true }),
+  // Photo de l'aperçu : l'adresse signée (dix minutes) est servie par `suivi-client/` ; lue en blob.
   getPhotoApercuClient: (url) => api.get(url, { responseType: 'blob', suppressErrorToast: true }),
   miseEnService: (id, data) =>
     api.post(`/installations/chantiers/${id}/mise-en-service/`, data),
@@ -558,7 +560,7 @@ const installationsApi = {
   // (`refuser`) → commandée (`marquer-commandee` / `generer-bcf`). Les lignes
   // ont leur propre endpoint (la réponse demande expose `lignes` en lecture
   // seule) ; référence/société/created_by sont posées côté serveur.
-  getDemandesAchat: (params) => api.get('/installations/demandes-achat/', { params }),
+  getDemandesAchat: (params, config) => api.get('/installations/demandes-achat/', { ...config, params }),
   getDemandeAchat: (id) => api.get(`/installations/demandes-achat/${id}/`),
   createDemandeAchat: (data) => api.post('/installations/demandes-achat/', data),
   updateDemandeAchat: (id, data) => api.patch(`/installations/demandes-achat/${id}/`, data),
@@ -917,6 +919,9 @@ const installationsApi = {
   // refus est dit par l'écran.
   noterRemiseClient: (id, piece, remis) =>
     api.post(`/installations/chantiers/${id}/remise-client/`, { piece, remis }, { suppressErrorToast: true }),
+  // D-CHL5-46 — créer l'accès du client à son espace (contrat chantier_acces_client.json) ; le refus est dit par l'écran.
+  creerAccesClient: (id) =>
+    api.post(`/installations/chantiers/${id}/acces-client/`, {}, { suppressErrorToast: true }),
   // ACHT1509 — rattacher une photo déjà envoyée (pièce jointe du chantier) à une réserve
   // (contrat chantier_reserve_photo.json).
   joindrePhotoReserveChantier: (id, reserveId, photo) =>

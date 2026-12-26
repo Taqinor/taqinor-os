@@ -250,3 +250,16 @@ describe('PEM21 (A-14) — la fiche d’exemple se retire depuis son bandeau', (
     expect(onClose).not.toHaveBeenCalled()
   })
 })
+
+describe('D-CHL5-61 — client qui ne veut plus être contacté : la palette', () => {
+  it('« Envoyer les devis par WhatsApp » n’est plus proposé, le reste demeure', () => {
+    let captured = null
+    const onEvt = (e) => { captured = e.detail.actions }
+    window.addEventListener('taqinor:lead-workspace-actions', onEvt)
+    renderEdit({ ...LEAD_A, ne_plus_contacter: true })
+    window.removeEventListener('taqinor:lead-workspace-actions', onEvt)
+    const ids = captured.map((a) => a.id)
+    expect(ids).not.toContain('lw-wa-devis')
+    expect(ids).toEqual(expect.arrayContaining(['lw-devis-auto', 'lw-note']))
+  })
+})

@@ -28,7 +28,7 @@ describe('DocumentsClientPortailAdmin — PACT99', () => {
   it('affiche la liste avec type, libellé et statut de traitement', async () => {
     portailApi.admin.documentsClient.liste.mockResolvedValue({
       data: enveloppe([{
-        id: 1, client_id: 12, lead_id: null, type_document: 'facture_onee',
+        id: 1, client_id: 12, client_nom: 'Omar Tazi', lead_id: null, type_document: 'facture_onee',
         libelle: 'Facture ONEE juillet', fichier_present: true,
         lien_ged: '/api/django/ged/versions/77/apercu/', document_ged: 55,
         traite: false, date_depot: '2026-08-01T08:00:00Z',
@@ -40,6 +40,8 @@ describe('DocumentsClientPortailAdmin — PACT99', () => {
     expect(screen.getAllByText('Facture ONEE').length).toBeGreaterThan(0)
     expect(screen.getAllByText('À traiter').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Voir le fichier').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Omar Tazi').length).toBeGreaterThan(0)
+    expect(container.textContent).not.toMatch(/#\d/)
     // Aucun lien /media/ rendu : c'est le critère AUD148 (b).
     expect(container.querySelector('a[href^="/media/"]')).toBeNull()
   })

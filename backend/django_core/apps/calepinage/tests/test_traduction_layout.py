@@ -530,6 +530,7 @@ class LaCommandeABlancToitPlatNEcritRien(TestCase):
                 if signe:
                     DevisSignature.objects.create(company=company, devis=devis,
                                                   signataire_nom='Signataire',
+                                                  consentement_explicite=True,
                                                   signed_at=timezone.now())
             return Calepinage.objects.create(
                 company=company, client=cli, titre='Plat', devis=devis,

@@ -1,0 +1,87 @@
+{
+ "etape": "c24",
+ "taches": [
+  "APOD15"
+ ],
+ "sha_servi": "51fbb9b14",
+ "date": "2026-12-26T16:49:49.384Z",
+ "jour_du_semis": "2026-12-26",
+ "profil": "rev_directeur",
+ "taille": "1440x900",
+ "gestes": [
+  {
+   "quoi": "au départ : un abonnement de supervision actif",
+   "attendu": "actif",
+   "lu": "actif",
+   "ok": true
+  },
+  {
+   "quoi": "« Supprimer le chantier »",
+   "attendu": "clic",
+   "lu": "clic",
+   "ok": true
+  },
+  {
+   "quoi": "le dialogue dit l’effet sur l’abonnement",
+   "attendu": "/abonnement de supervision actif sera résilié/i",
+   "lu": "ouvements déjà passés restent au journal de stock. Enfin, l'abonnement de supervision actif sera résilié. Le geste sera inscrit au journal d'activité. | Motif (facultatif) | Annuler | Passer outre",
+   "ok": true
+  },
+  {
+   "quoi": "prêt : « Passer outre »",
+   "attendu": "bouton actif",
+   "lu": "true",
+   "ok": true
+  },
+  {
+   "quoi": "« Annuler » : chantier gardé, abonnement actif",
+   "attendu": "200, actif",
+   "lu": "[200,\"actif\"]",
+   "ok": true
+  },
+  {
+   "quoi": "« Passer outre »",
+   "attendu": "clic",
+   "lu": "clic",
+   "ok": true
+  },
+  {
+   "quoi": "le chantier n’existe plus",
+   "attendu": "404",
+   "lu": "404",
+   "ok": true
+  },
+  {
+   "quoi": "au serveur : abonnement résilié",
+   "attendu": "resilie",
+   "lu": "{\"http\":200,\"statut\":\"resilie\",\"date\":\"2026-12-26T16:50:22.971608Z\"}",
+   "ok": true
+  },
+  {
+   "quoi": "Supervision : l’abonnement est « Résilié »",
+   "attendu": "/R[ée]sili[ée]/",
+   "lu": "oisir un système installé… | Mensuel | Créer l'abonnement | Résilié | Système #103 | Mensuel — 99,00 MAD | Début 26/12/2026 · Résilié le 26/12/2026 par Directeur · motif : Chantier CHT-202612-0036 supprimé | SLA de disponibilité | Choisir un système installé… ",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [
+  "409 DELETE /api/django/installations/chantiers/103/ :: Chantier « En cours » : la suppression est refusée au-delà de l'étape « Planifié » — elle emporterait en cascade la fiche de recette, le pack de remise, les jal",
+  "409 DELETE /api/django/installations/chantiers/103/ :: Chantier « En cours » : la suppression est refusée au-delà de l'étape « Planifié » — elle emporterait en cascade la fiche de recette, le pack de remise, les jal"
+ ],
+ "console_erreurs": [
+  "Failed to load resource: the server responded with a status of 409 (Conflict)",
+  "Failed to load resource: the server responded with a status of 409 (Conflict)"
+ ],
+ "captures": [
+  "c24-….png",
+  "c24-rev_directeur-1440-supprime.png",
+  "c24-….png"
+ ],
+ "notes": [],
+ "verdict": "PASS",
+ "abonnement": {
+  "id": 1,
+  "statut": "actif"
+ },
+ "dialogue": "Passer outre en tant que directeur ? | Chantier « En cours » : la suppression est refusée au-delà de l'étape « Planifié » — elle emporterait en cascade la fiche de recette, le pack de remise, les jalons, les documents et les interventions du chantier. Annulez le chantier (motif obligatoire) plutôt que de le supprimer. Le chantier CHT-202612-0036 sera supprimé définitivement, avec 1 jalon, 1 réservation de stock (libérée), l'historique du chantier. Le devis, ses factures et ses paiements ne changent pas ; les mouvements déjà passés restent au journal de stock. Enfin, l'abonnement de supervision actif sera résilié. Le geste sera inscrit au journal d'activité. | Motif (facultatif) | Annuler | Passer outre"
+}

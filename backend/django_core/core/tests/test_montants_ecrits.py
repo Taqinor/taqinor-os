@@ -377,10 +377,7 @@ CRITIQUE = [
 ]
 
 #: Montants SANS devise que la règle laisse lisibles, et pourquoi.
-LIMITES_CONNUES = {
-    'Montant 1 250': "« montant » est aussi une pièce de structure (« Montant 45 tordu ») : sans devise ni "
-                     "« de », le nombre qui le suit est un repère (règle tranchée, gelé n° 40)",
-}
+LIMITES_CONNUES = {}
 
 
 class TableDeLaCritiqueTests(SimpleTestCase):
@@ -518,3 +515,84 @@ class PhrasesNeuvesTests(SimpleTestCase):
         for phrase in NEUVES_SANS:
             with self.subTest(phrase=phrase):
                 self.assertEqual(M.sans_montant(phrase, '[x]', expression=True), phrase)
+
+
+#: ACHT1922 — (texte, lecture interne) : les sommes sans devise, et la gamme DH.
+SOMMES_SANS_DEVISE = [
+    ('Montant 1 250', 'Montant [x]'), ('Montant 1 250, à régler samedi', 'Montant [x], à régler samedi'),
+    ('Montant 12 500 payé hier', 'Montant [x] payé hier'), ('montant 1250,00', 'montant [x]'),
+    ('Le montant est de 1 250', 'Le montant est de [x]'), ('Le montant est de 1250', 'Le montant est de [x]'),
+    ('Montant 1 250 à voir samedi', 'Montant [x] à voir samedi'),
+    ('Le montant sera 3 400 environ', 'Le montant sera [x] environ'),
+    ('Montant 1 250 samedi avec Karim', 'Montant [x] samedi avec Karim'),
+    ('Montant 1 250 à confirmer', 'Montant [x] à confirmer'),
+    ('Laisser 300 au gardien', 'Laisser [x] au gardien'),
+    ('Laissé 1 500 pour le chauffeur', 'Laissé [x] pour le chauffeur'),
+    ('Coffret DH 63 DH', 'Coffret [x] DH'),
+    ("Laisser encore 200 à l'équipe", "Laisser encore [x] à l'équipe"),
+    ('retenue, après discussion avec le client, de 900', 'retenue, après discussion avec le client, de [x]'),
+    ('Retenue, vue avec Karim, de 1 200', 'Retenue, vue avec Karim, de [x]'),
+    ('retenue de 900 appliqués', 'retenue de [x] appliqués'), ('Retenue de 450 déduits', 'Retenue de [x] déduits'),
+    # Une gamme de matériel n'est pas un prix ; dans le doute, c'en est un.
+    ('Coffret DH 63', 'Coffret DH 63'), ('Coffret DH 63 à refixer', 'Coffret DH 63 à refixer'),
+    ('Coffret DH 63 pour le garage', 'Coffret DH 63 pour le garage'),
+    ('Remplacer le sectionneur DH 125', 'Remplacer le sectionneur DH 125'),
+    ('Coffret DH 900', 'Coffret [x]'), ('Coffret DH 63 000', 'Coffret [x]'), ('Coffret 63 DH', 'Coffret [x]'),
+    ('Coffret dh 63', 'Coffret [x]'), ('Coffret DH 63 TTC', 'Coffret [x] TTC'), ('Coffret DH 63,50', 'Coffret [x]'),
+    ('Coffret DH 63 payé', 'Coffret [x] payé'), ('Prix coffret DH 63', 'Prix coffret [x]'),
+    ('Coffret DH 63, vis DH 40', 'Coffret [x], vis [x]'), ('Gardien DH 63', 'Gardien [x]'),
+]
+
+#: ACHT1922 — phrases de chantier sans aucun montant : quantités, références,
+#: puissances, cotes, dates. Lues mot pour mot.
+CHANTIER_SANS_MONTANT = [
+    'Montant 45 tordu', 'Montant 1250', 'Montant 1 250 tordu', 'Montant 1 250, à refixer', 'Montant 1 250 mm',
+    'Montant 1 250 côté cour', 'Montant 1250 percé', 'Montants 3 et 4 à redresser', 'Montant 2 à reprendre',
+    'Montant 1 250 x 40', 'Montant 6005 en aluminium', 'Montant droit 1 250 mm', 'Hauteur du montant 1 250',
+    'Montant A12 à visser', 'Montant 40x40 à couper', '4 montants de 2 m', 'Montant 40x40', 'montant 40x40',
+    'Montant 1 250 à redresser', 'Montant 1 250 en alu', 'Montant 1 250 de la façade', 'Montant 1 250 abîmé',
+    'Le montant est tordu', 'Le montant est de 2 m', 'La hauteur du montant est de 1 250',
+    'Laisser 30 cm au bord du toit', 'Laisser 300 mm au faîtage', 'Laisser 2 clés au gardien',
+    'Laisser 300 vis au gardien', 'Laisser 300 au bord', 'Laisser 300 entre les rails', 'Laisser 12 au gardien',
+    'Laisser le code 4512 au gardien', 'Laisser le badge 0457 au gardien', 'Laisser 3 jours au client',
+    'Laisser 100 m de câble au client', 'Laisser 500 de chaque côté', 'Laissé 4 tuiles de rechange au client',
+    'Laisser 150 pour la dilatation', 'Laisser passer 24 h', 'Laisser le client confirmer le 15',
+    'Laisser onduleur Deye 12K au garage', 'Laisser les 2 échelles chez le voisin', 'Laisser 200 à droite du compteur',
+    'Retenue, côté cour, de 4 vis', "Retenue d'eau, côté jardin, de 200 litres", 'Retenue, côté rue, de 12 crochets',
+    'Retenue par 4 vis, à droite, de 8 mm', 'Bâche retenue, côté nord, par 6 sangles',
+    'Étiquettes : 18 autocollants appliqués', '2 couches appliquées', 'Joint appliqué sur 12 m',
+    'Total 120 appliqués', 'Laisser 300 au voisinage',
+    '3 enduits appliqués le 12/01/2027', '4 points accordés avec le voisin',
+    'Il manque 1 800', 'Il manque 1 800 vis', 'Il manque 12 crochets', 'Il manque 40 m de câble',
+    'Il manque 2 disjoncteurs 16 A', 'Il manque la page 3 du plan', 'Il manque 300', 'Il manque 6 kWc sur le toit sud',
+    'Coffret DH 63', 'Coffrets DH 63 à étiqueter', 'Armoire DH 125 au sous-sol', 'Sectionneur DH 40 côté DC',
+    'Coffret DH 63 contre le mur', 'Coffret DH 63 remis en place', 'COFFRET DH 63', 'Coffret DC 1000 V',
+    'Coffret IP65 au garage', 'Disjoncteur C63', 'Disjoncteur courbe C 32 A', 'Parafoudre type 2, 40 kA',
+    'Différentiel 30 mA à tester', 'Fusible gPV 15 A', 'Sectionneur 1000 V 32 A', 'Interrupteur 4P 63 A',
+    'Onduleur 100 kW', 'Onduleur SUN-12K-SG04LP3', 'Panneau 580 W, 144 cellules', 'Batterie 10,24 kWh',
+    'Batterie 51,2 V 200 Ah', 'Puissance crête 9,6 kWc', 'Câble solaire 6 mm² rouge, 80 m', 'Câble R2V 5G10',
+    'Tube IRL 32, 14 m', 'Chemin de câble 200 x 60', 'Rail alu 4 200 mm', 'Vis M8 x 80', 'Boulons M10, 24 pièces',
+    'String 2 : 14 modules', 'Tension à vide 685 V', 'Courant 13,8 A', 'Terre mesurée à 12 ohms',
+    'Isolement 2 000 MΩ', 'Serrage 16 Nm', 'Azimut 170, pente 15°', 'Toit de 120 m²', 'Portée 1 800 entre appuis',
+    'Entraxe 1 200', 'Référence JKM580N-72HL4', 'Série 2407123456', 'Dossier CH-2026-0191', 'Bon BL-2026-0033',
+    'Devis DV-2026-0184 signé', 'Facture F-2026-0191 à joindre', 'Réserve n° 4 levée', 'Plan indice 3 du 12/11/2026',
+    'Pose le 24 décembre 2026', 'Visite le 05/01/2027 à 10 h 30', 'Semaine 52 fermée', 'Contrôle prévu en 2027',
+    'Pose du 4 au 6 janvier', 'Appeler le 06 61 23 45 67', 'Étage 2, porte 14', 'Code du portail 2580',
+    '3 techniciens sur place', 'Départ à 7 h 30, 45 km', 'Photo 12 à refaire', 'Garantie 25 ans',
+]
+
+
+class PhrasesQueLeDetecteurLaissaitPasserTests(SimpleTestCase):
+    """ACHT1922 — « Il manque 1 800 » reste lisible : une quantité (voir
+    ``ProduitOuMontantTests``)."""
+
+    def test_les_sommes_partent_et_leurs_voisins_restent(self):
+        for texte, attendu in SOMMES_SANS_DEVISE:
+            with self.subTest(texte=texte):
+                self.assertEqual(M.sans_montant(texte, '[x]', expression=True), attendu)
+
+    def test_les_phrases_de_chantier_sont_lues_mot_pour_mot(self):
+        self.assertGreaterEqual(len(CHANTIER_SANS_MONTANT), 100)
+        for texte in CHANTIER_SANS_MONTANT:
+            with self.subTest(texte=texte):
+                self.assertEqual(M.sans_montant(texte, '[x]', expression=True), texte)

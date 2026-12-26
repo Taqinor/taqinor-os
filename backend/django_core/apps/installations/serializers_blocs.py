@@ -106,7 +106,7 @@ class SansJetonsPublicsMixin:
         data = super().to_representation(instance)
         for cle in ('lien_client_token', 'lien_rapport_token'):
             data.pop(cle, None)
-        # ACHT1516 — numéro d'un client opposé jamais servi au terrain.
+        # ACHT1516 / ACHT1923 — numéro d'un client opposé servi à personne.
         from .journee_terrain import masquer_contact_refuse
         masquer_contact_refuse(data, instance, self.context)
         return data

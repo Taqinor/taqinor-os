@@ -22,18 +22,18 @@ vi.mock('../../api/stockApi', () => ({
 import stockApi from '../../api/stockApi'
 import LotsEntrepot from './LotsEntrepot'
 
-// ADRG35 — « Sortir » suit `stock_mouvement` : le store de test le porte.
-const renderPage = (store = makeStore({ permissions: ['stock_voir', 'stock_modifier', 'stock_mouvement'] })) =>
+// ASTK283 — « Sortir » suit `stock_magasin` : le store de test le porte.
+const renderPage = (store = makeStore({ permissions: ['stock_voir', 'stock_modifier', 'stock_magasin'] })) =>
   renderStockPage(LotsEntrepot, store)
 
 describe('LotsEntrepot (WIR109)', () => {
-  it('ADRG35 — sans `stock_mouvement` : pas de « Sortir »', async () => {
+  it('ASTK283 — `stock_mouvement` sans `stock_magasin` : pas de « Sortir »', async () => {
     stockApi.getProduits.mockResolvedValue({ data: [] })
     stockApi.getLotsEntrepot.mockResolvedValue({ data: [{
       id: 5, numero_lot: 'LOT-005', produit_nom: 'Batterie 100Ah', date_peremption: null,
       est_perime: false, quantite_restante: 3, quantite_recue: 10, emplacement_nom: 'Dépôt A',
     }] })
-    renderPage(makeStore({ permissions: ['stock_voir', 'stock_modifier'] }))
+    renderPage(makeStore({ permissions: ['stock_voir', 'stock_modifier', 'stock_mouvement'] }))
     const grid = await screen.findByRole('grid', { name: 'Lots en entrepôt' })
     // La grille existe avant l'arrivée des lots : on attend la ligne, sinon l'absence de « Sortir » serait vide de sens.
     expect(await within(grid).findByText('LOT-005')).toBeInTheDocument()

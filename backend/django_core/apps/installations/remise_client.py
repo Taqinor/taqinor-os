@@ -35,18 +35,10 @@ def numeros_de_serie(installation):
     return {'releves': compte['nb_releves'], 'attendus': compte['nb_attendus']}
 
 
-def notice(installation):
-    """``{titre}`` de la notice d'utilisation rangée au chantier (document
-    « Manuel d'exploitation et maintenance ») ; ``None`` : aucune n'existe."""
-    document = next((d for d in installation.inst_documents.all()
-                     if d.type_doc == 'manuel_om'), None)
-    return {'titre': document.titre} if document is not None else None
-
-
 def pieces_a_remettre(installation):
     """``{cle: (libellé, au dossier ?)}`` — les lignes de l'écran : les pièces
     du pack (les garanties en trois lignes hors pompage, « Non concerné »
-    écarté), la notice et les numéros de série."""
+    écarté) et les numéros de série tirés des relevés."""
     from .services import assemble_handover_pieces
     agricole = installation.type_installation == Installation.TypeInstallation.AGRICOLE
     lignes = {}
@@ -59,7 +51,6 @@ def pieces_a_remettre(installation):
         elif p.get('reference') != 'Non concerné':
             lignes[p['type']] = (LIBELLES.get(p['type'], p['libelle']), bool(p['present']))
     series = numeros_de_serie(installation)
-    lignes['notice'] = ("Notice simple d'utilisation", notice(installation) is not None)
     lignes['numeros_serie'] = (
         'Numéros de série', bool(series) and series['releves'] >= series['attendus'])
     return lignes
@@ -96,8 +87,21 @@ def bloc_remise(installation, peut_cocher):
     gestes = _derniers_gestes(installation)
     return {'peut_cocher': bool(peut_cocher), 'remis': coches(installation, gestes),
             'compte_presentes': not gestes and pv_reception_signe(installation),
-            'numeros_serie': numeros_de_serie(installation),
-            'notice': notice(installation)}
+            'numeros_serie': numeros_de_serie(installation)}
+
+
+def acces_du_client(installation, user):
+    """D-CHL5-46 — la clé ``acces_client`` de ``chantier_reception.json`` :
+    l'accès du client à son espace, dit au bureau seul (``None`` sinon).
+    ``peut_creer`` : la garde de la route de création (administrateur)."""
+    from apps.portail.selectors import acces_portail_client
+
+    from .permissions import peut_ecrire_au_client
+    if not installation.client_id or not (user.is_admin_role or peut_ecrire_au_client(user)):
+        return None
+    acces = acces_portail_client(installation.company_id, installation.client_id)
+    etat = {None: 'absent', True: 'actif', False: 'retire'}[acces]
+    return {'etat': etat, 'peut_creer': bool(etat == 'absent' and user.is_admin_role)}
 
 
 def fige_par_le_pv(installation, cle, remis):

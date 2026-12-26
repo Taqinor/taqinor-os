@@ -244,3 +244,23 @@ describe('ADRG77 — le CSV des tableaux suit la case « Exporter » du stock (D
   })
 })
 
+
+describe('ASTK283 — « Saisir mouvement » suit `stock_magasin`', () => {
+  it('`stock_mouvement` seul : absent, même avec ?nouveau=1 ; `stock_magasin` : présent', () => {
+    const vue = renderPage({ role: 'responsable', permissions: ['stock_voir', 'stock_mouvement'] })
+    expect(screen.queryByRole('button', { name: /Saisir mouvement/ })).toBeNull()
+    vue.unmount()
+    renderPage({ role: 'normal', permissions: ['stock_voir', 'stock_magasin'] })
+    expect(screen.getByRole('button', { name: /Saisir mouvement/ })).toBeInTheDocument()
+  })
+})
+
+describe('Une casse ne s’appelle pas « Entrée »', () => {
+  it('`rebut` se lit « Casse » ; un type inconnu montre son libellé servi', () => {
+    const m = { produit: 1, produit_nom: 'Panneau', date: '2026-07-01T10:00:00Z', quantite_avant: 5, quantite_apres: 4 }
+    renderPage({ mouvements: [{ ...m, id: 1, type_mouvement: 'rebut' },
+      { ...m, id: 2, type_mouvement: 'quarantaine', type_mouvement_display: 'Mis de côté' }] })
+    expect(screen.getAllByText('Casse').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Mis de côté').length).toBeGreaterThan(0)
+  })
+})

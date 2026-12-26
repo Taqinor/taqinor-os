@@ -7,6 +7,7 @@ from rest_framework.response import Response
 from authentication.permissions import (
     IsAnyRole, LectureDuModule, IsResponsableOrAdmin, IsAdminRole, HasPermissionOrLegacy, codes_du_module,
 )
+from core.texte_libre import RechercheSansMontant
 from core.viewsets import CompanyScopedModelViewSet
 from apps.roles.permissions import DroitDeLaGrille, droits_de_la_grille  # ASEC75
 from django.utils import timezone
@@ -103,7 +104,9 @@ def raison_blocage_suppression_chantier(inst):
 #: et demandes d'achat sont des données d'achat.
 _LECTURES_DU_COMPTE = ('list', 'synthese', 'aujourdhui',
                        'retrieve', 'fil', 'suivi_client', 'argent', 'checklist',
-                       'historique', 'etapes', 'recette', 'reception', 'reserves', 'pack_remise')
+                       'historique', 'etapes', 'recette', 'reception', 'reserves', 'pack_remise',
+                       # D-CHL5-47 — sans prix ; les deux PDF gardent leur 403 des montants.
+                       'documents_vente', 'devis_signe', 'recu_acompte')
 #: Rejeu C7 — seul geste ouvert au technicien affecté (intervention non
 #: annulée) : cocher la check-list de SON chantier, comme la synchro terrain.
 _GESTES_DU_TECHNICIEN_AFFECTE = ('cocher_checklist',)
@@ -189,7 +192,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         'checklist',
     ).all()
     serializer_class = InstallationSerializer
-    filter_backends = [filters.SearchFilter, filters.OrderingFilter]
+    filter_backends = [RechercheSansMontant, filters.OrderingFilter]
     search_fields = [
         'reference', 'client__nom', 'client__prenom', 'site_ville',
         # N9 — recherche aussi par référence du devis lié et par installateur.
@@ -518,6 +521,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
             self.request.data.get('motif_derogation_8221') or '').strip()
         from ..date_de_pose import regler_patch
         from ..dossier_reseau import regler_patch_dossier
+        from ..planification_pose import effacer_fin_au_patch, garder_premiere_date
         regler_patch(serializer.validated_data, old)  # ACSV113 + estampille
         regler_patch_dossier(serializer.validated_data, old)  # T7-4
         with transaction.atomic():
@@ -527,8 +531,13 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
             # ``no_key`` : une sortie de stock qui nomme ce chantier n'attend pas.
             old = Installation.objects.select_for_update(no_key=True).get(pk=serializer.instance.pk)
             serializer.instance.refresh_from_db()
+            if not nouveau_statut:  # le changement de statut juge déjà l'acompte
+                garder_premiere_date(old, serializer.validated_data,
+                                     self.request, motif_override)
             super().perform_update(serializer)
             inst = serializer.instance
+            effacer_fin_au_patch(  # D-CHL5-52
+                inst, old, serializer.validated_data, self.request.user)
             # Le directeur peut tout (03/12/2026) — champs gelés d'un chantier
             # clôturé modifiés sur passe-outre (le sérialiseur l'a
             # accordé) : UNE ligne au journal, dans cette transaction, écrite
@@ -1322,8 +1331,8 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         refs = ', '.join(bon.reference for bon, _nb in crees)
         activity.log_note(
             inst, request.user,
-            f"Besoin matériel commandé : {len(crees)} bon(s) de commande "
-            f"fournisseur brouillon ({refs}).")
+            f"Commande préparée : {len(crees)} bon(s) de commande fournisseur "
+            f"au brouillon ({refs}), à envoyer.")
         statut_raison = self._avancer_materiel_commande(inst, request.user)
         bons_commande = []
         for bon, nb in crees:

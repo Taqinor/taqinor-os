@@ -71,6 +71,7 @@ import { SignatureClientPanel } from '../../features/installations/SignatureClie
 import ChantierChecklist from '../installations/ChantierChecklist'
 import ManqueMateriel from '../../features/installations/terrain/ManqueMateriel'
 import { direDemande } from '../../features/installations/terrain/direDemande'
+import ChargementNonConfirme from '../../features/installations/terrain/ChargementNonConfirme'
 import BarreJournee from '../../features/installations/terrain/BarreJournee'
 import useLignesEntieres from '../../features/installations/terrain/useLignesEntieres'
 import PastilleEnvoi from '../../features/installations/terrain/PastilleEnvoi'
@@ -81,8 +82,11 @@ import TourneeStops from '../../features/installations/TourneeStops'
 import AFaireAujourdhui from '../../features/offlinesync/mobile/AFaireAujourdhui'
 import MeteoTerrainCard from '../../features/installations/MeteoTerrainCard'
 import { readCache } from '../../features/offlinesync/readCache'
+import { surTourneeTardive } from '../../features/offlinesync/lectureRapide'
 import { prefetchRoute } from '../../router/prefetchMap'
-import { etatJournee, finDeJourneeLe, finDuSuivi } from '../../features/installations/terrain/etatJournee'
+import {
+  chargementAConfirmer, declareAujourdhui, estDuJour, etatJournee, finDeJourneeLe, finDuSuivi,
+} from '../../features/installations/terrain/etatJournee'
 import DonneesHorsLigneBanner from '../../features/offlinesync/DonneesHorsLigneBanner'
 import OnboardingTerrain from '../../features/offlinesync/OnboardingTerrain'
 import {
@@ -158,13 +162,15 @@ const HORODATAGE_STATUT = [
  *  - jamais de RECUL automatique (un check-in retapé ne ramène pas « Sur site »
  *    une intervention déjà « Terminée ») — reculer reste une action manuelle ;
  *  - rien si le statut est déjà celui déduit.
+ * « Tout est chargé » confirmé après coup : l'horodatage du jour, refusé jusque-là, compte comme nouveau.
  */
 // eslint-disable-next-line react-refresh/only-export-components -- helper pur co-localisé (D-ENF22)
 export function statutDerive(avant, apres) {
   if (!avant || !apres) return null
   let cible = null
+  const vientDeCharger = chargementAConfirmer(avant) && apres.preparation_confirmee === true
   for (const [champ, statut] of HORODATAGE_STATUT) {
-    if (!avant[champ] && apres[champ]) cible = statut
+    if (apres[champ] && (!avant[champ] || (vientDeCharger && estDuJour(apres[champ])))) cible = statut
   }
   if (!cible || apres.statut === cible) return null
   if (interventionStatusRank(apres.statut) > interventionStatusRank(cible)) return null
@@ -239,9 +245,14 @@ function usePrenom() {
   return useSyncExternalStore(store?.subscribe ?? sansAbonnement,
     () => String(store?.getState().auth?.user?.first_name ?? '').trim())
 }
+// ACHT1953 — le compte connecté, LU À L'INSTANT : le tampon GPS le relit avant chaque envoi.
+const useLireCompte = () => {
+  const store = useContext(ReactReduxContext)?.store
+  return useCallback(() => store?.getState().auth?.user?.id ?? null, [store])
+}
 const useIdCompte = () => {
   const store = useContext(ReactReduxContext)?.store
-  return useSyncExternalStore(store?.subscribe ?? sansAbonnement, () => store?.getState().auth?.user?.id ?? null)
+  return useSyncExternalStore(store?.subscribe ?? sansAbonnement, useLireCompte())
 }
 // Accord GPS gardé pour la lecture hors ligne : au nom du COMPTE, vidé à chaque déconnexion
 // (`session-bridge.js::PREFIXES_VIDES_A_LA_DECONNEXION`). Sans compte connu, rien n'est gardé ni lu.
@@ -392,14 +403,16 @@ function ChantierEnCours({ stop, onToit, onLigne, gps = null, apres = null, mate
   const contact = contactSite(stop)
   const tel = contact.href
   const maps = stop.itineraire_url || mapsHref(stop)
-  const surSite = stop.statut === 'sur_site'
+  // Arrivée ou départ déclaré, statut retenu par le serveur : l'écran dit où est l'équipe, puis ce qui retient la suite.
+  const declare = declareAujourdhui(stop)
+  const surSite = (declare?.statut ?? stop.statut) === 'sur_site'
   // ACHT1521 (R5-3) — journée finie : la pastille le dit, plus « Maintenant ».
   const etat = etatJournee(stop)
   const pastille = PASTILLE_JOURNEE[etat]
-    ?? (surSite || stop.statut === 'en_route' ? 'Maintenant' : 'Prochaine intervention')
+    ?? (surSite || declare || stop.statut === 'en_route' ? 'Maintenant' : 'Prochaine intervention')
   // Heure du Maroc (celle des documents), jamais celle du téléphone.
   const heure = (instant) => (instant ? heureMaroc(instant) : null)
-  const debut = surSite ? stop.arrivee_site_le : stop.depart_depot_le
+  const debut = declare?.le ?? (surSite ? stop.arrivee_site_le : stop.depart_depot_le)
   // Arrêt reporté après un retour : l'heure d'avant ce retour est celle d'un autre jour, elle ne se dit pas.
   const dUnAutreJour = !etat && stop.retour_depot_le && new Date(debut) <= new Date(stop.retour_depot_le)
   const depuis = dUnAutreJour ? null : heure(debut)
@@ -475,6 +488,7 @@ function ChantierEnCours({ stop, onToit, onLigne, gps = null, apres = null, mate
           </div>)}
         {/* ACHT1516 — refus de contact : la phrase du serveur, telle quelle. */}
         {contact.motif && <p id="mj-contact-refus" className="ch-journee__contact-refus">{contact.motif}</p>}
+        <ChargementNonConfirme stop={stop} onConfirmer={() => onLigne(stop, 'prep')} />
       </section>
       {apres}
       <section className="ch-journee__bloc" aria-labelledby="mj-afaire-titre">
@@ -858,12 +872,17 @@ export default function MaJourneePage() {
       })
     }
   }, [])
-  const load = useCallback(() => (!peutLire ? Promise.resolve([]) : installationsApi
+  // Les arrêts de la dernière réponse du serveur : une lecture qui échoue après elle ne remet pas la copie à l'écran.
+  const serviRef = useRef(null)
+  const load = useCallback(() => {
+    const avant = serviRef.current
+    return (!peutLire ? Promise.resolve([]) : installationsApi
     // Pas de message passager : une lecture ratée est dite par l'écran lui-même.
     .getMaTournee(today, { suppressErrorToast: true })
     .then((r) => {
       // Réponse : { date, stops: [ {...intervention, itineraire_url} ] }.
       const stops = r.data?.stops ?? []
+      serviRef.current = stops
       setRows(stops)
       setTourneeServie(r.data ?? null)
       // ACHT1341 — `demain` (clé additive) : `null` = rien demain ; absente = inconnu.
@@ -921,6 +940,7 @@ export default function MaJourneePage() {
     // vide « aucune intervention » qui ferait croire à une journée libre.
     .catch((e) => Promise.all(['tournee', 'demain'].map((cle) => readCache.get(cle, today).catch(() => null))) // copie illisible = sans copie
       .then(([entree, garde]) => {
+        if (serviRef.current !== avant) return serviRef.current
         setARelire(!(e?.response?.status < 500))
         if (!e?.response) premiereErreurDeLaCoupure() // dite par l'écran
         setDemain(garde?.data.demain) // dernière valeur connue ; sans copie : illisible
@@ -933,8 +953,11 @@ export default function MaJourneePage() {
         return entree.data
       })
       .catch(() => { setRows([]); setErreur(true); return [] }))
-    .finally(() => setLoading(false))), [today, peutLire, garderFeuilles])
+    .finally(() => setLoading(false)))
+  }, [today, peutLire, garderFeuilles])
   useEffect(() => { load() }, [load])
+  // Le serveur a répondu après le repli sur la copie : sa réponse la remplace, quel que soit son délai.
+  useEffect(() => surTourneeTardive(() => { load() }), [load])
   // Tour 7 — « Tournée indisponible » avec du réseau restait affichée : l'écran relit seul toutes les
   // 10 s tant que la lecture échoue, et dès le retour du réseau. Plus rien une fois lue.
   const coupeRef = useRef(false)
@@ -982,7 +1005,8 @@ export default function MaJourneePage() {
   // fermée hors ligne (le suivi s'est démonté à « terminée ») : envoyées à
   // l'ouverture de la page et au retour du réseau, une fois la tournée LUE : elle
   // dit jusqu'à quand une position est acceptée (avant elle, un 409 à l'ouverture).
-  useEffect(() => { if (tourneeServie) viderTamponsGpsEnAttente(tourneeServie) }, [tourneeServie])
+  const lireCompte = useLireCompte()
+  useEffect(() => { if (tourneeServie) viderTamponsGpsEnAttente(tourneeServie, lireCompte) }, [tourneeServie, lireCompte])
   useEffect(() => {
     // Une lecture ratée est déjà relancée au retour du réseau, plus haut.
     const enLigne = () => { if (!aRelire) load() }
@@ -1020,6 +1044,7 @@ export default function MaJourneePage() {
   // ACHT1521 (R5-3) — un arrêt dont la journée est finie (retour au dépôt noté)
   // cède la place au suivant ; il ne reste « courant » que s'il n'y a plus rien.
   const courant = rows.find((r) => r === sessionGps && !etatJournee(r))
+    ?? rows.find(declareAujourdhui)
     ?? rows.find((r) => !r.annulee && !etatJournee(r))
     ?? sessionGps ?? rows[0] ?? null
   const journeeFinie = etatJournee(courant)
@@ -1106,7 +1131,12 @@ export default function MaJourneePage() {
   const voletSeries = volet?.tab === 'serials' ? volet.stop : null
   const [manqueInfo, setManqueInfo] = useState(null)
   const [manque, setManque] = useState(null)
-  const ouvrirLigne = (stop, tab) => setVolet({ stop, tab })
+  const ouvrirLigne = (stop, tab) => { setIndiceStatut(null); setVolet({ stop, tab }) }
+  // « Tout est chargé » : la carte se relit, et l'intervention suit l'heure déjà déclarée.
+  const apresChargement = async () => {
+    setRelu((n) => n + 1)
+    if ((await onFieldChanged(volet.stop))?.applique) setVolet(null)
+  }
   // « Le faire maintenant » / « Y aller » : le geste demandé (état de navigation) s'ouvre sur le
   // chantier du jour ; sans chantier pour lui, l'écran le dit et donne la suite.
   const { pathname, state: arrivee } = useLocation()
@@ -1129,6 +1159,18 @@ export default function MaJourneePage() {
     designerDesQuIlParait(demande)
   }, [demande, loading, erreur, courant, aFinir, pathname, navigate])
   const versLeToit = (stop) => navigate(`/ma-journee/sur-le-toit/${stop.id}`)
+  // La demande partie se garde aussi dans la copie du téléphone, à l'âge de cette copie : rouvert sans réseau, l'écran
+  // la redit au lieu de proposer de demander une seconde fois. La relecture qui suit fait foi dès qu'elle répond.
+  const demandeEnvoyee = async (demande, stop) => {
+    setManqueInfo(direDemande(demande))
+    const garde = await readCache.get('tournee', today).catch(() => null)
+    if (garde) {
+      await readCache.put('tournee', today, garde.data.map((s) => (s.installation === stop.installation
+        ? { ...s, demande_materiel: { ...demande, autres: s.demande_materiel ? (s.demande_materiel.autres ?? 0) + 1 : 0 } } : s)),
+      garde.cachedAt).catch(() => {})
+    }
+    load()
+  }
   const demanderMateriel = (stop) => {
     if (!stop.installation) {
       setManqueInfo("Aucun chantier rattaché à cette intervention : prévenez votre responsable.")
@@ -1238,7 +1280,7 @@ export default function MaJourneePage() {
           <div className="ch-journee__gps">
             {/* L'accord de la personne connectée décide seul ; donné ici, il l'emporte aussi sur une
                 tournée lue avant lui (T4-J4). Pas encore de réponse : ni suivi, ni puce. */}
-            <GpsTrackingToggle key={sessionGps.id} compact
+            <GpsTrackingToggle key={`${compte}-${sessionGps.id}`} compact lireCompte={lireCompte}
               intervention={{ ...sessionGps, gps_consentement: consentementGps?.statut !== 'actif'
                 ? consentementGps?.statut ?? null
                 : sessionGps.gps_consentement === 'a_accepter' ? 'actif' : sessionGps.gps_consentement }}
@@ -1265,7 +1307,7 @@ export default function MaJourneePage() {
         </button>
       )}
       <ManqueMateriel stop={manque} ouvert={!!manque} onFermer={() => setManque(null)}
-        onEnvoyee={setManqueInfo}
+        onEnvoyee={demandeEnvoyee}
         libelleIntervention={manque ? [typeLabel(manque.type_intervention),
           manque.date_prevue && `du ${jourLong(manque.date_prevue)}`].filter(Boolean).join(' ') : null} />
       <VoletSurPlace titre="Numéros de série" ouvert={!!voletSeries}
@@ -1273,23 +1315,26 @@ export default function MaJourneePage() {
         onFermer={() => setVolet(null)}>
         {voletSeries && (
           <div className="ch-journee__series">
-            <SerialsPanel intervention={voletSeries} onChanged={apresGeste} />
+            <SerialsPanel intervention={voletSeries} onChanged={apresGeste} terrain />
           </div>)}
       </VoletSurPlace>
-      <VoletSurPlace titre="Matériel à charger" ouvert={volet?.tab === 'preparation'}
-        description="Cochez ce qui est chargé, puis confirmez : c'est gardé sur le téléphone, même sans réseau."
-        onFermer={() => setVolet(null)}>
-        {volet?.tab === 'preparation' && (
-          <div className="ch-journee__series">
-            <PreparationPanel intervention={volet.stop} onChanged={apresGeste} versDemandeAchat={false} />
-          </div>)}
-      </VoletSurPlace>
+      {/* Le même geste par deux portes : la ligne « Matériel à charger », et le rappel d'une heure déjà déclarée. */}
+      {[['preparation', 'Matériel à charger', "Cochez ce qui est chargé, puis confirmez : c'est gardé sur le téléphone, même sans réseau."],
+        ['prep', 'Confirmer le chargement', "Cochez ce qui est chargé, puis confirmez : l'intervention suit l'heure déjà déclarée."],
+      ].map(([tab, titre, description]) => (
+        <VoletSurPlace key={tab} titre={titre} description={description} ouvert={volet?.tab === tab} onFermer={() => setVolet(null)}>
+          {volet?.tab === tab && (
+            <div className="ch-journee__series">
+              <PreparationPanel intervention={volet.stop} versDemandeAchat={false} onChanged={apresChargement} />
+              {indiceStatut && <p role="status">{indiceStatut}</p>}
+            </div>)}
+        </VoletSurPlace>))}
       <VoletSurPlace titre="Photos du jour" ouvert={volet?.tab === 'photos'}
         description="Les photos du chantier : touchez un emplacement pour prendre la photo."
         onFermer={() => setVolet(null)}>
         {volet?.tab === 'photos' && (
           <div className="ch-journee__series">
-            <PhotosPanel intervention={volet.stop} onChanged={apresGeste} />
+            <PhotosPanel intervention={volet.stop} onChanged={apresGeste} terrain />
           </div>)}
       </VoletSurPlace>
       <VoletSurPlace titre="Check-list" ouvert={volet?.tab === 'checklist'}
@@ -1298,7 +1343,7 @@ export default function MaJourneePage() {
         {volet?.tab === 'checklist' && (
           <div className="ch-journee__series">
             {volet.stop.installation
-              ? <ChantierChecklist installationId={volet.stop.installation} onChanged={apresGeste} />
+              ? <ChantierChecklist installationId={volet.stop.installation} intervention={volet.stop} onChanged={apresGeste} />
               : <p role="status">Cette intervention n'est rattachée à aucun chantier : pas de check-list à cocher.</p>}
           </div>)}
       </VoletSurPlace>
@@ -1745,8 +1790,8 @@ function InterventionFlowSheet({
           <TabsContent value="safety" forceMount hidden={tab !== 'safety'}><SafetyPanel intervention={interv} onChanged={panelChanged} /></TabsContent>
           <TabsContent value="fiche" forceMount hidden={tab !== 'fiche'}><FichePanel intervention={interv} onChanged={panelChanged} /></TabsContent>
           <TabsContent value="plan" hidden={tab !== 'plan'}><PlanPoseTerrain installationId={interv.installation} /></TabsContent>
-          <TabsContent value="photos" forceMount hidden={tab !== 'photos'}><PhotosPanel intervention={interv} onChanged={panelChanged} /></TabsContent>
-          <TabsContent value="serials" forceMount hidden={tab !== 'serials'}><SerialsPanel intervention={interv} onChanged={panelChanged} /></TabsContent>
+          <TabsContent value="photos" forceMount hidden={tab !== 'photos'}><PhotosPanel intervention={interv} onChanged={panelChanged} terrain /></TabsContent>
+          <TabsContent value="serials" forceMount hidden={tab !== 'serials'}><SerialsPanel intervention={interv} onChanged={panelChanged} terrain /></TabsContent>
           <TabsContent value="conso" forceMount hidden={tab !== 'conso'}><ConsommationPanel intervention={interv} onChanged={panelChanged} /></TabsContent>
           <TabsContent value="memos" forceMount hidden={tab !== 'memos'}><MemosPanel intervention={interv} onChanged={panelChanged} /></TabsContent>
           <TabsContent value="reserves" forceMount hidden={tab !== 'reserves'}><ReservesPanel intervention={interv} onChanged={panelChanged} /></TabsContent>
@@ -1774,6 +1819,7 @@ export function FinDeJourneePage() {
   const today = useMemo(() => todayISO(), [])
   const [rows, setRows] = useState(null)
   const [nonLue, setNonLue] = useState(false)
+  const [demain, setDemain] = useState(null)
   const load = useCallback(() => (!peutLire ? Promise.resolve([]).then((s) => { setRows(s); return s })
     // Muet : l'écran dit lui-même la panne, et une journée gardée ne se réessaie pas.
     : installationsApi.getMaTournee(today, { suppressErrorToast: true })
@@ -1782,7 +1828,7 @@ export function FinDeJourneePage() {
         // Verdict du tour 3 — ouvert par son adresse, l'écran garde aussi sa copie : sans elle, terminer sans
         // réseau le vidait.
         Promise.resolve(readCache.put('tournee', today, stops)).catch(() => undefined)
-        setNonLue(false); setRows(stops); return stops
+        setNonLue(false); setRows(stops); setDemain(r.data?.demain ?? null); return stops
       })
       // Une panne ne retire jamais ce qui est affiché.
       .catch((e) => readCache.get('tournee', today).catch(() => null)
@@ -1822,7 +1868,7 @@ export function FinDeJourneePage() {
         <p className="p-4 text-sm">Cette intervention n'est pas dans votre journée.{' '}
           <Link to="/ma-journee" className="underline">Ma journée</Link></p>
       ) : (
-        <FinDeJournee stop={stop} date={today} indiceStatut={indiceStatut}
+        <FinDeJournee stop={stop} arretsDuJour={rows} demain={demain} date={today} indiceStatut={indiceStatut}
           onRetour={() => navigate('/ma-journee')} onTerminee={onFieldChanged}
           onCompleter={(s) => navigate(`/ma-journee/sur-le-toit/${s.id}`)} />
       )}

@@ -1,0 +1,148 @@
+{
+ "etape": "c22",
+ "taches": [
+  "ACHT1508",
+  "ACHT1973"
+ ],
+ "sha_servi": "51fbb9b14",
+ "date": "2026-12-26T16:46:29.358Z",
+ "jour_du_semis": "2026-12-26",
+ "profil": "rev_responsable",
+ "taille": "1180x820",
+ "gestes": [
+  {
+   "quoi": "une pièce remise peut être cochée",
+   "attendu": "« Garantie des panneaux » si elle est au dossier, sinon la première cochable",
+   "lu": "{\"i\":2,\"t\":\"Garantie de pose | 2 ans\",\"n\":\"Garantie de pose : remis au client\",\"libre\":true,\"coche\":\"false\"}",
+   "ok": true
+  },
+  {
+   "quoi": "après rechargement : cochée, avec l’auteur et la date",
+   "attendu": "cochée, « … le 26/12… par … »",
+   "lu": "{\"i\":2,\"t\":\"Garantie de pose | cochée le 26 déc. par Responsable | 2 ans\",\"n\":\"Garantie de pose : remis au client\",\"libre\":true,\"coche\":\"true\"}",
+   "ok": true
+  },
+  {
+   "quoi": "prêt : « Faire signer la réception » (émet le PV, puis signature)",
+   "attendu": "bouton visible et actif",
+   "lu": "{\"vu\":true,\"actif\":true}",
+   "ok": true
+  },
+  {
+   "quoi": "rouverte : « Réception signée »",
+   "attendu": "/Réception signée/",
+   "lu": "ent par un administrateur | Signature de la réception | ✓ | Réception signée | Signée le 26 décembre 2026 par Omar ZC Signature — test | Le procès-verbal signé est conservé dans le dossier du chantier. | Voir le procès-verbal | Envoyer par WhatsApp | Pas de me",
+   "ok": true
+  },
+  {
+   "quoi": "l’image de la signature est visible",
+   "attendu": "image chargée",
+   "lu": "{\"w\":456,\"h\":155,\"vu\":true}",
+   "ok": true
+  },
+  {
+   "quoi": "décocher est refusé en clair, la case reste cochée",
+   "attendu": "refus dit et case cochée",
+   "lu": "{\"case\":{\"i\":2,\"t\":\"Garantie de pose | cochée le 26 déc. par Responsable | 2 ans\",\"n\":\"Garantie de pose : remis au client\",\"libre\":true,\"coche\":\"true\"},\"http\":409,\"phrase\":\"{\\\"detail\\\":\\\"Le PV de réception est signé : « Garantie de pose » reste notée remise au client.\\\",\\\"error\\\":{\\\"code\\\":\\\"state_conflict\\\",\\\"message\\\":\\\"Le PV de réception est signé : « Garantie de pose » reste noté\"}",
+   "ok": true
+  },
+  {
+   "quoi": "encore cochée après rechargement",
+   "attendu": "true",
+   "lu": "true",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [
+  "409 POST /api/django/installations/chantiers/109/remise-client/ :: Le PV de réception est signé : « Garantie de pose » reste notée remise au client."
+ ],
+ "console_erreurs": [
+  "Failed to load resource: the server responded with a status of 409 (Conflict)"
+ ],
+ "captures": [
+  "c22-rev_responsable-1180-avant.png",
+  "c22-….png",
+  "c22-….png",
+  "c22-rev_responsable-1180-signee.png",
+  "c22-….png",
+  "c22-….png"
+ ],
+ "notes": [
+  "« ZC Signature — test » servi sous le nom « Omar ZC Signature — test » (chantier 109)",
+  "GESTE joué : « Faire signer la réception » (émet le PV, puis signature)",
+  "dialogue : Faire signer la réception · 1 sur 2 | Nous préparons le procès-verbal de réception ; juste après, le client le signe sur cet écran. | Aucun essai n'est saisi pour ce chantier. | 5 pièces obligatoires du dossier manquent encore. | Annuler | Continuer",
+  "dialogue : Faire signer « Réception des travaux » | Le client signe du doigt ou à la souris. Une fois signé, l'acte ne se rouvre plus, sauf par le Directeur : la signature, le nom, la date et l'empreinte du texte sont conservés comme preuve. | Nom du signataire"
+ ],
+ "verdict": "PASS",
+ "pieces": [
+  {
+   "i": 0,
+   "t": "— | Garantie des panneaux | à saisir dans Stock",
+   "n": null,
+   "libre": false,
+   "coche": null
+  },
+  {
+   "i": 1,
+   "t": "— | Garantie de l'onduleur | à saisir dans Stock",
+   "n": null,
+   "libre": false,
+   "coche": null
+  },
+  {
+   "i": 2,
+   "t": "Garantie de pose | 2 ans",
+   "n": "Garantie de pose : remis au client",
+   "libre": true,
+   "coche": "false"
+  },
+  {
+   "i": 3,
+   "t": "— | Schéma de l'installation | manque",
+   "n": null,
+   "libre": false,
+   "coche": null
+  },
+  {
+   "i": 4,
+   "t": "— | Numéros de série | 0 sur 3 relevés",
+   "n": null,
+   "libre": false,
+   "coche": null
+  },
+  {
+   "i": 5,
+   "t": "— | Fiches techniques des équipements | facultatif",
+   "n": null,
+   "libre": false,
+   "coche": null
+  },
+  {
+   "i": 6,
+   "t": "— | Certificat des essais de l'installation | norme IEC 62446-1 | manque",
+   "n": null,
+   "libre": false,
+   "coche": null
+  },
+  {
+   "i": 7,
+   "t": "— | Dossier administratif de l'installation | loi 82-21 | facultatif",
+   "n": null,
+   "libre": false,
+   "coche": null
+  }
+ ],
+ "decocher": {
+  "ecran": {
+   "i": 2,
+   "t": "Garantie de pose | cochée le 26 déc. par Responsable | 2 ans",
+   "n": "Garantie de pose : remis au client",
+   "libre": true,
+   "coche": "true"
+  },
+  "route": [
+   409,
+   "{\"detail\":\"Le PV de réception est signé : « Garantie de pose » reste notée remise au client.\",\"error\":{\"code\":\"state_conflict\",\"message\":\"Le PV de réception est signé : « Garantie de pose » reste notée remise au client.\",\"fields\":null,\"request_id\":\"9"
+  ]
+ }
+}

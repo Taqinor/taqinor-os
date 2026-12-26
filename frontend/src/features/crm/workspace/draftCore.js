@@ -160,6 +160,12 @@ export function getField(state, key) {
   return state.server ? state.server[key] : undefined
 }
 
+// D-CHL5-61 — le client ne veut plus être contacté. Cochée, la case vaut tout de
+// suite ; décochée, elle ne rouvre WhatsApp qu'une fois ENREGISTRÉE.
+export const leadOppose = (state) => Boolean(
+  getField(state, 'ne_plus_contacter') || state.server?.ne_plus_contacter,
+)
+
 // T4-V1-001 — la liste des responsables possibles complétée par le responsable
 // SERVI par le lead (`owner` + `owner_nom`) : un Commercial ne charge pas la
 // liste des utilisateurs assignables (droit), le sélecteur disait alors « Non

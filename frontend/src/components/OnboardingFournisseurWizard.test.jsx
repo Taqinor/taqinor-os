@@ -58,10 +58,10 @@ function reponse({ recus = [], expires = [], statut = 'En attente' } = {}) {
   }
 }
 
-function renderWizard() {
+function renderWizard(fournisseur = FOURNISSEUR) {
   return render(
     <ThemeProvider>
-      <OnboardingFournisseurWizard fournisseur={FOURNISSEUR} />
+      <OnboardingFournisseurWizard fournisseur={fournisseur} />
     </ThemeProvider>,
   )
 }
@@ -78,7 +78,16 @@ describe('OnboardingFournisseurWizard (NTP2P29)', () => {
     expect(await screen.findByText('001234567000012')).toBeTruthy()
     expect(screen.getByText('RC-4455')).toBeTruthy()
     // Un champ vide est annoncé comme tel, jamais masqué.
-    expect(screen.getByText('non renseigné')).toBeTruthy()
+    expect(screen.getByText('manquant')).toBeTruthy()
+  })
+
+  it('étape 1 — un RIB absent de la réponse est réservé, pas manquant', async () => {
+    stockApi.getOnboardingFournisseur.mockResolvedValue(reponse())
+    const sansRib = { ...FOURNISSEUR }
+    delete sansRib.rib
+    renderWizard(sansRib)
+    expect(await screen.findByText('réservé aux achats')).toBeTruthy()
+    expect(screen.queryByText('manquant')).toBeNull()
   })
 
   it('affiche la progression et bloque le récapitulatif si incomplet', async () => {

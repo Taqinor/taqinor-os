@@ -663,7 +663,7 @@ export default function FactureList() {
       <PdfPreviewSheet
         open={!!previewFacture}
         onOpenChange={(o) => { if (!o) setPreviewFacture(null) }}
-        title={`Aperçu — ${previewFacture?.reference ?? ''}`}
+        title={`Aperçu — Facture ${previewFacture?.reference ?? ''}`}
         description="Facture. Téléchargeable ou ouvrable dans un onglet."
         filename={previewFacture ? `${previewFacture.reference}.pdf` : undefined}
         fetchBlob={fetchFacturePreviewBlob}

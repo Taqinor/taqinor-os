@@ -3,7 +3,7 @@
   "op_type": "toutes les ops du registre FIELD_OP_HANDLERS (une op du lot `ops`)",
   "forme_serveur": "partielle",
   "forme_serveur_provisoire": "Le serveur ne lit pas encore `client_ts` ni `base_updated_at` et ne rend pas encore le statut `conflit` : ACHT32 les fait appliquer par les handlers de `field_sync.py` (option (a) d'ACHT91) et ACHT33 les fait envoyer par `fieldOutbox.js`.",
-  "pourquoi": "ACHT31 (Groupe ACHT, audit chantiers du 08/10/2026, C-ACHT-029) — CONTRAT D'ABORD (PACT10), pose SEUL sur `main`. Option (a) d'ACHT91 : on etend le contrat de `/installations/sync/` au lieu de migrer vers `/offlinesync/`. Chaque op porte en plus `client_ts` (ISO 8601, instant de la SAISIE sur le terminal ; optionnel — les outbox deja en file n'en ont pas, le serveur retombe alors sur l'instant de synchro) et `base_updated_at` (ISO 8601, `date_modification` de l'enregistrement tel que charge par le terminal ; optionnel, utile aux ops de saisie). Reponse par op : `status` = `applied` | `replayed` | `error` | `conflit`. `conflit` : l'enregistrement a ete modifie en ligne apres `base_updated_at` ; `detail` explique, `valeur_serveur` donne la valeur courante ; l'op n'est PAS appliquee et reste en file cote terminal (rejouer ou abandonner). Valeurs illustratives.",
+  "pourquoi": "ACHT31 (Groupe ACHT, audit chantiers du 08/10/2026, C-ACHT-029) — CONTRAT D'ABORD (PACT10), pose SEUL sur `main`. Option (a) d'ACHT91 : on etend le contrat de `/installations/sync/` au lieu de migrer vers `/offlinesync/`. Chaque op porte en plus `client_ts` (ISO 8601, instant de la SAISIE sur le terminal ; optionnel — les outbox deja en file n'en ont pas, le serveur retombe alors sur l'instant de synchro) et `base_updated_at` (ISO 8601, `date_modification` de l'enregistrement tel que charge par le terminal ; optionnel, utile aux ops de saisie). Reponse par op : `status` = `applied` | `replayed` | `error` | `conflit`. `conflit` : l'enregistrement a ete modifie en ligne apres `base_updated_at` ; `detail` explique, `valeur_serveur` donne la valeur courante ; l'op n'est PAS appliquee et reste en file cote terminal (rejouer ou abandonner). Valeurs illustratives. ACHT1984 : le resultat de `intervention.consommation_ligne` porte `origine_quantite` (`saisie` | `series`) ; `series` = panneaux ou onduleurs comptes sur les numeros de serie releves : la quantite envoyee est ignoree et nommee dans `champs_ignores`, la justification est gardee.",
   "note_forme": "`requete` = le corps POST (lot `ops`) ; `exemple` = la reponse du lot ({applied, replayed, errors, results}) ; `exemples_ops` = un exemple de `payload` (et de champs temporels) par `op_type` du registre — un test producteur exige que tous les op_types du registre y figurent.",
   "requete": {
     "ops": [
@@ -48,6 +48,15 @@
         "error": "Intervention inconnue."
       }
     ]
+  },
+  "exemple_comptee_par_series": {
+    "client_op_id": "c0ffee00-0000-4000-8000-000000000104",
+    "op_type": "intervention.consommation_ligne",
+    "status": "applied",
+    "result": {
+      "champs_ignores": [{"champ": "quantite_utilisee", "motif": "comptee_par_series"}],
+      "ligne": 11, "quantite_utilisee": "96.00", "origine_quantite": "series"
+    }
   },
   "exemples_ops": {
     "intervention.depart_depot": {

@@ -157,6 +157,14 @@ def _refus_de_pose(refus, request):
     return ConflitEtat(motif) if refus.statut_http == 409 else ValidationError(motif)
 
 
+def _voie_de_la_pose(request):
+    """Le relais de l'assistant s'authentifie par jeton ``Bearer`` ; l'écran
+    n'envoie que son cookie. Dans le doute, c'est l'assistant qui est dit."""
+    if (request.headers.get('Authorization') or '').startswith('Bearer '):
+        return planification_pose.MOTIF_ASSISTANT
+    return planification_pose.MOTIF_PLANNING
+
+
 class ChantierAssistantMixin:
     """Actions de l'assistant d'``InstallationViewSet`` (voir le module)."""
 
@@ -213,8 +221,8 @@ class ChantierAssistantMixin:
                                 DroitDeLaGrille('intervention_gerer'),
                                 DroitDeLaGrille('technicien_assign', champ='technicien')])
     def planifier_pose(self, request, pk=None):
-        """CHTA5 — pose la date et le technicien du chantier ET l'intervention
-        de pose ; le statut ne change pas ; refus nommés (409 / 400)."""
+        """CHTA5 — pose la date du chantier ET l'intervention de pose, avec
+        son technicien ; statut et responsable du chantier ne changent pas ; refus nommés (409 / 400)."""
         inst = self._chantier_assistant()  # 404 AVANT le corps : un autre id = 404
         corps = _corps_strict(request, PlanifierPoseRequete)
         try:
@@ -223,7 +231,7 @@ class ChantierAssistantMixin:
                 date_fin=corps.get('date_pose_fin_prevue'),
                 technicien_id=corps.get('technicien'),
                 creer_intervention=corps['creer_intervention'],
-                aujourdhui=timezone.localdate())
+                aujourdhui=timezone.localdate(), motif=_voie_de_la_pose(request))
         except planification_pose.PoseRefusee as refus:
             raise _refus_de_pose(refus, request) from refus
         return Response(selectors_assistant.etat_chantier(

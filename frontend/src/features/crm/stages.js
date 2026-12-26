@@ -89,6 +89,10 @@ export const isPerdu = (lead) => Boolean(lead && lead.perdu)
 // « Ne plus contacter » : clé servie par le serveur (jamais redéfinie ici).
 export const estOppose = (lead) => Boolean(lead && lead.ne_plus_contacter)
 
+// D-CHL5-61 — dite à la place de chaque bouton WhatsApp d'un client opposé
+// (« Appeler » reste : il peut avoir demandé à être rappelé).
+export const RAISON_WHATSAPP_OPPOSE = 'Ce client ne veut plus être contacté : pas de message WhatsApp.'
+
 // Tags libres, séparés par des virgules → liste propre.
 export const tagList = (lead) =>
   String(lead?.tags ?? '')

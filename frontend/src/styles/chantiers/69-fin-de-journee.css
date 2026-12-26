@@ -70,6 +70,14 @@ body:has(.ch-fin) [data-sonner-toaster][data-y-position='top'] { top: 74px; }
 }
 .chantiers-v2 .ch-fin__photo-nettoye::before { content: ''; position: absolute; inset: -12px -4px; }
 .chantiers-v2 .ch-fin__ligne .ch-fin__photo-nettoye svg { color: inherit; }
+/* D-CHL5-75 — fermée (sécurité non signée) : grisée et sans soulignement, ce n'est plus un lien à toucher. */
+.chantiers-v2 .ch-fin__photo-nettoye:disabled { color: var(--ch-texte-3); text-decoration: none; cursor: not-allowed; }
+
+/* FID6-10 — la phrase « Photo possible une fois la sécurité signée. » ajoute une ligne : la carte se resserre
+   d'autant, le champ « Un mot pour demain » reste entier au-dessus du bandeau d'envoi (390 × 844). */
+.chantiers-v2 .ch-fin__carte:has(.ch-fin__nettoye + span) { gap: 7px; padding: 12px 16px 9px; }
+.chantiers-v2 .ch-fin__nettoye { display: block; line-height: 20px; }
+.chantiers-v2 .ch-fin__nettoye + span { line-height: 16px; }
 
 /* lot 3 (ACHT1903) — « Pour le client » (maquette TelPhotos) : grille de 3,
    vignettes de 66 px, rayon 12 ; choisie = cerne navy de 3 px et rang dans un
