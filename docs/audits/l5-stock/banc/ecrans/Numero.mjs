@@ -20,16 +20,23 @@ export const PARC = [
 export const REGISTRE = [9, 10, 11, 12, 13, 14, 15, 16].map((k) => ({
   id: k, produit: OND.id, produit_nom: OND.nom, numero_serie: serie(k), emplacement: 1, emplacement_nom: 'Dépôt principal', installation_nom: k === 12 ? 'Villa Idrissi' : (POSES[k]?.[1] ?? null), bin: 2, bin_code: 'allée B',
   statut: k <= 11 ? 'sorti' : k === 12 ? 'reserve' : 'en_stock', statut_display: '', installation: k === 12 ? 34 : (POSES[k]?.[0] ?? null),
-  reference_reception: 'REC-202611-0003',
+  reference_reception: 'REC-2611-0004',
 }))
 // La frise servie : l'échantillon du serveur, rapporté aux articles et chantiers de cette planche.
 const FRISE = JSON.parse(fs.readFileSync(new URL('../../../../../backend/django_core/apps/stock/contract_samples/frise_serie.json', import.meta.url))).exemple.appareil
+// La réception se dit partout avec la référence que sert la frise.
+const RECEPTION = FRISE.frise[0].reception.reference
+// Les autres numéros du même article promis à un chantier (`attendus`, servi quand l'appareil est libre).
+const ATTENDUS = [{
+  chantier: { id: 34, reference: CHANTIERS[34].reference, nom: CHANTIERS[34].nom, ville: CHANTIERS[34].ville, date_prevue: CHANTIERS[34].date_pose },
+  numero_serie: serie(12), date_prevue: CHANTIERS[34].date_pose,
+}]
 function frise(numero) {
   const base = { ...FRISE, numero_serie: numero, produit_id: OND.id }
   const chantier = { ...FRISE.chantier, id: 32 }
   const appareilServi = numero === serie(10)
     ? { ...base, chantier, frise: FRISE.frise.map((e) => ({ ...e, chantier: e.chantier && chantier })) }
-    : { ...base, etat: 'libre', lieu: { id: 1, nom: 'Dépôt principal' }, chantier: null, depuis: null, jours_depuis_la_pose: null, garantie_mois: 120, frise: FRISE.frise.slice(0, 1) }
+    : { ...base, etat: 'libre', lieu: { id: 1, nom: 'Dépôt principal' }, chantier: null, depuis: null, jours_depuis_la_pose: null, garantie_mois: 120, attendus: ATTENDUS, frise: FRISE.frise.slice(0, 1) }
   return { numero, trouves: 1, appareils: [{ numero_serie: numero, produit_id: OND.id, nom: OND.nom, nom_court: FRISE.nom_court, sku: OND.sku }], appareil: appareilServi }
 }
 const contient = (v, q) => !q || v.toLowerCase().includes(q.toLowerCase())
@@ -39,7 +46,7 @@ export function reponse(chemin, q) {
   if (/^\/stock\/produits\/tracabilite\//.test(chemin)) {
     return {
       lot: '', serie: q.get('serie'), produit: { id: OND.id, nom: OND.nom, sku: OND.sku },
-      amont: [{ type: 'reception', reception_reference: 'REC-202611-0003', bcf_reference: 'BCF-202611-0002', fournisseur_nom: 'Atlas Solaire', date: '2026-11-12', quantite: 8, produit_id: OND.id }],
+      amont: [{ type: 'reception', reception_reference: RECEPTION, bcf_reference: 'BCF-202611-0002', fournisseur_nom: 'Atlas Solaire', date: '2026-11-12', quantite: 8, produit_id: OND.id }],
       stock: { quantite_restante: 0, emplacement_id: 1, emplacement_nom: 'Dépôt principal', casiers: [] }, aval: [],
     }
   }
@@ -55,7 +62,7 @@ export function reponse(chemin, q) {
     const ligne = (p, pose) => ({ produit_id: p.id, nom: p.nom, sku: p.sku, unite: 'u', charge: pose, pose, rendu: 0, a_rendre: 0 })
     return { installation: CHANTIERS[id], lignes: id === 32 ? [ligne(OND, 1), ligne(PAN, 8)] : [], pose_dite: true }
   }
-  if (chemin === '/stock/receptions-fournisseur/') return page([{ id: 3, reference: 'REC-202611-0003', bon_commande: 2, recu_par_username: 'omar' }])
+  if (chemin === '/stock/receptions-fournisseur/') return page([{ id: 3, reference: RECEPTION, bon_commande: 2, recu_par_username: 'omar' }])
   if (chemin === `/stock/produits/${OND.id}/`) return { ...OND, garantie_mois: 120 }
   return undefined
 }
