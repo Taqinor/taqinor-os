@@ -143,6 +143,9 @@ function AideTelephone({ donnees, ecran, onFermer, croix }) {
           {!faits.length && <p className="m-0 py-3 text-[color:var(--d)]">Aucun geste fait pour l’instant.</p>}
           {faits.length > 3 && !tout && <button type="button" onClick={() => setTout(true)} className={`${BOUTON} !min-h-12 w-full bg-transparent !text-[color:var(--info)]`}>Voir les {faits.length} gestes faits<ChevronRight size={16} aria-hidden="true" /></button>}
         </div>
+        {(donnees.pret || donnees.paliers.some((p) => p.gestes.some((g) => g.etat === 'nouveau'))) && (
+          <Link to="/prise-en-main" onClick={onFermer} className="mt-3 inline-flex min-h-12 items-center text-[15px] font-semibold text-[color:var(--info)] no-underline">Voir ma prise en main</Link>
+        )}
         <div className="mt-5"><Demander referent={donnees.referent} grand /></div>
         <div className={`${CARTE} mt-4`}>
           <h3 className="m-0 mb-2 text-[17px] font-semibold">Ma prise en main</h3>
@@ -199,6 +202,9 @@ export default function PanneauAide({ donnees, ecran, onFermer }) {
       </div>
       {ici.length ? liste(ici, courant, onFermer) : <p className="m-0 text-[13px] text-[color:var(--d)]">Aucun geste sur cet écran.</p>}
       <Link to="/prise-en-main/gestes" onClick={onFermer} className="inline-flex min-h-11 flex-none items-center self-start px-2.5 text-sm font-semibold text-[color:var(--info)] no-underline">Voir tous mes gestes</Link>
+      {(donnees.pret || donnees.paliers.some((p) => p.gestes.some((g) => g.etat === 'nouveau'))) && (
+        <Link to="/prise-en-main" onClick={onFermer} className="inline-flex min-h-11 flex-none items-center self-start px-2.5 text-sm font-semibold text-[color:var(--info)] no-underline">Voir ma prise en main</Link>
+      )}
       <Demander referent={donnees.referent} />
     </aside>
   )

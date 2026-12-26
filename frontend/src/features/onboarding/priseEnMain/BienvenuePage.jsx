@@ -12,6 +12,7 @@ import { telHref, waHref } from '../../../lib/contactLinks'
 import {
   BOUTON, JETONS, OR, PANNEAU, TITRE, chemin, dateDite, estTechnicien, heure, prenomDe, useMoi,
 } from './commun'
+import EtatsDeFin from './EtatsDeFin'
 import PanneauAide from './PanneauAide'
 import { remettrePlusTard, signalerOuverture } from './priseEnMainApi'
 
@@ -130,6 +131,8 @@ export default function BienvenuePage({ lire }) {
 
   if (donnees === undefined) return <p role="status" className="p-6 text-sm">Chargement…</p>
   if (!donnees) return <Navigate to="/apps" replace />
+  const aNouveau = donnees.paliers.some((p) => p.gestes.some((g) => g.etat === 'nouveau'))
+  if (donnees.pret || aNouveau) return <EtatsDeFin donnees={donnees} />
 
   const { referent } = donnees
   const premier = donnees.paliers.find((p) => p.cle === 'aujourd_hui') ?? donnees.paliers[0]

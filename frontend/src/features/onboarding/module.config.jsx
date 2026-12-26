@@ -28,11 +28,11 @@ const config = {
   titles: [['/prises-en-main', 'Prise en main']],
   sectionLabels: { 'prises-en-main': 'Prises en main' },
   routes: [
+    { path: '/prise-en-main', component: BienvenuePage },
+    { path: '/prise-en-main/gestes', component: PageGestes },
     { path: '/prises-en-main', component: lazy(() => import('./priseEnMain/SuiviDirecteurPage')), ...GARDE },
     { path: '/prises-en-main/reglages', component: lazy(() => import('./priseEnMain/ReglagesGestesPage')), ...GARDE },
     { path: '/prises-en-main/:id', component: lazy(() => import('./priseEnMain/FicheEmployePage')), ...GARDE },
-    { path: '/prise-en-main', component: BienvenuePage },
-    { path: '/prise-en-main/gestes', component: PageGestes },
   ],
 }
 
