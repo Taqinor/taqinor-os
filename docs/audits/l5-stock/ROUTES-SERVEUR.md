@@ -57,6 +57,7 @@ Préfixe : `/api/django/stock/`.
 - Compter : `stock_magasin` ouvre une feuille et saisit dans tout lieu ; le Technicien, dans sa camionnette seulement :
   lire `peut_compter` par lieu dans `lieux/` (`droits.compter` d'`aujourdhui/` : vrai si au moins un lieu l'est). `…/appliquer/` et
   `…/terminer/` (qui applique les écarts restants) sont à l'administrateur : le Magasinier laisse la feuille en cours, le gérant la valide.
+  Une quantité saisie vaut `compte` = true, sauf envoi de `compte` = false : une ligne non comptée ne corrige jamais le stock.
 - `promis/`, `votre_chantier` : vrai seulement si le compte est le technicien responsable du chantier, ou s'il y sort (lui ou son équipe).
 - `produits/` et `produits/<id>/`, bloc `fournisseur` : `{id, nom}` seul sans `achats_commander`, `achats_receptionner`, `achats_payer` ni
   `stock_modifier` (Technicien, commerciaux, Viewer) ; le bloc entier sinon (Magasinier : il réceptionne).
