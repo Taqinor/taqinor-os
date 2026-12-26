@@ -7,6 +7,7 @@ Run :
 import io
 import itertools
 import json
+from datetime import timedelta
 from decimal import Decimal
 from pathlib import Path
 from unittest import mock
@@ -14,6 +15,7 @@ from unittest import mock
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -252,6 +254,33 @@ class ReceptionAbimesTests(TestCase):
         self.assertEqual(self._en_route(produit), 6)
         fige = self.api.patch(f'{url}/', {'lignes': [saisie]}, format='json')
         self.assertEqual(fige.status_code, 409, fige.content)
+
+    def test_reste_abandonne_n_est_plus_attendu_par_aucun_lecteur(self):
+        from apps.achats.selectors import quantites_en_route_des_chantiers
+        from apps.crm.models import Client
+        from apps.installations.models import Installation
+        from apps.stock.selectors_negoce import atp_produit
+        from apps.stock.selectors_promis import _en_retard
+
+        bc, ligne, produit = self._bcf()
+        _bc, _ligne, autre = self._bcf()
+        bc.lignes.create(produit=autre, quantite=5, prix_achat_unitaire=Decimal('100'))
+        _bc.delete()
+        chantier = Installation.objects.create(
+            company=self.company, reference=f'CH-AB-{next(_seq)}',
+            client=Client.objects.create(company=self.company, nom='Alaoui'))
+        BonCommandeFournisseur.objects.filter(pk=bc.pk).update(
+            chantier_origine=chantier,
+            date_confirmee_fournisseur=timezone.localdate() - timedelta(days=1))
+        reponse = self._recevoir(bc, ligne, 70, abimes=self._abimes(2, 'avoir'))
+        self.assertEqual(reponse.data['statut'], 'envoye', reponse.data)
+
+        self.assertEqual(quantites_en_route_des_chantiers(
+            [self.company.id], [chantier.id], [produit.id, autre.id]),
+            {(chantier.id, produit.id): 0, (chantier.id, autre.id): 5})
+        self.assertEqual(_en_retard(self.company, [produit.id, autre.id]), {autre.id})
+        self.assertEqual(
+            atp_produit(self.company, produit)['quantite_a_cette_date'], 0)
 
     def _corriger(self, reception_id, corps, cle=None, api=None):
         entetes = {'HTTP_IDEMPOTENCY_KEY': cle} if cle else {}

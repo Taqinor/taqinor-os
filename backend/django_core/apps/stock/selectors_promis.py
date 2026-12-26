@@ -26,14 +26,15 @@ def etats_des_articles(company, produits):
 def _en_retard(company, ids):
     """Parmi ``ids``, les articles qu'attend une commande envoyée dont la date
     (confirmée par le fournisseur, sinon prévue) est passée."""
-    from django.db.models import F
+    from django.db.models import F, Sum
     from django.db.models.functions import Coalesce
 
     from .models import BonCommandeFournisseur, LigneBonCommandeFournisseur
     lignes = (LigneBonCommandeFournisseur.objects
               .filter(bon_commande__company=company, produit_id__in=ids,
-                      bon_commande__statut=BonCommandeFournisseur.Statut.ENVOYE,
-                      quantite__gt=F('quantite_recue'))
+                      bon_commande__statut=BonCommandeFournisseur.Statut.ENVOYE)
+              .annotate(abandonnee=Coalesce(Sum('restes_abandonnes__quantite'), 0))
+              .filter(quantite__gt=F('quantite_recue') + F('abandonnee'))
               .annotate(attendue=Coalesce('bon_commande__date_confirmee_fournisseur',
                                           'bon_commande__date_livraison_prevue'))
               .filter(attendue__lt=timezone.localdate()))
