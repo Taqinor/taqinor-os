@@ -5807,6 +5807,7 @@
   }
  },
  "etat": "complet",
+ "livrabilite": null,
  "marche": "commercial",
  "niveau_regles": 15,
  "option_retenue": "sans",
@@ -5848,6 +5849,7 @@
    "valeur": null
   }
  ],
+ "sur_la_pose": false,
  "valeurs": {
   "avec": {
    "autoconsommation": {
@@ -6132,5 +6134,5 @@
    }
   }
  },
- "version_moteur": "moteur-unique-4"
+ "version_moteur": "moteur-unique-5"
 }

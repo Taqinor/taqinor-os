@@ -583,11 +583,13 @@
   }
  },
  "etat": "complet",
+ "livrabilite": null,
  "marche": "agricole",
  "niveau_regles": 15,
  "option_retenue": "sans",
  "refus": null,
  "suppositions": [],
+ "sur_la_pose": false,
  "valeurs": {
   "sans": {
    "m3_jour": {
@@ -623,5 +625,5 @@
    }
   }
  },
- "version_moteur": "moteur-unique-4"
+ "version_moteur": "moteur-unique-5"
 }

@@ -3465,6 +3465,70 @@
   }
  },
  "etat": "complet",
+ "livrabilite": {
+  "avec": {
+   "livrable": false,
+   "stockage_refuse": {
+    "capacite_cible_kwh": 5.0,
+    "capacite_kwh": 5.0,
+    "cout_ttc": 51690.0,
+    "couverture": 0.5753,
+    "economie_mad": 12542.97,
+    "economie_marginale_mad": 2873.31,
+    "lignes": [
+     {
+      "designation": "Onduleur hybride Deye 5kW Monophasé",
+      "prix_unitaire_ht": 17000.0,
+      "quantite": 1,
+      "role": "onduleur_hybride"
+     },
+     {
+      "designation": "Panneau Jinko 550W",
+      "prix_unitaire_ht": 1100.0,
+      "quantite": 9,
+      "role": "panneau"
+     },
+     {
+      "designation": "Batterie Dyness 5 kWh",
+      "prix_unitaire_ht": 17000.0,
+      "quantite": 1,
+      "role": "batterie"
+     }
+    ],
+    "lignes_batterie": [
+     {
+      "designation": "Batterie Dyness 5 kWh",
+      "prix_unitaire_ht": 17000.0,
+      "quantite": 1,
+      "role": "batterie"
+     }
+    ],
+    "motif_refus": "5 kWh refusé : capacité utile 5.00 kWh au-dessus du plafond de remplissage 1.25 kWh (le surplus quotidien du mois 11, le plus faible de l'année) — la batterie n'y serait chargée qu'à 24.9 %, et on n'ajoute pas du stockage qu'on ne charge pas.",
+    "payback_annees": 4.12,
+    "remplissage": {
+     "moyen": 0.8433,
+     "pire_mois": {
+      "charge_jour_kwh": 1.25,
+      "mois": 11,
+      "ratio": 0.2493,
+      "surplus_jour_kwh": 1.25
+     }
+    },
+    "residuel_kwh_mois": 434.42,
+    "taux_autoconso": 0.9075,
+    "tranche_apres": {
+     "borne_basse_kwh": 310.0,
+     "borne_haute_kwh": 510.0,
+     "libelle": "310-510 kWh/mois",
+     "prix_mad_kwh": 1.381704,
+     "rang": 5,
+     "regime": "selectif"
+    }
+   },
+   "verdicts_bloquants_avec": []
+  },
+  "option": "sans"
+ },
  "marche": "residentiel",
  "niveau_regles": 15,
  "option_retenue": "avec",
@@ -3525,6 +3589,7 @@
    "valeur": null
   }
  ],
+ "sur_la_pose": false,
  "valeurs": {
   "avec": {
    "autoconsommation": {
@@ -3868,5 +3933,5 @@
    }
   }
  },
- "version_moteur": "moteur-unique-4"
+ "version_moteur": "moteur-unique-5"
 }

@@ -3791,6 +3791,14 @@
   }
  },
  "etat": "complet",
+ "livrabilite": {
+  "avec": {
+   "livrable": true,
+   "stockage_refuse": null,
+   "verdicts_bloquants_avec": []
+  },
+  "option": "avec"
+ },
  "marche": "residentiel",
  "niveau_regles": 15,
  "option_retenue": "avec",
@@ -3851,6 +3859,7 @@
    "valeur": null
   }
  ],
+ "sur_la_pose": false,
  "valeurs": {
   "avec": {
    "autoconsommation": {
@@ -4175,5 +4184,5 @@
    }
   }
  },
- "version_moteur": "moteur-unique-4"
+ "version_moteur": "moteur-unique-5"
 }
