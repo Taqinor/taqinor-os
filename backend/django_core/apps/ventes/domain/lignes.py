@@ -814,12 +814,15 @@ def porter_quantite(ligne, quantite):
     cette SEULE colonne (``update_fields=['quantite']``) : ni statut, ni prix,
     ni autre ligne ne bougent (règle #4). La garde des quantités TAPÉES
     (QJR60 / D12, ``quantite_manuelle``) reste chez l'appelant, qui filtre son
-    vivier avant d'appeler. Jamais sous la quantité déjà livrée (409).
+    vivier avant d'appeler. Jamais sous la quantité déjà livrée (409) : seule
+    une BAISSE peut y descendre, elle seule relit donc les livraisons.
     """
     from django.db.models import Sum
-    livree = ligne.lignes_livraison_bc.aggregate(t=Sum('quantite_livree'))['t']
-    if livree:
-        exiger_quantite_livree(ligne.devis, ligne, quantite, livree)
+    if quantite < (ligne.quantite or 0):
+        livree = ligne.lignes_livraison_bc.aggregate(
+            t=Sum('quantite_livree'))['t']
+        if livree:
+            exiger_quantite_livree(ligne.devis, ligne, quantite, livree)
     ligne.quantite = quantite
     ligne.save(update_fields=['quantite'])
 
@@ -1200,6 +1203,8 @@ def verifier_livraisons(devis, livrees):
     """Après un geste qui écrit sur les lignes en place (sous SA transaction) :
     chaque ligne livrée est toujours vendue, au moins à la quantité livrée.
     ``livrees`` = ``lignes_livrees(devis)`` prise AVANT le geste."""
+    if not livrees:
+        return
     restantes = {li.pk: li for li in devis.lignes.model.objects.filter(
         devis_id=devis.pk)}
     for ligne, livree in livrees:
@@ -1317,9 +1322,9 @@ def remplacer_lignes(devis, lignes_in, company, *, avertissements=None,
     # ACAL90 — les classes de kit présentes AVANT le remplacement : celles
     # qui n'y sont plus après ont été retirées à la main (D-ACAL-22). Un
     # devis neuf (aucune ligne) n'en retire aucune.
-    classes_avant = {c for c in (
-        _classe_completable(li) for li in LigneDevis.objects.filter(
-            devis_id=devis.pk).select_related('produit')) if c}
+    en_place = list(LigneDevis.objects.filter(
+        devis_id=devis.pk).select_related('produit'))
+    classes_avant = {c for c in map(_classe_completable, en_place) if c}
     # ADEV30 — compte de panneaux AVANT le remplacement (un envoyé n'est
     # re-tarifé que si ce compte change).
     comptes_avant = comptes_panneaux_du_devis(devis)
@@ -1332,8 +1337,9 @@ def remplacer_lignes(devis, lignes_in, company, *, avertissements=None,
             return lots_du_devis.get(int(valeur))
         except (TypeError, ValueError):
             return None
-    # APOD30 — les livraisons partielles suivent leur ligne (CASCADE sinon).
-    livraisons = _livraisons_a_garder(devis, lignes_in)
+    # APOD30 — les livraisons partielles suivent leur ligne (CASCADE sinon) ;
+    # un devis sans ligne (création) n'a rien de livré : aucune lecture.
+    livraisons = _livraisons_a_garder(devis, lignes_in) if en_place else []
     devis.lignes.all().delete()
     neuves = [creer_ligne(devis, **champs) for champs in
               _champs_des_lignes(lignes_in, company, _lot_emis)]
