@@ -36,10 +36,8 @@ const ETATS = { revendable: 'Revendable', a_reparer: 'À réparer', rebut: 'Rebu
 const VIDE_LIGNE = { produit: '', quantite: '' }
 
 export default function ExpeditionsPage() {
-  // ADRG35 — écritures d'entrepôt : `stock_mouvement`, comme le serveur.
-  const peutMouvement = usePeutEcrireStock('stock_mouvement')
-  // ASTK283 — déplacer une unité (casier à casier) est réservé au magasin.
-  const peutDeplacer = usePeutEcrireStock('stock_magasin')
+  // ASTK283 — expéditions, retours et casse sortent du stock : réservés au magasin.
+  const peutMouvement = usePeutEcrireStock('stock_magasin')
   const peutLireCasiers = useCanLireInterventions()  // ALEC48 — `installations/bin-locations/` exige le module chantiers
   const [unites, setUnites] = useState([])
   const [plans, setPlans] = useState([])
@@ -261,7 +259,7 @@ export default function ExpeditionsPage() {
           <Button type="button" variant="outline" disabled={occupe} onClick={controlerScan}>
             Contrôler le scan
           </Button>
-          {peutDeplacer && (
+          {peutMouvement && (
           <>
             <label className="flex flex-col gap-1 text-xs">
               <span>Casier de destination</span>
