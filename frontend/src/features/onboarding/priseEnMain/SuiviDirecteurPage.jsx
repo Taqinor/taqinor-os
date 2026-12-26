@@ -5,7 +5,7 @@ import { Check } from 'lucide-react'
 import { lireSuivi } from './directeurApi'
 import { Attente, Avatar, Cadre } from './directeur'
 import {
-  BOUTON, CARTE, NOUVEL_EMPLOYE, OR, TITRE, compter, dateSeule, de, gestesDe, jour, prenom, useLecture,
+  BOUTON, CARTE, NOUVEL_EMPLOYE, OR, TITRE, compter, dateSeule, de, gestesDe, jourHeure, prenom, useLecture,
 } from './outils'
 
 const titreDe = (fiche, cle) => gestesDe(fiche).find((g) => g.cle === cle)?.titre ?? cle
@@ -60,7 +60,7 @@ function Carte({ fiche }) {
           <>
             <p className="m-0 text-xs text-[color:var(--l)]">Dernier fait</p>
             <p className="m-0 font-semibold">{dernier ? titreDe(fiche, dernier.geste) : 'Rien pour le moment'}</p>
-            {dernier && <p className="m-0 text-xs text-[color:var(--l)]">{[dernier.preuve, dernier.fait_le && jour(dernier.fait_le)].filter(Boolean).join(' · ')}</p>}
+            {dernier && <p className="m-0 text-xs text-[color:var(--l)]">{[dernier.preuve, dernier.fait_le && jourHeure(dernier.fait_le)].filter(Boolean).join(' · ')}</p>}
           </>
         )}
       </div>

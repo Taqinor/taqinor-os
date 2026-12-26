@@ -159,6 +159,12 @@ describe('Prises en main — Directeur', () => {
     expect(container.textContent).toContain('Bloqué depuis 1 jour sur')
   })
 
+  it('D-12 — « Dernier fait » dit l’heure', async () => {
+    monter()
+    const carte = await screen.findByRole('article', { name: 'Yasmine El Fassi' })
+    expect(carte.textContent).toContain('M. Karim Bennis (Casablanca) · lun. 4 janv. 10 h 31')
+  })
+
   it('interrupteur éteint (404) : rien n’est montré', async () => {
     lireSuivi.mockRejectedValue({ response: { status: 404 } })
     monter()
