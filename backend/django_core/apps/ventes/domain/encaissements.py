@@ -1051,26 +1051,35 @@ def crediter_trop_percu_en_avance(facture, avoir, *, user=None):
     dû, ni sans client. Appelé sous le verrou de la facture. Renvoie l'avance
     ou None."""
     from decimal import Decimal
-    from django.utils import timezone
     from apps.facturation.models import decomposition_du
-    from ..models import Paiement
 
     d = decomposition_du(facture)
     trop_percu = (d['paye'] + d['retenues'] + d['avoirs'] + d['abandons']
                   - d['facture'] - d['notes_debit'])
-    montant = min(trop_percu, d['paye'], Decimal(str(avoir.total_ttc)))
+    return sortir_en_avance(
+        facture, min(trop_percu, d['paye'], Decimal(str(avoir.total_ttc))),
+        reference=avoir.reference,
+        note=f'Trop-perçu après avoir {avoir.reference}', user=user)
+
+
+def sortir_en_avance(facture, montant, *, reference, note, user=None):
+    """``montant`` quitte la facture (Paiement négatif) et devient une avance
+    non affectée de son client. Rien au centime près, ni sans client."""
+    from decimal import Decimal
+    from django.utils import timezone
+    from ..models import Paiement
+
     if montant <= Decimal('0.01') or facture.client_id is None:
         return None
-    note = f'Trop-perçu après avoir {avoir.reference}'
     jour = timezone.localdate()
     enregistrer_paiement(
         porte=False, facture=facture, client=facture.client, montant=-montant, user=user,
         date_paiement=jour, mode=Paiement.Mode.AUTRE,
-        reference=avoir.reference, note=note)
+        reference=reference, note=note)
     return enregistrer_avance(
         company=facture.company, client=facture.client, montant=montant,
         date_paiement=jour, mode=Paiement.Mode.AUTRE,
-        reference=avoir.reference, note=f'{note} (facture {facture.reference})',
+        reference=reference, note=f'{note} (facture {facture.reference})',
         created_by=user)
 
 
@@ -1575,14 +1584,23 @@ def _remise_du_paiement(paiement):
     return ligne.remise if ligne is not None else None
 
 
+def phrase_remise(remise, geste):
+    """La remise nommée et ce qui reste possible avant ``geste`` : seule une
+    remise OUVERTE laisse retirer un paiement (aucune ne se rouvre)."""
+    nom = f"la remise d'encaissement {remise.reference or f'#{remise.pk}'}"
+    if remise.statut == remise.Statut.OUVERTE:
+        return f'{nom} : retirez-le de la remise avant {geste}.'
+    return (f'{nom}, {remise.get_statut_display().lower()}. Si le chèque est '
+            'revenu impayé, rejetez-le ; sinon annulez la facture.')
+
+
 def _refus_si_remis(paiement, geste):
     remise = _remise_du_paiement(paiement)
     if remise is not None:
         raise CorrectionPaiementRefusee(
             'paiement_remis_en_banque',
-            f'Ce paiement est déjà porté par la remise '
-            f'{remise.reference or remise.pk} : retirez-le de la remise '
-            f'avant {geste}.', conflit=True)
+            f'Ce paiement figure sur {phrase_remise(remise, geste)}',
+            conflit=True)
 
 
 def _note_facture(facture, user, field, label, body, ancien='', nouveau=''):

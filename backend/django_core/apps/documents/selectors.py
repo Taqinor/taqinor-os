@@ -39,12 +39,3 @@ def motif_du_refus(chantier, attestation_type=None):
     if attestation_type == 'fin_travaux' and _recette_non_conforme(chantier):
         return MSG_RECETTE_NON_CONFORME
     return None
-
-
-def attestation_ouverte(chantier, user):
-    """ADOC202 — l'attestation ne s'ouvre qu'à la portée propriétaire du
-    chantier (D-ADOC-VER4-1), plus étroite que la fiche : LA règle de sa route
-    et de l'archive documentaire."""
-    from apps.installations.selectors import scoper_chantiers
-    return scoper_chantiers(
-        Installation.objects.filter(pk=chantier.pk), user).exists()

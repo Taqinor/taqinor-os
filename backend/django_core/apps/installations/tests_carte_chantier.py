@@ -32,7 +32,7 @@ _seq = itertools.count(1)
 BASE = '/api/django/installations/chantiers/'
 CLES = ('equipe_nom', 'equipe_initiale', 'materiel_resume', 'livraison_prevue',
         'etat_carte', 'action', 'materiel_manquant', 'reserves_ouvertes',
-        'series_onduleur', 'sans_nouvelle_jours')
+        'series_onduleur', 'sans_nouvelle_jours', 'pompe_cv')
 #: Clés du contrat déjà servies sous un AUTRE nom (jamais dupliquées).
 ALIAS = {'ville': 'site_ville', 'type_libelle': 'type_installation_display',
          'puissance_kwc': 'puissance_installee_kwc'}
@@ -341,7 +341,7 @@ class CarteChantierTests(TestCase):
         inst = self._chantier()
         ligne = self._liste()[inst.pk]
         for exemple in ('exemple', 'exemple_equipe_a_choisir_sans_materiel',
-                        'exemple_manque', 'exemple_en_retard'):
+                        'exemple_manque', 'exemple_en_retard', 'exemple_pompage'):
             for cle in CONTRAT[exemple]:
                 self.assertIn(ALIAS.get(cle, cle), ligne, (exemple, cle))
         self.assertEqual(set(ligne['etat_carte']), set(CONTRAT['exemple']['etat_carte']))
@@ -376,6 +376,15 @@ class CarteChantierTests(TestCase):
         if annule.pk in lignes:
             self.assertIsNone(lignes[annule.pk]['etat_carte'])
             self.assertIsNone(lignes[annule.pk]['action'])
+
+    def test_acht1949_la_liste_sert_le_cv_de_la_pompe_d_un_pompage(self):
+        from apps.installations.tests_prochaine_action import _chantier
+        inst, devis, _client = _chantier(self.company, self.user)
+        devis.etude_params = {**(devis.etude_params or {}), 'pompe_cv': 7.5}
+        devis.save(update_fields=['etude_params'])
+        for genre, attendu in (('agricole', 7.5), ('residentiel', None)):
+            Installation.objects.filter(pk=inst.pk).update(type_installation=genre)
+            self.assertEqual(self._liste()[inst.pk]['pompe_cv'], attendu, genre)
 
     def test_livraison_prevue_du_bcf_envoye_seulement(self):
         inst = self._chantier()
@@ -1474,6 +1483,29 @@ class ClotureAvecResteDuTests(SimpleTestCase):
         self.assertEqual(self._faits('4800.00', True), (None, 'a_surveiller', 'Clôturé, 4 800 DH dus'))
         self.assertEqual(self._faits('4800.00', False), (None, 'a_surveiller', 'Clôturé, reste dû'))
         self.assertEqual(self._faits('0.00', True), (None, 'tout_va_bien', 'Clôturé'))
+
+
+class PuissanceDuPompageTests(SimpleTestCase):
+    """ACHT1949 — un pompage se dit en CV, celui que l'étude du devis connaît."""
+
+    def _cv(self, etude, genre='agricole', societe=1):
+        from apps.installations.carte_chantier import pompe_cv
+        return pompe_cv(SimpleNamespace(
+            type_installation=genre, company_id=1,
+            devis=SimpleNamespace(company_id=societe, etude_params=etude)))
+
+    def test_cv_connu_sinon_rien_jamais_tire_des_panneaux(self):
+        self.assertEqual(self._cv({'pompe_cv': 7.5, 'puissance_kwc': 8.8}), 7.5)
+        for etude in (None, {}, {'pompe_cv': None}, {'pompe_cv': 0}, {'pompe_cv': True},
+                      {'puissance_kwc': 8.8, 'champ_kwc': 8.8, 'pompe_kw': 5.5}):
+            self.assertIsNone(self._cv(etude), etude)
+
+    def test_autre_type_autre_societe_ou_sans_devis_rien(self):
+        from apps.installations.carte_chantier import pompe_cv
+        self.assertIsNone(self._cv({'pompe_cv': 7.5}, genre='industriel'))
+        self.assertIsNone(self._cv({'pompe_cv': 7.5}, societe=2))
+        self.assertIsNone(pompe_cv(SimpleNamespace(
+            type_installation='agricole', company_id=1, devis=None)))
 
 
 class FrontiereDesLecturesTests(SimpleTestCase):

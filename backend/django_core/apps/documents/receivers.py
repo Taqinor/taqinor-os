@@ -12,9 +12,9 @@ app métier au chargement : le chantier d'un devis est lu par
 - ``echeancier_vente_modifie`` → après le commit aussi, le dossier est repris :
   un acte émis qui ne porte plus l'échéancier redevient un brouillon, sans
   attendre une lecture du dossier (D-ACTR-1).
-- ``devis_modifie_apres_acceptation`` (passe-outre du Directeur) → de même :
-  un acte émis à l'ancien prix redevient un brouillon, son lien ne vaut plus
-  (APOD80).
+- ``devis_modifie_apres_acceptation`` (passe-outre du Directeur) → le même
+  geste : un acte émis à l'ancien prix redevient un brouillon, son lien client
+  ne vaut plus ; un acte signé ne bouge pas.
 - ``devis_acceptation_annulee`` et ``chantier_annule`` → les actes non signés
   passent « annulé » (best-effort, point de sauvegarde) ; une ré-acceptation
   les rétablit (``preparer_dossier``).
@@ -122,10 +122,12 @@ def _rouvrir_actes_on_echeancier_vente_modifie(sender, devis, user=None,
     transaction.on_commit(lambda: preparer_dossier_du_devis(devis, user))
 
 
-@receiver(devis_modifie_apres_acceptation,
-          dispatch_uid='documents_rouvrir_actes_on_devis_modifie')
+@receiver(
+    devis_modifie_apres_acceptation,
+    dispatch_uid='documents_rouvrir_actes_on_devis_modifie_apres_acceptation')
 @abonne_best_effort
-def _rouvrir_actes_on_devis_modifie(sender, devis, user=None, **kwargs):
+def _rouvrir_actes_on_devis_modifie_apres_acceptation(sender, devis, user=None,
+                                                      **kwargs):
     transaction.on_commit(lambda: preparer_dossier_du_devis(devis, user))
 
 

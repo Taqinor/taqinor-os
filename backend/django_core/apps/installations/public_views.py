@@ -328,7 +328,8 @@ class DatePosePubliqueView(_EntetesPublicsMixin, APIView):
 class PhotoClientPubliqueView(_EntetesPublicsMixin, APIView):
     """ACHT1903 (D-CHL5-4) — une photo du chantier ACCEPTÉE par le bureau,
     servie au client par un jeton propre à la photo. Jeton inconnu, photo non
-    relue ou retirée, chantier annulé, fichier absent ⇒ le même 404 neutre."""
+    relue ou retirée, chantier annulé, fichier absent ⇒ le même 404 neutre.
+    L'aperçu du bureau y passe une signature de dix minutes (ACHT1963)."""
     nosniff = True
     authentication_classes = []
     permission_classes = [AllowAny]

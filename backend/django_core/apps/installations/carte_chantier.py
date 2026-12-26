@@ -901,6 +901,14 @@ def _jours_sans_nouvelle(chantiers, jour):
     return muets
 
 
+def pompe_cv(chantier):
+    """ACHT1949 — CV de la pompe d'un chantier de pompage, lu sur son devis ;
+    ``None`` si inconnu ou pour un autre type de chantier."""
+    from apps.ventes.selectors_pompage import cv_de_la_pompe
+    devis = chantier.devis if chantier.type_installation == Installation.TypeInstallation.AGRICOLE else None
+    return cv_de_la_pompe(devis) if devis is not None and devis.company_id == chantier.company_id else None
+
+
 def cartes_de_la_page(chantiers, user=None):
     """``{pk: {equipe_nom, equipe_initiale, materiel_resume, …}}`` pour une page
     de chantiers (instances), en nombre constant de requêtes. ``user`` : qui
@@ -947,7 +955,8 @@ def cartes_de_la_page(chantiers, user=None):
             # ``None`` = pas mesuré (chantier annulé).
             'reserves_ouvertes': None if chantier.annule else reserves.get(chantier.pk, 0),
             # Onduleurs du parc et relevés sur les interventions ; [] = aucun saisi.
-            'series_onduleur': series.get(chantier.pk, [])}
+            'series_onduleur': series.get(chantier.pk, []),
+            'pompe_cv': pompe_cv(chantier)}
     return cartes
 
 

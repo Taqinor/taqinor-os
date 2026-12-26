@@ -60,11 +60,13 @@ test('devisStatuts.js n’exporte aucune clé de STAGES.py (règle #2)', () => {
 test('peutEditerDevis : le Directeur ouvre un accepté / refusé / expiré en vigueur', () => {
   const { peutEditerDevis } = devisStatuts
   for (const statut of ['accepte', 'refuse', 'expire']) {
-    const d = { statut, modifiable: false, is_active: true }
+    const d = { statut, modifiable: false, is_active: true, gel_par_statut: true }
     assert.equal(peutEditerDevis(d), false, statut)
     assert.equal(peutEditerDevis(d, { estDirecteur: false }), false, statut)
     assert.equal(peutEditerDevis(d, { estDirecteur: true }), true, statut)
-    assert.equal(peutEditerDevis({ ...d, is_active: false }, { estDirecteur: true }), false, statut)
+    assert.equal(peutEditerDevis({ ...d, is_active: false, gel_par_statut: false }, { estDirecteur: true }), false, statut)
+    // APOD38 — la clé servie décide seule : sans elle, le statut n'ouvre rien.
+    assert.equal(peutEditerDevis({ ...d, gel_par_statut: undefined }, { estDirecteur: true }), false, statut)
   }
   assert.equal(peutEditerDevis({ statut: 'envoye', modifiable: true, is_active: true }), true)
   assert.equal(peutEditerDevis({ statut: 'envoye', modifiable: false }, { estDirecteur: true }), false)

@@ -9,9 +9,11 @@ const phraseDuGeste = ({ le, par }) => [
 /* Une pièce au dossier porte la CASE de la maquette dès que le serveur garde les coches (`remise`) ; sinon, et pour
    une pièce qui manque (on ne remet pas ce qui n'existe pas), un ÉTAT lu : pastille ronde ou tiret (RC6-5). */
 const lignePiece = (l, cocher) => {
+  // UNE ligne sous le nom (« facultatif · cochée le … ») : deux n'entraient pas dans les 48 px de la rangée.
+  const petit = [l.sous, l.cochable && l.geste ? phraseDuGeste(l.geste) : null].filter(Boolean).join(' · ')
   const texte = (
     <>
-      <span><strong>{l.libelle}</strong>{l.sous ? <small>{l.sous}</small> : null}{l.cochable && l.geste ? <small>{phraseDuGeste(l.geste)}</small> : null}</span>
+      <span><strong>{l.libelle}</strong>{petit ? <small title={petit}>{petit}</small> : null}</span>
       {l.droite ? <span className="ch-reception__droit">{l.droite}</span> : null}
     </>
   )

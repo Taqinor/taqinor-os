@@ -1,14 +1,11 @@
 """Sérialisation des entrées du Journal d'activité (lecture seule)."""
-from functools import reduce
-from operator import or_
 from typing import Optional
 from zoneinfo import ZoneInfo
 
 from django.core.exceptions import FieldDoesNotExist
-from django.db.models import Q
 from rest_framework import serializers
 
-from apps.parametres.journal_montants import champs_fermes
+from apps.parametres.montants_reglages import VALEUR_RESERVEE, valeur_de_journal_reservee
 
 from .models import AuditLog
 
@@ -23,23 +20,11 @@ CHAMPS_SOUS_DROIT = {
 }
 
 
-#: Le profil société : son diff recopie les réglages (D-CHL5-65).
-PROFIL_SOCIETE = ('parametres', 'companyprofile')
-
-
-def champs_caches_du_type(ct, user):
-    """Champs du modèle ``ct`` que ``user`` n'a pas le droit de lire."""
-    if ct is None or user is None:
-        return set()
-    cible = (ct.app_label, ct.model)
-    caches = {champ for (app, modele, champ), prop in CHAMPS_SOUS_DROIT.items()
-              if (app, modele) == cible and not getattr(user, prop, True)}
-    return caches | champs_fermes(user) if cible == PROFIL_SOCIETE else caches
-
-
 def champs_caches(entree, user):
     """ALEC14 — champs de ``entree`` que ``user`` n'a pas le droit de lire."""
-    return champs_caches_du_type(entree.content_type if entree.content_type_id else None, user)
+    ct = entree.content_type if user is not None and entree.content_type_id else None
+    return {champ for (app, modele, champ), prop in CHAMPS_SOUS_DROIT.items()
+            if ct and (app, modele) == (ct.app_label, ct.model) and not getattr(user, prop, True)}
 
 
 def ligne_entierement_cachee(entree, user):
@@ -49,20 +34,11 @@ def ligne_entierement_cachee(entree, user):
         isinstance(c, dict) and c.get('field') in caches for c in ch)
 
 
-def sans_reglages_fermes(qs, user):
-    """D-CHL5-65 — ``qs`` (``AuditLog``) sans les lignes du profil société qui ne
-    portent QUE des réglages fermés à ``user`` : absentes de la liste, du détail et
-    des comptes. Une ligne mixte reste, privée de ces champs (``get_detail``)."""
-    fermes = champs_fermes(user)
-    if not fermes:
-        return qs
-    app, modele = PROFIL_SOCIETE
-    porte = reduce(or_, (Q(changes__contains=[{'field': champ}]) for champ in sorted(fermes)))
-    candidates = AuditLog.objects.filter(
-        porte, content_type__app_label=app, content_type__model=modele,
-        company_id=user.company_id).select_related('content_type')
-    cachees = [e.pk for e in candidates if ligne_entierement_cachee(e, user)]
-    return qs.exclude(pk__in=cachees) if cachees else qs
+def valeur_masquee(content_type, champ, user):
+    """Réglage de la société dont seul le Directeur lit les valeurs : la ligne
+    reste au journal, sans l'ancienne ni la nouvelle."""
+    return bool(content_type) and (content_type.app_label, content_type.model) == (
+        'parametres', 'companyprofile') and valeur_de_journal_reservee(champ, user)
 
 
 class AuditLogSerializer(serializers.ModelSerializer):
@@ -100,7 +76,8 @@ class AuditLogSerializer(serializers.ModelSerializer):
         rend « Champ : ancien → nouveau » au lieu de « — »."""
         if obj.detail or not isinstance(obj.changes, list):
             return obj.detail or ''
-        caches = champs_caches(obj, getattr(self.context.get('request'), 'user', None))  # ALEC14
+        lecteur = getattr(self.context.get('request'), 'user', None)
+        caches = champs_caches(obj, lecteur)  # ALEC14
         changes = [c for c in obj.changes if not (isinstance(c, dict) and c.get('field') in caches)]
         modele = obj.content_type.model_class() if obj.content_type_id else None
         morceaux = []
@@ -112,6 +89,9 @@ class AuditLogSerializer(serializers.ModelSerializer):
                 nom = str(modele._meta.get_field(nom).verbose_name).capitalize()
             except (AttributeError, FieldDoesNotExist):  # modèle ou champ disparu : nom brut
                 pass
+            if valeur_masquee(obj.content_type, c.get('field'), lecteur):
+                morceaux.append(f'{nom} : modifié ({VALEUR_RESERVEE})')
+                continue
             ancien, nouveau = c.get('old'), c.get('new')
             morceaux.append(f'{nom} : {"—" if ancien in (None, "") else ancien} → '
                             f'{"—" if nouveau in (None, "") else nouveau}')

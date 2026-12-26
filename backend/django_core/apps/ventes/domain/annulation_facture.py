@@ -474,18 +474,34 @@ def _refuser_si_argent(locked, net_acompte):
         )
 
 
+def plafonner_au_materiel_dehors(net, devis_id, company):
+    """APOD72 — ``net`` (``{produit_id: quantité}``) ramené, produit par
+    produit, à ce que la vente a encore dehors : ses sorties moins ce qu'un
+    retour de matériel validé de son chantier a déjà rendu (entrée posée sous
+    ``RETOUR-<chantier>``, hors des références de la vente)."""
+    from apps.installations.selectors_annulation import (
+        retours_valides_de_la_vente)
+    from ..selectors_sorties_vente import sorties_de_la_vente
+    dehors = sorties_de_la_vente(devis_id, company)
+    revenus = retours_valides_de_la_vente(devis_id, company)
+    return {pid: min(qte, max(0, int(dehors.get(pid, 0) - revenus.get(pid, 0))))
+            for pid, qte in net.items()}
+
+
 def stock_a_rendre_de_la_vente(locked, statut_avant):
     """ASTK262 — ce que :func:`_retourner_stock_de_la_vente` rendrait, sans
     rien écrire : ``{produit_id: quantité > 0}``. Lu aussi par le passe-outre
     du directeur (suppression d'une facture) pour annoncer l'effet avant le
-    oui. Vide sans devis, pour un brouillon ou si une autre facture du devis
-    n'est ni brouillon ni annulée."""
+    oui. Vide sans devis, pour un brouillon jamais émis (référence provisoire)
+    ou si une autre facture du devis n'est ni brouillon ni annulée."""
     from django.db.models import Sum
+    from core.numbering import est_reference_provisoire
     from apps.stock.selectors import mouvements_par_reference
     from apps.stock.services import mouvement_type_entree, mouvement_type_sortie
     from ..models import Facture
     devis = locked.devis
-    if devis is None or statut_avant == Facture.Statut.BROUILLON or (
+    if devis is None or (statut_avant == Facture.Statut.BROUILLON
+                         and est_reference_provisoire(locked.reference)) or (
             Facture.objects.filter(devis=devis).exclude(pk=locked.pk)
             .exclude(statut__in=(Facture.Statut.BROUILLON,
                                  Facture.Statut.ANNULEE)).exists()):
@@ -497,6 +513,7 @@ def stock_a_rendre_de_la_vente(locked, statut_avant):
         signe = {mouvement_type_sortie(): 1,
                  mouvement_type_entree(): -1}.get(row['type_mouvement'], 0)
         net[row['produit_id']] = net.get(row['produit_id'], 0) + signe * row['t']
+    net = plafonner_au_materiel_dehors(net, devis.pk, locked.company)
     return {pid: qte for pid, qte in net.items() if qte > 0}
 
 
@@ -504,8 +521,8 @@ def _retourner_stock_de_la_vente(locked, statut_avant, user, geste='annulation')
     """ASTK262 (C-ASTK-VER4-060, D-ASTK-VER4-1 = retour_annulation) — rend
     au stock, par une ENTRÉE sous ``devis.reference``, la sortie de
     l'émission quand plus aucune facture vivante du devis ne la porte.
-    No-op sans devis, pour un brouillon ou si une autre facture du devis
-    n'est ni brouillon ni annulée ; idempotent (net SORTIE − ENTRÉE).
+    No-op sans devis, pour un brouillon jamais émis ou si une autre facture du
+    devis n'est ni brouillon ni annulée ; idempotent (net SORTIE − ENTRÉE).
     ``geste`` : le mot de la note du mouvement (« annulation », ou
     « suppression » pour le passe-outre du directeur)."""
     from apps.stock.services import (

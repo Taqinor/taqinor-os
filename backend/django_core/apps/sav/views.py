@@ -35,7 +35,7 @@ from core.openapi_erreurs import EXTENSION_CORPS_RESSERRE
 from core.parametres_requete import choix_ou_400
 from core.parseurs import PARSEURS_JSON, JsonSeulementMixin
 from core.permissions import declared_action_permissions
-from core.texte_libre import EcritureSansMentionMixin, sans_montant
+from core.texte_libre import EcritureSansMentionMixin, pour_document, sans_montant
 from core.viewsets import CompanyScopedModelViewSet
 from apps.ventes.utils.references import create_with_reference
 
@@ -980,7 +980,7 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
         'categorie_equipement',
     ).prefetch_related('interventions__technicien').all()
     serializer_class = TicketSerializer
-    filter_backends = [filters.SearchFilter, filters.OrderingFilter]
+    filter_backends = [textes_reserves.RechercheSansMontant, filters.OrderingFilter]
     search_fields = [
         'reference', 'description', 'client__nom', 'client__prenom',
         'installation__reference',
@@ -2527,13 +2527,12 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
         lead OUVERT existant du même client plutôt que d'en créer un second."""
         ticket = self.get_object()
         from apps.crm.services import create_lead_depuis_ticket
-        # Le contexte (référence + description du ticket) est tracé sur le
-        # chatter du lead. `create_lead_depuis_ticket` attribue cette note au
-        # SYSTÈME (user=None), donc le récepteur QJ7 ne fait PAS avancer le
-        # lead hors du stade NEW attendu par ZSAV8.
+        # Le contexte (référence + description du ticket, sans montant : ACHT1934)
+        # est tracé sur le chatter du lead, attribué au SYSTÈME (user=None) : le
+        # récepteur QJ7 ne fait PAS avancer le lead hors du stade NEW (ZSAV8).
         contexte = (
             f'Créé depuis le ticket SAV {ticket.reference}'
-            + (f' : {ticket.description}' if ticket.description else ''))
+            + (f' : {defaut}' if (defaut := pour_document(ticket.description)) else ''))
         lead, created = create_lead_depuis_ticket(
             company=ticket.company, user=request.user, client=ticket.client,
             contexte=contexte)

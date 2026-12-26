@@ -604,6 +604,19 @@ describe('Tous les chantiers · verdict 1', () => {
     expect(container.querySelector('.cte-type').textContent.split(' · ')[0]).toBe(type)
   })
 
+  it.each([[7.5, 'Agricole (pompage) · 7,5 CV'], [null, 'Agricole (pompage)']])('ACHT1949 — pompage à %s CV : le CV de la pompe ou aucun chiffre, sur les deux vues et l’ancien Kanban', (cv, dit) => {
+    const pompage = c(1, 'signe', { type_installation: 'agricole', type_installation_display: 'Agricole (pompage)', puissance_installee_kwc: '8.80', pompe_cv: cv })
+    for (const vue of [etape, liste]) {
+      const { container, unmount } = vue([pompage])
+      expect(container.querySelector('.cte-type').textContent.replaceAll('\u00a0', ' ')).toBe(dit)
+      expect(container.textContent).not.toContain('kWc')
+      unmount()
+    }
+    const { container } = render(<KanbanView items={[pompage]} onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+    expect(container.textContent).not.toContain('kWc')
+    expect(container.textContent.includes('CV')).toBe(cv != null)
+  })
+
   it.each([
     ['Industriel / Commercial', 'Mohammedia · 120 kWc', 'Industriel / Commercial'], ['Résidentiel', 'Mohammedia', 'Résidentiel · 120 kWc'],
   ])('C7-2 (tour 8) — « %s » : jamais coupé, jamais deux lignes ; la puissance d’un type long suit la ville', (type, ville, ligne) => {

@@ -634,7 +634,9 @@ PLANIFIER_VISITE = AgentAction(
         "Exemple : « Il est d'accord pour une visite samedi » → demande "
         "d'abord qui la fait. "
         "Résultat : {visite, prochaine_touche} ; 404 si la personne est "
-        "inconnue, 409 si son compte est désactivé ou la date passée."
+        "inconnue, 409 si son compte est désactivé ou la date passée ; 409 "
+        "visite_existante : dis la visite déjà posée et demande avant de "
+        "la remplacer."
     ),
     endpoint='/api/django/crm/leads/{id}/visites/planifier/',
     method='POST',
@@ -653,7 +655,9 @@ PLANIFIER_VISITE = AgentAction(
             'notes': {'type': 'string'},
             'note_etape': {'type': 'string'},
             'replanifier': {'type': 'boolean',
-                            'description': 'Déplacer le rendez-vous en attente.'},
+                            'description': (
+                                "Remplacer la visite déjà posée : seulement si "
+                                "l'utilisateur l'a confirmé.")},
         },
         'required': ['id', 'date_prevue', 'commercial'],
     },

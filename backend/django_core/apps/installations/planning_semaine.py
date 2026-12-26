@@ -214,7 +214,8 @@ def _meteo(interventions, datees, user):
     """Clé ``meteo`` du planning : ``null`` tant qu'aucune prévision n'est
     connue pour la semaine (jamais « pas de risque » par défaut), et ``null``
     pour qui n'est pas du bureau. ``par_ville`` : les chantiers sans position
-    dont la prévision LUE est celle de leur ville, jour par jour."""
+    dont la prévision LUE est celle de leur ville, jour par jour. ``ciels``
+    (ACHT1940) : ciel et température de chaque jour lu, lieu par lieu."""
     if not voit_la_meteo_a_risque(user):
         return None
     lus = []
@@ -226,7 +227,9 @@ def _meteo(interventions, datees, user):
                          'intervention_id': r['intervention_id'], 'client': r['client'],
                          'ville': r['ville'], 'source': r['source'],
                          'nature': r['nature'], 'causes': r['causes'],
+                         'temperature_c': weather.ciel_du_jour(r['prevision'])[1],
                          'texte': r['texte']} for r in risques],
+            'ciels': weather.ciels_par_jour(lus),
             'par_ville': [{'date': jour.isoformat(), 'installation_id': pk} for jour, pk in sorted(
                 {(t['jour'], t['installation_id']) for t in lus if t['source'] == 'ville'})]}
 

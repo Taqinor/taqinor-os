@@ -269,6 +269,7 @@ const SANS_DROIT = {
   pose_a_confirmer: { bouton: 'Ouvrir la fiche', geste: 'voir_fiche' },
   acompte_attendu: { bouton: 'Ouvrir la fiche', geste: 'voir_fiche' },
   retard: { bouton: 'Ouvrir la fiche', geste: 'voir_fiche' },
+  securite_non_signee: { bouton: 'Ouvrir la fiche', geste: 'voir_fiche' },
 }
 // Servi par chantier sur sa ligne d'argent ; clé absente : le bouton reste.
 const acompteRefuse = (l) => l.genre === 'a_encaisser' && l.peut_demander_acompte === false
@@ -637,7 +638,8 @@ function ARegler({ donnees, cible, voirPlanning, onFait, technicien }) {
         </p>
       ) : null}
       <div className="ch-auj__note">
-        <p>Une ligne disparaît dès qu&apos;elle est réglée.{rienDAutre ? ' Rien d\'autre ne demande votre attention.' : ''}</p>
+        {/* « Rien d'autre » se tait tant que des lignes attendent plus bas (la place reste : la mesure ne bouge pas). */}
+        <p>Une ligne disparaît dès qu&apos;elle est réglée.{rienDAutre ? <span style={plusBas ? { visibility: 'hidden' } : undefined}> Rien d&apos;autre ne demande votre attention.</span> : null}</p>
         {plusBas === null ? null : (
           <button type="button" className="ch-auj__suite" onClick={avancer}>
             {plusBas ? `↓ ${plusBas} ${pluriel(plusBas, 'ligne')} plus bas` : '↑ Revenir en haut'}

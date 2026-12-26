@@ -24,7 +24,7 @@ import { useConfirmDialog, toast } from '../../ui/confirm'
 import { useServerFieldErrors } from '../../hooks/useServerFieldErrors'
 import { frenchError } from '../../lib/frenchError'
 import { useEstDirecteur } from '../../hooks/useHasPermission'
-import { motDePasseReserve, RAISON_MOT_DE_PASSE_RESERVE, roleReserve, SUFFIXE_RESERVE } from './roleReserveDirecteur'
+import { motDePasseReserve, RAISON_COURRIEL_RESERVE, RAISON_MOT_DE_PASSE_RESERVE, roleReserve, SUFFIXE_RESERVE } from './roleReserveDirecteur'
 
 // AERR54 — le toast global (api/axios) dit déjà le refus servi ; seul le 404,
 // qu'il tait, est dit ici (jamais deux toasts pour une erreur).
@@ -674,9 +674,12 @@ export default function UsersManagement() {
                     id="edit-email"
                     type="email"
                     autoFocus
+                    disabled={mdpReserve}
+                    aria-describedby={mdpReserve ? 'edit-email-reserve' : undefined}
                     value={editForm.email}
                     onChange={e => setEditForm(f => ({ ...f, email: e.target.value }))}
                   />
+                  {mdpReserve && <p id="edit-email-reserve" className="text-sm text-foreground">{RAISON_COURRIEL_RESERVE}</p>}
                 </FormField>
                 <FormField label="Poste (intitulé du métier)" htmlFor="edit-poste">
                   <Input

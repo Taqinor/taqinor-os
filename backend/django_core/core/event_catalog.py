@@ -82,9 +82,7 @@ CATALOG = {
         'remplacée (émis après commit, best-effort) — aucun statut ne bouge.',
         ['ancien', 'nouveau', 'user']),
     'devis_modifie_apres_acceptation': _e(
-        'Le contenu d\'un devis accepté a été changé sur place par '
-        'passe-outre du Directeur (une fois par geste, best-effort) — aucun '
-        'statut ne bouge.',
+        'Un devis accepté est modifié par le Directeur — aucun statut ne bouge.',
         ['devis', 'user']),
     'revision_abandonnee': _e(
         'La révision d\'un devis est abandonnée (V2 supprimée, archivée, '

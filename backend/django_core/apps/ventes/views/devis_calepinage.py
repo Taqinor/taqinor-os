@@ -665,14 +665,7 @@ class DevisCalepinageActionsMixin:
                 {'detail': "Ce devis n'a pas encore de conception électrique : "
                            'lancez d\'abord « Conception électrique ».'},
                 status=status.HTTP_409_CONFLICT)
-        # APOD80 — des lignes chiffrées : le geste s'encadre comme les autres
-        # (envoyé : correction tracée ; accepté : l'annonce au dossier).
-        from ..domain.modifiabilite import (
-            debut_de_geste_devis, fin_de_geste_devis)
-        avant_geste = debut_de_geste_devis(devis, request.user)
         resultat = ajouter_lignes_boq_electrique(devis, request.user)
-        fin_de_geste_devis(devis, request.user, avant=avant_geste,
-                           objet='lignes')
         return Response(resultat)
 
     # ACAL97 a retiré le re-POST de ToitureDesign : from-layout range déjà la

@@ -12,6 +12,7 @@ RÈGLES
 """
 import secrets
 
+from django.core import signing
 from django.db import transaction
 from django.utils import timezone
 
@@ -28,7 +29,8 @@ MESSAGE_PHOTO_ETRANGERE = "Cette photo n'est pas une photo de cette intervention
 MESSAGE_ANNULEE = 'Intervention annulée : aucune photo à choisir.'
 TEXTE_NOUVELLE = 'Photo de votre chantier'
 URL_PUBLIQUE = '/api/django/public/installations/photo-client/{token}/'
-URL_BUREAU = '/api/django/installations/chantiers/{chantier}/photos-client/{photo}/fichier/'
+SEL_APERCU = 'installations.photo-client.apercu'
+DUREE_APERCU_SECONDES = 600
 
 
 class ChoixRefuse(Exception):
@@ -187,16 +189,21 @@ def nouvelles_du_chantier(installation):
 
 def _acceptees(installation):
     """Les photos que la page du client montre (``nouvelles_du_chantier``)."""
-    return _du_chantier(installation).filter(
+    return _montrables(_du_chantier(installation))
+
+
+def _montrables(photos):
+    return photos.filter(
         etat=PhotoClient.Etat.ACCEPTEE, intervention__annulee=False,
         intervention__date_prevue__isnull=False)
 
 
 def apercu_du_bureau(installation, suivi):
-    """Décision du 24/12/2026 — l'aperçu « Ce que voit le client » lit ses
-    photos par la SESSION de l'employé (``URL_BUREAU``) : tant que le client n'a
-    pas de lien servi, l'adresse publique répond 404. La page publique, elle,
-    ne change pas ; aucune adresse signée n'existe."""
+    """ACHT1963 / D-CHL5-59 — dans l'aperçu « Ce que voit le client », chaque
+    photo acceptée porte une adresse signée, lisible sans compte pendant
+    ``DUREE_APERCU_SECONDES`` : tant que le client n'a pas de lien servi, le
+    jeton de la photo répond 404. Ce jeton permanent n'est jamais donné ici ;
+    la page du client, elle, ne change pas."""
     lignes = [n for n in suivi['nouvelles'] if n['type'] == 'photo']
     if lignes:
         ids = {URL_PUBLIQUE.format(token=token): pk for token, pk in
@@ -204,14 +211,32 @@ def apercu_du_bureau(installation, suivi):
         for ligne in lignes:
             photo = ids.get(ligne['photo_url'])
             if photo:  # sinon retirée à l'instant : l'adresse publique, qui répond 404
-                ligne['photo_url'] = URL_BUREAU.format(chantier=installation.pk, photo=photo)
+                ligne['photo_url'] = URL_PUBLIQUE.format(token=signer_apercu(installation.company_id, photo))
     return suivi
 
 
-def photo_de_l_apercu(installation, photo_id):
-    """La pièce jointe d'une photo ACCEPTÉE de CE chantier, sinon ``None``."""
-    photo = (_acceptees(installation).select_related('attachment')
-             .filter(pk=photo_id, attachment__mime__startswith='image/').first())
+def signer_apercu(company_id, photo_id):
+    """Le passage de dix minutes vers UNE photo d'UNE société. Il tient dans le
+    chemin, à la place du jeton : les journaux le masquent."""
+    return signing.dumps([company_id, photo_id], salt=SEL_APERCU)
+
+
+def lire_apercu(passage):
+    """``(société, photo)`` d'un passage encore valable, sinon ``None``."""
+    try:
+        company_id, photo_id = signing.loads(passage, salt=SEL_APERCU, max_age=DUREE_APERCU_SECONDES)
+    except signing.BadSignature:  # faux, ou plus de dix minutes
+        return None
+    return company_id, photo_id
+
+
+def _photo_de_l_apercu(passage):
+    """La pièce jointe d'une photo toujours ACCEPTÉE, sinon ``None``."""
+    lu = lire_apercu(passage)
+    if lu is None:
+        return None
+    photo = (_montrables(PhotoClient.objects.filter(company_id=lu[0], pk=lu[1]))
+             .filter(attachment__mime__startswith='image/').select_related('attachment').first())
     return photo.attachment if photo else None
 
 
@@ -226,7 +251,10 @@ def photo_publique(token):
     ``None`` (jeton inconnu, photo non relue ou retirée, chantier annulé).
     Critique M2 — même garde que la liste de la page : intervention de la
     photo non annulée et datée, ET le chantier a encore un lien du client
-    servi (ni coupé, ni expiré) ; sinon ``None`` (404 neutre)."""
+    servi (ni coupé, ni expiré) ; sinon ``None`` (404 neutre). Le passage signé
+    de l'aperçu du bureau (``signer_apercu``) n'attend pas ce lien."""
+    if ':' in token:  # un passage signé ; un jeton de photo n'en contient jamais
+        return _photo_de_l_apercu(token)
     photo = (PhotoClient.objects
              .select_related('attachment', 'installation', 'intervention')
              .filter(token=token, etat=PhotoClient.Etat.ACCEPTEE).first())

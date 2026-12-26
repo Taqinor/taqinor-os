@@ -92,6 +92,8 @@ const typeLabel = (k) => TYPE_LABELS[k] ?? k ?? '—'
 // `peut_valider` vrai. Sans lui, « Validée » n'est pas proposée et une intervention déjà
 // validée se lit sans se changer. La date et l'annulation ne se changent pas sur cet écran.
 const peutValider = (it) => it?.peut_valider === true && ecritureOuverte(it, 'valider')
+// D-CHL5-75 — le bureau ajoute une photo librement ; un compte de terrain attend, ici aussi, la sécurité signée.
+const compteDeTerrain = (it) => it?.peut_valider === false
 // Le statut se lit sans se changer aussi quand le serveur refusera l'écriture à ce compte.
 const statutFige = (it) => !ecritureOuverte(it, 'statut') || (it?.statut === 'validee' && !peutValider(it))
 const statutsOfferts = (it) => INTERVENTION_STATUSES.filter((s) => s !== 'validee' || peutValider(it))
@@ -428,10 +430,10 @@ function DetailSheet({ intervention, users, onClose, onChanged }) {
             <FichePanel intervention={intervention} onChanged={onChanged} />
           </TabsContent>
           <TabsContent value="photos">
-            <PhotosPanel intervention={intervention} onChanged={onChanged} />
+            <PhotosPanel intervention={intervention} onChanged={onChanged} terrain={compteDeTerrain(intervention)} />
           </TabsContent>
           <TabsContent value="serie">
-            <SerialsPanel intervention={intervention} onChanged={onChanged} />
+            <SerialsPanel intervention={intervention} onChanged={onChanged} terrain={compteDeTerrain(intervention)} />
           </TabsContent>
           <TabsContent value="conso">
             <ConsommationPanel intervention={intervention} onChanged={onChanged} />

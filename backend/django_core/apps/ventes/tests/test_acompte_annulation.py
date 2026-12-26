@@ -15,7 +15,7 @@ Run :
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase, TransactionTestCase
+from django.test import SimpleTestCase, TestCase, TransactionTestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
@@ -669,6 +669,122 @@ class AnnulationRetourStockTests(TestCase):
             montant_ttc=Decimal('1'), created_by=self.admin)
         self.assertEqual(self._annuler(brouillon).status_code, 200)
         self.assertEqual(self._mvts(mouvement_type_entree()), [])
+
+    def _emise_puis_brouillon(self):
+        """Émise (SORTIE 10), puis remise en brouillon : numéro légal gardé,
+        stock non touché."""
+        fac = self._emettre()
+        self.assertEqual(self._stock(), 10)
+        r = self.api.post(
+            f'/api/django/ventes/factures/{fac.id}/remettre-brouillon/', {},
+            format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        fac.refresh_from_db()
+        self.assertEqual(fac.statut, Facture.Statut.BROUILLON)
+        self.assertEqual(self._stock(), 10)
+        return fac
+
+    def test_emise_remise_en_brouillon_puis_annulee_rend_le_stock(self):
+        """APOD64 — un numéro légal prouve l'émission : la sortie est rendue
+        une seule fois, brouillon ou pas."""
+        from apps.stock.services import mouvement_type_entree
+        fac = self._emise_puis_brouillon()
+        r = self._annuler(fac)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(self._mvts(mouvement_type_entree()),
+                         [(self.devis.reference, 10)])
+        self.assertEqual(self._stock(), 20)
+        # Persistance : ré-annuler ⇒ refus, aucune seconde ENTRÉE.
+        self.assertGreaterEqual(self._annuler(fac).status_code, 400)
+        self.assertEqual(len(self._mvts(mouvement_type_entree())), 1)
+        self.assertEqual(self._stock(), 20)
+
+    def test_emise_remise_en_brouillon_puis_supprimee_rend_le_stock(self):
+        """APOD64 — même résultat par la suppression du Directeur."""
+        from apps.stock.services import mouvement_type_entree
+        fac = self._emise_puis_brouillon()
+        r = self.api.delete(
+            f'/api/django/ventes/factures/{fac.id}/',
+            HTTP_X_TAQINOR_PASSE_OUTRE='directeur')
+        self.assertEqual(r.status_code, 204, getattr(r, 'data', r))
+        self.assertEqual(self._mvts(mouvement_type_entree()),
+                         [(self.devis.reference, 10)])
+        self.assertEqual(self._stock(), 20)
+
+    def _retour_valide(self, quantite):
+        """Un retour de matériel du chantier né du devis, validé par le
+        service (ENTRÉE sous ``RETOUR-<chantier>``)."""
+        from apps.installations.models import (
+            ConsommationLigne, Installation, Intervention,
+            MaterielConsommation, RetourMateriel, RetourMaterielLigne)
+        from apps.installations.services import valider_retour_materiel
+        chantier = Installation.objects.filter(devis=self.devis).first() or (
+            Installation.objects.create(
+                company=self.company, reference=f'CHT-APOD72-{MONTH}',
+                client=self.client_obj, devis=self.devis))
+        inter = Intervention.objects.create(
+            company=self.company, installation=chantier)
+        conso = MaterielConsommation.objects.create(
+            company=self.company, intervention=inter, valide=True)
+        ConsommationLigne.objects.create(
+            company=self.company, consommation=conso, produit=self.panneau,
+            designation=self.panneau.nom, quantite_utilisee=Decimal('10'),
+            stock_applique=True)
+        retour = RetourMateriel.objects.create(
+            company=self.company, installation=chantier, created_by=self.admin)
+        RetourMaterielLigne.objects.create(
+            retour=retour, produit=self.panneau, designation=self.panneau.nom,
+            quantite=Decimal(quantite))
+        self.assertEqual(valider_retour_materiel(retour, self.admin), 1)
+
+    def test_retour_valide_deduit_a_l_annulation(self):
+        """APOD72 — 3 déjà revenus du chantier : l'annulation en rend 7."""
+        from apps.facturation.suppression import inventaire
+        from apps.stock.services import mouvement_type_entree
+        fac = self._emettre()
+        self._retour_valide('3')
+        self.assertEqual(self._stock(), 13)
+        fac.refresh_from_db()
+        self.assertEqual(inventaire(fac)['stock'], {self.panneau.pk: 7})
+        r = self._annuler(fac)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(self._stock(), 20)
+        self.assertEqual(
+            sorted(q for _, q in self._mvts(mouvement_type_entree())), [3, 7])
+        self.assertIn((self.devis.reference, 7),
+                      self._mvts(mouvement_type_entree()))
+
+    def test_retour_valide_deduit_a_la_suppression(self):
+        fac = self._emettre()
+        self._retour_valide('3')
+        r = self.api.delete(
+            f'/api/django/ventes/factures/{fac.id}/',
+            HTTP_X_TAQINOR_PASSE_OUTRE='directeur')
+        self.assertEqual(r.status_code, 204, getattr(r, 'data', r))
+        self.assertEqual(self._stock(), 20)
+
+
+class PlafonnerAuMaterielDehorsTests(SimpleTestCase):
+    """APOD72 — le plafond seul, sans base."""
+
+    def _plafonner(self, net, dehors, revenus):
+        from unittest import mock
+        from apps.ventes.domain.annulation_facture import (
+            plafonner_au_materiel_dehors)
+        with mock.patch('apps.ventes.selectors_sorties_vente'
+                        '.sorties_de_la_vente', return_value=dehors), \
+                mock.patch('apps.installations.selectors_annulation'
+                           '.retours_valides_de_la_vente', return_value=revenus):
+            return plafonner_au_materiel_dehors(net, 1, None)
+
+    def test_deduit_le_retour_et_ne_descend_jamais_sous_zero(self):
+        dix = Decimal('10')
+        self.assertEqual(self._plafonner({1: 10}, {1: dix}, {}), {1: 10})
+        self.assertEqual(
+            self._plafonner({1: 10}, {1: dix}, {1: Decimal('3')}), {1: 7})
+        self.assertEqual(
+            self._plafonner({1: 10}, {1: dix}, {1: Decimal('12')}), {1: 0})
+        self.assertEqual(self._plafonner({1: 10}, {}, {}), {1: 0})
 
 
 class AnnulationsCroiseesTests(TransactionTestCase):

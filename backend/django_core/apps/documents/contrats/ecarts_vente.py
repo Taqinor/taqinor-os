@@ -1,25 +1,14 @@
 """Dossier contractuel — ce qu'un acte figé dit autrement que la vente
 d'aujourd'hui (D-ACTR-1).
 
-Un acte émis garde le prix, l'échéancier, le matériel et le devis lus à son émission. Quand
+Un acte émis garde le prix, l'échéancier et le devis lus à son émission. Quand
 la vente change, ``services`` compare ici : un acte non signé redevient un
 brouillon, un acte signé ne bouge jamais et demande un avenant. Lectures seulement."""
 from . import types as T
 from .gabarits import _d
 from .rendu import composants as C
 
-ECARTS = frozenset({'prix', 'echeancier', 'devis', 'systeme'})
-
-
-def _materiel_change(figees, vives):
-    """APOD80 — autre matériel ou autre quantité que ceux que l'acte imprime.
-    La marque et les numéros de série se précisent en cours de chantier : ils
-    ne sont pas un changement de la vente."""
-    def lues(lignes):
-        return sorted((str(lg.get('designation') or ''),
-                       '' if lg.get('quantite') is None
-                       else str(lg['quantite'])) for lg in lignes)
-    return lues(figees) != lues(vives)
+ECARTS = frozenset({'prix', 'echeancier', 'devis'})
 
 
 def _echeancier_change(figees, vives):
@@ -54,11 +43,6 @@ def ecarts_de_vente(acte, lecture):
     devis = (acte.contenu.get('chantier') or {}).get('devis_reference')
     if devis and devis != (getattr(lecture.devis, 'reference', '') or ''):
         ecarts.add('devis')
-    # Acte ÉMIS seulement : un acte signé garde son matériel, sans avenant.
-    lignes = (acte.contenu.get('systeme') or {}).get('lignes')
-    if (lignes is not None and acte.statut == T.EMIS
-            and _materiel_change(lignes, lecture.composants())):
-        ecarts.add('systeme')
     return ecarts
 
 

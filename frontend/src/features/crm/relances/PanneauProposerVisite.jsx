@@ -9,6 +9,7 @@ import { MapPin, ChevronDown, ChevronRight, MessageCircle } from 'lucide-react'
 import { Button, Badge } from '../../../ui'
 import { phaseVisite, guidanceVisite, guidanceDemandeClient } from './visiteGuidance'
 import MessageVisiteDialog from './MessageVisiteDialog'
+import { RAISON_WHATSAPP_OPPOSE } from '../stages'
 
 const PHASE_TONE = { 1: 'neutral', 2: 'info', 3: 'primary' }
 
@@ -60,13 +61,16 @@ export default function PanneauProposerVisite({ etape, onPlanifier }) {
           </div>
           <p className="font-medium text-foreground">{consignes.regleObjection}</p>
           <p className="font-medium text-foreground">{consignes.regleVraiClient}</p>
+          {etape.lead_ne_plus_contacter && <p>{RAISON_WHATSAPP_OPPOSE}</p>}
           <div className="flex flex-wrap justify-end gap-1.5">
-            <Button
-              type="button" size="sm" variant="outline"
-              onClick={() => setMessageOuvert(true)}
-            >
-              <MessageCircle className="size-3.5" /> Message visite prêt
-            </Button>
+            {!etape.lead_ne_plus_contacter && (
+              <Button
+                type="button" size="sm" variant="outline"
+                onClick={() => setMessageOuvert(true)}
+              >
+                <MessageCircle className="size-3.5" /> Message visite prêt
+              </Button>
+            )}
             <Button type="button" size="sm" onClick={() => onPlanifier?.()}>
               Client d&apos;accord → Planifier la visite
             </Button>

@@ -26,6 +26,8 @@ import logging
 
 from django.utils import timezone
 
+from core.passe_outre import est_directeur
+
 logger = logging.getLogger(__name__)
 
 #: Revendications JWT ajoutées à un jeton d'impersonation.
@@ -163,6 +165,9 @@ def donner_consentement(demande, *, par, now=None):
     if par is None or par.pk == demande.initiee_par_id or par.company_id != demande.company_id:
         raise ImpersonationRefusee(
             "Seul un Administrateur de la société concernée, autre que le demandeur, peut l'autoriser.")
+    if est_directeur(demande.utilisateur_cible) and not est_directeur(par):  # APOD4
+        raise ImpersonationRefusee(
+            'Seul le Directeur consent à une session support sur un compte Directeur.')
     if demande.consentement_donne:
         return demande
     if demande.refusee:

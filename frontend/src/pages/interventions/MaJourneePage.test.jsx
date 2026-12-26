@@ -930,7 +930,8 @@ describe('MaJourneePage (ACHT1341)', () => {
       const base = { ...arret(data).stops[0], gps_consentement: 'actif', depart_depot_le: DEPART, retour_depot_le: null }
       installationsApi.getMaTournee.mockResolvedValue({
         data: { ...arret(data), stops: champs.map((c, i) => ({ ...base, id: base.id + i, ...c })) } })
-      render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
+      render(<Provider store={configureStore({ reducer: { auth: (s = { user: { id: 5 }, role: 'normal', permissions: ['installation_voir'] }) => s } })}>
+        <MemoryRouter><MaJourneePage /></MemoryRouter></Provider>)
       await screen.findByRole('region', { name: 'À faire sur ce chantier' })
     }
     // React affiche la puce AVANT de lancer l'effet qui ouvre le suivi : attendre l'effet, jamais
@@ -977,7 +978,7 @@ describe('MaJourneePage (ACHT1341)', () => {
       const point = (iso) => ({ lat: 1, lng: 1, accuracy_m: 5, captured_at: iso })
       const { data } = reponseContrat('installations', 'ma_tournee_journee')
       const avant = point('2026-12-23T02:30:00.000Z')
-      localStorage.setItem(`gps-tampon-${data.stops[0].id}`, JSON.stringify([avant, point('2026-12-23T08:00:00.000Z')]))
+      localStorage.setItem(`gps-tampon-5-${data.stops[0].id}`, JSON.stringify([avant, point('2026-12-23T08:00:00.000Z')]))
       installationsApi.pingPositionsBatch.mockClear()
       await ouvrir([decale()])
       await waitFor(() => expect(installationsApi.pingPositionsBatch).toHaveBeenCalled())
@@ -1135,6 +1136,20 @@ describe('MaJourneePage (ACHT1341)', () => {
     expect(await screen.findByRole('dialog', { name: 'Photos du jour' })).toBeInTheDocument()
     expect(installationsApi.getPhotos).toHaveBeenCalledWith(data.stops[0].id, expect.anything())
     expect(screen.queryByText(/Sur le toit n°/)).not.toBeInTheDocument()
+  })
+
+  it('D-CHL5-75 — « Photos du jour » : sans sécurité signée, la photo attend et dit pourquoi', async () => {
+    const { data } = reponseContrat('installations', 'ma_tournee_journee')
+    installationsApi.getMaTournee.mockResolvedValue({ data: arret(data) })
+    installationsApi.getSafety.mockResolvedValueOnce({ data: { signe: false, items: [] } })
+    installationsApi.getPhotos.mockResolvedValueOnce({ data: { autres: [], obligatoires_manquants: [],
+      groupes: { pendant: [{ cle: 'rails', libelle: 'Rails', obligatoire: true, photos: [] }] } } })
+    render(routes(<Lieu />))
+    await screen.findByRole('region', { name: 'À faire sur ce chantier' })
+    await userEvent.click(screen.getByRole('button', { name: /Photos du jour/ }))
+    const volet = await screen.findByRole('dialog', { name: 'Photos du jour' })
+    expect(await within(volet).findByText('Photo possible une fois la sécurité signée.')).toBeInTheDocument()
+    for (const nom of [/Photo$/, /Rafale$/, /Caméra$/]) expect(within(volet).getByRole('button', { name: nom })).toBeDisabled()
   })
 
   it('fid-tel-2 — la ligne « Check-list » ouvre la check-list du chantier de l’arrêt', async () => {

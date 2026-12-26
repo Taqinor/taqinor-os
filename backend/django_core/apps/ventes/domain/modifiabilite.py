@@ -257,19 +257,38 @@ def gel_du_geste(devis, geste):
     return bool(gel) and not signe_electroniquement(devis)
 
 
-def effet_edition_passe_outre(devis):
+def _effet_identite_figee(devis):
+    """APOD34 — le bon de commande et les factures portent leur propre client,
+    lead et tiers payeur : ceux qui existent déjà sont nommés, ou ``''``."""
+    comptes = {}
+    for relation in type(devis)._meta.related_objects:
+        acces = relation.get_accessor_name()
+        if acces in ('bon_commande', 'factures'):
+            nombre = (relation.related_model._base_manager
+                      .filter(**{relation.field.name: devis}).count())
+            if nombre:
+                comptes[acces] = _libelle_dependance(relation, nombre)
+    if not comptes:
+        return ''
+    noms = ', '.join(comptes[acces] for acces in sorted(comptes))
+    return (f' Les documents déjà créés ({noms}) gardent le client, le lead '
+            "et le tiers payeur d'avant.")
+
+
+def effet_edition_passe_outre(devis, champs=()):
     """La conséquence, dite au Directeur avant son oui. Lue dans le code :
-    BOM du chantier, lignes de facture et actes signés sont COPIÉS à leur
-    création ; un acte émis non signé est repris par ``apps.documents``
-    (APOD80, ``devis_modifie_apres_acceptation``) ; le bon de commande lit les totaux du devis et le plan de
+    BOM du chantier, lignes de facture et actes émis sont COPIÉS à leur
+    création ; le bon de commande lit les totaux du devis et le plan de
     facturation calcule les tranches non facturées sur son TTC courant. Un
-    devis signé électroniquement n'arrive jamais ici (:func:`gel_du_geste`)."""
+    devis signé électroniquement n'arrive jamais ici (:func:`gel_du_geste`).
+    ``champs`` : les champs que le geste change."""
     if getattr(devis, 'statut', None) == _ACCEPTE:
         effet = ('Il reste accepté, même référence. Le chantier, les factures '
-                 'et les actes signés ne changent pas ; un acte émis non '
-                 'signé que la vente ne confirme plus redevient un brouillon ; '
-                 'le bon de commande et les tranches non facturées suivent le nouveau total, et '
+                 'et les actes déjà émis ne changent pas ; le bon de commande '
+                 'et les tranches non facturées suivent le nouveau total, et '
                  'la signature du client reste celle du contenu signé.')
+        if {'client', 'lead', 'tiers_payeur'} & set(champs):
+            effet += _effet_identite_figee(devis)
         return effet
     return (f'Il reste « {_libelle_statut(devis)} », même référence et même '
             'lien client.')
@@ -485,6 +504,48 @@ def apercu_en_cours(devis, request=None):
     return bool(leves) and getattr(devis, 'pk', None) in leves
 
 
+def noter_geste_sans_changement(devis, instance, validated_data, request):
+    """APOD35 — AVANT l'écriture : quand chaque champ reçu vaut déjà celui
+    d'``instance`` (le devis ou sa ligne), le passe-outre en attente de ce
+    devis ne se trace pas."""
+    entree = (getattr(_requete_http(request), _ATTENTE, None) or {}).get(
+        getattr(devis, 'pk', None))
+    if entree and all(
+            hasattr(instance, champ)
+            and getattr(valeur, 'pk', valeur) == getattr(
+                getattr(instance, champ), 'pk', getattr(instance, champ))
+            for champ, valeur in validated_data.items()):
+        entree['sans_changement'] = True
+
+
+def _tracer_entree(pk, entree, request):
+    """Écrit la trace d'UN devis franchi (journal + fil), une seule fois. Lève
+    si le journal est en panne : l'appelant décide."""
+    from core import passe_outre
+    from apps.ventes import activity
+    from apps.ventes.models import Devis
+    devis = Devis.objects.filter(pk=pk).first()
+    if devis is None or entree.get('tracee'):
+        return
+    user = getattr(request, 'user', None)
+    avant, apres = entree['ttc_avant'], _ttc_ou_none(devis)
+    if entree.get('sans_changement') and avant == apres:
+        return
+    libelles = [LIBELLES_GESTES.get(g, g) for g in entree['gestes']]
+    geste = "%s d'un devis « %s »" % (
+        ' et '.join(libelles), entree['libelle_statut'])
+    changes = None
+    if avant is not None and apres is not None and avant != apres:
+        changes = [{'field': 'total_ttc', 'old': str(avant),
+                    'new': str(apres)}]
+        geste += f' (total TTC {avant} → {apres})'
+    passe_outre.tracer(devis, geste, request=request, changes=changes)
+    activity.log_devis_note(
+        devis, user if getattr(user, 'is_authenticated', False) else None,
+        f'{passe_outre.PREFIXE_JOURNAL} : {geste}.')
+    entree['tracee'] = True
+
+
 def tracer_passe_outre_edition(request, status_code, *, rien_ecrit=False):
     """À la réponse : UNE ligne « Passe-outre du directeur : … » au journal
     d'activité et une note au fil du devis, par devis dont un gel a été
@@ -500,29 +561,9 @@ def tracer_passe_outre_edition(request, status_code, *, rien_ecrit=False):
     setattr(http, _ATTENTE, {})
     if rien_ecrit or not (200 <= int(status_code or 0) < 300):
         return
-    from core import passe_outre
-    from apps.ventes import activity
-    from apps.ventes.models import Devis
-    user = getattr(request, 'user', None)
     for pk, entree in attente.items():
         try:
-            devis = Devis.objects.filter(pk=pk).first()
-            if devis is None:
-                continue
-            avant, apres = entree['ttc_avant'], _ttc_ou_none(devis)
-            libelles = [LIBELLES_GESTES.get(g, g) for g in entree['gestes']]
-            geste = "%s d'un devis « %s »" % (
-                ' et '.join(libelles), entree['libelle_statut'])
-            changes = None
-            if avant is not None and apres is not None and avant != apres:
-                changes = [{'field': 'total_ttc', 'old': str(avant),
-                            'new': str(apres)}]
-                geste += f' (total TTC {avant} → {apres})'
-            passe_outre.tracer(devis, geste, request=request, changes=changes)
-            activity.log_devis_note(
-                devis, user if getattr(user, 'is_authenticated', False)
-                else None,
-                f'{passe_outre.PREFIXE_JOURNAL} : {geste}.')
+            _tracer_entree(pk, entree, request)
         except Exception:  # noqa: BLE001 — jamais bloquant (D-ENF22-BLE001)
             logger.warning('passe-outre : trace non écrite (devis %s)', pk,
                            exc_info=True)
@@ -624,6 +665,15 @@ def effet_suppression_devis(dependances, devis=None):
         effet += ' ' + detaches[:1].upper() + detaches[1:] + '.'
     if getattr(devis, 'lead_id', None):
         effet += ' Le lead reste à son étape actuelle.'
+        if devis.statut == _ACCEPTE:
+            from apps.crm.selectors import commission_a_payer_du_lead
+            commission = commission_a_payer_du_lead(
+                devis.lead_id, devis.company_id)
+            if commission:
+                montant = f'{commission:,.2f}'.replace(',', ' ').replace(
+                    '.', ',')
+                effet += (f" La commission d'apporteur de {montant} MAD à "
+                          'payer reste due.')
     return effet
 
 
@@ -910,13 +960,12 @@ def controler_echeancier_vente(devis, entries, *, figer_brouillons=True,
 #     ... écritures ...
 #     fin_de_geste_devis(devis, user, avant=avant, objet='…')
 #
-# ``debut`` ne fait rien hors ENVOYÉ et ACCEPTÉ (rend ``None``) ; sur un envoyé il prend
+# ``debut`` ne fait rien hors ENVOYÉ (rend ``None``) ; sur un envoyé il prend
 # l'instantané (dédoublonné : un contenu identique au dernier n'en crée pas un
 # second) et rend l'empreinte VISIBLE. ``fin`` compare : SEULEMENT si un
 # contenu visible a changé, ``consigner_correction_apres_envoi`` écrit la
-# trace. Aucun événement core sur un envoyé (``devis_corrige_apres_envoi``
-# relève de QJR660) ; sur un ACCEPTÉ, ``debut`` rend l'empreinte sans
-# instantané et ``fin`` émet ``devis_modifie_apres_acceptation`` (APOD80). Le statut n'est JAMAIS écrit (règle #4).
+# trace. Aucun événement core ici (``devis_corrige_apres_envoi`` relève de
+# QJR660). Le statut n'est JAMAIS écrit (règle #4).
 
 #: Les champs d'une ligne que le client voit (jamais ``prix_achat``, jamais
 #: l'id — replace-lines recrée les lignes, un id neuf n'est pas un changement).
@@ -1171,33 +1220,64 @@ def empreinte_contenu_signable(devis, synthese=None, link=None):
     return hashlib.sha256(brut.encode('utf-8')).hexdigest()
 
 
-def _statut_en_base(devis):
-    from apps.ventes.models import Devis
-    return (Devis.objects.filter(pk=getattr(devis, 'pk', None))
-            .values_list('statut', flat=True).first())
-
-
 def _est_envoye(devis):
-    return _statut_en_base(devis) == _ENVOYE
+    from apps.ventes.models import Devis
+    statut = (Devis.objects.filter(pk=getattr(devis, 'pk', None))
+              .values_list('statut', flat=True).first())
+    return statut == Devis.Statut.ENVOYE
+
+
+class _EmpreinteAccepte(dict):
+    """L'empreinte visible d'un ACCEPTÉ, avec l'id de l'instantané de sa
+    version acceptée : un attribut, jamais une clé comparée."""
+    instantane_accepte = None
+
+
+def _debut_sur_accepte(frais, user):
+    """APOD31 — garde la version acceptée avant sa PREMIÈRE modification (les
+    suivantes gardent l'instantané déjà nommé par le marqueur)."""
+    from apps.ventes.domain.historique_config import capturer_configuration_devis
+    empreinte = _EmpreinteAccepte(empreinte_visible(frais))
+    marque = (frais.etude_params or {}).get('modifie_apres_acceptation')
+    empreinte.instantane_accepte = (
+        marque.get('instantane') if isinstance(marque, dict) else getattr(
+            capturer_configuration_devis(frais, user=user, version_acceptee=True), 'pk', None))
+    return empreinte
+
+
+def _dater_modification_acceptee(devis, instantane, user=None):
+    """APOD31 — date la modification d'un ACCEPTÉ, écrite sur une RELECTURE ;
+    l'instance de l'appelant ne suit que pour cette clé. APOD80 : l'annonce."""
+    from django.utils import timezone
+
+    from core.events import devis_modifie_apres_acceptation
+
+    from apps.ventes.domain.etude_schema import ENVOI, appliquer, ecrire
+    from apps.ventes.models import Devis
+    frais = Devis.objects.filter(pk=devis.pk, statut=Devis.Statut.ACCEPTE).first()
+    if frais is not None:
+        marque = {'date': timezone.now().isoformat(), 'instantane': instantane}
+        ecrire(frais, proprietaire=ENVOI, modifie_apres_acceptation=marque)
+        appliquer(devis, proprietaire=ENVOI, modifie_apres_acceptation=marque)
+        devis_modifie_apres_acceptation.send(sender=Devis, devis=frais, user=user)
 
 
 def debut_de_geste_devis(devis, user=None):
     """AVANT la première écriture d'un geste. Hors ENVOYÉ et ACCEPTÉ →
-    ``None`` (rien à tracer). Sur un envoyé : instantané de l'état vu par le
-    client (dédoublonné) + l'empreinte visible, à rendre à
-    :func:`fin_de_geste_devis`. Sur un accepté (APOD80) : l'empreinte seule.
+    ``None`` (rien à tracer). Sinon : instantané de l'état vu par le client
+    (dédoublonné) + l'empreinte visible, à rendre à :func:`fin_de_geste_devis`.
     Ne lève jamais : la trace ne bloque pas une écriture."""
     if devis is None or getattr(devis, 'pk', None) is None:
         return None
     try:
-        statut = _statut_en_base(devis)
-        if statut not in (_ENVOYE, _ACCEPTE):
-            return None
         from apps.ventes.models import Devis
-        frais = Devis.objects.get(pk=devis.pk)
-        if statut == _ACCEPTE:
-            return empreinte_visible(frais)
         from apps.ventes.domain.historique_config import capturer_configuration_devis
+        frais = Devis.objects.get(pk=devis.pk)
+        if frais.statut == Devis.Statut.ACCEPTE:
+            # Un aperçu (joué puis annulé) ne garde ni ne date aucune version.
+            return None if getattr(devis, 'apercu_annule', False) else _debut_sur_accepte(frais, user)
+        if frais.statut != Devis.Statut.ENVOYE:
+            return None
         capturer_configuration_devis(frais, user=user, avant_correction=True)
         return empreinte_visible(frais)
     except Exception:  # noqa: BLE001 — jamais bloquant (D-ENF22-BLE001)
@@ -1222,15 +1302,13 @@ def fin_de_geste_devis(devis, user=None, *, avant=None, objet=''):
     """APRÈS les écritures d'un geste. Si ``avant`` (l'empreinte de
     :func:`debut_de_geste_devis`) diffère de l'empreinte courante, consigne
     la correction ; sinon rien (un enregistrement sans changement réel
-    n'écrit ni chatter ni marqueur). Rend l'activité créée ou ``None``.
-
-    APOD80 — sur un ACCEPTÉ (passe-outre du Directeur), le même changement
-    n'écrit rien : il émet ``devis_modifie_apres_acceptation``."""
+    n'écrit ni chatter ni marqueur). Rend l'activité créée ou ``None`` ;
+    un ACCEPTÉ modifié est seulement daté (APOD31)."""
     if avant is None or devis is None:
         return None
+    accepte = isinstance(avant, _EmpreinteAccepte)
     try:
-        statut = _statut_en_base(devis)
-        if statut not in (_ENVOYE, _ACCEPTE):
+        if not accepte and not _est_envoye(devis):
             return None
         apres = empreinte_visible(devis)
         changes = [cle for cle in ('lignes', 'entete', 'note', 'option',
@@ -1240,12 +1318,9 @@ def fin_de_geste_devis(devis, user=None, *, avant=None, objet=''):
             changes.append('etude')
         if not changes:
             return None
-        if statut == _ACCEPTE:
-            from apps.ventes.models import Devis
-            from core.events import devis_modifie_apres_acceptation
-            devis_modifie_apres_acceptation.send_robust(
-                sender=Devis, devis=devis, user=user)
-            return None
+        if accepte:
+            return _dater_modification_acceptee(
+                devis, avant.instantane_accepte, user)
         resume = ', '.join(_LIBELLES[c] for c in changes)
         if objet in _OBJETS_NOMMES:
             resume = '%s (%s)' % (_OBJETS_NOMMES[objet], resume)
@@ -1273,13 +1348,21 @@ def consigner_correction_apres_envoi(devis, *, user=None, objet='',
     Référence, jeton et statut inchangés (règle #4). No-op hors ENVOYÉ —
     VNT25 : ``apres_acceptation=True`` trace aussi un ACCEPTÉ (geste
     ÉCHÉANCIER) : « Corrigé après acceptation — <resume> », clauses signées
-    jamais re-gelées."""
+    jamais re-gelées.
+
+    APOD37 — la trace d'un passe-outre en attente pour ce devis s'écrit ICI,
+    dans la transaction du geste, à tout statut : journal en panne ⇒ l'erreur
+    remonte et le geste est annulé."""
     from django.utils import timezone
 
     from apps.ventes import activity
     from apps.ventes.models import Devis, DevisActivity
     from apps.ventes.domain.etude_schema import CALEPINAGE, ecrire
 
+    http = _requete_http()
+    entree_po = (getattr(http, _ATTENTE, None) or {}).get(devis.pk)
+    if entree_po:
+        _tracer_entree(devis.pk, entree_po, http)
     frais = Devis.objects.select_related('lead').filter(pk=devis.pk).first()
     statuts = ((Devis.Statut.ENVOYE, Devis.Statut.ACCEPTE)
                if apres_acceptation else (Devis.Statut.ENVOYE,))

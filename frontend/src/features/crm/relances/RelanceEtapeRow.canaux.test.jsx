@@ -3,7 +3,8 @@
 // jamais un objet retapé à la main.
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { ligne } from '../../../test/relanceEtapeRowHarness'
-import { screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
+import PanneauProposerVisite from './PanneauProposerVisite'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 
 
@@ -323,5 +324,32 @@ describe('CAD82 — « Appeler » désactivé EXPLIQUÉ, préférence du client 
   it('sans préférence posée, aucune mention', () => {
     ligne(ETAPE_APPEL)
     expect(screen.queryByTestId('preference-contact')).not.toBeInTheDocument()
+  })
+})
+
+const RAISON_OPPOSE = 'Ce client ne veut plus être contacté : pas de message WhatsApp.'
+
+describe('D-CHL5-61 — client qui ne veut plus être contacté : la ligne de touche', () => {
+  const oppose = (etape) => ({ ...etape, lead_ne_plus_contacter: true })
+
+  it('« WhatsApp » disparaît et la raison s’affiche ; « Appeler » reste', () => {
+    ligne(oppose(ETAPE_WHATSAPP))
+    expect(screen.queryByRole('button', { name: /WhatsApp/ })).toBeNull()
+    expect(screen.getByTestId('raison-whatsapp')).toHaveTextContent(RAISON_OPPOSE)
+    expect(screen.getByRole('button', { name: /Appeler/ })).toBeInTheDocument()
+  })
+
+  it('client non opposé : « WhatsApp » reste, aucune raison', () => {
+    ligne({ ...ETAPE_WHATSAPP, lead_ne_plus_contacter: false })
+    expect(screen.getByRole('button', { name: /WhatsApp/ })).toBeInTheDocument()
+    expect(screen.queryByText(RAISON_OPPOSE)).toBeNull()
+  })
+
+  it('« Proposer la visite » : le message prêt disparaît, la raison s’affiche, on peut toujours fixer', () => {
+    render(<PanneauProposerVisite etape={oppose({ ...ETAPE_WHATSAPP, cadence: 'apres_devis' })} />)
+    fireEvent.click(screen.getByRole('button', { name: /Proposer la visite|Fixer la visite/ }))
+    expect(screen.queryByRole('button', { name: /Message visite prêt/ })).toBeNull()
+    expect(screen.getByText(RAISON_OPPOSE)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Planifier la visite/ })).toBeInTheDocument()
   })
 })

@@ -17,7 +17,6 @@ from rest_framework.response import Response
 
 from apps.audit.views import CanViewActivityLog
 from authentication.permissions import IsAdminOrResponsableTier, IsAdminRole
-from .journal_montants import lignes_lisibles
 from .models import SettingsAuditLog
 from .serializers import SettingsAuditLogSerializer
 
@@ -126,9 +125,7 @@ def settings_audit_log(request):
                        + (f' : « {cle} ».' if cle else '.')},
             status=status.HTTP_400_BAD_REQUEST)
     company = request.user.company if request.user.company_id else None
-    # D-CHL5-65 : avant tout filtre et tout compte.
-    qs = lignes_lisibles(
-        SettingsAuditLog.objects.filter(company=company), request.user)
+    qs = SettingsAuditLog.objects.filter(company=company)
     section = request.GET.get('section')
     if section:
         qs = qs.filter(section=section)
@@ -144,7 +141,8 @@ def settings_audit_log(request):
     total = qs.count()
     page = qs.select_related('user').order_by(
         '-timestamp', '-id')[offset:offset + limit]
-    data = SettingsAuditLogSerializer(page, many=True).data
+    data = SettingsAuditLogSerializer(
+        page, many=True, context={'request': request}).data
     suivant = offset + limit if offset + limit < total else None
     return Response({'count': total, 'results': data, 'next': suivant})
 
@@ -177,8 +175,7 @@ def settings_audit_sections(request):
     réellement présente en base (libellée par sa valeur brute)."""
     company = request.user.company if request.user.company_id else None
     present = set(
-        lignes_lisibles(
-            SettingsAuditLog.objects.filter(company=company), request.user)
+        SettingsAuditLog.objects.filter(company=company)
         .values_list('section', flat=True).distinct())
     known_values = {s['value'] for s in KNOWN_AUDIT_SECTIONS}
     sections = list(KNOWN_AUDIT_SECTIONS)

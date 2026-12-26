@@ -163,6 +163,8 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
 .chantiers-v2 .pl-meteo__titre small { font-size: 12px; }
 .chantiers-v2 :is(.pl-meteo__court > span, .pl-meteo__saisir) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .chantiers-v2 .pl-meteo__court { min-width: 0; display: flex; }
+.chantiers-v2 .pl-meteo__ciel { flex: 0 0 auto; color: var(--ch-texte-3); }
+.chantiers-v2 .pl-meteo__ciel[data-ciel='soleil'] { color: var(--ch-or); }
 .chantiers-v2 .pl-meteo__risque i { position: absolute; font-style: normal; }
 .chantiers-v2 .pl-grille[aria-busy='true'] { opacity: 0.55; }
 .chantiers-v2 .pl-nav[aria-disabled='true'] { opacity: 0.55; cursor: progress; }
@@ -401,8 +403,6 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
      c'est « À placer » qui cède la place et défile dans son cadre. */
   .ch-coque[data-cadre='plein'] .pl-cote { height: calc(100vh - 104px); min-height: 480px; }
   .ch-coque[data-cadre='plein'] .pl-conflit { flex: 0 0 auto; padding: 12px 18px; gap: 5px; }
-  .ch-coque[data-cadre='plein'] .pl-conflit__titre { font-size: 15px; }
-  .ch-coque[data-cadre='plein'] .pl-cote:not([data-large='oui']) .pl-conflit__titre { font-size: 14px; letter-spacing: -0.015em; }
   .ch-coque[data-cadre='plein'] .pl-conflit__texte { line-height: 1.35; }
   .ch-coque[data-cadre='plein'] .pl-placer { flex: 1 1 0px; box-sizing: border-box; min-height: 132px; padding: 12px 18px 8px; overflow-y: auto; scrollbar-width: thin; }
   .ch-coque[data-cadre='plein'] .pl-placer__item { flex: 0 0 auto; padding: 6px 12px 7px 10px; margin-bottom: 6px; }

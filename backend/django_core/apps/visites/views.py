@@ -143,6 +143,17 @@ _VISITE_CONTEXTE = inline_serializer('VisiteTerrainContexte', {
 })
 
 
+#: Refus d'état à la création : date passée (sous son champ) ou visite à venir
+#: déjà posée (D-CHL5-74 : ``code`` = ``visite_existante``).
+_VISITE_EXISTANTE = inline_serializer('VisiteTerrainRefusCreation', {
+    'date_prevue': serializers.ListField(
+        child=serializers.CharField(), required=False),
+    'detail': serializers.CharField(required=False),
+    'code': serializers.CharField(required=False),
+    'visite_existante': serializers.DictField(required=False),
+    'error': serializers.DictField(required=False),
+})
+
 #: AVIS3 — la forme courte « résumé de visite »
 #: (``contract_samples/visite_resume.json``), lue par la fiche client et le chantier.
 _VISITE_RESUME_LIGNE = inline_serializer('VisiteTerrainResume', {
@@ -588,7 +599,8 @@ class VisiteTerrainViewSet(EcritureSansMentionMixin, CompanyScopedModelViewSet):
     # ── Création ─────────────────────────────────────────────────────────────
 
     @extend_schema(request=VisiteTerrainSerializer,
-                   responses={201: _VISITE_CONTEXTE})
+                   responses={201: _VISITE_CONTEXTE,
+                              409: _VISITE_EXISTANTE})
     def create(self, request, *args, **kwargs):
         # Le sérialiseur ne fait que LIRE et BORNER le corps (lead/commercial
         # de la société, date au bon format) ; l'écriture est déléguée.
@@ -608,6 +620,7 @@ class VisiteTerrainViewSet(EcritureSansMentionMixin, CompanyScopedModelViewSet):
             commercial=donnees.get('commercial'),
             notes=donnees.get('notes') or '',
             replanifier=True, date_requise=False,
+            avertir_existante=not donnees.get('replanifier'),
             assigne_par_defaut=request.user,
             heure_debut=donnees.get('heure_debut'),
             duree_minutes=donnees.get('duree_minutes'))

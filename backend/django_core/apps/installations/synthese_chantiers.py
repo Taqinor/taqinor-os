@@ -733,6 +733,8 @@ def _retirer_les_gestes_refuses(lignes, pks, user):
 
 def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
     """Réponse de ``chantiers/aujourdhui/`` (contrat ``chantiers_aujourdhui.json``)."""
+    from apps.crm.selectors import partager_oppositions
+
     from .selectors import scoper_chantiers
     from .selectors_portee import interventions_du_compte
     jour = aujourd_hui or aujourd_hui_local()
@@ -786,10 +788,12 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
     jours = _sept_jours(interventions, sur_le_terrain_ids, absences,
                         {d['equipe_id']: d['nom'] for d in detail if d['equipe_id']}, datees,
                         jours_pose, _en_conflit(conflits), equipes_dites, heritees)
+    oppositions = {}
+    partager_oppositions((), oppositions, getattr(company, 'pk', None))
     # Du plus urgent au moins urgent : l'ordre servi est l'ordre à afficher.
     a_deplacer = _poses_a_deplacer(
         [i for i in interventions if i.pk not in sur_le_terrain_ids],
-        absences, jour, peut_planifier, heritees, datees)
+        absences, jour, peut_planifier, heritees, datees, oppositions)
     a_regler = (
         _poses_du_jour_sans_equipe(planifiees, datees, equipes_dites, jour, peut_planifier)
         + lignes_des_conflits(conflits, donnees['_faits'], jour)
@@ -797,7 +801,8 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
         + _poses_a_confirmer(donnees['_a_confirmer'], planifiees, datees,
                              {x['installation_id'] for x in a_deplacer}
                              | {pk for pk, f in donnees['_faits'].items() if f.get('conflit')})
-        + _a_regler(donnees, actifs, materiel, peut_commander, jour))
+        + _securites_non_signees(company, user, ids, jour)
+        + _a_regler(donnees, actifs, materiel, peut_commander, jour, oppositions))
     _retirer_les_gestes_refuses(a_regler, ids, user)
     return {
         'date': jour.isoformat(), 'jour_libelle': _libelle_jour(jour),
@@ -928,12 +933,14 @@ def _a_deplacer(intervention, en_conflit, absences, heritees):
             or _absence(_qui_pose(i, heritees)[0], i.date_prevue, absences) is not None)
 
 
-def _poses_a_deplacer(interventions, absences, jour, peut_planifier, heritees, datees):
+def _poses_a_deplacer(interventions, absences, jour, peut_planifier, heritees, datees, oppositions):
     """Une ligne par chantier dont un travail des 7 jours est marqué « (à
     déplacer) » dans ``jours`` (même règle, ``_a_deplacer``) parce que son
     équipe est absente ce jour-là : le premier, avec la raison. Un travail en
     conflit a déjà sa ligne ``conflit`` : elle n'est pas répétée. Une pose
     datée sans intervention (``datees``) suit la même règle."""
+    from apps.crm.selectors import partager_oppositions
+
     from .planning_semaine import _qui_pose
     from .whatsapp_client import refus_de_contact
     travaux = [(i.date_prevue, i.installation, i.get_type_intervention_display(),
@@ -941,6 +948,7 @@ def _poses_a_deplacer(interventions, absences, jour, peut_planifier, heritees, d
                for i in interventions if _a_deplacer(i, (), absences, heritees)]
     travaux += [(d, c, Intervention.Type.POSE.label, heritees.get(c.pk, (None, None))[0])
                 for d, chantiers in datees.items() for c in chantiers]
+    partager_oppositions((t[1] for t in travaux), oppositions)  # ACHT1923
     lignes = {}
     for date, c, quoi, equipe in sorted(travaux, key=lambda t: t[0]):   # tri stable
         absence = _absence(equipe, date, absences)
@@ -1027,6 +1035,33 @@ def _poses_du_jour_sans_equipe(planifiees, datees, equipes_dites, jour, peut_pla
              'bouton': "Choisir l'équipe de pose" if peut_planifier else None,
              'geste': 'fixer_date_pose' if peut_planifier else None}
             for pk, c in sorted(sans.items()) if pk not in couverts]
+
+
+def _securites_non_signees(company, user, ids, jour):
+    """D-CHL5-76 — une ligne par chantier où une journée des 7 derniers jours,
+    aujourd'hui compris, a été terminée (retour au dépôt noté) sans signature
+    de la sécurité : la plus récente. Consignes jamais ouvertes = pas signées.
+    La signature reste possible après coup : elle retire la ligne. Une requête,
+    quel que soit le nombre de chantiers."""
+    from .selectors_portee import interventions_du_compte
+    finies = interventions_du_compte(
+        Intervention.objects.filter(
+            company=company, installation_id__in=ids, annulee=False,
+            retour_depot_le__date__gte=jour - timedelta(days=FENETRE_JOURS),
+            retour_depot_le__date__lte=jour).exclude(safety_signoff__signe=True),
+        user).select_related('installation__client', 'installation__lead').order_by('-retour_depot_le', '-pk')
+    lignes = {}
+    for i in finies:
+        fin = fin_de_l_arret(i)
+        if fin is None or i.installation_id in lignes:
+            continue
+        date, c = timezone.localtime(fin).date(), i.installation
+        quand = "d'aujourd'hui" if date == jour else f'du {date.day} {_MOIS[date.month - 1]}'
+        lignes[c.pk] = {
+            'genre': 'securite_non_signee', 'installation_id': c.pk, 'reference': c.reference,
+            'titre': _titre(c), 'detail': f'Journée {quand} terminée, sécurité non signée.',
+            'bouton': None, 'geste': None}
+    return list(lignes.values())
 
 
 def _conflits_a_venir(planifiees, jour):
@@ -1125,7 +1160,7 @@ def _ligne_argent(chantier, tranches, faits=None):
         'nb_tranches': len(tranches), 'total_ttc': _total_servi(tranches)}
 
 
-def _a_regler(donnees, actifs, materiel, peut_commander, jour):
+def _a_regler(donnees, actifs, materiel, peut_commander, jour, oppositions=None):
     """Retards, manques de matériel, réceptions à fixer, tranches à encaisser
     et clients sans nouvelle.
 
@@ -1149,6 +1184,8 @@ def _a_regler(donnees, actifs, materiel, peut_commander, jour):
     Client opposé au contact : le fait reste dit, jamais le geste de lui
     écrire (« Replanifier » sans « et prévenir » ; aucun « Donner des
     nouvelles »)."""
+    from apps.crm.selectors import partager_oppositions
+
     from .whatsapp_client import refus_de_contact
     a_regler = []
     faits = donnees.get('_faits', {})
@@ -1157,6 +1194,7 @@ def _a_regler(donnees, actifs, materiel, peut_commander, jour):
     a_dire = {c.pk: (c, etat) for c, etat in a_dire_hors_conflit(
         donnees.get('_a_regler', ()), faits) if c.pk not in dits}
     par_pk = {c.pk: c for c in actifs}
+    partager_oppositions(actifs, oppositions)  # ACHT1923
     for r in donnees['retards']:
         n = r['jours_retard']
         a_regler.append({

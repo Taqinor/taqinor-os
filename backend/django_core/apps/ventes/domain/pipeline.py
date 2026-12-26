@@ -961,15 +961,14 @@ def reappliquer_lead(devis, *, user=None, company=None, total_confirme=None, tot
         # ``{detail, echeancier}``, tout le geste annulé.
         rebaser_echeancier_ou_409(devis, ttc_avant=ttc_avant)
         restamper_provenance(devis)
-        accepte = devis.statut == 'accepte'  # APOD80 — annoncé plus bas, une fois le total confirmé
-        if avant is not None and not accepte and empreinte_visible(devis) != avant:
+        if devis.statut == 'accepte':
+            fin_de_geste_devis(devis, user=user, avant=avant)  # APOD31 — daté
+        elif avant is not None and empreinte_visible(devis) != avant:
             consigner_correction_apres_envoi(
                 devis, user=user, objet='lead',
                 resume='valeurs du lead reprises')
             corrige = True
         exiger_total_confirme(devis, ttc_avant=ttc_avant, total_confirme=total_confirme, total_montre=total_montre)
-        if accepte:
-            fin_de_geste_devis(devis, user, avant=avant, objet='lead')
     return {'champs_repris': list(champs), 'corrige_apres_envoi': corrige,
             'avertissements': avertissements}
 

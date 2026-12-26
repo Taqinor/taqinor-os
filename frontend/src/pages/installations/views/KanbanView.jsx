@@ -102,6 +102,8 @@ const libelleRetard = (retard) => {
 }
 
 function ChantierCard({ inst, isNew }) {
+  const kwc = inst.puissance_installee_kwc
+  const puissance = inst.type_installation === 'agricole' ? puissanceDe(inst) : kwc && `${kwc} kWc`
   // rejeu C1 — la date de pose servie par la liste (date_de_pose.py), lue par
   // la même fonction que la liste, la fiche et le calendrier (ACHT1522).
   const datePose = datePoseDe(inst)
@@ -118,8 +120,8 @@ function ChantierCard({ inst, isNew }) {
         {inst.site_ville && (
           <span className="kc-chip"><MapPin className="kc-chip-icon" aria-hidden="true" />{inst.site_ville}</span>
         )}
-        {inst.puissance_installee_kwc && (
-          <span className="kc-chip"><Zap className="kc-chip-icon" aria-hidden="true" />{inst.puissance_installee_kwc} kWc</span>
+        {puissance && (
+          <span className="kc-chip"><Zap className="kc-chip-icon" aria-hidden="true" />{puissance}</span>
         )}
         {formatDate(datePose) !== '—' && (
           <span className="kc-chip"><CalendarDays className="kc-chip-icon" aria-hidden="true" />{formatDate(datePose)}</span>
@@ -356,7 +358,7 @@ const IconeListe = (props) => (
 // ACHT1400 — « Par étape / Liste / Carte » (maquette). « Carte » n'existe que si la
 // synthèse sert au moins une position de site.
 // L'ancien écran (tableau, export, actions groupées, Kanban, Calendrier) reste entier
-// derrière le lien « Tableau complet » du pied.
+// derrière « Tableau complet », dans « Plus ».
 const VUES = [{ value: 'etape', label: 'Par étape', Icone: IconeEtape }, { value: 'liste', label: 'Liste', Icone: IconeListe }]
 const IconeCarte = (props) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
@@ -504,12 +506,19 @@ export const sansEquipe = (inst) => (poseFaite(inst) ? 'Équipe non renseignée'
 
 // « type · puissance » servis ; rien de servi ⇒ omis. Tour 6 (C5-8) — les mots du type sont ceux de la
 // fiche (même libellé servi), jamais abrégés ici.
+// ACHT1949 — un pompage se dit en CV, celui de sa pompe ; CV inconnu ⇒ aucun chiffre, jamais les kWc des panneaux.
 const puissanceDe = (inst) => {
+  if (inst.type_installation === 'agricole') return inst.pompe_cv > 0 ? `${nombreFr(inst.pompe_cv)}\u00a0CV` : null
   const kwc = inst.puissance_kwc ?? inst.puissance_installee_kwc
   // ACHT1400 écart 3 — le nombre et « kWc » ne se séparent jamais à la coupure de ligne.
   return kwc != null && kwc !== '' ? `${nombreFr(kwc)}\u00a0kWc` : null
 }
-const typeDe = (inst) => inst.type_libelle ?? inst.type_installation_display
+// Un code hors de la liste des types revient tel quel du serveur (« commercial ») : il s'écrit avec sa majuscule.
+// eslint-disable-next-line react-refresh/only-export-components -- règle pure, lue aussi par la vue « Liste »
+export const typeDe = (inst) => {
+  const mot = inst.type_libelle ?? inst.type_installation_display
+  return mot && mot === inst.type_installation ? mot.charAt(0).toUpperCase() + mot.slice(1) : mot
+}
 // Tour 8 (C7-2) — « Industriel / Commercial » remplit seul la largeur d'une carte (153 px) : la puissance
 // passe alors à côté de la ville. Rien n'est coupé, rien ne prend une ligne de plus.
 const typeSeul = (inst) => (typeDe(inst) ?? '').length > 20
@@ -606,7 +615,7 @@ const pluriel = (n) => `${n} chantier${n > 1 ? 's' : ''}`
 const allerA = (cle) => document.getElementById(`cte-col-${cle}`)?.scrollIntoView?.({ inline: 'start', block: 'nearest' })
 
 // ACHT1400 — cadre commun à « Par étape » et « Liste » : titre, filtres à pastilles,
-// sélecteur de vue, message « rien à montrer » et pied (légende, lien « Tableau »).
+// sélecteur de vue, message « rien à montrer » et pied (légende).
 export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTous, onVue, restreint = false, attente = false, aucun = null, bandeau, aide, children, filtre: filtreImpose, onFiltre }) {
   // La page tient la pastille pour qu'elle suive les vues ; sans elle, état local.
   const [filtreLocal, setFiltreLocal] = useState('tous')
@@ -682,10 +691,6 @@ export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTo
       <div className="cte-legende">
         <span className="cte-legende-texte">
           {aide}
-          {onVue && (
-            <button type="button" className="cte-lien cte-tableau" onClick={() => onVue('tableau')}
-              title="Export Excel, actions groupées, calendrier">Tableau complet</button>
-          )}
         </span>
         {Object.entries(NIVEAUX).map(([niveau, mot]) => <span key={niveau}><Forme niveau={niveau} taille={11} />{mot}</span>)}
       </div>

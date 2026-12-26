@@ -15,7 +15,7 @@ from apps.installations.models import Installation
 from core.selectors import get_company_object
 
 from . import builders
-from .selectors import attestation_ouverte, motif_du_refus
+from .selectors import motif_du_refus
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
     OpenApiParameter, extend_schema, inline_serializer)
@@ -160,7 +160,8 @@ class AttestationView(_BaseDocumentView):
         responses=_PDF)
     def get(self, request, pk):
         chantier = _get_chantier_or_404(request, pk)
-        if not attestation_ouverte(chantier, request.user):
+        from apps.installations.selectors import scoper_chantiers  # ADOC202 : portée propriétaire seule (D-ADOC-VER4-1)
+        if not scoper_chantiers(Installation.objects.filter(pk=chantier.pk), request.user).exists():
             return Response({'detail': 'Attestation réservée aux responsables du chantier.'},
                             status=status.HTTP_403_FORBIDDEN)
         attestation_type = request.query_params.get('type', 'installation')

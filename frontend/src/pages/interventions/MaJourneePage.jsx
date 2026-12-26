@@ -232,9 +232,14 @@ function usePrenom() {
   return useSyncExternalStore(store?.subscribe ?? sansAbonnement,
     () => String(store?.getState().auth?.user?.first_name ?? '').trim())
 }
+// ACHT1953 — le compte connecté, LU À L'INSTANT : le tampon GPS le relit avant chaque envoi.
+const useLireCompte = () => {
+  const store = useContext(ReactReduxContext)?.store
+  return useCallback(() => store?.getState().auth?.user?.id ?? null, [store])
+}
 const useIdCompte = () => {
   const store = useContext(ReactReduxContext)?.store
-  return useSyncExternalStore(store?.subscribe ?? sansAbonnement, () => store?.getState().auth?.user?.id ?? null)
+  return useSyncExternalStore(store?.subscribe ?? sansAbonnement, useLireCompte())
 }
 // Accord GPS gardé pour la lecture hors ligne : au nom du COMPTE, vidé à chaque déconnexion
 // (`session-bridge.js::PREFIXES_VIDES_A_LA_DECONNEXION`). Sans compte connu, rien n'est gardé ni lu.
@@ -949,7 +954,8 @@ export default function MaJourneePage() {
   // fermée hors ligne (le suivi s'est démonté à « terminée ») : envoyées à
   // l'ouverture de la page et au retour du réseau, une fois la tournée LUE : elle
   // dit jusqu'à quand une position est acceptée (avant elle, un 409 à l'ouverture).
-  useEffect(() => { if (tourneeServie) viderTamponsGpsEnAttente(tourneeServie) }, [tourneeServie])
+  const lireCompte = useLireCompte()
+  useEffect(() => { if (tourneeServie) viderTamponsGpsEnAttente(tourneeServie, lireCompte) }, [tourneeServie, lireCompte])
   useEffect(() => {
     // Une lecture ratée est déjà relancée au retour du réseau, plus haut.
     const enLigne = () => { if (!aRelire) load() }
@@ -1158,7 +1164,7 @@ export default function MaJourneePage() {
           <div className="ch-journee__gps">
             {/* L'accord de la personne connectée décide seul ; donné ici, il l'emporte aussi sur une
                 tournée lue avant lui (T4-J4). Pas encore de réponse : ni suivi, ni puce. */}
-            <GpsTrackingToggle key={sessionGps.id} compact
+            <GpsTrackingToggle key={`${compte}-${sessionGps.id}`} compact lireCompte={lireCompte}
               intervention={{ ...sessionGps, gps_consentement: consentementGps?.statut !== 'actif'
                 ? consentementGps?.statut ?? null
                 : sessionGps.gps_consentement === 'a_accepter' ? 'actif' : sessionGps.gps_consentement }}
@@ -1192,7 +1198,7 @@ export default function MaJourneePage() {
         onFermer={() => setVolet(null)}>
         {voletSeries && (
           <div className="ch-journee__series">
-            <SerialsPanel intervention={voletSeries} onChanged={load} />
+            <SerialsPanel intervention={voletSeries} onChanged={load} terrain />
           </div>)}
       </VoletSurPlace>
       <VoletSurPlace titre="Photos du jour" ouvert={volet?.tab === 'photos'}
@@ -1200,7 +1206,7 @@ export default function MaJourneePage() {
         onFermer={() => setVolet(null)}>
         {volet?.tab === 'photos' && (
           <div className="ch-journee__series">
-            <PhotosPanel intervention={volet.stop} onChanged={load} />
+            <PhotosPanel intervention={volet.stop} onChanged={load} terrain />
           </div>)}
       </VoletSurPlace>
       <VoletSurPlace titre="Check-list" ouvert={volet?.tab === 'checklist'}
@@ -1209,7 +1215,7 @@ export default function MaJourneePage() {
         {volet?.tab === 'checklist' && (
           <div className="ch-journee__series">
             {volet.stop.installation
-              ? <ChantierChecklist installationId={volet.stop.installation} onChanged={load} />
+              ? <ChantierChecklist installationId={volet.stop.installation} intervention={volet.stop} onChanged={load} />
               : <p role="status">Cette intervention n'est rattachée à aucun chantier : pas de check-list à cocher.</p>}
           </div>)}
       </VoletSurPlace>
@@ -1656,8 +1662,8 @@ function InterventionFlowSheet({
           <TabsContent value="safety" forceMount hidden={tab !== 'safety'}><SafetyPanel intervention={interv} onChanged={panelChanged} /></TabsContent>
           <TabsContent value="fiche" forceMount hidden={tab !== 'fiche'}><FichePanel intervention={interv} onChanged={panelChanged} /></TabsContent>
           <TabsContent value="plan" hidden={tab !== 'plan'}><PlanPoseTerrain installationId={interv.installation} /></TabsContent>
-          <TabsContent value="photos" forceMount hidden={tab !== 'photos'}><PhotosPanel intervention={interv} onChanged={panelChanged} /></TabsContent>
-          <TabsContent value="serials" forceMount hidden={tab !== 'serials'}><SerialsPanel intervention={interv} onChanged={panelChanged} /></TabsContent>
+          <TabsContent value="photos" forceMount hidden={tab !== 'photos'}><PhotosPanel intervention={interv} onChanged={panelChanged} terrain /></TabsContent>
+          <TabsContent value="serials" forceMount hidden={tab !== 'serials'}><SerialsPanel intervention={interv} onChanged={panelChanged} terrain /></TabsContent>
           <TabsContent value="conso" forceMount hidden={tab !== 'conso'}><ConsommationPanel intervention={interv} onChanged={panelChanged} /></TabsContent>
           <TabsContent value="memos" forceMount hidden={tab !== 'memos'}><MemosPanel intervention={interv} onChanged={panelChanged} /></TabsContent>
           <TabsContent value="reserves" forceMount hidden={tab !== 'reserves'}><ReservesPanel intervention={interv} onChanged={panelChanged} /></TabsContent>
@@ -1733,7 +1739,7 @@ export function FinDeJourneePage() {
         <p className="p-4 text-sm">Cette intervention n'est pas dans votre journée.{' '}
           <Link to="/ma-journee" className="underline">Ma journée</Link></p>
       ) : (
-        <FinDeJournee stop={stop} date={today} indiceStatut={indiceStatut}
+        <FinDeJournee stop={stop} arretsDuJour={rows} date={today} indiceStatut={indiceStatut}
           onRetour={() => navigate('/ma-journee')} onTerminee={onFieldChanged}
           onCompleter={(s) => navigate(`/ma-journee/sur-le-toit/${s.id}`)} />
       )}

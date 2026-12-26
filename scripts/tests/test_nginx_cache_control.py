@@ -404,6 +404,10 @@ AUTH_JETON = ROOT / "backend" / "django_core" / "apps" / "taches" / "auth_jeton.
 JETON_FLUX = "tqf_EXEMPLEjetonFACTICE0123456789abcdefghijklm"
 JETON_CAPTURE = "tqc_EXEMPLEcaptureFACTICE0123456789abcdefghijk"
 FLUX = "/api/django/taches/flux/"
+# ACHT1921 — liens publics d'un chantier : jeton sans préfixe d'usage.
+JETON_CHANTIER = "EXEMPLE-jeton_FACTICE0123456789abcdefghijkl"
+CHANTIERS = "/api/django/public/installations/"
+URLS_CHANTIERS = ROOT / "backend" / "django_core" / "apps" / "installations" / "public_urls.py"
 # Variables nginx qui portent l'adresse (ou un morceau) telle que le client l'a envoyée.
 ADRESSES_BRUTES = {
     "request", "request_uri", "uri", "document_uri", "args", "query_string",
@@ -477,6 +481,15 @@ def motifs_django():
             except (ValueError, KeyError):
                 pass
     raise AssertionError("CHEMINS_SENSIBLES introuvable dans apps/taches/auth_jeton.py")
+
+
+def routes_a_jeton_des_chantiers():
+    """Les adresses `path('…<str:token>…')` d'apps/installations/public_urls.py, lues
+    sans importer Django ; `<int:…>` y vaut 7."""
+    arbre = ast.parse(URLS_CHANTIERS.read_text(encoding="utf-8"))
+    routes = [n.args[0].value for n in ast.walk(arbre)
+              if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "path"]
+    return [re.sub(r"<int:\w+>", "7", r) for r in routes if "<str:token>" in r]
 
 
 def masque_django(texte, occurrences=0):
@@ -611,6 +624,38 @@ class JournalJetonMasqueTests(unittest.TestCase):
             attendu = masque_django(ligne, occurrences=1)
             self.assertEqual(self._requete(ligne), attendu, ligne)
             self.assertEqual(self._referent(ligne), attendu, ligne)
+
+    def test_jeton_des_liens_publics_de_chantier_masque(self):
+        """ACHT1921 — chaque route à jeton de `apps/installations/public_urls.py`, et les
+        pages de l'écran qui les ouvrent : jamais le jeton dans le journal d'accès, ni en
+        requête ni en Referer ; aucun journal d'erreurs sur ces routes."""
+        routes = routes_a_jeton_des_chantiers()
+        for nom in ("intervention/", "photo-client/", "intervention-rapport/"):
+            self.assertTrue([r for r in routes if r.startswith(nom)], nom)
+        adresses = [CHANTIERS + route for route in routes]
+        adresses += ["/intervention/<str:token>", "/intervention-rapport/<str:token>?imprimer=1"]
+        for adresse in adresses:
+            for forme in (adresse, adresse.replace("/", "%2F")):
+                recue, ecrite = (f"GET {forme.replace('<str:token>', j)} HTTP/1.1"
+                                 for j in (JETON_CHANTIER, "<jeton>"))
+                self.assertEqual(self._requete(recue), ecrite)
+                self.assertEqual(self._referent(recue), ecrite)
+        # Un lien de chantier et un jeton d'agenda sur la même ligne : les deux partent.
+        double = f"GET {CHANTIERS}intervention/{JETON_CHANTIER}/?q={JETON_FLUX} HTTP/1.1"
+        self.assertEqual(self._requete(double),
+                         f"GET {CHANTIERS}intervention/<jeton>/?q=tqf_<jeton> HTTP/1.1")
+        # Un numéro d'intervention n'est pas un secret : la ligne sort inchangée.
+        interne = "GET /api/django/installations/intervention/1234/ HTTP/1.1"
+        self.assertEqual(self._requete(interne), interne)
+
+        server = server_principal(self.arbre)
+        motif, lien = location_pour(server, f"{CHANTIERS}intervention/{JETON_CHANTIER}/")
+        self.assertEqual(motif, CHANTIERS)
+        self.assertIn(("^~", CHANTIERS), [(mod, m) for mod, m, _ in locations(server)])
+        directives = [(n, a) for n, a, _ in lien]
+        self.assertEqual([a for n, a in directives if n == "error_log"], [["/dev/null"]])
+        _, api = location_pour(server, "/api/django/crm/leads/")
+        self.assertEqual([d for d in directives if d[0] != "error_log"], [(n, a) for n, a, _ in api])
 
     def test_flux_sans_journal_d_erreurs_memes_reglages_que_l_api(self):
         server = server_principal(self.arbre)

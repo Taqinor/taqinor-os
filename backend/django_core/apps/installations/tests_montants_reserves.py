@@ -279,10 +279,25 @@ class AutresLecteursTests(_Socle, TestCase):
             self.assertEqual(r.status_code, 204, user.username)
             self.assertFalse(VoiceMemo.objects.filter(pk=sien.pk).exists())
 
-    def test_p48_01_un_memo_sans_montant_se_modifie_donc_se_supprime(self):
-        memo = self._memo('Rail coupé au bon repère.', self.resp)
-        self.assertIs(self._peut_supprimer(self.tech, memo), True)
-        self.assertEqual(self._supprimer_memo(self.tech, memo).status_code, 204)
+    def test_acht1965_chacun_supprime_ses_memos_le_bureau_tous(self):
+        """D-CHL5-60 (b). ROUGE sans la correction : le Technicien supprimait
+        le mémo sans montant du bureau (204)."""
+        from apps.installations.models import VoiceMemo
+        texte = 'Rail coupé au bon repère.'
+        for auteur in (self.resp, None):   # du bureau, puis sans auteur connu
+            memo = self._memo_sonore(texte, auteur)
+            self.assertIs(self._peut_supprimer(self.tech, memo), False)
+            par_la_photo = _api(self.tech).post(
+                f'{BASE}/interventions/{self.iv.id}/supprimer-photo/', {'photo': memo.audio_id}, format='json')
+            for r in (self._supprimer_memo(self.tech, memo), par_la_photo):
+                self.assertEqual(r.status_code, 403, getattr(r, 'data', r))
+                self.assertEqual(r.data['code'], 'droit_manquant')
+                self.assertIn("pas enregistré ce mémo", r.data['detail'])
+            self.assertTrue(VoiceMemo.objects.filter(pk=memo.pk, audio_id=memo.audio_id).exists())
+        for user, auteur in ((self.tech, self.tech), (self.resp, self.tech), (self.directeur, None)):
+            memo = self._memo(texte, auteur)
+            self.assertIs(self._peut_supprimer(user, memo), True, user.username)
+            self.assertEqual(self._supprimer_memo(user, memo).status_code, 204, user.username)
 
     def _lignes(self, user):
         r = _api(user).get(f'{BASE}/interventions/{self.iv.id}/historique/')
@@ -291,7 +306,7 @@ class AutresLecteursTests(_Socle, TestCase):
 
     def test_la_suppression_d_un_memo_garde_qui_quand_et_le_texte(self):
         for user, texte in ((self.tech, 'Rail coupé au bon repère.'), (self.resp, TEXTE)):
-            memo = self._memo(texte, self.resp)
+            memo = self._memo(texte, user)
             marque = f'voicememo:{memo.pk}:transcript'
             self.assertEqual(self._supprimer_memo(user, memo).status_code, 204)
             ligne, = [x for x in self._lignes(self.directeur) if x['field'] == marque]
@@ -306,7 +321,7 @@ class AutresLecteursTests(_Socle, TestCase):
         self.assertIn('Carrelage fendu', vue['body'])
 
     def test_un_memo_sans_texte_le_dit_dans_l_historique(self):
-        memo = self._memo('', self.resp)
+        memo = self._memo('', self.tech)
         self.assertEqual(self._supprimer_memo(self.tech, memo).status_code, 204)
         self.assertIn('sans texte', self._lignes(self.directeur)[0]['body'])
 
@@ -548,8 +563,8 @@ class AutresLecteursTests(_Socle, TestCase):
         memo.refresh_from_db()   # intact
         self.assertEqual(memo.audio_id, son)
         self.assertEqual(self._supprimer(self.directeur, 'supprimer-photo', photo=son), 204)
-        for texte, auteur in ((TEXTE, self.tech), ('Goulotte à refixer.', self.resp)):
-            memo = self._memo_sonore(texte, auteur)
+        for texte in (TEXTE, 'Goulotte à refixer.'):
+            memo = self._memo_sonore(texte, self.tech)
             self.assertEqual(self._supprimer(self.tech, 'supprimer-photo', photo=memo.audio_id), 204)
 
     def test_supprimer_photo_a_legende_reservee(self):

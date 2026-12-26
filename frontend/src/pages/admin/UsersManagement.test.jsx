@@ -271,12 +271,16 @@ describe('UsersManagement — DataTable (J145)', () => {
     }
     const fiche = await ouvrir('patron')
     const champ = fiche.querySelector('#edit-password')
+    const courriel = fiche.querySelector('#edit-email')
     if (eteint) {
+      expect(courriel).toBeDisabled()
+      expect(courriel).toHaveAccessibleDescription(/change l'adresse e-mail d'un Directeur/)
       expect(champ).toBeDisabled()
       expect(fiche.querySelector('#edit-password2')).toBeDisabled()
       expect(champ).toHaveAccessibleDescription(/demandez à un autre Directeur/)
     } else {
       expect(champ).toBeEnabled()
+      expect(courriel).toBeEnabled()
       expect(within(fiche).queryByText(/Seul un Directeur réinitialise/)).toBeNull()
     }
     await user.click(within(fiche).getByRole('button', { name: 'Annuler' }))

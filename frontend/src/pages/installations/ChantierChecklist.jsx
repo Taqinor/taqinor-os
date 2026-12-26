@@ -27,6 +27,8 @@ import CameraCapture from '../../features/pwa/CameraCapture'
 import {
   withOfflineFallback, FIELD_OPS,
 } from '../../features/installations/offline/fieldOutbox'
+import { usePhotoSecurite } from '../../features/installations/terrain/photoSecurite'
+import AvisPhotoSecurite from '../../features/installations/terrain/AvisPhotoSecurite'
 import { direRefus, lireCoches, pointsAvecCoches, useSaisiesEnAttente } from '../../features/installations/terrain/saisiesEnAttente'
 
 // Même calcul que le serveur (`completion`), refait seulement quand des coches attendent.
@@ -56,14 +58,33 @@ async function lireChecklist(id) {
   return { data, copieDe, coches, points: pointsAvecCoches(data.items ?? [], coches) }
 }
 
+function PhotosEtape({ item, ouverte, ferme, onOuvrir }) {
+  if (ouverte) {
+    return (
+      <Button type="button" size="sm" variant="ghost" className="min-w-12 shrink-0 gap-1" disabled={ferme}
+        aria-label={`Photos — ${item.libelle}`} onClick={onOuvrir}>
+        <Camera className="size-4" aria-hidden="true" />
+        {item.photos_count > 0 ? item.photos_count : ''}
+      </Button>
+    )
+  }
+  return item.photos_count > 0 && (
+    <span className="shrink-0 text-xs text-muted-foreground">
+      {item.photos_count} photo{item.photos_count > 1 ? 's' : ''}
+    </span>
+  )
+}
+
 export default function ChantierChecklist({
-  installationId, installation, produits, series = [], interventionSeries = [], onChanged,
+  installationId, installation, produits, series = [], interventionSeries = [], onChanged, intervention,
 }) {
   // Droit servi par le serveur : sans lui, l'étape et son état se lisent, sans case ni saisie de série.
   const peutCocher = ecritureOuverte(installation, 'cocher_checklist')
   const Ligne = peutCocher ? 'label' : 'div'
   // La photo est déposée PUIS rattachée à l'étape : il faut les deux droits, sinon un fichier resterait orphelin.
   const peutPhotographier = ecritureOuverte(installation, 'checklist_photo') && ecritureOuverte(installation, 'joindre')
+  // Ouverte pendant une intervention, la photo d'étape attend la sécurité signée ; depuis la fiche du bureau, non.
+  const securite = usePhotoSecurite(peutPhotographier ? intervention?.id : null)
   const [items, setItems] = useState([])
   const [completion, setCompletion] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -224,6 +245,7 @@ export default function ChantierChecklist({
         </p>
       ) : (
         <div className="flex flex-col">
+          <AvisPhotoSecurite photo={securite} />
           {items.map((item) => {
             // Revue chantier 26/10/2026 — étape à photo obligatoire sans
             // photo : le serveur refuse la coche (409) ; l'écran le dit avant.
@@ -273,21 +295,8 @@ export default function ChantierChecklist({
                 </Ligne>
                 {/* NTMOB11 — capture multi-photos horodatées géotaguées pour
                     cette étape précise (indépendant du cochage). */}
-                {peutPhotographier ? (
-                  <Button
-                    type="button" size="sm" variant="ghost"
-                    className="min-w-12 shrink-0 gap-1"
-                    aria-label={`Photos — ${item.libelle}`}
-                    onClick={() => setPhotoCle((prev) => prev === item.cle ? null : item.cle)}
-                  >
-                    <Camera className="size-4" aria-hidden="true" />
-                    {item.photos_count > 0 ? item.photos_count : ''}
-                  </Button>
-                ) : item.photos_count > 0 && (
-                  <span className="shrink-0 text-xs text-muted-foreground">
-                    {item.photos_count} photo{item.photos_count > 1 ? 's' : ''}
-                  </span>
-                )}
+                <PhotosEtape item={item} ouverte={peutPhotographier} ferme={securite.ferme}
+                  onOuvrir={() => setPhotoCle((prev) => prev === item.cle ? null : item.cle)} />
               </div>
               {erreurs[item.cle] && (
                 <p role="alert" className="ml-9 text-xs text-destructive">
@@ -312,7 +321,7 @@ export default function ChantierChecklist({
                 </div>
               )}
               {/* NTMOB11 — panneau de capture multi-photos, fermé par défaut. */}
-              {peutPhotographier && photoCle === item.cle && (
+              {peutPhotographier && !securite.ferme && photoCle === item.cle && (
                 <div className="ml-7 mt-1.5">
                   <CameraCapture
                     multiple

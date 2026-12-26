@@ -216,6 +216,16 @@ def _activity_summary(act, user=None):
         *(_avant_apres(act, user)))
 
 
+def _resume_reglage(log, user):
+    """Résumé d'une ligne du journal des paramètres. Commission et prix cible :
+    le changement est dit, ses valeurs vont au Directeur seul."""
+    from apps.parametres.montants_reglages import VALEUR_RESERVEE, valeur_de_journal_reservee
+    libelle = log.field_label or log.field or log.section
+    if valeur_de_journal_reservee(log.field, user):
+        return f'{libelle} : modifié ({VALEUR_RESERVEE})'
+    return _field_change(libelle, *_avant_apres(log, user))
+
+
 def _username(user):
     return getattr(user, 'username', '') if user else ''
 
@@ -252,7 +262,6 @@ def audit_log(request):
     from apps.ventes.models import DevisActivity
     from apps.installations.models import InstallationActivity
     from apps.sav.models import TicketActivity
-    from apps.parametres.journal_montants import lignes_lisibles
     from apps.parametres.models import SettingsAuditLog
 
     type_filter = request.query_params.get('type')
@@ -331,16 +340,13 @@ def audit_log(request):
     # SettingsAuditLog : même format de changement que le chatter (L16) via le
     # helper unique `_field_change`. Pas de cible profonde (réglage de société).
     if not type_filter or type_filter == 'parametres':
-        # D-CHL5-65 : les lignes fermées ne prennent pas de place dans la limite.
-        for log in (lignes_lisibles(SettingsAuditLog.objects.filter(**co), request.user)
+        for log in (SettingsAuditLog.objects.filter(**co)
                     .select_related('user')[:limit]):
             if since and log.timestamp.date() < since:
                 continue
             if not _user_match(log.user):
                 continue
-            summary = _field_change(
-                log.field_label or log.field or log.section,
-                *(_avant_apres(log, request.user)))
+            summary = _resume_reglage(log, request.user)
             items.append({
                 'date': log.timestamp.isoformat(),
                 'user': _username(log.user),

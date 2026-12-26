@@ -70,6 +70,23 @@ class RdvTraceTests(TestCase):
         self.rdv.refresh_from_db()
         self.assertFalse(self.rdv.reminder_sent)
 
+    def test_dchl574_second_rendez_vous_demande_confirmation(self):
+        """D-CHL5-74 — un second rendez-vous remplace la visite : 409 et rien
+        d'écrit sans ``replanifier``, 201 avec."""
+        corps = {'lead': self.lead.pk, 'scheduled_at': (
+            timezone.now() + datetime.timedelta(days=6)).isoformat()}
+        refus = self.api.post(URL, corps, format='json')
+        self.assertEqual(refus.status_code, 409, refus.content)
+        self.assertEqual(refus.data['code'], 'visite_existante')
+        avant = self.rdv.scheduled_at
+        self.rdv.refresh_from_db()
+        self.assertEqual(self.rdv.scheduled_at, avant)
+        self.assertEqual(Appointment.objects.filter(lead=self.lead).count(), 1)
+        accord = self.api.post(URL, {**corps, 'replanifier': True},
+                               format='json')
+        self.assertEqual(accord.status_code, 201, accord.content)
+        self.assertNotIn('replanifier', accord.data)
+
     def test_suppression_tracee(self):
         resp = self.api.delete(f'{URL}{self.rdv.pk}/')
         self.assertIn(resp.status_code, (200, 204), resp.content)

@@ -21,8 +21,7 @@ from django.contrib.contenttypes.models import ContentType
 from .models import AuditLog
 
 
-def reconstruct_as_of(instance_or_ct, object_id=None, dt=None, *, company=None,
-                      caches=frozenset()):
+def reconstruct_as_of(instance_or_ct, object_id=None, dt=None, *, company=None):
     """Reconstruit les valeurs de champs suivis d'un objet à la date ``dt``.
 
     Deux formes d'appel :
@@ -35,8 +34,7 @@ def reconstruct_as_of(instance_or_ct, object_id=None, dt=None, *, company=None,
     "covered_changes": int}`` — ``fields`` ne contient que les champs pour
     lesquels au moins un diff structuré a été trouvé ≤ ``dt``. Company-scopé
     quand ``company`` est fourni (ou dérivée de l'instance) : une entrée
-    d'une autre société n'est jamais utilisée. ``caches`` : champs fermés au
-    lecteur, ni restitués ni comptés.
+    d'une autre société n'est jamais utilisée.
     """
     if dt is None:
         from django.utils import timezone
@@ -75,7 +73,7 @@ def reconstruct_as_of(instance_or_ct, object_id=None, dt=None, *, company=None,
                 new = change.get('new')
             except AttributeError:
                 continue
-            if not field or field in caches:
+            if not field:
                 continue
             # ASEC8 — un champ secret n'est jamais restitué en clair (même une
             # ligne écrite avant le caviardage).

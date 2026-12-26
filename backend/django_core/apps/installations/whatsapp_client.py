@@ -31,7 +31,8 @@ DETAILS_REFUS = {
 def refus_de_contact(installation):
     """``None`` si on peut écrire au client du chantier, sinon la clé de
     ``DETAILS_REFUS``. Garde illisible (pas de chantier, exception) : refus,
-    dit comme tel, jamais « opposé ». Lecture pure, ne lève jamais."""
+    dit comme tel, jamais « opposé ». Une liste appelle d'abord
+    ``partager_oppositions`` (ACHT1923). Lecture pure, ne lève jamais."""
     try:
         if installation is None:
             return CODE_CONTACT_NON_VERIFIE
@@ -75,7 +76,7 @@ def numero_du_chantier(installation):
     fiche : contact du site, client, puis lead (WhatsApp, téléphone ; le lead du
     devis est recopié sur le chantier à sa création). SANS la garde de contact
     ni le droit sur les coordonnées : l'appelant les applique
-    (``contact_du_chantier`` ici, ``telephone_servi_au_terrain`` sur la fiche).
+    (``_lien_ou_motif`` ici, ``telephone_servi_au_terrain`` sur la fiche).
     Aucune requête si ``client`` et ``lead`` sont chargés."""
     client = installation.client if installation.client_id else None
     lead = installation.lead if installation.lead_id else None
@@ -83,16 +84,6 @@ def numero_du_chantier(installation):
             or _texte(getattr(client, 'telephone', None))
             or _texte(getattr(lead, 'whatsapp', None))
             or _texte(getattr(lead, 'telephone', None)))
-
-
-def contact_du_chantier(installation):
-    """``{'numero', 'motif'}`` : le numéro à qui écrire, ou pourquoi il n'y en a
-    pas. Client opposé (loi 09-08) : aucun numéro, le motif du refus."""
-    from apps.crm.selectors import MOTIF_CONTACT_REFUSE, peut_contacter
-    if not peut_contacter(installation):
-        return {'numero': None, 'motif': MOTIF_CONTACT_REFUSE}
-    numero = numero_du_chantier(installation)
-    return {'numero': numero, 'motif': None if numero else MOTIF_SANS_NUMERO}
 
 
 def _lien_ou_motif(installation, message):
@@ -118,6 +109,88 @@ def lien_whatsapp_client(installation, message):
     if url is None:
         raise ConflitEtat(motif)
     return url
+
+
+def _bonjour(installation):
+    """« Bonjour M. Alaoui, » : la salutation de la page de suivi ; « Bonjour, »
+    quand elle ne nomme personne."""
+    from .suivi_client import _salutation
+    appel = (_salutation(installation) or {}).get('appel')
+    return f'Bonjour {appel},' if appel else 'Bonjour,'
+
+
+def _message_reserve_levee(bonjour, description):
+    """La description telle qu'un document du client la dit : sans montant."""
+    from core.texte_libre import pour_document
+    point = ' '.join((pour_document(description) or '').split())
+    if not point:
+        return f'{bonjour} un point noté sur votre installation est réglé.'
+    return f'{bonjour} le point noté sur votre installation est réglé : « {point} ».'
+
+
+def _lien_du_dossier(installation, request):
+    """L'adresse que le client peut DÉJÀ ouvrir : son espace s'il a un compte
+    actif, sinon sa page de suivi déjà créée, et seulement si elle n'ouvre
+    aucun document de la vente (D-CHL5-47 : jamais un document à montants sur
+    un lien sans compte). ``None`` sinon ; aucun lien n'est créé ici."""
+    from apps.portail.selectors import acces_portail_client
+
+    from .field_services import url_page_client
+    from .suivi_client import _documents_de_la_vente, _jeton_servi
+    if acces_portail_client(installation.company_id, installation.client_id):
+        return url_page_client('/portail/client', request)
+    jeton = _jeton_servi(installation)
+    if not jeton or any(
+            d['url'] for d in _documents_de_la_vente(installation, None, jeton, None)):
+        return None
+    return url_page_client(f'/intervention/{jeton}', request)
+
+
+def _message_dossier(installation, bonjour, request):
+    """D-CHL5-44 — ``(message, motif)`` : ``(None, None)`` tant que la réception
+    n'est pas signée ; un motif quand une pièce obligatoire manque (on ne dit
+    pas « prêt » d'un dossier incomplet). Aucun document n'est nommé."""
+    from .selectors_recette import pv_reception_signe
+    if not pv_reception_signe(installation):
+        return None, None
+    from .services import assemble_handover_pieces
+    manquent = [p['libelle'] for p in assemble_handover_pieces(installation)['pieces']
+                if p['obligatoire'] and not p['present']]
+    if manquent:
+        return None, f"il manque au dossier : {', '.join(manquent)}"
+    lien = _lien_du_dossier(installation, request)
+    suite = (f'Vous pouvez suivre votre chantier ici : {lien}' if lien
+             else 'Répondez à ce message pour nous dire comment vous souhaitez le recevoir.')
+    return (f'{bonjour} la réception de votre installation est signée et '
+            f'votre dossier est prêt. {suite}'), None
+
+
+def messages_de_reception(installation, reserves, user, request=None):
+    """D-CHL5-43, D-CHL5-44 — les messages au client que la Réception tient
+    prêts, UN toucher chacun, rien ne part seul : ``{motif, reserves_levees:
+    [{reserve, wa_url}], dossier: {wa_url, motif} | None}``. ``reserves`` :
+    celles que sert ``reserves_de_reception`` ; une réserve retirée n'a pas de
+    message. ``motif`` : pourquoi aucun lien n'est possible.
+    ``None`` sur un chantier annulé ou pour qui n'écrit pas au client."""
+    from apps.crm.selectors import MOTIF_CONTACT_REFUSE, peut_contacter
+    from apps.ventes.utils.whatsapp import build_wa_url
+
+    from .permissions import peut_ecrire_au_client
+    if installation.annule or not peut_ecrire_au_client(user):
+        return None
+    numero = numero_du_chantier(installation)
+    motif = (MOTIF_CONTACT_REFUSE if not peut_contacter(installation) else MOTIF_SANS_NUMERO if not numero
+             else None if build_wa_url(numero, '') else MOTIF_NUMERO_INUTILISABLE)
+    if motif:
+        return {'motif': motif, 'reserves_levees': [], 'dossier': None}
+    bonjour = _bonjour(installation)
+    texte, manque = _message_dossier(installation, bonjour, request)
+    dossier = {'wa_url': texte and build_wa_url(numero, texte[:LONGUEUR_MAX_MESSAGE]),
+               'motif': manque} if texte or manque else None
+    return {'motif': None, 'dossier': dossier, 'reserves_levees': [
+        {'reserve': r['id'], 'wa_url': build_wa_url(
+            numero, _message_reserve_levee(bonjour, r['description'])[:LONGUEUR_MAX_MESSAGE])}
+        for r in reserves if r['statut'] == 'resolue' and not r['retrait']]}
 
 
 def corps_lien_rapport(interv, request):

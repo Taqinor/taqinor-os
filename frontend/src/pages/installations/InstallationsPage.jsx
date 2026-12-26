@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { useSearchParams } from 'react-router-dom'
-import { Download, ChevronLeft, ChevronRight, Link2 } from 'lucide-react'
+import { Download, ChevronLeft, ChevronRight, Link2, Table2 } from 'lucide-react'
 import { fetchInstallations, updateInstallation, upsertInstallation } from '../../features/installations/store/installationsSlice'
 import {
   EMPTY_FILTERS,
@@ -41,12 +41,14 @@ import { useDeepLinkId } from '../../hooks/useDeepLinkId'
 import { SelecteurVue } from '../../ui/SelecteurVue'
 import CelluleCalendrier from '../../ui/CelluleCalendrier'
 import { AJourModule, DansEnteteModule, ChampRechercheModule } from '../../features/installations/coque/EnteteModule'
-import { useCadrePlein } from '../../features/installations/coque/contexteCoque'
+import { useCadrePlein, useGesteDansPlus } from '../../features/installations/coque/contexteCoque'
 import VueEtatChantiers from './views/VueEtatChantiers'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
 import useEstTelephone from '../../hooks/useEstTelephone'
 
 const VIEW_KEY = 'taqinor.chantiers.view'
+// ACHT1950 — l'ancien écran (export, actions groupées, calendrier) s'ouvre depuis « Plus ».
+const TABLEAU_COMPLET = { label: 'Tableau complet', icon: <Table2 className="size-5" /> }
 const VALID_VIEWS = ['etape', 'liste', 'carte', 'tableau', 'kanban', 'calendrier']
 
 // VX218 — horodatage de la dernière visite de l'écran (localStorage), pour
@@ -527,8 +529,9 @@ export default function InstallationsPage() {
   // N4 — replanifier la pose via glisser-déposer sur le calendrier (le serveur
   // journalise le changement de date dans le chatter).
   // AERR30 — toast nommé + « Annuler » (appel inverse, patron PlanificationPage).
-  const replanifier = (inst, date) =>
-    dispatch(updateInstallation({ id: inst.id, data: { date_pose_prevue: date } })).unwrap()
+  // D-CHL5-52 — le serveur efface l'ancienne fin d'une pose reportée : défaire la rend.
+  const replanifier = (inst, date, fin) =>
+    dispatch(updateInstallation({ id: inst.id, data: { date_pose_prevue: date, ...(fin ? { date_pose_fin_prevue: fin } : {}) } })).unwrap()
   // ACHT1522 — une intervention de pose datée fait foi (`date_pose` servie) : la
   // date saisie du chantier ne la déplace pas. Le dire, sans rien laisser écrit,
   // plutôt qu'annoncer un déplacement que le calendrier ne montre pas.
@@ -544,14 +547,14 @@ export default function InstallationsPage() {
       await replanifier(inst, dateKey)
       const relue = datePoseDe((await refetch())?.find((it) => it.id === inst.id))
       if (relue && relue !== dateKey) {
-        await replanifier(inst, avant)
+        await replanifier(inst, avant, inst.date_pose_fin_prevue)
         await refetch()
         poseTenue(inst, relue)
         return
       }
       toastWithUndo({
         message: `Pose de ${inst.reference || `#${inst.id}`} déplacée au ${jourMois(dateKey)}`,
-        onUndo: () => replanifier(inst, avant).then(refetch).catch(() => { toast.error('Annulation impossible.'); refetch() }),
+        onUndo: () => replanifier(inst, avant, inst.date_pose_fin_prevue).then(refetch).catch(() => { toast.error('Annulation impossible.'); refetch() }),
       })
     } catch { toast.error('Replanification impossible.'); refetch() }
   }
@@ -621,6 +624,7 @@ export default function InstallationsPage() {
     })
   }
   const onClose = () => { setSelected(null); clearDeepLink() }
+  useGesteDansPlus(TABLEAU_COMPLET, vueComplete && ['etape', 'liste', 'carte'].includes(view), () => { onClose(); setView('tableau') })
   const onSaved = () => { refetch(); setSelected(null); clearDeepLink() }
   // C4 — « Mettre à jour » garde la fiche ouverte : on relit seulement la liste.
   const onEnregistre = () => { refetch() }

@@ -19,4 +19,5 @@ export const motDePasseReserve = (compte, estDirecteur) => {
     : compte.role_legacy === 'admin'
 }
 
+export const RAISON_COURRIEL_RESERVE = 'Seul un Directeur change l\'adresse e-mail d\'un Directeur : demandez à un autre Directeur.'
 export const RAISON_MOT_DE_PASSE_RESERVE = 'Seul un Directeur réinitialise le mot de passe d\'un Directeur : demandez à un autre Directeur.'

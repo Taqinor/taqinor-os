@@ -404,7 +404,7 @@ export const alerteConflit = (k, cartes, ligne) => (k.genre === 'absence' ? (k.p
   ? `${majuscule(String(enLettres(nbChantiers(k, cartes))))} chantiers le même jour` : `${enDouble(k)} : ${enLettres(nbChantiers(k, cartes))} chantiers`)
 // ACHT1901 (décision de Reda du 23/12) — météo à risque : pluie annoncée ou vent au-dessus
 // du seuil servi, un jour de pose ou de travail électrique. Bureau seulement : le serveur
-// sert `meteo` nul sans prévision ; ni ciel ni température ne sont servis, donc pas écrits.
+// sert `meteo` nul sans prévision.
 export const CAUSES_METEO = { pluie: 'Pluie', vent: 'Vent fort' }
 export const causesDe = (risques) => [...new Set(risques.flatMap((r) => r.causes ?? []))].map((k) => CAUSES_METEO[k]).filter(Boolean)
 
@@ -413,7 +413,11 @@ export const causesDe = (risques) => [...new Set(risques.flatMap((r) => r.causes
 // (`meteo.par_ville`, servi et écrit « météo de la ville »), jamais la météo d'une autre ville,
 // jamais « aucun risque » pour un chantier qu'on n'a pas pu lire (PLA6-M1), prévision
 // pas encore lue (huit jours, aujourd'hui compris), ou aucun risque annoncé. Les jours voisins
-// de même état se rejoignent. Ni ciel ni température : le serveur ne les sert pas.
+// de même état se rejoignent, sauf ceux dont le ciel est connu (`meteo.ciels`, ACHT1940).
+// ACHT1940 — « Soleil · 19° » : ce qui est servi, et rien d'autre ; '' quand rien n'est connu.
+export const CIELS = { soleil: 'Soleil', nuageux: 'Nuageux', brouillard: 'Brouillard', pluie: 'Pluie', neige: 'Neige', orage: 'Orage' }
+export const direDegres = (t) => (Number.isFinite(t) ? `${t}°` : null)
+export const direCiel = (c) => [CIELS[c.ciel], direDegres(c.temperature_c)].filter(Boolean).join(' · ')
 export const JOURS_DE_PREVISION = 7
 const EXPOSES = ['pose', 'raccordement', 'mise_en_service', 'reverification_62446']
 export function bandeMeteo(data, aujourdhui) {
@@ -427,11 +431,13 @@ export function bandeMeteo(data, aujourdhui) {
     const parVille = lus.size > 0
     const etat = risques.length ? 'risque' : !chantiers.length || date < aujourdhui ? 'vide' : date > horizon ? 'attente'
       : sans.length ? 'sans' : data.meteo ? 'calme' : 'attente'
+    // Le ciel ne se lit que sur un jour calme : ailleurs il ne sépare pas deux jours voisins.
+    const ciels = etat === 'calme' ? (data.meteo.ciels ?? []).filter((c) => c.date === date && direCiel(c)) : []
     const avant = l[l.length - 1]
-    if (avant?.etat === etat && etat !== 'risque' && avant.parVille === parVille) {
+    if (avant?.etat === etat && etat !== 'risque' && avant.parVille === parVille && !ciels.length && !avant.ciels.length) {
       avant.fin = i
       avant.sans.push(...sans.filter((c) => !avant.sans.some((x) => x.installation_id === c.installation_id)))
-    } else l.push({ etat, debut: i, fin: i, risques, sans: [...sans], parVille })
+    } else l.push({ etat, debut: i, fin: i, risques, sans: [...sans], parVille, ciels })
     return l
   }, [])
 }

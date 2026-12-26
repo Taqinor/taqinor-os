@@ -8,11 +8,6 @@ import { Table } from './Table'
 import { typeLabel, sortDocsDesc, dateLue } from './archiveDocs'
 import PdfPreviewSheet from '../../features/ventes/PdfPreviewSheet'
 
-// D4 — le serveur dit par pièce si SA route s'ouvre à ce compte (`pdf_permis`) :
-// un aperçu qui serait refusé n'est pas offert.
-const aUnPdf = (d) => d.has_pdf ?? !!d.download_url
-const apercuOffert = (d) => aUnPdf(d) && d.pdf_permis !== false
-
 // N32 — Archive documentaire (par client ou par chantier). Composant
 // réutilisable : agrège tous les documents générés (devis, factures, avoirs,
 // bons de commande + documents post-vente) et pointe vers les endpoints de
@@ -44,7 +39,7 @@ export default function DocumentsArchive({ kind, id }) {
           : await reportingApi.getArchiveClient(id)
         if (alive) setData(r.data)
       } catch {
-        if (alive) setError('Archive indisponible.')
+        if (alive) setError('La liste des documents n’a pas pu être lue. Réessayez dans un instant, ou demandez au bureau.')
       }
       if (alive) setLoading(false)
     }
@@ -102,8 +97,7 @@ export default function DocumentsArchive({ kind, id }) {
         <CardTitle>Documents</CardTitle>
         <div className="flex items-center gap-2">
           <Badge tone="neutral">{data.count}</Badge>
-          {/* D4 — l'export suit le droit que sa route exige. */}
-          {data.documents.length > 0 && data.export_permis !== false && (
+          {data.documents.length > 0 && (
             <Button variant="outline" size="sm" onClick={exportXlsx}
                     loading={exporting} disabled={exporting}>
               {!exporting && <Download />}
@@ -138,15 +132,16 @@ export default function DocumentsArchive({ kind, id }) {
                 key: 'action',
                 header: '',
                 align: 'right',
-                cell: (d) => (apercuOffert(d) ? (
+                cell: (d) => (!(d.has_pdf ?? !!d.download_url) ? (
+                  // L863 — bon de commande sans PDF : affordance claire.
+                  <span className="text-xs text-muted-foreground">Pas de PDF</span>
+                ) : d.peut_ouvrir === false ? (
+                  // Le serveur refuserait ce document à ce compte : pas de bouton qui échoue.
+                  <span className="text-xs text-muted-foreground">Pas accessible avec votre compte</span>
+                ) : (
                   <Button variant="outline" size="sm" onClick={() => setApercu(d)}>
                     <Eye /> Aperçu
                   </Button>
-                ) : (
-                  // L863 — bon de commande sans PDF : affordance claire.
-                  <span className="text-xs text-muted-foreground">
-                    {aUnPdf(d) ? 'Non ouvert à votre profil' : 'Pas de PDF'}
-                  </span>
                 )),
               },
             ]}

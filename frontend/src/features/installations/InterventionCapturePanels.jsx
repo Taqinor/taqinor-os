@@ -34,6 +34,8 @@ import { toastErreurNonAffichee } from '../../lib/toast'
 import { useConfirm } from '../../providers/confirm-context'
 import { phraseDuRefus, raisonEchec } from './terrain/raisonEchec'
 import { lireSecurite, lireSeries, lireSeriesAttendues } from './terrain/copieTerrain'
+import { usePhotoSecurite } from './terrain/photoSecurite'
+import AvisPhotoSecurite from './terrain/AvisPhotoSecurite'
 import { useSaisiesEnAttente } from './terrain/saisiesEnAttente'
 import { useSaisiesConsommees } from './terrain/useSaisiesConsommees'
 import { useQuantitesUtilisees } from './terrain/useQuantitesUtilisees'
@@ -177,7 +179,28 @@ export function useSuppressionAvecMotif(supprimer, apres) {
   return { busy, champ, remove: (cible) => envoyer(cible, '') }
 }
 
-export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
+// lot 2 (fid-tel) — un bouton en français, jamais le « Choose File » natif du navigateur ; le champ de fichier reste
+// celui lu par add(). La plaque se photographie sur place : elle attend la sécurité signée, le numéro non.
+function PhotoPlaque({ fileRef, nom, onNom, securite }) {
+  return (
+    <div className="flex flex-col gap-1 text-[13px]">
+      <span id="serie-plaque-libelle">Photo de la plaque</span>
+      <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" disabled={securite.ferme}
+        className="sr-only" tabIndex={-1} aria-labelledby="serie-plaque-libelle"
+        onChange={(e) => onNom(e.target.files?.[0]?.name ?? '')} />
+      <Button type="button" variant="secondary" disabled={securite.ferme} onClick={() => fileRef.current?.click()}>
+        <Camera className="size-4" aria-hidden="true" /> Choisir une photo
+      </Button>
+      <AvisPhotoSecurite photo={securite} />
+      <span className="text-muted-foreground" data-testid="serie-plaque-nom">
+        {nom || 'Aucune photo choisie'}
+      </span>
+    </div>
+  )
+}
+
+// `terrain` : l'écran de l'équipe sur place, où la photo de la plaque attend la signature de la sécurité.
+export function SerialsPanel({ intervention, onChanged, knownSeries = [], terrain = false }) {
   const id = intervention.id
   const [rows, setRows] = useState([])
   const [attendus, setAttendus] = useState(null)
@@ -197,6 +220,7 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
   const fileRef = useRef(null)
   // lot 2 (fid-tel) — nom de la photo de plaque choisie, dit en français.
   const [plaqueNom, setPlaqueNom] = useState('')
+  const securite = usePhotoSecurite(terrain && ecritureOuverte(intervention, 'ajouter_serial') ? id : null)
   // VX94 — refocus sur le premier champ après un ajout réussi (recette
   // `newCatRef` prouvée dans ProduitForm) : la saisie sérialisée au pouce
   // enchaîne sans viser « Ajouter » puis re-viser le champ.
@@ -449,20 +473,7 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
               onChange={(e) => setCarac((c) => ({ ...c, fabricant: e.target.value }))} />
           </div>
         </details>
-        {/* lot 2 (fid-tel) — un bouton en français, jamais le « Choose File »
-            natif du navigateur ; le champ de fichier reste celui lu par add(). */}
-        <div className="flex flex-col gap-1 text-[13px]">
-          <span id="serie-plaque-libelle">Photo de la plaque</span>
-          <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp"
-            className="sr-only" tabIndex={-1} aria-labelledby="serie-plaque-libelle"
-            onChange={(e) => setPlaqueNom(e.target.files?.[0]?.name ?? '')} />
-          <Button type="button" variant="secondary" onClick={() => fileRef.current?.click()}>
-            <Camera className="size-4" aria-hidden="true" /> Choisir une photo
-          </Button>
-          <span className="text-muted-foreground" data-testid="serie-plaque-nom">
-            {plaqueNom || 'Aucune photo choisie'}
-          </span>
-        </div>
+        <PhotoPlaque fileRef={fileRef} nom={plaqueNom} onNom={setPlaqueNom} securite={securite} />
         <Button size="sm" disabled={busy} onClick={add}>
           <Tag className="size-4" aria-hidden="true" /> Ajouter le relevé
         </Button>
@@ -807,7 +818,7 @@ export function MemosPanel({ intervention, onChanged }) {
             <div className="flex items-center justify-between gap-2">
               {m.audio_url && <InterventionLecteurSon src={m.audio_url} className="h-8 w-full min-w-0 max-w-[220px]" classeRepli="text-[12px] text-muted-foreground" />}
               {m.audio_reserve && <span className="text-[12px] text-muted-foreground">Enregistrement réservé au bureau</span>}
-              {/* P48-01 — le droit servi : qui ne peut pas modifier ce mémo n'a pas de corbeille. */}
+              {/* P48-01 — le droit servi : la corbeille n'est offerte qu'à qui la route laisse supprimer ce mémo. */}
               {m.peut_supprimer !== false && ecritureOuverte(intervention, 'supprimer_memo') && (
                 <button type="button" disabled={busy || suppression.busy} onClick={() => remove(m)}
                   title="Supprimer" className={CORBEILLE} aria-label={`Supprimer le mémo ${rang + 1}`}>

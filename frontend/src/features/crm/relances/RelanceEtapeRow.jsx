@@ -7,7 +7,7 @@ import {
   Badge, Button, Textarea, Input, Label,
 } from '../../../ui'
 import ScoreBadge from '../ScoreBadge'
-import { PRIORITE_LABELS } from '../stages'
+import { PRIORITE_LABELS, RAISON_WHATSAPP_OPPOSE } from '../stages'
 import { toastInfo } from '../../../lib/toast'
 import { formatDate } from '../../../lib/format'
 import { fuseauMaroc } from '../../../lib/dateLocale'
@@ -582,6 +582,7 @@ export default function RelanceEtapeRow({
   // Garde SYMÉTRIQUE : WhatsApp n'est plus un aller-retour réseau vers une
   // impasse que la ligne connaissait déjà (sauf touche e-mail, dont le bouton
   // ouvre le texte en place — aucun numéro requis).
+  const oppose = !toucheEmail && !!etape.lead_ne_plus_contacter
   const sansNumeroWhatsApp = !toucheEmail && !(etape.lead_whatsapp || etape.lead_telephone)
   const whatsappSeulement = etape.lead_contact_preference === 'whatsapp_only'
 
@@ -1196,7 +1197,7 @@ export default function RelanceEtapeRow({
             >
               <Mail className="size-3.5" /> E-mail
             </Button>
-          ) : (
+          ) : !oppose && (
             <Button
               size="sm" variant="outline" disabled={busy || sansNumeroWhatsApp}
               onClick={() => onOuvrirMessage(etape)}
@@ -1272,9 +1273,9 @@ export default function RelanceEtapeRow({
           {raisonSansNumero('Appeler')}
         </p>
       )}
-      {!readOnly && panel === '' && sansNumeroWhatsApp && (
+      {!readOnly && panel === '' && (oppose || sansNumeroWhatsApp) && (
         <p className="mt-1 text-right text-xs text-muted-foreground" data-testid="raison-whatsapp">
-          {raisonSansNumero('WhatsApp')}
+          {oppose ? RAISON_WHATSAPP_OPPOSE : raisonSansNumero('WhatsApp')}
         </p>
       )}
       {!readOnly && faitVerrouille && panel === '' && (

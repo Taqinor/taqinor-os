@@ -71,6 +71,12 @@
    "nom": "date_modification",
    "read_only": true,
    "required": false
+  },
+  {
+   "classe": "BooleanField",
+   "nom": "replanifier",
+   "read_only": false,
+   "required": false
   }
  ]
 }

@@ -807,3 +807,64 @@ describe('Rafale — chaque photo à son emplacement', () => {
     })
   })
 })
+
+describe('D-CHL5-75 — aucune photo de chantier avant la sécurité signée', () => {
+  const PHRASE = 'Photo possible une fois la sécurité signée.'
+  const consignes = (signe) => ({ data: { signe, items: [{ cle: 'epi', libelle: 'EPI portés', coche: true }] } })
+  const monter = (ui) => render(<MemoryRouter>{ui}</MemoryRouter>)
+  const gestes = () => [/Photo$/, /Rafale$/, /Caméra$/].map((name) => screen.getByRole('button', { name }))
+
+  beforeEach(() => {
+    reseau.mockReturnValue(true)
+    api.getPhotos.mockResolvedValue({ data: { autres: [], obligatoires_manquants: [],
+      groupes: { pendant: [{ cle: 'rails', libelle: 'Rails', obligatoire: false, photos: [] }] } } })
+    api.getSafety.mockResolvedValue(consignes(false))
+    for (const nom of ['getSerials', 'getSerialsAttendus']) api[nom].mockResolvedValue({ data: [] })
+  })
+
+  it('photos de l’équipe : les trois prises attendent et disent pourquoi', async () => {
+    monter(<PhotosPanel intervention={{ id: 77 }} terrain />)
+    expect(await screen.findByText(PHRASE)).toBeInTheDocument()
+    for (const geste of gestes()) expect(geste).toBeDisabled()
+  })
+
+  it('la signature, posée dans le panneau d’à côté, libère la photo sans quitter l’écran', async () => {
+    api.signerSafety.mockImplementation(async () => { api.getSafety.mockResolvedValue(consignes(true)); return { data: {} } })
+    monter(<><SafetyPanel intervention={{ id: 77 }} /><PhotosPanel intervention={{ id: 77 }} terrain /></>)
+    await screen.findByText(PHRASE)
+    await userEvent.click(await screen.findByRole('button', { name: 'Signer les consignes' }))
+    await waitFor(() => expect(screen.queryByText(PHRASE)).not.toBeInTheDocument())
+    for (const geste of gestes()) expect(geste).toBeEnabled()
+  })
+
+  it('sans réseau et sans consignes gardées, la photo reste possible', async () => {
+    api.getSafety.mockRejectedValue(new Error('Network Error'))
+    monter(<PhotosPanel intervention={{ id: 77 }} terrain />)
+    await screen.findByText('Rails')
+    await waitFor(() => { for (const geste of gestes()) expect(geste).toBeEnabled() })
+    expect(screen.queryByText(/^Photo possible/)).not.toBeInTheDocument()
+  })
+
+  it('erreur du serveur : la photo attend, et les consignes se relisent sur place', async () => {
+    api.getSafety.mockRejectedValueOnce({ response: { status: 500, data: {} } }).mockResolvedValue(consignes(true))
+    monter(<PhotosPanel intervention={{ id: 77 }} terrain />)
+    expect(await screen.findByText('Photo possible une fois les consignes lues.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Relire les consignes' }))
+    await waitFor(() => { for (const geste of gestes()) expect(geste).toBeEnabled() })
+  })
+
+  it('au bureau, la photo ne dépend pas de la signature', async () => {
+    monter(<PhotosPanel intervention={{ id: 77 }} />)
+    await screen.findByText('Rails')
+    for (const geste of gestes()) expect(geste).toBeEnabled()
+    expect(api.getSafety).not.toHaveBeenCalled()
+  })
+
+  it('numéros de série : la photo de la plaque attend, le numéro se saisit', async () => {
+    monter(<SerialsPanel intervention={{ id: 77 }} terrain />)
+    expect(await screen.findByText(PHRASE)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Choisir une photo' })).toBeDisabled()
+    expect(screen.getByRole('textbox', { name: 'N° de série' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /Ajouter le relevé/ })).toBeEnabled()
+  })
+})

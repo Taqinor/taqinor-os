@@ -1816,6 +1816,8 @@ class AppointmentSerializer(_LeadEnPorteeMixin, serializers.ModelSerializer):
     lead_nom = serializers.CharField(
         source='lead.nom', read_only=True,
         allow_null=True)
+    # D-CHL5-74 — création seulement : confirme le remplacement de la visite posée.
+    replanifier = serializers.BooleanField(required=False, write_only=True)
 
     class Meta:
         model = Appointment
@@ -1823,10 +1825,15 @@ class AppointmentSerializer(_LeadEnPorteeMixin, serializers.ModelSerializer):
             'id', 'company', 'lead', 'lead_nom',
             'scheduled_at', 'statut', 'statut_display',
             'notes', 'reminder_sent', 'created_by',
-            'date_creation', 'date_modification',
+            'date_creation', 'date_modification', 'replanifier',
         ]
         read_only_fields = ['reminder_sent', 'created_by',
                             'date_creation', 'date_modification']
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance is not None:
+            self.fields.pop('replanifier', None)
 
     def validate_lead(self, value):
         req = self.context.get('request')
