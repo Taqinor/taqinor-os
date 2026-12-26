@@ -96,7 +96,9 @@ export const PREFIXES_VIDES_A_LA_DECONNEXION = ['taches:', 'taqinor:draft:taches
   // Accord GPS gardé par « Ma journée » : sur un téléphone partagé, il ne vaut que pour la session de son auteur.
   'taqinor.gps-accord.',
   // Stock L5 — brouillon du démarrage guidé : il peut porter les prix d'achat du fichier importé.
-  'stock:demarrage:']
+  'stock:demarrage:',
+  // Stock L5 — clés des gestes restés sans réponse (`features/stock/ecrans/mouvements/clesGeste.js`).
+  'stock-gestes:']
 // Stock L5 — 'stock-gestes' : gestes de stock gardés sans réseau (`features/stock/commun/fileEnvois.js`).
 export const FILES_VIDEES_A_LA_DECONNEXION = ['taches', 'stock-gestes']
 // ACAL1949 (revue) — photos et relevés de visite gardés hors ligne par le CALEPINAGE (file binaire partagée) : vidés à

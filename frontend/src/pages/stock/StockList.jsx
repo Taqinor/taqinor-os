@@ -722,6 +722,7 @@ function ForceDeleteModal({ produit, onCancel, onConfirm, loading }) {
 const MODE_D_EMPLOI = {
   export: 'Pour exporter : « Exporter », au-dessus de la liste des produits.',
   etiquettes: 'Pour imprimer des étiquettes : cochez les articles dans la liste, puis « Étiquettes ».',
+  fiches: 'Ces articles n’ont pas de prix de vente : complétez leur fiche avant un devis.',
   saisons: 'Pour régler un seuil selon le mois : ouvrez la fiche d’un article.',
 }
 
@@ -772,7 +773,7 @@ export default function StockList() {
   // ZPUR10/ZSTK3 — fiche produit (quantité en commande + prévisionnel).
   const [detailProduit, setDetailProduit] = useState(null)
   const [filterLow, setFilterLow]     = useState(false)
-  const [filterNoPrice, setFilterNoPrice] = useState(false)  // produits sans prix de vente
+  const [filterNoPrice, setFilterNoPrice] = useState(outil === 'fiches')  // produits sans prix de vente
   const [filterNoSku, setFilterNoSku]     = useState(false)  // produits sans SKU
   const [filterMarque, setFilterMarque]   = useState('')     // '' = toutes les marques
   const [filterEmplacement, setFilterEmplacement] = useState('') // '' = tous les emplacements
@@ -1385,7 +1386,7 @@ export default function StockList() {
         )}
       />
 
-      {MODE_D_EMPLOI[outil] && <p role="status" className="text-sm font-medium">{MODE_D_EMPLOI[outil]}</p>}
+      {MODE_D_EMPLOI[outil] && (outil !== 'fiches' || (voitPrixVente && filterNoPrice)) && <p role="status" className="text-sm font-medium">{MODE_D_EMPLOI[outil]}</p>}
 
       {scanOpen && (
         <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-muted/40 px-4 py-3">
