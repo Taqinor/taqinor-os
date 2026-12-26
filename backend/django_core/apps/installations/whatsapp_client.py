@@ -76,7 +76,7 @@ def numero_du_chantier(installation):
     fiche : contact du site, client, puis lead (WhatsApp, téléphone ; le lead du
     devis est recopié sur le chantier à sa création). SANS la garde de contact
     ni le droit sur les coordonnées : l'appelant les applique
-    (``contact_du_chantier`` ici, ``telephone_servi_au_terrain`` sur la fiche).
+    (``_lien_ou_motif`` ici, ``telephone_servi_au_terrain`` sur la fiche).
     Aucune requête si ``client`` et ``lead`` sont chargés."""
     client = installation.client if installation.client_id else None
     lead = installation.lead if installation.lead_id else None
@@ -84,16 +84,6 @@ def numero_du_chantier(installation):
             or _texte(getattr(client, 'telephone', None))
             or _texte(getattr(lead, 'whatsapp', None))
             or _texte(getattr(lead, 'telephone', None)))
-
-
-def contact_du_chantier(installation):
-    """``{'numero', 'motif'}`` : le numéro à qui écrire, ou pourquoi il n'y en a
-    pas. Client opposé (loi 09-08) : aucun numéro, le motif du refus."""
-    from apps.crm.selectors import MOTIF_CONTACT_REFUSE, peut_contacter
-    if not peut_contacter(installation):
-        return {'numero': None, 'motif': MOTIF_CONTACT_REFUSE}
-    numero = numero_du_chantier(installation)
-    return {'numero': numero, 'motif': None if numero else MOTIF_SANS_NUMERO}
 
 
 def _lien_ou_motif(installation, message):
@@ -180,27 +170,26 @@ def messages_de_reception(installation, reserves, user, request=None):
     prêts, UN toucher chacun, rien ne part seul : ``{motif, reserves_levees:
     [{reserve, wa_url}], dossier: {wa_url, motif} | None}``. ``reserves`` :
     celles que sert ``reserves_de_reception`` ; une réserve retirée n'a pas de
-    message. ``motif`` : pourquoi aucun lien n'est
-    possible. ``None`` sur un chantier annulé ou pour qui n'écrit pas au client."""
+    message. ``motif`` : pourquoi aucun lien n'est possible.
+    ``None`` sur un chantier annulé ou pour qui n'écrit pas au client."""
+    from apps.crm.selectors import MOTIF_CONTACT_REFUSE, peut_contacter
     from apps.ventes.utils.whatsapp import build_wa_url
 
     from .permissions import peut_ecrire_au_client
     if installation.annule or not peut_ecrire_au_client(user):
         return None
-    contact = contact_du_chantier(installation)
-    motif = contact['motif']
-    if motif is None and not build_wa_url(contact['numero'], ''):
-        motif = MOTIF_NUMERO_INUTILISABLE
+    numero = numero_du_chantier(installation)
+    motif = (MOTIF_CONTACT_REFUSE if not peut_contacter(installation) else MOTIF_SANS_NUMERO if not numero
+             else None if build_wa_url(numero, '') else MOTIF_NUMERO_INUTILISABLE)
     if motif:
         return {'motif': motif, 'reserves_levees': [], 'dossier': None}
     bonjour = _bonjour(installation)
-
-    def lien(message):
-        return build_wa_url(contact['numero'], message[:LONGUEUR_MAX_MESSAGE])
     texte, manque = _message_dossier(installation, bonjour, request)
-    dossier = {'wa_url': texte and lien(texte), 'motif': manque} if texte or manque else None
+    dossier = {'wa_url': texte and build_wa_url(numero, texte[:LONGUEUR_MAX_MESSAGE]),
+               'motif': manque} if texte or manque else None
     return {'motif': None, 'dossier': dossier, 'reserves_levees': [
-        {'reserve': r['id'], 'wa_url': lien(_message_reserve_levee(bonjour, r['description']))}
+        {'reserve': r['id'], 'wa_url': build_wa_url(
+            numero, _message_reserve_levee(bonjour, r['description'])[:LONGUEUR_MAX_MESSAGE])}
         for r in reserves if r['statut'] == 'resolue' and not r['retrait']]}
 
 

@@ -168,6 +168,7 @@ Mêmes règles de test : base de test interdite, donc tests en base écrits et *
 | ACHT1944 | 64d6f9a16c, 95fb775cb4 | Message « dossier prêt » si aucune pièce ne manque | écran | preuve en direct |
 | ACHT1946 | f2fe8d167c | Accès du client créé depuis la Réception, administrateur seul | écran | un accès retiré se rouvre dans « Portail client » |
 | APOD32 | e3ae35bc4b | Le PDF d'un devis accepté modifié dit « Modifié le … après acceptation » | rendu sans base | voir le défaut de couverture ci-dessous |
+| ACHT1959 | ce commit, après 0d90c7a075 | Le bon d'assemblage, document interne, dit « [montant réservé au bureau] » au lieu d'effacer le montant ; les deux phrases du constat ont leur test | sans base | preuve en direct |
 
 Plans : chaque décision construite est sortie de sa section GATED, non cochée ; tâches créées ACHT2000 (D-CHL5-75), ACHT2001 (76), ACHT2002 (74), ACHT2003 (73). ACHT1944, 1946, 1949, 1957 et 1969 touchent plusieurs propriétaires : elles sont au plan transverse.
 

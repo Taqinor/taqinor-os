@@ -92,10 +92,12 @@ class TestBonAssemblagePdf(TestCase):
     def test_avec_etapes_gamme(self):
         EtapeAssemblage.objects.create(
             kit=self.kit, ordre=1, libelle='Câblage DC',
-            instructions='Respecter le code couleur.')
+            instructions='Coffret à 900 DH : respecter le code couleur.')
         etapes = assembly_pdf._etapes_payload(self.ordre)
         self.assertEqual(len(etapes), 1)
         self.assertEqual(etapes[0]['libelle'], 'Câblage DC')
+        self.assertEqual(etapes[0]['instructions'],
+                         'Coffret à [montant réservé au bureau] : respecter le code couleur.')
         r = self.api.get(
             f'{BASE}/ordres-assemblage/{self.ordre.id}/bon-pdf/')
         self.assertEqual(r.status_code, 200)

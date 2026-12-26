@@ -131,6 +131,10 @@ class LectureEtDocumentTests(SimpleTestCase):
         acces = T.pour_document('Accès par le portail, 200 DH au gardien', BUREAU)
         self.assertIn('Accès par le portail', acces)
         self.assertNotIn('200', acces)
+        # ACHT1959 — une phrase entière, sans deux-points ni conjonction orphelins.
+        self.assertEqual(T.pour_document('900 DH retenus : goulotte à refermer', TECH), 'Goulotte à refermer')
+        self.assertEqual(T.pour_document('Retenue de 900 DH tant que la goulotte est ouverte', TECH),
+                         'La goulotte est ouverte')
         self.assertEqual(T.pour_document(f'Onduleur à refixer, retenue de {T.MENTION}', TECH), 'Onduleur à refixer')
         self.assertEqual(T.pour_document('Code portail 4582, sonner à 9 h', TECH), 'Code portail 4582, sonner à 9 h')
 
