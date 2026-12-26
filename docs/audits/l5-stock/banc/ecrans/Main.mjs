@@ -6,7 +6,7 @@ const chantier = (id, nom, ville, date_pose, equipe, total, prets, commence_par,
 const commander = (produit_id, nom, sku, unite, quantite, raison) => ({ produit_id, nom, sku, unite, quantite, raison, etat: 'a_commander' })
 
 export const AUJOURDHUI = {
-  genere_le: '2026-12-28T08:40:00+00:00',
+  genere_le: '2026-12-28T08:40:00+01:00',
   droits: { commander: true, recevoir: true, gerer_le_magasin: true, charger: true, compter: true, appliquer_un_ecart: true },
   comptage_initial: { comptes: 64, total: 64, fini: true },
   en_retard: [{ bon_commande_id: 28, reference: 'CF-202612-0028', fournisseur: 'Pompes du Sud', jours_de_retard: 4, date_prevue: '2026-12-24', relances: [], articles: [art(12, 'Pompe OSP 7,5 CV', 1)] }],
