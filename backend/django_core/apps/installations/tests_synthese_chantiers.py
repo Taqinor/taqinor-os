@@ -2029,7 +2029,8 @@ class LigneArgentSansBaseTests(SimpleTestCase):
         tranches = [{'cle': 'solde', 'libelle': 'Solde', 'montant_ttc': '10000.00'},
                     {'cle': 'materiel', 'libelle': 'Livraison', 'montant_ttc': None}]
         ligne = _ligne_argent(chantier, tranches, {}, a_emettre)
-        return ligne['detail'].replace('\u202f', ' ').replace('\xa0', ' '), ligne['etat']['libelle'], ligne['cles_a_facturer']
+        detail = ligne['detail'].replace('\u202f', ' ').replace('\xa0', ' ')
+        return detail, ligne['etat']['libelle'], ligne['cles_a_facturer']
 
     def test_chaque_tranche_dans_ses_mots(self):
         self.assertEqual(self._ligne(()), (

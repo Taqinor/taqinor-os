@@ -749,6 +749,28 @@ class RelectureProduitPlanningTests(TestCase):
             self.assertIn(cache.pk, [t['installation_id'] for t in data['sur_le_terrain']])
             self.user.save(update_fields=['role'])
 
+    def test_aujourdhui_sans_aucune_equipe_montree_dit_sa_lecture_partielle(self):
+        """Aucune équipe montrée à ce technicien : l'écran lisait « Aucune
+        équipe sur le terrain aujourd'hui » alors que l'Équipe Hamza pose.
+        Échoue sans la correction : clé absente. Équipe libre ou occupée, même
+        réponse ; sans équipe active dans la société, rien n'est caché."""
+        from core.dates import aujourd_hui_local
+        etranger = self._api(self._technicien('Anas', 'Tahiri'))
+        url = '/api/django/installations/chantiers/aujourdhui/'
+        attendu = {'sorties': 0, 'total': 0, 'detail': [], 'lecture_partielle': True}
+        self.assertEqual(etranger.get(url).data['equipes_sorties'], attendu)
+        cache = self._chantier('Ouarzazate')
+        self._interv(cache, aujourd_hui_local())
+        r = etranger.get(url)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data['equipes_sorties'], attendu)
+        self.assertEqual(r.data['sur_le_terrain'], [])
+        for secret in (cache.reference, 'Ouarzazate', self.equipe.nom):
+            self.assertNotIn(secret, str(r.data))
+        self.assertIs(self.api.get(url).data['equipes_sorties']['lecture_partielle'], False)
+        Equipe.objects.filter(company=self.company).update(actif=False)
+        self.assertIs(etranger.get(url).data['equipes_sorties']['lecture_partielle'], False)
+
     # ── G2 ────────────────────────────────────────────────────────────────
 
     def test_g2_une_personne_sur_deux_lignes_le_meme_jour(self):

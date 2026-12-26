@@ -799,13 +799,13 @@ function phraseRestee(e) {
   return faitReel(e) ?? (e.statut === 'rentre' ? 'Rentrée au dépôt' : 'Travail terminé')
 }
 
-function Terrain({ terrain, equipes, meteo, voirPlanning, lueA }) {
+function Terrain({ terrain, equipes, partielle, meteo, voirPlanning, lueA }) {
   const dehors = new Set(terrain.map((t) => t.equipe))
   const restees = equipes.filter((e) => !dehors.has(e.nom) && ['indisponible', 'dispo', 'rentre', 'terminee'].includes(e.statut))
   return (
     <section className="ch-auj__panneau ch-auj__terrain" aria-label="Sur le terrain aujourd'hui">
       <h2 className="ch-auj__titre">Sur le terrain aujourd&apos;hui</h2>
-      {terrain.length === 0 && restees.length === 0 ? <p className="ch-auj__rien">Aucune équipe sur le terrain aujourd&apos;hui.</p> : null}
+      {terrain.length === 0 && restees.length === 0 ? <p className="ch-auj__rien">{partielle ? `${NON_VISIBLE}.` : 'Aucune équipe sur le terrain aujourd\'hui.'}</p> : null}
       {/* AU5-4 — à partir de quatre cartes, elles se resserrent pour tenir dans le panneau. */}
       <div className="ch-auj__cartes" data-serre={terrain.length + restees.length > 3 ? 'oui' : undefined}>
       {terrain.map((t) => <Equipe key={`${t.equipe}-${t.installation_id}`} t={t} lueA={lueA} />)}
@@ -1066,9 +1066,9 @@ function phraseEquipes(eq, terrain) {
   const detail = eq.detail ?? []
   const indispo = detail.filter((e) => e.statut === 'indisponible')
   if (indispo.length) return indispo.map((e) => `${e.nom} : ${motifEquipe(e) || `indisponible, motif ${A_RENSEIGNER}`}`).join(' · ')
-  if (eq.total === 0) return 'Aucune équipe active'
+  if (eq.total === 0) return eq.lecture_partielle ? NON_VISIBLE : 'Aucune équipe active'
   const libres = detail.filter((e) => e.equipe_id && ['dispo', 'rentre', 'terminee'].includes(e.statut))
-  if (!libres.length) return eq.total > 0 && eq.sorties >= eq.total ? 'Toutes les équipes sont sorties' : null
+  if (!libres.length) return eq.total > 0 && eq.sorties >= eq.total && !eq.lecture_partielle ? 'Toutes les équipes sont sorties' : null
   const de = (garde) => new Set(terrain.filter(garde).map((t) => t.equipe))
   // La tuile s'appelle « Équipes sorties » : les noms seuls, pour tenir en deux lignes.
   const [attendues, revenues] = [de(() => true), de((t) => t.statut === 'rentre')]
@@ -1157,7 +1157,7 @@ export function VueAujourdhui({ donnees, routes = [], onRecharger, chargeA = nul
       </div>
       <div className="ch-auj__rangee ch-auj__rangee--bas">
         <ARegler donnees={donnees} liste={liste} cible={cible} onFait={onRecharger} />
-        <Terrain terrain={donnees.sur_le_terrain || []} equipes={eq.detail || []} meteo={donnees.meteo_a_risque || []}
+        <Terrain terrain={donnees.sur_le_terrain || []} equipes={eq.detail || []} partielle={eq.lecture_partielle === true} meteo={donnees.meteo_a_risque || []}
           voirPlanning={voirPlanning} lueA={chargeA} />
         <Semaine jours={donnees.jours || []} aujourdhui={donnees.date} equipes={eq.detail || []} voirPlanning={voirPlanning} technicien={technicien} />
       </div>

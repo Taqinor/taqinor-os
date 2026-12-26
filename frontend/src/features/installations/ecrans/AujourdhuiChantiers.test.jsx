@@ -137,6 +137,36 @@ describe('ACHT1311 — vue Aujourd\'hui', () => {
     expect(await screen.findByRole('link', { name: /Équipe Hamza.*Non visible avec votre compte/ })).toBeInTheDocument()
   })
 
+  it('aucune équipe montrée à ce compte : « non visible avec votre compte », jamais « aucune équipe » ; sans équipe cachée, « aucune »', () => {
+    const d = exemple()
+    d.sur_le_terrain = []
+    d.jours = []
+    d.equipes_sorties = { sorties: 0, total: 0, detail: [], lecture_partielle: true }
+    const textes = () => ['Sur le terrain aujourd\'hui', 'Équipes sorties'].map((name) => screen.getByRole('region', { name }).textContent)
+    const vue = rendre(d)
+    for (const t of textes()) {
+      expect(t).toContain('Non visible avec votre compte')
+      expect(t).not.toContain('Aucune équipe')
+    }
+    vue.unmount()
+    d.equipes_sorties.lecture_partielle = false
+    rendre(d)
+    expect(textes()[0]).toContain('Aucune équipe sur le terrain aujourd\'hui.')
+    expect(textes()[1]).toContain('Aucune équipe active')
+  })
+
+  it('une équipe montrée et sortie, d\'autres cachées : jamais « Toutes les équipes sont sorties »', () => {
+    const d = exemple()
+    d.equipes_sorties = { sorties: 1, total: 1, detail: d.equipes_sorties.detail.slice(0, 1), lecture_partielle: true }
+    const vue = rendre(d)
+    const tuile = () => screen.getByRole('region', { name: 'Équipes sorties' }).textContent
+    expect(tuile()).not.toContain('Toutes les équipes')
+    vue.unmount()
+    d.equipes_sorties.lecture_partielle = false
+    rendre(d)
+    expect(tuile()).toContain('Toutes les équipes sont sorties')
+  })
+
   it('lot 5, D1 — l\'équipe d\'un autre, absente : son absence est dite, jamais « Pas de chantier »', () => {
     const d = exemple()
     d.sur_le_terrain = []

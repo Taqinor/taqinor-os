@@ -768,9 +768,9 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
     heritees = equipes_heritees(company, [*interventions, *planifiees], datees, jour)
     prefetch_related_objects([e for e, _t in heritees.values() if e is not None], 'membres')
     equipes_dites = _equipes_dites(heritees)
-    detail = _equipes_sorties(interventions, du_jour, company, user, heritees,
-                              [i for i in planifiees if i.date_prevue == jour], datees,
-                              portee[1] if portee else ())
+    detail, equipes_cachees = _equipes_sorties(interventions, du_jour, company, user, heritees,
+                                               [i for i in planifiees if i.date_prevue == jour], datees,
+                                               portee[1] if portee else ())
     absences = _absences_des_equipes(company, detail, jour)
     for d in detail:
         info = absences.get(d['equipe_id'], {}).get(jour)
@@ -812,7 +812,8 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
         # technicien seul, même sur site, reste dans ``detail`` et ``sur_le_terrain``.
         'equipes_sorties': {
             'sorties': sum(1 for d in equipes if d['statut'] in ('sur_site', 'en_route')),
-            'total': len(equipes), 'detail': detail},
+            'total': len(equipes), 'detail': detail,
+            'lecture_partielle': equipes_cachees or any(d['lecture_partielle'] for d in detail)},
         'a_regler': a_regler,
         # Deux unités pour « À régler » : la tuile compte des CHANTIERS
         # (``synthese.nb_a_regler``), le panneau liste des FAITS (ses lignes,
@@ -825,7 +826,9 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
 
 def _equipes_sorties(interventions, du_jour, company, user, heritees,
                      planifiees_du_jour=(), datees=None, mes_equipes=()):
-    """Détail des équipes (et techniciens seuls) du jour avec leur statut.
+    """``(détail, cachees)`` : les équipes (et techniciens seuls) du jour avec
+    leur statut, puis ``cachees`` : la société a au moins une équipe active que
+    ce compte ne voit pas. Une liste vide n'est alors pas « aucune équipe ».
 
     ``planifiees_du_jour`` : les interventions du jour lues par le Planning
     (``qui_sort``), équipes de ``user`` comprises. ``du_jour`` ne porte, pour
@@ -859,10 +862,11 @@ def _equipes_sorties(interventions, du_jour, company, user, heritees,
         qui = [_qui_pose(i, heritees)[0] for i in interventions]
         qui += [heritees.get(c.pk, (None, None))[0] for lot in (datees or {}).values() for c in lot]
         visibles = {e.pk for e in qui if e is not None}
-        equipes = [e for e in equipes.prefetch_related('membres')
+        actives = list(equipes.prefetch_related('membres'))
+        equipes = [e for e in actives
                    if e.pk in visibles or any(m.pk == user.pk for m in e.membres.all())]
     else:
-        equipes = list(equipes)
+        actives = equipes = list(equipes)
     maintenant = _maintenant()
     detail = [{'equipe_id': e.pk, 'technicien_id': None, 'nom': e.nom,
                'initiale': initiale_equipe(e.nom),
@@ -876,7 +880,7 @@ def _equipes_sorties(interventions, du_jour, company, user, heritees,
                        **_journee(siennes, maintenant, feminin=False),
                        'motif': None, 'jusquau': None,
                        'lecture_partielle': comptes is not None and tech_id not in comptes})
-    return detail
+    return detail, len(actives) > len(equipes)
 
 
 def _meteo_a_risque(interventions, datees, user, jour):
