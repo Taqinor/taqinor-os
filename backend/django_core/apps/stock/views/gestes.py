@@ -113,10 +113,19 @@ class BilanGestesView(_LectureGeste):
 class ARendreGestesView(_LectureGeste):
     """``GET gestes/a-rendre/`` : pose commencée et matériel encore en camionnette."""
 
-    @extend_schema(responses={200: type(corps_gestes.BILAN)(many=True)})
+    schema = mots_operation(get='list')
+
+    @extend_schema(
+        parameters=[P('page', INT), P('page_size', INT)],
+        responses={200: corps(
+            'ARendrePage', count=serializers.IntegerField(), next=serializers.CharField(allow_null=True),
+            previous=serializers.CharField(allow_null=True),
+            results=serializers.ListField(child=corps_gestes.BILAN))})
     def get(self, request):
-        company = request.user.company
-        return Response(bilans_servis(chantiers_a_rendre(company, chantiers_lisibles(company, request.user))))
+        company, page = request.user.company, StandardPagination()
+        chantiers = page.paginate_queryset(
+            chantiers_a_rendre(company, chantiers_lisibles(company, request.user)), request, view=self)
+        return page.get_paginated_response(bilans_servis(chantiers))
 
 
 class GestesView(_LectureGeste):

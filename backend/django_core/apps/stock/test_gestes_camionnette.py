@@ -430,7 +430,7 @@ class RendreTests(BaseGestes):
     def test_a_rendre_ne_dit_que_les_poses_commencees_sans_requete_par_chantier(self):
         api = self.api(self.omar)
         with CaptureQueriesContext(connection) as un:
-            self.assertEqual(len(api.get(f'{ROUTE}a-rendre/').data), 1)
+            self.assertEqual(len(api.get(f'{ROUTE}a-rendre/').data['results']), 1)
         ancien = self.chantier('CHT-2', 'Riad Fassi', statut='installe', date_pose_prevue='2020-01-01')
         rendu = self.chantier('CHT-3', 'Tout rendu', statut='en_cours')
         a_venir = self.chantier('CHT-4', 'À venir', statut='planifie')
@@ -438,8 +438,13 @@ class RendreTests(BaseGestes):
             self.assertEqual(self.charger([(self.panneau, 5)], installation=chantier.pk).status_code, 201)
         self.assertEqual(self.rendre([(self.panneau, 5)], installation=rendu.pk).status_code, 201)
         with CaptureQueriesContext(connection) as plusieurs:
-            liste = api.get(f'{ROUTE}a-rendre/').data
+            page = api.get(f'{ROUTE}a-rendre/').data
+        liste = page['results']
+        self.assertEqual(page.keys(), FORME['autres_routes']['bilans']['reponse_200'].keys())
         self.assertEqual([b['installation']['nom'] for b in liste], ['Riad Fassi', 'Villa Idrissi'])
         self.assertEqual(cles(liste[0]).keys(), FORME['autres_routes']['bilan']['reponse_200'].keys())
         self.assertLessEqual(len(plusieurs), len(un))
-        self.assertEqual(len(self.api(self.hamza).get(f'{ROUTE}a-rendre/').data), 1)
+        self.assertEqual(len(self.api(self.hamza).get(f'{ROUTE}a-rendre/').data['results']), 1)
+        suite = api.get(f'{ROUTE}a-rendre/?page=2&page_size=1').data
+        self.assertEqual((suite['count'], suite['next'], len(suite['results'])), (2, None, 1))
+        self.assertEqual(suite['results'][0]['installation']['nom'], 'Villa Idrissi')

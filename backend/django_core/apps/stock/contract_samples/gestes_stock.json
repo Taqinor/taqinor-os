@@ -223,7 +223,13 @@
     },
     "bilans": {
       "endpoint": "GET /api/django/stock/gestes/a-rendre/",
-      "reponse_200": "liste de la forme du bilan, chantiers où il reste à rendre, le plus ancien d’abord"
+      "parametres": ["page", "page_size"],
+      "reponse_200": {
+        "count": 1,
+        "next": null,
+        "previous": null,
+        "results": ["la forme `autres_routes.bilan.reponse_200`, chantiers où il reste à rendre, le plus ancien d’abord"]
+      }
     }
   }
 }
