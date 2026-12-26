@@ -37,6 +37,7 @@ from apps.documents.tests.test_contrats_dossier import (
     CINQ_ACTES, SIG, Ecran, LecturePure, Vente, acte_pur, chantier_pur, vente_pure,
 )
 from apps.installations.models import Installation
+from apps.ventes.domain.modifiabilite import effet_edition_passe_outre
 from apps.ventes.models import Avoir, Devis, Facture, LigneDevis, Paiement
 from core.events import (
     avoir_annule, devis_accepted, devis_modifie_apres_acceptation,
@@ -555,6 +556,19 @@ class VenteChangeeTests(TestCase):
         self._rouvert(livraison)
         # 55 200 − 10 % = 49 680, ramené à la centaine inférieure (ARRONDI-100).
         self.assertEqual(self._dossier()['prix_ttc'], '49600.00')
+
+    def test_passe_outre_nomme_les_seuls_actes_qui_suivent_le_prix(self):
+        devis = self.v.devis
+        self.assertNotIn('actes', effet_edition_passe_outre(devis).lower())
+        figer(self.v.acte(T.CONTRAT), T.EMIS)
+        figer(self.v.acte(T.RECEPTION), T.SIGNE)
+        effet = effet_edition_passe_outre(devis)
+        self.assertNotIn('actes déjà émis ne changent pas', effet)
+        self.assertIn('leur lien client ne vaudra plus) : '
+                      f'{T.TITRES[T.CONTRAT]}.', effet)
+        self.assertIn(f'Actes signés, inchangés : {T.TITRES[T.RECEPTION]}.',
+                      effet)
+        self.assertNotIn(T.TITRES[T.CLOTURE], effet)
 
     def test_reouverture_automatique_tracee_sans_auteur(self):
         """ACTR44 — UNE ligne, sans auteur : quel acte, quelle version,
