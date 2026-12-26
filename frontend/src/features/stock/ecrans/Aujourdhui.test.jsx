@@ -47,6 +47,12 @@ describe("Aujourd'hui", () => {
     expect(commander).not.toHaveTextContent('-20')
   })
 
+  it('des articles sans fournisseur servi : le nombre de commandes ne s’annonce pas', async () => {
+    const c = SERVI.a_commander
+    monter({ ...SERVI, a_commander: { ...c, sans_fournisseur: [{ ...c.fournisseurs[0].articles[0], produit_id: 9001 }] } })
+    expect(within(await carte('À commander')).getByRole('link', { name: 'Relire les commandes' })).toBeInTheDocument()
+  })
+
   it('mène au geste demandé', async () => {
     monter()
     await carte('À faire, par urgence')

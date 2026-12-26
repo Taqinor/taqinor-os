@@ -30,7 +30,7 @@ function Mouvements({ produit, lieuId }) {
   return (
     <>
       <p className="st-inv__titre-mvt">
-        <strong>{`Ses ${compte(gardes.length, 'dernier', 'derniers').replace('1 dernier', 'dernier')} ${gardes.length > 1 ? 'mouvements' : 'mouvement'}${tous.some((g) => g.annulee_par || g.annule_ligne) ? ', hors annulés' : ''}`}</strong>
+        <strong>{`${gardes.length > 1 ? `Ses ${compte(gardes.length, 'dernier', 'derniers')} mouvements` : 'Son dernier mouvement'}${tous.some((g) => g.annulee_par || g.annule_ligne) ? ', hors annulés' : ''}`}</strong>
         {avecReste && <span>reste</span>}
       </p>
       <table className="st-inv__mvt" data-manque={lignes.some((l) => l.manque) || undefined}>

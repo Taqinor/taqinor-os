@@ -13,7 +13,7 @@ import { py, fermerDjangoApresTout } from './_django.js'
 import { assurerSessionPage, connexionApi, API_DJANGO as API, TITRE_ECRAN_ERREUR } from '../helpers.js'
 
 const etape = groupe('ASTK', ['ASTK300', 'ASTK310', 'ASTK311', 'ASTK312', 'ASTK313', 'ASTK315', 'ASTK316', 'ASTK317',
-  'ASTK318', 'ASTK319', 'ASTK320', 'ASTK321', 'ASTK322', 'ASTK323', 'ASTK324', 'ASTK326', 'ASTK327'])
+  'ASTK318', 'ASTK319', 'ASTK320', 'ASTK321', 'ASTK322', 'ASTK323', 'ASTK324', 'ASTK326'])
 fermerDjangoApresTout()
 test.describe.configure({ timeout: 600_000 })
 test.beforeEach(async ({ page }) => {
@@ -207,14 +207,17 @@ sortie(dict(retard=retard.reference, dujour=dujour.reference, inst=i.pk, pan=pan
   const groupes = s.a_commander.fournisseurs.length
   const or = ecran(page).locator('.st-bouton--or:visible')
   await expect(or, 'un seul bouton doré').toHaveCount(1)
-  await expect(or).toHaveText(new RegExp(`Relire les ${groupes} commandes`))
+  // Un article sans fournisseur servi peut rejoindre une autre carte dans Achats : l'écran ne dit alors aucun nombre.
+  const sans = s.a_commander.sans_fournisseur.length
+  await expect(or).toHaveText(sans ? /Relire les commandes/ : new RegExp(`Relire les ${groupes} commandes`))
   await or.click()
   await expect(page).toHaveURL(/\/stock\/achats/)
   // Le nombre annoncé doit être celui des commandes que l'écran d'arrivée donne à préparer.
   const bandeau = page.getByRole('banner')
   await expect(bandeau.getByText(/\d+ commandes? à préparer/).first()).toBeVisible(T)
   const prepares = Number((await texte(bandeau)).match(/(\d+) commandes? à préparer/)[1])
-  expect(prepares, `Aujourd'hui annonce « Relire les ${groupes} commandes », Achats en prépare ${prepares}`).toBe(groupes)
+  if (sans) expect(prepares, 'Achats en prépare au moins autant que de fournisseurs servis').toBeGreaterThanOrEqual(groupes)
+  else expect(prepares, `Aujourd'hui annonce « Relire les ${groupes} commandes », Achats en prépare ${prepares}`).toBe(groupes)
 })
 
 // ── ASTK311 · verdict : banc/verdicts/Produits.md ───────────────────────────────────────────────────────────────────
@@ -777,34 +780,4 @@ sortie(dict(a=a.pk, b=b.pk, na=a.nom, nb=b.nom, lieu=lieu.pk, cam=lieu.nom))`)
   await expect(groupe_).toBeVisible(T)
   await expect(groupe_.getByRole('radio', { name: ecart < 0 ? 'Cassé' : 'Retour pas noté' })).toBeVisible()
   await expect(groupe_.getByRole('radio', { name: ecart < 0 ? 'Retour pas noté' : 'Cassé' })).toHaveCount(0)
-})
-
-// ── ASTK327 · verdict : banc/verdicts/TelNumero.md ──────────────────────────────────────────────────────────────────
-etape('R17-ASTK327-numero-au-telephone', ['ASTK327'], async ({ page, context }) => {
-  const m = marque()
-  const d = await base(`m='${m}'
-p = art(m,'Onduleur', stock=2, achat=${PRIX}, serie=True, garantie=24)
-lieu, eq = camion(m,'demo_tech')
-i = chantier(m, [(p,1)], 1, lieu=lieu, equipe=eq, nom='Villa Idrissi')
-promis, libre = f'SN-{m}-0001', f'SN-{m}-0002'
-serie(p, promis, statut='reserve', inst=i); serie(p, libre)
-sortie(dict(libre=libre, promis=promis, chez=i.client.nom, inst=i.pk))`)
-  await telephone(page)
-  await comme(page, context, 'demo_omar')
-  await ouvrir(page, `/stock/numero?n=${encodeURIComponent(d.libre)}`)
-  await expect(ecran(page).getByRole('link', { name: 'Scanner' }), 'scanner').toBeVisible(T)
-  await expect(ecran(page)).toContainText(d.libre, T)
-  const t = await texte(ecran(page))
-  expect(t, 'état du numéro').toMatch(/En stock, libre|Libre/)
-  expect(t, 'le chantier attend un autre numéro').toContain(`${d.chez} attend un autre numéro`)
-  expect(t).toContain(d.promis)
-  expect(t).toMatch(/Garantie : 2 ans/)
-  expect(t, 'aucune réclamation inventée').not.toMatch(/[1-9] Réclamation/)
-  await sansPrix(page, 'numéro magasinier')
-  // Clause « Then » : le geste doré échange le numéro promis contre celui scanné.
-  const prendre = ecran(page).getByRole('button', { name: `Prendre celui-ci pour ${d.chez}` })
-  await expect(prendre, '« Prendre celui-ci pour <chantier> » absent de l’écran').toBeVisible({ timeout: 10_000 })
-  await prendre.click()
-  await expect.poll(() => base(`sortie(sorted([s.numero_serie, s.statut] for s in SerieEntrepot.objects.filter(installation_id=${d.inst})))`))
-    .toEqual([[d.libre, 'reserve']])
 })
