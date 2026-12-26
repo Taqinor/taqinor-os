@@ -324,7 +324,7 @@ class EquipementViewSet(EcritureSansMentionMixin, JsonSeulementMixin,
         'categorie', 'created_by', 'remplace_par_ticket',
     ).all()
     serializer_class = EquipementSerializer
-    filter_backends = [filters.SearchFilter, filters.OrderingFilter]
+    filter_backends = [textes_reserves.RechercheSansMontant, filters.OrderingFilter]
     search_fields = ['numero_serie', 'produit__nom', 'produit__marque']
     ordering_fields = [
         'date_fin_garantie', 'date_pose', 'date_creation', 'numero_serie',
@@ -3036,7 +3036,7 @@ class WarrantyClaimViewSet(EcritureSansMentionMixin, JsonSeulementMixin, Company
         'equipement', 'equipement__produit', 'ticket',
     ).all()
     serializer_class = WarrantyClaimSerializer
-    filter_backends = [filters.SearchFilter, filters.OrderingFilter]
+    filter_backends = [textes_reserves.RechercheSansMontant, filters.OrderingFilter]
     search_fields = ['rma_ref', 'description', 'fournisseur_nom_cache']
     ordering_fields = ['date_creation', 'date_signalement', 'statut']
     ordering = ['-date_creation']
@@ -3127,7 +3127,7 @@ class KbArticleViewSet(EcritureSansMentionMixin, JsonSeulementMixin, CompanyScop
     Cherchables par texte libre + filtrables par produit/catégorie."""
     queryset = KbArticle.objects.select_related('produit').all()
     serializer_class = KbArticleSerializer
-    filter_backends = [filters.SearchFilter, filters.OrderingFilter]
+    filter_backends = [textes_reserves.RechercheSansMontant, filters.OrderingFilter]
     search_fields = ['titre', 'corps', 'categorie', 'tags']
     ordering_fields = ['date_modification', 'date_creation', 'titre']
     ordering = ['-date_modification']
@@ -3173,7 +3173,7 @@ class AlarmeOnduleurViewSet(EcritureSansMentionMixin,
         'equipement', 'equipement__produit', 'ticket', 'acquittee_par',
     ).all()
     serializer_class = AlarmeOnduleurSerializer
-    filter_backends = [filters.SearchFilter, filters.OrderingFilter]
+    filter_backends = [textes_reserves.RechercheSansMontant, filters.OrderingFilter]
     search_fields = ['code', 'libelle', 'description']
     ordering_fields = [
         'date_creation', 'date_detection', 'gravite', 'statut', 'code',
@@ -3581,7 +3581,7 @@ class ProblemeViewSet(EcritureSansMentionMixin, JsonSeulementMixin,
     """
     queryset = Probleme.objects.all()
     serializer_class = ProblemeSerializer
-    filter_backends = [filters.SearchFilter, filters.OrderingFilter]
+    filter_backends = [textes_reserves.RechercheSansMontant, filters.OrderingFilter]
     search_fields = ['reference', 'titre', 'description', 'cause_racine']
     ordering_fields = ['reference', 'titre', 'statut', 'created_at']
     ordering = ['-created_at']

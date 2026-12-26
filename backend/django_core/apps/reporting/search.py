@@ -45,6 +45,7 @@ from rest_framework.response import Response
 from authentication.permissions import IsAnyRole
 from core import platform
 from core.recherche_fts import requete_prefixe, trigramme_disponible
+from core.recherche_texte_libre import sans_trouvailles_masquees
 from core.texte_libre import TexteLu, sans_montant
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -341,7 +342,8 @@ def _custom_record_groups(user, co, q):
         ).order_by('-date_creation')[:_CUSTOM_RECORD_SCAN_MAX]
         for record in qs:
             data = record.data or {}
-            if any(terme in str(v).lower() for v in data.values()):
+            if any(terme in str(sans_montant(str(v), user)).lower()
+                   for v in data.values()):
                 candidats.append(record)
         if not candidats:
             continue
@@ -573,6 +575,18 @@ _SEARCH_SPECS = [
 ]
 
 
+#: Par type de groupe, les textes SAISIS sur lesquels il se cherche : pour qui ne
+#: voit pas les montants, une ligne trouvée par un montant masqué ne sort pas.
+_TEXTES_SAISIS = {
+    'lead': ('nom', 'prenom', 'societe', 'ville'),
+    'client': ('nom', 'prenom'),
+    'ticket': ('reference', 'description'),
+    'contrat': ('client__nom', 'notes'),
+    'dossier': ('dossier_reference', 'dossier_operateur'),
+    'calepinage': ('titre', 'client__nom'),
+}
+
+
 _SEARCH_GLOBAL_SEARCH_REPONSE = inline_serializer('SearchGlobalSearchReponse', {
     'query': drf_serializers.JSONField(allow_null=True),
     'groups': drf_serializers.JSONField(allow_null=True),
@@ -638,6 +652,8 @@ def global_search(request):
         if cle not in cherchables or not _groupe_permis(request.user, cle):
             continue
         type_key, label_fr, qs, mapper = spec_builder(co, q, user=request.user)
+        qs = sans_trouvailles_masquees(
+            qs, [q], _TEXTES_SAISIS.get(type_key), request.user)
         add(type_key, label_fr, _dans_la_portee(cle, qs, request.user), mapper)
 
     # NTEXT35 — objets personnalisés : un groupe par objet actif, jamais un

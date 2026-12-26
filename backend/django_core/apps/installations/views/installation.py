@@ -7,6 +7,7 @@ from rest_framework.response import Response
 from authentication.permissions import (
     IsAnyRole, LectureDuModule, IsResponsableOrAdmin, IsAdminRole, HasPermissionOrLegacy, codes_du_module,
 )
+from core.recherche_texte_libre import RechercheSansMontant
 from core.viewsets import CompanyScopedModelViewSet
 from apps.roles.permissions import DroitDeLaGrille, droits_de_la_grille  # ASEC75
 from django.utils import timezone
@@ -189,7 +190,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         'checklist',
     ).all()
     serializer_class = InstallationSerializer
-    filter_backends = [filters.SearchFilter, filters.OrderingFilter]
+    filter_backends = [RechercheSansMontant, filters.OrderingFilter]
     search_fields = [
         'reference', 'client__nom', 'client__prenom', 'site_ville',
         # N9 — recherche aussi par référence du devis lié et par installateur.
