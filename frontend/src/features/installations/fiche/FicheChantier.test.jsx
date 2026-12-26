@@ -438,8 +438,16 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
         expect(screen.getByText(titre)).toBeInTheDocument()
         expect(screen.queryByRole('button', { name: 'Envoyer le rappel par WhatsApp' })).toBeNull()
         await userEvent.click(screen.getByRole('button', { name: 'Ouvrir le planning' }))
-        expect(screen.getByTestId('ou')).toHaveTextContent('/planification')
+        // Delta 9 (D4) — un conflit ouvre le planning sur SON jour ; sans jour servi, la semaine courante.
+        const jour = lignes[cle].conflit?.date
+        expect(screen.getByTestId('ou').textContent).toBe(jour ? `/planification?jour=${jour}&chantier=101` : '/planification')
       })
+
+    it('D4 — conflit servi par la fiche : « Ouvrir le planning » porte le jour du conflit', async () => {
+      ouvrir({ servi: { ...detail, prochaine_action: { cle: 'regler_conflit', libelle: 'Régler le conflit au planning', detail: 'Conflit vendredi : Équipe Karim aussi sur ZQ Alpha.', geste: 'ouvrir_planning', jour: '2027-01-01' } } })
+      await userEvent.click(await screen.findByRole('button', { name: 'Ouvrir le planning' }))
+      expect(screen.getByTestId('ou').textContent).toBe('/planification?jour=2027-01-01&chantier=101')
+    })
 
     it('la ligne d’un AUTRE chantier ne change rien ; sans rappel à offrir, aucune lecture', async () => {
       aujourdhui([lignes.exemple_ligne_pose_a_deplacer])

@@ -214,6 +214,9 @@ def _prochaine(installation, faits, montants, ecrire=False, tout_pret=False):
         # Phrase FABRIQUÉE par le serveur : pas un texte libre, jamais jugée.
         libelle, geste = 'Régler le conflit au planning', 'ouvrir_planning'
         detail = TexteLu(phrase_finie(phrase))
+        # Delta 9 (D4) — le jour du conflit : le planning s'ouvre sur SA semaine.
+        return {**_action(cle, libelle, detail, geste, montants),
+                'jour': faits['conflit']['date'].isoformat()}
     elif cle == 'demander_acompte':
         # Pourquoi maintenant : la phrase de la carte, sans montant.
         libelle, geste = "Demander l'acompte", 'demander_acompte'

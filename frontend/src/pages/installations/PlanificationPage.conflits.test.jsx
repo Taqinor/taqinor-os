@@ -116,6 +116,34 @@ describe('PlanificationPage — Planning de la semaine : conflits', () => {
     expect(mois.querySelector('[data-jour="2026-12-24"]')).toHaveTextContent('Hamza Chef : deux chantiers')
   })
 
+  // Delta 9 (D4) — « Ouvrir le planning » d'un conflit ouvrait la semaine courante et le remède d'un autre.
+  it('D4 · venu d’un conflit : sa semaine est demandée, son jour amené sous les yeux, son conflit en tête', async () => {
+    const vues = []
+    Element.prototype.scrollIntoView = function vue(o) { vues.push([this, o]) }
+    try {
+      servir(surDeuxLignes())
+      renderPage('responsable', droits, '/planification?jour=2026-12-24&chantier=105')
+      await screen.findByText('Semaine du 21 décembre')
+      expect(api.getPlanningSemaine.mock.calls.map(([l]) => l)).toEqual(['2026-12-21'])
+      expect(vues.map(([el, o]) => [el.dataset.jour, el.dataset.conflit, o])).toEqual([['2026-12-24', 'oui', { block: 'center', inline: 'center' }]])
+      const panneau = screen.getByRole('region', { name: 'Conflit à régler' })
+      expect(panneau).toHaveTextContent('2 conflits, dont celui de jeudi 24')
+      expect(within(panneau).getByText('Hamza Chef a deux chantiers le même jour')).toBeInTheDocument()
+      expect(within(panneau).getByText(/^Aussi : .*lundi 21\.$/)).toBeInTheDocument()
+      // Quitter la semaine n'y ramène pas.
+      await userEvent.click(screen.getByRole('button', { name: 'Semaine suivante' }))
+      await waitFor(() => expect(api.getPlanningSemaine).toHaveBeenLastCalledWith('2026-12-28'))
+      expect(vues).toHaveLength(1)
+    } finally { delete Element.prototype.scrollIntoView }
+  })
+
+  it.each([['/planification'], ['/planification?jour=2026-02-31'], ['/planification?jour=demain']])('D4 · %s : la semaine courante, comme avant', async (adresse) => {
+    renderPage('responsable', droits, adresse)
+    await screen.findByText('Semaine du 21 décembre')
+    expect(api.getPlanningSemaine.mock.calls[0][0]).toBeNull()
+    expect(screen.getByRole('button', { name: 'Régler le conflit de lundi' })).toBeInTheDocument()
+  })
+
   it('G2 · seul un conflit de personne : la carte de conflit la nomme, à une ou à plusieurs', async () => {
     const d = surDeuxLignes()
     d.conflits = [{ ...d.conflits.at(-1), personnes: ['Hamza Chef', 'Omar Idrissi'], equipe_nom: 'Hamza Chef, Omar Idrissi' }]

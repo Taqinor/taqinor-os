@@ -30,7 +30,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 from apps.crm.models import Client, Lead
 from apps.ventes.models import Devis
 from apps.installations.models import (
-    Installation, Intervention, TypeInterventionPlan,
+    Equipe, Installation, Intervention, TypeInterventionPlan,
     ChecklistEtapeModele,
 )
 from apps.installations.services import create_installation_from_devis
@@ -154,6 +154,25 @@ class TestFG68DateRangeFilter(TestCase):
         entry = r.data[0]
         self.assertIn('technicien', entry)
         self.assertIn('interventions', entry)
+
+    def test_calendrier_range_la_pose_sous_son_equipe(self):
+        """Delta 9 (D5) — sans technicien, la pose d'une équipe nommée a la
+        colonne de son équipe ; « Non assigné » : ni équipe ni technicien."""
+        equipe = Equipe.objects.create(company=self.company, nom='Équipe Karim')
+        poses = {}
+        for cle, champs in (('tech', {}), ('equipe', {'technicien': None, 'equipe_ref': equipe}),
+                            ('rien', {'technicien': None}), ('deux', {'equipe_ref': equipe})):
+            poses[cle] = make_intervention(self.inst, self.company, self.user, date_prevue='2026-06-01')
+            Intervention.objects.filter(pk=poses[cle].pk).update(**champs)
+        r = self.api.get('/api/django/installations/interventions/calendrier/',
+                         {'date_from': '2026-06-01', 'date_to': '2026-06-30'})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(
+            [(g['technicien']['id'], g['equipe'], {iv['id'] for iv in g['interventions']}) for g in r.data],
+            [(self.user.id, None, {poses['tech'].id, poses['deux'].id}),
+             (None, {'id': equipe.id, 'nom': 'Équipe Karim'}, {poses['equipe'].id}),
+             (None, None, {poses['rien'].id})])
+        self.assertEqual([g['technicien']['nom'] for g in r.data][1:], ['Équipe Karim', 'Non assigné'])
 
     def test_calendrier_company_scoping(self):
         """FG68 — /calendrier ne renvoie que les interventions de la société."""

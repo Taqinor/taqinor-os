@@ -1363,6 +1363,8 @@ class ConflitDEquipeTests(TestCase):
                 action = fiche['prochaine_action']
                 self.assertEqual((action['cle'], action['geste'], action['detail']),
                                  ('regler_conflit', 'ouvrir_planning', f'{phrase}.'))
+                # Delta 9 (D4) : le planning s'ouvre sur la semaine de CE jour.
+                self.assertEqual(action['jour'], str(timezone.localdate() + datetime.timedelta(days=1)))
         self.assertNotIn('Conflit', liste[libre.pk]['etat_carte']['libelle'])
         accueil, (ligne,) = self._aujourdhui()   # UNE ligne pour les deux
         self.assertEqual(set(ligne['installation_ids']), {a.pk, b.pk})

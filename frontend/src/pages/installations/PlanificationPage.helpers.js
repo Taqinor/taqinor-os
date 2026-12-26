@@ -8,7 +8,26 @@ export // ── FG68 / VX251 — Calendrier dispatch techniciens (glisser-dépo
 const NON_ASSIGNE = '__non_assigne__'
 
 export // Clé droppable stable d'une colonne technicien (id numérique ou sentinelle).
-const colKey = (grp) => String(grp?.technicien?.id ?? NON_ASSIGNE)
+const colKey = (grp) => String(grp?.technicien?.id ?? (grp?.equipe?.id != null ? `${EQUIPE}${grp.equipe.id}` : NON_ASSIGNE))
+
+// Delta 9 (D5) — la colonne d'une équipe nommée. Sa clé n'a pas de « : », le séparateur des cibles.
+const EQUIPE = 'equipe-'
+const equipeDe = (cle) => (String(cle).startsWith(EQUIPE) ? Number(String(cle).slice(EQUIPE.length)) : null)
+const technicienDe = (cle) => (String(cle) === NON_ASSIGNE || equipeDe(cle) != null ? null : Number(cle))
+
+// À qui la carte appartient une fois déposée. Quitter la colonne d'une équipe la lui retire, et
+// « Non assigné » veut dire ni technicien ni équipe : sinon la carte y reviendrait à la relecture.
+export function affectation(toKey, fromKey, iv) {
+  const equipe = equipeDe(toKey)
+  const quittee = equipeDe(fromKey) != null || (String(toKey) === NON_ASSIGNE && iv?.equipe_ref != null)
+  return { technicien: technicienDe(toKey), ...(equipe != null || quittee ? { equipe_ref: equipe } : {}) }
+}
+
+// Ce que « Annuler » remet : les mêmes champs, avec leurs valeurs d'avant le dépôt.
+export const affectationAvant = (apres, fromKey, iv) => ({
+  technicien: technicienDe(fromKey),
+  ...('equipe_ref' in apres ? { equipe_ref: equipeDe(fromKey) ?? iv?.equipe_ref ?? null } : {}),
+})
 
 export // ── APX28 — VRAIE grille horaire (jour) × techniciens ────────────────────────
 // CHAMPS RÉELLEMENT SERVIS (vérifiés dans `apps/installations/models_intervention.py`
@@ -67,9 +86,9 @@ export function blocGeometry(iv) {
 // Corps EXACT du PATCH d'un dépôt (endpoint EXISTANT `updateIntervention`) :
 // technicien + jour, et la fenêtre UNIQUEMENT quand un créneau a été visé.
 // Aucune durée n'est inventée : un créneau vaut la graduation de la grille (1 h).
-export function payloadDeplacement(toKey, jourCible, heure) {
+export function payloadDeplacement(toKey, jourCible, heure, fromKey, iv) {
   return {
-    technicien: String(toKey) === NON_ASSIGNE ? null : Number(toKey),
+    ...affectation(toKey, fromKey, iv),
     date_prevue: jourCible,
     ...(heure != null
       ? { fenetre_debut: heureEnTime(heure), fenetre_fin: heureEnTime(heure + 1) }
@@ -101,7 +120,7 @@ export function chevauchements(interventions) {
 // technicien de l'état du calendrier. Renvoie un nouvel état (jamais de
 // mutation) ; renvoie l'entrée inchangée si l'intervention est introuvable
 // dans la colonne source.
-export function moveInterventionLocal(list, ivId, fromKey, toKey) {
+export function moveInterventionLocal(list, ivId, fromKey, toKey, champs) {
   let moved = null
   const stripped = (list ?? []).map((grp) => {
     if (colKey(grp) !== String(fromKey)) return grp
@@ -113,6 +132,23 @@ export function moveInterventionLocal(list, ivId, fromKey, toKey) {
   })
   if (!moved) return list
   return stripped.map((grp) => (colKey(grp) === String(toKey)
-    ? { ...grp, interventions: [...grp.interventions, moved] }
+    ? { ...grp, interventions: [...grp.interventions, champs ? { ...moved, ...champs } : moved] }
     : grp))
+}
+
+// Delta 9 (D5) — un créneau d'une heure fait 44 px, moins que le nom, la référence et l'heure : le nom
+// était coupé, et deux cartes voisines se couvraient. La carte prend la hauteur de son texte
+// (estimée large : 16 signes par ligne) ; celles qui se toucheraient vont dans des couloirs voisins.
+const hauteurDuTexte = (iv) => 46 + 15 * Math.ceil((iv.client_nom ?? 'Client à renseigner').length / 16)
+export function couloirs(interventions) {
+  const bas = []
+  const places = (interventions ?? []).map((iv) => ({ iv, geo: blocGeometry(iv) })).filter((x) => x.geo)
+    .sort((a, b) => a.geo.topPx - b.geo.topPx)
+    .map(({ iv, geo }) => {
+      const libre = bas.findIndex((b) => b <= geo.topPx)
+      const couloir = libre === -1 ? bas.length : libre
+      bas[couloir] = geo.topPx + Math.max(geo.heightPx, hauteurDuTexte(iv))
+      return { iv, geo, couloir }
+    })
+  return { places, nb: Math.max(bas.length, 1), basPx: Math.max(0, ...bas) }
 }
