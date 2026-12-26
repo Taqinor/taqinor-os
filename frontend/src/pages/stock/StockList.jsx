@@ -718,6 +718,13 @@ function ForceDeleteModal({ produit, onCancel, onConfirm, loading }) {
 }
 
 // ── Page principale ────────────────────────────────────────────────────────
+// Stock L5 — trois lignes de « Plus » mènent à un geste de cette liste : on le dit en une phrase.
+const MODE_D_EMPLOI = {
+  export: 'Pour exporter : « Exporter », au-dessus de la liste des produits.',
+  etiquettes: 'Pour imprimer des étiquettes : cochez les articles dans la liste, puis « Étiquettes ».',
+  saisons: 'Pour régler un seuil selon le mois : ouvrez la fiche d’un article.',
+}
+
 export default function StockList() {
   const [confirmer, dialogueConfirmation] = useConfirmation()
   const dispatch = useDispatch()
@@ -753,6 +760,10 @@ export default function StockList() {
   // modification/l'import, séparés de la création.
   const canCreateProduit = useCanCreateProduit()
 
+  // Stock L5 — `/stock/catalogue?ouvrir=<outil>` : les outils rangés sous « Plus » s'ouvrent directement.
+  const [searchParams] = useSearchParams()
+  const outil = searchParams.get('ouvrir')
+
   const [search, setSearch]           = useState('')
   const [showForm, setShowForm]       = useState(false)
   const [editProduit, setEditProduit] = useState(null)
@@ -769,7 +780,7 @@ export default function StockList() {
   // catégorie, [null] = facette « Sans catégorie »). Remplace l'ancien
   // `activeCat` (nom, jamais appliqué au filtre depuis la régression 851e1e3c).
   const [activeCatIds, setActiveCatIds] = useState([])
-  const [showArchived, setShowArchived]   = useState(false)
+  const [showArchived, setShowArchived]   = useState(outil === 'archives' && canDelete)
   // WIR21 — vues sauvegardées côté serveur (remplace le localStorage FG11 :
   // vues EQUIPE désormais visibles par l'équipe, cf. ViewsManagerPopover).
   const { createView: createStockView } = useServerSavedViews(SL_ECRAN)
@@ -817,25 +828,24 @@ export default function StockList() {
   const [marquesList, setMarques] = useState([])
   const [bulkBusy, setBulkBusy]   = useState(false)
   const [bulkMsg, setBulkMsg]     = useState(null)
-  const [showImport, setShowImport] = useState(false)
+  const [showImport, setShowImport] = useState(outil === 'import' && canWrite)
   const [showInventaire, setShowInventaire] = useState(false)
   const [invMsg, setInvMsg] = useState(null)
   const [showTransfert, setShowTransfert] = useState(false)
-  const [showValorisation, setShowValorisation] = useState(false)
+  const [showValorisation, setShowValorisation] = useState(outil === 'valeur' && canDelete)
   // WIR221/XSTK10 — mise au rebut (produit ciblé depuis la grille) + rapport
   // « Pertes de la période » (admin, agrégé par motif, jamais client-facing).
   const [rebutProduit, setRebutProduit] = useState(null)
-  const [showPertes, setShowPertes] = useState(false)
+  const [showPertes, setShowPertes] = useState(outil === 'pertes' && canDelete)
   // VX33 — panneau « Pilotage stock » (analytics + auto-BCF) : la tour de
   // contrôle du stock, ouverte PAR DÉFAUT (le bouton reste pour la masquer).
-  const [showPilotage, setShowPilotage] = useState(true)
+  const [showPilotage, setShowPilotage] = useState(!outil || outil === 'pilotage')
   // N20 — étiquettes QR/code-barres + champ de scan (résolution serveur).
   const [labelsBusy, setLabelsBusy]   = useState(false)
   // WIR268/XSTK20 — cartes kanban deux-bacs (réservées à un emplacement précis).
   const [kanbanBusy, setKanbanBusy]   = useState(false)
   // NTMOB20 — raccourci PWA « Scanner un code-barres » : `/stock?scan=1`
   // ouvre directement le panneau de scan (appui long sur l'icône de l'app).
-  const [searchParams] = useSearchParams()
   const [scanOpen, setScanOpen]       = useState(() => searchParams.get('scan') === '1')
   const [scanCode, setScanCode]       = useState('')
   const [scanBusy, setScanBusy]       = useState(false)
@@ -1373,6 +1383,8 @@ export default function StockList() {
           </>
         )}
       />
+
+      {MODE_D_EMPLOI[outil] && <p role="status" className="text-sm font-medium">{MODE_D_EMPLOI[outil]}</p>}
 
       {scanOpen && (
         <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-muted/40 px-4 py-3">

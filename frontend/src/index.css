@@ -98,3 +98,7 @@
 @import "./styles/chantiers/70-suivi-client.css";
 /* ACHT1380 — vue tablette « Réception avec le client ». */
 @import "./styles/chantiers/71-reception.css";
+/* Stock L5 — jetons, coque du module et « Plus ». */
+@import "./styles/stock/72-jetons-l5.css";
+@import "./styles/stock/73-coque-l5.css";
+@import "./styles/stock/74-plus-l5.css";
