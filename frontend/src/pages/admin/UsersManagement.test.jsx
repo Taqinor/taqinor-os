@@ -471,6 +471,7 @@ describe('UsersManagement — accorder la prise en main à la création (PEM44)'
     await accorder(user)
     expect(screen.getByText('11 gestes, tirés de ce que le rôle Commercial a le droit de faire')).toBeInTheDocument()
     expect(screen.getByText('C’est salma qui dira quand yasmine est prêt.')).toBeInTheDocument()
+    expect(screen.getByText(/Une fiche d’exemple lui sera proposée\./)).toBeInTheDocument()
     await user.click(screen.getByRole('checkbox', { name: 'Sait déjà : Fixer un rappel' }))
     await user.click(screen.getByRole('button', { name: /A déjà du métier/ }))
     await user.click(screen.getByRole('button', { name: 'Créer le compte de yasmine' }))
