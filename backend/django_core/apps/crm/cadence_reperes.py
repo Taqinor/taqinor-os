@@ -127,6 +127,13 @@ def est_note_de_touche_sautee(activite):
 PREFIXE_NOTE_REPORT = 'Rappel demandé le '
 FIN_NOTE_REPORT = ' reportée.'
 PREFIXE_NOTE_VEILLE = 'Mise en veille '
+# K6 (prise en main) — « rappel fixé » et « WhatsApp ouvert » se lisent dans
+# ``LeadActivity.field``, posé par le SERVEUR : aucune saisie libre (note,
+# appel, e-mail) n'écrit ce champ, un texte tapé ne coche donc rien.
+CHAMP_RAPPEL_POSE = 'rappel_pose'
+CHAMP_WHATSAPP_OUVERT = 'whatsapp_ouvert'
+#: Attribut TRANSITOIRE de la touche close sur un créneau d'appel DATÉ.
+ATTRIBUT_RAPPEL_CONVENU = '_rappel_convenu'
 
 
 #: ACVI23 — les notes qu'écrit un geste INTERNE (``activity.log_archive``,
@@ -626,7 +633,7 @@ def journaliser_whatsapp_ouvert(etape, user):
     aucune avance d'étape."""
     return creer_activite(
         company=etape.company, lead=etape.lead, user=user,
-        kind=LeadActivity.Kind.WHATSAPP,
+        kind=LeadActivity.Kind.WHATSAPP, field=CHAMP_WHATSAPP_OUVERT,
         body=(f'{prefixe_activite_message_ouvert(etape)} (cadence '
               f'{etape.cadence}) : message préparé ; la touche reste à faire '
               "jusqu'à la réponse du client."))

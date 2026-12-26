@@ -64,6 +64,7 @@ from .fiche_funnel import (
 )
 from .cadence_messages import ETIQUETTES_RAISON_ATTENTE, PREFIXE_LIEN_LOCATAIRE, RAISONS_ATTENTE
 from .cadence_reperes import (
+    ATTRIBUT_RAPPEL_CONVENU,
     CLE_VALIDITE_A_RENOUVELER,
     FILET_JOINT_DELAI_JOURS,
     PASSATION_LIBELLE,
@@ -1475,6 +1476,7 @@ def repondre_rappel_convenu(etape, user, quand, *, note='', body='',
     from . import horaires
 
     lead = etape.lead
+    setattr(etape, ATTRIBUT_RAPPEL_CONVENU, True)  # K6 : une date convenue
     etape = marquer_etape_relance(
         etape, user, RelanceEtape.Statut.FAIT, note=note, outcome='rappel',
         body=body, suite=False)
