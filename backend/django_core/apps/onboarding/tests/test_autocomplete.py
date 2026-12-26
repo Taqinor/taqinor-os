@@ -147,6 +147,10 @@ BEST_EFFORT = {
         ('paiement', 'apps.notifications.signals.notify'),
     'apps.onboarding.receivers._complete_on_intervention_completed':
         ('intervention', 'apps.onboarding.receivers.completer_par_evenement'),
+    # PEM4 — l'abonné générique de la prise en main, un par événement
+    # déclaré au registre (aucun geste n'écoute ``facture_payee``).
+    'apps.onboarding.receivers._cocher_sur_preuve_intervention_completed':
+        ('intervention', 'apps.onboarding.receivers.noter_evenement'),
     'apps.sav.receivers._avancer_ticket_on_intervention_completed':
         ('intervention', 'apps.sav.services.appliquer_transition_ticket'),
     'apps.notifications.signals.workflow_etape_activee_receiver':

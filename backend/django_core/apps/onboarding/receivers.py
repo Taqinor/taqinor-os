@@ -75,10 +75,12 @@ def _complete_on_intervention_completed(
 # PEM4 — UN abonné générique par événement nommé dans le registre des gestes.
 # Une app qui déclare un geste n'a donc aucun abonné à écrire ici.
 def _abonne_du_geste(nom):
-    @abonne_best_effort
     def _cocher_sur_preuve(sender, signal=None, **kwargs):
         noter_evenement(nom, kwargs)
-    return _cocher_sur_preuve
+    # Un nom par événement : le journal d'une panne dit lequel a échoué.
+    _cocher_sur_preuve.__name__ = f'_cocher_sur_preuve_{nom}'
+    _cocher_sur_preuve.__qualname__ = _cocher_sur_preuve.__name__
+    return abonne_best_effort(_cocher_sur_preuve)
 
 
 def abonner_les_gestes():
