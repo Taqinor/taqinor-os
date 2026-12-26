@@ -1274,6 +1274,16 @@ describe('Fin de journée — photos, mot et pied sans réseau', () => {
       expect(corps).not.toContainElement(document.querySelector('.ch-fin__etat'))
     })
 
+    it('le nom du client tient sur deux lignes avant d’être coupé, ici et sur le chantier (C03)', () => {
+      const lire = (f) => readFileSync(`src/styles/chantiers/${f}`, 'utf8')
+      const regle = (css, selecteur) => css.split('}').find((r) => r.trim().split('{')[0].trim().endsWith(selecteur)) ?? ''
+      for (const bloc of [regle(lire('69-fin-de-journee.css'), '.chantiers-v2 .ch-fin__sous'),
+        regle(lire('68-sur-le-toit.css'), '.chantiers-v2 .ch-toit__titre strong')]) {
+        expect(bloc).toMatch(/-webkit-line-clamp: 2;/)
+        expect(bloc).not.toMatch(/nowrap/)
+      }
+      expect(regle(lire('68-sur-le-toit.css'), '.chantiers-v2 .ch-toit__titre small')).not.toMatch(/nowrap/)
+    })
     it('la feuille : titre à x 70, corps à y 78, phrase du pied centrée sur 36 px', () => {
       const css = readFileSync('src/styles/chantiers/69-fin-de-journee.css', 'utf8')
       expect(css).toMatch(/\.ch-fin__entete \{\s*display: flex; align-items: center; gap: 6px/)
