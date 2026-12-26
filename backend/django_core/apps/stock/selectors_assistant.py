@@ -54,7 +54,7 @@ def _ligne(company, produit, agregats):
     seuil = seuil or 0
     # Seuil d'alerte du catalogue : sur le disponible
     # (``is_low_stock_disponible``), avec le seuil saisonnier s'il est actif.
-    sous_seuil = not mots.sans_seuil and seuil > 0 and mots.disponible <= seuil
+    sous_seuil = not mots.sans_alerte and seuil > 0 and mots.disponible <= seuil
     cible = cible_a_proposer(mots, seuil, cible_effective)
     suggeree = 0 if cible is None else quantite_suggeree_nette(
         company, produit, disponible=mots.disponible,

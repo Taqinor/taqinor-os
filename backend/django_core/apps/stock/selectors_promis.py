@@ -46,7 +46,7 @@ def rangs_d_urgence(company, produits):
     compteur), à commander, bas mais en route, seuil à définir, bon."""
     etats = etats_des_articles(company, produits)
     retards = _en_retard(company, [p for p, e in etats.items() if e == 'bas_en_route'])
-    rangs = {'a_commander': 1, 'bas_en_route': 2, 'seuil_a_definir': 3, 'bon': 4}
+    rangs = {'a_commander': 1, 'bas_en_route': 2, 'seuil_a_definir': 3, 'bon': 4, None: 5}
     return {pid: 0 if pid in retards else rangs[etat] for pid, etat in etats.items()}
 
 
@@ -54,7 +54,8 @@ def compteurs_des_articles(company, produits):
     """Les compteurs de la liste. ``en_retard`` est une partie de
     ``bas_en_route`` ; ``a_verifier`` compte les articles qui ont un point ouvert."""
     from .models_gestes import PointAVerifier
-    etats = etats_des_articles(company, produits)
+    # Une prestation n'a pas d'état : elle n'est pas un article suivi.
+    etats = {pid: etat for pid, etat in etats_des_articles(company, produits).items() if etat}
     nombres = dict.fromkeys(ETATS, 0)
     for etat in etats.values():
         nombres[etat] += 1

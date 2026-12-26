@@ -83,7 +83,7 @@ class ChampsQuantitesProduit(ChampsProfilArticle):
             return obj.seuil_alerte, None
         return seuil_effectif_produit(societe, obj, index=self._profils_index())
 
-    @extend_schema_field(serializers.ChoiceField(choices=ETATS))
+    @extend_schema_field(serializers.ChoiceField(choices=ETATS, allow_null=True))
     def get_etat_stock(self, obj):
         return etat_stock(self._mots(obj), self._seuil_et_cible(obj)[0])
 

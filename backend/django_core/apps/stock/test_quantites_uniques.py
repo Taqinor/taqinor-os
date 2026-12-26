@@ -336,6 +336,25 @@ class PromisCompteursEtTri(Base):
         self.assertEqual(compter(), peu)
 
 
+class Prestations(Base):
+    """Une prestation n'est pas un article suivi : ni état, ni seuil, ni commande."""
+
+    def test_hors_propositions_etats_compteurs_et_seuils(self):
+        self.article('Installation', 999, 1000)
+        transport = self.article('Transport', 0, 5)
+        rail = self.article('Rail', 0, 5)
+        from apps.stock.services import produits_a_reapprovisionner
+        self.assertEqual([p['produit_id'] for p in produits_a_reapprovisionner(self.company)], [rail.pk])
+        fiche = self.fiche(transport)
+        self.assertEqual((fiche['etat_stock'], fiche['quantite_suggeree'], fiche['is_low_stock']), (None, 0, False))
+        compteurs = self.api.get(f'{PRODUITS}compteurs/').data
+        self.assertEqual((compteurs['total'], compteurs['a_commander']), (1, 1))
+        seuils = self.api.get('/api/django/stock/seuils/').data['results']
+        self.assertEqual([a['produit_id'] for a in seuils], [rail.pk])
+        tries = self.api.get(f'{PRODUITS}?ordering=urgence').data['results']
+        self.assertEqual(tries[0]['id'], rail.pk)
+
+
 class SeuilsAReglerEtProposes(Base):
     """``GET seuils/`` : à définir, proposé d'après les chantiers, ou muet."""
 

@@ -4890,6 +4890,8 @@ def previsions_reappro(company, nb_mois=6):
                       if p.quantite_reappro_cible
                       else max(round(conso_moy * 2), p.seuil_alerte * 2 if p.seuil_alerte else 1))
         mots = lire(p)
+        if mots.prestation:
+            continue
         qte_suggeree = quantite_suggeree_nette(
             company, p, disponible=mots.disponible, en_commande=mots.deja_commande,
             cible=cible_prev)
