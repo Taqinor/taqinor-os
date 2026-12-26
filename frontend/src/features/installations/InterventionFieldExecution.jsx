@@ -17,6 +17,8 @@ import {
   ShieldCheck, Wrench, Clock, ChevronLeft, ChevronRight, Mic, ScanBarcode, Check, CloudUpload, Smartphone, ImageOff, PenLine,
 } from 'lucide-react'
 import installationsApi from '../../api/installationsApi'
+import BoutonAide from './terrain/BoutonAide'
+import useAideTerrain from './terrain/useAideTerrain'
 import savApi from '../../api/savApi'
 import fetchAllPages from '../../utils/fetchAllPages'
 import {
@@ -1288,6 +1290,7 @@ function DetailSurLeToit({ intervention: stop, onChanged, onRetour, ongletInitia
   // Une adresse à l'onglet inconnu ouvre la première partie, jamais un écran vide.
   const [onglet, setOnglet] = useState(PANNEAUX_DETAIL.some(([cle]) => cle === ongletInitial) ? ongletInitial : 'prep')
   const p = { intervention: stop, onChanged }
+  const aide = useAideTerrain()
   return (
     <div className="chantiers-v2 ch-toit ch-toit-detail">
       <header className="ch-toit__tete">
@@ -1297,6 +1300,7 @@ function DetailSurLeToit({ intervention: stop, onChanged, onRetour, ongletInitia
           <strong>Tout le détail</strong>
           <small>{stop.client_nom || stop.installation_reference || `Intervention ${stop.id}`}</small>
         </span>
+        <BoutonAide donnees={aide} />
       </header>
       <nav className="ch-toit-detail__onglets" aria-label="Parties de l’intervention">
         {PANNEAUX_DETAIL.map(([cle, libelle]) => (
@@ -1403,6 +1407,7 @@ function VoletChecklist({ stop, items, ouvert, onFermer, onChanged }) {
 
 export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const id = stop.id
+  const aide = useAideTerrain()
   const fileRef = useRef(null)
   const cible = useRef(null)
   const [safety, setSafety] = useState(null)
@@ -1699,6 +1704,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
           mot={!!brouillonDuMot(id)} horsLigne={!online}
           {...(pending + pendingPhotos > 0 && online ? { onClick: flush, disabled: flushing, action: 'Envoyer maintenant' }
             : reessayable ? { onClick: reessayer, action: 'Réessayer maintenant' } : {})} />
+        <BoutonAide donnees={aide} />
       </header>
       <main className="ch-toit__corps">
         {/* Le bandeau détaillé ne reste que pour ce que la pastille ne sait pas

@@ -26,6 +26,7 @@ import { PhotosPanel, PreparationPanel, SurLeToit, SurLeToitPage, TrajetPanel } 
 import { SafetyPanel, SerialsPanel } from './InterventionCapturePanels'
 import { binaryOutbox, fieldOutbox, FIELD_OPS, withOfflineFallback } from './offline/fieldOutbox'
 import { notifyOfflineOutboxChange } from '../../lib/offlineOutbox'
+import axiosApi from '../../api/axios'
 import { ConfirmContext } from '../../providers/confirm-context'
 import { readCache } from '../offlinesync/readCache'
 import { direRefus } from './terrain/saisiesEnAttente'
@@ -479,6 +480,17 @@ describe('Envois, images et gestes refusés', () => {
   const pastille = (c) => c.querySelector('.ch-toit__envoi')
   const tuile = (c) => c.querySelector('.ch-toit__tuile')
   const dore = () => screen.getByRole('button', { name: 'Prendre la photo suivante' })
+
+  it('« ? Aide » dans le bandeau du chantier et du détail, et ouvre le panneau (B05)', async () => {
+    const moi = vi.spyOn(axiosApi, 'get').mockResolvedValue({ data: exempleContrat('onboarding', 'prise_en_main_moi') })
+    try {
+      const { container } = toit()
+      const bouton = await screen.findByRole('button', { name: 'Aide' })
+      expect(container.querySelector('.ch-toit__tete')).toContainElement(bouton)
+      await userEvent.click(bouton)
+      expect(await screen.findByRole('complementary', { name: 'Aide' })).toBeInTheDocument()
+    } finally { moi.mockRestore() }
+  })
 
   describe('Sur le toit — tour 3', () => {
     it('M1 — pendant l’envoi : « 1 à envoyer » et la tuile « à envoyer », puis « Tout est envoyé »', async () => {

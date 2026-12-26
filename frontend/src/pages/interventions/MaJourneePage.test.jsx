@@ -1186,9 +1186,9 @@ describe('MaJourneePage (ACHT1341)', () => {
   it('fin-tel — « Il me manque du matériel » : feuille SUR l’écran, aucun prix, même route de création', async () => {
     const { data } = reponseContrat('installations', 'ma_tournee_journee')
     installationsApi.getMaTournee.mockResolvedValue({ data: arret(data) })
-    installationsApi.getPreparation.mockResolvedValueOnce({
-      data: { materiel: [{ id: 7, designation: 'Rail de fixation', quantite_requise: 8, quantite_manquante: 2 }] },
-    })
+    // Deux lectures : la liste gardée sur le téléphone à l'ouverture (B11), puis la feuille.
+    const liste = { data: { materiel: [{ id: 7, designation: 'Rail de fixation', quantite_requise: 8, quantite_manquante: 2 }] } }
+    installationsApi.getPreparation.mockResolvedValueOnce(liste).mockResolvedValueOnce(liste)
     installationsApi.createDemandeAchat.mockResolvedValue({ data: { id: 41 } })
     installationsApi.createDemandeAchatLigne.mockResolvedValue({ data: { id: 1 } })
     installationsApi.soumettreDemandeAchat.mockResolvedValue({ data: {} })
@@ -1553,6 +1553,37 @@ describe('MaJourneePage (PEM29 — prise en main)', () => {
     await act(() => new Promise((r) => setTimeout(r, 50)))
     expect(lecture.mock.calls.filter(([url]) => url === MOI)).toEqual([])
     expect(carte()).not.toBeInTheDocument()
+  })
+
+  // Au téléphone la coquille de l'écran lit le store (barre du bas) : un Provider.
+  const rendreAvecStore = () => {
+    const auth = { user: { id: 7 }, role: 'normal', role_nom: 'Technicien', permissions: ['installation_voir'], modulesDesactives: [] }
+    return render(<Provider store={configureStore({ reducer: { auth: (s = auth) => s } })}>
+      <MemoryRouter><MaJourneePage /></MemoryRouter></Provider>)
+  }
+
+  it('au téléphone : « ? Aide » en haut de page ouvre le panneau (B05)', async () => {
+    useEstTelephone.mockReturnValue(true)
+    try {
+      const user = userEvent.setup()
+      rendreAvecStore()
+      const bouton = await screen.findByRole('button', { name: 'Aide' })
+      expect(screen.getByRole('heading', { level: 1 }).closest('header')).toContainElement(bouton)
+      await user.click(bouton)
+      expect(await screen.findByRole('complementary', { name: 'Aide' })).toBeInTheDocument()
+    } finally { useEstTelephone.mockReturnValue(false) }
+  })
+
+  it('au téléphone, sans accord : pas de « ? Aide » (B05)', async () => {
+    useEstTelephone.mockReturnValue(true)
+    lecture.mockImplementation((url, config) => (url === MOI
+      ? Promise.resolve({ data: { accorde: false } }) : vraiGet(url, config)))
+    try {
+      rendreAvecStore()
+      await screen.findByRole('region', { name: 'Maintenant' })
+      await act(() => new Promise((r) => setTimeout(r, 50)))
+      expect(screen.queryByRole('button', { name: 'Aide' })).not.toBeInTheDocument()
+    } finally { useEstTelephone.mockReturnValue(false) }
   })
 
   it('la croix la retire pour la session', async () => {

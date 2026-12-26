@@ -27,6 +27,8 @@ import installationsApi from '../../api/installationsApi'
 import api from '../../api/axios'
 import CartePriseEnMain from '../../features/onboarding/priseEnMain/CartePriseEnMain'
 import useFonctionAllumee from '../../features/onboarding/priseEnMain/useFonctionAllumee'
+import BoutonAide from '../../features/installations/terrain/BoutonAide'
+import useAideTerrain from '../../features/installations/terrain/useAideTerrain'
 import { premiereErreurDeLaCoupure } from '../../lib/apiError'
 import { deLigne, mesure } from '../../features/installations/libelleArticle'
 import {
@@ -302,6 +304,17 @@ const PictoCalendrier = (p) => (
 const PictoEpingle = (p) => (
   <PictoMaquette className="size-3.5" trait={2.6} {...p}>
     <path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0113 0c0 5.4-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2" /></PictoMaquette>)
+
+function EnteteJournee({ titre, date, puce, aide }) {
+  if (!aide) return <><div className="min-w-0">{titre}{date}</div>{puce}</>
+  const rangee = 'flex items-center justify-between gap-3'
+  return (
+    <div className="min-w-0 flex-1">
+      <div className={rangee}><div className="min-w-0">{titre}</div>{aide}</div>
+      <div className={rangee}><div className="min-w-0">{date}</div>{puce}</div>
+    </div>
+  )
+}
 
 // Verdict P4 n°1 (G5) — toucher la puce répond toujours : une feuille dit ce qui
 // attend sur ce téléphone, et l'envoi part tout de suite si le réseau est là.
@@ -1061,6 +1074,7 @@ export default function MaJourneePage() {
   // fin-tel — sur téléphone l'écran est plein (ni barre du haut ni barre
   // d'onglets de l'ERP, masquées en CSS) et porte sa propre barre du bas.
   const telephone = useEstTelephone()
+  const donneesAide = useAideTerrain()
   useEffect(() => {
     if (telephone && jourOuvert) jourRef.current?.scrollIntoView?.({ block: 'start' })
   }, [telephone, jourOuvert])
@@ -1144,15 +1158,18 @@ export default function MaJourneePage() {
       {/* ACHT1341 — TelJournee : le prénom (jamais l'identifiant de connexion)
           et l'état d'envoi de la file hors ligne, toujours visible. */}
       <header ref={repere} className="ch-journee__entete" data-aide="geste-ouvrir-ma-journee">
-        <div className="min-w-0">
-          <h1 className="ch-journee__bonjour" data-long={prenom.length > 10 || undefined}>{prenom ? `Bonjour ${prenom}` : 'Bonjour'}</h1>
-          {/* Verdict P4 n°1 (1) — « Hors ligne » se dit ICI, sans hauteur : au téléphone
-              le bandeau général de l'ERP est masqué sur cet écran. */}
-          <p className="ch-journee__date" role={horsLigne || etatLecture ? 'status' : undefined}>
-            {etatLecture ? <>{etatLecture}<span className="sr-only">{`, ${jourLong(today)}`}</span></>
-              : horsLigne ? `Hors ligne · ${jourLong(today)}` : jourLong(today)}</p>
-        </div>
-        <PuceEnvoi horsLigne={horsLigne} />
+        {/* TelJournee — avec « ? Aide » (téléphone, employé accordé), deux rangées :
+            le bonjour et l'aide, puis la date et l'état d'envoi. Verdict P4 n°1 (1) :
+            « Hors ligne » se dit ici, le bandeau général de l'ERP étant masqué. */}
+        <EnteteJournee
+          aide={telephone && donneesAide ? <BoutonAide donnees={donneesAide} /> : null}
+          puce={<PuceEnvoi horsLigne={horsLigne} />}
+          titre={<h1 className="ch-journee__bonjour" data-long={prenom.length > 10 || undefined}>{prenom ? `Bonjour ${prenom}` : 'Bonjour'}</h1>}
+          date={(
+            <p className="ch-journee__date" role={horsLigne || etatLecture ? 'status' : undefined}>
+              {etatLecture ? <>{etatLecture}<span className="sr-only">{`, ${jourLong(today)}`}</span></>
+                : horsLigne ? `Hors ligne · ${jourLong(today)}` : jourLong(today)}</p>
+          )} />
       </header>
 
       {/* NTMOB27 — la tournée affichée vient du cache hors-ligne : on datte

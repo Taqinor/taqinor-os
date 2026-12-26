@@ -22,6 +22,8 @@ import { arretAvecSaisies, useSaisiesEnAttente } from './saisiesEnAttente'
 import { makeOpId } from '../../../lib/offlineOutbox'
 import { useConfirm } from '../../../providers/confirm-context'
 import { phraseDuRefus, raisonEchec } from './raisonEchec'
+import BoutonAide from './BoutonAide'
+import useAideTerrain from './useAideTerrain'
 
 /* ACHT1361 — téléphone « Fin de journée » (maquette TelPhotos.dc.html, 390 × 844),
    ouverte depuis « Ma journée ». Le compte rendu se remplit seul depuis
@@ -438,6 +440,7 @@ const versQui = (apercu) => (apercu?.wa_url ? 'Au client, par WhatsApp. Rien ne 
 export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTerminee, onCompleter }) {
   // Brouillon par arrêt et par jour : Retour ou rechargement ne le perd pas.
   const cleMot = `taqinor.fin-mot.${stop.id}`
+  const aide = useAideTerrain()
   const jourMot = date ?? todayLocalIso()
   const [saisie, setNote] = useState(() => {
     const b = lireGarde(cleMot)
@@ -678,6 +681,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
           </span>
         </div>
         {jour && <span className="ch-fin__jour">{jour}</span>}
+        <BoutonAide donnees={aide} />
       </header>
 
       <main className="ch-fin__corps">
