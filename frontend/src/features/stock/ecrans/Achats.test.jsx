@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import echantillon from '../../../../../backend/django_core/apps/stock/contract_samples/aujourdhui_stock.json'
+import envois from '../../../../../backend/django_core/apps/stock/contract_samples/envois_commande.json'
+import envoiFournisseur from '../../../../../backend/django_core/apps/stock/contract_samples/envoi_fournisseur.json'
 import pasCetteFois from '../../../../../backend/django_core/apps/stock/contract_samples/pas_cette_fois.json'
 import stockApi from '../../../api/stockApi'
 import { adresses, lectures } from '../commun/api'
@@ -123,7 +125,7 @@ describe('Achats', () => {
     expect(await screen.findByText(/Envoyée à/)).toBeTruthy()
   })
 
-  it('courriel en panne : jamais « Envoyée », la raison, le bon gardé, mêmes clés au nouvel essai', async () => {
+  it('courriel en panne : jamais « Envoyée », la raison, le bon gardé, et l’envoi refusé prend une clé neuve', async () => {
     const moi = userEvent.setup()
     etat.envoyer = serveur((g) => g.url.endsWith('envoyer-email/'))
     monter()
@@ -135,7 +137,8 @@ describe('Achats', () => {
     expect(appels(BONS)).toHaveLength(1)
     const essais = appels('envoyer-email/')
     expect(essais).toHaveLength(2)
-    expect(essais[0].cle).toBe(essais[1].cle)
+    /* Le serveur rejoue la même réponse à la même clé : après un refus, elle ne partirait jamais. */
+    expect(essais[0].cle).not.toBe(essais[1].cle)
     expect(essais[0].gardable).toBe(false)
   })
 
@@ -438,7 +441,7 @@ describe('Achats', () => {
     await waitFor(() => expect(ou()).toBe(''))
   })
 
-  it('B2 : réponse perdue, bon encore en brouillon : on ne sait pas, et renvoyer se demande, même clé', async () => {
+  it('B2 : réponse perdue, bon encore en brouillon : on ne sait pas, et renvoyer se demande : accord, `renvoyer` et clé neuve', async () => {
     const moi = userEvent.setup()
     const sur = serveurAvec(null)
     etat.envoyer = perdu(sur, 'brouillon')
@@ -452,8 +455,11 @@ describe('Achats', () => {
     await moi.click(c.getByRole('button', { name: /Relire et envoyer/ }))
     expect(screen.queryByRole('button', { name: 'Envoyer par courriel' })).toBeNull()
     await moi.click(screen.getByRole('button', { name: 'Renvoyer quand même' }))
+    expect(appels('envoyer-email/')).toHaveLength(1)
+    await moi.click(screen.getByRole('button', { name: 'Oui, renvoyer' }))
     await waitFor(() => expect(appels('envoyer-email/')).toHaveLength(2))
-    expect(appels('envoyer-email/')[0].cle).toBe(appels('envoyer-email/')[1].cle)
+    expect(appels('envoyer-email/')[1].corps).toEqual(envois.envoyer_email.corps)
+    expect(appels('envoyer-email/')[0].cle).not.toBe(appels('envoyer-email/')[1].cle)
     expect(appels(BONS)).toHaveLength(1)
   })
 
@@ -839,5 +845,88 @@ describe('Stock L5 — Achats : pas cette fois, conditionnement, total partiel',
     const c = await relire()
     await moi.click(c.getByRole('button', { name: `Pas cette fois : ${article.nom}` }))
     expect((await screen.findByRole('alert')).textContent).toContain('Aucune proposition en cours.')
+  })
+})
+
+describe('Stock L5 — Achats : ce que le serveur sait de l’envoi et de la relance', () => {
+  const servi = envois.exemple
+  const brouillonDouteux = () => ({
+    id: 90, reference: 'CF-0090', statut: 'brouillon', fournisseur: groupe.fournisseur_id, fournisseur_nom: groupe.nom,
+    envoi: envois.envoyer_email.reponse_409.derniere_tentative, derniere_relance: null, etat_affiche: 'brouillon',
+    lignes: groupe.articles.map((a, i) => ({ id: 501 + i, produit: a.produit_id, quantite: String(a.quantite), prix_achat_unitaire: '620' })),
+  })
+  const enRetard = (plus) => {
+    stockApi.getBonsCommandeFournisseur.mockImplementation(() => page([{ ...BON, fournisseur: groupe.fournisseur_id, ...servi, ...plus }]))
+    lectures.aujourdhui.mockResolvedValue({ ...SERVI, en_retard: [{ bon_commande_id: 28, jours_de_retard: 3 }] })
+  }
+
+  it('après rechargement, le doute se dit sur la page et renvoyer demande un accord', async () => {
+    const moi = userEvent.setup()
+    const bon = brouillonDouteux()
+    stockApi.getBonsCommandeFournisseur.mockImplementation(() => page([bon]))
+    stockApi.getBonCommandeFournisseur.mockResolvedValue({ data: bon })
+    monter()
+    expect(await screen.findByText(/on ne sait pas si le courriel est parti .*par Reda/)).toBeTruthy()
+    await moi.click((await relire()).getByRole('button', { name: /Relire et envoyer/ }))
+    expect(screen.queryByRole('button', { name: 'Envoyer par courriel' })).toBeNull()
+    await moi.click(screen.getByRole('button', { name: 'Renvoyer quand même' }))
+    await moi.click(screen.getByRole('button', { name: 'Oui, renvoyer' }))
+    await waitFor(() => expect(appels('envoyer-email/')).toHaveLength(1))
+    expect(appels('envoyer-email/')[0].corps).toEqual({ renvoyer: true })
+  })
+
+  it('409 « envoi_inconnu » : la phrase du serveur, pas « Pas partie »', async () => {
+    const moi = userEvent.setup()
+    const refus = envois.envoyer_email.reponse_409
+    const sur = serveur()
+    etat.envoyer = vi.fn((g) => (g.url.endsWith('envoyer-email/') ? Promise.reject({ response: { status: 409, data: refus } }) : sur(g)))
+    monter()
+    await moi.click((await relire()).getByRole('button', { name: /Relire et envoyer/ }))
+    await moi.click(screen.getByRole('button', { name: 'Envoyer par courriel' }))
+    expect((await screen.findByRole('alert')).textContent).toBe(refus.detail)
+    expect(screen.getByRole('button', { name: 'Renvoyer quand même' })).toBeTruthy()
+  })
+
+  it('l’histoire d’une commande dit l’envoi et la dernière relance servis', async () => {
+    enRetard()
+    monter()
+    expect(await screen.findByText(/Envoyée dimanche 20.* par courriel, par Reda .*dernière relance jeudi 24.* par WhatsApp/)).toBeTruthy()
+  })
+
+  it('relancer par WhatsApp : `relance: true`, puis la confirmation', async () => {
+    const moi = userEvent.setup()
+    enRetard()
+    monter()
+    await moi.click(await screen.findByRole('button', { name: 'Relancer' }))
+    await moi.click(screen.getByRole('button', { name: 'Par WhatsApp' }))
+    expect(appels('whatsapp/')[0].corps).toEqual(envoiFournisseur.relance.corps)
+    await moi.click(await screen.findByRole('button', { name: 'Oui, envoyée' }))
+    expect(appels('confirmer-envoi/')[0].corps).toEqual({ canal: 'whatsapp' })
+  })
+
+  it('relancer par courriel : `relance: true`, sans seconde confirmation (le serveur la compte à l’envoi)', async () => {
+    const moi = userEvent.setup()
+    enRetard()
+    monter()
+    await moi.click(await screen.findByRole('button', { name: 'Relancer' }))
+    await moi.click(screen.getByRole('button', { name: 'Par courriel' }))
+    expect(appels('envoyer-email/')[0]).toMatchObject({ corps: { relance: true }, gardable: false })
+    expect(await screen.findByText('Relance envoyée par courriel.')).toBeTruthy()
+    expect(appels('confirmer-envoi/')).toHaveLength(0)
+  })
+
+  it('relance : un 409 se dit en clair ; au sort inconnu, renvoyer demande un accord', async () => {
+    const moi = userEvent.setup()
+    enRetard()
+    const refus = envois.envoyer_email.reponse_409
+    etat.envoyer = vi.fn((g) => (g.corps.renvoyer ? Promise.resolve({ etat: 'envoye', donnees: {} }) : Promise.reject({ response: { status: 409, data: refus } })))
+    monter()
+    await moi.click(await screen.findByRole('button', { name: 'Relancer' }))
+    await moi.click(screen.getByRole('button', { name: 'Par courriel' }))
+    expect((await screen.findByRole('alert')).textContent).toContain(refus.detail)
+    await moi.click(screen.getByRole('button', { name: 'Renvoyer quand même' }))
+    await waitFor(() => expect(appels('envoyer-email/')).toHaveLength(2))
+    expect(appels('envoyer-email/')[1].corps).toEqual({ relance: true, renvoyer: true })
+    expect(appels('envoyer-email/')[1].cle).not.toBe(appels('envoyer-email/')[0].cle)
   })
 })

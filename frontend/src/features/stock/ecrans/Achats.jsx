@@ -17,11 +17,14 @@ import Envoi from './achats/Envoi'
 import EnRoute from './achats/EnRoute'
 import Pied from './achats/Pied'
 import { avecAjout, avecBrouillon, chezLHabituel, lireAjouts, parArticle, sansArticles } from './achats/groupes'
-import { raison } from './achats/donnees'
+import { phraseEnvoi, raison } from './achats/donnees'
 import useAchats, { lireBons } from './achats/useAchats'
 
 /* Stock L5 — Achats : à gauche ce qu'il faut commander, à droite ce qui est en route. La liste complète des bons
    (réviser, annuler, PDF, modèles) reste sur l'écran des bons de commande. */
+
+/* Un brouillon dont le courriel est au sort inconnu : le serveur s'en souvient après un rechargement. */
+const douteux = (bon) => (bon?.envoi?.etat === 'inconnu' && bon.envoi.canal === 'courriel' ? bon : null)
 
 const BONS = '/stock/bons-commande-fournisseur/'
 const relireBon = (id) => stockApi.getBonCommandeFournisseur(id).then((r) => r.data)
@@ -308,7 +311,7 @@ export default function Achats() {
         )}
         {introuvables.map((a) => <p key={a.id} className="st-achats__avis" role="alert">Article n° {a.id} introuvable ou illisible : il n’est pas ajouté.</p>)}
         {brouillonsOuverts.map((b) => (
-          <p key={b.id} className="st-achats__avis" role="status">Brouillon gardé pour {b.fournisseur_nom} : <Link to={`/stock/bons-commande-fournisseur?ref=${b.reference}`}>{b.reference}</Link></p>
+          <p key={b.id} className="st-achats__avis" role="status">Brouillon gardé pour {b.fournisseur_nom} : <Link to={`/stock/bons-commande-fournisseur?ref=${b.reference}`}>{b.reference}</Link>{phraseEnvoi(b.envoi, auj) && `, ${phraseEnvoi(b.envoi, auj)}`}</p>
         ))}
         {orphelines.map((t) => (
           <p key={`${t.fid}:${t.id}`} className="st-achats__avis" role="status">{quantite(t.q, t.unite && t.unite !== 'u' ? t.unite : '')} × {t.nom} tapé chez {t.chez} : la ligne n’est plus à commander, rien n’est envoyé.</p>
@@ -326,10 +329,10 @@ export default function Achats() {
 
       <aside className="st-achats__cote">
         {relu ? (
-          <Envoi key={relu.contenu} groupe={relu.groupe} lignes={relu.lignes} voitPrix={voitPrix} envoyer={envoyer} cleDe={cleDe}
+          <Envoi key={relu.contenu} groupe={relu.groupe} lignes={relu.lignes} voitPrix={voitPrix} envoyer={envoyer} cleDe={cleDe} cleFinie={cleFinie} auj={auj}
             fiches={fournisseurs} contact={contacts.find((f) => f.id === relu.groupe.fournisseur_id) ?? null}
             creer={(lignes) => creer(relu.groupe.fournisseur_id, lignes)} relireBon={(id) => relirePour(relu.groupe, id)}
-            incertain={incertains[relu.groupe.fournisseur_id] ?? null}
+            incertain={incertains[relu.groupe.fournisseur_id] ?? douteux(bonDe(relu.groupe.fournisseur_id))}
             onIncertain={(bon) => setIncertains((tous) => ({ ...tous, [relu.groupe.fournisseur_id]: bon }))}
             onPartie={() => partie(relu.groupe.fournisseur_id, relu.lignes)}
             onFermer={(change) => { setRelu(null); if (change) relire() }} />
@@ -344,7 +347,7 @@ export default function Achats() {
                 vide={bons.donnees && envoyes.length === 0 ? 'Aucune commande en route.' : null} />
               {aujourdhui.erreur && enRoute.length > 0 && <p className="st-etat">Vos droits ne se sont pas lus : « Relancer » et « Recevoir » reviendront avec la liste à commander.</p>}
               {enRoute.map((b) => (
-                <EnRoute key={b.id} bon={b} retard={retardDe(b)} choisie={b.id === choisie} droits={droits} envoyer={envoyer} cleDe={cleDe} cleFinie={cleFinie} onChange={relire} auj={auj} />
+                <EnRoute key={b.id} bon={b} retard={retardDe(b)} choisie={b.id === choisie} droits={droits} envoyer={envoyer} cleDe={cleDe} cleFinie={cleFinie} onChange={relire} auj={auj} contact={contacts.find((f) => f.id === b.fournisseur) ?? null} />
               ))}
             </section>
             <Pied retours={retours.donnees} factures={voitPrix ? factures.donnees : null} bons={bons.donnees} fournisseurs={fournisseurs.donnees} auj={auj} />

@@ -1,6 +1,6 @@
 import { toNumber, formatNumber } from '../../../../lib/format'
 import { frenchError } from '../../../../lib/frenchError'
-import { compte, decaler, jour, quantite } from '../../commun/mots'
+import { compte, decaler, heure, jour, quantite } from '../../commun/mots'
 import { genreArticle } from '../../dessin/genreArticle'
 
 /* Stock L5 — Achats : ce qui se DIT à partir des clés servies. Aucun chiffre n'est inventé : la cible d'un article
@@ -101,4 +101,18 @@ export function raison(e) {
   if (typeof data?.detail === 'string') return data.detail
   if (status >= 500) return `le serveur est en panne (erreur ${status}).`
   return frenchError(e, `le serveur a refusé (erreur ${status}).`)
+}
+
+export const CANAL = { courriel: 'par courriel', whatsapp: 'par WhatsApp', telephone: 'par téléphone', autre: 'autrement' }
+
+/** « dimanche 20 décembre à 10:15, par Reda » d'une tentative servie. */
+const quandQui = ({ le, par }, auj) => [le && `${jour(le.slice(0, 10), { auj })} à ${heure(le)}`, par && `par ${par}`].filter(Boolean).join(', ')
+
+/** Ce que le serveur sait d'un brouillon qu'on a voulu envoyer : le doute et l'échec se disent. */
+export function phraseEnvoi(envoi, auj) {
+  if (envoi?.etat !== 'inconnu' && envoi?.etat !== 'echec') return null
+  const quoi = envoi.canal === 'whatsapp' ? 'le message WhatsApp' : 'le courriel'
+  const tente = quandQui(envoi, auj)
+  const suite = tente ? ` (tenté ${tente})` : ''
+  return envoi.etat === 'inconnu' ? `on ne sait pas si ${quoi} est parti${suite}.` : `${quoi} n'est pas parti${suite}.`
 }
