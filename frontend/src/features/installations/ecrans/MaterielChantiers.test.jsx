@@ -237,6 +237,13 @@ describe('MaterielChantiers — rejeu 4 F2', () => {
   })
 })
 
+describe('MaterielChantiers — passe 3', () => {
+  it.each([[1, 'jours de pose'], [0, "jours d'intervention"]])('le bandeau dit « jours de pose » quand chaque jour servi en porte une (%i pose le premier jour)', async (n, mot) => {
+    const { container } = await rendre(reponse((d) => d.poses_7_jours.par_jour.forEach((j, i) => { j.nb_poses = i === 0 ? n : 1 })))
+    expect(container.querySelector('.mat-sept__total').textContent).toBe(`5${mot}, 3 prêts et 2 avec un manque`)
+  })
+})
+
 describe('MaterielChantiers — NEUF-5 rejeu 3', () => {
   it('en pose sans pose ce jour-là : la tuile dit la date de pose servie, jamais « à dater »', async () => {
     const { container } = await rendre(reponse((d) => {
@@ -725,16 +732,16 @@ describe('MaterielChantiers — ACHT1403, verdict 2 du lot 3', () => {
     it('dit la chose, la quantité et le moment ; le bouton ouvre CETTE demande ; aucun numéro interne ni prix', async () => {
       mocks.demandes.mockResolvedValue(page([da({ id: 40, chantier: 999 }), da({ date_creation: '2026-12-18T08:10:00Z' })]))
       const { container } = await rendre(avec())
-      expect(await screen.findByText('3 crochets de toit, demande de l’équipe ce matin')).toBeTruthy()
+      expect(await screen.findByText('3 crochets de toit demandés par l’équipe ce matin')).toBeTruthy()
       expect(lien()).toBe('/chantiers/demandes-achat?da=31')
       expect(mocks.demandes).toHaveBeenCalledWith(expect.objectContaining({ statut: 'soumise' }))
       expect(container.textContent).not.toMatch(/intervention #|99/)
     })
 
-    it('demande d’un autre jour : sa date ; saisie ailleurs que sur le terrain : « demande du chantier »', async () => {
+    it('demande d’un autre jour : sa date ; saisie ailleurs que sur le terrain : « pour ce chantier »', async () => {
       mocks.demandes.mockResolvedValue(page([da({ note: '', date_creation: '2026-12-16T15:00:00' })]))
       await rendre(avec())
-      expect(await screen.findByText('3 crochets de toit, demande du chantier le mer. 16 déc.')).toBeTruthy()
+      expect(await screen.findByText('3 crochets de toit demandés pour ce chantier le mer. 16 déc.')).toBeTruthy()
     })
 
     it('demandes illisibles : ni numéro interne ni article inventé, le bouton mène à la liste des demandes', async () => {
@@ -878,7 +885,7 @@ describe('MaterielChantiers — ACHT1403, verdict 4 du lot 3', () => {
 
   it('f3 : l’article demandé, pas l’objet du document, même quand la demande n’est pas lisible', async () => {
     await rendre(reponse((d) => { d.deja_sur_chantier[0].demande.libelle = 'Complément chantier' }))
-    expect(screen.getByText('3 crochets de toit, demande du chantier')).toBeTruthy()
+    expect(screen.getByText('3 crochets de toit demandés pour ce chantier')).toBeTruthy()
     expect(screen.queryByText('Complément chantier')).toBeNull()
   })
 })
@@ -922,7 +929,7 @@ describe('MaterielChantiers — ACHT1403, verdict 5 du lot 3', () => {
     expect(carte.querySelector('.mat-defile__suite')).toBeNull()
   })
 
-  it.each([[5, 'Ven. 18'], [6, 'Ven 18'], [7, 'Ven 18']])('E3 : %i jours de pose → première date « %s »', async (n, date) => {
+  it.each([[5, 'Ven. 18'], [6, 'Ven. 18'], [7, 'Ven. 18']])('E3 : %i jours de pose → première date « %s »', async (n, date) => {
     const { container } = await rendre(reponse((d) => {
       d.poses_7_jours.par_jour = Array.from({ length: n }, (_, i) => ({ date: `2026-12-${18 + i}`, etat: 'manque' }))
     }))
@@ -944,7 +951,7 @@ describe('MaterielChantiers — ACHT1403, verdict 5 du lot 3', () => {
   it('Admin Ventes (vue entière, sans code du module) : ni lecture des demandes d’achat, ni lien vers leur écran', async () => {
     mocks.peutAcheter = false; mocks.peutLire = false
     const { container } = await rendre()
-    expect(screen.getByText('3 crochets de toit, demande du chantier')).toBeTruthy()
+    expect(screen.getByText('3 crochets de toit demandés pour ce chantier')).toBeTruthy()
     expect(mocks.demandes).not.toHaveBeenCalled()
     expect(container.querySelector('a[href*="demandes-achat"]')).toBeNull()
     expect(screen.getByRole('region', { name: 'À commander maintenant' }).textContent).toMatch(/Crochets de toit × 3.*demande à décider/)

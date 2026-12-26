@@ -17,7 +17,7 @@ import { GestePlanifier } from '../../../pages/installations/PlanificationPage'
 import { decaler, joursDeplaces, joursOuverts, lundiDe, refusServeur } from '../../../pages/installations/PlanningSemaine.helpers'
 import toutesLesPages from '../../../pages/parametres/toutesLesPages'
 import { useIsMobile } from '../../../ui/ResponsiveDialog'
-import { accord, de, deLigne, mesure, unite } from '../libelleArticle'
+import { accordDemande, accord, de, deLigne, mesure, unite } from '../libelleArticle'
 
 /* ACHT1321 — vue « Matériel » de tous les chantiers (maquette Materiel.dc.html,
    contrat contract_samples/chantiers_materiel.json). AUCUN prix : seules des
@@ -407,8 +407,17 @@ function texteDemande(demande, da, aujourdhui) {
   const lignes = da?.lignes?.length > 0 ? da.lignes : (demande.designation ? [demande] : [])
   const articles = lignes.map((l) => deLigne({ ...l, quantite: Number(l.quantite) })).join(', ')
   if (!articles) return !demande.libelle || OBJET_TERRAIN.test(demande.libelle) ? 'Demande de matériel du chantier' : demande.libelle
-  if (!da) return `${articles}, demande du chantier`
-  return `${articles}, demande ${/Ma journée/.test(da.note ?? '') ? 'de l’équipe' : 'du chantier'}${quandDemandee(da.date_creation, aujourdhui)}`
+  // Maquette « 3 crochets demandés par l'équipe ce matin » : qui et quand, lus sur la demande d'achat.
+  const demandes = accordDemande(lignes)
+  if (!da) return `${articles} ${demandes} pour ce chantier`
+  return `${articles} ${demandes} ${/Ma journée/.test(da.note ?? '') ? 'par l’équipe' : 'pour ce chantier'}${quandDemandee(da.date_creation, aujourdhui)}`
+}
+
+/* Un jour de sortie est « de pose » quand une pose y est servie (`nb_poses`) ; si TOUS le sont, le bandeau
+   prend le mot de la maquette, sinon celui du serveur (« jours d'intervention »). */
+const motDesJours = (p7) => {
+  const mot = (p7.libelle ?? '').replace(/^\d+\s*/, '')
+  return p7.par_jour.length > 0 && p7.par_jour.every((j) => j.nb_poses > 0) ? (p7.jours > 1 ? 'jours de pose' : 'jour de pose') : mot
 }
 
 function LigneEnPose({ p, da, demandeId, litDemandes, aujourdhui }) {
@@ -810,11 +819,11 @@ export default function MaterielChantiers(props) {
             <section className="mat-sept" aria-label="Poses des 7 prochains jours">
               <span>Poses des 7 prochains jours</span>
               {p7.jours > 0 ? (
-                <div className="mat-sept__total"><strong>{p7.jours}</strong><span>{(p7.libelle ?? '').replace(/^\d+\s*/, '')}, <b>{plur(p7.prets, 'prêt', 'prêts')}</b> et <b className="mat-sept__manque">{p7.avec_manque} avec un manque</b></span></div>
+                <div className="mat-sept__total"><strong>{p7.jours}</strong><span>{motDesJours(p7)}, <b>{plur(p7.prets, 'prêt', 'prêts')}</b> et <b className="mat-sept__manque">{p7.avec_manque} avec un manque</b></span></div>
               ) : <p className="mat-sept__total">Aucune pose prévue dans les 7 prochains jours.</p>}
-              {/* Au-delà de cinq jours, la date perd son point et la pastille se resserre : une ligne chacune. */}
+              {/* Six ou sept jours : les pastilles se serrent, la date et l'écart du « ! » restent ceux de la maquette. */}
               <ul className={p7.par_jour.length > 5 ? 'mat-sept__serre' : undefined}>{p7.par_jour.map((j) => (
-                <li key={j.date} className={`mat-sept__jour mat-sept__jour--${j.etat}`}><strong>{maj(jour(j.date, { weekday: 'short' })).replace(p7.par_jour.length > 5 ? '.' : '', '')} {jour(j.date, { day: 'numeric' })}</strong><span>{j.etat === 'pret' ? <Check size={12} aria-hidden="true" /> : <b aria-hidden="true">!</b>}{j.etat === 'pret' ? 'prêt' : 'manque'}</span></li>
+                <li key={j.date} className={`mat-sept__jour mat-sept__jour--${j.etat}`}><strong>{maj(jour(j.date, { weekday: 'short' }))} {jour(j.date, { day: 'numeric' })}</strong><span>{j.etat === 'pret' ? <Check size={12} aria-hidden="true" /> : <b aria-hidden="true">!</b>}{j.etat === 'pret' ? 'prêt' : 'manque'}</span></li>
               ))}</ul>
             </section>
             <Compte titre="Complets" nombre={d.complets.nombre} un="chantier" plusieurs="chantiers" pied={d.complets.chantiers.length > 0 && <><Check size={14} aria-hidden="true" className="mat-ok" />{d.complets.chantiers.map((c) => c.client).join(', ')}</>} />
