@@ -19,7 +19,7 @@ from core.exceptions import ConflitEtat
 from .droits_magasin import gere_le_magasin
 from .lieux import lieux_ouverts
 from .models import (
-    DetailReception, EmplacementStock, MouvementStock, Produit, ReceptionFournisseur, StockEmplacement,
+    DetailReception, MouvementStock, Produit, ReceptionFournisseur, StockEmplacement,
 )
 from .models_gestes import ArticleImporte, EtapeDemarrage, ImportDemarrage
 
@@ -213,7 +213,7 @@ def imports_servis(lots, user, importer):
 @transaction.atomic
 def annuler_un_import(*, company, user, pk):
     """``(import, nombre d'articles retirés)``. Tout ou rien."""
-    from .services_annulation import _a, _ecrire_l_inverse
+    from .services_annulation import _a, retirer_des_articles
     from .services_verrous import verrouiller_articles
     lot = ImportDemarrage.objects.select_for_update(of=('self',)).filter(company=company, pk=pk).first()
     if lot is None:
@@ -227,21 +227,17 @@ def annuler_un_import(*, company, user, pk):
     notes = list(lot.articles.select_related('mouvement').order_by('produit_id'))
     verrouiller_articles([n.produit_id for n in notes])
     servis = articles_qui_ont_servi(company, [lot.pk])
-    articles = {p.pk: p for p in Produit.objects.filter(company=company, pk__in=[n.produit_id for n in notes])}
+    articles = {p.pk: p for p in Produit.objects.filter(
+        company=company, pk__in=[n.produit_id for n in notes]).select_related('profil_stock')}
     refus = [{'id': p.pk, 'nom': p.nom} for p in sorted(articles.values(), key=lambda p: p.nom) if p.pk in servis]
     if refus:
         raise ImportDejaServi(refus)
-    depot = EmplacementStock.objects.filter(company=company, is_principal=True).first()
-    for note in notes:
-        if note.mouvement is not None:
-            _ecrire_l_inverse(note.mouvement, depot, None, user)
-        if note.produit_id in articles:
-            article = Produit.objects.get(company=company, pk=note.produit_id)
-            if not article.is_archived:  # archivé à la main avant : son choix reste le sien
-                article.is_archived = True
-                article.save(update_fields=['is_archived'])
-                note.version_archivee = article.lock_version
-    ArticleImporte.objects.bulk_update(notes, ['version_archivee'])
+    # Archivé à la main avant : son choix reste le sien.
+    retires = [n for n in notes if n.produit_id in articles and not articles[n.produit_id].is_archived]
+    retirer_des_articles(company, user, articles.values(), {n.produit_id: n.mouvement for n in notes if n.mouvement})
+    for note in retires:
+        note.version_archivee = articles[note.produit_id].lock_version
+    ArticleImporte.objects.bulk_update(retires, ['version_archivee'])
     lot.annule_par, lot.annule_le = user, timezone.now()
     lot.save(update_fields=['annule_par', 'annule_le', 'updated_at'])
     if not ImportDemarrage.objects.filter(company=company, annule_le__isnull=True, ecrits__gt=0).exists():

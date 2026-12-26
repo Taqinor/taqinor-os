@@ -336,6 +336,17 @@ class DemarrageTests(TestCase):
         self.assertEqual(requetes(), avant)
         self.assertLess(avant, 30)
 
+    def test_annuler_soixante_articles(self):
+        def cout(n, prefixe):
+            fait = self._importer(texte='Nom,SKU,Quantité\n' + ''.join(
+                f'Article {prefixe}{i},{prefixe}{i},5\n' for i in range(n)))
+            with CaptureQueriesContext(connection) as vues:
+                self.assertEqual(self._annuler(fait['id']).status_code, 200)
+            return len(vues)
+
+        petit, grand = cout(10, 'P-'), cout(60, 'G-')
+        self.assertLessEqual((grand - petit) / 50, 10)
+
 
 class DeuxAnnulationsTests(TransactionTestCase):
     """Le même import annulé au même moment, depuis deux connexions."""
