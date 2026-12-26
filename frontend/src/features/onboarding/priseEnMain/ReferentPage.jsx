@@ -121,7 +121,7 @@ function Suivi({ fiche, onFiche, telephone }) {
   const reponse = (
     <section aria-label="Validation" className={`${CARTE} flex flex-col gap-2 p-4`}>
       {pret ? (
-        <p className="m-0 text-sm font-bold">{pret.valide_soi_meme ? 'Validé sans le référent' : 'Vu faire'} par {pret.par}, le {jourFinDePhrase(pret.le)}.</p>
+        <p className="m-0 text-sm font-bold">{pret.valide_soi_meme ? 'Validé directement' : 'Vu faire'} par {pret.par}, le {jourFinDePhrase(pret.le)}.</p>
       ) : (
         <>
           <p className="m-0 text-base font-bold">{fiche.validation_possible ? `Vous avez vu ${nom} faire ces gestes ?` : `Vous direz quand la prise en main ${de(nom)} est terminée.`}</p>
