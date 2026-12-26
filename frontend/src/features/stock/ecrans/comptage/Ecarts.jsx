@@ -149,6 +149,8 @@ export default function Ecarts({ comptage }) {
       ))}
       {refusGeste && <p className="st-inv__refus" role="alert">{refusGeste}</p>}
       {fait && !ecarts.length && <p className="st-inv__fait" role="status">{`Enregistré, ${compte(fait, 'article corrigé', 'articles corrigés')}`}</p>}
+      {/* Prêt à terminer, les deux boutons restent collés en bas de la colonne : aucun ne se coupe. */}
+      <div className={pret && peutAppliquer && !confirme && ecarts.length ? 'st-inv__colle' : 'st-inv__suite'}>
       {ecarts.length > 0 && peutAppliquer && !confirmant && (
         <button type="button" className="st-bouton st-bouton--or st-inv__appliquer" disabled={sansRaison > 0 || envoi} onClick={valider}>
           {sansRaison ? `Il manque ${compte(sansRaison, 'raison')}` : ecarts.length === 1 ? "Appliquer l'écart" : `Appliquer les ${ecarts.length} écarts`}
@@ -172,6 +174,7 @@ export default function Ecarts({ comptage }) {
           {ecarts.length ? `Terminer : ${corriges}` : 'Terminer le comptage'}
         </button>
       )}
+      </div>
       {confirmant && (
         <div className="st-inv__confirme" role="group" aria-label="Confirmer la fin du comptage">
           <p>{`En terminant, ${corriges} dans le stock : ${nommes}.`}</p>
