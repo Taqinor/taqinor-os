@@ -790,6 +790,10 @@ export default function LeadWorkspace({
   const raisonNumero = !callPhone ? 'Aucun numéro sur cette fiche'
     : (!waPhone ? 'Numéro de téléphone invalide' : null)
 
+  const bandeauExemple = leadExemple && (
+    <BandeauExemple className="mx-3 mt-2" onRetiree={() => { onSaved?.(); onClose?.() }} />
+  )
+
   // ── Rendu du contenu (partagé dialog / sheet / page) ──────────────────────
   const renderBody = (TitleComp) => (
     <div className="lw-root" ref={rootRef}>
@@ -852,7 +856,8 @@ export default function LeadWorkspace({
         </div>
       </header>
 
-      {leadExemple && <BandeauExemple className="mx-3 mt-2" onRetiree={() => { onSaved?.(); onClose?.() }} />}
+      {/* A4-06 — au téléphone le bandeau est dans le corps qui défile (plus bas). */}
+      {!(isMobile && mode === 'edit') && bandeauExemple}
 
       {state.restored && (
         <div role="status" className="lw-banner lw-banner--info">
@@ -931,6 +936,7 @@ export default function LeadWorkspace({
           )}
         >
           <div className="lw-body lw-body--edit">
+            {isMobile && bandeauExemple}
             <IdentityRail state={state} onAction={onAction} users={users} archiveBusy={archiveBusy} />
             <SectionsPane
               state={state}
