@@ -9,6 +9,7 @@ from core.champs_stricts import (
 from core.unicite import UniciteEn409Mixin
 from .equipes_structure import recalculer_hierarchie
 from .models import CustomUser, Company, UserSession
+from .telephone import TelephoneChamp
 
 
 class CompanySerializer(serializers.ModelSerializer):
@@ -252,6 +253,7 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
     # api-fuzz-full 28/10 : une ``fonction`` (ou un rôle) inconnue répond 404,
     # doublon de nom compris (l'id inconnu l'emporte, ``IdInconnu404Mixin``).
     password = ChaineStricte(write_only=True, required=False)
+    phone_number = TelephoneChamp(required=False)
     company_nom = serializers.CharField(
         source='company.nom', read_only=True,
         allow_null=True,
@@ -334,7 +336,7 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
             'id', 'username', 'email', 'first_name', 'last_name',
             'role', 'role_nom', 'role_legacy', 'menu_tier', 'permissions',
             'modules_desactives',
-            'poste',
+            'poste', 'phone_number',
             'fonction', 'fonction_intitule', 'departement_id', 'departement_nom',
             'avatar_key', 'avatar_url',
             'supervisor', 'supervisor_nom',
@@ -688,23 +690,36 @@ class UserCreationSerializer(UserSerializer):
 class MeSerializer(UserSerializer):
     """ALEA31 — profil de l'utilisateur COURANT (``/auth/me/`` uniquement).
 
-    Ajoute UNE clé en lecture seule : ``mobile_home_route_suggeree``, la route
+    Ajoute DEUX clés en lecture seule. ``mobile_home_route_suggeree``, la route
     d'accueil mobile que ``selectors.default_mobile_home_route`` suggère pour
     le rôle de ce compte (fonction pure, rien n'est persisté). Le frontend la
-    lit au premier atterrissage mobile au lieu de garder sa propre table. Elle
-    ne figure PAS dans ``UserSerializer`` : la liste d'équipe (UserViewSet)
-    n'expose rien de plus qu'avant."""
+    lit au premier atterrissage mobile au lieu de garder sa propre table.
+    ``accompagne`` (PEM42, constat D-14) dit si ce compte est le référent d'une
+    prise en main en cours : le frontend ne demande la liste de suivi que dans
+    ce cas (elle répond 403 aux autres). Ni l'une ni l'autre ne figure dans
+    ``UserSerializer`` : la liste d'équipe (UserViewSet) n'expose rien de plus
+    qu'avant."""
     mobile_home_route_suggeree = serializers.SerializerMethodField()
+    accompagne = serializers.SerializerMethodField()
 
     class Meta(UserSerializer.Meta):
-        fields = UserSerializer.Meta.fields + ('mobile_home_route_suggeree',)
-        read_only_fields = (
-            UserSerializer.Meta.read_only_fields + ('mobile_home_route_suggeree',))
+        _calculees = ('mobile_home_route_suggeree', 'accompagne')
+        fields = UserSerializer.Meta.fields + _calculees
+        read_only_fields = UserSerializer.Meta.read_only_fields + _calculees
 
     @extend_schema_field(serializers.CharField())
     def get_mobile_home_route_suggeree(self, obj):
         from authentication.selectors import default_mobile_home_route
         return default_mobile_home_route(obj)
+
+    @extend_schema_field(serializers.BooleanField())
+    def get_accompagne(self, obj):
+        # Relation inverse (aucun import d'``onboarding``), mêmes conditions
+        # que la liste servie : accord en cours, employé actif, pas soi-même.
+        return obj.prises_en_main_suivies.filter(
+            company=obj.company, accorde=True, user__company=obj.company,
+            user__is_active=True, user__portee='interne',
+        ).exclude(user=obj).exists()
 
 
 class UserSessionSerializer(serializers.ModelSerializer):

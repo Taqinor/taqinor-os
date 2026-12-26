@@ -530,6 +530,14 @@
   .nb-panel { width: min(320px, calc(100vw - 16px)); }
 }
 
+/* PEM42 (constat C-12) — avec l’entrée du référent, le titre tombait à 2 px (« ( ») : l’emblème (doublon de
+   l’onglet « Apps ») et le code de langue (le globe reste) lui cèdent la place ; quand « ? Aide » est là aussi,
+   l’entrée se replie dans le tiroir du téléphone, où elle est écrite en entier. */
+@media (max-width: 767px) {
+  .header:has([data-acces-referent]) :is(.header-brand, .header-lang-code) { display: none; }
+  .header:has([data-aide-bouton]) [data-acces-referent] { display: none; }
+}
+
 /* ── Utility ──────────────────────────────────────────── */
 .mb-8  { margin-bottom: 8px; }
 .mt-16 { margin-top: 16px; }

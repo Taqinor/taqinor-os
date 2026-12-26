@@ -10,7 +10,10 @@ temps d'UNE requête sur SA fiche, ``OuvreMonExemple`` la rouvre à ces
 gestionnaires — à elle seule, et seulement après un 404 : une vraie fiche ne
 coûte aucune requête de plus.
 """
+from django.conf import settings
 from django.db import transaction
+from django.db.models.signals import post_save
+from django.dispatch import receiver
 from django.http import Http404
 
 from core.conflit_etat import ConflitEtat
@@ -19,9 +22,9 @@ from core.exemple_ouverture import NOM_FICHE_EXEMPLE, fermee, ouvrir
 
 LIBELLE_ETAPE = 'Exemple : premier appel d’essai'
 NUMERO_MANQUANT = (
-    'Votre compte ne porte pas de numéro de téléphone : cette fiche d’exemple '
-    'est donc sans numéro, et ses boutons Appeler et WhatsApp ne servent pas. '
-    'Rien n’est envoyé depuis une fiche d’exemple.')
+    'Votre compte ne porte pas de numéro de téléphone : les boutons Appeler et '
+    'WhatsApp de cette fiche ne peuvent pas servir. Ajoutez-le dans '
+    '« Mes préférences » (menu de votre compte) : la fiche le reprend aussitôt.')
 GESTE_REFUSE = (
     'Cette fiche est un exemple : ce geste ne vaut que sur une vraie fiche.')
 #: Ce qui dit que c'est un exemple, à qui il est et quel numéro il porte.
@@ -136,6 +139,36 @@ def resume_exemple(lead):
     }
 
 
+def numero_du_compte(user):
+    """Le numéro que porte la fiche d'exemple de ``user``, ou ``None``."""
+    return (getattr(user, 'phone_number', '') or '').strip() or None
+
+
+@receiver(post_save, sender=settings.AUTH_USER_MODEL,
+          dispatch_uid='crm.exemple_suit_le_numero')
+def suivre_numero_du_compte(sender, instance, created, raw=False,
+                            update_fields=None, **kwargs):
+    """La fiche d'exemple suit le numéro de son employé, sans être reprise.
+
+    ``update`` : aucun signal de fiche ne part (voir ``creer_exemple``)."""
+    from .models import Client, Lead
+
+    if raw or created or not instance.company_id:
+        return
+    if update_fields is not None and 'phone_number' not in update_fields:
+        return
+    miens = Lead.all_objects.filter(
+        exemple=True, company_id=instance.company_id, owner_id=instance.pk)
+    fiches = list(miens.values_list('pk', 'client_id'))
+    if not fiches:
+        return
+    numero = numero_du_compte(instance)
+    miens.update(telephone=numero, whatsapp=numero)
+    Client.all_objects.filter(
+        pk__in=[c for _pk, c in fiches if c], exemple=True,
+        company_id=instance.company_id).update(telephone=numero)
+
+
 def creer_exemple(user):
     """``(lead, créé)`` — une seule fiche par employé, même sur deux clics.
 
@@ -153,7 +186,7 @@ def creer_exemple(user):
         deja = exemple_de(user)
         if deja is not None:
             return deja, False
-        numero = (getattr(user, 'phone_number', '') or '').strip() or None
+        numero = numero_du_compte(user)
         commun = {'company': user.company, 'exemple': True, 'nom': NOM_FICHE_EXEMPLE}
         client, = Client.all_objects.bulk_create([
             Client(telephone=numero, **commun)])

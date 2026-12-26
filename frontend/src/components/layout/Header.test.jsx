@@ -491,7 +491,7 @@ describe('Header — « ? Aide » (PEM33)', () => {
     const suivi = contratSuivi.exemple
     const lecture = vi.spyOn(api, 'get').mockImplementation((url) => (url.endsWith('/prise-en-main/suivi/')
       ? Promise.resolve({ data: suivi }) : Promise.reject({ response: { status: 404 } })))
-    const auth = { user: { id: suivi.employes[0].referent.id, username: 'hamza' }, modulesDesactives }
+    const auth = { user: { id: suivi.employes[0].referent.id, username: 'hamza', accompagne: true }, modulesDesactives }
     try {
       render(<Provider store={configureStore({ reducer: { auth: (s = auth) => s } })}>
         <MemoryRouter><Header onMenu={() => {}} priseEnMain={lectures ? priseEnMain.exemple : null} /></MemoryRouter></Provider>)
@@ -499,7 +499,37 @@ describe('Header — « ? Aide » (PEM33)', () => {
       await act(() => new Promise((r) => setTimeout(r, 50)))
       expect(screen.queryAllByRole('link', { name: /^Accompagner/ })).toHaveLength(lectures)
       expect(screen.queryAllByRole('button', { name: '? Aide' })).toHaveLength(lectures)
+      // La feuille du téléphone les repère par ces attributs (constat C-12).
+      if (lectures) expect(screen.getByRole('link', { name: 'Accompagner Anas' })).toHaveAttribute('data-acces-referent')
+      if (lectures) expect(screen.getByRole('button', { name: '? Aide' })).toHaveAttribute('data-aide-bouton')
       expect(lecture.mock.calls.filter(([url]) => url === '/onboarding/prise-en-main/suivi/')).toHaveLength(lectures)
     } finally { lecture.mockRestore(); oublierSuivis() }
+  })
+})
+
+/* PEM42 (constat C-12) — au téléphone, l'entrée du référent écrasait le titre de page (2 px mesurés à 390 px). */
+describe('en-tête du téléphone : l’entrée du référent laisse sa place au titre', () => {
+  const feuille = readFileSync(`${globalThis.process.cwd()}/src/styles/deploy/12-progression-mobile.css`, 'utf8')
+  const bloc = feuille.split('@media (max-width: 767px)').find((b) => b.includes('data-acces-referent'))
+
+  it('les règles sont bornées au téléphone, là où le tiroir écrit l’entrée', () => {
+    expect(bloc).toBeTruthy()
+  })
+
+  it.each([
+    ['référent seul', false, { '.header-brand': 'none', '.header-lang-code': 'none', '[data-acces-referent]': 'inline' }],
+    ['référent et « ? Aide »', true, { '.header-brand': 'none', '[data-acces-referent]': 'none', '[data-aide-bouton]': 'inline-block' }],
+  ])('%s', (_nom, aide, attendu) => {
+    const style = document.createElement('style')
+    style.textContent = bloc.match(/^\s*\.header:has\(\[data-[^{]*\{[^}]*\}/gm).join('\n')
+    document.head.appendChild(style)
+    try {
+      const { container } = render(<header className="header"><span className="header-brand" />
+        <span className="header-lang-code">FR</span><a data-acces-referent href="/x">A</a>
+        {aide && <button type="button" data-aide-bouton>? Aide</button>}</header>)
+      for (const [s, display] of Object.entries(attendu)) {
+        expect(getComputedStyle(container.querySelector(s)).display, s).toBe(display)
+      }
+    } finally { style.remove(); cleanup() }
   })
 })
