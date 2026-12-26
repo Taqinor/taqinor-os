@@ -104,7 +104,7 @@ function NomPhoto({ nom }) {
   return <>{reste && <span>{nomCourt(reste, 0)}</span>}<span className="ch-fin__moment">{moment}</span></>
 }
 
-function PourLeClient({ interventionId, choixGarde, onRetenues }) {
+function PourLeClient({ interventionId, choixGarde, photosEnFile, onRetenues }) {
   const [donnees, setDonnees] = useState(null)
   const [echec, setEchec] = useState(null)
   const [lu, setLu] = useState(false)
@@ -154,6 +154,12 @@ function PourLeClient({ interventionId, choixGarde, onRetenues }) {
     if (attendait.current && !attend) relire()
     attendait.current = attend
   }, [attend, relire])
+  // Une photo sortie de la file est arrivée au serveur : la liste se relit (C10).
+  const avantEnFile = useRef(0)
+  useEffect(() => {
+    if (photosEnFile < avantEnFile.current) relire()
+    avantEnFile.current = photosEnFile
+  }, [photosEnFile, relire])
   // Le pied ne parle du client que sur un choix que le serveur connaît.
   const retenu = !!donnees?.photos.some((p) => p.etat === 'choisie' || p.etat === 'acceptee')
   useEffect(() => { onRetenues(retenu) }, [retenu, onRetenues])
@@ -491,6 +497,8 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
   const motsGardes = saisies.photos.filter((o) => o.op_type === BINARY_OPS.MOT_POUR_DEMAIN
     && String(o.meta?.intervention) === String(stop.id))
   const motEnFile = motsGardes.at(-1)
+  const photosEnFile = saisies.photos.filter((o) => o.op_type === BINARY_OPS.PHOTO_INTERVENTION && !o.serverError
+    && String(o.meta?.intervention) === String(stop.id)).length
   const b = vu.bilan_du_jour ?? {}
   // lot 3 (ACHT1517) — « Chantier nettoyé, photo prise » : la photo EST la preuve
   // (créneau `chantier_nettoye`). Clé absente = ligne omise ; faux = la photo se
@@ -535,7 +543,10 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
   const jourIntermediaire = jc?.n > 0 && jc.n < jc.total
   const etat = etatJournee(stop)
   const ici = journeeTermineeIci(stop)
-  const nonTermineServeur = etat === 'retour' && !termine
+  const retourEnFile = saisies.ops.find((o) => o.op_type === FIELD_OPS.RETOUR
+    && String(o.payload?.intervention) === String(stop.id))
+  // C10 — retour gardé puis parti, journée relue : c'est l'état du serveur qui est dit.
+  const nonTermineServeur = etat === 'retour' && (!termine || (enFile && !retourEnFile && !!retourLe))
   const enSuspens = statutRefuse != null || nonTermineServeur
   const fini = !enSuspens && (termine || (etat === 'finie' && (!!retourLe || !!ici)))
   const motLaisse = useMotLaisse(stop, date, fini && !motGarde)
@@ -545,8 +556,6 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
   const retourOuvert = ecritureOuverte(stop, 'retour')
   const motSeul = fini || enSuspens || !retourOuvert
   const motAEnvoyer = motSeul && !!note.trim()
-  const retourEnFile = saisies.ops.find((o) => o.op_type === FIELD_OPS.RETOUR
-    && String(o.payload?.intervention) === String(stop.id))
   const enAttente = !!retourEnFile || (enFile && !retourLe)
   const [maintenant] = useState(() => Date.now())
   // Avant le retour, la durée n'est pas servie : temps écoulé depuis l'arrivée, ce jour seulement.
@@ -742,7 +751,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
           </ul>
         </section>
 
-        <PourLeClient interventionId={stop.id} choixGarde={choixGarde} onRetenues={setPhotosRetenues} />
+        <PourLeClient interventionId={stop.id} choixGarde={choixGarde} photosEnFile={photosEnFile} onRetenues={setPhotosRetenues} />
 
         <CarteMot refCarte={carteMot} ouvert={motOuvert} note={note} setNote={setNote} busy={busy}
           lecture={fini && !refus && !refusMot && !motAEnvoyer} motGarde={motGarde} motConnu={motConnu} motLaisse={motLaisse}

@@ -831,6 +831,30 @@ describe('Fin de journée — terminer, rouvrir et recharger, file qui se vide',
       expect(await screen.findByText(/Journée terminée, envoyée/)).toBeInTheDocument()
     })
 
+    it('file vidée sur le même écran : la photo partie est relue et « pas Terminée » est dit (C10)', async () => {
+      const stop = arret({ jour_chantier: { n: 4, total: 4 } })
+      const lot = (photos) => ({ data: { intervention: stop.id, max: 3, peut_choisir: true, photos } })
+      installationsApi.getPhotosClient.mockResolvedValue(lot([]))
+      file.photos = [{ client_op_id: 'p1', op_type: 'intervention.photo', meta: { intervention: stop.id, slot: 'coffret' } }]
+      withOfflineFallback.mockImplementation(enFile(stop))
+      const ecran = ouvrir(stop)
+      await terminer()
+      await screen.findByText(/Journée terminée.*Gardé sur le téléphone/)
+      expect(screen.getByText(/Aucune photo prise aujourd’hui/)).toBeInTheDocument()
+
+      installationsApi.getPhotosClient.mockResolvedValue(lot([{ id: 1, url: '/p/1', creneau: 'coffret', etat: null }]))
+      await vider()
+      // La journée relue par le serveur : le retour y est, le statut n'a pas bougé.
+      ecran.rerender(
+        <ConfirmContext.Provider value={confirmer}>
+          <FinDeJournee stop={{ ...stop, retour_depot_le: MAINTENANT.toISOString() }} date={JOUR} onRetour={() => {}} />
+        </ConfirmContext.Provider>,
+      )
+      expect(await screen.findByRole('alert')).toHaveTextContent('L’intervention n’est pas passée à « Terminée »')
+      expect(screen.queryByText(/Journée terminée, envoyée/)).not.toBeInTheDocument()
+      await waitFor(() => expect(screen.queryByText(/Aucune photo prise aujourd’hui/)).not.toBeInTheDocument())
+    })
+
     it('brouillon : Retour ou rechargement le rend, un autre jour non', async () => {
       const stop = arret()
       ouvrir(stop).unmount()
