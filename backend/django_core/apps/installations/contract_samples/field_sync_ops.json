@@ -4,6 +4,7 @@
   "forme_serveur": "partielle",
   "forme_serveur_provisoire": "Le serveur ne lit pas encore `client_ts` ni `base_updated_at` et ne rend pas encore le statut `conflit` : ACHT32 les fait appliquer par les handlers de `field_sync.py` (option (a) d'ACHT91) et ACHT33 les fait envoyer par `fieldOutbox.js`.",
   "pourquoi": "ACHT31 (Groupe ACHT, audit chantiers du 08/10/2026, C-ACHT-029) — CONTRAT D'ABORD (PACT10), pose SEUL sur `main`. Option (a) d'ACHT91 : on etend le contrat de `/installations/sync/` au lieu de migrer vers `/offlinesync/`. Chaque op porte en plus `client_ts` (ISO 8601, instant de la SAISIE sur le terminal ; optionnel — les outbox deja en file n'en ont pas, le serveur retombe alors sur l'instant de synchro) et `base_updated_at` (ISO 8601, `date_modification` de l'enregistrement tel que charge par le terminal ; optionnel, utile aux ops de saisie). Reponse par op : `status` = `applied` | `replayed` | `error` | `conflit`. `conflit` : l'enregistrement a ete modifie en ligne apres `base_updated_at` ; `detail` explique, `valeur_serveur` donne la valeur courante ; l'op n'est PAS appliquee et reste en file cote terminal (rejouer ou abandonner). Valeurs illustratives.",
+  "quantites_par_series": "ACHT1984 (D-CHL5-64) — pour un panneau ou un onduleur dont des numeros de serie sont releves, la quantite vient du compte des series et ne se tape plus. Une op `intervention.consommation_ligne` qui porte une AUTRE quantite revient `conflit` (statut deja connu des anciens terminaux) : elle n'est pas appliquee, reste en file, et `valeur_serveur` garde sa forme. Une quantite EGALE au compte, ou une justification seule, est appliquee comme avant. Le `result` d'une op appliquee porte en plus `quantite_source` (`saisie` | `series`), cle additive qu'un ancien terminal ignore.",
   "note_forme": "`requete` = le corps POST (lot `ops`) ; `exemple` = la reponse du lot ({applied, replayed, errors, results}) ; `exemples_ops` = un exemple de `payload` (et de champs temporels) par `op_type` du registre — un test producteur exige que tous les op_types du registre y figurent.",
   "requete": {
     "ops": [
@@ -23,7 +24,7 @@
     ]
   },
   "exemple": {
-    "applied": 1,
+    "applied": 2,
     "replayed": 0,
     "errors": 0,
     "detail": null,
@@ -40,6 +41,19 @@
         "status": "conflit",
         "detail": "La ligne a ete corrigee en ligne apres la saisie hors-ligne.",
         "valeur_serveur": {"ligne": 9, "quantite_utilisee": "5.000"}
+      },
+      {
+        "client_op_id": "c0ffee00-0000-4000-8000-000000000104",
+        "op_type": "intervention.consommation_ligne",
+        "status": "conflit",
+        "detail": "Cette quantité vient des numéros de série relevés : elle ne se tape pas. Ajoutez ou retirez un numéro de série pour la changer.",
+        "valeur_serveur": {"ligne": 12, "quantite_utilisee": "96.00"}
+      },
+      {
+        "client_op_id": "c0ffee00-0000-4000-8000-000000000105",
+        "op_type": "intervention.consommation_ligne",
+        "status": "applied",
+        "result": {"ligne": 14, "quantite_utilisee": "3", "quantite_source": "saisie"}
       },
       {
         "client_op_id": "c0ffee00-0000-4000-8000-000000000103",
