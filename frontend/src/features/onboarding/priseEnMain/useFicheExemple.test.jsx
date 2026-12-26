@@ -36,6 +36,17 @@ describe('useFicheExemple', () => {
     expect(result.current.fiche).toBeNull()
   })
 
+  it('A2-09 : une fiche retirée sur l’écran l’est aussi pour la carte', async () => {
+    lireFicheExemple.mockResolvedValue({ fiche: FICHE })
+    retirerFicheExemple.mockResolvedValue({})
+    const carte = renderHook(() => useFicheExemple(true))
+    const ecran = renderHook(() => useFicheExemple(true))
+    await waitFor(() => expect(carte.result.current.fiche).toEqual(FICHE))
+    await act(() => ecran.result.current.retirer())
+    expect(carte.result.current.fiche).toBeNull()
+    expect(lireFicheExemple).toHaveBeenCalledTimes(2)
+  })
+
   it('route qui refuse : rien à proposer', async () => {
     lireFicheExemple.mockRejectedValue({ response: { status: 404 } })
     const { result } = renderHook(() => useFicheExemple(true))

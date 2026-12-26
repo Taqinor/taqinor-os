@@ -269,6 +269,7 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
             {introuvable}
           </>
         )}
+        {!estTechnicien(donnees) && <div className="mt-2.5 empty:hidden"><LigneExemple /></div>}
         <div className="mt-2.5 flex gap-2">
           {lien && <a href={lien} target="_blank" rel="noreferrer" className={`${BOUTON} min-h-12 flex-1 !border border-solid border-[var(--t)] bg-[var(--f)] text-[15px]`}>Demander à {nomReferent}</a>}
           <button type="button" onClick={plusTard} className={`${BOUTON} ml-auto min-h-12 bg-transparent px-3 text-[15px] !text-[color:var(--info)]`}>Plus tard</button>
@@ -356,6 +357,7 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
       {paliers.filter((p) => p !== palier).map((p) => (
         <PalierReplie key={p.cle} palier={p} maintenant={maintenant} className="max-h-[40%] flex-none overflow-y-auto border-0 border-t border-solid border-[var(--t)]" />
       ))}
+      {!estTechnicien(donnees) && <div className="mt-2 flex-none empty:hidden"><LigneExemple /></div>}
       {geste && (
         <Link to={chemin(geste)} onClick={faire(geste)} className={`${action} mt-2.5 rounded-[14px] text-sm`}>
           {geste.cle.includes('whatsapp') ? <MessageCircle size={18} aria-hidden="true" /> : <ArrowRight size={18} aria-hidden="true" />}

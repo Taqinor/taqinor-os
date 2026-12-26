@@ -5,6 +5,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { creerFicheExemple, lireFicheExemple, retirerFicheExemple } from './priseEnMainApi'
 
+// A2-09 — l'écran et la carte lisent chacun la fiche : un geste fait sur l'un se dit à l'autre.
+const CHANGEE = 'pem:fiche-exemple'
+const annoncer = (fiche) => window.dispatchEvent(new CustomEvent(CHANGEE, { detail: fiche }))
+
 export default function useFicheExemple(actif) {
   const lit = Boolean(actif)
   const [fiche, setFiche] = useState(undefined)
@@ -19,14 +23,22 @@ export default function useFicheExemple(actif) {
     return () => { vivant = false }
   }, [lit])
 
+  useEffect(() => {
+    const suivre = (e) => setFiche(e.detail)
+    window.addEventListener(CHANGEE, suivre)
+    return () => window.removeEventListener(CHANGEE, suivre)
+  }, [])
+
   const creer = useCallback(async () => {
     const d = await creerFicheExemple()
     setFiche(d.fiche)
+    annoncer(d.fiche)
     return d.fiche
   }, [])
   const retirer = useCallback(async () => {
     await retirerFicheExemple()
     setFiche(null)
+    annoncer(null)
   }, [])
 
   return { fiche: lit ? fiche : undefined, creer, retirer }

@@ -150,8 +150,17 @@ describe('CartePriseEnMain', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Refus du serveur.')
   })
 
-  it('hors paliers : aucun appel fiche-exemple', async () => {
-    monter(contrat.exemple, { variante: 'bureau' })
+  it.each(['bureau', 'journee'])('A2-09 : la carte « %s » rouvre aussi la fiche d’exemple', async (variante) => {
+    lireFicheExemple.mockResolvedValueOnce({ fiche: FICHE })
+    monter(contrat.exemple, { variante })
+    const lien = await screen.findByRole('link', { name: /Ma fiche d’exemple\s*Rouvrir/ })
+    expect(lien).toHaveAttribute('href', '/crm/leads/9')
+  })
+
+  it('pour un technicien : aucun appel fiche-exemple', async () => {
+    const technicien = structuredClone(contrat.exemple)
+    technicien.paliers[0].gestes[0].cle = 'ouvrir_ma_journee'
+    monter(technicien, { variante: 'journee' })
     await carte()
     expect(lireFicheExemple).not.toHaveBeenCalled()
   })
