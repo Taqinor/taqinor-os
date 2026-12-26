@@ -5,7 +5,7 @@ import { renderInstallationDetail } from '../../test/installationDetailHarness'
 import { polyfillResizeObserver } from '../../test/selectNatif'
 
 /* ACHT60 — dérogations émises depuis la fiche chantier : « Motif (acompte non
-   reçu) » → motif_override_acompte, « Motif de réouverture » → motif_reouverture,
+   reçu) » → motif_override_acompte, « Motif de la réouverture » → motif_reouverture,
    et « Marquer réceptionné » seulement depuis « Installé ». Faux serveur en
    mémoire qui applique les règles réelles (400 sans motif, 200 avec). */
 
@@ -27,7 +27,7 @@ vi.mock('../../api/installationsApi', async () => ({
         }
         if (row.statut === 'cloture' && !body.motif_reouverture) {
           return Promise.reject({ response: { data: { statut: [
-            'Ce chantier est CLÔTURÉ : sa réouverture exige un motif explicite.'] } } })
+            'Ce chantier est CLÔTURÉ : sa réouverture exige un motif explicite (`motif_reouverture`), journalisé à l’historique.'] } } })
         }
         row.statut = body.statut
       }
@@ -72,11 +72,33 @@ describe('InstallationDetail — ACHT60 dérogations de statut', () => {
     rendre(db[2])
     await user.selectOptions(await screen.findByLabelText('Statut'), 'receptionne')
     await user.click(screen.getByRole('button', { name: 'Mettre à jour' }))
-    const motif = await screen.findByLabelText(/Motif de réouverture/)
+    const motif = await screen.findByLabelText(/Motif de la réouverture/)
     expect(db[2].statut).toBe('cloture')
     await user.type(motif, 'Réserve oubliée')
     await user.click(screen.getByRole('button', { name: 'Mettre à jour' }))
     await waitFor(() => expect(db[2].statut).toBe('receptionne'))
+  })
+
+  // Le bouton « Mettre à jour » est collé en bas : le refus naissait 300 px sous l'écran.
+  it('clôturé : le refus vient à l’écran avec le champ du motif, en mots, sans nom technique', async () => {
+    const amener = vi.fn(function () { return this })
+    const avant = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = amener
+    try {
+      const user = userEvent.setup()
+      rendre(db[2])
+      await user.selectOptions(await screen.findByLabelText('Statut'), 'receptionne')
+      amener.mockClear()
+      await user.click(screen.getByRole('button', { name: 'Mettre à jour' }))
+      const motif = await screen.findByLabelText('Motif de la réouverture (Directeur)')
+      const refus = screen.getByTestId('ch6-blocked-reasons')
+      expect(amener).toHaveBeenCalledWith({ block: 'center' })
+      expect(amener.mock.contexts).toContain(refus)
+      expect(refus).toContainElement(motif)
+      expect(motif).toHaveFocus()
+      expect(refus).toHaveTextContent('sa réouverture exige un motif explicite, journalisé à l’historique.')
+      expect(document.body.textContent).not.toMatch(/motif_reouverture/)
+    } finally { Element.prototype.scrollIntoView = avant }
   })
 
   it('« Marquer réceptionné » seulement depuis Installé', async () => {
