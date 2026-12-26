@@ -54,6 +54,11 @@ describe('Référent — son écran', () => {
     expect(container.innerHTML).not.toMatch(/onboarding|checklist|tutoriel|\btour\b/i)
   })
 
+  it('Z10 N-11 — le titre élide : « d’Anas », jamais « de Anas »', async () => {
+    page()
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(`La prise en main d’${anas.employe.nom}`)
+  })
+
   it('au téléphone : le geste bloqué, avec Appeler et WhatsApp', async () => {
     telephone.mockReturnValue(true)
     const { container } = page()
@@ -93,7 +98,7 @@ describe('Référent — son écran', () => {
     page()
     await userEvent.click(await screen.findByRole('button', { name: 'Rappeler ce geste à Anas' }))
     expect(relancerGeste).toHaveBeenCalledWith(31, { cle: 'scanner_series' })
-    expect(await screen.findByText('Rappel envoyé.')).toBeInTheDocument()
+    expect(await screen.findByText('Rappel envoyé. Anas le verra à sa prochaine connexion.')).toBeInTheDocument()
   })
 
   it('deux réponses, pas de note : « pas encore » reste réversible', async () => {
@@ -114,6 +119,12 @@ describe('Référent — son écran', () => {
     page()
     await userEvent.type(await screen.findByLabelText('Un mot pour Anas'), 'Beau travail')
     await userEvent.click(screen.getByRole('button', { name: 'Je l’ai vu faire' }))
+    // Z10 N-15 — un appui ne valide pas : on peut revenir, ou confirmer.
+    expect(validerPret).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Annuler' }))
+    expect(screen.queryByRole('group', { name: 'Confirmer la validation' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Je l’ai vu faire' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Oui, je l’ai vu faire' }))
     expect(validerPret).toHaveBeenCalledWith(31, { decision: 'vu_faire', mot: 'Beau travail' })
     expect(await screen.findByText(/Vu faire par Hamza Alaoui/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Pas encore' })).toBeNull()
@@ -134,6 +145,17 @@ describe('Référent — son écran', () => {
       expect(container.textContent).not.toContain('..')
       unmount()
     }
+  })
+
+  it('Z10 N-07 — le référent lit aussi le mot du Directeur, sous le sien', async () => {
+    const mots = [
+      { texte: 'Beau travail.', auteur: 'Hamza', le: '2027-01-05T10:00:00+01:00' },
+      { texte: 'Bienvenue.', auteur: 'Reda', le: '2027-01-04T09:00:00+01:00' }]
+    lireSuivi.mockResolvedValue(avec({ ...anas, mot: mots[0], mots }))
+    page()
+    const liste = await screen.findByRole('list', { name: 'Mots laissés' })
+    expect(liste.textContent.indexOf('Beau travail.')).toBeLessThan(liste.textContent.indexOf('Bienvenue.'))
+    expect(screen.queryByRole('button', { name: 'Retirer le mot' })).toBeNull()
   })
 
   it('le mot part aussi seul, et le refus du serveur s’affiche près du geste', async () => {

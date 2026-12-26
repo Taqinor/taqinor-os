@@ -819,3 +819,49 @@ class AppelSurExempleTests(SocleExemple):
         faits = [g['cle'] for palier in rep.json()['paliers']
                  for g in palier['gestes'] if g['etat'] == 'fait']
         self.assertIn('noter_appel', faits)
+
+    # Z10 N-01 — la preuve d'un geste ne dépend pas de l'ordre des gestes :
+    # touche d'appel fermée, il ne reste que le bouton WhatsApp de la fiche.
+    def gestes_faits(self):
+        rep = self.api.get('/api/django/onboarding/prise-en-main/moi/')
+        return {g['cle'] for palier in rep.json()['paliers']
+                for g in palier['gestes'] if g['etat'] == 'fait'}
+
+    def noter_l_appel(self):
+        rep = self.api.post(f'{FILE}{self.etape.pk}/fait/', {}, format='json')
+        self.assertEqual(rep.status_code, 200, rep.content)
+
+    def ouvrir_whatsapp_depuis_la_fiche(self):
+        rep = self.api.post(
+            f'{LEADS}{self.lead.pk}/whatsapp-ouvert/', {}, format='json')
+        self.assertEqual(rep.status_code, 204, rep.content)
+
+    def test_appel_puis_whatsapp_de_la_fiche_coche_les_deux(self):
+        self.creer()
+        self.noter_l_appel()
+        self.ouvrir_whatsapp_depuis_la_fiche()
+        self.assertLessEqual(
+            {'noter_appel', 'envoyer_whatsapp'}, self.gestes_faits())
+
+    def test_whatsapp_de_la_fiche_puis_appel_coche_les_deux(self):
+        self.creer()
+        self.ouvrir_whatsapp_depuis_la_fiche()
+        self.assertNotIn('noter_appel', self.gestes_faits())
+        self.noter_l_appel()
+        self.assertLessEqual(
+            {'noter_appel', 'envoyer_whatsapp'}, self.gestes_faits())
+
+    def test_whatsapp_ouvert_refuse_sur_un_vrai_lead(self):
+        vrai = Lead.objects.create(
+            company=self.company, nom='Vrai', owner=self.employe)
+        rep = self.api.post(
+            f'{LEADS}{vrai.pk}/whatsapp-ouvert/', {}, format='json')
+        self.assertEqual(rep.status_code, 409, rep.content)
+        self.assertFalse(vrai.activites.filter(field='whatsapp_ouvert').exists())
+
+    def test_whatsapp_ouvert_de_la_fiche_d_un_collegue_introuvable(self):
+        self.creer()
+        autre = self.api_de(self.compte('collegue', 'Commercial responsable'))
+        rep = autre.post(
+            f'{LEADS}{self.lead.pk}/whatsapp-ouvert/', {}, format='json')
+        self.assertEqual(rep.status_code, 404, rep.content)

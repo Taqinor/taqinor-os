@@ -1,6 +1,6 @@
 /* PEM27 — la carte « Ma prise en main ». Dessin : docs/audits/l5-onboarding/maquettes
    (`Main` = bureau, `TelJournee` = « journee », `TelCommercial` = « paliers »). */
-import { useState, Fragment } from 'react'
+import { useEffect, useState, Fragment } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   ArrowRight, Check, ChevronDown, ChevronUp, MessageCircle, Minus, Phone, X,
@@ -10,7 +10,7 @@ import { telHref, waHref } from '../../../lib/contactLinks'
 import { fuseauMaroc } from '../../../lib/dateLocale'
 import { remettrePlusTard, signalerOuverture } from './priseEnMainApi'
 import usePriseEnMain from './usePriseEnMain'
-import { decompte, estTechnicien, useActionDoree } from './commun'
+import { decompte, estTechnicien, marquerFinVue, useActionDoree, useFin } from './commun'
 import { nomEcran } from './nomEcran'
 import useFicheExemple from './useFicheExemple'
 import GesteAbsent from './GesteAbsent'
@@ -183,7 +183,9 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
   const [repliChoisi, setRepliChoisi] = useState(null)
   const [fermee, setFermee] = useState(false)
   const { absent, viser } = useViser()
-  if (!donnees || fermee) return null
+  const { fin, retiree } = useFin(donnees)
+  useEffect(() => { if (fin && !retiree) marquerFinVue(fin) }, [fin, retiree])
+  if (!donnees || fermee || retiree) return null
 
   const { paliers, referent } = donnees
   const tous = paliers.flatMap((p) => p.gestes)
@@ -209,6 +211,19 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
   const cadre = (contenu, classes) => (
     <aside aria-label="Ma prise en main" data-variante={forme} className={`${JETONS} box-border max-w-full ${classes} ${className}`}>{contenu}</aside>
   )
+
+  // Z10 N-09 — l'état de fin : ni barre, ni geste, ni bouton doré.
+  if (fin) {
+    return cadre(
+      <>
+        {forme !== 'paliers' && (
+          <div className="flex h-11 items-center gap-2"><h2 className={`${TITRE} flex-1 text-base font-semibold`}>Ma prise en main</h2>{croix}</div>
+        )}
+        <Nouvelles donnees={donnees} lien />
+        <p className="m-0 mt-2 text-[13px] text-[color:var(--d)]">Tout reste sous ? Aide.</p>
+      </>, forme === 'paliers' ? '' : `${CARTE} px-3.5 py-2`,
+    )
+  }
 
   if (replie) {
     return cadre(

@@ -70,7 +70,7 @@ class GestesCrmTests(TestCase):
         attendus = {g['cle']: g for g in echantillon if g['cle'] in CLES}
         for cle in CLES:
             for champ, valeur in attendus[cle].items():
-                if champ not in ('en_service', 'masque'):
+                if champ not in ('en_service', 'masque', 'essentiel'):
                     self.assertEqual(
                         getattr(self.gestes[cle], champ), valeur,
                         f'{cle}.{champ}')

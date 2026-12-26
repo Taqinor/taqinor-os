@@ -12,6 +12,9 @@ const COCHEE = 'priseEnMain:cochee'
 const signales = new Set()
 globalThis.window?.addEventListener('taqinor:auth-logout', () => signales.clear())
 
+// Z10 N-02 — l'écran hôte dit qu'un geste vient d'être fait : la carte relit la réponse « moi ».
+export const relirePriseEnMain = () => window.dispatchEvent(new Event(COCHEE))
+
 /* La réponse « moi » pour l'employé connecté. Rend null tant qu'il n'y a rien à montrer : non
    accordé, ou interrupteur éteint. Sans réseau : la dernière copie (PEM38), et les gestes encore
    dans une file sont marqués « à envoyer » ou « à refaire ».

@@ -9,17 +9,21 @@ JAMAIS ``views.py`` ni ``cadence_views.py`` (ce sont eux qui l'importent).
 """
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers, status
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 
 from apps.roles.permissions import DroitDeLaGrille
+from authentication.permissions import HasPermissionOrLegacy
 from authentication.scoping import scope_queryset
+from core.conflit_etat import ConflitEtat
 from core.exemple_ouverture import lead_ouvert
 
 from . import lead_devis_payload
+from .activity import creer_activite
+from .cadence_reperes import CHAMP_WHATSAPP_OUVERT
 from .exemple_prise_en_main import OuvreMonExemple
-from .models import Lead, RelanceEtape
+from .models import Lead, LeadActivity, RelanceEtape
 
 
 def _leads_avec_jointures():
@@ -33,7 +37,28 @@ class ExempleDuLead(OuvreMonExemple):
     """La fiche d'exemple vue par ``LeadViewSet``."""
 
     GESTES_EXEMPLE = frozenset({
-        'update', 'partial_update', 'noter', 'log_interaction', 'epingler', 'desepingler'})
+        'update', 'partial_update', 'noter', 'log_interaction', 'epingler', 'desepingler',
+        'whatsapp_ouvert'})
+
+    @extend_schema(request=None, responses={204: None})
+    @action(detail=True, methods=['post'], url_path='whatsapp-ouvert',
+            permission_classes=[HasPermissionOrLegacy('crm_modifier')])
+    def whatsapp_ouvert(self, request, pk=None):
+        """Le bouton WhatsApp de SA fiche d'exemple note qu'il a été ouvert.
+
+        Une fois la touche d'appel fermée, c'est le seul chemin qui reste vers
+        WhatsApp : sans cette ligne, le geste ne se cochait que dans un ordre.
+        Rien n'est envoyé. Un vrai lead est refusé (409) : noter une ouverture
+        y changerait le suivi des tentatives de contact."""
+        lead = self.get_object()
+        if not lead.exemple:
+            raise ConflitEtat('Ce geste ne concerne que la fiche d’exemple.')
+        creer_activite(
+            company=lead.company, lead=lead, user=request.user,
+            kind=LeadActivity.Kind.WHATSAPP, field=CHAMP_WHATSAPP_OUVERT,
+            body='WhatsApp ouvert depuis la fiche d’exemple : '
+                 'aucun message envoyé.')
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     def portee_des_leads(self, socle):
         """Les leads de la requête : SA fiche d'exemple quand elle est ouverte,

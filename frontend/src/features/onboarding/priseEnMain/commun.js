@@ -1,5 +1,5 @@
 // PEM31-34 — ce que les écrans de la prise en main partagent (jetons v2, dates, lecture).
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { fuseauMaroc } from '../../../lib/dateLocale'
 import { lirePriseEnMain } from './priseEnMainApi'
 
@@ -63,6 +63,23 @@ export function decompte(gestes) {
   }
 }
 export const prenomDe = (nom) => (nom ?? '').split(' ')[0]
+
+/* Z10 N-09 — validée et rien de nouveau : l'état de fin se voit une fois sur ce poste, puis plus
+   de carte (« ? Aide » la garde). Un mot arrivé ensuite se montre une fois à son tour. */
+const FIN_VUE = 'priseEnMain.finVue'
+export function useFin(donnees) {
+  const fin = donnees?.pret && !donnees.paliers.some((p) => p.gestes.some((g) => g.etat === 'nouveau'))
+    ? [donnees.pret.le, donnees.mots?.[0]?.le].filter(Boolean).sort().at(-1)
+    : null
+  // Lu une fois par fin : la carte montrée à l'instant reste à l'écran.
+  const retiree = useMemo(() => {
+    try { return fin !== null && window.localStorage.getItem(FIN_VUE) === fin } catch { return false }
+  }, [fin])
+  return { fin, retiree }
+}
+export const marquerFinVue = (fin) => {
+  try { window.localStorage.setItem(FIN_VUE, fin) } catch { /* stockage refusé : la carte reste */ }
+}
 export const chemin = (g) => g.chemin.replace(/\/:[^/]+/g, '')
 
 // Heure du Maroc, quelle que soit la base de fuseaux du poste (P94-08).

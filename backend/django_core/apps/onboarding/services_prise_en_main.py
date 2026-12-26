@@ -10,7 +10,6 @@ La société vient toujours de l'acteur, jamais du corps de la requête.
 from collections import Counter
 
 from django.contrib.auth import get_user_model
-from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import (
@@ -33,7 +32,6 @@ from .models import (
 
 MOI_MEME = 'moi_meme'
 JOURS_AVANT_AIDE = 3
-CHAMP_RELANCE = 'relance'
 PALIERS_REQUIS = {
     'aujourd_hui': "aujourd'hui", 'cette_semaine': 'cette semaine'}
 
@@ -205,6 +203,13 @@ def _poser_mot(accord, acteur, texte):
     if not peut_ecrire(acteur, accord):
         raise PermissionDenied(
             'Seuls le Directeur et le référent nommé peuvent lui écrire.')
+    # Après le refus : un mot refusé ne laisse aucune ligne au journal.
+    audit_registry.record(
+        AuditLog.Action.UPDATE, instance=accord, user=acteur,
+        company=accord.company,
+        detail='Mot de prise en main' if texte else 'Mot retiré',
+        changes=[{'field': preuves.CHAMP_MOT, 'old': accord.mot or None,
+                  'new': texte}])
     accord.mot = texte
     accord.mot_par, accord.mot_le = (
         (acteur, timezone.now()) if texte else (None, None))
@@ -221,6 +226,11 @@ def relancer(acteur, cible, cle):
     if cible.prise_en_main_gestes.filter(
             cle=cle, etat__in=preuves.REGLES).exists():
         raise ValidationError({'cle': ['Ce geste est déjà réglé.']})
+    # Validée : sa carte ne revient que pour une nouveauté (geste sans ligne).
+    if cible.prise_en_main.pret_le \
+            and cible.prise_en_main_gestes.filter(cle=cle).exists():
+        raise ValidationError({'cle': [
+            'Sa prise en main est validée : il n’y a rien à relancer.']})
     notify(cible, EventType.CHAT_MESSAGE, f'À faire : {geste.titre}',
            body=f'{preuves.nom_de(acteur)} vous propose de faire ce geste. '
                 f'{geste.pourquoi}',
@@ -230,20 +240,7 @@ def relancer(acteur, cible, cle):
         AuditLog.Action.NOTIFY, instance=cible.prise_en_main, user=acteur,
         company=cible.company,
         detail=f'Relance « {geste.titre} » à {preuves.nom_de(cible)}',
-        changes=[{'field': CHAMP_RELANCE, 'old': None, 'new': cle}])
-
-
-def _relances(accord):
-    """Les rappels partis, lus au journal : le dernier envoi par geste."""
-    derniers = {}
-    for ligne in AuditLog.objects.filter(
-            company_id=accord.company_id, action=AuditLog.Action.NOTIFY,
-            content_type=ContentType.objects.get_for_model(PriseEnMainAccord),
-            object_id=str(accord.pk)).order_by('timestamp', 'pk'):
-        for champ in ligne.changes or ():
-            if champ.get('field') == CHAMP_RELANCE:
-                derniers[champ['new']] = preuves.heure(ligne.timestamp)
-    return [{'geste': cle, 'le': le} for cle, le in derniers.items()]
+        changes=[{'field': preuves.CHAMP_RELANCE, 'old': None, 'new': cle}])
 
 
 # ── Valider « Prêt » ───────────────────────────────────────────────────────
@@ -335,7 +332,7 @@ def fiche(acteur, cible, accord, masques):
     if not accord.pret_le:
         preuves.relire_les_faits(accord)
     rendu.update(preuves.prise_en_main_de(accord, masques))
-    rendu['relances'] = _relances(accord)
+    rendu['relances'] = preuves.relances_de(accord)
     rendu['peut_ecrire'] = peut_ecrire(acteur, accord)
     faits = [g for p in rendu['paliers'] for g in p['gestes'] if g['fait_le']]
     dernier = max(faits, key=lambda g: g['fait_le'], default=None)

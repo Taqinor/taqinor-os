@@ -724,6 +724,18 @@ describe('RelancesSuiviPage (PEM28 — prise en main)', () => {
     expect(copies).toBeLessThanOrEqual(2)
   })
 
+  it('Z10 N-02 — un geste fait dans la file relit la carte sur place, sans rechargement', async () => {
+    servir(() => Promise.resolve({ data: moi.exemple }))
+    crmApi.marquerRelanceEtapeSautee.mockResolvedValue({ data: ligne(1, 10, { statut: 'sautee' }) })
+    const lectures = () => lecture.mock.calls.filter(([url]) => url === MOI)
+    mount()
+    await screen.findByRole('complementary', { name: 'Ma prise en main' })
+    expect(lectures()).toHaveLength(1)
+    fireEvent.click(screen.getAllByRole('button', { name: /Sauter/ })[0])
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
+    await waitFor(() => expect(lectures()).toHaveLength(2))
+  })
+
   it('sans accord, aucun changement (ni à l’échec de la route)', async () => {
     const rendus = []
     for (const reponse of [

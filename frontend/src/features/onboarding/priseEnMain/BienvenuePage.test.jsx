@@ -122,7 +122,8 @@ describe('BienvenuePage', () => {
   })
 
   it('le mot écrit à l’accord se voit dès le premier jour (C-10)', async () => {
-    monter({ ...PREMIER_JOUR, mot: { texte: 'Bienvenue à vous.', le: '2027-01-04T08:00:00+01:00', auteur: 'Reda' } })
+    const mot = { texte: 'Bienvenue à vous.', le: '2027-01-04T08:00:00+01:00', auteur: 'Reda' }
+    monter({ ...PREMIER_JOUR, mot, mots: [mot] })
     await essayer()
     expect(screen.getByRole('region', { name: 'Nouvelles' }).textContent).toContain('« Bienvenue à vous. »')
   })

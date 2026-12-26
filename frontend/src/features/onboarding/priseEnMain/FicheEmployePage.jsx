@@ -6,7 +6,7 @@ import { useSelector } from 'react-redux'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, Check } from 'lucide-react'
 import { envoyerMot, lireReferents, lireSuivi, marquerSaitDeja, poserAccord, relancerGeste, validerPret } from './directeurApi'
-import { Attente, Avatar, Cadre, Erreur, Interrupteur } from './directeur'
+import { Attente, Avatar, Cadre, ConfirmerVuFaire, Erreur, Interrupteur, MotsLaisses } from './directeur'
 import { decompte } from './commun'
 import {
   BOUTON, CARTE, CHAMP, LIEN, OR, TITRE, compter, dateSeule, de, erreursDe, gestesDe, heure, jour, jourAHeure, jourHeure, prenom, useLecture,
@@ -63,7 +63,7 @@ export default function FicheEmployePage() {
   const [envoi, setEnvoi] = useState(false)
   const [choix, setChoix] = useState(null)
   const [mot, setMot] = useState(null)
-  const [confirme, setConfirme] = useState(false)
+  const [confirme, setConfirme] = useState('')
   const [retour, setRetour] = useState({})
   // Le geste déjà relancé dont le renvoi attend un « oui ».
   const [aRenvoyer, setARenvoyer] = useState('')
@@ -101,9 +101,9 @@ export default function FicheEmployePage() {
     }
   }
   const accord = (champs) => agir('accord', () => poserAccord(id, { accorde: fiche.accorde, ...champs }))
-  const valider = (decision) => agir('pret', () => validerPret(id, { decision }), () => setConfirme(false))
+  const valider = (decision) => agir('pret', () => validerPret(id, { decision }), () => setConfirme(''))
   const messages = (ou) => Object.values(erreurs[ou] ?? {}).join(' ')
-  const relancer = () => agir('geste', () => relancerGeste(id, { cle: geste }), () => setRetour({ geste: `Rappel envoyé à ${nom}.` }))
+  const relancer = () => agir('geste', () => relancerGeste(id, { cle: geste }), () => setRetour({ geste: `Rappel envoyé. ${nom} le verra à sa prochaine connexion.` }))
   const direMot = (texte) => agir('mot', () => envoyerMot(id, { mot: texte }), (nouvelle) => {
     setMot(null)
     if (nouvelle.mot) setRetour({ mot: `Envoyé à ${nom}, ${heure(nouvelle.mot.le)}` })
@@ -123,6 +123,7 @@ export default function FicheEmployePage() {
               {[employe.role, `arrivée : ${dateSeule(employe.arrive_le, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`,
                 PROFILS.find(([v]) => v === fiche.profil)?.[1].toLowerCase(), referent && `référent ${prenom(referent.nom)}`].filter(Boolean).join(' · ')}
             </p>
+            {fiche.pret && <p className="m-0 text-[13px] font-semibold text-[color:var(--v)]">Terminée le {jourAHeure(fiche.pret.le)}</p>}
           </div>
         </div>
         {fiche.paliers.length === 0 ? <p className="mt-6 text-sm">Rien ne s’affiche sur son compte : la prise en main n’est pas accordée.</p> : (
@@ -171,7 +172,9 @@ export default function FicheEmployePage() {
               </label>
               <div className="flex flex-wrap gap-2">
                 <button type="button" className={BOUTON} disabled={envoi || !geste} onClick={() => agir('geste', () => marquerSaitDeja(id, { cle: geste, sait_deja: true }), () => setChoix(null))}>Marquer « sait déjà »</button>
-                <button type="button" className={BOUTON} disabled={envoi || !geste} onClick={() => (dejaRelance ? setARenvoyer(geste) : relancer())}>Relancer ce geste</button>
+                {(!fiche.pret || aRegler.some((g) => g.etat === 'nouveau')) && (
+                  <button type="button" className={BOUTON} disabled={envoi || !geste} onClick={() => (dejaRelance ? setARenvoyer(geste) : relancer())}>Relancer ce geste</button>
+                )}
               </div>
               {dejaRelance && aRenvoyer === geste && (
                 <div role="group" aria-label="Confirmer la relance" className="flex flex-wrap items-center gap-2">
@@ -199,13 +202,7 @@ export default function FicheEmployePage() {
             {fiche.peut_ecrire && <button type="button" className={`${BOUTON} self-start`} disabled={envoi || !texteMot.trim()} onClick={() => direMot(texteMot)}>Envoyer le mot</button>}
             <Erreur>{messages('mot')}</Erreur>
             {dit('mot')}
-            {fiche.mot && (
-              <div className="border-0 border-t border-solid border-[var(--t)] pt-2">
-                <p className="m-0 text-[13px] font-semibold">« {fiche.mot.texte} »</p>
-                <p className="m-0 text-xs text-[color:var(--d)]">{[fiche.mot.le && jourAHeure(fiche.mot.le), fiche.mot.auteur && `par ${fiche.mot.auteur}`].filter(Boolean).join(', ')}</p>
-                {fiche.peut_ecrire && <button type="button" className={`${LIEN} self-start`} disabled={envoi} onClick={() => direMot('')}>Retirer le mot</button>}
-              </div>
-            )}
+            <MotsLaisses mots={fiche.mots} disabled={envoi} retirer={fiche.peut_ecrire ? () => direMot('') : undefined} />
           </section>
         )}
 
@@ -221,19 +218,20 @@ export default function FicheEmployePage() {
                 <h2 className={`${TITRE} text-base`}>{referent ? `${prenom(referent.nom)} dira quand la prise en main ${de(nom)} est terminée` : 'Aucun référent nommé'}</h2>
                 {fiche.validation_raison && <p className="m-0 text-[13px] text-[color:var(--d)]">{fiche.validation_raison}</p>}
                 {fiche.reponse_referent?.reponse === 'pas_encore' && <p className="m-0 text-[13px] font-semibold">Réponse : pas encore, {jour(fiche.reponse_referent.le)}</p>}
-                {referent && referent.id === moi && (
+                {referent && referent.id === moi && confirme !== 'vu_faire' && (
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" className={OR} disabled={envoi || !fiche.validation_possible} onClick={() => valider('vu_faire')}>Je l’ai vu faire</button>
+                    <button type="button" className={OR} disabled={envoi || !fiche.validation_possible} onClick={() => setConfirme('vu_faire')}>Je l’ai vu faire</button>
                     <button type="button" className={BOUTON} disabled={envoi} onClick={() => valider('pas_encore')}>Pas encore</button>
                   </div>
                 )}
-                {confirme ? (
+                {confirme === 'vu_faire' && <ConfirmerVuFaire nom={nom} disabled={envoi} classe={BOUTON} oui={() => valider('vu_faire')} annuler={() => setConfirme('')} />}
+                {confirme === 'moi_meme' ? (
                   <div role="group" aria-label="Confirmer la validation" className="flex flex-wrap items-center gap-2">
                     <p className="m-0 w-full text-[13px]">Valider {nom} sans le référent ? Ce geste est définitif et sera tracé à votre nom.</p>
                     <button type="button" className={BOUTON} disabled={envoi} onClick={() => valider('moi_meme')}>Oui, valider</button>
-                    <button type="button" className={LIEN} onClick={() => setConfirme(false)}>Annuler</button>
+                    <button type="button" className={LIEN} onClick={() => setConfirme('')}>Annuler</button>
                   </div>
-                ) : <button type="button" className={`${LIEN} self-start`} onClick={() => setConfirme(true)}>Valider moi-même</button>}
+                ) : <button type="button" className={`${LIEN} self-start`} onClick={() => setConfirme('moi_meme')}>Valider moi-même</button>}
               </>
             )}
             <Erreur>{messages('pret')}</Erreur>
