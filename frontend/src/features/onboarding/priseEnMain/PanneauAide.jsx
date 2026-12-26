@@ -7,7 +7,7 @@ import useEstTelephone from '../../../hooks/useEstTelephone'
 import { telHref, waHref } from '../../../lib/contactLinks'
 import {
   BOUTON, JETONS, OR, PANNEAU, TITRE, aFaire, chemin, dateDite, estTechnicien, heure, jour, prenomDe,
-  proposeAide, reglerAide, useMoi,
+  proposeAide, recouvrirEcran, reglerAide, useMoi,
 } from './commun'
 import { signalerOuverture } from './priseEnMainApi'
 
@@ -87,6 +87,7 @@ function AideTelephone({ donnees, ecran, onFermer, croix }) {
   const [tout, setTout] = useState(false)
   const [revu, setRevu] = useState(null)
   const [propose, setPropose] = useState(proposeAide)
+  useEffect(() => { recouvrirEcran(true); return () => recouvrirEcran(false) }, [])
   const garde = (g) => sansAccent(g.titre).includes(sansAccent(cherche.trim()))
   const tous = donnees.paliers.flatMap((p) => p.gestes)
   const ici = tous.filter((g) => surCetEcran(g, ecran) && aFaire(g) && garde(g))
@@ -94,7 +95,12 @@ function AideTelephone({ donnees, ecran, onFermer, croix }) {
   const courant = ici.find((g) => g.cle === donnees.geste_suivant) ?? ici[0]
   const aller = (g) => () => { Promise.resolve(signalerOuverture(g.cle)).catch(() => {}); onFermer() }
   const autres = ici.filter((g) => g !== courant)
-  const basculer = () => { reglerAide(!propose); setPropose(!propose) }
+  const [refusReglage, setRefusReglage] = useState(false)
+  const basculer = () => {
+    const garde = reglerAide(!propose)
+    setRefusReglage(!garde)
+    if (garde) setPropose(!propose)
+  }
 
   return (
     <aside aria-label="Aide" className={`${JETONS} fixed inset-0 z-[var(--z-modal)] overflow-y-auto bg-[var(--f)] text-[15px]`}>
@@ -167,6 +173,7 @@ function AideTelephone({ donnees, ecran, onFermer, croix }) {
             <span className={`size-6 rounded-full ${propose ? 'bg-[#e2b54a]' : 'bg-white'}`} />
           </span>
         </button>
+        {refusReglage && <p role="alert" className="m-0 mt-2 text-[13px] font-semibold text-destructive">Ce réglage n’a pas pu être enregistré sur ce téléphone.</p>}
       </div>
     </aside>
   )

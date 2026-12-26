@@ -615,6 +615,17 @@ describe('fusionnerLignes (SUIVI-RELOAD)', () => {
     expect(apres.resume).toEqual({ a_faire: 2, en_retard: 2, fait: 1, sautee: 0, annulee: 0 })
   })
 
+  it('la fiche d’exemple n’entre dans aucun compteur, ni avant ni après un geste', () => {
+    const exemple = ligne({ id: 9, lead: 3, due_date: '2026-09-10', exemple: true })
+    const resume = { a_faire: 1, en_retard: 1, fait: 0, sautee: 0, annulee: 0 }
+    const avant = donnees([exemple, ligne({ id: 1, lead: 7, due_date: '2026-09-10' })], resume)
+    const apres = fusionnerLignes(
+      avant, new Set([9]), [{ ...exemple, statut: 'fait', overdue: false }], BORNES, TODAY)
+    expect(apres.resume).toEqual(resume)
+    expect(apres.count).toBe(1)
+    expect(apres.results).toHaveLength(2)
+  })
+
   it('un compteur ne descend jamais sous zéro, et une liste absente est rendue telle quelle', () => {
     const avant = donnees(
       [ligne({ id: 1, lead: 7, due_date: '2026-09-10' })],
@@ -623,6 +634,28 @@ describe('fusionnerLignes (SUIVI-RELOAD)', () => {
     const apres = fusionnerLignes(avant, new Set([1]), [], BORNES, TODAY)
     expect(apres.resume.a_faire).toBe(0)
     expect(fusionnerLignes(null, new Set([1]), [], BORNES, TODAY)).toBeNull()
+  })
+})
+
+// ── PEM48 — la page hôte passe axe (onglets reliés, tableaux au clavier) ────
+describe('RelancesSuiviPage — accessibilité (PEM48)', () => {
+  afterEach(() => { delete crmApi.getMesureCadence })
+
+  it('l’onglet choisi désigne un panneau présent et les tableaux larges se font défiler au clavier', async () => {
+    crmApi.getMesureCadence = vi.fn().mockResolvedValue(reponseContrat('crm', 'mesure_cadence'))
+    const { container } = mount()
+    await screen.findByTestId('mesure-par-segment')
+    for (const nom of [screen.getAllByRole('tab')[0].textContent, '7 derniers jours']) {
+      activerOnglet(nom)
+      const onglet = screen.getByRole('tab', { selected: true })
+      expect(document.getElementById(onglet.getAttribute('aria-controls'))).not.toBeNull()
+    }
+    const enveloppes = container.querySelectorAll('.overflow-x-auto')
+    expect(enveloppes).toHaveLength(2)
+    for (const enveloppe of enveloppes) {
+      expect(enveloppe.getAttribute('tabindex')).toBe('0')
+      expect(enveloppe.getAttribute('aria-label')).toBeTruthy()
+    }
   })
 })
 
@@ -643,14 +676,52 @@ describe('RelancesSuiviPage (PEM28 — prise en main)', () => {
   beforeEach(() => { sessionStorage.clear(); crmApi.getRelanceEtapesSuivi.mockResolvedValue(file()) })
   afterEach(() => { lecture.mockRestore(); post.mockRestore() })
 
+  it('ouvrir la file par le menu ou l’adresse coche le geste : une écriture, puis une relecture', async () => {
+    window.dispatchEvent(new Event('taqinor:auth-logout')) // une nouvelle session
+    const aFaire = JSON.parse(JSON.stringify(moi.exemple))
+    Object.assign(aFaire.paliers[0].gestes[0], { etat: 'a_faire', fait_le: null })
+    expect(aFaire.paliers[0].gestes[0].cle).toBe('ouvrir_file_du_jour')
+    servir(() => Promise.resolve({ data: aFaire }))
+    const ouvertures = () => post.mock.calls.filter(([url]) => url.endsWith('/ouvertures/'))
+    const lectures = () => lecture.mock.calls.filter(([url]) => url === MOI)
+    const { unmount } = mount()
+    await waitFor(() => expect(lectures()).toHaveLength(2))
+    expect(ouvertures()).toEqual([[
+      '/onboarding/prise-en-main/ouvertures/', { cle: 'ouvrir_file_du_jour' }, { suppressErrorToast: true }]])
+    unmount()
+    mount()
+    await screen.findByRole('complementary', { name: 'Ma prise en main' })
+    await new Promise((r) => setTimeout(r, 100))
+    expect(ouvertures()).toHaveLength(1)
+  })
+
   it('la fiche d’exemple est la première ligne et n’entre pas dans le compte', async () => {
     servir(() => Promise.resolve({ data: moi.exemple }))
     mount()
     expect(await screen.findByText('2 leads dans votre file, plus votre fiche d’exemple.')).toBeInTheDocument()
     const premier = screen.getAllByRole('heading', { level: 3 }).find((h) => !h.closest('aside'))
     expect(premier).toHaveTextContent('Exemple')
+    // La pastille « Exemple » est sur SA ligne, et sur elle seule.
+    const [exemple, ...vraies] = screen.getAllByTestId('relance-etape-row')
+    expect(within(exemple).getByText('Exemple', { exact: true })).toBeInTheDocument()
+    vraies.forEach((l) => expect(within(l).queryByText('Exemple', { exact: true })).toBeNull())
     expect(carte()).toBeInTheDocument()
     expect(lecture).toHaveBeenCalledWith(MOI, { suppressErrorToast: true })
+  })
+
+  it('une lecture au montage, une copie, aucune relecture sans cause', async () => {
+    servir(() => Promise.resolve({ data: moi.exemple }))
+    let copies = 0
+    const compter = () => { copies += 1 }
+    window.addEventListener('priseEnMain:copie', compter)
+    try {
+      mount()
+      await screen.findByRole('complementary', { name: 'Ma prise en main' })
+      await new Promise((r) => setTimeout(r, 100))
+    } finally { window.removeEventListener('priseEnMain:copie', compter) }
+    expect(lecture.mock.calls.filter(([url]) => url === MOI)).toHaveLength(1)
+    // La lecture range sa copie (une fois par couche, au plus deux) : au-delà, c'est une boucle.
+    expect(copies).toBeLessThanOrEqual(2)
   })
 
   it('sans accord, aucun changement (ni à l’échec de la route)', async () => {
@@ -666,6 +737,7 @@ describe('RelancesSuiviPage (PEM28 — prise en main)', () => {
       await waitFor(() => expect(lecture).toHaveBeenCalledWith(MOI, { suppressErrorToast: true }))
       await new Promise((r) => setTimeout(r, 0))
       expect(carte()).not.toBeInTheDocument()
+      expect(post).not.toHaveBeenCalled()
       // Les identifiants générés par React changent d'un montage à l'autre.
       rendus.push(container.innerHTML.replace(/(id|aria-controls|aria-labelledby)="[^"]*"/g, ''))
       unmount()

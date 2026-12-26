@@ -10,12 +10,10 @@ import {
   buildOnboardingSteps,
   isCompanyProfileComplete,
   countFromListResponse,
-  isOnboardingDismissed,
-  dismissOnboarding,
 } from './onboardingHelpers'
 
 /* VX36 — L'onboarding sort de sa cachette. Tests des fonctions PURES qui
-   pilotent la bannière : dérivation des 3 étapes + rejet PAR SOCIÉTÉ. */
+   dérivent les 3 étapes de configuration. */
 
 describe('buildOnboardingSteps (VX36)', () => {
   const fullProfile = { nom: 'ACME', adresse: '1 rue', email: 'a@b.co' }
@@ -55,24 +53,6 @@ describe('countFromListResponse', () => {
     expect(countFromListResponse({ count: 42, results: [] })).toBe(42)
     expect(countFromListResponse([1, 2, 3])).toBe(3)
     expect(countFromListResponse(null)).toBe(0)
-  })
-})
-
-describe('rejet de la bannière PAR SOCIÉTÉ (VX36)', () => {
-  beforeEach(() => {
-    try { window.localStorage.clear() } catch { /* jsdom */ }
-  })
-  it('le rejet est scopé à la société (pas de fuite multi-tenant)', () => {
-    expect(isOnboardingDismissed(7)).toBe(false)
-    dismissOnboarding(7)
-    expect(isOnboardingDismissed(7)).toBe(true)
-    // Une AUTRE société n'est pas affectée.
-    expect(isOnboardingDismissed(9)).toBe(false)
-  })
-  it('id absent → clé générique cohérente', () => {
-    expect(isOnboardingDismissed(undefined)).toBe(false)
-    dismissOnboarding(undefined)
-    expect(isOnboardingDismissed(undefined)).toBe(true)
   })
 })
 

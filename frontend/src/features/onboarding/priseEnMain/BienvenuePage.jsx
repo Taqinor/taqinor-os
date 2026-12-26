@@ -10,7 +10,7 @@ import {
 } from 'lucide-react'
 import { telHref, waHref } from '../../../lib/contactLinks'
 import {
-  BOUTON, JETONS, OR, PANNEAU, TITRE, chemin, dateDite, estTechnicien, heure, prenomDe, useMoi,
+  BOUTON, JETONS, OR, PANNEAU, TITRE, chemin, dateDite, estTechnicien, heure, prenomDe, useActionDoree, useMoi,
 } from './commun'
 import EtatsDeFin from './EtatsDeFin'
 import PanneauAide from './PanneauAide'
@@ -79,8 +79,9 @@ function ReferentTelephone({ referent }) {
   )
 }
 
-function AccueilTechnicien({ donnees, premier, prenom, ouvrir, plusTard, quitter }) {
+function AccueilTechnicien({ donnees, premier, prenom, societe, ouvrir, plusTard, quitter }) {
   const [aide, setAide] = useState(false)
+  const action = useActionDoree()
   const maintenant = new Date().toISOString()
   const date = dateDite(maintenant, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
   const journee = premier.gestes.find((g) => g.cle === 'ouvrir_ma_journee') ?? premier.gestes[0]
@@ -89,7 +90,7 @@ function AccueilTechnicien({ donnees, premier, prenom, ouvrir, plusTard, quitter
     <div className={`${JETONS} fixed inset-0 z-[var(--z-overlay)] overflow-y-auto bg-[var(--f)] text-[15px]`}>
       <div className="mx-auto flex min-h-full max-w-[480px] flex-col px-4 pb-4">
         <div className="flex h-16 flex-none items-center gap-1">
-          <p className={`${TITRE} flex-1 text-[15px] font-bold text-[color:var(--d)]`}>TAQINOR · Prise en main</p>
+          <p className={`${TITRE} flex-1 text-[15px] font-bold text-[color:var(--d)]`}>{[societe, 'Prise en main'].filter(Boolean).join(' · ')}</p>
           <button type="button" onClick={() => setAide(true)} className={`${BOUTON} !min-h-12 !border !border-solid !border-[rgba(12,19,53,0.14)] bg-[var(--s)]`}>
             <span aria-hidden="true" className="flex size-[22px] items-center justify-center rounded-full bg-[var(--a)] text-[13px] font-bold text-[color:var(--at)]">?</span>Aide
           </button>
@@ -117,7 +118,7 @@ function AccueilTechnicien({ donnees, premier, prenom, ouvrir, plusTard, quitter
           <span><strong>Tout marche sans réseau.</strong> Chaque geste se coche tout seul.</span>
         </p>
         <div className="min-h-3 flex-1" />
-        <Link to={chemin(journee)} onClick={() => ouvrir(journee)} className={`${OR} !rounded-2xl !text-[17px]`}>Ouvrir ma journée<ArrowRight size={18} aria-hidden="true" /></Link>
+        <Link to={chemin(journee)} onClick={() => ouvrir(journee)} className={`${action} !rounded-2xl !text-[17px]`}>Ouvrir ma journée<ArrowRight size={18} aria-hidden="true" /></Link>
         <button type="button" onClick={plusTard} className={`${BOUTON} !min-h-12 self-center bg-transparent underline !text-[color:var(--info)]`}>Plus tard</button>
       </div>
       {aide && <PanneauAide donnees={donnees} ecran={chemin(journee)} onFermer={() => setAide(false)} />}
@@ -164,7 +165,7 @@ export default function BienvenuePage({ lire }) {
     navigate('/apps')
   }
   if (estTechnicien(donnees)) {
-    return <AccueilTechnicien donnees={donnees} premier={premier} prenom={prenom} ouvrir={ouvrir} plusTard={plusTard} quitter={() => navigate('/apps')} />
+    return <AccueilTechnicien donnees={donnees} premier={premier} prenom={prenom} societe={societe} ouvrir={ouvrir} plusTard={plusTard} quitter={() => navigate('/apps')} />
   }
 
   return (

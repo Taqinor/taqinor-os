@@ -183,7 +183,6 @@ class FuzzPlateformeHttpTests(TestCase):
     def test_id_null_null_du_chemin_404(self):
         for methode, url in (
                 ('delete', '/api/django/ventes/presets/null%2Cnull/'),
-                ('post', '/api/django/onboarding/items-masques/null%2Cnull/masquer/'),
                 ('post', '/api/django/ged/documents/null%2Cnull/purger/')):
             with self.subTest(url=url):
                 response = getattr(self.api, methode)(url)

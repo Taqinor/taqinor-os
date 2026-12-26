@@ -764,7 +764,7 @@ SUIVI_JOURS_MAX = 62
 
 
 def relance_etapes_periode(company, user, *, date_debut, date_fin, owner=None,
-                           statut=None, today=None):
+                           statut=None, today=None, exemple=False):
     """MRY30 — TOUTES les touches de relance dont ``due_date`` tombe dans
     ``[date_debut, date_fin]``, TOUS statuts confondus — l'écran « Suivi des
     relances ».
@@ -818,7 +818,7 @@ def relance_etapes_periode(company, user, *, date_debut, date_fin, owner=None,
     ).defer('devis__etude_params')
 
     # ACRM28 — portée propriétaire ET périmètre d'entités.
-    visibles = leads_visibles(user, company)
+    visibles = leads_visibles(user, company, exemple=exemple)
     qs = qs.filter(lead_id__in=visibles.values('id'))
     if owner:
         qs = qs.filter(lead__owner_id=owner)

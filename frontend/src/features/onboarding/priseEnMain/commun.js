@@ -1,5 +1,5 @@
 // PEM31-34 — ce que les écrans de la prise en main partagent (jetons v2, dates, lecture).
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { fuseauMaroc } from '../../../lib/dateLocale'
 import { lirePriseEnMain } from './priseEnMainApi'
 
@@ -16,6 +16,15 @@ export const OR = 'flex h-[52px] flex-none cursor-pointer items-center justify-c
 export const BOUTON = 'flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border-0 px-4 text-sm font-semibold text-[color:var(--e)] no-underline'
 export const TITRE = 'm-0 font-[family-name:var(--font-display)] tracking-[-0.01em]'
 
+// Une seule action dorée : sous l'aide en plein écran (téléphone), le doré est à
+// elle et celui de l'écran recouvert passe en style secondaire.
+const RECOUVERT = 'flex h-[52px] flex-none cursor-pointer items-center justify-center gap-2 rounded-[14px] border border-solid border-[var(--t)] bg-[var(--f)] px-6 text-sm font-bold text-[color:var(--e)] no-underline'
+let recouvert = false
+const abonnes = new Set()
+const abonner = (rappel) => { abonnes.add(rappel); return () => abonnes.delete(rappel) }
+export function recouvrirEcran(oui) { recouvert = oui; abonnes.forEach((r) => r()) }
+export const useActionDoree = (dore = OR) => (useSyncExternalStore(abonner, () => recouvert) ? RECOUVERT : dore)
+
 export const aFaire = (g) => g.etat === 'a_faire' || g.etat === 'nouveau'
 export const prenomDe = (nom) => (nom ?? '').split(' ')[0]
 export const chemin = (g) => g.chemin.replace(/\/:[^/]+/g, '')
@@ -30,8 +39,12 @@ export const dateDite = (iso, options = { day: 'numeric', month: 'long' }) => fo
 // Le réglage « me proposer de l'aide » : gardé sur ce téléphone, aucun champ serveur.
 const SANS_AIDE = 'priseEnMain.sansAide'
 export const proposeAide = () => { try { return window.localStorage.getItem(SANS_AIDE) !== '1' } catch { return true } }
+// Rend `false` quand le téléphone refuse d'enregistrer : l'écran le dit.
 export const reglerAide = (oui) => {
-  try { if (oui) window.localStorage.removeItem(SANS_AIDE); else window.localStorage.setItem(SANS_AIDE, '1') } catch { /* stockage fermé */ }
+  try {
+    if (oui) window.localStorage.removeItem(SANS_AIDE); else window.localStorage.setItem(SANS_AIDE, '1')
+    return true
+  } catch { return false }
 }
 // `moi` ne porte pas de rôle : le Technicien se reconnaît à son premier geste.
 export const estTechnicien = (donnees) => donnees.paliers.some((p) => p.gestes.some((g) => g.cle === 'ouvrir_ma_journee'))

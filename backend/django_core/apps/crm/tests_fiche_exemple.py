@@ -189,6 +189,10 @@ class CreationTests(SocleExemple):
         fiche = self.api.post(URL).json()['fiche']
         self.assertIsNone(fiche['telephone'])
         self.assertIn('numéro', fiche['avis'])
+        # D6 — aucun écran ne permet de saisir ce numéro : l'avis dit l'état,
+        # il ne demande rien d'impossible.
+        for demande in ('Ajoutez', 'profil'):
+            self.assertNotIn(demande, fiche['avis'])
 
     def test_premiere_de_sa_file_et_hors_du_compte(self):
         vrai = Lead.objects.create(
@@ -203,6 +207,33 @@ class CreationTests(SocleExemple):
         self.assertEqual([r['exemple'] for r in apres['results']],
                          [True, False])
         self.assertEqual(apres['results'][0]['id'], self.etape.pk)
+
+    def test_en_tete_du_suivi_de_son_employe_seul_et_hors_des_comptes(self):
+        vrai = Lead.objects.create(
+            company=self.company, nom='Vrai', owner=self.employe)
+        RelanceEtape.objects.create(
+            company=self.company, lead=vrai, ordre=1, canal='appel',
+            due_date=timezone.localdate())
+        jour = timezone.localdate().isoformat()
+        suivi = f'{FILE}suivi/?date_debut={jour}&date_fin={jour}'
+        avant = self.api.get(suivi).json()
+        self.creer()
+        apres = self.api.get(suivi).json()
+        self.assertEqual((apres['count'], apres['resume']),
+                         (avant['count'], avant['resume']))
+        self.assertEqual([r['exemple'] for r in apres['results']],
+                         [True, False])
+        self.assertEqual(apres['results'][0]['id'], self.etape.pk)
+        for filtre in ('&statut=fait', f'&owner={self.referent.pk}'):
+            with self.subTest(filtre=filtre):
+                self.assertEqual(
+                    self.api.get(suivi + filtre).json()['results'], [])
+        collegue = self.compte('collegue', 'Commercial responsable')
+        self.accorder(collegue)
+        for user in (self.referent, collegue):
+            with self.subTest(compte=user.username):
+                lignes = self.api_de(user).get(suivi).json()['results']
+                self.assertFalse([r for r in lignes if r['exemple']])
 
     def test_collegue_404(self):
         self.creer()

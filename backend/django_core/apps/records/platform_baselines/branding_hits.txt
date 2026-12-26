@@ -63,7 +63,6 @@ apps/ventes/domain/recouvrement.py
 apps/ventes/utils/filenames.py
 apps/ventes/views/roof_config.py
 frontend/src/components/layout/Sidebar.jsx
-frontend/src/features/onboarding/OnboardingCoachmarks.jsx
 frontend/src/features/ventes/clientProposalLink.js
 frontend/src/pages/Landing.jsx
 frontend/src/pages/parametres/MessagesSection.jsx

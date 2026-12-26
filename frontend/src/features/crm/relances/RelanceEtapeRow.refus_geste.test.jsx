@@ -298,3 +298,29 @@ describe('SUIVI-REFUS — « Fait » et le raccourci d’issue', () => {
     expect(screen.queryByTestId('erreur-outcome')).not.toBeInTheDocument()
   })
 })
+
+describe('Prise en main — un appel noté depuis une touche message (D6)', () => {
+  const ETAPE_MESSAGE = { ...ETAPE_APPEL, canal: 'whatsapp', message_ouvert_le: null }
+  const repondre = () => fireEvent.click(screen.getByRole('button', { name: 'Pas de réponse' }))
+
+  it('« Saisir l’issue de l’appel » : la réponse part comme un APPEL, sans exiger de message ouvert', async () => {
+    const onFait = vi.fn(() => Promise.resolve())
+    monter({ etape: ETAPE_MESSAGE, onFait, panneauAppelInitial: true })
+    fireEvent.click(screen.getByRole('button', { name: /Saisir l’issue de l’appel/ }))
+    repondre()
+    confirmer()
+    await waitFor(() => expect(onFait).toHaveBeenCalled())
+    expect(onFait.mock.calls[0][1]).toMatchObject({ outcome: 'non_joint', canal_reel: 'appel' })
+    expect(onFait.mock.calls[0][1]).not.toHaveProperty('body')
+  })
+
+  it('le bouton « Fait » ordinaire ne déclare aucun canal', async () => {
+    const onFait = vi.fn(() => Promise.resolve())
+    monter({ etape: { ...ETAPE_MESSAGE, message_ouvert_le: '2026-09-06T09:00:00+01:00' }, onFait })
+    fireEvent.click(screen.getByRole('button', { name: /^Fait$/ }))
+    repondre()
+    confirmer()
+    await waitFor(() => expect(onFait).toHaveBeenCalled())
+    expect(onFait.mock.calls[0][1]).not.toHaveProperty('canal_reel')
+  })
+})

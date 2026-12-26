@@ -1143,7 +1143,7 @@ export default function MaJourneePage() {
   const manqueDit = manqueInfo ?? direDemande(courant?.demande_materiel)
   // PEM29 — sous le chantier en cours (TelJournee) ; sans chantier, sous l'en-tête.
   const priseEnMain = aideAllumee && !priseEnMainFermee(compte) && (
-    <CartePriseEnMain variante="journee" prenom={prenom} lire={lireCarte}
+    <CartePriseEnMain variante="journee" prenom={prenom} lire={lireCarte} ecran="ouvrir_ma_journee"
       onFermer={() => fermerPriseEnMain(compte)} className="shrink-0" />)
   const gesteMateriel = donneesAide?.paliers.flatMap((p) => p.gestes).find((g) => g.cle === 'cocher_materiel')
   const materiel = gesteMateriel && (aFaire(gesteMateriel) || gesteMateriel.attente) ? gesteMateriel : null

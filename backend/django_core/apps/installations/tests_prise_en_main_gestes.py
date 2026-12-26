@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from apps.records.models import Attachment
 from core.events import intervention_completed
+from testkit.time import frozen
 
 from . import field_services
 from .models import (
@@ -25,6 +26,7 @@ SIG = 'data:image/png;base64,QUFB'
 PAR_CLE = {g.cle: g for g in GESTES}
 
 
+@frozen('2026-03-10T10:00:00+00:00')
 class GestesChantierTests(TestCase):
     def setUp(self):
         self.company = make_company('pem13-co')
@@ -62,7 +64,8 @@ class GestesChantierTests(TestCase):
         self.assertEqual(auteur, self.moi)
         self.assertIn('CH-PEM13', texte)
         self.assertIsNone(lire(self.collegue, self.avant), cle)
-        self.assertIsNone(lire(self.moi, timezone.now() + timedelta(days=1)))
+        demain = timezone.now() + timedelta(days=1)
+        self.assertIsNone(lire(self.moi, demain))
         return le
 
     def test_ouvrir_ma_journee(self):

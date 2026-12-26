@@ -1545,6 +1545,29 @@ describe('MaJourneePage (PEM29 — prise en main)', () => {
     expect(post).toHaveBeenCalledWith('/onboarding/prise-en-main/plus-tard/', undefined, { suppressErrorToast: true })
   })
 
+  it('une lecture au montage, pas de relecture sans cause', async () => {
+    rendre()
+    await screen.findByRole('complementary', { name: 'Ma prise en main' })
+    await act(() => new Promise((r) => setTimeout(r, 100)))
+    expect(lecture.mock.calls.filter(([url]) => url === MOI)).toHaveLength(1)
+  })
+
+  it('ouvrir Ma journée coche son geste, une seule fois', async () => {
+    window.dispatchEvent(new Event('taqinor:auth-logout')) // une nouvelle session
+    const moi = JSON.parse(JSON.stringify(exempleContrat('onboarding', 'prise_en_main_moi')))
+    Object.assign(moi.paliers[0].gestes[0], { cle: 'ouvrir_ma_journee', etat: 'a_faire', fait_le: null })
+    lecture.mockImplementation((url, config) => (url === MOI ? Promise.resolve({ data: moi }) : vraiGet(url, config)))
+    const ouvertures = () => post.mock.calls.filter(([url]) => url.endsWith('/ouvertures/'))
+    rendre()
+    await waitFor(() => expect(ouvertures()).toEqual([[
+      '/onboarding/prise-en-main/ouvertures/', { cle: 'ouvrir_ma_journee' }, { suppressErrorToast: true }]]))
+    cleanup()
+    rendre()
+    await screen.findByRole('complementary', { name: 'Ma prise en main' })
+    await act(() => new Promise((r) => setTimeout(r, 100)))
+    expect(ouvertures()).toHaveLength(1)
+  })
+
   it('fonction éteinte pour la société : aucune lecture, aucune carte', async () => {
     const auth = { user: { id: 7 }, role: 'normal', role_nom: 'Technicien', permissions: ['installation_voir'], modulesDesactives: ['prise_en_main'] }
     render(<Provider store={configureStore({ reducer: { auth: (s = auth) => s } })}>
