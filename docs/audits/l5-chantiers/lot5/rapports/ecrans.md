@@ -326,6 +326,11 @@ Le contrat `devis_facturer.json` gagne `nature` (tranches et prochaine tranche) 
 
 Trouvé par la suite serveur longue, corrigé dans la même poussée : l'auteur d'une note du SAV ne relisait plus le montant qu'il avait écrit lui-même. Le passage qui coupe les liens publics faisait perdre au texte sa marque « déjà relu pour ce lecteur », et le masque passait une seconde fois. Deux essais de la fiche chantier attendaient l'ancienne forme de la pose, sans `par_intervention` : mis à jour.
 
+Rouges serveur de la tête 64f76d00f4 : 2 (`tests_prochaine_action`) et 4 (`tests_montants_reserves`) sont corrigés et poussés ici. 1, 3 et 5 sont laissés à `lane/l5ch5-serveur`, avec ce qui est déjà trouvé :
+- 1 : `porter_quantite` (`ventes/domain/lignes.py`, D5) lit `lignes_livraison_bc` sur une ligne sans clé en base.
+- 3 : deux lectures des livraisons et deux des bons de commande sur un devis qui vient d'être créé (gardes de livraison de D5 et APOD30) ; un devis sans bon de commande n'a rien de livré.
+- 5 : seul `LeadActivitySerializer` a changé, voulu : il hérite de `SansJetonMixin` (D10, commit 65dd7d8daf).
+
 ## Tranché sans le fondateur
 
 | Question | Option prise | Pourquoi | Revenir en arrière |
