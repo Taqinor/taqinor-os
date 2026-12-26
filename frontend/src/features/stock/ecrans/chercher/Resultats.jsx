@@ -4,7 +4,7 @@ import Vignette from '../../dessin/Vignette'
 import { lectures } from '../../commun/api'
 import useLecture from '../../commun/useLecture'
 import { EtatLecture } from '../../commun/Pieces'
-import { quantite } from '../../commun/mots'
+import { libre, nomCourt, quantite, uniteDe } from '../../commun/mots'
 
 /** Les réponses à ce qui est écrit : une ligne par article, avec ce qui est disponible. */
 export default function Resultats({ texte, onScanner, onEffacer }) {
@@ -25,19 +25,35 @@ export default function Resultats({ texte, onScanner, onEffacer }) {
       </div>
     )
   }
+  const autres = (donnees?.count ?? articles.length) - articles.length
   return (
-    <ul className="ch-reponses">
-      {articles.map((p) => (
-        <li key={p.id}>
-          <Link to={`/stock/produits/${p.id}?q=${encodeURIComponent(texte)}`}>
-            <Vignette produit={p} taille={48} />
-            <span>
-              <strong>{p.nom}</strong>
-              {p.quantite_disponible == null ? null : <small>{quantite(p.quantite_disponible, p.unite)} disponible</small>}
-            </span>
-          </Link>
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className="ch-reponses">
+        {articles.map((p) => (
+          <li key={p.id}>
+            <Link to={`/stock/produits/${p.id}?q=${encodeURIComponent(texte)}`}>
+              <Vignette produit={p} taille={48} />
+              <span>
+                <strong>{nomCourt(p)}</strong>
+                <Sous p={p} />
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {autres > 0 ? <p className="st-etat">Encore {autres} : précisez le nom.</p> : null}
+    </>
   )
+}
+
+/** Ce qui est disponible (jamais sous zéro) et le rangement, chacun seulement s'il est servi. */
+function Sous({ p }) {
+  const { disponible, manque } = libre(p.quantite_disponible)
+  const unite = uniteDe(p)
+  const texte = [
+    disponible === null ? null : `${quantite(disponible, unite)} disponible`,
+    manque > 0 ? `il en manque ${quantite(manque, unite)}` : null,
+    p.rangement,
+  ].filter(Boolean).join(' · ')
+  return texte ? <small>{texte}</small> : null
 }

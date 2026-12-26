@@ -7,26 +7,40 @@ import api from '../../../api/axios'
 import promisEchantillon from '../../../../../backend/django_core/apps/stock/contract_samples/promis_et_compteurs.json'
 import jourEchantillon from '../../../../../backend/django_core/apps/stock/contract_samples/aujourdhui_stock.json'
 import lieuxEchantillon from '../../../../../backend/django_core/apps/stock/contract_samples/lieux_stock.json'
+import stockApi from '../../../api/stockApi'
+
+vi.mock('../../pwa/BarcodeScanner', () => ({
+  default: ({ onDetected }) => <button type="button" onClick={() => onDetected('6111')}>lire le code</button>,
+}))
 
 const PRODUIT = {
-  id: 9, nom: 'Onduleur réseau Huawei 6 kW', sku: 'OND-HW-6K', unite: 'u', image_url: null, seuil_alerte: 3,
+  id: 9, nom: 'Onduleur réseau Huawei 6 kW', sku: 'OND-HW-6K', unite: 1, unite_stock: 'u', image_url: null, seuil_alerte: 3,
   quantite_stock: 5, quantite_reservee: 4, quantite_disponible: 1, quantite_en_route: 0, bcf_sources_en_commande: [],
   stock_par_emplacement: [{ emplacement_id: 1, emplacement_nom: 'Dépôt principal', is_principal: true, quantite: 5 }],
 }
 const promis = promisEchantillon.exemple ?? promisEchantillon.promis.exemple
 const jour = (charger) => ({ ...jourEchantillon.exemple, droits: { ...jourEchantillon.exemple.droits, charger, gerer_le_magasin: false } })
 
-function servir({ charger = true, panne = false, series = [], sections = {} } = {}) {
-  return vi.spyOn(api, 'get').mockImplementation((url) => {
+function servir({ charger = true, panne = false, series = [], sections = {}, droits = {}, produit = {}, reponses, lignes, total } = {}) {
+  const article = { ...PRODUIT, ...produit }
+  return vi.spyOn(api, 'get').mockImplementation((url, options) => {
     if (url.endsWith('/promis/')) {
       if (panne) return Promise.reject({ response: { status: 500, data: {} } })
-      return Promise.resolve({ data: { ...promis, lignes: promis.lignes.map((l) => ({ ...l, votre_chantier: !('a_charger' in sections) })) } })
+      return Promise.resolve({ data: { ...promis, lignes: lignes ?? promis.lignes.map((l) => ({ ...l, votre_chantier: !('a_charger' in sections) })) } })
     }
-    if (url === '/stock/aujourdhui/') return Promise.resolve({ data: { ...jour(charger), ...sections } })
+    if (url === '/stock/aujourdhui/') {
+      const d = jour(charger)
+      return Promise.resolve({ data: { ...d, droits: { ...d.droits, demander_au_bureau: false, ...droits }, ...sections } })
+    }
     if (url === '/stock/lieux/') return Promise.resolve({ data: lieuxEchantillon.exemple })
-    if (url === '/installations/series-entrepot/') return Promise.resolve({ data: { results: series } })
-    if (url === '/stock/produits/9/') return Promise.resolve({ data: PRODUIT })
-    return Promise.resolve({ data: { results: [PRODUIT] } })
+    if (url === '/installations/series-entrepot/') {
+      const { statut, page } = options.params
+      const toutes = series.filter((n) => n.statut === statut)
+      const results = toutes.slice((page - 1) * 2, page * 2)
+      return Promise.resolve({ data: { count: toutes.length, next: page * 2 < toutes.length ? 'suite' : null, results } })
+    }
+    if (url === '/stock/produits/9/') return Promise.resolve({ data: article })
+    return Promise.resolve({ data: reponses ?? { count: total ?? 1, results: [article] } })
   })
 }
 function Ici() {
@@ -87,5 +101,108 @@ describe('Chercher au téléphone', () => {
     fireEvent.click(await screen.findByRole('link', { name: /Onduleur réseau Huawei 6 kW/ }))
     expect(lire).toHaveBeenCalledWith('/stock/produits/', expect.objectContaining({ params: { search: 'onduleur' } }))
     expect(screen.getByTestId('ici').textContent).toBe('/stock/produits/9?q=onduleur')
+  })
+
+  it('scanner un article (`type: produit`) ouvre sa fiche', async () => {
+    servir()
+    vi.spyOn(stockApi, 'resolveCode').mockResolvedValue({ data: { type: 'produit', id: 9 } })
+    monter('/stock/chercher')
+    fireEvent.click(screen.getByRole('button', { name: 'Scanner' }))
+    fireEvent.click(screen.getByRole('button', { name: 'lire le code' }))
+    expect(await screen.findByText('OND-HW-6K')).toBeTruthy()
+    expect(screen.getByTestId('ici').textContent).toBe('/stock/produits/9')
+  })
+
+  it('écrit l’unité de stock, jamais son numéro, et la sépare du grand chiffre', async () => {
+    servir({ produit: { unite: 3, unite_stock: 'm', quantite_disponible: 160, quantite_reservee: 480, quantite_stock: 640, seuil_alerte: 0 } })
+    monter()
+    expect((await screen.findByText('160')).tagName).toBe('STRONG')
+    expect(screen.getByText('m').tagName).toBe('SMALL')
+    expect(screen.getByText('640 m')).toBeTruthy()
+    expect(screen.getByText('Le reste, 480 m, est promis.')).toBeTruthy()
+  })
+
+  it('accorde « L’autre est promis » et ne passe jamais sous zéro', async () => {
+    servir({ produit: { quantite_disponible: 1, quantite_reservee: 1, seuil_alerte: 0 } })
+    monter()
+    expect(await screen.findByText("L'autre est promis.")).toBeTruthy()
+    cleanup()
+    servir({ produit: { quantite_disponible: -2, seuil_alerte: 0 } })
+    monter()
+    expect(await screen.findByText('Il en manque 2. Tout est promis.')).toBeTruthy()
+    expect(screen.queryByText('-2')).toBeNull()
+  })
+
+  it('une valeur absente n’est jamais un zéro', async () => {
+    servir({ produit: { quantite_disponible: null, quantite_reservee: null, stock_par_emplacement: null } })
+    monter()
+    expect(await screen.findByText('Disponible à renseigner')).toBeTruthy()
+    expect(screen.queryByText('Où')).toBeNull()
+    expect(screen.getByText('Promis').nextSibling.textContent).toBe('à renseigner')
+    expect(screen.queryByText(/promis\./)).toBeNull()
+  })
+
+  it('dit le nom court et le rangement', async () => {
+    servir({ produit: { nom_court: 'Onduleur Huawei 6 kW', rangement: 'allée B, B1' } })
+    monter()
+    expect(await screen.findByRole('heading', { name: 'Onduleur Huawei 6 kW' })).toBeTruthy()
+    expect(screen.getByText('Dépôt, allée B, B1')).toBeTruthy()
+  })
+
+  it('montre mon chantier même troisième', async () => {
+    const l = (n, mien) => ({ ...promis.lignes[0], installation_id: n, nom: `Chantier ${n}`, votre_chantier: mien })
+    servir({ lignes: [l(1, false), l(2, false), l(3, true)] })
+    monter()
+    expect(await screen.findByText('Chantier 3')).toBeTruthy()
+    expect(screen.queryByText('Chantier 2')).toBeNull()
+  })
+
+  it('compte les numéros avec `count`, toutes pages lues', async () => {
+    const n = (id, statut) => ({ id, numero_serie: `HW-${id}`, statut })
+    servir({ series: [n(1, 'en_stock'), n(2, 'en_stock'), n(3, 'en_stock'), n(4, 'reserve'), n(5, 'sorti')] })
+    monter()
+    fireEvent.click(await screen.findByRole('button', { name: 'Les 4 numéros' }))
+    expect(screen.getAllByRole('link', { name: /HW-/ })).toHaveLength(4)
+  })
+
+  it('dit qu’il reste des réponses au-delà de la première page', async () => {
+    servir({ total: 73 })
+    monter('/stock/chercher?q=cable')
+    expect(await screen.findByText('Encore 72 : précisez le nom.')).toBeTruthy()
+  })
+
+  it('corriger le nom depuis un article garde chaque lettre', async () => {
+    servir()
+    monter()
+    await screen.findByText('OND-HW-6K')
+    const champ = screen.getByLabelText('Article cherché')
+    fireEvent.change(champ, { target: { value: 'ond' } })
+    expect(screen.getByLabelText('Article cherché')).toBe(champ)
+    fireEvent.change(champ, { target: { value: '' } })
+    expect(champ.value).toBe('')
+    expect(screen.getByTestId('ici').textContent).toBe('/stock/produits/9?q=&cherche=1')
+  })
+
+  it('« Demander au bureau » envoie la demande sans prix, avec une clé qui ne change pas', async () => {
+    servir({ droits: { demander_au_bureau: true } })
+    const ecrire = vi.spyOn(api, 'request')
+      .mockRejectedValueOnce({ response: { status: 400, data: { detail: 'Refusé par le bureau.' } } })
+      .mockResolvedValue({ data: { id: 1 } })
+    monter()
+    fireEvent.click(await screen.findByRole('button', { name: 'Demander au bureau' }))
+    expect(await screen.findByText(/Refusé par le bureau/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Demander au bureau' }))
+    expect(await screen.findByText(/Demande envoyée au bureau/)).toBeTruthy()
+    const [a, b] = ecrire.mock.calls.map(([c]) => c)
+    expect(a.url).toBe('/installations/demandes-achat/')
+    expect(a.data).toEqual({ objet: 'Onduleur réseau Huawei 6 kW (OND-HW-6K)', chantier: promis.lignes[0].installation_id })
+    expect(b.headers).toEqual(a.headers)
+  })
+
+  it('sans ce droit, pas de « Demander au bureau »', async () => {
+    servir()
+    monter()
+    await screen.findByRole('link', { name: /Charger pour/ })
+    expect(screen.queryByRole('button', { name: 'Demander au bureau' })).toBeNull()
   })
 })

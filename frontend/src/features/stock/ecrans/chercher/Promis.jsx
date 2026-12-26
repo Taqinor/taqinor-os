@@ -7,7 +7,9 @@ export default function Promis({ lignes }) {
   const [tout, setTout] = useState(false)
   if (!lignes.length) return null
   const reste = lignes.length - 2
-  const vues = tout ? lignes : lignes.slice(0, 2)
+  // Mon chantier passe devant : il se voit sans déplier.
+  const rangees = [...lignes].sort((a, b) => Number(!!b.votre_chantier) - Number(!!a.votre_chantier))
+  const vues = tout ? rangees : rangees.slice(0, 2)
   const corps = (
     <>
       <span className="ch-promis__tete">
