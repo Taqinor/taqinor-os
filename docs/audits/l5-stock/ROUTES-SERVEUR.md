@@ -26,7 +26,7 @@ Préfixe : `/api/django/stock/`.
 | Reception, TelReception | `POST receptions-fournisseur/<id>/confirmer/`, clé neuve `trop_recu` | `envoi_fournisseur.json` | ASTK284 | lot 1 |
 | Numero, TelNumero | frise d'un numéro | à écrire | ASTK294 | lot 2 |
 | Demarrage | avancement et annulation d'import | à écrire | ASTK297 | lot 2 |
-| Reception, abîmés et photos | champs neufs de la réception | à écrire | ASTK291 | lot 2 |
+| Reception, TelReception, Achats : abîmés, photos, numéro du bon, réclamations | `…/recevoir/` (clés `abimes`, `numero_bon`), `receptions-fournisseur/<id>/photos/`, `abimes-reception/` | `reception_abimes.json` | ASTK291 | lot 2, en construction |
 
 ## Les quatre mots
 - **En stock** = `quantite_stock` ; **Promis** = `quantite_reservee` ; **En route** = `quantite_en_route` (commandes ENVOYÉES seulement) ;
