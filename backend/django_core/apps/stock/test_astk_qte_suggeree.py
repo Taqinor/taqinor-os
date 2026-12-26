@@ -19,6 +19,8 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from authentication.models import Company
+from apps.crm.models import Client
+from apps.installations.models import Installation, StockReservation
 from apps.stock.models import (
     BonCommandeFournisseur, ConditionnementProduit, Fournisseur,
     LigneBonCommandeFournisseur, MouvementStock, Produit,
@@ -191,6 +193,42 @@ class ArrondiEtPasCetteFoisTests(TestCase):
             company=self.company, produit=self.cable,
             type_mouvement=MouvementStock.TypeMouvement.SORTIE,
             quantite=1, quantite_avant=161, quantite_apres=160, reference='SORTIE-APRES')
+        self.assertEqual(self._section()['total'], 1)
+
+    def _promettre(self, quantite):
+        client = Client.objects.create(company=self.company, nom='Client')
+        chantier = Installation.objects.create(
+            company=self.company, client=client, reference=f'CHT-{quantite}')
+        return StockReservation.objects.create(
+            company=self.company, installation=chantier, produit=self.cable, quantite=quantite)
+
+    def _bouger(self, type_mouvement, quantite, avant, apres):
+        Produit.objects.filter(pk=self.cable.pk).update(quantite_stock=apres)
+        MouvementStock.objects.create(
+            company=self.company, produit=self.cable, type_mouvement=type_mouvement,
+            quantite=quantite, quantite_avant=avant, quantite_apres=apres, reference='SUITE')
+
+    def test_repasse_au_dessus_du_besoin_puis_promis(self):
+        self._ecarter()
+        self._bouger(MouvementStock.TypeMouvement.ENTREE, 600, 160, 760)
+        self.assertEqual(self._section()['ecartees'], [])
+        self._promettre(595)
+        section = self._section()
+        self.assertEqual((section['total'], section['ecartees']), (1, []))
+
+    def test_promesse_levee_ne_ranime_pas_l_ecart(self):
+        self._ecarter()
+        promesse = self._promettre(20)
+        self.assertEqual(self._section()['total'], 1)
+        promesse.active = False
+        promesse.save()
+        section = self._section()
+        self.assertEqual((section['total'], section['ecartees']), (1, []))
+
+    def test_ajustement_a_la_baisse_consomme(self):
+        self._ecarter()
+        self._bouger(MouvementStock.TypeMouvement.AJUSTEMENT, 150, 160, 150)
+        self._bouger(MouvementStock.TypeMouvement.ENTREE, 20, 150, 170)
         self.assertEqual(self._section()['total'], 1)
 
     def test_defaire_rend_la_proposition(self):
