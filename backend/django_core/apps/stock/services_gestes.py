@@ -190,7 +190,7 @@ def ecrire_geste(*, company, user, type, source, destination, lignes, demandes, 
                 retour=type == GesteStock.Type.RETOUR)
         transfert = _deplacer(geste, produit, ligne['quantite'], ligne.get('parti'))
         soldes = soldes_par_lieu(produit)
-        promis = series_du_depot.promesses(company.pk, produit.pk, ligne.get('numeros_serie'))
+        promis = series_du_depot.avant_le_geste(company.pk, produit.pk, ligne.get('numeros_serie'))
         LigneGeste.objects.create(
             geste=geste, produit=produit, quantite=ligne['quantite'], transfert=transfert,
             etat=ligne.get('etat') or LigneGeste.Etat.BON, note=ligne.get('note') or '',

@@ -88,10 +88,13 @@ def _pose_sur(company_id, produit_id, numero, entree):
     return None
 
 
-def promesses(company_id, produit_id, numeros):
-    """``{numéro: chantier}`` des numéros promis, à lire AVANT de les charger."""
-    return dict(_series(company_id, produit_id, numeros or [], statut=Statut.RESERVE)
-                .values_list('numero_serie', 'installation_id'))
+def avant_le_geste(company_id, produit_id, numeros):
+    """À lire AVANT d'écrire, pour pouvoir annuler : ``{numéro: chantier}`` des
+    promis, ``{numéro: False}`` de ceux que le registre ne connaît pas."""
+    connus = {n: (statut, chantier) for n, statut, chantier in _series(company_id, produit_id, numeros or [])
+              .values_list('numero_serie', 'statut', 'installation_id')}
+    return {n: connus[n][1] if n in connus else False
+            for n in numeros or [] if n not in connus or connus[n][0] == Statut.RESERVE}
 
 
 def sortir(company, produit_id, numero):
@@ -104,10 +107,24 @@ def sortir(company, produit_id, numero):
 
 
 def sortir_du_depot(company_id, produit_id, numeros, installation_id, lieu_id, auteur_id):
-    """Numéros cités à une sortie du magasin : partis de ce lieu, pour ce chantier."""
+    """Numéros cités à une sortie du magasin : partis de ce lieu, pour ce chantier.
+    Rend leur état d'avant, pour l'annulation."""
+    avant = avant_le_geste(company_id, produit_id, numeros)
     _inscrire(company_id, produit_id, numeros, lieu_id, auteur_id)
     _ecrire(company_id, produit_id, numeros, Statut.SORTI,
             installation_id=installation_id, emplacement_id=lieu_id, bin=None)
+    return avant
+
+
+def annuler_la_sortie(company_id, produit_id, numeros, avant, lieu_id, depot_id):
+    """Chaque numéro encore sorti reprend son état ; inscrit par la sortie, il
+    reste au dépôt, en stock : il existe vraiment."""
+    for numero in numeros:
+        chantier = avant.get(numero)
+        promis = numero in avant and chantier is not False
+        _ecrire(company_id, produit_id, [numero], Statut.RESERVE if promis else Statut.EN_STOCK,
+                filtre={'statut': Statut.SORTI}, installation_id=chantier if promis else None,
+                emplacement_id=depot_id if chantier is False else lieu_id, bin=None)
 
 
 def retourner_au_fournisseur(company, produit_id, numeros, **filtre):
@@ -139,14 +156,21 @@ def noter_le_geste(geste, lignes):
             charger(geste.company_id, ligne['produit'], numeros, geste.installation_id, geste.destination_id)
         else:
             rendre(geste.company_id, ligne['produit'], numeros, geste.destination_id)
-    if annule is not None and annule.type == geste.Type.CHARGEMENT:
-        _rendre_les_promesses(geste.company_id, annule)
+    if annule is not None:
+        _retablir(geste.company_id, annule)
 
 
-def _rendre_les_promesses(company_id, chargement):
-    for ligne in chargement.lignes.all():
-        for numero, chantier_id in ligne.promis_avant.items():
-            _ecrire(company_id, ligne.produit_id, [numero], Statut.RESERVE, installation_id=chantier_id)
+def _retablir(company_id, annule):
+    """Geste annulé : un numéro qu'il avait inscrit reste au dépôt, en stock ; un
+    chargement annulé rend aussi à chacun la promesse qu'il portait."""
+    chargement = annule.type == annule.Type.CHARGEMENT
+    depot_id = annule.source_id if chargement else annule.destination_id
+    for ligne in annule.lignes.all():
+        for numero, avant in ligne.promis_avant.items():
+            if avant is False:
+                rendre(company_id, ligne.produit_id, [numero], depot_id)
+            elif chargement:
+                _ecrire(company_id, ligne.produit_id, [numero], Statut.RESERVE, installation_id=avant)
 
 
 def _releve_a_suivre(releve):

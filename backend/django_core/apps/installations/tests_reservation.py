@@ -718,3 +718,34 @@ class TestLeRegistreSuitLeNumero(TestCase):
             'installation': self.chantier.pk, 'destination': self.van.pk,
             'lignes': [{'produit': self.onduleur.pk, 'quantite': 2}]}, format='json')
         self.assertEqual(reponse.status_code, 201, reponse.content)
+
+    def annuler(self, chemin):
+        reponse = auth(self.magasin).post(f'/api/django/stock/{chemin}/annuler/', {}, format='json')
+        self.assertEqual(reponse.status_code, 201, reponse.content)
+
+    def test_annuler_le_chargement_qui_l_a_inscrit_le_garde_au_depot(self):
+        charge = self.envoyer('charger', destination=self.van.pk).json()
+        self.annuler(f"gestes/{charge['id']}")
+        self.assertEqual(self.rangee(), [('en_stock', None, self.depot.pk)])
+
+    def test_annuler_le_retour_qui_l_a_inscrit_le_garde_au_depot(self):
+        self.charger_sans_numero()
+        rendu = self.envoyer('rendre', source=self.van.pk, destination=self.depot.pk).json()
+        self.annuler(f"gestes/{rendu['id']}")
+        self.assertEqual(self.rangee(), [('en_stock', None, self.depot.pk)])
+
+    def test_annuler_la_sortie_rend_chaque_numero_a_son_etat(self):
+        promis = Installation.objects.create(
+            company=self.company, reference='CHT-SERIE-5', client=self.chantier.client)
+        self.serie.statut, self.serie.installation = 'reserve', promis
+        self.serie.save()
+        for numero in (self.INCONNU, self.NUMERO):
+            sortie = self.envoyer('sortir', numero, source=self.depot.pk).json()
+            self.annuler(f"mouvements/{sortie['mouvements'][0]['id']}")
+        self.assertEqual(self.rangee(), [('en_stock', None, self.depot.pk)])
+        self.assertEqual(self.rangee(self.NUMERO), [('reserve', promis.pk, self.depot.pk)])
+        journal = auth(self.magasin).get('/api/django/stock/journal/')
+        self.assertEqual(journal.status_code, 200, journal.content)
+        soldes = [s for ligne in journal.json()['results'] for a in ligne['articles'] for s in a['soldes']]
+        self.assertTrue(soldes)
+        self.assertEqual({tuple(sorted(s)) for s in soldes} - {('emplacement_id', 'nom', 'quantite')}, set())

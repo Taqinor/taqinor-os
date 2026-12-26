@@ -244,6 +244,7 @@ def _ecrire_l_inverse(mouvement, lieu, contexte, user):
     from apps.installations.promesse_du_magasin import a_rouvrir, rouvrir
     from .models import ContexteMouvement, Produit
     from .services import credit_emplacement_destination, record_stock_movement, stock_breakdown
+    from .services_sortie import rendre_les_numeros
     company, installation = mouvement.company, contexte and contexte.installation
     produit = Produit.objects.select_for_update(of=('self',)).get(company=company, pk=mouvement.produit_id)
     ecart = mouvement.quantite_avant - mouvement.quantite_apres  # l'inverse de ce qu'il a fait
@@ -263,6 +264,7 @@ def _ecrire_l_inverse(mouvement, lieu, contexte, user):
         note=f'{_ce_qui_est_annule(mouvement, lieu, ecart, rendu)}{_phrase_promesse(installation, rouvert)}')
     credit_emplacement_destination(company, produit, lieu, rendu)
     remettre_de_cote(contexte, lieu, produit, user)
+    rendre_les_numeros(mouvement, contexte, lieu)
     ContexteMouvement.objects.create(
         company=company, mouvement=inverse, annulation_de=mouvement, installation=installation,
         emplacement=lieu, soldes=_soldes(stock_breakdown(produit)))

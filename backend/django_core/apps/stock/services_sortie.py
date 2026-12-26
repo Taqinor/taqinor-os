@@ -260,6 +260,25 @@ class SortieDuMagasin:
             emplacement=lieu, installation=self.installation, mouvement=mouvement)
 
 
+def _retenir_les_numeros(contexte, numeros, avant):
+    """À part des soldes (lieu 0, aucun lieu réel) : l'annulation les relit."""
+    contexte.soldes = [*contexte.soldes, {'emplacement_id': 0, 'series': numeros, 'avant': avant}]
+    contexte.save(update_fields=['soldes'])
+
+
+def rendre_les_numeros(mouvement, contexte, lieu):
+    """Annulation d'une sortie : les numéros qu'elle citait reprennent leur état."""
+    from apps.installations import series_du_depot
+    from .models import EmplacementStock
+    retenu = solde_retenu(contexte, 0)
+    if not retenu:
+        return
+    depot = EmplacementStock.objects.get(company=mouvement.company, is_principal=True, archived=False)
+    series_du_depot.annuler_la_sortie(
+        mouvement.company_id, mouvement.produit_id, retenu['series'], retenu['avant'],
+        lieu.pk if lieu is not None else depot.pk, depot.pk)
+
+
 def sortir_du_magasin(*, company, user, source, installation, lignes, note, accepter_depassement):
     """Plusieurs articles d'un seul geste du magasin, tout ou rien (dans la
     transaction de l'appelant) : un seul refus qui nomme toutes les lignes.
@@ -287,7 +306,8 @@ def sortir_du_magasin(*, company, user, source, installation, lignes, note, acce
             note=note_sortie_sans_lot(company, produit, note), created_by=user, emplacement_source=source)
         sortie.terminer(mouvement)
         if numeros:
-            series_du_depot.sortir_du_depot(
+            avant_sortie = series_du_depot.sortir_du_depot(
                 company.pk, produit.pk, numeros, installation and installation.pk, source.pk, user.pk)
+            _retenir_les_numeros(mouvement.contexte, numeros, avant_sortie)
         faites.append((mouvement, len(sortie.lignes)))
     return faites
