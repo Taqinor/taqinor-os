@@ -55,7 +55,7 @@
 .stock-l5 .st-tc__scanner { flex: none; width: 100px; height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 1px solid var(--st-texte-3); border-radius: 16px; background: var(--st-surface); color: var(--st-texte); font: 600 13px/16px var(--st-police); }
 .stock-l5 .st-tc .st-tc__garder { flex: 1; height: 56px; padding: 0; justify-content: center; border-radius: 16px; font: 700 18px var(--st-police); white-space: nowrap; }
 .stock-l5 .st-tc__refus { margin: 8px 0 0; font-size: 13px; color: var(--st-manque); }
-.stock-l5 .st-tc__scan { position: fixed; inset: 0; z-index: 40; padding: 16px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; background: var(--st-fond); }
+.stock-l5 .st-tc__scan { position: fixed; inset: 0; z-index: var(--z-overlay); padding: 16px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; background: var(--st-fond); }
 .stock-l5 .st-tc--choix { gap: 8px; }
 .stock-l5 .st-tc__lieu { min-height: 64px; display: flex; align-items: center; gap: 12px; padding: 8px 14px; border: 0; border-radius: 14px; background: var(--st-surface); box-shadow: var(--st-ombre); color: var(--st-texte); text-align: left; font: 400 14px var(--st-police); }
 .stock-l5 .st-tc__lieu > span > * { display: block; }

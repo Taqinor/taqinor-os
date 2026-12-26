@@ -34,7 +34,7 @@
 .stock-l5 .st-inv__avance strong { display: block; font-size: 14px; line-height: 19px; }
 .stock-l5 .st-inv__avance span { display: block; font-size: 12px; line-height: 16px; color: var(--st-texte-3); }
 .stock-l5 .st-inv__compter { flex: none; width: 210px; height: 44px; padding: 0; border: 1px solid var(--st-texte-3); border-radius: 12px; background: var(--st-fond); color: var(--st-texte); font: 600 14px var(--st-police); cursor: pointer; }
-.stock-l5 .st-inv__conflit { position: sticky; top: 0; left: 0; z-index: 2; margin: 0; padding: 8px 20px; display: flex; align-items: center; gap: 12px; background: rgb(251 246 230); font-size: 14px; }
+.stock-l5 .st-inv__conflit { position: sticky; top: 0; left: 0; z-index: 1; margin: 0; padding: 8px 20px; display: flex; align-items: center; gap: 12px; background: rgb(251 246 230); font-size: 14px; }
 .stock-l5 .st-inv__colonnes { height: 44px; display: flex; padding: 0 20px; }
 .stock-l5 .st-inv__colonnes button { flex: none; width: 150px; height: 44px; display: flex; align-items: center; gap: 5px; padding: 0; border: 0; background: transparent; color: var(--st-texte-2); font: 600 12px var(--st-police); cursor: pointer; }
 .stock-l5 .st-inv__colonnes button[aria-pressed='true'] { color: var(--st-texte); font-weight: 700; }
