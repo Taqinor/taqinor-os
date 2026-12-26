@@ -149,9 +149,12 @@ def receptions_entrees(bon_commande):
 
 def verrouiller_pour_annulation(bon_commande, entrees):
     """Avant d'annuler une commande : elle est relue sous verrou, et refusée
-    (409) si une réception est entrée depuis la lecture de ``entrees``."""
+    (409) si, depuis la lecture, elle a été annulée par un autre geste ou si
+    une réception est entrée (``entrees``)."""
     from .erreurs_achats import ConflitEtat
     commande = verrouiller_commande(bon_commande.pk)
+    if commande.statut == commande.Statut.ANNULE != bon_commande.statut:
+        raise ConflitEtat('Cette commande vient d’être annulée : rechargez-la.')
     if (commande.statut == commande.Statut.RECU
             or receptions_entrees(commande) - entrees):
         raise ConflitEtat('Une réception vient d’entrer sur cette commande : '
