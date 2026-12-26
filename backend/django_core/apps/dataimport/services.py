@@ -62,7 +62,8 @@ FIELD_MAPS = {
     },
     'products': {
         'nom': 'nom', 'sku': 'sku', 'reference': 'sku', 'marque': 'marque',
-        'prix_vente': 'prix_vente', 'prix': 'prix_vente',
+        'prix_vente': 'prix_vente', 'prix': 'prix_vente', 'prix_de_vente': 'prix_vente',
+        "prix_d'achat": 'prix_achat', 'prix_d’achat': 'prix_achat',
         'prix_achat': 'prix_achat', 'quantite': 'quantite_stock',
         'quantite_stock': 'quantite_stock', 'stock': 'quantite_stock',
         'description': 'description',
