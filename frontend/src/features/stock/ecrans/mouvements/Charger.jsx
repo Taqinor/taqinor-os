@@ -8,7 +8,7 @@ import useLecture from '../../commun/useLecture'
 import { EtatLecture } from '../../commun/Pieces'
 import { jourCourt, prenom } from './journal'
 import { Ajout, LigneSaisie } from './articles'
-import { ligneDe, qte } from './lignesGeste'
+import { ligneDe, pourquoiChoisir, qte } from './lignesGeste'
 import useGeste from './useGeste'
 import { MOTS } from './titres'
 import Pied from './Pied'
@@ -134,7 +134,7 @@ export default function Charger({ auj, aujLu, chantier, article, onChantier, pro
         {lu.chargement || lu.erreur ? <EtatLecture chargement={lu.chargement} erreur={lu.erreur} relire={geste.passage.reessayer || lu.relire} /> : null}
         <ul className="mv-saisies">
           {lignes.map((l, i) => (
-            <LigneSaisie key={l.produit_id} ligne={l} servi={geste.servi(l.produit_id)} onQuantite={(v) => changer(i, 'quantite', v)}
+            <LigneSaisie key={l.produit_id} ligne={l} servi={geste.servi(l.produit_id)} dit={geste.dit(l.produit_id)} onQuantite={(v) => changer(i, 'quantite', v)}
               onRetirer={() => setLignes((x) => x.filter((_, k) => k !== i))}>
               {l.attendue ? <Serie numeros={l.numeros} onChanger={(v) => changer(i, 'numeros', v)} /> : null}
             </LigneSaisie>
@@ -155,7 +155,7 @@ export default function Charger({ auj, aujLu, chantier, article, onChantier, pro
       {aChoisir ? (
         <>
           <p className="mv-refus" role="status">
-            Aucune camionnette n&apos;est connue pour {d.equipe || 'ce chantier'} : choisissez celle qui part.
+            {pourquoiChoisir(d.equipe)}
           </p>
           <label className="mv-remis">
             <b>Camionnette</b>

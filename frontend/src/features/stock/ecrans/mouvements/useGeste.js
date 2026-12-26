@@ -7,6 +7,7 @@ import { frenchError } from '../../../../lib/frenchError'
 import { makeOpId } from '../../../../lib/offlineOutbox'
 import { aRepondu, clesDe, contenu } from './clesGeste'
 import usePassage from './usePassage'
+import { PAS_PARTI, articleEnCause } from './lignesGeste'
 
 const empreinte = (e) => `${e.id} ${JSON.stringify(e.corps)}`
 const ATTEND = 'Un envoi précédent est resté sans réponse : il attend sur ce poste et partira seul.'
@@ -64,10 +65,11 @@ export default function useGeste(onFait, suivi) {
           else cles.noter(c, { ...entree, direct: true })
           const d = err?.response?.data
           const depassement = d?.code === 'depassement'
+          const cause = articleEnCause(corps, d)
           const phrases = depassement && d.lignes?.length ? d.lignes.map((l) => l.message || d.detail)
-            : [d?.detail || frenchError(err, "Le serveur n'a pas répondu. Réessayez.")]
+            : cause ? [PAS_PARTI] : [d?.detail || frenchError(err, "Le serveur n'a pas répondu. Réessayez.")]
           if (passes) phrases.push(`${passes} article${passes > 1 ? 's sont déjà passés' : ' est déjà passé'} et ne repartir${passes > 1 ? 'ont' : 'a'} pas.`)
-          setRefus({ phrases, montre: depassement ? empreinte(e) : null, lignes: depassement ? d.lignes : undefined })
+          setRefus({ phrases, montre: depassement ? empreinte(e) : null, lignes: depassement ? d.lignes : undefined, cause })
           return
         }
         passes += e.corps.lignes?.length ?? 1
@@ -78,5 +80,6 @@ export default function useGeste(onFait, suivi) {
   }
   /** Le disponible que le serveur vient d'opposer pour cet article. */
   const servi = (produit) => refus?.lignes?.find((l) => l.produit_id === produit)?.disponible
-  return { lancer, avant, enCours, refus, servi, passage }
+  const dit = (produit) => (refus?.cause?.produit === produit ? refus.cause.phrase : null)
+  return { lancer, avant, enCours, refus, servi, dit, passage }
 }

@@ -137,7 +137,7 @@ export function Rendre({ chantier, onFait, onEcrit, tenues }) {
       corps: {
         source, destination: null, installation, note: '', accepter_depassement: false,
         lignes: partent.filter((l) => l.emplacement?.id === source)
-          .map((l) => ({ produit: l.produit_id, quantite: qte(de(l).quantite), etat: de(l).etat, note: '' })),
+          .map((l) => ({ produit: l.produit_id, quantite: qte(de(l).quantite), etat: de(l).etat, note: '', numeros_serie: [] })),
       },
     }
   })

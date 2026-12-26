@@ -113,6 +113,7 @@ describe('Charger la camionnette', () => {
     liste.equipe = null
     ouvrir()
     expect(await screen.findByRole('button', { name: 'Choisir la camionnette' })).toBeInTheDocument()
+    expect(screen.getByText(/aucune, ou deux possibles/)).toBeInTheDocument()
     expect(await bouton()).toBeDisabled()
   })
 
@@ -312,5 +313,22 @@ describe('Charger : rejeu contre un vrai serveur', () => {
     act(() => { window.dispatchEvent(new Event('online')) })
     expect(await screen.findByText('Plus rien en attente')).toBeInTheDocument()
     expect(screen.queryByText('Chargement gardé · 1 article')).toBeNull()
+  })
+})
+
+describe('Charger la camionnette — un numéro refusé', () => {
+  it('met la phrase du serveur sur la ligne de l’article en cause', async () => {
+    liste.lignes = [{ ...liste.lignes[0], pret: true, quantite: 1, numeros_serie: ['HW-1'] }]
+    const phrase = 'Le numéro HW-1 est déjà posé sur un autre chantier.'
+    api.request.mockImplementation((c) => (c.url.endsWith('/gestes/charger/')
+      ? Promise.reject(Object.assign(new Error('409'), { response: { status: 409, data: { detail: phrase } } }))
+      : Promise.resolve({ data: {} })))
+    ouvrir()
+    await userEvent.click(await screen.findByRole('button', { name: 'Sans scanner' }))
+    await saisir('Taper le numéro', 'HW-1')
+    await userEvent.click(screen.getByRole('button', { name: 'Garder ce numéro' }))
+    await userEvent.click(await bouton())
+    expect((await screen.findByText(phrase)).closest('li')).not.toBeNull()
+    expect(screen.getByText("Rien n'est parti : voyez l'article en cause.")).toBeInTheDocument()
   })
 })

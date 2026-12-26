@@ -11,6 +11,7 @@ import LigneCharger from './gestestelephone/LigneCharger'
 import Suite, { Depassement } from './gestestelephone/Suite'
 import { Volet, VoletCherche, VoletQuantite, VoletScanArticle, VoletScanSerie, VoletSerie } from './gestestelephone/Volet'
 import { lireChargement, lireReserve, motArticle } from './gestestelephone/donnees'
+import { pourquoiChoisir } from './mouvements/lignesGeste'
 import useGeste from './gestestelephone/useGeste'
 import useListe from './gestestelephone/useListe'
 
@@ -91,6 +92,7 @@ function Chargement({ chantier, reserve, retour }) {
                 <button type="button" className="st-bouton st-bouton--contour" disabled={!restent.length} onClick={() => restent.forEach((l) => liste.marquer(l.id, true))}><Icone nom="coche" taille={20} trait={2.2} />Tout est prêt</button>
               </div>
               <div className="st-geste__defile">
+                {chantier && !camion && <p className="st-cha__pourquoi">{pourquoiChoisir(donnees.equipe)}</p>}
                 {lignes.length === 0 ? (
                   <p className="st-etat">{!chantier ? 'Ajoutez les articles à mettre dans la camionnette.'
                     : donnees.prevus ? 'Tout est déjà chargé pour ce chantier.' : 'Aucun matériel prévu pour ce chantier.'}</p>

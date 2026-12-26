@@ -11,7 +11,7 @@ import { qte } from './lignesGeste'
 /** `ligne` : { nom, unite, quantite, au_depot, dispo?, pret? }. `reste={false}` : pas de « resteront au dépôt ».
     « Mettre N » propose ce que le serveur laissera partir : son chiffre s'il a refusé (`servi`), sinon le plus petit du
     lieu et du disponible (`dispo`). */
-export function LigneSaisie({ ligne, onQuantite, onRetirer, reste, servi, children }) {
+export function LigneSaisie({ ligne, onQuantite, onRetirer, reste, servi, dit, children }) {
   const q = qte(ligne.quantite)
   const stock = ligne.au_depot ?? null
   const bornes = [stock, ligne.dispo].filter((n) => n !== null && n !== undefined)
@@ -52,6 +52,7 @@ export function LigneSaisie({ ligne, onQuantite, onRetirer, reste, servi, childr
         </p>
       ) : null}
       {children}
+      {dit ? <p className="mv-trop" role="alert">{dit}</p> : null}
     </li>
   )
 }

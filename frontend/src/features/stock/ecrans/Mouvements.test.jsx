@@ -302,3 +302,19 @@ describe('Mouvements — défauts vus contre un vrai serveur', () => {
     await waitFor(() => expect(screen.queryByText("Annulation en attente d'envoi.")).toBeNull())
   })
 })
+
+describe('Mouvements — un numéro refusé', () => {
+  it('dit la phrase du serveur à côté de l’article, sans rien perdre', async () => {
+    const phrase = 'Le numéro HW-1 est déjà posé sur un autre chantier.'
+    lectures.aCharger.mockResolvedValue({ ...charge, lignes: [{ ...charge.lignes[0], quantite: 2, numeros_serie: ['HW-1'] }] })
+    envoyer.mockRejectedValueOnce({ response: { status: 409, data: { detail: phrase } } })
+    monter('/stock/mouvements?geste=charger&chantier=41')
+    const b = await screen.findByRole('button', { name: /^Charger \d+ article/ })
+    await waitFor(() => expect(b.disabled).toBe(false))
+    fireEvent.click(b)
+    const dit = await screen.findByText(phrase)
+    expect(dit.closest('li').textContent).toContain(charge.lignes[0].nom)
+    expect(screen.getByLabelText(`Quantité de ${charge.lignes[0].nom}`).value).toBe('2')
+  })
+})
+
