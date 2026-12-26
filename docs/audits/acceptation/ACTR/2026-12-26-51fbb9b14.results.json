@@ -1,0 +1,59 @@
+{
+ "sha": "51fbb9b14c30931e5242e9d775dd3472787bba84",
+ "date": "2026-12-26",
+ "groupe": "ACTR",
+ "verdict": "PASS",
+ "couvre": [
+  "ACTR4",
+  "ACTR71"
+ ],
+ "couvre_avec_ecart": [],
+ "etapes": [
+  {
+   "id": "k06",
+   "taches": [
+    "ACTR71"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot5/acceptation-live/traces/k06-rev_directeur.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Script joué par l’orchestrateur sur la pile de revue, tous les points attendus lus."
+  },
+  {
+   "id": "k19",
+   "taches": [
+    "ACTR4"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot5/acceptation-live/traces/k19-rev_directeur.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Script joué par l’orchestrateur sur la pile de revue, tous les points attendus lus."
+  }
+ ]
+}
