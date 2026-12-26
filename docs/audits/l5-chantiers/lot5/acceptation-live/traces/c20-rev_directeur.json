@@ -5,8 +5,8 @@
   "APOD12",
   "APOD16"
  ],
- "sha_servi": "51fbb9b14",
- "date": "2026-12-26T16:37:13.558Z",
+ "sha_servi": "9f1a17487",
+ "date": "2026-12-26T19:01:41.085Z",
  "jour_du_semis": "2026-12-26",
  "profil": "rev_directeur",
  "taille": "1440x900",
@@ -128,13 +128,13 @@
   {
    "quoi": "4. journal central : UNE ligne « Passe-outre du directeur » avec le motif",
    "attendu": "une ligne nouvelle, avec « Reprise d’un coffret »",
-   "lu": "[\"rev_directeur · 2026-12-26T16:39:21.527924+00:00 · Passe-outre du directeur : Réouverture du chantier clôturé CHT-202612-0035 (motif de réouverture : Reprise d'un coffret) — motif : Reprise d'un coffret\"]",
+   "lu": "[\"rev_directeur · 2026-12-26T19:03:07.024597+00:00 · Passe-outre du directeur : Réouverture du chantier clôturé CHT-202612-0035 (motif de réouverture : Reprise d'un coffret) — motif : Reprise d'un coffret\"]",
    "ok": true
   },
   {
    "quoi": "4. fil du chantier : la réouverture et son motif",
    "attendu": "une ligne avec « Reprise d’un coffret »",
-   "lu": "[\"Directeur · 2026-12-26T16:39 · Chantier CLÔTURÉ rouvert par un Directeur — motif : Reprise d'un coffret\",\"Directeur · 2026-12-26T16:39 · Pack de remise assemblé (pièces manquantes — voir le détail).\",\"Directeur · 2026-12-26T16:39 · Chantier réceptionné — système ajouté au parc installé.\",\"Directeur · 2026-12-26T16:39 · Statut : Clôturé → Réceptionné\"]",
+   "lu": "[\"Directeur · 2026-12-26T19:03 · Chantier CLÔTURÉ rouvert par un Directeur — motif : Reprise d'un coffret\",\"Directeur · 2026-12-26T19:03 · Pack de remise assemblé (pièces manquantes — voir le détail).\",\"Directeur · 2026-12-26T19:03 · Chantier réceptionné — système ajouté au parc installé.\",\"Directeur · 2026-12-26T19:03 · Statut : Clôturé → Réceptionné\"]",
    "ok": true
   },
   {

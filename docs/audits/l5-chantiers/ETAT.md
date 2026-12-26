@@ -4,10 +4,10 @@ Dernière écriture : 26/12/2026, fin du lot 5 (branche `dev-l5-chantiers-lot5`,
 NON déployé : le déploiement est le geste de Reda). Les lots 1 à 4 sont sur `main`. Le « lot 6 » a été plié dans le lot 5.
 
 **Prochaine action unique** : les réponses de Reda (section « Lot 5 : ce qui attend Reda »), puis, dans une session NEUVE,
-les 28 tâches ouvertes ci-dessous. Rien d'autre n'est dû : la campagne est finie pour tout ce qui ne dépend pas de lui.
+les 27 tâches ouvertes ci-dessous. Rien d'autre n'est dû : la campagne est finie pour tout ce qui ne dépend pas de lui.
 
 ## Lot 5 : état final (26/12/2026, PR #1743, branche `dev-l5-chantiers-lot5`)
-- Campagne entière : 320 tâches, 292 cochées à preuve, 28 ouvertes avec leur raison. Le lot 5 en coche 104
+- Campagne entière : 320 tâches, 293 cochées à preuve, 27 ouvertes avec leur raison. Le lot 5 en coche 105
   (`docs/plans/`, journaux du 26/12), chacune sur un rejeu en direct (script `c..`/`k..` joué par l'orchestrateur, ou
   relecteur neuf sur la pile de revue) ou, quand sa preuve est « n/a », sur ses tests.
 - Enregistrements d'acceptation : `docs/audits/acceptation/ACHT/2026-12-26-*.md` et `APOD/2026-12-26-*.md`, un par
@@ -44,11 +44,11 @@ les 28 tâches ouvertes ci-dessous. Rien d'autre n'est dû : la campagne est fin
   change). Les 48 comportements figés tiennent (CI verte).
 - Montants : aucun montant pour le Technicien, y compris `/dashboard` depuis `c5a0f0b54a` ; coût, prix d'achat et
   marge lisibles à l'écran par le seul Directeur (D-CHL5-65), jamais dans un document.
-- Les 28 tâches ouvertes :
+- Les 27 tâches ouvertes :
   - fidélité : ACHT1401, ACHT1404, ACHT1405.
   - règle à trancher par Reda : ACHT1920 (le Commercial reçoit encore remise maximale, seuil d'accord, bande de prix
     et taux horaire SAV ; le titre de la tâche l'interdit, sa clause le laisse à qui voit les prix de vente),
-    ACHT1922 (une phrase contestée), ACHT1947 (documents sur la page de suivi publique), APOD21 (D-CHL5-66).
+    ACHT1922 (une phrase contestée), APOD21 (D-CHL5-66).
   - non jouable sur la pile de revue : ACHT1921 (construit en `030cdf06e9` ; la pile n'a ni Caddy ni nginx, aucune
     ligne de journal à citer), APOD10, APOD20, APOD1, APOD2, APOD79 (aucun compte Administrateur d'essai), ACHT2025 et
     ACHT1924 (il faut un client connecté au portail), ACHT1932 (aperçu de partage posé par nginx), ACHT1940 (aucune
@@ -82,10 +82,15 @@ les 28 tâches ouvertes ci-dessous. Rien d'autre n'est dû : la campagne est fin
 - Corrigé avant fusion, lui : la page de suivi publique ne sert plus « Devis accepté » ni « Reçu de l'acompte »
   (D-CHL5-47, ACHT1947) ; un Technicien lisait des montants par ce lien.
 
+- Suite du retrait des deux documents du lien public : le client n'obtient plus le reçu de l'acompte que par le
+  bureau (le portail avec compte sert le devis accepté, pas ce reçu) ; l'ouverture du devis au portail n'est pas
+  prouvée en direct (aucun client connecté sur la pile). À vérifier : « Tout exporter (.xlsx) » de l'archive
+  documentaire est offert au Technicien, fichier non ouvert (`lot5/verdicts/lien10.md`).
+
 ## Lot 5 : ce qui attend Reda
 - Déployer : `scripts/deploy-prod.ps1` (lots 4 et 5 ne sont pas en ligne). Fermer les sessions cloud arrêtées.
 - Les écarts de fidélité listés ci-dessus (quatre écrans PROCHE).
-- ACHT1920, ACHT1922, ACHT1947, APOD21.
+- ACHT1920, ACHT1922, APOD21. (ACHT1947 fermée : `lot5/verdicts/lien10.md`.)
 - Non repris de `lane/l5ch5-serveur` (ne jamais fusionner cette branche entière) : restriction de l'accès d'urgence
   (ASEC97, `d8aab0b515`, `ce75b65577`) ; appareil sans numéro lisible ajouté à la main.
 - Le Commercial ne lit plus le chiffre d'affaires de toute la société sur `/dashboard` (il garde ses chiffres).

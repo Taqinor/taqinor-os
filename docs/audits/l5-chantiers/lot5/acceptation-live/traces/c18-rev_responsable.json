@@ -6,8 +6,8 @@
   "ACHT1978",
   "ACHT1981"
  ],
- "sha_servi": "51fbb9b14",
- "date": "2026-12-26T16:41:11.812Z",
+ "sha_servi": "9f1a17487",
+ "date": "2026-12-26T18:57:39.161Z",
  "jour_du_semis": "2026-12-26",
  "profil": "rev_responsable",
  "taille": "1440x900",
@@ -27,7 +27,7 @@
   {
    "quoi": "le lien s’ouvre sans compte",
    "attendu": "/Compte rendu d'intervention/",
-   "lu": "TAQINOR DÉMO | Compte rendu d'intervention | CHT-202612-0006 · Mohammedia | Pose | Réalisée le 25/12/2026 | Télécharger le compte rendu (PDF) | Équipe | Hamza, Anas, Mehdi | Matériel posé | Panneau mono 550W | 0 | O",
+   "lu": "TAQINOR DÉMO | Compte rendu d'intervention | CHT-202612-0006 · Mohammedia | Pose | Réalisée le 25/12/2026 | Télécharger le compte rendu (PDF) | Équipe | Hamza, Anas, Mehdi | TAQINOR Démo | votre installateur | Whats",
    "ok": true
   },
   {
@@ -39,13 +39,13 @@
   {
    "quoi": "« Dernières nouvelles » avec des faits datés",
    "attendu": "le titre, puis au moins une ligne datée",
-   "lu": "{\"h2\":[\"Les étapes\",\"Dernières nouvelles\",\"Vos documents\"],\"news\":\"Dernières nouvelles | 25 déc. | La pose a commencé. | Vos documents | Devis accepté | Télécharger | Reçu de l'acompte | · | 12 déc. | Télécharger | Compte rendu d'intervention | · | 25 déc. | Ouvrir\"}",
+   "lu": "{\"h2\":[\"Les étapes\",\"Dernières nouvelles\",\"Vos documents\"],\"news\":\"Dernières nouvelles | 25 déc. | La pose a commencé. | Vos documents | Compte rendu d'intervention | · | 25 déc. | Ouvrir\"}",
    "ok": true
   },
   {
    "quoi": "pied du compte rendu : la société et comment la joindre",
    "attendu": "/TAQINOR[^|]*\\|[^|]*votre installateur|TAQINOR.*(WhatsApp|Appeler|\\+212|@)/i",
-   "lu": "TAQINOR DÉMO | Compte rendu d'intervention | CHT-202612-0006 · Mohammedia | Pose | Réalisée le 25/12/2026 | Télécharger le compte rendu (PDF) | Équipe | Hamza, Anas, Mehdi | Matériel posé | Panneau mo",
+   "lu": "TAQINOR DÉMO | Compte rendu d'intervention | CHT-202612-0006 · Mohammedia | Pose | Réalisée le 25/12/2026 | Télécharger le compte rendu (PDF) | Équipe | Hamza, Anas, Mehdi | TAQINOR Démo | votre insta",
    "ok": true
   },
   {
@@ -98,7 +98,7 @@
   }
  ],
  "reseau_4xx_5xx": [
-  "404 GET /api/django/public/inst…/intervention/Tg7U…/ :: Lien invalide ou expiré."
+  "404 GET /api/django/public/inst…/intervention/js0W…/ :: Lien invalide ou expiré."
  ],
  "console_erreurs": [
   "Failed to load resource: the server responded with a status of 404 (Not Found)"
@@ -149,14 +149,14 @@
  ],
  "bloc_fini": "Partager le suivi « en route » | Lien public à envoyer au client — statut, technicien et heure d'arrivée estimée. Aucun prix, aucune note interne. | Générer le lien de suivi | Partager le compte-rendu signé | Lien public du compte-rendu (photos, matériel posé, réserves, signature) avec son PDF. Jeto",
  "suivi73": {
-  "t": "TAQINOR DÉMO | Votre installation solaire | Bonjour | Votre pose est en cours | Votre équipe est sur place aujourd'hui. | Aujourd'hui, jour 2 sur 4. | Pose commencée vendredi 25 décembre. | Votre équipe revient dimanche 27 décembre. | Fin de la pose prévue lundi 28 décembre. | L'équipe de Hamza s'occupe de votre pose. | Trois personnes, pendant quatre jours. | Les étapes | étape 4 sur 7 | Devis accepté | Matériel commandé | Pose planifiée | Pose | Vous êtes ici | Mise en service | Réception avec vous | Dossier complet et garanties | Dernières nouvelles | 25 déc. | La pose a commencé. | Vos documents | Devis accepté | Télécharger | Reçu de l'acompte | · | 12 déc. | Télécharger | Compte rendu d'intervention | · | 25 déc. | Ouvrir | TAQINOR Démo | votre installateur | WhatsApp | Appeler",
+  "t": "TAQINOR DÉMO | Votre installation solaire | Bonjour | Votre pose est en cours | Votre équipe est sur place aujourd'hui. | Aujourd'hui, jour 2 sur 4. | Pose commencée vendredi 25 décembre. | Votre équipe revient dimanche 27 décembre. | Fin de la pose prévue lundi 28 décembre. | L'équipe de Hamza s'occupe de votre pose. | Trois personnes, pendant quatre jours. | Les étapes | étape 4 sur 7 | Devis accepté | Matériel commandé | Pose planifiée | Pose | Vous êtes ici | Mise en service | Réception avec vous | Dossier complet et garanties | Dernières nouvelles | 25 déc. | La pose a commencé. | Vos documents | Compte rendu d'intervention | · | 25 déc. | Ouvrir | TAQINOR Démo | votre installateur | WhatsApp | Appeler",
   "marque": "TAQINOR DÉMO",
   "h2": [
    "Les étapes",
    "Dernières nouvelles",
    "Vos documents"
   ],
-  "news": "Dernières nouvelles | 25 déc. | La pose a commencé. | Vos documents | Devis accepté | Télécharger | Reçu de l'acompte | · | 12 déc. | Télécharger | Compte rendu d'intervention | · | 25 déc. | Ouvrir"
+  "news": "Dernières nouvelles | 25 déc. | La pose a commencé. | Vos documents | Compte rendu d'intervention | · | 25 déc. | Ouvrir"
  },
  "lundi": {
   "attendu": "/25\\/12\\/2026|\\b25\\sdéc/i"
