@@ -12,10 +12,12 @@ from apps.stock.droits_magasin import (
 )
 from apps.stock.selectors import valid_produit_ids
 from authentication.permissions import IsAnyRole, IsResponsableOrAdmin
+from core.conflit_etat import ConflitEtat
 from core.idempotency import IdempotentCreateMixin
 
 from .. import demande_au_bureau
 from ..models import Installation
+from . import _openapi as oa
 
 ID_MAX = 2147483647
 
@@ -34,8 +36,7 @@ class DemandeAuBureauSerializer(serializers.Serializer):
 
     def validate(self, attrs):
         if not attrs.get('lignes') and not attrs.get('texte'):
-            raise serializers.ValidationError(
-                {'lignes': ['Indiquez au moins un article ou écrivez ce qu’il vous faut.']})
+            raise ConflitEtat('Indiquez au moins un article ou écrivez ce qu’il vous faut.')
         return attrs
 
 
@@ -68,7 +69,7 @@ class PeutDemander(BasePermission):
                 or IsResponsableOrAdmin().has_permission(request, view))
 
 
-class DemanderAuBureauView(IdempotentCreateMixin, APIView):
+class DemanderAuBureauView(oa.JsonOnlyMixin, IdempotentCreateMixin, APIView):
     """Créer, remplir et soumettre une demande d'achat en une fois."""
     permission_classes = [IsAnyRole, PeutDemander]
 

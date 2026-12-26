@@ -10,6 +10,8 @@ from rest_framework import serializers
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from authentication.permissions import LectureDuModule
+
 from ..openapi_helpers import ID_OU_VIDE, P, STR
 from ..profil_article import filtrer_par_lieu
 from ..quantites import ETATS
@@ -69,7 +71,7 @@ class QuantitesProduitMixin:
         return queryset
 
     @extend_schema(responses=_PROMIS)
-    @action(detail=True, methods=['get'])
+    @action(detail=True, methods=['get'], permission_classes=[LectureDuModule])
     def promis(self, request, pk=None):
         """Les chantiers qui attendent l'article, la pose la plus proche d'abord."""
         produit = self.get_object()
@@ -83,7 +85,7 @@ class QuantitesProduitMixin:
         P('categorie', STR, False, 'Id(s) de catégorie, séparés par virgule'),
         P('show_archived', STR, False, 'true pour inclure les produits archivés', ['true', 'false']),
         P('entite', ID_OU_VIDE, False, 'Filtre optionnel par entité juridique')])
-    @action(detail=False, methods=['get'], pagination_class=None)
+    @action(detail=False, methods=['get'], pagination_class=None, permission_classes=[LectureDuModule])
     def compteurs(self, request):
         """Le nombre d'articles par état, sur toute la liste (jamais une page)."""
         produits = self.filter_queryset(self.get_queryset()).prefetch_related(None)

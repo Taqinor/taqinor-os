@@ -9,6 +9,7 @@ from rest_framework import serializers
 from core.champs_stricts import BooleenStrict
 from core.serializers import CompanyScopedPrimaryKeyRelatedField
 
+from .erreurs_achats import ConflitEtat
 from .models import ContexteMouvement, EmplacementStock, MouvementStock
 from .serializers import MouvementStockSerializer
 from .services_annulation import mouvement_manuel
@@ -38,7 +39,7 @@ class MouvementSaisiSerializer(MouvementStockSerializer):
         if attrs['type_mouvement'] != MouvementStock.TypeMouvement.SORTIE:
             for cle in ('installation', 'emplacement_source'):
                 if attrs.get(cle) is not None:
-                    raise serializers.ValidationError({cle: 'Seule une sortie part pour un chantier ou d’un lieu.'})
+                    raise ConflitEtat('Seule une sortie part pour un chantier ou d’un lieu.')
         if attrs.get('installation') is not None:
             attrs['reference'] = attrs['installation'].reference
         return attrs
