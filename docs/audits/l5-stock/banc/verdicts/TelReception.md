@@ -8,7 +8,6 @@ Relu sur `4e2cf4ab8d`, banc 5309, 390 × 844 et 360 × 740. Mêmes méthode et r
 |---|---|---|---|
 | « commandé 72 » | rgb(101,107,140) | rgb(74,80,114) | couleur de la planche |
 | « Tout est arrivé comme commandé » | 13 px | 14 px | 13 px |
-| Boutons − et + : bord | rgb(216,213,202) ; abîmé rgb(238,185,160) | sans la couleur de la planche (le bord calculé suit le texte) | à vérifier à l'œil |
 | Bas de page | « Autre chose est arrivé » (16;658, 358 × 48, noir) | « Garder en brouillon » (16;529, 358 × 48, bleu) | remettre le bouton, ou faire trancher |
 | Titre des abîmés | sans icône, x 40 | icône, x 65 | retirer l'icône |
 

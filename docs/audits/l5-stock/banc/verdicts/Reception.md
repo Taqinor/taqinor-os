@@ -49,7 +49,7 @@ Joué (téléphone, même hook) : voir TelReception.md. Même correction que le 
 
 **6. Le brouillon est annulé même si la réception est refusée au retour du réseau.** Voir TelReception.md.
 
-**7. Livraison entièrement abîmée.** 0 bon, 1 abîmé : Valider grisé (« Écrivez ce qui est arrivé ») alors que l'encadré annonce une réclamation.
+**7. Livraison entièrement abîmée.** 0 bon, 1 abîmé : Valider et « Garder en brouillon » grisés (« Écrivez ce qui est arrivé ») alors que l'encadré annonce une réclamation.
 
 **8. Mineurs.** Abîmé −1 ne rend pas le « bon état » retiré par +1 (71 reste 71). « 1 étiquette » même pour 2 onduleurs à 2 numéros. Seul le premier brouillon est repris (lecture). `tronque` est calculé, mais la liste ne dit pas qu'elle s'arrête à 200 (lecture).
 
