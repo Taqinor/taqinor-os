@@ -12,7 +12,7 @@ from pathlib import Path
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
@@ -22,7 +22,9 @@ from apps.installations.entete_chantier import _jour
 from apps.installations.models import Installation
 from apps.installations.prochaine_action import LISTE_A_RENSEIGNER
 from apps.installations.services import create_installation_from_devis
-from apps.stock.models import Produit
+from apps.stock.models import (
+    BonCommandeFournisseur, Fournisseur, LigneBonCommandeFournisseur, Produit,
+)
 from apps.ventes.models import Devis, Facture, LigneDevis, Paiement
 
 User = get_user_model()
@@ -603,7 +605,16 @@ class CarteEtFicheMemeEtapeTests(TestCase):
         _payer(self.company, _facture_tout(self.company, devis, client))
         Reserve.objects.create(company=self.company, installation=reserve,
                                origine='reception', description='Goulotte à reprendre')
+        prepare = self._avant_pose(True, bom=[{'produit_id': absent.id, 'quantite': 2}])
+        bon = BonCommandeFournisseur.objects.create(
+            company=self.company, reference=f'BCF-S4-{next(_seq)}', chantier_origine=prepare,
+            fournisseur=Fournisseur.objects.create(company=self.company, nom='Atlas Elec'))
+        LigneBonCommandeFournisseur.objects.create(
+            bon_commande=bon, produit=absent, quantite=2, prix_achat_unitaire=Decimal('1'))
         cas = (
+            ('matériel sur un bon au brouillon', prepare,
+             'a_regler', 'Commande de matériel au brouillon, à envoyer',
+             'envoyer_commande', 'Envoyer la commande de matériel'),
             ('acompte attendu', self._avant_pose(False),
              'a_surveiller', 'Acompte attendu',
              'demander_acompte', "Demander l'acompte"),
@@ -1505,3 +1516,18 @@ class AcompteEnLotTests(TestCase):
         for e in etat_vente(devis, self.user)['prochaines_echeances']:
             self.assertIn('type', e)
             self.assertIn(e['type'], types)
+
+
+class ManqueDejaPrepareTests(SimpleTestCase):
+    """« À régler maintenant » : tout tient déjà sur un bon au brouillon."""
+
+    def test_le_geste_envoie_le_bon_sans_en_refaire_un(self):
+        from types import SimpleNamespace as NS
+
+        from apps.installations import synthese_chantiers as sc
+        fassi = NS(pk=81, reference='CH-FASSI', client=None, site_ville='Fès',
+                   statut=Installation.Statut.PLANIFIE)
+        prete, = sc._a_regler({'retards': [], '_manquants': [fassi]}, [fassi],
+                              {81: {'manques': 2, 'commande_prete': True}}, True, datetime.date(2026, 12, 26))
+        self.assertEqual((prete['bouton'], prete['geste'], prete['detail']), (
+            'Envoyer la commande', 'envoyer_commande', 'Commande de matériel au brouillon, à envoyer.'))

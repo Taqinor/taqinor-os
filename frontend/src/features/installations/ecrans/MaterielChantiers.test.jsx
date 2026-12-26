@@ -93,6 +93,17 @@ describe('MaterielChantiers — contrat chantiers_materiel.json', () => {
     expect(ors[0].textContent).toBe(libelleOr(manquesDe().length))
   })
 
+  it('tout est déjà sur un bon au brouillon : plus de commande à préparer, un lien vers le bon', async () => {
+    const { container } = await rendre(reponse((d) => {
+      d.a_commander.forEach((a) => { a.au_brouillon = a.quantite })
+      Object.assign(d.chantiers.find((c) => c.etat === 'a_commander'), { ligne_etat: 'Commande au brouillon, à envoyer', geste: 'envoyer_commande' })
+    }))
+    expect(container.querySelector('.mat-bouton-or')).toBeNull()
+    for (const nom of ['envoyer la commande', 'Envoyer la commande']) {
+      expect(screen.getByRole('link', { name: nom }).getAttribute('href')).toBe('/stock/bons-commande-fournisseur')
+    }
+  })
+
   it('un chantier sans nomenclature dit « à renseigner », jamais « complet »', async () => {
     await rendre(reponse((d) => {
       const c = d.chantiers.find((x) => x.etat === 'complet')

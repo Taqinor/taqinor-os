@@ -65,6 +65,7 @@ function tableGestes({ installation, ouvrirOnglet, navigate, peutLireVentes, peu
     fixer_date_pose: planning,
     replanifier_prevenir: planning,
     commander_manques: materiel,
+    envoyer_commande: materiel,
     preparer_commande: materiel,
     fixer_reception: { libelle: 'Ouvrir les jalons', onClick: () => ouvrirOnglet?.('jalons') },
     confirmer_pose: rappel,

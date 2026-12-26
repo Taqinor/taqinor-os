@@ -285,6 +285,10 @@ class TestConflitsEndpoint(TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.data['totaux']['nb_conflits'], 1)
         self.assertEqual(r.data['conflits'][0]['ressource_id'], self.tech.id)
+        # L'écran nomme les chantiers concernés.
+        self.assertEqual(
+            {i['chantier'] for i in r.data['conflits'][0]['interventions']},
+            {f'Test Client ({self.inst.reference})'})
 
     def test_endpoint_fenetre_inversee_409(self):
         """FG300 — fenêtre inversée côté endpoint → 409."""

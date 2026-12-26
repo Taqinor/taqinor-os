@@ -25,6 +25,7 @@ import {
   AnnulationFactureDialog, SuppressionBrouillonDialog,
 } from '../../../pages/ventes/factureList/AnnulationFactureDialog'
 import { RAISON_WHATSAPP_OPPOSE } from '../../crm/stages'
+import { confirmationEmission } from '../confirmationEmission'
 import { useActionsVente } from './useActionsVente'
 import { CIBLE_TACTILE } from './venteEtat'
 
@@ -100,7 +101,7 @@ export default function LigneFactureVente({
   const gestes = [
     // AERR137 — émettre attribue un numéro légal : même confirmation nommée que FactureRow (AERR17).
     peut.emettre === true && { cle: 'emettre', label: 'Émettre', loading: occupe('emettre'), onClick: async () => {
-      if (await confirm(`Émettre la facture ${f.reference} (${formatMAD(f.total_ttc)}) ? Un numéro légal lui sera attribué.`)) actions.emettre(f)
+      if (await confirm(confirmationEmission(f))) actions.emettre(f)
     } },
     peut.encaisser === true && { cle: 'encaisser', label: 'Encaisser', onClick: () => setEncaisser(true) },
     peut.pdf === true && { cle: 'pdf', label: 'PDF', loading: occupe('pdf'), onClick: () => actions.pdf(f) },

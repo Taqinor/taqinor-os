@@ -391,6 +391,7 @@ export function MaterielCarte({ inst }) {
   // Verdict 1 (E7) — à l'étape Signé, rien n'est encore commandé ni sorti : ce qui manque
   // est « à commander » ; tout trouvé en stock se dit ainsi, sans le vert du matériel prêt.
   const signe = canonicalStatus(inst.statut) === INSTALLATION_STATUSES[0]
+  if (m?.manques > 0 && m.commande_prete) return <span>Commande <strong className="cte-refus">à envoyer</strong></span>
   if (m?.manques > 0) return signe ? <span>Matériel à commander</span> : <span><strong className="cte-refus">Manque {m.manques}</strong></span>
   if (livraison && !['complet', 'pose'].includes(m?.etat)) return <span>Livraison <strong>{livraison}</strong></span>
   if (!m?.libelle) return <span>Matériel à renseigner</span>

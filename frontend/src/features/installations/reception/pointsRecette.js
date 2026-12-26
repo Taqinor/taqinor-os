@@ -5,7 +5,7 @@
 
    Sources (aucune autre) :
    - IEC 62446-1 : `GET chantiers/{id}/recette/` (CommissioningRecordSerializer) —
-     booléens à plat (`*_ok`, null = non renseigné), mesures (`continuite_terre_ohm`,
+     booléens à plat (`*_ok`, null = non renseigné, dont les deux constats `etancheite_toit_ok` et `production_vue_client_ok`), mesures (`continuite_terre_ohm`,
      `isolement_mohm`, `production_test_kw` / `production_attendue_kw`) et sections
      C&I du contrat `recette_ci.json` (`terre_installation_ohm`, `irradiance`,
      `energie`, `thermographie`, `limitation_injection`, `decouplage`,
@@ -165,8 +165,8 @@ export default function pointsRecette(recette, { agricole = false } = {}) {
   return { fiche, points: [...pointsIec(fiche), ...pointsCi(fiche, fiche.comparaison ?? recette.comparaison)] }
 }
 
-/** Les constats dits au client, chacun prouvé par un champ de la fiche. Un constat sans champ aujourd'hui (étanchéité,
- *  production vue par le client) se dit « À renseigner » : ni vérifié, ni refusé, et `bilanConstats` le dit. */
+/** Les constats dits au client, chacun prouvé par un champ de la fiche. Un constat vide se dit « À renseigner » :
+ *  ni vérifié, ni refusé, et `bilanConstats` le dit. */
 export function constatsClient(f) {
   const terre = f.continuite_terre_ohm ?? f.terre_installation_ohm
   const kw = f.production_test_kw
@@ -178,11 +178,13 @@ export function constatsClient(f) {
   return [
     point('panneaux', 'Panneaux bien fixés', etatVerdict(f.visuel_structure_ok), null, null,
       f.visuel_structure_ok === true ? 'Structure contrôlée' : null),
-    point('etancheite', 'Étanchéité des passages de toit', 'vide'),
+    point('etancheite', 'Étanchéité des passages de toit', etatVerdict(f.etancheite_toit_ok), null, null,
+      f.etancheite_toit_ok === true ? 'Vue sous le toit, rien qui goutte' : null),
     point('terre_client', 'Mise à la terre mesurée', etatTerre === 'vide' && !vide(terre) ? 'info' : etatTerre, avecUnite(terre, 'Ω')),
     point('onduleur', 'Onduleur en service', marche,
       avecUnite(kw, 'kW relevés') ?? avecUnite(kwh, 'kWh pendant les essais'), null, marche === 'oui' ? 'Il produit' : null),
-    point('production_client', 'Production visible par le client', 'vide'),
+    point('production_client', 'Production visible par le client', etatVerdict(f.production_vue_client_ok), null, null,
+      f.production_vue_client_ok === true ? "Sur l'application de son téléphone" : null),
   ]
 }
 
@@ -195,8 +197,10 @@ export function constatNettoye(reception) {
 }
 
 /** Le bilan des constats affichés : le compte s'arrête à ceux qui ont une donnée non refusée et dit ce qui manque,
- *  vert seulement quand chaque ligne est vérifiée. */
-export function bilanConstats(constats) {
+ *  vert seulement quand chaque ligne est vérifiée. `signee` : la fiche est figée, les deux constats faits avec le
+ *  client et jamais remplis (réception signée avant eux) sortent du compte. */
+export function bilanConstats(servis, signee = false) {
+  const constats = signee ? servis.filter((p) => p.etat !== 'vide' || !['etancheite', 'production_client'].includes(p.cle)) : servis
   const nombreDe = (etat) => constats.filter((p) => p.etat === etat).length
   const [oui, refuses, vides] = ['oui', 'non', 'vide'].map(nombreDe)
   const fondes = constats.length - refuses - vides

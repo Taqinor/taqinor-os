@@ -64,6 +64,7 @@ const GESTES = {
   commander_manques: { aucun: true },
   imprimer_chargement: { libelle: 'Liste de chargement', rendu: GesteChargement },
   donner_nouvelles: { libelle: 'Donner des nouvelles', rendu: GesteNouvelles },
+  envoyer_commande: { libelle: 'Envoyer la commande', to: '/stock/bons-commande-fournisseur' },
   voir_demande: { libelle: 'Voir la demande', to: '/chantiers/demandes-achat' },
   fixer_reception: { libelle: 'Fixer la réception', fiche: true },
   fixer_date_pose: { libelle: 'Fixer la date', planifier: true },
@@ -786,8 +787,10 @@ export default function MaterielChantiers(props) {
   const p7 = d?.poses_7_jours
   /* Le compteur du bouton or compte ce qui est listé (après recherche), et le
      dialogue reprend exactement ces articles. */
-  const nbArticles = aCommander.length
-  const ouvrir = () => setCommande(parChantier(aCommander))
+  // Un article déjà entièrement porté par un bon au brouillon ne se recommande pas.
+  const aPreparer = aCommander.filter((a) => a.quantite > (a.au_brouillon ?? 0))
+  const nbArticles = aPreparer.length
+  const ouvrir = () => setCommande(parChantier(aPreparer))
 
   return (
     <Coque badgeMateriel={d?.manques_a_commander?.chantiers ?? null}>
@@ -838,7 +841,7 @@ export default function MaterielChantiers(props) {
                 <span className="mat-sous">Tous les manques réunis, tous chantiers confondus</span>
                 <ul className="mat-commande__liste" {...zoneCommande}>{aCommander.map((a) => (
                   <li key={a.produit_id}><span className="mat-icone" aria-hidden="true">{createElement(iconeArticle(a.designation), { size: 20 })}</span>
-                    <div><strong>{mesure(a).designation} <span className="mat-fois">× {a.quantite}{unite(a)}</span></strong><span>{[(a.chantiers ?? []).map((c) => c.client).join(', '), a.fournisseur_nom || 'fournisseur à renseigner'].join(' · ')}</span></div>
+                    <div><strong>{mesure(a).designation} <span className="mat-fois">× {a.quantite}{unite(a)}</span></strong><span>{[(a.chantiers ?? []).map((c) => c.client).join(', '), a.fournisseur_nom || 'fournisseur à renseigner', a.au_brouillon > 0 && `${a.au_brouillon}${unite(a)} sur un bon au brouillon`].filter(Boolean).join(' · ')}</span></div>
                     <span className="mat-stock">en stock : {a.stock_total ?? 'à renseigner'}</span></li>
                 ))}{duTerrain.map((a, i) => (
                   <li key={`terrain-${a.demande_id}-${i}`}><span className="mat-icone" aria-hidden="true">{createElement(iconeArticle(a.designation), { size: 20 })}</span>
@@ -849,6 +852,7 @@ export default function MaterielChantiers(props) {
                   <button type="button" className="mat-bouton-or" onClick={ouvrir}><ShoppingCart size={18} aria-hidden="true" />Préparer la commande ({plur(nbArticles, 'article', 'articles')})</button>
                   <span className="mat-note">Vous relisez la commande avant tout envoi au fournisseur.</span>
                 </>) : <span className="mat-note">Commander est réservé aux personnes qui ont le droit d’acheter.</span>)}
+                {nbArticles === 0 && aCommander.length > 0 && <span className="mat-note">Tout est déjà sur un bon au brouillon : <Link to="/stock/bons-commande-fournisseur">envoyer la commande</Link>.</span>}
               </section>
               {/* Une ligne (maquette « Équipe Hamza — Usine Atlas Plast ») : le client
                   seul, lu sur le même chantier ; sans correspondance, le texte servi. */}

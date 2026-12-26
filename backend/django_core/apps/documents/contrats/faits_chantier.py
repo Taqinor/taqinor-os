@@ -122,6 +122,18 @@ def faits_de_reception(contenu):
         for k in contenu.get('constats') or [])
 
 
+def constats_de_la_recette(contenu, lecture, textes):
+    """D-CHL5-83 — étanchéité et production visible, constatées sur la recette :
+    imprimées à la suite des cases du PV (cochée = conforme). Pas constatées :
+    aucune ligne. Hors de ``constats``, que l'acte laisse modifier."""
+    if contenu.get('type') != T.RECEPTION:
+        return
+    lignes = [{'texte': texte, 'cochee': ok} for texte, ok in zip(
+        textes.CONSTATS_DE_RECETTE, lecture.constats_de_recette()) if ok is not None]
+    if lignes:
+        contenu['constats_recette'] = lignes
+
+
 def lignes_ecrites(lignes, du_chantier):
     """Les lignes ÉCRITES À LA MAIN d'une liste de réserves : la liste moins,
     pour CHAQUE réserve ouverte du chantier, AU PLUS UNE ligne strictement

@@ -657,6 +657,27 @@ class ReservesDuPvDeReceptionHtmlTests(unittest.TestCase):
                         self.assertIn('Date à porter', texte, cas)
                         self.assertIn('le travail prévu au contrat a été réalisé', texte, cas)
 
+    def test_constats_de_la_recette_repris_au_pv_de_reception(self):
+        """D-CHL5-83 — étanchéité et production visible : une case de plus
+        chacune, cochée si conforme ; pas constatées, aucune ligne."""
+        from apps.documents.contrats import contenu as K
+        from apps.documents.contrats import textes, textes_ar, types as T
+        from apps.documents.tests.test_contrats_dossier import (
+            LecturePure, acte_pur, chantier_pur, vente_pure)
+        chantier = chantier_pur()
+        for langue, module in (('fr', textes), ('ar', textes_ar)):
+            phrases = [t.replace('**', '') for t in module.CONSTATS_DE_RECETTE]
+            for servis, attendues in (((None, None), []), ((True, False), [True, False]),
+                                      ((None, True), [True])):
+                lecture = LecturePure(chantier, vente_pure(prix='81000'))
+                lecture._memo['constats_de_recette'] = servis
+                contenu = K.construire_contenu(
+                    acte_pur(T.RECEPTION, chantier=chantier), langue, lecture)
+                cas = f'{langue} {servis}'
+                self.assertEqual([k['cochee'] for k in contenu.get('constats_recette', [])], attendues, cas)
+                texte = ' '.join(texte_html(html_de(contenu)).split())
+                self.assertEqual([p in texte for p in phrases], [v is not None for v in servis], cas)
+
     def test_acte_de_livraison_aucune_phrase_ne_contredit_l_etat_du_chantier(self):
         """Rejeu des droits P45-04 (chantier 73) — l'acte disait « Pose
         commencée le 23 décembre 2026 » PUIS « La pose est programmée dès

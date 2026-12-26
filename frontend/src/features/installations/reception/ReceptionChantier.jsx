@@ -127,15 +127,16 @@ function rangerPieces(pieces, inst, garanties) {
   principales.sort((a, b) => rang(a) - rang(b))
   return { principales, autres, identifiants, detail }
 }
-/* Lot 4 — la notice et les numéros de série de la maquette, servis par `remise` (chantier_reception.json).
-   Hors du compte : le pack ne les exige pas. Sans produit à numéro de série : aucune ligne. */
-const lignesDeRemise = (remise) => [
-  { cle: 'notice', libelle: "Notice simple d'utilisation", coche: !!remise.notice, sous: FACULTATIF, droite: remise.notice ? null : 'à joindre' },
-  remise.numeros_serie ? { cle: 'numeros_serie', libelle: 'Numéros de série', sous: FACULTATIF, coche: remise.numeros_serie.releves >= remise.numeros_serie.attendus,
-    droite: `${remise.numeros_serie.releves} sur ${remise.numeros_serie.attendus} relevés` } : null,
-].filter(Boolean)
-// Ordre de la maquette : les garanties, la notice, le schéma, les numéros de série, les identifiants.
-const rangLigne = (l) => (l.cle.startsWith('garantie') ? 0 : ['notice', 'as_built', 'numeros_serie', 'monitoring'].indexOf(l.cle) + 1)
+/* D-CHL5-45 — les numéros de série relevés font partie de ce que l'on remet (aucune notice) : une ligne comptée. Une
+   réception signée sans elle ne devient pas incomplète. Sans produit à numéro de série : aucune ligne. */
+const lignesDeRemise = ({ numeros_serie: series, remis }, signee) => {
+  if (!series) return []
+  const compte = !signee || !!remis?.numeros_serie
+  return [{ cle: 'numeros_serie', libelle: 'Numéros de série', compte, sous: compte ? null : FACULTATIF,
+    coche: series.releves >= series.attendus, droite: `${series.releves} sur ${series.attendus} relevés` }]
+}
+// Ordre de la maquette : les garanties, le schéma, les numéros de série, les identifiants.
+const rangLigne = (l) => (l.cle.startsWith('garantie') ? 0 : ['as_built', 'numeros_serie', 'monitoring'].indexOf(l.cle) + 1)
 // Rejeu direct — la réception se fait une fois la pose terminée (« Installé »).
 const RANG_INSTALLE = canonicalRank('installe')
 const RANG_RECEPTIONNE = canonicalRank('receptionne')
@@ -334,7 +335,7 @@ export default function ReceptionChantier() {
   const bilan = bilanRecette(points, fiche)
   // Le premier temps suit les constats affichés : un constat à renseigner n'est jamais couvert par « Fait ». Les essais
   // conformes suffisent en revanche à passer au temps suivant.
-  const constats = points.length && inst.type_installation !== 'agricole' ? bilanConstats([...constatsClient(fiche), constatNettoye(reception)]) : null
+  const constats = points.length && inst.type_installation !== 'agricole' ? bilanConstats([...constatsClient(fiche), constatNettoye(reception)], reception.pv_signe) : null
   const verifie = bilan.fait && (constats?.complet ?? true)
   const compteVerifie = constats && [constats.court, bilan.fait && constats.aRenseigner ? `${constats.aRenseigner} à renseigner` : null].filter(Boolean).join(' · ')
   const dateEssai = dateFr(fiche?.date_essai ?? fiche?.date_recette)
@@ -361,7 +362,7 @@ export default function ReceptionChantier() {
   // l'ancien compte — les pièces au dossier — jamais « 0 sur N ». Un geste ouvre les cases.
   const auDossier = remise?.compte_presentes === true && !aCocher
   const avecCases = !!remise && !auDossier
-  const lignes = [...remis.principales, ...(remise ? lignesDeRemise(remise) : [])].sort((a, b) => rangLigne(a) - rangLigne(b)).concat(remis.autres).map((l) => {
+  const lignes = [...remis.principales, ...(remise ? lignesDeRemise(remise, reception.pv_signe) : [])].sort((a, b) => rangLigne(a) - rangLigne(b)).concat(remis.autres).map((l) => {
     const note = coches[l.cle] ?? !!remise?.remis?.[l.cle]
     return { ...l, cochable: avecCases && !l.sans && (l.coche || note), remis: note, geste: note ? remise?.remis?.[l.cle] : null }
   })

@@ -281,6 +281,20 @@ MESSAGE_CONSOMMATION_VALIDEE = 'Réconciliation déjà validée.'
 MESSAGE_INTERVENTION_VALIDEE = 'Intervention validée.'
 # AAPV52 — saisie F11 (vues + synchro terrain) : le stock se compte en unités.
 MESSAGE_QTE_ENTIERE_F11 = 'Quantité entière exigée (le stock se compte en unités).'
+MOTIF_PAR_SERIES = 'comptee_par_series'
+MESSAGE_QTE_PAR_SERIES = 'Cette quantité vient des numéros de série relevés : elle ne se saisit pas.'
+
+
+def comptee_par_series(ligne):
+    """La quantité de ``ligne`` vient des numéros relevés, pas d'une saisie."""
+    return ligne.origine_quantite == ligne.OrigineQuantite.SERIES
+
+
+def refus_quantite_f11(ligne, qte):
+    """Pourquoi ``qte`` ne peut pas être saisie sur ``ligne`` ; None sinon."""
+    if ligne is not None and comptee_par_series(ligne):
+        return MESSAGE_QTE_PAR_SERIES
+    return MESSAGE_QTE_ENTIERE_F11 if qte != qte.to_integral_value() else None
 
 
 def consommation_modifiable(cons):
@@ -302,8 +316,9 @@ def ensure_consommation(intervention):
     lignes depuis la nomenclature gelée (prévu). Idempotent : ne touche pas une
     réconciliation validée, conserve les quantités utilisées et lignes hors
     nomenclature déjà saisies. Panneaux et onduleurs partent de ZÉRO (décision
-    du fondateur, 25/12/2026) : le posé se compte, il ne se recopie pas du
-    total du chantier. Renvoie l'objet."""
+    du fondateur, 25/12/2026) : le posé se compte sur les numéros de série
+    (``compter_par_series``), il ne se recopie pas du total du chantier.
+    Renvoie l'objet."""
     company = intervention.company
     cons, _ = MaterielConsommation.objects.get_or_create(
         intervention=intervention, defaults={'company': company})
@@ -339,7 +354,39 @@ def ensure_consommation(intervention):
     for key, li in existing.items():
         if key not in seen:
             li.delete()
+    compter_par_series(cons)
     return cons
+
+
+def compter_par_series(cons):
+    """ACHT1984 — pose la quantité des panneaux et des onduleurs de ``cons`` :
+    les numéros relevés sur le chantier (``selectors_lot.poses_au_plus``), moins
+    ce que les réconciliations validées ont déjà compté et ce qu'une ligne hors
+    devis du même article porte. Un genre sans aucun numéro se saisit."""
+    from .selectors_lot import poses_au_plus
+    saisie, series = ConsommationLigne.OrigineQuantite
+    lignes = list(cons.lignes.filter(produit__isnull=False, stock_applique=False)
+                  .select_related('produit__categorie'))
+    installation = cons.intervention.installation
+    reste = poses_au_plus(installation, {li.produit_id: li.produit for li in lignes}.values())
+    deja = _deja_pose_f11(installation) if reste else {}
+    for pid in reste:
+        reste[pid] = max(reste[pid] - deja.get(pid, 0) - sum(
+            li.quantite_utilisee for li in lignes
+            if li.hors_nomenclature and li.produit_id == pid), 0)
+    du_devis = [li for li in lignes if not li.hors_nomenclature]
+    derniere = {li.produit_id: li for li in du_devis}
+    for li in du_devis:
+        pid, avant = li.produit_id, (li.quantite_utilisee, li.origine_quantite)
+        if pid in reste:
+            # Deux lignes d'un article : chacune son prévu, la dernière le reste.
+            qte = reste[pid] if li is derniere[pid] else min(reste[pid], li.quantite_prevue)
+            reste[pid] -= qte
+            li.quantite_utilisee, li.origine_quantite = qte, series
+        elif li.origine_quantite == series:  # ses numéros ont été retirés
+            li.quantite_utilisee, li.origine_quantite = 0, saisie
+        if (li.quantite_utilisee, li.origine_quantite) != avant:
+            li.save(update_fields=['quantite_utilisee', 'origine_quantite'])
 
 
 def _panneaux_et_onduleurs(company, produit_ids):
@@ -363,8 +410,9 @@ def _deja_pose_f11(installation):
 
 def ligne_needs_justification(ligne):
     """F11 — une ligne exige une justification quand utilisé ≠ prévu et qu'aucune
-    justification (texte OU mémo vocal) n'est fournie."""
-    if ligne.variance == 0:
+    justification (texte OU mémo vocal) n'est fournie. Moins que le prévu,
+    compté sur les numéros de série : le compte se justifie seul."""
+    if ligne.variance == 0 or (ligne.variance < 0 and comptee_par_series(ligne)):
         return False
     return not (ligne.justification.strip() or ligne.justification_memo_id)
 
@@ -473,17 +521,19 @@ def validate_consommation(cons, user):
         mouvement_type_sortie, record_stock_movement,
     )
 
-    missing = consommation_missing_justifications(cons)
-    if missing:
-        raise ValueError(
-            "Justification requise sur les lignes en écart : "
-            + ', '.join(li.designation for li in missing) + '.')
-
     sorties = {}
     poses = {}
     installation = cons.intervention.installation
     from .carte_chantier import prestations_parmi
     with transaction.atomic():
+        # Deux validations du même chantier ne comptent pas les mêmes numéros.
+        type(installation).objects.select_for_update().get(pk=installation.pk)
+        compter_par_series(cons)
+        missing = consommation_missing_justifications(cons)
+        if missing:
+            raise ValueError(
+                "Justification requise sur les lignes en écart : "
+                + ', '.join(li.designation for li in missing) + '.')
         # ASTK258 — la vente a déjà sorti T (facture, acompte, BC, F11
         # antérieures) : sortie = max(0, posé F11 cumulé − T) ; sans devis :
         # toute la pose (inchangé).

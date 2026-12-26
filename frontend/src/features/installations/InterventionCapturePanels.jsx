@@ -542,6 +542,9 @@ function EchecsDeLaLigne({ echecs, ligne, onReessayer }) {
   ))
 }
 
+// Panneaux et onduleurs : le serveur les compte sur les numéros de série relevés, le nombre ne se tape pas.
+const parSeries = (li) => li.origine_quantite === 'series'
+
 export function ConsommationPanel({ intervention, onChanged }) {
   const id = intervention.id
   const [data, setData] = useState(null)
@@ -597,7 +600,7 @@ export function ConsommationPanel({ intervention, onChanged }) {
     const articles = (data?.lignes || []).filter((li) => !sorties || sorties.has(li.id))
       .map((li) => `${formatNumber((sorties ? sorties.get(li.id) : li.quantite_utilisee) ?? 0)} × ${li.designation}`).join(', ')
     // Une quantité restée au prévu alors que moins d'appareils sont relevés se redit avant la sortie de stock.
-    const ecarts = (data?.lignes || []).filter((li) => releves(li) > 0 && releves(li) < toNumber(li.quantite_utilisee))
+    const ecarts = (data?.lignes || []).filter((li) => !parSeries(li) && releves(li) > 0 && releves(li) < toNumber(li.quantite_utilisee))
       .map((li) => `${li.designation}, ${formatNumber(releves(li))} sur ${formatNumber(li.quantite_utilisee)}`).join(' ; ')
     if (!(await confirm({
       title: `Valider la consommation de ${nom} ?`,
@@ -642,8 +645,9 @@ export function ConsommationPanel({ intervention, onChanged }) {
       {data.valide && <Badge tone="success">{`Validée${effetSurLeStock(data)}`}</Badge>}
       {!data.valide && peutCorriger && (data.lignes || []).some((li) => !li.hors_nomenclature) && (
         <p role="note" className="rounded border border-border p-2 text-[13px]">
-          Comptez les panneaux et les onduleurs réellement posés et saisissez-les dans « Utilisé ». Les
-          autres articles sont pré-remplis avec le prévu : corrigez-les avant de valider.
+          Comptez les panneaux et les onduleurs réellement posés en relevant leurs numéros de série ; sans
+          aucun numéro, saisissez-les dans « Utilisé ». Les autres articles sont pré-remplis avec le prévu :
+          corrigez-les avant de valider.
         </p>
       )}
       {(data.lignes || []).map((li) => (
@@ -654,7 +658,7 @@ export function ConsommationPanel({ intervention, onChanged }) {
             <span className="text-[12px] text-muted-foreground">Prévu : {toNumber(li.quantite_prevue) === null ? 'à renseigner' : formatNumber(li.quantite_prevue)}</span>
           </div>
           <div className="mt-1 flex items-center gap-2">
-            {peutCorriger ? (<>
+            {peutCorriger && !parSeries(li) ? (<>
               <label className="text-[12px] text-muted-foreground">Utilisé</label>
               <Input key={reprises[li.id]?.fois ?? 'servie'} className="w-24" type="number" step="any"
                 aria-label={`Utilisé : ${li.designation}`}
@@ -662,14 +666,15 @@ export function ConsommationPanel({ intervention, onChanged }) {
                 disabled={data.valide || validation}
                 {...champ(li)} />
             </>) : (
-              <span className="text-[13px]">Utilisé : {toNumber(li.quantite_utilisee) === null ? 'à renseigner' : formatNumber(li.quantite_utilisee)}</span>
+              <span className="text-[13px]">Utilisé : {toNumber(li.quantite_utilisee) === null ? 'à renseigner' : formatNumber(li.quantite_utilisee)}
+                {parSeries(li) && ', compté sur les numéros de série relevés'}</span>
             )}
             {li.justification_requise && (
               <Badge tone="danger" className="flex items-center gap-1">
                 <AlertTriangle className="size-3" aria-hidden="true" /> Justifier l'écart
               </Badge>)}
           </div>
-          {!data.valide && releves(li) > 0
+          {!data.valide && !parSeries(li) && releves(li) > 0
             && releves(li) < toNumber(affichees[li.id] ?? li.quantite_utilisee) && (
             <div className="mt-1 flex flex-wrap items-center gap-2 text-[13px]">
               <span>{formatNumber(releves(li))} {releves(li) > 1 ? 'numéros relevés' : 'numéro relevé'}</span>

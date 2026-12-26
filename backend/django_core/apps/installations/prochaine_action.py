@@ -30,7 +30,11 @@ def preparation_chantier(installation, user):
     chantier : la variante en lot appliquée à une liste d'un élément, donc la
     MÊME définition que la synthèse, le planning et la fiche. La fiche compte
     en plus la réponse du client (``_point_du_client``)."""
-    return preparations_chantiers([installation], user, fiche=True)[installation.pk]
+    from .regles_etape import raison_a_lire
+
+    preparation = preparations_chantiers([installation], user, fiche=True)[installation.pk]
+    preparation['pret_a_poser']['statut_raison'] = raison_a_lire(installation, user)
+    return preparation
 
 
 def preparations_chantiers(installations, user, fiche=False):
@@ -217,6 +221,9 @@ def _prochaine(installation, faits, montants, ecrire=False, tout_pret=False):
     elif cle == 'commander_manques':
         libelle, geste = 'Commander le matériel manquant', 'commander_manques'
         detail = f"{faits['manques']} référence(s) en pénurie."
+    elif cle == 'envoyer_commande':
+        libelle, geste = 'Envoyer la commande de matériel', 'envoyer_commande'
+        detail = 'Le bon de commande est au brouillon.'
     elif cle == 'dossier_82_21':
         libelle, geste = 'Faire avancer le dossier réseau', None
         detail = faits['dossier_detail']

@@ -1324,8 +1324,8 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         refs = ', '.join(bon.reference for bon, _nb in crees)
         activity.log_note(
             inst, request.user,
-            f"Besoin matériel commandé : {len(crees)} bon(s) de commande "
-            f"fournisseur brouillon ({refs}).")
+            f"Commande préparée : {len(crees)} bon(s) de commande fournisseur "
+            f"au brouillon ({refs}), à envoyer.")
         statut_raison = self._avancer_materiel_commande(inst, request.user)
         bons_commande = []
         for bon, nb in crees:

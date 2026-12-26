@@ -60,10 +60,10 @@ Les autres tâches APOD et ACHT19xx ouvertes sont déjà construites (preuve en 
 - Planning, « Attend le matériel » : le serveur devrait distinguer « pas encore commandé » de « en route ».
 - `updateBonCommande` (`ventesSlice.js`) semble n'avoir plus d'appelant à l'écran après APOD71.
 
-## Questions au fondateur, sans réponse
+## Questions au fondateur : répondues
 
-1. Accord pour quatre ajouts en base, tous additifs et réversibles : date d'envoi d'une commande fournisseur (ACHT1960) ; deux lignes de la Réception, « Étanchéité des passages de toit » et « Production visible par le client » (ACHT1405) ; origine du nombre de panneaux posés (ACHT1984, dont dépend ACHT1945, D-CHL5-45) ; heure de départ du dépôt de la société (ACHT1951, D-CHL5-51). Rien n'est construit : une migration demande son accord à lui.
-2. D-CHL5-47 : sa réponse dit que les documents avec prix restent au portail avec compte ; le code (e9f6cc0b61, « le lien suffit, sans code ») sert déjà le devis accepté et le reçu d'acompte, prix compris, sur le lien de suivi. Rien n'est changé.
+1. Les quatre ajouts en base : accord donné le 26/12/2026 (« Ajouter les champs »). Construits, voir « Défauts du relecteur, champs en base et décisions du 26/12/2026 ».
+2. D-CHL5-47 : voir « Tranché sans le fondateur ».
 
 D-CHL5-61 est répondue (d) et construite (ACHT1969).
 
@@ -215,3 +215,72 @@ Constat, non corrigé : accepter un devis au bureau enregistre aussi une preuve 
 Rejoué ici sur une base créée depuis les modèles, sans rejouer les migrations. Non rejoué faute de stockage de fichiers : `apps.documents` (contrats) et trois essais de `test_alea_planification_unique`.
 
 Gardes jouées ici : `ci_guards.py backend-lint-fast` tout vert ; `stage-names` vert sauf deux essais propres à ce poste, verts en CI sur le même code (`test_feuille_neuve_jugee_par_les_tests_de_logique_pure`, node:test interrompu ici ; `test_message_suit_le_journal_du_serveur`, PowerShell absent). `check_stages.py` a été joué sur une copie propre du dépôt.
+
+## Défauts du relecteur, champs en base et décisions du 26/12/2026
+
+Aucune case cochée : tout attend la CI et la preuve en direct.
+
+### Défauts vus sur le produit réel
+
+| Défaut | Tâche | Commit | Ce qui change |
+|---|---|---|---|
+| Raison de rester « Signé » perdue à la réouverture | ACHT1908 | 446591e9d0 | Elle se lit à chaque ouverture tant que le bon est au brouillon |
+| « Lecture impossible » pour le Technicien | ACHT1933 | 446591e9d0 | La phrase prévue se lit, plus aucune lecture ne part en 403 |
+| N1 acompte annoncé 48 000, facture à 60 000 | ACHT2004 | 7cee280a0b | Les deux montants sont montrés et le choix est demandé avant d'enregistrer (D-CHL5-81) ; sans droit sur les montants, aucun chiffre |
+| N2 acompte impossible à compléter | ACHT2005 | 7cee280a0b | Date et conditions s'enregistrent sans produit ; le refus se lit près du bouton |
+| N3 prix coupé | ACHT2006 | 7cee280a0b | Champ élargi |
+| N4 fil « commandé » pour un brouillon | ACHT2007 | 446591e9d0, 220548321e | « Préparé » au brouillon ; « commandé », daté de l'envoi, une fois envoyé |
+| N5 « Commander les manques » encore offert | ACHT2008 | 446591e9d0, 220548321e | Carte, fiche, Aujourd'hui et Matériel mènent au bon à envoyer |
+| N6 conflits « — — 2026-12-25 » | ACHT2013 | 446591e9d0 | Ressource, chantiers et date en français |
+| N7 numéro légal annoncé deux fois | ACHT2009 | 7cee280a0b | La question tient compte du numéro existant |
+| N8 « 300000.00 MAD » | ACHT2010 | 7cee280a0b | Format maison, en DH |
+| N9 « jamais supprimée » | ACHT2011 | 7cee280a0b | Phrase accordée au bouton |
+| N10 titre de la fenêtre PDF | ACHT2012 | 7cee280a0b | Le titre nomme le document |
+
+### Champs en base et décisions
+
+| Tâche | Commit | Ce qui change | Migration |
+|---|---|---|---|
+| ACHT1960 | 8b802a50ea | Jour d'envoi gardé sur le bon ; le Planning dit pourquoi le matériel manque (pas commandé, préparé, en route) | achats 0012 |
+| ACHT1951 (D-CHL5-51) | 6f399b6d99 | Heure de départ du dépôt, une par société, dans Paramètres | parametres 0151 |
+| ACHT1984 (D-CHL5-64) | dfb95bbcfd | Panneaux et onduleurs posés : comptés sur les numéros de série relevés | installations 0149 |
+| ACHT1945 (D-CHL5-45) | 55c2abf5a8 | Plus de notice dans la remise ; les numéros de série comptent | aucune |
+| ACHT1405, ACHT2014 (D-CHL5-83) | 4aa60bc6d1 et le commit de ce rapport | « Étanchéité » et « Production visible » enregistrées à la Réception, reprises au procès-verbal (acte en français et en arabe, PV industriel) | installations 0150 |
+| ACHT1406 point 5 (D-CHL5-77) | e655abe0d9 | La page du client salue l'entreprise par son nom | aucune |
+| ACHT2015 (D-CHL5-79) | aucun | Déjà le comportement : six jours, sept si le dimanche porte un chantier ; un test serveur et un test d'écran le fixent | aucune |
+| D-CHL5-78, D-CHL5-80 | aucun | Rien à construire | aucune |
+
+Le jour d'envoi s'appelle `date_envoi` (d'abord `envoye_le`, refusé par la garde des dates : c'est un jour, pas un horodatage). La migration a changé de nom, `achats/0012_acht1960_date_envoi.py` : **une base de revue qui a déjà joué l'ancienne est à recréer, ou `migrate achats 0011` AVANT de prendre ce code**.
+
+`ReceptionChantier.test.jsx` dépassait 2 000 lignes : les trois messages au client ont leur fichier, `ReceptionChantier.messagesClient.test.jsx`.
+
+### Gel K10 (D-CHL5-82) : le changement ne vient PAS de la règle nommée
+
+Fichier : `backend/django_core/apps/installations/contract_samples/chantier_planifier_pose.json`. Commit : ebf6702f84 (ACHT1955), pour D-CHL5-55 (dater une pose ne change plus le responsable). La règle « acte émis à l'ancien prix plus signable » (db418754f0) n'a touché à aucun des contrats gelés. Seul le texte `pourquoi` change, aucune clé :
+
+- « qui pose la date et le technicien du chantier ET l'intervention de pose (création… » devient « qui pose la date du chantier ET l'intervention de pose avec son technicien (création… » ;
+- « Le statut du chantier NE CHANGE PAS. » devient « Le statut et le technicien responsable du chantier NE CHANGENT PAS (D-CHL5-55). » ;
+- ajouté : « technicien donné sans créer l'intervention → 409 ; ».
+
+D-CHL5-82 dit d'annuler tout changement qui ne vient pas de cette règle ; mais ce texte décrit une autre décision du fondateur, déjà construite. L'annuler ferait mentir le contrat. Je n'ai touché ni au texte ni au test : à l'orchestrateur de trancher. Pour annuler le texte seul : `git checkout origin/main -- backend/django_core/apps/installations/contract_samples/chantier_planifier_pose.json`.
+
+## Tranché sans le fondateur
+
+| Question | Option prise | Pourquoi | Revenir en arrière |
+|---|---|---|---|
+| D-CHL5-47 : le registre dit que le devis accepté et le reçu d'acompte restent au portail avec compte ; le code les sert, prix compris, sur le lien de suivi depuis e9f6cc0b61 | Comportement d'aujourd'hui gardé, contradiction consignée ; ACHT1947 reste ouverte | Retirer des documents déjà offerts à des clients est un changement visible ; le lien est celui de leur propre chantier | Annuler e9f6cc0b61 |
+| Un devis accepté au bureau porte une preuve de signature, donc fermé à tous, Directeur compris, depuis a46e62892a | Laissé fermé | Rouvrir un devis signé est le choix le moins prudent | Exempter les preuves posées par le bureau |
+| Quel mot pour un manque déjà sur un bon au brouillon | « Commande à envoyer », geste « Envoyer la commande », vers la liste des bons | Le mot dit ce qui reste à faire ; aucun envoi n'est fait d'office | Annuler 220548321e |
+| Manques en partie seulement sur un brouillon | « Préparer la commande » reste offert pour le reste, avec un lien vers le bon | Sinon une partie du matériel ne serait jamais commandée | Même commit |
+| Où régler l'heure du dépôt | Paramètres, section Avancé ; vide : aucune heure n'est dite | Aucune heure inventée | Vider le champ |
+| Aucun numéro de série relevé | La saisie à la main du nombre posé reste possible | Sinon la consommation serait bloquée | Refuser la saisie dans `field_capture.py` |
+| Chantier au sol : étanchéité du toit | Pas de « Sans objet » : on laisse vide, rien ne s'imprime au PV | Aucune donnée ne dit de façon sûre qu'un chantier est au sol | Ajouter la valeur |
+| Constat fait mais non conforme | Imprimé, case vide sur l'acte, « Non » sur le PV industriel ; hors du résultat calculé | Le client lit la vérité ; le résultat des essais garde sa règle | `constats_de_la_recette` |
+| « Montant du devis » d'un acompte | La tranche d'acompte de l'échéancier du devis, pas son total | C'est le montant que l'écran annonçait | `montant_devis_divergent` |
+| Écart de montant gardé volontairement | La question revient à chaque enregistrement tant que les deux diffèrent | Prudent : aucun choix n'est caché | Garder le choix sur la facture (colonne) |
+
+## Notes, rien de fait (26/12/2026)
+
+- Les textes du contrat et du PV parlent encore de « notices » (`apps/documents/contrats/textes.py`, `textes_ar.py`) alors que la remise n'en compte plus.
+- « MAD » reste dans d'autres messages de paiement et de suppression, l'ancien PDF de facture et la page publique d'appel d'offres.
+- `frontend/e2e/acceptation/atot4.spec.js` a été adapté et n'a pas été joué.

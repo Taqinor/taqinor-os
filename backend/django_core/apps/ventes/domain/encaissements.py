@@ -23,6 +23,7 @@ import logging
 from decimal import Decimal
 
 from apps.stock.services import qr_svg_for
+from core.formats_fr import formater_montant_court
 
 logger = logging.getLogger("apps.ventes.services")
 
@@ -205,7 +206,8 @@ def enregistrer_paiement(*, montant, user=None, facture=None, company=None,
         reste = locked.montant_du
         if montant - reste > TOLERANCE_CENTIME:
             raise FactureNonEncaissable(
-                f'Le paiement dépasse le reste à payer ({reste:.2f} MAD).')
+                'Le paiement dépasse le reste à payer '
+                f'({formater_montant_court(reste)}).')
         paiement = _ecrire(locked.company, locked)
         activity.log_facture_paiement(locked, user, paiement)
         paiement_enregistre.send(
@@ -446,7 +448,8 @@ def encaisser_sur_facture(*, facture, donnees, user, confirmer_doublon=False):
                 reste = net_attendu
         if montant - reste > TOLERANCE_CENTIME:
             raise EncaissementRefuse(
-                f'Le paiement dépasse le reste à payer ({reste:.2f} MAD).')
+                'Le paiement dépasse le reste à payer '
+                f'({formater_montant_court(reste)}).')
         # ACNC4 (C-ACNC-001, D-ACNC-1) — un paiement compté de même montant et
         # même date existe déjà sur la facture : rien n'est écrit sans une
         # confirmation explicite (deux chèques identiques le même jour existent).

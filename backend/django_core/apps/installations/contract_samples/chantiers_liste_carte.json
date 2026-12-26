@@ -13,6 +13,7 @@
       "lignes_ok": 14,
       "lignes_total": 14,
       "manques": 0,
+      "commande_prete": false,
       "etat": "complet",
       "libelle": "14 / 14"
     },
@@ -72,6 +73,7 @@
       "lignes_ok": 12,
       "lignes_total": 14,
       "manques": 2,
+      "commande_prete": false,
       "etat": "a_commander",
       "libelle": "12 / 14"
     },
@@ -108,6 +110,7 @@
       "lignes_ok": 9,
       "lignes_total": 9,
       "manques": 0,
+      "commande_prete": false,
       "etat": "complet",
       "libelle": "complet"
     },
@@ -139,6 +142,7 @@
       "lignes_ok": 9,
       "lignes_total": 9,
       "manques": 0,
+      "commande_prete": false,
       "etat": "complet",
       "libelle": "complet"
     },
