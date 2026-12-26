@@ -2327,7 +2327,8 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         """FG68 — vue calendrier des interventions groupées par technicien.
         Params : date_from, date_to (YYYY-MM-DD). Renvoie une liste de
         techniciens avec leurs interventions prévues sur la plage. Les
-        interventions sans technicien sont groupées sous la clé `non_assigne`."""
+        interventions sans technicien d'une équipe nommée ont la colonne de LEUR
+        équipe (`equipe` du groupe) ; `non_assigne` : ni technicien ni équipe."""
         from django.contrib.auth import get_user_model
         User = get_user_model()
         params = request.query_params
@@ -2347,14 +2348,18 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         # compte des réserves ouvertes tiraient chacun une requête PAR
         # intervention sur l'écran de dispatch le plus consulté.
         qs = qs.select_related(
-            'technicien', 'installation', 'installation__client',
+            'technicien', 'equipe_ref', 'installation', 'installation__client',
             'installation__lead', 'camionnette',
         ).order_by('date_prevue', 'id')  # prefetch_related(dispatch) déjà posé par get_queryset
         # Regrouper par technicien
         from collections import defaultdict
-        by_tech = defaultdict(list)
+        by_tech, equipes = defaultdict(list), {}
         for interv in qs:
             key = interv.technicien_id or 'non_assigne'
+            # Delta 9 (D5) — la pose d'une équipe nommée tombait sous « Non assigné ».
+            if interv.technicien_id is None and interv.equipe_ref_id is not None:
+                key = ('equipe', interv.equipe_ref_id)
+                equipes[key] = {'id': interv.equipe_ref_id, 'nom': interv.equipe_ref.nom}
             by_tech[key].append(interv)
         # XFSM4 — au sein d'un même technicien, priorité (urgente d'abord)
         # PUIS date (le regroupement ci-dessus est déjà trié par date).
@@ -2365,7 +2370,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                 iv.date_prevue or _date.min))
         result = []
         # Techniciens assignés
-        tech_ids = [k for k in by_tech if k != 'non_assigne']
+        tech_ids = [k for k in by_tech if k != 'non_assigne' and k not in equipes]
         techs = {u.id: u for u in User.objects.filter(id__in=tech_ids)}  # vide : aucune requête
         # ``ecritures`` par carte, comme la liste : une carte que la route refuserait ne se glisse pas.
         ecritures = intervention_liens.ecritures_des_interventions(
@@ -2373,6 +2378,8 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         for tech_id, intervs in by_tech.items():
             if tech_id == 'non_assigne':
                 tech_data = {'id': None, 'nom': 'Non assigné'}
+            elif tech_id in equipes:
+                tech_data = {'id': None, 'nom': equipes[tech_id]['nom']}
             else:
                 u = techs.get(tech_id)
                 tech_data = {
@@ -2381,11 +2388,12 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                 }
             result.append({
                 'technicien': tech_data,
+                'equipe': equipes.get(tech_id),
                 'interventions': [{**ligne, 'ecritures': ecritures[ligne['id']]} for ligne in InterventionSerializer(
                     intervs, many=True, context={'request': request}).data],
             })
-        # Trier : techniciens assignés d'abord (par nom), puis non assigné
-        result.sort(key=lambda x: (x['technicien']['id'] is None,
+        # Trier : techniciens assignés d'abord (par nom), puis équipes, puis non assigné
+        result.sort(key=lambda x: (x['technicien']['id'] is None, x['equipe'] is None,
                                    x['technicien'].get('nom', '')))
         return Response(result)
 
