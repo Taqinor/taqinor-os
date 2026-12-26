@@ -648,6 +648,16 @@ class TestTelephoneDuCompte(TestCase):
         self.assertEqual(resp.status_code, 200, resp.data)
         self.assertIsNone(self.numero(self.employee))
 
+    def test_le_compte_portail_est_refuse(self):
+        portail = User.objects.create_user(
+            username='tel_portail', password='x', company=self.company,
+            portee=User.PORTEE_PORTAIL_CLIENT, portail_client_id=424242)
+        resp = self.api(portail).patch(
+            '/api/django/auth/me/telephone/',
+            {'phone_number': '0612000002'}, format='json')
+        self.assertEqual(resp.status_code, 403, resp.data)
+        self.assertIsNone(self.numero(portail))
+
     def test_corps_vide_refuse_et_anonyme_ecarte(self):
         resp = self.api(self.employee).patch(
             '/api/django/auth/me/telephone/', {}, format='json')
