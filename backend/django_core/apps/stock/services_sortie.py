@@ -6,6 +6,7 @@ chantier, pour que la pose ne ressorte pas les mêmes unités.
 """
 from django.db.models import Q
 
+CLES_DE_SORTIE = ('installation', 'emplacement_source')
 SORTIE_DU_MAGASIN = 'une sortie du magasin ({} sorti(s))'
 
 
@@ -81,12 +82,16 @@ def solder_la_promesse(mouvement, installation):
 class SortieDuMagasin:
     """Une sortie saisie au magasin : contrôlée avant, terminée après.
 
-    ``installation`` : celui de la référence tapée, si c'est exactement celle
-    d'un chantier de la société."""
+    ``installation`` : celui du corps, sinon celui de la référence tapée, si
+    c'est exactement celle d'un chantier de la société. ``emplacement`` : le
+    lieu qui baisse (None : le dépôt principal). ``guidee`` : le corps porte une
+    des clés de sortie."""
 
     def __init__(self, produit, quantite, donnees):
-        self.emplacement, self.reference = None, donnees.get('reference')
-        self.installation = self._chantier_de_la_reference(produit.company)
+        self.emplacement = donnees.get('emplacement_source')
+        self.reference = donnees.get('reference')
+        self.guidee = any(cle in donnees for cle in CLES_DE_SORTIE)
+        self.installation = donnees.get('installation') or self._chantier_de_la_reference(produit.company)
         self._exiger_le_stock(produit, quantite)
 
     def _chantier_de_la_reference(self, company):
@@ -108,6 +113,7 @@ class SortieDuMagasin:
 
     def terminer(self, mouvement):
         """Dans la transaction du mouvement : contexte et promesse."""
-        if self.installation is not None:
+        if self.guidee or self.installation is not None:
             noter_contexte(mouvement, installation=self.installation, emplacement=self.emplacement)
+        if self.installation is not None:
             solder_la_promesse(mouvement, self.installation)

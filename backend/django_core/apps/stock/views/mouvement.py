@@ -12,6 +12,7 @@ from ..erreurs_achats import ConflitEtat, debordement_compteur_en_409
 from ..models import Produit, MouvementStock
 from ..utils.params import choix_ou_400, date_ou_400, id_requete_ou_400
 from ..serializers import MouvementStockSerializer
+from ..serializers_sortie import MouvementSaisiReponse, MouvementSaisiSerializer
 from authentication.permissions import LectureDuModule, IsAdminRole, HasPermissionOrLegacy
 from apps.roles.permissions import DroitDeLaGrille, droits_de_la_grille  # ASEC70
 import logging
@@ -28,7 +29,8 @@ WRITE_ACTIONS = ['create', 'update', 'partial_update']
 
 @extend_schema_view(list=extend_schema(parameters=[P('type_mouvement', STR, False, 'Type de mouvement'),
                                                    P('produit', ID_OU_VIDE, False, 'Produit (id)'),
-                                                   P('date_min', DATE_OU_VIDE), P('date_max', DATE_OU_VIDE)]))
+                                                   P('date_min', DATE_OU_VIDE), P('date_max', DATE_OU_VIDE)]),
+                    create=extend_schema(responses={201: MouvementSaisiReponse}))
 class MouvementStockViewSet(IdempotentCreateMixin, CompanyScopedModelViewSet):  # ACNC22 — rejeu sans doublon
     # ARC4 — sweep : base transverse unique (TenantMixin + ModelViewSet, via
     # CompanyScopedModelViewSet). get_queryset AJOUTE le garde-fou
@@ -60,6 +62,9 @@ class MouvementStockViewSet(IdempotentCreateMixin, CompanyScopedModelViewSet):  
             return [HasPermissionOrLegacy('stock_mouvement')()]
         else:
             return [IsAdminRole()]
+
+    def get_serializer_class(self):
+        return MouvementSaisiSerializer if self.action == 'create' else MouvementStockSerializer
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -295,7 +300,7 @@ class MouvementStockViewSet(IdempotentCreateMixin, CompanyScopedModelViewSet):  
                 quantite_avant=qte_avant, quantite_apres=qte_apres,
                 reference=donnees.get('reference'),
                 note=note, created_by=user,
-                bin_source=donnees.get('bin_source'),
+                emplacement_source=donnees.get('emplacement_source'), bin_source=donnees.get('bin_source'),
                 bin_destination=donnees.get('bin_destination'))
             unite = donnees.get('unite_logistique')
             if unite is not None:
