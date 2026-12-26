@@ -5,7 +5,7 @@ Raccourcis dans une source :
   [[i:<icone>:<taille>]]   icone de trait, couleur du texte (icones : cle de ICO)
   [[bandeau:<titre>|<sous-titre>|<texte du bouton bleu nuit ou vide>]]   bandeau de bureau
   [[rail:<vue active>]]    menu de gauche (Aujourd'hui, Produits, Achats, Mouvements, Inventaire, Plus)
-  [[onglets:<onglet>]]     barre du bas du telephone (Accueil, Chercher, Mes sorties, Plus)
+  [[onglets:<onglet>]]     barre du bas du telephone (Accueil, Chercher, Mes chargements, Plus)
 Premiere ligne d'une source : <!-- titre | largeur | hauteur -->"""
 import re,sys,pathlib
 D=pathlib.Path(__file__).parent
@@ -61,7 +61,7 @@ def rail(a):
         on=n==a;st=f"background: #0c1335; color: #ffffff; font: 600 12px {HK}; box-shadow: 0 6px 14px rgba(12,19,53,0.28)" if on else f"color: #4a5072; font: 500 12px {HK}"
         o+=f'<a href="{f}.dc.html"{" aria-current=page" if on else ""} style="position: relative; width: 76px; height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border-radius: 14px; text-decoration: none; {st}">{ico(i,22,"#e2b54a" if on else "currentColor")}{n}</a>'.replace("aria-current=page",'aria-current="page"')
     return o+"</nav>"
-TEL=[("Accueil","maison","TelAccueil"),("Chercher","loupe","TelProduit"),("Mes sorties","camion","TelSortie"),("Plus","points","TelAccueil")]
+TEL=[("Accueil","maison","TelAccueil"),("Chercher","loupe","TelProduit"),("Mes chargements","camion","TelCharger"),("Plus","points","TelAccueil")]
 def onglets(a):
     o='<nav aria-label="Onglets" style="position: absolute; left: 0; right: 0; bottom: 0; height: 64px; display: flex; background: #ffffff; box-shadow: 0 -1px 0 rgba(12,19,53,0.10)">'
     for n,i,f in TEL:

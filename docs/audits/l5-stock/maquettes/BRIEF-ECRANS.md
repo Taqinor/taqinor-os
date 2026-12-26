@@ -1,4 +1,7 @@
-# Brief par écran (maquettes Stock, 26/12/2026)
+# Brief par écran — BROUILLON 0 (26/12/2026)
+
+> Ce brief a servi au brouillon 0 (`brouillon-0/`). La maquette suit les plans version 2 :
+> `../amelioration/A2-DECISIONS.md` et `../amelioration/A2-ecrans-*.md`.
 
 À lire après `BRIEF-MAQUETTES.md`. Chaque lane ne dessine QUE les écrans de sa mission.
 

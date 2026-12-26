@@ -62,11 +62,17 @@ En-tête
 | D1 | La maquette fait-elle foi pour le module Stock ? | oui, après ses retouches | en attente |
 | D2 | Menu du module : cinq vues (Aujourd'hui, Produits, Achats, Mouvements, Inventaire), le reste sous « Plus » | oui ; rien n'est supprimé | en attente |
 | D3 | Les quatre mots et leur formule : Disponible = En stock − Promis (la quarantaine sort de « En stock ») ; En route = commandes ENVOYÉES seulement, jamais les brouillons | oui, une formule partout | en attente |
-| D4 | Un rôle « Magasinier » (voit tout le stock, reçoit, sort, compte ; aucun prix) | oui : aujourd'hui un compte normal ne voit que Produits et Mouvements | en attente (touche aux droits : à confirmer avant tout code) |
-| D5 | Le technicien valide lui-même la sortie de son chantier au téléphone | oui, sans prix, avec bon de sortie | en attente |
+| D4 | Un rôle « Magasinier » (voit tout le stock, reçoit, sort, compte ; aucun prix) | oui : aujourd'hui un compte normal ne voit que Produits et Mouvements | Reda 26/12 : oui, « Rôle Magasinier + technicien limité » |
+| D5 | Le technicien valide lui-même la sortie de son chantier au téléphone | oui, sans prix, avec bon de sortie | Reda 26/12 : oui, le chargement de SON chantier et le retour de ce qu'il rapporte, sans prix |
 | D6 | « Envoyer au fournisseur » envoie vraiment (courriel ; WhatsApp en un toucher) | oui ; envoi automatique seulement quand la clé existe (D-ADEP-3) | en attente |
 | D7 | Le stock disponible montré dans le choix d'un produit du devis | oui, en lecture, sans bloquer le devis | pris par défaut, réversible |
+| D8 | La veille d'une pose : chargé dans la camionnette ou sorti ? | chargé (la camionnette est un lieu ; seule la pose retire du stock) | Reda 26/12 : « Chargé dans la camionnette » |
+| D9 | Écrans en plus : Rendre, Charger la camionnette, Suivre un numéro de série, Démarrage guidé | les quatre | Reda 26/12 : les quatre |
+| D10 | Article à zéro ou tout promis, et quelqu'un veut le sortir | laisser passer, liste « à vérifier » | Reda 26/12 : « Laisser passer, à vérifier » |
 
 ## 4. Journal du contrat
 - 26/12/2026 — contrat écrit au tour 0 (session cloud). K10 non enregistré : première tâche de la session suivante,
   avant tout code.
+- 26/12/2026 — correction de Reda : plusieurs tours de recherche et d'amélioration AVANT la maquette. Périmètre rouvert
+  par D9 : la liste des écrans passe de 12 à 18 (`amelioration/A2-DECISIONS.md`) ; K4 se lira « 18 / 18 » quand la
+  maquette sera approuvée. D4, D5, D8, D9, D10 répondues.
