@@ -520,6 +520,7 @@ describe('SuiviClient — relecture 3', () => {
     }
     expect(salue({ prenom: 'Riad', nom: 'Fassi', appel: 'Riad' })).toBe('Bonjour Riad')
     expect(salue({ nom: 'Atlas SARL', appel: 'Nadia El Fassi' })).toBe('Bonjour Nadia El Fassi')
+    expect(salue({ nom: 'Atlas SARL', appel: 'Atlas SARL' })).toBe('Bonjour Atlas SARL')
     expect(salue({ nom: 'Atlas SARL', appel: null })).toBe('Bonjour')
   })
 

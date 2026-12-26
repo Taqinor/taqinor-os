@@ -30,6 +30,7 @@ import unicodedata
 
 from core.dates import aujourd_hui_local
 
+from .nom_client import nom_affiche_client
 from .date_de_pose import intervention_de_pose
 from .models import Installation, Intervention
 
@@ -330,16 +331,17 @@ def _mots(texte):
 def _salutation(installation):
     """Salutation de l'en-tête (ACHT1501) ; ``appel`` ``None`` = « Bonjour » seul.
 
-    Entreprise (``type_client``) : la personne « à l'attention de », sinon
-    personne ; la civilité du lead n'est jamais mise devant une raison sociale.
+    Entreprise (``type_client``) : la personne « à l'attention de », sinon le
+    nom enregistré de la société (« Bonjour Atlas SARL ») ; la civilité du lead
+    n'est jamais mise devant une raison sociale.
     Particulier : ni un nom de famille seul, ni « Bonjour Coopérative »."""
     lue = _de_l_entete('salutation_client', installation)
     if not lue:
         return lue
     client = getattr(installation, 'client', None)
     if getattr(client, 'type_client', None) == 'entreprise':
-        contact = client.contact_nom or (client.nom if client.raison_sociale_a_confirmer else '')
-        return {**lue, 'civilite': None, 'prenom': None, 'appel': (contact or '').strip() or None}
+        nom = (client.contact_nom or '').strip() or nom_affiche_client(client.prenom, client.nom)
+        return {**lue, 'civilite': None, 'prenom': None, 'appel': nom or None}
     prenom = lue.get('prenom')
     if not lue.get('civilite') and (not prenom or MOTS_DE_SOCIETE.intersection(_mots(prenom)[:1])):
         lue = {**lue, 'appel': None}

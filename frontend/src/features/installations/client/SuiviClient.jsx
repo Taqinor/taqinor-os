@@ -57,7 +57,7 @@ const ROLES = new Set(['responsable', 'admin', 'administrateur', 'administratric
 const estPrenom = (p) => typeof p === 'string' && p.trim() !== '' && !ROLES.has(p.trim().toLowerCase())
 
 // ACHT1406 écart 3 / ACHT1501 — le serveur décide qui saluer (`salutation_client.appel` :
-// « M. Bennani », le prénom, ou la personne à joindre dans l'entreprise). Nul : « Bonjour »
+// « M. Bennani », le prénom, la personne à joindre ou le nom de l'entreprise). Nul : « Bonjour »
 // seul, sans virgule ; `client_nom` n'est jamais lu pour saluer.
 const appelClient = (salutation) => (typeof salutation?.appel === 'string' ? salutation.appel.trim() : '')
 
