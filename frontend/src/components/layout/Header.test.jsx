@@ -507,13 +507,22 @@ describe('Header — « ? Aide » (PEM33)', () => {
   })
 })
 
-/* PEM42 (constat C-12) — au téléphone, l'entrée du référent écrasait le titre de page (2 px mesurés à 390 px). */
+/* PEM42 (constat C-12) — au téléphone, l'entrée du référent écrasait le titre de page (2 px mesurés à 390 px). La feuille
+   est analysée par le moteur CSS (jsdom), ses règles du bloc téléphone sont APPLIQUÉES au DOM, et on lit le style calculé. */
 describe('en-tête du téléphone : l’entrée du référent laisse sa place au titre', () => {
-  const feuille = readFileSync(`${globalThis.process.cwd()}/src/styles/deploy/12-progression-mobile.css`, 'utf8')
-  const bloc = feuille.split('@media (max-width: 767px)').find((b) => b.includes('data-acces-referent'))
+  // Les règles du bloc `max-width: 767px` qui parlent de l'entrée du référent (jsdom n'évalue pas les media queries).
+  function reglesTelephone() {
+    const entiere = document.createElement('style')
+    entiere.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/deploy/12-progression-mobile.css`, 'utf8')
+    document.head.appendChild(entiere)
+    const bloc = [...entiere.sheet.cssRules].find((r) => r.media?.mediaText.includes('max-width: 767px')
+      && r.cssText.includes('data-acces-referent'))
+    entiere.remove()
+    return [...(bloc?.cssRules ?? [])].map((r) => r.cssText).filter((t) => t.includes('[data-')).join('\n')
+  }
 
   it('les règles sont bornées au téléphone, là où le tiroir écrit l’entrée', () => {
-    expect(bloc).toBeTruthy()
+    expect(reglesTelephone()).toContain('data-acces-referent')
   })
 
   it.each([
@@ -521,7 +530,7 @@ describe('en-tête du téléphone : l’entrée du référent laisse sa place au
     ['référent et « ? Aide »', true, { '.header-brand': 'none', '[data-acces-referent]': 'none', '[data-aide-bouton]': 'inline-block' }],
   ])('%s', (_nom, aide, attendu) => {
     const style = document.createElement('style')
-    style.textContent = bloc.match(/^\s*\.header:has\(\[data-[^{]*\{[^}]*\}/gm).join('\n')
+    style.textContent = reglesTelephone()
     document.head.appendChild(style)
     try {
       const { container } = render(<header className="header"><span className="header-brand" />
