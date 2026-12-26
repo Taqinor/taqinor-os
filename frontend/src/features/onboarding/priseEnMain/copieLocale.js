@@ -61,13 +61,13 @@ export async function rejouerOuvertures(envoyer) {
 }
 
 // Les saisies de la file du chantier qui prouvent chaque geste : toutes, sur une même intervention.
-// La consommation n'y est pas : le serveur ne l'accorde qu'une fois validée, et valider demande du réseau.
 const OPS_DU_GESTE = {
   cocher_materiel: ['intervention.confirmer_charge'], // une case cochée ne fait pas le geste
   pointer_arrivee: ['intervention.checkin'],
   signer_securite: ['intervention.signer_safety'],
   prendre_photos: ['intervention.photo'],
   scanner_series: ['intervention.serial'],
+  noter_consommation: ['intervention.consommation_ligne'], // la validation reste au bureau
   signaler_reserve: ['intervention.reserve'],
   signer_fin_journee: ['intervention.retour', 'intervention.signer_client'],
   cloturer_chantier: ['intervention.terminer'],
