@@ -61,6 +61,14 @@ describe('Référent — son écran', () => {
     expect(container.textContent).toContain('4 sur 6')
   })
 
+  it('au téléphone, sans numéro : une phrase utile, jamais un bouton mort', async () => {
+    telephone.mockReturnValue(true)
+    lireSuivi.mockResolvedValue(avec({ ...anas, employe: { ...anas.employe, telephone: null } }))
+    page()
+    expect(await screen.findByText('Pas encore de numéro pour Anas : il s’ajoute dans « Mes préférences ».')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Appeler|WhatsApp/ })).toBeNull()
+  })
+
   it('le geste bloqué se rappelle par sa clé', async () => {
     relancerGeste.mockResolvedValue(anas)
     page()

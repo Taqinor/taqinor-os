@@ -147,11 +147,13 @@ function Suivi({ fiche, onFiche, telephone }) {
     </section>
   )
 
-  const contacts = employe.telephone && (
+  const contacts = employe.telephone ? (
     <div className="flex gap-2">
       <a href={telHref(employe.telephone)} className={`${BOUTON} !min-h-12 flex-1`}><Phone size={18} aria-hidden="true" />Appeler {nom}</a>
       <a href={waHref(employe.telephone)} target="_blank" rel="noreferrer" className={`${BOUTON} !min-h-12 flex-1`}><MessageCircle size={18} aria-hidden="true" />WhatsApp {nom}</a>
     </div>
+  ) : (
+    <p className="m-0 text-sm text-[color:var(--d)]">Pas encore de numéro pour {nom} : il s’ajoute dans « Mes préférences ».</p>
   )
 
   if (telephone) {

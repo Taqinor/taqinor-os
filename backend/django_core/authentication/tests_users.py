@@ -565,3 +565,93 @@ class TestRoleAssignmentGuards(TestCase):
         self.assertEqual(resp.status_code, 200, resp.data)
         self.target.refresh_from_db()
         self.assertEqual(self.target.role_id, self.resp_role.id)
+
+
+class TestTelephoneDuCompte(TestCase):
+    """Le numéro du compte : saisi par le Directeur (création, modification) ou
+    par l'employé lui-même dans « Mes préférences », validé côté serveur."""
+
+    def setUp(self):
+        self.company = Company.objects.create(nom='Tel Co', slug='tel-co')
+        self.admin_role = Role.objects.create(
+            company=self.company, nom='Administrateur',
+            permissions=ALL_PERMISSIONS, est_systeme=True,
+        )
+        self.admin = User.objects.create_user(
+            username='tel_admin', password='x', role=self.admin_role,
+            role_legacy='admin', company=self.company,
+        )
+        self.employee = User.objects.create_user(
+            username='tel_one', password='x', role_legacy='normal',
+            company=self.company,
+        )
+
+    def api(self, user):
+        client = APIClient()
+        client.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+        return client
+
+    def numero(self, user):
+        user.refresh_from_db()
+        return user.phone_number
+
+    def test_le_directeur_le_saisit_a_la_creation(self):
+        resp = self.api(self.admin).post('/api/django/users/', {
+            'username': 'tel_neuf', 'password': 'Nouv-Compte-2026!',
+            'phone_number': '06 61 85 04 10'}, format='json')
+        self.assertEqual(resp.status_code, 201, resp.data)
+        self.assertEqual(
+            User.objects.get(username='tel_neuf').phone_number, '0661850410')
+
+    def test_le_directeur_le_modifie_puis_l_efface(self):
+        url = f'/api/django/users/{self.employee.id}/'
+        api = self.api(self.admin)
+        resp = api.patch(
+            url, {'phone_number': '+212 (6) 61-85.04.10'}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(resp.data['phone_number'], '+212661850410')
+        resp = api.patch(url, {'phone_number': ''}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertIsNone(self.numero(self.employee))
+
+    def test_format_refuse_avec_un_message_clair(self):
+        for saisie in ('mon numéro', '12', '0661 85 04 10 / 0522', '1' * 20):
+            with self.subTest(saisie=saisie):
+                for client, verbe, url in (
+                        (self.api(self.admin), 'patch',
+                         f'/api/django/users/{self.employee.id}/'),
+                        (self.api(self.employee), 'patch',
+                         '/api/django/auth/me/telephone/')):
+                    resp = getattr(client, verbe)(
+                        url, {'phone_number': saisie}, format='json')
+                    self.assertEqual(resp.status_code, 400, resp.data)
+                    self.assertIn(
+                        'Numéro de téléphone invalide',
+                        str(resp.data['phone_number']))
+                self.assertFalse(self.numero(self.employee))
+
+    def test_l_employe_saisit_le_sien_et_lui_seul(self):
+        api = self.api(self.employee)
+        resp = api.patch('/api/django/auth/me/telephone/', {
+            'phone_number': '06 12 00 00 01', 'id': self.admin.id},
+            format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(resp.data, {'phone_number': '0612000001'})
+        self.assertEqual(self.numero(self.employee), '0612000001')
+        self.assertIsNone(self.numero(self.admin))
+        self.assertEqual(
+            api.get('/api/django/auth/me/').data['phone_number'], '0612000001')
+        resp = api.patch('/api/django/auth/me/telephone/',
+                         {'phone_number': None}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertIsNone(self.numero(self.employee))
+
+    def test_corps_vide_refuse_et_anonyme_ecarte(self):
+        resp = self.api(self.employee).patch(
+            '/api/django/auth/me/telephone/', {}, format='json')
+        self.assertEqual(resp.status_code, 400, resp.data)
+        resp = APIClient().patch(
+            '/api/django/auth/me/telephone/', {'phone_number': ''},
+            format='json')
+        self.assertEqual(resp.status_code, 401)

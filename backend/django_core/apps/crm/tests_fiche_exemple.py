@@ -188,7 +188,32 @@ class CreationTests(SocleExemple):
         self.employe.save()
         fiche = self.api.post(URL).json()['fiche']
         self.assertIsNone(fiche['telephone'])
-        self.assertIn('numéro', fiche['avis'])
+        self.assertIn('« Mes préférences »', fiche['avis'])
+        self.assertNotIn('retirez', fiche['avis'])
+
+    def test_le_numero_suit_le_compte_sans_reprendre_la_fiche(self):
+        self.employe.phone_number = ''
+        self.employe.save()
+        lead = self.creer()
+        collegue = self.compte('collegue', 'Commercial responsable',
+                               phone_number='+212612000002')
+        autre, _ = services.creer_exemple(collegue)
+        self.employe.phone_number = '+212612000001'
+        self.employe.save(update_fields=['phone_number'])
+        fiche = self.api.get(URL).json()['fiche']
+        self.assertEqual(
+            (fiche['lead'], fiche['telephone'], fiche['avis']),
+            (lead.pk, '+212612000001', None))
+        relu = Lead.all_objects.get(pk=lead.pk)
+        self.assertEqual(relu.whatsapp, '+212612000001')
+        self.assertEqual(
+            Client.all_objects.get(pk=relu.client_id).telephone,
+            '+212612000001')
+        self.assertEqual(
+            Lead.all_objects.get(pk=autre.pk).telephone, '+212612000002')
+        self.employe.phone_number = None
+        self.employe.save()
+        self.assertIsNone(Lead.all_objects.get(pk=lead.pk).telephone)
 
     def test_premiere_de_sa_file_et_hors_du_compte(self):
         vrai = Lead.objects.create(

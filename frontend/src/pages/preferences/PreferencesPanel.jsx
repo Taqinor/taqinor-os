@@ -22,6 +22,8 @@ import {
 // finirait en `<link rel="modulepreload">` sur chaque page.
 import { Segmented } from '../../ui/Segmented'
 import { Switch } from '../../ui/Switch'
+import { Input } from '../../ui/Input'
+import { Button } from '../../ui/Button'
 import { ThemeToggle } from '../../design/ThemeToggle'
 import { useDensity } from '../../design/theme-context'
 import { moduleConfigs } from '../../router/moduleRoutes'
@@ -134,6 +136,55 @@ function CalendrierHegirienToggle() {
   )
 }
 
+// Le numéro du compte, côté serveur : c'est lui que servent les boutons Appeler
+// et WhatsApp (référent, employé, fiche d'exemple). Le serveur valide le format.
+function MonTelephone() {
+  const dispatch = useDispatch()
+  const actuel = useSelector((s) => s.auth.user?.phone_number) || ''
+  const [saisie, setSaisie] = useState(null)
+  const [etat, setEtat] = useState({ envoi: false, fait: false, refus: null })
+
+  const enregistrer = async (e) => {
+    e.preventDefault()
+    setEtat({ envoi: true, fait: false, refus: null })
+    try {
+      await api.patch('/auth/me/telephone/', { phone_number: saisie ?? actuel })
+      await dispatch(fetchMe())
+      setSaisie(null)
+      setEtat({ envoi: false, fait: true, refus: null })
+    } catch (err) {
+      const dit = err.response?.data?.phone_number
+      setEtat({ envoi: false, fait: false, refus: [dit].flat().filter(Boolean).join(' ') || 'Numéro non enregistré. Réessayez.' })
+    }
+  }
+
+  return (
+    <form onSubmit={enregistrer}>
+      <label htmlFor="pref-telephone" className="mb-1.5 block text-sm font-semibold text-foreground">
+        Mon numéro de téléphone
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <Input
+          id="pref-telephone"
+          type="tel"
+          autoComplete="tel"
+          value={saisie ?? actuel}
+          onChange={(e) => { setSaisie(e.target.value); setEtat({ envoi: false, fait: false, refus: null }) }}
+          aria-invalid={etat.refus ? true : undefined}
+          className="min-h-11 min-w-0 flex-1" />
+        <Button type="submit" variant="outline" disabled={etat.envoi} className="min-h-11">
+          Enregistrer mon numéro
+        </Button>
+      </div>
+      <p className="mt-1 text-xs text-muted-foreground">
+        Il sert aux boutons Appeler et WhatsApp entre vous et la personne qui vous accompagne.
+      </p>
+      {etat.fait && <p role="status" className="mt-1 text-xs text-foreground">Numéro enregistré.</p>}
+      {etat.refus && <p role="alert" className="mt-1 text-xs text-destructive">{etat.refus}</p>}
+    </form>
+  )
+}
+
 const DENSITY_OPTIONS = [
   { value: 'comfortable', label: 'Confort' },
   { value: 'compact', label: 'Compact' },
@@ -208,12 +259,14 @@ export default function PreferencesPanel({ open, onOpenChange }) {
         <DialogHeader>
           <DialogTitle>Mes préférences</DialogTitle>
           <DialogDescription>
-            Personnalisez votre espace. Chaque réglage est propre à votre compte
-            et persiste sur cet appareil.
+            Personnalisez votre espace. Votre numéro suit votre compte ; les autres
+            réglages restent sur cet appareil.
           </DialogDescription>
         </DialogHeader>
 
         <div className="flex flex-col gap-5">
+          <MonTelephone />
+
           <div>
             <div className="mb-1.5 text-sm font-semibold text-foreground">Thème</div>
             <ThemeToggle />

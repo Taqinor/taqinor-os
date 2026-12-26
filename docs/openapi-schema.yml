@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5467, operations: 8347, components: 4212}
+counts: {paths: 5471, operations: 8355, components: 4215}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -478,6 +478,7 @@ operations:
 - get /api/django/auth/me/ -> django_auth_me_retrieve
 - patch /api/django/auth/me/calendrier-hegirien/ -> django_auth_me_calendrier_hegirien_partial_update
 - patch /api/django/auth/me/langue/ -> django_auth_me_langue_partial_update
+- patch /api/django/auth/me/telephone/ -> django_auth_me_telephone_partial_update
 - post /api/django/auth/mobile-home-route/ -> django_auth_mobile_home_route_create
 - post /api/django/auth/register-company/ -> django_auth_register_company_create
 - get /api/django/auth/sessions/ -> django_auth_sessions_list
@@ -1035,6 +1036,9 @@ operations:
 - post /api/django/crm/experiences-cadence/ -> django_crm_experiences_cadence_create
 - get /api/django/crm/experiences-cadence/{id}/ -> django_crm_experiences_cadence_retrieve
 - patch /api/django/crm/experiences-cadence/{id}/ -> django_crm_experiences_cadence_partial_update
+- delete /api/django/crm/fiche-exemple/ -> django_crm_fiche_exemple_destroy
+- get /api/django/crm/fiche-exemple/ -> django_crm_fiche_exemple_retrieve
+- post /api/django/crm/fiche-exemple/ -> django_crm_fiche_exemple_create
 - get /api/django/crm/forecast-entries/ -> django_crm_forecast_entries_list
 - post /api/django/crm/forecast-entries/ -> django_crm_forecast_entries_create
 - delete /api/django/crm/forecast-entries/{id}/ -> django_crm_forecast_entries_destroy
@@ -4699,6 +4703,7 @@ operations:
 - get /api/v1/auth/me/ -> v1_auth_me_retrieve
 - patch /api/v1/auth/me/calendrier-hegirien/ -> v1_auth_me_calendrier_hegirien_partial_update
 - patch /api/v1/auth/me/langue/ -> v1_auth_me_langue_partial_update
+- patch /api/v1/auth/me/telephone/ -> v1_auth_me_telephone_partial_update
 - post /api/v1/auth/mobile-home-route/ -> v1_auth_mobile_home_route_create
 - post /api/v1/auth/register-company/ -> v1_auth_register_company_create
 - get /api/v1/auth/sessions/ -> v1_auth_sessions_list
@@ -5256,6 +5261,9 @@ operations:
 - post /api/v1/crm/experiences-cadence/ -> v1_crm_experiences_cadence_create
 - get /api/v1/crm/experiences-cadence/{id}/ -> v1_crm_experiences_cadence_retrieve
 - patch /api/v1/crm/experiences-cadence/{id}/ -> v1_crm_experiences_cadence_partial_update
+- delete /api/v1/crm/fiche-exemple/ -> v1_crm_fiche_exemple_destroy
+- get /api/v1/crm/fiche-exemple/ -> v1_crm_fiche_exemple_retrieve
+- post /api/v1/crm/fiche-exemple/ -> v1_crm_fiche_exemple_create
 - get /api/v1/crm/forecast-entries/ -> v1_crm_forecast_entries_list
 - post /api/v1/crm/forecast-entries/ -> v1_crm_forecast_entries_create
 - delete /api/v1/crm/forecast-entries/{id}/ -> v1_crm_forecast_entries_destroy
@@ -10951,6 +10959,8 @@ components:
 - CrmDispatchReglagesReponse
 - CrmEquipeStatistiques
 - CrmEquipesStatistiques
+- CrmFicheExemple
+- CrmFicheExempleDetail
 - CrmInitialiserRelanceRequestCadenceEnum
 - CrmInitialiserRelanceRequestRequest
 - CrmJournalRelance
@@ -11974,6 +11984,7 @@ components:
 - MonEquipePortailInviterRoleEnum
 - MonEquipePortailLigne
 - MonEquipePortailLigneRequest
+- MonTelephoneReponse
 - MonitoringAbonnementResilierRequest
 - MonitoringConfig
 - MonitoringConfigRequest

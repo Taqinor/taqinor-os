@@ -9,6 +9,7 @@ from core.champs_stricts import (
 from core.unicite import UniciteEn409Mixin
 from .equipes_structure import recalculer_hierarchie
 from .models import CustomUser, Company, UserSession
+from .telephone import TelephoneChamp
 
 
 class CompanySerializer(serializers.ModelSerializer):
@@ -252,6 +253,7 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
     # api-fuzz-full 28/10 : une ``fonction`` (ou un rôle) inconnue répond 404,
     # doublon de nom compris (l'id inconnu l'emporte, ``IdInconnu404Mixin``).
     password = ChaineStricte(write_only=True, required=False)
+    phone_number = TelephoneChamp(required=False)
     company_nom = serializers.CharField(
         source='company.nom', read_only=True,
         allow_null=True,
@@ -334,7 +336,7 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
             'id', 'username', 'email', 'first_name', 'last_name',
             'role', 'role_nom', 'role_legacy', 'menu_tier', 'permissions',
             'modules_desactives',
-            'poste',
+            'poste', 'phone_number',
             'fonction', 'fonction_intitule', 'departement_id', 'departement_nom',
             'avatar_key', 'avatar_url',
             'supervisor', 'supervisor_nom',
