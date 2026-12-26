@@ -32,8 +32,10 @@ from ..erreurs_achats import ConflitEtat, IntrouvableMetier
 from ..models import Produit, Categorie, Fournisseur, MouvementStock, EmplacementStock, RegleCodeBarres
 from ..serializers import ProduitSerializer, PrixFournisseurSerializer
 from ..permissions import (MasqueAchatRapportsProduitMixin, MasquePrixVenteProduitMixin, PeutSupprimerStock,
-                           PeutVoirPrixAchat, cache_prix_vente)  # D-ACAL-152
+                           PeutVoirPrixAchat, cache_montants_achat, cache_prix_vente)  # D-ACAL-152
 from apps.roles.permissions import DroitDeLaGrille, droits_de_la_grille  # ASEC70
+from ..droits_magasin import PeutSortirDuStock
+from ..rebut_produit import rebuter_le_produit
 from authentication.permissions import (
     LectureDuModule,
     IsAdminRole,
@@ -149,6 +151,7 @@ LIGNE_INVENTAIRE = corps('ProduitInventaireLigneCorps',
 
 from .fournisseur_scm import ScmProduitTcoMixin  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
 from .negoce import AtpProduitMixin  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
+from .promis import QuantitesProduitMixin  # noqa: E402 — fin de module (anti-cycle)
 
 
 def _texte_champ(valeur):
@@ -293,7 +296,7 @@ def _references_vivantes(produit, exclure=(), avec_protegees=True):
     comptes = {}
 
     def _ajoute(modele, nombre):
-        if modele is Produit or modele in exclure or not nombre:
+        if modele._meta.model_name in ('produit', 'profilarticle') or modele in exclure or not nombre:
             return
         cle = (str(modele._meta.verbose_name),
                str(modele._meta.verbose_name_plural))
@@ -333,8 +336,13 @@ def _texte_references(comptes):
                                                    P('show_archived', STR, False,
                                                      'true pour inclure les produits archivés', ['true', 'false']),
                                                    P('entite', ID_OU_VIDE, False,
-                                                     'Filtre optionnel par entité juridique (NTADM2)')]))
-class ProduitViewSet(MasquePrixVenteProduitMixin,  # D-ACAL-152 — prix de vente masqués
+                                                     'Filtre optionnel par entité juridique (NTADM2)'),
+                                                   P('etat', STR, False, 'État de stock de l\'article',
+                                                     ['a_commander', 'bas_en_route', 'bon',
+                                                      'seuil_a_definir']),
+                                                   P('emplacement', INT, False,
+                                                     'Id d\'un lieu : seuls les articles présents dans ce lieu')]))
+class ProduitViewSet(QuantitesProduitMixin, MasquePrixVenteProduitMixin,  # D-ACAL-152 — prix de vente masqués
                      MasqueAchatRapportsProduitMixin, ScmProduitTcoMixin, AtpProduitMixin, EntiteScopeMixin,
                      IdempotentCreateMixin, CompanyScopedModelViewSet):
     # YOPSB13 — le FournisseurSerializer imbriqué (ProduitSerializer.fournisseur)
@@ -349,7 +357,8 @@ class ProduitViewSet(MasquePrixVenteProduitMixin,  # D-ACAL-152 — prix de vent
     # APRF32 — `company` et `unite` chargés avec la ligne : le sérialiseur lit
     # `obj.unite` / `obj.company` (libellé d'unité) sans requête par produit.
     queryset = Produit.objects.select_related(
-        'categorie', 'fiche_technique', 'company', 'unite').prefetch_related(
+        'profil_stock', 'categorie', 'fiche_technique', 'company', 'unite'
+    ).prefetch_related(
         Prefetch(
             'fournisseur',
             queryset=Fournisseur.objects.annotate(
@@ -366,7 +375,7 @@ class ProduitViewSet(MasquePrixVenteProduitMixin,  # D-ACAL-152 — prix de vent
     filter_backends = [RechercheProduitSansAccents, filters.OrderingFilter]
     search_fields = ['nom', 'sku', 'description', 'categorie__nom']
     ordering_fields = [
-        'nom', 'quantite_stock', 'prix_vente', 'date_creation'
+        'nom', 'quantite_stock', 'prix_vente', 'date_creation', 'disponible'
     ]
     ordering = ['nom']
 
@@ -395,7 +404,7 @@ class ProduitViewSet(MasquePrixVenteProduitMixin,  # D-ACAL-152 — prix de vent
                 # l'@action, sinon repli IsAdminRole.
                 'utilise_dans',
                 # NTDST10 — `atp` est LECTURE SEULE (aucun prix, aucun coût).
-                'atp',
+                'atp', 'promis', 'compteurs',
                 # NTRET17 — étiquette PRIX de rayon : impression, LECTURE
                 # SEULE, jamais de prix d'achat (même garde qu'`etiquettes`).
                 'etiquettes_prix',
@@ -422,22 +431,22 @@ class ProduitViewSet(MasquePrixVenteProduitMixin,  # D-ACAL-152 — prix de vent
             return [PRODUIT_CREATE_PERMISSION()]
         elif self.action in WRITE_ACTIONS + [
                 'bulk', 'rebuter', 'decoupes', 'photo']:
-            # XSTK16/ADRG45 — rebut et découpe sont des MOUVEMENTS (`stock_mouvement`) ; `get_permissions`
+            # XSTK16/ADRG45 — rebut et découpe sortent du stock (le magasin) ; `get_permissions`
             # prime sur le `permission_classes` de l'@action (sinon repli IsAdminRole).
             # APX18 — `photo` (poser/retirer la photo produit) EST une écriture catalogue :
             # même garde `stock_modifier` (sinon repli IsAdminRole, photo impossible).
-            return [HasPermissionOrLegacy('stock_mouvement' if self.action in ('rebuter', 'decoupes')
-                                          else 'stock_modifier')()]
+            return [PeutSortirDuStock() if self.action in ('rebuter', 'decoupes')
+                    else HasPermissionOrLegacy('stock_modifier')()]
         elif self.action in ('destroy', 'force_delete'):  # ADRG44 : destroy suit `stock_supprimer`
             return [PeutSupprimerStock() if self.action == 'destroy' else IsAdminRole()]
         elif self.action == 'emplacements':
             # AAPV74 (rejeu 08/11) — la ventilation par emplacement alimente le
             # dialogue « Transférer » : même droit que le transfert lui-même
-            # (`stock_mouvement`, cf. TransfertStockViewSet). Aucun prix ni
+            # (`stock_magasin`, cf. TransfertStockViewSet). Aucun prix ni
             # valorisation dans la réponse (`stock_breakdown`), donc rien à
             # masquer. Cas explicite OBLIGATOIRE (sinon repli IsAdminRole →
             # un responsable ne voyait que « dispo 0 »).
-            return [HasPermissionOrLegacy('stock_mouvement')()]
+            return [HasPermissionOrLegacy('stock_magasin')()]
         elif self.action in ('prix_fournisseurs', 'historique_prix'):
             # AUD213 — cette action ne renvoie QUE des prix d'ACHAT (et leurs
             # paliers) : même gate `prix_achat_voir` que le ViewSet dédié et
@@ -716,13 +725,13 @@ class ProduitViewSet(MasquePrixVenteProduitMixin,  # D-ACAL-152 — prix de vent
 
     @extend_schema(request=ProduitDecoupeCorps,
                    responses={200: corps('ProduitDecoupeReponse', reference=serializers.CharField(),
-                                         valeur_transferee=serializers.CharField(),
-                                         cout_unitaire=serializers.CharField(),
+                                         valeur_transferee=serializers.CharField(required=False),
+                                         cout_unitaire=serializers.CharField(required=False),
                                          produit_source_quantite_stock=serializers.IntegerField(),
                                          produit_cible_quantite_stock=serializers.IntegerField(),
                                          numero_lot=serializers.CharField(allow_null=True))})
     @action(detail=False, methods=['post'], url_path='decoupes',  # headless: D-ENF15-STOCK-22
-            permission_classes=[HasPermissionOrLegacy('stock_mouvement')])
+            permission_classes=[PeutSortirDuStock])
     def decoupes(self, request):
         """XSTK16 — découpe/reconditionnement : débite `produit_source` et
         crédite `produit_cible` (peut être le même SKU) en transférant la
@@ -730,7 +739,8 @@ class ProduitViewSet(MasquePrixVenteProduitMixin,  # D-ACAL-152 — prix de vent
         "produit_cible", "quantite_produite", "emplacement" (optionnel),
         "lot_source" (optionnel, id LotEntrepot)}. Réponse 200 (jamais 201 :
         aucune ressource n'est créée sous une URL). Produit/lot/emplacement
-        inconnu : 404 ; stock ou lot insuffisant : 409."""
+        inconnu : 404 ; stock ou lot insuffisant : 409. ``valeur_transferee``
+        et ``cout_unitaire`` : seulement avec ``prix_achat_voir``."""
         from ..services import decouper_produit
         company = request.user.company
         saisie = valider_corps(ProduitDecoupeCorps, request)
@@ -765,10 +775,12 @@ class ProduitViewSet(MasquePrixVenteProduitMixin,  # D-ACAL-152 — prix de vent
                 emplacement=emplacement, lot_source=lot_source)
         except ValueError as exc:  # stock / lot insuffisant, lot périmé ou bloqué : refus d'état
             raise ConflitEtat(detail=str(exc)) from exc
+        couts = {} if cache_montants_achat(request) else {
+            'valeur_transferee': str(result['valeur_transferee']),
+            'cout_unitaire': str(result['cout_unitaire'])}
         return Response({
             'reference': result['reference'],
-            'valeur_transferee': str(result['valeur_transferee']),
-            'cout_unitaire': str(result['cout_unitaire']),
+            **couts,
             'produit_source_quantite_stock': result['produit_source'].quantite_stock,
             'produit_cible_quantite_stock': result['produit_cible'].quantite_stock,
             'numero_lot': result['numero_lot'],
@@ -812,7 +824,7 @@ class ProduitViewSet(MasquePrixVenteProduitMixin,  # D-ACAL-152 — prix de vent
 
     @extend_schema(responses=LISTE)
     @action(detail=True, methods=['get'], url_path='emplacements',
-            permission_classes=[HasPermissionOrLegacy('stock_mouvement')])
+            permission_classes=[HasPermissionOrLegacy('stock_magasin')])
     def emplacements(self, request, *args, **kwargs):
         """N15 — ventilation du stock de ce produit par emplacement (le dépôt
         principal détient le reste = total − somme des autres)."""
@@ -1770,7 +1782,7 @@ class ProduitViewSet(MasquePrixVenteProduitMixin,  # D-ACAL-152 — prix de vent
                                  reference_chantier=serializers.CharField(required=False, allow_blank=True,
                                                                           allow_null=True, max_length=100)),
                    responses={201: corps('ProduitRebutReponse', mouvement_id=serializers.IntegerField(),
-                                         valeur_perdue=serializers.CharField())})
+                                         valeur_perdue=serializers.CharField(required=False))})
     @action(detail=True, methods=['post'], url_path='rebuter')
     def rebuter(self, request, *args, **kwargs):
         """XSTK10 — met au rebut une quantité de ce produit (casse/obsolète/
@@ -1778,57 +1790,8 @@ class ProduitViewSet(MasquePrixVenteProduitMixin,  # D-ACAL-152 — prix de vent
         "obsolete"|"perime"|"vol"|"defaut"|"erreur"|"autre",
         "emplacement": id (optionnel), "reference_chantier": str
         (optionnel)}``. Motif obligatoire ; respecte le garde de stock
-        négatif (XSTK8)."""
-        produit = self.get_object()
-        # ENF11 : corps non objet, motif non texte, emplacement illisible ou
-        # référence trop longue (> 100) = 400, jamais une 500.
-        # ENF11 (nocturne 15/10) — entier JSON >= 1 et motif de l'énumération
-        # PUBLIÉE (400 sinon) ; casier inconnu 404 ; refus du service = état (409).
-        donnees = request.data if isinstance(request.data, dict) else {}
-        quantite = donnees.get('quantite')
-        if isinstance(quantite, bool) or not isinstance(quantite, int) or quantite < 1:
-            return Response(
-                {'detail': 'Quantité invalide.'},
-                status=status.HTTP_400_BAD_REQUEST)
-        motif = donnees.get('motif')
-        if motif not in MouvementStock.MotifRebut.values:
-            return Response(
-                {'detail': 'Le motif est obligatoire (valeur de la liste publiée).'},
-                status=status.HTTP_400_BAD_REQUEST)
-        reference = donnees.get('reference_chantier')
-        if reference is not None and (
-                not isinstance(reference, str) or len(reference) > 100):
-            return Response(
-                {'detail': 'reference_chantier : texte de 100 caractères max.'},
-                status=status.HTTP_400_BAD_REQUEST)
-
-        emplacement = None
-        emplacement_id = donnees.get('emplacement')
-        if emplacement_id is not None:
-            if isinstance(emplacement_id, bool) or not isinstance(emplacement_id, int):
-                return Response({'detail': 'Emplacement : identifiant entier attendu.'},
-                                status=status.HTTP_400_BAD_REQUEST)
-            emplacement = EmplacementStock.objects.filter(
-                company=request.user.company, id=id_corps(emplacement_id)).first()
-            if emplacement is None:
-                return Response(
-                    {'detail': 'Emplacement introuvable.'},
-                    status=status.HTTP_404_NOT_FOUND)
-
-        from ..services import rebuter_produit
-        try:
-            result = rebuter_produit(
-                company=request.user.company, produit=produit,
-                quantite=quantite, motif=motif, user=request.user,
-                emplacement=emplacement, reference_chantier=reference)
-        except ValueError as exc:
-            return Response(
-                {'detail': str(exc)}, status=status.HTTP_409_CONFLICT)
-
-        return Response({
-            'mouvement_id': result['mouvement'].id,
-            'valeur_perdue': str(result['valeur_perdue']),
-        }, status=status.HTTP_201_CREATED)
+        négatif (XSTK8). ``valeur_perdue`` : seulement avec ``prix_achat_voir``."""
+        return rebuter_le_produit(self, request)
 
     @extend_schema(parameters=[P('date_debut', DATE), P('date_fin', DATE)], responses=LISTE)
     @action(detail=False, methods=['get'], url_path='rapport-pertes')

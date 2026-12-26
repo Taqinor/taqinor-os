@@ -13,10 +13,14 @@ Run :
     python manage.py test apps.installations.tests_fg323_serie_entrepot -v2
 """
 import itertools
+import json
 from decimal import Decimal
+from pathlib import Path
 
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -140,6 +144,47 @@ class TestSerieEntrepot(TestCase):
         results = resp.data.get('results', resp.data)
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0]['numero_serie'], 'B')
+
+    def _serie(self, numero, **champs):
+        return SerieEntrepot.objects.create(
+            company=self.company, produit=self.produit, numero_serie=numero, **champs)
+
+    def test_filtre_illisible_refuse(self):
+        for filtre in ('produit=abc', 'emplacement=null', 'statut=perdu'):
+            r = self.api.get(f'{BASE}/series-entrepot/?{filtre}')
+            self.assertEqual(r.status_code, 400, filtre)
+        self.assertEqual(self.api.get(f'{BASE}/series-entrepot/?statut=').status_code, 200)
+
+    def test_noms_du_chantier_et_de_l_emplacement(self):
+        chemin = Path(__file__).parent / 'contract_samples' / 'series_d_un_article.json'
+        modele = json.loads(chemin.read_text(encoding='utf-8'))['exemple']['results'][0]
+        nomme = make_installation(self.company, 'NOM1')
+        sans_client = Installation.objects.create(
+            company=self.company, reference='NOM2')
+        self._serie('N1', installation=nomme, emplacement=self.emp)
+        self._serie('N2', installation=sans_client)
+        self._serie('N3')
+        resp = self.api.get(f'{BASE}/series-entrepot/?produit={self.produit.id}')
+        lignes = {r['numero_serie']: r for r in resp.data['results']}
+        self.assertEqual(list(lignes['N1']), list(modele))
+        self.assertEqual(
+            [(lignes[n]['installation_nom'], lignes[n]['emplacement_nom'])
+             for n in ('N1', 'N2', 'N3')],
+            [('Test Client', 'Dépôt'), ('NOM2', None), (None, None)])
+        self.assertNotIn('prix', json.dumps(resp.json()))
+
+    def test_pas_de_requete_par_ligne(self):
+        def requetes():
+            with CaptureQueriesContext(connection) as ctx:
+                self.api.get(f'{BASE}/series-entrepot/')
+            return len(ctx)
+        self._serie('Q0', installation=make_installation(self.company, 'Q0'),
+                    emplacement=self.emp)
+        une = requetes()
+        for n in range(1, 4):
+            self._serie(f'Q{n}', installation=make_installation(self.company, f'Q{n}'),
+                        emplacement=self.emp)
+        self.assertEqual(requetes(), une)
 
 
 class TestScopingAndRoles(TestCase):

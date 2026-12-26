@@ -49,7 +49,7 @@ from .models import (
     PreparationMaterielLigne,
 )
 from .permissions import lit_seulement_l_etat
-from .approvisionnement_lot import _sorties_a_la_pose, approvisionnements, series_en_lot
+from .approvisionnement_lot import approvisionnements, series_en_lot
 from .prochaine_action import EQUIPE_A_CHOISIR, _jour, preparations_chantiers
 from .carte_chantier import (
     _ajouter_jours_de_pose, _anterieures, _deja_sorties_en_lot,
@@ -150,25 +150,29 @@ def _nombre(quantite):
     return int(quantite) if quantite == int(quantite) else float(quantite)
 
 
-def _demandes_en_attente(company, ids):
+def _demandes_en_attente(company, ids, auteur=None, depuis=None):
     """``{installation_id: [demande]}`` : les demandes d'achat SOUMISES du
     chantier (ni décidées ni archivées), la plus récente d'abord. Une demande =
     ``{id, libelle, lignes}`` ; une demande du terrain porte ce qui est demandé
     dans ses LIGNES (désignation libre ou produit), pas dans son objet. Une
-    requête, aucun prix."""
+    requête, aucun prix. Avec ``auteur`` : SES demandes depuis ``depuis``, tous
+    statuts ; ``texte`` = ce qu'il a écrit en clair (ligne sans produit)."""
     demandes = {}
+    voulues = ({'statut': DemandeAchat.Statut.SOUMISE} if auteur is None
+               else {'created_by': auteur, 'date_creation__gte': depuis})
     for d in (DemandeAchat.objects.filter(
-            company=company, chantier_id__in=ids, archivee=False,
-            statut=DemandeAchat.Statut.SOUMISE)
+            company=company, chantier_id__in=ids, archivee=False, **voulues)
             .order_by('-date_creation', '-pk', 'lignes__pk')
             .values('pk', 'chantier_id', 'objet', 'lignes__designation',
                     'lignes__quantite', 'lignes__produit_id', 'lignes__produit__nom',
                     'lignes__produit__unite_stock', 'lignes__produit__quantite_stock',
                     'lignes__produit__fournisseur__nom')):
         demande = demandes.setdefault(d['chantier_id'], OrderedDict()).setdefault(
-            d['pk'], {'id': d['pk'], 'libelle': (d['objet'] or '').strip(), 'lignes': []})
+            d['pk'], {'id': d['pk'], 'libelle': (d['objet'] or '').strip(), 'texte': '', 'lignes': []})
         designation = ((d['lignes__designation'] or '').strip()
                        or d['lignes__produit__nom'])
+        if designation and d['lignes__produit_id'] is None:
+            demande['texte'] = ' ; '.join(filter(None, (demande['texte'], designation)))
         if designation and (d['lignes__quantite'] or 0) > 0:
             demande['lignes'].append({
                 'produit_id': d['lignes__produit_id'], 'designation': designation,
@@ -405,15 +409,13 @@ def _deja_partis(company, chantiers, voulus):
     moins, les appareils dont le numéro est déjà relevé sur le chantier : on ne
     recharge pas ce qui est posé. Requêtes en nombre constant."""
     sorties = _deja_sorties_en_lot(chantiers, voulus)
-    a_la_pose = _sorties_a_la_pose(company, chantiers)
     releves = {(pk, pid): n for pk, pid, n in ComponentSerial.objects.filter(
         company=company, intervention__installation_id__in=[c.pk for c in chantiers],
         produit_id__isnull=False).exclude(numero_serie='').values_list(
         'intervention__installation_id', 'produit_id').annotate(
         n=Count(Upper('numero_serie'), distinct=True))}
-    return {c.pk: {pid: max(sorties.get(c.pk, {}).get(pid, 0) + a_la_pose.get((c.pk, pid), 0),
-                            releves.get((c.pk, pid), 0)) for pid in voulus.get(c.pk, ())}
-            for c in chantiers}
+    return {c.pk: {pid: max(sorties.get(c.pk, {}).get(pid, 0), releves.get((c.pk, pid), 0))
+                   for pid in voulus.get(c.pk, ())} for c in chantiers}
 
 
 def _lignes_nomenclature(company, chantiers):
