@@ -349,6 +349,7 @@ describe('Achats', () => {
     expect(champ(c).value).toBe('11')
     if (recharger) {
       premier.unmount(); document.body.innerHTML = ''
+      propose(0) // le serveur retire le brouillon de sa proposition
       monter()
       c = await relire()
       await waitFor(() => expect(champ(c).value).toBe('11'))
@@ -363,8 +364,13 @@ describe('Achats', () => {
   /* Un serveur à état : ce que les relectures suivantes rendent dépend de ce qui a été écrit. */
   const LIGNE = { id: 501, produit: article.produit_id, quantite: String(article.quantite), prix_achat_unitaire: '620' }
   const CABLE = { id: 502, produit: 77, produit_nom: 'Variateur', quantite: '3', prix_achat_unitaire: '100' }
-  function serveurAvec(bon) {
+  /* Le serveur retire les brouillons de la quantité proposée : ici `reste` pour le premier article. */
+  const propose = (reste) => lectures.aujourdhui.mockResolvedValue({
+    ...SERVI, a_commander: { ...SERVI.a_commander, fournisseurs: SERVI.a_commander.fournisseurs.map((g) => ({ ...g, articles: g.articles.map((a) => (a.produit_id === article.produit_id ? { ...a, quantite: reste } : a)) })) },
+  })
+  function serveurAvec(bon, reste = 0) {
     const sur = { bon }
+    if (bon?.statut === 'brouillon') propose(reste)
     stockApi.getBonsCommandeFournisseur.mockImplementation(() => page(sur.bon ? [sur.bon] : []))
     stockApi.getBonCommandeFournisseur.mockImplementation(() => Promise.resolve({ data: sur.bon }))
     return sur
@@ -505,5 +511,65 @@ describe('Achats', () => {
     expect(appels(BONS)).toHaveLength(0)
     await moi.click(c.getByRole('button', { name: 'Garder en brouillon' }))
     await waitFor(() => expect(appels(BONS)).toHaveLength(1))
+  })
+})
+
+describe('Stock L5 — Achats : brouillon ouvert et quantité encore proposée', () => {
+  const autre = { id: 601, produit: 77, produit_nom: 'Variateur', quantite: '3', prix_achat_unitaire: '100' }
+  const meme = { id: 602, produit: article.produit_id, quantite: '2', prix_achat_unitaire: '620' }
+  function avecBon(ligne, sert = SERVI) {
+    const bon = { id: 80, reference: 'CF-0080', statut: 'brouillon', fournisseur: groupe.fournisseur_id, fournisseur_nom: groupe.nom, lignes: [ligne] }
+    lectures.aujourdhui.mockResolvedValue(sert)
+    stockApi.getBonsCommandeFournisseur.mockImplementation(() => page([bon]))
+    stockApi.getBonCommandeFournisseur.mockImplementation(() => Promise.resolve({ data: bon }))
+  }
+  const servi = (q) => ({ ...SERVI, a_commander: { fournisseurs: [{ ...groupe, articles: [{ ...article, quantite: q }] }] } })
+  const champ = (c) => c.getByLabelText(`Quantité à commander : ${article.nom}`, { selector: 'input' })
+
+  it('B4 : brouillon d’un autre article : la quantité servie reste', async () => {
+    avecBon(autre, servi(5))
+    monter()
+    const c = await relire()
+    await waitFor(() => expect(c.getByLabelText('Quantité à commander : Variateur', { selector: 'input' }).value).toBe('3'))
+    expect(champ(c).value).toBe('5')
+  })
+
+  it('B4 : même article avec reste : la somme part, montrée telle quelle', async () => {
+    const moi = userEvent.setup()
+    avecBon(meme, servi(5))
+    monter()
+    const c = await relire()
+    await waitFor(() => expect(champ(c).value).toBe('7'))
+    expect(c.getByText('2 déjà au brouillon, 5 en plus')).toBeTruthy()
+    await moi.click(c.getByRole('button', { name: 'Garder en brouillon' }))
+    await waitFor(() => expect(etat.envoyer).toHaveBeenCalled())
+    expect(etat.envoyer.mock.calls[0][0]).toMatchObject({ methode: 'patch', corps: { lignes: [{ id: 602, quantite: 7 }] } })
+  })
+
+  it('B4 : même article sans reste : ce que porte le brouillon', async () => {
+    avecBon(meme, servi(0))
+    monter()
+    const c = await relire()
+    await waitFor(() => expect(champ(c).value).toBe('2'))
+    expect(c.getByText('2 déjà au brouillon')).toBeTruthy()
+  })
+
+  it('un fournisseur sans proposition garde la carte de son brouillon', async () => {
+    avecBon({ ...meme, produit_nom: article.nom }, { ...SERVI, a_commander: { fournisseurs: [] } })
+    monter()
+    const c = await relire()
+    await waitFor(() => expect(champ(c).value).toBe('2'))
+  })
+
+  it('lien avec une autre quantité que le brouillon : dit, et au choix', async () => {
+    const moi = userEvent.setup()
+    avecBon({ ...meme, quantite: '5' }, servi(0))
+    monter(`/stock/achats?articles=${article.produit_id}:8`)
+    const c = await relire()
+    expect(await c.findByText('5 déjà au brouillon, 8 demandés')).toBeTruthy()
+    expect(champ(c).value).toBe('5')
+    await moi.click(c.getByRole('button', { name: 'Mettre 8' }))
+    expect(champ(c).value).toBe('8')
+    expect(c.queryByText(/demandés/)).toBeNull()
   })
 })

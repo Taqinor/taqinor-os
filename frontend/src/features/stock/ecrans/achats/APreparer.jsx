@@ -10,7 +10,7 @@ import { montant, phraseBesoin, phraseDelai, phrasePonctualite, prixDe, quantite
 const long = (v) => (Math.abs(toNumber(v) ?? 0) >= 1000 ? 'oui' : undefined)
 
 /* Stock L5 — Achats : la carte d'un fournisseur à commander. La quantité tapée n'est jamais arrondie ni refusée. */
-function Ligne({ article, q, prix, chantiers, onQuantite, voitPrix }) {
+function Ligne({ article, q, prix, chantiers, onQuantite, voitPrix, deja, demandee }) {
   const phrase = phraseBesoin(article)
   const u = article.unite && article.unite !== 'u' ? article.unite : ''
   const n = toNumber(q) ?? 0
@@ -35,6 +35,14 @@ function Ligne({ article, q, prix, chantiers, onQuantite, voitPrix }) {
       <span className="st-achats__saisie" data-long={long(q)}>
         <Compteur valeur={q} onChange={(v) => onQuantite(article.produit_id, v)} libelle={`Quantité à commander : ${article.nom}`} unite={u} />
         {voitPrix && <small>{prix === null ? 'prix à demander' : `${quantite(n)} × ${montant(prix)} = ${montant(n * prix)} DH`}</small>}
+        {deja !== undefined && (demandee === undefined
+          ? <small>{quantite(deja, u)} déjà au brouillon{n > deja ? `, ${quantite(Number((n - deja).toFixed(6)), u)} en plus` : ''}</small>
+          : (
+            <span className="st-achats__choix">
+              <small>{quantite(deja, u)} déjà au brouillon, {quantite(demandee, u)} demandés</small>
+              {[n, demandee].map((v, i) => <button key={i} type="button" className="st-bouton st-bouton--contour" onClick={() => onQuantite(article.produit_id, v)}>{i ? 'Mettre' : 'Garder'} {quantite(v, u)}</button>)}
+            </span>
+          ))}
       </span>
       <span aria-hidden="true" />
       <span aria-hidden="true" />
@@ -42,7 +50,7 @@ function Ligne({ article, q, prix, chantiers, onQuantite, voitPrix }) {
   )
 }
 
-export default function APreparer({ groupe, quantites, onQuantite, details, voitPrix, principal, commander, auj, prixBrouillon, onRelire, onGarder }) {
+export default function APreparer({ groupe, quantites, onQuantite, details, voitPrix, principal, commander, auj, prixBrouillon, deja, demandees, onRelire, onGarder }) {
   const [etat, setEtat] = useState(null)
   const verrou = useRef(false)
   const id = groupe.fournisseur_id
@@ -85,7 +93,7 @@ export default function APreparer({ groupe, quantites, onQuantite, details, voit
       </div>
       <ul>
         {lignes.map((l) => (
-          <Ligne key={l.article.produit_id} {...l} voitPrix={voitPrix} onQuantite={onQuantite}
+          <Ligne key={l.article.produit_id} {...l} voitPrix={voitPrix} deja={deja[l.article.produit_id]} demandee={demandees[l.article.produit_id]} onQuantite={onQuantite}
             chantiers={(details?.promis?.[l.article.produit_id]?.lignes ?? []).map((c) => c.nom).join(', ')} />
         ))}
       </ul>

@@ -27,9 +27,8 @@ export default function useAchats({ voitPrix, ajouts }) {
     const ids = new Set(articles.map((a) => a.produit_id))
     demandes.split(',').filter(Boolean).forEach((id) => ids.add(Number(id)))
     /* Les lignes d'un brouillon ouvert rejoignent la carte de son fournisseur : leurs fiches se lisent aussi. */
-    const chez = new Set((groupes?.fournisseurs ?? []).map((f) => f.fournisseur_id))
     for (const b of bons.donnees ?? []) {
-      if (b.statut === 'brouillon' && chez.has(b.fournisseur)) (b.lignes ?? []).forEach((l) => l.produit && ids.add(l.produit))
+      if (b.statut === 'brouillon') (b.lignes ?? []).forEach((l) => l.produit && ids.add(l.produit))
     }
     return JSON.stringify([[...ids], (groupes?.fournisseurs ?? []).map((f) => f.fournisseur_id)])
   }, [groupes, demandes, bons.donnees])

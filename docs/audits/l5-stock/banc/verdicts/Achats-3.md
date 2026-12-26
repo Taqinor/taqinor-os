@@ -48,3 +48,13 @@ Reproduire : garder un brouillon, se déconnecter, ouvrir avec un compte d'une a
 
 ## Non couvert
 Vrai serveur, envois réels, clavier, lecteur d'écran, téléphone.
+
+## Passe courte, tête b6382fb9cb (1440 et 1180, serveur simulé)
+**Planche : FIDÈLE** (capture identique à celle de la branche). **B1, B2, B3 : ok. Un nouveau défaut bloquant : B4.**
+- **B1 ok** : coffrets 10 + câble 500 m montrés, 10 450 DH, 1 bon, 1 envoi `[8:500, 6:10]`. Ligne ajoutée ailleurs avant l'envoi : départ arrêté, 53 800 DH montrés, puis 1 envoi conforme.
+- **B2 ok** : réponse perdue, bon envoyé : « le serveur marque le bon CF-0090 envoyé », 1 bon, 1 envoi, rechargé aussi. Encore en brouillon ou illisible : « On ne sait pas », renvoi sur accord.
+- **B3 ok** : rien dans le navigateur ; ancienne clé ignorée par l'écran et effacée à la déconnexion.
+- **Deux non bloquants ok** : autre navigateur, 1 bon et 1 envoi ; création sans réponse puis 5 → 6, 1 bon, 1 PATCH, 1 envoi de 6.
+- **N1, N2, N4 ok ; N3 ok sans rechargement** (1 bon, 1 envoi ; 11 → 12 : 1 PATCH). N3 rechargé : voir a.
+- **B4 bloquant, `Achats.jsx:122`** : le brouillon de n'importe quel collègue met à 0 ce que le serveur propose encore chez ce fournisseur. Reproduire : brouillon CF-0080 d'1 coffret chez Électro Casa ; le câble passe de 500 m à 0 (« il manque 440 m » reste écrit), le coffret montre 1, total 620 DH, « Relire et envoyer : 1 coffret ». Or la quantité servie retire déjà les brouillons (`ROUTES-SERVEUR.md:35`) : c'est un besoin en plus. Attendu : garder la quantité servie pour un article absent du brouillon, et dire le reste à commander pour un article déjà dedans.
+- Non bloquants : **a.** `Achats.jsx:108-110`, fournisseur sans proposition du serveur : après rechargement la carte du brouillon disparaît, reste le lien vers le bon ; rouvrir `?articles=12:5` la rend (1 bon, 1 envoi). **b.** `Achats.jsx:127`, lien `12:8` avec un brouillon de 5 : l'écran montre 5 sans dire que 8 est écarté. **c.** Envoi incertain puis rechargement : le doute n'est plus dit, seulement « Brouillon gardé ».
