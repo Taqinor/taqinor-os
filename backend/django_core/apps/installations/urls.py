@@ -10,6 +10,7 @@ from .views.fichiers_reserves import (
     PhotoReserveChantierView, PhotoReserveInterventionView, PlaqueSerieView, SonReserveChantierView,
 )
 from .views.gps_tracking import InterventionPresenceView
+from .views.promesses import LibererPromesseView, ReserverPromesseView
 from .views.photos_client import (  # ACHT1903
     PhotoApercuClientView, PhotoInterventionView, PhotosClientChantierView, PhotosClientInterventionView,
     RelirePhotoClientView, SonMemoInterventionView,
@@ -229,5 +230,7 @@ urlpatterns = [
     # « client sans nouvelle » d'« Aujourd'hui » disparaît. Avant le routeur.
     path('chantiers/<int:pk>/nouvelle-donnee/', NouvelleDonneeView.as_view(),
          name='installations-chantier-nouvelle-donnee'),
+    path('chantiers/<int:pk>/promesses/liberer/', LibererPromesseView.as_view()),
+    path('chantiers/<int:pk>/promesses/reserver/', ReserverPromesseView.as_view()),
     path('', include(router.urls)),
 ]
