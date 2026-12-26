@@ -27,6 +27,7 @@ from core.models import TenantModel
 from .models import (
     Lead, _default_deal_expiry, _default_salle_vente_expiry,
     _default_salle_vente_token)
+from core.exemple_ouverture import sans_exemple
 from .stages import STAGE_CHOICES
 import logging
 
@@ -794,7 +795,7 @@ class ClientManager(models.Manager):
     passe par ``_base_manager`` et reste lisible."""
 
     def get_queryset(self):
-        return super().get_queryset().filter(exemple=False)
+        return sans_exemple(super().get_queryset(), 1)
 
 
 class Client(RechercheFTSMixin, models.Model):

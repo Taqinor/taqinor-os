@@ -97,8 +97,11 @@ def sync_relance_activity(lead, user):
 
     relance_date posée  → crée/maj l'activité Relance ouverte (échéance + owner).
     relance_date vidée  → clôt l'activité Relance ouverte s'il y en a une.
-    Best-effort : n'échoue jamais l'enregistrement du lead.
+    Best-effort : n'échoue jamais l'enregistrement du lead. La fiche d'exemple
+    (PEM21) n'en pose aucune : ni agenda, ni rappel.
     """
+    if getattr(lead, 'exemple', False):
+        return
     try:
         from django.contrib.contenttypes.models import ContentType
         from apps.records.models import Activity, ActivityType

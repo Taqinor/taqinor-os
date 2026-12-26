@@ -9,6 +9,7 @@ from core.champs_plateforme import RechercheFTSMixin, VerrouOptimisteMixin, inde
 from core.models import SoftDeleteManager, SoftDeleteModel, TenantModel
 
 from .stages import STAGE_CHOICES, NEW
+from core.exemple_ouverture import sans_exemple
 from .categories_commerciales import (CategorieCommerciale, EquipementsHorsHoraires,
                                       REPONSES_CATEGORIE_CLES)
 from .models_lead_pompage import LeadPompageMixin, valider_mois_irrigation
@@ -218,7 +219,7 @@ class LeadManager(SoftDeleteManager):
     (``etape.lead``) passe par ``_base_manager`` et reste lisible."""
 
     def get_queryset(self):
-        return super().get_queryset().filter(exemple=False)
+        return sans_exemple(super().get_queryset(), 0)
 
 
 class Lead(LeadPompageMixin, LeadPuissanceMaxMixin, VerrouOptimisteMixin, RechercheFTSMixin, SoftDeleteModel):
@@ -1981,6 +1982,13 @@ class Lead(LeadPompageMixin, LeadPuissanceMaxMixin, VerrouOptimisteMixin, Recher
         # voie d'écriture), tronquées comme leur colonne varchar(20) : un numéro
         # de > 20 chiffres (≤ 50 caractères publiés) cassait l'insert (fuzz #1176).
         from . import leads_doublons as _crm_doublons
+        if self.exemple:
+            # PEM21 — la fiche d'exemple porte le numéro de l'employé : ses
+            # colonnes de rapprochement restent vides, aucun vrai lead entrant
+            # ne s'y rattache ni n'est pris pour son doublon.
+            self.phone_normalise = self.email_normalise = ''
+            self.whatsapp_normalise = ''
+            return super().save(*args, **kwargs)
         self.phone_normalise = (_crm_doublons.normalize_phone(self.telephone) or '')[:20]
         self.email_normalise = _crm_doublons.normalize_email(self.email) or ''
         # ACRM32 — idem pour le WhatsApp (tronqué comme la colonne).

@@ -48,6 +48,8 @@ import secrets
 # ASEC23 — échéance de la preuve de lecture (patchable en test).
 import time
 
+from core.numbering import est_reference_exemple
+
 # Noms ré-exportés volontairement (façade) : pas la surface complète du module.
 __all__ = [
     'EntrepriseInvalide', '_build_acceptance_wa_url', 'divergence_ice',
@@ -1496,7 +1498,10 @@ def accept_devis(*, devis, user, nom='', date_acceptation=None, option='',
                                  nb_options=nb_options, scenario=scenario)
 
         # VNT54 vente unique par lead + VNT57 gel d'un brouillon (T17, ADEV12).
-        preparer_acceptation(devis, user=user)
+        # PEM23 — un devis d'exemple s'accepte pour essayer, SANS AUCUN aval.
+        exemple = est_reference_exemple(devis.reference)
+        if not exemple:
+            preparer_acceptation(devis, user=user)
         ancien = devis.statut
         devis.statut = Devis.Statut.ACCEPTE
         devis.date_acceptation = date_acc
@@ -1504,6 +1509,9 @@ def accept_devis(*, devis, user, nom='', date_acceptation=None, option='',
         devis.option_acceptee = option
         devis.save(update_fields=[
             'statut', 'date_acceptation', 'accepte_par_nom', 'option_acceptee'])
+        if exemple:
+            activity.log_devis_acceptance(devis, user, nom, date_acc, option)
+            return devis
         # ADOC131 (D-ADOC-4) — le lien public du devis reste vivant pendant
         # le chantier (jusqu'à la réception + 90 jours) : même transaction.
         from apps.ventes.domain.suivi import ouvrir_suivi
@@ -1792,7 +1800,9 @@ def annuler_acceptation(*, devis, user, motif=''):
     from apps.ventes.selectors import groupe_proposition
     from apps.ventes.utils.expiry import is_expired
     from core.events import devis_acceptation_annulee
+    from apps.ventes.exemple_devis import refuser_exemple
 
+    refuser_exemple(devis)
     with transaction.atomic():
         groupe = list(
             groupe_proposition(devis)

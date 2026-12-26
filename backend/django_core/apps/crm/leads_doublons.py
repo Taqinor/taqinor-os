@@ -416,8 +416,10 @@ def poser_empreintes_opposition(company, le):
     de son e-mail et de son téléphone (WhatsApp compris) à la liste d'opposition
     de la société ; un lead NON opposé ne laisse rien. AMSG3 (D-AMSG-2 =
     toutes_les_fiches) — une empreinte NEUVE coche aussi les autres fiches
-    vivantes de la société aux mêmes contacts (ligne ancien → nouveau)."""
-    if not getattr(le, 'ne_plus_contacter', False):
+    vivantes de la société aux mêmes contacts (ligne ancien → nouveau). Une
+    fiche d'exemple (PEM21) n'oppose jamais le numéro de l'employé."""
+    if not getattr(le, 'ne_plus_contacter', False) or getattr(
+            le, 'exemple', False):
         return
     from .models import EmpreinteOpposition
 

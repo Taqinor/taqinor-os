@@ -2,7 +2,7 @@
   "parcours": "PA1",
   "titre": "Contact -> visite",
   "pilote": "crm",
-  "pourquoi": "AMET18 (C-AMET-025) — table du parcours formulaire / `/crm/leads` -> qualification -> cadence de contact -> visite -> `/visites/revue`. Lue par la garde `apps/crm/test_parcours_pa1.py` (AST, sans base) : chaque déclencheur, fonction d'entrée, point de persistance et règle aval est un symbole qui existe ; `portes[]` liste les 13 portes de création de lead (appelants qui créent un `Lead`, vérifiés dans le code) ; `provenance.ecrivains_auto` liste les écrivains automatiques des champs saisis (score, propriétaire, attribution Meta, fusion, placement, retour de visite). La cadence est une sous-table : `frontend/src/features/crm/relances/parcours_suivi.json` est référencée (`references`), jamais recopiée. Source R1_G J1 non disponible dans le dépôt : la table est dressée depuis le code.",
+  "pourquoi": "AMET18 (C-AMET-025) — table du parcours formulaire / `/crm/leads` -> qualification -> cadence de contact -> visite -> `/visites/revue`. Lue par la garde `apps/crm/test_parcours_pa1.py` (AST, sans base) : chaque déclencheur, fonction d'entrée, point de persistance et règle aval est un symbole qui existe ; `portes[]` liste les 14 portes de création de lead (appelants qui créent un `Lead`, vérifiés dans le code) ; `provenance.ecrivains_auto` liste les écrivains automatiques des champs saisis (score, propriétaire, attribution Meta, fusion, placement, retour de visite). La cadence est une sous-table : `frontend/src/features/crm/relances/parcours_suivi.json` est référencée (`references`), jamais recopiée. Source R1_G J1 non disponible dans le dépôt : la table est dressée depuis le code.",
   "chemins_relatifs_a": "backend/django_core",
   "references": [
     "../../frontend/src/features/crm/relances/parcours_suivi.json",
@@ -373,6 +373,12 @@
       "source": "apps/dataimport/services.py::_commit_raw",
       "description": "Import de données (fichier).",
       "arrivee": "finaliser_lead_importe, cadence contact"
+    },
+    {
+      "id": "fiche_exemple",
+      "source": "apps/crm/exemple_prise_en_main.py::creer_exemple",
+      "description": "Fiche d'exemple d'un employé en prise en main (PEM21).",
+      "arrivee": "sans cadence, hors des listes et des chiffres"
     }
   ],
   "provenance": {

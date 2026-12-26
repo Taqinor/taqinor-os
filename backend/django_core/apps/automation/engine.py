@@ -313,6 +313,9 @@ def evaluate(trigger_type, instance, company, *, context=None, user=None):
     """
     if company is None:
         return
+    # PEM21 — aucune règle ne part d'une fiche d'exemple (ni de ce qu'elle porte).
+    if getattr(getattr(instance, 'lead', None) or instance, 'exemple', False):
+        return
     # Garde anti-récursion : un save déclenché PAR une action ne relance pas le
     # moteur (sinon une règle self-référentielle reboucle à l'infini).
     if _in_automation():
