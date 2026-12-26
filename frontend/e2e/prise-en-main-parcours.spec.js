@@ -242,7 +242,11 @@ test.describe('Prise en main — parcours de bout en bout (PEM48)', () => {
 
     // Cases et bouton arrivent ensemble ; un chantier sans matériel n'a pas de case.
     await expect(page.locator('[data-aide="geste-cocher-materiel"]')).toBeVisible()
-    for (const caseACocher of await page.getByRole('checkbox').all()) await caseACocher.check()
+    // La case ne change qu'après la réponse du serveur : on clique puis on attend.
+    for (const caseACocher of await page.getByRole('checkbox').all()) {
+      await caseACocher.click()
+      await expect(caseACocher).toBeChecked()
+    }
     await page.locator('[data-aide="geste-cocher-materiel"]').click()
     await coche(requete, 'cocher_materiel')
 
@@ -259,7 +263,10 @@ test.describe('Prise en main — parcours de bout en bout (PEM48)', () => {
     const signer = page.locator('[data-aide="geste-signer-securite"]')
     await expect(signer).toBeVisible()
     for (const caseACocher of await page.getByRole('checkbox').all()) {
-      if (await caseACocher.isVisible()) await caseACocher.check()
+      if (await caseACocher.isVisible()) {
+        await caseACocher.click()
+        await expect(caseACocher).toBeChecked()
+      }
     }
     await signer.click()
     await coche(requete, 'signer_securite')
