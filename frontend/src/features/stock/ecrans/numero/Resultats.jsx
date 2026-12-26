@@ -20,7 +20,7 @@ export default function Resultats({ n, recherche, chercher }) {
   if (!choix.length) {
     return (
       <div className="st-num__vide" role="status">
-        <p><strong>{partiel ? 'Numéro introuvable pour le moment.' : "Ce numéro n'est pas chez nous."}</strong></p>
+        <p><strong>Ce numéro n'est pas au registre du dépôt.</strong></p>
         <p>{partiel ? pourquoiParc(parc) : "Vérifiez la saisie, ou cherchez avec une partie du numéro."}</p>
         <div className="st-num__gestes">
           <Link className="st-num__bouton" to="/stock/chercher?scan=1">Scanner encore</Link>

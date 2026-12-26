@@ -19,8 +19,8 @@
 .stock-l5 .st-at-tuile__textes { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .stock-l5 .st-at-tuile strong { font: 700 17px/22px var(--st-titre); letter-spacing: -0.01em; }
 .stock-l5 .st-at-tuile small { font-size: 13px; line-height: 18px; white-space: nowrap; color: var(--st-texte-2); }
-.stock-l5 .st-at-avance { display: flex; align-items: center; gap: 9px; padding-right: 7px; }
-.stock-l5 .st-at-barre { flex: 1; height: 6px; border-radius: 3px; overflow: hidden; background: rgb(230 228 221); }
+.stock-l5 .st-at-avance { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; padding-right: 7px; }
+.stock-l5 .st-at-barre { flex: 1 1 40px; height: 6px; border-radius: 3px; overflow: hidden; background: rgb(230 228 221); }
 .stock-l5 .st-at-barre span { display: block; height: 100%; border-radius: 3px; background: var(--st-nuit); }
 
 .stock-l5 .st-at-faire { margin-top: 12px; }

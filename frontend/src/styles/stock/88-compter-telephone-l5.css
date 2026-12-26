@@ -50,6 +50,8 @@
 .stock-l5 .st-tc__liste button > b { flex: none; width: 40px; font: 700 14px var(--st-titre); white-space: nowrap; overflow: hidden; }
 .stock-l5 .st-tc__liste button > span:not(.st-vignette) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stock-l5 .st-tc > .st-tc__bas { margin-top: auto; padding-top: 12px; display: flex; gap: 12px; }
+/* Petit écran : le pied reste collé au-dessus de la barre du bas (marges annulées, rien ne bouge ailleurs). */
+.stock-l5 .st-tc > .st-tc__bas { position: sticky; bottom: -14px; margin-bottom: -14px; padding-bottom: 14px; background: linear-gradient(transparent 10px, var(--st-fond) 10px); }
 .stock-l5 .st-tc__scanner { flex: none; width: 100px; height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 1px solid var(--st-texte-3); border-radius: 16px; background: var(--st-surface); color: var(--st-texte); font: 600 13px/16px var(--st-police); }
 .stock-l5 .st-tc .st-tc__garder { flex: 1; height: 56px; padding: 0; justify-content: center; border-radius: 16px; font: 700 18px var(--st-police); white-space: nowrap; }
 .stock-l5 .st-tc__refus { margin: 8px 0 0; font-size: 13px; color: var(--st-manque); }

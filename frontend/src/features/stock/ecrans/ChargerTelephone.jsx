@@ -5,7 +5,7 @@ import Icone from '../dessin/Icone'
 import { adresses } from '../commun/api'
 import { EtatEnvoi, EtatLecture, TeteTelephone } from '../commun/Pieces'
 import useLecture from '../commun/useLecture'
-import { chiffresDe, compte, jour, lieu, pluriel } from '../commun/mots'
+import { chiffresDe, compte, equipeDite, jour, lieu, pluriel } from '../commun/mots'
 import Choisir from './gestestelephone/Choisir'
 import LigneCharger from './gestestelephone/LigneCharger'
 import Suite, { Depassement } from './gestestelephone/Suite'
@@ -63,7 +63,7 @@ function Chargement({ chantier, reserve, retour }) {
   const inst = donnees?.installation
   const tete = chantier
     ? [inst?.nom && [inst.nom, inst.ville].filter(Boolean).join(', '),
-      [donnees?.equipe && `Équipe ${donnees.equipe}`, inst?.date_pose && `pose ${jour(inst.date_pose, { relatif: false })}`].filter(Boolean).join(' · ')]
+      [equipeDite(donnees?.equipe), inst?.date_pose && `pose ${jour(inst.date_pose, { relatif: false })}`].filter(Boolean).join(' · ')]
     : [camion && lieu(camion.nom), 'Réserve d’une équipe']
   const alerte = geste.suite?.type === 'refus' ? geste.suite.message : liste.alerte
 
@@ -97,7 +97,7 @@ function Chargement({ chantier, reserve, retour }) {
                 ) : (
                   <ul className="st-cha__liste">
                     {lignes.map((l) => (
-                      <LigneCharger key={l.id} ligne={l} deja={deja(l)} onQuantite={() => setVolet({ type: 'quantite', ligne: l })}
+                      <LigneCharger key={l.id} ligne={l} deja={deja(l)} dit={geste.dit(l)} onQuantite={() => setVolet({ type: 'quantite', ligne: l })}
                         onPret={() => liste.marquer(l.id, !l.pret)} onScanner={() => setVolet({ type: 'scanserie', ligne: l })}
                         onSans={() => setVolet({ type: 'serie', ligne: l })} />
                     ))}
@@ -108,7 +108,7 @@ function Chargement({ chantier, reserve, retour }) {
                 <button type="button" className="st-bouton st-bouton--contour" onClick={() => setVolet({ type: 'scan' })}><Icone nom="scan" taille={20} />Scanner un article</button>
                 <button type="button" className="st-bouton st-bouton--contour" onClick={() => setVolet({ type: 'cherche' })}><Icone nom="loupe" taille={20} />Chercher par nom</button>
               </div>
-              <div className="st-geste__pied st-cha__pied">
+              <div className={`st-geste__pied st-cha__pied${alerte ? ' st-cha__pied--alerte' : ''}`}>
                 <strong>{bloque ?? (restent.length === 0 ? (lignes.length ? 'Tout est prêt à partir' : 'Rien dans la liste')
                   : `${restent.length} ${pluriel(restent.length, 'reste', 'restent')} à charger : ${restent.map((l) => motArticle(l, l.quantite)).join(', ')}`)}</strong>
                 <span>{alerte ? <b role="alert">{alerte}</b>

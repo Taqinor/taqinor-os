@@ -1,8 +1,11 @@
+/* global process */
 // Les gestes de l'inventaire avec la vraie file d'envoi : sans réseau, conflit, création, catalogue, unités.
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import Inventaire from './Inventaire'
 import { ContexteStock } from '../coque/contexteCoque'
@@ -183,5 +186,51 @@ describe('Inventaire : gestes', () => {
     expect(await screen.findByText('il en manque 5 m', { selector: '.st-inv__ecart strong' })).toBeInTheDocument()
     expect(screen.getByText('120 m')).toBeInTheDocument()
     expect(lectures.produits).toHaveBeenLastCalledWith({ page: 2, page_size: 200 })
+  })
+})
+
+describe('Compter au téléphone : rejeu contre un vrai serveur', () => {
+  const Ici = () => <p data-testid="ici">{useLocation().pathname}</p>
+  const auTelephone = (url) => render(
+    <Provider store={magasin}>
+      <MemoryRouter initialEntries={[url]}>
+        <ContexteStock.Provider value={{ telephone: true, placeSousTitre: null, placeAction: null, poserTitre: () => {} }}>
+          <Inventaire />
+        </ContexteStock.Provider>
+        <Ici />
+      </MemoryRouter>
+    </Provider>)
+
+  it('les sorties du téléphone mènent à l’accueil, jamais à la liste du bureau', async () => {
+    const choix = auTelephone('/stock/inventaire')
+    expect(screen.getByRole('link', { name: 'Revenir' })).toHaveAttribute('href', '/stock/aujourdhui')
+    choix.unmount()
+    auTelephone(`/stock/inventaire?comptage=${FEUILLE.id}`)
+    await userEvent.click(await screen.findByRole('button', { name: 'Finir plus tard' }))
+    expect(screen.getByTestId('ici')).toHaveTextContent('/stock/aujourdhui')
+  })
+
+  it('un lieu à `peut_compter: false` n’est pas proposé, et un 403 se dit sur place', async () => {
+    const libre = { ...LIEU, id: 1, nom: 'Camionnette 1', comptage_en_cours: null }
+    lectures.lieux.mockResolvedValue([libre, { ...LIEU, id: 2, nom: 'Magasin annexe', comptage_en_cours: null, peut_compter: false }])
+    ecrire.mockRejectedValue({ response: { status: 403, data: { detail: 'Vous ne comptez que votre camionnette.' } } })
+    auTelephone('/stock/inventaire')
+    await userEvent.click(await screen.findByRole('button', { name: /Camionnette 1/ }))
+    expect(screen.queryByRole('button', { name: /Magasin annexe/ })).toBeNull()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Vous ne comptez que votre camionnette.')
+    expect(screen.getByRole('heading', { name: 'Compter quel lieu ?' })).toBeInTheDocument()
+  })
+
+  it('quand tout est compté, la sortie s’appelle « Terminé »', async () => {
+    lectures.comptage.mockResolvedValue(avec(COMPTE))
+    auTelephone(`/stock/inventaire?comptage=${FEUILLE.id}`)
+    expect(await screen.findByRole('button', { name: 'Terminé' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Finir plus tard' })).toBeNull()
+  })
+
+  it('sur un petit écran, le bouton principal reste au-dessus de la barre du bas', () => {
+    // jsdom ne met rien en page : on tient la règle qui colle le pied au bas de la zone visible.
+    const css = readFileSync(resolve(process.cwd(), 'src/styles/stock/88-compter-telephone-l5.css'), 'utf8')
+    expect(css).toMatch(/\.st-tc > \.st-tc__bas \{[^}]*position: sticky;[^}]*bottom: -14px;/)
   })
 })

@@ -178,3 +178,27 @@ describe('Rendre du matériel', () => {
     await suivant(2, 38)
   })
 })
+
+describe('Rendre : rejeu contre un vrai serveur', () => {
+  const rienARendre = () => api.get.mockImplementation((url) => (url.includes('a-rendre')
+    ? Promise.resolve({ data: { count: 0, next: null, results: [] } }) : servir(url)))
+
+  it('avant la pose, n’affirme pas que tout est posé', async () => {
+    rienARendre()
+    ouvrir('/')
+    expect(await screen.findByText('Rien à rendre pour l’instant.')).toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent('est posé')
+  })
+
+  it('jamais « Équipe Équipe »', async () => {
+    rienARendre()
+    auj.droits.gerer_le_magasin = true
+    const camions = clone(lieux.exemple)
+    camions.lieux.filter((l) => l.est_camionnette).forEach((l) => { l.equipe = { ...l.equipe, id: 1, nom: 'Équipe Youssef' } })
+    api.get.mockImplementation((url) => (url.includes('lieux') ? Promise.resolve({ data: camions })
+      : url.includes('a-rendre') ? Promise.resolve({ data: { count: 0, next: null, results: [] } }) : servir(url)))
+    ouvrir('/')
+    expect((await screen.findAllByText('Équipe Youssef')).length).toBeGreaterThan(0)
+    expect(document.body).not.toHaveTextContent('Équipe Équipe')
+  })
+})

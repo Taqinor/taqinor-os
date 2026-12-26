@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import Icone from '../../dessin/Icone'
 import Vignette from '../../dessin/Vignette'
-import { quantite } from '../../commun/mots'
+import { lieu, quantite } from '../../commun/mots'
 import Recherche from './Recherche'
 import { comptageEnCours, lignesDuJour } from './lignes'
 import { nombre } from './phrases'
@@ -65,7 +65,7 @@ export default function Magasin({ donnees }) {
           <Tuile to="/stock/inventaire" icone="liste" titre="Compter">
             {comptage ? (
               <span className="st-at-avance">
-                <small>{`${quantite(comptage.comptes)} sur ${quantite(comptage.total)}`}</small>
+                <small>{`${comptage.lieu ? `${lieu(comptage.lieu)} : ` : ''}${quantite(comptage.comptes)} sur ${quantite(comptage.total)}`}</small>
                 <span className="st-at-barre" aria-hidden="true">
                   <span style={{ width: `${Math.min(100, (nombre(comptage.comptes) / nombre(comptage.total)) * 100)}%` }} />
                 </span>

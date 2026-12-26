@@ -31,6 +31,7 @@ export default function useGeste({ url, titre, brouillon, vise, apres, relire })
   const { envoyer, gardes, refuses, rejouer } = useEnvois()
   const [suite, setSuite] = useState(null)
   const [occupe, setOccupe] = useState(false)
+  const [reponses, setReponses] = useState(new Map()) // article refusé → { quantite, message } du serveur
   const nom = `${brouillon}:cles`
   const [cles] = useState(() => lireCles(nom))
   const miennes = new Set(cles.values())
@@ -94,6 +95,7 @@ export default function useGeste({ url, titre, brouillon, vise, apres, relire })
 
   const passer = async (envois, faits = [], enGarde = []) => {
     setOccupe(true)
+    setReponses(new Map())
     const [{ corps, cle }, ...reste] = envois
     enVol.current.add(cle)
     if (![...cles.values()].includes(cle)) { // renvoi corrigé après un refus
@@ -116,6 +118,10 @@ export default function useGeste({ url, titre, brouillon, vise, apres, relire })
     } catch (e) {
       const d = e?.response?.data
       if (e?.response) noterRefus(nom, cle, true)
+      if ([400, 409].includes(e?.response?.status)) {
+        setReponses(new Map((corps.lignes ?? []).map((l) => [l.produit,
+          { quantite: l.quantite, message: d?.lignes?.find((x) => x.produit_id === l.produit)?.message ?? null }])))
+      }
       if (e?.response?.status === 409 && d?.code === 'depassement') {
         setSuite({ type: 'depasse', phrases: (d.lignes ?? []).map((l) => l.message), envois: [{ corps: { ...corps, accepter_depassement: true }, cle }, ...reste], faits })
       } else if (e?.response?.status === 409 && d?.code === CODE_CHANTIER) {
@@ -140,6 +146,7 @@ export default function useGeste({ url, titre, brouillon, vise, apres, relire })
 
   return {
     suite, occupe, annuler, faits: articles(occupe ? [] : enFile), refusees: articles(occupe ? [] : rejetes),
+    dit: (l) => (reponses.get(l.id)?.quantite === l.quantite ? reponses.get(l.id) : null),
     envoyer: (corps) => passer(corps.map((c) => ({ corps: c, cle: cleDe(c) }))),
     forcer: () => passer(suite.envois, suite.faits),
     choisirChantier: (id) => passer(suite.envois.map((e) => ({ ...e, corps: { ...e.corps, installation: id } })), suite.faits),

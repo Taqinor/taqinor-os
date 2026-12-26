@@ -45,7 +45,8 @@ export function ChoixChantier({ geste }) {
 function useGarde(cles, titre) {
   const { gardes, refuses } = useEnvois()
   if (refuses.some((r) => cles.includes(r.cle))) return ['Envoi refusé', 'Pas compté : voyez la raison plus haut.']
-  return [titre, gardes.some((g) => cles.includes(g.cle)) ? 'Gardé sur le téléphone : il partira au retour du réseau.' : 'Plus rien en attente : la liste dit ce qui est compté.']
+  if (gardes.some((g) => cles.includes(g.cle))) return [titre, 'Gardé sur le téléphone : il partira au retour du réseau.']
+  return ['Plus rien en attente', 'La liste dit ce qui est compté.']
 }
 
 export default function Suite(props) {

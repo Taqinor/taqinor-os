@@ -3,12 +3,12 @@ import { Link } from 'react-router-dom'
 import { lectures } from '../../commun/api'
 import { EtatEnvoi, EtatLecture, TeteTelephone } from '../../commun/Pieces'
 import useLecture from '../../commun/useLecture'
-import { chiffresDe, compte, jour, lieu, majuscule } from '../../commun/mots'
+import { chiffresDe, compte, equipeDite, jour, lieu, majuscule } from '../../commun/mots'
 
 /* Sans `?chantier` : la liste des chantiers à charger ou à rendre, puis la réserve d'une équipe. */
 const ligneCharger = (x) => ({
   id: x.installation.id, nom: x.installation.nom,
-  quand: [x.equipe && `Équipe ${x.equipe}`, x.installation.date_pose && `pose ${jour(x.installation.date_pose, { relatif: false })}`].filter(Boolean).join(' · '),
+  quand: [equipeDite(x.equipe), x.installation.date_pose && `pose ${jour(x.installation.date_pose, { relatif: false })}`].filter(Boolean).join(' · '),
   reste: [x.articles_total != null && `${x.articles_prets ?? 0} sur ${x.articles_total} prêts`, x.commence_par && `commencé par ${x.commence_par}`].filter(Boolean).join(' · '),
 })
 const ligneRendre = (b) => ({
@@ -36,7 +36,7 @@ export default function Choisir({ sens }) {
       <EtatEnvoi apres={chiffresDe(auj?.genere_le)} />
       <div className="st-geste__defile">
         <EtatLecture chargement={chargement} erreur={erreur} relire={relire}
-          vide={chantiers && !chantiers.length ? (charger ? 'Rien à charger pour le moment.' : 'Rien à rendre : tout ce qui a été chargé est posé.') : null} />
+          vide={chantiers && !chantiers.length ? (charger ? 'Rien à charger pour le moment.' : 'Rien à rendre pour l’instant.') : null} />
         {interdit && <p className="st-etat">Votre compte ne permet pas de {charger ? 'charger une camionnette' : 'rendre du matériel'}. Demandez au magasinier.</p>}
         {!interdit && auj && charger && auj.a_charger === null && <p className="st-etat">La liste des chantiers n’a pas pu se lire.</p>}
         {chantiers?.length ? (
@@ -51,7 +51,7 @@ export default function Choisir({ sens }) {
             <h2>Réserve d’une équipe</h2>
             <ul className="st-choix__liste">
               {camions.map((l) => (
-                <li key={l.id}><Link to={`/stock/${sens}?reserve=${l.id}`}><strong>{lieu(l.nom)}</strong>{l.equipe && <span>Équipe {l.equipe.nom}</span>}</Link></li>
+                <li key={l.id}><Link to={`/stock/${sens}?reserve=${l.id}`}><strong>{lieu(l.nom)}</strong>{l.equipe && <span>{equipeDite(l.equipe.nom)}</span>}</Link></li>
               ))}
             </ul>
           </section>

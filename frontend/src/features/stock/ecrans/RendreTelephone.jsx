@@ -5,7 +5,7 @@ import Icone from '../dessin/Icone'
 import { adresses } from '../commun/api'
 import { EtatEnvoi, EtatLecture, TeteTelephone } from '../commun/Pieces'
 import useLecture from '../commun/useLecture'
-import { chiffresDe, compte, jour, lieu, pluriel, quantite } from '../commun/mots'
+import { chiffresDe, compte, equipeDite, jour, lieu, pluriel, quantite } from '../commun/mots'
 import CarteRendre from './gestestelephone/CarteRendre'
 import Choisir from './gestestelephone/Choisir'
 import Suite, { ChoixChantier, Depassement } from './gestestelephone/Suite'
@@ -71,7 +71,7 @@ function Retour({ chantier, reserve, retour }) {
   const inst = donnees?.installation
   const equipe = donnees?.lieux.find((l) => l.id === origine?.id)?.equipe?.nom
   const tete = chantier
-    ? [inst?.nom, [equipe && `Équipe ${equipe}`, inst?.date_pose && `${donnees.poseDite ? 'posé' : 'pose'} ${jour(inst.date_pose, { relatif: false })}`].filter(Boolean).join(' · ')]
+    ? [inst?.nom, [equipeDite(equipe), inst?.date_pose && `${donnees.poseDite ? 'posé' : 'pose'} ${jour(inst.date_pose, { relatif: false })}`].filter(Boolean).join(' · ')]
     : [reserveLieu && lieu(reserveLieu.nom), 'Réserve d’une équipe']
 
   return (

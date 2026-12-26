@@ -1,3 +1,6 @@
+/* global process */
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -281,5 +284,33 @@ describe('Charger la camionnette', () => {
     telephone.forEach(([k, v]) => localStorage.setItem(k, v))
     ouvrir('/?reserve=3')
     await vide()
+  })
+})
+
+describe('Charger : rejeu contre un vrai serveur', () => {
+  const PHRASE = '2 mis de côté, 69 seulement peuvent partir.'
+
+  it('la raison du refus a sa place à elle, et la ligne ne contredit pas le serveur', async () => {
+    Object.assign(liste.lignes[0], { manque: 3, reste_au_depot_apres: -3 })
+    api.request.mockRejectedValueOnce({ response: { status: 400, data: { detail: PHRASE, lignes: [{ produit_id: gestes.corps.lignes[0].produit, message: PHRASE }] }, headers: {} } })
+    ouvrir()
+    expect(await screen.findByText('il en manque 3')).toBeInTheDocument()
+    await userEvent.click(await bouton())
+    expect((await screen.findByRole('alert')).closest('.st-cha__pied')).toHaveClass('st-cha__pied--alerte')
+    expect(screen.queryByText('il en manque 3')).toBeNull()
+    expect(screen.getAllByText(PHRASE)).toHaveLength(2)
+    // jsdom ne met rien en page : en refus, le pied s'empile, la phrase ne passe plus sous le bouton.
+    const css = readFileSync(resolve(process.cwd(), 'src/styles/stock/85-charger-telephone-l5.css'), 'utf8')
+    expect(css).toMatch(/\.st-cha__pied--alerte \{[^}]*height: auto;[^}]*flex-direction: column;/)
+  })
+
+  it('l’envoi passé, le titre « Chargement gardé » disparaît', async () => {
+    api.request.mockImplementationOnce(coupe)
+    ouvrir()
+    await userEvent.click(await bouton())
+    await screen.findByText('Chargement gardé · 1 article')
+    act(() => { window.dispatchEvent(new Event('online')) })
+    expect(await screen.findByText('Plus rien en attente')).toBeInTheDocument()
+    expect(screen.queryByText('Chargement gardé · 1 article')).toBeNull()
   })
 })
