@@ -5227,3 +5227,45 @@ hérités de `main`).
 
 Non vérifié : le vrai moteur de calcul (tailles simulées), le PDF imprimé, l'enregistrement en édition lu en base, la
 suite complète du générateur sur la fusion.
+
+## Contre-vérification Opus : `lot69/cloud-lien-suivi-client-2` @ `d46f1ba390`
+
+**Verdict : NE PEUT PAS ENTRER en l'état : le commit `a82dd4a595` ROUVRE une fuite que `a475c8d499` avait fermée.**
+**Pour l'orchestrateur : s'il faut entrer tout de suite, prendre `a475c8d499` (déjà jugée PEUT ENTRER), pas la -2.** Une
+lane corrige sur `lot69/cloud-lien-suivi-client-3` (pas encore rendue).
+
+**Défaut 1, bloquant** (`ventes/selectors_portail.py::_facturee_a_la_vente`) : un organisme payeur règle l'acompte du
+client A ; le bureau révise le devis (l'organisme est recopié tout seul sur la V2), met le chantier et la V2 au nom de B ;
+B accepte. Le reçu de l'acompte payé pour A s'ouvre alors sur le lien de B (200 ; il montre l'organisme, 16 560,00 DH, la
+date et la facture ; pas le nom de A). Sur `a475c8d499` : 404. Cause : l'acceptation rattache les factures de la V1 à la
+V2 (`domain/revision.py`), et le contrôle compare alors B à B. Le test de la lane n'allait pas jusqu'à l'acceptation.
+
+**Défaut 2, non bloquant** (`installations/partage_rapport.py::_signe_par_un_autre_client`) : chantier sans client, compte
+rendu signé, puis client renseigné : le client légitime perd son compte rendu (404) et le bureau lit à tort « le client a
+changé ». Une ancienne valeur vide ne doit pas compter comme un autre client.
+
+| Point | Verdict | Preuve |
+|---|---|---|
+| Architecture | VRAI, sain | 8 fichiers, +170 / −15 ; lint-imports 22 / 0 ; `core` ne dépend ni de `apps.audit` ni d'une app métier ; le journal d'une autre société n'a aucun effet ; aucun test retiré, aucune migration |
+| Reçu de l'organisme payeur | FAUX | organisme désigné sur le devis : 200 (voulu) ; facture d'une autre société : 404 ; **V2 de B acceptée avec l'organisme de A : 200 (fuite)** |
+| Compte rendu signé par A | VRAI | chez B : absent de la liste, page et PDF en 404 ; au bureau : 200 ; signé par B : 200 ; retour à A : il revient ; pas de blocage à tort (nom corrigé, changement avant la signature) |
+| Clients légitimes | VRAI | 30 / 30 en 200, dont 5 avec organisme |
+| Tests | VRAI | 173 / 173 ; 293 / 293 sur un second groupe ; le rouge du compte rendu confirmé sur `main` seul ; 7 mutations sur 9 rouges (restent vertes : facture acceptée à n'importe quel nom ; filtre société du journal retiré) |
+| Coût | faible | page de suivi : +2 requêtes fixes (37, 45, 75 pour 1, 5, 20 comptes rendus) |
+| `main` | inchangé | `c53c5a64fc` |
+
+**Le journal muet** : quand le changement de client n'est pas écrit au journal, le compte rendu de A ressort chez B. Le
+vérificateur n'a trouvé AUCUN chemin réel du produit qui change le client hors requête de l'ERP (la fusion de fiches
+n'est appelée nulle part, l'automatisation n'a pas le droit d'écrire ce champ, l'import ne vise pas les chantiers, pas
+d'admin Django) ; la purge ne touche rien avant 365 jours. Reste une panne d'écriture du journal, avalée sans alerte.
+
+**À trancher par le fondateur**
+
+1. Le compte rendu NON signé rédigé du temps de A reste ouvert chez B : équipe, ville, réserves en texte libre (où le nom
+   de A peut figurer) ; le PDF ajoute l'adresse. D-CHL5-66 dit pourtant « rien avant réémission ».
+2. A désigné payeur du devis de B (société mère, parent) : B voit le reçu au nom de A. Voulu ?
+3. Mauvaise fiche client corrigée après la signature : le vrai signataire perd son compte rendu. Faut-il un geste du
+   bureau pour le rouvrir ?
+
+Optionnel : même client, V2 sans organisme : son reçu disparaît (même perte attendue sur `a475c8d499`, non rejoué).
+Non vérifié : l'export du bureau, les fuseaux horaires, la correction proposée.
