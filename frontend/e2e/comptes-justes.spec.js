@@ -53,7 +53,7 @@ test.describe('VX60: comptes justes (>100 enregistrements, page complète)', () 
 
     const expectedTotal = beforeCount + N
 
-    await page.goto('/stock')
+    await page.goto('/stock/catalogue')
     // Le badge "Tout le catalogue" affiche `actifs.length` — TOUTES les pages
     // lues côté client (fetchAllPages), jamais tronqué à la page 1 DRF.
     const allCatalogueRow = page.locator('button', { hasText: 'Tout le catalogue' })

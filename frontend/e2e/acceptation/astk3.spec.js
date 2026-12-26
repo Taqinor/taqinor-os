@@ -184,7 +184,7 @@ etape('P.acompte_puis_f11', ['ASTK258'], async ({ page, suivi }) => {
     expect([fin.sorties, fin.stock], `« Installé » : rien de plus (${JSON.stringify(fin)})`).toEqual([10, 20])
     // Persistance : relecture ⇒ identique ; l'écran des mouvements de stock se rouvre.
     expect((await bilan(x)).mvts).toEqual(fin.mvts)
-    await page.goto('/stock/mouvements')
+    await page.goto('/stock/mouvements/detail')
     await expect(page.locator('body')).toBeVisible()
   } finally {
     await archiver(x)
@@ -216,7 +216,7 @@ sortie(dict(id=bc.id, ligne=li.id))`)
     expect([fin.sorties, fin.stock], `F11 15 : rien de plus, stock 30 (${JSON.stringify(fin)})`).toEqual([15, 30])
     // Persistance : relecture ⇒ identique ; l'écran du BCF se rouvre.
     expect((await bilan(x)).mvts).toEqual(fin.mvts)
-    await page.goto('/stock/mouvements')
+    await page.goto('/stock/mouvements/detail')
     await expect(page.locator('body')).toBeVisible()
   } finally {
     await archiver(x)

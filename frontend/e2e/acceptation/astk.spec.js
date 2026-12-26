@@ -196,7 +196,7 @@ etape('S-A', ['ASTK239'], async ({ page, suivi }) => {
   expect(pdfEnvoye).toContain('1000,00')
   expect(pdfEnvoye).not.toContain('1500,00')
   // Persistance : tout est relu après rechargement de l'application.
-  await page.goto('/stock')
+  await page.goto('/stock/catalogue')
   await page.reload()
   expect((await lireDevis(r, b.devis.id)).lignes[0].prix_unitaire).toBe('1000.00')
   expect((await lireDevis(r, a.devis.id)).lignes[0].prix_unitaire).toBe('1500.00')
@@ -238,7 +238,7 @@ etape('S-B', ['ASTK239'], async ({ page }) => {
   expect(sansIds(kApres), 'kit identique (hors identifiants de composants)').toEqual(sansIds(kAvant))
   expect(kApres.composants[0].taux_perte_pct).toBe('5.00')
   // Persistance : l'écran stock rechargé liste toujours la fiche.
-  await page.goto('/stock')
+  await page.goto('/stock/catalogue')
   await page.reload()
   await expect(page.getByText(avant.nom).first()).toBeVisible({ timeout: 60_000 }).catch(() => undefined)
 })
@@ -479,7 +479,7 @@ etape('S-F', ['ASTK239'], async ({ page }) => {
   await exiger('archivage d\'un emplacement non vide', await r.patch(`${API_DJANGO}/stock/emplacements/${e.id}/`, { ...T, data: { archived: true } }), [409], /détient du stock/)
   test.info().annotations.push({ type: 'refus', description: refus.join(' | ') })
   // Non rejoués ici (aucune route / donnée sur cette pile) : unité logistique scellée, exercice non clos figé.
-  await page.goto('/stock')
+  await page.goto('/stock/catalogue')
 })
 
 // ── P6 — WMS de bout en bout et portail fournisseur ──────────────────────────────────────────

@@ -80,7 +80,7 @@ etape('PF4.1-ADRG77-mouvements', ['ADRG77'], async ({ page, suivi, testInfo }) =
     }
     for (const recharger of [false, true]) {
       const passe = `${x.qui}${recharger ? ' (rechargé)' : ''}`
-      await p.goto('/stock/mouvements')
+      await p.goto('/stock/mouvements/detail')
       if (recharger) await p.reload()
       await verifier(passe, TABLES[0])
       await p.getByRole('button', { name: /Vue groupée/ }).click()
@@ -89,6 +89,6 @@ etape('PF4.1-ADRG77-mouvements', ['ADRG77'], async ({ page, suivi, testInfo }) =
       await p.getByRole('radio', { name: /Transferts/ }).click()
       await verifier(passe, TABLES[2])
     }
-    if (x === cr) await p.goto('/stock/mouvements')
+    if (x === cr) await p.goto('/stock/mouvements/detail')
   }
 })

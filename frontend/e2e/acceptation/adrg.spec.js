@@ -203,7 +203,7 @@ sortie(p.pk)`)
     // (il porte `stock_creer`) : s'il est absent, l'aperçu n'est joignable que par la route, rejouée ci-dessus ;
     // s'il est présent, l'aperçu affiché ne doit montrer aucun prix d'achat actuel.
     const p = await ecran(page, suivi, testInfo, cr.nom)
-    await p.goto('/stock')
+    await p.goto('/stock/catalogue')
     await p.waitForLoadState('networkidle')
     const importer = p.getByRole('button', { name: 'Importer', exact: true })
     const n = await importer.count()

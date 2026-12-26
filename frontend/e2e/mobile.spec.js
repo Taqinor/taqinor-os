@@ -53,7 +53,7 @@ test('E16: the full navigation menu is reachable on mobile', async ({ page }) =>
   // items), so the spec now opens it on a RICH app — Stock has 14 sections, by
   // far enough to overflow an iPhone drawer — instead of on `/dashboard`, which
   // is now the single-section « Tableau de bord » app.
-  await page.goto('/stock')
+  await page.goto('/stock/categories')
   await expect(page.locator('.header-title')).toBeVisible()
 
   // Open the drawer (hamburger only shows at mobile widths).

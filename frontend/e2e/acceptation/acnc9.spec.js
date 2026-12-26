@@ -221,7 +221,7 @@ sortie(dict(principal=EmplacementStock.objects.get(company=co, is_principal=True
   expect(await py(`from apps.stock.models import TransfertStock, StockEmplacement
 sortie([TransfertStock.objects.filter(produit_id=${x.p}).count(), StockEmplacement.objects.get(produit_id=${x.p}, emplacement_id=${emp.camionnette}).quantite])`),
   'UN transfert, 2 en camionnette').toEqual([1, 2])
-  await page.goto('/stock/mouvements')
+  await page.goto('/stock/mouvements/detail')
   await expect(page.locator('body')).toBeVisible()
 })
 
@@ -236,7 +236,7 @@ etape('PF9.4-ACNC22-ecran-mouvement', ['ACNC22'], async ({ page, suivi, testInfo
   const p = await onglet(page, suivi, ctx)
   const envois = []
   p.on('request', (q) => { if (q.method() === 'POST' && rx.test(chemin(q.url()))) envois.push({ cle: q.headers()['idempotency-key'] ?? null }) })
-  await p.goto('/stock/mouvements')
+  await p.goto('/stock/mouvements/detail')
   await p.getByRole('button', { name: 'Saisir mouvement' }).click({ timeout: 60_000 })
   const dlg = p.getByRole('dialog').filter({ hasText: 'Saisir un mouvement de stock' })
   await expect(dlg).toBeVisible({ timeout: 30_000 })
@@ -294,7 +294,7 @@ sortie(dict(principal=EmplacementStock.objects.get(company=co, is_principal=True
   const p = await onglet(page, suivi, ctx)
   const envois = []
   p.on('request', (q) => { if (q.method() === 'POST' && rx.test(chemin(q.url()))) envois.push({ cle: q.headers()['idempotency-key'] ?? null }) })
-  await p.goto('/stock')
+  await p.goto('/stock/catalogue')
   await p.getByRole('button', { name: /Transférer/ }).first().click({ timeout: 60_000 })
   const dlg = p.getByRole('dialog').filter({ hasText: 'Transférer du stock entre emplacements' })
   await expect(dlg).toBeVisible({ timeout: 30_000 })
@@ -511,7 +511,7 @@ etape('PF9.4-ACNC24-ecran', ['ACNC24'], async ({ page, suivi, testInfo }) => {
   const p = await onglet(page, suivi, ctx)
   const envois = []
   p.on('request', (q) => { if (q.method() === 'POST' && rx.test(chemin(q.url()))) envois.push({ cle: q.headers()['idempotency-key'] ?? null, corps: q.postDataJSON() }) })
-  await p.goto('/stock')
+  await p.goto('/stock/catalogue')
   await p.locator('input[type="search"]').first().fill(m, { timeout: 60_000 })
   await p.getByRole('checkbox', { name: `Sélectionner ${x.n1}`, exact: true }).click({ timeout: 60_000 })
   await p.getByRole('checkbox', { name: `Sélectionner ${x.n2}`, exact: true }).click()
@@ -718,7 +718,7 @@ etape('PF9.4-ACNC24-ecran-coupure', ['ACNC24'], async ({ page, suivi, testInfo }
   const p = await onglet(page, suivi, ctx)
   const envois = []
   p.on('request', (q) => { if (q.method() === 'POST' && rx.test(chemin(q.url()))) envois.push({ cle: q.headers()['idempotency-key'] ?? null }) })
-  await p.goto('/stock')
+  await p.goto('/stock/catalogue')
   await p.locator('input[type="search"]').first().fill(m, { timeout: 60_000 })
   await p.getByRole('checkbox', { name: `Sélectionner ${x.n1}`, exact: true }).click({ timeout: 60_000 })
   await p.getByRole('checkbox', { name: `Sélectionner ${x.n2}`, exact: true }).click()

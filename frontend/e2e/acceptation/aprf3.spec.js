@@ -43,7 +43,7 @@ etape('P1.export_lien_cloche', ['APRF43', 'APRF45'], async ({ page, suivi, testI
 sortie(os.environ.get('NTPLT30_EXPORT_ROW_THRESHOLD'))`)
   expect(seuil, 'seuil NTPLT30 abaissé sur la pile locale').toBe('1')
   const avant = new Set(listeDe(await lireJson(await r.get(`${API}/notifications/notifications/?page_size=100`, T), 'notifications')).map((n) => n.id))
-  await page.goto('/stock/mouvements')
+  await page.goto('/stock/mouvements/detail')
   const bouton = page.getByRole('button', { name: /Exporter Excel/ }).first()
   await expect(bouton).toBeVisible({ timeout: 60_000 })
   const [rep] = await Promise.all([
@@ -63,7 +63,7 @@ sortie(os.environ.get('NTPLT30_EXPORT_ROW_THRESHOLD'))`)
   expect(lien, `lien servi par Django (${lien})`).toMatch(/^\/api\/django\/stock\/mouvements\/telecharger-export\/[^/]+\/$/)
   expect(lien).not.toMatch(/minio|9000|X-Amz/i)
   // Le geste : la cloche → la notification → téléchargement (chargement complet du navigateur).
-  await page.goto('/stock/mouvements')
+  await page.goto('/stock/mouvements/detail')
   await page.getByRole('button', { name: /^Notifications : / }).click()
   const item = page.getByText('Export des mouvements de stock prêt').first()
   await expect(item).toBeVisible({ timeout: 30_000 })

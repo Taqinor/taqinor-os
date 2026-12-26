@@ -276,7 +276,7 @@ test.describe('APX8 — densité, viewport de référence 1440×900', () => {
     { nom: 'liste des devis', url: '/ventes/devis', plafond: 76 },
     // Le catalogue Stock porte une vignette produit de 40 px (APX18) : sa
     // ligne est légitimement plus haute que celle d'une table de documents.
-    { nom: 'catalogue Stock', url: '/stock', plafond: 92 },
+    { nom: 'catalogue Stock', url: '/stock/catalogue', plafond: 92 },
   ]) {
     test(`densité douce — ${cible.nom}`, async ({ page }, info) => {
       await densiteCompacte(page)
