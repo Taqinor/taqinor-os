@@ -64,6 +64,7 @@
           "ville": "Mohammedia",
           "date_pose": "2026-12-29"
         },
+        "jour": "demain",
         "equipe": "Youssef",
         "articles_total": 5,
         "articles_prets": 3,
@@ -241,6 +242,7 @@
     ]
   },
   "precisions": {
+    "a_charger": "ce qui n'est pas entièrement chargé, dans l'ordre : `jour` = en_retard (pose passée sans pose dite), aujourdhui, demain. `articles_total`, `articles_prets` et `manque` ne comptent que ce qui reste à charger ; un chantier entièrement chargé reste servi aujourd'hui et demain avec `charge` = true et zéro article ; en retard, il n'est plus servi",
     "manque[].commande": "non | brouillon | envoyee ; `arrivee_prevue` = date de la commande envoyée ; `au_plus_tot` = aujourd'hui + délai du fournisseur, seulement si rien n'est commandé et que le délai est connu, sinon null",
     "delai_jours": "délai connu du fournisseur en jours, null s'il n'est pas renseigné",
     "regle_quantite": "la règle réellement appliquée à CET article : deux fois le seuil, ou la quantité visée réglée sur sa fiche",
