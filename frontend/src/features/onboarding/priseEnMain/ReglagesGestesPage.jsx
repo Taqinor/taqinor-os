@@ -2,7 +2,7 @@
    on masque ou on affiche, on ne rédige rien et rien n'est décoché. */
 import { Fragment, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, Check } from 'lucide-react'
 import { lireRegistre, reglerRegistre } from './directeurApi'
 import { Attente, Erreur, Interrupteur } from './directeur'
 import {
@@ -12,7 +12,6 @@ import {
 
 const ROLES = ['Commercial', 'Technicien']
 const PALIERS = [['aujourd_hui', 'Aujourd’hui'], ['cette_semaine', 'Cette semaine'], ['ensuite', 'Ensuite']]
-const majuscule = (texte) => texte.charAt(0).toUpperCase() + texte.slice(1)
 
 function Table({ role, gestes, envoi, masquer }) {
   const modules = [...new Set(gestes.map((g) => g.module))]
@@ -35,8 +34,8 @@ function Table({ role, gestes, envoi, masquer }) {
                 <tr key={g.cle} className="[&>*]:border-0 [&>*]:border-t [&>*]:border-solid [&>*]:border-[var(--t)]">
                   <th scope="row" className={`py-1 pr-2 text-left text-[13px] font-bold ${g.masque ? 'text-[color:var(--l)]' : ''}`}>{g.titre}</th>
                   <td className="pr-2 text-[color:var(--d)]">{g.role}</td>
-                  <td className="pr-2 text-[color:var(--d)]">{majuscule(g.se_coche_quand)}</td>
-                  <td className={`pr-2 ${g.masque || !g.en_service ? 'text-[color:var(--l)]' : 'font-bold text-[color:var(--v)]'}`}>
+                  <td className="pr-2 text-[color:var(--d)]">{g.se_coche_quand}</td>
+                  <td className={`whitespace-nowrap pr-2 ${g.masque || !g.en_service ? 'text-[color:var(--l)]' : 'font-bold text-[color:var(--v)]'}`}>
                     {g.masque ? 'masqué par vous' : g.en_service ? 'en service' : 'fonction éteinte'}
                   </td>
                   <td className="text-right">
@@ -97,17 +96,20 @@ export default function ReglagesGestesPage() {
   }
 
   return (
-    <div className={`${PAGE} flex flex-col gap-4`}>
+    <div className={`${PAGE} flex flex-col gap-2`}>
       <Link to="/prises-en-main" className={`${LIEN} self-start`}><ArrowLeft size={16} aria-hidden="true" />Retour à Qui en est où</Link>
       <div className="flex flex-wrap items-stretch gap-4">
-        <div className="min-w-[320px] flex-1 rounded-2xl border border-solid border-[#bfdfcf] bg-[#e8f4ee] px-[18px] py-3 dark:border-[#24523f] dark:bg-[#10291f]">
+        <div className="flex min-w-[320px] flex-1 items-center gap-3 rounded-2xl border border-solid border-[#bfdfcf] bg-[#e8f4ee] px-[18px] py-2 dark:border-[#24523f] dark:bg-[#10291f]">
+          <Check size={20} aria-hidden="true" className="flex-none text-[color:var(--v)]" />
+          <div>
           <h1 className={`${TITRE} text-base text-[#155c41] dark:text-[#8fdcb9]`}>
             {total} gestes, {enService === total ? 'tous reliés à une fonction en service' : `dont ${enService} reliés à une fonction en service`}.
             {masques > 0 && ` ${masques} masqué${masques > 1 ? 's' : ''} par vous.`}
           </h1>
           <p className="m-0 mt-1 text-xs">Chaque fonction de l’application apporte ses gestes. Vous n’avez rien à rédiger : vous pouvez seulement en masquer. Un geste masqué affiche « masqué par vous ».</p>
+          </div>
         </div>
-        <div className={`${CARTE} flex w-[236px] items-center px-4`}>
+        <div className={`${CARTE} flex w-[250px] items-center px-4 [&_button]:flex-row-reverse`}>
           <Interrupteur libelle="Prise en main proposée aux nouveaux comptes" actif={donnees.proposer_nouveaux_comptes} disabled={envoi}
             onChange={(v) => regler({ proposer_nouveaux_comptes: v })} />
         </div>
