@@ -12,7 +12,7 @@ import { exempleContrat } from '../../../test/fixtures/contractSamples'
 
 vi.mock('../commun/api', async (importOriginal) => ({
   ...(await importOriginal()),
-  lectures: { lieux: vi.fn(), comptage: vi.fn(), produits: vi.fn(), journal: vi.fn() },
+  lectures: { lieux: vi.fn(), comptage: vi.fn(), produits: vi.fn(), journal: vi.fn(), aujourdhui: vi.fn() },
   ecrire: vi.fn(),
 }))
 vi.mock('../../../hooks/useHasPermission', () => ({ useIsAdmin: vi.fn(), useHasPermission: () => true }))
@@ -86,6 +86,19 @@ describe('Inventaire', () => {
     monter()
     expect(await screen.findByText('Un administrateur applique les écarts.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Appliquer|raison/ })).toBeNull()
+  })
+
+  it('qui compte sans appliquer (droit servi) : ni « Appliquer » ni « Terminé », au bureau et au téléphone', async () => {
+    lectures.aujourdhui.mockResolvedValue({ droits: { compter: true, appliquer_un_ecart: false } })
+    lectures.comptage.mockResolvedValue(avec({}))
+    const fin = 'Comptage fini : le gérant valide les écarts.'
+    const bureau = monter()
+    expect(await screen.findByText(fin)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Appliquer|raison|Termin/ })).toBeNull()
+    bureau.unmount()
+    monter(true)
+    expect(await screen.findByText(fin)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Appliquer|Termin/ })).toBeNull()
   })
 
   it('montre le refus du serveur à côté des écarts', async () => {
