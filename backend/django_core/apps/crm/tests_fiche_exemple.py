@@ -189,6 +189,10 @@ class CreationTests(SocleExemple):
         fiche = self.api.post(URL).json()['fiche']
         self.assertIsNone(fiche['telephone'])
         self.assertIn('numéro', fiche['avis'])
+        # D6 — aucun écran ne permet de saisir ce numéro : l'avis dit l'état,
+        # il ne demande rien d'impossible.
+        for demande in ('Ajoutez', 'profil'):
+            self.assertNotIn(demande, fiche['avis'])
 
     def test_premiere_de_sa_file_et_hors_du_compte(self):
         vrai = Lead.objects.create(
