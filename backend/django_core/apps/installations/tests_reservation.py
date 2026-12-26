@@ -518,13 +518,14 @@ class TestLeRegistreSuitLeNumero(TestCase):
 
     def setUp(self):
         from apps.roles.models import Role
+        from apps.roles.permissions_registre import MAGASINIER_PERMISSIONS
         from apps.stock.models import EmplacementStock
         from apps.stock.services import ensure_emplacements
         from apps.installations.models import SerieEntrepot
 
         self.company = make_company('resa-serie', 'Resa Serie')
         role = Role.objects.create(
-            company=self.company, nom='Magasin serie', permissions=['stock_voir', 'stock_magasin'])
+            company=self.company, nom='Magasinier', permissions=MAGASINIER_PERMISSIONS)
         self.magasin = User.objects.create_user(
             username='serie_magasin', password='x', company=self.company, role=role)
         self.depot = ensure_emplacements(self.company)
@@ -645,3 +646,27 @@ class TestLeRegistreSuitLeNumero(TestCase):
         self.assertEqual(self.lire(), ('reserve', self.chantier.pk, None))
         self.autre.refresh_from_db()
         self.assertEqual(self.autre.statut, 'pose')
+
+    INCONNU = 'HW6K-INCONNU'
+
+    def rangee(self, numero=INCONNU):
+        from apps.installations.models import SerieEntrepot
+        lignes = SerieEntrepot.objects.filter(company=self.company, produit=self.onduleur, numero_serie=numero)
+        return list(lignes.values_list('statut', 'installation_id', 'emplacement_id'))
+
+    def envoyer(self, nom, numero=INCONNU, **corps):
+        return auth(self.magasin).post(f'/api/django/stock/gestes/{nom}/', {
+            'installation': self.chantier.pk,
+            'lignes': [{'produit': self.onduleur.pk, 'quantite': 1, 'numeros_serie': [numero]}],
+            **corps}, format='json')
+
+    def test_charger_inscrit_un_numero_inconnu_une_seule_fois(self):
+        for _ in range(2):
+            self.assertEqual(self.envoyer('charger', destination=self.van.pk).status_code, 201)
+            self.assertEqual(self.rangee(), [('reserve', self.chantier.pk, self.van.pk)])
+
+    def test_rendre_inscrit_un_numero_inconnu(self):
+        self.charger()
+        reponse = self.envoyer('rendre', source=self.van.pk, destination=self.depot.pk)
+        self.assertEqual(reponse.status_code, 201, reponse.content)
+        self.assertEqual(self.rangee(), [('en_stock', None, self.depot.pk)])

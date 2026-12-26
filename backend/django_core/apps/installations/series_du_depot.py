@@ -78,6 +78,15 @@ def retourner_au_fournisseur(company, produit_id, numeros, **filtre):
                    filtre={'statut': Statut.EN_STOCK, **filtre})
 
 
+def _inscrire(company_id, produit_id, numeros, lieu_id, auteur_id):
+    """Un numéro cité et inconnu du registre existe : il y entre. Une ligne par numéro, même au rejeu."""
+    from .models import SerieEntrepot
+    for numero in numeros:
+        SerieEntrepot.objects.get_or_create(
+            company_id=company_id, produit_id=produit_id, numero_serie=numero,
+            defaults={'emplacement_id': lieu_id, 'created_by_id': auteur_id})
+
+
 def noter_le_geste(geste, lignes):
     """Chargement ou remise (ou son annulation) : le registre suit les numéros cités.
     Annuler un chargement rend à chaque numéro la promesse qu'il portait."""
@@ -87,6 +96,7 @@ def noter_le_geste(geste, lignes):
         numeros = ligne.get('numeros_serie')
         if not numeros:
             continue
+        _inscrire(geste.company_id, ligne['produit'], numeros, geste.destination_id, geste.created_by_id)
         if a_bord:
             charger(geste.company_id, ligne['produit'], numeros, geste.installation_id, geste.destination_id)
         else:
