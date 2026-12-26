@@ -8,7 +8,7 @@ import {
 import useEstTelephone from '../../../hooks/useEstTelephone'
 import { telHref, waHref } from '../../../lib/contactLinks'
 import { fuseauMaroc } from '../../../lib/dateLocale'
-import { remettrePlusTard } from './priseEnMainApi'
+import { remettrePlusTard, signalerOuverture } from './priseEnMainApi'
 import usePriseEnMain from './usePriseEnMain'
 
 // Jetons du langage v2 (LANGAGE.md), clair puis sombre.
@@ -43,6 +43,8 @@ const ordonnes = (gestes) => [...gestes.filter((g) => !dejaSu(g)), ...gestes.fil
 const client = (g) => (g.cle.startsWith('ouvrir_') ? null : g.preuve?.replace(/\s*\([^)]*\)$/, ''))
 const chemin = (g) => g.chemin.replace(/\/:[^/]+/g, '')
 const prenomDe = (nom) => nom.split(' ')[0]
+// Ouvrir l'écran d'un geste se signale ; un échec ne gêne pas la navigation.
+const ouvrir = (g) => () => { Promise.resolve(signalerOuverture(g.cle)).catch(() => {}) }
 
 function detailDe(g, maintenant) {
   if (dejaSu(g)) {
@@ -188,7 +190,7 @@ export default function CartePriseEnMain({ prenom, variante, lire, maintenant = 
             <h3 className={`${TITRE} mt-3 text-lg font-bold leading-6`}>{geste.titre}</h3>
             <p className="m-0 mt-0.5 text-[15px] leading-[21px]">{geste.pourquoi}</p>
             <p className="m-0 mt-0.5 text-[15px] leading-[21px] text-[color:var(--d)]">Dans {geste.module}.<br />{coche}</p>
-            <Link to={chemin(geste)} className={`${OR} mt-2.5 rounded-2xl text-[17px]`}>Le faire maintenant<ArrowRight size={20} aria-hidden="true" /></Link>
+            <Link to={chemin(geste)} onClick={ouvrir(geste)} className={`${OR} mt-2.5 rounded-2xl text-[17px]`}>Le faire maintenant<ArrowRight size={20} aria-hidden="true" /></Link>
           </>
         )}
         <div className="mt-2.5 flex gap-2">
@@ -210,7 +212,7 @@ export default function CartePriseEnMain({ prenom, variante, lire, maintenant = 
               {ordonnes(p.gestes).map((g) => (g !== geste ? <Ligne key={g.cle} geste={g} maintenant={maintenant} /> : (
                 <li key={g.cle} aria-current="step" className="-mx-1.5 rounded-2xl bg-[var(--a)] p-3.5 text-[color:var(--at)]">
                   <span className="block text-sm font-bold text-[color:var(--ao)]">Le geste en cours</span>
-                  <Link to={chemin(g)} className="flex min-h-11 items-center justify-between gap-2 text-[color:var(--at)] no-underline">
+                  <Link to={chemin(g)} onClick={ouvrir(g)} className="flex min-h-11 items-center justify-between gap-2 text-[color:var(--at)] no-underline">
                     <span className={`${TITRE} text-[19px] font-bold leading-[23px]`}>{g.titre}</span>
                     <ArrowRight size={20} aria-hidden="true" className="flex-none" />
                   </Link>
@@ -275,7 +277,7 @@ export default function CartePriseEnMain({ prenom, variante, lire, maintenant = 
         <PalierReplie key={p.cle} palier={p} maintenant={maintenant} className="max-h-[40%] flex-none overflow-y-auto border-0 border-t border-solid border-[var(--t)]" />
       ))}
       {geste && (
-        <Link to={chemin(geste)} className={`${OR} mt-2.5 rounded-[14px] text-sm`}>
+        <Link to={chemin(geste)} onClick={ouvrir(geste)} className={`${OR} mt-2.5 rounded-[14px] text-sm`}>
           {geste.cle.includes('whatsapp') ? <MessageCircle size={18} aria-hidden="true" /> : <ArrowRight size={18} aria-hidden="true" />}
           {geste.titre}
         </Link>

@@ -34,6 +34,8 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import RelancesSuiviPage from './RelancesSuiviPage'
 import { estEnRetard, fusionnerLignes } from '../../features/crm/relances/fusionSuivi'
 import RelancesEquipePanel from './RelancesEquipePanel'
+import api from '../../api/axios'
+import moi from '../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_moi.json'
 
 beforeEach(() => {
   isAdminOrResponsableMock.mockReturnValue(false)
@@ -621,5 +623,79 @@ describe('fusionnerLignes (SUIVI-RELOAD)', () => {
     const apres = fusionnerLignes(avant, new Set([1]), [], BORNES, TODAY)
     expect(apres.resume.a_faire).toBe(0)
     expect(fusionnerLignes(null, new Set([1]), [], BORNES, TODAY)).toBeNull()
+  })
+})
+
+// ── PEM28 — « Ma prise en main » à côté de la file (maquette Main) ───────────
+describe('RelancesSuiviPage (PEM28 — prise en main)', () => {
+  const MOI = '/onboarding/prise-en-main/moi/'
+  const carte = () => screen.queryByRole('complementary', { name: 'Ma prise en main' })
+  const aujourdhui = casaISO(new Date())
+  const ligne = (id, lead, plus) => ({ ...ETAPES[0], id, lead, due_date: aujourdhui, statut: 'a_faire', overdue: false, ...plus })
+  const file = () => ({ data: { ...DONNEES, results: [ligne(1, 10), ligne(2, 11), ligne(3, 12, { exemple: true })] } })
+  let lecture
+  let post
+  const servir = (reponse) => {
+    lecture = vi.spyOn(api, 'get').mockImplementation((url) => (url === MOI
+      ? reponse() : Promise.reject(new Error(url))))
+    post = vi.spyOn(api, 'post').mockResolvedValue({ data: {} })
+  }
+  beforeEach(() => { sessionStorage.clear(); crmApi.getRelanceEtapesSuivi.mockResolvedValue(file()) })
+  afterEach(() => { lecture.mockRestore(); post.mockRestore() })
+
+  it('la fiche d’exemple est la première ligne et n’entre pas dans le compte', async () => {
+    servir(() => Promise.resolve({ data: moi.exemple }))
+    mount()
+    expect(await screen.findByText('2 leads dans votre file, plus votre fiche d’exemple.')).toBeInTheDocument()
+    const premier = screen.getAllByRole('heading', { level: 3 }).find((h) => !h.closest('aside'))
+    expect(premier).toHaveTextContent('Exemple')
+    expect(carte()).toBeInTheDocument()
+    expect(lecture).toHaveBeenCalledWith(MOI, { suppressErrorToast: true })
+  })
+
+  it('sans accord, aucun changement (ni à l’échec de la route)', async () => {
+    const rendus = []
+    for (const reponse of [
+      () => new Promise(() => {}), // l'écran d'aujourd'hui : rien n'est encore répondu
+      () => Promise.resolve({ data: moi.exemple_non_accorde }),
+      () => Promise.reject(new Error('500')),
+    ]) {
+      servir(reponse)
+      const { container, unmount } = mount()
+      await screen.findAllByTestId('relance-etape-row')
+      await waitFor(() => expect(lecture).toHaveBeenCalledWith(MOI, { suppressErrorToast: true }))
+      await new Promise((r) => setTimeout(r, 0))
+      expect(carte()).not.toBeInTheDocument()
+      // Les identifiants générés par React changent d'un montage à l'autre.
+      rendus.push(container.innerHTML.replace(/(id|aria-controls|aria-labelledby)="[^"]*"/g, ''))
+      unmount()
+      lecture.mockRestore()
+    }
+    expect(rendus[1]).toBe(rendus[0])
+    expect(rendus[2]).toBe(rendus[0])
+  })
+
+  it('le geste suivant s’ouvre sans son repère à l’écran, « Plus tard » replie', async () => {
+    servir(() => Promise.resolve({ data: moi.exemple }))
+    mount()
+    const prise = await screen.findByRole('complementary', { name: 'Ma prise en main' })
+    const suivant = moi.exemple.paliers.flatMap((p) => p.gestes).find((g) => g.cle === moi.exemple.geste_suivant)
+    expect(document.querySelector(`[data-aide="${suivant.ancre}"]`)).toBeNull()
+    fireEvent.click(within(prise).getByRole('link', { name: suivant.titre }))
+    expect(post).toHaveBeenCalledWith('/onboarding/prise-en-main/ouvertures/', { cle: suivant.cle }, { suppressErrorToast: true })
+    expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(3)
+    fireEvent.click(within(prise).getByRole('button', { name: 'Plus tard' }))
+    expect(post).toHaveBeenCalledWith('/onboarding/prise-en-main/plus-tard/', undefined, { suppressErrorToast: true })
+  })
+
+  it('la croix la retire pour la session', async () => {
+    servir(() => Promise.resolve({ data: moi.exemple }))
+    const { unmount } = mount()
+    fireEvent.click(await screen.findByRole('button', { name: 'Fermer la prise en main' }))
+    expect(carte()).not.toBeInTheDocument()
+    unmount()
+    mount()
+    await screen.findByText('2 leads dans votre file, plus votre fiche d’exemple.')
+    expect(carte()).not.toBeInTheDocument()
   })
 })
