@@ -281,11 +281,11 @@ describe('FinDeJournee (ACHT1361)', () => {
     expect(screen.getByLabelText("Note pour l'équipe de demain")).toHaveValue('Rangée nord')
   })
 
-  it('ACHT1414 / ACHT1408 C — total servi : « Au total : 148 sur 216 séries relevées », un constat coché', () => {
+  it('ACHT1414 / ACHT1408 C — total servi : « Au total : 148 sur 216, séries relevées », un constat coché', () => {
     const stop = arret('exemple')
     render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} />)
     const auj = screen.getByRole('region', { name: "Aujourd'hui" })
-    expect(auj.textContent).toContain(`Au total : ${stop.bilan_du_jour.series_total} séries relevées sur ${stop.series.total}`)
+    expect(auj.textContent).toContain(`Au total : ${stop.bilan_du_jour.series_total} sur ${stop.series.total}, séries relevées`)
     // Maquette TelPhotos : la ligne du total est un relevé fait (coche), pas un rond vide.
     const ligne = within(auj).getByText(/séries relevées/).closest('li')
     expect(ligne).toHaveAttribute('data-fait', 'true')
@@ -308,7 +308,7 @@ describe('FinDeJournee (ACHT1361)', () => {
     const stop = { ...base, series: { jour: 0, faits: 0, total: 17 }, bilan_du_jour: { ...base.bilan_du_jour, series_jour: 0, series_total: 0 } }
     render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} />)
     const ligne = within(screen.getByRole('region', { name: "Aujourd'hui" })).getByText(/^Au total/).closest('li')
-    expect(ligne).toHaveTextContent('Au total : 0 série relevée sur 17')
+    expect(ligne).toHaveTextContent('Au total : 0 sur 17, série relevée')
     expect(ligne).not.toHaveAttribute('data-fait')
     expect(within(ligne).getByRole('img', { name: 'aucune série relevée' })).toHaveClass('lucide-minus')
   })
@@ -589,7 +589,7 @@ describe('FinDeJournee (ACHT1361)', () => {
     })
     it('un onduleur relevé en plus des panneaux : « séries » le dit, le relevé du jour n’ajoute pas de ligne', () => {
       render(<FinDeJournee stop={avecBilan({ panneaux_poses: 52, series_jour: 53 })} date={DATE} onRetour={() => {}} />)
-      expect(screen.getByRole('region', { name: "Aujourd'hui" })).toHaveTextContent(/\d+ séries relevées sur \d+(Chantier|$)/)
+      expect(screen.getByRole('region', { name: "Aujourd'hui" })).toHaveTextContent(/\d+ sur \d+, séries relevées(Chantier|$)/)
     })
     it('jour intermédiaire, avant « Terminer » : une seule phrase sous le bouton or', () => {
       const { container } = render(<FinDeJournee stop={arret('exemple')} date={DATE} onRetour={() => {}} />)
@@ -991,6 +991,13 @@ describe('Fin de journée — terminer, rouvrir et recharger, file qui se vide',
       else expect(within(auj).queryByText('sur site')).not.toBeInTheDocument()
     })
 
+    it.each([[1, 0, false, '1 photo partira dès'], [3, 0, false, "3 photos partiront dès qu'il y a du réseau."], [3, 0, true, '3 photos en attente.'],
+      [2, 1, false, '3 envois partiront dès']])('%i photo(s) et %i saisie(s) en file, réseau %s : « %s »', (pendingPhotos, pending, online, texte) => {
+      etatFile.courant = { ...SANS_ENVOI, pendingPhotos, pending, online }
+      ouvrir(arret())
+      expect(screen.getByRole('status')).toHaveTextContent(texte)
+    })
+
     it.each([[1, '1 envoi partira dès'], [2, '2 envois partiront dès']])('%i en file : %s', (n, texte) => {
       etatFile.courant = { ...SANS_ENVOI, ...{ pending: n } }
       ouvrir(arret())
@@ -1230,7 +1237,7 @@ describe('Fin de journée — photos, mot et pied sans réseau', () => {
     it('« Au total » : une seule phrase, « séries », sans le relevé du jour', () => {
       ouvrir(arret({ bilan_du_jour: { ...base.bilan_du_jour, panneaux_poses: 97, series_jour: 98, series_total: 98 }, series: { total: 222, faits: 98, jour: 98 } }))
       const ligne = screen.getByText(/^Au total/).closest('li')
-      expect(ligne.textContent).toBe('Au total : 98 séries relevées sur 222')
+      expect(ligne.textContent).toBe('Au total : 98 sur 222, séries relevées')
     })
 
     it.each([
@@ -1245,9 +1252,9 @@ describe('Fin de journée — photos, mot et pied sans réseau', () => {
     })
 
     it.each([
-      [0, '0 panneau posé', '0 photo', 'Au total : 0 série relevée sur 216'],
-      [1, '1 panneau posé', '1 photo', 'Au total : 1 série relevée sur 216'],
-      [2, '2 panneaux posés', '2 photos', 'Au total : 2 séries relevées sur 216'],
+      [0, '0 panneau posé', '0 photo', 'Au total : 0 sur 216, série relevée'],
+      [1, '1 panneau posé', '1 photo', 'Au total : 1 sur 216, série relevée'],
+      [2, '2 panneaux posés', '2 photos', 'Au total : 2 sur 216, séries relevées'],
     ])('%i : le libellé s’accorde au nombre', (n, panneaux, photos, total) => {
       ouvrir(arret({ bilan_du_jour: { ...base.bilan_du_jour, panneaux_poses: n, photos: n, series_total: n }, series: { ...base.series, total: 216 } }))
       const chiffres = [...document.querySelectorAll('.ch-fin__chiffre')].map((c) => [...c.children].map((e) => e.textContent).join(' '))

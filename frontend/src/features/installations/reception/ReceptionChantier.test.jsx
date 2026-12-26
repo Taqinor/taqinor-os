@@ -1172,7 +1172,7 @@ describe('ACHT1380 — Réception avec le client', () => {
     const temps = [...document.querySelectorAll('.ch-reception__etapes li')].map((li) => [li.querySelector('strong').textContent, li.querySelector('small').textContent])
     expect(temps).toEqual([
       ['1 Vérifier ensemble', 'En cours · aucun essai'],
-      ['2 Réserves', '1 ouverte'],
+      ['2 Réserves', '1 notée'],
       ['3 Documents remis', '1 sur 2 · 1 manque'],
       ['4 Signature', 'À faire avec le client'],
     ])
@@ -1202,7 +1202,7 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(screen.getByRole('checkbox', { name: 'Garantie des panneaux : remis au client' })).toBeChecked()
     expect(pose).not.toBeChecked()
     // Qui a coché, et quand, lus du serveur ; rien sous une case vide.
-    const geste = 'cochée le 23/12/2026 par Youssef Alami'
+    const geste = 'cochée le 23 déc. par Youssef Alami'
     const ligne = (nom) => screen.getByRole('checkbox', { name: `${nom} : remis au client` }).closest('li')
     expect(ligne('Garantie des panneaux').textContent).toContain(geste)
     expect(ligne('Garantie de pose').textContent).not.toMatch(/cochée/)
@@ -1271,8 +1271,8 @@ describe('ACHT1380 — Réception avec le client', () => {
       return [...document.querySelectorAll('.ch-reception__piece')].slice(0, 3).map((li) => [li.querySelector('.ch-reception__droit').textContent, li.querySelector('small')?.textContent ?? null])
     }
     expect(await lignes(garanties)).toEqual([['25 ans', null], ['10 ans', null], ['3 ans', null]])
-    expect(await lignes({ ...garanties, onduleur: null })).toEqual([['25 ans', null], ['à renseigner', 'à saisir : Stock, fiche du produit'], ['3 ans', null]])
-    expect((await lignes({ panneaux: null, onduleur: null, sans_vente: true }))[0]).toEqual(['à renseigner', 'aucun devis lié au chantier'])
+    expect(await lignes({ ...garanties, onduleur: null })).toEqual([['25 ans', null], ['à saisir dans Stock', null], ['3 ans', null]])
+    expect((await lignes({ panneaux: null, onduleur: null, sans_vente: true }))[0]).toEqual(['à renseigner', 'aucun devis lié'])
   })
 
   it('un seul compte en tête ; chaque pièce hors du compte dit « facultatif » sur sa ligne, remise ou non', async () => {
@@ -1444,12 +1444,12 @@ describe('ACHT1380 — Réception avec le client', () => {
     it('viennent en premier, chacun avec sa preuve ; sans champ, « À renseigner »', async () => {
       const lignes = await lire({}, photo)
       expect(lignes()).toEqual([
-        ['oui', 'Panneaux bien fixésStructure contrôlée'],
+        ['oui', 'Panneaux fixés et alignés12 panneaux, structure contrôlée'],
         ['vide', 'Étanchéité des passages de toitÀ renseigner'],
         ['oui', 'Mise à la terre mesurée12 Ω · Conforme'],
         ['oui', 'Onduleur en service6,2 kW relevés · Il produit'],
         ['vide', 'Production visible par le clientÀ renseigner'],
-        ['oui', 'Chantier nettoyéPhoto ajoutée le 23 déc.'],
+        ['oui', 'Chantier nettoyéphoto ajoutée le 23 déc. à 11:50'],
       ])
       expect(screen.getByRole('img', { name: 'Le chantier nettoyé' })).toHaveAttribute('src', photo.url)
       // Le compte est celui des lignes affichées : deux sans donnée, donc ni « 6 sur 6 » ni vert, ici comme au premier temps.
@@ -1467,7 +1467,7 @@ describe('ACHT1380 — Réception avec le client', () => {
       expect(bilan()).toHaveAttribute('data-fait', 'oui')
       expect(screen.getByText('Branchement et isolation des câbles')).toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: 'Revenir aux constats' }))
-      expect(screen.getByText('Panneaux bien fixés')).toBeInTheDocument()
+      expect(screen.getByText('Panneaux fixés et alignés')).toBeInTheDocument()
     })
 
     it('un essai refusé reste nommé pendant que les essais sont repliés ; sans photo rien n\'est affirmé', async () => {
@@ -1488,7 +1488,7 @@ describe('ACHT1380 — Réception avec le client', () => {
       const recette = reponseContrat('installations', 'recette_pompage')
       installationsApi.getRecettePompage.mockResolvedValue(recette)
       const lignes = await lire({}, photo, { type_installation: 'agricole' })
-      await waitFor(() => expect(lignes().at(-1)).toEqual(['oui', 'Chantier nettoyéPhoto ajoutée le 23 déc.']))
+      await waitFor(() => expect(lignes().at(-1)).toEqual(['oui', 'Chantier nettoyéphoto ajoutée le 23 déc. à 11:50']))
       expect(screen.getByText("Débit d'eau")).toBeInTheDocument()
       expect(screen.queryByText('Étanchéité des passages de toit')).toBeNull()
       expect(screen.queryByRole('button', { name: 'Voir les essais' })).toBeNull()

@@ -558,7 +558,7 @@ const installationsApi = {
   // (`refuser`) → commandée (`marquer-commandee` / `generer-bcf`). Les lignes
   // ont leur propre endpoint (la réponse demande expose `lignes` en lecture
   // seule) ; référence/société/created_by sont posées côté serveur.
-  getDemandesAchat: (params) => api.get('/installations/demandes-achat/', { params }),
+  getDemandesAchat: (params, config) => api.get('/installations/demandes-achat/', { ...config, params }),
   getDemandeAchat: (id) => api.get(`/installations/demandes-achat/${id}/`),
   createDemandeAchat: (data) => api.post('/installations/demandes-achat/', data),
   updateDemandeAchat: (id, data) => api.patch(`/installations/demandes-achat/${id}/`, data),

@@ -39,6 +39,8 @@ const mocks = vi.hoisted(() => ({
   getChantiersSynthese: vi.fn(),
   getInstallation: vi.fn(),
   getChantierArgent: vi.fn(),
+  demandes: [],
+  getDemandesAchat: vi.fn((params) => Promise.resolve({ data: { count: mocks.demandes.length, results: params.statut === 'soumise' ? mocks.demandes : [] } })),
   dnd: null,
   plan: null,
 }))
@@ -66,6 +68,7 @@ vi.mock('../../api/installationsApi', async () => ({
     getChantiersSynthese: (...args) => mocks.getChantiersSynthese(...args),
     getInstallation: (...args) => mocks.getInstallation(...args),
     getChantierArgent: (...args) => mocks.getChantierArgent(...args),
+    getDemandesAchat: (...args) => mocks.getDemandesAchat(...args),
     // Appelés au montage de InstallationDetail (deep-link) — voir
     // InstallationDetail.cht20/21/22.test.jsx pour le même patron.
   },
@@ -284,6 +287,23 @@ describe('InstallationsPage (CHT28)', () => {
     renderPage()
     await waitFor(() => expect(appel).toHaveBeenCalled())
     appel.mockRestore()
+  })
+
+  it('passe 3 — la carte dit ce que le chantier a demandé ; sans le code du module, rien n’est demandé au serveur', async () => {
+    mocks.getInstallations.mockResolvedValue({ data: { count: 1, results: [
+      { id: 71, reference: 'CH-P3-071', client_nom: 'Atlas Plast', statut: 'en_cours', materiel_resume: { etat: 'complet', manques: 0, libelle: '48 / 48' } }] } })
+    mocks.demandes = [{ id: 9, chantier: 71, lignes: [{ designation: 'Crochet de toit', quantite: '3.00' }] }]
+    try {
+      localStorage.setItem('taqinor.chantiers.view', 'etape')
+      renderPage('/chantiers', { user: { id: 1 }, role: 'admin', permissions: ['installation_voir'] })
+      expect((await screen.findByText('3 demandés')).parentElement.textContent).toBe('Crochets 3 demandés')
+      cleanup(); mocks.getDemandesAchat.mockClear()
+      localStorage.setItem('taqinor.chantiers.view', 'etape')
+      renderPage('/chantiers', { user: { id: 1 }, role: 'admin', permissions: ['chantiers_voir'] })
+      await waitFor(() => expect(screen.getAllByText('Atlas Plast').length).toBeGreaterThan(0))
+      expect(mocks.getDemandesAchat).not.toHaveBeenCalled()
+      expect(screen.queryByText('3 demandés')).toBeNull()
+    } finally { mocks.demandes = [] }
   })
 
   // ADRG21 — « Exporter Excel » suit le code de la route d'export.

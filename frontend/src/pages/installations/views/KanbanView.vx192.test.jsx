@@ -589,6 +589,28 @@ describe('Tous les chantiers · verdict 1', () => {
     expect(container.querySelector('.cte-pied > span strong')?.className ?? '').toBe({ complet: statut === 'signe' ? '' : 'cte-ok', a_commander: statut === 'signe' ? '' : 'cte-refus' }[materiel_resume.etat])
   })
 
+  // Passe 3 — l'article demandé depuis le chantier passe devant « complet » ; posé, il se tait.
+  it.each([
+    ['en_cours', [{ designation: 'Crochet de toit', quantite: '3.00' }], 'Crochets 3 demandés'],
+    ['en_cours', [{ designation: 'Batterie 5 kWh', quantite: 1 }], 'Batterie 1 demandée'],
+    ['en_cours', [{ designation: 'Câble solaire (au mètre)', quantite: 20 }], 'Câble 20 m demandés'],
+    ['en_cours', [{ designation: 'Crochet', quantite: 3 }, { designation: 'Rail', quantite: 2 }], '2 articles demandés'],
+    ['en_cours', [], 'Matériel complet'],
+    ['installe', [{ designation: 'Crochet de toit', quantite: 3 }], 'Matériel complet'],
+  ])('demande du chantier, %s %o : « %s »', (statut, demande_terrain, attendu) => {
+    for (const vue of [etape, liste]) {
+      const { container, unmount } = vue([c(1, statut, { demande_terrain, materiel_resume: { etat: 'complet', manques: 0, libelle: '14 / 14' } })])
+      expect(container.textContent.replaceAll('\u00a0', ' ')).toContain(attendu)
+      unmount()
+    }
+  })
+
+  it('« à commander » reste gris, jamais en gras (maquette)', () => {
+    const { container } = etape([c(1, 'signe', { materiel_resume: { etat: 'a_commander', manques: 0, libelle: 'à commander' } })])
+    expect(container.querySelector('.cte-pied > span').textContent).toBe('Matériel à commander')
+    expect(container.querySelector('.cte-pied > span strong')).toBeNull()
+  })
+
   it('« Matériel à commander » et la pastille tiennent sur une ligne dans une carte de 153 px', () => {
     const feuille = document.head.appendChild(document.createElement('style'))
     try {

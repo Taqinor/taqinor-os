@@ -622,7 +622,24 @@ function useARegler(donnees, voirPlanning, technicien) {
   return { planning, argent, lignes, autres, nb: nommes.size + autres }
 }
 
+/* « (attente de livraison) » : pourquoi le client est sans nouvelle, su par la page Matériel, lue seulement
+   si une telle ligne est servie. Illisible ou sans droit : la ligne reste telle que servie. */
+function useAttenteLivraison(donnees) {
+  const utile = (donnees.a_regler ?? []).some((l) => l.genre === 'client_sans_nouvelle')
+  const [ids, setIds] = useState(null)
+  useEffect(() => {
+    if (!utile) return undefined
+    let vivant = true
+    Promise.resolve().then(() => installationsApi.getChantiersMateriel({ suppressErrorToast: true }))
+      .then((r) => { if (vivant) setIds(new Set((r?.data?.en_attente_livraison?.chantiers ?? []).map((c) => c.installation_id))) }).catch(() => {})
+    return () => { vivant = false }
+  }, [utile, donnees])
+  return (l) => (l.genre === 'client_sans_nouvelle' && l.detail && ids?.has(l.installation_id)
+    ? `${l.detail.replace(/\.$/, '')} (attente de livraison).` : l.detail)
+}
+
 function ARegler({ donnees, liste, cible, onFait }) {
+  const detailDe = useAttenteLivraison(donnees)
   const { planning, argent, lignes, autres, nb } = liste
   const avecBouton = lignes.map((l) => (l.genre === 'conflit' && !l.geste ? PLANNING : l.bouton ? cible(l.geste, l.installation_id) : null))
   const premier = avecBouton.findIndex(Boolean)
@@ -643,7 +660,7 @@ function ARegler({ donnees, liste, cible, onFait }) {
               <span className="ch-auj__point" data-genre={l.genre} data-niveau={l.etat?.niveau} aria-hidden="true" />
               <div className="ch-auj__ligne-texte">
                 <Link to={l.installation_id ? fiche(l.installation_id) : PLANNING} state={DEPUIS_ICI} className="ch-auj__lien">{l.titre || l.reference}</Link>
-                {l.detail ? <span className="ch-auj__detail">{sansRedite(l.detail)}</span> : null}
+                {l.detail ? <span className="ch-auj__detail">{sansRedite(detailDe(l))}</span> : null}
               </div>
               <Gestes l={l} vers={avecBouton[i]} or={i === premier} donnees={donnees} onFait={onFait} cible={cible} />
             </li>

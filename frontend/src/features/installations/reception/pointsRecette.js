@@ -166,8 +166,9 @@ export default function pointsRecette(recette, { agricole = false } = {}) {
 }
 
 /** Les constats dits au client, chacun prouvé par un champ de la fiche. Un constat vide se dit « À renseigner » :
- *  ni vérifié, ni refusé, et `bilanConstats` le dit. */
-export function constatsClient(f) {
+ *  ni vérifié, ni refusé, et `bilanConstats` le dit. `materiel` : le résumé servi du chantier (« 14 panneaux · 8,1 kWc »). */
+export function constatsClient(f, materiel = '') {
+  const panneaux = /^\d[\d\s]* panneaux?(?= ·|$)/.exec(materiel ?? '')?.[0]
   const terre = f.continuite_terre_ohm ?? f.terre_installation_ohm
   const kw = f.production_test_kw
   const kwh = f.energie?.energie_mesuree_kwh ?? f.energie_mesuree_kwh
@@ -176,15 +177,15 @@ export function constatsClient(f) {
     : f.performance_ok === true || Number(kw) > 0 || Number(kwh) > 0 ? 'oui' : 'vide'
   const etatTerre = etatVerdict(f.continuite_terre_ok)
   return [
-    point('panneaux', 'Panneaux bien fixés', etatVerdict(f.visuel_structure_ok), null, null,
-      f.visuel_structure_ok === true ? 'Structure contrôlée' : null),
+    point('panneaux', 'Panneaux fixés et alignés', etatVerdict(f.visuel_structure_ok), null, null,
+      f.visuel_structure_ok === true ? (panneaux ? `${panneaux}, structure contrôlée` : 'Structure contrôlée') : null),
     point('etancheite', 'Étanchéité des passages de toit', etatVerdict(f.etancheite_toit_ok), null, null,
-      f.etancheite_toit_ok === true ? 'Vue sous le toit, rien qui goutte' : null),
+      f.etancheite_toit_ok === true ? 'vue sous le toit, rien qui goutte' : null),
     point('terre_client', 'Mise à la terre mesurée', etatTerre === 'vide' && !vide(terre) ? 'info' : etatTerre, avecUnite(terre, 'Ω')),
     point('onduleur', 'Onduleur en service', marche,
       avecUnite(kw, 'kW relevés') ?? avecUnite(kwh, 'kWh pendant les essais'), null, marche === 'oui' ? 'Il produit' : null),
     point('production_client', 'Production visible par le client', etatVerdict(f.production_vue_client_ok), null, null,
-      f.production_vue_client_ok === true ? "Sur l'application de son téléphone" : null),
+      f.production_vue_client_ok === true ? "sur l'application de son téléphone" : null),
   ]
 }
 
@@ -192,8 +193,11 @@ export function constatsClient(f) {
 export function constatNettoye(reception) {
   const photo = reception?.chantier_nettoye
   if (!photo?.url) return point('nettoye', 'Chantier nettoyé', 'vide', null, null, reception ? null : 'Photo non lue')
-  const jour = new Date(photo.ajoutee_le).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'Africa/Casablanca' })
-  return { ...point('nettoye', 'Chantier nettoyé', 'oui', null, null, `Photo ajoutée le ${jour}`), photo: photo.url }
+  // L'heure servie est celle de l'ajout, pas de la prise de vue : la phrase dit « ajoutée ».
+  const quand = new Date(photo.ajoutee_le)
+  const dire = (options) => quand.toLocaleString('fr-FR', { ...options, timeZone: 'Africa/Casablanca' })
+  const mot = `photo ajoutée le ${dire({ day: 'numeric', month: 'short' })} à ${dire({ hour: '2-digit', minute: '2-digit' })}`
+  return { ...point('nettoye', 'Chantier nettoyé', 'oui', null, null, mot), photo: photo.url }
 }
 
 /** Le bilan des constats affichés : le compte s'arrête à ceux qui ont une donnée non refusée et dit ce qui manque,

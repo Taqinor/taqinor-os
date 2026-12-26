@@ -373,6 +373,10 @@
   .chantiers-v2 .ch-suivi__carte { padding-top: 11px; padding-bottom: 10px; }
   .chantiers-v2 .ch-suivi__confirmer { gap: 6px; padding: 0 6px; }
   .chantiers-v2 .ch-suivi__appel { gap: 5px; padding: 0 9px; }
+  /* Passe 3 — « Reçu de l'acompte · 12 déc. » tient sur une ligne (la flèche redit « Télécharger ») et le
+     pied perd 12 px : à 360 × 740 il ne couvre plus cette ligne. */
+  .chantiers-v2 .ch-suivi__ouvrir > svg { display: none; }
+  .chantiers-v2 .ch-suivi__contact { min-height: 56px; padding: 4px 16px; }
 }
 @media (max-width: 349px) {
   .chantiers-v2 .ch-suivi__entete { align-items: baseline; padding-top: 12px; }

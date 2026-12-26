@@ -5,6 +5,7 @@
 // J43 — cartes portées sur le système de design (StatusPill, Progress, Select)
 // SANS toucher au câblage du drag (dnd-kit) : la structure kb-* est conservée.
 import { idsPretsAPoser } from '../../../features/installations/pretsAPoser'
+import { demandeCourte } from '../../../features/installations/libelleArticle'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { MapPin, Zap, CalendarDays, ChevronRight, ChevronLeft } from 'lucide-react'
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
@@ -395,7 +396,12 @@ export function MaterielCarte({ inst }) {
   if (m?.manques > 0 && m.commande_prete) return <span>Commande <strong className="cte-refus">à envoyer</strong></span>
   if (m?.manques > 0) return signe ? <span>Matériel à commander</span> : <span><strong className="cte-refus">Manque {m.manques}</strong></span>
   if (livraison && !['complet', 'pose'].includes(m?.etat)) return <span>Livraison <strong>{livraison}</strong></span>
+  // Maquette « Crochets 3 demandés » : ce que l'équipe a demandé (lu avec la page) passe devant
+  // « complet » tant que la pose n'est pas finie.
+  const demande = canonicalRank(inst.statut) < canonicalRank('installe') ? demandeCourte(inst.demande_terrain) : null
+  if (demande) return <span title={demande.entiere}>{demande.nom && `${demande.nom} `}<strong className="cte-demande">{demande.compte}</strong></span>
   if (!m?.libelle) return <span>Matériel à renseigner</span>
+  if (m.etat === 'a_commander') return <span>Matériel {m.libelle}</span>
   if (signe && m.etat === 'complet') return <span>Matériel en stock</span>
   // Maquette — une pose datée montre le compte servi (« 14 / 14 »), en vert ; ailleurs « complet », le compte au survol.
   const datee = canonicalStatus(inst.statut) === 'planifie' && Boolean(datePoseDe(inst))

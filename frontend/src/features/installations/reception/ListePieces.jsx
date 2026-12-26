@@ -2,18 +2,21 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { formatDate } from '../../../lib/format'
 import { fuseauMaroc } from '../../../lib/dateLocale'
 
-/* Qui a coché la pièce, et quel jour : servis par le journal du chantier (`remise.remis`). */
-const phraseDuGeste = ({ le, par }) => [
-  'cochée', le && `le ${formatDate(le, { timeZone: fuseauMaroc(le) })}`, par && `par ${par}`].filter(Boolean).join(' ')
+/* Qui a coché la pièce, et quel jour : servis par le journal du chantier (`remise.remis`). La ligne dit « 26 déc. » ;
+   la date entière reste dans l'infobulle. */
+const jourCourt = (le) => new Date(le).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: fuseauMaroc(le) })
+const phraseDuGeste = ({ le, par }, entiere) => [
+  'cochée', le && `le ${entiere ? formatDate(le, { timeZone: fuseauMaroc(le) }) : jourCourt(le)}`, par && `par ${par}`].filter(Boolean).join(' ')
 
 /* Une pièce au dossier porte la CASE de la maquette dès que le serveur garde les coches (`remise`) ; sinon, et pour
    une pièce qui manque (on ne remet pas ce qui n'existe pas), un ÉTAT lu : pastille ronde ou tiret (RC6-5). */
 const lignePiece = (l, cocher) => {
   // UNE ligne sous le nom (« facultatif · cochée le … ») : deux n'entraient pas dans les 48 px de la rangée.
-  const petit = [l.sous, l.cochable && l.geste ? phraseDuGeste(l.geste) : null].filter(Boolean).join(' · ')
+  const petitMot = (entiere) => [l.sous, l.cochable && l.geste ? phraseDuGeste(l.geste, entiere) : null].filter(Boolean).join(' · ')
+  const petit = petitMot()
   const texte = (
     <>
-      <span><strong>{l.libelle}</strong>{petit ? <small title={petit}>{petit}</small> : null}</span>
+      <span><strong>{l.libelle}</strong>{petit ? <small title={petitMot(true)}>{petit}</small> : null}</span>
       {l.droite ? <span className="ch-reception__droit">{l.droite}</span> : null}
     </>
   )

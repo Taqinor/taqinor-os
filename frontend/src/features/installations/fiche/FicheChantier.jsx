@@ -241,7 +241,7 @@ export default function FicheChantier({ installation, alertes = null, fermer, re
             {rappel.dialogue}
           </div>
           <div className="ch-fiche__bas">
-            <FilChantier fil={fil} etat={etatFil} onReessayer={reessayerFil} onNoter={ecritureOuverte(installation, 'noter') ? onNoter : undefined} onDeposer={ecritureOuverte(installation, 'joindre') ? onDeposer : undefined} onVoirPlus={voirPlus} onSaisie={onSaisie}
+            <FilChantier fil={fil} vendeur={installation.client_site?.suivi_par ?? null} etat={etatFil} onReessayer={reessayerFil} onNoter={ecritureOuverte(installation, 'noter') ? onNoter : undefined} onDeposer={ecritureOuverte(installation, 'joindre') ? onDeposer : undefined} onVoirPlus={voirPlus} onSaisie={onSaisie}
               materielPret={(installation.pret_a_poser?.points ?? []).find((p) => p?.cle === 'materiel')?.valeur ?? null}
               enTete={<PhotosDuClient id={id} actif={bureau} refusContact={contact?.refus ?? null} client={installation.client_site?.nom || nomClient} />}
               onPastille={(code) => ouvrirOnglet?.(ONGLET_DE_LA_PASTILLE[code])} />

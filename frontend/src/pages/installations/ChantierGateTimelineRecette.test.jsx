@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
+import { readFileSync } from 'node:fs'
 import { bilanConstats, constatNettoye, constatsClient } from '../../features/installations/reception/pointsRecette'
+import ListePieces from '../../features/installations/reception/ListePieces'
 import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
@@ -572,7 +574,7 @@ describe('étanchéité et production visible par le client', () => {
   const lire = (plus) => constats(plus).filter((p) => ['etancheite', 'production_client'].includes(p.cle)).map((p) => [p.etat, p.mot])
 
   it('chacun suit sa donnée : vérifié, refusé, ou à renseigner', () => {
-    expect(lire({})).toEqual([['oui', 'Vue sous le toit, rien qui goutte'], ['oui', "Sur l'application de son téléphone"]])
+    expect(lire({})).toEqual([['oui', 'vue sous le toit, rien qui goutte'], ['oui', "sur l'application de son téléphone"]])
     expect(bilanConstats(constats({}))).toMatchObject({ compte: '6 constats sur 6', complet: true })
     expect(lire({ etancheite_toit_ok: false, production_vue_client_ok: null })).toEqual([['non', 'Non conforme'], ['vide', 'À renseigner']])
   })
@@ -584,5 +586,28 @@ describe('étanchéité et production visible par le client', () => {
     // Un refus, ou un autre constat vide, reste compté après la signature.
     expect(bilanConstats(constats({ ...vides, etancheite_toit_ok: false }), true).complet).toBe(false)
     expect(bilanConstats(constats({ ...vides, visuel_structure_ok: null }), true).aRenseigner).toBe(1)
+  })
+
+  // Fidélité, passe 3 : la seconde ligne porte ce que le serveur sait (nombre de panneaux, heure d'ajout de la photo).
+  it('les panneaux disent leur nombre quand il est servi, la photo son heure ; sinon, aucun chiffre', () => {
+    const panneaux = (materiel, plus) => constatsClient({ ...fiche, ...plus }, materiel).find((p) => p.cle === 'panneaux')
+    expect(panneaux('14 panneaux · 8,1 kWc · 1 onduleur')).toMatchObject({ titre: 'Panneaux fixés et alignés', mot: '14 panneaux, structure contrôlée' })
+    for (const sans of [undefined, null, '8,1 kWc · 1 onduleur']) expect(panneaux(sans).mot).toBe('Structure contrôlée')
+    expect(panneaux('14 panneaux · 8,1 kWc', { visuel_structure_ok: null }).mot).toBe('À renseigner')
+    expect(nettoye.mot).toBe('photo ajoutée le 23 déc. à 11:50')
+  })
+
+  it('la pièce cochée tient sur sa ligne : jour court à l’écran, date entière dans l’infobulle', () => {
+    const geste = { le: '2026-12-23T12:01:00+01:00', par: 'Youssef Alami' }
+    render(<ListePieces lignes={[{ cle: 'g', libelle: 'Garantie des panneaux', coche: true, cochable: true, remis: true, geste, droite: 'à saisir dans Stock' }]} />)
+    expect(screen.getByText('cochée le 23 déc. par Youssef Alami')).toHaveAttribute('title', 'cochée le 23/12/2026 par Youssef Alami')
+  })
+
+  it('la seconde ligne d’un constat est grise et normale, un refus garde son rouge', () => {
+    const feuille = readFileSync('src/styles/chantiers/71-reception.css', 'utf8')
+    const mots = feuille.split('\n').filter((l) => /\.ch-reception__mot[ {]/.test(l))
+    expect(mots).toHaveLength(1)
+    expect(mots[0]).toContain("[data-etat='non']")
+    expect(feuille).toMatch(/\.ch-reception__grille small \{ display: block; font-size: 14px; line-height: 20px; color: var\(--ch-texte-2\)/)
   })
 })

@@ -303,8 +303,12 @@ function ConfirmationDate({ confirmation, onRepondre }) {
               <Icone taille={18} trait={2.4} d="M20 6L9 17l-5-5" />
               {envoi ? 'Envoi…' : (
                 <span className="ch-suivi__confirmer-texte">
-                  <span>{c.etat === 'autre_date_proposee' ? 'Garder la pose' : 'Confirmer la pose'}</span>{' '}
-                  {dateCourte(c.date) && <span>du {dateCourte(c.date)}</span>}
+                  {/* « Cette date » est celle que la carte écrit juste au-dessus ; après une autre date
+                      proposée il y en a deux : le bouton nomme celle qu'il garde. */}
+                  {c.etat !== 'autre_date_proposee' ? 'Confirmer cette date' : (<>
+                    <span>Garder la pose</span>{' '}
+                    {dateCourte(c.date) && <span>du {dateCourte(c.date)}</span>}
+                  </>)}
                 </span>
               )}
             </button>
@@ -521,14 +525,15 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
         <ol className="ch-suivi__etapes">
           {etapes.map((e) => {
             const date = e.etat === 'fait' ? dateCourte(datePassee(e.date)) : null
+            const recu = date && e.libelle === 'Matériel reçu'
             return (
               <li key={e.cle} className="ch-suivi__etape" data-etat={e.etat}
                 aria-current={e.etat === 'en_cours' ? 'step' : undefined}>
                 <Puce etat={e.etat} />
                 <span className="ch-suivi__libelle">
-                  {dateInsecable(e.libelle)}
-                  {/* PC3-12 — « Matériel reçu le 15 déc. » */}
-                  {date && <span className="ch-suivi__quand">{e.libelle === 'Matériel reçu' ? ' le ' : ' · '}{date}</span>}
+                  {/* La maquette : « Matériel commandé · reçu le 15 déc. » — la date servie est celle de la réception. */}
+                  {recu ? 'Matériel commandé' : dateInsecable(e.libelle)}
+                  {date && <span className="ch-suivi__quand">{recu ? ' · reçu le ' : ' · '}{date}</span>}
                 </span>
                 {e.etat === 'en_cours' && <span className="ch-suivi__ici">Vous êtes ici</span>}
               </li>

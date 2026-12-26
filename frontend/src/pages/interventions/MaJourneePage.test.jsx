@@ -502,6 +502,12 @@ describe('MaJourneePage (ACHT1341)', () => {
     expect(regle('.chantiers-v2 .ch-journee__h2-rang')).toMatch(/justify-content: space-between/)
   })
 
+  it('passe 3 — feuille : une charge sur deux lignes tient, la carte garde 212 px sans se resserrer', () => {
+    const regle = (sel) => css.slice(css.indexOf(`${sel} {`)).split('}')[0]
+    expect(regle('.chantiers-v2 .ch-journee__ligne--charge .ch-journee__petit')).toMatch(/line-height: 17px/)
+    expect(regle('.chantiers-v2 .ch-journee__ligne--charge .ch-journee__charge')).toMatch(/line-height: 18px/)
+  })
+
   it('lot 3 — feuille : filet des listes après la tuile (64 px), lien « Voir la liste » en couleur de lien', () => {
     const regle = (sel) => css.slice(css.indexOf(`${sel} {`)).split('}')[0]
     expect(regle('.chantiers-v2 .ch-journee__ligne + .ch-journee__ligne::before')).toMatch(/left: 64px/)

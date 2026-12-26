@@ -25,13 +25,13 @@ function Ligne({ p }) {
 /* « Ce que nous avons vérifié ensemble » : les constats dits au client, chacun prouvé par une donnée du chantier, puis,
    derrière « Voir les essais », les essais de la fiche. Le compte est celui des lignes affichées ; la phrase des essais
    refusés reste toujours visible. Chantier de pompage : ses essais SONT les constats, suivis de la photo du chantier nettoyé. */
-export default function Verifications({ id, courant, lecture, bilan, resultat, dateEssai, reception, agricole }) {
+export default function Verifications({ id, courant, lecture, bilan, resultat, dateEssai, reception, agricole, materiel }) {
   const { fiche, points } = lecture
   const [essais, setEssais] = useState(false)
   const nettoye = constatNettoye(reception)
   const parConstats = !agricole && points.length > 0
   const lignes = parConstats
-    ? (essais ? points : [...constatsClient(fiche), nettoye])
+    ? (essais ? points : [...constatsClient(fiche, materiel), nettoye])
     : [...points, ...(nettoye.photo ? [nettoye] : [])]
   // Le jour des essais se lit avec les essais.
   const montre = parConstats && !essais ? bilanConstats(lignes, reception?.pv_signe) : bilan

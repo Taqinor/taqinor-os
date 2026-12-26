@@ -186,7 +186,7 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
       expect(entete.parentElement).toHaveTextContent(abr[i])
     })
     expect(screen.getByText('Usine Atlas Plast')).toBeInTheDocument()
-    expect([...document.querySelectorAll('.pl-carte__detail')].map((e) => e.textContent)).toContain('Casablanca\u00a0· Pose')
+    expect([...document.querySelectorAll('.pl-carte__detail')].map((e) => e.textContent)).toContain('Casablanca\u00a0· pose')
     // Carte d'un jour : la puissance se lit dans l'infobulle (la maquette écrit « Fès · pose »).
     expect(carteDe('Villa Bennani').title).toContain('6,96 kWc')
     expect(screen.getByTitle('Deux chantiers le même jour')).toBeInTheDocument()

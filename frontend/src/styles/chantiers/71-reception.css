@@ -143,7 +143,9 @@
 .chantiers-v2 .ch-reception__etapes small { display: block; font-size: 14px; line-height: 20px; color: var(--ch-texte-2); }
 .chantiers-v2 .ch-reception__etapes li[data-fait='oui'] small { color: var(--ch-ok); font-weight: 600; }
 .chantiers-v2 .ch-reception__etapes li[data-courant='oui'] small { color: var(--ch-texte-1); font-weight: 600; }
-.chantiers-v2 .ch-reception__grille small { display: block; margin-top: 2px; font-size: 12px; color: var(--ch-texte-2); }
+/* Maquette : les deux lignes d'un constat à 14 px, la seconde grise ; plus de six lignes : 12 px, la carte n'en grandit pas. */
+.chantiers-v2 .ch-reception__grille small { display: block; font-size: 14px; line-height: 20px; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-reception__verifs[data-dense='oui'] .ch-reception__grille small { font-size: 12px; line-height: 18px; }
 .chantiers-v2 .ch-reception__puce {
   flex: none; width: 28px; height: 28px; display: grid; place-items: center;
   border-radius: 50%; border: 2px solid var(--ch-filet-fort); font-weight: 700; font-size: 13px;
@@ -171,9 +173,8 @@
   display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--ch-filet);
 }
 .chantiers-v2 .ch-reception__grille li > span:not(.ch-reception__puce) { flex: 1 1 auto; min-width: 0; }
-.chantiers-v2 .ch-reception__grille strong { font-weight: 600; }
+.chantiers-v2 .ch-reception__grille strong { display: block; font-weight: 600; line-height: 20px; }
 .chantiers-v2 .ch-reception__grille .ch-reception__mesure { color: var(--ch-texte-2); }
-.chantiers-v2 .ch-reception__grille .ch-reception__mot { font-weight: 600; color: var(--ch-texte-1); }
 .chantiers-v2 .ch-reception__grille li[data-etat='non'] .ch-reception__mot { color: var(--ch-refus); font-weight: 600; }
 .chantiers-v2 .ch-reception__grille li[data-etat='vide'] .ch-reception__puce { border-style: dashed; color: var(--ch-texte-2); }
 .chantiers-v2 .ch-reception__grille li[data-etat='info'] .ch-reception__puce { border-color: var(--ch-navy); color: var(--ch-navy); font-style: italic; }

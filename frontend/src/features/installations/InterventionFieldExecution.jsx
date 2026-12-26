@@ -58,7 +58,7 @@ import { TICKET_OPEN_STATUSES, TICKET_STATUS_LABELS } from '../sav/ticketStatuse
 import { phraseEquipements, phraseTicketsSav } from './fiche/phrases'
 import { brouillonDuMot, etatJournee, finDeJourneeLe } from './terrain/etatJournee'
 import { garderDepuisImage, lireVignette } from './terrain/vignettes'
-import { lireAvecCopie, lirePhotos, lireSecurite } from './terrain/copieTerrain'
+import { lireAvecCopie, lirePhotos, lireSecurite, lireSeriesAttendues } from './terrain/copieTerrain'
 import { motifPhotoSecurite, usePhotoSecurite } from './terrain/photoSecurite'
 import AvisPhotoSecurite from './terrain/AvisPhotoSecurite'
 import { arretAvecSaisies, direRefus, lireCoches, pointsAvecCoches, renvoyerRefus, useSaisiesEnAttente } from './terrain/saisiesEnAttente'
@@ -141,7 +141,7 @@ function direPhotoPerdue(e) {
 // Tour 5 — la photo est d'abord GARDÉE dans la file, puis envoyée en fond : 12 Mpx en 3G prenaient sept secondes,
 // boutons éteints. La promesse rend `true` dès qu'elle est gardée ; `apresEnvoi` est appelé quand le serveur l'a.
 // eslint-disable-next-line react-refresh/only-export-components -- geste partagé avec terrain/FinDeJournee (ACHT1517)
-export function envoyerPhoto(id, file, slot, { clientOpId = makeOpId(), apresEnvoi } = {}) {
+export function envoyerPhoto(id, file, slot, { clientOpId = makeOpId(), apresEnvoi, fileDite = false } = {}) {
   // Compté « à envoyer » dès la prise : compression et position comprises.
   return suivreEnvoi(async () => {
     // VX77 — compresse AVANT la file (bord long ≤1600px, JPEG q0.75) : la
@@ -163,16 +163,17 @@ export function envoyerPhoto(id, file, slot, { clientOpId = makeOpId(), apresEnv
       apresEnvoi?.()
       return true
     }
-    partirEnFond(clientOpId, apresEnvoi)
+    partirEnFond(clientOpId, apresEnvoi, fileDite)
     return true
   })
 }
-async function partirEnFond(cle, apresEnvoi) {
+// `fileDite` : l'écran marque déjà la photo « à envoyer » — aucun message ne vient couvrir ses étapes.
+async function partirEnFond(cle, apresEnvoi, fileDite) {
   if (navigator.onLine !== false) await binaryOutbox.flush().catch(() => null)
   const reste = (await binaryOutbox.pending().catch(() => [])).find((o) => o.client_op_id === cle)
   notifyOfflineOutboxChange()
   if (reste?.serverError) toast.error(`Photo refusée : ${reste.serverError}`)
-  else if (reste) toast.success('Photo en file — envoi automatique au retour du réseau.')
+  else if (reste) { if (!fileDite) toast.success('Photo en file — envoi automatique au retour du réseau.') }
   else { toast.success('Photo ajoutée.'); apresEnvoi?.() }
 }
 
@@ -1330,12 +1331,29 @@ const estLong = (libelle) => (libelle ?? '').length > 15
 const libelleJour = (j) => (j && j.n > 0 && j.total > 0 ? `jour ${j.n} sur ${j.total}` : null)
 // Sous-titre Sécurité : les noms courts qui tiennent EN ENTIER sur la ligne (~42 signes à 390 px).
 const SOUS_TITRE_MAX = 42
+// Le mot du métier pour chaque consigne du catalogue ; une consigne de la société garde son libellé.
+const CONSIGNE_COURTE = {
+  epi_portes: 'EPI', consignation_electrique: 'consignation', zone_securisee: 'balisage', echelle_stable: 'échelle',
+  ci_hauteur: 'harnais', ci_levage: 'levage', ci_toiture_fragile: 'toiture fragile', ci_coactivite: 'coactivité',
+  ci_habilitation: 'habilitation', ci_consignation_exploitant: 'consignation exploitant', ci_permis_feu: 'permis de feu',
+  ci_extincteur: 'extincteur', ci_consignation_poste_mt: 'consignation au poste',
+}
+const majuscule = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t)
+/* Ce que compte le total des numéros de série, su seulement par la liste des produits attendus ; un produit
+   d'un autre type (batterie, compteur), ou une liste non lue, laisse « appareils ». */
+function motDesSeries(produits) {
+  const noms = (produits ?? []).filter((p) => p.attendu > 0).map((p) => p.designation ?? '')
+  const panneaux = noms.filter((n) => /^(panneau|module)/i.test(n)).length
+  const onduleurs = noms.filter((n) => /^(micro-?)?onduleur/i.test(n)).length
+  if (!panneaux || panneaux + onduleurs < noms.length) return 'appareils'
+  return onduleurs ? 'panneaux et onduleurs' : 'panneaux'
+}
 function nomsCourts(consignes) {
-  const noms = consignes.map((c) => (c.libelle ?? '').split('(')[0].trim()).filter(Boolean)
+  const noms = consignes.map((c) => CONSIGNE_COURTE[c.cle] ?? (c.libelle ?? '').split('(')[0].trim()).filter(Boolean)
   for (let n = noms.length; n > 0; n -= 1) {
     const reste = noms.length - n
     const texte = noms.slice(0, n).join(', ') + (reste ? ` et ${reste} autre${reste > 1 ? 's' : ''}` : '')
-    if (texte.length <= SOUS_TITRE_MAX) return texte
+    if (texte.length <= SOUS_TITRE_MAX) return majuscule(texte)
   }
   return noms.length ? `${noms.length} consigne${noms.length > 1 ? 's' : ''}` : undefined
 }
@@ -1397,6 +1415,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const [securiteEnPanne, setSecuriteEnPanne] = useState(false)
   const [slots, setSlots] = useState([])
   const [items, setItems] = useState([])
+  const [seriesDe, setSeriesDe] = useState('appareils')
   // C7 (rejeu) — check-list refusée (403/404) ou non chargée : dit en clair,
   // jamais « 0 / 8 » sans cases ; le reste de l'écran continue.
   const [checklistRefus, setChecklistRefus] = useState(null)
@@ -1439,6 +1458,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
       const { data, copieDu } = await lirePhotos(id, (tardive) => poser(tardive, null))
       poser(data, copieDu)
     })().catch(() => undefined),
+    lireSeriesAttendues(id).then((r) => setSeriesDe(motDesSeries(r.data?.produits))).catch(() => undefined),
     stop.installation && (async () => {
       const poser = async (data) => {
         setItems(pointsAvecCoches(data?.items ?? [], await lireCoches(stop.installation)))
@@ -1488,7 +1508,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
     setPrises((l) => [...l, { id: jeton, cle, source: file, enPrep: true, rang: rang.current }])
     setPrisesIci((v) => ({ ...v, [cle]: jeton }))
     let gardee = false
-    try { gardee = await envoyerPhoto(id, file, cle, { clientOpId: jeton, apresEnvoi: recharger }) }
+    try { gardee = await envoyerPhoto(id, file, cle, { clientOpId: jeton, apresEnvoi: recharger, fileDite: true }) }
     catch (err) { photoUploadError(err) }
     enPrep.current.delete(jeton)
     setPrises((l) => (gardee ? l.map((p) => (p.id === jeton ? { ...p, enPrep: false } : p)) : l.filter((p) => p.id !== jeton)))
@@ -1506,8 +1526,8 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
         { chantier: stop.installation, cle: item.cle, fait: true, equipements: [] },
         { refus: { cible, libelle: item.libelle } })
       if (!r.queued) { onChanged?.(); await load(); return }
+      // La case cochée et « N à envoyer » le disent : un message couvrirait les étapes 4 et 5.
       setItems((p) => p.map((it) => (it.cle === item.cle ? { ...it, fait: true } : it)))
-      toast.success(QUEUED_MSG)
     } catch (err) { if (err?.response?.status !== 401) await direRefus(cible, phraseDuRefus(err, 'Mise à jour impossible.'), err) }
     finally { setBusy(false); setCoche(null) }
   }
@@ -1647,10 +1667,10 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
       <PointsSuivants items={items} ouverte={cochable} coche={coche} busy={busy} onCocher={cocher} />
       <div className="ch-toit__series" data-compteur="series">
         {/* lot 3 (ACHT1407) — deux lignes comme la maquette : le libellé, puis
-            « 96 / 216 ». Le compte du jour se lit en Fin de journée. « appareils »,
-            pas « panneaux » : le total compte aussi les onduleurs. */}
+            « 96 / 216 ». Le compte du jour se lit en Fin de journée. « panneaux » seulement
+            si le total ne compte qu'eux (`motDesSeries`). */}
         <span><small>Numéros de série</small>
-          <span><b>{se?.faits ?? 0}</b> / {se?.total != null ? `${se.total} appareils` : 'à renseigner'}</span></span>
+          <span><b>{se?.faits ?? 0}</b> / {se?.total != null ? `${se.total} ${seriesDe}` : 'à renseigner'}</span></span>
         {ecritureOuverte(stop, 'ajouter_serial')
           && <button type="button" onClick={() => setVolet('serials')}><ScanBarcode aria-hidden="true" /> Scanner</button>}
       </div>
