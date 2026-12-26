@@ -58,6 +58,12 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # (nom affiche, commande shell, repertoire de travail relatif a la racine du depot)
 GARDES = {
     'stage-names': [
+        ('Check ancres d aide de la prise en main : ancres et chemins reels (PEM8)',
+         'python scripts/check_ancres_aide.py',
+         '.'),
+        ('Tests de la garde des ancres d aide (PEM8)',
+         'python -m unittest scripts.tests.test_check_ancres_aide -v',
+         '.'),
         # APRF29 — tout appel fetchAllPages( transmet page_size à sa requête (ou exception datée).
         ('Check fetchAllPages sans taille de page (page_size, APRF29)',
          'python scripts/check_fetchallpages_taille_page.py',
