@@ -6386,24 +6386,24 @@ def annuler_receptions_brouillon_bcf(bc, user=None):
     from .models import ReceptionFournisseur
 
     from django.db import transaction
+    from .abimes_reception import clore_a_l_annulation
 
     today = timezone.now().date()
-    count = 0
     with transaction.atomic():  # AAPV11 — brouillons relus sous verrou
         verrouiller_commande(bc.pk)
         receptions = list(bc.receptions.select_for_update().filter(
             statut=ReceptionFournisseur.Statut.BROUILLON))
-    for reception in receptions:
-        note_annulation = (
-            f'[{today.isoformat()}] Annulée automatiquement (BCF '
-            f'{bc.reference} annulé).')
-        reception.statut = ReceptionFournisseur.Statut.ANNULE
-        reception.note = (
-            f'{reception.note}\n{note_annulation}'.strip()
-            if reception.note else note_annulation)
-        reception.save(update_fields=['statut', 'note'])
-        count += 1
-    return count
+        for reception in receptions:
+            note_annulation = (
+                f'[{today.isoformat()}] Annulée automatiquement (BCF '
+                f'{bc.reference} annulé).')
+            reception.statut = ReceptionFournisseur.Statut.ANNULE
+            reception.note = (
+                f'{reception.note}\n{note_annulation}'.strip()
+                if reception.note else note_annulation)
+            reception.save(update_fields=['statut', 'note'])
+            clore_a_l_annulation(reception, user)  # ses articles abîmés aussi
+    return len(receptions)
 
 
 def annuler_reception_brouillon(reception):

@@ -276,6 +276,17 @@ class ReceptionAbimesTests(_Gestes, TestCase):
         self.assertEqual(bc.statut, 'recu')
         self.assertEqual(self._en_route(produit), 0)
 
+    def test_annuler_la_commande_clot_l_abime_de_son_brouillon(self):
+        bc, ligne, _produit = self._bcf()
+        abime = self._brouillon(bc, ligne, 3, abimes=self._abimes()).data['abimes'][0]['id']
+        reponse = self.api.post(
+            f'{BASE}/bons-commande-fournisseur/{bc.pk}/annuler/',
+            {'motif_annulation': 'Fournisseur en rupture'}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.content)
+        clos = AbimeReception.objects.get(pk=abime)
+        self.assertIsNotNone(clos.regle_le)
+        self.assertEqual(clos.regle_par, self.user)
+
     def test_brouillon_memes_cles_puis_confirmation(self):
         bc, ligne, produit = self._bcf(quantite=10)
         saisie = {'ligne_commande': ligne.id, 'quantite': 0,
