@@ -29,3 +29,30 @@ Noms longs et 30 chargements, sections `null`, panne 500 : rien de coupé ni de 
 
 ## Non vérifié
 La route `aujourdhui/` elle-même : absente de `apps/stock/urls.py` sur cette branche.
+
+# Relecture 2 — verdict : PROCHE (deux corrections d'une ligne)
+Relu sur `b99cf97ed5`, port 5322, capture reprise : `deborde`, `petits`, `basses`, `erreurs` vides, `dores` 1, `hauteurPage` **845**. Textes, blocs et icônes relevés des deux côtés à 390 × 844.
+
+## Écarts qui restent
+| Zone | Planche | Réel | Correction |
+|---|---|---|---|
+| Hauteur de page | 844 | 845 à 390 × 844 : la page glisse d'un pixel. 1re ligne de la liste : 73 au lieu de 72 | `.st-at-alerte` (inline-flex) agrandit sa ligne de texte (41 px pour 38). Ajouter `vertical-align: top` : essayé dans la page, 844 et 72 |
+| Tuile « Compter », bout droit de la barre | arrondi 3 px | carré, 0 px | `border-radius: 3px` sur `.st-at-barre span` |
+
+Tout le reste ≤ 2 px, mêmes polices, graisses et couleurs (« au bureau de relancer » : +2 px). Non servi : le jour du retour (« Aujourd'hui · 6 rails… »).
+
+## À 360 px de large
+Page de 883 px pour 844 : ce n'est pas un pixel de trop, ce sont des textes qui passent à la ligne (882 après la correction). Aucun débordement en largeur, rien de coupé ni de superposé (normal, noms longs et 30 chargements, sections `null`, panne 500).
+
+## Défauts de la relecture 1, rejoués dans le navigateur
+| Défaut | Verdict | Preuve |
+|---|---|---|
+| Vignettes, textes, chevrons, interlettrage | ok | aucun écart relevé ; chevrons de la pompe et de Riad Fassi présents, vers `/stock/produits/<id>` |
+| 1. Nom du dessin au lieu de l'article | ok | « 10 disjoncteurs, 3 parafoudres, 200 × Vis inox, … 2 structures » |
+| 2. Unité perdue | ok | « 12 m · Rail alu » |
+| 3. Seul `manque[0]` était dit | ok | trois manques dits, chacun avec son état de commande |
+| 4. « 440 m Câble… » | ok | « 440 m de câble solaire 6 mm² noir, commandé » |
+| Titres longs collés aux filets | ok | 5 px de marge en haut et en bas |
+
+## Non vérifié
+La route `aujourdhui/` : toujours absente de `apps/stock/urls.py` sur cette branche. `reception_commencee.par` : l'échantillon ne montre que `null`.
