@@ -18,16 +18,27 @@ from rest_framework.response import Response
 
 from apps.roles.permissions import DroitDeLaGrille  # ADRG41
 from authentication.permissions import LectureDuModule, IsResponsableOrAdmin
-from core.permissions import garder_le_rib, lit_les_coordonnees_bancaires
+from core.permissions import (
+    _user_has_or_legacy, garder_le_rib, lit_les_coordonnees_bancaires)
 
 from apps.stock import selectors as stock_selectors
 from apps.stock import services as stock_services
-from apps.stock.permissions import retirer_cles
+from apps.stock.permissions import lit_les_coordonnees_fournisseur, retirer_cles
 
 from ..serializers import SousTraitantSerializer
 from . import _openapi as oa
 
 READ_ACTIONS = ['list', 'retrieve']
+
+#: Qui planifie le chantier appelle son sous-traitant.
+DROITS_DE_PLANIFICATION = ('installation_gerer', 'intervention_gerer')
+
+
+def lit_les_coordonnees_du_sous_traitant(user):
+    """Téléphone, courriel, adresse : la règle du fournisseur, et qui gère les
+    chantiers."""
+    return lit_les_coordonnees_fournisseur(user) or any(
+        _user_has_or_legacy(user, code) for code in DROITS_DE_PLANIFICATION)
 
 
 _ID = oa.OpenApiParameter('id', oa.OpenApiTypes.INT, oa.OpenApiParameter.PATH)
@@ -92,11 +103,14 @@ class SousTraitantViewSet(oa.JsonOnlyMixin, viewsets.ViewSet):
         return stock_selectors.get_sous_traitant(self._company(), pk)
 
     def _servir(self, objet, **options):
-        """Le RIB n'est servi qu'à qui commande ou paie."""
+        """RIB à qui commande ou paie ; coordonnées aux achats et aux chantiers."""
         data = SousTraitantSerializer(objet, **options).data
-        if lit_les_coordonnees_bancaires(self.request.user):
-            return data
-        return retirer_cles(data, ('rib',))
+        fermees = []
+        if not lit_les_coordonnees_bancaires(self.request.user):
+            fermees.append('rib')
+        if not lit_les_coordonnees_du_sous_traitant(self.request.user):
+            fermees += ['telephone', 'email', 'adresse']
+        return retirer_cles(data, fermees)
 
     # ── Actions REST ─────────────────────────────────────────────────────────
     def list(self, request):

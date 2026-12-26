@@ -484,6 +484,22 @@ class CoordonneesBancairesTests(FournisseurConnuBase):
         self.tiers.refresh_from_db()
         self.assertFalse(self.tiers.rib)
 
+    def test_les_coordonnees_du_sous_traitant_aux_achats_et_aux_chantiers(self):
+        self.sous_traitant.telephone = '0522000111'
+        self.sous_traitant.email = 'pose@atlas.ma'
+        self.sous_traitant.adresse = '3 rue des Poseurs'
+        self.sous_traitant.save()
+        chemins = ['/api/django/installations/sous-traitants/',
+                   f'/api/django/installations/sous-traitants/{self.sous_traitant.pk}/']
+        lecteurs = [self.salma, self.said, self.omar, self._compte('t', 'Technicien')]
+        autres = [self._compte('u', 'Utilisateur'), self._compte('v', 'Viewer')]
+        for compte in lecteurs + autres:
+            for chemin in chemins:
+                with self.subTest(compte=compte.username, chemin=chemin):
+                    texte = self._api(compte).get(chemin).content.decode()
+                    for valeur in ('0522000111', 'pose@atlas.ma', '3 rue des Poseurs'):
+                        self.assertEqual(valeur in texte, compte in lecteurs, texte)
+
     def test_qui_paie_efface_encore_le_rib(self):
         self._api(self.salma).patch(
             f'{STOCK}/fournisseurs/{self.fournisseur.pk}/', {'rib': None}, format='json')
