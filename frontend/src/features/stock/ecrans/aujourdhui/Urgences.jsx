@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import Icone from '../../dessin/Icone'
 import Vignette from '../../dessin/Vignette'
 import { compte, majuscule, nombreDe, quantite, uniteDe } from '../../commun/mots'
-import { avancement, de, equipe, liste, manques, ranger, rendu, suiteManque } from './textes'
+import { avancement, de, equipe, interdits, liste, manques, ranger, rendu, suiteManque } from './textes'
 
 /* La carte de gauche : « À faire, par urgence ». */
 
@@ -90,23 +90,6 @@ function uneLigne(x, droits, dire) {
       phrase={[pose ? `Pose ${quand()}${qui ? `, ${qui}` : ''}.` : qui && `${qui}.`, avancement(x)].filter(Boolean).join(' ')}
       geste={droits.charger ? <Bouton vers={`/stock/mouvements?geste=charger&chantier=${chantier.id}`}>Voir le chargement</Bouton> : null} />
   )
-}
-
-/* `null` = le serveur refuse la section à ce compte (sauf panne, dite à part). Le nom commun quand tout le
-   groupe est refusé, sinon le nom de la seule section refusée. « À commander » le dit dans sa propre carte. */
-const GROUPES = [
-  ['Achats', [['en_retard', 'Commandes en retard'], ['livraisons', 'Livraisons attendues']]],
-  ['Chargements', [['a_charger', 'Chargements'], ['a_rendre', 'Retours de chantier']]],
-  ['Comptages', [['comptages', 'Comptages']]],
-  ['Points à vérifier', [['a_verifier', 'Points à vérifier']]],
-]
-
-export function interdits(donnees) {
-  const refusee = ([cle]) => donnees[cle] === null && !donnees.sections_en_erreur?.includes(cle)
-  return GROUPES.flatMap(([nom, sections]) => {
-    const refusees = sections.filter(refusee)
-    return refusees.length === sections.length ? [nom] : refusees.map(([, seul]) => seul)
-  })
 }
 
 /* Ce que la carte de droite a à montrer. */
