@@ -573,3 +573,64 @@ describe('Stock L5 — Achats : brouillon ouvert et quantité encore proposée',
     expect(c.queryByText(/demandés/)).toBeNull()
   })
 })
+
+describe('Stock L5 — Achats : le même article sur deux cartes', () => {
+  const CASA = 'Électro Casa'
+  const servi = (q) => ({ ...SERVI, a_commander: { fournisseurs: [{ ...groupe, articles: [{ ...article, quantite: q }] }] } })
+  const champ = (c) => c.getByLabelText(`Quantité à commander : ${article.nom}`, { selector: 'input' })
+  const laCarte = async (nom) => within((await within(await screen.findByRole('region', { name: 'À commander' })).findByRole('heading', { level: 3, name: nom })).closest('article'))
+  async function deuxCartes(reste, auBrouillon, adresse) {
+    const bon = {
+      id: 80, reference: 'CF-0080', statut: 'brouillon', fournisseur: 999, fournisseur_nom: CASA,
+      lignes: [{ id: 601, produit: article.produit_id, produit_nom: article.nom, quantite: String(auBrouillon), prix_achat_unitaire: '9700' }],
+    }
+    lectures.aujourdhui.mockResolvedValue(servi(reste))
+    stockApi.getBonsCommandeFournisseur.mockImplementation(() => page([bon]))
+    stockApi.getBonCommandeFournisseur.mockImplementation(() => Promise.resolve({ data: bon }))
+    monter(adresse)
+    const casa = await laCarte(CASA)
+    return { casa, atlas: await laCarte(groupe.nom) }
+  }
+
+  it('B5 : le brouillon d’un autre fournisseur ne change ni la quantité ni le prix, et le bon part tel quel', async () => {
+    const moi = userEvent.setup()
+    const { atlas, casa } = await deuxCartes(4, 2)
+    await waitFor(() => expect(atlas.getByText('4 × 620 = 2 480 DH', { normalizer: (t) => t.replace(/\s+/g, ' ').trim() })).toBeTruthy())
+    expect(champ(atlas).value).toBe('4')
+    expect(champ(casa).value).toBe('2')
+    expect(atlas.queryByText(/déjà au brouillon/)).toBeNull()
+    await moi.click(atlas.getByRole('button', { name: 'Garder en brouillon' }))
+    await waitFor(() => expect(etat.envoyer).toHaveBeenCalled())
+    expect(etat.envoyer.mock.calls[0][0].corps).toMatchObject({ fournisseur: groupe.fournisseur_id, lignes: [{ quantite: 4, prix_achat_unitaire: 620 }] })
+  })
+
+  it('B5 : un brouillon plus gros que le reste chez l’autre fournisseur ne s’ajoute pas ici', async () => {
+    const { atlas, casa } = await deuxCartes(1, 12)
+    await waitFor(() => expect(champ(casa).value).toBe('12'))
+    expect(champ(atlas).value).toBe('1')
+  })
+
+  it('B5 : le même article tapé sur deux cartes garde deux quantités', async () => {
+    const moi = userEvent.setup()
+    const { atlas, casa } = await deuxCartes(4, 2)
+    await moi.clear(champ(atlas)); await moi.type(champ(atlas), '3')
+    await moi.clear(champ(casa)); await moi.type(champ(casa), '7')
+    expect(champ(atlas).value).toBe('3')
+    await moi.click(casa.getByRole('button', { name: 'Garder en brouillon' }))
+    await waitFor(() => expect(etat.envoyer).toHaveBeenCalled())
+    expect(etat.envoyer.mock.calls[0][0].corps.lignes).toEqual([{ id: 601, produit: article.produit_id, quantite: 7 }])
+    expect(champ(atlas).value).toBe('3')
+  })
+
+  it('B5 : la quantité d’un lien reste sur la carte qui propose, même après avoir gardé l’autre', async () => {
+    const moi = userEvent.setup()
+    const { atlas, casa } = await deuxCartes(4, 2, `/stock/achats?articles=${article.produit_id}:8`)
+    await waitFor(() => expect(champ(atlas).value).toBe('8'))
+    expect(champ(casa).value).toBe('2')
+    await moi.click(casa.getByRole('button', { name: 'Garder en brouillon' }))
+    await within(screen.getByRole('region', { name: 'À commander' })).findByText('CF-0080')
+    await waitFor(() => expect(casa.getByRole('button', { name: 'Garder en brouillon' }).disabled).toBe(true))
+    expect(ou()).toBe(`?articles=${article.produit_id}:8`)
+    expect(champ(atlas).value).toBe('8')
+  })
+})

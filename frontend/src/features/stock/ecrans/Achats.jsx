@@ -113,27 +113,31 @@ export default function Achats() {
     .map((g) => avecBrouillon(g, bonDe(g.fournisseur_id), details?.fiches))
     .map((g) => ({ ...g, contact: contacts.find((f) => f.id === g.fournisseur_id) ?? null }))
   /* Règle : la quantité servie retire déjà les brouillons, elle est donc EN PLUS de ce qu'ils portent ;
-     le bon part avec la somme des deux, montrée telle quelle, et un article absent du brouillon garde la quantité servie. */
-  const deja = {}
-  const sommes = {}
-  const prixBrouillon = {}
-  for (const g of groupes) {
-    const bon = bonDe(g.fournisseur_id)
-    if (!bon?.lignes) continue
+     le bon part avec la somme des deux, montrée telle quelle, et un article absent du brouillon garde la quantité servie.
+     Tout se range par fournisseur PUIS par article : le même article peut être sur deux cartes. */
+  /* La quantité d'un lien va à une seule carte : celle qui propose l'article, pas celle d'un brouillon d'ailleurs. */
+  const carteDuLien = (id) => proposes.find((g) => g.articles.some((a) => a.produit_id === id))?.fournisseur_id
+  const cartes = new Map(groupes.map((g) => {
+    const fid = g.fournisseur_id
+    const bon = bonDe(fid)
     const porte = parArticle(bon)
+    const liens = ajouts.filter((a) => a.quantite !== null && carteDuLien(a.id) === fid)
+    const deja = {}
+    const sommes = {}
+    const prixBrouillon = {}
     for (const { produit_id: id, quantite: reste } of g.articles) {
       if (porte.has(id)) {
         deja[id] = porte.get(id)
         sommes[id] = Number((porte.get(id) + (toNumber(reste) ?? 0)).toFixed(6))
       }
-      const ligne = bon.lignes.find((x) => x.produit === id)
+      const ligne = bon?.lignes?.find((x) => x.produit === id)
       if (toNumber(ligne?.prix_achat_unitaire) > 0) prixBrouillon[id] = toNumber(ligne.prix_achat_unitaire)
     }
-  }
-  const demandees = ajouts.filter((a) => a.quantite !== null)
-  const choisies = { ...Object.fromEntries(demandees.map((a) => [a.id, a.quantite])), ...sommes, ...quantites }
-  /* Une quantité demandée par un lien sur un article déjà au brouillon se dit et se choisit, jamais écartée. */
-  const enAttente = Object.fromEntries(demandees.filter((a) => a.id in deja && quantites[a.id] === undefined && a.quantite !== sommes[a.id]).map((a) => [a.id, a.quantite]))
+    const tapees = quantites[fid] ?? {}
+    /* Une quantité demandée par un lien sur un article déjà au brouillon se dit et se choisit, jamais écartée. */
+    const demandees = Object.fromEntries(liens.filter((a) => a.id in deja && tapees[a.id] === undefined && a.quantite !== sommes[a.id]).map((a) => [a.id, a.quantite]))
+    return [fid, { deja, prixBrouillon, demandees, quantites: { ...Object.fromEntries(liens.map((a) => [a.id, a.quantite])), ...sommes, ...tapees } }]
+  }))
   const nbArticles = groupes.reduce((s, g) => s + g.articles.length, 0)
 
   const envoyes = (bons.donnees ?? []).filter((b) => b.statut === 'envoye')
@@ -153,7 +157,7 @@ export default function Achats() {
   /* Un seul brouillon par fournisseur : celui que le serveur a déjà est repris. Les écritures se suivent. */
   const file = useRef(new Map())
   const contenuDe = (fournisseurId, lignes) => JSON.stringify([fournisseurId, lignes.map((l) => [l.article.produit_id, Number(l.q)]).sort((x, y) => x[0] - y[0])])
-  const figer = (lignes) => setQuantites((q) => ({ ...q, ...Object.fromEntries(lignes.map((l) => [l.article.produit_id, l.q])) }))
+  const figer = (fid, lignes) => setQuantites((q) => ({ ...q, [fid]: { ...q[fid], ...Object.fromEntries(lignes.map((l) => [l.article.produit_id, l.q])) } }))
   /* Envoyés ou écrits sur un bon, les articles sortent de l'adresse : un retour sur la page ne les commande pas deux fois. */
   const sortirDeLAdresse = (ids) => { if (ajouts.some((a) => ids.has(a.id))) setAdresse((a) => sansArticles(a, ids), { replace: true }) }
   const noter = (fournisseurId, bon) => {
@@ -163,7 +167,7 @@ export default function Achats() {
   const retenir = (fournisseurId, lignes, bon) => {
     const carte = groupes.find((g) => g.fournisseur_id === fournisseurId)
     noter(fournisseurId, { ...bon, fournisseur: fournisseurId, fournisseur_nom: bon.fournisseur_nom ?? carte?.nom })
-    const ids = new Set(lignes.map((l) => l.article.produit_id))
+    const ids = new Set(lignes.map((l) => l.article.produit_id).filter((id) => carteDuLien(id) === fournisseurId))
     setRetenus((r) => [...new Set([...r, ...ajouts.map((a) => a.id).filter((id) => ids.has(id))])])
     sortirDeLAdresse(ids)
   }
@@ -259,7 +263,7 @@ export default function Achats() {
   })
 
   const garder = async (g, lignes) => {
-    figer(lignes)
+    figer(g.fournisseur_id, lignes)
     await creer(g.fournisseur_id, lignes)
     relire()
   }
@@ -272,9 +276,10 @@ export default function Achats() {
     if (bon) setPartis((p) => [...p, bon.id])
     setEcrits((tous) => Object.fromEntries(Object.entries(tous).filter(([f]) => f !== String(fournisseurId))))
     setIncertains((tous) => Object.fromEntries(Object.entries(tous).filter(([f]) => f !== String(fournisseurId))))
-    setRetenus((r) => r.filter((id) => !ids.has(id)))
-    setQuantites((q) => Object.fromEntries(Object.entries(q).filter(([id]) => !ids.has(Number(id)))))
-    sortirDeLAdresse(ids)
+    const duLien = new Set([...ids].filter((id) => carteDuLien(id) === fournisseurId))
+    setRetenus((r) => r.filter((id) => !duLien.has(id)))
+    setQuantites((q) => ({ ...q, [fournisseurId]: Object.fromEntries(Object.entries(q[fournisseurId] ?? {}).filter(([id]) => !ids.has(Number(id)))) }))
+    sortirDeLAdresse(duLien)
   }
   const introuvables = ajouts.filter((a) => details?.fiches?.[a.id] === null && !bruts.some((g) => g.articles.some((x) => x.produit_id === a.id)))
 
@@ -313,10 +318,10 @@ export default function Achats() {
           <p key={b.id} className="st-achats__avis" role="status">Brouillon gardé pour {b.fournisseur_nom} : <Link to={`/stock/bons-commande-fournisseur?ref=${b.reference}`}>{b.reference}</Link></p>
         ))}
         {groupes.map((g, i) => (
-          <APreparer key={g.fournisseur_id ?? 'aucun'} groupe={g} quantites={choisies} details={details} voitPrix={voitPrix} prixBrouillon={prixBrouillon} deja={deja} demandees={enAttente}
+          <APreparer key={g.fournisseur_id ?? 'aucun'} groupe={g} {...cartes.get(g.fournisseur_id)} details={details} voitPrix={voitPrix}
             principal={i === 0 && !relu} commander={Boolean(droits.commander)} auj={auj}
-            onQuantite={(id, v) => setQuantites((q) => ({ ...q, [id]: v }))}
-            onRelire={(groupe, lignes) => { figer(lignes); setRelu({ groupe, lignes, contenu: contenuDe(groupe.fournisseur_id, lignes) }) }}
+            onQuantite={(id, v) => setQuantites((q) => ({ ...q, [g.fournisseur_id]: { ...q[g.fournisseur_id], [id]: v } }))}
+            onRelire={(groupe, lignes) => { figer(groupe.fournisseur_id, lignes); setRelu({ groupe, lignes, contenu: contenuDe(groupe.fournisseur_id, lignes) }) }}
             onGarder={(lignes) => garder(g, lignes)} />
         ))}
       </section>
