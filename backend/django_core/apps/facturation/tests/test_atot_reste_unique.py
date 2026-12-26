@@ -466,6 +466,33 @@ class EtatVenteVNT23Tests(TestCase):
         self.assertNotIn('Facturé au-delà', etat['raison_bloquee'])
         self.assertFalse(etat['peut']['confirmer_avoir_revision'])
 
+    def test_facture_nommee_est_celle_que_l_avoir_credite(self):
+        """Acompte, solde plus récent et facture annulée : la phrase nomme la
+        facture au plus fort reste, celle que l'avoir crédite."""
+        from apps.ventes.domain.facturation_vente import (
+            crediter_ecart_de_vente)
+        from apps.ventes.models import Devis
+        from apps.ventes.vente_facturation import etat_vente
+        devis = self._devis()
+        prix = Decimal(etat_vente(devis, self.user)['prix_convenu_ttc'])
+        grosse = self._facture(devis, 'materiel', str(prix - 1000),
+                               statut='payee')
+        derniere = self._facture(devis, 'solde', '21000.00')
+        annulee = self._facture(devis, 'solde', str(prix * 2),
+                                statut='annulee', reference=f'ANN-{_nxt()}')
+        raison = etat_vente(Devis.objects.get(pk=devis.pk),
+                            self.user)['raison_bloquee']
+        self.assertIn(f'un avoir de correction sur la facture '
+                      f'{grosse.reference}.', raison)
+        self.assertNotIn(derniere.reference, raison)
+        self.assertNotIn(annulee.reference, raison)
+        avoirs = crediter_ecart_de_vente(
+            devis, Decimal('20000.00'), [{'taux': Decimal('20.00'),
+                                          'base_ht': Decimal('16666.67'),
+                                          'montant': Decimal('3333.33')}],
+            user=self.user, motif='Correction')
+        self.assertEqual([a.facture_id for a in avoirs], [grosse.pk])
+
     def test_avoir_de_revision_sans_encaisser_non_propose(self):
         """ASEC91 (C-ASEC-VER6-091) — ``peut.confirmer_avoir_revision`` suit
         le prédicat de la route (palier ET ``encaisser``, ASEC85) : le VRAI
