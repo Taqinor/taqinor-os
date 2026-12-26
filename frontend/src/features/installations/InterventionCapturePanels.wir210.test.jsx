@@ -175,6 +175,19 @@ describe('ConsommationPanel — WIR210 hors-ligne (F11)', () => {
   })
 })
 
+describe('ConsommationPanel — panneaux comptés sur les numéros de série', () => {
+  it('la ligne dit 96 et d’où il vient, sans champ à remplir ; les autres articles se saisissent', async () => {
+    api.getConsommation.mockResolvedValue({ data: { ...CONSOMMATION, lignes: [
+      { ...CONSOMMATION.lignes[0], quantite_prevue: '216.00', quantite_utilisee: '96.00', variance: -120, origine_quantite: 'series' },
+      { ...CONSOMMATION.lignes[0], id: 6, designation: 'Câble solaire', origine_quantite: 'saisie' },
+    ] } })
+    render(<ConsommationPanel intervention={INTERVENTION} />)
+    expect(await screen.findByText('Utilisé : 96, compté sur les numéros de série relevés')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Utilisé : Panneau 450W')).toBeNull()
+    expect(screen.getByLabelText('Utilisé : Câble solaire')).toHaveValue(10)
+  })
+})
+
 describe('ConsommationPanel — chaque quantité tapée est gardée', () => {
   const DEUX = { ...CONSOMMATION, lignes: [CONSOMMATION.lignes[0], { ...CONSOMMATION.lignes[0], id: 6, designation: 'Kit fixation toiture', quantite_prevue: 6, quantite_utilisee: 6 }] }
   const taper = (champ, valeur) => { fireEvent.focus(champ); fireEvent.change(champ, { target: { value: valeur } }); fireEvent.blur(champ) }

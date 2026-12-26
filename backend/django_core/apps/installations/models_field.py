@@ -351,6 +351,14 @@ class ConsommationLigne(models.Model):
         max_digits=12, decimal_places=2, default=0)
     quantite_utilisee = models.DecimalField(
         max_digits=12, decimal_places=2, default=0)
+
+    class OrigineQuantite(models.TextChoices):
+        SAISIE = 'saisie', 'Saisie'
+        SERIES = 'series', 'Numéros de série relevés'
+
+    # ACHT1984 — d'où vient `quantite_utilisee` : comptée ou tapée.
+    origine_quantite = models.CharField(
+        max_length=10, choices=OrigineQuantite.choices, default=OrigineQuantite.SAISIE)
     hors_nomenclature = models.BooleanField(default=False)
     justification = models.TextField(blank=True, default='')
     # Mémo vocal de justification (F13) — lien optionnel vers un VoiceMemo.

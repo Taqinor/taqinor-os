@@ -330,7 +330,11 @@ def _h_consommation_ligne(company, user, payload):
             'date_modification': ligne.date_modification.isoformat(),
         })
     from decimal import Decimal, InvalidOperation
-    if 'quantite_utilisee' in payload:
+    # ACHT1984 — comptée sur les numéros relevés : la quantité envoyée est ignorée, l'op le dit.
+    ignores = []
+    if 'quantite_utilisee' in payload and field_capture.comptee_par_series(ligne):
+        ignores.append({'champ': 'quantite_utilisee', 'motif': field_capture.MOTIF_PAR_SERIES})
+    elif 'quantite_utilisee' in payload:
         try:
             ligne.quantite_utilisee = Decimal(str(payload.get('quantite_utilisee')))
         except (InvalidOperation, TypeError, ValueError):
@@ -338,7 +342,6 @@ def _h_consommation_ligne(company, user, payload):
         if (not ligne.quantite_utilisee.is_finite()
                 or ligne.quantite_utilisee != ligne.quantite_utilisee.to_integral_value()):
             raise FieldOpError(field_capture.MESSAGE_QTE_ENTIERE_F11)  # AAPV52
-    sortie = {}
     if 'justification' in payload:
         nouvelle = (payload.get('justification') or '').strip()
         if texte_libre.ecrire(ligne, 'justification', nouvelle, user):
@@ -349,12 +352,12 @@ def _h_consommation_ligne(company, user, payload):
         else:
             # Elle porte un montant réservé au bureau : jamais écrasée, quoi
             # que ce profil envoie ; la quantité, elle, est posée. L'op le dit.
-            sortie = {'champs_ignores': [
-                {'champ': 'justification', 'motif': texte_libre.MOTIF_RESERVE}]}
+            ignores.append({'champ': 'justification', 'motif': texte_libre.MOTIF_RESERVE})
     ligne.save(update_fields=[
         'quantite_utilisee', 'justification', 'date_modification'])
-    return dict(sortie, ligne=ligne.id,
-                quantite_utilisee=str(ligne.quantite_utilisee))
+    return dict({'champs_ignores': ignores} if ignores else {}, ligne=ligne.id,
+                quantite_utilisee=str(ligne.quantite_utilisee),
+                origine_quantite=ligne.origine_quantite)
 
 
 def _h_reserve(company, user, payload):
