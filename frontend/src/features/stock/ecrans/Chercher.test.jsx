@@ -16,13 +16,13 @@ const PRODUIT = {
 const promis = promisEchantillon.exemple ?? promisEchantillon.promis.exemple
 const jour = (charger) => ({ ...jourEchantillon.exemple, droits: { ...jourEchantillon.exemple.droits, charger, gerer_le_magasin: false } })
 
-function servir({ charger = true, panne = false, series = [] } = {}) {
+function servir({ charger = true, panne = false, series = [], sections = {} } = {}) {
   return vi.spyOn(api, 'get').mockImplementation((url) => {
     if (url.endsWith('/promis/')) {
       if (panne) return Promise.reject({ response: { status: 500, data: {} } })
-      return Promise.resolve({ data: { ...promis, lignes: promis.lignes.map((l) => ({ ...l, votre_chantier: true })) } })
+      return Promise.resolve({ data: { ...promis, lignes: promis.lignes.map((l) => ({ ...l, votre_chantier: !('a_charger' in sections) })) } })
     }
-    if (url === '/stock/aujourdhui/') return Promise.resolve({ data: jour(charger) })
+    if (url === '/stock/aujourdhui/') return Promise.resolve({ data: { ...jour(charger), ...sections } })
     if (url === '/stock/lieux/') return Promise.resolve({ data: lieuxEchantillon.exemple })
     if (url === '/installations/series-entrepot/') return Promise.resolve({ data: { results: series } })
     if (url === '/stock/produits/9/') return Promise.resolve({ data: PRODUIT })
@@ -70,6 +70,14 @@ describe('Chercher au téléphone', () => {
     expect(screen.getByText('OND-HW-6K')).toBeTruthy()
     expect(screen.queryByRole('link', { name: /Charger|Rendre/ })).toBeNull()
     expect(screen.queryByText('Promis à')).toBeNull()
+  })
+
+  it('une section `null` ne s’écrit pas : ni camionnette à soi, ni zéro', async () => {
+    servir({ sections: { a_charger: null } })
+    monter()
+    expect(await screen.findByRole('link', { name: 'Charger pour un chantier' })).toBeTruthy()
+    expect(screen.getByText('Dépôt')).toBeTruthy()
+    expect(screen.queryByText('Votre camionnette')).toBeNull()
   })
 
   it('cherche par le nom et ouvre l’article', async () => {
