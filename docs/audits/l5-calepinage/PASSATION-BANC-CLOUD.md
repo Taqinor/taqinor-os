@@ -241,3 +241,23 @@ plan affiché tient au moins le nombre de départ (exemple : 60 → 36 modules, 
 mais effacerait les déplacements faits à la main.
 
 Non vérifié : le PDF réellement imprimé, un navigateur réel.
+
+### `lot69/cloud-candidat-sur-main` @ `05f9e472c6` : assemblage de trois branches déjà jugées ; l'assemblage n'est pas contre-vérifié, et il est en retard sur `main`
+
+- Contient, sans aucun conflit : `cloud-chiffres-lecture-seule` (`bdf2e44c7f`), `cloud-telephone-carte-2`
+  (`e52497a820`), `cloud-onduleurs-annexe-2` (`3321549c2b`), et `main` jusqu'à `3eab225eb4`.
+- **En retard** : `main` est à `8b8099a442`, non fusionné ni testé ; `git merge-tree` ne signale aucun conflit (un fichier
+  touché des deux côtés : `calepinage/tests/test_acal_ecart_devis.py`).
+- Contrôles annoncés sur `05f9e472c6` : forme, placement, stages, lint-imports 22 / 0, flake8, `makemigrations --check` :
+  OK ; Django, 218 modules : 6 258 joués, 6 256 passés, **2 rouges** ; eslint, build, budgets : OK ; vitest calepinage
+  4 486 passés, 0 échec ; `node --test` 4 773 passés, 0 échec, 1 sauté.
+- **Les 2 rouges** : `test_render_html_for_identique_au_golden` (cas `etude_production_unique`) et
+  `test_full_format_three_pages` (`residentiel_full_p3.png`, écart 18,40 % pour 2 % permis). Mêmes échecs rejoués sur
+  `3eab225eb4` seul : pas apportés par le candidat. Non départagé : vrai rouge de `main` ou propre à la machine du banc
+  (rendu d'image) : à lire dans la CI de `main`.
+- Gros fichiers, `main` → tête : `electrical_service.py` 2 001 → 1 996 ; `56-coque-responsive.css` 2 224 → 2 223 ;
+  `etude_ci.py` 2 052 inchangé ; cinq goldens de conception gagnent 1 ou 2 lignes (5 067 → 5 068, 6 395 → 6 396,
+  5 324 → 5 325, 5 154 → 5 156, 5 055 → 5 056) : à regarder par rapport à la règle « un fichier de 2 000 lignes ne
+  grossit pas » (ce sont des données de référence, pas du code).
+
+À faire avant de le prendre : fusionner `main` du jour, rejouer, et lever le doute sur les 2 rouges.
