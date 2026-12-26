@@ -182,8 +182,9 @@ describe('Le bouton doré de l’aide, au téléphone', () => {
     monter(<PanneauAide donnees={avecNouvelle} ecran="/crm/relances" onFermer={() => {}} />)
     expect(screen.getByText('Bon début.', { exact: false })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Revoir' }))
-    // L’aide seule : le repère d’adresse du test n’en fait pas partie.
-    expect(tailles(screen.getByRole('complementary', { name: 'Aide' }))).toEqual([13, 15, 17, 22])
+    // L’aide seule : le repère d’adresse du test n’en fait pas partie. Le champ reste à 16,
+    // taille imposée au téléphone (deploy/01-base.css, pas de zoom iOS) : cinq au plus.
+    expect(tailles(screen.getByRole('complementary', { name: 'Aide' }))).toEqual([13, 15, 16, 17, 22])
   })
 
   it('sans ligne : reste ouverte et le dit', async () => {

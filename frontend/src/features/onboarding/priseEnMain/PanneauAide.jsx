@@ -131,7 +131,7 @@ function AideTelephone({ donnees, ecran, onFermer, croix }) {
         <label className="flex h-12 items-center gap-2 rounded-xl border-2 border-solid border-[rgba(12,19,53,0.2)] bg-[var(--s)] px-3">
           <Search size={18} aria-hidden="true" />
           <input type="search" aria-label="Chercher un geste" placeholder="Chercher un geste" value={cherche} onChange={(e) => setCherche(e.target.value)}
-            className="min-w-0 flex-1 border-0 bg-transparent text-[17px] text-[color:var(--e)] outline-none" />
+            className="min-w-0 flex-1 border-0 bg-transparent text-base text-[color:var(--e)] outline-none" />
         </label>
         {mots ? (
           <>
