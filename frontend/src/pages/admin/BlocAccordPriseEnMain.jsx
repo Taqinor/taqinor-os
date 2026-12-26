@@ -23,7 +23,7 @@ export function CarteSansGeste({ role, lecture, children }) {
   )
 }
 
-export default function BlocAccordPriseEnMain({ gestes, corps, changer, role, username, referents, compteCree, children }) {
+export default function BlocAccordPriseEnMain({ gestes, corps, changer, role, nom, referents, compteCree, children }) {
   const choisi = referents.find((u) => u.id === corps.referent)
   const cocher = (cle, su) => changer({ sait_deja: su ? [...corps.sait_deja, cle] : corps.sait_deja.filter((c) => c !== cle) })
 
@@ -51,7 +51,7 @@ export default function BlocAccordPriseEnMain({ gestes, corps, changer, role, us
                 <option value="">Choisir un référent…</option>
                 {referents.map((u) => <option key={u.id} value={u.id}>{u.nom}{u.role && ` (${u.role})`}</option>)}
               </select>
-              {choisi && <span className="mt-1 block text-xs font-normal">C’est {choisi.nom} qui dira quand la prise en main {de(username || 'l’employé')} est terminée.</span>}
+              {choisi && <span className="mt-1 block text-xs font-normal">C’est {choisi.nom} qui dira quand la prise en main {de(nom || 'l’employé')} est terminée.</span>}
             </label>
           </div>
           <p className="m-0 text-sm font-semibold">{compter(gestes.length, 'geste')}, {gestes.length > 1 ? 'tirés' : 'tiré'} de ce que le rôle {role.nom} a le droit de faire</p>

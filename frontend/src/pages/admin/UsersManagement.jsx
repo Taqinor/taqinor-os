@@ -58,6 +58,9 @@ const isAdminRole = (r) => {
   return n.includes('admin') || n.includes('directeur')
 }
 
+// Le nom affiché partout ; l'identifiant seulement quand le nom est vide.
+const nomDe = (u) => [u.first_name, u.last_name].filter(Boolean).join(' ').trim() || u.username
+
 // PEM44 — l'accord proposé à la création. `null` (rien à l'écran) quand la fonction est éteinte
 // ou que le registre n'a aucun geste pour ce rôle, dans ses droits (même règle que le serveur).
 const sansRegistre = () => Promise.resolve(null)
@@ -107,7 +110,7 @@ export default function UsersManagement() {
   // VX104 — `supervisor` réglable dès la création (auparavant seul
   // EquipeSection.jsx le permettait, après coup — hiérarchie oubliée en
   // silence). '' = aucun superviseur choisi.
-  const [form, setForm] = useState({ username: '', email: '', password: '', role: '', fonction: '', supervisor: '', must_change_password: false })
+  const [form, setForm] = useState({ first_name: '', last_name: '', username: '', email: '', password: '', role: '', fonction: '', supervisor: '', must_change_password: false })
   const [saving, setSaving] = useState(false)
   const [createError, setCreateError] = useState(null)
   // PEM44 — compte déjà créé dont l'accord a échoué : on réessaie l'accord, jamais la création.
@@ -247,7 +250,7 @@ export default function UsersManagement() {
   }, [])
 
   const viderFormulaire = () => {
-    setForm({ username: '', email: '', password: '', role: '', fonction: '', supervisor: '', must_change_password: false })
+    setForm({ first_name: '', last_name: '', username: '', email: '', password: '', role: '', fonction: '', supervisor: '', must_change_password: false })
     setCompteCree(null)
     setChoixAccord({})
     setShowForm(false)
@@ -267,7 +270,7 @@ export default function UsersManagement() {
       return true
     } catch (err) {
       setCompteCree(compte)
-      setCreateError(`Le compte ${de(compte.username)} est créé, mais sa prise en main n’est pas accordée. ${Object.values(erreursDe(err)).join(' ')}`)
+      setCreateError(`Le compte ${de(nomDe(compte))} est créé, mais sa prise en main n’est pas accordée. ${Object.values(erreursDe(err)).join(' ')}`)
       return false
     }
   }
@@ -524,7 +527,7 @@ export default function UsersManagement() {
           {compteCree ? 'Fermer' : 'Annuler'}
         </Button>
         <Button type="submit" loading={saving} className={deuxColonnes ? OR : undefined}>
-          {compteCree ? 'Réessayer' : <><UserPlus /> {accord && form.username ? `Créer le compte ${de(form.username)}` : 'Créer'}</>}
+          {compteCree ? 'Réessayer' : <><UserPlus /> {accord && form.username ? `Créer le compte ${de(nomDe(form))}` : 'Créer'}</>}
         </Button>
       </FormActions>
     </>
@@ -585,6 +588,14 @@ export default function UsersManagement() {
             <Form onSubmit={handleCreate} className={deuxColonnes ? 'gap-4 xl:flex-row' : 'gap-4'}>
               <FormSection title={pourEmploye ? 'Nouvel employé' : 'Nouvel utilisateur'} className={deuxColonnes ? `${compteCree ? 'hidden' : ''} ${CARTE} px-6 py-5 xl:w-[420px] xl:flex-none [&>div:last-child]:sm:grid-cols-1` : undefined}>
                 {pourEmploye && champRole}
+                <div className="grid grid-cols-2 gap-3">
+                  {[['first_name', 'Prénom'], ['last_name', 'Nom']].map(([champ, libelle]) => (
+                    <FormField key={champ} label={libelle} htmlFor={`new-${champ}`} error={erreursChamps[champ]}>
+                      <Input id={`new-${champ}`} autoFocus={champ === 'first_name'} value={form[champ]}
+                        onChange={e => setForm(f => ({ ...f, [champ]: e.target.value }))} />
+                    </FormField>
+                  ))}
+                </div>
                 <FormField label="Nom d'utilisateur" required htmlFor="new-username" error={erreursChamps.username}>
                   {/* IMPORTANT : champ sans attribut `type` (sélecteur e2e
                       input:not([type]) = nom d'utilisateur). On ne passe pas par
@@ -592,7 +603,6 @@ export default function UsersManagement() {
                   <input
                     id="new-username"
                     required
-                    autoFocus
                     value={form.username}
                     onChange={e => setForm(f => ({ ...f, username: e.target.value }))}
                     className="flex h-[var(--control-h)] w-full rounded-md border border-input bg-card px-[var(--control-px)] text-base text-foreground shadow-ui-xs transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
@@ -654,7 +664,7 @@ export default function UsersManagement() {
                     <SelectContent>
                       <SelectItem value="__none__">— Aucun —</SelectItem>
                       {users.map(u => (
-                        <SelectItem key={u.id} value={String(u.id)}>{u.username}</SelectItem>
+                        <SelectItem key={u.id} value={String(u.id)}>{nomDe(u)}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
@@ -675,7 +685,7 @@ export default function UsersManagement() {
                 </FormField>
               </FormSection>
               {accord ? (
-                <BlocAccordPriseEnMain {...accord} role={roleChoisi} username={compteCree?.username ?? form.username}
+                <BlocAccordPriseEnMain {...accord} role={roleChoisi} nom={nomDe(compteCree ?? form)}
                   compteCree={!!compteCree}>
                   {piedCreation}
                 </BlocAccordPriseEnMain>

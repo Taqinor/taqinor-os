@@ -493,6 +493,20 @@ describe('UsersManagement — accorder la prise en main à la création (PEM44)'
     expect(await screen.findByRole('switch', { name: 'Accorder la prise en main' })).toBeInTheDocument()
   })
 
+  it('D-05 — prénom et nom saisis à la création : envoyés, et affichés à la place de l’identifiant', async () => {
+    const user = userEvent.setup()
+    const form = await ouvrir(user, 'Commercial')
+    await user.type(within(form).getByLabelText('Prénom'), 'Yasmine')
+    await user.type(within(form).getByLabelText('Nom'), 'El Fassi')
+    await user.click(await screen.findByRole('switch', { name: 'Accorder la prise en main' }))
+    await user.selectOptions(screen.getByRole('combobox', { name: /^Référent/ }), 'Salma Idrissi (Commercial)')
+    expect(screen.getByText(/la prise en main de Yasmine El Fassi est terminée/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Créer le compte de Yasmine El Fassi' }))
+    await waitFor(() => expect(apiMock.post).toHaveBeenCalledWith('/users/', expect.objectContaining({
+      username: 'yasmine', first_name: 'Yasmine', last_name: 'El Fassi',
+    })))
+  })
+
   it('crée puis accorde', async () => {
     const user = userEvent.setup()
     await ouvrir(user, 'Commercial')
@@ -568,7 +582,7 @@ describe('UsersManagement — accorder la prise en main à la création (PEM44)'
   it('fonction éteinte ou autre rôle : l’écran de création est celui d’avant', async () => {
     const user = userEvent.setup()
     // Les textes du formulaire d'avant PEM44, figés.
-    const avant = ['Nouvel utilisateur', 'Nom d\'utilisateur', 'Email', 'Mot de passe', 'Rôle',
+    const avant = ['Nouvel utilisateur', 'Prénom', 'Nom', 'Nom d\'utilisateur', 'Email', 'Mot de passe', 'Rôle',
       'Superviseur direct (optionnel)', 'Sécurité', 'Demander un changement de mot de passe à la première connexion',
       'Annuler', 'Créer']
     const textes = (form) => [...form.querySelectorAll('h3, label, button:not([role]), p')]
