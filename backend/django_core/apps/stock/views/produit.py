@@ -35,6 +35,7 @@ from ..permissions import (MasqueAchatRapportsProduitMixin, MasquePrixVenteProdu
                            PeutVoirPrixAchat, cache_prix_vente)  # D-ACAL-152
 from apps.roles.permissions import DroitDeLaGrille, droits_de_la_grille  # ASEC70
 from ..droits_magasin import PeutSortirDuStock
+from ..rebut_produit import rebuter_le_produit
 from authentication.permissions import (
     LectureDuModule,
     IsAdminRole,
@@ -1787,56 +1788,7 @@ class ProduitViewSet(QuantitesProduitMixin, MasquePrixVenteProduitMixin,  # D-AC
         "emplacement": id (optionnel), "reference_chantier": str
         (optionnel)}``. Motif obligatoire ; respecte le garde de stock
         négatif (XSTK8)."""
-        produit = self.get_object()
-        # ENF11 : corps non objet, motif non texte, emplacement illisible ou
-        # référence trop longue (> 100) = 400, jamais une 500.
-        # ENF11 (nocturne 15/10) — entier JSON >= 1 et motif de l'énumération
-        # PUBLIÉE (400 sinon) ; casier inconnu 404 ; refus du service = état (409).
-        donnees = request.data if isinstance(request.data, dict) else {}
-        quantite = donnees.get('quantite')
-        if isinstance(quantite, bool) or not isinstance(quantite, int) or quantite < 1:
-            return Response(
-                {'detail': 'Quantité invalide.'},
-                status=status.HTTP_400_BAD_REQUEST)
-        motif = donnees.get('motif')
-        if motif not in MouvementStock.MotifRebut.values:
-            return Response(
-                {'detail': 'Le motif est obligatoire (valeur de la liste publiée).'},
-                status=status.HTTP_400_BAD_REQUEST)
-        reference = donnees.get('reference_chantier')
-        if reference is not None and (
-                not isinstance(reference, str) or len(reference) > 100):
-            return Response(
-                {'detail': 'reference_chantier : texte de 100 caractères max.'},
-                status=status.HTTP_400_BAD_REQUEST)
-
-        emplacement = None
-        emplacement_id = donnees.get('emplacement')
-        if emplacement_id is not None:
-            if isinstance(emplacement_id, bool) or not isinstance(emplacement_id, int):
-                return Response({'detail': 'Emplacement : identifiant entier attendu.'},
-                                status=status.HTTP_400_BAD_REQUEST)
-            emplacement = EmplacementStock.objects.filter(
-                company=request.user.company, id=id_corps(emplacement_id)).first()
-            if emplacement is None:
-                return Response(
-                    {'detail': 'Emplacement introuvable.'},
-                    status=status.HTTP_404_NOT_FOUND)
-
-        from ..services import rebuter_produit
-        try:
-            result = rebuter_produit(
-                company=request.user.company, produit=produit,
-                quantite=quantite, motif=motif, user=request.user,
-                emplacement=emplacement, reference_chantier=reference)
-        except ValueError as exc:
-            return Response(
-                {'detail': str(exc)}, status=status.HTTP_409_CONFLICT)
-
-        return Response({
-            'mouvement_id': result['mouvement'].id,
-            'valeur_perdue': str(result['valeur_perdue']),
-        }, status=status.HTTP_201_CREATED)
+        return rebuter_le_produit(self, request)
 
     @extend_schema(parameters=[P('date_debut', DATE), P('date_fin', DATE)], responses=LISTE)
     @action(detail=False, methods=['get'], url_path='rapport-pertes')

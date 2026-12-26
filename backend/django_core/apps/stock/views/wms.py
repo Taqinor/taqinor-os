@@ -23,6 +23,8 @@ from ..utils.params import (
     id_requete_ou_400, statut_requete_ou_400, texte_sans_nul_ou_400, types_corps_ou_400, valeur_unique_ou_400,
 )
 from ..corps_achats import UniteAjouterLigneCorps, UniteControlerScanCorps, valider_corps
+from core.idempotency import IdempotentCreateMixin
+
 from ..droits_magasin import PeutSortirDuStock
 from ..erreurs_achats import (
     ConflitEtat, EtatIncompatible, debordement_compteur_en_409, statut_refus_metier)
@@ -1159,7 +1161,7 @@ class PlanChargementViewSet(CompanyScopedModelViewSet):
 
 
 @extend_schema_view(list=extend_schema(parameters=[P('motif', STR), P('produit', INT)]))
-class MouvementRebutViewSet(CompanyScopedModelViewSet):
+class MouvementRebutViewSet(IdempotentCreateMixin, CompanyScopedModelViewSet):
     """NTWMS24 — déclarations de casse / freinte / rebut MOTIVÉES.
 
     La déclaration pose elle-même le mouvement de stock (service de rebut
@@ -1194,6 +1196,10 @@ class MouvementRebutViewSet(CompanyScopedModelViewSet):
         return qs
 
     def create(self, request, *args, **kwargs):
+        # Même clé, même corps : une seule casse, même réponse.
+        return self._avec_idempotence(request, lambda: self._declarer(request))
+
+    def _declarer(self, request):
         from ..services import declarer_mouvement_rebut
         company = request.user.company
         # ASTK6 — produit et casier bornés société ; un id étranger → 400.

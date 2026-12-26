@@ -13,6 +13,7 @@ from rest_framework.views import APIView
 
 from authentication.permissions import HasPermissionOrLegacy, LectureDuModule
 from core.champs_stricts import ChaineStricte, drapeau_ou_400
+from core.idempotency import IdempotentCreateMixin
 from core.pagination import StandardPagination
 
 from .. import services_a_verifier
@@ -95,7 +96,7 @@ class PointsAVerifierView(APIView):
         return pagination.get_paginated_response(services_a_verifier.points_servis(page))
 
 
-class ReglerPointView(APIView):
+class ReglerPointView(IdempotentCreateMixin, APIView):
     """``POST stock/a-verifier/<id>/regler/`` : vu et réglé, une seule fois."""
 
     permission_classes = [HasPermissionOrLegacy(GERER_LE_MAGASIN)]
@@ -105,6 +106,9 @@ class ReglerPointView(APIView):
     @extend_schema(request=ReglerPointCorps, responses={
         200: PointAVerifierReponse, 400: detail_reponse(), 404: detail_reponse(), 409: detail_reponse()})
     def post(self, request, pk):
+        return self._avec_idempotence(request, lambda: self._regler(request, pk), suffixe=str(pk))
+
+    def _regler(self, request, pk):
         saisie = ReglerPointCorps(data=request.data)
         saisie.is_valid(raise_exception=True)
         point = services_a_verifier.regler_point(

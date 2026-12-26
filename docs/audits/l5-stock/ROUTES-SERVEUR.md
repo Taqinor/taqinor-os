@@ -42,3 +42,12 @@ Préfixe : `/api/django/stock/`.
 - Droits : `stock_magasin` (code neuf ; Magasinier, Technicien responsable, Responsable, Administrateur, Directeur). Le Technicien ne l'a pas :
   il charge et rend SON chantier. Lire `droits` dans `aujourdhui/`, ne pas déduire d'un nom de rôle.
 - Aucune de ces réponses ne porte de prix.
+
+## Rejeu (en-tête `Idempotency-Key`)
+
+Même clé et même corps : un seul effet, même réponse. Lisent la clé, côté stock : `gestes/charger/`,
+`gestes/rendre/`, `gestes/sortir/`, `gestes/preparer/`, `gestes/<id>/annuler/`, `mouvements/<id>/annuler/`,
+`a-verifier/<id>/regler/`, `lieux/<id>/` (PATCH), `bons-commande-fournisseur/<id>/recevoir/` et
+`confirmer-envoi/`, `produits/<id>/rebuter/`, `mouvements-rebut/`, et la création d'un mouvement et d'un
+transfert. Côté installations (lane terrain, commit `0b60d362a9`) : `demandes-achat/demander/`, les gestes des
+sessions de comptage et de leurs lignes, et les gestes sur un article d'une promesse de chantier.

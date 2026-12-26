@@ -12,6 +12,7 @@ from drf_spectacular.utils import extend_schema
 
 from authentication.permissions import LectureDuModule
 from core.champs_stricts import BooleenStrict
+from core.idempotency import IdempotentCreateMixin
 
 from ..droits_magasin import gere_le_magasin
 from ..lieux import articles_par_lieu, est_camionnette, lieux_ouverts, regler_lieu
@@ -110,12 +111,15 @@ class LieuxView(APIView):
         return Response({'lieux': _servis(company, lieux) if company else []})
 
 
-class LieuView(APIView):
+class LieuView(IdempotentCreateMixin, APIView):
     parser_classes = [JSONParser]
     permission_classes = [_GereLeMagasin]
 
     @extend_schema(request=_ReglageLieu, responses=_Lieu)
     def patch(self, request, pk):
+        return self._avec_idempotence(request, lambda: self._regler(request, pk), suffixe=str(pk))
+
+    def _regler(self, request, pk):
         company = request.user.company
         lieu = lieux_ouverts(company).filter(pk=pk).first() if company else None
         if lieu is None:

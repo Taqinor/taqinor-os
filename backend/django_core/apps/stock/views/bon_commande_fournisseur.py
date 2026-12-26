@@ -557,6 +557,10 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
 
         Mêmes gardes que ``envoyer`` ; 409 hors brouillon."""
         bc = self.get_object()
+        return self._avec_idempotence(
+            request, lambda: self._confirmer_envoi(request, bc), suffixe=f'confirmer_envoi.{bc.pk}')
+
+    def _confirmer_envoi(self, request, bc):
         canal = valider_corps(ConfirmerEnvoiCorps, request)['canal']
         with transaction.atomic():
             # Verrou : deux réponses simultanées n'écrivent qu'un envoi.
