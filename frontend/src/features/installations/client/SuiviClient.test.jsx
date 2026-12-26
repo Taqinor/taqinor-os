@@ -98,6 +98,13 @@ describe('SuiviClient — ACHT1371', () => {
     expect(document.title).toBe('Onglet ERP')
   })
 
+  it('passe 3 — à 360 px, le pied fait 56 px et « Télécharger » perd sa flèche : la ligne « Reçu » reste visible', () => {
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/70-suivi-client.css`, 'utf8')
+    const etroit = css.slice(css.indexOf('@media (max-width: 379px)'), css.indexOf('@media (max-width: 349px)'))
+    expect(etroit).toMatch(/\.ch-suivi__contact \{ min-height: 56px; padding: 4px 16px; \}/)
+    expect(etroit).toMatch(/\.ch-suivi__ouvrir > svg \{ display: none; \}/)
+  })
+
   it('ACHT1406 — aucune promesse d’envoi non tenue (« Nous vous écrivons à chaque étape » absente)', () => {
     const { container } = render(<SuiviClient suivi={SUIVI} />)
     expect(container.textContent).not.toMatch(/Nous vous écrivons|le jour même|remises le jour de la réception/)
@@ -468,17 +475,17 @@ describe('SuiviClient — relecture 4 (jeudi 24 décembre 2026)', () => {
     const suivi = { ...base, pose: { ...base.pose, fenetre_debut: null, fenetre_fin: null }, prochain_passage: passage }
     render(<SuiviClient suivi={suivi} onRepondre={vi.fn()} />)
     expect(document.body.textContent).toMatch(/Raccordement prévu mardi 29\sdécembre\./)
-    expect(screen.getByRole('button', { name: /^Confirmer la pose du 23\sdéc\.$/ })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Confirmer cette date' })).toBeEnabled()
     cleanup()
     render(<SuiviClient suivi={{ ...suivi, prochain_passage: { ...passage, fenetre_debut: '08:00:00', fenetre_fin: '09:00:00' } }} />)
     expect(document.body.textContent).toMatch(/Raccordement\s: arrivée prévue mardi 29\sdécembre/)
   }))
 
-  it('PC3-12, PC3-13 — « Matériel reçu le 15 déc. » ; le point médian reste avec la date du document', () => le24(() => {
+  it('PC3-12, PC3-13 — « Matériel commandé · reçu le 15 déc. » ; le point médian reste avec la date du document', () => le24(() => {
     const base = chantier(3, { date_debut: '2026-12-28', a_venir: true }, { 2: '2026-12-15' })
     const suivi = { ...base, etapes: base.etapes.map((e, i) => (i === 1 ? { ...e, libelle: 'Matériel reçu' } : e)), documents: [DOCUMENT] }
     render(<SuiviClient suivi={suivi} />)
-    expect(etapes()).toHaveTextContent(/Matériel reçu le 15\sdéc\./)
+    expect(etapes()).toHaveTextContent(/Matériel commandé · reçu le 15\sdéc\./)
     expect(screen.getByRole('link', { name: /Compte rendu/ }).textContent).toMatch(/ ·\u00a024\u00a0déc\./)
   }))
 })
@@ -504,7 +511,7 @@ describe('SuiviClient — relecture 3', () => {
       expect(titre()).toHaveTextContent(new RegExp(`^${attendu}$`))
       expect(ici()).toHaveTextContent(EXEMPLE.etapes[n - 1].libelle)
       expect(carte()).toHaveTextContent('Votre pose est prévue mercredi 23 décembre.')
-      expect(screen.getByRole('button', { name: /^Confirmer la pose du / })).toBeEnabled()
+      expect(screen.getByRole('button', { name: 'Confirmer cette date' })).toBeEnabled()
       cleanup()
     }
     // rang servi et étape marquée en désaccord : l'étape marquée gagne, partout
@@ -589,10 +596,10 @@ describe('SuiviClient — ACHT1902, le client confirme sa date de pose', () => {
     const { container } = render(<SuiviClient suivi={avecConfirmation(A_CONFIRMER)} onRepondre={onRepondre} />)
     const une = screen.getByRole('region', { name: 'Votre prochaine étape' })
     expect(within(une).getByRole('button', { name: 'Proposer une autre date' })).toBeEnabled()
-    await userEvent.click(within(une).getByRole('button', { name: /^Confirmer la pose du / }))
+    await userEvent.click(within(une).getByRole('button', { name: 'Confirmer cette date' }))
     expect(onRepondre).toHaveBeenCalledWith({ reponse: 'confirmer', date: '2026-12-23' })
     expect(await within(une).findByRole('status')).toHaveTextContent(/Vous avez confirmé la pose du .+\. Merci\./)
-    expect(within(une).queryByRole('button', { name: /^Confirmer la pose du / })).toBeNull()
+    expect(within(une).queryByRole('button', { name: 'Confirmer cette date' })).toBeNull()
     expect(within(une).getByRole('button', { name: 'Proposer une autre date' })).toBeInTheDocument()
     expect(container.textContent).not.toMatch(/\bDH\b|MAD|€|prix|marge|montant/i)
   })
@@ -622,7 +629,7 @@ describe('SuiviClient — ACHT1902, le client confirme sa date de pose', () => {
     cleanup()
     render(<SuiviClient suivi={avecConfirmation({ ...CONFIRMEE, canal: 'telephone' })} onRepondre={vi.fn()} />)
     expect(screen.getByRole('status')).toHaveTextContent(/La pose du .+ : confirmée avec vous par téléphone\./)
-    expect(screen.queryByRole('button', { name: /^Confirmer la pose du / })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Confirmer cette date' })).toBeNull()
     cleanup()
     render(<SuiviClient suivi={avecConfirmation(AUTRE_DATE)} onRepondre={vi.fn()} />)
     expect(screen.getByRole('status')).toHaveTextContent('Vous avez proposé lundi 28 décembre.')
@@ -632,9 +639,9 @@ describe('SuiviClient — ACHT1902, le client confirme sa date de pose', () => {
     const detail = 'La date de pose a changé : elle est maintenant le 24/12/2026. Rechargez la page.'
     const onRepondre = vi.fn().mockRejectedValue({ response: { status: 409, data: { detail } } })
     render(<SuiviClient suivi={avecConfirmation(A_CONFIRMER)} onRepondre={onRepondre} />)
-    await userEvent.click(screen.getByRole('button', { name: /^Confirmer la pose du / }))
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmer cette date' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(detail)
-    expect(screen.getByRole('button', { name: /^Confirmer la pose du / })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Confirmer cette date' })).toBeEnabled()
     expect(screen.queryByRole('status')).toBeNull()
   })
 
@@ -643,11 +650,11 @@ describe('SuiviClient — ACHT1902, le client confirme sa date de pose', () => {
       .mockRejectedValueOnce(new Error('Network Error')) // PC4-06 — la connexion, pas « notre côté »
       .mockRejectedValueOnce({ response: { status: 404, data: { detail: 'Lien invalide ou expiré.' } } })
     render(<SuiviClient suivi={avecConfirmation(A_CONFIRMER)} onRepondre={onRepondre} />)
-    await userEvent.click(screen.getByRole('button', { name: /^Confirmer la pose du / }))
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmer cette date' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Un souci de notre côté, réessayez dans un instant.')
-    await userEvent.click(screen.getByRole('button', { name: /^Confirmer la pose du / }))
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmer cette date' }))
     expect(await screen.findByText(/Vérifiez votre connexion internet/)).not.toHaveTextContent('notre côté')
-    await userEvent.click(screen.getByRole('button', { name: /^Confirmer la pose du / }))
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmer cette date' }))
     expect(await screen.findByText(/Ce lien n'est plus valide/)).toBeInTheDocument()
   })
 
@@ -670,7 +677,7 @@ describe('SuiviClient — ACHT1902, le client confirme sa date de pose', () => {
 
   it('aperçu interne (sans `onRepondre`) : les gestes sont montrés mais inertes', () => {
     render(<SuiviClient suivi={avecConfirmation(A_CONFIRMER)} niveauTitre={3} />)
-    expect(screen.getByRole('button', { name: /^Confirmer la pose du / })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Confirmer cette date' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Proposer une autre date' })).toBeDisabled()
   })
 })
@@ -880,7 +887,7 @@ describe('InterventionSuiviPublicPage — ACHT1371', () => {
     api.getInterventionPublique.mockResolvedValue({ data: { statut: 'planifiee', suivi_client: avecConfirmation(A_CONFIRMER) } })
     api.repondreDatePosePublique.mockResolvedValue({ data: { confirmation_client: CONFIRMEE } })
     rendre()
-    await userEvent.click(await screen.findByRole('button', { name: /^Confirmer la pose du / }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Confirmer cette date' }))
     expect(api.repondreDatePosePublique).toHaveBeenCalledWith('JETON', { reponse: 'confirmer', date: '2026-12-23' })
     expect(await screen.findByRole('status')).toHaveTextContent(/Vous avez confirmé la pose du .+\. Merci\./)
   })
