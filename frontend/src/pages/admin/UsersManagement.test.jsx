@@ -278,9 +278,12 @@ describe('UsersManagement — DataTable (J145)', () => {
       expect(champ).toBeDisabled()
       expect(fiche.querySelector('#edit-password2')).toBeDisabled()
       expect(champ).toHaveAccessibleDescription(/demandez à un autre Directeur/)
+      expect(fiche.querySelector('#edit-role')).toBeDisabled()
+      expect(fiche.querySelector('#edit-role')).toHaveAccessibleDescription(/retirer le rôle « Directeur »/)
     } else {
       expect(champ).toBeEnabled()
       expect(courriel).toBeEnabled()
+      expect(fiche.querySelector('#edit-role')).toBeEnabled()
       expect(within(fiche).queryByText(/Seul un Directeur réinitialise/)).toBeNull()
     }
     await user.click(within(fiche).getByRole('button', { name: 'Annuler' }))

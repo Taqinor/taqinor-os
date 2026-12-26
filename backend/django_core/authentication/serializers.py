@@ -9,6 +9,7 @@ from core.champs_stricts import (
 from core.unicite import UniciteEn409Mixin
 from .equipes_structure import recalculer_hierarchie
 from .models import CustomUser, Company, UserSession
+from .role_tiers import exiger_retrait_directeur
 
 
 class CompanySerializer(serializers.ModelSerializer):
@@ -450,10 +451,12 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
         Sans ce contrôle, ``UserViewSet`` (ouvert au Responsable promu) acceptait
         un PK de rôle arbitraire : un manager pouvait assigner le rôle d'un AUTRE
         tenant, ou le rôle Administrateur local, pour escalader un compte."""
-        if value is None:
-            return value
         request = self.context.get('request')
         actor = getattr(request, 'user', None)
+        if self.instance is not None and actor is not None:  # D-CHL5-78
+            exiger_retrait_directeur(actor, self.instance, value)
+        if value is None:
+            return value
         company = getattr(actor, 'company', None)
         # Multi-tenant : le rôle doit être de la société de l'assignateur.
         if company is not None and value.company_id != company.id:
@@ -656,11 +659,14 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
         # refuse déjà le champ ; ceinture ici).
         validated_data.pop('password', None)
         fonction_avant = instance.fonction_id
+        # Sans rôle avant ni après : rien ne change, le palier hérité reste.
+        role_change = 'role' in validated_data and (
+            instance.role_id is not None or validated_data['role'] is not None)
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
         # Quand le rôle change, role_legacy doit se réaligner sur son palier —
         # sinon le menu reste figé sur l'ancien palier (dérive legacy).
-        if 'role' in validated_data:
+        if role_change:
             instance.role_legacy = (
                 CustomUser.tier_for_role(validated_data.get('role'))
                 or CustomUser.ROLE_NORMAL

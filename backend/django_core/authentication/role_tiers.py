@@ -143,6 +143,50 @@ def peut_gerer(acteur, cible):
     return True, None
 
 
+# D-CHL5-78 — retirer le rôle « Directeur ».
+CODE_RETRAIT_DIRECTEUR = 'retrait_directeur'
+REFUS_RETRAIT_DIRECTEUR = (
+    'Seul un Directeur peut retirer le rôle « Directeur » : demandez à un '
+    'Directeur.')
+REFUS_DERNIER_DIRECTEUR = (
+    'Ce compte est le dernier Directeur : donnez d\'abord ce rôle à un autre '
+    'compte.')
+
+
+def _reste_un_directeur(cible):
+    from django.contrib.auth import get_user_model
+    from django.db.models import Q
+    from core.passe_outre import CODE_DROIT
+    return get_user_model().objects.filter(
+        Q(role__permissions__contains=[CODE_DROIT])
+        | Q(role__isnull=True, role_legacy=ROLE_ADMIN) | Q(is_superuser=True),
+        is_active=True, company_id=cible.company_id).exclude(pk=cible.pk).exists()
+
+
+def refus_retrait_directeur(acteur, cible, role_apres):
+    """Le refus à dire si ``role_apres`` ôte à ``cible`` les pouvoirs du
+    Directeur, sinon ``None``. ``acteur`` absent = geste automatique (annuaire
+    externe, rôle par défaut d'une fonction) : jamais."""
+    from core.passe_outre import CODE_DROIT, est_directeur
+    if getattr(cible, 'is_superuser', False) or not est_directeur(cible):
+        return None
+    if role_apres is None and cible.role_id is None:
+        return None  # compte hérité sans rôle : rien ne change
+    if role_apres is not None and CODE_DROIT in (role_apres.permissions or []):
+        return None
+    if acteur is None or not est_directeur(acteur):
+        return REFUS_RETRAIT_DIRECTEUR
+    return None if _reste_un_directeur(cible) else REFUS_DERNIER_DIRECTEUR
+
+
+def exiger_retrait_directeur(acteur, cible, role_apres):
+    """403 ``retrait_directeur`` quand ``refus_retrait_directeur``."""
+    refus = refus_retrait_directeur(acteur, cible, role_apres)
+    if refus:
+        from rest_framework.exceptions import PermissionDenied
+        raise PermissionDenied({'detail': refus, 'code': CODE_RETRAIT_DIRECTEUR})
+
+
 def _perms(user):
     return user.role.permissions if getattr(user, 'role_id', None) else []
 

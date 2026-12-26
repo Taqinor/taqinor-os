@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 
+from authentication.role_tiers import refus_retrait_directeur
 from core import passe_outre
 
 logger = logging.getLogger(__name__)
@@ -44,6 +45,9 @@ def apply_role_to_user(user, role_id) -> bool:
     if passe_outre.attribution_refusee(None, role):
         logger.warning('Rôle « %s » non attribué : %s', role.nom, passe_outre.REFUS_ATTRIBUTION)
         return False
+    if refus := refus_retrait_directeur(None, user, role):  # D-CHL5-78
+        logger.warning('Compte %s laissé Directeur : %s', user.pk, refus)
+        return False
     # NTSEC20 — séparation des tâches : une règle SoD CRITIQUE bloque
     # l'attribution qui créerait le cumul interdit. Optionnel & fail-open :
     # sans app ``accessreview`` / sans règle critique, aucune restriction.
@@ -63,28 +67,45 @@ def role_utilisateur(company):
     ``CANONICAL_SYSTEM_ROLES`` s'il manque), posé à la place de « aucun rôle » :
     un compte sans rôle fin lirait prix d'achat et marges par le repli légacy.
     ``None`` sans société."""
+    from .permissions_registre import UTILISATEUR_PERMISSIONS
+    return _role_systeme(company, 'Utilisateur', UTILISATEUR_PERMISSIONS)
+
+
+def role_administrateur(company):
+    """LE rôle « Administrateur » de ``company``, posé par un accès d'urgence
+    (D-CHL5-77). ``None`` sans société."""
+    from .permissions_registre import ADMIN_PERMISSIONS
+    return _role_systeme(company, 'Administrateur', ADMIN_PERMISSIONS)
+
+
+def _role_systeme(company, nom, permissions):
     if company is None:
         return None
     from .models import Role
-    from .permissions_registre import UTILISATEUR_PERMISSIONS
-    return (Role.objects.filter(company=company, nom='Utilisateur').order_by('id').first()
-            or Role.objects.create(company=company, nom='Utilisateur', est_systeme=True,
-                                   permissions=list(UTILISATEUR_PERMISSIONS)))
+    return (Role.objects.filter(company=company, nom=nom).order_by('id').first()
+            or Role.objects.create(company=company, nom=nom, est_systeme=True,
+                                   permissions=list(permissions)))
 
 
-def remove_role_from_user(user, role_id) -> bool:
+def remove_role_from_user(user, role_id, acteur=None) -> bool:
     """Retire le rôle ``role_id`` de ``user`` s'il le porte actuellement.
 
     Le modèle ``CustomUser`` ne porte qu'UN rôle : retirer = repasser au rôle
     « Utilisateur » de la société (APFS47, jamais « aucun rôle ») uniquement
     quand le rôle courant est bien celui demandé. Renvoie ``True`` si un
-    retrait a eu lieu, sinon ``False``.
+    retrait a eu lieu, sinon ``False``. D-CHL5-78 : sans ``acteur`` (annuaire
+    externe), le rôle du Directeur ne se retire pas.
     """
     if user is None or not getattr(user, 'pk', None):
         return False
     if not role_id or str(user.role_id) != str(role_id):
         return False
-    user.role = role_utilisateur(user.company)
+    role = role_utilisateur(user.company)
+    refus = refus_retrait_directeur(acteur, user, role)
+    if refus:
+        logger.warning('Rôle non retiré au compte %s : %s', user.pk, refus)
+        return False
+    user.role = role
     user.save(update_fields=['role'])
     return True
 
@@ -102,7 +123,7 @@ def role_par_defaut_applicable(user, role):
         return False
     if user is None or not getattr(user, 'pk', None):
         return True
-    if user.role_id == role.pk:
+    if user.role_id == role.pk or refus_retrait_directeur(None, user, role):
         return False
     perd_admin = user.is_admin_role and 'roles_gerer' not in (
         role.permissions or [])

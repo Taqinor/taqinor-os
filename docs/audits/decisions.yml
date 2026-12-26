@@ -10134,3 +10134,27 @@ decisions:
     date: "2026-12-25"
     source: "fondateur, réponse au questionnaire de l'orchestrateur du 25/12/2026 (« Avertir, laisser terminer »)"
     taches: [ACHT2001]
+  - id: D-CHL5-77
+    question: "Un Administrateur devient Directeur en accordant l'accès d'urgence à un second compte qu'il contrôle : que donne l'accès d'urgence ?"
+    options:
+      - cle: droits_administrateur
+        texte: "Droits d'Administrateur, jamais ceux du Directeur ; un Directeur dépanné garde son rôle"
+      - cle: directeur_seul
+        texte: "Seul un Directeur l'accorde, avec les pouvoirs d'avant"
+      - cle: laisser
+        texte: "Comme avant : le détour reste ouvert"
+    reponse: droits_administrateur
+    date: "2026-12-26"
+    source: "fondateur, réponse au questionnaire de la session de construction du 26/12/2026 (« Droits d'Administrateur »)"
+    taches: [ASEC97]
+  - id: D-CHL5-78
+    question: "Qui peut retirer le rôle « Directeur » à un compte ?"
+    options:
+      - cle: directeur_seulement
+        texte: "Un Directeur seulement, et le dernier Directeur ne peut pas perdre son rôle"
+      - cle: laisser
+        texte: "Comme avant : un Administrateur peut rétrograder un Directeur, même le dernier"
+    reponse: directeur_seulement
+    date: "2026-12-26"
+    source: "fondateur, réponse au questionnaire de la session de construction du 26/12/2026 (« Un Directeur seulement »)"
+    taches: [ASEC97]

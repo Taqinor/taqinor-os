@@ -12,6 +12,10 @@ from datetime import timedelta
 from django.db import transaction
 from django.utils import timezone
 
+from apps.roles.services import (
+    role_administrateur, role_for_company, role_utilisateur)
+from core.passe_outre import CODE_DROIT, est_directeur
+
 logger = logging.getLogger(__name__)
 
 #: D-CHL5-73 — refus dit à qui s'accorde l'accès d'urgence.
@@ -51,11 +55,13 @@ def grant_break_glass(*, target, motif, duree_minutes, accorde_par):
         role_legacy_avant=target.role_legacy or '',
         role_id_avant=str(target.role_id or ''),
     )
-    # Élévation : Administrateur legacy + rôle FK effacé (is_admin_role retombe
-    # alors sur role_legacy=admin). Restauré à la révocation.
-    target.role_legacy = CustomUser.ROLE_ADMIN
-    target.role = None
-    target.save(update_fields=['role_legacy', 'role'])
+    # D-CHL5-77 — le rôle « Administrateur », jamais « aucun rôle » (qui vaut
+    # Directeur). Un Directeur dépanné garde le sien.
+    role = None if est_directeur(target) else role_administrateur(company)
+    if role is not None:
+        target.role_legacy = CustomUser.ROLE_ADMIN
+        target.role = role
+        target.save(update_fields=['role_legacy', 'role'])
 
     _audit(company, target, accorde_par,
            f'BREAK_GLASS accordé : {motif[:180]}')
@@ -63,18 +69,31 @@ def grant_break_glass(*, target, motif, duree_minutes, accorde_par):
     return grant
 
 
+def _role_pose_par(grant, target):
+    """Le compte porte-t-il encore le rôle posé par CET octroi ? Un Directeur
+    n'en a pas reçu, et un rôle changé depuis à la main reste."""
+    avant = role_for_company(grant.role_id_avant, target.company_id)
+    if target.role_id is None:  # octroi d'avant D-CHL5-77, ou propriétaire hérité
+        return bool(grant.role_id_avant) or grant.role_legacy_avant != 'admin'
+    if avant is not None and CODE_DROIT in (avant.permissions or []):
+        return False
+    pose = role_administrateur(target.company)
+    return pose is not None and target.role_id == pose.pk
+
+
 def revoke_break_glass(grant):
-    """Révoque un octroi : restaure le rôle antérieur + horodate la révocation."""
+    """Révoque un octroi : restaure le rôle antérieur s'il porte encore celui
+    de l'octroi, puis horodate la révocation."""
     if grant.revoque_le is not None:
         return grant
     target = grant.user
-    target.role_legacy = grant.role_legacy_avant or target.role_legacy
-    if grant.role_id_avant:
-        target.role_id = grant.role_id_avant
-    else:  # APFS47 — rôle « Utilisateur » de la société, jamais « aucun rôle »
-        from apps.roles.services import role_utilisateur
-        target.role = role_utilisateur(target.company)
-    target.save(update_fields=['role_legacy', 'role'])
+    if _role_pose_par(grant, target):
+        target.role_legacy = grant.role_legacy_avant or target.role_legacy
+        # Rôle d'avant supprimé entre-temps, ou APFS47 : « Utilisateur », jamais
+        # « aucun rôle ».
+        target.role = (role_for_company(grant.role_id_avant, target.company_id)
+                       or role_utilisateur(target.company))
+        target.save(update_fields=['role_legacy', 'role'])
     grant.revoque_le = timezone.now()
     grant.save(update_fields=['revoque_le'])
     _audit(grant.company, target, None, 'BREAK_GLASS révoqué')

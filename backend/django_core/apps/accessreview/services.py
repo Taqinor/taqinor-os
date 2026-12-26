@@ -68,7 +68,7 @@ def attester(item, *, decision, reviewer, commentaire=''):
     if decision == AccessReviewItem.Decision.REVOQUE:
         from apps.roles.services import remove_role_from_user
         role_id = (item.role_snapshot or {}).get('role_id') or item.user.role_id
-        remove_role_from_user(item.user, role_id)
+        remove_role_from_user(item.user, role_id, acteur=reviewer)
     return item
 
 
@@ -76,7 +76,9 @@ def _exiger_revocation_permise(acteur, cible):
     """APUB4 — même garde que l'écran Comptes (``UserViewSet.update``) : rang
     de la cible (``peut_gerer``), compte protégé, dernier propriétaire."""
     from rest_framework.exceptions import PermissionDenied
-    from authentication.role_tiers import MESSAGES_REFUS_GESTION, peut_gerer
+    from apps.roles.services import role_utilisateur
+    from authentication.role_tiers import (
+        MESSAGES_REFUS_GESTION, exiger_retrait_directeur, peut_gerer)
     ok, code = peut_gerer(acteur, cible)
     if not ok:
         raise PermissionDenied(MESSAGES_REFUS_GESTION[code])
@@ -86,3 +88,4 @@ def _exiger_revocation_permise(acteur, cible):
     if cible.est_dernier_proprietaire():
         raise PermissionDenied('Impossible de rétrograder le dernier propriétaire : '
                                "le système doit toujours garder un administrateur.")
+    exiger_retrait_directeur(acteur, cible, role_utilisateur(cible.company))  # D-CHL5-78

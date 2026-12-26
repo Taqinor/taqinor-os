@@ -19,5 +19,9 @@ export const motDePasseReserve = (compte, estDirecteur) => {
     : compte.role_legacy === 'admin'
 }
 
+/* D-CHL5-78 — mêmes comptes : le rôle « Directeur » ne se retire que par un Directeur.
+   Règle serveur : `authentication/role_tiers.py::refus_retrait_directeur` (403 `retrait_directeur`). */
+export const RAISON_RETRAIT_RESERVE = 'Seul un Directeur peut retirer le rôle « Directeur » : demandez à un Directeur.'
+
 export const RAISON_COURRIEL_RESERVE = 'Seul un Directeur change l\'adresse e-mail d\'un Directeur : demandez à un autre Directeur.'
 export const RAISON_MOT_DE_PASSE_RESERVE = 'Seul un Directeur réinitialise le mot de passe d\'un Directeur : demandez à un autre Directeur.'
