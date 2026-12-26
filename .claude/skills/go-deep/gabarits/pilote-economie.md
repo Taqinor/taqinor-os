@@ -42,5 +42,9 @@ merge and compared with the baseline below. Source: the audit of the calepinage 
 | Blind re-judging of ≥ 30 ticks | fresh `verificateur-leger` (opus, high) | November: 143 ok / 37 partiel / 5 non-fait / 3 régression of 191 (the 188 with a closed verdict) |
 | Wrong A from the Sonnet sort | A refused by the opus tick | new risk, no baseline |
 | CI reds after the merge, serious defects at the next replay | next lot | read then |
+| Hours from the lot's first commit to its merge on `main` | `git log --reverse --format=%cI origin/main..<lot branch> \| head -1` for the start, the PR's `merged_at` for the end | none measured: run the same two reads on a past lot of similar size and write both |
+| Of which hours waiting, not working | PR events: time between « CI green » and « merged » (merge queue), plus the hours the account sat stopped on its weekly limit, plus the hours waiting on Reda (decision, deploy, device) | none measured; on 23/12 the queue alone took 10 to 15 minutes per PR |
 
-Thirty re-judged tasks only show a large drop in quality. Write the five lines in the lot's PR body.
+Thirty re-judged tasks only show a large drop in quality. Hours are elapsed time, so a lot that waited
+a night on a decision is not slower work: always give the two hour lines together. Write the seven
+lines in the lot's PR body.

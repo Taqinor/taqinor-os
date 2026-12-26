@@ -166,6 +166,6 @@ export function productionComptee(resultat, { locale } = {}) {
   const kwc = typeof kwcPose === 'number' && typeof kwcCompte === 'number'
     ? ` (${nombre(kwcCompte, 2)} kWc sur ${nombre(kwcPose, 2)} kWc)` : ''
   const comptee = comptes !== null && comptes >= 0
-    ? `Production comptée sur ${nombre(comptes, 0)} des ${nombre(poses, 0)} panneaux posés${kwc}.` : null
+    ? `Production comptée sur ${nombre(comptes, 0)} des ${nombre(poses, 0)} ${poses === 1 ? 'panneau posé' : 'panneaux posés'}${kwc}.` : null
   return { phrase, comptee }
 }

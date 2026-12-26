@@ -135,11 +135,14 @@ export default function useGeste({ url, titre, brouillon, vise, apres, relire })
 
   const annuler = async () => {
     setOccupe(true)
+    const gardees = [] // gardée n'est pas annulée : le serveur n'a pas répondu
     try {
       for (const g of suite.gestes.filter((x) => x.annulable)) {
-        await envoyer({ titre: 'Annuler', url: adresses.annulerGeste(g.id), corps: {}, cle: `annuler-geste-${g.id}` })
+        const cle = `annuler-geste-${g.id}`
+        const r = await envoyer({ titre: 'Annuler', url: adresses.annulerGeste(g.id), corps: {}, cle })
+        if (r?.etat === 'garde') gardees.push(cle)
       }
-      setSuite({ type: 'annule' })
+      setSuite(gardees.length ? { type: 'annulation', cles: gardees } : { type: 'annule' })
       relire()
     } catch (e) {
       setSuite({ ...suite, erreur: frenchError(e, "L'annulation n'a pas abouti.") })

@@ -1,3 +1,5 @@
+import { quantite } from '../../commun/mots'
+
 /* Les formes de la maquette : triangle vers le haut (en plus) ou vers le bas (en moins), coche, feuille notée. */
 export function Triangle({ ecart, taille = 12 }) {
   return (
@@ -20,4 +22,9 @@ export function Note() {
       <path d="M4 5.5h8M4 8.5h8M4 11.5h5" stroke="white" strokeWidth="1.6" strokeLinecap="round" />
     </svg>
   )
+}
+/* Un stock négatif se dit comme sur Mouvements : « 0, » puis « il en manque N ». Sans valeur servie, rien. */
+export function Stock({ disponible, manque, unite = '' }) {
+  if (disponible === null || disponible === undefined) return null
+  return manque ? <>{quantite(disponible, unite)}, <small>il en manque {quantite(manque, unite)}</small></> : quantite(disponible, unite)
 }

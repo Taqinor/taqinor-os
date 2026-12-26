@@ -1,5 +1,6 @@
 // L'inventaire sur les échantillons du serveur (comptage_par_lieu, lieux_stock) : attendu caché avant la
 // saisie, raison par écart, application réservée à l'administrateur, zone absente quand rien n'est servi.
+import { readFileSync } from 'node:fs'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -127,8 +128,38 @@ describe('Inventaire', () => {
     expect(fin()).toHaveLength(0)
     const confirmation = screen.getByRole('group', { name: 'Confirmer la fin du comptage' })
     expect(confirmation).toHaveTextContent(`En terminant, 1 écart sera corrigé dans le stock : ${FEUILLE.lignes[0].nom_court}`)
+    // N3 : un seul bouton doré et une seule liste pendant la confirmation, qui reste collée au bas de la colonne.
+    expect(screen.queryByRole('button', { name: /Appliquer/ })).toBeNull()
+    expect(document.querySelectorAll('.st-inv__ecarts .st-bouton--or')).toHaveLength(1)
+    expect(screen.getByRole('complementary', { name: 'Les écarts' }).textContent.split(`${FEUILLE.lignes[0].nom_court} `)).toHaveLength(2)
+    expect(readFileSync('src/styles/stock/87-inventaire-l5.css', 'utf8')).toMatch(/\.st-inv__confirme \{[^}]*position: sticky/)
     await userEvent.click(within(confirmation).getByRole('button', { name: 'Corriger et terminer' }))
     expect(fin()).toHaveLength(1)
+  })
+
+  it('N1 : les écarts corrigés sont dits, jamais « Aucun écart »', async () => {
+    lectureAvec({ ...finie({ applique_le: '2026-12-28T09:00:00+00:00' }), statut: 'termine' })
+    monter()
+    expect(await screen.findByRole('heading', { name: '1 écart corrigé' })).toBeInTheDocument()
+    expect(screen.queryByText('Aucun écart')).toBeNull()
+  })
+
+  it('N2 : un stock négatif se dit « 0, il en manque N », et un solde non servi ne s’affiche pas', async () => {
+    lectureAvec(finie({ quantite_theorique: -8, quantite_comptee: 0, ecart: 8, raison: '' }))
+    const sortie = (cle, enTout, soldes) => ({ cle, genre: 'sortie', date: '2026-12-26T06:12:00Z', note: cle,
+      articles: [{ produit_id: FEUILLE.lignes[0].produit, quantite: -5, en_tout: enTout, soldes }] })
+    const ici = [{ emplacement_id: FEUILLE.emplacement, quantite: 0 }]
+    lectures.journal.mockResolvedValue({ results: [sortie('b', -8, ici), sortie('a', -3, ici), sortie('c', -1, [])] })
+    monter()
+    const colonne = await screen.findByRole('complementary', { name: 'Les écarts' })
+    expect(await within(colonne).findByText(/attendu 0, il en manque 8/i)).toBeInTheDocument()
+    const restes = await waitFor(() => {
+      const lignes = within(colonne).getAllByRole('row')
+      expect(lignes).toHaveLength(3)
+      return lignes.map((r) => r.lastElementChild.textContent)
+    })
+    expect(restes).toEqual(['0, il en manque 8', '0, il en manque 3', ''])
+    expect(document.querySelector('.st-inv__attendu').textContent).toBe('0, il en manque 8')
   })
 
   it('B24 : une ligne pas comptée ou une raison manquante : pas de « Terminer », et l’écran dit quoi', async () => {

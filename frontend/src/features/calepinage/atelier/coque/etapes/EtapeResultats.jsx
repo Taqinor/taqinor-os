@@ -1,5 +1,5 @@
 import { plansDesPans, productionHorsPose } from '../../../productionDeLaPose' // P08-1
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { panneauxDuModule } from '../../cibleAuModule'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import useResource from '../../../../../hooks/useResource'
@@ -34,9 +34,13 @@ import EtatEcranAtelier from '../../EtatEcranAtelier'
 import OutilPosePompage from '../../../commun/OutilPosePompage'
 import { useModeExpert } from '../../modeExpert'
 import { PARAM_ONGLET } from '../../onglets'
-import { premierOngletEtape } from '../../parcoursGuide'
+import { aReglerDuRail, premierOngletEtape } from '../../parcoursGuide'
+import { ContexteDevisSigne } from '../../../commun/devisSigne'
+import {
+  useAReglerPret, useCompleterLecturePret, useEtatLecturePret, useLecturePretInitiale,
+} from '../../../commun/lecturePretAEnvoyer'
 import { dernierResultat, ecouterResultat, relireResultatPartage, erreurDefinitive, raisonDeRelance, usePoseModifiee } from '../../simulationFraiche'
-import { publierRefus } from '../../../production/refusPublie'
+import { publierRefus, useRefusPublie } from '../../../production/refusPublie'
 import { GESTE_PRODUCTION_NULLE, TITRE_PRODUCTION_NULLE, causesProductionNulle, raisonsProductionNulle } from '../../../production/productionNulle'
 import PanneauPertes from '../../PanneauPertes'
 import ChutesTension from '../../../electrique/ChutesTension'
@@ -527,13 +531,19 @@ function ProductionNulle({ data }) {
 }
 
 /** ACAL2171 — la simulation est complète mais l'étape Électrique porte encore N points à régler : une phrase sous le chiffre
-    le dit (le chiffre reste affiché) et un bouton ouvre l'étape. N est SERVI (`parcours.manque`, lignes `etape: 'electrique'`,
-    `gravite: 'a_regler'`, `nombre`) ; à 0, rien. */
-function PointsElectriquesARegler({ parcours }) {
+    le dit (le chiffre reste affiché) et un bouton ouvre l'étape. N est CELUI DU RAIL (`aReglerDuRail`, mêmes sources : « Prêt
+    à envoyer ? », à défaut `parcours.manque`, bloquants compris) ; à 0, devis signé ou compte en relecture : rien. */
+function PointsElectriquesARegler({ calepinageId, parcours }) {
   const [parametres, setParametres] = useSearchParams()
   const [expert] = useModeExpert()
-  const n = (parcours?.manque ?? []).filter((m) => m?.etape === 'electrique' && m.gravite === 'a_regler')
-    .reduce((somme, m) => somme + Number(m.nombre ?? 1), 0)
+  const pret = useAReglerPret(calepinageId)
+  useCompleterLecturePret(calepinageId)
+  const lecture = useEtatLecturePret(calepinageId)
+  const refus = useRefusPublie(calepinageId)
+  const chargement = useLecturePretInitiale(calepinageId)
+  const signe = useContext(ContexteDevisSigne)
+  const n = lecture || signe ? 0
+    : aReglerDuRail({ cle: 'electrique', pret, refus, manque: parcours?.manque, chargement }).aRegler
   const onglet = premierOngletEtape('electrique', expert)
   if (!n) return null
   const aller = () => {
@@ -779,7 +789,7 @@ export default function EtapeResultats({
   if (estAtelierPompage(contexteAtelier)) {
     const pose = data?.pose
     const taille = typeof pose?.total_modules === 'number' && pose.total_modules > 0
-      ? ` Pose : ${formatNumber(pose.total_modules, { decimals: 0 })} panneaux${typeof pose.kwc === 'number' ? ` · ${formatNumber(pose.kwc, { decimals: 2 })} kWc` : ''}.` : ''
+      ? ` Pose : ${formatNumber(pose.total_modules, { decimals: 0 })} ${pose.total_modules === 1 ? 'panneau' : 'panneaux'}${typeof pose.kwc === 'number' ? ` · ${formatNumber(pose.kwc, { decimals: 2 })} kWc` : ''}.` : ''
     return (
       <div className="cal-res" data-zone="etape-resultats">
         {valeursGardees}
@@ -907,7 +917,7 @@ export default function EtapeResultats({
             phraseCouverture={phraseCouvertureConception(data, contexte)}
             leadId={leadId} />
           {paves}
-          <PointsElectriquesARegler parcours={parcours} />
+          <PointsElectriquesARegler calepinageId={id} parcours={parcours} />
           <ChutesTension resultat={data} className="cal-res-carte flex flex-col gap-1"
             classeTitre="cal-res-sourdine font-medium" />
           {/* ACAL995 — « Le futur devis annoncerait … » (ou « Le devis annonce ») : LA ligne du bandeau, au niveau essentiel, sous

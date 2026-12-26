@@ -39,6 +39,14 @@ describe("Aujourd'hui", () => {
     expect(within(commander).getByRole('link', { name: n > 1 ? `Relire les ${n} commandes` : 'Relire la commande' })).toHaveAttribute('href', '/stock/achats')
   })
 
+  it('N5 : un disponible négatif se dit « 0, il en manque N », comme sur Produits', async () => {
+    const a = { ...SERVI.a_commander.fournisseurs[0].articles[0], unite: 'u', disponible: -20, raison: '-20 disponible, seuil 3, 0 en route' }
+    monter({ ...SERVI, a_commander: { ...SERVI.a_commander, total: 1, fournisseurs: [{ ...SERVI.a_commander.fournisseurs[0], articles: [a] }], sans_fournisseur: [], bas_mais_en_route: [] } })
+    const commander = await carte('À commander')
+    expect(commander).toHaveTextContent('0 disponible, il en manque 20, seuil 3, 0 en route')
+    expect(commander).not.toHaveTextContent('-20')
+  })
+
   it('mène au geste demandé', async () => {
     monter()
     await carte('À faire, par urgence')

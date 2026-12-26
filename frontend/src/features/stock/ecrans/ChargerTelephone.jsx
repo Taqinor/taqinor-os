@@ -60,7 +60,7 @@ function Chargement({ chantier, reserve, retour }) {
     }])
   }
 
-  const fini = ['fait', 'garde', 'annule'].includes(geste.suite?.type)
+  const fini = ['fait', 'garde', 'annule', 'annulation'].includes(geste.suite?.type)
   const inst = donnees?.installation
   const tete = chantier
     ? [inst?.nom && [inst.nom, inst.ville].filter(Boolean).join(', '),

@@ -915,7 +915,7 @@ export default function FicheCalepinage({ detail, onRelire, archiveServie = fals
             ? detail.surfaces_chiffrables.map((s) => (
               <div key={s.cle}>
                 {texte(s.libelle)}
-                {typeof s.modules === 'number' ? ` — ${s.modules} modules` : ''}
+                {typeof s.modules === 'number' ? ` — ${s.modules} ${s.modules === 1 ? 'module' : 'modules'}` : ''}
               </div>
             ))
             : '—'}

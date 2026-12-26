@@ -154,6 +154,18 @@ describe('Charger la camionnette', () => {
     expect(cles()[2]).toBe(cles()[0])
   })
 
+  it('une annulation gardée n’est pas « Annulé » ; elle le devient une fois partie', async () => {
+    ouvrir()
+    await userEvent.click(await bouton())
+    const annuler = await screen.findByRole('button', { name: 'Annuler' })
+    api.request.mockImplementationOnce(coupe)
+    await userEvent.click(annuler)
+    expect(await screen.findByText('Annulation gardée')).toBeInTheDocument()
+    expect(screen.queryByText('Annulé')).not.toBeInTheDocument()
+    act(() => { window.dispatchEvent(new Event('online')) })
+    expect(await screen.findByText('Annulé')).toBeInTheDocument()
+  })
+
   it('dit ce qui manque', async () => {
     Object.assign(liste.lignes[0], { au_depot: 0, reste_au_depot_apres: 0, manque: 1 })
     ouvrir()

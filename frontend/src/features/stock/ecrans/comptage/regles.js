@@ -1,4 +1,4 @@
-import { compte, jour, lieu, nomCourt, quantite } from '../../commun/mots'
+import { compte, jour, libre, lieu, nomCourt, quantite } from '../../commun/mots'
 
 /* Stock L5 — les règles d'un comptage, communes au bureau et au téléphone. Rien n'est calculé qui ne soit
    servi : une valeur absente rend `null` et l'écran omet sa zone. */
@@ -18,6 +18,11 @@ export function ecartDe(l) {
   if (l.ecart !== null && l.ecart !== undefined) return l.ecart
   if (l.quantite_theorique === null || l.quantite_theorique === undefined) return null
   return l.quantite_comptee - l.quantite_theorique
+}
+/** Un stock négatif se dit comme sur Mouvements : « 0, il en manque 8 ». */
+export function stockDit(valeur, unite = '') {
+  const { disponible, manque } = libre(valeur)
+  return manque ? `${quantite(disponible, unite)}, il en manque ${quantite(manque, unite)}` : quantite(valeur, unite)
 }
 export const sensDe = (ecart) => (ecart < 0 ? 'manque' : 'surplus')
 export const motEcart = (ecart, unite = '') => (ecart < 0 ? `il en manque ${quantite(-ecart, unite)}` : `${quantite(ecart, unite)} de plus`)

@@ -537,7 +537,7 @@ def verdict_batterie_onduleur(batterie, onduleur):
     if plage is None:
         return _verdict(
             STATUT_INCONNU,
-            ["fiche de l'ONDULEUR %s : plage de tension batterie (V) non "
+            ["fiche de l'onduleur %s : plage de tension batterie (V) non "
              "déclarée — complétez la fiche de l'onduleur pour trancher"
              % _nom_fiche(onduleur)])
     v_min, v_max = plage
@@ -558,7 +558,7 @@ def verdict_batterie_onduleur(batterie, onduleur):
     if tension is None or tension <= 0:
         return _verdict(
             STATUT_INCONNU,
-            ['fiche de la BATTERIE %s : tension nominale inconnue (fiche '
+            ['fiche de la batterie %s : tension nominale inconnue (fiche '
              'technique sans « %s ») — complétez la fiche de la batterie '
              'pour trancher' % (_nom_fiche(batterie), libelle_tension)])
     if _batterie_compatible(batterie, plage):

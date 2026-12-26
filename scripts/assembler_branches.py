@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Assemble des branches une par une, s'arrête au premier conflit, puis contrôle le tout. Sans modèle.
+"""Assemble des branches une par une, s'arrête au premier conflit. Sans modèle.
 
 Usage :
     python scripts/assembler_branches.py --cible <branche locale> [--depart origin/main] <branche> [...]
-Options : --sans-fetch, --sans-controle, et celles du contrôle : --base, --jobs, --complet,
---sans-django, --resultats.
-Codes : 0 assemblé et vert, 1 conflit ou contrôle rouge, 2 non jugé.
+Options : --sans-fetch, --resultats ; --controle (contrôle local ensuite), avec ses options : --base,
+--jobs, --complet, --minutes, --avec-django, --sans-django.
+Codes : 0 assemblé (et vert avec --controle), 1 conflit ou contrôle rouge, 2 non jugé.
+
+LA CI D'ABORD : une fois assemblée, la cible est poussée et sa PR ouverte sans attendre de contrôle local.
 
 La cible est une branche LOCALE, avancée à chaque fusion réussie ; rien n'est jamais poussé. Après un
 conflit réglé (une lane corrige sa branche et repousse), relancer LA MÊME commande : la cible existe,
@@ -15,7 +17,7 @@ de travail est refusée : ce dossier ne correspondrait plus à sa branche.
 Seul conflit réglé d'office : les empreintes calculées de CODEMAP, refaites à la fin sur l'arbre assemblé.
 
 L'assemblage n'ouvre aucun dossier de travail (`git merge-tree`, git 2.38 ou plus) : quelques secondes par
-branche. Le contrôle qui suit prend sa place dans la file de `controle_branche.py`.
+branche. Le contrôle, s'il est demandé, prend sa place dans la file de `controle_branche.py`.
 """
 from __future__ import annotations
 
@@ -141,7 +143,8 @@ def main(argv=None):
     analyseur.add_argument('branches', nargs='+')
     analyseur.add_argument('--cible', required=True, help='branche locale à créer ou à reprendre')
     analyseur.add_argument('--depart', default='origin/main', help='point de départ si la cible est à créer')
-    analyseur.add_argument('--sans-controle', action='store_true')
+    analyseur.add_argument('--controle', action='store_true', help='contrôle local après l’assemblage')
+    analyseur.add_argument('--sans-controle', action='store_true', help='déjà le défaut')
     cb.options_communes(analyseur)
     options = analyseur.parse_args(argv)
     cb.sortie_utf8()
@@ -161,10 +164,15 @@ def main(argv=None):
         return code
     options.sans_fetch = True  # la cible est locale
     place = cb.Place(outils / 'file', options.cible)
+    if not options.controle and cb.places(outils / 'file')[0][0] != place.chemin:
+        place.rendre()  # un contrôle local ne retarde jamais un assemblage à pousser
+        print(f'Poste occupé : empreinte de {CARTE} non recalculée. Si sa garde rougit en CI : '
+              'python scripts/codemap_fingerprint.py --write')
+        return 0
     place.attendre()
     try:
         refaire_l_empreinte(outils / 'copie', options.cible)
-        if options.sans_controle:
+        if not options.controle:
             return 0
         etat, texte = cb.traiter(options.cible, options, outils, options.resultats.resolve(), principal)
     except cb.NonJuge as erreur:

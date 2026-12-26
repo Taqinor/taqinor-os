@@ -96,7 +96,7 @@ class ImportProjetChampsSerializer(serializers.Serializer):
     def validate(self, attrs):
         if ('lead' in attrs) == ('client' in attrs):
             raise serializers.ValidationError({
-                'lead': ["Indiquez le lead OU le client de votre société "
+                'lead': ["Indiquez le lead ou le client de votre société "
                          "auquel rattacher le projet importé (un seul des "
                          "deux)."]})
         return attrs
