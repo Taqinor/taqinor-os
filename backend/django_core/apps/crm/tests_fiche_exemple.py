@@ -1089,6 +1089,24 @@ class EnvoiABlancTests(SocleDevisExemple):
         recu.assert_not_called()
 
 
+#: Un service d'envoi par canal (K22).
+CANAUX = {
+    'courriel': 'django.core.mail.message.EmailMessage.send',
+    'whatsapp': 'apps.notifications.services.send_whatsapp_campaign_message',
+    'sms': 'core.sms.send_sms',
+    'notification': 'apps.notifications.services.notify',
+    'notifications groupées': 'apps.notifications.services.notify_many',
+    'webhook': 'apps.publicapi.delivery.dispatch_event',
+    'agenda externe': 'core.calendar_sync.push_events',
+    'rappel de rendez-vous':
+        'apps.crm.visites_rdv.dispatch_appointment_reminder',
+    'publicité': 'apps.adsengine.capi_crm.build_stage_event',
+    'envoi réel du devis': 'apps.ventes.domain.envoi.mark_devis_sent',
+    'réseau': 'requests.sessions.Session.request',
+    'réseau (urllib)': 'urllib.request.urlopen',
+}
+
+
 class VisiteABlancTests(SocleDevisExemple):
     """A3-08 — la visite de SA fiche d'exemple s'ouvre, se remplit et se
     termine ; rien ne part et rien ne s'inscrit ailleurs."""
@@ -1190,6 +1208,25 @@ class VisiteABlancTests(SocleDevisExemple):
         self.assertEqual(rep.status_code, 409, rep.content)
         self.assertEqual(self.api.delete(self.url).status_code, 409)
         self.assertEqual(self.trace(), avant)
+
+    def test_aucun_canal_d_envoi_n_est_appele(self):
+        """K22 — le devis envoyé et la visite faite, à blanc : chaque service
+        d'envoi est espionné, aucun n'est appelé."""
+        devis = self.devis_d_essai()
+        espions = {}
+        for canal, cible in CANAUX.items():
+            pose = mock.patch(cible)
+            espions[canal] = pose.start()
+            self.addCleanup(pose.stop)
+        with self.captureOnCommitCallbacks(execute=True):
+            for url in (f'{DEVIS}{devis.pk}/envoyer-exemple/',
+                        f'{self.url}demarrer-route/', f'{self.url}arriver/',
+                        f'{self.url}terminer/'):
+                rep = self.api.post(url, {}, format='json')
+                self.assertEqual(rep.status_code, 200, (url, rep.content))
+        for canal, espion in espions.items():
+            with self.subTest(canal=canal):
+                espion.assert_not_called()
 
     def test_une_vraie_visite_garde_ses_regles(self):
         from apps.visites.models import VisiteTerrain
