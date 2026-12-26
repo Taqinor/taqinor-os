@@ -23,6 +23,7 @@ import { MODES_PAIEMENT } from '../modesPaiement'
 import { aplatirErreurs, erreursParChamp, bandeau } from './erreursVente'
 import { ouvrirPdfFacture } from './facturePdf'
 import { arrondiCentime } from '../remise'
+import useDroitMetier from '../../sav/useDroitMetier'
 
 const REPLI_CHARGEMENT = "Impossible de lire l'état de la vente."
 const REPLI_CREATION = 'Création de la facture impossible.'
@@ -75,8 +76,12 @@ function CorpsFacturer({ devis, onOpenChange, onDone }) {
   const [tab, setTab] = useState('acompte')
   const [montant, setMontant] = useState('')
   const [pct, setPct] = useState('')
-  const [emettre, setEmettre] = useState(true)
-  const [paye, setPaye] = useState(false)
+  // Émettre et encaisser exigent `encaisser` (`refus_avant_facturer`) ; sans lui, le brouillon seul.
+  const peutEncaisser = useDroitMetier('encaisser')
+  const [emettreVoulu, setEmettre] = useState(true)
+  const emettre = emettreVoulu && peutEncaisser
+  const [payeVoulu, setPaye] = useState(false)
+  const paye = payeVoulu && peutEncaisser
   const [payeMontant, setPayeMontant] = useState('')
   const [payeDate, setPayeDate] = useState(() => todayLocalIso())
   const [payeMode, setPayeMode] = useState('virement')
@@ -223,6 +228,7 @@ function CorpsFacturer({ devis, onOpenChange, onDone }) {
     }
   }
 
+  const sansDroit = peutEncaisser ? undefined : 'facturer-sans-droit'
   const ligneVente = (libelle, valeur, testid) => (
     <>
       <dt>{libelle}</dt>
@@ -328,13 +334,20 @@ function CorpsFacturer({ devis, onOpenChange, onDone }) {
       <div className="flex items-center justify-between gap-3">
         <Label htmlFor="facturer-emettre">Émettre tout de suite</Label>
         <Switch id="facturer-emettre" aria-label="Émettre tout de suite"
-                checked={emettre || paye} disabled={paye}
+                checked={emettre || paye} disabled={paye || !peutEncaisser}
+                aria-describedby={sansDroit}
                 onCheckedChange={setEmettre} />
       </div>
       <div className="flex items-center justify-between gap-3">
         <Label htmlFor="facturer-paye">Déjà payé</Label>
-        <Switch id="facturer-paye" aria-label="Déjà payé" checked={paye} onCheckedChange={setPaye} />
+        <Switch id="facturer-paye" aria-label="Déjà payé" checked={paye} onCheckedChange={setPaye}
+                disabled={!peutEncaisser} aria-describedby={sansDroit} />
       </div>
+      {!peutEncaisser && (
+        <p id={sansDroit} className="text-xs text-muted-foreground">
+          Émettre ou encaisser exige le droit d&apos;encaissement, que votre profil n&apos;a pas : la facture sera créée en brouillon.
+        </p>
+      )}
       {paye && (
         <div className="grid gap-2 rounded-md border p-2 sm:grid-cols-2" data-testid="facturer-paiement">
           <FormField label="Montant encaissé" htmlFor="facturer-paye-montant" error={parChamp['paiements.0.montant']}>
@@ -387,7 +400,7 @@ function CorpsFacturer({ devis, onOpenChange, onDone }) {
               <span> Version à jour : {succ.reference}.</span>
             )}
           </div>
-          {brouillon && (
+          {brouillon && peutEncaisser && (
             <Button type="button" variant="outline" loading={emission} onClick={emettreBrouillon}>
               Émettre le brouillon
             </Button>
