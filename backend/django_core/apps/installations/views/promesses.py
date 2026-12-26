@@ -10,6 +10,7 @@ from rest_framework.views import APIView
 from apps.stock.droits_magasin import gere_le_magasin
 from apps.stock.selectors import valid_produit_ids
 from authentication.permissions import IsAnyRole
+from core.idempotency import IdempotentCreateMixin
 
 from .. import promesses
 from ..models import Installation
@@ -36,7 +37,7 @@ REPONSE = inline_serializer('PromesseArticle', fields={
 })
 
 
-class _GesteSurUnArticle(APIView):
+class _GesteSurUnArticle(IdempotentCreateMixin, APIView):
     permission_classes = [IsAnyRole, GereLeMagasin]
 
     def _lire(self, request, pk, forme):
@@ -50,6 +51,11 @@ class _GesteSurUnArticle(APIView):
             raise ValidationError({'produit': ['Article inconnu.']})
         return chantier, corps.validated_data
 
+    def _rejouable(self, request, chantier, geste):
+        """``Idempotency-Key`` propre au chantier ; un refus (409) n'est pas mémorisé."""
+        return self._avec_idempotence(
+            request, lambda: Response(geste()), suffixe=str(chantier.pk))
+
 
 class LibererPromesseView(_GesteSurUnArticle):
     """« Libérer » : la promesse d'un article de ce chantier est levée."""
@@ -57,7 +63,7 @@ class LibererPromesseView(_GesteSurUnArticle):
     @extend_schema(request=LiberationSerializer, responses={200: REPONSE})
     def post(self, request, pk):
         chantier, corps = self._lire(request, pk, LiberationSerializer)
-        return Response(promesses.liberer(
+        return self._rejouable(request, chantier, lambda: promesses.liberer(
             chantier, corps['produit'], request.user, corps.get('motif', '')))
 
 
@@ -67,4 +73,5 @@ class ReserverPromesseView(_GesteSurUnArticle):
     @extend_schema(request=ReservationSerializer, responses={200: REPONSE})
     def post(self, request, pk):
         chantier, corps = self._lire(request, pk, ReservationSerializer)
-        return Response(promesses.reserver(chantier, corps['produit'], request.user))
+        return self._rejouable(request, chantier, lambda: promesses.reserver(
+            chantier, corps['produit'], request.user))

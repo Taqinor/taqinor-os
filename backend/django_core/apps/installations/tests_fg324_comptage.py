@@ -349,3 +349,93 @@ class TestScopingAndRoles(TestCase):
             f'{BASE}/sessions-comptage/{s.id}/terminer/', {}, format='json')
         self.assertEqual(r.status_code, 200, r.content)
         self.assertEqual(ajustements.get().quantite_apres - ajustements.get().quantite_avant, -2)
+
+
+class TestRejeuSansReseau(TestCase):
+    """Un geste rejoué sous la même ``Idempotency-Key`` ne compte qu'une fois."""
+
+    def setUp(self):
+        self.company = make_company()
+        self.api = auth(make_user(self.company, role='admin'))
+        self.produit = make_produit(self.company, stock=10)
+
+    def _envoi(self, verbe, url, corps=None, cle='cle-1'):
+        return getattr(self.api, verbe)(
+            f'{BASE}/{url}', corps or {}, format='json', HTTP_IDEMPOTENCY_KEY=cle)
+
+    def _deux_fois(self, verbe, url, corps=None, statut=200):
+        un = self._envoi(verbe, url, corps)
+        deux = self._envoi(verbe, url, corps)
+        self.assertEqual((un.status_code, deux.status_code), (statut, statut), deux.content)
+        self.assertEqual(un.json(), deux.json())
+        return un.json()
+
+    def _session(self, statut=SessionComptage.Statut.EN_COURS):
+        return SessionComptage.objects.create(
+            company=self.company, reference=f'CYC-R-{next(_seq)}', statut=statut)
+
+    def _ligne(self, session, comptee=None):
+        return ComptageLigne.objects.create(
+            session=session, produit=self.produit, quantite_theorique=10,
+            quantite_comptee=comptee, compte=comptee is not None)
+
+    def _ajustements(self):
+        from apps.stock.models import MouvementStock
+        return MouvementStock.objects.filter(
+            company=self.company, type_mouvement=MouvementStock.TypeMouvement.AJUSTEMENT)
+
+    def test_creer_une_feuille(self):
+        self._deux_fois('post', 'sessions-comptage/', {'intitule': 'Dépôt'}, statut=201)
+        self.assertEqual(SessionComptage.objects.filter(company=self.company).count(), 1)
+        autre = self._envoi('post', 'sessions-comptage/', {'intitule': 'Autre'})
+        self.assertEqual(autre.status_code, 409, autre.content)
+
+    def test_ajouter_ligne_et_refus_non_memorise(self):
+        session = self._session()
+        url = f'sessions-comptage/{session.id}/ajouter-ligne/'
+        refus = self._envoi('post', url, {'produit': 999999})
+        self.assertEqual(refus.status_code, 400, refus.content)
+        # Le refus a rendu la clé : le même geste, corrigé, passe.
+        self._deux_fois('post', url, {'produit': self.produit.id}, statut=201)
+        self.assertEqual(session.lignes.count(), 1)
+        # La même clé sur une AUTRE feuille est un autre geste.
+        autre = self._session()
+        r = self._envoi('post', f'sessions-comptage/{autre.id}/ajouter-ligne/',
+                        {'produit': self.produit.id})
+        self.assertEqual((r.status_code, autre.lignes.count()), (201, 1), r.content)
+
+    def test_saisie_d_une_ligne(self):
+        from apps.stock.models import Produit
+        session = self._session()
+        ligne, voisine = self._ligne(session), self._ligne(self._session())
+        url = f'comptage-lignes/{ligne.id}/'
+        un = self._envoi('patch', url, {'quantite_comptee': 8})
+        # Le stock bouge entre les deux envois : le rejeu ne le relit pas.
+        Produit.objects.filter(pk=self.produit.pk).update(quantite_stock=3)
+        deux = self._envoi('patch', url, {'quantite_comptee': 8})
+        self.assertEqual((un.status_code, deux.status_code), (200, 200), deux.content)
+        self.assertEqual(un.json(), deux.json())
+        ligne.refresh_from_db()
+        self.assertEqual((ligne.quantite_comptee, ligne.quantite_theorique), (8, 10))
+        r = self._envoi('patch', url, {'quantite_comptee': 7})
+        self.assertEqual(r.status_code, 409, r.content)
+        r = self._envoi('patch', f'comptage-lignes/{voisine.id}/', {'quantite_comptee': 8})
+        self.assertEqual((r.status_code, r.json()['id']), (200, voisine.id), r.content)
+
+    def test_demarrer(self):
+        session = self._session(SessionComptage.Statut.PLANIFIE)
+        self._deux_fois('post', f'sessions-comptage/{session.id}/demarrer/')
+        session.refresh_from_db()
+        self.assertEqual(session.statut, SessionComptage.Statut.EN_COURS)
+
+    def test_appliquer_et_terminer(self):
+        session = self._session()
+        ligne = self._ligne(session, comptee=10)
+        ligne.quantite_comptee = 8
+        ligne.raison = 'casse'
+        ligne.save()
+        url = f'sessions-comptage/{session.id}'
+        self._deux_fois('post', f'{url}/appliquer/', {'lignes': [ligne.id]})
+        self.assertEqual(self._ajustements().count(), 1)
+        self._deux_fois('post', f'{url}/terminer/')
+        self.assertEqual(self._ajustements().count(), 1)
