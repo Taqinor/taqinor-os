@@ -47,7 +47,7 @@ function apercuNeuf() {
   const a = clone(CONTRAT.apercu_get.reponse_200)
   a.plan[0] = { ...a.plan[0], statut: 'a_faire' }
   a.plan[1] = { ...a.plan[1], statut: 'a_faire' }
-  a.prochaine = { cle: 'acompte', libelle: 'Acompte', montant_ttc: a.plan[0].montant_ttc }
+  a.prochaine = { cle: 'acompte', libelle: 'Acompte', montant_ttc: a.plan[0].montant_ttc, nature: 'acompte' }
   a.vente = {
     prix_convenu_ttc: '49000.00', emis_ttc: '0.00', brouillons_ttc: '0.00', paye_ttc: '0.00',
     reste_a_facturer_ttc: '49000.00', reste_a_payer_ttc: '49000.00',
@@ -163,7 +163,7 @@ describe('FacturerVenteDialog (VNT45)', () => {
   it('onglet Solde ouvert seulement quand le solde est la prochaine tranche', async () => {
     const a = apercuNeuf()
     a.plan = a.plan.map((t) => (t.cle === 'solde' ? t : { ...t, statut: 'emise' }))
-    a.prochaine = { cle: 'solde', libelle: 'Solde', montant_ttc: '14400.00' }
+    a.prochaine = { cle: 'solde', libelle: 'Solde', montant_ttc: '14400.00', nature: 'solde' }
     ventesApi.apercuFacturerVente.mockResolvedValue({ data: a })
     const user = userEvent.setup()
     monter()
@@ -180,11 +180,11 @@ describe('FacturerVenteDialog (VNT45)', () => {
   it('acompte automatique encore en brouillon ⇒ onglet Acompte actif, « Créer » poste nature acompte', async () => {
     const a = apercuNeuf()
     a.plan = [
-      { cle: 'acompte', libelle: 'Acompte', statut: 'brouillon', montant_ttc: '14700.00' },
-      { cle: 'intermediaire', libelle: 'Livraison du matériel', statut: 'a_faire', montant_ttc: '29400.00' },
-      { cle: 'solde', libelle: 'Solde', statut: 'a_faire', montant_ttc: '4900.00' },
+      { cle: 'acompte', libelle: 'Acompte', statut: 'brouillon', montant_ttc: '14700.00', nature: 'acompte' },
+      { cle: 'materiel', libelle: 'Livraison du matériel', statut: 'a_faire', montant_ttc: '29400.00', nature: 'intermediaire' },
+      { cle: 'solde', libelle: 'Solde', statut: 'a_faire', montant_ttc: '4900.00', nature: 'solde' },
     ]
-    a.prochaine = { cle: 'intermediaire', libelle: 'Livraison du matériel', montant_ttc: '29400.00' }
+    a.prochaine = { cle: 'materiel', libelle: 'Livraison du matériel', montant_ttc: '29400.00', nature: 'intermediaire' }
     ventesApi.apercuFacturerVente.mockResolvedValue({ data: a })
     const user = userEvent.setup()
     monter()
@@ -193,6 +193,23 @@ describe('FacturerVenteDialog (VNT45)', () => {
     await user.click(screen.getByRole('button', { name: 'Créer la facture' }))
     await waitFor(() => expect(ventesApi.facturerVente).toHaveBeenCalled())
     expect(ventesApi.facturerVente.mock.calls[0][1].nature).toBe('acompte')
+  })
+
+  it('acompte émis : la tranche annoncée se facture ici, « Totalité » se ferme', async () => {
+    const a = clone(CONTRAT.apercu_get.reponse_200)
+    a.plan[1].statut = 'a_faire'
+    a.vente.brouillons_ttc = '0.00'
+    ventesApi.apercuFacturerVente.mockResolvedValue({ data: a })
+    const user = userEvent.setup()
+    monter()
+    await attendreApercu()
+    expect(screen.getByRole('tab', { name: 'Livraison du matériel' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'Totalité' }).disabled).toBe(true)
+    await user.click(screen.getByRole('button', { name: 'Créer la facture' }))
+    await waitFor(() => expect(ventesApi.facturerVente).toHaveBeenCalled())
+    expect(ventesApi.facturerVente.mock.calls[0][1]).toEqual({
+      nature: 'intermediaire', cle_attendue: 'materiel', emettre: true,
+    })
   })
 
   it("Solde fermé tant que la prochaine tranche n'est pas le solde", async () => {
@@ -377,7 +394,13 @@ describe('ATOT60 — avoir de révision à confirmer', () => {
     // que servie, sans la réduction d'espaces de Testing Library (elle ne réduit que le texte du DOM).
     expect(screen.getByText(vente.raison_bloquee, { normalizer: (t) => t })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Confirmer l.avoir/ }))
-    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Confirmer' }))
+    // La boîte dit le montant et la facture ; la réussite nomme l'avoir émis.
+    const boite = await screen.findByRole('alertdialog')
+    expect(boite).toHaveTextContent('4 900 DH TTC')
+    expect(boite).toHaveTextContent('sur la facture FAC-202610-0007')
+    await user.click(within(boite).getByRole('button', { name: 'Confirmer' }))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(
+      expect.stringMatching(/AV-202611-0004.*FAC-202610-0012/)))
     await waitFor(() => expect(onRafraichir).toHaveBeenCalledTimes(1))
     expect(ventesApi.confirmerAvoirRevision).toHaveBeenCalledTimes(1)
     expect(ventesApi.confirmerAvoirRevision).toHaveBeenCalledWith(DEVIS.id)

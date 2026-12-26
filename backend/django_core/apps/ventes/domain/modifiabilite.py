@@ -300,8 +300,7 @@ def effet_edition_passe_outre(devis, champs=()):
     if getattr(devis, 'statut', None) == _ACCEPTE:
         effet = ('Il reste accepté, même référence. Le chantier et les '
                  'factures déjà créés ne changent pas ; le bon de commande '
-                 'et les tranches non facturées suivent le nouveau total, et '
-                 'la signature du client reste celle du contenu signé.')
+                 'et les tranches non facturées suivent le nouveau total.')
         effet += _effet_sur_les_actes(devis)
         if {'client', 'lead', 'tiers_payeur'} & set(champs):
             effet += _effet_identite_figee(devis)

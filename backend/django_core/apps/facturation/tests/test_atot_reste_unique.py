@@ -427,6 +427,13 @@ class EtatVenteVNT23Tests(TestCase):
         sans = etat_vente(v2, normal)
         self.assertFalse(sans['peut']['confirmer_avoir_revision'])
         self.assertNotIn('11 000 DH', _lisible(sans['raison_bloquee']))
+        # La phrase nomme les factures que l'avoir crédite vraiment.
+        api = APIClient()
+        api.force_authenticate(self.user)
+        emis = api.post(f'/api/django/ventes/devis/{v2.pk}/confirmer-avoir-revision/')
+        self.assertEqual(emis.status_code, 200, emis.data)
+        for avoir in emis.data['avoirs']:
+            self.assertIn(avoir['facture'], etat['raison_bloquee'])
 
     def test_modification_sur_place_sous_le_facture_le_dit(self):
         """APOD60 — accepté ramené 20 000 TTC sous sa facture émise : la vente

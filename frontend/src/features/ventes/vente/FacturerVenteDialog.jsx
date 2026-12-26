@@ -50,16 +50,18 @@ function erreursDuServeur(data, { tab, pct }) {
   return liste
 }
 
+/* La tranche d'acompte que le serveur reprend : la dernière de nature acompte (la clé est
+   un nom d'échéancier, « commande » ou « materiel », jamais une nature). */
+const acompteDuPlan = (plan) => (plan || []).filter((t) => t.nature === 'acompte').at(-1)
+
 function ongletParDefaut(apercu) {
   // Un acompte non émis (à faire ou brouillon VNT62) passe avant la « prochaine » tranche :
   // le plan saute le brouillon, mais « Créer » doit reprendre CE brouillon (sinon 409).
-  const acompteNonEmis = (apercu?.plan || []).find((t) => t.cle === 'acompte' && t.statut !== 'emise')
-  if (acompteNonEmis) return 'acompte'
-  const cle = apercu?.prochaine?.cle || ''
-  if (cle.startsWith('intermediaire')) return 'intermediaire'
-  if (cle === 'solde') return 'solde'
-  const acompte = (apercu?.plan || []).find((t) => t.cle === 'acompte')
-  return acompte && acompte.statut === 'emise' ? 'complete' : 'acompte'
+  const acompte = acompteDuPlan(apercu?.plan)
+  if (acompte && acompte.statut !== 'emise') return 'acompte'
+  const nature = apercu?.prochaine?.nature
+  if (nature === 'intermediaire' || nature === 'solde') return nature
+  return acompte ? 'complete' : 'acompte'
 }
 
 const NATURE_PAR_ONGLET = {
@@ -106,11 +108,13 @@ function CorpsFacturer({ devis, onOpenChange, onDone }) {
   const plan = apercu?.plan || []
   const prochaine = apercu?.prochaine || null
   const vente = apercu?.vente || null
-  const acompte = plan.find((t) => t.cle === 'acompte')
+  const acompte = acompteDuPlan(plan)
   const acompteOuvert = !acompte || acompte.statut !== 'emise'
   const cleAcompte = acompte && acompteOuvert ? acompte.cle : null
-  const soldeOuvert = prochaine?.cle === 'solde'
-  const tranche = prochaine?.cle?.startsWith('intermediaire') ? prochaine : null
+  const soldeOuvert = prochaine?.nature === 'solde'
+  const tranche = prochaine?.nature === 'intermediaire' ? prochaine : null
+  // Une facture émise ferme « Totalité » : le serveur la refuserait (`deja_facture`).
+  const totaliteOuverte = !(num(vente?.emis_ttc) > 0)
 
   // Montant de la facture dont le paiement est consigné (par défaut = la facture).
   let montantFacture = ''
@@ -271,7 +275,10 @@ function CorpsFacturer({ devis, onOpenChange, onDone }) {
           <TabsTrigger value="acompte" disabled={!acompteOuvert}
                        title={acompteOuvert ? undefined : 'Acompte déjà émis'}>Acompte</TabsTrigger>
           {tranche && <TabsTrigger value="intermediaire">{tranche.libelle}</TabsTrigger>}
-          <TabsTrigger value="complete">Totalité</TabsTrigger>
+          <TabsTrigger value="complete" disabled={!totaliteOuverte}
+                       title={totaliteOuverte ? undefined : 'Une facture est déjà émise : facturez la tranche suivante'}>
+            Totalité
+          </TabsTrigger>
           <TabsTrigger value="solde" disabled={!soldeOuvert}
                        title={soldeOuvert ? undefined : "Le solde se facture après les tranches qui le précèdent"}>
             Solde

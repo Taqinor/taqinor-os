@@ -134,7 +134,7 @@ class TestObjectHistoryScoped(TestCase):
         resp = auth(self.owner).get(url)
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.data['count'], 1)
-        self.assertIn('envoye', resp.data['results'][0]['detail'])
+        self.assertIn('Envoyé', resp.data['results'][0]['detail'])
         self.assertNotIn('4000.00', str(resp.data))
         resp = auth(self.directeur).get(url)
         self.assertEqual(resp.data['count'], 2)

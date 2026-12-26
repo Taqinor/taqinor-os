@@ -46,7 +46,7 @@ from authentication.permissions import IsAnyRole
 from core import platform
 from core.recherche_fts import requete_prefixe, trigramme_disponible
 from core.texte_libre import (
-    TexteLu, lu_seulement_dans_un_montant, masque, sans_montant, sans_trouvailles_masquees,
+    extrait, lu_seulement_dans_un_montant, masque, sans_montant, sans_trouvailles_masquees,
 )
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -227,11 +227,11 @@ def _spec_ticket(co, q, user=None):
         fts, '-id')
     # P47-03 — le montant est masqué AVANT la coupe à 40 caractères : coupé
     # d'abord, « 900 DH » deviendrait « 900 D » et ne serait plus reconnu.
-    # ``TexteLu`` : déjà jugé (auteur compris), le passage final le laisse.
+    # ``extrait`` : déjà jugé (auteur compris), le passage final le laisse.
     return 'ticket', 'Tickets SAV', qs, lambda t: {
         'id': t.id, 'label': t.reference,
-        'sublabel': TexteLu((sans_montant(
-            t.description, user, t, 'description') or '')[:40])}
+        'sublabel': extrait(sans_montant(
+            t.description, user, t, 'description'), 40)}
 
 
 def _spec_bon_commande(co, q, user=None):

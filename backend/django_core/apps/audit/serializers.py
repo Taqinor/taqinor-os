@@ -1,18 +1,16 @@
 """Sérialisation des entrées du Journal d'activité (lecture seule)."""
 import re
 from typing import Optional
-from zoneinfo import ZoneInfo
 
-from django.core.exceptions import FieldDoesNotExist
 from rest_framework import serializers
 
 from apps.parametres.montants_reglages import VALEUR_RESERVEE, valeur_de_journal_reservee
 from core.jetons import champ_de_jeton, masquer_jetons
 
+from .lisible import (
+    CASABLANCA, est_structure, geste_sur_structure, nom_du_champ, valeur_lisible)
 from .models import AuditLog
 from .selectors import nom_de_reference
-
-CASABLANCA = ZoneInfo('Africa/Casablanca')
 
 #: ALEC14 — champs du journal générique sous droit : (app, modèle, champ) →
 #: propriété de l'utilisateur qui en autorise la lecture (table unique).
@@ -108,11 +106,8 @@ class AuditLogSerializer(serializers.ModelSerializer):
         for c in changes[:5]:
             if not isinstance(c, dict):
                 continue
-            nom = c.get('field') or ''
-            try:
-                nom = str(modele._meta.get_field(nom).verbose_name).capitalize()
-            except (AttributeError, FieldDoesNotExist):  # modèle ou champ disparu : nom brut
-                pass
+            champ = c.get('field') or ''
+            nom = nom_du_champ(modele, champ)
             if valeur_masquee(obj.content_type, c.get('field'), lecteur):
                 morceaux.append(f'{nom} : modifié ({VALEUR_RESERVEE})')
                 continue
@@ -120,13 +115,15 @@ class AuditLogSerializer(serializers.ModelSerializer):
             if champ_de_jeton(c.get('field')):
                 morceaux.append(changement_de_lien(nom, ancien, nouveau))
                 continue
+            if est_structure(modele, champ, ancien, nouveau):
+                morceaux.append(f'{nom} : {geste_sur_structure(ancien, nouveau)}')
+                continue
             cache = self.context.setdefault('noms_de_reference', {})
             ancien, nouveau = (
-                nom_de_reference(modele, c.get('field'), c.get(cle),
-                                 obj.company_id, cache)
+                valeur_lisible(modele, champ, nom_de_reference(
+                    modele, champ, c.get(cle), obj.company_id, cache))
                 for cle in ('old', 'new'))
-            morceaux.append(f'{nom} : {"—" if ancien in (None, "") else ancien} → '
-                            f'{"—" if nouveau in (None, "") else nouveau}')
+            morceaux.append(f'{nom} : {ancien} → {nouveau}')
         if len(changes) > 5:
             morceaux.append(f'… (+{len(changes) - 5})')
         return ' ; '.join(morceaux)

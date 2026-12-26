@@ -134,6 +134,15 @@ def sans_montant(texte, user=None, objet=None, champ=None):
     return TexteLu(M.sans_montant(texte, MENTION, expression=True))
 
 
+def extrait(texte, taille):
+    """Les ``taille`` premiers caractères d'un texte déjà relu par
+    :func:`sans_montant` ; la mention n'est jamais coupée en son milieu."""
+    debut = (texte or '').rfind(MENTION, 0, taille + len(MENTION))
+    if 0 <= debut < taille:
+        taille = max(taille, debut + len(MENTION))
+    return TexteLu((texte or '')[:taille])
+
+
 def pour_document(texte, user=None, langue='fr'):
     """``texte`` libre tel qu'il s'imprime sur un DOCUMENT REMIS AU CLIENT
     (PDF, page publique, portail) — QUEL QUE SOIT le profil qui l'imprime
