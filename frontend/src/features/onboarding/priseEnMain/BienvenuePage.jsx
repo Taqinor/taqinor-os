@@ -11,7 +11,7 @@ import {
 } from 'lucide-react'
 import { telHref, waHref } from '../../../lib/contactLinks'
 import {
-  BOUTON, JETONS, OR, PANNEAU, TITRE, chemin, dateDite, estTechnicien, heure, prenomDe, useActionDoree, useMoi,
+  BOUTON, JETONS, OR, PANNEAU, TITRE, aFaire, chemin, dateDite, estTechnicien, heure, prenomDe, useActionDoree, useMoi,
 } from './commun'
 import CartePriseEnMain from './CartePriseEnMain'
 import EtatsDeFin from './EtatsDeFin'
@@ -133,6 +133,7 @@ function AccueilTechnicien({ donnees, premier, prenom, ouvrir, plusTard, quitter
 const DEJA_VUE = 'taqinor.priseEnMain.bienvenue.'
 function premierJour(donnees, userId) {
   if (donnees.plus_tard_le || donnees.paliers.some((p) => p.faits > 0)) return false
+  if (!donnees.paliers[0].gestes.some(aFaire)) return false // tout est déjà su : rien à découvrir
   try {
     const vue = window.localStorage.getItem(DEJA_VUE + userId)
     return !vue || vue === new Date().toDateString()

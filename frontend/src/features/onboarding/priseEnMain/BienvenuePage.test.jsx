@@ -101,6 +101,14 @@ describe('BienvenuePage', () => {
     expect(screen.getByText('Accueil')).toBeTruthy()
   })
 
+  it('tous les gestes du jour déjà sus : pas de « première journée » (A-18)', async () => {
+    const [jour1, ...suite] = PREMIER_JOUR.paliers
+    const su = { ...jour1, total: 0, gestes: jour1.gestes.map((g) => ({ ...g, etat: 'sait_deja' })) }
+    monter({ ...PREMIER_JOUR, paliers: [su, ...suite] })
+    expect(await screen.findByRole('heading', { name: 'Ma prise en main' })).toBeTruthy()
+    expect(document.body.textContent).not.toContain('Votre première journée')
+  })
+
   it('l\'action du Technicien est Ouvrir ma journée', async () => {
     const gestes = registre.exemple.gestes.filter((g) => g.role === 'Technicien' && g.palier === 'aujourd_hui')
       .map((g) => ({ ...g, etat: 'a_faire', fait_le: null }))

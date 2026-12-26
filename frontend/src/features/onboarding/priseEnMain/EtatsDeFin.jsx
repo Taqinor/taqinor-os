@@ -15,10 +15,19 @@ const gestesDe = (donnees) => donnees.paliers.flatMap((p) => p.gestes)
 const sans = (promesse) => { Promise.resolve(promesse).catch(() => {}) }
 const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`
 
+// Ce qui est fait et ce qui était déjà su, sans rien gonfler.
+function bilan(faits, total, sait) {
+  if (!total) return `Vous saviez déjà ${sait > 1 ? `ces ${sait} gestes` : 'ce geste'}`
+  const fait = faits === total
+    ? (total > 1 ? `Vos ${total} gestes sont faits` : 'Votre geste est fait')
+    : `${pluriel(faits, 'geste')} fait${faits > 1 ? 's' : ''} sur ${total}`
+  return sait ? `${fait}, ${sait} que vous saviez déjà` : fait
+}
+
 function detail(g) {
   if (g.etat === 'fait') return g.fait_le ? `Fait le ${jour(g.fait_le)} à ${heure(g.fait_le)}` : 'Fait'
   if (g.etat !== 'sait_deja') return 'Pas encore fait'
-  const par = g.preuve?.match(/^Coché par (.+), à l'accord$/)?.[1]
+  const par = g.preuve?.match(/^Coché par (.+?)(?:, à l'accord)?$/)?.[1]
   return `Vous saviez déjà${par ? `, noté par ${par}` : ''}`
 }
 
@@ -37,16 +46,18 @@ function Termine({ donnees, prenom }) {
   const faits = donnees.paliers.reduce((n, p) => n + p.faits, 0)
   const total = donnees.paliers.reduce((n, p) => n + p.total, 0)
   const sait = gestesDe(donnees).filter((g) => g.etat === 'sait_deja').length
-  const par = pret.valide_soi_meme ? null : prenomDe(pret.par)
+  // `valide_soi_meme` : le Directeur a validé à la place du référent. `par` est son nom.
+  const par = pret.valide_soi_meme ? pret.par : prenomDe(pret.par)
+  const quand = `le ${jour(pret.le)} à ${heure(pret.le)}`
+  const autonome = faits === total
   return (
     <article className={`${JETONS} ${PANNEAU} mx-auto flex max-w-[1000px] flex-col px-5 pb-[22px] pt-[30px] lg:min-h-[796px] lg:px-10`}>
       <span aria-hidden="true" className="flex size-[72px] flex-none items-center justify-center self-center rounded-full bg-[#1e7a57] text-white"><Check size={40} strokeWidth={2.6} /></span>
       <h1 className={`${TITRE} mt-3.5 text-center text-[30px] font-bold leading-[1.2] !tracking-[-0.02em] lg:text-[38px]`}>
-        Vous êtes autonome{prenom ? `, ${prenom}` : ''}.
+        {autonome ? 'Vous êtes autonome' : 'Votre prise en main est validée'}{prenom ? `, ${prenom}` : ''}.
       </h1>
       <p className="m-0 mt-1.5 text-center text-sm text-[color:var(--d)]">
-        {faits === total ? `Vos ${pluriel(total, 'geste')} sont faits` : `${faits} gestes faits sur ${total}`}
-        {sait > 0 && `, ${sait} que vous saviez déjà`}. Voici les dates, palier par palier.
+        {bilan(faits, total, sait)}. Voici les dates, palier par palier.
       </p>
       <div className="mt-6 flex flex-col gap-7 lg:flex-row">
         {donnees.paliers.map((p) => (
@@ -70,12 +81,17 @@ function Termine({ donnees, prenom }) {
         ))}
       </div>
       <section aria-label="Validation" className="mt-5 flex min-h-[92px] flex-wrap items-center gap-4 rounded-2xl bg-[var(--f)] px-5 py-3">
-        <span aria-hidden="true" className="flex size-11 flex-none items-center justify-center rounded-full bg-[var(--a)] font-bold text-[color:var(--at)]">{(par ?? prenom ?? '')[0]}</span>
+        <span aria-hidden="true" className="flex size-11 flex-none items-center justify-center rounded-full bg-[var(--a)] font-bold text-[color:var(--at)]">{par?.[0]}</span>
         <div className="min-w-0 flex-1">
           <span className={`${TITRE} block text-base font-semibold`}>
-            {par ? `${par} a validé : prête` : 'Vous avez validé vous-même'}, le {jour(pret.le)} à {heure(pret.le)}
+            {pret.valide_soi_meme ? `${par} a validé votre prise en main, ${quand}` : `${par} a validé : prête, ${quand}`}
           </span>
-          {mot && <span className="mt-1 block text-sm text-[color:var(--d)]">« {mot.texte} »</span>}
+          {mot && (
+            <>
+              <span className="mt-1 block text-sm text-[color:var(--d)]">« {mot.texte} »</span>
+              <span className="block text-xs text-[color:var(--l)]">{mot.auteur}, le {jour(mot.le)} à {heure(mot.le)}</span>
+            </>
+          )}
         </div>
         <span className="flex h-7 items-center gap-1.5 rounded-full bg-[var(--vf)] px-3 text-[13px] font-bold text-[color:var(--v)]"><Check size={14} strokeWidth={3} aria-hidden="true" />Prête</span>
       </section>
@@ -116,7 +132,7 @@ function Nouveaute({ donnees, nouveaux }) {
         <span aria-hidden="true" className="flex size-8 flex-none items-center justify-center rounded-full bg-[var(--vf)] text-[color:var(--v)]"><Check size={18} strokeWidth={3} /></span>
         <div>
           <span className="block text-sm font-semibold">{pret ? 'Prise en main terminée, rien n’a été décoché.' : 'Rien n’a été décoché.'}</span>
-          {pret && <span className="mt-1 block text-[13px] text-[color:var(--d)]">Validée par {pret.valide_soi_meme ? 'vous-même' : prenomDe(pret.par)} le {jour(pret.le)}</span>}
+          {pret && <span className="mt-1 block text-[13px] text-[color:var(--d)]">Validée par {pret.valide_soi_meme ? pret.par : prenomDe(pret.par)} le {jour(pret.le)}</span>}
           <Link to="/prise-en-main/gestes" className="inline-flex min-h-11 items-center text-sm font-semibold text-[color:var(--info)] no-underline">Revoir mes gestes</Link>
         </div>
       </section>
