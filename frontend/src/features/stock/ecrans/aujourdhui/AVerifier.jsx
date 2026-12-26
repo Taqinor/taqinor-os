@@ -117,10 +117,10 @@ export default function AVerifier({ donnees, auj, relire }) {
             onRegle={(id, etat) => setRegles((r) => ({ ...r, [id]: etat }))} />
         ))}
         <Pannes donnees={donnees} parmi={A_DROITE} relire={relire} />
+        {autres && !voirTout ? <button type="button" className="st-bouton st-bouton--contour aj-bouton aj-voir" onClick={() => setVoirTout(true)}>{voir}</button> : null}
+        <EtatLecture chargement={tout.chargement} erreur={tout.erreur ? "Les autres points n'ont pas pu se charger." : null} relire={tout.relire} />
       </div>
-      <EtatLecture chargement={tout.chargement} erreur={tout.erreur ? "Les autres points n'ont pas pu se charger." : null} relire={tout.relire} />
       {autres && !lignes.length ? <p className="aj-pied">{compte(autres, 'point')} à vérifier.</p> : null}
-      {autres && !voirTout ? <button type="button" className="st-bouton st-bouton--contour aj-bouton aj-voir" onClick={() => setVoirTout(true)}>{voir}</button> : null}
       {aVerifier && !aVerifier.total ? (
         <p className="aj-pied"><Icone nom="coche" taille={18} trait={2.2} />Aucun chargement ni sortie à vérifier.</p>
       ) : null}

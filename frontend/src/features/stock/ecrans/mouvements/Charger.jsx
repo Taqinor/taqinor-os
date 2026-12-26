@@ -126,6 +126,8 @@ export default function Charger({ auj, aujLu, chantier, article, onChantier, pro
   // liste d'un chantier en erreur : son nom reste celui d'Aujourd'hui, et le bouton ne compte pas
   const inst = d?.installation || liste.find((c) => c.installation.id === id)?.installation
 
+  const toutCharge = Boolean(d?.lignes.length) && d.lignes.every((l) => !Number(l.quantite))
+
   return (
     <>
       <div className="mv-chantier">
@@ -147,13 +149,13 @@ export default function Charger({ auj, aujLu, chantier, article, onChantier, pro
         ) : null}
       </div>
       <p className="mv-phrase">
-        {d?.commence_par ? `Commencé par ${d.commence_par} : ${d.articles_prets} ${pluriel(d.articles_prets, 'prêt')} sur ${d.articles_total}. ` : ''}
+        {d?.commence_par && !toutCharge ? `Commencé par ${d.commence_par} : ${d.articles_prets} ${pluriel(d.articles_prets, 'prêt')} sur ${d.articles_total}. ` : ''}
         {marques.length ? `Charger ${n} marque aussi ${marques.join(' et ')} comme ${charges(marques)}.` : ''}
       </p>
       <div className="mv-corps">
         {!id && aujLu.erreur ? <EtatLecture erreur={aujLu.erreur} relire={aujLu.relire} /> : null}
         {lu.chargement || lu.erreur ? <EtatLecture chargement={lu.chargement} erreur={lu.erreur} relire={geste.passage.reessayer || lu.relire} /> : null}
-        {d?.lignes.length && d.lignes.every((l) => !Number(l.quantite))
+        {toutCharge
           ? <Collegue chantier={id} genre="chargement" auj={auj} className="mv-phrase mv-collegue" /> : null}
         <ul className="mv-saisies">
           {lignes.map((l, i) => (

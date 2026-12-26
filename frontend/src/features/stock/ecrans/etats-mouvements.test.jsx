@@ -76,6 +76,8 @@ describe('TelCharger', () => {
     charger()
     expect(await phrase(new RegExp(`^${geste.par.nom} a chargé cette liste .*à ${heure(geste.date)}$`))).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Voir' })).toHaveAttribute('href', '/stock/mouvements?chantier=41')
+    expect(screen.queryByText(/prêts? sur/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Aucun article prêt')).not.toBeInTheDocument()
   })
 
   it('chargé par soi-même, ou journal illisible : aucun nom supposé', async () => {
@@ -178,6 +180,7 @@ describe('Mouvements, panneau Charger', () => {
     lu['a-charger'] = toutCharge()
     bureau()
     expect(await phrase(new RegExp(`^${geste.par.nom} a chargé cette liste .*à ${heure(geste.date)}$`))).toBeInTheDocument()
+    expect(screen.queryByText(/Commencé par/)).not.toBeInTheDocument()
   })
 
   it('« Voir » ouvre le journal sur ce chantier', async () => {

@@ -16,6 +16,7 @@ import stockApi from '../../../api/stockApi'
 import { ecrire, lectures } from '../commun/api'
 import { heure } from '../commun/mots'
 import { ContexteStock } from '../coque/contexteCoque'
+import config from '../module.config.jsx'
 import Achats from './Achats'
 import Demarrage from './Demarrage'
 import RecevoirTelephone from './RecevoirTelephone'
@@ -255,10 +256,13 @@ describe('Démarrage', () => {
   })
 
   it('lieu pas encore compté : la phrase, jamais un zéro', async () => {
-    lectures.demarrage.mockResolvedValue({ ...GUIDE, imports: [], comptage: [{ id: 1, nom: 'Dépôt principal', comptes: 0, total: 64 }] })
+    lectures.demarrage.mockResolvedValue({ ...GUIDE, imports: [], comptage: [{ id: 1, nom: 'Dépôt principal', etat: 'a_faire', comptes: 0, total: 64 }] })
     monterDemarrage('/stock/demarrage?etape=comptage')
     expect(await screen.findByText('pas encore compté')).toBeTruthy()
     expect(screen.queryByText(/0 comptés sur/)).toBeNull()
+    // « C'est fait » serait refusé : le geste mis en avant est l'inventaire.
+    expect(screen.getByRole('link', { name: "Ouvrir l'inventaire" }).className).toContain('st-bouton--or')
+    expect(document.querySelectorAll('.st-bouton--or')).toHaveLength(1)
   })
 
   it('étape commencée par un collègue : son nom et son heure', async () => {
@@ -269,7 +273,8 @@ describe('Démarrage', () => {
   it('sans fichier : déposer, modèle, ou ajouter à la main', async () => {
     monterDemarrage()
     expect(screen.getByRole('link', { name: 'Télécharger un modèle' }).getAttribute('download')).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'ajouter à la main' }).getAttribute('href')).toBe('/stock/produits')
+    expect(screen.getByRole('link', { name: 'ajouter à la main' }).getAttribute('href')).toBe('/stock')
+    expect(config.routes.map((r) => r.path)).toContain('/stock')
     fireEvent.drop(screen.getByText('Déposez votre tableur ici'), { dataTransfer: { files: [fichier('nom;quantité\nRail;2\n')] } })
     await waitFor(() => expect(importApi.dryRun).toHaveBeenCalled())
   })

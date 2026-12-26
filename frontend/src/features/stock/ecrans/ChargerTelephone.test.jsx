@@ -318,7 +318,7 @@ describe('Charger la camionnette', () => {
     await waitFor(() => expect(envois()).toHaveLength(1))
     return () => act(async () => { repondre({ data: clone(gestes.exemple) }) })
   }
-  const vide = async () => expect(await screen.findByText('Rien dans la liste')).toBeInTheDocument()
+  const vide = async () => expect(await screen.findByText('Ajoutez les articles à mettre dans la camionnette.')).toBeInTheDocument()
 
   it('écran quitté pendant l’envoi : l’article ajouté et compté n’est pas reproposé', async () => {
     const repondre = await chargerUnCoffret()

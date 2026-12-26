@@ -6,7 +6,7 @@ import { lieu } from '../../commun/mots'
 import useEnvois from '../../commun/useEnvois'
 
 /* « C'est fait » : écrit pour toute la société ; le refus du serveur (lieux pas comptés) est dit en clair. */
-export function Fait({ etape, permis, relire }) {
+export function Fait({ etape, permis, relire, pret = true }) {
   const { envoyer } = useEnvois()
   const [refus, setRefus] = useState(null)
   if (!etape) return null
@@ -24,7 +24,7 @@ export function Fait({ etape, permis, relire }) {
   return (
     <>
       {refus ? <p className="dm-refus" role="alert">{refus}</p> : null}
-      <button type="button" className="st-bouton st-bouton--or" onClick={marquer}>C&apos;est fait</button>
+      <button type="button" className={`st-bouton ${pret ? 'st-bouton--or' : 'st-bouton--contour'}`} onClick={marquer}>C&apos;est fait</button>
     </>
   )
 }
@@ -33,6 +33,8 @@ export function Fait({ etape, permis, relire }) {
 export default function CarteEtape({ etape, lieux, guide, relire }) {
   const comptage = etape.cle === 'comptage'
   const lignes = comptage ? guide?.comptage : lieux
+  // Tant qu'un lieu reste à compter, le serveur refuse « C'est fait » : le geste mis en avant est l'inventaire.
+  const reste = comptage && Boolean(guide?.comptage?.some((l) => l.etat !== 'fait'))
   return (
     <section className="st-carte dm-etape-carte" aria-label={etape.titre}>
       <h2>{etape.titre}</h2>
@@ -42,8 +44,8 @@ export default function CarteEtape({ etape, lieux, guide, relire }) {
           <li key={l.id}><strong>{lieu(l.nom)}</strong>{comptage ? <span>{l.comptes ? `${l.comptes} comptés sur ${l.total}` : 'pas encore compté'}</span> : null}</li>
         ))}
       </ul>
-      {comptage ? <Link className="st-bouton st-bouton--contour" to="/stock/inventaire">Ouvrir l&apos;inventaire</Link> : null}
-      <Fait etape={etape.servi && { ...etape.servi, cle: etape.cle }} permis={guide?.avancer} relire={relire} />
+      {comptage ? <Link className={`st-bouton ${reste ? 'st-bouton--or' : 'st-bouton--contour'}`} to="/stock/inventaire">Ouvrir l&apos;inventaire</Link> : null}
+      <Fait etape={etape.servi && { ...etape.servi, cle: etape.cle }} permis={guide?.avancer} relire={relire} pret={!reste} />
     </section>
   )
 }

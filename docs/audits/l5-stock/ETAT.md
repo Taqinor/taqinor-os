@@ -40,6 +40,10 @@ les défauts d'écran trouvés sont corrigés. Pas encore essayé : un vrai tél
 
 Un écran ne se livre jamais avant le lot serveur cité : un champ ignoré en silence montrerait du faux.
 
+**États particuliers** (ASTK330 à 334 : vide, en panne, sans réseau, sans le droit, déjà fait par un collègue, au-delà du disponible) : construits et relus,
+`banc/verdicts/Etats.md`. Ce que le serveur ne sert pas ne s'affiche pas ; les principaux manques : qui a chargé ou reçu et quand, la raison d'une demande
+refusée, « qui a commencé la réception et combien », l'annulation groupée d'un comptage appliqué, le bon à imprimer, l'accord sur une commande.
+
 ### Choix pris par la session front, sans question à Reda (réversibles)
 - L'ancien catalogue complet reste ouvert à `/stock/catalogue` ; « Plus » y renvoie pour les outils non redessinés.
 - Un geste gardé sans réseau ne repart plus tout seul après 23 h (le serveur oublie les clés à 24 h) : l'écran le dit.
@@ -51,6 +55,9 @@ Un écran ne se livre jamais avant le lot serveur cité : un champ ignoré en si
 - Un brouillon de réception sans réseau reste sur l'appareil, un seul par commande ; il n'entre pas dans la file.
 - Un courriel dont la réponse s'est perdue ne se renvoie qu'avec un accord explicite.
 - Sur l'accueil, les poses du jour passent avant les livraisons.
+- Relancer une réclamation ouvre WhatsApp avec un message prêt : l'écran ne dit jamais qu'il est parti. « Réglée » la ferme, après confirmation.
+- Annuler un mouvement depuis la fiche montre d'abord le mouvement inverse.
+- Un ancien lien vers une rubrique de « Plus » sans le droit dit « Réservé au gérant. »
 
 **Correction de Reda (26/12, en cours de session), mot pour mot** : « when you said i want it an l5 you were wrong i
 wanted an l5 with multiple extra rounds of reasearch and enhancement before making the maquete ». Donc : plusieurs tours

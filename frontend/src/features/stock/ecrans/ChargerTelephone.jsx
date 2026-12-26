@@ -88,13 +88,13 @@ function Chargement({ chantier, reserve, retour }) {
             </Suite>
           ) : (
             <>
-              <div className="st-cha__avance">
+              {lignes.length > 0 && <div className="st-cha__avance">
                 <span>
                   <strong>{pretes.length} {pluriel(pretes.length, 'prêt')} sur {lignes.length}</strong>
                   <span className="st-cha__barre" aria-hidden="true">{lignes.map((l, i) => <span key={l.id} data-fait={i < pretes.length} />)}</span>
                 </span>
                 <button type="button" className="st-bouton st-bouton--contour" disabled={!restent.length} onClick={() => restent.forEach((l) => liste.marquer(l.id, true))}><Icone nom="coche" taille={20} trait={2.2} />Tout est prêt</button>
-              </div>
+              </div>}
               <div className="st-geste__defile">
                 {chantier && !camion && <p className="st-cha__pourquoi">{pourquoiChoisir(donnees.equipe, donnees.raison)}</p>}
                 {lignes.length === 0 ? (
@@ -120,8 +120,8 @@ function Chargement({ chantier, reserve, retour }) {
                 <button type="button" className="st-bouton st-bouton--contour" onClick={() => setVolet({ type: 'scan' })}><Icone nom="scan" taille={20} />Scanner un article</button>
                 <button type="button" className="st-bouton st-bouton--contour" onClick={() => setVolet({ type: 'cherche' })}><Icone nom="loupe" taille={20} />Chercher par nom</button>
               </div>
-              <div className={`st-geste__pied st-cha__pied${alerte ? ' st-cha__pied--alerte' : ''}`}>
-                <strong>{bloque ?? (restent.length === 0 ? (lignes.length ? 'Tout est prêt à partir' : 'Rien dans la liste')
+              {(lignes.length > 0 || alerte) && <div className={`st-geste__pied st-cha__pied${alerte ? ' st-cha__pied--alerte' : ''}`}>
+                <strong>{bloque ?? (restent.length === 0 ? 'Tout est prêt à partir'
                   : `${restent.length} ${pluriel(restent.length, 'reste', 'restent')} à charger : ${restent.map((l) => motArticle(l, l.quantite)).join(', ')}`)}</strong>
                 <span>{alerte ? <b role="alert">{alerte}</b>
                   : !camion ? <button type="button" className="st-bouton st-bouton--lien" onClick={() => setVolet({ type: 'camion' })}>Choisir la camionnette</button>
@@ -129,7 +129,7 @@ function Chargement({ chantier, reserve, retour }) {
                 <button type="button" className="st-bouton st-bouton--or" disabled={!aCharger.length || !camion || geste.occupe || Boolean(bloque)} onClick={envoyer}>
                   <Icone nom="camion" taille={22} />{pretes.length ? `Charger ${compte(aCharger.length || pretes.length, 'article')}` : 'Aucun article prêt'}
                 </button>
-              </div>
+              </div>}
             </>
           )}
 

@@ -55,7 +55,7 @@ export default function CarteFichier({ brouillon, lues, pretes, aCorriger, exist
           <p className="dm-fichier__aide"><strong>Déposez votre tableur ici</strong></p>
           <p className="dm-fichier__aide">Un tableur CSV ou XLSX, une ligne par article : nom, référence, marque, quantité. Rien n&apos;est écrit sans votre accord.</p>
           <a className="st-bouton dm-doux" href={MODELE} download="modele-stock.csv">Télécharger un modèle</a>
-          <p className="dm-fichier__aide">Je n&apos;ai pas de tableur : <Link to="/stock/produits">ajouter à la main</Link></p>
+          <p className="dm-fichier__aide">Je n&apos;ai pas de tableur : <Link to="/stock">ajouter à la main</Link></p>
         </>
       )}
     </section>
