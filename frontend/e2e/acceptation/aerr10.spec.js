@@ -142,7 +142,7 @@ p = Produit.objects.get(pk=${prod}); sortie([str(p.prix_vente), p.quantite_stock
   expect(await lu(), 'Given : prix 12, stock -3').toEqual(['12.00', -3])
   const { p } = await ecran(page, suivi, testInfo, nom)
   const envois = compteur(p, ['PATCH', 'PUT'], (ch) => ch === `${API}/stock/produits/${prod}/`)
-  await p.goto('/stock')
+  await p.goto('/stock/catalogue')
   await p.getByPlaceholder('Chercher partout…').fill(`AERR132 ${m}`, { timeout: 60_000 })
   const ligne = p.getByRole('row').filter({ hasText: `AERR132 ${m}` })
   await expect(ligne, 'la fiche à stock -3 est listée').toBeVisible({ timeout: 60_000 })

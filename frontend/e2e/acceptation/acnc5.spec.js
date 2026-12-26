@@ -408,7 +408,7 @@ sortie(True)`))
   const MSG = "La réponse n'est pas arrivée : l'action a peut-être abouti. Vérifiez avant de recommencer."
   const p = await ecran(page, suivi, testInfo, dir.nom)
   suivi.attendre(/\/api\/django\/stock\/mouvements\/$/, 'reseau')
-  await p.goto('/stock/mouvements')
+  await p.goto('/stock/mouvements/detail')
   await p.getByRole('button', { name: 'Saisir mouvement' }).click({ timeout: 60_000 })
   const dlg = p.getByRole('dialog').filter({ hasText: 'Saisir un mouvement de stock' })
   await expect(dlg).toBeVisible({ timeout: 30_000 })

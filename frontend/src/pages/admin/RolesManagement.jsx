@@ -46,6 +46,7 @@ const PERMISSION_GROUPS = [
       { code: 'stock_modifier',  label: 'Modifier' },
       { code: 'stock_supprimer', label: 'Supprimer' },
       { code: 'stock_mouvement', label: 'Mouvements' },
+      { code: 'stock_magasin',   label: 'Gérer le magasin' },
       { code: 'stock_export',    label: 'Exporter' },
     ],
   },

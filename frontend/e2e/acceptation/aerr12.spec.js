@@ -269,7 +269,7 @@ except Exception as exc: print('nettoyage produit', exc)`)
 const lirePrixStock = (prod) => py(`from apps.stock.models import Produit
 p = Produit.objects.get(pk=${prod}); sortie([str(p.prix_vente), p.quantite_stock])`)
 async function ouvrirEdition(p, motif) {
-  await p.goto('/stock')
+  await p.goto('/stock/catalogue')
   await p.getByPlaceholder('Chercher partout…').fill(motif, { timeout: 60_000 })
   const ligne = p.getByRole('row').filter({ hasText: motif })
   await expect(ligne, 'la fiche est listée').toBeVisible({ timeout: 60_000 })

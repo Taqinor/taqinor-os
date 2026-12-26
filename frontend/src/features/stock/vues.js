@@ -9,7 +9,8 @@ export const VUES = [
   { cle: 'aujourdhui', libelle: "Aujourd'hui", icone: 'soleil', chemins: ['/stock/aujourdhui'] },
   { cle: 'produits', libelle: 'Produits', icone: 'boite', chemins: ['/stock'] },
   // Le premier chemin routé gagne : l'écran de la maquette prend la place de l'écran d'avant dès qu'il existe.
-  { cle: 'achats', libelle: 'Achats', icone: 'panier', chemins: ['/stock/achats', '/stock/bons-commande-fournisseur'] },
+  { cle: 'achats', libelle: 'Achats', icone: 'panier', chemins: ['/stock/achats', '/stock/bons-commande-fournisseur',
+    '/stock/recevoir'] }, // qui reçoit sans commander (magasinier) arrive sur les livraisons,
   { cle: 'mouvements', libelle: 'Mouvements', icone: 'fleches', chemins: ['/stock/mouvements'] },
   { cle: 'inventaire', libelle: 'Inventaire', icone: 'liste', chemins: ['/stock/inventaire'] },
 ]
@@ -38,17 +39,16 @@ const VUE_DE = {
   '/stock/charger': 'mouvements',
   '/stock/rendre': 'mouvements',
   '/stock/inventaire': 'inventaire',
-  '/stock/compter': 'inventaire',
 }
 const ONGLET_DE = {
   '/stock/aujourdhui': 'accueil',
   '/stock/recevoir': 'accueil',
-  '/stock/compter': 'accueil',
+  '/stock/inventaire': 'accueil', // au téléphone, compter s'ouvre depuis l'accueil
   '/stock/chercher': 'chercher',
   '/stock/produits': 'chercher',
   '/stock/numero': 'chercher',
   '/stock/charger': 'chargements',
-  '/stock/rendre': 'chargements',
+  '/stock/rendre': 'accueil',
 }
 const couvre = (prefixe, chemin) => chemin === prefixe || chemin.startsWith(`${prefixe}/`)
 function selon(table, chemin) {
@@ -82,6 +82,12 @@ export function vuesOuvertes(liste, config, estPermise) {
 const RA = ['responsable', 'admin']
 const A = ['admin']
 
+/* `LectureDuModule` : un rôle fin lit avec n'importe quel code du module
+   (`PERMISSION_MODULE`, apps/roles/permissions_registre.py) ; voici les autres codes que `perm`. */
+const AUTRES_CHANTIERS = ['installation_gerer', 'installation_export', 'intervention_gerer', 'technicien_assign', 'approuver_demande_achat']
+const AUTRES_STOCK = ['stock_creer', 'stock_modifier', 'stock_supprimer', 'stock_export', 'stock_mouvement',
+  'valider_dossier_fournisseur', 'emettre_carte_achat', 'achats_commander', 'achats_receptionner', 'achats_payer', 'catalogue_prix_modifier']
+
 /* Les groupes de « Plus », par colonne de la maquette. `hors` = écran d'un autre module, avec ses rôles. */
 export const GROUPES_PLUS = [
   { colonne: 1, titre: 'Démarrer et importer', icone: 'telecharger', lignes: [
@@ -96,8 +102,8 @@ export const GROUPES_PLUS = [
     { nom: "Unités d'achat", mot: 'Rouleau, carton, palette', to: '/stock/conditionnements' },
     { nom: 'Étiquettes', mot: 'À imprimer et à coller', to: `${CATALOGUE}?ouvrir=etiquettes`, roles: A },
     { nom: 'Fiches à compléter', mot: 'Ce qui manque avant un devis', to: `${CATALOGUE}?ouvrir=fiches`, perm: 'prix_vente_voir', permRepliPalier: 'roles' },
-    { nom: 'Fiches techniques', mot: 'Les documents des fabricants', hors: '/parametres?onglet=donnees', roles: RA },
-    { nom: 'Remplacer un article', mot: "Quand un modèle n'existe plus", hors: '/parametres?onglet=donnees', roles: RA },
+    { nom: 'Fiches techniques', mot: 'Les documents des fabricants', hors: '/parametres?onglet=donnees', roles: A },
+    { nom: 'Remplacer un article', mot: "Quand un modèle n'existe plus", hors: '/parametres?onglet=donnees', roles: A },
     { nom: 'Articles archivés', mot: 'Les revoir ou les remettre', to: `${CATALOGUE}?ouvrir=archives`, roles: A },
   ] },
   { colonne: 2, titre: 'Fournisseurs et factures', icone: 'facture', lignes: [
@@ -111,8 +117,8 @@ export const GROUPES_PLUS = [
   ] },
   { colonne: 2, titre: 'Dépôt organisé', icone: 'depot', lignes: [
     { nom: 'Vue du dépôt', mot: "Ce qui attend, d'un coup d'œil", to: '/stock/entrepot' },
-    { nom: 'Casiers', mot: 'Où chaque article est rangé', to: '/stock/entrepot/casiers' },
-    { nom: 'Poste de scan', mot: 'Enchaîner les gestes au lecteur', to: '/stock/entrepot/scanner' },
+    { nom: 'Casiers', mot: 'Où chaque article est rangé', to: '/stock/entrepot/casiers', perm: 'installation_voir', permRepliPalier: { octroi: AUTRES_CHANTIERS, repli: 'roles' } },
+    { nom: 'Poste de scan', mot: 'Enchaîner les gestes au lecteur', to: '/stock/entrepot/scanner', perm: 'stock_magasin', permRepliPalier: true },
     { nom: 'Préparation groupée', mot: 'Plusieurs chantiers en un passage', to: '/stock/entrepot/picking' },
     { nom: 'Quais et rendez-vous', mot: 'Les camions attendus', to: '/stock/entrepot/quais' },
     { nom: 'Colis et expéditions', mot: 'Ce qui part par transporteur', to: '/stock/entrepot/expeditions' },
@@ -136,7 +142,7 @@ export const GROUPES_PLUS = [
     { nom: 'Corriger un coût moyen', mot: 'Avec une trace de la correction', to: '/stock/revalorisations' },
   ] },
   { colonne: 4, titre: 'Réglages', icone: 'reglages', lignes: [
-    { nom: 'Réglages des achats', mot: 'Validation et habitudes de commande', hors: '/parametres/achats', roles: RA },
+    { nom: 'Réglages des achats', mot: 'Validation et habitudes de commande', hors: '/parametres/achats', roles: RA, perm: 'stock_voir', permRepliPalier: { octroi: AUTRES_STOCK, repli: 'roles' } },
     { nom: 'Codes-barres', mot: 'Comment lire ceux de vos fournisseurs', hors: '/parametres?onglet=stock', roles: RA },
     { nom: 'Qui a le droit de quoi', mot: 'Gérant, magasinier, technicien', hors: '/admin/roles', roles: RA },
   ] },
@@ -146,7 +152,9 @@ export const GROUPES_PLUS = [
    Les groupes que CE lecteur peut ouvrir ; un groupe vide disparaît. */
 export function groupesOuverts(config, estPermise) {
   const ouverte = (l) => (l.hors || peutOuvrir(config, l.to, estPermise))
-    && (!l.roles && !l.perm || estPermise({ ...l, roles: l.roles ?? ['normal', 'responsable', 'admin'] }))
+    // Le palier de l'entrée (`roles`) puis le droit (`perm`) : les deux doivent passer.
+    && (!l.roles || estPermise({ roles: l.roles }))
+    && (!l.perm || estPermise({ ...l, roles: l.roles ?? ['normal', 'responsable', 'admin'] }))
   return GROUPES_PLUS
     .map((g) => ({ ...g, lignes: g.lignes.filter(ouverte).map((l) => ({ ...l, vers: l.hors ?? l.to })) }))
     .filter((g) => g.lignes.length > 0)
