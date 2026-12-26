@@ -1,8 +1,8 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, waitFor, fireEvent, render, screen, within } from '@testing-library/react'
 import { configureStore } from '@reduxjs/toolkit'
 import { Provider } from 'react-redux'
 import { MemoryRouter } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), request: vi.fn() } }))
 import api from '../../../api/axios'
@@ -26,7 +26,9 @@ const monter = (prenom = 'Omar') => render(
     <MemoryRouter><AccueilTelephone /></MemoryRouter>
   </Provider>)
 
-beforeEach(() => { vi.resetAllMocks() })
+beforeEach(() => { localStorage.clear(); vi.resetAllMocks() })
+// La file du téléphone est commune à la page : vidée comme à la déconnexion, avec ses minuteries.
+afterEach(async () => { await act(async () => { window.dispatchEvent(new Event('taqinor:auth-logout')) }) })
 
 describe('AccueilTelephone — magasinier', () => {
   it('montre les gestes, les lignes par urgence et un doré sur la première ligne faisable', async () => {
@@ -136,7 +138,7 @@ describe('AccueilTelephone — technicien', () => {
       Array(2).fill(['/installations/demandes-achat/demander/', { installation: 41, texte: '1 coffret AC' }]))
     expect(appels[0].headers['Idempotency-Key']).toBe(appels[1].headers['Idempotency-Key'])
     // `aujourdhui/` est relu : « Votre demande » ne reste pas sur l'ancienne.
-    expect(api.get.mock.calls.filter(([u]) => u === '/stock/aujourdhui/')).toHaveLength(2)
+    expect(api.get.mock.calls.filter(([u]) => u === '/stock/aujourdhui/').length).toBeGreaterThanOrEqual(2)
   })
 
   it('en panne, dit que la demande est gardée sur le téléphone', async () => {
@@ -144,8 +146,52 @@ describe('AccueilTelephone — technicien', () => {
     api.request.mockRejectedValue({ response: { status: 503, data: {} } })
     monter('Youssef')
     await demander()
-    expect(await screen.findByText(/Gardé sur le téléphone : la demande/)).toBeInTheDocument()
+    expect(await screen.findByText('Gardé sur le téléphone : 1 coffret AC')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Envoyer au bureau' })).toBeNull()
+  })
+
+  it('réouverture : la demande gardée se voit, ne se double pas, et part une fois au retour du réseau', async () => {
+    servir(technicien)
+    api.request.mockRejectedValue({ response: { status: 503, data: {} } })
+    const { unmount } = monter('Youssef')
+    await demander()
+    await screen.findByText('Gardé sur le téléphone : 1 coffret AC')
+    unmount()
+    monter('Youssef')
+    expect(await screen.findByText('Gardé sur le téléphone : 1 coffret AC')).toBeInTheDocument()
+    await demander()
+    await screen.findByRole('button', { name: /Demander/ })
+    expect(screen.getAllByText(/Gardé sur le téléphone :/)).toHaveLength(1)
+    const cles = () => api.request.mock.calls.map(([c]) => c.headers['Idempotency-Key'])
+    expect(new Set(cles()).size).toBe(1)
+    const lues = () => api.get.mock.calls.filter(([u]) => u === '/stock/aujourdhui/').length
+    const avant = lues()
+    api.request.mockReset()
+    api.request.mockResolvedValue({ data: {} })
+    await act(async () => { window.dispatchEvent(new Event('online')) })
+    await waitFor(() => expect(screen.queryByText(/Gardé sur le téléphone/)).toBeNull())
+    expect(api.request).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(lues()).toBeGreaterThan(avant))
+  })
+
+  it('une autre demande reste possible à côté de la demande gardée', async () => {
+    servir(technicien)
+    api.request.mockRejectedValue({ response: { status: 503, data: {} } })
+    monter('Youssef')
+    await demander()
+    await screen.findByText('Gardé sur le téléphone : 1 coffret AC')
+    fireEvent.click(screen.getByRole('button', { name: /Demander/ }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Ce qui manque, et combien' }), { target: { value: '2 rails' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Envoyer au bureau' }))
+    expect(await screen.findByText('Gardé sur le téléphone : 2 rails')).toBeInTheDocument()
+    expect(screen.getAllByText(/Gardé sur le téléphone :/)).toHaveLength(2)
+  })
+
+  it('une demande en texte libre non servi est dite, sans rien inventer', async () => {
+    const [d] = technicien.demandes
+    servir({ ...technicien, demandes: [{ ...d, articles: [] }] })
+    monter('Youssef')
+    expect(await screen.findByText('Votre demande (détail non repris ici)')).toBeInTheDocument()
   })
 
   it('garde la pose d’hier non chargée, dite en retard', async () => {

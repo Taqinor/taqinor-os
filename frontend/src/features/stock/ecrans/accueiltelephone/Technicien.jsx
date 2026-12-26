@@ -10,7 +10,7 @@ import { EtatLecture } from '../../commun/Pieces'
 import ListeCharger from './ListeCharger'
 import Recherche from './Recherche'
 import VotreDemande from './Demande'
-import DemanderAuBureau, { ResultatDemande } from '../../commun/demanderAuBureau'
+import DemanderAuBureau, { DemandesGardees, ResultatDemande } from '../../commun/demanderAuBureau'
 import {
   libelleCharger, majQuand, manques, nombre, phraseManque, quand, versCharger, versRendre,
 } from './phrases'
@@ -116,7 +116,8 @@ export default function Technicien({ donnees, relire }) {
           ) : null}
         </div>
       ) : null}
-      <ResultatDemande etat={envoyee} />
+      <DemandesGardees chantiers={chantiers} />
+      {envoyee === 'envoye' ? <ResultatDemande etat={envoyee} /> : null}
       {(donnees.demandes ?? []).map((d) => <VotreDemande key={d.id} demande={d} />)}
       {cible ? <Link className="st-bouton st-bouton--or st-at-or" to={versCharger(cible)}>{libelleCharger(cible)}</Link>
         : retour ? <Link className="st-bouton st-bouton--or st-at-or" to={versRendre(retour)}>Rendre du matériel</Link> : null}
