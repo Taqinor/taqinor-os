@@ -1,7 +1,7 @@
 import api from '../../../../api/axios'
 import fetchAllPages from '../../../../utils/fetchAllPages'
 import { lectures } from '../../commun/api'
-import { jour, lieu, nombreDe, quantite } from '../../commun/mots'
+import { enClair, jour, lieu, nombreDe, quantite } from '../../commun/mots'
 import { genreArticle } from '../../dessin/genreArticle'
 
 /* Fiche d'un article : ses numéros de série (route de l'entrepôt) et la mise en mots des données servies. */
@@ -120,9 +120,9 @@ export function geste(entree, produitId) {
   const lignes = []
   if (entree.deplace && entree.de && entree.vers) {
     lignes.push(`${lieu(entree.de.nom)} → ${bas(lieu(entree.vers.nom))}${entree.note ? ',' : ''}`)
-    if (entree.note) lignes.push(entree.note)
+    if (entree.note) lignes.push(enClair(entree.note))
   } else {
-    const principal = entree.installation?.nom || entree.note || entree.reference || (entree.vers ?? entree.de)?.nom
+    const principal = entree.installation?.nom || enClair(entree.note) || entree.reference || (entree.vers ?? entree.de)?.nom
     if (principal) lignes.push(principal)
   }
   const fin = [numerosCourts(article?.numeros_serie) || null, entree.par?.nom ? `par ${entree.par.nom}` : null, entree.annulee_par ? 'annulé' : null].filter(Boolean).join(' · ')

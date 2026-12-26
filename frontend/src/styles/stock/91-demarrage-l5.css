@@ -110,6 +110,7 @@
 .stock-l5 .dm .dm-valider p { flex: 1; margin-right: 14px; font-size: 13px; line-height: 18px; color: var(--st-texte-2); }
 .stock-l5 .dm-valider .st-bouton { height: 56px; border-radius: 14px; }
 .stock-l5 .dm-valider .dm-doux { flex: 0 1 190px; }
+.stock-l5 .dm-fichier__aide > a { display: inline-block; margin: -14px 0; padding: 14px 0; }
 .stock-l5 .dm-valider .st-bouton--or { flex: 0 1 290px; }
 .stock-l5 .dm-bilan { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 20px; }
 .stock-l5 .dm p.dm-bilan { flex: none; padding: 20px; }

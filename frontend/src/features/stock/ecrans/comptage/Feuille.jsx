@@ -32,10 +32,10 @@ function Etat({ ligne, ecart }) {
 }
 
 /* La feuille d'un comptage : une ligne par article, l'attendu caché tant que l'article n'est pas compté. */
-export default function Feuille({ comptage, premier }) {
+export default function Feuille({ comptage, premier, ouverte = false }) {
   const { session, lignes, article, saisir, conflit, prendre, garderLAutre, refusLignes, oublierRefus } = comptage
   const [tri, setTri] = useState(null)
-  const [saisie, setSaisie] = useState(false)
+  const [saisie, setSaisie] = useState(ouverte)
   const [frappes, setFrappes] = useState({})
   const [recomptes, setRecomptes] = useState({})
   const fermer = (id) => { oublierRefus(id); setRecomptes((r) => sans(r, id)); setFrappes((f) => sans(f, id)) }
@@ -138,7 +138,7 @@ export default function Feuille({ comptage, premier }) {
                   <>
                     <span className="st-inv__attendu"><Stock {...libre(l.quantite_theorique)} unite={unite} /></span>
                     {saisissable(l) ? (
-                      <button type="button" className="st-inv__compte" aria-label={`Recompter : ${l.designation}`} onClick={() => recompter(l)}>
+                      <button type="button" className="st-inv__compte" aria-label={`Recompter : ${l.designation}, ${quantite(l.quantite_comptee, unite)}`} onClick={() => recompter(l)}>
                         {quantite(l.quantite_comptee, unite)}
                       </button>
                     ) : <span className="st-inv__compte">{quantite(l.quantite_comptee, unite)}</span>}

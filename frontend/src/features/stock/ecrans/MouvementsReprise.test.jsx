@@ -107,7 +107,7 @@ describe('Mouvements — envoi resté sans réponse', () => {
   it.each([
     ['sortie', async () => { await ajouter(1); return screen.getByRole('button', { name: 'Sortir 1 article' }) }, 'sortir'],
     ['entrée', async () => {
-      fireEvent.click(await screen.findByRole('button', { name: 'Entrée sans commande' }))
+      await screen.findByRole('heading', { name: 'Entrée sans commande' })
       fireEvent.change(screen.getByLabelText('Raison (obligatoire)'), { target: { value: 'don' } })
       await ajouter(1)
       return screen.getByRole('button', { name: 'Entrer 1 article' })

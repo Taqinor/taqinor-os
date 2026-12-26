@@ -64,7 +64,7 @@ export default function Commander({ donnees }) {
         <h2 id="aj-commander">À commander</h2>
         {aCommander.total ? <p>{compte(aCommander.total, 'article')}.{commune ? ' On remonte à deux fois le seuil.' : ''}</p> : null}
       </header>
-      <div className="aj-defile">
+      <div className="aj-defile" role="group" aria-labelledby="aj-commander" tabIndex={0}>
         {groupes.map((g) => (
           <div key={g.cle}>
             <h3>{g.nom}{g.delai > 0 ? <span>· livre en {compte(g.delai, 'jour')}</span> : null}</h3>

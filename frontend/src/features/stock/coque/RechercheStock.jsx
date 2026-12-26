@@ -65,6 +65,7 @@ export default function RechercheStock() {
     return () => document.removeEventListener('mousedown', dehors)
   }, [ouvert])
 
+  const deroulee = ouvert && q.length >= 2
   const aJour = reponse?.pour === q ? reponse : null
   const articles = aJour?.articles ?? []
   const valider = (e) => {
@@ -82,10 +83,10 @@ export default function RechercheStock() {
       <label className="st-recherche__champ">
         <Icone nom="loupe" taille={18} trait={2} />
         <input type="search" aria-label="Rechercher dans le stock" placeholder="Article, référence ou numéro de série"
-          autoComplete="off" aria-controls={idListe} value={texte}
+          autoComplete="off" aria-controls={deroulee ? idListe : undefined} value={texte}
           onFocus={() => setOuvert(true)} onChange={(e) => { setTexte(e.target.value); setOuvert(true) }} />
       </label>
-      {ouvert && q.length >= 2 && (
+      {deroulee && (
         <div className="st-recherche__liste" id={idListe} aria-live="polite">
           {!aJour && <p className="st-recherche__mot">Recherche…</p>}
           {aJour?.echec && <p className="st-recherche__mot">La recherche n&apos;a pas répondu. Entrée pour réessayer.</p>}
