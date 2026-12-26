@@ -789,7 +789,8 @@ def modifier_echeancier_vente(devis, tranches, *, user, passe_outre=False):
     du devis (brouillon, envoyé ou ACCEPTÉ) par LE geste ÉCHÉANCIER de VNT25
     (``modifiabilite.controler_echeancier_vente`` : Σ des tranches non
     dernières ≤ prix convenu, tout-% = 100, dernière = reste, tranches déjà
-    couvertes — émises ou brouillon — inchangées). Sous le verrou de la
+    couvertes inchangées — une tranche en simple brouillon se franchit par le
+    Directeur). Sous le verrou de la
     chaîne ; sur un accepté, la correction est tracée « après acceptation ».
 
     Refus : :class:`FacturationVenteRefusee` au corps du contrat (400
@@ -800,7 +801,7 @@ def modifier_echeancier_vente(devis, tranches, *, user, passe_outre=False):
     ``passe_outre`` (vague 2, 03/12/2026) : la vue a accordé au Directeur le
     passe-outre du gel par statut d'un refusé / expiré
     (``modifiabilite.passe_outre_edition``) ; la règle d'argent et les
-    tranches couvertes restent pour tous.
+    tranches émises restent pour tous.
     """
     from apps.ventes.models import Devis
     from core.events import echeancier_vente_modifie
@@ -859,6 +860,59 @@ def montant_devis_divergent(facture):
 
 # ── VNT67 — le TTC d'un BROUILLON de tranche (D-VNT-1 « modifient librement ») ─
 
+def _exiger_brouillon(facture):
+    if facture.statut != 'brouillon':
+        raise _conflit('facture_emise',
+                       'Seul un brouillon change de montant : cette '
+                       'facture est émise — corrigez-la par un avoir.')
+
+
+def _brouillon_sous_verrou(facture):
+    """``(devis, facture)`` relus sous le verrou de la vente. ACNC6
+    (C-ACNC-002) — facture RELUE sous verrou (patron ``verrouiller_emission``) :
+    émise entre la lecture et le verrou ⇒ 409, jamais un ``save()`` complet qui
+    la repasserait en brouillon."""
+    from apps.ventes.models import Facture
+    devis = next(d for d in verrouiller_vente(facture.devis)
+                 if d.pk == facture.devis_id)
+    facture = Facture.objects.select_for_update().get(pk=facture.pk)
+    _exiger_brouillon(facture)
+    _exiger_vente_en_jeu(devis)
+    return devis, facture
+
+
+def _editer_au_montant(devis, facture, plan, montant, user):
+    """Le brouillon prend ``montant`` : HT / TVA au prorata du prix convenu."""
+    from apps.ventes.vente_facturation import plan_facturation
+    ht, tva, vent = montants_au_prorata(devis, plan, montant)
+    tranche = next(t for t in plan_facturation(devis)['tranches']
+                   if t['cle'] == facture.cle_tranche)
+    return _editer_brouillon(facture, dict(
+        tranche, montant_ttc=montant, ht=ht, tva=tva, ventilation_tva=vent,
+        pourcentage=_q(montant / plan['prix_convenu_ttc'] * 100)), user, None)
+
+
+def prendre_montant_du_devis(facture, *, user):
+    """ACHT2004 — l'acompte en brouillon prend le montant que l'échéancier du
+    devis annonce. L'échéancier est la SOURCE : il n'est pas réécrit (« 30 % »
+    reste « 30 % », Σ = 100 % du TTC), à la différence d'un montant TAPÉ
+    (:func:`modifier_montant_tranche`). Rend la facture relue, inchangée quand
+    elle suit déjà le devis."""
+    from apps.ventes.vente_facturation import plan_facturation
+    _exiger_brouillon(facture)
+    with transaction.atomic():
+        devis, facture = _brouillon_sous_verrou(facture)
+        montant = montant_devis_divergent(facture)
+        if montant is None:
+            return facture
+        plan = plan_facturation(devis)
+        if not 0 < montant <= plan['prix_convenu_ttc']:
+            raise _conflit('montant_invalide', (
+                "Montant invalide : l'acompte du devis doit être positif et "
+                'ne pas dépasser le prix convenu.'))
+        return _editer_au_montant(devis, facture, plan, montant, user)
+
+
 def modifier_montant_tranche(facture, montant_ttc, *, user):
     """VNT67 — ``POST factures/<id>/montant-tranche/`` : le brouillon de
     tranche prend ``montant_ttc`` ; HT / TVA / ventilation au prorata du prix
@@ -873,32 +927,19 @@ def modifier_montant_tranche(facture, montant_ttc, *, user):
     ``montant_invalide`` pour un montant ≥ au prix convenu (la dernière tranche
     vaut le reste : refus d'état). Aucun statut écrit (règle #4). Rend la
     facture relue."""
-    from apps.ventes.models import Devis, Facture
+    from apps.ventes.models import Devis
     from apps.ventes.utils.echeancier import UNITE_MONTANT
     from apps.ventes.vente_facturation import plan_facturation
     from .modifiabilite import (
         EcheancierRefuse, consigner_correction_apres_envoi,
         controler_echeancier_vente)
-
-    def _exiger_brouillon(f):
-        if f.statut != 'brouillon':
-            raise _conflit('facture_emise',
-                           'Seul un brouillon change de montant : cette '
-                           'facture est émise — corrigez-la par un avoir.')
     _exiger_brouillon(facture)
     if not facture.devis_id or not facture.cle_tranche \
             or facture.type_facture == 'complete':
         raise _conflit('pas_une_tranche',
                        "Cette facture n'est pas une tranche d'échéancier.")
     with transaction.atomic():
-        devis = next(d for d in verrouiller_vente(facture.devis)
-                     if d.pk == facture.devis_id)
-        # ACNC6 (C-ACNC-002) — facture RELUE sous verrou (patron
-        # ``verrouiller_emission``) : émise entre la lecture et le verrou ⇒ 409,
-        # jamais un `save()` complet qui la repasserait en brouillon.
-        facture = Facture.objects.select_for_update().get(pk=facture.pk)
-        _exiger_brouillon(facture)
-        _exiger_vente_en_jeu(devis)
+        devis, facture = _brouillon_sous_verrou(facture)
         plan = plan_facturation(devis)
         montant = _montant_demande(plan['prix_convenu_ttc'], montant_ttc,
                                    None)
@@ -936,14 +977,7 @@ def modifier_montant_tranche(facture, montant_ttc, *, user):
             devis, user=user, objet='echeancier',
             resume=f'échéancier — {facture.libelle} {formater_montant_court(montant)}',
             apres_acceptation=True)
-        ht, tva, vent = montants_au_prorata(devis, plan, montant)
-        tranche = next(t for t in plan_facturation(devis)['tranches']
-                       if t['cle'] == facture.cle_tranche)
-        prix = plan['prix_convenu_ttc']
-        return _editer_brouillon(facture, dict(
-            tranche, montant_ttc=montant, ht=ht, tva=tva,
-            ventilation_tva=vent, pourcentage=_q(montant / prix * 100)),
-            user, None)
+        return _editer_au_montant(devis, facture, plan, montant, user)
 
 
 # ── ATOT43 — avoir d'ÉCART de vente (révision, prix négocié) ────────────────
