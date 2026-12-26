@@ -151,4 +151,32 @@ describe('Réception — messages au client et accès à son espace', () => {
       cleanup()
     }
   })
+  it('la carte des identifiants dit l’état réel de l’accès : partie dès qu’il existe, à la création comme à la réouverture', async () => {
+    preparer()
+    installationsApi.getPackRemise.mockResolvedValue({ data: { complet: false, persiste: true, pieces: [
+      { type: 'monitoring', libelle: 'Accès monitoring / application', reference: null, present: false, obligatoire: false, detail: '' },
+    ] } })
+    const recu = reponseContrat('installations', 'chantier_reception', 'exemple_avant_signature').data
+    const { data: cree } = reponseContrat('installations', 'chantier_acces_client')
+    const servir = (acces_client) => installationsApi.getChantierReception.mockResolvedValue({ data: { ...recu, acces_client } })
+    const carte = () => document.querySelector('.ch-reception__identifiants')
+    servir(recu.acces_client)
+    installationsApi.creerAccesClient.mockImplementation(async () => { servir(cree.acces_client); return { data: cree } })
+    monter()
+    const bouton = await screen.findByRole('button', { name: "Créer l'accès du client" })
+    await waitFor(() => expect(carte()).toHaveTextContent("Identifiants de l'applicationPas encore créés."))
+    expect(carte()).not.toHaveTextContent('ailleurs')
+    fireEvent.click(bouton)
+    expect(await screen.findByText(cree.detail)).toBeInTheDocument()
+    await waitFor(() => expect(carte()).toBeNull())
+    cleanup()
+
+    for (const [etat, phrase] of [['actif', 'Le client a déjà un accès à son espace.'], ['retire', /il se rouvre dans « Portail client »/]]) {
+      servir({ etat, peut_creer: false })
+      monter()
+      expect(await screen.findByText(phrase)).toBeInTheDocument()
+      expect(carte()).toBeNull()
+      cleanup()
+    }
+  })
 })
