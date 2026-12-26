@@ -1,9 +1,11 @@
 {
   "endpoint": "POST /api/django/stock/bons-commande-fournisseur/<int:pk>/recevoir/",
-  "pourquoi": "ASTK291 — l'abîmé d'une livraison. `receptions[].quantite` = le BON état seulement : lui seul entre en stock. `abimes` dit combien sont abîmés, ce qu'on en fait (`suite` : `refuse` = reparti avec le livreur, `garde` = gardé à part au dépôt, jamais en stock) et ce qu'on attend du fournisseur (`attente`). `remplacement` ou `a_decider` : la quantité reste attendue (« En route »). `avoir` ou `remboursement` : elle n'est plus attendue. Tout est facultatif : sans ces clés, la route répond comme avant. Bon + abîmé au-delà du reste : le trop-reçu ne compte que le bon. Aucun prix.",
+  "pourquoi": "ASTK291 — l'abîmé d'une livraison. `receptions[].quantite` = le BON état seulement : lui seul entre en stock. `abimes` dit combien sont abîmés, ce qu'on en fait (`suite` : `refuse` = reparti avec le livreur, `garde` = gardé à part au dépôt, jamais en stock) et ce qu'on attend du fournisseur (`attente`). `remplacement` ou `a_decider` : la quantité reste attendue (« En route »). `avoir` ou `remboursement` : elle n'est plus attendue. Tout est facultatif : sans ces clés, la route répond comme avant. Bon + abîmé au-delà du reste : le trop-reçu ne compte que le bon. Aucun prix. `brouillon` (facultatif, id de réception) : le brouillon de cette commande que cette réception remplace ; il est annulé dans la même opération (`brouillon_annule` : true, false sans la clé), ses photos suivent, le corps envoyé fait foi ; 404 s'il est inconnu, 409 s'il n'est plus un brouillon de cette commande, et rien n'est alors reçu. `modifiee_le_lu` (facultatif, lu avec `brouillon`) : le `modifiee_le` lu ; si le brouillon a changé depuis, 409 (même `detail` que `correction.reponse_409`) et rien n'est reçu. `autres` (facultatif) : ce qui est arrivé sans être dans la commande ; rien n'entre, une ligne « à vérifier » par article (`trop_recu`, `attendu` : 0), tranchée par garder ou rendre ; 400 sur `autres` si l'article est inconnu, déjà dans la commande ou saisi deux fois.",
   "corps": {
     "note": "",
     "numero_bon": "BL-88213",
+    "brouillon": 63,
+    "modifiee_le_lu": "2026-12-28T08:54:00+01:00",
     "receptions": [
       {
         "ligne": 120,
@@ -26,6 +28,13 @@
           "DY12K-2612-0087"
         ]
       }
+    ],
+    "autres": [
+      {
+        "produit": 41,
+        "quantite": 3,
+        "numeros_serie": []
+      }
     ]
   },
   "exemple": {
@@ -34,6 +43,7 @@
       "reference": "BR-202612-0011"
     },
     "trop_recu": [],
+    "brouillon_annule": true,
     "abimes": [
       {
         "id": 14,
@@ -103,9 +113,17 @@
           "url": "/api/django/stock/receptions-fournisseur/64/photos/902/fichier/"
         }
       ],
-      "modifiee_le": "2026-12-28T08:54:00+01:00"
+      "modifiee_le": "2026-12-28T08:54:00+01:00",
+      "autres": [
+        {
+          "produit": 41,
+          "quantite": 3,
+          "numeros_serie": [],
+          "nom": "Disjoncteur AC 32 A"
+        }
+      ]
     },
-    "regle": "un brouillon de réception accepte `numero_bon` et `abimes` par ligne à la création et à la modification, avec la même forme"
+    "regle": "un brouillon de réception accepte `numero_bon`, `autres` et `abimes` par ligne à la création et à la modification, avec la même forme"
   },
   "photos": {
     "endpoint": "POST /api/django/stock/receptions-fournisseur/<int:pk>/photos/",
@@ -166,5 +184,51 @@
       "clore": true
     },
     "regle": "change ce qu'on attend, ou clôt la réclamation ; droit `achats_receptionner` ou `achats_commander`"
+  },
+  "correction": {
+    "endpoint": "PATCH /api/django/stock/receptions-fournisseur/<int:pk>/",
+    "corps": {
+      "numero_bon": "BL-88213",
+      "note": "",
+      "modifiee_le_lu": "2026-12-28T08:54:00+01:00",
+      "lignes": [
+        {
+          "ligne_commande": 120,
+          "quantite": 71,
+          "numeros_serie": [],
+          "abimes": {
+            "quantite": 1,
+            "suite": "garde",
+            "attente": "remplacement",
+            "numeros_serie": [],
+            "note": ""
+          }
+        }
+      ],
+      "autres": [
+        {
+          "produit": 41,
+          "quantite": 3,
+          "numeros_serie": []
+        }
+      ]
+    },
+    "regle": "en brouillon seulement. `lignes` remplace TOUT le contenu (une clé absente d'une ligne vaut vide) ; `lignes` ou `autres` absents : inchangés ; même id ; photos gardées, celles d'un abîmé retiré passent en photos du bon. Réception confirmée ou annulée : 409. `modifiee_le_lu` (facultatif) : le `modifiee_le` lu ; s'il a changé, 409 et rien n'est écrit. `Idempotency-Key` lu. Réponse 200 : la réception.",
+    "reponse_409": {
+      "detail": "Réception modifiée entre-temps par Karim Alami le 28/12 à 08:54 : rien n’a été écrasé, rechargez-la."
+    }
+  },
+  "autre_arrive": {
+    "trop_recu": [
+      {
+        "produit_id": 41,
+        "nom": "Disjoncteur AC 32 A",
+        "attendu": 0,
+        "compte": 3,
+        "entre": 0,
+        "en_trop": 3,
+        "point_id": 12
+      }
+    ]
   }
 }
