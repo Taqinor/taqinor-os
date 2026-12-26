@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5467, operations: 8347, components: 4212}
+counts: {paths: 5457, operations: 8341, components: 4209}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -1035,6 +1035,9 @@ operations:
 - post /api/django/crm/experiences-cadence/ -> django_crm_experiences_cadence_create
 - get /api/django/crm/experiences-cadence/{id}/ -> django_crm_experiences_cadence_retrieve
 - patch /api/django/crm/experiences-cadence/{id}/ -> django_crm_experiences_cadence_partial_update
+- delete /api/django/crm/fiche-exemple/ -> django_crm_fiche_exemple_destroy
+- get /api/django/crm/fiche-exemple/ -> django_crm_fiche_exemple_retrieve
+- post /api/django/crm/fiche-exemple/ -> django_crm_fiche_exemple_create
 - get /api/django/crm/forecast-entries/ -> django_crm_forecast_entries_list
 - post /api/django/crm/forecast-entries/ -> django_crm_forecast_entries_create
 - delete /api/django/crm/forecast-entries/{id}/ -> django_crm_forecast_entries_destroy
@@ -2497,9 +2500,6 @@ operations:
 - post /api/django/offlinesync/operations/{id}/resoudre/ -> django_offlinesync_operations_resoudre_create
 - get /api/django/onboarding/export-textes.csv -> django_onboarding_export_textes.csv_retrieve
 - post /api/django/onboarding/import-textes.csv -> django_onboarding_import_textes.csv_create
-- get /api/django/onboarding/items-masques/ -> django_onboarding_items_masques_list
-- post /api/django/onboarding/items-masques/{id}/demasquer/ -> django_onboarding_items_masques_demasquer_create
-- post /api/django/onboarding/items-masques/{id}/masquer/ -> django_onboarding_items_masques_masquer_create
 - post /api/django/onboarding/prise-en-main/employes/{id}/accord/ -> django_onboarding_prise_en_main_employes_accord_create
 - post /api/django/onboarding/prise-en-main/employes/{id}/mot/ -> django_onboarding_prise_en_main_employes_mot_create
 - post /api/django/onboarding/prise-en-main/employes/{id}/relance/ -> django_onboarding_prise_en_main_employes_relance_create
@@ -2516,9 +2516,6 @@ operations:
 - get /api/django/onboarding/progress/resume/ -> django_onboarding_progress_resume_retrieve
 - post /api/django/onboarding/progress/{id}/ignorer/ -> django_onboarding_progress_ignorer_create
 - post /api/django/onboarding/progress/{id}/marquer-fait/ -> django_onboarding_progress_marquer_fait_create
-- get /api/django/onboarding/tours/ -> django_onboarding_tours_list
-- post /api/django/onboarding/tours/{id}/revoir/ -> django_onboarding_tours_revoir_create
-- post /api/django/onboarding/tours/{id}/vu/ -> django_onboarding_tours_vu_create
 - get /api/django/outillage/kit-items/ -> django_outillage_kit_items_list
 - post /api/django/outillage/kit-items/ -> django_outillage_kit_items_create
 - delete /api/django/outillage/kit-items/{id}/ -> django_outillage_kit_items_destroy
@@ -5256,6 +5253,9 @@ operations:
 - post /api/v1/crm/experiences-cadence/ -> v1_crm_experiences_cadence_create
 - get /api/v1/crm/experiences-cadence/{id}/ -> v1_crm_experiences_cadence_retrieve
 - patch /api/v1/crm/experiences-cadence/{id}/ -> v1_crm_experiences_cadence_partial_update
+- delete /api/v1/crm/fiche-exemple/ -> v1_crm_fiche_exemple_destroy
+- get /api/v1/crm/fiche-exemple/ -> v1_crm_fiche_exemple_retrieve
+- post /api/v1/crm/fiche-exemple/ -> v1_crm_fiche_exemple_create
 - get /api/v1/crm/forecast-entries/ -> v1_crm_forecast_entries_list
 - post /api/v1/crm/forecast-entries/ -> v1_crm_forecast_entries_create
 - delete /api/v1/crm/forecast-entries/{id}/ -> v1_crm_forecast_entries_destroy
@@ -6718,9 +6718,6 @@ operations:
 - post /api/v1/offlinesync/operations/{id}/resoudre/ -> v1_offlinesync_operations_resoudre_create
 - get /api/v1/onboarding/export-textes.csv -> v1_onboarding_export_textes.csv_retrieve
 - post /api/v1/onboarding/import-textes.csv -> v1_onboarding_import_textes.csv_create
-- get /api/v1/onboarding/items-masques/ -> v1_onboarding_items_masques_list
-- post /api/v1/onboarding/items-masques/{id}/demasquer/ -> v1_onboarding_items_masques_demasquer_create
-- post /api/v1/onboarding/items-masques/{id}/masquer/ -> v1_onboarding_items_masques_masquer_create
 - post /api/v1/onboarding/prise-en-main/employes/{id}/accord/ -> v1_onboarding_prise_en_main_employes_accord_create
 - post /api/v1/onboarding/prise-en-main/employes/{id}/mot/ -> v1_onboarding_prise_en_main_employes_mot_create
 - post /api/v1/onboarding/prise-en-main/employes/{id}/relance/ -> v1_onboarding_prise_en_main_employes_relance_create
@@ -6737,9 +6734,6 @@ operations:
 - get /api/v1/onboarding/progress/resume/ -> v1_onboarding_progress_resume_retrieve
 - post /api/v1/onboarding/progress/{id}/ignorer/ -> v1_onboarding_progress_ignorer_create
 - post /api/v1/onboarding/progress/{id}/marquer-fait/ -> v1_onboarding_progress_marquer_fait_create
-- get /api/v1/onboarding/tours/ -> v1_onboarding_tours_list
-- post /api/v1/onboarding/tours/{id}/revoir/ -> v1_onboarding_tours_revoir_create
-- post /api/v1/onboarding/tours/{id}/vu/ -> v1_onboarding_tours_vu_create
 - get /api/v1/outillage/kit-items/ -> v1_outillage_kit_items_list
 - post /api/v1/outillage/kit-items/ -> v1_outillage_kit_items_create
 - delete /api/v1/outillage/kit-items/{id}/ -> v1_outillage_kit_items_destroy
@@ -10951,6 +10945,8 @@ components:
 - CrmDispatchReglagesReponse
 - CrmEquipeStatistiques
 - CrmEquipesStatistiques
+- CrmFicheExemple
+- CrmFicheExempleDetail
 - CrmInitialiserRelanceRequestCadenceEnum
 - CrmInitialiserRelanceRequestRequest
 - CrmJournalRelance
@@ -11725,7 +11721,6 @@ components:
 - IpAllowRule
 - IpAllowRuleRequest
 - IrrigationMethodeEnum
-- IssueEnum
 - JalonChantierPortail
 - JeuEnum
 - JourDeplaceRequest
@@ -12045,7 +12040,6 @@ components:
 - OfflineOperationResolutionEnum
 - OfflineOperationStatutEnum
 - OmbrageEnum
-- OnboardingItemMasquable
 - OnboardingLocalisationRequestRequest
 - OnboardingLocalisationResponse
 - OnboardingResumePublic
@@ -13010,8 +13004,6 @@ components:
 - ProchaineAction
 - ProchaineActionEnum
 - ProchaineToucheCrm
-- ProductTour
-- ProductTourEtape
 - ProductibleReponse
 - ProductionReading
 - ProductionReadingRequest
@@ -14046,7 +14038,6 @@ components:
 - ToleranceRapprochementCategorie
 - ToleranceRapprochementCategorieRequest
 - ToolReturn
-- TourVuCorpsRequest
 - TourneeLivraisonResultat
 - TourneeReponse
 - TourneeVisiteDue

@@ -71,7 +71,7 @@ VUES_PORTAIL_ADMISES = {f'{m}.{c}' for m, cs in (
     ('apps.adminops.views_annonces', 'AnnonceProduitListView AnnonceProduitMarquerLuView'),
     ('apps.adminops.views_impersonation', 'ImpersonationEnAttenteView ImpersonationConsentirView '
      'ImpersonationRefuserView ImpersonationTerminerView ImpersonationSessionActiveView'),
-    ('apps.onboarding.views', 'OnboardingProgressViewSet ProductTourViewSet'),
+    ('apps.onboarding.views', 'OnboardingProgressViewSet'),
     ('apps.reporting.dashboard_config_api', 'DashboardConfigViewSet'), ('apps.identity.views', 'TrustedDeviceViewSet'),
     ('apps.reporting.journal_problemes', 'signaler_probleme'), ('apps.reporting.vitals', 'collect_vital vitals_p75'),
     ('drf_spectacular.views', 'SpectacularAPIView SpectacularRedocView SpectacularSwaggerView')) for c in cs.split()}
