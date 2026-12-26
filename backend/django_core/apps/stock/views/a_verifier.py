@@ -24,8 +24,9 @@ from ..utils.params import choix_ou_400
 DECISIONS = ('garder', 'rendre')
 
 
-def _personne():
-    return corps('StockPointPersonne', id=serializers.IntegerField(), nom=serializers.CharField(allow_null=True))
+class PointPersonne(serializers.Serializer):
+    id = serializers.IntegerField()
+    nom = serializers.CharField(allow_null=True)
 
 
 class PointAVerifierReponse(serializers.Serializer):
@@ -46,10 +47,10 @@ class PointAVerifierReponse(serializers.Serializer):
     geste_id = serializers.IntegerField(allow_null=True)
     mouvement_id = serializers.IntegerField(allow_null=True)
     reception_id = serializers.IntegerField(allow_null=True)
-    par = _personne()
+    par = PointPersonne()
     cree_le = serializers.DateTimeField()
     ouvert = serializers.BooleanField()
-    regle_par = _personne()
+    regle_par = PointPersonne()
     regle_le = serializers.DateTimeField(allow_null=True)
     note_reglement = serializers.CharField(allow_blank=True)
 
