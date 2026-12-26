@@ -46,6 +46,7 @@ En-tête
 | K17 | accessibilité | violations automatiques | 0 (version d'axe de la CI) | spec a11y + clavier sur les écrans bureau |
 | K18 | existant | les cinq anciens mécanismes sont retirés seulement quand K5 est vert ; aucun compte existant ne voit réapparaître un accueil | 0 réapparition sur un compte ancien ; 0 route ou composant orphelin (`check_ecrans_atteignables`) | test serveur + garde |
 | K19 | serveur | critique adverse du diff : isolation par société, droits (qui peut accorder, qui peut valider, « Valider moi-même » du Directeur), aucune donnée d'un autre employé visible | 0 bloquant | une critique neuve par lot + la finale |
+| K21 | fonction | la validation « Prêt » par le référent est honnête : le bouton n'est actif que si tous les gestes des deux premiers paliers sont cochés par leur preuve, la validation est datée et nominative, et l'écran pose une seule question à deux réponses (« Je l'ai vu faire » / « Pas encore ») — jamais une note ni trois niveaux (recherche : R3/V, V019, V031, V048) | 1 essai vert ; refus serveur si un geste manque (sauf « Valider moi-même » du Directeur, tracé) | test serveur + écran `Referent` |
 | K20 | L5 | reste estimé | rapporté seulement | 2 relecteurs sur les écrans centraux |
 
 ## 2. Plafonds
@@ -70,3 +71,5 @@ service ne reçoit pas la prise en main sauf si le Directeur l'accorde ; le Tech
 
 ## 4. Journal du contrat
 - 26/12/2026 — création, après les quatre réponses de Reda.
+- 26/12/2026 — K21 ajouté (validation par le référent : observation dite, deux réponses) — la synthèse et le registre R3/V montrent qu'une case signée sans observation ne prouve rien ; la maquette `Referent` reçoit la phrase « Je l'ai vu faire » à la construction.
+- 26/12/2026 — à savoir : aucune preuve lue ne vient d'un installateur solaire marocain, et aucun essai ne montre qu'une application d'accueil réduit les départs ; ne rien promettre là-dessus (`recherche/SYNTHESE.md` § 6).
