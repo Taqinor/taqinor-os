@@ -128,7 +128,7 @@ export default function Charger({ auj, aujLu, chantier, article, onChantier, pro
         ) : null}
       </div>
       <p className="mv-phrase">
-        {d?.commence_par ? `Commencé par ${d.commence_par} sur son téléphone : ${d.articles_prets} ${pluriel(d.articles_prets, 'prêt')} sur ${d.articles_total}. ` : ''}
+        {d?.commence_par ? `Commencé par ${d.commence_par} : ${d.articles_prets} ${pluriel(d.articles_prets, 'prêt')} sur ${d.articles_total}. ` : ''}
         {marques.length ? `Charger ${n} marque aussi ${marques.join(' et ')} comme ${charges(marques)}.` : ''}
       </p>
       <div className="mv-corps">

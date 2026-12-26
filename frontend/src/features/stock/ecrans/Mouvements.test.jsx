@@ -206,6 +206,14 @@ describe('Mouvements — verdict', () => {
     expect(await screen.findByText('Code X1 : ce n\'est pas un article.')).toBeTruthy()
   })
 
+  it('« Commencé par » ne dit pas sur quel appareil : le serveur ne le sert pas', async () => {
+    lectures.aCharger.mockResolvedValue({ ...charge, commence_par: 'Omar', articles_prets: 1, articles_total: 2 })
+    monter('/stock/mouvements?geste=charger&chantier=41')
+    const dit = await screen.findByText(/^Commencé par Omar/)
+    expect(dit.textContent).toContain('Commencé par Omar : 1 prêt sur 2.')
+    expect(dit.textContent).not.toContain('téléphone')
+  })
+
   it('accorde « chargé » avec ce qui part', async () => {
     lectures.aCharger.mockResolvedValue({ ...charge, lignes: [{ ...charge.lignes[0], nom: 'Onduleur 6 kW', pret: false, quantite: 1 }] })
     monter('/stock/mouvements?geste=charger&chantier=41')
