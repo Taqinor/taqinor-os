@@ -21,7 +21,7 @@ from core.events import intervention_completed
 from core.models import ModuleToggle
 from testkit.time import frozen
 
-from . import field_services
+from . import field_services, intervention_activity
 from .models import (
     Equipe,
     FicheInterventionChamp,
@@ -119,6 +119,10 @@ class GestesChantierTests(TestCase):
         fiche = self.api.get(f'{API}/interventions/{self.iv.pk}/fiche/')
         valeur_id = fiche.data['valeurs'][0]['id']
         self._post('renseigner-fiche', {'valeur_id': valeur_id, 'valeur': ''})
+        self.assertIsNone(PAR_CLE['remplir_fiche'].lire(self.moi, None))
+        # K6 — une note libre qui imite la ligne de la fiche ne prouve rien :
+        # aucune valeur n'a été saisie à ce moment-là.
+        intervention_activity.log_note(self.iv, self.moi, 'Fiche : Tension DC = 9.')
         self.assertIsNone(PAR_CLE['remplir_fiche'].lire(self.moi, None))
         self._post('renseigner-fiche', {'valeur_id': valeur_id, 'valeur': '9'})
         self.assertCoche('remplir_fiche')

@@ -17,6 +17,7 @@ from apps.onboarding.registre_gestes import GestePriseEnMain, declarer
 from .models import (
     ComponentSerial,
     FicheInterventionTemplate,
+    FicheInterventionValeur,
     Intervention,
     InterventionActivity,
     InterventionPreparation,
@@ -25,6 +26,10 @@ from .models import (
     SafetySignoff,
 )
 from .selectors_portee import _q_de_son_equipe, interventions_de_l_action
+
+
+#: Écart toléré entre la valeur saisie et sa ligne d'historique (même requête).
+_MARGE_FICHE = timedelta(seconds=10)
 
 
 def _preuve(user, le, quoi, intervention):
@@ -88,10 +93,17 @@ def _lire_fiche(user, depuis=None):
     qs = _notes(user, 'Fiche : ').exclude(body__endswith='= —.')
     if depuis:
         qs = qs.filter(created_at__gte=depuis)
-    note = qs.order_by('created_at', 'pk').first()
-    if note is None:
-        return None
-    return _preuve(user, note.created_at, 'Fiche remplie', note.intervention)
+    # K6 — la ligne seule ne prouve rien (une note libre peut l'imiter) : il
+    # faut la valeur saisie au même moment sur la fiche de cette intervention.
+    for note in qs.order_by('created_at', 'pk')[:50]:
+        if FicheInterventionValeur.objects.filter(
+            company=user.company, releve__intervention=note.intervention,
+            renseigne_le__range=(note.created_at - _MARGE_FICHE,
+                                 note.created_at + _MARGE_FICHE),
+        ).exclude(valeur='').exists():
+            return _preuve(
+                user, note.created_at, 'Fiche remplie', note.intervention)
+    return None
 
 
 def _fiche_offerte(user):
