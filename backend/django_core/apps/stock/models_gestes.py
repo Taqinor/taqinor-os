@@ -206,3 +206,22 @@ class PreparationChargement(TenantModel):
 
     def __str__(self):
         return f'{self.produit_id} prêt pour {self.installation_id}'
+
+
+class ProfilArticle(TenantModel):
+    """Ce que les écrans du stock ajoutent à une fiche : son nom court. Vide :
+    le nom complet est servi."""
+
+    produit = models.OneToOneField(
+        # on_delete: décrit CET article — n'existe pas sans lui
+        'stock.Produit', on_delete=models.CASCADE, related_name='profil_stock')
+    nom_court = models.CharField(max_length=60, blank=True, default='')
+    # « Ne plus prévenir » : choix écrit, distinct d'un seuil jamais réglé.
+    sans_seuil = models.BooleanField(default=False)
+
+    class Meta:
+        verbose_name = "Profil d'article"
+        verbose_name_plural = "Profils d'article"
+
+    def __str__(self):
+        return self.nom_court or f'Profil de {self.produit_id}'
