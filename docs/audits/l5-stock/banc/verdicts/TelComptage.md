@@ -1,4 +1,4 @@
-# TelComptage (téléphone) : PROCHE
+# TelComptage (téléphone) : FIDÈLE (relecture 3)
 
 Relu au banc, port 5310, commit 9e895ee625. Mesures prises des deux côtés, 390 × 844. Le reste est à 2 px près.
 Serveur simulé d'après `services_comptage.py` (branche `claude/l5-stock-lot1`), pas le vrai serveur.
@@ -47,3 +47,13 @@ Tête b6102570ff, port 5310, vrai Chromium, planche recapturée et mesurée des 
 ### Défauts restants
 - **A. BLOQUANT. Le conflit après coup ne pose pas la question.** 3 hors ligne, Karim compte 4, retour du réseau : « Refusé… Réessayer / Abandonner », sans « Garder 4 / Prendre 3 » (attendu 20 s). « Réessayer » renvoie la même chose et reçoit encore 409. Rouvrir l'article affiche « gardé, à envoyer », ce qui est faux. Après rechargement, la question vient et ses deux boutons marchent. Cause : `file.js::suiviDe` ne contient que les clés ; un geste gardé puis refusé garde la même, la feuille n'est pas relue. Correction : mettre l'état (gardé ou refusé) dans la chaîne.
 - **B. Refus illisible dans l'en-tête, à 390 px.** « Finir plus tard » (x 262 à 374, y 71 à 119) couvre le titre (jusqu'à 319) et la raison du refus, qui sort aussi de l'écran (392 pour 390). On ne lit ni l'article ni la raison. Correction : sortir le cadre des refus de la ligne du bouton.
+
+## Relecture 3 : FIDÈLE
+
+Tête 5a4a07fa3f, port 5310, vrai Chromium, planche recapturée et mesurée des deux côtés. Serveur toujours simulé.
+
+- **Visuel.** Aucun écart au-dessus de 2 px. Les vignettes de « Ensuite » sont celles de la planche.
+- **A corrigé.** Sans recharger, la question « Garder 4 / Prendre 3 » vient au retour du réseau, sur un autre article, sur le même, et quand tout est compté. « Garder 4 » : 1 PATCH, base 4, Karim. « Prendre 3 » : second PATCH avec le compte montré, base 3. Le refus disparaît ensuite.
+- **B corrigé.** Avec un refus, à 390 px : « Finir plus tard » y 8 à 56, cadre du refus y 64 à 204, x 16 à 374. À 360 px : cadre x 16 à 344, texte jusqu'à 330. Rien ne se couvre, tout se lit.
+
+Remarque : la phrase de la question touche le haut de sa bande, sans marge. Le cadre « Réessayer / Abandonner » reste affiché en même temps que la question.

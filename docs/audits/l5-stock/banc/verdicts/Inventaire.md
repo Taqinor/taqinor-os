@@ -1,4 +1,4 @@
-# Inventaire (bureau) : PROCHE
+# Inventaire (bureau) : FIDÈLE (relecture 3, un défaut de comportement reste)
 
 Relu au banc, port 5310, commit 9e895ee625. Mesures prises des deux côtés, 1440 × 900. Le reste est à 2 px près.
 Serveur simulé d'après `services_comptage.py` (branche `claude/l5-stock-lot1`), pas le vrai serveur.
@@ -57,3 +57,22 @@ Tête b6102570ff, port 5310, vrai Chromium, planche recapturée et mesurée des 
 - **B. BLOQUANT. Un compte refusé après coup reste dit « Gardé, à envoyer ».** 3 saisi hors ligne, Karim compte 4, le réseau revient : 409. L'écran du bureau ne montre ni refus ni question (attendu 8 s). Elle vient seulement après un rechargement ou un autre compte enregistré. Rien n'est écrasé, mais l'écran affirme un faux état. Cause : `file.js::suiviDe` ne contient que les clés ; un geste qui passe de `gardes` à `refuses` garde la même, donc `useComptage` ne relit pas. Correction : mettre l'état (gardé ou refusé) dans la chaîne.
 
 Remarque : un nom de personne très long est coupé sans points dans la colonne État.
+
+## Relecture 3 : FIDÈLE à la planche, un défaut de comportement reste
+
+Tête 5a4a07fa3f, port 5310, vrai Chromium, planche recapturée et mesurée des deux côtés. Serveur toujours simulé.
+
+- **Visuel.** Aucun écart au-dessus de 2 px. Les vignettes (disjoncteurs DC et AC, parafoudre, sectionneur, deux compteurs) sont celles de la planche. Restent des données servies ou non servies : « à compter », « 2e compte », « Rangé ailleurs », et la légende faite des noms courts servis.
+- **A corrigé.** « Garder 9 » ferme la case ; clics ensuite : 1 seul PATCH, base 9, Karim. « Prendre 5 » : second PATCH avec le compte montré, base 5.
+- **B corrigé.** Au retour du réseau, sans recharger : la question vient, la ligne montre 4, Karim, et plus « Gardé, à envoyer ». « Garder 4 » et « Prendre 3 » marchent.
+- **La question à 1440 × 900**, feuille en haut : bandeau x 120 à 1020, y 236 à 296, sur une ligne, boutons de 44 px. À 1180 × 820, un nom de 87 caractères tient dans le bandeau.
+
+### C. À corriger. La question reste hors de vue quand la feuille a défilé
+Le bandeau est posé en haut de la feuille, qui défile, et rien ne le ramène à l'écran.
+- 1180 × 820, 12 articles, saisie du sectionneur : bandeau à y 100 à 160, alors que la feuille commence à 180. Il est invisible.
+- 1440 × 900, 60 articles, refus en direct sur le dernier : bandeau à y −2206. Invisible aussi.
+
+La personne tape 3, la ligne affiche le nombre de Karim, et rien à l'écran ne dit que son 3 n'est pas gardé. Rien n'est écrasé. Correction : `Feuille.jsx`, garder le bandeau collé en haut de la feuille (`position: sticky`) ou le ramener à la vue. Ce défaut existait déjà ; je ne l'avais pas vu en relecture 2.
+
+### Autres planches
+Produits, Fiche, Main, TelProduit, TelAccueil et Demarrage, recapturées ici et comparées point par point à celles de l'assemblage : aucune différence. Les nouvelles règles de `genreArticle.js` n'y changent rien.
