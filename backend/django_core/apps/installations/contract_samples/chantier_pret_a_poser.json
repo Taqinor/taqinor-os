@@ -81,7 +81,8 @@
       "date_fin": "2026-12-24",
       "commencee": false,
       "jour": null,
-      "periode": null
+      "periode": null,
+      "par_intervention": true
     },
     "prochaine_action": {
       "cle": "poser",
@@ -247,7 +248,8 @@
       "date_fin": "2026-12-24",
       "commencee": false,
       "jour": null,
-      "periode": null
+      "periode": null,
+      "par_intervention": true
     },
     "prochaine_action": {
       "cle": "poser",
@@ -492,7 +494,8 @@
         "n": 2,
         "total": 4
       },
-      "periode": null
+      "periode": null,
+      "par_intervention": true
     }
   },
   "exemple_client_a_confirmer": {
@@ -573,7 +576,8 @@
       "date_fin": "2026-12-24",
       "commencee": false,
       "jour": null,
-      "periode": null
+      "periode": null,
+      "par_intervention": true
     },
     "prochaine_action": {
       "cle": "confirmer_pose",
