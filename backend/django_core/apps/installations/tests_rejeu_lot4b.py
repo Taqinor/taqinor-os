@@ -726,6 +726,17 @@ class ProchainPassageTests(SimpleTestCase):
             pk=pk, date_prevue=jour, type_intervention=genre, statut=statut, date_realisee=None,
             arrivee_site_le=None, fenetre_debut=None, fenetre_fin=None), **champs})
 
+    def test_la_visite_annoncee_dit_son_objet(self):
+        from apps.installations import suivi_client
+        periode = {'debut': None, 'fin': None, 'faite': False, 'en_cours': {}}
+        for genre, annonce in (('raccordement', 'Raccordement prévu'), ('pose', 'Pose prévue'),
+                               ('mise_en_service', 'Mise en service prévue'), ('controle', 'Contrôle prévu')):
+            visite = Intervention(pk=1, date_prevue=self.JOUR, type_intervention=genre)
+            with mock.patch.object(Intervention.objects, 'filter', return_value=[visite]), \
+                    mock.patch.object(suivi_client, 'aujourd_hui_local', return_value=self.JOUR):
+                dit = suivi_client._prochain_passage(SimpleNamespace(company_id=1), periode)
+            self.assertEqual((dit['libelle'], dit['annonce']), (str(Intervention.Type(genre).label), annonce))
+
     def test_pose_planifiee_en_cours_faite(self):
         dimanche, lundi = date(2026, 12, 27), date(2026, 12, 28)
         pose = self._visite(1, dimanche)

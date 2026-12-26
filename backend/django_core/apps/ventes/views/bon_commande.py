@@ -54,6 +54,20 @@ def _exiger_devis_du_bc(devis, client):
             'Le client du bon de commande doit être celui du devis.')
 
 
+def _effet_changement_bc(bc, valides):
+    """Phrase de la boîte « Passer outre » : ce que le changement fera au bon,
+    selon qu'il aura ou non un devis après le geste."""
+    devis = valides.get('devis', bc.devis)
+    if devis is None:
+        return ('Ce bon de commande n’aura aucun devis : ni total ni lignes '
+                'à reprendre.')
+    if devis.pk != bc.devis_id:
+        return ('Le bon de commande reprend le total et les lignes de son '
+                'nouveau devis.')
+    return ('Le devis, le total et les lignes du bon de commande ne changent '
+            'pas. Un client différent de celui du devis sera refusé.')
+
+
 def _dependances_bc(bc):
     """Passe-outre du directeur (03/12/2026) — ce qui DÉPEND d'un bon de
     commande et retient sa suppression ou son changement de devis : tout ce
@@ -451,8 +465,7 @@ class BonCommandeViewSet(OrdreTotalMixin, CompanyScopedModelViewSet):
                 raise passe_outre.refus(
                     {'detail': phrase, 'champs_refuses': sorted(figes)},
                     self.request,
-                    effet='Le bon de commande reprend le total et les lignes '
-                          'de son nouveau devis.')
+                    effet=_effet_changement_bc(bc, serializer.validated_data))
             trace = {
                 'geste': 'Changement de %s du bon de commande %s (« %s »)' % (
                     ' et '.join(sorted(figes)), bc.reference,

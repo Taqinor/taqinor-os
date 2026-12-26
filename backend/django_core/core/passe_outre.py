@@ -171,7 +171,10 @@ def tracer(objet, geste, *, request=None, user=None,
            action='update', changes=None, motif=None):
     """Une ligne au journal d'activité : qui a passé outre quoi, sur quel
     objet. ``changes`` : ``[{"field", "old", "new"}]`` quand le geste modifie
-    des valeurs. Jamais bloquant (le journal est écrit au mieux)."""
+    des valeurs. ``motif`` : à défaut, celui que le Directeur a écrit dans le
+    dialogue (``motif_ecrit``). Jamais bloquant (le journal est écrit au
+    mieux)."""
+    motif = motif or motif_ecrit(request)
     acteur = _utilisateur(request, user)
     # Sans acteur connu ici, le journal le résout lui-même depuis la requête.
     qui = {} if acteur is None else {'user': acteur}
@@ -190,12 +193,11 @@ def franchir(corps, *, request=None, user=None, objet=None, geste='',
     Passe-outre accordé → écrit la ligne de journal et rend ``True`` : la
     garde laisse passer. Sinon lève le 409 ``ConflitEtat`` de ``corps``,
     marqué pour un Directeur (avec ``effet``, la conséquence annoncée).
-    ``motif`` : le motif du Directeur ; à défaut, celui qu'il a écrit dans le
-    dialogue (``motif_ecrit``, corps de la requête). Inscrit par ``tracer``
-    dans la même forme que partout (« … — motif : … ») quand il existe ;
-    jamais exigé : sans motif, le passe-outre passe et la ligne n'en porte pas."""
+    ``motif`` : le motif du Directeur ; à défaut, ``tracer`` lit celui qu'il a
+    écrit dans le dialogue et l'inscrit dans la même forme que partout
+    (« … — motif : … ») ; jamais exigé : sans motif, le passe-outre passe et la ligne n'en porte pas."""
     if not accorde(request, user):
         raise refus(corps, request, user, code, effet)
     tracer(objet, geste, request=request, user=user, action=action,
-           changes=changes, motif=motif or motif_ecrit(request) or None)
+           changes=changes, motif=motif)
     return True
