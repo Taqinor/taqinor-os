@@ -155,7 +155,8 @@ def build_stage_event(company, lead_id, new_stage, *, old_stage=None, now=None):
     if ids.get('is_erased'):  # AACQ21 — lead effacé : aucun envoi à Meta
         return {'eligible': False, 'reason': 'erased',
                 'event': None, 'match_quality': {}}
-    if ids.get('is_opposed'):  # AMSG10 — opposé : aucun envoi à Meta
+    # AMSG10 opposé, et PEM25 fiche d'exemple : aucun envoi à Meta.
+    if ids.get('is_opposed'):
         return {'eligible': False, 'reason': 'opposed',
                 'event': None, 'match_quality': {}}
     if not ids['is_meta_origin']:
@@ -333,7 +334,8 @@ def build_appointment_event(company, lead_id, appointment_id, statut, *,
     if ids.get('is_erased'):  # AACQ21 — lead effacé : aucun envoi à Meta
         return {'eligible': False, 'reason': 'erased',
                 'event': None, 'match_quality': {}}
-    if ids.get('is_opposed'):  # AMSG10 — opposé : aucun envoi à Meta
+    # AMSG10 opposé, et PEM25 fiche d'exemple : aucun envoi à Meta.
+    if ids.get('is_opposed'):
         return {'eligible': False, 'reason': 'opposed',
                 'event': None, 'match_quality': {}}
     if not ids['is_meta_origin']:
