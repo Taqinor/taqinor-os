@@ -104,7 +104,7 @@ function Ecran() {
       {!commande && <Liste reception={reception} />}
       {commande && (fait ? <Resultat reception={reception} telephone />
         : attente || refus ? <EnAttente reception={reception} telephone />
-          : bloque ? <Bloque reception={reception} /> : <Saisie reception={reception} />)}
+          : bloque ? <Bloque reception={reception} /> : <Saisie key={reception.essai} reception={reception} />)}
     </div>
   )
 }

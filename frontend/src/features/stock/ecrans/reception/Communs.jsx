@@ -159,7 +159,7 @@ function ABrouillon({ reception, brouillons, texte }) {
 }
 
 export function Messages({ reception }) {
-  const { erreur, erreurSaisie, garde, partie, perimes, autres, avis, photosOubliees, conflit, ici, relireTout } = reception
+  const { erreur, erreurSaisie, garde, partie, perimes, autres, avis, photosOubliees, conflit, relireTout } = reception
   const noms = (liste) => liste.map((p) => p.reference).join(', ')
   return (
     <>
@@ -173,7 +173,7 @@ export function Messages({ reception }) {
       {avis && <p className="rec-alerte" role="status">{avis}</p>}
       {(erreurSaisie || erreur) && <p className="rec-alerte" role="alert">{erreurSaisie || erreur}</p>}
       {conflit && <button type="button" className="st-bouton st-bouton--lien" onClick={relireTout}>Relire (vos nombres seront remplacés)</button>}
-      {garde && <p className="rec-alerte" role="status">{`Sans réseau : gardé ${ici}. La réception reste à valider.`}</p>}
+      {garde && <p className="rec-alerte" role="status">{garde}</p>}
     </>
   )
 }

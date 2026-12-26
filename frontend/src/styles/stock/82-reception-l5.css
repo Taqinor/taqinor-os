@@ -114,6 +114,9 @@
 .stock-l5 .rec-autre__recherche input { box-sizing: border-box; width: 100%; height: 44px; min-height: 0; padding: 0 14px; border: 1px solid var(--st-contour); border-radius: 12px; background: var(--st-surface); font: 14px var(--st-police); color: var(--st-texte); }
 .stock-l5 .rec-autre__recherche ul { list-style: none; margin: 0; padding: 0; }
 .stock-l5 .rec-autre__recherche li button { width: 100%; min-height: 48px; display: flex; align-items: center; gap: 10px; padding: 4px 8px; border: 0; border-bottom: 1px solid var(--st-filet-2); background: transparent; font: 600 14px var(--st-police); text-align: left; color: var(--st-texte); cursor: pointer; }
+.stock-l5 .rec-autre__recherche li button:disabled { color: var(--st-texte-2); cursor: default; }
+.stock-l5 .rec-autre__recherche li button span { display: flex; flex-direction: column; }
+.stock-l5 .rec-autre__recherche li small { font-weight: 500; font-size: 13px; }
 .stock-l5 .rec-autre__decision { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .stock-l5 .rec-autre__decision > div { display: flex; gap: 8px; }
 .stock-l5 .rec-autre__decision .st-bouton { min-height: 48px; }

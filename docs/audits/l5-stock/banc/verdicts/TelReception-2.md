@@ -62,3 +62,23 @@ Planche recapturée à 390 : deux vignettes, « Photo » et « Numéro : 1 sur 2
 360x740 : rien ne déborde. « Numéro » passe seul sur la ligne suivante et « Valider » sur deux lignes, tout reste lisible et visible, 12 abîmés, 4 photos et 30 lignes compris.
 
 Non couvert : vrai téléphone, vrai appareil photo, serveur réel.
+
+## Relecture 4 (5643b18b19, contrat 367ed5950d)
+
+**Planche : FIDÈLE** à 390, tout ce qu'elle montre est à sa place. Mêmes défauts et mêmes preuves que `Reception-2.md`, sauf ci-dessous.
+
+| Point | Verdict | Preuve |
+|---|---|---|
+| Place de « Garder en brouillon » | ok | absent de la planche, sous la barre du bas à l'ouverture (776 à 824 sur 844). Au bout du défilement (56 px à 390, 160 px à 360), entièrement visible et touchable. Rien ne dit qu'il existe avant de défiler |
+| « Garder » hors ligne | ok | refusé clairement : « Sans réseau : le brouillon ne se garde pas » ; pas de double brouillon ici |
+| « Valider » hors ligne avec un article non commandé | ok | gardé, parti une fois, « Garder » et « Rendre » proposés au retour |
+| Article non commandé seul, hors ligne | non-fait | « Elle partira au retour du réseau », puis 400 au retour ; « Réessayer » ne peut pas réussir, il faut « Abandonner » et ressaisir |
+| Collègue, à « Valider » | non-fait | `modifiee_le_lu` non envoyé, saisie du collègue remplacée |
+| Réponse perdue au PATCH, puis autre nombre | partiel | 409 contre soi-même |
+| Article déjà commandé choisi | non-fait | 400 |
+| Nombre refusé puis « Relire » | non-fait | « 1.5 » affiché, bouton actif à 50 |
+| 70, 71, 70 ; double appui ; numéros ; retiré ; 188 | ok | rejoué au téléphone |
+
+360x740 : rien ne déborde, avec l'article non commandé et la recherche ouverte.
+
+Non couvert : vrai téléphone, vrai serveur.

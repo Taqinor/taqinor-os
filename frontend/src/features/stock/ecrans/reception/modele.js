@@ -129,7 +129,7 @@ export const lignesDuBrouillon = (brouillon) => (brouillon.lignes ?? []).map((x)
 })
 
 export const signature = (lignes) => JSON.stringify(lignes.map((x) => [
-  x.ligne_commande, x.quantite, x.numeros_serie ?? [], x.abimes ? [x.abimes.quantite, x.abimes.suite, x.abimes.attente, x.abimes.numeros_serie] : null,
+  x.ligne_commande, nombre(x.quantite), x.numeros_serie ?? [], x.abimes ? [nombre(x.abimes.quantite), x.abimes.suite, x.abimes.attente, x.abimes.numeros_serie] : null,
 ]).sort((a, b) => a[0] - b[0]))
 
 /** Les photos déjà au serveur pour les abîmés de cette ligne du brouillon. */

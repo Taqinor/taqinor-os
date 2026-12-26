@@ -113,3 +113,30 @@ Planche recapturée : vignettes affichées, mêmes nombres, mêmes textes. Reste
 `Reception.test.jsx` : 22 sur 22. E, F, K et L n'ont pas de test.
 
 OPTIONNEL : « Valider » reste actif quand un nombre est refusé (70 et « 1.5 » abîmés : envoie 70 sans abîmé ; l'écran et le bouton le disent). « Gardez-les sur le téléphone » s'affiche aussi au bureau.
+
+## Relecture 4 (5643b18b19, contrat 367ed5950d)
+
+Simulateur mis à la forme de `contract_samples/reception_abimes.json`. Les 400 et 409 sont ceux du code du lot 2 (`corps_achats.py`, `autres_reception.py`, `brouillon_reception.py`) ; aucun essai sur un vrai serveur.
+
+**Planche : FIDÈLE.** Ligne des numéros à la même place que la planche (écart nul), « Autre chose est arrivé » 3 px plus bas. 1180x820 : rien ne déborde.
+
+| Point | Verdict | Preuve |
+|---|---|---|
+| 70, 71, 70 | ok | 1 POST puis 2 PATCH, même id, à 70 ; quatrième appui identique : rien n'est écrit |
+| Collègue, au PATCH | ok | 409 affiché (qui, quand), rien d'écrasé, « Relire » |
+| Collègue, à « Valider » | non-fait | `useReception.js::recevoir` envoie `brouillon` sans `modifiee_le_lu` : les 50 du collègue sont remplacés par 70 sans un mot. Le 409, s'il arrive, est bien affiché |
+| Deux « Garder » hors ligne, sans brouillon | non-fait | 30 puis 31 : deux POST, deux brouillons. « Valider » part sans `brouillon` : les deux restent ouverts après la réception et peuvent être reçus en plus |
+| Hors ligne sur un brouillon : 71 puis 72 | non-fait | 71 passe, 72 est refusé en 409 (même `modifiee_le_lu`). L'écran dit encore « gardé sur cet appareil » ; rouvert : 71, aucun refus affiché |
+| Réponse perdue au PATCH | partiel | même nombre : rejoué, ok. Autre nombre (69) : 409 contre soi-même, il faut « Relire » et retaper |
+| Article non commandé seul | non-fait | `receptions: []` ou `lignes: []` : 400. L'écran propose pourtant « Valider : rien en stock » et affiche « Receptions : Assurez-vous que ce champ a au moins 1 élément. » |
+| Avec le reste, numéros de série, retiré | ok | rouvert intact (`autres[].nom` lu), retiré : `autres: []`, 3 numéros pour 2 refusés |
+| Article déjà commandé choisi dans la recherche | non-fait | dit « Pas sur la commande », puis 400 du serveur : toute la validation est bloquée jusqu'à « Retirer » |
+| « Garder » / « Rendre », double appui | ok | vrai double clic et double toucher : un POST, « Noté » |
+| Décision hors ligne ou réponse perdue | ok | une seule décision au retour |
+| Nombre refusé | ok | « Valider » et « Garder » éteints, message |
+| Nombre refusé puis « Relire » | non-fait | le champ montre encore « 1.5 », le bouton actif dit « Valider : 50 panneaux » (`commun/Pieces.jsx::Compteur`) |
+| 188 abîmés | ok | 40 px pour 40 |
+
+`Reception.test.jsx` et `Reception.relecture3.test.jsx` : 29 sur 29.
+
+À dire : « Garder » fait entrer l'article en stock (`trop_recu.py::_entrer`) et ses numéros de série ne sont pas enregistrés ; l'écran dit seulement « Noté : à garder. ».

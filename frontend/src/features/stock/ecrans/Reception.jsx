@@ -123,7 +123,7 @@ function Ecran() {
       {!commande && <Liste reception={reception} />}
       {commande && (fait ? <Resultat reception={reception} />
         : attente || refus ? <EnAttente reception={reception} />
-          : bloque ? <section className="st-carte rec-liste"><Bloque reception={reception} /></section> : <Saisie reception={reception} />)}
+          : bloque ? <section className="st-carte rec-liste"><Bloque reception={reception} /></section> : <Saisie key={reception.essai} reception={reception} />)}
     </div>
   )
 }

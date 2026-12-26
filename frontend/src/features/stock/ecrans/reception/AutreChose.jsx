@@ -12,7 +12,7 @@ import { nomAutre, suivi } from './modele'
 
 /* Stock L5 — « Autre chose est arrivé » : ce qui n'est sur aucune ligne de la commande. Rien n'en entre en stock ;
    après validation on dit « garder » ou « rendre ». */
-function Recherche({ choisir }) {
+function Recherche({ choisir, commandes }) {
   const [texte, setTexte] = useState('')
   const q = texte.trim()
   const lire = useCallback(() => lectures.produits({ search: q }), [q])
@@ -28,7 +28,12 @@ function Recherche({ choisir }) {
       {articles.length > 0 && (
         <ul>
           {articles.map((p) => (
-            <li key={p.id}><button type="button" onClick={() => choisir(p)}><Vignette produit={p} taille={40} /><span>{nomAutre({ article: p })}</span></button></li>
+            <li key={p.id}>
+              <button type="button" disabled={commandes.has(p.id)} onClick={() => choisir(p)}>
+                <Vignette produit={p} taille={40} />
+                <span>{nomAutre({ article: p })}{commandes.has(p.id) && <small>Déjà sur la commande</small>}</span>
+              </button>
+            </li>
           ))}
         </ul>
       )}
@@ -38,7 +43,8 @@ function Recherche({ choisir }) {
 }
 
 export default function AutreChose({ reception, telephone = false }) {
-  const { enPlus, setEnPlus, signalerRefus } = reception
+  const { enPlus, setEnPlus, signalerRefus, bc } = reception
+  const commandes = new Set((bc?.lignes ?? []).map((l) => l.produit))
   const [cherche, setCherche] = useState(false)
   const changer = (produit, valeurs) => setEnPlus((liste) => liste.map((a) => (a.produit === produit ? { ...a, ...valeurs } : a)))
   const choisir = (p) => {
@@ -64,7 +70,7 @@ export default function AutreChose({ reception, telephone = false }) {
           )}
         </div>
       ))}
-      {cherche && <Recherche choisir={choisir} />}
+      {cherche && <Recherche choisir={choisir} commandes={commandes} />}
       <button type="button" className="rec-autre__ouvrir" aria-expanded={cherche} onClick={() => setCherche(!cherche)}>
         <Icone nom="plus" taille={telephone ? 18 : 16} trait={2.2} />Autre chose est arrivé
       </button>
@@ -72,7 +78,7 @@ export default function AutreChose({ reception, telephone = false }) {
   )
 }
 
-const DECIDE = { garder: 'Noté : à garder.', rendre: 'Noté : à rendre.' }
+const DECIDE = { garder: 'Noté : à garder. Ses numéros de série ne sont pas encore enregistrés au stock.', rendre: 'Noté : à rendre.' }
 
 /** Après validation : ce qui est arrivé sans être commandé, à garder ou à rendre (a-verifier/<id>/regler/). */
 export function TropSansCommande({ trop, annule = false }) {
