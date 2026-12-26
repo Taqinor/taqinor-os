@@ -1,1 +1,39 @@
-/* Stock L5 — rendre-telephone. */
+/* Stock L5 — rendre-telephone (tête, pied et volets : 85-charger-telephone-l5.css). */
+.stock-l5 .st-ren > .st-geste__defile { margin-top: 8px; padding-bottom: 8px; }
+.stock-l5 .st-ren__bilan { box-sizing: border-box; display: block; width: auto; margin: 0 16px; padding: 8px; border-radius: 20px; background: var(--st-surface); box-shadow: 0 8px 24px rgba(12, 19, 53, 0.07), 0 1px 2px rgba(12, 19, 53, 0.06); }
+.stock-l5 .st-ren__bilan :is(thead, tbody) { display: block; }
+.stock-l5 .st-ren__bilan tr { display: flex; align-items: center; }
+.stock-l5 .st-ren__bilan thead tr { height: 22px; }
+.stock-l5 .st-ren__bilan tbody tr { box-sizing: border-box; min-height: 26px; border-top: 1px solid rgba(12, 19, 53, 0.08); }
+.stock-l5 .st-ren__bilan :is(th, td) { box-sizing: border-box; margin: 0; padding: 0; border: 0; background: transparent; font-size: 13px; font-weight: 400; line-height: 18px; letter-spacing: 0; text-transform: none; text-align: right; color: var(--st-texte-2); }
+.stock-l5 .st-ren__bilan thead th { color: var(--st-texte-3); }
+.stock-l5 .st-ren__bilan :is(th, td):nth-child(1) { flex: 1; min-width: 0; }
+.stock-l5 .st-ren__bilan :is(th, td):nth-child(2) { width: 66px; }
+.stock-l5 .st-ren__bilan :is(th, td):nth-child(3) { width: 62px; }
+.stock-l5 .st-ren__bilan :is(th, td):nth-child(4) { width: 72px; padding-right: 6px; }
+.stock-l5 .st-ren__bilan thead th:nth-child(4) { font-weight: 700; color: var(--st-texte); }
+.stock-l5 .st-ren__bilan tbody th { padding-left: 4px; overflow-wrap: anywhere; text-align: left; color: var(--st-texte); }
+.stock-l5 .st-ren__bilan td:nth-child(4) { font-size: 15px; font-weight: 500; color: var(--st-texte-3); }
+.stock-l5 .st-ren__bilan td:nth-child(4)[data-reste='true'] { font-weight: 700; color: var(--st-texte); }
+
+.stock-l5 .st-ren__carte { box-sizing: border-box; min-height: 180px; margin: 10px 16px 0; padding: 12px; border-radius: 20px; background: var(--st-surface); box-shadow: 0 8px 24px rgba(12, 19, 53, 0.07), 0 1px 2px rgba(12, 19, 53, 0.06); }
+.stock-l5 .st-ren__article { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+.stock-l5 .st-ren__article h2 { margin: 0; font: 700 15px/20px var(--st-police); letter-spacing: 0; color: var(--st-texte); }
+.stock-l5 .st-ren__article p { margin: 0; font-size: 13px; line-height: 18px; color: var(--st-texte-2); }
+.stock-l5 .st-ren__combien { display: flex; align-items: center; gap: 8px; height: 48px; margin-top: 8px; }
+.stock-l5 .st-ren__combien > span { flex: 1; min-width: 0; }
+.stock-l5 .st-ren__combien strong { display: block; font-size: 15px; font-weight: 600; line-height: 20px; }
+.stock-l5 .st-ren__combien span span { display: block; font-size: 13px; line-height: 18px; color: var(--st-texte-3); }
+.stock-l5 .st-ren__pas { flex: none; display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; padding: 0; border: 1.5px solid var(--st-texte-2); border-radius: 14px; background: var(--st-surface); color: var(--st-texte); }
+.stock-l5 .st-ren__pas:disabled { border-color: rgba(12, 19, 53, 0.08); background: var(--st-fond); color: rgb(169 173 192); }
+.stock-l5 .st-ren__qte { flex: none; width: 56px; height: 48px; padding: 0; border: 1.5px solid rgb(154 160 187); border-radius: 12px; background: var(--st-surface); font: 700 18px/45px var(--st-titre); color: var(--st-texte); }
+.stock-l5 .st-ren__qte[data-metre='true'] { width: 168px; }
+.stock-l5 .st-ren__qte small { margin-left: 4px; font: 600 13px var(--st-police); color: var(--st-texte-2); }
+.stock-l5 .st-ren__etats { display: flex; gap: 8px; margin-top: 8px; }
+.stock-l5 .st-ren__etats button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; height: 48px; padding: 0; border: 1.5px solid rgb(154 160 187); border-radius: 14px; background: var(--st-surface); font: 600 15px var(--st-police); color: var(--st-texte); }
+.stock-l5 .st-ren__etats button[aria-pressed='true'] { border-color: var(--st-ok); background: var(--st-ok-fond); font-weight: 700; color: rgb(23 102 74); }
+.stock-l5 .st-ren__etats button[data-etat='abime'][aria-pressed='true'] { border-color: var(--st-texte); background: var(--st-fond); color: var(--st-texte); }
+.stock-l5 .st-ren__note { margin: 8px 0 0; font-size: 13px; color: var(--st-texte-2); }
+.stock-l5 .st-ren__autre { box-sizing: border-box; width: calc(100% - 32px); height: 48px; margin: 8px 16px 0; gap: 8px; border-radius: 14px; font-size: 15px; font-weight: 600; }
+.stock-l5 .st-ren__pied { height: 106px; }
+.stock-l5 .st-ren__pied > strong { top: 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
