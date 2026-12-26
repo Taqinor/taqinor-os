@@ -242,4 +242,4 @@ def annuler_un_import(*, company, user, pk):
     lot.save(update_fields=['annule_par', 'annule_le', 'updated_at'])
     if not ImportDemarrage.objects.filter(company=company, annule_le__isnull=True, ecrits__gt=0).exists():
         noter_etape(company, user, EtapeDemarrage.Cle.ARTICLES)
-    return lot, len(articles)
+    return lot, len(retires)
