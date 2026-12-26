@@ -10134,7 +10134,7 @@ decisions:
     date: "2026-12-25"
     source: "fondateur, réponse au questionnaire de l'orchestrateur du 25/12/2026 (« Avertir, laisser terminer »)"
     taches: [ACHT2001]
-  - id: D-CHL5-77
+  - id: D-CHL5-84
     question: "Un Administrateur devient Directeur en accordant l'accès d'urgence à un second compte qu'il contrôle : que donne l'accès d'urgence ?"
     options:
       - cle: droits_administrateur
@@ -10147,7 +10147,7 @@ decisions:
     date: "2026-12-26"
     source: "fondateur, réponse au questionnaire de la session de construction du 26/12/2026 (« Droits d'Administrateur »)"
     taches: [ASEC97]
-  - id: D-CHL5-78
+  - id: D-CHL5-85
     question: "Qui peut retirer le rôle « Directeur » à un compte ?"
     options:
       - cle: directeur_seulement

@@ -453,7 +453,7 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
         tenant, ou le rôle Administrateur local, pour escalader un compte."""
         request = self.context.get('request')
         actor = getattr(request, 'user', None)
-        if self.instance is not None and actor is not None:  # D-CHL5-78
+        if self.instance is not None and actor is not None:  # D-CHL5-85
             exiger_retrait_directeur(actor, self.instance, value)
         if value is None:
             return value

@@ -88,4 +88,4 @@ def _exiger_revocation_permise(acteur, cible):
     if cible.est_dernier_proprietaire():
         raise PermissionDenied('Impossible de rétrograder le dernier propriétaire : '
                                "le système doit toujours garder un administrateur.")
-    exiger_retrait_directeur(acteur, cible, role_utilisateur(cible.company))  # D-CHL5-78
+    exiger_retrait_directeur(acteur, cible, role_utilisateur(cible.company))  # D-CHL5-85

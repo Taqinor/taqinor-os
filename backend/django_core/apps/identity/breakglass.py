@@ -55,7 +55,7 @@ def grant_break_glass(*, target, motif, duree_minutes, accorde_par):
         role_legacy_avant=target.role_legacy or '',
         role_id_avant=str(target.role_id or ''),
     )
-    # D-CHL5-77 — le rôle « Administrateur », jamais « aucun rôle » (qui vaut
+    # D-CHL5-84 — le rôle « Administrateur », jamais « aucun rôle » (qui vaut
     # Directeur). Un Directeur dépanné garde le sien.
     role = None if est_directeur(target) else role_administrateur(company)
     if role is not None:
@@ -73,7 +73,7 @@ def _role_pose_par(grant, target):
     """Le compte porte-t-il encore le rôle posé par CET octroi ? Un Directeur
     n'en a pas reçu, et un rôle changé depuis à la main reste."""
     avant = role_for_company(grant.role_id_avant, target.company_id)
-    if target.role_id is None:  # octroi d'avant D-CHL5-77, ou propriétaire hérité
+    if target.role_id is None:  # octroi d'avant D-CHL5-84, ou propriétaire hérité
         return bool(grant.role_id_avant) or grant.role_legacy_avant != 'admin'
     if avant is not None and CODE_DROIT in (avant.permissions or []):
         return False

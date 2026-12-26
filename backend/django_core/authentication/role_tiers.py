@@ -143,7 +143,7 @@ def peut_gerer(acteur, cible):
     return True, None
 
 
-# D-CHL5-78 — retirer le rôle « Directeur ».
+# D-CHL5-85 — retirer le rôle « Directeur ».
 CODE_RETRAIT_DIRECTEUR = 'retrait_directeur'
 REFUS_RETRAIT_DIRECTEUR = (
     'Seul un Directeur peut retirer le rôle « Directeur » : demandez à un '

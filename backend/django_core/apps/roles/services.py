@@ -45,7 +45,7 @@ def apply_role_to_user(user, role_id) -> bool:
     if passe_outre.attribution_refusee(None, role):
         logger.warning('Rôle « %s » non attribué : %s', role.nom, passe_outre.REFUS_ATTRIBUTION)
         return False
-    if refus := refus_retrait_directeur(None, user, role):  # D-CHL5-78
+    if refus := refus_retrait_directeur(None, user, role):  # D-CHL5-85
         logger.warning('Compte %s laissé Directeur : %s', user.pk, refus)
         return False
     # NTSEC20 — séparation des tâches : une règle SoD CRITIQUE bloque
@@ -73,7 +73,7 @@ def role_utilisateur(company):
 
 def role_administrateur(company):
     """LE rôle « Administrateur » de ``company``, posé par un accès d'urgence
-    (D-CHL5-77). ``None`` sans société."""
+    (D-CHL5-84). ``None`` sans société."""
     from .permissions_registre import ADMIN_PERMISSIONS
     return _role_systeme(company, 'Administrateur', ADMIN_PERMISSIONS)
 
@@ -93,7 +93,7 @@ def remove_role_from_user(user, role_id, acteur=None) -> bool:
     Le modèle ``CustomUser`` ne porte qu'UN rôle : retirer = repasser au rôle
     « Utilisateur » de la société (APFS47, jamais « aucun rôle ») uniquement
     quand le rôle courant est bien celui demandé. Renvoie ``True`` si un
-    retrait a eu lieu, sinon ``False``. D-CHL5-78 : sans ``acteur`` (annuaire
+    retrait a eu lieu, sinon ``False``. D-CHL5-85 : sans ``acteur`` (annuaire
     externe), le rôle du Directeur ne se retire pas.
     """
     if user is None or not getattr(user, 'pk', None):

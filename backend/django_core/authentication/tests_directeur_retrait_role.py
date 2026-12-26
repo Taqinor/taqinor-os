@@ -1,4 +1,4 @@
-"""D-CHL5-77 / D-CHL5-78 (Reda, 26/12/2026) — l'accès d'urgence donne les droits
+"""D-CHL5-84 / D-CHL5-85 (Reda, 26/12/2026) — l'accès d'urgence donne les droits
 d'Administrateur, et le rôle « Directeur » ne se retire que par un Directeur,
 jamais au dernier."""
 from datetime import timedelta
