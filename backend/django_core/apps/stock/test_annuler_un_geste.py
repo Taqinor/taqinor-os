@@ -72,6 +72,29 @@ class AnnulerUnGesteTests(BaseGestes):
                          'Impossible : 1 de ces 5 « Rail 4,20 m » est sorti de « Camionnette Youssef » entre-temps.')
         self.assertFalse(GesteStock.objects.filter(type='annulation').exists())
 
+    def test_annuler_ne_prend_pas_ce_que_des_chantiers_doivent_encore_rendre(self):
+        def sortir(quantite):
+            return self.poster('sortir/', {'source': self.van.pk, 'installation': self.villa.pk, 'lignes': [
+                {'produit': self.rail.pk, 'quantite': quantite}]})
+
+        premier = self.charger([(self.rail, 4)], installation=None).data
+        self.assertEqual(sortir(4).status_code, 201)
+        second = self.charger([(self.rail, 4)]).data
+        refus = self.annuler(premier['id'])
+        self.assertEqual((refus.status_code, refus.data.get('detail')), (
+            409, 'Impossible : 4 de ces 4 « Rail 4,20 m » sont sortis de « Camionnette Youssef » entre-temps.'))
+        self.assertEqual(self.soldes(self.rail), (52, 4, 56))
+        # Le chargement du chantier, lui, se reprend.
+        self.assertEqual(self.annuler(second['id']).status_code, 201)
+        # Une partie seulement est partie : elle est comptée.
+        troisieme = self.charger([(self.rail, 5)], installation=None).data
+        self.assertEqual(self.charger([(self.rail, 3)]).status_code, 201)
+        self.assertEqual(sortir(5).status_code, 201)
+        self.assertEqual(self.charger([(self.rail, 3)]).status_code, 201)
+        refus = self.annuler(troisieme['id'])
+        self.assertIn('2 de ces 5', refus.data.get('detail', ''))
+        self.assertEqual(refus.status_code, 409)
+
     def test_annuler_un_geste_ferme_ses_points(self):
         geste = self.charger([(self.rail, 1)]).data
         ligne = LigneGeste.objects.get(geste_id=geste['id'])

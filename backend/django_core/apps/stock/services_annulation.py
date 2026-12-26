@@ -137,8 +137,18 @@ def _encore_du_chargement(geste):
             for pk, ligne in avec.items()}
 
 
+def _du_aux_chantiers(geste, demandes):
+    """``{article: quantité}`` que des chantiers devraient encore rendre de la
+    camionnette, comme si CE chargement n'avait jamais eu lieu."""
+    from .camionnettes_chargees import portages
+    if geste.type != geste.Type.CHARGEMENT:
+        return {}
+    portes = portages(geste.company, {p.pk for p in demandes}, {geste.destination_id}, sauf_geste=geste)
+    return {produit: sum(portage.par_chantier().values()) for (produit, _lieu), portage in portes.items()}
+
+
 def _exiger_encore_la(geste, demandes, lignes):
-    du_chantier = _encore_du_chargement(geste)
+    du_chantier, du = _encore_du_chargement(geste), _du_aux_chantiers(geste, demandes)
     for produit, quantite in demandes.items():
         repris = quantite
         if geste.destination.is_principal:
@@ -149,6 +159,9 @@ def _exiger_encore_la(geste, demandes, lignes):
             reste, etat = bilan['encore'], POSES if bilan['pose'] else RENDUS if bilan['rendu'] else etat
         elif bilan is not None and reste < repris and bilan['pose'] >= repris - reste:
             etat = POSES
+        elif reste - du.get(produit.pk, 0) < repris <= reste:
+            # Ce qui resterait ne couvrirait plus ce que des chantiers doivent rendre.
+            reste = max(reste - du[produit.pk], 0)
         if reste < repris:
             raise _impossible(repris - reste, repris, produit.nom, etat)
 
