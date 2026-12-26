@@ -114,6 +114,13 @@
 }
 .chantiers-v2 .ch-journee__liens button:disabled { opacity: 0.6; }
 .chantiers-v2 .ch-journee__contact-refus { margin-top: 8px; font-size: 13px; color: var(--ch-navy-detail); }
+/* Arrivée déclarée, statut retenu : ce qui manque, et le geste pour le faire. */
+.chantiers-v2 .ch-journee__retenue { margin-top: 12px; font-size: 14px; line-height: 19px; color: var(--ch-navy-texte); }
+.chantiers-v2 .ch-journee__retenue button {
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; margin-top: 8px;
+  border-radius: var(--ch-rayon-tuile); border: 1px solid color-mix(in srgb, var(--ch-navy-texte) 24%, transparent);
+  background: color-mix(in srgb, var(--ch-navy-texte) 14%, transparent); color: var(--ch-navy-texte); font-size: 15px; font-weight: 600;
+}
 
 /* À faire / Ensuite — listes blanches à lignes. */
 .chantiers-v2 .ch-journee__bloc { display: flex; flex-direction: column; gap: 6px; }

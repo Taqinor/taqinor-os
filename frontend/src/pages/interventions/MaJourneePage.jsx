@@ -75,7 +75,9 @@ import AFaireAujourdhui from '../../features/offlinesync/mobile/AFaireAujourdhui
 import MeteoTerrainCard from '../../features/installations/MeteoTerrainCard'
 import { readCache } from '../../features/offlinesync/readCache'
 import { prefetchRoute } from '../../router/prefetchMap'
-import { etatJournee, finDeJourneeLe, finDuSuivi } from '../../features/installations/terrain/etatJournee'
+import {
+  chargementAConfirmer, declareAujourdhui, estDuJour, etatJournee, finDeJourneeLe, finDuSuivi,
+} from '../../features/installations/terrain/etatJournee'
 import DonneesHorsLigneBanner from '../../features/offlinesync/DonneesHorsLigneBanner'
 import OnboardingTerrain from '../../features/offlinesync/OnboardingTerrain'
 import {
@@ -151,13 +153,15 @@ const HORODATAGE_STATUT = [
  *  - jamais de RECUL automatique (un check-in retapé ne ramène pas « Sur site »
  *    une intervention déjà « Terminée ») — reculer reste une action manuelle ;
  *  - rien si le statut est déjà celui déduit.
+ * « Tout est chargé » confirmé après coup : l'horodatage du jour, refusé jusque-là, compte comme nouveau.
  */
 // eslint-disable-next-line react-refresh/only-export-components -- helper pur co-localisé (D-ENF22)
 export function statutDerive(avant, apres) {
   if (!avant || !apres) return null
   let cible = null
+  const vientDeCharger = chargementAConfirmer(avant) && apres.preparation_confirmee === true
   for (const [champ, statut] of HORODATAGE_STATUT) {
-    if (!avant[champ] && apres[champ]) cible = statut
+    if (apres[champ] && (!avant[champ] || (vientDeCharger && estDuJour(apres[champ])))) cible = statut
   }
   if (!cible || apres.statut === cible) return null
   if (interventionStatusRank(apres.statut) > interventionStatusRank(cible)) return null
@@ -371,14 +375,16 @@ function ChantierEnCours({ stop, onToit, onLigne, gps = null }) {
   const contact = contactSite(stop)
   const tel = contact.href
   const maps = stop.itineraire_url || mapsHref(stop)
-  const surSite = stop.statut === 'sur_site'
+  // Arrivée ou départ déclaré, statut retenu par le serveur : l'écran dit où est l'équipe, puis ce qui retient la suite.
+  const declare = declareAujourdhui(stop)
+  const surSite = (declare?.statut ?? stop.statut) === 'sur_site'
   // ACHT1521 (R5-3) — journée finie : la pastille le dit, plus « Maintenant ».
   const etat = etatJournee(stop)
   const pastille = PASTILLE_JOURNEE[etat]
-    ?? (surSite || stop.statut === 'en_route' ? 'Maintenant' : 'Prochaine intervention')
+    ?? (surSite || declare || stop.statut === 'en_route' ? 'Maintenant' : 'Prochaine intervention')
   // Heure du Maroc (celle des documents), jamais celle du téléphone.
   const heure = (instant) => (instant ? heureMaroc(instant) : null)
-  const debut = surSite ? stop.arrivee_site_le : stop.depart_depot_le
+  const debut = declare?.le ?? (surSite ? stop.arrivee_site_le : stop.depart_depot_le)
   // Arrêt reporté après un retour : l'heure d'avant ce retour est celle d'un autre jour, elle ne se dit pas.
   const dUnAutreJour = !etat && stop.retour_depot_le && new Date(debut) <= new Date(stop.retour_depot_le)
   const depuis = dUnAutreJour ? null : heure(debut)
@@ -450,6 +456,16 @@ function ChantierEnCours({ stop, onToit, onLigne, gps = null }) {
           </div>)}
         {/* ACHT1516 — refus de contact : la phrase du serveur, telle quelle. */}
         {contact.motif && <p id="mj-contact-refus" className="ch-journee__contact-refus">{contact.motif}</p>}
+        {declare && chargementAConfirmer(stop) && (
+          <div className="ch-journee__retenue">
+            <p role="status">{surSite ? 'Arrivée déclarée' : 'Départ déclaré'} à {heure(declare.le)}. L&apos;intervention reste
+              « {interventionStatusLabel(stop.statut)} » : le chargement n&apos;est pas confirmé.
+              {!ecritureOuverte(stop, 'confirmer_charge') && ' Prévenez votre responsable.'}</p>
+            {ecritureOuverte(stop, 'confirmer_charge') && (
+              <button type="button" onClick={() => onLigne(stop, 'prep')}>
+                <Package className="size-5" aria-hidden="true" /> Confirmer le chargement
+              </button>)}
+          </div>)}
       </section>
       <section className="ch-journee__bloc" aria-labelledby="mj-afaire-titre">
         <div className="ch-journee__h2-rang">
@@ -993,6 +1009,7 @@ export default function MaJourneePage() {
   // ACHT1521 (R5-3) — un arrêt dont la journée est finie (retour au dépôt noté)
   // cède la place au suivant ; il ne reste « courant » que s'il n'y a plus rien.
   const courant = rows.find((r) => r === sessionGps && !etatJournee(r))
+    ?? rows.find(declareAujourdhui)
     ?? rows.find((r) => !r.annulee && !etatJournee(r))
     ?? sessionGps ?? rows[0] ?? null
   const journeeFinie = etatJournee(courant)
@@ -1073,7 +1090,7 @@ export default function MaJourneePage() {
   const voletSeries = volet?.tab === 'serials' ? volet.stop : null
   const [manqueInfo, setManqueInfo] = useState(null)
   const [manque, setManque] = useState(null)
-  const ouvrirLigne = (stop, tab) => setVolet({ stop, tab })
+  const ouvrirLigne = (stop, tab) => { setIndiceStatut(null); setVolet({ stop, tab }) }
   const versLeToit = (stop) => navigate(`/ma-journee/sur-le-toit/${stop.id}`)
   const demanderMateriel = (stop) => {
     if (!stop.installation) {
@@ -1199,6 +1216,16 @@ export default function MaJourneePage() {
         {voletSeries && (
           <div className="ch-journee__series">
             <SerialsPanel intervention={voletSeries} onChanged={load} terrain />
+          </div>)}
+      </VoletSurPlace>
+      <VoletSurPlace titre="Confirmer le chargement" ouvert={volet?.tab === 'prep'}
+        description="Cochez ce qui est chargé, puis confirmez : l'intervention suit l'heure déjà déclarée."
+        onFermer={() => setVolet(null)}>
+        {volet?.tab === 'prep' && (
+          <div className="ch-journee__series">
+            <PreparationPanel intervention={volet.stop} versDemandeAchat={false}
+              onChanged={async () => { if ((await onFieldChanged(volet.stop))?.applique) setVolet(null) }} />
+            {indiceStatut && <p role="status">{indiceStatut}</p>}
           </div>)}
       </VoletSurPlace>
       <VoletSurPlace titre="Photos du jour" ouvert={volet?.tab === 'photos'}
