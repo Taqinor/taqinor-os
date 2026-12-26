@@ -4,7 +4,7 @@ import Icone from '../../dessin/Icone'
 import Vignette from '../../dessin/Vignette'
 import { genreArticle } from '../../dessin/genreArticle'
 import { lectures } from '../../commun/api'
-import { quantite } from '../../commun/mots'
+import { compte, quantite } from '../../commun/mots'
 import useLecture from '../../commun/useLecture'
 import { EtatLecture } from '../../commun/Pieces'
 import ListeCharger from './ListeCharger'
@@ -26,7 +26,7 @@ function Carte({ chantier: c, genere, nuit, to }) {
   const lire = useCallback(() => lectures.aCharger(id), [id])
   const liste = useLecture(aLire ? lire : null)
   const lignes = liste.donnees?.lignes ?? []
-  const prets = `${quantite(nombre(c.articles_prets))} prêts sur ${quantite(nombre(c.articles_total))}.`
+  const prets = `${compte(nombre(c.articles_prets), 'prêt')} sur ${quantite(nombre(c.articles_total))}.`
   const contenu = (
     <>
       <p className="st-at-carte__jour">

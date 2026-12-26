@@ -58,7 +58,7 @@ export function lignesDuJour(d) {
       })
     } else {
       const phrase = [pose(c) ? `Pose ${pose(c)}` : null,
-        `${quantite(nombre(c.articles_prets))} prêts sur ${quantite(nombre(c.articles_total))}`].filter(Boolean).join(' · ')
+        `${compte(nombre(c.articles_prets), 'prêt')} sur ${quantite(nombre(c.articles_total))}`].filter(Boolean).join(' · ')
       ;(vers ?? prets).push({
         ...commun, camion: true, titre,
         ...(retard ? { alerte: 'En retard', suite: phrase } : { phrase }),

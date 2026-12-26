@@ -1,7 +1,7 @@
 /* Une ligne du journal, sa paire annulée, son bloc de pose. */
 import Icone from '../../dessin/Icone'
 import Vignette from '../../dessin/Vignette'
-import { heure, libre, nombreCourtDe, quantite, uniteAffichee, uniteDe } from '../../commun/mots'
+import { heure, libre, nombreCourtDe, pluriel, quantite, uniteAffichee, uniteDe } from '../../commun/mots'
 import { GENRES, nombre, prenom, signe, titreArticles, trajet } from './journal'
 
 function Quantite({ ligne, article }) {
@@ -9,7 +9,7 @@ function Quantite({ ligne, article }) {
   return (
     <>
       <b>{ligne.deplace ? nombre(article.quantite) : signe(article.quantite)}</b>{u ? <span> {u}</span> : null}
-      {ligne.deplace ? <span> déplacés</span> : null}
+      {ligne.deplace ? <span> {pluriel(Math.abs(Number(article.quantite)), 'déplacé')}</span> : null}
     </>
   )
 }
