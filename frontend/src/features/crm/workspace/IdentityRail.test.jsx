@@ -7,6 +7,7 @@ import { chipsAComplete } from './missingFields'
 import CinClientLie from './CinClientLie'
 import crmApi from '../../../api/crmApi'
 import calepinageApi from '../../../api/calepinageApi'
+import api from '../../../api/axios'
 import { EVENEMENT_OUVRIR } from '../../ia/copilotMessages'
 import { CANAL_LABELS, formatMAD } from '../stages'
 
@@ -1105,5 +1106,23 @@ describe('PEM21 (A-14) — sur la fiche d’exemple', () => {
       /questionnaire/, /assistant/]) {
       expect(screen.queryByRole('menuitem', { name: nom })).toBeNull()
     }
+  })
+})
+
+// Z10 N-01 — touche d'appel fermée, ce bouton est le seul chemin vers WhatsApp :
+// sur la fiche d'exemple, son ouverture est notée (le geste se coche dans les
+// deux ordres). Un vrai lead ne note rien.
+describe('Z10 N-01 — WhatsApp ouvert depuis le rail', () => {
+  it.each([[true, 1], [false, 0]])('fiche d’exemple %s : %i ouverture notée', (exemple, appels) => {
+    const ouvrir = vi.spyOn(window, 'open').mockImplementation(() => null)
+    const poster = vi.spyOn(api, 'post').mockResolvedValue({ data: null })
+    render(<IdentityRail state={makeState({ id: 54, telephone: '0661850999', exemple })}
+                         onAction={vi.fn()} users={[]} />)
+    fireEvent.click(screen.getByRole('button', { name: /WhatsApp$/ }))
+    expect(ouvrir).toHaveBeenCalledTimes(1)
+    expect(poster.mock.calls.map(([url]) => url))
+      .toEqual(Array(appels).fill('/crm/leads/54/whatsapp-ouvert/'))
+    ouvrir.mockRestore()
+    poster.mockRestore()
   })
 })

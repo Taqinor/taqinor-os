@@ -721,7 +721,7 @@ class LeadViewSet(ExempleDuLead, LeadCadenceActionsMixin, LeadIntakeActionsMixin
                                                           'OPTIONS')
                     else 'crm_modifier')
             return [HasPermissionOrLegacy(code)()]
-        elif self.action in ('epingler', 'desepingler'):
+        elif self.action in ('epingler', 'desepingler', 'whatsapp_ouvert'):
             # VX199 — fusion / conversion de lead : permission ERP FINE
             # (crm_modifier), pas le grossier IsResponsableOrAdmin. get_permissions
             # PRIME sur le permission_classes de l'@action, donc la garde fine
