@@ -308,6 +308,22 @@ D1, D3, D4 et D10 du premier relecteur sont à la lane `lane/l5ch5-devis` : pas 
 - `split_dm_rev.json` (golden) : une empreinte, à cause des montants écrits en DH dans l'historique.
 - Exemples de contrat, clés ajoutées seulement : `chantier_pret_a_poser.json` (`par_intervention`), `chantiers_planning_semaine.json` (`ville_reconnue`), `chantier_suivi_client.json` (`libelle`, `annonce`). Les cinq contrats gelés ne bougent pas ici.
 
+## Relecteur neuf sur la pile e133d9e9fe (26/12/2026)
+
+Commit 75ed87105d pour toutes les lignes, chacune avec son test. Rien n'est rejoué dans un navigateur.
+
+| Lu en direct | Tâche | Ce qui change |
+|---|---|---|
+| R6B-1 : la tranche annoncée n'est pas facturable | ACHT2027 | L'écran cherchait une clé « intermediaire… », le devis dit « materiel ». Le serveur sert maintenant la nature de chaque tranche, l'écran la suit. « Totalité » se ferme dès qu'une facture est émise, avec la raison |
+| « Votre devis est signé » sans signature (vrai) | ACHT2030 | « Accepté » partout sur la page du client (titre, étape, nouvelle) ; « signé » seulement s'il a signé en ligne |
+| « La signature du client reste… » (vrai) | ACHT2017 | Phrase retirée de la boîte « Passer outre » : cette boîte ne s'ouvre jamais sur un devis que le client a signé, la phrase était donc toujours fausse. Elle n'existe nulle part ailleurs dans le code, ni dans les actes ni dans les contrats d'API |
+| D2 : « Confirmer l'avoir » | APOD41 | La boîte dit le montant et la ou les factures créditées, par le calcul de l'avoir lui-même ; la réussite nomme l'avoir, son montant et sa facture |
+| R6B-2 : révocation sans trace | ACHT2028 | Historique du devis et Journal, avec l'auteur |
+| R6B-3 : code brut au Journal | ACHT2029 | Contenu structuré : « modifié », « renseigné » ou « vidé » ; dates à l'heure du Maroc, choix et oui / non en toutes lettres, noms de champ en français |
+| Extrait coupé dans « [montant réservé » | ACHT2016 | La mention se lit entière |
+
+Le contrat `devis_facturer.json` gagne `nature` (tranches et prochaine tranche) ; `vente_etat.json` écrit la phrase de l'avoir comme le serveur.
+
 ## Tranché sans le fondateur
 
 | Question | Option prise | Pourquoi | Revenir en arrière |
@@ -328,6 +344,8 @@ D1, D3, D4 et D10 du premier relecteur sont à la lane `lane/l5ch5-devis` : pas 
 | Nom actuel ou nom de l'époque dans le journal | Nom actuel, « élément supprimé » si la fiche n'existe plus | Aucun nom recopié : l'effacement des données personnelles reste complet | Annuler c7811cf461 |
 | Fiche disparue au Portail client | Un tiret | Un numéro n'apprend rien à l'équipe | Annuler le commit d'ACHT2025 |
 | Relecture ratée après une réponse perdue | L'écran et la saisie restent, la phrase demande de recharger | Rien de saisi n'est perdu | Annuler 5a612bf91c |
+| Client qui a signé sur papier au bureau | « Accepté » sur sa page : rien en base ne distingue cette signature d'un simple clic | Mieux vaut un mot en dessous que dire « signé » à tort | Annuler 75ed87105d |
+| Contenu structuré au Journal | Dit « modifié », sans son contenu | Le contenu enregistré est tronqué et illisible | Annuler 75ed87105d |
 
 ## Notes, rien de fait (26/12/2026)
 
@@ -338,3 +356,4 @@ D1, D3, D4 et D10 du premier relecteur sont à la lane `lane/l5ch5-devis` : pas 
 - Un stockage qui accepte la connexion puis se tait n'est pas borné (60 s) ; seul l'écran le couvre.
 - « Se place dès que l'acompte est en règle » (À placer) s'affiche quel que soit le réglage de la société ; un chantier créé déjà daté n'est pas soumis à l'acompte.
 - Devis modifié avec une facture au brouillon : l'excédent annoncé peut être inférieur à l'avoir émis.
+- Journal, « État à une date » : cette vue montre encore les noms techniques des champs et leurs valeurs brutes.
