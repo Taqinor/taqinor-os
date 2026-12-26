@@ -116,6 +116,30 @@ describe('EquipeTerrainHome (NTMOB25)', () => {
     expect(screen.getByText(/Vous ne pouvez pas réaffecter/)).toBeTruthy()
   })
 
+  it('Technicien : aucune lecture de l\'annuaire (403), la raison s\'écrit même sans intervention', async () => {
+    auth = { ...RESPONSABLE, role: 'normal', role_nom: 'Technicien', permissions: ['intervention_gerer'] }
+    coreApiMock.utilisateurs.list.mockRejectedValue({ response: { status: 403 } })
+    installationsApiMock.getInterventions.mockResolvedValue({ data: { results: [] } })
+    renderPage()
+    expect(await screen.findByText(/Vous ne pouvez pas réaffecter/)).toBeTruthy()
+    expect(screen.queryByText('Lecture impossible')).toBeNull()
+    expect(coreApiMock.utilisateurs.list).not.toHaveBeenCalled()
+  })
+
+  it('conflit servi : ressource, chantiers concernés et date en français', async () => {
+    installationsApiMock.getConflitsAffectation.mockResolvedValue({
+      data: {
+        conflits: [{
+          type: 'technicien', ressource_id: 11, ressource_nom: 'Karim Alaoui', date: '2026-12-25', count: 2,
+          interventions: [{ id: 1, chantier: 'Omar Tazi (CHT-1)' }, { id: 2, chantier: 'Sara Idrissi (CHT-2)' }],
+        }],
+      },
+    })
+    renderPage()
+    expect(await screen.findByText(
+      'Karim Alaoui — Omar Tazi (CHT-1), Sara Idrissi (CHT-2) — 25/12/2026')).toBeTruthy()
+  })
+
   it('sans le droit d\'assigner des techniciens : geste absent', async () => {
     auth = { ...RESPONSABLE, permissions: ['intervention_gerer'] }
     renderPage()

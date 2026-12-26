@@ -105,6 +105,27 @@ describe('ChantierApprovisionnement — contrat chantier_approvisionnement.json'
     expect(await screen.findByText(raison)).toBeInTheDocument()
   })
 
+  it('manques couverts par le brouillon : le bouton cède la place au lien vers le bon', () => {
+    const data = {
+      ...EXEMPLE,
+      lignes: EXEMPLE.lignes.map((l) => ({ ...l, en_commande_brouillon: l.manque })),
+      bons_commande: [{ ...EXEMPLE.bons_commande[0], id: 9, reference: 'BCF-202610-0009', statut: 'brouillon' }],
+    }
+    rendre({ data })
+    expect(screen.queryByRole('button', { name: /Commander les manques/ })).toBeNull()
+    expect(screen.getByText(/Manques couverts par un bon au brouillon/)).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'BCF-202610-0009' })[0]).toBeInTheDocument()
+  })
+
+  it('un manque que le brouillon ne couvre pas reste commandable', () => {
+    const data = {
+      ...EXEMPLE,
+      lignes: EXEMPLE.lignes.map((l) => (l.manque > 0 ? { ...l, manque: 3, en_commande_brouillon: 2 } : l)),
+    }
+    rendre({ data })
+    expect(screen.getByRole('button', { name: /Commander les manques \(1\)/ })).toBeInTheDocument()
+  })
+
   it('un refus serveur (409) est affiché, jamais avalé', async () => {
     mocks.commanderBesoin.mockRejectedValue({ response: { data: { detail: 'Chantier annulé.' } } })
     const user = userEvent.setup()

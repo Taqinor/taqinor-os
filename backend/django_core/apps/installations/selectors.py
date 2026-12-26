@@ -9,7 +9,7 @@ import logging
 from django.db.models import Sum
 
 from .indisponibilites import absences_des_personnes, indisponibilites_actives, jours_d_absence, jours_ouvres_presents
-from .nom_client import nom_personne
+from .nom_client import libelle_chantier, nom_personne
 
 
 def installation_for_devis(devis, company=None):
@@ -1198,10 +1198,10 @@ def conflits_affectation(company, debut, fin):
     sans date prévue sont ignorées : pas de créneau ⇒ pas de collision).
 
     Renvoie un dict PLAT (jamais d'instance de modèle) :
-      ``debut`` / ``fin`` (ISO ou None) ; ``conflits`` (liste triée par date puis
-      type de ressource puis nom), chaque entrée =
-        ``{type, ressource_id, ressource_nom, date, interventions: [{id,
-        installation_id, type_intervention, statut}], count}`` ;
+      ``debut`` / ``fin`` (ISO ou None) ; ``conflits`` (triés par date, type de
+      ressource, nom), chaque entrée = ``{type, ressource_id, ressource_nom,
+        date, interventions: [{id, installation_id, chantier, type_intervention,
+        statut}], count}`` ;
       ``totaux`` (``nb_conflits``, ``nb_techniciens``, ``nb_camionnettes``).
     Lecture seule, scopée société. Garde les fenêtres vides/None : si la fenêtre
     est absente ou inversée, renvoie une liste vide (jamais d'exception)."""
@@ -1220,10 +1220,11 @@ def conflits_affectation(company, debut, fin):
 
     # DC40 — membres résolus via l'équipe CANONIQUE (repli M2M ad-hoc).
     qs = (interventions_actives(company, debut, fin)
-          .select_related('camionnette')
+          .select_related('camionnette', 'installation__client')
           .only('id', 'installation_id', 'type_intervention', 'statut',
                 'date_prevue', 'technicien_id', 'camionnette_id',
-                'equipe_ref_id', 'camionnette__nom'))
+                'equipe_ref_id', 'camionnette__nom', 'installation__reference',
+                'installation__client__nom', 'installation__client__prenom'))
 
     # (jour, type, ressource_id) → liste d'interventions partageant le créneau.
     # OrderedDict pour un parcours déterministe (ordre d'insertion = tri date qs).
@@ -1298,10 +1299,9 @@ def conflits_affectation(company, debut, fin):
             'date': jour.isoformat(),
             'count': len(intervs),
             'interventions': [{
-                'id': iv.id,
-                'installation_id': iv.installation_id,
-                'type_intervention': iv.type_intervention,
-                'statut': iv.statut,
+                'id': iv.id, 'installation_id': iv.installation_id,
+                'chantier': libelle_chantier(iv.installation),
+                'type_intervention': iv.type_intervention, 'statut': iv.statut,
             } for iv in intervs],
         })
 

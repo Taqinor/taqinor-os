@@ -93,6 +93,7 @@
       "ok": true,
       "nombre_ok": 4,
       "total": 4,
+      "statut_raison": null,
       "points": [
         {
           "cle": "acompte",
@@ -258,6 +259,7 @@
       "ok": true,
       "nombre_ok": 4,
       "total": 4,
+      "statut_raison": null,
       "points": [
         {
           "cle": "acompte",
@@ -416,6 +418,7 @@
       "ok": false,
       "nombre_ok": 0,
       "total": 4,
+      "statut_raison": null,
       "points": [
         {
           "cle": "acompte",
@@ -582,6 +585,7 @@
       "ok": true,
       "nombre_ok": 4,
       "total": 5,
+      "statut_raison": null,
       "points": [
         {
           "cle": "acompte",
