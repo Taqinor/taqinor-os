@@ -47,7 +47,7 @@
     },
     "annuler": {
       "endpoint": "POST /api/django/stock/demarrage/imports/<int:pk>/annuler/",
-      "pourquoi": "Tout ou rien, sans corps. Chaque article est archivé (jamais supprimé), sa quantité ramenée à zéro par un mouvement inverse. Refusé en 409 dès qu'un article a servi, ou si l'import est déjà annulé. Lit `Idempotency-Key`.",
+      "pourquoi": "Tout ou rien, sans corps. Chaque article est archivé (jamais supprimé), sa quantité ramenée à zéro par un mouvement inverse. Refusé en 409 dès qu'un article a servi, ou si l'import est déjà annulé. Réimporter le fichier reprend ces articles ; un article archivé à la main reste un doublon refusé. Lit `Idempotency-Key`.",
       "exemple": {
         "retires": 61,
         "import": {

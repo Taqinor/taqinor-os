@@ -30,7 +30,7 @@ with open(Path(__file__).parent / 'contract_samples' / 'demarrage_guide.json', e
     CONTRAT = json.load(_f)
 ROUTES = CONTRAT['autres_routes']
 FICHIER = (
-    'Nom,SKU,Prix de vente,Quantité\n'
+    'Nom,SKU,Prix vente,Quantité\n'
     'Panneau 710 W,PAN-JK-710,900,160\n'
     'Variateur 5,VAR-VE-55,4000,2\n'
     'Rail aluminium,STR-R42,120,240\n'
@@ -230,6 +230,73 @@ class DemarrageTests(TestCase):
         DetailReception.objects.create(company=self.company, reception=reception, saisie={
             'autres': [{'produit': boulon.pk, 'quantite': 1}]})
         self.assertEqual(self._annuler(fait['id']).status_code, 409)
+
+    # ── Réimporter après une annulation ─────────────────────────────────────
+    def test_reimporter_reprend_les_articles_annules(self):
+        premier = self._importer(texte=FICHIER + 'Vis sans référence,,3,7\n')
+        numeros = set(Produit.objects.filter(company=self.company).values_list('pk', flat=True))
+        self.assertEqual(self._annuler(premier['id']).status_code, 200)
+        corrige = FICHIER.replace('Panneau 710 W,PAN-JK-710,900,160', 'Panneau 710,PAN-JK-710,950,150')
+        r = self._envoyer(texte=corrige + 'Vis sans référence,,3,7\n')
+        second = r.json()['import']
+        self.assertEqual((second['ecrits'], second['a_corriger'], second['annulable']), (5, 1, True), r.json())
+        articles = Produit.objects.filter(company=self.company)
+        self.assertEqual(set(articles.values_list('pk', flat=True)), numeros)
+        self.assertFalse(articles.filter(is_archived=True).exists())
+        panneau = self._article('PAN-JK-710')
+        self.assertEqual((panneau.nom, panneau.prix_vente, panneau.quantite_stock), ('Panneau 710', 950, 150))
+        entree = ArticleImporte.objects.get(lot=second['id'], produit=panneau).mouvement
+        self.assertEqual((entree.type_mouvement, entree.quantite, entree.quantite_avant), ('entree', 150, 0))
+        self.assertIsNone(ArticleImporte.objects.get(lot=second['id'], produit=self._article('FIX-M10')).mouvement)
+        # Et l'annulation reste possible, autant de fois qu'il le faut.
+        self.assertEqual(self._annuler(second['id']).status_code, 200)
+        self.assertEqual(self._importer()['ecrits'], 4)
+        self.assertEqual(self._annuler(second['id']).status_code, 409)
+
+    def test_reimporter_n_herite_pas_du_fichier_annule(self):
+        premier = self._importer(texte='Nom,SKU,Prix vente,Marque\nRail,R-1,999,Erreur\n')
+        self._annuler(premier['id'])
+        self._importer(texte='Nom,SKU\nRail,R-1\n')
+        self.assertEqual((self._article('R-1').prix_vente, self._article('R-1').marque), (0, None))
+
+    def test_archive_a_la_main_reste_un_doublon(self):
+        def raisons():
+            r = self._envoyer(texte='Nom,SKU,Quantité\nBoulon,FIX-M10,4\n')
+            self.assertEqual(r.json()['import']['ecrits'], 0)
+            return [li['raison'] for li in r.json()['lignes_a_corriger']]
+
+        premier = self._importer()
+        self.assertEqual(raisons(), ['doublon (SKU existe)'])
+        boulon = self._article('FIX-M10')
+
+        def archiver(archive):
+            boulon.refresh_from_db()
+            boulon.is_archived = archive
+            boulon.save(update_fields=['is_archived'])
+
+        archiver(True)
+        self.assertEqual(raisons(), ['doublon (SKU existe, article archivé)'])
+        self.assertEqual(self._annuler(premier['id']).status_code, 200)
+        self.assertEqual(raisons(), ['doublon (SKU existe, article archivé)'])
+        # Annulé, repris à la main, puis archivé à la main : c'est un choix, on n'y touche pas.
+        archiver(False)
+        self._annuler(self._importer(texte='Nom,SKU\nVis,V-9\n')['id'])
+        boulon = self._article('V-9')
+        archiver(False)
+        archiver(True)
+        self.assertEqual([li['raison'] for li in self._envoyer(
+            texte='Nom,SKU\nVis,V-9\n').json()['lignes_a_corriger']], ['doublon (SKU existe, article archivé)'])
+        boulon = self._article('FIX-M10')
+        archiver(True)
+        self.assertEqual(raisons(), ['doublon (SKU existe, article archivé)'])
+        self.assertTrue(self._article('FIX-M10').is_archived)
+
+    def test_l_article_annule_d_une_autre_societe_n_est_pas_repris(self):
+        self._annuler(self._importer()['id'])
+        autre, _user, api = self._societe()
+        self.assertEqual(self._importer(api=api)['ecrits'], 4)
+        self.assertEqual(Produit.objects.filter(company=autre).count(), 4)
+        self.assertEqual(Produit.objects.filter(company=self.company, is_archived=True).count(), 4)
 
     # ── Droits et sociétés ──────────────────────────────────────────────────
     def test_autre_societe(self):

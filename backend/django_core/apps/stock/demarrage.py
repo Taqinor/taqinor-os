@@ -109,11 +109,12 @@ def etat_du_demarrage(company, user, importer):
 # ── L'import ────────────────────────────────────────────────────────────────
 @contextmanager
 def _articles_crees(company):
-    """Les numéros des articles que CE fil d'exécution crée pendant le bloc."""
+    """Les numéros des articles que CE fil d'exécution crée, ou reprend, pendant le bloc."""
     crees, fil = [], get_ident()
 
     def noter(sender, instance, created, raw=False, **_):
-        if created and not raw and get_ident() == fil and instance.company_id == company.pk:
+        ecrit = created or getattr(instance, 'repris_par_import', False)
+        if ecrit and not raw and get_ident() == fil and instance.company_id == company.pk and instance.pk not in crees:
             crees.append(instance.pk)
 
     post_save.connect(noter, sender=Produit, weak=False)
@@ -135,12 +136,15 @@ def lire_le_fichier(company, user, contenu, nom):
 def importer_les_articles(company, user, contenu, nom):
     """``(import, rapport)`` : l'application d'import écrit, le stock note ce qu'elle a créé."""
     from apps.dataimport.services import commit
+    avant = MouvementStock.objects.aggregate(dernier=models.Max('pk'))['dernier'] or 0
     with _articles_crees(company) as crees:
         rapport = commit(contenu, nom, 'products', company, user)
     lot = ImportDemarrage.objects.create(
         company=company, job_id=rapport['job_id'], fichier=nom[:255], ecrits=len(crees),
         a_corriger=len(rapport['skipped']), par=user)
-    entrees = dict(MouvementStock.objects.filter(company=company, produit__in=crees).values_list('produit_id', 'pk'))
+    # Un article repris garde ses anciens mouvements : l'entrée est celui d'après.
+    entrees = dict(MouvementStock.objects.filter(
+        company=company, produit__in=crees, pk__gt=avant).values_list('produit_id', 'pk'))
     ArticleImporte.objects.bulk_create([
         ArticleImporte(company=company, lot=lot, produit_id=pk, mouvement_id=entrees.get(pk)) for pk in crees])
     noter_etape(company, user, EtapeDemarrage.Cle.ARTICLES, fichier=nom[:255], lus=rapport['total'])
@@ -153,10 +157,12 @@ def articles_qui_ont_servi(company, lots):
     autre mouvement que leur entrée, du stock dans un lieu, un document, un
     devis, un comptage. Les relations viennent des modèles, jamais d'une liste."""
     notes = ArticleImporte.objects.filter(company=company, lot__in=lots)
-    articles, entrees = notes.values('produit_id'), notes.filter(mouvement__isnull=False).values('mouvement_id')
+    articles = notes.values('produit_id')
+    # L'entrée d'un import, le sien ou un ancien déjà annulé, et l'inverse de cette entrée.
+    entrees = ArticleImporte.objects.filter(company=company, mouvement__isnull=False).values('mouvement_id')
     usages = [
-        MouvementStock.objects.filter(
-            produit__in=articles).exclude(pk__in=entrees).order_by().values_list('produit_id'),
+        MouvementStock.objects.filter(produit__in=articles).exclude(pk__in=entrees).exclude(
+            contexte__annulation_de__in=entrees).order_by().values_list('produit_id'),
         StockEmplacement.objects.filter(
             produit__in=articles).exclude(quantite=0).order_by().values_list('produit_id'),
     ]
@@ -231,8 +237,11 @@ def annuler_un_import(*, company, user, pk):
             _ecrire_l_inverse(note.mouvement, depot, None, user)
         if note.produit_id in articles:
             article = Produit.objects.get(company=company, pk=note.produit_id)
-            article.is_archived = True
-            article.save(update_fields=['is_archived'])
+            if not article.is_archived:  # archivé à la main avant : son choix reste le sien
+                article.is_archived = True
+                article.save(update_fields=['is_archived'])
+                note.version_archivee = article.lock_version
+    ArticleImporte.objects.bulk_update(notes, ['version_archivee'])
     lot.annule_par, lot.annule_le = user, timezone.now()
     lot.save(update_fields=['annule_par', 'annule_le', 'updated_at'])
     if not ImportDemarrage.objects.filter(company=company, annule_le__isnull=True, ecrits__gt=0).exists():

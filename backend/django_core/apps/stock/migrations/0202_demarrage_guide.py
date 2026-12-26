@@ -183,6 +183,10 @@ class Migration(migrations.Migration):
                     ),
                 ),
                 (
+                    "version_archivee",
+                    models.PositiveIntegerField(blank=True, null=True),
+                ),
+                (
                     "produit",
                     models.ForeignKey(
                         db_constraint=False,

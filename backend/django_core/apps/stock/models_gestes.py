@@ -293,6 +293,8 @@ class ArticleImporte(TenantModel):
     mouvement = models.ForeignKey(
         # on_delete: un mouvement ne s'efface pas ; vide si la ligne n'avait pas de quantité
         'stock.MouvementStock', on_delete=models.PROTECT, null=True, blank=True, related_name='+')
+    # La version de l'article archivé par l'annulation : tant qu'elle n'a pas bougé, un import le reprend.
+    version_archivee = models.PositiveIntegerField(null=True, blank=True)
 
     class Meta:
         verbose_name = 'Article importé'
