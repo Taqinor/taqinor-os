@@ -1066,11 +1066,15 @@ class AucuneInsistanceDansLesTextesServisTest(unittest.TestCase):
     RACINE = pathlib.Path(__file__).resolve().parents[3]
     SOURCES = ('apps/calepinage/services/chaine_pertes.py', 'apps/calepinage/services/etapes',
                'apps/calepinage/services/electrique.py', 'apps/calepinage/services/chaines.py',
-               'apps/calepinage/services/troncons.py', 'apps/calepinage/models.py', 'core/electrique')
+               'apps/calepinage/services/troncons.py', 'apps/calepinage/models.py', 'core/electrique',
+               'apps/ventes/compatibilites.py', 'apps/calepinage/services/degagements.py',
+               'apps/calepinage/services/export_projet.py', 'apps/calepinage/services/pvgis_serie.py',
+               'apps/calepinage/services/meteo_horizontale.py', 'apps/calepinage/views/calepinages.py',
+               'apps/calepinage/views/projet_json.py')
     #: Mots français courants : en capitales, ils ne sont jamais des sigles.
     MOTS = ('AU-DESSUS|AU-DESSOUS|DESSUS|DESSOUS|SOUS|SUR|DANS|NON|NE|PAS|NI|OU|ET|UN|UNE|SA|SON|SES|DE|DES|DU|'
             'LE|LA|LES|TÊTE|JAMAIS|TOUJOURS|SEUL|SEULE|AUCUN|AUCUNE|SANS|AVEC|TOUS|TOUTE|TOUTES|TOUT|DOIT|MAIS|'
-            'AVANT|APRÈS|PLUS|MOINS|CONFORME|INCOMPATIBLE|HORS|SPÉCIFICATION|DEUX|CE|CETTE|PAR|POUR')
+            'AVANT|APRÈS|PLUS|MOINS|CONFORME|INCOMPATIBLE|HORS|SPÉCIFICATION|DEUX|CE|CETTE|PAR|POUR|BATTERIE|ONDULEUR')
 
     def test_aucune_chaine_servie_n_insiste_en_capitales(self):
         mot = re.compile(rf'(?<![\w/_.{{-])(?:{self.MOTS})(?![\w/_}}-])')

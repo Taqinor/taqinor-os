@@ -655,7 +655,7 @@ def normaliser_contraintes_site(valeur):
     if (ilot['longueur'] is None) != (ilot['largeur'] is None):
         raise ContraintesSiteInvalides(
             'contraintes_site.ilot_max_m',
-            "L'îlot maximal exige sa longueur ET sa largeur.")
+            "L'îlot maximal exige sa longueur et sa largeur.")
     if ilot['longueur'] is not None and min(ilot.values()) <= 0:
         raise ContraintesSiteInvalides(
             'contraintes_site.ilot_max_m',

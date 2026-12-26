@@ -31,6 +31,7 @@
    Le test jumeau confronte les deux implémentations sur des cas aléatoires et
    exige des ensembles d'index IDENTIQUES.
    ══════════════════════════════════════════════════════════════════════════ */
+import { accordS, motModules } from './affichageErp';
 
 /** Un centre à re-snapper (repère ENU, mètres). */
 export interface CentreASnapper {
@@ -382,12 +383,12 @@ export function phrasePlanApplique(
   fmt: (n: number) => string,
 ): string {
   const retour = 'Ctrl+Z revient à la disposition précédente.';
-  if (o.reposes >= o.annonces) return `Plan du moteur appliqué — ${fmt(o.reposes)} modules reposés. ${retour}`;
+  if (o.reposes >= o.annonces) return `Plan du moteur appliqué — ${fmt(o.reposes)} ${motModules(o.reposes)} reposé${accordS(o.reposes)}. ${retour}`;
   // La grille en cours borne le re-snap dès qu'il repose moins que les positions lues ; sinon c'est le plan rendu.
   const raison = o.reposes < o.positions
     ? `la disposition en cours de ce pan n'offre que ${fmt(o.emplacements)} emplacements`
     : `le plan rendu ne décrit que ${fmt(o.positions)} positions de modules`;
-  return `Plan du moteur appliqué en partie — ${fmt(o.reposes)} modules reposés sur les ${fmt(o.annonces)} du plan : ${raison}. ${retour}`;
+  return `Plan du moteur appliqué en partie — ${fmt(o.reposes)} ${motModules(o.reposes)} reposé${accordS(o.reposes)} sur les ${fmt(o.annonces)} du plan : ${raison}. ${retour}`;
 }
 
 /** R75 — le bandeau « Plan du moteur appliqué — N modules reposés » ne dit vrai que tant que

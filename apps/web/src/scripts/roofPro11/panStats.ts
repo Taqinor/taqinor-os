@@ -18,6 +18,7 @@ import {
   type ModuleDocument,
   type SyntheseModules,
 } from './moduleSelect';
+import { motModules } from './affichageErp';
 
 /** Surface au sol (m²) d'UN panneau — même constante physique que le reste de l'outil
  *  (PANEL_LENGTH_M × PANEL_WIDTH_M). Sert à CALCULER le taux d'occupation, jamais à
@@ -414,7 +415,7 @@ export function htmlTableSite(stats: SiteStats): string {
   // ACAL1513 (K-COLONNE-ETROITE) — chaque ligne est une FICHE empilée sur deux cellules (qui / chiffres), aucune largeur
   // minimale : le tableau tient dans la colonne de droite (≈ 270 px) sans défilement horizontal.
   const chiffres = (v: { areaM2: number | null; modules: number | null; kwc: number | null; motif: string }): string => `
-      <td class="px-2 py-1 text-right align-top"><span class="block">${cellule(v.modules)} modules</span><span class="block">${cellule(v.kwc, 2)} kWc</span>`
+      <td class="px-2 py-1 text-right align-top"><span class="block">${cellule(v.modules)} ${motModules(v.modules)}</span><span class="block">${cellule(v.kwc, 2)} kWc</span>`
     + `<span class="block text-lune-faint">${cellule(v.areaM2)} m²</span>${v.motif ? `<span class="block text-lune-faint">${escHtml(v.motif)}</span>` : ''}</td>`;
   const ligneHtml = (l: LigneSite): string => `<tr data-site-ligne="${escHtml(l.id)}" data-site-genre="${escHtml(l.genre)}" class="border-t border-white/10">
       <td class="px-2 py-1 align-top"><span class="text-white">${escHtml(l.label)}</span>${etiquettePanExistant(l)}`
@@ -433,7 +434,7 @@ export function htmlTableSite(stats: SiteStats): string {
   const s = stats.site; // ACAL1513 — le total du SITE en tête, toujours visible (le pied ne porte que les totaux de bâtiment)
   return `<table data-site-stats class="mt-3 w-full border-collapse text-xs tabular-nums text-lune-soft">
       <caption class="pb-1 text-left text-[11px] uppercase tracking-wide text-lune-faint">Site — pans de toit et surfaces de pose`
-    + `<span data-site-resume class="block text-xs font-semibold normal-case tracking-normal text-white">Total du site : ${cellule(s.modules)} modules · ${cellule(s.kwc, 2)} kWc</span></caption>
+    + `<span data-site-resume class="block text-xs font-semibold normal-case tracking-normal text-white">Total du site : ${cellule(s.modules)} ${motModules(s.modules)} · ${cellule(s.kwc, 2)} kWc</span></caption>
       <thead>
         <tr class="border-b border-white/15 text-left text-[11px] uppercase tracking-wide text-lune-faint">
           <th class="px-2 py-1">Surface</th>

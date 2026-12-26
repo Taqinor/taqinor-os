@@ -583,3 +583,11 @@ describe('P102-07 — la cible du dossier se compare au total des pans', () => {
     } finally { g.document = avant; }
   });
 });
+
+describe('ACAL2164 — accords du tableau du site', () => {
+  it('un module : « 1 module », jamais « 1 modules »', () => {
+    const total = { buildingId: null, areaM2: 10, modules: 1, kwc: 0.71, motif: '' };
+    const html = htmlTableSite({ lignes: [], parBatiment: [], site: total } as never);
+    expect(html).toContain('Total du site : 1 module · ');
+  });
+});
