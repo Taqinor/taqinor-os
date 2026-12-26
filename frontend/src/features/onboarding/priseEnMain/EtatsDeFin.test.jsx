@@ -12,6 +12,7 @@ vi.mock('./priseEnMainApi', () => ({
   lirePriseEnMain: vi.fn(),
   remettrePlusTard: vi.fn(() => Promise.resolve()),
   signalerOuverture: vi.fn(() => Promise.resolve()),
+  lireFicheExemple: vi.fn(() => Promise.resolve({ fiche: null })),
 }))
 
 const valide = contrat.exemple_valide
@@ -50,7 +51,7 @@ describe('EtatsDeFin', () => {
 
   it('jamais « Prête » sans validation, même tous les gestes faits', async () => {
     monter({ ...sansNeuf(valide), pret: null, mot: null })
-    expect(await screen.findByRole('link', { name: /Essayer sur la fiche d’exemple/ })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /Essayer sur la fiche d’exemple/ })).toBeInTheDocument()
     expect(screen.queryByText('Prête')).not.toBeInTheDocument()
     expect(screen.queryByText(/autonome/)).not.toBeInTheDocument()
   })

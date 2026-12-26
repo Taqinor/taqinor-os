@@ -17,6 +17,8 @@ vi.mock('../../../api/reportingApi', () => ({ default: reportingApiMock }))
 vi.mock('../../../api/installationsApi', () => ({ default: installationsApiMock }))
 vi.mock('../../onboarding/priseEnMain/priseEnMainApi', () => ({
   lirePriseEnMain: vi.fn(), remettrePlusTard: vi.fn(), signalerOuverture: vi.fn(),
+  lireFicheExemple: vi.fn(() => Promise.resolve({ fiche: null })),
+  creerFicheExemple: vi.fn(), retirerFicheExemple: vi.fn(),
 }))
 
 import contrat from '../../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_moi.json'
@@ -131,6 +133,7 @@ describe('CommercialHome (NTMOB4)', () => {
     renderPage()
     await screen.findByRole('complementary', { name: 'Ma prise en main' })
     expect(screen.queryByTestId('onboarding-terrain')).toBeNull()
+    expect(await screen.findByRole('button', { name: 'Créer ma fiche d’exemple' })).toBeInTheDocument()
   })
 
   it('non accordé ou lecture refusée : l’écran d’avant, avec l’ancienne aide', async () => {
