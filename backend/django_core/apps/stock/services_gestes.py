@@ -28,6 +28,7 @@ def charger(*, company, user, source, destination, lignes, installation=None, in
             remis_a='', note='', accepter_depassement=False):
     """Du dépôt vers une camionnette. ``lignes`` : ``[{produit, quantite, numeros_serie}]``."""
     from .models import GesteStock, PointAVerifier
+    from .selectors_a_charger import effacer_preparations
     exiger_le_droit(company, user, installation)
     exiger_chantier_ouvert(installation)
     if not est_camionnette(destination):
@@ -42,6 +43,9 @@ def charger(*, company, user, source, destination, lignes, installation=None, in
         lignes=lignes, demandes=demandes, installation=installation, intervention=intervention,
         remis_a=remis_a, note=note)
     signaler_les_depassements(geste, demandes, trop, PointAVerifier.Type.CHARGEMENT_AU_DELA)
+    if installation is not None:
+        # Ce qui est monté dans la camionnette n'est plus « à préparer ».
+        effacer_preparations(installation, [produit.pk for produit in demandes])
     return geste
 
 
@@ -72,6 +76,7 @@ def rendre(*, company, user, source, destination, lignes, installation=None, not
 def _au_dela_du_reste(company, demandes, source, installation):
     """Les articles rendus au-delà du reste du chantier ou de la camionnette, forme du 409."""
     from .bilan_chantier import a_rendre_du_lieu
+    from .profil_article import poser_noms_courts
     restes = a_rendre_du_lieu(company, installation, source) if installation is not None else {}
     trop = []
     for produit, demande in demandes.items():
@@ -84,7 +89,7 @@ def _au_dela_du_reste(company, demandes, source, installation):
             phrase = f'« {source.nom} » en compte {au_lieu}.'
         trop.append({'produit_id': produit.pk, 'nom': produit.nom, 'demande': demande, 'au_lieu': au_lieu,
                      'disponible': reste, 'promis_a': [], 'message': phrase})
-    return trop
+    return poser_noms_courts(company.pk, trop)
 
 
 def motif_abime(geste):
