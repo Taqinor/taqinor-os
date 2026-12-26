@@ -387,6 +387,44 @@ def _h_cocher_safety(company, user, payload):
     return {'cle': item.cle, 'coche': item.coche}
 
 
+def _h_confirmer_charge(company, user, payload):
+    """B11 — « Tout est chargé » gardé hors réseau : même service et même
+    refus qu'en ligne ; déjà confirmé = rien de réécrit."""
+    iv = _intervention(company, payload, user)
+    prep = field_services.ensure_preparation(iv)
+    if not (prep.tout_charge and field_services.can_confirm_charge(prep)):
+        try:
+            field_services.confirm_charge(prep, user)
+        except ValueError as exc:
+            raise FieldOpError(str(exc))
+        prep.confirme_le = _instant_saisie(payload, _plancher(iv))
+        prep.save(update_fields=['confirme_le'])
+        intervention_activity.log_note(
+            iv, user,
+            f'Préparation confirmée — « Tout est chargé »{_suffixe(payload)}.')
+    return {'tout_charge': True}
+
+
+def _h_signer_safety(company, user, payload):
+    """B11 — signature des consignes gardée hors réseau : mêmes points exigés
+    qu'en ligne (ACSV16) ; déjà signées = rien de réécrit."""
+    iv = _intervention(company, payload, user)
+    signoff = field_capture.ensure_safety_signoff(iv)
+    if not signoff.signe:
+        manquants = field_capture.points_non_coches(signoff)
+        if manquants:
+            raise FieldOpError(
+                'Points non cochés : ' + ' ; '.join(manquants) + '.')
+        signoff.signe = True
+        signoff.signe_par = user
+        signoff.signe_le = _instant_saisie(
+            payload, _plancher(iv, 'arrivee_site_le'))
+        signoff.save(update_fields=['signe', 'signe_par', 'signe_le'])
+        intervention_activity.log_note(
+            iv, user, f'Consignes de sécurité signées{_suffixe(payload)}.')
+    return {'signe': True}
+
+
 def _h_signer_client(company, user, payload):
     """N91 — signature PV de réception / intervention. ACHT28 : plus de
     last-write-wins — une intervention déjà signée refuse l'op (erreur, la
@@ -495,12 +533,14 @@ FIELD_OP_HANDLERS = {
     'intervention.depart_depot': (_h_depart_depot, 'intervention', 'intervention'),
     'intervention.checkin': (_h_checkin, 'intervention', 'intervention'),
     'intervention.retour': (_h_retour, 'intervention', 'intervention'),
+    'intervention.confirmer_charge': (_h_confirmer_charge, 'intervention', 'intervention'),
     'intervention.cocher_materiel': (_h_cocher_materiel, 'intervention', 'intervention'),
     'intervention.cocher_outil': (_h_cocher_outil, 'intervention', 'intervention'),
     'intervention.serial': (_h_serial, 'intervention', 'intervention'),
     'intervention.consommation_ligne': (_h_consommation_ligne, 'intervention', 'intervention'),
     'intervention.reserve': (_h_reserve, 'intervention', 'intervention'),
     'intervention.cocher_safety': (_h_cocher_safety, 'intervention', 'intervention'),
+    'intervention.signer_safety': (_h_signer_safety, 'intervention', 'intervention'),
     'intervention.signer_client': (_h_signer_client, 'intervention', 'intervention'),
     # AUD317 — le 12e op_type : clôturer l'intervention au retour en ligne.
     # Sans lui, AUCUN op_type n'écrivait `Intervention.statut` et une

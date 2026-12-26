@@ -382,3 +382,83 @@ class CheckinStatutSurSiteTests(FieldSyncBaseTest):
         self.assertIn('statut_refuse', res['result'])
         self.assertEqual(self.iv.statut, Intervention.Statut.EN_ROUTE)
         self.assertIsNotNone(self.iv.arrivee_site_le)
+
+
+class SignatureEtChargeHorsReseauTests(FieldSyncBaseTest):
+    """B11 — « Tout est chargé » et la signature de sécurité se gardent sur le
+    téléphone : envoyés deux fois (réponse perdue), ils n'écrivent qu'une
+    heure — celle de l'appui — et qu'une note ; les refus de l'écran valent."""
+
+    def setUp(self):
+        super().setUp()
+        self.appui = timezone.now() - timedelta(hours=2)
+        Intervention.objects.filter(pk=self.iv.pk).update(
+            date_creation=self.appui - timedelta(days=1))
+
+    def _envoyer(self, op_type, op_id, **payload):
+        op = {'client_op_id': op_id, 'op_type': op_type,
+              'client_ts': self.appui.isoformat(),
+              'payload': {'intervention': self.iv.id, **payload}}
+        r = self.api.post(SYNC_URL, {'ops': [op]}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        return r.data['results'][0]
+
+    def _notes(self, debut):
+        return InterventionActivity.objects.filter(
+            intervention=self.iv, body__startswith=debut).count()
+
+    def _consignes(self):
+        from apps.installations import field_capture
+        return field_capture.ensure_safety_signoff(self.iv)
+
+    def test_signature_envoyee_deux_fois_signee_et_notee_une_fois(self):
+        for item in self._consignes().items.all():
+            self._envoyer('intervention.cocher_safety', f'c-{item.cle}',
+                          cle=item.cle)
+        statuts = [self._envoyer('intervention.signer_safety', 'sig-1')['status']
+                   for _ in range(2)]
+        self.assertEqual(statuts, ['applied', 'replayed'])
+        # Une 2e signature (autre clé, p. ex. 2e téléphone) ne réécrit rien.
+        res = self._envoyer('intervention.signer_safety', 'sig-2')
+        self.assertEqual(res['status'], 'applied', res)
+        signoff = self._consignes()
+        self.assertTrue(signoff.signe)
+        self.assertEqual(signoff.signe_par, self.user)
+        self.assertEqual(signoff.signe_le, self.appui)
+        self.assertEqual(self._notes('Consignes de sécurité signées'), 1)
+
+    def test_signature_refusee_tant_qu_un_point_manque(self):
+        self.assertTrue(self._consignes().items.exists())
+        res = self._envoyer('intervention.signer_safety', 'sig-ko')
+        self.assertEqual(res['status'], 'error', res)
+        self.assertIn('Points non cochés', res['error'])
+        self.assertFalse(self._consignes().signe)
+
+    def test_chargement_confirme_une_fois(self):
+        from apps.installations import field_services
+        produit = make_produit(self.company)
+        inst = make_chantier(self.company, self.user, lines=[(produit, 2)])
+        self.iv = make_intervention(inst, self.company, self.user)
+        Intervention.objects.filter(pk=self.iv.pk).update(
+            date_creation=self.appui - timedelta(days=1))
+        prep = field_services.ensure_preparation(self.iv)
+        ko = self._envoyer('intervention.confirmer_charge', 'ch-1')
+        self.assertEqual(ko['status'], 'error', ko)
+        self.assertIn('cochées', ko['error'])
+        for ligne in prep.materiel.all():
+            self._envoyer('intervention.cocher_materiel', f'm-{ligne.id}',
+                          ligne=ligne.id, charge=True)
+        for ligne in prep.outils.all():
+            self._envoyer('intervention.cocher_outil', f'o-{ligne.id}',
+                          ligne=ligne.id, coche=True)
+        # La clé refusée n'a rien mémorisé : le renvoi s'applique.
+        statuts = [self._envoyer('intervention.confirmer_charge', 'ch-1')['status']
+                   for _ in range(2)]
+        self.assertEqual(statuts, ['applied', 'replayed'])
+        res = self._envoyer('intervention.confirmer_charge', 'ch-2')
+        self.assertEqual(res['status'], 'applied', res)
+        prep.refresh_from_db()
+        self.assertTrue(prep.tout_charge)
+        self.assertEqual(prep.confirme_par, self.user)
+        self.assertEqual(prep.confirme_le, self.appui)
+        self.assertEqual(self._notes('Préparation confirmée'), 1)

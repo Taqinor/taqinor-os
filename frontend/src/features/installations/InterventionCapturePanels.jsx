@@ -34,7 +34,7 @@ import { toastErreurNonAffichee } from '../../lib/toast'
 import { useConfirm } from '../../providers/confirm-context'
 import { phraseDuRefus, raisonEchec } from './terrain/raisonEchec'
 import { lireSecurite, lireSeries, lireSeriesAttendues } from './terrain/copieTerrain'
-import { useSaisiesEnAttente } from './terrain/saisiesEnAttente'
+import { useGesteGarde, useSaisiesEnAttente } from './terrain/saisiesEnAttente'
 import { useSaisiesConsommees } from './terrain/useSaisiesConsommees'
 import useFonctionAllumee from '../onboarding/priseEnMain/useFonctionAllumee'
 import usePriseEnMain from '../onboarding/priseEnMain/usePriseEnMain'
@@ -1033,6 +1033,8 @@ export function SafetyPanel({ intervention, onChanged, onLu }) {
     if (coche === undefined) suite.delete(cle); else suite.set(cle, coche)
     return suite
   })
+  // B11 — signature gardée sur le téléphone : faite à l'écran, sans second bouton.
+  const signee = useGesteGarde(data, ops, FIELD_OPS.SIGNER_SAFETY, id)
   const items = (data?.items || []).map((it) => {
     if (data.signe) return it
     return { ...it, coche: gestes.get(it.cle) ?? coches.get(it.cle) ?? it.coche }
@@ -1052,7 +1054,13 @@ export function SafetyPanel({ intervention, onChanged, onLu }) {
   }
   const sign = async () => {
     setBusy(true)
-    try { await suivreEnvoi(() => installationsApi.signerSafety(id)); toast.success('Consignes signées.'); await load(); onChanged?.() }
+    try {
+      // Des cases attendent encore leur envoi : la signature prend la même file et part après elles.
+      const r = await withOfflineFallback(
+        () => (coches.size ? Promise.reject(new Error('à la suite des cases')) : installationsApi.signerSafety(id)),
+        FIELD_OPS.SIGNER_SAFETY, { intervention: id })
+      toast.success(r.queued ? QUEUED_MSG : 'Consignes signées.'); await load(); onChanged?.()
+    }
     catch (err) { toastEchecSansFile(err, 'Consignes non signées', 'Signature impossible.') } finally { setBusy(false) }
   }
 
@@ -1066,7 +1074,7 @@ export function SafetyPanel({ intervention, onChanged, onLu }) {
     <div className="flex flex-col gap-2 py-2 text-sm">
       {items.map((it) => (
         <label key={it.cle} className="flex items-center gap-2 rounded border border-border p-2">
-          {peutCocher && <Checkbox checked={it.coche} disabled={busy || data.signe} aria-busy={gestes.has(it.cle) || undefined}
+          {peutCocher && <Checkbox checked={it.coche} disabled={busy || data.signe || signee.fait} aria-busy={gestes.has(it.cle) || undefined}
             onCheckedChange={(v) => toggle(it.cle, !!v)} />}
           {/* lot 3 (ACHT1407 écart 1) — l'icône garde 16 × 16 quel que soit le texte. */}
           <ShieldCheck className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -1076,14 +1084,15 @@ export function SafetyPanel({ intervention, onChanged, onLu }) {
       ))}
       {data.signe
         ? <Badge tone="success">Signé par {data.signe_par_nom} le {dateHeureMaroc(data.signe_le)}</Badge>
-        : peutSigner
-          ? <Button size="sm" disabled={busy || gestes.size > 0 || coches.size > 0 || items.some((it) => !it.coche)} data-aide="geste-signer-securite" onClick={sign}>{signature}</Button>
-          : <Badge tone="warning">Consignes non signées</Badge>}
+        : signee.fait
+          ? <Badge tone="warning">{signee.aEnvoyer ? 'Signé — à envoyer' : 'Signé'}</Badge>
+          : peutSigner
+            ? <Button size="sm" disabled={busy || gestes.size > 0 || items.some((it) => !it.coche)} data-aide="geste-signer-securite" onClick={sign}>{signature}</Button>
+            : <Badge tone="warning">Consignes non signées</Badge>}
       {/* Sous les cases : son arrivée ne les déplace pas sous le doigt. */}
-      {!data.signe && peutCocher && (copieDu || coches.size > 0) && (
+      {!data.signe && peutCocher && (copieDu || coches.size > 0 || signee.aEnvoyer) && (
         <p role="status" className="rounded border border-border p-2 text-[13px]">
-          Sans réseau, les cases cochées sont gardées sur le téléphone et partent au retour du réseau.
-          {peutSigner && " La signature, elle, n'est pas gardée : signez quand le réseau est revenu."}
+          Sans réseau, les cases cochées{peutSigner && ' et la signature'} sont gardées sur le téléphone et partent au retour du réseau.
         </p>
       )}
     </div>

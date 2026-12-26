@@ -28,6 +28,7 @@ const MUET = { suppressErrorToast: true } // l'écran dit lui-même ce qui n'a p
 export const lirePhotos = (id, tard) => lireAvecCopie('photos', id, () => installationsApi.getPhotos(id, MUET), tard)
 export const lirePhotosClient = (id, tard) => lireAvecCopie('photos-client', id, () => installationsApi.getPhotosClient(id, MUET), tard)
 export const lireSecurite = (id, tard) => lireAvecCopie('securite', id, () => installationsApi.getSafety(id, MUET), tard)
+export const lirePreparation = (id) => lireAvecCopie('preparation', id, () => installationsApi.getPreparation(id, MUET))
 
 /* Numéros relevés et attendus partagent UNE fiche `{ lignes, attendus }`, gardée d'avance par « Ma journée » (la copie
    locale est limitée à 30 fiches). Les écritures passent l'une après l'autre pour ne pas s'effacer. */

@@ -832,6 +832,7 @@ export default function MaJourneePage() {
       garder('checklist', s.installation, async () => (await installationsApi.getChecklist(s.installation, muet))?.data)
       garder('photos', s.id, async () => (await installationsApi.getPhotos(s.id, muet))?.data)
       garder('securite', s.id, async () => (await installationsApi.getSafety(s.id, muet))?.data)
+      garder('preparation', s.id, async () => (await installationsApi.getPreparation(s.id, muet))?.data)
       garder('series', s.id, async () => {
         const [lignes, attendus] = await Promise.all([
           installationsApi.getSerials(s.id, muet), installationsApi.getSerialsAttendus(s.id, muet)])

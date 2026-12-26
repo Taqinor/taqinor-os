@@ -31,6 +31,14 @@ test('à envoyer n’est pas coché', () => {
   assert.equal(d.paliers[0].faits, 0)
 })
 
+test('matériel et sécurité : « à envoyer » quand la confirmation et la signature attendent', () => {
+  const coche = marquer(technicien('cocher_materiel'), { ops: [{ op_type: 'intervention.cocher_materiel' }] })
+  assert.equal(geste(coche, 'cocher_materiel').attente, undefined)
+  for (const [cle, op] of [['cocher_materiel', 'intervention.confirmer_charge'], ['signer_securite', 'intervention.signer_safety']]) {
+    assert.equal(geste(marquer(technicien(cle), { ops: [{ op_type: op }] }), cle).attente, true)
+  }
+})
+
 test('refus rend à refaire, avec sa raison', () => {
   const d = marquer(technicien('pointer_arrivee'), { ops: [{ op_type: 'intervention.checkin', serverError: 'Trop loin' }] })
   assert.equal(geste(d, 'pointer_arrivee').refus, 'Trop loin')

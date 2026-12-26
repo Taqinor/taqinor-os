@@ -62,8 +62,9 @@ export async function rejouerOuvertures(envoyer) {
 
 // Le geste que prouve chaque saisie de la file du chantier.
 const OP_DU_GESTE = {
-  cocher_materiel: 'intervention.cocher_materiel',
+  cocher_materiel: 'intervention.confirmer_charge', // une case cochée ne fait pas le geste
   pointer_arrivee: 'intervention.checkin',
+  signer_securite: 'intervention.signer_safety',
   prendre_photos: 'intervention.photo',
   scanner_series: 'intervention.serial',
   noter_consommation: 'intervention.consommation_ligne',

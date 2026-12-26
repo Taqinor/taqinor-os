@@ -58,9 +58,10 @@ import { TICKET_OPEN_STATUSES, TICKET_STATUS_LABELS } from '../sav/ticketStatuse
 import { phraseEquipements, phraseTicketsSav } from './fiche/phrases'
 import { brouillonDuMot, etatJournee, finDeJourneeLe } from './terrain/etatJournee'
 import { garderDepuisImage, lireVignette } from './terrain/vignettes'
-import { lireAvecCopie, lirePhotos, lireSecurite } from './terrain/copieTerrain'
+import { lireAvecCopie, lirePhotos, lirePreparation, lireSecurite } from './terrain/copieTerrain'
 import {
-  arretAvecSaisies, direRefus, lireCoches, pointsAvecCoches, renvoyerRefus, useSaisiesEnAttente, useArretAvecHeures, oublierSaisie,
+  arretAvecSaisies, direRefus, lireCoches, pointsAvecCoches, preparationAvecCoches, renvoyerRefus, useSaisiesEnAttente,
+  useArretAvecHeures, useGesteGarde, oublierSaisie,
 } from './terrain/saisiesEnAttente'
 import { phraseDuRefus, raisonEchec } from './terrain/raisonEchec'
 import PastilleEnvoi from './terrain/PastilleEnvoi'
@@ -219,7 +220,7 @@ function LigneACocher({ ouverte, fait, busy, onCocher, children }) {
   )
 }
 // Confirmation refusée par le serveur : ni bouton ni consigne ; « Tout est chargé » se lit une fois confirmé.
-function ConfirmationCharge({ confirme, complet, ouverte, busy, onConfirmer }) {
+function ConfirmationCharge({ confirme, aEnvoyer, complet, ouverte, busy, onConfirmer }) {
   if (!ouverte) {
     return confirme && <Badge tone="success" className="self-start"><CheckCircle2 className="size-3" aria-hidden="true" /> Tout est chargé</Badge>
   }
@@ -228,7 +229,7 @@ function ConfirmationCharge({ confirme, complet, ouverte, busy, onConfirmer }) {
       <Button size="sm" data-aide="geste-cocher-materiel" onClick={onConfirmer} disabled={busy || confirme || !complet}
         variant={confirme ? 'success' : 'default'}>
         {confirme ? (
-          <><CheckCircle2 className="size-4" aria-hidden="true" /> Tout est chargé</>
+          <><CheckCircle2 className="size-4" aria-hidden="true" /> {aEnvoyer ? 'Tout est chargé — à envoyer' : 'Tout est chargé'}</>
         ) : 'Confirmer « Tout est chargé »'}
       </Button>
       {!confirme && (
@@ -254,15 +255,20 @@ function ManquesDuChantier({ nb, ouvert, busy, onCommander }) {
 export function PreparationPanel({ intervention, onChanged, versDemandeAchat = true }) {
   const id = intervention.id
   const navigate = useNavigate()
-  const [prep, setPrep] = useState(null)
+  const [lue, setLue] = useState(null)
+  const [copieDu, setCopieDu] = useState(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
 
-  const load = useCallback(() => installationsApi.getPreparation(id)
-    .then((r) => setPrep(r.data))
-    .catch(() => setPrep(null))
+  // B11 — la liste se relit sur la copie du téléphone quand le réseau manque.
+  const load = useCallback(() => lirePreparation(id)
+    .then((r) => { setLue(r.data); setCopieDu(r.copieDu) })
+    .catch(() => setLue(null))
     .finally(() => setLoading(false)), [id])
   useEffect(() => { load() }, [load])
+  const { ops } = useSaisiesEnAttente(load)
+  const chargement = useGesteGarde(lue, ops, FIELD_OPS.CONFIRMER_CHARGE, id)
+  const prep = preparationAvecCoches(lue, ops, id)
 
   const toggleMateriel = async (ligne, charge) => {
     setBusy(true)
@@ -273,7 +279,7 @@ export function PreparationPanel({ intervention, onChanged, versDemandeAchat = t
       if (r.queued) {
         // Hors ligne : reflète l'état localement (l'op est filée) et resync au
         // retour réseau.
-        setPrep((p) => p && ({
+        setLue((p) => p && ({
           ...p,
           materiel: (p.materiel ?? []).map((l) => l.id === ligne.id ? { ...l, charge } : l),
         }))
@@ -283,7 +289,7 @@ export function PreparationPanel({ intervention, onChanged, versDemandeAchat = t
       // réponse AXIOS BRUTE (pas encore désenveloppée) : il faut lire `r.data.data`
       // (le corps JSON) et non `r.data` (l'objet AxiosResponse), sinon `prep` perd
       // `materiel`/`outils`/`completion` et l'écran se vide.
-      } else { setPrep(r.data.data) }
+      } else { setLue(r.data.data) }
       onChanged?.()
     } catch { toast.error('Mise à jour impossible.') } finally { setBusy(false) }
   }
@@ -294,23 +300,29 @@ export function PreparationPanel({ intervention, onChanged, versDemandeAchat = t
         () => installationsApi.cocherOutil(id, ligne.id, coche),
         FIELD_OPS.COCHER_OUTIL, { intervention: id, ligne: ligne.id, coche })
       if (r.queued) {
-        setPrep((p) => p && ({
+        setLue((p) => p && ({
           ...p,
           outils: (p.outils ?? []).map((l) => l.id === ligne.id ? { ...l, coche } : l),
         }))
         toast.success(QUEUED_MSG)
       // ERR-QAH-CHANTIERS-PREPARATION-MATERIEL-DISAPPEARS — même correctif que
       // `toggleMateriel` ci-dessus : `r.data.data`, pas `r.data`.
-      } else { setPrep(r.data.data) }
+      } else { setLue(r.data.data) }
       onChanged?.()
     } catch { toast.error('Mise à jour impossible.') } finally { setBusy(false) }
   }
   const confirmer = async () => {
     setBusy(true)
     try {
-      const r = await suivreEnvoi(() => installationsApi.confirmerCharge(id))
-      setPrep(r.data); onChanged?.()
-      toast.success('Préparation confirmée — « Tout est chargé ».')
+      // Des cases attendent encore leur envoi : la confirmation prend la même file et part après elles.
+      const enAttente = ops.some((o) => [FIELD_OPS.COCHER_MATERIEL, FIELD_OPS.COCHER_OUTIL].includes(o.op_type)
+        && !o.serverError && String(o.payload?.intervention) === String(id))
+      const r = await withOfflineFallback(
+        () => (enAttente ? Promise.reject(new Error('à la suite des cases')) : installationsApi.confirmerCharge(id)),
+        FIELD_OPS.CONFIRMER_CHARGE, { intervention: id })
+      if (!r.queued) setLue(r.data.data)
+      onChanged?.()
+      toast.success(r.queued ? QUEUED_MSG : 'Préparation confirmée — « Tout est chargé ».')
     } catch (e) {
       toast.error(e?.response?.data?.detail ?? 'Toutes les lignes doivent être cochées.')
     } finally { setBusy(false) }
@@ -340,6 +352,11 @@ export function PreparationPanel({ intervention, onChanged, versDemandeAchat = t
 
   return (
     <div className="flex flex-col gap-4 py-2 text-sm">
+      {copieDu && (
+        <p role="status" className="rounded border border-border p-2 text-[13px]">
+          Sans réseau : liste gardée sur le téléphone le {dateHeureMaroc(copieDu)}. Vos cases et « Tout est chargé » partent au retour du réseau.
+        </p>
+      )}
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between">
           <span className="text-muted-foreground">Préparation</span>
@@ -402,7 +419,8 @@ export function PreparationPanel({ intervention, onChanged, versDemandeAchat = t
       )}
 
       {/* ── Confirmation « Tout est chargé » ── */}
-      <ConfirmationCharge confirme={prep.tout_charge} complet={allChecked} busy={busy} onConfirmer={confirmer}
+      <ConfirmationCharge confirme={prep.tout_charge || chargement.fait} aEnvoyer={chargement.aEnvoyer}
+        complet={allChecked} busy={busy} onConfirmer={confirmer}
         ouverte={ecritureOuverte(intervention, 'confirmer_charge')} />
     </div>
   )
@@ -1516,7 +1534,10 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
 
   const arrivee = heureDe(la.arrivee_site_le)
   const consignes = safety?.items ?? []
-  const courant = !arrivee ? 0 : !safety?.signe ? 1 : 2
+  // B11 — la signature gardée sur le téléphone ouvre la suite, comme l'arrivée.
+  const signee = useGesteGarde(safety, saisies.ops, FIELD_OPS.SIGNER_SAFETY, id)
+  const signe = !!safety?.signe || signee.fait
+  const courant = !arrivee ? 0 : !signe ? 1 : 2
   const enLecture = !!arrivee && !securiteLue
   const priseDe = (cle) => prises.findLast((p) => p.cle === cle)
   const suivante = slots.find((s) => !s.photos?.length && !priseDe(s.cle))
@@ -1536,7 +1557,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const valeurs = [
     [arrivee, aEnvoyer.has('arrivee_site_le') ? 'Fait — à envoyer au retour du réseau' : stop.arrivee_gps_lat != null
       ? 'Position enregistrée une fois, à l\'arrivée' : 'Arrivée déclarée, sans position'],
-    [safety ? `${consignes.filter((c) => c.coche).length} sur ${consignes.length}` : 'à renseigner',
+    [safety ? `${signe ? consignes.length : consignes.filter((c) => c.coche).length} sur ${consignes.length}` : 'à renseigner',
       nomsCourts(consignes)],
   ]
   // lot 2 (ACHT1407) — maquette : nom et valeur sur la 1re ligne, la
@@ -1561,7 +1582,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const journeeFinie = etatJournee(la) === 'finie'
   const bilan = journeeFinie ? [
     { fait: !!arrivee, valeur: arrivee ?? 'non déclarée' },
-    { fait: !!safety?.signe, valeur: !safety ? 'à renseigner' : safety.signe ? valeurs[1][0] : 'non signée' },
+    { fait: signe, valeur: !safety ? 'à renseigner' : signe ? valeurs[1][0] : 'non signée' },
     { fait: !!pd && pd.faits >= pd.total, valeur: pd ? `${pd.faits} sur ${pd.total} demandées` : 'à renseigner' },
     { fait: true, valeur: heureDe(finDeJourneeLe(stop)) ?? 'faite' },
   ] : []
@@ -1657,7 +1678,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   // débloquerait sur le toit), une réponse en erreur du serveur si : « Réessayer » est sous le doigt.
   const motifPhoto = journeeFinie || enLecture || !ajoutOuvert ? null
     : !arrivee ? 'Photo possible une fois l’arrivée notée.'
-      : safety && !safety.signe ? 'Photo possible une fois la sécurité signée.'
+      : safety && !signe ? 'Photo possible une fois la sécurité signée.'
         : !safety && securiteEnPanne ? 'Photo possible une fois les consignes lues.' : null
 
   if (detail) {

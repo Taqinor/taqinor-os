@@ -85,6 +85,33 @@ export function useArretAvecHeures(stop, ops) {
   return { la: avecHeures(stop, vues.gestes), aEnvoyer: new Set(enFile.map((g) => g.champ)) }
 }
 
+/* B11 — un geste unique gardé (signature des consignes, « Tout est chargé ») : fait dès l'appui, « à envoyer » tant
+   qu'il attend, et encore montré fait une fois parti, jusqu'à ce que l'écran ait relu (`lu`). */
+export function useGesteGarde(lu, ops, type, intervention) {
+  const id = ops.findLast((o) => o.op_type === type && !o.serverError
+    && meme(o.payload?.intervention, intervention))?.client_op_id ?? null
+  const [vu, setVu] = useState({ lu, ops, id })
+  if (vu.lu !== lu || vu.ops !== ops) {
+    const refuse = ops.some((o) => o.client_op_id === vu.id && o.serverError)
+    setVu({ lu, ops, id: id ?? (vu.lu === lu && !refuse && !annulees.has(vu.id) ? vu.id : null) })
+  }
+  return { fait: !!(id ?? vu.id), aEnvoyer: !!id }
+}
+
+/** Les lignes d'une préparation, coches gardées comprises. */
+export function preparationAvecCoches(prep, ops, intervention) {
+  const poser = (lignes, type, champ) => {
+    const gardees = new Map(ops.filter((o) => o.op_type === type && !o.serverError
+      && meme(o.payload?.intervention, intervention)).map((o) => [o.payload.ligne, o.payload[champ]]))
+    return (lignes ?? []).map((l) => (gardees.has(l.id) ? { ...l, [champ]: !!gardees.get(l.id) } : l))
+  }
+  return prep && {
+    ...prep,
+    materiel: poser(prep.materiel, FIELD_OPS.COCHER_MATERIEL, 'charge'),
+    outils: poser(prep.outils, FIELD_OPS.COCHER_OUTIL, 'coche'),
+  }
+}
+
 /** Un arrêt de « Ma journée », saisies gardées comprises : heures de trajet, check-list, photos, séries.
     Un compte que le serveur ne sert pas reste absent (jamais inventé). */
 export function arretAvecSaisies(stop, { ops, photos }) {
