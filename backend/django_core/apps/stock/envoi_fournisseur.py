@@ -11,6 +11,7 @@ tentative jamais conclue veut dire « on ne sait pas » : rien n'est renvoyé sa
 que la personne le demande.
 """
 import logging
+from datetime import timedelta
 
 from django.db import transaction
 from django.utils import timezone
@@ -34,6 +35,8 @@ CANAUX = {
 }
 
 PAS_PARTIE = "Pas partie : le courriel n'a pas pu partir"
+# Passé ce délai, une tentative non conclue n'est plus « en cours ».
+DUREE_EN_COURS = timedelta(minutes=2)
 
 
 class LienWhatsappCorps(serializers.Serializer):
@@ -82,7 +85,7 @@ def confirmer_relance(bc, canal, user):
     L'appelant tient le verrou sur la commande et a vérifié qu'elle est envoyée."""
     attente = bc.envois.filter(
         company=bc.company, genre=EnvoiCommande.Genre.RELANCE,
-        canal=canal, reussi=None, cle='').last()
+        canal=canal, reussi=None).last()
     if attente is None:
         return False
     attente.reussi, attente.par = True, user
@@ -113,19 +116,27 @@ def _resume(envoi):
             'erreur': envoi.erreur or None}
 
 
-def rejouer(bc, cle):
-    """La réponse déjà donnée pour cette clé, ou ``None`` si elle est neuve."""
+def rejouer(bc, cle, marquer):
+    """La réponse déjà donnée pour cette clé, ou ``None`` si elle est neuve.
+
+    Courriel parti mais commande pas encore écrite (coupure) : on l'achève."""
     if not cle:
         return None
     envoi = bc.envois.filter(company=bc.company, cle=cle).first()
     if envoi is None:
         return None
-    if envoi.code_reponse is None:
-        return _refus_inconnu(envoi)
-    return Response(envoi.reponse, status=envoi.code_reponse)
+    if envoi.code_reponse is not None:
+        return Response(envoi.reponse, status=envoi.code_reponse)
+    if envoi.reponse:
+        return _achever(bc, envoi, marquer)
+    return _refus_sans_issue(envoi)
 
 
-def _refus_inconnu(envoi):
+def _refus_sans_issue(envoi):
+    """409 d'une tentative non conclue : en cours, puis au sort inconnu."""
+    if not envoi.erreur and timezone.now() - envoi.tente_le < DUREE_EN_COURS:
+        return Response({'detail': 'Envoi en cours, patientez.',
+                         'code': 'envoi_en_cours'}, status=409)
     quand = timezone.localtime(envoi.tente_le).strftime('%d/%m/%Y à %H:%M')
     return Response({
         'detail': (f'Envoi par courriel tenté le {quand} par {_nom(envoi.par)} : '
@@ -134,19 +145,44 @@ def _refus_inconnu(envoi):
     }, status=409)
 
 
-def _reserver(bc, user, cle, renvoyer):
+def _verrouiller(bc):
+    return type(bc).objects.select_for_update().get(pk=bc.pk, company=bc.company)
+
+
+def _reserver(bc, user, cle, renvoyer, marquer):
     """La tentative écrite avant de partir : ``(ligne, None)`` ou ``(None, refus)``.
 
     Verrou sur la commande : deux demandes simultanées n'envoient qu'une fois."""
     with transaction.atomic():
-        bc = type(bc).objects.select_for_update().get(pk=bc.pk, company=bc.company)
-        deja = rejouer(bc, cle)
+        bc = _verrouiller(bc)
+        deja = rejouer(bc, cle, marquer)
         if deja is not None:
             return None, deja
         dernier = bc.envois.filter(company=bc.company, canal='courriel').last()
         if dernier is not None and dernier.reussi is None and not renvoyer:
-            return None, _refus_inconnu(dernier)
+            return None, _refus_sans_issue(dernier)
         return noter(bc, user, 'courriel', None, cle=cle or ''), None
+
+
+def _achever(bc, envoi, marquer):
+    """Courriel parti : la tentative, la commande et le fil s'écrivent ensemble.
+
+    La commande est relue sous verrou : annulée pendant l'envoi, elle le reste."""
+    with transaction.atomic():
+        bc = _verrouiller(bc)
+        envoi = bc.envois.select_related('par').get(pk=envoi.pk, company=bc.company)
+        if envoi.code_reponse is not None:
+            return Response(envoi.reponse, status=envoi.code_reponse)
+        sortie = dict(envoi.reponse)
+        if bc.statut == bc.Statut.ANNULE:
+            sortie['detail'] += (' La commande a été annulée pendant l’envoi :'
+                                 ' elle reste annulée.')
+        sortie['statut'] = (bc.Statut.ENVOYE if bc.statut == bc.Statut.BROUILLON
+                            else bc.statut)
+        reponse = _conclure(envoi, True, 200, sortie)
+        marquer(bc)
+        tracer_envoi(bc, 'courriel', envoi.par)
+    return reponse
 
 
 def _conclure(envoi, reussi, code, corps_reponse, erreur=''):
@@ -184,7 +220,7 @@ def _partir(bc, user, saisie, to_email):
 def envoyer_courriel(bc, user, saisie, to_email, cle, marquer):
     """Tente un envoi par courriel et le conclut. ``marquer`` passe la commande
     « envoyée ». Rend la réponse ; une tentative interrompue reste « inconnue »."""
-    envoi, refus = _reserver(bc, user, cle, saisie.get('renvoyer'))
+    envoi, refus = _reserver(bc, user, cle, saisie.get('renvoyer'), marquer)
     if refus is not None:
         return refus
     try:
@@ -193,6 +229,7 @@ def envoyer_courriel(bc, user, saisie, to_email, cle, marquer):
         envoi.erreur = f'Envoi interrompu ({type(exc).__name__})'[:200]
         envoi.save(update_fields=['erreur', 'updated_at'])
         raise
+    bc.refresh_from_db(fields=['statut'])  # a pu changer pendant l'envoi
     if log is None:
         tracer_echec_courriel(bc, user)
         detail = "PDF du bon de commande indisponible : rien n'est parti."
@@ -200,18 +237,17 @@ def envoyer_courriel(bc, user, saisie, to_email, cle, marquer):
     if not ok:
         # AAPV46 : l'e-mail n'est pas parti -> le BCF reste en brouillon.
         tracer_echec_courriel(bc, user)
+        suite = ('le bon de commande reste en brouillon'
+                 if bc.statut == bc.Statut.BROUILLON else 'la commande ne change pas')
         return _conclure(envoi, False, 502, {
-            'detail': "L'e-mail n'est pas parti : le bon de commande reste en brouillon.",
+            'detail': f"L'e-mail n'est pas parti : {suite}.",
             'log_id': log.id, 'email_statut': log.statut, 'statut': bc.statut,
         }, getattr(log, 'erreur', '') or "Le courriel n'a pas pu partir")
-    statut = bc.Statut.ENVOYE if bc.statut == bc.Statut.BROUILLON else bc.statut
-    reponse = _conclure(envoi, True, 200, {
-        'detail': f'Email envoyé à {to_email}.',
-        'log_id': log.id, 'email_statut': log.statut, 'statut': statut,
-    })
-    marquer(bc)
-    tracer_envoi(bc, 'courriel', user)
-    return reponse
+    # Le départ est noté d'abord : un rejeu de la clé saura achever.
+    envoi.reponse = {'detail': f'Email envoyé à {to_email}.',
+                     'log_id': log.id, 'email_statut': log.statut}
+    envoi.save(update_fields=['reponse', 'updated_at'])
+    return _achever(bc, envoi, marquer)
 
 
 def etat_affiche(bc):

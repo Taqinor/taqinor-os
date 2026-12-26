@@ -19,9 +19,13 @@
   "envoyer_email": {
     "endpoint": "POST /api/django/stock/bons-commande-fournisseur/<int:pk>/envoyer-email/",
     "entete": "Idempotency-Key",
-    "regle": "La même clé rend la même réponse, sans second courriel. Dernière tentative au sort inconnu : 409 `envoi_inconnu` ; pour renvoyer, `{\"renvoyer\": true}` avec une clé neuve.",
+    "regle": "La même clé rend la même réponse, sans second courriel. Tentative de moins de deux minutes sans réponse : 409 `envoi_en_cours` (patienter). Dernière tentative au sort inconnu : 409 `envoi_inconnu` ; pour renvoyer, `{\"renvoyer\": true}` avec une clé neuve.",
     "corps": {
       "renvoyer": true
+    },
+    "reponse_409_en_cours": {
+      "detail": "Envoi en cours, patientez.",
+      "code": "envoi_en_cours"
     },
     "reponse_409": {
       "detail": "Envoi par courriel tenté le 20/12/2026 à 10:15 par Reda : on ne sait pas si la commande est partie. Vérifiez avant de renvoyer.",
