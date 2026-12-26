@@ -64,3 +64,13 @@ Il ne reste qu'un écart de la lane, petit. `Numero.test.jsx` lancé : 17 tests 
 
 ### Non couvert
 Étiquette imprimée, envoi réel d'une demande de garantie.
+
+## Relecture 3 (tête 824f7d3f58) : FIDÈLE
+Aucun écart de la lane à 1440 x 900. Les données non servies (liste de la relecture 2) laissent des vides et n'affichent rien de faux. `Numero.test.jsx` : 21 tests passés.
+- **« Voir la réception » : ok.** x mesuré 915,4 au réel, 915 sur la planche. « Ouvrir le chantier » : 904,1 pour 904.
+- **Total du chantier : ok.** Onduleur remplacé, puis au rebut : « 6 relevés sur 9 », onduleur « 0 sur 1, 1 à relever ». Hors service : toujours compté, « 7 relevés sur 9 ».
+- **Ce que dit le bilan** (`stock/bilan_chantier.py::bilans`, branche `claude/l5-stock-lot1`, lu) : `pose` vient des sorties de stock. Il ignore l'état de l'appareil au parc, donc un remplacé ou un rebut reste dans la quantité posée.
+
+### Défauts restants, non bloquants
+1. **« 0 sur 0 » avec une coche verte** (rendu avec un bilan forcé à `pose: 0`). Cas : seul appareil de l'article au rebut ou remplacé, sortie de pose non enregistrée pour cet article. `numero/donnees.js::releveDuChantier` accepte `pose >= 0`. Correction : `sur` seulement si `pose > 0`.
+2. **Remplaçant chargé pour le même chantier** (lu, non rendu) : le bilan dirait 2 posés pour 1 en place, donc « 1 sur 2, 1 à relever » alors que rien ne manque. À trancher quand le remplacement passera par un chargement.

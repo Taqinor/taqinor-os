@@ -60,3 +60,11 @@ Page à 360, rien de rogné ni de débordant, y compris avec un article de 95 si
 
 ### Non couvert
 Scanner, tiroir « Ce n'est pas le bon appareil », accès du magasinier.
+
+## Relecture 3 (tête 824f7d3f58) : FIDÈLE
+Planche recapturée : aucun écart de la lane à 390 x 844, mêmes deux écarts dus au serveur, rien de faux.
+- **Signalement par le technicien : ok, pas une impasse** (gardes lues, serveur non exécuté). `sav/views.py::WarrantyClaimViewSet.get_permissions` garde la création par `IsResponsableOrAdmin`. Le module de la vue est `sav`. `TECHNICIEN_PERMISSIONS` y porte deux codes d'écriture, `sav_gerer` et `sav_repondre_client_externe` : la garde passe. `perform_create` ne vérifie que la société.
+- Les six codes testés par `numero/actions.js::useEcritGarantie` sont exactement les codes d'écriture du module `sav` au registre (comparés par script).
+- Rendu à 360 px, compte Youssef, 0410 posé : « Signaler un problème ». L'appui envoie `POST /sav/warranty-claims/` avec l'appareil et la date, puis l'écran dit « Enregistré » (réponse du banc).
+- Aucun test serveur ne crée une réclamation avec le rôle Technicien : à ajouter.
+- Remplacé et au rebut : « Remplacé » et « Au rebut », avec « Signaler un problème » encore proposé (facultatif : le retirer pour un appareil au rebut).
