@@ -34,12 +34,17 @@ def peut_contacter(instance, canal=None):
     return modele != 'installations.installation' or not _chantier_oppose(instance)
 
 
-def partager_oppositions(chantiers, lecteurs=None):
+def partager_oppositions(chantiers, lecteurs=None, societe=None):
     """ACHT1923 — à appeler avant de juger une LISTE de chantiers : ils
     partagent une seule lecture des oppositions de leur société (deux requêtes
     en tout, aucune si personne ne la demande). ``lecteurs`` : le dict à
-    partager entre plusieurs appels d'une même réponse."""
+    partager entre plusieurs appels d'une même réponse. ``societe`` (id) : lit
+    ses oppositions tout de suite, pour un nombre de requêtes constant."""
+    from .leads_doublons import lecteur_des_clients_opposes
+
     lecteurs = {} if lecteurs is None else lecteurs
+    if societe is not None and societe not in lecteurs:
+        lecteurs[societe] = lecteur_des_clients_opposes(societe)
     for chantier in chantiers:
         if chantier is not None:
             chantier._lecteurs_opposition = lecteurs

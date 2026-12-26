@@ -491,6 +491,7 @@ class PasseOutreDirecteurDevisTests(TestCase):
             capturer_configuration_devis)
         devis = self._devis(13, Devis.Statut.ENVOYE)
         self._ligne(devis)
+        devis.refresh_from_db()  # le contenu capturé est celui de la base
         envoi = capturer_configuration_devis(devis, envoye=True)
         Devis.objects.filter(pk=devis.pk).update(
             statut=Devis.Statut.ACCEPTE)

@@ -161,6 +161,7 @@ def apercu_de_resynchronisation(devis, layout, user=None, *, designations=None, 
         with apercu_conception_franchi(devis), transaction.atomic():
             # Jamais l'instance de l'appelant : elle serait recalée.
             frais = Devis.objects.get(pk=devis.pk) if version_suivante is None else version_suivante()
+            frais.apercu_annule = True  # une lecture ne garde pas la version acceptée (``debut_de_geste_devis``)
             copies = {} if version_suivante is None else _rapporter_a_la_version_envoyee(depart, frais)
             jeu['resultat'] = dict(sync_devis_from_layout(frais, layout, user, designations=designations) or {})
             # La version suivante suit les articles du calepinage : la confirmation n'y pose pas la question.

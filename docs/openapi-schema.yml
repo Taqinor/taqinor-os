@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5447, operations: 8325, components: 4183}
+counts: {paths: 5447, operations: 8325, components: 4184}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -1774,6 +1774,7 @@ operations:
 - get /api/django/installations/chantiers/{id}/ -> django_installations_chantiers_retrieve
 - patch /api/django/installations/chantiers/{id}/ -> django_installations_chantiers_partial_update
 - put /api/django/installations/chantiers/{id}/ -> django_installations_chantiers_update
+- post /api/django/installations/chantiers/{id}/acces-client/ -> django_installations_chantiers_acces_client_create
 - post /api/django/installations/chantiers/{id}/ajouter-releve/ -> django_installations_chantiers_ajouter_releve_create
 - post /api/django/installations/chantiers/{id}/annuler/ -> django_installations_chantiers_annuler_create
 - get /api/django/installations/chantiers/{id}/approvisionnement/ -> django_installations_chantiers_approvisionnement_retrieve
@@ -1800,7 +1801,6 @@ operations:
 - get /api/django/installations/chantiers/{id}/pack-remise/ -> django_installations_chantiers_pack_remise_retrieve
 - post /api/django/installations/chantiers/{id}/pack-remise/ -> django_installations_chantiers_pack_remise_create
 - get /api/django/installations/chantiers/{id}/photos-client/ -> django_installations_chantiers_photos_client_retrieve
-- get /api/django/installations/chantiers/{id}/photos-client/{photo_id}/fichier/ -> django_installations_chantiers_photos_client_fichier_retrieve
 - post /api/django/installations/chantiers/{id}/photos-client/{photo_id}/relire/ -> django_installations_chantiers_photos_client_relire_create
 - get /api/django/installations/chantiers/{id}/plan-pose/ -> django_installations_chantiers_plan_pose_retrieve
 - post /api/django/installations/chantiers/{id}/planifier-pose/ -> django_installations_chantiers_planifier_pose_create
@@ -5984,6 +5984,7 @@ operations:
 - get /api/v1/installations/chantiers/{id}/ -> v1_installations_chantiers_retrieve
 - patch /api/v1/installations/chantiers/{id}/ -> v1_installations_chantiers_partial_update
 - put /api/v1/installations/chantiers/{id}/ -> v1_installations_chantiers_update
+- post /api/v1/installations/chantiers/{id}/acces-client/ -> v1_installations_chantiers_acces_client_create
 - post /api/v1/installations/chantiers/{id}/ajouter-releve/ -> v1_installations_chantiers_ajouter_releve_create
 - post /api/v1/installations/chantiers/{id}/annuler/ -> v1_installations_chantiers_annuler_create
 - get /api/v1/installations/chantiers/{id}/approvisionnement/ -> v1_installations_chantiers_approvisionnement_retrieve
@@ -6010,7 +6011,6 @@ operations:
 - get /api/v1/installations/chantiers/{id}/pack-remise/ -> v1_installations_chantiers_pack_remise_retrieve
 - post /api/v1/installations/chantiers/{id}/pack-remise/ -> v1_installations_chantiers_pack_remise_create
 - get /api/v1/installations/chantiers/{id}/photos-client/ -> v1_installations_chantiers_photos_client_retrieve
-- get /api/v1/installations/chantiers/{id}/photos-client/{photo_id}/fichier/ -> v1_installations_chantiers_photos_client_fichier_retrieve
 - post /api/v1/installations/chantiers/{id}/photos-client/{photo_id}/relire/ -> v1_installations_chantiers_photos_client_relire_create
 - get /api/v1/installations/chantiers/{id}/plan-pose/ -> v1_installations_chantiers_plan_pose_retrieve
 - post /api/v1/installations/chantiers/{id}/planifier-pose/ -> v1_installations_chantiers_planifier_pose_create
@@ -14175,6 +14175,7 @@ components:
 - VisiteTerrain
 - VisiteTerrainContexte
 - VisiteTerrainLigne
+- VisiteTerrainRefusCreation
 - VisiteTerrainRequest
 - VisiteTerrainResume
 - VisiteTerrainResumeListe

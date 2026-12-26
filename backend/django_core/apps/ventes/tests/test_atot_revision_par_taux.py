@@ -26,7 +26,7 @@ from apps.ventes.domain.cycle_vie import accept_devis
 from apps.ventes.domain.revision import (
     rattacher_aval_financier_revision, reviser_devis,
 )
-from apps.ventes.models import Devis, LigneDevis
+from apps.ventes.models import Devis, DevisSignature, LigneDevis
 from apps.ventes.tests._quote_engine_common import (
     make_client, make_company, make_devis, make_user,
 )
@@ -201,10 +201,13 @@ class RevisionParTauxTests(TestCase):
 
     # ── APOD41 : l'accepté est modifié SUR PLACE sous son déjà facturé ─────
     def _baisser_sur_place(self, devis, designation, prix):
-        """Le Directeur baisse une ligne de l'accepté, passe-outre demandé."""
+        """Le Directeur baisse une ligne de l'accepté, passe-outre demandé.
+        Un devis qui porte une signature reste fermé à tous : l'accepté
+        modifiable n'en porte pas."""
         from rest_framework.test import APIClient
 
         from apps.roles.permissions_registre import DIRECTEUR_PERMISSIONS
+        DevisSignature.objects.filter(devis=devis).delete()
         api = APIClient()
         api.force_authenticate(self._compte_role(
             'apod41_dir', 'Directeur', 'admin', DIRECTEUR_PERMISSIONS))

@@ -14,6 +14,7 @@ from apps.crm.clients_identite import resolve_client_for_lead
 from apps.parametres.models import CompanyProfile
 from apps.roles.models import Role
 from apps.roles.permissions_registre import DIRECTEUR_PERMISSIONS
+from apps.stock.models import Produit
 from apps.ventes.models import Devis, LigneDevis
 from core.events import devis_accepted
 
@@ -38,8 +39,10 @@ class CommissionDealTests(TestCase):
         self.devis = Devis.objects.create(
             company=self.company, client=self.client_obj, lead=self.lead,
             reference='DVC1', statut=Devis.Statut.ACCEPTE)
+        self.produit = Produit.objects.create(
+            company=self.company, nom='Panneau NTCRM22', prix_vente=Decimal('10000'))
         LigneDevis.objects.create(
-            devis=self.devis, designation='Panneau', quantite=1,
+            devis=self.devis, produit=self.produit, designation='Panneau', quantite=1,
             prix_unitaire=Decimal('10000.00'))
 
     def test_commission_calculee_et_statut_a_payer(self):
@@ -124,7 +127,7 @@ class CommissionDealTests(TestCase):
             company=self.company, client=self.client_obj, lead=self.lead,
             reference='DVC2', statut=Devis.Statut.ACCEPTE)
         LigneDevis.objects.create(
-            devis=recent, designation='Batterie', quantite=1,
+            devis=recent, produit=self.produit, designation='Batterie', quantite=1,
             prix_unitaire=Decimal('50000.00'))
         self.assertEqual(self._modifier_le_prix('80000'), Decimal('10000.00'))
         self.assertEqual(self._modifier_le_prix('60000', recent),

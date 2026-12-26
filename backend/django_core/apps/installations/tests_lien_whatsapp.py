@@ -385,6 +385,7 @@ class LienWhatsappTests(TestCase):
         self.assertEqual([m['reserve'] for m in lu['reserves_levees']], [levee.pk])
         self.assertIn('Goulotte à refixer', unquote(lu['reserves_levees'][0]['wa_url']))
         self.assertIsNone(lu['dossier'])  # réception non signée
+        self._intervention()  # le chantier n'est lu que par qui y intervient
         self.assertIsNone(self._messages(self.technicien))
         self._opposer()
         lu = self._messages(self.directeur)
@@ -416,5 +417,6 @@ class LienWhatsappTests(TestCase):
             self.assertEqual(r.status_code, 200, r.content)
             self.assertIs(r.json()['cree'], cree)
             self.assertEqual(r.json()['acces_client'], {'etat': 'actif', 'peut_creer': False})
+        self._intervention()  # le chantier n'est lu que par qui y intervient
         lu = _auth(self.technicien).get(f'{BASE}{self.inst.pk}/reception/').json()
         self.assertIsNone(lu['acces_client'])

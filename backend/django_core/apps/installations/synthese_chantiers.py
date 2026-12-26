@@ -733,6 +733,8 @@ def _retirer_les_gestes_refuses(lignes, pks, user):
 
 def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
     """Réponse de ``chantiers/aujourdhui/`` (contrat ``chantiers_aujourdhui.json``)."""
+    from apps.crm.selectors import partager_oppositions
+
     from .selectors import scoper_chantiers
     from .selectors_portee import interventions_du_compte
     jour = aujourd_hui or aujourd_hui_local()
@@ -786,10 +788,12 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
     jours = _sept_jours(interventions, sur_le_terrain_ids, absences,
                         {d['equipe_id']: d['nom'] for d in detail if d['equipe_id']}, datees,
                         jours_pose, _en_conflit(conflits), equipes_dites, heritees)
+    oppositions = {}
+    partager_oppositions((), oppositions, getattr(company, 'pk', None))
     # Du plus urgent au moins urgent : l'ordre servi est l'ordre à afficher.
     a_deplacer = _poses_a_deplacer(
         [i for i in interventions if i.pk not in sur_le_terrain_ids],
-        absences, jour, peut_planifier, heritees, datees)
+        absences, jour, peut_planifier, heritees, datees, oppositions)
     a_regler = (
         _poses_du_jour_sans_equipe(planifiees, datees, equipes_dites, jour, peut_planifier)
         + lignes_des_conflits(conflits, donnees['_faits'], jour)
@@ -798,7 +802,7 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
                              {x['installation_id'] for x in a_deplacer}
                              | {pk for pk, f in donnees['_faits'].items() if f.get('conflit')})
         + _securites_non_signees(company, user, ids, jour)
-        + _a_regler(donnees, actifs, materiel, peut_commander, jour))
+        + _a_regler(donnees, actifs, materiel, peut_commander, jour, oppositions))
     _retirer_les_gestes_refuses(a_regler, ids, user)
     return {
         'date': jour.isoformat(), 'jour_libelle': _libelle_jour(jour),
@@ -929,7 +933,7 @@ def _a_deplacer(intervention, en_conflit, absences, heritees):
             or _absence(_qui_pose(i, heritees)[0], i.date_prevue, absences) is not None)
 
 
-def _poses_a_deplacer(interventions, absences, jour, peut_planifier, heritees, datees):
+def _poses_a_deplacer(interventions, absences, jour, peut_planifier, heritees, datees, oppositions):
     """Une ligne par chantier dont un travail des 7 jours est marqué « (à
     déplacer) » dans ``jours`` (même règle, ``_a_deplacer``) parce que son
     équipe est absente ce jour-là : le premier, avec la raison. Un travail en
@@ -944,7 +948,7 @@ def _poses_a_deplacer(interventions, absences, jour, peut_planifier, heritees, d
                for i in interventions if _a_deplacer(i, (), absences, heritees)]
     travaux += [(d, c, Intervention.Type.POSE.label, heritees.get(c.pk, (None, None))[0])
                 for d, chantiers in datees.items() for c in chantiers]
-    partager_oppositions(t[1] for t in travaux)  # ACHT1923
+    partager_oppositions((t[1] for t in travaux), oppositions)  # ACHT1923
     lignes = {}
     for date, c, quoi, equipe in sorted(travaux, key=lambda t: t[0]):   # tri stable
         absence = _absence(equipe, date, absences)
@@ -1156,7 +1160,7 @@ def _ligne_argent(chantier, tranches, faits=None):
         'nb_tranches': len(tranches), 'total_ttc': _total_servi(tranches)}
 
 
-def _a_regler(donnees, actifs, materiel, peut_commander, jour):
+def _a_regler(donnees, actifs, materiel, peut_commander, jour, oppositions=None):
     """Retards, manques de matériel, réceptions à fixer, tranches à encaisser
     et clients sans nouvelle.
 
@@ -1190,7 +1194,7 @@ def _a_regler(donnees, actifs, materiel, peut_commander, jour):
     a_dire = {c.pk: (c, etat) for c, etat in a_dire_hors_conflit(
         donnees.get('_a_regler', ()), faits) if c.pk not in dits}
     par_pk = {c.pk: c for c in actifs}
-    partager_oppositions(actifs)  # ACHT1923
+    partager_oppositions(actifs, oppositions)  # ACHT1923
     for r in donnees['retards']:
         n = r['jours_retard']
         a_regler.append({

@@ -167,7 +167,18 @@ def _bon_commande_docs(bc_qs):
     ]
 
 
-def _chantier_post_sale_docs(installation):
+def _attestation_ouverte(request, installation):
+    """Les gardes de la route de l'attestation, puis sa portée : le
+    responsable du chantier, jamais qui y intervient seulement (D4)."""
+    from apps.documents.views import AttestationView
+    from apps.installations.selectors import scoper_chantiers
+    vue = AttestationView()
+    return (all(g.has_permission(request, vue) for g in vue.get_permissions())
+            and scoper_chantiers(Installation.objects.filter(pk=installation.pk),
+                                 request.user).exists())
+
+
+def _chantier_post_sale_docs(installation, request=None):
     """Documents post-vente d'un chantier (régénérés à la demande) ; aucun tant
     que la route du document le refuserait (pas installé, annulé)."""
     if motif_du_refus(installation) is not None:
@@ -184,7 +195,8 @@ def _chantier_post_sale_docs(installation):
         _doc('dossier_remise', 'Dossier de remise', ref, dt,
              f'{base}/dossier-remise/'),
         _doc('attestation', 'Attestation', ref, dt,
-             f'{base}/attestation/'),
+             f'{base}/attestation/',
+             request is None or _attestation_ouverte(request, installation)),
     ]
 
 
@@ -223,7 +235,7 @@ def archive_client(request, pk):
     docs += _bon_commande_docs(
         BonCommande.objects.filter(**co, client_id=client.id))
     for inst in chantiers_du_compte(Installation.objects.filter(**co, client_id=client.id), request.user):
-        docs += _chantier_post_sale_docs(inst)
+        docs += _chantier_post_sale_docs(inst, request)
 
     docs = _apply_filters(docs, request)
     if (request.query_params.get('export') or '').lower() == 'xlsx':
@@ -279,7 +291,7 @@ def archive_chantier(request, pk):
         if facture_ids:
             docs += _avoir_docs(
                 Avoir.objects.filter(**co, facture_id__in=facture_ids), request)
-    docs += _chantier_post_sale_docs(inst)
+    docs += _chantier_post_sale_docs(inst, request)
 
     docs = _apply_filters(docs, request)
     if (request.query_params.get('export') or '').lower() == 'xlsx':

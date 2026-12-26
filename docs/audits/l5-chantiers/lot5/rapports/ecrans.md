@@ -183,3 +183,35 @@ Plans : chaque décision construite est sortie de sa section GATED, non cochée 
 - `resynchronisation.reconcilier` supprime des lignes sans le contrôle d'APOD30.
 - D-CHL5-61 ne couvre pas Visites, « Mes activités » ni la liste des factures.
 - `docs/audits/l5-chantiers/lot3/DECISIONS-2312.md` (l. 59-60) contredit D-CHL5-59 et 60 : le registre a été suivi.
+
+## Rouges de la CI de la PR 1743 (tête 5c89c2a8da) : ce qui a été corrigé
+
+Corrigé dans le code :
+
+- Synthèse « Aujourd'hui » (42 requêtes au lieu de 40) : la liste d'opposition est lue une fois, d'avance, et partagée par toutes les sections. Le nombre attendu n'a pas été touché.
+- Aperçu de la resynchronisation d'un calepinage : une simple lecture gardait une version du devis accepté. Elle n'en garde plus.
+- Archive d'un chantier : « Aperçu » de l'attestation n'est plus offert à qui la route la refuse (même garde, même portée).
+- Écart d'un accepté modifié (`_version_acceptee_modifiee`) : la copie de comparaison passe par `etude_schema.rendre_en_memoire`, aucune exemption ajoutée au registre.
+
+Corrigé dans l'essai, le code étant juste :
+
+- `tests_lien_whatsapp` : le technicien n'ouvre la Réception que d'un chantier où il intervient.
+- `tests_ntcrm22_commission_deal` : les lignes d'essai portent un produit.
+- `test_atot_revision_par_taux` : le devis modifié sur place est un accepté sans signature.
+- `test_ydocf2_devis_freeze` : l'instantané est pris sur le devis relu en base.
+
+Régénéré, parce que le changement est voulu :
+
+- `split_dm_rev.json` : `rattacher_aval_financier_revision` (APOD41).
+- `services_split_ast.json` : `book_appointment` (D-CHL5-74).
+- `scission_crm` : `AppointmentSerializer` et son champ `replanifier` (D-CHL5-74), `__all__` des sélecteurs (deux lectures ajoutées), le récepteur `devis_modifie_apres_acceptation` (APOD25), donc 35 récepteurs au lieu de 34. Les autres écarts anciens de ces fichiers n'ont pas été recapturés.
+- `PA4.json` : la source renommée `sortir_en_avance`.
+- `docs/openapi-schema.yml`, `docs/api-contracts.md`, `carte_erp.md` : générés par leurs scripts.
+
+Gel K10, laissé rouge : le contrat changé est `chantier_planifier_pose.json`, par le commit ebf6702f84 (ACHT1955), pour D-CHL5-55 = b (le responsable du chantier ne change plus quand on planifie la pose ; un technicien sans intervention reçoit 409). Une décision du fondateur le demande : le changement reste, l'empreinte est à relever par l'orchestrateur.
+
+Constat, non corrigé : accepter un devis au bureau enregistre aussi une preuve de signature. Depuis a46e62892a, un devis qui en porte une est fermé à tous, Directeur compris. Les chemins « modifié après acceptation » (APOD25, APOD31, APOD41) ne servent donc qu'aux acceptés sans signature. L'ouvrir serait une décision du fondateur.
+
+Rejoué ici sur une base créée depuis les modèles, sans rejouer les migrations. Non rejoué faute de stockage de fichiers : `apps.documents` (contrats) et trois essais de `test_alea_planification_unique`.
+
+Gardes jouées ici : `ci_guards.py backend-lint-fast` tout vert ; `stage-names` vert sauf deux essais propres à ce poste, verts en CI sur le même code (`test_feuille_neuve_jugee_par_les_tests_de_logique_pure`, node:test interrompu ici ; `test_message_suit_le_journal_du_serveur`, PowerShell absent). `check_stages.py` a été joué sur une copie propre du dépôt.
