@@ -4,117 +4,25 @@
 // que le serveur ou la base dit, fait le geste principal quand l'écran écrit, puis relit en base qu'il a compté UNE
 // fois. La recette ne rejuge pas le dessin : les verdicts de planche sont cités par étape
 // (docs/audits/l5-stock/banc/verdicts/). Aucune écriture hors société de démo ; jamais la prod.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { test, expect } from '@playwright/test'
 import { groupe } from './_oracles.js'
 import { py, fermerDjangoApresTout } from './_django.js'
-import { assurerSessionPage, connexionApi, API_DJANGO as API, TITRE_ECRAN_ERREUR } from '../helpers.js'
+import { API_DJANGO as API, TITRE_ECRAN_ERREUR } from '../helpers.js'
+import { T, marque, echapper, plat, PRIX, PRIX_VU, preparerSession, comme, bureau, telephone, api, poster, ecran, ouvrir,
+  PRE_COMMUN } from './_stock.js'
 
 const etape = groupe('ASTK', ['ASTK300', 'ASTK310', 'ASTK311', 'ASTK312', 'ASTK313', 'ASTK315', 'ASTK316', 'ASTK317',
   'ASTK318', 'ASTK319', 'ASTK320', 'ASTK321', 'ASTK322', 'ASTK323', 'ASTK324', 'ASTK326'])
 fermerDjangoApresTout()
 test.describe.configure({ timeout: 600_000 })
-test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => {
-    try { localStorage.setItem('taqinor-pwa-install-dismissed', '1') } catch { /* mode privé */ }
-    try { localStorage.setItem('taqinor:welcome:seen:v1', '1') } catch { /* mode privé */ }
-  })
-  await assurerSessionPage(page)
-})
-
-const T = { timeout: 60_000 }
-const marque = () => `${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`.toUpperCase()
-const echapper = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-const plat = (s) => String(s).replace(/\s+/g, ' ')
-const PRIX = 7331 // prix d'achat reconnaissable : on le cherche (ou son absence) à l'écran et dans les réponses
-const PRIX_VU = /7\s?331/
+preparerSession()
 
 /* Fabriques du shell Django, préfixées à chaque appel (société de démo = 1). */
-const PRE = `from apps.stock.models import (Produit, Fournisseur, PrixFournisseur, EmplacementStock, StockEmplacement, ProfilLieu,
-    MouvementStock, GesteStock, BonCommandeFournisseur as Bon, LigneBonCommandeFournisseur as LBon)
-from apps.crm.models import Client
-from apps.installations.models import Installation, Intervention, SerieEntrepot, Equipe, SessionComptage, ComptageLigne
-from apps.installations.services import seed_reservations
-from core.dates import aujourd_hui_local
-def qui(n): return U.objects.get(username=n)
-def jour(d=0): return aujourd_hui_local() + datetime.timedelta(days=d)
-def depot(): return EmplacementStock.objects.get(company_id=1, is_principal=True)
-def four(m, nom):
-    return Fournisseur.objects.create(company_id=1, nom=f'{nom} {m}', email=f'{nom}.{m}@accept.test'.lower(), telephone='+212600000000')
-def art(m, nom, stock=0, seuil=0, achat=0, chez=None, serie=False, tarif=False, garantie=None):
-    n = Produit.objects.filter(company_id=1, sku__startswith=m).count()
-    p = Produit.objects.create(company_id=1, nom=f'{nom} {m}', sku=f'{m}-{n+1}', prix_vente=999, prix_achat=achat,
-        quantite_stock=stock, seuil_alerte=seuil, fournisseur=chez, suivi_serie=serie, garantie_mois=garantie)
-    if tarif:
-        PrixFournisseur.objects.create(company_id=1, produit=p, fournisseur=chez, prix_achat=achat, delai_livraison_jours=2)
-    return p
-def camion(m, equipe_de=None):
-    eq = Equipe.objects.create(company_id=1, nom=f'Nord {m}', chef=qui(equipe_de) if equipe_de else None)
-    if equipe_de: eq.membres.add(qui(equipe_de))
-    lieu = EmplacementStock.objects.create(company_id=1, nom=f'Camionnette {m}', ordre=50)
-    ProfilLieu.objects.create(company_id=1, emplacement=lieu, est_camionnette=True, equipe=eq)
-    return lieu, eq
-def chantier(m, lignes, dans=1, tech='demo_tech', lieu=None, equipe=None, nom='Villa'):
-    c = Client.objects.create(company_id=1, nom=f'{nom} {m}')
-    n = Installation.objects.filter(company_id=1, reference__startswith=f'CHT-{m}').count()
-    i = Installation.objects.create(company_id=1, reference=f'CHT-{m}-{n+1}', client=c, site_ville='Bouskoura', statut='planifie',
-        date_pose_prevue=jour(dans), technicien_responsable=qui(tech),
-        bom=[{'produit_id': p.pk, 'designation': p.nom, 'quantite': q} for p, q in lignes])
-    Intervention.objects.create(company_id=1, installation=i, type_intervention='pose', date_prevue=jour(dans),
-        technicien=qui(tech), equipe_ref=equipe, camionnette=lieu)
-    seed_reservations(i)
-    return i
-def commande(m, chez, lignes, prevue, statut='envoye'):
-    n = Bon.objects.filter(company_id=1, reference__startswith=f'BCF-{m}').count()
-    b = Bon.objects.create(company_id=1, reference=f'BCF-{m}-{n+1}', fournisseur=chez, statut=statut, date_livraison_prevue=jour(prevue))
-    for p, q in lignes:
-        LBon.objects.create(bon_commande=b, produit=p, quantite=q, prix_achat_unitaire=p.prix_achat or 0)
-    return b
-def serie(p, numero, statut='en_stock', inst=None, lieu=None):
+const PRE = `${PRE_COMMUN}def serie(p, numero, statut='en_stock', inst=None, lieu=None):
     return SerieEntrepot.objects.create(company_id=1, produit=p, numero_serie=numero, statut=statut, installation=inst, emplacement=lieu or depot())
-def compter_tout():
-    s = SessionComptage.objects.create(company_id=1, reference=f'CPT-{Produit.objects.count()}-{SessionComptage.objects.count()}',
-        statut='termine', emplacement=depot(), created_by=qui('demo_admin'))
-    for p in Produit.objects.filter(company_id=1, is_archived=False):
-        ComptageLigne.objects.create(session=s, produit=p, quantite_theorique=p.quantite_stock, quantite_comptee=p.quantite_stock, compte=True)
-def stock_de(pk): return float(Produit.objects.get(pk=pk).quantite_stock)
-def au_lieu(pk, lieu):
-    return float(sum(x.quantite for x in StockEmplacement.objects.filter(produit_id=pk, emplacement_id=lieu)))
 `
 const base = (code) => py(PRE + code)
 
-/* Connexion d'un compte de démo (cookies gardés : le serveur limite les connexions à 5 par minute). */
-async function comme(page, context, username) {
-  const fichier = join(tmpdir(), `astk6-session-${username}.json`)
-  await context.clearCookies()
-  if (existsSync(fichier)) {
-    await context.addCookies(JSON.parse(readFileSync(fichier, 'utf-8')))
-    const r = await page.request.get(`${API}/auth/me/`)
-    if (r.status() === 200) return
-    await context.clearCookies()
-  }
-  await connexionApi(page.request, { username, password: 'Demo@2026!' })
-  writeFileSync(fichier, JSON.stringify(await context.cookies()))
-}
-const bureau = (page) => page.setViewportSize({ width: 1440, height: 900 })
-const telephone = (page) => page.setViewportSize({ width: 390, height: 844 })
-async function api(page, chemin) {
-  const r = await page.request.get(`${API}${chemin}`)
-  expect(r.status(), `GET ${chemin}`).toBe(200)
-  return r.json()
-}
-async function poster(page, chemin, data) {
-  const r = await page.request.post(`${API}${chemin}`, { data, headers: { 'Idempotency-Key': `rec-${marque()}` } })
-  expect(r.status(), `POST ${chemin} : ${(await r.text()).slice(0, 300)}`).toBeLessThan(300)
-  return r.json()
-}
-const ecran = (page) => page.locator('.st-coque__ecran')
-async function ouvrir(page, adresse) {
-  await page.goto(adresse)
-  await expect(ecran(page), `écran ${adresse}`).toBeVisible(T)
-}
 const texte = async (lieu) => plat(await lieu.innerText())
 /** Aucun prix d'achat : ni le montant témoin, ni un « DH », ni le libellé, à l'écran entier. */
 async function sansPrix(page, quoi) {
