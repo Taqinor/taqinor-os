@@ -53,11 +53,14 @@ def charger(*, company, user, source, destination, lignes, installation=None, in
 def rendre(*, company, user, source, destination, lignes, installation=None, note='', accepter_depassement=False):
     """D'une camionnette vers le dépôt. L'abîmé rentre aussi, mis de côté :
     compté en stock, pas disponible. ``lignes`` : ``[{produit, quantite, etat, note}]``."""
-    from .models import GesteStock, PointAVerifier
+    from .models import GesteStock, LigneGeste, PointAVerifier
     exiger_le_droit(company, user, installation)
     exiger_chantier_ouvert(installation)
     if not est_camionnette(source):
         raise ConflitEtat(f'« {source.nom} » n’est pas une camionnette : choisissez celle à vider.')
+    if not destination.is_principal and any(li.get('etat') == LigneGeste.Etat.ABIME for li in lignes):
+        # Le mis de côté se compte au dépôt principal : ailleurs, rien ne le retiendrait.
+        raise ConflitEtat('Le matériel abîmé se rend au dépôt principal : choisissez-le comme arrivée.')
     demandes = verrouiller_les_articles(company, lignes)
     exiger_deplacable(company, demandes, source, destination)
     trop = _au_dela_du_reste(company, demandes, source, installation)

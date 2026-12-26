@@ -310,6 +310,14 @@ class RendreTests(BaseGestes):
         self.assertFalse(PointAVerifier.objects.exists())
         self.assertEqual(self.rendre([(self.rail, 1)], etat='casse').status_code, 400)
 
+    def test_l_abime_ne_se_rend_qu_au_depot_principal(self):
+        refus = self.rendre([(self.rail, 2)], etat='abime', destination=self.atelier.pk)
+        self.assertEqual(refus.status_code, 409)
+        self.assertIn('dépôt principal', refus.data['detail'])
+        self.assertEqual(self.soldes(self.rail), (20, 40, 60))
+        self.assertEqual(quantite_en_quarantaine(self.co, produit=self.rail), 0)
+        self.assertEqual(self.rendre([(self.rail, 2)], destination=self.atelier.pk).status_code, 201)
+
     def test_plus_que_le_reste_se_confirme_et_se_verifie(self):
         self.poser(34)
         refus = self.rendre([(self.rail, 9)])
