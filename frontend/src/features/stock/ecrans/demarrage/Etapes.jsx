@@ -1,4 +1,5 @@
 import Icone from '../../dessin/Icone'
+import { heure, jour } from '../../commun/mots'
 
 /* Les quatre étapes. L'état de chacune vient de ce que le serveur dit ; ce qu'il ne dit pas n'est pas écrit. */
 function Etat({ etat }) {
@@ -14,6 +15,8 @@ function Etat({ etat }) {
   )
 }
 
+const commence = ({ par, le }) => `Commencé par ${par}, ${jour(le.slice(0, 10), { relatif: false })} à ${heure(le)}`
+
 export default function Etapes({ liste, courante, choisir }) {
   return (
     <aside className="st-carte dm-etapes" aria-label="Les quatre étapes">
@@ -27,6 +30,7 @@ export default function Etapes({ liste, courante, choisir }) {
                 <strong>{e.titre}</strong>
                 <Etat etat={e.etat} />
                 <span className="dm-etape__texte">{e.texte}</span>
+                {e.etat?.[0] === 'encours' && e.servi?.commence?.par && <span className="dm-etape__texte">{commence(e.servi.commence)}</span>}
               </span>
             </button>
           </li>

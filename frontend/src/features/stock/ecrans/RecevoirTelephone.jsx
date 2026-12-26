@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import Icone from '../dessin/Icone'
 import Vignette from '../dessin/Vignette'
 import { EtatEnvoi, TeteTelephone } from '../commun/Pieces'
-import { chiffresDe, compte, pluriel, quantite } from '../commun/mots'
+import { chiffresDe, compte, heure, pluriel, quantite } from '../commun/mots'
 import useReception from './reception/useReception'
 import Liste from './reception/Liste'
 import { Bloque, EnAttente, Messages, Question, RefusNumero, Resultat, Series, Stepper } from './reception/Communs'
@@ -77,6 +77,7 @@ function Saisie({ reception }) {
   const tout = useToutArrive(reception, () => reception.setSaisie(toutArrive(lignes, saisie)))
   return (
     <>
+      {reception.repriseA && <p className="st-etat">Vous en étiez là, à {heure(reception.repriseA)}</p>}
       <div className="rect-haut">
         <Photo libelle="Photo du bon" fichiers={reception.photosBon} ajouter={reception.setPhotosBon} className="rect-photo">
           <span>Photo du bon <br />(facultatif)</span>

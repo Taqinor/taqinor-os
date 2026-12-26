@@ -347,9 +347,14 @@ export default function Achats() {
                 vide={bons.donnees && envoyes.length === 0 ? 'Aucune commande en route.' : null} />
               {aujourdhui.erreur && enRoute.length > 0 && <p className="st-etat">Vos droits ne se sont pas lus : « Relancer » et « Recevoir » reviendront avec la liste à commander.</p>}
               {enRoute.map((b) => (
-                <EnRoute key={b.id} bon={b} retard={retardDe(b)} choisie={b.id === choisie} droits={droits} envoyer={envoyer} cleDe={cleDe} cleFinie={cleFinie} onChange={relire} auj={auj} contact={contacts.find((f) => f.id === b.fournisseur) ?? null} />
+                <EnRoute key={b.id} bon={b} retard={retardDe(b)} commencee={jourServi?.livraisons?.some((l) => l.bon_commande_id === b.id && l.reception_commencee)} choisie={b.id === choisie} droits={droits} envoyer={envoyer} cleDe={cleDe} cleFinie={cleFinie} onChange={relire} auj={auj} contact={contacts.find((f) => f.id === b.fournisseur) ?? null} />
               ))}
             </section>
+            {(retours.erreur || (voitPrix && factures.erreur)) && (
+              <div data-testid="achats-pied-erreur">
+                <EtatLecture erreur={retours.erreur || factures.erreur} relire={() => { retours.relire(); factures.relire() }} />
+              </div>
+            )}
             <Pied retours={retours.donnees} factures={voitPrix ? factures.donnees : null} bons={bons.donnees} fournisseurs={fournisseurs.donnees} auj={auj} />
           </>
         )}

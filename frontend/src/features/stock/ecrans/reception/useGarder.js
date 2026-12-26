@@ -44,7 +44,7 @@ export default function useGarder({ nom, donnees, envoyer, moi, agir, etat, brou
     if (!avant && brouillon && contenu(corpsLignes, autres, bl)
       === contenu(lignesDuBrouillon(brouillon), brouillon.autres, brouillon.numero_bon)) return photos
     const local = {
-      le: makeOpId(), saisie: sansPhotos(saisie), bl, lignes: corpsLignes, autres,
+      le: makeOpId(), a: Date.now(), saisie: sansPhotos(saisie), bl, lignes: corpsLignes, autres,
       enPlus: enPlus.map((a) => ({ produit: a.produit, quantite: a.quantite, series: a.series, nom: nomAutre(a) })),
       brouillon: brouillon?.id ?? avant?.brouillon ?? null, lu: brouillon?.modifiee_le ?? avant?.lu ?? null,
       confirmees: donnees.confirmees, envois: avant?.envois ?? [], cles: avant?.cles ?? {},

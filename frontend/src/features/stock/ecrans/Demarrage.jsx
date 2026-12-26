@@ -5,6 +5,7 @@ import { useVoitPrixAchat } from '../useVoitPrixAchat'
 import { SousTitre, TitreBandeau } from '../coque/Bandeau'
 import { lectures } from '../commun/api'
 import { compte, heure } from '../commun/mots'
+import { EtatLecture } from '../commun/Pieces'
 import useLecture from '../commun/useLecture'
 import etapes, { CLES } from './demarrage/avancement'
 import CarteEtape from './demarrage/CarteEtape'
@@ -43,15 +44,19 @@ export default function Demarrage() {
   const voitPrix = useVoitPrixAchat()
   const aller = useNavigate()
   const [tout, voirTout] = useState(false)
-  const { donnees: auj } = useLecture(lectures.aujourdhui)
-  const { donnees: lieux } = useLecture(lectures.lieux)
-  const { donnees: compteurs } = useLecture(lectures.compteurs)
-  const { donnees: guide, relire } = useLecture(lectures.demarrage)
+  const lectureAuj = useLecture(lectures.aujourdhui)
+  const lectureLieux = useLecture(lectures.lieux)
+  const lectureCompteurs = useLecture(lectures.compteurs)
+  const lectureGuide = useLecture(lectures.demarrage)
+  const [auj, lieux, compteurs, guide] = [lectureAuj, lectureLieux, lectureCompteurs, lectureGuide].map((l) => l.donnees)
+  const { relire } = lectureGuide
+  const enPanne = [lectureAuj, lectureLieux, lectureCompteurs, lectureGuide].filter((l) => l.erreur)
   const { incertain, relus, brouillon, lignes, pretes, bloquees, bilan, erreur, occupe, choisir, corriger, ecarter, ecrire } = useImport(relire)
   const liste = etapes({ guide, brouillon, incertain, relus, bilan, comptage: auj?.comptage_initial, lieux, compteurs })
   const [adresse, setAdresse] = useSearchParams()
   const courante = CLES.includes(adresse.get('etape')) ? adresse.get('etape') : 'articles'
   const rang = CLES.indexOf(courante)
+  const enRoute = auj?.comptage_initial?.fini && liste.every((e) => e.etat?.[0] === 'fait')
 
   return (
     <div className="dm">
@@ -59,6 +64,12 @@ export default function Demarrage() {
       <SousTitre>Étape {rang + 1} sur 4 · {dateLongue()}, {heure(new Date())}</SousTitre>
       <Etapes liste={liste} courante={courante} choisir={(cle) => setAdresse({ etape: cle })} />
       <div className="dm-droite">
+        {enPanne.length > 0 && !(courante === 'articles' && brouillon) && (
+          <div data-testid="dm-panne">
+            <EtatLecture erreur={enPanne[0].erreur} relire={() => enPanne.forEach((l) => l.relire())} />
+          </div>
+        )}
+        {enRoute && <p className="st-carte dm-bilan" role="status">Le stock est en route. {compte(auj.comptage_initial.comptes, 'article compté', 'articles comptés')}.</p>}
         {!peutCreer ? (
           <section className="st-carte dm-bilan">
             <h2>Ajout d&apos;articles réservé</h2>
@@ -70,6 +81,8 @@ export default function Demarrage() {
         : (
           <>
             <CarteFichier brouillon={brouillon} lues={lignes.length} pretes={pretes.length} aCorriger={bloquees.length}
+              existants={lignes.filter((l) => l.blocage?.sorte === 'catalogue').length}
+              aZero={lignes.filter((l) => /^0+([.,]0*)?$/.test(l.quantite_stock)).length}
               occupe={occupe} choisir={choisir} />
             {erreur && <p className="st-carte dm-erreur" role="alert">{erreur}</p>}
             {bilan && <Bilan bilan={bilan} incertain={incertain} />}
