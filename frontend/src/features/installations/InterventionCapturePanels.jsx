@@ -886,13 +886,16 @@ export function ReservesPanel({ intervention, onChanged }) {
   const [desc, setDesc] = useState('')
   const [creerTicket, setCreerTicket] = useState(false)
   const [creerSuivi, setCreerSuivi] = useState(false)
-  const [echec, setEchec] = useState(false)
+  const [echec, setEchec] = useState(null) // AERR78 — illisible ≠ aucun
 
   const load = useCallback(() => installationsApi.getReserves(id)
-    .then((r) => { setRows(r.data || []); setEchec(false) })
-    .catch(() => setEchec(true)) // AERR78 — illisible ≠ aucun
+    .then((r) => { setRows(r.data || []); setEchec(null) })
+    .catch((err) => setEchec(err))
     .finally(() => setLoading(false)), [id])
   useEffect(() => { load() }, [load])
+  // La file qui se vide relit la liste : « À envoyer » devient une réserve sans quitter l'écran.
+  const { ops } = useSaisiesEnAttente(load)
+  const aEnvoyer = enFile(ops, FIELD_OPS.RESERVE, id)
 
   const add = async () => {
     if (!desc.trim()) return
@@ -900,9 +903,11 @@ export function ReservesPanel({ intervention, onChanged }) {
     try {
       const r = await withOfflineFallback(
         (clientOpId) => installationsApi.ajouterReserve(id, {
-          description: desc, creer_ticket: creerTicket, creer_suivi: creerSuivi,
+          description: desc, creer_ticket: enLigne && creerTicket, creer_suivi: enLigne && creerSuivi,
           client_op_id: clientOpId }),
         FIELD_OPS.RESERVE, { intervention: id, description: desc })
+      // La file ne porte que la description : un suivi ou un ticket coché ne partirait pas.
+      if (r.queued && (creerTicket || creerSuivi)) toast.error('Le suivi et le ticket n’ont pas été créés : ils demandent du réseau.')
       setDesc(''); setCreerTicket(false); setCreerSuivi(false)
       if (r.queued) toast.success(QUEUED_MSG)
       await load(); onChanged?.()
@@ -917,7 +922,7 @@ export function ReservesPanel({ intervention, onChanged }) {
   // ACHT1528 — une réserve retirée ne compte plus ; elle reste lisible, sans geste.
   const enVigueur = rows.filter((r) => !r.retrait)
   if (loading) return <PanelLoading label="des réserves" />
-  if (echec) return <PanelUnavailable label="Réserves non chargées." onRetry={load} />
+  if (estRefus(echec)) return <PanelUnavailable label="Réserves non chargées." onRetry={load} />
   return (
     <ErrorBoundary>
     <div className="flex flex-col gap-3 py-2 text-sm">
@@ -926,20 +931,33 @@ export function ReservesPanel({ intervention, onChanged }) {
           <Textarea rows={2} placeholder="Réserve à reprendre (câble manquant, réglage onduleur…)"
             value={desc} onChange={(e) => setDesc(e.target.value)} />
           <label className="flex items-center gap-2 text-[12px]">
-            <Checkbox checked={creerSuivi} onCheckedChange={(v) => setCreerSuivi(!!v)} />
+            <Checkbox checked={enLigne && creerSuivi} disabled={!enLigne} onCheckedChange={(v) => setCreerSuivi(!!v)} />
             Créer une intervention de suivi
           </label>
           <label className="flex items-center gap-2 text-[12px]">
-            <Checkbox checked={creerTicket} onCheckedChange={(v) => setCreerTicket(!!v)} />
+            <Checkbox checked={enLigne && creerTicket} disabled={!enLigne} onCheckedChange={(v) => setCreerTicket(!!v)} />
             Créer un ticket SAV
           </label>
+          {!enLigne && <p className="text-[13px] text-muted-foreground">Le suivi et le ticket demandent du réseau.</p>}
           <Button size="sm" data-aide="geste-signaler-reserve" disabled={busy} onClick={add}>Ajouter la réserve</Button>
         </div>
       )}
-      {enVigueur.length === 0 && <span className="text-[12px] text-muted-foreground">Aucune réserve.</span>}
+      {echec && (
+        <div role="status" className="flex flex-col gap-1 rounded border border-border p-2 text-[13px]">
+          <span>Réserves déjà enregistrées non affichées ({raisonEchec(echec, 'erreur du serveur')}).</span>
+          <Button type="button" variant="outline" className="min-h-[44px] self-start" onClick={() => load()}>Réessayer</Button>
+        </div>
+      )}
+      {aEnvoyer.map((p, rang) => (
+        <div key={`a-envoyer-${rang}`} className="flex items-start justify-between gap-2 rounded border border-border p-2">
+          <div className="min-w-0 truncate">{p.description}</div>
+          <Badge tone="warning">À envoyer</Badge>
+        </div>
+      ))}
+      {!echec && aEnvoyer.length === 0 && enVigueur.length === 0 && <span className="text-[12px] text-muted-foreground">Aucune réserve.</span>}
       {!enLigne && ecritureOuverte(intervention, 'resoudre_reserve') && enVigueur.some((r) => r.statut !== 'resolue') && (
         <DemandeReseau>Résoudre une réserve demande du réseau.</DemandeReseau>)}
-      {[...enVigueur, ...rows.filter((r) => r.retrait)].map((r) => (
+      {!echec && [...enVigueur, ...rows.filter((r) => r.retrait)].map((r) => (
           <div key={r.id} className="flex items-start justify-between gap-2 rounded border border-border p-2">
             <div className="min-w-0">
               <div className="truncate">{r.description}</div>
