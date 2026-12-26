@@ -3231,7 +3231,7 @@ def appliquer_ecarts_comptage(*, company, lignes, user, reference, emplacement=N
 
     count = 0
     with transaction.atomic():
-        for ligne in lignes:
+        for ligne in sorted(lignes, key=lambda li: li.produit_id or 0):
             if ligne.produit_id is None:
                 continue
             if ligne.quantite_comptee is None:
