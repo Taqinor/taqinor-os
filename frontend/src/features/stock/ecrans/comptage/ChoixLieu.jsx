@@ -1,4 +1,5 @@
 import { useCallback } from 'react'
+import { Link } from 'react-router-dom'
 import { todayLocalIso } from '../../../../lib/dateLocale'
 import Icone from '../../dessin/Icone'
 import { lectures } from '../../commun/api'
@@ -12,7 +13,7 @@ import useCreation from './useCreation'
 export default function ChoixLieu({ onComptage }) {
   const lire = useCallback(() => lectures.lieux(), [])
   const { donnees, erreur, chargement, relire } = useLecture(lire)
-  const { creer, envoi, refus, horsLigne } = useCreation()
+  const { creer, envoi, refus, aReprendre, horsLigne } = useCreation()
   const auj = todayLocalIso()
 
   const choisir = async (l) => {
@@ -25,6 +26,7 @@ export default function ChoixLieu({ onComptage }) {
       <TeteTelephone titre="Compter quel lieu ?" retour="/stock" />
       <EtatLecture chargement={chargement && !donnees} erreur={erreur} relire={relire} vide={donnees && !donnees.length ? 'Aucun lieu à compter.' : null} />
       {refus && <p className="st-tc__refus" role="alert">{refus}</p>}
+      {aReprendre && <Link className="st-bouton st-bouton--contour" to={`/stock/inventaire?comptage=${aReprendre}`}>Reprendre ce comptage</Link>}
       {horsLigne && <p className="st-tc__refus" role="status">Sans réseau : seuls les comptages déjà ouverts se reprennent.</p>}
       {(donnees ?? []).map((l) => {
         const [etat, sous] = textesLieu(l, auj, heure)

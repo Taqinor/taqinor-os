@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { todayLocalIso } from '../../../lib/dateLocale'
 import { ActionBandeau, SousTitre } from '../coque/Bandeau'
 import { useCoqueStock } from '../coque/contexteCoque'
@@ -21,7 +21,7 @@ export default function Inventaire() {
   return useCoqueStock()?.telephone ? <CompterTelephone /> : <Bureau />
 }
 
-function Depart({ l, onCommencer, envoi, refus, horsLigne }) {
+function Depart({ l, onCommencer, envoi, refus, aReprendre, horsLigne }) {
   const dernier = l.dernier_comptage
   return (
     <section className="st-carte st-inv__depart" aria-label={`Compter : ${lieu(l.nom)}`}>
@@ -29,7 +29,8 @@ function Depart({ l, onCommencer, envoi, refus, horsLigne }) {
       {l.articles !== undefined && l.articles !== null && <p>{compte(l.articles, 'article')}</p>}
       <p>{dernier ? `Dernier comptage le ${jourCourt(dernier.date)}${dernier.par ? ` par ${dernier.par}` : ''}` : 'Jamais compté'}</p>
       {refus && <p className="st-inv__refus" role="alert">{refus}</p>}
-      {horsLigne ? <p>Sans réseau : une nouvelle feuille se crée avec le réseau.</p>
+      {aReprendre ? <Link className="st-bouton st-bouton--or" to={`/stock/inventaire?comptage=${aReprendre}`}>Reprendre ce comptage</Link>
+        : horsLigne ? <p>Sans réseau : une nouvelle feuille se crée avec le réseau.</p>
         : <button type="button" className="st-bouton st-bouton--or" disabled={envoi} onClick={() => onCommencer(l)}>Compter ce lieu</button>}
     </section>
   )
@@ -83,7 +84,7 @@ function Bureau() {
           vide={listeLieux.donnees && !lieux.length && !id ? 'Aucun lieu à compter.' : null} />
         {id && <EtatLecture chargement={comptage.chargement} erreur={comptage.erreur} relire={comptage.relire} />}
         {session && <><Feuille key={session.id} comptage={comptage} /><Ecarts key={`e${session.id}`} comptage={comptage} /></>}
-        {depart && <Depart l={depart} onCommencer={commencer} envoi={creation.envoi} refus={creation.refus} horsLigne={creation.horsLigne} />}
+        {depart && <Depart l={depart} onCommencer={commencer} envoi={creation.envoi} refus={creation.refus} aReprendre={creation.aReprendre} horsLigne={creation.horsLigne} />}
       </div>
     </div>
   )

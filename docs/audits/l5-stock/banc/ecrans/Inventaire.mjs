@@ -22,6 +22,7 @@ export function feuille(raisons = RAISONS, heures = {}) {
       id, produit: p ? p.id : 100 + i, designation: p ? p.nom : qui, quantite_theorique: compte ? attendu : null, quantite_comptee: compte ? vu : null,
       ecart: compte ? vu - attendu : null, compte, compte_par: compte ? PAR : '', compte_le: compte ? jour(28, heures[id] || h) : null,
       raison: raisons[id] || '', raison_note: '', applique_le: null,
+      sku: p?.sku || '', unite: p?.unite_stock || 'u', rangement: CATALOGUE[i].rangement, nom_court: CATALOGUE[i].nom_court,
     }
   })
   return { id: 6, reference: 'CYC-202612-0002', intitule: 'Allée B', emplacement: 1, emplacement_nom: 'Dépôt principal', statut: 'en_cours', comptes: 9, total: 12, ecarts: 2, lignes }

@@ -4,9 +4,9 @@ import { genreArticle } from '../../dessin/genreArticle'
 import { useIsAdmin } from '../../../../hooks/useHasPermission'
 import { lectures } from '../../commun/api'
 import useLecture from '../../commun/useLecture'
-import { compte, heure, majuscule } from '../../commun/mots'
+import { compte, heure, majuscule, quantite, uniteDe } from '../../commun/mots'
 import { Coche, Triangle } from './Signes'
-import { aAppliquer, codeCase, ecartDe, nomDit, jourCourt, motEcart, personnes, RAISONS, sensDe, signe } from './regles'
+import { aAppliquer, codeCase, ecartDe, enPhrase, nomDit, jourCourt, motEcart, personnes, RAISONS, sensDe, signe } from './regles'
 
 const GENRES = { sortie: 'Sortie', entree: 'Entrée', reception: 'Entrée', chargement: 'Chargement', retour: 'Retour', ajustement: 'Correction', transfert: 'Déplacement' }
 
@@ -51,6 +51,7 @@ function Mouvements({ produit, lieuId }) {
 function Ecart({ ligne, article, lieuId, onRaison }) {
   const ecart = ecartDe(ligne)
   const sens = sensDe(ecart)
+  const unite = uniteDe(article)
   const choix = RAISONS[sens]
   const rangees = sens === 'manque' ? [choix.slice(0, 3), choix.slice(3)] : [choix.slice(0, 2), choix.slice(2)]
   return (
@@ -59,9 +60,9 @@ function Ecart({ ligne, article, lieuId, onRaison }) {
         <Vignette produit={article} genre={genreArticle(article ?? { nom: ligne.designation })} taille={36} />
         <div>
           <strong>{ligne.designation}</strong>
-          <span>{majuscule([codeCase(article), `attendu ${ligne.quantite_theorique}`, `compté ${ligne.quantite_comptee}`].filter(Boolean).join(', '))}</span>
+          <span>{majuscule([codeCase(article), `attendu ${quantite(ligne.quantite_theorique, unite)}`, `compté ${quantite(ligne.quantite_comptee, unite)}`].filter(Boolean).join(', '))}</span>
         </div>
-        <span className="st-inv__mot"><Triangle ecart={ecart} /><strong data-sens={sens}>{motEcart(ecart)}</strong></span>
+        <span className="st-inv__mot"><Triangle ecart={ecart} /><strong data-sens={sens}>{motEcart(ecart, unite)}</strong></span>
       </div>
       <div className="st-inv__raisons" role="radiogroup" aria-label={`Raison de l'écart : ${ligne.designation}`}>
         {rangees.map((r, i) => (
@@ -89,6 +90,7 @@ export default function Ecarts({ comptage }) {
   const ecarts = aAppliquer(lignes).sort((a, b) => ecartDe(a) - ecartDe(b))
   const sansRaison = ecarts.filter((l) => !l.raison).length
   const expliques = ecarts.length - sansRaison
+  const inconnus = lignes.filter((l) => l.compte && ecartDe(l) === null).length
   const restants = lignes.filter((l) => !l.compte).length
   const qui = personnes(lignes.filter((l) => l.compte))
 
@@ -98,7 +100,7 @@ export default function Ecarts({ comptage }) {
     setEnvoi(false)
   }
 
-  let titre = 'Aucun écart'
+  let titre = inconnus ? 'Écarts au retour du réseau' : 'Aucun écart'
   if (ecarts.length) {
     titre = sansRaison ? `${compte(ecarts.length, 'écart')} à expliquer`
       : `${compte(ecarts.length, 'écart')}, ${compte(expliques, 'raison choisie', 'raisons choisies')}`
@@ -120,9 +122,10 @@ export default function Ecarts({ comptage }) {
         </button>
       )}
       {ecarts.length > 0 && !admin && <p className="st-inv__legende">Un administrateur applique les écarts.</p>}
+      {inconnus > 0 && <p className="st-inv__legende">{`${compte(inconnus, 'écart à calculer', 'écarts à calculer')} au retour du réseau.`}</p>}
       {(ecarts.length > 0 || restants > 0) && (
         <p className="st-inv__legende">
-          {ecarts.length > 0 && <>{`${ecarts.map((l) => `${nomDit(article(l), l)} ${signe(ecartDe(l))}`).join(', ')}.`}<br /></>}
+          {ecarts.length > 0 && <>{`${ecarts.map((l, i) => `${enPhrase(nomDit(article(l), l), i)} ${signe(ecartDe(l), uniteDe(article(l)))}`).join(', ')}.`}<br /></>}
           {restants === 1 ? "L'article pas encore compté ne change pas." : restants > 1 ? `Les ${restants} articles pas encore comptés ne changent pas.` : null}
         </p>
       )}

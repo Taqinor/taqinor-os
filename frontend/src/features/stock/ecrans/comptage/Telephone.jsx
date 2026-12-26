@@ -12,7 +12,7 @@ const dessin = (article, ligne, taille) => <Vignette produit={article} genre={ge
 
 /* Un article à la fois : le nombre vu, puis l'attendu. Ce qui n'est pas gardé ne change pas. */
 export default function Telephone({ comptage, ligne: demandee, aller, avis, onFinir, onScanner }) {
-  const { session, lignes, article, saisir, conflit, garderLAutre, refus } = comptage
+  const { session, lignes, article, saisir, conflit, prendre, garderLAutre, refus } = comptage
   const courante = lignes.find((l) => l.id === demandee) ?? lignes.find((l) => !l.compte) ?? null
   const [valeur, setValeur] = useState('')
   const [recompte, setRecompte] = useState(false)
@@ -41,16 +41,24 @@ export default function Telephone({ comptage, ligne: demandee, aller, avis, onFi
   const ecart = attendu === null || attendu === undefined || valeur === '' ? null : valeur - attendu
   const inchange = courante?.compte && valeur === courante.quantite_comptee
   const p = courante ? article(courante) : null
-  const unite = p ? quantite(2, uniteDe(p)) === '2' ? 'pièces' : uniteDe(p) : null
+  const code = p ? uniteDe(p) : ''
+  const unite = p ? quantite(2, code) === '2' ? 'pièces' : code : null
 
-  const garder = async (n, options) => {
+  const enregistrer = async (envoyer, compteIci) => {
     setEnvoi(true)
-    const rendu = await saisir(courante, n, options)
+    aller(courante.id) // l'article reste à l'écran tant que la réponse n'est pas là
+    const rendu = await envoyer()
     setEnvoi(false)
     if (!rendu) return
     // Un premier compte avec un écart reste à l'écran : l'attendu vient d'être montré.
-    if (!courante.compte && ecartDe(rendu)) aller(rendu.id)
+    if (compteIci && ecartDe(rendu)) aller(rendu.id)
     else aller(suivante)
+  }
+  const garder = (n) => enregistrer(() => saisir(courante, n), !courante.compte)
+  // « Garder N » : la case prend le nombre gardé, l'écart se recalcule.
+  const garderLeSien = () => {
+    if (conflit.ligne.id === idCourant) { setValeur(conflit.ligne.quantite_comptee); setRecompte(false) }
+    garderLAutre()
   }
   const recompter = () => { setValeur(''); setRecompte(true) }
 
@@ -75,7 +83,7 @@ export default function Telephone({ comptage, ligne: demandee, aller, avis, onFi
               {(codeCase(p) || courante.compte) && (
                 <span className="st-tc__recompte">
                   {codeCase(p) && <b>{codeCase(p)}</b>}
-                  {courante.compte && (recompte ? 'vous recomptez' : 'déjà compté')}
+                  {courante.compte && (recompte ? 'vous recomptez' : courante.enAttente ? 'gardé, à envoyer' : 'déjà compté')}
                 </span>
               )}
               <h2>{nomDit(p, courante)}</h2>
@@ -86,17 +94,17 @@ export default function Telephone({ comptage, ligne: demandee, aller, avis, onFi
           {unite && <p className="st-tc__unite">{unite}</p>}
           {conflit ? (
             <div className="st-tc__bande" role="alert">
-              <div><span>{`${conflit.ligne.compte_par ?? 'Une autre personne'} a compté ${conflit.ligne.quantite_comptee} à ${heure(conflit.ligne.compte_le) ?? 'l’instant'}, vous avez saisi ${conflit.valeur}.`}</span></div>
-              <button type="button" onClick={garderLAutre}>{`Garder ${conflit.ligne.quantite_comptee}`}</button>
-              <button type="button" onClick={() => garder(conflit.valeur, { forcer: true })}>{`Prendre ${conflit.valeur}`}</button>
+              <div><span>{`${conflit.ligne.compte_par ?? 'Une autre personne'} a compté ${quantite(conflit.ligne.quantite_comptee, code)} à ${heure(conflit.ligne.compte_le) ?? 'l’instant'}, vous avez saisi ${conflit.valeur}${conflit.ligne.id === idCourant ? '' : ` (${conflit.ligne.designation})`}.`}</span></div>
+              <button type="button" onClick={garderLeSien}>{`Garder ${conflit.ligne.quantite_comptee}`}</button>
+              <button type="button" onClick={() => (conflit.ligne.id === idCourant ? enregistrer(prendre, false) : prendre())}>{`Prendre ${conflit.valeur}`}</button>
             </div>
           ) : ecart !== null && (
             <div className="st-tc__bande" data-juste={!ecart || undefined}>
               <div>
                 <strong data-sens={ecart ? sensDe(ecart) : 'juste'}>
-                  {ecart ? <><Triangle ecart={ecart} taille={13} />{motEcart(ecart).replace(/^il/, 'Il')}</> : 'Le nombre tombe juste'}
+                  {ecart ? <><Triangle ecart={ecart} taille={13} />{motEcart(ecart, code).replace(/^il/, 'Il')}</> : 'Le nombre tombe juste'}
                 </strong>
-                <span>{`Le système en attendait ${attendu}${codeCase(p) ? ` sur ${codeCase(p)}` : ''}.`}</span>
+                <span>{`Le système en attendait ${quantite(attendu, code)}${codeCase(p) ? ` sur ${codeCase(p)}` : ''}.`}</span>
                 {recompte && inchange && courante.compte_le && <span>{`Même nombre qu'à ${heure(courante.compte_le)}.`}</span>}
               </div>
               <button type="button" onClick={recompter}>Recompter</button>
@@ -128,7 +136,7 @@ export default function Telephone({ comptage, ligne: demandee, aller, avis, onFi
                 {codeCase(article(l)) && <b>{codeCase(article(l))}</b>}
                 {dessin(article(l), l, 32)}
                 <span>{nomDit(article(l), l)}</span>
-                {l.compte && <small>{quantite(l.quantite_comptee)}</small>}
+                {l.compte && <small>{quantite(l.quantite_comptee, uniteDe(article(l)))}</small>}
               </button>
             ))}
           </nav>
@@ -138,7 +146,7 @@ export default function Telephone({ comptage, ligne: demandee, aller, avis, onFi
         <button type="button" className="st-tc__scanner" onClick={onScanner}><Icone nom="scan" taille={20} />Scanner</button>
         <button type="button" className="st-bouton st-bouton--or st-tc__garder" disabled={!courante || valeur === '' || envoi}
           onClick={() => (courante.compte && inchange && !recompte ? aller(suivante) : garder(valeur))}>
-          {!courante || valeur === '' ? 'Entrez un nombre' : courante.compte && inchange && !recompte ? 'Continuer' : `Garder ${valeur} et continuer`}
+          {!courante || valeur === '' ? 'Entrez un nombre' : courante.compte && inchange && !recompte ? 'Continuer' : `Garder ${quantite(valeur, code)} et continuer`}
         </button>
       </div>
     </div>

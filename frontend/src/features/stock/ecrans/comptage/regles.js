@@ -1,4 +1,4 @@
-import { compte, jour, lieu, nomCourt } from '../../commun/mots'
+import { compte, jour, lieu, nomCourt, quantite } from '../../commun/mots'
 
 /* Stock L5 — les règles d'un comptage, communes au bureau et au téléphone. Rien n'est calculé qui ne soit
    servi : une valeur absente rend `null` et l'écran omet sa zone. */
@@ -20,8 +20,11 @@ export function ecartDe(l) {
   return l.quantite_comptee - l.quantite_theorique
 }
 export const sensDe = (ecart) => (ecart < 0 ? 'manque' : 'surplus')
-export const motEcart = (ecart) => (ecart < 0 ? `il en manque ${-ecart}` : `${ecart} de plus`)
-export const signe = (n) => (n > 0 ? `+${n}` : `−${Math.abs(n)}`)
+export const motEcart = (ecart, unite = '') => (ecart < 0 ? `il en manque ${quantite(-ecart, unite)}` : `${quantite(ecart, unite)} de plus`)
+export const signe = (n, unite = '') => `${n > 0 ? '+' : '−'}${quantite(Math.abs(n), unite)}`
+/* Au milieu d'une phrase, un nom de métier perd sa majuscule ; une marque la garde. */
+const METIER = /^(Panneau|Onduleur|Batterie|Variateur|Coffret|Connecteur|Rail|Crochet|Pompe|Disjoncteur|Parafoudre|Sectionneur|Compteur|Structure|Câble)\b/
+export const enPhrase = (nom, rang) => (rang && METIER.test(nom) ? nom[0].toLowerCase() + nom.slice(1) : nom)
 
 /** La case lue dans `rangement` (« allée B, B1 » se dit « B1 » sur la feuille) ; `null` s'il n'est pas servi. */
 export const codeCase = (article) => article?.rangement?.split(', ').pop() ?? null
