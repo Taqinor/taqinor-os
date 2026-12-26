@@ -171,20 +171,10 @@ def terminer(session, user):
     _corriger_le_stock(session, list(session.lignes.filter(applique_le__isnull=True)), user)
 
 
-def _marque_allee(allee):
-    """L'allée d'une feuille se lit dans la première ligne de sa note."""
-    return f'Allée {allee}'
-
-
 def _exiger_pas_deja_en_cours(company, lieu, allee):
     """409 qui nomme la feuille déjà en cours au même lieu et à la même allée."""
     feuilles = SessionComptage.objects.filter(
-        company=company, emplacement=lieu, statut=SessionComptage.Statut.EN_COURS)
-    if allee:
-        marque = _marque_allee(allee)
-        feuilles = feuilles.filter(Q(note__iexact=marque) | Q(note__istartswith=marque + '\n'))
-    else:
-        feuilles = feuilles.exclude(note__startswith=_marque_allee(''))
+        company=company, emplacement=lieu, statut=SessionComptage.Statut.EN_COURS, allee__iexact=allee)
     feuille = feuilles.select_related('created_by').order_by('id').first()
     if feuille is None:
         return
@@ -248,10 +238,9 @@ def ouvrir_feuille(company, user, champs, allee):
         raise ValidationError({'emplacement': 'Ce lieu est archivé.'})
     _exiger_pas_deja_en_cours(company, lieu, allee)
     champs = {**champs, 'company': company, 'created_by': user,
-              'statut': SessionComptage.Statut.EN_COURS}
-    if allee:
-        champs['intitule'] = champs.get('intitule') or _marque_allee(allee)
-        champs['note'] = '\n'.join(t for t in (_marque_allee(allee), champs.get('note')) if t)
+              'statut': SessionComptage.Statut.EN_COURS, 'allee': allee}
+    if allee and not champs.get('intitule'):
+        champs['intitule'] = f'Allée {allee}'
     session = create_with_reference(
         SessionComptage, 'CYC', company,
         lambda reference: SessionComptage.objects.create(reference=reference, **champs))

@@ -40,7 +40,8 @@
         "rangement": "allée B, 03",
         "unite": "unité"
       }
-    ]
+    ],
+    "allee": "B"
   },
   "ouvrir": {
     "endpoint": "POST /api/django/installations/sessions-comptage/",

@@ -111,7 +111,7 @@ class SessionComptageSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin
     lignes = ComptageLigneSerializer(many=True, read_only=True)
     # Ouvrir une feuille prête à compter (création seule).
     avec_les_articles = BooleenStrict(write_only=True, required=False)
-    allee = ChaineUneLigne(write_only=True, required=False, allow_blank=True, max_length=20)
+    allee = ChaineUneLigne(required=False, allow_blank=True, max_length=20)
     # Calculés sur les lignes préchargées : aucune requête par ligne.
     comptes = serializers.SerializerMethodField()
     total = serializers.SerializerMethodField()
