@@ -3717,8 +3717,8 @@ def produits_a_reapprovisionner(company):
         # Une quantité nette <= 0 exclut le produit (ce qui est là + ce qui
         # arrive suffit). ASTK207 — calculée par LA fonction partagée.
         qte_suggere, explication = quantite_suggeree_nette(
-            company, p, disponible=disponible, en_commande=mots.deja_commande,
-            expliquer=True, cible=(cible_effective if cible_effective
+            company, p, disponible=disponible, en_commande=mots.deja_commande, expliquer=True,
+            cible=(cible_effective if cible_effective
                    else (seuil_effectif or 0) * 2))
         if qte_suggere <= 0:
             continue
