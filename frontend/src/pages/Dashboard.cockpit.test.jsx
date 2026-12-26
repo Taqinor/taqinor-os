@@ -1,10 +1,11 @@
 import { describe, it, expect, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { MemoryRouter } from 'react-router-dom'
 import { configureStore } from '@reduxjs/toolkit'
+import api from '../api/axios'
 import { exempleContrat } from '../test/fixtures/contractSamples'
 import {
   Component as Dashboard,
@@ -15,6 +16,7 @@ import {
   ticketsUrgents,
   ticketsSlaEnRetard,
   lecturesAccueil,
+  tuilesLisibles,
 } from './Dashboard.jsx'
 
 // TCH125 — la carte lit `taches/aujourdhui/` : client mocké, jamais le réseau ; le reste de l'écran est neutralisé.
@@ -264,5 +266,76 @@ describe('Dashboard : aucun montant sans le droit de le lire', () => {
     expect(await screen.findByText("Chiffre d'affaires mensuel")).toBeInTheDocument()
     expect(screen.getByText('Encours clients (balance âgée)')).toBeInTheDocument()
     expect(container).toHaveTextContent(/4\s?800/)
+  })
+})
+
+/* Tableau de bord vu par chaque profil (codes des rôles livrés, permissions_registre.py) :
+   aucune lecture que le serveur refuse ne part, aucun zéro pour ce que le compte ne lit pas. */
+describe('Dashboard : ni appel refusé d\'avance, ni faux zéro', () => {
+  const rien = { items: [], loading: false, error: null }
+  const monter = (role, role_nom, permissions) => {
+    api.get.mockClear()
+    const etat = {
+      auth: { user: { id: 42, username: 'x' }, modulesDesactives: [], role, role_nom, permissions },
+      stock: { produits: [], loading: false, error: null },
+      crm: { clients: [], leads: [], loading: false, error: null },
+      ventes: { devis: [], factures: [], loading: false, error: null },
+      installations: rien, tickets: rien, parametres: { profile: null },
+    }
+    const store = configureStore({ reducer: Object.fromEntries(Object.entries(etat).map(([k, v]) => [k, (s = v) => s])) })
+    return render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/dashboard']}><Dashboard /></MemoryRouter>
+      </Provider>,
+    )
+  }
+  const demande = (debut) => api.get.mock.calls.some(([url]) => url.startsWith(debut))
+  const ADMIN_VENTES = ['crm_voir', 'crm_creer', 'ventes_voir', 'ventes_creer', 'stock_voir', 'prix_vente_voir', 'reporting_voir']
+  const TECHNICIEN = ['installation_voir', 'installation_gerer', 'sav_voir', 'sav_gerer', 'stock_voir', 'reporting_voir']
+  const TERRAIN = ['visites_voir', 'visites_creer', 'prix_vente_voir']
+
+  it('Admin des ventes : la liste SAV n\'est pas demandée, le reste oui', async () => {
+    monter('normal', 'Admin Ventes', ADMIN_VENTES)
+    expect(await screen.findByText('Factures émises')).toBeInTheDocument()
+    await waitFor(() => expect(demande('/crm/clients/')).toBe(true))
+    expect(demande('/sav/')).toBe(false)
+  })
+
+  it.each([
+    ['Technicien', 'normal', TECHNICIEN],
+    ['Directeur', 'admin', [...ADMIN_VENTES, 'sav_voir']],
+    [null, 'responsable', []], // compte hérité sans rôle fin
+  ])('%s : la liste SAV est demandée', async (role_nom, role, permissions) => {
+    monter(role, role_nom, permissions)
+    await waitFor(() => expect(demande('/sav/tickets/')).toBe(true))
+  })
+
+  it('Technicien : aucune tuile ni graphique de clients, devis ou factures ; stock et chantiers restent', async () => {
+    const { container } = monter('normal', 'Technicien', TECHNICIEN)
+    expect(await screen.findByText('Produits en stock')).toBeInTheDocument()
+    expect(screen.getByText('Chantiers par statut')).toBeInTheDocument()
+    expect(container).not.toHaveTextContent(/enregistrés|devis|factures/i)
+    expect(demande('/crm/')).toBe(false)
+    expect(demande('/ventes/')).toBe(false)
+  })
+
+  it('Commercial terrain : ni produits, ni clients, ni chantiers demandés ; aucun compteur à 0', async () => {
+    const { container } = monter('normal', 'Commercial terrain', TERRAIN)
+    expect(await screen.findByText('Non visible avec votre compte.')).toBeInTheDocument()
+    expect(container).not.toHaveTextContent(/Produits en stock|enregistrés|0 chantier/)
+    for (const route of ['/stock/', '/crm/', '/ventes/', '/sav/', '/installations/']) expect(demande(route)).toBe(false)
+  })
+
+  it('un vrai zéro reste affiché à qui a le droit de le lire', async () => {
+    monter('admin', 'Directeur', [...ADMIN_VENTES, 'sav_voir'])
+    for (const nom of ['Produits en stock', 'Clients', 'Devis acceptés', 'Factures émises', 'Factures en retard']) {
+      expect((await screen.findAllByText(nom)).length).toBeGreaterThan(0)
+    }
+  })
+
+  it('tuilesLisibles : sans le droit nommé, la tuile disparaît ; sans `lecture`, elle reste', () => {
+    const tuiles = [{ label: 'a' }, { label: 'b', lecture: 'crm' }, { label: 'c', lecture: 'ventes' }]
+    expect(tuilesLisibles(tuiles, { crm: true }).map((t) => t.label)).toEqual(['a', 'b'])
+    expect(tuilesLisibles(undefined)).toEqual([])
   })
 })
