@@ -347,6 +347,20 @@ class RetraitTests(SocleExemple):
         self.assertEqual(self.api.delete(URL).status_code, 204)
         self.assertFalse(Lead.all_objects.filter(exemple=True).exists())
 
+    def test_les_gestes_faits_dessus_restent_coches(self):
+        """Retirer avant la prochaine lecture de « moi/ » ne décoche rien."""
+        self.creer()
+        rep = self.api.post(
+            f'{LEADS}{self.lead.pk}/log-interaction/',
+            {'kind': 'appel', 'outcome': 'joint'}, format='json')
+        self.assertIn(rep.status_code, (200, 201), rep.content)
+        self.assertEqual(self.api.delete(URL).status_code, 204)
+        rep = self.api.get('/api/django/onboarding/prise-en-main/moi/')
+        self.assertEqual(rep.status_code, 200, rep.content)
+        faits = [g['cle'] for palier in rep.json()['paliers']
+                 for g in palier['gestes'] if g['etat'] == 'fait']
+        self.assertIn('noter_appel', faits)
+
 
 class AucunEnvoiTests(SocleExemple):
     """K22 — un test par canal ; un vrai lead au même numéro sert de témoin."""
