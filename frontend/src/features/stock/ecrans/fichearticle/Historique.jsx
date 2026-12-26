@@ -1,0 +1,79 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { frenchError } from '../../../../lib/frenchError'
+import { adresses } from '../../commun/api'
+import { EtatLecture } from '../../commun/Pieces'
+import { quantite } from '../../commun/mots'
+import useEnvois from '../../commun/useEnvois'
+import Icone from '../../dessin/Icone'
+import { geste } from './donnees'
+import { makeOpId } from '../../../../lib/offlineOutbox'
+
+const adresseAnnuler = (cle) => {
+  const [genre, id] = String(cle).split('-')
+  return genre === 'geste' ? adresses.annulerGeste(id) : adresses.annulerMouvement(id)
+}
+
+/* « Historique » de l'article, du plus récent au plus ancien, avec le stock total après chaque geste. */
+export default function Historique({ produitId, lecture, peutAnnuler, apresEcriture }) {
+  const { donnees, erreur, chargement, relire } = lecture
+  const entrees = donnees?.results ?? []
+  const { envoyer } = useEnvois()
+  const [envoi, setEnvoi] = useState(null)
+
+  const annuler = async (cle, idempotence = makeOpId(), accepter = false) => {
+    setEnvoi({ cle, encours: true })
+    try {
+      await envoyer({
+        titre: 'Annuler', url: adresseAnnuler(cle), corps: accepter ? { accepter_depassement: true } : {}, cle: idempotence,
+      })
+      setEnvoi({ cle: null, fait: true })
+      apresEcriture()
+    } catch (e) {
+      const corps = e?.response?.data
+      const depasse = e?.response?.status === 409 && corps?.code === 'depassement'
+      setEnvoi({
+        cle,
+        refus: depasse ? (corps.lignes ?? []).map((l) => l.message).join(' ') : frenchError(e, "L'annulation n'a pas été enregistrée."),
+        forcer: depasse ? () => annuler(cle, idempotence, true) : null,
+      })
+    }
+  }
+
+  return (
+    <section className="sfi-carte sfi-histo" aria-label="Historique">
+      <header><h2>Historique</h2><span>du plus récent au plus ancien</span></header>
+      {envoi?.fait && <p className="sfi-fait" role="status">Annulation enregistrée.</p>}
+      <EtatLecture chargement={chargement && !donnees} erreur={erreur} relire={relire}
+        vide={donnees && !entrees.length ? 'Aucun mouvement pour cet article.' : null} />
+      {entrees.length > 0 && (
+        <ol>
+          {entrees.map((e) => {
+            const g = geste(e, produitId)
+            const ici = envoi?.cle === e.cle ? envoi : null
+            return (
+              <li key={e.cle} data-genre={e.genre}>
+                <span className="sfi-histo__icone" aria-hidden="true"><Icone nom={g.icone} taille={18} /></span>
+                <div className="sfi-histo__texte">
+                  <p><strong>{g.titre}</strong><time>{g.date}</time></p>
+                  {g.lignes.map((l) => <p key={l}>{l}</p>)}
+                  {peutAnnuler && e.annulable && !e.annulee_par && (
+                    <button type="button" disabled={ici?.encours} onClick={() => annuler(e.cle)}>
+                      <Icone nom="retour" taille={17} />Annuler
+                    </button>
+                  )}
+                  {ici?.refus && <p className="sfi-refus" role="alert">{ici.refus}</p>}
+                  {ici?.forcer && <button type="button" onClick={ici.forcer}>Annuler quand même</button>}
+                </div>
+                {g.total !== null && <span className="sfi-histo__total"><b>{quantite(g.total)}</b><small>en stock</small></span>}
+              </li>
+            )
+          })}
+        </ol>
+      )}
+      <Link className="sfi-histo__tout" to={`/stock/mouvements?article=${produitId}`}>
+        Tout l&apos;historique<Icone nom="droite" taille={16} />
+      </Link>
+    </section>
+  )
+}
