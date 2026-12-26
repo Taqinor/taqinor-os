@@ -1,0 +1,147 @@
+/* PEM42 — l'écran du référent, sur l'échantillon du contrat ; puis son entrée. */
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { Provider } from 'react-redux'
+import { configureStore } from '@reduxjs/toolkit'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import contrat from '../../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_suivi.json'
+import api from '../../../api/axios'
+import ReferentPage from './ReferentPage'
+import AccesReferent from './AccesReferent'
+import { oublierSuivis } from './referentAcces'
+import { envoyerMot, lireSuivi, relancerGeste, validerPret } from './directeurApi'
+
+vi.mock('./directeurApi', () => ({ lireSuivi: vi.fn(), envoyerMot: vi.fn(), relancerGeste: vi.fn(), validerPret: vi.fn() }))
+vi.mock('../../../api/axios', () => ({ default: { get: vi.fn() } }))
+const eteinte = vi.fn(() => false)
+vi.mock('./interrupteur', () => ({ priseEnMainEteinte: () => eteinte() }))
+
+const telephone = vi.fn(() => false)
+vi.mock('../../../hooks/useEstTelephone', () => ({ default: () => telephone() }))
+
+const suivi = contrat.exemple
+const anas = suivi.employes[0]
+const prete = { ...anas, blocage: null, validation_possible: true, validation_raison: null }
+const avec = (fiche) => ({ ...suivi, employes: [fiche] })
+
+const monter = (element, user = { id: anas.referent.id }, url = '/prise-en-main/suivi/31') => render(
+  <Provider store={configureStore({ reducer: { auth: (s = { user }) => s } })}>
+    <MemoryRouter initialEntries={[url]}>
+      <Routes>
+        <Route path="/prise-en-main/suivi/:id" element={element} />
+      </Routes>
+    </MemoryRouter>
+  </Provider>,
+)
+const page = (user, url) => monter(<ReferentPage />, user, url)
+
+describe('Référent — son écran', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    telephone.mockReturnValue(false)
+    lireSuivi.mockResolvedValue(suivi)
+  })
+
+  it('bouton inactif si un geste manque : la raison du serveur à la place', async () => {
+    const { container } = page()
+    expect(await screen.findByText(anas.validation_raison)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Je l’ai vu faire' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Pas encore' })).toBeEnabled()
+    expect(container.textContent).toContain('Bloqué depuis 3 jours sur')
+    expect(container.textContent).toContain('Ouvert 4 fois, jamais terminé')
+    expect(container.textContent).toContain('4 sur 6')
+    expect(container.innerHTML).not.toMatch(/onboarding|checklist|tutoriel|\btour\b/i)
+  })
+
+  it('au téléphone : le geste bloqué, avec Appeler et WhatsApp', async () => {
+    telephone.mockReturnValue(true)
+    const { container } = page()
+    expect(await screen.findByRole('link', { name: 'Appeler Anas' })).toHaveAttribute('href', 'tel:+212600000031')
+    expect(screen.getByRole('link', { name: 'WhatsApp Anas' }).getAttribute('href')).toContain('212600000031')
+    expect(container.textContent).toContain('Bloqué depuis 3 jours sur')
+    expect(container.textContent).toContain('4 sur 6')
+  })
+
+  it('le geste bloqué se rappelle par sa clé', async () => {
+    relancerGeste.mockResolvedValue(anas)
+    page()
+    await userEvent.click(await screen.findByRole('button', { name: 'Rappeler ce geste à Anas' }))
+    expect(relancerGeste).toHaveBeenCalledWith(31, { cle: 'scanner_series' })
+    expect(await screen.findByText('Rappel envoyé.')).toBeInTheDocument()
+  })
+
+  it('deux réponses, pas de note : « pas encore » reste réversible', async () => {
+    lireSuivi.mockResolvedValue(avec(prete))
+    validerPret.mockResolvedValue({ ...prete, reponse_referent: { reponse: 'pas_encore', le: '2027-01-05T10:00:00+01:00' } })
+    const { container } = page()
+    await userEvent.click(await screen.findByRole('button', { name: 'Pas encore' }))
+    expect(validerPret).toHaveBeenCalledWith(31, { decision: 'pas_encore' })
+    expect(await screen.findByText(/Vous avez répondu « pas encore »/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Je l’ai vu faire' })).toBeEnabled()
+    expect(container.querySelectorAll('input')).toHaveLength(1)
+    expect(container.querySelector('select, [type="radio"], [type="range"], [type="number"]')).toBeNull()
+  })
+
+  it('le mot part avec la validation, qui est datée et nominative', async () => {
+    lireSuivi.mockResolvedValue(avec(prete))
+    validerPret.mockResolvedValue({ ...prete, pret: { le: '2027-01-05T10:00:00+01:00', par: 'Hamza Alaoui', valide_soi_meme: false } })
+    page()
+    await userEvent.type(await screen.findByLabelText('Un mot pour Anas'), 'Beau travail')
+    await userEvent.click(screen.getByRole('button', { name: 'Je l’ai vu faire' }))
+    expect(validerPret).toHaveBeenCalledWith(31, { decision: 'vu_faire', mot: 'Beau travail' })
+    expect(await screen.findByText(/Vu faire par Hamza Alaoui/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Pas encore' })).toBeNull()
+  })
+
+  it('le mot part aussi seul, et le refus du serveur s’affiche près du geste', async () => {
+    envoyerMot.mockRejectedValue({ response: { data: { mot: ['Le mot est trop long.'] } } })
+    page()
+    await userEvent.type(await screen.findByLabelText('Un mot pour Anas'), 'Courage')
+    await userEvent.click(screen.getByRole('button', { name: 'Envoyer ce mot sans répondre' }))
+    expect(envoyerMot).toHaveBeenCalledWith(31, { mot: 'Courage' })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Le mot est trop long.')
+  })
+
+  it('un autre collègue reçoit « introuvable »', async () => {
+    page({ id: 99 })
+    expect(await screen.findByText('Cette prise en main est introuvable.')).toBeInTheDocument()
+    expect(screen.queryByText(/Anas/)).toBeNull()
+  })
+
+  it('refus 403 : « introuvable »', async () => {
+    lireSuivi.mockRejectedValue({ response: { status: 403 } })
+    page()
+    expect(await screen.findByText('Cette prise en main est introuvable.')).toBeInTheDocument()
+  })
+})
+
+describe('Référent — son entrée dans la coque', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    eteinte.mockReturnValue(false)
+    oublierSuivis()
+    api.get.mockResolvedValue({ data: suivi })
+  })
+
+  it('n’apparaît que s’il suit quelqu’un, avec une seule lecture par session', async () => {
+    const premier = monter(<AccesReferent />)
+    expect(await screen.findByRole('link', { name: 'Accompagner Anas' })).toHaveAttribute('href', '/prise-en-main/suivi/31')
+    premier.unmount()
+    monter(<AccesReferent />)
+    expect(await screen.findByRole('link', { name: 'Accompagner Anas' })).toBeInTheDocument()
+    expect(api.get).toHaveBeenCalledTimes(1)
+  })
+
+  it('rien pour qui ne suit personne (403), ni fonction éteinte (aucun appel)', async () => {
+    api.get.mockRejectedValue({ response: { status: 403 } })
+    monter(<AccesReferent />, { id: 99 })
+    await Promise.resolve()
+    expect(screen.queryByRole('link')).toBeNull()
+    api.get.mockClear()
+    oublierSuivis()
+    eteinte.mockReturnValue(true)
+    monter(<AccesReferent />)
+    expect(api.get).not.toHaveBeenCalled()
+  })
+})
