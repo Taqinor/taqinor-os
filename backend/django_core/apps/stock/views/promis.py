@@ -1,4 +1,4 @@
-"""« Promis à », compteurs d'état, filtre ``?etat=`` et tri par disponible.
+"""« Promis à », compteurs d'état, filtre ``?etat=``, tri par disponible et par urgence.
 
 Mêlé à ``ProduitViewSet`` : les compteurs et le filtre portent sur toute la
 liste que le compte voit (société, entité, recherche, catégorie), jamais sur
@@ -15,7 +15,9 @@ from authentication.permissions import LectureDuModule
 from ..openapi_helpers import ID_OU_VIDE, P, STR
 from ..profil_article import filtrer_par_lieu
 from ..quantites import ETATS
-from ..selectors_promis import compteurs_des_articles, etats_des_articles, promis_a
+from ..selectors_promis import (
+    compteurs_des_articles, etats_des_articles, promis_a, rangs_d_urgence,
+)
 from ..services import reserved_quantities
 from ..services_wms import quantite_en_quarantaine
 from ..utils.params import choix_ou_400
@@ -42,6 +44,12 @@ _COMPTEURS = inline_serializer('ProduitCompteurs', {
         'seuil_a_definir', 'a_verifier')})
 
 
+CHAMPS_DE_TRI = ('nom', 'quantite_stock', 'prix_vente', 'date_creation', 'disponible', 'urgence')
+TRIS_PRODUITS = [sens + champ for champ in CHAMPS_DE_TRI for sens in ('', '-')]
+TRI_PRODUITS = ('Champ de tri, « - » pour l\'ordre inverse. « urgence » : en retard, à commander, bas mais '
+                'en route, seuil à définir, bon ; à égalité le nom.')
+
+
 def _avec_disponible(company, queryset):
     """Annote ``disponible`` = en stock - promis - mis de côté, pour le tri."""
     retires = dict(reserved_quantities(company))
@@ -52,15 +60,31 @@ def _avec_disponible(company, queryset):
     return queryset.annotate(disponible=F('quantite_stock') - retire)
 
 
+def _avec_urgence(company, queryset):
+    """Annote ``urgence`` (0 = le plus urgent), pour le tri."""
+    par_rang = {}
+    for pid, rang in rangs_d_urgence(company, queryset.prefetch_related(None)).items():
+        par_rang.setdefault(rang, []).append(pid)
+    cas = [When(pk__in=ids, then=Value(rang)) for rang, ids in par_rang.items()]
+    return queryset.annotate(
+        urgence=Case(*cas, output_field=IntegerField()) if cas else Value(0, output_field=IntegerField()))
+
+
 class QuantitesProduitMixin:
     def filter_queryset(self, queryset):
         company = self.request.user.company
         tri = self.request.query_params.get('ordering') or ''
         par_disponible = 'disponible' in tri
+        par_urgence = 'urgence' in tri
         if par_disponible:
             queryset = _avec_disponible(company, queryset)
+        if par_urgence:
+            queryset = _avec_urgence(company, queryset)
         queryset = super().filter_queryset(queryset)
-        if par_disponible:
+        if par_urgence:
+            # À urgence égale le nom ; ``pk`` rend les pages stables.
+            queryset = queryset.order_by(*queryset.query.order_by, 'nom', 'pk')
+        elif par_disponible:
             queryset = queryset.order_by(*queryset.query.order_by, 'pk')
         if self.action == 'list':
             queryset = filtrer_par_lieu(queryset, company, self.request.query_params.get('emplacement'))

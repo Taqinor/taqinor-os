@@ -109,20 +109,20 @@ def date_materiel_recu_du_chantier(installation):
 
 
 def quantites_en_route_des_chantiers(societes, chantier_ids, produit_ids):
-    """``{(chantier_id, produit_id): quantité}`` commandée et pas encore reçue
-    sur les BCF ENVOYÉS dont le chantier est l'origine : une requête, bornée à
-    ``societes`` (ids). AUCUN prix."""
+    """``{(chantier_id, produit_id): quantité}`` commandée et encore attendue
+    (reçu et abandonné déduits) sur les BCF ENVOYÉS dont le chantier est
+    l'origine : requêtes constantes, bornées à ``societes`` (ids). AUCUN prix."""
     from .models import BonCommandeFournisseur, LigneBonCommandeFournisseur
     en_route = {}
-    for cid, pid, qte, recue in LigneBonCommandeFournisseur.objects.filter(
-            bon_commande__company_id__in=societes,
-            bon_commande__statut=BonCommandeFournisseur.Statut.ENVOYE,
-            bon_commande__chantier_origine_id__in=chantier_ids,
-            produit_id__in=produit_ids,
-    ).values_list('bon_commande__chantier_origine_id', 'produit_id',
-                  'quantite', 'quantite_recue'):
-        cle = (cid, pid)
-        en_route[cle] = en_route.get(cle, 0) + max((qte or 0) - (recue or 0), 0)
+    lignes = (LigneBonCommandeFournisseur.objects.filter(
+        bon_commande__company_id__in=societes,
+        bon_commande__statut=BonCommandeFournisseur.Statut.ENVOYE,
+        bon_commande__chantier_origine_id__in=chantier_ids,
+        produit_id__in=produit_ids,
+    ).select_related('bon_commande').prefetch_related('restes_abandonnes'))
+    for ligne in lignes:
+        cle = (ligne.bon_commande.chantier_origine_id, ligne.produit_id)
+        en_route[cle] = en_route.get(cle, 0) + ligne.quantite_restante
     return en_route
 
 

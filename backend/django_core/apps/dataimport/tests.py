@@ -110,6 +110,13 @@ class TestCommit(ImportBase):
             self.assertEqual(str(produit.prix_achat), attendu)
             self.assertEqual(str(produit.prix_vente), '9000.00')
 
+    def test_en_tetes_de_prix_ecrits_en_toutes_lettres(self):
+        """« Prix de vente » et « Prix d'achat » étaient ignorés sans le dire."""
+        from .services import _norm, FIELD_MAPS
+        for en_tete, champ in (('Prix de vente', 'prix_vente'), ("Prix d'achat", 'prix_achat'),
+                               ('Prix d’achat', 'prix_achat')):
+            self.assertEqual(FIELD_MAPS['products'].get(_norm(en_tete)), champ)
+
     def test_commit_clients(self):
         f = self._csv('Nom,Email\nSociété A,a@a.ma\n')
         resp = self.api.post('/api/django/imports/commit/',

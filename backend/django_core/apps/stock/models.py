@@ -2708,7 +2708,12 @@ from .models_portail_fournisseur import (  # noqa: E402 — fin de module (anti-
 # ── L5 Stock — gestes de camionnette, points à vérifier, contexte de mouvement ─
 from .models_gestes import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
     ContexteMouvement, GesteStock, LigneGeste, PointAVerifier, PreparationChargement, ProfilArticle, ProfilLieu,
+    PropositionEcartee,
 )
+from .models_abimes import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
+    AbimeReception, DetailReception, ResteAbandonne,
+)
+from .models_envois import EnvoiCommande  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
 
 # ── SPL113 — FICHE TECHNIQUE (FicheTechnique + validateurs de courbe CALX60) ─
 # Définis dans `models_fiche_technique.py` (move only) ; ré-exportés ici :
@@ -2748,13 +2753,14 @@ from apps.achats.models import (  # noqa: E402 — fin de module (anti-cycle) (D
 )
 
 __all__ += [
+    'AbimeReception', 'DetailReception', 'EnvoiCommande', 'ResteAbandonne',
     'AnnonceLivraisonFournisseur', 'BonCommandeFournisseur', 'CompteFournisseurPortail',
     'DeviseAchat', 'FactureFournisseur', 'FicheTechnique', 'ImputationAcompteFournisseur',
     'LigneBonCommandeFournisseur', 'LigneFactureFournisseur', 'LigneReceptionFournisseur',
     'LigneRetourFournisseur', 'PaiementFournisseur', 'PrixFournisseur', 'ReceptionFournisseur',
     'RetourFournisseur', 'valider_courbe_irradiance', 'valider_courbe_rendement_onduleur',
     'ContexteMouvement', 'GesteStock', 'LigneGeste', 'PointAVerifier', 'PreparationChargement',
-    'ProfilArticle', 'ProfilLieu',
+    'ProfilArticle', 'ProfilLieu', 'PropositionEcartee',
 ]
 
 

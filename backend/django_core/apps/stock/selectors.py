@@ -711,12 +711,13 @@ def bcf_sources_en_commande_map(company, *, statut=None, produit_id=None):
               .filter(
                   bon_commande__company=company,
                   bon_commande__statut=statut or BonCommandeFournisseur.Statut.ENVOYE)
-              .select_related('bon_commande', 'bon_commande__fournisseur'))
+              .select_related('bon_commande', 'bon_commande__fournisseur')
+              .prefetch_related('restes_abandonnes'))
     if produit_id is not None:
         lignes = lignes.filter(produit_id=produit_id)
     out = {}
     for ligne in lignes:
-        restant = max(ligne.quantite - ligne.quantite_recue, 0)
+        restant = ligne.quantite_restante
         if restant <= 0:
             continue
         bc = ligne.bon_commande
@@ -727,6 +728,7 @@ def bcf_sources_en_commande_map(company, *, statut=None, produit_id=None):
                 bc.fournisseur.nom if bc.fournisseur_id else None),
             'quantite_restante': restant,
             'date_livraison_prevue': bc.date_livraison_prevue,
+            'date_confirmee_fournisseur': bc.date_confirmee_fournisseur,
         })
     return out
 

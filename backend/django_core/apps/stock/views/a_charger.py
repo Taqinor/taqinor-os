@@ -57,6 +57,7 @@ _LISTE = inline_serializer('StockACharger', {
         'nom': serializers.CharField(),
         'est_camionnette': serializers.BooleanField(),
     }, allow_null=True),
+    'camionnette_raison': serializers.ChoiceField(choices=['aucune', 'plusieurs'], allow_null=True),
     'commence_par': serializers.CharField(allow_null=True),
     'articles_total': serializers.IntegerField(),
     'articles_prets': serializers.IntegerField(),

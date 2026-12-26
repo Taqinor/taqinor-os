@@ -79,11 +79,37 @@ def tracer_le_lieu(mouvement, emplacement):
 
 
 def camionnettes_des_equipes(company, equipes):
-    """Ids des lieux (hors dépôt principal) rattachés à l'une de ces équipes."""
+    """Ids des lieux (hors dépôt principal et archivés) rattachés à l'une de ces équipes."""
     from .models import ProfilLieu
     return set(ProfilLieu.objects.filter(
         company=company, equipe__in=equipes, emplacement__is_principal=False,
+        emplacement__archived=False,
     ).values_list('emplacement_id', flat=True))
+
+
+def camionnette_de_la_pose(company, pose):
+    """LA camionnette d'une pose : celle dite sur l'intervention, sinon celle de
+    son équipe, sinon celle de l'équipe du technicien. ``None`` sans pose, sans
+    camionnette, ou quand deux sont possibles."""
+    return camionnette_et_raison(company, pose)[0]
+
+
+def camionnette_et_raison(company, pose):
+    """``(camionnette, None)``, ou ``(None, 'aucune' | 'plusieurs')``."""
+    from apps.installations.selectors_portee import equipes_du_compte
+    from .models import EmplacementStock
+    if pose is None:
+        return None, 'aucune'
+    if pose.camionnette_id:
+        return pose.camionnette, None
+    ids = set()
+    if pose.equipe_ref_id:
+        ids = camionnettes_des_equipes(company, [pose.equipe_ref_id])
+    if not ids and pose.technicien_id:
+        ids = camionnettes_des_equipes(company, equipes_du_compte(pose.technicien))
+    if len(ids) != 1:
+        return None, 'plusieurs' if ids else 'aucune'
+    return EmplacementStock.objects.select_related('profil').get(company=company, pk=ids.pop()), None
 
 
 def lieux_ouverts(company):
@@ -114,8 +140,8 @@ def verrouiller_lieu(company, emplacement_id):
 
 def articles_a_compter(company, emplacement):
     """``{produit_id: (nom, quantité du lieu)}`` de ce qu'on compte ici : au
-    dépôt principal, tout article non archivé qui n'est pas une prestation,
-    zéro compris ; ailleurs, les articles présents."""
+    dépôt principal, tout article non archivé, zéro compris ; ailleurs, les
+    articles présents. Jamais une prestation, quel que soit son stock."""
     from .models import Produit
     from .selectors_prestation import sans_prestations
     from .services import stock_breakdown_map
@@ -124,11 +150,10 @@ def articles_a_compter(company, emplacement):
                  for ligne in lignes if ligne['emplacement_id'] == emplacement.pk}
     produits = Produit.objects.filter(company=company)
     if emplacement.is_principal:
-        actifs = produits.filter(is_archived=False).select_related('categorie')
-        retenus = sans_prestations({p.pk: p for p in actifs}, None)
+        candidats = produits.filter(is_archived=False)
     else:
-        presents = [pid for pid, quantite in quantites.items() if quantite > 0]
-        retenus = {p.pk: p for p in produits.filter(pk__in=presents)}
+        candidats = produits.filter(pk__in=[pid for pid, quantite in quantites.items() if quantite > 0])
+    retenus = sans_prestations({p.pk: p for p in candidats.select_related('categorie')}, None)
     return {pk: (p.nom, quantites.get(pk, 0)) for pk, p in retenus.items()}
 
 

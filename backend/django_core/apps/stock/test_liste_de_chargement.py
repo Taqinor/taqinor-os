@@ -11,12 +11,12 @@ from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
-from apps.installations.models import Installation
+from apps.installations.models import Equipe, Installation, Intervention
 from apps.roles.models import Role
 from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
 from apps.stock import selectors_a_charger, services
 from apps.stock.droits_magasin import REFUS_HORS_DE_SON_CHANTIER
-from apps.stock.models import Produit
+from apps.stock.models import EmplacementStock, ProfilLieu, Produit
 from apps.stock.models_gestes import GesteStock, LigneGeste, PreparationChargement
 from authentication.models import Company, CustomUser
 
@@ -157,6 +157,50 @@ class ListeDeChargementTests(TestCase):
         intrus = _api(_user(autre, 'intrus-273', 'Administrateur'))
         self.assertEqual(self._lire(api=intrus).status_code, 404)
         self.assertEqual(self._marquer(api=intrus).status_code, 404)
+
+    def _camionnette_de(self, nom, equipe):
+        lieu = EmplacementStock.objects.create(company=self.company, nom=nom)
+        ProfilLieu.objects.create(
+            company=self.company, emplacement=lieu, est_camionnette=True, equipe=equipe)
+        return lieu
+
+    def _equipe(self, nom, *membres):
+        equipe = Equipe.objects.create(company=self.company, nom=nom)
+        equipe.membres.add(*membres)
+        return equipe
+
+    def _camion_servi(self):
+        lieu = self._lire().json()['camionnette']
+        return lieu and lieu['nom']
+
+    def _raison(self):
+        return self._lire().json()['camionnette_raison']
+
+    def test_la_camionnette_vient_de_l_equipe_de_la_pose_ou_du_technicien(self):
+        technicien = _user(self.company, 'youssef-273', 'Technicien')
+        pose = Intervention.objects.create(
+            company=self.company, installation=self.chantier, technicien=technicien,
+            type_intervention=Intervention.Type.POSE, date_prevue=date.today() + timedelta(days=2))
+        self.assertIsNone(self._camion_servi())  # technicien sans équipe
+        self.assertEqual(self._raison(), 'aucune')
+        sienne = self._equipe('Youssef', technicien)
+        self._camionnette_de('Camion Youssef', sienne)
+        self.assertEqual(self._camion_servi(), 'Camion Youssef')
+        self.assertIsNone(self._raison())
+        # L'équipe de l'intervention passe d'abord ; sans camionnette, le technicien.
+        autre = self._equipe('Karim')
+        pose.equipe_ref = autre
+        pose.save()
+        self.assertEqual(self._camion_servi(), 'Camion Youssef')
+        self._camionnette_de('Camion Karim', autre)
+        self.assertEqual(self._camion_servi(), 'Camion Karim')
+        self._camionnette_de('Camion Karim 2', autre)
+        self.assertIsNone(self._camion_servi())  # deux possibles
+        self.assertEqual(self._raison(), 'plusieurs')
+        pose.equipe_ref = None
+        pose.save()
+        self._camionnette_de('Camion bis', self._equipe('Bis', technicien))
+        self.assertIsNone(self._camion_servi())  # deux équipes, deux camionnettes
 
     def test_nombre_de_requetes_independant_du_nombre_d_articles(self):
         grand = self._chantier('CH-273-B', [(self._produit(f'X{i}', 5), 2) for i in range(8)])

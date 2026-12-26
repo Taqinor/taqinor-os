@@ -62,7 +62,8 @@ FIELD_MAPS = {
     },
     'products': {
         'nom': 'nom', 'sku': 'sku', 'reference': 'sku', 'marque': 'marque',
-        'prix_vente': 'prix_vente', 'prix': 'prix_vente',
+        'prix_vente': 'prix_vente', 'prix': 'prix_vente', 'prix_de_vente': 'prix_vente',
+        "prix_d'achat": 'prix_achat', 'prix_d’achat': 'prix_achat',
         'prix_achat': 'prix_achat', 'quantite': 'quantite_stock',
         'quantite_stock': 'quantite_stock', 'stock': 'quantite_stock',
         'description': 'description',
@@ -907,7 +908,10 @@ def _doublon_produit(company, f):
 
     from apps.stock.models import Produit
     if f.get('sku'):
-        return Produit.objects.filter(company=company, sku=f['sku']).first()
+        # ASTK297 — archivé par une annulation d'import : le commit le reprend.
+        from apps.stock.services_import import article_annule
+        doublon = Produit.objects.filter(company=company, sku=f['sku']).first()
+        return None if doublon and doublon.is_archived and article_annule(company, f) else doublon
     # Ligne SANS SKU : depuis ``stock.0135``, (company, nom) est UNIQUE pour
     # les produits ACTIFS sans SKU. Un homonyme doit donc être IGNORÉ comme
     # doublon (le catalogue réel n'est jamais écrasé par un import — même
@@ -920,8 +924,10 @@ def _doublon_produit(company, f):
     return None
 
 
-def _raison_doublon_produit(f):
+def _raison_doublon_produit(f, doublon):
     """Motif d'ignorance affiché : dit VRAI sur la clé qui a matché."""
+    if doublon.is_archived:
+        return 'doublon (SKU existe, article archivé)'
     return ('doublon (SKU existe)' if f.get('sku')
             else 'doublon (nom existe)')
 
@@ -953,14 +959,17 @@ def _champs_creation_produit(f, user):
         f.pop('prix_achat', None)
 
 
-def _valider_ligne_produit(f):
+def _valider_ligne_produit(f, user=None):
     """AANA12 — valide une ligne d'import produit SANS rien coercer en silence.
 
     Renvoie ``(champs, stock_ouverture, erreur)`` : ``erreur`` est le motif
     affiché dans ``skipped`` (``None`` si la ligne est valide). Prix : décimal
     ≥ 0 et < ``PRIX_MAX`` ; quantité : entier ≥ 0 (``2.7`` est refusé, jamais
-    tronqué en 2). Partagé par le commit et l'aperçu."""
+    tronqué en 2). Partagé par le commit et l'aperçu. Sans ``prix_achat_voir``,
+    la colonne prix d'achat est retirée AVANT le contrôle : ni refus, ni recopie."""
     champs = dict(f)
+    if user is not None and not user.can_view_buy_prices:
+        champs.pop('prix_achat', None)
     for cle in ('prix_vente', 'prix_achat'):
         if cle not in champs:
             continue
@@ -989,6 +998,13 @@ def _valider_ligne_produit(f):
             return champs, 0, 'stock négatif refusé'
         ouverture = int(nombre)
     return champs, ouverture, None
+
+
+def _creer_produit(company, f, user):
+    """L'article de la ligne : neuf, ou repris d'une annulation d'import (ASTK297)."""
+    from apps.stock.services_import import creer_ou_reprendre
+    _champs_creation_produit(f, user)  # ADRG78
+    return creer_ou_reprendre(company, f)
 
 
 def _raison_doublon_client(cle):
@@ -1074,8 +1090,8 @@ def _analyser_conflits(target, rows, mapped, company, mode, external_system,
         elif target == 'products':
             existing = _doublon_produit(company, f)
             if existing is not None:
-                action, raison = 'ignoree', _raison_doublon_produit(f)
-            elif _valider_ligne_produit(f)[2]:
+                action, raison = 'ignoree', _raison_doublon_produit(f, existing)
+            elif _valider_ligne_produit(f, user)[2]:
                 # AANA12 — la ligne que le commit refusera n'est pas annoncée
                 # comme une création.
                 action = 'ignoree'
@@ -1295,7 +1311,7 @@ def _commit_raw(file_bytes, filename, target, company, user, mode='creer',
                 created += 1
 
         elif target == 'products':
-            from apps.stock.models import MouvementStock, Produit
+            from apps.stock.models import MouvementStock
             for i, row in enumerate(rows, 1):
                 f = _row_to_fields(row, mapped)
                 if not f.get('nom'):
@@ -1305,9 +1321,8 @@ def _commit_raw(file_bytes, filename, target, company, user, mode='creer',
                 # déjà présent fait ignorer la ligne (l'aperçu le dit, champ par
                 # champ, via le même ``_doublon_produit``) — et, pour une ligne
                 # SANS SKU, un homonyme actif (contrainte stock.0135).
-                if _doublon_produit(company, f) is not None:
-                    skipped.append(
-                        {'ligne': i, 'raison': _raison_doublon_produit(f)})
+                if doublon := _doublon_produit(company, f):
+                    skipped.append({'ligne': i, 'raison': _raison_doublon_produit(f, doublon)})
                     continue
                 # AANA12 — chaque valeur est VALIDÉE (jamais coercée en
                 # silence) : une erreur nomme la ligne dans ``skipped``.
@@ -1315,13 +1330,11 @@ def _commit_raw(file_bytes, filename, target, company, user, mode='creer',
                 # registre des mouvements (audit) comme partout ailleurs : on
                 # crée le produit à 0 puis on enregistre un MouvementStock
                 # ENTREE pour la quantité importée.
-                f, opening, erreur = _valider_ligne_produit(f)
+                f, opening, erreur = _valider_ligne_produit(f, user)
                 if erreur:
                     skipped.append({'ligne': i, 'raison': erreur})
                     continue
-                _champs_creation_produit(f, user)  # ADRG78
-                produit = Produit.objects.create(
-                    company=company, quantite_stock=0, **f)
+                produit = _creer_produit(company, f, user)
                 if opening > 0:
                     # AUD223 — le stock d'ouverture passe par le service
                     # unique de mouvement (miroir comptable + alerte

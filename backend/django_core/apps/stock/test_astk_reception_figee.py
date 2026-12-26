@@ -131,13 +131,15 @@ class ReceptionFigeeTests(TestCase):
         rec.refresh_from_db()
         self.assertEqual(rec.date_reception, datetime.date(2026, 10, 5))
 
-    def test_reception_brouillon_lignes_en_patch_409_jamais_500(self):
+    def test_reception_brouillon_lignes_en_patch_remplacees_jamais_500(self):
         # ENF11 (nocturne 15/10) — l'imbriqué en écriture faisait un 500.
+        # Un brouillon se corrige : ses lignes sont remplacées.
         rec = self._reception(confirmer=False)
         r = self.api.patch(f'{BASE}receptions-fournisseur/{rec.pk}/', {
             'lignes': [{'ligne_commande': rec.lignes.get().ligne_commande_id,
                         'quantite': 1}]}, format='json')
-        self.assertEqual(r.status_code, 409, r.content)
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(rec.lignes.get().quantite, 1)
 
     def test_retour_brouillon_ligne_incomplete_400_jamais_500(self):
         retour = RetourFournisseur.objects.create(
