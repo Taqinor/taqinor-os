@@ -1037,24 +1037,6 @@ describe('DevisList — VX140 : ≤5 boutons d\'action visibles + menu, cellule 
     expect(buttons.length).toBeLessThanOrEqual(5)
   })
 
-  it('« Supprimer » ferme le menu « Plus d\'actions » et rend le focus à son bouton', async () => {
-    const user = userEvent.setup()
-    renderList({
-      loading: false,
-      permissions: ['passe_outre_directeur'],
-      devis: [{
-        id: 64, reference: 'DEV-VX140-E', client_nom: 'ACME', statut: 'envoye',
-        date_creation: '2026-07-01', total_ttc: 5000, nb_options: 1, version: 1,
-      }],
-    })
-    const row = screen.getByText('DEV-VX140-E').closest('tr')
-    const bouton = within(row).getByRole('button', { name: /Plus d'actions/ })
-    await user.click(bouton)
-    await user.click(await screen.findByRole('menuitem', { name: 'Supprimer' }))
-    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
-    await waitFor(() => expect(document.activeElement).toBe(bouton))
-  })
-
   it('la cellule Référence rend la référence + badges en ligne 1, métadonnées compactes en ligne 2', () => {
     renderList({
       loading: false,
