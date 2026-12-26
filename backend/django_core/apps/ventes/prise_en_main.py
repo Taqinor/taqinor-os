@@ -58,21 +58,21 @@ _COMMUN = {'version': 1, 'role': 'Commercial', 'module': 'Devis'}
 
 GESTES = declarer(
     GestePriseEnMain(
-        cle='creer_devis', palier='cette_semaine', ordre=2,
+        cle='creer_devis', palier='cette_semaine', ordre=1,
         droit='ventes_creer', titre='Faire un premier devis',
         pourquoi='Le client a un prix clair, avec son étude.',
         se_coche_quand='un devis est créé', chemin='/ventes/devis/nouveau',
         ancre='geste-creer-devis', preuve='fait', lire=_devis_cree,
         **_COMMUN),
     GestePriseEnMain(
-        cle='voir_pdf_devis', palier='cette_semaine', ordre=3,
+        cle='voir_pdf_devis', palier='cette_semaine', ordre=2,
         droit='ventes_pdf', titre='Voir son PDF',
         pourquoi='Vous relisez ce que le client va recevoir.',
         se_coche_quand='le PDF du devis est ouvert', chemin='/ventes/devis',
         ancre='geste-voir-pdf-devis',
         preuve='evenement:document_pdf_generated', lire=_pdf_vu, **_COMMUN),
     GestePriseEnMain(
-        cle='envoyer_devis', palier='cette_semaine', ordre=4,
+        cle='envoyer_devis', palier='cette_semaine', ordre=3,
         droit='ventes_modifier', titre='Envoyer le devis',
         pourquoi='Le client peut décider, et ses relances sont prévues.',
         se_coche_quand='le devis part au client', chemin='/ventes/devis',

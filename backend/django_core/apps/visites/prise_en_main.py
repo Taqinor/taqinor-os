@@ -32,7 +32,7 @@ def _geste(**champs):
 
 GESTES = declarer(
     _geste(
-        cle='planifier_visite', ordre=1, droit='visites_creer',
+        cle='planifier_visite', ordre=4, droit='visites_creer',
         titre='Planifier une visite',
         pourquoi='Le technicien sait où aller et quand.',
         se_coche_quand='une visite a une date', chemin='/crm/relances',

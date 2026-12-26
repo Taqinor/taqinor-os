@@ -22,6 +22,7 @@ from core.viewsets import CompanyScopedModelViewSet
 from authentication.scoping import scope_queryset
 from .models import Appointment, Lead, RelanceEtape
 from .serializers import AppointmentSerializer
+from .exemple_prise_en_main import GESTE_REFUSE
 from .actions_crud import READ_ACTIONS
 from .cadence_messages import (
     CLES_MESSAGE_DOSSIER, CLES_MESSAGE_VISITE, LANGUES_MESSAGE_VISITE)
@@ -436,11 +437,18 @@ class LeadVisitesActionsMixin:
         passee = erreur_date_passee(date_prevue)
         if passee:
             raise ConflitEtat({'date_prevue': [passee]})
+        # Fiche d'exemple : le bouton fait ce que fait la date tapée sur la
+        # fiche (rien ne part, la même visite se déplace) ; ni créneau, ni
+        # autre personne (K22).
+        if lead.exemple and (heure_debut or duree_minutes
+                             or commercial not in (None, request.user)):
+            raise ConflitEtat(GESTE_REFUSE)
         visite, erreurs = planifier_visite(
             lead, request.user, date_prevue, commercial=commercial,
-            notes=(request.data.get('notes') or ''), replanifier=replanifier,
+            notes=(request.data.get('notes') or ''), replanifier=replanifier or lead.exemple,
+            assigne_par_defaut=request.user if lead.exemple else None,
             heure_debut=heure_debut, duree_minutes=duree_minutes,
-            avertir_existante=not replanifier)
+            avertir_existante=not (replanifier or lead.exemple))
         if erreurs:
             # ERR-ENF11-FUZZ-CRM — un commercial désactivé (société déjà
             # vérifiée plus haut) est un refus d'ÉTAT : 409, même corps.
