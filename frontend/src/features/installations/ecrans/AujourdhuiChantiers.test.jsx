@@ -694,6 +694,23 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     expect(screen.queryByRole('list', { name: 'Tranches à encaisser' })).toBeNull()
   })
 
+  it('facture pas encore émise : la tranche est « à facturer », jamais « à encaisser », dans la ligne et dans son détail', async () => {
+    const utilisateur = userEvent.setup()
+    const d = beaucoupDArgent()
+    const lignes = d.a_regler.filter((l) => l.genre === 'a_encaisser' && l.reference.startsWith('CHT-3'))
+    lignes[5].cles_a_facturer = ['solde']
+    const vue = rendre(d)
+    expect(titres()[3].replace(/\s/g, ' ')).toBe('À encaisser : 12 tranches dues, 120 000 DH, dont 1 à facturer')
+    await utilisateur.click(within(regler()).getByRole('button', { name: 'Voir le détail' }))
+    const textes = within(screen.getByRole('list', { name: 'Tranches à encaisser' })).getAllByRole('listitem').map((l) => l.textContent.replace(/\s/g, ' '))
+    expect(textes.filter((t) => t.includes('à facturer'))).toHaveLength(1)
+    expect(textes[5]).toContain('Solde à facturer · 10 000 DH')
+    vue.unmount()
+    lignes.forEach((l, i) => { l.cles_a_facturer = [i ? 'solde' : 'acompte'] })
+    rendre(d)
+    expect(titres()[3].replace(/\s/g, ' ')).toBe('À facturer : 12 tranches dues, 120 000 DH')
+  })
+
   it('hauteur — la page garde celle de la fenêtre, chaque panneau défile dans son cadre, « Ouvrir le planning » reste hors du défilement', () => {
     const { container } = rendre(beaucoupDArgent())
     expect(regle(".ch-coque[data-cadre='plein'] .ch-auj")).toMatch(/[^-]height:\s*max\(calc\(100vh - 104px\)/)
@@ -1334,6 +1351,15 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     expect(within(await screen.findByRole('dialog')).getByLabelText('Date de pose')).toHaveValue('2026-12-18')
   })
 
+  it('le conflit servi ouvre le planning à SA semaine, sur son jour et son chantier', () => {
+    const d = exemple()
+    d.a_regler.unshift(CONFLIT())
+    rendre(d)
+    const liens = [...regler().querySelector("[data-genre='conflit']").closest('li').querySelectorAll('a')].map((a) => a.getAttribute('href'))
+    expect(liens).toContain('/planification?jour=2026-12-18&chantier=105')
+    expect(liens).not.toContain('/planification')
+  })
+
   it('un conflit servi par la journée ET par le planning ne fait qu\'une ligne ; une autre identité garde la sienne', async () => {
     const s = SEMAINE()
     const servi = { ...CONFLIT(), conflit: { ...s.conflits[0], cartes: [303, 301] } }
@@ -1370,7 +1396,7 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     await waitFor(() => expect(titres()[1]).toBe('Hamza Chef'))
     const ligne = within(regler()).getByText('Hamza Chef').closest('li')
     expect(ligne.textContent).toContain('En double lundi 21 : Usine Atlas Plast et Villa Bennani.')
-    expect(within(ligne).getByRole('link', { name: 'Ouvrir le planning' })).toHaveAttribute('href', '/planification')
+    expect(within(ligne).getByRole('link', { name: 'Ouvrir le planning' })).toHaveAttribute('href', '/planification?jour=2026-12-21&chantier=105')
     expect(regler().textContent).not.toContain('Rien d\'autre')
     expect(boutonsOr(regler())).toHaveLength(1)
   })

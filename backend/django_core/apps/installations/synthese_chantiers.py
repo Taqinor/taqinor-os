@@ -59,8 +59,8 @@ from django.utils import timezone
 from core.dates import aujourd_hui_local, maintenant_local
 
 from .carte_chantier import (
-    etape_utile, initiale_equipe, niveaux_des_chantiers, phrase_du_fait, phrase_finie,
-    position_du_site, resumes_materiel)
+    cles_a_emettre, etape_utile, geste_de_la_tranche, initiale_equipe, niveaux_des_chantiers,
+    phrase_du_fait, phrase_finie, position_du_site, resumes_materiel)
 from .conflits_chantier import a_dire_hors_conflit, lignes_des_conflits, phrase_du_conflit
 from .date_de_pose import FENETRE_JOURS, poses_par_chantier
 from .gps_tracking_service import fin_de_l_arret
@@ -1129,7 +1129,7 @@ def _ligne_conflit(conflit, ivs, jour):
         'installation_ids': list(dict.fromkeys(i.installation_id for i in ivs))}
 
 
-def _etat_argent(chantier, tranches, faits):
+def _etat_argent(chantier, tranches, faits, a_emettre=()):
     """ACHT1512 — ``{niveau, libelle}`` de l'argent dû, dans les mots de la
     carte (``phrase_du_fait``) : l'acompte pas reçu avant la pose, sinon la
     première tranche due, celle que la carte nomme."""
@@ -1138,27 +1138,38 @@ def _etat_argent(chantier, tranches, faits):
             and Installation.canonical_statut(chantier.statut) in statuts_avant_pose()):
         fait = 'acompte'
     niveau, libelle = phrase_du_fait(
-        fait, chantier, {**faits, 'tranche_due': tranches[0]['libelle']})
+        fait, chantier, {**faits, 'tranche_due': tranches[0]['libelle'],
+                         'tranche_a_facturer': tranches[0]['cle'] in a_emettre})
     return {'niveau': niveau, 'libelle': libelle}
 
 
-def _ligne_argent(chantier, tranches, faits=None):
+def _ligne_argent(chantier, tranches, faits=None, a_emettre=()):
     """ACHT1530 — UNE ligne par chantier, qui nomme chaque tranche due (jamais
     deux lignes du même chantier) ; montant dit seulement s'il est servi.
     ACHT1512 — ``etat`` redit l'argent dû avec les mots de la carte, sans
-    montant ; ``faits`` : ceux de la carte (aucun pour un chantier clôturé)."""
+    montant ; ``faits`` : ceux de la carte (aucun pour un chantier clôturé).
+
+    ``a_emettre`` : les clés dont la facture n'est pas émise (à créer ou en
+    brouillon), lues par ``cles_a_emettre`` comme la carte. Ces tranches se
+    disent « À facturer », les autres « À encaisser » ; ``cles_a_facturer``
+    les nomme pour l'écran, qui regroupe les lignes."""
     from .fil_chantier import _en_dh
-    detail = ', '.join(
-        t['libelle'] + (f" ({_en_dh(t['montant_ttc'])})" if t['montant_ttc'] is not None else '')
-        for t in tranches)
+    dites = {}
+    for t in sorted(tranches, key=lambda t: t['cle'] in a_emettre):
+        dites.setdefault(geste_de_la_tranche(t['cle'] in a_emettre), []).append(
+            t['libelle'] + (f" ({_en_dh(t['montant_ttc'])})" if t['montant_ttc'] is not None else ''))
+    detail = ' '.join(
+        phrase_finie(f"{geste[0].upper()}{geste[1:]} : {', '.join(noms)}")
+        for geste, noms in dites.items())
     acompte_seul = [t['cle'].split('#')[0] for t in tranches] == ['acompte']
     return {
         'genre': 'a_encaisser', 'installation_id': chantier.pk, 'reference': chantier.reference,
-        'titre': _titre(chantier), 'detail': phrase_finie(f'À encaisser : {detail}'),
-        'etat': _etat_argent(chantier, tranches, faits or {}),
+        'titre': _titre(chantier), 'detail': detail,
+        'etat': _etat_argent(chantier, tranches, faits or {}, a_emettre),
         'bouton': "Demander l'acompte" if acompte_seul else "Voir l'argent",
         'geste': 'demander_acompte' if acompte_seul else 'facturer_etape',
-        'nb_tranches': len(tranches), 'total_ttc': _total_servi(tranches)}
+        'nb_tranches': len(tranches), 'total_ttc': _total_servi(tranches),
+        'cles_a_facturer': [t['cle'] for t in tranches if t['cle'] in a_emettre]}
 
 
 def _a_regler(donnees, actifs, materiel, peut_commander, jour, oppositions=None):
@@ -1190,7 +1201,10 @@ def _a_regler(donnees, actifs, materiel, peut_commander, jour, oppositions=None)
     from .whatsapp_client import refus_de_contact
     a_regler = []
     faits = donnees.get('_faits', {})
-    argent = [_ligne_argent(c, tranches, faits.get(c.pk)) for c, tranches in donnees.get('_argent', ())]
+    dus = donnees.get('_argent', ())
+    a_emettre = cles_a_emettre([c for c, _tranches in dus])
+    argent = [_ligne_argent(c, tranches, faits.get(c.pk), a_emettre.get(c.devis_id, ()))
+              for c, tranches in dus]
     dits = {x['installation_id'] for x in argent if x['etat']['niveau'] == 'a_regler'}
     a_dire = {c.pk: (c, etat) for c, etat in a_dire_hors_conflit(
         donnees.get('_a_regler', ()), faits) if c.pk not in dits}

@@ -311,6 +311,12 @@ def _pose_en_cours(faits):
     return 'Pose en cours'
 
 
+def geste_de_la_tranche(a_facturer):
+    """« à facturer » tant que la facture de la tranche n'est pas émise (à créer
+    ou en brouillon), « à encaisser » ensuite : les seuls mots de l'argent dû."""
+    return 'à facturer' if a_facturer else 'à encaisser'
+
+
 def phrase_du_fait(fait, chantier, faits):
     """ACHT1512 — ``(niveau, libelle)`` d'UN fait du chantier : les mots de la
     carte et de la fiche (``etape_utile``) ET des lignes « À régler »
@@ -325,7 +331,7 @@ def phrase_du_fait(fait, chantier, faits):
     from .entete_chantier import _jour
     date, manques = faits.get('date'), faits.get('manques') or 0
     if fait == 'argent':
-        geste = 'à facturer' if faits.get('tranche_a_facturer') else 'à encaisser'
+        geste = geste_de_la_tranche(faits.get('tranche_a_facturer'))
         return 'a_surveiller', f"{faits.get('tranche_due') or 'Solde'} {geste}"
     if fait == 'acompte':
         # L'acompte passe d'abord ; le manque de matériel reste dit.
@@ -687,7 +693,7 @@ def _tranches_dues_en_lot(chantiers, user):
             if tranches}
 
 
-def _cles_a_emettre(chantiers):
+def cles_a_emettre(chantiers):
     """``{devis_id: clés}`` des tranches dont la facture n'est pas émise, sous
     UN mémo de configuration (comme ``synthese_chantiers._etats_des_ventes`` :
     hors requête HTTP, sinon, une lecture du profil société par vente)."""
@@ -792,7 +798,7 @@ def faits_des_chantiers(chantiers, materiel, poses, jour, etats=None, user=None,
         [c for c in recus if faits[c.pk]['reste_a_payer']], user)
     # Pas encore émise (à créer OU en brouillon) : « à facturer », la règle du
     # bloc argent de la fiche (``prochaine_tranche_a_emettre``).
-    a_emettre = _cles_a_emettre([c for c in recus if c.pk in tranches])
+    a_emettre = cles_a_emettre([c for c in recus if c.pk in tranches])
     devis_de = {c.pk: c.devis_id for c in recus}
     for pk, tranche in tranches.items():
         faits[pk].update(
