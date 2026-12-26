@@ -338,6 +338,20 @@ class PasseOutreBonCommandeTests(TestCase):
             statut=BonCommande.Statut.CONFIRME)
         self.url = f'/api/django/ventes/bons-commande/{self.bc.id}/'
 
+    def test_la_boite_annonce_des_lignes_seulement_s_il_y_a_un_devis(self):
+        r = self.directeur.patch(self.url, {'devis': self.d2.id},
+                                 format='json')
+        self.assertIn('nouveau devis', r.data['passe_outre_effet'])
+        autre = Client.objects.create(
+            company=self.company, nom='Autre', prenom='BCPO',
+            telephone='+212600000712')
+        BonCommande.objects.filter(pk=self.bc.pk).update(devis=None)
+        r = self.directeur.patch(self.url, {'client': autre.id},
+                                 format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertIn('aucun devis', r.data['passe_outre_effet'])
+        self.assertNotIn('nouveau devis', r.data['passe_outre_effet'])
+
     def test_changer_de_devis_quatre_cas(self):
         r = self.directeur.patch(self.url, {'devis': self.d2.id},
                                  format='json')
