@@ -43,6 +43,7 @@
    "crm_stop_cadence_on_archive",
    "crm_empreinte_opposition_lead",
    "crm_rejouer_restauration",
+   "crm_exemple_suit_le_numero",
    "crm_client_mirror_tiers"
   ],
   "pre_save": [
