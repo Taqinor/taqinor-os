@@ -31,6 +31,10 @@ Tu construis UN écran (ou deux) à l'identique de sa planche approuvée. **La p
 - États à écrire même s'ils ne sont pas dessinés : chargement, panne (Réessayer), vide, droit absent. Fenêtre plus étroite (1180 × 820) et contenu plus long : ça défile dans la carte, rien n'est coupé.
 - Français simple, phrases courtes, jamais de tiret long, pas de « tu », pas de jargon.
 
+## Clés décidées en cours de route (lot 1 serveur)
+`nom_court` (jamais vide) et `rangement` (« allée B, B1 » ou null) sur les articles de `produits/`, `produits/<id>/` et les lignes de `gestes/a-charger/` : au téléphone et dans les phrases, `nom_court ?? nom` ; `rangement` omis s'il est null.
+`droits.demander_au_bureau` de `aujourdhui/` : le bouton « Demander au bureau » (`POST /installations/demandes-achat/`, sans prix) n'est montré que s'il est vrai. Ligne de chantier : `lectures.aCharger(installation)` (a_charger.json).
+
 ## Le banc
 Ajoute `banc/ecrans/<Nom>.mjs` : `export default { url, qui: 'reda'|'omar'|'youssef', maintenant?, reponse(chemin, query, methode), prep?(page) }`. `reponse` sert les données de la TABLE DE VÉRITÉ
 dans la forme EXACTE de l'échantillon du serveur (chemins sans `/api/django` : `/stock/journal/`) ; `base.mjs` a déjà articles, lieux, fournisseurs.
