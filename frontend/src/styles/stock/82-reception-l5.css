@@ -1,1 +1,90 @@
-/* Stock L5 — reception. */
+/* Stock L5 — reception. Cotes de la planche Reception (1440×900) ; pièces « rec- » aussi reprises au téléphone. */
+.stock-l5 .rec { display: flex; gap: 16px; height: var(--st-hauteur); min-width: 0; }
+.stock-l5 .rec h2, .stock-l5 .rec p, .stock-l5 .rec h3 { margin: 0; }
+.stock-l5 .rec-sous { font-size: 14px; color: var(--st-texte-2); }
+.stock-l5 .rec-espace { flex: 1; }
+.stock-l5 .rec-gauche { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.stock-l5 .rec-droite { flex: none; width: 384px; min-height: 0; display: flex; flex-direction: column; gap: 16px; }
+.stock-l5 .rec-entete { flex: none; height: 72px; display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
+.stock-l5 .rec-retour { width: 110px; height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 12px; background: var(--st-surface-2); font-weight: 600; color: var(--st-texte); text-decoration: none; }
+.stock-l5 .rec-entete input { box-sizing: border-box; width: 300px; height: 44px; min-height: 0; padding: 0 14px; border: 1px solid var(--st-contour); border-color: rgba(12, 19, 53, 0.14); border-radius: 12px; background: var(--st-surface); font: 13px var(--st-police); color: var(--st-texte); }
+.stock-l5 .rec-brouillon { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--st-texte-2); }
+.stock-l5 .rec-brouillon svg, .stock-l5 .rec-ok { color: var(--st-ok); }
+.stock-l5 .rec-carte { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; border-radius: 22px; padding: 20px 24px 16px; }
+.stock-l5 .rec-carte > * { flex-shrink: 0; }
+.stock-l5 .rec-titre { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.stock-l5 .rec h2 { font: 700 20px/26px var(--st-titre); letter-spacing: -0.015em; }
+.stock-l5 .rec-titre p { margin-top: 2px; font-size: 13px; line-height: 18px; color: var(--st-texte-3); }
+.stock-l5 .rec-tout { display: flex; align-items: center; gap: 9px; height: 44px; padding: 0 18px; border: 1.5px solid var(--st-nuit); border-radius: 12px; background: var(--st-surface); font: 600 14px var(--st-police); color: var(--st-texte); cursor: pointer; }
+.stock-l5 .rec-grille { display: grid; grid-template-columns: minmax(150px, 268px) 80px 80px 156px 156px 76px; column-gap: 8px; align-items: center; }
+.stock-l5 .rec-colonnes { align-items: end; margin-top: 16px; padding-bottom: 8px; font-size: 12px; line-height: 15px; text-align: center; color: var(--st-texte-3); }
+.stock-l5 .rec-colonnes span:first-child { text-align: left; }
+.stock-l5 .rec-colonnes span:nth-child(5) { font-weight: 600; color: var(--st-manque); }
+.stock-l5 .rec-ligne { padding: 15px 0 14px; border-top: 1px solid var(--st-filet-2); }
+.stock-l5 .rec-rang--suite { margin-top: 14px; }
+.stock-l5 .rec-ligne__article { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.stock-l5 .rec-ligne__article strong { display: block; max-width: 142px; font-size: 14px; line-height: 19px; font-weight: 600; }
+.stock-l5 .rec-ligne__article small { display: block; margin-top: 2px; font-size: 12px; line-height: 16px; color: var(--st-texte-3); }
+.stock-l5 .rec-nb { font: 700 20px/50px var(--st-titre); letter-spacing: -0.02em; text-align: center; color: var(--st-texte-3); }
+.stock-l5 .rec-nb--reste { color: var(--st-or-fonce); }
+.stock-l5 .st-compteur.rec-pas { height: 50px; padding: 3px; border-radius: 14px; background: var(--st-surface-2); box-shadow: none; align-items: center; justify-content: space-between; }
+.stock-l5 .st-compteur.rec-pas button { width: 44px; height: 44px; border-radius: 11px; background: var(--st-surface); box-shadow: 0 1px 3px rgba(12, 19, 53, 0.14); }
+.stock-l5 .st-compteur.rec-pas input { flex: none; width: 56px; height: 44px; }
+.stock-l5 .rec-pas-abime { position: relative; }
+.stock-l5 .rec-pas-abime > svg { position: absolute; z-index: 1; top: 18px; left: 52px; color: var(--st-manque); }
+.stock-l5 .rec-pas-abime[data-abime] .st-compteur { background: var(--st-manque-fond); color: var(--st-manque); }
+.stock-l5 .rec-pas-abime[data-abime] .st-compteur input { width: 30px; margin-left: 16px; }
+.stock-l5 .rec-pas-abime[data-abime] .st-compteur button { color: var(--st-texte); }
+.stock-l5 .rec .rec-phrase, .stock-l5 .rect .rec-phrase { display: flex; align-items: center; gap: 7px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--st-ok); }
+.stock-l5 .rec .rec-phrase { margin: 9px 0 0 64px; }
+.stock-l5 .rec .rec-phrase[data-ton='trop'], .stock-l5 .rect .rec-phrase[data-ton='trop'] { color: var(--st-manque); }
+.stock-l5 .rec-abimes { padding: 16px 16px 14px; border-radius: 16px; background: var(--st-manque-fond); box-shadow: inset 0 0 0 1px rgb(244 220 207); }
+.stock-l5 .rec-abimes h3 { display: flex; align-items: center; gap: 8px; font: 600 14px/22px var(--st-police); }
+.stock-l5 .rec-abimes h3 svg { color: var(--st-manque); }
+.stock-l5 .rec-abimes p { margin-top: 8px; font-size: 13px; line-height: 20px; color: var(--st-texte-2); }
+.stock-l5 .rec-abimes .rec-abimes__signer { display: flex; align-items: center; gap: 7px; color: rgb(122 46 10); }
+.stock-l5 .rec-serie { margin-top: 14px; min-height: 56px; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 0 6px 0 16px; border-radius: 14px; background: var(--st-surface-2); font-size: 13px; }
+.stock-l5 .rec-serie > svg:first-child { color: var(--st-texte-2); }
+.stock-l5 .rec-serie strong { font: 600 14px var(--st-titre); letter-spacing: 0.01em; }
+.stock-l5 .rec-serie__manque { color: var(--st-or-fonce); }
+.stock-l5 .rec-serie input { flex: 1; min-width: 0; height: 44px; min-height: 0; padding: 0 12px; border: 1px solid var(--st-contour); border-radius: 11px; background: var(--st-surface); font: 14px var(--st-police); color: var(--st-texte); }
+.stock-l5 .rec-serie button { height: 44px; padding: 0 20px; border: 0; border-radius: 11px; background: var(--st-surface); box-shadow: 0 1px 3px rgba(12, 19, 53, 0.14); font: 600 13px var(--st-police); color: var(--st-texte); cursor: pointer; }
+.stock-l5 .rec-autre { align-self: flex-start; margin-bottom: -8px; min-height: 44px; display: flex; align-items: center; padding: 0 8px; font-weight: 600; color: var(--st-lien); text-decoration: none; }
+.stock-l5 .rec .rec-question, .stock-l5 .rect .rec-question { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; font-weight: 600; }
+.stock-l5 .rec-effet { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; border-radius: 22px; padding: 18px 20px 16px; }
+.stock-l5 .rec-effet > * { flex-shrink: 0; }
+.stock-l5 .rec .rec-effet__note { margin: 2px 0 12px; font-size: 12px; line-height: 16px; color: var(--st-texte-3); }
+.stock-l5 .rec-bloc { padding: 10px 16px; border-radius: 16px; background: var(--st-surface-2); }
+.stock-l5 .rec-bloc + .rec-bloc { margin-top: 8px; }
+.stock-l5 .rec-bloc__tete { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; font-size: 14px; }
+.stock-l5 .rec-bloc__tete .st-vignette, .stock-l5 .rec-bloc .st-vignette { background: var(--st-surface); }
+.stock-l5 .rec-bloc__rang { height: 27px; display: flex; align-items: center; }
+.stock-l5 .rec-bloc__rang span:first-child { flex: 1; font-size: 13px; color: var(--st-texte-2); }
+.stock-l5 .rec-bloc__rang span:nth-child(2) { width: 48px; text-align: right; font: 500 14px var(--st-titre); color: var(--st-texte-3); }
+.stock-l5 .rec-bloc__rang span:nth-child(3) { width: 36px; text-align: center; color: var(--st-texte-3); }
+.stock-l5 .rec-bloc__rang strong { width: 52px; text-align: right; font: 700 20px/1 var(--st-titre); }
+.stock-l5 .rec .rec-bloc p { margin-top: 5px; padding-top: 7px; border-top: 1px solid var(--st-filet-2); font-size: 13px; line-height: 18px; color: var(--st-texte-2); }
+.stock-l5 .rec-reclamer { min-height: 74px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; margin-top: 10px; padding: 6px 14px; border-radius: 14px; background: var(--st-manque-fond); font-size: 13px; line-height: 18px; color: var(--st-texte-2); }
+.stock-l5 .rec-reclamer svg { color: var(--st-manque); }
+.stock-l5 .rec-reclamer strong { color: var(--st-texte); }
+.stock-l5 .rec .rec-etiquettes { min-height: 30px; display: flex; align-items: center; gap: 12px; margin-top: 4px; padding: 0 15px; font-size: 13px; }
+.stock-l5 .rec-final { flex: none; min-height: 202px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; border-radius: 22px; padding: 20px; }
+.stock-l5 .rec-final p { font-size: 13px; line-height: 20px; }
+.stock-l5 .st-bouton.rec-valider { width: 100%; min-height: 56px; gap: 10px; border-radius: 16px; }
+.stock-l5 .rec-final > .st-bouton--discret { width: 100%; border-radius: 12px; font-size: 14px; }
+.stock-l5 .rec .rec-alerte, .stock-l5 .rect .rec-alerte { font-size: 13px; line-height: 18px; font-weight: 600; color: var(--st-manque); }
+.stock-l5 .rec-liste { flex: 1; min-width: 0; min-height: 0; overflow: auto; padding: 12px 24px; }
+.stock-l5 .rec-liste__rang { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--st-filet-2); }
+.stock-l5 .rec-liste__rang h2 { margin: 0; font: 600 16px/22px var(--st-titre); }
+.stock-l5 .rec-liste__rang p { margin: 2px 0 0; font-size: 13px; line-height: 18px; color: var(--st-texte-2); }
+.stock-l5 .rec-liste__rang .rec-liste__quand { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.stock-l5 .rec-liste__rang .rec-liste__quand[data-retard] { color: var(--st-manque); }
+.stock-l5 .rec-fait { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 32px 20px; text-align: center; }
+.stock-l5 .rec-fait p, .stock-l5 .rec-fait h2 { margin: 0; }
+.stock-l5 .rec-fait__coche { width: 72px; height: 72px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--st-ok-fond); color: var(--st-ok); }
+.stock-l5 .rec-fait__coche[data-annule] { background: var(--st-surface-2); color: var(--st-texte-2); }
+@media (max-width: 1350px) {
+  .stock-l5 .rec-droite { width: 300px; }
+  .stock-l5 .rec-grille { min-width: 0; grid-template-columns: minmax(140px, 1fr) 56px 56px 150px 150px 56px; column-gap: 4px; }
+  .stock-l5 .rec-colonnes, .stock-l5 .rec-ligne { min-width: 632px; }
+}
