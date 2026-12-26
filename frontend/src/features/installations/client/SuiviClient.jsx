@@ -22,9 +22,8 @@ const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 
 const MOIS_COURT = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
 const NOMBRES = ['zéro', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix']
 const NB = '\u00a0'
-// pictogrammes des documents : le reçu de l'acompte est un ticket, les autres une feuille
+// pictogramme d'un document : une feuille
 const FEUILLE = 'M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8zM14 3v5h5M9 13h6M9 17h4'
-const TICKET = 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6'
 
 function lireDate(iso) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '')
@@ -128,10 +127,6 @@ function dureeDePose(pose) {
   if (jours < 1 || new Date(debut).getUTCDay() + jours > 7) return null
   return jours
 }
-
-const LigneDocument = ({ url, className, children }) => (url
-  ? <a className={className} href={url} target="_blank" rel="noopener noreferrer">{children}</a>
-  : <span className={className}>{children}</span>)
 
 function lignesEquipe(pose, equipe) {
   // prénom absent, vide ou qui n'est pas une personne (un rôle) → « Notre équipe »
@@ -567,10 +562,10 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
         {documents.length > 0 ? (
           <ul className="ch-suivi__documents">
             {documents.map((doc) => (
-              <li key={doc.url ?? doc.libelle}>
-                <LigneDocument className="ch-suivi__document" url={doc.url}>
+              <li key={doc.url}>
+                <a className="ch-suivi__document" href={doc.url} target="_blank" rel="noopener noreferrer">
                   <span className="ch-suivi__doc-picto">
-                    <Icone taille={16} trait={1.9} d={String(doc.url).endsWith('/recu-acompte/') ? TICKET : FEUILLE} />
+                    <Icone taille={16} trait={1.9} d={FEUILLE} />
                   </span>
                   <span className="ch-suivi__doc-nom">
                     {doc.libelle}
@@ -582,15 +577,9 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
                       </>
                     )}
                   </span>
-                  {/* Un PDF servi par l'API se télécharge ; un compte rendu est une page qui s'ouvre. */}
-                  {/* Sans adresse (aperçu du bureau, lien pas encore créé) : annoncé, il s'ouvre chez le client. */}
-                  {!doc.url ? <span className="ch-suivi__quand">Sur la page du client</span> : String(doc.url).includes('/api/') ? (
-                    <span className="ch-suivi__ouvrir">
-                      Télécharger
-                      <Icone taille={16} trait={2.2} d="M12 4v11M7 10.5l5 5 5-5M5 20h14" />
-                    </span>
-                  ) : <span className="ch-suivi__ouvrir">Ouvrir</span>}
-                </LigneDocument>
+                  {/* D-CHL5-47 — seuls les comptes rendus sont servis ici : une page qui s'ouvre, jamais un PDF à montants. */}
+                  <span className="ch-suivi__ouvrir">Ouvrir</span>
+                </a>
               </li>
             ))}
           </ul>

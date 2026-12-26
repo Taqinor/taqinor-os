@@ -384,11 +384,10 @@ def resume_portail_client(company, client_id):
     }
 
 
-# ── Devis signé et reçu d'acompte de la page de suivi du chantier ───────────
+# ── Devis signé et reçu d'acompte d'un chantier, pour le bureau ─────────────
 #
-# Décision du fondateur (25/12/2026) : le lien de suivi suffit pour ouvrir ces
-# deux PDF, prix compris. La page elle-même reste sans aucun montant : seuls
-# ``documents_du_chantier`` (libellés et dates) y sort, jamais un chiffre.
+# D-CHL5-47 (25/12/2026) : ces deux PDF portent des prix, aucun lien sans compte
+# ne les ouvre. Seule la fiche du chantier les lit, avec le droit des montants.
 
 def _devis_signe_du_chantier(devis_id, company):
     """Le devis ACCEPTÉ en vigueur de la vente (chaîne de révision), borné
@@ -415,7 +414,7 @@ def _premier_acompte(devis):
 
 
 def documents_du_chantier(devis_id, company):
-    """Ce que la page de suivi peut proposer, SANS aucun montant :
+    """Les documents de la vente que la fiche peut nommer, SANS aucun montant :
     ``{'devis_id', 'date_acceptation', 'acompte_le'}`` ou ``None`` sans devis
     accepté. ``acompte_le`` est ``None`` sans acompte encaissé."""
     devis = _devis_signe_du_chantier(devis_id, company)

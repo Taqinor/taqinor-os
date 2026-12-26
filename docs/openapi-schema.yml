@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5447, operations: 8325, components: 4185}
+counts: {paths: 5451, operations: 8329, components: 4185}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -1790,6 +1790,9 @@ operations:
 - get /api/django/installations/chantiers/{id}/cout/ -> django_installations_chantiers_cout_retrieve
 - post /api/django/installations/chantiers/{id}/creer-interventions-standard/ -> django_installations_chantiers_creer_interventions_standard_create
 - post /api/django/installations/chantiers/{id}/deplacer-pose/ -> django_installations_chantiers_deplacer_pose_create
+- get /api/django/installations/chantiers/{id}/documents-vente/ -> django_installations_chantiers_documents_vente_retrieve
+- get /api/django/installations/chantiers/{id}/documents-vente/devis-signe/ -> django_installations_chantiers_documents_vente_devis_signe_retrieve
+- get /api/django/installations/chantiers/{id}/documents-vente/recu-acompte/ -> django_installations_chantiers_documents_vente_recu_acompte_retrieve
 - get /api/django/installations/chantiers/{id}/etapes/ -> django_installations_chantiers_etapes_retrieve
 - get /api/django/installations/chantiers/{id}/etat-assistant/ -> django_installations_chantiers_etat_assistant_retrieve
 - get /api/django/installations/chantiers/{id}/fil/ -> django_installations_chantiers_fil_retrieve
@@ -2704,8 +2707,6 @@ operations:
 - get /api/django/public/installations/intervention-rapport/{token}/societe/ -> django_public_installations_intervention_rapport_societe_retrieve
 - get /api/django/public/installations/intervention/{token}/ -> django_public_installations_intervention_retrieve
 - post /api/django/public/installations/intervention/{token}/date-de-pose/ -> django_public_installations_intervention_date_de_pose_create
-- get /api/django/public/installations/intervention/{token}/devis-signe/ -> django_public_installations_intervention_devis_signe_retrieve
-- get /api/django/public/installations/intervention/{token}/recu-acompte/ -> django_public_installations_intervention_recu_acompte_retrieve
 - get /api/django/public/installations/intervention/{token}/societe/ -> django_public_installations_intervention_societe_retrieve
 - get /api/django/public/installations/photo-client/{token}/ -> django_public_installations_photo_client_retrieve
 - get /api/django/public/pay/{token}/ -> django_public_pay_retrieve
@@ -6000,6 +6001,9 @@ operations:
 - get /api/v1/installations/chantiers/{id}/cout/ -> v1_installations_chantiers_cout_retrieve
 - post /api/v1/installations/chantiers/{id}/creer-interventions-standard/ -> v1_installations_chantiers_creer_interventions_standard_create
 - post /api/v1/installations/chantiers/{id}/deplacer-pose/ -> v1_installations_chantiers_deplacer_pose_create
+- get /api/v1/installations/chantiers/{id}/documents-vente/ -> v1_installations_chantiers_documents_vente_retrieve
+- get /api/v1/installations/chantiers/{id}/documents-vente/devis-signe/ -> v1_installations_chantiers_documents_vente_devis_signe_retrieve
+- get /api/v1/installations/chantiers/{id}/documents-vente/recu-acompte/ -> v1_installations_chantiers_documents_vente_recu_acompte_retrieve
 - get /api/v1/installations/chantiers/{id}/etapes/ -> v1_installations_chantiers_etapes_retrieve
 - get /api/v1/installations/chantiers/{id}/etat-assistant/ -> v1_installations_chantiers_etat_assistant_retrieve
 - get /api/v1/installations/chantiers/{id}/fil/ -> v1_installations_chantiers_fil_retrieve

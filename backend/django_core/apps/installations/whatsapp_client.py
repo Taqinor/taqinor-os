@@ -130,20 +130,16 @@ def _message_reserve_levee(bonjour, description):
 
 def _lien_du_dossier(installation, request):
     """L'adresse que le client peut DÉJÀ ouvrir : son espace s'il a un compte
-    actif, sinon sa page de suivi déjà créée, et seulement si elle n'ouvre
-    aucun document de la vente (D-CHL5-47 : jamais un document à montants sur
-    un lien sans compte). ``None`` sinon ; aucun lien n'est créé ici."""
+    actif, sinon sa page de suivi déjà créée (D-CHL5-47 : elle n'ouvre aucun
+    document à montants). ``None`` sinon ; aucun lien n'est créé ici."""
     from apps.portail.selectors import acces_portail_client
 
     from .field_services import url_page_client
-    from .suivi_client import _documents_de_la_vente, _jeton_servi
+    from .suivi_client import _jeton_servi
     if acces_portail_client(installation.company_id, installation.client_id):
         return url_page_client('/portail/client', request)
     jeton = _jeton_servi(installation)
-    if not jeton or any(
-            d['url'] for d in _documents_de_la_vente(installation, None, jeton, None)):
-        return None
-    return url_page_client(f'/intervention/{jeton}', request)
+    return url_page_client(f'/intervention/{jeton}', request) if jeton else None
 
 
 def _message_dossier(installation, bonjour, request):

@@ -104,7 +104,9 @@ def raison_blocage_suppression_chantier(inst):
 #: et demandes d'achat sont des données d'achat.
 _LECTURES_DU_COMPTE = ('list', 'synthese', 'aujourdhui',
                        'retrieve', 'fil', 'suivi_client', 'argent', 'checklist',
-                       'historique', 'etapes', 'recette', 'reception', 'reserves', 'pack_remise')
+                       'historique', 'etapes', 'recette', 'reception', 'reserves', 'pack_remise',
+                       # D-CHL5-47 — sans prix ; les deux PDF gardent leur 403 des montants.
+                       'documents_vente', 'devis_signe', 'recu_acompte')
 #: Rejeu C7 — seul geste ouvert au technicien affecté (intervention non
 #: annulée) : cocher la check-list de SON chantier, comme la synchro terrain.
 _GESTES_DU_TECHNICIEN_AFFECTE = ('cocher_checklist',)

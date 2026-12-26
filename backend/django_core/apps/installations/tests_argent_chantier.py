@@ -373,11 +373,12 @@ class ArgentChantierTests(TestCase):
 # ---------------------------------------------------------------------------
 _ROUTES = {
     'argent': 'argent', 'fil': 'fil', 'suivi_client': 'suivi-client',
+    'documents_vente': 'documents-vente',  # D-CHL5-47
     'materiel': 'materiel', 'planning_semaine': 'planning-semaine',
     'synthese': 'synthese', 'aujourdhui': 'aujourdhui',
     'reception': 'reception',  # lot 3 — ACHT1507 / 1508 / 1509
 }
-_DETAIL = {'argent', 'fil', 'suivi_client', 'reception'}
+_DETAIL = {'argent', 'fil', 'suivi_client', 'documents_vente', 'reception'}
 _RECEPTION = json.loads((Path(__file__).resolve().parent / 'contract_samples'
                          / 'chantier_reception.json').read_text(encoding='utf-8'))
 _RETIRER = json.loads((Path(__file__).resolve().parent / 'contract_samples'

@@ -98,11 +98,10 @@ describe('SuiviClient — ACHT1371', () => {
     expect(document.title).toBe('Onglet ERP')
   })
 
-  it('passe 3 — à 360 px, le pied fait 56 px et « Télécharger » perd sa flèche : la ligne « Reçu » reste visible', () => {
+  it('passe 3 — à 360 px, le pied fait 56 px : la dernière ligne des documents reste visible', () => {
     const css = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/70-suivi-client.css`, 'utf8')
     const etroit = css.slice(css.indexOf('@media (max-width: 379px)'), css.indexOf('@media (max-width: 349px)'))
     expect(etroit).toMatch(/\.ch-suivi__contact \{ min-height: 56px; padding: 4px 16px; \}/)
-    expect(etroit).toMatch(/\.ch-suivi__ouvrir > svg \{ display: none; \}/)
   })
 
   it('ACHT1406 — aucune promesse d’envoi non tenue (« Nous vous écrivons à chaque étape » absente)', () => {
@@ -171,16 +170,6 @@ describe('SuiviClient — ACHT1371', () => {
     expect(detail({ duree_jours: 3 })).toContain('pendant trois jours')
   })
 
-  it('document annoncé sans adresse (aperçu avant le lien du client) : nommé, daté, jamais un lien mort', () => {
-    render(<SuiviClient suivi={{ ...SUIVI, documents: [{ libelle: 'Devis accepté', date: '2026-12-01', url: null }, { libelle: "Reçu de l'acompte", date: null, url: null }] }} />)
-    const docs = screen.getByRole('region', { name: 'Vos documents' })
-    expect(within(docs).getAllByRole('listitem')).toHaveLength(2)
-    expect(within(docs).getByText(/Devis accepté/)).toBeInTheDocument()
-    expect(within(docs).getAllByText('Sur la page du client')).toHaveLength(2)
-    expect(within(docs).queryByRole('link')).toBeNull()
-    expect(within(docs).queryByText(/Aucun document|Télécharger|Ouvrir/)).toBeNull()
-  })
-
   it('documents : seulement ceux servis', () => {
     render(<SuiviClient suivi={SUIVI} />)
     const docs = screen.getByRole('region', { name: 'Vos documents' })
@@ -198,25 +187,20 @@ describe('SuiviClient — ACHT1371', () => {
     expect(/\.ch-suivi__ouvrir\s*\{([^}]*)\}/.exec(css)[1]).toMatch(/color:\s*var\(--ch-lien\)/)
   })
 
-  // Décision du 25/12/2026 — leurs prix sont dans les deux PDF, jamais sur la page.
-  it('devis accepté et reçu de l’acompte : deux liens, aucun montant sur la page', () => {
-    const servis = ['exemple_document_devis_signe', 'exemple_document_recu_acompte']
-      .map((cle) => exempleContrat('installations', 'chantier_suivi_client', cle))
-    const { container } = render(<SuiviClient suivi={{ ...SUIVI, documents: [...servis, DOCUMENT] }} />)
-    const liens = within(screen.getByRole('region', { name: 'Vos documents' })).getAllByRole('link')
-    expect(liens.map((l) => l.getAttribute('href'))).toEqual([...servis, DOCUMENT].map((d) => d.url))
-    expect(liens[0]).toHaveTextContent(/Devis accepté.*1.*déc.*Télécharger$/)
-    expect(liens[1]).toHaveTextContent(/Reçu de l'acompte.*2.*déc.*Télécharger$/)
-    // pictogramme : un ticket pour le reçu, une feuille pour les autres
-    const traits = liens.map((l) => l.querySelector('.ch-suivi__doc-picto path').getAttribute('d'))
-    expect(traits[1]).toBe('M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6')
-    expect(traits[2]).toBe(traits[0])
-    expect(traits[0]).not.toBe(traits[1])
-    // maquette : flèche de 16 px après le mot ; le compte rendu, lui, ouvre une page
-    expect(liens.map((l) => l.querySelectorAll('.ch-suivi__ouvrir svg').length)).toEqual([1, 1, 0])
-    expect(liens[2]).toHaveTextContent(/Ouvrir$/)
-    liens.forEach((l) => expect(l).toHaveAttribute('rel', 'noopener noreferrer'))
+  // D-CHL5-47 — un lien sans compte ne donne aucun document à montants : ni ligne, ni emplacement vide.
+  it('devis accepté et reçu de l’acompte : aucune ligne, aucun emplacement, aucun montant sur la page', () => {
+    const { container } = render(<SuiviClient suivi={{ ...SUIVI, documents: [DOCUMENT] }} />)
+    const docs = screen.getByRole('region', { name: 'Vos documents' })
+    const lignes = within(docs).getAllByRole('listitem')
+    expect(lignes).toHaveLength(1)
+    expect(within(docs).getAllByRole('link')).toHaveLength(1)
+    expect(lignes[0]).toHaveTextContent(/Compte rendu d'intervention.*24.*déc.*Ouvrir$/)
+    expect(within(docs).getByRole('link')).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(docs.textContent).not.toMatch(/Devis accepté|Reçu|acompte|Télécharger|Sur la page du client/)
+    expect(container.innerHTML).not.toMatch(/devis-signe|recu-acompte|documents-vente/)
     expect(container.textContent).not.toMatch(/\bDH\b|MAD|€|prix|marge|montant/i)
+    // le contrat de la page n'en porte plus aucun exemple
+    expect(JSON.stringify(reponseContrat('installations', 'chantier_suivi_client').data)).not.toMatch(/devis-signe|recu-acompte/)
   })
 
   it('téléphone étroit : l’air entre les blocs se resserre, jamais les cibles du doigt', () => {
@@ -235,9 +219,9 @@ describe('SuiviClient — ACHT1371', () => {
   })
 
   it('la date d’un document qui passe à la ligne n’a pas de point médian en tête de ligne', () => {
-    render(<SuiviClient suivi={{ ...SUIVI, documents: [exempleContrat('installations', 'chantier_suivi_client', 'exemple_document_recu_acompte')] }} />)
-    const quand = screen.getByRole('link', { name: /Reçu de l'acompte/ }).querySelector('.ch-suivi__quand')
-    expect(quand.closest('.ch-suivi__doc-nom').textContent).toBe("Reçu de l'acompte ·\u00a02\u00a0déc.")
+    render(<SuiviClient suivi={{ ...SUIVI, documents: [DOCUMENT] }} />)
+    const quand = screen.getByRole('link', { name: /Compte rendu/ }).querySelector('.ch-suivi__quand')
+    expect(quand.closest('.ch-suivi__doc-nom').textContent).toBe("Compte rendu d'intervention ·\u00a024\u00a0déc.")
     expect(quand.querySelector('.ch-suivi__point').textContent).toBe('·\u00a0')
     expect(quand.previousSibling).toHaveClass('ch-suivi__blanc')
     // le point est posé dans l'espace AVANT la date : en tête de ligne il sort du nom, qui le coupe

@@ -4,8 +4,7 @@ from django.urls import path
 
 from .public_views import (
     DatePosePubliqueView, InterventionLienClientPublicView, PhotoClientPubliqueView, InterventionRapportPdfPublicView,
-    InterventionRapportPhotoPublicView, InterventionRapportPublicView, DevisSignePublicView, RecuAcomptePublicView,
-    SocieteDuLienPublicView,
+    InterventionRapportPhotoPublicView, InterventionRapportPublicView, SocieteDuLienPublicView,
 )
 
 #: Secrets d'adresse déclarés à ``core.chemins_sensibles`` (``apps.ready``) :
@@ -27,13 +26,6 @@ urlpatterns = [
     path('intervention/<str:token>/date-de-pose/',
          DatePosePubliqueView.as_view(),
          name='installations-public-date-de-pose'),
-    # Décision du 25/12/2026 — les deux PDF de la vente, jeton de la page.
-    path('intervention/<str:token>/devis-signe/',
-         DevisSignePublicView.as_view(),
-         name='installations-public-devis-signe'),
-    path('intervention/<str:token>/recu-acompte/',
-         RecuAcomptePublicView.as_view(),
-         name='installations-public-recu-acompte'),
     # ACHT1932 — nom de la société pour l'aperçu du lien (frontend/nginx.conf).
     path('intervention/<str:token>/societe/',
          SocieteDuLienPublicView.as_view(),
