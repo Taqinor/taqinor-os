@@ -12,13 +12,16 @@ Couvre :
   * ShareLink pour BCF : réutilisé tant que valide, borné à la société.
 """
 import json
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
@@ -28,6 +31,7 @@ from apps.records.models import Comment
 from apps.roles.models import Role
 from apps.stock.models import (
     BonCommandeFournisseur, Fournisseur, LigneBonCommandeFournisseur, Produit,
+    ResteAbandonne,
 )
 from apps.ventes.models import EmailLog, ShareLink
 
@@ -352,3 +356,140 @@ class ShareLinkForBcfTests(BcfSendBase):
         self.assertEqual(link.company, self.company)
         self.assertGreaterEqual(len(link.token), 32)
         self.assertTrue(link.is_valid)
+
+
+class BcfSuiviEnvoiTests(BcfSendBase):
+    """ASTK292 — la commande dit par quel canal, quand, par qui, et ses relances."""
+
+    def _courriel(self, cle=None, body=None):
+        extra = {'HTTP_IDEMPOTENCY_KEY': cle} if cle else {}
+        return self.api.post(
+            f'/api/django/stock/bons-commande-fournisseur/{self.bcf.id}/envoyer-email/',
+            body or {}, format='json', **extra)
+
+    def _lire(self):
+        r = self.api.get(f'/api/django/stock/bons-commande-fournisseur/{self.bcf.id}/')
+        self.assertEqual(r.status_code, 200, r.data)
+        return r.data
+
+    def _lignes(self):
+        return [(e.genre, e.canal, e.reussi) for e in self.bcf.envois.all()]
+
+    def _parti(self, ok=True):
+        return patch('apps.ventes.services.log_supplier_email',
+                     return_value=(ok, SimpleNamespace(id=1, statut='envoye' if ok else 'echec')))
+
+    def _statut(self, statut, **champs):
+        BonCommandeFournisseur.objects.filter(pk=self.bcf.pk).update(statut=statut, **champs)
+
+    def _memes_cles(self, attendu, servi):
+        if isinstance(attendu, dict):
+            self.assertLessEqual(set(attendu), set(servi))
+            for cle, valeur in attendu.items():
+                self._memes_cles(valeur, servi[cle])
+
+    def test_meme_cle_un_seul_courriel_meme_reponse(self):
+        with self._parti() as envoi:
+            premier, second = self._courriel('k1'), self._courriel('k1')
+        self.assertEqual(envoi.call_count, 1)
+        self.assertEqual((premier.status_code, second.status_code), (200, 200), premier.data)
+        self.assertEqual(premier.data, second.data)
+        self.assertEqual(self._lignes(), [('envoi', 'courriel', True)])
+
+    def test_meme_cle_apres_echec_ne_renvoie_rien(self):
+        with self._parti(ok=False) as envoi:
+            premier, second = self._courriel('k1'), self._courriel('k1')
+        self.assertEqual(envoi.call_count, 1)
+        self.assertEqual((premier.status_code, second.status_code), (502, 502))
+        self.assertEqual(premier.data, second.data)
+        data = self._lire()
+        self.assertEqual(data['envoi']['etat'], 'echec')
+        self.assertTrue(data['envoi']['erreur'])
+        self.assertEqual(data['etat_affiche'], 'brouillon')
+
+    def test_envoi_interrompu_reste_inconnu_et_ne_repart_pas_seul(self):
+        with patch('apps.ventes.services.log_supplier_email',
+                   side_effect=TimeoutError('coupure')):
+            self.assertEqual(self._courriel('k1').status_code, 500)
+        self.assertEqual(self._lignes(), [('envoi', 'courriel', None)])
+        data = self._lire()
+        self.assertEqual((data['statut'], data['envoi']['etat']), ('brouillon', 'inconnu'))
+        with self._parti() as envoi:
+            for reponse in (self._courriel('k1'), self._courriel('k2'), self._courriel()):
+                self.assertEqual(reponse.status_code, 409, reponse.data)
+                self.assertEqual(reponse.data['code'], 'envoi_inconnu')
+                self.assertEqual(reponse.data['derniere_tentative']['par'], 'qs3-user')
+            self.assertEqual(envoi.call_count, 0)
+            force = self._courriel('k3', {'renvoyer': True})
+        self.assertEqual(force.status_code, 200, force.data)
+        self.assertEqual(envoi.call_count, 1)
+        self.assertEqual(self._lire()['envoi']['etat'], 'parti')
+
+    def test_tentative_ecrite_avant_l_envoi(self):
+        def _verifie(**_kwargs):
+            self.assertEqual(self._lignes(), [('envoi', 'courriel', None)])
+            return True, SimpleNamespace(id=1, statut='envoye')
+        with patch('apps.ventes.services.log_supplier_email', side_effect=_verifie):
+            self.assertEqual(self._courriel('k1').status_code, 200)
+
+    def test_whatsapp_puis_confirmation_puis_relance(self):
+        self.assertEqual(self._lire()['envoi']['etat'], 'jamais')
+        self._post('whatsapp', body={'marquer': False})
+        self.assertEqual(self._lire()['envoi']['etat'], 'inconnu')
+        r = self._post('confirmer-envoi', body={'canal': 'whatsapp'})
+        self.assertEqual(r.data['envoi']['etat'], 'parti', r.data)
+        self.assertEqual((r.data['envoi']['canal'], r.data['envoi']['par']),
+                         ('whatsapp', 'qs3-user'))
+        self.assertIsNone(r.data['derniere_relance'])
+        self._post('whatsapp', body={'marquer': False})
+        self.assertIsNone(self._lire()['derniere_relance'])
+        r = self._post('confirmer-envoi', body={'canal': 'whatsapp'})
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data['derniere_relance']['canal'], 'whatsapp')
+        self.assertEqual(self._post('confirmer-envoi', body={'canal': 'whatsapp'}).status_code, 409)
+        with self._parti():
+            self.assertEqual(self._courriel('k1').status_code, 200)
+        data = self._lire()
+        self.assertEqual(data['derniere_relance']['canal'], 'courriel')
+        self.assertEqual(data['envoi']['canal'], 'whatsapp')
+        forme = json.loads((Path(__file__).parent / 'contract_samples'
+                            / 'envois_commande.json').read_text(encoding='utf-8'))
+        self._memes_cles(forme['exemple'], data)
+
+    def test_envoyer_ecrit_sa_ligne_sans_canal(self):
+        r = self._post('envoyer')
+        self.assertEqual((r.data['envoi']['etat'], r.data['envoi']['canal']), ('parti', None))
+        self.assertEqual(self._lignes(), [('envoi', '', True)])
+
+    def test_ancienne_commande_envoyee_sans_date_inventee(self):
+        self._statut('envoye')
+        self.assertEqual(self._lire()['envoi'], {
+            'etat': 'parti', 'canal': None, 'le': None, 'par': None, 'erreur': None})
+
+    def test_etat_affiche_reste_abandonne_compris(self):
+        ligne = self.bcf.lignes.get()
+        etats = []
+        self._statut('envoye')
+        etats.append(self._lire()['etat_affiche'])
+        self._statut('envoye', date_confirmee_fournisseur=timezone.localdate())
+        etats.append(self._lire()['etat_affiche'])
+        LigneBonCommandeFournisseur.objects.filter(pk=ligne.pk).update(quantite_recue=4)
+        etats.append(self._lire()['etat_affiche'])
+        self._statut('envoye', date_confirmee_fournisseur=date(2020, 1, 1))
+        etats.append(self._lire()['etat_affiche'])
+        ResteAbandonne.objects.create(company=self.company, ligne_commande=ligne, quantite=6)
+        etats.append(self._lire()['etat_affiche'])
+        self._statut('annule')
+        etats.append(self._lire()['etat_affiche'])
+        self.assertEqual(etats, ['envoyee', 'confirmee', 'recue_en_partie', 'en_retard',
+                                 'recue', 'annulee'])
+
+    def test_liste_sans_requete_par_commande(self):
+        self._post('envoyer')
+        BonCommandeFournisseur.objects.create(
+            company=self.company, reference='BCF-QS3-0002', fournisseur=self.fournisseur)
+        with CaptureQueriesContext(connection) as requetes:
+            r = self.api.get('/api/django/stock/bons-commande-fournisseur/')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(
+            len([q for q in requetes if 'stock_envoicommande' in q['sql']]), 1)

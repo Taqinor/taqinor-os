@@ -2712,6 +2712,7 @@ from .models_gestes import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF
 from .models_abimes import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
     AbimeReception, DetailReception, ResteAbandonne,
 )
+from .models_envois import EnvoiCommande  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
 
 # ── SPL113 — FICHE TECHNIQUE (FicheTechnique + validateurs de courbe CALX60) ─
 # Définis dans `models_fiche_technique.py` (move only) ; ré-exportés ici :
@@ -2751,7 +2752,7 @@ from apps.achats.models import (  # noqa: E402 — fin de module (anti-cycle) (D
 )
 
 __all__ += [
-    'AbimeReception', 'DetailReception', 'ResteAbandonne',
+    'AbimeReception', 'DetailReception', 'EnvoiCommande', 'ResteAbandonne',
     'AnnonceLivraisonFournisseur', 'BonCommandeFournisseur', 'CompteFournisseurPortail',
     'DeviseAchat', 'FactureFournisseur', 'FicheTechnique', 'ImputationAcompteFournisseur',
     'LigneBonCommandeFournisseur', 'LigneFactureFournisseur', 'LigneReceptionFournisseur',
