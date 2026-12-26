@@ -16,7 +16,6 @@ from django.utils import timezone
 
 from core.events import abonne_best_effort
 from core.feature_flags import module_actif, modules_desactives
-from core.models import ModuleToggle
 
 from . import registre_gestes as registre
 from .models import (
