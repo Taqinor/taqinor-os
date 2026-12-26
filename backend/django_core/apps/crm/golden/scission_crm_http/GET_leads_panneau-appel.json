@@ -20,7 +20,7 @@
     ],
     "libelle": "Présence en journée",
     "nature": "choix",
-    "question": "Question à l'appel : « Y a-t-il quelqu'un à la maison en journée ? »",
+    "question": "Question à l'appel : « Y a-t-il quelqu'un à la maison en journée ? » (Présent/Absent/Présence partielle — vide = pas encore posée). Renseigné : PILOTE la silhouette de consommation servie (apps/ventes/courbes_journalieres.py _occupation) — sinon repli sur le défaut fondateur actuel, inchangé.",
     "section": "occupation"
    },
    {
@@ -28,7 +28,7 @@
     "choix": null,
     "libelle": "Nombre de personnes au foyer",
     "nature": "nombre",
-    "question": "Question à l'appel : « Combien de personnes vivent dans ce logement ? »",
+    "question": "Question à l'appel : « Combien de personnes vivent dans ce logement ? » (vide = pas encore posée). Le moteur dit lui-même que son absence l'empêche de chiffrer le chauffe-eau par ordre de grandeur : sans ce nombre, la couche est OMISE plutôt qu’inventée.",
     "section": "occupation"
    },
    {
@@ -45,7 +45,7 @@
     ],
     "libelle": "Chauffage électrique en hiver",
     "nature": "choix",
-    "question": "Question à l'appel : « Vous chauffez-vous à l'électricité en hiver ? »",
+    "question": "Question à l'appel : « Vous chauffez-vous à l'électricité en hiver ? » (Oui/Non — vide = pas encore posée). Champ INFORMATIF : décision fondateur du 21/09/2026 — aucune couche de chauffage d'hiver n'est composée, donc il n’ajuste AUCUNE courbe.",
     "section": "occupation"
    },
    {
@@ -62,7 +62,7 @@
     ],
     "libelle": "Piscine",
     "nature": "choix",
-    "question": "Question à l'appel : « Avez-vous une piscine ? »",
+    "question": "Question à l'appel : « Avez-vous une piscine ? » (Oui/Non — laisser vide tant que la question n'a pas été posée : vide ≠ Non).",
     "section": "equipements"
    },
    {
@@ -70,7 +70,7 @@
     "choix": null,
     "libelle": "Puissance pompe piscine (kW)",
     "nature": "nombre",
-    "question": "Puissance de la pompe de filtration (kW, plaque signalétique du moteur).",
+    "question": "Puissance de la pompe de filtration (kW, plaque signalétique du moteur). Aucune valeur par défaut : le mémo ne cite aucune puissance fiable pour ce parc — à relever sur place ou à demander au client, sinon laisser vide (aucune couche piscine sans cette valeur).",
     "section": "equipements"
    },
    {
@@ -78,7 +78,7 @@
     "choix": null,
     "libelle": "Piscine — heures de filtration/jour",
     "nature": "nombre",
-    "question": "Durée réelle de filtration déclarée (h/jour), quand elle est connue.",
+    "question": "Durée réelle de filtration déclarée (h/jour), quand elle est connue : remplace la durée par défaut du mémo (8h, bloc 10h-18h). Vide : la couche piscine reste composée avec la fenêtre par défaut.",
     "section": "equipements"
    },
    {
@@ -103,7 +103,7 @@
     ],
     "libelle": "Créneau de filtration de la piscine",
     "nature": "choix",
-    "question": "Question à l'appel : « À quel moment la pompe de filtration tourne-t-elle le plus (matin/après-midi/soir/toute la journée) ? »",
+    "question": "Question à l'appel : « À quel moment la pompe de filtration tourne-t-elle le plus (matin/après-midi/soir/toute la journée) ? » Change l'heure de DÉPART de la fenêtre (equip_piscine_heures_jour en contrôle toujours la longueur). Seul, ne change rien.",
     "section": "equipements"
    },
    {
@@ -120,7 +120,7 @@
     ],
     "libelle": "Véhicule électrique",
     "nature": "choix",
-    "question": "Question à l'appel : « Avez-vous ou prévoyez-vous un véhicule électrique ? »",
+    "question": "Question à l'appel : « Avez-vous ou prévoyez-vous un véhicule électrique ? » (Oui/Non — vide = pas encore posée).",
     "section": "equipements"
    },
    {
@@ -128,7 +128,7 @@
     "choix": null,
     "libelle": "VE — km parcourus/semaine",
     "nature": "nombre",
-    "question": "Question à l'appel : « Combien de km parcourez-vous par semaine avec ce véhicule ? »",
+    "question": "Question à l'appel : « Combien de km parcourez-vous par semaine avec ce véhicule ? » SAISIE OBLIGATOIRE pour chiffrer la recharge (aucun défaut : mémo étage 2 — conversion ADEME 19,8 kWh/100 km, sans hypothèse de kilométrage).",
     "section": "equipements"
    },
    {
@@ -136,7 +136,7 @@
     "choix": null,
     "libelle": "Puissance chargeur VE (kW)",
     "nature": "nombre",
-    "question": "Puissance du chargeur du véhicule électrique (kW, prise renforcée/wallbox).",
+    "question": "Puissance du chargeur du véhicule électrique (kW, prise renforcée/wallbox). Avec le créneau ci-dessous : borne la fenêtre de recharge à l'énergie hebdomadaire ÷ cette puissance, au lieu de la fenêtre 21h-6h par défaut. Seule, ne change rien.",
     "section": "equipements"
    },
    {
@@ -157,7 +157,7 @@
     ],
     "libelle": "Créneau de recharge du VE",
     "nature": "choix",
-    "question": "Question à l'appel : « À quel moment rechargez-vous le véhicule (nuit/jour/soir) ? »",
+    "question": "Question à l'appel : « À quel moment rechargez-vous le véhicule (nuit/jour/soir) ? » Avec la puissance ci-dessus : borne la fenêtre de recharge réelle. Seul, ne change rien.",
     "section": "equipements"
    },
    {
@@ -174,7 +174,7 @@
     ],
     "libelle": "Climatisation",
     "nature": "choix",
-    "question": "Question à l'appel : « Avez-vous la climatisation ? »",
+    "question": "Question à l'appel : « Avez-vous la climatisation ? » (Oui/Non — vide = pas encore posée).",
     "section": "equipements"
    },
    {
@@ -182,7 +182,7 @@
     "choix": null,
     "libelle": "Clim — nombre de pièces/unités",
     "nature": "nombre",
-    "question": "Question à l'appel : « Combien de pièces/unités climatisées ? »",
+    "question": "Question à l'appel : « Combien de pièces/unités climatisées ? » (chaque unité ≈ 1,4 kWh/h pour un split 12000 BTU non-inverter — mémo étage 2).",
     "section": "equipements"
    },
    {
@@ -190,7 +190,7 @@
     "choix": null,
     "libelle": "Puissance clim déclarée (kW)",
     "nature": "nombre",
-    "question": "Puissance totale RÉELLE de la climatisation (kW, relevée sur plaque signalétique), quand elle est connue.",
+    "question": "Puissance totale RÉELLE de la climatisation (kW, relevée sur plaque signalétique), quand elle est connue : remplace l'estimation par défaut (pièces × 1,4 kWh/h non-inverter). Vide : la couche clim reste composée depuis le nombre de pièces.",
     "section": "equipements"
    },
    {
@@ -215,7 +215,7 @@
     ],
     "libelle": "Créneau de fonctionnement de la clim",
     "nature": "choix",
-    "question": "Question à l'appel : « À quel moment la climatisation tourne-t-elle le plus (matin/après-midi/soir/toute la journée) ? »",
+    "question": "Question à l'appel : « À quel moment la climatisation tourne-t-elle le plus (matin/après-midi/soir/toute la journée) ? » Avec la puissance déclarée (ou à défaut l'estimation par pièces) : place la couche « clim » sur ce créneau au lieu du bloc 13h-21h par défaut. Seul, ne change rien.",
     "section": "equipements"
    },
    {
@@ -232,7 +232,7 @@
     ],
     "libelle": "Chauffe-eau électrique",
     "nature": "choix",
-    "question": "Question à l'appel : « Votre chauffe-eau est-il électrique ? »",
+    "question": "Question à l'appel : « Votre chauffe-eau est-il électrique ? » Champ INFORMATIF uniquement : le mémo ne donne qu'un ordre de grandeur kWh/personne/an (aucun champ « nombre de personnes » collecté) — il n'ajuste AUCUNE courbe (omission plutôt qu'un défaut inventé).",
     "section": "equipements"
    },
    {
@@ -240,7 +240,7 @@
     "choix": null,
     "libelle": "Puissance chauffe-eau (kW)",
     "nature": "nombre",
-    "question": "Puissance de la résistance du chauffe-eau électrique (kW, plaque signalétique).",
+    "question": "Puissance de la résistance du chauffe-eau électrique (kW, plaque signalétique). Avec le créneau ci-dessous : compose une couche « impulsion » sur ce créneau. Seule, ne produit rien.",
     "section": "equipements"
    },
    {
@@ -265,7 +265,7 @@
     ],
     "libelle": "Créneau de chauffe du chauffe-eau",
     "nature": "choix",
-    "question": "Question à l'appel : « À quel moment le chauffe-eau chauffe-t-il le plus (matin/soir/nuit/toute la journée) ? »",
+    "question": "Question à l'appel : « À quel moment le chauffe-eau chauffe-t-il le plus (matin/soir/nuit/toute la journée) ? » Avec la puissance ci-dessus : compose une couche « impulsion » sur ce créneau. Seul, ne produit rien.",
     "section": "equipements"
    },
    {
@@ -282,7 +282,7 @@
     ],
     "libelle": "Véhicule électrique — déjà là ou prévu ?",
     "nature": "choix",
-    "question": "Question à l'appel : « Ce véhicule électrique, vous l'avez déjà, ou c'est un projet ? »",
+    "question": "Question à l'appel : « Ce véhicule électrique, vous l'avez déjà, ou c'est un projet ? » (vide = pas encore posée). Précise le « avez-vous OU prévoyez-vous » du champ véhicule électrique : une voiture seulement PRÉVUE reste comptée, et le devis comme la proposition portent alors l’étiquette « avec votre future voiture » — sans elle, le chiffre mentirait.",
     "section": "equipements"
    },
    {
@@ -290,7 +290,7 @@
     "choix": null,
     "libelle": "facture hiver",
     "nature": "nombre",
-    "question": "Question à l'appel : « Votre facture d'électricité, elle est de combien ? Elle couvre un mois ou deux mois ? »",
+    "question": "Question à l'appel : « Votre facture d'électricité, elle est de combien ? Elle couvre un mois ou deux mois ? » — le montant ENREGISTRÉ est toujours MENSUEL : une facture de deux mois est divisée par deux à la saisie.",
     "section": "energie"
    },
    {
@@ -323,7 +323,7 @@
     "choix": null,
     "libelle": "Consommation mensuelle (kWh)",
     "nature": "nombre",
-    "question": "Question à l'appel : « Votre consommation du mois dernier, en kWh ? Elle est sur la facture. »",
+    "question": "Question à l'appel : « Votre consommation du mois dernier, en kWh ? Elle est sur la facture. » (vide = pas encore posée).",
     "section": "energie"
    },
    {
@@ -348,7 +348,7 @@
     ],
     "libelle": "raccordement",
     "nature": "choix",
-    "question": "Question à l'appel : « Votre compteur est-il monophasé ou triphasé ? »",
+    "question": "Question à l'appel : « Votre compteur est-il monophasé ou triphasé ? » (vide = pas encore posée).",
     "section": "energie"
    },
    {
@@ -377,7 +377,7 @@
     ],
     "libelle": "Objectif du projet",
     "nature": "choix",
-    "question": "Question à l'appel : « Qu'est-ce qui compte le plus pour vous — baisser la facture, tenir pendant les coupures, gagner en autonomie ? »",
+    "question": "Question à l'appel : « Qu'est-ce qui compte le plus pour vous — baisser la facture, tenir pendant les coupures, gagner en autonomie ? » (vide = pas encore posée). « Revendre le surplus » ne se coche QUE si le client en parle lui-même : ce n’est jamais proposé à l’appel. « Tenir pendant les coupures » est un ARGUMENT : aucun dimensionnement de secours n’en découle.",
     "section": "energie"
    },
    {
@@ -410,7 +410,7 @@
     ],
     "libelle": "type toiture",
     "nature": "choix",
-    "question": "Question à l'appel : « Comment est faite votre toiture : terrasse béton, tôle, tuiles, bac acier, fibrociment ? »",
+    "question": "Question à l'appel : « Comment est faite votre toiture : terrasse béton, tôle, tuiles, bac acier, fibrociment ? » (vide = pas encore posée).",
     "section": "toiture"
    },
    {
@@ -418,7 +418,7 @@
     "choix": null,
     "libelle": "Surface disponible pour les panneaux (m²)",
     "nature": "nombre",
-    "question": "Question à l'appel : « Quelle surface est libre pour les panneaux, en m² ? »",
+    "question": "Question à l'appel : « Quelle surface est libre pour les panneaux, en m² ? » (vide = pas encore posée).",
     "section": "toiture"
    },
    {
@@ -480,7 +480,7 @@
     ],
     "libelle": "Type de bien",
     "nature": "choix",
-    "question": "Question à l'appel : « De quel type de bien s'agit-il — villa, appartement, immeuble, riad, ferme ? »",
+    "question": "Question à l'appel : « De quel type de bien s'agit-il — villa, appartement, immeuble, riad, ferme ? » (vide = pas encore posée). Remplace l'idée de faire saisir le type de toit au téléphone : ce chemin-là est fermé depuis la décision du 18/08/2026.",
     "section": "toiture"
    },
    {
@@ -537,7 +537,7 @@
     ],
     "libelle": "Qui décide",
     "nature": "choix",
-    "question": "Question à l'appel : « Qui décide avec vous de ce projet ? »",
+    "question": "Question à l'appel : « Qui décide avec vous de ce projet ? » (vide = pas encore posée). Renseigné à « avec le conjoint / la famille » ou « avec un associé / la direction », il pose l’étiquette « Décision à plusieurs » qui pilote la touche du dimanche en famille. Question ORALE uniquement : jamais dans le questionnaire envoyé au client.",
     "section": null
    },
    {
@@ -558,7 +558,7 @@
     ],
     "libelle": "Autres devis en cours",
     "nature": "choix",
-    "question": "Question à l'appel : « Avez-vous déjà reçu ou demandé un autre devis ? »",
+    "question": "Question à l'appel : « Avez-vous déjà reçu ou demandé un autre devis ? » (vide = pas encore posée). État de la comparaison EN COURS — le post-mortem d’une affaire perdue reste, lui, dans la fiche « concurrent ». Question ORALE uniquement.",
     "section": null
    },
    {
@@ -591,7 +591,7 @@
     ],
     "libelle": "Frein principal",
     "nature": "choix",
-    "question": "Question à l'appel : « Qu'est-ce qui vous retient aujourd’hui ? »",
+    "question": "Question à l'appel : « Qu'est-ce qui vous retient aujourd’hui ? » (vide = pas encore posée). Même vocabulaire que la qualification de visite, pour que le terrain et le téléphone se relisent. Question ORALE.",
     "section": null
    },
    {
@@ -616,7 +616,7 @@
     ],
     "libelle": "Ce qui a accroché",
     "nature": "choix",
-    "question": "Question à l'appel : « Qu'est-ce qui vous a donné envie de vous renseigner ? »",
+    "question": "Question à l'appel : « Qu'est-ce qui vous a donné envie de vous renseigner ? » (vide = pas encore posée). Même vocabulaire que la qualification de visite. Question ORALE.",
     "section": null
    },
    {

@@ -27,7 +27,6 @@ portées par la fiche ; aucun défaut forfaitaire n'est jamais servi.
 import datetime
 import decimal
 import logging
-import re
 
 from django.db import models
 
@@ -501,17 +500,6 @@ def _question_pro(lead, champ, segment):
     return PREFIXE_QUESTION + texte
 
 
-def _a_dire(aide):
-    """Ce qui se lit à voix haute. Le `help_text` s'arrête à la fin de la
-    question citée (sinon à la première phrase) : la suite est une note
-    interne, jamais affichée (A2-03)."""
-    if aide.startswith(PREFIXE_QUESTION + '«') and '»' in aide:
-        return aide[:aide.index('»') + 1]
-    if not aide or aide.startswith(PREFIXE_QUESTION):
-        return aide
-    return re.split(r'\. | : ', aide)[0].rstrip('.') + '.'
-
-
 def _question(lead, champ, section):
     meta = Lead._meta.get_field(champ)
     choix = _choix(champ)
@@ -520,7 +508,7 @@ def _question(lead, champ, section):
     # nulle part ailleurs. Une formulation à améliorer se corrige dans le
     # `help_text` du modèle, jamais dans ce module. CIQ410 — un lead PRO lit
     # la question pro du contrat CIQ1, jamais la consigne résidentielle.
-    question = _a_dire(str(meta.help_text or ''))
+    question = str(meta.help_text or '')
     segment = _segment_pro(lead)
     if champ in QUESTIONS_ETE and not segment:
         question = PREFIXE_QUESTION + QUESTIONS_ETE[champ]
