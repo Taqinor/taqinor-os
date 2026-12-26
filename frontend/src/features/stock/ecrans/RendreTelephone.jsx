@@ -8,7 +8,7 @@ import useLecture from '../commun/useLecture'
 import { chiffresDe, compte, jour, lieu, pluriel, quantite } from '../commun/mots'
 import CarteRendre from './gestestelephone/CarteRendre'
 import Choisir from './gestestelephone/Choisir'
-import Suite, { Depassement } from './gestestelephone/Suite'
+import Suite, { ChoixChantier, Depassement } from './gestestelephone/Suite'
 import { VoletCherche, VoletQuantite } from './gestestelephone/Volet'
 import { enMots, liste, lireReserve, lireRetour, trier } from './gestestelephone/donnees'
 import useGeste from './gestestelephone/useGeste'
@@ -35,14 +35,17 @@ function Retour({ chantier, reserve, retour }) {
     url: adresses.rendre, titre: 'Rendre du matériel', brouillon: `stock-l5:rendre:${compteId}:${chantier ? `c${chantier}` : `r${reserve}`}`, relire,
     vise: (c) => (chantier ? c.installation === chantier : c.installation == null && c.source === reserve),
   })
-  const bloque = geste.attente ? 'Déjà fait, en attente d’envoi' : geste.refuse ? 'Envoi refusé : voyez plus haut' : null
 
   const attendues = donnees?.lignes ?? []
   const reserveLieu = donnees?.lieux.find((l) => l.id === reserve) ?? null
   const origine = reserveLieu ?? attendues.find((l) => l.emplacement)?.emplacement ?? null
   const cartes = trier([...attendues.filter((l) => l.aRendre > 0), ...ajoutes])
   const valeur = (l) => valeurs[l.id] ?? (l.aRendre || 1)
-  const choisies = cartes.filter((l) => etats[l.id] && valeur(l) > 0)
+  const deja = (l) => (geste.faits.has(l.id) ? 'Déjà fait' : geste.refusees.has(l.id) ? 'Envoi refusé' : null)
+  const dites = cartes.filter((l) => etats[l.id] && valeur(l) > 0)
+  const choisies = dites.filter((l) => !deja(l))
+  const bloque = choisies.length || !dites.length ? null
+    : dites.some((l) => geste.faits.has(l.id)) ? 'Déjà fait, en attente d’envoi' : 'Envoi refusé : voyez plus haut'
   const interdit = donnees && donnees.auj.droits?.charger !== true
   const fini = ['fait', 'garde', 'annule'].includes(geste.suite?.type)
   const phrase = choisies.length
@@ -106,7 +109,7 @@ function Retour({ chantier, reserve, retour }) {
                 )}
                 {chantier && !cartes.length && <p className="st-etat">{attendues.length ? 'Tout ce qui a été chargé est posé ou déjà rendu.' : 'Rien n’a été chargé pour ce chantier.'}</p>}
                 {cartes.map((l) => (
-                  <CarteRendre key={l.id} ligne={l} valeur={valeur(l)} etat={etats[l.id]}
+                  <CarteRendre key={l.id} ligne={l} deja={deja(l)} valeur={valeur(l)} etat={etats[l.id]}
                     onValeur={(n) => setValeurs((v) => ({ ...v, [l.id]: n }))} onSaisir={() => setVolet({ type: 'quantite', ligne: l })}
                     onEtat={(e) => setEtats((x) => ({ ...x, [l.id]: x[l.id] === e ? null : e }))} />
                 ))}
@@ -114,8 +117,8 @@ function Retour({ chantier, reserve, retour }) {
               </div>
               <div className="st-geste__pied st-ren__pied">
                 <strong>{geste.suite?.type === 'refus' ? <span role="alert">{geste.suite.message}</span> : bloque ?? phrase}</strong>
-                <button type="button" className="st-bouton st-bouton--or" disabled={!choisies.length || !origine || geste.occupe || Boolean(bloque)} onClick={envoyer}>
-                  <Icone nom="coche" taille={22} trait={2.4} />{choisies.length ? `Rendre ${compte(choisies.length, 'article')}` : 'Dites l’état de chaque article'}
+                <button type="button" className="st-bouton st-bouton--or" disabled={!choisies.length || !origine || geste.occupe} onClick={envoyer}>
+                  <Icone nom="coche" taille={22} trait={2.4} />{dites.length ? `Rendre ${compte(choisies.length || dites.length, 'article')}` : 'Dites l’état de chaque article'}
                 </button>
               </div>
             </>
@@ -125,6 +128,7 @@ function Retour({ chantier, reserve, retour }) {
         onValider={(n) => { setValeurs((v) => ({ ...v, [volet.ligne.id]: n })); setVolet(null) }} onFermer={() => setVolet(null)} />}
       {volet?.type === 'cherche' && <VoletCherche titre="Un autre article revient" onChoisir={ajouter} onFermer={() => setVolet(null)} />}
       <Depassement geste={geste} verbe="Rendre" />
+      <ChoixChantier geste={geste} />
     </div>
   )
 }

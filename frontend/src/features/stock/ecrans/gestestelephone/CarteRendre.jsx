@@ -3,7 +3,7 @@ import Vignette from '../../dessin/Vignette'
 import { quantite } from '../../commun/mots'
 
 /* Un article qui revient : combien, et dans quel état. « Bon » ou « Abîmé » n'est jamais choisi d'avance. */
-export default function CarteRendre({ ligne, valeur, etat, onValeur, onSaisir, onEtat }) {
+export default function CarteRendre({ ligne, deja, valeur, etat, onValeur, onSaisir, onEtat }) {
   const metre = ligne.unite === 'm'
   const max = ligne.aRendre
   return (
@@ -27,6 +27,7 @@ export default function CarteRendre({ ligne, valeur, etat, onValeur, onSaisir, o
         <button type="button" data-etat="bon" aria-pressed={etat === 'bon'} onClick={() => onEtat('bon')}><Icone nom="coche" taille={20} trait={2.4} />Bon</button>
         <button type="button" data-etat="abime" aria-pressed={etat === 'abime'} onClick={() => onEtat('abime')}><Icone nom="alerte" taille={20} />Abîmé</button>
       </div>
+      {deja && <p className="st-ren__note">{deja}</p>}
       {etat === 'abime' && <p className="st-ren__note">Mis de côté : compté en stock, mais pas disponible.</p>}
     </section>
   )

@@ -15,20 +15,42 @@ const garderCles = (nom, cles) => {
   } catch { /* stockage plein : la clé reste à l'écran */ }
 }
 
+/* Retour sans chantier : le serveur peut demander lequel. Code À BRANCHER, absent du serveur à ce jour
+   (`claude/l5-stock-lot1` e7c3731efc) : c'est la seule ligne à changer. */
+export const CODE_CHANTIER = 'chantier_requis'
+
 /* Envoi d'un chargement ou d'un retour (un geste par lieu d'origine). Au-delà du disponible, le serveur répond
    409 `depassement` : on montre sa phrase, et le même envoi repart avec `accepter_depassement`, sous la même clé (le
    serveur ne mémorise pas un refus). La clé est gardée sur le téléphone avec le brouillon (`brouillon`), une par
-   contenu : second appui, panne, écran fermé = même geste ; effacée après réussite, ou quand la file ne la connaît
-   plus. `vise(corps)` dit si un geste de la file parle de CE chantier : `attente` / `refuse` éteignent le bouton. */
+   contenu : second appui, panne, écran fermé = même geste ; oubliée dès que le geste est parti (ou abandonné).
+   `vise(corps)` dit si un geste de la file parle de CE chantier : `faits` / `refusees` disent quels articles. */
 export default function useGeste({ url, titre, brouillon, vise, apres, relire }) {
   const { envoyer, gardes, refuses, rejouer } = useEnvois()
   const [suite, setSuite] = useState(null)
   const [occupe, setOccupe] = useState(false)
   const nom = `${brouillon}:cles`
-  const cles = useRef(null)
-  cles.current ??= lireCles(nom)
-  const attente = gardes.filter((g) => g.url === url && vise(g.corps)).length
-  const refuse = refuses.filter((g) => g.url === url && vise(g.corps)).length
+  const [cles] = useState(() => lireCles(nom))
+  const miennes = new Set(cles.values())
+  const ici = (g) => g.url === url && (miennes.has(g.cle) || vise(g.corps))
+  const enFile = gardes.filter(ici)
+  const rejetes = refuses.filter(ici)
+  const attente = enFile.length
+  const refuse = rejetes.length
+  const articles = (gestes) => new Set(gestes.flatMap((g) => (g.corps.lignes ?? []).map((l) => l.produit)))
+
+  // Une clé que la file portait et ne porte plus est partie (ou abandonnée) : le même contenu sera un NOUVEAU geste.
+  // Sauf pendant que cet écran attend sa réponse : un refus direct garde la clé pour le nouvel essai.
+  const enVol = useRef(new Set())
+  const portees = useRef(new Set())
+  useEffect(() => {
+    const vivantes = new Set([...gardes, ...refuses].map((x) => x.cle))
+    portees.current.forEach((c) => {
+      if (vivantes.has(c) || enVol.current.has(c)) return
+      cles.forEach((v, contenu) => { if (v === c) cles.delete(contenu) })
+      garderCles(nom, cles)
+    })
+    portees.current = vivantes
+  }, [gardes, refuses, nom, cles])
 
   // À l'ouverture : la file essaie d'envoyer, puis les clés qu'elle ne connaît plus (parties, abandonnées) s'oublient.
   useEffect(() => {
@@ -37,10 +59,10 @@ export default function useGeste({ url, titre, brouillon, vise, apres, relire })
     rejouer().then(() => {
       const { gardes: g, refuses: r } = lireEtat()
       const vivantes = new Set([...g, ...r].map((x) => x.cle))
-      cles.current.forEach((c, contenu) => { if (anciennes.includes(c) && !vivantes.has(c)) cles.current.delete(contenu) })
-      garderCles(nom, cles.current)
+      cles.forEach((c, contenu) => { if (anciennes.includes(c) && !vivantes.has(c)) cles.delete(contenu) })
+      garderCles(nom, cles)
     })
-  }, [nom, rejouer])
+  }, [nom, rejouer, cles])
 
   // La file s'est vidée ou a refusé : les chiffres ont pu changer.
   const vus = useRef({ attente, refuse })
@@ -52,31 +74,35 @@ export default function useGeste({ url, titre, brouillon, vise, apres, relire })
 
   const cleDe = (corps) => {
     const contenu = JSON.stringify(corps)
-    if (!cles.current.has(contenu)) {
-      cles.current.set(contenu, makeOpId())
-      garderCles(nom, cles.current)
+    if (!cles.has(contenu)) {
+      cles.set(contenu, makeOpId())
+      garderCles(nom, cles)
     }
-    return cles.current.get(contenu)
+    return cles.get(contenu)
   }
 
   const passer = async (envois, faits = [], enGarde = []) => {
     setOccupe(true)
     const [{ corps, cle }, ...reste] = envois
+    enVol.current.add(cle)
     try {
       const r = await envoyer({ titre, url, corps, cle })
+      if (r.etat === 'garde') enVol.current.delete(cle)
       const tous = r.etat === 'envoye' ? [...faits, r.donnees] : faits
       const attend = r.etat === 'garde' ? [...enGarde, cle] : enGarde
       apres?.(corps)
       if (reste.length) await passer(reste, tous, attend)
       else {
         setSuite({ type: attend.length ? 'garde' : 'fait', gestes: tous, cles: attend })
-        if (!attend.length) { cles.current.clear(); garderCles(nom, cles.current) }
+        if (!attend.length) { cles.clear(); garderCles(nom, cles); enVol.current.clear() }
         relire()
       }
     } catch (e) {
       const d = e?.response?.data
       if (e?.response?.status === 409 && d?.code === 'depassement') {
         setSuite({ type: 'depasse', phrases: (d.lignes ?? []).map((l) => l.message), envois: [{ corps: { ...corps, accepter_depassement: true }, cle }, ...reste], faits })
+      } else if (e?.response?.status === 409 && d?.code === CODE_CHANTIER) {
+        setSuite({ type: 'chantier', message: d.detail, envois, faits })
       } else setSuite({ type: 'refus', message: frenchError(e, "L'envoi n'a pas abouti.") })
       relire()
     } finally { setOccupe(false) }
@@ -96,9 +122,10 @@ export default function useGeste({ url, titre, brouillon, vise, apres, relire })
   }
 
   return {
-    suite, occupe, annuler, attente: !occupe && attente > 0, refuse: !occupe && refuse > 0,
+    suite, occupe, annuler, faits: articles(occupe ? [] : enFile), refusees: articles(occupe ? [] : rejetes),
     envoyer: (corps) => passer(corps.map((c) => ({ corps: c, cle: cleDe(c) }))),
     forcer: () => passer(suite.envois, suite.faits),
+    choisirChantier: (id) => passer(suite.envois.map((e) => ({ ...e, corps: { ...e.corps, installation: id } })), suite.faits),
     fermer: () => setSuite(null),
   }
 }

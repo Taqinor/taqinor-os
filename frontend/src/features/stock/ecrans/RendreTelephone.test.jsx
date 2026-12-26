@@ -9,6 +9,7 @@ import gestes from '../../../../../backend/django_core/apps/stock/contract_sampl
 import lieux from '../../../../../backend/django_core/apps/stock/contract_samples/lieux_stock.json'
 import { ContexteStock } from '../coque/contexteCoque'
 import RendreTelephone from './RendreTelephone'
+import { CODE_CHANTIER } from './gestestelephone/useGeste'
 
 const api = vi.hoisted(() => ({ get: vi.fn(), request: vi.fn() }))
 vi.mock('../../../api/axios', () => ({ default: api }))
@@ -22,11 +23,11 @@ const servir = (url) => Promise.resolve({
 })
 const envois = () => api.request.mock.calls.map(([c]) => c).filter((c) => c.url.endsWith('/gestes/rendre/'))
 
-function ouvrir() {
+function ouvrir(adresse = '/?chantier=37') {
   const store = configureStore({ reducer: { auth: (s = { user: { id: 7, active_company_id: 1 } }) => s } })
   render(
     <Provider store={store}>
-      <MemoryRouter initialEntries={['/?chantier=37']}>
+      <MemoryRouter initialEntries={[adresse]}>
         <ContexteStock.Provider value={{}}><RendreTelephone /></ContexteStock.Provider>
       </MemoryRouter>
     </Provider>,
@@ -117,5 +118,44 @@ describe('Rendre du matériel', () => {
     await userEvent.clear(champ)
     await userEvent.type(champ, '2.5')
     expect(screen.getByRole('button', { name: 'Garder cette quantité' })).toBeDisabled()
+  })
+
+  it('au mètre aussi, 12,5 est refusé en clair', async () => {
+    api.get.mockImplementation((url) => (url.includes('bilan') ? Promise.resolve({ data: { ...clone(bilan), lignes: [{ ...bilan.lignes[0], unite: 'm' }] } }) : servir(url)))
+    ouvrir()
+    await userEvent.click(await screen.findByRole('button', { name: /^Quantité de/ }))
+    const champ = screen.getByRole('textbox', { name: 'Quantité' })
+    await userEvent.clear(champ)
+    await userEvent.type(champ, '12,5')
+    expect(screen.getByRole('alert')).toHaveTextContent('Un nombre entier seulement')
+    expect(screen.getByRole('button', { name: 'Garder cette quantité' })).toBeDisabled()
+  })
+
+  it('la liste à rendre servie par pages : toutes les pages', async () => {
+    const autre = { ...clone(bilan), installation: { ...bilan.installation, id: 38, nom: 'Ferme Zniber' } }
+    api.get.mockImplementation((url, { params } = {}) => (url.includes('a-rendre')
+      ? Promise.resolve({ data: params?.page === 2 ? { count: 2, next: null, previous: 'p1', results: [autre] } : { count: 2, next: 'p2', previous: null, results: [clone(bilan)] } })
+      : servir(url)))
+    ouvrir('/')
+    expect(await screen.findByText(bilan.installation.nom)).toBeInTheDocument()
+    expect(screen.getByText('Ferme Zniber')).toBeInTheDocument()
+  })
+
+  it('retour sans chantier : le serveur le demande, on choisit, le même envoi repart', async () => {
+    api.get.mockImplementation((url) => {
+      if (url.includes('a-rendre')) return Promise.resolve({ data: [clone(bilan)] })
+      if (url.endsWith('/produits/')) return Promise.resolve({ data: { results: [{ id: 12, nom: 'Rail aluminium', unite: 1, unite_stock: 'u' }] } })
+      return servir(url)
+    })
+    api.request.mockRejectedValueOnce({ response: { status: 409, data: { detail: 'Dites le chantier.', code: CODE_CHANTIER }, headers: {} } })
+    ouvrir('/?reserve=3')
+    await userEvent.click(await screen.findByRole('button', { name: 'Un autre article revient' }))
+    await userEvent.type(screen.getByRole('searchbox'), 'rail')
+    await userEvent.click(await screen.findByRole('button', { name: 'Rail aluminium' }))
+    await userEvent.click(await dire())
+    await userEvent.click(await screen.findByRole('button', { name: bilan.installation.nom }))
+    await waitFor(() => expect(envois()).toHaveLength(2))
+    expect(envois()[1].data).toEqual({ ...envois()[0].data, installation: 37 })
+    expect(envois()[1].headers['Idempotency-Key']).toBe(envois()[0].headers['Idempotency-Key'])
   })
 })

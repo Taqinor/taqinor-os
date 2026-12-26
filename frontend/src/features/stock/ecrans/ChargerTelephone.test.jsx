@@ -199,4 +199,52 @@ describe('Charger la camionnette', () => {
     await screen.findByText('Camionnette chargée · 2 articles')
     expect(envois()[0].data.lignes[1].numeros_serie).toEqual(['SN-1', 'SN-2'])
   })
+
+  it('parti au retour du réseau, le même geste redit ensuite est un NOUVEAU chargement', async () => {
+    api.request.mockImplementation(coupe)
+    ouvrir()
+    await userEvent.click(await bouton())
+    expect(await screen.findByText('Chargement gardé · 1 article')).toBeInTheDocument()
+    cleanup()
+    ouvrir()
+    expect(await screen.findByText('Déjà fait, en attente d’envoi')).toBeInTheDocument()
+    const premiere = cles()[0]
+    api.request.mockImplementation(() => Promise.resolve({ data: clone(gestes.exemple) }))
+    act(() => { window.dispatchEvent(new Event('online')) })
+    await waitFor(() => expect(screen.queryByText('Déjà fait, en attente d’envoi')).not.toBeInTheDocument())
+    const avant = envois().length
+    await userEvent.click(await bouton())
+    await waitFor(() => expect(envois()).toHaveLength(avant + 1))
+    expect(cles().at(-1)).not.toBe(premiere)
+  })
+
+  it('écran quitté pendant l’envoi puis refusé : le refus reste, avec « Passer quand même »', async () => {
+    let refuser
+    api.request.mockImplementation(() => new Promise((_ok, ko) => { refuser = ko }))
+    ouvrir()
+    await userEvent.click(await bouton())
+    await waitFor(() => expect(envois()).toHaveLength(1))
+    cleanup()
+    await act(async () => { refuser({ response: { status: 409, data: gestes.exemple_409_depassement, headers: {} } }) })
+    ouvrir()
+    expect(await screen.findByRole('button', { name: /^Passer quand même/ })).toBeInTheDocument()
+    expect(await bouton()).toBeDisabled()
+  })
+
+  it('hors ligne, un geste gardé ne bloque pas les autres articles', async () => {
+    api.request.mockImplementation(coupe)
+    ouvrir()
+    await userEvent.click(await bouton())
+    expect(await screen.findByText('Chargement gardé · 1 article')).toBeInTheDocument()
+    cleanup()
+    ouvrir()
+    await userEvent.click(await screen.findByRole('button', { name: /Huawei.* : Pas encore/ }))
+    expect(screen.getByText('Déjà fait')).toBeInTheDocument()
+    await userEvent.click(await bouton())
+    expect(await screen.findByText('Chargement gardé · 1 article')).toBeInTheDocument()
+    cleanup()
+    ouvrir()
+    expect(await screen.findByText('Déjà fait, en attente d’envoi')).toBeInTheDocument()
+    expect(screen.getAllByText('Déjà fait')).toHaveLength(2)
+  })
 })

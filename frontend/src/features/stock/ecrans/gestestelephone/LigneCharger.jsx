@@ -17,7 +17,7 @@ function etatSerie({ series, sans, promis, pret, quantite: combien }) {
 const insecable = (nom) => nom.replace(/(\d) (?=[^\d\s]\S{0,2}(\s|$))/g, '$1\u00a0')
 
 /* Une ligne du chargement ; sous un appareil à numéro, la rangée de série. */
-export default function LigneCharger({ ligne, onQuantite, onPret, onScanner, onSans }) {
+export default function LigneCharger({ ligne, deja, onQuantite, onPret, onScanner, onSans }) {
   const metre = ligne.unite === 'm'
   // Le serveur borne « reste après » à 0 et dit à part ce qui manque.
   const apres = !ligne.corrigee && ligne.manque > 0 ? -ligne.manque
@@ -30,7 +30,7 @@ export default function LigneCharger({ ligne, onQuantite, onPret, onScanner, onS
         <Vignette produit={ligne} taille={40} />
         <Link className="st-cha__nom" to={`/stock/produits/${ligne.id}`}>
           <strong>{insecable(ligne.court)}</strong>
-          {apres === null ? null : apres < 0
+          {deja ? <span>{deja}</span> : apres === null ? null : apres < 0
             ? <span className="st-cha__manque">il en manque {quantite(-apres, ligne.unite)}</span>
             : <span>{quantite(apres, ligne.unite)} au dépôt après</span>}
         </Link>

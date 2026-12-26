@@ -11,6 +11,18 @@ export const ecrire = (methode, url, corps, cle) => api.request({
   method: methode, url, data: corps ?? {}, ...muet, headers: cle ? { 'Idempotency-Key': cle } : undefined,
 }).then((r) => r.data)
 
+/* Une liste servie d'un bloc ou par pages (`{ count, next, previous, results }`) : les deux formes, toutes les pages. */
+const toutesLesPages = async (url) => {
+  let d = await lire(url)
+  if (Array.isArray(d)) return d
+  const tout = [...d.results]
+  for (let page = 2; d.next; page += 1) {
+    d = await lire(url, { page })
+    tout.push(...d.results)
+  }
+  return tout
+}
+
 export const lectures = {
   aujourdhui: () => lire(`${S}/aujourdhui/`),
   produits: (params) => lire(`${S}/produits/`, params),
@@ -19,7 +31,7 @@ export const lectures = {
   promis: (id) => lire(`${S}/produits/${id}/promis/`),
   journal: (params) => lire(`${S}/journal/`, params),
   aCharger: (installation) => lire(`${S}/gestes/a-charger/`, { installation }),
-  aRendre: () => lire(`${S}/gestes/a-rendre/`),
+  aRendre: () => toutesLesPages(`${S}/gestes/a-rendre/`),
   bilan: (installation) => lire(`${S}/gestes/bilan/`, { installation }),
   aVerifier: (params) => lire(`${S}/a-verifier/`, params),
   lieux: () => lire(`${S}/lieux/`).then((d) => d.lieux),

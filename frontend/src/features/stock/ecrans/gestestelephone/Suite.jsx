@@ -1,6 +1,9 @@
 import { Link } from 'react-router-dom'
 import Icone from '../../dessin/Icone'
+import { lectures } from '../../commun/api'
+import { EtatLecture } from '../../commun/Pieces'
 import useEnvois from '../../commun/useEnvois'
+import useLecture from '../../commun/useLecture'
 import { Volet } from './Volet'
 
 /* Après l'envoi : « Enregistré · Annuler », « Gardé sur le téléphone », et le dépassement à confirmer. */
@@ -11,6 +14,23 @@ export function Depassement({ geste, verbe }) {
     <Volet titre="Plus que le disponible" onFermer={geste.fermer}>
       {suite.phrases.map((p) => <p key={p} className="st-volet__phrase">{p}</p>)}
       <button type="button" className="st-bouton st-bouton--or" disabled={geste.occupe} onClick={geste.forcer}>{verbe} quand même</button>
+    </Volet>
+  )
+}
+
+/* Le serveur demande pour quel chantier revient un retour de réserve : on le choisit, le même envoi repart. */
+export function ChoixChantier({ geste }) {
+  return geste.suite?.type === 'chantier' ? <Chantiers geste={geste} /> : null
+}
+function Chantiers({ geste }) {
+  const { donnees, erreur, chargement, relire } = useLecture(lectures.aRendre)
+  return (
+    <Volet titre="Pour quel chantier ?" onFermer={geste.fermer}>
+      <p className="st-volet__phrase">{geste.suite.message}</p>
+      <EtatLecture chargement={chargement} erreur={erreur} relire={relire} vide={donnees && !donnees.length ? 'Aucun chantier à rendre.' : null} />
+      {(donnees ?? []).map((b) => (
+        <button key={b.installation.id} type="button" className="st-bouton st-bouton--contour" disabled={geste.occupe} onClick={() => geste.choisirChantier(b.installation.id)}>{b.installation.nom}</button>
+      ))}
     </Volet>
   )
 }

@@ -229,6 +229,12 @@ export async function envoyer({ titre = '', methode = 'post', url, corps, cle = 
   return attente.promesse.finally(() => clearTimeout(minuteur))
 }
 
+/** L'écran qui attendait est parti : le geste reste, un refus arrivé ensuite se range avec sa phrase. */
+export function detacher(cle) {
+  const attente = attentes.get(cle)
+  if (attente && !attente.issue) rendre(cle, attente, null)
+}
+
 /** « Réessayer » : avec `cle`, le geste refusé repart à sa place avec la même clé ; sans, relance ce qui attend. */
 export async function rejouer(cle) {
   if (cle) await changer(cle, { serverError: undefined, essaye_le: null, depassement: undefined })
