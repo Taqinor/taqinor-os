@@ -347,6 +347,30 @@ describe('lot 3 temps B — affichage sur le contrat actuel', () => {
     expect(within(ligne).queryByText('Donner des nouvelles')).toBeNull()
   })
 
+  it('« (attente de livraison) » quand la page Matériel le dit de ce chantier ; sinon, ou refusée, la phrase servie seule', async () => {
+    const servie = exemple().a_regler.find((l) => l.genre === 'client_sans_nouvelle').detail
+    const detail = () => document.querySelector("[data-genre='client_sans_nouvelle']").closest('li').querySelector('.ch-auj__detail').textContent
+    const materiel = reponseContrat('installations', 'chantiers_materiel')
+    installationsApi.getChantiersMateriel.mockReset().mockResolvedValue(materiel)
+    rendre(exemple())
+    await waitFor(() => expect(detail()).toBe(`${servie.replace(/\.$/, '')} (attente de livraison).`))
+    expect(installationsApi.getChantiersMateriel).toHaveBeenCalledWith({ suppressErrorToast: true })
+    const autre = { data: { ...materiel.data, en_attente_livraison: { nombre: 1, chantiers: [{ installation_id: 999 }] } } }
+    for (const poser of [(f) => f.mockResolvedValue(autre), (f) => f.mockRejectedValue({ response: { status: 403 } })]) {
+      cleanup()
+      poser(installationsApi.getChantiersMateriel.mockReset())
+      rendre(exemple())
+      await waitFor(() => expect(installationsApi.getChantiersMateriel).toHaveBeenCalled())
+      expect(detail()).toBe(servie)
+    }
+    // Aucune ligne de ce genre : la page Matériel n'est pas lue.
+    cleanup()
+    installationsApi.getChantiersMateriel.mockClear()
+    rendre({ ...exemple(), a_regler: exemple().a_regler.filter((l) => l.genre !== 'client_sans_nouvelle') })
+    await waitFor(() => expect(installationsApi.getPlanningSemaine).toHaveBeenCalled())
+    expect(installationsApi.getChantiersMateriel).not.toHaveBeenCalled()
+  })
+
   const donnerDesNouvelles = async () => {
     rendre(exemple())
     const regler = screen.getByRole('region', { name: 'À régler maintenant' })
