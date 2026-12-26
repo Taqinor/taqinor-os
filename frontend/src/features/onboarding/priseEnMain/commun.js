@@ -105,17 +105,27 @@ export const estTechnicien = (donnees) => donnees.paliers.some((p) => p.gestes.s
 export const jour = (iso) => format(iso, { weekday: 'short', day: 'numeric', month: 'short' })
 export const heure = (iso) => format(iso, { hour: 'numeric', minute: '2-digit' }).replace(':', ' h ').replace(/^0/, '')
 
+// Un geste vient d'être coché : la carte, l'aide et l'accueil relisent tous la réponse « moi ».
+export const COCHEE = 'priseEnMain:cochee'
+
 /* La réponse `moi` : `undefined` pendant la lecture, `null` sans accord ou en
-   erreur. `lire` doit être stable ; `cle` qui change fait relire. */
+   erreur. `lire` doit être stable ; `cle` qui change fait relire, une coche aussi. */
 export function useMoi(lire = lirePriseEnMain, cle = '') {
   const [donnees, setDonnees] = useState(undefined)
+  const [tour, setTour] = useState(0)
+  useEffect(() => {
+    const recharger = () => setTour((t) => t + 1)
+    window.addEventListener(COCHEE, recharger)
+    return () => window.removeEventListener(COCHEE, recharger)
+  }, [])
   useEffect(() => {
     let vivant = true
     Promise.resolve()
       .then(lire)
       .then((d) => { if (vivant) setDonnees(d?.accorde && d.paliers?.length ? d : null) })
-      .catch(() => { if (vivant) setDonnees(null) })
+      // Comme `usePriseEnMain` : une relecture ratée n'efface pas l'affiché ; un accès retiré, si.
+      .catch((err) => { if (vivant) setDonnees((avant) => (avant && ![401, 403, 404].includes(err?.response?.status) ? avant : null)) })
     return () => { vivant = false }
-  }, [lire, cle])
+  }, [lire, cle, tour])
   return donnees
 }

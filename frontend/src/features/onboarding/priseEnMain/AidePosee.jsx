@@ -29,11 +29,15 @@ function pointDInsertion(repere) {
   return el
 }
 
-// Le geste suivant d'abord, puis le premier à faire dont le repère est là.
+// Dans le palier en cours seulement : le geste suivant d'abord, puis le premier à faire dont le
+// repère est là. Un geste fait, ou en file d'envoi, n'est jamais proposé.
 function choisir(donnees) {
   // A-19 — la carte dépliée est sur l'écran : une seule consigne, la sienne.
   if (document.querySelector('[data-carte-detaillee]')) return null
-  const tous = donnees.paliers.flatMap((p) => p.gestes).filter((g) => aFaire(g) && !POSEES_AILLEURS.has(g.cle))
+  const reste = (g) => aFaire(g) && !g.attente
+  const palier = donnees.paliers.find((p) => p.gestes.some((g) => g.cle === donnees.geste_suivant && reste(g)))
+    ?? donnees.paliers.find((p) => p.gestes.some(reste))
+  const tous = (palier?.gestes ?? []).filter((g) => reste(g) && !POSEES_AILLEURS.has(g.cle))
   tous.sort((a, b) => Number(b.cle === donnees.geste_suivant) - Number(a.cle === donnees.geste_suivant))
   for (const geste of tous) {
     // Un repère « sans bande » mène au geste sans le répéter (la carte le dit sur le même écran).

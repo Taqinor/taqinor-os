@@ -2,12 +2,10 @@ import { useEffect, useMemo, useState } from 'react'
 import { onOfflineOutboxChange } from '../../../lib/offlineOutbox'
 import { binaryOutbox, fieldOutbox } from '../../installations/offline/fieldOutbox'
 import { CHANGEMENT, lireAvecCopie, marquer, ouverturesGardees } from './copieLocale'
-import { aFaire } from './commun'
+import { COCHEE, aFaire } from './commun'
 import { lirePriseEnMain, signalerOuverture } from './priseEnMainApi'
 
 const RIEN = { ops: [], ouvertures: [] }
-// Un geste vient d'être coché : la carte, l'aide et l'accueil relisent tous la réponse « moi ».
-const COCHEE = 'priseEnMain:cochee'
 // Les écrans déjà signalés comme ouverts (jour compris) : une écriture par jour et par session.
 const signales = new Set()
 globalThis.window?.addEventListener('taqinor:auth-logout', () => signales.clear())
