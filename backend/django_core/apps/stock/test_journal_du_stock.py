@@ -19,6 +19,7 @@ from apps.stock.models import (
     ContexteMouvement, EmplacementStock, GesteStock, LigneGeste, MouvementStock, PointAVerifier,
     Produit, ProfilLieu, TransfertStock,
 )
+from apps.stock.services_sortie import note_deja_sorti
 from authentication.models import Company
 
 User = get_user_model()
@@ -94,6 +95,18 @@ class JournalDuStockTests(TestCase):
         self.assertEqual(ligne['installation']['nom'], 'Sami Idrissi')
         self.assertTrue(ligne['vers']['est_camionnette'])
         self.assertTrue(ligne['annulable'])
+
+    def test_le_vidage_de_la_camionnette_se_lit_comme_la_pose(self):
+        vidage = TransfertStock.objects.create(
+            company=self.company, produit=self.articles[0], source=self.camion, destination=self.depot,
+            quantite=3, statut=TransfertStock.Statut.RECU, note=note_deja_sorti(self.chantier),
+            created_by=self.magasinier)
+        for params in ({}, {'installation': self.chantier.pk}, {'genre': 'pose'}):
+            with self.subTest(params=params):
+                [ligne] = self._lire(**params)['results']
+                self.assertEqual((ligne['cle'], ligne['genre']), (f'transfert-{vidage.pk}', 'pose'))
+                self.assertEqual((ligne['deplace'], ligne['vers'], ligne['articles'][0]['quantite']), (False, None, -3))
+                self.assertEqual(ligne['installation']['id'], self.chantier.pk)
 
     def test_genres_signes_annulation_et_a_verifier(self):
         entree = self._mouvement('entree', 4, 50, 54)

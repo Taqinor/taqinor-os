@@ -16,6 +16,7 @@ from .models import (
 )
 from .profil_article import poser_noms_courts
 from .services_annulation import geste_annulable, mouvement_annulable
+from .services_sortie import NOTE_DEJA_SORTI, reference_du_vidage
 
 GENRES = ('entree', 'sortie', 'chargement', 'retour', 'pose', 'casse', 'ajustement', 'annulation')
 MOUVEMENT, GESTE, TRANSFERT = 1, 2, 3
@@ -45,6 +46,13 @@ def _references(chantiers, prefixe=''):
     return qs.values('reference')
 
 
+def _notes_de_vidage(chantiers):
+    """Sous-requête des notes des transferts de pose de ``chantiers``."""
+    debut, fin = NOTE_DEJA_SORTI
+    return chantiers.order_by().annotate(
+        texte=Concat(Value(debut), F('reference'), Value(fin), output_field=CharField())).values('texte')
+
+
 def _genre_mouvement(chantiers):
     """LA règle du genre d'un mouvement, calculée en base."""
     T = MouvementStock.TypeMouvement
@@ -70,6 +78,7 @@ def _sources(company):
         company=company, ligne_geste__isnull=True,
         statut__in=(TransfertStock.Statut.EXPEDIE, TransfertStock.Statut.RECU),
     ).annotate(nature=Case(
+        When(note__in=_notes_de_vidage(chantiers), then=Value('pose')),
         When(source__profil__est_camionnette=True, then=Value('retour')),
         default=Value('chargement'), output_field=CharField()))
     return {MOUVEMENT: mouvements, GESTE: gestes, TRANSFERT: transferts}
@@ -87,7 +96,8 @@ def _borner(sources, user):
             | Q(reference__in=_references(chantiers))
             | Q(reference__in=_references(chantiers, 'RETOUR-'))),
         GESTE: sources[GESTE].filter(Q(created_by=user) | Q(remis_a=user) | Q(installation_id__in=ids)),
-        TRANSFERT: sources[TRANSFERT].filter(created_by=user),
+        TRANSFERT: sources[TRANSFERT].filter(
+            Q(created_by=user) | Q(note__in=_notes_de_vidage(chantiers))),
     }
 
 
@@ -103,7 +113,8 @@ def _par_chantier(sources, company, pk):
             | Q(reference__in=_references(chantier))
             | Q(reference__in=_references(chantier, 'RETOUR-'))),
         GESTE: sources[GESTE].filter(installation_id=pk),
-        TRANSFERT: sources[TRANSFERT].none(),
+        TRANSFERT: sources[TRANSFERT].filter(
+            Q(note__in=_notes_de_vidage(chantier)) | Q(reference__in=_references(chantier))),
     }
 
 
@@ -204,9 +215,9 @@ def _lire_mouvements(company, ids):
     return lignes, contextes, annules
 
 
-def _references_de_chantier(company, mouvements):
-    """``{référence du mouvement: id du chantier}`` pour ceux nés d'un chantier."""
-    refs = {(m.reference or '').removeprefix('RETOUR-') for m in mouvements if m.reference}
+def _references_de_chantier(company, references):
+    """``{référence: id du chantier}`` pour celles qui désignent un chantier."""
+    refs = {(ref or '').removeprefix('RETOUR-') for ref in references if ref}
     if not refs:
         return {}
     trouves = dict(chantiers_de_la_societe(company).filter(reference__in=refs)
@@ -255,11 +266,14 @@ def _ligne_geste(geste):
     }
 
 
-def _ligne_transfert(t):
+def _ligne_transfert(t, genre):
+    # Le transfert d'un vidage de camionnette SE LIT comme la pose : il n'y a
+    # pas d'autre ligne pour ces unités, déjà sorties du stock.
+    pose = genre == 'pose'
     return {
         'reference': t.reference or '', 'note': t.note or '',
-        'de': lieu_servi(t.source), 'vers': lieu_servi(t.destination), 'deplace': True,
-        'articles': [_article(t.produit, t.quantite, None, [])],
+        'de': lieu_servi(t.source), 'vers': None if pose else lieu_servi(t.destination), 'deplace': not pose,
+        'articles': [_article(t.produit, -t.quantite if pose else t.quantite, None, [])],
         'annulable': False, 'annulee_par': None, 'annule_ligne': None,
     }
 
@@ -282,8 +296,12 @@ def lignes_du_journal(company, page):
     transferts = {t.pk: t for t in TransfertStock.objects.filter(company=company, pk__in=ids[TRANSFERT])
                   .select_related('produit', 'created_by', 'source', 'source__profil',
                                   'destination', 'destination__profil')}
-    par_reference = _references_de_chantier(company, mouvements.values())
+    vidages = {pk: reference_du_vidage(t.note) for pk, t in transferts.items()}
+    par_reference = _references_de_chantier(
+        company, [*(m.reference for m in mouvements.values()), *vidages.values()])
     chantier_de = {(GESTE, pk): g.installation_id for pk, g in gestes.items()}
+    chantier_de.update({(TRANSFERT, pk): par_reference.get(vidages[pk] or t.reference)
+                        for pk, t in transferts.items()})
     for pk, m in mouvements.items():
         contexte = contextes.get(pk)
         chantier_de[(MOUVEMENT, pk)] = (
@@ -302,7 +320,7 @@ def lignes_du_journal(company, page):
             corps = _ligne_mouvement(objet, contextes.get(pk), annules.get(pk), principal)
         else:
             objet = gestes[pk] if origine == GESTE else transferts[pk]
-            corps = _ligne_geste(objet) if origine == GESTE else _ligne_transfert(objet)
+            corps = _ligne_geste(objet) if origine == GESTE else _ligne_transfert(objet, r['nature'])
         servies.append({
             'cle': _cle(origine, pk), 'genre': r['nature'], 'date': r['quand'],
             'par': personne(objet.created_by),
