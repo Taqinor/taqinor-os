@@ -13,9 +13,9 @@ export function gestesTailleFactures({
     if (!provenanceMois.includes('tapee')) { setMonthly(DEFAULT_MONTHLY_BILLS); setProvenanceMois(Array(12).fill('exemple')) }
     dispatchSizing({ type: 'CONSO_EFFACEE' })
   }
-  // Consommation TAPÉE (réelle, un mois) : rouvre comme hiver / été l'attente moteur. En ÉDITION,
-  // seule une valeur tapée rouvre (la taille enregistrée ne bouge pas quand on vide un champ).
-  const rouvrirTaille = (v) => (v || !editId) && dispatchSizing({
+  // Consommation TAPÉE (réelle, un mois) : rouvre comme hiver / été l'attente moteur. CRÉATION seulement :
+  // en ÉDITION la taille enregistrée ne bouge ni à la frappe ni à l'effacement d'une facture.
+  const rouvrirTaille = (v) => !editId && dispatchSizing({
     type: v || fHiver ? 'PROFIL_SITE_APPLIQUE' : 'CONSO_EFFACEE', profil: { facture_hiver: v || fHiver },
   })
   const saisirRealBillMad = (v) => { setRealBillMad(v); setRealBillSaisi(true); rouvrirTaille(v) }

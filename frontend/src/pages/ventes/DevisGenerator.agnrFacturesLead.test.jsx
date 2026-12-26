@@ -736,4 +736,32 @@ describe('Taille ou étude périmée : rien n’est composé', () => {
     await attendreStable(vue.container, act)
     expect(champPanneaux().value).toBe('8')
   }, 90000)
+
+  it.each([
+    ['« Facture réelle » tapée, réponse reçue, puis effacée', () => reel('5000'), () => reel('')],
+    ['un mois tapé puis effacé', () => taper(document.querySelector('.gen-monthly-grid input'), '5000'),
+      () => taper(document.querySelector('.gen-monthly-grid input'), '')],
+  ])('édition : %s, « Auto-remplir » → les lignes restent à 8', async (_nom, tape, efface) => {
+    let taille = [6, 7]
+    const vue = await monter(`/ventes/devis/nouveau?edit=${DEVIS_ETUDE_HORAIRE.id}`, { devis: DEVIS_ETUDE_HORAIRE, avant: ({ ventesApi }) => {
+      ventesApi.apercuConception.mockImplementation(async () => reponse(...taille))
+    } })
+    composeFidele(vue.ventesApi.composerDevis)
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const clic = async (el) => { await act(async () => { fireEvent.click(el) }); await attendreStable(vue.container, act) }
+    await attendreStable(vue.container, act)
+    taille = [10, 12]
+    await tape()
+    await attendreStable(vue.container, act)
+    taille = [6, 7]
+    await efface()
+    await attendreStable(vue.container, act)
+    await clic(auto())
+    const dialogue = document.querySelector('[role="alertdialog"]')
+    if (dialogue) await clic([...dialogue.querySelectorAll('button')].at(-1))
+    expect(champPanneaux().value).toBe('8')
+    await clic(boutons().find((b) => /Enregistrer les modifications/.test(b.textContent)))
+    const lignes = vue.ventesApi.replaceLignesDevis.mock.calls[0]?.[1]
+    expect(panneauxEnvoyes({ lignes })).toEqual([8])
+  }, 90000)
 })
