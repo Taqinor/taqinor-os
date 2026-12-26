@@ -12,6 +12,7 @@ Couvre :
   * ShareLink pour BCF : réutilisé tant que valide, borné à la société.
 """
 import json
+import threading
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -20,13 +21,14 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.db import connection
-from django.test import TestCase
+from django.test import TestCase, TransactionTestCase
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from authentication.models import Company
+from core.test_utils import WideTeardownTimeoutMixin
 from apps.records.models import Comment
 from apps.roles.models import Role
 from apps.stock.models import (
@@ -561,3 +563,39 @@ class BcfSuiviEnvoiTests(BcfSendBase):
         self.assertEqual(self._lignes()[-1], ('relance', 'whatsapp', None))
         r = self._post('confirmer-envoi', body={'canal': 'whatsapp'})
         self.assertEqual(r.data['derniere_relance']['canal'], 'whatsapp', r.data)
+
+
+class BcfDoubleClicConcurrentTests(WideTeardownTimeoutMixin, TransactionTestCase):
+    """Deux connexions : la même clé pendant que le premier envoi court."""
+
+    setUp = BcfSendBase.setUp
+
+    def test_second_clic_simultane_patiente_un_seul_courriel(self):
+        a_envoie, b_fini, res = threading.Event(), threading.Event(), {}
+
+        def _lent(**_kwargs):
+            a_envoie.set()
+            b_fini.wait(5)
+            return True, SimpleNamespace(id=1, statut='envoye')
+
+        def _clic(nom):
+            try:
+                res[nom] = _api(self.user).post(
+                    f'/api/django/stock/bons-commande-fournisseur/{self.bcf.id}'
+                    '/envoyer-email/', {}, format='json', HTTP_IDEMPOTENCY_KEY='k1')
+            finally:
+                connection.close()
+
+        with patch('apps.ventes.services.log_supplier_email',
+                   side_effect=_lent) as envoi:
+            premier = threading.Thread(target=_clic, args=('a',))
+            premier.start()
+            self.assertTrue(a_envoie.wait(5))
+            second = threading.Thread(target=_clic, args=('b',))
+            second.start()
+            second.join(10)
+            b_fini.set()
+            premier.join(10)
+        self.assertEqual((res['b'].status_code, res['b'].data['code']),
+                         (409, 'envoi_en_cours'))
+        self.assertEqual((res['a'].status_code, envoi.call_count), (200, 1))
