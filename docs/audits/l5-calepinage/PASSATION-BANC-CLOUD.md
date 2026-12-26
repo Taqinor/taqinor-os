@@ -46,25 +46,10 @@ Périmées, à ne pas reprendre : `cloud-assemblage-sur-main`, `cloud-sur-main-2
 `cloud-pose-en-l-cotes`, `cloud-chiffres-sur-main`, `cloud-telephone-sur-main`, `cloud-telephone-carte`,
 `cloud-comparer-poses-sur-main`, `cloud-restes-90-corrige`, `cloud-restes-91-sur-main`, `cloud-restes-91-corrige`.
 
-## 3. Agents encore en cours au moment de la passation
+## 3. Agents encore en cours : PLUS AUCUN (26/12)
 
-Chaque ligne est mise à jour ci-dessous (§5) quand l'agent rend.
-
-| Agent | Branche visée | Rôle |
-|---|---|---|
-| lane | `cloud-lien-suivi-client-3` | ferme le reçu rouvert ; chantier sans client |
-| lane | `cloud-restes-90-sur-main` | régression en édition + fusion de `main` |
-| lane | `cloud-toit-en-l-sur-main` | fusion de `main`, cran 14 |
-| lane | `cloud-lenteurs-sur-main-2` | port sur `main` |
-| lane | `cloud-comparer-poses-module-2` | kWh liés à leur pose |
-| lane | `cloud-taille-sur-main-2` | port de la carte de taille |
-| lane | `cloud-candidat-sur-main` | assemblage de chiffres-lecture-seule + telephone-carte-2 + onduleurs-annexe-2 |
-| vérificateur Opus | `cloud-ville-figee-sur-main` | contre-vérification (dont le test retiré) |
-| vérificateur Opus | `cloud-pose-libre-azimut-2` `e04412101f` | contre-vérification, fusion à blanc avec le toit en L |
-| juge Opus | `main` `3eab225eb4..c53c5a64fc` | prête à déployer ? |
-
-Une branche rendue par une lane sans contre-vérification Opus N'EST PAS jugée : le banc s'arrête sans la faire
-contre-vérifier (aucun agent neuf). C'est à la session orchestratrice de la faire juger avant de la prendre.
+Tous les agents du banc ont rendu ; chaque résultat est en §5. Le banc ne lance plus rien et s'arrête ici.
+Les têtes de §2 datent du moment de la passation : les têtes à jour sont dans les titres de §5.
 
 ## 4. À trancher par le fondateur (cumul du banc)
 
@@ -359,3 +344,24 @@ Restes, antérieurs à la branche :
 3. Ouvrir une correction à part pour les 6 devis avec lead ?
 
 Non vérifié : la production (clé `ville_ancree`), la suite complète, les autres modules de `apps/ventes/tests` et d'`installations`, le nombre de pages physiques du PDF agricole.
+
+### `main` jugé par un vérificateur Opus, tête `a581e98d5e` (26/12) : PAS ENCORE PRÊTE À DÉPLOYER, pour un défaut HÉRITÉ
+
+Rien de ce qui est entré depuis `3eab225eb4` ne bloque. L'argent a été mesuré sur `c53c5a64fc` ; entre cette tête et `a581e98d5e`, aucun fichier de ventes, crm, calepinage, core ni `apps/web` n'a changé (documentation, puis habillage du Stock : #1749, #1750, #1751).
+
+- **Bloquant hérité, toujours là :** `backend/django_core/apps/crm/devis_selectors.py::_ville_sans_lead`. Devis résidentiel envoyé, sans lead, client sans adresse, site à Agadir, réenregistré à l'identique : 8 447 → 9 235 kWh, économies 8 431 → 5 528 MAD/an, retour 3,6 → 5,5 ans, total inchangé. 8 cas sur 32, dans les 4 marchés. `test_pdf_ville_figee.py` : 4 tests rouges sur 29, identiques sur `3eab225eb4`. Correctif : `lot69/cloud-ville-figee-sur-main` (section précédente), fusion sans conflit, résultat fusionné non exécuté.
+- **Relecture :** 0 devis changé sur 138.
+- **Réenregistrement identique, ancienne tête contre nouvelle :** 5 / 138, tous des brouillons (3, 12, 15, 118, 127 du jeu du banc) ; 0 envoyé, 0 accepté, 0 ligne ni total. « RECOMMANDÉ » passe de l'option avec batterie à l'option sans (`recommandation.py::recommander_l_option_livrable`, D-ACAL-366) ; économies d'exemple 16 122 → 10 443 MAD/an.
+- **Contenu :** 390 fichiers depuis `3eab225eb4`, dont 192 dans `docs/audits` ; 0 migration (`makemigrations --check` : « No changes detected ») ; cran de rendu 12 → 13 (les documents de calepinage déjà remis s'afficheront « périmé », fichiers conservés : lu dans le code).
+- **Tests sur `c53c5a64fc` :** calepinage 9 719, 0 rouge ; core 27, 0 rouge ; ventes 12 539, 3 rouges, tous rouges aussi sur `3eab225eb4` (`test_render_html_for_identique_au_golden`, `test_full_format_three_pages`, `test_empreintes_html_identiques`). Sur `a581e98d5e` : nouveau test Stock 42/42 ; build et budget de taille verts ; 4 773 tests node et 653 tests Stock verts.
+- **Tests retirés ou changés :** aucun trouvé sans remplacement. Un remplacement non lu : `BandeauProvenanceProduction.acal.test.jsx` ligne 56 (ACAL2015).
+- **Vu par un client :** (a) un devis neuf ou réenregistré dont la batterie n'est pas livrable à cette taille recommande l'option sans batterie ; (b) sur 240 toits, le plan de pose avait 67 cotes sans valeur, il n'en a plus aucune.
+- **Branches du banc contre `a581e98d5e` :** 8 / 11 sans conflit. Versions « -2 » : `comparer-poses-module-2` 0 conflit, `taille-sur-main-2` 2, `lenteurs-sur-main-2` 0.
+
+À corriger, non bloquant (interne) :
+- `RechercheStock.jsx::RechercheStock` : le champ promet « numéro de série », la recherche serveur ne porte que sur nom, référence, description et catégorie.
+- `PlusStock.jsx::CHERCHEZ` : envoie vers une vue « Inventaire » pas encore ouverte ; « Fiches à compléter » ouvre la liste sans filtre.
+
+À confirmer par le fondateur : D-ACAL-365 et D-ACAL-366 (prises par l'orchestrateur) ; D2, menu du Stock en cinq vues, encore « en attente » dans `contrat-de-sortie.md` alors que le menu est livré.
+
+Non vérifié : parcours Playwright, rendu à l'écran du nouveau Stock, autres suites Django (reste de Stock, Installations), production. Au réenregistrement, le PDF de 19 des 46 devis envoyés change sur les DEUX têtes, en partie à cause de la saisie réduite du juge : part réelle non mesurée.
