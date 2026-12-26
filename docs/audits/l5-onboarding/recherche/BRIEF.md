@@ -73,3 +73,18 @@ the output.
   (crée le dossier) — au tour 1 des lanes se sont écrasé des scripts dans le dossier commun.
 - Ne refais pas le tour 1 : ses fichiers sont dans `recherche/R1/` (tu peux lire le « Résumé » de celui qui touche
   ta surface pour éviter les doublons, pas plus).
+
+## Ajouts du tour 3 (26/12/2026)
+
+- Les décisions de Reda sont prises (`../contrat-de-sortie.md` § 3) : fiche d'exemple pour s'exercer, le référent
+  valide « Prêt », texte et image d'abord. Le tour 3 cherche ce qui aide à BIEN construire ces choix et ce qui les
+  fait échouer chez les autres — pas à les rediscuter.
+- Sortie dans `R3/<lettre>-<sujet>.md`, même format que R1/R2 (Résumé, Preuves en tableau avec id, Motifs,
+  Contre-preuves, Non couvert, Compteurs).
+- Pas de WebSearch dans ces lanes : `curl -sL -m 30 -A "Mozilla/5.0"` sur les hôtes ouverts (itunes.apple.com flux
+  d'avis RSS de tout pays, www.capterra.com, www.appvizer.fr, hn.algolia.com, api.openalex.org,
+  api.semanticscholar.org, api.crossref.org, eric.ed.gov, www.ncbi.nlm.nih.gov, arxiv.org, www.nngroup.com,
+  en.wikipedia.org, discuss.frappe.io, www.dolibarr.org, community.zoho.com, community.shopify.com, lobste.rs,
+  github.com / api.github.com). Un hôte refusé par le proxy : le noter une fois, ne pas insister, ne pas contourner.
+- Chaque citation est vérifiée par script comme sous-chaîne exacte de la page téléchargée avant d'entrer au tableau.
+- Ne pas refaire R1/R2 : lire d'abord les Résumés des registres voisins nommés dans la consigne de la lane.
