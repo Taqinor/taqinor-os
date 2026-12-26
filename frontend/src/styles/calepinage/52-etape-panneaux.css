@@ -92,6 +92,8 @@
 .cal-coque .cal-pan-part-omise > p { margin: 0 0 6px; color: var(--cal-texte-2); overflow-wrap: anywhere; }
 /* Le « · » n'est qu'un séparateur de lecture (texte, lecteurs d'écran) : l'écart de 14 px le remplace à l'œil. */
 .cal-coque .cal-pan-sep { display: none; }
+/* ACAL1829 — le point de « conso. », à l'œil seulement : le texte lu reste « consommation ». */
+.cal-coque .cal-pan-abrege::after { content: '.'; }
 .cal-coque .cal-pan-badge {
   display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 11px;
   background: var(--cal-actif); color: var(--cal-actif-texte); font-size: 0.75rem; font-weight: 600;

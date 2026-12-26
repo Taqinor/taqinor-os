@@ -72,13 +72,16 @@ function Seg({ texte }) {
   const m = /^(≈\s*)?(\d(?:[\d\u00a0\u202f ,.]*\d)?(?:\s%)?)(.*)$/.exec(texte)
   // Un morceau sans chiffre est une PHRASE (« Aucun panneau ne tient… ») : elle se replie, jamais coupée (les chiffres restent d'un bloc).
   if (!m) return <span className="cal-pan-seg-phrase">{texte}</span>
-  return <span>{m[1]}<b>{m[2]}</b>{m[3]}</span>
+  // ACAL1829 — « de la consommation » s'abrège à l'œil (« de la conso. ») pour que la carte reste à 78 px ; le mot reste entier.
+  const fin = m[3] === ' de la consommation'
+    ? <>{' de la conso'}<span className="sr-only">mmation</span><span className="cal-pan-abrege" aria-hidden="true" /></> : m[3]
+  return <span>{m[1]}<b>{m[2]}</b>{fin}</span>
 }
-function Ligne({ texte }) {
+function Ligne({ texte, cache }) {
   return texte.split(' · ').map((seg, i) => (
     <Fragment key={seg}>
       {i > 0 && <span className="cal-pan-sep"> · </span>}
-      <Seg texte={seg} />
+      {seg === cache ? <span className="sr-only">{seg}</span> : <Seg texte={seg} />}
     </Fragment>
   ))
 }
@@ -555,7 +558,7 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, raisonLect
           <span className="cal-pan-option-nom">Couvrir la facture</span>
           {cible && <span className="cal-pan-badge">Recommandé</span>}
         </span>
-        {ligneFacture && <span className="cal-pan-option-ligne"><Ligne texte={ligneFacture} /></span>}
+        {ligneFacture && <span className="cal-pan-option-ligne"><Ligne texte={ligneFacture} cache={sourceCible} /></span>}
         {/* T4-X8-011 — la conception, dite en entier : une phrase qui se replie, jamais coupée au bord de la carte. */}
         {cible?.conception && <span className="cal-pan-option-phrase" data-zone="conception-du-lead">{cible.conception}</span>}
         {/* Relecture E5 B1 — la conception se calcule (ou, R26-1, sa table de modules se relit) : jamais « 0 panneau ». */}

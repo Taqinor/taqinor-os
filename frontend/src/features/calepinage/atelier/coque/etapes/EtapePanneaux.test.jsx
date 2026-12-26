@@ -397,6 +397,8 @@ describe('étape Panneaux — panneau de droite', () => {
     rendre()
     const facture = screen.getByTestId('cal-panneaux-option-facture')
     await waitFor(() => expect(facture).toHaveTextContent('12 panneaux · 6,96 kWc · Factures du lead'))
+    // ACAL1829 — la source sort de la ligne dessinée (carte à 78 px) et reste lue ; la part s'abrège à l'œil seulement.
+    expect(within(facture).getByText('Factures du lead')).toHaveClass('sr-only')
     expect(facture.querySelector('[data-zone="conception-du-lead"]')).toBeNull()
   })
 
