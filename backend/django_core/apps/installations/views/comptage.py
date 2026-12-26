@@ -161,7 +161,8 @@ class SessionComptageViewSet(oa.CorpsObjetMixin, oa.JsonOnlyMixin, CompanyScoped
                 appliquer_ecarts_comptage(
                     company=request.user.company,
                     lignes=list(verrouillee.lignes.all()),
-                    user=request.user, reference=verrouillee.reference)
+                    user=request.user, reference=verrouillee.reference,
+                    emplacement=verrouillee.emplacement)
         session.refresh_from_db()
         return Response(self.get_serializer(session).data)
 
@@ -222,7 +223,8 @@ class ComptageLigneViewSet(oa.JsonOnlyMixin, viewsets.ModelViewSet):
             return {}
         from apps.stock.services import theorique_a_la_saisie
         return {'quantite_theorique': theorique_a_la_saisie(
-            session.company, getattr(produit, 'pk', produit))}
+            session.company, getattr(produit, 'pk', produit),
+            emplacement_id=session.emplacement_id)}
 
     def perform_create(self, serializer):
         self._check_parent(serializer)

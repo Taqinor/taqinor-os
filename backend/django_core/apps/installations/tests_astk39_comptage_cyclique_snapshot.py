@@ -20,8 +20,8 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.installations.models import ComptageLigne, SessionComptage
-from apps.stock.models import MouvementStock, Produit
-from apps.stock.services import record_stock_movement
+from apps.stock.models import EmplacementStock, MouvementStock, Produit, StockEmplacement
+from apps.stock.services import ensure_emplacements, record_stock_movement
 from authentication.models import Company
 
 User = get_user_model()
@@ -98,6 +98,21 @@ class ComptageCycliqueSnapshotSaisieTests(TestCase):
         self.assertEqual(mvt.quantite, 3)
         self.assertEqual(mvt.quantite_avant, 80)
         self.assertEqual(mvt.quantite_apres, 77)
+
+    def test_deux_lieux_comptage_juste_ecart_nul(self):
+        """ASTK279 — on compte un lieu contre SA quantité, pas le total."""
+        ensure_emplacements(self.company)
+        camionnette = EmplacementStock.objects.filter(
+            company=self.company, is_principal=False).first()
+        StockEmplacement.objects.create(
+            company=self.company, produit=self.produit, emplacement=camionnette, quantite=10)
+        self.session.emplacement = camionnette
+        self.session.save(update_fields=['emplacement'])
+        ligne = self._scenario(compte=10)
+        self.assertEqual((ligne.quantite_theorique, ligne.ecart), (10, 0))
+        self.produit.refresh_from_db()
+        self.assertEqual(self.produit.quantite_stock, 80)
+        self.assertFalse(self._ajustements().exists())
 
     def test_ajouter_ligne_corps_non_objet_400(self):
         """ERR-ENF11 (cron 41296444614) : corps 1.5 = AttributeError (500)."""
