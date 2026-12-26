@@ -9,6 +9,7 @@ from django.db.models.functions import Concat
 
 from core.scoping import visible_user_ids
 
+from .journal_series import series_des_poses
 from .lieux import lieu_servi
 from .models import (
     ContexteMouvement, EmplacementStock, GesteStock, LigneGeste, MouvementStock,
@@ -225,7 +226,7 @@ def _references_de_chantier(company, references):
     return {**trouves, **{f'RETOUR-{ref}': pk for ref, pk in trouves.items()}}
 
 
-def _ligne_mouvement(m, contexte, annule_par, principal):
+def _ligne_mouvement(m, contexte, annule_par, principal, series):
     T = MouvementStock.TypeMouvement
     deplace = m.type_mouvement == T.TRANSFERT
     lieu = contexte.emplacement if contexte and contexte.emplacement else principal
@@ -240,7 +241,7 @@ def _ligne_mouvement(m, contexte, annule_par, principal):
         'vers': lieu_servi(lieu) if entree else None,
         'deplace': deplace,
         'articles': [_article(m.produit, quantite, None if deplace else m.quantite_apres,
-                              (contexte.soldes if contexte else None) or [])],
+                              (contexte.soldes if contexte else None) or [], series)],
         'annulable': mouvement_annulable(m, annule_par),
         'annulee_par': _cle(MOUVEMENT, annule_par),
         'annule_ligne': _cle(MOUVEMENT, contexte.annulation_de_id if contexte else None),
@@ -299,6 +300,7 @@ def lignes_du_journal(company, page):
     vidages = {pk: reference_du_vidage(t.note) for pk, t in transferts.items()}
     par_reference = _references_de_chantier(
         company, [*(m.reference for m in mouvements.values()), *vidages.values()])
+    series = series_des_poses(company, mouvements.values())
     chantier_de = {(GESTE, pk): g.installation_id for pk, g in gestes.items()}
     chantier_de.update({(TRANSFERT, pk): par_reference.get(vidages[pk] or t.reference)
                         for pk, t in transferts.items()})
@@ -317,7 +319,8 @@ def lignes_du_journal(company, page):
         origine, pk = r['origine'], r['ident']
         if origine == MOUVEMENT:
             objet = mouvements[pk]
-            corps = _ligne_mouvement(objet, contextes.get(pk), annules.get(pk), principal)
+            corps = _ligne_mouvement(
+                objet, contextes.get(pk), annules.get(pk), principal, series.get(pk))
         else:
             objet = gestes[pk] if origine == GESTE else transferts[pk]
             corps = _ligne_geste(objet) if origine == GESTE else _ligne_transfert(objet, r['nature'])
