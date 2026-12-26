@@ -39,11 +39,15 @@ def _saisis(reception):
     return (detail.saisie or {}).get('autres') or [] if detail else []
 
 
-def autres_gardes(reception):
+def saisie_gardee(reception):
     """La saisie, relue en base (l'instance en main peut dater d'avant)."""
     detail = DetailReception.objects.filter(
         company=reception.company, reception=reception).first()
-    return (detail.saisie or {}).get('autres') or [] if detail else []
+    return detail.saisie or {} if detail else {}
+
+
+def autres_gardes(reception):
+    return saisie_gardee(reception).get('autres') or []
 
 
 def noms_des_autres(company, receptions):

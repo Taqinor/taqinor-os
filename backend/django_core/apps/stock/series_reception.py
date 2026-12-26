@@ -6,7 +6,7 @@ numéro déjà en stock ne se reçoit pas une seconde fois. Aucun prix.
 """
 from rest_framework import serializers
 
-from .autres_reception import autres_gardes
+from .autres_reception import autres_gardes, saisie_gardee
 from .erreurs_achats import EtatIncompatible
 from .models import Produit
 
@@ -37,12 +37,19 @@ def saisies_recues(bon_commande, saisie):
     return sortie + _des_autres(saisie.get('autres') or [])
 
 
+def series_en_trop(reception):
+    """``{ligne de réception: numéros}`` comptés au-delà du reste dû."""
+    return {int(pk): numeros for pk, numeros in (
+        saisie_gardee(reception).get('series_en_trop') or {}).items()}
+
+
 def saisies_gardees(reception):
     """La même liste, lue sur la réception enregistrée."""
-    sortie = []
+    sortie, en_trop = [], series_en_trop(reception)
     for ligne in reception.lignes.select_related('ligne_commande').prefetch_related('abimes'):
         article = _article(ligne.ligne_commande)
-        sortie.append(('lignes', article, _propres(ligne.numeros_serie)))
+        sortie += [('lignes', article, _propres(ligne.numeros_serie)),
+                   ('lignes', article, en_trop.get(ligne.pk, []))]
         sortie += [('abimes', article, _propres(a.numeros_serie)) for a in ligne.abimes.all()]
     return sortie + _des_autres(autres_gardes(reception))
 

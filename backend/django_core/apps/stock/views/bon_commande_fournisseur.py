@@ -810,7 +810,7 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
         from ..services import (
             convertir_en_unites_stock, resoudre_conditionnement,
         )
-        plan, series_en_trop = [], []
+        plan = []
         for rec in saisie['receptions']:
             ligne = lignes.get(rec['ligne'])
             # ASTK2 — une ligne (héritée) pointant le produit d'une autre
@@ -846,7 +846,7 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
             motif_series = motif_series_en_trop(len(series), compte)
             if motif_series:
                 return Response({'detail': motif_series}, status=status.HTTP_400_BAD_REQUEST)
-            series_en_trop += series[qte:]  # leurs unités n'entrent pas
+            rec['series_en_trop'] = series[qte:]  # leurs unités n'entrent pas
             if compte > 0 or rec.get('abimes'):
                 plan.append((ligne, compte, series[:qte], (rec.get('numero_lot') or '').strip() or None,
                              rec.get('date_peremption')))  # AAPV39
@@ -873,7 +873,7 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
                         statut=ReceptionFournisseur.Statut.BROUILLON,
                         date_reception=today, recu_par=request.user,
                         created_by=request.user,
-                        note=note_reception(bc, saisie.get('note'), series_en_trop))
+                        note=note_reception(bc, saisie))
 
                 reception = create_with_reference(
                     ReceptionFournisseur, 'REC', bc.company, _creer)

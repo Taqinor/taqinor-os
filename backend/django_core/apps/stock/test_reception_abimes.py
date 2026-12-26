@@ -417,6 +417,38 @@ class ReceptionAbimesTests(_Gestes, TestCase):
             trancher(second, 'garder', self.user)
         self.assertEqual(self._stock(autre), 1)
 
+    def _en_trop(self, *numeros, reste=2):
+        """Reçoit ``numeros`` sur une ligne dont il reste ``reste`` : (réponse, point)."""
+        bc, ligne, produit = self._bcf(reste)
+        if getattr(self, 'panneau', None):
+            ligne.produit = produit = self.panneau
+            ligne.save(update_fields=['produit'])
+        self.panneau = produit
+        recue = self._recevoir_series(bc, ligne, list(numeros))
+        return recue, PointAVerifier.objects.filter(
+            reception__bon_commande=bc, produit=produit).first()
+
+    def test_trop_recu_garde_entre_avec_ses_numeros(self):
+        def registre():
+            return set(series_en_stock(
+                self.company, self.panneau.pk, ['T1', 'T2', 'T3', 'T4', 'U1', 'U2', 'U3']))
+        recue, point = self._en_trop('T1', 'T2', 'T3', 'T4')
+        self.assertEqual(recue.status_code, 200, recue.content)
+        _recue, a_rendre = self._en_trop('U1', 'U2', 'U3')
+        _recue, en_double = self._en_trop('U4', 'T3', reste=1)
+        self.assertEqual(registre(), {'T1', 'T2', 'U1', 'U2'})
+        trancher(a_rendre, 'rendre', self.user)
+        self.assertEqual(registre(), {'T1', 'T2', 'U1', 'U2'})
+        trancher(point, 'garder', self.user)
+        self.assertEqual(registre(), {'T1', 'T2', 'T3', 'T4', 'U1', 'U2'})
+        with self.assertRaisesMessage(ConflitEtat, 'T3 déjà en stock'):
+            trancher(en_double, 'garder', self.user)
+        self.assertEqual(self._stock(self.panneau), 7)
+        # Un numéro déjà en stock est refusé dès la réception, même en trop.
+        refus, point = self._en_trop('V1', 'T4', reste=1)
+        self.assertEqual((refus.status_code, point), (409, None), refus.content)
+        self.assertIn('T4 déjà en stock', refus.data['detail'])
+
     def test_livraison_qui_ne_contient_que_autre_chose(self):
         """Rien de commandé n'est arrivé : `receptions` ou `lignes` vides, si
         `autres` dit ce qui est là ; sinon 400 comme avant."""

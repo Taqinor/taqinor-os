@@ -69,7 +69,8 @@ class DetailReception(TenantModel):
     modifiee_le = models.DateTimeField(
         null=True, blank=True, verbose_name='Modifiée le')
     # « par » : auteur de la dernière saisie ; « autres » : articles arrivés
-    # sans être commandés.
+    # sans être commandés ; « series_en_trop » : par ligne de réception, les
+    # numéros de série comptés au-delà du reste dû.
     saisie = models.JSONField(
         default=dict, blank=True, verbose_name='Saisie complémentaire')
 

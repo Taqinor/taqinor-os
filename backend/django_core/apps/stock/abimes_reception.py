@@ -212,12 +212,16 @@ def enregistrer_a_la_reception(reception, saisie):
     detail = poser_detail(reception, saisie.get('numero_bon'),
                           par=reception.created_by, autres=autres)
     lignes = list(reception.lignes.order_by('pk'))
+    en_trop = {}
     for rec in saisie['receptions']:
-        if not rec.get('abimes'):
+        if not rec.get('abimes') and not rec.get('series_en_trop'):
             continue
         ligne = next(lg for lg in lignes if lg.ligne_commande_id == rec['ligne'])
         lignes.remove(ligne)
-        poser_abime(ligne, rec['abimes'])
+        poser_abime(ligne, rec.get('abimes'), detail=detail)
+        en_trop[str(ligne.pk)] = _series(rec.get('series_en_trop'))
+    detail.saisie = {**detail.saisie, 'series_en_trop': en_trop}
+    detail.save(update_fields=['saisie', 'updated_at'])
     refuser_repetitions(saisies_recues(reception.bon_commande, saisie))
     if saisie.get('brouillon'):
         remplacer_brouillon(

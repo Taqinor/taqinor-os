@@ -36,6 +36,7 @@ from .serializers import (
 )
 from .series_reception import (
     numeros_hors_commande, refuser_deja_en_stock, refuser_repetitions, saisies_gardees,
+    series_en_trop,
 )
 from .services_verrous import verrouiller_commande
 
@@ -86,11 +87,26 @@ def lignes_trop_recu(reception, noms=None):
     """Le trop-reçu d'une réception confirmée ; liste vide s'il n'y en a pas."""
     if reception.statut != ReceptionFournisseur.Statut.CONFIRME:
         return []
-    points = sorted(
-        (p for p in reception.points_a_verifier.all() if p.type == PointAVerifier.Type.TROP_RECU),
-        key=lambda p: p.pk)
+    points = _points_de(reception)
     if not points:
         return []
+    sortie = [{
+        'produit_id': ligne.produit_id, 'nom': ligne.produit.nom,
+        'attendu': ligne.quantite_appliquee, 'compte': ligne.quantite,
+        'entre': ligne.quantite_appliquee, 'en_trop': point.quantite, 'point_id': point.pk,
+    } for ligne, point in _lignes_et_points(reception, points)]
+    return sortie + lignes_autres(reception, points, noms)
+
+
+def _points_de(reception):
+    return sorted(
+        (p for p in reception.points_a_verifier.all() if p.type == PointAVerifier.Type.TROP_RECU),
+        key=lambda p: p.pk)
+
+
+def _lignes_et_points(reception, points):
+    """[(ligne en trop, son point)] ; les points reconnus sont retirés de
+    ``points`` : il n'y reste que ceux des articles non commandés."""
     sortie = []
     for ligne in sorted(reception.lignes.all(), key=lambda lg: lg.pk):
         en_trop = _surplus(ligne)
@@ -99,11 +115,16 @@ def lignes_trop_recu(reception, noms=None):
         if point is None:
             continue
         points.remove(point)
-        sortie.append({
-            'produit_id': ligne.produit_id, 'nom': ligne.produit.nom,
-            'attendu': ligne.quantite_appliquee, 'compte': ligne.quantite,
-            'entre': ligne.quantite_appliquee, 'en_trop': en_trop, 'point_id': point.pk})
-    return sortie + lignes_autres(reception, points, noms)
+        sortie.append((ligne, point))
+    return sortie
+
+
+def _numeros_du_surplus(point, reception):
+    """Les numéros de série saisis pour ce surplus, au plus un par unité."""
+    for ligne, candidat in _lignes_et_points(reception, _points_de(reception)):
+        if candidat.pk == point.pk:
+            return series_en_trop(reception).get(ligne.pk, [])[-point.quantite:]
+    return numeros_hors_commande(reception, point.produit_id)
 
 
 @extend_schema_serializer(component_name='LigneReceptionFournisseur')
@@ -256,10 +277,11 @@ class BcfRecevoirAvecNoteCorps(BcfRecevoirCorps):
         return super().validate(attrs)
 
 
-def note_reception(bon_commande, note, series_en_trop):
+def note_reception(bon_commande, saisie):
     """La note de la réception : son origine, la saisie, puis les numéros de
     série comptés en trop (non enregistrés : leurs unités ne sont pas entrées)."""
-    lignes = [f'Réception par le BCF {bon_commande.reference}', (note or '').strip()]
+    lignes = [f'Réception par le BCF {bon_commande.reference}', (saisie.get('note') or '').strip()]
+    series_en_trop = [n for rec in saisie['receptions'] for n in rec.get('series_en_trop') or []]
     if series_en_trop:
         lignes.append('Numéros de série en trop, non enregistrés : ' + ', '.join(series_en_trop))
     return '\n'.join(ligne for ligne in lignes if ligne)
@@ -337,7 +359,7 @@ def _entrer(point, reception, user):
     from apps.installations.series_reception import enregistrer_series
     company, bc = point.company, reception.bon_commande
     produit = Produit.objects.select_for_update().get(pk=point.produit_id, company=company)
-    numeros = numeros_hors_commande(reception, produit.pk)
+    numeros = _numeros_du_surplus(point, reception)
     refuser_deja_en_stock(company, produit.pk, numeros)
     avant, qte = produit.quantite_stock, point.quantite
     mouvement = record_stock_movement(
