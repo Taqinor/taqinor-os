@@ -10,6 +10,8 @@ describe('genreArticle', () => {
     [{ nom: 'Crochet de toit pour tuile' }, 'crochet'],
     [{ nom: 'Jinko Tiger Neo', categorie: { nom: 'Divers', type_equipement: 'panneau' } }, 'panneau'],
     [{ nom: 'SUN2000-6KTL', categorie: { nom: 'Onduleurs réseau' } }, 'onduleur'],
+    [{ nom: 'Onduleur hybride Deye 12 kW' }, 'onduleur'],
+    [{ nom: 'Bride de fixation' }, 'crochet'],
     [{ nom: 'Transport' }, null],
     [null, null],
   ])('%j → %s', (produit, genre) => expect(genreArticle(produit)).toBe(genre))
