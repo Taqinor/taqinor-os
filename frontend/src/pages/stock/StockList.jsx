@@ -754,7 +754,7 @@ export default function StockList() {
   const canDelete = useIsAdmin()
   // ADRG106 — « Supprimer » suit la route (PeutSupprimerStock) : administrateur ou `stock_supprimer`.
   const peutSupprimer = useHasPermission('stock_supprimer') || canDelete
-  const peutMouvement = usePeutEcrireStock('stock_mouvement')  // ADRG107 — « Mettre au rebut » suit sa route
+  const peutMouvement = usePeutEcrireStock('stock_magasin')  // ADRG107 — « Mettre au rebut » suit sa route
   const peutTransferer = usePeutEcrireStock('stock_magasin')  // ASTK283 — « Transférer » aussi
   // QG5 — la CRÉATION de produit est restreinte à Directeur + Commercial
   // responsable (UX miroir de la garde backend QG4) ; canWrite reste pour la
