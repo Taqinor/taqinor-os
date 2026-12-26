@@ -19,7 +19,7 @@ export default function useGeste(onFait, suivi) {
   const cles = clesDe(`${user?.active_company_id ?? user?.company_id ?? ''}:${user?.id ?? ''}`)
   const [memoire] = useState(() => new Map())
   const [enCours, setEnCours] = useState(false)
-  const [refus, setRefus] = useState(null) // { phrases, montre }
+  const [refus, setRefus] = useState(null) // { phrases, montre, lignes } — `lignes` : les chiffres servis d'un 409
   const passage = usePassage({ concerne: () => false, ...suivi, occupe: enCours })
   const enFile = (cle) => gardes.some((g) => g.cle === cle)
 
@@ -67,7 +67,7 @@ export default function useGeste(onFait, suivi) {
           const phrases = depassement && d.lignes?.length ? d.lignes.map((l) => l.message || d.detail)
             : [d?.detail || frenchError(err, "Le serveur n'a pas répondu. Réessayez.")]
           if (passes) phrases.push(`${passes} article${passes > 1 ? 's sont déjà passés' : ' est déjà passé'} et ne repartir${passes > 1 ? 'ont' : 'a'} pas.`)
-          setRefus({ phrases, montre: depassement ? empreinte(e) : null })
+          setRefus({ phrases, montre: depassement ? empreinte(e) : null, lignes: depassement ? d.lignes : undefined })
           return
         }
         passes += e.corps.lignes?.length ?? 1
@@ -76,5 +76,7 @@ export default function useGeste(onFait, suivi) {
       onFait?.({ garde: gardees.length > 0, cles: gardees, donnees: reponses.map((r) => r?.donnees).filter(Boolean) })
     } finally { setEnCours(false) }
   }
-  return { lancer, avant, enCours, refus, passage }
+  /** Le disponible que le serveur vient d'opposer pour cet article. */
+  const servi = (produit) => refus?.lignes?.find((l) => l.produit_id === produit)?.disponible
+  return { lancer, avant, enCours, refus, servi, passage }
 }

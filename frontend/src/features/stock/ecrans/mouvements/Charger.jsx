@@ -54,26 +54,29 @@ export default function Charger({ auj, aujLu, chantier, article, onChantier, pro
   const lire = useCallback(() => (id ? lectures.aCharger(id) : Promise.resolve(null)), [id])
   const lu = useLecture(lire)
   const d = lu.donnees
-  const [etat, setEtat] = useState({ source: null, article: null, lignes: [], remis: '' })
+  const [etat, setEtat] = useState({ source: null, article: null, lignes: [], remis: '', choisie: '' })
   const p = produits.find((x) => String(x.id) === String(article))
   if (d && (etat.source !== d || etat.article !== (p?.id ?? null))) {
     const base = etat.source === d ? etat.lignes : d.lignes.map((l) => ({
       ...l, quantite: String(Number(l.quantite)), numeros: l.numeros_serie || [], attendue: l.numeros_serie?.length > 0,
     }))
     setEtat({
-      source: d, article: p?.id ?? null, remis: etat.source === d ? etat.remis : '',
+      source: d, article: p?.id ?? null, remis: etat.source === d ? etat.remis : '', choisie: etat.source === d ? etat.choisie : '',
       lignes: p && !base.some((x) => x.produit_id === p.id) ? [...base, ligneDe(p)] : base,
     })
   }
-  const { lignes, remis } = etat
+  const { lignes, remis, choisie } = etat
   const setLignes = (f) => setEtat((x) => ({ ...x, lignes: f(x.lignes) }))
   const setRemis = (v) => setEtat((x) => ({ ...x, remis: v }))
   const ajouter = (x) => setLignes((l) => (l.some((y) => y.produit_id === x.id) ? l : [...l, ligneDe(x)]))
 
   const vans = lieux.filter((l) => l.est_camionnette)
   const personne = remis || d?.equipe || ''
-  const van = (remis && vans.find((v) => nomDe(v) === remis)) || d?.camionnette || null
-  const noms = [...new Set([d?.equipe, ...vans.map(nomDe), ...personnes.map((p) => prenom({ nom: p.mot }))].filter(Boolean))]
+  // Une camionnette choisie à part ne touche pas à « Remis à » : le geste garde le nom de la personne.
+  const van = vans.find((v) => String(v.id) === choisie) || (remis && vans.find((v) => nomDe(v) === remis)) || d?.camionnette || null
+  const aChoisir = Boolean(d && !d.camionnette && (!van || choisie))
+  const noms = [...new Set([d?.equipe, ...vans.filter((v) => v.equipe?.nom || v.nom.includes(' ')).map(nomDe),
+    ...personnes.map((p) => prenom({ nom: p.mot }))].filter(Boolean))]
 
   const aPartir = lignes.filter((l) => qte(l.quantite) > 0)
   const geste = useGeste(({ garde, cles, donnees }) => onFait({
@@ -131,7 +134,7 @@ export default function Charger({ auj, aujLu, chantier, article, onChantier, pro
         {lu.chargement || lu.erreur ? <EtatLecture chargement={lu.chargement} erreur={lu.erreur} relire={geste.passage.reessayer || lu.relire} /> : null}
         <ul className="mv-saisies">
           {lignes.map((l, i) => (
-            <LigneSaisie key={l.produit_id} ligne={l} onQuantite={(v) => changer(i, 'quantite', v)}
+            <LigneSaisie key={l.produit_id} ligne={l} servi={geste.servi(l.produit_id)} onQuantite={(v) => changer(i, 'quantite', v)}
               onRetirer={() => setLignes((x) => x.filter((_, k) => k !== i))}>
               {l.attendue ? <Serie numeros={l.numeros} onChanger={(v) => changer(i, 'numeros', v)} /> : null}
             </LigneSaisie>
@@ -149,9 +152,24 @@ export default function Charger({ auj, aujLu, chantier, article, onChantier, pro
           </select>
         </span>
       </label>
+      {aChoisir ? (
+        <>
+          <p className="mv-refus" role="status">
+            Aucune camionnette n&apos;est connue pour {d.equipe || 'ce chantier'} : choisissez celle qui part.
+          </p>
+          <label className="mv-remis">
+            <b>Camionnette</b>
+            <select value={choisie} onChange={(e) => setEtat((x) => ({ ...x, choisie: e.target.value }))}>
+              <option value="">Choisir</option>
+              {vans.map((v) => <option key={v.id} value={v.id}>{v.nom}</option>)}
+            </select>
+          </label>
+        </>
+      ) : null}
       <p className="mv-rappel"><b>Le total ne change pas.</b><br />Le matériel sortira du stock à la pose.</p>
       <Pied geste={geste} titre="Charger" envois={envois} pret={Boolean(id && van && aPartir.length)}
-        libelle={aVerifier ? `Charger ${n}, ${aVerifier} à vérifier` : `Charger ${n}`} />
+        libelle={d && !van ? `Charger ${n} : choisissez la camionnette`
+          : aVerifier ? `Charger ${n}, ${aVerifier} à vérifier` : `Charger ${n}`} />
     </>
   )
 }

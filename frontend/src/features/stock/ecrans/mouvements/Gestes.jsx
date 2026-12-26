@@ -5,8 +5,8 @@ import Icone from '../../dessin/Icone'
 import { adresses, lectures } from '../../commun/api'
 import useLecture from '../../commun/useLecture'
 import { EtatLecture } from '../../commun/Pieces'
-import { jour, lieu, quantite } from '../../commun/mots'
-import { cleJour, motArticle, nombre } from './journal'
+import { compte, jour, libre as auPlusZero, lieu, nombreCourtDe, quantite } from '../../commun/mots'
+import { cleJour, nombre } from './journal'
 import { Ajout, LigneSaisie } from './articles'
 import { auDepot, ligneDe, qte } from './lignesGeste'
 import useGeste from './useGeste'
@@ -31,11 +31,12 @@ function useLignes(produits, article) {
   }
 }
 
-function Saisies({ s, produits, reste }) {
+function Saisies({ s, produits, reste, servi }) {
   return (
     <>
       <ul className="mv-saisies">
-        {s.lignes.map((l, i) => <LigneSaisie key={l.produit_id} ligne={l} reste={reste} onQuantite={(v) => s.changer(i, v)} onRetirer={() => s.retirer(i)} />)}
+        {s.lignes.map((l, i) => <LigneSaisie key={l.produit_id} reste={reste} servi={servi?.(l.produit_id)}
+          ligne={{ ...l, dispo: auPlusZero(l.produit?.quantite_disponible).disponible }} onQuantite={(v) => s.changer(i, v)} onRetirer={() => s.retirer(i)} />)}
       </ul>
       <Ajout produits={produits} onAjouter={s.ajouter} />
     </>
@@ -84,7 +85,7 @@ export function Sortir({ auj, chantier, article, produits, onFait, onEcrit, onCh
       <label className="mv-remis"><b>Référence</b><input type="text" value={reference} onChange={(e) => setReference(e.target.value)} /></label>
       {choisi?.installation.date_pose >= cleJour()
         ? <button type="button" className="mv-lien" onClick={() => onCharger(installation)}>Charger plutôt la camionnette</button> : null}
-      <div className="mv-corps"><Saisies s={s} produits={produits} /></div>
+      <div className="mv-corps"><Saisies s={s} produits={produits} servi={geste.servi} /></div>
       <p className="mv-rappel">Ce matériel quitte le stock tout de suite.</p>
       <Pied geste={geste} titre="Sortir" envois={envois} pret={partent.length > 0} libelle={`Sortir ${pluriel(partent.length)}`} />
     </>
@@ -156,7 +157,9 @@ export function Rendre({ chantier, onFait, onEcrit, tenues }) {
           </li>
         ))}
       </ul>
-    ) : <p className="st-etat">Aucune camionnette n&apos;a de matériel à rendre.</p>}</>
+    ) : (
+      <p className="st-etat">{parti.sources.length ? 'Plus rien à rendre.' : "Aucun retour attendu : aucune pose n'a commencé."}</p>
+    )}</>
   }
   return (
     <>
@@ -206,7 +209,8 @@ export function Recevoir({ auj, aujLu, article, produits, onFait, onEcrit, tenue
     url: adresses.mouvement,
     corps: { produit: l.produit_id, type_mouvement: 'entree', quantite: qte(l.quantite), note: raison.trim() },
   }))
-  const livraisons = auj?.livraisons || []
+  // Les commandes en retard d'abord : ce sont elles qu'on attend le plus.
+  const livraisons = [...(auj?.en_retard || []), ...(auj?.livraisons || [])]
   return (
     <>
       <div className="mv-corps">
@@ -218,8 +222,9 @@ export function Recevoir({ auj, aujLu, article, produits, onFait, onEcrit, tenue
             <li key={l.bon_commande_id}>
               <Link to={`/stock/recevoir?commande=${l.bon_commande_id}`}>
                 <Icone nom="boite" taille={20} />
-                {[l.fournisseur, l.articles.map((a) => `${nombre(a.reste)} ${motArticle(a.nom) || a.nom}`).join(', '),
-                  l.date_prevue ? jour(l.date_prevue, { relatif: true, auj: cleJour() }) : ''].filter(Boolean).join(' · ')}
+                {[l.fournisseur, l.articles.map((a) => nombreCourtDe(a.reste, a)).join(', '),
+                  l.date_prevue ? jour(l.date_prevue, { relatif: true, auj: cleJour() }) : '',
+                  l.jours_de_retard > 0 ? `${compte(l.jours_de_retard, 'jour')} de retard` : ''].filter(Boolean).join(' · ')}
               </Link>
             </li>
           ))}

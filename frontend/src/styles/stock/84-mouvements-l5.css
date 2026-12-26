@@ -33,6 +33,11 @@
 .stock-l5 .mv-ligne { height: 44px; box-shadow: inset 0 -1px 0 rgb(12 19 53 / .07); }
 .stock-l5 .mv-jour > .mv-ligne:last-child, .stock-l5 .mv-jour > .mv-paire:last-child .mv-ligne:last-child { box-shadow: none; }
 .stock-l5 .mv-journal--serre .mv-ligne { height: 36px; }
+/* Un geste de plusieurs articles : la ligne grandit avec eux au lieu de recouvrir ses voisines. */
+.stock-l5 .mv-journal .mv-ligne.mv-ligne--multi { height: auto; min-height: 44px; }
+.stock-l5 .mv-journal--serre .mv-ligne.mv-ligne--multi { min-height: 36px; }
+.stock-l5 .mv-ligne .mv-multi:first-child { padding-top: 4px; }
+.stock-l5 .mv-ligne .mv-multi:last-child { padding-bottom: 4px; }
 .stock-l5 .mv-heure, .stock-l5 .mv-par { font-size: 13px; color: var(--st-texte-2); white-space: nowrap; overflow: hidden; }
 .stock-l5 .mv-genre { display: flex; align-items: center; gap: 8px; font-weight: 500; white-space: nowrap; }
 .stock-l5 .mv-vignettes { display: flex; width: 32px; }
@@ -48,6 +53,8 @@
 .stock-l5 .mv-tout small { font-family: var(--st-police); font-size: 13px; font-weight: 400; color: var(--st-texte-2); }
 .stock-l5 .mv-ligne .mv-multi { display: block; font-family: var(--st-police); font-size: 13px; line-height: 17px; font-weight: 400; color: var(--st-texte-2); }
 .stock-l5 .mv-ligne .mv-tout .mv-multi { color: var(--st-texte); }
+.stock-l5 .mv-ligne .mv-qte .mv-multi { overflow: hidden; text-overflow: ellipsis; }
+.stock-l5 .mv-tout .mv-manque { display: block; font-size: 12px; line-height: 14px; white-space: nowrap; }
 .stock-l5 .mv-ligne .mv-qte .mv-multi b { font-family: var(--st-police); font-size: 13px; color: var(--st-texte); }
 .stock-l5 .mv-fin { display: flex; justify-content: flex-end; white-space: nowrap; }
 .stock-l5 .mv-annulee-a { padding-right: 4px; font-size: 12px; color: var(--st-texte-2); }

@@ -1,9 +1,12 @@
+/* global process */
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 import { exporterJournal, lectures } from '../commun/api'
 import { ajouter, article, charge, deux, monter, preparer } from '../../../test/mouvementsStockHarness'
-import { envoyer, garder } from '../../../test/mouvementsStockMocks'
+import { envoyer, garder, publier } from '../../../test/mouvementsStockMocks'
 
 vi.mock('../../pwa/BarcodeScanner', async () => (await import('../../../test/mouvementsStockMocks')).scanner)
 vi.mock('../../../api/stockApi', async () => (await import('../../../test/mouvementsStockMocks')).stockApi)
@@ -210,5 +213,92 @@ describe('Mouvements — verdict', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Charger 1 article/ }))
     expect((await screen.findByRole('status')).textContent).toContain('chargée · 1 article')
     expect(screen.getByRole('status').textContent).not.toContain('1 articles')
+  })
+})
+
+/* Le journal avec un seul geste, aux articles donnés. */
+const journalDe = (...articles) => {
+  const j = exempleContrat('stock', 'journal_stock')
+  const geste = j.results[0]
+  lectures.journal.mockResolvedValue({ ...j, next: null, results: [{ ...geste, articles: articles.map((a) => ({ ...geste.articles[0], ...a })) }] })
+}
+const table = () => screen.getByRole('table', { name: 'Mouvements' })
+
+describe('Mouvements — défauts vus contre un vrai serveur', () => {
+  it('un geste de plusieurs articles grandit avec ses lignes et accorde chaque nom', async () => {
+    journalDe({ produit_id: 1, nom: 'Panneau Jinko 710 Wc', nom_court: '', quantite: 1 },
+      { produit_id: 2, nom: 'Connecteur MC4', nom_court: '', quantite: 40 })
+    monter('/stock/mouvements')
+    await waitFor(() => expect(table().textContent).toContain('40 connecteurs'))
+    expect(table().textContent).toContain('1 panneau')
+    const css = readFileSync(resolve(process.cwd(), 'src/styles/stock/84-mouvements-l5.css'), 'utf8')
+    expect(css).toMatch(/\.mv-ligne\.mv-ligne--multi \{ height: auto; min-height: 44px; \}/)
+    expect(table().querySelector('.mv-ligne--multi')).toBeTruthy()
+  })
+
+  it('« En tout après » négatif se lit « 0, il en manque 3 », jamais 3', async () => {
+    journalDe({ en_tout: -3, unite: 'u' })
+    monter('/stock/mouvements')
+    await waitFor(() => expect(table().textContent).toContain('0, il en manque 3'))
+  })
+
+  it('« Mettre N » propose le disponible, puis le chiffre du serveur, avec un seul refus', async () => {
+    lectures.produits.mockResolvedValue({ results: [article(1, 'Câble A', { quantite_disponible: 2 })] })
+    envoyer.mockRejectedValue({ response: { data: { code: 'depassement', lignes: [{ produit_id: 1, disponible: 1, message: 'Trop.' }] } } })
+    monter('/stock/mouvements?geste=sortir')
+    await ajouter(1)
+    fireEvent.change(screen.getByLabelText('Quantité de Câble A'), { target: { value: '3' } })
+    expect(screen.getByRole('button', { name: 'Mettre 2' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Sortir 1 article' }))
+    await screen.findByText('Trop.')
+    expect(screen.getByRole('button', { name: 'Mettre 1' })).toBeTruthy()
+    expect(screen.queryByText(/Il n'y en a que/)).toBeNull()
+  })
+
+  it('Recevoir liste d’abord les commandes en retard, avec le retard', async () => {
+    monter('/stock/mouvements?geste=recevoir')
+    const liens = () => screen.getAllByRole('link').filter((a) => a.getAttribute('href')?.startsWith('/stock/recevoir?commande='))
+    await waitFor(() => expect(liens()).toHaveLength(2))
+    expect(liens()[0].textContent).toContain('Pompes du Sud')
+    expect(liens()[0].textContent).toContain('4 jours de retard')
+  })
+
+  it('sans camionnette connue, le bouton le dit, on la choisit, « Remis à » garde la personne', async () => {
+    lectures.aCharger.mockResolvedValue({ ...charge, camionnette: null, equipe: 'Youssef Technicien' })
+    lectures.lieux.mockResolvedValue([{ id: 9, nom: 'Camionnette 2', est_camionnette: true }])
+    monter('/stock/mouvements?geste=charger&chantier=41')
+    expect((await screen.findByRole('button', { name: /choisissez la camionnette$/ })).disabled).toBe(true)
+    await screen.findByRole('option', { name: 'Camionnette 2' })
+    fireEvent.change(screen.getByLabelText('Camionnette'), { target: { value: '9' } })
+    fireEvent.click(screen.getByRole('button', { name: /^Charger 2 articles/ }))
+    await waitFor(() => expect(envoyer).toHaveBeenCalled())
+    expect(envoyer.mock.calls[0][0].corps).toMatchObject({ destination: 9, remis_a: 'Youssef Technicien' })
+  })
+
+  it('avant toute pose, Rendre n’affirme rien sur les camionnettes', async () => {
+    lectures.aRendre.mockResolvedValue([])
+    monter('/stock/mouvements?geste=rendre')
+    expect(await screen.findByText("Aucun retour attendu : aucune pose n'a commencé.")).toBeTruthy()
+  })
+
+  it('le lien « Tout l’historique » (`article=`) filtre le journal sur cet article', async () => {
+    monter('/stock/mouvements?article=5')
+    await waitFor(() => expect(lectures.journal).toHaveBeenCalledWith(expect.objectContaining({ produit: '5' })))
+  })
+
+  it('« unité » ne suit pas un nombre de pièces', async () => {
+    lectures.produits.mockResolvedValue({ results: [article(1, 'Onduleur 6 kW', { unite_stock: 'unité' })] })
+    monter('/stock/mouvements?geste=sortir')
+    await ajouter(1)
+    expect(screen.getByLabelText('Quantité de Onduleur 6 kW').closest('label').textContent).toBe('')
+  })
+
+  it('« Annulation en attente d’envoi. » disparaît quand elle est passée', async () => {
+    garder()
+    monter('/stock/mouvements')
+    fireEvent.click((await screen.findAllByRole('button', { name: /^Annuler/ }))[0])
+    expect(await screen.findByText("Annulation en attente d'envoi.")).toBeTruthy()
+    act(() => publier([]))
+    await waitFor(() => expect(screen.queryByText("Annulation en attente d'envoi.")).toBeNull())
   })
 })
