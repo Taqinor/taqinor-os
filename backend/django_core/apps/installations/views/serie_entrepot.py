@@ -15,7 +15,7 @@ from authentication.permissions import LectureDuModule, IsResponsableOrAdmin
 from core.viewsets import CompanyScopedModelViewSet
 
 from ..models import SerieEntrepot, Installation
-from ..serializers import SerieEntrepotSerializer
+from ..serializers_series import SerieNommeeSerializer
 from . import _openapi as oa
 
 READ_ACTIONS = ['list', 'retrieve']
@@ -26,8 +26,8 @@ class SerieEntrepotViewSet(oa.JsonOnlyMixin, CompanyScopedModelViewSet):
     responsable/admin. Filtrable par `produit`, `statut`, `numero_serie`,
     `bin`, `emplacement`."""
     queryset = SerieEntrepot.objects.select_related(
-        'produit', 'emplacement', 'bin', 'installation', 'created_by').all()
-    serializer_class = SerieEntrepotSerializer
+        'produit', 'emplacement', 'bin', 'installation__client', 'created_by').all()
+    serializer_class = SerieNommeeSerializer
 
     def get_permissions(self):
         if self.action in READ_ACTIONS:
