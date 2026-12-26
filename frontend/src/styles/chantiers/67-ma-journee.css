@@ -155,6 +155,10 @@
   flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
 }
 .chantiers-v2 .ch-journee__ligne--charge { min-height: 48px; gap: 12px; padding: 0 4px 0 12px; }
+/* Passe 3 — des noms d'articles sur deux lignes tiennent en 55 px : la page garde la forme de la maquette
+   (carte de 212 px) au lieu de se resserrer pour 5 px de trop au-dessus du pied. */
+.chantiers-v2 .ch-journee__ligne--charge .ch-journee__petit { padding-top: 1px; line-height: 17px; }
+.chantiers-v2 .ch-journee__ligne--charge .ch-journee__charge { padding-bottom: 1px; line-height: 18px; }
 /* Lot 3 (comparaison à la maquette) — le filet entre deux lignes part APRÈS la
    tuile (64 px), il ne traverse pas la carte ; chevron en texte-3. */
 .chantiers-v2 .ch-journee__ligne { position: relative; }
