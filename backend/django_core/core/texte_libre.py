@@ -553,4 +553,4 @@ class RechercheSansMontant(SearchFilter):
             super().filter_queryset(request, queryset, view),
             self.get_search_terms(request),
             [c.lstrip('^=@$') for c in self.get_search_fields(view, request) or ()],
-            request.user)
+            getattr(request, '_user', None))  # compte déjà résolu par DRF
