@@ -3,7 +3,7 @@
 .stock-l5 .st-num h1, .stock-l5 .st-num h2, .stock-l5 .st-num p, .stock-l5 .st-num ul, .stock-l5 .st-num ol { margin: 0; padding: 0; list-style: none; }
 .stock-l5 .st-num h2 { font: 600 20px/28px var(--st-titre); letter-spacing: -0.01em; }
 .stock-l5 .st-num button, .stock-l5 .st-num a { font-family: var(--st-police); cursor: pointer; }
-.stock-l5 .st-bouton.st-num__article { height: 44px; display: inline-flex; align-items: center; }
+.stock-l5 .st-bouton.st-num__article { flex: none; height: 44px; display: inline-flex; align-items: center; white-space: nowrap; }
 .stock-l5 .st-num__carte { box-sizing: border-box; min-width: 0; border-radius: 22px; background: var(--st-surface); box-shadow: var(--st-ombre); }
 .stock-l5 .st-num__seule { padding: 24px; overflow: auto; }
 
@@ -34,6 +34,7 @@
 .stock-l5 .st-num__liste li > button > svg { flex: none; color: var(--st-fleche); }
 .stock-l5 .st-num__liste li[data-choisi] > button > svg { color: var(--st-texte); }
 .stock-l5 .st-num__liste i { flex: none; width: 15px; height: 15px; display: flex; align-items: center; justify-content: center; }
+.stock-l5 .st-num__liste em { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-style: normal; }
 .stock-l5 .st-num__promis { color: var(--st-or-fonce); }
 .stock-l5 .st-num__point { width: 9px; height: 9px; border-radius: 50%; background: var(--st-ok); }
 .stock-l5 .st-num__point[data-ton='gris'] { background: var(--st-texte-3); }
@@ -42,13 +43,13 @@
 .stock-l5 .st-num__compte[data-ton='manque'] svg { color: var(--st-manque); }
 
 .stock-l5 .st-num__centre, .stock-l5 .st-num__droite { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 16px; }
-.stock-l5 .st-num__heros { box-sizing: border-box; flex: none; height: 196px; display: flex; align-items: center; gap: 24px; padding: 0 26px; border-radius: 22px; color: var(--st-surface); box-shadow: var(--st-ombre-nuit);
+.stock-l5 .st-num__heros { box-sizing: border-box; flex: none; min-height: 196px; display: flex; align-items: center; gap: 24px; padding: 12px 26px; border-radius: 22px; color: var(--st-surface); box-shadow: var(--st-ombre-nuit);
   background: radial-gradient(70% 70% at 96% 0%, rgb(226 181 74 / 0.34), rgb(226 181 74 / 0.04) 60%, rgb(226 181 74 / 0) 100%), var(--st-nuit); }
 .stock-l5 .st-num__heros > div:last-child { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
-.stock-l5 .st-num__heros h1 { font: 600 14px/18px var(--st-titre); letter-spacing: 0.02em; color: var(--st-nuit-texte); }
+.stock-l5 .st-num__heros h1 { font: 600 14px/18px var(--st-titre); letter-spacing: 0.02em; color: var(--st-nuit-detail); }
 .stock-l5 .st-num__heros strong { margin-top: 6px; font: 700 46px/50px var(--st-titre); letter-spacing: -0.025em; }
 .stock-l5 .st-num__heros span { margin-top: 6px; font-size: 14px; line-height: 20px; }
-.stock-l5 .st-num__heros a { display: inline-flex; align-items: center; height: 44px; font-size: 13px; color: var(--st-nuit-texte); text-decoration: underline; text-decoration-color: rgb(199 204 227 / 0.4); text-underline-offset: 4px; }
+.stock-l5 .st-num__heros a { display: flex; align-items: center; min-height: 44px; font-size: 13px; color: var(--st-nuit-detail); text-decoration: underline; text-decoration-color: rgb(199 204 227 / 0.4); text-underline-offset: 4px; }
 
 .stock-l5 .st-num__vie { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 20px 24px; overflow: auto; }
 .stock-l5 .st-num__note { font-size: 13px; line-height: 18px; color: var(--st-texte-2); }
@@ -64,17 +65,17 @@
 .stock-l5 .st-num__vie li > span:nth-child(2) { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .stock-l5 .st-num__vie li strong { font-size: 14px; line-height: 20px; font-weight: 700; }
 .stock-l5 .st-num__vie li > span:nth-child(2) > span { margin-top: 2px; font-size: 13px; line-height: 18px; color: var(--st-texte-2); }
-.stock-l5 .st-num__vie li > a { flex: none; height: 44px; display: inline-flex; align-items: center; gap: 4px; padding: 0 0 0 10px; color: var(--st-lien); font-weight: 600; font-size: 14px; text-decoration: none; }
+.stock-l5 .st-num__vie li > a { flex: none; height: 44px; display: inline-flex; align-items: center; gap: 4px; padding: 0 4px 0 10px; color: var(--st-lien); font-weight: 600; font-size: 14px; text-decoration: none; }
 .stock-l5 .st-num__vie .st-num__gestes { margin-top: 14px; padding-top: 16px; border-top: 1px solid var(--st-filet); }
 .stock-l5 .st-num__gestes { display: flex; flex-wrap: wrap; gap: 10px; }
-.stock-l5 .st-num__bouton { box-sizing: border-box; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; border: 1px solid var(--st-filet-2); border-radius: 12px; background: var(--st-surface); color: var(--st-texte); font-weight: 600; font-size: 14px; text-decoration: none; }
+.stock-l5 .st-num__bouton { box-sizing: border-box; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; border: 1px solid rgb(12 19 53 / 0.14); border-radius: 12px; background: var(--st-surface); color: var(--st-texte); font-weight: 600; font-size: 14px; text-decoration: none; }
 
 .stock-l5 .st-num__garantie { flex: none; min-height: 434px; display: flex; flex-direction: column; padding: 20px; }
 .stock-l5 .st-num__duree { display: flex; align-items: baseline; gap: 10px; }
 .stock-l5 .st-num__garantie .st-num__duree { margin-top: 8px; }
 .stock-l5 .st-num__duree strong { font: 700 20px/24px var(--st-titre); }
 .stock-l5 .st-num__duree span { font-size: 13px; line-height: 24px; color: var(--st-texte-3); }
-.stock-l5 .st-num__garantie .st-num__alerte { box-sizing: border-box; min-height: 42px; margin-top: 10px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border: 1px solid rgb(239 223 174); border-radius: 12px; background: rgb(251 246 230); color: rgb(91 74 18); font-size: 14px; font-weight: 600; }
+.stock-l5 .st-num__garantie .st-num__alerte { box-sizing: border-box; min-height: 42px; margin-top: 7px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border: 1px solid rgb(239 223 174); border-radius: 12px; background: rgb(251 246 230); color: rgb(91 74 18); font-size: 14px; font-weight: 600; }
 .stock-l5 .st-num__garantie .st-num__reclamation { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--st-filet); font-size: 14px; line-height: 20px; }
 .stock-l5 .st-num__reclamation a { display: inline-flex; align-items: center; min-height: 44px; color: var(--st-lien); }
 .stock-l5 .st-num__espace { flex: 1; }
@@ -87,13 +88,15 @@
 .stock-l5 .st-num__chantier { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 20px; overflow: auto; }
 .stock-l5 .st-num__chantier > p { margin-top: 2px; font-size: 13px; line-height: 18px; color: var(--st-texte-2); }
 .stock-l5 .st-num__chantier ul { margin-top: 8px; }
-.stock-l5 .st-num__chantier li { box-sizing: border-box; min-height: 60px; display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--st-filet); }
-.stock-l5 .st-num__chantier li > .st-num__nom { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; }
+.stock-l5 .st-num__chantier li { border-top: 1px solid var(--st-filet); display: flex; flex-wrap: wrap; gap: 0 8px; }
+.stock-l5 .st-num__chantier li > div { box-sizing: border-box; width: 100%; min-height: 60px; display: flex; align-items: center; gap: 12px; }
+.stock-l5 .st-num__chantier li > button { margin-bottom: 8px; }
+.stock-l5 .st-num__nom { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; }
 .stock-l5 .st-num__chantier b { display: flex; flex-direction: column; align-items: flex-end; font-size: 13px; font-weight: 600; white-space: nowrap; }
 .stock-l5 .st-num__chantier b[data-ton='ok'] { flex-direction: row; align-items: center; gap: 6px; color: var(--st-ok); }
 .stock-l5 .st-num__chantier small { display: flex; align-items: center; gap: 5px; font-size: 13px; color: var(--st-or-fonce); }
 .stock-l5 .st-num__chantier small i { box-sizing: border-box; width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--st-or); }
-.stock-l5 .st-num__chantier > .st-num__bouton { flex: none; width: 100%; }
+.stock-l5 .st-num__chantier > .st-num__voir { flex: none; width: 100%; }
 
 .stock-l5 .st-num__vide { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; margin: 0; font-size: 14px; }
 .stock-l5 .st-num__vide p { margin: 0; }
@@ -108,3 +111,14 @@
   .stock-l5 .st-num__garantie { min-height: 360px; }
   .stock-l5 .st-num__chantier { flex: none; }
 }
+
+.stock-l5 .st-num__heros > .st-vignette { margin: 0; }
+/* Noms longs : deux lignes au plus, et la colonne défile plutôt que de couper un geste. */
+@media (max-width: 1279px) { .stock-l5 .st-num__centre, .stock-l5 .st-num__droite { overflow-y: auto; } }
+.stock-l5 .st-num__centre > *, .stock-l5 .st-num__droite > * { flex-shrink: 0; }
+.stock-l5 .st-num__centre > .st-num__carte:last-child { flex: 1 0 auto; }
+.stock-l5 .st-num__heros div > span, .stock-l5 .st-num__heros a em, .stock-l5 .st-num__liste > p, .stock-l5 .st-num__chantier h2, .stock-l5 .st-num__nom, .stock-l5 .st-num__vie li strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.stock-l5 .st-num__heros a { align-self: flex-start; line-height: 20px; }
+.stock-l5 .st-num__heros a em { font-style: normal; text-decoration: inherit; }
+.stock-l5 .st-num__garantie .st-num__reclamation { margin-bottom: 7px; }
+.stock-l5 .st-num__liste > p { -webkit-line-clamp: 3; }

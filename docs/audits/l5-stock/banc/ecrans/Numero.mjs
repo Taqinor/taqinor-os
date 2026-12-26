@@ -17,7 +17,7 @@ export const PARC = [
   ...Array.from({ length: 6 }, (_, i) => appareil(50 + i, `JKN-2611-01${i + 1}`, PAN, 32, 'Villa Tazi', '2026-11-25')),
 ]
 export const REGISTRE = [9, 10, 11, 12, 13, 14, 15, 16].map((k) => ({
-  id: k, produit: OND.id, produit_nom: OND.nom, numero_serie: serie(k), emplacement: 1, bin: 2, bin_code: 'allée B',
+  id: k, produit: OND.id, produit_nom: OND.nom, numero_serie: serie(k), emplacement: 1, emplacement_nom: 'Dépôt principal', installation_nom: k === 12 ? 'Villa Idrissi' : (POSES[k]?.[1] ?? null), bin: 2, bin_code: 'allée B',
   statut: k <= 11 ? 'sorti' : k === 12 ? 'reserve' : 'en_stock', statut_display: '', installation: k === 12 ? 34 : (POSES[k]?.[0] ?? null),
   reference_reception: 'REC-202611-0003',
 }))
@@ -43,7 +43,7 @@ export function reponse(chemin, q) {
     const ligne = (p, pose) => ({ produit_id: p.id, nom: p.nom, sku: p.sku, unite: 'u', charge: pose, pose, rendu: 0, a_rendre: 0 })
     return { installation: CHANTIERS[id], lignes: id === 32 ? [ligne(OND, 1), ligne(PAN, 8)] : [], pose_dite: true }
   }
-  if (chemin === '/stock/receptions-fournisseur/') return page([{ id: 3, reference: 'REC-202611-0003', bon_commande: 2 }])
+  if (chemin === '/stock/receptions-fournisseur/') return page([{ id: 3, reference: 'REC-202611-0003', bon_commande: 2, recu_par_username: 'omar' }])
   if (chemin === `/stock/produits/${OND.id}/`) return { ...OND, garantie_mois: 120 }
   return undefined
 }

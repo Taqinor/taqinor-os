@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useHasPermission, useHasRole } from '../../../../hooks/useHasPermission'
+import { makeOpId } from '../../../../lib/offlineOutbox'
 import { todayLocalIso } from '../../../../lib/dateLocale'
 import { frenchError } from '../../../../lib/frenchError'
 import savApi from '../../../../api/savApi'
@@ -15,18 +16,27 @@ export function useSignalement(fiche, relire) {
   const [etat, setEtat] = useState({ de: null })
   const appareil = fiche?.unite.appareil
   const courant = etat.de === appareil?.id ? etat : {}
+  // Une clé par appareil, la même tant que la demande n'a pas réussi ; le verrou arrête le second appui.
+  const cles = useRef({})
+  const verrou = useRef(false)
   const signaler = async () => {
+    if (verrou.current) return
+    verrou.current = true
     const de = appareil.id
+    cles.current[de] ??= makeOpId()
     setEtat({ de, enCours: true })
     try {
       const reponse = await envoyer({
         titre: `Demande de garantie ${appareil.numero_serie}`, methode: 'post', url: RECLAMATIONS,
-        corps: { equipement: de, date_signalement: todayLocalIso() },
+        corps: { equipement: de, date_signalement: todayLocalIso() }, cle: cles.current[de], gardable: false,
       })
-      setEtat({ de, fait: reponse.etat, id: reponse.donnees?.id })
+      delete cles.current[de]
+      setEtat({ de, fait: true, id: reponse.donnees?.id })
       relire()
     } catch (erreur) {
       setEtat({ de, erreur: frenchError(erreur, "La demande n'a pas été enregistrée.") })
+    } finally {
+      verrou.current = false
     }
   }
   const annuler = async () => {

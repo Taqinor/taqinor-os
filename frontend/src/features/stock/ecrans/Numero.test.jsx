@@ -8,6 +8,7 @@ vi.mock('../../../api/axios', () => ({ default: { get: vi.fn(), request: vi.fn()
 import api from '../../../api/axios'
 import lecturesStock from '../../../../../backend/django_core/apps/stock/contract_samples/stock_lectures_enf15.json'
 import gestes from '../../../../../backend/django_core/apps/stock/contract_samples/gestes_stock.json'
+import series from '../../../../../backend/django_core/apps/installations/contract_samples/series_d_un_article.json'
 import { ContexteStock } from '../coque/contexteCoque'
 import Numero from './Numero'
 import NumeroTelephone from './NumeroTelephone'
@@ -16,24 +17,28 @@ const TRACE = lecturesStock.routes.produits_tracabilite.exemple
 const BILAN = gestes.autres_routes.bilan.reponse_200
 const CHANTIER = BILAN.installation.id
 const SERIE = 'BAT-0001'
-// Parc et registre : aucun échantillon de contrat ; champs lus dans les serializers (sav, installations).
+// Registre : la ligne de l'échantillon. Parc : aucun échantillon ; champs lus dans le serializer (sav).
+const SERIE_SERVIE = series.exemple.results[0]
 const APPAREIL = { id: 9, numero_serie: SERIE, produit: 1, produit_nom: 'Batterie 100Ah', installation: CHANTIER, client_nom: 'Atlas', date_pose: '2026-11-25', mis_au_rebut: false }
-const ligne = (numero_serie, statut, installation = null) => ({ id: numero_serie.length, produit: 1, produit_nom: 'Batterie 100Ah', numero_serie, emplacement: 2, bin_code: 'allée B', statut, installation, reference_reception: 'REC-9' })
-const PRODUIT = { id: 1, nom: 'Batterie 100Ah', sku: 'BAT-100', quantite_stock: 2, garantie_mois: 120, stock_par_emplacement: [{ emplacement_id: 2, emplacement_nom: 'Dépôt principal' }] }
+const ligne = (numero_serie, statut, installation = null) => ({ ...SERIE_SERVIE, id: numero_serie, produit: 1, produit_nom: 'Batterie 100Ah', numero_serie, bin_code: 'allée B', statut, installation, installation_nom: installation ? BILAN.installation.nom : null, reference_reception: 'REC-9' })
+const PRODUIT = { id: 1, nom: 'Batterie 100Ah', sku: 'BAT-100', quantite_stock: 2, garantie_mois: 120 }
 const page = (results) => ({ count: results.length, results })
 
 let parc
 let registre
 let panne
+let refus
+let compteRegistre
 const servir = async (url, { params } = {}) => {
   if (panne.some((p) => url.startsWith(p))) throw Object.assign(new Error('panne'), { response: { status: 500 } })
+  if (refus.some((p) => url.startsWith(p))) throw Object.assign(new Error('refus'), { response: { status: 403 } })
   const q = params?.search ?? params?.numero_serie ?? ''
   if (url === '/sav/equipements/') return { data: page(parc.filter((e) => e.numero_serie.includes(q))) }
-  if (url === '/installations/series-entrepot/') return { data: page(registre.filter((e) => e.numero_serie.includes(q))) }
+  if (url === '/installations/series-entrepot/') { const trouves = registre.filter((e) => e.numero_serie.includes(q)); return { data: { count: compteRegistre ?? trouves.length, results: trouves } } }
   if (url === '/stock/produits/tracabilite/') return { data: TRACE }
   if (url === '/stock/produits/1/') return { data: PRODUIT }
   if (url === '/stock/gestes/bilan/') return { data: BILAN }
-  if (url === '/stock/receptions-fournisseur/') return { data: page([{ reference: 'REC-9', bon_commande: 4 }]) }
+  if (url === '/stock/receptions-fournisseur/') return { data: page([{ reference: 'REC-9', bon_commande: 4, recu_par_username: 'omar' }]) }
   return { data: page([]) }
 }
 
@@ -50,6 +55,8 @@ beforeEach(() => {
   parc = [APPAREIL]
   registre = [ligne(SERIE, 'sorti', CHANTIER), ligne('BAT-0002', 'en_stock'), ligne('BAT-0003', 'reserve', CHANTIER)]
   panne = []
+  refus = []
+  compteRegistre = undefined
   api.get.mockReset().mockImplementation(servir)
   api.request.mockReset().mockResolvedValue({ data: { id: 77 } })
 })
@@ -111,6 +118,85 @@ describe('Numero — bureau', () => {
   })
 })
 
+describe('Numero — ce qu’on sait et ce qu’on ne sait pas', () => {
+  const titre = () => screen.findByRole('heading', { level: 1, name: SERIE })
+
+  it('une date ancienne porte son année', async () => {
+    parc = [{ ...APPAREIL, date_pose: '2024-03-05' }]
+    monter(Numero, SERIE)
+    await titre()
+    expect(screen.getAllByText(/5 mars 2024/).length).toBeGreaterThan(0)
+  })
+
+  it('un appareil remplacé n’est ni « Posé » ni compté dans les posés', async () => {
+    parc = [{ ...APPAREIL, statut: 'remplace' }]
+    monter(Numero, SERIE)
+    await titre()
+    expect(screen.getByText('Remplacé', { selector: '.st-num__heros strong' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Posés 0' })).toBeInTheDocument()
+  })
+
+  it('un appareil au rebut reste connu', async () => {
+    parc = [{ ...APPAREIL, mis_au_rebut: true }]
+    monter(Numero, SERIE)
+    await titre()
+    expect(screen.getByText('Au rebut', { selector: '.st-num__heros strong' })).toBeInTheDocument()
+    expect(api.get.mock.calls.filter(([u]) => u === '/sav/equipements/').every(([, o]) => o.params.rebut === 'tous')).toBe(true)
+  })
+
+  it('parc refusé (403) : ni « Sorti », ni « 0 posé », ni « aucune réclamation »', async () => {
+    refus = ['/sav/']
+    monter(Numero, SERIE)
+    await titre()
+    expect(screen.getByText('Posé ou sorti', { selector: '.st-num__heros strong' })).toBeInTheDocument()
+    expect(screen.getByText(/Votre compte ne voit pas le parc installé\. La pose/)).toBeInTheDocument()
+    expect(screen.queryByText(/aucune réclamation|0 posé/)).toBeNull()
+  })
+
+  it('sorti et absent du parc : les réclamations ne sont pas affirmées', async () => {
+    parc = []
+    monter(Numero, SERIE)
+    await titre()
+    expect(screen.getByText('Sorti', { selector: '.st-num__heros strong' })).toBeInTheDocument()
+    expect(screen.queryByText(/aucune réclamation|0 posé/)).toBeNull()
+  })
+
+  it('une liste coupée dit au moins le compte du serveur', async () => {
+    compteRegistre = 120
+    monter(Numero, 'BAT-000')
+    expect(await screen.findByText('Au moins 120 numéros contiennent « BAT-000 ».')).toBeInTheDocument()
+  })
+
+  it('accorde au singulier et dit qui a reçu', async () => {
+    registre = [ligne(SERIE, 'sorti', CHANTIER)]
+    monter(Numero, SERIE)
+    await titre()
+    expect(screen.getByText(/1 reçu, 0 en stock, 1 posé$/)).toBeInTheDocument()
+    expect(screen.getByText(/par Omar/)).toBeInTheDocument()
+  })
+
+  it('« Voir le numéro » montre les numéros relevés au chantier', async () => {
+    monter(Numero, SERIE)
+    fireEvent.click(await screen.findByRole('button', { name: 'Voir le numéro' }))
+    expect(screen.getByRole('button', { name: SERIE })).toBeInTheDocument()
+  })
+
+  it('signaler : un double appui n’envoie qu’une demande, le second essai garde la même clé', async () => {
+    api.request.mockRejectedValueOnce({ response: { status: 500, data: {} } })
+    monter(Numero, SERIE)
+    const bouton = await screen.findByRole('button', { name: 'Signaler une panne au fabricant' })
+    fireEvent.click(bouton)
+    fireEvent.click(bouton)
+    await screen.findByRole('alert')
+    expect(api.request).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Signaler une panne au fabricant' }))
+    await waitFor(() => expect(api.request).toHaveBeenCalledTimes(2))
+    const cle = (i) => api.request.mock.calls[i][0].headers?.['Idempotency-Key']
+    expect(cle(0)).toBeTruthy()
+    expect(cle(1)).toBe(cle(0))
+  })
+})
+
 describe('Numero — téléphone', () => {
   it('un numéro libre alors qu’un chantier en attend un autre', async () => {
     monter(NumeroTelephone, 'BAT-0002', 'normal')
@@ -118,5 +204,15 @@ describe('Numero — téléphone', () => {
     expect(screen.getByText('BAT-0003')).toBeInTheDocument()
     expect(screen.getByText('Dépôt, allée B')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: `Charger pour ${BILAN.installation.nom}` })).toHaveAttribute('href', `/stock/charger?chantier=${CHANTIER}`)
+  })
+})
+
+describe('Numero — téléphone, parc refusé', () => {
+  it('le magasinier lit « non lisible », jamais « aucune réclamation »', async () => {
+    refus = ['/sav/']
+    monter(NumeroTelephone, SERIE, 'normal')
+    expect(await screen.findByRole('heading', { name: 'Posé ou sorti' })).toBeInTheDocument()
+    expect(screen.getByText('Votre compte ne voit pas le parc installé.', { selector: '.st-numtel__reclamation' })).toBeInTheDocument()
+    expect(screen.queryByText(/Réclamation : aucune/)).toBeNull()
   })
 })

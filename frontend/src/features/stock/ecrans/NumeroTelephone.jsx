@@ -1,19 +1,22 @@
 import { useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { EtatEnvoi, EtatLecture, TeteTelephone } from '../commun/Pieces'
-import { chiffresDe } from '../commun/mots'
+import { chiffresDe, compte, majuscule } from '../commun/mots'
 import Icone from '../dessin/Icone'
 import Vignette from '../dessin/Vignette'
 import { Retour } from './numero/Cartes'
 import Resultats from './numero/Resultats'
-import { dateLongue, dureeGarantie, etatDe, nomChantier, phraseEtat } from './numero/donnees'
+import { dateDite, dureeGarantie, etatDe, nomArticle, nomChantier, phraseEtat, pourquoiParc } from './numero/donnees'
 import useNumero from './numero/useNumero'
 import { useSignalement } from './numero/actions'
 
 /* Un autre numéro du même article attend un chantier : celui-ci, libre, convient. */
 function attente(fiche) {
   if (etatDe(fiche.unite) !== 'libre') return null
-  const autre = fiche.unites.find((u) => etatDe(u) === 'promis' && u.registre.installation)
+  const date = (u) => fiche.chantiers[u.registre.installation]?.date_pose ?? '9999'
+  // Plusieurs chantiers attendent : la pose la plus proche d'abord.
+  const autre = fiche.unites.filter((u) => etatDe(u) === 'promis' && u.registre.installation)
+    .sort((a, b) => date(a).localeCompare(date(b)))[0]
   return autre ? { serie: autre.serie, id: autre.registre.installation, nom: nomChantier(fiche, autre) ?? 'un chantier' } : null
 }
 
@@ -48,7 +51,7 @@ export default function NumeroTelephone() {
             <div>
               <h2>{etat.mot}</h2>
               {etat.detail ? <p className="st-numtel__lieu"><i data-etat={etat.etat} />{etat.detail}</p> : null}
-              {f.produit ? <p>{f.produit.nom}</p> : null}
+              {f.produit ? <p>{nomArticle(f)}</p> : null}
               <p className="st-numtel__serie">{u.serie}</p>
             </div>
           </section>
@@ -66,17 +69,17 @@ export default function NumeroTelephone() {
             <h2>Sa vie</h2>
             {f.reception ? (
               <div className="st-numtel__etape"><span><Icone nom="telecharger" taille={18} /></span>
-                <div><strong>Reçu au dépôt</strong><span>{dateLongue(f.reception.date)}</span></div></div>
+                <div><strong>Reçu au dépôt</strong><span>{[dateDite(f.reception.date), f.recuPar && `par ${majuscule(f.recuPar)}`].filter(Boolean).join(' · ')}</span></div></div>
             ) : null}
             {u.appareil ? (
               <div className="st-numtel__etape"><span><Icone nom="maison" taille={18} /></span>
-                <div><strong>Posé</strong><span>{dateLongue(u.appareil.date_pose) ?? 'date à renseigner'}</span></div></div>
+                <div><strong>{etat.etat === 'pose' ? 'Posé' : `Posé, puis ${etat.mot.toLowerCase()}`}</strong><span>{dateDite(u.appareil.date_pose) ?? 'date à renseigner'}</span></div></div>
             ) : null}
             <div className="st-numtel__garantie">
               <p>Garantie : {duree ? <strong>{duree}</strong> : "durée non renseignée sur l'article"}</p>
               {duree ? <p>départ à confirmer sur le certificat</p> : null}
             </div>
-            {nb != null ? <p className="st-numtel__reclamation">Réclamation : {nb || 'aucune'}</p> : null}
+            {nb != null || f.parc !== 'lu' ? <p className="st-numtel__reclamation">{nb === 0 ? 'Réclamation : aucune' : nb ? compte(nb, 'Réclamation', 'Réclamations') : pourquoiParc(f.parc)}</p> : null}
           </section>
           <button type="button" className="st-numtel__contour" onClick={() => { saisie.current.value = ''; saisie.current.focus() }}>
             <Icone nom="crayon" taille={18} />Ce n&apos;est pas le bon appareil

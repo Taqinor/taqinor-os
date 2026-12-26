@@ -1,6 +1,6 @@
 import api from '../../../../api/axios'
 import { lectures } from '../../commun/api'
-import { jour, lieu, majuscule } from '../../commun/mots'
+import { jour, lieu, majuscule, nomCourt } from '../../commun/mots'
 
 /* Stock L5 — la vie d'un numéro de série, lue sur les routes existantes (la frise du serveur n'est pas écrite) :
    traçabilité (réception), parc installé (pose, garantie), registre des numéros en entrepôt, réclamations,
@@ -16,6 +16,12 @@ export const cleDe = (c) => `${c.produit}|${String(c.serie).toLowerCase()}`
 export const PARC = '/sav/equipements/'
 export const REGISTRE = '/installations/series-entrepot/'
 export const RECLAMATIONS = '/sav/warranty-claims/'
+const lireParc = (params) => lire(PARC, { ...params, rebut: 'tous', page_size: 200 })
+const lireRegistre = (params) => lire(REGISTRE, { ...params, page_size: 200 })
+const lu = (promesse) => promesse.then(
+  (d) => ({ d, etat: 'lu' }),
+  (e) => ({ d: null, etat: e?.response?.status === 403 ? 'refuse' : 'panne' }),
+)
 
 /* Une ligne par couple (article, numéro) : l'appareil installé l'emporte sur le registre d'entrepôt. */
 export function fusionner(parc, registre) {
@@ -26,24 +32,34 @@ export function fusionner(parc, registre) {
     const u = unites.get(cleDe(c)) ?? c
     unites.set(cleDe(c), { ...u, [champ]: valeur, nom: u.nom ?? valeur.produit_nom })
   }
-  for (const e of parc ?? []) if (!e.mis_au_rebut) prendre(e.produit, e.numero_serie, 'appareil', e)
+  for (const e of parc ?? []) prendre(e.produit, e.numero_serie, 'appareil', e)
   for (const r of registre ?? []) prendre(r.produit, r.numero_serie, 'registre', r)
   return [...unites.values()].sort((a, b) => String(a.serie).localeCompare(String(b.serie)))
 }
 
-export function etatDe(u) {
-  if (u.appareil) return 'pose'
-  return { en_stock: 'libre', reserve: 'promis', sorti: 'sorti', retourne: 'retourne' }[u.registre?.statut] ?? 'inconnu'
+/* Le statut réel de l'appareil passe avant « Posé ». Sorti du stock sans lire le parc : on ne sait pas. */
+export function etatDe(u, parc = 'lu') {
+  const a = u.appareil
+  if (a) {
+    if (a.mis_au_rebut) return 'rebut'
+    return { remplace: 'remplace', hors_service: 'hors' }[a.statut] ?? 'pose'
+  }
+  const s = u.registre?.statut
+  if (s === 'sorti' && parc !== 'lu') return 'douteux'
+  return { en_stock: 'libre', reserve: 'promis', sorti: 'sorti', retourne: 'retourne' }[s] ?? 'inconnu'
 }
+export const MOTS_ETAT = { rebut: 'Au rebut', remplace: 'Remplacé', hors: 'Hors service', sorti: 'Sorti', retourne: 'Retourné au fournisseur', douteux: 'Posé ou sorti' }
+export const pourquoiParc = (etat) => (etat === 'refuse' ? 'Votre compte ne voit pas le parc installé.' : 'Le parc installé ne répond pas.')
 
 /** Les numéros qui contiennent la saisie. Tout en panne : erreur ; une partie en panne : on le sait. */
 export async function chercherNumero(n) {
-  const [parc, registre] = await Promise.allSettled([lire(PARC, { search: n }), lire(REGISTRE, { numero_serie: n })])
-  if (parc.status === 'rejected' && registre.status === 'rejected') throw parc.reason
+  const [parc, registre] = await Promise.all([lu(lireParc({ search: n })), lu(lireRegistre({ numero_serie: n }))])
+  if (parc.etat !== 'lu' && registre.etat !== 'lu') throw new Error('numero')
   const contient = (u) => String(u.serie).toLowerCase().includes(n.toLowerCase())
-  const trouves = fusionner(lignes(parc.value), lignes(registre.value)).filter(contient)
-  const exacts = trouves.filter((u) => meme(u.serie, n))
-  return { exacts, trouves, partiel: parc.status === 'rejected' || registre.status === 'rejected' }
+  const trouves = fusionner(lignes(parc.d), lignes(registre.d)).filter(contient)
+  const coupe = [parc, registre].some((r) => r.d && !complet(r.d))
+  // Seul le registre filtre sur le numéro seul : son compte est un plancher sûr.
+  return { exacts: trouves.filter((u) => meme(u.serie, n)), trouves, coupe, auMoins: Math.max(trouves.length, registre.d?.count ?? 0), parc: parc.etat }
 }
 
 const lireBilan = (id) => ou(lectures.bilan(id))
@@ -53,29 +69,33 @@ export async function lireFiche(choisi) {
   const [produit, chaine, registre, parc] = await Promise.all([
     ou(lectures.produit(choisi.produit)),
     ou(lire('/stock/produits/tracabilite/', { serie: choisi.serie })),
-    ou(lire(REGISTRE, { produit: choisi.produit })),
-    ou(lire(PARC, { produit: choisi.produit })),
+    ou(lireRegistre({ produit: choisi.produit })),
+    lu(lireParc({ produit: choisi.produit })),
   ])
-  const unites = fusionner(lignes(parc), lignes(registre))
+  const unites = fusionner(lignes(parc.d), lignes(registre))
   const unite = unites.find((u) => cleDe(u) === cleDe(choisi)) ?? choisi
   const appareil = unite.appareil ?? null
   const chantierId = appareil?.installation ?? unite.registre?.installation ?? null
   const aLire = [...new Set([chantierId, ...unites.filter((u) => etatDe(u) === 'promis').map((u) => u.registre.installation)].filter(Boolean))]
   const reception = chaine?.amont?.find((a) => a.produit_id == null || a.produit_id === choisi.produit) ?? null
-  const [bilans, reclamations, duChantier, commandes] = await Promise.all([
+  const [bilans, reclamations, duChantier, receptions] = await Promise.all([
     Promise.all(aLire.map(lireBilan)),
     appareil ? ou(lire(RECLAMATIONS, { equipement: appareil.id })) : null,
-    appareil?.installation ? ou(lire(PARC, { installation: appareil.installation })) : null,
+    appareil?.installation ? ou(lireParc({ installation: appareil.installation })) : null,
     reception?.reception_reference ? ou(lire('/stock/receptions-fournisseur/', { search: reception.reception_reference })) : null,
   ])
   const chantiers = Object.fromEntries(aLire.map((id, i) => [id, bilans[i]?.installation ?? null]))
-  const releves = lignes(duChantier)?.filter((e) => !e.mis_au_rebut && e.numero_serie) ?? null
+  const releves = lignes(duChantier)?.filter((e) => !e.mis_au_rebut && e.statut !== 'remplace' && e.numero_serie) ?? null
+  const recu = lignes(receptions)?.find((r) => r.reference === reception?.reception_reference)
+  // « Aucune réclamation » n'est dit que si on le sait : parc lu, et pas un appareil sorti qu'on ne voit pas.
+  const sansAppareil = parc.etat === 'lu' && unite.registre?.statut !== 'sorti' ? [] : null
   return {
-    produit, unite, unites, chantiers, chantierId, reception,
-    complet: complet(registre) && complet(parc),
-    commande: lignes(commandes)?.find((r) => r.reference === reception?.reception_reference)?.bon_commande ?? null,
-    // Une réclamation porte sur un appareil du parc : sans appareil (parc lu), il n'y en a aucune.
-    reclamations: !appareil && parc ? [] : lignes(reclamations),
+    produit, unite, unites, chantiers, chantierId, reception, parc: parc.etat,
+    complet: complet(registre) && complet(parc.d),
+    posesSurs: parc.etat === 'lu' && !unites.some((u) => !u.appareil && u.registre?.statut === 'sorti'),
+    commande: recu?.bon_commande ?? null,
+    recuPar: recu?.recu_par_username || null,
+    reclamations: appareil ? lignes(reclamations) : sansAppareil,
     releves: releves && complet(duChantier) ? await releveDuChantier(releves, bilans[aLire.indexOf(appareil.installation)]) : null,
   }
 }
@@ -87,24 +107,20 @@ async function releveDuChantier(releves, bilan) {
   return Promise.all([...parArticle].map(async ([id, appareils]) => {
     const pose = bilan?.pose_dite ? bilan.lignes?.find((l) => l.produit_id === id)?.pose : null
     const produit = await ou(lectures.produit(id))
-    return { produit: produit ?? { id, nom: appareils[0].produit_nom }, releves: appareils.length, sur: pose >= appareils.length ? pose : null }
+    return { produit: produit ?? { id, nom: appareils[0].produit_nom }, series: appareils.map((e) => e.numero_serie), releves: appareils.length, sur: pose >= appareils.length ? pose : null }
   }))
 }
 
 export const nomChantier = (fiche, u) => fiche.chantiers[u.appareil?.installation ?? u.registre?.installation]?.nom
-  ?? u.appareil?.client_nom ?? null
+  ?? u.registre?.installation_nom ?? u.appareil?.client_nom ?? null
 
 /** « Dépôt, allée B » : le lieu du registre, puis son casier quand il est servi. */
-export function place(fiche, u) {
-  const nom = fiche.produit?.stock_par_emplacement?.find((e) => e.emplacement_id === u.registre?.emplacement)?.emplacement_nom
-  return [lieu(nom), u.registre?.bin_code].filter(Boolean).join(', ')
-}
+export const place = (u) => [lieu(u.registre?.emplacement_nom), u.registre?.bin_code].filter(Boolean).join(', ')
 
-export const dateLongue = (iso) => {
-  if (!iso) return null
-  const texte = jour(iso, { relatif: false, auj: '1970-01-01' })
-  return texte.replace(/ \d{4}$/, '')
-}
+/** La date en toutes lettres ; l'année vient du socle quand la date est ancienne. */
+export const dateDite = (iso) => (iso ? jour(iso, { relatif: false }) : null)
+/** La réception se dit avec son année, comme la planche. */
+export const dateComplete = (iso) => (iso ? jour(iso, { relatif: false, auj: '1970-01-01' }) : null)
 
 export function dureeGarantie(produit) {
   const mois = Number(produit?.garantie_mois)
@@ -116,17 +132,19 @@ export function dureeGarantie(produit) {
 /* Les mots de l'état : le grand mot de la carte, puis la ligne qui le précise. */
 export function phraseEtat(fiche) {
   const u = fiche.unite
-  const etat = etatDe(u)
+  const etat = etatDe(u, fiche.parc)
   const chantier = nomChantier(fiche, u)
   const ville = fiche.chantiers[fiche.chantierId]?.ville
-  const depuis = u.appareil?.date_pose ? `depuis le ${dateLongue(u.appareil.date_pose)}` : null
+  const depuis = u.appareil?.date_pose ? `depuis le ${dateDite(u.appareil.date_pose)}` : null
   const lieuPose = [chantier, ville].filter(Boolean).join(', ')
   if (etat === 'pose') return { etat, mot: 'Posé', detail: [lieuPose, depuis].filter(Boolean).join(' · '), court: lieuPose ? `posé à ${lieuPose}` : 'posé' }
-  if (etat === 'libre') return { etat, mot: 'En stock, libre', detail: place(fiche, u), court: 'en stock, libre' }
+  if (etat === 'libre') return { etat, mot: 'En stock, libre', detail: place(u), court: 'en stock, libre' }
   if (etat === 'promis') {
     const pose = fiche.chantiers[fiche.chantierId]?.date_pose
-    return { etat, mot: 'Promis', detail: [chantier && `à ${chantier}`, pose && jour(pose, { relatif: false })].filter(Boolean).join(' · '), court: chantier ? `promis à ${chantier}` : 'promis' }
+    return { etat, mot: 'Promis', detail: [chantier && `à ${chantier}`, dateDite(pose)].filter(Boolean).join(' · '), court: chantier ? `promis à ${chantier}` : 'promis' }
   }
-  const mot = { sorti: 'Sorti', retourne: 'Retourné au fournisseur' }[etat] ?? majuscule(u.registre?.statut_display) ?? 'État à renseigner'
-  return { etat, mot, detail: chantier ?? '', court: mot.toLowerCase() }
+  const mot = MOTS_ETAT[etat] ?? majuscule(u.registre?.statut_display) ?? 'État à renseigner'
+  return { etat, mot, detail: etat === 'douteux' ? pourquoiParc(fiche.parc) : lieuPose, court: mot.toLowerCase() }
 }
+
+export const nomArticle = (fiche) => nomCourt(fiche.produit) || fiche.unite.nom

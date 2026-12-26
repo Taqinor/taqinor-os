@@ -17,7 +17,7 @@ export default function Numero() {
   const saisie = useRef(null)
   const signalement = useSignalement(f, fiche.relire)
   const etiquette = useEtiquette(f)
-  const trouves = recherche.donnees ? (choisi ? 1 : recherche.donnees.trouves.length) : null
+  const trouves = recherche.donnees ? (choisi ? 1 : recherche.donnees.coupe ? recherche.donnees.auMoins : recherche.donnees.trouves.length) : null
   const posee = f?.unite.appareil
   return (
     <div className="st-num">
@@ -27,7 +27,7 @@ export default function Numero() {
       <form className="st-num__recherche" role="search" key={n} onSubmit={(e) => { e.preventDefault(); chercher(saisie.current.value) }}>
         <label><Icone nom="loupe" taille={20} /><input ref={saisie} type="search" aria-label="Numéro de série" placeholder="Numéro de série" defaultValue={n} /></label>
         <Link className="st-num__scanner" to="/stock/chercher?scan=1"><Icone nom="scan" taille={18} />Scanner</Link>
-        {trouves ? <span role="status"><Icone nom="coche" taille={18} trait={2.2} />{trouves > 1 ? `${trouves} appareils trouvés` : '1 appareil trouvé'}</span> : null}
+        {trouves ? <span role="status"><Icone nom="coche" taille={18} trait={2.2} />{!choisi && recherche.donnees.coupe ? `Au moins ${trouves} appareils` : trouves > 1 ? `${trouves} appareils trouvés` : '1 appareil trouvé'}</span> : null}
       </form>
       {!choisi ? <section className="st-num__carte st-num__seule"><Resultats n={n} recherche={recherche} chercher={chercher} /></section> : null}
       {choisi && !f ? <section className="st-num__carte st-num__seule"><EtatLecture chargement={fiche.chargement} erreur={fiche.erreur} relire={fiche.relire} /></section> : null}
@@ -48,7 +48,7 @@ export default function Numero() {
             <Garantie fiche={f} signalement={signalement}
               repli={posee?.installation ? { vers: `/chantiers?id=${posee.installation}`, mot: 'Ouvrir le chantier' }
                 : f.produit ? { vers: `/stock/produits/${f.produit.id}`, mot: 'Ouvrir la fiche article' } : null} />
-            <NumerosChantier fiche={f} />
+            <NumerosChantier fiche={f} chercher={chercher} />
           </div>
         </div>
       ) : null}
