@@ -156,12 +156,17 @@ class SessionComptageViewSet(IdempotentCreateMixin, oa.CorpsObjetMixin, oa.JsonO
 
     def _demarrer(self, request, session):
         comptage.exiger_sa_camionnette(request.user, session.emplacement_id)
-        if session.statut != SessionComptage.Statut.PLANIFIE:  # AAPV50
-            return Response(
-                {'detail': 'Seule une session planifiée peut démarrer.'},
-                status=status.HTTP_409_CONFLICT)
-        session.statut = SessionComptage.Statut.EN_COURS
-        session.save(update_fields=['statut', 'date_modification'])
+        with transaction.atomic():
+            # La feuille relue sous verrou : deux démarrages ne passent pas.
+            verrou = SessionComptage.objects.select_for_update().get(pk=session.pk)
+            if verrou.statut != SessionComptage.Statut.PLANIFIE:  # AAPV50
+                return Response(
+                    {'detail': 'Seule une session planifiée peut démarrer.'},
+                    status=status.HTTP_409_CONFLICT)
+            verrou.statut = SessionComptage.Statut.EN_COURS
+            verrou.save(update_fields=['statut', 'date_modification'])
+        session.statut = verrou.statut
+        session.date_modification = verrou.date_modification
         return Response(self.get_serializer(session).data)
 
     @oa.extend_schema(
