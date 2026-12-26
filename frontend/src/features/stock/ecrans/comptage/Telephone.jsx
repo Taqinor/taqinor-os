@@ -62,6 +62,15 @@ export default function Telephone({ comptage, ligne: demandee, aller, avis, onFi
   }
   const recompter = () => { setValeur(''); setRecompte(true) }
 
+  // La question se pose même quand tout est compté et qu'aucun article n'est à l'écran (refus reçu après coup).
+  const question = conflit && (
+    <div className="st-tc__bande" role="alert">
+      <div><span>{`${conflit.ligne.compte_par ?? 'Une autre personne'} a compté ${quantite(conflit.ligne.quantite_comptee, code)} à ${heure(conflit.ligne.compte_le) ?? 'l’instant'}, vous avez saisi ${conflit.valeur}${conflit.ligne.id === idCourant ? '' : ` (${conflit.ligne.designation})`}.`}</span></div>
+      <button type="button" onClick={garderLeSien}>{`Garder ${conflit.ligne.quantite_comptee}`}</button>
+      <button type="button" onClick={() => (conflit.ligne.id === idCourant ? enregistrer(prendre, false) : prendre())}>{`Prendre ${conflit.valeur}`}</button>
+    </div>
+  )
+
   return (
     <div className="st-tc">
       <header className="st-tc__tete">
@@ -92,13 +101,7 @@ export default function Telephone({ comptage, ligne: demandee, aller, avis, onFi
           <p className="st-tc__question">Combien en voyez-vous ?</p>
           <Compteur className="st-tc__compteur" libelle="Quantité comptée" valeur={valeur} onChange={setValeur} />
           {unite && <p className="st-tc__unite">{unite}</p>}
-          {conflit ? (
-            <div className="st-tc__bande" role="alert">
-              <div><span>{`${conflit.ligne.compte_par ?? 'Une autre personne'} a compté ${quantite(conflit.ligne.quantite_comptee, code)} à ${heure(conflit.ligne.compte_le) ?? 'l’instant'}, vous avez saisi ${conflit.valeur}${conflit.ligne.id === idCourant ? '' : ` (${conflit.ligne.designation})`}.`}</span></div>
-              <button type="button" onClick={garderLeSien}>{`Garder ${conflit.ligne.quantite_comptee}`}</button>
-              <button type="button" onClick={() => (conflit.ligne.id === idCourant ? enregistrer(prendre, false) : prendre())}>{`Prendre ${conflit.valeur}`}</button>
-            </div>
-          ) : ecart !== null && (
+          {question || (ecart !== null && (
             <div className="st-tc__bande" data-juste={!ecart || undefined}>
               <div>
                 <strong data-sens={ecart ? sensDe(ecart) : 'juste'}>
@@ -109,12 +112,13 @@ export default function Telephone({ comptage, ligne: demandee, aller, avis, onFi
               </div>
               <button type="button" onClick={recompter}>Recompter</button>
             </div>
-          )}
+          ))}
           {refus && <p className="st-tc__refus" role="alert">{refus}</p>}
         </section>
       ) : (
         <section className="st-carte st-tc__carte st-tc__carte--fin">
           <p className="st-etat">{total ? 'Tout est compté. Les écarts se valident au bureau.' : 'Aucun article sur cette feuille.'}</p>
+          {question}
         </section>
       )}
       {courante && (

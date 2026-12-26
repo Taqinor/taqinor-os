@@ -78,21 +78,52 @@ describe('Inventaire : gestes', () => {
     expect(screen.getByText('Gardé, à envoyer')).toBeInTheDocument()
   })
 
-  it('un refus reçu après coup repose la question Garder ou Prendre', async () => {
-    const autre = { ...COMPTE, quantite_comptee: 3, ecart: -6, compte_le: '2026-12-28T11:00:00+01:00' }
-    lectures.comptage.mockResolvedValueOnce(avec(COMPTE)).mockResolvedValue(avec(autre))
-    ecrire.mockRejectedValueOnce(SANS_RESEAU)
+  const AUTRE = { ...COMPTE, quantite_comptee: 3, ecart: -6, compte_le: '2026-12-28T11:00:00+01:00' }
+  // La feuille servie reste l'ancienne jusqu'au retour du réseau : seul le refus doit la faire relire.
+  const refuseAuRetour = async () => {
+    await waitFor(() => expect(lireEtat().gardes).toHaveLength(1))
+    lectures.comptage.mockResolvedValue(avec(AUTRE))
+    ecrire.mockRejectedValue({ response: { status: 409, data: { detail: 'Déjà compté.' } } })
+    window.dispatchEvent(new Event('online'))
+  }
+
+  it('au bureau, un refus au retour du réseau repose la question Garder ou Prendre', async () => {
+    lectures.comptage.mockResolvedValue(avec(COMPTE))
+    ecrire.mockRejectedValue(SANS_RESEAU)
     monter()
     await userEvent.click(await screen.findByRole('button', { name: /^Recompter : / }))
-    ecrire.mockRejectedValue({ response: { status: 409, data: { detail: 'Déjà compté.' } } })
     await userEvent.type(screen.getByRole('textbox'), '6{Enter}')
-    await waitFor(() => expect(lireEtat().gardes).toHaveLength(1))
-    window.dispatchEvent(new Event('online'))
+    await refuseAuRetour()
     expect(await screen.findByText(/a compté 3 .*vous avez saisi 6/)).toBeInTheDocument()
+    expect(screen.queryByText('Gardé, à envoyer')).toBeNull()
     ecrire.mockResolvedValue({})
     await userEvent.click(screen.getByRole('button', { name: 'Prendre 6' }))
     await waitFor(() => expect(lireEtat().refuses).toHaveLength(0))
-    expect(ecrire.mock.calls.at(-1)[2]).toEqual({ quantite_comptee: 6, compte: true, compte_le_lu: autre.compte_le })
+    expect(ecrire.mock.calls.at(-1)[2]).toEqual({ quantite_comptee: 6, compte: true, compte_le_lu: AUTRE.compte_le })
+  })
+
+  it('au téléphone, un refus au retour du réseau repose la même question', async () => {
+    lectures.comptage.mockResolvedValue(avec(COMPTE))
+    ecrire.mockRejectedValue(SANS_RESEAU)
+    monter({ telephone: true, url: `/stock/inventaire?comptage=${FEUILLE.id}&ligne=${LIGNE.id}` })
+    await userEvent.click(await screen.findByRole('button', { name: 'Recompter' }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'Quantité comptée' }), '6')
+    await userEvent.click(screen.getByRole('button', { name: 'Garder 6 et continuer' }))
+    await refuseAuRetour()
+    expect(await screen.findByText(/a compté 3 .*vous avez saisi 6/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Garder 3' }))
+    await waitFor(() => expect(lireEtat().refuses).toHaveLength(0))
+  })
+
+  it('au bureau, « Garder 9 » ferme la case : la frappe jetée ne repart pas', async () => {
+    lectures.comptage.mockResolvedValue(avec(COMPTE))
+    ecrire.mockRejectedValueOnce({ response: { status: 409, data: { quantite_en_base: 9, quantite_saisie: 5 } } })
+    monter({ file: false })
+    await userEvent.click(await screen.findByRole('button', { name: /^Recompter : / }))
+    await userEvent.type(screen.getByRole('textbox'), '5{Enter}')
+    await userEvent.click(await screen.findByRole('button', { name: 'Garder 9' }))
+    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(ecrire).toHaveBeenCalledTimes(1)
   })
 
   it('sans réseau, un écart pas encore connu n’est jamais « aucun »', async () => {

@@ -56,7 +56,7 @@ export default function useComptage(id) {
 
   const session = donnees && String(donnees.id) === String(id) ? donnees : null
   const servies = session?.lignes ?? []
-  const lignes = lignesVues(servies, posees, gardes)
+  const lignes = lignesVues(servies, posees, gardes, refuses)
   /* L'article d'une ligne : la fiche du catalogue, et ce que la ligne sert elle-même (nom court, case, unité). */
   const article = useCallback((l) => {
     const p = produits?.find((x) => x.id === l.produit)
@@ -67,7 +67,7 @@ export default function useComptage(id) {
   }, [produits])
 
   // Un envoi part ou est refusé après coup : la feuille se relit.
-  const suivi = suiviDe(servies, [...gardes, ...refuses])
+  const suivi = suiviDe(servies, gardes, refuses)
   const suivis = useRef('')
   useEffect(() => {
     if (suivis.current !== suivi) { suivis.current = suivi; relire() }

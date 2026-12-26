@@ -39,6 +39,8 @@ export default function Feuille({ comptage }) {
   const [frappes, setFrappes] = useState({})
   const [recomptes, setRecomptes] = useState({})
   const fermer = (id) => { setRecomptes((r) => sans(r, id)); setFrappes((f) => sans(f, id)) }
+  // La question tranchée ferme la case et jette la frappe : sinon sa perte de focus la renverrait sans rien demander.
+  const trancher = (choix) => { fermer(conflit.ligne.id); choix() }
   const { total, comptes } = compteurs(lignes)
   const qui = personnes(lignes)
   const pieces = lignes.length > 0 && lignes.every((l) => ['u', 'pce', 'unité'].includes(uniteDe(article(l))))
@@ -89,8 +91,8 @@ export default function Feuille({ comptage }) {
       {conflit && (
         <p className="st-inv__conflit" role="alert">
           {`${conflit.ligne.compte_par ?? 'Une autre personne'} a compté ${conflit.ligne.quantite_comptee} à ${heure(conflit.ligne.compte_le) ?? 'l’instant'}, vous avez saisi ${conflit.valeur} (${conflit.ligne.designation}).`}
-          <button type="button" className="st-bouton st-bouton--contour" onClick={garderLAutre}>{`Garder ${conflit.ligne.quantite_comptee}`}</button>
-          <button type="button" className="st-bouton st-bouton--contour" onClick={prendre}>{`Prendre ${conflit.valeur}`}</button>
+          <button type="button" className="st-bouton st-bouton--contour" onClick={() => trancher(garderLAutre)}>{`Garder ${conflit.ligne.quantite_comptee}`}</button>
+          <button type="button" className="st-bouton st-bouton--contour" onClick={() => trancher(prendre)}>{`Prendre ${conflit.valeur}`}</button>
         </p>
       )}
       <div className="st-inv__colonnes">

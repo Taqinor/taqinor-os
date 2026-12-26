@@ -15,11 +15,14 @@ const deLaLigne = (gestes, ligne) => gestes.filter((g) => g.url === adresses.lig
 /** Le nombre de cette ligne qui attend d'être envoyé : on le remplace, on n'en empile pas un second. */
 export const compteEnFile = (gardes, ligne) => deLaLigne(gardes, ligne).find((g) => g.corps?.quantite_comptee !== undefined)
 
-export const lignesVues = (lignes, posees, gardes) => lignes.map((l) => deLaLigne(gardes, l)
-  .reduce((vue, g) => poser(vue, { ...g.corps, enAttente: true }), poser(l, posees[l.id] ?? {})))
+// Un nombre refusé n'est plus « à envoyer » : ce qui était posé sur la ligne ne la couvre plus.
+export const lignesVues = (lignes, posees, gardes, refuses) => lignes.map((l) => deLaLigne(gardes, l)
+  .reduce((vue, g) => poser(vue, { ...g.corps, enAttente: true }), poser(l, deLaLigne(refuses, l).length ? {} : posees[l.id] ?? {})))
 
-/** Les gestes (en attente ou refusés) de cette feuille, en une chaîne : quand elle change, la feuille se relit. */
-export const suiviDe = (lignes, gestes) => lignes.flatMap((l) => deLaLigne(gestes, l).map((g) => g.cle)).join(' ')
+/** Les gestes de cette feuille et leur état, en une chaîne : quand elle change, la feuille se relit.
+    Un geste gardé puis refusé garde sa clé : c'est l'état qui le dit. */
+export const suiviDe = (lignes, gardes, refuses) => lignes.flatMap((l) => [
+  ...deLaLigne(gardes, l).map((g) => `garde:${g.cle}`), ...deLaLigne(refuses, l).map((g) => `refus:${g.cle}`)]).join(' ')
 
 /** Un nombre refusé APRÈS coup parce qu'un autre a compté : la même question qu'en direct, jamais un choix fait seul. */
 export function conflitTardif(lignes, refuses) {
