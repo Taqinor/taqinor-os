@@ -728,6 +728,7 @@ def bcf_sources_en_commande_map(company, *, statut=None, produit_id=None):
                 bc.fournisseur.nom if bc.fournisseur_id else None),
             'quantite_restante': restant,
             'date_livraison_prevue': bc.date_livraison_prevue,
+            'date_confirmee_fournisseur': bc.date_confirmee_fournisseur,
         })
     return out
 

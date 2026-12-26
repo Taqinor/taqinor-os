@@ -137,6 +137,20 @@ class EnRouteEtBrouillon(Base):
         self.assertEqual(previsionnel['solde_projete'], 9 + 72)
         self.assertEqual(len(previsionnel['entrees_attendues']), 1)
 
+    def test_la_source_en_route_dit_la_date_confirmee_du_fournisseur(self):
+        import datetime
+        produit = self.article('Huawei', 1, 2)
+        confirmee = datetime.date(2027, 1, 12)
+        self.commande(produit, 3, BonCommandeFournisseur.Statut.ENVOYE)
+        self.commande(produit, 4, BonCommandeFournisseur.Statut.ENVOYE,
+                      date_confirmee_fournisseur=confirmee)
+        liste = self.api.get(PRODUITS, {'search': 'Huawei'}).data
+        for servi in (self.fiche(produit), liste.get('results', liste)[0]):
+            self.assertEqual(
+                sorted((s['quantite_restante'], s['date_confirmee_fournisseur'])
+                       for s in servi['bcf_sources_en_commande']),
+                [(3, None), (4, confirmee)])
+
     def test_la_promesse_ne_lit_pas_un_brouillon(self):
         produit = self.article('Deye', 0, 1)
         import datetime
