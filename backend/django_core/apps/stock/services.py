@@ -3197,12 +3197,12 @@ def theorique_a_la_saisie(company, produit_id, emplacement_id=None):
     (session d'inventaire et comptage cyclique). Lecture seule.
 
     ASTK280 — avec ``emplacement_id``, la quantité de CE lieu."""
-    from .lieux import quantite_du_lieu
+    from .lieux import quantite_au_comptage
     from .models import Produit
 
     if emplacement_id is not None:
         produit = Produit.objects.filter(pk=produit_id, company=company).first()
-        return 0 if produit is None else quantite_du_lieu(produit, emplacement_id)
+        return 0 if produit is None else quantite_au_comptage(produit, emplacement_id)
     valeur = (Produit.objects.filter(pk=produit_id, company=company)
               .values_list('quantite_stock', flat=True).first())
     return valeur or 0
