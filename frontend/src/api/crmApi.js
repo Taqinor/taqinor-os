@@ -108,6 +108,12 @@ const crmApi = {
   // toutes cadences), tri serveur cadence puis ordre (`?lead=` de MRY5).
   getRelanceEtapesLead: (leadId) =>
     api.get('/crm/relance-etapes/', { params: { lead: leadId, scope: 'lead' } }),
+  // Texte préparé de la PREMIÈRE touche d'un lead (WhatsApp de la fiche
+  // d'exemple). La liste des touches d'un lead arrive entière
+  // (`RelanceEtapeViewSet.pagination_class = None`) : un seul appel suffit.
+  getMessagePremiereTouche: (leadId) =>
+    api.get('/crm/relance-etapes/', { params: { lead: leadId, scope: 'lead' } })
+      .then(({ data }) => api.get(`/crm/relance-etapes/${data.results[0].id}/message/`)),
   // MRY9/MRY15 — arrête la ou les cadences en cours du lead. `motif`
   // OBLIGATOIRE côté serveur (400 sinon) ; `cadences` optionnel (liste).
   // CADV35 — le client d'un lead au Froid recontacte (`lead_recontact.json`).
