@@ -23,6 +23,7 @@ export const lectures = {
   bilan: (installation) => lire(`${S}/gestes/bilan/`, { installation }),
   aVerifier: (params) => lire(`${S}/a-verifier/`, params),
   lieux: () => lire(`${S}/lieux/`).then((d) => d.lieux),
+  series: (params) => lire(`${I}/series-entrepot/`, params),
   comptages: (params) => lire(`${I}/sessions-comptage/`, params),
   comptage: (id) => lire(`${I}/sessions-comptage/${id}/`),
 }
@@ -42,6 +43,10 @@ export const adresses = {
   ligneComptage: (id) => `${I}/comptage-lignes/${id}/`,
   receptions: `${S}/receptions-fournisseur/`,
   confirmerReception: (id) => `${S}/receptions-fournisseur/${id}/confirmer/`,
+  /* Crée ET confirme la réception en une fois, avec la clé : la seule forme qui se garde hors ligne. */
+  recevoir: (id) => `${S}/bons-commande-fournisseur/${id}/recevoir/`,
+  liberer: (chantier) => `${I}/chantiers/${chantier}/promesses/liberer/`,
+  promettre: (chantier) => `${I}/chantiers/${chantier}/promesses/reserver/`,
   whatsapp: (id) => `${S}/bons-commande-fournisseur/${id}/whatsapp/`,
   courriel: (id) => `${S}/bons-commande-fournisseur/${id}/envoyer-email/`,
   confirmerEnvoi: (id) => `${S}/bons-commande-fournisseur/${id}/confirmer-envoi/`,

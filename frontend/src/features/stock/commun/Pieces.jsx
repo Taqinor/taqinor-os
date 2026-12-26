@@ -1,3 +1,4 @@
+import { useId, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import Icone from '../dessin/Icone'
 import { frenchError } from '../../../lib/frenchError'
@@ -21,16 +22,27 @@ export function EtatLecture({ chargement, erreur, relire, vide }) {
   return vide ? <p className="st-etat">{vide}</p> : null
 }
 
-/** « − 5 + » : la quantité se corrige aussi au clavier. `min` borne les boutons, jamais la frappe. */
+/** « − 5 + » : la quantité se corrige aussi au clavier. `min` borne les boutons, jamais la frappe. Le stock se compte en
+    nombres entiers : une frappe comme « 2,5 » reste affichée telle quelle, l'écran le dit, et la valeur rendue est ''
+    (rien à envoyer) ; jamais un « 25 » silencieux. */
 export function Compteur({ valeur, onChange, libelle, min = 0, unite = '', className = '' }) {
+  const [refusee, setRefusee] = useState(null)
+  const idMotif = useId()
   const n = Number(valeur) || 0
+  const pas = (v) => { setRefusee(null); onChange(v) }
+  const saisir = (e) => {
+    const t = e.target.value.trim()
+    if (/^\d*$/.test(t)) pas(t === '' ? '' : Number(t))
+    else { setRefusee(e.target.value); onChange('') }
+  }
   return (
-    <div className={`st-compteur ${className}`} role="group" aria-label={libelle}>
-      <button type="button" aria-label="Un de moins" disabled={n <= min} onClick={() => onChange(Math.max(min, n - 1))}><Icone nom="moins" taille={18} trait={2.2} /></button>
-      <input type="text" inputMode="numeric" aria-label={libelle} value={valeur ?? ''}
-        onChange={(e) => { const t = e.target.value.replace(/\D/g, ''); onChange(t === '' ? '' : Number(t)) }} />
+    <div className={`st-compteur ${className}`} role="group" aria-label={libelle} data-refus={refusee === null ? undefined : 'oui'}>
+      <button type="button" aria-label="Un de moins" disabled={n <= min} onClick={() => pas(Math.max(min, n - 1))}><Icone nom="moins" taille={18} trait={2.2} /></button>
+      <input type="text" inputMode="numeric" aria-label={libelle} value={refusee ?? valeur ?? ''} aria-invalid={refusee !== null}
+        aria-describedby={refusee === null ? undefined : idMotif} onChange={saisir} />
       {unite ? <span className="st-compteur__unite">{unite}</span> : null}
-      <button type="button" aria-label="Un de plus" onClick={() => onChange(n + 1)}><Icone nom="plus" taille={18} trait={2.2} /></button>
+      <button type="button" aria-label="Un de plus" onClick={() => pas(n + 1)}><Icone nom="plus" taille={18} trait={2.2} /></button>
+      {refusee === null ? null : <span className="st-compteur__motif" id={idMotif} role="alert">Un nombre entier seulement</span>}
     </div>
   )
 }
