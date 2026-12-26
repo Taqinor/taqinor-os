@@ -79,7 +79,7 @@ export default function NumeroTelephone() {
           ) : null}
           <section className="st-numtel__vie">
             <h2>Sa vie</h2>
-            {f.frise ? etapesFrise(f.frise).map((e) => (
+            {f.frise ? etapesFrise(f.frise, { telephone: true }).map((e) => (
               <div className="st-numtel__etape" key={e.cle}><span><Icone nom={e.icone} taille={18} /></span>
                 <div><strong>{e.etape === 'recu' ? 'Reçu au dépôt' : e.titre}</strong><span>{e.detail}</span></div></div>
             )) : null}

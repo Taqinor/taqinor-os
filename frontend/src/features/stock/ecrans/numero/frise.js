@@ -20,23 +20,24 @@ const ETAPES = {
   retourne: ['retour', () => 'Retourné au fournisseur'],
 }
 
-function detail(e) {
-  const autres = Number(e.reception?.autres)
+/* Au téléphone, l'étape tient sur une ligne : ni l'année en cours, ni les autres numéros de la réception. */
+function detail(e, telephone) {
+  const autres = telephone ? 0 : Number(e.reception?.autres)
   return [
-    e.etape === 'recu' ? dateComplete(e.date) : dateDite(e.date),
+    e.etape === 'recu' && !telephone ? dateComplete(e.date) : dateDite(e.date),
     autres > 0 ? `avec ${compte(autres, 'autre')}` : null,
     e.etape === 'charge' && e.chantier?.nom ? `pour ${e.chantier.nom}` : null,
     e.par ? `par ${majuscule(e.par)}` : null,
   ].filter(Boolean).join(' · ')
 }
 
-export function etapesFrise(frise, { commande } = {}) {
+export function etapesFrise(frise, { commande, telephone } = {}) {
   return frise.frise.filter((e) => ETAPES[e.etape]).map((e, i) => {
     const [icone, titre] = ETAPES[e.etape]
     let lien = null
     if (e.etape === 'recu' && commande) lien = [`/stock/achats?commande=${commande}`, 'Voir la réception']
     if (e.etape === 'pose' && e.chantier?.id) lien = [`/chantiers?id=${e.chantier.id}`, 'Ouvrir le chantier']
-    return { cle: `${e.etape}-${i}`, etape: e.etape, icone, titre: titre(e), detail: detail(e), lien }
+    return { cle: `${e.etape}-${i}`, etape: e.etape, icone, titre: titre(e), detail: detail(e, telephone), lien }
   })
 }
 
