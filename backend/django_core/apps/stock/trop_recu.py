@@ -25,7 +25,7 @@ from .autres_reception import (
 from .brouillon_reception import remplacer_contenu, verrouiller_brouillon
 from .corps_achats import BcfRecevoirCorps, BcfRecevoirLigneCorps
 from .envoi_fournisseur import BcfSuiviSerializer
-from .erreurs_achats import ConflitEtat, EtatIncompatible
+from .erreurs_achats import ConflitEtat, EtatIncompatible, NumeroPrisAuStock
 from .models import (
     AbimeReception, ContexteMouvement, DetailReception, MouvementStock, PointAVerifier,
     Produit, ReceptionFournisseur,
@@ -346,7 +346,8 @@ def trancher(point, decision, user):
             try:
                 _entrer(verrou, reception, user)
             except EtatIncompatible as exc:  # numéro de série déjà en stock
-                raise ConflitEtat(str(exc)) from exc
+                vise = getattr(exc, 'vise', None)
+                raise (NumeroPrisAuStock(str(exc), **vise) if vise else ConflitEtat(str(exc))) from exc
         verrou.decision = decision
         verrou.regle_le = timezone.now()
         verrou.regle_par = user

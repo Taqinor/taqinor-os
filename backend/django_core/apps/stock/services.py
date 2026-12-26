@@ -8,7 +8,8 @@ import logging
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from django.db import models, transaction
 
-from .erreurs_achats import ConflitEtat, EtatIncompatible, IntrouvableMetier, delta_revalorisation_borne
+from .erreurs_achats import (
+    ConflitEtat, EtatIncompatible, IntrouvableMetier, NumeroDejaPris, delta_revalorisation_borne)
 from .services_produit import get_or_create_produit
 from .services_verrous import verrouiller_commande, verrouiller_pour_reception
 
@@ -1641,7 +1642,7 @@ def confirm_reception_fournisseur(reception, user):
             qte = min(qte, ligne_cmd.quantite_restante)
             motif = motif_series_en_trop(len(ligne.numeros_serie or []), qte)  # AAPV68
             if motif:
-                raise EtatIncompatible(motif)
+                raise NumeroDejaPris(motif, ligne.produit_id, ligne.numeros_serie[max(qte, 0)])
             # ASTK59 — la quantité RÉELLEMENT appliquée est persistée : la
             # facturation et l'annulation la relisent (jamais `quantite`).
             _poser_quantite_appliquee(ligne, max(qte, 0))

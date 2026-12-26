@@ -191,6 +191,11 @@ class TestAujourdhuiDuStock(TestCase):
             for element in recu:
                 self._comparer(attendu[0], element, f'{chemin}[]')
 
+    def test_chaque_chargement_de_l_echantillon_dit_son_jour(self):
+        echantillon = json.loads(ECHANTILLON.read_text(encoding='utf-8'))['exemple']
+        for element in echantillon['a_charger']:
+            self.assertIn(element.get('jour'), ('en_retard', 'aujourdhui', 'demain'), element['installation'])
+
     def test_forme_de_l_echantillon_et_aucun_prix(self):
         self._bon('CF-BROUILLON', self.coffret, 2, statut='brouillon')
         corps = self._lire()

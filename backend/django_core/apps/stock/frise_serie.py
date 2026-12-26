@@ -120,9 +120,18 @@ def _vie(company, produit, cle, traces, regard):
         'chantier': _chantier(montre(chantier)), 'depuis': derniere['date'].isoformat(),
         'jours_depuis_la_pose': (timezone.localdate() - derniere['date']).days if etat == 'pose' else None,
         'reception_connue': bool(de['reception']), 'garantie_mois': produit.garantie_mois,
+        'photo_etiquette': _photo_etiquette(de['releve'], montre),
         'attendus': _attendus(company, cle, montre) if etat == 'libre' else [],
         'frise': [_servie(e, fournisseur, montre) for e in etapes],
     }
+
+
+def _photo_etiquette(releves, montre):
+    """La dernière photo de l'étiquette, parmi les relevés d'un chantier montré."""
+    for releve in reversed(releves):
+        if releve.plaque_attachment_id and montre(releve.intervention.installation):
+            return {'url': chantiers.adresse_plaque(releve)}
+    return None
 
 
 def _etat(registre, etapes, mouvements):

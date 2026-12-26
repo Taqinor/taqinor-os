@@ -413,8 +413,9 @@ class ReceptionAbimesTests(_Gestes, TestCase):
         trancher(premier, 'garder', self.user)
         self.assertEqual(series_en_stock(self.company, autre.pk, ['C1']),
                          {'C1': premier.reception.reference})
-        with self.assertRaisesMessage(ConflitEtat, 'C1 déjà en stock'):
+        with self.assertRaisesMessage(ConflitEtat, 'C1 déjà en stock') as refus:
             trancher(second, 'garder', self.user)
+        self.assertEqual((refus.exception.detail['produit'], refus.exception.detail['numero']), (autre.pk, 'C1'))
         self.assertEqual(self._stock(autre), 1)
 
     def _en_trop(self, *numeros, reste=2):
@@ -448,6 +449,35 @@ class ReceptionAbimesTests(_Gestes, TestCase):
         refus, point = self._en_trop('V1', 'T4', reste=1)
         self.assertEqual((refus.status_code, point), (409, None), refus.content)
         self.assertIn('T4 déjà en stock', refus.data['detail'])
+
+    def test_le_refus_de_numero_dit_l_article_et_le_numero(self):
+        forme = json.loads((Path(__file__).parent / 'contract_samples' / 'reception_abimes.json').read_text(
+            encoding='utf-8'))['refus_de_numero']
+
+        def dit(reponse, statut, produit, numero):
+            self.assertEqual(reponse.status_code, statut, reponse.content)
+            self.assertEqual((reponse.data['produit'], reponse.data['numero']), (produit.pk, numero))
+            self.assertTrue(reponse.data['detail'])
+
+        bc, ligne, produit = self._bcf()
+        trop = self.api.post(f'{BASE}/bons-commande-fournisseur/{bc.id}/recevoir/', {'receptions': [
+            {'ligne': ligne.id, 'quantite': 1, 'numeros_serie': ['N1', 'N2']}]}, format='json')
+        dit(trop, 400, produit, 'N2')
+        self.assertEqual(set(trop.data), set(forme['trop_de_numeros_400']))
+        double = self._recevoir_series(bc, ligne, ['N3', 'N3'])
+        dit(double, 400, produit, 'N3')
+        self.assertEqual(set(double.data) - {'error'}, {'receptions', 'detail', 'produit', 'numero'})
+        dit(self._recevoir(bc, ligne, 1, abimes=self._abimes(1, numeros_serie=['N4', 'N5'])), 400, produit, 'N5')
+        autre = self._article(self.company, 'Coffret')
+        dit(self._recevoir(bc, ligne, 1, autres=[
+            {'produit': autre.pk, 'quantite': 1, 'numeros_serie': ['C1', 'C2']}]), 400, autre, 'C2')
+        brouillon = self._brouillon(bc, ligne, 1, numeros_serie=['N6'])
+        self.assertEqual(brouillon.status_code, 201, brouillon.content)
+        self.assertEqual(self._recevoir_series(bc, ligne, ['N6']).status_code, 200)
+        deja = self._recevoir_series(bc, ligne, ['N6'])
+        dit(deja, 409, produit, 'N6')
+        self.assertEqual(set(deja.data), set(forme['deja_en_stock_409']))
+        dit(self.api.post(f"{BASE}/receptions-fournisseur/{brouillon.data['id']}/confirmer/"), 409, produit, 'N6')
 
     def test_livraison_qui_ne_contient_que_autre_chose(self):
         """Rien de commandé n'est arrivé : `receptions` ou `lignes` vides, si

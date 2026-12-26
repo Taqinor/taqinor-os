@@ -11,7 +11,7 @@ from apps.installations.nom_client import nom_personne
 from apps.installations.prochaine_action import preparations_chantiers
 
 from .bilan_chantier import reste_charge
-from .lieux import camionnette_de_la_pose, lieu_servi
+from .lieux import camionnette_et_raison, lieu_servi
 from .models_gestes import GesteStock, PreparationChargement
 from .profil_article import noms_courts
 from .selectors import produits_qs
@@ -114,10 +114,12 @@ def liste_a_charger(company, installation, user):
     marques = {m.produit_id: m for m in PreparationChargement.objects.filter(
         company=company, installation=installation).select_related('par').order_by('created_at', 'id')}
     lignes = _lignes(company, installation, user, marques)
+    camionnette, raison = camionnette_et_raison(company, pose)
     return {
         'installation': _entete(installation, pose),
         'equipe': equipe_de_pose(pose) if pose else None,
-        'camionnette': lieu_servi(camionnette_de_la_pose(company, pose)),
+        'camionnette': lieu_servi(camionnette),
+        'camionnette_raison': raison,
         'commence_par': _commence_par(company, installation, marques),
         'articles_total': len(lignes),
         'articles_prets': sum(1 for li in lignes if li['pret']),

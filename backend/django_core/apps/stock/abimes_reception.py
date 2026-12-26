@@ -14,6 +14,7 @@ from drf_spectacular.utils import extend_schema_serializer
 from rest_framework import serializers
 
 from apps.records.models import Attachment
+from core.refus_numero import NumeroRefuse
 
 from .corps_achats import AbimesCorps
 from .autres_reception import valider_autres
@@ -198,10 +199,11 @@ def _verifier_series(ligne_reception, quantite, numeros):
     from .services import motif_series_en_trop
     motif = motif_series_en_trop(len(numeros), quantite)
     doubles = sorted(set(numeros) & set(_series(ligne_reception.numeros_serie)))
-    if not motif and doubles:
-        motif = 'N° de série à la fois en bon état et abîmé : ' + ', '.join(doubles) + '.'
     if motif:
-        raise serializers.ValidationError({'abimes': [motif]})
+        raise NumeroRefuse('abimes', motif, ligne_reception.produit_id, numeros[quantite])
+    if doubles:
+        motif = 'N° de série à la fois en bon état et abîmé : ' + ', '.join(doubles) + '.'
+        raise NumeroRefuse('abimes', motif, ligne_reception.produit_id, doubles[0])
 
 
 def enregistrer_a_la_reception(reception, saisie):

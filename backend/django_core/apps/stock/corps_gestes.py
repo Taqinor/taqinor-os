@@ -3,6 +3,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 
 from core.champs_stricts import QUANTITE_MAX, ChaineStricte
+from core.refus_numero import NumeroRefuse
 
 from .openapi_helpers import corps
 from .utils.params import ID_MAX, corps_objet, types_corps_ou_400
@@ -137,8 +138,9 @@ def _lignes(lignes):
         raise ValidationError({'lignes': ['Au moins un article attendu.']})
     lues = [_ligne(ligne) for ligne in lignes]
     cites = [(ligne['produit'], numero) for ligne in lues for numero in ligne['numeros_serie']]
-    if len(cites) != len(set(cites)):
-        raise ValidationError({'numeros_serie': ['Un même numéro est cité deux fois.']})
+    double = next((cite for rang, cite in enumerate(cites) if cite in cites[:rang]), None)
+    if double:
+        raise NumeroRefuse('numeros_serie', 'Un même numéro est cité deux fois.', *double)
     return lues
 
 
@@ -156,6 +158,7 @@ def _ligne(ligne):
             isinstance(s, str) and s.strip() and len(s) <= SERIE_MAX and '\x00' not in s for s in series):
         raise ValidationError({'numeros_serie': ['Liste de numéros attendue.']})
     if len(series) > ligne['quantite']:
-        raise ValidationError({'numeros_serie': ['Plus de numéros que la quantité.']})
+        raise NumeroRefuse('numeros_serie', 'Plus de numéros que la quantité.',
+                           ligne['produit'], series[ligne['quantite']].strip())
     return {'produit': ligne['produit'], 'quantite': ligne['quantite'], 'etat': ligne.get('etat', 'bon'),
             'note': ligne.get('note', '').strip(), 'numeros_serie': [s.strip() for s in series]}
