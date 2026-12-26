@@ -72,6 +72,13 @@ def sortir(company, produit_id, numero):
     return entree
 
 
+def sortir_du_depot(company_id, produit_id, numeros, installation_id, lieu_id, auteur_id):
+    """Numéros cités à une sortie du magasin : partis de ce lieu, pour ce chantier."""
+    _inscrire(company_id, produit_id, numeros, lieu_id, auteur_id)
+    _ecrire(company_id, produit_id, numeros, Statut.SORTI,
+            installation_id=installation_id, emplacement_id=lieu_id, bin=None)
+
+
 def retourner_au_fournisseur(company, produit_id, numeros, **filtre):
     """Seuls les numéros encore en stock repartent. Renvoie leur nombre."""
     return _ecrire(company.pk, produit_id, numeros, Statut.RETOURNE,

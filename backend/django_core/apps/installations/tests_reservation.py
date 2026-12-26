@@ -670,3 +670,12 @@ class TestLeRegistreSuitLeNumero(TestCase):
         reponse = self.envoyer('rendre', source=self.van.pk, destination=self.depot.pk)
         self.assertEqual(reponse.status_code, 201, reponse.content)
         self.assertEqual(self.rangee(), [('en_stock', None, self.depot.pk)])
+
+    def test_sortir_inscrit_un_numero_inconnu_et_met_a_jour_un_connu(self):
+        for numero in (self.INCONNU, self.NUMERO):
+            reponse = self.envoyer('sortir', numero, source=self.depot.pk)
+            self.assertEqual(reponse.status_code, 201, reponse.content)
+            self.assertEqual(self.rangee(numero), [('sorti', self.chantier.pk, self.depot.pk)])
+        frise = auth(self.magasin).get('/api/django/stock/series/frise/', {'numero': self.INCONNU}).json()
+        self.assertEqual((frise['appareil']['etat'], frise['appareil']['chantier']['nom']), ('sorti', 'Villa Tazi'))
+        self.assertEqual(frise['appareil']['frise'][-1]['etape'], 'sorti')

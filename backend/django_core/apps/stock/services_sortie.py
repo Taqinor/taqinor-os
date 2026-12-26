@@ -268,6 +268,7 @@ def sortir_du_magasin(*, company, user, source, installation, lignes, note, acce
     from .services_a_verifier import Depassement, depassements
     from .services_gestes import verrouiller_les_articles
     from .services_wms import note_sortie_sans_lot
+    from apps.installations import series_du_depot
     demandes = verrouiller_les_articles(company, lignes)
     au_dela = depassements(company, demandes, source, installation)
     if au_dela and not accepter_depassement:
@@ -283,5 +284,9 @@ def sortir_du_magasin(*, company, user, source, installation, lignes, note, acce
             quantite_avant=avant, quantite_apres=avant - quantite, reference=reference,
             note=note_sortie_sans_lot(company, produit, note), created_by=user, emplacement_source=source)
         sortie.terminer(mouvement)
+        numeros = [n for li in lignes if li['produit'] == produit.pk for n in li.get('numeros_serie') or []]
+        if numeros:
+            series_du_depot.sortir_du_depot(
+                company.pk, produit.pk, numeros, installation and installation.pk, source.pk, user.pk)
         faites.append((mouvement, len(sortie.lignes)))
     return faites

@@ -91,7 +91,7 @@ def _vie(company, produit, cle, traces):
         etapes.append(_etape('enregistre', registre.date_creation, 'libre', registre.created_by))
     etapes = sorted(etapes + mouvements, key=lambda e: (e['date'], e['instant']))
     etat, derniere = _etat(registre, etapes, mouvements)
-    if etat in ('promis', 'retourne') and derniere['etape'] != etat:
+    if etat in ('promis', 'sorti', 'retourne') and derniere['etape'] != etat:
         derniere = _etape(etat, registre.date_modification, etat, chantier=registre.installation)
         etapes.append(derniere)
     chantier = derniere['chantier'] if etat in ('promis', 'charge', 'pose', 'sorti') else None
@@ -111,7 +111,8 @@ def _etat(registre, etapes, mouvements):
     bouge = max(mouvements, key=lambda e: (e['date'], e['instant']), default=None)
     etat = bouge['etat'] if bouge else None
     ecrit = _DU_REGISTRE.get(registre.statut) if registre is not None else None
-    if ecrit == 'retourne' or (etat is None and ecrit) or (etat == 'libre' and ecrit == 'promis'):
+    sorti_depuis = ecrit == 'sorti' and bouge is not None and registre.date_modification > bouge['instant']
+    if ecrit == 'retourne' or sorti_depuis or (etat is None and ecrit) or (etat == 'libre' and ecrit == 'promis'):
         etat = ecrit
     if etat is None:
         annulee = etapes[-1]['reception'] is not None and etapes[-1]['etat'] == 'retourne'
