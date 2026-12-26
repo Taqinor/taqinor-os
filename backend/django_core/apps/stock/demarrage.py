@@ -23,6 +23,7 @@ from .models import (
 )
 from .models_gestes import ArticleImporte, EtapeDemarrage, ImportDemarrage
 
+ETATS_D_ETAPE = ['a_faire', 'en_cours', 'fait']
 IMPORTS_SERVIS = 10
 #: Ce qui décrit l'article, ou se juge à part : ce n'est pas « avoir servi ».
 PAS_UN_USAGE = {'stock.articleimporte', 'stock.mouvementstock', 'stock.stockemplacement', 'stock.profilarticle'}

@@ -19,8 +19,8 @@ from core.idempotency import IdempotentCreateMixin
 
 from ..corps_achats import valider_corps
 from ..demarrage import (
-    annuler_un_import, etape_servie, etat_du_demarrage, importer_les_articles, imports_servis, lire_le_fichier,
-    noter_etape,
+    ETATS_D_ETAPE, annuler_un_import, etape_servie, etat_du_demarrage, importer_les_articles, imports_servis,
+    lire_le_fichier, noter_etape,
 )
 from ..droits_magasin import gere_le_magasin
 from ..models_gestes import EtapeDemarrage
@@ -58,7 +58,7 @@ class _Etape(serializers.Serializer):
     cle = serializers.ChoiceField(choices=EtapeDemarrage.Cle.choices)
     numero = serializers.IntegerField()
     titre = serializers.CharField()
-    etat = serializers.ChoiceField(choices=['a_faire', 'en_cours', 'fait'])
+    etat = serializers.ChoiceField(choices=ETATS_D_ETAPE)
     fichier = serializers.CharField(allow_null=True)
     lus = serializers.IntegerField(allow_null=True)
     commence = _Fait(allow_null=True)
@@ -68,7 +68,7 @@ class _Etape(serializers.Serializer):
 class _ComptageDuLieu(serializers.Serializer):
     id = serializers.IntegerField()
     nom = serializers.CharField()
-    etat = serializers.ChoiceField(choices=['a_faire', 'en_cours', 'fait'])
+    etat = serializers.ChoiceField(choices=ETATS_D_ETAPE)
     comptes = serializers.IntegerField()
     total = serializers.IntegerField()
 
