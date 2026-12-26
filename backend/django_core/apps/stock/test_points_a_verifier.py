@@ -16,12 +16,14 @@ from django.contrib.auth import get_user_model
 from django.test import TransactionTestCase
 from rest_framework.test import APIClient
 
+from apps.installations.models import StockReservation
 from apps.installations.tests_verrous_du_chantier import attendre_qu_on_me_bloque, ensemble
 from apps.roles.models import Role
-from apps.stock import selectors, services
+from apps.stock import selectors, services, services_gestes
 from apps.stock.models import EmplacementStock, MouvementStock, PointAVerifier
 from apps.stock.models_wms import BlocageQualite
 from apps.stock.services_a_verifier import inscrire_point
+from apps.stock.test_gestes_camionnette import BaseGestes
 from apps.stock.test_sortie_pour_un_chantier import BaseSortie
 from apps.stock.test_ystck6_annulation_reception_confirmee import Ystck6Base
 from apps.stock.views import reception_fournisseur as vue_receptions
@@ -72,8 +74,8 @@ class DepassementTests(BaseSortie):
         self.assertFalse(PointAVerifier.objects.exists())
 
     def test_la_promesse_du_chantier_servi_est_libre_pour_lui(self):
-        self._sortir(5, installation=self.fassi.pk)
-        self.assertEqual(self._stock(), 0)
+        self._sortir(4, installation=self.fassi.pk)  # un seul libre : les 4 sont les siens
+        self.assertEqual(self._stock(), 1)
 
     def test_la_quarantaine_reste_refusee_meme_confirmee(self):
         BlocageQualite.objects.create(company=self.company, produit=self.onduleur, quantite=2)
@@ -260,3 +262,81 @@ class TrancherPendantUneAnnulationTests(TransactionTestCase):
         self.assertEqual(rendus, [409, 200])
         self.produit.refresh_from_db()
         self.assertEqual(self.produit.quantite_stock, 0)
+
+
+def _un_onduleur_au_besoin(self):
+    BaseGestes.setUp(self)
+    self.onduleur = self.article('Onduleur 6 kW', 'OND-6', 11)
+    StockReservation.objects.create(
+        company=self.co, installation=self.villa, produit=self.onduleur, quantite=1)
+
+
+class ChargerDeuxFoisTests(BaseGestes):
+    """Deux personnes sur le même chantier : un seul onduleur au besoin."""
+
+    setUp = _un_onduleur_au_besoin
+
+    def sortir(self, quantite, **champs):
+        return self.poster('sortir/', {'installation': self.villa.pk, 'lignes': [
+            {'produit': self.onduleur.pk, 'quantite': quantite}], **champs})
+
+    def refus(self, reponse, message):
+        self.assertEqual(reponse.status_code, 409, reponse.data)
+        self.assertEqual(reponse.data['code'], 'depassement')
+        self.assertEqual(reponse.data['detail'], '1 article dépasse ce que le chantier demande.')
+        self.assertEqual(reponse.data['lignes'][0]['message'], message)
+        exemple = _forme('gestes_stock.json')['exemple_409_depassement_du_besoin']
+        self.assertEqual(cles(reponse.data['lignes']), cles(exemple['lignes']))
+
+    def test_la_seconde_personne_est_prevenue_puis_peut_confirmer(self):
+        self.assertEqual(self.charger([(self.onduleur, 1)], cle='omar').status_code, 201)
+        deja = 'Déjà chargé pour ce chantier : 1 sur 1.'
+        self.refus(self.charger([(self.onduleur, 1)], self.hamza, cle='hamza'), deja)
+        self.assertEqual(self.soldes(self.onduleur), (10, 1, 11))
+        self.refus(self.sortir(1), deja)
+        passe = self.charger([(self.onduleur, 1)], self.hamza, cle='confirme', accepter_depassement=True)
+        self.assertEqual(passe.status_code, 201, passe.data)
+        point = PointAVerifier.objects.get(company=self.co)
+        self.assertEqual((point.type, point.quantite), ('chargement_au_dela', 1))
+
+    def test_une_sortie_soldee_compte_et_son_point_dit_pourquoi(self):
+        self.assertEqual(self.sortir(1).status_code, 201)
+        deja = 'Déjà chargé ou sorti pour ce chantier : 1 sur 1.'
+        self.refus(self.charger([(self.onduleur, 1)]), deja)
+        self.refus(self.sortir(1), deja)
+        self.assertEqual(self.sortir(1, accepter_depassement=True).status_code, 201)
+        point = PointAVerifier.objects.get(company=self.co)
+        self.assertEqual((point.type, point.quantite), ('sortie_au_dela', 1))
+        self.assertIn('Déjà chargé ou sorti pour ce chantier : 1 sur 1.', point.message)
+
+    def test_sortir_de_la_camionnette_ce_qui_y_est_charge_passe(self):
+        self.assertEqual(self.charger([(self.onduleur, 1)]).status_code, 201)
+        self.assertEqual(self.sortir(1, source=self.van.pk).status_code, 201)
+
+    def test_un_complement_hors_besoin_suit_la_regle_d_hier(self):
+        for _ in range(2):
+            self.assertEqual(self.charger([(self.rail, 5)]).status_code, 201)
+
+
+class DeuxChargementsEnMemeTempsTests(TransactionTestCase):
+    """Deux connexions, le même onduleur au besoin : une seule passe."""
+
+    compte, article, chantier, api = BaseGestes.compte, BaseGestes.article, BaseGestes.chantier, BaseGestes.api
+    poster, charger, soldes = BaseGestes.poster, BaseGestes.charger, BaseGestes.soldes
+
+    setUp = _un_onduleur_au_besoin
+
+    def test_une_seule_reponse_201(self):
+        ecrire, retenu = services_gestes.ecrire_geste, []
+
+        def lent(**kwargs):
+            if not retenu:
+                retenu.append(attendre_qu_on_me_bloque())
+            return ecrire(**kwargs)
+
+        with mock.patch.object(services_gestes, 'ecrire_geste', lent):
+            statuts = ensemble(*(
+                lambda cle=cle: self.charger([(self.onduleur, 1)], cle=cle).status_code for cle in ('a', 'b')))
+        self.assertEqual(sorted(statuts, key=str), [201, 409])
+        self.assertEqual(retenu, [True])
+        self.assertEqual(self.soldes(self.onduleur), (10, 1, 11))
