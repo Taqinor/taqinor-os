@@ -3,10 +3,8 @@ import { Link } from 'react-router-dom'
 import { toNumber } from '../../../../lib/format'
 import { adresses } from '../../commun/api'
 import { heure, quantite } from '../../commun/mots'
-import { montant, quantiteNommee, raison } from './donnees'
+import { montant, quantiteNommee, raison, sansReponse } from './donnees'
 
-/* Pas de réponse de l'application (réseau coupé, passerelle muette) : on ne sait pas si c'est parti. */
-const sansReponse = (e) => !e?.response || (e.response.status >= 500 && typeof e.response.data?.detail !== 'string')
 const prixDit = (v) => (toNumber(v) > 0 ? toNumber(v) : null)
 /* Ce que porte le bon sur le serveur, dans la forme des lignes affichées. */
 const duServeur = (bon, lignes) => (bon.lignes ?? []).map((l) => ({

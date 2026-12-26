@@ -754,3 +754,25 @@ describe('Stock L5 — Achats : fournisseur habituel et prix absent', () => {
     expect(c.getByRole('button', { name: /Relire et envoyer/ }).disabled).toBe(false)
   })
 })
+
+describe('Stock L5 — Achats : les mots', () => {
+  it('B21 : le bouton doré dit l’article en entier ; le démarrage ne se dit pas au-dessus de propositions', async () => {
+    lectures.aujourdhui.mockResolvedValue({ ...SERVI, comptage_initial: { fini: false, comptes: 0, total: 13 } })
+    monter()
+    const c = await carte()
+    expect(c.getByRole('button', { name: `Relire et envoyer : ${article.quantite} onduleurs réseau Huawei 6 kW` })).toBeTruthy()
+    expect(screen.queryByText(/comptés sur/)).toBeNull()
+  })
+
+  it('B21 : réponse perdue sur « Garder en brouillon » : on ne sait pas, et les bons se relisent', async () => {
+    const moi = userEvent.setup()
+    etat.envoyer = vi.fn(() => Promise.reject({ message: 'Network Error' }))
+    monter()
+    const c = await relire()
+    const avant = stockApi.getBonsCommandeFournisseur.mock.calls.length
+    await moi.click(c.getByRole('button', { name: 'Garder en brouillon' }))
+    expect((await screen.findByRole('alert')).textContent).toContain('On ne sait pas s’il est gardé'.replace('’', "'"))
+    expect(screen.queryByText(/pas gardé/)).toBeNull()
+    await waitFor(() => expect(stockApi.getBonsCommandeFournisseur.mock.calls.length).toBeGreaterThan(avant + 1))
+  })
+})

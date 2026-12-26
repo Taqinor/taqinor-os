@@ -341,7 +341,7 @@ export default function Achats() {
         )}
         <EtatLecture chargement={aujourdhui.chargement} erreur={aujourdhui.erreur} relire={aujourdhui.relire}
           vide={jourServi && !aCommander ? (jourServi.sections_en_erreur?.includes('a_commander') ? "La liste à commander n'a pas pu se lire." : 'La liste à commander n\'est pas ouverte à votre compte.') : null} />
-        {jourServi?.comptage_initial && !jourServi.comptage_initial.fini && (
+        {jourServi?.comptage_initial && !jourServi.comptage_initial.fini && groupes.length === 0 && (
           <p className="st-etat">{jourServi.comptage_initial.comptes} articles comptés sur {jourServi.comptage_initial.total}. Les propositions viendront après. <button type="button" className="st-bouton st-bouton--contour" onClick={() => naviguer('/stock/demarrage')}>Reprendre le démarrage</button></p>
         )}
         {aCommander && groupes.length === 0 && (
@@ -359,7 +359,7 @@ export default function Achats() {
             principal={i === 0 && !relu} commander={Boolean(droits.commander)} auj={auj}
             onQuantite={(id, v) => taper(g, id, v)}
             onRelire={(groupe, lignes) => { figer(groupe.fournisseur_id, lignes); setRelu({ groupe, lignes, contenu: contenuDe(groupe.fournisseur_id, lignes) }) }}
-            onGarder={(lignes) => garder(g, lignes)} />
+            onGarder={(lignes) => garder(g, lignes)} onRelu={relire} />
         ))}
       </section>
 

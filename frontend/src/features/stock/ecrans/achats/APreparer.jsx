@@ -5,7 +5,7 @@ import Icone from '../../dessin/Icone'
 import Vignette from '../../dessin/Vignette'
 import { MOTS, compte, libre, quantite } from '../../commun/mots'
 import { Compteur, Nombre } from '../../commun/Pieces'
-import { montant, phraseBesoin, phraseDelai, phrasePonctualite, prixDe, quantiteNommee, raison, uniteDite } from './donnees'
+import { montant, phraseBesoin, phraseDelai, phrasePonctualite, prixDe, quantiteNommee, raison, sansReponse, uniteDite } from './donnees'
 
 const long = (v) => (Math.abs(toNumber(v) ?? 0) >= 1000 ? 'oui' : undefined)
 
@@ -60,7 +60,7 @@ function Ligne({ article, q, prix, chantiers, onQuantite, voitPrix, deja, demand
   )
 }
 
-export default function APreparer({ groupe, quantites, onQuantite, details, voitPrix, principal, commander, auj, prixBrouillon, deja, demandees, misChez, onRelire, onGarder }) {
+export default function APreparer({ groupe, quantites, onQuantite, details, voitPrix, principal, commander, auj, prixBrouillon, deja, demandees, misChez, onRelire, onGarder, onRelu }) {
   const [etat, setEtat] = useState(null)
   const verrou = useRef(false)
   const id = groupe.fournisseur_id
@@ -73,7 +73,9 @@ export default function APreparer({ groupe, quantites, onQuantite, details, voit
   const contact = groupe.contact
   const sansContact = contact && !contact.email && !contact.telephone
   const dejaBrouillon = groupe.articles.filter((a) => toNumber(a.en_brouillon) > 0)
-  const resume = retenues.map((l) => quantiteNommee(l.q, l.article, true)).join(', ')
+  /* Le bouton doré : une seule ligne se dit en entier ; trop long pour un bouton, on compte les articles. */
+  const enEntier = retenues.map((l) => quantiteNommee(l.q, l.article, retenues.length > 1)).join(', ')
+  const resume = enEntier.length > 60 ? compte(retenues.length, 'article') : enEntier
 
   /* Le brouillon gardé vaut pour CE contenu : une quantité changée rouvre le bouton. */
   const contenu = retenues.map((l) => `${l.article.produit_id}:${l.q}`).join()
@@ -82,7 +84,12 @@ export default function APreparer({ groupe, quantites, onQuantite, details, voit
     if (verrou.current) return
     verrou.current = true
     setEtat({ encours: true })
-    try { await onGarder(retenues); setEtat({ contenu }) } catch (e) { setEtat({ erreur: raison(e) }) }
+    try { await onGarder(retenues); setEtat({ contenu }) } catch (e) {
+      /* Réponse perdue : on ne sait pas, la liste des bons se relit. */
+      const perdue = !e.phrase && sansReponse(e)
+      setEtat(perdue ? { perdue } : { erreur: raison(e) })
+      if (perdue) onRelu()
+    }
     verrou.current = false
   }
 
@@ -115,6 +122,7 @@ export default function APreparer({ groupe, quantites, onQuantite, details, voit
       )}
       {sansContact && <p className="st-achats__avis">Ni courriel ni téléphone pour ce fournisseur.</p>}
       {dejaBrouillon.length > 0 && <p className="st-achats__avis">{compte(dejaBrouillon.length, 'article')} déjà dans un brouillon.</p>}
+      {etat?.perdue && <p className="st-achats__avis" data-ton="manque" role="alert">La réponse s&apos;est perdue en route. On ne sait pas s&apos;il est gardé : les brouillons se relisent.</p>}
       {etat?.erreur && <p className="st-achats__avis" data-ton="manque" role="alert">Brouillon pas gardé : {etat.erreur}</p>}
       <span className="st-achats__ressort" />
       {commander && (id == null

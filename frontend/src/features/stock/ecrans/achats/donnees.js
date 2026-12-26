@@ -88,6 +88,9 @@ export const jourEntier = (iso) => jour(iso, { relatif: false, auj: `${iso.slice
 export const resteDe = (ligne) => toNumber(ligne.quantite_restante) ?? toNumber(ligne.quantite) ?? 0
 export const nomDe = (ligne) => ligne.produit_nom || ligne.designation || 'article sans nom'
 
+/* Pas de réponse de l'application (réseau coupé, passerelle muette) : on ne sait pas si c'est parti. */
+export const sansReponse = (e) => !e?.response || (e.response.status >= 500 && typeof e.response.data?.detail !== 'string')
+
 /** Pourquoi un geste n'a pas abouti, en une phrase. */
 export function raison(e) {
   if (e?.phrase) return e.phrase
