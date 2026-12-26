@@ -10,6 +10,7 @@ import listeReferents from '../../../../../backend/django_core/apps/onboarding/c
 import SuiviDirecteurPage from './SuiviDirecteurPage'
 import FicheEmployePage from './FicheEmployePage'
 import { lireReferents, lireSuivi, validerPret } from './directeurApi'
+import { de } from './outils'
 import { buildModuleRoutes, moduleConfigs, moduleNavSections } from '../../../router/moduleRoutes'
 import { filterNavSections } from '../../../router/moduleGating'
 import { buildInstalledApps } from '../../../lib/apps/useInstalledApps'
@@ -128,6 +129,14 @@ describe('Prises en main — Directeur', () => {
       expect(within(rail).getByRole('link', { name: 'Qui en est où' })).toHaveAttribute('aria-current', 'page')
       unmount()
     }
+  })
+
+  it('D-06 — « de » s’élide devant une voyelle ou un h, pas devant une consonne ni un y semi-voyelle', async () => {
+    expect(['Nour', 'Anas', 'Élise', 'Hamid', 'Youssef', 'Yasmine', 'Yves'].map(de))
+      .toEqual(['de Nour', 'd’Anas', 'd’Élise', 'd’Hamid', 'de Youssef', 'de Yasmine', 'd’Yves'])
+    lireSuivi.mockResolvedValue({ ...suivi, employes: [{ ...anas, employe: { ...anas.employe, nom: 'Nour Haddad' } }] })
+    monter('/prises-en-main/31')
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(/^La prise en main de Nour Haddad$/)
   })
 
   it('interrupteur éteint (404) : rien n’est montré', async () => {

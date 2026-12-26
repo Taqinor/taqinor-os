@@ -32,6 +32,9 @@ export const jourHeure = (iso) => {
   return `${jour(iso)} ${heure}`
 }
 export const prenom = (nom) => nom.split(' ')[0]
+// « de Nour », « d’Anas », « d’Hamid » ; un y suivi d'une voyelle ne s'élide pas (« de Youssef »).
+const ELIDE = /^([aàâeéèêëiîïoôöuùûü]|h|y(?![aàâeéèêëiîïoôöuùûü]))/i
+export const de = (nom) => (ELIDE.test(nom) ? `d’${nom}` : `de ${nom}`)
 export const gestesDe = (fiche) => fiche.paliers.flatMap((p) => p.gestes)
 
 // Le message du serveur, rangé par champ ; `detail` quand il n'en nomme aucun.

@@ -5,12 +5,12 @@ import { Check } from 'lucide-react'
 import { lireSuivi } from './directeurApi'
 import { Attente, Avatar, Cadre } from './directeur'
 import {
-  BOUTON, CARTE, NOUVEL_EMPLOYE, OR, TITRE, dateSeule, gestesDe, jour, prenom, useLecture,
+  BOUTON, CARTE, NOUVEL_EMPLOYE, OR, TITRE, dateSeule, de, gestesDe, jour, prenom, useLecture,
 } from './outils'
 
 const titreDe = (fiche, cle) => gestesDe(fiche).find((g) => g.cle === cle)?.titre ?? cle
 const ouvrir = (f) => (
-  <Link to={`/prises-en-main/${f.employe.id}`} aria-label={`Ouvrir la prise en main de ${f.employe.nom}`} className={BOUTON}>Ouvrir</Link>
+  <Link to={`/prises-en-main/${f.employe.id}`} aria-label={`Ouvrir la prise en main ${de(f.employe.nom)}`} className={BOUTON}>Ouvrir</Link>
 )
 
 function Palier({ palier }) {
@@ -85,7 +85,7 @@ function Ligne({ fiche, employes }) {
         {situation === 'terminee' ? <><Check size={14} strokeWidth={3} aria-hidden="true" />Terminée</> : 'Non accordée'}
       </p>
       <p className="m-0 min-w-0 flex-1 text-[13px] text-[color:var(--d)]">
-        {suivis.length > 0 ? `Référent de ${suivis.join(', ')}` : situation === 'non_accordee' && 'Rien ne s’affiche sur son compte'}
+        {suivis.length > 0 ? `Référent ${suivis.map(de).join(', ')}` : situation === 'non_accordee' && 'Rien ne s’affiche sur son compte'}
       </p>
       {ouvrir(fiche)}
     </li>

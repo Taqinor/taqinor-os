@@ -8,7 +8,7 @@ import { ArrowLeft, Check } from 'lucide-react'
 import { envoyerMot, lireReferents, lireSuivi, marquerSaitDeja, poserAccord, relancerGeste, validerPret } from './directeurApi'
 import { Attente, Avatar, Cadre, Erreur, Interrupteur } from './directeur'
 import {
-  BOUTON, CARTE, CHAMP, LIEN, OR, TITRE, dateSeule, erreursDe, gestesDe, jour, jourHeure, prenom, useLecture,
+  BOUTON, CARTE, CHAMP, LIEN, OR, TITRE, dateSeule, de, erreursDe, gestesDe, jour, jourHeure, prenom, useLecture,
 } from './outils'
 
 const PROFILS = [
@@ -105,7 +105,7 @@ export default function FicheEmployePage() {
         <div className="flex items-center gap-3">
           <Avatar nom={employe.nom} />
           <div>
-            <h1 className={`${TITRE} text-2xl`}>La prise en main d’{/^[aeiouyàâéèêëîïôûh]/i.test(employe.nom) ? '' : 'e '}{employe.nom}</h1>
+            <h1 className={`${TITRE} text-2xl`}>La prise en main {de(employe.nom)}</h1>
             <p className="m-0 text-[13px] text-[color:var(--d)]">
               {[employe.role, `arrivée : ${dateSeule(employe.arrive_le, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`,
                 PROFILS.find(([v]) => v === fiche.profil)?.[1].toLowerCase(), referent && `référent ${prenom(referent.nom)}`].filter(Boolean).join(' · ')}

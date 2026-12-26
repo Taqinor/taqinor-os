@@ -26,7 +26,7 @@ import { frenchError } from '../../lib/frenchError'
 import { useEstDirecteur } from '../../hooks/useHasPermission'
 import { useModuleActif } from '../../hooks/useModuleActif'
 import { lireReferents, lireRegistre, poserAccord } from '../../features/onboarding/priseEnMain/directeurApi'
-import { CARTE, OR, PAGE, erreursDe, useLecture } from '../../features/onboarding/priseEnMain/outils'
+import { CARTE, OR, PAGE, de, erreursDe, useLecture } from '../../features/onboarding/priseEnMain/outils'
 import { Cadre } from '../../features/onboarding/priseEnMain/directeur'
 import BlocAccordPriseEnMain, { CarteSansGeste } from './BlocAccordPriseEnMain'
 import { roleReserve, SUFFIXE_RESERVE } from './roleReserveDirecteur'
@@ -267,7 +267,7 @@ export default function UsersManagement() {
       return true
     } catch (err) {
       setCompteCree(compte)
-      setCreateError(`Le compte de ${compte.username} est créé, mais sa prise en main n’est pas accordée. ${Object.values(erreursDe(err)).join(' ')}`)
+      setCreateError(`Le compte ${de(compte.username)} est créé, mais sa prise en main n’est pas accordée. ${Object.values(erreursDe(err)).join(' ')}`)
       return false
     }
   }
@@ -524,7 +524,7 @@ export default function UsersManagement() {
           {compteCree ? 'Fermer' : 'Annuler'}
         </Button>
         <Button type="submit" loading={saving} className={deuxColonnes ? OR : undefined}>
-          {compteCree ? 'Réessayer' : <><UserPlus /> {accord && form.username ? `Créer le compte de ${form.username}` : 'Créer'}</>}
+          {compteCree ? 'Réessayer' : <><UserPlus /> {accord && form.username ? `Créer le compte ${de(form.username)}` : 'Créer'}</>}
         </Button>
       </FormActions>
     </>
