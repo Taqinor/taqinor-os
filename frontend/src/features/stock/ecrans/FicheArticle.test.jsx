@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -178,5 +178,86 @@ describe('Fiche article (bureau)', () => {
     servir({ '/stock/journal/': page([{ ...premier, articles: [article] }]) })
     ouvrir()
     expect(await screen.findByText(/^0409 à 0411, 0416 · par /)).toBeTruthy()
+  })
+
+  const moi = (id, permissions = []) => ({ user: { id, company_id: 1 }, role: permissions.length ? 'normal' : 'admin', role_nom: '', permissions })
+  const coupure = () => Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' })
+  const unGeste = { ...JOURNAL.results[0], cle: 'geste-12', annulable: true, annulee_par: null, par: { id: 7, nom: 'Omar' } }
+
+  it('après « Libérer », un « Annuler » qui échoue reste à refaire, avec la même clé', async () => {
+    api.request.mockResolvedValueOnce({ data: LIBERE }).mockRejectedValueOnce(erreur(500)).mockResolvedValueOnce({ data: LIBERE })
+    ouvrir()
+    fireEvent.click(await screen.findByRole('button', { name: 'Libérer Villa Idrissi' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Libérer' }))
+    const status = await screen.findByText(/Libéré : Villa Idrissi/)
+    fireEvent.click(within(status).getByRole('button', { name: 'Annuler' }))
+    const carte = await zone('Promis à')
+    expect(await carte.findByRole('alert')).toBeTruthy()
+    fireEvent.click(within(carte.getByText(/Libéré : Villa Idrissi/)).getByRole('button', { name: 'Annuler' }))
+    await vi.waitFor(() => expect(carte.queryByText(/Libéré : Villa Idrissi/)).toBeNull())
+    const [, rate, reussi] = api.request.mock.calls.map((c) => c[0])
+    expect(reussi.headers['Idempotency-Key']).toBe(rate.headers['Idempotency-Key'])
+  })
+
+  const lecturesDuJournal = () => api.get.mock.calls.filter((c) => c[0] === '/stock/journal/').length
+  const garderUneAnnulation = async () => {
+    servir({ '/stock/journal/': page([unGeste]) })
+    api.request.mockRejectedValue(coupure())
+    const vue = ouvrir(moi(7))
+    fireEvent.click(await (await zone('Historique')).findByRole('button', { name: 'Annuler' }))
+    expect(await screen.findByText(/gardée sur cet appareil/)).toBeTruthy()
+    return vue
+  }
+  const vider = () => act(async () => { window.dispatchEvent(new Event('taqinor:auth-logout')) })
+
+  it('annulation gardée : pas de nouvel « Annuler » page rouverte, puis relecture au départ', async () => {
+    (await garderUneAnnulation()).unmount()
+    document.body.innerHTML = ''
+    ouvrir(moi(7))
+    const histo = await zone('Historique')
+    expect(await histo.findByText(/gardée sur cet appareil/)).toBeTruthy()
+    expect(histo.queryByRole('button', { name: 'Annuler' })).toBeNull()
+    const avant = lecturesDuJournal()
+    api.request.mockReset().mockResolvedValue({ data: {} })
+    await act(async () => { window.dispatchEvent(new Event('online')) })
+    await vi.waitFor(() => expect(lecturesDuJournal()).toBeGreaterThan(avant))
+    await vider()
+  })
+
+  it('annulation gardée puis refusée au retour : la raison est écrite', async () => {
+    await garderUneAnnulation()
+    api.request.mockReset().mockRejectedValue(erreur(409, { detail: 'Ce geste est déjà annulé.' }))
+    await act(async () => { window.dispatchEvent(new Event('online')) })
+    expect(await screen.findByText(/déjà annulé/)).toBeTruthy()
+    await vider()
+  })
+
+  it('propose « Annuler » comme le serveur : le magasin, ou l’auteur d’un geste (jamais d’un mouvement)', async () => {
+    const lignes = [unGeste, { ...unGeste, cle: 'mouvement-77' }]
+    const boutons = async (auth) => {
+      document.body.innerHTML = ''
+      servir({ '/stock/journal/': page(lignes) })
+      const vue = ouvrir(auth)
+      const histo = await zone('Historique')
+      await histo.findByRole('list')
+      const n = histo.queryAllByRole('button', { name: 'Annuler' }).length
+      vue.unmount()
+      return n
+    }
+    expect(await boutons(moi(3, ['stock_voir', 'stock_mouvement']))).toBe(0)
+    expect(await boutons(moi(7, ['stock_voir', 'stock_mouvement']))).toBe(1)
+    expect(await boutons(moi(3, ['stock_voir', 'stock_magasin']))).toBe(2)
+  })
+
+  it('écrit les promesses dans l’unité de l’article', async () => {
+    const ligne = { ...PROMIS.lignes[0], quantite: 90, numeros_serie: [] }
+    servir({
+      '/stock/produits/5/': { ...PRODUIT, unite_stock: 'm', suivi_serie: false },
+      '/stock/produits/5/promis/': { ...PROMIS, total: 360, lignes: [ligne] },
+    })
+    ouvrir()
+    const carte = await zone('Promis à')
+    expect(await carte.findByText('360 m, 1 chantier')).toBeTruthy()
+    expect(carte.getByText('90 m')).toBeTruthy()
   })
 })

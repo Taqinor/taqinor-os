@@ -65,7 +65,7 @@
 .stock-l5 .sfi-promis header { flex: none; height: 34px; display: flex; align-items: flex-start; justify-content: space-between; }
 .stock-l5 .sfi-promis header span { margin-top: 4px; font-size: 13px; color: var(--st-texte-3); }
 .stock-l5 .sfi-promis ul { min-height: 0; overflow-y: auto; }
-.stock-l5 .sfi-promis li { box-sizing: border-box; height: 56px; display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--st-filet); }
+.stock-l5 .sfi-promis li { flex: none; box-sizing: border-box; min-height: 56px; display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--st-filet); }
 .stock-l5 .sfi-date { flex: none; box-sizing: border-box; width: 44px; height: 46px; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 11px; background: var(--st-surface-2); }
 .stock-l5 .sfi-date b { font: 700 20px/1 var(--st-titre); }
 .stock-l5 .sfi-date small { font-size: 12px; line-height: 1.1; color: var(--st-texte-2); }
@@ -94,9 +94,9 @@
 .stock-l5 .sfi-table__tete, .stock-l5 .sfi-table a { display: grid; grid-template-columns: 152fr 174fr 80fr 66fr; align-items: center; }
 .stock-l5 .sfi-table__tete { flex: none; height: 28px; font-weight: 600; font-size: 12px; color: var(--st-texte-3); }
 .stock-l5 .sfi-table ul { min-height: 0; overflow-y: auto; }
-.stock-l5 .sfi-table a { box-sizing: border-box; height: 44px; border-top: 1px solid var(--st-filet); font-size: 13px; color: var(--st-texte-2); }
+.stock-l5 .sfi-table a { box-sizing: border-box; min-height: 44px; padding: 4px 0; border-top: 1px solid var(--st-filet); font-size: 13px; color: var(--st-texte-2); }
 .stock-l5 .sfi-table a strong { font: 600 13px var(--st-titre); color: var(--st-texte); }
-.stock-l5 .sfi-table a span[data-ton] { display: flex; align-items: center; gap: 7px; min-width: 0; white-space: nowrap; color: var(--st-texte); }
+.stock-l5 .sfi-table a span[data-ton] { display: flex; align-items: center; gap: 7px; min-width: 0; line-height: 16px; color: var(--st-texte); }
 .stock-l5 .sfi-table a i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--st-ok); }
 .stock-l5 .sfi-table a [data-ton='promis'] i { background: var(--st-nuit); }
 .stock-l5 .sfi-table a [data-ton='pose'] i { background: var(--st-texte-3); }
@@ -144,8 +144,7 @@
   .stock-l5 .sfi-numeros header { height: auto; min-height: 44px; flex-wrap: wrap; justify-content: flex-end; }
   .stock-l5 .sfi-numeros header h2 { flex: 1 0 100%; }
   .stock-l5 .sfi-table__tete, .stock-l5 .sfi-table a { column-gap: 6px; }
-  .stock-l5 .sfi-table a span[data-ton] { white-space: normal; line-height: 16px; }
-  .stock-l5 .sfi-promis li { gap: 8px; }
+  .stock-l5 .sfi-promis li { gap: 8px; padding: 4px 0; }
   .stock-l5 .sfi-promis__qui span { white-space: normal; line-height: 16px; margin-top: 0; }
   .stock-l5 .sfi-promis__qte { padding-right: 0; }
   .stock-l5 .sfi-liberer { width: 72px; }

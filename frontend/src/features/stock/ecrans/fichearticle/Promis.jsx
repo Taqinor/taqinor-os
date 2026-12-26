@@ -4,7 +4,7 @@ import { makeOpId } from '../../../../lib/offlineOutbox'
 import { useConfirmation } from '../../useConfirmation'
 import { adresses } from '../../commun/api'
 import { EtatLecture } from '../../commun/Pieces'
-import { compte, nombreDe, quantite } from '../../commun/mots'
+import { compte, nombreDe, quantite, uniteDe } from '../../commun/mots'
 import useEnvois from '../../commun/useEnvois'
 import { dateCourte, finSerie, jourCourt, motArticle } from './donnees'
 
@@ -13,6 +13,9 @@ export default function Promis({ produit, lecture, peutLiberer, apresEcriture })
   const { donnees, erreur, chargement, relire } = lecture
   const lignes = donnees?.lignes ?? []
   const mot = motArticle(produit)
+  // Une unité de mesure s'écrit (« 360 m ») ; une pièce se compte sous le nom de l'article.
+  const unite = uniteDe(produit)
+  const dire = (n) => (quantite(n, unite) === quantite(n) ? compte(n, mot) : quantite(n, unite))
   const { envoyer } = useEnvois()
   const [confirmer, dialogue] = useConfirmation()
   const [suite, setSuite] = useState(null)
@@ -24,13 +27,15 @@ export default function Promis({ produit, lecture, peutLiberer, apresEcriture })
     const cle = cles.current.get(nom) ?? makeOpId()
     cles.current.set(nom, cle)
     setEncours(true)
+    setSuite((s) => (s?.libere ? { libere: s.libere } : null))
     try {
       await envoyer({ titre, url, corps, cle, gardable: false })
       cles.current.delete(nom)
       apresEcriture()
       return true
     } catch (e) {
-      setSuite({ refus: frenchError(e, "Le geste n'a pas été enregistré.") })
+      // La ligne « Libéré · Annuler » reste : la promesse est toujours levée.
+      setSuite((s) => ({ libere: s?.libere, refus: frenchError(e, "Le geste n'a pas été enregistré.") }))
       return false
     } finally {
       setEncours(false)
@@ -54,7 +59,7 @@ export default function Promis({ produit, lecture, peutLiberer, apresEcriture })
     <section className="sfi-carte sfi-promis" aria-label="Promis à">
       <header>
         <h2>Promis à</h2>
-        {donnees && lignes.length > 0 && <span>{compte(donnees.total, mot)}, {compte(lignes.length, 'chantier')}</span>}
+        {donnees && lignes.length > 0 && <span>{dire(donnees.total)}, {compte(lignes.length, 'chantier')}</span>}
       </header>
       {suite?.libere && (
         <p className="sfi-fait" role="status">
@@ -82,7 +87,7 @@ export default function Promis({ produit, lecture, peutLiberer, apresEcriture })
                   ? <span className="sfi-date"><b>{date.jour}</b><small>{date.mois}</small></span>
                   : <span className="sfi-date sfi-date--sans"><small>sans</small><small>date</small></span>}
                 <span className="sfi-promis__qui"><strong>{l.nom}</strong><span>{detail}</span></span>
-                <b className="sfi-promis__qte" aria-label={compte(l.quantite, mot)}>{quantite(l.quantite)}</b>
+                <b className="sfi-promis__qte" aria-label={dire(l.quantite)}>{quantite(l.quantite, unite)}</b>
                 {peutLiberer && (
                   <button type="button" className="sfi-liberer" disabled={encours} onClick={() => liberer(l)}
                     aria-label={`Libérer ${l.nom}`}>Libérer</button>

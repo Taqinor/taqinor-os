@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { frenchError } from '../../../../lib/frenchError'
 import { adresses } from '../../commun/api'
@@ -18,14 +18,25 @@ const adresseAnnuler = (cle) => {
 export default function Historique({ produitId, lecture, peutAnnuler, apresEcriture }) {
   const { donnees, erreur, chargement, relire } = lecture
   const entrees = donnees?.results ?? []
-  const { envoyer, gardes } = useEnvois()
+  const { envoyer, gardes, refuses, abandonner } = useEnvois()
   const cles = useRef(new Map())
   const [envoi, setEnvoi] = useState(null)
+  const suivies = useRef(new Set())
+
+  // Une annulation gardée qui quitte la file (partie ou refusée) : l'article se relit.
+  useEffect(() => {
+    const file = new Set((gardes ?? []).map((x) => x.url))
+    const parties = [...suivies.current].filter((url) => !file.has(url))
+    parties.forEach((url) => suivies.current.delete(url))
+    entrees.map((e) => adresseAnnuler(e.cle)).filter((url) => file.has(url)).forEach((url) => suivies.current.add(url))
+    if (parties.length) apresEcriture()
+  })
 
   const annuler = async (cle, accepter = false) => {
     // Clé stable par ligne (second appui, panne, « quand même ») ; neuve seulement après réussite.
     const idempotence = cles.current.get(cle) ?? makeOpId()
     cles.current.set(cle, idempotence)
+    refuses?.filter((r) => r.url === adresseAnnuler(cle)).forEach((r) => abandonner(r.cle))
     setEnvoi({ cle, encours: true })
     try {
       const { etat } = await envoyer({
@@ -61,18 +72,20 @@ export default function Historique({ produitId, lecture, peutAnnuler, apresEcrit
             const g = geste(e, produitId)
             const ici = envoi?.cle === e.cle ? envoi : null
             const attend = gardes?.some((x) => x.url === adresseAnnuler(e.cle))
+            const rejet = refuses?.find((r) => r.url === adresseAnnuler(e.cle))
             return (
               <li key={e.cle} data-genre={e.genre}>
                 <span className="sfi-histo__icone" aria-hidden="true"><Icone nom={g.icone} taille={18} /></span>
                 <div className="sfi-histo__texte">
                   <p><strong>{g.titre}</strong><time>{g.date}</time></p>
                   {g.lignes.map((l) => <p key={l}>{l}</p>)}
-                  {attend && <p role="status">Annulation gardée sur le téléphone, elle partira au retour du réseau.</p>}
-                  {!attend && peutAnnuler && e.annulable && !e.annulee_par && (
+                  {attend && <p role="status">Annulation gardée sur cet appareil, elle partira au retour du réseau.</p>}
+                  {!attend && peutAnnuler(e) && e.annulable && !e.annulee_par && (
                     <button type="button" disabled={ici?.encours} onClick={() => annuler(e.cle)}>
                       <Icone nom="retour" taille={17} />Annuler
                     </button>
                   )}
+                  {!ici && rejet && <p className="sfi-refus" role="alert">{rejet.raison}</p>}
                   {ici?.refus && <p className="sfi-refus" role="alert">{ici.refus}</p>}
                   {ici?.forcer && <button type="button" onClick={ici.forcer}>Annuler quand même</button>}
                 </div>

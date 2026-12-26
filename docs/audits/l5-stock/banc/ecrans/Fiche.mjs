@@ -55,6 +55,7 @@ export default {
     if (chemin === '/stock/produits/2/') return P
     if (chemin === '/stock/produits/2/promis/') return PROMIS
     if (chemin === '/stock/journal/') return JOURNAL
+    if (chemin === '/stock/produits/2/prix-fournisseurs/') return []
     if (chemin === '/stock/lieux/') return { lieux: LIEUX }
     if (chemin === '/installations/series-entrepot/') return page(SERIES)
     return undefined

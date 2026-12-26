@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import { useSelector } from 'react-redux'
 import { Link, useParams } from 'react-router-dom'
 import { usePermissionAchats, useVoitPrixAchat } from '../useVoitPrixAchat'
 import usePeutEcrireStock from '../../../pages/stock/usePeutEcrireStock'
@@ -33,6 +34,10 @@ function Fiche({ id }) {
   const peutMouvement = usePeutEcrireStock('stock_mouvement')
   const peutModifier = usePeutEcrireStock()
   const peutLiberer = usePeutEcrireStock('stock_magasin')
+  const moi = useSelector((s) => s.auth.user?.id)
+  // Comme le serveur : le magasin annule tout, l'auteur seulement son geste (pas un mouvement).
+  const peutAnnuler = useCallback((e) => peutLiberer
+    || (moi != null && e.par?.id === moi && String(e.cle).startsWith('geste-')), [peutLiberer, moi])
   const produit = article.donnees
 
   if (!produit) {
@@ -64,7 +69,7 @@ function Fiche({ id }) {
           <Promis produit={produit} lecture={promis} peutLiberer={peutLiberer} apresEcriture={relire} />
           <Numeros produit={produit} lecture={series} promis={promis.donnees?.lignes} />
         </div>
-        <Historique produitId={produit.id} lecture={journal} peutAnnuler={peutMouvement} apresEcriture={relire} />
+        <Historique produitId={produit.id} lecture={journal} peutAnnuler={peutAnnuler} apresEcriture={relire} />
       </div>
       <Fenetres produit={produit} lieux={lieux.donnees} fenetre={fenetre} ouvrir={ouvrir}
         peutModifier={peutModifier} peutMouvement={peutMouvement} relire={relire} />
