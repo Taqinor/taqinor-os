@@ -32,16 +32,6 @@ import {
 // qui n'ont jamais de données de parc.
 const ImpactPastille = lazy(() => import('./ImpactPastille'))
 
-// FG16 — ancres du guide d'accueil : map `to` → valeur `data-coach` posée sur
-// le lien correspondant, pour que le spotlight des coachmarks puisse le cibler.
-// VX247(a) — `ma-file` ancre la nouvelle étape non-admin (STEPS d'OnboardingCoachmarks).
-const COACH_ANCHORS = {
-  '/stock': 'produits',
-  '/parametres': 'parametres',
-  '/admin/users': 'equipe',
-  '/activites': 'ma-file',
-}
-
 // ── P168 — Système d'icônes unifié (lucide-react) ─────────────────────────────
 // Toutes les icônes de la coquille viennent d'une seule librairie, à une
 // épaisseur (1.75) et des tailles standardisées issues de l'échelle 3.5/4/5
@@ -287,7 +277,7 @@ function SidebarLogout({ collapsed, onLogout }) {
 }
 
 // Rendu d'une liste d'items de nav (items de l'app active) : prefetch VX58,
-// ancres coachmarks FG16, aria-current I135, badges VX86/VX247.
+// aria-current I135, badges VX86/VX247.
 function SidebarNavItems({ items, collapsed, onNavigate, tr, badges }) {
   return items.map((item) => {
     const label = tr(item.k, item.label)
@@ -296,9 +286,6 @@ function SidebarNavItems({ items, collapsed, onNavigate, tr, badges }) {
         key={item.to}
         to={item.to}
         end
-        // FG16 — ancres du guide d'accueil (coachmarks) sur quelques liens
-        // clés : le spotlight cible ces attributs `data-coach`.
-        data-coach={COACH_ANCHORS[item.to]}
         // VX175(d) — `title` était réservé à l'état REPLIÉ ; en état DÉPLIÉ, un
         // libellé tronqué par `text-overflow: ellipsis` (index.css) à
         // texte-zoom élevé n'avait aucun repère (tooltip natif).
