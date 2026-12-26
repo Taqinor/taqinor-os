@@ -368,6 +368,8 @@ Au-delà des six endroits nommés, trouvés en balayant le module :
 
 Joués ici, sans base : `GestesDesChantiersTests`, `FrontiereDesLecturesTests`, `CibleDuRattachementTests`, 8 tests verts. **Non joués** : tous les tests avec base du tableau, l'ajout sur le SKU compris ; la CI les joue. L'égalité des réponses avant et après est lue dans le code, pas mesurée.
 
+Régénérés par les gardes : `docs/money-fields-audit.md` et `docs/on-delete-financial-audit.md`, numéros de ligne seulement (`achats/models.py` avait bougé dans le lot).
+
 Reste, hors du texte de la tâche : deux vues importent `BonCommandeFournisseurSerializer` de `apps.stock.serializers` (`views/installation.py`, `views/intervention.py`). C'est un format de réponse, pas un modèle.
 
 ## Tranché sans le fondateur
