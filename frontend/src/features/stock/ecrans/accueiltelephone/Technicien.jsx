@@ -1,9 +1,13 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Icone from '../../dessin/Icone'
 import Vignette from '../../dessin/Vignette'
 import { genreArticle } from '../../dessin/genreArticle'
+import { lectures } from '../../commun/api'
 import { quantite } from '../../commun/mots'
+import useLecture from '../../commun/useLecture'
+import { EtatLecture } from '../../commun/Pieces'
+import ListeCharger from './ListeCharger'
 import Recherche from './Recherche'
 import { FormulaireDemande, VotreDemande } from './Demande'
 import { useDemandes } from './useDemandes'
@@ -14,6 +18,12 @@ import {
 function Carte({ chantier: c, genere, nuit, to }) {
   const aujourdhui = quand(c.installation.date_pose, genere) === "aujourd'hui"
   const manque = manques(c)
+  // La liste article par article n'est lue que pour la carte à charger.
+  const id = c.installation.id
+  const aLire = nuit && !c.charge
+  const lire = useCallback(() => lectures.aCharger(id), [id])
+  const liste = useLecture(aLire ? lire : null)
+  const lignes = liste.donnees?.lignes ?? []
   const prets = `${quantite(nombre(c.articles_prets))} prêts sur ${quantite(nombre(c.articles_total))}.`
   const contenu = (
     <>
@@ -28,7 +38,7 @@ function Carte({ chantier: c, genere, nuit, to }) {
           {Array.isArray(c.manque) && !manque.length ? <> <strong>Tout est là.</strong></> : null}
         </p>
       )}
-      {manque.length ? (
+      {lignes.length ? <ListeCharger lignes={lignes} /> : manque.length ? (
         <ul>
           {manque.map((m) => (
             <li key={m.produit_id ?? m.nom}><Vignette genre={genreArticle(m) ?? 'boite'} taille={28} />{phraseManque(m)}</li>
@@ -38,6 +48,12 @@ function Carte({ chantier: c, genere, nuit, to }) {
     </>
   )
   const classe = `st-at-carte${nuit ? ' st-at-carte--nuit' : ''}`
+  // En panne : la carte n'est plus un lien, pour que « Réessayer » reste un vrai bouton.
+  if (liste.erreur) {
+    return (
+      <section className={classe}>{contenu}<EtatLecture erreur={liste.erreur} relire={liste.relire} /></section>
+    )
+  }
   return to ? <Link className={classe} to={to}>{contenu}</Link> : <section className={classe}>{contenu}</section>
 }
 

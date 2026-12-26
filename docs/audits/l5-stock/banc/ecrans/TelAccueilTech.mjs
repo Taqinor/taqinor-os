@@ -12,6 +12,17 @@ export default {
         }],
       }
     }
+    if (chemin === '/stock/gestes/a-charger/') {
+      const ligne = (produit_id, nom, quantite, pret, unite = 'u') => ({ produit_id, nom, unite, besoin: quantite, deja_charge: 0, quantite, manque: 0, pret })
+      return {
+        commence_par: 'Omar', articles_total: 5, articles_prets: 3, charge: false,
+        lignes: [
+          ligne(1, 'Panneau Jinko Tiger Neo 710 Wc', 10, true), ligne(10, 'Rail aluminium 4,20 m', 8, true),
+          ligne(11, 'Crochet de toit pour tuile', 24, true), ligne(2, 'Onduleur réseau Huawei 6 kW', 1, false),
+          ligne(8, 'Câble solaire 6 mm² noir', 60, false, 'm'),
+        ],
+      }
+    }
     if (chemin !== '/stock/aujourdhui/') return undefined
     return {
       genere_le: '2026-12-28T08:40:00+01:00',

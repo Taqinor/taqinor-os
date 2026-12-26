@@ -51,6 +51,12 @@
 .stock-l5 .st-at-carte--nuit p.st-at-carte__jour { line-height: 18px; }
 .stock-l5 .st-at-carte--nuit strong { color: rgb(255 255 255); }
 .stock-l5 .st-at-carte li { display: flex; align-items: center; gap: 10px; min-height: 36px; border-top: 1px solid rgb(255 255 255 / 0.11); font-size: 14px; line-height: 20px; font-weight: 700; }
+.stock-l5 .st-at-carte li[data-etat='pret'] { font-weight: 500; color: rgb(223 226 242); }
+.stock-l5 .st-at-carte__nom { flex: 1; min-width: 0; }
+.stock-l5 .st-at-carte__etat { flex: none; display: flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 700; color: rgb(255 255 255); }
+.stock-l5 .st-at-carte li[data-etat='pret'] .st-at-carte__etat { color: rgb(143 227 191); }
+.stock-l5 .st-at-rond { box-sizing: border-box; width: 14px; height: 14px; margin-right: 1px; border: 2px solid rgb(255 255 255); border-radius: 50%; }
+.stock-l5 .st-at-carte .st-etat { padding: 8px 0 0; color: rgb(255 255 255); }
 
 .stock-l5 .st-at-gestes { margin-top: 12px; display: flex; gap: 12px; }
 .stock-l5 .st-at-gestes > * { box-sizing: border-box; flex: 1; min-width: 0; min-height: 64px; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0 12px; border: 1.5px solid var(--st-contour); border-radius: 17px; background: var(--st-surface); font: 700 14px/18px var(--st-police); color: var(--st-texte); }

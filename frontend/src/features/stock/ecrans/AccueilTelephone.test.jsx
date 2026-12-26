@@ -8,6 +8,7 @@ vi.mock('../../../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), r
 import api from '../../../api/axios'
 import AccueilTelephone from './AccueilTelephone'
 import AUJOURDHUI from '../../../../../backend/django_core/apps/stock/contract_samples/aujourdhui_stock.json'
+import A_CHARGER from '../../../../../backend/django_core/apps/stock/contract_samples/a_charger.json'
 import DEMANDES from '../../../../../backend/django_core/apps/installations/contract_samples/demande_achat.json'
 
 const serveur = AUJOURDHUI.exemple
@@ -18,7 +19,7 @@ const technicien = {
 }
 
 const servir = (aujourdhui, demandes = { ...DEMANDES.exemple, results: [] }) => api.get.mockImplementation((url) => (
-  Promise.resolve({ data: url === '/stock/aujourdhui/' ? aujourdhui : demandes })
+  Promise.resolve({ data: { '/stock/aujourdhui/': aujourdhui, '/stock/gestes/a-charger/': A_CHARGER.exemple }[url] ?? demandes })
 ))
 const monter = (prenom = 'Omar') => render(
   <Provider store={configureStore({ reducer: { auth: () => ({ user: { id: 3, first_name: prenom } }) } })}>
@@ -78,6 +79,23 @@ describe('AccueilTelephone — technicien', () => {
     expect(await screen.findByRole('link', { name: /Villa Idrissi, Mohammedia/ })).toHaveTextContent('Commencé par Omar : 3 prêts sur 5.')
     expect(document.body).not.toHaveTextContent(/Atlas Solaire|Pompes du Sud|livraison/)
     expect(screen.getByRole('link', { name: 'Reprendre le chargement · 2 à charger' })).toHaveAttribute('href', '/stock/charger?chantier=41')
+  })
+
+  it('liste les articles du chantier de la carte, et propose de réessayer en panne', async () => {
+    servir(technicien)
+    monter('Youssef')
+    expect(await screen.findByText('10 × Panneau Jinko Tiger Neo 710 Wc')).toBeInTheDocument()
+    const [pret, attente] = document.querySelectorAll('.st-at-carte li')
+    expect(pret).toHaveTextContent('Prêt')
+    expect(attente).toHaveTextContent('Pas encore')
+    expect(api.get).toHaveBeenCalledWith('/stock/gestes/a-charger/', expect.objectContaining({ params: { installation: 41 } }))
+  })
+
+  it('la liste en panne propose de réessayer', async () => {
+    api.get.mockImplementation((url) => (url === '/stock/gestes/a-charger/' ? Promise.reject(new Error('coupé'))
+      : Promise.resolve({ data: url === '/stock/aujourdhui/' ? technicien : { ...DEMANDES.exemple, results: [] } })))
+    monter('Youssef')
+    expect(await screen.findByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
   })
 
   it('sans le droit de créer (serveur), aucun bouton « Demander au bureau »', async () => {

@@ -13,8 +13,7 @@ export const nombre = (v) => Number(v) || 0
 export function resume(articles, champ) {
   const groupes = new Map()
   for (const a of articles ?? []) {
-    // `genreArticle` lit « bride » dans « hybride » (crochet) : un onduleur reste un onduleur.
-    const genre = /^onduleur/i.test(a.nom ?? '') ? 'onduleur' : genreArticle(a)
+    const genre = genreArticle(a)
     const metre = genre === 'cable' && a.unite === 'm'
     const cle = metre ? 'cable' : GENRES[genre] ? genre : `article-${a.produit_id}`
     const g = groupes.get(cle) ?? { total: 0, article: a, cle }
