@@ -5,7 +5,7 @@ attendent (les réservations lues par ``quantites``). Sans cette donnée, le
 champ reste vide : « à vous de dire ».
 """
 from .profil_article import noms_courts
-from .quantites import etat_stock, quantites_en_lot
+from .quantites import etat_stock, prestations_de, quantites_en_lot
 
 A_VOUS_DE_DIRE = 'à vous de dire'
 
@@ -37,7 +37,8 @@ def articles_a_regler(company):
     """Les articles actifs, dans l'ordre servi (celui que la pagination découpe)."""
     from .models import Produit
 
-    return Produit.objects.filter(company=company, is_archived=False).order_by('nom', 'pk')
+    return (Produit.objects.filter(company=company, is_archived=False)
+            .exclude(pk__in=prestations_de(company)).order_by('nom', 'pk'))
 
 
 def reglages_de_seuil(company, produits):

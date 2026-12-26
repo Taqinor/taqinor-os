@@ -1146,7 +1146,7 @@ class ProduitSerializer(MasquePrixVenteMixin, MasqueCoordonneesFournisseurMixin,
     @extend_schema_field(serializers.BooleanField())
     def get_is_low_stock(self, obj):
         # Comportement historique conservé (stock brut vs seuil).
-        return obj.seuil_alerte > 0 and obj.quantite_stock <= obj.seuil_alerte and not self._mots(obj).sans_seuil
+        return obj.seuil_alerte > 0 and obj.quantite_stock <= obj.seuil_alerte and not self._mots(obj).sans_alerte
 
     def _breakdown_map(self):
         """Map {produit_id: [ventilation par emplacement]} calculée UNE fois

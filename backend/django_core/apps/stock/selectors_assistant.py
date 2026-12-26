@@ -46,17 +46,19 @@ def _agregats(company):
 
 
 def _ligne(company, produit, agregats):
+    from .quantites import cible_a_proposer
     from .services import quantite_suggeree_nette, seuil_effectif_produit
 
     mots = agregats['lire'](produit)
-    seuil, _cible = seuil_effectif_produit(company, produit, index=agregats['profils'])
+    seuil, cible_effective = seuil_effectif_produit(company, produit, index=agregats['profils'])
     seuil = seuil or 0
     # Seuil d'alerte du catalogue : sur le disponible
     # (``is_low_stock_disponible``), avec le seuil saisonnier s'il est actif.
-    sous_seuil = not mots.sans_seuil and seuil > 0 and mots.disponible <= seuil
-    suggeree = 0 if mots.sans_seuil else quantite_suggeree_nette(
+    sous_seuil = not mots.sans_alerte and seuil > 0 and mots.disponible <= seuil
+    cible = cible_a_proposer(mots, seuil, cible_effective)
+    suggeree = 0 if cible is None else quantite_suggeree_nette(
         company, produit, disponible=mots.disponible,
-        en_commande=mots.deja_commande, index=agregats['profils'])
+        en_commande=mots.deja_commande, cible=cible)
     return {
         'produit_id': produit.id,
         'nom': produit.nom,
@@ -72,7 +74,7 @@ def _ligne(company, produit, agregats):
         'seuil_alerte': seuil,
         'sous_seuil': sous_seuil,
         'quantite_suggeree': suggeree,
-        'a_faire': A_FAIRE[0] if sous_seuil and suggeree > 0 else A_FAIRE[1],
+        'a_faire': A_FAIRE[0] if suggeree > 0 else A_FAIRE[1],
         'lien': f'/stock/mouvements?produit={produit.id}',
     }
 

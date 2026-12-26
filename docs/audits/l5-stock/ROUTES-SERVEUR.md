@@ -36,6 +36,7 @@ Préfixe : `/api/django/stock/`.
 - **En stock** = `quantite_stock` ; **Promis** = `quantite_reservee` ; **En route** = `quantite_en_route` (commandes ENVOYÉES seulement) ;
   **Disponible** = `quantite_disponible` = En stock − Promis − mis de côté (`quantite_mise_de_cote`). L'écran n'en recalcule aucun.
 - Le brouillon est à part : `quantite_en_brouillon`. La quantité proposée le retire encore, pour ne pas commander deux fois.
+- « À commander » seulement si disponible + en route ne couvre pas le seuil (D18) : sinon rien n’est proposé (`quantite_suggeree` 0) et l’article reste « bas, mais en route ». Une prestation a `etat_stock` null : ni pastille, ni compteur, ni seuil.
 
 ## Règles à respecter à l'écran
 - Tout geste d'écriture envoie l'en-tête `Idempotency-Key` ; la MÊME clé sert au rejeu d'un envoi gardé sur le téléphone.
