@@ -95,7 +95,7 @@ function AccueilTechnicien({ donnees, premier, prenom, societe, ouvrir, plusTard
       <div className="mx-auto flex min-h-full max-w-[480px] flex-col px-4 pb-4">
         <div className="flex h-16 flex-none items-center gap-1">
           <p className={`${TITRE} flex-1 text-[15px] font-bold text-[color:var(--d)]`}>{[societe, 'Prise en main'].filter(Boolean).join(' · ')}</p>
-          <button type="button" onClick={() => setAide(true)} className={`${BOUTON} !min-h-12 !border !border-solid !border-[rgba(12,19,53,0.14)] bg-[var(--s)]`}>
+          <button type="button" onClick={() => setAide(true)} className={`${BOUTON} !min-h-12 !border !border-solid !border-[rgba(12,19,53,0.14)] bg-[var(--s)] !text-[15px]`}>
             <span aria-hidden="true" className="flex size-[22px] items-center justify-center rounded-full bg-[var(--a)] text-[13px] font-bold text-[color:var(--at)]">?</span>Aide
           </button>
           <button type="button" aria-label="Fermer l’accueil" onClick={quitter} className={`${BOUTON} size-12 bg-[var(--p)] !px-0`}><X size={20} aria-hidden="true" /></button>
@@ -103,15 +103,15 @@ function AccueilTechnicien({ donnees, premier, prenom, societe, ouvrir, plusTard
         <h1 className={`${TITRE} text-[30px] font-bold leading-[34px] !tracking-[-0.02em]`}>Bienvenue {prenom}</h1>
         <p className="m-0 mt-1 text-[color:var(--d)]">{date[0].toUpperCase() + date.slice(1)} · {heure(maintenant)}</p>
         <ReferentTelephone referent={donnees.referent} />
-        <h2 className="m-0 mb-2 mt-3 text-[19px] font-semibold leading-[23px]">Aujourd’hui, {premier.gestes.length} gestes sur votre premier chantier</h2>
+        <h2 className="m-0 mb-2 mt-3 text-[17px] font-semibold leading-[23px]">Aujourd’hui, {premier.gestes.length} gestes sur votre premier chantier</h2>
         <ol className="m-0 list-none rounded-[18px] bg-[var(--s)] px-3.5 py-0 shadow-[0_8px_24px_rgba(12,19,53,0.07)]">
           {premier.gestes.map((g, i) => (
             <li key={g.cle} className="flex min-h-[60px] items-center gap-3 border-0 border-t border-solid border-[var(--t)] py-1 first:border-t-0">
-              <span className="box-border flex size-[30px] flex-none items-center justify-center rounded-full border-2 border-solid border-[#9aa0bb] text-sm font-bold">
+              <span className="box-border flex size-[30px] flex-none items-center justify-center rounded-full border-2 border-solid border-[#9aa0bb] text-[15px] font-bold">
                 {g.etat === 'fait' ? <Check size={16} strokeWidth={3} aria-label="Fait" /> : i + 1}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-base font-semibold leading-[21px]">{g.titre}</span>
+                <span className="block text-[17px] font-semibold leading-[21px]">{g.titre}</span>
                 <span className="block leading-5 text-[color:var(--d)]">{g.pourquoi}</span>
               </span>
             </li>
@@ -123,7 +123,7 @@ function AccueilTechnicien({ donnees, premier, prenom, societe, ouvrir, plusTard
         </p>
         <div className="min-h-3 flex-1" />
         <Link to={chemin(journee)} onClick={() => ouvrir(journee)} className={`${action} !rounded-2xl !text-[17px]`}>Ouvrir ma journée<ArrowRight size={18} aria-hidden="true" /></Link>
-        <button type="button" onClick={plusTard} className={`${BOUTON} !min-h-12 self-center bg-transparent underline !text-[color:var(--info)]`}>Plus tard</button>
+        <button type="button" onClick={plusTard} className={`${BOUTON} !min-h-12 self-center bg-transparent underline !text-[15px] !text-[color:var(--info)]`}>Plus tard</button>
       </div>
       {aide && <PanneauAide donnees={donnees} ecran={chemin(journee)} onFermer={() => setAide(false)} />}
     </div>, document.body,

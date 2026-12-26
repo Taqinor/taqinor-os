@@ -29,7 +29,7 @@ export default function Nouvelles({ donnees, lien = false, className = '' }) {
       texte: (
         <p className="m-0">
           <span className="block">« {mot.texte} »</span>
-          <span className="block text-xs text-[color:var(--d)]">{[mot.auteur, quand(mot.le)].filter(Boolean).join(', ')}</span>
+          <span className="block text-[13px] text-[color:var(--d)]">{[mot.auteur, quand(mot.le)].filter(Boolean).join(', ')}</span>
         </p>
       ),
     },

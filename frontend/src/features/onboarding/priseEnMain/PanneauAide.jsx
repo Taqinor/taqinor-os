@@ -47,8 +47,8 @@ function Geste({ geste, courant, onAller }) {
           : su ? <span aria-hidden="true" className={`${rond} bg-[var(--p)] text-[color:var(--d)]`}><Minus size={14} strokeWidth={3} /></span>
             : <span aria-hidden="true" className={`${rond} border-2 border-solid border-[var(--a)]`} />}
         <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold">{geste.titre}</span>
-          <span className={`block text-xs font-semibold ${fait ? 'text-[color:var(--v)]' : su ? 'text-[color:var(--l)]' : ''}`}>{etatDit(geste)}</span>
+          <span className="block text-[15px] font-semibold">{geste.titre}</span>
+          <span className={`block text-[13px] font-semibold ${fait ? 'text-[color:var(--v)]' : su ? 'text-[color:var(--l)]' : ''}`}>{etatDit(geste)}</span>
         </span>
       </button>
       {ouvert && (
@@ -73,13 +73,13 @@ function Demander({ referent, grand }) {
       <div className="flex items-center gap-3">
         <span aria-hidden="true" className="flex size-10 flex-none items-center justify-center rounded-full bg-[var(--a)] text-[13px] font-bold text-[color:var(--at)]">{nom[0]}</span>
         <span>
-          <span className="block text-base font-semibold">{grand ? `Votre référent : ${nom}` : `Demander à ${nom}`}</span>
+          <span className={`block font-semibold ${grand ? 'text-[17px]' : 'text-base'}`}>{grand ? `Votre référent : ${nom}` : `Demander à ${nom}`}</span>
           <span className="block text-[13px] text-[color:var(--d)]">{grand && referent.role ? referent.role : 'Votre référent'}</span>
         </span>
       </div>
       <div className="flex gap-2">
-        {tel && <a href={tel} aria-label={`Appeler ${nom}`} className={`${BOUTON} flex-1 bg-[var(--s)] ${grand ? '!min-h-12 !border !border-solid !border-[rgba(12,19,53,0.14)] !bg-[var(--f)]' : ''}`}><Phone size={15} aria-hidden="true" />Appeler</a>}
-        {wa && <a href={wa} target="_blank" rel="noreferrer" aria-label={`Écrire à ${nom} sur WhatsApp`} className={`${BOUTON} flex-1 bg-[var(--s)] ${grand ? '!min-h-12 !border !border-solid !border-[rgba(12,19,53,0.14)] !bg-[var(--f)]' : ''}`}><MessageCircle size={15} aria-hidden="true" />WhatsApp</a>}
+        {tel && <a href={tel} aria-label={`Appeler ${nom}`} className={`${BOUTON} flex-1 bg-[var(--s)] ${grand ? '!min-h-12 !text-[15px] !border !border-solid !border-[rgba(12,19,53,0.14)] !bg-[var(--f)]' : ''}`}><Phone size={15} aria-hidden="true" />Appeler</a>}
+        {wa && <a href={wa} target="_blank" rel="noreferrer" aria-label={`Écrire à ${nom} sur WhatsApp`} className={`${BOUTON} flex-1 bg-[var(--s)] ${grand ? '!min-h-12 !text-[15px] !border !border-solid !border-[rgba(12,19,53,0.14)] !bg-[var(--f)]' : ''}`}><MessageCircle size={15} aria-hidden="true" />WhatsApp</a>}
       </div>
     </div>
   )
@@ -127,11 +127,11 @@ function AideTelephone({ donnees, ecran, onFermer, croix }) {
         {estTechnicien(donnees) && <Link to="/ma-journee" onClick={onFermer} className="inline-flex min-h-12 items-center px-2 font-semibold text-[color:var(--info)]">Ma journée</Link>}
       </div>
       <div className="flex flex-col px-4 pb-8 pt-3">
-        <Nouvelles donnees={donnees} className="mb-3 flex-none !bg-[var(--s)]" />
+        <Nouvelles donnees={donnees} className="mb-3 flex-none !bg-[var(--s)] !text-[15px]" />
         <label className="flex h-12 items-center gap-2 rounded-xl border-2 border-solid border-[rgba(12,19,53,0.2)] bg-[var(--s)] px-3">
           <Search size={18} aria-hidden="true" />
           <input type="search" aria-label="Chercher un geste" placeholder="Chercher un geste" value={cherche} onChange={(e) => setCherche(e.target.value)}
-            className="min-w-0 flex-1 border-0 bg-transparent text-base text-[color:var(--e)] outline-none" />
+            className="min-w-0 flex-1 border-0 bg-transparent text-[17px] text-[color:var(--e)] outline-none" />
         </label>
         {mots ? (
           <>
@@ -140,7 +140,7 @@ function AideTelephone({ donnees, ecran, onFermer, croix }) {
               <>
                 <p role="status" className="m-0 font-semibold">Rien trouvé pour « {cherche.trim()} »</p>
                 <p className="m-0 mt-1 text-[color:var(--d)]">Essayez un autre mot, ou demandez à votre référent plus bas.</p>
-                <button type="button" onClick={() => setCherche('')} className={`${BOUTON} !min-h-12 self-start bg-transparent !px-0 !text-[color:var(--info)]`}>Effacer la recherche</button>
+                <button type="button" onClick={() => setCherche('')} className={`${BOUTON} !min-h-12 self-start bg-transparent !px-0 !text-[15px] !text-[color:var(--info)]`}>Effacer la recherche</button>
               </>
             )}
           </>
@@ -148,9 +148,9 @@ function AideTelephone({ donnees, ecran, onFermer, croix }) {
           <h3 className={SOUS_TITRE}>Les gestes de cet écran</h3>
           {courant ? (
             <div className={CARTE}>
-              <p className="m-0 text-base font-semibold">{courant.titre}</p>
+              <p className="m-0 text-[17px] font-semibold">{courant.titre}</p>
               <p className="m-0 mb-3 mt-1 text-[color:var(--d)]">{courant.pourquoi}</p>
-              <Link to={chemin(courant)} onClick={(clic) => { signaler(courant); aller(courant, clic) }} className={`${OR} !h-12 !rounded-2xl`}>Le faire maintenant</Link>
+              <Link to={chemin(courant)} onClick={(clic) => { signaler(courant); aller(courant, clic) }} className={`${OR} !h-12 !rounded-2xl !text-[17px]`}>Le faire maintenant</Link>
               {autres.length > 0 && liste(autres, undefined, aller)}
             </div>
           ) : <p className="m-0 text-[color:var(--d)]">Aucun geste à faire sur cet écran.</p>}
@@ -166,7 +166,7 @@ function AideTelephone({ donnees, ecran, onFermer, croix }) {
                       {g.fait_le && <span className="block text-[13px] text-[color:var(--v)]">fait le {dateDite(g.fait_le)}</span>}
                     </span>
                     <button type="button" aria-expanded={revu === g.cle} onClick={() => setRevu(revu === g.cle ? null : g.cle)}
-                      className={`${BOUTON} !min-h-12 bg-transparent !text-[color:var(--info)]`}>Revoir</button>
+                      className={`${BOUTON} !min-h-12 bg-transparent !text-[15px] !text-[color:var(--info)]`}>Revoir</button>
                   </div>
                   {revu === g.cle && (
                     <p className="m-0 pb-1 pl-10 text-[color:var(--d)]">{g.pourquoi} Se coche tout seul quand {g.se_coche_quand}.{' '}
@@ -177,7 +177,7 @@ function AideTelephone({ donnees, ecran, onFermer, croix }) {
               ))}
             </ul>
             {!faits.length && <p className="m-0 py-3 text-[color:var(--d)]">Aucun geste fait pour l’instant.</p>}
-            {faits.length > 3 && !tout && <button type="button" onClick={() => setTout(true)} className={`${BOUTON} !min-h-12 w-full bg-transparent !text-[color:var(--info)]`}>Voir les {faits.length} gestes faits<ChevronRight size={16} aria-hidden="true" /></button>}
+            {faits.length > 3 && !tout && <button type="button" onClick={() => setTout(true)} className={`${BOUTON} !min-h-12 w-full bg-transparent !text-[15px] !text-[color:var(--info)]`}>Voir les {faits.length} gestes faits<ChevronRight size={16} aria-hidden="true" /></button>}
           </div>
         </>)}
         {absent && <GesteAbsent geste={absent} donnees={donnees} onAller={onFermer} />}
@@ -193,7 +193,7 @@ function AideTelephone({ donnees, ecran, onFermer, croix }) {
               return (
                 <div key={p.cle} className="min-w-0 flex-1">
                   <dt className="text-[13px] text-[color:var(--d)]">{p.titre}</dt>
-                  <dd className="m-0 flex items-center gap-1 text-xl font-bold">{total ? `${n} sur ${total}` : dejaSus}
+                  <dd className="m-0 flex items-center gap-1 text-[22px] font-bold">{total ? `${n} sur ${total}` : dejaSus}
                     {fini && <Check size={16} strokeWidth={3} aria-label="terminé" className="text-[color:var(--v)]" />}
                   </dd>
                   {aEnvoyer && <dd className="m-0 text-[13px] text-[color:var(--d)]">{aEnvoyer}</dd>}
