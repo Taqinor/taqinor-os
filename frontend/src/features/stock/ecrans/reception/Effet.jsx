@@ -18,13 +18,13 @@ export default function Effet({ reception }) {
         return (
           <div key={l.id} className="rec-bloc">
             <div className="rec-bloc__tete"><Vignette produit={l.article} taille={40} /><strong>{nomCourt(l)}</strong></div>
-            {e.rangs.map(([mot, [avant, apres]]) => (
+            {e.rangs.map(([mot, [avant, apres, manque]]) => (
               <div key={mot} className="rec-bloc__rang">
-                <span>{mot}</span><span>{quantite(avant)}</span><span aria-hidden="true">→</span><strong>{quantite(apres)}</strong>
+                <span>{manque ? `${mot} · il en manque ${quantite(manque)}` : mot}</span><span>{quantite(avant)}</span><span aria-hidden="true">→</span><strong>{quantite(apres)}</strong>
               </div>
             ))}
             <p>
-              {e.principal && <>{`${quantite(e.principal.quantite)} au ${e.principal.nom.toLowerCase()}${e.allee ? `, allée ${e.allee}` : ''}`}<br /></>}
+              {e.principal && <>{`${quantite(e.principal.quantite)} au ${e.principal.nom.toLowerCase()}${e.rangement ? `, ${e.rangement}` : ''}`}<br /></>}
               {e.autres.map((x) => `${quantite(x.quantite)} ${x.nom.toLowerCase().replace(/camionnette (.)/, (m, c) => `camionnette ${c.toUpperCase()}`)}`).join(' · ')}
             </p>
           </div>

@@ -48,14 +48,16 @@ export function Abimes({ n }) {
 /** Après validation : ce qui est entré, et le retour en arrière. */
 export function Resultat({ reception, telephone = false }) {
   const { fait, annule, annuler, erreur, encours, lignes } = reception
-  const allees = [...new Set(lignes.map((l) => l.article?.allee).filter(Boolean))]
+  const rangements = [...new Set(lignes.map((l) => l.article?.rangement).filter(Boolean))]
   return (
     <section className="st-carte rec-fait" role="status">
       <span className="rec-fait__coche" data-annule={annule || undefined}><Icone nom={annule ? 'retour' : 'coche'} taille={34} trait={2.6} /></span>
       <h2>{annule ? "Annulé : la réception n'est plus en stock." : `Reçu : ${enMots(fait.paires)}.`}</h2>
-      {!annule && telephone && allees.length > 0 && <p>{`À ranger : ${allees.map((a) => `allée ${a}`).join(' · ')}`}</p>}
+      {!annule && telephone && rangements.length > 0 && <p>{`À ranger : ${rangements.join(' · ')}`}</p>}
       {fait.trop.map((t) => <p key={t.produit_id}>{`${t.nom} : ${t.en_trop} en trop, non ajouté au stock.`}</p>)}
-      {!annule && <p>Enregistré · <button type="button" className="st-bouton st-bouton--lien" disabled={encours} onClick={annuler}>Annuler</button></p>}
+      {!annule && (fait.id
+        ? <p>Enregistré · <button type="button" className="st-bouton st-bouton--lien" disabled={encours} onClick={annuler}>Annuler</button></p>
+        : <p>Enregistré. Pour annuler : <Link to="/stock/receptions-fournisseur">les réceptions</Link>.</p>)}
       {erreur && <p role="alert" className="rec-alerte">{erreur}</p>}
       <Link className="st-bouton st-bouton--or" to="/stock/recevoir">Voir les livraisons attendues</Link>
     </section>
@@ -81,10 +83,11 @@ export function Question({ tout }) {
 }
 
 export function Messages({ reception }) {
-  const { erreur, erreurSaisie, garde } = reception
+  const { erreur, erreurSaisie, garde, gardee } = reception
   return (
     <>
       {(erreurSaisie || erreur) && <p className="rec-alerte" role="alert">{erreurSaisie || erreur}</p>}
+      {gardee && <p className="rec-alerte" role="status">Gardé sur le téléphone : la réception partira au retour du réseau.</p>}
       {garde && <p className="rec-alerte" role="status">Sans réseau : gardé sur le téléphone. La réception reste à valider.</p>}
     </>
   )

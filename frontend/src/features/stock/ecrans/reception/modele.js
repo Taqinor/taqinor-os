@@ -1,5 +1,5 @@
 import { genreArticle } from '../../dessin/genreArticle'
-import { jour, lieu, majuscule, pluriel, quantite } from '../../commun/mots'
+import { jour, libre, lieu, majuscule, pluriel, quantite } from '../../commun/mots'
 import { parseSeries } from '../../../../pages/stock/numerosSerie'
 
 /* Stock L5 — réception : les calculs sans écran. Tout part du bon de commande servi et de ce qui est tapé. */
@@ -111,12 +111,17 @@ export function effet(l, n, destination) {
     principal: e.is_principal, nom: lieu(e.emplacement_nom),
     quantite: nombre(e.quantite) + ((destination ? e.emplacement_id === destination : e.is_principal) ? n : 0),
   })).filter((e) => e.quantite > 0)
-  const paire = (cle, delta) => (p[cle] === null || p[cle] === undefined ? null : [nombre(p[cle]), Math.max(nombre(p[cle]) + delta, 0)])
+  // Jamais de négatif affiché : 0, et le manque dit à part.
+  const paire = (cle, delta) => {
+    if (p[cle] === null || p[cle] === undefined) return null
+    const apres = libre(nombre(p[cle]) + delta)
+    return [libre(nombre(p[cle])).disponible, apres.disponible, apres.manque]
+  }
   return {
     rangs: [['En stock', paire('quantite_stock', n)], ['Disponible', paire('quantite_disponible', n)], ['En route', paire('quantite_en_route', -n)]].filter(([, v]) => v),
     principal: lieux.find((e) => e.principal),
     autres: lieux.filter((e) => !e.principal),
-    allee: p.allee || null,
+    rangement: p.rangement || null,
   }
 }
 

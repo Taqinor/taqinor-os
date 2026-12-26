@@ -77,7 +77,7 @@ function Saisie({ reception }) {
 }
 
 export default function RecevoirTelephone() {
-  const reception = useReception()
+  const reception = useReception({ telephone: true })
   const { bc, commande, lignes, fait, brouillon, lecture } = reception
   const bloque = commande ? motifBloquant(reception) : null
   const titre = commande ? `Livraison ${bc?.fournisseur_nom ?? ''}` : 'Recevoir une livraison'

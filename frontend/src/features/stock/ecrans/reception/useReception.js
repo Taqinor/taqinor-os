@@ -5,17 +5,16 @@ import { frenchError } from '../../../../lib/frenchError'
 import { todayLocalIso } from '../../../../lib/dateLocale'
 import { makeOpId } from '../../../../lib/offlineOutbox'
 import { erreurComptageSeries } from '../../../../pages/stock/numerosSerie'
-import { messageSaisieNonEntiere } from '../../../../pages/stock/validationEntiers'
 import { usePermissionAchats } from '../../useVoitPrixAchat'
 import { adresses, lectures } from '../../commun/api'
 import useLecture from '../../commun/useLecture'
 import useEnvois from '../../commun/useEnvois'
-import { composerNote, depuisBrouillon, entre, lignesServeur, nombre, resteDe, saisieDe, signature } from './modele'
+import { composerNote, depuisBrouillon, entre, lignesServeur, nombre, resteDe, saisieDe, signature, totalAbimes } from './modele'
 
 const liste = (d) => d?.results ?? d ?? []
 
 /* Stock L5 — réception d'une commande : lecture, saisie, brouillon, validation, annulation. */
-export default function useReception() {
+export default function useReception({ telephone = false } = {}) {
   const [params] = useSearchParams()
   const commande = params.get('commande')
   const droit = usePermissionAchats('achats_receptionner')
@@ -35,8 +34,10 @@ export default function useReception() {
   const [saisie, setSaisie] = useState({})
   const [bl, setBl] = useState('')
   const [brouillon, setBrouillon] = useState(null)
-  const [etat, setEtat] = useState({ encours: false, erreur: null, garde: false, fait: null, annule: false })
+  const [etat, setEtat] = useState({ encours: false, erreur: null, garde: false, gardee: false, fait: null, annule: false })
   const cles = useRef({})
+  // La clé de la réception en un appel : la même pour un second appui ou une panne, neuve après une réussite.
+  const [cleRecevoir, setCleRecevoir] = useState(makeOpId)
 
   useEffect(() => {
     if (!donnees?.lignes) return
@@ -48,8 +49,7 @@ export default function useReception() {
 
   const lignes = donnees?.lignes ?? []
   const changer = (l, valeurs) => setSaisie((s) => ({ ...s, [l.id]: { ...saisieDe(s, l), ...valeurs } }))
-  const erreurSaisie = messageSaisieNonEntiere(lignes, (l) => saisieDe(saisie, l).bon)
-    ?? lignes.map((l) => erreurComptageSeries(saisieDe(saisie, l).series, Math.min(nombre(saisieDe(saisie, l).bon), resteDe(l)))).find(Boolean) ?? null
+  const erreurSaisie = lignes.map((l) => erreurComptageSeries(saisieDe(saisie, l).series, Math.min(nombre(saisieDe(saisie, l).bon), resteDe(l)))).find(Boolean) ?? null
   const recu = entre(lignes, saisie)
   const rienAValider = !recu.some(([, n]) => n > 0)
 
@@ -57,7 +57,26 @@ export default function useReception() {
   const ecrireUneFois = (quoi, requete) => {
     const sig = `${quoi}:${JSON.stringify(requete)}`
     cles.current[sig] ||= makeOpId()
-    return envoyer({ ...requete, cle: cles.current[sig] })
+    return envoyer({ titre: `Réception ${donnees.bc.reference}`, ...requete, cle: cles.current[sig] })
+  }
+
+  /* Au téléphone, sans abîmé ni brouillon à reprendre, tout tient en UN appel : lui seul se garde sans réseau. */
+  const enUnAppel = telephone && !brouillon && totalAbimes(lignes, saisie) === 0
+  const HORS_LIGNE = 'Sans réseau : avec des abîmés ou un brouillon, rien ne peut être gardé ici. Recommencez avec du réseau.'
+  const sansReseau = () => typeof navigator !== 'undefined' && navigator.onLine === false
+
+  const recevoir = async () => {
+    const receptions = lignesServeur(lignes, saisie).map(({ ligne_commande, ...reste }) => ({ ligne: ligne_commande, ...reste }))
+    const r = await envoyer({
+      titre: `Réception ${donnees.bc.reference}`, url: `/stock/bons-commande-fournisseur/${donnees.bc.id}/recevoir/`,
+      corps: { receptions }, cle: cleRecevoir,
+    })
+    if (r.etat === 'garde') return { gardee: true }
+    setCleRecevoir(makeOpId())
+    // La réponse est la commande, pas la réception : on la retrouve pour pouvoir l'annuler.
+    const faite = await stockApi.getReceptionsFournisseur({ bon_commande: donnees.bc.id, statut: 'confirme' })
+      .then((x) => liste(x.data).reduce((a, b) => (a && a.id > b.id ? a : b), null)).catch(() => null)
+    return { gardee: false, fait: { id: faite?.id ?? null, paires: recu, trop: [] } }
   }
 
   /* Le serveur ne change pas les lignes d'un brouillon : des nombres différents l'annulent et en créent un. */
@@ -93,8 +112,13 @@ export default function useReception() {
     }
   }
 
-  const garderBrouillon = () => agir(async () => ({ garde: !(await garder()) }))
+  const garderBrouillon = () => agir(async () => {
+    if (telephone && sansReseau()) return { erreur: HORS_LIGNE }
+    return { garde: !(await garder()) }
+  })
   const valider = () => agir(async () => {
+    if (enUnAppel) return recevoir()
+    if (telephone && sansReseau()) return { erreur: HORS_LIGNE }
     const reception = await garder()
     if (!reception) return { garde: true }
     const r = await ecrireUneFois('confirmer', { url: adresses.confirmerReception(reception.id), corps: {} })
@@ -102,8 +126,8 @@ export default function useReception() {
     return { fait: { id: reception.id, paires: recu, trop: r.donnees?.trop_recu ?? [] } }
   })
   const annuler = () => agir(async () => {
-    await ecrireUneFois('annuler', { url: `${adresses.receptions}${etat.fait.id}/annuler/`, corps: { statut_vu: 'confirme' } })
-    return { annule: true }
+    const r = await ecrireUneFois('annuler', { url: `${adresses.receptions}${etat.fait.id}/annuler/`, corps: { statut_vu: 'confirme' } })
+    return r.etat === 'garde' ? { erreur: "Sans réseau : l'annulation partira au retour du réseau." } : { annule: true }
   })
 
   return {
