@@ -261,9 +261,12 @@ describe('étape Panneaux — panneau de droite', () => {
     const servi = exempleContrat('calepinage', 'calepinage_modules_disponibles', 'exemple_conception_hors_panneau_par_defaut')
     calepinageApi.calepinages.modulesDisponibles.mockResolvedValue({ data: servi })
     rendre()
-    const carte = screen.getByTestId('cal-panneaux-module')
-    await waitFor(() => expect(carte.querySelector('[data-zone="depart-hors-defaut"]')).not.toBeNull())
-    expect(carte.querySelector('[data-zone="depart-hors-defaut"]').textContent).toBe(servi.module_de_depart.explication)
+    const zone = () => document.querySelector('[data-zone="depart-hors-defaut"]')
+    await waitFor(() => expect(zone()).not.toBeNull())
+    expect(zone().textContent).toBe(servi.module_de_depart.explication)
+    // ACAL1835 — dite SOUS les cartes de taille, jamais entre le choix du panneau et elles.
+    const max = screen.getByTestId('cal-panneaux-option-max')
+    expect(max.compareDocumentPosition(zone()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('D-ACAL-169 (rejeu 2) — le départ est le panneau par défaut (explication nulle) : aucune ligne', async () => {
@@ -273,7 +276,8 @@ describe('étape Panneaux — panneau de droite', () => {
     rendre()
     const carte = screen.getByTestId('cal-panneaux-module')
     await waitFor(() => expect(calepinageApi.calepinages.modulesDisponibles).toHaveBeenCalled())
-    expect(carte.querySelector('[data-zone="depart-hors-defaut"]')).toBeNull()
+    expect(carte).toBeInTheDocument()
+    expect(document.querySelector('[data-zone="depart-hors-defaut"]')).toBeNull()
   })
 
   it('lane E9 (T4-X2-001) — module de 710 W pour une conception de 8 × 550 W : la carte dit la puissance et le compte servi, la pose reçoit 6', async () => {
