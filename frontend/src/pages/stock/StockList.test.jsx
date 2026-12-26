@@ -490,6 +490,16 @@ describe('StockList — mise au rebut suit `stock_mouvement`', () => {
   })
 })
 
+describe('StockList — « Transférer » suit `stock_magasin` (ASTK283)', () => {
+  it('`stock_modifier` et `stock_mouvement` sans `stock_magasin` : absent ; avec : présent', () => {
+    const vue = renderPage({ role: 'responsable', permissions: ['stock_voir', 'stock_modifier', 'stock_mouvement'] })
+    expect(screen.queryByRole('button', { name: /Transférer/ })).toBeNull()
+    vue.unmount()
+    renderPage({ role: 'normal', permissions: ['stock_voir', 'stock_magasin'] })
+    expect(screen.getAllByRole('button', { name: /Transférer/ }).length).toBeGreaterThan(0)
+  })
+})
+
 describe('ADRG129 — export xlsx serveur de la table catalogue suit `stock_export`', () => {
   // Sans `stock_export`, la table ne reçoit plus l'export serveur ; le repli CSV
   // navigateur du moteur DataTable (bouton générique) relève d'ADRG77 (D-ADRG-4).

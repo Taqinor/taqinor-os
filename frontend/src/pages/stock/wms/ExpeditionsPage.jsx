@@ -38,6 +38,8 @@ const VIDE_LIGNE = { produit: '', quantite: '' }
 export default function ExpeditionsPage() {
   // ADRG35 — écritures d'entrepôt : `stock_mouvement`, comme le serveur.
   const peutMouvement = usePeutEcrireStock('stock_mouvement')
+  // ASTK283 — déplacer une unité (casier à casier) est réservé au magasin.
+  const peutDeplacer = usePeutEcrireStock('stock_magasin')
   const peutLireCasiers = useCanLireInterventions()  // ALEC48 — `installations/bin-locations/` exige le module chantiers
   const [unites, setUnites] = useState([])
   const [plans, setPlans] = useState([])
@@ -259,16 +261,20 @@ export default function ExpeditionsPage() {
           <Button type="button" variant="outline" disabled={occupe} onClick={controlerScan}>
             Contrôler le scan
           </Button>
-          <label className="flex flex-col gap-1 text-xs">
-            <span>Casier de destination</span>
-            <select className={SELECT_CLS} value={casierDest} onChange={(e) => setCasierDest(e.target.value)}>
-              <option value="">—</option>
-              {casiers.map((c) => <option key={c.id} value={c.id}>{c.code}</option>)}
-            </select>
-          </label>
-          <Button type="button" variant="outline" disabled={occupe} onClick={deplacerUnite}>
-            Déplacer l&apos;unité
-          </Button>
+          {peutDeplacer && (
+          <>
+            <label className="flex flex-col gap-1 text-xs">
+              <span>Casier de destination</span>
+              <select className={SELECT_CLS} value={casierDest} onChange={(e) => setCasierDest(e.target.value)}>
+                <option value="">—</option>
+                {casiers.map((c) => <option key={c.id} value={c.id}>{c.code}</option>)}
+              </select>
+            </label>
+            <Button type="button" variant="outline" disabled={occupe} onClick={deplacerUnite}>
+              Déplacer l&apos;unité
+            </Button>
+          </>
+          )}
         </form>
         )}
 
