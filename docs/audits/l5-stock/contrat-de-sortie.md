@@ -77,6 +77,9 @@ En-tête
 | D16 | Le Magasinier termine-t-il un comptage ? | non : il ouvre et compte tout lieu, le gérant termine et applique (règle 8) | tranché par l'orchestrateur le 26/12, réversible |
 | D17 | Prendre dans une camionnette ce qui est chargé pour un autre chantier | possible une fois confirmé, le message nomme ce chantier, un point « à vérifier » s'ouvre | tranché par l'orchestrateur le 26/12, réversible |
 | D18 | « À commander » quand une commande envoyée couvre déjà le seuil | rien n'est proposé si disponible + en route couvre le seuil ; « bas, mais en route » reste montré à part | tranché par l'orchestrateur le 26/12, réversible |
+| D19 | Qui voit une demande d'achat | qui achète, approuve ou gère le magasin les voit toutes ; les autres les leurs et celles de leurs chantiers, sans fournisseur suggéré ni prix | tranché par l'orchestrateur le 26/12, réversible (`installations/portee_demandes_achat.py`) |
+| D20 | Qui lit le téléphone d'un sous-traitant, qui écrit un RIB | téléphone, courriel, adresse : la règle du fournisseur, plus qui gère chantiers ou interventions ; un RIB ne s'écrit que par qui commande ou paie | tranché par l'orchestrateur le 26/12, réversible |
+| D21 | Réapprovisionner avec un fournisseur choisi à la main | inchangé : tous les besoins vont chez lui (deux tests le figent, et un article sans tarif connu resterait sinon sans commande) | tranché par l'orchestrateur le 26/12 |
 
 ## 4. Journal du contrat
 - 26/12/2026 — contrat écrit au tour 0 (session cloud). K10 non enregistré : première tâche de la session suivante,
