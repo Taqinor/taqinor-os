@@ -500,6 +500,31 @@ class TestControleBranche(unittest.TestCase):
         cb.git(self.depot, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'core.hooksPath=/dev/null',
                'commit', '--quiet', '-m', 'essai')
 
+    def test_branche_seulement_locale_ou_introuvable(self):
+        cb.git(self.racine, 'clone', '--quiet', '--bare', str(self.depot), 'origine.git')
+        cb.git(self.depot, 'remote', 'add', 'origin', str(self.racine / 'origine.git'))
+        self.ecrire('a.txt', 'bon, plus tard')
+        self.commettre()
+        cb.git(self.depot, 'branch', 'locale')
+        tete = cb.git(self.depot, 'rev-parse', 'HEAD')
+        options = argparse.Namespace(sans_fetch=False)
+        with mock.patch.object(cb, 'RACINE', self.depot), mock.patch.object(cb, 'placer'), \
+                mock.patch.object(cb, 'controler', return_value=(cb.VERT, ['Joué.'], [])):
+            # Poussée : c'est le commit de GitHub qui est jugé, pas celui du poste, plus récent.
+            pousse, remarque = cb.tete_de('branche', False)
+            self.assertNotEqual(pousse, tete)
+            self.assertIsNone(remarque)
+            _, texte = cb.traiter('locale', options, self.racine, self.sorties, self.depot)
+            self.assertIn(tete[:9], texte)
+            self.assertIn('seulement sur ce poste', texte)
+            # Le 26/12/2026, ce cas levait une erreur au lieu d'un résumé (« ? » dans un nom de fichier).
+            etat, texte = cb.traiter('absente', options, self.racine, self.sorties, self.depot)
+            self.assertEqual(etat, cb.NON_JUGE)
+            self.assertIn('introuvable', texte)
+            cb.git(self.depot, 'remote', 'set-url', 'origin', str(self.racine / 'nulle-part'))
+            etat, _ = cb.traiter('locale', options, self.racine, self.sorties, self.depot)
+            self.assertEqual(etat, cb.NON_JUGE)
+
     def controler(self, base='base', minutes=None):
         self.commettre()
         self.ecrire('frontend/node_modules/vitest/vitest.mjs', VITEST)
