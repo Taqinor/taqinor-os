@@ -711,7 +711,8 @@ def bcf_sources_en_commande_map(company, *, statut=None, produit_id=None):
               .filter(
                   bon_commande__company=company,
                   bon_commande__statut=statut or BonCommandeFournisseur.Statut.ENVOYE)
-              .select_related('bon_commande', 'bon_commande__fournisseur'))
+              .select_related('bon_commande', 'bon_commande__fournisseur')
+              .prefetch_related('restes_abandonnes'))
     if produit_id is not None:
         lignes = lignes.filter(produit_id=produit_id)
     out = {}

@@ -15,7 +15,10 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from authentication.models import Company
-from apps.stock.models import Categorie, Fournisseur, Produit
+from apps.stock.models import (
+    BonCommandeFournisseur, Categorie, Fournisseur, Produit, ResteAbandonne,
+)
+from apps.stock.selectors import bcf_sources_en_commande_map
 from core.test_utils import AssertQueryBudgetMixin
 
 User = get_user_model()
@@ -99,3 +102,31 @@ class ProduitListQueryBudgetTests(AssertQueryBudgetMixin, TestCase):
         self.assertEqual(par_nom['Produit0'], 'Mètre')
         self.assertEqual(par_nom['Produit1'], 'Kilogramme')
         self.assertEqual(par_nom['Produit2'], 'sans-libelle')
+
+
+class EnRouteQueryBudgetTests(TestCase):
+    """ASTK291 — « En route » déduit les restes abandonnés sans une requête
+    par ligne de commande."""
+
+    def test_budget_constant_a_30_lignes(self):
+        company = Company.objects.create(nom='En route budget')
+        fournisseur = Fournisseur.objects.create(company=company, nom='Atlas')
+        bc = BonCommandeFournisseur.objects.create(
+            company=company, reference='BCF-BUDGET-1', fournisseur=fournisseur,
+            statut=BonCommandeFournisseur.Statut.ENVOYE)
+        produit = Produit.objects.create(
+            company=company, nom='Panneau', sku='BUDGET-ROUTE',
+            prix_vente=Decimal('2'), prix_achat=Decimal('1'))
+
+        def mesurer(total):
+            while bc.lignes.count() < total:
+                ligne = bc.lignes.create(
+                    produit=produit, quantite=3, prix_achat_unitaire=Decimal('1'))
+                ResteAbandonne.objects.create(
+                    company=company, ligne_commande=ligne, quantite=1)
+            with CaptureQueriesContext(connection) as requetes:
+                sources = bcf_sources_en_commande_map(company)[produit.id]
+            self.assertEqual([s['quantite_restante'] for s in sources], [2] * total)
+            return len(requetes)
+
+        self.assertEqual(mesurer(3), mesurer(30))
