@@ -9,7 +9,8 @@ export const VUES = [
   { cle: 'aujourdhui', libelle: "Aujourd'hui", icone: 'soleil', chemins: ['/stock/aujourdhui'] },
   { cle: 'produits', libelle: 'Produits', icone: 'boite', chemins: ['/stock'] },
   // Le premier chemin routé gagne : l'écran de la maquette prend la place de l'écran d'avant dès qu'il existe.
-  { cle: 'achats', libelle: 'Achats', icone: 'panier', chemins: ['/stock/achats', '/stock/bons-commande-fournisseur'] },
+  { cle: 'achats', libelle: 'Achats', icone: 'panier', chemins: ['/stock/achats', '/stock/bons-commande-fournisseur',
+    '/stock/recevoir'] }, // qui reçoit sans commander (magasinier) arrive sur les livraisons,
   { cle: 'mouvements', libelle: 'Mouvements', icone: 'fleches', chemins: ['/stock/mouvements'] },
   { cle: 'inventaire', libelle: 'Inventaire', icone: 'liste', chemins: ['/stock/inventaire'] },
 ]
@@ -38,17 +39,16 @@ const VUE_DE = {
   '/stock/charger': 'mouvements',
   '/stock/rendre': 'mouvements',
   '/stock/inventaire': 'inventaire',
-  '/stock/compter': 'inventaire',
 }
 const ONGLET_DE = {
   '/stock/aujourdhui': 'accueil',
   '/stock/recevoir': 'accueil',
-  '/stock/compter': 'accueil',
+  '/stock/inventaire': 'accueil', // au téléphone, compter s'ouvre depuis l'accueil
   '/stock/chercher': 'chercher',
   '/stock/produits': 'chercher',
   '/stock/numero': 'chercher',
   '/stock/charger': 'chargements',
-  '/stock/rendre': 'chargements',
+  '/stock/rendre': 'accueil',
 }
 const couvre = (prefixe, chemin) => chemin === prefixe || chemin.startsWith(`${prefixe}/`)
 function selon(table, chemin) {

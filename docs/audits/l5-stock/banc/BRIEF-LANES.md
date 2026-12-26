@@ -35,6 +35,21 @@ Tu construis UN écran (ou deux) à l'identique de sa planche approuvée. **La p
 `nom_court` (jamais vide) et `rangement` (« allée B, B1 » ou null) sur les articles de `produits/`, `produits/<id>/` et les lignes de `gestes/a-charger/` : au téléphone et dans les phrases, `nom_court ?? nom` ; `rangement` omis s'il est null.
 `droits.demander_au_bureau` de `aujourdhui/` : le bouton « Demander au bureau » (`POST /installations/demandes-achat/`, sans prix) n'est montré que s'il est vrai. Ligne de chantier : `lectures.aCharger(installation)` (a_charger.json).
 
+Disponible négatif : jamais « −2 » ; `libre(disponible)` (`commun/mots.js`) donne 0 et le manque (« 0 », « il en manque 2 » en brique).
+
+Lot 1 serveur, ajouts : `adresses.sortir` {source, installation, note, accepter_depassement, lignes:[{produit, quantite}]} -> {mouvements, a_verifier}, 409 `depassement` comme charger ; `journal/?genre=a,b` ; `exporterJournal(filtres)` ; `produits/?emplacement=<id>` (« Tous les lieux ») ;
+`demandes[].statut`, `statut_libelle` ; « Libérer » = `adresses.liberer(chantier)` {produit, motif} (promesses_chantier.json) ; dire avant de confirmer qu'une promesse libérée peut être reposée au prochain recalcul du chantier. « Demander au bureau » est ouvert au technicien.
+
+**Unité et noms (défaut trouvé à la première relecture).** Sur `produits/`, `unite` est un IDENTIFIANT ; toujours `uniteDe(article)`, jamais `p.unite`. Noms : `nomCourt(article)`, « 72 panneaux Jinko » : `nombreDe(n, article)` (`commun/mots.js`).
+Les routes à listes sont PAGINÉES (`{count, next, results}`) : compter avec `count`, jamais la longueur d'une page. `resolveCode` rend `{ type: 'produit' }` en minuscules.
+
+**Clé d'un geste.** `envoyer` reçoit une `cle` STABLE tenue par l'écran (`useState(makeOpId)`), la même pour un second appui, une panne ou « quand même » (409) ; une neuve seulement après une réussite. Sans elle, deux appuis = deux gestes.
+`envoyer` peut rendre `{ etat: 'garde' }` (réseau ou panne 5xx) : TOUJOURS le lire, ne jamais dire « envoyé » dans ce cas. Un geste qui engage un tiers (courriel, « envoyée ») ou dont la suite a besoin de la réponse (créer un bon) passe `gardable: false` : la panne est levée, rien n'est gardé.
+`useEnvois().gardes` = les gestes qui attendent (`{ cle, titre, url, corps }`) : à l'ouverture, un écran qui vise la même chose (même commande, même chantier, même ligne) le DIT et ne propose pas de le refaire.
+Un état d'écran (succès, clé, saisies) appartient à SON sujet : `key={id}` quand la commande, le chantier ou le comptage change.
+Texte second sur la carte nuit : `--st-nuit-detail`.
+Recevoir en deux appels (créer, puis confirmer par id) ne se garde pas hors ligne : une seule route avec la clé (`bons-commande-fournisseur/<id>/recevoir/`, vérifie ce qu'elle rend).
+
 ## Le banc
 Ajoute `banc/ecrans/<Nom>.mjs` : `export default { url, qui: 'reda'|'omar'|'youssef', maintenant?, reponse(chemin, query, methode), prep?(page) }`. `reponse` sert les données de la TABLE DE VÉRITÉ
 dans la forme EXACTE de l'échantillon du serveur (chemins sans `/api/django` : `/stock/journal/`) ; `base.mjs` a déjà articles, lieux, fournisseurs.

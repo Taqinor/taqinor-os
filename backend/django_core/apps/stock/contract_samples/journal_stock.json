@@ -52,7 +52,8 @@
                 "nom": "Camionnette Youssef",
                 "quantite": 24
               }
-            ]
+            ],
+            "numeros_serie": []
           }
         ],
         "annulable": true,
@@ -91,7 +92,8 @@
                 "nom": "Dépôt principal",
                 "quantite": 2
               }
-            ]
+            ],
+            "numeros_serie": []
           }
         ],
         "annulable": false,
@@ -101,6 +103,7 @@
       }
     ]
   },
+  "notes_parametres": "`genre` accepte plusieurs genres séparés par des virgules (genre inconnu = 400) ; `export=xlsx` : mêmes filtres, droit `stock_export`, sans aucun prix",
   "genres": [
     "entree",
     "sortie",
@@ -121,7 +124,6 @@
     "date_max",
     "search",
     "page",
-    "page_size"
-  ],
+    "page_size", "export"],
   "notes_soldes": "`soldes` : les lieux touchés, après le geste ; liste vide quand l'ancien mouvement ne l'a pas gardé"
 }
