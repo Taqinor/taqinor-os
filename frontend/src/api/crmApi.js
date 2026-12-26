@@ -106,8 +106,8 @@ const crmApi = {
     api.post(`/crm/leads/${leadId}/relance/initialiser/`, payload || {}, config),
   // MRY15 — frise de la fiche lead : TOUTES les étapes du lead (tous statuts,
   // toutes cadences), tri serveur cadence puis ordre (`?lead=` de MRY5).
-  getRelanceEtapesLead: (leadId, params) =>
-    api.get('/crm/relance-etapes/', { params: { lead: leadId, scope: 'lead', ...params } }),
+  getRelanceEtapesLead: (leadId) =>
+    api.get('/crm/relance-etapes/', { params: { lead: leadId, scope: 'lead' } }),
   // MRY9/MRY15 — arrête la ou les cadences en cours du lead. `motif`
   // OBLIGATOIRE côté serveur (400 sinon) ; `cadences` optionnel (liste).
   // CADV35 — le client d'un lead au Froid recontacte (`lead_recontact.json`).
