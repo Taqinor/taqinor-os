@@ -36,6 +36,7 @@ class SeuilsView(APIView):
         return page.get_paginated_response(seuils.reglages_de_seuil(company, produits))
 
 
+# headless: écran du Stock L5 construit dans la PR des écrans (ASTK310 à 327)
 class PasCetteFoisView(IdempotentCreateMixin, APIView):
     """``propositions/{produit_id}/pas-cette-fois/`` : POST écarte jusqu'à la prochaine baisse, DELETE défait."""
 

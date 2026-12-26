@@ -146,6 +146,7 @@ class ReglerCorps(serializers.Serializer):
     clore = serializers.BooleanField(required=False)
 
 
+# headless: écran du Stock L5 construit dans la PR des écrans (ASTK310 à 327)
 @extend_schema_view(list=extend_schema(
     parameters=[P('ouvert', STR, desc='Réclamations ouvertes (true) ou closes (false)',
                   enum=['true', 'false', '1', '0'])],
@@ -180,6 +181,7 @@ class AbimeReceptionViewSet(RejeuSansDoublonMixin, CompanyScopedModelViewSet):
         return self.get_paginated_response(
             presenter_reclamations(page, request.user.company))
 
+    # headless: écran du Stock L5 construit dans la PR des écrans (ASTK310 à 327)
     @extend_schema(request=ReglerCorps, responses=AbimeSerializer)
     @action(detail=True, methods=['post'])
     def regler(self, request, pk=None):
