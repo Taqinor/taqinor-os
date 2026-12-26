@@ -6,8 +6,10 @@ cité à un chargement, une remise ou une sortie, et inconnu du registre, y entr
 """
 from django.db.models.signals import post_delete, post_save, pre_save
 from django.dispatch import receiver
+from django.http import Http404
 from django.utils import timezone
 
+from apps.stock.lieux import est_camionnette
 from core.refus_numero import NumeroPris
 
 from .models_serie_entrepot import SerieEntrepot
@@ -104,6 +106,28 @@ def _pose_sur(company_id, produit_id, numero, entree):
         if (equipement.produit_id, equipement.numero_serie) == (produit_id, numero) and equipement.installation_id:
             return equipement.installation
     return None
+
+
+def echanger(company_id, produit_id, chantier_id, promis, libre):
+    """Le chantier prend ``libre`` à la place de ``promis`` ; l'échange inverse
+    l'annule. Aucun lieu ni aucune quantité ne change. À appeler chantier et
+    article verrouillés ; les deux lignes le sont ici, dans l'ordre des numéros.
+    404 : un numéro inconnu ; 409 : un numéro plus dans l'état attendu."""
+    lues = {s.numero_serie: s for s in _series(company_id, produit_id, [promis, libre])
+            .select_for_update(of=('self',)).select_related('emplacement').order_by('numero_serie')}
+    if promis not in lues or libre not in lues:
+        raise Http404
+    if promis == libre:
+        raise NumeroPris(f'Le numéro {libre} est celui qui est déjà attendu : scannez-en un autre.',
+                         produit_id, libre)
+    ancien, nouveau = lues[promis], lues[libre]
+    if (ancien.statut, ancien.installation_id) != (Statut.RESERVE, chantier_id) or est_camionnette(
+            ancien.emplacement):
+        raise NumeroPris(f'Le numéro {promis} n’est plus en attente pour ce chantier.', produit_id, promis)
+    if nouveau.statut != Statut.EN_STOCK or est_camionnette(nouveau.emplacement):
+        raise NumeroPris(f'Le numéro {libre} n’est plus libre.', produit_id, libre)
+    _ecrire(company_id, produit_id, [promis], Statut.EN_STOCK, installation=None)
+    _ecrire(company_id, produit_id, [libre], Statut.RESERVE, installation_id=chantier_id)
 
 
 def avant_le_geste(company_id, produit_id, numeros):

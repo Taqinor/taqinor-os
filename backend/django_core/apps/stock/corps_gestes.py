@@ -1,8 +1,9 @@
 """Le corps d'un geste, lu strictement et publié au schéma (L5 Stock, D8)."""
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
+from rest_framework.fields import empty
 
-from core.champs_stricts import QUANTITE_MAX, ChaineStricte
+from core.champs_stricts import QUANTITE_MAX, ChaineStricte, ChaineUneLigne
 from core.refus_numero import NumeroRefuse
 
 from .openapi_helpers import corps
@@ -51,6 +52,10 @@ SORTIR = corps(
     lignes=serializers.ListField(min_length=1, child=corps(
         'SortieGroupeeLigne', produit=serializers.IntegerField(**_ID),
         quantite=serializers.IntegerField(min_value=1, max_value=QUANTITE_MAX), numeros_serie=_series())))
+
+ECHANGER_NUMERO = corps(
+    'EchangeNumeroCorps', installation=serializers.IntegerField(**_ID), produit=serializers.IntegerField(**_ID),
+    numero_promis=ChaineUneLigne(max_length=SERIE_MAX), numero=ChaineUneLigne(max_length=SERIE_MAX))
 
 BILAN = corps(
     'BilanChantier', installation=serializers.DictField(), pose_dite=serializers.BooleanField(),
@@ -111,6 +116,25 @@ def lire_sortie(request):
             'accepter_depassement': donnees.get('accepter_depassement', False),
             'source': _emplacement(company, donnees, 'source'),
             'installation': _lie(company, donnees, 'installation', installation_scoped, 'Chantier inconnu.')}
+
+
+def lire_echange(request):
+    """Le corps d'un échange de numéro : les quatre champs, tous obligatoires."""
+    donnees = corps_objet(request)
+    types_corps_ou_400(donnees, ids=('installation', 'produit'), nuls=())
+    lu, erreurs = {}, {}
+    for nom in ('installation', 'produit'):
+        lu[nom] = donnees.get(nom)
+        if lu[nom] is None:
+            erreurs[nom] = ['Ce champ est obligatoire.']
+    for nom in ('numero_promis', 'numero'):
+        try:
+            lu[nom] = ChaineUneLigne(max_length=SERIE_MAX).run_validation(donnees.get(nom, empty))
+        except ValidationError as refus:
+            erreurs[nom] = refus.detail
+    if erreurs:
+        raise ValidationError(erreurs)
+    return lu
 
 
 def _lie(company, donnees, nom, lecteur, message):

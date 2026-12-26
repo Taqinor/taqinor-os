@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5523, operations: 8403, components: 4300}
+counts: {paths: 5525, operations: 8405, components: 4301}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -3390,6 +3390,7 @@ operations:
 - get /api/django/stock/gestes/a-rendre/ -> django_stock_gestes_a_rendre_list
 - get /api/django/stock/gestes/bilan/ -> django_stock_gestes_bilan_retrieve
 - post /api/django/stock/gestes/charger/ -> django_stock_gestes_charger_create
+- post /api/django/stock/gestes/echanger-numero/ -> django_stock_gestes_echanger_numero_create
 - post /api/django/stock/gestes/preparer/ -> django_stock_gestes_preparer_create
 - post /api/django/stock/gestes/rendre/ -> django_stock_gestes_rendre_create
 - post /api/django/stock/gestes/sortir/ -> django_stock_gestes_sortir_create
@@ -7592,6 +7593,7 @@ operations:
 - get /api/v1/stock/gestes/a-rendre/ -> v1_stock_gestes_a_rendre_list
 - get /api/v1/stock/gestes/bilan/ -> v1_stock_gestes_bilan_retrieve
 - post /api/v1/stock/gestes/charger/ -> v1_stock_gestes_charger_create
+- post /api/v1/stock/gestes/echanger-numero/ -> v1_stock_gestes_echanger_numero_create
 - post /api/v1/stock/gestes/preparer/ -> v1_stock_gestes_preparer_create
 - post /api/v1/stock/gestes/rendre/ -> v1_stock_gestes_rendre_create
 - post /api/v1/stock/gestes/sortir/ -> v1_stock_gestes_sortir_create
@@ -11389,6 +11391,7 @@ components:
 - DrillRequeteRequest
 - DsrEnRetard
 - DupliquerKitRequeteRequest
+- EchangeNumeroCorpsRequest
 - EcheanceFactureFournisseur
 - EcheanceFactureFournisseurRequest
 - EconomieCiResponse
