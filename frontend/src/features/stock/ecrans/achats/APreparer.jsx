@@ -10,10 +10,12 @@ import { montant, phraseBesoin, phraseDelai, phrasePonctualite, prixDe, quantite
 const long = (v) => (Math.abs(toNumber(v) ?? 0) >= 1000 ? 'oui' : undefined)
 
 /* Stock L5 — Achats : la carte d'un fournisseur à commander. La quantité tapée n'est jamais arrondie ni refusée. */
-function Ligne({ article, q, prix, chantiers, onQuantite, voitPrix, deja, demandee }) {
+function Ligne({ article, q, prix, chantiers, onQuantite, voitPrix, deja, demandee, misChez }) {
   const phrase = phraseBesoin(article)
   const u = article.unite && article.unite !== 'u' ? article.unite : ''
   const n = toNumber(q) ?? 0
+  /* Ce que le serveur demande encore en plus du brouillon. */
+  const manque = toNumber(article.quantite) ?? 0
   return (
     <li className="st-achats__ligne" data-nulle={n === 0 ? 'oui' : undefined}>
       <span className="st-achats__vig"><Vignette produit={{ nom: article.nom }} /></span>
@@ -35,8 +37,16 @@ function Ligne({ article, q, prix, chantiers, onQuantite, voitPrix, deja, demand
       <span className="st-achats__saisie" data-long={long(q)}>
         <Compteur valeur={q} onChange={(v) => onQuantite(article.produit_id, v)} libelle={`Quantité à commander : ${article.nom}`} unite={u} />
         {voitPrix && <small>{prix === null ? 'prix à demander' : `${quantite(n)} × ${montant(prix)} = ${montant(n * prix)} DH`}</small>}
+        {misChez && <small className="st-achats__mis">{quantite(misChez.q, u)} demandés, mis chez {misChez.nom}</small>}
         {deja !== undefined && (demandee === undefined
-          ? <small>{quantite(deja, u)} déjà au brouillon{n > deja ? `, ${quantite(Number((n - deja).toFixed(6)), u)} en plus` : ''}</small>
+          ? manque > 0 && n === deja
+            ? (
+              <span className="st-achats__choix">
+                <small>{quantite(deja, u)} au brouillon, il en manque encore {quantite(manque, u)}</small>
+                <button type="button" className="st-bouton st-bouton--contour" onClick={() => onQuantite(article.produit_id, Number((deja + manque).toFixed(6)))}>Ajouter {quantite(manque, u)}</button>
+              </span>
+            )
+            : <small>{quantite(deja, u)} déjà au brouillon{n > deja ? `, ${quantite(Number((n - deja).toFixed(6)), u)} en plus` : ''}</small>
           : (
             <span className="st-achats__choix">
               <small>{quantite(deja, u)} déjà au brouillon, {quantite(demandee, u)} demandés</small>
@@ -50,7 +60,7 @@ function Ligne({ article, q, prix, chantiers, onQuantite, voitPrix, deja, demand
   )
 }
 
-export default function APreparer({ groupe, quantites, onQuantite, details, voitPrix, principal, commander, auj, prixBrouillon, deja, demandees, onRelire, onGarder }) {
+export default function APreparer({ groupe, quantites, onQuantite, details, voitPrix, principal, commander, auj, prixBrouillon, deja, demandees, misChez, onRelire, onGarder }) {
   const [etat, setEtat] = useState(null)
   const verrou = useRef(false)
   const id = groupe.fournisseur_id
@@ -93,7 +103,7 @@ export default function APreparer({ groupe, quantites, onQuantite, details, voit
       </div>
       <ul>
         {lignes.map((l) => (
-          <Ligne key={l.article.produit_id} {...l} voitPrix={voitPrix} deja={deja[l.article.produit_id]} demandee={demandees[l.article.produit_id]} onQuantite={onQuantite}
+          <Ligne key={l.article.produit_id} {...l} voitPrix={voitPrix} deja={deja[l.article.produit_id]} demandee={demandees[l.article.produit_id]} misChez={misChez[l.article.produit_id]} onQuantite={onQuantite}
             chantiers={(details?.promis?.[l.article.produit_id]?.lignes ?? []).map((c) => c.nom).join(', ')} />
         ))}
       </ul>

@@ -65,3 +65,11 @@ Vrai serveur, envois réels, clavier, lecteur d'écran, téléphone.
 - **B1 à B3 ok**, sans régression. **Capture 1440 : FIDÈLE**, image identique à celle de la branche.
 - **B5 bloquant, `Achats.jsx` (`deja`, `sommes`, `prixBrouillon`)** : rangés par article sans le fournisseur, ils passent d'une carte à l'autre. Reproduire : brouillon de 2 batteries à 9 700 chez Électro Casa ; le serveur en propose 4 chez Atlas Solaire à 9 900. La carte Atlas montre 2 à 9 700, « 2 déjà au brouillon », et le bon Atlas part avec 2 batteries à 9 700. Attendu : 4 à 9 900, sans note. Remède : clé fournisseur + article.
 - Non bloquant c inchangé. Non couvert : vitest sur cette tête, vrai serveur.
+
+## Passe très courte, tête fc860f75ef (serveur simulé) : aucun défaut bloquant
+- **B5 ok**, montré = parti : 2 au brouillon chez Électro, Atlas montre et envoie 4 à 9 900 `[2:5, 4:4]`, Électro `[4:2, 6:10, 8:500]` à 9 700 ; brouillon de 5, reste 1 : Atlas envoie 1. Tapé sur deux cartes : Atlas 2 et Électro 3 partent tels quels.
+- **Parcours à trois fournisseurs ok** : taper, garder, recharger, envoyer, 3 bons, 3 envois égaux aux panneaux ; « Relancer » : 1 appel `whatsapp/` avec `marquer: false`, fenêtre ouverte. **« Mettre 8 » ok** à 1440 et 1180 : 8 px avant le trait, envoi `[12:8]`. **Capture 1440 FIDÈLE**, identique à la branche. **vitest 38/38**.
+- Non bloquant **d.** `Achats.jsx` (`carteDuLien`), lien `4:7` et deux cartes proposant l'article 4 : 7 va à la première servie (Électro), Atlas garde 6, rien ne le dit, même si le brouillon ouvert est chez Atlas. Atlas gardé à 6 : le 7 n'est plus montré nulle part, puis revient au rechargement (« Garder 6 / Mettre 7 »).
+- Non bloquant **e.** Quantité baissée exprès puis gardée : 3 batteries au lieu de 6 ; après rechargement la carte montre 6 (« 3 déjà au brouillon, 3 en plus ») et 6 partent. C'est la règle de B4, dite à l'écran, mais le choix de 3 est perdu : à trancher.
+- Non bloquant **f.** 3 tapé chez Atlas, 7 gardé chez Électro (besoin 6) : la ligne Atlas disparaît sans un mot. **c** : non rejoué.
+- Non couvert : vrai serveur ; je n'ai pas pu établir s'il peut proposer le même article chez deux fournisseurs.

@@ -47,6 +47,12 @@ const relire = async () => {
   await waitFor(() => expect(c.getByText(/× 620 =/)).toBeTruthy())
   return c
 }
+const envoyerCourriel = async (moi, c) => {
+  await moi.click(c.getByRole('button', { name: /Relire et envoyer/ }))
+  await moi.click(screen.getByRole('button', { name: 'Envoyer par courriel' }))
+  await screen.findByText(/Envoyée à/)
+  await moi.click(screen.getByRole('button', { name: 'Fermer' }))
+}
 const page = (results) => Promise.resolve({ data: { count: results.length, next: null, results } })
 
 const ou = () => screen.getByTestId('adresse').textContent
@@ -256,13 +262,6 @@ describe('Achats', () => {
   })
 
   const champ = (c, nom = article.nom) => c.getByLabelText(`Quantité à commander : ${nom}`, { selector: 'input' })
-  const envoyerCourriel = async (moi, c) => {
-    await moi.click(c.getByRole('button', { name: /Relire et envoyer/ }))
-    await moi.click(screen.getByRole('button', { name: 'Envoyer par courriel' }))
-    await screen.findByText(/Envoyée à/)
-    await moi.click(screen.getByRole('button', { name: 'Fermer' }))
-  }
-
   it("un article venu de l'adresse, envoyé ou gardé, en sort : pas de second bon", async () => {
     const moi = userEvent.setup()
     lectures.produit.mockImplementation((id) => Promise.resolve({ id, nom: `Article ${id}`, prix_achat: '620', fournisseur: { id: 7, nom: 'Atlas' }, quantite_disponible: 0 }))
@@ -534,12 +533,15 @@ describe('Stock L5 — Achats : brouillon ouvert et quantité encore proposée',
     expect(champ(c).value).toBe('5')
   })
 
-  it('B4 : même article avec reste : la somme part, montrée telle quelle', async () => {
+  it('e : même article avec reste : la quantité du brouillon, le manque dit, ajouté d’un geste', async () => {
     const moi = userEvent.setup()
     avecBon(meme, servi(5))
     monter()
     const c = await relire()
-    await waitFor(() => expect(champ(c).value).toBe('7'))
+    expect(await c.findByText('2 au brouillon, il en manque encore 5')).toBeTruthy()
+    expect(champ(c).value).toBe('2')
+    await moi.click(c.getByRole('button', { name: 'Ajouter 5' }))
+    expect(champ(c).value).toBe('7')
     expect(c.getByText('2 déjà au brouillon, 5 en plus')).toBeTruthy()
     await moi.click(c.getByRole('button', { name: 'Garder en brouillon' }))
     await waitFor(() => expect(etat.envoyer).toHaveBeenCalled())
@@ -632,5 +634,95 @@ describe('Stock L5 — Achats : le même article sur deux cartes', () => {
     await waitFor(() => expect(casa.getByRole('button', { name: 'Garder en brouillon' }).disabled).toBe(true))
     expect(ou()).toBe(`?articles=${article.produit_id}:8`)
     expect(champ(atlas).value).toBe('8')
+  })
+})
+
+describe('Stock L5 — Achats : points d, e, f', () => {
+  const CASA = 'Électro Casa'
+  const champ = (c) => c.getByLabelText(`Quantité à commander : ${article.nom}`, { selector: 'input' })
+  const region = async () => within(await screen.findByRole('region', { name: 'À commander' }))
+  const laCarte = async (nom) => within((await (await region()).findByRole('heading', { level: 3, name: nom })).closest('article'))
+  const casa = (q) => ({ ...groupe, fournisseur_id: 999, nom: CASA, articles: [{ ...article, quantite: q }] })
+  const sert = (...groupesServis) => ({ ...SERVI, a_commander: { fournisseurs: groupesServis } })
+  const atlas = (q) => ({ ...groupe, articles: [{ ...article, quantite: q }] })
+  const bonChez = (fournisseur, nom, q) => ({
+    id: 90, reference: 'CF-0090', statut: 'brouillon', fournisseur, fournisseur_nom: nom,
+    lignes: [{ id: 501, produit: article.produit_id, produit_nom: article.nom, quantite: String(q), prix_achat_unitaire: '620' }],
+  })
+  function serveur(servi) {
+    const sur = { bon: null, servi }
+    lectures.aujourdhui.mockImplementation(() => Promise.resolve(sur.servi))
+    stockApi.getBonsCommandeFournisseur.mockImplementation(() => page(sur.bon ? [sur.bon] : []))
+    stockApi.getBonCommandeFournisseur.mockImplementation(() => Promise.resolve({ data: sur.bon }))
+    return sur
+  }
+
+  it('e : baissé de 6 à 3, gardé, rechargé : 3 partent, le manque est dit', async () => {
+    const moi = userEvent.setup()
+    const sur = serveur(sert(atlas(6)))
+    etat.envoyer = vi.fn((g) => {
+      if (g.url.endsWith(BONS)) { sur.bon = bonChez(groupe.fournisseur_id, groupe.nom, g.corps.lignes[0].quantite); sur.servi = sert(atlas(3)) }
+      return Promise.resolve({ etat: 'envoye', donnees: sur.bon })
+    })
+    const premier = monter()
+    let c = await relire()
+    await moi.clear(champ(c))
+    await moi.type(champ(c), '3')
+    await moi.click(c.getByRole('button', { name: 'Garder en brouillon' }))
+    await screen.findByText('CF-0090')
+    premier.unmount(); document.body.innerHTML = ''
+    monter()
+    c = await relire()
+    expect(await c.findByText('3 au brouillon, il en manque encore 3')).toBeTruthy()
+    expect(champ(c).value).toBe('3')
+    expect(c.getByRole('button', { name: 'Ajouter 3' })).toBeTruthy()
+    await envoyerCourriel(moi, c)
+    expect(appels(BONS)).toHaveLength(1)
+    expect(appels(`${BONS}90/`)).toHaveLength(0)
+    expect(sur.bon.lignes[0].quantite).toBe('3')
+  })
+
+  it('d : le lien va à la carte qui a le brouillon ouvert, et le dit', async () => {
+    const sur = serveur(sert(casa(6), atlas(6)))
+    sur.bon = bonChez(groupe.fournisseur_id, groupe.nom, 2)
+    monter(`/stock/achats?articles=${article.produit_id}:7`)
+    const a = await laCarte(groupe.nom)
+    expect(await a.findByText(`7 demandés, mis chez ${groupe.nom}`)).toBeTruthy()
+    expect(a.getByRole('button', { name: 'Mettre 7' })).toBeTruthy()
+    const autre = await laCarte(CASA)
+    expect(champ(autre).value).toBe('6')
+    expect(autre.queryByText(/mis chez/)).toBeNull()
+  })
+
+  it('d : sans brouillon, la première carte ; garder l’autre ne déplace pas le lien', async () => {
+    const moi = userEvent.setup()
+    const sur = serveur(sert(casa(6), atlas(6)))
+    etat.envoyer = vi.fn(() => { sur.bon = bonChez(groupe.fournisseur_id, groupe.nom, 6); return Promise.resolve({ etat: 'envoye', donnees: sur.bon }) })
+    monter(`/stock/achats?articles=${article.produit_id}:7`)
+    const premiere = await laCarte(CASA)
+    expect(await premiere.findByText(`7 demandés, mis chez ${CASA}`)).toBeTruthy()
+    expect(champ(premiere).value).toBe('7')
+    const autre = await laCarte(groupe.nom)
+    await moi.click(autre.getByRole('button', { name: 'Garder en brouillon' }))
+    await (await region()).findByText('CF-0090')
+    await waitFor(() => expect(stockApi.getBonsCommandeFournisseur.mock.calls.length).toBeGreaterThan(1))
+    expect(champ(premiere).value).toBe('7')
+  })
+
+  it('f : une quantité tapée dont la ligne disparaît se dit, sans rien envoyer pour elle', async () => {
+    const moi = userEvent.setup()
+    const sur = serveur(sert(casa(6), atlas(6)))
+    etat.envoyer = vi.fn(() => {
+      sur.bon = bonChez(999, CASA, 7); sur.servi = sert()
+      return Promise.resolve({ etat: 'envoye', donnees: sur.bon })
+    })
+    monter()
+    const a = await laCarte(groupe.nom)
+    await moi.clear(champ(a)); await moi.type(champ(a), '3')
+    const c = await laCarte(CASA)
+    await moi.clear(champ(c)); await moi.type(champ(c), '7')
+    await moi.click(c.getByRole('button', { name: 'Garder en brouillon' }))
+    expect(await screen.findByText(`3 × ${article.nom} tapé chez ${groupe.nom} : la ligne n’est plus à commander, rien n’est envoyé.`)).toBeTruthy()
+    expect(etat.envoyer).toHaveBeenCalledTimes(1)
   })
 })
