@@ -150,7 +150,7 @@ class TestAujourdhuiDuStock(TestCase):
         rendre = corps['a_rendre'][0]
         self.assertEqual((rendre['equipe'], rendre['articles'][0]['quantite']), ('Youssef', 6))
         self.assertEqual(corps['comptages'][0]['ecarts'], 1)
-        self.assertEqual(corps['comptage_initial'], {'comptes': 0, 'total': 4, 'fini': False})
+        self.assertEqual(corps['comptage_initial'], {'comptes': 1, 'total': 4, 'fini': False})
         self.assertEqual(corps['a_verifier']['total'], 1)
         demande = corps['demandes'][0]
         self.assertEqual(
@@ -377,6 +377,32 @@ class TestAujourdhuiDuStock(TestCase):
             Intervention.objects.filter(installation=chantier).update(equipe_ref=autre)
         self.assertEqual([c[:2] for c in self._a_charger(technicien)], [
             ('A-MOI-RETARD', 'en_retard'), ('A-MOI-JOUR', 'aujourdhui')])
+
+    def test_une_ligne_comptee_compte_sans_ecart_et_sans_fermer_la_feuille(self):
+        session = SessionComptage.objects.get(reference='CYC-AJ')
+        ComptageLigne.objects.filter(session=session, produit=self.cable).update(quantite_comptee=1, compte=True)
+        autre = SessionComptage.objects.create(
+            company=self.company, reference='CYC-AJ2', emplacement=self.camion,
+            statut=SessionComptage.Statut.EN_COURS)
+        for produit, compte in ((self.coffret, True), (self.panneau, False)):
+            ComptageLigne.objects.create(
+                session=autre, produit=produit, quantite_theorique=4, quantite_comptee=4, compte=compte)
+        self.assertEqual(self._lire()['comptage_initial'], {'comptes': 3, 'total': 4, 'fini': False})
+
+    def test_un_ecart_deja_applique_n_est_plus_a_valider(self):
+        session = SessionComptage.objects.get(reference='CYC-AJ')
+        ComptageLigne.objects.create(  # écart déjà appliqué
+            session=session, produit=self.coffret, quantite_theorique=5, quantite_comptee=2, compte=True,
+            applique_le=timezone.now())
+        ComptageLigne.objects.create(  # sans écart
+            session=session, produit=self.panneau, quantite_theorique=40, quantite_comptee=40, compte=True)
+        servi = self._lire()['comptages'][0]
+        self.assertEqual((servi['comptes'], servi['total'], servi['ecarts']), (3, 4, 1))
+
+    def test_les_services_ne_sont_pas_dans_le_comptage_initial(self):
+        self._article('Installation', 'AJ-INST', stock=999, seuil=0)
+        self._article('Transport', 'AJ-TRANS', stock=999, seuil=0)
+        self.assertEqual(self._lire()['comptage_initial']['total'], 4)
 
     def test_une_section_en_panne_ne_prive_pas_des_autres(self):
         def casser(company):

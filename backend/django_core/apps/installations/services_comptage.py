@@ -137,6 +137,8 @@ def enregistrer_saisie(serializer, user):
         if lecture:
             _exiger_lecture_a_jour(ligne, lu, data['quantite_comptee'], user)
         champs = _champs_de_saisie(ligne, produit, data['quantite_comptee'], user)
+        if data['quantite_comptee'] is not None and 'compte' not in data:
+            champs['compte'] = True  # une quantité saisie est un comptage
     quantite = data.get('quantite_comptee', ligne.quantite_comptee)
     theorique = champs.get('quantite_theorique', ligne.quantite_theorique)
     ecart = None if quantite is None else quantite - theorique
@@ -149,9 +151,9 @@ def enregistrer_saisie(serializer, user):
 
 
 def _corriger_le_stock(session, lignes, user):
-    """Corrige le stock des lignes à écart et les marque appliquées."""
+    """Corrige le stock des lignes comptées à écart et les marque appliquées."""
     from apps.stock.services import appliquer_ecarts_comptage
-    a_corriger = [li for li in lignes if li.produit_id is not None and li.ecart]
+    a_corriger = [li for li in lignes if li.compte and li.produit_id is not None and li.ecart]
     appliquer_ecarts_comptage(
         company=session.company, lignes=a_corriger, user=user,
         reference=session.reference, emplacement=session.emplacement)
@@ -164,7 +166,7 @@ def _exiger_raisons(lignes):
         nom = ligne.designation or f'ligne {ligne.pk}'
         if ligne.quantite_comptee is None:
             raise ValidationError({'lignes': f'« {nom} » (ligne {ligne.pk}) n’est pas comptée.'})
-        if ligne.ecart and not _raison_valable(ligne.raison, ligne.ecart):
+        if ligne.compte and ligne.ecart and not _raison_valable(ligne.raison, ligne.ecart):
             raise ValidationError(
                 {'lignes': f'Donnez la raison de l’écart de « {nom} » (ligne {ligne.pk}).'})
 
@@ -175,7 +177,7 @@ def appliquer_lignes(session, ids, user):
     appliquée est ignorée."""
     session = SessionComptage.objects.select_for_update().get(pk=session.pk)
     exiger_feuille_ouverte(session)
-    lignes = list(session.lignes.filter(pk__in=ids))
+    lignes = list(session.lignes.select_for_update().filter(pk__in=ids))
     inconnues = sorted(set(ids) - {li.pk for li in lignes})
     if inconnues:
         raise ValidationError({'lignes': f'Ligne inconnue sur ce comptage : {inconnues[0]}.'})
@@ -194,7 +196,7 @@ def terminer(session, user):
     session.statut = SessionComptage.Statut.TERMINE
     session.termine_le = timezone.now()
     session.save(update_fields=['statut', 'termine_le', 'date_modification'])
-    _corriger_le_stock(session, list(session.lignes.filter(applique_le__isnull=True)), user)
+    _corriger_le_stock(session, list(session.lignes.select_for_update().filter(applique_le__isnull=True)), user)
 
 
 def _exiger_pas_deja_en_cours(company, lieu, allee):

@@ -260,7 +260,7 @@ class CroisementAvecUnComptageTests(TransactionTestCase):
         for produit, theorique in ((self.rail, 60), (self.panneau, 112)):
             ComptageLigne.objects.create(
                 session=session, produit=produit, designation=produit.nom,
-                quantite_theorique=theorique, quantite_comptee=theorique - 1)
+                quantite_theorique=theorique, quantite_comptee=theorique - 1, compte=True)
         tenu, vrai = threading.Event(), services.appliquer_ecart_inventaire
 
         def lent(**kwargs):

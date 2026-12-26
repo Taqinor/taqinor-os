@@ -36,6 +36,7 @@ Préfixe : `/api/django/stock/`.
 - **En stock** = `quantite_stock` ; **Promis** = `quantite_reservee` ; **En route** = `quantite_en_route` (commandes ENVOYÉES seulement) ;
   **Disponible** = `quantite_disponible` = En stock − Promis − mis de côté (`quantite_mise_de_cote`). L'écran n'en recalcule aucun.
 - Le brouillon est à part : `quantite_en_brouillon`. La quantité proposée le retire encore, pour ne pas commander deux fois.
+- « À commander » seulement si disponible + en route ne couvre pas le seuil (D18) : sinon rien n’est proposé (`quantite_suggeree` 0) et l’article reste « bas, mais en route ». Une prestation a `etat_stock` null : ni pastille, ni compteur, ni seuil.
 
 ## Règles à respecter à l'écran
 - Tout geste d'écriture envoie l'en-tête `Idempotency-Key` ; la MÊME clé sert au rejeu d'un envoi gardé sur le téléphone.
@@ -57,6 +58,7 @@ Préfixe : `/api/django/stock/`.
 - Compter : `stock_magasin` ouvre une feuille et saisit dans tout lieu ; le Technicien, dans sa camionnette seulement :
   lire `peut_compter` par lieu dans `lieux/` (`droits.compter` d'`aujourdhui/` : vrai si au moins un lieu l'est). `…/appliquer/` et
   `…/terminer/` (qui applique les écarts restants) sont à l'administrateur : le Magasinier laisse la feuille en cours, le gérant la valide.
+  Une quantité saisie vaut `compte` = true, sauf envoi de `compte` = false : une ligne non comptée ne corrige jamais le stock.
 - `promis/`, `votre_chantier` : vrai seulement si le compte est le technicien responsable du chantier, ou s'il y sort (lui ou son équipe).
 - `produits/` et `produits/<id>/`, bloc `fournisseur` : `{id, nom}` seul sans `achats_commander`, `achats_receptionner`, `achats_payer` ni
   `stock_modifier` (Technicien, commerciaux, Viewer) ; le bloc entier sinon (Magasinier : il réceptionne).

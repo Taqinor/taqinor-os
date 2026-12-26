@@ -71,7 +71,8 @@ class PhotosReceptionActionsMixin(RejeuSansDoublonMixin):
     @extend_schema(request={'multipart/form-data': PhotoReceptionCorps},
                    responses={201: PhotoSerializer})
     @action(detail=True, methods=['post'], url_path='photos',
-            parser_classes=[MultiPartParser])
+            parser_classes=[MultiPartParser],
+            permission_classes=[HasPermissionOrLegacy('achats_receptionner')])
     def photos(self, request, pk=None):
         reception = self.get_object()
         try:
@@ -115,7 +116,8 @@ class PhotosReceptionActionsMixin(RejeuSansDoublonMixin):
 
     @extend_schema(responses={(200, 'image/*'): BINARY})
     @action(detail=True, methods=['get'],
-            url_path=r'photos/(?P<photo_id>[0-9]{1,18})/fichier')
+            url_path=r'photos/(?P<photo_id>[0-9]{1,18})/fichier',
+            permission_classes=[LectureDuModule])
     def fichier_photo(self, request, pk=None, photo_id=None):
         """Sert la photo à qui lit la réception (même société)."""
         reception = self.get_object()
