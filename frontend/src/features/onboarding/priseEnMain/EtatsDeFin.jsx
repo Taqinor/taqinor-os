@@ -6,7 +6,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import { ArrowRight, Check, CircleHelp, Minus, X } from 'lucide-react'
 import {
-  BOUTON, JETONS, OR, PANNEAU, TITRE, chemin, decompte, heure, jour, prenomDe,
+  BOUTON, JETONS, OR, PANNEAU, TITRE, chemin, decompte, heure, jour, prenomDe, retourDuMetier,
 } from './commun'
 import { remettrePlusTard, signalerOuverture } from './priseEnMainApi'
 
@@ -48,6 +48,7 @@ function Termine({ donnees, prenom }) {
   const par = pret.valide_soi_meme ? pret.par : prenomDe(pret.par)
   const quand = `le ${jour(pret.le)} à ${heure(pret.le)}`
   const autonome = faits === total
+  const retour = retourDuMetier(donnees)
   return (
     <article className={`${JETONS} ${PANNEAU} mx-auto flex max-w-[1000px] flex-col px-5 pb-[22px] pt-[30px] lg:min-h-[796px] lg:px-10`}>
       <span aria-hidden="true" className="flex size-[72px] flex-none items-center justify-center self-center rounded-full bg-[#1e7a57] text-white"><Check size={40} strokeWidth={2.6} /></span>
@@ -96,7 +97,7 @@ function Termine({ donnees, prenom }) {
       <div className="min-h-4 flex-1" />
       <div className="flex flex-wrap items-center gap-4">
         <span className="flex flex-1 items-center gap-2.5 text-sm text-[color:var(--d)]"><CircleHelp size={20} aria-hidden="true" />Tout reste sous ? Aide, pour revoir un geste quand vous voulez.</span>
-        <Link to="/crm/relances" className={`${OR} !text-base`}>Retour à ma file du jour<ArrowRight size={20} aria-hidden="true" /></Link>
+        <Link to={retour.vers} className={`${OR} !text-base`}>{retour.libelle}<ArrowRight size={20} aria-hidden="true" /></Link>
       </div>
       <p className="m-0 mt-3.5 border-0 border-t border-solid border-[var(--t)] pt-3 text-center text-[13px] text-[color:var(--l)]">Quand une fonction changera, vous verrez seulement ce qui est nouveau.</p>
     </article>
@@ -122,7 +123,7 @@ function Nouveaute({ donnees, nouveaux }) {
           <h1 className={`${TITRE} mt-4 text-lg font-semibold leading-6`}>{geste.titre}</h1>
           <p className="m-0 mt-2 text-[13px] leading-[19px] text-[color:var(--d)]">À quoi ça sert : {geste.pourquoi} Se coche tout seul quand {geste.se_coche_quand}.</p>
           <Link to={chemin(geste)} onClick={() => sans(signalerOuverture(geste.cle))}
-            className={`${BOUTON} mt-3.5 bg-[#0c1335] !text-white dark:bg-[#e2b54a] dark:!text-[#0c1335]`}>Essayer sur mon prochain devis</Link>
+            className={`${BOUTON} mt-3.5 bg-[#0c1335] !text-white dark:bg-[#e2b54a] dark:!text-[#0c1335]`}>{retourDuMetier(donnees).essayer}</Link>
           <button type="button" onClick={plusTard} className={`${BOUTON} mx-auto mt-2 bg-transparent !text-[color:var(--info)]`}>Plus tard</button>
         </section>
       )}

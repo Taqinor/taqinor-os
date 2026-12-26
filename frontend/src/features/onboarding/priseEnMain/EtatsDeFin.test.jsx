@@ -6,6 +6,8 @@ import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import contrat from '../../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_moi.json'
 import BienvenuePage from './BienvenuePage'
+import { moduleConfigs } from '../../../router/moduleRoutes'
+import { estAutoriseEntree } from '../../../router/moduleGating'
 import { signalerOuverture } from './priseEnMainApi'
 
 vi.mock('./priseEnMainApi', () => ({
@@ -25,6 +27,22 @@ const sansNeuf = (reponse) => ({
     gestes: p.gestes.map((g) => (g.etat === 'sait_deja' ? g : { ...g, etat: 'fait' })),
   })),
 })
+
+// Le même accord porté par les gestes d'un autre métier.
+const gestesDUnAutre = (reponse, premier, ecran) => ({
+  ...reponse,
+  paliers: reponse.paliers.map((p, i) => ({
+    ...p,
+    gestes: p.gestes.map((g, j) => ({ ...g, cle: i + j === 0 ? premier : `${premier}_${i}_${j}`, chemin: ecran })),
+  })),
+})
+// La garde de la route (module.config), telle que le routeur l'applique.
+const ouvrable = (chemin, palier, permissions) => {
+  if (chemin === '/apps') return true
+  const route = moduleConfigs.flatMap((c) => c.routes ?? []).find((r) => r.path === chemin)
+  return Boolean(route) && estAutoriseEntree(route, palier, permissions, null)
+}
+const TECHNICIEN = ['installation_voir', 'installation_gerer', 'intervention_gerer', 'stock_voir']
 
 // Les heures s'affichent à l'heure légale du Maroc (GMT en 2027), pas au décalage écrit.
 function monter(reponse) {
@@ -51,6 +69,26 @@ describe('EtatsDeFin', () => {
     expect(screen.getByText('Fait le lun. 4 janv. à 8 h 12')).toBeInTheDocument()
     expect(screen.getByText('Vous saviez déjà, noté par Reda')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Retour à ma file du jour/ })).toHaveAttribute('href', '/crm/relances')
+  })
+
+  it.each([
+    ['technicien', 'ouvrir_ma_journee', '/ma-journee', 'Retour à ma journée', '/ma-journee', TECHNICIEN],
+    ['commerciale', 'ouvrir_file_du_jour', '/crm/relances', 'Retour à ma file du jour', '/crm/relances', ['crm_voir']],
+    ['autre rôle', 'lire_un_rapport', '/reporting', 'Retour à l’accueil', '/apps', []],
+  ])('B3-03 — le bouton de fin suit le métier : %s', async (_, premier, ecran, libelle, vers, droits) => {
+    monter(gestesDUnAutre(sansNeuf(valide), premier, ecran))
+    const lien = await screen.findByRole('link', { name: new RegExp(libelle) })
+    expect(lien).toHaveAttribute('href', vers)
+    expect(ouvrable(lien.getAttribute('href'), 'responsable', droits)).toBe(true)
+  })
+
+  it('B3-03 — la file de la commerciale n’est pas ouvrable au technicien', () => {
+    expect(ouvrable('/crm/relances', 'responsable', TECHNICIEN)).toBe(false)
+  })
+
+  it('B3-03 — un geste nouveau du technicien ne parle pas de devis', async () => {
+    monter(gestesDUnAutre(valide, 'ouvrir_ma_journee', '/ma-journee'))
+    expect(await screen.findByRole('link', { name: 'Essayer sur ma prochaine intervention' })).toHaveAttribute('href', '/ma-journee')
   })
 
   it('validé par le Directeur : dit qui, sans « autonome » quand des gestes restent', async () => {

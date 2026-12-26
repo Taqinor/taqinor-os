@@ -102,6 +102,15 @@ export const reglerAide = (oui) => {
 }
 // `moi` ne porte pas de rôle : le Technicien se reconnaît à son premier geste.
 export const estTechnicien = (donnees) => donnees.paliers.some((p) => p.gestes.some((g) => g.cle === 'ouvrir_ma_journee'))
+/* B3-03 — où chaque métier retourne une fois validé, lu sur ses gestes (un premier geste masqué ne
+   change pas le métier). Hors commerce et terrain : l'accueil, que tout le monde ouvre. */
+export function retourDuMetier(donnees) {
+  if (estTechnicien(donnees)) return { libelle: 'Retour à ma journée', vers: '/ma-journee', essayer: 'Essayer sur ma prochaine intervention' }
+  const essayer = 'Essayer sur mon prochain devis'
+  const commerce = donnees.paliers.some((p) => p.gestes.some((g) => chemin(g) === '/crm/relances'))
+  return commerce ? { libelle: 'Retour à ma file du jour', vers: '/crm/relances', essayer }
+    : { libelle: 'Retour à l’accueil', vers: '/apps', essayer }
+}
 export const jour = (iso) => format(iso, { weekday: 'short', day: 'numeric', month: 'short' })
 export const heure = (iso) => format(iso, { hour: 'numeric', minute: '2-digit' }).replace(':', ' h ').replace(/^0/, '')
 
