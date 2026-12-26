@@ -99,7 +99,9 @@ def masquer_liens_publics(texte):
     """``texte`` où le jeton de chacun de NOS liens publics est coupé."""
     if not isinstance(texte, str) or not texte:
         return texte
-    return _LIEN_PUBLIC.sub(_couper_dans_un_lien, texte)
+    # Un texte déjà relu pour son lecteur (``texte_libre.TexteLu``) le reste :
+    # sans ce type, l'auteur d'un montant ne relirait plus le sien.
+    return type(texte)(_LIEN_PUBLIC.sub(_couper_dans_un_lien, texte))
 
 
 def masquer_jetons(texte, connus=()):

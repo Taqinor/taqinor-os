@@ -324,6 +324,8 @@ Commit 75ed87105d pour toutes les lignes, chacune avec son test. Rien n'est rejo
 
 Le contrat `devis_facturer.json` gagne `nature` (tranches et prochaine tranche) ; `vente_etat.json` écrit la phrase de l'avoir comme le serveur.
 
+Trouvé par la suite serveur longue, corrigé dans la même poussée : l'auteur d'une note du SAV ne relisait plus le montant qu'il avait écrit lui-même. Le passage qui coupe les liens publics faisait perdre au texte sa marque « déjà relu pour ce lecteur », et le masque passait une seconde fois. Deux essais de la fiche chantier attendaient l'ancienne forme de la pose, sans `par_intervention` : mis à jour.
+
 ## Tranché sans le fondateur
 
 | Question | Option prise | Pourquoi | Revenir en arrière |
