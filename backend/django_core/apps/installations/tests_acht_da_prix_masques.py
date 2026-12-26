@@ -15,9 +15,12 @@ from rest_framework_simplejwt.tokens import AccessToken
 
 from authentication.models import Company
 
-from apps.installations.models import DemandeAchat, DemandeAchatLigne
+from apps.crm.models import Client
+from apps.installations.models import (
+    DemandeAchat, DemandeAchatLigne, Installation)
 from apps.roles.models import Role
 from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
+from apps.stock.models import Fournisseur
 
 User = get_user_model()
 BASE = '/api/django/installations'
@@ -85,3 +88,70 @@ class DaPrixMasquesTests(TestCase):
         self.assertNotIn('prix_estime', r.data)
         ligne = DemandeAchatLigne.objects.get(pk=r.data['id'])
         self.assertEqual(ligne.prix_estime, Decimal('50'))
+
+
+class DaDuTechnicienTests(TestCase):
+    """Le technicien lit ses demandes et celles de ses chantiers, sans
+    fournisseur suggéré ni prix ; les achats et le magasin lisent tout."""
+
+    def setUp(self):
+        self.company = Company.objects.create(nom='DA tech', slug='da-tech')
+        roles = dict(CANONICAL_SYSTEM_ROLES)
+        self.users = {}
+        for nom in ('Directeur', 'Magasinier', 'Technicien'):
+            role = Role.objects.create(
+                company=self.company, nom=nom, permissions=list(roles[nom]))
+            self.users[nom] = User.objects.create_user(
+                username=f'da-{nom}', password='x', company=self.company,
+                role=role)
+        self.tech = self.users['Technicien']
+        fournisseur = Fournisseur.objects.create(
+            company=self.company, nom='Grossiste')
+        client = Client.objects.create(company=self.company, nom='Client')
+        chantier = Installation.objects.create(
+            company=self.company, client=client, reference='CH-DA-1',
+            technicien_responsable=self.tech)
+        self.das = {}
+        for i, (cle, auteur, ch) in enumerate((
+                ('mienne', self.tech, None),
+                ('chantier', self.users['Directeur'], chantier),
+                ('autre', self.users['Directeur'], None))):
+            da = DemandeAchat.objects.create(
+                company=self.company, reference=f'DA-T-{i}', objet=cle,
+                created_by=auteur, chantier=ch,
+                fournisseur_suggere=fournisseur)
+            DemandeAchatLigne.objects.create(
+                demande=da, designation=cle, quantite=Decimal('1'),
+                prix_estime=Decimal('100'))
+            self.das[cle] = da
+
+    def _liste(self, user, route):
+        r = _api(user).get(f'{BASE}/{route}/')
+        self.assertEqual(r.status_code, 200, r.data)
+        return r.data['results'] if isinstance(r.data, dict) else r.data
+
+    def test_le_technicien_lit_les_siennes_sans_fournisseur_ni_prix(self):
+        demandes = self._liste(self.tech, 'demandes-achat')
+        self.assertEqual({d['objet'] for d in demandes}, {'mienne', 'chantier'})
+        lignes = self._liste(self.tech, 'demandes-achat-lignes')
+        self.assertEqual(
+            {x['designation'] for x in lignes}, {'mienne', 'chantier'})
+        for objet in demandes + lignes + demandes[0]['lignes']:
+            for cle in ('fournisseur_suggere', 'prix_estime', 'total_estime',
+                        'montant_estime'):
+                self.assertNotIn(cle, objet)
+        api = _api(self.tech)
+        autre = self.das['autre']
+        self.assertEqual(
+            api.get(f'{BASE}/demandes-achat/{autre.id}/').status_code, 404)
+        ligne = autre.lignes.get()
+        self.assertEqual(api.get(
+            f'{BASE}/demandes-achat-lignes/{ligne.id}/').status_code, 404)
+
+    def test_les_achats_et_le_magasin_lisent_tout(self):
+        for nom in ('Directeur', 'Magasinier'):
+            demandes = self._liste(self.users[nom], 'demandes-achat')
+            self.assertEqual(len(demandes), 3, nom)
+            self.assertTrue(all(d['fournisseur_suggere'] for d in demandes))
+            self.assertEqual(
+                len(self._liste(self.users[nom], 'demandes-achat-lignes')), 3)
