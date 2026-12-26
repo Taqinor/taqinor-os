@@ -3,18 +3,18 @@ import { Link } from 'react-router-dom'
 import { EtatLecture } from '../../commun/Pieces'
 import { compte, lieu, quantite } from '../../commun/mots'
 import Icone from '../../dessin/Icone'
-import { estPresent, etatSerie, jourMois, promisParNumero } from './donnees'
+import { estPose, estPresent, etatSerie, jourMois, promisParNumero } from './donnees'
 
 const BarcodeScanner = lazy(() => import('../../../pwa/BarcodeScanner'))
 
 const PASTILLES = [
   ['stock', 'En stock', estPresent],
-  ['poses', 'Posés', (s) => !estPresent(s)],
+  ['poses', 'Posés', estPose],
   ['tous', 'Tous', () => true],
 ]
 
 /* « Numéros de série » : la liste servie par l'entrepôt, filtrée sur place, et le compte face au stock. */
-export default function Numeros({ produit, lecture, promis, lieux }) {
+export default function Numeros({ produit, lecture, promis }) {
   const [choix, setChoix] = useState('stock')
   const [cherche, setCherche] = useState('')
   const [scan, setScan] = useState(false)
@@ -33,7 +33,7 @@ export default function Numeros({ produit, lecture, promis, lieux }) {
   const motif = cherche.trim().toLowerCase()
   const visibles = series.filter((s) => (motif ? s.numero_serie.toLowerCase().includes(motif) : filtre(s)))
     .sort((a, b) => a.numero_serie.localeCompare(b.numero_serie))
-  const nomLieu = (s) => s.bin_code || lieu((lieux ?? []).find((l) => l.id === s.emplacement)?.nom ?? '') || '—'
+  const nomLieu = (s) => s.bin_code || lieu(s.emplacement_nom) || '—'
 
   return (
     <section className="sfi-carte sfi-numeros" aria-label="Numéros de série">
@@ -89,7 +89,7 @@ function Compte({ produit, series, carte, promis }) {
   const presents = series.filter(estPresent)
   const stock = Number(produit.quantite_stock)
   const juste = presents.length === stock
-  const libres = presents.filter((s) => s.statut !== 'reserve' && !carte.has(s.numero_serie)).length
+  const libres = presents.filter((s) => s.statut === 'en_stock' && !carte.has(s.numero_serie)).length
   const sansNumero = (promis ?? []).reduce((n, l) => n + Math.max(0, Number(l.quantite) - (l.numeros_serie ?? []).length), 0)
   const iront = Math.min(libres, sansNumero)
   return (

@@ -39,8 +39,10 @@ export const jourMois = (iso) => {
 }
 export const finSerie = (numero) => String(numero).split('-').pop()
 
-/* Stock présent : tout ce qui n'est pas parti (`sorti`). */
-export const estPresent = (serie) => serie.statut !== 'sorti'
+/* En stock au sens du serveur : libre ou promis. `retourne` = rendu au fournisseur, `sorti` = parti. */
+export const estPresent = (serie) => serie.statut === 'en_stock' || serie.statut === 'reserve'
+/* « Posé » : parti sur un chantier (une vente au comptoir est « sortie », pas posée). */
+export const estPose = (serie) => serie.statut === 'sorti' && Boolean(serie.installation)
 
 /* numéro -> chantier qui l'attend (d'après « Promis à »). */
 export function promisParNumero(lignes) {
@@ -50,12 +52,25 @@ export function promisParNumero(lignes) {
 }
 
 export function etatSerie(serie, promis) {
-  if (!estPresent(serie)) return { ton: 'pose', texte: 'posé' }
-  const chantier = promis.get(serie.numero_serie)
+  if (estPose(serie)) return { ton: 'pose', texte: 'posé' }
+  if (serie.statut === 'sorti') return { ton: 'pose', texte: 'sorti' }
+  if (serie.statut === 'retourne') return { ton: 'pose', texte: 'rendu au fournisseur' }
+  const chantier = (serie.statut === 'reserve' && serie.installation_nom) || promis.get(serie.numero_serie)
   if (chantier) return { ton: 'promis', texte: `promis à ${chantier}` }
   if (serie.statut === 'reserve') return { ton: 'promis', texte: 'réservé' }
-  if (serie.statut === 'retourne') return { ton: 'libre', texte: `libre, rendu le ${jourMois(serie.date_modification)}` }
   return { ton: 'libre', texte: 'libre' }
+}
+
+/* Numéros d'une ligne d'historique : « 0414 », « 0411, 0414 », « 0409 à 0416 » (trois qui se suivent ou plus). */
+export function numerosCourts(numeros) {
+  const fins = (numeros ?? []).map(finSerie).sort()
+  const suites = []
+  for (const fin of fins) {
+    const suite = suites.at(-1)
+    if (suite && Number(fin) === Number(suite.at(-1)) + 1) suite.push(fin)
+    else suites.push([fin])
+  }
+  return suites.map((s) => (s.length > 2 ? `${s[0]} à ${s.at(-1)}` : s.join(', '))).join(', ')
 }
 
 /* « 5 au dépôt, allée B · 0 en camionnette » : seules les lignes servies, les camionnettes d'après les lieux. */
@@ -92,12 +107,13 @@ export function geste(entree, produitId) {
   }
   const lignes = []
   if (entree.deplace && entree.de && entree.vers) {
-    lignes.push(`${lieu(entree.de.nom)} → ${bas(lieu(entree.vers.nom))}${entree.note ? `, ${entree.note}` : ''}`)
+    lignes.push(`${lieu(entree.de.nom)} → ${bas(lieu(entree.vers.nom))}${entree.note ? ',' : ''}`)
+    if (entree.note) lignes.push(entree.note)
   } else {
     const principal = entree.installation?.nom || entree.note || entree.reference || (entree.vers ?? entree.de)?.nom
     if (principal) lignes.push(principal)
   }
-  const fin = [entree.par?.nom ? `par ${entree.par.nom}` : null, entree.annulee_par ? 'annulé' : null].filter(Boolean).join(' · ')
+  const fin = [numerosCourts(article?.numeros_serie) || null, entree.par?.nom ? `par ${entree.par.nom}` : null, entree.annulee_par ? 'annulé' : null].filter(Boolean).join(' · ')
   if (fin) lignes.push(fin)
   return { titre, icone, lignes, total: article?.en_tout ?? null, date: jourMois(entree.date) }
 }

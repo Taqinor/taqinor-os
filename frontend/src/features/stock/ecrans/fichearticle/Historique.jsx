@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { frenchError } from '../../../../lib/frenchError'
 import { adresses } from '../../commun/api'
@@ -18,15 +18,24 @@ const adresseAnnuler = (cle) => {
 export default function Historique({ produitId, lecture, peutAnnuler, apresEcriture }) {
   const { donnees, erreur, chargement, relire } = lecture
   const entrees = donnees?.results ?? []
-  const { envoyer } = useEnvois()
+  const { envoyer, gardes } = useEnvois()
+  const cles = useRef(new Map())
   const [envoi, setEnvoi] = useState(null)
 
-  const annuler = async (cle, idempotence = makeOpId(), accepter = false) => {
+  const annuler = async (cle, accepter = false) => {
+    // Clé stable par ligne (second appui, panne, « quand même ») ; neuve seulement après réussite.
+    const idempotence = cles.current.get(cle) ?? makeOpId()
+    cles.current.set(cle, idempotence)
     setEnvoi({ cle, encours: true })
     try {
-      await envoyer({
+      const { etat } = await envoyer({
         titre: 'Annuler', url: adresseAnnuler(cle), corps: accepter ? { accepter_depassement: true } : {}, cle: idempotence,
       })
+      if (etat === 'garde') {
+        setEnvoi(null)
+        return
+      }
+      cles.current.delete(cle)
       setEnvoi({ cle: null, fait: true })
       apresEcriture()
     } catch (e) {
@@ -35,7 +44,7 @@ export default function Historique({ produitId, lecture, peutAnnuler, apresEcrit
       setEnvoi({
         cle,
         refus: depasse ? (corps.lignes ?? []).map((l) => l.message).join(' ') : frenchError(e, "L'annulation n'a pas été enregistrée."),
-        forcer: depasse ? () => annuler(cle, idempotence, true) : null,
+        forcer: depasse ? () => annuler(cle, true) : null,
       })
     }
   }
@@ -51,13 +60,15 @@ export default function Historique({ produitId, lecture, peutAnnuler, apresEcrit
           {entrees.map((e) => {
             const g = geste(e, produitId)
             const ici = envoi?.cle === e.cle ? envoi : null
+            const attend = gardes?.some((x) => x.url === adresseAnnuler(e.cle))
             return (
               <li key={e.cle} data-genre={e.genre}>
                 <span className="sfi-histo__icone" aria-hidden="true"><Icone nom={g.icone} taille={18} /></span>
                 <div className="sfi-histo__texte">
                   <p><strong>{g.titre}</strong><time>{g.date}</time></p>
                   {g.lignes.map((l) => <p key={l}>{l}</p>)}
-                  {peutAnnuler && e.annulable && !e.annulee_par && (
+                  {attend && <p role="status">Annulation gardée sur le téléphone, elle partira au retour du réseau.</p>}
+                  {!attend && peutAnnuler && e.annulable && !e.annulee_par && (
                     <button type="button" disabled={ici?.encours} onClick={() => annuler(e.cle)}>
                       <Icone nom="retour" taille={17} />Annuler
                     </button>

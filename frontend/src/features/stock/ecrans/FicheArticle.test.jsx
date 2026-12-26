@@ -14,14 +14,17 @@ const PROMIS = exempleContrat('stock', 'promis_et_compteurs')
 const JOURNAL = exempleContrat('stock', 'journal_stock')
 const LIEUX = exempleContrat('stock', 'lieux_stock')
 const REFUS = exempleContrat('stock', 'gestes_stock', 'exemple_409_depassement')
+const ARTICLE = exempleContrat('stock', 'article_stock')
 const PRODUIT = {
   ...exempleContrat('stock', 'produit_champs_maitres'), nom: 'Onduleur réseau 6 kW', sku: 'OND-6K',
   quantite_stock: 5, quantite_reservee: 4, quantite_disponible: 1, seuil_alerte: 3, quantite_en_commande: 0,
-  quantite_suggeree: 5, quantite_reappro_cible: 6, garantie_mois: 120, prix_achat: '7850.00',
-  fournisseur: { id: 2, nom: 'Atlas Solaire' }, rangement: 'allée B',
+  quantite_suggeree: 5, quantite_reappro_cible: 6, garantie_mois: 120,
+  fournisseur: { id: 2, nom: 'Atlas Solaire' }, ...ARTICLE,
   stock_par_emplacement: [{ emplacement_id: 1, emplacement_nom: 'Dépôt principal', is_principal: true, quantite: 5 }],
 }
-const SERIES = [{ id: 1, numero_serie: 'HW6K-2611-0412', statut: 'en_stock', bin_code: 'B1', date_creation: '2026-11-12' }]
+const SERIE = exempleContrat('installations', 'series_d_un_article').results[0]
+const LIBERE = exempleContrat('installations', 'promesses_chantier')
+const SERIES = [SERIE]
 const page = (results) => ({ count: results.length, next: null, results })
 
 function servir(remplace = {}) {
@@ -37,11 +40,12 @@ function servir(remplace = {}) {
 }
 const erreur = (status, data = {}) => Object.assign(new Error('refus'), { response: { status, data } })
 
+const STOCK = { categories: [], fournisseurs: [], produits: [] }
 function ouvrir(auth = { role: 'admin', role_nom: '', permissions: [] }) {
   const sous = document.body.appendChild(document.createElement('div'))
   const action = document.body.appendChild(document.createElement('div'))
   return render(
-    <Provider store={configureStore({ reducer: { auth: (s = auth) => s } })}>
+    <Provider store={configureStore({ reducer: { auth: (s = auth) => s, stock: (s = STOCK) => s } })}>
       <MemoryRouter initialEntries={['/stock/produits/5']}>
         <ContexteStock.Provider value={{ placeSousTitre: sous, placeAction: action, poserTitre: vi.fn() }}>
           <Routes><Route path="/stock/produits/:id" element={<FicheArticle />} /></Routes>
@@ -60,11 +64,11 @@ describe('Fiche article (bureau)', () => {
     expect(await (await zone('Promis à')).findByText('Villa Idrissi')).toBeTruthy()
     expect(await screen.findByText('HW6K-2611-0412')).toBeTruthy()
     const combien = await zone('Combien')
-    expect(combien.getByText(/au dépôt, allée B/)).toBeTruthy()
+    expect(combien.getByText(/au dépôt, allée B, B1/)).toBeTruthy()
+    expect(combien.getByText("Prix d'achat moyen")).toBeTruthy()
     expect(combien.getByText('10 ans', { exact: false })).toBeTruthy()
     expect(combien.getByText('visible par vous seulement')).toBeTruthy()
     expect(combien.getByRole('link', { name: 'Commander 5' }).getAttribute('href')).toBe('/stock/achats?article=5&quantite=5')
-    expect(screen.queryByRole('button', { name: /Libérer/ })).toBeNull()
     expect(screen.getByRole('link', { name: 'Sortir' }).getAttribute('href')).toBe('/stock/mouvements?geste=sortir&article=5')
   })
 
@@ -82,7 +86,8 @@ describe('Fiche article (bureau)', () => {
   })
 
   it('cache le prix et les gestes sans le droit ; les champs absents ne sont pas inventés', async () => {
-    servir({ '/stock/produits/5/': { ...PRODUIT, garantie_mois: null, quantite_suggeree: null, rangement: null } })
+    const { cout_moyen: _cout, ...sansPrix } = PRODUIT
+    servir({ '/stock/produits/5/': { ...sansPrix, garantie_mois: null, quantite_suggeree: null, rangement: null } })
     ouvrir({ role: 'normal', role_nom: 'Lecteur', permissions: ['stock_voir'] })
     const combien = await zone('Combien')
     expect(combien.getByText('à renseigner')).toBeTruthy()
@@ -92,6 +97,7 @@ describe('Fiche article (bureau)', () => {
     expect(combien.queryByRole('link', { name: /Commander/ })).toBeNull()
     expect(screen.queryByRole('link', { name: 'Sortir' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Annuler' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Libérer/ })).toBeNull()
   })
 
   it('dit la lecture qui n’a pas répondu et propose de réessayer', async () => {
@@ -105,5 +111,72 @@ describe('Fiche article (bureau)', () => {
     ouvrir()
     expect(await screen.findByText(/n'existe pas/)).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Voir les produits' }).getAttribute('href')).toBe('/stock')
+  })
+
+  const avec = (cles) => servir({ '/stock/produits/5/': { ...PRODUIT, ...cles } })
+  const texte = async () => (await screen.findByRole('region', { name: 'Combien' })).textContent
+
+  it('ne compte pas en stock un numéro rendu au fournisseur, et ne dit pas « posé » une vente au comptoir', async () => {
+    servir({ '/installations/series-entrepot/': page([
+      SERIE, { ...SERIE, id: 2, numero_serie: 'HW6K-2611-0413', statut: 'retourne', installation: null },
+      { ...SERIE, id: 3, numero_serie: 'HW6K-2611-0414', statut: 'sorti', installation: null },
+    ]) })
+    ouvrir()
+    const numeros = await zone('Numéros de série')
+    expect(await numeros.findByRole('button', { name: 'En stock 1' })).toBeTruthy()
+    expect(numeros.getByRole('button', { name: 'Posés 0' })).toBeTruthy()
+    fireEvent.click(numeros.getByRole('button', { name: 'Tous 3' }))
+    expect(numeros.getByText('rendu au fournisseur')).toBeTruthy()
+    expect(numeros.getByText('sorti')).toBeTruthy()
+    expect(numeros.queryByText('posé')).toBeNull()
+  })
+
+  it('écrit la mise de côté dans l’égalité', async () => {
+    avec({ quantite_disponible: 0, quantite_mise_de_cote: 1 })
+    ouvrir()
+    expect(await texte()).toContain('5 en stock − 4 promis − 1 mis de côté = 0 disponible')
+  })
+
+  it('n’écrit pas une égalité qui ne tombe pas juste', async () => {
+    avec({ quantite_disponible: 0 })
+    ouvrir()
+    expect(await texte()).not.toContain('en stock −')
+  })
+
+  it('dit « Au seuil » à égalité', async () => {
+    avec({ quantite_reservee: 2, quantite_disponible: 3, is_low_stock_disponible: true })
+    ouvrir()
+    expect(await texte()).toContain('Au seuil : 3 pour un seuil de 3')
+  })
+
+  it('« Régler » ouvre la fiche sur le champ du seuil', async () => {
+    ouvrir()
+    fireEvent.click((await zone('Combien')).getByRole('button', { name: 'Régler' }))
+    await vi.waitFor(() => expect(document.activeElement?.id).toBe('pf-seuil'), { timeout: 8000 })
+  }, 20000)
+
+  it('libère une promesse après confirmation, puis la repose avec « Annuler »', async () => {
+    api.request.mockResolvedValue({ data: LIBERE })
+    ouvrir()
+    fireEvent.click(await screen.findByRole('button', { name: 'Libérer Villa Idrissi' }))
+    expect(await screen.findByText(/reposée au prochain recalcul/)).toBeTruthy()
+    expect(api.request).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Libérer' }))
+    const status = await screen.findByText(/Libéré : Villa Idrissi/)
+    fireEvent.click(within(status).getByRole('button', { name: 'Annuler' }))
+    await vi.waitFor(() => expect(api.request).toHaveBeenCalledTimes(2))
+    const [lache, repose] = api.request.mock.calls.map((c) => c[0])
+    const chantier = PROMIS.lignes[0].installation_id
+    expect(lache.url).toBe(`/installations/chantiers/${chantier}/promesses/liberer/`)
+    expect(lache.data).toEqual({ produit: PRODUIT.id, motif: '' })
+    expect(repose.url).toBe(`/installations/chantiers/${chantier}/promesses/reserver/`)
+  })
+
+  it('écrit les numéros dans l’historique', async () => {
+    const [premier] = JOURNAL.results
+    const article = { ...premier.articles[0], produit_id: 5, numeros_serie: ['S-0409', 'S-0410', 'S-0411', 'S-0416'] }
+    servir({ '/stock/journal/': page([{ ...premier, articles: [article] }]) })
+    ouvrir()
+    expect(await screen.findByText(/^0409 à 0411, 0416 · par /)).toBeTruthy()
   })
 })

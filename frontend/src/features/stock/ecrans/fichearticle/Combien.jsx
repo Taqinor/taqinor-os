@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Compteur, Nombre } from '../../commun/Pieces'
-import { quantite } from '../../commun/mots'
+import { libre, quantite } from '../../commun/mots'
 import Icone from '../../dessin/Icone'
 import Vignette from '../../dessin/Vignette'
 import { enRoute, garantie } from './donnees'
@@ -16,10 +16,21 @@ export default function Combien({ produit, ou, voitPrix, peutRegler, onRegler, p
   const fournisseur = produit.fournisseur?.nom
   const delai = produit.delai_appro_jours
   const duree = garantie(produit)
-  const prix = voitPrix && Number(produit.prix_achat) > 0 ? Number(produit.prix_achat) : null
-  const bas = produit.is_low_stock_disponible ?? dispo < seuil
-  const cases = Math.min(seuil, 10)
-  const pleines = seuil ? Math.max(0, Math.min(cases, Math.round((dispo / seuil) * cases))) : 0
+  // `cout_moyen` : clé absente sans le droit ; `null` = aucun coût connu.
+  const voitCout = voitPrix && produit.cout_moyen !== undefined
+  const cout = voitCout && Number(produit.cout_moyen) > 0 ? Number(produit.cout_moyen) : null
+  const { disponible: affiche, manque } = libre(dispo)
+  // L'égalité n'est écrite que si les nombres servis tombent juste (la mise de côté compte quand elle est servie).
+  const cote = Number(produit.quantite_mise_de_cote) || 0
+  const juste = [stock, promis, dispo].every((n) => n != null) && Math.abs(Number(stock) - Number(promis) - cote - Number(dispo)) < 1e-9
+  const sansSeuil = produit.sans_seuil === true
+  const egal = seuil > 0 && Number(dispo) === seuil
+  const bas = !sansSeuil && (produit.is_low_stock_disponible ?? (seuil > 0 && dispo <= seuil))
+  const cases = sansSeuil ? 0 : Math.min(seuil, 10)
+  const pleines = seuil ? Math.max(0, Math.min(cases, Math.round((affiche / seuil) * cases))) : 0
+  const prefixe = egal ? 'Au seuil : ' : bas ? 'Sous le seuil : ' : ''
+  const phrase = sansSeuil ? "Pas d'alerte de seuil"
+    : seuil ? `${prefixe}${quantite(affiche)} pour un seuil de ${quantite(seuil)}` : 'Seuil à définir'
 
   return (
     <section className="sfi-carte sfi-combien" aria-label="Combien">
@@ -27,13 +38,17 @@ export default function Combien({ produit, ou, voitPrix, peutRegler, onRegler, p
         <div className="sfi-hero__haut">
           <Vignette produit={produit} taille={140} />
           <div>
-            <b className="sfi-hero__nombre"><Nombre valeur={dispo} /></b>
-            <span className="sfi-hero__mot">disponible</span>
+            <b className="sfi-hero__nombre"><Nombre valeur={affiche} /></b>
+            <span className="sfi-hero__mot">{manque ? `disponible, il en manque ${quantite(manque)}` : 'disponible'}</span>
           </div>
         </div>
-        <p className="sfi-hero__calcul">
-          <b>{quantite(stock) ?? '—'}</b> en stock − <b>{quantite(promis) ?? '—'}</b> promis = <b>{quantite(dispo) ?? '—'}</b> disponible
-        </p>
+        {juste && (
+          <p className="sfi-hero__calcul">
+            <b>{quantite(stock)}</b> en stock − <b>{quantite(promis)}</b> promis
+            {cote > 0 && <> − <b>{quantite(cote)}</b> mis de côté</>}
+            {manque ? <> = il en manque <b>{quantite(manque)}</b></> : <> = <b>{quantite(dispo)}</b> disponible</>}
+          </p>
+        )}
       </div>
       <div className="sfi-trois">
         <div><span>En stock</span><strong>{quantite(stock) ?? '—'}</strong></div>
@@ -48,13 +63,13 @@ export default function Combien({ produit, ou, voitPrix, peutRegler, onRegler, p
       <div className="sfi-seuil" data-bas={bas || undefined}>
         <div className="sfi-seuil__ligne">
           <span>
-            {bas && <Icone nom="alerte" taille={15} trait={2.2} />}
-            {seuil ? `${bas ? 'Sous le seuil : ' : ''}${quantite(dispo)} pour un seuil de ${quantite(seuil)}` : 'Seuil à définir'}
+            {bas && <Icone nom="alerte" taille={15} trait={1.9} />}
+            {phrase}
           </span>
           {peutRegler && <button type="button" onClick={onRegler}>Régler</button>}
         </div>
         {cases > 0 && (
-          <div className="sfi-barre" role="img" aria-label={`${quantite(dispo)} disponible pour un seuil de ${quantite(seuil)}`}>
+          <div className="sfi-barre" role="img" aria-label={`${quantite(affiche)} disponible pour un seuil de ${quantite(seuil)}`}>
             {Array.from({ length: cases }, (_, i) => <i key={i} data-plein={i < pleines || undefined} />)}
           </div>
         )}
@@ -69,10 +84,10 @@ export default function Combien({ produit, ou, voitPrix, peutRegler, onRegler, p
           <dt>Garantie</dt>
           <dd>{duree ?? 'à renseigner'}{duree && <small>départ à confirmer sur le certificat</small>}</dd>
         </div>
-        {prix !== null && (
+        {voitCout && (
           <div className="sfi-fiche__double">
-            <dt>Prix d&apos;achat</dt>
-            <dd><b>{quantite(prix)} DH</b><small>visible par vous seulement</small></dd>
+            <dt>Prix d&apos;achat moyen</dt>
+            <dd>{cout === null ? 'à renseigner' : <b>{quantite(cout)} DH</b>}<small>visible par vous seulement</small></dd>
           </div>
         )}
       </dl>
@@ -88,7 +103,7 @@ function Calcul({ produit, route }) {
   const attendu = Number(route) || 0
   if (produit.quantite_suggeree == null || !Number.isFinite(suggere)) return null
   if (suggere <= 0) return <p className="sfi-calcul">Rien à commander pour le moment.</p>
-  if (!cible || cible - dispo - attendu !== suggere) {
+  if (!cible || dispo < 0 || cible - dispo - attendu !== suggere) {
     return <p className="sfi-calcul">Il en faudrait <strong>{quantite(suggere)}</strong> de plus.</p>
   }
   return (

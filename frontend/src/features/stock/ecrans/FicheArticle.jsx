@@ -32,6 +32,7 @@ function Fiche({ id }) {
   const peutRecevoir = usePermissionAchats('achats_receptionner')
   const peutMouvement = usePeutEcrireStock('stock_mouvement')
   const peutModifier = usePeutEcrireStock()
+  const peutLiberer = usePeutEcrireStock('stock_magasin')
   const produit = article.donnees
 
   if (!produit) {
@@ -58,10 +59,10 @@ function Fiche({ id }) {
       <div className="sfi-colonnes">
         <Combien produit={produit} voitPrix={voitPrix} peutCommander={peutCommander} peutRegler={peutModifier}
           ou={ouEstIl(produit, lieux.donnees)}
-          onRegler={() => ouvrir({ genre: 'modifier', champ: 'seuil_alerte' })} />
+          onRegler={() => ouvrir({ genre: 'modifier', champ: 'pf-seuil' })} />
         <div className="sfi-milieu">
-          <Promis produit={produit} lecture={promis} />
-          <Numeros produit={produit} lecture={series} promis={promis.donnees?.lignes} lieux={lieux.donnees} />
+          <Promis produit={produit} lecture={promis} peutLiberer={peutLiberer} apresEcriture={relire} />
+          <Numeros produit={produit} lecture={series} promis={promis.donnees?.lignes} />
         </div>
         <Historique produitId={produit.id} lecture={journal} peutAnnuler={peutMouvement} apresEcriture={relire} />
       </div>
