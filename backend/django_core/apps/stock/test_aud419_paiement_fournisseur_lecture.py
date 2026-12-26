@@ -98,7 +98,8 @@ class Aud419LecturePaiementsTests(TestCase):
         et ``achats`` : la lecture ``list`` de CHAQUE vue est refusée à Admin
         RH et Commercial terrain (aucun code stock) ; Commercial, Technicien
         (``stock_voir``), Directeur et le compte hérité lisent les 44 vues
-        rouvertes ; le fournisseur (RIB) : 403 à Admin RH, 200 au Technicien.
+        rouvertes, sauf les contacts d'un fournisseur (Commercial et
+        Technicien : 403) ; la fiche du fournisseur : 403 à Admin RH, 200 au Technicien.
         Hors balai : la fiche technique (propriétaire calepinage, APFS109)."""
         from apps.achats.urls import router as routeur_achats
         from apps.roles import permissions_registre as registre
@@ -136,7 +137,9 @@ class Aud419LecturePaiementsTests(TestCase):
             for g in _gardes_de_liste(vs))]
         self.assertEqual(len(rouvertes), 44, [vs.__name__ for vs in rouvertes])
         for (vue, nom), accepte in lectures_acceptees(rouvertes, admis).items():
-            self.assertTrue(accepte, f'{vue} : lecture refusée à {nom}')
+            # Contacts d'un fournisseur : seulement avec un droit d'achat ou de magasin.
+            attendu = vue != 'ContactFournisseurViewSet' or nom in ('directeur', 'herite')
+            self.assertEqual(accepte, attendu, f'{vue} : {nom}')
         Fournisseur.objects.filter(pk=self.fournisseur.pk).update(
             rib='011780000012345678901234')
         for user, attendu in ((refuses['admin_rh'], 403),

@@ -493,12 +493,14 @@ class DroitsRolesLivresTests(_Base):
     ROLES = ('Directeur', 'Administrateur', 'Responsable',
              'Technicien responsable', 'Technicien', 'Commercial', 'Utilisateur')
     # geste → codes dans l'ordre de ROLES.
+    # Changé au lot 1 (D5, D13) : le Technicien ne fait plus de sortie ni de
+    # transfert libres, et ne compte que SA camionnette.
     ATTENDU = {
         'recevoir':           (200, 200, 403, 200, 403, 403, 403),
-        'sortie_manuelle':    (201, 201, 201, 201, 201, 403, 403),
-        'transfert':          (201, 201, 201, 201, 201, 403, 403),
+        'sortie_manuelle':    (201, 201, 201, 201, 403, 403, 403),
+        'transfert':          (201, 201, 201, 201, 403, 403, 403),
         'session_inventaire': (201, 201, 403, 403, 403, 403, 403),
-        'comptage_cyclique':  (201, 201, 201, 201, 201, 403, 403),
+        'comptage_cyclique':  (201, 201, 201, 201, 403, 403, 403),
         'export_produits':    (200, 200, 403, 200, 403, 403, 403),
         'export_mouvements':  (200, 200, 403, 200, 403, 403, 403),
     }
@@ -795,10 +797,12 @@ class LignesSansTestTests(_Base):
 
 
 class ChangeraAuLotServeurTests(_Base):
-    """Comportements figés qui changeront VOLONTAIREMENT au lot serveur."""
+    """Comportements que le lot serveur change VOLONTAIREMENT : chaque valeur
+    changée porte « changé au lot 1 » et sa ligne au journal du contrat (§4)."""
 
-    def test_attendu_de_comptage_est_le_total_meme_avec_un_lieu(self):
-        # Décision D8 / règle 8 : « Attendu » = quantité du LIEU compté.
+    def test_attendu_de_comptage_est_la_quantite_du_lieu(self):
+        # Changé au lot 1 (D8, règle 8) : « Attendu » = quantité du LIEU compté
+        # (8 dans la camionnette, plus le total de 20), caché avant la saisie.
         self._transferer(8)
         r = self.api.post(CYCLE, {'intitule': 'Gel', 'emplacement': self.camion.id},
                           format='json')
@@ -806,16 +810,22 @@ class ChangeraAuLotServeurTests(_Base):
         r = self.api.post(f'{CYCLE}{r.data["id"]}/ajouter-ligne/',
                           {'produit': self.produit.id}, format='json')
         self.assertEqual(r.status_code, 201, r.data)
-        self.assertEqual(r.data['quantite_theorique'], 20)
+        self.assertIsNone(r.data['quantite_theorique'])
+        r = self.api.patch(f'/api/django/installations/comptage-lignes/{r.data["id"]}/',
+                           {'quantite_comptee': 7, 'compte': True}, format='json')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual((r.json()['quantite_theorique'], r.json()['ecart']), (8, -1))
 
-    def test_brouillon_compte_dans_en_commande(self):
-        # Décision D3 : « En route » = bons ENVOYÉS seulement.
+    def test_brouillon_ne_compte_pas_dans_en_commande(self):
+        # Changé au lot 1 (D3) : « En route » = bons ENVOYÉS seulement (10 → 0).
         self._bcf(10, statut=BonCommandeFournisseur.Statut.BROUILLON)
         r = self.api.get(f'{STOCK}/produits/{self.produit.id}/')
-        self.assertEqual(r.data['quantite_en_commande'], 10)
+        self.assertEqual(r.data['quantite_en_commande'], 0)
 
-    def test_alerte_ignore_la_quarantaine_et_previsionnel_le_promis(self):
-        # Décision D3 : Disponible = En stock − Promis, partout la même règle.
+    def test_alerte_et_previsionnel_partent_du_disponible(self):
+        # Changé au lot 1 (D3) : Disponible = En stock − Promis − mis de côté
+        # (20 − 12 − 5 = 3) ; prévisionnel (20, 18) → (3, 3). L'ancienne clé
+        # `is_low_stock` garde sa règle (stock brut) ; `..._disponible` alerte.
         from apps.stock.services import forecast_produit
         Produit.objects.filter(pk=self.produit.pk).update(seuil_alerte=5)
         self._chantier(12)
@@ -824,10 +834,11 @@ class ChangeraAuLotServeurTests(_Base):
         r = self.api.get(f'{STOCK}/produits/{self.produit.id}/')
         self.assertEqual(r.data['quantite_disponible'], 3)
         self.assertFalse(r.data['is_low_stock'])
+        self.assertTrue(r.data['is_low_stock_disponible'])
         self.produit.refresh_from_db()
         prevision = forecast_produit(self.company, self.produit)
         self.assertEqual((prevision['disponible'], prevision['solde_projete']),
-                         (20, 18))
+                         (3, 3))
 
     def test_sortie_manuelle_ne_solde_pas_la_reservation_double_sortie(self):
         # Décision : la sortie manuelle au titre d'un chantier devra solder.
@@ -863,8 +874,8 @@ class ChangeraAuLotServeurTests(_Base):
         self.assertEqual((lue['quantite'], lue['quantite_appliquee']), (80, 72))
         self.assertEqual(self._qte(), 92)
 
-    def test_sortie_manuelle_par_le_technicien_201(self):
-        # Décision D5 : le technicien ne passera plus par la sortie libre.
+    def test_sortie_libre_refusee_au_technicien(self):
+        # Changé au lot 1 (D5) : le technicien charge et rend SON chantier.
         api = _api(self._role_user('Technicien'))
-        self.assertEqual(self._mvt('sortie', 1, api=api).status_code, 201)
-        self.assertEqual(self._qte(), 19)
+        self.assertEqual(self._mvt('sortie', 1, api=api).status_code, 403)
+        self.assertEqual(self._qte(), 20)

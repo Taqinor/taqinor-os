@@ -3358,12 +3358,10 @@ def quantites_deja_sorties_chantier(installation, produit_ids):
     consommation terrain F11), lisible par ``stock`` (besoin matériel) sans
     importer les services installations. Lecture seule.
 
-    Revue chantier (F1) — s'y ajoute la sortie N14 de ``consume_reservations``
-    au passage « Installé » (réservation ``consomme=True``), au montant
+    Revue chantier (F1) — la sortie au passage « Installé » y compte, au montant
     RÉELLEMENT sorti (``_quantite_sortie_chantier`` : le manque CHT5 d'une
     consommation partielle reste un manque) : sans elle, un chantier installé
-    réaffichait toute sa nomenclature en manque. ``quantite_deja_sortie_
-    chantier`` reste inchangé (les écrivains de réservation en dépendent)."""
+    réaffichait toute sa nomenclature en manque."""
     from decimal import ROUND_HALF_UP, Decimal
     from .services import _quantite_sortie_chantier
     return {

@@ -632,8 +632,6 @@
     disponible:inconnu, entrees_attendues:inconnu, produit_id:inconnu, solde_projete:inconnu, sorties_attendues:inconnu, timeline:inconnu
 - frontend/src/api/stockApi.js :: provisionnerAccesFournisseur -> /api/django/stock/fournisseurs/<>/provisionner-acces
     cree:inconnu, detail:texte, email:texte, email_envoye:inconnu, fournisseur_id:inconnu, username:inconnu, utilisateur_id:inconnu
-- frontend/src/api/stockApi.js :: rebuterProduit -> /api/django/stock/produits/<>/rebuter
-    detail:texte, mouvement_id:inconnu, valeur_perdue:texte
 - frontend/src/api/stockApi.js :: remplacerComposantKits -> /api/django/stock/kits/remplacer-composant
     detail:texte, dry_run:booleen, kits_installations:liste, kits_stock:inconnu, nb_total:inconnu, produit_ancien:inconnu, produit_nouveau:inconnu
 - frontend/src/api/stockApi.js :: resolveCode -> /api/django/stock/produits/resolve
@@ -1205,10 +1203,6 @@
 - frontend/src/api/installationsApi.js :: createPutAway -> /api/django/installations/putaways  [PutAwaySerializer]
     champs: bin_effectif, bin_effectif_code, bin_suggere, bin_suggere_code, created_by, date_creation, date_modification, date_rangement, emplacement, id, note, produit, produit_nom, quantite, range_par, reference_reception, statut, statut_display
     statut ∈ {a_ranger, range}
-- frontend/src/api/installationsApi.js :: createSessionComptage -> /api/django/installations/sessions-comptage  [SessionComptageSerializer]
-    champs: classe_abc, classe_abc_display, created_by, date_creation, date_modification, date_planifiee, emplacement, id, intitule, lignes, note, reference, statut, statut_display
-    classe_abc ∈ {A, B, C, toutes}
-    statut ∈ {en_cours, planifie, termine}
 - frontend/src/api/installationsApi.js :: createTransporteur -> /api/django/installations/transporteurs  [TransporteurSerializer]
     champs: active, contact, created_by, date_creation, date_modification, id, nom, note, tarif_base, telephone, type_transporteur, type_transporteur_display
     type_transporteur ∈ {interne, tiers}
@@ -1283,8 +1277,6 @@
 - frontend/src/api/installationsApi.js :: getCommandesCadre -> /api/django/installations/commandes-cadre  [CommandeCadreSerializer]
     champs: created_by, date_creation, date_debut, date_fin, date_modification, fournisseur, fournisseur_nom, id, intitule, lignes, note, reference, statut, statut_display
     statut ∈ {actif, brouillon, clos}
-- frontend/src/api/installationsApi.js :: getComptageLignes -> /api/django/installations/comptage-lignes  [ComptageLigneSerializer]
-    champs: compte, designation, ecart, id, produit, produit_nom, quantite_comptee, quantite_theorique, session
 - frontend/src/api/installationsApi.js :: getContratsPrixFournisseur -> /api/django/installations/contrats-prix-fournisseur  [ContratPrixFournisseurSerializer]
     champs: created_by, date_creation, date_debut, date_fin, date_modification, fournisseur, fournisseur_nom, id, intitule, lignes, note, reference, statut, statut_display, version
     statut ∈ {actif, brouillon, expire}
@@ -1386,14 +1378,6 @@
 - frontend/src/api/installationsApi.js :: getReglesApprobationAchat -> /api/django/installations/regles-approbation-achat  [RegleApprobationAchatSerializer]
     champs: actif, autorise_depassement_budget, chantier, date_creation, id, libelle, montant_max, montant_min, niveau_approbation, niveau_approbation_display, nombre_approbateurs, priorite, programme
     niveau_approbation ∈ {administrateur, direction, responsable}
-- frontend/src/api/installationsApi.js :: getSessionComptage -> /api/django/installations/sessions-comptage/<>  [SessionComptageSerializer]
-    champs: classe_abc, classe_abc_display, created_by, date_creation, date_modification, date_planifiee, emplacement, id, intitule, lignes, note, reference, statut, statut_display
-    classe_abc ∈ {A, B, C, toutes}
-    statut ∈ {en_cours, planifie, termine}
-- frontend/src/api/installationsApi.js :: getSessionsComptage -> /api/django/installations/sessions-comptage  [SessionComptageSerializer]
-    champs: classe_abc, classe_abc_display, created_by, date_creation, date_modification, date_planifiee, emplacement, id, intitule, lignes, note, reference, statut, statut_display
-    classe_abc ∈ {A, B, C, toutes}
-    statut ∈ {en_cours, planifie, termine}
 - frontend/src/api/installationsApi.js :: getSeuilsApprobationBcf -> /api/django/installations/seuils-approbation-bcf  [SeuilApprobationBCFSerializer]
     champs: actif, date_creation, date_modification, id, seuil_responsable
 - frontend/src/api/installationsApi.js :: getStagesChantier -> /api/django/installations/etapes-chantier  [StageModeleSerializer]
@@ -1410,8 +1394,6 @@
     statut ∈ {controle, expedie, preparation}
 - frontend/src/api/installationsApi.js :: updateColisLigne -> /api/django/installations/colis-lignes/<>  [ColisLigneSerializer]
     champs: colis, controle_ok, designation, id, produit, produit_nom, quantite
-- frontend/src/api/installationsApi.js :: updateComptageLigne -> /api/django/installations/comptage-lignes/<>  [ComptageLigneSerializer]
-    champs: compte, designation, ecart, id, produit, produit_nom, quantite_comptee, quantite_theorique, session
 - frontend/src/api/installationsApi.js :: updateControleQualiteModele -> /api/django/installations/controle-qualite-modeles/<>  [ControleQualiteModeleSerializer]
     champs: active, date_creation, date_modification, id, items, kit
 - frontend/src/api/installationsApi.js :: updateDemandeAchat -> /api/django/installations/demandes-achat/<>  [DemandeAchatSerializer]
@@ -1458,10 +1440,6 @@
     irradiance_source ∈ {estimee, mesuree}
     limitation_injection_etat ∈ {a_faire, non_ok, ok, sans_objet}
     resultat ∈ {conforme, en_cours, non_conforme, reserves}
-- frontend/src/api/installationsApi.js :: updateSessionComptage -> /api/django/installations/sessions-comptage/<>  [SessionComptageSerializer]
-    champs: classe_abc, classe_abc_display, created_by, date_creation, date_modification, date_planifiee, emplacement, id, intitule, lignes, note, reference, statut, statut_display
-    classe_abc ∈ {A, B, C, toutes}
-    statut ∈ {en_cours, planifie, termine}
 - frontend/src/api/installationsApi.js :: updateTransporteur -> /api/django/installations/transporteurs/<>  [TransporteurSerializer]
     champs: active, contact, created_by, date_creation, date_modification, id, nom, note, tarif_base, telephone, type_transporteur, type_transporteur_display
     type_transporteur ∈ {interne, tiers}

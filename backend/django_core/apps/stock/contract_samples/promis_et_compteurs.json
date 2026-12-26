@@ -44,7 +44,8 @@
       "ordering": [
         "disponible",
         "-disponible"
-      ]
+      ],
+      "emplacement": "id d'un lieu de la société (dépôt principal compris) : seuls les articles présents (> 0) dans ce lieu ; lieu inconnu = 400"
     },
     "cles_neuves": {
       "quantite_en_route": 0,

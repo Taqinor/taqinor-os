@@ -528,7 +528,8 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
             # ACNC31 — état « avant » relu SOUS VERROU (deux PATCH croisés : le
             # second voit la transition du premier) ; l'instance du sérialiseur
             # repart de la ligne verrouillée, jamais d'une copie périmée.
-            old = Installation.objects.select_for_update().get(pk=serializer.instance.pk)
+            # ``no_key`` : une sortie de stock qui nomme ce chantier n'attend pas.
+            old = Installation.objects.select_for_update(no_key=True).get(pk=serializer.instance.pk)
             serializer.instance.refresh_from_db()
             if not nouveau_statut:  # le changement de statut juge déjà l'acompte
                 garder_premiere_date(old, serializer.validated_data,

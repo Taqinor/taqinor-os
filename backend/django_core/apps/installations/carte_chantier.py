@@ -89,19 +89,18 @@ def _lectures_groupees(chantiers, produit_ids):
 def _deja_sorties_en_lot(chantiers, quantites):
     """ACHT1424 — ``{pk: {produit_id: int}}`` : la MÊME règle que
     ``selectors.quantites_deja_sorties_chantier`` (écran Matériel), lue en lot
-    pour les chantiers dont on calcule le besoin. Chantier sans devis :
-    consommation terrain F11 validée + ventes soldées (marqueurs nets), une
-    requête chacune quel que soit le nombre de chantiers (la sortie N14 de
-    l'état « Installé » ne concerne pas ces chantiers : « posé » n'est pas
-    calculé). Chantier né d'un devis : ``sorties_de_la_vente`` lue EN LOT
+    pour les chantiers dont on calcule le besoin. Chantier sans devis : posé ou
+    sorti du stock (``sorties_de_stock.poses_ou_sortis`` : pose validée, passage
+    à « Installé », magasin) + ventes soldées (marqueurs nets), en nombre
+    constant de requêtes. Chantier né d'un devis : ``sorties_de_la_vente`` lue EN LOT
     (``sorties_des_ventes``, requêtes constantes par société, jamais par
     chantier), plancher le solde-vente. Arrondi HALF_UP à l'entier comme la
     nomenclature."""
     from decimal import ROUND_HALF_UP, Decimal
-    from django.db.models import Sum
     from apps.ventes.selectors_sorties_vente import sorties_des_ventes
-    from .models import ConsommationLigne, InstallationActivity
+    from .models import InstallationActivity
     from .services import _MARQUEUR_SOLDE_VENTE
+    from .sorties_de_stock import poses_ou_sortis
     cibles = [c for c in chantiers if quantites.get(c.pk)]
     if not cibles:
         return {}
@@ -116,15 +115,7 @@ def _deja_sorties_en_lot(chantiers, quantites):
             solde[cle] = solde.get(cle, Decimal('0')) + Decimal(qte)
         except (ValueError, ArithmeticError):
             continue
-    sans_devis = [c.pk for c in cibles if not c.devis_id]
-    f11 = {}
-    if sans_devis:
-        for iid, pid, total in ConsommationLigne.objects.filter(
-                consommation__intervention__installation_id__in=sans_devis,
-                stock_applique=True,
-        ).values_list('consommation__intervention__installation_id',
-                      'produit_id').annotate(t=Sum('quantite_utilisee')):
-            f11[(iid, pid)] = Decimal(str(total or 0))
+    partis = poses_ou_sortis(c for c in cibles if not c.devis_id)
     ventes = {}
     for societe in {c.company_id for c in cibles if c.devis_id}:
         ventes.update(sorties_des_ventes(
@@ -139,7 +130,7 @@ def _deja_sorties_en_lot(chantiers, quantites):
             if sorties is not None:
                 total = max(Decimal(str(sorties.get(pid, 0))), marque)
             else:
-                total = f11.get((c.pk, pid), Decimal('0')) + marque
+                total = partis[c.pk].get(pid, Decimal('0')) + marque
             par_produit[pid] = int(total.quantize(
                 Decimal('1'), rounding=ROUND_HALF_UP))
         out[c.pk] = par_produit

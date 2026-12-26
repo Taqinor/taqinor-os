@@ -1720,9 +1720,8 @@ def confirm_reception_fournisseur(reception, user):
             raise ValueError(
                 'Rien à recevoir : les quantités de cette réception sont '
                 'déjà entièrement reçues sur le bon de commande.')
-        reception.statut = ReceptionFournisseur.Statut.CONFIRME
-        reception.recu_par = verrou.recu_par or user
-        reception.save(update_fields=['statut', 'recu_par'])
+        from .trop_recu import enregistrer_confirmation  # surplus : « à vérifier »
+        enregistrer_confirmation(reception, verrou.recu_par or user, lignes, user)
         # Avance le statut du BCF selon ses quantités reçues existantes.
         if bc is not None:
             bc.refresh_from_db()
@@ -2464,9 +2463,8 @@ def reserved_quantities(company):
 def available_quantity(produit, reserved=None):
     """Disponible = stock total − réservé (engagé-mais-non-consommé). `reserved`
     peut être fourni (depuis `reserved_quantities`) pour éviter une requête."""
-    if reserved is None:
-        reserved = reserved_quantity(produit)
-    return produit.quantite_stock - reserved
+    from .quantites import disponible_de
+    return disponible_de(produit, promis=reserved)
 
 
 def _own_reservation_map(installation):
@@ -2480,7 +2478,8 @@ def _own_reservation_map(installation):
 def is_low_stock_available(produit, reserved=None):
     """Alerte de stock bas N14 : compare le DISPONIBLE (et non le stock brut) au
     seuil d'alerte. Un seuil ≤ 0 désactive l'alerte (comportement historique)."""
-    if produit.seuil_alerte is None or produit.seuil_alerte <= 0:
+    if (produit.seuil_alerte is None or produit.seuil_alerte <= 0
+            or getattr(getattr(produit, 'profil_stock', None), 'sans_seuil', False)):
         return False
     return available_quantity(produit, reserved) <= produit.seuil_alerte
 
@@ -3109,7 +3108,7 @@ def _notify_seuil_atteint_si_franchi(*, company, produit, quantite_avant,
     l'exige la frontière inter-app."""
     try:
         seuil, _cible = seuil_effectif_produit(company, produit)
-        if seuil is None or seuil <= 0:
+        if seuil is None or seuil <= 0 or getattr(getattr(produit, 'profil_stock', None), 'sans_seuil', False):
             return
         if quantite_avant > seuil and quantite_apres <= seuil:
             from apps.publicapi.services import notify_stock_seuil_atteint
@@ -3149,7 +3148,7 @@ def mouvement_type_rebut():
 # FG63, le comptage one-shot) — la diff EST le mouvement.
 
 def appliquer_ecart_inventaire(*, company, produit_id, ecart, reference,
-                               note, user):
+                               note, user, emplacement=None):
     """ASTK38 — UNIQUE application d'un écart d'inventaire au stock LIVE.
 
     Sert les deux chemins de comptage : la session d'inventaire
@@ -3161,7 +3160,11 @@ def appliquer_ecart_inventaire(*, company, produit_id, ecart, reference,
     mouvements (sonde MVT-7). Le mouvement AJUSTEMENT est cohérent avec
     lui-même : |après − avant| == quantite. À appeler dans la transaction de
     l'appelant. Renvoie le mouvement, ou None si écart nul / produit absent
-    (ou d'une autre société)."""
+    (ou d'une autre société).
+
+    ASTK280 — avec ``emplacement``, l'écart porte sur ce lieu ET le total (au
+    dépôt principal, seul le total bouge) et le mouvement garde son lieu."""
+    from .lieux import ecart_au_lieu, tracer_le_lieu
     from .models import MouvementStock, Produit
 
     if not ecart:
@@ -3170,30 +3173,42 @@ def appliquer_ecart_inventaire(*, company, produit_id, ecart, reference,
         id=produit_id, company=company).first()
     if produit is None:
         return None
+    ecart = ecart_au_lieu(produit, emplacement, ecart)
+    if not ecart:
+        return None
     avant = produit.quantite_stock
     apres = avant + ecart
-    return record_stock_movement(
+    mouvement = record_stock_movement(
         company=company, produit=produit,
         type_mouvement=MouvementStock.TypeMouvement.AJUSTEMENT,
         quantite=abs(ecart), quantite_avant=avant, quantite_apres=apres,
         reference=reference, note=note, created_by=user)
+    if emplacement is not None:
+        tracer_le_lieu(mouvement, emplacement)
+    return mouvement
 
 
-def theorique_a_la_saisie(company, produit_id):
+def theorique_a_la_saisie(company, produit_id, emplacement_id=None):
     """ASTK39 — règle fondateur D-ASTK (ASTK37, 06/10/2026) « stock à la
     saisie » : l'écart d'inventaire = compté − stock AU MOMENT où la quantité
     comptée est saisie. Renvoie ce stock (``quantite_stock`` live du produit
     de la société, 0 si inconnu) ; c'est le snapshot à poser dans
     ``quantite_theorique`` au moment de la saisie, pour les DEUX chemins
-    (session d'inventaire et comptage cyclique). Lecture seule."""
+    (session d'inventaire et comptage cyclique). Lecture seule.
+
+    ASTK280 — avec ``emplacement_id``, la quantité de CE lieu."""
+    from .lieux import quantite_au_comptage
     from .models import Produit
 
+    if emplacement_id is not None:
+        produit = Produit.objects.filter(pk=produit_id, company=company).first()
+        return 0 if produit is None else quantite_au_comptage(produit, emplacement_id)
     valeur = (Produit.objects.filter(pk=produit_id, company=company)
               .values_list('quantite_stock', flat=True).first())
     return valeur or 0
 
 
-def appliquer_ecarts_comptage(*, company, lignes, user, reference):
+def appliquer_ecarts_comptage(*, company, lignes, user, reference, emplacement=None):
     """YSTCK1 — poste UN `MouvementStock` AJUSTEMENT par ligne dont
     `quantite_comptee != quantite_theorique` (attribut ``ecart`` non nul, non
     None) et applique cet ÉCART en delta au stock live (ASTK38 — jamais le
@@ -3210,13 +3225,13 @@ def appliquer_ecarts_comptage(*, company, lignes, user, reference):
     ``Produit`` mais jamais la ``SessionComptage``, et ne revérifie pas son
     état : deux appels concurrents pour la MÊME session posteraient deux
     ajustements. C'est l'APPELANT qui doit prendre le verrou de session
-    (``installations.views.comptage.terminer`` le fait, sous
+    (``installations.services_comptage.terminer`` le fait, sous
     ``select_for_update()`` + ``transaction.atomic()``)."""
     from django.db import transaction
 
     count = 0
     with transaction.atomic():
-        for ligne in lignes:
+        for ligne in sorted(lignes, key=lambda li: li.produit_id or 0):
             if ligne.produit_id is None:
                 continue
             if ligne.quantite_comptee is None:
@@ -3244,7 +3259,7 @@ def appliquer_ecarts_comptage(*, company, lignes, user, reference):
                 company=company, produit_id=ligne.produit_id, ecart=ecart,
                 reference=reference,
                 note=f'Comptage cyclique {reference} — écart {ecart}',
-                user=user)
+                user=user, emplacement=emplacement)
             if mouvement is not None:
                 count += 1
     return count
@@ -3304,7 +3319,7 @@ def rebuter_produit(
     méthode société ou ``method`` explicite). Renvoie {mouvement,
     valeur_perdue}."""
     from django.db import transaction
-    from .models import MouvementStock, Produit, StockEmplacement
+    from .models import MouvementStock, Produit
 
     if quantite is None or quantite <= 0:
         raise ValueError('La quantité de rebut doit être positive.')
@@ -3330,16 +3345,8 @@ def rebuter_produit(
             quantite=quantite, quantite_avant=avant, quantite_apres=apres,
             reference=reference_chantier or 'REBUT', note=note,
             motif_rebut=motif, created_by=user)
-        from .services_wms import imputer_sortie_sur_quarantaine  # AAPV37
-        imputer_sortie_sur_quarantaine(
-            company=company, produit=p, quantite=quantite, user=user,
-            motif=f'évacué par le rebut ({motif})')
-        if emplacement is not None and not emplacement.is_principal:
-            se, _ = StockEmplacement.objects.select_for_update().get_or_create(
-                company=company, produit=p, emplacement=emplacement,
-                defaults={'quantite': 0})
-            se.quantite = max(se.quantite - quantite, 0)
-            se.save(update_fields=['quantite'])
+        from .services_rebut import evacuer  # AAPV37 : le mis de côté d'abord
+        evacuer(mouvement, emplacement, motif)
     return {'mouvement': mouvement, 'valeur_perdue': valeur_perdue}
 
 
@@ -3616,8 +3623,8 @@ def quantite_suggeree_nette(company, produit, *, disponible=None,
       Un appelant peut passer sa propre cible (ex. la cible prévisionnelle
       de previsions_reappro) : seuls disponible et en-commande sont alors
       retranchés.
-    * ``disponible`` : stock − réservations chantier actives (N14).
-    * ``en_commande`` : restant des BCF brouillon/envoyés (YPROC9).
+    * ``disponible`` : en stock − promis − mis de côté (``quantites.py``).
+    * ``en_commande`` : en route + en brouillon, jamais commandé deux fois.
     Les trois peuvent être fournis pré-agrégés (liste) pour éviter un N+1.
     """
     if cible is None:
@@ -3626,11 +3633,10 @@ def quantite_suggeree_nette(company, produit, *, disponible=None,
         cible = cible_effective if cible_effective else (
             (seuil_effectif or 0) * 2)
     if disponible is None:
-        disponible = (produit.quantite_stock
-                      - reserved_quantities(company).get(produit.id, 0))
+        disponible = available_quantity(produit)
     if en_commande is None:
-        from .selectors import quantite_en_commande_produit
-        en_commande = quantite_en_commande_produit(company, produit.id)
+        from .quantites import quantites
+        en_commande = quantites(produit).deja_commande
     return max((cible or 0) - disponible - en_commande, 0)
 
 
@@ -3651,7 +3657,7 @@ def produits_a_reapprovisionner(company):
     plutôt qu'un bon de commande fournisseur ; sinon 'acheter'.
     """
     from .models import Produit
-    from .selectors import quantite_en_commande_produit
+    from .quantites import lecteur_en_lot
     from apps.installations.selectors import kit_map_for_produits_composes
 
     # XSTK17 — exclut seulement les produits SANS seuil_alerte ET sans
@@ -3686,19 +3692,16 @@ def produits_a_reapprovisionner(company):
     produits = list(qs)
     kit_map = kit_map_for_produits_composes(
         company, [p.id for p in produits])
-    # YPROC9 — netting : le besoin réel se calcule sur le DISPONIBLE (stock −
-    # réservations chantier actives, N14) PLUS le pipeline déjà EN COMMANDE
-    # (BCF brouillon/envoyé non reçus) — jamais le stock brut seul. Sinon on
-    # re-suggère (et `generer_bcf_reappro` re-commande) ce qui est déjà en
-    # route.
-    reserved_map = reserved_quantities(company)
+    # Le besoin réel : le DISPONIBLE, puis ce qui est déjà commandé (en route
+    # ou en brouillon) — sinon `generer_bcf_reappro` recommande le même manque.
+    lire = lecteur_en_lot(company)
 
     result = []
     for p in produits:
         seuil_effectif, cible_effective = seuil_effectif_produit(
             company, p, mois=mois_actuel)
-        disponible = p.quantite_stock - reserved_map.get(p.id, 0)
-        en_commande = quantite_en_commande_produit(company, p.id)
+        mots = lire(p)
+        disponible = mots.disponible
         # YPROC9 — le produit reste candidat tant que le DISPONIBLE seul (hors
         # pipeline) est sous seuil (comportement historique inchangé) : un
         # BCF ouvert qui ne couvre qu'UNE PARTIE du manque (position nette
@@ -3706,7 +3709,7 @@ def produits_a_reapprovisionner(company):
         # être suggéré pour le reliquat — seul `qte_suggere <= 0` (calculé
         # plus bas contre la CIBLE, pas le seuil) exclut réellement le
         # produit une fois le pipeline prix en compte.
-        if disponible > (seuil_effectif or 0):
+        if disponible > (seuil_effectif or 0) or mots.sans_seuil:
             continue
         # ASUP61 — le moins cher COMMANDABLE (actif, prix > 0, en vigueur).
         best = cheapest_prix_fournisseur(p)
@@ -3719,7 +3722,7 @@ def produits_a_reapprovisionner(company):
         # Une quantité nette <= 0 exclut le produit (ce qui est là + ce qui
         # arrive suffit). ASTK207 — calculée par LA fonction partagée.
         qte_suggere = quantite_suggeree_nette(
-            company, p, disponible=disponible, en_commande=en_commande,
+            company, p, disponible=disponible, en_commande=mots.deja_commande,
             cible=(cible_effective if cible_effective
                    else (seuil_effectif or 0) * 2))
         if qte_suggere <= 0:
@@ -3736,7 +3739,7 @@ def produits_a_reapprovisionner(company):
             # (`quantite_suggere` reste servie pour les lecteurs existants).
             'quantite_suggeree': qte_suggere,
             'disponible': disponible,
-            'en_commande': en_commande,
+            'en_commande': mots.en_route,
             'fournisseur_id': best.fournisseur_id if best else None,
             'fournisseur_nom': best.fournisseur.nom if best else None,
             'prix_achat': str(best.prix_achat) if best else None,
@@ -3777,7 +3780,8 @@ def generer_bcf_reappro(company, user, fournisseur_id):
         fournisseur_id_premier = next(
             (b['fournisseur_id'] for b in besoins if b['fournisseur_id']), None)
         if not fournisseur_id_premier:
-            raise ValueError("Aucun fournisseur associé aux produits à réapprovisionner.")
+            raise ValueError("Aucun fournisseur associé aux produits à réapprovisionner."
+                             if besoins else "Aucun produit à réapprovisionner.")
         fournisseur = Fournisseur.objects.get(id=fournisseur_id_premier, company=company)
         lignes = [(b['produit_id'], b['quantite_suggere'], b['prix_achat'])
                   for b in besoins if b['fournisseur_id'] == fournisseur_id_premier]
@@ -4916,12 +4920,11 @@ def previsions_reappro(company, nb_mois=6):
 
     produits = Produit.objects.filter(
         company=company, id__in=list(sorties_map.keys()),
-        is_archived=False).only('id', 'nom', 'sku', 'quantite_stock',
-                                'seuil_alerte', 'quantite_reappro_cible')
+        is_archived=False).exclude(profil_stock__sans_seuil=True).only(
+            'id', 'nom', 'sku', 'quantite_stock', 'seuil_alerte', 'quantite_reappro_cible')
     # ASTK207 — réservations et pipeline agrégés UNE fois (pas de N+1).
-    from .selectors import bcf_sources_en_commande_map
-    reserved_map = reserved_quantities(company)
-    en_commande_map = bcf_sources_en_commande_map(company)
+    from .quantites import lecteur_en_lot
+    lire = lecteur_en_lot(company)
     result = []
     for p in produits:
         total_sorties = sorties_map[p.id]
@@ -4932,11 +4935,9 @@ def previsions_reappro(company, nb_mois=6):
         cible_prev = (p.quantite_reappro_cible
                       if p.quantite_reappro_cible
                       else max(round(conso_moy * 2), p.seuil_alerte * 2 if p.seuil_alerte else 1))
-        disponible = p.quantite_stock - reserved_map.get(p.id, 0)
-        en_commande = sum(
-            s['quantite_restante'] for s in en_commande_map.get(p.id, []))
+        mots = lire(p)
         qte_suggeree = quantite_suggeree_nette(
-            company, p, disponible=disponible, en_commande=en_commande,
+            company, p, disponible=mots.disponible, en_commande=mots.deja_commande,
             cible=cible_prev)
         conso_jour = conso_moy / 30.0 if conso_moy else 0.0
         result.append({
@@ -4946,8 +4947,8 @@ def previsions_reappro(company, nb_mois=6):
             'total_sorties': total_sorties,
             'consommation_mensuelle_moy': round(conso_moy, 2),
             'quantite_stock': p.quantite_stock,
-            'disponible': disponible,
-            'en_commande': en_commande,
+            'disponible': mots.disponible,
+            'en_commande': mots.en_route,
             'cible': cible_prev,
             'quantite_suggeree': qte_suggeree,
             **rupture_prevue(p, today, conso_jour),
@@ -6223,7 +6224,7 @@ def log_bcf_chatter(bon_commande, *, user, body):
 # ── ZSTK3 — rapport prévisionnel par produit (Forecasted report) ──────────
 
 def forecast_produit(company, produit):
-    """ZSTK3 — assemble en une timeline : disponible actuel, entrées
+    """ZSTK3 — assemble en une timeline : disponible actuel (``quantites.py``), entrées
     attendues (Σ `quantite_restante` des lignes de BCF envoyés/non annulés,
     avec date + fournisseur — réutilise `bcf_sources_en_commande_produit`
     ZPUR10, jamais recalculé différemment) et sorties attendues
@@ -6235,7 +6236,7 @@ def forecast_produit(company, produit):
     from .selectors import bcf_sources_en_commande_produit
     from apps.installations.selectors import reserved_quantity_for_produit
 
-    disponible = produit.quantite_stock
+    disponible = available_quantity(produit)
     entrees = bcf_sources_en_commande_produit(company, produit.id)
     sorties_reservees = reserved_quantity_for_produit(produit)
 
@@ -6246,7 +6247,9 @@ def forecast_produit(company, produit):
     non_datees = [e for e in entrees if not e.get('date_livraison_prevue')]
 
     timeline = []
-    solde = disponible
+    # La ligne « sortie » ci-dessous retire le promis : le solde part d'avant
+    # lui, pour ne pas le compter deux fois.
+    solde = disponible + sorties_reservees
     for e in datees + non_datees:
         solde += e['quantite_restante']
         timeline.append({

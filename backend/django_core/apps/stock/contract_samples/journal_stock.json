@@ -38,6 +38,7 @@
           {
             "produit_id": 5,
             "nom": "Panneau Jinko Tiger Neo 710 Wc",
+            "nom_court": "Jinko 710 Wc",
             "quantite": 24,
             "unite": "u",
             "en_tout": 148,
@@ -52,7 +53,8 @@
                 "nom": "Camionnette Youssef",
                 "quantite": 24
               }
-            ]
+            ],
+            "numeros_serie": []
           }
         ],
         "annulable": true,
@@ -82,6 +84,7 @@
           {
             "produit_id": 14,
             "nom": "Variateur VEICHI 5,5 kW",
+            "nom_court": "Variateur VEICHI 5,5 kW",
             "quantite": -1,
             "unite": "u",
             "en_tout": 2,
@@ -91,7 +94,8 @@
                 "nom": "Dépôt principal",
                 "quantite": 2
               }
-            ]
+            ],
+            "numeros_serie": []
           }
         ],
         "annulable": false,
@@ -101,6 +105,7 @@
       }
     ]
   },
+  "notes_parametres": "`genre` accepte plusieurs genres séparés par des virgules (genre inconnu = 400) ; `export=xlsx` : mêmes filtres, droit `stock_export`, sans aucun prix",
   "genres": [
     "entree",
     "sortie",
@@ -121,7 +126,6 @@
     "date_max",
     "search",
     "page",
-    "page_size"
-  ],
+    "page_size", "export"],
   "notes_soldes": "`soldes` : les lieux touchés, après le geste ; liste vide quand l'ancien mouvement ne l'a pas gardé"
 }

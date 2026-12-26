@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5451, operations: 8329, components: 4185}
+counts: {paths: 5501, operations: 8379, components: 4251}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -47,6 +47,7 @@ operations:
 - patch /api/django/achats/bons-commande-fournisseur/{id}/ -> django_achats_bons_commande_fournisseur_partial_update
 - put /api/django/achats/bons-commande-fournisseur/{id}/ -> django_achats_bons_commande_fournisseur_update
 - post /api/django/achats/bons-commande-fournisseur/{id}/annuler/ -> django_achats_bons_commande_fournisseur_annuler_create
+- post /api/django/achats/bons-commande-fournisseur/{id}/confirmer-envoi/ -> django_achats_bons_commande_fournisseur_confirmer_envoi_create
 - post /api/django/achats/bons-commande-fournisseur/{id}/confirmer/ -> django_achats_bons_commande_fournisseur_confirmer_create
 - post /api/django/achats/bons-commande-fournisseur/{id}/dupliquer/ -> django_achats_bons_commande_fournisseur_dupliquer_create
 - post /api/django/achats/bons-commande-fournisseur/{id}/envoyer-email/ -> django_achats_bons_commande_fournisseur_envoyer_email_create
@@ -1807,6 +1808,8 @@ operations:
 - post /api/django/installations/chantiers/{id}/photos-client/{photo_id}/relire/ -> django_installations_chantiers_photos_client_relire_create
 - get /api/django/installations/chantiers/{id}/plan-pose/ -> django_installations_chantiers_plan_pose_retrieve
 - post /api/django/installations/chantiers/{id}/planifier-pose/ -> django_installations_chantiers_planifier_pose_create
+- post /api/django/installations/chantiers/{id}/promesses/liberer/ -> django_installations_chantiers_promesses_liberer_create
+- post /api/django/installations/chantiers/{id}/promesses/reserver/ -> django_installations_chantiers_promesses_reserver_create
 - get /api/django/installations/chantiers/{id}/rapport-energie/ -> django_installations_chantiers_rapport_energie_retrieve
 - post /api/django/installations/chantiers/{id}/reactiver/ -> django_installations_chantiers_reactiver_create
 - get /api/django/installations/chantiers/{id}/readiness/ -> django_installations_chantiers_readiness_retrieve
@@ -1915,6 +1918,7 @@ operations:
 - put /api/django/installations/demandes-achat-lignes/{id}/ -> django_installations_demandes_achat_lignes_update
 - get /api/django/installations/demandes-achat/ -> django_installations_demandes_achat_list
 - post /api/django/installations/demandes-achat/ -> django_installations_demandes_achat_create
+- post /api/django/installations/demandes-achat/demander/ -> django_installations_demandes_achat_demander_create
 - delete /api/django/installations/demandes-achat/{id}/ -> django_installations_demandes_achat_destroy
 - get /api/django/installations/demandes-achat/{id}/ -> django_installations_demandes_achat_retrieve
 - patch /api/django/installations/demandes-achat/{id}/ -> django_installations_demandes_achat_partial_update
@@ -2341,6 +2345,7 @@ operations:
 - patch /api/django/installations/sessions-comptage/{id}/ -> django_installations_sessions_comptage_partial_update
 - put /api/django/installations/sessions-comptage/{id}/ -> django_installations_sessions_comptage_update
 - post /api/django/installations/sessions-comptage/{id}/ajouter-ligne/ -> django_installations_sessions_comptage_ajouter_ligne_create
+- post /api/django/installations/sessions-comptage/{id}/appliquer/ -> django_installations_sessions_comptage_appliquer_create
 - post /api/django/installations/sessions-comptage/{id}/demarrer/ -> django_installations_sessions_comptage_demarrer_create
 - post /api/django/installations/sessions-comptage/{id}/terminer/ -> django_installations_sessions_comptage_terminer_create
 - get /api/django/installations/seuils-approbation-bcf/ -> django_installations_seuils_approbation_bcf_list
@@ -3151,6 +3156,8 @@ operations:
 - get /api/django/statuspage/public/incidents/ -> django_statuspage_public_incidents_list
 - get /api/django/statuspage/public/incidents/{id}/ -> django_statuspage_public_incidents_retrieve
 - get /api/django/statuspage/public/uptime-90j/ -> django_statuspage_public_uptime_90j_retrieve
+- get /api/django/stock/a-verifier/ -> django_stock_a_verifier_retrieve
+- post /api/django/stock/a-verifier/{id}/regler/ -> django_stock_a_verifier_regler_create
 - get /api/django/stock/accords-rfa-fournisseur/ -> django_stock_accords_rfa_fournisseur_list
 - post /api/django/stock/accords-rfa-fournisseur/ -> django_stock_accords_rfa_fournisseur_create
 - delete /api/django/stock/accords-rfa-fournisseur/{id}/ -> django_stock_accords_rfa_fournisseur_destroy
@@ -3177,6 +3184,7 @@ operations:
 - post /api/django/stock/alertes-rappel/{id}/cloturer/ -> django_stock_alertes_rappel_cloturer_create
 - get /api/django/stock/alertes-rappel/{id}/impact/ -> django_stock_alertes_rappel_impact_retrieve
 - get /api/django/stock/assistant/niveaux/ -> django_stock_assistant_niveaux_retrieve
+- get /api/django/stock/aujourdhui/ -> django_stock_aujourdhui_retrieve
 - get /api/django/stock/avoirs-fournisseur/ -> django_stock_avoirs_fournisseur_list
 - post /api/django/stock/avoirs-fournisseur/ -> django_stock_avoirs_fournisseur_create
 - delete /api/django/stock/avoirs-fournisseur/{id}/ -> django_stock_avoirs_fournisseur_destroy
@@ -3206,6 +3214,7 @@ operations:
 - patch /api/django/stock/bons-commande-fournisseur/{id}/ -> django_stock_bons_commande_fournisseur_partial_update
 - put /api/django/stock/bons-commande-fournisseur/{id}/ -> django_stock_bons_commande_fournisseur_update
 - post /api/django/stock/bons-commande-fournisseur/{id}/annuler/ -> django_stock_bons_commande_fournisseur_annuler_create
+- post /api/django/stock/bons-commande-fournisseur/{id}/confirmer-envoi/ -> django_stock_bons_commande_fournisseur_confirmer_envoi_create
 - post /api/django/stock/bons-commande-fournisseur/{id}/confirmer/ -> django_stock_bons_commande_fournisseur_confirmer_create
 - post /api/django/stock/bons-commande-fournisseur/{id}/dupliquer/ -> django_stock_bons_commande_fournisseur_dupliquer_create
 - post /api/django/stock/bons-commande-fournisseur/{id}/envoyer-email/ -> django_stock_bons_commande_fournisseur_envoyer_email_create
@@ -3369,6 +3378,16 @@ operations:
 - get /api/django/stock/fournisseurs/{id}/score-risque/ -> django_stock_fournisseurs_score_risque_retrieve
 - patch /api/django/stock/fournisseurs/{id}/unarchive/ -> django_stock_fournisseurs_unarchive_partial_update
 - get /api/django/stock/fournisseurs/{id}/vue-360/ -> django_stock_fournisseurs_vue_360_retrieve
+- get /api/django/stock/gestes/ -> django_stock_gestes_list
+- get /api/django/stock/gestes/a-charger/ -> django_stock_gestes_a_charger_retrieve
+- get /api/django/stock/gestes/a-rendre/ -> django_stock_gestes_a_rendre_list
+- get /api/django/stock/gestes/bilan/ -> django_stock_gestes_bilan_retrieve
+- post /api/django/stock/gestes/charger/ -> django_stock_gestes_charger_create
+- post /api/django/stock/gestes/preparer/ -> django_stock_gestes_preparer_create
+- post /api/django/stock/gestes/rendre/ -> django_stock_gestes_rendre_create
+- post /api/django/stock/gestes/sortir/ -> django_stock_gestes_sortir_create
+- get /api/django/stock/gestes/{id}/ -> django_stock_gestes_retrieve
+- post /api/django/stock/gestes/{id}/annuler/ -> django_stock_gestes_annuler_create
 - get /api/django/stock/incidents-qualite-fournisseur/ -> django_stock_incidents_qualite_fournisseur_list
 - post /api/django/stock/incidents-qualite-fournisseur/ -> django_stock_incidents_qualite_fournisseur_create
 - delete /api/django/stock/incidents-qualite-fournisseur/{id}/ -> django_stock_incidents_qualite_fournisseur_destroy
@@ -3387,6 +3406,7 @@ operations:
 - post /api/django/stock/inventaires-annuels/figer/ -> django_stock_inventaires_annuels_figer_create
 - get /api/django/stock/inventaires-annuels/{id}/ -> django_stock_inventaires_annuels_retrieve
 - get /api/django/stock/inventaires-annuels/{id}/export-xlsx/ -> django_stock_inventaires_annuels_export_xlsx_retrieve
+- get /api/django/stock/journal/ -> django_stock_journal_retrieve
 - get /api/django/stock/kits/ -> django_stock_kits_list
 - post /api/django/stock/kits/ -> django_stock_kits_create
 - post /api/django/stock/kits/remplacer-composant/ -> django_stock_kits_remplacer_composant_create
@@ -3400,6 +3420,8 @@ operations:
 - get /api/django/stock/kits/{id}/exploser/ -> django_stock_kits_exploser_retrieve
 - get /api/django/stock/kits/{id}/revisions/ -> django_stock_kits_revisions_list
 - get /api/django/stock/kits/{id}/structure/ -> django_stock_kits_structure_retrieve
+- get /api/django/stock/lieux/ -> django_stock_lieux_retrieve
+- patch /api/django/stock/lieux/{id}/ -> django_stock_lieux_partial_update
 - get /api/django/stock/lots-entrepot/ -> django_stock_lots_entrepot_list
 - get /api/django/stock/lots-entrepot/fefo/ -> django_stock_lots_entrepot_fefo_retrieve
 - get /api/django/stock/lots-entrepot/{id}/ -> django_stock_lots_entrepot_retrieve
@@ -3426,6 +3448,7 @@ operations:
 - post /api/django/stock/mouvements/export-xlsx/ -> django_stock_mouvements_export_xlsx_create
 - get /api/django/stock/mouvements/telecharger-export/{token}/ -> django_stock_mouvements_telecharger_export_retrieve
 - get /api/django/stock/mouvements/{id}/ -> django_stock_mouvements_retrieve
+- post /api/django/stock/mouvements/{id}/annuler/ -> django_stock_mouvements_annuler_create
 - get /api/django/stock/nomenclatures-code-barres/ -> django_stock_nomenclatures_code_barres_list
 - post /api/django/stock/nomenclatures-code-barres/ -> django_stock_nomenclatures_code_barres_create
 - delete /api/django/stock/nomenclatures-code-barres/{id}/ -> django_stock_nomenclatures_code_barres_destroy
@@ -3483,6 +3506,7 @@ operations:
 - get /api/django/stock/produits/analyse-achats/export-xlsx/ -> django_stock_produits_analyse_achats_export_xlsx_retrieve
 - get /api/django/stock/produits/analyse-achats/pdf/ -> django_stock_produits_analyse_achats_pdf_retrieve
 - post /api/django/stock/produits/bulk/ -> django_stock_produits_bulk_create
+- get /api/django/stock/produits/compteurs/ -> django_stock_produits_compteurs_retrieve
 - post /api/django/stock/produits/decoupes/ -> django_stock_produits_decoupes_create
 - get /api/django/stock/produits/etiquettes-prix/ -> django_stock_produits_etiquettes_prix_retrieve
 - get /api/django/stock/produits/etiquettes/ -> django_stock_produits_etiquettes_retrieve
@@ -3522,6 +3546,7 @@ operations:
 - get /api/django/stock/produits/{id}/plan-picking/ -> django_stock_produits_plan_picking_retrieve
 - get /api/django/stock/produits/{id}/previsionnel/ -> django_stock_produits_previsionnel_retrieve
 - get /api/django/stock/produits/{id}/prix-fournisseurs/ -> django_stock_produits_prix_fournisseurs_list
+- get /api/django/stock/produits/{id}/promis/ -> django_stock_produits_promis_retrieve
 - post /api/django/stock/produits/{id}/rebuter/ -> django_stock_produits_rebuter_create
 - post /api/django/stock/produits/{id}/retirer-panneau-par-defaut/ -> django_stock_produits_retirer_panneau_par_defaut_create
 - patch /api/django/stock/produits/{id}/unarchive/ -> django_stock_produits_unarchive_partial_update
@@ -4258,6 +4283,7 @@ operations:
 - patch /api/v1/achats/bons-commande-fournisseur/{id}/ -> v1_achats_bons_commande_fournisseur_partial_update
 - put /api/v1/achats/bons-commande-fournisseur/{id}/ -> v1_achats_bons_commande_fournisseur_update
 - post /api/v1/achats/bons-commande-fournisseur/{id}/annuler/ -> v1_achats_bons_commande_fournisseur_annuler_create
+- post /api/v1/achats/bons-commande-fournisseur/{id}/confirmer-envoi/ -> v1_achats_bons_commande_fournisseur_confirmer_envoi_create
 - post /api/v1/achats/bons-commande-fournisseur/{id}/confirmer/ -> v1_achats_bons_commande_fournisseur_confirmer_create
 - post /api/v1/achats/bons-commande-fournisseur/{id}/dupliquer/ -> v1_achats_bons_commande_fournisseur_dupliquer_create
 - post /api/v1/achats/bons-commande-fournisseur/{id}/envoyer-email/ -> v1_achats_bons_commande_fournisseur_envoyer_email_create
@@ -6018,6 +6044,8 @@ operations:
 - post /api/v1/installations/chantiers/{id}/photos-client/{photo_id}/relire/ -> v1_installations_chantiers_photos_client_relire_create
 - get /api/v1/installations/chantiers/{id}/plan-pose/ -> v1_installations_chantiers_plan_pose_retrieve
 - post /api/v1/installations/chantiers/{id}/planifier-pose/ -> v1_installations_chantiers_planifier_pose_create
+- post /api/v1/installations/chantiers/{id}/promesses/liberer/ -> v1_installations_chantiers_promesses_liberer_create
+- post /api/v1/installations/chantiers/{id}/promesses/reserver/ -> v1_installations_chantiers_promesses_reserver_create
 - get /api/v1/installations/chantiers/{id}/rapport-energie/ -> v1_installations_chantiers_rapport_energie_retrieve
 - post /api/v1/installations/chantiers/{id}/reactiver/ -> v1_installations_chantiers_reactiver_create
 - get /api/v1/installations/chantiers/{id}/readiness/ -> v1_installations_chantiers_readiness_retrieve
@@ -6126,6 +6154,7 @@ operations:
 - put /api/v1/installations/demandes-achat-lignes/{id}/ -> v1_installations_demandes_achat_lignes_update
 - get /api/v1/installations/demandes-achat/ -> v1_installations_demandes_achat_list
 - post /api/v1/installations/demandes-achat/ -> v1_installations_demandes_achat_create
+- post /api/v1/installations/demandes-achat/demander/ -> v1_installations_demandes_achat_demander_create
 - delete /api/v1/installations/demandes-achat/{id}/ -> v1_installations_demandes_achat_destroy
 - get /api/v1/installations/demandes-achat/{id}/ -> v1_installations_demandes_achat_retrieve
 - patch /api/v1/installations/demandes-achat/{id}/ -> v1_installations_demandes_achat_partial_update
@@ -6552,6 +6581,7 @@ operations:
 - patch /api/v1/installations/sessions-comptage/{id}/ -> v1_installations_sessions_comptage_partial_update
 - put /api/v1/installations/sessions-comptage/{id}/ -> v1_installations_sessions_comptage_update
 - post /api/v1/installations/sessions-comptage/{id}/ajouter-ligne/ -> v1_installations_sessions_comptage_ajouter_ligne_create
+- post /api/v1/installations/sessions-comptage/{id}/appliquer/ -> v1_installations_sessions_comptage_appliquer_create
 - post /api/v1/installations/sessions-comptage/{id}/demarrer/ -> v1_installations_sessions_comptage_demarrer_create
 - post /api/v1/installations/sessions-comptage/{id}/terminer/ -> v1_installations_sessions_comptage_terminer_create
 - get /api/v1/installations/seuils-approbation-bcf/ -> v1_installations_seuils_approbation_bcf_list
@@ -7317,6 +7347,8 @@ operations:
 - get /api/v1/statuspage/public/incidents/ -> v1_statuspage_public_incidents_list
 - get /api/v1/statuspage/public/incidents/{id}/ -> v1_statuspage_public_incidents_retrieve
 - get /api/v1/statuspage/public/uptime-90j/ -> v1_statuspage_public_uptime_90j_retrieve
+- get /api/v1/stock/a-verifier/ -> v1_stock_a_verifier_retrieve
+- post /api/v1/stock/a-verifier/{id}/regler/ -> v1_stock_a_verifier_regler_create
 - get /api/v1/stock/accords-rfa-fournisseur/ -> v1_stock_accords_rfa_fournisseur_list
 - post /api/v1/stock/accords-rfa-fournisseur/ -> v1_stock_accords_rfa_fournisseur_create
 - delete /api/v1/stock/accords-rfa-fournisseur/{id}/ -> v1_stock_accords_rfa_fournisseur_destroy
@@ -7343,6 +7375,7 @@ operations:
 - post /api/v1/stock/alertes-rappel/{id}/cloturer/ -> v1_stock_alertes_rappel_cloturer_create
 - get /api/v1/stock/alertes-rappel/{id}/impact/ -> v1_stock_alertes_rappel_impact_retrieve
 - get /api/v1/stock/assistant/niveaux/ -> v1_stock_assistant_niveaux_retrieve
+- get /api/v1/stock/aujourdhui/ -> v1_stock_aujourdhui_retrieve
 - get /api/v1/stock/avoirs-fournisseur/ -> v1_stock_avoirs_fournisseur_list
 - post /api/v1/stock/avoirs-fournisseur/ -> v1_stock_avoirs_fournisseur_create
 - delete /api/v1/stock/avoirs-fournisseur/{id}/ -> v1_stock_avoirs_fournisseur_destroy
@@ -7372,6 +7405,7 @@ operations:
 - patch /api/v1/stock/bons-commande-fournisseur/{id}/ -> v1_stock_bons_commande_fournisseur_partial_update
 - put /api/v1/stock/bons-commande-fournisseur/{id}/ -> v1_stock_bons_commande_fournisseur_update
 - post /api/v1/stock/bons-commande-fournisseur/{id}/annuler/ -> v1_stock_bons_commande_fournisseur_annuler_create
+- post /api/v1/stock/bons-commande-fournisseur/{id}/confirmer-envoi/ -> v1_stock_bons_commande_fournisseur_confirmer_envoi_create
 - post /api/v1/stock/bons-commande-fournisseur/{id}/confirmer/ -> v1_stock_bons_commande_fournisseur_confirmer_create
 - post /api/v1/stock/bons-commande-fournisseur/{id}/dupliquer/ -> v1_stock_bons_commande_fournisseur_dupliquer_create
 - post /api/v1/stock/bons-commande-fournisseur/{id}/envoyer-email/ -> v1_stock_bons_commande_fournisseur_envoyer_email_create
@@ -7535,6 +7569,16 @@ operations:
 - get /api/v1/stock/fournisseurs/{id}/score-risque/ -> v1_stock_fournisseurs_score_risque_retrieve
 - patch /api/v1/stock/fournisseurs/{id}/unarchive/ -> v1_stock_fournisseurs_unarchive_partial_update
 - get /api/v1/stock/fournisseurs/{id}/vue-360/ -> v1_stock_fournisseurs_vue_360_retrieve
+- get /api/v1/stock/gestes/ -> v1_stock_gestes_list
+- get /api/v1/stock/gestes/a-charger/ -> v1_stock_gestes_a_charger_retrieve
+- get /api/v1/stock/gestes/a-rendre/ -> v1_stock_gestes_a_rendre_list
+- get /api/v1/stock/gestes/bilan/ -> v1_stock_gestes_bilan_retrieve
+- post /api/v1/stock/gestes/charger/ -> v1_stock_gestes_charger_create
+- post /api/v1/stock/gestes/preparer/ -> v1_stock_gestes_preparer_create
+- post /api/v1/stock/gestes/rendre/ -> v1_stock_gestes_rendre_create
+- post /api/v1/stock/gestes/sortir/ -> v1_stock_gestes_sortir_create
+- get /api/v1/stock/gestes/{id}/ -> v1_stock_gestes_retrieve
+- post /api/v1/stock/gestes/{id}/annuler/ -> v1_stock_gestes_annuler_create
 - get /api/v1/stock/incidents-qualite-fournisseur/ -> v1_stock_incidents_qualite_fournisseur_list
 - post /api/v1/stock/incidents-qualite-fournisseur/ -> v1_stock_incidents_qualite_fournisseur_create
 - delete /api/v1/stock/incidents-qualite-fournisseur/{id}/ -> v1_stock_incidents_qualite_fournisseur_destroy
@@ -7553,6 +7597,7 @@ operations:
 - post /api/v1/stock/inventaires-annuels/figer/ -> v1_stock_inventaires_annuels_figer_create
 - get /api/v1/stock/inventaires-annuels/{id}/ -> v1_stock_inventaires_annuels_retrieve
 - get /api/v1/stock/inventaires-annuels/{id}/export-xlsx/ -> v1_stock_inventaires_annuels_export_xlsx_retrieve
+- get /api/v1/stock/journal/ -> v1_stock_journal_retrieve
 - get /api/v1/stock/kits/ -> v1_stock_kits_list
 - post /api/v1/stock/kits/ -> v1_stock_kits_create
 - post /api/v1/stock/kits/remplacer-composant/ -> v1_stock_kits_remplacer_composant_create
@@ -7566,6 +7611,8 @@ operations:
 - get /api/v1/stock/kits/{id}/exploser/ -> v1_stock_kits_exploser_retrieve
 - get /api/v1/stock/kits/{id}/revisions/ -> v1_stock_kits_revisions_list
 - get /api/v1/stock/kits/{id}/structure/ -> v1_stock_kits_structure_retrieve
+- get /api/v1/stock/lieux/ -> v1_stock_lieux_retrieve
+- patch /api/v1/stock/lieux/{id}/ -> v1_stock_lieux_partial_update
 - get /api/v1/stock/lots-entrepot/ -> v1_stock_lots_entrepot_list
 - get /api/v1/stock/lots-entrepot/fefo/ -> v1_stock_lots_entrepot_fefo_retrieve
 - get /api/v1/stock/lots-entrepot/{id}/ -> v1_stock_lots_entrepot_retrieve
@@ -7592,6 +7639,7 @@ operations:
 - post /api/v1/stock/mouvements/export-xlsx/ -> v1_stock_mouvements_export_xlsx_create
 - get /api/v1/stock/mouvements/telecharger-export/{token}/ -> v1_stock_mouvements_telecharger_export_retrieve
 - get /api/v1/stock/mouvements/{id}/ -> v1_stock_mouvements_retrieve
+- post /api/v1/stock/mouvements/{id}/annuler/ -> v1_stock_mouvements_annuler_create
 - get /api/v1/stock/nomenclatures-code-barres/ -> v1_stock_nomenclatures_code_barres_list
 - post /api/v1/stock/nomenclatures-code-barres/ -> v1_stock_nomenclatures_code_barres_create
 - delete /api/v1/stock/nomenclatures-code-barres/{id}/ -> v1_stock_nomenclatures_code_barres_destroy
@@ -7649,6 +7697,7 @@ operations:
 - get /api/v1/stock/produits/analyse-achats/export-xlsx/ -> v1_stock_produits_analyse_achats_export_xlsx_retrieve
 - get /api/v1/stock/produits/analyse-achats/pdf/ -> v1_stock_produits_analyse_achats_pdf_retrieve
 - post /api/v1/stock/produits/bulk/ -> v1_stock_produits_bulk_create
+- get /api/v1/stock/produits/compteurs/ -> v1_stock_produits_compteurs_retrieve
 - post /api/v1/stock/produits/decoupes/ -> v1_stock_produits_decoupes_create
 - get /api/v1/stock/produits/etiquettes-prix/ -> v1_stock_produits_etiquettes_prix_retrieve
 - get /api/v1/stock/produits/etiquettes/ -> v1_stock_produits_etiquettes_retrieve
@@ -7688,6 +7737,7 @@ operations:
 - get /api/v1/stock/produits/{id}/plan-picking/ -> v1_stock_produits_plan_picking_retrieve
 - get /api/v1/stock/produits/{id}/previsionnel/ -> v1_stock_produits_previsionnel_retrieve
 - get /api/v1/stock/produits/{id}/prix-fournisseurs/ -> v1_stock_produits_prix_fournisseurs_list
+- get /api/v1/stock/produits/{id}/promis/ -> v1_stock_produits_promis_retrieve
 - post /api/v1/stock/produits/{id}/rebuter/ -> v1_stock_produits_rebuter_create
 - post /api/v1/stock/produits/{id}/retirer-panneau-par-defaut/ -> v1_stock_produits_retirer_panneau_par_defaut_create
 - patch /api/v1/stock/produits/{id}/unarchive/ -> v1_stock_produits_unarchive_partial_update
@@ -8810,7 +8860,7 @@ query_params:
   get /api/django/installations/retour-materiel-lignes/: ordering page page_size retour search
   get /api/django/installations/retours-livraison/: livraison ordering page page_size search statut
   get /api/django/installations/retours-materiel/: installation ordering page page_size search statut
-  get /api/django/installations/series-entrepot/: ordering page page_size search
+  get /api/django/installations/series-entrepot/: bin emplacement numero_serie ordering page page_size produit search statut
   get /api/django/installations/sessions-comptage/: classe_abc emplacement ordering page page_size search statut
   get /api/django/installations/seuils-approbation-bcf/: ordering page page_size search
   get /api/django/installations/shotlist-slots/: ordering page page_size phase search
@@ -8985,6 +9035,7 @@ query_params:
   get /api/django/semantic/metriques/{cle}/valeur/: filters group_by period
   get /api/django/statuspage/historique-statut/: ordering search
   get /api/django/statuspage/public/incidents/: ordering page page_size search
+  get /api/django/stock/a-verifier/: ouvert page page_size type
   get /api/django/stock/accords-rfa-fournisseur/: fournisseur ordering page page_size search statut
   get /api/django/stock/achats-parametres/checklist-cloture/: periode seuil_jours
   get /api/django/stock/acomptes-fournisseur/: bon_commande ordering page page_size
@@ -9035,9 +9086,14 @@ query_params:
   get /api/django/stock/fournisseurs/{id}/delai-mesure/: fenetre_mois produit seuil_ecart_pct
   get /api/django/stock/fournisseurs/{id}/otif/: fenetre_mois
   get /api/django/stock/fournisseurs/{id}/portail-tokens/: ordering search
+  get /api/django/stock/gestes/: date_max date_min emplacement installation page page_size type
+  get /api/django/stock/gestes/a-charger/: installation
+  get /api/django/stock/gestes/a-rendre/: page page_size
+  get /api/django/stock/gestes/bilan/: installation
   get /api/django/stock/incidents-qualite-fournisseur/: fournisseur gravite ordering page page_size produit resolu search
   get /api/django/stock/inventaire-sessions/: ordering page page_size search
   get /api/django/stock/inventaires-annuels/: ordering page page_size search
+  get /api/django/stock/journal/: date_max date_min emplacement export genre installation page page_size par produit search
   get /api/django/stock/kits/: avec_disponibilite ordering page page_size search
   get /api/django/stock/kits/{id}/: avec_disponibilite
   get /api/django/stock/kits/{id}/composition-au/: date
@@ -9061,10 +9117,11 @@ query_params:
   get /api/django/stock/prix-fournisseurs/: ordering page page_size produit
   get /api/django/stock/prix-fournisseurs/effectif/: fournisseur produit quantite
   get /api/django/stock/prix-fournisseurs/export-xlsx/: fournisseur
-  get /api/django/stock/produits/: categorie entite ordering page page_size search show_archived
+  get /api/django/stock/produits/: categorie emplacement entite etat ordering page page_size search show_archived
   get /api/django/stock/produits/analyse-achats/: date_debut date_fin nb_mois
   get /api/django/stock/produits/analyse-achats/export-xlsx/: date_debut date_fin nb_mois
   get /api/django/stock/produits/analyse-achats/pdf/: date_debut date_fin nb_mois
+  get /api/django/stock/produits/compteurs/: categorie entite search show_archived
   get /api/django/stock/produits/etiquettes-prix/: categorie ids largeur sortie zone
   get /api/django/stock/produits/etiquettes/: ids sortie symbology
   get /api/django/stock/produits/expirant-bientot/: jours
@@ -9673,7 +9730,7 @@ query_params:
   get /api/v1/installations/retour-materiel-lignes/: ordering page page_size retour search
   get /api/v1/installations/retours-livraison/: livraison ordering page page_size search statut
   get /api/v1/installations/retours-materiel/: installation ordering page page_size search statut
-  get /api/v1/installations/series-entrepot/: ordering page page_size search
+  get /api/v1/installations/series-entrepot/: bin emplacement numero_serie ordering page page_size produit search statut
   get /api/v1/installations/sessions-comptage/: classe_abc emplacement ordering page page_size search statut
   get /api/v1/installations/seuils-approbation-bcf/: ordering page page_size search
   get /api/v1/installations/shotlist-slots/: ordering page page_size phase search
@@ -9846,6 +9903,7 @@ query_params:
   get /api/v1/semantic/metriques/{cle}/valeur/: filters group_by period
   get /api/v1/statuspage/historique-statut/: ordering search
   get /api/v1/statuspage/public/incidents/: ordering page page_size search
+  get /api/v1/stock/a-verifier/: ouvert page page_size type
   get /api/v1/stock/accords-rfa-fournisseur/: fournisseur ordering page page_size search statut
   get /api/v1/stock/achats-parametres/checklist-cloture/: periode seuil_jours
   get /api/v1/stock/acomptes-fournisseur/: bon_commande ordering page page_size
@@ -9896,9 +9954,14 @@ query_params:
   get /api/v1/stock/fournisseurs/{id}/delai-mesure/: fenetre_mois produit seuil_ecart_pct
   get /api/v1/stock/fournisseurs/{id}/otif/: fenetre_mois
   get /api/v1/stock/fournisseurs/{id}/portail-tokens/: ordering search
+  get /api/v1/stock/gestes/: date_max date_min emplacement installation page page_size type
+  get /api/v1/stock/gestes/a-charger/: installation
+  get /api/v1/stock/gestes/a-rendre/: page page_size
+  get /api/v1/stock/gestes/bilan/: installation
   get /api/v1/stock/incidents-qualite-fournisseur/: fournisseur gravite ordering page page_size produit resolu search
   get /api/v1/stock/inventaire-sessions/: ordering page page_size search
   get /api/v1/stock/inventaires-annuels/: ordering page page_size search
+  get /api/v1/stock/journal/: date_max date_min emplacement export genre installation page page_size par produit search
   get /api/v1/stock/kits/: avec_disponibilite ordering page page_size search
   get /api/v1/stock/kits/{id}/: avec_disponibilite
   get /api/v1/stock/kits/{id}/composition-au/: date
@@ -9922,10 +9985,11 @@ query_params:
   get /api/v1/stock/prix-fournisseurs/: ordering page page_size produit
   get /api/v1/stock/prix-fournisseurs/effectif/: fournisseur produit quantite
   get /api/v1/stock/prix-fournisseurs/export-xlsx/: fournisseur
-  get /api/v1/stock/produits/: categorie entite ordering page page_size search show_archived
+  get /api/v1/stock/produits/: categorie emplacement entite etat ordering page page_size search show_archived
   get /api/v1/stock/produits/analyse-achats/: date_debut date_fin nb_mois
   get /api/v1/stock/produits/analyse-achats/export-xlsx/: date_debut date_fin nb_mois
   get /api/v1/stock/produits/analyse-achats/pdf/: date_debut date_fin nb_mois
+  get /api/v1/stock/produits/compteurs/: categorie entite search show_archived
   get /api/v1/stock/produits/etiquettes-prix/: categorie ids largeur sortie zone
   get /api/v1/stock/produits/etiquettes/: ids sortie symbology
   get /api/v1/stock/produits/expirant-bientot/: jours
@@ -10062,6 +10126,7 @@ query_params:
   get /api/v1/visites/visites/resume/: client installation lead mine page page_size
   get /api/v1/visites/visites/{id}/photos/{media_id}/fichier/: taille
 components:
+- ARendrePage
 - AbandonMotifEnum
 - AbonnementMonitoring
 - AbonnementMonitoringPeriodiciteEnum
@@ -10306,6 +10371,7 @@ components:
 - AppelCommande
 - AppelCommandeRequest
 - AppliesToEnum
+- AppliquerComptageRequeteRequest
 - Appointment
 - AppointmentRequest
 - AppointmentStatutEnum
@@ -10415,10 +10481,13 @@ components:
 - BcfFusionnerCorpsRequest
 - BcfRecevoirCorpsRequest
 - BcfRecevoirLigneCorpsRequest
+- BcfRecu
 - BcfReviserCorpsRequest
 - BcfReviserLigneCorpsRequest
 - BcfWhatsappReponse
 - BesoinEauSourceEnum
+- BilanChantier
+- BilanChantierLigne
 - BillRangeBucketEnum
 - BinAffectation
 - BinAffectationRequest
@@ -10841,7 +10910,10 @@ components:
 - ConfirmationActionOrigineEnum
 - ConfirmationActionRequest
 - ConfirmationClientPublique
+- ConfirmationClientPubliqueEtatEnum
 - ConfirmerDatePoseRequeteRequest
+- ConfirmerEnvoiCorpsCanalEnum
+- ConfirmerEnvoiCorpsRequest
 - ConfirmerRdvRequeteRequest
 - ConsentRecord
 - ConsentRecordCanalEnum
@@ -11045,6 +11117,8 @@ components:
 - DemandeAchatRequest
 - DemandeAchatStatutEnum
 - DemandeApprobation
+- DemandeAuBureauRequest
+- DemandeAuBureauServie
 - DemandeDisposition
 - DemandeDispositionActionEnum
 - DemandeDispositionStatutEnum
@@ -11347,8 +11421,8 @@ components:
 - EtapePlanActiviteRequest
 - EtatActePublic
 - EtatConstateEnum
-- EtatEnum
 - EtatEssaiRecetteEnum
+- EtatStockEnum
 - EtatSysteme
 - EtudeCiPreviewResponse
 - EtudeConclusionEnum
@@ -11619,6 +11693,15 @@ components:
 - GenrePhotoSiteEnum
 - GeoGeoPointsReponse
 - GeofenceAlert
+- GesteChargerCorpsRequest
+- GesteChargerLigneRequest
+- GesteLieu
+- GesteRendreCorpsRequest
+- GesteRendreLigneEtatEnum
+- GesteRendreLigneRequest
+- GesteStockPage
+- GesteStockServi
+- GesteStockServiTypeEnum
 - GlossaireEntree
 - GlossaireReponse
 - GpsConsentRecord
@@ -11765,12 +11848,15 @@ components:
 - LegalHold
 - LettrerGrIrRequeteRequest
 - LeverReserveRequeteRequest
+- LiberationRequest
 - LicenceStatut
 - LicenceStatutPublic
+- LienWhatsappCorpsRequest
 - LigneAjouterAssistantRequestRequest
 - LigneAvoir
 - LigneBonCommandeFournisseur
 - LigneBonCommandeFournisseurRequest
+- LigneDemandeeRequest
 - LigneDevis
 - LigneDevisRequest
 - LigneEquipementRequeteRequest
@@ -11973,12 +12059,13 @@ components:
 - MotifPerte
 - MotifPerteRequest
 - MotifRebutEnum
+- MouvementAnnulant
 - MouvementRebut
 - MouvementRebutMotifEnum
 - MouvementRebutRequest
+- MouvementSaisiReponse
+- MouvementSaisiRequest
 - MouvementStock
-- MouvementStockRequest
-- MouvementStockTypeMouvementEnum
 - MouvementsExportAsyncReponse
 - NetworkPolicy
 - NetworkPolicyModeEnum
@@ -12384,7 +12471,7 @@ components:
 - PaginatedSalleVenteList
 - PaginatedSandboxEnvironmentList
 - PaginatedSavedReportList
-- PaginatedSerieEntrepotList
+- PaginatedSerieNommeeList
 - PaginatedServiceAccountList
 - PaginatedSessionComptageList
 - PaginatedSeuilApprobationBCFList
@@ -12765,7 +12852,7 @@ components:
 - PatchedSavedReportRequest
 - PatchedSavedViewRequest
 - PatchedScheduledExportRequest
-- PatchedSerieEntrepotRequest
+- PatchedSerieNommeeRequest
 - PatchedServiceAccountRequest
 - PatchedSessionComptageRequest
 - PatchedSeuilApprobationBCFRequest
@@ -12822,6 +12909,7 @@ components:
 - PatchedWorkflowStepDefinitionRequest
 - PatchedWorkingHoursConfigRequest
 - PatchedWorksheetMaintenanceModeleRequest
+- Patched_ReglageLieuRequest
 - PayerFacturePortailReponse
 - PaymentTransaction
 - PaymentTransactionRequest
@@ -12892,9 +12980,12 @@ components:
 - PlaybookRequest
 - PlaybookTache
 - PlaybookTacheRequest
+- PointAVerifierReponse
+- PointAVerifierReponseTypeEnum
 - PointContact
 - PointContactRequest
 - PointEnum
+- PointPersonne
 - PointPlancheRequest
 - PolitiqueFacturationAchatEnum
 - PolitiqueRetention
@@ -12981,6 +13072,7 @@ components:
 - ProduitBulkCorpsActionEnum
 - ProduitBulkCorpsRequest
 - ProduitClasseAbc
+- ProduitCompteurs
 - ProduitDecoupeCorpsRequest
 - ProduitDecoupeReponse
 - ProduitDupliquerCorpsRequest
@@ -12991,6 +13083,8 @@ components:
 - ProduitPhotoCorpsRequest
 - ProduitPhotoReponse
 - ProduitPlanPicking
+- ProduitPromis
+- ProduitPromisLigne
 - ProduitRebutCorpsRequest
 - ProduitRebutReponse
 - ProduitRequest
@@ -13019,6 +13113,7 @@ components:
 - ProjetTacheStatutEnum
 - ProjetTicket
 - ProjetTicketRequest
+- PromesseArticle
 - PromessePaiement
 - PromessePaiementRequest
 - PromessePaiementStatutEnum
@@ -13141,6 +13236,7 @@ components:
 - RaccordementInstallationEnum
 - RaccordementLeadEnum
 - RaccordementReseauEnum
+- RaisonEnum
 - RangerPutAwayRequeteRequest
 - RapportConformiteResponse
 - RapportDefinition
@@ -13158,6 +13254,7 @@ components:
 - ReceptionFournisseurStatutEnum
 - ReceptionNonFacturee
 - ReceptionNonFactureeRequest
+- ReceptionRef
 - ReceptionScanGs1Reponse
 - RecettePompage
 - RecherchePortail
@@ -13221,6 +13318,8 @@ components:
 - RegleRoutageEcritureTargetRoleEnum
 - RegleValiderReponse
 - RegleValiderRequeteRequest
+- ReglerPointCorpsDecisionEnum
+- ReglerPointCorpsRequest
 - Regularisation8221
 - Regularisation8221Request
 - Regularisation8221StatutEnum
@@ -13284,6 +13383,7 @@ components:
 - ReportsServiceReportReponse
 - ReportsStockReportReponse
 - RequeteParModuleRequest
+- ReservationRequest
 - Reserve
 - ReserveChantierRequeteOrigineEnum
 - ReserveChantierRequeteRequest
@@ -13487,9 +13587,9 @@ components:
 - SequenceApprobateursEnum
 - SerieAssemblage
 - SerieAssemblageRoleEnum
-- SerieEntrepot
-- SerieEntrepotRequest
-- SerieEntrepotStatutEnum
+- SerieNommee
+- SerieNommeeRequest
+- SerieNommeeStatutEnum
 - SeriesLotCorpsFichierRequest
 - SeriesLotCorpsJsonRequest
 - ServiceAccount
@@ -13534,6 +13634,9 @@ components:
 - SodSeedResultat
 - SodViolation
 - SodViolationsListe
+- SortieGroupeeCorpsRequest
+- SortieGroupeeLigneRequest
+- SortieGroupeeServie
 - SoumettreDemandeRequest
 - SourceApprobationEnum
 - SourceEauEnum
@@ -13571,6 +13674,12 @@ components:
 - StatutsBulkRequestDomaineEnum
 - StatutsBulkRequestRequest
 - StatutsEffectifs
+- StockACharger
+- StockAChargerRefus
+- StockACharger_Chantier
+- StockACharger_Lieu
+- StockACharger_Ligne
+- StockAujourdhui
 - StockCasiersAReapprovisionner
 - StockCatalogueB2b
 - StockEntrepotCockpit
@@ -13580,6 +13689,14 @@ components:
 - StockFournisseurDelaiMesure
 - StockFournisseurOtif
 - StockHistoriqueCasier
+- StockJournalArticle
+- StockJournalChantier
+- StockJournalLieu
+- StockJournalLigne
+- StockJournalLigneGenreEnum
+- StockJournalPage
+- StockJournalPar
+- StockJournalSolde
 - StockNiveauxAssistant
 - StockNiveauxAssistantErreur
 - StockPanneauParDefaut
@@ -13589,6 +13706,10 @@ components:
 - StockPanneauParDefautSourceEnum
 - StockPlanChargementAjout
 - StockPlanChargementCapacite
+- StockPointChantier
+- StockPointLieu
+- StockPointProduit
+- StockPointsAVerifierPage
 - StockPortailCreneauReservationRequest
 - StockPortailCreneauReserve
 - StockPortailCreneauxDisponibles
@@ -13604,6 +13725,7 @@ components:
 - StockPortailFournisseurReception
 - StockPortailTiersErreur
 - StockPortailTiersSolde
+- StockPreparerCorpsRequest
 - StockProduitAtp
 - StockProduitComparerTco
 - StockQuaiCheckinErreur
@@ -14023,6 +14145,7 @@ components:
 - TransporteurProviderEnum
 - TransporteurRequest
 - TriggerTypeEnum
+- TropRecuLigne
 - TrustCenterEntry
 - TrustCenterEntryCategorieEnum
 - TrustedDevice
@@ -14059,6 +14182,7 @@ components:
 - TypeInterventionRequest
 - TypeLigneEnum
 - TypeMaterielEnum
+- TypeMouvementEnum
 - TypeNomenclatureEnum
 - TypePartenaireEnum
 - TypePompeEnum
@@ -14242,8 +14366,14 @@ components:
 - _ClasserDrapeauCorpsRequest
 - _CoinsCalageRequest
 - _CompanyProfileSchema
+- _ComptageEnCours
 - _DecisionGabaritRequest
 - _DecisionGabaritStatutApprobationEnum
+- _DernierComptage
+- _Equipe
 - _ItemDecisionRequest
+- _Lieu
+- _Lieux
+- _LigneServie
 - _ResoudreRequeteRequest
 - _TransitionRequeteRequest

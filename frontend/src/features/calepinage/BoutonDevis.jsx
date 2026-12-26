@@ -1356,6 +1356,10 @@ function BoutonDevisCalepinageRendu({
       {bloquage?.bloquants && (
         <div ref={cadreBloquants} role="alert" className="min-w-0 max-w-full break-words border border-alert-300/40 p-3"
           data-testid="cal-devis-bloquants">
+          {/* ACAL935 — « Bloquant : N », les mêmes mots que le résumé (`etatVerdict.js`) ; N = les points listés. */}
+          <p className="text-sm font-semibold text-destructive">
+            {libelleEtat('bloquant', bloquage.bloquants.length).libelle}
+          </p>
           {/* Lot 69 (devis-bloque, point 2) — le texte du serveur peut être long : replié comme tout refus du pied. */}
           {bloquage.detail && (
             <RefusReplie texte={bloquage.detail} classe="text-sm text-destructive" testId="cal-devis-bloquants-plus" />

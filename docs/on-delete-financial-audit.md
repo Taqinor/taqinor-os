@@ -159,7 +159,7 @@ Généré par `python scripts/check_on_delete.py --financial`. Ce tableau recens
 | `backend/django_core/apps/installations/models_commande_cadre.py::CommandeCadreLigne.produit` | backend/django_core/apps/installations/models_commande_cadre.py:80 | stock.Produit | SET_NULL |
 | `backend/django_core/apps/installations/models_commande_cadre.py::AppelCommande.company` | backend/django_core/apps/installations/models_commande_cadre.py:117 | authentication.Company | CASCADE |
 | `backend/django_core/apps/installations/models_comptage.py::SessionComptage.company` | backend/django_core/apps/installations/models_comptage.py:37 | authentication.Company | CASCADE |
-| `backend/django_core/apps/installations/models_comptage.py::ComptageLigne.produit` | backend/django_core/apps/installations/models_comptage.py:85 | stock.Produit | SET_NULL |
+| `backend/django_core/apps/installations/models_comptage.py::ComptageLigne.produit` | backend/django_core/apps/installations/models_comptage.py:96 | stock.Produit | SET_NULL |
 | `backend/django_core/apps/installations/models_consignation.py::MaterielConsigne.company` | backend/django_core/apps/installations/models_consignation.py:54 | authentication.Company | CASCADE |
 | `backend/django_core/apps/installations/models_contrat_prix.py::ContratPrixFournisseur.company` | backend/django_core/apps/installations/models_contrat_prix.py:30 | authentication.Company | CASCADE |
 | `backend/django_core/apps/installations/models_contrat_prix.py::ContratPrixLigne.produit` | backend/django_core/apps/installations/models_contrat_prix.py:92 | stock.Produit | SET_NULL |
@@ -433,6 +433,10 @@ Généré par `python scripts/check_on_delete.py --financial`. Ce tableau recens
 | `backend/django_core/apps/stock/models_consignation.py::DeclarationConsommation.facture` | backend/django_core/apps/stock/models_consignation.py:96 | facturation.Facture | SET_NULL |
 | `backend/django_core/apps/stock/models_fiche_technique.py::FicheTechnique.company` | backend/django_core/apps/stock/models_fiche_technique.py:136 | authentication.Company | CASCADE |
 | `backend/django_core/apps/stock/models_fiche_technique.py::FicheTechnique.produit` | backend/django_core/apps/stock/models_fiche_technique.py:140 | stock.Produit | PROTECT |
+| `backend/django_core/apps/stock/models_gestes.py::LigneGeste.produit` | backend/django_core/apps/stock/models_gestes.py:68 | stock.Produit | PROTECT |
+| `backend/django_core/apps/stock/models_gestes.py::PointAVerifier.produit` | backend/django_core/apps/stock/models_gestes.py:128 | stock.Produit | PROTECT |
+| `backend/django_core/apps/stock/models_gestes.py::PreparationChargement.produit` | backend/django_core/apps/stock/models_gestes.py:193 | stock.Produit | CASCADE |
+| `backend/django_core/apps/stock/models_gestes.py::ProfilArticle.produit` | backend/django_core/apps/stock/models_gestes.py:215 | stock.Produit | CASCADE |
 | `backend/django_core/apps/stock/models_incident_fournisseur.py::IncidentQualiteFournisseur.produit` | backend/django_core/apps/stock/models_incident_fournisseur.py:42 | stock.Produit | SET_NULL |
 | `backend/django_core/apps/stock/models_negoce_params.py::ParametresNegoce.company` | backend/django_core/apps/stock/models_negoce_params.py:19 | authentication.Company | CASCADE |
 | `backend/django_core/apps/stock/models_reappro_casier.py::SeuilReapproCasier.produit` | backend/django_core/apps/stock/models_reappro_casier.py:38 | stock.Produit | CASCADE |

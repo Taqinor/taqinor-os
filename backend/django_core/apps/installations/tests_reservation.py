@@ -17,7 +17,9 @@ Run :
         apps.installations.tests_reservation -v 2
 """
 import itertools
+import json
 from decimal import Decimal
+from pathlib import Path
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -397,3 +399,113 @@ class TestReleaseOnCancelClose(TestCase):
         self.produit.refresh_from_db()
         self.assertEqual(self.produit.quantite_stock, 9)
         self.assertEqual(reserved_quantity(self.produit), 0)
+
+
+class TestLibererUnSeulArticle(TestCase):
+    """« Libérer » / « Réserver » un article d'un chantier (magasin)."""
+
+    def setUp(self):
+        from apps.roles.models import Role
+        self.company = make_company('resa-lib', 'Resa Lib')
+        magasin = Role.objects.create(
+            company=self.company, nom='Magasin lib',
+            permissions=['stock_voir', 'stock_magasin'])
+        self.gerant = User.objects.create_user(
+            username='lib_gerant', password='x', company=self.company, role=magasin)
+        self.panneau = make_produit(self.company, 'Panneau lib', stock=20)
+        self.onduleur = make_produit(self.company, 'Onduleur lib', stock=2)
+        devis = make_accepted_devis_with_lines(
+            self.company, [(self.panneau, 12), (self.onduleur, 1)])
+        self.inst, _ = create_installation_from_devis(
+            devis, self.gerant, self.company)
+
+    def _post(self, geste, corps, user=None, pk=None, cle=None):
+        url = (f'/api/django/installations/chantiers/{pk or self.inst.pk}'
+               f'/promesses/{geste}/')
+        entetes = {'HTTP_IDEMPOTENCY_KEY': cle} if cle else {}
+        return auth(user or self.gerant).post(url, corps, format='json', **entetes)
+
+    def _actives(self):
+        return set(self.inst.reservations.filter(active=True)
+                   .values_list('produit_id', flat=True))
+
+    def _cles_de_l_echantillon(self):
+        chemin = Path(__file__).parent / 'contract_samples' / 'promesses_chantier.json'
+        return set(json.loads(chemin.read_text(encoding='utf-8'))['exemple'])
+
+    def test_liberer_un_seul_article(self):
+        notes = self.inst.activites.count()
+        r = self._post('liberer', {'produit': self.onduleur.id, 'motif': 'urgence'})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(set(r.data), self._cles_de_l_echantillon())
+        self.assertEqual(r.data, {
+            'installation_id': self.inst.id, 'produit_id': self.onduleur.id,
+            'quantite': 1, 'promis': 0, 'disponible': 2})
+        self.assertEqual(self._actives(), {self.panneau.id})
+        self.assertEqual(self.inst.activites.count(), notes + 1)
+        note = self.inst.activites.order_by('-id').first()
+        self.assertEqual(note.user, self.gerant)
+        self.assertIn('urgence', note.body)
+        self.assertIn('reposée', note.body)
+        # Refaire ne change rien.
+        r2 = self._post('liberer', {'produit': self.onduleur.id})
+        self.assertEqual(r2.status_code, 409, r2.content)
+        self.assertEqual(self.inst.activites.count(), notes + 1)
+
+    def test_reserver_le_seul_article_libere(self):
+        self._post('liberer', {'produit': self.onduleur.id})
+        self._post('liberer', {'produit': self.panneau.id})
+        r = self._post('reserver', {'produit': self.onduleur.id})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(set(r.data), self._cles_de_l_echantillon())
+        self.assertEqual((r.data['quantite'], r.data['promis'], r.data['disponible']),
+                         (1, 1, 1))
+        self.assertEqual(self._actives(), {self.onduleur.id})
+        r2 = self._post('reserver', {'produit': self.onduleur.id})
+        self.assertEqual(r2.status_code, 409, r2.content)
+
+    def test_un_recalcul_du_chantier_repose_la_promesse_liberee(self):
+        self._post('liberer', {'produit': self.onduleur.id})
+        seed_reservations(self.inst)
+        self.assertIn(self.onduleur.id, self._actives())
+
+    def test_droits_societe_etat_et_corps(self):
+        autre = make_company('resa-lib-b', 'Resa Lib B')
+        etranger = make_produit(autre, 'Produit étranger', stock=1)
+        sans_droit = User.objects.create_user(
+            username='lib_resp', password='x', company=self.company,
+            role_legacy='normal')
+        chez_b = User.objects.create_user(
+            username='lib_b', password='x', company=autre, role_legacy='admin')
+        corps = {'produit': self.onduleur.id}
+        for geste in ('liberer', 'reserver'):
+            self.assertEqual(self._post(geste, corps, user=sans_droit).status_code, 403)
+            self.assertEqual(self._post(geste, corps, user=chez_b).status_code, 404)
+            for mauvais in ({}, {'produit': 'x'}, {'produit': etranger.id}):
+                r = self._post(geste, mauvais)
+                self.assertEqual(r.status_code, 400, r.content)
+                self.assertIn('produit', json.dumps(r.json()))
+        Installation.objects.filter(pk=self.inst.pk).update(annule=True)
+        for geste in ('liberer', 'reserver'):
+            self.assertEqual(self._post(geste, corps).status_code, 409)
+        self.assertEqual(self._actives(), {self.panneau.id, self.onduleur.id})
+
+    def test_rejeu_sous_la_meme_cle(self):
+        corps = {'produit': self.onduleur.id}
+        for geste in ('liberer', 'reserver'):
+            notes = self.inst.activites.count()
+            un = self._post(geste, corps, cle=f'cle-{geste}')
+            deux = self._post(geste, corps, cle=f'cle-{geste}')
+            self.assertEqual((un.status_code, deux.status_code), (200, 200), deux.content)
+            self.assertEqual(un.json(), deux.json())
+            self.assertEqual(self.inst.activites.count(), notes + 1)
+            autre = self._post(geste, {'produit': self.panneau.id}, cle=f'cle-{geste}')
+            self.assertEqual(autre.status_code, 409, autre.content)
+
+    def test_un_refus_n_est_pas_memorise(self):
+        corps = {'produit': self.onduleur.id}
+        refus = self._post('reserver', corps, cle='cle-refus')  # déjà couvert
+        self.assertEqual(refus.status_code, 409, refus.content)
+        self._post('liberer', corps)
+        r = self._post('reserver', corps, cle='cle-refus')
+        self.assertEqual(r.status_code, 200, r.content)

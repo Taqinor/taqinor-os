@@ -23,6 +23,7 @@ from core.champs_stricts import MOTIF_SANS_NUL
 from core.serializers import ChampsTexteBooleenStricts, CompanyScopedRelationsMixin
 from ..permissions import MasqueMontantsAchatMixin, PeutVoirPrixAchat, cache_prix_vente, retirer_cles
 from apps.roles.permissions import DroitDeLaGrille, droits_de_la_grille  # ASEC92
+from ..droits_magasin import PeutSortirDuStock
 from ..openapi_helpers import BOOL, ID_OU_VIDE, INT, P, STR, choix_ou_vide, corps
 from core.viewsets import CompanyScopedModelViewSet
 from ..erreurs_achats import ConflitEtat, EtatIncompatible, statut_refus_metier
@@ -155,8 +156,8 @@ class DepotConsignationViewSet(CompanyScopedModelViewSet):
                 self, export_xlsx=[DroitDeLaGrille('stock_export')],  # ASEC92
                 # ADRG34 — déclarer = créer une facture brouillon : `ventes_creer`.
                 declarer_consommation=[DroitDeLaGrille('ventes_creer')],
-                # ADRG35 — poser/modifier un dépôt sort du stock : `stock_mouvement`.
-                **dict.fromkeys(WRITE_ACTIONS, [DroitDeLaGrille('stock_mouvement')]))]
+                # ADRG35 — poser/modifier un dépôt sort du stock : le magasin.
+                **dict.fromkeys(WRITE_ACTIONS, [PeutSortirDuStock]))]
         return [IsAdminRole()]
 
     def get_queryset(self):
