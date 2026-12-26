@@ -292,8 +292,11 @@ class LigneDevisViewSet(SansMontantsVenteMixin, CompanyScopedModelViewSet):
             serializer.instance.devis, self.request.user)
         comptes_avant = _comptes_avant(serializer.instance.devis)
         ttc_avant = _ttc_avant(serializer.instance.devis)
+        from ..domain.lignes import lignes_livrees, verifier_livraisons
         with transaction.atomic():
+            livrees = lignes_livrees(serializer.instance.devis)
             self._sauver_sous_garde_t17(serializer, serializer.instance.devis)
+            verifier_livraisons(serializer.instance.devis, livrees)
             _retarifer_et_rebaser(serializer.instance.devis, comptes_avant,
                                   ttc_avant)
         # CJ2b / L-1V — voir perform_create ci-dessus (même raison : la ligne

@@ -11,6 +11,8 @@ prouvé par ``tests/golden/split_dm_rev.json``.
 """
 import logging
 
+from core.formats_fr import formater_montant_court
+
 logger = logging.getLogger("apps.ventes.services")
 
 
@@ -635,6 +637,27 @@ def _reprendre_aval(devis, ids, user):
     return bc, factures, sources
 
 
+def factures_a_crediter(devis, montant):
+    """Les factures qu'un avoir de ``montant`` TTC créditerait sur la vente de
+    ``devis`` : par le même calcul que son émission."""
+    from decimal import Decimal
+
+    from apps.ventes.domain.facturation_vente import _plan_credit_ecart
+    version, paniers = _version_acceptee_modifiee(devis), []
+    if version:
+        precedent, lignes, _date = version
+        paniers = [{'taux': p['taux'], 'base_ht': -p['base_ht'],
+                    'montant': -p['montant']}
+                   for p in _paniers_ecart_par_taux(precedent, devis, lignes)
+                   if p['base_ht'] < 0]
+    if not paniers:
+        taux = Decimal(str(devis.taux_tva))
+        ht = (montant / (1 + taux / 100)).quantize(Decimal('0.01'))
+        paniers = [{'taux': taux, 'base_ht': ht, 'montant': montant - ht}]
+    plan, _couvert = _plan_credit_ecart(devis, montant, paniers)
+    return [facture for facture, _ventilation in plan]
+
+
 def _version_acceptee_modifiee(devis):
     """APOD41 — la version ACCEPTÉE d'un devis modifié sur place, lue dans
     l'instantané que nomme ``etude_params.modifie_apres_acceptation`` : ``(copie
@@ -769,8 +792,8 @@ def rattacher_aval_financier_revision(devis, *, user=None,
     if reste == 0 or (encore_une_tranche and reste > 0):
         activity.log_devis_note(
             devis, user,
-            f'{nom} {ecart:.2f} MAD TTC porté par la suite de '
-            f"l'échéancier (reste à facturer {reste:.2f} MAD).")
+            f'{nom} {formater_montant_court(ecart)} TTC porté par la suite de '
+            f"l'échéancier (reste à facturer {formater_montant_court(reste)}).")
         return {'bc': bc, 'factures': factures, 'sources': sources,
                 'ecart_ttc': ecart, 'document': None}
 
@@ -785,8 +808,8 @@ def rattacher_aval_financier_revision(devis, *, user=None,
             # VNT64 — jamais un avoir d'écart sans confirmation (D-VNT-2).
             activity.log_devis_note(
                 devis, user,
-                f'{nom} {ecart:.2f} MAD TTC : avoir de '
-                f'{montant_ttc:.2f} MAD à confirmer (aucun avoir émis '
+                f'{nom} {formater_montant_court(ecart)} TTC : avoir de '
+                f'{formater_montant_court(montant_ttc)} à confirmer (aucun avoir émis '
                 'automatiquement).')
             resultat['avoir_a_confirmer'] = montant_ttc
             continue
@@ -809,7 +832,7 @@ def rattacher_aval_financier_revision(devis, *, user=None,
             activity.log_devis_note(
                 devis, user,
                 f'Facture complémentaire {document.reference} (brouillon) : '
-                f'{montant_ttc:.2f} MAD TTC — {suite}.')
+                f'{formater_montant_court(montant_ttc)} TTC — {suite}.')
         else:
             # ATOT45 — LE constructeur d'avoir d'écart (ATOT43) : plafond par
             # facture, répartition, statuts recalculés, ``avoir_cree``.
@@ -825,7 +848,7 @@ def rattacher_aval_financier_revision(devis, *, user=None,
                 taux_tva=taux)
             document = avoirs[0]
             activity.log_devis_note(devis, user, 'Avoir(s) ' + ', '.join(
-                f'{a.reference} : {a.montant_ttc:.2f} MAD TTC sur '
+                f'{a.reference} : {formater_montant_court(a.montant_ttc)} TTC sur '
                 f'{a.facture.reference}' for a in avoirs)
                 + f' — {suite}.')
         resultat['document'] = resultat['document'] or document

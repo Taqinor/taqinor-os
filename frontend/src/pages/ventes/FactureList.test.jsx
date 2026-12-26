@@ -61,6 +61,7 @@ vi.mock('../../api/uxviewsApi', async () =>
   (await import('../../test/mocksVentesEcrans.js')).uxviewsApiVide({ id: 1, ecran: 'ventes.factures' }))
 
 import FactureList from './FactureList'
+import { confirmationEmission } from '../../features/ventes/confirmationEmission'
 import ventesApi from '../../api/ventesApi'
 import parametresApi from '../../api/parametresApi'
 import uxviewsApi from '../../api/uxviewsApi'
@@ -719,5 +720,17 @@ describe('FactureList — VNT46 : annuler / supprimer / reçu par paiement', () 
     expect(boutons).toHaveLength(1)
     await user.click(boutons[0])
     await waitFor(() => expect(ventesApi.recuPdfPaiement).toHaveBeenCalledWith(31))
+  })
+})
+
+describe('confirmation d’émission', () => {
+  it('annonce un numéro à un brouillon sans numéro', () => {
+    expect(confirmationEmission({ reference: 'BROUILLON-4', total_ttc: '100' }))
+      .toContain('Un numéro légal lui sera attribué.')
+  })
+  it('n’en annonce aucun à une facture qui a déjà le sien', () => {
+    const texte = confirmationEmission({ reference: 'FAC-202610-0004', total_ttc: '100' })
+    expect(texte).not.toContain('sera attribué')
+    expect(texte).toContain('Elle garde son numéro FAC-202610-0004.')
   })
 })

@@ -847,7 +847,7 @@ export default function DevisRow({ d, ctx }) {
                 <DropdownMenuItem
                   destructive
                   disabled={deletingId === d.id}
-                  onSelect={(e) => { e.preventDefault(); handleDelete(d) }}
+                  onSelect={() => handleDelete(d)}
                 >
                   Supprimer
                 </DropdownMenuItem>

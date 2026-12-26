@@ -1,11 +1,8 @@
 """Textes libres du SAV écrits ou lus hors sérialiseur (``core.texte_libre``) :
 notes de checklist, feuille de maintenance, historique, recherche."""
-from django.db.models import Q
-from rest_framework.filters import SearchFilter
-
 from core.montants_ecrits import portees
 from core.texte_libre import (
-    MENTION, ecrire, est_auteur, lecteur, masque, noter_ignore, sans_montant,
+    ecrire, est_auteur, lecteur, masque, noter_ignore, sans_montant,
 )
 
 TYPES_STRUCTURES = ('nombre', 'mesure', 'case')
@@ -90,36 +87,3 @@ def ecrire_valeurs(feuille, nouvelles, request):
                     None if ancien is None else str(ancien), str(nouveau or ''))
     feuille.valeurs = valeurs
     feuille.save(update_fields=['valeurs'])
-
-
-def _montre(texte, terme):
-    return terme.casefold() in texte.replace(MENTION, ' ').casefold()
-
-
-class RechercheSansMontant(SearchFilter):
-    """``?search=`` d'une liste de tickets : pour un compte sans les montants
-    de vente, un ticket trouvé par le seul montant écrit dans sa description
-    n'est pas rendu (la recherche dirait le montant). L'auteur du texte, qui
-    le lit en clair, le retrouve."""
-
-    def _trouve_par_un_montant(self, ticket, terme, user):
-        return (not _montre(sans_montant(ticket.description, user), terme)
-                and not est_auteur(ticket, 'description', user))
-
-    def filter_queryset(self, request, queryset, view):
-        trouves = super().filter_queryset(request, queryset, view)
-        termes = self.get_search_terms(request)
-        if not termes or not masque(request.user):
-            return trouves
-        autres = [c for c in self.get_search_fields(view, request) if c != 'description']
-        fiches = (trouves.select_related(None).prefetch_related(None).order_by()
-                  .only('pk', 'description', 'created_by'))
-        caches = set()
-        for terme in termes:
-            ailleurs = Q()
-            for champ in autres:
-                ailleurs |= Q(**{f'{champ}__icontains': terme})
-            caches.update(
-                t.pk for t in fiches.filter(description__icontains=terme).exclude(ailleurs)
-                if portees(t.description) and self._trouve_par_un_montant(t, terme, request.user))
-        return trouves.exclude(pk__in=caches) if caches else trouves
