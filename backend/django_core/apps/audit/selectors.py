@@ -21,6 +21,18 @@ from django.contrib.contenttypes.models import ContentType
 from .models import AuditLog
 
 
+def lignes_de(instance, action):
+    """Lignes du journal d'UN objet, dans sa société, dans l'ordre d'écriture.
+
+    Lu à travers ``core.audit_registry.lignes`` par les apps qui ne peuvent
+    pas importer ``apps.audit``."""
+    return AuditLog.objects.filter(
+        company_id=instance.company_id, action=action,
+        content_type=ContentType.objects.get_for_model(instance),
+        object_id=str(instance.pk),
+    ).select_related('user').order_by('timestamp', 'pk')
+
+
 def reconstruct_as_of(instance_or_ct, object_id=None, dt=None, *, company=None):
     """Reconstruit les valeurs de champs suivis d'un objet à la date ``dt``.
 

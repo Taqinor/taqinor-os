@@ -11,11 +11,10 @@ Une preuve ne vaut que si son auteur est l'employé lui-même, dans sa société
 après l'accord. Rien ici ne coche à la demande de l'employé. « Nouveau » se
 calcule et ne s'enregistre jamais : la coche d'origine reste en base.
 """
-from django.contrib.contenttypes.models import ContentType
 from django.db.models import F
 from django.utils import timezone
 
-from apps.audit.models import AuditLog
+from core import audit_registry
 from core.events import abonne_best_effort
 from core.feature_flags import module_actif, modules_desactives
 
@@ -190,11 +189,7 @@ def compte(user):
 
 def journal_de(accord, action):
     """``(ligne du journal, changement)`` de cet accord, dans l'ordre."""
-    lignes = AuditLog.objects.filter(
-        company_id=accord.company_id, action=action,
-        content_type=ContentType.objects.get_for_model(PriseEnMainAccord),
-        object_id=str(accord.pk)).select_related('user')
-    for ligne in lignes.order_by('timestamp', 'pk'):
+    for ligne in audit_registry.lignes(accord, action):
         for champ in ligne.changes or ():
             yield ligne, champ
 
@@ -206,7 +201,7 @@ def mots_de(accord):
                 'auteur': auteur and nom_de(auteur)}
 
     mots = []
-    for ligne, champ in journal_de(accord, AuditLog.Action.UPDATE):
+    for ligne, champ in journal_de(accord, 'update'):
         if champ.get('field') != CHAMP_MOT:
             continue
         if champ['new']:
@@ -222,7 +217,7 @@ def mots_de(accord):
 def relances_de(accord):
     """Les rappels partis, lus au journal : le dernier envoi par geste."""
     derniers = {}
-    for ligne, champ in journal_de(accord, AuditLog.Action.NOTIFY):
+    for ligne, champ in journal_de(accord, 'notify'):
         if champ.get('field') == CHAMP_RELANCE:
             derniers[champ['new']] = (
                 heure(ligne.timestamp), ligne.user and nom_de(ligne.user))
