@@ -272,11 +272,11 @@ class RoutesFermeesTests(TestCase):
         for suffixe in ("1/masquer/", "1/demasquer/"):
             self.assertEqual(self.api.post(base + suffixe).status_code, 404)
 
-    def test_item_deja_masque_reste_absent_de_la_checklist(self):
-        """Le réglage posé avant PEM51 reste respecté (aucune donnée touchée)."""
+    def test_ancien_masquage_ignore_a_la_lecture(self):
+        """Plus aucun écran ne défait un masquage : tout redevient visible."""
         item = OnboardingChecklistItem.objects.create(
             company=None, key="item-51", libelle="Masqué", ordre=900)
         item.masque_pour.add(self.company)
         r = self.api.get("/api/django/onboarding/progress/")
         self.assertEqual(r.status_code, 200)
-        self.assertNotIn("item-51", [i["key"] for i in r.data["items"]])
+        self.assertIn("item-51", [i["key"] for i in r.data["items"]])

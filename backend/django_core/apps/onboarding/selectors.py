@@ -28,17 +28,12 @@ def checklist_pour_utilisateur(company, user):
     jalon, ex. configurer_societe/import_clients/inviter_coequipier)."""
     from .models import OnboardingChecklistItem, OnboardingProgress
     role_nom = _role_nom(user)
-    # NTDMO28 — un item masqué PAR CETTE société (table de jonction
-    # ``masque_pour``) n'apparaît jamais dans SA checklist, mais reste
-    # inchangé pour toute autre société (jamais supprimé du catalogue).
-    masques = set()
-    if company is not None:
-        masques = set(
-            OnboardingChecklistItem.objects.filter(masque_pour=company)
-            .values_list('id', flat=True))
+    # PEM51 — l'ancien masquage par société (``masque_pour``) n'est plus lu :
+    # plus aucun écran ne permet de le défaire, donc tout est visible (la
+    # donnée reste en base, sans migration).
     items = [
         it for it in OnboardingChecklistItem.objects.filter(actif=True)
-        if it.concerne_role(role_nom) and it.id not in masques
+        if it.concerne_role(role_nom)
     ]
     progress = {
         p.item_id: p for p in OnboardingProgress.objects.filter(
