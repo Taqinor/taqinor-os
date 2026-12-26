@@ -7,6 +7,9 @@ premier envoi répond ``Depassement`` (409, ``code=depassement``, rien n'est
 from rest_framework import status
 from rest_framework.exceptions import APIException
 
+from .camionnettes_chargees import autres_chantiers
+from .droits_gestes import chantiers_lus
+
 
 class Depassement(APIException):
     """409 — le geste dépasse ce qui est libre ; à renvoyer confirmé.
@@ -20,8 +23,10 @@ class Depassement(APIException):
     def __init__(self, lignes):
         n = len(lignes)
         sujet = '1 article dépasse' if n == 1 else f'{n} articles dépassent'
-        super().__init__(f'{sujet} ce qui est libre.', code='depassement')
-        self.detail = {'detail': f'{sujet} ce qui est libre.', 'code': 'depassement', 'lignes': lignes}
+        demande = all(isinstance(ligne, LigneAuDelaDuBesoin) for ligne in lignes)
+        phrase = f'{sujet} {"ce que le chantier demande" if demande else "ce qui est libre"}.'
+        super().__init__(phrase, code='depassement')
+        self.detail = {'detail': phrase, 'code': 'depassement', 'lignes': lignes}
 
 
 def inscrire_point(*, company, type, message, produit, quantite, user, emplacement=None,
@@ -34,14 +39,15 @@ def inscrire_point(*, company, type, message, produit, quantite, user, emplaceme
         ligne_geste=ligne_geste, mouvement=mouvement, reception=reception)
 
 
-def depassements(company, demandes, emplacement=None, installation=None):
+def depassements(company, demandes, emplacement=None, installation=None, lecteur=None):
     """Les articles demandés au-delà de ce qui est libre, forme du 409.
 
     ``demandes`` : ``{produit (verrouillé): quantité}``. Libre pour CE geste =
     disponible + ce qui est promis à CE chantier − ce qu'il a déjà chargé
     ailleurs − ce que les autres ont chargé sans promesse ; jamais plus que ce
     que le lieu de départ contient, moins ce que cette camionnette porte pour
-    d'autres chantiers. Liste vide : rien ne dépasse."""
+    d'autres chantiers. Liste vide : rien ne dépasse. ``lecteur`` : les phrases
+    taisent les chantiers qu'il ne lit pas."""
     from .camionnettes_chargees import charge_pour_les_autres, charge_sans_promesse, dont_charges_pour
     from .lieux import quantite_du_lieu
     from .profil_article import poser_noms_courts
@@ -51,6 +57,7 @@ def depassements(company, demandes, emplacement=None, installation=None):
     deja = _deja_charge_ailleurs(company, installation, emplacement)
     pour_les_autres = charge_pour_les_autres(company, demandes, emplacement, installation)
     sans_promesse = charge_sans_promesse(company, demandes, installation)
+    hors_besoin = _au_dela_du_besoin(company, demandes, emplacement, installation)
     lignes = []
     for produit, demande in demandes.items():
         mots = quantites(produit)
@@ -59,17 +66,58 @@ def depassements(company, demandes, emplacement=None, installation=None):
         libre = max(mots.disponible + propres.get(produit.pk, 0) - deja.get(produit.pk, 0)
                     - sans_promesse.get(produit.pk, 0), 0)
         a_prendre = max(au_lieu - sum(autres.values()), 0)
-        if demande <= min(libre, a_prendre):
+        libre_ici = demande <= min(libre, a_prendre)
+        besoin = hors_besoin.get(produit.pk)
+        if libre_ici and besoin is None:
             continue
-        promis_a = _promis_aux_autres(company, produit, installation)
+        promis_a = _promis_aux_autres(company, produit, installation, lecteur)
         phrase = _phrase(demande, au_lieu, libre, emplacement, promis_a)
         if autres and demande > a_prendre:
             phrase = (f'« {emplacement.nom} » en compte {au_lieu}, '
-                      f'dont {dont_charges_pour(company, autres)}.')
-        lignes.append({
+                      f'dont {dont_charges_pour(company, autres, lecteur)}.')
+        ligne = {
             'produit_id': produit.pk, 'nom': produit.nom, 'demande': demande, 'au_lieu': au_lieu,
-            'disponible': min(libre, a_prendre) if autres else libre, 'promis_a': promis_a, 'message': phrase})
+            'disponible': min(libre, a_prendre) if autres else libre, 'promis_a': promis_a, 'message': phrase}
+        if besoin is not None:
+            reste, deja_dit = besoin
+            ligne = LigneAuDelaDuBesoin(ligne, disponible=min(ligne['disponible'], reste),
+                                        message=deja_dit if libre_ici else f'{deja_dit} {phrase}')
+        lignes.append(ligne)
     return poser_noms_courts(company, lignes)
+
+
+class LigneAuDelaDuBesoin(dict):
+    """Une ligne de dépassement du besoin du chantier : même forme servie."""
+
+
+def _au_dela_du_besoin(company, demandes, emplacement, installation):
+    """``{article: (ce que le chantier peut encore prendre, la phrase)}`` des
+    articles de son besoin que ce geste ferait dépasser : encore en camionnette
+    hors du lieu de départ, plus posé ou sorti, plus la demande."""
+    if installation is None:
+        return {}
+    from apps.installations.selectors_promesses import besoins_du_chantier
+    from .bilan_chantier import bilans
+    besoins = besoins_du_chantier(installation, [produit.pk for produit in demandes])
+    if not besoins:
+        return {}
+    charges = {}
+    for ligne in bilans(company, [installation])[installation.pk]:
+        if emplacement is None or ligne['emplacement'].pk != emplacement.pk:
+            charges[ligne['produit'].pk] = charges.get(ligne['produit'].pk, 0) + ligne['a_rendre']
+    trop = {}
+    for produit, demande in demandes.items():
+        if produit.pk not in besoins:
+            continue
+        promis, sorti = besoins[produit.pk]
+        charge = charges.get(produit.pk, 0)
+        if charge + demande <= promis:
+            continue
+        verbe = 'chargé ou sorti' if sorti else 'chargé'
+        phrase = (f'Déjà {verbe} pour ce chantier : {charge + sorti} sur {promis + sorti}.' if charge + sorti
+                  else f'Ce chantier n’en demande que {promis}.')
+        trop[produit.pk] = (max(promis - charge, 0), phrase)
+    return trop
 
 
 def _deja_charge_ailleurs(company, installation, emplacement):
@@ -92,7 +140,9 @@ def _phrase(demande, au_lieu, libre, emplacement, promis_a):
         lieu = f'« {emplacement.nom} »' if emplacement is not None else 'Le stock'
         return f'{lieu} en compte {au_lieu}.'
     reste = reste_de_libre(libre)
-    noms = [p['nom'] for p in promis_a]
+    noms = [p['nom'] for p in promis_a if p['nom'] != autres_chantiers(1)]
+    if len(noms) < len(promis_a):
+        noms.append(autres_chantiers(len(promis_a) - len(noms)))
     if not noms:
         return f'{reste}.'
     suite = noms[0] if len(noms) == 1 else f'{", ".join(noms[:-1])} et {noms[-1]}'
@@ -105,11 +155,13 @@ def reste_de_libre(libre, passe=False):
     return {0: f'{debut} aucun de libre', 1: f'{debut} qu’un de libre'}.get(libre, f'{debut} que {libre} de libres')
 
 
-def _promis_aux_autres(company, produit, installation):
+def _promis_aux_autres(company, produit, installation, lecteur):
     """Les autres chantiers qui attendent cet article, la pose la plus proche d'abord."""
     from .selectors_promis import promis_a
-    return [{cle: p[cle] for cle in ('installation_id', 'nom', 'quantite', 'date_pose')}
-            for p in promis_a(company, produit) if p['installation_id'] != getattr(installation, 'pk', None)]
+    promis = [{cle: p[cle] for cle in ('installation_id', 'nom', 'quantite', 'date_pose')}
+              for p in promis_a(company, produit) if p['installation_id'] != getattr(installation, 'pk', None)]
+    lus = chantiers_lus(company, lecteur, [p['installation_id'] for p in promis])
+    return [p if p['installation_id'] in lus else {**p, 'nom': autres_chantiers(1)} for p in promis]
 
 
 def points_visibles(user):

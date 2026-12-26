@@ -16,6 +16,7 @@ Run :
         apps.ventes.tests.test_qjr126_multi_villa_option -v 2
 """
 from decimal import Decimal
+from unittest import mock
 
 from django.test import SimpleTestCase, TestCase
 
@@ -94,12 +95,13 @@ class TestAucunZeroImprime(SimpleTestCase):
     """Un total manquant s'OMET — il ne s'écrit pas « 0 MAD »."""
 
     def _rendu(self, mv):
-        ancien = moteur.MULTI_VILLA
-        moteur.MULTI_VILLA = mv
-        try:
+        # La langue est un état de module du moteur : un rendu arabe joué avant
+        # dans le même processus la laisserait en place. On la pose ici.
+        repli = moteur.i18n_labels.LANGUE_DE_REPLI
+        with mock.patch.multiple(
+                moteur, MULTI_VILLA=mv, LANGUE_SORTIE=repli,
+                LIBELLES_DOC=moteur.i18n_labels.libelles(repli)):
             return moteur._multi_villa_html()
-        finally:
-            moteur.MULTI_VILLA = ancien
 
     def test_grand_total_manquant_omet_la_ligne(self):
         html = self._rendu({

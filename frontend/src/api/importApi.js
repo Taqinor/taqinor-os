@@ -14,7 +14,8 @@ const importApi = {
     // annoncer les écrasements : on lui envoie donc le même mode/garde-fou.
     if (options.mode) fd.append('mode', options.mode)
     if (options.ecraser) fd.append('ecraser', 'true')
-    return api.post('/imports/dry-run/', fd)
+    // `muet` : l'écran dit lui-même l'échec, sans le message global.
+    return api.post('/imports/dry-run/', fd, options.muet ? { suppressErrorToast: true } : undefined)
   },
   commit: (file, target, options = {}) => {
     const fd = new FormData()

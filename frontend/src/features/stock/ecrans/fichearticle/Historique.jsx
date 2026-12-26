@@ -6,7 +6,8 @@ import { EtatLecture } from '../../commun/Pieces'
 import { quantite } from '../../commun/mots'
 import useEnvois from '../../commun/useEnvois'
 import Icone from '../../dessin/Icone'
-import { geste } from './donnees'
+import { useConfirmation } from '../../useConfirmation'
+import { geste, mouvementInverse } from './donnees'
 import { makeOpId } from '../../../../lib/offlineOutbox'
 
 const adresseAnnuler = (cle) => {
@@ -22,6 +23,7 @@ export default function Historique({ produitId, lecture, peutAnnuler, apresEcrit
   const cles = useRef(new Map())
   const [envoi, setEnvoi] = useState(null)
   const suivies = useRef(new Set())
+  const [confirmer, dialogue] = useConfirmation()
 
   // Une annulation gardée qui quitte la file (partie ou refusée) : l'article se relit.
   useEffect(() => {
@@ -60,6 +62,14 @@ export default function Historique({ produitId, lecture, peutAnnuler, apresEcrit
     }
   }
 
+  // Le mouvement inverse se montre avant de s'écrire.
+  const demander = async (e) => {
+    const oui = await confirmer({
+      title: 'Annuler ce geste ?', description: mouvementInverse(e) || undefined, confirmLabel: 'Annuler', cancelLabel: 'Garder',
+    })
+    if (oui) annuler(e.cle)
+  }
+
   return (
     <section className="sfi-carte sfi-histo" aria-label="Historique">
       <header><h2>Historique</h2><span>du plus récent au plus ancien</span></header>
@@ -81,7 +91,7 @@ export default function Historique({ produitId, lecture, peutAnnuler, apresEcrit
                   {g.lignes.map((l) => <p key={l}>{l}</p>)}
                   {attend && <p role="status">Annulation gardée sur cet appareil, elle partira au retour du réseau.</p>}
                   {!attend && peutAnnuler(e) && e.annulable && !e.annulee_par && (
-                    <button type="button" disabled={ici?.encours} onClick={() => annuler(e.cle)}>
+                    <button type="button" disabled={ici?.encours} onClick={() => demander(e)}>
                       <Icone nom="retour" taille={17} />Annuler
                     </button>
                   )}
@@ -98,6 +108,7 @@ export default function Historique({ produitId, lecture, peutAnnuler, apresEcrit
       <Link className="sfi-histo__tout" to={`/stock/mouvements?article=${produitId}`}>
         Tout l&apos;historique<Icone nom="droite" taille={16} />
       </Link>
+      {dialogue}
     </section>
   )
 }

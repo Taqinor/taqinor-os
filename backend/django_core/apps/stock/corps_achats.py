@@ -71,8 +71,8 @@ class BcfReviserLigneCorps(serializers.Serializer):
     id = EntierStrict(required=False, min_value=1, max_value=ID_MAX)
     quantite = EntierStrict(required=False, min_value=1, max_value=ID_MAX)
     designation = ChaineStricte(required=False, allow_blank=True, max_length=255)
-    prix_achat_unitaire = DecimalSouple(required=False, max_digits=10, decimal_places=2)
-    prix_achat_unitaire_devise = DecimalSouple(required=False, max_digits=12, decimal_places=2)
+    prix_achat_unitaire = DecimalSouple(required=False, min_value=0, max_digits=10, decimal_places=2)
+    prix_achat_unitaire_devise = DecimalSouple(required=False, min_value=0, max_digits=12, decimal_places=2)
 
 
 class BcfReviserCorps(serializers.Serializer):
@@ -140,13 +140,26 @@ class ProduitDecoupeCorps(serializers.Serializer):
     lot_source = EntierStrict(required=False, allow_null=True, min_value=1, max_value=ID_MAX)
 
 
+class AbimesCorps(serializers.Serializer):
+    """ASTK291 — l'abîmé d'une ligne reçue (jamais en stock), en unités."""
+    quantite = EntierStrict(min_value=1, max_value=QUANTITE_MAX)
+    suite = serializers.ChoiceField(choices=['refuse', 'garde'])
+    attente = serializers.ChoiceField(
+        choices=['remplacement', 'avoir', 'remboursement', 'a_decider'])
+    numeros_serie = serializers.ListField(
+        child=ChaineStricte(max_length=100), required=False, allow_null=True)
+    note = ChaineStricte(required=False, allow_blank=True, allow_null=True, max_length=2000)
+
+
 class BcfRecevoirLigneCorps(serializers.Serializer):
     """Une réception de ``bons-commande-fournisseur/{id}/recevoir/`` : la ligne du
     BCF, la quantité (entière — de CONDITIONNEMENTS si un conditionnement est
     nommé, par id ou par code-barres scanné). Le schéma annonçait un objet libre
     (``{}`` = « Réception invalide ») et ``int()`` / ``Decimal()`` lisaient tout."""
     ligne = EntierStrict(min_value=1, max_value=ID_MAX)
-    quantite = EntierStrict(min_value=1, max_value=ID_MAX)
+    # ASTK291 — le BON état seulement : 0 quand tout est abîmé.
+    quantite = EntierStrict(min_value=0, max_value=ID_MAX)
+    abimes = AbimesCorps(required=False, allow_null=True)
     conditionnement = EntierStrict(required=False, allow_null=True, min_value=1, max_value=ID_MAX)
     conditionnement_code_barres = ChaineStricte(required=False, allow_null=True, allow_blank=True, max_length=64)
     # ACHT122 — séries et lot saisis à la réception rapide (mêmes champs que l'écran Réceptions).
@@ -155,6 +168,12 @@ class BcfRecevoirLigneCorps(serializers.Serializer):
     numero_lot = ChaineStricte(required=False, allow_null=True, allow_blank=True, max_length=100)
     # AAPV39 — péremption du lot reçu (FEFO, garde du périmé XSTK6).
     date_peremption = serializers.DateField(required=False, allow_null=True)
+
+    def validate(self, attrs):
+        if attrs['quantite'] == 0 and not attrs.get('abimes'):
+            raise serializers.ValidationError(
+                {'quantite': ['La quantité doit être positive.']})
+        return attrs
 
 
 class BcfRecevoirCorps(serializers.Serializer):

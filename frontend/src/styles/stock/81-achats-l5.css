@@ -50,6 +50,9 @@
 /* Quatre chiffres : l'unité passe sous le nombre, elle ne touche plus le bouton. */
 .stock-l5 .st-achats__saisie[data-long] .st-compteur__unite { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; text-align: center; font-size: 12px; line-height: 14px; pointer-events: none; }
 .stock-l5 .st-achats__saisie[data-long] .st-compteur input:has(+ .st-compteur__unite) { padding-bottom: 12px; }
+.stock-l5 .st-achats__ecarter { align-self: center; margin-bottom: 20px; min-height: 44px; padding: 0 4px; border: 0; border-radius: 12px; background: var(--st-surface-2); font: 600 12px/16px var(--st-police); color: var(--st-texte-2); cursor: pointer; }
+.stock-l5 .st-achats__ecartees li { min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 6px; font-size: 13px; line-height: 18px; color: var(--st-texte-3); }
+.stock-l5 .st-achats__ecartees .st-bouton { min-height: 44px; border-radius: 12px; font-size: 14px; font-weight: 600; }
 .stock-l5 .st-achats__total { min-height: 40px; display: flex; align-items: center; justify-content: space-between; border-top: 1px solid rgba(12, 19, 53, 0.09); font-size: 14px; font-weight: 600; }
 .stock-l5 .st-achats__total strong { font: 700 20px/28px var(--st-titre); letter-spacing: -0.02em; }
 .stock-l5 .st-achats__total strong small { font: 500 13px var(--st-police); letter-spacing: 0; color: var(--st-texte-3); }
@@ -99,6 +102,13 @@
 .stock-l5 .st-achats__factures h3 + .st-achats__somme { margin-top: 14px; font: 700 20px/28px var(--st-titre); color: var(--st-texte); }
 .stock-l5 .st-achats__somme small { margin-left: -3px; font: 500 13px var(--st-police); color: var(--st-texte-3); }
 .stock-l5 .st-achats__somme + p { margin-top: 4px; }
+.stock-l5 .st-achats__reclamation .st-achats__motif { -webkit-line-clamp: 2; }
+.stock-l5 .st-achats__reclamation .st-achats__attente { margin-top: 6px; font-size: 12px; }
+.stock-l5 .st-achats__numeros { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stock-l5 .st-achats__autres { align-self: flex-start; min-height: 24px; padding: 0; border: 0; background: none; font: 600 13px var(--st-police); color: var(--st-texte); text-decoration: underline; cursor: pointer; }
+.stock-l5 .st-achats__clore { margin-top: 6px; display: flex; gap: 8px; }
+.stock-l5 .st-achats__clore > * { flex: 1; }
+.stock-l5 .st-achats__clore + p { margin-top: 10px; }
 .stock-l5 .st-achats__motif { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .stock-l5 .st-achats__tuile .st-bouton { min-height: 44px; border-radius: 12px; font-size: 14px; font-weight: 600; }
 .stock-l5 .st-achats__barre { margin-top: 12px; box-sizing: border-box; min-height: 48px; padding: 2px; display: flex; gap: 2px; border-radius: 14px; background: var(--st-surface); box-shadow: var(--st-ombre); }
@@ -117,4 +127,5 @@
   .stock-l5 .st-achats__saisie .st-compteur input { font-size: 17px; }
   .stock-l5 .st-achats__saisie .st-compteur__unite { left: 0; margin-right: 0; }
   .stock-l5 .st-achats__nom strong { white-space: normal; }
+  .stock-l5 .st-achats__ecarter { grid-column: 8; justify-self: center; margin: 0 0 8px; padding: 0 12px; }
 }

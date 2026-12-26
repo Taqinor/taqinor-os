@@ -9,7 +9,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('installations', '0151_recette_constats_client'),
+        ('installations', '0152_serie_entrepot_statut_pose'),
         ('records', '0014_attachment_file_key_index'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]

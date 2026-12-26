@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { todayLocalIso } from '../../../lib/dateLocale'
+import { useIsAdmin } from '../../../hooks/useHasPermission'
 import { ActionBandeau, SousTitre } from '../coque/Bandeau'
 import { useCoqueStock } from '../coque/contexteCoque'
 import { lectures } from '../commun/api'
@@ -21,7 +22,9 @@ export default function Inventaire() {
   return useCoqueStock()?.telephone ? <CompterTelephone /> : <Bureau />
 }
 
-function Depart({ l, onCommencer, envoi, refus, aReprendre, horsLigne }) {
+const peutCompter = (l) => l.peut_compter !== false
+
+function Depart({ l, onCommencer, envoi, refus, aReprendre, horsLigne, premier }) {
   const dernier = l.dernier_comptage
   return (
     <section className="st-carte st-inv__depart" aria-label={`Compter : ${lieu(l.nom)}`}>
@@ -30,8 +33,10 @@ function Depart({ l, onCommencer, envoi, refus, aReprendre, horsLigne }) {
       <p>{dernier ? `Dernier comptage le ${jourCourt(dernier.date)}${dernier.par ? ` par ${dernier.par}` : ''}` : 'Jamais compté'}</p>
       {refus && <p className="st-inv__refus" role="alert">{refus}</p>}
       {aReprendre ? <Link className="st-bouton st-bouton--or" to={`/stock/inventaire?comptage=${aReprendre}`}>Reprendre ce comptage</Link>
+        : !peutCompter(l) ? <p>Vous ne comptez pas ce lieu.</p>
         : horsLigne ? <p>Sans réseau : une nouvelle feuille se crée avec le réseau.</p>
         : <button type="button" className="st-bouton st-bouton--or" disabled={envoi} onClick={() => onCommencer(l)}>Compter ce lieu</button>}
+      {premier && <Link className="st-bouton st-bouton--lien" to="/stock/demarrage">Démarrage guidé</Link>}
     </section>
   )
 }
@@ -45,10 +50,12 @@ function Choix({ lieux, auj, onChoisir, onFermer }) {
         {lieux.map((l) => (
           <li key={l.id}>
             <span><strong>{lieu(l.nom)}</strong><span>{textesLieu(l, auj, heure).filter(Boolean).join(' · ')}</span></span>
-            <button type="button" className="st-bouton st-bouton--contour" aria-label={`${l.comptage_en_cours ? 'Reprendre' : 'Compter'} : ${lieu(l.nom)}`}
-              onClick={() => onChoisir(l)}>
-              {l.comptage_en_cours ? 'Reprendre' : 'Compter'}
-            </button>
+            {!l.comptage_en_cours && !peutCompter(l) ? <span>Vous ne comptez pas ce lieu.</span> : (
+              <button type="button" className="st-bouton st-bouton--contour" aria-label={`${l.comptage_en_cours ? 'Reprendre' : 'Compter'} : ${lieu(l.nom)}`}
+                onClick={() => onChoisir(l)}>
+                {l.comptage_en_cours ? 'Reprendre' : 'Compter'}
+              </button>
+            )}
           </li>
         ))}
       </ul>
@@ -64,6 +71,7 @@ function Bureau() {
   const lieux = listeLieux.donnees ?? []
   const [lieuChoisi, setLieuChoisi] = useState(null)
   const creation = useCreation()
+  const admin = useIsAdmin()
 
   const demande = params.get('comptage')
   const enCours = lieux.find((l) => l.comptage_en_cours)
@@ -84,7 +92,7 @@ function Bureau() {
     if (vu.current?.id === id && vu.current.etat !== etat) relireLieux()
     vu.current = { id, etat }
   }, [id, etat, relireLieux])
-  const depart = id ? null : lieux.find((l) => l.id === lieuChoisi) ?? lieux[0] ?? null
+  const depart = id ? null : lieux.find((l) => l.id === lieuChoisi) ?? lieux.find(peutCompter) ?? lieux[0] ?? null
   const choisi = id ? session?.emplacement ?? null : depart?.id ?? null
 
   const choisir = (l) => {
@@ -102,6 +110,8 @@ function Bureau() {
   }
 
   const auj = todayLocalIso()
+  // Aucun lieu n'a encore été compté : le premier comptage mène aussi au démarrage guidé.
+  const premier = admin && lieux.length > 0 && lieux.every((l) => !l.dernier_comptage)
   return (
     <div className="st-inv">
       <SousTitre>{[jourEntier(auj), chiffresDe(comptage.lueA ?? listeLieux.lueA)].filter(Boolean).join(' · ')}</SousTitre>
@@ -114,8 +124,8 @@ function Bureau() {
           <EtatLecture chargement={listeLieux.chargement && !listeLieux.donnees} erreur={listeLieux.erreur} relire={listeLieux.relire}
             vide={listeLieux.donnees && !lieux.length && !id ? 'Aucun lieu à compter.' : null} />
           {id && <EtatLecture chargement={comptage.chargement} erreur={comptage.erreur} relire={comptage.relire} />}
-          {session && <><Feuille key={session.id} comptage={comptage} /><Ecarts key={`e${session.id}`} comptage={comptage} /></>}
-          {depart && <Depart l={depart} onCommencer={commencer} envoi={creation.envoi} refus={creation.refus} aReprendre={creation.aReprendre} horsLigne={creation.horsLigne} />}
+          {session && <><Feuille key={session.id} comptage={comptage} premier={premier} /><Ecarts key={`e${session.id}`} comptage={comptage} /></>}
+          {depart && <Depart l={depart} onCommencer={commencer} envoi={creation.envoi} refus={creation.refus} aReprendre={creation.aReprendre} horsLigne={creation.horsLigne} premier={premier && !session} />}
         </>}
       </div>
     </div>
