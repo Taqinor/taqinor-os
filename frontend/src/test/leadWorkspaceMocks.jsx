@@ -81,6 +81,7 @@ export function crmApiSections(surcharge = {}) {
       createLead: vi.fn(() => Promise.resolve({ data: { id: 1 } })),
       // MRY15 — SectionPipeline (rendu réel) monte CadenceFrise en mode édition.
       getRelanceEtapesLead: vi.fn(() => Promise.resolve({ data: { count: 0, results: [] } })),
+      getMessagePremiereTouche: vi.fn(() => Promise.resolve({ data: {} })),
       // VT13 — SectionSite monte TraceToitClient, qui lit la photo-toit du lead.
       getLeadPhotoToit: vi.fn(() => Promise.resolve({ data: { visite_id: null, url: null, texture_calage: null } })),
       villeStatut: vi.fn(() => Promise.resolve({ data: { statut: 'connue' } })),
@@ -106,6 +107,7 @@ export function crmApiLeadWorkspace(surcharge = {}) {
       getLeadJalonsDevis: vi.fn(() => Promise.resolve({ data: { results: [] } })),
       // SectionPipeline lit la cadence du lead (cadence active ?) au montage.
       getRelanceEtapesLead: vi.fn(() => Promise.resolve({ data: { count: 0, results: [] } })),
+      getMessagePremiereTouche: vi.fn(() => Promise.resolve({ data: {} })),
       whatsappDevis: vi.fn(() => Promise.resolve({ data: {} })),
       logInteraction: vi.fn(() => Promise.resolve({ data: {} })),
       mergeLeads: vi.fn(() => Promise.resolve({ data: {} })),
