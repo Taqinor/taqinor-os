@@ -156,7 +156,8 @@ class ProduitOuMontantTests(SimpleTestCase):
         ('TOTAL51 900 DH', 'TOTAL[x]', ''), ('soit 51 900 DH', 'soit [x]', ''),
         ('MC4 900 DH', 'MC4 [x]', 'MC4'), ('Disjoncteur C16 900 DH', 'Disjoncteur C16 [x]', 'Disjoncteur C16'),
         # P46-03 : une quantité n'est jamais réservée au bureau ; la somme, si.
-        ('Il manque 1 800', 'Il manque 1 800', 'Il manque 1 800'),
+        # Sans objet nommé, des milliers sont une somme (fondateur, 26/12/2026).
+        ('Il manque 1 800', 'Il manque [x]', 'Il manque'),
         ('Il manque 1 800 m de câble', 'Il manque 1 800 m de câble', 'Il manque 1 800 m de câble'),
         ('Reste 1 800 boulon à poser', 'Reste 1 800 boulon à poser', 'Reste 1 800 boulon à poser'),
         ('Il manque 1 800 DH', 'Il manque [x]', 'Il manque'),
@@ -376,28 +377,36 @@ CRITIQUE = [
     ('la dhs', False),
 ]
 
-#: Montants SANS devise que la règle laisse lisibles, et pourquoi.
-LIMITES_CONNUES = {}
+#: Montants SANS devise que la règle laisse lisibles, et pourquoi : la même
+#: phrase peut dire une quantité ou un repère, qu'on ne cache jamais.
+LIMITES_CONNUES = {
+    'Location nacelle 900': "aucun mot d'argent : 900 peut être un modèle de nacelle",
+    'Il manque 300': 'trois chiffres sans objet : aussi bien 300 vis',
+    'Coffret posé, il manque 1 800': 'un matériel est nommé avant : le nombre peut le compter',
+    'Montant 1250': "« montant » est aussi une pièce de structure, 1250 sa cote",
+    'Laisser 300 à Karim': "la personne n'est pas nommée par son rôle (gardien, client…)",
+    'Demande 1 500 pour le passage': "« demander » n'est pas un verbe d'argent ici",
+}
 
 
 class TableDeLaCritiqueTests(SimpleTestCase):
     def test_table(self):
         self.assertEqual(len(CRITIQUE), 140)
-        self.assertLessEqual(len(LIMITES_CONNUES), 10)
-        phrases = {phrase for phrase, _ in CRITIQUE}
         for phrase, masquee in CRITIQUE:
             with self.subTest(phrase=phrase):
                 pris = bool(M.portees(phrase))
-                if phrase in LIMITES_CONNUES:
-                    # Une limite connue est une phrase à masquer, sans devise, qui ne l'est pas.
-                    self.assertTrue(masquee)
-                    self.assertFalse(pris, 'limite levée : la retirer de LIMITES_CONNUES')
-                    self.assertFalse(M.AVEC_DEVISE.search(phrase))
-                else:
-                    self.assertEqual(pris, masquee)
+                self.assertEqual(pris, masquee)
                 if not pris:
                     self.assertEqual(M.sans_montant(phrase, '[#]', expression=True), phrase)
-        self.assertLessEqual(set(LIMITES_CONNUES), phrases)
+
+    def test_les_limites_connues_echappent_encore(self):
+        self.assertLessEqual(len(LIMITES_CONNUES), 10)
+        self.assertFalse(set(LIMITES_CONNUES) & {phrase for phrase, _ in CRITIQUE})
+        for phrase, raison in LIMITES_CONNUES.items():
+            with self.subTest(phrase=phrase):
+                self.assertTrue(raison)
+                self.assertEqual(M.portees(phrase), [], 'limite levée : la retirer de LIMITES_CONNUES')
+                self.assertFalse(M.AVEC_DEVISE.search(phrase))
 
 
 #: Contre-vérification du 24/12 (R3) — phrases HORS de celles sur lesquelles
@@ -533,6 +542,10 @@ SOMMES_SANS_DEVISE = [
     ('retenue, après discussion avec le client, de 900', 'retenue, après discussion avec le client, de [x]'),
     ('Retenue, vue avec Karim, de 1 200', 'Retenue, vue avec Karim, de [x]'),
     ('retenue de 900 appliqués', 'retenue de [x] appliqués'), ('Retenue de 450 déduits', 'Retenue de [x] déduits'),
+    ('Il manque 1 800', 'Il manque [x]'),
+    ('Client vu ce matin. Il manque 1 800.', 'Client vu ce matin. Il manque [x].'),
+    ('il manque encore 12 500, à revoir avec lui', 'il manque encore [x], à revoir avec lui'),
+    ('Il nous manque 1 800', 'Il nous manque [x]'), ('IL MANQUE 1 800 !', 'IL MANQUE [x] !'),
     # Une gamme de matériel n'est pas un prix ; dans le doute, c'en est un.
     ('Coffret DH 63', 'Coffret DH 63'), ('Coffret DH 63 à refixer', 'Coffret DH 63 à refixer'),
     ('Coffret DH 63 pour le garage', 'Coffret DH 63 pour le garage'),
@@ -563,7 +576,9 @@ CHANTIER_SANS_MONTANT = [
     'Étiquettes : 18 autocollants appliqués', '2 couches appliquées', 'Joint appliqué sur 12 m',
     'Total 120 appliqués', 'Laisser 300 au voisinage',
     '3 enduits appliqués le 12/01/2027', '4 points accordés avec le voisin',
-    'Il manque 1 800', 'Il manque 1 800 vis', 'Il manque 12 crochets', 'Il manque 40 m de câble',
+    'Il manque 1 800 vis', 'Il manque 1 800 boulon', 'Il manque 1 800 m de câble', 'Vis : il manque 1 800',
+    'Vis M8 livrées. Il manque 1 800', 'Il manque 1 800, des vis et des boulons', 'Il manque 1 800 tuiles',
+    'Il manque 1 800 mm', 'Il manque 1 800 entre appuis', 'Il manque 12 crochets', 'Il manque 40 m de câble',
     'Il manque 2 disjoncteurs 16 A', 'Il manque la page 3 du plan', 'Il manque 300', 'Il manque 6 kWc sur le toit sud',
     'Coffret DH 63', 'Coffrets DH 63 à étiqueter', 'Armoire DH 125 au sous-sol', 'Sectionneur DH 40 côté DC',
     'Coffret DH 63 contre le mur', 'Coffret DH 63 remis en place', 'COFFRET DH 63', 'Coffret DC 1000 V',
@@ -583,8 +598,8 @@ CHANTIER_SANS_MONTANT = [
 
 
 class PhrasesQueLeDetecteurLaissaitPasserTests(SimpleTestCase):
-    """ACHT1922 — « Il manque 1 800 » reste lisible : une quantité (voir
-    ``ProduitOuMontantTests``)."""
+    """ACHT1922 — « Il manque 1 800 », sans objet nommé, est une somme ; dès
+    qu'un matériel est nommé, c'est une quantité, lue mot pour mot."""
 
     def test_les_sommes_partent_et_leurs_voisins_restent(self):
         for texte, attendu in SOMMES_SANS_DEVISE:

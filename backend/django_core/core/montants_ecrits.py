@@ -21,11 +21,13 @@ Ce qui est un montant :
 - un nombre nu suivi d'un verbe d'argent (« reste 4 500 à encaisser »), de
   « cash », « en espèces », « TTC » ou « HT » ;
 - un nombre que le mot d'argent annonce plus loin par deux-points, entre
-  parenthèses ou par « , soit » (« Coût des travaux du mur : 4 800 »).
+  parenthèses ou par « , soit » (« Coût des travaux du mur : 4 800 ») ;
+- des milliers que « il manque » laisse sans objet (« Il manque 1 800 »).
 Ce qui n'en est pas un : un mot d'argent SANS nombre introduit (« Prix du
 câble à revoir, rangée 3 panneau 12 ») ; « remise en état » (pas une remise
 d'argent) ; un nombre suivi d'un nom d'objet ou d'un mois (« avoir 3 câbles »,
-« doit poser 4 chevrons », « le 15 janvier ») ; « doit revenir le 15 » ; un
+« doit poser 4 chevrons », « le 15 janvier », « Il manque 1 800 vis »,
+« Vis : il manque 1 800 ») ; « doit revenir le 15 » ; un
 téléphone, même après « prix convenu » ; un MODÈLE de matériel (« Onduleur Deye
 12K », « Coffret DH 63 ») ; la RÉFÉRENCE collée devant un montant
 (« B51 900 DH » : 900 DH) ; « montant » pièce de structure
@@ -127,7 +129,7 @@ _DEBUT_DE_PROPOSITION = re.compile(r"[,;!?\n]|\.(?:\s|$)")
 _RANG = re.compile(
     r"(?:\b(?:semaine|rang[ée]e|panneau|[ée]tage|lot|phase|ligne|string|page|zone|num[ée]ro|pan|poste|pays|code"
     r"|r[ée]f[ée]rence|r[ée]f|bon|dossier)|n[°o]\.?)\s*$", re.IGNORECASE)
-_SIGLE = re.compile(r"\b(?!(?:DHS?|MAD|TTC|HT|EUR|USD|TVA|DE|DU|DES|LE|LA|UN)\b)([A-ZÀ-Ý]{2,})\s$")
+_SIGLE = re.compile(r"\b(?!(?:DHS?|MAD|TTC|HT|EUR|USD|TVA|DE|DU|DES|LE|LA|UN|MANQUE)\b)([A-ZÀ-Ý]{2,})\s$")
 #: Un petit nombre suivi de « du / de la / des » est un rang (« Tranche 2 du
 #: chantier », « Montant 3 du portique »).
 _RANG_DU = re.compile(r"\s+(?:du|des|de\s+la|de\s+l['’])\b", re.IGNORECASE)
@@ -165,6 +167,19 @@ _APPLIQUES = re.compile(r"\s+(?:appliqu[ée]e?s|d[ée]duite?s|accord[ée]e?s)\b"
 _FOURNITURE = re.compile(
     rf"[{_ESP}]+(?:boulon|[ée]crou|rondelle|cheville|cosse|connecteur|collier|tige|profil[ée]"
     r"|goulotte|m[èe]tre|rouleau|touret|carton|fusible)\b", re.IGNORECASE)
+#: ACHT1922 — « Il manque 1 800 » : des milliers séparés qui FINISSENT la
+#: proposition, sans objet, sont une somme (décision du fondateur, 26/12/2026).
+#: Un matériel nommé avant, ou dans la suite de la phrase, en fait une quantité
+#: (« Vis : il manque 1 800 », « Il manque 1 800, des vis ») ; « Il manque 300 » aussi.
+_MANQUE = re.compile(
+    rf"(?:^|[.;!?,\n])\s*(?:mais\s+|et\s+)?il\s+(?:nous\s+|me\s+|lui\s+)?manque\s+(?:encore\s+|toujours\s+)?"
+    rf"(?=\d{{1,3}}[{_ESP}]\d{{3}})", re.IGNORECASE)
+_SANS_SUITE = re.compile(r"\s*(?:$|[.,;!?)\n])")
+_MATERIEL = re.compile(
+    r"\b(?:vis|boulon|[ée]crou|rondelle|cheville|cosse|connecteur|collier|tige|profil[ée]|goulotte|m[èe]tre|rouleau"
+    r"|touret|carton|fusible|c[âa]ble|fil|tuile|rail|crochet|panneau|module|onduleur|batterie|coffret|disjoncteur"
+    r"|chevron|brique|parpaing|agrafe|clip|bride|gaine|tube|pi[èe]ce|mat[ée]riel|visserie|fixation|patte|[ée]querre"
+    r"|clou|joint|serre|embout|attache|lests?|plot|dalle|sac|ciment|quantit[ée]|stock)(?:s|x)?\b", re.IGNORECASE)
 #: Un téléphone n'est jamais un montant.
 _TELEPHONE = re.compile(r"(?:\+|00)?(?:212)?0?[5-8]\d{8}(?!\d)|0\d(?:[ .]\d\d){4}")
 _FIN_DE_PROPOSITION = re.compile(r"[;!?\n]|\.(?:\s|$)")
@@ -329,6 +344,13 @@ def portees(texte):
         m = _NU.match(texte, reste.end())
         if m and not _FOURNITURE.match(texte, m.end()) and _est_une_somme(texte, m):
             trouvees.append(m.span())
+    for manque in _MANQUE.finditer(texte):
+        m = _NU.match(texte, manque.end())
+        if m and _SANS_SUITE.match(texte, m.end()) and _est_une_somme(texte, m):
+            fin = _FIN_DE_PROPOSITION.search(texte, m.end())
+            if not (_MATERIEL.search(texte, 0, m.start())
+                    or _MATERIEL.search(texte, m.end(), fin.start() if fin else len(texte))):
+                trouvees.append(m.span())
     for _debut, fin in list(trouvees):
         sur = _SUR_TOTAL.match(texte, fin)
         m = sur and _NU.match(texte, sur.end())
