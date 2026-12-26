@@ -57,6 +57,7 @@ import { initPreferences } from '../../pages/preferences/prefs'
 // `nom_affichage` du TenantTheme de la société quand il est renseigné.
 // TCH123 — pastille ✓+ « tâches liées à cette fiche » : chargée à part, et seulement avec `taches_voir`.
 const PanneauAide = lazy(() => import('../../features/onboarding/priseEnMain/PanneauAide'))
+const AccesReferent = lazy(() => import('../../features/onboarding/priseEnMain/AccesReferent'))
 const BoutonTachesIci = lazy(() => import('../../features/taches/presence/BoutonTachesIci'))
 
 const PRODUCT_NAME = import.meta.env.VITE_PRODUCT_NAME || 'ERP'
@@ -227,6 +228,8 @@ export default function Header({ onMenu, priseEnMain }) {
         </div>
 
         <div className="header-cluster header-cluster-comm">
+          {/* PEM42 — l'entrée du référent ; rien s'il n'accompagne personne. */}
+          <Suspense fallback={null}><AccesReferent /></Suspense>
           {priseEnMain && (
             <button type="button" aria-expanded={aideOuverte} onClick={() => setAideOuverte((v) => !v)}
               className="min-h-11 min-w-11 cursor-pointer whitespace-nowrap rounded-xl border-0 bg-[#f5f4f0] px-3.5 text-sm font-semibold text-[#0c1335] aria-expanded:bg-[#0c1335] aria-expanded:text-white dark:bg-[#1a2350] dark:text-white">

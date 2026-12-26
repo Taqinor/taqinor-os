@@ -7,6 +7,7 @@ import { appGlyph } from '../../lib/apps/appGlyph'
 
 const SuiviDirecteurPage = lazy(() => import('./priseEnMain/SuiviDirecteurPage'))
 const ReglagesGestesPage = lazy(() => import('./priseEnMain/ReglagesGestesPage'))
+const ReferentPage = lazy(() => import('./priseEnMain/ReferentPage'))
 const FicheEmployePage = lazy(() => import('./priseEnMain/FicheEmployePage'))
 const BienvenuePage = lazy(() => import('./priseEnMain/BienvenuePage'))
 const PageGestes = lazy(() => import('./priseEnMain/PanneauAide').then((m) => ({ default: m.PageGestes })))
@@ -32,6 +33,7 @@ const config = {
   routes: [
     { path: '/prise-en-main', component: BienvenuePage },
     { path: '/prise-en-main/gestes', component: PageGestes },
+    { path: '/prise-en-main/suivi/:id', component: ReferentPage },
     { path: '/prises-en-main', component: SuiviDirecteurPage, ...GARDE },
     { path: '/prises-en-main/reglages', component: ReglagesGestesPage, ...GARDE },
     { path: '/prises-en-main/:id', component: FicheEmployePage, ...GARDE },

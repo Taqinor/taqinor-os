@@ -4,8 +4,11 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, MessageCircle, Phone, SquarePen, X } from 'lucide-react'
-import { BOUTON, JETONS, TITRE, aFaire } from './commun'
+import { BOUTON, JETONS, TITRE, aFaire, proposeAide } from './commun'
 import { remettrePlusTard, signalerOuverture } from './priseEnMainApi'
+
+// Ces gestes ont leur propre aide dans leur écran : pas une seconde ici.
+const POSEES_AILLEURS = new Set(['scanner_series'])
 
 // Les aides fermées restent fermées tant que l'application est ouverte.
 const fermees = new Set()
@@ -27,7 +30,7 @@ function pointDInsertion(repere) {
 
 // Le geste suivant d'abord, puis le premier à faire dont le repère est là.
 function choisir(donnees) {
-  const tous = donnees.paliers.flatMap((p) => p.gestes).filter(aFaire)
+  const tous = donnees.paliers.flatMap((p) => p.gestes).filter((g) => aFaire(g) && !POSEES_AILLEURS.has(g.cle))
   tous.sort((a, b) => Number(b.cle === donnees.geste_suivant) - Number(a.cle === donnees.geste_suivant))
   for (const geste of tous) {
     const repere = document.querySelector(`[data-aide="${geste.ancre}"]`)
@@ -62,7 +65,7 @@ export default function AidePosee({ donnees, ecran = '' }) {
   const [pose, setPose] = useState(null)
   const [muette, setMuette] = useState('') // écran sur lequel on a fermé
   const [plusTard, setPlusTard] = useState(false)
-  const actif = Boolean(donnees && !donnees.plus_tard_le && !plusTard && muette !== `${ecran}|`)
+  const actif = Boolean(donnees && proposeAide() && !donnees.plus_tard_le && !plusTard && muette !== `${ecran}|`)
 
   useEffect(() => {
     if (!actif) return undefined

@@ -2,10 +2,12 @@
    référent. La page « tous mes gestes » reprend le même panneau, palier par palier. */
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
-import { Check, MessageCircle, Minus, Phone, X } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, MessageCircle, Minus, Phone, Search, X } from 'lucide-react'
+import useEstTelephone from '../../../hooks/useEstTelephone'
 import { telHref, waHref } from '../../../lib/contactLinks'
 import {
-  BOUTON, JETONS, PANNEAU, TITRE, aFaire, chemin, heure, jour, prenomDe, useMoi,
+  BOUTON, JETONS, OR, PANNEAU, TITRE, aFaire, chemin, dateDite, estTechnicien, heure, jour, prenomDe,
+  proposeAide, reglerAide, useMoi,
 } from './commun'
 import { signalerOuverture } from './priseEnMainApi'
 
@@ -47,22 +49,23 @@ function Geste({ geste, courant, onAller }) {
   )
 }
 
-function Demander({ referent }) {
+function Demander({ referent, grand }) {
+  if (!referent) return <p className="m-0 mt-auto rounded-2xl bg-[var(--f)] p-4 text-[15px]">Pas de référent désigné : adressez-vous au Directeur.</p>
   const nom = prenomDe(referent.nom)
   const tel = telHref(referent.telephone)
   const wa = waHref(referent.telephone)
   return (
-    <div className="mt-auto flex flex-col gap-3 rounded-2xl bg-[var(--f)] p-4">
+    <div className={grand ? `${CARTE} flex flex-col gap-2` : 'mt-auto flex flex-col gap-3 rounded-2xl bg-[var(--f)] p-4'}>
       <div className="flex items-center gap-3">
         <span aria-hidden="true" className="flex size-10 flex-none items-center justify-center rounded-full bg-[var(--a)] text-[13px] font-bold text-[color:var(--at)]">{nom[0]}</span>
         <span>
-          <span className="block text-base font-semibold">Demander à {nom}</span>
-          <span className="block text-[13px] text-[color:var(--d)]">Votre référent</span>
+          <span className="block text-base font-semibold">{grand ? `Votre référent : ${nom}` : `Demander à ${nom}`}</span>
+          <span className="block text-[13px] text-[color:var(--d)]">{grand && referent.role ? referent.role : 'Votre référent'}</span>
         </span>
       </div>
       <div className="flex gap-2">
-        {tel && <a href={tel} aria-label={`Appeler ${nom}`} className={`${BOUTON} flex-1 bg-[var(--s)]`}><Phone size={15} aria-hidden="true" />Appeler</a>}
-        {wa && <a href={wa} target="_blank" rel="noreferrer" aria-label={`Écrire à ${nom} sur WhatsApp`} className={`${BOUTON} flex-1 bg-[var(--s)]`}><MessageCircle size={15} aria-hidden="true" />WhatsApp</a>}
+        {tel && <a href={tel} aria-label={`Appeler ${nom}`} className={`${BOUTON} flex-1 bg-[var(--s)] ${grand ? '!min-h-12 !border !border-solid !border-[rgba(12,19,53,0.14)] !bg-[var(--f)]' : ''}`}><Phone size={15} aria-hidden="true" />Appeler</a>}
+        {wa && <a href={wa} target="_blank" rel="noreferrer" aria-label={`Écrire à ${nom} sur WhatsApp`} className={`${BOUTON} flex-1 bg-[var(--s)] ${grand ? '!min-h-12 !border !border-solid !border-[rgba(12,19,53,0.14)] !bg-[var(--f)]' : ''}`}><MessageCircle size={15} aria-hidden="true" />WhatsApp</a>}
       </div>
     </div>
   )
@@ -74,7 +77,103 @@ const liste = (gestes, courant, onAller) => (
   </ul>
 )
 
+const CARTE = 'box-border rounded-[18px] bg-[var(--s)] p-3.5 shadow-[0_8px_24px_rgba(12,19,53,0.07)]'
+const SOUS_TITRE = 'm-0 mb-2 mt-5 text-[17px] font-semibold'
+const sansAccent = (t) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+
+/* PEM36 — la même aide en plein écran au téléphone (maquette `TelAide`). */
+function AideTelephone({ donnees, ecran, onFermer, croix }) {
+  const [cherche, setCherche] = useState('')
+  const [tout, setTout] = useState(false)
+  const [revu, setRevu] = useState(null)
+  const [propose, setPropose] = useState(proposeAide)
+  const garde = (g) => sansAccent(g.titre).includes(sansAccent(cherche.trim()))
+  const tous = donnees.paliers.flatMap((p) => p.gestes)
+  const ici = tous.filter((g) => surCetEcran(g, ecran) && aFaire(g) && garde(g))
+  const faits = tous.filter((g) => g.etat === 'fait' && garde(g)).sort((a, b) => String(b.fait_le).localeCompare(String(a.fait_le)))
+  const courant = ici.find((g) => g.cle === donnees.geste_suivant) ?? ici[0]
+  const aller = (g) => () => { Promise.resolve(signalerOuverture(g.cle)).catch(() => {}); onFermer() }
+  const autres = ici.filter((g) => g !== courant)
+  const basculer = () => { reglerAide(!propose); setPropose(!propose) }
+
+  return (
+    <aside aria-label="Aide" className={`${JETONS} fixed inset-0 z-[1210] overflow-y-auto bg-[var(--f)] text-[15px]`}>
+      <div className="sticky top-0 flex h-16 items-center gap-1 bg-[var(--s)] px-2">
+        <button ref={croix} type="button" aria-label="Fermer l’aide" onClick={onFermer} className={`${BOUTON} size-12 bg-transparent !px-0`}><ChevronLeft size={24} aria-hidden="true" /></button>
+        <h2 className={`${TITRE} flex-1 text-[22px] font-semibold`}>Aide</h2>
+        {estTechnicien(donnees) && <Link to="/ma-journee" onClick={onFermer} className="inline-flex min-h-12 items-center px-2 font-semibold text-[color:var(--info)]">Ma journée</Link>}
+      </div>
+      <div className="flex flex-col px-4 pb-8 pt-3">
+        <label className="flex h-12 items-center gap-2 rounded-xl border-2 border-solid border-[rgba(12,19,53,0.2)] bg-[var(--s)] px-3">
+          <Search size={18} aria-hidden="true" />
+          <input type="search" aria-label="Chercher un geste" placeholder="Chercher un geste" value={cherche} onChange={(e) => setCherche(e.target.value)}
+            className="min-w-0 flex-1 border-0 bg-transparent text-base text-[color:var(--e)] outline-none" />
+        </label>
+        <h3 className={SOUS_TITRE}>Les gestes de cet écran</h3>
+        {courant ? (
+          <div className={CARTE}>
+            <p className="m-0 text-base font-semibold">{courant.titre}</p>
+            <p className="m-0 mb-3 mt-1 text-[color:var(--d)]">{courant.pourquoi}</p>
+            <Link to={chemin(courant)} onClick={aller(courant)} className={`${OR} !h-12 !rounded-2xl`}>Le faire maintenant</Link>
+            {autres.length > 0 && liste(autres, undefined, onFermer)}
+          </div>
+        ) : <p className="m-0 text-[color:var(--d)]">Aucun geste à faire sur cet écran.</p>}
+        <h3 className={SOUS_TITRE}>Revoir un geste</h3>
+        <div className={`${CARTE} !py-1`}>
+          <ul aria-label="Gestes faits" className="m-0 list-none p-0">
+            {(tout ? faits : faits.slice(0, 3)).map((g) => (
+              <li key={g.cle} className="border-0 border-t border-solid border-[var(--t)] py-1 first:border-t-0">
+                <div className="flex min-h-12 items-center gap-3">
+                  <span aria-hidden="true" className="flex size-7 flex-none items-center justify-center rounded-full bg-[var(--vf)] text-[color:var(--v)]"><Check size={15} strokeWidth={3} /></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold">{g.titre}</span>
+                    {g.fait_le && <span className="block text-[13px] text-[color:var(--v)]">fait le {dateDite(g.fait_le)}</span>}
+                  </span>
+                  <button type="button" aria-expanded={revu === g.cle} onClick={() => setRevu(revu === g.cle ? null : g.cle)}
+                    className={`${BOUTON} !min-h-12 bg-transparent !text-[color:var(--info)]`}>Revoir</button>
+                </div>
+                {revu === g.cle && (
+                  <p className="m-0 pb-1 pl-10 text-[color:var(--d)]">{g.pourquoi} Se coche tout seul quand {g.se_coche_quand}.{' '}
+                    <Link to={chemin(g)} onClick={aller(g)} className="inline-flex min-h-12 items-center font-semibold text-[color:var(--info)]">Y aller</Link>
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+          {!faits.length && <p className="m-0 py-3 text-[color:var(--d)]">Aucun geste fait pour l’instant.</p>}
+          {faits.length > 3 && !tout && <button type="button" onClick={() => setTout(true)} className={`${BOUTON} !min-h-12 w-full bg-transparent !text-[color:var(--info)]`}>Voir les {faits.length} gestes faits<ChevronRight size={16} aria-hidden="true" /></button>}
+        </div>
+        {(donnees.pret || donnees.paliers.some((p) => p.gestes.some((g) => g.etat === 'nouveau'))) && (
+          <Link to="/prise-en-main" onClick={onFermer} className="mt-3 inline-flex min-h-12 items-center text-[15px] font-semibold text-[color:var(--info)] no-underline">Voir ma prise en main</Link>
+        )}
+        <div className="mt-5"><Demander referent={donnees.referent} grand /></div>
+        <div className={`${CARTE} mt-4`}>
+          <h3 className="m-0 mb-2 text-[17px] font-semibold">Ma prise en main</h3>
+          <dl className="m-0 flex gap-2">
+            {donnees.paliers.map((p) => (
+              <div key={p.cle} className="min-w-0 flex-1">
+                <dt className="text-[13px] text-[color:var(--d)]">{p.titre}</dt>
+                <dd className="m-0 flex items-center gap-1 text-xl font-bold">{p.faits} sur {p.total}
+                  {p.total > 0 && p.faits === p.total && <Check size={16} strokeWidth={3} aria-label="terminé" className="text-[color:var(--v)]" />}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+        <button type="button" role="switch" aria-checked={propose} onClick={basculer}
+          className={`${CARTE} mt-4 flex min-h-[68px] w-full cursor-pointer items-center gap-3 border-0 text-left text-[15px] font-semibold text-[color:var(--e)]`}>
+          <span className="flex-1">Me proposer de l’aide sur les écrans nouveaux</span>
+          <span aria-hidden="true" className={`flex h-8 w-14 flex-none items-center rounded-full px-1 ${propose ? 'justify-end bg-[#0c1335]' : 'justify-start bg-[var(--p)]'}`}>
+            <span className={`size-6 rounded-full ${propose ? 'bg-[#e2b54a]' : 'bg-white'}`} />
+          </span>
+        </button>
+      </div>
+    </aside>
+  )
+}
+
 export default function PanneauAide({ donnees, ecran, onFermer }) {
+  const telephone = useEstTelephone()
   const croix = useRef(null)
   useEffect(() => {
     const avant = document.activeElement
@@ -83,6 +182,8 @@ export default function PanneauAide({ donnees, ecran, onFermer }) {
     document.addEventListener('keydown', echap)
     return () => { document.removeEventListener('keydown', echap); avant?.focus?.() }
   }, [onFermer])
+
+  if (telephone) return <AideTelephone donnees={donnees} ecran={ecran} onFermer={onFermer} croix={croix} />
 
   const tous = donnees.paliers.flatMap((p) => p.gestes)
   const ici = tous.filter((g) => surCetEcran(g, ecran))
@@ -104,7 +205,7 @@ export default function PanneauAide({ donnees, ecran, onFermer }) {
       {(donnees.pret || donnees.paliers.some((p) => p.gestes.some((g) => g.etat === 'nouveau'))) && (
         <Link to="/prise-en-main" onClick={onFermer} className="inline-flex min-h-11 flex-none items-center self-start px-2.5 text-sm font-semibold text-[color:var(--info)] no-underline">Voir ma prise en main</Link>
       )}
-      {donnees.referent && <Demander referent={donnees.referent} />}
+      <Demander referent={donnees.referent} />
     </aside>
   )
 }
@@ -122,7 +223,7 @@ export function PageGestes({ lire }) {
           {liste(p.gestes, donnees.geste_suivant)}
         </section>
       ))}
-      {donnees.referent && <Demander referent={donnees.referent} />}
+      <Demander referent={donnees.referent} />
     </div>
   )
 }

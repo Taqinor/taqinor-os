@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Tag, Mic, Square, Trash2, ListChecks, ShieldCheck, FileText, QrCode,
-  Wrench, AlertTriangle, ScanLine, Camera,
+  Wrench, AlertTriangle, ScanLine, Camera, X,
 } from 'lucide-react'
 import BarcodeScanner from '../pwa/BarcodeScanner'
 import { barcodeScanSupported } from '../pwa/useBarcodeScanner'
@@ -36,6 +36,9 @@ import { phraseDuRefus, raisonEchec } from './terrain/raisonEchec'
 import { lireSecurite, lireSeries, lireSeriesAttendues } from './terrain/copieTerrain'
 import { useSaisiesEnAttente } from './terrain/saisiesEnAttente'
 import { useSaisiesConsommees } from './terrain/useSaisiesConsommees'
+import usePriseEnMain from '../onboarding/priseEnMain/usePriseEnMain'
+import { BOUTON, JETONS, aFaire } from '../onboarding/priseEnMain/commun'
+import { remettrePlusTard } from '../onboarding/priseEnMain/priseEnMainApi'
 
 // N91/F21 — message commun quand une action a été MISE EN FILE (hors-ligne).
 // Le serveur remplace un montant par cette mention pour un profil qui ne voit pas les prix (`texte_libre.py`).
@@ -176,6 +179,33 @@ export function useSuppressionAvecMotif(supprimer, apres) {
   return { busy, champ, remove: (cible) => envoyer(cible, '') }
 }
 
+/* PEM37 — l'aide du scan, dans le flux au-dessus de « Scanner » : elle ne recouvre ni le
+   viseur ni les envois en attente ; le premier numéro enregistré la replie. */
+function AideScan({ replie, enAttente }) {
+  const moi = usePriseEnMain()
+  const [ferme, setFerme] = useState(false)
+  const [rouvert, setRouvert] = useState(false)
+  const geste = moi?.paliers.flatMap((p) => p.gestes).find((g) => g.cle === 'scanner_series')
+  if (ferme || !geste || !aFaire(geste) || moi.plus_tard_le) return null
+  const plusTard = () => { Promise.resolve(remettrePlusTard()).catch(() => {}); setFerme(true) }
+  if (replie && !rouvert) {
+    return <button type="button" onClick={() => setRouvert(true)} className={`${JETONS} ${BOUTON} !min-h-12 self-start bg-[var(--p)]`}>Aide pour scanner</button>
+  }
+  return (
+    <aside aria-label="Aide pour scanner"
+      className={`${JETONS} rounded-2xl border border-solid border-[rgba(12,19,53,0.14)] border-l-4 !border-l-[var(--a)] bg-[var(--s)] py-2.5 pl-3.5 pr-2 shadow-[0_8px_24px_rgba(12,19,53,0.07)]`}>
+      <div className="flex items-start gap-2">
+        <p className="m-0 flex-1 text-base leading-[23px]">
+          Visez l’étiquette au dos du panneau, puis « Ajouter le relevé » : c’est noté. Sans réseau, c’est gardé sur le téléphone.
+          {enAttente > 0 && <strong> {enAttente} à envoyer.</strong>}
+        </p>
+        <button type="button" aria-label="Fermer cette aide" onClick={() => setFerme(true)} className={`${BOUTON} size-12 flex-none bg-[var(--p)] !px-0`}><X className="size-5" aria-hidden="true" /></button>
+      </div>
+      <button type="button" onClick={plusTard} className={`${BOUTON} !min-h-12 bg-transparent !px-0 !text-[color:var(--info)]`}>Plus tard</button>
+    </aside>
+  )
+}
+
 export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
   const id = intervention.id
   const [rows, setRows] = useState([])
@@ -190,6 +220,7 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
   const [scanOuvert, setScanOuvert] = useState(false)
   const [scanAbsent, setScanAbsent] = useState(false)
   const [erreurNumero, setErreurNumero] = useState('')
+  const [aNote, setANote] = useState(false) // PEM37
   const [erreurComposant, setErreurComposant] = useState('')
   const [echec, setEchec] = useState(null) // AERR78 — illisible ≠ aucun
   const [copieDu, setCopieDu] = useState(null)
@@ -314,6 +345,7 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
           await queuePhoto(file, { intervention: id, slot: 'plaque' })
         } catch { photoFilee = false }
       }
+      setANote(true)
       setDesignation(''); setNumero(''); setSource('saisie'); setCarac(CARAC_VIDES)
       if (fileRef.current) fileRef.current.value = ''
       setPlaqueNom('')
@@ -412,6 +444,7 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
             value={designation} onChange={(e) => setDesignation(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (!busy) add() } }} />
         )}
+        <AideScan replie={aNote} enAttente={aEnvoyer.length} />
         <Button type="button" size="lg" variant="secondary" onClick={ouvrirScanner}>
           <ScanLine className="size-5" aria-hidden="true" /> Scanner
         </Button>
