@@ -33,8 +33,9 @@ export const majQuand = (iso, genere, options) => majuscule(quand(iso, genere, o
 
 /* `jour` servi par `a_charger` (en_retard, aujourdhui, demain) ; sans lui, la date de pose le dit. */
 export const jourDe = (c, genere) => {
-  if (c.jour) return c.jour
   const date = c.installation?.date_pose
+  // « demain » servi sur une pose plus lointaine : la date fait foi.
+  if (c.jour && !(c.jour === 'demain' && date && quand(date, genere) !== 'demain')) return c.jour
   if (!date) return null
   if (date < genere?.slice(0, 10)) return 'en_retard'
   return { "aujourd'hui": 'aujourdhui', demain: 'demain' }[quand(date, genere)] ?? null

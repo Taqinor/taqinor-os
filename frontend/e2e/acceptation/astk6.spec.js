@@ -207,17 +207,14 @@ sortie(dict(retard=retard.reference, dujour=dujour.reference, inst=i.pk, pan=pan
   const groupes = s.a_commander.fournisseurs.length
   const or = ecran(page).locator('.st-bouton--or:visible')
   await expect(or, 'un seul bouton doré').toHaveCount(1)
-  // Un article sans fournisseur servi peut rejoindre une autre carte dans Achats : l'écran ne dit alors aucun nombre.
-  const sans = s.a_commander.sans_fournisseur.length
-  await expect(or).toHaveText(sans ? /Relire les commandes/ : new RegExp(`Relire les ${groupes} commandes`))
+  await expect(or).toHaveText(new RegExp(`Relire les ${groupes} commandes`))
   await or.click()
   await expect(page).toHaveURL(/\/stock\/achats/)
   // Le nombre annoncé doit être celui des commandes que l'écran d'arrivée donne à préparer.
   const bandeau = page.getByRole('banner')
   await expect(bandeau.getByText(/\d+ commandes? à préparer/).first()).toBeVisible(T)
   const prepares = Number((await texte(bandeau)).match(/(\d+) commandes? à préparer/)[1])
-  if (sans) expect(prepares, 'Achats en prépare au moins autant que de fournisseurs servis').toBeGreaterThanOrEqual(groupes)
-  else expect(prepares, `Aujourd'hui annonce « Relire les ${groupes} commandes », Achats en prépare ${prepares}`).toBe(groupes)
+  expect(prepares, `Aujourd'hui annonce « Relire les ${groupes} commandes », Achats en prépare ${prepares}`).toBe(groupes)
 })
 
 // ── ASTK311 · verdict : banc/verdicts/Produits.md ───────────────────────────────────────────────────────────────────
