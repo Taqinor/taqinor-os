@@ -25,7 +25,7 @@ const AUSSI_ICI = [
 ]
 const surCetEcran = (g, ecran) => Boolean(document.querySelector(`[data-aide="${g.ancre}"]`)) || chemin(g) === ecran
   || AUSSI_ICI.some(([route, cles]) => route.test(ecran) && cles.includes(g.cle))
-const signaler = (g) => signalerClic(g.cle)
+const signaler = (g) => signalerClic(g)
 // Sur l'écran réel qui porte son repère (ses propres devis, ses paiements), le geste se montre.
 const sansCible = (g) => surUnVraiClient(g) && !document.querySelector(`[data-aide="${g.ancre}"]`)
 

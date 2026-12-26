@@ -60,7 +60,7 @@ function LienDore(props) {
 }
 const prenomDe = (nom) => nom.split(' ')[0]
 // Ouvrir l'écran d'un geste se signale ; un échec ne gêne pas la navigation.
-const ouvrir = (g) => () => signalerClic(g.cle)
+const ouvrir = (g) => () => signalerClic(g)
 
 function detailDe(g, maintenant) {
   if (dejaSu(g)) {

@@ -202,7 +202,7 @@ export default function BienvenuePage({ lire }) {
   const aEssayer = premier.gestes.find((g) => g.etat === 'a_faire' || g.etat === 'nouveau') ?? premier.gestes[0]
   const par = ouvertPar(donnees)
 
-  const ouvrir = (g) => signalerClic(g.cle)
+  const ouvrir = (g) => signalerClic(g)
   // La fiche d'exemple n'est annoncée que si sa route a répondu.
   const proposee = exemple.fiche !== undefined
   // Z18 A3-01 — sur la fiche ouverte, on montre le geste qui suit celui que l'essai vient de cocher.

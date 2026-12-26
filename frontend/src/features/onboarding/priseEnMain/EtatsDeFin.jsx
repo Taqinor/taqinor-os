@@ -122,7 +122,7 @@ function Nouveaute({ donnees, nouveaux }) {
           </div>
           <h1 className={`${TITRE} mt-4 text-lg font-semibold leading-6`}>{geste.titre}</h1>
           <p className="m-0 mt-2 text-[13px] leading-[19px] text-[color:var(--d)]">À quoi ça sert : {geste.pourquoi} Se coche tout seul quand {geste.se_coche_quand}.</p>
-          <Link to={chemin(geste)} onClick={() => sans(signalerOuverture(geste.cle))}
+          <Link to={chemin(geste)}
             className={`${BOUTON} mt-3.5 bg-[#0c1335] !text-white dark:bg-[#e2b54a] dark:!text-[#0c1335]`}>{retourDuMetier(donnees).essayer}</Link>
           <button type="button" onClick={plusTard} className={`${BOUTON} mx-auto mt-2 bg-transparent !text-[color:var(--info)]`}>Plus tard</button>
         </section>
