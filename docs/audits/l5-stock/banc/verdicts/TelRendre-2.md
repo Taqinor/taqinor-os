@@ -1,5 +1,21 @@
 # Seconde relecture : planche TelRendre (`/stock/rendre`, téléphone 390 × 844), tête `9300cfa5ae`
 
+## Passe très courte, tête 7c249054e2
+
+Les trois premiers points ont été joués sur Charger (coffret ajouté à la main), pas rejoués sur Rendre.
+
+- **Bloquant précédent : corrigé (ok).** Écran quitté, rouvert avant la réponse, ou rechargé pendant l'envoi : l'article ajouté quitte la liste, 1 clé, 1 compté.
+- **Refus direct : ok.** 409 ou 400, écran quitté, rouvert, rechargé : l'article ajouté reste ; le renvoi compte une fois.
+- **« Abandonner » un geste refusé après coup : partiel, non bloquant.** Rien n'est compté, mais l'article ajouté à la main disparaît (écran quitté pendant l'envoi, geste gardé hors réseau, ou rechargement). Ni le refus ni le dialogue ne nomment les articles perdus. Cause : `useGeste.js::oublier` traite « abandonné » comme « envoyé ». Correctif : remettre les lignes au brouillon, ou au moins les nommer.
+- **`chantier_requis` : ok.** Direct, double toucher : 1 clé, 1 compté. Au rejeu, réponse perdue comprise : 3 envois, 1 clé, 1 compté. Depuis un autre écran, volet fermé puis rouvert : 1 clé, 1 compté, chantier choisi reçu. Simulé : la branche serveur lue (`e7c3731efc`) ne porte pas encore ce code.
+- **`EtatEnvoi` sur les autres écrans : partiel, à corriger.** Une tête de hauteur fixe laisse le bloc du refus passer SOUS la suite. Mesuré par `elementFromPoint` au centre de chaque bouton, à 390 px, réponses simulées :
+  - `/stock/aujourdhui` : « Choisir le chantier », « Passer quand même » et « Abandonner » sont recouverts par la recherche et les tuiles ; le toucher ouvre « Charger » ou « Rendre ». Cause : `styles/stock/77-accueil-telephone-l5.css:6`, `.st-at-tete { height: 52px }`.
+  - `/stock/numero` : les mêmes boutons sont recouverts par la carte ou par l'état vide. Cause : `styles/stock/90-numero-telephone-l5.css:4`, `.st-numtel .st-tete { height: 52px }`.
+  - `/stock/rendre`, `/stock/charger` et `/stock/produits/1` : boutons libres. `/stock/chercher` n'affiche aucun refus.
+- **Planche : conforme.** Rien ne déborde, aucun texte ni bouton trop petit, un seul bouton doré, aucune erreur. Tests ciblés : 57 sur 57.
+
+---
+
 ## Passe courte, tête `e2043f1747`
 
 **Verdict : FIDÈLE à la planche. Aucun défaut bloquant propre à Rendre.** Les anciens points 1 à 4 sont corrigés.
