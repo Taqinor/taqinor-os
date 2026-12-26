@@ -186,8 +186,7 @@ def ecrire_geste(*, company, user, type, source, destination, lignes, demandes, 
         produit = produits[ligne['produit']]
         if type != GesteStock.Type.ANNULATION:
             series_du_depot.exiger_disponibles(
-                company.pk, produit.pk, ligne.get('numeros_serie'), installation and installation.pk,
-                retour=type == GesteStock.Type.RETOUR)
+                company.pk, produit.pk, ligne.get('numeros_serie'), installation and installation.pk, type)
         transfert = _deplacer(geste, produit, ligne['quantite'], ligne.get('parti'))
         soldes = soldes_par_lieu(produit)
         promis = series_du_depot.avant_le_geste(company.pk, produit.pk, ligne.get('numeros_serie'))

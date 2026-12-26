@@ -772,6 +772,15 @@ class TestLeRegistreSuitLeNumero(TestCase):
         self.annuler(f"gestes/{rendu['id']}")
         self.assertEqual(self.lire(), ('reserve', promis.pk, self.van.pk))
 
+    def test_un_numero_pose_ne_se_recharge_pas_meme_pour_son_chantier(self):
+        self.poser()
+        for chantier in (self.autre_chantier(), self.chantier):
+            with self.subTest(chantier=chantier.reference):
+                reponse = self.envoyer('charger', self.NUMERO, destination=self.van.pk, installation=chantier.pk)
+                self.assertEqual(reponse.status_code, 409, reponse.content)
+                self.assertIn('CHT-SERIE-1', reponse.json()['detail'])
+                self.assertEqual(self.lire(), ('pose', self.chantier.pk, None))
+
     def test_annuler_la_sortie_rend_chaque_numero_a_son_etat(self):
         promis = Installation.objects.create(
             company=self.company, reference='CHT-SERIE-5', client=self.chantier.client)
