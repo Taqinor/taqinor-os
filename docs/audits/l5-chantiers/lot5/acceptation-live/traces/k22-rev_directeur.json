@@ -1,0 +1,56 @@
+{
+ "etape": "k22",
+ "taches": [
+  "ACTR72"
+ ],
+ "sha_servi": "51fbb9b14",
+ "date": "2026-12-26",
+ "joue_le": "2026-12-26T17:10:26.327Z",
+ "gestes": [
+  {
+   "quoi": "chantier annulé",
+   "attendu": 200,
+   "lu": {
+    "s": 200
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR72 : bandeau",
+   "attendu": "Ce chantier est annulé : les actes non signés sont annulés, aucun geste n'est possible. Un acte déjà signé reste signé. ; SANS /Réessayer/",
+   "lu": {
+    "trouve": [
+     "…Ce chantier est annulé : les actes non signés sont annulés, aucun geste n'est possible. Un acte déjà signé reste signé.…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "aucun geste offert",
+   "attendu": 0,
+   "lu": 0,
+   "ok": true
+  },
+  {
+   "quoi": "remise en état : chantier réactivé",
+   "attendu": "annule = false",
+   "lu": {
+    "s": 200,
+    "annule": false
+   },
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [
+  "409 GET /api/django/documents/chantiers/99/contrats/"
+ ],
+ "console_erreurs": [
+  "Failed to load resource: the server responded with a status of 409 (Conflict)"
+ ],
+ "captures": [
+  "k22-01-chantier-annule.png"
+ ],
+ "verdict": "PASS"
+}

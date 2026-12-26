@@ -1,0 +1,106 @@
+{
+ "etape": "c01",
+ "taches": [
+  "ACHT1999"
+ ],
+ "sha_servi": "51fbb9b14",
+ "date": "2026-12-26T16:07:23.471Z",
+ "jour_du_semis": "2026-12-26",
+ "profil": "rev_directeur",
+ "taille": "1440x900",
+ "gestes": [
+  {
+   "quoi": "Directeur : la liste montre des chantiers",
+   "attendu": "au moins une carte",
+   "lu": "49 carte(s) ; 49 chantiers en cours | Tous | 49 | En retard | 2 | Matériel manquant | 5 | Prêts à poser | 1 | Mes chantiers | Par étap",
+   "ok": true
+  },
+  {
+   "quoi": "Directeur : coût prévu et dépensé sur la fiche",
+   "attendu": "/Coût prévu .*dépensé à ce jour/i",
+   "lu": "e échéance : 60 % à la livraison du matériel, à facturer. | Coût prévu 544 560 DH · dépensé à ce jour 544 560 DH (vous seul le voyez) | Usine Atlas Plast | Zone industrielle, Mohammedia | Appeler | WhatsApp | Itinéraire | Tout le détail | Ouvrir tout le détail",
+   "ok": true
+  },
+  {
+   "quoi": "Directeur : à encaisser sur la liste",
+   "attendu": "/DH à encaisser/i",
+   "lu": "hantiers | Par étape | Liste | Carte | Signé | 14 | 212 670 DH à encaisser | ZC Commande Deux — test | Casablanca | Résidentiel · 4,4 kWc | CHT-202612-0049 | à régler : | Acompte attendu, 1 article manque | Matériel à commander | ZC Commande — test | Casablanc",
+   "ok": true
+  },
+  {
+   "quoi": "Directeur : le fil a ses pastilles",
+   "attendu": "au moins Matériel et Tout le détail",
+   "lu": "[\"Matériel | 6 / 6\",\"Photos | 6\",\"Documents | 2\",\"Plan de pose\",\"Tout le détail\"]",
+   "ok": true
+  },
+  {
+   "quoi": "Directeur : pastille « Matériel | 6 / 6 »",
+   "attendu": "onglet /^Mat[ée]riel/",
+   "lu": "Matériel & BC",
+   "ok": true
+  },
+  {
+   "quoi": "Directeur : pastille « Photos | 6 »",
+   "attendu": "onglet /^Photos/",
+   "lu": "Photos",
+   "ok": true
+  },
+  {
+   "quoi": "Directeur : pastille « Documents | 2 »",
+   "attendu": "onglet /^Documents/",
+   "lu": "Documents & historique",
+   "ok": true
+  },
+  {
+   "quoi": "Directeur : pastille « Plan de pose »",
+   "attendu": "onglet /^Aper[cç]u/",
+   "lu": "Aperçu",
+   "ok": true
+  },
+  {
+   "quoi": "Directeur : pastille « Tout le détail »",
+   "attendu": "onglet /^Aper[cç]u/",
+   "lu": "Aperçu",
+   "ok": true
+  },
+  {
+   "quoi": "Directeur : #ch-ville présent",
+   "attendu": "1 champ",
+   "lu": "1",
+   "ok": true
+  },
+  {
+   "quoi": "Directeur : aucun refus réseau",
+   "attendu": "aucun 4xx/5xx",
+   "lu": "[]",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "c01-rev_directeur-1440-liste.png",
+  "c01-rev_directeur-1440-fiche.png",
+  "c01-rev_directeur-1440-detail.png"
+ ],
+ "notes": [],
+ "verdict": "PASS",
+ "argent_mot_pour_mot": {
+  "liste": [
+   "212 670 DH à encaisser",
+   "157 500 DH à encaisser",
+   "368 730 DH à encaisser",
+   "861 810 DH à encaisser",
+   "163 440 DH à encaisser",
+   "154 000 DH à encaisser",
+   "4 800 DH à encaisser"
+  ],
+  "fiche": [
+   "Paiement reçu : 294 000 DH",
+   "294 000 DH",
+   "980 000 DH",
+   "686 000 DH",
+   "Coût prévu 544 560 DH · dépensé à ce jour 544 560 DH (vous seul le voyez)"
+  ]
+ }
+}

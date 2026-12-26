@@ -1,0 +1,38 @@
+{
+ "etape": "c18",
+ "taches": [
+  "ACHT1924",
+  "ACHT1961",
+  "ACHT1978",
+  "ACHT1981"
+ ],
+ "sha_servi": "51fbb9b14",
+ "date": "2026-12-26T16:44:35.898Z",
+ "jour_du_semis": "2026-12-26",
+ "profil": "rev_responsable",
+ "taille": "390x844",
+ "gestes": [
+  {
+   "quoi": "(b) sans date saisie, le jour du clic n’est pas dit comme un début réel",
+   "attendu": "ni « Pose commencée », ni « La pose a commencé »",
+   "lu": "TAQINOR DÉMO | Votre installation solaire | Bonjour | Votre pose est en cours | Date de votre pose : samedi 26 décembre. | L'équipe de Youssef s'occupe de votre pose. | Une personne, pendant une journée. | Les étapes | étape 4 sur 7 | Devis accepté | Matériel commandé | Pose planifiée | Pose | Vous êtes ici | Mise en service | Réception avec vous | Dossier complet et garanties | Vos documents | Devis accepté | Télécharger | TAQINOR Démo | votre installateur | WhatsApp | Appeler",
+   "ok": true
+  },
+  {
+   "quoi": "(b) page de suivi : la pose est datée du jour",
+   "attendu": "Pose, samedi 26 décembre",
+   "lu": "{\"pose\":[\"Pose commencée samedi 26 décembre.\",\"L'équipe de Youssef s'occupe de votre pose.\",\"Une personne, pendant une journée.\",\"Les étapes\"],\"news\":\"Dernières nouvelles | 26 déc. | La pose a commencé. | Vos documents | Devis accepté | Télécharger\"}",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "c18-….png",
+  "c18-….png"
+ ],
+ "notes": [
+  "préparation : date de pose réelle saisie : aujourd’hui → HTTP 200"
+ ],
+ "verdict": "PASS"
+}

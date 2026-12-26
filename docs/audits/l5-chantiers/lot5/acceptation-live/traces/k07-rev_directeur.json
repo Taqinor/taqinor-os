@@ -1,0 +1,286 @@
+{
+ "etape": "k07",
+ "taches": [
+  "ACTR8",
+  "ACTR46",
+  "ACTR36"
+ ],
+ "sha_servi": "51fbb9b14",
+ "date": "2026-12-26",
+ "joue_le": "2026-12-26T16:56:24.625Z",
+ "gestes": [
+  {
+   "quoi": "avant l’émission",
+   "attendu": "/Garantie de pose.{0,12}à renseigner/i",
+   "lu": {
+    "trouve": [
+     "…Garantie de pose | à renseigner | — | Schéma de l'installation | manque | — …"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "dialogue d’émission",
+   "attendu": null,
+   "lu": "Émettre « Contrat d'installation » ? Émettre fige le texte et le PDF. Tant que l'acte n'est pas signé, vous pourrez le rouvrir ; il repartira alors en version suivante. Annuler Émettre l'acte",
+   "ok": null
+  },
+  {
+   "quoi": "bouton prêt : Émettre l’acte contrat",
+   "attendu": "visible et actif",
+   "lu": {
+    "vu": true,
+    "actif": true
+   },
+   "ok": true
+  },
+  {
+   "quoi": "GESTE Émettre l’acte contrat",
+   "attendu": null,
+   "lu": "joué",
+   "ok": null
+  },
+  {
+   "quoi": "acte émis",
+   "attendu": "statut emis",
+   "lu": {
+    "statut": "emis",
+    "reference": "CTR-202612-0016",
+    "version": 1
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR8 : la durée du contrat est à la réception",
+   "attendu": "/Garantie de pose.{0,12}(24 mois|2 ans)/i ; SANS /à renseigner/i",
+   "lu": {
+    "trouve": [
+     "…Garantie de pose | 2 ans | — | Schéma de l'installation | manque | — | Fiche…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "le contrat émis est au portail du client A",
+   "attendu": [
+    2644
+   ],
+   "lu": {
+    "s": 200,
+    "clients": [
+     2644
+    ]
+   },
+   "ok": true
+  },
+  {
+   "quoi": "bouton prêt : préparer le lien WhatsApp contrat",
+   "attendu": "visible et actif",
+   "lu": {
+    "vu": true,
+    "actif": true
+   },
+   "ok": true
+  },
+  {
+   "quoi": "GESTE préparer le lien WhatsApp contrat",
+   "attendu": null,
+   "lu": "joué",
+   "ok": null
+  },
+  {
+   "quoi": "ACTR46 : dialogue",
+   "attendu": "/À : ?\\+?[\\d ]*600 ?000 ?901/ ; /pendant 30 jours/ ; SANS /ne plus être contacté/",
+   "lu": {
+    "trouve": [
+     "…érifiez le texte, puis ouvrez WhatsApp. À : +212600000901. Le lien ouvre l'acte sans compte, pendant 30 jours : le client le lit, puis le signe sur son téléphone (son nom, sa signature au doigt). Il n…",
+     "…0901. Le lien ouvre l'acte sans compte, pendant 30 jours : le client le lit, puis le signe sur son téléphone (son nom, sa signature au doigt). Il ne montre plus rien si l'acte est rouvert. Bonjour ZK …"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR46 : réponse du serveur",
+   "attendu": {
+    "phone": "…600000901",
+    "duree_jours": 30,
+    "client_oppose": false
+   },
+   "lu": {
+    "s": 200,
+    "phone": "+212600000901",
+    "duree_jours": 30,
+    "client_oppose": false,
+    "signable": true
+   },
+   "ok": true
+  },
+  {
+   "quoi": "client du chantier = B",
+   "attendu": 200,
+   "lu": {
+    "s": 200
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR36 : l’acte au nom de A ne part pas à B",
+   "attendu": "aucun lien au numéro de B avant réémission",
+   "lu": {
+    "s": 409,
+    "cles": [
+     "detail",
+     "code"
+    ],
+    "code": "etat_invalide",
+    "detail": "Établi au nom de l'ancien client : à réémettre. Il n'est ni montré ni envoyé au client d'aujourd'hui."
+   },
+   "ok": true,
+   "note": "attendu après la tête finale"
+  },
+  {
+   "quoi": "ACTR36 : rien au portail de B avant réémission",
+   "attendu": "B absent des partages",
+   "lu": {
+    "s": 200,
+    "clients": []
+   },
+   "ok": true,
+   "note": "attendu après la tête finale"
+  },
+  {
+   "quoi": "état de l’acte après le changement de client",
+   "attendu": null,
+   "lu": "emis",
+   "ok": null
+  },
+  {
+   "quoi": "bouton prêt : Régénérer l’acte contrat",
+   "attendu": "visible et actif",
+   "lu": {
+    "vu": true,
+    "actif": true
+   },
+   "ok": true
+  },
+  {
+   "quoi": "GESTE Régénérer l’acte contrat",
+   "attendu": null,
+   "lu": "joué",
+   "ok": null
+  },
+  {
+   "quoi": "acte régénéré",
+   "attendu": "statut emis, version 1 dépassée",
+   "lu": {
+    "statut": "emis",
+    "version": 2
+   },
+   "ok": true
+  },
+  {
+   "quoi": "le contrat réémis nomme B",
+   "attendu": "ZK Client B ; SANS ZK Contrat — test",
+   "lu": {
+    "trouve": [
+     "…-après « TAQINOR Démo » L E C L I E N T ZK Client B — test CIN : …………………… 9 rue des Essais, Casablanca +212600000951 · zk51@example.invalid ci-après « le Client » Ce que nous installons Le matériel et…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "bouton prêt : préparer le lien WhatsApp contrat",
+   "attendu": "visible et actif",
+   "lu": {
+    "vu": true,
+    "actif": true
+   },
+   "ok": true
+  },
+  {
+   "quoi": "GESTE préparer le lien WhatsApp contrat",
+   "attendu": null,
+   "lu": "joué",
+   "ok": null
+  },
+  {
+   "quoi": "ACTR36 : le dialogue montre le numéro de B",
+   "attendu": "/À : ?\\+?[\\d ]*600 ?000 ?951/ ; SANS /600 ?000 ?901/",
+   "lu": {
+    "trouve": [
+     "…érifiez le texte, puis ouvrez WhatsApp. À : +212600000951. Le lien ouvre l'acte sans compte, pendant 30 jours : le client le lit, puis le signe sur son téléphone (son nom, sa signature au doigt). Il n…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "portail : B seul",
+   "attendu": [
+    2645
+   ],
+   "lu": {
+    "s": 200,
+    "clients": [
+     2645
+    ]
+   },
+   "ok": true
+  },
+  {
+   "quoi": "remise en état : client A",
+   "attendu": 200,
+   "lu": 200,
+   "ok": true
+  },
+  {
+   "quoi": "bouton prêt : Régénérer l’acte contrat",
+   "attendu": "visible et actif",
+   "lu": {
+    "vu": true,
+    "actif": true
+   },
+   "ok": true
+  },
+  {
+   "quoi": "GESTE Régénérer l’acte contrat",
+   "attendu": null,
+   "lu": "joué",
+   "ok": null
+  },
+  {
+   "quoi": "acte régénéré",
+   "attendu": "statut emis, version 2 dépassée",
+   "lu": {
+    "statut": "emis",
+    "version": 3
+   },
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [
+  "409 POST /documents/actes/121/whatsapp/ (appel du script)"
+ ],
+ "console_erreurs": [],
+ "captures": [
+  "k07-01-reception-avant.png",
+  "k07-….png",
+  "k07-03-emission-contrat-apres.png",
+  "k07-04-reception-apres.png",
+  "k07-05-whatsapp-client-A.png",
+  "k07-06-contrat-client-change.png",
+  "k07-contrat-client-B.pdf",
+  "k07-contrat-client-B-p1.png",
+  "k07-09-whatsapp-client-B.png"
+ ],
+ "verdict": "PASS"
+}

@@ -1,0 +1,268 @@
+{
+ "etape": "k08",
+ "taches": [
+  "ACTR33",
+  "ACTR44"
+ ],
+ "sha_servi": "51fbb9b14",
+ "date": "2026-12-26",
+ "joue_le": "2026-12-26T16:57:54.235Z",
+ "gestes": [
+  {
+   "quoi": "déjà émis, non rejoué",
+   "attendu": null,
+   "lu": "CTR-202612-0016",
+   "ok": null
+  },
+  {
+   "quoi": "lien préparé",
+   "attendu": 200,
+   "lu": {
+    "s": 200,
+    "jours": 30
+   },
+   "ok": true
+  },
+  {
+   "quoi": "le lien ouvre le contrat",
+   "attendu": "CTR-202612-0016 ; Signer le document",
+   "lu": {
+    "trouve": [
+     "…trat d'installation photovoltaïque Réf. CTR-202612-0016 · Document établi pour ZK Contrat — test Télécharger le PDF Signer ce document Lisez le document en entier, puis signez ci-dessous. Votre nom et…",
+     "…de. J'ai lu ce document et je le signe. Signer le document…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "bouton prêt : Rouvrir l’acte contrat",
+   "attendu": "visible et actif",
+   "lu": {
+    "vu": true,
+    "actif": true
+   },
+   "ok": true
+  },
+  {
+   "quoi": "GESTE Rouvrir l’acte contrat",
+   "attendu": null,
+   "lu": "joué",
+   "ok": null
+  },
+  {
+   "quoi": "acte rouvert",
+   "attendu": "statut brouillon",
+   "lu": "brouillon",
+   "ok": true
+  },
+  {
+   "quoi": "lien mort dès la réouverture",
+   "attendu": "Ce lien a expiré ou n'est plus valide. Demandez un nouveau lien à votre installateur. ; SANS /\\d ?DH/ ; SANS /Signer le document/ ; SANS /CTR-/",
+   "lu": {
+    "trouve": [
+     "…Ce lien a expiré ou n'est plus valide. Demandez un nouveau lien à votre installateur. انتهت صلاحية هذا الرابط أو لم يعد صالحاً. المرجو طلب رابط جديد من الشركة.…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "dialogue d’émission",
+   "attendu": null,
+   "lu": "Émettre « Contrat d'installation » ? Émettre fige le texte et le PDF. Tant que l'acte n'est pas signé, vous pourrez le rouvrir ; il repartira alors en version suivante. Annuler Émettre l'acte",
+   "ok": null
+  },
+  {
+   "quoi": "bouton prêt : Émettre l’acte contrat",
+   "attendu": "visible et actif",
+   "lu": {
+    "vu": true,
+    "actif": true
+   },
+   "ok": true
+  },
+  {
+   "quoi": "GESTE Émettre l’acte contrat",
+   "attendu": null,
+   "lu": "joué",
+   "ok": null
+  },
+  {
+   "quoi": "acte émis",
+   "attendu": "statut emis",
+   "lu": {
+    "statut": "emis",
+    "reference": "CTR-202612-0016",
+    "version": 4
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR33 : l’ancien lien reste mort après réémission",
+   "attendu": "Ce lien a expiré ou n'est plus valide. Demandez un nouveau lien à votre installateur. ; SANS /\\d ?DH/ ; SANS /Signer le document/ ; SANS /CTR-/",
+   "lu": {
+    "trouve": [
+     "…Ce lien a expiré ou n'est plus valide. Demandez un nouveau lien à votre installateur. انتهت صلاحية هذا الرابط أو لم يعد صالحاً. المرجو طلب رابط جديد من الشركة.…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "bouton prêt : Régénérer l’acte contrat",
+   "attendu": "visible et actif",
+   "lu": {
+    "vu": true,
+    "actif": true
+   },
+   "ok": true
+  },
+  {
+   "quoi": "GESTE Régénérer l’acte contrat",
+   "attendu": null,
+   "lu": "joué",
+   "ok": null
+  },
+  {
+   "quoi": "acte régénéré",
+   "attendu": "statut emis, version 4 dépassée",
+   "lu": {
+    "statut": "emis",
+    "version": 5
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR33 : le lien d’avant « Régénérer » meurt aussi",
+   "attendu": "Ce lien a expiré ou n'est plus valide. Demandez un nouveau lien à votre installateur. ; SANS /\\d ?DH/ ; SANS /Signer le document/ ; SANS /CTR-/",
+   "lu": {
+    "trouve": [
+     "…Ce lien a expiré ou n'est plus valide. Demandez un nouveau lien à votre installateur. انتهت صلاحية هذا الرابط أو لم يعد صالحاً. المرجو طلب رابط جديد من الشركة.…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "lignes de l’historique qui nomment le contrat",
+   "attendu": null,
+   "lu": [
+    {
+     "qui": "Directeur",
+     "quand": "2026-12-26T16:58:53.764297Z",
+     "texte": "CTR-202612-0016 (Contrat d'installation, version 5) régénéré."
+    },
+    {
+     "qui": "Directeur",
+     "quand": "2026-12-26T16:58:43.088818Z",
+     "texte": "Lien WhatsApp préparé pour CTR-202612-0016 (Contrat d'installation, version 4), pour le +212600000901."
+    },
+    {
+     "qui": "Directeur",
+     "quand": "2026-12-26T16:58:32.750378Z",
+     "texte": "CTR-202612-0016 (Contrat d'installation, version 4) émis."
+    },
+    {
+     "qui": "Directeur",
+     "quand": "2026-12-26T16:58:14.891384Z",
+     "texte": "CTR-202612-0016 (Contrat d'installation, version 3) rouvert, émis par Directeur le 26 décembre 2026."
+    },
+    {
+     "qui": "Directeur",
+     "quand": "2026-12-26T16:58:10.868848Z",
+     "texte": "Lien WhatsApp préparé pour CTR-202612-0016 (Contrat d'installation, version 3), pour le +212600000901."
+    },
+    {
+     "qui": "Directeur",
+     "quand": "2026-12-26T16:57:48.630356Z",
+     "texte": "CTR-202612-0016 (Contrat d'installation, version 3) régénéré."
+    },
+    {
+     "qui": "Directeur",
+     "quand": "2026-12-26T16:57:36.029420Z",
+     "texte": "Lien WhatsApp préparé pour CTR-202612-0016 (Contrat d'installation, version 2), pour le +212600000951."
+    },
+    {
+     "qui": "Directeur",
+     "quand": "2026-12-26T16:57:22.236093Z",
+     "texte": "CTR-202612-0016 (Contrat d'installation, version 2) régénéré."
+    },
+    {
+     "qui": "Directeur",
+     "quand": "2026-12-26T16:57:06.123236Z",
+     "texte": "Lien WhatsApp préparé pour CTR-202612-0016 (Contrat d'installation, version 1), pour le +212600000901."
+    },
+    {
+     "qui": "Directeur",
+     "quand": "2026-12-26T16:56:48.269455Z",
+     "texte": "CTR-202612-0016 (Contrat d'installation, version 1) émis."
+    }
+   ],
+   "ok": null
+  },
+  {
+   "quoi": "ACTR44 : ligne « émis » avec auteur",
+   "attendu": "/\\(Contrat d'installation, version \\d+\\) émis\\.$/ + auteur",
+   "lu": {
+    "qui": "Directeur",
+    "quand": "2026-12-26T16:58:32.750378Z",
+    "texte": "CTR-202612-0016 (Contrat d'installation, version 4) émis."
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR44 : ligne « rouvert » avec auteur",
+   "attendu": "/\\(Contrat d'installation, version \\d+\\) rouvert, émis par .+ le \\d/ + auteur",
+   "lu": {
+    "qui": "Directeur",
+    "quand": "2026-12-26T16:58:14.891384Z",
+    "texte": "CTR-202612-0016 (Contrat d'installation, version 3) rouvert, émis par Directeur le 26 décembre 2026."
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR44 : ligne « régénéré » avec auteur",
+   "attendu": "/\\(Contrat d'installation, version \\d+\\) régénéré\\.$/ + auteur",
+   "lu": {
+    "qui": "Directeur",
+    "quand": "2026-12-26T16:58:53.764297Z",
+    "texte": "CTR-202612-0016 (Contrat d'installation, version 5) régénéré."
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR44 : aucun montant dans ces lignes",
+   "attendu": "aucun « DH »",
+   "lu": 0,
+   "ok": true
+  },
+  {
+   "quoi": "onglet de l’historique",
+   "attendu": null,
+   "lu": "clic",
+   "ok": null
+  }
+ ],
+ "reseau_4xx_5xx": [
+  "404 GET /api/django/public/documents/acte/eyJh……/etat/ (page publique)",
+  "404 GET /api/django/public/documents/acte/eyJh……/etat/ (page publique)",
+  "404 GET /api/django/public/documents/acte/eyJh……/etat/ (page publique)"
+ ],
+ "console_erreurs": [],
+ "captures": [
+  "k08-01-page-client-lien-vivant.png",
+  "k08-02-rouvrir-dialogue.png",
+  "k08-….png",
+  "k08-04-reemission-dialogue.png",
+  "k08-05-reemission-apres.png",
+  "k08-….png",
+  "k08-….png",
+  "k08-08-historique.png"
+ ],
+ "verdict": "PASS"
+}

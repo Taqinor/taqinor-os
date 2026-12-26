@@ -1,0 +1,33 @@
+{
+ "etape": "c07",
+ "taches": [
+  "ACHT1926"
+ ],
+ "sha_servi": "51fbb9b14",
+ "date": "2026-12-26T16:23:42.852Z",
+ "jour_du_semis": "2026-12-26",
+ "profil": "rev_technicien2",
+ "taille": "390x844",
+ "gestes": [
+  {
+   "quoi": "Ma journée : le raccordement de demain",
+   "attendu": "/Demain/i",
+   "lu": " points restants | Numéros de série | 0 | saisi | Ensuite | Demain dim. 27 · ZC Raccordement — test | À charger demain matin | Rien en stock | Voir la liste | Manquant : 30 m de câble solaire 6 mm² — prévenez le bureau | Il me manque du matériel | Commencer le",
+   "ok": true
+  },
+  {
+   "quoi": "Ma journée : « 30 m » avec l’unité",
+   "attendu": "/\\b30\\s?m(?![\\wé²])/",
+   "lu": "r demain matin | Rien en stock | Voir la liste | Manquant : 30 m de câble solaire 6 mm² — prévenez le bureau | Il me manque du matériel | Commencer le chantier | Ma journée | Mes chantiers | Plus | Aller au contenu | Matériel | TAQINOR Démo | ERP SOLAIRE | CHA",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "c07-….png",
+  "c07-….png"
+ ],
+ "notes": [],
+ "verdict": "PASS"
+}

@@ -1,0 +1,63 @@
+{
+ "etape": "c06",
+ "taches": [
+  "ACHT1968"
+ ],
+ "sha_servi": "7f532cdaf",
+ "date": "2026-12-26T17:46:09.216Z",
+ "jour_du_semis": "2026-12-26",
+ "profil": "rev_adminventes",
+ "taille": "1440x900",
+ "gestes": [
+  {
+   "quoi": "droits du compte (auth/me et liste du parc)",
+   "attendu": "sans equipement_voir ; liste refusée 403",
+   "lu": "{\"role\":\"Admin Ventes\",\"equipement_voir\":false,\"liste\":403}",
+   "ok": true
+  },
+  {
+   "quoi": "sans le droit, fiche 76 : la réserve est dite, avec le nombre",
+   "attendu": "/2 équipements — réservés au SAV|Le parc SAV n'est pas ouvert à votre compte\\./",
+   "lu": "e série ne sont pas ouverts à votre compte. | Équipements : 2 équipements — réservés au SAV. | Fermer | Chantier — CHT-202612-0009 | Villa Tazi — Rabat | CHT-202612-0009 · Résidentiel · 11 panneaux · 6 kWc · 1 onduleur | à surveiller : | Solde à encaisser | Ce",
+   "ok": true
+  },
+  {
+   "quoi": "sans le droit, fiche 76 : jamais « Aucun équipement »",
+   "attendu": "jamais /Aucun équipement|0 équipement/i",
+   "lu": "absent",
+   "ok": true
+  },
+  {
+   "quoi": "sans le droit, fiche 76 : aucun « Réessayer » sur ce refus",
+   "attendu": "jamais /équipement[^|]*\\|[^|]*Réessayer|parc[^|]*\\|[^|]*Réessayer/i",
+   "lu": "absent",
+   "ok": true
+  },
+  {
+   "quoi": "sans le droit, fiche 77 : la réserve est dite, avec le nombre",
+   "attendu": "/2 équipements — réservés au SAV|Le parc SAV n'est pas ouvert à votre compte\\./",
+   "lu": "e série ne sont pas ouverts à votre compte. | Équipements : 2 équipements — réservés au SAV. | Fermer | Chantier — CHT-202612-0010 | École Al Manar — Kénitra | CHT-202612-0010 · Industrie · 42 panneaux · 23 kWc · 2 onduleurs | à surveiller : | Livraison du mat",
+   "ok": true
+  },
+  {
+   "quoi": "sans le droit, fiche 77 : jamais « Aucun équipement »",
+   "attendu": "jamais /Aucun équipement|0 équipement/i",
+   "lu": "absent",
+   "ok": true
+  },
+  {
+   "quoi": "sans le droit, fiche 77 : aucun « Réessayer » sur ce refus",
+   "attendu": "jamais /équipement[^|]*\\|[^|]*Réessayer|parc[^|]*\\|[^|]*Réessayer/i",
+   "lu": "absent",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "c06-….png",
+  "c06-….png"
+ ],
+ "notes": [],
+ "verdict": "PASS"
+}

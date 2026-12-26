@@ -1,0 +1,65 @@
+{
+ "etape": "c15",
+ "taches": [
+  "ACHT1931",
+  "ACHT1935"
+ ],
+ "sha_servi": "51fbb9b14",
+ "date": "2026-12-26T16:31:11.993Z",
+ "jour_du_semis": "2026-12-26",
+ "profil": "rev_responsable",
+ "taille": "1440x900",
+ "gestes": [
+  {
+   "quoi": "trois jours non commencés, lundi à mercredi",
+   "attendu": "3 dates",
+   "lu": "[\"2027-01-04\",\"2027-01-05\",\"2027-01-06\"]",
+   "ok": true
+  },
+  {
+   "quoi": "déplacer sur trois jours dont le 2e est absent : le refus est dit une fois, en un seul envoi",
+   "attendu": "UNE phrase de refus, qui nomme l’équipe et le 12 ; UN seul refus du serveur",
+   "lu": "{\"geste\":{\"ouvrir\":\"clic\",\"geste\":\"clic\"},\"refus\":[\"Pose refusée le 12/01/2027 : Équipe Youssef indisponible : Équipe Youssef en congé. Choisissez une autre date ou une autre équipe. Ouvrir la fiche du chantier\"],\"envois\":[\"409 POST /api/django/installations/chantiers/107/deplacer-pose/ :: Pose refusée le 12/01/2027 : Équipe Youssef indisponible : Équipe Youssef en congé. Choisissez une autre date ou une autre équipe.\"]}",
+   "ok": true
+  },
+  {
+   "quoi": "aucun jour n’a bougé",
+   "attendu": "2027-01-04, 2027-01-05, 2027-01-06",
+   "lu": "2027-01-04, 2027-01-05, 2027-01-06",
+   "ok": true
+  },
+  {
+   "quoi": "trois jours libres : les trois jours bougent",
+   "attendu": "2027-01-11, 2027-01-12, 2027-01-13",
+   "lu": "{\"geste\":{\"ouvrir\":\"clic\",\"geste\":\"clic\"},\"dates\":[\"2027-01-11\",\"2027-01-12\",\"2027-01-13\"]}",
+   "ok": true
+  },
+  {
+   "quoi": "remise : dates d’origine",
+   "attendu": "2027-01-04, 2027-01-05, 2027-01-06",
+   "lu": "2027-01-04, 2027-01-05, 2027-01-06",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [
+  "409 POST /api/django/installations/chantiers/107/deplacer-pose/ :: Pose refusée le 12/01/2027 : Équipe Youssef indisponible : Équipe Youssef en congé. Choisissez une autre date ou une autre équipe."
+ ],
+ "console_erreurs": [
+  "Failed to load resource: the server responded with a status of 409 (Conflict)"
+ ],
+ "captures": [
+  "c15-….png",
+  "c15-….png",
+  "c15-….png",
+  "c15-….png",
+  "c15-….png",
+  "c15-….png"
+ ],
+ "notes": [
+  "préparation : équipe absente du 12/01/2027 au 12/01/2027 (Équipe Youssef en congé) → HTTP 201",
+  "préparation : absence retirée → HTTP 204",
+  "préparation : dates remises → HTTP 200"
+ ],
+ "verdict": "PASS",
+ "avertissement_avant_envoi": []
+}

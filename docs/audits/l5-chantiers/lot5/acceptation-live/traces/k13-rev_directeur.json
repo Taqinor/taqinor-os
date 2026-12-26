@@ -1,0 +1,96 @@
+{
+ "etape": "k13",
+ "taches": [
+  "ACTR70"
+ ],
+ "sha_servi": "51fbb9b14",
+ "date": "2026-12-26",
+ "joue_le": "2026-12-26T17:05:52.234Z",
+ "gestes": [
+  {
+   "quoi": "dialogue d’émission",
+   "attendu": null,
+   "lu": "Émettre « Contrat d'installation » ? Émettre fige le texte et le PDF. Tant que l'acte n'est pas signé, vous pourrez le rouvrir ; il repartira alors en version suivante. Annuler Émettre l'acte",
+   "ok": null
+  },
+  {
+   "quoi": "bouton prêt : Émettre l’acte contrat",
+   "attendu": "visible et actif",
+   "lu": {
+    "vu": true,
+    "actif": true
+   },
+   "ok": true
+  },
+  {
+   "quoi": "GESTE Émettre l’acte contrat",
+   "attendu": null,
+   "lu": "joué",
+   "ok": null
+  },
+  {
+   "quoi": "acte émis",
+   "attendu": "statut emis",
+   "lu": {
+    "statut": "emis",
+    "reference": "CTR-202612-0025",
+    "version": 1
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR70 : nom prérempli",
+   "attendu": "Karim Alaoui, Gérant",
+   "lu": "Karim Alaoui, Gérant",
+   "ok": true
+  },
+  {
+   "quoi": "bouton prêt : Enregistrer la signature contrat",
+   "attendu": "visible et actif",
+   "lu": {
+    "vu": true,
+    "actif": true
+   },
+   "ok": true
+  },
+  {
+   "quoi": "GESTE Enregistrer la signature contrat",
+   "attendu": null,
+   "lu": "joué",
+   "ok": null
+  },
+  {
+   "quoi": "signé",
+   "attendu": "signe",
+   "lu": {
+    "statut": "signe",
+    "par": "Karim Alaoui, Gérant"
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR70 : PDF signé",
+   "attendu": "/par Karim Alaoui, Gérant/ ; ZK Société Alaoui SARL",
+   "lu": {
+    "trouve": [
+     "… — test ICE 000000000000010 Représentée par Karim Alaoui, Gérant Signé le 26 décembre 2026 par Karim Alaoui, Gérant · empreinte 1e32ceaab9781e04 P O U R TAQ I N O R D É M O TAQINOR Démo Émis électroni…",
+     "…-après « TAQINOR Démo » L E C L I E N T ZK Société Alaoui SARL — test RC ESSAI-RC-0010 · ICE 000000000000010 · IF ESSAI-IF-0010 9 rue des Essais, Casablanca +212600000910 · zk10@example.invalid ci-apr…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "k13-01-emission-dialogue.png",
+  "k13-02-emission-apres.png",
+  "k13-….png",
+  "k13-04-carte-signee.png",
+  "k13-contrat-societe-signe.pdf",
+  "k13-contrat-societe-signe-p1.png"
+ ],
+ "verdict": "PASS"
+}

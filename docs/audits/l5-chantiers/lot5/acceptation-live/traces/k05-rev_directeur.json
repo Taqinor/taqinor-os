@@ -1,0 +1,97 @@
+{
+ "etape": "k05",
+ "taches": [
+  "ACTR13"
+ ],
+ "sha_servi": "51fbb9b14",
+ "date": "2026-12-26",
+ "joue_le": "2026-12-26T16:55:00.735Z",
+ "gestes": [
+  {
+   "quoi": "ligne onduleur avant",
+   "attendu": null,
+   "lu": "r 710W — test · 1 × Onduleur hybride 5kW — test R E S T E À R É G L E R 80 000,00 DH Le prix n'est pas encore réglé en totalité. Le paiement du prix Q U I T U S Le quit",
+   "ok": null
+  },
+  {
+   "quoi": "avant : pas encore 5 ans sur cette ligne",
+   "attendu": "absent",
+   "lu": false,
+   "ok": true
+  },
+  {
+   "quoi": "ligne Onduleur au certificat",
+   "attendu": "une désignation « Onduleur »",
+   "lu": [
+    "Panneaux — performance",
+    "Panneaux — produit",
+    "Onduleur",
+    "Installation"
+   ],
+   "ok": true
+  },
+  {
+   "quoi": "durée affichée avant",
+   "attendu": null,
+   "lu": "120",
+   "ok": null
+  },
+  {
+   "quoi": "enregistrement",
+   "attendu": "Enregistré.",
+   "lu": {
+    "trouve": [
+     "…Enregistré.…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR13 : 5 ans sur la ligne Onduleur",
+   "attendu": "/Onduleur.{0,160}(?<!\\d)5 ans/i",
+   "lu": {
+    "trouve": [
+     "…Défauts de fabrication et de matériaux. Onduleur Garantie du fabricant 5 ans Défauts de fabrication ; réparation ou remplacement. Installation Garantie TAQINOR Démo 2 ans Pose, câblage et raccordement…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "contrat personnalisé par la durée saisie",
+   "attendu": null,
+   "lu": false,
+   "ok": null
+  },
+  {
+   "quoi": "remise en état",
+   "attendu": "personnalise = false",
+   "lu": false,
+   "ok": true
+  },
+  {
+   "quoi": "garantie de pose du chantier : avant / après la durée Onduleur seule / après « Rétablir »",
+   "attendu": null,
+   "lu": {
+    "pose0": null,
+    "pose60": null,
+    "pose1": null
+   },
+   "ok": null
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "k05-certificat-avant.pdf",
+  "k05-certificat-avant-p1.png",
+  "k05-03-editeur-60-mois.png",
+  "k05-04-apercu-certificat-5-ans.png",
+  "k05-certificat-5-ans.pdf",
+  "k05-certificat-5-ans-p1.png"
+ ],
+ "verdict": "PASS"
+}
