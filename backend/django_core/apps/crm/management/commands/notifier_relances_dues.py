@@ -200,7 +200,8 @@ def _compter_leads_sans_responsable(company, aujourdhui):
 
     return (RelanceEtape.objects
             .filter(company=company, statut=RelanceEtape.Statut.A_FAIRE,
-                    due_date__lte=aujourdhui, lead__is_archived=False)
+                    due_date__lte=aujourdhui, lead__is_archived=False,
+                    lead__exemple=False)
             .filter(Q(lead__owner__isnull=True)
                     | Q(lead__owner__is_active=False))
             .values('lead_id').distinct().count())

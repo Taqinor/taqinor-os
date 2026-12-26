@@ -1,9 +1,11 @@
 """La fiche d'exemple d'un nouveau commercial.
 
 PEM20 — absente des querysets par défaut. PEM21 — créée, ouverte et retirée
-par son employé seul, sans aucun envoi réel."""
+par son employé seul, sans aucun envoi réel. PEM22 — hors des chiffres du
+suivi, des exports et des balayages."""
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta
+from io import BytesIO
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -11,14 +13,22 @@ from django.core import mail
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
+from openpyxl import load_workbook
 from rest_framework.test import APIClient
 
-from apps.crm import services, stages
-from apps.crm.models import Lead, LeadActivity
+from apps.crm import (
+    cadence_selectors, horaires, mesure_cadence, services, stages)
+from apps.crm.controle_suivi import controle_suivi
+from apps.crm.exports import export_leads_xlsx
+from apps.crm.fiche_selectors import saisies_joint_anormales
+from apps.crm.kpis import kpi_crm
+from apps.crm.management.commands import notifier_relances_dues as commande
+from apps.crm.models import EquipeCommerciale, Lead, LeadActivity
 from apps.crm.models_cadence import RelanceEtape
 from apps.crm.models_clients import Client
 from apps.crm.serializers import LeadSerializer
 from apps.crm.serializers_clients import ClientSerializer
+from apps.notifications.models import Notification
 from apps.onboarding.models import PriseEnMainAccord
 from apps.roles.models import Role
 from core.models import ModuleToggle
@@ -419,7 +429,6 @@ class AucunEnvoiTests(SocleExemple):
             envoi.assert_called()
 
     def test_ni_notification_ni_bus(self):
-        from apps.notifications.models import Notification
         from core.events import lead_stage_changed
         recus = []
 
@@ -493,3 +502,153 @@ class VraiLeadEntrantTests(SocleExemple):
         self.assertFalse(Lead.objects.create(
             company=self.company, nom='Suivant',
             telephone=NUMERO).ne_plus_contacter)
+
+
+class ChiffresTests(SocleExemple):
+    """Chaque sortie du suivi rend la même chose avec et sans l'exemple."""
+
+    def setUp(self):
+        super().setUp()
+        self.vrai = Lead.objects.create(
+            company=self.company, nom='Vrai', owner=self.employe,
+            telephone='+212661850111')
+        self.charger(self.vrai, 1)
+
+    def charger(self, lead, fois):
+        """Tout ce qu'une sortie peut compter : appels joints, signature,
+        étapes faites, arrêtées et en retard, messages de réactivation."""
+        maintenant = timezone.now()
+        for tour in range(fois):
+            LeadActivity.objects.create(
+                company=self.company, lead=lead, user=self.employe,
+                kind=LeadActivity.Kind.APPEL, outcome='joint', body='essai')
+            for champ in (stages.SIGNED, stages.COLD):
+                LeadActivity.objects.create(
+                    company=self.company, lead=lead, user=self.employe,
+                    kind=LeadActivity.Kind.MODIFICATION, field='stage',
+                    new_value=stages.STAGE_LABELS[champ])
+            LeadActivity.objects.create(
+                company=self.company, lead=lead, kind=LeadActivity.Kind.NOTE,
+                body=mesure_cadence.trace_reactivation('k3'))
+            for ordre, (cadence, statut, jours, note) in enumerate((
+                    ('contact', RelanceEtape.Statut.FAIT, 0, ''),
+                    ('contact', RelanceEtape.Statut.ANNULEE, 0, 'joint'),
+                    ('apres_devis', RelanceEtape.Statut.A_FAIRE, 20, '')), 2):
+                ouverte = statut == RelanceEtape.Statut.A_FAIRE
+                RelanceEtape.objects.create(
+                    company=self.company, lead=lead, ordre=ordre + tour,
+                    canal='appel', cadence=cadence, statut=statut, note=note,
+                    due_date=timezone.localdate() - timedelta(days=jours),
+                    traite_le=None if ouverte else maintenant,
+                    outcome='joint' if statut == RelanceEtape.Statut.FAIT
+                    else '')
+
+    def meme_resultat(self, sortie):
+        """``sortie()`` compte la vraie fiche, et rien de l'exemple."""
+        avant = sortie()
+        self.creer()
+        self.charger(self.lead, 12)
+        self.assertEqual(sortie(), avant)
+        return avant
+
+    def test_cockpit(self):
+        equipe = EquipeCommerciale.objects.create(
+            company=self.company, nom='Équipe', responsable=self.referent)
+        equipe.membres.add(self.employe)
+        api = self.api_de(self.referent)
+        rendu = self.meme_resultat(lambda: api.get(
+            '/api/django/crm/cockpit-equipe/',
+            {'equipe': equipe.pk}).json())
+        self.assertEqual(
+            rendu['equipe_totaux']['suivi']['relances_en_retard'], 1)
+
+    def test_controle_suivi(self):
+        maintenant = timezone.now()
+        rendu = self.meme_resultat(lambda: controle_suivi(
+            self.company, self.referent, maintenant=maintenant))
+        self.assertIn('Vrai', str(rendu))
+
+    def test_mesure_cadence(self):
+        rendu = self.meme_resultat(
+            lambda: mesure_cadence.mesure_cadence(self.company))
+        self.assertTrue(rendu['taux_joint_par_creneau'])
+        self.assertTrue(rendu['signatures_par_touches_consommees'])
+
+    def test_kpi_cadences(self):
+        rendu = self.meme_resultat(
+            lambda: cadence_selectors.kpi_cadences(self.company))
+        self.assertIn(1, rendu.values())
+
+    def test_releve_de_reactivation(self):
+        rendu = self.meme_resultat(
+            lambda: mesure_cadence.releve_reactivation(
+                self.company, timezone.localdate()))
+        self.assertEqual(rendu['k3']['contacts'], 1)
+
+    @mock.patch.object(mesure_cadence, 'LOT_PLAFOND', 1000)
+    def test_lot_de_reactivation(self):
+        """Ni la marge ni la ponctualité de la semaine passée ne bougent."""
+        self.compte('vendeur', 'Commercial')
+        lundi = datetime(2026, 3, 2, 10, tzinfo=horaires.CASABLANCA)
+
+        def faite(lead, retard):
+            RelanceEtape.objects.create(
+                company=self.company, lead=lead, ordre=1, canal='appel',
+                cadence='contact', statut=RelanceEtape.Statut.FAIT,
+                due_date=lundi.date(), traite_le=lundi + timedelta(days=retard))
+
+        def lot():
+            return mesure_cadence.lot_reactivation(
+                self.company, lundi + timedelta(days=7))
+
+        faite(self.vrai, 0)
+        avant = lot()
+        self.assertEqual(avant, {
+            'taille': mesure_cadence.CAPACITE_HEBDO_COMMERCIAL - 1,
+            'motif_arret': None})
+        self.creer()
+        faite(self.lead, 0)
+        self.assertEqual(lot(), avant)
+        faite(self.lead, 4)
+        self.assertEqual(lot(), avant)
+
+    def test_saisies_anormales(self):
+        self.assertEqual(self.meme_resultat(
+            lambda: saisies_joint_anormales(self.company)), [])
+
+    def test_kpi_crm(self):
+        self.meme_resultat(lambda: kpi_crm(self.company))
+
+    def test_export(self):
+        def lignes():
+            leads = Lead.all_objects.filter(company=self.company)
+            contenu = export_leads_xlsx(leads.order_by('pk')).content
+            return list(load_workbook(
+                BytesIO(contenu)).active.iter_rows(values_only=True))
+        self.assertEqual(len(self.meme_resultat(lignes)), 2)
+
+    def test_digest_des_relances(self):
+        """Ni le compte, ni un destinataire de plus, ni un « sans responsable »."""
+        seul = self.compte('seul', 'Commercial responsable',
+                           phone_number=NUMERO)
+        parti = self.compte('parti', 'Commercial responsable',
+                            phone_number=NUMERO)
+
+        def sortie():
+            Notification.objects.all().delete()
+            jour = timezone.localdate()
+            while not commande._jour_ouvre(self.company, jour):
+                jour += timedelta(days=1)
+            compte = commande.notifier_relances_dues(today=jour)
+            return (compte, commande._compter_leads_sans_responsable(
+                self.company, jour), sorted(Notification.objects.values_list(
+                    'recipient_id', 'title', 'body')))
+
+        avant = self.meme_resultat(sortie)
+        self.assertEqual(len(avant[2]), 1)
+        for user in (seul, parti):
+            self.accorder(user)
+            services.creer_exemple(user)
+        parti.is_active = False
+        parti.save()
+        self.assertEqual(sortie(), avant)

@@ -131,8 +131,10 @@ def kpi_cadences(company, *, jours=30):
             if minutes <= seuil:
                 joints += 1
 
-    touches = RelanceEtape.objects.filter(company=company,
-                                          traite_le__gte=depuis)
+    # PEM22 — une étape ou une activité se lit sans passer par ``Lead.objects`` :
+    # la fiche d'exemple s'exclut ici, à la main.
+    touches = RelanceEtape.objects.filter(
+        company=company, traite_le__gte=depuis, lead__exemple=False)
     # « Cadence menée à son terme » = ce lead a des touches `contact`
     # TRAITÉES sur la période et plus AUCUNE ouverte. Écrit en deux requêtes
     # simples plutôt qu'en une agrégation à double traversée : le chiffre
@@ -161,7 +163,8 @@ def kpi_cadences(company, *, jours=30):
 
     signatures = LeadActivity.objects.filter(
         company=company, field='stage', created_at__gte=depuis,
-        new_value=stages.STAGE_LABELS[stages.SIGNED]).count()
+        new_value=stages.STAGE_LABELS[stages.SIGNED],
+        lead__exemple=False).count()
 
     try:
         from apps.ventes.selectors import devis_envoyes_periode
