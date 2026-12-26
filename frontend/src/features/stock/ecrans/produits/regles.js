@@ -1,4 +1,4 @@
-import { jour, lieu, quantite } from '../../commun/mots'
+import { jour, libre, lieu, quantite } from '../../commun/mots'
 import { todayLocalIso } from '../../../../lib/dateLocale'
 
 /* Ce qu'un article dit à l'écran. Les quatre chiffres (en stock, promis, disponible, en route) sont ceux des clés
@@ -32,8 +32,8 @@ export function etatDe(p, auj = todayLocalIso()) {
   const route = nombre(p.quantite_en_route)
   const date = arrivee(p)
   if (servi === 'a_commander') {
-    const dispo = nombre(p.quantite_disponible)
-    if (dispo !== null && dispo < 0) return { etat: servi, detail: `il en manque ${quantite(-dispo, p.unite)}`, fort: true }
+    const { manque } = libre(p.quantite_disponible)
+    if (manque) return { etat: servi, detail: `il en manque ${quantite(manque, p.unite)}`, fort: true }
     const propose = nombre(p.quantite_suggeree)
     return { etat: servi, detail: propose ? `proposé : ${quantite(propose, p.unite)}` : null }
   }

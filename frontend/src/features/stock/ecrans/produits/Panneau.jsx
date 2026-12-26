@@ -5,20 +5,21 @@ import Vignette from '../../dessin/Vignette'
 import { lectures } from '../../commun/api'
 import { Compteur, EtatLecture } from '../../commun/Pieces'
 import useLecture from '../../commun/useLecture'
-import { compte, jour, quantite } from '../../commun/mots'
+import { compte, jour, libre, quantite } from '../../commun/mots'
 import { arrivee, explication, nombre, ou } from './regles'
 
 const MONTRES = 4
 
 function Disponible({ p }) {
-  const [stock, promis, dispo] = [p.quantite_stock, p.quantite_reservee, p.quantite_disponible].map(nombre)
+  const [stock, promis] = [p.quantite_stock, p.quantite_reservee].map(nombre)
+  const { disponible: dispo, manque } = libre(p.quantite_disponible)
   if (dispo === null) return null
   const q = (n) => quantite(n, p.unite)
   return (
     <div className="pr-nuit">
-      <p><strong>{q(Math.max(0, dispo))}</strong><span>disponible</span></p>
+      <p><strong>{q(dispo)}</strong><span>disponible</span></p>
       {stock === null || promis === null ? null : (
-        <small>{q(stock)} en stock − {q(promis)} promis{dispo < 0 ? ` : il en manque ${q(-dispo)}` : ` = ${q(dispo)} disponible`}</small>
+        <small>{q(stock)} en stock − {q(promis)} promis{manque ? ` : il en manque ${q(manque)}` : ` = ${q(dispo)} disponible`}</small>
       )}
     </div>
   )

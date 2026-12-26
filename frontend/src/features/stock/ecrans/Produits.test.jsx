@@ -93,6 +93,15 @@ describe('Produits — bureau', () => {
     expect(within(ligne).queryByText('À commander')).toBeNull()
   })
 
+  it('un disponible négatif s’écrit 0 avec « il en manque N », jamais « −2 »', async () => {
+    lectures.produits.mockResolvedValue(liste([{ ...ARTICLE, etat_stock: 'bas_en_route', quantite_stock: 2, quantite_disponible: -2 }]))
+    monter()
+    const ligne = await screen.findByRole('row', { name: /Huawei/ })
+    expect(ligne).toHaveTextContent('il en manque 2')
+    expect(screen.getByText('2 en stock − 4 promis : il en manque 2')).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/[-−]\s?2(?!\d)/)
+  })
+
   it('les anciennes adresses mènent où elles menaient', () => {
     monter({ chemin: '/stock?scan=1' })
     expect(screen.getByTestId('adresse')).toHaveTextContent('/stock/chercher?scan=1')

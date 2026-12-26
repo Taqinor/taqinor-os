@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import Icone from '../../dessin/Icone'
 import Vignette from '../../dessin/Vignette'
 import { EtatArticle, EtatLecture } from '../../commun/Pieces'
-import { quantite } from '../../commun/mots'
+import { libre, quantite } from '../../commun/mots'
 import { etatDe, nombre, ou } from './regles'
 
 const COLONNES = [
@@ -37,7 +37,7 @@ const Chiffre = ({ cle, valeur, unite }) => (
 )
 
 function Ligne({ p, choisie, cochee, choisir, cocher }) {
-  const dispo = nombre(p.quantite_disponible)
+  const { disponible: dispo, manque } = libre(p.quantite_disponible)
   const seuil = nombre(p.seuil_alerte)
   const etat = etatDe(p)
   const places = ou(p).lignes
@@ -54,8 +54,9 @@ function Ligne({ p, choisie, cochee, choisir, cocher }) {
       <Chiffre cle="stock" valeur={p.quantite_stock} unite={p.unite} />
       <Chiffre cle="promis" valeur={p.quantite_reservee} unite={p.unite} />
       <div role="cell" className="pr-col pr-col--dispo">
-        {dispo === null ? null : <strong data-manque={dispo < 0 || undefined}>{quantite(Math.max(0, dispo), p.unite)}</strong>}
-        {seuil ? <small>seuil {quantite(seuil, p.unite)}</small> : null}
+        {dispo === null ? null : <strong data-manque={manque > 0 || undefined}>{quantite(dispo, p.unite)}</strong>}
+        {manque && !etat?.fort ? <small>il en manque {quantite(manque, p.unite)}</small>
+          : seuil ? <small>seuil {quantite(seuil, p.unite)}</small> : null}
       </div>
       <Chiffre cle="route" valeur={p.quantite_en_route} unite={p.unite} />
       <div role="cell" className="pr-col pr-col--etat" data-fort={etat?.fort || undefined}>
