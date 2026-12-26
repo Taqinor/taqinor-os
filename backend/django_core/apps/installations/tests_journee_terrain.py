@@ -605,8 +605,17 @@ class JourneeTerrainTests(TestCase):
                 company=self.company, preparation=prep, designation=nom,
                 quantite_requise=qte, charge=charge, produit=produit)
         demain = self._lire()['demain']
-        # ACHT1342 — aucune heure de départ prévue n'est stockée : null.
+        # ACHT1951 — sans heure réglée : null ; réglée : la même pour toute la
+        # société, jamais celle d'une autre.
         self.assertIsNone(demain['heure_depart_depot'])
+        from authentication.models import Company
+        from apps.parametres.models import CompanyProfile
+        autre = Company.objects.create(slug='jt-depot-autre', nom='Autre')
+        for societe, heure in ((autre, '05:15'), (self.company, '07:30')):
+            CompanyProfile.objects.update_or_create(
+                company=societe, defaults={'heure_depart_depot': heure})
+            self.assertEqual(self._lire()['demain']['heure_depart_depot'],
+                             '07:30' if societe == self.company else None)
         self.assertEqual(demain['installation'], self.inst.pk)
         self.assertEqual(demain['date'], str(self.jour + timedelta(days=1)))
         self.assertEqual(demain['a_charger'], [

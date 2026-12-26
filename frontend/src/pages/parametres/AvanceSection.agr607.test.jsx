@@ -38,6 +38,12 @@ describe('ALEC49 — sections chantiers selon le droit', () => {
     expect(screen.queryByText('SECTION-EQUIPES')).toBeNull()
     expect(screen.queryByText('SECTION-MODELES')).toBeNull()
   })
+  it('ACHT1951 : heure de départ du dépôt, vide tant que rien n\'est réglé', () => {
+    rendreAvance({ role: 'admin', role_nom: 'Directeur', user: { portee: 'interne' }, permissions: [] })
+    const heure = screen.getByLabelText('Chantiers — Heure de départ du dépôt')
+    expect(heure).toHaveAttribute('name', 'heure_depart_depot')
+    expect(heure).toHaveValue('')
+  })
   it('Directeur (admin interne) : les deux sections', () => {
     rendreAvance({ role: 'admin', role_nom: 'Directeur', user: { portee: 'interne' }, permissions: [] })
     expect(screen.getByText('SECTION-EQUIPES')).toBeInTheDocument()

@@ -63,7 +63,7 @@ NON_ARGENT = {
         'facteur_co2_reseau_date garantie_production_autorisee '
         'garantie_production_validation overage_seuil_pct',
     'délais, horaires, compteurs':
-        'delai_visite_technique delai_installation '
+        'delai_visite_technique delai_installation heure_depart_depot '
         'delai_intervention_suivi_heures delai_reception_definitive_mois '
         'lead_sla_hours lead_sla_deassign_hours message_heure_debut '
         'appel_heure_debut appel_heure_fin vendredi_pause_debut '

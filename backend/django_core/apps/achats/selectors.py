@@ -67,11 +67,13 @@ def bcf_du_chantier(installation):
 
 
 def date_de_commande_du_chantier(installation):
-    """Date de commande PORTÉE par le premier bon de commande parti pour ce
-    chantier (envoyé ou reçu ; ni brouillon ni annulé), jamais un jour futur ;
-    ``None`` sans date. L'envoi lui-même n'est pas horodaté en base : la date du
-    bon est la seule enregistrée. Lue par la page publique du chantier : une
+    """Jour où le premier bon de commande est PARTI pour ce chantier (envoyé ou
+    reçu ; ni brouillon ni annulé), jamais un jour futur ; ``None`` sans date.
+    ACHT1960 — ``envoye_le`` fait foi ; un bon parti avant ce champ garde la
+    date de commande qu'il porte. Lue par la page publique du chantier : une
     date, AUCUN prix, aucun nom de fournisseur."""
+    from django.db.models.functions import Coalesce
+
     from core.dates import aujourd_hui_local
 
     from .models import BonCommandeFournisseur
@@ -81,9 +83,10 @@ def date_de_commande_du_chantier(installation):
     return (BonCommandeFournisseur.objects
             .filter(company_id=installation.company_id,
                     chantier_origine_id=installation.pk,
-                    statut__in=[Statut.ENVOYE, Statut.RECU],
-                    date_commande__lte=aujourd_hui_local())
-            .order_by('date_commande').values_list('date_commande', flat=True).first())
+                    statut__in=[Statut.ENVOYE, Statut.RECU])
+            .annotate(parti_le=Coalesce('envoye_le', 'date_commande'))
+            .filter(parti_le__lte=aujourd_hui_local())
+            .order_by('parti_le').values_list('parti_le', flat=True).first())
 
 
 def date_materiel_recu_du_chantier(installation):
@@ -139,6 +142,17 @@ def livraisons_prevues_des_chantiers(societes, chantier_ids):
         date_livraison_prevue__isnull=False,
     ).values('chantier_origine_id').annotate(
         d=Min('date_livraison_prevue')).values_list('chantier_origine_id', 'd'))
+
+
+def chantiers_deja_commandes(societes, chantier_ids):
+    """Ids des chantiers qui ont au moins un BCF PARTI (envoyé ou reçu ; jamais
+    un brouillon) dont ils sont l'origine : une requête bornée à ``societes``."""
+    from .models import BonCommandeFournisseur
+    Statut = BonCommandeFournisseur.Statut
+    return set(BonCommandeFournisseur.objects.filter(
+        company_id__in=societes, chantier_origine_id__in=chantier_ids,
+        statut__in=[Statut.ENVOYE, Statut.RECU],
+    ).values_list('chantier_origine_id', flat=True))
 
 
 def facture_fournisseur_de(company, facture_id):

@@ -910,6 +910,29 @@ class RelectureProduitPlanningTests(TestCase):
             lignes.append({'produit_id': produit.pk, 'designation': nom, 'quantite': quantite})
         return lignes
 
+    def test_a_placer_dit_pourquoi_le_materiel_manque(self):
+        """« Attend le matériel : pas encore commandé » : un bon en brouillon ne
+        compte pas comme une commande ; un bon parti, si."""
+        from apps.stock.models import (
+            BonCommandeFournisseur, Fournisseur, LigneBonCommandeFournisseur)
+        bom = self._bom()
+        chantier = self._chantier('Nour', statut='materiel_commande', bom=bom)
+
+        def raison():
+            return self._get().data['a_placer'][0]['raison_materiel']
+        self.assertEqual(raison(), 'pas encore commandé')
+        bon = BonCommandeFournisseur.objects.create(
+            company=self.company, reference=f'BCF-RAI-{next(_seq)}', chantier_origine=chantier,
+            fournisseur=Fournisseur.objects.create(company=self.company, nom='F'))
+        lignes = [LigneBonCommandeFournisseur.objects.create(
+            bon_commande=bon, produit_id=ligne['produit_id'], quantite=ligne['quantite'])
+            for ligne in bom]
+        self.assertEqual(raison(), 'pas encore commandé')
+        BonCommandeFournisseur.objects.filter(pk=bon.pk).update(statut='envoye')
+        self.assertEqual(raison(), 'commandé, en route')
+        lignes[1].delete()
+        self.assertEqual(raison(), 'commandé en partie')
+
     def test_carte_panneaux_manques_et_retard_a_leur_source(self):
         """« 12 panneaux », « 2 manquent », « En retard de 2 jours » : lus aux
         règles des autres écrans ; ``null`` sans nomenclature ni retard. Échoue
