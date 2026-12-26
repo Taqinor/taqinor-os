@@ -56,3 +56,11 @@ Page de 883 px pour 844 : ce n'est pas un pixel de trop, ce sont des textes qui 
 
 ## Non vérifié
 La route `aujourdhui/` : toujours absente de `apps/stock/urls.py` sur cette branche. `reception_commencee.par` : l'échantillon ne montre que `null`.
+
+# Relecture 3 — verdict : FIDÈLE
+Relu sur `8ea8aa08ce`, port 5322, capture reprise : `deborde`, `petits`, `basses`, `erreurs` vides, `dores` 1, `hauteurPage` 844. Textes, blocs et icônes relevés des deux côtés à 390 × 844.
+- Hauteur de page : ok, 844 ; première ligne de la liste à 72.
+- Barre de « Compter » : ok, bout droit arrondi, aucun écart de bloc relevé.
+- Seul écart : « Aujourd'hui · 6 rails, 40 m de câble » devient « 6 rails, 40 m de câble ». `a_rendre[]` ne sert pas de date ; l'écran l'omet sans rien inventer, mais ne le signale pas.
+- 360 px (882 de haut), 412 px, noms longs et 30 chargements, sections `null`, panne 500 : rien de coupé, aucun débordement.
+- Non vérifié : la route `aujourdhui/` au serveur.

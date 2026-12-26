@@ -71,3 +71,15 @@ Correction : lire `useEnvois().gardes`, filtrer `url === adresses.demander`, mon
 ## Dû au serveur
 - `demandes-achat/demander/` : seul l'échantillon de contrat existe sur cette branche, aucune vue dans `apps/installations`. Droit du technicien et lecture de la clé : non vérifiés.
 - Une demande en texte libre (la seule que ce formulaire envoie) : l'échantillon d'`aujourdhui/` ne sert pas son texte. Avec `articles` vide, la carte dit « Votre demande » sans dire quoi (rendu). Servir `texte`, puis l'afficher.
+
+# Relecture 3 — verdict : FIDÈLE (le BLOQUANT est levé)
+Relu sur `8ea8aa08ce`, port 5322, capture reprise : `deborde`, `petits`, `basses`, `erreurs` vides, `dores` 1, `hauteurPage` 844. « pas encore commandé. » reste d'un seul tenant, comme la planche.
+- **BLOQUANT, ok.** Serveur en 503, demande gardée, `page.reload()`, même demande refaite, encore un rechargement, encore refaite : 5 `POST` en échec, UNE clé, « 1 à envoyer ». Au retour : 1 seul `POST` réussi, même clé. Même résultat page fermée puis rouverte. La demande gardée est dite avec son texte et son chantier.
+- « Gardé » après le départ : ok, il disparaît, et `aujourdhui/` est relu une fois.
+- Écarts dus au serveur : « ce matin » et « Au plus tôt mercredi 30. » sont omis, sans rien inventer mais sans le signaler. Demande sans article : « détail non repris ici », dit en clair.
+- **À corriger, hors de cet écran : quantité corrigée** (`demanderAuBureau.jsx::DemanderAuBureau`, formulaire avec article, donc TelProduit). La correction garde la clé de la première. Si la première avait atteint le serveur, il répond 409 (`core/idempotency.py::_reserver` ; simulé, la route n'existe pas encore) :
+  - refus reçu plus tard : l'en-tête dit « Cet envoi a déjà été reçu avec un autre contenu ». Une seule demande au bureau, l'ancienne quantité.
+  - refus reçu formulaire ouvert : l'écran dit « Cette « Idempotency-Key » a déjà été utilisée… » ; un second appui part sous une NOUVELLE clé, et le bureau a 2 onduleurs ET 3 onduleurs, sans lien entre les deux.
+  - Ici, sans effet : le texte libre refait repart tel quel.
+- Fusion d'essai avec `lane/l5stk-chercher` (`6df8992eba`) : sans conflit, 62 tests sur 62 (deux écrans et `commun`).
+- Non vérifié : la route `demander/` et le droit du technicien au serveur, absents de cette branche.
