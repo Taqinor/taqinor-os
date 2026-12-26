@@ -1,0 +1,191 @@
+"""« Aujourd'hui » du Stock en une lecture (L5 Stock)."""
+import json
+from datetime import timedelta
+from pathlib import Path
+from unittest.mock import patch
+
+from django.test import TestCase
+from rest_framework.test import APIClient
+
+from apps.crm.models import Client
+from apps.installations.models import (
+    DemandeAchat, DemandeAchatLigne, Equipe, Installation, Intervention, SessionComptage, ComptageLigne)
+from apps.roles.models import Role
+from apps.roles.permissions_registre import SCOPE_SELF
+from apps.stock.models import (
+    BonCommandeFournisseur, EmplacementStock, Fournisseur, GesteStock, LigneBonCommandeFournisseur,
+    LigneGeste, PointAVerifier, PreparationChargement, PrixFournisseur, Produit, ProfilLieu)
+from authentication.models import Company, CustomUser as User
+from core.dates import aujourd_hui_local
+
+ECHANTILLON = Path(__file__).parent / 'contract_samples' / 'aujourdhui_stock.json'
+URL = '/api/django/stock/aujourdhui/'
+
+
+class TestAujourdhuiDuStock(TestCase):
+    def setUp(self):
+        self.jour = aujourd_hui_local()
+        self.company = Company.objects.create(nom='Aujourdhui', slug='aujourdhui')
+        self.gerant = self._compte('gerant', [
+            'roles_gerer', 'stock_voir', 'stock_magasin', 'achats_commander', 'achats_receptionner',
+            'installation_voir'])
+        self.magasinier = self._compte('magasinier', [
+            'stock_voir', 'stock_mouvement', 'stock_magasin', 'achats_receptionner', 'installation_voir'])
+        self.technicien = self._compte('technicien', ['stock_voir', 'installation_voir', SCOPE_SELF])
+        self.depot = EmplacementStock.objects.create(company=self.company, nom='Dépôt principal', is_principal=True)
+        self.camion = EmplacementStock.objects.create(company=self.company, nom='Camionnette Youssef')
+        self.equipe = Equipe.objects.create(company=self.company, nom='Youssef')
+        self.equipe.membres.add(self.technicien)
+        ProfilLieu.objects.create(
+            company=self.company, emplacement=self.camion, est_camionnette=True, equipe=self.equipe)
+        self.fournisseur = Fournisseur.objects.create(company=self.company, nom='Atlas Solaire')
+        self.rail = self._article('Rail', 'AJ-RAIL', stock=1, seuil=3)
+        PrixFournisseur.objects.create(
+            company=self.company, produit=self.rail, fournisseur=self.fournisseur, prix_achat='6420.19',
+            delai_livraison_jours=2)
+        self.coffret = self._article('Coffret', 'AJ-COF', stock=0, seuil=0)
+        self.cable = self._article('Cable', 'AJ-CAB', stock=1, seuil=3)
+        self.panneau = self._article('Panneau', 'AJ-PAN', stock=40, seuil=0)
+        self._commandes()
+        self._chantiers()
+
+    def _compte(self, nom, permissions):
+        role = Role.objects.create(company=self.company, nom=nom, permissions=permissions)
+        return User.objects.create_user(
+            username=f'aujourdhui-{nom}', password='x', company=self.company, role=role, first_name=nom.title())
+
+    def _article(self, nom, sku, stock, seuil):
+        return Produit.objects.create(
+            company=self.company, nom=nom, sku=sku, quantite_stock=stock, seuil_alerte=seuil,
+            prix_achat='7531.17', prix_vente='9642.83')
+
+    def _bon(self, reference, produit, quantite, statut='envoye', **extra):
+        bon = BonCommandeFournisseur.objects.create(
+            company=self.company, reference=reference, fournisseur=self.fournisseur, statut=statut, **extra)
+        LigneBonCommandeFournisseur.objects.create(
+            bon_commande=bon, produit=produit, quantite=quantite, prix_achat_unitaire='6420.19')
+        return bon
+
+    def _commandes(self):
+        self.en_retard = self._bon(
+            'CF-RETARD', self.panneau, 10, date_livraison_prevue=self.jour - timedelta(days=4))
+        self._bon('CF-JOUR', self.panneau, 72, date_confirmee_fournisseur=self.jour)
+        self._bon('CF-CABLE', self.cable, 50, date_livraison_prevue=self.jour + timedelta(days=3))
+
+    def _chantier(self, reference, nom, statut, bom):
+        client = Client.objects.create(company=self.company, nom=nom)
+        return Installation.objects.create(
+            company=self.company, reference=reference, client=client, site_ville='Fès', statut=statut, bom=bom)
+
+    def _sortie(self, chantier, jour, genre):
+        return Intervention.objects.create(
+            company=self.company, installation=chantier, type_intervention=genre, date_prevue=jour,
+            equipe_ref=self.equipe)
+
+    def _chantiers(self):
+        demain = self.jour + timedelta(days=1)
+        bom = [{'produit_id': p.pk, 'designation': p.nom, 'quantite': 1} for p in (self.coffret, self.panneau)]
+        self.a_poser = self._chantier('CHT-AJ-1', 'Fassi', Installation.Statut.PLANIFIE, bom)
+        self._sortie(self.a_poser, demain, Intervention.Type.POSE)
+        PreparationChargement.objects.create(
+            company=self.company, installation=self.a_poser, produit=self.panneau, par=self.magasinier)
+        depannage = self._chantier('CHT-AJ-2', 'Atlas', Installation.Statut.EN_COURS, [])
+        self._sortie(depannage, self.jour, Intervention.Type.DEPANNAGE)
+        self.commence = depannage
+        geste = GesteStock.objects.create(
+            company=self.company, type='chargement', reference='CHG-AJ', source=self.depot,
+            destination=self.camion, installation=depannage, created_by=self.magasinier)
+        LigneGeste.objects.create(geste=geste, produit=self.rail, quantite=6)
+        demande = DemandeAchat.objects.create(
+            company=self.company, reference='DA-AJ', objet='Il manque du rail', chantier=self.a_poser,
+            statut=DemandeAchat.Statut.SOUMISE, created_by=self.magasinier)
+        DemandeAchatLigne.objects.create(demande=demande, produit=self.rail, quantite=4)
+        session = SessionComptage.objects.create(
+            company=self.company, reference='CYC-AJ', intitule='Allée B', emplacement=self.depot,
+            statut=SessionComptage.Statut.EN_COURS, created_by=self.magasinier)
+        ComptageLigne.objects.create(
+            session=session, produit=self.rail, quantite_theorique=1, quantite_comptee=0, compte=True)
+        ComptageLigne.objects.create(session=session, produit=self.cable, quantite_theorique=1)
+        PointAVerifier.objects.create(
+            company=self.company, type='sortie_au_dela', message='Sortie au-delà.', produit=self.rail,
+            quantite=1, emplacement=self.depot, installation=self.a_poser, created_by=self.magasinier)
+
+    def _lire(self, user=None):
+        client = APIClient()
+        client.force_authenticate(user=user or self.gerant)
+        reponse = client.get(URL)
+        self.assertEqual(reponse.status_code, 200, reponse.content)
+        return reponse.json()
+
+    def test_le_gerant_lit_toutes_les_sections(self):
+        corps = self._lire()
+        self.assertEqual(corps['sections_en_erreur'], [])
+        self.assertEqual([(c['reference'], c['jours_de_retard']) for c in corps['en_retard']], [('CF-RETARD', 4)])
+        self.assertEqual([c['reference'] for c in corps['livraisons']], ['CF-JOUR', 'CF-CABLE'])
+        fournisseur = corps['a_commander']['fournisseurs'][0]
+        self.assertEqual((fournisseur['nom'], fournisseur['delai_jours']), ('Atlas Solaire', 2))
+        article = fournisseur['articles'][0]
+        self.assertEqual(
+            (article['produit_id'], article['quantite'], article['raison'], article['regle_quantite']),
+            (self.rail.pk, 5, '1 disponible, seuil 3, 0 en route', 'On vise 6 : deux fois le seuil.'))
+        self.assertEqual(corps['a_commander']['bas_mais_en_route'], [{'produit_id': self.cable.pk, 'nom': 'Cable'}])
+        charge = corps['a_charger'][0]
+        self.assertEqual(
+            (charge['equipe'], charge['articles_total'], charge['articles_prets'], charge['charge']),
+            ('Youssef', 2, 1, False))
+        self.assertEqual(
+            [(m['produit_id'], m['commande'], m['au_plus_tot']) for m in charge['manque']],
+            [(self.coffret.pk, 'non', None)])
+        self.assertEqual([(s['installation_id'], s['genre']) for s in corps['sans_chargement']],
+                         [(self.commence.pk, 'Dépannage')])
+        rendre = corps['a_rendre'][0]
+        self.assertEqual((rendre['equipe'], rendre['articles'][0]['quantite']), ('Youssef', 6))
+        self.assertEqual(corps['comptages'][0]['ecarts'], 1)
+        self.assertEqual(corps['comptage_initial'], {'comptes': 0, 'total': 4, 'fini': False})
+        self.assertEqual(corps['a_verifier']['total'], 1)
+        demande = corps['demandes'][0]
+        self.assertEqual(
+            (demande['deja_compris'], demande['statut'], demande['statut_libelle']), (True, 'soumise', 'Soumise'))
+        self.assertTrue(corps['droits']['appliquer_un_ecart'])
+
+    def test_magasinier_et_technicien_sans_les_sections_interdites(self):
+        corps = self._lire(self.magasinier)
+        self.assertIsNone(corps['a_commander'])
+        self.assertIsNone(corps['demandes'][0]['deja_compris'])
+        self.assertFalse(corps['droits']['commander'])
+        self.assertFalse(corps['droits']['appliquer_un_ecart'])
+        corps = self._lire(self.technicien)
+        for cle in ('comptage_initial', 'en_retard', 'livraisons', 'a_commander', 'comptages', 'a_verifier'):
+            self.assertIsNone(corps[cle], cle)
+        self.assertEqual(corps['sections_en_erreur'], [])
+        self.assertEqual(corps['demandes'], [])  # la seule demande n'est pas la sienne
+        DemandeAchat.objects.filter(company=self.company).update(created_by=self.technicien)
+        self.assertEqual([d['statut_libelle'] for d in self._lire(self.technicien)['demandes']], ['Soumise'])
+        self.assertEqual([c['installation']['id'] for c in corps['a_charger']], [self.a_poser.pk])
+
+    def _comparer(self, attendu, recu, chemin):
+        if isinstance(attendu, dict) and isinstance(recu, dict):
+            self.assertEqual(set(recu), set(attendu), chemin)
+            for cle, valeur in attendu.items():
+                self._comparer(valeur, recu[cle], f'{chemin}.{cle}')
+        elif isinstance(attendu, list) and isinstance(recu, list) and attendu:
+            for element in recu:
+                self._comparer(attendu[0], element, f'{chemin}[]')
+
+    def test_forme_de_l_echantillon_et_aucun_prix(self):
+        self._bon('CF-BROUILLON', self.coffret, 2, statut='brouillon')
+        corps = self._lire()
+        self._comparer(json.loads(ECHANTILLON.read_text(encoding='utf-8'))['exemple'], corps, 'aujourdhui')
+        for prix in ('7531', '9642', '6420'):
+            self.assertNotIn(prix, json.dumps(corps))
+
+    def test_une_section_en_panne_ne_prive_pas_des_autres(self):
+        def casser(company):
+            Produit.objects.filter(colonne_absente=1).count()
+
+        with patch('apps.stock.selectors_aujourdhui_achats.en_retard', casser), \
+                self.assertLogs('apps.stock.selectors_aujourdhui', 'ERROR'):
+            corps = self._lire()
+        self.assertEqual(corps['sections_en_erreur'], ['en_retard'])
+        self.assertIsNone(corps['en_retard'])
+        self.assertEqual(len(corps['livraisons']), 2)
