@@ -1161,14 +1161,14 @@ def vente_pure(prix='100000', pcts=(30, 60, 10),
 
 class LecturePure(K.Lecture):
     """Les lectures vivantes d'un chantier, servies sans base."""
-
     def __init__(self, chantier, vente, *, modeles=None, date_contrat=None,
                  garanties=None, societe='Solaire Exemple SARL',
                  garanties_contrat=None, reception_signee=None,
                  reserve_contrat=None):
         super().__init__(chantier)
-        self._memo.update(constats_de_recette=(None, None), reserves_ouvertes=([], False), pose_lancee=False,  # sans base
-            date_de_pose=(getattr(chantier, 'date_pose_prevue', None), False), puissance=(Decimal('5.90'), False))
+        self._memo.update(constats_de_recette=(None, None), reserves_ouvertes=([], False),  # lues sans base
+                          date_de_pose=(getattr(chantier, 'date_pose_prevue', None), False), pose_lancee=False,
+                          puissance=(Decimal('5.90'), False))
         self._reserve_contrat = reserve_contrat
         self._societe = societe
         self._garanties_contrat = garanties_contrat or {}
