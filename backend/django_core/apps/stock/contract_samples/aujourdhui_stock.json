@@ -1,6 +1,6 @@
 {
   "endpoint": "GET /api/django/stock/aujourdhui/",
-  "pourquoi": "Tout l'écran « Aujourd'hui » du bureau et l'accueil du magasinier en UNE lecture. Une section interdite au compte vaut null (jamais une liste vide) ; une section qui n'a pas pu se lire est nommée dans `sections_en_erreur` et vaut null. `a_commander` : droit `achats_commander`. Le technicien n'a que `a_charger` (SES chantiers), `a_rendre` et `droits`. Aucun prix, aucune valeur de stock (A2 règle 10).",
+  "pourquoi": "Tout l'écran « Aujourd'hui » du bureau et l'accueil du magasinier en UNE lecture. Une section interdite au compte vaut null (jamais une liste vide) ; une section qui n'a pas pu se lire est nommée dans `sections_en_erreur` et vaut null. `a_commander` : droit `achats_commander`. Le technicien n'a que `a_charger` (SES chantiers), `a_rendre`, `sans_chargement`, SES `demandes` et `droits`. Aucun prix, aucune valeur de stock (A2 règle 10).",
   "exemple": {
     "genere_le": "2026-12-28T08:40:00+01:00",
     "droits": {
@@ -9,7 +9,8 @@
       "gerer_le_magasin": true,
       "charger": true,
       "compter": true,
-      "appliquer_un_ecart": true
+      "appliquer_un_ecart": true,
+      "demander_au_bureau": true
     },
     "comptage_initial": {
       "comptes": 64,
@@ -28,6 +29,7 @@
           {
             "produit_id": 16,
             "nom": "Pompe immergée OSP 7,5 CV",
+            "nom_court": "Pompe immergée OSP 7,5 CV",
             "reste": 1,
             "unite": "u"
           }
@@ -45,6 +47,7 @@
           {
             "produit_id": 5,
             "nom": "Panneau Jinko Tiger Neo 710 Wc",
+            "nom_court": "Jinko 710 Wc",
             "reste": 72,
             "unite": "u"
           }
@@ -67,6 +70,32 @@
         "commence_par": "Omar",
         "charge": false,
         "manque": []
+      },
+      {
+        "installation": {
+          "id": 44,
+          "reference": "CHT-202612-0011",
+          "nom": "Riad Fassi",
+          "ville": "Fès",
+          "date_pose": "2026-12-30"
+        },
+        "equipe": "Karim",
+        "articles_total": 6,
+        "articles_prets": 0,
+        "commence_par": null,
+        "charge": false,
+        "manque": [
+          {
+            "produit_id": 21,
+            "nom": "Coffret AC 63 A",
+            "nom_court": "Coffret AC 63 A",
+            "quantite": 1,
+            "unite": "u",
+            "commande": "non",
+            "arrivee_prevue": null,
+            "au_plus_tot": "2026-12-30"
+          }
+        ]
       }
     ],
     "a_rendre": [
@@ -82,10 +111,12 @@
           {
             "produit_id": 12,
             "nom": "Rail aluminium 4,20 m",
+            "nom_court": "Rail aluminium 4,20 m",
             "quantite": 6,
             "unite": "u"
           }
-        ]
+        ],
+        "equipe": "Hamza"
       }
     ],
     "a_commander": {
@@ -98,6 +129,7 @@
             {
               "produit_id": 9,
               "nom": "Onduleur réseau Huawei 6 kW",
+              "nom_court": "Huawei 6 kW",
               "sku": "OND-HW-6K",
               "unite": "u",
               "en_stock": 5,
@@ -109,16 +141,19 @@
               "en_brouillon": 0,
               "quantite": 5,
               "raison": "1 disponible, seuil 3, 0 en route",
-              "etat": "a_commander"
+              "etat": "a_commander",
+              "regle_quantite": "On vise 6 : deux fois le seuil."
             }
-          ]
+          ],
+          "delai_jours": 2
         }
       ],
       "sans_fournisseur": [],
       "bas_mais_en_route": [
         {
           "produit_id": 10,
-          "nom": "Onduleur hybride Deye 12 kW"
+          "nom": "Onduleur hybride Deye 12 kW",
+          "nom_court": "Onduleur hybride Deye 12 kW"
         }
       ]
     },
@@ -138,6 +173,44 @@
       "total": 1,
       "lignes": []
     },
-    "sections_en_erreur": []
+    "sections_en_erreur": [],
+    "demandes": [
+      {
+        "id": 8,
+        "installation_id": 45,
+        "chantier": "Boulangerie Nour",
+        "equipe": "Youssef",
+        "texte": "",
+        "articles": [
+          {
+            "produit_id": 21,
+            "nom": "Coffret AC 63 A",
+            "nom_court": "Coffret AC 63 A",
+            "quantite": 1,
+            "unite": "u"
+          }
+        ],
+        "statut": "soumise",
+        "statut_libelle": "Soumise",
+        "deja_compris": true
+      }
+    ],
+    "sans_chargement": [
+      {
+        "installation_id": 45,
+        "nom": "Boulangerie Nour",
+        "ville": null,
+        "equipe": "Youssef",
+        "genre": "Dépannage"
+      }
+    ]
+  },
+  "precisions": {
+    "manque[].commande": "non | brouillon | envoyee ; `arrivee_prevue` = date de la commande envoyée ; `au_plus_tot` = aujourd'hui + délai du fournisseur, seulement si rien n'est commandé et que le délai est connu, sinon null",
+    "delai_jours": "délai connu du fournisseur en jours, null s'il n'est pas renseigné",
+    "regle_quantite": "la règle réellement appliquée à CET article : deux fois le seuil, ou la quantité visée réglée sur sa fiche",
+    "raison": "la phrase du conditionnement (« Il manque 440 m, vendu par rouleau de 500 m ») arrive dans cette même clé avec ASTK293",
+    "demandes[].deja_compris": "vrai quand l'article est dans les propositions ; null si la demande est en texte libre",
+    "sans_chargement": "interventions du jour du compte qui n'ont rien à charger"
   }
 }

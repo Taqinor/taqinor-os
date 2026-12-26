@@ -8,11 +8,13 @@ from ..openapi_helpers import BINARY, DATE_OU_VIDE, ID_OU_VIDE, LISTE, P, STR, X
 from core.idempotency import IdempotentCreateMixin  # ACNC22
 from core.viewsets import CompanyScopedModelViewSet
 from core.champs_stricts import QUANTITE_MAX
+from ..droits_magasin import PeutSortirDuStock
 from ..erreurs_achats import ConflitEtat, debordement_compteur_en_409
 from ..models import Produit, MouvementStock
 from ..utils.params import choix_ou_400, date_ou_400, id_requete_ou_400
 from ..serializers import MouvementStockSerializer
-from authentication.permissions import LectureDuModule, IsAdminRole, HasPermissionOrLegacy
+from ..serializers_sortie import MouvementSaisiReponse, MouvementSaisiSerializer
+from authentication.permissions import LectureDuModule, IsAdminRole
 from apps.roles.permissions import DroitDeLaGrille, droits_de_la_grille  # ASEC70
 import logging
 
@@ -28,7 +30,8 @@ WRITE_ACTIONS = ['create', 'update', 'partial_update']
 
 @extend_schema_view(list=extend_schema(parameters=[P('type_mouvement', STR, False, 'Type de mouvement'),
                                                    P('produit', ID_OU_VIDE, False, 'Produit (id)'),
-                                                   P('date_min', DATE_OU_VIDE), P('date_max', DATE_OU_VIDE)]))
+                                                   P('date_min', DATE_OU_VIDE), P('date_max', DATE_OU_VIDE)]),
+                    create=extend_schema(responses={201: MouvementSaisiReponse}))
 class MouvementStockViewSet(IdempotentCreateMixin, CompanyScopedModelViewSet):  # ACNC22 — rejeu sans doublon
     # ARC4 — sweep : base transverse unique (TenantMixin + ModelViewSet, via
     # CompanyScopedModelViewSet). get_queryset AJOUTE le garde-fou
@@ -57,9 +60,12 @@ class MouvementStockViewSet(IdempotentCreateMixin, CompanyScopedModelViewSet):  
                 self, export_xlsx=[DroitDeLaGrille('stock_export')],
                 agregation=[DroitDeLaGrille('stock_export', export=('xlsx',))])]  # ASEC88
         elif self.action == 'create':
-            return [HasPermissionOrLegacy('stock_mouvement')()]
+            return [PeutSortirDuStock()]
         else:
             return [IsAdminRole()]
+
+    def get_serializer_class(self):
+        return MouvementSaisiSerializer if self.action == 'create' else MouvementStockSerializer
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -225,6 +231,7 @@ class MouvementStockViewSet(IdempotentCreateMixin, CompanyScopedModelViewSet):  
         (le mouvement porte ``quantite`` = |écart|, avant → après)."""
         from rest_framework.exceptions import ValidationError
         from ..services import record_stock_movement
+        from ..services_sortie import SortieDuMagasin
         donnees = serializer.validated_data
         # ASTK5 — le produit d'une autre société est refusé dès la résolution
         # du champ (sérialiseur borné société : « objet inexistant »).
@@ -268,21 +275,11 @@ class MouvementStockViewSet(IdempotentCreateMixin, CompanyScopedModelViewSet):  
                 qte_apres = qte_avant + qte
                 quantite = qte
             elif type_mv == MouvementStock.TypeMouvement.SORTIE:
+                # ERR10, ASTK248 — jamais sous zéro, jamais la part en
+                # quarantaine : c'est l'ÉTAT du stock qui s'oppose -> 409.
+                sortie = SortieDuMagasin(produit, qte, donnees)
                 qte_apres = qte_avant - qte
                 quantite = qte
-                # ERR10 — une SORTIE ne peut jamais faire descendre le stock
-                # sous zéro (garde plancher). CI #997 fuzz : c'est l'ÉTAT du
-                # stock qui s'oppose, le corps était conforme -> 409.
-                if qte_apres < 0:
-                    raise ConflitEtat(
-                        'Stock insuffisant : la sortie dépasse le stock '
-                        f'disponible ({qte_avant}).')
-                # ASTK248 — jamais la part en quarantaine (garde unique WMS).
-                from ..services_wms import exiger_hors_quarantaine
-                try:
-                    exiger_hors_quarantaine(produit.company, produit, qte)
-                except ValueError as exc:
-                    raise ConflitEtat(str(exc))
             else:
                 # AJUSTEMENT — niveau visé → écart signé.
                 qte_apres = qte
@@ -304,7 +301,7 @@ class MouvementStockViewSet(IdempotentCreateMixin, CompanyScopedModelViewSet):  
                 quantite_avant=qte_avant, quantite_apres=qte_apres,
                 reference=donnees.get('reference'),
                 note=note, created_by=user,
-                bin_source=donnees.get('bin_source'),
+                emplacement_source=donnees.get('emplacement_source'), bin_source=donnees.get('bin_source'),
                 bin_destination=donnees.get('bin_destination'))
             unite = donnees.get('unite_logistique')
             if unite is not None:
@@ -313,4 +310,6 @@ class MouvementStockViewSet(IdempotentCreateMixin, CompanyScopedModelViewSet):  
                 MouvementStock.objects.filter(pk=mouvement.pk).update(
                     unite_logistique=unite)
                 mouvement.unite_logistique = unite
+            if type_mv == MouvementStock.TypeMouvement.SORTIE:
+                sortie.terminer(mouvement)
         serializer.instance = mouvement

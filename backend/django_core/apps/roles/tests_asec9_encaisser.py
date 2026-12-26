@@ -32,7 +32,7 @@ CODE = 'encaisser'
 TITULAIRES = ('Directeur', 'Administrateur', 'Commercial',
               'Commercial responsable')
 INTERDITS = ('Commercial terrain', 'Technicien', 'Technicien responsable',
-             'Admin RH')
+             'Magasinier', 'Admin RH')
 
 
 class CodeEncaisserTests(TestCase):

@@ -1487,8 +1487,8 @@ class ActivationTachesAdministrateurTests(TestCase):
         # portail) : aucune dérivation ne le donne à un autre rôle.
         for attendu in ('Directeur', 'Administrateur', 'Commercial responsable',
                         'Commercial', 'Commercial terrain',
-                        'Technicien responsable', 'Technicien', 'Viewer',
-                        'Responsable', 'Utilisateur', 'Admin RH',
+                        'Technicien responsable', 'Technicien', 'Magasinier',
+                        'Viewer', 'Responsable', 'Utilisateur', 'Admin RH',
                         'Admin Ventes', 'Portail client', 'Portail fournisseur',
                         'Portail partenaire'):
             self.assertIn(attendu, noms)
@@ -1705,7 +1705,7 @@ class DAcal152PrixVenteVoirTests(TestCase):
 
         sans = sorted(nom for nom, codes in CANONICAL_SYSTEM_ROLES if self.CODE not in codes)
         portail = [nom for nom, _ in CANONICAL_PORTAIL_ROLES]
-        self.assertEqual(sans, sorted(['Technicien', 'Technicien responsable', *portail]))
+        self.assertEqual(sans, sorted(['Magasinier', 'Technicien', 'Technicien responsable', *portail]))
         self.assertIn(self.CODE, ALL_PERMISSIONS)
 
     def test_aller_retour_de_la_migration(self):

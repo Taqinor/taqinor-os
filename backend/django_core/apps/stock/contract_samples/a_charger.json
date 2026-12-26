@@ -1,0 +1,69 @@
+{
+  "endpoint": "GET /api/django/stock/gestes/a-charger/?installation=41",
+  "pourquoi": "La liste de chargement d'UN chantier, lue par Charger (bureau et téléphone) : l'écran ne calcule rien. `quantite` = ce qui reste à charger (besoin moins déjà sorti moins déjà en camionnette). `pret` = posé à part au dépôt, marque partagée entre collègues, écrite par `preparer`, effacée par le chargement. `numeros_serie` = numéros promis à ce chantier. Même portée que « charger » : 403 hors de SON chantier. Aucun prix.",
+  "exemple": {
+    "installation": {
+      "id": 41,
+      "reference": "CHT-202612-0009",
+      "nom": "Villa Idrissi",
+      "ville": "Mohammedia",
+      "date_pose": "2026-12-29"
+    },
+    "equipe": "Youssef",
+    "camionnette": {
+      "id": 4,
+      "nom": "Camionnette Youssef",
+      "est_camionnette": true
+    },
+    "commence_par": "Omar",
+    "articles_total": 5,
+    "articles_prets": 3,
+    "charge": false,
+    "lignes": [
+      {
+        "produit_id": 5,
+        "nom": "Panneau Jinko Tiger Neo 710 Wc",
+        "nom_court": "Jinko 710 Wc",
+        "sku": "PAN-JK-710",
+        "unite": "u",
+        "besoin": 10,
+        "deja_charge": 0,
+        "quantite": 10,
+        "au_depot": 112,
+        "reste_au_depot_apres": 102,
+        "manque": 0,
+        "pret": true,
+        "pret_par": "Omar",
+        "numeros_serie": []
+      },
+      {
+        "produit_id": 9,
+        "nom": "Onduleur réseau Huawei 6 kW",
+        "nom_court": "Huawei 6 kW",
+        "sku": "OND-HW-6K",
+        "unite": "u",
+        "besoin": 1,
+        "deja_charge": 0,
+        "quantite": 1,
+        "au_depot": 5,
+        "reste_au_depot_apres": 4,
+        "manque": 0,
+        "pret": false,
+        "pret_par": null,
+        "numeros_serie": [
+          "HW6K-2611-0412"
+        ]
+      }
+    ]
+  },
+  "preparer": {
+    "endpoint": "POST /api/django/stock/gestes/preparer/",
+    "corps": {
+      "installation": 41,
+      "produit": 9,
+      "pret": true
+    },
+    "reponse_200": "la liste entière (forme `exemple`), à jour",
+    "regle": "rejouer la même marque ne change rien ; aucun stock ne bouge"
+  }
+}

@@ -1,3 +1,4 @@
+from django.db import transaction
 from django.http import HttpResponse
 from drf_spectacular.utils import extend_schema, extend_schema_view, inline_serializer
 from rest_framework.parsers import JSONParser
@@ -11,7 +12,8 @@ from core.viewsets import CompanyScopedModelViewSet
 from apps.ventes.utils.references import create_with_reference
 from ..erreurs_achats import ConflitEtat, statut_refus_metier
 from ..models import Produit, ReceptionFournisseur
-from ..serializers import ReceptionFournisseurSerializer, FactureFournisseurSerializer
+from ..serializers import FactureFournisseurSerializer
+from ..trop_recu import ReceptionAvecTropRecuSerializer, cloturer_annulation
 from authentication.permissions import (
     LectureDuModule,
     IsAdminRole,
@@ -50,8 +52,8 @@ class ReceptionFournisseurViewSet(DocumentFigeMixin,
     ne re-crée jamais de mouvement). Usage INTERNE."""
     queryset = ReceptionFournisseur.objects.select_related(
         'bon_commande', 'bon_commande__fournisseur', 'recu_par', 'created_by',
-    ).prefetch_related('lignes__produit').all()
-    serializer_class = ReceptionFournisseurSerializer
+    ).prefetch_related('lignes__produit', 'points_a_verifier').all()
+    serializer_class = ReceptionAvecTropRecuSerializer
     # ASTK25 — confirmée (stock entré, BCF avancé) ou annulée : figée.
     messages_document_fige = {
         ReceptionFournisseur.Statut.CONFIRME:
@@ -333,7 +335,7 @@ class ReceptionFournisseurViewSet(DocumentFigeMixin,
                             status=statut_refus_metier(exc))
         return Response(resultat)
 
-    @extend_schema(request=None, responses=ReceptionFournisseurSerializer)
+    @extend_schema(request=None, responses=ReceptionAvecTropRecuSerializer)
     @action(detail=True, methods=['post'], url_path='confirmer')
     def confirmer(self, request, pk=None):
         """Confirme la réception : incrémente le stock (ENTREE) pour chaque
@@ -354,9 +356,11 @@ class ReceptionFournisseurViewSet(DocumentFigeMixin,
         except ValueError as exc:
             return Response({'detail': str(exc)},
                             status=statut_refus_metier(exc))
+        # La réponse dit la quantité entrée et le trop-reçu sans relecture.
+        reception._prefetched_objects_cache = {}
         return Response(self.get_serializer(reception).data)
 
-    @extend_schema(request=None, responses=ReceptionFournisseurSerializer)
+    @extend_schema(request=None, responses=ReceptionAvecTropRecuSerializer)
     @action(detail=True, methods=['post'], url_path='annuler')
     def annuler(self, request, pk=None):
         """YSTCK6 — une réception CONFIRMÉE est annulée par CONTRE-PASSATION
@@ -372,7 +376,9 @@ class ReceptionFournisseurViewSet(DocumentFigeMixin,
         if (reception.statut == ReceptionFournisseur.Statut.CONFIRME
                 and statut_vu != ReceptionFournisseur.Statut.BROUILLON):
             try:
-                annuler_reception_confirmee(reception, request.user)
+                with transaction.atomic():
+                    annuler_reception_confirmee(reception, request.user)
+                    cloturer_annulation(reception, request.user)
             except ValueError as exc:  # AAPV12 — EtatIncompatible : 409
                 return Response({'detail': str(exc)},
                                 status=statut_refus_metier(exc))

@@ -270,7 +270,8 @@ class TestEndpointsVague(Ntwms4Base):
         exigent ``stock_mouvement`` : le Commercial responsable livré (palier
         franchi par ``stock_creer``) reçoit 403 « Droit … manquant
         (stock_mouvement) » partout, aucun mouvement écrit ; Technicien et
-        compte hérité responsable passent la garde (jamais 403). La garde
+        compte hérité responsable passent la garde (jamais 403), sauf les gestes
+        réservés au magasin (ASTK283), que le Technicien n'a plus. La garde
         précède toute lecture d'objet : des ids absents suffisent.
         Mutant : retirer la garde de ``BlocageQualiteViewSet`` ⇒ échec."""
         from apps.roles.models import Role
@@ -309,21 +310,23 @@ class TestEndpointsVague(Ntwms4Base):
             ('post', f'taches-reappro-interne/{n}/executer/'),
             ('post', 'casiers-a-reapprovisionner/'),
         ]
-        self.assertNotIn('stock_mouvement', perms['Commercial responsable'])
+        self.assertNotIn('stock_magasin', perms['Commercial responsable'])
         avant = MouvementStock.objects.count()
         api = auth(compte('Commercial responsable'))
         for methode, route in ecritures:
             with self.subTest(role='Commercial responsable', route=route):
                 rep = getattr(api, methode)(s + route, {}, format='json')
                 self.assertEqual(rep.status_code, 403, rep.content)
-                self.assertIn('stock_mouvement', str(rep.data['detail']))
+                self.assertIn('réservé au magasin', str(rep.data['detail']))
         self.assertEqual(MouvementStock.objects.count(), avant)
         legacy = User.objects.create_user(
             username='adrg35-legacy', password='x', company=self.company,
             role_legacy='responsable')
-        for user in (compte('Technicien'), legacy):
+        technicien = compte('Technicien')
+        for user in (technicien, legacy):
             api = auth(user)
             for methode, route in ecritures:
                 with self.subTest(user=user.username, route=route):
                     rep = getattr(api, methode)(s + route, {}, format='json')
-                    self.assertNotEqual(rep.status_code, 403, rep.content)
+                    self.assertEqual(rep.status_code == 403, user == technicien,
+                                     rep.content)
