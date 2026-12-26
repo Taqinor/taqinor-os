@@ -85,8 +85,8 @@ const A = ['admin']
 /* Les groupes de « Plus », par colonne de la maquette. `hors` = écran d'un autre module, avec ses rôles. */
 export const GROUPES_PLUS = [
   { colonne: 1, titre: 'Démarrer et importer', icone: 'telecharger', lignes: [
-    { nom: 'Démarrage guidé', mot: 'Reprendre une étape, quand vous voulez', to: '/stock/demarrage' },
-    { nom: 'Importer un tableur', mot: "Articles et quantités d'un coup", to: `${CATALOGUE}?ouvrir=import`, roles: RA },
+    { nom: 'Démarrage guidé', mot: 'Reprendre une étape, quand vous voulez', to: '/stock/demarrage', perm: 'stock_creer', permRepliPalier: true },
+    { nom: 'Importer un tableur', mot: "Articles et quantités d'un coup", to: `${CATALOGUE}?ouvrir=import`, perm: 'stock_modifier', permRepliPalier: true },
     { nom: 'Lire un document fournisseur', mot: "À partir d'une photo ou d'un fichier", to: '/stock/ocr-import' },
     { nom: 'Exporter la liste', mot: 'Vos articles dans un tableur', to: `${CATALOGUE}?ouvrir=export`, perm: 'stock_export' },
   ] },
@@ -94,7 +94,7 @@ export const GROUPES_PLUS = [
     { nom: 'Catégories et marques', mot: 'Ranger les articles par famille', to: '/stock/categories' },
     { nom: 'Kits', mot: 'Plusieurs articles vendus ensemble', to: '/stock/kits' },
     { nom: "Unités d'achat", mot: 'Rouleau, carton, palette', to: '/stock/conditionnements' },
-    { nom: 'Étiquettes', mot: 'À imprimer et à coller', to: `${CATALOGUE}?ouvrir=etiquettes` },
+    { nom: 'Étiquettes', mot: 'À imprimer et à coller', to: `${CATALOGUE}?ouvrir=etiquettes`, roles: A },
     { nom: 'Fiches à compléter', mot: 'Ce qui manque avant un devis', to: `${CATALOGUE}?ouvrir=fiches` },
     { nom: 'Fiches techniques', mot: 'Les documents des fabricants', hors: '/parametres?onglet=donnees', roles: RA },
     { nom: 'Remplacer un article', mot: "Quand un modèle n'existe plus", hors: '/parametres?onglet=donnees', roles: RA },
@@ -105,7 +105,7 @@ export const GROUPES_PLUS = [
     { nom: 'Papiers des fournisseurs', mot: 'Ce qui est à jour ou expiré', to: '/stock/fournisseurs/conformite' },
     { nom: 'Modèles de commande', mot: 'Pour ce que vous rachetez souvent', to: '/stock/modeles-bcf' },
     { nom: 'Factures', mot: 'Reçues, à payer, payées', to: '/stock/factures-fournisseur' },
-    { nom: 'Paiements', mot: 'Ce qui a été réglé, et quand', to: '/stock/paiements-fournisseur' },
+    { nom: 'Paiements', mot: 'Ce qui a été réglé, et quand', to: '/stock/paiements-fournisseur', perm: 'achats_payer', permRepliPalier: { octroi: ['prix_achat_voir'] } },
     { nom: 'Retours et avoirs', mot: 'Matériel rendu au fournisseur', to: '/stock/retours-fournisseur' },
     { nom: "Remises de fin d'année", mot: 'Ce que le fournisseur vous doit', to: '/stock/negoce/rfa' },
   ] },
@@ -123,7 +123,7 @@ export const GROUPES_PLUS = [
     { nom: 'Pertes de la période', mot: 'Casse, vol, erreurs', to: `${CATALOGUE}?ouvrir=pertes`, roles: A },
   ] },
   { colonne: 3, titre: 'Prévoir', icone: 'horloge', lignes: [
-    { nom: 'Prévisions et articles qui dorment', mot: 'Ce qui part vite, ce qui ne part pas', to: `${CATALOGUE}?ouvrir=pilotage` },
+    { nom: 'Prévisions et articles qui dorment', mot: 'Ce qui part vite, ce qui ne part pas', to: `${CATALOGUE}?ouvrir=pilotage`, roles: A },
     { nom: 'Saisons', mot: 'Un seuil différent selon le mois', to: `${CATALOGUE}?ouvrir=saisons` },
   ] },
   { colonne: 3, titre: 'Stock chez les autres', icone: 'maison', lignes: [
@@ -137,15 +137,16 @@ export const GROUPES_PLUS = [
   ] },
   { colonne: 4, titre: 'Réglages', icone: 'reglages', lignes: [
     { nom: 'Réglages des achats', mot: 'Validation et habitudes de commande', hors: '/parametres/achats', roles: RA },
-    { nom: 'Codes-barres', mot: 'Comment lire ceux de vos fournisseurs', hors: '/parametres?onglet=donnees', roles: RA },
+    { nom: 'Codes-barres', mot: 'Comment lire ceux de vos fournisseurs', hors: '/parametres?onglet=stock', roles: RA },
     { nom: 'Qui a le droit de quoi', mot: 'Gérant, magasinier, technicien', hors: '/admin/roles', roles: RA },
   ] },
 ]
 
-/* Les groupes que CE lecteur peut ouvrir ; un groupe vide disparaît. */
+/* Chaque ligne porte la garde du serveur de son outil : jamais un lien qui finirait en refus.
+   Les groupes que CE lecteur peut ouvrir ; un groupe vide disparaît. */
 export function groupesOuverts(config, estPermise) {
   const ouverte = (l) => (l.hors || peutOuvrir(config, l.to, estPermise))
-    && (!l.roles && !l.perm || estPermise({ roles: l.roles ?? ['normal', 'responsable', 'admin'], perm: l.perm }))
+    && (!l.roles && !l.perm || estPermise({ ...l, roles: l.roles ?? ['normal', 'responsable', 'admin'] }))
   return GROUPES_PLUS
     .map((g) => ({ ...g, lignes: g.lignes.filter(ouverte).map((l) => ({ ...l, vers: l.hors ?? l.to })) }))
     .filter((g) => g.lignes.length > 0)
