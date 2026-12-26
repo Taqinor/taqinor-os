@@ -267,3 +267,28 @@ describe('Numero — absent des réponses, pas « pas chez nous »', () => {
     expect(document.body).not.toHaveTextContent('pas chez nous')
   })
 })
+
+describe('Numero — garantie de l’appareil', () => {
+  const carte = async () => (await screen.findByRole('heading', { name: 'Garantie' })).closest('section')
+
+  it('lit d’abord la garantie servie par l’appareil', async () => {
+    parc = [{ ...APPAREIL, date_fin_garantie_effective: '2027-09-27', garantie_etat: 'sous_garantie' }]
+    monter(Numero, SERIE)
+    const garantie = await carte()
+    expect(garantie).toHaveTextContent('Sous garantie')
+    expect(garantie).toHaveTextContent('jusqu’au lundi 27 septembre 2027')
+    expect(garantie).not.toHaveTextContent('durée saisie sur l')
+    expect(garantie).not.toHaveTextContent('Départ à confirmer')
+  })
+
+  it('au téléphone aussi, même sans durée sur l’article', async () => {
+    parc = [{ ...APPAREIL, date_fin_garantie_effective: '2027-09-27', garantie_etat: 'sous_garantie' }]
+    const durable = PRODUIT.garantie_mois
+    PRODUIT.garantie_mois = null
+    try {
+      monter(NumeroTelephone, SERIE)
+      expect(await screen.findByText(/^Garantie :/)).toHaveTextContent('Garantie : sous garantie jusqu’au lundi 27 septembre 2027')
+      expect(document.body).not.toHaveTextContent('non renseignée')
+    } finally { PRODUIT.garantie_mois = durable }
+  })
+})

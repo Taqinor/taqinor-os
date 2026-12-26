@@ -4,7 +4,7 @@ import Icone from '../../dessin/Icone'
 import Vignette from '../../dessin/Vignette'
 import { todayLocalIso } from '../../../../lib/dateLocale'
 import { compte, majuscule, nomCourt, pluriel } from '../../commun/mots'
-import { dateComplete, dateDite, dureeGarantie, nomChantier, phraseEtat, pourquoiParc } from './donnees'
+import { dateComplete, dateDite, dureeGarantie, garantieAppareil, nomChantier, phraseEtat, pourquoiParc } from './donnees'
 
 /* La grande carte nuit : le dessin, le numéro, l'état. */
 export function Heros({ fiche }) {
@@ -95,13 +95,17 @@ export function Retour({ signalement }) {
 
 /* Garantie : la durée saisie sur l'article, les réclamations du parc, et le geste vrai. */
 export function Garantie({ fiche, signalement, repli }) {
+  const servie = garantieAppareil(fiche.unite.appareil)
   const duree = dureeGarantie(fiche.produit)
   const nb = fiche.reclamations?.length
   return (
     <section className="st-num__garantie st-num__carte">
       <h2>Garantie</h2>
-      <p className="st-num__duree">{duree ? <><strong>{duree}</strong><span>durée saisie sur l&apos;article</span></> : <span>durée non renseignée sur l&apos;article</span>}</p>
-      {duree && phraseEtat(fiche).etat === 'pose' ? <p className="st-num__alerte"><Icone nom="alerte" taille={17} />Départ à confirmer sur le certificat</p> : null}
+      <p className="st-num__duree">
+        {servie ? <><strong>{servie.mot}</strong><span>{servie.fin}</span></>
+          : duree ? <><strong>{duree}</strong><span>durée saisie sur l&apos;article</span></> : <span>durée non renseignée sur l&apos;article</span>}
+      </p>
+      {!servie && duree && phraseEtat(fiche).etat === 'pose' ? <p className="st-num__alerte"><Icone nom="alerte" taille={17} />Départ à confirmer sur le certificat</p> : null}
       <span className="st-num__espace" />
       {nb === 0 ? <p className="st-num__reclamation">Réclamation : aucune</p> : null}
       {nb > 0 ? <p className="st-num__reclamation">{compte(nb, 'Réclamation', 'Réclamations')} · <Link to="/sav/warranty-claims">Voir les garanties</Link></p> : null}
