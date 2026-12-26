@@ -47,7 +47,7 @@ import { toastWithUndo } from '../../lib/toast'
 import { formatDate } from '../../lib/format'
 import { HEURE_DEBUT, HEURE_FIN, NON_ASSIGNE, SLOT_PX, blocGeometry, chevauchements, colKey, deuxChiffres, moveInterventionLocal, payloadDeplacement } from './PlanificationPage.helpers'
 import {
-  jourFr, abrege, quantieme, moisFr, majuscule, minuscule, decaler, dateLongue, kwc, pluriel, norme, correspond, lundiDe, jalonsAvant, jalonsLus, jalonDeplace, joursOuverts, nomJalon, jugerRemede, NON_COMMENCEES, remedesDe, titreMois, moisVoisin, absencesDeLaLigne, conflitsDe, sansMotifs, placerCartes, joursSansDate, joursSuivis, joursDeplaces, dejaPris, direPris, duAu, cleLigne, ligneVisee, direAbsences, direPlaces, prenomDe, compteDuPropose, enPersonnes, raisonCourte, phraseConflit, bandeMeteo,
+  jourFr, abrege, quantieme, moisFr, majuscule, minuscule, decaler, dateLongue, kwc, pluriel, norme, correspond, lundiDe, jalonsAvant, jalonsLus, jalonDeplace, joursOuverts, nomJalon, jugerRemede, NON_COMMENCEES, remedesDe, titreMois, moisVoisin, absencesDeLaLigne, conflitsDe, proposesDe, sansMotifs, placerCartes, joursSansDate, joursSuivis, joursDeplaces, dejaPris, direPris, duAu, cleLigne, ligneVisee, direAbsences, direPlaces, prenomDe, compteDuPropose, enPersonnes, raisonCourte, phraseConflit, bandeMeteo,
   refusServeur, auLarge, direArret, direPrets, direRelus, direSansMessage, joursPerimes, avecPropositions, absenceRedite, plagesDeCharge,
 } from './PlanningSemaine.helpers'
 import { Alerte, AutresVues, BandeEquipe, BandeMeteo, Coche, GesteIndisponibilite, PiedAPlacer, PlanningCarte, PlanningMois } from './PlanningSemaine.vues'
@@ -1599,7 +1599,9 @@ export function PlanningSemaine({ placeGeste }) {
   const conflit = conflits[0]
   const juger = (x, semaines) => jugerRemede(x, suites[x.installation_id], semaines, terrains)
   const lues = [...quittees.filter((s) => s.debut !== data.debut), data]
-  const remede = remedesDe([data]).filter((x) => x.conflit === conflit).map((x) => juger(x, lues))[0]
+  // FID6-1 — UNE liste de remèdes jugés : le panneau, la grille et « Aussi : … » y lisent la même proposition.
+  const juges = remedesDe(lues, { debut: data.debut, conflit }).map((x) => juger(x, lues))
+  const remede = juges.find((x) => x.conflit === conflit)
   // PLA5-M1 — après une écriture, les semaines quittées sont RELUES : leurs propositions sont
   // recalculées par le serveur, la case « Proposé ici » ne retombe pas sur « Libre ».
   const relire = () => {
@@ -1619,7 +1621,7 @@ export function PlanningSemaine({ placeGeste }) {
   const equipesNommees = equipes.filter((e) => e.equipe_id != null)
   const risques = data.meteo?.risques ?? []
   // « Proposé ici » (maquette) : le remède d'un conflit, posé sur la ligne et le jour qu'il vise.
-  const remedes = remedesDe(lues).filter((x) => !x.pris).map((x) => juger(x, lues)).filter((x) => !x.empeche)
+  const remedes = proposesDe(juges)
   const vise = (x, eq) => (x.equipe_id != null ? x.equipe_id === eq.equipe_id : x.technicien_id != null && x.technicien_id === eq.technicien_id)
   const servi = (date) => jours.some((j) => j.date === date)
   // Personne proposée sans équipe ni carte cette semaine : le serveur ne sert pas sa ligne, donc
@@ -1706,7 +1708,7 @@ export function PlanningSemaine({ placeGeste }) {
   return (
     <div className="pl-planning" ref={cadre}>
       {plein ? <DansEnteteModule>{outils}</DansEnteteModule> : null}
-      <section className="pl-semaine" data-large={auLarge([...equipes, ...ajoutees])} aria-label={mois ? 'Planning du mois' : 'Planning de la semaine'}>
+      <section className="pl-semaine" data-large={auLarge([...equipes, ...ajoutees.slice(conflits.length > 1 ? 0 : 1)])} aria-label={mois ? 'Planning du mois' : 'Planning de la semaine'}>
         {!plein && <div className="pl-outils">{outils}</div>}
         <div className="pl-barre">
           <button type="button" className="pl-nav" aria-label={mois ? 'Mois précédent' : 'Semaine précédente'} aria-disabled={(!mois && enRoute) ? true : undefined} onClick={() => tourner(-1)}><Fleche d="M15 18l-6-6 6-6" /></button>
@@ -1741,7 +1743,7 @@ export function PlanningSemaine({ placeGeste }) {
           </div>
         )}
         {!mois && <RechercheAilleurs saisie={recherche} trouve={trouve} periode="cette semaine" annee={Number(data.debut.slice(0, 4))} dansLaPeriode={(d) => lundiDe(d) === data.debut} onAller={(d) => aller(lundiDe(d))} />}
-        {mois && <PlanningMois key={mois} juger={juger} mois={mois} q={q} saisie={recherche} onMois={setMois} onSemaine={(lundi) => { aller(lundi); setMois(null) }} />}
+        {mois && <PlanningMois key={mois} juger={juger} affiche={{ debut: data.debut, conflit }} mois={mois} q={q} saisie={recherche} onMois={setMois} onSemaine={(lundi) => { aller(lundi); setMois(null) }} />}
         {enCarte && <PlanningCarte equipes={equipes} q={q} onPosition={peutPlanifier ? setSansPosition : null} />}
         {!mois && !enCarte && <div className="pl-grille" role="region" aria-label="Grille de la semaine" tabIndex={0} aria-busy={enRoute ? true : undefined} data-meteo={meteo ? 'oui' : undefined} data-glisse={glisse ? 'oui' : undefined} style={{ '--pl-jours': jours.length }}>
           <span className="pl-grille__coin">Équipes</span>
@@ -1792,7 +1794,7 @@ export function PlanningSemaine({ placeGeste }) {
                 <Coche taille={18} />{`Régler le conflit de ${jourFr(conflit.date)}`}
               </button>
             )}
-            {conflits.slice(1, 3).map((k) => <p key={`${k.genre}${k.date}${k.ligne ?? ''}${(k.cartes ?? []).join('-')}`} className="pl-conflit__texte pl-conflit__texte--aussi">{`Aussi : ${phraseConflit(k, cartesServies)} ${jourFr(k.date)} ${quantieme(k.date)}.${remedesDe([data]).find((x) => x.conflit === k)?.pris ? ' Son créneau sera cherché une fois le premier conflit réglé.' : ''}`}</p>)}
+            {conflits.slice(1, 3).map((k) => <p key={`${k.genre}${k.date}${k.ligne ?? ''}${(k.cartes ?? []).join('-')}`} className="pl-conflit__texte pl-conflit__texte--aussi">{`Aussi : ${phraseConflit(k, cartesServies)} ${jourFr(k.date)} ${quantieme(k.date)}.${juges.find((x) => x.conflit === k)?.pris ? ' Son créneau sera cherché une fois le premier conflit réglé.' : ''}`}</p>)}
             {conflits.length > 3 && <p className="pl-conflit__texte">{`Et ${conflits.length - 3} ${pluriel(conflits.length - 3, 'autre')}, encadrés en rouge dans la grille.`}</p>}
             {!isMobile && !peutPlanifier && <p className="pl-conflit__texte">{`Lecture seule avec votre compte : un responsable des chantiers règle ce conflit${(data.a_placer ?? []).length > 0 ? ' et fixe les dates' : ''}.`}</p>}
             {remede && isMobile && <p className="pl-conflit__texte">Lecture seule sur téléphone : la replanification se fait au bureau.</p>}

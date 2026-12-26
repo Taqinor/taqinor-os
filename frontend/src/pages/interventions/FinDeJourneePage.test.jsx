@@ -72,6 +72,20 @@ it('T4-FIN-2 — terminer sans réseau, mot compris : gardé et dit ; « Connexi
   expect(toasts).toEqual([])
 })
 
+it('FID6-10 — le chantier de demain, servi avec la journée, arrive jusqu’au pied de l’écran', async () => {
+  const servir = api.defaults.adapter
+  api.defaults.adapter = async (config) => (config.url.includes('photos-client')
+    ? { status: 200, data: exempleContrat('installations', 'intervention_photos_client'), headers: {}, config, statusText: '' }
+    : config.url.includes('ma-tournee')
+      ? { status: 200, data: { ...TOURNEE, stops: [{ ...ARRET, installation: TOURNEE.demain.installation }] }, headers: {}, config, statusText: '' }
+      : servir(config))
+  render(
+    <MemoryRouter initialEntries={[`/ma-journee/fin-de-journee/${ARRET.id}`]}>
+      <Routes><Route path="/ma-journee/fin-de-journee/:id" element={<FinDeJourneePage />} /></Routes>
+    </MemoryRouter>)
+  expect(await screen.findByText(/^Le client verra : étape, .* par le bureau, retour demain\.$/)).toBeInTheDocument()
+})
+
 it('pendant le chargement, et journée non lue : « Retour à Ma journée » reste offert', async () => {
   let echouer
   api.defaults.adapter = (config) => (config.url.includes('ma-tournee')

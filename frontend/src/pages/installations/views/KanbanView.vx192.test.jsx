@@ -580,10 +580,13 @@ describe('Tous les chantiers · verdict 1', () => {
     ['signe', { etat: 'complet', manques: 0, libelle: '5 / 5' }, 'Matériel en stock'],
     ['signe', { etat: 'a_commander', manques: 2, libelle: '3 / 5' }, 'Matériel à commander'],
     ['planifie', { etat: 'complet', manques: 0, libelle: '6 / 6' }, 'Matériel complet'],
+    ['planifie', { etat: 'complet', manques: 0, libelle: '14 / 14' }, 'Matériel 14 / 14', '2026-12-23'],
+    ['en_cours', { etat: 'complet', manques: 0, libelle: '14 / 14' }, 'Matériel complet', '2026-12-23'],
     ['planifie', { etat: 'a_commander', manques: 2, libelle: '4 / 6' }, 'Manque 2'],
-  ])('E7 — matériel d’un chantier %s (%o) : « %s »', (statut, materiel_resume, attendu) => {
-    const { container } = etape([c(1, statut, { materiel_resume })])
+  ])('E7 — matériel d’un chantier %s (%o) : « %s »', (statut, materiel_resume, attendu, date_pose = null) => {
+    const { container } = etape([c(1, statut, { materiel_resume, date_pose })])
     expect(container.querySelector('.cte-pied > span')).toHaveTextContent(new RegExp(`^${attendu}$`))
+    expect(container.querySelector('.cte-pied > span strong')?.className ?? '').toBe({ complet: statut === 'signe' ? '' : 'cte-ok', a_commander: statut === 'signe' ? '' : 'cte-refus' }[materiel_resume.etat])
   })
 
   it('« Matériel à commander » et la pastille tiennent sur une ligne dans une carte de 153 px', () => {
@@ -599,12 +602,21 @@ describe('Tous les chantiers · verdict 1', () => {
     } finally { feuille.remove() }
   })
 
-  it.each(['Industriel / Commercial', 'Agricole (pompage)', 'Résidentiel'])('C5-8 (tour 6) — « %s » : les mots servis, comme la fiche', (type) => {
+  it.each([['Industriel / Commercial', 'Industrie'], ['commercial', 'Commerce'], ['Agricole (pompage)', 'Pompage agricole'], ['Résidentiel', 'Résidentiel'], ['ombrière', 'Ombrière']])(
+    '« %s » servi se lit « %s » (maquette) ; la puissance reste sur la ligne du type', (type, dit) => {
     const { container } = etape([c(1, 'signe', { type_installation_display: type, puissance_kwc: 16 })])
-    expect(container.querySelector('.cte-type').textContent.split(' · ')[0]).toBe(type)
+    expect(container.querySelector('.cte-type').textContent.replaceAll('\u00a0', ' ')).toBe(`${dit} · 16 kWc`)
   })
 
-  it.each([[7.5, 'Agricole (pompage) · 7,5 CV'], [null, 'Agricole (pompage)']])('ACHT1949 — pompage à %s CV : le CV de la pompe ou aucun chiffre, sur les deux vues et l’ancien Kanban', (cv, dit) => {
+  it('« Prêt à poser, date à fixer » : les mots et l’anneau doré de la maquette', () => {
+    const { container } = etape([c(1, 'planifie', { date_pose: null, etat_carte: { niveau: 'tout_va_bien', libelle: 'Acompte reçu, matériel complet : date de pose à fixer' } })])
+    const [ligne, ...reste] = container.querySelectorAll('.cte-etat')
+    expect(ligne).toHaveClass('cte-etat--a_surveiller')
+    expect(ligne.querySelector('.cte-etat-texte').textContent).toBe('Prêt à poser, date à fixer')
+    expect(reste).toHaveLength(0)
+  })
+
+  it.each([[7.5, 'Pompage agricole · 7,5 CV'], [null, 'Pompage agricole']])('ACHT1949 — pompage à %s CV : le CV de la pompe ou aucun chiffre, sur les deux vues et l’ancien Kanban', (cv, dit) => {
     const pompage = c(1, 'signe', { type_installation: 'agricole', type_installation_display: 'Agricole (pompage)', puissance_installee_kwc: '8.80', pompe_cv: cv })
     for (const vue of [etape, liste]) {
       const { container, unmount } = vue([pompage])
@@ -618,7 +630,7 @@ describe('Tous les chantiers · verdict 1', () => {
   })
 
   it.each([
-    ['Industriel / Commercial', 'Mohammedia · 120 kWc', 'Industriel / Commercial'], ['Résidentiel', 'Mohammedia', 'Résidentiel · 120 kWc'],
+    ['Centrale solaire au sol', 'Mohammedia · 120 kWc', 'Centrale solaire au sol'], ['Résidentiel', 'Mohammedia', 'Résidentiel · 120 kWc'],
   ])('C7-2 (tour 8) — « %s » : jamais coupé, jamais deux lignes ; la puissance d’un type long suit la ville', (type, ville, ligne) => {
     const { container } = etape([c(1, 'signe', { ville: 'Mohammedia', type_installation_display: type, puissance_kwc: 120 })])
     expect(['.cte-ville', '.cte-type'].map((q) => container.querySelector(q).textContent.replaceAll('\u00a0', ' '))).toEqual([ville, ligne])

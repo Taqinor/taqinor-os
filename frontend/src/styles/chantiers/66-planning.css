@@ -395,6 +395,9 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
 @media (min-width: 1101px) {
   .ch-coque[data-cadre='plein'] .pl-planning { min-height: calc(100vh - 104px); align-items: flex-start; }
   .ch-coque[data-cadre='plein'] .pl-semaine { position: sticky; top: 16px; box-sizing: border-box; height: calc(100vh - 104px); min-height: 480px; }
+  /* `position: relative` : un élément `.sr-only` (hors flux) reste dans le cadre qui défile au lieu d'allonger
+     la page (FID6-4 : 96 px de vide sous la semaine du 21). */
+  .ch-coque[data-cadre='plein'] :is(.pl-grille, .pl-mois, .pl-carte-vue, .pl-placer) { position: relative; }
   .ch-coque[data-cadre='plein'] .pl-grille { flex: 1 1 0; min-height: 0; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; align-content: stretch; }
   .ch-coque[data-cadre='plein'] .pl-mois { flex: 1 1 0; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
   .ch-coque[data-cadre='plein'] .pl-carte-vue { min-height: 0; overflow-y: auto; }
@@ -504,7 +507,7 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
   .ch-coque[data-cadre='plein'] .pl-semaine:not([data-large='oui']) .pl-grille:not(:has(.pl-pile[data-conflit='oui'])) > .pl-bande > .pl-pile > :is(.pl-indispo, .pl-propose) { flex: 1 0 auto; }
   .ch-coque[data-cadre='plein'] .pl-semaine:not([data-large='oui']) .pl-grille:not(:has(.pl-pile[data-conflit='oui'])) > .pl-bande .pl-rang > .pl-carte { flex: 1 0 auto; }
 }
-/* T12-PLA-1 — trois équipes, deux cartes « À placer », un conflit au plus (`data-large`) et une fenêtre
+/* T12-PLA-1 — trois équipes (et la ligne d'une personne seulement proposée, quand un seul conflit), deux cartes « À placer », un conflit au plus (`data-large`) et une fenêtre
    assez haute : chaque carte reprend la hauteur et la place de la maquette. Ce sont des hauteurs
    MINIMALES : un texte plus long agrandit sa carte, rien n'est coupé. Au-delà, la semaine serrée ci-dessus. */
 @media (min-width: 1101px) and (min-height: 880px) {
@@ -512,6 +515,9 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
   .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-equipe { gap: 8px; padding: 16px 8px 12px 0; }
   .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-equipe__qui { gap: 8px; }
   .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-equipe__membres ~ span { margin-top: -6px; }
+  /* Une quatrième ligne (la personne proposée) : la première colonne se serre sous son nom, les cartes gardent leur place. */
+  .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-grille:has(> .pl-bande ~ .pl-bande ~ .pl-bande ~ .pl-bande) .pl-equipe { gap: 3px; padding-bottom: 6px; }
+  .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-grille:has(> .pl-bande ~ .pl-bande ~ .pl-bande ~ .pl-bande) .pl-equipe__membres ~ span { margin-top: -2px; }
   .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-case { padding-top: 18px; }
   .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-bande > .pl-rang { margin: 14px 4px 6px; }
   .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-pile { gap: 6px; margin: 14px 4px 8px; }
@@ -524,9 +530,6 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
   .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-pile[data-conflit='oui'] .pl-carte { min-height: 62px; padding: 5px 2px 4px 9px; gap: 2px; }
   /* Une carte étirée au-dessus d'un cadre rouge prend la hauteur des cartes en conflit : la semaine tient. */
   .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-rang[data-etiree='oui'] > .pl-carte[data-conflit='oui'] { min-height: 62px; }
-  /* Le conflit se dit en toutes lettres, comme sur la maquette. */
-  .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-rang--alerte .pl-case__alerte > span[aria-hidden='true'] { display: none; }
-  .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-rang--alerte .sr-only { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; clip-path: none; white-space: normal; }
   .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-indispo { box-sizing: border-box; min-height: 86px; padding-top: 6px; gap: 3px; }
   .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-indispo__libelle { padding: 1px 6px; }
   .ch-coque[data-cadre='plein'] .pl-semaine[data-large='oui'] .pl-propose { min-height: 86px; }

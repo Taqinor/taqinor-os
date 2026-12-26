@@ -24,6 +24,7 @@ import { Coche, Svg } from './pictos'
 import Verifications from './Verifications'
 import useBrouillonsReserve from './useBrouillonsReserve'
 import useReservesGardees from './useReservesGardees'
+import useReserveVisible from './useReserveVisible'
 import { STATUS_LABELS, canonicalRank, canonicalStatus, peutAjouterReserve, peutLeverReserve } from '../statuses'
 import usePeutLireVentes from '../usePeutLireVentes'
 import { ecritureOuverte } from '../ecritures'
@@ -31,6 +32,8 @@ import useEstDirecteurSansStore from '../../calepinage/useEstDirecteurSansStore'
 import { useFieldOutbox } from '../offline/useFieldOutbox'
 import { filerReserve } from '../offline/fieldOutbox'
 import InterventionLecteurSon from '../InterventionLecteurSon'
+import MicDicteeButton from '../../../components/MicDicteeButton'
+import { isDictationSupported } from '../../../ui/DictationButton'
 
 /* ACHT1380 — « Réception avec le client » (tablette, maquette Reception) : les
    gestes EXISTANTS de la réception rangés sur un écran. Chaque geste appelle la
@@ -229,6 +232,7 @@ export default function ReceptionChantier() {
   const ciblePhoto = useRef(null)
   const [photoNouvelle, setPhotoNouvelle] = useState(null)
   const [packDit, setPackDit] = useState(false)
+  const [accesDit, setAccesDit] = useState(null) // la phrase du serveur après « Créer maintenant »
   const [wa, setWa] = useState(null) // message WhatsApp prêt à partir
   const peutLireVentes = usePeutLireVentes()
   const estDirecteur = useEstDirecteurSansStore()
@@ -244,6 +248,7 @@ export default function ReceptionChantier() {
 
   useEffect(() => { if (id) charger() }, [id, charger])
   const gardees = useReservesGardees(id, charger)
+  const { liste: listeReserves, attendre: attendreReserve } = useReserveVisible()
 
   // RC10-3 — `puis` : ce qui part APRÈS le geste, une fois qu'il est enregistré et relu (la photo d'une réserve). Son échec
   // est le sien : « Réessayer » ne rejoue que lui. `quoi` : ce que l'en-tête dit non enregistré.
@@ -447,7 +452,15 @@ export default function ReceptionChantier() {
   const peutSigner = gesteOuvert && (!tropTot || estDirecteur)
   const signeeLe = signee && acte.signe_le ? formatDate(acte.signe_le, { long: true }) : null
   // RC10-2 — réceptionné sans PV : le bandeau au-dessus dit déjà ce que fait le bouton, une seule fois.
-  const explication = (tropTot && !estDirecteur) || receptionneSansPv ? null : action === 'emettre'
+  // « Le client est prévenu », « le client reçoit son dossier » (maquette) : dits quand le message existe pour CE client
+  // (D-CHL5-43, D-CHL5-44 : préparé par le serveur, parti d'un toucher du bureau) ; client opposé ou sans numéro : tus.
+  const clientPrevenu = !!reception.messages_client && !reception.messages_client.motif
+  // Le solde à facturer : la prochaine facture servie, quand elle couvre tout ce qui reste.
+  const soldeAFacturer = reste !== null && argent?.prochaine_echeance?.a_facturer === true && toNumber(argent.prochaine_echeance.montant_ttc) === reste
+  const suiteDite = clientPrevenu && (action === 'emettre' || action === 'signer') && !(tropTot && !estDirecteur) && !receptionneSansPv
+  const montantReste = reste === null ? null : <strong>{formatNumber(reste, { decimals: Number.isInteger(reste) ? 0 : 2 })} DH</strong>
+  const explication = (tropTot && !estDirecteur) || receptionneSansPv ? null : suiteDite
+    ? `Après la signature : le client reçoit son dossier par WhatsApp, ses garanties démarrent${soldeAFacturer ? ',' : '.'}` : action === 'emettre'
     ? 'Deux temps : le procès-verbal de réception est préparé, puis le client le signe ici.'
     : action === 'signer' ? 'Après la signature : le procès-verbal signé est conservé dans le dossier du chantier.' : null
   const entete = inst.entete ?? { client: inst.client_nom || null, ville: inst.site_ville || null }
@@ -483,12 +496,13 @@ export default function ReceptionChantier() {
   }
 
   // Absent quand le serveur dit qu'il refusera ce geste à ce compte ; la liste des pièces reste lisible.
+  const creerAcces = () => geste('acces', () => installationsApi.creerAccesClient(id).then((r) => setAccesDit(r?.data?.detail)))
   const genererPack = packAGenerer ? (
     <button type="button" className="ch-reception__lien" disabled={occupe}
       onClick={() => { setPackDit(false); geste('pack', () => installationsApi.genererPackRemise(id), null, { puis: () => () => setPackDit(true) }) }}>Générer le pack de remise</button>
   ) : null
   const liensPv = lisible && !annule ? <LiensProcesVerbal acte={acte} occupe={occupe} onVoir={apercuActe} onEnvoyer={envoyer} /> : null
-  const identifiantsManquants = remis.identifiants && !remis.identifiants.present ? <IdentifiantsManquants sansMontant={sansMontant} acces={reception?.acces_client} /> : null
+  const identifiantsManquants = remis.identifiants && !remis.identifiants.present ? <IdentifiantsManquants sansMontant={sansMontant} acces={reception.acces_client} occupe={occupe} onCreer={annule || accesDit ? null : creerAcces} /> : null
 
   return (
     <main className="chantiers-v2 ch-reception">
@@ -573,13 +587,13 @@ export default function ReceptionChantier() {
               </button>
             ) : null}
           </div>
-          {/* « Le client est prévenu quand elle est levée » (maquette) : non dit, rien ne part
-              seul ; le bureau envoie le message prêt (D-CHL5-43). Avec une réserve bloquante ouverte,
-              la phrase n'est pas dite (elle serait fausse pour elle). */}
-          {bloquanteOuverte ? null : <p className="ch-reception__phrase">Une réserve n'empêche pas de signer.</p>}
-          <ul className="ch-reception__liste">
+          {/* Avec une réserve bloquante ouverte, la phrase n'est pas dite (elle serait fausse pour elle). FID6-5 — la
+              réserve qu'on vient de noter se dit ICI, au-dessus de la liste : dessous, la phrase la repoussait hors de vue. */}
+          {notee ? <p className="ch-reception__phrase ch-reception__notee" role="status">{`Réserve notée : « ${notee} ». Elle s'affiche dans la liste ci-dessous.`}</p>
+            : bloquanteOuverte ? null : <p className="ch-reception__phrase">{`Une réserve n'empêche pas de signer.${clientPrevenu ? ' Le client est prévenu quand elle est levée.' : ''}`}</p>}
+          <ul className="ch-reception__liste" ref={listeReserves}>
             {[...ouvertes, ...(voirLevees ? [...levees, ...retirees] : [])].map((r) => (
-              <li key={r.id} className="ch-reception__reserve" data-statut={r.retrait ? 'retiree' : r.statut}>
+              <li key={r.id} className="ch-reception__reserve" data-statut={r.retrait ? 'retiree' : r.statut} data-cle={!r.retrait && r.statut === 'ouverte' ? r.id : undefined}>
                 {r.photo?.url
                   ? <img className="ch-reception__photo" src={r.photo.url} alt={`Photo de la réserve : ${r.description}`} loading="lazy" />
                   : (peutPhoto && !r.retrait ? (
@@ -608,7 +622,7 @@ export default function ReceptionChantier() {
               </li>
             ))}
             {gardees.map((g) => (
-              <li key={g.cle} className="ch-reception__reserve" data-statut="ouverte">
+              <li key={g.cle} className="ch-reception__reserve" data-statut="ouverte" data-cle={g.cle}>
                 <span><strong>{g.description}</strong>
                   {g.responsable ? <small>Responsable : <b>{g.responsable}</b></small> : null}
                   <small className="ch-reception__statut">
@@ -621,16 +635,17 @@ export default function ReceptionChantier() {
           </ul>
           {faite ? <p className="ch-reception__note ch-reception__notee ch-reception__annonce" role="status" data-geste-fait="">{faite}</p> : null}
           {faite && levee ? <PrevenirClient messages={reception.messages_client} reserve={levee} /> : null}
-          {notee ? <p className="ch-reception__note ch-reception__notee" role="status">{`Réserve notée : « ${notee} ». Elle s'affiche dans la liste ci-dessus.`}</p> : null}
           {/* « Photo » (maquette) : la photo choisie part avec la réserve qu'on ajoute (envoi
-              de la pièce, puis rattachement, ACHT1509). « Dicter » reste omis : le contrat
-              dit qu'une note dictée ne se joint pas à une réserve posée sur le chantier. */}
+              de la pièce, puis rattachement, ACHT1509). « Dicter » (maquette) écrit dans le champ ce qui est
+              dit : c'est la description de la réserve, jamais un enregistrement (le contrat n'en joint
+              pas à une réserve posée sur le chantier). Navigateur sans dictée : le bouton est absent. */}
           <input ref={champPhoto} type="file" accept="image/*" capture="environment" hidden
             aria-label="Photo de la réserve" onChange={photoChoisie} />
           {peutAjouter ? (
           <form className="ch-reception__ajout" noValidate onSubmit={(e) => {
             e.preventDefault()
             const description = texte.trim()
+            if (description) attendreReserve()
             const corps = { description, origine: ORIGINES_RESERVE[0].value, bloquante: false, date_echeance: echeance || null, responsable: responsable.trim() }
             if (description && (file.online === false || navigator.onLine === false)) garderReserve(corps)
             else if (description) {
@@ -660,7 +675,11 @@ export default function ReceptionChantier() {
                 <PictoPhoto /><span>{photoNouvelle ? 'Photo prête' : 'Photo'}</span>
               </button>
             ) : null}
-            <button type="submit" className="ch-reception__bouton" disabled={occupe || !texte.trim()}>Ajouter</button>
+            <MicDicteeButton label="Dicter la réserve" texte={['Dicter', 'Arrêter']} disabled={occupe} className="ch-reception__bouton ch-reception__bouton--picto ch-reception__dicter"
+              onTexte={(dit) => setTexte((avant) => [avant.trim(), dit].filter(Boolean).join(' '))} />
+            {/* Comme la maquette, « Ajouter » paraît avec le texte ; sans dictée, il reste là, éteint. */}
+            {texte.trim() || photoNouvelle || !isDictationSupported()
+              ? <button type="submit" className="ch-reception__bouton" disabled={occupe || !texte.trim()}>Ajouter</button> : null}
           </form>
           ) : null}
           {refusDe('reserves', saisies.phrase)}
@@ -697,8 +716,8 @@ export default function ReceptionChantier() {
           {!pieces.length && genererPack ? <p className="ch-reception__note ch-reception__liens">{genererPack}</p> : null}
           {packDit ? <p className="ch-reception__note" role="status">{bilanDuPack(pieces.length ? absentes : null)}</p> : null}
           {refusDe('pack')}
-          {annule ? null : <AccesClient acces={reception.acces_client} occupe={occupe} refus={refusDe('acces')}
-            onCreer={(dire) => geste('acces', () => installationsApi.creerAccesClient(id).then((r) => dire(r?.data?.detail)))} />}
+          {annule ? null : <AccesClient acces={reception.acces_client} occupe={occupe} refus={refusDe('acces')} dit={accesDit} onCreer={creerAcces}
+            surLaCarte={pieces.length > 0 && !!identifiantsManquants && reception.acces_client?.etat === 'absent'} />}
         </section>
         <hr className="ch-reception__separateur" />
         <section id="reception-signature" className="ch-reception__signature" aria-labelledby="reception-signature-titre">
@@ -754,8 +773,10 @@ export default function ReceptionChantier() {
             <p className="ch-reception__note ch-reception__apres">
               {explication}{explication && reste !== null ? ' ' : null}
               {reste !== null ? (
-                <span data-solde="">Reste à régler sur la vente : <strong>{formatNumber(reste, { decimals: Number.isInteger(reste) ? 0 : 2 })} DH</strong>
-                  {argent?.prochaine_echeance?.a_facturer === true && argent.prochaine_echeance.libelle ? ` · à facturer : ${argent.prochaine_echeance.libelle}` : ''}.</span>
+                suiteDite && soldeAFacturer
+                  ? <span data-solde="">le solde de {montantReste} est à facturer.</span>
+                  : <span data-solde="">Reste à régler sur la vente : {montantReste}
+                    {argent?.prochaine_echeance?.a_facturer === true && argent.prochaine_echeance.libelle ? ` · à facturer : ${argent.prochaine_echeance.libelle}` : ''}.</span>
               ) : null}
             </p>
           ) : null}

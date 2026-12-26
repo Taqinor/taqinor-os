@@ -460,6 +460,37 @@ describe('FinDeJournee (ACHT1361)', () => {
       expect(regle('.chantiers-v2 .ch-fin__mot')).toMatch(/gap: 8px; padding: 12px 16px/)
     })
 
+    it('FID6-10 — sécurité non signée : la carte se resserre de la ligne ajoutée, « Un mot pour demain » reste entier', async () => {
+      const regle = await feuille()
+      expect(regle('.chantiers-v2 .ch-fin__carte:has(.ch-fin__nettoye + span)')).toMatch(/gap: 7px; padding: 12px 16px 9px/)
+      expect(regle('.chantiers-v2 .ch-fin__nettoye + span')).toMatch(/line-height: 16px/)
+      installationsApi.getSafety.mockResolvedValueOnce({ data: { signe: false, items: [] } })
+      const s = arret('exemple')
+      const { container } = render(<FinDeJournee date={DATE} onRetour={() => {}}
+        stop={{ ...s, bilan_du_jour: { ...s.bilan_du_jour, chantier_nettoye: false } }} />)
+      await screen.findByText('Photo possible une fois la sécurité signée.')
+      expect(container.querySelectorAll('.ch-fin__carte:has(.ch-fin__nettoye + span)')).toHaveLength(1)
+    })
+
+    it('FID6-10 — « retour demain » seulement quand le serveur dit que ce chantier est aussi celui de demain', async () => {
+      installationsApi.getPhotosClient.mockResolvedValue(photosClient())
+      const s = { ...arret('exemple'), installation: 73, jour_chantier: { n: 2, total: 4 } }
+      const dit = async (stop, demain) => {
+        const { container, unmount } = render(<FinDeJournee stop={stop} demain={demain} date={DATE} onRetour={() => {}} />)
+        await waitFor(() => expect(pied(container)).toHaveTextContent(/^Le client/))
+        const texte = pied(container).textContent
+        unmount()
+        return texte
+      }
+      const seul = 'Le client verra : étape, 2 photos relues par le bureau.'
+      expect(await dit(s, { installation: 73, installations: [73] }))
+        .toBe('Le client verra : étape, 2 photos relues par le bureau, retour demain.')
+      expect(await dit(s, { installation: 12, installations: [12, 73] })).toMatch(/, retour demain\.$/)
+      expect(await dit(s, { installation: 12, installations: [12] })).toBe(seul)
+      expect(await dit(s, null)).toBe(seul)
+      expect(await dit({ ...s, jour_chantier: { n: 4, total: 4 } }, { installation: 73 })).toBe(seul)
+    })
+
     it('C2 — « Dicter » : rond beige de 60 px, le libellé posé dedans sans prendre l’appui', async () => {
       const regle = await feuille()
       const rond = regle('.chantiers-v2 .ch-fin__dicter')
@@ -480,7 +511,7 @@ describe('FinDeJournee (ACHT1361)', () => {
     it('C3 — avec une photo retenue : une seule phrase, sur ce que le client verra', async () => {
       const { container } = await rendu()
       await waitFor(() => expect(pied(container)).toHaveTextContent(
-        'Le client verra l’étape et 2 photos relues par le bureau.'))
+        'Le client verra : étape, 2 photos relues par le bureau.'))
       expect(container.querySelectorAll('.ch-fin__pied .ch-fin__aide')).toHaveLength(1)
     })
 
@@ -1147,7 +1178,7 @@ describe('Fin de journée — photos, mot et pied sans réseau', () => {
       await userEvent.type(champ(), 'Voir le coffret.')
       expect(bandeau()).toHaveTextContent('Le mot pour demain partira avec « Terminer la journée ».')
       expect(bandeau()).toHaveAttribute('data-etat', 'attente')
-      expect(pied()).toHaveTextContent('Le client verra l’étape et 1 photo relue par le bureau.')
+      expect(pied()).toHaveTextContent('Le client verra : étape, 1 photo relue par le bureau.')
       expect(pied()).not.toHaveTextContent('Le mot part aussi')
     })
 

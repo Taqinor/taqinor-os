@@ -338,4 +338,3 @@ D1, D3, D4 et D10 du premier relecteur sont à la lane `lane/l5ch5-devis` : pas 
 - Un stockage qui accepte la connexion puis se tait n'est pas borné (60 s) ; seul l'écran le couvre.
 - « Se place dès que l'acompte est en règle » (À placer) s'affiche quel que soit le réglage de la société ; un chantier créé déjà daté n'est pas soumis à l'acompte.
 - Devis modifié avec une facture au brouillon : l'excédent annoncé peut être inférieur à l'avoir émis.
-- `contract_samples/vente_etat.json` montre encore « 4900.00 MAD ».

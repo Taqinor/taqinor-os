@@ -73,7 +73,7 @@
 .chantiers-v2 .ch-reception__coche > input { flex: none; margin: 0; width: 22px; height: 22px; accent-color: var(--ch-ok); }
 .chantiers-v2 .ch-reception__coche > input + span { flex: 1 1 auto; min-width: 0; }
 /* Nom et durée sur le premier rang, la petite ligne dessous sur TOUTE la largeur : « cochée le … » se lit en entier. */
-.chantiers-v2 .ch-reception__coche:has(small):has(.ch-reception__droit) { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-content: center; }
+.chantiers-v2 .ch-reception__coche:has(small):has(.ch-reception__droit) { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 0 12px; align-content: center; }
 .chantiers-v2 .ch-reception__coche:has(small):has(.ch-reception__droit) > input { grid-row: 1 / span 2; }
 .chantiers-v2 .ch-reception__coche:has(small):has(.ch-reception__droit) > input + span { display: contents; }
 .chantiers-v2 .ch-reception__coche:has(small) strong { grid-column: 2; grid-row: 1; }
@@ -99,7 +99,13 @@
 }
 .chantiers-v2 .ch-reception__identifiants > div { display: flex; align-items: center; gap: 8px; line-height: 20px; }
 .chantiers-v2 .ch-reception__identifiants strong { font-weight: 600; }
-.chantiers-v2 .ch-reception__identifiants p { margin: 4px 0 0; padding-left: 22px; line-height: 20px; }
+.chantiers-v2 .ch-reception__identifiants .ch-reception__creer { margin-top: 4px; padding-left: 22px; }
+.chantiers-v2 .ch-reception__identifiants p { flex: 1 1 auto; min-width: 0; margin: 0; line-height: 20px; }
+/* « Créer maintenant » (maquette) : sur le rang de la phrase, à droite. */
+.chantiers-v2 .ch-reception__identifiants:has(button) { padding-right: 8px; }
+.chantiers-v2 .ch-reception__docs .ch-reception__identifiants .ch-reception__bouton {
+  align-self: center; min-height: 44px; margin: -2px 0; padding: 0 16px; border-radius: 11px; box-shadow: 0 0 0 1px var(--ch-filet);
+}
 .chantiers-v2 .ch-reception__rond { flex: none; width: 14px; height: 14px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--ch-or); }
 .chantiers-v2 .ch-reception__separateur { width: 100%; margin: 14px 0; border: 0; border-top: 1px solid var(--ch-filet); }
 .chantiers-v2 .ch-reception__cache {
@@ -206,6 +212,7 @@
   font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
 }
 .chantiers-v2 .ch-reception__bouton--picto { display: flex; align-items: center; gap: 8px; }
+.chantiers-v2 .ch-reception__dicter { width: auto; height: 48px; justify-content: center; }
 .chantiers-v2 .ch-reception__bouton--picto[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--ch-ok); }
 /* ACHT1528 — « Retirer » : geste rare, discret à côté de « Lever » ; réserve retirée : estompée. */
 .chantiers-v2 .ch-reception__bouton--discret { padding: 0 10px; background: none; color: var(--ch-texte-2); text-decoration: underline; }
@@ -369,6 +376,7 @@ body:has(.chantiers-v2.ch-reception) .contrats-dialogue.safe-top { padding-top: 
   .chantiers-v2 .ch-reception__vide { flex-direction: row; align-items: center; }
   .chantiers-v2 .ch-reception__vide .ch-reception__note { flex: 1 1 auto; }
   .chantiers-v2 .ch-reception__reserves { flex: 1 1 0; }
+  .chantiers-v2 .ch-reception__phrase.ch-reception__notee { margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* Une réserve notée se lit en entier avec ses gestes (108 px, comme la maquette) : la carte garde 352 px,
      c'est la grille des essais qui défile. Le parent est dans le sélecteur pour passer devant « min-height: 0 ». */
   .chantiers-v2 .ch-reception__gauche > .ch-reception__reserves:has(.ch-reception__reserve) { min-height: 352px; }
@@ -404,7 +412,7 @@ body:has(.chantiers-v2.ch-reception) .contrats-dialogue.safe-top { padding-top: 
   .chantiers-v2 .ch-reception__defile { display: flex; flex-direction: column; }
   .chantiers-v2 .ch-reception__docs > .ch-reception__defile:has(.ch-reception__encore):has(li:nth-child(2)) { min-height: 140px; }
   .chantiers-v2 .ch-reception__vue { flex: 0 1 auto; box-sizing: border-box; }
-  .chantiers-v2 .ch-reception__encore { flex: 1 0 44px; margin-top: 0; justify-content: space-between; border-top: 1px solid var(--ch-filet); box-sizing: border-box; }
+  .chantiers-v2 .ch-reception__encore { flex: 1 0 44px; margin-top: 0; justify-content: space-between; align-content: flex-start; border-top: 1px solid var(--ch-filet); box-sizing: border-box; }
   .chantiers-v2 .ch-reception__defile[data-pied='oui'] ~ .ch-reception__identifiants { margin: 0 0 6px; }
   .chantiers-v2 .ch-reception__separateur,
   .chantiers-v2 .ch-reception__signature { flex: none; }
