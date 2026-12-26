@@ -153,7 +153,7 @@ LIGNE_INVENTAIRE = corps('ProduitInventaireLigneCorps',
 from .fournisseur_scm import ScmProduitTcoMixin  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
 from .negoce import AtpProduitMixin  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
 from .promis import (  # noqa: E402 — fin de module (anti-cycle)
-    CHAMPS_DE_TRI, TRI_PRODUITS, TRIS_PRODUITS, QuantitesProduitMixin,
+    TRI_PRODUITS, TRIS_PRODUITS, QuantitesProduitMixin,
 )
 
 
@@ -378,7 +378,8 @@ class ProduitViewSet(QuantitesProduitMixin, MasquePrixVenteProduitMixin,  # D-AC
     # l'enveloppe `public.f_unaccent` ; sinon il délègue au parent.
     filter_backends = [RechercheProduitSansAccents, filters.OrderingFilter]
     search_fields = ['nom', 'sku', 'description', 'categorie__nom']
-    ordering_fields = list(CHAMPS_DE_TRI)
+    # En clair : la garde YAPIC2 lit la source (même liste que promis.CHAMPS_DE_TRI, tenue par un test).
+    ordering_fields = ['nom', 'quantite_stock', 'prix_vente', 'date_creation', 'disponible', 'urgence']
     ordering = ['nom']
 
     parser_classes = [JSONParser]

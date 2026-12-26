@@ -323,6 +323,11 @@ class PromisCompteursEtTri(Base):
                 self.article(f'Route{suffixe}', 0, 4, route=10), self.article(f'Regler{suffixe}', 3, 0),
                 self.article(f'Bon{suffixe}', 9, 1)]
 
+    def test_les_tris_annonces_sont_ceux_de_la_vue(self):
+        from apps.stock.views.produit import ProduitViewSet
+        from apps.stock.views.promis import CHAMPS_DE_TRI
+        self.assertEqual(tuple(ProduitViewSet.ordering_fields), CHAMPS_DE_TRI)
+
     def test_le_tri_par_urgence(self):
         retard, b, a, route, regler, bon = self._cinq_etats()
 
