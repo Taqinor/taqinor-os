@@ -1386,7 +1386,7 @@ export default function StockList() {
         )}
       />
 
-      {MODE_D_EMPLOI[outil] && (outil !== 'fiches' || (voitPrixVente && filterNoPrice)) && <p role="status" className="text-sm font-medium">{MODE_D_EMPLOI[outil]}</p>}
+      {MODE_D_EMPLOI[outil] && (outil !== 'fiches' || (voitPrixVente && filterNoPrice && filtered.length > 0)) && <p role="status" className="text-sm font-medium">{MODE_D_EMPLOI[outil]}</p>}
 
       {scanOpen && (
         <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-muted/40 px-4 py-3">
