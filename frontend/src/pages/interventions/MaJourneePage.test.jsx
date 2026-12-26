@@ -1542,7 +1542,7 @@ describe('MaJourneePage (PEM29 — prise en main)', () => {
     expect(within(prise).getByRole('link', { name: 'Demander à Salma' })).toBeInTheDocument()
     expect(lecture).toHaveBeenCalledWith(MOI, { suppressErrorToast: true })
     await user.click(within(prise).getByRole('button', { name: 'Plus tard' }))
-    expect(post).toHaveBeenCalledWith('/onboarding/prise-en-main/plus-tard/')
+    expect(post).toHaveBeenCalledWith('/onboarding/prise-en-main/plus-tard/', undefined, { suppressErrorToast: true })
   })
 
   it('la croix la retire pour la session', async () => {

@@ -4,11 +4,12 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import contrat from '../../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_moi.json'
 import CartePriseEnMain from './CartePriseEnMain'
-import { remettrePlusTard } from './priseEnMainApi'
+import { remettrePlusTard, signalerOuverture } from './priseEnMainApi'
 
 vi.mock('./priseEnMainApi', () => ({
   lirePriseEnMain: vi.fn(),
   remettrePlusTard: vi.fn(() => Promise.resolve()),
+  signalerOuverture: vi.fn(() => Promise.reject(new Error('hors ligne'))),
 }))
 
 const MAINTENANT = new Date('2027-01-04T10:40:00+01:00')
@@ -72,6 +73,14 @@ describe('CartePriseEnMain', () => {
     expect(remettrePlusTard).toHaveBeenCalledTimes(1)
     expect(screen.queryByText('Fixer un rappel')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Ma prise en main/ })).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('« Le faire maintenant » signale l\'ouverture du geste suivant', async () => {
+    monter(contrat.exemple, { variante: 'journee' })
+    const c = await carte()
+    await userEvent.click(within(c).getByRole('link', { name: 'Le faire maintenant' }))
+    expect(signalerOuverture).toHaveBeenCalledWith(contrat.exemple.geste_suivant)
+    expect(await carte()).toBeInTheDocument()
   })
 
   it('au téléphone : le geste suivant, « Demander à » et le repli', async () => {
