@@ -1,0 +1,29 @@
+/* Stock L5 — « Plus » : quatre colonnes de cartes, lignes de 48 px. */
+.stock-l5 .st-plus { display: flex; align-items: flex-start; gap: 16px; }
+.stock-l5 .st-plus__colonne { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.stock-l5 .st-plus__groupe { box-sizing: border-box; padding: 0 12px 12px; border-radius: var(--st-rayon); background: var(--st-surface); box-shadow: var(--st-ombre); }
+.stock-l5 .st-plus__tete { height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 4px; }
+.stock-l5 .st-plus__tete--sous { height: 60px; }
+.stock-l5 .st-plus__tete h2 { margin: 0; font: 600 17px/22px var(--st-titre); letter-spacing: -0.01em; color: var(--st-texte); }
+.stock-l5 .st-plus__tete div > span { display: block; font-size: 13px; line-height: 17px; color: var(--st-texte-3); }
+.stock-l5 .st-plus ul { list-style: none; margin: 0; padding: 0; }
+.stock-l5 .st-plus__groupe li { border-top: 1px solid var(--st-filet); }
+.stock-l5 .st-plus__ligne { min-height: 47px; box-sizing: border-box; display: flex; align-items: center; gap: 6px; padding: 5px 4px 6px; color: var(--st-texte); text-decoration: none; }
+.stock-l5 .st-plus__texte { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 13px; line-height: 17px; color: var(--st-texte-2); }
+.stock-l5 .st-plus__texte strong { font-size: 14px; line-height: 19px; font-weight: 700; color: var(--st-texte); }
+.stock-l5 .st-plus__gerant { display: flex; align-items: center; gap: 4px; font-weight: 700; color: var(--st-gerant); }
+.stock-l5 .st-plus__fleche { color: var(--st-fleche); }
+.stock-l5 .st-plus__cherchez { box-sizing: border-box; padding: 0 16px 16px; border: 1px dashed var(--st-contour); border-radius: var(--st-rayon); background: var(--st-surface-3); }
+.stock-l5 .st-plus__cherchez .st-plus__tete { padding: 0; }
+.stock-l5 .st-plus__cherchez li { min-height: 48px; box-sizing: border-box; display: flex; align-items: center; border-top: 1px solid var(--st-filet); font-size: 14px; line-height: 18px; }
+.stock-l5 .st-plus__loupe { width: 28px; display: flex; justify-content: center; color: var(--st-or-fonce); }
+@media (hover: hover) { .stock-l5 .st-plus__ligne:hover { background: var(--st-surface-2); border-radius: 8px; } }
+@media (min-width: 768px) and (max-width: 1239px) {
+  .stock-l5 .st-plus { flex-wrap: wrap; }
+  .stock-l5 .st-plus__colonne { flex-basis: calc(50% - 8px); }
+}
+.stock-l5[data-forme='telephone'] .st-plus { flex-direction: column; align-items: stretch; padding: 16px; }
+.stock-l5[data-forme='telephone'] .st-plus__colonne { flex: none; }
+.stock-l5[data-forme='telephone'] .st-plus__colonne:empty { display: none; }
+.stock-l5[data-forme='telephone'] .st-plus__ligne { min-height: 56px; }
+.stock-l5 .st-plus__titre { margin: 0; font: 600 20px/1.2 var(--st-titre); letter-spacing: -0.01em; color: var(--st-texte); }
