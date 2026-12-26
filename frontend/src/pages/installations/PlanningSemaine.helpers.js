@@ -102,13 +102,18 @@ export function jalonDeplace(date, ancienneFin, fin) {
 }
 
 // « Proposé ici » : les remèdes servis, dans l'ordre des dates de leurs conflits. Un créneau (qui,
-// quel jour) ne se propose qu'UNE fois : le remède suivant qui le vise est `pris` (G4).
-export function remedesDe(semaines) {
+// quel jour) ne se propose qu'UNE fois : le remède suivant qui le vise est `pris` (G4). `affiche` =
+// { debut, conflit } : la semaine à l'écran passe d'abord, et le conflit de son panneau en tête
+// (FID6-1 : une semaine quittée prenait le créneau, le panneau et la grille nommaient deux chantiers).
+export function remedesDe(semaines, affiche = {}) {
   const vus = new Set()
   const jalons = semaines.flatMap((s) => (s.equipes ?? []).flatMap((eq) => (eq.jours ?? []).flatMap((j) => (j.cartes ?? []).map((c) => ({ ...c, date: j.date })))))
-  return [...semaines].sort((a, b) => (a.debut < b.debut ? -1 : 1)).flatMap((s) => {
+  const loin = (s) => (s.debut === affiche.debut ? 0 : 1)
+  const vu = affiche.conflit
+  const tete = (k) => (k.date === vu?.date && k.remede.installation_id === vu?.remede?.installation_id ? 0 : 1)
+  return [...semaines].sort((a, b) => loin(a) - loin(b) || (a.debut < b.debut ? -1 : 1)).flatMap((s) => {
     const cartes = (s.equipes ?? []).flatMap((eq) => (eq.jours ?? []).flatMap((j) => j.cartes ?? []))
-    return (s.conflits ?? []).filter((k) => k.remede).map((k) => {
+    return (s.conflits ?? []).filter((k) => k.remede).sort((a, b) => tete(a) - tete(b)).map((k) => {
       const x = k.remede
       const cle = `${x.equipe_id != null ? `e${x.equipe_id}` : `t${x.technicien_id ?? x.nom_personne ?? x.technicien_nom}`} ${x.date}`
       const pris = vus.has(cle)
@@ -119,6 +124,18 @@ export function remedesDe(semaines) {
         client: carte?.client ?? cartes.find((c) => c.installation_id === x.installation_id)?.client ?? x.reference,
         modifiable: (k.cartes ?? []).every((id) => cartes.find((c) => c.intervention_id === id)?.peut_modifier !== false) }
     })
+  })
+}
+// Ce que la grille propose : ni pris, ni empêché, et jamais deux poses sur un même jour d'une même
+// ligne, y compris les jours suivants d'une pose de plusieurs jours.
+export function proposesDe(remedes) {
+  const tenus = new Set()
+  return remedes.filter((x) => {
+    if (x.pris || x.empeche) return false
+    const cles = (x.jours ?? [x.date]).map((j) => `${x.equipe_id != null ? `e${x.equipe_id}` : `t${x.technicien_id ?? x.nom_personne ?? x.technicien_nom}`} ${j}`)
+    if (cles.some((c) => tenus.has(c))) return false
+    cles.forEach((c) => tenus.add(c))
+    return true
   })
 }
 export const titreMois = (mois) => `${majuscule(MOIS_FR[Number(mois.slice(5, 7)) - 1])} ${mois.slice(0, 4)}`

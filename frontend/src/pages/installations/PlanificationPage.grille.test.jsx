@@ -488,6 +488,20 @@ describe('PlanificationPage — Planning de la semaine : grille', () => {
     }
   })
 
+  it('trois équipes et la ligne d’une personne seulement proposée : les mesures de la maquette restent', async () => {
+    const d = lot3()
+    while (d.equipes.length < 3) d.equipes.push({ ...d.equipes[1], equipe_id: 90, nom: 'Équipe 90' })
+    Object.assign(d.conflits[0].remede, { equipe_id: null, equipe_nom: null })
+    servir(d)
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    auLargeAussi()
+    expect(document.querySelectorAll('.pl-bande')).toHaveLength(4)
+    expect(document.querySelector('.pl-semaine')).toHaveAttribute('data-large', 'oui')
+    expect(style(document.querySelector('.pl-pile[data-conflit="oui"]')).marginTop).toBe('8px')
+    expect(style(document.querySelector('.pl-bande > .pl-rang, .pl-bande > .pl-pile:not([data-conflit]):not([data-sous])')).marginTop).toBe('14px')
+  })
+
   it('semaine chargée · à quatre équipes, les cartes restent serrées', async () => {
     const d = lot3()
     while (d.equipes.length < 4) d.equipes.push({ ...d.equipes[1], equipe_id: 90 + d.equipes.length, nom: `Équipe ${90 + d.equipes.length}` })
