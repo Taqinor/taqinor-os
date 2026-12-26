@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import Icone from '../dessin/Icone'
 import { frenchError } from '../../../lib/frenchError'
-import { quantite } from './mots'
+import { compte, quantite } from './mots'
 import useEnvois from './useEnvois'
 import { passerQuandMeme } from './fileEnvois'
 import { useConfirmation } from '../useConfirmation'
@@ -82,8 +82,9 @@ export function EtatEnvoi({ apres = null }) {
   const [confirmer, dialogue] = useConfirmation()
   const reste = aEnvoyer + refuses.length
   const texte = sansReseau ? 'Sans réseau : gardé sur le téléphone' : reste > 0 ? `${reste} à envoyer` : 'Tout est envoyé'
-  const laisser = async ({ cle, titre }) => {
-    const oui = await confirmer({ title: 'Abandonner cet envoi ?', description: `« ${titre} » sera effacé du téléphone et ne sera pas compté.`, confirmLabel: 'Abandonner' })
+  const laisser = async ({ cle, titre, corps }) => {
+    const n = corps?.lignes?.length ?? 0
+    const oui = await confirmer({ title: 'Abandonner cet envoi ?', description: `« ${titre} »${n > 0 ? `, ${compte(n, 'article')},` : ''} sera effacé de cet appareil et ne sera pas compté.${n > 0 ? ' Pour le refaire, il faudra le ressaisir.' : ''}`, confirmLabel: 'Abandonner' })
     if (oui) await abandonner(cle)
   }
   return (
