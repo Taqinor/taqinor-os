@@ -1,12 +1,11 @@
-// Planche TelNumero : Omar scanne HW6K-2611-0413, libre, alors que Villa Idrissi attend le 0412.
-// Le magasinier n'a pas `equipement_voir` : le parc et les réclamations lui répondent 403, comme le serveur.
-// (Les deux lignes « Failed to load resource … 403 » de la console sont attendues.)
-import { reponse } from './Numero.mjs'
+// Planche TelNumero : Youssef, technicien, est au dépôt (A2-ecrans-produits.md, « pour Youssef au dépôt »). Il scanne
+// HW6K-2611-0413, libre, alors que Villa Idrissi attend le 0412.
+// Ses droits sont ceux du rôle Technicien du serveur (apps/roles/permissions_registre.py::TECHNICIEN_PERMISSIONS) pour les
+// modules lus ici : `equipement_voir` ouvre /sav/equipements/, `sav_voir` ouvre /sav/warranty-claims/. Ni prix, ni achats.
+import { PERSONNES } from '../base.mjs'
+import { reponse as commune } from './Numero.mjs'
 
-const prep = async (page) => {
-  await page.route((u) => u.pathname.startsWith('/api/django/sav/'), (route) => route.fulfill({ status: 403, contentType: 'application/json', body: '{"detail":"Accès refusé."}' }))
-  await page.reload({ waitUntil: 'domcontentloaded' })
-  await page.locator('.st-numtel__heros').waitFor({ timeout: 40000 })
-}
+const TECHNICIEN = ['installation_voir', 'installation_gerer', 'intervention_gerer', 'equipement_voir', 'sav_voir', 'sav_gerer', 'stock_voir', 'stock_mouvement', 'records_scope_equipe']
+const reponse = (chemin, q) => (/^\/auth\/me\/?$/.test(chemin) ? { ...PERSONNES.youssef, permissions: TECHNICIEN } : commune(chemin, q))
 
-export default { url: '/stock/numero?n=HW6K-2611-0413', qui: 'omar', reponse, prep }
+export default { url: '/stock/numero?n=HW6K-2611-0413', qui: 'youssef', reponse }

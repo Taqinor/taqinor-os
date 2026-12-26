@@ -36,3 +36,31 @@ Relecture neuve du commit `923e363355`. Capture reprise avec `capturer.mjs` (por
 
 ## Non couvert
 Backend non exécuté (droits et champs lus dans le code). `Numero.test.jsx` lu, non lancé. Impression d'étiquette non rendue.
+
+## Relecture 2 (œil neuf, correctif 5706ce4773) : PROCHE
+Il ne reste qu'un écart de la lane, petit. `Numero.test.jsx` lancé : 17 tests passés. Backend non exécuté.
+
+### Défauts du verdict 1, rejoués à 1180 x 820
+| Défaut | Verdict | Rendu |
+|---|---|---|
+| 1. Année | ok | « depuis le lundi 25 novembre 2024 », « mardi 12 novembre 2024 », « 763 jours après la pose » |
+| 2. Remplacé, hors service | ok, avec une régression (ci-dessous) | « Remplacé », « Hors service » ; « 8 reçus, 5 en stock, 2 posés » |
+| 3. « Aucune réclamation » non su | ok | Appareil hors de portée : « Sorti », sans ligne de réclamation ni « 0 posé ». Parc en 403 : « Posé ou sorti », « Votre compte ne voit pas le parc installé. » Parc en 500 : « Le parc installé ne répond pas. » Réclamations en 500 : ligne absente |
+| 4. Rebut absent | ok | « Au rebut ». Numéro inconnu avec parc refusé : « Numéro introuvable pour le moment. » |
+| 5. `count` | ok | 68 : « 68 appareils trouvés ». 260 : « Au moins 260 », « Liste coupée : 200 numéros montrés. Précisez la saisie. » |
+| 6. Noms longs | ok | Carte nuit : rien ne se recouvre ni ne sort. Bouton du haut sur une ligne, noms coupés avec points de suspension. La date de pose est coupée dans la carte nuit, mais lisible dans « Sa vie » ; les comptes sous le titre de la liste sont coupés, mais lisibles sur les onglets |
+| 7. Accords | ok | « 1 reçu, 0 en stock, 1 posé », « 1 jour après la pose » |
+
+### Régression
+**Total du chantier faux après un remplacement.** `numero/donnees.js::lireFiche` retire maintenant l'appareil `remplace` de `releves`, et `releveDuChantier` ne lit que les articles qui ont encore un appareil. Au banc, le bilan de Villa Tazi dit 1 onduleur et 8 panneaux posés. Onduleur en `remplace` : la ligne onduleur disparaît et la carte dit « 6 relevés sur 8 » au lieu de « 6 relevés sur 9 » avec « 0 sur 1, 1 à relever ». Même effet pour un appareil au rebut (déjà vrai avant le correctif). Correction : garder la ligne des articles dont l'appareil est retiré, avec 0 relevé et la quantité du bilan.
+
+### Écart restant (lane), 1440 x 900
+- « Voir la réception » : x 915 sur la planche, 911 au réel (4 px à gauche).
+
+### Écarts dus au serveur (non comptés)
+- Étape « Chargé dans la camionnette Karim » absente : les trois étapes sont à y 467, 588, 709 au lieu de quatre à 451, 542, 633, 724.
+- Absents : « rendu le 11 déc. », « par Karim », « Enregistrée chez le fabricant ? » (Oui / Pas encore), « Photo de l'étiquette » (Ajouter).
+- `emplacement_nom` et `installation_nom` : servis par le banc, pas par le backend de cette branche ; présents dans l'exemple de contrat de `claude/l5-stock-lot1`.
+
+### Non couvert
+Étiquette imprimée, envoi réel d'une demande de garantie.

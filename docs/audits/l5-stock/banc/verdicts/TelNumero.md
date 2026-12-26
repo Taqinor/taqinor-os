@@ -28,3 +28,35 @@ Relecture neuve du commit `923e363355`. Capture reprise avec `capturer.mjs` (por
 
 ## Non couvert
 Backend non exécuté (droits lus dans le code). Aucun rôle Magasinier trouvé dans `permissions_registre.py` : ses droits sont ceux du banc. Scanner non essayé.
+
+## Relecture 2 (œil neuf, correctif 5706ce4773) : FIDÈLE
+Aucun écart de la lane à 390 x 844. Restent deux écarts dus au serveur. Backend non exécuté, gardes lues.
+
+### Qui regarde : Youssef. Banc corrigé
+- `A2-ecrans-produits.md` : « TelNumero (téléphone, pour Youssef au dépôt ; le même écran sert sur le toit) ». Le retour de la planche va à l'accueil du technicien.
+- `/sav/equipements/` demande `equipement_voir` ; `/sav/warranty-claims/` demande un code du module SAV. `TECHNICIEN_PERMISSIONS` porte `equipement_voir`, `sav_voir` et `sav_gerer`.
+- `ecrans/TelNumero.mjs` sert donc `youssef` avec ces droits ; le 403 forcé est retiré. **« Réclamation : aucune » redevient juste** pour le 0413 (parc lu, appareil en stock), à la place de la planche.
+- Limite : le serveur filtre le parc à la portée du technicien. Un appareil posé hors de sa portée donne « Sorti », sans ligne de réclamation (rendu).
+
+### Défauts du verdict 1, rejoués à 360 x 740
+| Défaut | Verdict | Rendu |
+|---|---|---|
+| 1. Parc refusé | ok | « Posé ou sorti », « Votre compte ne voit pas le parc installé. » En 500 : « Le parc installé ne répond pas. » |
+| 2. Bilan absent du backend de la branche | non rejoué pour le 0413 | Le 0410 avec bilan en 404 reste juste : « Villa Tazi », sans la ville |
+| 3. Année | ok | « mardi 12 novembre 2024 », « lundi 25 novembre 2024 » |
+| 4. `count` | ok | « 68 numéros contiennent » ; 260 : « Au moins 260 », « Liste coupée : 200 numéros montrés. » |
+| 5. Remplacé, hors service, rebut | ok | « Remplacé », « Hors service », « Au rebut » ; vie : « Posé, puis remplacé » |
+| 6. Deux chantiers en attente | ok | La pose la plus ancienne passe d'abord (Villa Tazi, 25/11, avant Villa Idrissi, 29/12) |
+
+### 360 px
+Page à 360, rien de rogné ni de débordant, y compris avec un article de 95 signes et un chantier de 39. Boutons : 48 et 56 de haut, champ et « Scanner » 52. Avec les noms longs, le bouton doré passe sous les onglets et se lit en défilant.
+
+### Écarts dus au serveur (non comptés)
+- « Charger pour Villa Idrissi » au lieu de « Prendre celui-ci pour Villa Idrissi » : l'échange de deux numéros n'est pas construit.
+- « Le numéro 0412 redevient libre. / La pose de mardi 29 ne change pas. » absentes, même cause.
+
+### Défaut restant (hors de la planche dessinée)
+**Le technicien ne peut pas signaler un problème depuis le toit.** Appareil posé (0410), compte Youssef : le bouton doré est « Ouvrir la fiche article ». Le plan demande « Signaler un problème » dans cet état. `numero/actions.js::useSignalement` n'ouvre le geste qu'aux rôles `responsable` et `admin`, alors que le serveur (`IsResponsableOrAdmin`, module `sav`) accepte un porteur de `sav_gerer`. Correction : ajouter `useHasPermission('sav_gerer')`. L'état est classé « à dessiner plus tard » dans le plan.
+
+### Non couvert
+Scanner, tiroir « Ce n'est pas le bon appareil », accès du magasinier.
