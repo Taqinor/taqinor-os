@@ -1,7 +1,7 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderLeadWorkspace } from '../../../test/leadWorkspaceHarness'
 import { LEAD_A, installerHooksLeadWorkspace } from '../../../test/leadWorkspaceMocks'
-import { render, screen, act, fireEvent } from '@testing-library/react'
+import { render, screen, act, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import crmApi from '../../../api/crmApi'
 import { Provider } from 'react-redux'
@@ -10,6 +10,7 @@ import { MemoryRouter } from 'react-router-dom'
 import crmReducer from '../store/crmSlice'
 import { readRecentEntities } from '../../../providers/commandActions'
 import LeadWorkspace from './LeadWorkspace'
+import { creerFicheExemple, retirerFicheExemple } from '../../onboarding/priseEnMain/priseEnMainApi'
 
 /* LW26 — actions contextuelles ⌘K (taqinor:lead-workspace-actions) + Récents.
    Mêmes neutralisations que LeadWorkspaceCreate.test.jsx, sauf LeadDevisPanel
@@ -19,8 +20,16 @@ vi.mock('../../../pages/crm/leads/LeadDevisPanel', () => ({
 }))
 vi.mock('../../../pages/crm/leads/SigneDialog', () => ({ default: () => null }))
 
-vi.mock('../../../api/crmApi', async () => (await import('../../../test/leadWorkspaceMocks')).crmApiLeadWorkspace())
+// `getLeadPhotoToit` : le tracé du toit (section Site) le lit après le montage.
+vi.mock('../../../api/crmApi', async () => (await import('../../../test/leadWorkspaceMocks')).crmApiLeadWorkspace({
+  getLeadPhotoToit: vi.fn(() => Promise.resolve({ data: { visite_id: null, url: null, texture_calage: null } })),
+}))
 
+vi.mock('../../onboarding/priseEnMain/priseEnMainApi', () => ({
+  lireFicheExemple: vi.fn(),
+  creerFicheExemple: vi.fn(() => Promise.resolve({ fiche: { lead: 12, avis: null } })),
+  retirerFicheExemple: vi.fn(() => Promise.resolve({})),
+}))
 
 installerHooksLeadWorkspace()
 
@@ -195,5 +204,49 @@ describe('D-ACAL-154 — la palette « Devis automatique » lit la taille tapée
     lancerPalette()
     expect(screen.getByTestId('devis-panel')).toHaveAttribute('data-kwc', '')
     nettoyer()
+  })
+})
+
+describe('PEM21 (A-14) — la fiche d’exemple se retire depuis son bandeau', () => {
+  const EXEMPLE = { ...LEAD_A, exemple: true }
+  // La fiche se relit au serveur après le montage : il la sert avec son drapeau.
+  beforeEach(() => { crmApi.getLead.mockResolvedValue({ data: EXEMPLE }) })
+  afterEach(() => { crmApi.getLead.mockResolvedValue({ data: {} }) })
+
+  it('ni « Archiver » ni « Convertir » dans ⌘K', () => {
+    let actions = []
+    const onEvt = (e) => { if (e.detail.actions.length) actions = e.detail.actions }
+    window.addEventListener('taqinor:lead-workspace-actions', onEvt)
+    renderEdit(EXEMPLE)
+    window.removeEventListener('taqinor:lead-workspace-actions', onEvt)
+    const ids = actions.map((a) => a.id)
+    expect(ids).toContain('lw-devis-auto')
+    expect(ids).not.toContain('lw-archive')
+    expect(ids).not.toContain('lw-convert')
+  })
+
+  it('« Retirer ma fiche d’exemple » retire puis ferme la fiche, sans confirmation', async () => {
+    const onClose = vi.fn()
+    renderLeadWorkspace({ lead: EXEMPLE, onClose })
+    await userEvent.click(screen.getByRole('button', { name: 'Retirer ma fiche d’exemple' }))
+    expect(retirerFicheExemple).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
+    expect(creerFicheExemple).not.toHaveBeenCalled()
+  })
+
+  it('« Reprendre une fiche neuve » retire puis en crée une', async () => {
+    renderEdit(EXEMPLE)
+    await userEvent.click(screen.getByRole('button', { name: 'Reprendre une fiche neuve' }))
+    await waitFor(() => expect(creerFicheExemple).toHaveBeenCalledTimes(1))
+    expect(retirerFicheExemple).toHaveBeenCalledTimes(1)
+  })
+
+  it('un refus du serveur est écrit dans le bandeau, la fiche reste ouverte', async () => {
+    retirerFicheExemple.mockRejectedValueOnce({ response: { status: 409, data: { detail: 'Refus servi.' } } })
+    const onClose = vi.fn()
+    renderLeadWorkspace({ lead: EXEMPLE, onClose })
+    await userEvent.click(screen.getByRole('button', { name: 'Retirer ma fiche d’exemple' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Refus servi.')
+    expect(onClose).not.toHaveBeenCalled()
   })
 })

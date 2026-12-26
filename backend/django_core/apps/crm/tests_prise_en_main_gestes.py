@@ -82,6 +82,28 @@ class GestesCrmTests(TestCase):
             etape, self.moi, RelanceEtape.Statut.FAIT, outcome='non_joint')
         self.coche('noter_appel')
 
+    def touche_filet(self, ordre=1, **champs):
+        etape = self.etape(RelanceEtape.Canal.APPEL, ordre=ordre)
+        RelanceEtape.objects.filter(pk=etape.pk).update(
+            cadence='generique', **champs)
+        etape.refresh_from_db()
+        return etape
+
+    def test_appel_marque_fait_sur_la_fiche_coche_l_appel(self):
+        # PEM24 — « Fait » sur la touche d'appel d'un filet : l'écran n'y
+        # propose pas d'issue, c'est l'autre chemin du même geste.
+        self.assertEqual(self.clore(self.touche_filet(), {}), 200)
+        self.coche('noter_appel')
+
+    def test_tache_saut_ou_message_ne_cochent_pas_l_appel(self):
+        self.assertEqual(self.clore(self.touche_filet(cle='devis'), {}), 200)
+        marquer_etape_relance(
+            self.touche_filet(ordre=2), self.moi, RelanceEtape.Statut.SAUTEE)
+        ecrite = self.touche_filet(ordre=3)
+        journaliser_whatsapp_ouvert(ecrite, self.moi)
+        self.assertEqual(self.clore(ecrite, {}), 200)
+        self.assertIsNone(self.lire('noter_appel'))
+
     def test_whatsapp(self):
         etape = self.etape(RelanceEtape.Canal.WHATSAPP)
         self.assertIsNone(self.lire('envoyer_whatsapp'))

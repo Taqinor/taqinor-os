@@ -365,3 +365,27 @@ describe('Déléguer mes dossiers (17/11/2026)', () => {
     expect(crmApi.deleguerDossiers).not.toHaveBeenCalled()
   })
 })
+
+// PEM31 (A-13) — la ligne de la fiche d'exemple reste en tête de SA file, mais
+// elle n'entre dans aucun compteur et ne propose pas l'arrêt de cadence.
+describe('PEM21 (A-13) — la fiche d’exemple ne compte pas dans le cockpit', () => {
+  const EXEMPLE = { ...PREMIERE, id: 9001, lead: 9001, lead_nom: 'Exemple (votre fiche d’essai)', exemple: true }
+
+  it('seule à l’écran : « Tout (0) », la ligne reste affichée', async () => {
+    crmApi.getRelanceEtapesDues.mockResolvedValue({ data: { count: 0, results: [EXEMPLE] } })
+    mount()
+    await waitFor(() => expect(screen.getByText(EXEMPLE.lead_nom)).toBeInTheDocument())
+    expect(screen.getByText('Tout (0)')).toBeInTheDocument()
+    expect(screen.getByText('Appels (0)')).toBeInTheDocument()
+    expect(screen.getByText('Tâches (0)')).toBeInTheDocument()
+    expect(screen.queryByText(/Arrêter la cadence/)).not.toBeInTheDocument()
+  })
+
+  it('avec une vraie touche, seule la vraie est comptée', async () => {
+    crmApi.getRelanceEtapesDues.mockResolvedValue({ data: { count: 1, results: [EXEMPLE, PREMIERE] } })
+    mount()
+    await waitFor(() => expect(screen.getByText(PREMIERE.lead_nom)).toBeInTheDocument())
+    expect(screen.getByText('Tout (1)')).toBeInTheDocument()
+    expect(screen.getAllByText(/Arrêter la cadence/)).toHaveLength(1)
+  })
+})

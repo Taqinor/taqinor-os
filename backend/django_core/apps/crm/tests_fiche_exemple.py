@@ -749,3 +749,73 @@ class ChiffresTests(SocleExemple):
         parti.is_active = False
         parti.save()
         self.assertEqual(sortie(), avant)
+
+
+DEVIS = '/api/django/ventes/devis/'
+
+
+class DevisAutoExempleTests(SocleExemple):
+    """A-11 — « Devis automatique » et le générateur sur la fiche d'exemple :
+    les mêmes boutons que sur une vraie fiche, pour son employé seul."""
+
+    def setUp(self):
+        super().setUp()
+        from apps.ventes.tests.test_from_layout_endpoint import seed_catalogue
+        seed_catalogue(self.company)
+        self.creer()
+        rep = self.api.patch(
+            f'{LEADS}{self.lead.pk}/',
+            {'ville': 'Casablanca', 'facture_hiver': '900',
+             'type_installation': 'residentiel'}, format='json')
+        self.assertEqual(rep.status_code, 200, rep.content)
+
+    def numero(self):
+        from apps.ventes.models import Devis
+        from apps.ventes.utils.references import next_reference
+        return next_reference(Devis, 'DEV', self.company)
+
+    def test_devis_automatique_est_le_devis_d_essai(self):
+        avant = self.numero()
+        rep = self.api.post(f'{DEVIS}auto/', {'lead': self.lead.pk},
+                            format='json')
+        self.assertEqual(rep.status_code, 201, rep.content)
+        self.assertEqual(rep.json()['reference'], f"EXEMPLE-{rep.json()['id']}")
+        self.assertEqual(self.numero(), avant)
+        rep = self.api.get('/api/django/onboarding/prise-en-main/moi/')
+        faits = [g['cle'] for palier in rep.json()['paliers']
+                 for g in palier['gestes'] if g['etat'] == 'fait']
+        self.assertIn('creer_devis', faits)
+
+    def test_composition_du_generateur(self):
+        rep = self.api.post(
+            f'{DEVIS}composition/',
+            {'lead': self.lead.pk, 'nb_panneaux': 6}, format='json')
+        self.assertEqual(rep.status_code, 200, rep.content)
+
+    def test_collegue_lead_inconnu(self):
+        autre = self.api_de(self.compte('collegue', 'Commercial responsable'))
+        for chemin in ('auto/', 'composition/'):
+            rep = autre.post(f'{DEVIS}{chemin}',
+                             {'lead': self.lead.pk, 'nb_panneaux': 6},
+                             format='json')
+            self.assertEqual(rep.status_code, 404, rep.content)
+
+    def test_apercus_du_generateur_lisent_la_fiche(self):
+        """L'étude en direct lit le profil de la fiche, sans « introuvable »."""
+        rep = self.api.post('/api/django/ventes/etude-horaire/preview/',
+                            {'lead': self.lead.pk, 'kwc': 3}, format='json')
+        self.assertEqual(rep.status_code, 200, rep.content)
+        self.assertNotIn('Lead introuvable', rep.content.decode())
+
+
+class AppelSurExempleTests(SocleExemple):
+    def test_fait_sur_la_touche_d_appel_coche_le_geste(self):
+        self.creer()
+        reponse = self.api.post(
+            f'/api/django/crm/relance-etapes/{self.etape.pk}/fait/', {},
+            format='json')
+        self.assertEqual(reponse.status_code, 200)
+        rep = self.api.get('/api/django/onboarding/prise-en-main/moi/')
+        faits = [g['cle'] for palier in rep.json()['paliers']
+                 for g in palier['gestes'] if g['etat'] == 'fait']
+        self.assertIn('noter_appel', faits)

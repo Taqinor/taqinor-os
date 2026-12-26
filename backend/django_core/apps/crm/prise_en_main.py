@@ -8,8 +8,11 @@ from django.db.models import Q
 
 from apps.onboarding.registre_gestes import GestePriseEnMain, declarer
 
-from .cadence_reperes import CHAMP_RAPPEL_POSE, CHAMP_WHATSAPP_OUVERT
-from .models import LeadActivity
+from .cadence_reperes import (
+    CHAMP_RAPPEL_POSE, CHAMP_WHATSAPP_OUVERT, prefixe_activite_message_ouvert,
+)
+from .models import LeadActivity, RelanceEtape
+from .suite_touche import q_tache
 
 
 def _client(lead):
@@ -30,11 +33,37 @@ def _premiere_ligne(user, depuis, *filtres):
     return user, ligne.created_at, _client(ligne.lead)
 
 
+def _touche_d_appel_faite(user, depuis):
+    """La première touche d'appel d'un filet marquée « Fait » par CET employé.
+
+    L'écran n'y propose pas d'issue. Jamais une tâche (devis, décision…), ni
+    une touche traitée par écrit (son message a été ouvert)."""
+    etapes = RelanceEtape.objects.filter(
+        company=user.company, traite_par=user,
+        statut=RelanceEtape.Statut.FAIT, canal=RelanceEtape.Canal.APPEL,
+        cadence='generique').exclude(q_tache())
+    if depuis is not None:
+        etapes = etapes.filter(traite_le__gte=depuis)
+    for etape in etapes.select_related('lead').order_by('traite_le', 'pk'):
+        if not LeadActivity.objects.filter(
+                company=user.company, lead=etape.lead,
+                kind=LeadActivity.Kind.WHATSAPP,
+                body__startswith=prefixe_activite_message_ouvert(etape),
+        ).exists():
+            return user, etape.traite_le, _client(etape.lead)
+    return None
+
+
 def appel_note(user, depuis):
-    """Un appel dont le résultat est noté (depuis la file ou la fiche)."""
-    return _premiere_ligne(
-        user, depuis,
-        Q(kind=LeadActivity.Kind.APPEL) & ~Q(outcome=''))
+    """Un appel noté, par l'un ou l'autre chemin (file ou fiche) : son
+    résultat, ou la touche d'appel marquée « Fait » quand aucun n'est proposé."""
+    preuves = [
+        _premiere_ligne(
+            user, depuis,
+            Q(kind=LeadActivity.Kind.APPEL) & ~Q(outcome='')),
+        _touche_d_appel_faite(user, depuis),
+    ]
+    return min(filter(None, preuves), key=lambda p: p[1], default=None)
 
 
 def whatsapp_ouvert(user, depuis):

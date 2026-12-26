@@ -43,6 +43,12 @@ SORTIES = {app: chemins.split() for app, chemins in {
     'audit': 'stats/ analytics/',
     'adminops': 'health-score/ adoption/',
 }.items()}
+#: Les listes et compteurs de travail de l'employé (cockpit, « Tâches »,
+#: rendez-vous, activités, notifications) : A-13.
+TRAVAIL = ('records/activities/ records/activities/mine/ '
+           'records/activities/ma-file/ taches/aujourdhui/?tout=1 '
+           'taches/badge/ crm/appointments/ notifications/notifications/ '
+           'notifications/attention-summary/').split()
 ATOMIC = '/api/django/ventes/devis/atomic/'
 
 
@@ -55,7 +61,7 @@ class HorsChiffresTests(SocleExemple):
         self.referent.is_superuser = True
         self.referent.save(update_fields=['is_superuser'])
         role = self.employe.role  # celui que l'API lit
-        role.permissions = [*role.permissions, 'ventes_valider']
+        role.permissions = [*role.permissions, 'ventes_valider', 'taches_voir']
         role.save(update_fields=['permissions'])
         self.equipe = EquipeCommerciale.objects.create(
             company=self.company, nom='Équipe', responsable=self.referent)
@@ -69,6 +75,19 @@ class HorsChiffresTests(SocleExemple):
             stage=stages.QUOTE_SENT, canal=Lead.Canal.META_ADS,
             gps_lat=33.5, gps_lng=-7.6)
         self.suivre(self.vrai)
+        for chemin, corps in self.travail(self.vrai):
+            rep = self.api.post(chemin, corps, format='json')
+            self.assertLess(rep.status_code, 300, rep.content)
+
+    def travail(self, lead):
+        """Une activité à faire et un rendez-vous posés sur ``lead``."""
+        return (
+            ('/api/django/records/activities/', {
+                'model': 'crm.lead', 'id': lead.pk, 'summary': 'Rappeler',
+                'due_date': str(timezone.localdate())}),
+            ('/api/django/crm/appointments/', {
+                'lead': lead.pk, 'scheduled_at': (
+                    timezone.now() + timedelta(days=1)).isoformat()}))
 
     def suivre(self, lead):
         """Les gestes d'un commercial sur ``lead``, puis sa visite planifiée
@@ -110,6 +129,7 @@ class HorsChiffresTests(SocleExemple):
         donnees = rep.json()
         if isinstance(donnees, dict):
             donnees.pop('generated_at', None)
+            donnees.pop('maintenant', None)  # l'heure de « Tâches »
         return donnees
 
     def releve(self):
@@ -128,8 +148,13 @@ class HorsChiffresTests(SocleExemple):
             for app, chemins in SORTIES.items() for chemin in chemins}
         rendu['recherche de l’employé'] = self.servi(
             '/api/django/reporting/search/?q=Exemple', self.api)
-        rendu['file de l’employé (compte)'] = self.servi(
-            FILE, self.api)['count']
+        file = self.servi(f'{FILE}?scope=all', self.api)
+        rendu['file de l’employé (compte)'] = {
+            cle: valeur for cle, valeur in file.items() if cle != 'results'}
+        rendu.update(
+            (f'employé {chemin}', self.servi(
+                f'/api/django/{chemin}', self.api))
+            for chemin in TRAVAIL)
         rendu['export des leads'] = self.servi(
             f'{LEADS}export-xlsx/', chef,
             {'ids': list(Lead.all_objects.values_list('pk', flat=True))})
@@ -180,6 +205,10 @@ class HorsChiffresTests(SocleExemple):
             email='essai@example.ma', canal=Lead.Canal.META_ADS,
             gps_lat=33.5, gps_lng=-7.6)
         self.suivre(self.lead)
+        for chemin, corps in self.travail(self.lead):
+            # Ni activité ni rendez-vous ne naissent sur l'exemple.
+            rep = self.api.post(chemin, corps, format='json')
+            self.assertIn(rep.status_code, (400, 404, 409), rep.content)
         apres = self.releve()
         for sortie in avant:
             with self.subTest(sortie=sortie):

@@ -35,7 +35,7 @@ const CADENCE_CHOICES = [
 // par cadence, `apps/crm/views.py initialiser_relance`) ou à L'ARRÊTER
 // (motif obligatoire, `arreter_relance` — MRY9). `onChanged` fait recharger
 // la frise juste en dessous (CadenceFrise) sans dupliquer sa logique réseau.
-function RelanceCadenceControls({ leadId, onChanged }) {
+function RelanceCadenceControls({ leadId, onChanged, exemple = false }) {
   const [cadence, setCadence] = useState('contact')
   const [busy, setBusy] = useState(false)
   const [arretOpen, setArretOpen] = useState(false)
@@ -156,18 +156,23 @@ function RelanceCadenceControls({ leadId, onChanged }) {
           {CADENCE_CHOICES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
         </select>
         <Button
-          type="button" size="sm" variant="outline" disabled={busy}
+          type="button" size="sm" variant="outline" disabled={busy || exemple}
           data-testid="lf-relance-cadence" onClick={() => relancer()}
         >
           Relancer la cadence
         </Button>
         <Button
-          type="button" size="sm" variant="outline" disabled={busy}
+          type="button" size="sm" variant="outline" disabled={busy || exemple}
           data-testid="lf-arreter-cadence" onClick={() => setArretOpen((o) => !o)}
         >
           Arrêter la cadence
         </Button>
       </div>
+      {exemple && (
+        <p className="text-xs text-muted-foreground">
+          Fiche d’exemple : relancer ou arrêter la cadence ne vaut que sur une vraie fiche.
+        </p>
+      )}
       {erreurCadence && (
         <p id="lf-relance-cadence-erreur" role="alert" className="text-xs text-destructive">
           {erreurCadence}
@@ -495,7 +500,7 @@ export default function SectionPipeline({ state, setField, errors = {}, refData 
         <div className="lw-suivi-split">
           <div className="lw-suivi-split-col">
             <RelanceCadenceControls
-              leadId={state.leadId}
+              leadId={state.leadId} exemple={!!state.server?.exemple}
               onChanged={() => setFriseReload((n) => n + 1)}
             />
             {/* ERR-CADV-STANDBY-FICHE (CADV77) — le parcage daté se lit sur la fiche : lecture seule. */}

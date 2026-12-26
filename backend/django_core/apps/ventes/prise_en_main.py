@@ -20,7 +20,8 @@ def _texte(devis):
 
 def _devis_cree(user, depuis=None):
     from .models import Devis
-    devis = Devis.objects.filter(company=user.company, created_by=user)
+    # PEM23 — le devis d'essai compte pour le GESTE (jamais pour un chiffre).
+    devis = Devis.all_objects.filter(company=user.company, created_by=user)
     if depuis is not None:
         devis = devis.filter(date_creation__gte=depuis)
     premier = devis.select_related('client').order_by('date_creation').first()
