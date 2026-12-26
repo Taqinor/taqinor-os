@@ -726,3 +726,17 @@ describe('Stock L5 — Achats : points d, e, f', () => {
     expect(etat.envoyer).toHaveBeenCalledTimes(1)
   })
 })
+
+const sansFournisseur = (plus) => ({ ...SERVI, a_commander: { ...SERVI.a_commander, fournisseurs: [], sans_fournisseur: [{ ...article, ...plus }] } })
+const carteDe = async (nom) => within((await screen.findByRole('heading', { level: 3, name: nom })).closest('article'))
+
+describe('Stock L5 — Achats : défauts vus au bureau', () => {
+  it('B17 : « Choisir un fournisseur » reste un bouton, « unité » ne s’écrit pas, le nom entier est en title', async () => {
+    lectures.aujourdhui.mockResolvedValue(sansFournisseur({ unite: 'unité', en_stock: 280, disponible: 280 }))
+    monter()
+    const c = await carteDe('Sans fournisseur')
+    expect(c.getByRole('link', { name: 'Choisir un fournisseur' }).parentElement.className).toBe('st-achats__gestes')
+    expect(c.queryByText('unité')).toBeNull()
+    expect(c.getByText(article.nom).getAttribute('title')).toBe(article.nom)
+  })
+})

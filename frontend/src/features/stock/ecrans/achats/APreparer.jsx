@@ -5,14 +5,14 @@ import Icone from '../../dessin/Icone'
 import Vignette from '../../dessin/Vignette'
 import { MOTS, compte, libre, quantite } from '../../commun/mots'
 import { Compteur, Nombre } from '../../commun/Pieces'
-import { montant, phraseBesoin, phraseDelai, phrasePonctualite, prixDe, quantiteNommee, raison } from './donnees'
+import { montant, phraseBesoin, phraseDelai, phrasePonctualite, prixDe, quantiteNommee, raison, uniteDite } from './donnees'
 
 const long = (v) => (Math.abs(toNumber(v) ?? 0) >= 1000 ? 'oui' : undefined)
 
 /* Stock L5 — Achats : la carte d'un fournisseur à commander. La quantité tapée n'est jamais arrondie ni refusée. */
 function Ligne({ article, q, prix, chantiers, onQuantite, voitPrix, deja, demandee, misChez }) {
   const phrase = phraseBesoin(article)
-  const u = article.unite && article.unite !== 'u' ? article.unite : ''
+  const u = uniteDite(article.unite)
   const n = toNumber(q) ?? 0
   /* Ce que le serveur demande encore en plus du brouillon. */
   const manque = toNumber(article.quantite) ?? 0
@@ -20,7 +20,7 @@ function Ligne({ article, q, prix, chantiers, onQuantite, voitPrix, deja, demand
     <li className="st-achats__ligne" data-nulle={n === 0 ? 'oui' : undefined}>
       <span className="st-achats__vig"><Vignette produit={{ nom: article.nom }} /></span>
       <Link className="st-achats__nom" to={`/stock/produits/${article.produit_id}`}>
-        <strong>{article.nom}</strong>
+        <strong title={article.nom}>{article.nom}</strong>
         {phrase && (
           <span data-urgent={phrase.urgent ? 'oui' : undefined}>
             {phrase.urgent && <Icone nom="alerte" taille={14} trait={2} />}
@@ -118,7 +118,11 @@ export default function APreparer({ groupe, quantites, onQuantite, details, voit
       {etat?.erreur && <p className="st-achats__avis" data-ton="manque" role="alert">Brouillon pas gardé : {etat.erreur}</p>}
       <span className="st-achats__ressort" />
       {commander && (id == null
-        ? <Link className="st-bouton st-bouton--contour st-achats__garder" to={`/stock/produits/${groupe.articles[0].produit_id}`}>Choisir un fournisseur</Link>
+        ? (
+          <div className="st-achats__gestes">
+            <Link className="st-bouton st-bouton--contour st-achats__garder" to={`/stock/produits/${groupe.articles[0].produit_id}`}>Choisir un fournisseur</Link>
+          </div>
+        )
         : (
           <div className="st-achats__gestes">
             <button type="button" className={`st-bouton st-achats__envoyer ${principal ? 'st-bouton--or' : 'st-achats__second'}`}

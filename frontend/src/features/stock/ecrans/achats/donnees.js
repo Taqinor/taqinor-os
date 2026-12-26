@@ -12,11 +12,13 @@ export const montant = (n) => formatNumber(n, { decimals: Number.isInteger(n) ? 
    quand il est un nom de genre connu ; sinon « n × nom ». */
 const GENRES = { panneau: 'panneaux', onduleur: 'onduleurs', batterie: 'batteries', coffret: 'coffrets', crochet: 'crochets', pompe: 'pompes', variateur: 'variateurs', rail: 'rails', connecteur: 'connecteurs', cable: 'câbles' }
 const motDe = (genre, n) => (n >= 2 ? GENRES[genre] : genre === 'cable' ? 'câble' : genre)
+/* « unité », « pièce » : on compte des articles, ce n'est pas une unité à écrire. */
+export const uniteDite = (u) => (u && quantite(1, u) !== '1' ? u : '')
 
 export function quantiteNommee(n, article, court = false) {
   const nom = article.nom_court || article.nom || article.produit_nom || article.designation || ''
   const genre = genreArticle({ nom })
-  if (article.unite && article.unite !== 'u') return `${quantite(n, article.unite)} de ${court && GENRES[genre] ? motDe(genre, 1) : nom.charAt(0).toLowerCase() + nom.slice(1)}`
+  if (uniteDite(article.unite)) return `${quantite(n, article.unite)} de ${court && GENRES[genre] ? motDe(genre, 1) : nom.charAt(0).toLowerCase() + nom.slice(1)}`
   const [premier, ...reste] = nom.split(' ')
   if (!GENRES[genre] || premier.toLowerCase() !== motDe(genre, 1)) return `${quantite(n)} × ${nom}`
   return court ? `${quantite(n)} ${motDe(genre, n)}` : [quantite(n), motDe(genre, n), ...reste].join(' ')
@@ -28,7 +30,7 @@ export function phraseBesoin(a) {
   const dispo = toNumber(a.disponible)
   const demande = toNumber(a.quantite)
   if (dispo === null || demande === null) return null
-  const u = a.unite && a.unite !== 'u' ? a.unite : ''
+  const u = uniteDite(a.unite)
   const couvert = (toNumber(a.en_route) ?? 0) + (toNumber(a.en_brouillon) ?? 0)
   const manque = 2 * (toNumber(a.seuil) ?? 0) - dispo - couvert
   /* Un article au conditionnement : le serveur arrondit au-dessus de ce qui manque. */
