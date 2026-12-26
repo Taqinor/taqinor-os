@@ -1107,3 +1107,32 @@ describe('P410-01 — jamais de lecteur muet', () => {
     expect(container.querySelector('audio')).not.toBeNull()
   })
 })
+
+// K5c — sans file d'attente, l'écran dit AVANT le geste qu'il demande du réseau.
+describe('Gestes sans file d’attente, réseau coupé', () => {
+  let reseau
+  beforeEach(() => { reseau = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false) })
+  afterEach(() => { reseau.mockRestore() })
+
+  it('réserve : « Résoudre » est grisé et expliqué ; en signaler une reste possible', async () => {
+    api.getReserves.mockResolvedValue({ data: [{ id: 16, description: 'Câble manquant', statut: 'ouverte', statut_display: 'Ouverte', retrait: null }] })
+    render(<ReservesPanel intervention={{ id: 7 }} />)
+    expect(await screen.findByRole('button', { name: 'Résoudre' })).toBeDisabled()
+    expect(screen.getByRole('status')).toHaveTextContent('Résoudre une réserve demande du réseau.')
+    expect(screen.getByRole('button', { name: 'Ajouter la réserve' })).toBeEnabled()
+  })
+
+  it('retour d’outillage : cases et confirmation grisées et expliquées', async () => {
+    api.getToolReturn.mockResolvedValue({ data: [{ id: 4, outil_nom: 'Échelle', rendu: false }] })
+    render(<ToolReturnPanel intervention={{ id: 12 }} />)
+    expect(await screen.findByRole('checkbox')).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Confirmer le retour' })).toBeDisabled()
+    expect(screen.getByRole('status')).toHaveTextContent('Noter le retour des outils demande du réseau.')
+  })
+
+  it('fiche : la phrase est là avant la saisie', async () => {
+    api.getFiche.mockResolvedValue({ data: { id: 1, valeurs: [{ id: 8, champ_libelle: 'Tension', champ_type: 'nombre', valeur: '' }] } })
+    render(<FichePanel intervention={{ id: 12 }} />)
+    expect(await screen.findByText('Enregistrer la fiche demande du réseau.')).toBeInTheDocument()
+  })
+})

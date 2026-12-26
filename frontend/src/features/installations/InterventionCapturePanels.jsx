@@ -27,6 +27,7 @@ import InterventionLecteurSon from './InterventionLecteurSon'
 import { ecritureOuverte } from './ecritures'
 import { withOfflineFallback, FIELD_OPS, queuePhoto } from './offline/fieldOutbox'
 import { suivreEnvoi } from './offline/envoisEnCours'
+import { useEnLigne } from '../taches/lib/enLigne'
 import { compressPhotoForUpload } from '../../pages/preferences/prefs'
 import { renderTrustedSvg } from '../../lib/trustedSvg'
 import { estEcritureExpiree } from '../../lib/apiError'
@@ -878,6 +879,7 @@ export function MemosPanel({ intervention, onChanged }) {
 // ── F16 — Réserves (punch-list) ──────────────────────────────────────────────
 export function ReservesPanel({ intervention, onChanged }) {
   const id = intervention.id
+  const enLigne = useEnLigne()
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -935,6 +937,8 @@ export function ReservesPanel({ intervention, onChanged }) {
         </div>
       )}
       {enVigueur.length === 0 && <span className="text-[12px] text-muted-foreground">Aucune réserve.</span>}
+      {!enLigne && ecritureOuverte(intervention, 'resoudre_reserve') && enVigueur.some((r) => r.statut !== 'resolue') && (
+        <DemandeReseau>Résoudre une réserve demande du réseau.</DemandeReseau>)}
       {[...enVigueur, ...rows.filter((r) => r.retrait)].map((r) => (
           <div key={r.id} className="flex items-start justify-between gap-2 rounded border border-border p-2">
             <div className="min-w-0">
@@ -946,7 +950,7 @@ export function ReservesPanel({ intervention, onChanged }) {
               </div>
             </div>
             {!r.retrait && r.statut !== 'resolue' && ecritureOuverte(intervention, 'resoudre_reserve') && (
-              <Button size="sm" variant="outline" disabled={busy} onClick={() => resolve(r.id)}>Résoudre</Button>)}
+              <Button size="sm" variant="outline" disabled={busy || !enLigne} onClick={() => resolve(r.id)}>Résoudre</Button>)}
           </div>
       ))}
     </div>
@@ -957,6 +961,7 @@ export function ReservesPanel({ intervention, onChanged }) {
 // ── F17 — Retour d'outillage ─────────────────────────────────────────────────
 export function ToolReturnPanel({ intervention, onChanged }) {
   const id = intervention.id
+  const enLigne = useEnLigne()
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -991,9 +996,11 @@ export function ToolReturnPanel({ intervention, onChanged }) {
   return (
     <ErrorBoundary>
     <div className="flex flex-col gap-2 py-2 text-sm">
+      {!enLigne && (peutCocher || ecritureOuverte(intervention, 'confirmer_tool_return')) && (
+        <DemandeReseau>Noter le retour des outils demande du réseau.</DemandeReseau>)}
       {rows.map((tr) => (
         <label key={tr.id} className="flex items-center gap-2 rounded border border-border p-2">
-          {peutCocher && <Checkbox checked={tr.rendu} disabled={busy}
+          {peutCocher && <Checkbox checked={tr.rendu} disabled={busy || !enLigne}
             onCheckedChange={(v) => toggle(tr.id, !!v)} />}
           <Wrench className="size-4 text-muted-foreground" aria-hidden="true" />
           <span className="flex-1">{tr.outil_nom}</span>
@@ -1002,7 +1009,7 @@ export function ToolReturnPanel({ intervention, onChanged }) {
         </label>
       ))}
       {ecritureOuverte(intervention, 'confirmer_tool_return') && (
-        <Button size="sm" disabled={busy} onClick={confirm}>Confirmer le retour</Button>
+        <Button size="sm" disabled={busy || !enLigne} onClick={confirm}>Confirmer le retour</Button>
       )}
     </div>
     </ErrorBoundary>
@@ -1104,6 +1111,7 @@ export function SafetyPanel({ intervention, onChanged, onLu }) {
 // ── ACSV91 — Fiche d'intervention (relevé du gabarit, saisie par champ typé) ──
 export function FichePanel({ intervention, onChanged }) {
   const id = intervention.id
+  const enLigne = useEnLigne()
   const [releve, setReleve] = useState(null)
   const [echec, setEchec] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -1141,6 +1149,7 @@ export function FichePanel({ intervention, onChanged }) {
   return (
     <ErrorBoundary>
     <div className="flex flex-col gap-2 py-2 text-sm" data-aide="geste-remplir-fiche">
+      {!enLigne && peutRemplir && <DemandeReseau>Enregistrer la fiche demande du réseau.</DemandeReseau>}
       {releve.valeurs.map((v) => (
         <div key={v.id} className="flex flex-col gap-1 rounded border border-border p-2">
           {!peutRemplir ? (<>
@@ -1203,6 +1212,11 @@ export function CodePanel({ intervention }) {
       <code className="text-[11px] text-muted-foreground">{data.token}</code>
     </div>
   )
+}
+
+// K5c — un geste sans file d'attente le dit AVANT qu'on le tente.
+function DemandeReseau({ children }) {
+  return <p role="status" className="text-[13px] text-muted-foreground">{children}</p>
 }
 
 function PanelLoading({ label }) {
