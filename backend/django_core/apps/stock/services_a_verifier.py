@@ -38,18 +38,20 @@ def depassements(company, demandes, emplacement=None, installation=None):
     """Les articles demandés au-delà de ce qui est libre, forme du 409.
 
     ``demandes`` : ``{produit (verrouillé): quantité}``. Libre pour CE geste =
-    disponible + ce qui est déjà promis à CE chantier ; jamais plus que ce que
-    le lieu de départ contient. Liste vide : rien ne dépasse."""
+    disponible + ce qui est promis à CE chantier − ce qu'il a déjà chargé
+    ailleurs ; jamais plus que ce que le lieu de départ contient. Liste vide :
+    rien ne dépasse."""
     from .lieux import quantite_du_lieu
     from .profil_article import poser_noms_courts
     from .quantites import quantites
     from .services import _own_reservation_map
     propres = _own_reservation_map(installation) if installation is not None else {}
+    deja = _deja_charge_ailleurs(company, installation, emplacement)
     lignes = []
     for produit, demande in demandes.items():
         mots = quantites(produit)
         au_lieu = quantite_du_lieu(produit, emplacement.pk) if emplacement is not None else max(mots.en_stock, 0)
-        libre = max(mots.disponible + propres.get(produit.pk, 0), 0)
+        libre = max(mots.disponible + propres.get(produit.pk, 0) - deja.get(produit.pk, 0), 0)
         if demande <= min(libre, au_lieu):
             continue
         promis_a = _promis_aux_autres(company, produit, installation)
@@ -58,6 +60,20 @@ def depassements(company, demandes, emplacement=None, installation=None):
             'disponible': libre, 'promis_a': promis_a,
             'message': _phrase(demande, au_lieu, libre, emplacement, promis_a)})
     return poser_noms_courts(company, lignes)
+
+
+def _deja_charge_ailleurs(company, installation, emplacement):
+    """``{article: quantité}`` que ce chantier porte déjà en camionnette : sa
+    promesse est servie d'autant. Ce que le lieu de départ porte pour lui reste
+    à lui : il peut l'en sortir."""
+    if installation is None:
+        return {}
+    from .bilan_chantier import reste_charge
+    deja = {}
+    for (produit, lieu), quantite in reste_charge(company, installation).items():
+        if emplacement is None or lieu != emplacement.pk:
+            deja[produit] = deja.get(produit, 0) + quantite
+    return deja
 
 
 def _phrase(demande, au_lieu, libre, emplacement, promis_a):

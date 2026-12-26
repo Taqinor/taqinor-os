@@ -13,7 +13,7 @@ from rest_framework.test import APIClient
 
 from apps.crm.models import Client
 from apps.installations.models import (
-    ConsommationLigne, Installation, Intervention, MaterielConsommation,
+    ConsommationLigne, Installation, Intervention, MaterielConsommation, StockReservation,
 )
 from apps.roles.models import Role
 from apps.roles.permissions_registre import SCOPE_SELF
@@ -152,6 +152,23 @@ class ChargerTests(BaseGestes):
         self.assertEqual(depuis.status_code, 201, depuis.data)
         self.assertEqual(soldes_par_lieu(self.panneau)[self.atelier.pk], 0)
         self.assertEqual(self.soldes(self.panneau)[1:], (160, 148))
+
+    def test_ce_qui_est_deja_charge_n_est_plus_libre(self):
+        riad = self.chantier('CHT-2', 'Riad Fassi')
+        vis = self.article('Coffret AC', 'COF-AC', 10)
+        for chantier in (self.villa, riad):
+            StockReservation.objects.create(
+                company=self.co, installation=chantier, produit=vis, quantite=5, active=True)
+        self.assertEqual(self.charger([(vis, 5)]).status_code, 201)
+        encore = self.charger([(vis, 5)])
+        self.assertEqual((encore.status_code, encore.data.get('code')), (409, 'depassement'))
+        self.assertEqual(encore.data['lignes'][0]['disponible'], 0)
+        self.assertIn('promis à Riad Fassi', encore.data['lignes'][0]['message'])
+        self.assertEqual(self.charger([(vis, 5)], installation=riad.pk).status_code, 201)
+        # Sa propre part ne lui est pas refusée quand elle change de camionnette.
+        autre = EmplacementStock.objects.create(company=self.co, nom='Camionnette Karim', ordre=55)
+        self.assertEqual(self.charger(
+            [(vis, 5)], source=self.van.pk, destination=autre.pk).status_code, 201)
 
     def test_le_mis_de_cote_ne_se_charge_jamais(self):
         mettre_en_quarantaine(company=self.co, produit=self.rail, quantite=5)
