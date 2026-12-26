@@ -92,9 +92,31 @@ function uneLigne(x, droits, dire) {
   )
 }
 
+/* `null` = le serveur refuse la section à ce compte (sauf panne, dite à part). Le nom commun quand tout le
+   groupe est refusé, sinon le nom de la seule section refusée. « À commander » le dit dans sa propre carte. */
+const GROUPES = [
+  ['Achats', [['en_retard', 'Commandes en retard'], ['livraisons', 'Livraisons attendues']]],
+  ['Chargements', [['a_charger', 'Chargements'], ['a_rendre', 'Retours de chantier']]],
+  ['Comptages', [['comptages', 'Comptages']]],
+  ['Points à vérifier', [['a_verifier', 'Points à vérifier']]],
+]
+
+export function interdits(donnees) {
+  const refusee = ([cle]) => donnees[cle] === null && !donnees.sections_en_erreur?.includes(cle)
+  return GROUPES.flatMap(([nom, sections]) => {
+    const refusees = sections.filter(refusee)
+    return refusees.length === sections.length ? [nom] : refusees.map(([, seul]) => seul)
+  })
+}
+
+/* Ce que la carte de droite a à montrer. */
+const aDroite = (d) => Boolean(d.a_commander?.total || d.a_commander?.bas_mais_en_route?.length || d.a_verifier?.total
+  || d.comptages?.length || d.demandes?.length || d.comptage_initial?.fini === false)
+
 export default function Urgences({ donnees, auj }) {
   const range = ranger(donnees, auj)
   const droits = donnees.droits ?? {}
+  const refus = interdits(donnees)
   const groupes = [
     ['retard', 'En retard', range.retard],
     ['aujourdhui', "Aujourd'hui", range.aujourdhui],
@@ -109,7 +131,9 @@ export default function Urgences({ donnees, auj }) {
           <ul>{lignes.map((x) => uneLigne(x, droits, range.jour))}</ul>
         </div>
       ))}
-      {groupes.length ? null : <p className="st-etat">Rien à faire pour le moment.</p>}
+      {groupes.length || refus.length || donnees.sections_en_erreur?.length ? null
+        : <p className="st-etat">{aDroite(donnees) ? "Rien d'urgent pour le moment." : 'Rien à faire pour le moment.'}</p>}
+      {refus.map((nom) => <p key={nom} className="st-etat">{nom} : votre compte n&apos;y a pas accès</p>)}
     </section>
   )
 }

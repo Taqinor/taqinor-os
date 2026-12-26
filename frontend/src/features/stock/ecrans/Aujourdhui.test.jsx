@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../commun/api', async (importer) => {
@@ -106,9 +106,31 @@ describe("Aujourd'hui", () => {
     expect(within(urgences).queryByRole('heading', { name: 'Demain et après' })).toBeNull()
   })
 
-  it('dit l’absence de droit plutôt qu’un écran blanc', async () => {
-    monter({ ...SERVI, en_retard: null, livraisons: null, a_charger: null, a_rendre: null, a_commander: null, a_verifier: null, comptages: null, comptage_initial: null })
-    expect(await screen.findByText("Ce compte n'a pas accès au stock du jour.")).toBeInTheDocument()
+  it('un compte à qui tout est refusé arrive sur Produits', async () => {
+    lectures.aujourdhui.mockResolvedValue({ ...SERVI, en_retard: null, livraisons: null, a_charger: null, a_rendre: null, a_commander: null, a_verifier: null, comptages: null, demandes: [], comptage_initial: null })
+    render(<MemoryRouter initialEntries={['/stock/aujourdhui']}><Routes>
+      <Route path="/stock/aujourdhui" element={<Aujourdhui />} />
+      <Route path="/stock" element={<p>Écran Produits</p>} />
+    </Routes></MemoryRouter>)
+    expect(await screen.findByText('Écran Produits')).toBeInTheDocument()
+  })
+
+  it('une section refusée se dit, sans « Rien à faire »', async () => {
+    monter({ ...SERVI, en_retard: null, livraisons: null, a_charger: [], a_rendre: [] })
+    const urgences = await carte('À faire, par urgence')
+    expect(urgences).toHaveTextContent("Achats : votre compte n'y a pas accès")
+    expect(urgences).not.toHaveTextContent('Rien à faire')
+    expect(urgences).not.toHaveTextContent('Chargements :')
+  })
+
+  it('« Rien à faire » seulement quand tout est lu, permis et vide', async () => {
+    monter({ ...SERVI, en_retard: [], livraisons: [], a_charger: [], a_rendre: [], a_commander: { total: 0, fournisseurs: [] }, a_verifier: { total: 0, lignes: [] }, comptages: [], demandes: [] })
+    expect(await carte('À faire, par urgence')).toHaveTextContent('Rien à faire pour le moment.')
+  })
+
+  it('avec des commandes à relire, la gauche vide ne dit pas « Rien à faire »', async () => {
+    monter({ ...SERVI, en_retard: [], livraisons: [], a_charger: [], a_rendre: [] })
+    expect(await carte('À faire, par urgence')).toHaveTextContent("Rien d'urgent pour le moment.")
   })
 
   it('garde une demande en texte libre, même sans rien d’autre à vérifier', async () => {

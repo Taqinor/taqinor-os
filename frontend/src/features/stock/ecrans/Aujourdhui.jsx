@@ -1,9 +1,10 @@
+import { Navigate } from 'react-router-dom'
 import { SousTitre } from '../coque/Bandeau'
 import { lectures } from '../commun/api'
 import useLecture from '../commun/useLecture'
 import { EtatLecture } from '../commun/Pieces'
 import { chiffresDe, majuscule } from '../commun/mots'
-import Urgences from './aujourdhui/Urgences'
+import Urgences, { interdits } from './aujourdhui/Urgences'
 import Commander from './aujourdhui/Commander'
 import AVerifier from './aujourdhui/AVerifier'
 import { jourComplet } from './aujourdhui/textes'
@@ -14,11 +15,12 @@ export default function Aujourdhui() {
   if (!donnees) return <div className="st-carte aj-attente"><EtatLecture chargement={chargement} erreur={erreur} relire={relire} /></div>
   const instant = donnees.genere_le
   const auj = new Date(instant).toLocaleDateString('en-CA', { timeZone: 'Africa/Casablanca' })
-  const gauche = ['en_retard', 'livraisons', 'a_charger', 'a_rendre'].some((k) => donnees[k])
-  const droite = Boolean(donnees.a_commander || donnees.a_verifier || donnees.comptages || donnees.comptage_initial?.fini === false)
-  if (!gauche && !droite && !donnees.sections_en_erreur?.length) {
-    return <div className="st-carte aj-attente"><EtatLecture vide="Ce compte n'a pas accès au stock du jour." /></div>
-  }
+  // Une section interdite se dit dans la carte de gauche : la carte reste tant qu'il y a quelque chose à dire.
+  const gauche = ['en_retard', 'livraisons', 'a_charger', 'a_rendre'].some((k) => donnees[k]) || interdits(donnees).length > 0
+  const droite = Boolean(donnees.a_commander || donnees.a_verifier || donnees.comptages || donnees.demandes?.length || donnees.comptage_initial?.fini === false)
+  // Tout est interdit : cet écran n'a rien à montrer, on ouvre Produits.
+  const rien = ['en_retard', 'livraisons', 'a_charger', 'a_rendre', 'a_commander', 'a_verifier', 'comptages'].every((k) => !donnees[k])
+  if (rien && !droite && !donnees.sections_en_erreur?.length) return <Navigate replace to="/stock" />
   return (
     <div className="aj" data-colonnes={gauche ? 2 : 1}>
       <SousTitre>{majuscule(jourComplet(instant))} · {chiffresDe(instant)}</SousTitre>
