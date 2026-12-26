@@ -30,6 +30,7 @@ import { CARTE, OR, PAGE, de, erreursDe, useLecture } from '../../features/onboa
 import { Cadre } from '../../features/onboarding/priseEnMain/directeur'
 import BlocAccordPriseEnMain, { CarteSansGeste } from './BlocAccordPriseEnMain'
 import { roleReserve, SUFFIXE_RESERVE } from './roleReserveDirecteur'
+import { isPortalUser } from '../../features/portail/portalScope'
 
 // AERR54 — le toast global (api/axios) dit déjà le refus servi ; seul le 404,
 // qu'il tait, est dit ici (jamais deux toasts pour une erreur).
@@ -674,7 +675,7 @@ export default function UsersManagement() {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="__none__">— Aucun —</SelectItem>
-                      {users.map(u => (
+                      {users.filter(u => !isPortalUser(u)).map(u => (
                         <SelectItem key={u.id} value={String(u.id)}>{nomDe(u)}</SelectItem>
                       ))}
                     </SelectContent>

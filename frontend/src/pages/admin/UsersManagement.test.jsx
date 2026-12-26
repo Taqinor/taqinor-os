@@ -313,6 +313,22 @@ describe('UsersManagement — DataTable (J145)', () => {
     })))
   })
 
+  it('N-04 — un compte portail n’est jamais proposé comme superviseur', async () => {
+    apiMock.get.mockImplementation((url) => Promise.resolve({
+      data: url.startsWith('/users/')
+        ? [{ id: 11, username: 'sami', portee: 'interne' }, { id: 12, username: 'client-portail', portee: 'portail_client' }]
+        : [],
+    }))
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findAllByText('sami')
+    await user.click(screen.getByRole('button', { name: '+ Nouvel utilisateur' }))
+    const form = screen.getByRole('button', { name: 'Créer' }).closest('form')
+    await user.click(within(form).getByRole('combobox', { name: /Superviseur direct/i }))
+    expect(await screen.findByRole('option', { name: 'sami' })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: 'client-portail' })).toBeNull()
+  })
+
   it('VX104 — création SANS superviseur affiche un toast de rappel avec lien', async () => {
     const messageSpy = vi.spyOn(toast, 'message')
     const user = userEvent.setup()
