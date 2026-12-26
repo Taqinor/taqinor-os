@@ -710,6 +710,26 @@ class CarteEtFicheMemeEtapeTests(TestCase):
         carte, _fiche = self._etat_et_action(inst, sans_ventes)
         self.assertEqual(carte['libelle'], 'Solde à encaisser')
 
+    def test_la_ligne_d_argent_d_aujourdhui_dit_comme_la_carte(self):
+        """Réceptionné, acompte et livraison payés, solde au BROUILLON. Échoue
+        sans la correction : la ligne écrivait « À encaisser : Solde », la
+        carte « Solde à facturer ». Émis : les deux disent « à encaisser »."""
+        inst, devis, client = _receptionne_vendu(self.company, self.user)
+        Type, Statut = Facture.TypeFacture, Facture.Statut
+        self._facture_tranche(devis, client, 'acompte', Type.ACOMPTE, Statut.PAYEE)
+        self._facture_tranche(devis, client, 'materiel', Type.INTERMEDIAIRE, Statut.PAYEE)
+        solde = self._facture_tranche(devis, client, 'solde', Type.SOLDE, Statut.BROUILLON)
+        for geste, cles in (('à facturer', ['solde']), ('à encaisser', [])):
+            with self.subTest(geste=geste):
+                carte, _fiche = self._etat_et_action(inst, self.user)
+                self.assertEqual(carte['libelle'], f'Solde {geste}')
+                r = self.api.get(f'{BASE}aujourdhui/')
+                self.assertEqual(r.status_code, 200, r.data)
+                ligne, = [x for x in r.data['a_regler'] if x['genre'] == 'a_encaisser']
+                self.assertEqual((ligne['etat'], ligne['cles_a_facturer']), (carte, cles))
+                self.assertTrue(ligne['detail'].startswith(f'À{geste[1:]} : Solde ('), ligne['detail'])
+            Facture.objects.filter(pk=solde.pk).update(statut=Statut.EMISE)
+
     def test_s7_sans_ventes_voir_la_fiche_ne_nomme_aucune_tranche(self):
         """S7 — rien n'est facturé, le compte n'a pas ``ventes_voir``. Échoue
         sans la correction : la carte disait « Solde à encaisser », la fiche
@@ -1557,3 +1577,24 @@ class ManqueDejaPrepareTests(SimpleTestCase):
                               {81: {'manques': 2, 'commande_prete': True}}, True, datetime.date(2026, 12, 26))
         self.assertEqual((prete['bouton'], prete['geste'], prete['detail']), (
             'Envoyer la commande', 'envoyer_commande', 'Commande de matériel au brouillon, à envoyer.'))
+
+
+class LigneArgentSansBaseTests(SimpleTestCase):
+    """Les mots de la ligne d'argent d'Aujourd'hui, sans base."""
+
+    def _ligne(self, a_emettre):
+        from apps.installations.synthese_chantiers import _ligne_argent
+        chantier = Installation(pk=7, reference='CHT-7', statut=Installation.Statut.RECEPTIONNE)
+        tranches = [{'cle': 'solde', 'libelle': 'Solde', 'montant_ttc': '10000.00'},
+                    {'cle': 'materiel', 'libelle': 'Livraison', 'montant_ttc': None}]
+        ligne = _ligne_argent(chantier, tranches, {}, a_emettre)
+        detail = ligne['detail'].replace('\u202f', ' ').replace('\xa0', ' ')
+        return detail, ligne['etat']['libelle'], ligne['cles_a_facturer']
+
+    def test_chaque_tranche_dans_ses_mots(self):
+        self.assertEqual(self._ligne(()), (
+            'À encaisser : Solde (10 000 DH), Livraison.', 'Solde à encaisser', []))
+        self.assertEqual(self._ligne({'solde', 'materiel'}), (
+            'À facturer : Solde (10 000 DH), Livraison.', 'Solde à facturer', ['solde', 'materiel']))
+        self.assertEqual(self._ligne({'solde'}), (
+            'À encaisser : Livraison. À facturer : Solde (10 000 DH).', 'Solde à facturer', ['solde']))

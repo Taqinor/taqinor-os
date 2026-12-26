@@ -12,7 +12,7 @@ from unittest import mock
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.db import connection
-from django.test import SimpleTestCase, TestCase
+from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
@@ -1170,28 +1170,6 @@ class ToutesTranchesExigiblesTests(TestCase):
         for libelle in ('Acompte (', 'Livraison du matériel ('):
             self.assertIn(libelle, lignes[0]['detail'])
 
-    def test_ligne_argent_dit_a_facturer_tant_que_la_facture_n_est_pas_emise(self):
-        """Réceptionné, acompte et livraison payés, solde au BROUILLON. Échoue
-        sans la correction : la ligne écrivait « À encaisser : Solde », la
-        carte et la fiche « Solde à facturer ». Émis : les trois disent « à
-        encaisser »."""
-        from apps.ventes.models import Facture
-        self._facture('acompte', 'acompte', statut='payee')
-        self._facture('materiel', 'intermediaire', statut='payee')
-        _ttc, solde = self._facture('solde', 'solde', statut='brouillon')
-        Installation.objects.filter(pk=self.inst.pk).update(
-            statut=Installation.Statut.RECEPTIONNE)
-        for debut, geste, cles in (('À facturer : Solde (', 'à facturer', ['solde']),
-                                   ('À encaisser : Solde (', 'à encaisser', [])):
-            with self.subTest(geste=geste):
-                carte, lignes, _bloc = self._carte_ligne_et_bloc()
-                self.assertEqual(carte['libelle'], f'Solde {geste}')
-                self.assertEqual(len(lignes), 1)
-                self.assertEqual(lignes[0]['etat'], carte)
-                self.assertTrue(lignes[0]['detail'].startswith(debut), lignes[0]['detail'])
-                self.assertEqual(lignes[0]['cles_a_facturer'], cles)
-            Facture.objects.filter(pk=solde.pk).update(statut='emise')
-
     def test_nombre_et_total_des_tranches_selon_le_droit_des_montants(self):
         """L'écran regroupe les tranches en une ligne : leur nombre et leur
         total sont servis, au bloc et sur la ligne « À régler » ; le total est
@@ -2018,24 +1996,3 @@ class ContratLot3SyntheseTests(TestCase):
             suivi()
         self.assertEqual(mesure(), un)
         self.assertEqual(sc.SEUIL_SANS_NOUVELLE_JOURS, 7)
-
-
-class LigneArgentSansBaseTests(SimpleTestCase):
-    """Les mots de la ligne d'argent d'Aujourd'hui, sans base."""
-
-    def _ligne(self, a_emettre):
-        from apps.installations.synthese_chantiers import _ligne_argent
-        chantier = Installation(pk=7, reference='CHT-7', statut=Installation.Statut.RECEPTIONNE)
-        tranches = [{'cle': 'solde', 'libelle': 'Solde', 'montant_ttc': '10000.00'},
-                    {'cle': 'materiel', 'libelle': 'Livraison', 'montant_ttc': None}]
-        ligne = _ligne_argent(chantier, tranches, {}, a_emettre)
-        detail = ligne['detail'].replace('\u202f', ' ').replace('\xa0', ' ')
-        return detail, ligne['etat']['libelle'], ligne['cles_a_facturer']
-
-    def test_chaque_tranche_dans_ses_mots(self):
-        self.assertEqual(self._ligne(()), (
-            'À encaisser : Solde (10 000 DH), Livraison.', 'Solde à encaisser', []))
-        self.assertEqual(self._ligne({'solde', 'materiel'}), (
-            'À facturer : Solde (10 000 DH), Livraison.', 'Solde à facturer', ['solde', 'materiel']))
-        self.assertEqual(self._ligne({'solde'}), (
-            'À encaisser : Livraison. À facturer : Solde (10 000 DH).', 'Solde à facturer', ['solde']))
