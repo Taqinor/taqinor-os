@@ -45,6 +45,7 @@ Préfixe : `/api/django/stock/`.
 - Compter : `stock_magasin` ouvre une feuille et saisit dans tout lieu ; le Technicien, dans sa camionnette seulement :
   lire `peut_compter` par lieu dans `lieux/`. `…/appliquer/` et
   `…/terminer/` (qui applique les écarts restants) sont à l'administrateur : le Magasinier laisse la feuille en cours, le gérant la valide.
+- `promis/`, `votre_chantier` : vrai seulement si le compte est le technicien responsable du chantier, ou s'il y sort (lui ou son équipe).
 - Aucune de ces réponses ne porte de prix. `produits/<id>/rebuter/` (`valeur_perdue`), `mouvements-rebut/` (`valeur_perte`) et `produits/decoupes/`
   (`valeur_transferee`, `cout_unitaire`) : clé absente sans `prix_achat_voir`, rejeu compris.
 
