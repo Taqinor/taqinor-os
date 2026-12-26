@@ -5,33 +5,18 @@ Généré par `python scripts/check_money_fields.py --decimal-places`. Tableau d
 | Fichier:ligne | Modèle.champ | max_digits | decimal_places |
 |---|---|---|---|
 | `backend/django_core/apps/achats/models.py:56` | PrixFournisseur.prix_achat | 10 | 2 |
-<<<<<<< HEAD
-| `backend/django_core/apps/achats/models.py:304` | LigneBonCommandeFournisseur.prix_achat_unitaire | 10 | 2 |
-| `backend/django_core/apps/achats/models.py:313` | LigneBonCommandeFournisseur.prix_achat_unitaire_devise | 12 | 2 |
-| `backend/django_core/apps/achats/models.py:534` | FactureFournisseur.montant_ttc_devise | 14 | 2 |
-| `backend/django_core/apps/achats/models.py:538` | FactureFournisseur.montant_ht | 14 | 2 |
-| `backend/django_core/apps/achats/models.py:540` | FactureFournisseur.montant_tva | 14 | 2 |
-| `backend/django_core/apps/achats/models.py:542` | FactureFournisseur.montant_ttc | 14 | 2 |
-| `backend/django_core/apps/achats/models.py:653` | ImputationAcompteFournisseur.montant | 14 | 2 |
-| `backend/django_core/apps/achats/models.py:656` | ImputationAcompteFournisseur.montant_ras_tva | 14 | 2 |
-| `backend/django_core/apps/achats/models.py:681` | LigneFactureFournisseur.prix_unitaire_ht | 12 | 2 |
-| `backend/django_core/apps/achats/models.py:688` | LigneFactureFournisseur.taux_tva | 5 | 2 |
-| `backend/django_core/apps/achats/models.py:739` | PaiementFournisseur.montant | 14 | 2 |
-| `backend/django_core/apps/achats/models.py:749` | PaiementFournisseur.montant_ras_tva | 14 | 2 |
-=======
 | `backend/django_core/apps/achats/models.py:321` | LigneBonCommandeFournisseur.prix_achat_unitaire | 10 | 2 |
 | `backend/django_core/apps/achats/models.py:330` | LigneBonCommandeFournisseur.prix_achat_unitaire_devise | 12 | 2 |
-| `backend/django_core/apps/achats/models.py:549` | FactureFournisseur.montant_ttc_devise | 14 | 2 |
-| `backend/django_core/apps/achats/models.py:553` | FactureFournisseur.montant_ht | 14 | 2 |
-| `backend/django_core/apps/achats/models.py:555` | FactureFournisseur.montant_tva | 14 | 2 |
-| `backend/django_core/apps/achats/models.py:557` | FactureFournisseur.montant_ttc | 14 | 2 |
-| `backend/django_core/apps/achats/models.py:668` | ImputationAcompteFournisseur.montant | 14 | 2 |
-| `backend/django_core/apps/achats/models.py:671` | ImputationAcompteFournisseur.montant_ras_tva | 14 | 2 |
-| `backend/django_core/apps/achats/models.py:696` | LigneFactureFournisseur.prix_unitaire_ht | 12 | 2 |
-| `backend/django_core/apps/achats/models.py:703` | LigneFactureFournisseur.taux_tva | 5 | 2 |
-| `backend/django_core/apps/achats/models.py:754` | PaiementFournisseur.montant | 14 | 2 |
-| `backend/django_core/apps/achats/models.py:764` | PaiementFournisseur.montant_ras_tva | 14 | 2 |
->>>>>>> origin/main
+| `backend/django_core/apps/achats/models.py:551` | FactureFournisseur.montant_ttc_devise | 14 | 2 |
+| `backend/django_core/apps/achats/models.py:555` | FactureFournisseur.montant_ht | 14 | 2 |
+| `backend/django_core/apps/achats/models.py:557` | FactureFournisseur.montant_tva | 14 | 2 |
+| `backend/django_core/apps/achats/models.py:559` | FactureFournisseur.montant_ttc | 14 | 2 |
+| `backend/django_core/apps/achats/models.py:670` | ImputationAcompteFournisseur.montant | 14 | 2 |
+| `backend/django_core/apps/achats/models.py:673` | ImputationAcompteFournisseur.montant_ras_tva | 14 | 2 |
+| `backend/django_core/apps/achats/models.py:698` | LigneFactureFournisseur.prix_unitaire_ht | 12 | 2 |
+| `backend/django_core/apps/achats/models.py:705` | LigneFactureFournisseur.taux_tva | 5 | 2 |
+| `backend/django_core/apps/achats/models.py:756` | PaiementFournisseur.montant | 14 | 2 |
+| `backend/django_core/apps/achats/models.py:766` | PaiementFournisseur.montant_ras_tva | 14 | 2 |
 | `backend/django_core/apps/adminops/models.py:332` | FactureLicence.montant_ht | 12 | 2 |
 | `backend/django_core/apps/adminops/models.py:334` | FactureLicence.tva | 12 | 2 |
 | `backend/django_core/apps/adminops/models.py:336` | FactureLicence.montant_ttc | 12 | 2 |

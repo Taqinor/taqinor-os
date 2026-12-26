@@ -7,27 +7,15 @@ Généré par `python scripts/check_on_delete.py --financial`. Ce tableau recens
 | `backend/django_core/apps/achats/models.py::PrixFournisseur.company` | backend/django_core/apps/achats/models.py:46 | authentication.Company | CASCADE |
 | `backend/django_core/apps/achats/models.py::PrixFournisseur.produit` | backend/django_core/apps/achats/models.py:49 | stock.Produit | PROTECT |
 | `backend/django_core/apps/achats/models.py::BonCommandeFournisseur.company` | backend/django_core/apps/achats/models.py:118 | authentication.Company | CASCADE |
-<<<<<<< HEAD
-| `backend/django_core/apps/achats/models.py::LigneBonCommandeFournisseur.produit` | backend/django_core/apps/achats/models.py:285 | stock.Produit | SET_NULL |
-| `backend/django_core/apps/achats/models.py::ReceptionFournisseur.company` | backend/django_core/apps/achats/models.py:389 | authentication.Company | CASCADE |
-| `backend/django_core/apps/achats/models.py::LigneReceptionFournisseur.produit` | backend/django_core/apps/achats/models.py:433 | stock.Produit | SET_NULL |
-| `backend/django_core/apps/achats/models.py::FactureFournisseur.company` | backend/django_core/apps/achats/models.py:498 | authentication.Company | CASCADE |
-| `backend/django_core/apps/achats/models.py::ImputationAcompteFournisseur.company` | backend/django_core/apps/achats/models.py:642 | authentication.Company | PROTECT |
-| `backend/django_core/apps/achats/models.py::LigneFactureFournisseur.produit` | backend/django_core/apps/achats/models.py:675 | stock.Produit | SET_NULL |
-| `backend/django_core/apps/achats/models.py::PaiementFournisseur.company` | backend/django_core/apps/achats/models.py:729 | authentication.Company | CASCADE |
-| `backend/django_core/apps/achats/models.py::RetourFournisseur.company` | backend/django_core/apps/achats/models.py:801 | authentication.Company | CASCADE |
-| `backend/django_core/apps/achats/models.py::LigneRetourFournisseur.produit` | backend/django_core/apps/achats/models.py:835 | stock.Produit | PROTECT |
-=======
 | `backend/django_core/apps/achats/models.py::LigneBonCommandeFournisseur.produit` | backend/django_core/apps/achats/models.py:302 | stock.Produit | SET_NULL |
-| `backend/django_core/apps/achats/models.py::ReceptionFournisseur.company` | backend/django_core/apps/achats/models.py:404 | authentication.Company | CASCADE |
-| `backend/django_core/apps/achats/models.py::LigneReceptionFournisseur.produit` | backend/django_core/apps/achats/models.py:448 | stock.Produit | SET_NULL |
-| `backend/django_core/apps/achats/models.py::FactureFournisseur.company` | backend/django_core/apps/achats/models.py:513 | authentication.Company | CASCADE |
-| `backend/django_core/apps/achats/models.py::ImputationAcompteFournisseur.company` | backend/django_core/apps/achats/models.py:657 | authentication.Company | PROTECT |
-| `backend/django_core/apps/achats/models.py::LigneFactureFournisseur.produit` | backend/django_core/apps/achats/models.py:690 | stock.Produit | SET_NULL |
-| `backend/django_core/apps/achats/models.py::PaiementFournisseur.company` | backend/django_core/apps/achats/models.py:744 | authentication.Company | CASCADE |
-| `backend/django_core/apps/achats/models.py::RetourFournisseur.company` | backend/django_core/apps/achats/models.py:816 | authentication.Company | CASCADE |
-| `backend/django_core/apps/achats/models.py::LigneRetourFournisseur.produit` | backend/django_core/apps/achats/models.py:850 | stock.Produit | PROTECT |
->>>>>>> origin/main
+| `backend/django_core/apps/achats/models.py::ReceptionFournisseur.company` | backend/django_core/apps/achats/models.py:406 | authentication.Company | CASCADE |
+| `backend/django_core/apps/achats/models.py::LigneReceptionFournisseur.produit` | backend/django_core/apps/achats/models.py:450 | stock.Produit | SET_NULL |
+| `backend/django_core/apps/achats/models.py::FactureFournisseur.company` | backend/django_core/apps/achats/models.py:515 | authentication.Company | CASCADE |
+| `backend/django_core/apps/achats/models.py::ImputationAcompteFournisseur.company` | backend/django_core/apps/achats/models.py:659 | authentication.Company | PROTECT |
+| `backend/django_core/apps/achats/models.py::LigneFactureFournisseur.produit` | backend/django_core/apps/achats/models.py:692 | stock.Produit | SET_NULL |
+| `backend/django_core/apps/achats/models.py::PaiementFournisseur.company` | backend/django_core/apps/achats/models.py:746 | authentication.Company | CASCADE |
+| `backend/django_core/apps/achats/models.py::RetourFournisseur.company` | backend/django_core/apps/achats/models.py:818 | authentication.Company | CASCADE |
+| `backend/django_core/apps/achats/models.py::LigneRetourFournisseur.produit` | backend/django_core/apps/achats/models.py:852 | stock.Produit | PROTECT |
 | `backend/django_core/apps/adminops/models.py::SandboxEnvironment.sandbox_company` | backend/django_core/apps/adminops/models.py:54 | authentication.Company | SET_NULL |
 | `backend/django_core/apps/adminops/models.py::DemandeInscription.company_creee` | backend/django_core/apps/adminops/models.py:283 | authentication.Company | SET_NULL |
 | `backend/django_core/apps/adminops/models.py::AdminOpsSettings.company` | backend/django_core/apps/adminops/models.py:443 | authentication.Company | CASCADE |

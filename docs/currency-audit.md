@@ -35,17 +35,10 @@ with no rate column at all — mono-MAD in practice.
 | App | Model | File | Money fields |
 | --- | --- | --- | --- |
 | achats | PrixFournisseur | `apps/achats/models.py:38` | prix_achat |
-<<<<<<< HEAD
-| achats | LigneBonCommandeFournisseur | `apps/achats/models.py:270` | prix_achat_unitaire, prix_achat_unitaire_devise |
-| achats | ImputationAcompteFournisseur | `apps/achats/models.py:630` | montant, montant_ras_tva |
-| achats | LigneFactureFournisseur | `apps/achats/models.py:667` | prix_unitaire_ht, taux_tva |
-| achats | PaiementFournisseur | `apps/achats/models.py:717` | montant, montant_ras_tva |
-=======
 | achats | LigneBonCommandeFournisseur | `apps/achats/models.py:287` | prix_achat_unitaire, prix_achat_unitaire_devise |
-| achats | ImputationAcompteFournisseur | `apps/achats/models.py:645` | montant, montant_ras_tva |
-| achats | LigneFactureFournisseur | `apps/achats/models.py:682` | prix_unitaire_ht, taux_tva |
-| achats | PaiementFournisseur | `apps/achats/models.py:732` | montant, montant_ras_tva |
->>>>>>> origin/main
+| achats | ImputationAcompteFournisseur | `apps/achats/models.py:647` | montant, montant_ras_tva |
+| achats | LigneFactureFournisseur | `apps/achats/models.py:684` | prix_unitaire_ht, taux_tva |
+| achats | PaiementFournisseur | `apps/achats/models.py:734` | montant, montant_ras_tva |
 | adminops | FactureLicence | `apps/adminops/models.py:299` | montant_ht, montant_ttc, tva |
 | adsengine | CreativeAsset | `apps/adsengine/models.py:990` | cost_cents |
 | adsengine | InstagramPublishJob | `apps/adsengine/models.py:2331` | quota_total |
@@ -125,11 +118,7 @@ with no rate column at all — mono-MAD in practice.
 
 | App | Model | File | Money fields | Has exchange rate? |
 | --- | --- | --- | --- | --- |
-<<<<<<< HEAD
-| achats | FactureFournisseur | `apps/achats/models.py:475` | montant_ht, montant_ttc, montant_ttc_devise, montant_tva | yes |
-=======
-| achats | FactureFournisseur | `apps/achats/models.py:490` | montant_ht, montant_ttc, montant_ttc_devise, montant_tva | yes |
->>>>>>> origin/main
+| achats | FactureFournisseur | `apps/achats/models.py:492` | montant_ht, montant_ttc, montant_ttc_devise, montant_tva | yes |
 | crm | ConcurrentPerte | `apps/crm/models_clients.py:1267` | concurrent_prix | no |
 | facturation | Facture | `apps/facturation/models.py:35` | abandon_montant, acompte_auto_le, montant_ht, montant_ttc, montant_tva, remise_globale, taux_tva, total_ht_stocke, total_ttc_stocke, ventilation_tva | yes |
 | parametres | CompanyProfile | `apps/parametres/models_company.py:15` | bande_prix_kwc_ci, exiger_acompte_avant_planification, prix_cible_kwc_defaut, remise_max_pct, tva_intra, tva_panneaux, tva_standard | no |

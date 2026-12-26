@@ -9,11 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-<<<<<<< HEAD
-counts: {paths: 5525, operations: 8405, components: 4301}
-=======
-counts: {paths: 5501, operations: 8379, components: 4251}
->>>>>>> origin/main
+counts: {paths: 5529, operations: 8409, components: 4303}
 securitySchemes:
 - bearerJWT
 - cookieJWT

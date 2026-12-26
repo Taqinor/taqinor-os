@@ -5,15 +5,14 @@
 //   Inventaire.gestes.test.jsx : sans réseau et envoi refusé, nombre à virgule, « Appliquer » sans réseau,
 //     compté par un collègue, reprise d'une feuille, lieu non permis au téléphone, saisie au clavier.
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import Inventaire from './Inventaire'
 import { ContexteStock } from '../coque/contexteCoque'
 import { lectures, ecrire } from '../commun/api'
 import stockApi from '../../../api/stockApi'
-import { useIsAdmin } from '../../../hooks/useHasPermission'
-import { exempleContrat } from '../../../test/fixtures/contractSamples'
+import { FEUILLE, LIEUX, PAS_COMPTEE, monter, preparer } from '../../../test/inventaireStockHarness'
 
 vi.mock('../commun/api', async (importOriginal) => ({
   ...(await importOriginal()),
@@ -26,35 +25,16 @@ vi.mock('../../pwa/BarcodeScanner', () => ({
   default: ({ onDetected }) => <button type="button" onClick={() => onDetected('CODE-1')}>lire le code</button>,
 }))
 
-const FEUILLE = exempleContrat('installations', 'comptage_par_lieu')
-const LIEUX = exempleContrat('stock', 'lieux_stock')
 const UNE = FEUILLE.lignes[0]
-const NEUVE = { compte: false, quantite_comptee: null, quantite_theorique: null, ecart: null, compte_par: '', compte_le: null }
-const SUIVANTE = { ...UNE, ...NEUVE, id: 52, produit: 16, designation: 'Variateur', nom_court: 'Variateur' }
+const SUIVANTE = { ...UNE, ...PAS_COMPTEE, id: 52, produit: 16, designation: 'Variateur', nom_court: 'Variateur' }
 const feuille = (...lignes) => ({ ...FEUILLE, lignes })
 
-const monter = (telephone = false, url = `/stock/inventaire?comptage=${FEUILLE.id}`) => render(
-  <MemoryRouter initialEntries={[url]}>
-    <ContexteStock.Provider value={{ telephone, placeSousTitre: null, placeAction: null, poserTitre: () => {} }}>
-      <Inventaire />
-    </ContexteStock.Provider>
-  </MemoryRouter>,
-)
 const scanner = async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Scanner' }))
   await userEvent.click(screen.getByRole('button', { name: 'lire le code' }))
 }
 
-beforeEach(() => {
-  vi.clearAllMocks()
-  useIsAdmin.mockReturnValue(true)
-  lectures.lieux.mockResolvedValue(LIEUX.lieux)
-  lectures.comptage.mockResolvedValue(FEUILLE)
-  lectures.produits.mockResolvedValue({ results: [] })
-  lectures.journal.mockResolvedValue({ results: [] })
-  lectures.aujourdhui.mockResolvedValue({})
-  ecrire.mockResolvedValue({})
-})
+beforeEach(preparer)
 
 describe('Inventaire au bureau : les états', () => {
   it('feuille vide : la phrase, ni « 0 sur 0 » ni carte des écarts', async () => {
@@ -151,7 +131,7 @@ describe('Comptage au téléphone : les états', () => {
   })
 
   it('article suivant lu avec un nombre entré : il est enregistré, « Revenir » y ramène', async () => {
-    lectures.comptage.mockResolvedValue(feuille({ ...UNE, ...NEUVE }, SUIVANTE))
+    lectures.comptage.mockResolvedValue(feuille({ ...UNE, ...PAS_COMPTEE }, SUIVANTE))
     ecrire.mockResolvedValue({ ...UNE })
     stockApi.resolveCode.mockResolvedValue({ data: { type: 'produit', id: 16 } })
     monter(true)
@@ -165,7 +145,7 @@ describe('Comptage au téléphone : les états', () => {
   })
 
   it('article suivant lu sans nombre : rien n’est enregistré, « pas compté » est dit', async () => {
-    lectures.comptage.mockResolvedValue(feuille({ ...UNE, ...NEUVE }, SUIVANTE))
+    lectures.comptage.mockResolvedValue(feuille({ ...UNE, ...PAS_COMPTEE }, SUIVANTE))
     stockApi.resolveCode.mockResolvedValue({ data: { type: 'produit', id: 16 } })
     monter(true)
     await screen.findByRole('button', { name: 'Entrez un nombre' })
@@ -175,7 +155,7 @@ describe('Comptage au téléphone : les états', () => {
   })
 
   it('code inconnu : « Chercher par le nom » ouvre la liste, « Continuer » ferme l’avis', async () => {
-    lectures.comptage.mockResolvedValue(feuille({ ...UNE, ...NEUVE }, SUIVANTE))
+    lectures.comptage.mockResolvedValue(feuille({ ...UNE, ...PAS_COMPTEE }, SUIVANTE))
     stockApi.resolveCode.mockRejectedValue({ response: { status: 404, data: { detail: 'Code inconnu dans cette société.' } } })
     monter(true)
     await screen.findByRole('button', { name: 'Entrez un nombre' })
@@ -188,7 +168,7 @@ describe('Comptage au téléphone : les états', () => {
   })
 
   it('code lu sans réseau : la panne est dite, jamais « Code inconnu »', async () => {
-    lectures.comptage.mockResolvedValue(feuille({ ...UNE, ...NEUVE }))
+    lectures.comptage.mockResolvedValue(feuille({ ...UNE, ...PAS_COMPTEE }))
     stockApi.resolveCode.mockRejectedValue(new Error('Network Error'))
     monter(true)
     await screen.findByRole('button', { name: 'Entrez un nombre' })
