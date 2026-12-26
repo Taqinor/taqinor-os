@@ -254,9 +254,9 @@ def _etapes(cible, masques):
     return requis, [g for g in requis if g.cle not in regles]
 
 
-def _motif_d_attente(requis, restants):
+def _motif_d_attente(requis, restants, attend_une_visite=None):
     """Pourquoi « Prêt » doit attendre ; ``None`` si tout est réglé."""
-    if not requis:
+    if not requis and not attend_une_visite:
         return "Aucun geste n'est prévu pour ce compte."
     morceaux = []
     for palier, quand in PALIERS_REQUIS.items():
@@ -283,8 +283,10 @@ def valider(acteur, cible, decision, directeur, mot=''):
     if not soi_meme:
         if decision == 'vu_faire':
             preuves.relire_les_faits(accord)
+            masques = preuves.masques_de(cible.company)
             motif = _motif_d_attente(
-                *_etapes(cible, preuves.masques_de(cible.company)))
+                *_etapes(cible, masques),
+                preuves.attente_de(cible, masques, accord.profil))
             if motif:
                 raise ValidationError({'detail': motif})
         accord.reponse_referent = decision
@@ -346,7 +348,7 @@ def fiche(acteur, cible, accord, masques):
     if accord.pret_le:
         return {**rendu, 'situation': 'terminee'}
     requis, restants = _etapes(cible, masques)
-    motif = _motif_d_attente(requis, restants)
+    motif = _motif_d_attente(requis, restants, rendu['attente'])
     blocage = _blocage(accord, restants, dernier)
     return {**rendu, 'situation': 'en_cours', 'blocage': blocage,
             'a_aider': blocage is not None,

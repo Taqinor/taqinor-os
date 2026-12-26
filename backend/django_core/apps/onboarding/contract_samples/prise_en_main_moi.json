@@ -4,7 +4,7 @@
   "exemple": {
     "accorde": true, "profil": "debute",
     "referent": {"id": 12, "nom": "Salma Idrissi", "role": "Commercial", "telephone": "+212600000012"}, "mot": null, "mots": [], "relances": [],
-    "plus_tard_le": null, "reponse_referent": null, "pret": null, "geste_suivant": "envoyer_whatsapp",
+    "plus_tard_le": null, "attente": null, "reponse_referent": null, "pret": null, "geste_suivant": "envoyer_whatsapp",
     "paliers": [
       {"cle": "aujourd_hui", "titre": "Aujourd'hui", "faits": 2, "total": 3, "termine_le": null, "gestes": [
           {"cle": "ouvrir_file_du_jour", "titre": "Ouvrir ma file du jour", "pourquoi": "Vous voyez d'un coup qui appeler aujourd'hui.", "se_coche_quand": "la file du jour est ouverte", "module": "Suivi des relances", "chemin": "/crm/relances", "ancre": "geste-ouvrir-file-du-jour", "etat": "fait", "fait_le": "2027-01-04T09:12:00+01:00", "preuve": "Votre file du jour"},
@@ -29,7 +29,7 @@
     "accorde": true, "profil": "debute",
     "referent": {"id": 12, "nom": "Salma Idrissi", "role": "Commercial", "telephone": "+212600000012"},
     "mot": {"texte": "Beau démarrage, Yasmine. Si un cas vous bloque, je suis là.", "le": "2027-01-15T16:10:00+01:00", "auteur": "Salma Idrissi"}, "mots": [{"texte": "Beau démarrage, Yasmine. Si un cas vous bloque, je suis là.", "le": "2027-01-15T16:10:00+01:00", "auteur": "Salma Idrissi"}], "relances": [],
-    "plus_tard_le": null, "reponse_referent": {"reponse": "vu_faire", "le": "2027-01-15T16:10:00+01:00"},
+    "plus_tard_le": null, "attente": null, "reponse_referent": {"reponse": "vu_faire", "le": "2027-01-15T16:10:00+01:00"},
     "pret": {"le": "2027-01-15T16:10:00+01:00", "par": "Salma Idrissi", "valide_soi_meme": false}, "geste_suivant": "encaisser_paiement",
     "paliers": [
       {"cle": "aujourd_hui", "titre": "Aujourd'hui", "faits": 3, "total": 3, "termine_le": "2027-01-04T11:05:00+01:00", "gestes": [
@@ -52,7 +52,7 @@
     ]
   },
   "exemple_non_accorde": {
-    "accorde": false, "profil": null, "referent": null, "mot": null, "mots": [], "relances": [], "plus_tard_le": null, "reponse_referent": null, "pret": null,
+    "accorde": false, "profil": null, "referent": null, "mot": null, "mots": [], "relances": [], "plus_tard_le": null, "attente": null, "reponse_referent": null, "pret": null,
     "geste_suivant": null, "paliers": []
   }
 }

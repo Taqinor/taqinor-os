@@ -126,6 +126,7 @@ function Suivi({ fiche, onFiche, telephone }) {
         <>
           <p className="m-0 text-base font-bold">{fiche.validation_possible ? `Vous avez vu ${nom} faire ces gestes ?` : `Vous direz quand la prise en main ${de(nom)} est terminée.`}</p>
           {!fiche.validation_possible && <p className="m-0 text-sm text-[color:var(--d)]">{fiche.validation_raison}</p>}
+          {fiche.attente && <p className="m-0 text-sm text-[color:var(--d)]">{fiche.attente}</p>}
           {fiche.reponse_referent?.reponse === 'pas_encore' && (
             <p className="m-0 text-sm text-[color:var(--d)]">Vous avez répondu « pas encore » le {jourFinDePhrase(fiche.reponse_referent.le)}. Vous pourrez changer votre réponse.</p>
           )}

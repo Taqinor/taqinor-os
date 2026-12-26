@@ -24,10 +24,21 @@ def visite_faite(visite, user, **kwargs):
     return _preuve(visite, user)
 
 
+def _offert_avec_une_visite(user):
+    """Z24 A4-13 — sans fiche d'exemple (``crm_voir``), il faut une visite à
+    son nom : sinon le geste ne mène qu'à une journée vide."""
+    from .models import VisiteTerrain
+    return user.has_erp_permission('crm_voir') \
+        or VisiteTerrain.objects.filter(
+            company=user.company, commercial=user).exclude(
+            statut=VisiteTerrain.Statut.ANNULEE).exists()
+
+
 def _geste(**champs):
     return GestePriseEnMain(
         version=1, role='Commercial', palier='cette_semaine', module='Visites',
-        ancre=f"geste-{champs['cle'].replace('_', '-')}", **champs)
+        ancre=f"geste-{champs['cle'].replace('_', '-')}",
+        offert=_offert_avec_une_visite, **champs)
 
 
 GESTES = declarer(

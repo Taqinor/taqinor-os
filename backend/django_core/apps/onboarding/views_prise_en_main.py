@@ -40,6 +40,8 @@ def _instant(**options):
 
 _CHAMPS_MOI = {
     'accorde': s.BooleanField(),
+    # Z24 A4-13 — rien d'offert faute de visite : la phrase à afficher.
+    'attente': s.CharField(allow_null=True),
     'profil': s.ChoiceField(
         PriseEnMainAccord.PROFIL_CHOICES, allow_null=True),
     'referent': _forme('Referent', {
