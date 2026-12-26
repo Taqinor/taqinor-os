@@ -74,9 +74,12 @@ def paliers_montres(profil):
 
 
 def gestes_montres(user, masques, profil=''):
+    """Ce qui est proposé ET compté pour cet employé (B3-01 : jamais un geste
+    dont le produit ne peut pas lui offrir l'action)."""
     paliers = paliers_montres(profil)
     return [g for g in registre.gestes_pour(user)
-            if g.cle not in masques and g.palier in paliers]
+            if g.cle not in masques and g.palier in paliers
+            and (g.offert is None or g.offert(user))]
 
 
 # ── Cocher ─────────────────────────────────────────────────────────────────

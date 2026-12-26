@@ -26,6 +26,10 @@ class RegistreGestesError(ValueError):
     """Déclaration invalide ; le message nomme toujours l'app en cause."""
 
 
+# Les champs qui portent du code : ni requis, ni servis à un écran.
+_FONCTIONS = ('lire', 'offert')
+
+
 @dataclass(frozen=True, kw_only=True)
 class GestePriseEnMain:
     """Un geste, tel que son app le déclare. Tous les champs sont requis.
@@ -37,6 +41,10 @@ class GestePriseEnMain:
     * ``'evenement:devis_sent'`` (ou plusieurs noms de ``core.events`` séparés
       par une virgule) — ``lire(**arguments_du_signal)`` ;
     * ``'ouverture'`` — l'ouverture de l'écran suffit, sans ``lire``.
+
+    ``offert`` (facultatif) : ``offert(user)`` dit si le produit peut offrir
+    l'action à cet employé aujourd'hui ; sinon le geste n'est ni proposé ni
+    compté. Il revient dès que la réponse change.
     """
     cle: str
     version: int
@@ -52,10 +60,11 @@ class GestePriseEnMain:
     ancre: str
     preuve: str
     lire: Callable | None = None
+    offert: Callable | None = None
 
     def __post_init__(self):
         vides = [f.name for f in fields(self)
-                 if f.name != 'lire' and not getattr(self, f.name)]
+                 if f.name not in _FONCTIONS and not getattr(self, f.name)]
         if vides:
             raise ValueError(f'geste {self.cle!r} : champ vide {vides}')
         if self.palier not in PALIERS:
@@ -75,7 +84,7 @@ class GestePriseEnMain:
 
 
 CHAMPS_AFFICHES = tuple(
-    f.name for f in fields(GestePriseEnMain) if f.name != 'lire')
+    f.name for f in fields(GestePriseEnMain) if f.name not in _FONCTIONS)
 
 
 def declarer(*gestes):

@@ -3,12 +3,17 @@ depuis la file hors réseau ; le fait d'un collègue ne coche rien."""
 import uuid
 from datetime import timedelta
 
+from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
 from django.test import TestCase
 from django.utils import timezone
 
+from apps.onboarding import preuves_prise_en_main as preuves
+from apps.onboarding.models import PriseEnMainAccord
 from apps.records.models import Attachment
+from apps.roles.models import Role
 from core.events import intervention_completed
+from core.models import ModuleToggle
 from testkit.time import frozen
 
 from . import field_services
@@ -153,3 +158,83 @@ class GestesChantierTests(TestCase):
         self.assertEqual(self.assertCoche('pointer_arrivee'), arrivee)
         self.assertEqual(self.assertCoche('signer_fin_journee'), retour)
         self.assertCoche('signaler_reserve')
+
+
+class FicheSansModeleTests(TestCase):
+    """B3-01 — « Remplir la fiche » n'est ni proposé ni compté quand aucun
+    modèle de fiche ne permet de la remplir : l'écran répondrait « Aucune
+    fiche à remplir » et le technicien ne pourrait jamais finir."""
+
+    def setUp(self):
+        self.company = make_company('pem-b301')
+        ModuleToggle.objects.create(
+            company=self.company, module=preuves.INTERRUPTEUR, actif=True)
+        role = Role.objects.create(
+            company=self.company, nom='Technicien',
+            permissions=['intervention_gerer'])
+        self.tech = get_user_model().objects.create_user(
+            username='tech-b301', password='pw', company=self.company,
+            role=role)
+        self.accord = PriseEnMainAccord.objects.create(
+            company=self.company, user=self.tech, accorde=True,
+            accorde_le=timezone.now() - timedelta(days=1))
+
+    def _intervention(self, type_intervention='pose', **champs):
+        inst = Installation.objects.create(
+            company=self.company, reference=f'CH-B301-{type_intervention}')
+        champs.setdefault('technicien', self.tech)
+        return Intervention.objects.create(
+            company=self.company, installation=inst,
+            type_intervention=type_intervention, **champs)
+
+    def _modele(self, type_intervention, actif=True, champ=True):
+        modele = FicheInterventionTemplate.objects.create(
+            company=self.company, nom=type_intervention,
+            type_intervention=type_intervention, actif=actif)
+        if champ:
+            FicheInterventionChamp.objects.create(
+                company=self.company, template=modele, cle='tension',
+                libelle='Tension DC', type_champ='mesure', ordre=1)
+
+    def _palier(self):
+        """(clés, total) de « Cette semaine », tel que « moi » le sert."""
+        moi = preuves.prise_en_main_de(
+            self.accord, preuves.masques_de(self.company))
+        palier = next(
+            p for p in moi['paliers'] if p['cle'] == 'cette_semaine')
+        return [g['cle'] for g in palier['gestes']], palier['total']
+
+    def assertFiche(self, proposee):
+        cles, total = self._palier()
+        self.assertEqual('remplir_fiche' in cles, proposee, cles)
+        attendu = len([g for g in GESTES if g.palier == 'cette_semaine'])
+        self.assertEqual(total, attendu if proposee else attendu - 1)
+
+    def test_aucun_modele_ni_propose_ni_compte(self):
+        self._intervention()
+        self.assertFiche(False)
+
+    def test_reapparait_des_qu_un_modele_existe(self):
+        self._intervention()
+        self._modele('pose')
+        self.assertFiche(True)
+
+    def test_un_modele_d_un_autre_type_ne_suffit_pas(self):
+        self._intervention('pose')
+        self._modele('maintenance')
+        # Ni celle d'un collègue, ni une intervention annulée ne l'ouvrent.
+        self._intervention('maintenance', technicien=None, annulee=True)
+        self.assertFiche(False)
+
+    def test_modele_eteint_ou_sans_champ(self):
+        self._intervention('pose')
+        self._modele('pose', actif=False)
+        self.assertFiche(False)
+        FicheInterventionTemplate.objects.all().delete()
+        self._modele('pose', champ=False)
+        self.assertFiche(False)
+
+    def test_sans_intervention_un_modele_de_la_societe_suffit(self):
+        self.assertFiche(False)
+        self._modele('maintenance')
+        self.assertFiche(True)

@@ -8,12 +8,15 @@ hors réseau ne gardent en base que l'heure de réception.
 """
 from datetime import timedelta
 
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.onboarding.registre_gestes import GestePriseEnMain, declarer
 
 from .models import (
     ComponentSerial,
+    FicheInterventionTemplate,
+    Intervention,
     InterventionActivity,
     InterventionPreparation,
     MaterielConsommation,
@@ -21,6 +24,7 @@ from .models import (
     Reserve,
     SafetySignoff,
 )
+from .selectors_portee import _q_de_son_equipe
 
 
 def _preuve(user, le, quoi, intervention):
@@ -74,6 +78,21 @@ def _lire_fiche(user, depuis=None):
     return _preuve(user, note.created_at, 'Fiche remplie', note.intervention)
 
 
+def _fiche_offerte(user):
+    """B3-01 — la fiche n'est proposée que si un modèle actif, avec au moins un
+    champ, la rend remplissable : pour les types de SES interventions, ou, tant
+    qu'il n'en a aucune, pour un type quelconque de la société."""
+    miennes = Intervention.objects.filter(
+        Q(technicien=user) | _q_de_son_equipe(user),
+        company=user.company, annulee=False)
+    types = set(miennes.values_list('type_intervention', flat=True))
+    modeles = FicheInterventionTemplate.objects.filter(
+        company=user.company, actif=True, champs__isnull=False)
+    if types:
+        modeles = modeles.filter(type_intervention__in=types)
+    return modeles.exists()
+
+
 def _lire_photo(user, depuis=None):
     qs = PhotoChecklistMeta.objects.filter(
         company=user.company, attachment__uploaded_by=user,
@@ -113,12 +132,13 @@ def _lire_cloture(intervention=None, user=None, **_signal):
 
 
 def _geste(cle, palier, ordre, titre, pourquoi, se_coche_quand, module,
-           lire=None, preuve='fait'):
+           lire=None, preuve='fait', offert=None):
     return GestePriseEnMain(
         cle=cle, version=1, role='Technicien', palier=palier, ordre=ordre,
         droit='intervention_gerer', titre=titre, pourquoi=pourquoi,
         se_coche_quand=se_coche_quand, module=module, chemin='/ma-journee',
-        ancre=f'geste-{cle.replace("_", "-")}', preuve=preuve, lire=lire)
+        ancre=f'geste-{cle.replace("_", "-")}', preuve=preuve, lire=lire,
+        offert=offert)
 
 
 GESTES = declarer(
@@ -144,7 +164,8 @@ GESTES = declarer(
            'une photo du chantier est enregistrée', 'Chantier', _lire_photo),
     _geste('remplir_fiche', 'cette_semaine', 1, 'Remplir la fiche',
            'Le bureau a les mesures sans vous rappeler.',
-           'la fiche du chantier est remplie', 'Chantier', _lire_fiche),
+           'la fiche du chantier est remplie', 'Chantier', _lire_fiche,
+           offert=_fiche_offerte),
     _geste('scanner_series', 'cette_semaine', 2,
            'Scanner les numéros de série',
            'La garantie suit chaque panneau posé.',
