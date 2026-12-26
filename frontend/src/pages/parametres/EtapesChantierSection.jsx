@@ -9,7 +9,7 @@
 // enregistre ses propres données, sans le bouton « Enregistrer » global). Tout
 // le texte est en français ; les clés techniques restent en anglais.
 import { useEffect, useState } from 'react'
-import { useHasPermission, useIsAdmin } from '../../hooks/useHasPermission'
+import { useEstDirecteur } from '../../hooks/useHasPermission'
 import { Plus, Trash2, ChevronUp, ChevronDown, AlertCircle, Lock } from 'lucide-react'
 import installationsApi from '../../api/installationsApi'
 import { apiErrorMessage } from '../../lib/apiError'
@@ -38,11 +38,9 @@ const slugify = (s) => s.trim().toLowerCase()
 
 export default function EtapesChantierSection() {
   const { confirmDelete } = useConfirmDialog()
-  // Le Directeur (ou un compte admin hérité) peut configurer ; sinon lecture.
-  // Les deux hooks sont appelés inconditionnellement (règle des hooks).
-  const isDirecteur = useHasPermission(null, ['Directeur'])
-  const isAdmin = useIsAdmin()
-  const canEdit = isDirecteur || isAdmin
+  // Règle du serveur (`IsDirecteur` → `core.passe_outre.est_directeur`), lue par
+  // le hook commun : un Administrateur, refusé en 403, lit sans rien se voir offrir.
+  const canEdit = useEstDirecteur()
 
   const [stages, setStages] = useState([])
   const [loading, setLoading] = useState(true)
