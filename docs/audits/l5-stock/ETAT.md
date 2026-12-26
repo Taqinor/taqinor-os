@@ -14,6 +14,17 @@ Dernière écriture : 26/12/2026, session 2 (lots 1 et 2, serveur).
   Chantiers, même table des commandes).
 - Déploiement : jamais par ces sessions, geste de Reda.
 
+## Restes nommés du serveur (à planifier chez leurs propriétaires)
+- Qui ne lit pas un RIB peut encore en saisir un non vide ; décocher « fournisseur » sur un tiers rendrait son RIB lisible (lu, non testé) ;
+  les sous-traitants servent toujours téléphone, courriel et adresse à tout lecteur.
+- « Ne plus prévenir » est ignoré par `apps/reporting/views.py`, `apps/reporting/reports.py` et `apps/automation/signals.py`.
+- D'autres « disponible » hors du Stock : `installations/approvisionnement_lot`, `installations/field_services`, `ventes/views/bon_commande`.
+- Demandes d'achat trop ouvertes au Technicien (il voit toutes celles de la société, avec le fournisseur suggéré).
+- Un brouillon de réception avec plus de numéros que d'unités s'enregistre puis est refusé à la confirmation (test existant qui le fige).
+- Imports faits depuis l'ancien écran : ni listés ni annulables ; un doublon de nom passe si la référence manque d'un seul côté.
+- `generer-bcf-reappro` avec un fournisseur choisi met tous les besoins chez lui.
+- Supprimer un chantier « En cours » encore chargé (passe-outre du directeur) perd le lien « à rendre » ; le stock reste juste.
+
 ## Écrans (session front, 26/12/2026)
 « FIDÈLE » = capture à la taille de la planche, posée à côté d'elle, jugée par un relecteur NEUF (`banc/verdicts/`), sur les données simulées du banc.
 Les écrans ont ensuite été joués contre un vrai serveur jetable (données de démo, bureau et téléphone émulé) : les gestes et le stock y sont exacts,
@@ -22,13 +33,12 @@ les défauts d'écran trouvés sont corrigés. Pas encore essayé : un vrai tél
 | Planche | État au 26/12 | Branche |
 |---|---|---|
 | Coque, Plus | fusionnées (PR #1750, #1754) | main |
-| Main, Produits, Fiche, Achats, Mouvements, Inventaire, Numero, Demarrage | FIDÈLE | PR #1760, après le lot serveur 1 (fusionné, PR #1753) |
-| TelAccueil, TelAccueilTech, TelProduit, TelCharger, TelRendre, TelComptage, TelNumero | FIDÈLE | la même |
+| Main, Produits, Fiche, Achats, Mouvements, Inventaire, Numero, Demarrage | FIDÈLE | fusionnés le 26/12 (PR #1760) |
+| TelAccueil, TelAccueilTech, TelProduit, TelCharger, TelRendre, TelComptage, TelNumero | FIDÈLE | fusionnés le 26/12 (PR #1760) |
 | Reception, TelReception | FIDÈLE | `claude/l5-stock-ecrans-lot2`, après le lot serveur 2 (PR #1755) |
 | Frise d'un numéro, échange de numéro, avancement du démarrage, `envoi` d'un bon, relances, pose du jour | construits, joués sur un vrai serveur | `claude/l5-stock-ecrans-lot2` |
 
-Avant la fusion du lot 2, `/stock/recevoir` mène à l'écran de réception actuel, sur la commande demandée (`adresses/Reception.jsx`) ; le lot 2 remet
-la version `ParForme`. Un écran ne se livre jamais avant le lot serveur cité : un champ ignoré en silence montrerait du faux.
+Un écran ne se livre jamais avant le lot serveur cité : un champ ignoré en silence montrerait du faux.
 
 ### Choix pris par la session front, sans question à Reda (réversibles)
 - L'ancien catalogue complet reste ouvert à `/stock/catalogue` ; « Plus » y renvoie pour les outils non redessinés.
@@ -41,17 +51,6 @@ la version `ParForme`. Un écran ne se livre jamais avant le lot serveur cité :
 - Un brouillon de réception sans réseau reste sur l'appareil, un seul par commande ; il n'entre pas dans la file.
 - Un courriel dont la réponse s'est perdue ne se renvoie qu'avec un accord explicite.
 - Sur l'accueil, les poses du jour passent avant les livraisons.
-
-## Restes nommés du serveur (à planifier chez leurs propriétaires)
-- Qui ne lit pas un RIB peut encore en saisir un non vide ; décocher « fournisseur » sur un tiers rendrait son RIB lisible (lu, non testé) ;
-  les sous-traitants servent toujours téléphone, courriel et adresse à tout lecteur.
-- « Ne plus prévenir » est ignoré par `apps/reporting/views.py`, `apps/reporting/reports.py` et `apps/automation/signals.py`.
-- D'autres « disponible » hors du Stock : `installations/approvisionnement_lot`, `installations/field_services`, `ventes/views/bon_commande`.
-- Demandes d'achat trop ouvertes au Technicien (il voit toutes celles de la société, avec le fournisseur suggéré).
-- Un brouillon de réception avec plus de numéros que d'unités s'enregistre puis est refusé à la confirmation (test existant qui le fige).
-- Imports faits depuis l'ancien écran : ni listés ni annulables ; un doublon de nom passe si la référence manque d'un seul côté.
-- `generer-bcf-reappro` avec un fournisseur choisi met tous les besoins chez lui.
-- Supprimer un chantier « En cours » encore chargé (passe-outre du directeur) perd le lien « à rendre » ; le stock reste juste.
 
 **Correction de Reda (26/12, en cours de session), mot pour mot** : « when you said i want it an l5 you were wrong i
 wanted an l5 with multiple extra rounds of reasearch and enhancement before making the maquete ». Donc : plusieurs tours
