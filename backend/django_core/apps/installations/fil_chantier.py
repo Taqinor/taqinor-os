@@ -232,17 +232,17 @@ def _compteur_materiel(installation):
 
 def _nombre_documents(installation):
     """Pièces jointes non-image du chantier (les images sont les photos), plus
-    les documents que la page du client propose déjà (devis signé, reçu,
+    les documents que l'onglet liste (devis accepté, reçu de l'acompte,
     comptes rendus partagés)."""
     from django.contrib.contenttypes.models import ContentType
 
     from apps.records.models import Attachment
-    from .suivi_client import nombre_de_documents_du_client
+    from .documents_vente import nombre_de_documents
     pieces = (Attachment.objects
               .filter(company_id=installation.company_id, object_id=installation.id,
                       content_type=ContentType.objects.get_for_model(installation))
               .exclude(mime__startswith='image/').count())
-    return pieces + nombre_de_documents_du_client(installation)
+    return pieces + nombre_de_documents(installation)
 
 
 def fil_du_chantier(installation, user, page=1, taille=TAILLE_PAGE):

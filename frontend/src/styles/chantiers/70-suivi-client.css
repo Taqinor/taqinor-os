@@ -295,8 +295,7 @@
 .chantiers-v2 .ch-suivi__doc-nom .ch-suivi__quand { position: relative; display: inline-block; }
 .chantiers-v2 .ch-suivi__point { position: absolute; right: 100%; }
 /* ACHT1406 — l'action d'un document : couleur de lien de la maquette, sans
-   soulignement au repos. « Télécharger » et sa flèche pour un PDF ; « Ouvrir »
-   pour un compte rendu, qui est une page. */
+   soulignement au repos. « Ouvrir » : un compte rendu est une page. */
 .chantiers-v2 .ch-suivi__ouvrir { flex: none; display: flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; color: var(--ch-lien); }
 .chantiers-v2 .ch-suivi__vide { color: var(--ch-texte-3); }
 
@@ -373,9 +372,7 @@
   .chantiers-v2 .ch-suivi__carte { padding-top: 11px; padding-bottom: 10px; }
   .chantiers-v2 .ch-suivi__confirmer { gap: 6px; padding: 0 6px; }
   .chantiers-v2 .ch-suivi__appel { gap: 5px; padding: 0 9px; }
-  /* Passe 3 — « Reçu de l'acompte · 12 déc. » tient sur une ligne (la flèche redit « Télécharger ») et le
-     pied perd 12 px : à 360 × 740 il ne couvre plus cette ligne. */
-  .chantiers-v2 .ch-suivi__ouvrir > svg { display: none; }
+  /* Passe 3 — le pied perd 12 px : à 360 × 740 il ne couvre plus la dernière ligne des documents. */
   .chantiers-v2 .ch-suivi__contact { min-height: 56px; padding: 4px 16px; }
 }
 @media (max-width: 349px) {

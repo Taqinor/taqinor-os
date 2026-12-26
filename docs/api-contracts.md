@@ -296,6 +296,8 @@
     conflits:inconnu, debut:inconnu, fin:inconnu, totaux:objet
 - frontend/src/api/installationsApi.js :: getCrewTime -> /api/django/installations/interventions/<>/crew-time
     arrivee_site_le:inconnu, depart_depot_le:inconnu, duree_sur_site_min:inconnu, labour_jours:inconnu, retour_depot_le:inconnu, trajet_aller_min:inconnu
+- frontend/src/api/installationsApi.js :: getDocumentsVente -> /api/django/installations/chantiers/<>/documents-vente
+    documents:inconnu
 - frontend/src/api/installationsApi.js :: getEtapesChantier -> /api/django/installations/chantiers/<>/etapes
     etape_courante:inconnu, etapes:inconnu, installation:inconnu, reference:inconnu
 - frontend/src/api/installationsApi.js :: getInterventionPublique -> /api/django/public/installations/intervention/<>

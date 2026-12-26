@@ -545,26 +545,27 @@ class DureeEtDocumentsTests(SimpleTestCase):
             lus.return_value = {}
             self.assertEqual(_duree_jours(inst, mardi, mercredi), 2)
 
-    def test_l_apercu_annonce_les_documents_du_client_avant_son_lien(self):
+    def test_le_bureau_annonce_les_documents_de_la_vente_sans_lien_du_client(self):
+        """D-CHL5-47 — mêmes lignes pour tous ; l'adresse, au droit des montants."""
         from datetime import date
         from types import SimpleNamespace as N
         from unittest import mock
 
-        from apps.installations import suivi_client
+        from apps.installations import documents_vente
         inst = N(pk=68, company=None, devis_id=4, annule=False)
         vente = {'devis_id': 4, 'date_acceptation': None, 'acompte_le': date(2026, 12, 2)}
         with mock.patch('apps.ventes.selectors_portail.documents_du_chantier', return_value=vente), \
-                mock.patch('apps.installations.prochaine_action.voit_montants_vente', return_value=True), \
-                mock.patch.object(suivi_client, '_jeton_servi', return_value=None):
-            bureau = suivi_client._documents_de_la_vente(inst, None, None, '2026-12-01')
-            client = suivi_client._documents_de_la_vente(inst, None, 'abc', '2026-12-01')
+                mock.patch.object(documents_vente, '_etapes', return_value=(1, [{'date': '2026-12-01'}])), \
+                mock.patch.object(documents_vente, 'voit_montants_vente', side_effect=[True, False]):
+            bureau = documents_vente.documents_de_la_vente(inst)
+            technicien = documents_vente.documents_de_la_vente(inst)
             inst.annule = True
-            self.assertEqual(suivi_client._documents_de_la_vente(inst, None, None, None), [])
+            self.assertEqual(documents_vente.documents_de_la_vente(inst), [])
         self.assertEqual([(d['libelle'], d['date']) for d in bureau],
-                         [(d['libelle'], d['date']) for d in client])
+                         [(d['libelle'], d['date']) for d in technicien])
         self.assertEqual(len(bureau), 2)
-        self.assertEqual({d['url'] for d in bureau}, {None})
-        self.assertNotIn(None, {d['url'] for d in client})
+        self.assertEqual({d['url'] for d in technicien}, {None})
+        self.assertNotIn(None, {d['url'] for d in bureau})
 
 
 class MessagesDeReceptionTests(SimpleTestCase):
@@ -639,18 +640,14 @@ class MessagesDeReceptionTests(SimpleTestCase):
     def test_le_lien_du_dossier_est_un_lien_que_le_client_ouvre_deja(self):
         """D-CHL5-47 — jamais un document à montants sur un lien sans compte."""
         inst = SimpleNamespace(company_id=1, client_id=2)
-        a_montants, muet = [{'url': '/devis-signe/'}], [{'url': None}]
-        for acces, jeton, docs, attendu in (
-                (True, 'abc', a_montants, '/portail/client'),
-                (None, 'abc', a_montants, None),
-                (False, 'abc', muet, '/intervention/abc'),
-                (None, 'abc', [], '/intervention/abc'),
-                (None, None, [], None)):
+        for acces, jeton, attendu in (
+                (True, 'abc', '/portail/client'),
+                (None, 'abc', '/intervention/abc'),
+                (False, 'abc', '/intervention/abc'),
+                (None, None, None)):
             with mock.patch('apps.portail.selectors.acces_portail_client', return_value=acces), \
                     mock.patch('apps.installations.suivi_client._jeton_servi',
                                return_value=jeton), \
-                    mock.patch('apps.installations.suivi_client._documents_de_la_vente',
-                               return_value=docs), \
                     mock.patch('apps.installations.field_services.url_page_client',
                                side_effect=lambda chemin, _: chemin):
                 self.assertEqual(whatsapp_client._lien_du_dossier(inst, None), attendu)
@@ -855,11 +852,11 @@ class MessagesDuRejeuFinalTests(SimpleTestCase):
             sortis.return_value.values_list.return_value = []
             self.assertEqual(field_capture.references_sorties(cons), 0)
 
-    def test_la_fiche_compte_les_documents_de_la_page_du_client(self):
-        from apps.installations import suivi_client
-        with mock.patch.object(suivi_client, '_documents_de_la_vente', return_value=[{}, {}]), \
-                mock.patch.object(suivi_client, '_comptes_rendus', return_value=[{}]):
-            self.assertEqual(suivi_client.nombre_de_documents_du_client(None), 3)
+    def test_la_fiche_compte_les_documents_de_la_vente_et_les_comptes_rendus(self):
+        from apps.installations import documents_vente
+        with mock.patch.object(documents_vente, 'documents_de_la_vente', return_value=[{}, {}]), \
+                mock.patch.object(documents_vente, '_comptes_rendus', return_value=[{}]):
+            self.assertEqual(documents_vente.nombre_de_documents(None), 3)
 
 
 class SocieteDuLienTests(SimpleTestCase):
