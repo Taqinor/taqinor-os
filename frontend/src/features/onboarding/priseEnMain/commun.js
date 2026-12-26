@@ -97,6 +97,9 @@ export const chemin = (g) => g.chemin.replace(/\/:[^/]+/g, '')
 /* Ces gestes ne se font pas sur la fiche d'exemple : une décision ou un encaissement demandent un
    vrai client, et sans la fiche (`detourne`) il n'y a pas de visite à planifier. Ni bouton doré,
    ni « Y aller » : la phrase. */
+// Z24 A4-01 (K6) — ces deux gestes ne se prouvent que par l'écran réellement affiché
+// (`usePriseEnMain(…, cle)`) : un bouton qui y mène, ou ailleurs, n'envoie rien.
+export const preuveParEcran = (g) => g.cle === 'ouvrir_file_du_jour' || g.cle === 'ouvrir_ma_journee'
 export const surUnVraiClient = (g) => g.cle === 'noter_decision' || g.cle === 'encaisser_paiement'
   || (g.cle === 'planifier_visite' && !!g.detourne)
 export const PHRASE_VRAI_CLIENT = 'Ce geste se fera sur votre premier vrai client.'

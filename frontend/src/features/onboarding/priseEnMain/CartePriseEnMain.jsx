@@ -11,7 +11,7 @@ import { fuseauMaroc } from '../../../lib/dateLocale'
 import { remettrePlusTard, signalerOuverture } from './priseEnMainApi'
 import usePriseEnMain from './usePriseEnMain'
 import {
-  PHRASE_VRAI_CLIENT, decompte, estTechnicien, marquerFinVue, poserCarteDoree, surUnVraiClient,
+  PHRASE_VRAI_CLIENT, decompte, estTechnicien, marquerFinVue, poserCarteDoree, preuveParEcran, surUnVraiClient,
   useActionDoree, useFin,
 } from './commun'
 import { nomEcran } from './nomEcran'
@@ -60,7 +60,7 @@ function LienDore(props) {
 }
 const prenomDe = (nom) => nom.split(' ')[0]
 // Ouvrir l'écran d'un geste se signale ; un échec ne gêne pas la navigation.
-const ouvrir = (g) => () => { Promise.resolve(signalerOuverture(g.cle)).catch(() => {}) }
+const ouvrir = (g) => () => { if (!preuveParEcran(g)) Promise.resolve(signalerOuverture(g.cle)).catch(() => {}) }
 
 function detailDe(g, maintenant) {
   if (dejaSu(g)) {
