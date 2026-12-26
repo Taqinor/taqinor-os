@@ -93,11 +93,12 @@ class ArgentChantierTests(TestCase):
         pourcentage, ``cout`` dit d'où vient « dépensé à ce jour »."""
         from unittest import mock
         etat = {'prix_convenu_ttc': '62000.00', 'paye_ttc': '18600.00',
-                'reste_a_payer_ttc': '43400.00',
-                'prochaines_echeances': [{'cle': 'materiel', 'type': 'intermediaire',
-                                          'libelle': '40 % à la livraison du matériel',
-                                          'montant_ttc': '24800.00'}]}
-        with mock.patch('apps.ventes.selectors.etat_vente', return_value=etat):
+                'reste_a_payer_ttc': '43400.00'}
+        tranche = {'cle': 'materiel', 'libelle': '40 % à la livraison du matériel',
+                   'montant_ttc': '24800.00'}
+        with mock.patch('apps.ventes.selectors.etat_vente', return_value=etat), \
+                mock.patch('apps.ventes.selectors.prochaine_tranche_a_emettre',
+                           return_value=tranche):
             r = self._argent(self.directeur)
         self.assertEqual(r.status_code, 200, r.data)
         attendu = CONTRAT['exemple']
@@ -252,6 +253,32 @@ class ArgentChantierTests(TestCase):
 
     def test_f2_chantier_76_acompte_21000_encaisse_49000(self):
         self._deux_paiements('58333.33', '21000.00', '28000.00', '49000.00')
+
+    def _prochaine_echeance(self):
+        r = self._argent(self.directeur)
+        self.assertEqual(r.status_code, 200, r.data)
+        echeance = r.data['prochaine_echeance']
+        return echeance and (echeance['libelle'], echeance['pourcentage'],
+                             echeance['montant_ttc'], echeance['a_facturer'])
+
+    def test_l5_defaut_b_acompte_en_brouillon_reste_la_prochaine_echeance(self):
+        """Un acompte seulement en brouillon n'est pas passé : l'écran ne saute
+        pas à la livraison. Émis, il laisse la place à la tranche suivante."""
+        from apps.ventes.models import Facture
+        self._vendre('50000')
+        acompte = ('Acompte', 30, '18000.00', True)
+        self.assertEqual(self._prochaine_echeance(), acompte)
+        brouillon = Facture.objects.create(
+            company=self.company, devis=self.inst.devis, client=self.inst.devis.client,
+            type_facture='acompte', statut=Facture.Statut.BROUILLON, cle_tranche='acompte',
+            reference=f'FAC-B-{next(_seq)}', taux_tva=Decimal('20'),
+            montant_ht=Decimal('15000'), montant_tva=Decimal('3000'),
+            montant_ttc=Decimal('18000'))
+        self.assertEqual(self._prochaine_echeance(), acompte)
+        self.assertEqual(self._argent_servi(), ('18000.00', False, '0.00'))
+        Facture.objects.filter(pk=brouillon.pk).update(statut=Facture.Statut.EMISE)
+        self.assertEqual(self._prochaine_echeance(),
+                         ('Livraison du matériel', 40, '24000.00', True))
 
     def test_directeur_sans_prix_achat_voir_sans_cout(self):
         role = self.directeur.role

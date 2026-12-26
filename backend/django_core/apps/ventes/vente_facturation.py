@@ -819,6 +819,22 @@ def acomptes_des_ventes(rows) -> dict:
     return out
 
 
+def prochaine_tranche_a_emettre(devis):
+    """``{cle, libelle, montant_ttc}`` (montant en TEXTE) de la première
+    tranche pas encore ÉMISE de la vente ; ``None`` s'il n'y en a plus, ou pour
+    une version remplacée. Un acompte en BROUILLON reste la prochaine échéance :
+    ``prochaines_echeances`` (:func:`etat_vente`) le saute, car elle liste les
+    tranches encore à CRÉER."""
+    tete, _revision = _tete_de_vente(chaine_vente(devis))
+    if tete.pk != devis.pk:
+        return None
+    return next(({'cle': t['cle'], 'libelle': t['libelle'],
+                  'montant_ttc': _txt(t['montant_ttc'])}
+                 for t in plan_facturation(tete)['tranches']
+                 if t['statut'] in ('a_faire', STATUT_BROUILLON)
+                 and t['montant_ttc'] > 0), None)
+
+
 # ── Le lot d'une liste de devis (VNT68) ──────────────────────────────────────
 
 #: Factures chargées en lot : ce que ``_facture_etat`` et ``montant_du`` lisent.

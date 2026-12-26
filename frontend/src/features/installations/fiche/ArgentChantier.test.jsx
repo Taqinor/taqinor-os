@@ -45,6 +45,12 @@ describe('ACHT1203 — ArgentChantier', () => {
     expect(screen.getByText('à facturer')).toBeInTheDocument()
   })
 
+  it('défaut B — acompte seulement en brouillon : c’est lui, la prochaine échéance', () => {
+    const { container } = render(<ArgentChantier argent={variante('exemple_acompte_en_brouillon')} />)
+    expect(montant(container, 'Encaissé')).toMatch(/^Encaissé0 DH$/)
+    expect(container.textContent).toContain('Prochaine échéance : 30\u00a0% d\'acompte, à facturer.')
+  })
+
   it('sans clé cout aucune ligne de coût', () => {
     const { container } = render(<ArgentChantier argent={commercial} />)
     expect(container.querySelector('[data-cout]')).toBeNull()
