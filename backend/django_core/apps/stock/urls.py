@@ -38,6 +38,7 @@ from .views import (
 )
 
 from .views.negoce import NiveauxStockAssistantView  # STK3 (copilote vague 2)
+from .views.journal import JournalStockView
 from .views.panneau_par_defaut import (  # D-ACAL-169
     DefinirPanneauParDefautView, PanneauParDefautView, RetirerPanneauParDefautView,
 )
@@ -150,6 +151,7 @@ urlpatterns = [
          name='stock-simuler-capacite'),
     # NTWMS36 - interleaving : tache de prelevement sur le trajet retour.
     path('tache-retour/', tache_retour_view, name='stock-tache-retour'),
+    path('journal/', JournalStockView.as_view(), name='stock-journal'),
     # NTDST18 - catalogue B2B temps reel resolu pour un client (jamais de
     # prix d'achat) : donnee du futur portail client, pas d'ecran public ici.
     # headless: donnee du futur portail client B2B, aucun ecran ERP en face
