@@ -8,7 +8,8 @@ import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 
-const { coreApiMock, installationsApiMock } = vi.hoisted(() => ({
+const { coreApiMock, crmApiMock, installationsApiMock } = vi.hoisted(() => ({
+  crmApiMock: { getAssignableUsers: vi.fn() },
   coreApiMock: { utilisateurs: { list: vi.fn() } },
   installationsApiMock: {
     getInterventions: vi.fn(),
@@ -17,6 +18,7 @@ const { coreApiMock, installationsApiMock } = vi.hoisted(() => ({
   },
 }))
 vi.mock('../../../api/coreApi', () => ({ default: coreApiMock }))
+vi.mock('../../../api/crmApi', () => ({ default: crmApiMock }))
 vi.mock('../../../api/installationsApi', () => ({ default: installationsApiMock }))
 
 import EquipeTerrainHome from './EquipeTerrainHome'
@@ -77,6 +79,29 @@ describe('EquipeTerrainHome (NTMOB25)', () => {
     expect(screen.queryByText('Client hors équipe')).toBeNull()
     // Le nom du technicien de l'équipe est affiché sous l'intervention.
     expect(screen.getByText(/karim — Casablanca/)).toBeTruthy()
+  })
+
+  it('personne de rattaché : toutes les interventions servies, réaffectables aux comptes de terrain', async () => {
+    // Défaut attrapé (REV6A-03) : « tous techniciens : Aucune intervention », le serveur en servait six.
+    auth = { ...RESPONSABLE, permissions: [...RESPONSABLE.permissions, 'crm_voir'] }
+    coreApiMock.utilisateurs.list.mockResolvedValue({ data: [{ id: 13, username: 'autre', supervisor: 99 }] })
+    crmApiMock.getAssignableUsers.mockResolvedValue({ data: [{ id: 12, username: 'said', nom: 'Saïd Amrani' }] })
+    installationsApiMock.getInterventions.mockResolvedValue({
+      data: { results: [
+        { id: 1, technicien: 11, technicien_nom: 'Karim Alaoui', client_nom: 'Client A', peut_redater: true },
+        { id: 2, technicien: null, client_nom: 'Client B' },
+      ] },
+    })
+    const user = userEvent.setup()
+    renderPage()
+    expect(await screen.findByText('Client A')).toBeTruthy()
+    expect(screen.getByText('Client B')).toBeTruthy()
+    expect(screen.getByText('Karim Alaoui')).toBeTruthy()
+    expect(screen.getByText("Aujourd'hui, tous techniciens")).toBeTruthy()
+    expect(crmApiMock.getAssignableUsers).toHaveBeenCalledWith({ permission: 'intervention_gerer' })
+    await user.click(screen.getByLabelText("Réaffecter l'intervention 1"))
+    await user.click(await screen.findByRole('option', { name: 'Saïd Amrani' }))
+    expect(installationsApiMock.updateIntervention).toHaveBeenCalledWith(1, { technicien: 12 })
   })
 
   it('propose de réaffecter à un collègue de l\'équipe', async () => {
