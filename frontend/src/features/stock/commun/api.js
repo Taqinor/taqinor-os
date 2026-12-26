@@ -42,6 +42,7 @@ export const lectures = {
   frise: (params) => lire(`${S}/series/frise/`, params),
   comptages: (params) => lire(`${I}/sessions-comptage/`, params),
   comptage: (id) => lire(`${I}/sessions-comptage/${id}/`),
+  reclamations: () => toutesLesPages(`${S}/abimes-reception/?ouvert=true`),
 }
 
 /* Le journal filtré, en tableur (droit `stock_export`). */
@@ -72,6 +73,7 @@ export const adresses = {
   recevoir: (id) => `${S}/bons-commande-fournisseur/${id}/recevoir/`,
   photosReception: (id) => `${S}/receptions-fournisseur/${id}/photos/`,
   abimes: `${S}/abimes-reception/`,
+  reglerReclamation: (id) => `${S}/abimes-reception/${id}/regler/`,
   demander: `${I}/demandes-achat/demander/`, // « Demander au bureau », en un seul envoi (demander_au_bureau.json)
   liberer: (chantier) => `${I}/chantiers/${chantier}/promesses/liberer/`,
   promettre: (chantier) => `${I}/chantiers/${chantier}/promesses/reserver/`,

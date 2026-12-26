@@ -32,16 +32,18 @@ function aGarder(b) {
   }
 }
 
+const APERCU = { mode: 'creer', muet: true }
+
 /* L'aperçu ne détaille que 200 lignes : on lui redonne la suite jusqu'à ce que tout soit jugé. */
 async function apercu(fichier, tableur) {
-  const { data } = await importApi.dryRun(fichier, 'products', { mode: 'creer' })
+  const { data } = await importApi.dryRun(fichier, 'products', APERCU)
   const conflits = [...(data.conflits || [])]
   let suite = data
   let debut = 0
   while (suite.conflits_tronques && suite.conflits?.length) {
     debut += suite.conflits.at(-1).ligne
     const reste = fichierDepuis(tableur, debut, 'suite')
-    suite = (await importApi.dryRun(reste, 'products', { mode: 'creer' })).data
+    suite = (await importApi.dryRun(reste, 'products', APERCU)).data
     conflits.push(...(suite.conflits || []).map((c) => ({ ...c, ligne: c.ligne + debut })))
   }
   return { ...data, conflits }
@@ -51,7 +53,7 @@ async function apercu(fichier, tableur) {
 async function dejaAuCatalogue(brouillon, envoyees) {
   let nombre = 0
   for (let debut = 0; ;) {
-    const { data } = await importApi.dryRun(fichierCorrige(brouillon, envoyees.slice(debut), 'relu'), 'products', { mode: 'creer' })
+    const { data } = await importApi.dryRun(fichierCorrige(brouillon, envoyees.slice(debut), 'relu'), 'products', APERCU)
     nombre += (data.conflits || []).filter((c) => /^doublon/.test(c.raison)).length
     if (!data.conflits_tronques || !data.conflits?.length) return nombre
     debut += data.conflits.at(-1).ligne

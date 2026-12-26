@@ -9,6 +9,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import echantillon from '../../../../../backend/django_core/apps/stock/contract_samples/aujourdhui_stock.json'
 import envois from '../../../../../backend/django_core/apps/stock/contract_samples/envois_commande.json'
+import abimes from '../../../../../backend/django_core/apps/stock/contract_samples/reception_abimes.json'
 import guideStock from '../../../../../backend/django_core/apps/stock/contract_samples/demarrage_guide.json'
 import importApi from '../../../api/importApi'
 import stockApi from '../../../api/stockApi'
@@ -33,7 +34,7 @@ vi.mock('../../../api/stockApi', () => ({
 }))
 vi.mock('../commun/api', async (importe) => ({
   ...(await importe()),
-  lectures: { aujourdhui: vi.fn(), produit: vi.fn(), promis: vi.fn(), lieux: vi.fn(), compteurs: vi.fn(), demarrage: vi.fn(), seuils: vi.fn() },
+  lectures: { aujourdhui: vi.fn(), produit: vi.fn(), promis: vi.fn(), lieux: vi.fn(), compteurs: vi.fn(), demarrage: vi.fn(), seuils: vi.fn(), reclamations: vi.fn() },
   ecrire: vi.fn(),
 }))
 
@@ -84,6 +85,7 @@ beforeEach(() => {
   lectures.aujourdhui.mockResolvedValue(SERVI)
   lectures.produit.mockResolvedValue({ prix_achat: '620' })
   lectures.promis.mockResolvedValue({ lignes: [] })
+  lectures.reclamations.mockResolvedValue([])
   lectures.lieux.mockResolvedValue([{ id: 1, nom: 'Dépôt principal' }])
   lectures.compteurs.mockResolvedValue({ total: 0, seuil_a_definir: 0 })
   lectures.demarrage.mockResolvedValue({ ...GUIDE, imports: [] })
@@ -142,10 +144,90 @@ describe('Achats', () => {
   it('retours illisibles : la panne se dit et se relit, jamais une tuile tue', async () => {
     stockApi.getRetoursFournisseur.mockRejectedValue(PANNE)
     monterAchats()
-    const bloc = await screen.findByTestId('achats-pied-erreur')
+    const bloc = await screen.findByTestId('achats-retours-erreur')
     const appels = stockApi.getRetoursFournisseur.mock.calls.length
     await userEvent.click(within(bloc).getByRole('button', { name: 'Réessayer' }))
     await waitFor(() => expect(stockApi.getRetoursFournisseur.mock.calls.length).toBeGreaterThan(appels))
+  })
+})
+
+describe('Achats : la carte Réclamations', () => {
+  const R = abimes.reclamations.reponse_200.results[0]
+  const servir = (liste = [R], telephone = '0522000000') => {
+    lectures.reclamations.mockResolvedValue(liste)
+    stockApi.getBonsCommandeFournisseur.mockImplementation(() => page([BON]))
+    stockApi.getFournisseurs.mockImplementation(() => page([{ id: BON.fournisseur, nom: BON.fournisseur_nom, telephone }]))
+  }
+  const carte = () => within(screen.getByRole('region', { name: 'Réclamations' }))
+
+  it('la réclamation servie : fournisseur, quantité, photos, attente, numéros ; aucune relance inventée', async () => {
+    servir()
+    monterAchats()
+    expect(await screen.findByRole('heading', { name: 'Réclamations · 1 ouverte' })).toBeTruthy()
+    expect(carte().getByText(R.fournisseur)).toBeTruthy()
+    expect(carte().getByText('2 panneaux Jinko Tiger Neo 710 Wc, à part chez nous, 1 photo')).toBeTruthy()
+    expect(carte().getByText('On attend un remplacement depuis 20 jours')).toBeTruthy()
+    expect(carte().getByText(`N° ${R.numeros_serie[0]}`)).toBeTruthy()
+    expect(carte().queryByText(/Relancée/)).toBeNull()
+  })
+
+  it('« Relancer » : WhatsApp du fournisseur avec un message prêt, rien n’est dit envoyé ni écrit', async () => {
+    servir()
+    window.open = vi.fn()
+    monterAchats()
+    await userEvent.click(await screen.findByRole('button', { name: 'Relancer' }))
+    const lien = window.open.mock.calls[0][0]
+    expect(lien.startsWith('https://wa.me/212522000000?text=')).toBe(true)
+    expect(decodeURIComponent(lien)).toContain('Commande CF-0031 : 2 panneaux')
+    expect(carte().getByRole('status').textContent).toBe('WhatsApp est ouvert avec le message prêt.')
+    expect(etat.envoyer).not.toHaveBeenCalled()
+  })
+
+  it('sans numéro de téléphone : « Voir la commande »', async () => {
+    servir([R], '')
+    monterAchats()
+    const lien = await screen.findByRole('link', { name: 'Voir la commande' })
+    expect(lien.getAttribute('href')).toBe('/stock/bons-commande-fournisseur?ref=CF-0031')
+    expect(carte().queryByRole('button', { name: 'Relancer' })).toBeNull()
+  })
+
+  it('« Réglée » : demandé, puis clos par la route du serveur, et la liste se relit', async () => {
+    servir()
+    monterAchats()
+    await userEvent.click(await screen.findByRole('button', { name: 'Réglée' }))
+    expect(etat.envoyer).not.toHaveBeenCalled()
+    lectures.reclamations.mockResolvedValue([])
+    await userEvent.click(carte().getByRole('button', { name: 'Oui, réglée' }))
+    expect(etat.envoyer.mock.calls[0][0]).toMatchObject({ url: `/stock/abimes-reception/${R.id}/regler/`, corps: { clore: true }, gardable: false })
+    expect(etat.envoyer.mock.calls[0][0].cle).toBeTruthy()
+    expect(await screen.findByText('Aucune réclamation ouverte')).toBeTruthy()
+  })
+
+  it('plusieurs : la première, puis « Voir 1 autre » ; les retours à valider restent dits', async () => {
+    servir([R, { ...R, id: 15, fournisseur: 'Pompes du Sud', attente: 'a_decider' }])
+    stockApi.getRetoursFournisseur.mockImplementation(() => page([{ id: 1, statut: 'brouillon' }]))
+    monterAchats()
+    expect(await screen.findByRole('heading', { name: 'Réclamations · 2 ouvertes' })).toBeTruthy()
+    expect(carte().getByRole('link', { name: 'Voir' }).getAttribute('href')).toBe('/stock/retours-fournisseur')
+    expect(carte().getByText(/1 retour à valider/)).toBeTruthy()
+    await userEvent.click(carte().getByRole('button', { name: 'Voir 1 autre' }))
+    expect(carte().getByText('Remplacement ou avoir à décider, depuis 20 jours')).toBeTruthy()
+  })
+
+  it('aucune : la phrase', async () => {
+    monterAchats()
+    expect(await screen.findByText('Aucune réclamation ouverte')).toBeTruthy()
+  })
+
+  it('panne : dite dans la carte avec « Réessayer », jamais « aucune »', async () => {
+    lectures.reclamations.mockRejectedValue(PANNE)
+    monterAchats()
+    const c = within(await screen.findByRole('region', { name: 'Réclamations' }))
+    expect(await c.findByRole('alert')).toBeTruthy()
+    expect(screen.queryByText('Aucune réclamation ouverte')).toBeNull()
+    const avant = lectures.reclamations.mock.calls.length
+    await userEvent.click(c.getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(lectures.reclamations.mock.calls.length).toBeGreaterThan(avant))
   })
 })
 
@@ -197,6 +279,18 @@ describe('Démarrage', () => {
     monterDemarrage()
     choisir('x')
     expect(await screen.findByText("Ce fichier ne se lit pas. Essayez de l'enregistrer en .xlsx ou .csv.")).toBeTruthy()
+  })
+
+  it('l’aperçu demande de ne pas ajouter le message global à la phrase', async () => {
+    monterDemarrage()
+    choisir('nom;quantité\nRail;2\n')
+    await waitFor(() => expect(importApi.dryRun).toHaveBeenCalled())
+    expect(importApi.dryRun.mock.calls[0][2]).toMatchObject({ muet: true })
+    const reel = (await vi.importActual('../../../api/importApi')).default
+    const post = vi.spyOn((await vi.importActual('../../../api/axios')).default, 'post').mockResolvedValue({})
+    await reel.dryRun(fichier('a'), 'products', { muet: true })
+    expect(post.mock.calls[0][2]).toEqual({ suppressErrorToast: true })
+    post.mockRestore()
   })
 
   it('quantités à zéro et articles déjà au catalogue : dits avant d’écrire', async () => {

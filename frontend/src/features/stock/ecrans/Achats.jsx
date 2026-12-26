@@ -16,6 +16,7 @@ import Ecartees from './achats/Ecartees'
 import Envoi from './achats/Envoi'
 import EnRoute from './achats/EnRoute'
 import Pied from './achats/Pied'
+import Reclamations from './achats/Reclamations'
 import { avecAjout, avecBrouillon, chezLHabituel, lireAjouts, parArticle, sansArticles } from './achats/groupes'
 import { phraseEnvoi, raison } from './achats/donnees'
 import useAchats, { lireBons } from './achats/useAchats'
@@ -48,7 +49,7 @@ export default function Achats() {
   const [incertains, setIncertains] = useState({})
   const ecritsRef = useRef(new Map())
   const signales = useRef(new Set())
-  const { aujourdhui, bons, fournisseurs, retours, factures, details, relire } = useAchats({ voitPrix, ajouts: [...new Set([...ajouts.map((a) => a.id), ...retenus])] })
+  const { aujourdhui, bons, fournisseurs, retours, reclamations, factures, details, relire } = useAchats({ voitPrix, ajouts: [...new Set([...ajouts.map((a) => a.id), ...retenus])] })
 
   const jourServi = aujourdhui.donnees
   const auj = jourServi?.genere_le?.slice(0, 10) ?? todayLocalIso()
@@ -350,12 +351,15 @@ export default function Achats() {
                 <EnRoute key={b.id} bon={b} retard={retardDe(b)} commencee={jourServi?.livraisons?.some((l) => l.bon_commande_id === b.id && l.reception_commencee)} choisie={b.id === choisie} droits={droits} envoyer={envoyer} cleDe={cleDe} cleFinie={cleFinie} onChange={relire} auj={auj} contact={contacts.find((f) => f.id === b.fournisseur) ?? null} />
               ))}
             </section>
-            {(retours.erreur || (voitPrix && factures.erreur)) && (
+            {voitPrix && factures.erreur && (
               <div data-testid="achats-pied-erreur">
-                <EtatLecture erreur={retours.erreur || factures.erreur} relire={() => { retours.relire(); factures.relire() }} />
+                <EtatLecture erreur={factures.erreur} relire={factures.relire} />
               </div>
             )}
-            <Pied retours={retours.donnees} factures={voitPrix ? factures.donnees : null} bons={bons.donnees} fournisseurs={fournisseurs.donnees} auj={auj} />
+            <Pied factures={voitPrix ? factures.donnees : null} bons={bons.donnees} fournisseurs={fournisseurs.donnees} auj={auj}>
+              <Reclamations reclamations={reclamations} retours={retours} bons={servis} contacts={contacts} droits={droits}
+                envoyer={envoyer} cleDe={cleDe} cleFinie={cleFinie} />
+            </Pied>
           </>
         )}
       </aside>
