@@ -9,7 +9,7 @@ from django.utils import timezone
 from apps.installations import selectors_series_relevees as chantiers
 from apps.installations.nom_client import nom_personne
 from apps.installations.selectors_rangement import rangements_du_depot
-from apps.sav.selectors import equipements_du_numero
+from apps.sav.selectors_numeros import equipements_du_numero
 
 from .models import LigneGeste, LigneReceptionFournisseur, Produit, ReceptionFournisseur
 from .profil_article import poser_noms_courts
