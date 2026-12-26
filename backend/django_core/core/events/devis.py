@@ -93,6 +93,12 @@ devis_acceptation_annulee = django.dispatch.Signal()
 # comme devis_accepted, pour que ventes n'importe jamais crm directement.
 devis_sent = django.dispatch.Signal()
 
+# Émis quand une personne envoie À BLANC le devis de sa fiche d'exemple : rien
+# n'est parti. Arguments : devis, user. JAMAIS ``devis_sent`` : ses abonnés
+# (relances, étape du lead, publicité) n'ont ainsi rien à ignorer.
+# Seul abonné admis : la prise en main (``onboarding``), qui coche le geste.
+devis_exemple_envoye = django.dispatch.Signal()
+
 # Émis quand la conception 3D d'un devis est FINALISÉE (PV79) — création
 # depuis un calepinage (``from-layout``) ou resynchronisation réussie
 # (``sync-layout``). Arguments : devis, user.
@@ -157,7 +163,7 @@ conception_recalculee = django.dispatch.Signal()
 __all__ = [
     'devis_accepted',
     'devis_acceptation_annulee',
-    'devis_sent',
+    'devis_sent', 'devis_exemple_envoye',
     'layout_finalise',
     'devis_revise',
     'devis_refused',

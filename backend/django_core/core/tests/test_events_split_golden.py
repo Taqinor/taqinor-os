@@ -88,6 +88,8 @@ OWNER_MODULE = {
         # Décision fondateur 08/10/2026 — dés-acceptation (lead sorti de
         # « Signé »), émetteur ventes/domain/cycle_vie.annuler_acceptation.
         'devis_acceptation_annulee',
+        # PEM — l'envoi à blanc d'un devis d'exemple (seul abonné : onboarding).
+        'devis_exemple_envoye',
     ],
     # SPL288 — stock / achats. ``reception_fournisseur_annulee`` (ASTK55,
     # postérieur au plan) suit son émetteur stock/services.py.

@@ -774,15 +774,31 @@ class ChiffresTests(SocleExemple):
 DEVIS = '/api/django/ventes/devis/'
 
 
-class DevisAutoExempleTests(SocleExemple):
-    """A-11 — « Devis automatique » et le générateur sur la fiche d'exemple :
-    les mêmes boutons que sur une vraie fiche, pour son employé seul."""
+class SocleDevisExemple(SocleExemple):
+    """Un catalogue, et la fiche d'exemple de l'employé."""
 
     def setUp(self):
         super().setUp()
         from apps.ventes.tests.test_from_layout_endpoint import seed_catalogue
         seed_catalogue(self.company)
         self.creer()
+
+    def devis_d_essai(self):
+        from apps.ventes.models import Devis
+        rep = self.api.post(f'{DEVIS}auto/', {'lead': self.lead.pk},
+                            format='json')
+        self.assertEqual(rep.status_code, 201, rep.content)
+        return Devis.all_objects.get(pk=rep.json()['id'])
+
+    def gestes_faits(self):
+        rep = self.api.get('/api/django/onboarding/prise-en-main/moi/')
+        return {g['cle'] for palier in rep.json()['paliers']
+                for g in palier['gestes'] if g['etat'] == 'fait'}
+
+
+class DevisAutoExempleTests(SocleDevisExemple):
+    """A-11 — « Devis automatique » et le générateur sur la fiche d'exemple :
+    les mêmes boutons que sur une vraie fiche, pour son employé seul."""
 
     def test_devis_auto_actif_des_l_ouverture(self):
         """Point 3 — la fiche est semée complète : rien à saisir d'abord."""
@@ -942,3 +958,131 @@ class AppelSurExempleTests(SocleExemple):
         rep = autre.post(
             f'{LEADS}{self.lead.pk}/whatsapp-ouvert/', {}, format='json')
         self.assertEqual(rep.status_code, 404, rep.content)
+
+
+class EnvoiABlancTests(SocleDevisExemple):
+    """A3-04 — envoyer SON devis d'exemple : tout l'écran, et rien ne part."""
+
+    def setUp(self):
+        super().setUp()
+        from apps.ventes.models import Devis
+        self.devis = self.devis_d_essai()
+        self.vrai = Devis.objects.create(
+            company=self.company, created_by=self.employe, reference='DEV-1',
+            client=Client.objects.create(
+                company=self.company, nom='Vrai', telephone='+212661000001'))
+        self.url = f'{DEVIS}{self.devis.pk}/'
+
+    def references(self, api, **params):
+        corps = api.get(DEVIS, params).json()
+        return corps['count'], [d['reference'] for d in corps['results']]
+
+    def test_liste_pour_son_employe_seul(self):
+        essai = self.devis.reference
+        self.assertEqual(self.references(self.api, avec_exemple=1),
+                         (1, [essai, 'DEV-1']))
+        self.assertEqual(self.references(self.api), (1, ['DEV-1']))
+        self.assertEqual(
+            self.references(self.api, avec_exemple=1, q='DEV-1'),
+            (1, ['DEV-1']))
+        self.assertEqual(
+            self.references(self.api, avec_exemple=1, statut='envoye'), (0, []))
+        for user in (self.referent,
+                     self.compte('collegue', 'Commercial responsable')):
+            self.assertNotIn(essai, self.references(
+                self.api_de(user), avec_exemple=1)[1])
+
+    def test_apercu_sans_lien_ni_effet(self):
+        from apps.ventes.models import ShareLink
+        rep = self.api.post(f'{self.url}whatsapp-preview/', {}, format='json')
+        self.assertEqual(rep.status_code, 200, rep.content)
+        corps = rep.json()
+        self.assertIn(self.devis.reference, corps['message'])
+        self.assertIsNone(corps['wa_url'])
+        self.assertIsNone(corps['url'])
+        self.assertNotIn('http', corps['message'])
+        self.devis.refresh_from_db()
+        self.assertEqual(self.devis.statut, 'brouillon')
+        self.assertFalse(ShareLink.objects.filter(devis=self.devis).exists())
+
+    def trace(self):
+        """Tout ce qu'un envoi réel laisserait derrière lui."""
+        from apps.ventes.models import EmailLog, ShareLink
+        from apps.ventes.models import Devis
+        from apps.ventes.utils.references import next_reference
+        self.lead.refresh_from_db()
+        return {
+            'liens': ShareLink.objects.count(),
+            'courriels': EmailLog.objects.count(),
+            'notifications': Notification.objects.count(),
+            'etapes': sorted(RelanceEtape.objects.values_list(
+                'pk', 'statut', 'due_date', 'devis_id')),
+            'etape_du_lead': self.lead.stage,
+            'journal_du_lead': self.lead.activites.count(),
+            'numero': next_reference(Devis, 'DEV', self.company)}
+
+    def test_envoi_a_blanc_coche_le_geste_et_rien_ne_part(self):
+        from core.events import devis_sent
+        recu = mock.Mock()
+        devis_sent.connect(recu, weak=False)
+        self.addCleanup(devis_sent.disconnect, recu)
+        self.assertNotIn('envoyer_devis', self.gestes_faits())
+        avant = self.trace()
+        with mock.patch('apps.ventes.domain.envoi.mark_devis_sent') as reel, \
+                mock.patch('django.core.mail.message.EmailMessage.send') as mail, \
+                mock.patch('requests.sessions.Session.request') as reseau:
+            for _ in range(2):
+                rep = self.api.post(
+                    f'{self.url}envoyer-exemple/', {}, format='json')
+                self.assertEqual(rep.status_code, 200, rep.content)
+            for espion in (reel, mail, reseau):
+                espion.assert_not_called()
+        recu.assert_not_called()
+        self.assertEqual(self.trace(), avant)
+        self.devis.refresh_from_db()
+        self.assertEqual(rep.json()['devis_statut'], 'envoye')
+        self.assertEqual(self.devis.statut, 'envoye')
+        self.assertIsNotNone(self.devis.date_envoi)
+        self.assertEqual(self.devis.activites.filter(
+            body__contains='aucun message').count(), 1)
+        self.assertIn('envoyer_devis', self.gestes_faits())
+
+    def test_l_evenement_d_essai_n_a_que_la_prise_en_main(self):
+        """Aucun abonné réel (relances, CRM, publicité) n'écoute l'essai."""
+        from core.events import devis_exemple_envoye
+        self.assertEqual(
+            [cle[0] for cle, *_ in devis_exemple_envoye.receivers],
+            ['prise_en_main:devis_exemple_envoye'])
+
+    def test_un_vrai_devis_ne_s_envoie_pas_a_blanc(self):
+        rep = self.api.post(
+            f'{DEVIS}{self.vrai.pk}/envoyer-exemple/', {}, format='json')
+        self.assertEqual(rep.status_code, 409, rep.content)
+        self.vrai.refresh_from_db()
+        self.assertEqual(self.vrai.statut, 'brouillon')
+
+    def test_ni_le_referent_ni_un_collegue(self):
+        for user in (self.referent,
+                     self.compte('collegue', 'Commercial responsable')):
+            rep = self.api_de(user).post(
+                f'{self.url}envoyer-exemple/', {}, format='json')
+            self.assertEqual(rep.status_code, 404, rep.content)
+
+    def test_chaque_envoi_reel_reste_refuse(self):
+        """K22 — par canal, sur le brouillon puis sur « Envoyé »."""
+        from core.events import devis_sent
+        recu = mock.Mock()
+        devis_sent.connect(recu, weak=False)
+        self.addCleanup(devis_sent.disconnect, recu)
+        corps = {'envoyer-email': {'email': 'a@example.com'}}
+        avant = self.trace()
+        for _ in range(2):
+            for canal in ('whatsapp', 'share-link', 'envoyer-email',
+                          'pdf-partage', 'contacter-superieur'):
+                rep = self.api.post(f'{self.url}{canal}/',
+                                    corps.get(canal, {}), format='json')
+                self.assertEqual(rep.status_code, 409, (canal, rep.content))
+            self.api.patch(self.url, {'statut': 'envoye'}, format='json')
+            self.assertEqual(self.trace(), avant)
+            self.api.post(f'{self.url}envoyer-exemple/', {}, format='json')
+        recu.assert_not_called()

@@ -73,6 +73,10 @@ CATALOG = {
     'devis_sent': _e(
         'Un devis passe à « envoyé » (partage client).',
         ['devis', 'user', 'ancien_statut']),
+    'devis_exemple_envoye': _e(
+        "Le devis d'une fiche d'exemple est envoyé à blanc : rien ne part, "
+        'seule la prise en main coche le geste.',
+        ['devis', 'user']),
     'layout_finalise': _e(
         'La conception 3D d\'un devis est finalisée (création depuis un '
         'calepinage ou resynchronisation réussie) — aucun statut ne bouge.',

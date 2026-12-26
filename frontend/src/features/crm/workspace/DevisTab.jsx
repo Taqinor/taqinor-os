@@ -35,6 +35,7 @@ import {
 } from './devisTabLogique'
 import { libelleStatutDevis } from '../../ventes/devisStatuts'
 // NTCRM19 — badge de consultation de la salle de vente digitale (NTCRM17/18).
+import { estDevisExemple } from '../../../pages/ventes/devisList/devisListHelpers'
 import SalleVenteAnalyticsBadge from '../../../pages/crm/leads/SalleVenteAnalyticsBadge'
 // AGEN12 — les brouillons datés d'avant le dernier calcul de la fiche (conception servie).
 import { AVIS_BROUILLON_AVANT_CALCUL, useBrouillonsConception } from './useBrouillonsConception'
@@ -457,7 +458,15 @@ export default function DevisTab({
                   L'aperçu interne reste hors dialogue : il ne touche jamais le
                   ShareLink public, ce n'est pas un envoi. */}
               <div className="lw-context-devis-links">
-                {d.is_active !== false && (
+                {/* Exemple : l'envoi à blanc se fait depuis la liste des devis. */}
+                {estDevisExemple(d) && (
+                  <Button asChild size="sm">
+                    <Link to={`/ventes/devis?devis=${d.id}&envoyer=1`}>
+                      <Send size={14} aria-hidden="true" /> Envoyer au client
+                    </Link>
+                  </Button>
+                )}
+                {d.is_active !== false && !estDevisExemple(d) && (
                   <Button
                     type="button" size="sm" variant="default"
                     onClick={() => setEnvoiOuvert(d.id)}

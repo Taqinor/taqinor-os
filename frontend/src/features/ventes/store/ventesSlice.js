@@ -84,7 +84,7 @@ export const rafraichirDevis = createAsyncThunk('ventes/rafraichirDevis', async 
     dispatch(devisPatched(res.data))
     return res.data
   } catch {
-    // parametres-requete: page, page_size, q, statut_effectif, actifs, auteurs
+    // parametres-requete: page, page_size, q, statut_effectif, actifs, auteurs, avec_exemple
     dispatch(fetchDevis(getState()?.ventes?.devisRequete ?? undefined))
     return null
   }

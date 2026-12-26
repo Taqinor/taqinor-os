@@ -113,7 +113,7 @@ from .facturation import (
 from .devis import (
     devis_accepted, devis_acceptation_annulee, devis_sent, layout_finalise, devis_revise,
     devis_refused, devis_expired, document_pdf_generated, revision_abandonnee,
-    conception_recalculee,
+    conception_recalculee, devis_exemple_envoye,
 )
 from .stock import (
     reception_fournisseur_confirmee, reception_fournisseur_annulee, facture_fournisseur_creee,
@@ -149,7 +149,8 @@ __all__ = [
     'btp_visa_approuve', 'btp_dgd_finalise', 'payment_captured', 'document_produit',
     'facture_paid', 'paiement_rejete', 'facture_emise', 'facture_payee', 'facture_annulee',
     'bon_commande_cree', 'paiement_enregistre', 'avoir_cree', 'avoir_annule', 'devis_accepted',
-    'devis_acceptation_annulee', 'devis_sent', 'layout_finalise', 'devis_revise', 'devis_refused',
+    'devis_acceptation_annulee', 'devis_sent', 'devis_exemple_envoye',
+    'layout_finalise', 'devis_revise', 'devis_refused',
     'devis_expired', 'document_pdf_generated', 'reception_fournisseur_confirmee',
     'reception_fournisseur_annulee', 'retour_fournisseur_valide', 'bon_commande_fournisseur_annule',
     'facture_fournisseur_creee',

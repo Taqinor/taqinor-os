@@ -13,7 +13,7 @@ import {
   // APX17 — les signaux secondaires du statut passent dans un Popover.
   Popover, PopoverTrigger, PopoverContent, toast,
 } from '../../../ui/index.js'
-import { frenchError } from './devisListHelpers.js'
+import { estDevisExemple, frenchError } from './devisListHelpers.js'
 import { formatMAD, formatDateTime } from '../../../lib/format.js'
 // NTI18N12 — calendrier hégirien EN PLUS de la date grégorienne (jamais en
 // remplacement, jamais stocké), uniquement quand locale=ar ET la préférence
@@ -227,6 +227,7 @@ export default function DevisRow({ d, ctx }) {
             ne pas casser les tests U5 qui vérifient leur texte visible). */}
         <div className="text-sm font-semibold">
           {d.reference}
+          {estDevisExemple(d) && <Badge tone="info" className="ml-1.5">Exemple</Badge>}
           {d.version > 1 && (
             <Badge tone="primary" className="ml-1.5">v{d.version}</Badge>
           )}
@@ -540,7 +541,7 @@ export default function DevisRow({ d, ctx }) {
               le flux WhatsApp EXISTANT en mode rappel (aperçu-puis-clic, jamais
               d'envoi auto) + consigne la relance au chatter. N'apparaît que sur
               un devis « Envoyé ». */}
-          {d.statut === 'envoye' && d.is_active !== false && peutModifier && (
+          {d.statut === 'envoye' && d.is_active !== false && peutModifier && !estDevisExemple(d) && (
             <Button
               size="sm"
               variant="outline"

@@ -208,6 +208,7 @@ renouveler_devis = _revision.renouveler_devis
 RevisionError = _revision.RevisionError
 reviser_pour_la_conception = _revision.reviser_pour_la_conception
 mark_devis_sent = _envoi.mark_devis_sent
+envoyer_a_blanc = _envoi.envoyer_a_blanc
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -799,7 +800,7 @@ __all__ = [
     'lignes_de_variante',
     'log_supplier_email',
     'logger',
-    'mark_devis_sent',
+    'mark_devis_sent', 'envoyer_a_blanc',
     'marque_preferee',
     'metre_cable_dc',
     'metre_cable_dc_par_paires',

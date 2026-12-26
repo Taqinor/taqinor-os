@@ -14,6 +14,7 @@ from rest_framework import status
 from rest_framework.decorators import action
 from rest_framework.exceptions import APIException
 from rest_framework.response import Response
+from ..exemple_devis import est_reference_exemple
 from ..models import Devis
 from ..domain.envoi import exiger_contact_permis
 from ..domain.modifiabilite import ENVOYER
@@ -570,6 +571,7 @@ class DevisEnvoiActionsMixin:
         from ..utils.phone import normalize_phone_e164
         from ..utils.whatsapp import (
             build_single_devis_whatsapp, build_wa_url, devis_recipient_phone,
+            message_devis_exemple,
         )
 
         devis = self.get_object()
@@ -579,6 +581,13 @@ class DevisEnvoiActionsMixin:
         # d'emblée (sans écrire l'approbation implicite d'un admin).
         _exiger_remise_envoi(devis, request.user, enregistrer=False)
         phone = devis_recipient_phone(devis)
+        if est_reference_exemple(devis.reference):  # aucun lien créé
+            return Response({
+                'wa_url': None, 'phone': phone, 'url': None,
+                'message': message_devis_exemple(
+                    devis, request.data.get('langue') or 'fr'),
+                'message_relance': '', 'devis_statut': devis.statut,
+                'preview': True, 'gamme': None})
         if not normalize_phone_e164(phone):
             return Response(
                 # ENF11 — le numéro vient de la FICHE client, pas du corps :
@@ -604,6 +613,15 @@ class DevisEnvoiActionsMixin:
             # devis n'a pas de gamme sœur (modale inchangée).
             'gamme': _gamme_envoi_payload(devis),
         })
+
+    @extend_schema(request=None, responses=D.EnvoiExempleResponse)
+    @action(detail=True, methods=['post'], url_path='envoyer-exemple',
+            permission_classes=[IsResponsableOrAdmin])
+    def envoyer_exemple(self, request, pk=None):
+        """L'envoi À BLANC du devis de sa fiche d'exemple : rien ne part."""
+        from ..services import envoyer_a_blanc
+        devis = envoyer_a_blanc(devis=self.get_object(), user=request.user)
+        return Response({'devis_statut': devis.statut})
 
     @extend_schema(request=D.WhatsappRequest, responses=D.WhatsappResponse)
     @action(detail=True, methods=['post'], url_path='whatsapp',
