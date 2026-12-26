@@ -17,6 +17,8 @@ import logging
 
 from celery import shared_task
 
+from core.societes_essai import hors_societes_essai
+
 logger = logging.getLogger(__name__)
 
 CASABLANCA_TZ = 'Africa/Casablanca'
@@ -211,7 +213,7 @@ def rappel_rdv_j1(company_id=None, jours_cibles=None):
     wa_generes = 0
     emails_envoyes = 0
     traces = set()  # une seule trace par chantier et par balayage
-    societes = active_companies()  # ACHT51 — pas les suspendus
+    societes = hors_societes_essai(active_companies(), 'slug')  # ACHT51 — ni suspendus ni sociétés d'essai
     for company in (societes if company_id is None else societes.filter(pk=company_id)):
         jours = jours_cibles  # AMSG72 — reprise à l'ouverture : jours figés par le balayage
         if jours is None:

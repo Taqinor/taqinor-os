@@ -15,6 +15,8 @@ NOM DU LOGGER FIGÉ sur ``apps.ventes.services`` (comme ``cycle_vie``).
 """
 import logging
 
+from core.societes_essai import est_societe_essai
+
 logger = logging.getLogger("apps.ventes.services")
 
 
@@ -51,7 +53,7 @@ def _fire_capi_signed_quote(*, devis, ip=None, user_agent=''):
             getattr(devis, 'reference', '?'))
         return
 
-    if _est_un_avenant(devis):  # VNT52
+    if _est_un_essai(devis) or _est_un_avenant(devis):  # société d'essai, VNT52
         return
 
     from apps.crm.selectors import peut_contacter  # AMSG36 (D-AMSG-3)
@@ -194,6 +196,15 @@ def _marquer_conversion_emise(devis):
     attribution = (relu.etude_params or {}).get('attribution') or {}
     ecrire(relu, attribution={**attribution, MARQUEUR_CAPI: timezone.now().isoformat()})
     devis.refresh_from_db(fields=['etude_params'])
+
+
+def _est_un_essai(devis):
+    """Société d'essai : ses ventes sont fictives et sa référence peut être celle d'un vrai
+    devis (numérotation par société) — rien ne part vers le compte publicitaire réel."""
+    if not est_societe_essai(getattr(devis, 'company', None)):
+        return False
+    logger.info("CAPI SignedQuote non émis pour devis %s — société d'essai.", getattr(devis, 'reference', '?'))
+    return True
 
 
 def _est_un_avenant(devis):

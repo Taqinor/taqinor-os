@@ -50,3 +50,6 @@ VENTES_COMPTA_ACCOUNT_CODES_BY_COMPANY = {}
 # core.email_backends (AMSG61) : destinataires autorisés de l'enveloppe e-mail (virgules) ; vide = tous hors DEBUG.
 EMAIL_DESTINATAIRES_AUTORISES = [
     a.strip().lower() for a in os.environ.get('EMAIL_DESTINATAIRES_AUTORISES', '').split(',') if a.strip()]
+# core.societes_essai : slugs (virgules) des sociétés d'essai, sans envoi à Meta ni e-mail automatique ; vide = défaut.
+SOCIETES_ESSAI_SLUGS = [
+    s.strip() for s in (os.environ.get('SOCIETES_ESSAI_SLUGS') or 'taqinor-essai').split(',') if s.strip()]
