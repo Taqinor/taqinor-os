@@ -1384,14 +1384,12 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         produit_id = oa.id_corps(request, 'produit')  # liste/objet → 400, plus 500
         produit = get_produit_scoped(interv.company, produit_id) if produit_id else None
         from decimal import Decimal
-        justification = oa.texte_corps(request, 'justification')
-        pose_par_series.justification_exigee(cons, produit, justification)
         qte = _quantite_f11(request)  # (12, 2) : 1e15 → 500 ; AAPV52 entière
         ligne = ConsommationLigne.objects.create(
             company=interv.company, consommation=cons, produit=produit,
             designation=designation, quantite_prevue=Decimal('0'),
             quantite_utilisee=qte, hors_nomenclature=True,
-            justification=justification,
+            justification=pose_par_series.justification_exigee(cons, produit, oa.texte_corps(request, 'justification')),
             ordre=cons.lignes.count())
         return Response(ConsommationLigneSerializer(intervention_liens.ligne_ajoutee(ligne, request.user)).data,
                         status=status.HTTP_201_CREATED)

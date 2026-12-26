@@ -17,13 +17,13 @@ MESSAGE_SANS_NUMERO = (
 
 
 def justification_exigee(cons, produit, justification):
-    """D-CHL5-86 — 400 au champ quand un article compté sur ses séries
+    """D-CHL5-86 — la justification, ou 400 au champ quand un article compté sur ses séries
     s'ajoute à la main sans dire pourquoi."""
-    if produit is None or justification.strip():
-        return
-    if cons.lignes.filter(hors_nomenclature=False, produit=produit, quantite_source='series').exists():
+    if produit is not None and not justification.strip() and cons.lignes.filter(
+            hors_nomenclature=False, produit=produit, quantite_source='series').exists():
         from rest_framework.exceptions import ValidationError
         raise ValidationError({'justification': [MESSAGE_SANS_NUMERO]})
+    return justification
 
 
 def sans_numero(lignes):

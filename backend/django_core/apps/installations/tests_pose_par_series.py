@@ -171,7 +171,8 @@ class LigneSuivieSansBaseTests(SimpleTestCase):
         with self.assertRaises(ValidationError) as refus:
             pose_par_series.justification_exigee(cons, object(), '  ')
         self.assertIn('Justification obligatoire', str(refus.exception.detail['justification']))
-        pose_par_series.justification_exigee(cons, object(), 'étiquette arrachée')
+        self.assertEqual(
+            pose_par_series.justification_exigee(cons, object(), 'étiquette arrachée'), 'étiquette arrachée')
         pose_par_series.justification_exigee(cons, None, '')
         suivi = False
         pose_par_series.justification_exigee(cons, object(), '')
