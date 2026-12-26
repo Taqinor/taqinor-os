@@ -9089,7 +9089,7 @@ query_params:
   get /api/django/stock/incidents-qualite-fournisseur/: fournisseur gravite ordering page page_size produit resolu search
   get /api/django/stock/inventaire-sessions/: ordering page page_size search
   get /api/django/stock/inventaires-annuels/: ordering page page_size search
-  get /api/django/stock/journal/: date_max date_min emplacement export genre installation par produit search
+  get /api/django/stock/journal/: date_max date_min emplacement export genre installation page page_size par produit search
   get /api/django/stock/kits/: avec_disponibilite ordering page page_size search
   get /api/django/stock/kits/{id}/: avec_disponibilite
   get /api/django/stock/kits/{id}/composition-au/: date
@@ -9957,7 +9957,7 @@ query_params:
   get /api/v1/stock/incidents-qualite-fournisseur/: fournisseur gravite ordering page page_size produit resolu search
   get /api/v1/stock/inventaire-sessions/: ordering page page_size search
   get /api/v1/stock/inventaires-annuels/: ordering page page_size search
-  get /api/v1/stock/journal/: date_max date_min emplacement export genre installation par produit search
+  get /api/v1/stock/journal/: date_max date_min emplacement export genre installation page page_size par produit search
   get /api/v1/stock/kits/: avec_disponibilite ordering page page_size search
   get /api/v1/stock/kits/{id}/: avec_disponibilite
   get /api/v1/stock/kits/{id}/composition-au/: date
