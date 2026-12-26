@@ -6,6 +6,7 @@ import { Provider } from 'react-redux'
 import { MemoryRouter } from 'react-router-dom'
 import { configureStore } from '@reduxjs/toolkit'
 import api from '../api/axios'
+import { Component as Reporting } from './Reporting.jsx'
 import { exempleContrat } from '../test/fixtures/contractSamples'
 import {
   Component as Dashboard,
@@ -27,7 +28,7 @@ vi.mock('../api/tachesApi', async (importOriginal) => ({
 }))
 vi.mock('../api/axios', () => ({ default: { get: vi.fn(() => Promise.resolve({ data: [] })), post: vi.fn(() => Promise.resolve({ data: {} })) } }))
 vi.mock('../api/ventesApi', () => ({ default: { getDashboardQuoteToCash: vi.fn(() => Promise.resolve({ data: {} })) } }))
-vi.mock('../api/reportingApi', () => ({ default: { getDashboard: vi.fn(() => Promise.resolve({ data: {} })) } }))
+vi.mock('../api/reportingApi', async (importOriginal) => ({ default: { ...(await importOriginal()).default, getDashboard: vi.fn(() => Promise.resolve({ data: {} })) } }))
 vi.mock('../components/ActivityFeedWidget', () => ({ default: () => null }))
 vi.mock('../components/MesEquipesCard', () => ({ default: () => null }))
 vi.mock('../components/ApprobationsAttentionCard', () => ({ default: () => null }))
@@ -337,5 +338,32 @@ describe('Dashboard : ni appel refusé d\'avance, ni faux zéro', () => {
     const tuiles = [{ label: 'a' }, { label: 'b', lecture: 'crm' }, { label: 'c', lecture: 'ventes' }]
     expect(tuilesLisibles(tuiles, { crm: true }).map((t) => t.label)).toEqual(['a', 'b'])
     expect(tuilesLisibles(undefined)).toEqual([])
+  })
+})
+
+/* Le serveur sert `kpis.valeur_stock: null` à un compte sans le droit aux montants du stock
+   de la société : la tuile est absente, jamais « — » ni « 0 DH ». */
+const monterReporting = (valeurStock) => {
+  const contrat = exempleContrat('reporting', 'dashboard')
+  const data = { ...contrat, kpis: { ...contrat.kpis, valeur_stock: valeurStock } }
+  const store = configureStore({
+    reducer: {
+      auth: (s = { user: { id: 1 }, role: 'normal', role_nom: 'Commercial', permissions: ['ventes_voir', 'ventes_creer', 'reporting_voir'] }) => s,
+      reporting: (s = { data, loading: false, error: null }) => s,
+      parametres: (s = { profile: null }) => s,
+    },
+  })
+  return render(<Provider store={store}><MemoryRouter><Reporting /></MemoryRouter></Provider>)
+}
+
+describe('Reporting — valeur du stock selon le droit', () => {
+  it('servie : la tuile s\'affiche', () => {
+    monterReporting(310000)
+    expect(screen.getByText('Valeur du stock')).toBeInTheDocument()
+  })
+  it('retirée par le serveur (null) : aucune tuile, les autres restent', () => {
+    monterReporting(null)
+    expect(screen.queryByText('Valeur du stock')).toBeNull()
+    expect(screen.getByText('Clients actifs')).toBeInTheDocument()
   })
 })

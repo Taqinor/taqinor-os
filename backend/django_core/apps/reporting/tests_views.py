@@ -3,15 +3,24 @@
 Couvre le bucketing du CA mensuel : 12 mois calendaires distincts finissant
 ce mois (pas de dérive ni de saut/duplication de mois — bug i*30 jours).
 """
+import io
 from datetime import date
+from decimal import Decimal
+from types import SimpleNamespace
+from unittest import mock
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
+from openpyxl import load_workbook
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from authentication.models import Company
+from apps.reporting.services import lit_la_valeur_du_stock
 from apps.reporting.views import _ca_mensuel
+from apps.roles.models import Role
+from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
+from apps.stock.models import Produit
 from apps.ventes.models import Facture
 
 User = get_user_model()
@@ -279,3 +288,94 @@ class AdoptionToursIssueTest(TestCase):
         self.assertEqual(
             kpis_onboarding_internes()['fin_vs_passe_raison'],
             RAISON_FIN_VS_PASSE)
+
+
+URL_DASHBOARD = '/api/django/reporting/dashboard/'
+ROLES_LIVRES = dict(CANONICAL_SYSTEM_ROLES)
+
+#: Rôle livré -> lit-il la valeur du stock de la société ?
+LIT_LA_VALEUR_DU_STOCK = {
+    'Directeur': True,
+    'Commercial responsable': True,
+    'Admin Ventes': True,
+    'Commercial': False,          # borné à ses propres chiffres
+    'Commercial terrain': False,  # aucun code du stock
+    'Technicien': False,          # pas les prix de vente
+    'Technicien responsable': False,
+    'Admin RH': False,
+}
+
+
+class TestValeurStockRegleParProfil(SimpleTestCase):
+    """La règle seule, sur les codes des rôles livrés, sans base."""
+
+    def _compte(self, codes, **champs):
+        valeurs = dict(
+            pk=1, is_authenticated=True, is_superuser=False,
+            is_admin_role='roles_gerer' in codes, role_id=1,
+            role=SimpleNamespace(permissions=list(codes)),
+            can_view_sale_prices='prix_vente_voir' in codes)
+        return SimpleNamespace(**{**valeurs, **champs})
+
+    def _lit(self, user):
+        with mock.patch('core.scoping.subtree_user_ids', return_value={1}):
+            return lit_la_valeur_du_stock(user)
+
+    def test_chaque_role_livre(self):
+        for nom, attendu in LIT_LA_VALEUR_DU_STOCK.items():
+            with self.subTest(role=nom):
+                self.assertIs(self._lit(self._compte(ROLES_LIVRES[nom])), attendu)
+
+    def test_un_droit_manquant_suffit_a_refuser(self):
+        self.assertTrue(self._lit(self._compte(['stock_voir', 'prix_vente_voir'])))
+        self.assertFalse(self._lit(self._compte(['stock_voir'])))
+        self.assertFalse(self._lit(self._compte(['prix_vente_voir'])))
+        self.assertFalse(self._lit(self._compte(
+            ['stock_voir', 'prix_vente_voir', 'records_scope_soi'])))
+
+    def test_compte_herite_sans_role_fin_inchange(self):
+        self.assertTrue(self._lit(self._compte(
+            [], role_id=None, role=None, can_view_sale_prices=True)))
+
+
+class TestValeurStockServieParProfil(TestCase):
+    """La réponse servie (JSON et classeur) à chaque profil admis sur la route."""
+
+    def setUp(self):
+        self.company = Company.objects.create(nom='Valeur stock Co', slug='valeur-stock-co')
+        Produit.objects.create(
+            company=self.company, nom='Panneau', sku='PAN-VS',
+            prix_vente=Decimal('200'), quantite_stock=10)
+
+    def _api(self, nom, codes):
+        role = Role.objects.create(company=self.company, nom=nom, permissions=list(codes))
+        user = User.objects.create_user(
+            username=f'vs-{nom}', password='x', company=self.company, role=role)
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+        return api
+
+    def test_json_par_profil(self):
+        for nom, valeur in (('Directeur', 2000.0), ('Commercial responsable', 2000.0),
+                            ('Admin Ventes', 2000.0), ('Commercial', None)):
+            with self.subTest(role=nom):
+                rep = self._api(nom, ROLES_LIVRES[nom]).get(URL_DASHBOARD)
+                self.assertEqual(rep.status_code, 200, rep.data)
+                self.assertEqual(rep.data['kpis']['valeur_stock'], valeur)
+
+    def test_technicien_refuse_sur_la_route(self):
+        self.assertEqual(self._api('Technicien', ROLES_LIVRES['Technicien']).get(URL_DASHBOARD).status_code, 403)
+
+    def test_classeur_sans_la_ligne_pour_un_compte_borne(self):
+        """Un Commercial à qui on accorde l'export n'y retrouve pas la valeur."""
+        for nom, codes, presente in (
+                ('Commercial exportateur', [*ROLES_LIVRES['Commercial'], 'reporting_export'], False),
+                ('Directeur', ROLES_LIVRES['Directeur'], True)):
+            with self.subTest(role=nom):
+                rep = self._api(nom, codes).get(URL_DASHBOARD, {'export': 'xlsx'})
+                self.assertEqual(rep.status_code, 200)
+                corps = b''.join(rep.streaming_content) if rep.streaming else rep.content
+                libelles = [ligne[1] for ligne in load_workbook(
+                    io.BytesIO(corps)).active.iter_rows(values_only=True)]
+                self.assertIn('Clients actifs', libelles)
+                self.assertEqual('Valeur du stock (DH)' in libelles, presente)
