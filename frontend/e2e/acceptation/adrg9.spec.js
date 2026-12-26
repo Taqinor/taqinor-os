@@ -693,7 +693,7 @@ sortie(p.pk)`)
     // l'aperçu, et aucun prix d'achat actuel nulle part à l'écran.
     const pc = await ecranDe(page, suivi, testInfo, cr)
     for (const passeRe of ['', 'relu après rechargement : ']) {
-      if (passeRe) await pc.reload(); else await ouvrir(pc, '/stock', /\/stock\/produits\/?$/)
+      if (passeRe) await pc.reload(); else await ouvrir(pc, '/stock/catalogue', /\/stock\/produits\/?$/)
       await pc.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => undefined)
       await expect(pc.getByRole('button', { name: 'Importer', exact: true }), `${passeRe}Commercial responsable : pas de « Importer »`).toHaveCount(0)
       expect(await pc.locator('body').innerText(), `${passeRe}Commercial responsable : aucun prix d'achat actuel affiché`).not.toContain('9017')
@@ -703,7 +703,7 @@ sortie(p.pk)`)
     // des écrasements n'est pas dessinée — l'aperçu = la réponse dry-run que l'écran reçoit + le tableau des lignes du
     // fichier. Les deux sont relus.
     async function apercu(p, c) {
-      await ouvrir(p, '/stock', /\/stock\/produits\/?$/)
+      await ouvrir(p, '/stock/catalogue', /\/stock\/produits\/?$/)
       await p.getByRole('button', { name: 'Importer', exact: true }).first().click()
       const [rep] = await Promise.all([
         p.waitForResponse((x) => /\/imports\/dry-run\/$/.test(new URL(x.url()).pathname), V),

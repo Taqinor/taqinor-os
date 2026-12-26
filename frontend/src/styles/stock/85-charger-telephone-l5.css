@@ -1,0 +1,74 @@
+/* Stock L5 — charger-telephone, et ce que « Charger » et « Rendre » partagent (préfixe st-geste). */
+.stock-l5 .st-geste { display: flex; flex-direction: column; height: calc(100vh - 64px); height: calc(100dvh - 64px - env(safe-area-inset-bottom)); color: var(--st-texte); }
+.stock-l5 .st-geste .st-tete { flex: none; align-items: center; height: 64px; margin-top: 12px; padding: 0 16px; }
+.stock-l5 .st-geste .st-tete h1 { font: 700 20px/26px var(--st-titre); letter-spacing: -0.015em; }
+.stock-l5 .st-geste .st-tete__retour { box-shadow: inset 0 0 0 1px rgba(12, 19, 53, 0.16), 0 2px 6px rgba(12, 19, 53, 0.05); }
+.stock-l5 .st-geste .st-tete__retour svg { width: 24px; height: 24px; }
+.stock-l5 .st-geste__lieu { font-size: 15px; font-weight: 600; line-height: 20px; }
+.stock-l5 .st-geste__quand { font-size: 13px; line-height: 18px; color: var(--st-texte-2); }
+.stock-l5 .st-geste > .st-envoi { flex: none; height: 24px; margin-top: 6px; padding: 0 16px; font-size: 13px; line-height: 24px; }
+.stock-l5 .st-geste__defile { flex: 1; min-height: 0; margin-top: 8px; overflow-y: auto; }
+.stock-l5 .st-geste__pied { flex: none; position: relative; border-radius: 22px 22px 0 0; background: var(--st-surface); box-shadow: 0 -8px 24px rgba(12, 19, 53, 0.09); text-align: center; }
+.stock-l5 .st-geste__pied > strong { position: absolute; left: 16px; right: 16px; font-size: 15px; font-weight: 600; line-height: 20px; }
+.stock-l5 .st-geste__pied > .st-bouton--or { position: absolute; left: 16px; right: 16px; bottom: 12px; gap: 10px; min-height: 56px; font-size: 15px; }
+
+.stock-l5 .st-cha__avance { flex: none; display: flex; align-items: center; justify-content: space-between; height: 48px; margin-top: 8px; padding: 0 16px; }
+.stock-l5 .st-cha__avance strong { display: block; font-size: 15px; line-height: 20px; }
+.stock-l5 .st-cha__barre { display: flex; gap: 3px; width: 128px; height: 6px; margin-top: 8px; }
+.stock-l5 .st-cha__barre > span { flex: 1; border-radius: 3px; background: rgb(217 214 204); }
+.stock-l5 .st-cha__barre > span[data-fait='true'] { background: var(--st-ok); }
+.stock-l5 .st-cha__avance .st-bouton { width: 176px; height: 48px; gap: 8px; border-radius: 14px; font-size: 15px; font-weight: 600; }
+.stock-l5 .st-cha__liste { margin: 0; padding: 0; list-style: none; min-height: 100%; background: var(--st-surface); box-shadow: 0 8px 24px rgba(12, 19, 53, 0.07), 0 1px 2px rgba(12, 19, 53, 0.06); }
+.stock-l5 .st-cha__ligne { box-sizing: border-box; display: flex; align-items: center; min-height: 72px; padding: 0 16px; border-top: 1px solid rgba(12, 19, 53, 0.09); }
+.stock-l5 .st-cha__ligne:first-child { border-top: 0; }
+.stock-l5 .st-cha__nom { display: flex; flex: 1; flex-direction: column; justify-content: center; min-width: 0; min-height: 48px; margin-left: 8px; text-decoration: none; }
+.stock-l5 .st-cha__nom > strong { font-size: 15px; font-weight: 700; line-height: 18px; color: var(--st-texte); }
+.stock-l5 .st-cha__nom > span { margin-top: 1px; font-size: 13px; line-height: 17px; color: var(--st-texte-3); }
+.stock-l5 .st-cha__nom > span.st-cha__manque { color: var(--st-manque); font-weight: 600; }
+.stock-l5 .st-cha__qte { flex: none; width: 64px; height: 48px; margin-left: 10px; padding: 0; border: 1.5px solid rgb(154 160 187); border-radius: 12px; background: var(--st-surface); font: 700 18px/45px var(--st-titre); letter-spacing: -0.01em; color: var(--st-texte); }
+.stock-l5 .st-cha__qte small { margin-left: 3px; font: 600 13px var(--st-police); color: var(--st-texte-2); }
+.stock-l5 .st-cha__etat { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 84px; height: 48px; margin-left: 8px; padding: 0; border: 1.5px solid var(--st-texte-2); border-radius: 12px; background: var(--st-surface); font: 600 15px/18px var(--st-police); letter-spacing: -0.02em; color: var(--st-texte); white-space: nowrap; }
+.stock-l5 .st-cha__etat[aria-pressed='true'] { gap: 1px; border: 1px solid rgba(30, 122, 87, 0.3); background: var(--st-ok-fond); font-weight: 700; letter-spacing: 0; color: rgb(23 102 74); }
+.stock-l5 .st-cha__rond { box-sizing: border-box; width: 14px; height: 14px; margin: 1px 0; border: 1.8px solid var(--st-texte-2); border-radius: 50%; }
+.stock-l5 .st-cha__serie { box-sizing: border-box; display: flex; align-items: flex-start; gap: 8px; height: 52px; padding: 0 16px; }
+.stock-l5 .st-cha__serie > * { position: relative; top: -4px; }
+.stock-l5 .st-cha__serie > span { flex: 1; display: flex; flex-direction: column; justify-content: center; height: 48px; font-size: 13px; line-height: 17px; color: var(--st-texte-2); white-space: nowrap; }
+.stock-l5 .st-cha__serie strong { font-size: 15px; color: var(--st-texte); }
+.stock-l5 .st-cha__serie .st-bouton { min-width: 0; height: 48px; min-height: 48px; gap: 8px; padding: 0; border-radius: 14px; font-size: 15px; font-weight: 600; line-height: 17px; white-space: normal; }
+.stock-l5 .st-cha__serie .st-bouton:nth-of-type(1) { flex: 0 1 180px; }
+.stock-l5 .st-cha__serie .st-bouton:nth-of-type(2) { flex: 0 1 118px; }
+.stock-l5 .st-cha__outils { flex: none; display: flex; gap: 8px; height: 48px; margin: 8px 0; padding: 0 16px; }
+.stock-l5 .st-cha__outils .st-bouton { flex: 1; height: 48px; gap: 8px; padding: 0; border-radius: 14px; font-size: 15px; font-weight: 600; }
+.stock-l5 .st-cha__pied { height: 134px; }
+.stock-l5 .st-cha__pied > strong { top: 12px; font-weight: 700; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.stock-l5 .st-cha__pied > span { position: absolute; top: 32px; left: 16px; right: 16px; font-size: 13px; line-height: 18px; color: var(--st-texte-3); }
+.stock-l5 .st-cha__pied > span .st-bouton { min-height: 48px; margin-top: -15px; }
+.stock-l5 .st-cha__pied > .st-bouton--or { bottom: 16px; }
+/* Refus : le pied s'empile et grandit, la raison ne passe jamais sous le bouton. */
+.stock-l5 .st-cha__pied--alerte { height: auto; display: flex; flex-direction: column; gap: 8px; padding: 12px 16px 16px; }
+.stock-l5 .st-cha__pied.st-cha__pied--alerte > * { position: static; flex: none; overflow: visible; white-space: normal; }
+
+.stock-l5 .st-choix__liste { display: flex; flex-direction: column; gap: 8px; margin: 0 16px 16px; padding: 0; list-style: none; }
+.stock-l5 .st-choix__liste a { display: flex; flex-direction: column; justify-content: center; min-height: 56px; padding: 10px 16px; border-radius: 16px; background: var(--st-surface); box-shadow: var(--st-ombre); color: var(--st-texte); text-decoration: none; }
+.stock-l5 .st-choix__liste strong { font-size: 15px; }
+.stock-l5 .st-choix__liste span { font-size: 13px; color: var(--st-texte-2); }
+.stock-l5 .st-choix h2 { margin: 8px 16px; font-size: 15px; }
+
+.stock-l5 .st-fait { display: flex; flex-direction: column; gap: 10px; padding: 24px 16px; font-size: 15px; overflow-y: auto; }
+.stock-l5 .st-fait p { margin: 0; }
+.stock-l5 .st-fait__titre { display: flex; align-items: center; gap: 10px; font-size: 17px; }
+.stock-l5 .st-fait__titre svg { color: var(--st-ok); }
+.stock-l5 .st-fait .st-bouton { min-height: 48px; }
+.stock-l5 .st-fait .st-bouton--lien { min-width: 48px; }
+
+.stock-l5 .st-volet { position: fixed; inset: 0; z-index: var(--z-modal, 1000); display: flex; flex-direction: column; justify-content: flex-end; text-align: left; }
+.stock-l5 .st-volet__fond { position: absolute; inset: 0; background: rgba(12, 19, 53, 0.45); }
+.stock-l5 .st-volet__corps { position: relative; display: flex; flex-direction: column; gap: 10px; max-height: 85dvh; overflow-y: auto; padding: 14px 16px 16px; border-radius: 22px 22px 0 0; background: var(--st-surface); }
+.stock-l5 .st-volet__corps .st-bouton { flex: none; min-height: 48px; }
+.stock-l5 .st-volet__tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.stock-l5 .st-volet__tete h2 { margin: 0; font-size: 17px; }
+.stock-l5 .st-volet__phrase { margin: 0; font-size: 15px; }
+.stock-l5 .st-volet__champ { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.stock-l5 .st-volet__champ input { height: 48px; padding: 0 12px; border: 1.5px solid var(--st-contour-fort); border-radius: 12px; font-size: 16px; }
+.stock-l5 .st-volet__liste { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.stock-l5 .st-volet__liste .st-bouton { width: 100%; }

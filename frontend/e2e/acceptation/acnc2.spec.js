@@ -859,7 +859,7 @@ sortie(True)`))
   const MSG_ECRITURE = "La réponse n'est pas arrivée : l'action a peut-être abouti. Vérifiez avant de recommencer."
   const MSG_LECTURE = 'Le serveur met plus de temps que prévu à répondre. Réessayez dans un instant.'
   suivi.attendre(/\/api\/django\/stock\/mouvements\/$/, 'reseau')
-  await page.goto('/stock/mouvements')
+  await page.goto('/stock/mouvements/detail')
   await page.getByRole('button', { name: 'Saisir mouvement' }).click({ timeout: 60_000 })
   const dlg = page.getByRole('dialog')
   await dlg.locator('#mv-produit').click()

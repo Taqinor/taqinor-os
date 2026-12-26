@@ -1,0 +1,36 @@
+/* Stock L5 — pièces communes (features/stock/commun/Pieces.jsx). */
+.stock-l5 .st-etat { margin: 0; padding: 24px 16px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; font-size: 14px; color: var(--st-texte-2); }
+.stock-l5 .st-etat p { margin: 0; }
+.stock-l5 .st-compteur { box-sizing: border-box; height: 52px; display: flex; align-items: stretch; border-radius: 12px; background: var(--st-surface); box-shadow: inset 0 0 0 1px var(--st-contour-fort); color: var(--st-texte); }
+.stock-l5 .st-compteur button { flex: none; width: 44px; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; }
+.stock-l5 .st-compteur button:disabled { color: var(--st-texte-3); cursor: not-allowed; }
+.stock-l5 .st-compteur input { flex: 1; min-width: 0; min-height: 0; padding: 0; border: 0; outline-offset: -4px; background: transparent; box-shadow: none; text-align: center; font: 700 20px var(--st-titre); font-variant-numeric: tabular-nums; color: inherit; }
+.stock-l5 .st-compteur__unite { align-self: center; font-size: 13px; color: var(--st-texte-2); }
+.stock-l5[data-forme='telephone'] .st-compteur button { width: 48px; }
+.stock-l5 .st-etat-article { display: inline-flex; align-items: flex-start; gap: 7px; font-size: 13px; line-height: 18px; color: var(--st-texte-2); }
+.stock-l5 .st-etat-article > svg { margin-top: 2px; }
+.stock-l5 .st-etat-article strong { display: block; font-weight: 700; }
+.stock-l5 .st-etat-article small { display: block; font-size: 12px; line-height: 16px; color: var(--st-texte-2); }
+.stock-l5 .st-etat-article[data-ton='manque'] :is(svg, strong) { color: var(--st-manque); }
+.stock-l5 .st-etat-article[data-ton='route'] :is(svg, strong) { color: var(--st-or-fonce); }
+.stock-l5 .st-etat-article[data-ton='ok'] strong { color: var(--st-ok); }
+.stock-l5 .st-rond { flex: none; width: 9px; height: 9px; margin: 5px 2px 0; border-radius: 50%; background: var(--st-ok); }
+.stock-l5 .st-nombre small { font-size: 0.72em; font-weight: 500; }
+.stock-l5 .st-envoi { margin: 0; display: flex; align-items: center; gap: 7px; font-size: 14px; line-height: 20px; color: var(--st-texte-2); }
+.stock-l5 .st-envoi svg { color: var(--st-ok); }
+.stock-l5 .st-envoi[data-ton='attente'] svg { color: var(--st-or-fonce); }
+.stock-l5 .st-refuses { margin: 8px 0 0; padding: 0; display: grid; gap: 8px; list-style: none; }
+.stock-l5 .st-refuses li { padding: 12px 14px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 10px; border-radius: 14px; background: var(--st-surface); box-shadow: inset 0 0 0 1px var(--st-manque); }
+.stock-l5 .st-refuses svg { flex: none; margin-top: 1px; color: var(--st-manque); }
+.stock-l5 .st-refuses p { flex: 1 1 200px; min-width: 0; margin: 0; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; color: var(--st-texte-2); }
+.stock-l5 .st-refuses strong { display: block; color: var(--st-texte); }
+.stock-l5 .st-refuses div { display: flex; flex-wrap: wrap; gap: 8px; }
+.stock-l5 .st-refuses .st-bouton { min-height: 48px; }
+.stock-l5 .st-tete { display: flex; align-items: flex-start; gap: 14px; }
+.stock-l5 .st-tete__retour { flex: none; width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 14px; background: var(--st-surface); box-shadow: 0 0 0 1px var(--st-filet-2), var(--st-ombre); color: var(--st-texte); }
+.stock-l5 .st-tete h1 { margin: 0; font: 600 20px/1.2 var(--st-titre); letter-spacing: -0.01em; color: var(--st-texte); }
+.stock-l5 .st-tete__textes { min-width: 0; }
+.stock-l5 .st-tete p { margin: 0; }
+.stock-l5 .st-compteur { position: relative; }
+.stock-l5 .st-compteur[data-refus] { box-shadow: inset 0 0 0 2px var(--st-manque); }
+.stock-l5 .st-compteur__motif { position: absolute; left: 0; top: calc(100% + 4px); z-index: 1; padding: 2px 8px; border-radius: 6px; background: var(--st-manque-fond); color: var(--st-manque); font-size: 13px; font-weight: 600; white-space: nowrap; }

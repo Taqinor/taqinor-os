@@ -153,7 +153,7 @@ try: Produit.objects.filter(company_id=${SOC}, nom__icontains='AERR187 ${m}').de
 except Exception as exc: print('nettoyage produit', exc)`))
   await scenarioAnnuler(p, boite, 'S2-AERR187-produit', {
     ouvrir: async () => {
-      await p.goto('/stock')
+      await p.goto('/stock/catalogue')
       await p.getByRole('button', { name: 'Nouveau produit' }).first().click({ timeout: 60_000 })
       await expect(champ, 'fiche « Nouveau produit » ouverte').toBeVisible({ timeout: 30_000 })
     },

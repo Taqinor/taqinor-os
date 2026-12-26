@@ -15,6 +15,34 @@ Dernière écriture : 26/12/2026, session 2 (lot 1, serveur).
   Chantiers, même table des commandes).
 - Déploiement : jamais par ces sessions, geste de Reda.
 
+## Écrans (session front, 26/12/2026)
+« FIDÈLE » = capture à la taille de la planche, posée à côté d'elle, jugée par un relecteur NEUF (`banc/verdicts/`), sur les données simulées du banc.
+Les écrans ont ensuite été joués contre un vrai serveur jetable (données de démo, bureau et téléphone émulé) : les gestes et le stock y sont exacts,
+les défauts d'écran trouvés sont corrigés. Pas encore essayé : un vrai téléphone, une vraie caméra. Rien n'est déployé.
+
+| Planche | État au 26/12 | Branche |
+|---|---|---|
+| Coque, Plus | fusionnées (PR #1750, #1754) | main |
+| Main, Produits, Fiche, Achats, Mouvements, Inventaire, Numero, Demarrage | FIDÈLE | `claude/l5-stock-ecrans`, après le lot serveur 1 (PR #1753) |
+| TelAccueil, TelAccueilTech, TelProduit, TelCharger, TelRendre, TelComptage, TelNumero | FIDÈLE | la même |
+| Reception, TelReception | FIDÈLE | `claude/l5-stock-ecrans-lot2`, après le lot serveur 2 (PR #1755) |
+| Frise d'un numéro, avancement du démarrage, `envoi` d'un bon, relances, pose du jour | construits, à relire à côté de leur planche | `claude/l5-stock-ecrans-lot2` |
+
+Avant la fusion du lot 2, `/stock/recevoir` mène à l'écran de réception actuel, sur la commande demandée (`adresses/Reception.jsx`) ; le lot 2 remet
+la version `ParForme`. Un écran ne se livre jamais avant le lot serveur cité : un champ ignoré en silence montrerait du faux.
+
+### Choix pris par la session front, sans question à Reda (réversibles)
+- L'ancien catalogue complet reste ouvert à `/stock/catalogue` ; « Plus » y renvoie pour les outils non redessinés.
+- Un geste gardé sans réseau ne repart plus tout seul après 23 h (le serveur oublie les clés à 24 h) : l'écran le dit.
+- La déconnexion voulue vide les gestes gardés et les brouillons de l'appareil (règle déjà en place) ; une session expirée, non.
+- Aucun prix d'achat n'est gardé sur l'appareil (Démarrage, Achats).
+- Le magasinier entre par « Achats » sur les livraisons à recevoir.
+- « Plus » ne montre que ce que le rôle peut ouvrir ; « Toutes les applications » s'ajoute à la planche, c'est la sortie du module.
+- Une quantité choisie dans un brouillon d'achat ne grossit jamais seule : ce qui manque encore se propose par un geste (« Ajouter 3 »).
+- Un brouillon de réception sans réseau reste sur l'appareil, un seul par commande ; il n'entre pas dans la file.
+- Un courriel dont la réponse s'est perdue ne se renvoie qu'avec un accord explicite.
+- Sur l'accueil, les poses du jour passent avant les livraisons.
+
 **Correction de Reda (26/12, en cours de session), mot pour mot** : « when you said i want it an l5 you were wrong i
 wanted an l5 with multiple extra rounds of reasearch and enhancement before making the maquete ». Donc : plusieurs tours
 de recherche ET d'amélioration AVANT la maquette. Les douze écrans de `maquettes/` sont un BROUILLON de travail (matière

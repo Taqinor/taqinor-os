@@ -161,7 +161,7 @@ sortie(1)`).catch(() => null)
 
 /** Stock › catalogue : cherche le produit, ouvre « Éditer » ; renvoie le dialogue de la fiche (chargée, calme). */
 async function ficheEdition(s, nom, passe) {
-  await charger(s, '/stock', passe)
+  await charger(s, '/stock/catalogue', passe)
   await s.p.getByPlaceholder('Chercher partout…').fill(nom, V)
   const ligne = s.p.getByRole('row').filter({ hasText: nom }).first()
   await expect(ligne, `${s.c.nomRole} : produit listé au catalogue`).toBeVisible(V)

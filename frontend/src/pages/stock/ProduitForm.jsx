@@ -24,6 +24,7 @@ import {
 } from '../../ui'
 import { isDirty } from '../../ui/form-utils'
 import { compressImage, validateFile } from '../../ui/file-utils'
+import { enregistrerOuRelire, REPONSE_PERDUE, sansReponse } from './envoiPerdu'
 import { useServerFieldErrors } from '../../hooks/useServerFieldErrors'
 import CustomFieldsInput from '../../components/CustomFieldsInput'
 import ChampsRendementEtPvMaxOnduleur from './ChampsRendementEtPvMaxOnduleur'
@@ -438,6 +439,9 @@ export default function ProduitForm({ produit = null, onClose, onSaved, champIni
   const [saving, setSaving] = useState(false)
   // VX171 — vérité serveur → champ ; le rouge s'efface à la frappe.
   const { errors, setErrors, setFromResponse, clearField } = useServerFieldErrors()
+  // B14 — la fiche telle qu'ouverte, et la trace d'un envoi resté sans réponse.
+  const [ficheOuverte] = useState(produit)
+  const reponsePerdue = useRef(false)
 
   // VX92 — « Créer un autre » : uniquement pertinent à la création (jamais en
   // édition), persisté (localStorage), défaut OFF.
@@ -487,7 +491,8 @@ export default function ProduitForm({ produit = null, onClose, onSaved, champIni
     prix_par_panneau_ht: produit?.prix_par_panneau_ht != null ? String(produit.prix_par_panneau_ht) : '',
     // VX93 — nouveau produit : dernier taux TVA saisi (localStorage, défaut 20 %) ;
     // l'édition conserve la valeur existante (y compris « Sans TVA »).
-    tva:            produit?.tva != null ? String(produit.tva) : (isEdit ? '' : lireLastTva()),
+    // Le serveur sert « 20.00 » ; la liste des taux dit « 20 ».
+    tva:            produit?.tva != null ? String(Number(produit.tva)) : (isEdit ? '' : lireLastTva()),
     quantite_stock: String(produit?.quantite_stock ?? '0'),
     seuil_alerte:   String(produit?.seuil_alerte  ?? '0'),
     categorie_id:   produit?.categorie?.id  ? String(produit.categorie.id) : '',
@@ -918,7 +923,7 @@ export default function ProduitForm({ produit = null, onClose, onSaved, champIni
         garantie:       fields.garantie.trim() || null,
         description:    fields.description.trim() || null,
         prix_vente:     fields.prix_vente,
-        prix_achat:     fields.prix_achat,
+        ...(voitPrixAchat ? { prix_achat: fields.prix_achat } : {}),
         // L-STOCKUI — vidés → null (nullable côté serveur), jamais 0 : un
         // champ vide doit vraiment dire « pas de tarification forfaitaire »,
         // pas « fixe à 0 DH ».
@@ -969,7 +974,11 @@ export default function ProduitForm({ produit = null, onClose, onSaved, champIni
       }
       let enregistre
       if (isEdit) {
-        enregistre = await dispatch(updateProduit({ id: produit.id, data: payload })).unwrap()
+        enregistre = await enregistrerOuRelire({
+          envoyer: () => dispatch(updateProduit({ id: produit.id, data: payload })).unwrap(),
+          relire: () => stockApi.getProduit(produit.id).then((r) => r.data),
+          voulu: payload, avant: ficheOuverte, perdue: reponsePerdue.current,
+        })
       } else {
         enregistre = await dispatch(createProduit(payload)).unwrap()
         ecrireLastTva(fields.tva)  // VX93 — mémorise la TVA pour le prochain produit
@@ -1096,6 +1105,13 @@ export default function ProduitForm({ produit = null, onClose, onSaved, champIni
     } catch (err) {
       // VX171 — mapping DRF générique (detail, champ → liste de messages ou array) ; le
       // message SKU (contrainte d'unicité) reste traduit en français lisible.
+      // B14 — réponse perdue : le thunk ne rend que le message du navigateur. On le dit en français et on relit.
+      if (isEdit && sansReponse(err)) {
+        reponsePerdue.current = true
+        setFromResponse({ detail: REPONSE_PERDUE })
+        onSaved?.()
+        return
+      }
       const skuMsg = err && typeof err === 'object'
         ? (Array.isArray(err.sku) ? err.sku[0] : err.sku)
         : null
@@ -1109,7 +1125,7 @@ export default function ProduitForm({ produit = null, onClose, onSaved, champIni
 
   // Indicateur de marge — GÉNÉRATEUR/INTERNE uniquement (jamais client-facing).
   const venteN = parseFloat(fields.prix_vente)
-  const achatN = parseFloat(fields.prix_achat)
+  const achatN = voitPrixAchat ? parseFloat(fields.prix_achat) : NaN
   const tvaN   = fields.tva !== '' ? parseFloat(fields.tva) : null
   const marge  = (venteN > 0 && achatN > 0) ? ((venteN - achatN) / venteN) * 100 : null
   const margeNegative = venteN > 0 && achatN > 0 && venteN < achatN
@@ -1297,7 +1313,7 @@ export default function ProduitForm({ produit = null, onClose, onSaved, champIni
 
           <FormSection title="Prix & TVA">
             <FormField label="Prix de vente HT" required htmlFor="pf-vente" error={errors.prix_vente}
-                       hint={prixVenteFige ? 'Modification réservée à la permission « catalogue_prix_modifier ».' : undefined}>
+                       hint={prixVenteFige ? 'Le prix de vente se change avec le droit des prix du catalogue' : undefined}>
               {/* step="any" + saisie libre : ne jamais snapper/rejeter un nombre tapé. */}
               <Input id="pf-vente" type="number" min="0" step="any" inputMode="decimal"
                      invalid={!!errors.prix_vente} value={fields.prix_vente}
@@ -1310,10 +1326,13 @@ export default function ProduitForm({ produit = null, onClose, onSaved, champIni
                 </p>
               )}
             </FormField>
-            <FormField label="Prix d'achat HT" htmlFor="pf-achat" hint="Interne — jamais sur un document client.">
-              <Input id="pf-achat" type="number" min="0" step="any" inputMode="decimal"
-                     value={fields.prix_achat} onChange={e => setField('prix_achat', e.target.value)} />
-            </FormField>
+            {/* B22 — sans le droit, ni champ ni faux « 0 » : le serveur ne sert pas ce prix. */}
+            {voitPrixAchat && (
+              <FormField label="Prix d'achat HT" htmlFor="pf-achat" hint="Interne — jamais sur un document client.">
+                <Input id="pf-achat" type="number" min="0" step="any" inputMode="decimal"
+                       value={fields.prix_achat} onChange={e => setField('prix_achat', e.target.value)} />
+              </FormField>
+            )}
             {/* VX249(b) — tva : 1 des 4 champs VX93 exactement. Contour
                 pointillé + micro-libellé au focus tant que le dernier taux
                 mémorisé n'a pas été touché — retiré dès la première

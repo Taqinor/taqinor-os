@@ -150,7 +150,7 @@ const APX_SCREENS = [
   },
   {
     name: 'apx-stock-catalogue',
-    path: '/stock',
+    path: '/stock/catalogue',
     ready: async (page) => {
       await expect(page.locator('[data-testid="st-bandeau"]')).toBeVisible()
       await page.waitForLoadState('networkidle').catch(() => {})

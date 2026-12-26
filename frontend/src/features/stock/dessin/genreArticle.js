@@ -17,14 +17,26 @@ const PAR_MOT = [
   [/onduleur/, 'onduleur'],
   [/panneau|module pv/, 'panneau'],
 ]
+// Les appareils de tableau que la planche dessine un par un : reconnus au premier mot du nom seulement,
+// pour qu'un coffret (ou un onduleur) qui en contient reste ce qu'il est.
+const APPAREILS = [
+  [/^disjoncteur\b.*\bdc\b/, 'disjoncteurDc'],
+  [/^disjoncteur\b/, 'disjoncteurAc'],
+  [/^parafoudre\b/, 'parafoudre'],
+  [/^(interrupteur[- ])?sectionneur\b/, 'sectionneur'],
+  [/^compteur\b.*\bmono/, 'compteurMono'],
+  [/^compteur\b/, 'compteur'],
+]
 const sansAccent = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
 export function genreArticle(produit) {
   if (!produit) return null
   const categorie = produit.categorie && typeof produit.categorie === 'object' ? produit.categorie : null
   const type = produit.categorie_type ?? categorie?.type_equipement
-  if (PAR_TYPE[type]) return PAR_TYPE[type]
   const nom = sansAccent(produit.nom ?? produit.designation ?? produit.produit_nom)
+  const appareil = APPAREILS.find(([motif]) => motif.test(nom))
+  if (appareil) return appareil[1]
+  if (PAR_TYPE[type]) return PAR_TYPE[type]
   const famille = sansAccent(categorie?.nom ?? produit.categorie_nom)
   for (const texte of [nom, famille]) {
     const trouve = texte && PAR_MOT.find(([motif]) => motif.test(texte))

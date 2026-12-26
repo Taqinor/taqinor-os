@@ -115,6 +115,6 @@ sortie(dict(id=itv.id, lignes_amorcees=lignes))`)
   const produit = await lireJson(await r.get(`${API}/stock/produits/${x.produit}/`, T), 'produit relu')
   expect(Number(produit.quantite_stock), 'fiche produit : stock 20').toBe(20)
   // Écran : mouvements de stock du panneau (recherche par référence de chantier/vente) — la liste se rouvre.
-  await page.goto('/stock/mouvements')
+  await page.goto('/stock/mouvements/detail')
   await expect(page.locator('body')).toBeVisible()
 })
