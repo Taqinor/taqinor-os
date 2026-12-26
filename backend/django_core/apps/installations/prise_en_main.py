@@ -1,0 +1,173 @@
+"""PEM13 — les gestes de chantier du Technicien dans la prise en main.
+
+Chaque ``lire`` relit un fait DÉJÀ écrit par le geste, en ligne ou rejoué par
+``field_sync`` ; rien n'est écrit ici. Seul l'auteur coche : pour l'arrivée,
+la fiche et le retour dépôt, l'auteur est celui de la ligne d'historique
+(``intervention_activity.log_note``). Une série, une réserve et une clôture
+hors réseau ne gardent en base que l'heure de réception.
+"""
+from datetime import timedelta
+
+from django.utils import timezone
+
+from apps.onboarding.registre_gestes import GestePriseEnMain, declarer
+
+from .models import (
+    ComponentSerial,
+    InterventionActivity,
+    InterventionPreparation,
+    MaterielConsommation,
+    PhotoChecklistMeta,
+    Reserve,
+    SafetySignoff,
+)
+
+
+def _preuve(user, le, quoi, intervention):
+    reference = intervention.installation.reference
+    return (user, le, f'{quoi} — chantier {reference}')
+
+
+def _lecteur(modele, quoi, auteur, instant, **filtres):
+    """``lire`` d'un fait porté par une ligne (auteur, instant en colonnes)."""
+    def lire(user, depuis=None):
+        qs = modele.objects.filter(
+            company=user.company, **{auteur: user}, **filtres)
+        if depuis:
+            qs = qs.filter(**{f'{instant}__gte': depuis})
+        fait = qs.select_related(
+            'intervention__installation').order_by(instant, 'pk').first()
+        if fait is None:
+            return None
+        return _preuve(user, getattr(fait, instant), quoi, fait.intervention)
+    return lire
+
+
+def _notes(user, debut):
+    """Lignes d'historique de l'employé qui commencent par ``debut``."""
+    return InterventionActivity.objects.filter(
+        company=user.company, user=user,
+        kind=InterventionActivity.Kind.NOTE, body__startswith=debut,
+    ).select_related('intervention__installation')
+
+
+def _lire_arrivee(user, depuis=None):
+    qs = _notes(user, 'Arrivée sur site enregistrée').filter(
+        intervention__arrivee_site_le__isnull=False)
+    if depuis:
+        qs = qs.filter(intervention__arrivee_site_le__gte=depuis)
+    note = qs.order_by('intervention__arrivee_site_le', 'pk').first()
+    if note is None:
+        return None
+    return _preuve(user, note.intervention.arrivee_site_le,
+                   'Arrivée pointée', note.intervention)
+
+
+def _lire_fiche(user, depuis=None):
+    # « — » : un champ vidé n'est pas une fiche remplie.
+    qs = _notes(user, 'Fiche : ').exclude(body__endswith='= —.')
+    if depuis:
+        qs = qs.filter(created_at__gte=depuis)
+    note = qs.order_by('created_at', 'pk').first()
+    if note is None:
+        return None
+    return _preuve(user, note.created_at, 'Fiche remplie', note.intervention)
+
+
+def _lire_photo(user, depuis=None):
+    qs = PhotoChecklistMeta.objects.filter(
+        company=user.company, attachment__uploaded_by=user,
+        intervention__isnull=False,
+    ).select_related('intervention__installation')
+    if depuis:
+        qs = qs.filter(horodatage_capture__gte=depuis)
+    for meta in qs.order_by('horodatage_capture', 'pk').iterator():
+        # L'heure de la prise de vue, si l'appareil en donne une plausible.
+        le, recu = meta.horodatage_client, meta.horodatage_capture
+        if le is None or not recu - timedelta(days=7) <= le <= recu:
+            le = recu
+        if not depuis or le >= depuis:
+            return _preuve(user, le, 'Photo enregistrée', meta.intervention)
+    return None
+
+
+def _lire_fin_de_journee(user, depuis=None):
+    """Retour dépôt pointé par l'employé ET signature du client."""
+    qs = _notes(user, 'Retour dépôt enregistré').filter(
+        intervention__retour_depot_le__isnull=False,
+        intervention__signe_le__isnull=False)
+    for note in qs.order_by('created_at', 'pk').iterator():
+        iv = note.intervention
+        le = max(iv.signe_le, iv.retour_depot_le)
+        if not depuis or le >= depuis:
+            return _preuve(user, le, 'Journée signée et finie', iv)
+    return None
+
+
+def _lire_cloture(intervention=None, user=None, **_signal):
+    """``intervention_completed`` : sans auteur, rien à cocher."""
+    if intervention is None or user is None:
+        return None
+    le = intervention.cloturee_notifiee_le or timezone.now()
+    return _preuve(user, le, 'Intervention terminée', intervention)
+
+
+def _geste(cle, palier, ordre, titre, pourquoi, se_coche_quand, module,
+           lire=None, preuve='fait'):
+    return GestePriseEnMain(
+        cle=cle, version=1, role='Technicien', palier=palier, ordre=ordre,
+        droit='intervention_gerer', titre=titre, pourquoi=pourquoi,
+        se_coche_quand=se_coche_quand, module=module, chemin='/ma-journee',
+        ancre=f'geste-{cle.replace("_", "-")}', preuve=preuve, lire=lire)
+
+
+GESTES = declarer(
+    _geste('ouvrir_ma_journee', 'aujourd_hui', 1, 'Ouvrir Ma journée',
+           'Vos chantiers du jour sont là, dans l\'ordre.',
+           'Ma journée est ouverte', 'Ma journée', preuve='ouverture'),
+    _geste('cocher_materiel', 'aujourd_hui', 2, 'Cocher le matériel',
+           'Rien ne manque une fois sur place.',
+           'le matériel est confirmé', 'Ma journée', _lecteur(
+               InterventionPreparation, 'Matériel confirmé',
+               'confirme_par', 'confirme_le', tout_charge=True)),
+    _geste('pointer_arrivee', 'aujourd_hui', 3, 'Pointer l\'arrivée',
+           'Le bureau sait que vous êtes sur place.',
+           'l\'arrivée est pointée', 'Ma journée', _lire_arrivee),
+    _geste('signer_securite', 'aujourd_hui', 4,
+           'Contrôle sécurité et signature',
+           'Personne ne monte sur le toit sans protection.',
+           'le contrôle sécurité est signé', 'Chantier', _lecteur(
+               SafetySignoff, 'Contrôle sécurité signé',
+               'signe_par', 'signe_le', signe=True)),
+    _geste('prendre_photos', 'aujourd_hui', 5, 'Prendre les photos',
+           'Les photos prouvent le travail fait.',
+           'une photo du chantier est enregistrée', 'Chantier', _lire_photo),
+    _geste('remplir_fiche', 'cette_semaine', 1, 'Remplir la fiche',
+           'Le bureau a les mesures sans vous rappeler.',
+           'la fiche du chantier est remplie', 'Chantier', _lire_fiche),
+    _geste('scanner_series', 'cette_semaine', 2,
+           'Scanner les numéros de série',
+           'La garantie suit chaque panneau posé.',
+           'un numéro de série est enregistré', 'Chantier', _lecteur(
+               ComponentSerial, 'Numéro de série enregistré',
+               'created_by', 'date_creation')),
+    _geste('noter_consommation', 'cette_semaine', 3, 'Noter la consommation',
+           'Le stock reste juste après le chantier.',
+           'le matériel utilisé est noté', 'Chantier', _lecteur(
+               MaterielConsommation, 'Matériel utilisé noté',
+               'valide_par', 'valide_le', valide=True)),
+    _geste('signaler_reserve', 'cette_semaine', 4, 'Signaler une réserve',
+           'Un défaut écrit est un défaut réparé.',
+           'une réserve est enregistrée', 'Chantier', _lecteur(
+               Reserve, 'Réserve enregistrée', 'created_by', 'date_creation',
+               intervention__isnull=False)),
+    _geste('signer_fin_journee', 'cette_semaine', 5,
+           'Signature du client et fin de journée',
+           'Le client confirme le travail du jour.',
+           'le client a signé et la journée est finie', 'Chantier',
+           _lire_fin_de_journee),
+    _geste('cloturer_chantier', 'cette_semaine', 6, 'Clôturer',
+           'Le chantier passe à la suite sans attendre.',
+           'l\'intervention est terminée', 'Chantier', _lire_cloture,
+           preuve='evenement:intervention_completed'),
+)
