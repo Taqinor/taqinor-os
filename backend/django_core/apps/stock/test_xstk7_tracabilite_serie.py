@@ -331,6 +331,27 @@ class TestFriseDUnNumero(Xstk7Base):
         self.assertEqual((appareil['etat'], appareil['chantier']['reference']), ('pose', 'CHT-FRISE-1'))
         self.assertEqual(appareil['frise'][-1]['etape'], 'pose', 'équipement supprimé')
 
+    def test_le_technicien_ne_voit_ni_fournisseur_ni_chantier_d_un_autre(self):
+        from apps.roles.permissions_registre import SCOPE_SELF
+
+        technicien = _user(self.company, 'xstk7-hamza', ['stock_voir', SCOPE_SELF])
+        technicien.role_legacy = 'normal'
+        technicien.save(update_fields=['role_legacy'])
+        self._reception_avec_serie(self.NUMERO)
+        self.charger([self.NUMERO])
+        for sien, attendu in ((False, None), (True, 'CHT-FRISE-1')):
+            with self.subTest(son_chantier=sien):
+                self.chantier.technicien_responsable = technicien if sien else None
+                self.chantier.save(update_fields=['technicien_responsable'])
+                appareil = self.frise(self.NUMERO, api=_api(technicien))['appareil']
+                recu, charge = appareil['frise']
+                self.assertIsNone(recu['reception']['fournisseur_nom'])
+                for chantier in (appareil['chantier'], charge['chantier']):
+                    self.assertEqual(chantier and chantier['reference'], attendu)
+        magasin = self.frise(self.NUMERO, api=_api(self.magasin))['appareil']
+        self.assertTrue(magasin['frise'][0]['reception']['fournisseur_nom'])
+        self.assertEqual(magasin['chantier']['reference'], 'CHT-FRISE-1')
+
     def test_saisi_a_la_main_sans_reception_puis_rendu(self):
         from apps.installations.models import SerieEntrepot
         SerieEntrepot.objects.create(company=self.company, produit=self.produit, numero_serie=self.NUMERO)

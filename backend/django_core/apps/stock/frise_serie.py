@@ -9,7 +9,9 @@ from django.utils import timezone
 from apps.installations import selectors_series_relevees as chantiers
 from apps.installations.nom_client import nom_personne
 from apps.installations.selectors_rangement import rangements_du_depot
+from core.permissions import _user_has_or_legacy
 
+from .droits_magasin import est_son_chantier, gere_le_magasin
 from .lieux import est_camionnette
 from .models import LigneGeste, LigneReceptionFournisseur, Produit, ReceptionFournisseur
 from .profil_article import poser_noms_courts
@@ -21,7 +23,7 @@ ETAPES = ('recu', 'enregistre', 'promis', 'charge', 'rendu', 'pose', 'sorti', 'a
 _DU_REGISTRE = {'en_stock': 'libre', 'reserve': 'promis', 'sorti': 'sorti', 'pose': 'pose', 'retourne': 'retourne'}
 
 
-def frise(company, numero, produit_id=None):
+def frise(company, numero, produit_id=None, user=None):
     """La réponse de ``GET series/frise/`` (forme : ``frise_serie.json``)."""
     numero = (numero or '').strip()
     servi = {'numero': numero, 'trouves': 0, 'appareils': [], 'appareil': None}
@@ -36,8 +38,24 @@ def frise(company, numero, produit_id=None):
     if servi['trouves'] == 1:
         seul = servi['appareils'][0]
         cle = (seul['produit_id'], seul['numero_serie'])
-        servi['appareil'] = {**seul, **_vie(company, articles[cle[0]], cle, traces)}
+        servi['appareil'] = {**seul, **_vie(company, articles[cle[0]], cle, traces, _regard(user))}
     return poser_noms_courts(company.pk, servi)
+
+
+def _regard(user):
+    """``(fournisseur montré ?, chantier montré)`` : hors magasin et achats, pas de
+    fournisseur ; hors magasin, pas les chantiers des autres. Forme inchangée,
+    valeur nulle."""
+    if user is None or gere_le_magasin(user):
+        return True, lambda chantier: chantier
+    achete = any(_user_has_or_legacy(user, code) for code in ('achats_commander', 'achats_receptionner'))
+    connus = {}
+
+    def montre(chantier):
+        if chantier is not None and chantier.pk not in connus:
+            connus[chantier.pk] = est_son_chantier(user, chantier)
+        return chantier if chantier is not None and connus[chantier.pk] else None
+    return achete, montre
 
 
 def _appareil(produit, numero):
@@ -81,7 +99,8 @@ def _etape(etape, instant, etat, par=None, chantier=None, lieu=None, reception=N
             'chantier': chantier, 'lieu': lieu, 'reception': reception}
 
 
-def _vie(company, produit, cle, traces):
+def _vie(company, produit, cle, traces, regard):
+    fournisseur, montre = regard
     de = {source: [o for c, o in lignes if c == cle] for source, lignes in traces.items()}
     registre = de['registre'][0] if de['registre'] else None
     etapes = [_reception(li) for li in de['reception']]
@@ -98,11 +117,11 @@ def _vie(company, produit, cle, traces):
         'promis', 'charge', 'pose', 'sorti') else None
     return {
         'etat': etat, 'lieu': _lieu(company, produit, etat, registre, derniere),
-        'chantier': _chantier(chantier), 'depuis': derniere['date'].isoformat(),
+        'chantier': _chantier(montre(chantier)), 'depuis': derniere['date'].isoformat(),
         'jours_depuis_la_pose': (timezone.localdate() - derniere['date']).days if etat == 'pose' else None,
         'reception_connue': bool(de['reception']), 'garantie_mois': produit.garantie_mois,
-        'attendus': _attendus(company, cle) if etat == 'libre' else [],
-        'frise': [_servie(e) for e in etapes],
+        'attendus': _attendus(company, cle, montre) if etat == 'libre' else [],
+        'frise': [_servie(e, fournisseur, montre) for e in etapes],
     }
 
 
@@ -186,10 +205,11 @@ def _lieu(company, produit, etat, registre, derniere):
     return {'id': lieu.pk, 'nom': lieu.nom, 'casier': casier}
 
 
-def _attendus(company, cle):
+def _attendus(company, cle, montre):
     return [{'chantier': _chantier(s.installation), 'numero_serie': s.numero_serie,
              'date_prevue': _jour(s.installation.date_pose_prevue)}
-            for s in chantiers.numeros_promis(company, cle[0]) if s.numero_serie != cle[1]]
+            for s in chantiers.numeros_promis(company, cle[0])
+            if s.numero_serie != cle[1] and montre(s.installation)]
 
 
 def _jour(date):
@@ -203,8 +223,10 @@ def _chantier(installation):
             'ville': installation.site_ville or None, 'date_prevue': _jour(installation.date_pose_prevue)}
 
 
-def _servie(etape):
-    lieu = etape['lieu']
+def _servie(etape, fournisseur, montre):
+    lieu, reception = etape['lieu'], etape['reception']
+    if reception and not fournisseur:
+        reception = {**reception, 'fournisseur_nom': None}
     return {'etape': etape['etape'], 'date': _jour(etape['date']), 'par': etape['par'],
-            'chantier': _chantier(etape['chantier']), 'lieu': {'id': lieu.pk, 'nom': lieu.nom} if lieu else None,
-            'reception': etape['reception']}
+            'chantier': _chantier(montre(etape['chantier'])),
+            'lieu': {'id': lieu.pk, 'nom': lieu.nom} if lieu else None, 'reception': reception}
