@@ -44,7 +44,7 @@ test('un dépôt sur un créneau passe par une CONFIRMATION avant d\'écrire', (
 })
 
 test('le créneau écrit une fenêtre XFSM5 — jamais une durée devinée', () => {
-  assert.match(HELPERS, /export function payloadDeplacement\(toKey, jourCible, heure\)/)
+  assert.match(HELPERS, /export function payloadDeplacement\(toKey, jourCible, heure, fromKey, iv\)/)
   const payload = HELPERS.slice(HELPERS.indexOf('export function payloadDeplacement'),
     HELPERS.indexOf('// Chevauchements RÉELS'))
   assert.match(payload, /fenetre_debut: heureEnTime\(heure\)/)
