@@ -32,10 +32,13 @@ export const prenom = (nom) => nom.split(' ')[0]
 export const gestesDe = (fiche) => fiche.paliers.flatMap((p) => p.gestes)
 
 // Le message du serveur, rangé par champ ; `detail` quand il n'en nomme aucun.
+// `error` est l'enveloppe technique que l'API pose à côté des champs.
 export function erreursDe(erreur) {
   const corps = erreur?.response?.data
   if (!corps || typeof corps !== 'object') return { detail: 'La demande n’a pas abouti. Réessayez.' }
-  return Object.fromEntries(Object.entries(corps).map(([champ, m]) => [champ, [m].flat().join(' ')]))
+  const { error, ...champs } = corps
+  if (!Object.keys(champs).length) return { detail: error?.message ?? 'La demande n’a pas abouti. Réessayez.' }
+  return Object.fromEntries(Object.entries(champs).map(([champ, m]) => [champ, [m].flat().join(' ')]))
 }
 
 /* Charge une lecture ; `indisponible` quand l'API répond 404 (interrupteur éteint). */

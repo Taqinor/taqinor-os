@@ -91,6 +91,17 @@ describe('Prises en main — Directeur', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Sa prise en main est validée.')
   })
 
+  it('refus : le motif seul, sans l’enveloppe technique', async () => {
+    validerPret.mockRejectedValue({ response: { status: 400, data: {
+      detail: 'Sa prise en main est validée.',
+      error: { code: 'validation_error', message: 'Requête invalide.', fields: {}, request_id: 'r1' },
+    } } })
+    monter('/prises-en-main/31')
+    await userEvent.click(await screen.findByRole('button', { name: 'Valider moi-même' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Oui, valider' }))
+    expect((await screen.findByRole('alert')).textContent).toBe('Sa prise en main est validée.')
+  })
+
   it('interrupteur éteint (404) : rien n’est montré', async () => {
     lireSuivi.mockRejectedValue({ response: { status: 404 } })
     monter()

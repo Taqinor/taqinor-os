@@ -5,8 +5,11 @@ import fetchAllPages from '../../../utils/fetchAllPages'
 const BASE = '/onboarding/prise-en-main'
 const data = (r) => r.data
 
-export const lireSuivi = () => api.get(`${BASE}/suivi/`).then(data)
-export const poserAccord = (id, corps) => api.post(`${BASE}/employes/${id}/accord/`, corps).then(data)
+// Les écrans disent eux-mêmes ces refus : pas de second message global.
+const SILENCE = { suppressErrorToast: true }
+
+export const lireSuivi = () => api.get(`${BASE}/suivi/`, SILENCE).then(data)
+export const poserAccord = (id, corps) => api.post(`${BASE}/employes/${id}/accord/`, corps, SILENCE).then(data)
 export const marquerSaitDeja = (id, corps) => api.post(`${BASE}/employes/${id}/sait-deja/`, corps).then(data)
 export const envoyerMot = (id, corps) => api.post(`${BASE}/employes/${id}/mot/`, corps).then(data)
 export const relancerGeste = (id, corps) => api.post(`${BASE}/employes/${id}/relance/`, corps).then(data)

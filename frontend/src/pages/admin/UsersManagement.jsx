@@ -258,9 +258,7 @@ export default function UsersManagement() {
       return true
     } catch (err) {
       setCompteCree(compte)
-      // `error` est l'enveloppe technique de l'API, posée à côté des champs.
-      const motifs = Object.entries(erreursDe(err)).filter(([champ]) => champ !== 'error').map(([, motif]) => motif)
-      setCreateError(`Le compte de ${compte.username} est créé, mais sa prise en main n’est pas accordée. ${motifs.join(' ')}`)
+      setCreateError(`Le compte de ${compte.username} est créé, mais sa prise en main n’est pas accordée. ${Object.values(erreursDe(err)).join(' ')}`)
       return false
     }
   }

@@ -478,7 +478,7 @@ describe('UsersManagement — accorder la prise en main à la création (PEM44)'
     await waitFor(() => expect(postes()).toEqual(['/users/', ACCORD]))
     expect(apiMock.post).toHaveBeenLastCalledWith(ACCORD, {
       accorde: true, profil: 'metier', referent: 12, sait_deja: ['fixer_rappel'],
-    })
+    }, { suppressErrorToast: true }) // le refus se lit dans le formulaire, sans second message
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Prise en main' })).toBeNull())
   })
 
