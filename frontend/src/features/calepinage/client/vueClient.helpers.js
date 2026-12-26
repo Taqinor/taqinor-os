@@ -162,7 +162,7 @@ export function phraseDevisEnvoye(resultat) {
   const horsChaine = resultat?.production?.hors_chaine?.modules
   const poses = resultat?.pose?.total_modules
   const raccordes = typeof horsChaine === 'number' && horsChaine > 0 && typeof poses === 'number' && poses > horsChaine
-    ? ` : ${nombre(poses - horsChaine)} panneaux sur ${nombre(poses)} sont raccordés` : ''
+    ? ` : ${nombre(poses - horsChaine)} ${poses - horsChaine === 1 ? 'panneau' : 'panneaux'} sur ${nombre(poses)} ${poses - horsChaine === 1 ? 'est raccordé' : 'sont raccordés'}` : ''
   return `Le devis envoyé annonce ${nombre(devis)} kWh/an ; la pose actuelle en donne ${nombre(p50)}${raccordes}.`
 }
 

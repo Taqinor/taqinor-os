@@ -3,6 +3,7 @@
 // `clamp` (clampNeeded) et par ce qui tient. AUCUNE marge de couverture (le +10 % de la
 // facture ne vaut pas pour un objectif tapé).
 import { type MatrixEvalV6, type MatrixV6Result } from '../../lib/estimatorBrainV6';
+import { motPanneaux } from './affichageErp';
 
 export type SensPose = 'portrait' | 'landscape';
 
@@ -68,8 +69,8 @@ export function phraseCible(r: ResultatCible, sensPose?: string): string {
   const f = (n: number) => n.toLocaleString('fr-FR'), est = r.estimation ? ' (estimation)' : '';
   const nom = SENS_FR[(r.plafonne ? r.sens : sensPose) as SensPose], enSens = nom ? ` en ${nom}` : '';
   return r.plafonne
-    ? `Le toit donne au plus ${f(r.maxKwhAn)} kWh/an avec ${f(r.panneaux)} panneaux${enSens}${est}.`
-    : `${f(r.panneaux)} panneaux${enSens} donnent ${f(r.maxKwhAn)} kWh/an${est}.`;
+    ? `Le toit donne au plus ${f(r.maxKwhAn)} kWh/an avec ${f(r.panneaux)} ${motPanneaux(r.panneaux)}${enSens}${est}.`
+    : `${f(r.panneaux)} ${motPanneaux(r.panneaux)}${enSens} ${r.panneaux === 1 ? 'donne' : 'donnent'} ${f(r.maxKwhAn)} kWh/an${est}.`;
 }
 
 /** ACAL547 — le plus petit nombre de panneaux d'une ligne du balayage qui atteint le besoin : ⌈besoin ÷ kWh par panneau⌉,
@@ -104,11 +105,11 @@ export function phraseCouvertureMax(result: MatrixV6Result | null | undefined, p
   if (!rows.length || rows.some((r) => panneauxDeCouverture(r, cible) != null) || Math.max(pctTuile ?? 0, servie?.pct ?? 0) >= 100) return null;
   if (cible) {
     const f = (v: number) => v.toLocaleString('fr-FR'), tient = Math.max(...rows.map((r) => Math.max(r.fitCount ?? 0, r.placedCount)));
-    return `Aucune pose ne tient la cible (${cible.origine}, ${f(cible.panneaux)} panneaux) : le toit en tient au plus ${f(tient)}.`;
+    return `Aucune pose ne tient la cible (${cible.origine}, ${f(cible.panneaux)} ${motPanneaux(cible.panneaux)}) : le toit en tient au plus ${f(tient)}.`;
   }
   const max = rows.reduce((a, r) => (pctAuMax(r) > pctAuMax(a) ? r : a)), n = Math.max(max.fitCount ?? 0, max.placedCount);
   if (!servie) return `Aucune pose ne couvre le besoin (estimation) : le toit donne au plus ${Math.round(pctAuMax(max))} % (${n} panneaux).`;
   return servie.pct != null && servie.panneaux === n
-    ? `Aucune pose ne couvre le besoin : le toit donne au plus ${Math.round(servie.pct)} % (${n} panneaux).`
-    : `Aucune pose ne couvre le besoin, même au maximum du toit (${n} panneaux).`;
+    ? `Aucune pose ne couvre le besoin : le toit donne au plus ${Math.round(servie.pct)} % (${n} ${motPanneaux(n)}).`
+    : `Aucune pose ne couvre le besoin, même au maximum du toit (${n} ${motPanneaux(n)}).`;
 }

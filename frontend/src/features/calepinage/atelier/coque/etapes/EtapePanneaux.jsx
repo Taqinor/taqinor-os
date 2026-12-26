@@ -356,7 +356,7 @@ function ChampAuSolPose({ panneaux }) {
   }
   return (
     <p className="cal-pan-note" data-testid="cal-panneaux-champ-sol">
-      {panneaux > 0 ? `Champ au sol : ${panneaux} panneaux posés par l’onglet « Terrain ».` : 'Champ au sol : les panneaux se posent par l’onglet « Terrain ».'}
+      {panneaux > 0 ? `Champ au sol : ${panneaux} ${panneaux === 1 ? 'panneau posé' : 'panneaux posés'} par l’onglet « Terrain ».` : 'Champ au sol : les panneaux se posent par l’onglet « Terrain ».'}
       {' '}
       <button type="button" className="cal-pan-lien" data-testid="cal-panneaux-champ-sol-ouvrir" onClick={ouvrir}>
         Ouvrir l’onglet « Terrain »
@@ -947,7 +947,7 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
     : [
       [`Panneaux${pan}`, figures.panneaux ? String(figures.panneaux) : null, <Pourquoi key="?" cle="toit.reco_panneaux" />],
       [`Puissance${pan}`, figures.kwc, <Pourquoi key="?" cle="toit.reco_puissance" />],
-      ...(autrePan ? [['Total du site', [`${site.panneaux} panneaux`, PUISSANCE_NULLE.test((site.kwc ?? '').trim()) ? null : site.kwc].filter(Boolean).join(' · ')]] : []),
+      ...(autrePan ? [['Total du site', [`${site.panneaux} ${site.panneaux === 1 ? 'panneau' : 'panneaux'}`, PUISSANCE_NULLE.test((site.kwc ?? '').trim()) ? null : site.kwc].filter(Boolean).join(' · ')]] : []),
       // ACAL2022 — la production est celle de la conception SERVIE ; pendant le dessin, « au prochain enregistrement ».
       // ACAL1501 — la production servie avant simulation est celle de la conception, SANS les ombres proches dessinées (cheminée,
       // arbre) : nommée « estimation » (maquette v2) et dite « hors ombres proches » ; « simulation » seulement quand le

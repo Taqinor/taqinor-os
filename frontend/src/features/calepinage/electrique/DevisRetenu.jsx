@@ -10,7 +10,7 @@ export default function DevisRetenu({ retenu, testId = 'acal149-devis-retenu', c
   const morceaux = [
     retenu.onduleur?.designation,
     retenu.nombre_onduleurs ? `${retenu.nombre_onduleurs} onduleur${retenu.nombre_onduleurs > 1 ? 's' : ''}` : null,
-    retenu.longueur_chaine ? `chaînes de ${retenu.longueur_chaine} modules` : null,
+    retenu.longueur_chaine ? `chaînes de ${retenu.longueur_chaine} ${retenu.longueur_chaine === 1 ? 'module' : 'modules'}` : null,
   ].filter(Boolean)
   return (
     <div className={className} data-testid={testId}>

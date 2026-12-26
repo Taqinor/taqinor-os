@@ -28,6 +28,11 @@ describe('ResumeAtelier — un seul compte pour tout le calepinage (R5B-N2)', ()
     expect(screen.getByTestId('cal-resume-kwc').textContent.replace(/\s/g, ' ')).toBe('34,79 kWc')
   })
 
+  it('ACAL2164 — un seul panneau : « 1 panneau », jamais « 1 panneaux »', () => {
+    render(<ResumeAtelier calepinageId={2} lireLayout={() => ({ result: { panels: 1, kwc: 0.71 } })} />)
+    expect(screen.getByTestId('cal-resume-panneaux').textContent).toBe('1 panneau')
+  })
+
   it('P90-7 — une seule puissance : le kWc SERVI (celui de l’en-tête) passe devant le compte du document', () => {
     // Document : 7 × 715 + 5 × 720 (module lu par défaut sur un pan sans `moduleId`) = 8,61 ; servi : 12 × 715 = 8,58.
     const document861 = { zones: [{ id: 'z1', vertices: [[0, 0], [1, 0], [1, 1]], geometry: { count: 12, kwc: 8.605 } }] }

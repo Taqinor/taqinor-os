@@ -779,7 +779,7 @@ export default function EtapeResultats({
   if (estAtelierPompage(contexteAtelier)) {
     const pose = data?.pose
     const taille = typeof pose?.total_modules === 'number' && pose.total_modules > 0
-      ? ` Pose : ${formatNumber(pose.total_modules, { decimals: 0 })} panneaux${typeof pose.kwc === 'number' ? ` · ${formatNumber(pose.kwc, { decimals: 2 })} kWc` : ''}.` : ''
+      ? ` Pose : ${formatNumber(pose.total_modules, { decimals: 0 })} ${pose.total_modules === 1 ? 'panneau' : 'panneaux'}${typeof pose.kwc === 'number' ? ` · ${formatNumber(pose.kwc, { decimals: 2 })} kWc` : ''}.` : ''
     return (
       <div className="cal-res" data-zone="etape-resultats">
         {valeursGardees}
