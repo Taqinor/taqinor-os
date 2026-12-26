@@ -401,6 +401,24 @@ class SortiDuMagasinTests(DejaSortiTests):
                     self.assertEqual(self._stock(), 90)
                     transaction.set_rollback(True)
 
+    def test_vente_soldee_sans_devis_puis_pose_rien_ne_ressort(self):
+        """Créé à la main, un bon de commande fournisseur a livré sur place et
+        soldé la promesse : la pose validée ne ressort pas le matériel, seul ce
+        qui est posé en plus sort, et tous les écrans comptent les mêmes unités."""
+        self._sans_devis()
+        record_stock_movement(
+            company=self.company, produit=self.panneau, type_mouvement='sortie', quantite=10, quantite_avant=100,
+            quantite_apres=90, reference='BCF-1', note='Livraison directe chantier', created_by=self.user)
+        solder_reservations_vente(self.inst, {self.panneau.pk: 10}, 'BCF-1', user=self.user)
+        for pose, stock, deja in ((10, 90, 10), (4, 86, 14)):
+            self._pose(pose)
+            self.assertEqual((self._stock(), services.quantite_deja_sortie_chantier(self.inst, self.panneau.pk),
+                              services.quantite_retournable(self.inst, self.panneau.pk)), (stock, deja, deja))
+            self.assertEqual(_deja_sorties_en_lot(
+                [self.inst], {self.inst.pk: {self.panneau.pk: 10}})[self.inst.pk][self.panneau.pk], deja)
+        self._installe()
+        self.assertEqual(self._stock(), 86)
+
     def _vendu_puis_charge(self):
         """La facture a sorti les 10 du stock, puis on les charge."""
         record_stock_movement(

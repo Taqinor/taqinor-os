@@ -23,7 +23,8 @@ test('E15: key pages have no broken images and no uncaught errors', async ({ pag
 
     await page.goto(path)
     // Every authenticated page renders the app shell header title.
-    await expect(page.locator('.header-title')).toBeVisible()
+    // (Stock L5 : la coque du module porte son propre bandeau, sans la coquille de l'app.)
+    await expect(page.locator('.header-title, [data-testid="st-bandeau"]')).toBeVisible()
     await page.waitForLoadState('networkidle').catch(() => {})
 
     // Broken image = loaded but zero intrinsic size.

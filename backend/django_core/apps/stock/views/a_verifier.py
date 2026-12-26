@@ -72,6 +72,7 @@ _PAGE = corps('StockPointsAVerifierPage', count=serializers.IntegerField(),
               results=PointAVerifierReponse(many=True))
 
 
+# headless: écran du Stock L5 construit dans la PR des écrans (ASTK310 à 327)
 class PointsAVerifierView(APIView):
     """``GET stock/a-verifier/`` : les points, ouverts d'abord."""
 

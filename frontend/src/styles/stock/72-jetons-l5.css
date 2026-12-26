@@ -1,0 +1,103 @@
+/* Stock L5 — jetons et petites pièces communes du module (maquette approuvée le 26/12/2026,
+   docs/audits/l5-stock/maquettes/). Limités à .stock-l5 : aucun autre écran ne bouge. Couleurs en rgb()/rgba(). */
+.stock-l5 {
+  --st-fond: rgb(245 244 240);
+  --st-surface: rgb(255 255 255);
+  --st-surface-2: rgb(245 244 240);      /* bouton doux, note, champ de recherche */
+  --st-surface-3: rgb(251 250 247);      /* carte claire en pointillé */
+  --st-vignette: rgb(236 238 244);
+  --st-choisi: rgb(224 230 246);         /* ligne choisie d'un tableau */
+  --st-texte: rgb(12 19 53);
+  --st-texte-2: rgb(74 80 114);
+  --st-texte-3: rgb(101 107 140);
+  --st-fleche: rgb(128 135 169);
+  --st-filet: rgba(12, 19, 53, 0.08);
+  --st-filet-2: rgba(12, 19, 53, 0.1);
+  --st-contour: rgba(12, 19, 53, 0.24);
+  --st-contour-fort: rgb(128 135 169);   /* − et + visibles au soleil */
+  --st-nuit: rgb(12 19 53);
+  --st-nuit-texte: rgb(255 255 255);
+  --st-or: rgb(226 181 74);
+  --st-or-texte: rgb(12 19 53);
+  --st-or-fonce: rgb(138 106 18);        /* « En route » */
+  --st-gerant: rgb(91 74 18);
+  --st-ok: rgb(30 122 87);
+  --st-ok-fond: rgb(228 242 235);
+  --st-manque: rgb(194 65 12);
+  --st-manque-fond: rgb(253 240 234);
+  --st-lien: rgb(31 79 216);
+  --st-ombre: 0 8px 24px rgba(12, 19, 53, 0.07), 0 1px 2px rgba(12, 19, 53, 0.06);
+  --st-ombre-nuit: 0 6px 14px rgba(12, 19, 53, 0.28);
+  --st-ombre-or: 0 8px 20px rgba(201, 154, 43, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  --st-rayon: 20px;
+  --st-rayon-bouton: 12px;
+  --st-cible: 44px;
+  --st-titre: 'Archivo', 'Noto Sans Arabic', 'Hanken Grotesk', ui-sans-serif, system-ui, sans-serif;
+  --st-police: 'Hanken Grotesk', 'Noto Sans Arabic', ui-sans-serif, system-ui, sans-serif;
+  color: var(--st-texte);
+  font-family: var(--st-police);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.dark .stock-l5[data-forme='bureau'] {
+  --st-fond: rgb(10 15 42);
+  --st-surface: rgb(18 26 63);
+  --st-surface-2: rgb(26 35 80);
+  --st-surface-3: rgb(14 21 54);
+  --st-vignette: rgb(43 53 102);
+  --st-choisi: rgb(35 46 98);
+  --st-texte: rgb(243 245 251);
+  --st-texte-2: rgb(176 183 212);
+  --st-texte-3: rgb(150 157 190);
+  --st-fleche: rgb(150 157 190);
+  --st-filet: rgba(255, 255, 255, 0.08);
+  --st-filet-2: rgba(255, 255, 255, 0.1);
+  --st-contour: rgba(255, 255, 255, 0.24);
+  --st-nuit: rgb(38 49 108);
+  --st-or-fonce: rgb(226 181 74);
+  --st-gerant: rgb(226 181 74);
+  --st-ok: rgb(61 190 139);
+  --st-ok-fond: rgb(20 56 56);
+  --st-manque: rgb(255 140 105);
+  --st-manque-fond: rgb(66 32 44);
+  --st-lien: rgb(138 166 255);
+  --st-ombre: 0 8px 24px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+.stock-l5 .st-vignette { flex: none; display: flex; align-items: center; justify-content: center; overflow: hidden; background: var(--st-vignette); }
+.stock-l5 .st-vignette img { width: 100%; height: 100%; object-fit: cover; }
+.stock-l5 .st-pastille-nuit {
+  flex: none; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;
+  border-radius: 9px; background: var(--st-nuit); color: var(--st-or);
+}
+.stock-l5 .st-carte { box-sizing: border-box; border-radius: var(--st-rayon); background: var(--st-surface); box-shadow: var(--st-ombre); }
+
+/* Boutons : UN doré par écran, il dit ce qu'il valide. Nuit : créer. Contour : agir. Discret : le reste. */
+.stock-l5 .st-bouton {
+  min-height: var(--st-cible);
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--st-rayon-bouton);
+  font: 600 14px/1.25 var(--st-police);
+  color: var(--st-texte);
+  text-decoration: none;
+  cursor: pointer;
+}
+.stock-l5 .st-bouton--or { min-height: 48px; background: var(--st-or); color: var(--st-or-texte); font-weight: 700; box-shadow: var(--st-ombre-or); }
+.stock-l5 .st-bouton--nuit { border-radius: 11px; background: var(--st-nuit); color: var(--st-nuit-texte); font-size: 13px; box-shadow: 0 2px 6px rgba(12, 19, 53, 0.24); }
+.stock-l5 .st-bouton--nuit > svg { color: var(--st-or); }
+.stock-l5 .st-bouton--contour { background: var(--st-surface); box-shadow: inset 0 0 0 1px var(--st-contour); }
+.stock-l5 .st-bouton--discret { border-radius: 11px; background: var(--st-surface-2); font-size: 13px; }
+.stock-l5 .st-bouton--lien { padding: 0 4px; background: transparent; color: var(--st-lien); }
+.stock-l5 .st-bouton:disabled { background: var(--st-surface-2); color: var(--st-texte-3); box-shadow: none; cursor: not-allowed; }
+.stock-l5 :is(a, button, input, select, textarea, summary):focus-visible { outline: 2px solid var(--st-texte); outline-offset: 2px; }
+@media (hover: hover) {
+  .stock-l5 .st-bouton--contour:hover:enabled, .stock-l5 a.st-bouton--contour:hover { background: var(--st-surface-2); }
+}
+/* Au téléphone : 48 px partout, 56 px pour l'action principale. */
+.stock-l5[data-forme='telephone'] { --st-cible: 48px; }
+.stock-l5[data-forme='telephone'] .st-bouton--or { min-height: 56px; border-radius: 16px; font-size: 17px; }

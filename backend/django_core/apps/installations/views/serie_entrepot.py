@@ -12,6 +12,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from authentication.permissions import LectureDuModule, IsResponsableOrAdmin
+from core.parametres_requete import choix_ou_400
 from core.viewsets import CompanyScopedModelViewSet
 
 from ..models import SerieEntrepot, Installation
@@ -19,8 +20,12 @@ from ..serializers_series import SerieNommeeSerializer
 from . import _openapi as oa
 
 READ_ACTIONS = ['list', 'retrieve']
+#: Chaîne vide = pas de filtre.
+STATUTS = ['', *SerieEntrepot.Statut.values]
 
 
+@oa.listing(oa.qi('produit'), oa.qi('bin'), oa.qi('emplacement'),
+            oa.qs('statut', enum=STATUTS), oa.qs('numero_serie'))
 class SerieEntrepotViewSet(oa.JsonOnlyMixin, CompanyScopedModelViewSet):
     """FG323 — n° de série en entrepôt. Lecture tout rôle, écriture
     responsable/admin. Filtrable par `produit`, `statut`, `numero_serie`,
@@ -37,6 +42,8 @@ class SerieEntrepotViewSet(oa.JsonOnlyMixin, CompanyScopedModelViewSet):
     def get_queryset(self):
         qs = super().get_queryset()
         params = self.request.query_params
+        if self.action == 'list':
+            choix_ou_400(self.request, 'statut', STATUTS)
         for field in ('produit', 'statut', 'bin', 'emplacement'):
             val = params.get(field)
             if val:

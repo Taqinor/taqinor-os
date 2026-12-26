@@ -549,6 +549,7 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
         self._mark_bcf_envoye(bc)
         return Response(self.get_serializer(bc).data)
 
+    # headless: écran du Stock L5 construit dans la PR des écrans (ASTK310 à 327)
     @extend_schema(request=ConfirmerEnvoiCorps,
                    responses={200: BonCommandeFournisseurSerializer, 409: detail_reponse()})
     @action(detail=True, methods=['post'], url_path='confirmer-envoi')

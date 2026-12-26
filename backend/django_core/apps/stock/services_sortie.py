@@ -82,9 +82,21 @@ def sortir_pour_la_pose(*, installation, produit, quantite, note, user, charges,
         noter_contexte(mouvement, installation=installation, emplacement=lieu)
 
 
+#: Début et fin de la note d'un vidage de camionnette, autour de la référence.
+NOTE_DEJA_SORTI = ('Posé au chantier ', ' : déjà sorti du stock')
+
+
 def note_deja_sorti(installation):
     """La note EXACTE d'un vidage de camionnette : elle l'écrit et le relit."""
-    return f'Posé au chantier {installation.reference} : déjà sorti du stock'
+    return installation.reference.join(NOTE_DEJA_SORTI)
+
+
+def reference_du_vidage(note):
+    """La référence du chantier d'une note de vidage, sinon ``None``."""
+    debut, fin = NOTE_DEJA_SORTI
+    if note and note.startswith(debut) and note.endswith(fin):
+        return note[len(debut):-len(fin)]
+    return None
 
 
 def vider_la_camionnette(*, installation, produit, quantite, user, charges):
@@ -158,6 +170,13 @@ def sorties_retenues(installations, debut_note, notes):
         if chantier in voulus:
             retenues.append((chantier, produit_id, note, quantite))
     return retenues
+
+
+def libelles_des_articles(company, produit_ids):
+    """``{article: référence interne ou nom}``."""
+    from .models import Produit
+    return {pk: sku or nom for pk, sku, nom in Produit.objects.filter(
+        company=company, pk__in=produit_ids).values_list('pk', 'sku', 'nom')}
 
 
 def solder_la_promesse(mouvement, installation):

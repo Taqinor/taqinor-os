@@ -281,7 +281,7 @@ test.describe('APX8 — densité, viewport de référence 1440×900', () => {
     test(`densité douce — ${cible.nom}`, async ({ page }, info) => {
       await densiteCompacte(page)
       await page.goto(cible.url)
-      await expect(page.locator('.header-title')).toBeVisible()
+      await expect(page.locator('.header-title, [data-testid="st-bandeau"]')).toBeVisible()
       await page.waitForLoadState('networkidle').catch(() => {})
 
       const table = page.locator('[data-dt-table]').first()
