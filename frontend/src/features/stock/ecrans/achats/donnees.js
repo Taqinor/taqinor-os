@@ -30,6 +30,8 @@ export function phraseBesoin(a) {
   const dispo = toNumber(a.disponible)
   const demande = toNumber(a.quantite)
   if (dispo === null || demande === null) return null
+  /* Le serveur dit lui-même le conditionnement : « il manque 440 m, vendu par rouleau de 500 m ». */
+  if (a.arrondi) return { avant: '', fort: a.arrondi, urgent: dispo < 0 }
   const u = uniteDite(a.unite)
   const couvert = (toNumber(a.en_route) ?? 0) + (toNumber(a.en_brouillon) ?? 0)
   const manque = 2 * (toNumber(a.seuil) ?? 0) - dispo - couvert

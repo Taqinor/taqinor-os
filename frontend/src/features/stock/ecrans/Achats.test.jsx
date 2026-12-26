@@ -3,10 +3,12 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import echantillon from '../../../../../backend/django_core/apps/stock/contract_samples/aujourdhui_stock.json'
+import pasCetteFois from '../../../../../backend/django_core/apps/stock/contract_samples/pas_cette_fois.json'
 import stockApi from '../../../api/stockApi'
-import { lectures } from '../commun/api'
+import { adresses, lectures } from '../commun/api'
 import { ContexteStock } from '../coque/contexteCoque'
 import Achats from './Achats'
+import { montant } from './achats/donnees'
 
 const etat = vi.hoisted(() => ({ prix: true, envoyer: null }))
 vi.mock('../useVoitPrixAchat', () => ({ default: () => etat.prix }))
@@ -792,5 +794,50 @@ describe('Stock L5 — Achats : la relance', () => {
     await moi.click(await screen.findByRole('button', { name: 'Oui, envoyée' }))
     expect(appels('confirmer-envoi/')[0]).toMatchObject({ corps: { canal: 'whatsapp' }, gardable: false })
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Oui, envoyée' })).toBeNull())
+  })
+})
+
+/* Le câble de l'échantillon : fournisseur habituel connu par sa fiche, sans tarif. */
+const cable = SERVI.a_commander.sans_fournisseur[0]
+const sansTarif = () => lectures.produit.mockImplementation((id) => Promise.resolve(id === cable.produit_id ? { prix_achat: null, fournisseur: groupe.fournisseur_id } : { prix_achat: '620' }))
+
+describe('Stock L5 — Achats : pas cette fois, conditionnement, total partiel', () => {
+  it('dit « au moins … » sans compter le prix absent, et la phrase servie du conditionnement ; jamais « 0 DH »', async () => {
+    const moi = userEvent.setup()
+    sansTarif()
+    monter()
+    const c = await relire()
+    expect(c.getByText(cable.arrondi)).toBeTruthy()
+    expect(c.getByText('Total').parentElement.textContent).toBe(`Totalau moins ${montant(620 * article.quantite)} DH`)
+    for (const nom of [article.nom, cable.nom]) {
+      const q = c.getByRole('textbox', { name: `Quantité à commander : ${nom}` })
+      await moi.clear(q); await moi.type(q, '0')
+    }
+    expect(c.queryByText('Total')).toBeNull()
+  })
+
+  it('« Pas cette fois » part vers le serveur, la ligne écartée se voit et se défait', async () => {
+    const moi = userEvent.setup()
+    sansTarif()
+    monter()
+    const c = await relire()
+    const avant = lectures.aujourdhui.mock.calls.length
+    await moi.click(c.getByRole('button', { name: `Pas cette fois : ${cable.nom}` }))
+    const parti = etat.envoyer.mock.calls[0][0]
+    expect(parti).toMatchObject({ url: adresses.pasCetteFois(pasCetteFois.exemple.produit_id), gardable: false })
+    expect(parti.corps).toBeUndefined()
+    await waitFor(() => expect(lectures.aujourdhui.mock.calls.length).toBeGreaterThan(avant))
+    const ecartee = SERVI.a_commander.ecartees[0]
+    await moi.click(screen.getByRole('button', { name: `Annuler : ${ecartee.nom}` }))
+    expect(etat.envoyer.mock.calls[1][0]).toMatchObject({ methode: 'delete', url: adresses.pasCetteFois(ecartee.produit_id) })
+  })
+
+  it('un refus du serveur se dit en clair', async () => {
+    const moi = userEvent.setup()
+    etat.envoyer = vi.fn(() => Promise.reject({ response: { status: 409, data: { detail: 'Aucune proposition en cours.' } } }))
+    monter()
+    const c = await relire()
+    await moi.click(c.getByRole('button', { name: `Pas cette fois : ${article.nom}` }))
+    expect((await screen.findByRole('alert')).textContent).toContain('Aucune proposition en cours.')
   })
 })

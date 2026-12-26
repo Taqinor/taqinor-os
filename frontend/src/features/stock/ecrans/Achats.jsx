@@ -7,88 +7,24 @@ import { makeOpId } from '../../../lib/offlineOutbox'
 import useVoitPrixAchat from '../useVoitPrixAchat'
 import Icone from '../dessin/Icone'
 import { ActionBandeau, SousTitre } from '../coque/Bandeau'
-import { compte, jour, quantite, uniteDe } from '../commun/mots'
+import { compte, jour, quantite } from '../commun/mots'
 import { EtatLecture } from '../commun/Pieces'
+import { adresses } from '../commun/api'
 import useEnvois from '../commun/useEnvois'
 import APreparer from './achats/APreparer'
+import Ecartees from './achats/Ecartees'
 import Envoi from './achats/Envoi'
 import EnRoute from './achats/EnRoute'
 import Pied from './achats/Pied'
+import { avecAjout, avecBrouillon, chezLHabituel, lireAjouts, parArticle, sansArticles } from './achats/groupes'
+import { raison } from './achats/donnees'
 import useAchats, { lireBons } from './achats/useAchats'
 
 /* Stock L5 — Achats : à gauche ce qu'il faut commander, à droite ce qui est en route. La liste complète des bons
    (réviser, annuler, PDF, modèles) reste sur l'écran des bons de commande. */
 
-/* `?article=&quantite=` et `?articles=<id>:<qte>,…` : une quantité qui n'est pas un nombre est ignorée. */
-function lireAjouts(adresse) {
-  const paires = (adresse.get('articles') ?? '').split(',').map((p) => p.split(':'))
-  if (adresse.get('article')) paires.unshift([adresse.get('article'), adresse.get('quantite')])
-  const vus = new Map()
-  for (const [texte, q] of paires) {
-    const id = Number(texte)
-    const n = toNumber(q)
-    if (Number.isInteger(id) && id > 0 && !vus.has(id)) vus.set(id, n !== null && n >= 0 ? n : null)
-  }
-  return [...vus].map(([id, quantite]) => ({ id, quantite }))
-}
-
-/* La ligne demandée rejoint la carte de son fournisseur (ou « Sans fournisseur »). */
-function avecAjout(groupes, fiche, fournisseurs, id) {
-  if (!fiche || groupes.some((g) => g.articles.some((a) => a.produit_id === id))) return groupes
-  const article = {
-    produit_id: fiche.id, nom: fiche.nom, nom_court: fiche.nom_court, unite: uniteDe(fiche), seuil: fiche.seuil_alerte, disponible: fiche.quantite_disponible,
-    promis: fiche.quantite_reservee, en_route: fiche.quantite_en_route, en_brouillon: fiche.quantite_en_brouillon, quantite: null,
-  }
-  const chez = fiche.fournisseur?.id ?? fiche.fournisseur ?? null
-  if (groupes.some((g) => g.fournisseur_id === chez)) return groupes.map((g) => (g.fournisseur_id === chez ? { ...g, articles: [...g.articles, article] } : g))
-  const nom = fiche.fournisseur_nom ?? fiche.fournisseur?.nom ?? fournisseurs.find((f) => f.id === chez)?.nom ?? 'Sans fournisseur'
-  return [...groupes, { fournisseur_id: chez, nom, articles: [article] }]
-}
-
-/* Servie « sans fournisseur » mais la fiche connaît son fournisseur habituel : la ligne va dans sa carte. */
-function chezLHabituel(aCommander, fiches, fournisseurs) {
-  const groupes = [...aCommander.fournisseurs]
-  const sans = []
-  for (const a of aCommander.sans_fournisseur ?? []) {
-    const fiche = fiches?.[a.produit_id]
-    const chez = fiche?.fournisseur?.id ?? fiche?.fournisseur ?? null
-    const i = groupes.findIndex((g) => g.fournisseur_id === chez)
-    const nom = fiche?.fournisseur_nom ?? fiche?.fournisseur?.nom ?? fournisseurs.find((f) => f.id === chez)?.nom
-    if (chez === null || (i < 0 && !nom)) sans.push(a)
-    else if (i < 0) groupes.push({ fournisseur_id: chez, nom, articles: [a] })
-    else groupes[i] = { ...groupes[i], articles: [...groupes[i].articles, a] }
-  }
-  return sans.length ? [...groupes, { fournisseur_id: null, nom: 'Sans fournisseur', articles: sans }] : groupes
-}
-
 const BONS = '/stock/bons-commande-fournisseur/'
 const relireBon = (id) => stockApi.getBonCommandeFournisseur(id).then((r) => r.data)
-
-/* La quantité de chaque article d'un bon (deux lignes du même article s'additionnent). */
-const parArticle = (bon) => (bon?.lignes ?? []).reduce((m, l) => (l.produit ? m.set(l.produit, (m.get(l.produit) ?? 0) + toNumber(l.quantite)) : m), new Map())
-
-/* Les lignes du brouillon que la carte ne proposait pas la rejoignent : elles se voient et se retirent (à 0). */
-function avecBrouillon(groupe, bon, fiches) {
-  const vus = new Set(groupe.articles.map((a) => a.produit_id))
-  const enPlus = []
-  for (const l of bon?.lignes ?? []) {
-    if (!l.produit || vus.has(l.produit)) continue
-    vus.add(l.produit)
-    const fiche = { id: l.produit, nom: l.produit_nom || l.designation || `Article n° ${l.produit}`, ...fiches?.[l.produit] }
-    enPlus.push(...avecAjout([], fiche, [], l.produit)[0].articles)
-  }
-  return enPlus.length ? { ...groupe, articles: [...groupe.articles, ...enPlus] } : groupe
-}
-
-/* L'adresse sans les articles déjà envoyés ou gardés : un retour sur la page ne les propose pas une seconde fois. */
-function sansArticles(adresse, ids) {
-  const suite = new URLSearchParams(adresse)
-  if (ids.has(Number(suite.get('article')))) { suite.delete('article'); suite.delete('quantite') }
-  const reste = (suite.get('articles') ?? '').split(',').filter((p) => p && !ids.has(Number(p.split(':')[0])))
-  if (reste.length) suite.set('articles', reste.join(','))
-  else suite.delete('articles')
-  return suite
-}
 
 export default function Achats() {
   const naviguer = useNavigate()
@@ -204,6 +140,29 @@ export default function Achats() {
     oublier(fournisseurId)
   }
 
+  /* « Pas cette fois » et son « Annuler » : le serveur sort ou remet la ligne, la page se relit. */
+  const [refus, setRefus] = useState(null)
+  const ecarter = async (id, defaire = false) => {
+    const nom = `${defaire ? 'reprendre' : 'ecarter'}:${id}`
+    setRefus(null)
+    try {
+      await envoyer({
+        titre: defaire ? 'Reprendre la proposition' : 'Pas cette fois', url: adresses.pasCetteFois(id), cle: cleDe(nom), gardable: false,
+        ...(defaire ? { methode: 'delete' } : {}),
+      })
+      cleFinie(nom)
+    } catch (e) {
+      if (e?.response) cleFinie(nom)
+      setRefus(raison(e))
+      return
+    }
+    if (!defaire) {
+      sortirDeLAdresse(new Set([id]))
+      setRetenus((r) => r.filter((x) => x !== id))
+      setTapes((tout) => Object.fromEntries(Object.entries(tout).filter(([, t]) => t.id !== id)))
+    }
+    relire()
+  }
   const ecrireBon = async (fournisseurId, lignes) => {
     const connu = ecritsRef.current.get(fournisseurId) ?? bonDe(fournisseurId)
     const vu = connu && !partis.includes(connu.id) ? connu : null
@@ -359,8 +318,10 @@ export default function Achats() {
             principal={i === 0 && !relu} commander={Boolean(droits.commander)} auj={auj}
             onQuantite={(id, v) => taper(g, id, v)}
             onRelire={(groupe, lignes) => { figer(groupe.fournisseur_id, lignes); setRelu({ groupe, lignes, contenu: contenuDe(groupe.fournisseur_id, lignes) }) }}
-            onGarder={(lignes) => garder(g, lignes)} onRelu={relire} />
+            onGarder={(lignes) => garder(g, lignes)} onRelu={relire} onEcarter={ecarter} />
         ))}
+        {refus && <p className="st-achats__avis" data-ton="manque" role="alert">Pas fait : {refus}</p>}
+        <Ecartees lignes={aCommander?.ecartees} commander={Boolean(droits.commander)} onReprendre={(id) => ecarter(id, true)} />
       </section>
 
       <aside className="st-achats__cote">
