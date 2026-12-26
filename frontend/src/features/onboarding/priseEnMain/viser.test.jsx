@@ -413,6 +413,18 @@ describe('Z18 A3-02/07/09 — une destination par geste de la commerciale', () =
 
   beforeEach(() => { vi.clearAllMocks(); lireFicheExemple.mockResolvedValue({ fiche: { lead: 103 } }) })
 
+  it('A3-09 : depuis la file, la file qui répond garde la main, sans quitter l’écran', async () => {
+    const geste = gestes.find((g) => g.cle === 'noter_appel')
+    const repondre = (e) => { e.preventDefault(); e.detail.montrer() }
+    window.addEventListener('relances:montrer-exemple', repondre)
+    try {
+      monter(<><Aller geste={geste} /><Centre /></>, '/crm/relances')
+      await userEvent.click(screen.getByRole('link', { name: 'Y aller' }))
+      expect(ou()).toBe('/crm/relances')
+      expect(lireFicheExemple).not.toHaveBeenCalled()
+    } finally { window.removeEventListener('relances:montrer-exemple', repondre) }
+  })
+
   it('la table couvre tous les gestes du contrat', () => {
     expect([...Object.keys(DESTINATIONS), ...AILLEURS].sort()).toEqual(gestes.map((g) => g.cle).sort())
     expect(relancesPage).toContain('geste-ouvrir-file-du-jour')

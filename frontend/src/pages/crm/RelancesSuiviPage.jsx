@@ -25,7 +25,7 @@ import CartePriseEnMain from '../../features/onboarding/priseEnMain/CartePriseEn
 import usePriseEnMain, { relirePriseEnMain } from '../../features/onboarding/priseEnMain/usePriseEnMain'
 import { useModuleActif } from '../../hooks/useModuleActif'
 import useFicheExemple from '../../features/onboarding/priseEnMain/useFicheExemple'
-import { estTechnicien, useFin } from '../../features/onboarding/priseEnMain/commun'
+import { MONTRER_EXEMPLE, estTechnicien, useFin } from '../../features/onboarding/priseEnMain/commun'
 import { getApiError } from '../../lib/apiError'
 
 /* ============================================================================
@@ -695,6 +695,24 @@ export default function RelancesSuiviPage() {
   useEffect(() => charger(),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `charger` recrée une fermeture à chaque rendu (owner/today/onglet la referment déjà) ; l'ajouter provoquerait un rechargement à chaque frappe sans rien changer aux dépendances réelles. (D-ENF22)
     [onglet, owner, today])
+
+  // Z22 A3-09 — « Prise en main » : la touche reportée de la fiche d'exemple est à venir.
+  useEffect(() => {
+    const montrerExemple = (e) => {
+      if (onglet === 'semaine') return
+      e.preventDefault()
+      const { montrer, sinon } = e.detail
+      crmApi.getRelanceEtapesSuivi({ ...bornesOnglet('semaine', today), ...(owner ? { owner } : {}) })
+        .then((r) => {
+          if (!r.data?.results?.some((t) => t.exemple && t.statut === 'a_faire')) { sinon(); return }
+          setOnglet('semaine')
+          montrer()
+        })
+        .catch(sinon)
+    }
+    window.addEventListener(MONTRER_EXEMPLE, montrerExemple)
+    return () => window.removeEventListener(MONTRER_EXEMPLE, montrerExemple)
+  }, [onglet, owner, today])
 
   // Z10 N-02 — la liste a changé après un geste : la carte se coche sous les yeux.
   const listeServie = useRef(null)

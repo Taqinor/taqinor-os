@@ -695,6 +695,25 @@ describe('RelancesSuiviPage (PEM28 — prise en main)', () => {
     expect(ouvertures()).toHaveLength(1)
   })
 
+  it.each([
+    ['sa ligne est à venir : « 7 prochains jours » s’ouvre et la montre', true],
+    ['aucune ligne à venir : la fiche d’exemple prend le relais', false],
+  ])('A3-09, %s', async (_cas, aVenir) => {
+    servir(() => Promise.resolve({ data: moi.exemple }))
+    crmApi.getRelanceEtapesSuivi.mockImplementation(({ date_debut }) => Promise.resolve({ data: {
+      ...DONNEES,
+      results: date_debut > aujourdhui && aVenir ? [ligne(3, 12, { exemple: true })] : [],
+    } }))
+    mount()
+    await screen.findByText('Aucune touche sur cette période.')
+    const detail = { montrer: vi.fn(), sinon: vi.fn() }
+    const demande = new CustomEvent('relances:montrer-exemple', { cancelable: true, detail })
+    expect(window.dispatchEvent(demande)).toBe(false)
+    await waitFor(() => expect(aVenir ? detail.montrer : detail.sinon).toHaveBeenCalled())
+    expect(screen.getByRole('tab', { name: '7 prochains jours' })).toHaveAttribute('aria-selected', String(aVenir))
+    if (aVenir) expect(await screen.findByTestId('relance-etape-row')).toBeInTheDocument()
+  })
+
   it('la fiche d’exemple est la première ligne et n’entre pas dans le compte', async () => {
     servir(() => Promise.resolve({ data: moi.exemple }))
     mount()
