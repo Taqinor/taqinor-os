@@ -40,7 +40,7 @@ from .views import (
 from .views.lieux import LieuView, LieuxView
 from .views.negoce import NiveauxStockAssistantView  # STK3 (copilote vague 2)
 from .views.aujourdhui import AujourdhuiStockView
-from .views.propositions import PasCetteFoisView
+from .views.propositions import PasCetteFoisView, SeuilsView
 from .views.journal import JournalStockView
 from .views.a_charger import AChargerView, PreparerChargementView
 from .views.a_verifier import PointsAVerifierView, ReglerPointView
@@ -172,6 +172,8 @@ urlpatterns = [
     path('tache-retour/', tache_retour_view, name='stock-tache-retour'),
     path('journal/', JournalStockView.as_view(), name='stock-journal'),
     path('aujourdhui/', AujourdhuiStockView.as_view(), name='stock-aujourdhui'),
+    # headless: écran Démarrage (étape Seuils) construit par une autre session (ASTK296)
+    path('seuils/', SeuilsView.as_view(), name='stock-seuils'),
     # headless: ligne « Pas cette fois » de l'écran Achats, construit ailleurs (ASTK293)
     path('propositions/<int:produit_id>/pas-cette-fois/', PasCetteFoisView.as_view(),
          name='stock-proposition-ecarter'),

@@ -1,0 +1,52 @@
+{
+  "endpoint": "GET /api/django/stock/seuils/",
+  "pourquoi": "Une ligne par article actif (étape « Seuils »). `seuil` null + `proposition` : seuil à définir (jamais « Bon ») ; `seuil` null + `ne_plus_prevenir` : choix écrit. `proposition.valeur` null : « à vous de dire », champ vide. Écriture par article : PATCH produits/<id>/ (`seuil_alerte`, `quantite_reappro_cible`, `sans_seuil`). Aucun prix.",
+  "exemple": {
+    "total": 3,
+    "a_definir": 1,
+    "articles": [
+      {
+        "produit_id": 4,
+        "nom": "Câble solaire 6 mm² noir",
+        "nom_court": "Câble 6 mm² noir",
+        "sku": "CAB-6N",
+        "unite": "m",
+        "disponible": 160,
+        "seuil": null,
+        "commander_par": null,
+        "ne_plus_prevenir": false,
+        "etat": "seuil_a_definir",
+        "proposition": {
+          "valeur": 480,
+          "origine": "d'après vos chantiers signés : ils attendent 480 m"
+        }
+      },
+      {
+        "produit_id": 6,
+        "nom": "Coffret AC 63 A",
+        "nom_court": "Coffret AC 63 A",
+        "sku": "COF-AC-63",
+        "unite": "u",
+        "disponible": -2,
+        "seuil": 4,
+        "commander_par": null,
+        "ne_plus_prevenir": false,
+        "etat": "a_commander",
+        "proposition": null
+      },
+      {
+        "produit_id": 9,
+        "nom": "Onduleur réseau Huawei 6 kW",
+        "nom_court": "Huawei 6 kW",
+        "sku": "OND-HW-6K",
+        "unite": "u",
+        "disponible": 1,
+        "seuil": null,
+        "commander_par": null,
+        "ne_plus_prevenir": true,
+        "etat": "bon",
+        "proposition": null
+      }
+    ]
+  }
+}
