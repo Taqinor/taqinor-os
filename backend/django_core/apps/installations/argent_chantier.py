@@ -38,37 +38,23 @@ def _quantites_sorties(installation):
     ``selectors.quantites_deja_sorties_chantier`` (écran Matériel), qui ne
     répond que pour les produits qu'on lui nomme ; ici lu en lot, en nombre
     constant de requêtes."""
-    from django.db.models import Sum
-    from apps.stock.selectors import mouvements_par_reference
-    from apps.stock.services import mouvement_type_sortie
     from apps.ventes.selectors import sorties_de_la_vente
     from .carte_chantier import _deja_sorties_en_lot
-    from .models import ConsommationLigne, InstallationActivity
-    from .services import _MARQUEUR_SOLDE_VENTE, _note_consommation_n14
+    from .models import InstallationActivity
+    from .services import _MARQUEUR_SOLDE_VENTE
+    from .sorties_de_stock import poses_ou_sortis
     marqueurs = InstallationActivity.objects.filter(
         installation=installation, field=_MARQUEUR_SOLDE_VENTE,
     ).values_list('new_value', flat=True)
     produits = {int(pid) for pid in ((v or '').split(':', 1)[0] for v in marqueurs)
                 if pid.isdigit()}
-    poses = {}
     if installation.devis_id:  # les sorties de la vente comprennent celles du chantier
         produits.update(sorties_de_la_vente(installation.devis_id, installation.company))
     else:
-        produits.update(ConsommationLigne.objects.filter(
-            consommation__intervention__installation=installation,
-            stock_applique=True, produit__isnull=False,
-        ).values_list('produit_id', flat=True))
-        # La sortie au passage « Installé », que la lecture en lot ne compte pas.
-        poses = dict(
-            mouvements_par_reference(installation.company, installation.reference)
-            .filter(type_mouvement=mouvement_type_sortie(),
-                    note=_note_consommation_n14(installation))
-            .order_by().values_list('produit_id').annotate(total=Sum('quantite')))
-        produits.update(poses)
+        produits.update(poses_ou_sortis([installation])[installation.pk])
     sorties = _deja_sorties_en_lot(
         [installation], {installation.pk: produits}).get(installation.pk, {})
-    return {pid: q + poses.get(pid, 0) for pid, q in sorties.items()
-            if q + poses.get(pid, 0) > 0}
+    return {pid: q for pid, q in sorties.items() if q > 0}
 
 
 def _valeur_du_materiel_sorti(installation):

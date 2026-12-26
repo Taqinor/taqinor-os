@@ -49,7 +49,7 @@ from .models import (
     PreparationMaterielLigne,
 )
 from .permissions import lit_seulement_l_etat
-from .approvisionnement_lot import _sorties_a_la_pose, approvisionnements, series_en_lot
+from .approvisionnement_lot import approvisionnements, series_en_lot
 from .prochaine_action import EQUIPE_A_CHOISIR, _jour, preparations_chantiers
 from .carte_chantier import (
     _ajouter_jours_de_pose, _anterieures, _deja_sorties_en_lot,
@@ -405,15 +405,13 @@ def _deja_partis(company, chantiers, voulus):
     moins, les appareils dont le numéro est déjà relevé sur le chantier : on ne
     recharge pas ce qui est posé. Requêtes en nombre constant."""
     sorties = _deja_sorties_en_lot(chantiers, voulus)
-    a_la_pose = _sorties_a_la_pose(company, chantiers)
     releves = {(pk, pid): n for pk, pid, n in ComponentSerial.objects.filter(
         company=company, intervention__installation_id__in=[c.pk for c in chantiers],
         produit_id__isnull=False).exclude(numero_serie='').values_list(
         'intervention__installation_id', 'produit_id').annotate(
         n=Count(Upper('numero_serie'), distinct=True))}
-    return {c.pk: {pid: max(sorties.get(c.pk, {}).get(pid, 0) + a_la_pose.get((c.pk, pid), 0),
-                            releves.get((c.pk, pid), 0)) for pid in voulus.get(c.pk, ())}
-            for c in chantiers}
+    return {c.pk: {pid: max(sorties.get(c.pk, {}).get(pid, 0), releves.get((c.pk, pid), 0))
+                   for pid in voulus.get(c.pk, ())} for c in chantiers}
 
 
 def _lignes_nomenclature(company, chantiers):

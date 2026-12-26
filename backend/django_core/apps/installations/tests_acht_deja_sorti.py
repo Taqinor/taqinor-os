@@ -16,9 +16,10 @@ import itertools
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
-from django.db import transaction
+from django.db import connection, transaction
 from django.db.models import F, Sum
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -26,10 +27,12 @@ from authentication.models import Company
 
 from apps.crm.models import Client, Lead
 from apps.installations import field_capture
+from apps.installations.carte_chantier import _deja_sorties_en_lot
 from apps.installations.models import (
     Installation, InstallationActivity, Intervention, StockReservation,
 )
 from apps.installations import services
+from apps.installations.selectors import quantites_deja_sorties_chantier
 from apps.installations.services import (
     _apply_stock_statut_effects, solder_reservations_vente,
 )
@@ -348,6 +351,29 @@ class SortiDuMagasinTests(DejaSortiTests):
         self.assertEqual((self._sortie(self.panneau), self._stock()), (6, 94))
         self._pose(4)
         self.assertEqual((self._sortie(self.panneau), self._stock()), (10, 90))
+
+    def test_l_ecran_en_lot_compte_comme_la_fiche(self):
+        """Magasin, pose et « Installé » : la carte, le matériel et la fiche
+        disent le même déjà-sorti, sans une requête de plus par chantier."""
+        chantiers = [self.inst]
+        for gestes in ((self._sortie_magasin,), (self._pose,), (self._sortie_magasin, self._pose), ()):
+            Installation.objects.filter(reference='CHT-MAIN-1').update(reference=f'CHT-LU-{len(chantiers)}')
+            self._sans_devis()
+            for geste in gestes:
+                geste(6)
+            self._installe()
+            chantiers.append(self.inst)
+        chantiers = list(Installation.objects.filter(pk__in=[c.pk for c in chantiers]).order_by('pk'))
+        voulus = {c.pk: {self.panneau.pk: 10} for c in chantiers}
+        lot = _deja_sorties_en_lot(chantiers, voulus)
+        self.assertEqual([lot[c.pk][self.panneau.pk] for c in chantiers], [0, 10, 6, 6, 10])
+        for chantier in chantiers:
+            self.assertEqual(lot[chantier.pk], quantites_deja_sorties_chantier(chantier, [self.panneau.pk]))
+        with CaptureQueriesContext(connection) as un:
+            _deja_sorties_en_lot(chantiers[1:2], voulus)
+        with CaptureQueriesContext(connection) as quatre:
+            _deja_sorties_en_lot(chantiers[1:], voulus)
+        self.assertEqual(len(un), len(quatre))
 
     def test_reference_d_une_autre_societe_ne_solde_rien(self):
         autre = Company.objects.create(slug='co-voisine', nom='Voisine')
