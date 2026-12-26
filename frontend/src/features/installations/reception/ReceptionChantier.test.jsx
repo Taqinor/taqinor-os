@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach, beforeAll, beforeEach } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { act, cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { AxiosError } from 'axios'
@@ -1843,20 +1843,6 @@ describe('ACHT1380 — Réception avec le client', () => {
     const [reserves, apres] = await lire('exemple_deux_paiements', 'Aucun numéro de contact sur la fiche')
     expect(reserves).toBe("Une réserve n'empêche pas de signer.")
     expect(apres).not.toMatch(/WhatsApp|garanties démarrent/)
-  })
-  it('« Dicter » écrit dans le champ de la réserve ; « Ajouter » paraît avec le texte', async () => {
-    let ecoute = null
-    vi.stubGlobal('SpeechRecognition', class { constructor() { ecoute = this } start() {} stop() {} })
-    preparer()
-    monter()
-    const dicter = await screen.findByRole('button', { name: 'Dicter la réserve' })
-    expect(screen.queryByRole('button', { name: 'Ajouter' })).toBeNull()
-    fireEvent.click(dicter)
-    expect(dicter).toHaveTextContent(/^Arrêter$/)
-    act(() => ecoute.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: 'Goulotte à refixer' }], { isFinal: true })] }))
-    vi.unstubAllGlobals()
-    expect(screen.getByLabelText('Ajouter une réserve')).toHaveValue('Goulotte à refixer')
-    expect(screen.getByRole('button', { name: 'Ajouter' })).toBeEnabled()
   })
 })
 

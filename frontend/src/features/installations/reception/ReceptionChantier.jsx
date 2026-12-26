@@ -32,8 +32,6 @@ import useEstDirecteurSansStore from '../../calepinage/useEstDirecteurSansStore'
 import { useFieldOutbox } from '../offline/useFieldOutbox'
 import { filerReserve } from '../offline/fieldOutbox'
 import InterventionLecteurSon from '../InterventionLecteurSon'
-import MicDicteeButton from '../../../components/MicDicteeButton'
-import { isDictationSupported } from '../../../ui/DictationButton'
 
 /* ACHT1380 — « Réception avec le client » (tablette, maquette Reception) : les
    gestes EXISTANTS de la réception rangés sur un écran. Chaque geste appelle la
@@ -636,9 +634,9 @@ export default function ReceptionChantier() {
           {faite ? <p className="ch-reception__note ch-reception__notee ch-reception__annonce" role="status" data-geste-fait="">{faite}</p> : null}
           {faite && levee ? <PrevenirClient messages={reception.messages_client} reserve={levee} /> : null}
           {/* « Photo » (maquette) : la photo choisie part avec la réserve qu'on ajoute (envoi
-              de la pièce, puis rattachement, ACHT1509). « Dicter » (maquette) écrit dans le champ ce qui est
-              dit : c'est la description de la réserve, jamais un enregistrement (le contrat n'en joint
-              pas à une réserve posée sur le chantier). Navigateur sans dictée : le bouton est absent. */}
+              de la pièce, puis rattachement, ACHT1509). « Dicter » (maquette) reste omis : un champ du
+              terrain n'a que le micro NTMOB30 (garde EZ15), qui enregistre un mémo d'INTERVENTION sans
+              écrire dans un champ, et le contrat n'en joint pas à une réserve posée sur le chantier. */}
           <input ref={champPhoto} type="file" accept="image/*" capture="environment" hidden
             aria-label="Photo de la réserve" onChange={photoChoisie} />
           {peutAjouter ? (
@@ -675,11 +673,7 @@ export default function ReceptionChantier() {
                 <PictoPhoto /><span>{photoNouvelle ? 'Photo prête' : 'Photo'}</span>
               </button>
             ) : null}
-            <MicDicteeButton label="Dicter la réserve" texte={['Dicter', 'Arrêter']} disabled={occupe} className="ch-reception__bouton ch-reception__bouton--picto ch-reception__dicter"
-              onTexte={(dit) => setTexte((avant) => [avant.trim(), dit].filter(Boolean).join(' '))} />
-            {/* Comme la maquette, « Ajouter » paraît avec le texte ; sans dictée, il reste là, éteint. */}
-            {texte.trim() || photoNouvelle || !isDictationSupported()
-              ? <button type="submit" className="ch-reception__bouton" disabled={occupe || !texte.trim()}>Ajouter</button> : null}
+            <button type="submit" className="ch-reception__bouton" disabled={occupe || !texte.trim()}>Ajouter</button>
           </form>
           ) : null}
           {refusDe('reserves', saisies.phrase)}
