@@ -411,6 +411,34 @@ class LegendeAccesSolaireTest(unittest.TestCase):
         html = self._rendu(piece=self._piece(2026, 12, 23), fraiche=True)
         self.assertIn('style="max-width:100%;max-height:210mm"', html)
 
+    def test_l_echelle_d_une_carte_haute_est_imprimee_pleine_largeur(self):
+        """ACAL2161 : sur une capture 1832 × 5249 bornée en hauteur, le bandeau
+        rétrécissait avec la carte (texte de 3 pt). Il est détaché et imprimé
+        sur toute la largeur : mêmes pixels, une seule échelle."""
+        import base64
+        import io
+
+        from PIL import Image
+
+        image = Image.new('RGB', (1832, 5249), color=(9, 9, 9))
+        image.paste((200, 0, 0), (0, 5249 - 155, 1832, 5249))
+        tampon = io.BytesIO()
+        image.save(tampon, format='PNG')
+        html = self._rendu(
+            piece=self._piece(2026, 12, 23), fraiche=True,
+            uri='data:image/png;base64,'
+            + base64.b64encode(tampon.getvalue()).decode('ascii'))
+        carte, bandeau = (
+            Image.open(io.BytesIO(base64.b64decode(bloc.split('"', 1)[0])))
+            for bloc in html.split('data:image/png;base64,')[1:])
+        self.assertEqual(carte.size, (1832, 5249 - 155))
+        self.assertEqual(bandeau.size, (1832, 155))
+        self.assertEqual(bandeau.getpixel((0, 0)), (200, 0, 0))
+        self.assertEqual(carte.getpixel((0, carte.height - 1)), (9, 9, 9))
+        self.assertIn('class="ombrage-echelle" style="display:block;width:100%"',
+                      html)
+        self.assertEqual(html.count(rapport_ombrage.LEGENDE_ECHELLE_IMAGE), 1)
+
     @staticmethod
     def _piece(*jour):
         import datetime

@@ -499,6 +499,47 @@ def _date_de_depot(moment):
 #: d'image, n'était pas imprimée. 210 mm : la hauteur utile (297 − 24 − 20 de
 #: marges) moins le titre et les deux notes ; les proportions sont gardées.
 STYLE_CARTE = 'max-width:100%;max-height:210mm'
+#: ACAL2161 — quand le bandeau d'échelle est imprimé à part, la carte lui
+#: laisse sa place ; le bandeau prend TOUTE la largeur utile, donc son texte
+#: (1,2/60 de la largeur de l'image) s'imprime à environ 10 pt quel que soit le
+#: format de la capture, au lieu de rétrécir avec une carte très haute.
+STYLE_CARTE_SANS_BANDEAU = 'max-width:100%;max-height:190mm'
+STYLE_BANDEAU = 'display:block;width:100%'
+
+
+def _hauteur_bandeau(largeur):
+    """Hauteur en px du bandeau d'échelle sous une image de ``largeur`` px :
+    miroir de ``hauteurBandeauLegende`` (``legendeAcces.ts``)."""
+    return max(3, int(largeur / 60 + 0.5)) * 5
+
+
+def _carte_et_bandeau(data_uri):
+    """``(carte, bandeau)`` en data-URI : les DEUX morceaux de l'image déposée,
+    découpés au bord du bandeau d'échelle — les mêmes pixels, aucune échelle
+    redessinée. ``None`` quand l'image ne se découpe pas (illisible, ou pas
+    assez haute pour porter une carte et son bandeau) : elle reste entière."""
+    import base64
+    import io
+
+    from PIL import Image
+
+    try:
+        image = Image.open(io.BytesIO(base64.b64decode(data_uri.split(',', 1)[1])))
+        largeur, hauteur = image.size
+        coupe = hauteur - _hauteur_bandeau(largeur)
+        if coupe <= _hauteur_bandeau(largeur):
+            return None
+        morceaux = []
+        for boite in ((0, 0, largeur, coupe), (0, coupe, largeur, hauteur)):
+            tampon = io.BytesIO()
+            image.crop(boite).save(tampon, format='PNG')
+            morceaux.append('data:image/png;base64,' + base64.b64encode(
+                tampon.getvalue()).decode('ascii'))
+    except (OSError, ValueError, IndexError):
+        logger.warning('ACAL2161 : bandeau d’échelle non détaché, image '
+                       'imprimée entière', exc_info=True)
+        return None
+    return tuple(morceaux)
 
 
 def html_carte_de_chaleur(calepinage):
@@ -536,12 +577,19 @@ def html_carte_de_chaleur(calepinage):
         return '<p class="note">%s</p>' % escape(MOTIF_CARTE_ABSENTE)
     if not data_uri:
         return '<p class="note">%s</p>' % escape(MOTIF_CARTE_ABSENTE)
-    return ('<img class="ombrage-image" style="%s" src="%s" '
-            'alt="Carte de chaleur d’ombrage"><p class="note">%s</p>'
-            '<p class="note">%s</p>'
-            % (STYLE_CARTE, escape(data_uri, quote=True),
-               escape(LEGENDE_CARTE.format(date=date)),
-               escape(LEGENDE_ECHELLE_IMAGE)))
+    morceaux = _carte_et_bandeau(data_uri)
+    carte, style = ((morceaux[0], STYLE_CARTE_SANS_BANDEAU) if morceaux
+                    else (data_uri, STYLE_CARTE))
+    html = ('<img class="ombrage-image" style="%s" src="%s" '
+            'alt="Carte de chaleur d’ombrage">'
+            % (style, escape(carte, quote=True)))
+    if morceaux:
+        html += ('<img class="ombrage-echelle" style="%s" src="%s" '
+                 'alt="Échelle de couleur de la carte">'
+                 % (STYLE_BANDEAU, escape(morceaux[1], quote=True)))
+    return html + ('<p class="note">%s</p><p class="note">%s</p>'
+                   % (escape(LEGENDE_CARTE.format(date=date)),
+                      escape(LEGENDE_ECHELLE_IMAGE)))
 
 
 def _table_moyennes_mensuelles(moyennes):
