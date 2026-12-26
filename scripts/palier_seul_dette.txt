@@ -193,11 +193,6 @@ backend/django_core/apps/installations/views/commissioning.py::RecettePompageVie
 backend/django_core/apps/installations/views/commissioning.py::RecettePompageViewSet.update
 backend/django_core/apps/installations/views/comptage.py::ComptageLigneViewSet.create
 backend/django_core/apps/installations/views/comptage.py::ComptageLigneViewSet.destroy
-backend/django_core/apps/installations/views/comptage.py::ComptageLigneViewSet.partial_update
-backend/django_core/apps/installations/views/comptage.py::ComptageLigneViewSet.update
-backend/django_core/apps/installations/views/comptage.py::SessionComptageViewSet.ajouter_ligne
-backend/django_core/apps/installations/views/comptage.py::SessionComptageViewSet.create
-backend/django_core/apps/installations/views/comptage.py::SessionComptageViewSet.demarrer
 backend/django_core/apps/installations/views/comptage.py::SessionComptageViewSet.destroy
 backend/django_core/apps/installations/views/comptage.py::SessionComptageViewSet.partial_update
 backend/django_core/apps/installations/views/comptage.py::SessionComptageViewSet.update

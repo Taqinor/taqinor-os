@@ -27,13 +27,15 @@ from core.viewsets import CompanyScopedModelViewSet
 
 from .. import selectors
 from ..models import DocumentFournisseur, DossierOnboardingFournisseur
-from ..permissions import PeutValiderDossierFournisseur
+from ..permissions import (
+    PeutLireCoordonneesFournisseur, PeutValiderDossierFournisseur, PieceFournisseurMasqueeMixin,
+    lit_la_piece_fournisseur)
 from ..utils.params import (
     UniciteEn409Mixin, corps_objet, id_requete_ou_400, statut_requete_ou_400)
 from core.openapi_erreurs import EXTENSION_CORPS_RESSERRE
 
 
-class DocumentFournisseurSerializer(IdInconnu404Mixin, CompanyScopedRelationsMixin,
+class DocumentFournisseurSerializer(PieceFournisseurMasqueeMixin, IdInconnu404Mixin, CompanyScopedRelationsMixin,
                                     ChampsTexteBooleenStricts, serializers.ModelSerializer):
     type_document_display = serializers.CharField(
         source='get_type_document_display', read_only=True, default=None)
@@ -293,6 +295,8 @@ class DocumentFournisseurViewSet(CompanyScopedModelViewSet):
         from apps.records.storage import fetch_attachment
 
         document = self.get_object()
+        if not lit_la_piece_fournisseur(request.user, document):
+            self.permission_denied(request, message=PeutLireCoordonneesFournisseur.message)
         if not document.file_key:
             return Response({'detail': 'Aucun fichier attaché.'},  # ENF11 : état du document
                             status=status.HTTP_409_CONFLICT)

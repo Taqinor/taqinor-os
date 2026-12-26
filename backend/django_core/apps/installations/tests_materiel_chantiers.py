@@ -1541,6 +1541,9 @@ class SansBaseTests(SimpleTestCase):
                 'apps.stock.selectors.lock_produit',
                 side_effect=lambda pid: N(sku=f'P{pid}', nom='', quantite_stock=Decimal(stock[pid]))), mock.patch(
                 'apps.stock.services.record_stock_movement') as sortie, mock.patch(
+                'apps.stock.bilan_chantier.reste_charge', return_value={}), mock.patch(
+                'apps.stock.services_sortie.noter_contexte'), mock.patch(
+                'apps.stock.services_sortie.verrouiller_les_articles_du_chantier'), mock.patch(
                 'apps.installations.sortie_quarantaine.sortie_hors_quarantaine',
                 side_effect=lambda _c, _p, main, voulu: (min(main, voulu), 0)), mock.patch(
                 'apps.installations.activity.log_note') as note, mock.patch(

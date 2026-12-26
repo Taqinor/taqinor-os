@@ -24,23 +24,6 @@ def lignes_du_besoin(besoins, produits, fournisseurs):
     return sorted(lignes, key=lambda li: li['designation'].lower())
 
 
-def _sorties_a_la_pose(company, chantiers):
-    """``{(pk, produit_id): quantité}`` sortie au passage « Installé » (N14) d'un
-    chantier sans devis revenu en arrière : ``_deja_sorties_en_lot`` ne la lit pas."""
-    from apps.stock.selectors_wms import mouvements_par_references
-    from apps.stock.services import mouvement_type_sortie
-    from .services import _note_consommation_n14
-    notes = {_note_consommation_n14(c): c for c in chantiers if not c.devis_id}
-    total = {}
-    for note, ref, pid, quantite in mouvements_par_references(
-            company, [c.reference for c in notes.values()]).filter(
-            type_mouvement=mouvement_type_sortie(), note__in=list(notes),
-    ).values_list('note', 'reference', 'produit_id', 'quantite'):
-        if notes[note].reference == ref:
-            total[notes[note].pk, pid] = total.get((notes[note].pk, pid), 0) + quantite
-    return total
-
-
 def approvisionnements(company, chantiers, preparations):
     """``{pk: {lignes, bons_commande, resume}}``, les seules clés que lit
     ``materiel_chantiers`` (``bons_commande`` : la prochaine livraison envoyée)."""
@@ -54,14 +37,13 @@ def approvisionnements(company, chantiers, preparations):
     fournisseurs = fournisseurs_les_moins_chers(catalogue)
     _stock, reservations, assemblage, envoyes = _lectures_groupees(chantiers, ids)
     sorties = _deja_sorties_en_lot(chantiers, quantites)
-    a_la_pose = _sorties_a_la_pose(company, chantiers)
     livraisons = _livraisons_prevues(chantiers)
     out = {}
     for c in chantiers:
         voulus = quantites[c.pk]
         materiel = sans_prestations({pid: produits[pid] for pid in voulus if pid in produits}, c.bom)
         lignes = lignes_du_besoin({pid: (
-            voulus[pid], sorties[c.pk][pid] + a_la_pose.get((c.pk, pid), 0),
+            voulus[pid], sorties[c.pk][pid],
             max(p.quantite_stock - _anterieures(c.pk, pid, reservations, assemblage), 0),
             envoyes.get((c.pk, pid), 0)) for pid, p in materiel.items()}, produits, fournisseurs)
         pret, _raisons = raisons_pret_a_poser(
