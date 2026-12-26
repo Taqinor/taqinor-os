@@ -39,7 +39,8 @@ def droits(user):
 
 
 def comptage_initial(company):
-    """Articles comptés au moins une fois, sur les articles non archivés."""
+    """Articles comptés au moins une fois, avec ou sans écart, feuille fermée
+    ou non, sur les articles non archivés."""
     from django.db.models import Q
 
     from .models import Produit
@@ -48,8 +49,8 @@ def comptage_initial(company):
     articles = sans_prestations({p.pk: p for p in actifs.select_related('categorie')}, [])
     comptes = set(actifs.filter(
         Q(installations_comptage_lignes__session__company=company,
-          installations_comptage_lignes__session__statut='termine',
-          installations_comptage_lignes__compte=True)
+          installations_comptage_lignes__compte=True,
+          installations_comptage_lignes__quantite_comptee__isnull=False)
         | Q(installations_comptage_lignes__session__company=company,
             installations_comptage_lignes__applique_le__isnull=False)
         | Q(lignes_inventaire__session__company=company, lignes_inventaire__session__statut='valide')
