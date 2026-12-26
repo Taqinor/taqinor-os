@@ -537,14 +537,8 @@ def _restes_prepares(par_iv, interventions, prevus, partis):
 _SOURCES_PREPAREES = ('preparation', 'charge', 'deja_sorti', 'a_renseigner')
 
 
-def _a_charger(company, user, jour, base):
-    """ACHT1513 — « À charger demain matin » : UNE lecture de « qui sort »
-    avec le Planning (``planning_semaine.sorties_du_jour``). Chaque sortie du
-    jour est servie, même sans liste de chargement préparée : une pose sans
-    préparation est chargée d'après la nomenclature du chantier (``source``),
-    jamais « Aucun chargement prévu » quand une équipe sort. ``base`` =
-    chantiers de la portée de l'appelant, élargis pour ce seul bloc par
-    ``_portee_a_charger``."""
+def _sorties_a_lire(company, user, jour, base):
+    """``(sorties, listes préparées, préparée ?, chantiers à lire)`` du jour."""
     from .planning_semaine import sorties_du_jour
     chantiers, ajoutes, miennes = _portee_a_charger(company, user, jour, base)
     # Sur un chantier ajouté, seules MES sorties : ni celle d'un autre
@@ -564,7 +558,28 @@ def _a_charger(company, user, jour, base):
                 iv.type_intervention == Intervention.Type.POSE
                 for iv in s['interventions'])):
             a_lire[s['installation'].pk] = s['installation']
-    nomenclature, tout_sorti, sans_liste = _lignes_nomenclature(company, list(a_lire.values()))
+    return sorties, par_intervention, preparees, a_lire
+
+
+def _a_charger(company, user, jour, base):
+    """ACHT1513 — « À charger demain matin » : UNE lecture de « qui sort »
+    avec le Planning (``planning_semaine.sorties_du_jour``). Chaque sortie du
+    jour est servie, même sans liste de chargement préparée : une pose sans
+    préparation est chargée d'après la nomenclature du chantier (``source``),
+    jamais « Aucun chargement prévu » quand une équipe sort. ``base`` =
+    chantiers de la portée de l'appelant, élargis pour ce seul bloc par
+    ``_portee_a_charger``."""
+    lues = _sorties_a_lire(company, user, jour, base)
+    return _servir_a_charger(jour, lues, _lignes_nomenclature(company, list(lues[3].values())))
+
+
+def _servir_a_charger(jour, lues, des_nomenclatures, avec_manques=True):
+    """Les lignes servies ; ``des_nomenclatures`` = ``_lignes_nomenclature`` d'au
+    moins les chantiers à lire (chacun se lit indépendamment des autres)."""
+    sorties, par_intervention, preparees, a_lire = lues
+    lignes_lues, tout_sorti, sans_liste = des_nomenclatures
+    nomenclature = {pk: liste for pk, liste in lignes_lues.items() if pk in a_lire}
+    tout_sorti, sans_liste = tout_sorti & a_lire.keys(), sans_liste & a_lire.keys()
     # Ce que chaque sortie emporte : (désignation, quantité, unité, produit).
     listes = []
     for s, preparee in zip(sorties, preparees):
@@ -588,7 +603,7 @@ def _a_charger(company, user, jour, base):
             voulu = restes.setdefault(inst.pk, {})
             for _designation, quantite, _unite, pid in liste:
                 voulu[pid] = voulu.get(pid, 0) + quantite
-    manquants = _hors_stock([s['installation'] for s in sorties], restes)
+    manquants = _hors_stock([s['installation'] for s in sorties], restes) if avec_manques else {}
     equipes = []
     for s, preparee, liste in zip(sorties, preparees, listes):
         inst, eq = s['installation'], s['equipe']
@@ -694,16 +709,33 @@ def _bandeau(jours, comptes, sorties):
     return servis
 
 
+def _base_des_chantiers(chantiers_qs, user):
+    """Les chantiers de la société que le compte lit sur « Matériel »."""
+    # MAT-6 (D-CHL5-10) — le commercial lit les chantiers de SES ventes, la
+    # portée même de sa liste ; il n'est responsable technique d'aucun.
+    scoper = scoper_chantiers_etat if lit_seulement_l_etat(user) else chantiers_du_compte
+    return (scoper(chantiers_qs.filter(company=user.company, annule=False), user)
+            .select_related('client', 'company', 'devis', 'lead', 'technicien_responsable'))
+
+
+def a_charger_de_deux_journees(chantiers_qs, user, today):
+    """``(demain, aujourd'hui)`` du bloc « à charger », les nomenclatures lues
+    UNE fois pour les deux (« Aujourd'hui » du Stock). La journée en cours ne
+    sert qu'à dire qui n'emporte rien : ses manques ne sont pas jugés."""
+    company, base = user.company, _base_des_chantiers(chantiers_qs, user)
+    jours = (today + timedelta(days=1), today)
+    lues = [_sorties_a_lire(company, user, jour, base) for jour in jours]
+    nomenclatures = _lignes_nomenclature(company, list({**lues[0][3], **lues[1][3]}.values()))
+    return (_servir_a_charger(jours[0], lues[0], nomenclatures),
+            _servir_a_charger(jours[1], lues[1], nomenclatures, avec_manques=False))
+
+
 def materiel_tous_chantiers(chantiers_qs, user, today=None):
     """``chantiers_qs`` = chantiers visibles de l'appelant (société + portée)."""
     from .field_services import _bom_lines
     today = today or aujourd_hui_local()
     company = user.company
-    # MAT-6 (D-CHL5-10) — le commercial lit les chantiers de SES ventes, la
-    # portée même de sa liste ; il n'est responsable technique d'aucun.
-    scoper = scoper_chantiers_etat if lit_seulement_l_etat(user) else chantiers_du_compte
-    base = (scoper(chantiers_qs.filter(company=company, annule=False), user)
-            .select_related('client', 'company', 'devis', 'lead', 'technicien_responsable'))
+    base = _base_des_chantiers(chantiers_qs, user)
     demain = today + timedelta(days=1)
     # D-CHL5-10 — le lecteur de l'état (commercial) : « à charger » SEULEMENT,
     # quel que soit un droit d'achat porté par ailleurs.

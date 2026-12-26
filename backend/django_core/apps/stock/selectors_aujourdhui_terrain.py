@@ -5,9 +5,10 @@ des chantiers (``installations.materiel_chantiers``), déjà bornée au compte :
 aucun manque n'est recalculé ici.
 """
 from datetime import timedelta
+from functools import cache
 
 from apps.installations.date_de_pose import equipe_de_pose, poses_retenues
-from apps.installations.materiel_chantiers import STATUTS_A_VENIR, _nomenclature, materiel_tous_chantiers
+from apps.installations.materiel_chantiers import STATUTS_A_VENIR, _nomenclature, a_charger_de_deux_journees
 from core.dates import aujourd_hui_local
 
 from .lieux import lieu_servi
@@ -21,16 +22,20 @@ def _chantiers_par_pk(company, ids):
             .select_related('client', 'devis')}
 
 
-def equipes_de_pose(chantiers):
+def equipes_de_pose(chantiers, poses=None):
     """``{pk: nom de l'équipe de pose | None}``."""
-    poses = poses_retenues(chantiers)
+    poses = poses_retenues(chantiers) if poses is None else poses
     return {pk: equipe_de_pose(pose) for pk, pose in poses.items()}
 
 
-def _sorties(user, veille):
-    """Les sorties du lendemain de ``veille``, telles que « Matériel » les sert."""
-    qs = chantiers_de_la_societe(user.company)
-    return materiel_tous_chantiers(qs, user, today=veille)['a_charger']['equipes']
+def lecture_des_sorties(user):
+    """``lire() -> (sorties de demain, sorties du jour)``, telles que « Matériel »
+    les sert : une seule lecture pour « à charger » et « sans chargement »."""
+    @cache
+    def lire():
+        qs = chantiers_de_la_societe(user.company)
+        return tuple(bloc['equipes'] for bloc in a_charger_de_deux_journees(qs, user, aujourd_hui_local()))
+    return lire
 
 
 def _preparations(company, ids):
@@ -105,11 +110,11 @@ def _completer_les_manques(company, manques):
                             if commande == 'non' and delai is not None else None)
 
 
-def a_charger(user):
+def a_charger(user, sorties):
     """Les chargements de demain : une ligne par équipe et chantier qui emporte
     quelque chose."""
     company = user.company
-    rangees = [r for r in _sorties(user, aujourd_hui_local()) if r['lignes']]
+    rangees = [r for r in sorties()[0] if r['lignes']]
     chantiers = _chantiers_par_pk(company, [r['installation_id'] for r in rangees])
     blocs = chantiers_servis(chantiers.values())
     prets, commence, charges = _preparations(company, list(chantiers))
@@ -129,9 +134,9 @@ def a_charger(user):
     return servis
 
 
-def sans_chargement(user):
+def sans_chargement(user, sorties):
     """Les sorties du jour du compte qui n'ont rien à charger."""
-    rangees = [r for r in _sorties(user, aujourd_hui_local() - timedelta(days=1)) if not r['lignes']]
+    rangees = [r for r in sorties()[1] if not r['lignes']]
     chantiers = _chantiers_par_pk(user.company, [r['installation_id'] for r in rangees])
     blocs = chantiers_servis(chantiers.values())
     return [{'installation_id': r['installation_id'], 'nom': blocs[r['installation_id']]['nom'],
@@ -168,7 +173,8 @@ def a_rendre(user):
         .select_related('profil__equipe')}
     produits = Produit.objects.filter(
         company=company, pk__in={p for r in restes.values() for p, _l in r}).in_bulk()
-    blocs, equipes = chantiers_servis(chantiers), equipes_de_pose(chantiers)
+    poses = poses_retenues(chantiers)
+    blocs, equipes = chantiers_servis(chantiers, poses), equipes_de_pose(chantiers, poses)
     servis = []
     for c in chantiers:
         for lieu_id in sorted({lieu for _p, lieu in restes[c.pk] if lieu in lieux}):

@@ -3635,7 +3635,7 @@ def quantite_suggeree_nette(company, produit, *, disponible=None,
         expliquer=expliquer)
 
 
-def produits_a_reapprovisionner(company):
+def produits_a_reapprovisionner(company, *, lire=None, index=None):
     """Retourne les produits dont la POSITION NETTE (disponible N14 + déjà EN
     COMMANDE via BCF brouillon/envoyé, YPROC9) est <= seuil EFFECTIF (XSTK17 :
     le profil saisonnier ACTIF prime sur `seuil_alerte` pendant sa fenêtre ;
@@ -3683,12 +3683,12 @@ def produits_a_reapprovisionner(company):
     produits = list(Produit.objects
                     .filter(company=company, id__in=candidats_ids)
                     .prefetch_related(*prefetches_de_proposition()))
-    index = profils_saisonniers_index(company)
+    index = profils_saisonniers_index(company) if index is None else index
     kit_map = kit_map_for_produits_composes(
         company, [p.id for p in produits])
     # Le besoin réel : le DISPONIBLE, puis ce qui est déjà commandé (en route
     # ou en brouillon) — sinon `generer_bcf_reappro` recommande le même manque.
-    lire = lecteur_en_lot(company)
+    lire = lire or lecteur_en_lot(company)
 
     result = []
     for p in produits:

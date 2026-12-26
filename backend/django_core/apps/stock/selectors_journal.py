@@ -181,11 +181,12 @@ def personne(user):
     return {'id': user.pk, 'nom': nom_personne(user)} if user is not None else None
 
 
-def chantiers_servis(chantiers):
+def chantiers_servis(chantiers, poses=None):
     """``{pk: {id, reference, nom, ville, date_pose}}`` en lot."""
     from apps.installations.date_de_pose import date_retenue, poses_retenues
     from apps.installations.nom_client import nom_affiche_client
-    poses = poses_retenues(chantiers) if chantiers else {}
+    if poses is None:
+        poses = poses_retenues(chantiers) if chantiers else {}
     servis = {}
     for c in chantiers:
         nom = nom_affiche_client(c.client.prenom, c.client.nom) if c.client is not None else ''
