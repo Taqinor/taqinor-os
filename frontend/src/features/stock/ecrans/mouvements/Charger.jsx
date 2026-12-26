@@ -1,5 +1,5 @@
 /* Charger une camionnette : la liste d'un chantier est lue telle quelle (`gestes/a-charger/`), rien n'est calculé ici. */
-import { useCallback, useState } from 'react'
+import { Fragment, useCallback, useState } from 'react'
 import Icone from '../../dessin/Icone'
 import { genreArticle } from '../../dessin/genreArticle'
 import { adresses, lectures } from '../../commun/api'
@@ -30,7 +30,7 @@ const sansChantier = (id, auj, aujLu) => {
   return auj ? 'Aucun chantier annoncé à charger' : ''
 }
 
-function Serie({ numeros, onChanger }) {
+function Serie({ numeros, fautif, onChanger }) {
   const [ouvert, setOuvert] = useState(false)
   return (
     <div className="mv-serie">
@@ -39,7 +39,9 @@ function Serie({ numeros, onChanger }) {
         <input type="text" aria-label="Numéro de série" value={numeros.join(', ')}
           onChange={(e) => onChanger(e.target.value.split(',').map((x) => x.trimStart()))} />
       ) : (
-        <span>{numeros.some(Boolean) ? <>Numéro de série : <b>{numeros.join(', ')}</b></> : 'Série à compléter'}</span>
+        <span>{numeros.some(Boolean) ? <>Numéro de série : <b>{numeros.map((x, i) => (
+          <Fragment key={i}>{i ? ', ' : ''}{x === fautif ? <mark>{x}</mark> : x}</Fragment>
+        ))}</b></> : 'Série à compléter'}</span>
       )}
       <button type="button" className="mv-lien" aria-label="Changer le numéro de série" onClick={() => setOuvert(!ouvert)}>
         {ouvert ? 'Garder' : 'Changer'}
@@ -136,7 +138,7 @@ export default function Charger({ auj, aujLu, chantier, article, onChantier, pro
           {lignes.map((l, i) => (
             <LigneSaisie key={l.produit_id} ligne={l} servi={geste.servi(l.produit_id)} dit={geste.dit(l.produit_id)} onQuantite={(v) => changer(i, 'quantite', v)}
               onRetirer={() => setLignes((x) => x.filter((_, k) => k !== i))}>
-              {l.attendue ? <Serie numeros={l.numeros} onChanger={(v) => changer(i, 'numeros', v)} /> : null}
+              {l.attendue ? <Serie numeros={l.numeros} fautif={geste.fautif(l.produit_id)} onChanger={(v) => changer(i, 'numeros', v)} /> : null}
             </LigneSaisie>
           ))}
         </ul>
@@ -155,7 +157,7 @@ export default function Charger({ auj, aujLu, chantier, article, onChantier, pro
       {aChoisir ? (
         <>
           <p className="mv-refus" role="status">
-            {pourquoiChoisir(d.equipe)}
+            {pourquoiChoisir(d.equipe, d.camionnette_raison)}
           </p>
           <label className="mv-remis">
             <b>Camionnette</b>

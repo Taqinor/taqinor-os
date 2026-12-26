@@ -220,3 +220,6 @@ export function libelleValider({ encours, rienAValider, recu, lignes, saisie }) 
   if (!totalAbimes(lignes, saisie)) return 'Valider : rien en stock'
   return `Valider : ${dire(abimes)} ${motAbime(abimes, totalAbimes(lignes, saisie))}, rien en stock`
 }
+
+/** Un refus qui vise un numéro ou `autres` porte sur la saisie : ce n'est pas un conflit de brouillon. */
+export const surLaSaisie = (data) => data?.numero != null || Boolean(data?.autres)

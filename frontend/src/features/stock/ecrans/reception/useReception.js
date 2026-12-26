@@ -10,18 +10,19 @@ import { adresses, lectures } from '../../commun/api'
 import useLecture from '../../commun/useLecture'
 import useEnvois from '../../commun/useEnvois'
 import {
-  autresServeur, bons, depuisBrouillon, entre, lignesDuBrouillon, lignesServeur, nomAutre, nombre, nomCourt, photosServies, recusSelon, resteDe, saisieDe, totalAbimes, trierBrouillons,
+  autresServeur, bons, depuisBrouillon, entre, lignesDuBrouillon, lignesServeur, nomAutre, nombre, nomCourt, photosServies, recusSelon, resteDe, saisieDe, surLaSaisie, totalAbimes, trierBrouillons,
 } from './modele'
 import { envoyerPhotos, preparerPhotos } from './photos'
 import { bilanEnvoi, contenu, relu, retrouver } from './serveur'
 import useGarder, { sansReseau } from './useGarder'
 import useApresFile, { retenirEnvois } from './useApresFile'
 import { lireLocal, nomLocal, oublierLocal } from './local'
+import { PAS_PARTI } from '../mouvements/lignesGeste'
 import { toastError } from '../../../../lib/toast'
 
 const liste = (d) => d?.results ?? d ?? []
 const PAS_SUR_LA_COMMANDE = 'Gardé sur cet appareil, pas encore sur la commande.'
-const REPOS = { encours: false, erreur: null, gardee: false, partie: false, fait: null, annule: false, avis: null, conflit: false }
+const REPOS = { encours: false, erreur: null, gardee: false, partie: false, fait: null, annule: false, avis: null, conflit: false, vise: null }
 
 /* Stock L5 — réception d'UNE commande (l'écran est remonté par `key={commande}`) : lecture, saisie, brouillon,
    validation, annulation. */
@@ -97,7 +98,7 @@ export default function useReception({ telephone = false } = {}) {
     setEnPlus(local ? local.enPlus : donnees.enPlus ?? [])
     setRefusees([])
     setAttend(local ? { repris: true, le: local.le } : null)
-    if (local?.refus) setEtat({ ...REPOS, erreur: local.refus, conflit: true })
+    if (local?.refus) setEtat({ ...REPOS, erreur: local.refus, conflit: !surLaSaisie(local.servi) })
     else if (donnees.depasse) setEtat({ ...REPOS, avis: "Une réception a été validée depuis : ce qui était gardé sur cet appareil n'est plus repris." })
   }, [donnees])
 
@@ -184,7 +185,7 @@ export default function useReception({ telephone = false } = {}) {
       r = await partir(repris, cleRecevoir)
     } catch (err) {
       // 409 contre soi-même : la version à jour est la nôtre, on relit et on repart sans rien retaper.
-      const neuf = err?.response?.status === 409 && repris && local ? await relu(repris.id, local, moi).catch(() => null) : null
+      const neuf = err?.response?.status === 409 && !surLaSaisie(err.response.data) && repris && local ? await relu(repris.id, local, moi).catch(() => null) : null
       if (!neuf) throw err
       r = await partir(neuf, makeOpId())
     }
@@ -212,16 +213,29 @@ export default function useReception({ telephone = false } = {}) {
     return { gardee: false, fait }
   }
 
+  /* La ligne que le refus d'un numéro désigne (`produit`, sinon celle où ce numéro est écrit). */
+  const viser = (data) => {
+    if (data?.numero == null) return null
+    const porte = (...textes) => textes.some((t) => parseSeries(t ?? '').includes(data.numero))
+    const produit = data.produit
+      ?? lignes.find((l) => porte(saisieDe(saisie, l).series, saisieDe(saisie, l).seriesAbimes))?.produit
+      ?? enPlus.find((a) => porte(a.series))?.produit
+    const montre = produit != null && [...lignes, ...enPlus].some((x) => x.produit === produit)
+    return montre ? { produit, numero: data.numero, phrase: data.detail } : null
+  }
+
   const agir = async (geste) => {
-    setEtat((e) => ({ ...e, encours: true, erreur: null, partie: false, avis: null, conflit: false }))
+    setEtat((e) => ({ ...e, encours: true, erreur: null, partie: false, avis: null, conflit: false, vise: null }))
     try {
       const suite = await geste()
       setEtat((e) => ({ ...e, encours: false, ...suite }))
     } catch (erreur) {
       const dit = erreur?.response?.data
       // Un brouillon refusé en 409 (collègue, confirmé, annulé) : le serveur dit qui et quand ; on relit avant d'écrire.
-      const conflit = erreur?.response?.status === 409 && Boolean(brouillon || erreur.relire)
-      setEtat((e) => ({ ...e, encours: false, conflit, erreur: dit?.detail || frenchError(erreur, "La réception n'est pas partie.") }))
+      const conflit = erreur?.response?.status === 409 && !surLaSaisie(dit) && Boolean(brouillon || erreur.relire)
+      const vise = viser(dit)
+      setEtat((e) => ({ ...e, encours: false, conflit, vise,
+        erreur: vise ? PAS_PARTI : dit?.detail || frenchError(erreur, "La réception n'est pas partie.") }))
     }
   }
 

@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
+import gestes from '../../../../../backend/django_core/apps/stock/contract_samples/gestes_stock.json'
 import { exporterJournal, lectures } from '../commun/api'
 import { ajouter, article, charge, deux, monter, preparer } from '../../../test/mouvementsStockHarness'
 import { envoyer, garder, publier } from '../../../test/mouvementsStockMocks'
@@ -255,6 +256,19 @@ describe('Mouvements — défauts vus contre un vrai serveur', () => {
     expect(screen.queryByText(/Il n'y en a que/)).toBeNull()
   })
 
+  it('au-delà du besoin : la phrase du serveur, « Mettre 0 » (ce qui reste à prendre) et « quand même »', async () => {
+    const refus = gestes.exemple_409_depassement_du_besoin
+    const ligne = refus.lignes[0]
+    lectures.produits.mockResolvedValue({ results: [article(ligne.produit_id, 'Onduleur', { quantite_disponible: ligne.au_lieu })] })
+    envoyer.mockRejectedValue({ response: { status: 409, data: refus } })
+    monter('/stock/mouvements?geste=sortir')
+    await ajouter(ligne.produit_id)
+    fireEvent.click(screen.getByRole('button', { name: 'Sortir 1 article' }))
+    await screen.findByText(ligne.message)
+    expect(screen.getByRole('button', { name: `Mettre ${ligne.disponible}` })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /quand même$/ })).toBeTruthy()
+  })
+
   it('Recevoir liste d’abord les commandes en retard, avec le retard', async () => {
     monter('/stock/mouvements?geste=recevoir')
     const liens = () => screen.getAllByRole('link').filter((a) => a.getAttribute('href')?.startsWith('/stock/recevoir?commande='))
@@ -273,6 +287,13 @@ describe('Mouvements — défauts vus contre un vrai serveur', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Charger 2 articles/ }))
     await waitFor(() => expect(envoyer).toHaveBeenCalled())
     expect(envoyer.mock.calls[0][0].corps).toMatchObject({ destination: 9, remis_a: 'Youssef Technicien' })
+  })
+
+  it('deux camionnettes possibles (camionnette_raison) : le bureau le dit', async () => {
+    expect(Object.keys(charge)).toContain('camionnette_raison')
+    lectures.aCharger.mockResolvedValue({ ...charge, camionnette: null, camionnette_raison: 'plusieurs' })
+    monter('/stock/mouvements?geste=charger&chantier=41')
+    expect(await screen.findByText('Deux camionnettes sont possibles : choisissez celle qui part.')).toBeInTheDocument()
   })
 
   it('avant toute pose, Rendre n’affirme rien sur les camionnettes', async () => {
@@ -304,17 +325,17 @@ describe('Mouvements — défauts vus contre un vrai serveur', () => {
 })
 
 describe('Mouvements — un numéro refusé', () => {
-  it('dit la phrase du serveur à côté de l’article, sans rien perdre', async () => {
-    const phrase = 'Le numéro HW-1 est déjà posé sur un autre chantier.'
-    lectures.aCharger.mockResolvedValue({ ...charge, lignes: [{ ...charge.lignes[0], quantite: 2, numeros_serie: ['HW-1'] }] })
-    envoyer.mockRejectedValueOnce({ response: { status: 409, data: { detail: phrase } } })
+  it('dit la phrase du serveur à côté de l’article désigné et montre le numéro fautif, sans rien perdre', async () => {
+    const body = gestes.refus_de_numero.etat_409
+    lectures.aCharger.mockResolvedValue({ ...charge, lignes: [{ ...charge.lignes[0], produit_id: body.produit, quantite: 2, numeros_serie: [body.numero] }] })
+    envoyer.mockRejectedValueOnce({ response: { status: 409, data: body } })
     monter('/stock/mouvements?geste=charger&chantier=41')
     const b = await screen.findByRole('button', { name: /^Charger \d+ article/ })
     await waitFor(() => expect(b.disabled).toBe(false))
     fireEvent.click(b)
-    const dit = await screen.findByText(phrase)
+    const dit = await screen.findByText(body.detail)
     expect(dit.closest('li').textContent).toContain(charge.lignes[0].nom)
+    expect(screen.getByText(body.numero, { selector: 'mark' })).toBeInTheDocument()
     expect(screen.getByLabelText(`Quantité de ${charge.lignes[0].nom}`).value).toBe('2')
   })
 })
-

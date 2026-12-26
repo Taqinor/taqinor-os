@@ -106,6 +106,7 @@ export function Garantie({ fiche, signalement, repli }) {
   const servie = garantieAppareil(fiche.unite.appareil)
   const duree = dureeGarantie(fiche.produit)
   const nb = fiche.reclamations?.length
+  const photo = fiche.frise?.photo_etiquette?.url
   return (
     <section className="st-num__garantie st-num__carte">
       <h2>Garantie</h2>
@@ -114,6 +115,12 @@ export function Garantie({ fiche, signalement, repli }) {
           : duree ? <><strong>{duree}</strong><span>durée saisie sur l&apos;article</span></> : <span>durée non renseignée sur l&apos;article</span>}
       </p>
       {!servie && duree && phraseEtat(fiche).etat === 'pose' ? <p className="st-num__alerte"><Icone nom="alerte" taille={17} />Départ à confirmer sur le certificat</p> : null}
+      {photo ? (
+        <p className="st-num__photo">
+          <span aria-hidden="true">Photo de l&apos;étiquette</span>
+          <a href={photo} target="_blank" rel="noreferrer"><img src={photo} alt="Photo de l’étiquette" /></a>
+        </p>
+      ) : null}
       <span className="st-num__espace" />
       {nb === 0 ? <p className="st-num__reclamation">Réclamation : aucune</p> : null}
       {nb > 0 ? <p className="st-num__reclamation">{compte(nb, 'Réclamation', 'Réclamations')} · <Link to="/sav/warranty-claims">Voir les garanties</Link></p> : null}

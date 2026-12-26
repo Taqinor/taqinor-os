@@ -31,11 +31,11 @@ function useLignes(produits, article) {
   }
 }
 
-function Saisies({ s, produits, reste, servi }) {
+function Saisies({ s, produits, reste, servi, dit }) {
   return (
     <>
       <ul className="mv-saisies">
-        {s.lignes.map((l, i) => <LigneSaisie key={l.produit_id} reste={reste} servi={servi?.(l.produit_id)}
+        {s.lignes.map((l, i) => <LigneSaisie key={l.produit_id} reste={reste} servi={servi?.(l.produit_id)} dit={dit?.(l.produit_id)}
           ligne={{ ...l, dispo: auPlusZero(l.produit?.quantite_disponible).disponible }} onQuantite={(v) => s.changer(i, v)} onRetirer={() => s.retirer(i)} />)}
       </ul>
       <Ajout produits={produits} onAjouter={s.ajouter} />
@@ -85,7 +85,7 @@ export function Sortir({ auj, chantier, article, produits, onFait, onEcrit, onCh
       <label className="mv-remis"><b>Référence</b><input type="text" value={reference} onChange={(e) => setReference(e.target.value)} /></label>
       {choisi?.installation.date_pose >= cleJour()
         ? <button type="button" className="mv-lien" onClick={() => onCharger(installation)}>Charger plutôt la camionnette</button> : null}
-      <div className="mv-corps"><Saisies s={s} produits={produits} servi={geste.servi} /></div>
+      <div className="mv-corps"><Saisies s={s} produits={produits} servi={geste.servi} dit={geste.dit} /></div>
       <p className="mv-rappel">Ce matériel quitte le stock tout de suite.</p>
       <Pied geste={geste} titre="Sortir" envois={envois} pret={partent.length > 0} libelle={`Sortir ${pluriel(partent.length)}`} />
     </>
@@ -167,7 +167,7 @@ export function Rendre({ chantier, onFait, onEcrit, tenues }) {
       <div className="mv-corps">
         <ul className="mv-saisies">
           {bilan.lignes.map((l) => (
-            <LigneSaisie key={rang(l)} reste={false}
+            <LigneSaisie key={rang(l)} reste={false} dit={geste.dit(l.produit_id)}
               ligne={{ ...l, quantite: de(l).quantite }} onQuantite={(v) => noter(rang(l), 'quantite', v)}>
               <div className="mv-serie">
                 <span>À rendre : {quantite(l.a_rendre, l.unite)}</span>

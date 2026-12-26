@@ -7,7 +7,7 @@ import { heure, majuscule, quantite } from '../commun/mots'
 import useReception from './reception/useReception'
 import Liste from './reception/Liste'
 import Effet from './reception/Effet'
-import { Bloque, EnAttente, Messages, Question, Resultat, Series, Stepper } from './reception/Communs'
+import { Bloque, EnAttente, Messages, Question, RefusNumero, Resultat, Series, Stepper } from './reception/Communs'
 import Abimes, { Photo, Servies } from './reception/Abimes'
 import AutreChose from './reception/AutreChose'
 import useToutArrive from './reception/useToutArrive'
@@ -42,6 +42,7 @@ function Ligne({ ligne, reception }) {
       {phrase && (
         <p className="rec-phrase" data-ton={phrase.ton}><Icone nom={phrase.ton === 'ok' ? 'coche' : 'alerte'} taille={14} trait={2.4} />{phrase.texte}</p>
       )}
+      <RefusNumero reception={reception} produit={ligne.produit} />
     </div>
   )
 }

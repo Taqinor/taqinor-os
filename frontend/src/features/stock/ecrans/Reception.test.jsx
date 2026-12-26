@@ -268,6 +268,29 @@ describe('Brouillon, reste dû et photos', () => {
   })
 })
 
+describe('Un numéro ou `autres` refusé n’est pas un conflit de brouillon', () => {
+  const dejaEnStock = CONTRAT.refus_de_numero.deja_en_stock_409
+  it.each([
+    ['au bureau, sur un numéro', Reception, '.rec-ligne', dejaEnStock],
+    ['au téléphone, sur un numéro', RecevoirTelephone, '.rect-ouvert', dejaEnStock],
+    ['au bureau, sur `autres`', Reception, null, { detail: 'Article déjà sur la commande.', autres: ['Article déjà sur la commande.'] }],
+  ])('409 %s : la saisie reste modifiable', async (_, Ecran, ligne, body) => {
+    banc.commande = { ...COMMANDE, lignes: [{ ...COMMANDE.lignes[0], produit: dejaEnStock.produit }] }
+    banc.receptions = [brouillon(70)]
+    request.mockRejectedValue(Object.assign(new Error('409'), { response: { status: 409, data: body, headers: {} } }))
+    monter(Ecran)
+    await screen.findByRole('textbox', { name: 'En bon état, Panneau 710' })
+    await userEvent.click(await screen.findByRole('button', { name: /^Valider/ }))
+    const dit = await screen.findByText(body.detail, { exact: false })
+    if (ligne) {
+      expect(dit.closest(ligne)).not.toBeNull()
+      expect(screen.getByText(body.numero, { selector: '.rec-fautif' })).toBeInTheDocument()
+    }
+    expect(screen.queryByRole('button', { name: /^Relire/ })).toBeNull()
+    expect(boutonValider().disabled).toBe(false)
+  })
+})
+
 describe('Recevoir au téléphone', () => {
   it('en ligne : un seul appel avec la clé', async () => {
     monter(RecevoirTelephone)

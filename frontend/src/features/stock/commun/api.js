@@ -56,6 +56,7 @@ export const adresses = {
   sortir: `${S}/gestes/sortir/`, // plusieurs articles, tout ou rien, une seule clé
   preparer: `${S}/gestes/preparer/`,
   rendre: `${S}/gestes/rendre/`,
+  echangerNumero: `${S}/gestes/echanger-numero/`, // « Prendre celui-ci » ; annuler = les deux numéros inversés
   annulerGeste: (id) => `${S}/gestes/${id}/annuler/`,
   annulerMouvement: (id) => `${S}/mouvements/${id}/annuler/`,
   mouvement: `${S}/mouvements/`,

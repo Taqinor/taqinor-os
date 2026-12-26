@@ -3,7 +3,7 @@ import { todayLocalIso } from '../../../../lib/dateLocale'
 import { lireToutesLesPages } from '../../../../utils/fetchAllPages'
 import { makeOpId } from '../../../../lib/offlineOutbox'
 import { adresses } from '../../commun/api'
-import { enMots, lignesDuBrouillon, recusSelon, signature, signatureAutres, trierBrouillons } from './modele'
+import { enMots, lignesDuBrouillon, recusSelon, signature, signatureAutres, surLaSaisie, trierBrouillons } from './modele'
 
 /* Stock L5 — réception : les échanges à plusieurs temps avec le serveur, sans écran. */
 /* La fiche relue : elle seule sert les abîmés et leurs photos. */
@@ -79,7 +79,7 @@ export async function enregistrer({ bc, local, noter, envoyer, moi }) {
     try {
       return await corriger(servie, local.lu)
     } catch (err) {
-      if (err?.response?.status !== 409) throw err
+      if (err?.response?.status !== 409 || surLaSaisie(err.response.data)) throw err
       const neuve = await relu(local.brouillon, note, moi)
       if (!neuve) throw err
       return contenuServi(neuve) === voulu ? neuve : corriger(neuve, neuve.modifiee_le)

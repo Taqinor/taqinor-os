@@ -31,7 +31,7 @@ export default function useGarder({ nom, donnees, envoyer, moi, agir, etat, brou
     } catch (err) {
       if (passager(err)) return {}
       // Refusé : d'un appui, la saisie reste à l'écran ; reprise toute seule, elle reste gardée et n'est plus renvoyée.
-      if (tout.auto) noter({ refus: err.response.data?.detail || frenchError(err, 'Refusé par le serveur.') })
+      if (tout.auto) noter({ refus: err.response.data?.detail || frenchError(err, 'Refusé par le serveur.'), servi: err.response.data })
       else { oublierLocal(nom); setAttend(null) }
       throw err
     } finally { pousse.current = false }

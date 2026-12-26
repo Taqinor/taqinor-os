@@ -47,7 +47,9 @@ export default function LigneCharger({ ligne, deja, dit, onQuantite, onPret, onS
       </li>
       {(ligne.promis?.length > 0 || ligne.series.length > 0 || aSerie(ligne)) && (
         <li className="st-cha__serie">
-          <span>{mot}<strong>{numero}</strong></span>
+          {dit?.numero && ligne.series.includes(dit.numero)
+            ? <span>{mot}<strong className="st-cha__fautif">{dit.numero}</strong></span>
+            : <span>{mot}<strong>{numero}</strong></span>}
           <button type="button" className="st-bouton st-bouton--contour" onClick={onScanner}><Icone nom="scan" taille={20} />Scanner le numéro</button>
           <button type="button" className="st-bouton st-bouton--contour" onClick={onSans}>Sans scanner</button>
         </li>

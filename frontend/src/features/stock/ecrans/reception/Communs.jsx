@@ -21,6 +21,13 @@ export function Stepper({ ligne, champ, valeur, surChange, surRefus, libelle: im
   )
 }
 
+/** Le refus d'un numéro, sur la ligne de son article : la phrase du serveur et le numéro fautif. */
+export function RefusNumero({ reception, produit }) {
+  const { vise } = reception
+  if (!vise || vise.produit !== produit) return null
+  return <p className="rec-alerte" role="alert">{vise.phrase} <strong className="rec-fautif">{vise.numero}</strong></p>
+}
+
 /** Numéros de série d'un article suivi : écrits ou scannés, jamais obligatoires. */
 export function Series({ ligne, reception }) {
   const s = saisieDe(reception.saisie, ligne)

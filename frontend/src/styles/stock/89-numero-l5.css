@@ -123,3 +123,5 @@
 .stock-l5 .st-num__garantie .st-num__reclamation { margin-bottom: 7px; }
 .stock-l5 .st-num__liste > p { -webkit-line-clamp: 3; }
 .stock-l5 .st-num__vie li[data-etape='recu'] > a { padding-right: 0; }
+.stock-l5 .st-num__garantie .st-num__photo { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; font-size: 13px; color: var(--st-texte-2); }
+.stock-l5 .st-num__photo img { display: block; width: 64px; height: 44px; object-fit: cover; border: 1px solid var(--st-filet); border-radius: 12px; }
