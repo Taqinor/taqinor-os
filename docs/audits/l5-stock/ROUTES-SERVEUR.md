@@ -19,14 +19,14 @@ Préfixe : `/api/django/stock/`.
 | Fiche, Numero, TelProduit | `GET /api/django/installations/series-entrepot/?produit=` | `series_d_un_article.json` (installations) | ASTK290 | servi ; deux noms en plus au lot 1 |
 | Fiche, prix | `GET produits/<id>/`, clé `cout_moyen` (absente sans `prix_achat_voir`) | à écrire | lot 1 | lot 1 |
 | tous | `nom_court` (jamais vide) et `rangement` (texte ou null) sur les articles | à écrire | lot 1 | lot 1 |
-| TelAccueilTech, « Demander au bureau » | `POST /api/django/installations/demandes-achat/`, ouvert au technicien pour SON chantier | forme d'aujourd'hui | lot 1 | lot 1 |
+| TelAccueilTech, « Demander au bureau » | `POST /api/django/installations/demandes-achat/`, déjà ouvert au technicien : créer, ajouter une ligne, soumettre, relire | forme d’aujourd’hui | (test seul) | servi |
 | Mouvements, « Sortir » | `POST mouvements/` avec `installation`, `emplacement_source`, `accepter_depassement` | `sortie_pour_un_chantier.json` | ASTK275, 277 | lot 1 |
 | Inventaire, TelComptage | `GET lieux/`, `PATCH lieux/<id>/` ; `/api/django/installations/sessions-comptage/`, `…/comptage-lignes/<id>/`, `…/appliquer/` | `lieux_stock.json`, `comptage_par_lieu.json` | ASTK279, 280, 281 | lot 1 |
 | Achats | `POST bons-commande-fournisseur/<id>/whatsapp/` avec `marquer: false`, puis `…/confirmer-envoi/` | `envoi_fournisseur.json` | ASTK285 | lot 1 |
 | Reception, TelReception | `POST receptions-fournisseur/<id>/confirmer/`, clé neuve `trop_recu` | `envoi_fournisseur.json` | ASTK284 | lot 1 |
 | Numero, TelNumero | frise d'un numéro | à écrire | ASTK294 | lot 2 |
 | Demarrage | avancement et annulation d'import | à écrire | ASTK297 | lot 2 |
-| Reception, abîmés et photos | champs neufs de la réception | à écrire | ASTK291 | lot 2 |
+| Reception, TelReception, Achats : abîmés, photos, numéro du bon, réclamations | `…/recevoir/` (clés `abimes`, `numero_bon`), `receptions-fournisseur/<id>/photos/`, `abimes-reception/` | `reception_abimes.json` | ASTK291 | lot 2, en construction |
 
 ## Les quatre mots
 - **En stock** = `quantite_stock` ; **Promis** = `quantite_reservee` ; **En route** = `quantite_en_route` (commandes ENVOYÉES seulement) ;

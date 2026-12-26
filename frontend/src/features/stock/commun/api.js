@@ -49,6 +49,8 @@ export const adresses = {
   confirmerReception: (id) => `${S}/receptions-fournisseur/${id}/confirmer/`,
   /* Crée ET confirme la réception en une fois, avec la clé : la seule forme qui se garde hors ligne. */
   recevoir: (id) => `${S}/bons-commande-fournisseur/${id}/recevoir/`,
+  photosReception: (id) => `${S}/receptions-fournisseur/${id}/photos/`,
+  abimes: `${S}/abimes-reception/`,
   liberer: (chantier) => `${I}/chantiers/${chantier}/promesses/liberer/`,
   promettre: (chantier) => `${I}/chantiers/${chantier}/promesses/reserver/`,
   whatsapp: (id) => `${S}/bons-commande-fournisseur/${id}/whatsapp/`,
