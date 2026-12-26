@@ -1,0 +1,6 @@
+/* B03 (K15) — une seule action dorée par écran : tant que « Ma prise en main » montre le geste
+   en cours (son titre `h3`, carte dépliée), le bouton du chantier de « Ma journée » passe en
+   neutre ; carte repliée ou fermée, il redevient doré. */
+.chantiers-v2.ch-journee:has([data-variante="journee"] h3) .ch-journee__or {
+  background: var(--ch-surface-2); border: 1px solid var(--ch-filet); color: var(--ch-texte-1); box-shadow: none;
+}

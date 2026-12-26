@@ -1,0 +1,104 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import { Provider } from 'react-redux'
+import { configureStore } from '@reduxjs/toolkit'
+import contrat from '../../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_moi.json'
+import BienvenuePage from './BienvenuePage'
+import { signalerOuverture } from './priseEnMainApi'
+
+vi.mock('./priseEnMainApi', () => ({
+  lirePriseEnMain: vi.fn(),
+  remettrePlusTard: vi.fn(() => Promise.resolve()),
+  signalerOuverture: vi.fn(() => Promise.resolve()),
+  lireFicheExemple: vi.fn(() => Promise.resolve({ fiche: null })),
+}))
+
+const valide = contrat.exemple_valide
+// Le même accord sans geste neuf : tous les « nouveau » remis « fait ».
+const sansNeuf = (reponse) => ({
+  ...reponse,
+  paliers: reponse.paliers.map((p) => ({
+    ...p,
+    faits: p.total,
+    gestes: p.gestes.map((g) => (g.etat === 'sait_deja' ? g : { ...g, etat: 'fait' })),
+  })),
+})
+
+// Les heures s'affichent à l'heure légale du Maroc (GMT en 2027), pas au décalage écrit.
+function monter(reponse) {
+  const lire = () => Promise.resolve(reponse)
+  const store = configureStore({ reducer: { auth: (s = { user: { first_name: 'Yasmine' } }) => s } })
+  return render(
+    <Provider store={store}>
+      <MemoryRouter><BienvenuePage lire={lire} /></MemoryRouter>
+    </Provider>,
+  )
+}
+
+describe('EtatsDeFin', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('validé : autonome, les dates, qui a validé, le mot, le retour à la file', async () => {
+    monter(sansNeuf(valide))
+    expect(await screen.findByRole('heading', { name: 'Vous êtes autonome, Yasmine.' })).toBeInTheDocument()
+    // Z5-4 — phrase épicène : « prête » ne s'accordait qu'avec une femme (maquette).
+    expect(screen.getByText('Salma a validé votre prise en main, le ven. 15 janv. à 15 h 10')).toBeInTheDocument()
+    expect(screen.getByText('Terminée')).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/prêt/i)
+    expect(screen.getByText(`« ${valide.mot.texte} »`)).toBeInTheDocument()
+    expect(screen.getByText('Fait le lun. 4 janv. à 8 h 12')).toBeInTheDocument()
+    expect(screen.getByText('Vous saviez déjà, noté par Reda')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Retour à ma file du jour/ })).toHaveAttribute('href', '/crm/relances')
+  })
+
+  it('validé par le Directeur : dit qui, sans « autonome » quand des gestes restent', async () => {
+    // Un seul geste fait ; les « sait déjà » notés depuis la fiche (sans « à l'accord »).
+    let premier = true
+    const paliers = valide.paliers.map((p) => {
+      const gestes = p.gestes.map((g) => {
+        if (g.etat === 'sait_deja') return { ...g, preuve: 'Coché par Reda' }
+        const etat = premier ? 'fait' : 'a_faire'
+        premier = false
+        return { ...g, etat }
+      })
+      return { ...p, gestes, faits: gestes.filter((g) => g.etat === 'fait').length }
+    })
+    const total = paliers.reduce((n, p) => n + p.total, 0)
+    const sus = paliers.flatMap((p) => p.gestes).filter((g) => g.etat === 'sait_deja').length
+    monter({ ...valide, paliers, pret: { le: valide.pret.le, par: 'Reda Alaoui', valide_soi_meme: true } })
+    expect(await screen.findByRole('heading', { name: 'Votre prise en main est validée, Yasmine.' })).toBeInTheDocument()
+    expect(screen.getByText('Reda Alaoui a validé votre prise en main, le ven. 15 janv. à 15 h 10')).toBeInTheDocument()
+    expect(screen.getByText(`1 geste fait sur ${total}, ${sus} que vous saviez déjà. Voici les dates, palier par palier.`)).toBeInTheDocument()
+    expect(screen.getByText('Vous saviez déjà, noté par Reda')).toBeInTheDocument()
+    expect(screen.getByText(`${valide.mot.auteur}, le ven. 15 janv. à 15 h 10`)).toBeInTheDocument()
+    expect(screen.queryByText(/autonome|vous-même/)).not.toBeInTheDocument()
+  })
+
+  it('Z5-6 — validé sans aucun geste fait : pas de « Voici les dates »', async () => {
+    const paliers = valide.paliers.map((p) => ({ ...p, faits: 0, termine_le: null, gestes: p.gestes.map((g) => ({ ...g, etat: 'a_faire', fait_le: null })) }))
+    monter({ ...valide, paliers })
+    expect(await screen.findByText(/^0 geste fait sur/)).toBeInTheDocument()
+    expect(document.body.textContent).not.toContain('Voici les dates')
+  })
+
+  it('jamais « Terminée » sans validation, même tous les gestes faits', async () => {
+    monter({ ...sansNeuf(valide), pret: null, mot: null })
+    expect(await screen.findByRole('heading', { name: 'Ma prise en main' })).toBeInTheDocument()
+    expect(screen.queryByText('Terminée')).not.toBeInTheDocument()
+    expect(screen.queryByText(/autonome/)).not.toBeInTheDocument()
+  })
+
+  it('« Nouveau » garde les coches ; la croix dit la nouveauté vue', async () => {
+    monter(valide)
+    expect(await screen.findByText('Nouveau pour vous · 1 geste')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Encaisser un paiement' })).toBeInTheDocument()
+    expect(screen.getByText('Prise en main terminée, rien n’a été décoché.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Plus tard' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Essayer sur mon prochain devis' })).toHaveAttribute('href', '/ventes/paiements')
+    await userEvent.click(screen.getByRole('button', { name: 'Fermer pour de bon' }))
+    expect(signalerOuverture).toHaveBeenCalledWith('encaisser_paiement')
+    expect(screen.queryByText(/Nouveau pour vous/)).not.toBeInTheDocument()
+  })
+})

@@ -22,9 +22,11 @@ vi.mock('../../lib/monitoring', async () => (await import('../../test/mocksMaJou
 vi.mock('../../pages/preferences/prefs', async (vrai) => (await import('../../test/mocksMaJournee')).sansCompression(vrai))
 
 import { toast } from '../../ui/Toaster'
-import { PhotosPanel, SurLeToit, SurLeToitPage, TrajetPanel } from './InterventionFieldExecution'
+import { PhotosPanel, PreparationPanel, SurLeToit, SurLeToitPage, TrajetPanel } from './InterventionFieldExecution'
 import { SafetyPanel, SerialsPanel } from './InterventionCapturePanels'
 import { binaryOutbox, fieldOutbox, FIELD_OPS, withOfflineFallback } from './offline/fieldOutbox'
+import { notifyOfflineOutboxChange } from '../../lib/offlineOutbox'
+import axiosApi from '../../api/axios'
 import { ConfirmContext } from '../../providers/confirm-context'
 import { readCache } from '../offlinesync/readCache'
 import { direRefus } from './terrain/saisiesEnAttente'
@@ -192,6 +194,145 @@ describe('Réseau tombé, puis revenu', () => {
     })
   })
 
+  describe('Pointer l’arrivée sans réseau (B08)', () => {
+    const AVANT = { ...ARRET, arrivee_site_le: null, retour_depot_le: null, statut: 'en_route' }
+    const applique = async (ops) => ({ data: { results: ops.map((o) => ({ client_op_id: o.client_op_id, status: 'applied' })) } })
+    const pointer = async () => {
+      api.getMaTournee.mockResolvedValue({ data: { stops: [AVANT] } })
+      api.getSafety.mockResolvedValue({ data: { signe: false, items: [{ cle: 'epi', libelle: 'EPI portés', coche: false }] } })
+      const vue = page()
+      const bouton = await screen.findByRole('button', { name: 'Check-in (arrivée)' })
+      await waitFor(async () => expect(await readCache.get('securite', 77)).toBeTruthy())
+      coupure()
+      await userEvent.click(bouton)
+      return vue
+    }
+
+    it('l’arrivée se lit « à envoyer », ne se refait pas, et la sécurité s’ouvre', async () => {
+      const { container } = await pointer()
+      await waitFor(() => expect(container.querySelector('.ch-toit__courante')).toHaveAttribute('data-etape', 'Sécurité'))
+      expect(screen.queryByRole('button', { name: /Check-in|heure d’arrivée/ })).not.toBeInTheDocument()
+      const arrivee = container.querySelector('[data-etape="Arrivée"]')
+      expect(arrivee).toHaveAttribute('data-etat', 'fait')
+      expect(arrivee).toHaveTextContent(/\d{2}:\d{2}/)
+      expect(arrivee).toHaveTextContent('Fait — à envoyer')
+      expect(await screen.findByRole('checkbox', { name: 'EPI portés' })).toBeEnabled()
+      expect((await fieldOutbox.pending()).map((o) => o.op_type)).toEqual([FIELD_OPS.CHECKIN])
+
+      // Rouverte sur place : l'heure, sa mention, et aucun second pointage.
+      await userEvent.click(screen.getByRole('button', { name: /^Arrivée, faite/ }))
+      const volet = await screen.findByRole('dialog', { name: 'Arrivée' })
+      expect(within(volet).getByText(/\d{2}:\d{2} · fait — à envoyer/)).toBeInTheDocument()
+      expect(within(volet).queryByRole('button', { name: /Check-in|heure d’arrivée/ })).not.toBeInTheDocument()
+    })
+
+    it('au retour du réseau : un seul envoi, et le bouton ne revient pas pendant la relecture', async () => {
+      const { container } = await pointer()
+      await screen.findByText(/Fait — à envoyer/)
+      const [gardee] = await fieldOutbox.pending()
+
+      serveur()
+      api.syncField.mockImplementation(applique)
+      api.getMaTournee.mockReturnValue(new Promise(() => {})) // la relecture tarde
+      await act(async () => { window.dispatchEvent(new Event('online')) })
+      await waitFor(async () => expect(await fieldOutbox.count()).toBe(0))
+      await act(async () => {})
+      expect(api.syncField).toHaveBeenCalledTimes(1)
+      expect(api.syncField.mock.calls[0][0].map((o) => o.client_op_id)).toEqual([gardee.client_op_id])
+      expect(screen.queryByRole('button', { name: 'Check-in (arrivée)' })).not.toBeInTheDocument()
+      expect(container.querySelector('[data-etape="Arrivée"]')).not.toHaveTextContent('à envoyer')
+    })
+
+    it('« Annuler » rend le bouton : une heure annulée ne se retient pas', async () => {
+      reseau.mockReturnValue(true)
+      render(<MemoryRouter><ConfirmContext.Provider value={() => Promise.resolve(true)}>
+        <TrajetPanel intervention={{ ...ARRET, retour_depot_le: null }} /></ConfirmContext.Provider></MemoryRouter>)
+      await userEvent.click(screen.getByRole('button', { name: 'Retour dépôt' }))
+      await waitFor(() => expect(screen.queryByRole('button', { name: /Retour dépôt|heure du retour/ })).not.toBeInTheDocument())
+      await act(() => annulable.mock.calls[0][0].onUndo())
+      expect(await screen.findByRole('button', { name: 'Retour dépôt' })).toBeEnabled()
+    })
+  })
+
+  describe('Sécurité et chargement sans réseau (B11)', () => {
+    const applique = async (ops) => ({ data: { results: ops.map((o) => ({ client_op_id: o.client_op_id, status: 'applied' })) } })
+    const CONSIGNES = { signe: false, items: [{ cle: 'epi', libelle: 'EPI portés', coche: false }] }
+    const PREPARATION = { tout_charge: false, completion: 0, nb_manques: 0, outils: [],
+      materiel: [{ id: 5, designation: 'Panneau', quantite_requise: '2', charge: false }] }
+    const revenir = async () => {
+      serveur()
+      api.syncField.mockImplementation(applique)
+      // Panneau seul : personne d'autre ne vide la file ni ne l'annonce.
+      await act(async () => { await fieldOutbox.flush(); notifyOfflineOutboxChange() })
+      await waitFor(async () => expect(await fieldOutbox.count()).toBe(0))
+      await act(async () => {})
+    }
+
+    it('la signature se garde après les coches, ne se refait pas, et part au retour', async () => {
+      await readCache.put('securite', 77, CONSIGNES)
+      coupure()
+      const onglet = render(<SafetyPanel intervention={ARRET} />)
+      await userEvent.click(await screen.findByRole('checkbox', { name: 'EPI portés' }))
+      const signer = screen.getByRole('button', { name: 'Signer les consignes' })
+      await waitFor(() => expect(signer).toBeEnabled())
+      await userEvent.click(signer)
+      expect(await screen.findByText('Signé — à envoyer')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Signer les consignes' })).not.toBeInTheDocument()
+      expect(screen.getByRole('checkbox', { name: 'EPI portés' })).toBeDisabled()
+      expect((await fieldOutbox.pending()).map((o) => o.op_type))
+        .toEqual([FIELD_OPS.COCHER_SAFETY, FIELD_OPS.SIGNER_SAFETY])
+      expect(api.signerSafety).not.toHaveBeenCalled()
+
+      // Rouvert sans réseau : toujours signé, sans second bouton.
+      onglet.unmount()
+      render(<SafetyPanel intervention={ARRET} />)
+      expect(await screen.findByText('Signé — à envoyer')).toBeInTheDocument()
+
+      await revenir()
+      expect(api.syncField.mock.calls.flatMap((c) => c[0].map((o) => o.op_type)))
+        .toEqual([FIELD_OPS.COCHER_SAFETY, FIELD_OPS.SIGNER_SAFETY])
+    })
+
+    it('sur le toit : arrivée puis signature gardées ouvrent la pose et les photos', async () => {
+      api.getMaTournee.mockResolvedValue({ data: { stops: [{ ...ARRET, arrivee_site_le: null, statut: 'en_route' }] } })
+      api.getSafety.mockResolvedValue({ data: CONSIGNES })
+      const { container } = page()
+      const arriver = await screen.findByRole('button', { name: 'Check-in (arrivée)' })
+      await waitFor(async () => expect(await readCache.get('securite', 77)).toBeTruthy())
+      coupure()
+      await userEvent.click(arriver)
+      await userEvent.click(await screen.findByRole('checkbox', { name: 'EPI portés' }))
+      const signer = screen.getByRole('button', { name: 'Signer les consignes' })
+      await waitFor(() => expect(signer).toBeEnabled())
+      await userEvent.click(signer)
+      await waitFor(() => expect(container.querySelector('.ch-toit__courante')).toHaveAttribute('data-etape', 'Pose et photos'))
+    })
+
+    it('« Tout est chargé » se confirme sans réseau, une fois, sur la liste gardée', async () => {
+      await readCache.put('preparation', 77, PREPARATION)
+      coupure()
+      const vue = render(<MemoryRouter><PreparationPanel intervention={ARRET} versDemandeAchat={false} /></MemoryRouter>)
+      await userEvent.click(await screen.findByRole('checkbox'))
+      const confirmer = screen.getByRole('button', { name: 'Confirmer « Tout est chargé »' })
+      await waitFor(() => expect(confirmer).toBeEnabled())
+      await userEvent.click(confirmer)
+      expect(await screen.findByRole('button', { name: 'Tout est chargé — à envoyer' })).toBeDisabled()
+      expect((await fieldOutbox.pending()).map((o) => o.op_type))
+        .toEqual([FIELD_OPS.COCHER_MATERIEL, FIELD_OPS.CONFIRMER_CHARGE])
+
+      vue.unmount()
+      render(<MemoryRouter><PreparationPanel intervention={ARRET} versDemandeAchat={false} /></MemoryRouter>)
+      expect(await screen.findByRole('checkbox')).toBeChecked()
+      expect(screen.getByRole('button', { name: 'Tout est chargé — à envoyer' })).toBeDisabled()
+
+      api.getPreparation.mockResolvedValue({ data: { ...PREPARATION, tout_charge: true,
+        materiel: [{ ...PREPARATION.materiel[0], charge: true }] } })
+      await revenir()
+      api.getPreparation.mockResolvedValue({ data: { ...PREPARATION, tout_charge: true } })
+      expect(await screen.findByRole('button', { name: 'Tout est chargé' })).toBeDisabled()
+    })
+  })
+
   describe('Sur le toit — ce qui se lit (tour 2)', () => {
     it('journée terminée notée sur le téléphone', async () => {
       noterJourneeTerminee(ARRET)
@@ -339,6 +480,17 @@ describe('Envois, images et gestes refusés', () => {
   const pastille = (c) => c.querySelector('.ch-toit__envoi')
   const tuile = (c) => c.querySelector('.ch-toit__tuile')
   const dore = () => screen.getByRole('button', { name: 'Prendre la photo suivante' })
+
+  it('« ? Aide » dans le bandeau du chantier et du détail, et ouvre le panneau (B05)', async () => {
+    const moi = vi.spyOn(axiosApi, 'get').mockResolvedValue({ data: exempleContrat('onboarding', 'prise_en_main_moi') })
+    try {
+      const { container } = toit()
+      const bouton = await screen.findByRole('button', { name: 'Aide' })
+      expect(container.querySelector('.ch-toit__tete')).toContainElement(bouton)
+      await userEvent.click(bouton)
+      expect(await screen.findByRole('complementary', { name: 'Aide' })).toBeInTheDocument()
+    } finally { moi.mockRestore() }
+  })
 
   describe('Sur le toit — tour 3', () => {
     it('M1 — pendant l’envoi : « 1 à envoyer » et la tuile « à envoyer », puis « Tout est envoyé »', async () => {

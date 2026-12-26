@@ -120,6 +120,8 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
     type_etape = serializers.SerializerMethodField()
     est_tache = serializers.SerializerMethodField()
     posee_le = serializers.DateTimeField(source='created_at', read_only=True)
+    # PEM21 — additif : la ligne de la fiche d'exemple de l'employé.
+    exemple = serializers.BooleanField(source='lead.exemple', read_only=True)
 
     class Meta:
         model = RelanceEtape
@@ -161,6 +163,8 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
             'lead_frein_principal',
             # T5-02 — additif (contrat `relance_etape_v2.json`).
             'lead_visite_prevue_ou_faite',
+            # PEM21 — additif (contrat `relance_etape_v2.json`).
+            'exemple',
         ]
         read_only_fields = [
             'id', 'lead', 'cadence', 'ordre', 'due_date', 'due_at', 'canal',

@@ -165,6 +165,7 @@
   "equip_voiture_electrique": null,
   "equipements_hors_horaires": null,
   "ete_differente": false,
+  "exemple": false,
   "export_ue_declare": null,
   "external_id": null,
   "external_system": null,

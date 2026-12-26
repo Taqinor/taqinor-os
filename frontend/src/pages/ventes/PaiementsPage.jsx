@@ -350,7 +350,7 @@ export default function PaiementsPage() {
         title="Encaissements"
         subtitle="Tous les paiements reçus, par facture et par mode"
         actions={peutEncaisser && (
-          <Button size="sm" variant="outline"
+          <Button size="sm" variant="outline" data-aide="geste-encaisser-paiement"
                   onClick={() => navigate('/ventes/paiements/import-releve')}>
             <Upload className="size-4" /> Importer un relevé bancaire
           </Button>

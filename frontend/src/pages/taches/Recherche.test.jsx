@@ -9,7 +9,6 @@ import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamp
 import { reinitialiserGestes } from '../../features/taches/lib/gestes'
 import Layout from '../../components/layout/Layout'
 import { I18nProvider, useI18n } from '../../i18n'
-import { markCoachmarksSeen } from '../../features/onboarding/onboardingHelpers'
 import Recherche from './Recherche'
 import Supprimees from './Supprimees'
 
@@ -220,7 +219,6 @@ describe('TCH87 — Recherche', () => {
 
   it('Lot 59 — dans la vraie coquille, la saisie garde le focus après la navigation ET quand les traductions arrivent', async () => {
     window.localStorage.clear()
-    markCoachmarksSeen() // guide d'accueil (fenêtre modale) déjà vu : sinon le focus ne part pas derrière lui
     let surcharger
     function Sonde() {
       const naviguer = useNavigate()

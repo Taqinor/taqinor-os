@@ -34,8 +34,10 @@ class CatalogueServiceTests(TestCase):
         self.assertIn('ventes', keys)
         self.assertNotIn('core', keys)
         self.assertNotIn('roles', keys)
-        for row in cat:
-            self.assertTrue(row['actif'])
+        # Tout est actif, sauf la fonction livrée éteinte — proposée quand même.
+        self.assertEqual(
+            [row['key'] for row in cat if not row['actif']],
+            ['prise_en_main'])
 
     def test_catalogue_reflects_toggle(self):
         ModuleToggle.objects.create(

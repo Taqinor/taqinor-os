@@ -6,8 +6,8 @@
 // existante), raccourcis « Nouveau lead » / « Créer devis ». Lecture seule
 // via les endpoints crm/reporting EXISTANTS (crm.selectors.relances_du_jour,
 // reporting.calendar_events) — aucune nouvelle logique métier.
-import { useEffect, useState } from 'react'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { useCallback, useEffect, useState } from 'react'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import {
   Target, CalendarClock, Map, UserPlus, FileText, ChevronRight, Phone,
@@ -18,12 +18,15 @@ import {
   CardHeader, CardTitle, CardDescription, Badge, Button, Spinner, EmptyState,
   CarteContenu,
 } from '../../../ui'
+import { useModuleActif } from '../../../hooks/useModuleActif'
 import { useIsMobile } from '../../../ui/ResponsiveDialog'
 import { formatDate } from '../../../lib/format'
 import AFaireAujourdhui from './AFaireAujourdhui'
 import OnboardingTerrain from '../OnboardingTerrain'
 import { todayLocalIso } from '../../../lib/dateLocale'
 import EnteteCarteBadge from './EnteteCarteBadge'
+import CartePriseEnMain from '../../onboarding/priseEnMain/CartePriseEnMain'
+import { lirePriseEnMain } from '../../onboarding/priseEnMain/priseEnMainApi'
 
 // Priorité haute → normale → basse (Lead.Priorite, crm/models.py).
 const PRIORITY_ORDER = { haute: 0, normale: 1, basse: 2 }
@@ -75,10 +78,20 @@ export default function CommercialHome() {
   }, [isMobile, userId, essai])
   const relire = () => { setLeads(null); setEvents(null); setEssai((n) => n + 1) }
 
+  const allumee = useModuleActif('prise_en_main') // éteinte : aucune lecture, l'ancienne aide reste
+  // PEM40 — `null` tant que la réponse manque : jamais les deux aides à la fois.
+  const [accorde, setAccorde] = useState(null)
+  const lireAccord = useCallback(() => lirePriseEnMain().then(
+    (d) => { setAccorde(Boolean(d?.accorde && d.paliers?.length)); return d },
+    (e) => { setAccorde(false); throw e },
+  ), [])
+
   if (!isMobile) return <Navigate to="/dashboard" replace />
 
   return (
     <div className="flex flex-col gap-3 p-3 pb-24">
+      {allumee && <CartePriseEnMain variante="paliers" lire={lireAccord} />}
+
       <div className="flex flex-col gap-2 sm:flex-row">
         <Button
           variant="secondary" className="flex-1 justify-center gap-2"
@@ -95,7 +108,7 @@ export default function CommercialHome() {
       </div>
 
       {/* NTMOB33 — aide contextuelle premiere utilisation terrain. */}
-      <OnboardingTerrain userId={userId} />
+      {(!allumee || accorde === false) && <OnboardingTerrain userId={userId} />}
 
       {/* NTMOB19 — widget unifié cross-rôle, au-dessus des cartes du rôle. */}
       <AFaireAujourdhui />
@@ -176,6 +189,16 @@ export default function CommercialHome() {
       >
         <Map className="size-4" aria-hidden="true" /> Carte de mes leads
       </Button>
+
+      {/* L'action principale du jour reste sous le pouce (maquette `TelCommercial`). */}
+      {/* La réserve basse de la coquille reste sous le pied collant : on la masque. */}
+      {accorde && (
+        <div className="sticky bottom-0 z-10 -mx-3 bg-background px-3 py-3 after:absolute after:inset-x-0 after:top-full after:h-24 after:bg-background after:content-['']">
+          <Link to="/crm/relances" className="flex h-[52px] items-center justify-center rounded-2xl bg-[#e2b54a] text-[17px] font-bold text-[#0c1335] no-underline shadow-[0_8px_20px_rgba(201,154,43,0.38)]">
+            Ouvrir ma file du jour
+          </Link>
+        </div>
+      )}
     </div>
   )
 }

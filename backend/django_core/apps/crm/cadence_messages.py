@@ -8,7 +8,8 @@ import logging
 import re as _re
 
 from . import activity
-from .cadence_reperes import _lead_porte_tag, prefixe_activite_message_ouvert
+from .cadence_reperes import (
+    CHAMP_WHATSAPP_OUVERT, _lead_porte_tag, prefixe_activite_message_ouvert)
 from .cadence_temps import numero_joignable
 from .leads_premier_contact import marquer_premier_contact
 from .models import Lead, LeadActivity, RelanceEtape
@@ -518,7 +519,8 @@ def journaliser_message_visite_ouvert(lead, user, *, cle, langue, etape=None):
                  f'{langue_txt} : message préparé, rien n’est marqué fait.')
     activite = activity.creer_activite(
         company=lead.company, lead=lead, user=user,
-        kind=LeadActivity.Kind.WHATSAPP, body=corps)
+        kind=LeadActivity.Kind.WHATSAPP, body=corps,
+        field=CHAMP_WHATSAPP_OUVERT)
     marquer_premier_contact(lead)
     return activite
 
@@ -667,12 +669,15 @@ def _crochets_a_completer(texte):
 def refus_rendu_whatsapp(lead, *, etape=None, cle=None):
     """ACVI44 — LA garde de tout rendu WhatsApp de cadence : le motif du refus,
     ``''`` si le rendu est permis. L'accusé ``stop_contact`` reste permis : c'est
-    la réponse à l'opposition elle-même."""
+    la réponse à l'opposition elle-même. PEM21 — la fiche d'exemple porte le
+    numéro de l'employé : il s'entraîne à ouvrir WhatsApp vers lui-même."""
     from .portee_selectors import peut_contacter
 
     if cle == 'stop_contact':
         return ''
-    if not peut_contacter(lead):
+    exemple_joignable = (getattr(lead, 'exemple', False)
+                         and not lead.ne_plus_contacter)
+    if not exemple_joignable and not peut_contacter(lead):
         return 'ne plus contacter'
     if getattr(lead, 'perdu', False) or getattr(lead, 'is_archived', False):
         return 'perdu/archivé'

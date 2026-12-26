@@ -35,7 +35,7 @@ from .cadence_visite import (
     annuler_rendez_vous_sur_arret,
     cause_rdv_perdu,
 )
-from .cadence_touche import marquer_etape_relance
+from .cadence_touche import canal_fait, marquer_etape_relance
 from .cadence_filet import (
     _config_visite,
     _lead_relancable,
@@ -64,6 +64,7 @@ from .fiche_funnel import (
 )
 from .cadence_messages import ETIQUETTES_RAISON_ATTENTE, PREFIXE_LIEN_LOCATAIRE, RAISONS_ATTENTE
 from .cadence_reperes import (
+    ATTRIBUT_RAPPEL_CONVENU,
     CLE_VALIDITE_A_RENOUVELER,
     FILET_JOINT_DELAI_JOURS,
     PASSATION_LIBELLE,
@@ -890,7 +891,7 @@ def repondre_plus_tard(etape, user, quand, *, note='', body=''):
         corps += f' Note : {note.strip()}'
     activity.creer_activite(
         company=lead.company, lead=lead, user=user,
-        kind=_CANAL_VERS_KIND.get(etape.canal, LeadActivity.Kind.NOTE),
+        kind=_CANAL_VERS_KIND.get(canal_fait(etape), LeadActivity.Kind.NOTE),
         body=corps, outcome=spec['outcome'])
     # CADV77 (D-CADV-4) — l'état Standby se lit sur le lead, à la date du client.
     # Après la ligne de réponse : elle est la touche que CADV22 exige.
@@ -1069,7 +1070,7 @@ def repondre_attente_accord(etape, user, quand, *, raison=None, note='',
         corps += f' Note : {note.strip()}'
     activity.creer_activite(
         company=lead.company, lead=lead, user=user,
-        kind=_CANAL_VERS_KIND.get(etape.canal, LeadActivity.Kind.NOTE),
+        kind=_CANAL_VERS_KIND.get(canal_fait(etape), LeadActivity.Kind.NOTE),
         body=corps, outcome=spec['outcome'])
     # CIQ510 — l'attente déclarée APRÈS l'envoi allonge la validité du
     # devis ENVOYÉ du lead (réglage société), jamais ne la raccourcit.
@@ -1475,6 +1476,7 @@ def repondre_rappel_convenu(etape, user, quand, *, note='', body='',
     from . import horaires
 
     lead = etape.lead
+    setattr(etape, ATTRIBUT_RAPPEL_CONVENU, True)  # K6 : une date convenue
     etape = marquer_etape_relance(
         etape, user, RelanceEtape.Statut.FAIT, note=note, outcome='rappel',
         body=body, suite=False)

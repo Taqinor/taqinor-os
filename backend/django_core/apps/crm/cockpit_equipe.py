@@ -252,7 +252,8 @@ def _relances_en_retard(company, membre_ids):
     today = aujourd_hui_local()
     etapes = RelanceEtape.objects.filter(
         company=company, statut=RelanceEtape.Statut.A_FAIRE,
-        lead__is_archived=False, lead__owner_id__in=membre_ids,
+        lead__is_archived=False, lead__exemple=False,
+        lead__owner_id__in=membre_ids,
         due_date__lt=seuil_retard(company, today)).select_related('lead')
     memo, out = {}, {}
     for etape in etapes:

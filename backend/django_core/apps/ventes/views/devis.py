@@ -12,6 +12,7 @@ from rest_framework.parsers import JSONParser
 from rest_framework import status
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from ..exemple_devis import est_reference_exemple, sans_devis_exemple
 from ..models import Devis
 from ..serializers import (
     DevisListeSerializer,
@@ -32,6 +33,7 @@ from authentication.permissions import (
 from apps.roles.permissions import (
     DroitDeLaGrille, droits_de_la_grille, is_portal_user, portal_scope_id,
 )
+from apps.crm.services import OuvreMonExemple  # PEM23
 from core.viewsets import CompanyScopedModelViewSet  # ARC5
 from ..gardes_lecture import LectureVentes  # ADVS23
 from core.pagination import OrdreTotalMixin  # ERR-FACTURES-LISTE-ORDRE-INSTABLE
@@ -171,7 +173,11 @@ def _reponse_devis_auto(devis, alertes, decide_par_la_requete=False):
     from ..models import ShareLink
     from ..domain.composition_imposee import lignes_ttc
     from ..selectors_assistant import options_du_devis
-    link = ShareLink.for_devis(devis)
+    # PEM23 — un devis d'essai n'a JAMAIS de lien client : champs vides.
+    token = chemin = ''
+    if not est_reference_exemple(devis.reference):
+        token = ShareLink.for_devis(devis).token
+        chemin = chemin_proposition(devis, token)
     resume = _resume_devis_auto(devis)
     return {
         'id': devis.id,
@@ -181,8 +187,8 @@ def _reponse_devis_auto(devis, alertes, decide_par_la_requete=False):
         'statut': devis.statut,
         'kwc': (devis.etude_params or {}).get('puissance_kwc'),
         'nb_lignes': devis.lignes.count(),
-        'proposal_token': link.token,
-        'proposal_path': chemin_proposition(devis, link.token),
+        'proposal_token': token,
+        'proposal_path': chemin,
         'alertes': list(alertes or []),
         'total_ttc': resume['total_ttc'],
         'economie_an_1_ht': resume['economie_an_1_ht'],
@@ -221,7 +227,7 @@ def _idempotente(suffixe):
     qstr('statut', enum=Devis.Statut.values), ENTITE, *PARAMS_LISTE],
     responses=D.LignesDeListeDevis),
     create=extend_schema(extensions=D.CORPS_LEAD_OU_CLIENT))
-class DevisViewSet(OrdreTotalMixin, DevisEditionActionsMixin,
+class DevisViewSet(OuvreMonExemple, OrdreTotalMixin, DevisEditionActionsMixin,
                    DevisCycleActionsMixin,
                    DevisEtudesActionsMixin,
                    DevisEnvoiActionsMixin,
@@ -253,7 +259,12 @@ class DevisViewSet(OrdreTotalMixin, DevisEditionActionsMixin,
     #   société → 404). Elle N'EST PAS un endpoint public — l'accès CLIENT au PDF
     #   passe par les vues tokenisées ShareLink de `public_views.py`
     #   (AllowAny, hors périmètre de ce sweep), qui restent inchangées.
-    queryset = Devis.objects.select_related(
+    # PEM23 — les seuls gestes qui valent sur un devis d'exemple ; aucun
+    # n'envoie, ne facture, ni n'ouvre un lien client.
+    GESTES_EXEMPLE = frozenset({
+        'create', 'atomic', 'update', 'partial_update', 'replace_lines',
+        'etude_params', 'accepter', 'noter', 'auto', 'composition'})
+    queryset = Devis.all_objects.select_related(
         'client', 'created_by', 'lead', 'bon_commande', 'signature',
         'superseded_by', 'version_parent',
         # APRF4 (C-APRF-002) — `updated_by_nom` et la société (profil,
@@ -295,7 +306,7 @@ class DevisViewSet(OrdreTotalMixin, DevisEditionActionsMixin,
     ).all()
 
     def get_queryset(self):
-        qs = super().get_queryset()
+        qs = sans_devis_exemple(super().get_queryset())
         # WIR225 — indicateur « ce devis EST la racine d'un groupe de
         # variantes ». La liste ne savait le dire que du CÔTÉ ENFANT
         # (`version`, `version_parent_ref`, `superseded_by_ref`) : sur la
@@ -507,6 +518,21 @@ class DevisViewSet(OrdreTotalMixin, DevisEditionActionsMixin,
         from ..domain.modifiabilite import suivre_passe_outre
         suivre_passe_outre(request)
         super().initial(request, *args, **kwargs)
+        # PEM23 — devis d'essai créé (ou listé) depuis SA fiche d'exemple.
+        if self.action in ('create', 'atomic', 'auto', 'composition') and isinstance(request.data, dict):
+            self.ouvrir_exemple(request.data.get('lead'))
+        elif self.action == 'list' and request.query_params.get('lead'):
+            self.ouvrir_exemple(request.query_params['lead'])
+
+    def lead_de_la_route(self):
+        """PEM23 — le lead du devis d'exemple que vise l'URL."""
+        try:
+            return Devis.all_objects.filter(
+                pk=int(self.kwargs.get('pk')),
+                company_id=self.request.user.company_id,
+                lead__exemple=True).values_list('lead_id', flat=True).first()
+        except (TypeError, ValueError):
+            return None
 
     def finalize_response(self, request, response, *args, **kwargs):
         response = super().finalize_response(request, response, *args,

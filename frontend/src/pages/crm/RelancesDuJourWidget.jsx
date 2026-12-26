@@ -370,9 +370,11 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0 } = {}) 
   }))
 
   // Filtres : compteurs calculés sur la liste CHARGÉE (seul calcul écran).
+  // PEM21 (A-13) — la fiche d'exemple reste en tête de la liste, hors de tout compteur.
   const compteurs = useMemo(() => {
-    const c = { tout: etapes.length, appels: 0, messages: 0, taches: 0 }
-    etapes.forEach((e) => { c[categorie(e)] += 1 })
+    const vraies = etapes.filter((e) => !e.exemple)
+    const c = { tout: vraies.length, appels: 0, messages: 0, taches: 0 }
+    vraies.forEach((e) => { c[categorie(e)] += 1 })
     return c
   }, [etapes])
   const optionsFiltres = FILTRES.map(({ value, label }) => ({
@@ -467,6 +469,10 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0 } = {}) 
               className="mb-3 max-w-full flex-wrap" size="sm" aria-label="Filtrer par type"
               options={optionsFiltres} value={filtre} onChange={setFiltre}
             />
+            {/* A2-17 — listée, jamais comptée (K7) : on le dit. */}
+            {etapes.some((e) => e.exemple) && (
+              <p className="mb-2 text-xs text-muted-foreground">Plus votre fiche d’exemple, hors compteurs.</p>
+            )}
             {visibles.length === 0 ? (
               <p className="text-sm text-muted-foreground" data-testid="file-filtre-vide">
                 {filtreCourant?.libelleVide}
@@ -493,7 +499,7 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0 } = {}) 
                       // d'appel : le score servi a changé, la file est relue en place.
                       onLeadEcrit={() => charger()}
                     />
-                    <ArreterCadenceControl leadId={etape.lead} onArreter={arreterCadenceLead} />
+                    {!etape.exemple && <ArreterCadenceControl leadId={etape.lead} onArreter={arreterCadenceLead} />}
                   </Fragment>
                 ))}
               </ul>

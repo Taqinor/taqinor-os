@@ -35,6 +35,10 @@ vi.mock('../../design/theme-context', () => ({
 }))
 
 import { exempleContrat } from '../../test/fixtures/contractSamples'
+import priseEnMain from '../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_moi.json'
+import contratSuivi from '../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_suivi.json'
+import api from '../../api/axios'
+import { oublierSuivis } from '../../features/onboarding/priseEnMain/referentAcces'
 import Header from './Header'
 import { resetTenantTheme, setTenantTheme } from '../../design/tenantTheme'
 import { useLibelleFil } from './libelleFil'
@@ -454,5 +458,96 @@ describe('Lot 66 — en-tête commun : rien ne se recouvre, le champ se replie d
       expect(cs('.gs-input').display).toBe('none')
       expect(cs('.gs-mobile-toggle').display).toBe('flex')
     })
+  })
+})
+
+describe('Header — « ? Aide » (PEM33)', () => {
+  const monter = (moi) => render(
+    <Provider store={makeStore()}>
+      <MemoryRouter initialEntries={['/crm/relances']}>
+        <Header onMenu={() => {}} priseEnMain={moi} />
+      </MemoryRouter>
+    </Provider>,
+  )
+
+  it('« ? Aide » absent sans accord', () => {
+    monter(null)
+    expect(screen.queryByRole('button', { name: '? Aide' })).toBeNull()
+  })
+
+  it('accordé : « ? Aide » ouvre et ferme le panneau', async () => {
+    monter(priseEnMain.exemple)
+    const bouton = screen.getByRole('button', { name: '? Aide' })
+    expect(bouton.className).toContain('min-h-11')
+    await userEvent.click(bouton)
+    expect(await screen.findByRole('complementary', { name: 'Aide' })).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('complementary', { name: 'Aide' })).toBeNull()
+  })
+
+  // PEM42 — le référent qui prend lui-même en main a les deux ; fonction éteinte : ni l'un ni l'autre.
+  it.each([[[], 1], [['prise_en_main'], 0]])('« Accompagner » à côté de « ? Aide » (éteintes : %j)', async (modulesDesactives, lectures) => {
+    oublierSuivis()
+    const suivi = contratSuivi.exemple
+    const lecture = vi.spyOn(api, 'get').mockImplementation((url) => (url.endsWith('/prise-en-main/suivi/')
+      ? Promise.resolve({ data: suivi }) : Promise.reject({ response: { status: 404 } })))
+    const auth = { user: { id: suivi.employes[0].referent.id, username: 'hamza', accompagne: true }, modulesDesactives }
+    try {
+      render(<Provider store={configureStore({ reducer: { auth: (s = auth) => s } })}>
+        <MemoryRouter><Header onMenu={() => {}} priseEnMain={lectures ? priseEnMain.exemple : null} /></MemoryRouter></Provider>)
+      if (lectures) expect(await screen.findByRole('link', { name: 'Accompagner Anas' })).toBeInTheDocument()
+      await act(() => new Promise((r) => setTimeout(r, 50)))
+      expect(screen.queryAllByRole('link', { name: /^Accompagner/ })).toHaveLength(lectures)
+      expect(screen.queryAllByRole('button', { name: '? Aide' })).toHaveLength(lectures)
+      // La feuille du téléphone les repère par ces attributs (constat C-12).
+      if (lectures) expect(screen.getByRole('link', { name: 'Accompagner Anas' })).toHaveAttribute('data-acces-referent')
+      if (lectures) expect(screen.getByRole('button', { name: '? Aide' })).toHaveAttribute('data-aide-bouton')
+      if (lectures) expect(screen.getByRole('button', { name: '? Aide' }).querySelector('.header-aide-mot')).toHaveTextContent('Aide')
+      expect(lecture.mock.calls.filter(([url]) => url === '/onboarding/prise-en-main/suivi/')).toHaveLength(lectures)
+    } finally { lecture.mockRestore(); oublierSuivis() }
+  })
+})
+
+/* PEM42 (constat C-12) — au téléphone, l'entrée du référent écrasait le titre de page (2 px mesurés à 390 px). La feuille
+   est analysée par le moteur CSS (jsdom), ses règles du bloc téléphone sont APPLIQUÉES au DOM, et on lit le style calculé. */
+describe('en-tête du téléphone : l’entrée du référent laisse sa place au titre', () => {
+  // Les règles du bloc `max-width: 767px` qui parlent de l'entrée du référent (jsdom n'évalue pas les media queries).
+  function reglesTelephone() {
+    const entiere = document.createElement('style')
+    entiere.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/deploy/12-progression-mobile.css`, 'utf8')
+    document.head.appendChild(entiere)
+    const bloc = [...entiere.sheet.cssRules].find((r) => r.media?.mediaText.includes('max-width: 767px')
+      && r.cssText.includes('data-acces-referent'))
+    entiere.remove()
+    return [...(bloc?.cssRules ?? [])].map((r) => r.cssText).filter((t) => t.includes('[data-')).join('\n')
+  }
+
+  it('les règles sont bornées au téléphone, là où le tiroir écrit l’entrée', () => {
+    expect(reglesTelephone()).toContain('data-acces-referent')
+  })
+
+  it.each([
+    // C-12 — même sans « ? Aide », l'icône écrasait « Mes applications » (108 px pour 125 à 390 px).
+    ['référent seul', true, false, { '.header-brand': 'none', '.header-lang-code': 'none', '[data-acces-referent]': 'none' }],
+    ['référent et « ? Aide »', true, true, { '.header-brand': 'none', '[data-acces-referent]': 'none', '[data-aide-bouton]': 'inline-block' }],
+    // Z5-3 — « ? Aide » sans personne à accompagner : le titre tombait à 0 px (390 px).
+    ['« ? Aide » seul', false, true, { '.header-brand': 'none', '.header-lang-code': 'none', '[data-aide-bouton]': 'inline-block' }],
+  ])('%s', (_nom, referent, aide, attendu) => {
+    const style = document.createElement('style')
+    style.textContent = reglesTelephone()
+    document.head.appendChild(style)
+    try {
+      const { container } = render(<header className="header"><span className="header-brand" />
+        <span className="header-lang-code">FR</span>{referent && <a data-acces-referent href="/x">A</a>}
+        {aide && <button type="button" data-aide-bouton>?{' '}<span className="header-aide-mot">Aide</span></button>}</header>)
+      for (const [s, display] of Object.entries(attendu)) {
+        expect(getComputedStyle(container.querySelector(s)).display, s).toBe(display)
+      }
+      // Replié en « ? » : le mot est retiré de l'écran, pas du nom du bouton.
+      if (aide) {
+        expect(getComputedStyle(container.querySelector('.header-aide-mot')).position).toBe('absolute')
+        expect(screen.getByRole('button', { name: '? Aide' })).toBeInTheDocument()
+      }
+    } finally { style.remove(); cleanup() }
   })
 })

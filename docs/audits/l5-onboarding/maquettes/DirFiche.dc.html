@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Prise en main — Anas Berrada</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#1f4fd8}a:hover{color:#0c1335}
+</style>
+</helmet>
+<div style="position: relative; width: 1440px; height: 900px; overflow: hidden; background: #f5f4f0; color: #0c1335; font-family: 'Hanken Grotesk', system-ui, sans-serif; font-size: 14px; font-variant-numeric: tabular-nums">
+
+<header style="position: absolute; left: 16px; right: 16px; top: 16px; height: 56px; box-sizing: border-box; display: flex; align-items: center; gap: 14px; padding: 0 10px 0 18px; border-radius: 16px; background: #ffffff; box-shadow: 0 8px 24px rgba(12,19,53,0.07), 0 1px 2px rgba(12,19,53,0.06)">
+<span style="font: 600 16px/1.2 'Archivo', sans-serif; letter-spacing: -0.01em">Prise en main</span>
+<span style="font-size: 13px; color: #4a5072">Lundi 4 janvier 2027</span>
+<div style="flex: 1"></div>
+<span style="font-size: 13px; color: #4a5072">Reda · Directeur · TAQINOR</span>
+<button type="button" style="height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 16px; border: 0; border-radius: 11px; background: #f5f4f0; color: #0c1335; font: 600 14px 'Hanken Grotesk', sans-serif">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 114 2c-1 .7-1.5 1.2-1.5 2.2"/><path d="M12 17h.01"/></svg>
+      Aide
+</button>
+</header>
+
+<nav aria-label="Vues de la prise en main" style="position: absolute; left: 16px; top: 88px; bottom: 16px; width: 76px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 0; border-radius: 20px; background: #ffffff; box-shadow: 0 8px 24px rgba(12,19,53,0.07), 0 1px 2px rgba(12,19,53,0.06)">
+<a href="DirSuivi.dc.html" aria-current="page" style="width: 68px; height: 70px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 14px; text-align: center; text-decoration: none; background: #0c1335; color: #ffffff; box-shadow: 0 6px 14px rgba(12,19,53,0.28); font: 600 12px/1.2 'Hanken Grotesk', sans-serif">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#e2b54a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8.5" r="3.5"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><path d="M16 5.5a3.5 3.5 0 010 6.5M18 14.5c2 .8 3 2.8 3 5.5"/></svg>
+<span>Qui en est où</span>
+</a>
+<a href="DirNouvelEmploye.dc.html" style="width: 68px; height: 70px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 14px; text-align: center; text-decoration: none; color: #4a5072; font: 500 12px/1.2 'Hanken Grotesk', sans-serif">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="8.5" r="3.5"/><path d="M4 20c0-3.5 2.7-6 6-6 1.6 0 3 .6 4 1.500"/><path d="M18 14v6M15 17h6"/></svg>
+<span>Nouvel employé</span>
+</a>
+<a href="DirReglages.dc.html" style="width: 68px; height: 70px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 14px; text-align: center; text-decoration: none; color: #4a5072; font: 500 12px/1.2 'Hanken Grotesk', sans-serif">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.3"/><circle cx="8" cy="17" r="2.3"/></svg>
+<span>Réglages</span>
+</a>
+<div style="flex: 1"></div>
+<a href="Main.dc.html" style="width: 68px; height: 70px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 14px; text-align: center; color: #4a5072; text-decoration: none; font: 500 12px/1.2 'Hanken Grotesk', sans-serif">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5L12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/></svg>
+<span>Accueil Commercial</span>
+</a>
+</nav>
+
+<main style="position: absolute; left: 108px; right: 16px; top: 88px; bottom: 16px; display: flex; gap: 16px">
+
+<section aria-label="Les 13 gestes d'Anas" style="flex: 1; min-width: 0; box-sizing: border-box; padding: 22px 26px; border-radius: 22px; background: #ffffff; box-shadow: 0 8px 24px rgba(12,19,53,0.07), 0 1px 2px rgba(12,19,53,0.06)">
+<a href="DirSuivi.dc.html" style="display: inline-flex; align-items: center; height: 44px; margin-top: -10px; font-size: 13px; font-weight: 600; text-decoration: none">Retour à Qui en est où</a>
+<h1 style="margin: 0; font: 600 24px/30px 'Archivo', sans-serif; letter-spacing: -0.015em">La prise en main d'Anas Berrada</h1>
+<p style="margin: 4px 0 20px; font-size: 14px; color: #4a5072">Technicien · arrivé lundi 28 décembre 2026 · débute dans le métier · référent Hamza</p>
+<div style="display: flex; gap: 32px; align-items: flex-start">
+<div style="flex: 1; min-width: 0">
+<div style="display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 8px"><h2 style="margin: 0; font: 600 16px/20px 'Archivo', sans-serif">Aujourd'hui</h2><span style="font-size: 13px; font-weight: 700; color: #4a5072">5 sur 5</span></div>
+<ul style="list-style: none; margin: 0; padding: 0">
+<li style="height: 62px; box-sizing: border-box; display: flex; gap: 10px; padding: 10px 0; border-top: 1px solid rgba(12,19,53,0.08)">
+<span aria-hidden="true" style="flex: none; width: 22px; height: 22px; border-radius: 11px; background: #e3f2eb; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1e7a57" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg></span>
+<div style="font-size: 12px; line-height: 18px; color: #4a5072"><b style="display: block; font-size: 14px; line-height: 20px; color: #0c1335">Ouvrir Ma journée</b><b style="color: #1e7a57">Fait</b> · journée ouverte, lun. 28 déc. 7 h 52</div>
+</li>
+<li style="height: 62px; box-sizing: border-box; display: flex; gap: 10px; padding: 10px 0; border-top: 1px solid rgba(12,19,53,0.08)">
+<span aria-hidden="true" style="flex: none; width: 22px; height: 22px; border-radius: 11px; background: #e3f2eb; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1e7a57" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg></span>
+<div style="font-size: 12px; line-height: 18px; color: #4a5072"><b style="display: block; font-size: 14px; line-height: 20px; color: #0c1335">Cocher le matériel</b><b style="color: #1e7a57">Fait</b> · liste cochée, Villa Bennani, lun. 28 déc. 7 h 58</div>
+</li>
+<li style="height: 62px; box-sizing: border-box; display: flex; gap: 10px; padding: 10px 0; border-top: 1px solid rgba(12,19,53,0.08)">
+<span aria-hidden="true" style="flex: none; width: 22px; height: 22px; border-radius: 11px; background: #e3f2eb; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1e7a57" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg></span>
+<div style="font-size: 12px; line-height: 18px; color: #4a5072"><b style="display: block; font-size: 14px; line-height: 20px; color: #0c1335">Pointer l'arrivée</b><b style="color: #1e7a57">Fait</b> · arrivée pointée à Villa Bennani, lun. 28 déc. 8 h 05</div>
+</li>
+<li style="height: 62px; box-sizing: border-box; display: flex; gap: 10px; padding: 10px 0; border-top: 1px solid rgba(12,19,53,0.08)">
+<span aria-hidden="true" style="flex: none; width: 22px; height: 22px; border-radius: 11px; background: #e3f2eb; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1e7a57" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg></span>
+<div style="font-size: 12px; line-height: 18px; color: #4a5072"><b style="display: block; font-size: 14px; line-height: 20px; color: #0c1335">Contrôle sécurité et signature</b><b style="color: #1e7a57">Fait</b> · signée sur place, lun. 28 déc. 8 h 18</div>
+</li>
+<li style="height: 62px; box-sizing: border-box; display: flex; gap: 10px; padding: 10px 0; border-top: 1px solid rgba(12,19,53,0.08)">
+<span aria-hidden="true" style="flex: none; width: 22px; height: 22px; border-radius: 11px; background: #e3f2eb; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1e7a57" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg></span>
+<div style="font-size: 12px; line-height: 18px; color: #4a5072"><b style="display: block; font-size: 14px; line-height: 20px; color: #0c1335">Prendre les photos</b><b style="color: #1e7a57">Fait</b> · photos du chantier reçues, lun. 28 déc. 11 h 40</div>
+</li>
+</ul>
+<div style="margin-top: 22px"><div style="display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 8px"><h2 style="margin: 0; font: 600 16px/20px 'Archivo', sans-serif">Ensuite</h2><span style="font-size: 13px; font-weight: 700; color: #4a5072">0 sur 2</span></div></div>
+<ul style="list-style: none; margin: 0; padding: 0">
+<li style="height: 62px; box-sizing: border-box; display: flex; gap: 10px; padding: 10px 0; border-top: 1px solid rgba(12,19,53,0.08)">
+<span aria-hidden="true" style="flex: none; width: 22px; height: 22px; box-sizing: border-box; border-radius: 11px; border: 2px solid #a9b1d6"></span>
+<div style="font-size: 12px; line-height: 18px; color: #656b8c"><b style="display: block; font-size: 14px; line-height: 20px; color: #0c1335">Traiter un ticket SAV</b>Pas encore · se coche à la fin du ticket</div>
+</li>
+<li style="height: 62px; box-sizing: border-box; display: flex; gap: 10px; padding: 10px 0; border-top: 1px solid rgba(12,19,53,0.08)">
+<span aria-hidden="true" style="flex: none; width: 22px; height: 22px; box-sizing: border-box; border-radius: 11px; border: 2px solid #a9b1d6"></span>
+<div style="font-size: 12px; line-height: 18px; color: #656b8c"><b style="display: block; font-size: 14px; line-height: 20px; color: #0c1335">Faire un mouvement de stock</b>Pas encore · se coche au mouvement enregistré</div>
+</li>
+</ul>
+</div>
+<div style="flex: 1; min-width: 0">
+<div style="display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 8px"><h2 style="margin: 0; font: 600 16px/20px 'Archivo', sans-serif">Cette semaine</h2><span style="font-size: 13px; font-weight: 700; color: #4a5072">4 sur 6</span></div>
+<ul style="list-style: none; margin: 0; padding: 0">
+<li style="height: 62px; box-sizing: border-box; display: flex; gap: 10px; padding: 10px 0; border-top: 1px solid rgba(12,19,53,0.08)">
+<span aria-hidden="true" style="flex: none; width: 22px; height: 22px; border-radius: 11px; background: #e3f2eb; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1e7a57" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg></span>
+<div style="font-size: 12px; line-height: 18px; color: #4a5072"><b style="display: block; font-size: 14px; line-height: 20px; color: #0c1335">Remplir la fiche</b><b style="color: #1e7a57">Fait</b> · fiche enregistrée, lun. 28 déc. 16 h 10</div>
+</li>
+<li style="box-sizing: border-box; display: flex; gap: 10px; margin: 2px -10px; padding: 12px 10px; border-radius: 12px; background: #fbf6e6; border: 1px solid #efdfae; color: #5b4a12">
+<span aria-hidden="true" style="flex: none; width: 22px; height: 22px; border-radius: 11px; background: #c99a2b; color: #0c1335; font: 700 13px/22px 'Archivo', sans-serif; text-align: center">!</span>
+<div><span style="display: block; font-weight: 700; line-height: 20px">Scanner les numéros de série</span><span style="display: block; font-size: 12px; line-height: 18px"><strong>Bloqué depuis 3 jours</strong> · ouvert 4 fois, jamais terminé</span></div>
+</li>
+<li style="height: 62px; box-sizing: border-box; display: flex; gap: 10px; padding: 10px 0; border-top: 1px solid rgba(12,19,53,0.08)">
+<span aria-hidden="true" style="flex: none; width: 22px; height: 22px; border-radius: 11px; background: #e3f2eb; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1e7a57" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg></span>
+<div style="font-size: 12px; line-height: 18px; color: #4a5072"><b style="display: block; font-size: 14px; line-height: 20px; color: #0c1335">Noter la consommation</b><b style="color: #1e7a57">Fait</b> · consommation notée, lun. 28 déc. 16 h 25</div>
+</li>
+<li style="height: 62px; box-sizing: border-box; display: flex; gap: 10px; padding: 10px 0; border-top: 1px solid rgba(12,19,53,0.08)">
+<span aria-hidden="true" style="flex: none; width: 22px; height: 22px; border-radius: 11px; background: #e3f2eb; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1e7a57" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg></span>
+<div style="font-size: 12px; line-height: 18px; color: #4a5072"><b style="display: block; font-size: 14px; line-height: 20px; color: #0c1335">Signaler une réserve</b><b style="color: #1e7a57">Fait</b> · réserve envoyée, mar. 29 déc. 10 h 15</div>
+</li>
+<li style="height: 62px; box-sizing: border-box; display: flex; gap: 10px; padding: 10px 0; border-top: 1px solid rgba(12,19,53,0.08)">
+<span aria-hidden="true" style="flex: none; width: 22px; height: 22px; border-radius: 11px; background: #e3f2eb; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1e7a57" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg></span>
+<div style="font-size: 12px; line-height: 18px; color: #4a5072"><b style="display: block; font-size: 14px; line-height: 20px; color: #0c1335">Signature du client et fin de journée</b><b style="color: #1e7a57">Fait</b> · client signé, mer. 30 déc. 17 h 20</div>
+</li>
+<li style="height: 62px; box-sizing: border-box; display: flex; gap: 10px; padding: 10px 0; border-top: 1px solid rgba(12,19,53,0.08)">
+<span aria-hidden="true" style="flex: none; width: 22px; height: 22px; box-sizing: border-box; border-radius: 11px; border: 2px solid #a9b1d6"></span>
+<div style="font-size: 12px; line-height: 18px; color: #656b8c"><b style="display: block; font-size: 14px; line-height: 20px; color: #0c1335">Clôturer</b>Pas encore · se coche à la clôture du chantier</div>
+</li>
+</ul>
+</div>
+</div>
+</section>
+
+<div style="width: 392px; display: flex; flex-direction: column; gap: 14px">
+<section aria-label="Réglages pour Anas" style="box-sizing: border-box; padding: 16px 20px; border-radius: 22px; background: #ffffff; box-shadow: 0 8px 24px rgba(12,19,53,0.07), 0 1px 2px rgba(12,19,53,0.06); display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; align-items: center"><h2 style="margin: 0; font: 600 18px/1.2 'Archivo', sans-serif">Pour Anas</h2><button type="button" role="switch" aria-checked="true" aria-label="Prise en main accordée à Anas" style="height: 44px; display: inline-flex; align-items: center; gap: 10px; padding: 0; border: 0; background: transparent; color: #0c1335; font: 600 14px 'Hanken Grotesk', sans-serif">
+<span aria-hidden="true" style="flex: none; position: relative; width: 46px; height: 26px; border-radius: 13px; background: #0c1335"><span style="position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border-radius: 10px; background: #ffffff"></span></span>
+<span>Accordée</span>
+</button></div>
+<div role="group" aria-label="Profil" style="display: flex; gap: 8px"><button type="button" aria-pressed="true" style="flex: 1; min-width: 0; height: 62px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 3px; padding: 0 10px; border-radius: 12px; text-align: left; background: #0c1335; color: #ffffff; border: 1px solid #0c1335; font-family: 'Hanken Grotesk', sans-serif"><span style="font-size: 13px; font-weight: 700">Débute dans le métier</span><span style="font-size: 12px; color: #c7cce3">Tous les gestes, pas à pas</span></button><button type="button" aria-pressed="false" style="flex: 1; min-width: 0; height: 62px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 3px; padding: 0 10px; border-radius: 12px; text-align: left; background: #ffffff; color: #0c1335; border: 1px solid rgba(12,19,53,0.14); font-family: 'Hanken Grotesk', sans-serif"><span style="font-size: 13px; font-weight: 700">A déjà du métier</span><span style="font-size: 12px; color: #656b8c">L'essentiel de la maison</span></button></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><label for="ref" style="font-size: 13px; line-height: 18px; font-weight: 600; color: #4a5072">Référent</label><select id="ref" style="height: 40px; width: 100%; box-sizing: border-box; padding: 0 12px; border: 1px solid rgba(12,19,53,0.14); border-radius: 10px; background: #ffffff; color: #0c1335; font: 400 16px 'Hanken Grotesk', sans-serif"><option>Hamza (chef d'équipe)</option></select></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><label for="geste" style="font-size: 13px; line-height: 18px; font-weight: 600; color: #4a5072">Un geste en particulier</label><select id="geste" style="height: 40px; width: 100%; box-sizing: border-box; padding: 0 12px; border: 1px solid rgba(12,19,53,0.14); border-radius: 10px; background: #ffffff; color: #0c1335; font: 400 16px 'Hanken Grotesk', sans-serif"><option>Scanner les numéros de série</option><option>Clôturer</option><option>Traiter un ticket SAV</option><option>Faire un mouvement de stock</option></select></div>
+<div style="display: flex; gap: 8px"><button type="button" style="height: 44px; padding: 0 16px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; border: 0; border-radius: 12px; background: #f5f4f0; color: #0c1335; font: 600 14px 'Hanken Grotesk', sans-serif; text-decoration: none; flex: 1">Marquer « sait déjà »</button><button type="button" style="height: 44px; padding: 0 16px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; border: 0; border-radius: 12px; background: #f5f4f0; color: #0c1335; font: 600 14px 'Hanken Grotesk', sans-serif; text-decoration: none; flex: 1">Relancer ce geste</button></div>
+</section>
+<section aria-label="Un mot pour Anas" style="box-sizing: border-box; padding: 16px 20px; border-radius: 22px; background: #ffffff; box-shadow: 0 8px 24px rgba(12,19,53,0.07), 0 1px 2px rgba(12,19,53,0.06); display: flex; flex-direction: column; gap: 8px">
+<label for="mot" style="font: 600 16px/20px 'Archivo', sans-serif">Un mot pour Anas</label>
+<input id="mot" type="text" placeholder="Une phrase courte" style="height: 40px; width: 100%; box-sizing: border-box; padding: 0 12px; border: 1px solid rgba(12,19,53,0.14); border-radius: 10px; background: #ffffff; color: #0c1335; font: 400 16px 'Hanken Grotesk', sans-serif; height: 44px">
+<button type="button" style="height: 44px; padding: 0 16px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; border: 0; border-radius: 12px; background: #f5f4f0; color: #0c1335; font: 600 14px 'Hanken Grotesk', sans-serif; text-decoration: none">Envoyer le mot</button>
+</section>
+<div style="flex: 1"></div>
+<section aria-label="Validation par le référent" style="box-sizing: border-box; padding: 16px 20px; border-radius: 22px; background: #ffffff; box-shadow: 0 8px 24px rgba(12,19,53,0.07), 0 1px 2px rgba(12,19,53,0.06); display: flex; flex-direction: column; gap: 6px">
+<h2 style="margin: 0; font: 600 16px/20px 'Archivo', sans-serif">Hamza dira quand Anas est prêt</h2>
+<p style="margin: 0; font-size: 13px; line-height: 19px; color: #4a5072">Possible quand Cette semaine est terminé. Anas en est à 4 sur 6.</p>
+<button type="button" style="align-self: flex-start; height: 44px; margin-bottom: -10px; padding: 0; border: 0; background: transparent; color: #1f4fd8; font: 600 13px 'Hanken Grotesk', sans-serif">Valider moi-même</button>
+</section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

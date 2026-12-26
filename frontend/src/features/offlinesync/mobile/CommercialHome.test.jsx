@@ -1,8 +1,8 @@
 // NTMOB4 — accueil mobile Commercial : redirection desktop, cartes leads/RDV.
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { isMobileMock } from '../../../test/mobileMocks'
-import '../../../test/utilisateur7Mock'
-import { render, screen, waitFor } from '@testing-library/react'
+import { authUtilisateur7 } from '../../../test/utilisateur7Mock'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 
 const { crmApiMock, reportingApiMock, installationsApiMock } = vi.hoisted(() => ({
@@ -15,13 +15,21 @@ const { crmApiMock, reportingApiMock, installationsApiMock } = vi.hoisted(() => 
 vi.mock('../../../api/crmApi', () => ({ default: crmApiMock }))
 vi.mock('../../../api/reportingApi', () => ({ default: reportingApiMock }))
 vi.mock('../../../api/installationsApi', () => ({ default: installationsApiMock }))
+vi.mock('../../onboarding/priseEnMain/priseEnMainApi', () => ({
+  lirePriseEnMain: vi.fn(), remettrePlusTard: vi.fn(), signalerOuverture: vi.fn(),
+  lireFicheExemple: vi.fn(() => Promise.resolve({ fiche: null })),
+  creerFicheExemple: vi.fn(), retirerFicheExemple: vi.fn(),
+}))
 
+import contrat from '../../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_moi.json'
+import { lirePriseEnMain } from '../../onboarding/priseEnMain/priseEnMainApi'
 import CommercialHome from './CommercialHome'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
 
 beforeEach(() => {
   vi.clearAllMocks()
   isMobileMock.mockReturnValue(true)
+  authUtilisateur7.modulesDesactives = []
   crmApiMock.getRelances.mockResolvedValue({
     data: {
       count: 2,
@@ -37,6 +45,8 @@ beforeEach(() => {
   reportingApiMock.approbationsEnAttente.mockResolvedValue({ data: { items: [] } })
   reportingApiMock.getNotifications.mockResolvedValue({ data: { factures_impayees: [] } })
   installationsApiMock.getMaTournee.mockResolvedValue(reponseContrat('installations', 'ma_tournee_journee'))
+  window.localStorage.clear()
+  lirePriseEnMain.mockResolvedValue(contrat.exemple_non_accorde)
 })
 
 function renderPage() {
@@ -105,5 +115,55 @@ describe('CommercialHome (NTMOB4)', () => {
     renderPage()
     expect(await screen.findByText("Rien d'urgent aujourd'hui")).toBeInTheDocument()
     expect(screen.queryByText(/n'a pas pu être lue/)).toBeNull()
+  })
+
+  // PEM40 — la carte « Ma prise en main » dans l'accueil du téléphone.
+  it('accordé : le geste en cours est ouvert et la file du jour reste en bas', async () => {
+    lirePriseEnMain.mockResolvedValue(contrat.exemple)
+    renderPage()
+    const carte = await screen.findByRole('complementary', { name: 'Ma prise en main' })
+    expect(carte.textContent).toContain('Le geste en cours')
+    expect(carte.textContent).toContain('Demander à Salma')
+    expect(screen.getByRole('button', { name: /Cette semaine/ })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('link', { name: 'Ouvrir ma file du jour' })).toHaveAttribute('href', '/crm/relances')
+  })
+
+  it('accordé : une lecture au montage, pas de relecture sans cause', async () => {
+    lirePriseEnMain.mockResolvedValue(contrat.exemple)
+    renderPage()
+    await screen.findByRole('complementary', { name: 'Ma prise en main' })
+    await act(() => new Promise((r) => setTimeout(r, 100)))
+    expect(lirePriseEnMain).toHaveBeenCalledTimes(1)
+  })
+
+  it('accordé : jamais les deux aides ensemble', async () => {
+    lirePriseEnMain.mockResolvedValue(contrat.exemple)
+    renderPage()
+    await screen.findByRole('complementary', { name: 'Ma prise en main' })
+    expect(screen.queryByTestId('onboarding-terrain')).toBeNull()
+    expect(await screen.findByRole('button', { name: 'Créer ma fiche d’exemple' })).toBeInTheDocument()
+  })
+
+  it('non accordé ou lecture refusée : l’écran d’avant, avec l’ancienne aide', async () => {
+    renderPage()
+    expect(await screen.findByTestId('onboarding-terrain')).toBeInTheDocument()
+    expect(screen.queryByRole('complementary', { name: 'Ma prise en main' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Ouvrir ma file du jour' })).toBeNull()
+  })
+
+  it('fonction éteinte pour la société : aucune lecture, l’ancienne aide reste', async () => {
+    authUtilisateur7.modulesDesactives = ['prise_en_main']
+    lirePriseEnMain.mockResolvedValue(contrat.exemple)
+    renderPage()
+    expect(await screen.findByTestId('onboarding-terrain')).toBeInTheDocument()
+    expect(await screen.findByText('Visite chantier')).toBeInTheDocument()
+    expect(lirePriseEnMain).not.toHaveBeenCalled()
+    expect(screen.queryByRole('complementary', { name: 'Ma prise en main' })).toBeNull()
+  })
+
+  it('lecture en échec : l’ancienne aide reste', async () => {
+    lirePriseEnMain.mockRejectedValue(new Error('404'))
+    renderPage()
+    expect(await screen.findByTestId('onboarding-terrain')).toBeInTheDocument()
   })
 })

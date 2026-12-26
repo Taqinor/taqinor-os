@@ -6,12 +6,14 @@ import { reponseContrat } from './fixtures/contractSamples'
    `useSelector` ne lit que `auth.user.id` (pas de vrai Provider redux). Importer
    ce module (de préférence en PREMIER) enregistre ces `vi.mock`. */
 export const isAdminOrResponsableMock = vi.fn(() => false)
+// `modulesDesactives` : réassignable par test (fonction éteinte pour la société).
+export const authSuivi = { user: { id: 42 }, modulesDesactives: [] }
 
 vi.mock('../hooks/useHasPermission', () => ({
   useIsAdminOrResponsable: () => isAdminOrResponsableMock(),
 }))
 vi.mock('react-redux', async () => ({
-  useSelector: (sel) => sel({ auth: { user: { id: 42 } } }),
+  useSelector: (sel) => sel({ auth: authSuivi }),
   // `useDroitMetier` (bouton « Déléguer ») lit le store par son contexte : sans
   // store, le geste reste visible, comme dans un rendu isolé.
   ReactReduxContext: (await import('react')).createContext(null),

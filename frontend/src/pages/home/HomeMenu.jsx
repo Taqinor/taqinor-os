@@ -48,13 +48,12 @@ import { normalise, grouperApps } from '../../lib/apps/appSearch'
 import AppIcon from '../../ui/AppIcon'
 import { runAppTransition, marquerIconeSortante } from '../../lib/apps/appTransition'
 import { prefetchRoute } from '../../router/prefetchMap'
-// ODY14 — premier matin : état vide illustré (variante EmptyState VX40) et
-// bannière de prise en main (VX36) remontée sur le Menu d'accueil.
+// ODY14 — premier matin : état vide illustré (variante EmptyState VX40).
 import { EmptyState } from '../../ui/EmptyState'
 import { Button } from '../../ui/Button'
 import { useIsAdmin } from '../../hooks/useHasPermission'
-import OnboardingBanner from '../../components/OnboardingBanner'
 import useAppBadges from '../../lib/apps/useAppBadges'
+import CarteAccueil from '../../features/onboarding/priseEnMain/CarteAccueil'
 // ODY6 — LE MÊME écran sert d'accueil mobile : sous 768 px la grille passe en
 // 3-4 colonnes (CSS) et le type-ahead bureau cède la place à une barre de
 // RECHERCHE tactile. Hook média PARTAGÉ (M158) — jamais une 2e détection.
@@ -520,6 +519,9 @@ export default function HomeMenu() {
           </p>
         </header>
 
+        {/* C-03 — la connexion mène ici : au téléphone, la prise en main s'y lit. */}
+        {tactile && <CarteAccueil className="mb-4" />}
+
         <div className="home-menu-searchbar">
           <Search size={16} strokeWidth={1.75} aria-hidden="true" />
           <input
@@ -539,12 +541,6 @@ export default function HomeMenu() {
             enterKeyHint="search"
           />
         </div>
-
-        {/* ODY14 — la bannière de prise en main (VX36) remonte ici tant que la
-            checklist n'est pas finie. Elle se rend elle-même invisible pendant
-            son chargement, quand tout est fait ou quand elle a été rejetée :
-            aucune société « normale » ne voit donc de flash. */}
-        <OnboardingBanner />
 
         {visiteCommencee && (
           <Button

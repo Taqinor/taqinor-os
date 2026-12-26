@@ -10,6 +10,8 @@ import {
 import { initials } from '../../../ui/Avatar'
 import { normalizePhoneE164, formatDate, formatNumber } from '../../../lib/format'
 import { buildWaUrl } from '../../../lib/contactLinks'
+import { signalerWhatsAppExemple } from '../../onboarding/priseEnMain/priseEnMainApi'
+import useWhatsAppExemple from '../../onboarding/priseEnMain/useWhatsAppExemple'
 import { useConfirmDialog, toast } from '../../../ui/confirm'
 import { useDuplicateCheck } from '../../../hooks/useDuplicateCheck'
 import { useIsAdminOrResponsable } from '../../../hooks/useHasPermission'
@@ -134,6 +136,8 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
   const ville = getField(state, 'ville')
   const sub = [societe, ville].filter(Boolean).join(' · ')
   const archived = !!server.is_archived
+  // PEM21 (A-14) — fiche d'exemple : les gestes d'une vraie fiche ne s'offrent pas.
+  const exemple = !!server.exemple
 
   // ── Score + raisons (LW17) ──────────────────────────────────────────────────
   const hasScore = server.score != null || server.score_label != null
@@ -303,6 +307,9 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
   // LW7 — bouton WhatsApp armé UNIQUEMENT sur un numéro normalisable (sinon
   // null). 25/08/2026 — E.164 générale : un numéro étranger arme aussi.
   const waPhone = normalizePhoneE164(whatsapp || telephone)
+  // La raison d'un bouton grisé, écrite à côté (« invalide » seulement quand un numéro existe).
+  const raisonNumero = !callPhone ? 'Aucun numéro sur cette fiche'
+    : (!waPhone ? 'Numéro de téléphone invalide' : null)
 
   // ── Préparation (chips QX28) ────────────────────────────────────────────────
   // L-TRACE (fondateur 25/08 : « when client draws his roof i still only
@@ -428,10 +435,17 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
       .catch((err) => toast.error(err?.response?.data?.detail || 'Mise à jour de la fiche client impossible.'))
       .finally(() => setSyncBusy(false))
   }
+  const messageExemple = useWhatsAppExemple(leadId, exemple)
   const openWhatsApp = () => {
-    const url = buildWaUrl(waPhone)  // QJR635 — constructeur unique
+    const url = messageExemple || buildWaUrl(waPhone)  // QJR635 — constructeur unique
     if (url) window.open(url, '_blank', 'noopener')
+    if (messageExemple) signalerWhatsAppExemple(leadId)
   }
+  // Z11 A2-07 — la barre-pouce mobile passe par le même chemin que ce bouton.
+  useEffect(() => {
+    window.addEventListener('lw:open-whatsapp', openWhatsApp)
+    return () => window.removeEventListener('lw:open-whatsapp', openWhatsApp)
+  })
   const composer = () => {
     if (callPhone) window.location.href = `tel:${callPhone}`
   }
@@ -462,7 +476,7 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
     <aside className="lw-zone lw-rail-identity" data-testid="lw-identity-rail">
       {/* Bannières intelligentes (LW18) — en tête, tones sémantiques (jamais
           de hex : dark-mode par tokens). */}
-      {allDups.length > 0 && (
+      {!exemple && allDups.length > 0 && (
         <div className="lw-banner-card lw-banner-card--warning" role="status">
           <span>
             {allDups.length} doublon{allDups.length > 1 ? 's' : ''} probable{allDups.length > 1 ? 's' : ''}
@@ -475,7 +489,7 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
       )}
       {/* T4-X9-017 — le client DÉJÀ lié n'est pas une correspondance trouvée : son seul
           encart est « Client lié » plus bas. */}
-      {autresClients.length > 0 && (
+      {!exemple && autresClients.length > 0 && (
         <div className="lw-banner-card lw-banner-card--info" role="status">
           <span>Ce contact correspond au client {autresClients[0].nom}</span>
           <a
@@ -672,10 +686,13 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
         <div className="lw-rail-field">
           <span className="lw-rail-label">Responsable</span>
           <AssigneePicker
-            users={users} disabled={!peutReassigner}
+            users={users} disabled={!peutReassigner || exemple}
             value={owner ?? ''} nomServi={server.owner_nom}
             onChange={(id) => onAction('set-field', { key: 'owner', value: id ?? '' })}
           />
+          {exemple && (
+            <span className="text-xs text-muted-foreground">Fiche d’exemple : elle reste à votre nom.</span>
+          )}
         </div>
         <div className="lw-rail-field">
           <span className="lw-rail-label">Prochaine action</span>
@@ -699,6 +716,7 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
           <span className="lw-rail-label">Relance le</span>
           <FieldSavedPulse pulseKey={relancePulse}>
             <DatePicker
+              data-aide={exemple ? 'geste-fixer-rappel' : undefined}
               value={relance ? new Date(`${relance}T00:00:00`) : null}
               onChange={onRelanceChange}
               disabled={!peutModifier}
@@ -872,7 +890,8 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
           className="lw-rail-actions-wa"
           disabled={!waPhone}
           onClick={openWhatsApp}
-          title={waPhone ? 'Ouvrir WhatsApp avec ce contact' : 'Numéro de téléphone invalide'}
+          data-aide={exemple ? 'geste-envoyer-whatsapp' : undefined}
+          title={waPhone ? 'Ouvrir WhatsApp avec ce contact' : raisonNumero}
         >
           🟢 WhatsApp
         </Button>
@@ -892,17 +911,19 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
         </Button>
         {/* ACAL904 — l'UNIQUE porte du calepinage, visible sans menu, sans
             condition de facture (D-ACAL-12 : le même calepinage à chaque fois). */}
-        <Button
-          type="button"
-          variant="outline"
-          disabled={!leadId}
-          onClick={ouvrirModuleCalepinage}
-          title={conceptionCalepinage
-            ? `Ouvrir le calepinage ${conceptionCalepinage.reference || `CAL-${conceptionCalepinage.id}`} de ce lead`
-            : `Ouvrir le calepinage de ce lead pour dessiner son ${pompage ? 'champ au sol' : 'toit'}`}
-        >
-          {conceptionCalepinage ? 'Ouvrir le calepinage' : `Dessiner le ${pompage ? 'champ au sol' : 'toit'}${hasGps ? ' 📍' : ''}`}
-        </Button>
+        {!exemple && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!leadId}
+            onClick={ouvrirModuleCalepinage}
+            title={conceptionCalepinage
+              ? `Ouvrir le calepinage ${conceptionCalepinage.reference || `CAL-${conceptionCalepinage.id}`} de ce lead`
+              : `Ouvrir le calepinage de ce lead pour dessiner son ${pompage ? 'champ au sol' : 'toit'}`}
+          >
+            {conceptionCalepinage ? 'Ouvrir le calepinage' : `Dessiner le ${pompage ? 'champ au sol' : 'toit'}${hasGps ? ' 📍' : ''}`}
+          </Button>
+        )}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <IconButton
@@ -918,66 +939,71 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
             <DropdownMenuItem
               disabled={!callPhone}
               onSelect={call}
-              title={callPhone ? 'Appeler ce contact' : 'Aucun numéro de téléphone'}
+              title={callPhone ? 'Appeler ce contact' : raisonNumero}
             >
               ☎ Appeler
             </DropdownMenuItem>
-            <DropdownMenuItem
-              disabled={!leadId}
-              onSelect={() => demanderALAssistant(leadId)}
-              title="Ouvrir l'assistant avec ce lead : résumé avant l'appel"
-            >
-              Demander à l'assistant
-            </DropdownMenuItem>
-            {/* ACAL904 — plus de portes jumelles ici : « Dessiner le toit »
-                (bouton visible ci-dessus) est l'unique porte du calepinage ;
-                l'ancienne « Concevoir la toiture (3D) » lançait un devis
-                automatique (409 sans facture), elle est retirée. */}
-            {/* LANE Q-C (fondateur 25/08/2026) — le commercial choisit quelles
-                informations demander au lead (défaut = ce qui manque),
-                toutes cochables/décochables avant l'envoi. */}
-            <DropdownMenuItem
-              onSelect={() => onAction('questionnaire')}
-              title="Envoyer un lien de questionnaire au lead (2 min, sections cochables)"
-            >
-              Envoyer un questionnaire
-            </DropdownMenuItem>
-            {!alreadyClient && (
-              <DropdownMenuItem disabled={!peutModifier}
-                onSelect={() => onAction('convert')}
-                title="Convertir ce lead en client (nouveau, existant, ou aucun)"
-              >
-                Convertir en client
-              </DropdownMenuItem>
+            {!exemple && (
+              <>
+                <DropdownMenuItem
+                  disabled={!leadId}
+                  onSelect={() => demanderALAssistant(leadId)}
+                  title="Ouvrir l'assistant avec ce lead : résumé avant l'appel"
+                >
+                  Demander à l'assistant
+                </DropdownMenuItem>
+                {/* ACAL904 — plus de portes jumelles ici : « Dessiner le toit »
+                    (bouton visible ci-dessus) est l'unique porte du calepinage ;
+                    l'ancienne « Concevoir la toiture (3D) » lançait un devis
+                    automatique (409 sans facture), elle est retirée. */}
+                {/* LANE Q-C (fondateur 25/08/2026) — le commercial choisit quelles
+                    informations demander au lead (défaut = ce qui manque),
+                    toutes cochables/décochables avant l'envoi. */}
+                <DropdownMenuItem
+                  onSelect={() => onAction('questionnaire')}
+                  title="Envoyer un lien de questionnaire au lead (2 min, sections cochables)"
+                >
+                  Envoyer un questionnaire
+                </DropdownMenuItem>
+                {!alreadyClient && (
+                  <DropdownMenuItem disabled={!peutModifier}
+                    onSelect={() => onAction('convert')}
+                    title="Convertir ce lead en client (nouveau, existant, ou aucun)"
+                  >
+                    Convertir en client
+                  </DropdownMenuItem>
+                )}
+                {/* MRY15 — raccourcis du moteur de relances (le choix complet de
+                    cadence + l'arrêt avec motif vivent aussi dans Suivi
+                    commercial, SectionPipeline) : jamais de crmApi direct ici
+                    (contrat PerduPopover), tout passe par onAction. */}
+                <DropdownMenuItem disabled={!peutModifier}
+                  onSelect={() => onAction('relance-cadence')}
+                  title="Relancer la cadence de contact de ce lead"
+                >
+                  Relancer la cadence
+                </DropdownMenuItem>
+                <DropdownMenuItem disabled={!peutModifier}
+                  onSelect={() => onAction('relance-arreter')}
+                  title="Arrêter les cadences de relance en cours (motif demandé)"
+                >
+                  Arrêter la cadence
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  destructive={!archived}
+                  disabled={archiveBusy || !peutModifier}
+                  onSelect={() => onAction('archive')}
+                  title={archived ? 'Restaurer ce lead' : 'Archiver ce lead'}
+                >
+                  {archived ? 'Restaurer' : 'Archiver'}
+                </DropdownMenuItem>
+              </>
             )}
-            {/* MRY15 — raccourcis du moteur de relances (le choix complet de
-                cadence + l'arrêt avec motif vivent aussi dans Suivi
-                commercial, SectionPipeline) : jamais de crmApi direct ici
-                (contrat PerduPopover), tout passe par onAction. */}
-            <DropdownMenuItem disabled={!peutModifier}
-              onSelect={() => onAction('relance-cadence')}
-              title="Relancer la cadence de contact de ce lead"
-            >
-              Relancer la cadence
-            </DropdownMenuItem>
-            <DropdownMenuItem disabled={!peutModifier}
-              onSelect={() => onAction('relance-arreter')}
-              title="Arrêter les cadences de relance en cours (motif demandé)"
-            >
-              Arrêter la cadence
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              destructive={!archived}
-              disabled={archiveBusy || !peutModifier}
-              onSelect={() => onAction('archive')}
-              title={archived ? 'Restaurer ce lead' : 'Archiver ce lead'}
-            >
-              {archived ? 'Restaurer' : 'Archiver'}
-            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      {leadId && raisonNumero && <p className="lw-raison-numero lw-raison-numero--rail">{raisonNumero}</p>}
     </aside>
 
     {/* CAD152 — le panneau d'appel guidé, portalisé hors du rail (288 px :

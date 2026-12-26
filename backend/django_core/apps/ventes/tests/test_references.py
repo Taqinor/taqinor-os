@@ -11,14 +11,28 @@ Run:
         apps.ventes.tests.test_references -v 2
 """
 from decimal import Decimal
+from unittest import mock
 
 from django.contrib.auth import get_user_model
+from django.core import mail
 from django.test import TestCase
 from django.utils import timezone
 
-from apps.crm.models import Client
-from apps.ventes.models import Devis, BonCommande, Facture
+from apps.crm.models import Client, Lead
+from apps.crm.tests_fiche_exemple import NUMERO, URL, SocleExemple
+from apps.roles.models import Role
+from apps.stock.models import Produit
+from apps.ventes import services, selectors_cadence, selectors_publicite
+from apps.ventes.bi_datasets import devis_queryset
+from apps.ventes.domain.catalogue_events import (
+    resynchroniser_devis_pour_produit)
+from apps.ventes.domain.envoi import mark_devis_sent
+from apps.ventes.email_service import send_document_email
+from apps.ventes.models import Devis, BonCommande, Facture, LigneDevis, ShareLink
+from apps.ventes.utils.company_settings import doc_prefix
 from apps.ventes.utils.references import next_reference, create_with_reference
+from core.conflit_etat import ConflitEtat
+from core.events import devis_accepted
 
 User = get_user_model()
 
@@ -275,3 +289,290 @@ class TestDevisCreateApiNoCollision(TestCase):
         self.assertEqual(third.status_code, 201, third.data)
         ref = Devis.objects.get(pk=third.data['id']).reference
         self.assertEqual(ref, f'DEV-{MONTH}-0003')
+
+
+DEVIS = '/api/django/ventes/devis/'
+LIGNES = '/api/django/ventes/devis-lignes/'
+
+
+class DevisExempleTests(SocleExemple):
+    """PEM23 — le devis d'essai de la fiche d'exemple : hors série, sans aval,
+    sans envoi, hors des chiffres. Un vrai devis sert de témoin."""
+
+    def setUp(self):
+        super().setUp()
+        for role in Role.objects.filter(company=self.company):
+            role.permissions = [*role.permissions, 'ventes_valider',
+                                'facturation_voir', 'facturation_creer',
+                                'encaisser']
+            role.save()
+        self.employe.refresh_from_db()
+        self.creer()
+        self.vrai_lead = Lead.objects.create(
+            company=self.company, nom='Vrai', telephone='+212661000001',
+            owner=self.employe)
+
+    def poster(self, lead):
+        return self.api.post(DEVIS, {
+            'lead': lead.pk, 'taux_tva': '20.00', 'remise_globale': '0',
+        }, format='json')
+
+    def essai(self, statut=None):
+        rep = self.poster(self.lead)
+        self.assertEqual(rep.status_code, 201, rep.content)
+        devis = Devis.all_objects.get(pk=rep.data['id'])
+        LigneDevis.objects.create(
+            devis=devis, designation='Module', quantite=10,
+            prix_unitaire=Decimal('1000'))
+        if statut:
+            Devis.all_objects.filter(pk=devis.pk).update(statut=statut)
+            devis.refresh_from_db()
+        return devis
+
+    def url(self, devis, geste=''):
+        return f'{DEVIS}{devis.pk}/{geste}'
+
+    def test_compteur_inchange(self):
+        avant = next_reference(Devis, 'DEV', self.company)
+        devis = self.essai()
+        self.assertEqual(devis.reference, f'EXEMPLE-{devis.pk}')
+        self.assertEqual(devis.client_id, self.lead.client_id)
+        self.assertEqual(next_reference(Devis, 'DEV', self.company), avant)
+        vrai = self.poster(self.vrai_lead)
+        self.assertEqual(vrai.status_code, 201, vrai.content)
+        self.assertEqual(
+            Devis.objects.get(pk=vrai.data['id']).reference, avant)
+
+    def test_prefixe_de_societe_jamais_exemple(self):
+        """Une société qui choisirait « EXEMPLE » cacherait ses vrais devis."""
+        from apps.parametres.models import CompanyProfile
+        profil = CompanyProfile.get(self.company)
+        profil.doc_prefixes = {'devis': 'EXEMPLE'}
+        profil.save()
+        self.assertEqual(doc_prefix(self.company, 'devis'), 'DEV')
+
+    def test_acceptation_sans_aval(self):
+        devis = self.essai()
+        recus, mail.outbox = [], []
+
+        def noter(sender, devis, **kwargs):
+            recus.append(devis.reference)
+        devis_accepted.connect(noter)
+        self.addCleanup(devis_accepted.disconnect, noter)
+        etape = Lead.all_objects.get(pk=self.lead.pk).stage
+        with mock.patch('apps.publicapi.signals._safe_dispatch') as webhook, \
+                mock.patch('apps.notifications.signals._confier_a_l_outbox'
+                           ) as notification, \
+                self.captureOnCommitCallbacks(execute=True):
+            rep = self.api.post(self.url(devis, 'accepter/'),
+                                {'nom': 'Essai'}, format='json')
+        self.assertEqual(rep.status_code, 200, rep.content)
+        devis.refresh_from_db()
+        self.assertEqual(devis.statut, Devis.Statut.ACCEPTE)
+        self.assertEqual((recus, mail.outbox), ([], []))
+        webhook.assert_not_called()
+        notification.assert_not_called()
+        self.assertFalse(devis.installations.exists())
+        self.assertFalse(hasattr(devis, 'signature'))
+        self.assertFalse(Facture.objects.filter(devis=devis).exists())
+        self.assertEqual(
+            Lead.all_objects.get(pk=self.lead.pk).stage, etape)
+
+    def sorties(self):
+        chef = self.api_de(self.referent)
+        bord = chef.get('/api/django/ventes/dashboard/')
+        self.assertEqual(bord.status_code, 200, bord.content)
+        liste = chef.get(DEVIS)
+        self.assertEqual(liste.status_code, 200, liste.content)
+        return {
+            'tableau': bord.json(), 'liste': liste.json(),
+            'jeu': list(devis_queryset(self.company, self.referent)
+                        .values_list('reference', flat=True)),
+            'suivi': selectors_publicite.devis_view_tracking_segments(
+                self.company),
+            'expires': selectors_publicite.expired_devis_contacts(
+                self.company),
+            'signes': selectors_publicite.signed_clients_cross_sell_segments(
+                self.company),
+            'totaux': selectors_publicite.devis_accepted_totals_by_lead(
+                self.company, [self.lead.pk]),
+            'valeur': selectors_publicite.devis_value_for_lead(
+                self.lead.pk, self.company),
+            'cadence': selectors_cadence.devis_action_requise(self.company),
+        }
+
+    def test_absent_du_tableau_de_bord(self):
+        self.poster(self.vrai_lead)
+        avant = self.sorties()
+        self.assertEqual(len(avant['jeu']), 1)
+        for statut in Devis.Statut.values:
+            self.essai(statut)
+        apres = self.sorties()
+        for sortie, valeur in avant.items():
+            with self.subTest(sortie=sortie):
+                self.assertEqual(apres[sortie], valeur)
+
+    def test_son_employe_le_voit_sur_sa_fiche_seulement(self):
+        devis = self.essai()
+        self.assertEqual(self.api.get(self.url(devis)).status_code, 200)
+        self.assertEqual(self.api.patch(
+            self.url(devis), {'remise_globale': '5'},
+            format='json').status_code, 200)
+
+        def ids(params=''):
+            corps = self.api.get(DEVIS + params).json()
+            return [d['id'] for d in (
+                corps['results'] if isinstance(corps, dict) else corps)]
+        self.assertEqual(ids(f'?lead={self.lead.pk}'), [devis.pk])
+        self.assertEqual(ids(), [])
+        collegue = self.api_de(self.compte('coll', 'Commercial responsable'))
+        self.assertEqual(collegue.get(self.url(devis)).status_code, 404)
+        self.assertNotEqual(collegue.post(
+            DEVIS, {'lead': self.lead.pk}, format='json').status_code, 201)
+
+    def test_pdf_par_proposal_porte_exemple(self):
+        from apps.ventes.quote_engine.builder import build_quote_data
+        devis = self.essai()
+        LigneDevis.objects.create(
+            devis=devis, designation='Onduleur réseau 5 kW', quantite=1,
+            prix_unitaire=Decimal('9000'))
+        self.assertEqual(build_quote_data(devis)['ref'], devis.reference)
+        with mock.patch('apps.ventes.quote_engine.generate_premium_devis_pdf',
+                        return_value='cle') as moteur, \
+                mock.patch('apps.ventes.utils.pdf.download_pdf',
+                           return_value=b'%PDF'):
+            rep = self.api.get(self.url(devis, 'proposal/'))
+        self.assertEqual(rep.status_code, 200)
+        self.assertEqual(moteur.call_args.args[0], devis.pk)
+        self.assertIn(devis.reference, rep['Content-Disposition'])
+
+    def test_ni_envoi_ni_lien_ni_facture(self):
+        """K22 — chaque porte refuse ; la même garde sert les appels internes."""
+        devis = self.essai()
+        mail.outbox = []
+        for geste in ('envoyer-email', 'whatsapp', 'whatsapp-preview',
+                      'share-link', 'pdf-partage', 'contacter-superieur',
+                      'generer-pdf', 'convertir-bc', 'generer-facture',
+                      'facturer', 'facturer-complet', 'proforma-pdf',
+                      'refuser'):
+            with self.subTest(geste=geste):
+                rep = self.api.post(self.url(devis, f'{geste}/'), {},
+                                    format='json')
+                self.assertEqual(rep.status_code, 409, rep.content)
+        for nom, envoi in (
+                ('statut', lambda: mark_devis_sent(
+                    devis=devis, user=self.employe)),
+                ('email', lambda: send_document_email(
+                    devis, to_email='a@example.com', user=self.employe)),
+                ('lien', lambda: ShareLink.for_devis(devis))):
+            with self.subTest(interne=nom), self.assertRaises(ConflitEtat):
+                envoi()
+        devis.refresh_from_db()
+        self.assertEqual((devis.statut, mail.outbox), ('brouillon', []))
+        self.assertFalse(ShareLink.objects.filter(devis=devis).exists())
+
+    def test_webhook_devis_envoye(self):
+        """Même un statut posé à la main ne sort rien ; le vrai devis, si."""
+        vrai = Devis.objects.get(pk=self.poster(self.vrai_lead).data['id'])
+        with mock.patch('apps.publicapi.signals._safe_dispatch') as webhook:
+            for devis in (self.essai(), vrai):
+                webhook.reset_mock()
+                devis.statut = Devis.Statut.ENVOYE
+                devis.save()
+                self.assertEqual(webhook.called, devis is vrai)
+
+    def test_rien_de_reel_ne_s_y_rattache(self):
+        devis = self.essai(Devis.Statut.ACCEPTE)
+        for chemin in ('factures', 'bons-commande'):
+            with self.subTest(chemin=chemin):
+                rep = self.api.post(
+                    f'/api/django/ventes/{chemin}/',
+                    {'devis': devis.pk, 'client': self.lead.client_id},
+                    format='json')
+                self.assertIn(rep.status_code, (400, 404, 409), rep.content)
+        self.assertFalse(Facture.objects.filter(devis=devis).exists())
+        self.assertFalse(BonCommande.objects.filter(devis=devis).exists())
+
+    def test_ne_change_jamais_de_monde(self):
+        """Ni l'essai vers une vraie fiche, ni un vrai devis vers l'exemple."""
+        devis = self.essai()
+        client = make_client(self.company)
+        vrai = make_devis(self.company, client, 'DEV-T-1')
+        exemple = Lead.all_objects.get(pk=self.lead.pk)
+        for objet, champ, valeur in (
+                (devis, 'lead', self.vrai_lead), (devis, 'client', client),
+                (vrai, 'lead', exemple)):
+            with self.subTest(objet=objet.reference, champ=champ):
+                relu = Devis.all_objects.get(pk=objet.pk)
+                setattr(relu, champ, valeur)
+                with self.assertRaises(ConflitEtat):
+                    relu.save()
+        self.api.patch(self.url(devis), {'lead': self.vrai_lead.pk},
+                       format='json')
+        devis.refresh_from_db()
+        self.assertEqual(devis.lead_id, self.lead.pk)
+
+    def test_retrait_efface_l_essai_seul(self):
+        """Un vrai devis d'un lead du même nom et du même numéro reste."""
+        jumeau = Lead.objects.create(
+            company=self.company, nom=self.lead.nom, telephone=NUMERO,
+            owner=self.employe)
+        vrai = Devis.objects.get(pk=self.poster(jumeau).data['id'])
+        essais = [self.essai(), self.essai(Devis.Statut.ACCEPTE)]
+        self.assertEqual(self.api.delete(URL).status_code, 204)
+        self.assertFalse(Devis.all_objects.filter(
+            pk__in=[d.pk for d in essais]).exists())
+        self.assertFalse(Client.all_objects.filter(
+            pk=self.lead.client_id).exists())
+        vrai.refresh_from_db()
+        self.assertEqual(vrai.lead_id, jumeau.pk)
+
+    def test_prix_catalogue_suit_les_vrais_brouillons_seuls(self):
+        """Un essai portant le produit n'annule pas la propagation."""
+        produit = Produit.objects.create(
+            company=self.company, nom='Panneau', prix_vente=Decimal('1000'),
+            prix_achat=Decimal('600'), tva=Decimal('20'), quantite_stock=5)
+        vrai = Devis.objects.get(pk=self.poster(self.vrai_lead).data['id'])
+        lignes = [LigneDevis.objects.create(
+            devis=devis, produit=produit, designation='Panneau', quantite=2,
+            prix_unitaire=Decimal('1000')) for devis in (vrai, self.essai())]
+        produit.prix_vente = Decimal('1200')
+        produit.save()
+        bilan = resynchroniser_devis_pour_produit(
+            produit=produit, company=self.company,
+            champs={'prix_vente': ('1000', '1200')})
+        for ligne in lignes:
+            ligne.refresh_from_db()
+        self.assertEqual(
+            [ligne.prix_unitaire for ligne in lignes],
+            [Decimal('1200'), Decimal('1000')])
+        self.assertEqual(bilan['devis_touches'], 1)
+
+    def test_la_route_des_lignes_ignore_l_essai(self):
+        """Ni liste, ni lecture, ni écriture : 404, jamais 500."""
+        ligne = self.essai().lignes.get()
+        vrai = self.poster(self.vrai_lead).data['id']
+        temoin = LigneDevis.objects.create(
+            devis_id=vrai, designation='Module', quantite=1,
+            prix_unitaire=Decimal('1000'))
+        autre = self.api_de(self.compte('admin', None, role_legacy='admin'))
+        autre.raise_request_exception = False
+        for nom, api in (('collègue', autre), ('employé', self.api)):
+            with self.subTest(nom):
+                rep = api.get(f'{LIGNES}?page_size=100')
+                self.assertEqual(rep.status_code, 200, rep.content)
+                vus = rep.data['results'] if 'results' in rep.data \
+                    else rep.data
+                self.assertEqual([li['id'] for li in vus], [temoin.pk])
+                url = f'{LIGNES}{ligne.pk}/'
+                self.assertEqual(api.get(url).status_code, 404)
+                self.assertEqual(api.patch(
+                    url, {'quantite': '3'}, format='json').status_code, 404)
+                self.assertEqual(api.delete(url).status_code, 404)
+        self.assertEqual(
+            LigneDevis.objects.get(pk=ligne.pk).quantite, Decimal('10'))
+
+    def test_annuler_l_acceptation_ne_publie_rien(self):
+        devis = self.essai(Devis.Statut.ACCEPTE)
+        with self.assertRaises(ConflitEtat):
+            services.annuler_acceptation(devis=devis, user=self.employe)

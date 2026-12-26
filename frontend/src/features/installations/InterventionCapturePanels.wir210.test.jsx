@@ -22,7 +22,10 @@ const outbox = vi.hoisted(() => {
     FIELD_OPS: {
       SERIAL: 'intervention.serial',
       COCHER_SAFETY: 'intervention.cocher_safety',
+      SIGNER_SAFETY: 'intervention.signer_safety',
       CONSOMMATION_LIGNE: 'intervention.consommation_ligne',
+      RESERVE: 'intervention.reserve',
+      SIGNER_CLIENT: 'intervention.signer_client',
     },
     // Reproduit fidèlement la règle du vrai helper : pas de `response` axios
     // = panne réseau (on enfile) ; sinon c'est une erreur applicative (on
@@ -406,6 +409,36 @@ describe('ReservesPanel — AERR86 pas de toast local en double', () => {
   })
 })
 
+// Z8-3 — sans réseau, la réserve se saisit, attend « à envoyer » et dit ce qui ne partira pas.
+describe('ReservesPanel — C07 hors réseau', () => {
+  it('liste illisible : la saisie reste, la réserve gardée se lit « à envoyer »', async () => {
+    const ops = []
+    outbox.pending.mockImplementation(() => Promise.resolve([...ops]))
+    outbox.enqueue.mockImplementation((opType, payload) => {
+      ops.push({ op_type: opType, payload })
+      notifyOfflineOutboxChange()
+      return Promise.resolve('op-1')
+    })
+    api.getReserves.mockRejectedValue(erreurReseau())
+    api.ajouterReserve.mockRejectedValue(erreurReseau())
+    const reseau = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    const user = userEvent.setup()
+    render(<ReservesPanel intervention={INTERVENTION} />)
+    await user.type(await screen.findByPlaceholderText(/Réserve à reprendre/), 'Câble manquant')
+    expect(screen.getByRole('checkbox', { name: /intervention de suivi/ })).toBeDisabled()
+    expect(screen.getByRole('checkbox', { name: /ticket SAV/ })).toBeDisabled()
+    expect(screen.getByText(/Le suivi et le ticket demandent du réseau/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Ajouter la réserve' }))
+    expect(await screen.findByText('Câble manquant', { selector: 'div' })).toBeInTheDocument()
+    expect(screen.getByText('À envoyer')).toBeInTheDocument()
+    expect(screen.queryByText('Aucune réserve.')).toBeNull()
+    expect(outbox.enqueue).toHaveBeenCalledWith('intervention.reserve', { intervention: 42, description: 'Câble manquant' })
+    reseau.mockRestore()
+    outbox.pending.mockImplementation(() => Promise.resolve([]))
+    outbox.enqueue.mockImplementation(() => Promise.resolve('op-1'))
+  })
+})
+
 describe('ReservesPanel — ACHT1528 réserve retirée', () => {
   it('reste lisible « Retirée » (qui, quand, motif), sans « Résoudre » ; la réserve en vigueur garde le geste', async () => {
     const retiree = { ...exempleContrat('installations', 'chantier_reserve_retirer'), statut_display: 'Ouverte' }
@@ -552,11 +585,13 @@ describe('Panneaux de saisie — droits, quantités et phrases dites', () => {
       await waitFor(() => expect(api.signerSafety).toHaveBeenCalled())
     }
 
-    it('signature sans réseau : ne promet pas que la saisie repartira', async () => {
+    it('B11 — signature sans réseau : gardée sur le téléphone, sans erreur', async () => {
       api.signerSafety.mockRejectedValue(erreurReseau())
       await signer()
-      await waitFor(() => expect(toasts.error).toHaveBeenCalledWith(
-        'Consignes non signées : pas de réseau, ou serveur injoignable.'))
+      await waitFor(() => expect(toasts.success).toHaveBeenCalledWith('Hors ligne — enregistré, synchro au retour du réseau.'))
+      expect(outbox.enqueue.mock.calls.map((c) => [c[0], c[1]]))
+        .toEqual([['intervention.signer_safety', { intervention: 7 }]])
+      expect(toasts.error).not.toHaveBeenCalled()
     })
 
     it('signature refusée : le toast global le dit seul, pas de doublon local', async () => {
@@ -991,14 +1026,14 @@ describe('Panneaux de saisie — file qui se remplit et se vide, réseau tombé'
   describe('SafetyPanel — sans réseau', () => {
     const CONSIGNES = { signe: false, items: [{ cle: 'a', libelle: 'Harnais', coche: false }] }
 
-    it('la copie s’affiche, la coche gardée reste visible, la signature est dite non gardée', async () => {
+    it('la copie s’affiche, la coche gardée reste visible, la signature attend la case', async () => {
       await readCache.put('securite', 12, CONSIGNES)
       render(<SafetyPanel intervention={INTERVENTION} />)
       const user = userEvent.setup()
       await user.click(await screen.findByRole('checkbox'))
       await waitFor(() => expect(screen.getByRole('checkbox')).toBeChecked())
-      expect(screen.getByRole('status')).toHaveTextContent('La signature, elle, n\'est pas gardée')
-      expect(screen.getByRole('button', { name: 'Signer les consignes' })).toBeDisabled()
+      expect(screen.getByRole('status')).toHaveTextContent('les cases cochées et la signature sont gardées sur le téléphone')
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Signer les consignes' })).toBeEnabled())
 
       api.getSafety.mockResolvedValue({ data: { ...CONSIGNES, items: [{ ...CONSIGNES.items[0], coche: true }] } })
       await viderLaFile()
@@ -1085,6 +1120,21 @@ describe('Signature du client — droit servi par le serveur', () => {
     expect(screen.queryByRole('button', { name: /Re-signer/ })).toBeNull()
   })
 
+  // Z8-4 — sans réseau, le client a signé : l'écran le dit, même rouvert.
+  it('signature gardée, pas encore partie : dite « à envoyer », pas de cadre vide à resigner', async () => {
+    outbox.pending.mockImplementation(() => Promise.resolve([{
+      client_op_id: 's1', op_type: 'intervention.signer_client',
+      payload: { intervention: 12, signataire_nom: 'M. Alami', signature_client: 'data:image/png;base64,AAAA' },
+    }]))
+    await monter({ ecritures: { signer_client: true } })
+    expect(await screen.findByText('Signature de M. Alami gardée sur le téléphone, à envoyer au retour du réseau.'))
+      .toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Signature du client' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Enregistrer la signature/ })).toBeNull()
+    expect(screen.getByRole('button', { name: /Re-signer/ })).toBeInTheDocument()
+    outbox.pending.mockImplementation(() => Promise.resolve([]))
+  })
+
   it('permis ou clé absente : les boutons sont là', async () => {
     await monter({ ecritures: { signer_client: true } })
     expect(screen.getByRole('button', { name: /Enregistrer la signature/ })).toBeInTheDocument()
@@ -1102,5 +1152,34 @@ describe('P410-01 — jamais de lecteur muet', () => {
     expect(container.querySelector('audio')).toBeNull()
     rerender(<InterventionLecteurSon src="/b.webm" />)
     expect(container.querySelector('audio')).not.toBeNull()
+  })
+})
+
+// K5c — sans file d'attente, l'écran dit AVANT le geste qu'il demande du réseau.
+describe('Gestes sans file d’attente, réseau coupé', () => {
+  let reseau
+  beforeEach(() => { reseau = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false) })
+  afterEach(() => { reseau.mockRestore() })
+
+  it('réserve : « Résoudre » est grisé et expliqué ; en signaler une reste possible', async () => {
+    api.getReserves.mockResolvedValue({ data: [{ id: 16, description: 'Câble manquant', statut: 'ouverte', statut_display: 'Ouverte', retrait: null }] })
+    render(<ReservesPanel intervention={{ id: 7 }} />)
+    expect(await screen.findByRole('button', { name: 'Résoudre' })).toBeDisabled()
+    expect(screen.getByRole('status')).toHaveTextContent('Résoudre une réserve demande du réseau.')
+    expect(screen.getByRole('button', { name: 'Ajouter la réserve' })).toBeEnabled()
+  })
+
+  it('retour d’outillage : cases et confirmation grisées et expliquées', async () => {
+    api.getToolReturn.mockResolvedValue({ data: [{ id: 4, outil_nom: 'Échelle', rendu: false }] })
+    render(<ToolReturnPanel intervention={{ id: 12 }} />)
+    expect(await screen.findByRole('checkbox')).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Confirmer le retour' })).toBeDisabled()
+    expect(screen.getByRole('status')).toHaveTextContent('Noter le retour des outils demande du réseau.')
+  })
+
+  it('fiche : la phrase est là avant la saisie', async () => {
+    api.getFiche.mockResolvedValue({ data: { id: 1, valeurs: [{ id: 8, champ_libelle: 'Tension', champ_type: 'nombre', valeur: '' }] } })
+    render(<FichePanel intervention={{ id: 12 }} />)
+    expect(await screen.findByText('Enregistrer la fiche demande du réseau.')).toBeInTheDocument()
   })
 })

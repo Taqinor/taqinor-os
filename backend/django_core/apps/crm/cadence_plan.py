@@ -28,7 +28,8 @@ from .cadence_reperes import (
     FIN_NOTE_REPORT,
     MOTIF_PARQUE_AU_FROID,
     OUTCOME_VISITE_ACCEPTEE,
-    PREFIXE_NOTE_REPORT,
+    CHAMP_RAPPEL_POSE, PREFIXE_NOTE_REPORT,
+    _lead_premier_argument,
     _CLOTURE_PLAFOND,
     _CLOTURE_TAGS,
     _LIBELLES_FILET_HORS_GABARIT,
@@ -85,10 +86,6 @@ def _sous_verrou_du_lead(lead_de):
     return decorer
 
 
-def _lead_premier_argument(lead, *args, **kwargs):
-    return lead
-
-
 def sync_relance_activity(lead, user):
     """Garde UN seul système de rappel : la `relance_date` du lead pilote une
     activité « Relance » auto-gérée (records.Activity). On ne crée jamais deux
@@ -97,8 +94,11 @@ def sync_relance_activity(lead, user):
 
     relance_date posée  → crée/maj l'activité Relance ouverte (échéance + owner).
     relance_date vidée  → clôt l'activité Relance ouverte s'il y en a une.
-    Best-effort : n'échoue jamais l'enregistrement du lead.
+    Best-effort : n'échoue jamais l'enregistrement du lead. La fiche d'exemple
+    (PEM21) n'en pose aucune : ni agenda, ni rappel.
     """
+    if getattr(lead, 'exemple', False):
+        return
     try:
         from django.contrib.contenttypes.models import ContentType
         from apps.records.models import Activity, ActivityType
@@ -1685,7 +1685,7 @@ def reporter_prochaine_touche(lead, user, quand, *, etape=None,
         quand_local = nouveau.astimezone(horaires.CASABLANCA)
         creer_activite(
             company=lead.company, lead=lead, user=user,
-            kind=LeadActivity.Kind.NOTE,
+            kind=LeadActivity.Kind.NOTE, field=CHAMP_RAPPEL_POSE,
             body=(PREFIXE_NOTE_REPORT
                   + f'{quand_local:%d/%m/%Y à %H:%M} — touche « '
                   + f'{(cible.libelle or cible.get_canal_display())} »'

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { toast } from '../../../ui/Toaster'
 import { toastError } from '../../../lib/toast'
+import { interventionStatusRank } from '../statuses'
 import { onOfflineOutboxChange } from '../../../lib/offlineOutbox'
 import { BINARY_OPS, binaryOutbox, FIELD_OPS, fieldOutbox, remettreRefus } from '../offline/fieldOutbox'
 
@@ -46,7 +47,72 @@ export function pointsAvecCoches(items, coches) {
   return items.map((it) => (coches.has(it.cle) ? { ...it, fait: coches.get(it.cle).fait } : it))
 }
 
-/** Un arrêt de « Ma journée », saisies gardées comprises : check-list, photos, séries.
+/* B08 — un geste de trajet gardé se lit tout de suite (« à envoyer »), ne se refait pas et ouvre la suite. */
+const TRAJET = [
+  [FIELD_OPS.DEPART_DEPOT, 'depart_depot_le', 'en_route'],
+  [FIELD_OPS.CHECKIN, 'arrivee_site_le', 'sur_site'],
+  [FIELD_OPS.RETOUR, 'retour_depot_le', null],
+]
+const annulees = new Set()
+/** « Annuler » : une saisie retirée de la file ne se retient pas comme envoyée. */
+export const oublierSaisie = (id) => annulees.add(id)
+const gestesDeTrajet = (ops, intervention) => TRAJET.flatMap(([type, champ]) => {
+  const op = ops.findLast((o) => o.op_type === type && !o.serverError && meme(o.payload?.intervention, intervention))
+  return op ? [{ id: op.client_op_id, champ, instant: op.client_ts }] : []
+})
+/** L'arrêt avec ces heures, et le statut qu'elles impliquent (jamais en arrière). */
+export function avecHeures(stop, gestes) {
+  if (!gestes.length) return stop
+  const la = { ...stop }
+  for (const { champ, instant } of gestes) {
+    la[champ] = instant
+    const statut = TRAJET.find((t) => t[1] === champ)[2]
+    if (statut && interventionStatusRank(la.statut) < interventionStatusRank(statut)) la.statut = statut
+  }
+  return la
+}
+/** Les heures de trajet pas encore relues du serveur : `{ la, aEnvoyer }`. Une heure partie reste montrée tant que
+    l'arrêt n'est pas relu (sinon son bouton reviendrait et l'arrivée se pointerait deux fois). */
+export function useArretAvecHeures(stop, ops) {
+  const enFile = gestesDeTrajet(ops, stop.id)
+  const [vues, setVues] = useState({ de: stop, ops, gestes: enFile })
+  if (vues.de !== stop || vues.ops !== ops) {
+    const refusees = new Set(ops.filter((o) => o.serverError).map((o) => o.client_op_id))
+    const parties = vues.de === stop ? vues.gestes.filter((g) => !annulees.has(g.id) && !refusees.has(g.id)
+      && !enFile.some((e) => e.champ === g.champ)) : []
+    setVues({ de: stop, ops, gestes: [...parties, ...enFile] })
+  }
+  return { la: avecHeures(stop, vues.gestes), aEnvoyer: new Set(enFile.map((g) => g.champ)) }
+}
+
+/* B11 — un geste unique gardé (signature des consignes, « Tout est chargé ») : fait dès l'appui, « à envoyer » tant
+   qu'il attend, et encore montré fait une fois parti, jusqu'à ce que l'écran ait relu (`lu`). */
+export function useGesteGarde(lu, ops, type, intervention) {
+  const id = ops.findLast((o) => o.op_type === type && !o.serverError
+    && meme(o.payload?.intervention, intervention))?.client_op_id ?? null
+  const [vu, setVu] = useState({ lu, ops, id })
+  if (vu.lu !== lu || vu.ops !== ops) {
+    const refuse = ops.some((o) => o.client_op_id === vu.id && o.serverError)
+    setVu({ lu, ops, id: id ?? (vu.lu === lu && !refuse && !annulees.has(vu.id) ? vu.id : null) })
+  }
+  return { fait: !!(id ?? vu.id), aEnvoyer: !!id }
+}
+
+/** Les lignes d'une préparation, coches gardées comprises. */
+export function preparationAvecCoches(prep, ops, intervention) {
+  const poser = (lignes, type, champ) => {
+    const gardees = new Map(ops.filter((o) => o.op_type === type && !o.serverError
+      && meme(o.payload?.intervention, intervention)).map((o) => [o.payload.ligne, o.payload[champ]]))
+    return (lignes ?? []).map((l) => (gardees.has(l.id) ? { ...l, [champ]: !!gardees.get(l.id) } : l))
+  }
+  return prep && {
+    ...prep,
+    materiel: poser(prep.materiel, FIELD_OPS.COCHER_MATERIEL, 'charge'),
+    outils: poser(prep.outils, FIELD_OPS.COCHER_OUTIL, 'coche'),
+  }
+}
+
+/** Un arrêt de « Ma journée », saisies gardées comprises : heures de trajet, check-list, photos, séries.
     Un compte que le serveur ne sert pas reste absent (jamais inventé). */
 export function arretAvecSaisies(stop, { ops, photos }) {
   let ecart = 0
@@ -56,13 +122,20 @@ export function arretAvecSaisies(stop, { ops, photos }) {
   const enSeries = new Set(ops.filter((o) => o.op_type === FIELD_OPS.SERIAL && !o.serverError
     && meme(o.payload?.intervention, stop.id))
     .map((o) => String(o.payload.numero_serie ?? '').trim().toUpperCase()).filter(Boolean)).size
-  if (!ecart && !enPhotos && !enSeries) return stop
+  const la = avecHeures(stop, gestesDeTrajet(ops, stop.id))
+  if (!ecart && !enPhotos && !enSeries) return la
   const { checklist: ck, series, bilan_du_jour: bilan } = stop
   return {
-    ...stop,
+    ...la,
     ...(ck && { checklist: { ...ck, faits: Math.min(ck.total, Math.max(0, ck.faits + ecart)) } }),
     ...(series && { series: { ...series, faits: series.faits + enSeries } }),
-    ...(bilan?.photos != null && { bilan_du_jour: { ...bilan, photos: bilan.photos + enPhotos } }),
+    ...(bilan && { bilan_du_jour: {
+      ...bilan,
+      ...(bilan.photos != null && { photos: bilan.photos + enPhotos }),
+      // C09 — le relevé gardé sur le téléphone compte, et se dit « à envoyer ».
+      ...(bilan.series_total != null && { series_total: bilan.series_total + enSeries, series_en_file: enSeries }),
+      ...(bilan.series_jour != null && { series_jour: bilan.series_jour + enSeries }),
+    } }),
   }
 }
 

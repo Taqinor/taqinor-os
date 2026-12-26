@@ -464,13 +464,18 @@ export default function RelanceEtapeRow({
   // (la fenêtre « Appeler » de la fiche lead : script, questions, puis
   // l'issue, sans quitter la fenêtre).
   panneauAppelInitial = false,
+  // PEM16 — une SEULE ligne par écran porte les ancres de la prise en main.
+  porteAncres = false,
 }) {
+  const ancre = (cle) => (porteAncres ? `geste-${cle}` : undefined)
   // CAD80 — un brouillon de note laissé par un appel (page rechargée au
   // retour) rouvre le panneau « Fait » avec SA note, jamais une page vide.
   // Lu UNE fois, au montage (initialiseur paresseux).
   const [brouillon] = useState(() => (readOnly ? null : lireBrouillon(etape.id)))
   // '' | 'sauter' | 'fait' | 'reporter' — un seul panneau ouvert à la fois.
   const [panel, setPanel] = useState(brouillon ? 'fait' : '')
+  // D6 — l'issue est saisie depuis le panneau d'appel : c'est un appel.
+  const [parAppel, setParAppel] = useState(Boolean(brouillon?.parAppel))
   const [note, setNote] = useState(brouillon?.note ?? '')
   // 17/11/2026 — la réponse choisie est retenue par son IDENTIFIANT (le modèle
   // de la table), jamais par sa position : un nouveau filtrage de la liste
@@ -592,7 +597,7 @@ export default function RelanceEtapeRow({
   // jamais attendu, jamais bloquant pour l'appel lui-même.
   const appeler = () => {
     if (!etape.lead_telephone) return
-    if (panel === 'fait' && note.trim()) ecrireBrouillon(etape.id, { note })
+    if (panel === 'fait' && note.trim()) ecrireBrouillon(etape.id, { note, parAppel })
     if (typeof crmApi.appelerRelanceEtape === 'function') {
       crmApi.appelerRelanceEtape(etape.id).catch(() => {})
     }
@@ -617,6 +622,7 @@ export default function RelanceEtapeRow({
     setPerduJunk(false); setMotifJunk('')
     setQueDarija(false); setErreurLangue('')
     setTypePiece(''); setFichierPiece(null); setErreurPiece('')
+    setParAppel(false)
   }
 
   // CAD10 — lecture paresseuse des motifs, au geste (jamais dans un effet) :
@@ -695,13 +701,16 @@ export default function RelanceEtapeRow({
   // que pour une réponse qui parle du MESSAGE : « Client joint au téléphone »
   // dit justement qu'on a appelé à la place.
   // « Oui — pièce reçue » (geste `piece`) n'envoie rien : le client a écrit de lui-même.
+  // D6 — sur une touche message, l'issue d'un appel part comme un APPEL.
+  const issueAppel = parAppel && toucheMessage
+    && Boolean(reponseChoisie?.outcome || reponseChoisie?.reponse)
   const reponseParTelephone = reponseChoisie?.id === 'joint_telephone'
-    || reponseChoisie?.geste === 'piece'
+    || reponseChoisie?.geste === 'piece' || issueAppel
   // La case ne bloque pas non plus un REFUS ni un « Ne plus me contacter » : le
   // client ne demande rien d'un message qu'on aurait dû ouvrir.
   const confirmationOuvertureRequise = (
     toucheMessage && !messageOuvertLe && !sansOuverture
-    && confirmationMessageExigee(reponseChoisie))
+    && !issueAppel && confirmationMessageExigee(reponseChoisie))
   // Le libellé de la case — la raison grisée de « Confirmer » le CITE tel quel.
   const libelleSansOuverture = `Vous n’avez pas ouvert de message ${CANAL_LABELS[etape.canal] ?? etape.canal} pour cette touche — c’est normal si vous avez appelé à la place.`
   // La case « ne parle que darija » : seulement une fois le client JOINT, jamais
@@ -872,6 +881,7 @@ export default function RelanceEtapeRow({
     else if (noteTapee) payload.note = noteTapee
     else if (reponseChoisie.note) payload.note = reponseChoisie.note
     if (reponseChoisie.outcome) payload.outcome = reponseChoisie.outcome
+    if (issueAppel) payload.canal_reel = 'appel'
     // CAD-A — une réponse du client part sous sa CLÉ ; l'issue est dérivée
     // côté serveur (jamais envoyée d'ici).
     if (reponseChoisie.reponse) payload.reponse = reponseChoisie.reponse
@@ -1031,6 +1041,7 @@ export default function RelanceEtapeRow({
         <Badge tone={CADENCE_TONE[etape.cadence] ?? 'neutral'} data-testid="badge-famille">
           {type.famille}
         </Badge>
+        {etape.exemple && <Badge tone="outline" className="border-dashed">Exemple</Badge>}
         {/* COCKPIT-CONTRÔLE F3 — une TÂCHE (préparer le devis, décider la suite,
             planifier la visite…) se dit : elle se traite dès maintenant, quelle
             que soit sa date, et ne se saute jamais. `estTache(type)` lit la table. */}
@@ -1162,7 +1173,7 @@ export default function RelanceEtapeRow({
           // SUIVI-REFUS — ce raccourci ouvre « Fait » SANS passer par `fermer` :
           // le refus d'un « Sauter » / « Reporter » resté à l'écran ne doit pas
           // se retrouver sous une autre question.
-          onSaisirIssue={() => { setErreurOutcome(''); setErreurRappel(''); setPanel('fait') }}
+          onSaisirIssue={() => { setErreurOutcome(''); setErreurRappel(''); setParAppel(true); setPanel('fait') }}
           issueEnAvance={enAvance}
           onLeadEcrit={() => (onLeadEcrit ?? onVisiteChanged)?.(etape.id)}
         />
@@ -1182,7 +1193,7 @@ export default function RelanceEtapeRow({
         <div className="mt-2 flex flex-wrap justify-end gap-1.5">
           <Button
             size="sm" variant="outline" disabled={busy || !etape.lead_telephone}
-            onClick={ouvrirPanneauAppel}
+            onClick={ouvrirPanneauAppel} data-aide={ancre('noter-appel')}
             title="Ouvre le script et les questions avant de composer le numéro."
           >
             <Phone className="size-3.5" /> Appeler
@@ -1199,14 +1210,14 @@ export default function RelanceEtapeRow({
           ) : (
             <Button
               size="sm" variant="outline" disabled={busy || sansNumeroWhatsApp}
-              onClick={() => onOuvrirMessage(etape)}
+              onClick={() => onOuvrirMessage(etape)} data-aide={ancre('envoyer-whatsapp')}
             >
               <MessageCircle className="size-3.5" /> WhatsApp
             </Button>
           )}
           <Button
             size="sm" variant="outline" disabled={busy}
-            onClick={() => setPanel('reporter')}
+            onClick={() => setPanel('reporter')} data-aide={ancre('fixer-rappel')}
           >
             <Clock3 className="size-3.5" /> Reporter
           </Button>
@@ -1259,7 +1270,7 @@ export default function RelanceEtapeRow({
             </Button>
           )}
           {!faitVerrouille && (
-            <Button size="sm" disabled={busy} onClick={() => setPanel('fait')}>
+            <Button size="sm" disabled={busy} onClick={() => { setParAppel(false); setPanel('fait') }}>
               <Check className="size-3.5" /> Fait
             </Button>
           )}
@@ -1366,7 +1377,7 @@ export default function RelanceEtapeRow({
               Message ouvert à {messageOuvertLe} depuis l’ERP.
             </p>
           )}
-          {toucheMessage && !messageOuvertLe && (
+          {toucheMessage && !messageOuvertLe && !issueAppel && (
             <label
               className="flex items-start gap-1.5 text-xs"
               data-testid="confirmer-sans-ouverture"

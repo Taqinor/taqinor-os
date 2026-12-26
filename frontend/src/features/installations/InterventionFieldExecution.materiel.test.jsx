@@ -94,6 +94,7 @@ vi.mock('./offline/OfflineSyncIndicator', () => ({ default: () => <div data-test
 
 import { PreparationPanel, PhotosPanel, SurLeToit, TrajetPanel } from './InterventionFieldExecution'
 import { exempleContrat } from '../../test/fixtures/contractSamples'
+import http from '../../api/axios'
 
 const INTERVENTION = { id: 11 }
 
@@ -368,14 +369,30 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
       { cle: 'd', libelle: 'Toit nettoyé', fait: false }] } })
   })
 
+  it('un geste fait sur le chantier relit la prise en main, une seule fois (C05)', async () => {
+    api.checkin = vi.fn(() => Promise.resolve({ data: {} }))
+    const lecture = vi.spyOn(http, 'get').mockResolvedValue({ data: exempleContrat('onboarding', 'prise_en_main_moi') })
+    const lectures = () => lecture.mock.calls.filter(([url]) => url === '/onboarding/prise-en-main/moi/').length
+    try {
+      render(<MemoryRouter><SurLeToit intervention={{ ...STOP, arrivee_site_le: null }} /></MemoryRouter>)
+      const bouton = await screen.findByRole('button', { name: 'Check-in (arrivée)' })
+      await waitFor(() => expect(lectures()).toBe(1))
+      await userEvent.click(bouton)
+      await waitFor(() => expect(lectures()).toBe(2))
+      await new Promise((r) => setTimeout(r, 100))
+      expect(lectures()).toBe(2) // ni boucle, ni double lecture
+      expect(api.checkin).toHaveBeenCalledTimes(1)
+    } finally { lecture.mockRestore() }
+  })
+
   it('cinq étapes dans l\'ordre ; un seul bouton or', async () => {
     const { container } = render(<MemoryRouter><SurLeToit intervention={STOP} /></MemoryRouter>)
     expect(await screen.findByText('3 sur 3')).toBeInTheDocument()
     expect([...container.querySelectorAll('[data-etape]')].map((e) => e.dataset.etape))
       .toEqual(['Arrivée', 'Sécurité', 'Pose et photos',
         'Fin de journée', 'Signature du client'])
-    expect(container.querySelector('.ch-toit__compte').textContent).toBe("3 sur 5 aujourd'hui")
-    expect(screen.queryByText(/Étape/)).not.toBeInTheDocument()
+    expect(container.querySelector('.ch-toit__compte').textContent).toBe('Étape 3 sur 5')
+    expect(screen.getAllByText(/Étape/)).toHaveLength(1)
     const or = container.querySelectorAll('.ch-toit__or')
     expect(or).toHaveLength(1)
     expect(or[0]).toHaveTextContent('Prendre la photo suivante')
@@ -436,7 +453,7 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     // Les 12 parties restent atteignables d'ici.
     expect(screen.getByRole('navigation', { name: 'Parties de l’intervention' }).querySelectorAll('button')).toHaveLength(12)
     await user.click(screen.getByRole('button', { name: 'Préparation' }))
-    await waitFor(() => expect(api.getPreparation).toHaveBeenCalledWith(STOP.id))
+    await waitFor(() => expect(api.getPreparation).toHaveBeenCalledWith(STOP.id, { suppressErrorToast: true }))
     // Pas de saut vers la page bureau des demandes d'achat (champ « Prix estimé ») depuis le téléphone.
     expect(await screen.findByRole('button', { name: 'Confirmer « Tout est chargé »' })).toBeInTheDocument()
     expect(screen.queryByText(/Nouvelle demande d'achat/)).not.toBeInTheDocument()
@@ -529,7 +546,7 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     expect(container.querySelector('.ch-toit__compte').textContent).toBe('Journée terminée')
     expect(container.querySelector('.ch-toit__courante')).toBeNull()
     expect(screen.queryByText('En cours')).not.toBeInTheDocument()
-    expect(screen.queryByText(/sur 5 aujourd/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Étape \d sur 5/)).not.toBeInTheDocument()
     expect(container.querySelector('.ch-toit__or')).toBeNull()
     expect(screen.queryByRole('button', { name: /Prendre la photo|Note vocale|Scanner/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()

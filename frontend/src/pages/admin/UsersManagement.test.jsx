@@ -50,6 +50,8 @@ import { ThemeProvider } from '../../design/ThemeProvider'
 import { confirmerSuppression } from './confirmation.testHelpers.js'
 import { toast } from '../../ui/confirm'
 import { mockMatchMedia } from '../../test/matchMedia'
+import registre from '../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_registre.json'
+import referents from '../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_referents.json'
 
 const ROLES = [
   { id: 1, nom: 'Administrateur', est_systeme: true, permissions: ['roles_gerer'] },
@@ -69,9 +71,9 @@ const USERS = [
   },
 ]
 
-function renderPage() {
+function renderPage(url = '/admin/users') {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[url]}>
       <ThemeProvider>
         <ConfirmProvider>
           <UsersManagement />
@@ -166,6 +168,39 @@ describe('UsersManagement — DataTable (J145)', () => {
       email: 'nouveau@taqinor.ma',
       password: 'Az9ployxQ!',
     })))
+  })
+
+  it('téléphone : saisi à la création, refus du serveur dit sous le champ', async () => {
+    const refus = new Error('400')
+    refus.response = { status: 400, data: { phone_number: ['Numéro de téléphone invalide.'] } }
+    apiMock.post.mockRejectedValueOnce(refus)
+    renderPage()
+    await screen.findAllByText('sami')
+    fireEvent.click(screen.getByRole('button', { name: '+ Nouvel utilisateur' }))
+    const createBtn = screen.getByRole('button', { name: 'Créer' })
+    const form = createBtn.closest('form')
+    fireEvent.change(form.querySelector('input:not([type])'), { target: { value: 'nouveau' } })
+    fireEvent.change(form.querySelector('input[type="password"]'), { target: { value: 'Az9ployxQ!' } })
+    fireEvent.change(within(form).getByLabelText('Téléphone'), { target: { value: '06 12' } })
+    fireEvent.click(createBtn)
+
+    const message = await screen.findByText('Numéro de téléphone invalide.')
+    expect(message.closest('#new-phone-error')).toBeTruthy()
+    expect(apiMock.post).toHaveBeenCalledWith('/users/', expect.objectContaining({ phone_number: '06 12' }))
+  })
+
+  it('téléphone : l\'édition reprend le numéro du compte et l\'envoie', async () => {
+    apiMock.get.mockResolvedValue({ data: [USERS[0], { ...USERS[1], phone_number: '0612000001' }] })
+    renderPage()
+    await screen.findAllByText('sami')
+    const editButtons = screen.getAllByRole('button', { name: 'Modifier' })
+    fireEvent.click(editButtons[editButtons.length - 1])
+    const champ = await screen.findByLabelText('Téléphone')
+    expect(champ).toHaveValue('0612000001')
+    fireEvent.change(champ, { target: { value: '0612000002' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(apiMock.patch).toHaveBeenCalledWith(
+      '/users/11/', expect.objectContaining({ phone_number: '0612000002' })))
   })
 
   it('AERR54 — mot de passe refusé : message sous le champ, jamais Request failed', async () => {
@@ -276,6 +311,22 @@ describe('UsersManagement — DataTable (J145)', () => {
     await waitFor(() => expect(apiMock.post).toHaveBeenCalledWith('/users/', expect.objectContaining({
       username: 'stagiaire', supervisor: 11,
     })))
+  })
+
+  it('N-04 — un compte portail n’est jamais proposé comme superviseur', async () => {
+    apiMock.get.mockImplementation((url) => Promise.resolve({
+      data: url.startsWith('/users/')
+        ? [{ id: 11, username: 'sami', portee: 'interne' }, { id: 12, username: 'client-portail', portee: 'portail_client' }]
+        : [],
+    }))
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findAllByText('sami')
+    await user.click(screen.getByRole('button', { name: '+ Nouvel utilisateur' }))
+    const form = screen.getByRole('button', { name: 'Créer' }).closest('form')
+    await user.click(within(form).getByRole('combobox', { name: /Superviseur direct/i }))
+    expect(await screen.findByRole('option', { name: 'sami' })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: 'client-portail' })).toBeNull()
   })
 
   it('VX104 — création SANS superviseur affiche un toast de rappel avec lien', async () => {
@@ -423,5 +474,199 @@ describe('UsersManagement — DataTable (J145)', () => {
       expect(ligne.textContent).toContain('Inactif')
     })
     expect(screen.queryByRole('button', { name: 'Désactiver le compte' })).toBeNull()
+  })
+})
+
+// ── PEM44 — la prise en main accordée dès la création du compte ──
+describe('UsersManagement — accorder la prise en main à la création (PEM44)', () => {
+  const gestes = registre.exemple.gestes.filter((g) => g.role === 'Commercial')
+  const COMMERCIAL = { id: 4, nom: 'Commercial', est_systeme: true, permissions: gestes.map((g) => g.droit) }
+  const SALMA = { ...USERS[1], id: 12, username: 'salma', role: 4, role_nom: 'Commercial' }
+  const ACCORD = '/onboarding/prise-en-main/employes/77/accord/'
+  const lu = () => apiMock.get.mock.calls.some(([url]) => url.includes('prise-en-main'))
+  const postes = () => apiMock.post.mock.calls.map(([url]) => url)
+  const servir = (lu, comptes) => (url) => Promise.resolve({
+    data: (url.endsWith('/registre/') && lu) || (url.endsWith('/referents/') && referents.exemple) || comptes,
+  })
+
+  beforeEach(() => {
+    vi.spyOn(toast, 'success')
+    rolesApiMock.getRoles.mockResolvedValue({ data: [...ROLES, COMMERCIAL] })
+    apiMock.get.mockImplementation(servir(registre.exemple, [...USERS, SALMA]))
+    apiMock.post.mockImplementation((url, corps) => Promise.resolve({
+      data: url === '/users/' ? { ...SALMA, id: 77, username: corps.username } : {},
+    }))
+  })
+  afterEach(() => { compteMock.actuel = {} })
+
+  async function ouvrir(user, role) {
+    renderPage()
+    await screen.findAllByText('sami')
+    await user.click(screen.getByRole('button', { name: '+ Nouvel utilisateur' }))
+    const form = screen.getByRole('button', { name: 'Créer' }).closest('form')
+    await user.type(form.querySelector('input:not([type])'), 'yasmine')
+    await user.type(form.querySelector('input[type="password"]'), 'Az9ployxQ!')
+    await user.click(within(form).getByRole('combobox', { name: /^Rôle/ }))
+    await user.click(await screen.findByRole('option', { name: new RegExp(`^${role} `) }))
+    return form
+  }
+  // Les deux gestes de plus : l'interrupteur et le référent.
+  async function accorder(user) {
+    await user.click(await screen.findByRole('switch', { name: 'Accorder la prise en main' }))
+    await user.selectOptions(screen.getByRole('combobox', { name: /^Référent/ }), 'Salma Idrissi (Commercial)')
+  }
+
+  it('D-04 — depuis « Nouvel employé » : le formulaire est ouvert, le rôle demandé d’abord, la carte visible', async () => {
+    const user = userEvent.setup()
+    renderPage('/admin/users?nouveau=employe')
+    const carte = await screen.findByRole('region', { name: 'Prise en main' })
+    expect(screen.getByRole('heading', { name: 'Nouvel employé' })).toBeInTheDocument()
+    expect(carte.textContent).toContain('Choisissez le rôle')
+    expect(screen.queryByRole('button', { name: '+ Nouvel utilisateur' })).toBeNull()
+    expect(screen.queryByRole('table')).toBeNull()
+    expect(screen.queryByRole('grid')).toBeNull()
+    const rail = screen.getByRole('navigation', { name: 'Prises en main' })
+    expect(within(rail).getByRole('link', { name: 'Nouvel employé' })).toHaveAttribute('aria-current', 'page')
+    const form = screen.getByRole('button', { name: 'Créer' }).closest('form')
+    const role = within(form).getByRole('combobox', { name: /^Rôle/ })
+    // Demandé en premier, et aucun rôle pris à la place du Directeur.
+    expect(role.textContent).toContain('Choisir un rôle')
+    expect(role.compareDocumentPosition(form.querySelector('#new-username')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    await user.type(form.querySelector('#new-username'), 'yasmine')
+    await user.type(form.querySelector('input[type="password"]'), 'Az9ployxQ!')
+    await user.click(screen.getByRole('button', { name: 'Créer' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Choisissez un rôle.')
+    expect(postes()).toEqual([])
+    await user.click(role)
+    await user.click(await screen.findByRole('option', { name: /^Commercial / }))
+    expect(await screen.findByRole('switch', { name: 'Accorder la prise en main' })).toBeInTheDocument()
+  })
+
+  it('D-05 — prénom et nom saisis à la création : envoyés, et affichés à la place de l’identifiant', async () => {
+    const user = userEvent.setup()
+    const form = await ouvrir(user, 'Commercial')
+    await user.type(within(form).getByLabelText('Prénom'), 'Yasmine')
+    await user.type(within(form).getByLabelText('Nom'), 'El Fassi')
+    await user.click(await screen.findByRole('switch', { name: 'Accorder la prise en main' }))
+    await user.selectOptions(screen.getByRole('combobox', { name: /^Référent/ }), 'Salma Idrissi (Commercial)')
+    expect(screen.getByText(/la prise en main de Yasmine El Fassi est terminée/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Créer le compte de Yasmine El Fassi' }))
+    await waitFor(() => expect(apiMock.post).toHaveBeenCalledWith('/users/', expect.objectContaining({
+      username: 'yasmine', first_name: 'Yasmine', last_name: 'El Fassi',
+    })))
+  })
+
+  it('D-15 — « A déjà du métier » : sans « Ensuite », et rien de masqué n’est envoyé', async () => {
+    const user = userEvent.setup()
+    await ouvrir(user, 'Commercial')
+    await accorder(user)
+    await user.click(screen.getByRole('checkbox', { name: 'Sait déjà : Fixer un rappel' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Sait déjà : Encaisser un paiement' }))
+    await user.click(screen.getByRole('button', { name: /A déjà du métier/ }))
+    expect(screen.getByText('9 gestes, tirés de ce que le rôle Commercial a le droit de faire')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Ensuite' })).toBeNull()
+    expect(screen.queryByRole('checkbox', { name: 'Sait déjà : Encaisser un paiement' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Créer le compte de yasmine' }))
+    await waitFor(() => expect(apiMock.post).toHaveBeenLastCalledWith(ACCORD, {
+      accorde: true, profil: 'metier', referent: 12, sait_deja: ['fixer_rappel'],
+    }, { suppressErrorToast: true }))
+  })
+
+  it('crée puis accorde', async () => {
+    const user = userEvent.setup()
+    await ouvrir(user, 'Commercial')
+    await accorder(user)
+    expect(screen.getByText('11 gestes, tirés de ce que le rôle Commercial a le droit de faire')).toBeInTheDocument()
+    expect(screen.getByText('C’est Salma Idrissi qui dira quand la prise en main de yasmine est terminée.')).toBeInTheDocument()
+    // D-03 — la liste est celle du serveur, pour ce rôle, avec le rôle à côté du nom.
+    expect(apiMock.get).toHaveBeenCalledWith('/onboarding/prise-en-main/referents/',
+      { params: { role: 4 }, suppressErrorToast: true })
+    expect([...screen.getByRole('combobox', { name: /^Référent/ }).options].map((o) => o.textContent))
+      .toEqual(['Choisir un référent…', 'Salma Idrissi (Commercial)', 'Reda Kasri (Directeur)'])
+    expect(screen.getByText(/Une fiche d’exemple lui sera proposée\./)).toBeInTheDocument()
+    await user.click(screen.getByRole('checkbox', { name: 'Sait déjà : Fixer un rappel' }))
+    await user.click(screen.getByRole('button', { name: /A déjà du métier/ }))
+    await user.click(screen.getByRole('button', { name: 'Créer le compte de yasmine' }))
+
+    await waitFor(() => expect(postes()).toEqual(['/users/', ACCORD]))
+    expect(apiMock.post).toHaveBeenLastCalledWith(ACCORD, {
+      accorde: true, profil: 'metier', referent: 12, sait_deja: ['fixer_rappel'],
+    }, { suppressErrorToast: true }) // le refus se lit dans le formulaire, sans second message
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Prise en main' })).toBeNull())
+  })
+
+  it('l’accord raté se réessaie sans recréer le compte', async () => {
+    const user = userEvent.setup()
+    const reussir = apiMock.post.getMockImplementation()
+    let rate = true
+    apiMock.post.mockImplementation((url, corps) => {
+      if (url !== ACCORD || !rate) return reussir(url, corps)
+      rate = false
+      return Promise.reject({ response: { status: 400, data: {
+        referent: ['Choisissez un collègue actif du même rôle.'],
+        // L'enveloppe que core/exceptions.py ajoute à côté des champs.
+        error: { code: 'validation_error', message: 'Requête invalide.', fields: {}, request_id: 'r1' },
+      } } })
+    })
+    await ouvrir(user, 'Commercial')
+    await accorder(user)
+    await user.click(screen.getByRole('button', { name: 'Créer le compte de yasmine' }))
+
+    expect(await screen.findByText(/^Le compte de yasmine est créé, mais sa prise en main n’est pas accordée\. Choisissez un collègue actif du même rôle\.$/))
+      .toHaveAttribute('role', 'alert')
+    await user.click(await screen.findByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Prise en main accordée.'))
+    expect(postes()).toEqual(['/users/', ACCORD, ACCORD])
+  })
+
+  it('sans accord, le compte seul est créé ; le réglage « nouveaux comptes » allume l’accord d’office', async () => {
+    const user = userEvent.setup()
+    await ouvrir(user, 'Commercial')
+    expect(await screen.findByRole('switch', { name: 'Accorder la prise en main' })).toHaveAttribute('aria-checked', 'false')
+    await user.click(screen.getByRole('button', { name: 'Créer le compte de yasmine' }))
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Prise en main' })).toBeNull())
+    expect(postes()).toEqual(['/users/'])
+
+    cleanup()
+    apiMock.get.mockImplementation(servir({ ...registre.exemple, proposer_nouveaux_comptes: true }, USERS))
+    await ouvrir(user, 'Commercial')
+    expect(await screen.findByRole('switch', { name: 'Accorder la prise en main' })).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('un geste hors des droits du rôle n’est pas montré ; un geste masqué non plus', async () => {
+    const [premier, second, ...reste] = gestes
+    rolesApiMock.getRoles.mockResolvedValue({ data: [...ROLES,
+      { ...COMMERCIAL, permissions: gestes.map((g) => g.droit).filter((d) => d !== premier.droit) }] })
+    apiMock.get.mockImplementation(servir({ ...registre.exemple, gestes: [premier, { ...second, masque: true }, ...reste] }, USERS))
+    const user = userEvent.setup()
+    await ouvrir(user, 'Commercial')
+    await user.click(await screen.findByRole('switch', { name: 'Accorder la prise en main' }))
+    expect(screen.getAllByRole('checkbox', { name: /^Sait déjà/ })).toHaveLength(gestes.length - 2)
+  })
+
+  it('fonction éteinte ou autre rôle : l’écran de création est celui d’avant', async () => {
+    const user = userEvent.setup()
+    // Les textes du formulaire d'avant PEM44, figés.
+    const avant = ['Nouvel utilisateur', 'Prénom', 'Nom', 'Nom d\'utilisateur', 'Email', 'Téléphone', 'Mot de passe', 'Rôle',
+      'Superviseur direct (optionnel)', 'Sécurité', 'Demander un changement de mot de passe à la première connexion',
+      'Annuler', 'Créer']
+    const textes = (form) => [...form.querySelectorAll('h3, label, button:not([role]), p')]
+      .map((e) => e.textContent.replace('*', '').trim())
+    // Les identifiants de Radix changent à chaque montage.
+    const html = (form) => form.parentElement.outerHTML.replace(/radix-[^"\s]+|_r_\w+_|«\w+»|:r\w+:/g, 'ID')
+
+    compteMock.actuel = { modulesDesactives: ['prise_en_main'] }
+    const eteinte = await ouvrir(user, 'Commercial')
+    expect(lu()).toBe(false)
+    expect(textes(eteinte)).toEqual(avant)
+    cleanup()
+    const rendus = []
+    for (const modulesDesactives of [['prise_en_main'], []]) {
+      compteMock.actuel = { modulesDesactives }
+      rendus.push(html(await ouvrir(user, 'Administrateur')))
+      cleanup()
+    }
+    expect(lu()).toBe(true)
+    expect(rendus[1]).toBe(rendus[0])
   })
 })

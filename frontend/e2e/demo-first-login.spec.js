@@ -10,7 +10,7 @@
 // le storageState partagé) : c'est tout l'intérêt du scénario « premier
 // login ».
 import { test, expect } from '@playwright/test'
-import { uiLoginJusquAuxApps, fermerMomentAccueil } from './helpers'
+import { uiLoginJusquAuxApps } from './helpers'
 
 test.use({ storageState: { cookies: [], origins: [] } })
 
@@ -24,8 +24,7 @@ const DEMO_FULL_ADMIN = { username: 'demo_admin_full', password: 'DemoFull@2026!
 // le throttle « login » 5/min/IP (règle produit, jamais assouplie) : POST
 // /token/ 429 « Requête ralentie », (2) restait sur /login (nocturne
 // 37792898726). La connexion est le vrai « premier login » ; chaque test
-// repart ensuite d'un contexte NEUF (localStorage vide → moment d'accueil à
-// froid) muni des seuls cookies de session. Un 429 résiduel (specs voisines
+// repart ensuite d'un contexte NEUF (localStorage vide) muni des seuls cookies de session. Un 429 résiduel (specs voisines
 // dans la même minute) est ATTENDU puis rejoué — une condition observée,
 // comme `connexionApi`, jamais une pause aveugle.
 let cookiesSession = null
@@ -49,31 +48,13 @@ test.describe('NTDMO37 — premier login sur société démo fraîche', () => {
     await page.context().addCookies(cookiesSession)
     await page.goto('/apps')
     await expect(page).toHaveURL(/\/apps/, { timeout: 30_000 })
-    // CAD177 — premier login À FROID : le moment d'accueil VX156 (c2e0fa64)
-    // s'ouvre et interceptait le clic de (4) sur « Démo & Onboarding »
-    // (run 36990128960). C'est le comportement voulu d'un premier login : on
-    // le constate, puis on le ferme comme l'utilisateur.
-    await fermerMomentAccueil(page)
   })
 
-  test('(1) le widget « Premiers pas » affiche une progression non-nulle', async ({ page }) => {
+  test('(1) aucun ancien accueil : ni fenêtre de bienvenue, ni visite, ni « Premiers pas »', async ({ page }) => {
     await page.goto('/dashboard')
-    // Le widget se masque de lui-même à 100 % (NTDMO13) — sur une société
-    // fraîche, aucun item de la checklist n'est encore fait : il doit rester
-    // visible avec un catalogue non-vide (« Premiers pas — 0/N », N > 0).
-    const heading = page.getByRole('heading', { name: /^Premiers pas — \d+\/\d+$/ })
-    await expect(heading).toBeVisible({ timeout: 20_000 })
-    const texte = await heading.textContent()
-    const total = Number(texte.match(/\/(\d+)/)?.[1] ?? 0)
-    expect(total).toBeGreaterThan(0)
-  })
-
-  test('(2) au moins une visite guidée (<ProductTour>) se déclenche sur /dashboard', async ({ page }) => {
-    await page.goto('/dashboard')
-    // Le tour « dashboard » (NTDMO14) est la cible de cette route ; sa 1re
-    // étape n'a pas de sélecteur (voile centré) — voir ProductTour.jsx.
-    const tour = page.getByRole('dialog', { name: /^Visite guidée/ })
-    await expect(tour).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByRole('heading', { name: 'Tableau de bord' })).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByRole('dialog', { name: /Bienvenue chez Taqinor|^Visite guidée|^Guide d'accueil/ })).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: /^Premiers pas/ })).toHaveCount(0)
   })
 
   test("(3) la bannière mode présentation n'apparaît PAS par défaut", async ({ page }) => {

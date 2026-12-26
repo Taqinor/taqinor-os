@@ -1,0 +1,209 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import contrat from '../../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_moi.json'
+import CartePriseEnMain from './CartePriseEnMain'
+import { marquer } from './copieLocale.js'
+import PanneauAide from './PanneauAide'
+import { creerFicheExemple, lireFicheExemple, remettrePlusTard, signalerOuverture } from './priseEnMainApi'
+
+vi.mock('./priseEnMainApi', () => ({
+  lirePriseEnMain: vi.fn(),
+  remettrePlusTard: vi.fn(() => Promise.resolve()),
+  signalerOuverture: vi.fn(() => Promise.reject(new Error('hors ligne'))),
+  lireFicheExemple: vi.fn(() => Promise.reject(new Error('404'))),
+  creerFicheExemple: vi.fn(),
+  retirerFicheExemple: vi.fn(),
+}))
+
+const MAINTENANT = new Date('2027-01-04T10:40:00+01:00')
+
+function monter(reponse = contrat.exemple, props = {}) {
+  const lire = vi.fn(() => Promise.resolve(reponse))
+  const rendu = render(
+    <MemoryRouter>
+      <CartePriseEnMain prenom="Yasmine" lire={lire} maintenant={MAINTENANT} {...props} />
+    </MemoryRouter>,
+  )
+  return { ...rendu, lire }
+}
+const carte = () => screen.findByRole('complementary', { name: 'Ma prise en main' })
+
+describe('CartePriseEnMain', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('au téléphone, chaque titre de palier couvre les gestes listés dessous (C11)', () => {
+    const g = (cle, titre, plus) => ({ cle, titre, pourquoi: 'p', se_coche_quand: 'q', chemin: '/ma-journee', ancre: cle, etat: 'a_faire', fait_le: null, preuve: null, ...plus })
+    const donnees = {
+      ...contrat.exemple,
+      geste_suivant: 'c',
+      paliers: [
+        { cle: 'aujourd_hui', titre: 'Aujourd’hui', gestes: [g('a', 'Cocher le matériel', { attente: true }), g('b', 'Prendre les photos', { attente: true })] },
+        { cle: 'cette_semaine', titre: 'Cette semaine', gestes: [g('c', 'Remplir la fiche')] },
+      ],
+    }
+    render(<MemoryRouter><CartePriseEnMain donnees={donnees} variante="journee" /></MemoryRouter>)
+    const texte = screen.getByRole('complementary', { name: 'Ma prise en main' }).textContent
+    // Le geste suivant vient sous son palier, avant les gestes à envoyer, qui gardent le leur.
+    expect(texte).toMatch(/Cette semaine · 0 sur 1.*Remplir la fiche.*Aujourd’hui · 2 sur 2 · dont 2 à envoyer.*Cocher le matériel.*Prendre les photos/)
+  })
+
+  it('au téléphone, une fin de journée à moitié en file dit ce qu’il faut encore, sans la cocher', () => {
+    const g = (cle, titre) => ({ cle, titre, pourquoi: 'p', se_coche_quand: 'q', chemin: '/ma-journee', ancre: cle, etat: 'a_faire', fait_le: null, preuve: null })
+    const ecran = (suivant) => {
+      const moi = { ...contrat.exemple, geste_suivant: suivant, paliers: [{ cle: 'aujourd_hui', titre: 'Aujourd’hui', gestes: [g('signer_fin_journee', 'Faire signer et finir'), g('b', 'Prendre les photos')] }] }
+      const ops = [{ op_type: 'intervention.retour', payload: { intervention: 7 } }]
+      return <MemoryRouter><CartePriseEnMain donnees={marquer(moi, { ops })} variante="journee" /></MemoryRouter>
+    }
+    const dit = /Retour à envoyer\. Il faut aussi la signature du client\./
+    const texte = () => screen.getByRole('complementary', { name: 'Ma prise en main' }).textContent
+    const { rerender } = render(ecran('signer_fin_journee'))
+    expect(screen.getAllByText(dit)).toHaveLength(1)
+    // Quand un autre geste est en cours, elle reste dite, sous « À envoyer ».
+    rerender(ecran('b'))
+    expect(texte()).toMatch(/Prendre les photos.*À envoyer.*Faire signer et finir.*Retour à envoyer\. Il faut aussi la signature du client\./)
+    expect(texte()).toContain('0 sur 2')
+    expect(texte()).not.toContain('Fait, à envoyer')
+  })
+
+  it('compte 2 sur 3 sans les gestes déjà sus', async () => {
+    monter()
+    const c = await carte()
+    expect(c.textContent).toContain('2 sur 3 aujourd\'hui')
+    const barre = within(c).getByRole('img', { name: "Aujourd'hui : 2 sur 3" })
+    expect(barre.children).toHaveLength(3)
+    expect(c.textContent).toContain('Vous savez déjà, coché par Reda')
+  })
+
+  it('montre les faits datés, le geste suivant, les autres paliers et le référent', async () => {
+    monter()
+    const c = await carte()
+    expect(c.textContent).toContain('Bonjour Yasmine')
+    // Le Maroc est à GMT depuis le 20/09/2026 : « 09:12+01:00 » se lit 8 h 12.
+    expect(c.textContent).toContain('Fait à 8 h 12')
+    expect(c.textContent).not.toContain('Votre file du jour')
+    expect(c.textContent).toContain('Fait à 9 h 31 · M. Karim Bennis')
+    expect(within(c).getByRole('link', { name: /Envoyer le message WhatsApp/ })).toHaveAttribute('href', '/crm/relances')
+    expect(within(c).getByRole('button', { name: /Cette semaine/ })).toHaveTextContent('5 gestes')
+    expect(within(c).getByRole('button', { name: /Ensuite/ })).toHaveTextContent('2 gestes')
+    expect(within(c).getByRole('link', { name: 'Écrire à Salma sur WhatsApp' }))
+      .toHaveAttribute('href', 'https://wa.me/212600000012')
+    expect(c.innerHTML).not.toMatch(/onboarding|checklist|tutoriel|\btour\b/i)
+  })
+
+  it('au téléphone, l’aide ouverte sur la carte garde seule l’action dorée', async () => {
+    const avant = window.matchMedia
+    window.matchMedia = () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} })
+    const dorees = () => screen.queryAllByRole('link', { name: 'Le faire maintenant' })
+      .filter((l) => l.className.includes('bg-[#e2b54a]'))
+    try {
+      const { rerender } = monter()
+      await carte()
+      expect(dorees()).toHaveLength(1)
+      const ecran = (aide) => (
+        <MemoryRouter>
+          <CartePriseEnMain prenom="Yasmine" donnees={contrat.exemple} maintenant={MAINTENANT} />
+          {aide && <PanneauAide donnees={contrat.exemple} ecran="/crm/relances" onFermer={() => {}} />}
+        </MemoryRouter>
+      )
+      rerender(ecran(true))
+      const aide = screen.getByRole('complementary', { name: 'Aide' })
+      expect(screen.getAllByRole('link', { name: 'Le faire maintenant' })).toHaveLength(2)
+      expect(dorees()).toHaveLength(1)
+      expect(aide.contains(dorees()[0])).toBe(true)
+      rerender(ecran(false))
+      expect(dorees()).toHaveLength(1)
+    } finally {
+      window.matchMedia = avant
+    }
+  })
+
+  it('ne rend rien sans accord', async () => {
+    const { container, lire } = monter(contrat.exemple_non_accorde)
+    await vi.waitFor(() => expect(lire).toHaveBeenCalled())
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('ne rend rien quand la route échoue', async () => {
+    const lire = vi.fn(() => Promise.reject(new Error('404')))
+    const { container } = render(<MemoryRouter><CartePriseEnMain lire={lire} /></MemoryRouter>)
+    await vi.waitFor(() => expect(lire).toHaveBeenCalled())
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('« Plus tard » replie', async () => {
+    monter()
+    const c = await carte()
+    await userEvent.click(within(c).getByRole('button', { name: 'Plus tard' }))
+    expect(remettrePlusTard).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText('Fixer un rappel')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Ma prise en main/ })).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('« Le faire maintenant » signale l\'ouverture du geste suivant', async () => {
+    monter(contrat.exemple, { variante: 'journee' })
+    const c = await carte()
+    await userEvent.click(within(c).getByRole('link', { name: 'Le faire maintenant' }))
+    expect(signalerOuverture).toHaveBeenCalledWith(contrat.exemple.geste_suivant)
+    expect(await carte()).toBeInTheDocument()
+  })
+
+  it('au téléphone : le geste suivant, « Demander à » et le repli', async () => {
+    monter(contrat.exemple, { variante: 'journee' })
+    const c = await carte()
+    expect(within(c).getByRole('link', { name: 'Le faire maintenant' })).toBeInTheDocument()
+    expect(within(c).getByRole('link', { name: 'Demander à Salma' })).toBeInTheDocument()
+    await userEvent.click(within(c).getByRole('button', { name: /Replier/ }))
+    expect(screen.queryByRole('link', { name: 'Le faire maintenant' })).not.toBeInTheDocument()
+  })
+
+  it('en paliers : le geste en cours est ouvert, sans action or', async () => {
+    monter(contrat.exemple, { variante: 'paliers' })
+    const c = await carte()
+    expect(c.textContent).toContain('Le geste en cours')
+    expect(within(c).queryByRole('link', { name: 'Le faire maintenant' })).not.toBeInTheDocument()
+  })
+
+  const FICHE = {
+    lead: 9, client: 4, etape: 31, nom: 'Exemple (votre fiche d’essai)',
+    telephone: '+212600000000', avis: null,
+  }
+
+  it('en paliers : « Ma fiche d’exemple · Rouvrir » quand elle existe', async () => {
+    lireFicheExemple.mockResolvedValueOnce({ fiche: FICHE })
+    monter(contrat.exemple, { variante: 'paliers' })
+    const lien = await screen.findByRole('link', { name: /Ma fiche d’exemple\s*Rouvrir/ })
+    expect(lien).toHaveAttribute('href', '/crm/leads/9')
+  })
+
+  it('en paliers : sans fiche, elle se crée d’ici et le refus se dit', async () => {
+    lireFicheExemple.mockResolvedValueOnce({ fiche: null })
+    creerFicheExemple.mockRejectedValueOnce({ response: { status: 409, data: { detail: 'Refus du serveur.' } } })
+    monter(contrat.exemple, { variante: 'paliers' })
+    await userEvent.click(await screen.findByRole('button', { name: 'Créer ma fiche d’exemple' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Refus du serveur.')
+  })
+
+  it.each(['bureau', 'journee'])('A2-09 : la carte « %s » rouvre aussi la fiche d’exemple', async (variante) => {
+    lireFicheExemple.mockResolvedValueOnce({ fiche: FICHE })
+    monter(contrat.exemple, { variante })
+    const lien = await screen.findByRole('link', { name: /Ma fiche d’exemple\s*Rouvrir/ })
+    expect(lien).toHaveAttribute('href', '/crm/leads/9')
+  })
+
+  it.each(['bureau', 'journee'])('A-19 : la carte « %s » dépliée se déclare, repliée non', async (variante) => {
+    monter(contrat.exemple, { variante })
+    expect(await carte()).toHaveAttribute('data-carte-detaillee')
+    await userEvent.click(screen.getByRole('button', { name: /Plus tard/ }))
+    expect(await carte()).not.toHaveAttribute('data-carte-detaillee')
+  })
+
+  it('pour un technicien : aucun appel fiche-exemple', async () => {
+    const technicien = structuredClone(contrat.exemple)
+    technicien.paliers[0].gestes[0].cle = 'ouvrir_ma_journee'
+    monter(technicien, { variante: 'journee' })
+    expect(await carte()).not.toHaveAttribute('data-carte-detaillee')
+    expect(lireFicheExemple).not.toHaveBeenCalled()
+  })
+})

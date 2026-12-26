@@ -81,6 +81,7 @@ vi.mock('../../api/crmApi', () => ({
 import installationsApi from '../../api/installationsApi'
 import crmApi from '../../api/crmApi'
 import reportingApi from '../../api/reportingApi'
+import api from '../../api/axios'
 import { polyfillResizeObserver } from '../../test/selectNatif'
 import { reponseContrat, exempleContrat } from '../../test/fixtures/contractSamples'
 import { ouvrirFiche } from './ouvrirFiche.aide'
@@ -1185,9 +1186,9 @@ describe('MaJourneePage (ACHT1341)', () => {
   it('fin-tel — « Il me manque du matériel » : feuille SUR l’écran, aucun prix, même route de création', async () => {
     const { data } = reponseContrat('installations', 'ma_tournee_journee')
     installationsApi.getMaTournee.mockResolvedValue({ data: arret(data) })
-    installationsApi.getPreparation.mockResolvedValueOnce({
-      data: { materiel: [{ id: 7, designation: 'Rail de fixation', quantite_requise: 8, quantite_manquante: 2 }] },
-    })
+    // Deux lectures : la liste gardée sur le téléphone à l'ouverture (B11), puis la feuille.
+    const liste = { data: { materiel: [{ id: 7, designation: 'Rail de fixation', quantite_requise: 8, quantite_manquante: 2 }] } }
+    installationsApi.getPreparation.mockResolvedValueOnce(liste).mockResolvedValueOnce(liste)
     installationsApi.createDemandeAchat.mockResolvedValue({ data: { id: 41 } })
     installationsApi.createDemandeAchatLigne.mockResolvedValue({ data: { id: 1 } })
     installationsApi.soumettreDemandeAchat.mockResolvedValue({ data: {} })
@@ -1505,5 +1506,236 @@ describe('MaJourneePage — verdict P4 n°1', () => {
     for (const lire of ['getPhotos', 'getSerials', 'getSerialsAttendus']) {
       expect(installationsApi[lire]).toHaveBeenCalledWith(stop.id, muet)
     }
+  })
+})
+
+// ── PEM29 — « Ma prise en main » dans Ma journée (maquette TelJournee) ─────────
+describe('MaJourneePage (PEM29 — prise en main)', () => {
+  const MOI = '/onboarding/prise-en-main/moi/'
+  const vraiGet = api.get.bind(api)
+  let lecture
+  let post
+  beforeEach(() => {
+    sessionStorage.clear()
+    const { data } = reponseContrat('installations', 'ma_tournee_journee')
+    installationsApi.getMaTournee.mockResolvedValue({
+      data: { ...data, stops: data.stops.map((s) => ({ ...s, client_nom: 'Villa Bennani', statut: 'sur_site' })) } })
+    lecture = vi.spyOn(api, 'get').mockImplementation((url, config) => (url === MOI
+      ? Promise.resolve({ data: exempleContrat('onboarding', 'prise_en_main_moi') })
+      : vraiGet(url, config)))
+    post = vi.spyOn(api, 'post').mockResolvedValue({ data: {} })
+  })
+  afterEach(() => { lecture.mockRestore(); post.mockRestore() })
+
+  const rendre = () => render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
+  const carte = () => screen.queryByRole('complementary', { name: 'Ma prise en main' })
+
+  it('la carte est sous le chantier', async () => {
+    const user = userEvent.setup()
+    rendre()
+    const chantier = await screen.findByRole('region', { name: 'Maintenant' })
+    const prise = await screen.findByRole('complementary', { name: 'Ma prise en main' })
+    expect(chantier.compareDocumentPosition(prise) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(chantier.nextElementSibling).toBe(prise) // juste sous le chantier, comme sur la maquette
+    expect(prise).toHaveAttribute('data-variante', 'journee')
+    expect(within(prise).getByRole('link', { name: /Le faire maintenant/ })).toHaveAttribute('href', '/crm/relances')
+    expect(within(prise).getByRole('link', { name: 'Demander à Salma' })).toBeInTheDocument()
+    expect(lecture).toHaveBeenCalledWith(MOI, { suppressErrorToast: true })
+    await user.click(within(prise).getByRole('button', { name: 'Plus tard' }))
+    expect(post).toHaveBeenCalledWith('/onboarding/prise-en-main/plus-tard/', undefined, { suppressErrorToast: true })
+  })
+
+  it('une lecture au montage, pas de relecture sans cause', async () => {
+    rendre()
+    await screen.findByRole('complementary', { name: 'Ma prise en main' })
+    await act(() => new Promise((r) => setTimeout(r, 100)))
+    expect(lecture.mock.calls.filter(([url]) => url === MOI)).toHaveLength(1)
+  })
+
+  it('un geste fait dans une feuille relit la carte, une seule fois (C05)', async () => {
+    installationsApi.ajouterSerial = vi.fn(() => Promise.resolve({ data: {} }))
+    installationsApi.getSerialsAttendus = vi.fn(() => Promise.resolve({ data: [] })) // saisie libre
+    const lectures = () => lecture.mock.calls.filter(([url]) => url === MOI).length
+    const user = userEvent.setup()
+    rendre()
+    await screen.findByRole('complementary', { name: 'Ma prise en main' })
+    await user.click(screen.getByRole('button', { name: /Numéros de série/ }))
+    const volet = await screen.findByRole('dialog', { name: 'Numéros de série' })
+    await user.type(await within(volet).findByPlaceholderText(/Composant/), 'Onduleur')
+    await user.type(within(volet).getByLabelText('N° de série'), 'SN-1')
+    await act(() => new Promise((r) => setTimeout(r, 100))) // la feuille a fini de se lire
+    const avant = lectures()
+    await user.click(within(volet).getByRole('button', { name: /Ajouter le relevé/ }))
+    await waitFor(() => expect(lectures()).toBe(avant + 1))
+    await act(() => new Promise((r) => setTimeout(r, 100)))
+    expect(lectures()).toBe(avant + 1) // ni boucle, ni double lecture
+    expect(installationsApi.ajouterSerial).toHaveBeenCalledTimes(1)
+  })
+
+  it('ouvrir Ma journée coche son geste, une seule fois', async () => {
+    window.dispatchEvent(new Event('taqinor:auth-logout')) // une nouvelle session
+    const moi = JSON.parse(JSON.stringify(exempleContrat('onboarding', 'prise_en_main_moi')))
+    Object.assign(moi.paliers[0].gestes[0], { cle: 'ouvrir_ma_journee', etat: 'a_faire', fait_le: null })
+    lecture.mockImplementation((url, config) => (url === MOI ? Promise.resolve({ data: moi }) : vraiGet(url, config)))
+    const ouvertures = () => post.mock.calls.filter(([url]) => url.endsWith('/ouvertures/'))
+    rendre()
+    await waitFor(() => expect(ouvertures()).toEqual([[
+      '/onboarding/prise-en-main/ouvertures/', { cle: 'ouvrir_ma_journee' }, { suppressErrorToast: true }]]))
+    cleanup()
+    rendre()
+    await screen.findByRole('complementary', { name: 'Ma prise en main' })
+    await act(() => new Promise((r) => setTimeout(r, 100)))
+    expect(ouvertures()).toHaveLength(1)
+  })
+
+  it('fonction éteinte pour la société : aucune lecture, aucune carte', async () => {
+    const auth = { user: { id: 7 }, role: 'normal', role_nom: 'Technicien', permissions: ['installation_voir'], modulesDesactives: ['prise_en_main'] }
+    render(<Provider store={configureStore({ reducer: { auth: (s = auth) => s } })}>
+      <MemoryRouter><MaJourneePage /></MemoryRouter></Provider>)
+    await screen.findByRole('region', { name: 'Maintenant' })
+    await act(() => new Promise((r) => setTimeout(r, 50)))
+    expect(lecture.mock.calls.filter(([url]) => url === MOI)).toEqual([])
+    expect(carte()).not.toBeInTheDocument()
+  })
+
+  // Au téléphone la coquille de l'écran lit le store (barre du bas) : un Provider.
+  const rendreAvecStore = () => {
+    const auth = { user: { id: 7 }, role: 'normal', role_nom: 'Technicien', permissions: ['installation_voir'], modulesDesactives: [] }
+    return render(<Provider store={configureStore({ reducer: { auth: (s = auth) => s } })}>
+      <MemoryRouter><MaJourneePage /></MemoryRouter></Provider>)
+  }
+
+  it('au téléphone : « ? Aide » en haut de page ouvre le panneau (B05)', async () => {
+    useEstTelephone.mockReturnValue(true)
+    try {
+      const user = userEvent.setup()
+      rendreAvecStore()
+      const bouton = await screen.findByRole('button', { name: 'Aide' })
+      expect(screen.getByRole('heading', { level: 1 }).closest('header')).toContainElement(bouton)
+      await user.click(bouton)
+      expect(await screen.findByRole('complementary', { name: 'Aide' })).toBeInTheDocument()
+    } finally { useEstTelephone.mockReturnValue(false) }
+  })
+
+  // B03 — une seule action dorée par écran : celle de la carte quand elle montre un geste.
+  it('carte dépliée : le bouton du chantier n’est plus doré ; repliée, il le redevient', async () => {
+    const regles = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'features', 'installations', 'terrain', 'unSeulOr.css'), 'utf8')
+    const selecteur = regles.replace(/\/\*[\s\S]*?\*\//g, '').split('{')[0].trim()
+    const user = userEvent.setup()
+    rendre()
+    const prise = await screen.findByRole('complementary', { name: 'Ma prise en main' })
+    const bouton = screen.getByRole('button', { name: /(Commencer|Continuer) le chantier/ })
+    expect(bouton.matches(selecteur)).toBe(true)
+    await user.click(within(prise).getByRole('button', { name: 'Replier Ma prise en main en une ligne' }))
+    expect(bouton.matches(selecteur)).toBe(false)
+  })
+
+  // « Cocher le matériel » n'avait aucune entrée sur Ma journée (Commencer > Tout le détail > Préparation).
+  const materiel = () => {
+    const g = exempleContrat('onboarding', 'prise_en_main_registre').gestes.find((x) => x.cle === 'cocher_materiel')
+    lecture.mockImplementation((url, config) => (url === MOI
+      ? Promise.resolve({ data: { ...exempleContrat('onboarding', 'prise_en_main_moi'), geste_suivant: 'cocher_materiel',
+        paliers: [{ cle: 'aujourd_hui', titre: 'Aujourd\'hui', faits: 0, total: 1, gestes: [{ ...g, etat: 'a_faire', fait_le: null }] }] } })
+      : vraiGet(url, config)))
+  }
+
+  it('matériel à faire : « Matériel à charger » ouvre la préparation ICI, en un toucher', async () => {
+    materiel()
+    const user = userEvent.setup()
+    rendre()
+    const rang = await screen.findByRole('button', { name: /Matériel à charger/ })
+    expect(rang).toHaveAttribute('data-aide', 'geste-cocher-materiel')
+    expect(rang).toHaveAttribute('data-aide-sans-bande') // la carte le dit déjà : pas de seconde invitation
+    await user.click(rang)
+    const volet = await screen.findByRole('dialog', { name: 'Matériel à charger' })
+    await waitFor(() => expect(installationsApi.getPreparation).toHaveBeenCalled())
+    expect(volet).toBeInTheDocument()
+  })
+
+  it('matériel : « Le faire maintenant » de la carte ouvre la préparation, on est déjà sur Ma journée', async () => {
+    materiel()
+    const user = userEvent.setup()
+    rendre()
+    const prise = await screen.findByRole('complementary', { name: 'Ma prise en main' })
+    await user.click(within(prise).getByRole('link', { name: /Le faire maintenant/ }))
+    expect(await screen.findByRole('dialog', { name: 'Matériel à charger' })).toBeInTheDocument()
+  })
+
+  // Z8-2 — un geste demandé depuis un autre écran : Ma journée trouve son lieu, ou le dit.
+  const Ou = () => <output data-testid="ou">{useLocation().pathname + useLocation().search}</output>
+  const arriverPour = (cle) => render(
+    <MemoryRouter initialEntries={[{ pathname: '/ma-journee', state: { viser: { cle, titre: `geste ${cle}`, ancre: `ancre-${cle}` } } }]}>
+      <Routes><Route path="/ma-journee" element={<><MaJourneePage /><Ou /></>} /><Route path="*" element={<Ou />} /></Routes>
+    </MemoryRouter>)
+
+  it('geste du chantier demandé : le chantier du jour s’ouvre sur sa partie (C02)', async () => {
+    arriverPour('signaler_reserve')
+    await waitFor(() => expect(screen.getByTestId('ou').textContent)
+      .toMatch(/^\/ma-journee\/sur-le-toit\/\d+\?detail=reserves$/))
+  })
+
+  it('matériel demandé : la préparation s’ouvre ici', async () => {
+    materiel()
+    arriverPour('cocher_materiel')
+    expect(await screen.findByRole('dialog', { name: 'Matériel à charger' })).toBeInTheDocument()
+  })
+
+  it('aucun chantier aujourd’hui : l’écran le dit et donne la suite, sans bouger', async () => {
+    const { data } = reponseContrat('installations', 'ma_tournee_journee')
+    installationsApi.getMaTournee.mockResolvedValue({ data: { ...data, stops: [] } })
+    arriverPour('prendre_photos')
+    expect(await screen.findByText(/Aucun chantier dans votre journée aujourd’hui : « geste prendre_photos » se fera sur votre prochain chantier/))
+      .toBeInTheDocument()
+    expect(screen.getByTestId('ou').textContent).toBe('/ma-journee')
+  })
+
+  it('sans geste de matériel à faire : la liste du chantier garde sa forme', async () => {
+    lecture.mockImplementation((url, config) => (url === MOI
+      ? Promise.resolve({ data: { accorde: false } }) : vraiGet(url, config)))
+    rendre()
+    await screen.findByRole('region', { name: 'Maintenant' })
+    await act(() => new Promise((r) => setTimeout(r, 50)))
+    expect(screen.queryByRole('button', { name: /Matériel à charger/ })).not.toBeInTheDocument()
+  })
+
+  it('au téléphone, sans accord : pas de « ? Aide » (B05)', async () => {
+    useEstTelephone.mockReturnValue(true)
+    lecture.mockImplementation((url, config) => (url === MOI
+      ? Promise.resolve({ data: { accorde: false } }) : vraiGet(url, config)))
+    try {
+      rendreAvecStore()
+      await screen.findByRole('region', { name: 'Maintenant' })
+      await act(() => new Promise((r) => setTimeout(r, 50)))
+      expect(screen.queryByRole('button', { name: 'Aide' })).not.toBeInTheDocument()
+    } finally { useEstTelephone.mockReturnValue(false) }
+  })
+
+  it('la croix la retire pour la session', async () => {
+    const user = userEvent.setup()
+    rendre()
+    await user.click(await screen.findByRole('button', { name: 'Fermer la prise en main' }))
+    expect(carte()).not.toBeInTheDocument()
+    cleanup()
+    rendre()
+    await screen.findByRole('region', { name: 'Maintenant' })
+    expect(carte()).not.toBeInTheDocument()
+  })
+
+  it('sans accord, aucun changement', async () => {
+    const ecran = async (reponse) => {
+      lecture.mockImplementation((url, config) => (url === MOI ? reponse() : vraiGet(url, config)))
+      const { container } = rendre()
+      await screen.findByRole('region', { name: 'Maintenant' })
+      await act(() => new Promise((r) => setTimeout(r, 50)))
+      expect(carte()).not.toBeInTheDocument()
+      // Les identifiants `useId` changent d'un montage à l'autre : ils ne sont pas l'écran.
+      const html = container.innerHTML.replace(/(id|aria-\w+)="[^"]*(:r|«)[^"]*"/g, '')
+      cleanup()
+      return html
+    }
+    const aujourdHui = await ecran(() => new Promise(() => {}))
+    expect(await ecran(() => Promise.reject({ response: { status: 404 } }))).toBe(aujourdHui)
+    expect(await ecran(() => Promise.resolve(
+      { data: exempleContrat('onboarding', 'prise_en_main_moi', 'exemple_non_accorde') }))).toBe(aujourdHui)
   })
 })

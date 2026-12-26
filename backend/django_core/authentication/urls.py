@@ -23,6 +23,7 @@ from .views import (
     SwitchCompanyView,
 )
 from .views_console_create import TenantConsoleCreateView
+from .views_telephone import MonTelephoneView
 from .views_console import (
     TenantConsoleListView,
     TenantConsoleStatutView,
@@ -57,6 +58,9 @@ urlpatterns = [
     # NTI18N12 — préférence d'affichage « calendrier hégirien » (self-service).
     path('auth/me/calendrier-hegirien/', CalendrierHegirienView.as_view(),
          name='auth_me_calendrier_hegirien'),
+    # Le numéro de l'utilisateur courant, saisi dans « Mes préférences ».
+    path('auth/me/telephone/', MonTelephoneView.as_view(),
+         name='auth_me_telephone'),
     # XPLT19 — bascule de société active (utilisateur multi-sociétés).
     path('auth/switch-company/', SwitchCompanyView.as_view(),
          name='auth_switch_company'),

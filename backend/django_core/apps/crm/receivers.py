@@ -10,6 +10,7 @@ pose une note chatter ARC8 (``records.services.log_note``) sur le
 """
 import logging
 
+from django.conf import settings
 from django.db.models.signals import post_save, pre_save
 from django.dispatch import receiver
 
@@ -33,7 +34,7 @@ from core.events import (
     visite_validee,
 )
 
-from . import receivers_cadence, receivers_clients
+from . import exemple_prise_en_main, receivers_cadence, receivers_clients
 from .models import (
     Appointment,
     Lead,
@@ -687,7 +688,7 @@ def _emit_lead_entrees_modifiees(sender, instance, created, raw=False,
                                  **kwargs):
     avant = getattr(instance, '_entrees_moteur_avant', None)
     instance._entrees_moteur_avant = None
-    if raw:
+    if raw or instance.exemple:  # PEM21 — aucun calcul depuis un exemple
         return
     if created:
         # Relecture E5 B1(b) — un lead CRÉÉ avec au moins une entrée part en
@@ -896,3 +897,12 @@ def _notifier_responsable_interet_salle(sender, lead, salle, company,
         logger.warning(
             'ALEA3 : notification « intérêt signalé » échouée (lead #%s)',
             getattr(lead, 'pk', '?'), exc_info=True)
+
+
+@receiver(post_save, sender=settings.AUTH_USER_MODEL,
+          dispatch_uid='crm_exemple_suit_le_numero')
+def _exemple_suit_le_numero(sender, instance, created, raw=False,
+                            update_fields=None, **kwargs):
+    """La fiche d'exemple suit le numéro de son employé."""
+    exemple_prise_en_main.suivre_numero_du_compte(
+        instance, created, raw=raw, update_fields=update_fields)

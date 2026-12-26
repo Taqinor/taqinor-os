@@ -26,6 +26,7 @@ from rest_framework.response import Response
 
 from authentication.permissions import IsAdminRole
 from core.champs_stricts import entier_ou_400
+from core.exemple_ouverture import journal_sans_exemple
 
 from .models import AuditLog
 from .selectors import reconstruct_as_of
@@ -196,7 +197,8 @@ def stats(request):
     anchor = _parse_date(params.get('date')) or datetime.now(CASABLANCA).date()
     start, end, granularity, keys = _period_bounds(period, anchor)
 
-    qs = _company_qs(request).filter(timestamp__gte=start, timestamp__lt=end)
+    qs = journal_sans_exemple(_company_qs(request)).filter(
+        timestamp__gte=start, timestamp__lt=end)
     # Filtres optionnels (user/action/module/model/search) — pas la plage 'from/to'
     # qui est gérée par la période ici.
     qs = _apply_filters_no_range(qs, params)

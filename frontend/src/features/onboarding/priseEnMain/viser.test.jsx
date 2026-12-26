@@ -1,0 +1,309 @@
+/* Le bouton doré « Le faire maintenant » a toujours un effet (B04, C-06, A-02) : il mène à
+   l'écran du geste ; si l'on y est déjà, il montre l'endroit ; sans endroit, il le dit. */
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, useLocation } from 'react-router-dom'
+import contrat from '../../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_moi.json'
+import CartePriseEnMain from './CartePriseEnMain'
+import PanneauAide from './PanneauAide'
+import { creerFicheExemple, lireFicheExemple, signalerOuverture } from './priseEnMainApi'
+import { LIEUX } from './commun'
+import { useViser } from './viser'
+import { nomEcran } from './nomEcran'
+import { tailles } from './taillesEcrites'
+
+vi.mock('./priseEnMainApi', () => ({
+  lirePriseEnMain: vi.fn(),
+  remettrePlusTard: vi.fn(() => Promise.resolve()),
+  signalerOuverture: vi.fn(() => Promise.resolve()),
+  lireFicheExemple: vi.fn(),
+  creerFicheExemple: vi.fn(),
+  retirerFicheExemple: vi.fn(),
+}))
+
+const donnees = contrat.exemple // geste suivant : envoyer_whatsapp, sur /crm/relances
+const technicien = {
+  ...donnees,
+  geste_suivant: 'pointer_arrivee',
+  paliers: [{
+    cle: 'aujourd_hui', titre: 'Aujourd\'hui', faits: 1, total: 2,
+    gestes: [
+      { cle: 'ouvrir_ma_journee', titre: 'Ouvrir ma journée', pourquoi: 'Voir vos chantiers.', se_coche_quand: 'la journée est ouverte', module: 'Ma journée', chemin: '/ma-journee', ancre: 'geste-ouvrir-ma-journee', etat: 'fait', fait_le: null, preuve: null },
+      { cle: 'pointer_arrivee', titre: 'Pointer mon arrivée', pourquoi: 'Dire que vous y êtes.', se_coche_quand: 'l\'arrivée est pointée', module: 'Ma journée', chemin: '/ma-journee', ancre: 'geste-pointer-arrivee', etat: 'a_faire', fait_le: null, preuve: null },
+    ],
+  }],
+}
+const lire = () => Promise.resolve(donnees)
+
+const Ou = () => {
+  const { pathname, search, state } = useLocation()
+  return (<><output data-testid="ou">{pathname + search}</output><output data-testid="demande">{state?.viser?.cle}</output></>)
+}
+function monter(ui, chemin = '/crm/relances') {
+  return render(<MemoryRouter initialEntries={[chemin]}>{ui}<Ou /></MemoryRouter>)
+}
+const ou = () => screen.getByTestId('ou').textContent
+const dore = () => screen.findByRole('link', { name: /^Envoyer le message WhatsApp/ })
+/* La fiche d'exemple : son bouton WhatsApp porte le repère, comme sur le vrai écran. Celui que
+   la feuille de style cache (rail, au téléphone) ne compte pas. */
+const Fiche = () => (useLocation().pathname.startsWith('/crm/leads/') ? (
+  <>
+    <button type="button" data-aide="geste-envoyer-whatsapp" style={{ display: 'none' }}>caché</button>
+    <button type="button" data-aide="geste-envoyer-whatsapp">WhatsApp de la fiche</button>
+    <button type="button" data-aide="geste-fixer-rappel">Relance le</button>
+  </>
+) : null)
+const bouton = () => screen.findByRole('button', { name: 'WhatsApp de la fiche' })
+
+describe('Le bouton doré de la carte', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    lireFicheExemple.mockResolvedValue({ fiche: null })
+  })
+
+  it('déjà sur l’écran : montre l’endroit du geste, y pose le focus, ne bouge pas', async () => {
+    const vu = vi.fn()
+    monter(
+      <>
+        <CartePriseEnMain variante="bureau" lire={lire} />
+        <button type="button" data-aide="geste-envoyer-whatsapp" ref={(n) => { if (n) n.scrollIntoView = vu }}>WhatsApp</button>
+      </>,
+    )
+    await userEvent.click(await dore())
+    const cible = screen.getByRole('button', { name: 'WhatsApp' })
+    expect(cible).toHaveFocus()
+    expect(cible.style.outline).toContain('solid')
+    expect(vu).toHaveBeenCalled()
+    expect(ou()).toBe('/crm/relances')
+    expect(screen.queryByRole('status', { name: 'Geste introuvable' })).toBeNull()
+    expect(signalerOuverture).toHaveBeenCalledWith('envoyer_whatsapp')
+  })
+
+  it('déjà sur l’écran sans ligne ni fiche : le dit, propose la fiche, puis y montre le geste', async () => {
+    creerFicheExemple.mockResolvedValue({ fiche: { lead: 9, avis: null } })
+    monter(<><CartePriseEnMain variante="bureau" lire={lire} /><Fiche /></>)
+    await userEvent.click(await dore())
+    const dit = await screen.findByRole('status', { name: 'Geste introuvable' })
+    expect(dit).toHaveTextContent('n’est pas à l’écran')
+    expect(ou()).toBe('/crm/relances')
+    await userEvent.click(await screen.findByRole('button', { name: 'Ouvrir ma fiche d’exemple' }))
+    await waitFor(() => expect(ou()).toBe('/crm/leads/9'))
+    const cible = await bouton()
+    await waitFor(() => expect(cible).toHaveFocus())
+  })
+
+  // Z11 A2-05 — la ligne n'a plus le bouton (touche faite) : la fiche d'exemple l'a.
+  it('sans ligne, avec une fiche d’exemple : mène à elle et y montre le bouton', async () => {
+    lireFicheExemple.mockResolvedValue({ fiche: { lead: 4 } })
+    monter(<><CartePriseEnMain variante="bureau" lire={lire} /><Fiche /></>)
+    await userEvent.click(await dore())
+    await waitFor(() => expect(ou()).toBe('/crm/leads/4'))
+    const cible = await bouton()
+    await waitFor(() => expect(cible).toHaveFocus())
+    expect(screen.queryByRole('status', { name: 'Geste introuvable' })).toBeNull()
+    expect(creerFicheExemple).not.toHaveBeenCalled()
+  })
+
+  // Z11 A2-08 — même chose pour le rappel : le champ « Relance le » de la fiche.
+  it('rappel sans ligne : mène à la fiche d’exemple et y montre la date de relance', async () => {
+    lireFicheExemple.mockResolvedValue({ fiche: { lead: 4 } })
+    const rappel = {
+      ...donnees,
+      geste_suivant: 'fixer_rappel',
+      paliers: donnees.paliers.map((p) => ({
+        ...p, gestes: p.gestes.map((g) => (g.cle === 'fixer_rappel' ? { ...g, etat: 'a_faire' } : g)),
+      })),
+    }
+    monter(<><CartePriseEnMain variante="bureau" lire={() => Promise.resolve(rappel)} /><Fiche /></>)
+    await userEvent.click(await screen.findByRole('link', { name: /^Fixer un rappel/ }))
+    await waitFor(() => expect(ou()).toBe('/crm/leads/4'))
+    const cible = await screen.findByRole('button', { name: 'Relance le' })
+    await waitFor(() => expect(cible).toHaveFocus())
+  })
+
+  it('depuis un autre écran : y mène', async () => {
+    monter(<CartePriseEnMain variante="paliers" lire={lire} />, '/apps')
+    await userEvent.click(await screen.findByRole('link', { name: /Envoyer le message WhatsApp/ }))
+    expect(ou()).toBe('/crm/relances')
+  })
+
+  it('technicien : un bouton éteint se montre par ce qui l’entoure', async () => {
+    monter(
+      <>
+        <CartePriseEnMain variante="journee" donnees={technicien} />
+        <div data-testid="bloc"><button type="button" data-aide="geste-pointer-arrivee" disabled>Arrivé</button></div>
+      </>, '/ma-journee',
+    )
+    await userEvent.click(screen.getByRole('link', { name: /Le faire maintenant/ }))
+    expect(screen.getByTestId('bloc')).toHaveFocus()
+  })
+
+  it('technicien sans repère à l’écran : « Ma journée » reçoit la demande, pas de fiche d’exemple', async () => {
+    monter(<CartePriseEnMain variante="journee" donnees={technicien} />, '/ma-journee')
+    await userEvent.click(screen.getByRole('link', { name: /Le faire maintenant/ }))
+    await waitFor(() => expect(screen.getByTestId('demande').textContent).toBe('pointer_arrivee'))
+    expect(screen.queryByRole('button', { name: 'Ouvrir ma fiche d’exemple' })).toBeNull()
+  })
+})
+
+
+describe('Le bouton doré de l’aide, au téléphone', () => {
+  const avant = window.matchMedia
+  beforeEach(() => {
+    vi.clearAllMocks()
+    lireFicheExemple.mockResolvedValue({ fiche: null })
+    window.matchMedia = () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} })
+  })
+  afterEach(() => { window.matchMedia = avant })
+
+  it('se ferme et montre l’endroit du geste', async () => {
+    const fermer = vi.fn()
+    monter(
+      <>
+        <PanneauAide donnees={donnees} ecran="/crm/relances" onFermer={fermer} />
+        <button type="button" data-aide="geste-envoyer-whatsapp">WhatsApp</button>
+      </>,
+    )
+    await userEvent.click(screen.getByRole('link', { name: 'Le faire maintenant' }))
+    expect(fermer).toHaveBeenCalled()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'WhatsApp' })).toHaveFocus())
+    expect(ou()).toBe('/crm/relances')
+  })
+
+  it('la recherche trouve un geste d’un autre écran, ou dit qu’il n’y a rien (C04)', async () => {
+    monter(<PanneauAide donnees={technicien} ecran="/crm/relances" onFermer={() => {}} />)
+    const champ = screen.getByRole('searchbox', { name: 'Chercher un geste' })
+    await userEvent.type(champ, 'arrivee')
+    await userEvent.click(screen.getByRole('button', { name: /Pointer mon arrivée/ }))
+    expect(screen.getByRole('link', { name: 'Y aller' })).toHaveAttribute('href', '/ma-journee')
+    expect(screen.queryByText('Aucun geste à faire sur cet écran.')).not.toBeInTheDocument()
+
+    await userEvent.clear(champ)
+    await userEvent.type(champ, 'zzz')
+    expect(screen.getByText('Rien trouvé pour « zzz »')).toHaveAttribute('role', 'status')
+    await userEvent.click(screen.getByRole('button', { name: 'Effacer la recherche' }))
+    expect(champ).toHaveValue('')
+    expect(screen.getByText('Les gestes de cet écran')).toBeInTheDocument()
+  })
+
+  it('sans référent, « rien trouvé » ne renvoie pas vers lui (C04)', async () => {
+    monter(<PanneauAide donnees={{ ...technicien, referent: null }} ecran="/crm/relances" onFermer={() => {}} />)
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Chercher un geste' }), 'zzz')
+    expect(screen.getByText('Essayez un autre mot.')).toBeInTheDocument()
+  })
+
+  it('pas plus de cinq tailles de texte (K15, B13)', async () => {
+    const [palier] = technicien.paliers
+    const avecNouvelle = {
+      ...technicien, mots: [{ texte: 'Bon début.', auteur: 'Salma', le: '2027-01-04T09:00:00Z' }],
+      paliers: [{ ...palier, gestes: [...palier.gestes, { ...palier.gestes[1], cle: 'signer_securite', titre: 'Signer la fiche sécurité' }] }],
+    }
+    monter(<PanneauAide donnees={avecNouvelle} ecran="/crm/relances" onFermer={() => {}} />)
+    expect(screen.getByText('Bon début.', { exact: false })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Revoir' }))
+    // L’aide seule : le repère d’adresse du test n’en fait pas partie. Le champ reste à 16,
+    // taille imposée au téléphone (deploy/01-base.css, pas de zoom iOS) : cinq au plus.
+    expect(tailles(screen.getByRole('complementary', { name: 'Aide' }))).toEqual([13, 15, 16, 17, 22])
+  })
+
+  it('sans ligne : reste ouverte et le dit', async () => {
+    const fermer = vi.fn()
+    monter(<PanneauAide donnees={donnees} ecran="/crm/relances" onFermer={fermer} />)
+    await userEvent.click(screen.getByRole('link', { name: 'Le faire maintenant' }))
+    expect(await screen.findByRole('status', { name: 'Geste introuvable' })).toBeInTheDocument()
+    expect(fermer).not.toHaveBeenCalled()
+  })
+})
+
+describe('L’aide sur la fiche d’un lead (A-06)', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('propose les gestes qui se font depuis la fiche', () => {
+    monter(<PanneauAide donnees={donnees} ecran="/crm/leads/9" onFermer={() => {}} />, '/crm/leads/9')
+    expect(screen.queryByText('Aucun geste sur cet écran.')).toBeNull()
+    expect(screen.getByRole('button', { name: /Envoyer le message WhatsApp/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Planifier/ })).toBeInTheDocument()
+  })
+})
+
+// Z5-7 — le registre ne nomme qu'un écran par geste ; il s'en fait aussi ailleurs.
+describe('L’aide sur le chantier et sur la fiche (Z5-7)', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it.each([
+    ['/ma-journee/sur-le-toit/9', '/ma-journee', ['cocher_materiel', 'pointer_arrivee', 'signer_securite',
+      'prendre_photos', 'remplir_fiche', 'scanner_series', 'noter_consommation', 'signaler_reserve']],
+    ['/ma-journee/fin-de-journee/9', '/ma-journee', ['signer_fin_journee', 'cloturer_chantier']],
+    ['/crm/leads/9', '/ventes/devis', ['creer_devis', 'voir_pdf_devis', 'envoyer_devis']],
+  ])('%s propose les gestes qui s’y font', (ecran, menu, cles) => {
+    const gestes = [...cles, 'ailleurs'].map((cle) => ({
+      ...technicien.paliers[0].gestes[1], cle, titre: `geste ${cle}`, chemin: menu, ancre: `geste-${cle}`,
+    }))
+    const ses = { ...technicien, paliers: [{ ...technicien.paliers[0], gestes }] }
+    monter(<PanneauAide donnees={ses} ecran={ecran} onFermer={() => {}} />, ecran)
+    for (const cle of cles) expect(screen.getByRole('button', { name: new RegExp(`geste ${cle}`) })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /geste ailleurs/ })).toBeNull()
+  })
+})
+
+// Z8-2 — la matrice geste × écran de départ : « Le faire maintenant » mène toujours à l'endroit.
+describe('Le technicien n’est jamais dans une impasse (C01, C02)', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  const PARTIES = {
+    cocher_materiel: 'prep', pointer_arrivee: 'trajet', signer_securite: 'safety', prendre_photos: 'photos',
+    remplir_fiche: 'fiche', scanner_series: 'serials', noter_consommation: 'conso', signaler_reserve: 'reserves',
+    signer_fin_journee: null, cloturer_chantier: null,
+  }
+  const DEPARTS = ['/ma-journee', '/ma-journee/sur-le-toit/9', '/ma-journee/fin-de-journee/9', '/crm/leads/9']
+  const matrice = Object.keys(PARTIES).flatMap((cle) => DEPARTS.map((depart) => [cle, depart]))
+  const gesteDe = (cle) => ({
+    ...technicien.paliers[0].gestes[1], cle, titre: `geste ${cle}`, ancre: `geste-${cle}`,
+  })
+
+  it('la matrice couvre tous les gestes qui ont un lieu', () => {
+    expect(Object.keys(LIEUX).sort()).toEqual(Object.keys(PARTIES).sort())
+  })
+
+  // Le même `viser` sert la carte, « ? Aide » et « Y aller ».
+  function Bouton({ geste, fermer }) {
+    const { absent, viser } = useViser()
+    return (<><a href="/ma-journee" onClick={(clic) => viser(geste, clic, fermer)}>Y aller</a>{absent && <p>introuvable</p>}</>)
+  }
+  const toucher = async (cle, depart) => {
+    const fermer = vi.fn()
+    monter(<Bouton geste={gesteDe(cle)} fermer={fermer} />, depart)
+    await userEvent.click(screen.getByRole('link', { name: 'Y aller' }))
+    return fermer
+  }
+
+  it.each(matrice)('%s depuis %s', async (cle, depart) => {
+    const fermer = await toucher(cle, depart)
+    const chantier = depart.includes('/9') && depart.startsWith('/ma-journee')
+    const partie = PARTIES[cle]
+    const voulu = !chantier ? '/ma-journee'
+      : partie ? `/ma-journee/sur-le-toit/9?detail=${partie}` : '/ma-journee/fin-de-journee/9'
+    await waitFor(() => expect(ou()).toBe(voulu))
+    // Hors d'un chantier, « Ma journée » reçoit la demande et trouve le chantier du jour.
+    expect(screen.getByTestId('demande').textContent).toBe(chantier ? '' : cle)
+    expect(fermer).toHaveBeenCalled()
+    expect(screen.queryByText('introuvable')).toBeNull()
+  })
+
+  it('le repère d’un écran qu’on vient d’ouvrir reçoit le focus dès qu’il paraît', async () => {
+    await toucher('prendre_photos', '/ma-journee/sur-le-toit/9')
+    const tard = document.createElement('button')
+    tard.dataset.aide = 'geste-prendre_photos'
+    tard.scrollIntoView = vi.fn()
+    document.body.append(tard)
+    await waitFor(() => expect(tard).toHaveFocus())
+    expect(tard.scrollIntoView).toHaveBeenCalled()
+    tard.remove()
+  })
+
+  it('la carte nomme le vrai endroit, pas « Ma journée »', () => {
+    expect(nomEcran(gesteDe('signaler_reserve'))).toBe('le chantier du jour')
+    expect(nomEcran(gesteDe('cloturer_chantier'))).toBe('la fin de journée')
+  })
+})

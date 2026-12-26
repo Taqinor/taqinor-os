@@ -709,9 +709,23 @@
 /* Sous 768 px, la barre-pouce (.lw-thumbbar) porte déjà WhatsApp : ce bouton
    serait un doublon dans le rail. */
 @media (max-width: 767px) {
-  .lw-rail-actions-wa {
+  .lw-rail-actions-wa,
+  .lw-raison-numero--rail {
     display: none;
   }
+}
+/* A-12 — pourquoi Appeler / WhatsApp sont grisés, écrit à côté d'eux. */
+.lw-raison-numero {
+  margin: 0;
+  font-size: var(--text-caption);
+  color: var(--muted-foreground);
+}
+.lw-raison-numero--pouce {
+  flex: 0 0 auto;
+  padding: 0.35rem 0.75rem;
+  border-top: 1px solid var(--border);
+  background: var(--card);
+  text-align: center;
 }
 
 /* ── LW15 : triade (responsable · prochaine action · relance) ──────────────── */

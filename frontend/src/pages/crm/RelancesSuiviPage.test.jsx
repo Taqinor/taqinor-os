@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount } from '../../test/relancesSuiviHarness'
-import { isAdminOrResponsableMock } from '../../test/relancesSuiviMocks'
+import { authSuivi, isAdminOrResponsableMock } from '../../test/relancesSuiviMocks'
 import { screen, cleanup, waitFor, fireEvent } from '@testing-library/react'
 
 /* MRY31 — écran « Suivi des relances ». Charge utile venant de l'exemple
@@ -34,6 +34,8 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import RelancesSuiviPage from './RelancesSuiviPage'
 import { estEnRetard, fusionnerLignes } from '../../features/crm/relances/fusionSuivi'
 import RelancesEquipePanel from './RelancesEquipePanel'
+import api from '../../api/axios'
+import moi from '../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_moi.json'
 
 beforeEach(() => {
   isAdminOrResponsableMock.mockReturnValue(false)
@@ -613,6 +615,17 @@ describe('fusionnerLignes (SUIVI-RELOAD)', () => {
     expect(apres.resume).toEqual({ a_faire: 2, en_retard: 2, fait: 1, sautee: 0, annulee: 0 })
   })
 
+  it('la fiche d’exemple n’entre dans aucun compteur, ni avant ni après un geste', () => {
+    const exemple = ligne({ id: 9, lead: 3, due_date: '2026-09-10', exemple: true })
+    const resume = { a_faire: 1, en_retard: 1, fait: 0, sautee: 0, annulee: 0 }
+    const avant = donnees([exemple, ligne({ id: 1, lead: 7, due_date: '2026-09-10' })], resume)
+    const apres = fusionnerLignes(
+      avant, new Set([9]), [{ ...exemple, statut: 'fait', overdue: false }], BORNES, TODAY)
+    expect(apres.resume).toEqual(resume)
+    expect(apres.count).toBe(1)
+    expect(apres.results).toHaveLength(2)
+  })
+
   it('un compteur ne descend jamais sous zéro, et une liste absente est rendue telle quelle', () => {
     const avant = donnees(
       [ligne({ id: 1, lead: 7, due_date: '2026-09-10' })],
@@ -621,5 +634,196 @@ describe('fusionnerLignes (SUIVI-RELOAD)', () => {
     const apres = fusionnerLignes(avant, new Set([1]), [], BORNES, TODAY)
     expect(apres.resume.a_faire).toBe(0)
     expect(fusionnerLignes(null, new Set([1]), [], BORNES, TODAY)).toBeNull()
+  })
+})
+
+// ── PEM48 — la page hôte passe axe (onglets reliés, tableaux au clavier) ────
+describe('RelancesSuiviPage — accessibilité (PEM48)', () => {
+  afterEach(() => { delete crmApi.getMesureCadence })
+
+  it('l’onglet choisi désigne un panneau présent et les tableaux larges se font défiler au clavier', async () => {
+    crmApi.getMesureCadence = vi.fn().mockResolvedValue(reponseContrat('crm', 'mesure_cadence'))
+    const { container } = mount()
+    await screen.findByTestId('mesure-par-segment')
+    for (const nom of [screen.getAllByRole('tab')[0].textContent, '7 derniers jours']) {
+      activerOnglet(nom)
+      const onglet = screen.getByRole('tab', { selected: true })
+      expect(document.getElementById(onglet.getAttribute('aria-controls'))).not.toBeNull()
+    }
+    const enveloppes = container.querySelectorAll('.overflow-x-auto')
+    expect(enveloppes).toHaveLength(2)
+    for (const enveloppe of enveloppes) {
+      expect(enveloppe.getAttribute('tabindex')).toBe('0')
+      expect(enveloppe.getAttribute('aria-label')).toBeTruthy()
+    }
+  })
+})
+
+// ── PEM28 — « Ma prise en main » à côté de la file (maquette Main) ───────────
+describe('RelancesSuiviPage (PEM28 — prise en main)', () => {
+  const MOI = '/onboarding/prise-en-main/moi/'
+  const carte = () => screen.queryByRole('complementary', { name: 'Ma prise en main' })
+  const aujourdhui = casaISO(new Date())
+  const ligne = (id, lead, plus) => ({ ...ETAPES[0], id, lead, due_date: aujourdhui, statut: 'a_faire', overdue: false, ...plus })
+  const file = () => ({ data: { ...DONNEES, results: [ligne(1, 10), ligne(2, 11), ligne(3, 12, { exemple: true })] } })
+  let lecture
+  let post
+  const servir = (reponse) => {
+    lecture = vi.spyOn(api, 'get').mockImplementation((url) => (url === MOI
+      ? reponse() : Promise.reject(new Error(url))))
+    post = vi.spyOn(api, 'post').mockResolvedValue({ data: {} })
+  }
+  beforeEach(() => { sessionStorage.clear(); crmApi.getRelanceEtapesSuivi.mockResolvedValue(file()) })
+  afterEach(() => { lecture.mockRestore(); post.mockRestore() })
+
+  it('ouvrir la file par le menu ou l’adresse coche le geste : une écriture, puis une relecture', async () => {
+    window.dispatchEvent(new Event('taqinor:auth-logout')) // une nouvelle session
+    const aFaire = JSON.parse(JSON.stringify(moi.exemple))
+    Object.assign(aFaire.paliers[0].gestes[0], { etat: 'a_faire', fait_le: null })
+    expect(aFaire.paliers[0].gestes[0].cle).toBe('ouvrir_file_du_jour')
+    servir(() => Promise.resolve({ data: aFaire }))
+    const ouvertures = () => post.mock.calls.filter(([url]) => url.endsWith('/ouvertures/'))
+    const lectures = () => lecture.mock.calls.filter(([url]) => url === MOI)
+    const { unmount } = mount()
+    await waitFor(() => expect(lectures()).toHaveLength(2))
+    expect(ouvertures()).toEqual([[
+      '/onboarding/prise-en-main/ouvertures/', { cle: 'ouvrir_file_du_jour' }, { suppressErrorToast: true }]])
+    unmount()
+    mount()
+    await screen.findByRole('complementary', { name: 'Ma prise en main' })
+    await new Promise((r) => setTimeout(r, 100))
+    expect(ouvertures()).toHaveLength(1)
+  })
+
+  it('la fiche d’exemple est la première ligne et n’entre pas dans le compte', async () => {
+    servir(() => Promise.resolve({ data: moi.exemple }))
+    mount()
+    expect(await screen.findByText('2 leads dans votre file, plus votre fiche d’exemple.')).toBeInTheDocument()
+    const premier = screen.getAllByRole('heading', { level: 3 }).find((h) => !h.closest('aside'))
+    expect(premier).toHaveTextContent('Exemple')
+    // La pastille « Exemple » est sur SA ligne, et sur elle seule.
+    const [exemple, ...vraies] = screen.getAllByTestId('relance-etape-row')
+    expect(within(exemple).getByText('Exemple', { exact: true })).toBeInTheDocument()
+    vraies.forEach((l) => expect(within(l).queryByText('Exemple', { exact: true })).toBeNull())
+    expect(carte()).toBeInTheDocument()
+    expect(lecture).toHaveBeenCalledWith(MOI, { suppressErrorToast: true })
+  })
+
+  it('une lecture au montage, une copie, aucune relecture sans cause', async () => {
+    servir(() => Promise.resolve({ data: moi.exemple }))
+    let copies = 0
+    const compter = () => { copies += 1 }
+    window.addEventListener('priseEnMain:copie', compter)
+    try {
+      mount()
+      await screen.findByRole('complementary', { name: 'Ma prise en main' })
+      await new Promise((r) => setTimeout(r, 100))
+    } finally { window.removeEventListener('priseEnMain:copie', compter) }
+    expect(lecture.mock.calls.filter(([url]) => url === MOI)).toHaveLength(1)
+    // La lecture range sa copie (une fois par couche, au plus deux) : au-delà, c'est une boucle.
+    expect(copies).toBeLessThanOrEqual(2)
+  })
+
+  it('Z10 N-02 — un geste fait dans la file relit la carte sur place, sans rechargement', async () => {
+    servir(() => Promise.resolve({ data: moi.exemple }))
+    crmApi.marquerRelanceEtapeSautee.mockResolvedValue({ data: ligne(1, 10, { statut: 'sautee' }) })
+    const lectures = () => lecture.mock.calls.filter(([url]) => url === MOI)
+    mount()
+    await screen.findByRole('complementary', { name: 'Ma prise en main' })
+    expect(lectures()).toHaveLength(1)
+    fireEvent.click(screen.getAllByRole('button', { name: /Sauter/ })[0])
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
+    await waitFor(() => expect(lectures()).toHaveLength(2))
+  })
+
+  it('sans accord, aucun changement (ni à l’échec de la route)', async () => {
+    const rendus = []
+    for (const reponse of [
+      () => new Promise(() => {}), // l'écran d'aujourd'hui : rien n'est encore répondu
+      () => Promise.resolve({ data: moi.exemple_non_accorde }),
+      () => Promise.reject(new Error('500')),
+    ]) {
+      servir(reponse)
+      const { container, unmount } = mount()
+      await screen.findAllByTestId('relance-etape-row')
+      await waitFor(() => expect(lecture).toHaveBeenCalledWith(MOI, { suppressErrorToast: true }))
+      await new Promise((r) => setTimeout(r, 0))
+      expect(carte()).not.toBeInTheDocument()
+      expect(post).not.toHaveBeenCalled()
+      // Les identifiants générés par React changent d'un montage à l'autre.
+      rendus.push(container.innerHTML.replace(/(id|aria-controls|aria-labelledby)="[^"]*"/g, ''))
+      unmount()
+      lecture.mockRestore()
+    }
+    expect(rendus[1]).toBe(rendus[0])
+    expect(rendus[2]).toBe(rendus[0])
+  })
+
+  it('fonction éteinte pour la société : aucune lecture, même écran que sans accord', async () => {
+    servir(() => Promise.resolve({ data: moi.exemple }))
+    authSuivi.modulesDesactives = ['prise_en_main']
+    try {
+      mount()
+      await screen.findAllByTestId('relance-etape-row')
+      await new Promise((r) => setTimeout(r, 0))
+      expect(lecture.mock.calls.filter(([url]) => url === MOI)).toEqual([])
+      expect(carte()).not.toBeInTheDocument()
+      expect(screen.queryByText(/plus votre fiche d’exemple/)).toBeNull()
+    } finally { authSuivi.modulesDesactives = [] }
+  })
+
+  it('le geste suivant s’ouvre sans son repère à l’écran, « Plus tard » replie', async () => {
+    // K23 — le repère du geste suivant n'existe pas à l'écran (ancre retirée ou renommée) :
+    // même réponse que l'échantillon, seule l'ancre de ce geste est remplacée.
+    const sansRepere = JSON.parse(JSON.stringify(moi.exemple))
+    sansRepere.paliers.flatMap((p) => p.gestes).find((g) => g.cle === sansRepere.geste_suivant).ancre = 'geste-repere-retire'
+    servir(() => Promise.resolve({ data: sansRepere }))
+    mount()
+    const prise = await screen.findByRole('complementary', { name: 'Ma prise en main' })
+    const suivant = sansRepere.paliers.flatMap((p) => p.gestes).find((g) => g.cle === sansRepere.geste_suivant)
+    expect(document.querySelector(`[data-aide="${suivant.ancre}"]`)).toBeNull()
+    fireEvent.click(within(prise).getByRole('link', { name: suivant.titre }))
+    expect(post).toHaveBeenCalledWith('/onboarding/prise-en-main/ouvertures/', { cle: suivant.cle }, { suppressErrorToast: true })
+    expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(3)
+    fireEvent.click(within(prise).getByRole('button', { name: 'Plus tard' }))
+    expect(post).toHaveBeenCalledWith('/onboarding/prise-en-main/plus-tard/', undefined, { suppressErrorToast: true })
+  })
+
+  it('la croix la retire pour la session', async () => {
+    servir(() => Promise.resolve({ data: moi.exemple }))
+    const { unmount } = mount()
+    fireEvent.click(await screen.findByRole('button', { name: 'Fermer la prise en main' }))
+    expect(carte()).not.toBeInTheDocument()
+    unmount()
+    mount()
+    await screen.findByText('2 leads dans votre file, plus votre fiche d’exemple.')
+    expect(carte()).not.toBeInTheDocument()
+  })
+
+  it('la fiche d’exemple se retire en un geste confirmé dans la ligne, jamais une vraie fiche', async () => {
+    const fiche = {
+      lead: 12, client: 4, etape: 3, nom: 'Exemple (votre fiche d’essai)',
+      telephone: '+212600000000', avis: null,
+    }
+    lecture = vi.spyOn(api, 'get').mockImplementation((url) => Promise.resolve(
+      { data: url === MOI ? moi.exemple : { fiche } }))
+    post = vi.spyOn(api, 'post').mockResolvedValue({ data: {} })
+    const suppression = vi.spyOn(api, 'delete')
+      .mockRejectedValueOnce({ response: { status: 409, data: { detail: 'Retrait refusé par le serveur.' } } })
+      .mockResolvedValue({})
+    mount()
+    const retirer = await screen.findByRole('button', { name: 'Retirer la fiche d’exemple' })
+    expect(screen.getAllByRole('button', { name: 'Retirer la fiche d’exemple' })).toHaveLength(1)
+    fireEvent.click(retirer)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(suppression).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Oui, la retirer' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Retrait refusé par le serveur.')
+    crmApi.getRelanceEtapesSuivi.mockResolvedValue({ data: { ...DONNEES, results: [ligne(1, 10), ligne(2, 11)] } })
+    fireEvent.click(screen.getByRole('button', { name: 'Oui, la retirer' }))
+    expect(await screen.findByText('Votre fiche d’exemple est retirée')).toBeInTheDocument()
+    expect(suppression).toHaveBeenCalledWith('/crm/fiche-exemple/', { suppressErrorToast: true })
+    await waitFor(() => expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(2))
+    suppression.mockRestore()
   })
 })

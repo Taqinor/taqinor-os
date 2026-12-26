@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
-import { MemoryRouter, useNavigate } from 'react-router-dom'
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 
 // Neutralise les dépendances réseau / contexte manquant.
 vi.mock('./Sidebar', () => ({
@@ -13,7 +13,15 @@ vi.mock('./Sidebar', () => ({
     </div>
   ),
 }))
-vi.mock('./Header', () => ({ default: () => <header className="header" /> }))
+vi.mock('./Header', () => ({
+  default: ({ priseEnMain }) => <header className="header">{priseEnMain && <button type="button">? Aide</button>}</header>,
+}))
+// PEM33 — la prise en main : sans accord sauf dans son propre bloc (échantillon).
+vi.mock('../../features/onboarding/priseEnMain/priseEnMainApi', () => ({
+  lirePriseEnMain: vi.fn(() => Promise.resolve({ accorde: false })),
+  remettrePlusTard: vi.fn(() => Promise.resolve()),
+  signalerOuverture: vi.fn(() => Promise.resolve()),
+}))
 vi.mock('./BottomTabBar', () => ({ default: () => null }))
 vi.mock('../../features/ia/CopilotPanel', () => ({ default: () => null }))
 // NTIDE9/NTIDE37 — les deux CTA innovation ont quitté la coquille Layout le
@@ -38,7 +46,8 @@ import * as LayoutModule from './Layout'
 import installationsApi from '../../api/installationsApi'
 import { todayLocalIso } from '../../lib/dateLocale'
 import { reponseContrat } from '../../test/fixtures/contractSamples'
-import { markCoachmarksSeen, resetCoachmarks } from '../../features/onboarding/onboardingHelpers'
+import { lirePriseEnMain } from '../../features/onboarding/priseEnMain/priseEnMainApi'
+import priseEnMain from '../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_moi.json'
 
 // Store minimal (`auth` : droits du compte connecté, compte hérité par défaut).
 function makeStore(auth = {}) {
@@ -240,7 +249,7 @@ describe('ACAL1276 — menu latéral replié par défaut sur tablette portrait',
 describe('Lot 58 — focus de navigation : une fois par route, jamais sur une saisie', () => {
   const NOUVEAU = '/calepinage/nouveau'
 
-  function Sonde() {
+  function Sonde({ modale = false }) {
     const naviguer = useNavigate()
     const { setOverrides } = useI18n()
     return (
@@ -253,18 +262,19 @@ describe('Lot 58 — focus de navigation : une fois par route, jamais sur une sa
         <textarea aria-label="Note" />
         <select aria-label="Choix"><option>a</option></select>
         <div contentEditable suppressContentEditableWarning tabIndex={0} aria-label="Éditeur">x</div>
+        {modale && <div role="dialog" aria-modal="true" aria-label="Fenêtre modale" />}
         <div role="dialog" aria-label="Fenêtre"><button type="button">Dans la fenêtre</button></div>
         <div role="menu" aria-label="Menu"><button type="button" role="menuitem">Entrée de menu</button></div>
       </>
     )
   }
 
-  function monter() {
+  function monter({ modale } = {}) {
     const vue = render(
       <Provider store={makeStore()}>
         <I18nProvider chargerSurcharges={false}>
           <MemoryRouter initialEntries={['/crm']}>
-            <Layout><Sonde /></Layout>
+            <Layout><Sonde modale={modale} /></Layout>
           </MemoryRouter>
         </I18nProvider>
       </Provider>,
@@ -276,9 +286,7 @@ describe('Lot 58 — focus de navigation : une fois par route, jamais sur une sa
   const naviguer = () => act(() => { fireEvent.click(screen.getByRole('button', { name: 'Aller au calepinage' })) })
   const chargerTraductions = () => act(() => { fireEvent.click(screen.getByRole('button', { name: 'Traductions chargées' })) })
 
-  // Guide d'accueil (FG16, vraie fenêtre modale de la coquille) déjà vu : sinon
-  // il est ouvert et, à juste titre, le focus ne part pas derrière lui.
-  beforeEach(() => { window.localStorage.clear(); markCoachmarksSeen() })
+  beforeEach(() => { window.localStorage.clear() })
   afterEach(() => { document.activeElement?.blur?.(); window.localStorage.clear() })
 
   it('(a) `t` qui change d’identité après la navigation : aucun second focus, la saisie en cours garde le focus', () => {
@@ -315,10 +323,9 @@ describe('Lot 58 — focus de navigation : une fois par route, jamais sur une sa
     expect(annonce()).toHaveTextContent(titleFor(NOUVEAU))
   })
 
-  it('(b) fenêtre modale ouverte (guide d’accueil) sans focus dans un champ : le focus ne part pas derrière elle', () => {
-    resetCoachmarks()
-    const { focusMain } = monter()
-    expect(screen.getByRole('dialog', { name: "Guide d'accueil" })).toHaveAttribute('aria-modal', 'true')
+  it('(b) fenêtre modale ouverte sans focus dans un champ : le focus ne part pas derrière elle', () => {
+    const { focusMain } = monter({ modale: true })
+    expect(screen.getByRole('dialog', { name: 'Fenêtre modale' })).toHaveAttribute('aria-modal', 'true')
     naviguer()
     expect(focusMain).not.toHaveBeenCalled()
     expect(annonce()).toHaveTextContent(titleFor(NOUVEAU))
@@ -334,5 +341,77 @@ describe('Lot 58 — focus de navigation : une fois par route, jamais sur une sa
     expect(focusMain).toHaveBeenCalledTimes(1)
     expect(annonce()).toHaveTextContent(titleFor(NOUVEAU))
     expect(titleFor(NOUVEAU)).not.toBe('')
+  })
+})
+
+/* PEM33 — l'accueil s'ouvre seul une fois ; jamais les deux aides ensemble. */
+describe('Layout — prise en main (PEM33)', () => {
+  // Accordé, rien de fait encore : la réponse d'une première connexion.
+  const NEUF = {
+    ...priseEnMain.exemple,
+    paliers: priseEnMain.exemple.paliers.map((p) => ({
+      ...p, gestes: p.gestes.map((g) => ({ ...g, etat: 'a_faire', fait_le: null })),
+    })),
+  }
+  const Ou = () => <output>{useLocation().pathname}</output>
+  const ouvrir = async (chemin, user, modulesDesactives = []) => {
+    const rendu = render(
+      <Provider store={makeStore({ user, modulesDesactives })}>
+        <MemoryRouter initialEntries={[chemin]}>
+          <Layout><Ou /></Layout>
+        </MemoryRouter>
+      </Provider>,
+    )
+    await act(() => new Promise((r) => setTimeout(r, 0)))
+    return { ...rendu, ou: () => rendu.container.querySelector('output').textContent }
+  }
+
+  beforeEach(() => {
+    window.localStorage.clear()
+    vi.mocked(lirePriseEnMain).mockClear()
+    vi.mocked(lirePriseEnMain).mockResolvedValue(NEUF)
+  })
+  afterEach(() => vi.mocked(lirePriseEnMain).mockResolvedValue({ accorde: false }))
+
+  it('première connexion : une seule fois, jamais sur un lien direct', async () => {
+    const direct = await ouvrir('/crm/leads', { id: 41 })
+    expect(direct.ou()).toBe('/crm/leads')
+    direct.unmount()
+    const premier = await ouvrir('/apps', { id: 41 })
+    expect(premier.ou()).toBe('/prise-en-main')
+    premier.unmount()
+    expect((await ouvrir('/apps', { id: 41 })).ou()).toBe('/apps')
+  })
+
+  it('un compte portail n’est jamais lu ni redirigé', async () => {
+    const portail = await ouvrir('/apps', { id: 42, portee: 'portail_client' })
+    expect(portail.ou()).toBe('/apps')
+    expect(lirePriseEnMain).not.toHaveBeenCalled()
+  })
+
+  it('déjà commencé : pas d’accueil', async () => {
+    vi.mocked(lirePriseEnMain).mockResolvedValue(priseEnMain.exemple)
+    expect((await ouvrir('/apps', { id: 43 })).ou()).toBe('/apps')
+  })
+
+  it.each([
+    ['prise en main accordée', priseEnMain.exemple, 44],
+    ['sans accord', priseEnMain.exemple_non_accorde, 45],
+  ])('compte aux drapeaux vierges, %s : ni bulles ni visite guidée', async (_cas, reponse, id) => {
+    vi.mocked(lirePriseEnMain).mockResolvedValue(reponse)
+    await ouvrir('/crm/leads', { id })
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('fonction éteinte : ni « ? Aide », ni redirection, ni appel réseau, et aucun ancien guide', async () => {
+    const eteinte = await ouvrir('/apps', { id: 46 }, ['prise_en_main'])
+    expect(eteinte.ou()).toBe('/apps')
+    expect(screen.queryByRole('button', { name: '? Aide' })).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(lirePriseEnMain).not.toHaveBeenCalled()
+    eteinte.unmount()
+
+    await ouvrir('/apps', { id: 46 })
+    expect(screen.getByRole('button', { name: '? Aide' })).toBeInTheDocument()
   })
 })

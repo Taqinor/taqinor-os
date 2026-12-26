@@ -28,6 +28,8 @@ from . import schema_docs as sd
 from .cadence_selectors import STATUTS_SUIVI
 from .cadence_temps import instant_utc
 from .controle_suivi import SEGMENTS_ADMIS
+from core.exemple_ouverture import lead_ouvert
+from .exemple_views import ExempleDansLeSuivi
 from .params_requete import CorpsTexteMixin, corps_objet, entier_param, texte_verifie, verifier_corps_texte
 from .cadence_reponses import CANAUX_RECONTACT_API, CLES_MESSAGE_REPONSE, REPONSES_TOUCHE, TYPES_PIECE_RECUE
 from core.champs_stricts import ChaineStricte, entier_ou_400
@@ -251,7 +253,7 @@ def _prochaine_touche_publique(etape):
 @extend_schema_view(list=extend_schema(parameters=[sd.param_entier_ou_vide('lead', 'Identifiant du lead.'),
                                                    sd.param_entier_ou_vide('owner', 'Identifiant du responsable.'),
                                                    sd.P_SCOPE], responses=sd.OBJ))
-class RelanceEtapeViewSet(CorpsTexteMixin, TenantMixin, mixins.ListModelMixin,
+class RelanceEtapeViewSet(ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin, mixins.ListModelMixin,
                           viewsets.GenericViewSet):
     """Étapes de plan de relance structuré (``RelanceEtape``). AUCUNE création/
     édition brute exposée : les étapes sont matérialisées UNIQUEMENT par
@@ -312,6 +314,8 @@ class RelanceEtapeViewSet(CorpsTexteMixin, TenantMixin, mixins.ListModelMixin,
             return qs
         # ACRM28 — portée propriétaire ET périmètre d'entités (une seule
         # définition, ``selectors.leads_visibles``).
+        if lead_ouvert():
+            return qs.filter(lead_id=lead_ouvert())
         from .selectors import leads_visibles
         visibles = leads_visibles(
             self.request.user, self.request.user.company)
@@ -338,19 +342,9 @@ class RelanceEtapeViewSet(CorpsTexteMixin, TenantMixin, mixins.ListModelMixin,
         # « null » levait ValueError dans le filtre (500) ou était ignoré.
         lead_id = entier_param(request, 'lead')
         owner = entier_param(request, 'owner')
-        if lead_id is not None:
-            # APRF21 — ``traite_par`` chargé (``traite_par_nom`` par touche).
-            qs = (self.get_queryset().filter(lead_id=lead_id)
-                  .select_related('lead', 'lead__owner', 'lead__client',  # ERR-PERF-CRM-N1
-                                  'lead__company', 'devis', 'traite_par')
-                  .defer('devis__etude_params').order_by('cadence', 'ordre', 'due_date'))  # ACVI77
-        else:
-            from .selectors import relance_etapes_dues
-            scope = request.query_params.get('scope', 'today')
-            qs = relance_etapes_dues(
-                request.user.company, request.user, scope=scope, owner=owner)
+        exemples, qs = self.touches_listees(lead_id, owner)
         serializer = self.get_serializer(qs, many=True)
-        payload = {'count': qs.count(), 'results': serializer.data}
+        payload = {'count': qs.count(), 'results': exemples + serializer.data}
         if not lead_id and 'scope' in request.query_params:
             from .selectors import file_du_cockpit
             payload['file'] = file_du_cockpit(
@@ -439,17 +433,17 @@ class RelanceEtapeViewSet(CorpsTexteMixin, TenantMixin, mixins.ListModelMixin,
         owner = entier_ou_400(
             request.query_params.get('owner'), 'owner', mini=1)
 
+        filtres = {'date_debut': date_debut, 'date_fin': date_fin,
+                   'owner': owner, 'statut': statut or None}
         etapes, resume = relance_etapes_periode(
-            request.user.company, request.user,
-            date_debut=date_debut, date_fin=date_fin,
-            owner=owner, statut=statut or None)
+            request.user.company, request.user, **filtres)
         lignes = self.get_serializer(etapes, many=True).data
         return Response({
             'count': len(lignes),
             'date_debut': date_debut.isoformat(),
             'date_fin': date_fin.isoformat(),
             'resume': resume,
-            'results': lignes,
+            'results': self.avec_exemple(lignes, **filtres),
         })
 
     @extend_schema(parameters=[sd.P_LEAD_REQ], responses=inline_serializer('CrmJournalRelance', {
@@ -470,15 +464,12 @@ class RelanceEtapeViewSet(CorpsTexteMixin, TenantMixin, mixins.ListModelMixin,
         404 « Lead inconnu. » quand le lead n'existe pas OU sort de la portée de
         visibilité du demandeur : les deux cas sont indistinguables exprès — un
         message différent servirait d'oracle d'existence."""
-        from .selectors import journal_relance
-
         lead_id = entier_param(request, 'lead')
         if lead_id is None:
             return Response(
                 {'lead': 'Identifiant de lead obligatoire.'},
                 status=status.HTTP_400_BAD_REQUEST)
-        journal = journal_relance(
-            request.user.company, request.user, lead_id)
+        journal = self.journal_du_lead(lead_id)
         if journal is None:
             return Response({'detail': 'Lead inconnu.'},
                             status=status.HTTP_404_NOT_FOUND)
@@ -623,9 +614,8 @@ class RelanceEtapeViewSet(CorpsTexteMixin, TenantMixin, mixins.ListModelMixin,
         note = (request.data.get('note') or '').strip()
         outcome = (request.data.get('outcome') or '').strip()
         body = (request.data.get('body') or '').strip()
-        from .models import LeadActivity as _LeadActivity
         if outcome and outcome not in {
-                k for k, _ in _LeadActivity.OUTCOMES}:
+                k for k, _ in LeadActivity.OUTCOMES}:
             return Response(
                 {'outcome': 'Issue inconnue.'},
                 status=status.HTTP_400_BAD_REQUEST)
@@ -754,7 +744,7 @@ class RelanceEtapeViewSet(CorpsTexteMixin, TenantMixin, mixins.ListModelMixin,
         if frein:
             definir_frein_principal(etape.lead, request.user, frein)
         from .cadence_config import CLE_MESSAGE_CRENEAU, CLE_PLANIFIER
-        from .cadence_touche import marquer_etape_relance
+        from .cadence_touche import declarer_canal, marquer_etape_relance
         from .cadence_plan import est_etape_de_filet, reporter_prochaine_touche
         from .cadence_reperes import est_etape_de_visite
         from .cadence_reponses import (
@@ -764,6 +754,7 @@ class RelanceEtapeViewSet(CorpsTexteMixin, TenantMixin, mixins.ListModelMixin,
             repondre_planifier_sans_reponse,
             repondre_rappel_convenu,
         )
+        declarer_canal(etape, request.data)  # D6 : saisi après un appel
         # SUIVI E12 (30/09/2026) — « Planifier la visite » sans réponse :
         # l'appel compte et l'étape est REPOSÉE pour demain — jamais
         # « Préparer et envoyer le devis » (le client a accepté la visite).
@@ -926,8 +917,10 @@ class RelanceEtapeViewSet(CorpsTexteMixin, TenantMixin, mixins.ListModelMixin,
             repondre_visite_abandonnee,
             reponse_touche,
         )
+        from .cadence_touche import declarer_canal
 
         etape = self.get_object()
+        declarer_canal(etape, request.data)
         if etape.statut != RelanceEtape.Statut.A_FAIRE:
             # SUIVI E8 — « déjà traitée » PRIME sur tout autre refus, sous le
             # même champ que pour « Fait » / « Sauter » / « Reporter ».
@@ -1149,7 +1142,6 @@ class RelanceEtapeViewSet(CorpsTexteMixin, TenantMixin, mixins.ListModelMixin,
         autre valeur est refusée en 400 nommant le champ ``langue``."""
         etape = self.get_object()
         from .cadence_messages import garde_rendu_whatsapp, message_pour_etape, refus_langue_relance
-        from .cadence_reponses import CLES_MESSAGE_REPONSE
         cle = (request.query_params.get('cle') or '').strip()
         if cle and cle not in CLES_MESSAGE_REPONSE:
             # Levée, jamais un second `return` : la forme du contrat
@@ -1205,7 +1197,7 @@ class RelanceEtapeViewSet(CorpsTexteMixin, TenantMixin, mixins.ListModelMixin,
             raise ConflitEtat(
                 {'erreurs': {'preuve': REFUS_PREUVE_MANQUANTE}})
         garde_rendu_whatsapp(etape, rendu=rendu)  # ACVI44
-        journaliser_whatsapp_ouvert(etape, request.user)
+        journaliser_whatsapp_ouvert(etape, request.user, rendu)
         marquer_premier_contact(etape.lead)
 
         def _audit():
@@ -1549,7 +1541,6 @@ def _message_ouvert_sur_touche(etape):
     Coût : une requête d'existence, et seulement quand la clôture arrive SANS
     issue sur un canal « appel » — le seul cas où la réponse sert.
     """
-    from .models import LeadActivity
     from .cadence_reperes import prefixe_activite_message_ouvert
     return LeadActivity.objects.filter(
         company_id=etape.company_id, lead_id=etape.lead_id,

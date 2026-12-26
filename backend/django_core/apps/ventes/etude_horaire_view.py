@@ -196,7 +196,8 @@ def _lead_de_la_societe(request, lead_id):
     if company is None:
         return None
     from apps.crm.selectors import get_company_lead
-    return get_company_lead(company, lead_id)
+    from apps.crm.services import lead_ouvrable  # PEM23 — sa fiche d'exemple
+    return get_company_lead(company, lead_id) or lead_ouvrable(request.user, lead_id)
 
 
 def _devis_de_la_societe(request, devis_id):

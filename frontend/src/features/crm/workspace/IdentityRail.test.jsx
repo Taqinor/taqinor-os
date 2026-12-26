@@ -7,6 +7,7 @@ import { chipsAComplete } from './missingFields'
 import CinClientLie from './CinClientLie'
 import crmApi from '../../../api/crmApi'
 import calepinageApi from '../../../api/calepinageApi'
+import api from '../../../api/axios'
 import { EVENEMENT_OUVRIR } from '../../ia/copilotMessages'
 import { CANAL_LABELS, formatMAD } from '../stages'
 
@@ -36,6 +37,7 @@ vi.mock('../../../api/crmApi', () => ({
     // SUIVI-BLOCAGE — la fenêtre d'appel embarque la frise (touches du lead) :
     // aucune touche ouverte ici → le script seul, comme avant.
     getRelanceEtapesLead: vi.fn(() => Promise.resolve({ data: { results: [] } })),
+    getRelanceEtapeMessage: vi.fn(() => Promise.resolve({ data: {} })),
     getLeadVisites: vi.fn(() => Promise.resolve({ data: { visites: [] } })),
     recontacterLead: vi.fn(),
     // Le CIN de la fiche client liée (CinClientLie) : lu au clic, écrit par PATCH.
@@ -76,8 +78,9 @@ vi.mock('../../../ui', async (importOriginal) => {
   const actual = await importOriginal()
   return {
     ...actual,
-    DatePicker: ({ value, onChange, disabled }) => (
+    DatePicker: ({ value, onChange, disabled, ...reste }) => (
       <input
+        data-aide={reste['data-aide']}
         data-testid="relance-input"
         disabled={disabled}
         type="date"
@@ -149,6 +152,19 @@ describe('LW14 — IdentityRail identité + actions', () => {
     expect(screen.getByRole('button', { name: /WhatsApp/ })).not.toBeDisabled()
     rerender(<IdentityRail state={makeState({ telephone: '123', whatsapp: '' })} onAction={onAction} users={[]} />)
     expect(screen.getByRole('button', { name: /WhatsApp/ })).toBeDisabled()
+  })
+
+  it('A-12 — la raison vraie est écrite à côté des boutons : aucun numéro, ou numéro invalide', () => {
+    const rail = (over) => <IdentityRail state={makeState(over)} onAction={onAction} users={[]} />
+    const { rerender } = render(rail({ telephone: '', whatsapp: '' }))
+    expect(screen.getByText('Aucun numéro sur cette fiche')).toBeVisible()
+    expect(screen.queryByText('Numéro de téléphone invalide')).toBeNull()
+    expect(screen.getByRole('button', { name: /WhatsApp/ })).toHaveAttribute('title', 'Aucun numéro sur cette fiche')
+    rerender(rail({ telephone: '123', whatsapp: '' }))
+    expect(screen.getByText('Numéro de téléphone invalide')).toBeVisible()
+    expect(screen.queryByText('Aucun numéro sur cette fiche')).toBeNull()
+    rerender(rail())
+    expect(screen.queryByText(/Numéro de téléphone invalide|Aucun numéro sur cette fiche/)).toBeNull()
   })
 
   it('Devis auto verrouillé tant que devis_auto.pret est faux', () => {
@@ -1074,5 +1090,71 @@ describe('CinClientLie — le CIN du client depuis la fiche du lead', () => {
   it('sans le droit de modifier le CRM : bouton désactivé', () => {
     render(<CinClientLie clientId={7} peutModifier={false} />)
     expect(screen.getByTestId('lw-cin-ouvrir')).toBeDisabled()
+  })
+})
+
+describe('PEM21 (A-14) — sur la fiche d’exemple', () => {
+  it('les gestes d’une vraie fiche sont absents ou grisés, jamais offerts puis refusés', async () => {
+    crmApi.getLeadDuplicates.mockResolvedValueOnce({ data: [{ id: 99, nom: 'Double' }] })
+    render(<IdentityRail state={makeState({ exemple: true })} onAction={vi.fn()} users={[]} />)
+    await waitFor(() => expect(crmApi.getLeadClientMatch).toHaveBeenCalled())
+    expect(screen.queryByText(/doublon/)).toBeNull()
+    expect(screen.queryByRole('button', { name: /Dessiner le toit/ })).toBeNull()
+    expect(screen.getByTestId('assignee')).toBeDisabled()
+    expect(screen.getByText('Fiche d’exemple : elle reste à votre nom.')).toBeInTheDocument()
+    ouvrirPlus()
+    expect(screen.getByRole('menuitem', { name: /Appeler/ })).toBeInTheDocument()
+    for (const nom of [/Archiver/, /Convertir/, /Relancer la cadence/, /Arrêter la cadence/,
+      /questionnaire/, /assistant/]) {
+      expect(screen.queryByRole('menuitem', { name: nom })).toBeNull()
+    }
+  })
+})
+
+// Z10 N-01 — touche d'appel fermée, ce bouton est le seul chemin vers WhatsApp :
+// sur la fiche d'exemple, son ouverture est notée (le geste se coche dans les
+// deux ordres). Un vrai lead ne note rien.
+// Z11 A2-06/07 — et elle n'est notée qu'avec le texte préparé, le même que la
+// ligne du suivi : une conversation vide ne coche rien.
+describe('Z10 N-01 — WhatsApp ouvert depuis le rail', () => {
+  const PREPARE = 'https://wa.me/212661850999?text=Bonjour'
+  it.each([
+    ['fiche d’exemple', true, 'Bonjour', PREPARE, 1],
+    ['fiche d’exemple sans texte', true, '', 'https://wa.me/212661850999', 0],
+    ['vrai lead', false, 'Bonjour', 'https://wa.me/212661850999', 0],
+  ])('%s', async (_cas, exemple, message, adresse, appels) => {
+    crmApi.getRelanceEtapesLead.mockResolvedValueOnce({ data: { results: [{ id: 7 }] } })
+    crmApi.getRelanceEtapeMessage.mockResolvedValueOnce({ data: { message, wa_url: PREPARE } })
+    const ouvrir = vi.spyOn(window, 'open').mockImplementation(() => null)
+    const poster = vi.spyOn(api, 'post').mockResolvedValue({ data: null })
+    render(<IdentityRail state={makeState({ id: 54, telephone: '0661850999', exemple })}
+                         onAction={vi.fn()} users={[]} />)
+    await new Promise((r) => setTimeout(r, 0))
+    // Z11 A2-05 — « Le faire maintenant » désigne ce bouton, sur l'exemple seulement.
+    expect(screen.getByRole('button', { name: /WhatsApp$/ }).getAttribute('data-aide'))
+      .toBe(exemple ? 'geste-envoyer-whatsapp' : null)
+    expect(screen.getByTestId('relance-input').getAttribute('data-aide'))
+      .toBe(exemple ? 'geste-fixer-rappel' : null)
+    fireEvent.click(screen.getByRole('button', { name: /WhatsApp$/ }))
+    expect(ouvrir.mock.calls.map(([url]) => url)).toEqual([adresse])
+    expect(poster.mock.calls.map(([url]) => url))
+      .toEqual(Array(appels).fill('/crm/leads/54/whatsapp-ouvert/'))
+    ouvrir.mockRestore()
+    poster.mockRestore()
+  })
+
+  it('la barre du pouce passe par le même chemin', async () => {
+    crmApi.getRelanceEtapesLead.mockResolvedValueOnce({ data: { results: [{ id: 7 }] } })
+    crmApi.getRelanceEtapeMessage.mockResolvedValueOnce({ data: { message: 'Bonjour', wa_url: PREPARE } })
+    const ouvrir = vi.spyOn(window, 'open').mockImplementation(() => null)
+    const poster = vi.spyOn(api, 'post').mockResolvedValue({ data: null })
+    render(<IdentityRail state={makeState({ id: 54, telephone: '0661850999', exemple: true })}
+                         onAction={vi.fn()} users={[]} />)
+    await new Promise((r) => setTimeout(r, 0))
+    window.dispatchEvent(new Event('lw:open-whatsapp'))
+    expect(ouvrir.mock.calls.map(([url]) => url)).toEqual([PREPARE])
+    expect(poster).toHaveBeenCalledTimes(1)
+    ouvrir.mockRestore()
+    poster.mockRestore()
   })
 })

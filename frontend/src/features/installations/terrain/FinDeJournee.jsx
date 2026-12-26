@@ -22,6 +22,9 @@ import { arretAvecSaisies, useSaisiesEnAttente } from './saisiesEnAttente'
 import { makeOpId } from '../../../lib/offlineOutbox'
 import { useConfirm } from '../../../providers/confirm-context'
 import { phraseDuRefus, raisonEchec } from './raisonEchec'
+import BoutonAide from './BoutonAide'
+import useAideTerrain from './useAideTerrain'
+import { useEnLigne } from '../../taches/lib/enLigne'
 
 /* ACHT1361 — téléphone « Fin de journée » (maquette TelPhotos.dc.html, 390 × 844),
    ouverte depuis « Ma journée ». Le compte rendu se remplit seul depuis
@@ -101,7 +104,7 @@ function NomPhoto({ nom }) {
   return <>{reste && <span>{nomCourt(reste, 0)}</span>}<span className="ch-fin__moment">{moment}</span></>
 }
 
-function PourLeClient({ interventionId, choixGarde, onRetenues }) {
+function PourLeClient({ interventionId, choixGarde, photosEnFile, onRetenues }) {
   const [donnees, setDonnees] = useState(null)
   const [echec, setEchec] = useState(null)
   const [lu, setLu] = useState(false)
@@ -151,6 +154,12 @@ function PourLeClient({ interventionId, choixGarde, onRetenues }) {
     if (attendait.current && !attend) relire()
     attendait.current = attend
   }, [attend, relire])
+  // Une photo sortie de la file est arrivée au serveur : la liste se relit (C10).
+  const avantEnFile = useRef(0)
+  useEffect(() => {
+    if (photosEnFile < avantEnFile.current) relire()
+    avantEnFile.current = photosEnFile
+  }, [photosEnFile, relire])
   // Le pied ne parle du client que sur un choix que le serveur connaît.
   const retenu = !!donnees?.photos.some((p) => p.etat === 'choisie' || p.etat === 'acceptee')
   useEffect(() => { onRetenues(retenu) }, [retenu, onRetenues])
@@ -408,14 +417,18 @@ function CarteMot({
 
 // Le geste qui clôt la journée ; absent quand le serveur le refusera à ce compte.
 function GesteFin({ stop, enSuspens, fini, busy, onRetour, onStatut }) {
+  const enLigne = useEnLigne()
   if (enSuspens) {
-    return ecritureOuverte(stop, 'statut') && (
-      <button type="button" className="ch-fin__or" disabled={busy} onClick={onStatut}>
+    // Changer le statut n'a pas de file d'attente : dit avant le geste.
+    return ecritureOuverte(stop, 'statut') && (<>
+      {!enLigne && <p role="status" className="ch-fin__indice">Terminer l’intervention demande du réseau.</p>}
+      <button type="button" className="ch-fin__or" data-aide="geste-cloturer-chantier" disabled={busy || !enLigne} onClick={onStatut}>
         Terminer l’intervention
-      </button>)
+      </button>
+    </>)
   }
   return (fini || ecritureOuverte(stop, 'retour')) && (
-    <button type="button" className="ch-fin__or" disabled={busy || fini} onClick={onRetour}>
+    <button type="button" className="ch-fin__or" data-aide="geste-signer-fin-journee" disabled={busy || fini} onClick={onRetour}>
       <Check className="size-5" aria-hidden="true" /> {fini ? 'Journée terminée' : 'Terminer la journée'}
     </button>)
 }
@@ -438,6 +451,7 @@ const versQui = (apercu) => (apercu?.wa_url ? 'Au client, par WhatsApp. Rien ne 
 export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTerminee, onCompleter }) {
   // Brouillon par arrêt et par jour : Retour ou rechargement ne le perd pas.
   const cleMot = `taqinor.fin-mot.${stop.id}`
+  const aide = useAideTerrain()
   const jourMot = date ?? todayLocalIso()
   const [saisie, setNote] = useState(() => {
     const b = lireGarde(cleMot)
@@ -483,6 +497,8 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
   const motsGardes = saisies.photos.filter((o) => o.op_type === BINARY_OPS.MOT_POUR_DEMAIN
     && String(o.meta?.intervention) === String(stop.id))
   const motEnFile = motsGardes.at(-1)
+  const photosEnFile = saisies.photos.filter((o) => o.op_type === BINARY_OPS.PHOTO_INTERVENTION && !o.serverError
+    && String(o.meta?.intervention) === String(stop.id)).length
   const b = vu.bilan_du_jour ?? {}
   // lot 3 (ACHT1517) — « Chantier nettoyé, photo prise » : la photo EST la preuve
   // (créneau `chantier_nettoye`). Clé absente = ligne omise ; faux = la photo se
@@ -508,6 +524,8 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
   const ckJour = b.checklist_jour
   const toutDuJour = ckJour?.faits > 0 && ckJour.faits === vu.checklist?.faits
   const motSeries = b.series_total != null && b.series_total <= 1 ? 'série relevée' : 'séries relevées'
+  const aEnvoyer = !b.series_en_file ? ''
+    : b.series_en_file === b.series_total ? ', à envoyer' : `, dont ${b.series_en_file} à envoyer`
   const jour = date ? new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(`${date}T12:00:00`)) : null
   const retourLe = heure(stop.retour_depot_le)
   // C8 (rejeu) — le statut « Terminée » est un SECOND enregistrement, que le
@@ -525,7 +543,10 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
   const jourIntermediaire = jc?.n > 0 && jc.n < jc.total
   const etat = etatJournee(stop)
   const ici = journeeTermineeIci(stop)
-  const nonTermineServeur = etat === 'retour' && !termine
+  const retourEnFile = saisies.ops.find((o) => o.op_type === FIELD_OPS.RETOUR
+    && String(o.payload?.intervention) === String(stop.id))
+  // C10 — retour gardé puis parti, journée relue : c'est l'état du serveur qui est dit.
+  const nonTermineServeur = etat === 'retour' && (!termine || (enFile && !retourEnFile && !!retourLe))
   const enSuspens = statutRefuse != null || nonTermineServeur
   const fini = !enSuspens && (termine || (etat === 'finie' && (!!retourLe || !!ici)))
   const motLaisse = useMotLaisse(stop, date, fini && !motGarde)
@@ -535,8 +556,6 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
   const retourOuvert = ecritureOuverte(stop, 'retour')
   const motSeul = fini || enSuspens || !retourOuvert
   const motAEnvoyer = motSeul && !!note.trim()
-  const retourEnFile = saisies.ops.find((o) => o.op_type === FIELD_OPS.RETOUR
-    && String(o.payload?.intervention) === String(stop.id))
   const enAttente = !!retourEnFile || (enFile && !retourLe)
   const [maintenant] = useState(() => Date.now())
   // Avant le retour, la durée n'est pas servie : temps écoulé depuis l'arrivée, ce jour seulement.
@@ -678,6 +697,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
           </span>
         </div>
         {jour && <span className="ch-fin__jour">{jour}</span>}
+        <BoutonAide donnees={aide} />
       </header>
 
       <main className="ch-fin__corps">
@@ -712,8 +732,8 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
             <Ligne fait={b.series_total > 0 && stop.series?.total != null}
               vide={b.series_total > 0 ? 'total à renseigner' : 'aucune série relevée'}>
               {stop.series?.total != null
-                ? <>Au total : <strong>{b.series_total ?? A_RENSEIGNER}</strong> {motSeries} sur <strong>{stop.series.total}</strong></>
-                : <><strong>{b.series_total ?? A_RENSEIGNER}</strong> {motSeries} · total <strong>{A_RENSEIGNER}</strong></>}
+                ? <>Au total : <strong>{b.series_total ?? A_RENSEIGNER}</strong> {motSeries} sur <strong>{stop.series.total}</strong>{aEnvoyer}</>
+                : <><strong>{b.series_total ?? A_RENSEIGNER}</strong> {motSeries}{aEnvoyer} · total <strong>{A_RENSEIGNER}</strong></>}
             </Ligne>
             {b.chantier_nettoye != null && (nettoye || ecritureOuverte(stop, 'ajouter_photo')) && (
               <Ligne fait={nettoye}>
@@ -731,7 +751,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
           </ul>
         </section>
 
-        <PourLeClient interventionId={stop.id} choixGarde={choixGarde} onRetenues={setPhotosRetenues} />
+        <PourLeClient interventionId={stop.id} choixGarde={choixGarde} photosEnFile={photosEnFile} onRetenues={setPhotosRetenues} />
 
         <CarteMot refCarte={carteMot} ouvert={motOuvert} note={note} setNote={setNote} busy={busy}
           lecture={fini && !refus && !refusMot && !motAEnvoyer} motGarde={motGarde} motConnu={motConnu} motLaisse={motLaisse}

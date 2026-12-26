@@ -24,6 +24,17 @@
   {
    "args": [],
    "kwargs": {
+    "db_default": false,
+    "default": false,
+    "editable": false,
+    "verbose_name": "Fiche d'exemple"
+   },
+   "nom": "exemple",
+   "type": "BooleanField"
+  },
+  {
+   "args": [],
+   "kwargs": {
     "blank": true,
     "null": true,
     "on_delete": "callable:CASCADE",

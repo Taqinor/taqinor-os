@@ -13,7 +13,6 @@ from core.entite_scoping import EntiteScopeMixin
 from core.mixins import TenantMixin
 from core.viewsets import CompanyScopedModelViewSet
 from apps.core.destroy_mixins import UsageGuardedDestroyMixin
-from authentication.scoping import scope_queryset
 from .params_requete import (
     CORPS_NOTER_JSON, CORPS_NOTER_MULTIPART, CORPS_REORDER_VUE, CORPS_RESOUDRE_GPS, CORPS_VILLE_STATUT,
     NOTER_REPERE, PARAMETRES_MENU, RESOUDRE_GPS_REPERE, booleen_param, corps_lu, corps_objet, liste_ids,
@@ -27,7 +26,9 @@ from .serializers import (
     CanalSerializer, _tag_en_usage, _motif_en_usage, SiteProfileSerializer,
     WebsiteLeadPayloadSerializer, SavedViewSerializer,
 )
-from .actions_crud import READ_ACTIONS, WRITE_ACTIONS, _PorteeEnfantsMixin
+from .exemple_prise_en_main import refuser_champs_figes, refuser_piece_exemple
+from .exemple_views import ExempleDuLead, _leads_avec_jointures
+from .actions_crud import READ_ACTIONS, WRITE_ACTIONS, _PorteeEnfantsMixin, _RepliIsAdminMixin
 from .leads_views import LeadIntakeActionsMixin
 from .clients_views import LeadClientsActionsMixin, _RechercheSansPii
 from .visites_views import LeadVisitesActionsMixin
@@ -35,7 +36,7 @@ from .devis_views import LeadDevisActionsMixin
 from .cadence_views import (
     DateRappelPubliee, LeadCadenceActionsMixin, MOTIF_HEURE_RAPPEL, _best_effort,
     _geste_atomique, _parse_rappel, rappel_saisi)
-from . import activity, lead_devis_payload, stages
+from . import activity, stages
 from .fiche_bulk import BULK_ACTIONS  # SPL3 (main) : déplacé de services ; ENF6 l'expose au schéma
 from . import schema_docs as sd
 from authentication.permissions import (
@@ -119,19 +120,8 @@ def assignable_users(request):
     return Response([ligne_assignable(u) for u in qs])  # ACHT1504 — nom servi
 
 
-class _RepliIsAdminMixin:
-    """SPL75 — fin de la chaîne des ``get_permissions`` coopératifs de
-    LeadViewSet : toute action qu'aucun mixin ni LeadViewSet ne garde
-    retombe sur ``[IsAdminRole()]`` (repli final, prouvé par l'action
-    absente du golden SPL70). Placé AVANT ``EntiteScopeMixin`` dans les
-    bases."""
-
-    def get_permissions(self):
-        return [IsAdminRole()]
-
-
 @extend_schema_view(list=extend_schema(parameters=[sd.param('stage'), sd.param('source'), sd.P_ARCHIVED, sd.P_ENTITE]))
-class LeadViewSet(LeadCadenceActionsMixin, LeadIntakeActionsMixin,
+class LeadViewSet(ExempleDuLead, LeadCadenceActionsMixin, LeadIntakeActionsMixin,
                   LeadClientsActionsMixin, LeadVisitesActionsMixin,
                   LeadDevisActionsMixin, _RepliIsAdminMixin, EntiteScopeMixin,
                   CompanyScopedModelViewSet):
@@ -152,9 +142,7 @@ class LeadViewSet(LeadCadenceActionsMixin, LeadIntakeActionsMixin,
     # ``updated_by.username`` / ``archived_by.username``, donc une requête
     # ``authentication_customuser`` PAR LEAD sans elles (mesuré le 02/11/2026 :
     # 155 des 177 requêtes d'une page de 200 leads).
-    queryset = Lead.objects.select_related(
-        'owner', 'client', 'updated_by', 'archived_by').prefetch_related(
-        *lead_devis_payload.prefetch_devis_liste_leads()).all()
+    queryset = _leads_avec_jointures()
     serializer_class = LeadSerializer
     # VTA4 (12/09/2026) — la frontière « pas d'accès CRM » est SERVEUR : la
     # liste/lecture des leads exige désormais le code fin `crm_voir`. Sans
@@ -312,11 +300,8 @@ class LeadViewSet(LeadCadenceActionsMixin, LeadIntakeActionsMixin,
         return out
 
     def get_queryset(self):
-        qs = super().get_queryset()
-        # Portée de visibilité (Feature F) : un rôle restreint ne voit que ses
-        # leads (responsable). 'all' → inchangé. Un utilisateur voit toujours
-        # ses propres leads (son id est inclus dans la portée).
-        qs = scope_queryset(qs, self.request.user, ['owner'])
+        # PEM21 — société puis portée, sauf quand SA fiche d'exemple est ouverte.
+        qs = self.portee_des_leads(super().get_queryset)
         # Optional filters: ?stage=NEW  &  ?source=odoo_import_test
         stage = self.request.query_params.get('stage')
         source = self.request.query_params.get('source')
@@ -511,6 +496,7 @@ class LeadViewSet(LeadCadenceActionsMixin, LeadIntakeActionsMixin,
         # Snapshot avant écriture pour journaliser ancien → nouveau.
         old = Lead.objects.get(pk=serializer.instance.pk)
         instance = serializer.instance
+        refuser_champs_figes(old, serializer.validated_data)  # PEM21
 
         # ALEA29 — un PATCH SANS changement réel (corps vide ou valeurs
         # identiques) n’écrit rien : ni date_modification ni updated_by
@@ -735,7 +721,7 @@ class LeadViewSet(LeadCadenceActionsMixin, LeadIntakeActionsMixin,
                                                           'OPTIONS')
                     else 'crm_modifier')
             return [HasPermissionOrLegacy(code)()]
-        elif self.action in ('epingler', 'desepingler'):
+        elif self.action in ('epingler', 'desepingler', 'whatsapp_ouvert'):
             # VX199 — fusion / conversion de lead : permission ERP FINE
             # (crm_modifier), pas le grossier IsResponsableOrAdmin. get_permissions
             # PRIME sur le permission_classes de l'@action, donc la garde fine
@@ -1270,6 +1256,7 @@ class LeadViewSet(LeadCadenceActionsMixin, LeadIntakeActionsMixin,
         lead = self.get_object()
         body = texte_verifie(request, 'body')
         file = request.FILES.get('file')
+        refuser_piece_exemple(lead, file)  # PEM21 — aucune vraie pièce
         if not body and not file:
             return Response({'body': 'Note vide.'},
                             status=status.HTTP_400_BAD_REQUEST)

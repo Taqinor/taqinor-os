@@ -695,6 +695,7 @@
     }
   ],
   "noms_publics": [
+    "GESTES_EXEMPLE",
     "_allowed_methods",
     "_avec_idempotence",
     "_creer_atomique",
@@ -724,6 +725,7 @@
     "atomic",
     "authentication_classes",
     "auto",
+    "avec_exemple",
     "avenant_demander_signature",
     "check_object_permissions",
     "check_permissions",
@@ -791,6 +793,7 @@
     "initial",
     "initialize_request",
     "layout",
+    "lead_de_la_route",
     "lecture_client",
     "lignes_assistant",
     "list",
@@ -804,6 +807,7 @@
     "offres_tailles_config",
     "offres_tailles_regenerer",
     "options",
+    "ouvrir_exemple",
     "override_regenerer",
     "overrides",
     "paginate_queryset",

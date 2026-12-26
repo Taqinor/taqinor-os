@@ -115,6 +115,7 @@ NON_APPLICABLES_DETAIL_LEAD = {
     'questionnaire_lien': 'lien public du lead de l’URL (aucun id du corps)',
     'recontact': 'rouvre le seul lead de l’URL (get_object borné), aucun id du corps',
     'salle_vente_analytics_view': 'analytique des salles du lead de l’URL',
+    'whatsapp_ouvert': 'journalise une ouverture sur la fiche d’exemple de l’URL, sans corps',
     'whatsapp_devis': 'envoi externe (WhatsApp) du devis du lead de l’URL',
     'whatsapp_devis_apercu': 'aperçu du message du devis du lead de l’URL',
 }

@@ -26,7 +26,7 @@ vi.mock('../../../api/installationsApi', () => ({
   },
 }))
 vi.mock('../offline/fieldOutbox', () => ({
-  FIELD_OPS: { RETOUR: 'intervention.retour' },
+  FIELD_OPS: { RETOUR: 'intervention.retour', SERIAL: 'intervention.serial' },
   BINARY_OPS: { PHOTO_INTERVENTION: 'intervention.photo', CHOIX_PHOTOS_CLIENT: 'intervention.photos_client', MOT_POUR_DEMAIN: 'intervention.mot_demain' },
   laisserMot: async ({ chantier, corps, cle }) => (await import('../../../api/installationsApi')).default.noterMuet(chantier, corps, cle),
   filerMot: vi.fn(() => Promise.resolve()),
@@ -233,6 +233,15 @@ describe('FinDeJournee (ACHT1361)', () => {
     expect(screen.getByRole('button', { name: 'Ouvrir la liste de préparation' })).toBeInTheDocument()
   })
 
+  it('K5c — réseau coupé : « Terminer l’intervention » est grisé et expliqué avant le geste', () => {
+    const reseau = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    const stop = { ...dernierJour(arret('exemple')), statut: 'a_preparer', retour_depot_le: '2026-12-18T17:30:00Z', journee_terminee_le: '2026-12-18T17:30:00Z' }
+    render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} onTerminee={vi.fn()} />)
+    expect(screen.getByRole('button', { name: /Terminer l’intervention/ })).toBeDisabled()
+    expect(screen.getByText('Terminer l’intervention demande du réseau.')).toBeInTheDocument()
+    reseau.mockRestore()
+  })
+
   it('NEUF-C — jour intermédiaire (N < M) : retour noté, « Terminée » jamais tenté, aucun refus', async () => {
     const onTerminee = vi.fn().mockResolvedValue(null)
     const stop = arret('exemple')
@@ -310,6 +319,18 @@ describe('FinDeJournee (ACHT1361)', () => {
     expect(ligne).toHaveTextContent('Au total : 0 série relevée sur 17')
     expect(ligne).not.toHaveAttribute('data-fait')
     expect(within(ligne).getByRole('img', { name: 'aucune série relevée' })).toHaveClass('lucide-minus')
+  })
+
+  it.each([
+    ['rien n’était parti', 0, /Au total : 1 série relevée sur 17, à envoyer/],
+    ['deux déjà sur le serveur', 2, /Au total : 3 séries relevées sur 17, dont 1 à envoyer/],
+  ])('C09 — une série gardée sur le téléphone est comptée (%s)', async (_cas, envoyees, attendu) => {
+    const base = arret('exemple')
+    const stop = { ...base, series: { jour: envoyees, faits: envoyees, total: 17 }, bilan_du_jour: { ...base.bilan_du_jour, series_jour: envoyees, series_total: envoyees } }
+    file.ops = [{ client_op_id: 's1', op_type: 'intervention.serial', payload: { intervention: stop.id, numero_serie: 'SN-HL-0002' } }]
+    render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} />)
+    const auj = screen.getByRole('region', { name: "Aujourd'hui" })
+    await waitFor(() => expect(auj.textContent).toMatch(attendu))
   })
 
   it('lot 3 (ACHT1408 écart 5) — aucun rond vide : 0 relevé aujourd’hui : la ligne du total reste seule, sans ligne à part', () => {
@@ -810,6 +831,30 @@ describe('Fin de journée — terminer, rouvrir et recharger, file qui se vide',
       expect(await screen.findByText(/Journée terminée, envoyée/)).toBeInTheDocument()
     })
 
+    it('file vidée sur le même écran : la photo partie est relue et « pas Terminée » est dit (C10)', async () => {
+      const stop = arret({ jour_chantier: { n: 4, total: 4 } })
+      const lot = (photos) => ({ data: { intervention: stop.id, max: 3, peut_choisir: true, photos } })
+      installationsApi.getPhotosClient.mockResolvedValue(lot([]))
+      file.photos = [{ client_op_id: 'p1', op_type: 'intervention.photo', meta: { intervention: stop.id, slot: 'coffret' } }]
+      withOfflineFallback.mockImplementation(enFile(stop))
+      const ecran = ouvrir(stop)
+      await terminer()
+      await screen.findByText(/Journée terminée.*Gardé sur le téléphone/)
+      expect(screen.getByText(/Aucune photo prise aujourd’hui/)).toBeInTheDocument()
+
+      installationsApi.getPhotosClient.mockResolvedValue(lot([{ id: 1, url: '/p/1', creneau: 'coffret', etat: null }]))
+      await vider()
+      // La journée relue par le serveur : le retour y est, le statut n'a pas bougé.
+      ecran.rerender(
+        <ConfirmContext.Provider value={confirmer}>
+          <FinDeJournee stop={{ ...stop, retour_depot_le: MAINTENANT.toISOString() }} date={JOUR} onRetour={() => {}} />
+        </ConfirmContext.Provider>,
+      )
+      expect(await screen.findByRole('alert')).toHaveTextContent('L’intervention n’est pas passée à « Terminée »')
+      expect(screen.queryByText(/Journée terminée, envoyée/)).not.toBeInTheDocument()
+      await waitFor(() => expect(screen.queryByText(/Aucune photo prise aujourd’hui/)).not.toBeInTheDocument())
+    })
+
     it('brouillon : Retour ou rechargement le rend, un autre jour non', async () => {
       const stop = arret()
       ouvrir(stop).unmount()
@@ -1229,6 +1274,18 @@ describe('Fin de journée — photos, mot et pied sans réseau', () => {
       expect(corps).not.toContainElement(document.querySelector('.ch-fin__etat'))
     })
 
+    it('le nom du client tient sur deux lignes avant d’être coupé, ici et sur le chantier (C03)', () => {
+      const lire = (f) => readFileSync(`src/styles/chantiers/${f}`, 'utf8')
+      const regle = (css, selecteur) => css.split('}').find((r) => r.trim().split('{')[0].trim().endsWith(selecteur)) ?? ''
+      for (const bloc of [regle(lire('69-fin-de-journee.css'), '.chantiers-v2 .ch-fin__sous'),
+        regle(lire('68-sur-le-toit.css'), '.chantiers-v2 .ch-toit__titre strong')]) {
+        expect(bloc).toMatch(/-webkit-line-clamp: 2;/)
+        expect(bloc).not.toMatch(/nowrap/)
+      }
+      expect(regle(lire('68-sur-le-toit.css'), '.chantiers-v2 .ch-toit__titre small')).toMatch(/text-wrap: balance;/)
+      // À quatre lignes, le bandeau garde un air : le titre ne touche pas le bord de l’écran.
+      expect(regle(lire('68-sur-le-toit.css'), '.chantiers-v2 .ch-toit__tete')).toMatch(/padding: 4px 12px 4px 4px;/)
+    })
     it('la feuille : titre à x 70, corps à y 78, phrase du pied centrée sur 36 px', () => {
       const css = readFileSync('src/styles/chantiers/69-fin-de-journee.css', 'utf8')
       expect(css).toMatch(/\.ch-fin__entete \{\s*display: flex; align-items: center; gap: 6px/)

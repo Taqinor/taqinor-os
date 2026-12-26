@@ -7,12 +7,24 @@ Un module de propriétaire ne peut pas importer ``views.py`` : ce module
 neutre (qui n'importe aucune vue) porte donc ce que plusieurs d'entre eux
 lisent.
 """
+from authentication.permissions import IsAdminRole
 from authentication.scoping import scope_client_queryset
 
 from .models import Client
 
 
 READ_ACTIONS = ['list', 'retrieve']
+
+
+class _RepliIsAdminMixin:
+    """SPL75 — fin de la chaîne des ``get_permissions`` coopératifs de
+    LeadViewSet : toute action qu'aucun mixin ni LeadViewSet ne garde
+    retombe sur ``[IsAdminRole()]`` (repli final, prouvé par l'action
+    absente du golden SPL70). Placé AVANT ``EntiteScopeMixin`` dans les
+    bases."""
+
+    def get_permissions(self):
+        return [IsAdminRole()]
 
 
 class _PorteeEnfantsMixin:
