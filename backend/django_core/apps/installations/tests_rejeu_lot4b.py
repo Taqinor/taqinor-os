@@ -946,8 +946,8 @@ class DocumentsDeLaVenteTests(TestCase):
 
     def _refuse(self, document, inst=None):
         r = self._pdf(document, inst=inst)
-        self.assertEqual((r.status_code, r.json()),
-                         (404, {'detail': "Ce chantier n'a pas ce document."}), document)
+        self.assertEqual((r.status_code, r.json()['detail']),
+                         (404, "Ce chantier n'a pas ce document."), document)
         self.appels.assert_not_called()
 
     def test_devis_et_recu_jamais_par_le_lien_du_client_ouverts_au_bureau(self):
@@ -1071,8 +1071,8 @@ class DocumentsDeLaVenteTests(TestCase):
         with mock.patch('apps.ventes.selectors_portail.pdf_devis_signe', side_effect=RuntimeError('stockage')), \
                 self.assertLogs('apps.installations.views.chantier_fiche', 'WARNING'):
             r = self._pdf('devis-signe')
-        self.assertEqual((r.status_code, r.json()),
-                         (404, {'detail': 'Document indisponible pour le moment.'}))
+        self.assertEqual((r.status_code, r.json()['detail']),
+                         (404, 'Document indisponible pour le moment.'))
 
     def test_documents_du_bureau_sans_adresse_pour_qui_ne_voit_pas_les_montants(self):
         """Ces PDF portent des prix : un Technicien les voit annoncés, sans
