@@ -28,7 +28,7 @@ export default function CarteFichier({ brouillon, lues, pretes, aCorriger, occup
           <div className="dm-chiffres">
             <p><b>{lues}</b><span>{pluriel(lues, 'article lu', 'articles lus')}</span></p>
             <p className="dm-ok"><b>{pretes}</b><span><Icone nom="coche" taille={14} />{pluriel(pretes, 'prêt')}</span></p>
-            <p className="dm-manque"><b>{aCorriger}</b><span><Icone nom="alerte" taille={14} />à corriger</span></p>
+            <p className={aCorriger ? 'dm-manque' : undefined}><b>{aCorriger}</b><span>{aCorriger > 0 && <Icone nom="alerte" taille={14} />}à corriger</span></p>
           </div>
           <div className="dm-colonnes">
             <span>{compte(reconnues.length, 'colonne reconnue', 'colonnes reconnues')} : {reconnues.map((c) => CHAMPS[c] || c).join(', ')}.

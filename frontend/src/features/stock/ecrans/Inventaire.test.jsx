@@ -1,7 +1,7 @@
 // L'inventaire sur les échantillons du serveur (comptage_par_lieu, lieux_stock) : attendu caché avant la
 // saisie, raison par écart, application réservée à l'administrateur, zone absente quand rien n'est servi.
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import Inventaire from './Inventaire'
@@ -39,6 +39,7 @@ beforeEach(() => {
   lectures.produits.mockResolvedValue({ results: [] })
   lectures.journal.mockResolvedValue({ results: [] })
   ecrire.mockResolvedValue({})
+  lectures.aujourdhui.mockResolvedValue({})
 })
 
 describe('Inventaire', () => {
@@ -99,6 +100,90 @@ describe('Inventaire', () => {
     monter(true)
     expect(await screen.findByText(fin)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Appliquer|Termin/ })).toBeNull()
+  })
+
+  const finie = (patch) => ({ ...FEUILLE, lignes: [{ ...FEUILLE.lignes[0], ...patch }] })
+  const lectureAvec = (feuille) => lectures.comptage.mockResolvedValue(feuille)
+  const fin = () => ecrire.mock.calls.filter((c) => c[1].endsWith('/terminer/'))
+
+  it('B24 : tout compté, écart appliqué : « Terminer le comptage » une seule fois, puis la tuile est relue', async () => {
+    lectureAvec(finie({ applique_le: '2026-12-28T09:00:00+00:00' }))
+    ecrire.mockImplementation(async () => { lectureAvec({ ...finie({ applique_le: '2026-12-28T09:00:00+00:00' }), statut: 'termine' }); return {} })
+    monter()
+    const bouton = await screen.findByRole('button', { name: 'Terminer le comptage' })
+    const lus = lectures.lieux.mock.calls.length
+    fireEvent.click(bouton)
+    fireEvent.click(bouton)
+    expect(await screen.findByText('Comptage terminé.')).toBeInTheDocument()
+    expect(fin()).toHaveLength(1)
+    expect(fin()[0][1]).toContain(`sessions-comptage/${FEUILLE.id}/terminer/`)
+    await waitFor(() => expect(lectures.lieux.mock.calls.length).toBeGreaterThan(lus))
+  })
+
+  it('B24 : un écart pas appliqué est nommé et confirmé avant de terminer', async () => {
+    lectureAvec(finie({ raison: 'casse' }))
+    monter()
+    await userEvent.click(await screen.findByRole('button', { name: 'Terminer : 1 écart sera corrigé' }))
+    expect(fin()).toHaveLength(0)
+    const confirmation = screen.getByRole('group', { name: 'Confirmer la fin du comptage' })
+    expect(confirmation).toHaveTextContent(`En terminant, 1 écart sera corrigé dans le stock : ${FEUILLE.lignes[0].nom_court}`)
+    await userEvent.click(within(confirmation).getByRole('button', { name: 'Corriger et terminer' }))
+    expect(fin()).toHaveLength(1)
+  })
+
+  it('B24 : une ligne pas comptée ou une raison manquante : pas de « Terminer », et l’écran dit quoi', async () => {
+    lectureAvec(finie(PAS_COMPTEE))
+    const { unmount } = monter()
+    expect(await screen.findByText("Pour terminer le comptage, comptez l'article restant.")).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Terminer/ })).toBeNull()
+    unmount()
+    lectureAvec(finie({ raison: '' }))
+    monter()
+    expect(await screen.findByText('Pour terminer le comptage, choisissez la raison qui manque.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Terminer/ })).toBeNull()
+  })
+
+  it('B24 : « Compter un autre lieu » liste les lieux, « Reprendre » quand une feuille est ouverte', async () => {
+    const [un] = LIEUX.lieux
+    lectures.lieux.mockResolvedValue([1, 2].map((id) => ({ ...un, id, nom: `${un.nom} ${id}`, comptage_en_cours: { id: FEUILLE.id + id } })))
+    const place = document.body.appendChild(document.createElement('div'))
+    render(
+      <MemoryRouter initialEntries={['/stock/inventaire']}>
+        <ContexteStock.Provider value={{ telephone: false, placeSousTitre: null, placeAction: place, poserTitre: () => {} }}>
+          <Inventaire />
+        </ContexteStock.Provider>
+      </MemoryRouter>,
+    )
+    await userEvent.click(await within(place).findByRole('button', { name: 'Compter un autre lieu' }))
+    const choix = screen.getByRole('region', { name: 'Compter quel lieu ?' })
+    expect(within(choix).getAllByRole('button', { name: /^Reprendre/ })).toHaveLength(2)
+    place.remove()
+  })
+
+  it('B23 : un nombre refusé est dit en haut de la feuille et reste visible comme non enregistré', async () => {
+    lectureAvec(finie(PAS_COMPTEE))
+    ecrire.mockRejectedValue({ response: { status: 403, data: { detail: "Vous n'avez pas la permission." } } })
+    monter()
+    await userEvent.click(await screen.findByRole('button', { name: 'Compter le dernier ici' }))
+    const case_ = screen.getByRole('textbox', { name: /Quantité comptée/ })
+    await userEvent.type(case_, '31{Enter}')
+    const feuille = screen.getByRole('region', { name: /^Comptage :/ })
+    expect(await within(feuille).findByRole('alert')).toHaveTextContent(/Non enregistré.*31.*permission/)
+    await userEvent.click(screen.getByRole('button', { name: 'Fermer la saisie' }))
+    expect(screen.getByRole('textbox', { name: /Quantité comptée/ })).toHaveValue('31')
+    expect(screen.getByText('Non enregistré')).toBeInTheDocument()
+  })
+
+  it('« Appliquer » à réponse coupée : la feuille est relue', async () => {
+    lectureAvec(finie({ raison: 'casse' }))
+    ecrire.mockImplementation(async () => {
+      lectureAvec(finie({ raison: 'casse', applique_le: '2026-12-28T09:00:00+00:00' }))
+      throw new Error('réseau')
+    })
+    monter()
+    await userEvent.click(await screen.findByRole('button', { name: "Appliquer l'écart" }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: "Appliquer l'écart" })).toBeNull())
+    expect(screen.getByRole('alert')).toHaveTextContent("La réponse n'est pas arrivée")
   })
 
   it('montre le refus du serveur à côté des écarts', async () => {

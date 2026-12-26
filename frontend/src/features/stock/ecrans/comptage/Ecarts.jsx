@@ -48,7 +48,7 @@ function Mouvements({ produit, lieuId }) {
   )
 }
 
-function Ecart({ ligne, article, lieuId, onRaison }) {
+function Ecart({ ligne, article, lieuId, onRaison, refus }) {
   const ecart = ecartDe(ligne)
   const sens = sensDe(ecart)
   const unite = uniteDe(article)
@@ -75,6 +75,7 @@ function Ecart({ ligne, article, lieuId, onRaison }) {
           </div>
         ))}
       </div>
+      {refus && <p className="st-inv__refus" role="alert">{refus}</p>}
       <Mouvements produit={ligne.produit} lieuId={lieuId} />
     </article>
   )
@@ -82,11 +83,12 @@ function Ecart({ ligne, article, lieuId, onRaison }) {
 
 /* La colonne des écarts : une raison par écart, puis « Appliquer » pour qui en a le droit. */
 export default function Ecarts({ comptage }) {
-  const { session, lignes, article, choisirRaison, appliquer, refus, droitDAppliquer } = comptage
+  const { session, lignes, article, choisirRaison, appliquer, terminer, refusLignes, refusGeste, relire, droitDAppliquer } = comptage
   const admin = useIsAdmin()
   const peutAppliquer = droitDAppliquer ?? admin
   const [envoi, setEnvoi] = useState(false)
   const [fait, setFait] = useState(null)
+  const [confirme, setConfirme] = useState(false)
   // Les manques d'abord : c'est ce qui coûte.
   const ecarts = aAppliquer(lignes).sort((a, b) => ecartDe(a) - ecartDe(b))
   const sansRaison = ecarts.filter((l) => !l.raison).length
@@ -98,6 +100,26 @@ export default function Ecarts({ comptage }) {
   const valider = async () => {
     setEnvoi(true)
     if (await appliquer(ecarts.map((l) => l.id))) setFait(ecarts.length)
+    setEnvoi(false)
+  }
+
+  /* Terminer ferme la feuille, et le serveur corrige alors tout écart pas encore appliqué : jamais sans le
+     nommer d'abord. Rien n'est proposé tant qu'un article n'est pas compté ou qu'un nombre attend le réseau. */
+  const fini = session.statut === 'termine'
+  const enAttente = lignes.some((l) => l.enAttente)
+  const pret = !fini && lignes.length > 0 && restants === 0 && inconnus === 0 && !enAttente && sansRaison === 0
+  let manque = null
+  if (peutAppliquer && !fini && lignes.length) {
+    if (restants > 0) manque = ecarts.length ? null : `Pour terminer le comptage, comptez ${restants === 1 ? "l'article restant" : `les ${restants} articles restants`}.`
+    else if (inconnus > 0 || enAttente) manque = 'Pour terminer le comptage, attendez que les nombres soient envoyés.'
+    else if (sansRaison > 0) manque = `Pour terminer le comptage, choisissez ${sansRaison === 1 ? 'la raison qui manque' : `les ${sansRaison} raisons qui manquent`}.`
+  }
+  const nommes = ecarts.map((l, i) => `${enPhrase(nomDit(article(l), l), i)} ${signe(ecartDe(l), uniteDe(article(l)))}`).join(', ')
+  const corriges = ecarts.length === 1 ? '1 écart sera corrigé' : `${ecarts.length} écarts seront corrigés`
+  const clore = async () => {
+    setEnvoi(true)
+    await terminer()
+    setConfirme(false)
     setEnvoi(false)
   }
 
@@ -114,8 +136,11 @@ export default function Ecarts({ comptage }) {
         <h2>{titre}</h2>
         {sousTitre && <span>{sousTitre}</span>}
       </div>
-      {ecarts.map((l) => <Ecart key={l.id} ligne={l} article={article(l)} lieuId={session.emplacement} onRaison={choisirRaison} />)}
-      {refus && <p className="st-inv__refus" role="alert">{refus}</p>}
+      {ecarts.map((l) => (
+        <Ecart key={l.id} ligne={l} article={article(l)} lieuId={session.emplacement} onRaison={choisirRaison}
+          refus={refusLignes[l.id]?.sur === 'raison' ? refusLignes[l.id].texte : null} />
+      ))}
+      {refusGeste && <p className="st-inv__refus" role="alert">{refusGeste}</p>}
       {fait && !ecarts.length && <p className="st-inv__fait" role="status">{`Enregistré, ${compte(fait, 'article corrigé', 'articles corrigés')}`}</p>}
       {ecarts.length > 0 && peutAppliquer && (
         <button type="button" className="st-bouton st-bouton--or st-inv__appliquer" disabled={sansRaison > 0 || envoi} onClick={valider}>
@@ -123,14 +148,29 @@ export default function Ecarts({ comptage }) {
         </button>
       )}
       {ecarts.length > 0 && !peutAppliquer && droitDAppliquer !== false && <p className="st-inv__legende">Un administrateur applique les écarts.</p>}
-      {droitDAppliquer === false && lignes.length > 0 && restants === 0
+      {fini && <p className="st-inv__fait" role="status">Comptage terminé.</p>}
+      {droitDAppliquer === false && !fini && lignes.length > 0 && restants === 0
         && <p className="st-inv__fait" role="status">Comptage fini : le gérant valide les écarts.</p>}
       {inconnus > 0 && <p className="st-inv__legende">{`${compte(inconnus, 'écart à calculer', 'écarts à calculer')} au retour du réseau.`}</p>}
-      {(ecarts.length > 0 || restants > 0) && (
+      {!fini && (ecarts.length > 0 || restants > 0) && (
         <p className="st-inv__legende">
-          {ecarts.length > 0 && <>{`${ecarts.map((l, i) => `${enPhrase(nomDit(article(l), l), i)} ${signe(ecartDe(l), uniteDe(article(l)))}`).join(', ')}.`}<br /></>}
+          {ecarts.length > 0 && <>{`${nommes}.`}<br /></>}
           {restants === 1 ? "L'article pas encore compté ne change pas." : restants > 1 ? `Les ${restants} articles pas encore comptés ne changent pas.` : null}
         </p>
+      )}
+      {manque && <p className="st-inv__legende">{manque}</p>}
+      {pret && peutAppliquer && !confirme && (
+        <button type="button" className={`st-bouton ${ecarts.length ? 'st-bouton--contour' : 'st-bouton--or'} st-inv__appliquer`} disabled={envoi}
+          onClick={() => { if (!ecarts.length) return clore(); setConfirme(true); relire() }}>
+          {ecarts.length ? `Terminer : ${corriges}` : 'Terminer le comptage'}
+        </button>
+      )}
+      {pret && peutAppliquer && confirme && ecarts.length > 0 && (
+        <div className="st-inv__confirme" role="group" aria-label="Confirmer la fin du comptage">
+          <p>{`En terminant, ${corriges} dans le stock : ${nommes}.`}</p>
+          <button type="button" className="st-bouton st-bouton--or st-inv__appliquer" disabled={envoi} onClick={clore}>Corriger et terminer</button>
+          <button type="button" className="st-bouton st-bouton--lien" disabled={envoi} onClick={() => setConfirme(false)}>Annuler</button>
+        </div>
       )}
     </aside>
   )

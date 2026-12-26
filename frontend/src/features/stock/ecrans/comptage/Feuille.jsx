@@ -33,12 +33,12 @@ function Etat({ ligne, ecart }) {
 
 /* La feuille d'un comptage : une ligne par article, l'attendu caché tant que l'article n'est pas compté. */
 export default function Feuille({ comptage }) {
-  const { session, lignes, article, saisir, conflit, prendre, garderLAutre } = comptage
+  const { session, lignes, article, saisir, conflit, prendre, garderLAutre, refusLignes, oublierRefus } = comptage
   const [tri, setTri] = useState(null)
   const [saisie, setSaisie] = useState(false)
   const [frappes, setFrappes] = useState({})
   const [recomptes, setRecomptes] = useState({})
-  const fermer = (id) => { setRecomptes((r) => sans(r, id)); setFrappes((f) => sans(f, id)) }
+  const fermer = (id) => { oublierRefus(id); setRecomptes((r) => sans(r, id)); setFrappes((f) => sans(f, id)) }
   // La question tranchée ferme la case et jette la frappe : sinon sa perte de focus la renverrait sans rien demander.
   const trancher = (choix) => { fermer(conflit.ligne.id); choix() }
   const { total, comptes } = compteurs(lignes)
@@ -95,6 +95,9 @@ export default function Feuille({ comptage }) {
           <button type="button" className="st-bouton st-bouton--contour" onClick={() => trancher(prendre)}>{`Prendre ${conflit.valeur}`}</button>
         </p>
       )}
+      {Object.entries(refusLignes).filter(([, r]) => r.sur === 'nombre').map(([id, r]) => (
+        <p key={id} className="st-inv__conflit" role="alert">{`Non enregistré : ${r.designation}, vous avez saisi ${r.saisi}. ${r.texte}`}</p>
+      ))}
       <div className="st-inv__colonnes">
         {colonnes.map(([cle, libelle]) => (
           <button key={cle} type="button" data-colonne={cle} aria-label={`Trier par ${libelle}`} aria-pressed={triPar === cle} onClick={() => setTri(cle)}>
@@ -110,7 +113,8 @@ export default function Feuille({ comptage }) {
             const p = article(l)
             const raison = ecart ? nomRaison(sensDe(ecart), l.raison) : null
             const unite = uniteDe(p)
-            const enCase = recomptes[l.id] || (!l.compte && saisie)
+            const nonEnregistre = refusLignes[l.id]?.sur === 'nombre' && frappes[l.id] !== undefined
+            const enCase = recomptes[l.id] || (!l.compte && saisie) || nonEnregistre
             const refus = refusee(frappes[l.id])
             return (
               <li key={l.id} data-ecart={ecart ? true : undefined} data-vide={!l.compte || undefined}>
@@ -126,7 +130,8 @@ export default function Feuille({ comptage }) {
                       onChange={(e) => setFrappes((f) => ({ ...f, [l.id]: e.target.value }))}
                       onKeyDown={(e) => { if (e.key === 'Enter') garder(l, e.currentTarget); if (e.key === 'Escape') fermer(l.id) }}
                       onBlur={() => { if (conflit?.ligne.id !== l.id) garder(l) }} />
-                    {refus ? <span className="st-inv__motif" role="alert">Un nombre entier seulement</span> : <span>Entrée pour garder</span>}
+                    {refus ? <span className="st-inv__motif" role="alert">Un nombre entier seulement</span>
+                      : nonEnregistre ? <span className="st-inv__motif">Non enregistré</span> : <span>Entrée pour garder</span>}
                   </span>
                 ) : l.compte ? (
                   <>

@@ -60,7 +60,7 @@ export default function CarteCorriger({ lignes, corriger, ecarter, incertain }) 
   return (
     <section className="st-carte dm-corriger" aria-label="Lignes à corriger">
       <header>
-        <h2><Icone nom="alerte" taille={20} />{lignes.length ? `${lignes.length} à corriger` : 'Rien à corriger'}</h2>
+        <h2>{lignes.length > 0 && <Icone nom="alerte" taille={20} />}{lignes.length ? `${lignes.length} à corriger` : 'Rien à corriger'}</h2>
         {lignes.length > 0 && <span>Corrigez ici, ou laissez-les pour plus tard.</span>}
       </header>
       {lignes.length > 0 && (
