@@ -240,6 +240,11 @@ describe('SerialsPanel — aide du scan (PEM37)', () => {
     const aide = await screen.findByRole('complementary', { name: 'Aide pour scanner' })
     const scan = screen.getByRole('button', { name: /^Scanner/ })
     expect(aide.compareDocumentPosition(scan) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // B14 — en HAUT de la liste (maquette TelGeste), jamais entre deux champs du relevé.
+    const composant = screen.getByRole('combobox', { name: 'Composant' })
+    expect(aide.compareDocumentPosition(composant) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const compte = screen.queryByTestId('serials-progression')
+    if (compte) expect(aide.compareDocumentPosition(compte) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(aide.textContent).toContain('Sans réseau, c’est gardé sur le téléphone.')
     await user.type(screen.getByLabelText('N° de série'), 'CS710-0003')
     await user.click(screen.getByRole('button', { name: /Ajouter le relevé/ }))

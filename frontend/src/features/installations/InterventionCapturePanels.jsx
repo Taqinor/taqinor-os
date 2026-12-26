@@ -180,8 +180,8 @@ export function useSuppressionAvecMotif(supprimer, apres) {
   return { busy, champ, remove: (cible) => envoyer(cible, '') }
 }
 
-/* PEM37 — l'aide du scan, dans le flux au-dessus de « Scanner » : elle ne recouvre ni le
-   viseur ni les envois en attente ; le premier numéro enregistré la replie. */
+/* PEM37 — l'aide du scan, dans le flux en tête de la liste (au-dessus de « Scanner ») : elle ne
+   recouvre ni le viseur ni les envois en attente ; le premier numéro enregistré la replie. */
 function AideScan({ replie, enAttente }) {
   const moi = usePriseEnMain(useFonctionAllumee() ? undefined : null)
   const [ferme, setFerme] = useState(false)
@@ -383,6 +383,8 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
   return (
     <ErrorBoundary>
     <div className="flex flex-col gap-3 py-2 text-sm">
+      {/* B14 — l'aide du scan en HAUT de la liste, jamais entre deux champs du relevé. */}
+      {peutAjouter && <AideScan replie={aNote} enAttente={aEnvoyer.length} />}
       {echec && (
         <div role="status" className="flex flex-col gap-1 rounded border border-border p-2 text-[13px]">
           <span className="font-medium">Numéros de série non chargés.</span>
@@ -445,7 +447,6 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
             value={designation} onChange={(e) => setDesignation(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (!busy) add() } }} />
         )}
-        <AideScan replie={aNote} enAttente={aEnvoyer.length} />
         <Button type="button" size="lg" variant="secondary" data-aide="geste-scanner-series" onClick={ouvrirScanner}>
           <ScanLine className="size-5" aria-hidden="true" /> Scanner
         </Button>
