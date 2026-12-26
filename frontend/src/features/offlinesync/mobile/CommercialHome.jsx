@@ -189,10 +189,13 @@ export default function CommercialHome() {
       </Button>
 
       {/* L'action principale du jour reste sous le pouce (maquette `TelCommercial`). */}
+      {/* La réserve basse de la coquille reste sous le pied collant : on la masque. */}
       {accorde && (
-        <Link to="/crm/relances" className="sticky bottom-20 z-10 flex h-[52px] items-center justify-center rounded-2xl bg-[#e2b54a] text-[17px] font-bold text-[#0c1335] no-underline shadow-[0_8px_20px_rgba(201,154,43,0.38)]">
-          Ouvrir ma file du jour
-        </Link>
+        <div className="sticky bottom-0 z-10 -mx-3 bg-background px-3 py-3 after:absolute after:inset-x-0 after:top-full after:h-24 after:bg-background after:content-['']">
+          <Link to="/crm/relances" className="flex h-[52px] items-center justify-center rounded-2xl bg-[#e2b54a] text-[17px] font-bold text-[#0c1335] no-underline shadow-[0_8px_20px_rgba(201,154,43,0.38)]">
+            Ouvrir ma file du jour
+          </Link>
+        </div>
       )}
     </div>
   )
