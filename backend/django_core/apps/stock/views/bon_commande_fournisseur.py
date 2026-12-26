@@ -153,7 +153,10 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
         if bc.statut == BonCommandeFournisseur.Statut.BROUILLON:
             bc.statut = BonCommandeFournisseur.Statut.ENVOYE
             bc.date_envoi = aujourd_hui_local()
-            bc.save(update_fields=['statut', 'date_envoi'])
+            # REV6A-02 — la liste et la fiche lisent la date de commande : sans
+            # date saisie, c'est le jour de l'envoi ; une date saisie reste.
+            bc.date_commande = bc.date_commande or bc.date_envoi
+            bc.save(update_fields=['statut', 'date_envoi', 'date_commande'])
             if bc.chantier_origine_id:
                 from apps.installations.services import (
                     avancer_materiel_commande_si_couvert,
