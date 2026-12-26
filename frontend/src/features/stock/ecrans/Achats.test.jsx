@@ -431,7 +431,7 @@ describe('Achats', () => {
     expect(screen.queryByText(/Pas partie/)).toBeNull()
     expect(screen.queryByRole('button', { name: /Réessayer|Renvoyer/ })).toBeNull()
     expect(appels('envoyer-email/')).toHaveLength(1)
-    expect(ou()).toBe('')
+    await waitFor(() => expect(ou()).toBe(''))
   })
 
   it('B2 : réponse perdue, bon encore en brouillon : on ne sait pas, et renvoyer se demande, même clé', async () => {
