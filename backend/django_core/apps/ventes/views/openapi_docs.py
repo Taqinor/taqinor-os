@@ -128,14 +128,17 @@ WhatsappResponse = _ser('DevisWhatsappResponse', {
     'devis_statut': s.CharField(),
 })
 WhatsappPreviewResponse = _ser('DevisWhatsappPreviewResponse', {
-    'wa_url': s.CharField(),
+    'wa_url': s.CharField(allow_null=True),
     'phone': s.CharField(),
     'message': s.CharField(),
-    'url': s.CharField(),
+    'url': s.CharField(allow_null=True),  # PEM — null : devis d'exemple
     'message_relance': s.CharField(),  # AMSG37 — gabarit `relance_devis` rendu
     'devis_statut': s.CharField(),
     'preview': s.BooleanField(),
     'gamme': s.DictField(allow_null=True),
+})
+EnvoiExempleResponse = _ser('DevisEnvoiExempleResponse', {
+    'devis_statut': s.CharField(),
 })
 
 PdfPartageResponse = _ser('DevisPdfPartageResponse', {

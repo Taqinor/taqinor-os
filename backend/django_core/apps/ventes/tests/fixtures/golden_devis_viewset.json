@@ -264,6 +264,15 @@
       ]
     },
     {
+      "nom": "envoyer_exemple",
+      "url_path": "envoyer-exemple",
+      "url_name": "envoyer-exemple",
+      "detail": true,
+      "methodes": [
+        "post"
+      ]
+    },
+    {
       "nom": "etat_pdf",
       "url_path": "etat-pdf",
       "url_name": "etat-pdf",
@@ -701,6 +710,7 @@
     "_creer_atomique",
     "_idempotency_endpoint",
     "_idempotency_key",
+    "_mes_exemples",
     "_offres_tailles_reponse",
     "_overrides_reponse",
     "_perform_update_tenant",
@@ -752,6 +762,7 @@
     "entite_field",
     "entite_inconnue_404",
     "envoyer_email",
+    "envoyer_exemple",
     "etat_pdf",
     "etude_params",
     "facturer",

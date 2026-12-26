@@ -88,6 +88,8 @@ OWNER_MODULE = {
         # Décision fondateur 08/10/2026 — dés-acceptation (lead sorti de
         # « Signé »), émetteur ventes/domain/cycle_vie.annuler_acceptation.
         'devis_acceptation_annulee',
+        # PEM — l'envoi à blanc d'un devis d'exemple (seul abonné : onboarding).
+        'devis_exemple_envoye',
     ],
     # SPL288 — stock / achats. ``reception_fournisseur_annulee`` (ASTK55,
     # postérieur au plan) suit son émetteur stock/services.py.
@@ -100,7 +102,8 @@ OWNER_MODULE = {
     # SPL289 — lead / visites (propriétaire lead).
     'lead': [
         'lead_erased', 'lead_created', 'visite_validee', 'visite_planifiee',
-        'visite_terminee', 'lead_stage_changed', 'deal_commission_due',
+        'visite_terminee', 'visite_exemple_terminee',
+        'lead_stage_changed', 'deal_commission_due',
         'appointment_effectue', 'salle_vente_signal_interet',
     ],
     # SPL289 — acquisition (émetteur crm/webhooks.py, D-EV-3).

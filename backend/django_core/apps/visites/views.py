@@ -27,11 +27,15 @@ from drf_spectacular.utils import (
 from rest_framework import serializers, status
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
+from rest_framework.permissions import SAFE_METHODS
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.crm.services import GESTE_REFUSE, OuvreMonExemple
 from authentication.permissions import HasPermissionOrLegacy
 from core.champs_stricts import MOTIF_SANS_NUL, ChaineStricte, entier_ou_400
+from core.conflit_etat import ConflitEtat
+from core.exemple_ouverture import lead_ouvert
 from core.openapi_erreurs import EXTENSION_CORPS_RESSERRE
 from core.openapi_operations import mots_operation
 from core.permissions import ScopedPermission, _user_has_or_legacy
@@ -115,6 +119,7 @@ _VISITE_CONTEXTE = inline_serializer('VisiteTerrainContexte', {
     'id': serializers.IntegerField(),
     'lead': serializers.IntegerField(allow_null=True),
     'commercial': serializers.JSONField(allow_null=True),
+    'exemple': serializers.BooleanField(),
     'statut': serializers.CharField(),
     'gabarit': serializers.CharField(),
     'date_prevue': serializers.CharField(allow_null=True),
@@ -391,8 +396,15 @@ class NotesVisiteSerializer(serializers.Serializer):
     retour_terrain = serializers.CharField(required=False, allow_blank=True)
 
 
-class VisiteTerrainViewSet(EcritureSansMentionMixin, CompanyScopedModelViewSet):
+class VisiteTerrainViewSet(OuvreMonExemple, EcritureSansMentionMixin,
+                           CompanyScopedModelViewSet):
     """Visites techniques terrain — CRUD + actions de terrain (VT2/VT3/VT9)."""
+
+    #: A3-08 — ce que l'employé fait sur la visite de SA fiche d'exemple ; ni
+    #: photo, ni signature, ni message, ni validation (409).
+    GESTES_EXEMPLE = frozenset({
+        'partial_update', 'mesures', 'demarrer_route', 'arriver',
+        'qualification', 'terminer'})
 
     queryset = VisiteTerrain.objects.select_related('lead', 'commercial').all()
     serializer_class = VisiteTerrainSerializer
@@ -501,7 +513,29 @@ class VisiteTerrainViewSet(EcritureSansMentionMixin, CompanyScopedModelViewSet):
                 services.supprimer_media(media)
             instance.delete()
 
+    def lead_de_la_route(self):
+        """Le lead d'exemple dont l'URL vise la visite, ou ``None``."""
+        pk = str(self.kwargs.get('pk'))
+        return VisiteTerrain._base_manager.filter(
+            pk=pk, company_id=self.request.user.company_id,
+            lead__exemple=True,
+        ).values_list('lead_id', flat=True).first() if pk.isdecimal() else None
+
+    def ouvrir_exemple(self, lead_id):
+        # En lecture, la fiche de la visite seule : ses messages au client et
+        # ses documents restent introuvables.
+        if self.request.method in SAFE_METHODS and self.action != 'retrieve':
+            return False
+        return super().ouvrir_exemple(lead_id)
+
     def get_queryset(self):
+        if lead_ouvert():
+            # Le droit vient d'être tranché par ``lead_ouvrable`` ; le queryset
+            # de classe, figé à l'import, exclut toujours l'exemple.
+            return VisiteTerrain.objects.select_related(
+                'lead', 'commercial').filter(
+                    company_id=self.request.user.company_id,
+                    lead_id=lead_ouvert())
         qs = super().get_queryset()
         if self.action == 'list':
             # ACVI82 — la LISTE seule : une action qui écrit puis relit
@@ -653,6 +687,10 @@ class VisiteTerrainViewSet(EcritureSansMentionMixin, CompanyScopedModelViewSet):
         if not isinstance(request.data, dict):
             raise ValidationError({'detail': 'Corps JSON de type objet attendu.'})
         visite = self.get_object()
+        if visite.lead.exemple and set(request.data) - {
+                'notes', 'retour_terrain'}:
+            # Une heure poserait un rendez-vous, un autre assigné la verrait.
+            raise ConflitEtat(GESTE_REFUSE)
         refus = self._refus_si_gelee(visite)
         if refus is not None:
             return refus
@@ -1003,6 +1041,9 @@ class VisiteTerrainViewSet(EcritureSansMentionMixin, CompanyScopedModelViewSet):
     @action(detail=True, methods=['post'], url_path='terminer')
     def terminer(self, request, pk=None):
         visite = self.get_object()
+        if visite.lead.exemple:
+            return self._agregat(
+                services.terminer_a_blanc(visite, request.user))
         refus = self._refus_si_gelee(visite)
         if refus is not None:
             return refus

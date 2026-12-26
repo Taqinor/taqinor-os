@@ -232,7 +232,8 @@ class GoldensStatiques(SimpleTestCase):
 #: ``selectors.contexte_visite_terrain`` — clés de premier niveau, dans
 #: l'ordre de construction de ``agregat`` (selectors.py::contexte_visite_terrain).
 CLES_CONTEXTE = [
-    'id', 'lead', 'commercial', 'statut', 'gabarit', 'date_prevue',
+    # K10 (correction nommée, 26/12/2026) — A3-08 ajoute « exemple ».
+    'id', 'lead', 'commercial', 'exemple', 'statut', 'gabarit', 'date_prevue',
     'date_realisee', 'notes', 'retour_terrain', 'modifiable',
     'raison_lecture_seule', 'photo_toit', 'checklist', 'mesures',
     'completude', 'client_panel', 'devis', 'en_route_le', 'arrivee_le',

@@ -10,6 +10,8 @@ temps d'UNE requête sur SA fiche, ``OuvreMonExemple`` la rouvre à ces
 gestionnaires — à elle seule, et seulement après un 404 : une vraie fiche ne
 coûte aucune requête de plus.
 """
+from decimal import Decimal
+
 from django.db import transaction
 from django.http import Http404
 
@@ -27,6 +29,9 @@ GESTE_REFUSE = (
 #: Ce qui dit que c'est un exemple, à qui il est et quel numéro il porte.
 CHAMPS_FIGES = ('nom', 'prenom', 'societe', 'telephone', 'whatsapp', 'email',
                 'owner', 'client', 'entite')
+#: Ce que « Devis auto » demande : la fiche le porte dès sa création.
+FICHE_COMPLETE = {'ville': 'Casablanca', 'facture_hiver': Decimal('900'),
+                  'type_installation': 'residentiel'}
 
 
 class OuvreMonExemple:
@@ -96,8 +101,8 @@ def lead_ouvrable(user, lead_id, *, lecture=False):
     if lead is None:
         return None
     if lead.owner_id == user.pk:
-        return leads_visibles(user, user.company, exemple=True).filter(
-            pk=lead_id).first()
+        return completer_exemple(leads_visibles(
+            user, user.company, exemple=True).filter(pk=lead_id).first())
     accord = accord_exemple(lead.owner) if lecture else None
     return lead if accord and accord.referent_id == user.pk else None
 
@@ -128,7 +133,20 @@ def refuser_piece_exemple(lead, fichier):
 def exemple_de(user):
     """La fiche d'exemple en cours de ``user`` (le lead), ou ``None``."""
     from .portee_selectors import leads_visibles
-    return leads_visibles(user, user.company, exemple=True).first()
+    return completer_exemple(
+        leads_visibles(user, user.company, exemple=True).first())
+
+
+def completer_exemple(lead):
+    """Comble les trous d'une fiche d'exemple créée avant qu'elle ne naisse
+    complète ; une valeur saisie reste. ``update`` : aucun signal ne part."""
+    trous = {champ: valeur for champ, valeur in FICHE_COMPLETE.items()
+             if lead is not None and getattr(lead, champ) in (None, '')}
+    if trous:
+        type(lead).all_objects.filter(pk=lead.pk, exemple=True).update(**trous)
+        for champ, valeur in trous.items():
+            setattr(lead, champ, valeur)
+    return lead
 
 
 def resume_exemple(lead):
@@ -197,7 +215,7 @@ def creer_exemple(user):
             code_parrainage=f'TQ-{client.pk}')
         lead, = Lead.all_objects.bulk_create([
             Lead(telephone=numero, whatsapp=numero, owner=user, client=client,
-                 **commun)])
+                 **FICHE_COMPLETE, **commun)])
         RelanceEtape.objects.bulk_create([RelanceEtape(
             company=user.company, lead=lead, due_date=aujourd_hui_local(),
             cadence=Cadence.GENERIQUE, ordre=1,

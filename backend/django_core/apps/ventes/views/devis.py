@@ -33,7 +33,9 @@ from authentication.permissions import (
 from apps.roles.permissions import (
     DroitDeLaGrille, droits_de_la_grille, is_portal_user, portal_scope_id,
 )
-from apps.crm.services import OuvreMonExemple  # PEM23
+from apps.crm.services import OuvreMonExemple, exemple_de  # PEM23
+from core.exemple_ouverture import fermee, ouvrir
+from core.numbering import PREFIXE_EXEMPLE
 from core.viewsets import CompanyScopedModelViewSet  # ARC5
 from ..gardes_lecture import LectureVentes  # ADVS23
 from core.pagination import OrdreTotalMixin  # ERR-FACTURES-LISTE-ORDRE-INSTABLE
@@ -74,6 +76,7 @@ CONCEVABLE = ['1', 'true']
 #: étude, calepinage), demandée par le seul dialogue « Signé » d'un lead.
 FORMES_LISTE = ['complete']
 ACTIFS = ['1']
+AVEC_EXEMPLE = ['1']
 #: T4-X4-005 — paramètres de la liste paginée par le serveur (DevisList.jsx).
 PARAMS_LISTE = [
     qstr('forme', enum=FORMES_LISTE,
@@ -85,6 +88,9 @@ PARAMS_LISTE = [
               "passée se lit « expire »)."),
     qstr('actifs', enum=ACTIFS, desc='« 1 » : masque les versions remplacées.'),
     qstr('auteurs', desc="Identifiants des auteurs, séparés par des virgules."),
+    qstr('avec_exemple', enum=AVEC_EXEMPLE,
+         desc="« 1 » : en tête de la première page, le devis de SA fiche "
+              "d'exemple, jamais compté dans « count »."),
 ]
 
 
@@ -263,7 +269,8 @@ class DevisViewSet(OuvreMonExemple, OrdreTotalMixin, DevisEditionActionsMixin,
     # n'envoie, ne facture, ni n'ouvre un lien client.
     GESTES_EXEMPLE = frozenset({
         'create', 'atomic', 'update', 'partial_update', 'replace_lines',
-        'etude_params', 'accepter', 'noter', 'auto', 'composition'})
+        'etude_params', 'accepter', 'noter', 'auto', 'composition',
+        'whatsapp_preview', 'envoyer_exemple'})
     queryset = Devis.all_objects.select_related(
         'client', 'created_by', 'lead', 'bon_commande', 'signature',
         'superseded_by', 'version_parent',
@@ -389,7 +396,24 @@ class DevisViewSet(OuvreMonExemple, OrdreTotalMixin, DevisEditionActionsMixin,
         ``retrieve`` ni les actions n'ouvrent ce bloc."""
         from ..horaire.productible_pose import lignes_de_la_page
         with lignes_de_la_page():
-            return super().list(request, *args, **kwargs)
+            rep = super().list(request, *args, **kwargs)
+            if (choix_requete(request, 'avec_exemple', AVEC_EXEMPLE)
+                    and request.query_params.get('page', '1') == '1'):
+                rep.data['results'] = [*self._mes_exemples(),
+                                       *rep.data['results']]
+            return rep
+
+    def _mes_exemples(self):
+        """Les devis de SA fiche d'exemple, aux mêmes filtres que la liste."""
+        lead = (None if is_portal_user(self.request.user)
+                else exemple_de(self.request.user))
+        if lead is None:
+            return []
+        with fermee():
+            ouvrir(lead)
+            qs = self.filter_queryset(self.get_queryset()).filter(
+                lead_id=lead.pk, reference__startswith=PREFIXE_EXEMPLE)
+            return self.get_serializer(qs[:20], many=True).data
 
     def filter_queryset(self, queryset):
         """T4-X4-005 — recherche, statut effectif, versions remplacées et

@@ -8,6 +8,7 @@ La preuve lisible dit la référence et le client, jamais un montant.
 from django.utils import timezone
 
 from apps.onboarding.registre_gestes import GestePriseEnMain, declarer
+from core.numbering import est_reference_exemple
 
 
 def _texte(devis):
@@ -43,6 +44,9 @@ def _pdf_vu(instance=None, kind=None, user=None, **kwargs):
 
 
 def _devis_envoye(devis=None, user=None, **kwargs):
+    if est_reference_exemple(getattr(devis, 'reference', '')):
+        # L'essai peut être refait : c'est ce geste-ci qui compte.
+        return _par_evenement(devis, user)
     return _par_evenement(devis, user, getattr(devis, 'date_envoi', None))
 
 
@@ -72,7 +76,8 @@ GESTES = declarer(
         droit='ventes_modifier', titre='Envoyer le devis',
         pourquoi='Le client peut décider, et ses relances sont prévues.',
         se_coche_quand='le devis part au client', chemin='/ventes/devis',
-        ancre='geste-envoyer-devis', preuve='evenement:devis_sent',
+        ancre='geste-envoyer-devis',
+        preuve='evenement:devis_sent,devis_exemple_envoye',
         lire=_devis_envoye, **_COMMUN),
     GestePriseEnMain(
         cle='noter_decision', palier='ensuite', ordre=1,

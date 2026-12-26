@@ -113,7 +113,7 @@ from .facturation import (
 from .devis import (
     devis_accepted, devis_acceptation_annulee, devis_sent, layout_finalise, devis_revise,
     devis_refused, devis_expired, document_pdf_generated, revision_abandonnee,
-    conception_recalculee,
+    conception_recalculee, devis_exemple_envoye,
 )
 from .stock import (
     reception_fournisseur_confirmee, reception_fournisseur_annulee, facture_fournisseur_creee,
@@ -124,7 +124,7 @@ from .stock import (
 from .lead import (
     lead_erased, lead_created, visite_validee, visite_planifiee, visite_terminee,
     lead_stage_changed, deal_commission_due, appointment_effectue, salle_vente_signal_interet,
-    lead_entrees_modifiees,
+    lead_entrees_modifiees, visite_exemple_terminee,
 )
 from .acquisition import (
     meta_lead_captured, lead_trace_toit_recu,
@@ -149,13 +149,15 @@ __all__ = [
     'btp_visa_approuve', 'btp_dgd_finalise', 'payment_captured', 'document_produit',
     'facture_paid', 'paiement_rejete', 'facture_emise', 'facture_payee', 'facture_annulee',
     'bon_commande_cree', 'paiement_enregistre', 'avoir_cree', 'avoir_annule', 'devis_accepted',
-    'devis_acceptation_annulee', 'devis_sent', 'layout_finalise', 'devis_revise', 'devis_refused',
+    'devis_acceptation_annulee', 'devis_sent', 'devis_exemple_envoye',
+    'layout_finalise', 'devis_revise', 'devis_refused',
     'devis_expired', 'document_pdf_generated', 'reception_fournisseur_confirmee',
     'reception_fournisseur_annulee', 'retour_fournisseur_valide', 'bon_commande_fournisseur_annule',
     'facture_fournisseur_creee',
     'paiement_fournisseur_enregistre', 'mouvement_stock_enregistre', 'produit_modifie',
     'demande_achat_approuvee', 'rfq_attribuee', 'lead_erased', 'lead_created', 'visite_validee',
     'visite_planifiee', 'visite_terminee', 'lead_stage_changed', 'deal_commission_due',
+    'visite_exemple_terminee',
     'appointment_effectue', 'salle_vente_signal_interet', 'meta_lead_captured',
     'lead_trace_toit_recu', 'intervention_completed', 'chantier_annule', 'chantier_receptionne',
     'ticket_resolu', 'equipement_remplace', 'calepinage_simule',

@@ -72,7 +72,7 @@ FIGEE = {
     'composition': RESP, 'conception_electrique': RESP,
     'contacter_superieur': RESP, 'convertir_en_bc': RESP,
     'design_context': RESP, 'dupliquer': RESP, 'dupliquer_variante': RESP,
-    'dupliquer_variante_gamme': RESP, 'envoyer_email': RESP,
+    'dupliquer_variante_gamme': RESP, 'envoyer_email': RESP, 'envoyer_exemple': RESP,
     'etude_params': RESP, 'from_layout': RESP, 'generer_facture': RESP,
     'generer_pdf': RESP, 'historique_configuration': RESP, 'layout': RESP,
     'lecture_client': RESP, 'lots': RESP, 'noter': RESP,

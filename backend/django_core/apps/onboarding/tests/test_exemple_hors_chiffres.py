@@ -23,7 +23,9 @@ from apps.ventes.domain.catalogue_events import (
     resynchroniser_devis_pour_produit)
 from apps.ventes.models import Devis, ShareLink
 from apps.ventes.utils.references import next_reference
+from apps.visites import selectors as visites
 from apps.visites.models import VisiteTerrain
+from apps.visites.selectors_tableau import INDICATEURS_TABLEAU
 
 #: Les chiffres servis, par app (préfixe ``/api/django/<app>/``).
 SORTIES = {app: chemins.split() for app, chemins in {
@@ -42,12 +44,18 @@ SORTIES = {app: chemins.split() for app, chemins in {
         balance-agee/''',
     'audit': 'stats/ analytics/',
     'adminops': 'health-score/ adoption/',
+    'visites': '''visites/ visites/resume/ visites/agenda/ visites/delais/
+        visites/charge/ ma-journee/?tous=1 tableau-de-bord/''',
 }.items()}
+#: Les listes derrière chaque chiffre du tableau des visites.
+SORTIES['visites'] += [
+    f'tableau-de-bord/liste/?indicateur={cle}' for cle in INDICATEURS_TABLEAU]
 #: Les listes et compteurs de travail de l'employé (cockpit, « Tâches »,
 #: rendez-vous, activités, notifications) : A-13.
 TRAVAIL = ('records/activities/ records/activities/mine/ '
            'records/activities/ma-file/ taches/aujourdhui/?tout=1 '
            'taches/badge/ crm/appointments/ notifications/notifications/ '
+           'visites/visites/ visites/visites/agenda/ visites/ma-journee/ '
            'notifications/attention-summary/').split()
 ATOMIC = '/api/django/ventes/devis/atomic/'
 
@@ -61,7 +69,9 @@ class HorsChiffresTests(SocleExemple):
         self.referent.is_superuser = True
         self.referent.save(update_fields=['is_superuser'])
         role = self.employe.role  # celui que l'API lit
-        role.permissions = [*role.permissions, 'ventes_valider', 'taches_voir']
+        role.permissions = [*role.permissions, 'ventes_valider', 'taches_voir',
+                            'visites_voir', 'visites_creer',
+                            'visites_modifier']
         role.save(update_fields=['permissions'])
         self.equipe = EquipeCommerciale.objects.create(
             company=self.company, nom='Équipe', responsable=self.referent)
@@ -193,9 +203,39 @@ class HorsChiffresTests(SocleExemple):
             resynchroniser_devis_pour_produit(
                 produit=self.produit, company=self.company,
                 champs={'prix_vente': ['500.00', '1000.00']}))
+        jour = timezone.localdate()
+        rendu['visites lues par les autres modules'] = (
+            visites.kpi_visites(self.company),
+            visites.visites_pour_calendrier(
+                self.company, jour - timedelta(days=30),
+                jour + timedelta(days=30), self.referent),
+            visites.brief_visites(self.referent, jour),
+            visites.ma_journee_du_commercial(
+                self.company, self.employe, aujourdhui=jour),
+            visites.visites_validees_sans_calepinage(
+                self.company, jour - timedelta(days=30)),
+            sorted(visites.lead_ids_visite_a_venir(
+                self.company.pk, jour), key=str))
         rendu['prochain numéro de devis'] = next_reference(
             Devis, 'DEV', self.company)
         return rendu
+
+    def a_blanc(self):
+        """Le devis d'exemple « envoyé », sa visite « faite », et une autre
+        encore à faire aujourd'hui."""
+        brouillon = Devis.all_objects.filter(
+            lead=self.lead, statut='brouillon').first()
+        a_faire, faite = (VisiteTerrain._base_manager.create(
+            company=self.company, lead=self.lead, commercial=self.employe,
+            date_prevue=timezone.localdate()) for _ in range(2))
+        for chemin in (f'ventes/devis/{brouillon.pk}/envoyer-exemple/',
+                       f'visites/visites/{faite.pk}/terminer/'):
+            rep = self.api.post(f'/api/django/{chemin}', {}, format='json')
+            self.assertEqual(rep.status_code, 200, rep.content)
+        for objet, statut in ((brouillon, 'envoye'), (faite, 'terminee'),
+                              (a_faire, 'brouillon')):
+            objet.refresh_from_db()
+            self.assertEqual(objet.statut, statut)
 
     def test_chaque_sortie_identique(self):
         self.instant = timezone.now()
@@ -217,6 +257,7 @@ class HorsChiffresTests(SocleExemple):
             # Ni activité ni rendez-vous ne naissent sur l'exemple.
             rep = self.api.post(chemin, corps, format='json')
             self.assertIn(rep.status_code, (400, 404, 409), rep.content)
+        self.a_blanc()
         apres = self.releve()
         for sortie in avant:
             with self.subTest(sortie=sortie):
