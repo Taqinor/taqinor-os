@@ -15,7 +15,7 @@ from django.db.models import F
 from django.utils import timezone
 
 from core.events import abonne_best_effort
-from core.feature_flags import module_actif
+from core.feature_flags import module_actif, modules_desactives
 from core.models import ModuleToggle
 
 from . import registre_gestes as registre
@@ -64,9 +64,10 @@ def accord_de(user):
 
 
 def masques_de(company):
-    """Clés des gestes que la société a masqués."""
+    """Clés à ne pas montrer : masquées, ou d'une fonction éteinte."""
     reglages = PriseEnMainReglages.objects.filter(company=company).first()
-    return set(reglages.gestes_masques) if reglages else set()
+    return registre.gestes_des_modules(modules_desactives(company)).union(
+        reglages.gestes_masques if reglages else ())
 
 
 def gestes_montres(user, masques):

@@ -1,7 +1,8 @@
-"""PEM5 — l'API de la « Prise en main » (contrat ``contract_samples/``).
+"""PEM5, PEM6 — l'API de la « Prise en main » (contrat ``contract_samples/``).
 
 L'employé lit ses gestes, signale l'ouverture d'un écran, replie sa carte.
-AUCUNE route ne coche un geste à sa demande (contrat K6).
+AUCUNE route ne coche un geste à sa demande (contrat K6). Le Directeur et le
+référent suivent, règlent et valident (``services_prise_en_main``).
 
 Interrupteur ``prise_en_main`` éteint, ou compte non accordé : ``moi/`` rend
 la réponse « non accordée » du contrat et toutes les autres routes répondent
@@ -12,15 +13,19 @@ from drf_spectacular.utils import (
     OpenApiResponse, extend_schema, inline_serializer,
 )
 from rest_framework import serializers as s
-from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.exceptions import (
+    NotFound, PermissionDenied, ValidationError,
+)
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from authentication.permissions import IsAnyRole
+from authentication.permissions import IsAdminOrResponsableTier, IsAnyRole
+from authentication.views import PeutGererComptes
 
 from . import preuves_prise_en_main as preuves
+from . import services_prise_en_main as services
 from .models import PriseEnMainAccord, PriseEnMainAvancement
-from .registre_gestes import PALIERS
+from .registre_gestes import CHAMPS_AFFICHES, PALIERS
 
 
 # ── Formes du contrat, fabriquées UNE fois (collision de schéma sinon) ──────
@@ -70,7 +75,8 @@ INTROUVABLE = OpenApiResponse(
 REFUS_400 = OpenApiResponse(
     _forme('Refus', {
         'detail': s.CharField(required=False),
-        'cle': s.ListField(child=s.CharField(), required=False)}),
+        **{champ: s.ListField(child=s.CharField(), required=False)
+           for champ in ('cle', 'referent', 'sait_deja', 'decision')}}),
     description='Corps invalide ; `detail` ou le champ en cause.')
 
 
@@ -93,7 +99,7 @@ class PriseEnMainView(APIView):
     def ma_reponse(self, accord):
         preuves.relire_les_faits(accord)
         return Response(preuves.prise_en_main_de(
-            accord, preuves.masques_de(accord.company_id)))
+            accord, preuves.masques_de(accord.company)))
 
 
 class MoiView(PriseEnMainView):
@@ -115,7 +121,7 @@ class OuverturesView(PriseEnMainView):
         corps = OuvertureSerializer(data=request.data)
         corps.is_valid(raise_exception=True)
         servis = {g.cle: g for g in preuves.gestes_montres(
-            accord.user, preuves.masques_de(accord.company_id))}
+            accord.user, preuves.masques_de(accord.company))}
         geste = servis.get(corps.validated_data['cle'])
         if geste is None:
             raise ValidationError({'cle': ["Ce geste n'est pas le vôtre."]})
@@ -131,3 +137,197 @@ class PlusTardView(PriseEnMainView):
         accord.plus_tard_le = timezone.now()
         accord.save(update_fields=['plus_tard_le', 'updated_at'])
         return self.ma_reponse(accord)
+
+
+# ── Le Directeur et le référent ────────────────────────────────────────────
+SUIVI_EMPLOYE = _forme('Employe', {
+    **_CHAMPS_MOI,
+    'employe': _forme('Compte', {
+        'id': s.IntegerField(), 'nom': s.CharField(), 'role': s.CharField(),
+        'telephone': s.CharField(), 'arrive_le': s.DateField()}),
+    'situation': s.ChoiceField(('en_cours', 'terminee', 'non_accordee')),
+    'a_aider': s.BooleanField(),
+    'blocage': _forme('Blocage', {
+        'geste': s.CharField(), 'jours': s.IntegerField(),
+        'ouvertures': s.IntegerField()}, allow_null=True),
+    'dernier_fait': _forme('DernierFait', {
+        'geste': s.CharField(), 'fait_le': s.DateTimeField(),
+        'preuve': s.CharField()}, allow_null=True),
+    'validation_possible': s.BooleanField(),
+    'validation_raison': s.CharField(allow_null=True)})
+SUIVI = _forme('Suivi', {
+    'en_cours': s.IntegerField(), 'a_aider': s.IntegerField(),
+    'employes': type(SUIVI_EMPLOYE)(many=True)})
+REGISTRE = _forme('Registre', {
+    'total': s.IntegerField(), 'en_service': s.IntegerField(),
+    'proposer_nouveaux_comptes': s.BooleanField(),
+    'gestes': _forme('GesteDuRegistre', {
+        **{champ: s.CharField() for champ in CHAMPS_AFFICHES},
+        'version': s.IntegerField(), 'ordre': s.IntegerField(),
+        'en_service': s.BooleanField(), 'masque': s.BooleanField()},
+        many=True)})
+REFUS_403 = OpenApiResponse(
+    _forme('Interdit', {'detail': s.CharField()}),
+    description="Ni le Directeur, ni le référent nommé, ou l'employé "
+                "lui-même.")
+_REPONSES = {200: SUIVI_EMPLOYE, 400: REFUS_400, 403: REFUS_403,
+             404: INTROUVABLE}
+
+
+def _mot(**options):
+    return s.CharField(max_length=500, allow_blank=True, **options)
+
+
+class AccordSerializer(s.Serializer):
+    """Accorder ou retirer ; un champ absent garde sa valeur."""
+    accorde = s.BooleanField()
+    profil = s.ChoiceField(
+        PriseEnMainAccord.PROFIL_CHOICES, allow_blank=True, required=False)
+    referent = s.IntegerField(allow_null=True, required=False)
+    sait_deja = s.ListField(
+        child=s.SlugField(max_length=60), required=False)
+    mot = _mot(required=False)
+
+
+class SaitDejaSerializer(OuvertureSerializer):
+    sait_deja = s.BooleanField(default=True)
+
+
+class MotSerializer(s.Serializer):
+    mot = _mot()
+
+
+class ValidationSerializer(s.Serializer):
+    """La réponse du référent, ou ``moi_meme`` pour le Directeur."""
+    decision = s.ChoiceField([
+        *PriseEnMainAccord.REPONSE_CHOICES,
+        (services.MOI_MEME, 'Valider moi-même')])
+    mot = _mot(required=False, default='')
+
+
+class ReglageSerializer(s.Serializer):
+    """Masquer ou afficher un geste ; proposer aux nouveaux comptes."""
+    cle = s.SlugField(max_length=60, required=False)
+    masque = s.BooleanField(required=False)
+    proposer_nouveaux_comptes = s.BooleanField(required=False)
+
+    def validate(self, attrs):
+        if not attrs or ('cle' in attrs) != ('masque' in attrs):
+            raise ValidationError({'detail': (
+                'Envoyez `cle` avec `masque`, ou '
+                '`proposer_nouveaux_comptes`.')})
+        return attrs
+
+
+class GestionView(APIView):
+    """Socle : le droit se lit sur le compte connecté, à chaque appel."""
+    permission_classes = [IsAnyRole]
+
+    @property
+    def directeur(self):
+        # Le droit de gérer les comptes, relu là où il est défini.
+        return all(droit().has_permission(self.request, self) for droit in (
+            IsAdminOrResponsableTier, PeutGererComptes))
+
+    def exiger_directeur(self):
+        services.exiger_interrupteur(self.request.user)
+        if not self.directeur:
+            raise PermissionDenied()
+
+    def corps(self, forme):
+        corps = forme(data=self.request.data)
+        corps.is_valid(raise_exception=True)
+        return corps.validated_data
+
+    def dossier(self, pk):
+        return services.ouvrir_dossier(self.request.user, pk, self.directeur)
+
+    def ma_reponse(self, pk):
+        """La fiche de l'employé, relue en base après l'action."""
+        cible, accord = services.ouvrir_dossier(
+            self.request.user, pk, self.directeur, accorde=False)
+        return Response(services.fiche(
+            cible, accord, preuves.masques_de(cible.company)))
+
+
+class SuiviView(GestionView):
+    @extend_schema(responses={
+        200: SUIVI, 403: REFUS_403, 404: INTROUVABLE})
+    def get(self, request):
+        """Les prises en main que je suis : toutes, ou celles qu'on m'a
+        confiées."""
+        return Response(services.suivi(request.user, self.directeur))
+
+
+class AccordView(GestionView):
+    @extend_schema(request=AccordSerializer, responses=_REPONSES)
+    def post(self, request, pk):
+        """Accorde ou retire la prise en main d'un employé (Directeur)."""
+        self.exiger_directeur()
+        cible, _ = services.ouvrir_dossier(
+            request.user, pk, True, accorde=False)
+        services.accorder(request.user, cible, self.corps(AccordSerializer))
+        return self.ma_reponse(pk)
+
+
+class SaitDejaView(GestionView):
+    @extend_schema(request=SaitDejaSerializer, responses=_REPONSES)
+    def post(self, request, pk):
+        """Marque « sait déjà » sur un geste, ou le retire."""
+        cible, accord = self.dossier(pk)
+        corps = self.corps(SaitDejaSerializer)
+        services.changer_sait_deja(
+            request.user, cible, accord, corps['cle'], corps['sait_deja'])
+        return self.ma_reponse(pk)
+
+
+class MotView(GestionView):
+    @extend_schema(request=MotSerializer, responses=_REPONSES)
+    def post(self, request, pk):
+        """Laisse un mot à l'employé ; vide, il le retire."""
+        _, accord = self.dossier(pk)
+        services.envoyer_mot(
+            request.user, accord, self.corps(MotSerializer)['mot'])
+        return self.ma_reponse(pk)
+
+
+class RelanceView(GestionView):
+    @extend_schema(request=OuvertureSerializer, responses=_REPONSES)
+    def post(self, request, pk):
+        """Rappelle un geste à l'employé."""
+        cible, _ = self.dossier(pk)
+        services.relancer(
+            request.user, cible, self.corps(OuvertureSerializer)['cle'])
+        return self.ma_reponse(pk)
+
+
+class ValidationView(GestionView):
+    @extend_schema(request=ValidationSerializer, responses=_REPONSES)
+    def post(self, request, pk):
+        """Répond « vu faire » ou « pas encore », ou valide soi-même."""
+        cible, _ = self.dossier(pk)
+        corps = self.corps(ValidationSerializer)
+        services.valider(request.user, cible, corps['decision'],
+                         self.directeur, corps['mot'])
+        return self.ma_reponse(pk)
+
+
+class RegistreView(GestionView):
+    @extend_schema(responses={
+        200: REGISTRE, 403: REFUS_403, 404: INTROUVABLE})
+    def get(self, request):
+        """Les gestes de ma société et leur réglage (Directeur)."""
+        self.exiger_directeur()
+        return Response(services.registre_de(request.user.company))
+
+    @extend_schema(request=ReglageSerializer, responses={
+        200: REGISTRE, 400: REFUS_400, 403: REFUS_403, 404: INTROUVABLE})
+    def patch(self, request):
+        """Masque ou réaffiche un geste ; propose aux nouveaux comptes."""
+        self.exiger_directeur()
+        corps = self.corps(ReglageSerializer)
+        services.regler(
+            request.user.company, cle=corps.get('cle'),
+            masque=corps.get('masque'),
+            proposer=corps.get('proposer_nouveaux_comptes'))
+        return self.get(request)

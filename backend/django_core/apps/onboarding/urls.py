@@ -5,7 +5,10 @@ from .views import (
     OnboardingItemsMasquesViewSet, OnboardingProgressViewSet,
     OnboardingTextesExportView, OnboardingTextesImportView, ProductTourViewSet,
 )
-from .views_prise_en_main import MoiView, OuverturesView, PlusTardView
+from .views_prise_en_main import (
+    AccordView, MoiView, MotView, OuverturesView, PlusTardView, RegistreView,
+    RelanceView, SaitDejaView, SuiviView, ValidationView,
+)
 
 router = DefaultRouter()
 router.register(r'progress', OnboardingProgressViewSet, basename='onboarding-progress')
@@ -25,5 +28,20 @@ urlpatterns = [
          name='prise-en-main-ouvertures'),
     path('prise-en-main/plus-tard/', PlusTardView.as_view(),
          name='prise-en-main-plus-tard'),
+    # PEM6 — le Directeur et le référent ; ``pk`` est le compte de l'employé.
+    path('prise-en-main/suivi/', SuiviView.as_view(),
+         name='prise-en-main-suivi'),
+    path('prise-en-main/registre/', RegistreView.as_view(),
+         name='prise-en-main-registre'),
+    path('prise-en-main/employes/<int:pk>/accord/', AccordView.as_view(),
+         name='prise-en-main-accord'),
+    path('prise-en-main/employes/<int:pk>/sait-deja/', SaitDejaView.as_view(),
+         name='prise-en-main-sait-deja'),
+    path('prise-en-main/employes/<int:pk>/mot/', MotView.as_view(),
+         name='prise-en-main-mot'),
+    path('prise-en-main/employes/<int:pk>/relance/', RelanceView.as_view(),
+         name='prise-en-main-relance'),
+    path('prise-en-main/employes/<int:pk>/validation/',
+         ValidationView.as_view(), name='prise-en-main-validation'),
     path('', include(router.urls)),
 ]

@@ -74,6 +74,10 @@ class GestePriseEnMain:
         return tuple(self.preuve.removeprefix(EVENEMENT).split(','))
 
 
+CHAMPS_AFFICHES = tuple(
+    f.name for f in fields(GestePriseEnMain) if f.name != 'lire')
+
+
 def declarer(*gestes):
     """À affecter à ``GESTES`` dans le ``prise_en_main.py`` d'une app."""
     for geste in gestes:
@@ -108,6 +112,15 @@ def collecter_gestes():
             gestes[geste.cle], origine[geste.cle] = geste, config.name
     return dict(sorted(gestes.items(), key=lambda paire: (
         PALIERS.index(paire[1].palier), paire[1].ordre)))
+
+
+def gestes_des_modules(modules):
+    """Clés des gestes déclarés par les apps de ces modules (interrupteurs)."""
+    return {
+        geste.cle for config in django_apps.get_app_configs()
+        if getattr(config, 'module_manifest', {}).get(
+            'key', config.label) in modules
+        for geste in _gestes_de_l_app(config.name)}
 
 
 def geste_pour(geste, user):

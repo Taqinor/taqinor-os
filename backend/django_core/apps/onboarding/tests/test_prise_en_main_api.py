@@ -42,14 +42,17 @@ class ApiTestCase(SocleTestCase):
         return getattr(client, methode)(
             f'{BASE}{route}/', corps, format='json')
 
-    def remplir(self, bloc, accord):
+    def remplir(self, bloc, accord, nom_referent='Salma Idrissi',
+                role_referent='Commercial',
+                accorde_le='2027-01-04T08:00:00+01:00'):
         """Met en base l'état que décrit un bloc du contrat."""
         moment = datetime.fromisoformat
         accord.profil = bloc['profil']
-        accord.accorde_le = moment('2027-01-04T08:00:00+01:00')
+        accord.accorde_le = moment(accorde_le)
         accord.referent = self.creer_compte(
-            f'salma-{accord.company_id}', accord.company,
-            first_name='Salma', last_name='Idrissi',
+            f'referent-{accord.pk}', accord.company, role=role_referent,
+            first_name=nom_referent.split()[0],
+            last_name=nom_referent.split()[1],
             phone_number=bloc['referent']['telephone'])
         if bloc['mot']:
             accord.mot, accord.mot_par = bloc['mot']['texte'], accord.referent

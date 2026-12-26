@@ -1,0 +1,436 @@
+"""PEM6 — le Directeur accorde et règle, le référent nommé valide « Prêt »."""
+from datetime import datetime, timedelta
+from unittest import mock
+
+from django.utils import timezone
+
+from apps.notifications.models import Notification
+from apps.onboarding import preuves_prise_en_main as preuves
+from apps.onboarding import registre_gestes as registre
+from apps.onboarding.models import (
+    PriseEnMainAccord, PriseEnMainAvancement, PriseEnMainOuverture,
+    PriseEnMainReglages,
+)
+from apps.onboarding.tests.test_prise_en_main_api import (
+    ApiTestCase, instants,
+)
+from apps.onboarding.tests.test_prise_en_main_contrat import echantillon
+from apps.onboarding.tests.test_prise_en_main_preuves import (
+    gestes_du_contrat,
+)
+from core.models import ModuleToggle
+
+DROITS_DIRECTEUR = ['users_gerer', 'users_voir', 'roles_gerer']
+RAISON = "Il reste 4 gestes à faire aujourd'hui et 5 cette semaine."
+
+
+class GestionTests(ApiTestCase):
+    def setUp(self):
+        super().setUp()
+        self.directeur = self.creer_directeur('reda', self.societe)
+        self.referent = self.creer_compte(
+            'salma', self.societe, first_name='Salma')
+        self.accord.referent = self.referent
+        self.accord.save()
+
+    def creer_directeur(self, nom, societe):
+        return self.creer_compte(
+            nom, societe, role='Directeur', droits=DROITS_DIRECTEUR,
+            first_name=nom.capitalize())
+
+    def agir(self, action, corps, user, cible=None):
+        cible = cible or self.employe
+        return self.appeler(f'employes/{cible.pk}/{action}', corps, user=user)
+
+    def repondre(self, decision, user, **corps):
+        return self.agir('validation', {'decision': decision, **corps}, user)
+
+    def tout_regler(self, sauf=()):
+        for geste in self.gestes.values():
+            if geste.role == 'Commercial' and geste.palier != 'ensuite' \
+                    and geste.cle not in sauf:
+                PriseEnMainAvancement.objects.create(
+                    company=self.societe, user=self.employe, cle=geste.cle,
+                    etat='fait', fait_le=timezone.now(), preuve='M. Bennis')
+
+    def actions(self):
+        return (
+            ('sait-deja', {'cle': 'noter_appel'}), ('mot', {'mot': 'Bravo'}),
+            ('relance', {'cle': 'noter_appel'}),
+            ('validation', {'decision': 'vu_faire'}),
+            ('validation', {'decision': 'pas_encore'}),
+            ('validation', {'decision': 'moi_meme'}))
+
+    def relu(self):
+        self.accord.refresh_from_db()
+        return self.accord
+
+    # ── Qui a le droit ────────────────────────────────────────────────────
+    def test_employe_ne_se_valide_pas(self):
+        self.tout_regler()
+        # Même nommé référent de lui-même par erreur, et même Directeur.
+        PriseEnMainAccord.objects.update(referent=self.employe)
+        sien = self.accorder(self.directeur, referent=self.directeur)
+        for user in (self.employe, self.directeur):
+            for action, corps in (*self.actions(), (
+                    'accord', {'accorde': True})):
+                with self.subTest(user=user.username, action=action):
+                    self.assertEqual(self.agir(
+                        action, corps, user, cible=user).status_code, 403)
+        self.assertIsNone(self.relu().pret_le)
+        sien.refresh_from_db()
+        self.assertIsNone(sien.pret_le)
+
+    def test_referent_nomme_seulement(self):
+        self.tout_regler()
+        for action, corps in self.actions():
+            with self.subTest(action=action):
+                self.assertEqual(self.agir(
+                    action, corps, self.collegue).status_code, 403)
+        self.assertEqual(
+            self.appeler('suivi', user=self.collegue).status_code, 403)
+        # Le référent d'un AUTRE employé n'est rien ici.
+        self.accorder(self.collegue, referent=self.directeur)
+        self.assertEqual(self.agir(
+            'mot', {'mot': 'x'}, self.referent,
+            cible=self.collegue).status_code, 403)
+        # Le Directeur ne répond pas « vu faire » à la place du référent.
+        self.assertEqual(
+            self.repondre('vu_faire', self.directeur).status_code, 403)
+        self.assertIsNone(self.relu().pret_le)
+        reponse = self.repondre('vu_faire', self.referent, mot='Bravo')
+        self.assertEqual(reponse.status_code, 200, reponse.content)
+        rendu = reponse.json()
+        self.assertEqual(rendu['situation'], 'terminee')
+        self.assertEqual(rendu['pret']['par'], 'Salma')
+        self.assertFalse(rendu['pret']['valide_soi_meme'])
+        self.assertEqual(rendu['reponse_referent']['reponse'], 'vu_faire')
+        self.assertEqual(rendu['mot']['texte'], 'Bravo')
+        self.assertEqual(
+            self.repondre('vu_faire', self.referent).status_code, 400)
+
+    def test_directeur_seul_accorde_et_regle(self):
+        for user in (self.referent, self.collegue, self.employe):
+            with self.subTest(user=user.username):
+                self.assertEqual(self.agir(
+                    'accord', {'accorde': False}, user).status_code, 403)
+                self.assertEqual(
+                    self.appeler('registre', user=user).status_code, 403)
+                for corps in ({'cle': 'noter_appel', 'masque': True},
+                              {'proposer_nouveaux_comptes': True}):
+                    self.assertEqual(self.appeler(
+                        'registre', corps, user=user,
+                        methode='patch').status_code, 403)
+        self.assertTrue(self.relu().accorde)
+        self.assertFalse(PriseEnMainReglages.objects.exists())
+
+    def test_eteint_tout_repond_404(self):
+        ModuleToggle.objects.update(actif=False)
+        for action, corps in (*self.actions(), ('accord', {'accorde': True})):
+            for user in (self.directeur, self.referent, self.collegue):
+                with self.subTest(action=action, user=user.username):
+                    self.assertEqual(
+                        self.agir(action, corps, user).status_code, 404)
+        for route in ('suivi', 'registre'):
+            for user in (self.directeur, self.collegue):
+                self.assertEqual(
+                    self.appeler(route, user=user).status_code, 404)
+
+    def test_societe_forcee(self):
+        autre = self.creer_societe('Société B', 'pem-b')
+        etranger = self.creer_compte('etranger', autre)
+        reponse = self.agir('accord', {
+            'accorde': True, 'company': autre.pk, 'company_id': autre.pk,
+        }, self.directeur, cible=self.collegue)
+        self.assertEqual(reponse.status_code, 200, reponse.content)
+        self.assertEqual(
+            self.collegue.prise_en_main.company_id, self.societe.pk)
+        self.appeler('registre', {
+            'cle': 'noter_appel', 'masque': True, 'company': autre.pk,
+        }, user=self.directeur, methode='patch')
+        self.assertEqual(
+            list(PriseEnMainReglages.objects.values_list(
+                'company_id', flat=True)), [self.societe.pk])
+        self.accorder(etranger, referent=self.referent)
+        for action, corps, user in (
+                *((*a, self.directeur) for a in self.actions()),
+                *((*a, self.referent) for a in self.actions()),
+                ('accord', {'accorde': True}, self.directeur)):
+            with self.subTest(action=action, user=user.username):
+                self.assertEqual(self.agir(
+                    action, corps, user, cible=etranger).status_code, 404)
+        noms = [e['employe']['nom'] for e in self.appeler(
+            'suivi', user=self.directeur).json()['employes']]
+        self.assertNotIn('etranger', noms)
+
+    # ── Accorder ──────────────────────────────────────────────────────────
+    def test_accorder_avec_referent_et_sait_deja(self):
+        reponse = self.agir('accord', {
+            'accorde': True, 'profil': 'metier', 'referent': self.referent.pk,
+            'sait_deja': ['fixer_rappel'], 'mot': 'Bienvenue',
+        }, self.directeur, cible=self.collegue)
+        self.assertEqual(reponse.status_code, 200, reponse.content)
+        rendu = reponse.json()
+        self.assertEqual(
+            (rendu['situation'], rendu['profil'], rendu['referent']['nom'],
+             rendu['mot']['auteur']),
+            ('en_cours', 'metier', 'Salma', 'Reda'))
+        geste = rendu['paliers'][0]['gestes'][3]
+        self.assertEqual(
+            (geste['etat'], geste['preuve'], geste['fait_le']),
+            ('sait_deja', "Coché par Reda, à l'accord", None))
+        self.assertEqual(self.lignes(
+            user=self.collegue).get().sait_deja_par, self.directeur)
+        accord = self.collegue.prise_en_main
+        self.assertEqual(accord.accorde_par, self.directeur)
+        # Changer un champ ne redate pas l'accord et ne vide pas le reste.
+        self.agir('accord', {'accorde': True, 'profil': 'debute'},
+                  self.directeur, cible=self.collegue)
+        date = accord.accorde_le
+        accord.refresh_from_db()
+        self.assertEqual((accord.accorde_le, accord.referent, accord.mot),
+                         (date, self.referent, 'Bienvenue'))
+        # Retirer l'accord : plus rien chez l'employé, rien d'effacé.
+        self.agir('accord', {'accorde': False}, self.directeur,
+                  cible=self.collegue)
+        self.assertFalse(
+            self.appeler('moi', user=self.collegue).json()['accorde'])
+        self.assertTrue(self.lignes(user=self.collegue).exists())
+
+    def test_referent_doit_pouvoir_encadrer(self):
+        autre = self.creer_societe('Société B', 'pem-b')
+        inactif = self.creer_compte('parti', self.societe, is_active=False)
+        chef = self.creer_compte(
+            'chef', self.societe, role='Commercial responsable',
+            droits=['users_voir'])
+        chef_technique = self.creer_compte(
+            'chef-t', self.societe, role='Technicien responsable',
+            droits=['users_voir'])
+        for refuse in (
+                self.creer_compte('ali', self.societe, role='Technicien'),
+                self.creer_compte('jean', self.societe, role='Comptable'),
+                self.creer_compte('lointain', autre), inactif,
+                chef_technique, self.employe):
+            with self.subTest(refuse=refuse.username):
+                reponse = self.agir('accord', {
+                    'accorde': True, 'referent': refuse.pk}, self.directeur)
+                self.assertEqual(reponse.status_code, 400)
+                self.assertIn('referent', reponse.json())
+        self.assertEqual(self.relu().referent, self.referent)
+        for admis in (self.collegue, chef, self.directeur):
+            with self.subTest(admis=admis.username):
+                self.assertEqual(self.agir('accord', {
+                    'accorde': True, 'referent': admis.pk,
+                }, self.directeur).status_code, 200)
+
+    def test_changer_de_referent_efface_sa_reponse(self):
+        self.repondre('pas_encore', self.referent)
+        rendu = self.agir('accord', {
+            'accorde': True, 'referent': self.collegue.pk},
+            self.directeur).json()
+        self.assertIsNone(rendu['reponse_referent'])
+        self.assertEqual(self.agir(
+            'mot', {'mot': 'x'}, self.referent).status_code, 403)
+
+    # ── « Sait déjà », mot, relance ───────────────────────────────────────
+    def test_sait_deja_trace_reversible_sans_toucher_une_preuve(self):
+        self.agir('sait-deja', {'cle': 'noter_appel'}, self.referent)
+        ligne = self.lignes(cle='noter_appel').get()
+        self.assertEqual((ligne.sait_deja_par, ligne.preuve),
+                         (self.referent, 'Coché par Salma'))
+        self.agir('sait-deja', {'cle': 'noter_appel', 'sait_deja': False},
+                  self.directeur)
+        self.assertFalse(self.lignes().exists())
+        self.tout_regler(sauf=('noter_appel',))
+        for vrai in (True, False):
+            self.agir('sait-deja', {'cle': 'creer_devis', 'sait_deja': vrai},
+                      self.directeur)
+            self.assertEqual(
+                self.lignes(cle='creer_devis').get().etat, 'fait')
+        for cle in ('inconnu', 'ouvrir_ma_journee', ''):
+            with self.subTest(cle=cle):
+                self.assertEqual(self.agir(
+                    'sait-deja', {'cle': cle}, self.directeur).status_code,
+                    400)
+
+    def test_mot_et_relance(self):
+        rendu = self.agir('mot', {'mot': 'Courage'}, self.referent).json()
+        self.assertEqual((rendu['mot']['texte'], rendu['mot']['auteur']),
+                         ('Courage', 'Salma'))
+        self.assertIsNone(
+            self.agir('mot', {'mot': ''}, self.referent).json()['mot'])
+        self.assertEqual(self.agir(
+            'relance', {'cle': 'noter_appel'}, self.referent).status_code,
+            200)
+        rappel = Notification.objects.get(recipient=self.employe)
+        geste = self.gestes['noter_appel']
+        self.assertEqual((rappel.title, rappel.link),
+                         (f'À faire : {geste.titre}', geste.chemin))
+        self.assertIn('Salma', rappel.body)
+        self.tout_regler()
+        self.assertEqual(self.agir(
+            'relance', {'cle': 'noter_appel'}, self.referent).status_code,
+            400)
+
+    # ── Valider « Prêt » ──────────────────────────────────────────────────
+    def test_pret_refuse_si_un_geste_manque(self):
+        reponse = self.repondre('vu_faire', self.referent)
+        self.assertEqual(reponse.status_code, 400)
+        self.assertEqual(reponse.json()['detail'], RAISON)
+        self.tout_regler(sauf=('creer_devis',))
+        reponse = self.repondre('vu_faire', self.referent)
+        self.assertEqual(reponse.json()['detail'],
+                         'Il reste 1 geste à faire cette semaine.')
+        self.assertIsNone(self.relu().pret_le)
+        self.assertEqual(self.accord.reponse_referent, '')
+        # K6 : un « sait déjà » tracé compte comme réglé.
+        rendu = self.agir(
+            'sait-deja', {'cle': 'creer_devis'}, self.directeur).json()
+        self.assertTrue(rendu['validation_possible'])
+        self.assertIsNone(rendu['validation_raison'])
+        self.assertEqual(
+            self.repondre('vu_faire', self.referent).status_code, 200)
+
+    def test_pas_encore_ne_valide_pas(self):
+        self.tout_regler()
+        rendu = self.repondre('pas_encore', self.referent).json()
+        self.assertEqual(rendu['situation'], 'en_cours')
+        self.assertIsNone(rendu['pret'])
+        self.assertEqual(rendu['reponse_referent']['reponse'], 'pas_encore')
+        self.assertIsNotNone(rendu['reponse_referent']['le'])
+        # Neutre et réversible : la validation reste possible ensuite.
+        self.assertTrue(rendu['validation_possible'])
+        self.assertEqual(self.repondre(
+            'vu_faire', self.referent).json()['situation'], 'terminee')
+
+    def test_valider_moi_meme_trace(self):
+        self.assertEqual(
+            self.repondre('moi_meme', self.referent).status_code, 403)
+        rendu = self.repondre('moi_meme', self.directeur).json()
+        self.assertEqual(rendu['situation'], 'terminee')
+        self.assertEqual(
+            (rendu['pret']['par'], rendu['pret']['valide_soi_meme']),
+            ('Reda', True))
+        self.assertIsNone(rendu['reponse_referent'])
+        # Valider ne coche rien : les gestes gardent leur vrai état.
+        self.assertFalse(self.lignes().exists())
+        self.assertEqual(
+            {g['etat'] for p in rendu['paliers'] for g in p['gestes']},
+            {'a_faire'})
+
+    def test_geste_ajoute_apres_pret_est_nouveau(self):
+        ajoute = self.gestes.pop('encaisser_paiement')
+        self.repondre('moi_meme', self.directeur)
+        self.gestes['encaisser_paiement'] = ajoute
+        etats = self.etats()
+        self.assertEqual(etats['encaisser_paiement']['etat'], 'nouveau')
+        self.assertEqual(etats['noter_decision']['etat'], 'a_faire')
+
+    # ── Suivi et registre ─────────────────────────────────────────────────
+    def test_suivi_forme_du_contrat(self):
+        attendu = echantillon('suivi')['exemple']
+        PriseEnMainAccord.objects.all().delete()
+        for compte in (self.employe, self.collegue, self.referent):
+            compte.is_active = False
+            compte.save()
+        for rang, bloc in enumerate(attendu['employes']):
+            fiche = bloc['employe']
+            prenom, nom = fiche['nom'].split(' ', 1)
+            user = self.creer_compte(
+                f'suivi-{rang}', self.societe, role=fiche['role'],
+                first_name=prenom, last_name=nom,
+                phone_number=fiche['telephone'],
+                date_joined=datetime.fromisoformat(
+                    f"{fiche['arrive_le']}T12:00:00+00:00"))
+            fiche['id'] = user.pk
+            if not bloc['accorde']:
+                continue
+            accord = self.accorder(user)
+            self.remplir(bloc, accord, nom_referent=bloc['referent']['nom'],
+                         role_referent=bloc['referent']['role'],
+                         accorde_le=f"{fiche['arrive_le']}T07:00:00+00:00")
+            bloc['referent']['id'] = accord.referent_id
+            if bloc['blocage']:
+                PriseEnMainOuverture.objects.create(
+                    company=self.societe, user=user,
+                    cle=bloc['blocage']['geste'],
+                    nombre=bloc['blocage']['ouvertures'],
+                    premiere_le=datetime.fromisoformat(
+                        '2027-01-01T09:00:00+00:00'))
+        with mock.patch.object(
+                timezone, 'localdate', self.le_quatre_janvier):
+            rendu = self.appeler('suivi', user=self.directeur).json()
+        par_id = {e['employe']['id']: e for e in rendu['employes']}
+        for bloc in attendu['employes']:
+            with self.subTest(employe=bloc['employe']['nom']):
+                self.assertEqual(
+                    instants(par_id[bloc['employe']['id']]), instants(bloc))
+        self.assertEqual((rendu['en_cours'], rendu['a_aider']),
+                         (attendu['en_cours'], attendu['a_aider']))
+
+    @staticmethod
+    def le_quatre_janvier(instant=None):
+        return (instant or datetime.fromisoformat(
+            '2027-01-04T12:00:00+00:00')).date()
+
+    def test_referent_ne_voit_que_ses_employes(self):
+        self.accorder(self.collegue, referent=self.directeur)
+        rendu = self.appeler('suivi', user=self.referent).json()
+        self.assertEqual(
+            [e['employe']['id'] for e in rendu['employes']],
+            [self.employe.pk])
+        self.assertEqual(rendu['employes'][0]['validation_raison'], RAISON)
+
+    def test_a_aider_vient_des_faits(self):
+        self.accord.accorde_le = timezone.now() - timedelta(days=5)
+        self.accord.save()
+        rendu = self.appeler('suivi', user=self.referent).json()
+        self.assertEqual(rendu['a_aider'], 1)
+        self.assertEqual(rendu['employes'][0]['blocage'], {
+            'geste': 'ouvrir_file_du_jour', 'jours': 5, 'ouvertures': 0})
+        self.prouver('noter_appel', self.employe)
+        rendu = self.appeler('suivi', user=self.referent).json()
+        self.assertEqual(rendu['a_aider'], 0)
+        self.assertEqual(
+            rendu['employes'][0]['dernier_fait']['geste'], 'noter_appel')
+
+    def test_registre_et_masquage_sans_rien_decocher(self):
+        self.gestes = gestes_du_contrat()
+        self.assertEqual(
+            self.appeler('registre', user=self.directeur).json(),
+            echantillon('registre')['exemple'])
+        self.tout_regler()
+
+        def regler(**corps):
+            return self.appeler(
+                'registre', corps, user=self.directeur, methode='patch')
+        rendu = regler(cle='noter_appel', masque=True).json()
+        self.assertEqual([g['cle'] for g in rendu['gestes'] if g['masque']],
+                         ['noter_appel'])
+        premier = self.appeler('moi').json()['paliers'][0]
+        self.assertEqual((premier['faits'], premier['total']), (3, 3))
+        self.assertTrue(
+            regler(proposer_nouveaux_comptes=True).json()[
+                'proposer_nouveaux_comptes'])
+        rendu = regler(cle='noter_appel', masque=False).json()
+        self.assertFalse(any(g['masque'] for g in rendu['gestes']))
+        self.assertTrue(rendu['proposer_nouveaux_comptes'])
+        self.assertEqual(self.etats()['noter_appel']['etat'], 'fait')
+        for corps in ({}, {'cle': 'noter_appel'}, {'masque': True},
+                      {'cle': 'inconnu', 'masque': True}):
+            with self.subTest(corps=corps):
+                self.assertEqual(regler(**corps).status_code, 400)
+
+    def test_geste_d_une_fonction_eteinte(self):
+        """La fonction éteinte n'est ni montrée ni exigée pour « Prêt »."""
+        ModuleToggle.objects.create(
+            company=self.societe, module='crm', actif=False)
+        with mock.patch.object(
+                registre, '_gestes_de_l_app',
+                lambda nom: [self.gestes['noter_appel']]
+                if nom == 'apps.crm' else ()):
+            rendu = self.appeler('registre', user=self.directeur).json()
+            self.assertNotIn('noter_appel', self.etats(
+                masques=preuves.masques_de(self.societe)))
+        self.assertEqual(
+            (rendu['total'], rendu['en_service']), (24, 23))
