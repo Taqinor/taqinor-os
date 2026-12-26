@@ -10,7 +10,7 @@ import SignatureActeDialog from '../../../pages/installations/contrats/Signature
 import { champsMontantReserve, TEXTE_MONTANT_RESERVE } from '../../../lib/champsIgnores'
 import { estRefusFranchissable } from '../../../lib/passeOutre'
 import Confirmation from '../../../pages/installations/contrats/Confirmation'
-import { actionPrincipale, detailErreur, libelleStatut, raisonAncienClient } from '../../../pages/installations/contrats/outils'
+import { actionPrincipale, detailErreur, direReponsePerdue, libelleStatut, raisonAncienClient } from '../../../pages/installations/contrats/outils'
 import LiensProcesVerbal from './LiensProcesVerbal'
 import AccesClient from './AccesClient'
 import GestesReserve from './GestesReserve'
@@ -397,6 +397,8 @@ export default function ReceptionChantier() {
     if (action === 'signer') { if (rappels.length) setAvantSigner(true); else setASigner(true) }
     else if (action === 'emettre') setAEmettre(true)
   }
+  // Réponse perdue sur un geste d'acte : même phrase que l'onglet Contrats, après relecture — l'acte est peut-être émis.
+  const relireApresPerte = () => documentsApi.dossierContrats(id, { suppressErrorToast: true }).then(charger).then((etat) => !etat.sansReponse, () => false)
   const emettrePuisSigner = async () => {
     setAEmettre(false)
     setOccupe(true)
@@ -409,7 +411,9 @@ export default function ReceptionChantier() {
       const frais = (await charger())?.dossier?.actes?.find((a) => a.type === 'pv_reception' && !a.ecarte)
       if (frais && actionPrincipale(frais) === 'signer') setASigner(true)
       else setSuite("L'acte est émis, mais le serveur ne l'ouvre pas encore à la signature : voyez l'onglet Contrats du chantier.")
-    } catch (err) { noterRefus('acte', err) } finally { setOccupe(false) }
+    } catch (err) {
+      noterRefus('acte', err?.response ? err : { response: { data: { detail: await direReponsePerdue(relireApresPerte) } } })
+    } finally { setOccupe(false) }
   }
   // D-CHL5-18 — l'aperçu et l'envoi suivent ce que le serveur sert (`lisible`,
   // `peut_envoyer`) ; sans le droit des prix, le PDF et le lien sont sans montant.
@@ -843,7 +847,7 @@ export default function ReceptionChantier() {
         onFermer={() => setWa(null)}
         onOuvrir={() => { if (wa?.wa_url) window.open(wa.wa_url, '_blank', 'noopener'); setWa(null) }} />
       {aSigner && acte && (
-        <SignatureActeDialog open acte={acte} onOpenChange={(o) => { if (!o) setASigner(false) }}
+        <SignatureActeDialog open acte={acte} onPerte={relireApresPerte} onOpenChange={(o) => { if (!o) setASigner(false) }}
           onSigned={() => { setASigner(false); charger() }} />
       )}
     </main>
