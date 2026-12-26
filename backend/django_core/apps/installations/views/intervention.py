@@ -2561,8 +2561,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         lundi→dimanche). Sortie JSON simple (aucun ``?format=``)."""
         from .. import selectors, selectors_portee
 
-        debut, fin = oa.fenetre_semaine(request)
-        data = selectors.conflits_affectation(request.user.company, debut, fin)
+        data = selectors.conflits_affectation(request.user.company, *oa.fenetre_semaine(request))
         selectors_portee.borner_conflits(data, request.user)
         return Response(data)
 
