@@ -109,6 +109,15 @@ export async function detailErreur(err) {
   return 'Action impossible pour le moment. Réessayez.'
 }
 
+/** Expiration ou réponse jamais arrivée : le geste a pu être fait. `relire()`
+ *  relit le dossier (vrai s'il est arrivé) ; rend la phrase à afficher. */
+export async function direReponsePerdue(relire) {
+  const debut = 'La réponse du serveur n’est pas arrivée'
+  return (await relire())
+    ? `${debut}. Le dossier a été relu : vérifiez l’état de l’acte avant de recommencer.`
+    : `${debut} et le dossier n’a pas pu être relu : rechargez la page avant de recommencer.`
+}
+
 /** Annonce la fin d'un geste sur un acte (émettre, régénérer, rouvrir, signer,
  *  marquer signé, enregistrer) — SEULE à choisir entre succès et avertissement.
  *  Ce que le geste a raté (`avertissements_geste` de la réponse : un PDF non

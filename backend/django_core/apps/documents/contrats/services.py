@@ -32,6 +32,7 @@ from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
+from apps.ventes.utils.minio_client import sans_reessayer
 from core import passe_outre as PO
 
 from . import contenu as K
@@ -589,6 +590,7 @@ def empreinte(contenu):
     return hashlib.sha256(_json_canonique(contenu or {})).hexdigest()
 
 
+@sans_reessayer()
 def emettre(acte, user=None, sans_montant=False, trace='émis'):
     """Brouillon → émis : fige le contenu français et sa traduction arabe,
     rend et dépose les deux PDF en GED, les partage au portail du client.
@@ -1033,6 +1035,7 @@ def documents_ged_des_actes(actes):
         return None
 
 
+@sans_reessayer()
 def deposer_pdfs(acte, user=None, apres_signature=False):
     """Rend les PDF figés (français et arabe), les dépose en GED (nouvelle
     version si le contenu a changé) et les partage au portail du client.
