@@ -6,7 +6,7 @@ import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamp
 
 // CHT14 — vérifie que les liens de la carte « Chantiers à facturer »
 // naviguent bien vers `/chantiers?id=` (real MemoryRouter préservé via
-// `...actual`, comme PremiersPasWidget.test.jsx) : les tests QX29/QX30
+// `...actual`, comme d'autres écrans) : les tests QX29/QX30
 // existants ne cliquent jamais un bouton de navigation, donc ce mock ne les
 // affecte pas.
 const navigateMock = vi.fn()

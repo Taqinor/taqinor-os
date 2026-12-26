@@ -69,6 +69,17 @@ class OuvreMonExemple:
         ouvrir(lead)
         return True
 
+    def avec_exemple(self, lignes, **filtres):
+        """Le Suivi, précédé de la fiche d'exemple de SON employé.
+
+        ``count`` et ``resume`` sont comptés avant : elle n'y entre jamais."""
+        from .selectors import relance_etapes_periode
+
+        user = self.request.user
+        etapes, _resume = relance_etapes_periode(
+            user.company, user, exemple=True, **filtres)
+        return [*self.get_serializer(etapes, many=True).data, *lignes]
+
 
 def lead_ouvrable(user, lead_id, *, lecture=False):
     """Le lead d'exemple ``lead_id`` si ``user`` peut l'ouvrir : le sien, ou —

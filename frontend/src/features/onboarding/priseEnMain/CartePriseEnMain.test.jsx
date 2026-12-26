@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import contrat from '../../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_moi.json'
 import CartePriseEnMain from './CartePriseEnMain'
+import PanneauAide from './PanneauAide'
 import { creerFicheExemple, lireFicheExemple, remettrePlusTard, signalerOuverture } from './priseEnMainApi'
 
 vi.mock('./priseEnMainApi', () => ({
@@ -54,6 +55,33 @@ describe('CartePriseEnMain', () => {
     expect(within(c).getByRole('link', { name: 'Écrire à Salma sur WhatsApp' }))
       .toHaveAttribute('href', 'https://wa.me/212600000012')
     expect(c.innerHTML).not.toMatch(/onboarding|checklist|tutoriel|\btour\b/i)
+  })
+
+  it('au téléphone, l’aide ouverte sur la carte garde seule l’action dorée', async () => {
+    const avant = window.matchMedia
+    window.matchMedia = () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} })
+    const dorees = () => screen.queryAllByRole('link', { name: 'Le faire maintenant' })
+      .filter((l) => l.className.includes('bg-[#e2b54a]'))
+    try {
+      const { rerender } = monter()
+      await carte()
+      expect(dorees()).toHaveLength(1)
+      const ecran = (aide) => (
+        <MemoryRouter>
+          <CartePriseEnMain prenom="Yasmine" donnees={contrat.exemple} maintenant={MAINTENANT} />
+          {aide && <PanneauAide donnees={contrat.exemple} ecran="/crm/relances" onFermer={() => {}} />}
+        </MemoryRouter>
+      )
+      rerender(ecran(true))
+      const aide = screen.getByRole('complementary', { name: 'Aide' })
+      expect(screen.getAllByRole('link', { name: 'Le faire maintenant' })).toHaveLength(2)
+      expect(dorees()).toHaveLength(1)
+      expect(aide.contains(dorees()[0])).toBe(true)
+      rerender(ecran(false))
+      expect(dorees()).toHaveLength(1)
+    } finally {
+      window.matchMedia = avant
+    }
   })
 
   it('ne rend rien sans accord', async () => {

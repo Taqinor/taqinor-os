@@ -52,12 +52,6 @@ vi.mock('../../router/prefetchMap', () => ({
   _resetPrefetchCacheForTests: () => {},
 }))
 
-// ODY14 — la bannière VX36 fait ses propres lectures réseau : on la remplace
-// par un espion inerte (on teste QU'ELLE est montée, pas son contenu, déjà
-// couvert par ses propres tests).
-const { bannerMock } = vi.hoisted(() => ({ bannerMock: vi.fn(() => null) }))
-vi.mock('../../components/OnboardingBanner', () => ({ default: bannerMock }))
-
 // ODY10 — l'appel fédéré des badges est doublé : la grille ne doit JAMAIS
 // dépendre de lui (elle se peint d'abord).
 const { badgesMock } = vi.hoisted(() => ({ badgesMock: vi.fn(() => Promise.resolve({ data: { badges: [] } })) }))
@@ -156,7 +150,6 @@ describe('ODY2 — HomeMenu (rendu)', () => {
     window.localStorage.clear()
     navigateMock.mockClear()
     prefetchMock.mockClear()
-    bannerMock.mockClear()
     badgesMock.mockClear()
     _resetBadgeCache()
   })
@@ -343,9 +336,9 @@ describe('ODY2 — HomeMenu (rendu)', () => {
     expect(screen.getByText(/Demandez à votre administrateur/)).toBeInTheDocument()
   })
 
-  it('ODY14 — la bannière de prise en main (VX36) est montée sur le Menu d’accueil', () => {
+  it('PEM49 — compte aux drapeaux vierges : aucun bandeau de prise en main', () => {
     renderHome()
-    expect(bannerMock).toHaveBeenCalled()
+    expect(screen.queryByTestId('onboarding-banner')).toBeNull()
   })
 
   it('ODY14 — la grille normale ne rend AUCUN état vide (pas de flash)', () => {

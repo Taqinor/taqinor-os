@@ -46,7 +46,6 @@ import * as LayoutModule from './Layout'
 import installationsApi from '../../api/installationsApi'
 import { todayLocalIso } from '../../lib/dateLocale'
 import { reponseContrat } from '../../test/fixtures/contractSamples'
-import { markCoachmarksSeen, resetCoachmarks } from '../../features/onboarding/onboardingHelpers'
 import { lirePriseEnMain } from '../../features/onboarding/priseEnMain/priseEnMainApi'
 import priseEnMain from '../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_moi.json'
 
@@ -250,7 +249,7 @@ describe('ACAL1276 — menu latéral replié par défaut sur tablette portrait',
 describe('Lot 58 — focus de navigation : une fois par route, jamais sur une saisie', () => {
   const NOUVEAU = '/calepinage/nouveau'
 
-  function Sonde() {
+  function Sonde({ modale = false }) {
     const naviguer = useNavigate()
     const { setOverrides } = useI18n()
     return (
@@ -263,18 +262,19 @@ describe('Lot 58 — focus de navigation : une fois par route, jamais sur une sa
         <textarea aria-label="Note" />
         <select aria-label="Choix"><option>a</option></select>
         <div contentEditable suppressContentEditableWarning tabIndex={0} aria-label="Éditeur">x</div>
+        {modale && <div role="dialog" aria-modal="true" aria-label="Fenêtre modale" />}
         <div role="dialog" aria-label="Fenêtre"><button type="button">Dans la fenêtre</button></div>
         <div role="menu" aria-label="Menu"><button type="button" role="menuitem">Entrée de menu</button></div>
       </>
     )
   }
 
-  function monter() {
+  function monter({ modale } = {}) {
     const vue = render(
       <Provider store={makeStore()}>
         <I18nProvider chargerSurcharges={false}>
           <MemoryRouter initialEntries={['/crm']}>
-            <Layout><Sonde /></Layout>
+            <Layout><Sonde modale={modale} /></Layout>
           </MemoryRouter>
         </I18nProvider>
       </Provider>,
@@ -286,9 +286,7 @@ describe('Lot 58 — focus de navigation : une fois par route, jamais sur une sa
   const naviguer = () => act(() => { fireEvent.click(screen.getByRole('button', { name: 'Aller au calepinage' })) })
   const chargerTraductions = () => act(() => { fireEvent.click(screen.getByRole('button', { name: 'Traductions chargées' })) })
 
-  // Guide d'accueil (FG16, vraie fenêtre modale de la coquille) déjà vu : sinon
-  // il est ouvert et, à juste titre, le focus ne part pas derrière lui.
-  beforeEach(() => { window.localStorage.clear(); markCoachmarksSeen() })
+  beforeEach(() => { window.localStorage.clear() })
   afterEach(() => { document.activeElement?.blur?.(); window.localStorage.clear() })
 
   it('(a) `t` qui change d’identité après la navigation : aucun second focus, la saisie en cours garde le focus', () => {
@@ -325,10 +323,9 @@ describe('Lot 58 — focus de navigation : une fois par route, jamais sur une sa
     expect(annonce()).toHaveTextContent(titleFor(NOUVEAU))
   })
 
-  it('(b) fenêtre modale ouverte (guide d’accueil) sans focus dans un champ : le focus ne part pas derrière elle', () => {
-    resetCoachmarks()
-    const { focusMain } = monter()
-    expect(screen.getByRole('dialog', { name: "Guide d'accueil" })).toHaveAttribute('aria-modal', 'true')
+  it('(b) fenêtre modale ouverte sans focus dans un champ : le focus ne part pas derrière elle', () => {
+    const { focusMain } = monter({ modale: true })
+    expect(screen.getByRole('dialog', { name: 'Fenêtre modale' })).toHaveAttribute('aria-modal', 'true')
     naviguer()
     expect(focusMain).not.toHaveBeenCalled()
     expect(annonce()).toHaveTextContent(titleFor(NOUVEAU))
@@ -397,22 +394,20 @@ describe('Layout — prise en main (PEM33)', () => {
     expect((await ouvrir('/apps', { id: 43 })).ou()).toBe('/apps')
   })
 
-  it('jamais les deux aides ensemble', async () => {
-    await ouvrir('/crm/leads', { id: 44 })
-    expect(screen.queryByRole('dialog', { name: "Guide d'accueil" })).toBeNull()
+  it.each([
+    ['prise en main accordée', priseEnMain.exemple, 44],
+    ['sans accord', priseEnMain.exemple_non_accorde, 45],
+  ])('compte aux drapeaux vierges, %s : ni bulles ni visite guidée', async (_cas, reponse, id) => {
+    vi.mocked(lirePriseEnMain).mockResolvedValue(reponse)
+    await ouvrir('/crm/leads', { id })
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('sans accord, l’ancien guide s’ouvre comme avant', async () => {
-    vi.mocked(lirePriseEnMain).mockResolvedValue(priseEnMain.exemple_non_accorde)
-    await ouvrir('/crm/leads', { id: 45 })
-    expect(screen.getByRole('dialog', { name: "Guide d'accueil" })).toBeInTheDocument()
-  })
-
-  it('fonction éteinte : ni « ? Aide », ni redirection, ni appel réseau ; l’ancien guide s’ouvre comme avant', async () => {
+  it('fonction éteinte : ni « ? Aide », ni redirection, ni appel réseau, et aucun ancien guide', async () => {
     const eteinte = await ouvrir('/apps', { id: 46 }, ['prise_en_main'])
     expect(eteinte.ou()).toBe('/apps')
     expect(screen.queryByRole('button', { name: '? Aide' })).toBeNull()
-    expect(screen.getByRole('dialog', { name: "Guide d'accueil" })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
     expect(lirePriseEnMain).not.toHaveBeenCalled()
     eteinte.unmount()
 

@@ -148,7 +148,7 @@ export function saveModelForTab(tab) {
 // correspond à un mot-clé propose de sauter à l'onglet concerné. Liste
 // volontairement large mais simple à maintenir (un onglet par entrée).
 export const SETTINGS_SEARCH_INDEX = [
-  { tab: 'onboarding', terms: ['prise en main', 'onboarding', 'guide', 'démarrage', 'checklist de configuration', 'coachmarks', 'visite guidée'] },
+  { tab: 'onboarding', terms: ['prise en main', 'onboarding', 'guide', 'démarrage', 'checklist de configuration'] },
   { tab: 'societe', terms: ['nom', 'entreprise', 'adresse', 'email', 'téléphone', 'logo', 'signature', 'couleur', 'ice', 'if', 'identifiant fiscal', 'rc', 'registre de commerce', 'patente', 'cnss', 'rib', 'iban', 'banque', 'siret', 'tva intracommunautaire', 'instructions de paiement', 'conditions générales'] },
   { tab: 'leads', terms: ['responsable par défaut', 'installateur par défaut', 'parrainage', 'récompense', 'étiquettes', 'tags', 'motifs de perte', 'canaux', 'sources', 'couleur étiquette'] },
   { tab: 'clients', terms: ['clients', 'champs personnalisés client'] },

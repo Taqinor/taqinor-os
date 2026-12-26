@@ -31,15 +31,13 @@ setup('authenticate', async ({ page }) => {
   // promo. Miroir du forçage de thème via localStorage dans visual.spec.js.
   await page.evaluate(() => {
     try { localStorage.setItem('taqinor-pwa-install-dismissed', '1') } catch { /* mode privé */ }
-    try { localStorage.setItem('taqinor:welcome:seen:v1', '1') } catch { /* mode privé */ }
   })
   // CAD177 — NTDMO26 (00f3b452) : sur une société RÉELLE de moins de 30 j
   // (la société `seed_demo` de la CI est créée le jour même, `est_demo=False`)
-  // le widget « Premiers pas » du Dashboard REDIRIGE vers l'assistant
+  // le Dashboard REDIRIGE vers l'assistant
   // /onboarding/demarrage tant que l'item `assistant_demarrage` n'est ni fait
   // ni passé. Comportement voulu pour un nouveau client — mais l'utilisateur
-  // simulé par cet état partagé est un HABITUÉ (comme le rejet PWA / l'accueil
-  // ci-dessus) : il a déjà « Passé » l'assistant, exactement par l'action du
+  // simulé par cet état partagé est un HABITUÉ (comme le rejet PWA ci-dessus) : il a déjà « Passé » l'assistant, exactement par l'action du
   // bouton « Passer, je configurerai plus tard » (POST …/ignorer/). Sans cela,
   // tout spec qui ouvre /dashboard atterrissait sur l'assistant (run
   // 36990128960 : VX60 comptes-justes x2).
@@ -49,22 +47,6 @@ setup('authenticate', async ({ page }) => {
   if (item && !item.fait) {
     const ignorer = await page.request.post(`/api/django/onboarding/progress/${item.id}/ignorer/`)
     expect(ignorer.ok(), `assistant de démarrage passé (${ignorer.status()})`).toBeTruthy()
-  }
-  // CAD177 — NTDMO15 : sur un utilisateur RÉCENT (< 30 j : l'admin seedé de la
-  // CI est créé le jour même) <ProductTour> ouvre à la 1re visite d'un écran
-  // cible (devis, leads, factures…) une bulle CENTRÉE sur bureau, qui capte le
-  // pointeur : `choisirMarche` / « Créer le devis » restaient interceptés
-  // (« Visite guidée — devis » dans le journal d'erreur, runs 38041876480 et
-  // 38129616897 : 9 specs de création de devis). L'utilisateur simulé par cet
-  // état partagé est un HABITUÉ : il a déjà fermé chaque visite, exactement
-  // par `POST …/tours/<clé>/vu/` (suivi serveur). demo-first-login.spec.js
-  // garde son propre compte à froid (visite attendue).
-  const visites = await page.request.get('/api/django/onboarding/tours/')
-  expect(visites.ok(), `GET /onboarding/tours/ (${visites.status()})`).toBeTruthy()
-  for (const visite of await visites.json()) {
-    if (visite.vu) continue
-    const vu = await page.request.post(`/api/django/onboarding/tours/${visite.tour_key}/vu/`)
-    expect(vu.ok(), `visite « ${visite.tour_key} » fermée (${vu.status()})`).toBeTruthy()
   }
   await page.context().storageState({ path: AUTH_FILE })
 })
