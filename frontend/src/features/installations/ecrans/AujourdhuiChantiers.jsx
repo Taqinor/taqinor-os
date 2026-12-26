@@ -56,6 +56,7 @@ const GESTES = {
   ouvrir_planning: () => PLANNING,
   commander_manques: () => MATERIEL,
   voir_manques: () => MATERIEL,
+  envoyer_commande: () => '/stock/bons-commande-fournisseur',
   voir_demande: () => '/chantiers/demandes-achat',
   preparer_commande: fiche,
   imprimer_chargement: fiche,

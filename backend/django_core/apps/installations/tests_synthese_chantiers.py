@@ -470,6 +470,10 @@ class SyntheseChantiersTests(TestCase):
             self.assertEqual(lignes[0]['detail'], '2 articles manquent.')
             self.assertEqual(lignes[0]['geste'], 'commander_manques' if peut else None)
             self.assertEqual(bool(lignes[0]['bouton']), peut)
+        # Tout tient déjà sur un bon au brouillon : le geste l'envoie, il n'en refait pas un.
+        prete, = sc._a_regler(donnees, [fassi], {81: {'manques': 2, 'commande_prete': True}}, True, self.jour)
+        self.assertEqual((prete['bouton'], prete['geste'], prete['detail']), (
+            'Envoyer la commande', 'envoyer_commande', 'Commande de matériel au brouillon, à envoyer.'))
         seule = sc._a_regler(donnees, [fassi], {81: {'manques': 1}}, False, self.jour)
         self.assertEqual(seule[0]['detail'], '1 article manque.')
 

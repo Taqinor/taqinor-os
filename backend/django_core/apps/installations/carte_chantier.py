@@ -63,7 +63,7 @@ def _quantites(chantier):
 
 
 def _lectures_groupees(chantiers, produit_ids):
-    """Stock, réservations, assemblage et commandes envoyées : 4 requêtes."""
+    """Stock, réservations, assemblage et commandes (envoyées, au brouillon) : 4 requêtes."""
     societes = {c.company_id for c in chantiers}
     ids_chantiers = [c.pk for c in chantiers]
     from apps.stock.selectors import produits_qs
@@ -83,7 +83,7 @@ def _lectures_groupees(chantiers, produit_ids):
         assemblage[pid] = assemblage.get(pid, 0) + (qte or 0)
     from apps.achats.selectors import quantites_en_route_des_chantiers
     return (stock, reservations, assemblage,
-            quantites_en_route_des_chantiers(societes, ids_chantiers, produit_ids))
+            *quantites_en_route_des_chantiers(societes, ids_chantiers, produit_ids))
 
 
 def _deja_sorties_en_lot(chantiers, quantites):
@@ -214,7 +214,7 @@ def prestations_parmi(chantier, produit_ids):
 
 def comptes_materiel(chantiers):
     """MAT-1 — LA source de l'état du matériel d'un chantier, en lot :
-    ``{pk: {total, prets, en_route, manques, etat} ou None}``, en nombre
+    ``{pk: {total, prets, en_route, manques, etat, commande_prete} ou None}``, en nombre
     constant de requêtes. Lue par la carte et la fiche (``resumes_materiel``)
     et par l'écran Matériel (``materiel_chantiers``).
 
@@ -230,7 +230,7 @@ def comptes_materiel(chantiers):
     produit_ids = {pid for q in quantites.values() for pid in q}
     if not produit_ids:
         return {c.pk: None for c in chantiers}
-    stock, reservations, assemblage, en_commande = _lectures_groupees(
+    stock, reservations, assemblage, en_commande, brouillons = _lectures_groupees(
         chantiers, produit_ids)
     sorties = _deja_sorties_en_lot(
         [c for c in chantiers if Installation.canonical_statut(c.statut)
@@ -240,16 +240,21 @@ def comptes_materiel(chantiers):
         requis = {pid: q for pid, q in quantites[chantier.pk].items() if pid in stock}
         if Installation.canonical_statut(chantier.statut) not in avant:
             compte = compte_des_lignes(['pret'] * len(requis))
-            out[chantier.pk] = dict(compte, etat='pose') if compte else None
+            out[chantier.pk] = dict(compte, etat='pose', commande_prete=False) if compte else None
             continue
         sorti = sorties.get(chantier.pk, {})
-        out[chantier.pk] = compte_des_lignes([
-            etat_de_ligne(
-                besoin, sorti.get(pid, 0),
-                max(stock[pid] - _anterieures(
-                    chantier.pk, pid, reservations, assemblage), 0),
-                en_commande.get((chantier.pk, pid), 0))
-            for pid, besoin in requis.items()])
+        libres = {pid: max(stock[pid] - _anterieures(chantier.pk, pid, reservations, assemblage), 0)
+                  for pid in requis}
+        etats = [etat_de_ligne(besoin, sorti.get(pid, 0), libres[pid],
+                               en_commande.get((chantier.pk, pid), 0))
+                 for pid, besoin in requis.items()]
+        # Tous les manques tiennent sur un bon AU BROUILLON : il reste à l'envoyer.
+        restants = [etat_de_ligne(besoin, sorti.get(pid, 0), libres[pid], sum(
+            m.get((chantier.pk, pid), 0) for m in (en_commande, brouillons)))
+            for pid, besoin in requis.items()]
+        compte = compte_des_lignes(etats)
+        out[chantier.pk] = compte and dict(
+            compte, commande_prete='manque' in etats and 'manque' not in restants)
     return out
 
 
@@ -259,7 +264,7 @@ def resumes_materiel(chantiers):
     en route ne compte plus comme reçue. Aucune lecture d'équipe."""
     return {pk: None if c is None else {
         'lignes_ok': c['prets'], 'lignes_total': c['total'],
-        'manques': c['manques'], 'etat': c['etat'],
+        'manques': c['manques'], 'etat': c['etat'], 'commande_prete': c['commande_prete'],
         'libelle': 'posé' if c['etat'] == 'pose' else f"{c['prets']} / {c['total']}"}
         for pk, c in comptes_materiel(chantiers).items()}
 
@@ -338,7 +343,10 @@ def phrase_du_fait(fait, chantier, faits):
     if Installation.canonical_statut(chantier.statut) == Installation.Statut.EN_COURS:
         return 'a_regler', f'{_pose_en_cours(faits)}, {_articles_manquants(manques)}'
     if date:
-        return 'a_regler', f'{_articles_manquants(manques)} pour la pose du {_jour(date)}'
+        prete = ', commande à envoyer' if faits.get('commande_prete') else ''
+        return 'a_regler', f'{_articles_manquants(manques)} pour la pose du {_jour(date)}{prete}'
+    if faits.get('commande_prete'):
+        return 'a_regler', 'Commande de matériel au brouillon, à envoyer'
     if faits.get('acompte'):
         return 'a_regler', 'Acompte reçu, matériel à commander'
     return 'a_regler', _articles_manquants(manques)
@@ -448,7 +456,8 @@ def _etape_avant_pose(chantier, faits):
     if not faits['acompte']:
         return ('demander_acompte', *phrase_du_fait('acompte', chantier, faits))
     if faits['manques']:
-        return ('commander_manques', *phrase_du_fait('manque', chantier, faits))
+        cle = 'envoyer_commande' if faits.get('commande_prete') else 'commander_manques'
+        return (cle, *phrase_du_fait('manque', chantier, faits))
     cle, niveau, libelle = _etape_de_pose(faits)
     dossier = avertissement_dossier(faits)
     if dossier is None:
@@ -756,6 +765,7 @@ def faits_des_chantiers(chantiers, materiel, poses, jour, etats=None, user=None,
         faits[c.pk] = {
             'jour': jour, 'acompte': bool(acomptes.get(c.devis_id, False)),
             'manques': resume.get('manques') or 0, 'etat_materiel': resume.get('etat'),
+            'commande_prete': resume.get('commande_prete', False),
             'dossier_ok': dossier_ok, 'dossier_detail': dossier_detail,
             'date': date_retenue(c, pose), 'equipe': equipes[c.pk] or equipe_mes,
             'confirmation': confirmations.get(c.pk),
@@ -836,12 +846,16 @@ def etat_et_action(chantier, retard, faits):
     faits mesurés ; chantier annulé : ``(None, None)``. Un retard (calcul
     serveur) passe devant la phrase de l'étape ; sinon la carte dit l'étape
     utile (``etape_utile``), la même que la fiche. Le petit bouton « Matériel
-    à commander » suit les manques, quelle que soit l'étape."""
+    à commander » (« Commande à envoyer » quand le bon est déjà préparé) suit
+    les manques, quelle que soit l'étape."""
     from .entete_chantier import _jour
     if chantier.annule:
         return None, None
-    action = ({'libelle': 'Matériel à commander', 'geste': 'commander_manques'}
-              if faits['manques'] else None)
+    action = None
+    if faits['manques']:
+        action = ({'libelle': 'Commande à envoyer', 'geste': 'envoyer_commande'}
+                  if faits.get('commande_prete') else
+                  {'libelle': 'Matériel à commander', 'geste': 'commander_manques'})
     if retard and retard.get('en_retard'):
         jours = _pluriel(retard['jours'], 'jour', 'jours')
         # C5-4 : la prochaine journée planifiée d'une pose en cours, sauf si l'équipe y est aujourd'hui.

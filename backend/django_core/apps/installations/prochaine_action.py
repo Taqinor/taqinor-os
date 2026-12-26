@@ -221,6 +221,9 @@ def _prochaine(installation, faits, montants, ecrire=False, tout_pret=False):
     elif cle == 'commander_manques':
         libelle, geste = 'Commander le matériel manquant', 'commander_manques'
         detail = f"{faits['manques']} référence(s) en pénurie."
+    elif cle == 'envoyer_commande':
+        libelle, geste = 'Envoyer la commande de matériel', 'envoyer_commande'
+        detail = 'Le bon de commande est au brouillon.'
     elif cle == 'dossier_82_21':
         libelle, geste = 'Faire avancer le dossier réseau', None
         detail = faits['dossier_detail']

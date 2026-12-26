@@ -96,6 +96,8 @@
         "fournisseur_id": 3,
         "fournisseur_nom": "Electra Distribution",
         "date_commande": "2026-10-26",
+        "envoye_le": "2026-10-26",
+        "cree_le": "2026-10-26",
         "date_livraison_prevue": null,
         "nb_lignes": 1,
         "quantite_commandee": 2,

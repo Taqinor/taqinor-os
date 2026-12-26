@@ -1211,13 +1211,17 @@ def _a_regler(donnees, actifs, materiel, peut_commander, jour, oppositions=None)
                           and Installation.canonical_statut(c.statut) in statuts_avant_pose())
         _niveau, phrase = phrase_du_fait(
             'acompte' if acompte_dabord else 'manque', c,
-            {**faits.get(c.pk, {}), 'manques': materiel[c.pk]['manques']})
+            {**faits.get(c.pk, {}), 'manques': materiel[c.pk]['manques'],
+             'commande_prete': materiel[c.pk].get('commande_prete', False)})
+        bouton, geste = (('Envoyer la commande', 'envoyer_commande')
+                         if materiel[c.pk].get('commande_prete')
+                         else ('Commander les manques', 'commander_manques'))
         a_regler.append({
             'genre': 'manque', 'installation_id': c.pk, 'reference': c.reference,
             'titre': _titre(c),
             'detail': phrase_finie(phrase),
-            'bouton': 'Commander les manques' if peut_commander else None,
-            'geste': 'commander_manques' if peut_commander else None,
+            'bouton': bouton if peut_commander else None,
+            'geste': geste if peut_commander else None,
             **({'etat': etat} if etat else {})})
     demander = donnees.get('_voit_montants')
     for c, etat in a_dire.values():

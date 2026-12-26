@@ -192,12 +192,15 @@ def _photos(photos):
 
 
 def _materiel(bons):
+    """Un bon parti est daté de son envoi, un brouillon de sa création."""
     for b in bons:
-        if b['date_commande']:
+        quand = (b['cree_le'] if b['statut'] == 'brouillon'
+                 else b['envoye_le'] or b['date_commande'])
+        if quand:
             n = b['nb_lignes']
             verbe = ('Commande en préparation (brouillon)' if b['statut'] == 'brouillon'
                      else 'Matériel commandé')
-            yield _entree(f"mat-{b['id']}", 'materiel', b['date_commande'],
+            yield _entree(f"mat-{b['id']}", 'materiel', quand,
                           f"{verbe} : {n} ligne{'s' if n > 1 else ''}",
                           ' · '.join(x for x in (b['reference'], b['fournisseur_nom']) if x))
 

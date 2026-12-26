@@ -20,9 +20,11 @@ def bcf_du_chantier(installation):
     Rend une liste de dicts (forme ``bons_commande`` du contrat
     ``installations/contract_samples/chantier_approvisionnement.json``) :
     ``{id, reference, statut, statut_display, fournisseur_id,
-    fournisseur_nom, date_commande, date_livraison_prevue, nb_lignes,
+    fournisseur_nom, date_commande, envoye_le, cree_le, date_livraison_prevue, nb_lignes,
     quantite_commandee, quantite_recue, lignes: [{produit_id, designation,
     quantite, quantite_recue}]}``."""
+    from django.utils.timezone import localdate
+
     from .models import BonCommandeFournisseur
     if installation is None or getattr(installation, 'pk', None) is None:
         return []
@@ -55,6 +57,8 @@ def bcf_du_chantier(installation):
                                 else None),
             'date_commande': (bon.date_commande.isoformat()
                               if bon.date_commande else None),
+            'envoye_le': bon.envoye_le.isoformat() if bon.envoye_le else None,
+            'cree_le': localdate(bon.date_creation).isoformat(),
             'date_livraison_prevue': (
                 bon.date_livraison_prevue.isoformat()
                 if bon.date_livraison_prevue else None),
@@ -112,21 +116,23 @@ def date_materiel_recu_du_chantier(installation):
 
 
 def quantites_en_route_des_chantiers(societes, chantier_ids, produit_ids):
-    """``{(chantier_id, produit_id): quantité}`` commandée et pas encore reçue
-    sur les BCF ENVOYÉS dont le chantier est l'origine : une requête, bornée à
-    ``societes`` (ids). AUCUN prix."""
+    """``(envoyées, au brouillon)``, chacune ``{(chantier_id, produit_id):
+    quantité}`` pas encore reçue sur les BCF dont le chantier est l'origine :
+    une requête, bornée à ``societes`` (ids). Seul l'ENVOYÉ couvre un manque ;
+    le brouillon évite de le commander deux fois. AUCUN prix."""
     from .models import BonCommandeFournisseur, LigneBonCommandeFournisseur
-    en_route = {}
-    for cid, pid, qte, recue in LigneBonCommandeFournisseur.objects.filter(
+    Statut = BonCommandeFournisseur.Statut
+    envoyees, au_brouillon = {}, {}
+    for statut, cid, pid, qte, recue in LigneBonCommandeFournisseur.objects.filter(
             bon_commande__company_id__in=societes,
-            bon_commande__statut=BonCommandeFournisseur.Statut.ENVOYE,
+            bon_commande__statut__in=[Statut.ENVOYE, Statut.BROUILLON],
             bon_commande__chantier_origine_id__in=chantier_ids,
             produit_id__in=produit_ids,
-    ).values_list('bon_commande__chantier_origine_id', 'produit_id',
-                  'quantite', 'quantite_recue'):
-        cle = (cid, pid)
-        en_route[cle] = en_route.get(cle, 0) + max((qte or 0) - (recue or 0), 0)
-    return en_route
+    ).values_list('bon_commande__statut', 'bon_commande__chantier_origine_id',
+                  'produit_id', 'quantite', 'quantite_recue'):
+        cible, cle = envoyees if statut == Statut.ENVOYE else au_brouillon, (cid, pid)
+        cible[cle] = cible.get(cle, 0) + max((qte or 0) - (recue or 0), 0)
+    return envoyees, au_brouillon
 
 
 def livraisons_prevues_des_chantiers(societes, chantier_ids):

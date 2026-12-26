@@ -22,7 +22,9 @@ from apps.installations.entete_chantier import _jour
 from apps.installations.models import Installation
 from apps.installations.prochaine_action import LISTE_A_RENSEIGNER
 from apps.installations.services import create_installation_from_devis
-from apps.stock.models import Produit
+from apps.stock.models import (
+    BonCommandeFournisseur, Fournisseur, LigneBonCommandeFournisseur, Produit,
+)
 from apps.ventes.models import Devis, Facture, LigneDevis, Paiement
 
 User = get_user_model()
@@ -603,7 +605,16 @@ class CarteEtFicheMemeEtapeTests(TestCase):
         _payer(self.company, _facture_tout(self.company, devis, client))
         Reserve.objects.create(company=self.company, installation=reserve,
                                origine='reception', description='Goulotte à reprendre')
+        prepare = self._avant_pose(True, bom=[{'produit_id': absent.id, 'quantite': 2}])
+        bon = BonCommandeFournisseur.objects.create(
+            company=self.company, reference=f'BCF-S4-{next(_seq)}', chantier_origine=prepare,
+            fournisseur=Fournisseur.objects.create(company=self.company, nom='Atlas Elec'))
+        LigneBonCommandeFournisseur.objects.create(
+            bon_commande=bon, produit=absent, quantite=2, prix_achat_unitaire=Decimal('1'))
         cas = (
+            ('matériel sur un bon au brouillon', prepare,
+             'a_regler', 'Commande de matériel au brouillon, à envoyer',
+             'envoyer_commande', 'Envoyer la commande de matériel'),
             ('acompte attendu', self._avant_pose(False),
              'a_surveiller', 'Acompte attendu',
              'demander_acompte', "Demander l'acompte"),
