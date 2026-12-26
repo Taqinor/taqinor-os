@@ -24,6 +24,7 @@ import itertools
 import json
 import re
 import unittest
+from html import unescape
 from pathlib import Path
 
 import fitz
@@ -675,7 +676,7 @@ class ReservesDuPvDeReceptionHtmlTests(unittest.TestCase):
                     acte_pur(T.RECEPTION, chantier=chantier), langue, lecture)
                 cas = f'{langue} {servis}'
                 self.assertEqual([k['cochee'] for k in contenu.get('constats_recette', [])], attendues, cas)
-                texte = ' '.join(texte_html(html_de(contenu)).split())
+                texte = unescape(texte_html(html_de(contenu)))
                 self.assertEqual([p in texte for p in phrases], [v is not None for v in servis], cas)
 
     def test_acte_de_livraison_aucune_phrase_ne_contredit_l_etat_du_chantier(self):

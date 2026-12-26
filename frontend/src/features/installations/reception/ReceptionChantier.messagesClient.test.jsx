@@ -5,58 +5,20 @@ import { ConfirmProvider } from '../../../providers/ConfirmProvider'
 import { polyfillResizeObserver } from '../../../test/selectNatif'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
 import installationsApi from '../../../api/installationsApi'
-import documentsApi from '../../../api/documentsApi'
 import ReceptionChantier from './ReceptionChantier'
+import { dossier, preparer } from './aidesDeTest'
 
 /* Nouveau fichier car : `ReceptionChantier.test.jsx` atteignait 2000 lignes. Ici, ce que la réception
    offre au client : ses messages WhatsApp prêts et l'accès à son espace. */
 
-vi.mock('../../../api/installationsApi', () => ({
-  default: {
-    getInstallation: vi.fn(), getRecette: vi.fn(), getRecettePompage: vi.fn(),
-    getReservesChantier: vi.fn(), ajouterReserveChantier: vi.fn(), leverReserveChantier: vi.fn(),
-    retirerReserveChantier: vi.fn(), modifierReserveChantier: vi.fn(), noterRemiseClient: vi.fn(), creerAccesClient: vi.fn(), joindrePhotoReserveChantier: vi.fn(),
-    getPackRemise: vi.fn(), genererPackRemise: vi.fn(), getChantierArgent: vi.fn(), getChantierReception: vi.fn(),
-  },
-}))
-vi.mock('../../../api/documentsApi', () => ({
-  default: {
-    dossierContrats: vi.fn(), emettreActe: vi.fn(), signerActe: vi.fn(), acte: vi.fn(),
-    pdfActe: vi.fn(), whatsappActe: vi.fn(),
-  },
-}))
+vi.mock('../../../api/installationsApi')
+vi.mock('../../../api/documentsApi')
 vi.mock('../../../api/recordsApi', () => ({ default: { uploadAttachment: vi.fn() } }))
 vi.mock('../../../utils/downloadBlob', () => ({ downloadBlob: vi.fn() }))
 // File hors ligne du terminal : état piloté par le test (jamais IndexedDB).
 const file = vi.hoisted(() => ({ etat: { online: true, pending: 0, pendingPhotos: 0 } }))
 vi.mock('../offline/useFieldOutbox', () => ({ useFieldOutbox: () => file.etat }))
 
-const chantier = (extra = {}) => {
-  const { data } = reponseContrat('installations', 'chantier_pret_a_poser')
-  return { data: { id: 101, reference: 'CHT-202612-0101', type_installation: 'residentiel', ...data, ...extra } }
-}
-const dossier = (annule = false) => {
-  const { data } = reponseContrat('documents', 'dossier_contractuel')
-  if (!annule) return { data }
-  return { data: {
-    ...data,
-    chantier: { ...data.chantier, annule: true },
-    actes: data.actes.map((a) => (a.type === 'pv_reception'
-      ? { ...a, statut: 'annule', peut_emettre: false, peut_signer: false } : a)),
-  } }
-}
-
-function preparer({ argent = reponseContrat('installations', 'chantier_argent'), inst = chantier(), dos = dossier() } = {}) {
-  installationsApi.getInstallation.mockResolvedValue(inst)
-  installationsApi.getRecette.mockResolvedValue(reponseContrat('installations', 'recette_ci'))
-  installationsApi.getReservesChantier.mockResolvedValue({ data: [] })
-  installationsApi.getPackRemise.mockResolvedValue({ data: { pieces: [], complet: false, persiste: true } })
-  documentsApi.dossierContrats.mockResolvedValue(dos)
-  // Par défaut la route de la réception ne répond pas (lecture refusée) : l'écran s'en passe.
-  installationsApi.getChantierReception.mockRejectedValue({ response: { status: 403 } })
-  if (argent instanceof Error) installationsApi.getChantierArgent.mockRejectedValue(argent)
-  else installationsApi.getChantierArgent.mockResolvedValue(argent)
-}
 const monter = () => render(<MemoryRouter initialEntries={['/chantiers/reception?id=101']}><ConfirmProvider><ReceptionChantier /></ConfirmProvider></MemoryRouter>)
 
 describe('Réception — messages au client et accès à son espace', () => {
