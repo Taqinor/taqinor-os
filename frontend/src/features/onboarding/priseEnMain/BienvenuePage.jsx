@@ -20,6 +20,7 @@ import PanneauAide from './PanneauAide'
 import { remettrePlusTard, signalerOuverture } from './priseEnMainApi'
 import useFicheExemple from './useFicheExemple'
 import { getApiError } from '../../../lib/apiError'
+import { ecrireStockage } from '../../../lib/stockageBestEffort'
 
 const ICONES = {
   ouvrir_file_du_jour: ListChecks, noter_appel: Phone,
@@ -174,10 +175,9 @@ export default function BienvenuePage({ lire }) {
   const [refus, setRefus] = useState(null)
   const [enCours, setEnCours] = useState(false)
   useEffect(() => {
-    if (!bienvenue) return
-    try {
-      if (!window.localStorage.getItem(DEJA_VUE + userId)) window.localStorage.setItem(DEJA_VUE + userId, new Date().toDateString())
-    } catch { /* stockage fermé */ }
+    // `bienvenue` n'est vrai que si la page n'a pas été vue un AUTRE jour : écrire la date du jour suffit.
+    // Stockage fermé ou plein : l'écran reste, il redira seulement bienvenue demain.
+    if (bienvenue) ecrireStockage('local', DEJA_VUE + userId, new Date().toDateString())
   }, [bienvenue, userId])
 
   if (donnees === undefined) return <p role="status" className="p-6 text-sm">Chargement…</p>

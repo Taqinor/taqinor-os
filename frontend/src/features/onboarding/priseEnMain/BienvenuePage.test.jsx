@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { Provider } from 'react-redux'
@@ -155,6 +155,20 @@ describe('BienvenuePage', () => {
     expect(file.getAttribute('href')).toBe('/crm/relances')
     const dorees = [...container.querySelectorAll('a, button')].filter((el) => el.className.includes('bg-[#e2b54a]'))
     expect(dorees).toEqual([file])
+  })
+
+  it('stockage fermé : la page du premier jour reste, sans erreur ; ouvert, le jour est noté', async () => {
+    monter()
+    await essayer()
+    expect(window.localStorage.getItem('taqinor.priseEnMain.bienvenue.7')).toBe(new Date().toDateString())
+    cleanup()
+    window.localStorage.clear()
+    const ecriture = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota') })
+    try {
+      monter()
+      expect(await essayer()).toBeTruthy()
+      expect(ecriture).toHaveBeenCalled()
+    } finally { ecriture.mockRestore() }
   })
 
   it('le lendemain, même sans geste fait : l’état courant', async () => {
