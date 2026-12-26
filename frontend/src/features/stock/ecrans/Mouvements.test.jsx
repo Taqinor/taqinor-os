@@ -168,7 +168,7 @@ describe('Mouvements — verdict', () => {
     lectures.produits.mockRejectedValue(new Error('x'))
     monter('/stock/mouvements?geste=charger')
     expect(await screen.findByText('Les chantiers à charger ne sont pas disponibles')).toBeTruthy()
-    expect(screen.queryByText('Aucun chantier à charger')).toBeNull()
+    expect(screen.queryByText(/^Aucun chantier/)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Recevoir' }))
     expect(await screen.findByText('Les livraisons attendues ne sont pas disponibles.')).toBeTruthy()
     expect(screen.getAllByRole('button', { name: 'Réessayer' }).length).toBeGreaterThan(0)

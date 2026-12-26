@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react'
 import Icone from '../../dessin/Icone'
 import { genreArticle } from '../../dessin/genreArticle'
 import { adresses, lectures } from '../../commun/api'
-import { lieu } from '../../commun/mots'
+import { lieu, pluriel } from '../../commun/mots'
 import useLecture from '../../commun/useLecture'
 import { EtatLecture } from '../../commun/Pieces'
 import { jourCourt, prenom } from './journal'
@@ -27,7 +27,7 @@ const charges = (marques) => {
 const sansChantier = (id, auj, aujLu) => {
   if (id) return ''
   if (aujLu.erreur || (auj && !auj.a_charger)) return 'Les chantiers à charger ne sont pas disponibles'
-  return auj ? 'Aucun chantier à charger' : ''
+  return auj ? 'Aucun chantier annoncé à charger' : ''
 }
 
 function Serie({ numeros, onChanger }) {
@@ -126,7 +126,7 @@ export default function Charger({ auj, aujLu, chantier, article, onChantier, pro
         ) : null}
       </div>
       <p className="mv-phrase">
-        {d?.commence_par ? `Commencé par ${d.commence_par} sur son téléphone : ${d.articles_prets} prêts sur ${d.articles_total}. ` : ''}
+        {d?.commence_par ? `Commencé par ${d.commence_par} sur son téléphone : ${d.articles_prets} ${pluriel(d.articles_prets, 'prêt')} sur ${d.articles_total}. ` : ''}
         {marques.length ? `Charger ${n} marque aussi ${marques.join(' et ')} comme ${charges(marques)}.` : ''}
       </p>
       <div className="mv-corps">
