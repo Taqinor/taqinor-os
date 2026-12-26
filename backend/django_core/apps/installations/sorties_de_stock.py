@@ -66,12 +66,18 @@ def _le_plus_grand(poses, sorties):
 
 def poses_ou_sortis(chantiers):
     """``{pk: {produit_id: quantité}}`` déjà parties pour ces chantiers SANS
-    devis. Deux requêtes, quel que soit leur nombre."""
+    devis, HORS ventes soldées : l'appelant ajoute les marqueurs, et le total
+    vaut alors le plus grand de « posé » et « mouvements + vendu ». Trois
+    requêtes, quel que soit leur nombre."""
+    from .services_solde_vente import net_marqueurs_en_lot
     chantiers = list(chantiers)
     if not chantiers:
         return {}
     poses, sorties = _poses_en_lot(chantiers), _sorties_en_lot(chantiers)[0]
-    return {c.pk: _le_plus_grand(poses[c.pk], sorties[c.pk]) for c in chantiers}
+    vendus = net_marqueurs_en_lot(chantiers)
+    return {c.pk: _le_plus_grand(
+        {pid: Decimal(str(qte)) - vendus[c.pk].get(pid, 0) for pid, qte in poses[c.pk].items()},
+        sorties[c.pk]) for c in chantiers}
 
 
 def pose_ou_sorti(installation, produit_id):
@@ -83,8 +89,13 @@ def deja_sorti_sans_devis(installation, poses):
     """``{'sorti', 'cumul'}`` de ``field_capture._quantite_a_sortir`` pour un
     chantier sans devis ; None tant que seules des poses ont sorti du stock pour
     lui (toute la pose suivante en sort alors). Ce que le passage à « Installé »
-    a sorti compte comme le reste."""
+    a sorti et ce qu'une vente a soldé comptent comme le reste."""
+    from .services_solde_vente import net_marqueurs_en_lot
     sorties, autrement = _sorties_en_lot([installation])
-    if installation.pk not in autrement:
+    vendus = net_marqueurs_en_lot([installation])[installation.pk]
+    if installation.pk not in autrement and not any(vendus.values()):
         return None
-    return {'cumul': poses, 'sorti': _le_plus_grand(poses, sorties[installation.pk])}
+    partis = dict(sorties[installation.pk])
+    for pid, qte in vendus.items():
+        partis[pid] = partis.get(pid, 0) + qte
+    return {'cumul': poses, 'sorti': _le_plus_grand(poses, partis)}

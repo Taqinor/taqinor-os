@@ -26,6 +26,23 @@ def net_marqueurs_vente(installation, produit_id, reference=None):
     return total
 
 
+def net_marqueurs_en_lot(chantiers):
+    """``{pk: {produit_id: Σ net}}`` des mêmes marqueurs, une seule requête."""
+    from .models import InstallationActivity
+    from .services import _MARQUEUR_SOLDE_VENTE
+    nets = {c.pk: {} for c in chantiers}
+    for pk, valeur in InstallationActivity.objects.filter(
+            installation_id__in=list(nets), field=_MARQUEUR_SOLDE_VENTE,
+    ).values_list('installation_id', 'new_value'):
+        try:
+            produit_id, qte = valeur.split(':', 1)
+            produit_id, qte = int(produit_id), Decimal(qte)
+        except (ArithmeticError, ValueError):
+            continue
+        nets[pk][produit_id] = nets[pk].get(produit_id, 0) + qte
+    return nets
+
+
 def rouvrir_reservations_vente(installation, reference, user=None):
     """Rouvre, par produit, ``max(0, net des marqueurs sous reference −
     max(0, Σ SORTIE − Σ ENTRÉE sous reference))`` : ``quantite += rouvre``,
