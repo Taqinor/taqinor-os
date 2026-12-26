@@ -58,6 +58,15 @@ def noter_retouche(objet, champ, user, textes=None, corps=None):
         **ligne, **{cle: cible})
 
 
+def quantite_notee(ligne, avant, user):
+    """B3-02 — le journal dit qui a saisi la quantité utilisée. La même
+    valeur renvoyée n'est pas une saisie."""
+    if ligne.quantite_utilisee != avant:
+        noter_retouche(
+            ligne, 'quantite_utilisee', user,
+            corps=f'Matériel utilisé noté : {ligne.designation}.')
+
+
 def auteur_note(objet, champ):
     """L'id de qui a écrit ``objet.champ``, ``None`` s'il est inconnu."""
     return _par_retouche(objet, champ)

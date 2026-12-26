@@ -19,7 +19,6 @@ from .models import (
     Intervention,
     InterventionActivity,
     InterventionPreparation,
-    MaterielConsommation,
     PhotoChecklistMeta,
     Reserve,
     SafetySignoff,
@@ -65,6 +64,22 @@ def _lire_arrivee(user, depuis=None):
         return None
     return _preuve(user, note.intervention.arrivee_site_le,
                    'Arrivée pointée', note.intervention)
+
+
+def _lire_consommation(user, depuis=None):
+    # B3-02 — la ligne qu'il enregistre (ajout ou saisie), pas la validation,
+    # qui sort le stock et se fait au bureau.
+    qs = InterventionActivity.objects.filter(
+        company=user.company, user=user,
+        field__startswith='consommationligne:',
+    ).select_related('intervention__installation')
+    if depuis:
+        qs = qs.filter(created_at__gte=depuis)
+    note = qs.order_by('created_at', 'pk').first()
+    if note is None:
+        return None
+    return _preuve(user, note.created_at, 'Matériel utilisé noté',
+                   note.intervention)
 
 
 def _lire_fiche(user, depuis=None):
@@ -174,9 +189,8 @@ GESTES = declarer(
                'created_by', 'date_creation')),
     _geste('noter_consommation', 'cette_semaine', 3, 'Noter la consommation',
            'Le stock reste juste après le chantier.',
-           'le matériel utilisé est noté', 'Chantier', _lecteur(
-               MaterielConsommation, 'Matériel utilisé noté',
-               'valide_par', 'valide_le', valide=True)),
+           'le matériel utilisé est noté', 'Chantier',
+           _lire_consommation),
     _geste('signaler_reserve', 'cette_semaine', 4, 'Signaler une réserve',
            'Un défaut écrit est un défaut réparé.',
            'une réserve est enregistrée', 'Chantier', _lecteur(

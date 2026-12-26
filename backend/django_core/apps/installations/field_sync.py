@@ -330,6 +330,7 @@ def _h_consommation_ligne(company, user, payload):
             'date_modification': ligne.date_modification.isoformat(),
         })
     from decimal import Decimal, InvalidOperation
+    avant = ligne.quantite_utilisee
     if 'quantite_utilisee' in payload:
         try:
             ligne.quantite_utilisee = Decimal(str(payload.get('quantite_utilisee')))
@@ -353,6 +354,8 @@ def _h_consommation_ligne(company, user, payload):
                 {'champ': 'justification', 'motif': texte_libre.MOTIF_RESERVE}]}
     ligne.save(update_fields=[
         'quantite_utilisee', 'justification', 'date_modification'])
+    from .auteurs_textes import quantite_notee
+    quantite_notee(ligne, avant, user)
     return dict(sortie, ligne=ligne.id,
                 quantite_utilisee=str(ligne.quantite_utilisee))
 

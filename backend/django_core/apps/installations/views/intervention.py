@@ -1419,7 +1419,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         if ligne is None:
             return Response({'detail': 'Ligne inconnue.'},
                             status=oa.statut_inconnu(request.data.get('ligne')))
-        fields = []
+        fields, avant = [], ligne.quantite_utilisee
         if 'quantite_utilisee' in request.data:
             ligne.quantite_utilisee = _quantite_f11(request)
             fields.append('quantite_utilisee')
@@ -1435,6 +1435,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         if fields:
             # ACHT32 — `auto_now` ne joue qu'avec le champ dans update_fields.
             ligne.save(update_fields=fields + ['date_modification'])
+            auteurs_textes.quantite_notee(ligne, avant, request.user)
         return Response(ConsommationLigneSerializer(ligne).data)
 
     @oa.extend_schema(request=oa.body('SupprimerLigneConsommationRequete', ligne=oa.i(True)), responses={204: None})

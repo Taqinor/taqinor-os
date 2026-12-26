@@ -118,9 +118,50 @@ class GestesChantierTests(TestCase):
         self._rejouer('intervention.serial', numero_serie='SN-PEM13')
         self.assertCoche('scanner_series')
 
+    def _ligne_du_collegue(self):
+        r = auth(self.collegue).post(
+            f'{API}/interventions/{self.iv.pk}/ajouter-ligne-consommation/',
+            {'designation': 'Câble 6 mm²', 'quantite_utilisee': 2,
+             'justification': 'Rallonge en toiture'},
+            format='json')
+        self.assertEqual(r.status_code, 201, r.data)
+        return r.data['id']
+
+    def _coche_pour_moi(self):
+        # Le collègue a ajouté la ligne : son geste à lui est fait aussi.
+        lire = PAR_CLE['noter_consommation'].lire
+        self.assertEqual(lire(self.moi, self.avant)[0], self.moi)
+
+    # B3-02 — le technicien note, le bureau valide : la preuve est la ligne
+    # qu'il enregistre, pas la validation.
     def test_noter_consommation(self):
-        self._post('valider-consommation')
+        self._post('ajouter-ligne-consommation',
+                   {'designation': 'Connecteurs MC4', 'quantite_utilisee': 4})
         self.assertCoche('noter_consommation')
+
+    def test_noter_consommation_quantite(self):
+        ligne = self._ligne_du_collegue()
+        self._post('modifier-ligne-consommation',
+                   {'ligne': ligne, 'quantite_utilisee': 3})
+        self._coche_pour_moi()
+
+    def test_noter_consommation_hors_reseau(self):
+        ligne = self._ligne_du_collegue()
+        self._rejouer('intervention.consommation_ligne',
+                      ligne=ligne, quantite_utilisee=3)
+        self._coche_pour_moi()
+
+    def test_noter_consommation_d_un_autre(self):
+        ligne = self._ligne_du_collegue()
+        lire = PAR_CLE['noter_consommation'].lire
+        # La même quantité renvoyée n'est pas une saisie.
+        self._post('modifier-ligne-consommation',
+                   {'ligne': ligne, 'quantite_utilisee': 2})
+        self._rejouer('intervention.consommation_ligne',
+                      ligne=ligne, quantite_utilisee=2)
+        self._post('valider-consommation')
+        self.assertIsNone(lire(self.moi, self.avant))
+        self.assertEqual(lire(self.collegue, self.avant)[0], self.collegue)
 
     def test_signaler_reserve(self):
         self._post('ajouter-reserve', {'description': 'Joint à reprendre'})
