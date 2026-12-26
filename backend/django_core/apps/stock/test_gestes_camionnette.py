@@ -363,6 +363,33 @@ class RendreTests(BaseGestes):
         self.assertEqual(self.rendre([(self.rail, 5)]).status_code, 201)
         self.assertEqual((self.bilan()['lignes'][0]['a_rendre'], self.soldes(self.rail)), (0, (60, 0, 60)))
 
+    def test_prendre_ce_qui_est_charge_pour_un_autre_chantier_est_un_depassement(self):
+        riad = self.chantier('CHT-2', 'Riad Fassi')
+        karim = EmplacementStock.objects.create(company=self.co, nom='Camionnette Karim', ordre=55)
+        gestes = (
+            ('charger', lambda **c: self.charger(
+                [(self.rail, 6)], installation=riad.pk, source=self.van.pk, destination=karim.pk, **c), 34),
+            ('sortir', lambda **c: self.poster('sortir/', {
+                'source': self.van.pk, 'installation': riad.pk,
+                'lignes': [{'produit': self.rail.pk, 'quantite': 6}], **c}), 28),
+            ('rendre', lambda **c: self.rendre([(self.rail, 6)], installation=riad.pk, **c), 22))
+        for points, (nom, geste, reste) in enumerate(gestes, start=1):
+            avant = self.soldes(self.rail)
+            refus = geste()
+            self.assertEqual((refus.status_code, refus.data.get('code')), (409, 'depassement'), nom)
+            ligne = refus.data['lignes'][0]
+            self.assertEqual(ligne.keys(), FORME['exemple_409_depassement']['lignes'][0].keys())
+            self.assertIn(f'« Camionnette Youssef » en compte {avant[1]}, dont {avant[1]} chargés pour Villa Idrissi.',
+                          ligne['message'], nom)
+            self.assertEqual((ligne['disponible'], self.soldes(self.rail)), (0, avant), nom)
+            passe = geste(accepter_depassement=True)
+            self.assertEqual(passe.status_code, 201, passe.data)
+            self.assertEqual(PointAVerifier.objects.count(), points, nom)
+            self.assertEqual(PointAVerifier.objects.latest('pk').quantite, 6, nom)
+            # Villa ne doit plus ce qui lui a été pris.
+            self.assertEqual(self.bilan()['lignes'][0]['a_rendre'], reste, nom)
+        self.assertEqual(self.rendre([(self.rail, 22)]).status_code, 201)
+
     def test_rendre_part_d_une_camionnette_et_de_son_chantier(self):
         self.assertEqual(self.rendre([(self.rail, 1)], source=self.atelier.pk).status_code, 409)
         self.assertEqual(self.rendre([(self.rail, 1)], source=None).status_code, 400)

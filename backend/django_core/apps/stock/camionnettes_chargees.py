@@ -123,6 +123,16 @@ def charge_pour_les_autres(company, produits, emplacement, installation=None):
     return {produit: autres for (produit, _lieu), portage in portes.items() if (autres := portage.par_chantier(sauf))}
 
 
+def dont_charges_pour(company, autres):
+    """« 6 chargés pour Riad Fassi et 2 pour Villa Idrissi » : la suite de la
+    phrase d'un dépassement qui prendrait ce qu'un autre chantier attend."""
+    from .services_gestes import nom_du_chantier
+    noms = chantiers_nommes(company, autres)
+    parts = [f'{q}{(" chargé" if q == 1 else " chargés") if rang == 0 else ""} pour {nom_du_chantier(noms[pk])}'
+             for rang, (pk, q) in enumerate(autres.items())]
+    return parts[0] if len(parts) == 1 else f'{", ".join(parts[:-1])} et {parts[-1]}'
+
+
 def chantiers_nommes(company, ids):
     """``{id: chantier}`` avec son client, une requête ; aucune sans ``ids``."""
     from .models import GesteStock

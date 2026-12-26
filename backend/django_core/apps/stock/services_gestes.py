@@ -79,8 +79,10 @@ def rendre(*, company, user, source, destination, lignes, installation=None, not
 def _au_dela_du_reste(company, demandes, source, installation):
     """Les articles rendus au-delà du reste du chantier ou de la camionnette, forme du 409."""
     from .bilan_chantier import a_rendre_du_lieu
+    from .camionnettes_chargees import charge_pour_les_autres, dont_charges_pour
     from .profil_article import poser_noms_courts
     restes = a_rendre_du_lieu(company, installation, source) if installation is not None else {}
+    pour_les_autres = charge_pour_les_autres(company, demandes, source, installation) if installation else {}
     trop = []
     for produit, demande in demandes.items():
         au_lieu = quantite_du_lieu(produit, source.pk)
@@ -88,8 +90,13 @@ def _au_dela_du_reste(company, demandes, source, installation):
         if demande <= min(reste, au_lieu):
             continue
         phrase = f'Il ne restait que {reste} à rendre.' if reste else 'Il ne restait rien à rendre.'
+        autres = pour_les_autres.get(produit.pk)
+        compte = f'« {source.nom} » en compte {au_lieu}'
+        compte += f', dont {dont_charges_pour(company, autres)}.' if autres else '.'
         if au_lieu < reste or installation is None:
-            phrase = f'« {source.nom} » en compte {au_lieu}.'
+            phrase = compte
+        elif autres:
+            phrase = f'{phrase} {compte}'
         trop.append({'produit_id': produit.pk, 'nom': produit.nom, 'demande': demande, 'au_lieu': au_lieu,
                      'disponible': reste, 'promis_a': [], 'message': phrase})
     return poser_noms_courts(company.pk, trop)

@@ -39,26 +39,33 @@ def depassements(company, demandes, emplacement=None, installation=None):
 
     ``demandes`` : ``{produit (verrouillé): quantité}``. Libre pour CE geste =
     disponible + ce qui est promis à CE chantier − ce qu'il a déjà chargé
-    ailleurs ; jamais plus que ce que le lieu de départ contient. Liste vide :
-    rien ne dépasse."""
+    ailleurs ; jamais plus que ce que le lieu de départ contient, moins ce que
+    cette camionnette porte pour d'autres chantiers. Liste vide : rien ne dépasse."""
+    from .camionnettes_chargees import charge_pour_les_autres, dont_charges_pour
     from .lieux import quantite_du_lieu
     from .profil_article import poser_noms_courts
     from .quantites import quantites
     from .services import _own_reservation_map
     propres = _own_reservation_map(installation) if installation is not None else {}
     deja = _deja_charge_ailleurs(company, installation, emplacement)
+    pour_les_autres = charge_pour_les_autres(company, demandes, emplacement, installation)
     lignes = []
     for produit, demande in demandes.items():
         mots = quantites(produit)
         au_lieu = quantite_du_lieu(produit, emplacement.pk) if emplacement is not None else max(mots.en_stock, 0)
+        autres = pour_les_autres.get(produit.pk, {})
         libre = max(mots.disponible + propres.get(produit.pk, 0) - deja.get(produit.pk, 0), 0)
-        if demande <= min(libre, au_lieu):
+        a_prendre = max(au_lieu - sum(autres.values()), 0)
+        if demande <= min(libre, a_prendre):
             continue
         promis_a = _promis_aux_autres(company, produit, installation)
+        phrase = _phrase(demande, au_lieu, libre, emplacement, promis_a)
+        if autres and demande > a_prendre:
+            phrase = (f'« {emplacement.nom} » en compte {au_lieu}, '
+                      f'dont {dont_charges_pour(company, autres)}.')
         lignes.append({
             'produit_id': produit.pk, 'nom': produit.nom, 'demande': demande, 'au_lieu': au_lieu,
-            'disponible': libre, 'promis_a': promis_a,
-            'message': _phrase(demande, au_lieu, libre, emplacement, promis_a)})
+            'disponible': min(libre, a_prendre) if autres else libre, 'promis_a': promis_a, 'message': phrase})
     return poser_noms_courts(company, lignes)
 
 
