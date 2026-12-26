@@ -8,7 +8,7 @@ import useEstTelephone from '../../../hooks/useEstTelephone'
 import { telHref, waHref } from '../../../lib/contactLinks'
 import { fuseauMaroc } from '../../../lib/dateLocale'
 import { envoyerMot, lireSuivi, relancerGeste, validerPret } from './directeurApi'
-import { PAGE, CARTE, TITRE, OR, BOUTON, LIEN, CHAMP, dateSeule, jour, jourFinDePhrase, jourHeure, prenom, gestesDe, erreursDe, useLecture } from './outils'
+import { PAGE, CARTE, TITRE, OR, BOUTON, LIEN, CHAMP, dateSeule, jour, jourFinDePhrase, jourHeure, prenom, de, gestesDe, erreursDe, useLecture } from './outils'
 import { Attente, Erreur } from './directeur'
 
 const LONG = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }
@@ -121,7 +121,7 @@ function Suivi({ fiche, onFiche, telephone }) {
         <p className="m-0 text-sm font-bold">{pret.valide_soi_meme ? 'Validé sans le référent' : 'Vu faire'} par {pret.par}, le {jourFinDePhrase(pret.le)}.</p>
       ) : (
         <>
-          <p className="m-0 text-base font-bold">{fiche.validation_possible ? `Vous avez vu ${nom} faire ces gestes ?` : `Vous direz quand ${nom} est prêt.`}</p>
+          <p className="m-0 text-base font-bold">{fiche.validation_possible ? `Vous avez vu ${nom} faire ces gestes ?` : `Vous direz quand la prise en main ${de(nom)} est terminée.`}</p>
           {!fiche.validation_possible && <p className="m-0 text-sm text-[color:var(--d)]">{fiche.validation_raison}</p>}
           {fiche.reponse_referent?.reponse === 'pas_encore' && (
             <p className="m-0 text-sm text-[color:var(--d)]">Vous avez répondu « pas encore » le {jourFinDePhrase(fiche.reponse_referent.le)}. Vous pourrez changer votre réponse.</p>

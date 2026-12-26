@@ -45,6 +45,7 @@ describe('Référent — son écran', () => {
   it('bouton inactif si un geste manque : la raison du serveur à la place', async () => {
     const { container } = page()
     expect(await screen.findByText(anas.validation_raison)).toBeInTheDocument()
+    expect(screen.getByText('Vous direz quand la prise en main d’Anas est terminée.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Je l’ai vu faire' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Pas encore' })).toBeEnabled()
     expect(container.textContent).toContain('Bloqué depuis 3 jours sur')

@@ -1,5 +1,5 @@
 /* PEM34 — la fin validée et les gestes nouveaux (maquettes `Termine` et
-   `Nouveaute`). « Prête » ne vient que de `pret`, écrit par le référent :
+   `Nouveaute`). « Terminée » ne vient que de `pret`, écrit par le référent :
    jamais déduit des gestes faits. */
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -82,7 +82,7 @@ function Termine({ donnees, prenom }) {
         <span aria-hidden="true" className="flex size-11 flex-none items-center justify-center rounded-full bg-[var(--a)] font-bold text-[color:var(--at)]">{par?.[0]}</span>
         <div className="min-w-0 flex-1">
           <span className={`${TITRE} block text-base font-semibold`}>
-            {pret.valide_soi_meme ? `${par} a validé votre prise en main, ${quand}` : `${par} a validé : prête, ${quand}`}
+            {`${par} a validé votre prise en main, ${quand}`}
           </span>
           {mot && (
             <>
@@ -91,7 +91,7 @@ function Termine({ donnees, prenom }) {
             </>
           )}
         </div>
-        <span className="flex h-7 items-center gap-1.5 rounded-full bg-[var(--vf)] px-3 text-[13px] font-bold text-[color:var(--v)]"><Check size={14} strokeWidth={3} aria-hidden="true" />Prête</span>
+        <span className="flex h-7 items-center gap-1.5 rounded-full bg-[var(--vf)] px-3 text-[13px] font-bold text-[color:var(--v)]"><Check size={14} strokeWidth={3} aria-hidden="true" />Terminée</span>
       </section>
       <div className="min-h-4 flex-1" />
       <div className="flex flex-wrap items-center gap-4">

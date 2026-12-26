@@ -43,7 +43,10 @@ describe('EtatsDeFin', () => {
   it('validé : autonome, les dates, qui a validé, le mot, le retour à la file', async () => {
     monter(sansNeuf(valide))
     expect(await screen.findByRole('heading', { name: 'Vous êtes autonome, Yasmine.' })).toBeInTheDocument()
-    expect(screen.getByText('Salma a validé : prête, le ven. 15 janv. à 15 h 10')).toBeInTheDocument()
+    // Z5-4 — phrase épicène : « prête » ne s'accordait qu'avec une femme (maquette).
+    expect(screen.getByText('Salma a validé votre prise en main, le ven. 15 janv. à 15 h 10')).toBeInTheDocument()
+    expect(screen.getByText('Terminée')).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/prêt/i)
     expect(screen.getByText(`« ${valide.mot.texte} »`)).toBeInTheDocument()
     expect(screen.getByText('Fait le lun. 4 janv. à 8 h 12')).toBeInTheDocument()
     expect(screen.getByText('Vous saviez déjà, noté par Reda')).toBeInTheDocument()
@@ -73,10 +76,10 @@ describe('EtatsDeFin', () => {
     expect(screen.queryByText(/autonome|vous-même/)).not.toBeInTheDocument()
   })
 
-  it('jamais « Prête » sans validation, même tous les gestes faits', async () => {
+  it('jamais « Terminée » sans validation, même tous les gestes faits', async () => {
     monter({ ...sansNeuf(valide), pret: null, mot: null })
     expect(await screen.findByRole('heading', { name: 'Ma prise en main' })).toBeInTheDocument()
-    expect(screen.queryByText('Prête')).not.toBeInTheDocument()
+    expect(screen.queryByText('Terminée')).not.toBeInTheDocument()
     expect(screen.queryByText(/autonome/)).not.toBeInTheDocument()
   })
 
