@@ -488,7 +488,7 @@ describe('ACHT1380 — Réception avec le client', () => {
   })
 
   it('D-CHL5-66 — PV émis au nom de l’ancien client : la raison du serveur, ni envoi ni signature', async () => {
-    const raison = "Établi au nom de l'ancien client : à réémettre. Il n'est ni montré ni envoyé au client d'aujourd'hui."
+    const raison = "Établi au nom de l'ancien client : à réémettre. Le client d'aujourd'hui le lit sur son portail ; il ne peut ni le recevoir par WhatsApp ni le signer."
     preparer({ dos: dossierAvecPv({ statut: 'emis', peut_emettre: false, peut_signer: false, peut_envoyer: false, avertissements: [raison] }, 'exemple_technicien') })
     monter()
     expect(await screen.findByText(raison)).toBeInTheDocument()
