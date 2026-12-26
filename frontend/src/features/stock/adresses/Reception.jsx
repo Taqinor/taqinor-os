@@ -1,9 +1,9 @@
-import { lazy } from 'react'
-import ParForme from '../coque/ParForme'
+import { Navigate, useSearchParams } from 'react-router-dom'
 
-const Bureau = lazy(() => import('../ecrans/Reception'))
-const Telephone = lazy(() => import('../ecrans/RecevoirTelephone'))
-
+/* « Recevoir » : l'écran de réception actuel, sur la commande demandée. L'écran de la maquette le remplace dès que le
+   serveur sert les brouillons, l'abîmé et le numéro du bon (lot 2, docs/audits/l5-stock/ETAT.md). */
 export default function AdresseReception() {
-  return <ParForme bureau={<Bureau />} telephone={<Telephone />} />
+  const [parametres] = useSearchParams()
+  const commande = parametres.get('commande')
+  return <Navigate replace to={commande ? `/stock/receptions-fournisseur?commande=${commande}` : '/stock/receptions-fournisseur'} />
 }
