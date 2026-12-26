@@ -6,7 +6,7 @@ from django.db import models
 from django.db.models.functions import Lower  # noqa: F401 — façade crm.models (golden SPL70) (D-ENF22)
 
 from core.champs_plateforme import RechercheFTSMixin, VerrouOptimisteMixin, index_fts, index_fts_attente
-from core.models import SoftDeleteModel, TenantModel
+from core.models import SoftDeleteManager, SoftDeleteModel, TenantModel
 
 from .stages import STAGE_CHOICES, NEW
 from .categories_commerciales import (CategorieCommerciale, EquipementsHorsHoraires,
@@ -212,6 +212,15 @@ def valider_facture_tranche_declaree(valeur):
 Client = 'crm.Client'
 
 
+class LeadManager(SoftDeleteManager):
+    """PEM20 — ``Lead.objects`` : les leads vivants, SANS les fiches d'exemple
+    de la « Prise en main ». ``Lead.all_objects`` rend tout ; l'accès direct
+    (``etape.lead``) passe par ``_base_manager`` et reste lisible."""
+
+    def get_queryset(self):
+        return super().get_queryset().filter(exemple=False)
+
+
 class Lead(LeadPompageMixin, LeadPuissanceMaxMixin, VerrouOptimisteMixin, RechercheFTSMixin, SoftDeleteModel):
     """A sales lead / opportunity — distinct from a Client (customer) record.
 
@@ -227,6 +236,12 @@ class Lead(LeadPompageMixin, LeadPuissanceMaxMixin, VerrouOptimisteMixin, Recher
     ``TrashViewSet`` (``/core/corbeille/``). ``Lead.all_objects`` atteint aussi
     les supprimés. (On ne construit AUCUN écran corbeille ici — NTUX7.)
     """
+
+    objects = LeadManager()
+
+    # PEM20 — fiche d'exemple : hors de ``objects``, jamais saisie par une API.
+    exemple = models.BooleanField(
+        'Fiche d\'exemple', default=False, db_default=False, editable=False)
 
     class Source(models.TextChoices):
         OS_NATIVE = 'os_native', 'Créé dans TAQINOR'
