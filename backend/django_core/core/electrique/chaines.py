@@ -921,6 +921,10 @@ def concevoir_chaines(entree):
             verdicts=tuple(verdicts),
         )
 
+    if entree.onduleurs_imposes:  # les chaînes que le devis vend : posées, jamais reconçues
+        from core.electrique.chaines_imposees import poser_chaines_imposees
+        return poser_chaines_imposees(entree, groupes, fenetre, verdicts)
+
     n_mppt = max(1, _entier(onduleur.n_mppt, 1))
     # ACAL661 — entrées NON indépendantes selon la fiche : une entrée logique.
     if getattr(onduleur, 'mppt_independants', None) is False:
