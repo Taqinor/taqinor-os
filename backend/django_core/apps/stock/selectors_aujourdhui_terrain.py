@@ -132,8 +132,9 @@ def _poses_dites(company, ids):
 
 
 def _restant_a_charger(company, rangees, chargees):
-    """Les rangées réduites à ce qui n'est pas dans une camionnette. Sortent :
-    le chantier entièrement chargé, et le retard dont la pose est dite.
+    """Les rangées réduites à ce qui n'est pas dans une camionnette (aucune
+    ligne = tout est chargé). Sortent : le retard entièrement chargé, et le
+    retard dont la pose est dite.
     ``chargees`` = ``{(chantier, article, camionnette)}`` des chargements."""
     from .camionnettes_chargees import portages
     portes = portages(company, {p for _c, p, _l in chargees}, {lieu for _c, _p, lieu in chargees})
@@ -155,7 +156,7 @@ def _restant_a_charger(company, rangees, chargees):
             deja[pk, li['produit_id']] = deja.get((pk, li['produit_id']), 0) - pris
             if li['quantite'] > pris:
                 lignes.append({**li, 'quantite': li['quantite'] - pris})
-        if lignes:
+        if lignes or jour != 'en_retard':
             servies.append((jour, {**r, 'lignes': lignes}))
     return servies
 
@@ -179,8 +180,7 @@ def a_charger(user, sorties):
             'installation': blocs[pk], 'jour': jour, 'equipe': r['equipe'],
             'articles_total': len(r['lignes']),
             'articles_prets': sum(1 for li in r['lignes'] if (pk, li['produit_id']) in prets),
-            # Un chantier entièrement chargé n'est plus servi ici.
-            'commence_par': commence.get(pk), 'charge': False, 'manque': manque})
+            'commence_par': commence.get(pk), 'charge': not r['lignes'], 'manque': manque})
     _completer_les_manques(company, manques)
     return servis
 

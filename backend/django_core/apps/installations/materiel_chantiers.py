@@ -62,7 +62,9 @@ from .date_de_pose import (
 from .entete_chantier import equipes_des_chantiers
 from .nom_client import nom_personne
 from .selectors import scoper_chantiers_etat
-from .selectors_lot import DOSSIER_RESEAU, jour_sur_total, jours_de_pose_par_chantier, manques_avant_pose
+from .selectors_lot import (
+    DOSSIER_RESEAU, jour_sur_total, jours_de_pose_par_chantier, manques_avant_pose, statuts_avant_pose,
+)
 from .selectors_portee import chantiers_du_compte
 from .whatsapp_client import refus_de_contact
 
@@ -582,17 +584,22 @@ def _a_charger(company, user, jour, base):
 
 
 def _sorties_passees(company, today, base):
-    """Les poses PASSÉES d'un chantier pas encore installé, sous la forme des
+    """Les poses PASSÉES d'un chantier pas encore commencé, sous la forme des
     sorties du jour : une sortie par chantier, le plus ancien d'abord, les
     ``PLAFOND_A_VENIR`` plus récents au plus. La date est celle de la carte : une
     pose replanifiée aujourd'hui ou plus tard n'est pas en retard. Nombre de
-    requêtes constant."""
+    requêtes constant. Un chantier commencé (ou au-delà), ou dont une pose est
+    terminée ou validée, n'est jamais en retard."""
     poses_avant = Intervention.objects.filter(
         company=company, installation=OuterRef('pk'), type_intervention=Intervention.Type.POSE,
         annulee=False, date_prevue__lt=today)
-    avant = _statuts_avant_installe()
-    candidats = [c for c in base.filter(Q(date_pose_prevue__lt=today) | Exists(poses_avant))
-                 if Installation.canonical_statut(c.statut) in avant]
+    ordre = Intervention.STATUT_ORDER
+    poses_finies = Intervention.objects.filter(
+        company=company, installation=OuterRef('pk'), type_intervention=Intervention.Type.POSE,
+        annulee=False, statut__in=ordre[ordre.index(Intervention.Statut.TERMINEE):])
+    candidats = list(base.filter(Q(date_pose_prevue__lt=today) | Exists(poses_avant),
+                                 statut__in=statuts_avant_pose())
+                     .exclude(Exists(poses_finies)))
     poses = poses_retenues(candidats, today)
     dates = {c.pk: date_retenue(c, poses[c.pk]) for c in candidats}
     retards = sorted((c for c in candidats if dates[c.pk] and dates[c.pk] < today),

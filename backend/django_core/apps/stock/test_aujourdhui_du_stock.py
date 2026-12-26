@@ -305,12 +305,15 @@ class TestAujourdhuiDuStock(TestCase):
     def _a_charger(self, user):
         corps = self._lire(user)
         self.assertEqual(corps['sections_en_erreur'], [])
-        return [(c['installation']['reference'], c['jour'], c['articles_total']) for c in corps['a_charger']]
+        return [(c['installation']['reference'], c['jour'], c['articles_total'], c['charge'])
+                for c in corps['a_charger']]
 
     def test_tout_ce_qui_n_est_pas_charge_est_a_l_accueil_retard_d_abord(self):
         magasinier = self._compte('role-magasinier', MAGASINIER_PERMISSIONS)
         hier = self.jour - timedelta(days=1)
         self.a_poser.delete()
+        self.rail.quantite_stock = 10
+        self.rail.save()
         self._pose('POSE-JOUR', self.jour)
         self._pose('DATE-JOUR', self.jour, intervention=False)
         self._pose('DATE-HIER', hier, intervention=False)
@@ -320,6 +323,8 @@ class TestAujourdhuiDuStock(TestCase):
         self._charger(magasinier, partiel, [(self.panneau, 2)])
         entier = self._pose('ENTIER', self.jour)
         self._charger(magasinier, entier, [(self.panneau, 2), (self.rail, 1)])
+        for ref, jour in (('ENTIER-DEMAIN', self.jour + timedelta(days=1)), ('ENTIER-HIER', hier)):
+            self._charger(magasinier, self._pose(ref, jour), [(self.panneau, 2), (self.rail, 1)])
         self._pose('INSTALLE', hier, statut=Installation.Statut.INSTALLE)
         annule = self._pose('ANNULE', self.jour)
         annule.annule = True
@@ -334,10 +339,27 @@ class TestAujourdhuiDuStock(TestCase):
         ContexteMouvement.objects.create(
             company=self.company, mouvement=pose, installation=dite, emplacement=self.camion)
 
+        # « Déjà chargé » : reste à l'accueil pour aujourd'hui et demain, pas en retard.
         self.assertEqual(self._a_charger(magasinier), [
-            ('POSE-AVANT', 'en_retard', 2), ('DATE-HIER', 'en_retard', 2),
-            ('POSE-JOUR', 'aujourdhui', 2), ('PARTIEL', 'aujourdhui', 1), ('DATE-JOUR', 'aujourdhui', 2),
-            ('POSE-DEMAIN', 'demain', 2)])
+            ('POSE-AVANT', 'en_retard', 2, False), ('DATE-HIER', 'en_retard', 2, False),
+            ('POSE-JOUR', 'aujourdhui', 2, False), ('PARTIEL', 'aujourdhui', 1, False),
+            ('ENTIER', 'aujourdhui', 0, True), ('DATE-JOUR', 'aujourdhui', 2, False),
+            ('POSE-DEMAIN', 'demain', 2, False), ('ENTIER-DEMAIN', 'demain', 0, True)])
+
+    def test_un_vieux_chantier_deja_pose_n_est_jamais_en_retard(self):
+        # Posés avant ce lot : aucun geste de camionnette.
+        magasinier = self._compte('role-magasinier', MAGASINIER_PERMISSIONS)
+        vieux = self.jour - timedelta(days=200)
+        self.a_poser.delete()
+        self._pose('VIEUX-INSTALLE', vieux, statut=Installation.Statut.INSTALLE)
+        self._pose('VIEUX-DATE', vieux, intervention=False, statut=Installation.Statut.INSTALLE)
+        self._pose('VIEUX-EN-COURS', vieux, statut=Installation.Statut.EN_COURS)
+        for ref, statut in (('VIEUX-TERMINEE', Intervention.Statut.TERMINEE),
+                            ('VIEUX-VALIDEE', Intervention.Statut.VALIDEE)):
+            chantier = self._pose(ref, vieux)
+            Intervention.objects.filter(installation=chantier).update(statut=statut)
+
+        self.assertEqual(self._a_charger(magasinier), [])
 
     def test_le_technicien_ne_lit_a_charger_que_ses_chantiers(self):
         technicien = self._compte('role-technicien', TECHNICIEN_PERMISSIONS)
