@@ -31,7 +31,7 @@ from apps.crm.serializers_clients import ClientSerializer
 from apps.notifications.models import Notification
 from apps.onboarding.models import PriseEnMainAccord
 from apps.roles.models import Role
-from core.models import ModuleToggle
+from core.models import ConsentRecord, ModuleToggle
 from testkit.factories import CompanyFactory
 
 
@@ -502,6 +502,35 @@ class VraiLeadEntrantTests(SocleExemple):
         self.assertFalse(Lead.objects.create(
             company=self.company, nom='Suivant',
             telephone=NUMERO).ne_plus_contacter)
+
+
+class RegistreTests(SocleExemple):
+    """K22 — le numéro de l'exemple est celui de l'employé : le registre des
+    consentements n'en garde rien, avant comme après le retrait."""
+
+    def setUp(self):
+        super().setUp()
+        self.creer()
+
+    def registre(self):
+        return list(ConsentRecord.objects.filter(company=self.company)
+                    .values_list('subject_identifier', 'purpose', 'granted'))
+
+    def test_opposition_dite_a_la_touche(self):
+        rep = self.api.post(f'{FILE}{self.etape.pk}/fait/',
+                            {'reponse': 'ne_plus_contacter'}, format='json')
+        self.assertEqual(rep.status_code, 200, rep.content)
+        self.assertEqual(self.registre(), [])
+        self.assertEqual(self.api.delete(URL).status_code, 204)
+        self.assertEqual(self.registre(), [])
+
+    def test_case_cochee_puis_decochee_sur_la_fiche(self):
+        for coche in (True, False):
+            rep = self.api.patch(f'{LEADS}{self.lead.pk}/',
+                                 {'ne_plus_contacter': coche}, format='json')
+            self.assertEqual(rep.status_code, 200, rep.content)
+            self.assertEqual(rep.data['ne_plus_contacter'], coche)
+            self.assertEqual(self.registre(), [])
 
 
 class ChiffresTests(SocleExemple):
