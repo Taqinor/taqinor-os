@@ -621,4 +621,3 @@ class TestDeuxEchangesEnMemeTemps(BaseEchange, TransactionTestCase):
         self.assertEqual(codes, [200, 409])
         promis = [n for n, ligne in self.registre().items() if ligne[:2] == ('reserve', self.chantier.pk)]
         self.assertEqual(len(promis), 1)
-
