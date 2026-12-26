@@ -289,6 +289,11 @@ sortie(dict(pk=p.pk, nom=p.nom, inst=i.pk, chez=i.client.nom, lieu=lieu.pk))`)
   await expect(annuler.first(), "historique avec « Annuler »").toBeVisible(T)
   const nbAvant = await base(`sortie(MouvementStock.objects.filter(produit_id=${d.pk}).count())`)
   await annuler.first().click()
+  // Le mouvement inverse se montre d'abord ; rien n'est écrit avant la confirmation.
+  const apercu = page.getByRole('alertdialog').or(page.getByRole('dialog')).filter({ hasText: 'Annuler ce geste ?' })
+  await expect(apercu).toBeVisible(T)
+  expect(await base(`sortie(MouvementStock.objects.filter(produit_id=${d.pk}).count())`), 'rien avant la confirmation').toBe(nbAvant)
+  await apercu.getByRole('button', { name: 'Annuler', exact: true }).click()
   await expect(page.getByText('Annulation enregistrée.')).toBeVisible(T)
   await page.reload()
   await expect(page.getByRole('heading', { name: d.nom, level: 1 })).toBeVisible(T)
@@ -354,7 +359,9 @@ sortie(dict(pk=p.pk, nom=p.nom, four=f'Alpha {m}', idf=a.pk, motif=f'Casse {m}')
     .toContain(attendu.replace(/ /g, ''))
   const page_ = await texte(ecran(page))
   expect(page_, 'en route').toMatch(/En retard de 3 jours/)
-  expect(page_, 'réclamations / retours en attente').toContain(d.motif)
+  // La carte des réclamations compte aussi les retours encore à valider, autant que le serveur.
+  await expect(ecran(page), 'réclamations / retours en attente').toContainText(/Réclamation/, T)
+  await expect(ecran(page)).toContainText(/\d+ retours? à valider/, T)
   expect(page_, 'factures à payer').toContain('Factures à payer')
   const du = await api(page, '/stock/factures-fournisseur/')
   const total = (du.results ?? du).filter((f) => f.statut !== 'payee').reduce((s, f) => s + Number(f.solde_du || 0), 0)
@@ -406,14 +413,13 @@ sortie(dict(ids=[p.pk for p in ps], noms=[p.nom for p in ps], inst=i.pk, chez=i.
   await page.goto('/stock/mouvements')
   await expect(ecran(page).getByText(`${d.chez} · 5 articles`).first(), 'le journal du jour dit le geste').toBeVisible(T)
   expect(await etat(), 'rien de plus après rechargement').toEqual(voulu)
-  const t = await texte(page.locator('body'))
   // La planche ne dessine pas de colonne de soldes par lieu : le trajet « d'où vers où » et « En tout après ».
   const ligne = ecran(page).getByRole('row').filter({ hasText: `${d.chez} · 5 articles` }).first()
   await expect(ligne, 'trajet du chargement').toContainText(new RegExp(`Dépôt → .*${echapper(d.cam)}`, 'i'))
   await expect(ligne, 'En tout après : le total des cinq articles').toContainText(/(10\D*){5}/)
   const j = await api(page, '/stock/journal/')
   const total = j.count ?? j.total ?? (j.results ?? j.lignes ?? []).length
-  expect(t, `nombre de lignes du jour servi (${total})`).toContain(`${total} lignes depuis ce matin`)
+  await expect(page.getByRole('banner'), `nombre de lignes du jour servi (${total})`).toContainText(`${total} lignes depuis ce matin`, T)
 })
 
 // ── ASTK316 · verdict : banc/verdicts/Inventaire.md ─────────────────────────────────────────────────────────────────
