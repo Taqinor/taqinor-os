@@ -6,7 +6,7 @@ import { montant, quantiteNommee, raison } from './donnees'
 
 /* Stock L5 — Achats : relire puis envoyer. Le bon est créé en brouillon ; il n'est dit « envoyé » que si le courriel
    est parti, ou si la personne confirme que WhatsApp est parti. */
-export default function Envoi({ groupe, contact, fiches, lignes, voitPrix, envoyer, creer, cleDe, onFermer }) {
+export default function Envoi({ groupe, contact, fiches, lignes, voitPrix, envoyer, creer, cleDe, onPartie, onFermer }) {
   const [choix, setCanal] = useState(null)
   const canal = choix ?? (!contact || contact.email || !contact.telephone ? 'courriel' : 'whatsapp')
   const [etape, setEtape] = useState({ nom: 'relire' })
@@ -19,7 +19,7 @@ export default function Envoi({ groupe, contact, fiches, lignes, voitPrix, envoy
     if (verrou.current) return
     verrou.current = true
     setEtape((e) => ({ ...e, encours: true, erreur: null }))
-    try { await geste() } catch (err) { setEtape((e) => ({ ...e, encours: false, erreur: raison(err) })) }
+    try { await geste() } catch (err) { setEtape((e) => ({ ...e, encours: false, erreur: raison(err), ancien: err.ancien })) }
     verrou.current = false
   }
   /* Rien n'est gardé sur le téléphone : « envoyée » ne se dit qu'après la réponse du serveur. */
@@ -31,18 +31,20 @@ export default function Envoi({ groupe, contact, fiches, lignes, voitPrix, envoy
     if (canal === 'courriel') {
       await engager('Envoi par courriel', adresses.courriel(id), {}, `courriel:${id}`)
       setEtape({ nom: 'envoyee', par: 'courriel', a: new Date().toISOString() })
+      onPartie()
     } else {
       const { donnees } = await engager('Message WhatsApp', adresses.whatsapp(id), { marquer: false }, `whatsapp:${id}`)
       const lien = donnees.wa_link ?? donnees.wa_url
       window.open(lien, '_blank', 'noopener')
       setEtape({ nom: donnees.statut === 'envoye' ? 'marquee' : 'demander', lien })
+      if (donnees.statut === 'envoye') onPartie()
     }
   })
   const confirmer = () => tenter(async () => {
     await engager('Commande envoyée', adresses.confirmerEnvoi(bon.id), { canal: 'whatsapp' }, `confirmer:${bon.id}`)
     setEtape({ nom: 'envoyee', par: 'WhatsApp', a: new Date().toISOString() })
+    onPartie()
   })
-  const partie = etape.nom === 'envoyee' || etape.nom === 'marquee'
   const coordonnee = (adresse) => (contact ? adresse || 'non renseigné' : 'inconnu')
 
   const lienBon = bon && <Link className="st-bouton st-bouton--lien" to={`/stock/bons-commande-fournisseur?ref=${bon.reference}`}>Ouvrir le bon {bon.reference}</Link>
@@ -80,7 +82,7 @@ export default function Envoi({ groupe, contact, fiches, lignes, voitPrix, envoy
           <p className="st-achats__avis">{canal === 'courriel' ? 'Le bon de commande part en pièce jointe.' : 'WhatsApp s\'ouvre avec le message et le lien du bon.'}</p>
           {etape.erreur && (
             <p className="st-achats__avis" data-ton="manque" role="alert">
-              Pas partie : {etape.erreur} {bon ? `Le bon ${bon.reference} est gardé en brouillon.` : "La création du bon n'a pas abouti."}
+              Pas partie : {etape.erreur} {bon ? `Le bon ${bon.reference} est gardé en brouillon.` : etape.ancien ? `Le brouillon ${etape.ancien} n'a pas été mis à jour.` : "La création du bon n'a pas abouti."}
             </p>
           )}
           <button type="button" className="st-bouton st-bouton--or" disabled={etape.encours || !(canal === 'courriel' ? contact?.email : contact?.telephone)} onClick={partir}>
@@ -107,7 +109,7 @@ export default function Envoi({ groupe, contact, fiches, lignes, voitPrix, envoy
       {etape.nom === 'pas_partie' && <p role="status">Pas partie : la commande reste en brouillon.</p>}
       {etape.nom === 'envoyee' && <p role="status" className="st-achats__ok">Envoyée à {heure(etape.a)} par {etape.par}.</p>}
       {lienBon}
-      <button type="button" className="st-bouton st-bouton--discret" disabled={etape.encours} onClick={() => onFermer(Boolean(bon), partie)}>Fermer</button>
+      <button type="button" className="st-bouton st-bouton--discret" disabled={etape.encours} onClick={() => onFermer(Boolean(bon))}>Fermer</button>
     </section>
   )
 }

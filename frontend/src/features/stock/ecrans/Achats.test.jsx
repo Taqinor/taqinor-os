@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import echantillon from '../../../../../backend/django_core/apps/stock/contract_samples/aujourdhui_stock.json'
 import stockApi from '../../../api/stockApi'
@@ -40,6 +40,9 @@ const relire = async () => {
 }
 const page = (results) => Promise.resolve({ data: { count: results.length, next: null, results } })
 
+const ou = () => screen.getByTestId('adresse').textContent
+const Temoin = () => <output data-testid="adresse">{useLocation().search}</output>
+
 function monter(adresse = '/stock/achats') {
   const placeSousTitre = document.body.appendChild(document.createElement('div'))
   const placeAction = document.body.appendChild(document.createElement('div'))
@@ -47,6 +50,7 @@ function monter(adresse = '/stock/achats') {
     <MemoryRouter initialEntries={[adresse]}>
       <ContexteStock.Provider value={{ config: {}, telephone: false, placeSousTitre, placeAction, poserTitre: () => {} }}>
         <Achats />
+        <Temoin />
       </ContexteStock.Provider>
     </MemoryRouter>,
   )
@@ -142,7 +146,7 @@ describe('Achats', () => {
     expect(appels(BONS)).toHaveLength(2)
     expect(appels(BONS)[0].cle).toBe(appels(BONS)[1].cle)
     finir({ etat: 'envoye', donnees: { id: 90, reference: 'CF-0090' } })
-    expect(await c.findByText('CF-0090')).toBeTruthy()
+    expect(await screen.findByText('CF-0090')).toBeTruthy()
   })
 
   it('un brouillon gardé puis envoyé est le même bon', async () => {
@@ -150,7 +154,7 @@ describe('Achats', () => {
     monter()
     const c = await relire()
     await moi.click(c.getByRole('button', { name: 'Garder en brouillon' }))
-    await c.findByText('CF-0090')
+    await screen.findByText('CF-0090')
     await moi.click(c.getByRole('button', { name: /Relire et envoyer/ }))
     await moi.click(screen.getByRole('button', { name: 'Envoyer par courriel' }))
     await screen.findByText(/Envoyée à/)
@@ -239,5 +243,82 @@ describe('Achats', () => {
     expect(await screen.findByText("La liste à commander n'est pas ouverte à votre compte.")).toBeTruthy()
     expect(screen.queryByText(/Rien à commander/)).toBeNull()
     expect(screen.queryByRole('article')).toBeNull()
+  })
+
+  const champ = (c, nom = article.nom) => c.getByLabelText(`Quantité à commander : ${nom}`, { selector: 'input' })
+  const envoyerCourriel = async (moi, c) => {
+    await moi.click(c.getByRole('button', { name: /Relire et envoyer/ }))
+    await moi.click(screen.getByRole('button', { name: 'Envoyer par courriel' }))
+    await screen.findByText(/Envoyée à/)
+    await moi.click(screen.getByRole('button', { name: 'Fermer' }))
+  }
+
+  it("un article venu de l'adresse, envoyé ou gardé, en sort : pas de second bon", async () => {
+    const moi = userEvent.setup()
+    lectures.produit.mockImplementation((id) => Promise.resolve({ id, nom: `Article ${id}`, prix_achat: '620', fournisseur: { id: 7, nom: 'Atlas' }, quantite_disponible: 0 }))
+    stockApi.getFournisseurs.mockImplementation(() => page([{ id: groupe.fournisseur_id, nom: groupe.nom, email: 'a@exemple.ma' }, { id: 7, nom: 'Atlas', email: 'b@exemple.ma' }]))
+    monter(`/stock/achats?article=${article.produit_id}&quantite=5&articles=13:4`)
+    const atlas = within((await screen.findByRole('heading', { level: 3, name: 'Atlas' })).closest('article'))
+    await envoyerCourriel(moi, atlas)
+    await waitFor(() => expect(screen.queryByRole('heading', { level: 3, name: 'Atlas' })).toBeNull())
+    expect(ou()).not.toContain('13')
+    const c = await relire()
+    expect(champ(c).value).toBe('5')
+    await moi.click(c.getByRole('button', { name: 'Garder en brouillon' }))
+    await waitFor(() => expect(ou()).toBe(''))
+    expect(champ(c).value).toBe(String(article.quantite))
+  })
+
+  it("après l'envoi l'écran suit le serveur ; une quantité tapée et non envoyée reste", async () => {
+    const moi = userEvent.setup()
+    const autre = { ...article, produit_id: 999, nom: 'Onduleur', quantite: 2 }
+    let propose = article.quantite
+    lectures.aujourdhui.mockImplementation(() => Promise.resolve({
+      ...SERVI, a_commander: { fournisseurs: [{ ...groupe, articles: [{ ...article, quantite: propose }] }, { fournisseur_id: 8, nom: 'Atlas', articles: [autre] }] },
+    }))
+    monter()
+    const c = await relire()
+    const atlas = within(screen.getByRole('heading', { level: 3, name: 'Atlas' }).closest('article'))
+    await moi.clear(champ(atlas, 'Onduleur'))
+    await moi.type(champ(atlas, 'Onduleur'), '3')
+    await moi.clear(champ(c))
+    await moi.type(champ(c), '4')
+    propose = 6
+    await envoyerCourriel(moi, c)
+    await waitFor(() => expect(champ(c).value).toBe('6'))
+    expect(champ(atlas, 'Onduleur').value).toBe('3')
+  })
+
+  it('un brouillon dont la quantité change est mis à jour, pas doublé', async () => {
+    const moi = userEvent.setup()
+    etat.envoyer = vi.fn(() => Promise.resolve({ etat: 'envoye', donnees: { id: 90, reference: 'CF-0090', lignes: [{ id: 501, produit: article.produit_id }] } }))
+    monter()
+    const c = await relire()
+    await moi.click(c.getByRole('button', { name: 'Garder en brouillon' }))
+    await screen.findByText('CF-0090')
+    await moi.clear(champ(c))
+    await moi.type(champ(c), '11')
+    await envoyerCourriel(moi, c)
+    expect(appels(BONS)).toHaveLength(1)
+    const maj = appels(`${BONS}90/`)
+    expect(maj).toHaveLength(1)
+    expect(maj[0]).toMatchObject({ methode: 'patch', gardable: false })
+    expect(maj[0].corps.lignes[0]).toMatchObject({ id: 501, produit: article.produit_id, quantite: 11 })
+  })
+
+  it('« Brouillon gardé » reste quand le serveur retire la carte', async () => {
+    const moi = userEvent.setup()
+    monter()
+    const c = await relire()
+    lectures.aujourdhui.mockResolvedValue({ ...SERVI, a_commander: { fournisseurs: [] } })
+    await moi.click(c.getByRole('button', { name: 'Garder en brouillon' }))
+    await waitFor(() => expect(screen.queryByRole('article')).toBeNull())
+    expect(screen.getByText('CF-0090')).toBeTruthy()
+  })
+
+  it("un article introuvable dans l'adresse se dit", async () => {
+    lectures.produit.mockImplementation((id) => (id === 99 ? Promise.reject(PANNE) : Promise.resolve({ id, prix_achat: '620' })))
+    monter('/stock/achats?articles=99:6')
+    expect(await screen.findByText('Article n° 99 introuvable ou illisible : il n’est pas ajouté.')).toBeTruthy()
   })
 })

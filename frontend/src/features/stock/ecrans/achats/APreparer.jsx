@@ -7,6 +7,8 @@ import { MOTS, compte, libre, quantite } from '../../commun/mots'
 import { Compteur, Nombre } from '../../commun/Pieces'
 import { montant, phraseBesoin, phraseDelai, phrasePonctualite, prixDe, quantiteNommee, raison } from './donnees'
 
+const long = (v) => (Math.abs(toNumber(v) ?? 0) >= 1000 ? 'oui' : undefined)
+
 /* Stock L5 — Achats : la carte d'un fournisseur à commander. La quantité tapée n'est jamais arrondie ni refusée. */
 function Ligne({ article, q, prix, chantiers, onQuantite, voitPrix }) {
   const phrase = phraseBesoin(article)
@@ -25,12 +27,12 @@ function Ligne({ article, q, prix, chantiers, onQuantite, voitPrix }) {
         )}
         {chantiers ? <small>{chantiers}</small> : null}
       </Link>
-      <span className="st-achats__dispo"><Nombre valeur={libre(article.disponible).disponible} unite={u} /></span>
-      <span><Nombre valeur={article.seuil} unite={u} /></span>
-      <span><Nombre valeur={article.promis} unite={u} /></span>
-      <span><Nombre valeur={article.en_route} unite={toNumber(article.en_route) ? u : ''} /></span>
+      <span className="st-achats__dispo" data-long={long(article.disponible)}><Nombre valeur={libre(article.disponible).disponible} unite={u} /></span>
+      <span data-long={long(article.seuil)}><Nombre valeur={article.seuil} unite={u} /></span>
+      <span data-long={long(article.promis)}><Nombre valeur={article.promis} unite={u} /></span>
+      <span data-long={long(article.en_route)}><Nombre valeur={article.en_route} unite={toNumber(article.en_route) ? u : ''} /></span>
       <span aria-hidden="true" />
-      <span className="st-achats__saisie">
+      <span className="st-achats__saisie" data-long={long(q)}>
         <Compteur valeur={q} onChange={(v) => onQuantite(article.produit_id, v)} libelle={`Quantité à commander : ${article.nom}`} unite={u} />
         {voitPrix && <small>{prix === null ? 'prix à demander' : `${quantite(n)} × ${montant(prix)} = ${montant(n * prix)} DH`}</small>}
       </span>
@@ -57,12 +59,12 @@ export default function APreparer({ groupe, quantites, onQuantite, details, voit
 
   /* Le brouillon gardé vaut pour CE contenu : une quantité changée rouvre le bouton. */
   const contenu = retenues.map((l) => `${l.article.produit_id}:${l.q}`).join()
-  const garde = etat?.contenu === contenu ? etat.bon : null
+  const garde = etat?.contenu === contenu
   const garder = async () => {
     if (verrou.current) return
     verrou.current = true
     setEtat({ encours: true })
-    try { setEtat({ bon: await onGarder(retenues), contenu }) } catch (e) { setEtat({ erreur: raison(e) }) }
+    try { await onGarder(retenues); setEtat({ contenu }) } catch (e) { setEtat({ erreur: raison(e) }) }
     verrou.current = false
   }
 
@@ -96,7 +98,6 @@ export default function APreparer({ groupe, quantites, onQuantite, details, voit
       {sansContact && <p className="st-achats__avis">Ni courriel ni téléphone pour ce fournisseur.</p>}
       {dejaBrouillon.length > 0 && <p className="st-achats__avis">{compte(dejaBrouillon.length, 'article')} déjà dans un brouillon.</p>}
       {etat?.erreur && <p className="st-achats__avis" data-ton="manque" role="alert">Brouillon pas gardé : {etat.erreur}</p>}
-      {garde && <p className="st-achats__avis" role="status">Brouillon gardé : <Link to={`/stock/bons-commande-fournisseur?ref=${garde.reference}`}>{garde.reference}</Link></p>}
       <span className="st-achats__ressort" />
       {commander && (id == null
         ? <Link className="st-bouton st-bouton--contour st-achats__garder" to={`/stock/produits/${groupe.articles[0].produit_id}`}>Choisir un fournisseur</Link>
@@ -106,7 +107,7 @@ export default function APreparer({ groupe, quantites, onQuantite, details, voit
               disabled={retenues.length === 0 || etat?.encours} onClick={() => onRelire(groupe, retenues)}>
               {principal && resume ? `Relire et envoyer : ${resume}` : 'Relire et envoyer'}
             </button>
-            <button type="button" className="st-bouton st-achats__garder" disabled={retenues.length === 0 || etat?.encours || Boolean(garde)} onClick={garder}>Garder en brouillon</button>
+            <button type="button" className="st-bouton st-achats__garder" disabled={retenues.length === 0 || etat?.encours || garde} onClick={garder}>Garder en brouillon</button>
           </div>
         ))}
     </article>
