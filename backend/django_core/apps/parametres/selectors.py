@@ -103,6 +103,16 @@ def nom_intervenant(user, company) -> str:
     return "" if "@" in raison else raison
 
 
+def heure_depart_depot(company) -> str | None:
+    """ACHT1951 — heure « HH:MM » à laquelle les équipes quittent le dépôt,
+    réglée par la société ; ``None`` tant qu'elle ne l'est pas. Lecture directe
+    du profil de CETTE société (jamais celui d'une autre, jamais de création)."""
+    from .models import CompanyProfile
+    heure = (CompanyProfile.objects.filter(company=company)
+             .values_list('heure_depart_depot', flat=True).first())
+    return heure.strftime('%H:%M') if heure else None
+
+
 def adresse_affichage(company) -> str:
     """NTI18N22 — adresse « effective » d'une société pour un document (PDF).
 

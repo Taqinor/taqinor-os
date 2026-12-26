@@ -17,6 +17,8 @@ from django.conf import settings
 from django.db.models import Count, Q
 from django.utils import timezone
 
+from apps.parametres.selectors import heure_depart_depot
+
 from .nom_client import nom_affiche_client
 from .field_services import CRENEAU_CHANTIER_NETTOYE
 from .selectors_lot import jour_sur_total, jours_de_pose_par_chantier
@@ -359,11 +361,9 @@ def demain(company, technicien, jour):
                        if client else None),
         'jour_chantier': jour_sur_total(
             iv, jours_de_pose_par_chantier(company, {iv.installation_id})),
-        # ACHT1342 — AUCUNE heure de départ PRÉVUE n'est stockée : ``depart_depot_le``
-        # est le départ DÉCLARÉ (réel), ``fenetre_debut`` l'arrivée promise au
-        # client. Rien à servir, donc ``None`` (jamais une heure par défaut) ;
-        # l'écran n'affiche alors pas « Départ du dépôt à ».
-        'heure_depart_depot': None,
+        # ACHT1951 — l'heure réglée par la société ; ``None`` sans réglage (jamais
+        # une heure par défaut) : l'écran n'affiche alors pas la ligne.
+        'heure_depart_depot': heure_depart_depot(company),
         'a_charger': None if preparee is None else [
             ligne_a_charger(ligne) for ligne in preparee[0]],
         # La raison d'une liste vide (``listes_preparees``) ; ``None`` sans préparation.
