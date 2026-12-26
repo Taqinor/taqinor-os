@@ -1,5 +1,6 @@
 // Nouveau fichier car : composant neuf (« Ce que voit le client », ACHT1370 côté fiche)
 import { readFileSync } from 'node:fs'
+import { useState } from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
@@ -39,6 +40,25 @@ describe('ApercuClient — « Ce que voit le client »', () => {
     expect(within(boite).getByText('Aucun document à consulter pour le moment.')).toBeInTheDocument()
     expect(boite.querySelector('.ch-suivi').textContent).not.toMatch(/DH|MAD|€|prix|marge|\d[\d\s\u00a0\u202f]*[.,]\d{2}\b/i)
     expect(within(boite).queryByRole('textbox')).toBeNull()
+  })
+
+  // Sortie de lot 5, D6 — Échap rendait le focus à la page entière : le clavier repartait du haut.
+  it('ouvert au clavier puis Échap : le focus revient au bouton qui l’a ouvert', async () => {
+    api.getSuiviClient = vi.fn(() => Promise.resolve(suivi))
+    function Fiche() {
+      const [ouvert, setOuvert] = useState(false)
+      return (<><button type="button">Autre</button><button type="button" onClick={() => setOuvert(true)}>Ce que voit le client</button>
+        {ouvert && <ApercuClient id={101} onFermer={() => setOuvert(false)} />}</>)
+    }
+    render(<Fiche />)
+    const bouton = screen.getByRole('button', { name: 'Ce que voit le client' })
+    bouton.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(await screen.findByText(/^Bonjour/)).toBeInTheDocument()
+    expect(bouton).not.toHaveFocus()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(bouton).toHaveFocus())
   })
 
   it('rejeu P5 — l\'aperçu rend EXACTEMENT ce que rend la page publique pour la même réponse', async () => {
