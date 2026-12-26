@@ -242,6 +242,7 @@
     ]
   },
   "precisions": {
+    "comptages": "`ecarts` = les écarts à valider : une ligne sans écart ou dont l'écart est déjà appliqué n'y est pas",
     "comptage_initial": "un article est compté dès qu'une ligne le compte, avec ou sans écart, feuille fermée ou non ; les prestations (installation, transport, suivi) ne sont ni à compter ni dans le total",
     "a_charger": "ce qui n'est pas entièrement chargé, dans l'ordre : `jour` = en_retard (pose passée sans pose dite), aujourdhui, demain. `articles_total`, `articles_prets` et `manque` ne comptent que ce qui reste à charger ; un chantier entièrement chargé reste servi aujourd'hui et demain avec `charge` = true et zéro article ; en retard, il n'est plus servi",
     "manque[].commande": "non | brouillon | envoyee ; `arrivee_prevue` = date de la commande envoyée ; `au_plus_tot` = aujourd'hui + délai du fournisseur, seulement si rien n'est commandé et que le délai est connu, sinon null",

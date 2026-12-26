@@ -72,8 +72,7 @@ def comptages(company):
             'id': s.pk, 'reference': s.reference,
             'lieu': s.emplacement.nom if s.emplacement else None, 'intitule': s.intitule or None,
             'comptes': len(faites), 'total': len(lignes),
-            'ecarts': sum(1 for li in faites
-                          if li.quantite_comptee is not None and li.quantite_comptee != li.quantite_theorique),
+            'ecarts': sum(1 for li in faites if li.ecart and li.applique_le is None),  # à valider
             'par': nom_personne(s.created_by)})
     return servis
 

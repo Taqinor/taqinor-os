@@ -389,6 +389,16 @@ class TestAujourdhuiDuStock(TestCase):
                 session=autre, produit=produit, quantite_theorique=4, quantite_comptee=4, compte=compte)
         self.assertEqual(self._lire()['comptage_initial'], {'comptes': 3, 'total': 4, 'fini': False})
 
+    def test_un_ecart_deja_applique_n_est_plus_a_valider(self):
+        session = SessionComptage.objects.get(reference='CYC-AJ')
+        ComptageLigne.objects.create(  # écart déjà appliqué
+            session=session, produit=self.coffret, quantite_theorique=5, quantite_comptee=2, compte=True,
+            applique_le=timezone.now())
+        ComptageLigne.objects.create(  # sans écart
+            session=session, produit=self.panneau, quantite_theorique=40, quantite_comptee=40, compte=True)
+        servi = self._lire()['comptages'][0]
+        self.assertEqual((servi['comptes'], servi['total'], servi['ecarts']), (3, 4, 1))
+
     def test_une_section_en_panne_ne_prive_pas_des_autres(self):
         def casser(company):
             Produit.objects.filter(colonne_absente=1).count()
