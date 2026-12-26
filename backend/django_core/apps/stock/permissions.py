@@ -24,7 +24,8 @@ from rest_framework.permissions import BasePermission
 
 from authentication.permissions import HasPermission, IsAdminRole
 from core.permissions import (
-    _user_has_or_legacy, garder_le_non_lu, lit_les_coordonnees_bancaires)
+    _user_has_or_legacy, garder_le_non_lu, garder_le_rib,
+    lit_les_coordonnees_bancaires)
 
 #: Code fin NTP2P36 — inscrit au catalogue ``roles.ALL_PERMISSIONS``.
 PERM_VALIDER_DOSSIER_FOURNISSEUR = 'valider_dossier_fournisseur'
@@ -336,10 +337,16 @@ class FicheFournisseurMasqueeMixin:
             data.pop('rib', None)
         return data
 
+    def create(self, validated_data):
+        requete = self.context.get('request')
+        if requete is not None:
+            garder_le_rib(requete.user, validated_data)
+        return super().create(validated_data)
+
     def update(self, instance, validated_data):
         requete = self.context.get('request')
-        if requete is not None and not lit_les_coordonnees_bancaires(requete.user):
-            garder_le_non_lu(validated_data, ('rib',))
+        if requete is not None:
+            garder_le_rib(requete.user, validated_data, instance=instance)
         return super().update(instance, validated_data)
 
 
@@ -362,7 +369,18 @@ class PieceFournisseurMasqueeMixin:
             if validated_data.get('type_document', instance.type_document) != instance.type_document:
                 raise PermissionDenied(REFUS_CHANGER_PIECE_BANCAIRE)  # la rendrait lisible
             garder_le_non_lu(validated_data, self.cles_masquees)
+        self._garder_le_rib_certifie(validated_data, instance)
         return super().update(instance, validated_data)
+
+    def create(self, validated_data):
+        self._garder_le_rib_certifie(validated_data, None)
+        return super().create(validated_data)
+
+    def _garder_le_rib_certifie(self, valeurs, instance):
+        requete = self.context.get('request')
+        genre = valeurs.get('type_document', getattr(instance, 'type_document', None))
+        if requete is not None and genre == PIECE_BANCAIRE:
+            garder_le_rib(requete.user, valeurs, ('reference', 'note'), instance)
 
 
 #: Pièce de dossier qui porte des coordonnées bancaires.

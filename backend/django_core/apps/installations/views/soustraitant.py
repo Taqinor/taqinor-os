@@ -18,7 +18,7 @@ from rest_framework.response import Response
 
 from apps.roles.permissions import DroitDeLaGrille  # ADRG41
 from authentication.permissions import LectureDuModule, IsResponsableOrAdmin
-from core.permissions import garder_le_non_lu, lit_les_coordonnees_bancaires
+from core.permissions import garder_le_rib, lit_les_coordonnees_bancaires
 
 from apps.stock import selectors as stock_selectors
 from apps.stock import services as stock_services
@@ -118,6 +118,7 @@ class SousTraitantViewSet(oa.JsonOnlyMixin, viewsets.ViewSet):
         serializer = SousTraitantSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         vd = serializer.validated_data
+        garder_le_rib(request.user, vd)
         fournisseur = stock_services.create_sous_traitant(
             company=self._company(), user=request.user,
             nom=vd['raison_sociale'], metier=vd.get('metier', 'autre'),
@@ -137,8 +138,7 @@ class SousTraitantViewSet(oa.JsonOnlyMixin, viewsets.ViewSet):
         serializer = SousTraitantSerializer(data=request.data, partial=partial)
         serializer.is_valid(raise_exception=True)
         vd = serializer.validated_data
-        if not lit_les_coordonnees_bancaires(request.user):
-            garder_le_non_lu(vd, ('rib',))
+        garder_le_rib(request.user, vd, instance=obj)
         identity = {}
         if 'raison_sociale' in vd:
             identity['nom'] = vd['raison_sociale']

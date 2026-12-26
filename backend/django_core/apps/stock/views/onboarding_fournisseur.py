@@ -18,6 +18,8 @@ from rest_framework.parsers import JSONParser, MultiPartParser
 from rest_framework.response import Response
 
 from authentication.permissions import LectureDuModule, IsResponsableOrAdmin
+from core.permissions import REFUS_ECRIRE_RIB
+
 from ..permissions import PeutSupprimerStock  # ADRG36 (règle ADRG44)
 from apps.roles.permissions import DroitDeLaGrille  # ADRG36
 from core.champs_stricts import IdInconnu404Mixin
@@ -260,6 +262,8 @@ class DocumentFournisseurViewSet(CompanyScopedModelViewSet):
         from apps.records.storage import store_attachment
 
         document = self.get_object()
+        if not lit_la_piece_fournisseur(request.user, document):  # RIB certifié
+            self.permission_denied(request, message=REFUS_ECRIRE_RIB)
         fichier = request.FILES.get('file') or request.FILES.get('fichier')
         if fichier is None:
             return Response({'detail': 'Aucun fichier fourni.'},

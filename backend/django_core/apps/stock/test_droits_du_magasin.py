@@ -440,6 +440,37 @@ class CoordonneesBancairesTests(FournisseurConnuBase):
         piece = DocumentFournisseur.objects.get(pk=self.pieces['rib_certifie'].pk)
         self.assertEqual((piece.note, piece.type_document), (self.RIB, 'rib_certifie'))
 
+    def test_qui_ne_lit_pas_le_rib_ne_l_ecrit_pas(self):
+        api = self._api(self._compte('rim', 'Responsable'))
+        autre = '999 888 777'
+        st = '/api/django/installations/sous-traitants/'
+        tiers = '/api/django/tiers/tiers/'
+        piece = f'{STOCK}/documents-fournisseur/{self.pieces["rib_certifie"].pk}/'
+        for methode, chemin, corps in (
+                ('post', f'{STOCK}/fournisseurs/', {'nom': 'Neuf', 'rib': autre}),
+                ('patch', f'{STOCK}/fournisseurs/{self.fournisseur.pk}/', {'rib': autre}),
+                ('post', st, {'raison_sociale': 'Neuf', 'rib': autre}),
+                ('patch', f'{st}{self.sous_traitant.pk}/', {'rib': autre}),
+                ('post', tiers, {'nom': 'Neuf', 'is_fournisseur': True, 'rib': autre}),
+                ('patch', f'{tiers}{self.tiers.pk}/', {'rib': autre}),
+                ('patch', piece, {'note': autre}),
+                ('post', f'{piece}televerser/', {})):
+            with self.subTest(methode=methode, chemin=chemin):
+                forme = 'multipart' if chemin.endswith('televerser/') else 'json'
+                reponse = getattr(api, methode)(chemin, corps, format=forme)
+                self.assertEqual(reponse.status_code, 403, reponse.content)
+        for objet in (self.fournisseur, self.sous_traitant, self.tiers):
+            objet.refresh_from_db()
+            self.assertEqual(objet.rib, self.RIB)
+        self.assertFalse(Fournisseur.objects.filter(nom='Neuf').exists())
+        for chemin, corps in ((f'{STOCK}/fournisseurs/', {'nom': 'Sans', 'rib': ''}),
+                              (st, {'raison_sociale': 'Sans ST', 'rib': ''}),
+                              (tiers, {'nom': 'Client', 'is_client': True, 'rib': autre})):
+            reponse = api.post(chemin, corps, format='json')
+            self.assertEqual(reponse.status_code, 201, reponse.content)
+        reponse = self._api(self.salma).patch(f'{tiers}{self.tiers.pk}/', {'rib': autre}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.content)
+
     def test_qui_paie_efface_encore_le_rib(self):
         self._api(self.salma).patch(
             f'{STOCK}/fournisseurs/{self.fournisseur.pk}/', {'rib': None}, format='json')
