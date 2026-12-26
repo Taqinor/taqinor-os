@@ -1,0 +1,143 @@
+{
+  "endpoint": "GET /api/django/stock/aujourdhui/",
+  "pourquoi": "Tout l'écran « Aujourd'hui » du bureau et l'accueil du magasinier en UNE lecture. Une section interdite au compte vaut null (jamais une liste vide) ; une section qui n'a pas pu se lire est nommée dans `sections_en_erreur` et vaut null. `a_commander` : droit `achats_commander`. Le technicien n'a que `a_charger` (SES chantiers), `a_rendre` et `droits`. Aucun prix, aucune valeur de stock (A2 règle 10).",
+  "exemple": {
+    "genere_le": "2026-12-28T08:40:00+01:00",
+    "droits": {
+      "commander": true,
+      "recevoir": true,
+      "gerer_le_magasin": true,
+      "charger": true,
+      "compter": true,
+      "appliquer_un_ecart": true
+    },
+    "comptage_initial": {
+      "comptes": 64,
+      "total": 64,
+      "fini": true
+    },
+    "en_retard": [
+      {
+        "bon_commande_id": 28,
+        "reference": "CF-0028",
+        "fournisseur": "Pompes du Sud",
+        "jours_de_retard": 4,
+        "date_prevue": "2026-12-24",
+        "relances": 0,
+        "articles": [
+          {
+            "produit_id": 16,
+            "nom": "Pompe immergée OSP 7,5 CV",
+            "reste": 1,
+            "unite": "u"
+          }
+        ]
+      }
+    ],
+    "livraisons": [
+      {
+        "bon_commande_id": 31,
+        "reference": "CF-0031",
+        "fournisseur": "Atlas Solaire",
+        "date_prevue": "2026-12-28",
+        "confirmee": true,
+        "articles": [
+          {
+            "produit_id": 5,
+            "nom": "Panneau Jinko Tiger Neo 710 Wc",
+            "reste": 72,
+            "unite": "u"
+          }
+        ],
+        "reception_commencee": null
+      }
+    ],
+    "a_charger": [
+      {
+        "installation": {
+          "id": 41,
+          "reference": "CHT-202612-0009",
+          "nom": "Villa Idrissi",
+          "ville": "Mohammedia",
+          "date_pose": "2026-12-29"
+        },
+        "equipe": "Youssef",
+        "articles_total": 5,
+        "articles_prets": 3,
+        "commence_par": "Omar",
+        "charge": false,
+        "manque": []
+      }
+    ],
+    "a_rendre": [
+      {
+        "installation_id": 37,
+        "nom": "Usine Atlas Plast",
+        "emplacement": {
+          "id": 3,
+          "nom": "Camionnette Hamza",
+          "est_camionnette": true
+        },
+        "articles": [
+          {
+            "produit_id": 12,
+            "nom": "Rail aluminium 4,20 m",
+            "quantite": 6,
+            "unite": "u"
+          }
+        ]
+      }
+    ],
+    "a_commander": {
+      "total": 4,
+      "fournisseurs": [
+        {
+          "fournisseur_id": 2,
+          "nom": "Atlas Solaire",
+          "articles": [
+            {
+              "produit_id": 9,
+              "nom": "Onduleur réseau Huawei 6 kW",
+              "sku": "OND-HW-6K",
+              "unite": "u",
+              "en_stock": 5,
+              "promis": 4,
+              "mis_de_cote": 0,
+              "disponible": 1,
+              "seuil": 3,
+              "en_route": 0,
+              "en_brouillon": 0,
+              "quantite": 5,
+              "raison": "1 disponible, seuil 3, 0 en route",
+              "etat": "a_commander"
+            }
+          ]
+        }
+      ],
+      "sans_fournisseur": [],
+      "bas_mais_en_route": [
+        {
+          "produit_id": 10,
+          "nom": "Onduleur hybride Deye 12 kW"
+        }
+      ]
+    },
+    "comptages": [
+      {
+        "id": 6,
+        "reference": "CYC-202612-0002",
+        "lieu": "Dépôt principal",
+        "intitule": "Allée B",
+        "comptes": 9,
+        "total": 12,
+        "ecarts": 2,
+        "par": "Omar"
+      }
+    ],
+    "a_verifier": {
+      "total": 1,
+      "lignes": []
+    },
+    "sections_en_erreur": []
+  }
+}
