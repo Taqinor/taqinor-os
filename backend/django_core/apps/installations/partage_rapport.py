@@ -38,16 +38,16 @@ def changements_de_client(interventions):
 
 
 def _signe_par_un_autre_client(interv, changements=None):
-    """D-CHL5-66 — le client du chantier À LA SIGNATURE (l'ancien du premier
-    changement postérieur) n'est plus celui d'aujourd'hui. Sans changement
-    journalisé depuis la signature : le même client."""
+    """D-CHL5-66 — le client du chantier à la signature (la première ancienne
+    valeur NON VIDE depuis celle-ci) n'est plus celui d'aujourd'hui. Un chantier
+    encore sans client ne désigne personne ; sans ancienne valeur : même client."""
     signe_le = getattr(interv, 'signe_le', None)
     if not signe_le:
         return False
     if changements is None:
         changements = changements_de_client([interv])
     for quand, ancien in changements.get(str(interv.installation_id), ()):
-        if quand > signe_le:
+        if quand > signe_le and ancien not in (None, ''):
             return str(ancien) != str(interv.installation.client_id)
     return False
 

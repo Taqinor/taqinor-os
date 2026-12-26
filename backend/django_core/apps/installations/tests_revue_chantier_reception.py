@@ -27,12 +27,14 @@ from decimal import Decimal
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.contrib.contenttypes.models import ContentType
 from django.core import mail
 from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
+from apps.audit.models import AuditLog
 from apps.crm.models import Client, Lead
 from apps.installations.models import (
     CommissioningRecord, Installation, InstallationActivity, Intervention,
@@ -602,6 +604,27 @@ class LienDeSuiviClientChangeTests(TestCase):
         # Retour à A : le sien revient, celui de B se ferme.
         self._passer_a(self.a)
         self.assertEqual(self._comptes_rendus_ouverts(cr_a, cr_b), ([cr_a.lien_rapport_token], [ouvert, ferme]))
+
+    def test_compte_rendu_signe_avant_que_le_chantier_ait_un_client(self):
+        Installation.objects.filter(pk=self.inst.pk).update(client=None)
+        cr = self._compte_rendu_signe('Signataire A')
+        ouvert, ferme = (200, 200, True), (404, 404, False)
+        self._passer_a(self.a)
+        self.assertEqual(self._comptes_rendus_ouverts(cr), ([cr.lien_rapport_token], [ouvert]))
+        # Le premier client renseigné cède la place à un autre : il se ferme.
+        self._passer_a(self.b)
+        self.assertEqual(self._comptes_rendus_ouverts(cr), ([], [ferme]))
+
+    def test_journal_d_une_autre_societe_ignore(self):
+        cr = self._compte_rendu_signe('Signataire A')
+        AuditLog.objects.create(
+            company=make_company(), action=AuditLog.Action.UPDATE,
+            content_type=ContentType.objects.get_for_model(Installation),
+            object_id=str(self.inst.pk),
+            changes=[{'field': 'client', 'old': str(self.b.pk), 'new': str(self.a.pk)}])
+        self.assertEqual(
+            self._comptes_rendus_ouverts(cr),
+            ([cr.lien_rapport_token], [(200, 200, True)]))
 
 
 class ChatterCreationTests(TestCase):
