@@ -214,6 +214,9 @@ export default function DevisTab({
   // QJR602 (D-QJR5-13) — la cible tapée ici part TELLE QUELLE : le devis
   // automatique n'arrondit plus au palier de 5 kWc, plus aucun avis à montrer.
   const [waBusy, setWaBusy] = useState(false)
+  // A4-10 — sur la fiche d'exemple, le repère « premier devis » va sur le bouton qui aboutit en un geste.
+  const autoJouable = devisAuto.pret && !catalogueCiBloque(devisAuto) && !kwhContredit && !visiteRequise
+  const repere = state.server?.exemple ? 'geste-creer-devis' : undefined
 
   // ALEA52 — la boîte « Envoyer au client » (état + gestes : WhatsApp, e-mail,
   // copier le lien, réglages avancés) est PARTAGÉE avec l'aperçu du panneau devis
@@ -295,7 +298,7 @@ export default function DevisTab({
           variant="outline"
           size="sm"
           data-testid="lw-devis-edition"
-          data-aide={state.server?.exemple ? 'geste-creer-devis' : undefined}
+          data-aide={autoJouable ? undefined : repere}
           onClick={() => onAction?.('open-devis', 'edit')}
         >
           <FileText size={14} aria-hidden="true" /> Nouveau devis (édition complète)…
@@ -320,6 +323,7 @@ export default function DevisTab({
           <Button
             type="button"
             variant="default"
+            data-aide={repere}
             onClick={() => ouvrirAvecCible('auto')}
           >
             <Zap size={14} aria-hidden="true" /> Devis automatique

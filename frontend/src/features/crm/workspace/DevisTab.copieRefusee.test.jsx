@@ -93,13 +93,18 @@ describe('L5 — Page client / WhatsApp / Aperçu interne (par devis, via le dia
 describe('A3-02 — fiche d’exemple : la section devis porte le repère de chacun de ses gestes', () => {
   it('les trois repères sur la fiche d’exemple, aucun ailleurs', () => {
     const repere = (nom) => screen.getByRole('button', { name: nom }).getAttribute('data-aide')
-    const gestes = () => [repere(/Nouveau devis \(édition complète\)/), repere(/Aperçu interne/), repere(/Envoyer au client/)]
+    // A4-10 — devis automatique prêt : « premier devis » désigne le bouton qui aboutit en un geste.
+    const gestes = () => [repere('Devis automatique'), repere(/Aperçu interne/), repere(/Envoyer au client/)]
     const devis = [{ id: 1, reference: 'DEV-2026-001', statut: 'brouillon', total_ttc: '15000', date_creation: '2026-01-05' }]
     const { unmount } = renderTab({ state: leadState({ devis, exemple: true }) })
     expect(gestes()).toEqual(['geste-creer-devis', 'geste-voir-pdf-devis', 'geste-envoyer-devis'])
     unmount()
-    renderTab({ state: leadState({ devis }) })
+    const autre = renderTab({ state: leadState({ devis }) })
     expect(gestes()).toEqual([null, null, null])
+    autre.unmount()
+    // Pas prêt : le repère reste sur l’édition complète, seul chemin ouvert.
+    renderTab({ state: leadState({ exemple: true, devis_auto: { pret: false, manquants: [] } }) })
+    expect(repere(/Nouveau devis \(édition complète\)/)).toBe('geste-creer-devis')
   })
 })
 
