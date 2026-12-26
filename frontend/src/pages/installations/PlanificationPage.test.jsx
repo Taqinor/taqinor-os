@@ -194,7 +194,7 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     expect(document.querySelectorAll('.pl-conflit__action')).toHaveLength(1)
     expect(screen.getByText(/Décaler .* au jeudi 24 décembre avec Karim/)).toBeInTheDocument()
     expect(screen.getByText('Villa Idrissi — Mohammedia')).toBeInTheDocument()
-    expect(screen.getByText('Attend le matériel')).toBeInTheDocument()
+    expect(screen.getByText('Attend le matériel : pas encore commandé')).toBeInTheDocument()
     expect(screen.queryByText(/planifiee|confirmee|materiel\b/)).toBeNull()
   })
 

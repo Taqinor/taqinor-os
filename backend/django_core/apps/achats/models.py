@@ -134,6 +134,10 @@ class BonCommandeFournisseur(VerrouOptimisteMixin, models.Model):
         default=Statut.BROUILLON,
     )
     date_commande = models.DateField(null=True, blank=True)
+    # ACHT1960 — jour où le bon est RÉELLEMENT parti chez le fournisseur, posé
+    # par le serveur au passage à « envoyé ». Vide = bon parti avant ce champ.
+    envoye_le = models.DateField(
+        null=True, blank=True, editable=False, verbose_name='Envoyé le')
     # XPUR3 — devise du document (défaut MAD, comportement historique
     # inchangé) + taux de change saisi à la date du document (aucun appel
     # externe). Les LIGNES portent le prix d'achat unitaire EN CETTE DEVISE ;

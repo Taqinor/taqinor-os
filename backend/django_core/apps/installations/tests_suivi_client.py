@@ -1948,7 +1948,7 @@ class ContratLot3FormeTests(SimpleTestCase):
                 ('Riad', 'Fassi', None, None, 'Riad'), ('', 'Tazi', None, None, None),
                 ('Ferme', 'Atlas', None, None, None), ('', '', None, None, None),
                 ('', 'Atlas SARL', 'Nadia El Fassi', False, 'Nadia El Fassi'),
-                ('', 'Atlas SARL', ' ', False, None), ('Atlas', 'SARL', None, False, None),
+                ('', 'Atlas SARL', ' ', False, 'Atlas SARL'), ('Atlas', 'SARL', None, False, 'Atlas SARL'),
                 ('', 'Omar Tazi', None, True, 'Omar Tazi')):
             client = SimpleNamespace(
                 prenom=prenom, nom=nom, contact_nom=contact, raison_sociale_a_confirmer=a_confirmer,

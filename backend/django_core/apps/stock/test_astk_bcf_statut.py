@@ -87,6 +87,36 @@ class BcfStatutTests(TestCase):
         self.assertEqual(self._statut(self.brouillon),
                          BonCommandeFournisseur.Statut.BROUILLON)
 
+    def test_envoi_pose_le_jour_de_depart_et_date_le_chantier(self):
+        """ACHT1960 — le jour d'envoi est posé par le serveur, une seule fois ;
+        le chantier le lit, et non la date portée par le bon."""
+        from datetime import timedelta
+
+        from apps.achats.selectors import date_de_commande_du_chantier
+        from apps.crm.models import Client
+        from apps.installations.models import Installation
+        from core.dates import aujourd_hui_local
+        jour = aujourd_hui_local()
+        chantier = Installation.objects.create(
+            company=self.company, reference='CH-ACHT1960',
+            client=Client.objects.create(company=self.company, nom='Client 1960'))
+        bons = BonCommandeFournisseur.objects.filter(pk=self.brouillon.pk)
+        bons.update(chantier_origine=chantier, date_commande=jour - timedelta(days=9))
+        self.assertIsNone(date_de_commande_du_chantier(chantier))
+        SeuilApprobationBCF.objects.filter(company=self.company).update(actif=False)
+        rep = self._post(self.brouillon, 'envoyer')
+        self.assertEqual(rep.status_code, 200, rep.data)
+        self.brouillon.refresh_from_db()
+        self.assertEqual(self.brouillon.envoye_le, jour)
+        self.assertEqual(date_de_commande_du_chantier(chantier), jour)
+        # Un second envoi ne déplace pas le jour ; un bon d'avant le champ
+        # garde la date qu'il porte.
+        bons.update(envoye_le=jour - timedelta(days=2))
+        self._post(self.brouillon, 'whatsapp')
+        self.assertEqual(date_de_commande_du_chantier(chantier), jour - timedelta(days=2))
+        bons.update(envoye_le=None)
+        self.assertEqual(date_de_commande_du_chantier(chantier), jour - timedelta(days=9))
+
     def test_patch_statut_ignore(self):
         for cible in ('envoye', 'recu'):
             rep = self.api.patch(f'{BCF}{self.brouillon.pk}/',

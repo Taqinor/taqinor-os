@@ -14,6 +14,7 @@ from ..corps_achats import (
 from ..openapi_helpers import (
     BINARY, DATE_OU_VIDE, ID_ENTIER, ID_OU_VIDE, INT, LISTE, P, PDF, STR, corps, detail_reponse,
 )
+from core.dates import aujourd_hui_local
 from core.champs_stricts import MOTIF_NON_BLANC_SANS_NUL
 from core.idempotency import IdempotentCreateMixin  # ACNC23
 from core.viewsets import CompanyScopedModelViewSet
@@ -151,7 +152,8 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
         installations, import paresseux ; ne lève jamais)."""
         if bc.statut == BonCommandeFournisseur.Statut.BROUILLON:
             bc.statut = BonCommandeFournisseur.Statut.ENVOYE
-            bc.save(update_fields=['statut'])
+            bc.envoye_le = aujourd_hui_local()
+            bc.save(update_fields=['statut', 'envoye_le'])
             if bc.chantier_origine_id:
                 from apps.installations.services import (
                     avancer_materiel_commande_si_couvert,
