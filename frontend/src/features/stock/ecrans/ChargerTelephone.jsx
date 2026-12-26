@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useState, Fragment } from 'react'
 import { useSelector } from 'react-redux'
 import { useSearchParams } from 'react-router-dom'
 import Icone from '../dessin/Icone'
@@ -7,6 +7,8 @@ import { EtatEnvoi, EtatLecture, TeteTelephone } from '../commun/Pieces'
 import useLecture from '../commun/useLecture'
 import { chiffresDe, compte, equipeDite, jour, lieu, pluriel } from '../commun/mots'
 import Choisir from './gestestelephone/Choisir'
+import Collegue from './gestestelephone/Collegue'
+import { suiteManque } from './aujourdhui/textes'
 import LigneCharger from './gestestelephone/LigneCharger'
 import Suite, { Depassement } from './gestestelephone/Suite'
 import { Volet, VoletCherche, VoletQuantite, VoletScanArticle, VoletScanSerie, VoletSerie } from './gestestelephone/Volet'
@@ -62,6 +64,8 @@ function Chargement({ chantier, reserve, retour }) {
 
   const fini = ['fait', 'garde', 'annule', 'annulation'].includes(geste.suite?.type)
   const inst = donnees?.installation
+  // La commande de ce qui manque, telle que l'accueil la sert pour ce chantier.
+  const appro = (id) => donnees.auj.a_charger?.find((c) => c.installation.id === chantier)?.manque?.find((m) => m.produit_id === id)
   const tete = chantier
     ? [inst?.nom && [inst.nom, inst.ville].filter(Boolean).join(', '),
       [equipeDite(donnees?.equipe), inst?.date_pose && `pose ${jour(inst.date_pose, { relatif: false })}`].filter(Boolean).join(' · ')]
@@ -94,14 +98,20 @@ function Chargement({ chantier, reserve, retour }) {
               <div className="st-geste__defile">
                 {chantier && !camion && <p className="st-cha__pourquoi">{pourquoiChoisir(donnees.equipe, donnees.raison)}</p>}
                 {lignes.length === 0 ? (
-                  <p className="st-etat">{!chantier ? 'Ajoutez les articles à mettre dans la camionnette.'
-                    : donnees.prevus ? 'Tout est déjà chargé pour ce chantier.' : 'Aucun matériel prévu pour ce chantier.'}</p>
+                  <>
+                    <p className="st-etat">{!chantier ? 'Ajoutez les articles à mettre dans la camionnette.'
+                      : donnees.prevus ? 'Tout est déjà chargé pour ce chantier.' : 'Aucun matériel prévu pour ce chantier.'}</p>
+                    {chantier && donnees.prevus > 0 && <Collegue chantier={chantier} genre="chargement" auj={donnees.auj} />}
+                  </>
                 ) : (
                   <ul className="st-cha__liste">
                     {lignes.map((l) => (
-                      <LigneCharger key={l.id} ligne={l} deja={deja(l)} dit={geste.dit(l)} onQuantite={() => setVolet({ type: 'quantite', ligne: l })}
-                        onPret={() => liste.marquer(l.id, !l.pret)} onScanner={() => setVolet({ type: 'scanserie', ligne: l })}
-                        onSans={() => setVolet({ type: 'serie', ligne: l })} />
+                      <Fragment key={l.id}>
+                        <LigneCharger ligne={l} deja={deja(l)} dit={geste.dit(l)} onQuantite={() => setVolet({ type: 'quantite', ligne: l })}
+                          onPret={() => liste.marquer(l.id, !l.pret)} onScanner={() => setVolet({ type: 'scanserie', ligne: l })}
+                          onSans={() => setVolet({ type: 'serie', ligne: l })} />
+                        {l.manque > 0 && appro(l.id) && <li className="st-cha__appro">{suiteManque(appro(l.id), inst?.date_pose, jour)}</li>}
+                      </Fragment>
                     ))}
                   </ul>
                 )}
