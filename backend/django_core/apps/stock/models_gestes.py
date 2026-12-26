@@ -250,3 +250,82 @@ class ProfilArticle(TenantModel):
 
     def __str__(self):
         return self.nom_court or f'Profil de {self.produit_id}'
+
+
+class EtapeDemarrage(TenantModel):
+    """Où en est une étape du démarrage guidé : qui l'a commencée, qui l'a finie, quand."""
+
+    class Cle(models.TextChoices):
+        ARTICLES = 'articles', 'Vos articles'
+        LIEUX = 'lieux', 'Vos lieux'
+        COMPTAGE = 'comptage', 'Premier comptage'
+        SEUILS = 'seuils', 'Seuils'
+
+    cle = models.CharField(max_length=10, choices=Cle.choices)
+    # Dernier fichier d'articles lu (étape « Vos articles » seulement).
+    fichier = models.CharField(max_length=255, blank=True, default='')
+    lus = models.PositiveIntegerField(null=True, blank=True)
+    commence_par = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    commence_le = models.DateTimeField(null=True, blank=True)
+    termine_par = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    termine_le = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = 'Étape du démarrage'
+        verbose_name_plural = 'Étapes du démarrage'
+        constraints = [models.UniqueConstraint(
+            fields=['company', 'cle'], name='stock_etape_demarrage_uniq')]
+
+    def __str__(self):
+        return self.get_cle_display()
+
+
+class ImportDemarrage(TenantModel):
+    """Un import d'articles fait depuis le démarrage guidé, annulable en entier."""
+
+    job = models.ForeignKey(
+        # on_delete: le journal de l'application d'import peut être purgé, l'import reste annulable
+        'dataimport.ImportJob', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    fichier = models.CharField(max_length=255, blank=True, default='')
+    ecrits = models.PositiveIntegerField(default=0)
+    a_corriger = models.PositiveIntegerField(default=0)
+    par = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    annule_par = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    annule_le = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "Import d'articles"
+        verbose_name_plural = "Imports d'articles"
+        ordering = ['-id']
+
+    def __str__(self):
+        return f'{self.fichier} ({self.ecrits})'
+
+
+class ArticleImporte(TenantModel):
+    """Un article écrit par un import, avec son mouvement d'entrée."""
+
+    lot = models.ForeignKey(
+        # on_delete: détail de l'import — n'existe pas sans lui
+        ImportDemarrage, on_delete=models.CASCADE, related_name='articles')
+    produit = models.ForeignKey(
+        # on_delete: simple trace — elle ne retient pas l'article et ne compte pas comme un usage
+        'stock.Produit', on_delete=models.DO_NOTHING, db_constraint=False, related_name='+')
+    mouvement = models.ForeignKey(
+        # on_delete: un mouvement ne s'efface pas ; vide si la ligne n'avait pas de quantité
+        'stock.MouvementStock', on_delete=models.PROTECT, null=True, blank=True, related_name='+')
+    # La version de l'article archivé par l'annulation : tant qu'elle n'a pas bougé, un import le reprend.
+    version_archivee = models.PositiveIntegerField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = 'Article importé'
+        verbose_name_plural = 'Articles importés'
+        constraints = [models.UniqueConstraint(
+            fields=['lot', 'produit'], name='stock_article_importe_uniq')]
+
+    def __str__(self):
+        return f'{self.produit_id} (import {self.lot_id})'

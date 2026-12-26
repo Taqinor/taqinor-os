@@ -3098,7 +3098,7 @@ def _notify_seuil_atteint_si_franchi(*, company, produit, quantite_avant,
     SERVICE publicapi (jamais son modèle) — cross-app via services.py comme
     l'exige la frontière inter-app."""
     try:
-        seuil, _cible = seuil_effectif_produit(company, produit)
+        seuil, _cible = seuil_effectif_produit(company, produit, index=getattr(produit, 'profils_lus', None))
         if seuil is None or seuil <= 0 or getattr(getattr(produit, 'profil_stock', None), 'sans_seuil', False):
             return
         if quantite_avant > seuil and quantite_apres <= seuil:
