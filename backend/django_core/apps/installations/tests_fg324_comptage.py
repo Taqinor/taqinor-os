@@ -266,6 +266,20 @@ class TestComptageADeux(TestCase):
         self.assertIsNotNone(self.session.termine_le)
         self.assertEqual(self._compter(c, quantite_comptee=10).status_code, 409)
 
+    def test_une_quantite_non_comptee_ne_bouge_pas_le_stock(self):
+        a, b, c = self.lignes
+        self._compter(a, quantite_comptee=3, compte=False)
+        self._compter(b, quantite_comptee=7, raison='perte')  # saisie seule : la ligne est comptée
+        self.assertEqual(
+            list(ComptageLigne.objects.filter(pk__in=(a, b, c)).order_by('pk').values_list('compte', flat=True)),
+            [False, True, False])
+        self.assertEqual(self._appliquer(a).status_code, 200)  # sans raison : rien à corriger
+        self.assertEqual(self._ajustements().count(), 0)
+        r = self.api.post(f'{BASE}/sessions-comptage/{self.session.id}/terminer/')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual([(m.quantite_avant, m.quantite_apres) for m in self._ajustements()], [(10, 7)])
+        self.assertIsNone(ComptageLigne.objects.get(pk=a).applique_le)
+
     def test_un_comptage_n_en_ecrase_pas_un_autre(self):
         autre = auth(make_user(self.company))
         self._compter(self.lignes[0], quantite_comptee=8)
