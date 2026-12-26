@@ -5,6 +5,7 @@
  * par défaut. Lecture dérivée du pavage : rien n'est persisté.
  */
 import { $, esc } from './dom';
+import { motPanneaux } from './affichageErp';
 
 export interface PoseGrille {
   panels: readonly { cx: number; cy: number }[];
@@ -136,7 +137,7 @@ function peindreSensDePose(): void {
     .map((l) => {
       const nom = l.sens === 'portrait' ? 'Portrait' : 'Paysage';
       const moyen = l.acces === null ? '—' : `${Math.round(l.acces * 100)} %`;
-      const txt = `${nom} : ${l.n} panneaux, accès solaire moyen ${moyen}`;
+      const txt = `${nom} : ${l.n} ${motPanneaux(l.n)}, accès solaire moyen ${moyen}`;
       const marque = choisie === l.sens ? ' font-semibold text-brass-300' : '';
       return `<button type="button" data-orient-ombre="${l.sens}" aria-pressed="${choisie === l.sens}"
         class="block min-h-[44px] w-full text-left${marque}">${esc(txt)}</button>`;

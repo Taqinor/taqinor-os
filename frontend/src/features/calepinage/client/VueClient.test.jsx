@@ -1493,3 +1493,20 @@ describe('ACAL1837 / ACAL1838 — vue client : les règles qui portent les cotes
     } finally { sortir() }
   })
 })
+
+/* ACAL2164 — « Montrer au client » accorde la tuile des panneaux : un seul panneau posé se lit « 1 panneau ». */
+describe('tuile des panneaux montrée au client', () => {
+  const tuilePanneaux = async (n) => {
+    const { tuilesClient } = await import('./vueClient.helpers')
+    const doc = { zones: [{ id: 'z1', geometry: { panels: Array.from({ length: n }, (_, i) => ({ cx: i, cy: 0 })) } }] }
+    return tuilesClient(doc, null, null).find((t) => t.cle === 'panneaux')
+  }
+
+  it('écrit « panneau » au singulier pour un seul panneau', async () => {
+    expect(await tuilePanneaux(1)).toMatchObject({ valeur: '1', libelle: 'panneau' })
+  })
+
+  it('garde le pluriel à partir de deux', async () => {
+    expect((await tuilePanneaux(2)).libelle).toBe('panneaux')
+  })
+})

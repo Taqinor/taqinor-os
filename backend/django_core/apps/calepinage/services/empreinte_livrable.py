@@ -102,7 +102,7 @@ DEPUIS_LE_CALCUL = 'depuis le calcul'
 #: rapport d'étude nomme la pompe que le devis vend quand le dimensionnement
 #: est calculé avec une autre (D-ACAL-322).
 #: 13 (25/12/2026) : réunion des rendus 11 (cloud 7) et 12 (cloud 11) après fusion.
-VERSION_RENDU = 13
+VERSION_RENDU = 14
 
 #: Le code de rendu du rapport FIGÉ à cette version (:func:`.garde_rendu._empreinte_du_rendu`).
 #: Le code change ⇒ le test ``test_le_code_de_rendu_ne_change_pas_sans_la_version``
@@ -110,6 +110,7 @@ VERSION_RENDU = 13
 #: (sinon une version remise périmée serait resservie), puis refiger la valeur
 #: avec ``python backend/django_core/apps/calepinage/tests/garde_rendu.py``.
 EMPREINTE_DU_RENDU = {
+    14: 'b6a3e944234688dbdac8a66f516b4a43bfaac84cea4de8f410c5a9be7ede81a7',
     13: 'f3e91785f6cb87cc3f784c560c01bb56670dcf9b64b4c005292f91f75fcc6eba',
     12: '99cd0e0fb0c1d184c263fdd1bfbaaa93972ee713067e81a998be82044ca46265',
     11: '8596a6c5ccc4862ca602ecb222fcb2d66faa43dd7d235d5900c140be3af6817c',

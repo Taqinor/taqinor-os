@@ -9,7 +9,7 @@ import { annualSavingsMad } from '../../lib/estimatorBrainV2'; // ACAL1900 — �
 import type { Ctx } from './context';
 import { sansInterdire } from './recouvrementPans';
 import { panneauxDesAutresPans } from './poseEnregistree'; // P102-07
-import { cibleDeLAtelier, posesDuDossier } from './affichageErp'; // T4-X8-012 (une cible)
+import { accordS, motPanneaux, cibleDeLAtelier, posesDuDossier } from './affichageErp'; // T4-X8-012 (une cible)
 import { createLayoutState, type LayoutState } from '../../lib/layoutVariability'; // ACAL1900
 import { resnapEnMasse } from './layoutResnap'; // ACAL1900 — même re-snap que W79
 import { checkRect, FREE_EDGE_EPS_M, hardViolationsFor, panelCornersFor, rectOfPanel, toUV, type FreeGeom, type FreeLayoutState, type FreePanel } from '../../lib/freeLayout'; // ACAL2032
@@ -109,7 +109,7 @@ export const MOTIF_MARGES_NON_REIMPOSEES = 'Vérifié : dans le contour, hors ob
 
 /** ACAL2032 — la phrase de `tenirPoseLibre` (note de la disposition). */
 export function phrasePoseLibreTenue(r: { gardes: number; deplaces: number; retires: number }, fmt: (n: number) => string): string {
-  if (!r.deplaces && !r.retires) return `Placement libre conservé — ${fmt(r.gardes)} panneaux inchangés. ${MOTIF_MARGES_NON_REIMPOSEES}`;
+  if (!r.deplaces && !r.retires) return `Placement libre conservé — ${fmt(r.gardes)} ${motPanneaux(r.gardes)} inchangé${accordS(r.gardes)}. ${MOTIF_MARGES_NON_REIMPOSEES}`;
   const s = (n: number) => (n > 1 ? 's' : '');
   const parts = [`${fmt(r.gardes)} panneau${r.gardes > 1 ? 'x' : ''} gardé${s(r.gardes)} à ${r.gardes > 1 ? 'leur' : 'sa'} place`];
   if (r.deplaces) parts.push(`${fmt(r.deplaces)} déplacé${s(r.deplaces)} sur l’emplacement libre le plus proche`);
@@ -126,7 +126,7 @@ export function carteDeLaPoseTenue(d: CardData, n: number, fmt: (n: number) => s
   const annualKwh = d.annualKwh * r;
   const target = d.target ?? 0;
   const eco = annualSavingsMad(annualKwh, target);
-  const why = `Pose tenue : ${fmt(n)} panneaux sur ce plan, telle qu’enregistrée ou posée à la main — même rendement par panneau que la proposition (${fmt(d.count)}).`;
+  const why = `Pose tenue : ${fmt(n)} ${motPanneaux(n)} sur ce plan, telle qu’enregistrée ou posée à la main — même rendement par panneau que la proposition (${fmt(d.count)}).`;
   return { ...d, isReco: false, tenue: true, count: n, kwc: d.kwc * r, annualKwh, pct: target > 0 ? (annualKwh / target) * 100 : 0, savingsLow: eco.low, savingsHigh: eco.high, why };
 }
 

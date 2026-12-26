@@ -136,7 +136,7 @@ export default function Vue2DPlan({ plan, compte3d, titre, panId }) {
             viewBox={`0 0 ${VUE_W} ${VUE_H}`}
             width="100%"
             role="img"
-            aria-label={`Plan orthographique — ${plan.panelCount} modules`}
+            aria-label={`Plan orthographique — ${plan.panelCount} ${plan.panelCount === 1 ? 'module' : 'modules'}`}
           >
             <ContourPlan sommets={plan.outline} testid="v2d-contour" hachure={plan.existant === true} />
             {plan.panels.map((q, i) => (
