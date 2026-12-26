@@ -502,6 +502,7 @@ describe('Header — « ? Aide » (PEM33)', () => {
       // La feuille du téléphone les repère par ces attributs (constat C-12).
       if (lectures) expect(screen.getByRole('link', { name: 'Accompagner Anas' })).toHaveAttribute('data-acces-referent')
       if (lectures) expect(screen.getByRole('button', { name: '? Aide' })).toHaveAttribute('data-aide-bouton')
+      if (lectures) expect(screen.getByRole('button', { name: '? Aide' }).querySelector('.header-aide-mot')).toHaveTextContent('Aide')
       expect(lecture.mock.calls.filter(([url]) => url === '/onboarding/prise-en-main/suivi/')).toHaveLength(lectures)
     } finally { lecture.mockRestore(); oublierSuivis() }
   })
@@ -526,18 +527,25 @@ describe('en-tête du téléphone : l’entrée du référent laisse sa place au
   })
 
   it.each([
-    ['référent seul', false, { '.header-brand': 'none', '.header-lang-code': 'none', '[data-acces-referent]': 'inline' }],
-    ['référent et « ? Aide »', true, { '.header-brand': 'none', '[data-acces-referent]': 'none', '[data-aide-bouton]': 'inline-block' }],
-  ])('%s', (_nom, aide, attendu) => {
+    ['référent seul', true, false, { '.header-brand': 'none', '.header-lang-code': 'none', '[data-acces-referent]': 'inline' }],
+    ['référent et « ? Aide »', true, true, { '.header-brand': 'none', '[data-acces-referent]': 'none', '[data-aide-bouton]': 'inline-block' }],
+    // Z5-3 — « ? Aide » sans personne à accompagner : le titre tombait à 0 px (390 px).
+    ['« ? Aide » seul', false, true, { '.header-brand': 'none', '.header-lang-code': 'none', '[data-aide-bouton]': 'inline-block' }],
+  ])('%s', (_nom, referent, aide, attendu) => {
     const style = document.createElement('style')
     style.textContent = reglesTelephone()
     document.head.appendChild(style)
     try {
       const { container } = render(<header className="header"><span className="header-brand" />
-        <span className="header-lang-code">FR</span><a data-acces-referent href="/x">A</a>
-        {aide && <button type="button" data-aide-bouton>? Aide</button>}</header>)
+        <span className="header-lang-code">FR</span>{referent && <a data-acces-referent href="/x">A</a>}
+        {aide && <button type="button" data-aide-bouton>?{' '}<span className="header-aide-mot">Aide</span></button>}</header>)
       for (const [s, display] of Object.entries(attendu)) {
         expect(getComputedStyle(container.querySelector(s)).display, s).toBe(display)
+      }
+      // Replié en « ? » : le mot est retiré de l'écran, pas du nom du bouton.
+      if (aide) {
+        expect(getComputedStyle(container.querySelector('.header-aide-mot')).position).toBe('absolute')
+        expect(screen.getByRole('button', { name: '? Aide' })).toBeInTheDocument()
       }
     } finally { style.remove(); cleanup() }
   })

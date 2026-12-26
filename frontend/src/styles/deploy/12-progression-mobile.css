@@ -530,11 +530,16 @@
   .nb-panel { width: min(320px, calc(100vw - 16px)); }
 }
 
-/* PEM42 (constat C-12) — avec l’entrée du référent, le titre tombait à 2 px (« ( ») : l’emblème (doublon de
-   l’onglet « Apps ») et le code de langue (le globe reste) lui cèdent la place ; quand « ? Aide » est là aussi,
-   l’entrée se replie dans le tiroir du téléphone, où elle est écrite en entier. */
+/* PEM42 (constat C-12) — avec l’entrée du référent ou « ? Aide », le titre tombait à 0 px : l’emblème (doublon de
+   l’onglet « Apps ») et le code de langue (le globe reste) lui cèdent la place, les écarts se resserrent et « ? Aide »
+   se replie en « ? » (le mot reste lu) ; avec les deux, l’entrée passe au tiroir du téléphone, écrite en entier. */
 @media (max-width: 767px) {
-  .header:has([data-acces-referent]) :is(.header-brand, .header-lang-code) { display: none; }
+  .header:has([data-acces-referent], [data-aide-bouton]) { padding-inline: 12px; gap: 8px; }
+  .header:has([data-acces-referent], [data-aide-bouton]) :is(.header-brand, .header-lang-code) { display: none; }
+  .header:has([data-acces-referent], [data-aide-bouton]) .header-left { gap: 6px; }
+  .header:has([data-acces-referent], [data-aide-bouton]) :is(.header-right, .header-cluster) { gap: 2px; }
+  .header [data-aide-bouton] { position: relative; padding-inline: 0; font-size: 1.1rem; }
+  .header [data-aide-bouton] .header-aide-mot { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .header:has([data-aide-bouton]) [data-acces-referent] { display: none; }
 }
 
