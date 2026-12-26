@@ -19,6 +19,13 @@
 .stock-l5 .st-envoi { margin: 0; display: flex; align-items: center; gap: 7px; font-size: 14px; line-height: 20px; color: var(--st-texte-2); }
 .stock-l5 .st-envoi svg { color: var(--st-ok); }
 .stock-l5 .st-envoi[data-ton='attente'] svg { color: var(--st-or-fonce); }
+.stock-l5 .st-refuses { margin: 8px 0 0; padding: 0; display: grid; gap: 8px; list-style: none; }
+.stock-l5 .st-refuses li { padding: 12px 14px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 10px; border-radius: 14px; background: var(--st-surface); box-shadow: inset 0 0 0 1px var(--st-manque); }
+.stock-l5 .st-refuses svg { flex: none; margin-top: 1px; color: var(--st-manque); }
+.stock-l5 .st-refuses p { flex: 1 1 200px; min-width: 0; margin: 0; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; color: var(--st-texte-2); }
+.stock-l5 .st-refuses strong { display: block; color: var(--st-texte); }
+.stock-l5 .st-refuses div { display: flex; flex-wrap: wrap; gap: 8px; }
+.stock-l5 .st-refuses .st-bouton { min-height: 48px; }
 .stock-l5 .st-tete { display: flex; align-items: flex-start; gap: 14px; }
 .stock-l5 .st-tete__retour { flex: none; width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 14px; background: var(--st-surface); box-shadow: 0 0 0 1px var(--st-filet-2), var(--st-ombre); color: var(--st-texte); }
 .stock-l5 .st-tete h1 { margin: 0; font: 600 20px/1.2 var(--st-titre); letter-spacing: -0.01em; color: var(--st-texte); }
