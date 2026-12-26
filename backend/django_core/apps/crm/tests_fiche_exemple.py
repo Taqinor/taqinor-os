@@ -1280,3 +1280,49 @@ class VisiteABlancTests(SocleDevisExemple):
         rep = self.api.post(f'{url}terminer/', {}, format='json')
         self.assertEqual(rep.status_code, 409, rep.content)
         self.assertTrue(rep.json()['manquants'])
+
+
+class PlanifierABlancTests(SocleDevisExemple):
+    """« Planifier la visite technique » de SA fiche d'exemple : le bouton
+    marche, rien ne part."""
+
+    def setUp(self):
+        super().setUp()
+        self.employe.role.permissions = [
+            *self.employe.role.permissions, 'visites_creer']
+        self.employe.role.save()
+
+    def planifier(self, **corps):
+        demain = timezone.localdate() + timedelta(days=1)
+        return self.api.post(
+            f'{LEADS}{self.lead.pk}/visites/planifier/',
+            {'date_prevue': demain.isoformat(), **corps}, format='json')
+
+    def test_le_bouton_planifie_coche_le_geste_et_rien_ne_part(self):
+        from apps.visites.models import VisiteTerrain
+        self.assertNotIn('planifier_visite', self.gestes_faits())
+        with mock.patch('django.core.mail.message.EmailMessage.send') as mail, \
+                mock.patch('requests.sessions.Session.request') as reseau, \
+                mock.patch('apps.notifications.services.notify') as cloche, \
+                self.captureOnCommitCallbacks(execute=True):
+            for _fois in (1, 2):
+                rep = self.planifier()
+                self.assertEqual(rep.status_code, 201, rep.content)
+        for espion in (mail, reseau, cloche):
+            espion.assert_not_called()
+        visite = VisiteTerrain._base_manager.get(lead_id=self.lead.pk)
+        self.assertEqual(rep.json()['visite']['id'], visite.pk)
+        self.assertEqual(visite.commercial, self.employe)
+        self.assertIn('planifier_visite', self.gestes_faits())
+
+    def test_ni_creneau_ni_autre_personne_ni_referent(self):
+        from apps.visites.models import VisiteTerrain
+        collegue = self.compte('collegue', 'Commercial responsable')
+        for corps in ({'heure_debut': '09:00'}, {'commercial': collegue.pk},
+                      {'duree_minutes': 60}):
+            rep = self.planifier(**corps)
+            self.assertEqual(rep.status_code, 409, (corps, rep.content))
+        self.api = self.api_de(self.referent)
+        self.assertNotEqual(self.planifier().status_code, 201)
+        self.assertFalse(VisiteTerrain._base_manager.filter(
+            lead_id=self.lead.pk).exists())

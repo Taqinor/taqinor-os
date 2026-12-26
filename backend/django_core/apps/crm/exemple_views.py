@@ -38,7 +38,7 @@ class ExempleDuLead(OuvreMonExemple):
 
     GESTES_EXEMPLE = frozenset({
         'update', 'partial_update', 'noter', 'log_interaction', 'epingler', 'desepingler',
-        'whatsapp_ouvert'})
+        'whatsapp_ouvert', 'planifier_visite'})
 
     @extend_schema(request=None, responses={204: None})
     @action(detail=True, methods=['post'], url_path='whatsapp-ouvert',
