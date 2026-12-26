@@ -23,6 +23,7 @@
       {
         "produit_id": 5,
         "nom": "Panneau Jinko Tiger Neo 710 Wc",
+        "nom_court": "Jinko 710 Wc",
         "sku": "PAN-JK-710",
         "unite": "u",
         "besoin": 10,
@@ -38,6 +39,7 @@
       {
         "produit_id": 9,
         "nom": "Onduleur réseau Huawei 6 kW",
+        "nom_court": "Huawei 6 kW",
         "sku": "OND-HW-6K",
         "unite": "u",
         "besoin": 1,
