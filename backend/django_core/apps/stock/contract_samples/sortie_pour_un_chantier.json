@@ -1,0 +1,25 @@
+{
+  "endpoint": "POST /api/django/stock/mouvements/",
+  "pourquoi": "La route d'aujourd'hui, avec trois clés FACULTATIVES : `installation` (solde la promesse du chantier dans la même opération, sa référence est posée par le serveur), `emplacement_source` (le lieu qui baisse), `accepter_depassement`. Sans elles, réponse et refus identiques à aujourd'hui. Avec `installation` ou `emplacement_source` ou `accepter_depassement: false` explicite, un dépassement répond 409 `code=depassement`, forme `exemple_409_depassement` de gestes_stock.json.",
+  "exemple": {
+    "id": 813,
+    "produit": 9,
+    "type_mouvement": "sortie",
+    "quantite": 1,
+    "quantite_avant": 5,
+    "quantite_apres": 4,
+    "installation": 41,
+    "emplacement_source": 1,
+    "annulable": true,
+    "a_verifier": false
+  },
+  "corps": {
+    "produit": 9,
+    "type_mouvement": "sortie",
+    "quantite": 1,
+    "installation": 41,
+    "emplacement_source": 1,
+    "accepter_depassement": false,
+    "note": ""
+  }
+}

@@ -1,0 +1,127 @@
+{
+  "endpoint": "GET /api/django/stock/journal/",
+  "pourquoi": "L'unique liste des gestes de stock (A2 Mouvements, table A5) : mouvements et gestes groupés, le plus récent d'abord, un chargement de cinq articles = UNE ligne à cinq `articles`. `quantite` est signée pour ce qui change le total (−1, +4) ; `deplace` vrai = déplacement, quantité sans signe. Aucun prix. Annulation : `annule_ligne` et `annulee_par` se répondent.",
+  "exemple": {
+    "count": 2,
+    "next": null,
+    "previous": null,
+    "results": [
+      {
+        "cle": "geste-12",
+        "genre": "chargement",
+        "date": "2026-12-28T08:12:00+01:00",
+        "par": {
+          "id": 7,
+          "nom": "Omar"
+        },
+        "installation": {
+          "id": 41,
+          "reference": "CHT-202612-0009",
+          "nom": "Villa Idrissi",
+          "ville": "Mohammedia",
+          "date_pose": "2026-12-29"
+        },
+        "reference": "CHG-202612-0012",
+        "note": "",
+        "de": {
+          "id": 1,
+          "nom": "Dépôt principal",
+          "est_camionnette": false
+        },
+        "vers": {
+          "id": 4,
+          "nom": "Camionnette Youssef",
+          "est_camionnette": true
+        },
+        "deplace": true,
+        "articles": [
+          {
+            "produit_id": 5,
+            "nom": "Panneau Jinko Tiger Neo 710 Wc",
+            "quantite": 24,
+            "unite": "u",
+            "en_tout": 148,
+            "soldes": [
+              {
+                "emplacement_id": 1,
+                "nom": "Dépôt principal",
+                "quantite": 124
+              },
+              {
+                "emplacement_id": 4,
+                "nom": "Camionnette Youssef",
+                "quantite": 24
+              }
+            ]
+          }
+        ],
+        "annulable": true,
+        "annulee_par": null,
+        "annule_ligne": null,
+        "a_verifier": false
+      },
+      {
+        "cle": "mouvement-811",
+        "genre": "sortie",
+        "date": "2026-12-28T07:33:00+01:00",
+        "par": {
+          "id": 7,
+          "nom": "Omar"
+        },
+        "installation": null,
+        "reference": "",
+        "note": "saisie deux fois",
+        "de": {
+          "id": 1,
+          "nom": "Dépôt principal",
+          "est_camionnette": false
+        },
+        "vers": null,
+        "deplace": false,
+        "articles": [
+          {
+            "produit_id": 14,
+            "nom": "Variateur VEICHI 5,5 kW",
+            "quantite": -1,
+            "unite": "u",
+            "en_tout": 2,
+            "soldes": [
+              {
+                "emplacement_id": 1,
+                "nom": "Dépôt principal",
+                "quantite": 2
+              }
+            ]
+          }
+        ],
+        "annulable": false,
+        "annulee_par": "mouvement-812",
+        "annule_ligne": null,
+        "a_verifier": false
+      }
+    ]
+  },
+  "genres": [
+    "entree",
+    "sortie",
+    "chargement",
+    "retour",
+    "pose",
+    "casse",
+    "ajustement",
+    "annulation"
+  ],
+  "parametres": [
+    "genre",
+    "produit",
+    "installation",
+    "par",
+    "emplacement",
+    "date_min",
+    "date_max",
+    "search",
+    "page",
+    "page_size"
+  ],
+  "notes_soldes": "`soldes` : les lieux touchés, après le geste ; liste vide quand l'ancien mouvement ne l'a pas gardé"
+}
