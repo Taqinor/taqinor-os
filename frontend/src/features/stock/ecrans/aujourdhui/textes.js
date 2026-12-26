@@ -3,6 +3,25 @@ import { genreArticle } from '../../dessin/genreArticle'
 
 /* « Aujourd'hui » : les phrases, faites des seules valeurs servies par la lecture. */
 
+/* Une section en panne se dit à sa place, avec ces mots. */
+export const PANNES = {
+  en_retard: "Les commandes en retard n'ont pas pu se charger.",
+  livraisons: "Les livraisons n'ont pas pu se charger.",
+  a_charger: "Les chargements n'ont pas pu se charger.",
+  a_rendre: "Les retours de chantier n'ont pas pu se charger.",
+  sans_chargement: "Vos chantiers sans chargement n'ont pas pu se charger.",
+  comptages: "Les comptages n'ont pas pu se charger.",
+  comptage_initial: "Le comptage de départ n'a pas pu se charger.",
+  a_verifier: "Les points à vérifier n'ont pas pu se charger.",
+  demandes: "Les demandes des équipes n'ont pas pu se charger.",
+  a_commander: "À commander n'a pas pu se charger.",
+}
+/* Qui dit quoi : les deux cartes du bureau, puis les deux accueils du téléphone. */
+export const A_GAUCHE = ['en_retard', 'livraisons', 'a_charger', 'a_rendre']
+export const A_DROITE = ['comptage_initial', 'comptages', 'a_verifier', 'demandes']
+export const AU_MAGASIN = [...A_GAUCHE, 'comptages', 'comptage_initial']
+export const AU_TECHNICIEN = ['a_charger', 'a_rendre', 'sans_chargement', 'demandes']
+
 /** Le nom au milieu d'une phrase : « onduleur Deye 12 kW ». Seuls les mots de métier perdent leur majuscule. */
 export function dansLaPhrase(a) {
   const dit = nombreDe(1, { ...a, unite: '' })
@@ -53,6 +72,9 @@ export function ranger({ en_retard: retards, livraisons, a_charger: charger, a_r
   const lendemain = decaler(auj, 1)
   const aujourdhui = []
   const apres = []
+  const enRetard = (retards ?? []).map((r) => ({ genre: 'retard', cle: `x${r.bon_commande_id}`, ...r }))
+  // La pose du jour passe devant les livraisons.
+  const duJour = []
   for (const l of livraisons ?? []) {
     (l.date_prevue <= auj ? aujourdhui : apres).push({ genre: 'livraison', cle: `l${l.bon_commande_id}`, date: l.date_prevue, ...l })
   }
@@ -60,14 +82,16 @@ export function ranger({ en_retard: retards, livraisons, a_charger: charger, a_r
     const date = c.installation?.date_pose
     // Posé aujourd'hui ou avant : toujours « Aujourd'hui ». Demain : seulement s'il reste à charger.
     const aCharger = !c.charge && !manques(c).length
+    const jourPose = c.jour === 'aujourdhui' || (date && date <= auj)
     const maintenant = date ? date <= auj || (aCharger && date <= lendemain) : aCharger
-    ;(maintenant ? aujourdhui : apres).push({ genre: 'chantier', cle: `c${c.installation?.id}`, date, ...c })
+    const groupe = c.jour === 'en_retard' ? enRetard : jourPose ? duJour : maintenant ? aujourdhui : apres
+    groupe.push({ genre: 'chantier', cle: `c${c.installation?.id}`, date, ...c })
   }
   for (const r of rendre ?? []) aujourdhui.push({ genre: 'rendre', cle: `r${r.installation_id}-${r.emplacement?.id}`, ...r })
   apres.sort((a, b) => String(a.date).localeCompare(String(b.date)) || (a.genre === 'chantier' ? -1 : 1) - (b.genre === 'chantier' ? -1 : 1))
   return {
-    retard: (retards ?? []).map((r) => ({ genre: 'retard', cle: `x${r.bon_commande_id}`, ...r })),
-    aujourdhui,
+    retard: enRetard,
+    aujourdhui: [...duJour, ...aujourdhui],
     apres,
     jour: (iso, options) => jour(iso, { auj, ...options }),
   }

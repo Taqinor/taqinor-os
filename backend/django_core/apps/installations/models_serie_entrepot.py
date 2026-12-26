@@ -27,6 +27,7 @@ class SerieEntrepot(models.Model):
         EN_STOCK = 'en_stock', 'En stock'
         RESERVE = 'reserve', 'Réservé'
         SORTI = 'sorti', 'Sorti'
+        POSE = 'pose', 'Posé'
         # ASTK57 — réception fournisseur ANNULÉE après confirmation : l'unité
         # repart chez le fournisseur (contre-passation), elle n'est plus en
         # stock.

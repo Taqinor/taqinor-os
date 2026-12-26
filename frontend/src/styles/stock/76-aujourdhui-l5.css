@@ -55,7 +55,7 @@
 .stock-l5 .aj .aj-promesse { flex: none; margin-top: 8px; text-align: center; font-size: 13px; line-height: 18px; color: var(--st-texte-3); }
 .stock-l5 .aj .aj-demarrage { flex: 1; font-size: 17px; line-height: 24px; color: var(--st-texte-2); }
 
-.stock-l5 .aj-verifier { flex: none; height: 232px; display: flex; flex-direction: column; padding: 16px; }
+.stock-l5 .aj-verifier { flex: none; box-sizing: border-box; min-height: 232px; max-height: 360px; display: flex; flex-direction: column; padding: 16px; }
 .stock-l5 .aj-verifier > header { flex: none; box-sizing: border-box; height: 36px; padding: 2px 4px 0; }
 .stock-l5 .aj-point { box-sizing: border-box; min-height: 68px; display: flex; align-items: center; gap: 12px; padding: 0 4px; border-top: 1px solid var(--st-filet); color: var(--st-texte); text-decoration: none; }
 .stock-l5 .aj-point__icone { flex: none; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border-radius: 11px; background: var(--st-vignette); }
@@ -66,3 +66,9 @@
 .stock-l5 .aj-point__fait { font-size: 13px; font-weight: 700; color: var(--st-ok); }
 .stock-l5 .aj .aj-pied { flex: none; box-sizing: border-box; height: 28px; display: flex; align-items: flex-end; gap: 8px; padding: 0 4px; border-top: 1px solid var(--st-filet); font-size: 13px; line-height: 18px; color: var(--st-texte-2); }
 .stock-l5 .aj-pied > svg { color: var(--st-ok); }
+
+.stock-l5 .aj-voir { align-self: flex-start; margin: 8px 4px 0; }
+
+/* Sections en panne : une ligne chacune, pour que plusieurs tiennent dans la carte. */
+.stock-l5 .st-pannes .st-etat { flex: none; flex-direction: row; justify-content: space-between; gap: 12px; padding: 8px; text-align: left; }
+.stock-l5 .st-pannes .st-bouton { flex: none; }

@@ -53,6 +53,7 @@
       "quantite_mise_de_cote": 0,
       "etat_stock": "a_commander"
     },
+    "prestations": "Une prestation (installation, transport, suivi) a `etat_stock` null, `quantite_suggeree` 0, et ne compte dans aucun compteur ni seuil ; `rien à commander` dès que disponible + en route couvre le seuil",
     "cles_changees": "`quantite_en_commande` et `bcf_sources_en_commande` ne comptent plus que les commandes ENVOYÉES (D3) ; `is_low_stock_disponible` retire aussi le matériel mis de côté"
   },
   "etats": [

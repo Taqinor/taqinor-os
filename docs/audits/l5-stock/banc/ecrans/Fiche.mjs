@@ -51,13 +51,19 @@ const LIEUX = [depot, lieu(2, 'Camionnette Hamza'), karim, youssef].map((l) => (
 export default {
   url: '/stock/produits/2',
   qui: 'reda',
-  reponse(chemin) {
+  reponse(chemin, q) {
     if (chemin === '/stock/produits/2/') return P
     if (chemin === '/stock/produits/2/promis/') return PROMIS
     if (chemin === '/stock/journal/') return JOURNAL
     if (chemin === '/stock/produits/2/prix-fournisseurs/') return []
     if (chemin === '/stock/lieux/') return { lieux: LIEUX }
     if (chemin === '/installations/series-entrepot/') return page(SERIES)
+    // Le 0414 est revenu non posé (journal ci-dessus) : sa frise le dit.
+    if (chemin === '/stock/series/frise/') {
+      const numero = q.get('numero')
+      const rendu = numero === 'HW6K-2611-0414' ? [{ etape: 'rendu', date: '2026-12-11', par: 'Youssef', chantier: null, lieu: { id: 1, nom: 'Dépôt principal' }, reception: null }] : []
+      return { numero, trouves: 1, appareils: [], appareil: { numero_serie: numero, produit_id: 2, etat: 'libre', frise: rendu } }
+    }
     return undefined
   },
 }

@@ -19,6 +19,7 @@ export default {
       droits: { commander: false, recevoir: false, gerer_le_magasin: false, charger: true, compter: false, appliquer_un_ecart: false, demander_au_bureau: true },
       comptage_initial: null, en_retard: null, livraisons: null,
       a_charger: [{
+        jour: 'demain',
         installation: { id: 41, reference: 'CHT-202612-0009', nom: 'Villa Idrissi', ville: 'Mohammedia', date_pose: '2026-12-29' },
         equipe: 'Youssef', articles_total: 5, articles_prets: 3, commence_par: 'Omar', charge: false, manque: [],
       }],

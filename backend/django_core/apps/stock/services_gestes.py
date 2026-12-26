@@ -30,13 +30,16 @@ def charger(*, company, user, source, destination, lignes, installation=None, in
     """Du dépôt vers une camionnette. ``lignes`` : ``[{produit, quantite, numeros_serie}]``."""
     from .models import GesteStock, PointAVerifier
     from .selectors_a_charger import effacer_preparations
+    from apps.installations.promesse_du_magasin import verrouiller_le_chantier
     exiger_le_droit(company, user, installation)
     exiger_chantier_ouvert(installation)
     if not est_camionnette(destination):
         raise ConflitEtat(f'« {destination.nom} » n’est pas une camionnette : choisissez celle à charger.')
+    verrouiller_le_chantier(installation)
     demandes = verrouiller_les_articles(company, lignes)
     exiger_deplacable(company, demandes, source, destination)
-    trop = depassements(company, demandes, emplacement=source, installation=installation)
+    lecteur = None if accepter_depassement else user  # un refus tait les chantiers non lus
+    trop = depassements(company, demandes, source, installation, lecteur)
     if trop and not accepter_depassement:
         raise Depassement(trop)
     geste = ecrire_geste(
@@ -66,7 +69,8 @@ def rendre(*, company, user, source, destination, lignes, installation=None, not
     exiger_deplacable(company, demandes, source, destination)
     if installation is None:
         note = '\n'.join(filter(None, (note, imputer_un_retour(company, demandes, source))))
-    trop = _au_dela_du_reste(company, demandes, source, installation)
+    lecteur = None if accepter_depassement else user
+    trop = _au_dela_du_reste(company, demandes, source, installation, lecteur)
     if trop and not accepter_depassement:
         refus = Depassement(trop)
         refus.detail['detail'] = refus.detail['detail'].replace('ce qui est libre', 'ce qui restait à rendre')
@@ -79,7 +83,7 @@ def rendre(*, company, user, source, destination, lignes, installation=None, not
     return geste
 
 
-def _au_dela_du_reste(company, demandes, source, installation):
+def _au_dela_du_reste(company, demandes, source, installation, lecteur=None):
     """Les articles rendus au-delà du reste du chantier ou de la camionnette, forme du 409."""
     from .bilan_chantier import a_rendre_du_lieu
     from .camionnettes_chargees import charge_pour_les_autres, dont_charges_pour
@@ -95,7 +99,7 @@ def _au_dela_du_reste(company, demandes, source, installation):
         phrase = f'Il ne restait que {reste} à rendre.' if reste else 'Il ne restait rien à rendre.'
         autres = pour_les_autres.get(produit.pk)
         compte = f'« {source.nom} » en compte {au_lieu}'
-        compte += f', dont {dont_charges_pour(company, autres)}.' if autres else '.'
+        compte += f', dont {dont_charges_pour(company, autres, lecteur)}.' if autres else '.'
         if au_lieu < reste or installation is None:
             phrase = compte
         elif autres:
@@ -172,23 +176,31 @@ def exiger_deplacable(company, demandes, source, destination):
 
 def ecrire_geste(*, company, user, type, source, destination, lignes, demandes, **champs):
     """L'en-tête, puis chaque ligne avec son déplacement et les soldes lus après."""
+    from apps.installations import series_du_depot
     from apps.ventes.utils.references import create_with_reference
 
     from .models import GesteStock, LigneGeste
+    from .services_series import exiger_numeros
     prefixe = {GesteStock.Type.CHARGEMENT: 'CHG', GesteStock.Type.RETOUR: 'RET'}.get(type, 'ANN')
     geste = create_with_reference(GesteStock, prefixe, company, lambda reference: GesteStock.objects.create(
         company=company, reference=reference, type=type, source=source, destination=destination,
         created_by=user, **champs))
     produits = {p.pk: p for p in demandes}
+    installation = champs.get('installation')
     for ligne in lignes:
         produit = produits[ligne['produit']]
+        if type != GesteStock.Type.ANNULATION:
+            exiger_numeros(company.pk, produit.pk, ligne.get('numeros_serie'), type,
+                           installation and installation.pk, source, destination, lecteur=user)
         transfert = _deplacer(geste, produit, ligne['quantite'], ligne.get('parti'))
         soldes = soldes_par_lieu(produit)
+        promis = series_du_depot.avant_le_geste(company.pk, produit.pk, ligne.get('numeros_serie'))
         LigneGeste.objects.create(
             geste=geste, produit=produit, quantite=ligne['quantite'], transfert=transfert,
             etat=ligne.get('etat') or LigneGeste.Etat.BON, note=ligne.get('note') or '',
-            numeros_serie=ligne.get('numeros_serie') or [], reste_source=soldes.get(source.pk, 0),
+            numeros_serie=ligne.get('numeros_serie') or [], promis_avant=promis, reste_source=soldes.get(source.pk, 0),
             reste_destination=soldes.get(destination.pk, 0), en_tout=produit.quantite_stock)
+    series_du_depot.noter_le_geste(geste, lignes)
     return geste
 
 

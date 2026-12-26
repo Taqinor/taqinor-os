@@ -764,6 +764,9 @@ _FICHIERS_VALIDES = (
     # les octets (``store_attachment`` : image PNG/JPEG/WebP).
     (re.compile(r'^/api/django/visites/visites/\{[^/]+\}/photos/$'), {'POST'},
      {'fichier': _PNG_MINIMAL}),
+    # ASTK291 — photo d'une réception (``store_attachment`` : image).
+    (re.compile(r'^/api/django/(stock|achats)/receptions-fournisseur/\{[^/]+\}/photos/$'), {'POST'},
+     {'photo': _PNG_MINIMAL}),
     # ERR-ENF11-FUZZ-AUTOMATION — pièce jointe d'une demande d'approbation : le
     # part ``file`` nommé mais VIDE est refusé par le stockage (400) alors que
     # le schéma n'exprime que ``format: binary``.
@@ -785,6 +788,9 @@ _FICHIERS_VALIDES = (
      {'fichier': _PNG_CAPTURE}),
     (re.compile(_CALEPINAGE + r'meteo-fichier/$'), {'POST'},
      {'fichier': _CSV_METEO}),
+    # ASTK297 — import d'articles du démarrage : un fichier vide est un refus 400.
+    (re.compile(r'^/api/django/stock/demarrage/import/$'), {'POST'},
+     {'file': _CSV_IMPORT}),
     (re.compile(r'^/api/django/imports/(dry-run|commit)/$'), {'POST'},
      {'file': _CSV_IMPORT}),
     # CI #997 (w4, ventes) — affiche 3D d'un DEVIS : le serveur lit les octets

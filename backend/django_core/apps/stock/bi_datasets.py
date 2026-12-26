@@ -149,7 +149,9 @@ def produits_queryset(company, user):
     ).annotate(
         est_low_stock=Case(
             When(Q(seuil_alerte__gt=0)
-                 & Q(quantite_stock__lte=F('seuil_alerte')),
+                 & Q(quantite_stock__lte=F('seuil_alerte'))
+                 # « Ne plus prévenir » écrit sur la fiche : jamais « stock bas ».
+                 & (Q(profil_stock__isnull=True) | Q(profil_stock__sans_seuil=False)),
                  then=Value(True)),
             default=Value(False),
             output_field=BooleanField(),

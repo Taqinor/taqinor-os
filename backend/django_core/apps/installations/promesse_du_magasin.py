@@ -14,6 +14,13 @@ from .models import InstallationActivity, StockReservation
 MARQUEUR = 'reservation_soldee_magasin'
 
 
+def verrouiller_le_chantier(installation):
+    """Avant ses articles (ordre maison : chantier, articles, promesses). Le
+    verrou laisse passer un mouvement qui nomme le chantier (``no_key``)."""
+    if installation is not None:
+        list(type(installation).objects.select_for_update(no_key=True).filter(pk=installation.pk))
+
+
 def _promesse(installation, produit_id):
     return (StockReservation.objects.select_for_update(of=('self',)).select_related('produit')
             .filter(installation=installation, produit_id=produit_id).first())

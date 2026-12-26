@@ -181,11 +181,12 @@ def personne(user):
     return {'id': user.pk, 'nom': nom_personne(user)} if user is not None else None
 
 
-def chantiers_servis(chantiers):
+def chantiers_servis(chantiers, poses=None):
     """``{pk: {id, reference, nom, ville, date_pose}}`` en lot."""
     from apps.installations.date_de_pose import date_retenue, poses_retenues
     from apps.installations.nom_client import nom_affiche_client
-    poses = poses_retenues(chantiers) if chantiers else {}
+    if poses is None:
+        poses = poses_retenues(chantiers) if chantiers else {}
     servis = {}
     for c in chantiers:
         nom = nom_affiche_client(c.client.prenom, c.client.nom) if c.client is not None else ''
@@ -241,7 +242,7 @@ def _ligne_mouvement(m, contexte, annule_par, principal, series):
         'vers': lieu_servi(lieu) if entree else None,
         'deplace': deplace,
         'articles': [_article(m.produit, quantite, None if deplace else m.quantite_apres,
-                              (contexte.soldes if contexte else None) or [], series)],
+                              [s for s in (contexte.soldes if contexte else None) or [] if 'series' not in s], series)],
         'annulable': mouvement_annulable(m, annule_par),
         'annulee_par': _cle(MOUVEMENT, annule_par),
         'annule_ligne': _cle(MOUVEMENT, contexte.annulation_de_id if contexte else None),

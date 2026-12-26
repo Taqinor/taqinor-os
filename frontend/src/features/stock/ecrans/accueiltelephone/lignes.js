@@ -1,7 +1,7 @@
 import { genreArticle } from '../../dessin/genreArticle'
-import { compte, equipeDite, lieu, nomCourt, quantite } from '../../commun/mots'
+import { compte, equipeDite, lieu, majuscule, nomCourt, quantite } from '../../commun/mots'
 import {
-  majQuand, manques, nombre, partiesManque, quand, quandArrive, resume, versCharger, versRendre,
+  jourDe, majQuand, manques, nombre, parUrgence, partiesManque, quand, quandArrive, resume, versCharger, versRendre,
 } from './phrases'
 
 const fiche = (a) => (a?.produit_id ? `/stock/produits/${a.produit_id}` : null)
@@ -9,9 +9,9 @@ const fiche = (a) => (a?.produit_id ? `/stock/produits/${a.produit_id}` : null)
 const ouvertes = (d) => (d.comptages ?? []).filter((c) => nombre(c.comptes) < nombre(c.total))
 const auDepot = (c) => lieu(c.lieu ?? '') === 'Dépôt'
 
-/* « À faire, par urgence » : retard, livraisons, chargements prêts, retours, puis ce qui manque.
+/* « À faire, par urgence » : retard, pose du jour, livraisons, chargements prêts, retours, ce qui manque, déjà chargé.
    `or` = le bouton doré que ce compte peut faire depuis cette ligne (sinon absent). */
-export function lignesDuJour(d) {
+export function lignesDuJour(d, moi = null) {
   const { droits, genere_le: genere } = d
   const retards = (d.en_retard ?? []).map((c) => ({
     cle: `retard-${c.bon_commande_id}`,
@@ -33,32 +33,48 @@ export function lignesDuJour(d) {
       or: to ? titre : null,
     }
   })
-  const chantiers = [...(d.a_charger ?? [])].filter((c) => !c.charge)
-    .sort((a, b) => String(a.installation.date_pose).localeCompare(String(b.installation.date_pose)))
+  const chantiers = [...(d.a_charger ?? [])].filter((c) => !c.charge).sort(parUrgence(genere))
   const pose = (c) => quand(c.installation.date_pose, genere)
   const prets = []
   const bloques = []
+  // La pose du jour passe devant les livraisons.
+  const duJour = []
   for (const c of chantiers) {
     const titre = `Charger ${c.installation.nom}`
     const manque = manques(c)
     const date = c.installation.date_pose
-    const proche = date <= auj || ["aujourd'hui", 'demain'].includes(pose(c))
+    const jour = jourDe(c, genere)
+    const proche = jour !== null
+    const retard = jour === 'en_retard'
     const charger = droits.charger && (manque.length === 0 || proche) ? versCharger(c) : null
     const commun = { cle: `charger-${c.installation.id}`, to: charger, or: charger ? titre : null }
+    const vers = jour === 'aujourdhui' ? duJour : null
+    // Commencé par un autre que moi : la ligne le dit, où il en est, et qu'on peut reprendre.
+    const autre = c.commence_par && c.commence_par !== moi ? c.commence_par : null
     if (manque.length) {
       const { fort, suite } = partiesManque(manque)
-      bloques.push({
+      const arrive = quandArrive(manque, date, genere)
+      ;(vers ?? bloques).push({
         ...commun, to: charger ?? fiche(manque[0]), genre: genreArticle(manque[0]), titre: c.installation.nom,
-        alerte: fort, complement: suite, sansIcone: true, suite: quandArrive(manque, date, genere),
+        alerte: fort, complement: suite, sansIcone: true, suite: [retard && 'En retard.', arrive, autre && `Commencé par ${autre}.`].filter(Boolean).join(' ') || null,
       })
     } else {
-      prets.push({
+      const total = quantite(nombre(c.articles_total))
+      const avance = autre ? `commencé par ${autre}, ${quantite(nombre(c.articles_prets))} sur ${total}`
+        : `${compte(nombre(c.articles_prets), 'prêt')} sur ${total}`
+      const phrase = [pose(c) ? `Pose ${pose(c)}` : null, pose(c) ? avance : majuscule(avance),
+        autre && charger ? 'Reprendre' : null].filter(Boolean).join(' · ')
+      ;(vers ?? prets).push({
         ...commun, camion: true, titre,
-        phrase: [pose(c) ? `Pose ${pose(c)}` : null,
-          `${compte(nombre(c.articles_prets), 'prêt')} sur ${quantite(nombre(c.articles_total))}`].filter(Boolean).join(' · '),
+        ...(retard ? { alerte: 'En retard', suite: phrase } : { phrase }),
       })
     }
   }
+  // Déjà chargé : dit, sans geste ni bouton doré.
+  const charges = (d.a_charger ?? []).filter((c) => c.charge).sort(parUrgence(genere)).map((c) => ({
+    cle: `charge-${c.installation.id}`, camion: true, titre: c.installation.nom, to: null, or: null,
+    phrase: ['Chargé', pose(c) ? `pose ${pose(c)}` : null].filter(Boolean).join(' · '),
+  }))
   const retours = (d.a_rendre ?? []).map((r) => {
     const to = droits.charger ? versRendre(r) : null
     return {
@@ -77,7 +93,7 @@ export function lignesDuJour(d) {
     phrase: `${feuille ? 'Dépôt : ' : ''}${quantite(compte_.comptes)} articles comptés sur ${quantite(compte_.total)}`,
     or: 'Continuer le comptage',
   }] : []
-  return [...initial, ...retards, ...livraisons, ...prets, ...retours, ...bloques]
+  return [...initial, ...retards, ...duJour, ...livraisons, ...prets, ...retours, ...bloques, ...charges]
 }
 
 /** Ce que dit la tuile « Compter » : le comptage ouvert, sinon le comptage de départ pas fini. */

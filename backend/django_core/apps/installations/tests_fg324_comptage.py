@@ -266,6 +266,20 @@ class TestComptageADeux(TestCase):
         self.assertIsNotNone(self.session.termine_le)
         self.assertEqual(self._compter(c, quantite_comptee=10).status_code, 409)
 
+    def test_une_quantite_non_comptee_ne_bouge_pas_le_stock(self):
+        a, b, c = self.lignes
+        self._compter(a, quantite_comptee=3, compte=False)
+        self._compter(b, quantite_comptee=7, raison='perte')  # saisie seule : la ligne est comptée
+        self.assertEqual(
+            list(ComptageLigne.objects.filter(pk__in=(a, b, c)).order_by('pk').values_list('compte', flat=True)),
+            [False, True, False])
+        self.assertEqual(self._appliquer(a).status_code, 200)  # sans raison : rien à corriger
+        self.assertEqual(self._ajustements().count(), 0)
+        r = self.api.post(f'{BASE}/sessions-comptage/{self.session.id}/terminer/')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual([(m.quantite_avant, m.quantite_apres) for m in self._ajustements()], [(10, 7)])
+        self.assertIsNone(ComptageLigne.objects.get(pk=a).applique_le)
+
     def test_un_comptage_n_en_ecrase_pas_un_autre(self):
         autre = auth(make_user(self.company))
         self._compter(self.lignes[0], quantite_comptee=8)
@@ -373,6 +387,15 @@ class TestOuvrirUneFeuille(TestCase):
         self.assertEqual(
             list(ComptageLigne.objects.order_by('id').values_list('quantite_theorique', flat=True)),
             [0, 6])
+
+    def test_les_services_ne_sont_a_compter_dans_aucun_lieu(self):
+        from apps.stock.models import StockEmplacement
+        services = [make_produit(self.company, nom=nom, stock=999) for nom in ('Installation', 'Transport')]
+        for service in services:
+            StockEmplacement.objects.create(
+                company=self.company, produit=service, emplacement=self.van, quantite=1)
+        for lieu, attendus in ((self.van, [self.coffret.id]), (self.depot, [self.cable.id, self.coffret.id])):
+            self.assertEqual(self._produits(self._ouvrir(emplacement=lieu.id)), attendus, lieu.nom)
 
     def test_allee_et_ordre_des_casiers(self):
         rail = make_produit(self.company, nom='Rail', stock=2)

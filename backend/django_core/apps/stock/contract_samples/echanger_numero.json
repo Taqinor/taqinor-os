@@ -1,0 +1,78 @@
+{
+  "endpoint": "POST /api/django/stock/gestes/echanger-numero/",
+  "pourquoi": "« Prendre celui-ci » : le chantier attendait un numéro, un autre numéro libre du même article est scanné. Le premier redevient libre, le second est promis au chantier ; aucune quantité ne bouge. Réponse : la frise du numéro pris (forme de frise_serie.json). Annuler : la même route avec les deux numéros inversés. L’échange n’a pas de journal : la frise du numéro pris montre « promis » (sans nom d’auteur), celle du numéro rendu libre ne le raconte pas.",
+  "corps": {
+    "installation": 41,
+    "produit": 9,
+    "numero_promis": "HW6K-2611-0412",
+    "numero": "HW6K-2611-0413"
+  },
+  "exemple": {
+    "numero": "HW6K-2611-0413",
+    "trouves": 1,
+    "appareils": [
+      {
+        "numero_serie": "HW6K-2611-0413",
+        "produit_id": 9,
+        "nom": "Onduleur réseau Huawei 6 kW",
+        "nom_court": "Onduleur Huawei 6 kW",
+        "sku": "OND-HW-6K"
+      }
+    ],
+    "appareil": {
+      "numero_serie": "HW6K-2611-0413",
+      "produit_id": 9,
+      "nom": "Onduleur réseau Huawei 6 kW",
+      "nom_court": "Onduleur Huawei 6 kW",
+      "sku": "OND-HW-6K",
+      "etat": "promis",
+      "lieu": {
+        "id": 1,
+        "nom": "Dépôt principal",
+        "casier": null
+      },
+      "chantier": {
+        "id": 41,
+        "reference": "CH-2611-0007",
+        "nom": "Villa Tazi",
+        "ville": "Rabat",
+        "date_prevue": "2026-11-25"
+      },
+      "depuis": "2026-12-26",
+      "jours_depuis_la_pose": null,
+      "reception_connue": false,
+      "garantie_mois": 120,
+      "photo_etiquette": null,
+      "attendus": [],
+      "frise": [
+        {
+          "etape": "enregistre",
+          "date": "2026-11-12",
+          "par": "Omar",
+          "chantier": null,
+          "lieu": null,
+          "reception": null
+        },
+        {
+          "etape": "promis",
+          "date": "2026-12-26",
+          "par": null,
+          "chantier": {
+            "id": 41,
+            "reference": "CH-2611-0007",
+            "nom": "Villa Tazi",
+            "ville": "Rabat",
+            "date_prevue": "2026-11-25"
+          },
+          "lieu": null,
+          "reception": null
+        }
+      ]
+    }
+  },
+  "exemple_409": {
+    "detail": "Le numéro HW6K-2611-0413 n’est plus libre.",
+    "produit": 9,
+    "numero": "HW6K-2611-0413"
+  }
+}

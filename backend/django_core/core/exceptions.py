@@ -146,7 +146,7 @@ def _fields_for(exc, code: str):
         return None
     fields = {}
     for key, value in detail.items():
-        if key == 'non_field_errors':
+        if key == 'non_field_errors' or key in getattr(exc, 'hors_champs', ()):
             continue
         fields[key] = value if isinstance(value, list) else [value]
     return fields or None

@@ -2,7 +2,8 @@ import { Link } from 'react-router-dom'
 import Icone from '../../dessin/Icone'
 import Vignette from '../../dessin/Vignette'
 import { compte, majuscule, nombreDe, quantite, uniteDe } from '../../commun/mots'
-import { avancement, de, equipe, interdits, liste, manques, ranger, rendu, suiteManque } from './textes'
+import { A_GAUCHE, avancement, de, equipe, interdits, liste, manques, ranger, rendu, suiteManque } from './textes'
+import Pannes from './Pannes'
 
 /* La carte de gauche : « À faire, par urgence ». */
 
@@ -68,13 +69,16 @@ function uneLigne(x, droits, dire) {
   const quand = (options) => (pose ? dire(pose, options) : null)
   const qui = equipe(x.equipe)
   const dateEtEquipe = [majuscule(quand({ relatif: false })), qui].filter(Boolean).join(', ')
+  const retard = x.jour === 'en_retard'
+  const ton = retard ? 'retard' : undefined
+  const dit = (texte) => (retard ? <><strong>En retard.</strong> {texte}</> : texte)
   if (manque.length) {
     const seul = manque.length === 1 ? manque[0] : null
     const suite = seul ? suiteManque(seul, pose, dire, qui) : null
     return (
-      <Ligne key={x.cle} dessin={<Dessin noms={[manque[0].nom]} />}
+      <Ligne key={x.cle} ton={ton} dessin={<Dessin noms={[manque[0].nom]} />}
         titre={`${nom} : il manque ${seul ? nombreDe(seul.quantite, seul) : compte(manque.length, 'article')}`}
-        phrase={suite ?? (dateEtEquipe ? `${dateEtEquipe}.` : null)}
+        phrase={dit(suite ?? (dateEtEquipe ? `${dateEtEquipe}.` : null))}
         geste={<Pastille ton="manque" icone="alerte">{seul ? `Il en manque ${quantite(seul.quantite, uniteDe(seul))}` : `Il manque ${manque.length} articles`}</Pastille>} />
     )
   }
@@ -86,8 +90,8 @@ function uneLigne(x, droits, dire) {
     )
   }
   return (
-    <Ligne key={x.cle} dessin={<Dessin icone="camion" />} titre={`Charger pour ${nom}`}
-      phrase={[pose ? `Pose ${quand()}${qui ? `, ${qui}` : ''}.` : qui && `${qui}.`, avancement(x)].filter(Boolean).join(' ')}
+    <Ligne key={x.cle} ton={ton} dessin={<Dessin icone="camion" />} titre={`Charger pour ${nom}`}
+      phrase={dit([pose ? `Pose ${quand()}${qui ? `, ${qui}` : ''}.` : qui && `${qui}.`, avancement(x)].filter(Boolean).join(' '))}
       geste={droits.charger ? <Bouton vers={`/stock/mouvements?geste=charger&chantier=${chantier.id}`}>Voir le chargement</Bouton> : null} />
   )
 }
@@ -96,7 +100,7 @@ function uneLigne(x, droits, dire) {
 const aDroite = (d) => Boolean(d.a_commander?.total || d.a_commander?.bas_mais_en_route?.length || d.a_verifier?.total
   || d.comptages?.length || d.demandes?.length || d.comptage_initial?.fini === false)
 
-export default function Urgences({ donnees, auj }) {
+export default function Urgences({ donnees, auj, relire }) {
   const range = ranger(donnees, auj)
   const droits = donnees.droits ?? {}
   const refus = interdits(donnees)
@@ -114,8 +118,9 @@ export default function Urgences({ donnees, auj }) {
           <ul>{lignes.map((x) => uneLigne(x, droits, range.jour))}</ul>
         </div>
       ))}
-      {groupes.length || refus.length || donnees.sections_en_erreur?.length ? null
-        : <p className="st-etat">{aDroite(donnees) ? "Rien d'urgent pour le moment." : 'Rien à faire pour le moment.'}</p>}
+      <Pannes donnees={donnees} parmi={A_GAUCHE} relire={relire} />
+      {groupes.length || refus.length || A_GAUCHE.some((s) => donnees.sections_en_erreur?.includes(s)) ? null
+        : <p className="st-etat">{aDroite(donnees) || donnees.sections_en_erreur?.length ? "Rien d'urgent pour le moment." : 'Rien à faire pour le moment.'}</p>}
       {refus.map((nom) => <p key={nom} className="st-etat">{nom} : votre compte n&apos;y a pas accès</p>)}
     </section>
   )

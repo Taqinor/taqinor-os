@@ -100,6 +100,9 @@ HORS_VENTE = {
     'apps/stock/services_annulation.py::_ecrire_l_inverse':
         "l'inverse d'un geste du magasin annulé : reprend une entrée, ne livre "
         'aucune vente',
+    'apps/stock/services_annulation.py::retirer_des_articles':
+        'annulation d\'un import d\'articles : reprend leur entrée et les archive, '
+        'ne livre aucune vente',
     'apps/stock/services_sortie.py::sortir_pour_la_pose':
         'la pose du chantier (« Installé », consommation validée) : ne sort '
         "que ce que la vente n'a pas déjà sorti",

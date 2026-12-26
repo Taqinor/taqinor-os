@@ -3030,7 +3030,8 @@ class MaintenanceChecklistTemplateViewSet(EcritureSansMentionMixin, CompanyScope
         OpenApiParameter('ticket', ENTIER_ID, required=False),
         OpenApiParameter('statut', OpenApiTypes.STR, required=False),
     ]))
-class WarrantyClaimViewSet(EcritureSansMentionMixin, JsonSeulementMixin, CompanyScopedModelViewSet):
+class WarrantyClaimViewSet(EcritureSansMentionMixin, IdempotentCreateMixin,
+                           JsonSeulementMixin, CompanyScopedModelViewSet):
     """Réclamations garantie fournisseur / flux RMA (FG83).
     Lecture tout rôle ; écriture responsable/admin."""
     queryset = WarrantyClaim.objects.select_related(

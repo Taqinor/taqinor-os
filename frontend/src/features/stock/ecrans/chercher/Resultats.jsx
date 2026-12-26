@@ -1,10 +1,26 @@
-import { useCallback } from 'react'
+import { lazy, Suspense, useCallback, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Vignette from '../../dessin/Vignette'
 import { lectures } from '../../commun/api'
 import useLecture from '../../commun/useLecture'
 import { EtatLecture } from '../../commun/Pieces'
 import { libre, nomCourt, quantite, uniteDe } from '../../commun/mots'
+import { useCanCreateProduit } from '../../../../hooks/useHasPermission'
+
+const ProduitForm = lazy(() => import('../../../../pages/stock/ProduitForm'))
+
+/* « Créer cet article » : seulement avec le droit, par le formulaire d'avant. */
+function Creer({ relire }) {
+  const permis = useCanCreateProduit()
+  const [ouvert, setOuvert] = useState(false)
+  if (!permis) return null
+  return (
+    <>
+      <div className="ch-duo"><button type="button" className="ch-second" onClick={() => setOuvert(true)}>Créer cet article</button></div>
+      {ouvert ? <Suspense fallback={null}><ProduitForm onClose={() => setOuvert(false)} onSaved={relire} /></Suspense> : null}
+    </>
+  )
+}
 
 /** Les réponses à ce qui est écrit : une ligne par article, avec ce qui est disponible. */
 export default function Resultats({ texte, onScanner, onEffacer }) {
@@ -22,6 +38,7 @@ export default function Resultats({ texte, onScanner, onEffacer }) {
           <button type="button" className="ch-second" onClick={onScanner}>Scanner</button>
           <button type="button" className="ch-second" onClick={onEffacer}>Effacer</button>
         </div>
+        <Creer relire={relire} />
       </div>
     )
   }

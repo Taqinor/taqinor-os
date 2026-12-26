@@ -148,16 +148,27 @@ export const GROUPES_PLUS = [
   ] },
 ]
 
+const ouverte = (config, l, estPermise) => (l.hors || peutOuvrir(config, l.to, estPermise))
+  // Le palier de l'entrée (`roles`) puis le droit (`perm`) : les deux doivent passer.
+  && (!l.roles || estPermise({ roles: l.roles }))
+  && (!l.perm || estPermise({ ...l, roles: l.roles ?? ['normal', 'responsable', 'admin'] }))
+
 /* Chaque ligne porte la garde du serveur de son outil : jamais un lien qui finirait en refus.
    Les groupes que CE lecteur peut ouvrir ; un groupe vide disparaît. */
 export function groupesOuverts(config, estPermise) {
-  const ouverte = (l) => (l.hors || peutOuvrir(config, l.to, estPermise))
-    // Le palier de l'entrée (`roles`) puis le droit (`perm`) : les deux doivent passer.
-    && (!l.roles || estPermise({ roles: l.roles }))
-    && (!l.perm || estPermise({ ...l, roles: l.roles ?? ['normal', 'responsable', 'admin'] }))
   return GROUPES_PLUS
-    .map((g) => ({ ...g, lignes: g.lignes.filter(ouverte).map((l) => ({ ...l, vers: l.hors ?? l.to })) }))
+    .map((g) => ({ ...g, lignes: g.lignes.filter((l) => ouverte(config, l, estPermise)).map((l) => ({ ...l, vers: l.hors ?? l.to })) }))
     .filter((g) => g.lignes.length > 0)
+}
+
+/* Un ancien lien vers une rubrique de « Plus » que ce compte n'a pas. « Démarrage » reste ouvert : des boutons
+   d'Aujourd'hui et d'Achats y mènent. */
+export function rubriqueReservee(config, pathname, search, estPermise) {
+  const outil = new URLSearchParams(search).get('ouvrir')
+  const to = outil ? `${pathname}?ouvrir=${outil}` : pathname
+  if (to === '/stock/demarrage') return false
+  const ligne = GROUPES_PLUS.flatMap((g) => g.lignes).find((l) => l.to === to)
+  return Boolean(ligne) && !ouverte(config, ligne, estPermise)
 }
 
 /* Titre du bandeau : le nom de la vue ou de la ligne de « Plus », jamais l'ancien nom de menu. */

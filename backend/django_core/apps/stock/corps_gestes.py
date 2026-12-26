@@ -1,8 +1,10 @@
 """Le corps d'un geste, lu strictement et publié au schéma (L5 Stock, D8)."""
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
+from rest_framework.fields import empty
 
-from core.champs_stricts import QUANTITE_MAX, ChaineStricte
+from core.champs_stricts import QUANTITE_MAX, ChaineStricte, ChaineUneLigne
+from core.refus_numero import NumeroRefuse
 
 from .openapi_helpers import corps
 from .utils.params import ID_MAX, corps_objet, types_corps_ou_400
@@ -14,6 +16,10 @@ SERIE_MAX = 100
 
 def _texte(maxi):
     return ChaineStricte(required=False, allow_blank=True, max_length=maxi)
+
+
+def _series():
+    return serializers.ListField(required=False, child=ChaineStricte(max_length=SERIE_MAX))
 
 
 # Une seule CLASSE par nom publié ; chaque emploi en prend une instance.
@@ -28,7 +34,7 @@ CHARGER = corps(
     lignes=serializers.ListField(min_length=1, child=corps(
         'GesteChargerLigne', produit=serializers.IntegerField(**_ID),
         quantite=serializers.IntegerField(min_value=1, max_value=QUANTITE_MAX),
-        numeros_serie=serializers.ListField(required=False, child=ChaineStricte(max_length=SERIE_MAX)))))
+        numeros_serie=_series())))
 
 RENDRE = corps(
     'GesteRendreCorps', source=serializers.IntegerField(**_ID), destination=serializers.IntegerField(**_LIEN),
@@ -37,14 +43,19 @@ RENDRE = corps(
     lignes=serializers.ListField(min_length=1, child=corps(
         'GesteRendreLigne', produit=serializers.IntegerField(**_ID),
         quantite=serializers.IntegerField(min_value=1, max_value=QUANTITE_MAX),
-        etat=serializers.ChoiceField(choices=['bon', 'abime'], required=False), note=_texte(255))))
+        etat=serializers.ChoiceField(choices=['bon', 'abime'], required=False), note=_texte(255),
+        numeros_serie=_series())))
 
 SORTIR = corps(
     'SortieGroupeeCorps', source=serializers.IntegerField(**_LIEN), installation=serializers.IntegerField(**_LIEN),
     note=_texte(2000), accepter_depassement=serializers.BooleanField(required=False),
     lignes=serializers.ListField(min_length=1, child=corps(
         'SortieGroupeeLigne', produit=serializers.IntegerField(**_ID),
-        quantite=serializers.IntegerField(min_value=1, max_value=QUANTITE_MAX))))
+        quantite=serializers.IntegerField(min_value=1, max_value=QUANTITE_MAX), numeros_serie=_series())))
+
+ECHANGER_NUMERO = corps(
+    'EchangeNumeroCorps', installation=serializers.IntegerField(**_ID), produit=serializers.IntegerField(**_ID),
+    numero_promis=ChaineUneLigne(max_length=SERIE_MAX), numero=ChaineUneLigne(max_length=SERIE_MAX))
 
 BILAN = corps(
     'BilanChantier', installation=serializers.DictField(), pose_dite=serializers.BooleanField(),
@@ -107,6 +118,25 @@ def lire_sortie(request):
             'installation': _lie(company, donnees, 'installation', installation_scoped, 'Chantier inconnu.')}
 
 
+def lire_echange(request):
+    """Le corps d'un échange de numéro : les quatre champs, tous obligatoires."""
+    donnees = corps_objet(request)
+    types_corps_ou_400(donnees, ids=('installation', 'produit'), nuls=())
+    lu, erreurs = {}, {}
+    for nom in ('installation', 'produit'):
+        lu[nom] = donnees.get(nom)
+        if lu[nom] is None:
+            erreurs[nom] = ['Ce champ est obligatoire.']
+    for nom in ('numero_promis', 'numero'):
+        try:
+            lu[nom] = ChaineUneLigne(max_length=SERIE_MAX).run_validation(donnees.get(nom, empty))
+        except ValidationError as refus:
+            erreurs[nom] = refus.detail
+    if erreurs:
+        raise ValidationError(erreurs)
+    return lu
+
+
 def _lie(company, donnees, nom, lecteur, message):
     if donnees.get(nom) is None:
         return None
@@ -130,7 +160,12 @@ def _emplacement(company, donnees, nom):
 def _lignes(lignes):
     if not isinstance(lignes, list) or not lignes or not all(isinstance(ligne, dict) for ligne in lignes):
         raise ValidationError({'lignes': ['Au moins un article attendu.']})
-    return [_ligne(ligne) for ligne in lignes]
+    lues = [_ligne(ligne) for ligne in lignes]
+    cites = [(ligne['produit'], numero) for ligne in lues for numero in ligne['numeros_serie']]
+    double = next((cite for rang, cite in enumerate(cites) if cite in cites[:rang]), None)
+    if double:
+        raise NumeroRefuse('numeros_serie', 'Un même numéro est cité deux fois.', *double)
+    return lues
 
 
 def _ligne(ligne):
@@ -146,5 +181,8 @@ def _ligne(ligne):
     if not isinstance(series, list) or not all(
             isinstance(s, str) and s.strip() and len(s) <= SERIE_MAX and '\x00' not in s for s in series):
         raise ValidationError({'numeros_serie': ['Liste de numéros attendue.']})
+    if len(series) > ligne['quantite']:
+        raise NumeroRefuse('numeros_serie', 'Plus de numéros que la quantité.',
+                           ligne['produit'], series[ligne['quantite']].strip())
     return {'produit': ligne['produit'], 'quantite': ligne['quantite'], 'etat': ligne.get('etat', 'bon'),
             'note': ligne.get('note', '').strip(), 'numeros_serie': [s.strip() for s in series]}
