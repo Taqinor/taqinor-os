@@ -38,6 +38,16 @@ _MOTIF_DECIMAL = re.compile(r'\\d\{[01],(\d+)\}')
 LIGNES_NON_VIDE = {'lignes': {'minItems': 1}}
 QUANTITE_POSITIVE = {'quantite': {'minimum': 1}}
 
+#: Une livraison dit ce qui est arrivé, commandé ou non.
+RECEPTIONS_OU_AUTRES = {
+    'anyOf': [
+        {'type': 'object', 'required': ['receptions'],
+         'properties': {'receptions': {'type': 'array', 'minItems': 1}}},
+        {'type': 'object', 'required': ['autres'],
+         'properties': {'autres': {'type': 'array', 'minItems': 1}}},
+    ],
+}
+
 #: Une ligne de BCF désigne un produit OU porte une désignation libre.
 PRODUIT_OU_DESIGNATION = {
     'anyOf': [
@@ -175,6 +185,7 @@ CHAMPS_JSON_PRODUIT = {
 #: composant de requête -> {'proprietes': {champ: fragment fusionné},
 #: 'racine': fragment fusionné à la racine du composant}.
 CONTRAINTES = {
+    'BcfRecevoirCorpsRequest': {'racine': RECEPTIONS_OU_AUTRES},
     'BonCommandeFournisseurRequest': {'proprietes': LIGNES_NON_VIDE},
     'PatchedBonCommandeFournisseurRequest': {'proprietes': LIGNES_NON_VIDE},
     'LigneBonCommandeFournisseurRequest': {

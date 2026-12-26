@@ -414,6 +414,42 @@ class ReceptionAbimesTests(_Gestes, TestCase):
             trancher(second, 'garder', self.user)
         self.assertEqual(self._stock(autre), 1)
 
+    def test_livraison_qui_ne_contient_que_autre_chose(self):
+        """Rien de commandé n'est arrivé : `receptions` ou `lignes` vides, si
+        `autres` dit ce qui est là ; sinon 400 comme avant."""
+        bc, ligne, produit = self._bcf()
+        autre = self._article(self.company, 'Coffret')
+        autres = [{'produit': autre.pk, 'quantite': 3}]
+        recevoir = f'{BASE}/bons-commande-fournisseur/{bc.pk}/recevoir/'
+        for vide in ({}, {'autres': []}):
+            refus = self.api.post(recevoir, {'receptions': [], **vide}, format='json')
+            self.assertEqual((refus.status_code, next(iter(refus.data))), (400, 'receptions'))
+            refus = self._saisir(bc, [], **vide)
+            self.assertEqual((refus.status_code, next(iter(refus.data))), (400, 'lignes'))
+
+        recue = self.api.post(recevoir, {'receptions': [], 'autres': autres}, format='json')
+        self.assertEqual(recue.status_code, 200, recue.content)
+        self.assertEqual(recue.data['statut'], 'envoye')
+        self.assertEqual([t['en_trop'] for t in recue.data['trop_recu']], [3])
+        self.assertEqual((self._stock(autre), self._en_route(produit)), (0, 72))
+        rid = recue.data['reception']['id']
+        reception = f'{BASE}/receptions-fournisseur/{rid}/'
+        facture = self.api.post(f'{reception}facturer/', {}, format='json')
+        self.assertEqual(facture.status_code, 409, facture.content)
+        annulee = self.api.post(f'{reception}annuler/', {}, format='json')
+        self.assertEqual(annulee.status_code, 200, annulee.content)
+
+        rid = self._saisir(bc, [], autres=autres).data['id']
+        refus = self._corriger(rid, {'autres': []})
+        self.assertEqual((refus.status_code, next(iter(refus.data))), (400, 'lignes'))
+        corrige = self._corriger(rid, {
+            'lignes': [{'ligne_commande': ligne.pk, 'quantite': 1}]})
+        self.assertEqual(corrige.status_code, 200, corrige.content)
+        self.assertEqual(self._corriger(rid, {'lignes': []}).status_code, 200)
+        confirmee = self.api.post(
+            f'{BASE}/receptions-fournisseur/{rid}/confirmer/', {}, format='json')
+        self.assertEqual(confirmee.status_code, 200, confirmee.content)
+
     def test_brouillon_memes_cles_puis_confirmation(self):
         bc, ligne, produit = self._bcf(quantite=10)
         saisie = {'ligne_commande': ligne.id, 'quantite': 0,

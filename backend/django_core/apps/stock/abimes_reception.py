@@ -339,8 +339,9 @@ def recalculer_abandons(reception, user):
 
 
 def refuser_facture_sans_bon(reception):
-    """Tout est abîmé : rien n'est entré, rien à facturer (409)."""
-    if abimes_de(reception) and not any(lg.quantite_appliquee for lg in reception.lignes.all()):
+    """Tout est abîmé ou hors commande : rien n'est entré, rien à facturer (409)."""
+    lignes = reception.lignes.all()
+    if (abimes_de(reception) or not lignes) and not any(lg.quantite_appliquee for lg in lignes):
         raise EtatIncompatible(
             f'Rien à facturer : aucun article en bon état à la réception {reception.reference}.')
 

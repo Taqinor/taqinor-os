@@ -842,7 +842,9 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
                 plan.append((ligne, compte, series[:qte], (rec.get('numero_lot') or '').strip() or None,
                              rec.get('date_peremption')))  # AAPV39
 
-        if not any(ligne.quantite_restante > 0 for ligne, *_reste in plan):
+        # Une livraison peut ne contenir QUE des articles hors commande.
+        if (plan or not saisie.get('autres')) and not any(
+                ligne.quantite_restante > 0 for ligne, *_reste in plan):
             return Response(
                 {'detail': 'Rien à recevoir (quantités déjà reçues).'},
                 status=status.HTTP_409_CONFLICT,

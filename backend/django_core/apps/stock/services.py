@@ -1606,6 +1606,7 @@ def confirm_reception_fournisseur(reception, user):
     # tant que le résultat du contrôle qualité n'est pas saisi. No-op total
     # pour une société sans plan (comportement historique inchangé).
     from .services_qualite_reception import verifier_controle_reception
+    from .autres_reception import autres_gardes
     from .series_reception import verifier_a_la_confirmation
     verifier_controle_reception(reception)
 
@@ -1622,7 +1623,8 @@ def confirm_reception_fournisseur(reception, user):
                 '(déjà confirmée ou annulée).')
         # Lignes lues SOUS verrou : un brouillon peut être corrigé en parallèle.
         lignes = list(reception.lignes.select_related('ligne_commande', 'produit'))
-        if not lignes:
+        autres = autres_gardes(reception)  # articles arrivés sans être commandés
+        if not lignes and not autres:
             raise EtatIncompatible('La réception ne contient aucune ligne.')
         verifier_a_la_confirmation(reception)  # AAPV67
         applique_total = 0
@@ -1702,7 +1704,8 @@ def confirm_reception_fournisseur(reception, user):
                     quantite=qte,
                     reference_reception=reception.reference,
                     user=user)
-        if applique_total <= 0 and not any(lg.abimes.all() for lg in lignes):
+        if applique_total <= 0 and (lignes or not autres) and not any(
+                lg.abimes.all() for lg in lignes):
             # ASTK59 — toutes les lignes tombent à 0 (reste dû déjà reçu) :
             # confirmer créerait une réception « confirmée » qui n'a rien
             # fait entrer — puis facturable. Refus (transaction annulée).

@@ -19,10 +19,10 @@ from .abimes_reception import (
     poser_detail, presenter, recalculer_abandons,
 )
 from .autres_reception import (
-    AutreArticleSerializer, lignes_autres, ouvrir_points_autres, valider_autres,
+    AutreArticleSerializer, autres_gardes, lignes_autres, ouvrir_points_autres, valider_autres,
 )
 from .brouillon_reception import remplacer_contenu, verrouiller_brouillon
-from .corps_achats import BcfRecevoirCorps
+from .corps_achats import BcfRecevoirCorps, BcfRecevoirLigneCorps
 from .envoi_fournisseur import BcfSuiviSerializer
 from .erreurs_achats import ConflitEtat, EtatIncompatible
 from .models import (
@@ -139,6 +139,21 @@ class ReceptionAvecTropRecuSerializer(ReceptionFournisseurSerializer):
         sortie['numero_bon'] = sortie.get('numero_bon') or ''
         return sortie
 
+    def validate_lignes(self, value):
+        return value  # vide accepté si `autres` ne l'est pas : voir `validate`
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        lignes, autres = attrs.get('lignes'), attrs.get('autres')
+        if lignes is None and autres is None:
+            return attrs
+        if self.instance is not None:  # ce qui n'est pas envoyé reste
+            lignes = self.instance.lignes.all() if lignes is None else lignes
+            autres = autres_gardes(self.instance) if autres is None else autres
+        if not lignes and not autres:
+            raise serializers.ValidationError({'lignes': ['Au moins une ligne est requise.']})
+        return attrs
+
     def create(self, validated_data):
         numero_bon = validated_data.pop('detail', {}).get('numero_bon')
         validated_data.pop('modifiee_le_lu', None)
@@ -203,6 +218,14 @@ class BcfRecevoirAvecNoteCorps(BcfRecevoirCorps):
     modifiee_le_lu = serializers.DateTimeField(required=False, allow_null=True)
     # « Autre chose est arrivé » : articles hors commande, rien n'entre.
     autres = AutreArticleSerializer(many=True, required=False)
+    # Vide quand la livraison ne contient QUE autre chose.
+    receptions = serializers.ListField(child=BcfRecevoirLigneCorps())
+
+    def validate(self, attrs):
+        if not attrs['receptions'] and not attrs.get('autres'):
+            raise serializers.ValidationError(
+                {'receptions': ['Indiquez au moins un article reçu.']})
+        return super().validate(attrs)
 
 
 def note_reception(bon_commande, note, series_en_trop):
