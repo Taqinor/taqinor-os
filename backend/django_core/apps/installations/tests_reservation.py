@@ -665,6 +665,16 @@ class TestLeRegistreSuitLeNumero(TestCase):
             self.assertEqual(self.envoyer('charger', destination=self.van.pk).status_code, 201)
             self.assertEqual(self.rangee(), [('reserve', self.chantier.pk, self.van.pk)])
 
+    def test_un_geste_ne_cite_pas_plus_de_numeros_que_sa_quantite_ni_deux_fois_le_meme(self):
+        def ligne(quantite, *numeros):
+            return {'produit': self.onduleur.pk, 'quantite': quantite, 'numeros_serie': list(numeros)}
+
+        for lignes in ([ligne(1, 'SN-A', 'SN-B')], [ligne(2, 'SN-A', 'SN-A')], [ligne(1, 'SN-A'), ligne(1, 'SN-A')]):
+            with self.subTest(lignes=lignes):
+                reponse = self.envoyer('charger', destination=self.van.pk, lignes=lignes)
+                self.assertEqual(reponse.status_code, 400, reponse.content)
+                self.assertIn('numeros_serie', reponse.json())
+
     def test_rendre_inscrit_un_numero_inconnu(self):
         self.charger()
         reponse = self.envoyer('rendre', source=self.van.pk, destination=self.depot.pk)
