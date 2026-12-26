@@ -1,17 +1,22 @@
 """Une seule formule par mot : en stock, promis, mis de côté, disponible,
 en route, en brouillon (L5 Stock). La même lecture sur toutes les surfaces."""
+import json
+from datetime import date as date_
 from decimal import Decimal
+from pathlib import Path
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
-from apps.installations.models import Installation, StockReservation
+from apps.installations.models import Installation, SerieEntrepot, StockReservation
 from apps.roles.models import Role
+from apps.roles.permissions_registre import SCOPE_TEAM
 from apps.stock.models import (
     BonCommandeFournisseur, Fournisseur, LigneBonCommandeFournisseur, Produit,
 )
+from apps.stock.models_gestes import PointAVerifier
 from apps.stock.models_wms import BlocageQualite
 from apps.stock.quantites import Quantites, etat_stock, quantites
 from apps.stock.selectors_assistant import niveaux_stock
@@ -172,3 +177,82 @@ class TableDeLHarmonisation(TestCase):
         self.assertEqual(etat_stock(Quantites(0, 2, 0), 0), 'a_commander')
         self.assertEqual(etat_stock(Quantites(0, 2, 0, en_brouillon=9), 0), 'a_commander')
         self.assertEqual(etat_stock(Quantites(0, 2, 0, en_route=2), 0), 'bas_en_route')
+
+
+class PromisCompteursEtTri(Base):
+    def cles(self, valeur):
+        if isinstance(valeur, dict):
+            return {k: self.cles(v) for k, v in valeur.items()}
+        if isinstance(valeur, list):
+            return [self.cles(valeur[0])] if valeur else []
+        return None
+
+    def echantillon(self):
+        chemin = Path(__file__).parent / 'contract_samples' / 'promis_et_compteurs.json'
+        return json.loads(chemin.read_text(encoding='utf-8'))
+
+    def test_promis_a(self):
+        produit = self.article('Onduleur', 9, 1)
+        autre = User.objects.create_user(
+            username='qu-autre', password='x', company=self.company, role_legacy='normal',
+            role=Role.objects.create(company=self.company, nom='qu-lecteur',
+                                     permissions=['stock_voir', SCOPE_TEAM]))
+        sans_date = self.chantier(technicien_responsable=self.user)
+        date = self.chantier(technicien_responsable=autre, date_pose_prevue=date_(2030, 1, 5),
+                             site_ville='Mohammedia')
+        self.promettre(produit, 1, sans_date)
+        self.promettre(produit, 3, date)
+        SerieEntrepot.objects.create(
+            company=self.company, produit=produit, numero_serie='NS-1', installation=date,
+            statut=SerieEntrepot.Statut.RESERVE)
+
+        rendu = self.api.get(f'{PRODUITS}{produit.pk}/promis/').json()
+        self.assertEqual(self.cles(rendu), self.cles(self.echantillon()['exemple']))
+        self.assertEqual((rendu['produit_id'], rendu['total']), (produit.pk, 4))
+        self.assertEqual(
+            [(li['installation_id'], li['quantite'], li['ville'], li['numeros_serie'])
+             for li in rendu['lignes']],
+            [(date.pk, 3, 'Mohammedia', ['NS-1']), (sans_date.pk, 1, None, [])])
+
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(autre)}')
+        lignes = api.get(f'{PRODUITS}{produit.pk}/promis/').json()['lignes']
+        self.assertEqual({li['installation_id']: li['votre_chantier'] for li in lignes},
+                         {date.pk: True, sans_date.pk: False})
+
+    def test_promis_d_une_autre_societe_introuvable(self):
+        ailleurs = Company.objects.create(nom='qu-b', slug='qu-b')
+        produit = Produit.objects.create(company=ailleurs, nom='x', sku='x', prix_vente=1)
+        self.assertEqual(self.api.get(f'{PRODUITS}{produit.pk}/promis/').status_code, 404)
+
+    def test_les_compteurs_portent_sur_toute_la_liste(self):
+        for i in range(55):
+            self.article(f'Bon {i:02d}', 10, 1)
+        court = self.article('Court', 0, 2)
+        attendu = self.article('Attendu', 0, 2, route=5)
+        BonCommandeFournisseur.objects.filter(lignes__produit=attendu).update(
+            date_livraison_prevue=date_(2020, 1, 1))
+        self.article('Sans seuil', 3, 0)
+        PointAVerifier.objects.create(
+            company=self.company, produit=court, type=PointAVerifier.Type.TROP_RECU, message='m')
+
+        rendu = self.api.get(f'{PRODUITS}compteurs/').json()
+        self.assertEqual(self.cles(rendu),
+                         self.cles(self.echantillon()['compteurs']['reponse_200']))
+        self.assertEqual(rendu, {
+            'total': 58, 'a_commander': 1, 'bas_en_route': 1, 'en_retard': 1, 'bon': 55,
+            'seuil_a_definir': 1, 'a_verifier': 1})
+        liste = self.api.get(PRODUITS, {'etat': 'bon'}).json()
+        self.assertEqual(liste['count'], 55)
+        liste = self.api.get(PRODUITS, {'etat': 'a_commander'}).json()
+        self.assertEqual([p['id'] for p in liste['results']], [court.pk])
+        self.assertEqual(self.api.get(PRODUITS, {'etat': 'faux'}).status_code, 400)
+
+    def test_le_tri_par_disponible(self):
+        a = self.article('A', 10, 1, promis=9)
+        b = self.article('B', 5, 1)
+        c = self.article('C', 4, 1, cote=2)
+        monte = self.api.get(PRODUITS, {'ordering': 'disponible'}).json()['results']
+        self.assertEqual([p['id'] for p in monte], [a.pk, c.pk, b.pk])
+        descend = self.api.get(PRODUITS, {'ordering': '-disponible'}).json()['results']
+        self.assertEqual([p['id'] for p in descend], [b.pk, c.pk, a.pk])
