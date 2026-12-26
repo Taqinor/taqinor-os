@@ -39,7 +39,7 @@ servie ``etat`` = ``manquant`` (``carte_chantier.etat_de_ligne``)."""
 from collections import OrderedDict
 from datetime import date, timedelta
 
-from django.db.models import Count, F, Q
+from django.db.models import Count, Exists, F, OuterRef, Q
 from django.db.models.functions import Upper
 
 from core.dates import aujourd_hui_local
@@ -56,7 +56,9 @@ from .carte_chantier import (
     _lectures_groupees, _statuts_avant_installe, compte_des_lignes, comptes_materiel,
     date_de_pose_dite, etat_de_ligne, initiale_equipe,
 )
-from .date_de_pose import dans_les_7_jours, date_retenue, poses_par_chantier, poses_retenues
+from .date_de_pose import (
+    dans_les_7_jours, date_retenue, equipe_de_pose, poses_par_chantier, poses_retenues,
+)
 from .entete_chantier import equipes_des_chantiers
 from .nom_client import nom_personne
 from .selectors import scoper_chantiers_etat
@@ -537,8 +539,9 @@ def _restes_prepares(par_iv, interventions, prevus, partis):
 _SOURCES_PREPAREES = ('preparation', 'charge', 'deja_sorti', 'a_renseigner')
 
 
-def _sorties_a_lire(company, user, jour, base):
-    """``(sorties, listes préparées, préparée ?, chantiers à lire)`` du jour."""
+def _sorties_a_lire(company, user, jour, base, passees=()):
+    """``(sorties, listes préparées, préparée ?, chantiers à lire)`` du jour.
+    ``passees`` : des sorties passées à lire avec (``_sorties_passees``)."""
     from .planning_semaine import sorties_du_jour
     chantiers, ajoutes, miennes = _portee_a_charger(company, user, jour, base)
     # Sur un chantier ajouté, seules MES sorties : ni celle d'un autre
@@ -547,7 +550,12 @@ def _sorties_a_lire(company, user, jour, base):
                if s['installation'].pk not in ajoutes
                or any(iv.pk in miennes for iv in s['interventions'])]
     par_intervention = listes_preparees(
-        company, [iv for s in sorties for iv in s['interventions']])
+        company, [iv for s in [*sorties, *passees] for iv in s['interventions']])
+    return _a_lire(sorties, par_intervention)
+
+
+def _a_lire(sorties, par_intervention):
+    """Ce que ``_sorties_a_lire`` rend, les listes préparées déjà lues."""
     preparees = [any(iv.pk in par_intervention for iv in s['interventions'])
                  for s in sorties]
     # Sans préparation, seule une POSE charge la nomenclature : un contrôle ou
@@ -573,13 +581,39 @@ def _a_charger(company, user, jour, base):
     return _servir_a_charger(jour, lues, _lignes_nomenclature(company, list(lues[3].values())))
 
 
-def _servir_a_charger(jour, lues, des_nomenclatures, avec_manques=True):
-    """Les lignes servies ; ``des_nomenclatures`` = ``_lignes_nomenclature`` d'au
-    moins les chantiers à lire (chacun se lit indépendamment des autres)."""
+def _sorties_passees(company, today, base):
+    """Les poses PASSÉES d'un chantier pas encore installé, sous la forme des
+    sorties du jour : une sortie par chantier, le plus ancien d'abord, les
+    ``PLAFOND_A_VENIR`` plus récents au plus. La date est celle de la carte : une
+    pose replanifiée aujourd'hui ou plus tard n'est pas en retard. Nombre de
+    requêtes constant."""
+    poses_avant = Intervention.objects.filter(
+        company=company, installation=OuterRef('pk'), type_intervention=Intervention.Type.POSE,
+        annulee=False, date_prevue__lt=today)
+    avant = _statuts_avant_installe()
+    candidats = [c for c in base.filter(Q(date_pose_prevue__lt=today) | Exists(poses_avant))
+                 if Installation.canonical_statut(c.statut) in avant]
+    poses = poses_retenues(candidats, today)
+    dates = {c.pk: date_retenue(c, poses[c.pk]) for c in candidats}
+    retards = sorted((c for c in candidats if dates[c.pk] and dates[c.pk] < today),
+                     key=lambda c: (dates[c.pk], c.pk))[-PLAFOND_A_VENIR:]
+    sorties = []
+    for c in retards:
+        pose = poses[c.pk]
+        if pose:
+            pose.installation = c
+        sorties.append({
+            'installation': c, 'interventions': [pose] if pose else [],
+            'equipe': None, 'technicien': None, 'nom_equipe': equipe_de_pose(pose),
+            'type_libelle': Intervention.Type.POSE.label, 'jour_rang': None, 'jour_total': None})
+    return sorties
+
+
+def _restes_des_sorties(lues, des_nomenclatures):
+    """``(ce que chaque sortie emporte, {pk: {produit_id: reste à sortir}})``."""
     sorties, par_intervention, preparees, a_lire = lues
-    lignes_lues, tout_sorti, sans_liste = des_nomenclatures
+    lignes_lues = des_nomenclatures[0]
     nomenclature = {pk: liste for pk, liste in lignes_lues.items() if pk in a_lire}
-    tout_sorti, sans_liste = tout_sorti & a_lire.keys(), sans_liste & a_lire.keys()
     # Ce que chaque sortie emporte : (désignation, quantité, unité, produit).
     listes = []
     for s, preparee in zip(sorties, preparees):
@@ -603,17 +637,30 @@ def _servir_a_charger(jour, lues, des_nomenclatures, avec_manques=True):
             voulu = restes.setdefault(inst.pk, {})
             for _designation, quantite, _unite, pid in liste:
                 voulu[pid] = voulu.get(pid, 0) + quantite
-    manquants = _hors_stock([s['installation'] for s in sorties], restes) if avec_manques else {}
+    return listes, restes
+
+
+def _servir_a_charger(jour, lues, des_nomenclatures, manquants=None, avec_produits=False):
+    """Les lignes servies ; ``des_nomenclatures`` = ``_lignes_nomenclature`` d'au
+    moins les chantiers à lire (chacun se lit indépendamment des autres).
+    ``manquants`` = ``_hors_stock`` déjà lu pour plusieurs journées à la fois."""
+    sorties, par_intervention, preparees, a_lire = lues
+    _lues, tout_sorti, sans_liste = des_nomenclatures
+    tout_sorti, sans_liste = tout_sorti & a_lire.keys(), sans_liste & a_lire.keys()
+    listes, restes = _restes_des_sorties(lues, des_nomenclatures)
+    if manquants is None:
+        manquants = _hors_stock([s['installation'] for s in sorties], restes)
     equipes = []
     for s, preparee, liste in zip(sorties, preparees, listes):
         inst, eq = s['installation'], s['equipe']
         premiere = s['interventions'][0] if s['interventions'] else None
         # L'équipe de la sortie, à défaut son technicien : ce que le Planning
         # range sur sa ligne (``sorties_du_jour``).
-        nom = eq.nom if eq else (nom_personne(s['technicien']) if s['technicien'] else None)
+        nom = eq.nom if eq else (
+            nom_personne(s['technicien']) if s['technicien'] else s.get('nom_equipe'))
         lignes = OrderedDict()
         for designation, quantite, unite, pid in liste:
-            agg = lignes.setdefault(designation, [0, unite, False])
+            agg = lignes.setdefault(designation, [0, unite, False, pid])
             agg[0] += quantite
             agg[1] = unite
             agg[2] = agg[2] or pid in manquants.get(inst.pk, ())
@@ -635,8 +682,10 @@ def _servir_a_charger(jour, lues, des_nomenclatures, avec_manques=True):
             'jour_rang': s['jour_rang'], 'jour_total': s['jour_total'],
             'source': source,
             'lignes': [{'designation': d, 'quantite': q, 'unite': u,
-                        'etat': 'manquant' if manque else 'a_charger'}
-                       for d, (q, u, manque) in lignes.items()]})
+                        'etat': 'manquant' if manque else 'a_charger',
+                        **({'produit_id': pid} if avec_produits else {})}
+                       for d, (q, u, manque, pid) in lignes.items()],
+            **({'installation': inst} if avec_produits else {})})
     return {'jour': jour.isoformat(), 'equipes': equipes}
 
 
@@ -719,15 +768,28 @@ def _base_des_chantiers(chantiers_qs, user):
 
 
 def a_charger_de_deux_journees(chantiers_qs, user, today):
-    """``(demain, aujourd'hui)`` du bloc « à charger », les nomenclatures lues
-    UNE fois pour les deux (« Aujourd'hui » du Stock). La journée en cours ne
-    sert qu'à dire qui n'emporte rien : ses manques ne sont pas jugés."""
+    """``(demain, aujourd'hui, passées)`` du bloc « à charger » (« Aujourd'hui »
+    du Stock), les nomenclatures et le stock lus UNE fois pour les trois ;
+    chaque sortie porte en plus son ``installation`` et chaque ligne son
+    ``produit_id``."""
     company, base = user.company, _base_des_chantiers(chantiers_qs, user)
-    jours = (today + timedelta(days=1), today)
-    lues = [_sorties_a_lire(company, user, jour, base) for jour in jours]
-    nomenclatures = _lignes_nomenclature(company, list({**lues[0][3], **lues[1][3]}.values()))
-    return (_servir_a_charger(jours[0], lues[0], nomenclatures),
-            _servir_a_charger(jours[1], lues[1], nomenclatures, avec_manques=False))
+    jours = (today + timedelta(days=1), today, today)
+    retards = _sorties_passees(company, today, base)
+    lues = [_sorties_a_lire(company, user, jours[0], base),
+            _sorties_a_lire(company, user, today, base, passees=retards)]
+    lues.append(_a_lire(retards, lues[1][1]))
+    nomenclatures = _lignes_nomenclature(
+        company, list({pk: c for lue in lues for pk, c in lue[3].items()}.values()))
+    restes, chantiers = {}, {}
+    for lue in lues:
+        chantiers.update({s['installation'].pk: s['installation'] for s in lue[0]})
+        for pk, voulu in _restes_des_sorties(lue, nomenclatures)[1].items():
+            du_chantier = restes.setdefault(pk, {})
+            for pid, quantite in voulu.items():
+                du_chantier[pid] = max(du_chantier.get(pid, 0), quantite)
+    manquants = _hors_stock(list(chantiers.values()), restes)
+    return tuple(_servir_a_charger(jour, lue, nomenclatures, manquants, avec_produits=True)
+                 for jour, lue in zip(jours, lues))
 
 
 def materiel_tous_chantiers(chantiers_qs, user, today=None):

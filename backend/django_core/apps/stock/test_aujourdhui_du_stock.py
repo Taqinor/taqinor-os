@@ -14,12 +14,13 @@ from apps.crm.models import Client
 from apps.installations.models import (
     DemandeAchat, DemandeAchatLigne, Equipe, Installation, Intervention, SessionComptage, ComptageLigne)
 from apps.roles.models import Role
-from apps.roles.permissions_registre import SCOPE_SELF
+from apps.roles.permissions_registre import MAGASINIER_PERMISSIONS, SCOPE_SELF, TECHNICIEN_PERMISSIONS
 from apps.stock.models import (
-    BonCommandeFournisseur, ConditionnementProduit, EmplacementStock,
+    BonCommandeFournisseur, ConditionnementProduit, ContexteMouvement, EmplacementStock,
     Fournisseur, GesteStock, LigneBonCommandeFournisseur,
     LigneGeste, PointAVerifier, PreparationChargement, PrixFournisseur, Produit, ProfilLieu,
     PropositionEcartee)
+from apps.stock.services import record_stock_movement
 from authentication.models import Company, CustomUser as User
 from core.dates import aujourd_hui_local
 
@@ -226,6 +227,11 @@ class TestAujourdhuiDuStock(TestCase):
         # Chantiers chargés demain ET posés aujourd'hui : les deux journées lisent.
         charge = self._charge(f'D-DEM-{rang}', demain, article)
         self._charge(f'D-JOUR-{rang}', self.jour, article)
+        # Des poses passées : avec intervention, et datée seule.
+        self._charge(f'D-RET-{rang}', self.jour - timedelta(days=2), article)
+        self._pose(f'D-DATE-{rang}', self.jour - timedelta(days=3), intervention=False)
+        partiel = self._pose(f'D-PART-{rang}', self.jour)
+        self._charger(self.magasinier, partiel, [(self.panneau, 1)])
         PreparationChargement.objects.create(
             company=self.company, installation=charge, produit=article, par=self.magasinier)
         self._sortie(charge, demain, Intervention.Type.POSE)  # une intervention de plus
@@ -275,6 +281,77 @@ class TestAujourdhuiDuStock(TestCase):
         peu, beaucoup = mesurer(0, 3), mesurer(3, 30)
         self.assertEqual(len(peu), len(beaucoup))
         self.assertLess(len(beaucoup), 80)
+
+    def _pose(self, ref, jour, quantite=2, intervention=True, statut=Installation.Statut.PLANIFIE):
+        """Un chantier de panneaux, posé le ``jour`` : avec son intervention, ou daté seul."""
+        bom = [{'produit_id': self.panneau.pk, 'designation': self.panneau.nom, 'quantite': quantite},
+               {'produit_id': self.rail.pk, 'designation': self.rail.nom, 'quantite': 1}]
+        chantier = self._chantier(ref, ref, statut, bom)
+        if intervention:
+            self._sortie(chantier, jour, Intervention.Type.POSE)
+        else:
+            chantier.date_pose_prevue = jour
+            chantier.save()
+        return chantier
+
+    def _charger(self, user, chantier, articles):
+        client = APIClient()
+        client.force_authenticate(user=user)
+        reponse = client.post('/api/django/stock/gestes/charger/', {
+            'destination': self.camion.pk, 'installation': chantier.pk,
+            'lignes': [{'produit': p.pk, 'quantite': q} for p, q in articles]}, format='json')
+        self.assertEqual(reponse.status_code, 201, reponse.content)
+
+    def _a_charger(self, user):
+        corps = self._lire(user)
+        self.assertEqual(corps['sections_en_erreur'], [])
+        return [(c['installation']['reference'], c['jour'], c['articles_total']) for c in corps['a_charger']]
+
+    def test_tout_ce_qui_n_est_pas_charge_est_a_l_accueil_retard_d_abord(self):
+        magasinier = self._compte('role-magasinier', MAGASINIER_PERMISSIONS)
+        hier = self.jour - timedelta(days=1)
+        self.a_poser.delete()
+        self._pose('POSE-JOUR', self.jour)
+        self._pose('DATE-JOUR', self.jour, intervention=False)
+        self._pose('DATE-HIER', hier, intervention=False)
+        self._pose('POSE-AVANT', hier - timedelta(days=1))
+        self._pose('POSE-DEMAIN', self.jour + timedelta(days=1))
+        partiel = self._pose('PARTIEL', self.jour)
+        self._charger(magasinier, partiel, [(self.panneau, 2)])
+        entier = self._pose('ENTIER', self.jour)
+        self._charger(magasinier, entier, [(self.panneau, 2), (self.rail, 1)])
+        self._pose('INSTALLE', hier, statut=Installation.Statut.INSTALLE)
+        annule = self._pose('ANNULE', self.jour)
+        annule.annule = True
+        annule.save()
+        dite = self._pose('POSE-DITE', hier)
+        self._charger(magasinier, dite, [(self.panneau, 1)])
+        self.panneau.refresh_from_db()
+        pose = record_stock_movement(
+            company=self.company, produit=self.panneau, type_mouvement='sortie', quantite=1,
+            quantite_avant=self.panneau.quantite_stock, quantite_apres=self.panneau.quantite_stock - 1,
+            reference=dite.reference, note='Posé', created_by=magasinier, emplacement_source=self.camion)
+        ContexteMouvement.objects.create(
+            company=self.company, mouvement=pose, installation=dite, emplacement=self.camion)
+
+        self.assertEqual(self._a_charger(magasinier), [
+            ('POSE-AVANT', 'en_retard', 2), ('DATE-HIER', 'en_retard', 2),
+            ('POSE-JOUR', 'aujourdhui', 2), ('PARTIEL', 'aujourdhui', 1), ('DATE-JOUR', 'aujourdhui', 2),
+            ('POSE-DEMAIN', 'demain', 2)])
+
+    def test_le_technicien_ne_lit_a_charger_que_ses_chantiers(self):
+        technicien = self._compte('role-technicien', TECHNICIEN_PERMISSIONS)
+        self.equipe.membres.add(technicien)
+        hier = self.jour - timedelta(days=1)
+        self.a_poser.delete()
+        self._pose('A-MOI-RETARD', hier)
+        self._pose('A-MOI-JOUR', self.jour)
+        autre = Equipe.objects.create(company=self.company, nom='Karim')
+        for ref, jour in (('AUTRE-RETARD', hier), ('AUTRE-JOUR', self.jour)):
+            chantier = self._pose(ref, jour)
+            Intervention.objects.filter(installation=chantier).update(equipe_ref=autre)
+        self.assertEqual([c[:2] for c in self._a_charger(technicien)], [
+            ('A-MOI-RETARD', 'en_retard'), ('A-MOI-JOUR', 'aujourdhui')])
 
     def test_une_section_en_panne_ne_prive_pas_des_autres(self):
         def casser(company):
