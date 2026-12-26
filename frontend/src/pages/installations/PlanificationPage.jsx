@@ -47,7 +47,7 @@ import { toastWithUndo } from '../../lib/toast'
 import { formatDate } from '../../lib/format'
 import { HEURE_DEBUT, HEURE_FIN, NON_ASSIGNE, SLOT_PX, blocGeometry, chevauchements, colKey, deuxChiffres, moveInterventionLocal, payloadDeplacement } from './PlanificationPage.helpers'
 import {
-  jourFr, abrege, quantieme, moisFr, majuscule, minuscule, decaler, dateLongue, kwc, pluriel, norme, correspond, lundiDe, jalonsAvant, jalonsLus, jalonDeplace, joursOuverts, nomJalon, jugerRemede, NON_COMMENCEES, remedesDe, titreMois, moisVoisin, absencesDeLaLigne, conflitsDe, proposesDe, sansMotifs, placerCartes, joursSansDate, joursSuivis, joursDeplaces, dejaPris, direPris, duAu, cleLigne, ligneVisee, direAbsences, direPlaces, prenomDe, compteDuPropose, enPersonnes, raisonCourte, phraseConflit, bandeMeteo,
+  jourFr, abrege, quantieme, moisFr, majuscule, minuscule, decaler, dateLongue, kwc, pluriel, norme, correspond, lundiDe, jalonsAvant, jalonsLus, jalonDeplace, joursOuverts, nomJalon, jugerRemede, NON_COMMENCEES, remedesDe, titreMois, moisVoisin, absencesDeLaLigne, conflitsDe, proposesDe, sansMotifs, placerCartes, joursSansDate, joursSuivis, joursDeplaces, dejaPris, direPris, duAu, cleLigne, ligneVisee, direAbsences, direPlaces, prenomDe, compteDuPropose, enPersonnes, raisonCourte, quandRemede, phraseConflit, bandeMeteo,
   refusServeur, auLarge, direArret, direPrets, direRelus, direSansMessage, joursPerimes, avecPropositions, absenceRedite, plagesDeCharge,
 } from './PlanningSemaine.helpers'
 import { Alerte, AutresVues, BandeEquipe, BandeMeteo, Coche, GesteIndisponibilite, PiedAPlacer, PlanningCarte, PlanningMois } from './PlanningSemaine.vues'
@@ -1781,9 +1781,9 @@ export function PlanningSemaine({ placeGeste }) {
               : remede?.empeche
               ? `Aucun créneau sûr à proposer pour ${remede.client} : ${remede.empeche}`
               : remede
-              ? `Décaler ${remede.client} au ${dateLongue(remede.date)} avec ${[remede.nom_personne?.trim() || remede.technicien_nom, remede.equipe_nom && `(${remede.equipe_nom})`].filter(Boolean).join(' ')}. ${raisonCourte(remede)}`
+              ? `Décaler ${remede.client} ${quandRemede(remede)} avec ${[remede.nom_personne?.trim() || remede.technicien_nom, remede.equipe_nom && `(${remede.equipe_nom})`].filter(Boolean).join(' ')}${raisonCourte(remede)}`
               : 'Aucun créneau libre trouvé dans les jours qui suivent : choisissez une date sur la fiche du chantier.'}
-              {remede?.jalon && !remede.empeche && ` Déplace aussi ${nomJalon(remede.jalon)} du ${abrege(remede.jalon.date)} ${quantieme(remede.jalon.date)}.`}</p>
+              {remede?.jalon && !remede.empeche && ` Déplace aussi ${nomJalon(remede.jalon)} du ${abrege(remede.jalon.date)} ${quantieme(remede.jalon.date)}${remede.jalon.vers ? ` au ${abrege(remede.jalon.vers)} ${quantieme(remede.jalon.vers)}` : ''}.`}</p>
             {conflit.genre === 'absence' && peutPlanifier && conflit.poses[0].peut_modifier !== false && (
               <button type="button" className="pl-conflit__action" onClick={() => (conflit.poses[0].intervention_id == null ? viser(conflit.poses[0], conflit.date) : redater(conflit.poses[0], conflit.date, conflit.eq))}>
                 <Coche taille={18} />{`Régler le conflit de ${jourFr(conflit.date)}`}
@@ -1829,7 +1829,7 @@ export function PlanningSemaine({ placeGeste }) {
                   <Link to={`/chantiers?id=${p.installation_id}`} className="pl-placer__titre">{p.ville ? `${p.client} — ${p.ville}` : p.client}</Link>
                   <span className="pl-placer__detail">{[nbPanneaux > 0 && `${nbPanneaux} ${nbPanneaux > 1 ? 'panneaux' : 'panneau'}`, kwc(p.puissance_kwc) ?? 'Puissance à renseigner'].filter(Boolean).join(' · ')}</span>
                   {prete
-                    ? <span className="pl-placer__ok"><Coche taille={12} />Prête : matériel et acompte en règle</span>
+                    ? <span className="pl-placer__ok"><Coche taille={12} />Prête : matériel complet, acompte reçu</span>
                     : <span className="pl-placer__manque">{`Attend ${attendus.join(' et ') || 'sa préparation'}${p.raison_materiel && manques.length === 1 ? ` : ${p.raison_materiel}` : ''}`}</span>}
                   {dossier && <Link to={`/chantiers?id=${p.installation_id}`} className="pl-placer__dossier" title="N’empêche pas de fixer la date. Le champ est sur la fiche, dans « Tout le détail », Dossier réglementaire." aria-label={`${dossier} : ouvrir la fiche de ${p.client}`}>{dossier}</Link>}
                   {/* Plus de deux cartes : « Attend l'acompte » suffit, la phrase cède sa ligne à la carte suivante (F1). */}

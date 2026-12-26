@@ -225,7 +225,7 @@ describe('PlanificationPage — Planning de la semaine : à placer', () => {
     servir(d)
     renderPage('responsable', droits)
     const carte = (await screen.findByText((t) => t.startsWith(p.client), { selector: '.pl-placer__titre' })).closest('.pl-placer__item')
-    expect(carte.querySelector('.pl-placer__ok')).toHaveTextContent(/^Prête : matériel et acompte en règle$/)
+    expect(carte.querySelector('.pl-placer__ok')).toHaveTextContent(/^Prête : matériel complet, acompte reçu$/)
     expect(within(carte).getByRole('link', { name: `${dit} : ouvrir la fiche de ${p.client}` })).toHaveAttribute('href', `/chantiers?id=${p.installation_id}`)
     expect(carte).toHaveAttribute('draggable', 'true')
     // Prête d'abord : la carte qui se glisse est la première vue.
@@ -244,8 +244,8 @@ describe('PlanificationPage — Planning de la semaine : à placer', () => {
     renderPage('responsable', droits)
     await screen.findByText('Semaine du 21 décembre')
     const [nul, inconnu] = document.querySelectorAll('.pl-placer__ok')
-    expect(nul).toHaveTextContent(/^Prête : matériel et acompte en règle$/)
-    expect(inconnu).toHaveTextContent(/^Prête : matériel et acompte en règle$/)
+    expect(nul).toHaveTextContent(/^Prête : matériel complet, acompte reçu$/)
+    expect(inconnu).toHaveTextContent(/^Prête : matériel complet, acompte reçu$/)
     expect(document.querySelector('.pl-placer__dossier')).toBeNull()
   })
 

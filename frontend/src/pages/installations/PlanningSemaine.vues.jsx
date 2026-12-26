@@ -9,7 +9,7 @@ import { createPortal } from 'react-dom'
 import { CalendarOff, ChevronDown } from 'lucide-react'
 import { Spinner } from '../../ui'
 import {
-  abrege, quantieme, moisFr, majuscule, decaler, dateLongue, kwc, pluriel, correspond, lundisDuMois, ATTENTE, attenteClient, remedesDe, proposesDe, rangerBande, nomsDuCadre, place, conflitsDe, sansMotifs, cleLigne, alerteConflit, causesDe, direCiel, direDegres, raisonRemede, materielRemede, nomJalon,
+  abrege, quantieme, moisFr, majuscule, decaler, dateLongue, kwc, pluriel, correspond, lundisDuMois, ATTENTE, attenteClient, remedesDe, proposesDe, rangerBande, nomsDuCadre, place, conflitsDe, sansMotifs, cleLigne, alerteConflit, causesDe, direCiel, direDegres, raisonRemede, suiteProposee, libelleTravail, estReception, minuscule, nomJalon,
 } from './PlanningSemaine.helpers'
 
 // La carte (Leaflet) est un gros module : chargée à la demande, comme « Ma tournée ».
@@ -22,6 +22,11 @@ export const Coche = ({ taille = 14 }) => (
 export const Alerte = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"
     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4l9 16H3z" /><path d="M12 10v4M12 17v.5" /></svg>
+)
+
+const Fleche = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6" /></svg>
 )
 
 // Le pied de « À placer » : le mode d'emploi, puis le nombre de cartes que le cadre ne montre pas en
@@ -297,13 +302,15 @@ export function CartePlanning({ segment, jours, onPlanifier, onRedater, glisser,
   // Chantier daté SANS intervention (lot 2, cohérence 3) : ni déplacement ni
   // réaffectation, ni « jour N sur M » ; son seul geste est « Planifier ».
   const sansIntervention = c.intervention_id == null
+  const reprise = etiree && c.type === 'pose' && c.jour_rang > 1
+  const reception = estReception(c)
   const rangs = sansIntervention || !(c.jour_total > 1) ? null
     : etiree ? c.jour_rang === 1 && derniere.jour_rang === c.jour_total ? `jours 1 à ${c.jour_total}` : `jours ${c.jour_rang} à ${derniere.jour_rang} sur ${c.jour_total}` : `Jour ${c.jour_rang} sur ${c.jour_total}`
   // Maquette : une carte d'un jour dit « Fès · Pose » ; les panneaux et la puissance s'écrivent
   // sur une carte étirée, et restent dans l'infobulle des autres.
   const taille = [c.nb_panneaux > 0 && `${c.nb_panneaux} ${c.nb_panneaux > 1 ? 'panneaux' : 'panneau'}`, kwc(c.puissance_kwc)]
   // La suite d'une pose déjà commencée ne dit que son rang (« Jour 4 sur 4 ») : le reste est dans l'infobulle.
-  const morceaux = (!etiree && rangs && c.jour_rang > 1 ? [] : [!etiree && c.ville, c.type_libelle, ...(etiree ? [...taille, rangs] : [])]).filter(Boolean)
+  const morceaux = (!etiree && rangs && c.jour_rang > 1 ? [] : [!etiree && c.ville, reprise ? 'Reprise' : reception ? null : etiree || !c.ville ? libelleTravail(c) : minuscule(libelleTravail(c) ?? ''), ...(etiree ? [...taille, !reprise && rangs] : [])]).filter(Boolean)
   // ACHT1404 écart 2 — UNE phrase qui passe à la ligne comme un texte : l'espace
   // AVANT chaque « · » est insécable (et celle de « 6,96 kWc »), donc une ligne ne
   // commence jamais par le point ; le nom du client s'écrit en entier.
@@ -319,8 +326,8 @@ export function CartePlanning({ segment, jours, onPlanifier, onRedater, glisser,
   const livraison = c.materiel_en_route ? (arrivee ? `Livraison ${abrege(arrivee)} ${quantieme(arrivee)}` : 'Matériel en route') : null
   const lien = (
     <Link to={`/chantiers?id=${c.installation_id}`} draggable={redatable ? false : undefined} className="pl-carte" data-retard={c.retard_jours > 0 ? 'oui' : undefined} data-conflit={conflit ? 'oui' : undefined} data-attente={attente ? 'oui' : undefined} data-hors-recherche={estompe ? 'oui' : undefined}
-      title={[c.client, [c.ville, c.type_libelle, ...taille].filter(Boolean).join(' · '), quand, c.materiel_manques > 0 && `${c.materiel_manques} ${pluriel(c.materiel_manques, 'article')} à commander`, livraison].filter(Boolean).join(' — ')}>
-      <span className="pl-carte__client">{etiree && c.ville ? `${c.client} — ${c.ville}` : c.client}</span>
+      title={[c.client, [c.ville, c.type_libelle, reprise && rangs, ...taille].filter(Boolean).join(' · '), quand, c.materiel_manques > 0 && `${c.materiel_manques} ${pluriel(c.materiel_manques, 'article')} à commander`, livraison].filter(Boolean).join(' — ')}>
+      <span className="pl-carte__client">{`${reception ? 'Réception ' : ''}${etiree && c.ville ? `${c.client} — ${c.ville}` : c.client}`}</span>
       {detailLie && <span className="pl-carte__detail">{detailLie}</span>}
       {!etiree && rangs && <span className="pl-carte__detail">{rangs}</span>}
       {risques.map((r) => <span key={r.date} className="pl-carte__alerte" title={r.texte}>{`${causesDe([r]).join(' et ') || 'Météo à risque'} ${(r.causes ?? []).length > 1 ? 'annoncés' : (r.causes ?? [])[0] === 'vent' ? 'annoncé' : 'annoncée'}${etiree ? ` ${abrege(r.date)} ${quantieme(r.date)}` : ''}`}</span>)}
@@ -377,12 +384,10 @@ export function BandeEquipe({ eq, jours, absences, conflits, proposes, raisons, 
     }
     if (g.propose) {
       // Maquette : un titre et deux lignes courtes au plus. La personne proposée reste nommée à l'infobulle et au panneau.
-      const { jalon, materiel_manques: manques } = g.propose
-      const suite = [jalon && `${majuscule(nomJalon(jalon).replace(/^(son|sa) /, ''))} du ${abrege(jalon.date)} ${quantieme(jalon.date)} aussi`,
-        materielRemede(g.propose) && (manques > 0 ? `${manques} ${manques > 1 ? 'manquent' : 'manque'}` : majuscule(materielRemede(g.propose)))].filter(Boolean)
+      const suite = suiteProposee(g.propose, g.fin > g.debut)
       return (
         <div key={`p${g.propose.installation_id}`} title={raisonRemede(g.propose)} className="pl-rang pl-propose" data-du={jours[g.debut].date} data-au={jours[g.fin].date} style={place(g)}>
-          <span className="pl-propose__titre">{`Proposé ici : ${g.propose.client}`}</span>
+          <span className="pl-propose__titre"><Fleche />{`Proposé ici : ${g.propose.client}`}</span>
           {suite.map((t) => <span key={t} className="pl-propose__qui">{t}</span>)}
           {onValider && g.propose.modifiable && <button type="button" className="pl-lien" aria-label={`Valider la proposition : ${g.propose.client}`} onClick={() => onValider(g.propose)}>Valider</button>}
         </div>
