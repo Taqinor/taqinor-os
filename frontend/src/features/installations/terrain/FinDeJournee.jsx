@@ -349,13 +349,14 @@ function EtatEnvoi({ choixEnFile, motNonParti, finie }) {
   const enVol = flushing || enCours > 0
   // Seul le choix attend : les photos, elles, sont déjà au bureau.
   const choixSeul = choixEnFile != null && pending === 1 && pendingPhotos === 0
-  const enFile = choixSeul ? `Votre choix de ${choixEnFile > 0 ? pluriel(choixEnFile, 'photo') : 'photos'}` : pluriel(n, 'envoi')
+  const envois = pluriel(n, pending === 0 ? 'photo' : 'envoi') // que des photos : elles se disent
+  const enFile = choixSeul ? `Votre choix de ${choixEnFile > 0 ? pluriel(choixEnFile, 'photo') : 'photos'}` : envois
   const duMot = finie ? 'Le mot pour demain n’est pas encore envoyé.'
     : 'Le mot pour demain partira avec « Terminer la journée ».'
   const texte = failed.length > 0 ? `${pluriel(failed.length, 'envoi')} en échec : ${failed.length > 1 ? 'ils restent' : 'il reste'} sur le téléphone.`
     : enVol ? 'Envoi en cours…'
       : n > 0 && !online ? `${enFile} ${n > 1 ? 'partiront' : 'partira'} dès qu'il y a du réseau.`
-        : n > 0 ? `${pluriel(n, 'envoi')} en attente.`
+        : n > 0 ? `${envois} en attente.`
           : motNonParti ? duMot : online ? 'Tout est envoyé.' : 'Hors ligne : rien en attente.'
   // fin-tel — « Tout est envoyé » se lit en couleur neutre/ok, jamais en alerte.
   const etat = failed.length > 0 ? 'echec' : n > 0 || enVol || motNonParti ? 'attente' : 'ok'
@@ -745,7 +746,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
             <Ligne fait={b.series_total > 0 && stop.series?.total != null}
               vide={b.series_total > 0 ? 'total à renseigner' : 'aucune série relevée'}>
               {stop.series?.total != null
-                ? <>Au total : <strong>{b.series_total ?? A_RENSEIGNER}</strong> {motSeries} sur <strong>{stop.series.total}</strong></>
+                ? <>Au total : <strong>{b.series_total ?? A_RENSEIGNER}</strong> sur <strong>{stop.series.total}</strong>, {motSeries}</>
                 : <><strong>{b.series_total ?? A_RENSEIGNER}</strong> {motSeries} · total <strong>{A_RENSEIGNER}</strong></>}
             </Ligne>
             {b.chantier_nettoye != null && (nettoye || ecritureOuverte(stop, 'ajouter_photo')) && (
