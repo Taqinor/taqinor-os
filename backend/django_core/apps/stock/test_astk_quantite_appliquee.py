@@ -12,7 +12,9 @@ Run :
     python manage.py test apps.stock.test_astk_quantite_appliquee -v 2
 """
 import itertools
+import json
 from decimal import Decimal
+from pathlib import Path
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -22,12 +24,13 @@ from rest_framework_simplejwt.tokens import AccessToken
 from apps.roles.models import Role
 from apps.stock.models import (
     BonCommandeFournisseur, FactureFournisseur, Fournisseur,
-    MouvementStock, Produit, ReceptionFournisseur,
+    MouvementStock, PointAVerifier, Produit, ReceptionFournisseur,
 )
 from apps.stock.services import (
     annuler_reception_confirmee, confirm_reception_fournisseur,
-    facturer_reception,
+    average_cost_with_source, facturer_reception,
 )
+from apps.stock.trop_recu import trancher
 from authentication.models import Company
 
 User = get_user_model()
@@ -178,3 +181,92 @@ class QuantiteAppliqueeTests(TestCase):
         self.assertEqual(self.produit.quantite_stock, 5)
         ligne.refresh_from_db()
         self.assertEqual(ligne.quantite_recue, 0)
+
+    # ── ASTK284 — le trop-reçu ────────────────────────────────────────────
+    def _confirmer_80_pour_72(self):
+        bc, ligne = self._bcf(quantite=72)
+        rec_id = self._creer_api(bc, ligne, 80).data['id']
+        resp = self.api.post(f'{BASE}/{rec_id}/confirmer/', {}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.content)
+        return bc, ReceptionFournisseur.objects.get(pk=rec_id), resp
+
+    def _stock(self):
+        self.produit.refresh_from_db()
+        return self.produit.quantite_stock
+
+    def test_80_pour_72_huit_en_trop_dits(self):
+        _bc, rec, resp = self._confirmer_80_pour_72()
+        self.assertEqual(self._stock(), 72)
+        self.assertEqual(resp.data['lignes'][0]['quantite_appliquee'], 72)
+        point = PointAVerifier.objects.get(company=self.company)
+        self.assertEqual(
+            (point.type, point.quantite, point.reception_id, point.regle_le), ('trop_recu', 8, rec.pk, None))
+        attendu = [{'produit_id': self.produit.pk, 'nom': self.produit.nom, 'attendu': 72,
+                    'compte': 80, 'entre': 72, 'en_trop': 8, 'point_id': point.pk}]
+        self.assertEqual(resp.data['trop_recu'], attendu)
+        self.assertEqual(self.api.get(f'{BASE}/{rec.pk}/').data['trop_recu'], attendu)
+        forme = json.loads((Path(__file__).parent / 'contract_samples' / 'envoi_fournisseur.json')
+                           .read_text(encoding='utf-8'))['reception_confirmer']['cle_neuve']['trop_recu'][0]
+        self.assertEqual(set(resp.data['trop_recu'][0]), set(forme))
+
+    def test_rien_en_trop_liste_vide(self):
+        bc, ligne = self._bcf(quantite=10)
+        rec = self._creer_orm(bc, ligne, 10)
+        resp = self.api.post(f'{BASE}/{rec.pk}/confirmer/', {}, format='json')
+        self.assertEqual(resp.data['trop_recu'], [])
+        self.assertFalse(PointAVerifier.objects.filter(company=self.company).exists())
+
+    def test_garder_entre_le_surplus_sans_toucher_le_cout(self):
+        _bc, rec, _resp = self._confirmer_80_pour_72()
+        self.produit.refresh_from_db()
+        cout = average_cost_with_source(self.produit)
+        point = trancher(PointAVerifier.objects.get(company=self.company), 'garder', self.user)
+        self.assertEqual(self._stock(), 80)
+        self.assertEqual((point.decision, point.regle_par_id), ('garder', self.user.pk))
+        self.assertEqual(
+            (point.mouvement.quantite, point.mouvement.reference, point.mouvement.cout_unitaire),
+            (8, rec.reference, None))
+        self.assertEqual(point.mouvement.contexte.soldes[0]['quantite'], 80)
+        self.assertEqual(average_cost_with_source(self.produit), cout)
+        self.assertEqual(cout, (Decimal('100.00'), 'achats'))
+        with self.assertRaisesMessage(Exception, 'déjà réglé'):
+            trancher(point, 'garder', self.user)
+        self.assertEqual(self._stock(), 80)
+
+    def test_rendre_rien_n_entre(self):
+        self._confirmer_80_pour_72()
+        point = trancher(PointAVerifier.objects.get(company=self.company), 'rendre', self.user)
+        self.assertEqual((point.decision, point.mouvement_id), ('rendre', None))
+        self.assertIsNotNone(point.regle_le)
+        self.assertEqual(self._stock(), 72)
+
+    def test_annulation_ferme_le_point_ouvert(self):
+        _bc, rec, _resp = self._confirmer_80_pour_72()
+        resp = self.api.post(f'{BASE}/{rec.pk}/annuler/', {}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual(resp.data['trop_recu'], [])
+        point = PointAVerifier.objects.get(company=self.company)
+        self.assertEqual((point.note_reglement, point.decision), ('réception annulée', ''))
+        self.assertIsNotNone(point.regle_le)
+        self.assertEqual(self._stock(), 0)
+
+    def test_annulation_refusee_apres_surplus_garde(self):
+        _bc, rec, _resp = self._confirmer_80_pour_72()
+        trancher(PointAVerifier.objects.get(company=self.company), 'garder', self.user)
+        resp = self.api.post(f'{BASE}/{rec.pk}/annuler/', {}, format='json')
+        self.assertEqual(resp.status_code, 409, resp.content)
+        rec.refresh_from_db()
+        self.assertEqual(rec.statut, ReceptionFournisseur.Statut.CONFIRME)
+        self.assertEqual(self._stock(), 80)
+
+    def test_recevoir_par_la_commande_dit_le_trop_recu(self):
+        bc, ligne = self._bcf(quantite=72)
+        resp = self.api.post(
+            f'/api/django/stock/bons-commande-fournisseur/{bc.pk}/recevoir/',
+            {'receptions': [{'ligne': ligne.pk, 'quantite': 80}]}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual(self._stock(), 72)
+        point = PointAVerifier.objects.get(company=self.company)
+        self.assertEqual(
+            [(t['compte'], t['entre'], t['en_trop'], t['point_id']) for t in resp.data['trop_recu']],
+            [(80, 72, 8, point.pk)])

@@ -1720,9 +1720,8 @@ def confirm_reception_fournisseur(reception, user):
             raise ValueError(
                 'Rien à recevoir : les quantités de cette réception sont '
                 'déjà entièrement reçues sur le bon de commande.')
-        reception.statut = ReceptionFournisseur.Statut.CONFIRME
-        reception.recu_par = verrou.recu_par or user
-        reception.save(update_fields=['statut', 'recu_par'])
+        from .trop_recu import enregistrer_confirmation  # surplus : « à vérifier »
+        enregistrer_confirmation(reception, verrou.recu_par or user, lignes, user)
         # Avance le statut du BCF selon ses quantités reçues existantes.
         if bc is not None:
             bc.refresh_from_db()
