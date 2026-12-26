@@ -31,6 +31,7 @@ import {
 // null tant que rien n'est disponible, donc aucun coût/flash pour les écrans
 // qui n'ont jamais de données de parc.
 const ImpactPastille = lazy(() => import('./ImpactPastille'))
+const AccesReferent = lazy(() => import('../../features/onboarding/priseEnMain/AccesReferent'))
 
 // FG16 — ancres du guide d'accueil : map `to` → valeur `data-coach` posée sur
 // le lien correspondant, pour que le spotlight des coachmarks puisse le cibler.
@@ -186,6 +187,9 @@ export default function Sidebar({ collapsed, onToggle, onNavigate }) {
       )}
 
       {!collapsed && <SidebarRoleBadge roleMeta={roleMeta} />}
+
+      {/* PEM42 — au téléphone, l'entrée du référent s'écrit ici ; rien s'il n'accompagne personne. */}
+      <Suspense fallback={null}><AccesReferent tiroir onNavigate={onNavigate} /></Suspense>
 
       {/* ── Navigation de l'app (et d'ELLE SEULE) ────────────────────────── */}
       <nav className="sidebar-nav" aria-label={activeApp ? `Navigation ${activeApp.label}` : 'Navigation'}>
