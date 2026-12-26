@@ -10,7 +10,7 @@ La session des tâches transverses avait déjà livré sur cette base D-CHL5-73,
 |---|---|---|---|
 | ASEC97, D-CHL5-77 | d8aab0b515 | L'accès d'urgence pose le rôle « Administrateur », jamais « aucun rôle » (qui valait Directeur). Un Directeur dépanné garde le sien. À l'échéance le rôle d'avant revient ; s'il a été supprimé, « Utilisateur » ; s'il a été changé entre-temps, rien n'est écrasé | Preuve en direct |
 | ASEC97, D-CHL5-78 | d8aab0b515 | Le rôle « Directeur » ne se retire que par un Directeur, jamais au dernier : fiche du compte, revue d'accès, rôle par défaut d'une fonction, annuaire externe. L'écran grise le rôle et dit pourquoi | Preuve en direct |
-@@ACHT1984@@
+| ACHT1984 | 10a958ddd3, a9c769f51d, db7a30d254 | La quantité posée des panneaux et des onduleurs est le compte des numéros de série du chantier (96 relevés sur 216 : 96). Elle ne se tape plus ; sans aucun numéro, saisie à la main comme avant. Une réconciliation validée n'est jamais recalculée ; un passage suivant ne compte que les numéros nouveaux. Migration 0149, additive : colonne `quantite_source`, lignes existantes en « saisie » | Migration jouée sur une vraie base, sortie de stock réelle, écran vu en direct |
 
 Corrigé en passant : enregistrer la fiche d'un propriétaire sans rôle lui retirait sans bruit son palier d'administrateur.
 
@@ -18,9 +18,19 @@ Corrigé en passant : enregistrer la fiche d'un propriétaire sans rôle lui ret
 
 - ASEC97, sans base : 7 tests, rouges sur la base (3 échecs, 4 erreurs car la règle n'existait pas), verts maintenant ; 18 verts avec les modules voisins. Écran : 64 verts sur `pages/admin`. eslint et flake8 sans erreur sur les fichiers touchés, `lint-imports` 22 sur 22, `check_decisions`, `check_ancres_taches`, `check_ownership`, `check_forme_code` verts, description d'API à jour.
 - **Jamais joués ici : les tests qui demandent une base** (6 pour ASEC97). La CI les jouera pour la première fois.
-@@TESTS@@
+  S'y ajoutent 5 tests d'ACHT1984 avec base, qui prouvent la sortie de stock.
+- ACHT1984, sans base : rouge d'abord (10 échecs, 5 erreurs, dit par la lane), puis vert. Tout le serveur rejoué après la reprise de la base : 67 verts. Écran, `features/installations` et `pages/admin` : 1353 verts. `makemigrations --check` : rien à ajouter. `backend-lint-fast` : 59 gardes vertes.
+
+## Limites connues d'ACHT1984
+
+- Dès qu'un genre (panneaux ou onduleurs) a un numéro relevé, un appareil sans numéro lisible n'est pas compté et ne peut pas s'ajouter à la main sur sa ligne. À trancher par le fondateur.
+- Après un passage validé à la main, un dépassement du prévu n'est pas compté, pour ne jamais sortir deux fois le même matériel.
+- Un numéro retiré après validation fait compter une unité de moins au passage suivant.
+- Taille : 204 lignes nettes hors tests, au-dessus de la cible de 160.
 
 ## Décisions du fondateur du 26/12/2026
+
+Enregistrées sous les numéros 84 et 85 : 77 à 83 ont été pris entre-temps sur la base (le message du commit d8aab0b515 dit encore 77 et 78).
 
 - D-CHL5-77 : l'accès d'urgence donne les droits d'Administrateur.
 - D-CHL5-78 : un Directeur seulement retire le rôle Directeur, jamais au dernier.
