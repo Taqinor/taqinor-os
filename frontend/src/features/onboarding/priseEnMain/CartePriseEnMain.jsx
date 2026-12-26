@@ -10,8 +10,12 @@ import { telHref, waHref } from '../../../lib/contactLinks'
 import { fuseauMaroc } from '../../../lib/dateLocale'
 import { remettrePlusTard, signalerOuverture } from './priseEnMainApi'
 import usePriseEnMain from './usePriseEnMain'
-import { estTechnicien, useActionDoree } from './commun'
+import { decompte, estTechnicien, useActionDoree } from './commun'
+import { nomEcran } from './nomEcran'
 import useFicheExemple from './useFicheExemple'
+import GesteAbsent from './GesteAbsent'
+import Nouvelles from './Nouvelles'
+import { useViser } from './viser'
 import { getApiError } from '../../../lib/apiError'
 
 // Jetons du langage v2 (LANGAGE.md), clair puis sombre.
@@ -84,8 +88,9 @@ function Ligne({ geste, maintenant }) {
 
 function Barre({ palier, courant }) {
   const comptes = palier.gestes.filter((g) => !dejaSu(g))
+  const { faits, total, texte } = decompte(palier.gestes)
   return (
-    <div role="img" aria-label={`${palier.titre} : ${palier.faits} sur ${palier.total}`} className="flex gap-[5px]">
+    <div role="img" aria-label={`${palier.titre} : ${total ? `${faits} sur ${total}` : texte}`} className="flex gap-[5px]">
       {comptes.map((g) => (
         <span key={g.cle} className={`h-1.5 flex-1 rounded-full ${fait(g) ? 'bg-[var(--v)]' : g.cle === courant ? 'bg-[var(--a)]' : 'bg-[var(--p)]'}`} />
       ))}
@@ -96,10 +101,11 @@ function Barre({ palier, courant }) {
 // Un palier replié : « Cette semaine · 5 gestes », qui s'ouvre sur sa liste.
 function PalierReplie({ palier, maintenant, className }) {
   const [ouvert, setOuvert] = useState(false)
-  const fini = palier.total > 0 && palier.faits === palier.total
+  const { faits, total, fini, dejaSus, texte } = decompte(palier.gestes)
+  const avec = (debut) => [debut, dejaSus].filter(Boolean).join(' · ')
   const compte = fini
-    ? `${palier.faits} sur ${palier.total}, fait`
-    : palier.faits ? `${palier.faits} sur ${palier.total}` : `${palier.total} ${palier.total > 1 ? 'gestes' : 'geste'}`
+    ? avec(`${faits} sur ${total}, fait`)
+    : faits || !total ? texte : avec(`${total} ${total > 1 ? 'gestes' : 'geste'}`)
   return (
     <div className={className}>
       <button type="button" aria-expanded={ouvert} onClick={() => setOuvert((v) => !v)}
@@ -176,6 +182,7 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
   const telephone = useEstTelephone()
   const [repliChoisi, setRepliChoisi] = useState(null)
   const [fermee, setFermee] = useState(false)
+  const { absent, viser } = useViser()
   if (!donnees || fermee) return null
 
   const { paliers, referent } = donnees
@@ -184,6 +191,7 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
   const aEnvoyer = tous.filter((g) => g.attente)
   const geste = tous.find((g) => g.cle === donnees.geste_suivant && aFaire(g)) ?? tous.find(aFaire)
   const palier = paliers.find((p) => p.gestes.includes(geste ?? aEnvoyer[0])) ?? paliers[paliers.length - 1]
+  const compte = decompte(palier.gestes)
   const forme = variante ?? (telephone ? 'journee' : 'bureau')
   const replie = repliChoisi ?? Boolean(donnees.plus_tard_le)
   const nomReferent = referent ? prenomDe(referent.nom) : null
@@ -204,17 +212,22 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
 
   if (replie) {
     return cadre(
-      <button type="button" aria-expanded="false" onClick={() => setRepliChoisi(false)}
-        className="flex h-[52px] w-full items-center gap-2.5 border-0 bg-transparent px-3.5 text-left text-[color:var(--e)]">
-        <span className={`${TITRE} flex-1 text-base font-semibold`}>Ma prise en main</span>
-        <span className="text-[13px] font-semibold text-[color:var(--d)]">{palier.faits} sur {palier.total}</span>
-        <ChevronDown size={18} aria-hidden="true" />
-      </button>, CARTE,
+      <>
+        <button type="button" aria-expanded="false" onClick={() => setRepliChoisi(false)}
+          className="flex h-[52px] w-full items-center gap-2.5 border-0 bg-transparent px-3.5 text-left text-[color:var(--e)]">
+          <span className={`${TITRE} flex-1 text-base font-semibold`}>Ma prise en main</span>
+          <span className="text-[13px] font-semibold text-[color:var(--d)]">{compte.texte}</span>
+          <ChevronDown size={18} aria-hidden="true" />
+        </button>
+        <Nouvelles donnees={donnees} lien className="mx-2 mb-2" />
+      </>, CARTE,
     )
   }
 
   const termine = !geste && !aEnvoyer.length && <p className="my-3 text-sm font-semibold text-[color:var(--v)]">Tous vos gestes sont faits.</p>
   const coche = geste && `Se coche tout seul quand ${geste.se_coche_quand}.`
+  const faire = (g) => (clic) => { viser(g, clic); ouvrir(g)() }
+  const introuvable = geste && absent?.cle === geste.cle && <GesteAbsent geste={geste} donnees={donnees} />
 
   if (forme === 'journee') {
     const lien = referent && (waHref(referent.telephone) ?? telHref(referent.telephone))
@@ -226,7 +239,8 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
             className={`${BOUTON} bg-transparent px-2.5 text-[15px] !text-[color:var(--d)]`}>Replier<ChevronUp size={18} aria-hidden="true" /></button>
           {croix}
         </div>
-        <p className="m-0 text-[15px] leading-[22px] text-[color:var(--d)]">{palier.titre} · <strong className="text-[color:var(--e)]">{palier.faits}</strong> sur {palier.total}</p>
+        <Nouvelles donnees={donnees} lien className="mb-2" />
+        <p className="m-0 text-[15px] leading-[22px] text-[color:var(--d)]">{palier.titre} · {compte.total ? <><strong className="text-[color:var(--e)]">{compte.faits}</strong> sur {compte.total}{compte.dejaSus && ` · ${compte.dejaSus}`}</> : compte.dejaSus}</p>
         <div className="mt-1.5"><Barre palier={palier} courant={geste?.cle} /></div>
         {aEnvoyer.length > 0 && <ul className="m-0 mt-1.5 list-none p-0">{aEnvoyer.map((g) => <Ligne key={g.cle} geste={g} maintenant={maintenant} />)}</ul>}
         {termine}
@@ -235,8 +249,9 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
             {geste.refus && <p role="status" className="m-0 mt-2.5 text-[15px] font-bold">À refaire : {geste.refus}</p>}
             <h3 className={`${TITRE} mt-3 text-lg font-bold leading-6`}>{geste.titre}</h3>
             <p className="m-0 mt-0.5 text-[15px] leading-[21px]">{geste.pourquoi}</p>
-            <p className="m-0 mt-0.5 text-[15px] leading-[21px] text-[color:var(--d)]">Dans {geste.module}.<br />{coche}</p>
-            <Link to={chemin(geste)} onClick={ouvrir(geste)} className={`${action} mt-2.5 rounded-2xl text-[17px]`}>Le faire maintenant<ArrowRight size={20} aria-hidden="true" /></Link>
+            <p className="m-0 mt-0.5 text-[15px] leading-[21px] text-[color:var(--d)]">Dans {nomEcran(geste)}.<br />{coche}</p>
+            <Link to={chemin(geste)} onClick={faire(geste)} className={`${action} mt-2.5 rounded-2xl text-[17px]`}>Le faire maintenant<ArrowRight size={20} aria-hidden="true" /></Link>
+            {introuvable}
           </>
         )}
         <div className="mt-2.5 flex gap-2">
@@ -251,19 +266,21 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
     const bloc = `${CARTE} !rounded-2xl px-3.5`
     return cadre(
       <>
+        <Nouvelles donnees={donnees} lien className="!bg-[var(--s)]" />
         {paliers.map((p) => (p !== palier || !geste ? <PalierReplie key={p.cle} palier={p} maintenant={maintenant} className={bloc} /> : (
           <section key={p.cle} aria-label={p.titre} className={`${CARTE} px-3.5 pt-3`}>
-            <h2 className={`${TITRE} text-[17px] font-semibold leading-[30px]`}>{p.titre} · {p.faits} sur {p.total}</h2>
+            <h2 className={`${TITRE} text-[17px] font-semibold leading-[30px]`}>{p.titre} · {decompte(p.gestes).texte}</h2>
             <ul className="m-0 list-none p-0">
               {ordonnes(p.gestes).map((g) => (g !== geste ? <Ligne key={g.cle} geste={g} maintenant={maintenant} /> : (
                 <li key={g.cle} aria-current="step" className="-mx-1.5 rounded-2xl bg-[var(--a)] p-3.5 text-[color:var(--at)]">
                   <span className="block text-sm font-bold text-[color:var(--ao)]">Le geste en cours</span>
-                  <Link to={chemin(g)} onClick={ouvrir(g)} className="flex min-h-11 items-center justify-between gap-2 text-[color:var(--at)] no-underline">
+                  <Link to={chemin(g)} onClick={faire(g)} className="flex min-h-11 items-center justify-between gap-2 text-[color:var(--at)] no-underline">
                     <span className={`${TITRE} text-[19px] font-bold leading-[23px]`}>{g.titre}</span>
                     <ArrowRight size={20} aria-hidden="true" className="flex-none" />
                   </Link>
                   <p className="m-0 text-[15px] leading-5">À quoi ça sert : {g.pourquoi}</p>
-                  <p className="m-0 mt-2 text-sm leading-[19px] opacity-80">{coche} Dans {g.module}.</p>
+                  <p className="m-0 mt-2 text-sm leading-[19px] opacity-80">{coche} Dans {nomEcran(g)}.</p>
+                  {introuvable}
                 </li>
               )))}
             </ul>
@@ -290,6 +307,7 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
         {croix}
       </div>
       <h2 className={`${TITRE} mt-0.5 text-2xl font-bold leading-[30px]`}>{prenom ? `Bonjour ${prenom}` : 'Bonjour'}</h2>
+      <Nouvelles donnees={donnees} lien className="mt-3 flex-none" />
       {referent && (
         <div className="mt-3 flex flex-none items-center gap-2 rounded-[14px] bg-[var(--f)] px-2 py-2.5">
           <span aria-hidden="true" className="flex size-9 flex-none items-center justify-center rounded-full bg-[var(--a)] text-[13px] font-bold text-[color:var(--ao)]">{nomReferent[0]}</span>
@@ -302,7 +320,7 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
       )}
       <div className="mt-4 flex items-baseline gap-2.5">
         <h3 className={`${TITRE} flex-1 text-lg font-semibold`}>{palier.titre}</h3>
-        <span className="text-[13px] text-[color:var(--d)]"><strong className="text-[color:var(--e)]">{palier.faits} sur {palier.total}</strong> {palier.titre.toLowerCase()}</span>
+        <span className="text-[13px] text-[color:var(--d)]">{compte.total ? <><strong className="text-[color:var(--e)]">{compte.faits} sur {compte.total}</strong> {palier.titre.toLowerCase()}{compte.dejaSus && ` · ${compte.dejaSus}`}</> : compte.dejaSus}</span>
       </div>
       <div className="mt-2.5"><Barre palier={palier} /></div>
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 -mx-3">
@@ -313,7 +331,7 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-bold">{g.titre}</span>
                 <span className="mt-1 block text-[13px] leading-[1.4] text-[color:var(--d)]">{g.pourquoi}</span>
-                <span className="mt-1 block text-xs leading-[1.4] text-[color:var(--l)]">Dans {g.module}. {coche}</span>
+                <span className="mt-1 block text-xs leading-[1.4] text-[color:var(--l)]">Dans {nomEcran(g)}. {coche}</span>
               </span>
             </li>
           )))}
@@ -324,11 +342,12 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
         <PalierReplie key={p.cle} palier={p} maintenant={maintenant} className="max-h-[40%] flex-none overflow-y-auto border-0 border-t border-solid border-[var(--t)]" />
       ))}
       {geste && (
-        <Link to={chemin(geste)} onClick={ouvrir(geste)} className={`${action} mt-2.5 rounded-[14px] text-sm`}>
+        <Link to={chemin(geste)} onClick={faire(geste)} className={`${action} mt-2.5 rounded-[14px] text-sm`}>
           {geste.cle.includes('whatsapp') ? <MessageCircle size={18} aria-hidden="true" /> : <ArrowRight size={18} aria-hidden="true" />}
           {geste.titre}
         </Link>
       )}
+      {introuvable}
     </>,
     'flex h-full w-[400px] flex-col rounded-[22px] bg-[var(--s)] px-5 pb-5 pt-4 shadow-[0_18px_48px_rgba(12,19,53,0.14)]',
   )

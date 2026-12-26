@@ -21,6 +21,7 @@ const sansNeuf = (reponse) => ({
   ...reponse,
   paliers: reponse.paliers.map((p) => ({
     ...p,
+    faits: p.total,
     gestes: p.gestes.map((g) => (g.etat === 'sait_deja' ? g : { ...g, etat: 'fait' })),
   })),
 })
@@ -49,9 +50,32 @@ describe('EtatsDeFin', () => {
     expect(screen.getByRole('link', { name: /Retour à ma file du jour/ })).toHaveAttribute('href', '/crm/relances')
   })
 
+  it('validé par le Directeur : dit qui, sans « autonome » quand des gestes restent', async () => {
+    // Un seul geste fait ; les « sait déjà » notés depuis la fiche (sans « à l'accord »).
+    let premier = true
+    const paliers = valide.paliers.map((p) => {
+      const gestes = p.gestes.map((g) => {
+        if (g.etat === 'sait_deja') return { ...g, preuve: 'Coché par Reda' }
+        const etat = premier ? 'fait' : 'a_faire'
+        premier = false
+        return { ...g, etat }
+      })
+      return { ...p, gestes, faits: gestes.filter((g) => g.etat === 'fait').length }
+    })
+    const total = paliers.reduce((n, p) => n + p.total, 0)
+    const sus = paliers.flatMap((p) => p.gestes).filter((g) => g.etat === 'sait_deja').length
+    monter({ ...valide, paliers, pret: { le: valide.pret.le, par: 'Reda Alaoui', valide_soi_meme: true } })
+    expect(await screen.findByRole('heading', { name: 'Votre prise en main est validée, Yasmine.' })).toBeInTheDocument()
+    expect(screen.getByText('Reda Alaoui a validé votre prise en main, le ven. 15 janv. à 15 h 10')).toBeInTheDocument()
+    expect(screen.getByText(`1 geste fait sur ${total}, ${sus} que vous saviez déjà. Voici les dates, palier par palier.`)).toBeInTheDocument()
+    expect(screen.getByText('Vous saviez déjà, noté par Reda')).toBeInTheDocument()
+    expect(screen.getByText(`${valide.mot.auteur}, le ven. 15 janv. à 15 h 10`)).toBeInTheDocument()
+    expect(screen.queryByText(/autonome|vous-même/)).not.toBeInTheDocument()
+  })
+
   it('jamais « Prête » sans validation, même tous les gestes faits', async () => {
     monter({ ...sansNeuf(valide), pret: null, mot: null })
-    expect(await screen.findByRole('button', { name: /Essayer sur la fiche d’exemple/ })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Ma prise en main' })).toBeInTheDocument()
     expect(screen.queryByText('Prête')).not.toBeInTheDocument()
     expect(screen.queryByText(/autonome/)).not.toBeInTheDocument()
   })

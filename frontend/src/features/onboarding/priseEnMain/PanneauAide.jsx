@@ -6,12 +6,19 @@ import { Check, ChevronLeft, ChevronRight, MessageCircle, Minus, Phone, Search, 
 import useEstTelephone from '../../../hooks/useEstTelephone'
 import { telHref, waHref } from '../../../lib/contactLinks'
 import {
-  BOUTON, JETONS, OR, PANNEAU, TITRE, aFaire, chemin, dateDite, estTechnicien, heure, jour, prenomDe,
+  BOUTON, JETONS, OR, PANNEAU, TITRE, aFaire, chemin, dateDite, decompte, estTechnicien, heure, jour, prenomDe,
   proposeAide, recouvrirEcran, reglerAide, useMoi,
 } from './commun'
 import { signalerOuverture } from './priseEnMainApi'
+import GesteAbsent from './GesteAbsent'
+import Nouvelles from './Nouvelles'
+import { useViser } from './viser'
 
+// La fiche d'un lead porte les mêmes gestes que sa ligne de la file (A-06).
+const SUR_LA_FICHE = ['noter_appel', 'envoyer_whatsapp', 'fixer_rappel', 'planifier_visite']
 const surCetEcran = (g, ecran) => Boolean(document.querySelector(`[data-aide="${g.ancre}"]`)) || chemin(g) === ecran
+  || (/^\/crm\/leads\/\d+$/.test(ecran) && SUR_LA_FICHE.includes(g.cle))
+const signaler = (g) => { Promise.resolve(signalerOuverture(g.cle)).catch(() => {}) }
 
 function etatDit(g) {
   if (g.etat === 'sait_deja') return 'Vous savez déjà'
@@ -41,7 +48,7 @@ function Geste({ geste, courant, onAller }) {
         <div className="px-2.5 pb-2 pl-[46px] text-[13px] text-[color:var(--d)]">
           <p className="m-0">{geste.pourquoi}</p>
           <p className="m-0 mt-1">Se coche tout seul quand {geste.se_coche_quand}.</p>
-          <Link to={chemin(geste)} onClick={() => { Promise.resolve(signalerOuverture(geste.cle)).catch(() => {}); onAller?.() }}
+          <Link to={chemin(geste)} onClick={(clic) => { signaler(geste); onAller?.(geste, clic) }}
             className="inline-flex min-h-11 items-center font-semibold text-[color:var(--info)]">Y aller</Link>
         </div>
       )}
@@ -93,7 +100,8 @@ function AideTelephone({ donnees, ecran, onFermer, croix }) {
   const ici = tous.filter((g) => surCetEcran(g, ecran) && aFaire(g) && garde(g))
   const faits = tous.filter((g) => g.etat === 'fait' && garde(g)).sort((a, b) => String(b.fait_le).localeCompare(String(a.fait_le)))
   const courant = ici.find((g) => g.cle === donnees.geste_suivant) ?? ici[0]
-  const aller = (g) => () => { Promise.resolve(signalerOuverture(g.cle)).catch(() => {}); onFermer() }
+  const { absent, viser } = useViser()
+  const aller = (g, clic) => viser(g, clic, onFermer)
   const autres = ici.filter((g) => g !== courant)
   const [refusReglage, setRefusReglage] = useState(false)
   const basculer = () => {
@@ -110,6 +118,7 @@ function AideTelephone({ donnees, ecran, onFermer, croix }) {
         {estTechnicien(donnees) && <Link to="/ma-journee" onClick={onFermer} className="inline-flex min-h-12 items-center px-2 font-semibold text-[color:var(--info)]">Ma journée</Link>}
       </div>
       <div className="flex flex-col px-4 pb-8 pt-3">
+        <Nouvelles donnees={donnees} className="mb-3 flex-none !bg-[var(--s)]" />
         <label className="flex h-12 items-center gap-2 rounded-xl border-2 border-solid border-[rgba(12,19,53,0.2)] bg-[var(--s)] px-3">
           <Search size={18} aria-hidden="true" />
           <input type="search" aria-label="Chercher un geste" placeholder="Chercher un geste" value={cherche} onChange={(e) => setCherche(e.target.value)}
@@ -120,10 +129,11 @@ function AideTelephone({ donnees, ecran, onFermer, croix }) {
           <div className={CARTE}>
             <p className="m-0 text-base font-semibold">{courant.titre}</p>
             <p className="m-0 mb-3 mt-1 text-[color:var(--d)]">{courant.pourquoi}</p>
-            <Link to={chemin(courant)} onClick={aller(courant)} className={`${OR} !h-12 !rounded-2xl`}>Le faire maintenant</Link>
-            {autres.length > 0 && liste(autres, undefined, onFermer)}
+            <Link to={chemin(courant)} onClick={(clic) => { signaler(courant); aller(courant, clic) }} className={`${OR} !h-12 !rounded-2xl`}>Le faire maintenant</Link>
+            {autres.length > 0 && liste(autres, undefined, aller)}
           </div>
         ) : <p className="m-0 text-[color:var(--d)]">Aucun geste à faire sur cet écran.</p>}
+        {absent && <GesteAbsent geste={absent} donnees={donnees} onAller={onFermer} />}
         <h3 className={SOUS_TITRE}>Revoir un geste</h3>
         <div className={`${CARTE} !py-1`}>
           <ul aria-label="Gestes faits" className="m-0 list-none p-0">
@@ -140,7 +150,7 @@ function AideTelephone({ donnees, ecran, onFermer, croix }) {
                 </div>
                 {revu === g.cle && (
                   <p className="m-0 pb-1 pl-10 text-[color:var(--d)]">{g.pourquoi} Se coche tout seul quand {g.se_coche_quand}.{' '}
-                    <Link to={chemin(g)} onClick={aller(g)} className="inline-flex min-h-12 items-center font-semibold text-[color:var(--info)]">Y aller</Link>
+                    <Link to={chemin(g)} onClick={(clic) => { signaler(g); aller(g, clic) }} className="inline-flex min-h-12 items-center font-semibold text-[color:var(--info)]">Y aller</Link>
                   </p>
                 )}
               </li>
@@ -156,14 +166,18 @@ function AideTelephone({ donnees, ecran, onFermer, croix }) {
         <div className={`${CARTE} mt-4`}>
           <h3 className="m-0 mb-2 text-[17px] font-semibold">Ma prise en main</h3>
           <dl className="m-0 flex gap-2">
-            {donnees.paliers.map((p) => (
-              <div key={p.cle} className="min-w-0 flex-1">
-                <dt className="text-[13px] text-[color:var(--d)]">{p.titre}</dt>
-                <dd className="m-0 flex items-center gap-1 text-xl font-bold">{p.faits} sur {p.total}
-                  {p.total > 0 && p.faits === p.total && <Check size={16} strokeWidth={3} aria-label="terminé" className="text-[color:var(--v)]" />}
-                </dd>
-              </div>
-            ))}
+            {donnees.paliers.map((p) => {
+              const { faits: n, total, fini, dejaSus } = decompte(p.gestes)
+              return (
+                <div key={p.cle} className="min-w-0 flex-1">
+                  <dt className="text-[13px] text-[color:var(--d)]">{p.titre}</dt>
+                  <dd className="m-0 flex items-center gap-1 text-xl font-bold">{total ? `${n} sur ${total}` : dejaSus}
+                    {fini && <Check size={16} strokeWidth={3} aria-label="terminé" className="text-[color:var(--v)]" />}
+                  </dd>
+                  {total > 0 && dejaSus && <dd className="m-0 text-[13px] text-[color:var(--l)]">{dejaSus}</dd>}
+                </div>
+              )
+            })}
           </dl>
         </div>
         <button type="button" role="switch" aria-checked={propose} onClick={basculer}
@@ -182,6 +196,7 @@ function AideTelephone({ donnees, ecran, onFermer, croix }) {
 export default function PanneauAide({ donnees, ecran, onFermer }) {
   const telephone = useEstTelephone()
   const croix = useRef(null)
+  const { absent, viser } = useViser()
   useEffect(() => {
     const avant = document.activeElement
     croix.current?.focus()
@@ -196,6 +211,7 @@ export default function PanneauAide({ donnees, ecran, onFermer }) {
   const ici = tous.filter((g) => surCetEcran(g, ecran))
   const courant = (ici.find((g) => g.cle === donnees.geste_suivant && aFaire(g)) ?? ici.find(aFaire))?.cle
   const premier = donnees.paliers.find((p) => p.cle === 'aujourd_hui')
+  const compte = premier && decompte(premier.gestes)
 
   return (
     <aside aria-label="Aide" className={`${JETONS} ${PANNEAU} fixed bottom-4 right-4 top-[88px] z-40 flex w-[384px] max-w-[calc(100vw-2rem)] flex-col overflow-y-auto p-5 !shadow-[0_18px_48px_rgba(12,19,53,0.18)]`}>
@@ -203,11 +219,13 @@ export default function PanneauAide({ donnees, ecran, onFermer }) {
         <h2 className={`${TITRE} text-2xl font-bold`}>? Aide</h2>
         <button ref={croix} type="button" aria-label="Fermer l’aide" onClick={onFermer} className={`${BOUTON} size-11 bg-[var(--f)] !px-0`}><X size={18} aria-hidden="true" /></button>
       </div>
+      <Nouvelles donnees={donnees} className="mt-3 flex-none" />
       <div className="mb-2 mt-3 flex items-baseline justify-between gap-2 text-[13px]">
         <h3 className="m-0 text-[13px] font-semibold">Les gestes de cet écran</h3>
-        {premier && <span className="text-[color:var(--d)]"><strong className="text-[color:var(--e)]">{premier.faits} sur {premier.total}</strong> aujourd’hui</span>}
+        {compte && <span className="text-[color:var(--d)]">{compte.total ? <><strong className="text-[color:var(--e)]">{compte.faits} sur {compte.total}</strong> aujourd’hui{compte.dejaSus && ` · ${compte.dejaSus}`}</> : compte.dejaSus}</span>}
       </div>
-      {ici.length ? liste(ici, courant, onFermer) : <p className="m-0 text-[13px] text-[color:var(--d)]">Aucun geste sur cet écran.</p>}
+      {ici.length ? liste(ici, courant, (g, clic) => viser(g, clic, onFermer)) : <p className="m-0 text-[13px] text-[color:var(--d)]">Aucun geste sur cet écran.</p>}
+      {absent && <GesteAbsent geste={absent} donnees={donnees} onAller={onFermer} />}
       <Link to="/prise-en-main/gestes" onClick={onFermer} className="inline-flex min-h-11 flex-none items-center self-start px-2.5 text-sm font-semibold text-[color:var(--info)] no-underline">Voir tous mes gestes</Link>
       {(donnees.pret || donnees.paliers.some((p) => p.gestes.some((g) => g.etat === 'nouveau'))) && (
         <Link to="/prise-en-main" onClick={onFermer} className="inline-flex min-h-11 flex-none items-center self-start px-2.5 text-sm font-semibold text-[color:var(--info)] no-underline">Voir ma prise en main</Link>
@@ -226,7 +244,7 @@ export function PageGestes({ lire }) {
       <h1 className={`${TITRE} text-2xl font-bold`}>Tous mes gestes</h1>
       {donnees.paliers.map((p) => (
         <section key={p.cle} aria-label={p.titre}>
-          <h2 className="m-0 mb-2 flex justify-between text-base font-semibold">{p.titre}<span className="text-[13px] text-[color:var(--d)]">{p.faits} sur {p.total}</span></h2>
+          <h2 className="m-0 mb-2 flex justify-between text-base font-semibold">{p.titre}<span className="text-[13px] text-[color:var(--d)]">{decompte(p.gestes).texte}</span></h2>
           {liste(p.gestes, donnees.geste_suivant)}
         </section>
       ))}

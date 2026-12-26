@@ -53,6 +53,7 @@ import { EmptyState } from '../../ui/EmptyState'
 import { Button } from '../../ui/Button'
 import { useIsAdmin } from '../../hooks/useHasPermission'
 import useAppBadges from '../../lib/apps/useAppBadges'
+import CarteAccueil from '../../features/onboarding/priseEnMain/CarteAccueil'
 // ODY6 — LE MÊME écran sert d'accueil mobile : sous 768 px la grille passe en
 // 3-4 colonnes (CSS) et le type-ahead bureau cède la place à une barre de
 // RECHERCHE tactile. Hook média PARTAGÉ (M158) — jamais une 2e détection.
@@ -517,6 +518,9 @@ export default function HomeMenu() {
               : 'Choisissez une application pour y entrer. Tapez pour filtrer.'}
           </p>
         </header>
+
+        {/* C-03 — la connexion mène ici : au téléphone, la prise en main s'y lit. */}
+        {tactile && <CarteAccueil className="mb-4" />}
 
         <div className="home-menu-searchbar">
           <Search size={16} strokeWidth={1.75} aria-hidden="true" />
