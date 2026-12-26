@@ -1110,6 +1110,15 @@ describe('PEM21 (A-14) — sur la fiche d’exemple', () => {
       expect(screen.queryByRole('menuitem', { name: nom })).toBeNull()
     }
   })
+
+  // A3-05 — le repère entoure le champ entier : posé sur le bouton de la date, la bande se glissait
+  // DANS le champ et sa croix « Effacer la date » flottait au milieu du texte.
+  it('le repère « Fixer un rappel » est le champ entier, pas le bouton de la date', () => {
+    render(<IdentityRail state={makeState({ exemple: true })} onAction={vi.fn()} users={[]} />)
+    const repere = document.querySelector('[data-aide="geste-fixer-rappel"]')
+    expect(repere).toHaveClass('lw-rail-field')
+    expect(within(repere).getByText('Relance le')).toBeInTheDocument()
+  })
 })
 
 // Z10 N-01 — touche d'appel fermée, ce bouton est le seul chemin vers WhatsApp :
@@ -1133,7 +1142,7 @@ describe('Z10 N-01 — WhatsApp ouvert depuis le rail', () => {
     // Z11 A2-05 — « Le faire maintenant » désigne ce bouton, sur l'exemple seulement.
     expect(screen.getByRole('button', { name: /WhatsApp$/ }).getAttribute('data-aide'))
       .toBe(exemple ? 'geste-envoyer-whatsapp' : null)
-    expect(screen.getByTestId('relance-input').getAttribute('data-aide'))
+    expect(screen.getByTestId('relance-input').closest('[data-aide]')?.getAttribute('data-aide') ?? null)
       .toBe(exemple ? 'geste-fixer-rappel' : null)
     fireEvent.click(screen.getByRole('button', { name: /WhatsApp$/ }))
     expect(ouvrir.mock.calls.map(([url]) => url)).toEqual([adresse])

@@ -206,4 +206,16 @@ describe('CartePriseEnMain', () => {
     expect(await carte()).not.toHaveAttribute('data-carte-detaillee')
     expect(lireFicheExemple).not.toHaveBeenCalled()
   })
+
+  // A2-01 — le message « pas à l’écran » prend la place du bouton qui n’a rien pu faire :
+  // empilé sous lui, il coupait la liste des gestes.
+  it('un geste introuvable remplace le bouton doré au lieu de s’empiler dessous', async () => {
+    const donnees = JSON.parse(JSON.stringify(contrat.exemple))
+    const suivant = donnees.paliers.flatMap((p) => p.gestes).find((g) => g.cle === donnees.geste_suivant)
+    Object.assign(suivant, { ancre: 'geste-repere-retire', chemin: '/crm/relances' })
+    render(<MemoryRouter initialEntries={['/crm/relances']}><CartePriseEnMain donnees={donnees} variante="bureau" /></MemoryRouter>)
+    await userEvent.click(screen.getByRole('link', { name: suivant.titre }))
+    expect(await screen.findByRole('status', { name: 'Geste introuvable' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: suivant.titre })).toBeNull()
+  })
 })

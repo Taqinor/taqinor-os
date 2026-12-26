@@ -19,11 +19,20 @@ export const TITRE = 'm-0 font-[family-name:var(--font-display)] tracking-[-0.01
 // Une seule action dorée : sous l'aide en plein écran (téléphone), le doré est à
 // elle et celui de l'écran recouvert passe en style secondaire.
 const RECOUVERT = 'flex h-[52px] flex-none cursor-pointer items-center justify-center gap-2 rounded-[14px] border border-solid border-[var(--t)] bg-[var(--f)] px-6 text-sm font-bold text-[color:var(--e)] no-underline'
-let recouvert = false
+// Compté : la ligne qui ouvre sa réponse recouvre comme le panneau, et ils peuvent se croiser.
+let recouvert = 0
 const abonnes = new Set()
 const abonner = (rappel) => { abonnes.add(rappel); return () => abonnes.delete(rappel) }
-export function recouvrirEcran(oui) { recouvert = oui; abonnes.forEach((r) => r()) }
-export const useActionDoree = (dore = OR) => (useSyncExternalStore(abonner, () => recouvert) ? RECOUVERT : dore)
+export function recouvrirEcran(oui) { recouvert += oui ? 1 : -1; abonnes.forEach((r) => r()) }
+export const useActionDoree = (dore = OR) => (useSyncExternalStore(abonner, () => recouvert > 0) ? RECOUVERT : dore)
+// A2-02 — tant que la carte montre son bouton doré, les boutons de l'écran hôte s'effacent (K17).
+let cartesDorees = 0
+export function poserCarteDoree() {
+  cartesDorees += 1
+  abonnes.forEach((r) => r())
+  return () => { cartesDorees -= 1; abonnes.forEach((r) => r()) }
+}
+export const useCarteDoree = () => useSyncExternalStore(abonner, () => cartesDorees > 0)
 
 // Où vit chaque geste du technicien : la partie du chantier à ouvrir, ou la fin de journée. Leur
 // `chemin` servi est « Ma journée » : c'est elle qui trouve le chantier du jour.

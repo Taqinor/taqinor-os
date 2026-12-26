@@ -713,11 +713,12 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
             </button>
           )}
         </div>
-        <div className="lw-rail-field">
+        {/* A3-05 — le repère est le champ entier : sur le bouton de la date, la consigne posée
+            au-dessus entrait dans le sélecteur et sa croix « Effacer la date » flottait dedans. */}
+        <div className="lw-rail-field" data-aide={exemple ? 'geste-fixer-rappel' : undefined}>
           <span className="lw-rail-label">Relance le</span>
           <FieldSavedPulse pulseKey={relancePulse}>
             <DatePicker
-              data-aide={exemple ? 'geste-fixer-rappel' : undefined}
               value={relance ? new Date(`${relance}T00:00:00`) : null}
               onChange={onRelanceChange}
               disabled={!peutModifier}

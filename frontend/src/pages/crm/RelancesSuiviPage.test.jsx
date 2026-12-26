@@ -789,6 +789,21 @@ describe('RelancesSuiviPage (PEM28 — prise en main)', () => {
     expect(post).toHaveBeenCalledWith('/onboarding/prise-en-main/plus-tard/', undefined, { suppressErrorToast: true })
   })
 
+  it('A2-02 — une seule action dorée : la carte au repos, la réponse d’une ligne quand elle est ouverte', async () => {
+    servir(() => Promise.resolve({ data: moi.exemple }))
+    const { container } = mount()
+    const prise = await screen.findByRole('complementary', { name: 'Ma prise en main' })
+    const dores = () => [...container.querySelectorAll('button, a')]
+      .filter((n) => /(^| )(bg-primary|bg-\[#e2b54a\])( |$)/.test(n.className))
+    await waitFor(() => expect(dores()).toHaveLength(1))
+    expect(prise).toContainElement(dores()[0])
+    fireEvent.click(screen.getAllByRole('button', { name: /Sauter/ })[0])
+    expect(dores()).toEqual([screen.getByRole('button', { name: 'Confirmer' })])
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }))
+    expect(dores()).toHaveLength(1)
+    expect(prise).toContainElement(dores()[0])
+  })
+
   it('la croix la retire pour la session', async () => {
     servir(() => Promise.resolve({ data: moi.exemple }))
     const { unmount } = mount()

@@ -470,6 +470,12 @@ describe('Header — « ? Aide » (PEM33)', () => {
     </Provider>,
   )
 
+  // A2-14 — l’en-tête nomme l’écran où l’on est, pas le préfixe « /crm » (« Clients »).
+  it('« Suivi des relances » a son titre d’en-tête', () => {
+    const { container } = monter(null)
+    expect(container.querySelector('.header-title').textContent).toBe('Suivi des relances')
+  })
+
   it('« ? Aide » absent sans accord', () => {
     monter(null)
     expect(screen.queryByRole('button', { name: '? Aide' })).toBeNull()
