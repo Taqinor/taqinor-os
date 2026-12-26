@@ -3093,15 +3093,13 @@ def pv_recette_ci(chantier):
     from .selectors_recette import constats_du_pv
     from .services import LIBELLE_PR, pr_mesure_recette, reserves_ouvertes
     record = CommissioningRecord.objects.filter(installation=chantier).first()
-    recette = None
-    if record is not None:
-        recette = {
-            'date': record.date_essai,
-            'resultat': record.get_resultat_display(),
-            'pr': pr_mesure_recette(record), 'pr_libelle': LIBELLE_PR,
-            'essais': [{'libelle': libelle, 'ok': getattr(record, champ)}
-                       for champ, libelle in _ESSAIS_PV_CI] + constats_du_pv(record),
-        }
+    recette = None if record is None else {
+        'date': record.date_essai,
+        'resultat': record.get_resultat_display(),
+        'pr': pr_mesure_recette(record), 'pr_libelle': LIBELLE_PR,
+        'essais': [{'libelle': libelle, 'ok': getattr(record, champ)}
+                   for champ, libelle in _ESSAIS_PV_CI] + constats_du_pv(record),
+    }
     from core.texte_libre import reserve_pour_document  # N° 40 : document du client
     return {
         'recette': recette,

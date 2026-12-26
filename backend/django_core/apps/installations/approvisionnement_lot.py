@@ -64,7 +64,8 @@ def approvisionnements(company, chantiers, preparations):
         lignes = lignes_du_besoin({pid: (
             voulus[pid], sorties[c.pk][pid] + a_la_pose.get((c.pk, pid), 0),
             max(p.quantite_stock - _anterieures(c.pk, pid, reservations, assemblage), 0),
-            envoyes.get((c.pk, pid), 0), brouillons.get((c.pk, pid), 0)) for pid, p in materiel.items()}, produits, fournisseurs)
+            envoyes.get((c.pk, pid), 0), brouillons.get((c.pk, pid), 0))
+            for pid, p in materiel.items()}, produits, fournisseurs)
         pret, _raisons = raisons_pret_a_poser(
             c, lignes, sum(li['manque'] > 0 for li in lignes), preparations[c.pk])
         out[c.pk] = {'lignes': lignes, 'resume': {'pret_a_poser': pret}, 'bons_commande': [
