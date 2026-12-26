@@ -772,7 +772,7 @@ def annuler_chantiers_desaccepte(devis, user, company):
     annulés."""
     from . import activity
     qs = (Installation.objects
-          .select_for_update()
+          .select_for_update(no_key=True)
           .filter(devis_id=devis.pk, company=company, annule=False)
           .order_by('pk'))
     nb = 0
@@ -1337,16 +1337,19 @@ def consume_reservations(installation, user):
     from django.utils import timezone
     from apps.stock.selectors import lock_produit
     from apps.stock.bilan_chantier import reste_charge
-    from apps.stock.services_sortie import sortir_pour_la_pose, vider_ce_que_la_vente_a_sorti
+    from apps.stock.services_sortie import (
+        sortir_pour_la_pose, verrouiller_les_articles_du_chantier, vider_ce_que_la_vente_a_sorti,
+    )
     from .carte_chantier import prestations_parmi
     from .field_capture import produits_sortis
     from .sortie_quarantaine import detail_manques, sortie_hors_quarantaine
 
     sorties, manques = {}, []
     with transaction.atomic():
+        verrouiller_les_articles_du_chantier(installation)
         reservations = (
             StockReservation.objects
-            .select_for_update()
+            .select_for_update(of=('self',))
             .filter(installation=installation, active=True, consomme=False)
             .select_related('produit')
         )

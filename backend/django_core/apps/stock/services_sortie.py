@@ -23,6 +23,21 @@ def noter_contexte(mouvement, *, installation=None, emplacement=None):
                  'quantite': int(li['quantite'])} for li in lignes])
 
 
+def verrouiller_les_articles_du_chantier(installation, produits=None):
+    """Les articles qu'un geste du chantier va bouger (sans ``produits`` : ceux
+    qui lui sont promis ou chargés), verrouillés d'un coup, par numéro, AVANT ses
+    promesses. Un seul ordre partout : chantier, articles, promesses ; le magasin
+    tient déjà l'article quand il solde la promesse."""
+    from .models import LigneGeste, Produit
+    if produits is None:
+        produits = {*installation.reservations.filter(active=True, consomme=False)
+                    .values_list('produit_id', flat=True),
+                    *LigneGeste.objects.filter(geste__company=installation.company, geste__installation=installation)
+                    .values_list('produit_id', flat=True)}
+    list(Produit.objects.select_for_update(of=('self',)).filter(
+        company=installation.company, pk__in=produits).order_by('pk'))
+
+
 def _parts_par_lieu(produit, quantite, charges, emplacement):
     """``[(lieu ou None, quantité)]`` : d'abord ce qui est chargé pour ce
     chantier, borné à ce que la camionnette contient ; le reste au lieu
