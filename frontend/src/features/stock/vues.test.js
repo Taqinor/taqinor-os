@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import config from './module.config.jsx'
-import { GROUPES_PLUS, ONGLETS, PLUS, VUES, groupesOuverts, titreDe, vueCourante, vuesOuvertes } from './vues'
+import { GROUPES_PLUS, ONGLETS, PLUS, VUES, groupesOuverts, ongletCourant, titreDe, vueCourante, vuesOuvertes } from './vues'
 import { estAutoriseEntree } from '../../router/moduleGating'
 
 const pour = (role, permissions = []) => (e) => estAutoriseEntree(e, role, permissions)
@@ -51,6 +51,8 @@ describe('Stock L5 — cinq vues et « Plus »', () => {
     expect(vueCourante('/stock')).toBe('produits')
     expect(vueCourante('/stock/receptions-fournisseur')).toBe('achats')
     expect(vueCourante('/stock/entrepot/casiers')).toBe('plus')
+    expect(ongletCourant('/stock/inventaire')).toBe('accueil')
+    expect(ongletCourant('/stock/rendre')).toBe('accueil')
     expect(titreDe('/stock/lots-entrepot')).toBe('Lots et dates')
     expect(titreDe('/stock/fournisseurs/12/360')).toBe('Fournisseur')
   })
