@@ -785,21 +785,34 @@ def controler(copie, tete, options, sorties, principal, outils):
     return ROUGE if compares and (gardes or tests or ordre) else NON_JUGE if non_juges else VERT, lignes, detail
 
 
+def tete_de(branche, sans_fetch):
+    """(commit à contrôler, remarque) : la branche de GitHub, sinon celle qui n'existe que sur ce poste."""
+    if sans_fetch:
+        return git(RACINE, 'rev-parse', '--verify', f'{branche}^{{commit}}'), None
+    nom = branche.removeprefix('origin/')
+    # Une panne de réseau lève ici : elle ne doit pas faire juger une vieille copie locale à la place.
+    if git(RACINE, 'ls-remote', 'origin', f'refs/heads/{nom}'):
+        reference = f'refs/remotes/origin/{nom}'
+        git(RACINE, 'fetch', '--quiet', '--no-tags', 'origin', f'+refs/heads/{nom}:{reference}')
+        return git(RACINE, 'rev-parse', '--verify', f'{reference}^{{commit}}'), None
+    try:
+        sha = git(RACINE, 'rev-parse', '--verify', f'refs/heads/{branche}^{{commit}}')
+    except NonJuge:
+        raise NonJuge(f'branche « {branche} » introuvable, sur GitHub comme sur ce poste') from None
+    return sha, "Branche présente seulement sur ce poste : la pousser pour que la CI la juge."
+
+
 def traiter(branche, options, outils, resultats, principal):
     """Contrôle une branche de bout en bout ; écrit et rend (état, résumé)."""
-    debut, sha, copie = time.monotonic(), '?' * 9, outils / 'copie'
+    debut, sha, copie = time.monotonic(), 'inconnu', outils / 'copie'
     sorties = resultats / f'{marque(branche)}-journal-{time.strftime("%Y%m%d-%H%M%S")}'
     sorties.mkdir(parents=True)
     detail = []
     try:
-        reference = branche
-        if not options.sans_fetch:
-            nom = branche.removeprefix('origin/')
-            reference = f'refs/remotes/origin/{nom}'
-            git(RACINE, 'fetch', '--quiet', '--no-tags', 'origin', f'+refs/heads/{nom}:{reference}')
-        sha = git(RACINE, 'rev-parse', '--verify', f'{reference}^{{commit}}')
+        sha, remarque = tete_de(branche, options.sans_fetch)
         placer(copie, sha)
         etat, lignes, detail = controler(copie, sha, options, sorties, principal, outils)
+        lignes = [remarque, *lignes] if remarque else lignes
     except Exception as erreur:  # noqa: BLE001 — toute panne du contrôle est dite, jamais un vert
         etat, lignes = NON_JUGE, [f'Contrôle impossible : {type(erreur).__name__} : {str(erreur)[:300]}']
     finally:
