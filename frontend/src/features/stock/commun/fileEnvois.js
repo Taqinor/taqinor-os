@@ -28,7 +28,7 @@ let coupure = false // le dernier essai n'a reçu aucune réponse
 let echecs = 0
 let minuterie = null
 let chaine = Promise.resolve()
-let etat = { aEnvoyer: 0, sansReseau: false, refuses: [] }
+let etat = { aEnvoyer: 0, sansReseau: false, gardes: [], refuses: [] }
 let connues = []
 const attentes = new Map() // clé → { promesse, resolve, reject, corps, issue }
 const ecouteurs = new Set()
@@ -49,8 +49,12 @@ function publier(ops = connues) {
   const refuses = miennes.filter((o) => o.serverError).map((o) => ({
     cle: o.client_op_id, titre: o.payload.titre || 'Geste de stock', raison: o.serverError, url: o.payload.url, corps: o.payload.corps,
   }))
-  const aEnvoyer = miennes.length - refuses.length
-  etat = { aEnvoyer, sansReseau: horsLigne() || (coupure && aEnvoyer > 0), refuses }
+  // Ce qui attend, avec son adresse et son contenu : un écran rouvert sait que CE geste est déjà fait et ne le redemande pas.
+  const gardes = miennes.filter((o) => !o.serverError).map((o) => ({
+    cle: o.client_op_id, titre: o.payload.titre || 'Geste de stock', url: o.payload.url, corps: o.payload.corps,
+  }))
+  const aEnvoyer = gardes.length
+  etat = { aEnvoyer, sansReseau: horsLigne() || (coupure && aEnvoyer > 0), gardes, refuses }
   ecouteurs.forEach((cb) => cb())
 }
 export const lireEtat = () => etat

@@ -35,8 +35,9 @@ function brancher({ unites = R.unites_logistiques.exemple } = {}) {
   })
 }
 
-// ADRG35 — les gestes d'entrepôt suivent `stock_mouvement` : le store de test le porte.
-const monter = (permissions = ['stock_voir', 'stock_modifier', 'stock_mouvement']) =>
+// ADRG35 — les gestes d'entrepôt suivent `stock_mouvement`, le déplacement d'une
+// unité `stock_magasin` (ASTK283) : le store de test porte les deux.
+const monter = (permissions = ['stock_voir', 'stock_modifier', 'stock_mouvement', 'stock_magasin']) =>
   renderStockPage(ExpeditionsPage, makeAuthStore({ permissions }))
 
 beforeEach(() => { vi.clearAllMocks(); brancher() })
@@ -50,6 +51,14 @@ describe('ASTK220 — ExpeditionsPage', () => {
     expect(champ).not.toBeDisabled()
     fireEvent.click(screen.getByRole('button', { name: /Sceller l'unité/i }))
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/stock/unites-logistiques/12/sceller/'))
+  })
+
+  it('ASTK283 — `stock_mouvement` sans `stock_magasin` : pas de déplacement d\'unité', async () => {
+    monter(['stock_voir', 'stock_modifier', 'stock_mouvement'])
+    await screen.findByLabelText(/Dimensions de l'unité 000000000000000012/)
+    expect(screen.getByRole('button', { name: 'Ajouter la ligne' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Déplacer l.unité/ })).toBeNull()
+    expect(screen.queryByLabelText('Casier de destination')).toBeNull()
   })
 
   it('sceller désactive l\'édition', async () => {
