@@ -10,7 +10,7 @@ class Migration(migrations.Migration):
     dependencies = [
         ("achats", "0011_bcf_lock_version"),
         ("authentication", "0036_apfs66_appartenance_role"),
-        ("installations", "0149_gestes_de_stock"),
+        ("installations", "0149_comptage_par_lieu"),
         ("stock", "0197_dacal169_panneau_par_defaut"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
