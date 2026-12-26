@@ -182,7 +182,7 @@ describe('Le bouton doré de l’aide, au téléphone', () => {
   it('pas plus de cinq tailles de texte (K15, B13)', async () => {
     const [palier] = technicien.paliers
     const avecNouvelle = {
-      ...technicien, mot: { texte: 'Bon début.', auteur: 'Salma', le: '2027-01-04T09:00:00Z' },
+      ...technicien, mots: [{ texte: 'Bon début.', auteur: 'Salma', le: '2027-01-04T09:00:00Z' }],
       paliers: [{ ...palier, gestes: [...palier.gestes, { ...palier.gestes[1], cle: 'signer_securite', titre: 'Signer la fiche sécurité' }] }],
     }
     monter(<PanneauAide donnees={avecNouvelle} ecran="/crm/relances" onFermer={() => {}} />)
