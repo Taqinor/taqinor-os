@@ -677,7 +677,8 @@ class CarteEtFicheMemeEtapeTests(TestCase):
         est la livraison du matériel. Échoue sans la correction : sans jalon
         d'approvisionnement (chantier d'avant ces jalons), la carte disait
         « Solde à encaisser ». Le jalon posé ensuite ne change rien.
-        Facturée mais impayée : même phrase des deux côtés. Sans
+        Pas encore facturée : « à facturer » ; émise mais impayée : « à
+        encaisser », même phrase des deux côtés. Sans
         ``ventes_voir`` : le mot général, aucune tranche nommée."""
         from apps.installations.models import JalonProjet
         from apps.roles.models import Role
@@ -685,7 +686,7 @@ class CarteEtFicheMemeEtapeTests(TestCase):
         Type, Statut = Facture.TypeFacture, Facture.Statut
         self._facture_tranche(devis, client, 'acompte', Type.ACOMPTE, Statut.PAYEE)
         JalonProjet.objects.filter(installation=inst).delete()
-        phrase = 'Livraison du matériel à encaisser'
+        phrase = 'Livraison du matériel à facturer'
         for avec_jalon in (False, True):
             with self.subTest(avec_jalon=avec_jalon):
                 if avec_jalon:
@@ -698,6 +699,7 @@ class CarteEtFicheMemeEtapeTests(TestCase):
                     'cle': 'facturer_etape', 'libelle': 'Facturer : Livraison du matériel',
                     'detail': f'{phrase}.', 'geste': 'facturer_etape'})
         self._facture_tranche(devis, client, 'materiel', Type.INTERMEDIAIRE, Statut.EMISE)
+        phrase = 'Livraison du matériel à encaisser'
         carte, fiche = self._etat_et_action(inst, self.user)
         self.assertEqual(carte, {'niveau': 'a_surveiller', 'libelle': phrase})
         self.assertEqual((fiche['libelle'], fiche['detail']), (phrase, None))
@@ -725,20 +727,43 @@ class CarteEtFicheMemeEtapeTests(TestCase):
                          ('facturer_etape', carte['libelle'], None))
         carte, fiche = self._etat_et_action(inst, self.user)
         self.assertEqual((carte['libelle'], fiche['libelle']),
-                         ('Acompte à encaisser', 'Facturer : Acompte'))
+                         ('Acompte à facturer', 'Facturer : Acompte'))
 
-    def test_a_facturer_et_a_encaisser_se_comparent_par_la_cle(self):
-        """Deux livraisons du même libellé : la première est facturée et
-        impayée, la seconde reste à facturer. La fiche dit d'encaisser, pas de
-        facturer. Échoue sans la correction : la comparaison par libellé
-        confondait les deux tranches."""
+    def test_solde_en_brouillon_carte_fiche_et_argent_disent_a_facturer(self):
+        """Réceptionné, acompte et livraison payés, solde au BROUILLON : le
+        bloc argent disait « Solde, à facturer » et la prochaine action
+        « Solde à encaisser ». Échoue sans la correction. Émis : les deux
+        disent « à encaisser » et le bloc argent n'a plus d'échéance."""
+        from apps.installations.argent_chantier import argent_du_chantier
+        inst, devis, client = _receptionne_vendu(self.company, self.user)
+        Type, Statut = Facture.TypeFacture, Facture.Statut
+        self._facture_tranche(devis, client, 'acompte', Type.ACOMPTE, Statut.PAYEE)
+        self._facture_tranche(devis, client, 'materiel', Type.INTERMEDIAIRE, Statut.PAYEE)
+        solde = self._facture_tranche(devis, client, 'solde', Type.SOLDE, Statut.BROUILLON)
+
+        def lire():
+            carte, fiche = self._etat_et_action(inst, self.user)
+            argent = argent_du_chantier(Installation.objects.get(pk=inst.pk), self.user)
+            return carte['libelle'], fiche['libelle'], fiche['detail'], argent['prochaine_echeance']
+        carte, titre, detail, echeance = lire()
+        self.assertEqual((carte, titre, detail),
+                         ('Solde à facturer', 'Facturer : Solde', 'Solde à facturer.'))
+        self.assertEqual((echeance['libelle'], echeance['a_facturer']), ('Solde', True))
+        Facture.objects.filter(pk=solde.pk).update(statut=Statut.EMISE)
+        self.assertEqual(lire(), ('Solde à encaisser', 'Solde à encaisser', None, None))
+
+    def test_a_facturer_ou_a_encaisser_selon_la_facture_de_la_tranche_due(self):
+        """La tranche due sans facture émise se facture ; émise et impayée,
+        elle s'encaisse. Le titre et la phrase partent du même fait."""
         from apps.installations.prochaine_action import _prochaine
         inst = Installation(statut=Installation.Statut.RECEPTIONNE)
         faits = {'date': None, 'reste_a_payer': True, 'tranche_due': 'Livraison', 'tranche_due_cle': 'materiel',
-                 'echeances': [{'cle': 'materiel#2', 'libelle': 'Livraison'}]}
+                 'tranche_a_facturer': False}
         self.assertEqual(_prochaine(inst, faits, True)['libelle'], 'Livraison à encaisser')
-        faits['tranche_due_cle'] = 'materiel#2'
-        self.assertEqual(_prochaine(inst, faits, True)['libelle'], 'Facturer : Livraison')
+        faits['tranche_a_facturer'] = True
+        action = _prochaine(inst, faits, True)
+        self.assertEqual((action['libelle'], action['detail']),
+                         ('Facturer : Livraison', 'Livraison à facturer.'))
 
     def test_l_acompte_et_la_reception_disent_pourquoi(self):
         """La fiche dit la raison sous le titre, avec les faits de la carte :

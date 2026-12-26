@@ -753,6 +753,27 @@ class FacturerVenteEndpointVNT31(_BaseVente):
         self.assertEqual(resp.data['vente']['prix_convenu_ttc'], '49000.00')
         self.assertEqual(resp.data['prochaine']['cle'], 'acompte')
         self.assertEqual(set(resp.data['prochaine']), set(apercu['prochaine']))
+        self.assertIsNone(resp.data['brouillon_a_emettre'])
+
+    def test_apercu_nomme_le_brouillon_qui_bloque_la_tranche_suivante(self):
+        """Client 9, D3 — l'aperçu annonçait la livraison alors que l'acompte
+        était en brouillon, puis le POST répondait 409. L'aperçu nomme le MÊME
+        brouillon que ce refus ; émis, plus rien ne bloque."""
+        devis = self._388('DEV-D3-ATTENTE')
+        acompte = self._acompte_14700(devis, statut='brouillon', reference='')
+        servi = self.api.get(self._url(devis)).data
+        self.assertEqual(servi['prochaine']['cle'], 'materiel')
+        self.assertEqual(servi['brouillon_a_emettre'], {
+            'cle': 'acompte', 'libelle': 'Acompte', 'nature': 'acompte',
+            'facture': {'id': acompte.id, 'reference': acompte.reference}})
+        exemple = self._contrat()['apercu_get']['reponse_200']['brouillon_a_emettre']
+        self.assertEqual(set(servi['brouillon_a_emettre']), set(exemple))
+        refus = self.api.post(self._url(devis), {
+            'nature': 'intermediaire', 'cle_attendue': 'materiel'}, format='json')
+        self.assertEqual((refus.status_code, refus.data['code']), (409, 'tranche_en_brouillon'))
+        self.assertEqual(refus.data['facture'], servi['brouillon_a_emettre']['facture'])
+        Facture.objects.filter(pk=acompte.pk).update(statut='emise', reference='FAC-D3-1')
+        self.assertIsNone(self.api.get(self._url(devis)).data['brouillon_a_emettre'])
 
     def test_la_tranche_annoncee_se_facture_avec_la_nature_servie(self):
         """Acompte émis : la livraison du matériel (clé « materiel ») se

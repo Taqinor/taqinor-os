@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5501, operations: 8379, components: 4251}
+counts: {paths: 5501, operations: 8379, components: 4253}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -11210,6 +11210,8 @@ components:
 - DevisFacturerCompletRequestRequest
 - DevisFacturerCompletResponse
 - DevisFacturerVenteApercu
+- DevisFacturerVenteBrouillonAEmettre
+- DevisFacturerVenteBrouillonFacture
 - DevisFacturerVenteErreur
 - DevisFacturerVenteFacture
 - DevisFacturerVenteMontants

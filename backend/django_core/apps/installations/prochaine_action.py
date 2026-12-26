@@ -252,11 +252,10 @@ def _prochaine(installation, faits, montants, ecrire=False, tout_pret=False):
     elif cle == 'facturer_etape':
         # La tranche vraiment due, celle que la carte nomme, et elle seule :
         # sans ``ventes_voir`` la carte n'en nomme aucune, la fiche non plus
-        # (S7). « À facturer » et « à encaisser » se comparent par la CLÉ de
-        # l'échéancier. Déjà facturée mais pas payée : la phrase de la carte.
-        cle_due = faits.get('tranche_due_cle')
-        a_facturer = next((e['libelle'] for e in faits['echeances']
-                           if cle_due and e['cle'] == cle_due), None)
+        # (S7). Facture pas encore émise (à créer ou en brouillon) : le titre
+        # dit de facturer et la phrase de la carte dit « à facturer ». Émise
+        # et impayée : la phrase de la carte, « à encaisser ».
+        a_facturer = faits.get('tranche_due') if faits.get('tranche_a_facturer') else None
         libelle = f'Facturer : {a_facturer}' if a_facturer else phrase
         detail, geste = phrase_finie(phrase) if a_facturer else None, 'facturer_etape'
     else:
