@@ -86,7 +86,8 @@ def _vie(company, produit, cle, traces):
     registre = de['registre'][0] if de['registre'] else None
     etapes = [_reception(li) for li in de['reception']]
     mouvements = [_geste(li.geste) for li in de['geste']] + _poses(de['releve'], de['parc'])
-    if registre is not None and not etapes:
+    # Une ligne du registre écrite PAR un geste (numéro inconnu jusque-là) n'est pas une étape de plus.
+    if registre is not None and not etapes and not any(m['instant'] <= registre.date_creation for m in mouvements):
         etapes.append(_etape('enregistre', registre.date_creation, 'libre', registre.created_by))
     etapes = sorted(etapes + mouvements, key=lambda e: (e['date'], e['instant']))
     etat, derniere = _etat(registre, etapes, mouvements)

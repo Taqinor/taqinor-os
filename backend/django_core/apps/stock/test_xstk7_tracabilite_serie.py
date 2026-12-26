@@ -301,6 +301,15 @@ class TestFriseDUnNumero(Xstk7Base):
         self.assertEqual([e['etape'] for e in appareil['frise']], ['enregistre', 'charge', 'rendu'])
         self.assertEqual((appareil['etat'], appareil['reception_connue']), ('libre', False))
 
+    def test_un_numero_jamais_recu_charge_se_dit_charge(self):
+        self.charger([self.NUMERO])
+        appareil = self.frise(self.NUMERO)['appareil']
+        self.assertEqual([e['etape'] for e in appareil['frise']], ['charge'])
+        self.assertEqual((appareil['etat'], appareil['reception_connue']), ('charge', False))
+        lignes = _api(self.magasin).get(
+            '/api/django/stock/series/frise/', {'numero': self.NUMERO}).json()
+        self.assertEqual(lignes['trouves'], 1)
+
     def test_la_frise_dit_la_promesse_a_un_autre_chantier(self):
         from apps.installations.models import SerieEntrepot
         SerieEntrepot.objects.create(
