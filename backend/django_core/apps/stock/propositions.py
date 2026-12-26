@@ -42,9 +42,37 @@ def prefetches_de_proposition():
     from .models import PrixFournisseur
     from .selectors_fournisseur import tarif_proposable
 
-    tarifs = (PrixFournisseur.objects.filter(tarif_proposable())
+    tarifs = (PrixFournisseur.objects.filter(tarif_proposable()).exclude(fournisseur__statut__in=_bloques())
               .select_related('fournisseur').order_by('prix_achat'))
     return Prefetch('prix_fournisseurs', queryset=tarifs, to_attr='tarifs_proposables'), 'conditionnements'
+
+
+def _bloques():
+    """Les états d'un fournisseur à qui on ne commande pas (XPUR4)."""
+    from .models import Fournisseur
+    return Fournisseur.Statut.BLOQUE_COMMANDES, Fournisseur.Statut.BLOQUE_TOTAL
+
+
+def tarif_et_fournisseur(produit):
+    """``(tarif, fournisseur)`` d'une proposition : le tarif commandable le moins
+    cher ; à défaut, le fournisseur habituel SANS tarif (ni archivé ni bloqué)."""
+    tarif = next(iter(produit.tarifs_proposables), None)
+    if tarif is not None:
+        return tarif, tarif.fournisseur
+    habituel = produit.fournisseur
+    if (habituel is None or habituel.company_id != produit.company_id
+            or habituel.is_archived or habituel.statut in _bloques()):
+        return None, None
+    return None, habituel
+
+
+def prix_de_ligne_proposee(produit, fournisseur, quantite, besoin):
+    """Le prix d'une ligne générée. Chez l'habituel sans tarif : aucun (« prix à
+    renseigner »), jamais le prix du catalogue ; sinon ``prix_bcf_en_vigueur``."""
+    from .services import prix_bcf_en_vigueur
+    if besoin['prix_achat'] is None and besoin['fournisseur_id'] == fournisseur.pk:
+        return None
+    return prix_bcf_en_vigueur(produit, fournisseur, quantite)  # AAPV16
 
 
 def arrondir(company, produit, manque, *, expliquer=False):

@@ -14,10 +14,13 @@ import logging
 from datetime import timedelta
 
 from django.db import transaction
+from django.db.models import F
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema_field, extend_schema_serializer
 from rest_framework import serializers
 from rest_framework.response import Response
+
+from core.user_display import nom_affiche
 
 from .corps_achats import BcfEnvoyerEmailCorps
 from .models_envois import EnvoiCommande
@@ -42,11 +45,13 @@ DUREE_EN_COURS = timedelta(minutes=2)
 class LienWhatsappCorps(serializers.Serializer):
     """``POST bons-commande-fournisseur/{id}/whatsapp/`` (tout facultatif)."""
     marquer = serializers.BooleanField(required=False)
+    relance = serializers.BooleanField(required=False)
 
 
 class EnvoyerEmailCorps(BcfEnvoyerEmailCorps):
     """``POST bons-commande-fournisseur/{id}/envoyer-email/`` (tout facultatif)."""
     renvoyer = serializers.BooleanField(required=False)
+    relance = serializers.BooleanField(required=False)
 
 
 class ConfirmerEnvoiCorps(serializers.Serializer):
@@ -57,9 +62,8 @@ class ConfirmerEnvoiCorps(serializers.Serializer):
 def tracer_envoi(bon_commande, canal, user):
     """Écrit au fil « Envoyée par <canal>, le … par … »."""
     quand = timezone.localtime().strftime('%d/%m/%Y à %H:%M')
-    qui = user.get_full_name() or user.get_username()
     log_bcf_chatter(bon_commande, user=user,
-                    body=f'Envoyée {CANAUX[canal]}, le {quand} par {qui}')
+                    body=f'Envoyée {CANAUX[canal]}, le {quand} par {nom_affiche(user)}')
 
 
 def tracer_echec_courriel(bon_commande, user):
@@ -79,6 +83,38 @@ def noter(bc, user, canal, reussi, **champs):
         par=user, reussi=reussi, **champs)
 
 
+def refus_de_relance(bc):
+    """409 s'il n'y a rien à relancer (commande pas envoyée ou plus attendue)."""
+    if bc.statut == bc.Statut.ENVOYE and any(li.quantite_restante for li in bc.lignes.all()):
+        return None
+    return Response({'detail': "Rien à relancer : cette commande n'est pas en attente de livraison."},
+                    status=409)
+
+
+def texte_relance(bc):
+    """Le message de relance : référence, date prévue, retard s'il y en a un et
+    reste attendu. Aucun prix."""
+    prevue = bc.date_confirmee_fournisseur or bc.date_livraison_prevue
+    quand = f', prévue le {prevue.strftime("%d/%m/%Y")},' if prevue else ''
+    if bcf_en_retard(bc):
+        jours = (timezone.now().date() - prevue).days
+        debut = (f'Notre commande {bc.reference}{quand} est en retard de '
+                 f'{jours} jour{"s" if jours > 1 else ""}.\n\nNous attendons encore :')
+    else:
+        debut = f'Nous attendons encore notre commande {bc.reference}{quand} :'
+    reste = '\n'.join(
+        f'- {li.produit.nom if li.produit_id else li.designation} : {li.quantite_restante}'
+        for li in bc.lignes.all() if li.quantite_restante)
+    nom = bc.fournisseur.nom if bc.fournisseur_id else ''
+    return (f'Bonjour {nom},\n\n{debut}\n{reste}\n\n'
+            'Merci de nous confirmer la date de livraison.\n\nCordialement,')
+
+
+def _compter_relance(bc):
+    """Le SEUL compteur : une relance confirmée partie."""
+    type(bc).objects.filter(pk=bc.pk, company=bc.company).update(nb_relances=F('nb_relances') + 1)
+
+
 def confirmer_relance(bc, canal, user):
     """« L'avez-vous envoyée ? » après une relance ouverte sur ce canal.
 
@@ -90,16 +126,11 @@ def confirmer_relance(bc, canal, user):
         return False
     attente.reussi, attente.par = True, user
     attente.save(update_fields=['reussi', 'par', 'updated_at'])
+    _compter_relance(bc)
     quand = timezone.localtime().strftime('%d/%m/%Y à %H:%M')
     log_bcf_chatter(bc, user=user,
-                    body=f'Relancée {CANAUX[canal]}, le {quand} par {_nom(user)}')
+                    body=f'Relancée {CANAUX[canal]}, le {quand} par {nom_affiche(user)}')
     return True
-
-
-def _nom(user):
-    if user is None:
-        return None
-    return user.get_full_name() or user.get_username()
 
 
 def _quand(instant):
@@ -112,7 +143,7 @@ def _etat(envoi):
 
 def _resume(envoi):
     return {'etat': _etat(envoi), 'canal': envoi.canal or None,
-            'le': _quand(envoi.tente_le), 'par': _nom(envoi.par),
+            'le': _quand(envoi.tente_le), 'par': nom_affiche(envoi.par),
             'erreur': envoi.erreur or None}
 
 
@@ -139,7 +170,7 @@ def _refus_sans_issue(envoi):
                          'code': 'envoi_en_cours'}, status=409)
     quand = timezone.localtime(envoi.tente_le).strftime('%d/%m/%Y à %H:%M')
     return Response({
-        'detail': (f'Envoi par courriel tenté le {quand} par {_nom(envoi.par)} : '
+        'detail': (f'Envoi par courriel tenté le {quand} par {nom_affiche(envoi.par)} : '
                    'on ne sait pas si la commande est partie. Vérifiez avant de renvoyer.'),
         'code': 'envoi_inconnu', 'derniere_tentative': _resume(envoi),
     }, status=409)
@@ -189,6 +220,8 @@ def _conclure(envoi, reussi, code, corps_reponse, erreur=''):
     envoi.reussi, envoi.code_reponse = reussi, code
     envoi.reponse, envoi.erreur = corps_reponse, (erreur or '')[:200]
     envoi.save(update_fields=['reussi', 'code_reponse', 'reponse', 'erreur', 'updated_at'])
+    if reussi and envoi.genre == EnvoiCommande.Genre.RELANCE:
+        _compter_relance(envoi.bon_commande)
     return Response(corps_reponse, status=code)
 
 
@@ -205,12 +238,14 @@ def _partir(bc, user, saisie, to_email):
         logger.warning('envoyer_email : PDF indisponible, envoi refusé', exc_info=True)
         return False, None
     fournisseur_nom = bc.fournisseur.nom if bc.fournisseur_id else ''
-    sujet = (saisie.get('sujet') or '').strip() or f'Bon de commande {bc.reference}'
-    texte = (saisie.get('corps') or '').strip() or (
+    relance = saisie.get('relance')
+    sujet = (saisie.get('sujet') or '').strip() or (
+        f'{"Relance : bon" if relance else "Bon"} de commande {bc.reference}')
+    texte = (saisie.get('corps') or '').strip() or (texte_relance(bc) if relance else (
         f'Bonjour {fournisseur_nom},\n\n'
         f'Veuillez trouver ci-joint notre bon de commande {bc.reference}.\n\n'
         f'Merci de nous confirmer la disponibilité.\n\n'
-        f'Cordialement,')
+        f'Cordialement,'))
     return log_supplier_email(
         company=bc.company, to_email=to_email, sujet=sujet, corps=texte,
         attachment=piece, attachment_name=f'{bc.reference}.pdf',
@@ -285,10 +320,15 @@ class BcfSuiviSerializer(BonCommandeFournisseurSerializer):
     envoi = serializers.SerializerMethodField()
     derniere_relance = serializers.SerializerMethodField()
     etat_affiche = serializers.SerializerMethodField()
+    created_by_username = serializers.SerializerMethodField()
 
     class Meta(BonCommandeFournisseurSerializer.Meta):
         fields = [*BonCommandeFournisseurSerializer.Meta.fields,
                   'envoi', 'derniere_relance', 'etat_affiche']
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_created_by_username(self, bc):
+        return nom_affiche(bc.created_by)
 
     @extend_schema_field(EnvoiResumeSerializer)
     def get_envoi(self, bc):

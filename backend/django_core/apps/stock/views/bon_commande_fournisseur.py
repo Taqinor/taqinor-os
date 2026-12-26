@@ -16,6 +16,7 @@ from ..openapi_helpers import (
     BINARY, DATE_OU_VIDE, ID_ENTIER, ID_OU_VIDE, INT, LISTE, P, PDF, STR, corps, detail_reponse,
 )
 from core.champs_stricts import MOTIF_NON_BLANC_SANS_NUL
+from core.dates import aujourd_hui_local
 from core.idempotency import IdempotentCreateMixin  # ACNC23
 from core.viewsets import CompanyScopedModelViewSet
 from apps.ventes.utils.references import create_with_reference
@@ -29,7 +30,7 @@ from ..trop_recu import (
     BcfRecevoirAvecNoteCorps, BcfRecuSerializer, lignes_trop_recu, note_reception)
 from ..envoi_fournisseur import (
     BcfSuiviSerializer, ConfirmerEnvoiCorps, EnvoyerEmailCorps, LienWhatsappCorps,
-    confirmer_relance, envoyer_courriel, noter, rejouer, tracer_envoi)
+    confirmer_relance, envoyer_courriel, noter, refus_de_relance, rejouer, texte_relance, tracer_envoi)
 from authentication.permissions import LectureDuModule, IsAdminRole, HasPermissionOrLegacy
 import logging
 
@@ -175,7 +176,9 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
         installations, import paresseux ; ne lève jamais)."""
         if bc.statut == BonCommandeFournisseur.Statut.BROUILLON:
             bc.statut = BonCommandeFournisseur.Statut.ENVOYE
-            bc.save(update_fields=['statut'])
+            # Envoyée sans date de commande : elle la reçoit (jour local).
+            bc.date_commande = bc.date_commande or aujourd_hui_local()
+            bc.save(update_fields=['statut', 'date_commande'])
             if bc.chantier_origine_id:
                 from apps.installations.services import (
                     avancer_materiel_commande_si_couvert,
@@ -186,10 +189,10 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
             return True
         return False
 
-    @extend_schema(request=LienWhatsappCorps, responses=corps(
+    @extend_schema(request=LienWhatsappCorps, responses={200: corps(
         'BcfWhatsappReponse', wa_link=serializers.CharField(), wa_url=serializers.CharField(),
         phone=serializers.CharField(), message=serializers.CharField(),
-        url=serializers.CharField(), statut=serializers.CharField()))
+        url=serializers.CharField(), statut=serializers.CharField()), 409: detail_reponse()})
     @action(detail=True, methods=['post'], url_path='whatsapp')
     def whatsapp(self, request, pk=None):
         """QS3 — Lien wa.me PRÊT à envoyer vers le FOURNISSEUR + lien tokenisé
@@ -202,6 +205,7 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
 
         Marque le BCF « envoyé » (idempotent, ne régresse jamais RECU/ANNULE),
         sauf avec ``{"marquer": false}`` : le lien est rendu, rien ne change.
+        ``relance: true`` : texte de relance sans prix ; 409 s'il n'y a rien à relancer.
         Le numéro vient de ``fournisseur.telephone``. 400 si aucun numéro."""
         from apps.ventes.utils.phone import normalize_phone_e164
         from apps.ventes.utils.whatsapp import build_wa_url
@@ -212,6 +216,9 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
         # Absent d'un formulaire, un booléen vaudrait « faux » : lu seulement
         # s'il est envoyé.
         marquer = 'marquer' not in request.data or saisie['marquer']
+        relance = saisie.get('relance')
+        if relance and (refus := refus_de_relance(bc)) is not None:
+            return refus
         # ASTK22 — même garde d'approbation que `envoyer` : aucune commande
         # non approuvée ne part chez le fournisseur.
         refus = self._refus_approbation(bc)
@@ -224,7 +231,7 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
                 status=status.HTTP_400_BAD_REQUEST)
         url, _token = bcf_share_url(bc, request)
         fournisseur_nom = bc.fournisseur.nom if bc.fournisseur_id else ''
-        message = (
+        message = texte_relance(bc) if relance else (
             f'Bonjour {fournisseur_nom},\n\n'
             f'Voici notre bon de commande {bc.reference}. '
             f'Vous pouvez le consulter ici : {url}\n\n'
@@ -272,7 +279,7 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
         renvoyer. Après un envoi au sort inconnu : 409, sauf ``renvoyer: true``.
 
         Body optionnel : ``to_email`` (défaut : email du fournisseur),
-        ``sujet``, ``corps``, ``renvoyer``."""
+        ``sujet``, ``corps``, ``renvoyer``, ``relance`` (texte de relance)."""
         bc = self.get_object()
         cle = self._idempotency_key(request)
         deja = rejouer(bc, cle, self._mark_bcf_envoye)
@@ -284,6 +291,8 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
         if refus is not None:
             return refus
         saisie = valider_corps(EnvoyerEmailCorps, request)
+        if saisie.get('relance') and (refus := refus_de_relance(bc)) is not None:
+            return refus
         to_email = ((saisie.get('to_email') or '').strip()
                     or (bc.fournisseur.email if bc.fournisseur_id else '')
                     or '')

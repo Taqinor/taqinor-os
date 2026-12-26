@@ -20,7 +20,9 @@ from apps.stock.models import (
     Fournisseur, GesteStock, LigneBonCommandeFournisseur,
     LigneGeste, PointAVerifier, PreparationChargement, PrixFournisseur, Produit, ProfilLieu,
     PropositionEcartee)
-from apps.stock.services import record_stock_movement
+from apps.stock.services import produits_a_reapprovisionner, record_stock_movement
+from apps.stock.utils.pdf_fournisseur import build_bcf_context
+from apps.ventes.utils.pdf import _render_html
 from authentication.models import Company, CustomUser as User
 from core.dates import aujourd_hui_local
 
@@ -386,3 +388,35 @@ class TestAujourdhuiDuStock(TestCase):
         self.assertEqual(corps['sections_en_erreur'], ['en_retard'])
         self.assertIsNone(corps['en_retard'])
         self.assertEqual(len(corps['livraisons']), 2)
+
+    def test_sans_tarif_le_fournisseur_habituel_sans_prix(self):
+        habituel = Fournisseur.objects.create(company=self.company, nom='Habituel')
+        vis = self._article('Vis', 'AJ-VIS', stock=0, seuil=3)
+        Produit.objects.filter(pk=vis.pk).update(fournisseur=habituel)
+        for nom, etat in (('Ferme', {'is_archived': True}), ('Bloque', {'statut': 'bloque_commandes'})):
+            ecarte = Fournisseur.objects.create(company=self.company, nom=nom, **etat)
+            produit = self._article(f'Clou {nom}', f'AJ-{nom}', stock=0, seuil=3)
+            Produit.objects.filter(pk=produit.pk).update(fournisseur=ecarte)
+            if 'statut' in etat:  # même avec un tarif, un fournisseur bloqué ne compte pas
+                PrixFournisseur.objects.create(
+                    company=self.company, produit=produit, fournisseur=ecarte, prix_achat='5')
+        section = self._lire()['a_commander']
+        groupes = {f['nom']: [a['produit_id'] for a in f['articles']] for f in section['fournisseurs']}
+        self.assertEqual(groupes, {'Atlas Solaire': [self.rail.pk], 'Habituel': [vis.pk]})
+        self.assertEqual(sorted(a['nom'] for a in section['sans_fournisseur']), ['Clou Bloque', 'Clou Ferme'])
+        besoin, = [b for b in produits_a_reapprovisionner(self.company) if b['produit_id'] == vis.pk]
+        self.assertEqual((besoin['fournisseur_id'], besoin['prix_achat']), (habituel.pk, None))
+
+        client = APIClient()
+        client.force_authenticate(user=User.objects.create_user(
+            username='aujourdhui-admin', password='x', company=self.company, role_legacy='admin'))
+        reponse = client.post('/api/django/stock/produits/generer-bcf-reappro/',
+                              {'fournisseur_id': habituel.pk}, format='json')
+        self.assertEqual(reponse.status_code, 201, reponse.content)
+        bon = BonCommandeFournisseur.objects.get(pk=reponse.json()['bon_commande_id'])
+        self.assertEqual(bon.fournisseur_id, habituel.pk)
+        ligne = bon.lignes.get(produit=vis)
+        self.assertEqual(ligne.prix_achat_unitaire, 0)  # à renseigner, pas le prix du catalogue
+        contexte = build_bcf_context(bon)
+        html = _render_html('bon_commande_fournisseur.html', contexte)
+        self.assertIn('prix à renseigner', html)
