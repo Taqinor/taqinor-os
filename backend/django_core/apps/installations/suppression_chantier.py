@@ -233,6 +233,20 @@ def effet_suppression_chantier(inst):
     return texte
 
 
+def _exiger_rien_a_bord(inst):
+    """Refuse tant qu'une camionnette porte du matériel pour ``inst`` : le
+    supprimer perdrait le « à rendre ». Aucun passe-outre."""
+    from apps.stock.bilan_chantier import bilans
+    from core.conflit_etat import ConflitEtat
+
+    a_bord = [f"{ligne['a_rendre']} × {ligne['produit'].nom}, {ligne['emplacement'].nom}"
+              for ligne in bilans(inst.company, [inst])[inst.pk] if ligne['a_rendre'] > 0]
+    if a_bord:
+        raise ConflitEtat({'detail': (
+            "Du matériel est encore dans une camionnette pour ce chantier "
+            f"({' ; '.join(a_bord)}) : rendez-le au dépôt avant de supprimer le chantier.")})
+
+
 def supprimer_chantier(inst, request, raison, supprimer):
     """Supprime ``inst`` par ``supprimer`` (le ``perform_destroy`` de la vue).
 
@@ -247,6 +261,7 @@ def supprimer_chantier(inst, request, raison, supprimer):
     from core import passe_outre
     from core.conflit_etat import ConflitEtat
 
+    _exiger_rien_a_bord(inst)
     effet = None
     if raison and passe_outre.est_directeur(getattr(request, 'user', None)):
         bloquantes = raisons_suppression_impossible(inst)

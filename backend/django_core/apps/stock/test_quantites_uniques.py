@@ -456,3 +456,30 @@ class SeuilsAReglerEtProposes(Base):
         self.api.patch(f'/api/django/stock/produits/{muet.pk}/', {'sans_seuil': True}, format='json')
         lus = dict(produits_queryset(self.company, self.user).values_list('pk', 'est_low_stock'))
         self.assertEqual((lus[bas.pk], lus[muet.pk]), (True, False))
+
+
+class MisDeCotePourUnChantierTests(Base):
+    """Le disponible lu pour un chantier retire aussi le « mis de côté » ; la
+    promesse du chantier lui-même n'est toujours pas retirée."""
+
+    def test_les_lectures_chantier_retirent_le_mis_de_cote(self):
+        from apps.installations.approvisionnement_lot import approvisionnements
+        from apps.installations.carte_chantier import comptes_materiel
+        from apps.installations.field_services import ensure_preparation
+        from apps.stock.services import compute_besoin_materiel
+
+        produit = self.article('Rail', stock=10, seuil=0, cote=4)
+        chantier = self.chantier(bom=[
+            {'produit_id': produit.pk, 'designation': 'Rail', 'quantite': 8}])
+        self.promettre(produit, 8, chantier)
+
+        besoin, = compute_besoin_materiel(chantier)
+        self.assertEqual((besoin['disponible'], besoin['manque']), (6, 2))
+        ligne, = approvisionnements(self.company, [chantier], {chantier.pk: None})[
+            chantier.pk]['lignes']
+        self.assertEqual((ligne['disponible'], ligne['manque']), (6, 2))
+        self.assertEqual(comptes_materiel([chantier])[chantier.pk]['manques'], 1)
+        intervention = Intervention.objects.create(
+            company=self.company, installation=chantier)
+        preparation = ensure_preparation(intervention)
+        self.assertEqual([li.quantite_manquante for li in preparation.materiel.all()], [2])
