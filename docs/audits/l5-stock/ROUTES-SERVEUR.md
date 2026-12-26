@@ -14,7 +14,7 @@ Préfixe : `/api/django/stock/`.
 | tous, « Enregistré · Annuler » | `POST gestes/<id>/annuler/`, `POST mouvements/<id>/annuler/` | `gestes_stock.json` | ASTK278 | lot 1 |
 | Main, « À vérifier » | `GET a-verifier/`, `POST a-verifier/<id>/regler/` | `points_a_verifier.json` | ASTK275 | lot 1 |
 | Mouvements | `GET journal/` | `journal_stock.json` | ASTK286 | lot 1 |
-| Produits, Fiche, TelProduit | `GET produits/` (filtre `etat`, tri `disponible`), `GET produits/compteurs/`, `GET produits/<id>/promis/` | `promis_et_compteurs.json` | ASTK271, 272, 288 | lot 1 |
+| Produits, Fiche, TelProduit | `GET produits/` (filtre `etat`, tri `disponible` et `urgence`), `GET produits/compteurs/`, `GET produits/<id>/promis/` | `promis_et_compteurs.json` | ASTK271, 272, 288 | lot 1 |
 | Fiche, « Libérer » | `POST /api/django/installations/chantiers/<id>/promesses/liberer/` et `…/reserver/` | `promesses_chantier.json` (installations) | ASTK290 | lot 1 |
 | Fiche, Numero, TelProduit | `GET /api/django/installations/series-entrepot/?produit=` | `series_d_un_article.json` (installations) | ASTK290 | servi ; deux noms en plus au lot 1 |
 | Fiche, prix | `GET produits/<id>/`, clé `cout_moyen` (absente sans `prix_achat_voir`) | à écrire | lot 1 | lot 1 |
