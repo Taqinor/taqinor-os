@@ -25,7 +25,7 @@ export default function AccueilTelephone() {
           <button type="button" className="st-bouton st-bouton--contour" onClick={relire}>Réessayer</button>
         </div>
       ) : null}
-      {donnees ? <Corps donnees={donnees} /> : null}
+      {donnees ? <Corps donnees={donnees} relire={relire} /> : null}
     </div>
   )
 }

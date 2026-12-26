@@ -9,7 +9,6 @@ import api from '../../../api/axios'
 import AccueilTelephone from './AccueilTelephone'
 import AUJOURDHUI from '../../../../../backend/django_core/apps/stock/contract_samples/aujourdhui_stock.json'
 import A_CHARGER from '../../../../../backend/django_core/apps/stock/contract_samples/a_charger.json'
-import DEMANDES from '../../../../../backend/django_core/apps/installations/contract_samples/demande_achat.json'
 
 const serveur = AUJOURDHUI.exemple
 const technicien = {
@@ -19,8 +18,8 @@ const technicien = {
   a_charger: serveur.a_charger.slice(0, 1),
 }
 
-const servir = (aujourdhui, demandes = { ...DEMANDES.exemple, results: [] }) => api.get.mockImplementation((url) => (
-  Promise.resolve({ data: { '/stock/aujourdhui/': aujourdhui, '/stock/gestes/a-charger/': A_CHARGER.exemple }[url] ?? demandes })
+const servir = (aujourdhui) => api.get.mockImplementation((url) => (
+  Promise.resolve({ data: { '/stock/aujourdhui/': aujourdhui, '/stock/gestes/a-charger/': A_CHARGER.exemple }[url] })
 ))
 const monter = (prenom = 'Omar') => render(
   <Provider store={configureStore({ reducer: { auth: () => ({ user: { id: 3, first_name: prenom } }) } })}>
@@ -45,7 +44,7 @@ describe('AccueilTelephone — magasinier', () => {
     expect(dore[0]).toHaveAttribute('href', '/stock/recevoir?commande=31')
     expect(screen.getByRole('link', { name: /Compter/ })).toHaveTextContent('9 sur 12')
     expect(screen.getByRole('link', { name: 'Scanner' })).toHaveAttribute('href', '/stock/chercher?scan=1')
-    expect(liste).toHaveTextContent('Il manque 1 Coffret AC 63 A, pas commandé.')
+    expect(liste).toHaveTextContent('Il manque 1 coffret AC 63 A, pas commandé.')
     expect(liste).toHaveTextContent('Au plus tôt mercredi 30, le jour de la pose.')
   })
 
@@ -87,7 +86,7 @@ describe('AccueilTelephone — technicien', () => {
   it('liste les articles du chantier de la carte, et propose de réessayer en panne', async () => {
     servir(technicien)
     monter('Youssef')
-    expect(await screen.findByText('10 × Panneau Jinko Tiger Neo 710 Wc')).toBeInTheDocument()
+    expect(await screen.findByText('10 × Jinko 710 Wc')).toBeInTheDocument()
     const [pret, attente] = document.querySelectorAll('.st-at-carte li')
     expect(pret).toHaveTextContent('Prêt')
     expect(attente).toHaveTextContent('Pas encore')
@@ -96,7 +95,7 @@ describe('AccueilTelephone — technicien', () => {
 
   it('la liste en panne propose de réessayer', async () => {
     api.get.mockImplementation((url) => (url === '/stock/gestes/a-charger/' ? Promise.reject(new Error('coupé'))
-      : Promise.resolve({ data: url === '/stock/aujourdhui/' ? technicien : { ...DEMANDES.exemple, results: [] } })))
+      : Promise.resolve({ data: technicien })))
     monter('Youssef')
     expect(await screen.findByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
   })
@@ -106,8 +105,8 @@ describe('AccueilTelephone — technicien', () => {
     monter('Youssef')
     expect(await screen.findByRole('heading', { name: 'Boulangerie Nour' })).toBeInTheDocument()
     expect(screen.getByText('Dépannage : rien à charger.')).toBeInTheDocument()
-    expect(screen.getByText('Votre demande : 1 Coffret AC 63 A')).toBeInTheDocument()
-    expect(screen.getByText(/Pour Boulangerie Nour/)).toHaveTextContent('reçue par le bureau.')
+    expect(screen.getByRole('link', { name: /Votre demande : 1 coffret AC 63 A/ })).toHaveAttribute('href', '/stock/produits/21')
+    expect(screen.getByText(/Pour Boulangerie Nour/)).toHaveTextContent('reçue par le bureau, pas encore commandé.')
   })
 
   it('sans `droits.demander_au_bureau`, aucun bouton « Demander au bureau »', async () => {
@@ -117,22 +116,76 @@ describe('AccueilTelephone — technicien', () => {
     expect(screen.queryByRole('button', { name: /Demander/ })).toBeNull()
   })
 
-  it('envoie la demande, sa ligne puis la soumet ; un refus reste affiché', async () => {
-    servir(technicien, DEMANDES.exemple)
+  const demander = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: /Demander/ }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Ce qui manque, et combien' }), { target: { value: '1 coffret AC' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Envoyer au bureau' }))
+  }
+
+  it('envoie la demande en UN appel avec sa clé ; un refus reste, la clé aussi', async () => {
+    servir(technicien)
     api.request.mockRejectedValueOnce({ response: { status: 403, data: { detail: 'Réservé au bureau.' } } })
     monter('Youssef')
-    fireEvent.click(await screen.findByRole('button', { name: /Demander/ }))
-    fireEvent.change(screen.getByRole('textbox', { name: 'Ce qui manque' }), { target: { value: 'Coffret AC' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Envoyer au bureau' }))
+    await demander()
     expect(await screen.findByRole('alert')).toHaveTextContent('Réservé au bureau.')
-    api.request.mockResolvedValue({ data: { id: 7 } })
+    api.request.mockResolvedValue({ data: {} })
     fireEvent.click(screen.getByRole('button', { name: 'Envoyer au bureau' }))
     await screen.findByText('Demande envoyée au bureau.')
-    expect(api.request.mock.calls.slice(1).map(([c]) => [c.url, c.data])).toEqual([
-      ['/installations/demandes-achat/', { objet: 'Coffret AC', chantier: 41 }],
-      ['/installations/demandes-achat-lignes/', { demande: 7, designation: 'Coffret AC', quantite: '1' }],
-      ['/installations/demandes-achat/7/soumettre/', {}],
-    ])
-    expect(api.request.mock.calls[1][0].headers['Idempotency-Key']).toBeTruthy()
+    const appels = api.request.mock.calls.map(([c]) => c)
+    expect(appels.map((c) => [c.url, c.data])).toEqual(
+      Array(2).fill(['/installations/demandes-achat/demander/', { installation: 41, texte: '1 coffret AC' }]))
+    expect(appels[0].headers['Idempotency-Key']).toBe(appels[1].headers['Idempotency-Key'])
+    // `aujourdhui/` est relu : « Votre demande » ne reste pas sur l'ancienne.
+    expect(api.get.mock.calls.filter(([u]) => u === '/stock/aujourdhui/')).toHaveLength(2)
+  })
+
+  it('en panne, dit que la demande est gardée sur le téléphone', async () => {
+    servir(technicien)
+    api.request.mockRejectedValue({ response: { status: 503, data: {} } })
+    monter('Youssef')
+    await demander()
+    expect(await screen.findByText(/Gardé sur le téléphone : la demande/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Envoyer au bureau' })).toBeNull()
+  })
+
+  it('garde la pose d’hier non chargée, dite en retard', async () => {
+    const [villa] = technicien.a_charger
+    servir({ ...technicien, a_charger: [{ ...villa, installation: { ...villa.installation, date_pose: '2026-12-27' } }] })
+    monter('Youssef')
+    expect(await screen.findByText('En retard, pose hier')).toBeInTheDocument()
+    expect(document.querySelector('.st-bouton--or')).toHaveAttribute('href', '/stock/charger?chantier=41')
+  })
+
+  it('dit les unités de la demande et tous ses articles', async () => {
+    const [d] = technicien.demandes
+    const cable = { produit_id: 8, nom: 'Câble solaire 6 mm²', quantite: 40, unite: 'm' }
+    servir({ ...technicien, demandes: [{ ...d, articles: [...d.articles, cable] }] })
+    monter('Youssef')
+    expect(await screen.findByText('Votre demande : 1 coffret AC 63 A, 40 m de câble solaire 6 mm²')).toBeInTheDocument()
+  })
+})
+
+describe('AccueilTelephone — phrases et liens du magasinier', () => {
+  const art = (produit_id, nom, reste, unite = 'u') => ({ produit_id, nom, reste, unite })
+
+  it('nomme l’article et non son dessin, avec son unité', async () => {
+    const [livraison] = serveur.livraisons
+    servir({ ...serveur, livraisons: [{ ...livraison, articles: [
+      art(1, 'Disjoncteur 16 A', 10), art(2, 'Parafoudre DC', 3), art(3, 'Vis inox', 200), art(4, 'Rail alu', 12, 'm'),
+    ] }] })
+    monter()
+    expect(await screen.findByText("Aujourd'hui · 10 disjoncteurs, 3 parafoudres, 200 × Vis inox, 12 m · Rail alu")).toBeInTheDocument()
+  })
+
+  it('dit toutes les lignes qui manquent ; pompe en retard et chantier bloqué mènent à la fiche', async () => {
+    const [villa, riad] = serveur.a_charger
+    const cable = { produit_id: 8, nom: 'Câble solaire', quantite: 440, unite: 'm', commande: 'non', au_plus_tot: null }
+    servir({ ...serveur, a_charger: [villa, { ...riad, manque: [...riad.manque, cable] }] })
+    monter()
+    const liste = await screen.findByRole('region', { name: 'À faire, par urgence' })
+    expect(within(liste).getByRole('link', { name: /Riad Fassi/ })).toHaveTextContent(
+      'Il manque 1 coffret AC 63 A, pas commandé ; 440 m de câble solaire, pas commandé.')
+    expect(within(liste).getByRole('link', { name: /Riad Fassi/ })).toHaveAttribute('href', '/stock/produits/21')
+    expect(within(liste).getByRole('link', { name: /En retard de 4 jours/ })).toHaveAttribute('href', '/stock/produits/16')
   })
 })

@@ -1,14 +1,11 @@
 import Icone from '../../dessin/Icone'
 import Vignette from '../../dessin/Vignette'
 import { genreArticle } from '../../dessin/genreArticle'
-import { quantite } from '../../commun/mots'
-import { nomDe, nombre } from './phrases'
+import { nombreDe, quantite } from '../../commun/mots'
+import { nombre } from './phrases'
 
 /* Les articles du chantier de la carte (`gestes/a-charger/`) : prêt, pas encore, chargé ou manquant. */
-const libelle = (l) => {
-  const q = quantite(nombre(l.quantite) || l.besoin, l.unite)
-  return String(l.unite) === 'm' ? `${q} · ${nomDe(l)}` : `${q} × ${nomDe(l)}`
-}
+const libelle = (l) => nombreDe(nombre(l.quantite) || l.besoin, l)
 
 function etatDe(l) {
   if (nombre(l.manque) > 0) return { cle: 'manque', icone: 'alerte', mot: `Manque ${quantite(l.manque, l.unite)}` }

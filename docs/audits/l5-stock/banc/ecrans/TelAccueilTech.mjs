@@ -2,15 +2,6 @@
 export default {
   url: '/stock/aujourdhui', qui: 'youssef',
   reponse: (chemin) => {
-    if (chemin === '/installations/demandes-achat/') {
-      return {
-        count: 1, next: null, previous: null, peut_creer: true,
-        results: [{
-          id: 8, reference: 'DA-202612-0008', objet: 'Coffret AC', chantier: 45, statut: 'soumise', created_by: 3,
-          lignes: [{ id: 9, produit: 6, designation: 'coffret AC', quantite: '1.00' }],
-        }],
-      }
-    }
     if (chemin === '/stock/gestes/a-charger/') {
       const ligne = (produit_id, nom_court, quantite, pret, unite = 'u') => ({ produit_id, nom: nom_court, nom_court, unite, besoin: quantite, deja_charge: 0, quantite, manque: 0, pret })
       return {
@@ -33,7 +24,7 @@ export default {
       }],
       a_rendre: [], a_commander: null, comptages: null, a_verifier: null, sections_en_erreur: [],
       demandes: [{
-        id: 8, installation_id: 45, chantier: 'Boulangerie Nour', equipe: 'Youssef',
+        id: 8, installation_id: 45, chantier: 'Boulangerie Nour', equipe: 'Youssef', statut: 'soumise',
         articles: [{ produit_id: 6, nom: 'Coffret AC 63 A', nom_court: 'coffret AC', quantite: 1, unite: 'u' }], deja_compris: true,
       }],
       sans_chargement: [{ installation_id: 45, nom: 'Boulangerie Nour', ville: null, equipe: 'Youssef', genre: 'Dépannage' }],

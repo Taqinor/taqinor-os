@@ -9,14 +9,16 @@ import useLecture from '../../commun/useLecture'
 import { EtatLecture } from '../../commun/Pieces'
 import ListeCharger from './ListeCharger'
 import Recherche from './Recherche'
-import { FormulaireDemande, VotreDemande } from './Demande'
-import { useDemandes } from './useDemandes'
+import VotreDemande from './Demande'
+import DemanderAuBureau, { ResultatDemande } from '../../commun/demanderAuBureau'
 import {
   libelleCharger, majQuand, manques, nombre, phraseManque, quand, versCharger, versRendre,
 } from './phrases'
 
 function Carte({ chantier: c, genere, nuit, to }) {
-  const aujourdhui = quand(c.installation.date_pose, genere) === "aujourd'hui"
+  const date = c.installation.date_pose
+  const aujourdhui = quand(date, genere) === "aujourd'hui"
+  const enRetard = date < genere.slice(0, 10)
   const manque = manques(c)
   // La liste article par article n'est lue que pour la carte à charger.
   const id = c.installation.id
@@ -28,8 +30,8 @@ function Carte({ chantier: c, genere, nuit, to }) {
   const contenu = (
     <>
       <p className="st-at-carte__jour">
-        {aujourdhui ? majQuand(c.installation.date_pose, genere)
-          : `Demain, ${quand(c.installation.date_pose, genere, { relatif: false })}`}
+        {enRetard ? `En retard, pose ${quand(date, genere)}` : aujourdhui ? majQuand(date, genere)
+          : `Demain, ${quand(date, genere, { relatif: false })}`}
       </p>
       <h2>{[c.installation.nom, c.installation.ville].filter(Boolean).join(', ')}</h2>
       {c.charge ? <p>Tout est chargé.</p> : (
@@ -58,30 +60,32 @@ function Carte({ chantier: c, genere, nuit, to }) {
 }
 
 /* Le technicien : SES chantiers d'aujourd'hui et de demain. Aucun fournisseur, aucune livraison, aucun prix. */
-export default function Technicien({ donnees }) {
+export default function Technicien({ donnees, relire }) {
   const { droits, genere_le: genere } = donnees
   const [formulaire, setFormulaire] = useState(false)
-  const [envoyee, setEnvoyee] = useState(false)
+  const [envoyee, setEnvoyee] = useState(null)
   const chargements = donnees.a_charger ?? []
   const proches = [...chargements]
-    .filter((c) => ["aujourd'hui", 'demain'].includes(quand(c.installation.date_pose, genere)))
+    // Une pose passée pas encore chargée reste là, dite en retard.
+    .filter((c) => ["aujourd'hui", 'demain'].includes(quand(c.installation.date_pose, genere))
+      || (!c.charge && c.installation.date_pose < genere.slice(0, 10)))
     .sort((a, b) => String(a.installation.date_pose).localeCompare(String(b.installation.date_pose)))
   const cible = droits.charger ? proches.find((c) => !c.charge) : null
   const retour = droits.charger ? donnees.a_rendre?.[0] : null
   const sansChargement = donnees.sans_chargement ?? []
-  const peutDemander = droits.demander_au_bureau === true
   const chantiers = [
     ...sansChargement.map((s) => ({ id: s.installation_id, nom: s.nom })),
     ...chargements.map((c) => ({ id: c.installation.id, nom: c.installation.nom })),
     ...(donnees.a_rendre ?? []).map((r) => ({ id: r.installation_id, nom: r.nom })),
   ].filter((c, i, tous) => tous.findIndex((x) => x.id === c.id) === i)
-  const { demande, relire } = useDemandes(donnees.demandes, chantiers)
+  // Le serveur exige un des chantiers du technicien : sans chantier, pas de bouton.
+  const peutDemander = droits.demander_au_bureau === true && chantiers.length > 0
 
   if (formulaire) {
     return (
-      <FormulaireDemande chantiers={chantiers} initial={(cible ?? proches[0])?.installation.id}
+      <DemanderAuBureau chantiers={chantiers} initial={(cible ?? proches[0])?.installation.id}
         onAnnuler={() => setFormulaire(false)}
-        onEnvoyee={() => { setFormulaire(false); setEnvoyee(true); relire() }} />
+        onEnvoyee={(etat) => { setFormulaire(false); setEnvoyee(etat); relire() }} />
     )
   }
   return (
@@ -106,14 +110,14 @@ export default function Technicien({ donnees }) {
             <Link to={versRendre(donnees.a_rendre?.[0])}><Icone nom="depot" taille={23} trait={1.9} />Rendre</Link>
           ) : null}
           {peutDemander ? (
-            <button type="button" onClick={() => { setEnvoyee(false); setFormulaire(true) }}>
+            <button type="button" onClick={() => { setEnvoyee(null); setFormulaire(true) }}>
               <Icone nom="message" taille={23} trait={1.9} /><span>Demander <br />au bureau</span>
             </button>
           ) : null}
         </div>
       ) : null}
-      {envoyee ? <p className="st-at-merci" role="status">Demande envoyée au bureau.</p> : null}
-      <VotreDemande demande={demande} />
+      <ResultatDemande etat={envoyee} />
+      {(donnees.demandes ?? []).map((d) => <VotreDemande key={d.id} demande={d} />)}
       {cible ? <Link className="st-bouton st-bouton--or st-at-or" to={versCharger(cible)}>{libelleCharger(cible)}</Link>
         : retour ? <Link className="st-bouton st-bouton--or st-at-or" to={versRendre(retour)}>Rendre du matériel</Link> : null}
     </>

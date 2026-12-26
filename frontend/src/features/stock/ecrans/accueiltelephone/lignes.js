@@ -1,8 +1,10 @@
 import { genreArticle } from '../../dessin/genreArticle'
-import { compte, quantite } from '../../commun/mots'
+import { compte, nomCourt, quantite } from '../../commun/mots'
 import {
-  majQuand, manques, nomDe, nombre, partiesManque, quand, quandArrive, resume, versCharger, versRendre,
+  majQuand, manques, nombre, partiesManque, quand, quandArrive, resume, versCharger, versRendre,
 } from './phrases'
+
+const fiche = (a) => (a?.produit_id ? `/stock/produits/${a.produit_id}` : null)
 
 /* « À faire, par urgence » : retard, livraisons, chargements prêts, retours, puis ce qui manque.
    `or` = le bouton doré que ce compte peut faire depuis cette ligne (sinon absent). */
@@ -11,9 +13,10 @@ export function lignesDuJour(d) {
   const retards = (d.en_retard ?? []).map((c) => ({
     cle: `retard-${c.bon_commande_id}`,
     genre: genreArticle(c.articles?.[0]),
-    titre: c.articles?.length === 1 ? nomDe(c.articles[0]) : `Commande ${c.fournisseur}`,
+    titre: c.articles?.length === 1 ? nomCourt(c.articles[0]) : `Commande ${c.fournisseur}`,
     alerte: `En retard de ${compte(c.jours_de_retard, 'jour')}`,
     suite: droits.commander ? null : 'au bureau de relancer',
+    to: fiche(c.articles?.[0]),
   }))
   const auj = genere?.slice(0, 10)
   const livraisons = (d.livraisons ?? []).filter((c) => !c.date_prevue || c.date_prevue <= auj).map((c) => {
@@ -35,14 +38,15 @@ export function lignesDuJour(d) {
   for (const c of chantiers) {
     const titre = `Charger ${c.installation.nom}`
     const manque = manques(c)
-    const proche = ["aujourd'hui", 'demain'].includes(pose(c))
-    const to = droits.charger && (manque.length === 0 || proche) ? versCharger(c) : null
-    const commun = { cle: `charger-${c.installation.id}`, to, or: to ? titre : null }
+    const date = c.installation.date_pose
+    const proche = date <= auj || ["aujourd'hui", 'demain'].includes(pose(c))
+    const charger = droits.charger && (manque.length === 0 || proche) ? versCharger(c) : null
+    const commun = { cle: `charger-${c.installation.id}`, to: charger, or: charger ? titre : null }
     if (manque.length) {
+      const { fort, suite } = partiesManque(manque)
       bloques.push({
-        ...commun, genre: genreArticle(manque[0]), titre: c.installation.nom,
-        alerte: partiesManque(manque[0]).fort, complement: partiesManque(manque[0]).suite, sansIcone: true,
-        suite: quandArrive(manque[0], c.installation.date_pose, genere),
+        ...commun, to: charger ?? fiche(manque[0]), genre: genreArticle(manque[0]), titre: c.installation.nom,
+        alerte: fort, complement: suite, sansIcone: true, suite: quandArrive(manque, date, genere),
       })
     } else {
       prets.push({
