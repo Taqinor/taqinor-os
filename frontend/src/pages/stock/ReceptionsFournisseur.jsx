@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { PackageCheck, Plus, ReceiptText, Tags,
 } from 'lucide-react'
 import stockApi from '../../api/stockApi'
@@ -54,8 +55,8 @@ const fmtDateFR = (iso) => {
 const resteLigne = (l) => Math.max((Number(l.quantite) || 0) - (Number(l.quantite_recue) || 0), 0)
 
 // ── Modal : nouvelle réception depuis un BCF non entièrement reçu ────────────
-export function NouvelleReception({ bonsRecevables, onClose, onSaved }) {
-  const [bonId, setBonId] = useState('')
+export function NouvelleReception({ bonsRecevables, bonInitial = '', onClose, onSaved }) {
+  const [bonId, setBonId] = useState(bonInitial)
   const [bon, setBon] = useState(null)
   // EZ10 — la date valait '' : il fallait la saisir alors que la reception
   // se fait, dans la quasi-totalite des cas, LE JOUR MEME. Defaut = aujourd'hui
@@ -519,6 +520,10 @@ export default function ReceptionsFournisseur() {
   const [bons, setBons] = useState([])
   const [selected, setSelected] = useState(null)
   const [creating, setCreating] = useState(false)
+  // Stock L5 — « Recevoir » d'un écran du module : `?commande=<id>` ouvre la réception de cette commande.
+  const [parametres, setParametres] = useSearchParams()
+  const commande = parametres.get('commande')
+  const [bonsLus, setBonsLus] = useState(false)
 
   const reload = () => {
     fetchAllPages((page) => stockApi.getReceptionsFournisseur({ ordering: '-date_creation', page }).then((r) => r.data), { concurrency: 3 })
@@ -530,7 +535,7 @@ export default function ReceptionsFournisseur() {
   useEffect(() => {
     reload()
     fetchAllPages((page) => stockApi.getBonsCommandeFournisseur({ page }).then((r) => r.data), { concurrency: 3 })
-      .then((rows) => setBons(Array.isArray(rows) ? rows : (rows?.results ?? [])))
+      .then((rows) => { setBons(Array.isArray(rows) ? rows : (rows?.results ?? [])); setBonsLus(true) })
       .catch(() => {})
   }, [])
 
@@ -538,6 +543,9 @@ export default function ReceptionsFournisseur() {
   const bonsRecevables = useMemo(
     () => bons.filter((b) => b.statut === 'envoye' && !b.est_entierement_recu),
     [bons])
+
+  const demandee = commande ? bonsRecevables.find((b) => String(b.id) === commande) : null
+  const fermer = () => { setCreating(false); if (commande) setParametres({}, { replace: true }) }
 
   const openReception = async (r) => {
     try {
@@ -610,9 +618,10 @@ export default function ReceptionsFournisseur() {
         aria-label="Réceptions fournisseur"
       />
 
-      {creating && (
-        <NouvelleReception bonsRecevables={bonsRecevables}
-                           onClose={() => setCreating(false)} onSaved={onSaved} />
+      {commande && bonsLus && !demandee && <p role="status" className="text-sm">Cette commande n’a rien à recevoir pour l’instant.</p>}
+      {(creating || (demandee && peutReceptionner)) && (
+        <NouvelleReception bonsRecevables={bonsRecevables} bonInitial={demandee ? String(demandee.id) : ''}
+                           onClose={fermer} onSaved={onSaved} />
       )}
       {selected && (
         <ReceptionDetail reception={selected}

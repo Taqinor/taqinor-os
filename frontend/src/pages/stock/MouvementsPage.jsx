@@ -18,6 +18,7 @@ import {
 } from '../../ui'
 import { OptionsProduits } from './ComposantsStock'
 import { useHasPermission, useIsAdminOrResponsable } from '../../hooks/useHasPermission'
+import usePeutEcrireStock from './usePeutEcrireStock'
 // APX24 — en-tête UNIQUE de l'app (VX28) + accent de la famille inventaire :
 // les 15 écrans Stock parlaient chacun leur propre idiome d'en-tête.
 import { PageHeader } from '../../ui/PageHeader'
@@ -44,6 +45,7 @@ const TYPE_META = {
   sortie:     { label: 'Sortie',     tone: 'danger' },
   ajustement: { label: 'Ajustement', tone: 'warning' },
   transfert:  { label: 'Transfert',  tone: 'info' },
+  rebut:      { label: 'Casse',      tone: 'danger' },
 }
 
 const TABS = [
@@ -57,15 +59,15 @@ const TABS = [
 export default function MouvementsPage() {
   const dispatch = useDispatch()
   const { mouvements, produits, loading, error } = useSelector(s => s.stock)
-  // ARC47 — gating via le hook partagé. Rôle fin : la permission stock_mouvement
-  // décide ; comptes hérités : repli par palier. `hasFinePermissions` (présence
-  // de codes ERP, PAS un droit) choisit la branche ; hooks inconditionnels.
+  // ARC47 — gating via le hook partagé. Rôle fin : la permission décide ;
+  // comptes hérités : repli par palier. `hasFinePermissions` (présence de codes
+  // ERP, PAS un droit) choisit la branche ; hooks inconditionnels.
   const hasFinePermissions = useSelector(s => (s.auth.permissions || []).length > 0)
   // VX81 — nom d'export horodaté, société incluse quand connue.
   const societe = useSelector(s => s.parametres?.profile?.nom)
-  const canPostViaPerm = useHasPermission('stock_mouvement')
   const canPostViaRole = useIsAdminOrResponsable()
-  const canPostMouvement = hasFinePermissions ? canPostViaPerm : canPostViaRole
+  // ASTK283 — saisir un mouvement libre est réservé au magasin, comme le serveur.
+  const canPostMouvement = usePeutEcrireStock('stock_magasin')
   // ADRG24 — les exports serveur (liste, pivot) exigent `stock_export` (ASEC70/88).
   const canExportViaPerm = useHasPermission('stock_export')
   const canExport = hasFinePermissions ? canExportViaPerm : canPostViaRole
@@ -218,8 +220,9 @@ export default function MouvementsPage() {
     {
       id: 'type', header: 'Type', width: 130, searchable: false,
       accessor: (m) => m.type_mouvement,
-      cell: (v) => {
-        const meta = TYPE_META[v] ?? TYPE_META.entree
+      cell: (v, m) => {
+        // Un genre inconnu ne se déguise jamais en « Entrée » : on écrit ce que le serveur en dit.
+        const meta = TYPE_META[v] ?? { label: m?.type_mouvement_display || v, tone: 'neutral' }
         return <Badge tone={meta.tone}>{meta.label}</Badge>
       },
     },

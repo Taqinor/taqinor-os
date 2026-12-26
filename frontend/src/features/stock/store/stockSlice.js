@@ -29,7 +29,7 @@ export const fetchProduits = createCancellableThunk('stock/fetchProduits', (_, {
   dedupeInFlight('stock/fetchProduits', () =>
     fetchAllPages((page, { page_size: pageSize } = {}) => stockApi.getProduits({ page, page_size: pageSize }, { signal }).then((r) => r.data), { concurrency: 20 })
       .then((results) => ({ results })),
-  ),
+  signal),
 )
 
 export const createProduit = createAsyncThunk('stock/createProduit', async (data, { rejectWithValue }) => {

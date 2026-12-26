@@ -630,7 +630,7 @@ for qs in (BonCommandeFournisseur.objects.filter(fournisseur_id__in=${J([ids.arc
   expect(items.length, 'le produit sous seuil est suggéré').toBe(1)
   expect([items[0].fournisseur_id, items[0].prix_achat], 'API : fournisseur actif à 100 (jamais l\'archivé à 80)').toEqual([ids.act, '100.00'])
   // Écran : /stock › Pilotage › « Suggestions de réapprovisionnement » puis « Générer un BCF (brouillon) » (sans choisir de fournisseur).
-  await page.goto('/stock')
+  await page.goto('/stock/catalogue')
   const ligne = page.getByRole('row').filter({ hasText: nomP })
   await expect(ligne, 'la ligne du produit sous seuil').toBeVisible({ timeout: 60_000 })
   await expect(ligne, 'la ligne montre le fournisseur actif').toContainText(nomActif)

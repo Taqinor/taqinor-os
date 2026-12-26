@@ -116,7 +116,7 @@ sortie(dict(a=Produit.objects.filter(pk=${ids.a}).exists(), mvts=MouvementStock.
     // When (écran) : /stock › Archivés › Supprimer sur le produit A, saisie du SKU, « Supprimer définitivement ».
     const p = await ecran(page, suivi, testInfo, nom)
     suivi.attendre(/\/stock\/produits\/\d+\/force-delete\/$/, 409)
-    await p.goto('/stock')
+    await p.goto('/stock/catalogue')
     await p.getByRole('button', { name: /^Archivés/ }).first().click({ timeout: 60_000 })
     const ligne = (n) => p.getByRole('row').filter({ hasText: n })
     await expect(ligne(nomA), 'produit A listé dans « Produits archivés »').toBeVisible({ timeout: 60_000 })

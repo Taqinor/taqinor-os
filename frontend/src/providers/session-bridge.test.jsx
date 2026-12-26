@@ -114,6 +114,14 @@ describe('session-bridge — emitAuthLogout', () => {
 // Correctif « modale Session expirée sur page publique » — une session ne peut
 // EXPIRER que si elle a EXISTÉ. `emitSessionExpired` interroge la source de
 // vérité branchée par `store/index.js` (`auth.isAuthenticated`) avant d'émettre.
+describe('session-bridge — Stock L5 achats', () => {
+  it('la déconnexion vide les clés stock-l5.achats.*', () => {
+    window.localStorage.setItem('stock-l5.achats.brouillons', '{"7":{"reference":"CF-0090"}}')
+    emitAuthLogout()
+    expect(window.localStorage.getItem('stock-l5.achats.brouillons')).toBeNull()
+  })
+})
+
 describe('session-bridge — emitSessionExpired exige une session préalable', () => {
   afterEach(() => { brancherSourceDeSession(null) })
 

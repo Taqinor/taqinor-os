@@ -31,6 +31,7 @@ vi.mock('../../api/stockApi', () => ({
     getSuggestionsConsolidationBcf: vi.fn(() => Promise.resolve({ data: [] })),
     getReceptionsFournisseur: vi.fn(),
     getReceptionFournisseur: vi.fn(),
+    getBonCommandeFournisseur: vi.fn(),
     getFacturesFournisseur: vi.fn(),
     getFactureFournisseur: vi.fn(),
     acomptesFournisseurOuverts: vi.fn(() => Promise.resolve({ data: [] })),
@@ -81,10 +82,10 @@ function makeStore(auth) {
   })
 }
 
-function renderAvec(auth, ui) {
+function renderAvec(auth, ui, adresse = '/') {
   return render(
     <Provider store={makeStore(auth)}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[adresse]}>
         <ThemeProvider>{ui}</ThemeProvider>
       </MemoryRouter>
     </Provider>,
@@ -181,6 +182,23 @@ describe('ASTK21 — réceptions, factures, retours', () => {
     expect(await screen.findByRole('button', { name: /Nouvelle réception/ })).toBeInTheDocument()
     await userEvent.click((await screen.findAllByText('REC-2026-10-0003'))[0])
     expect(await screen.findByRole('button', { name: /Confirmer/ })).toBeInTheDocument()
+  })
+
+  it.each([
+    ['technicien responsable : la réception de la commande demandée s’ouvre', TECHNICIEN, '5', true],
+    ['commercial : elle ne s’ouvre pas', COMMERCIAL, '5', false],
+    ['commande sans rien à recevoir : c’est dit', TECHNICIEN, '6', false],
+  ])('`?commande=` (Stock L5), %s', async (_, auth, id, ouverte) => {
+    stockApi.getReceptionsFournisseur.mockResolvedValue({ data: [reception] })
+    stockApi.getBonsCommandeFournisseur.mockResolvedValue({ data: [{ id: 5, reference: 'CF-5', statut: 'envoye' }] })
+    stockApi.getBonCommandeFournisseur.mockResolvedValue({ data: { id: 5, lignes: [{ id: 11, produit_nom: 'Onduleur neuf', quantite: 3, quantite_recue: 0 }] } })
+    renderAvec(auth, <ReceptionsFournisseur />, `/stock/receptions-fournisseur?commande=${id}`)
+    if (ouverte) expect(await screen.findByText('Onduleur neuf')).toBeInTheDocument()
+    else {
+      await screen.findAllByText('REC-2026-10-0003')
+      expect(screen.queryByRole('dialog')).toBeNull()
+    }
+    if (id === '6') expect(await screen.findByText(/n’a rien à recevoir/)).toBeInTheDocument()
   })
 
   it('commercial sans payer : ni Nouvelle facture ni paiement', async () => {

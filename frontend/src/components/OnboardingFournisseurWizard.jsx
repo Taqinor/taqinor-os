@@ -179,12 +179,13 @@ export default function OnboardingFournisseurWizard({ fournisseur }) {
             ['ICE', fournisseur?.ice],
             ['Identifiant fiscal', fournisseur?.identifiant_fiscal],
             ['Registre du commerce', fournisseur?.rc],
-            ['RIB', fournisseur?.rib],
-          ].map(([label, valeur]) => (
+            // `rib` absent : le compte n'a pas le droit de le lire ; vide : il manque.
+            ['RIB', fournisseur?.rib, fournisseur?.rib === undefined ? 'réservé aux achats' : 'manquant'],
+          ].map(([label, valeur, vide = 'non renseigné']) => (
             <div key={label} className="flex flex-col">
               <dt className="text-xs text-muted-foreground">{label}</dt>
               <dd className={valeur ? '' : 'italic text-muted-foreground'}>
-                {valeur || 'non renseigné'}
+                {valeur || vide}
               </dd>
             </div>
           ))}

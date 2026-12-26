@@ -1071,7 +1071,7 @@ for pk in ${J(prods)}:
   const { p } = await ecran(page, suivi, testInfo, nom)
   const ligne = (n) => p.getByRole('row').filter({ hasText: `AERR33 ${m} P${n}` })
   const chercher = () => p.getByPlaceholder('Chercher partout…').fill(`AERR33 ${m}`, { timeout: 60_000 })
-  await p.goto('/stock')
+  await p.goto('/stock/catalogue')
   await chercher()
   for (const n of [1, 2, 3]) await expect(ligne(n), `produit P${n} affiché`).toBeVisible({ timeout: 60_000 })
   await ligne(1).getByRole('button', { name: "Plus d'actions sur la ligne" }).click()
