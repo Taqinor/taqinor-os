@@ -18,7 +18,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, TransactionTestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -420,3 +420,205 @@ class TestFriseDUnNumero(Xstk7Base):
         autre = _company('xstk7-voisine')
         voisin = _api(_user(autre, 'xstk7-voisin', ['stock_voir']))
         self.assertEqual(self.frise(self.NUMERO, api=voisin)['trouves'], 0)
+
+
+ECHANGER = '/api/django/stock/gestes/echanger-numero/'
+
+
+class BaseEchange:
+    """Deux onduleurs au dépôt, le premier promis à la Villa Tazi."""
+
+    PROMIS, LIBRE = 'HW6K-2611-0412', 'HW6K-2611-0413'
+
+    def preparer(self):
+        from apps.crm.models import Client
+        from apps.installations.models import Installation, SerieEntrepot
+        from apps.stock.models import EmplacementStock
+        from apps.stock.services import ensure_emplacements
+
+        self.depot = ensure_emplacements(self.company)
+        self.van = EmplacementStock.objects.create(company=self.company, nom='Camionnette Karim', ordre=50)
+        self.magasin = _user(self.company, 'xstk7-magasin', ['stock_magasin', 'stock_voir'])
+        self.produit.quantite_stock = 2
+        self.produit.save(update_fields=['quantite_stock'])
+        client = Client.objects.create(company=self.company, nom='Villa Tazi')
+        self.chantier = Installation.objects.create(
+            company=self.company, reference='CHT-ECH-1', site_ville='Rabat', client=client)
+        self.autre_chantier = Installation.objects.create(
+            company=self.company, reference='CHT-ECH-2', client=client)
+        SerieEntrepot.objects.create(
+            company=self.company, produit=self.produit, numero_serie=self.PROMIS, emplacement=self.depot,
+            statut=SerieEntrepot.Statut.RESERVE, installation=self.chantier)
+        SerieEntrepot.objects.create(
+            company=self.company, produit=self.produit, numero_serie=self.LIBRE, emplacement=self.depot)
+
+    def corps(self, **change):
+        return {'installation': self.chantier.pk, 'produit': self.produit.pk,
+                'numero_promis': self.PROMIS, 'numero': self.LIBRE, **change}
+
+    def echanger(self, user=None, cle=None, **change):
+        entetes = {'HTTP_IDEMPOTENCY_KEY': cle} if cle else {}
+        return _api(user or self.magasin).post(ECHANGER, self.corps(**change), format='json', **entetes)
+
+    def registre(self):
+        from apps.installations.models import SerieEntrepot
+        return {s.numero_serie: (s.statut, s.installation_id, s.emplacement_id)
+                for s in SerieEntrepot.objects.filter(company=self.company)}
+
+    def avant(self):
+        return {self.PROMIS: ('reserve', self.chantier.pk, self.depot.pk),
+                self.LIBRE: ('en_stock', None, self.depot.pk)}
+
+    def apres(self):
+        return {self.PROMIS: ('en_stock', None, self.depot.pk),
+                self.LIBRE: ('reserve', self.chantier.pk, self.depot.pk)}
+
+
+class TestEchangerUnNumero(BaseEchange, Xstk7Base):
+    """« Prendre celui-ci » : le numéro scanné remplace celui que le chantier attendait."""
+
+    def setUp(self):
+        super().setUp()
+        self.preparer()
+
+    def refus(self, reponse, code, numero=None):
+        self.assertEqual(reponse.status_code, code, reponse.content)
+        if numero:
+            self.assertEqual((reponse.json()['numero'], reponse.json()['produit']), (numero, self.produit.pk))
+        self.assertEqual(self.registre(), self.avant())
+
+    def test_l_echange_puis_son_inverse_sans_bouger_de_quantite(self):
+        from apps.stock.models import MouvementStock
+        mouvements = MouvementStock.objects.count()
+        reponse = self.echanger()
+        self.assertEqual(reponse.status_code, 200, reponse.content)
+        self.assertEqual(self.registre(), self.apres())
+        self.produit.refresh_from_db()
+        self.assertEqual((self.produit.quantite_stock, MouvementStock.objects.count()), (2, mouvements))
+        echantillon = json.loads((Path(__file__).parent / 'contract_samples' / 'echanger_numero.json')
+                                 .read_text(encoding='utf-8'))
+        servi = reponse.json()
+        self.assertEqual(_cles(servi), _cles(echantillon['exemple']))
+        for recue, publiee in zip(servi['appareil']['frise'], echantillon['exemple']['appareil']['frise']):
+            self.assertEqual(_cles(recue), _cles(publiee))
+        appareil = servi['appareil']
+        self.assertEqual((appareil['numero_serie'], appareil['etat'], appareil['chantier']['nom']),
+                         (self.LIBRE, 'promis', 'Villa Tazi'))
+        self.assertEqual([e['etape'] for e in appareil['frise']], ['enregistre', 'promis'])
+        inverse = self.echanger(numero_promis=self.LIBRE, numero=self.PROMIS)
+        self.assertEqual(inverse.status_code, 200, inverse.content)
+        self.assertEqual(self.registre(), self.avant())
+
+    def test_le_rejeu_ne_refait_rien(self):
+        premier, second = self.echanger(cle='ech-1'), self.echanger(cle='ech-1')
+        self.assertEqual((premier.status_code, second.status_code), (200, 200), second.content)
+        self.assertEqual(premier.json(), second.json())
+        self.assertEqual(self.registre(), self.apres())
+        sans_cle = self.echanger()
+        self.assertEqual(sans_cle.status_code, 409, sans_cle.content)
+
+    def test_un_numero_qui_n_est_plus_dans_l_etat_attendu(self):
+        from apps.installations.models import SerieEntrepot
+
+        self.refus(self.echanger(numero=self.PROMIS), 409, self.PROMIS)
+        series = SerieEntrepot.objects.filter(company=self.company)
+        series.filter(numero_serie=self.PROMIS).update(installation=self.autre_chantier)
+        reponse = self.echanger()
+        self.assertEqual(reponse.status_code, 409, reponse.content)
+        self.assertNotIn('CHT-ECH-2', reponse.json()['detail'])
+        series.filter(numero_serie=self.PROMIS).update(installation=self.chantier)
+        series.filter(numero_serie=self.LIBRE).update(statut=SerieEntrepot.Statut.SORTI)
+        self.assertEqual(self.echanger().json()['numero'], self.LIBRE)
+        series.filter(numero_serie=self.LIBRE).update(statut=SerieEntrepot.Statut.EN_STOCK)
+        for numero in (self.PROMIS, self.LIBRE):
+            with self.subTest(a_bord=numero):
+                series.filter(numero_serie=numero).update(emplacement=self.van)
+                reponse = self.echanger()
+                self.assertEqual((reponse.status_code, reponse.json()['numero']), (409, numero), reponse.content)
+                series.filter(numero_serie=numero).update(emplacement=self.depot)
+        self.assertEqual(self.registre(), self.avant())
+
+    def test_un_numero_deja_monte_n_est_plus_attendu(self):
+        from apps.installations.models import SerieEntrepot
+        SerieEntrepot.objects.filter(numero_serie=self.PROMIS).update(emplacement=self.van)
+        appareil = _api(self.magasin).get(FRISE, {'numero': self.LIBRE}).json()['appareil']
+        self.assertEqual(appareil['attendus'], [])
+
+    def test_un_chantier_cloture_ne_recoit_plus_de_numero(self):
+        self.chantier.statut = self.chantier.Statut.CLOTURE
+        self.chantier.save(update_fields=['statut'])
+        self.refus(self.echanger(), 409, self.LIBRE)
+
+    def test_le_technicien_echange_sur_son_chantier_seulement(self):
+        from apps.roles.permissions_registre import SCOPE_SELF
+
+        technicien = _user(self.company, 'xstk7-hamza', ['stock_voir', 'intervention_gerer', SCOPE_SELF])
+        technicien.role_legacy = 'normal'
+        technicien.save(update_fields=['role_legacy'])
+        self.refus(self.echanger(technicien), 403)
+        lecteur = _user(self.company, 'xstk7-lecteur', ['stock_voir'])
+        lecteur.role_legacy = 'normal'
+        lecteur.save(update_fields=['role_legacy'])
+        self.refus(self.echanger(lecteur), 403)
+        self.chantier.technicien_responsable = technicien
+        self.chantier.save(update_fields=['technicien_responsable'])
+        reponse = self.echanger(technicien)
+        self.assertEqual(reponse.status_code, 200, reponse.content)
+        self.assertEqual(self.registre(), self.apres())
+
+    def test_une_autre_societe_ou_un_inconnu(self):
+        autre = _company('xstk7-voisine')
+        voisin = _user(autre, 'xstk7-voisin', ['stock_magasin', 'stock_voir'])
+        self.refus(self.echanger(voisin), 404)
+        for change in ({'installation': 999999}, {'produit': 999999}, {'numero': 'INCONNU-1'},
+                       {'numero_promis': 'INCONNU-2'}):
+            with self.subTest(**change):
+                self.refus(self.echanger(**change), 404)
+
+    def test_une_entree_mal_formee_nomme_le_champ(self):
+        for champ, valeur in (('installation', 0), ('installation', '1'), ('produit', 2147483648),
+                              ('produit', None), ('numero', ''), ('numero', 'A\nB'), ('numero', 'x' * 101),
+                              ('numero', 12), ('numero_promis', None)):
+            with self.subTest(champ=champ, valeur=valeur):
+                reponse = self.echanger(**{champ: valeur})
+                self.refus(reponse, 400)
+                self.assertIn(champ, reponse.json()['error']['fields'])
+        reponse = _api(self.magasin).post(ECHANGER, self.corps(), format='multipart')
+        self.refus(reponse, 415)
+
+
+class TestDeuxEchangesEnMemeTemps(BaseEchange, TransactionTestCase):
+    """Deux téléphones prennent au même instant pour le même numéro promis."""
+
+    setUp_base = Xstk7Base.setUp
+
+    def setUp(self):
+        self.setUp_base()
+        self.preparer()
+
+    def test_un_seul_passe(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+
+        from django.db import connection
+
+        from apps.installations.models import SerieEntrepot
+
+        SerieEntrepot.objects.create(
+            company=self.company, produit=self.produit, numero_serie='HW6K-2611-0414', emplacement=self.depot)
+        depart = Barrier(2, timeout=20)
+
+        def prendre(numero):
+            api, corps = _api(self.magasin), self.corps(numero=numero)
+            depart.wait()
+            try:
+                return api.post(ECHANGER, corps, format='json').status_code
+            finally:
+                connection.close()
+
+        with ThreadPoolExecutor(max_workers=2) as fils:
+            codes = sorted(fils.map(prendre, [self.LIBRE, 'HW6K-2611-0414']))
+        self.assertEqual(codes, [200, 409])
+        promis = [n for n, ligne in self.registre().items() if ligne[:2] == ('reserve', self.chantier.pk)]
+        self.assertEqual(len(promis), 1)
+
