@@ -34,7 +34,8 @@ que le Directeur accorde, règle et suit pour chaque employé.
   comme les manifestes de `core/platform.py`.
 - **Parcours d'une personne** = les gestes déclarés dont elle tient le droit. Le rôle change → le parcours suit seul.
 - **Accord du Directeur** (par employé) : accordé oui/non ; profil « débute » ou « a déjà du métier » (l'essentiel de
-  la maison seulement) ; gestes marqués « sait déjà » ; référent ; « Prêt » validé par le Directeur.
+  la maison seulement) ; gestes marqués « sait déjà » ; référent ; « Prêt » validé par le référent (« je l'ai vu faire » / « pas encore »), le
+  Directeur pouvant valider lui-même.
 - **Nouveauté** : une version de geste qui monte s'affiche « Nouveau » aux seuls concernés, sans rien décocher.
 
 ## Rendre l'accueil dynamique sans effort (la demande de Reda)
@@ -59,7 +60,11 @@ Commercial (bureau) : bienvenue · accueil avec la carte « Ma prise en main » 
 terminé · une nouveauté. Commercial (téléphone) : ma prise en main.
 Technicien (téléphone) : bienvenue · Ma journée avec la carte · un geste sur le toit · aide.
 
-## À décider par Reda (un seul lot, après la maquette)
+## Décidé par Reda le 26/12/2026 (réponses aux quatre questions ci-dessous)
+1 : remplacer les cinq mécanismes. 2 : une fiche « Exemple » d'abord. 3 : le référent valide « Prêt ». 4 : texte et
+image d'abord, pas de vidéo. Détail : `docs/claude-memory/prise-en-main-decisions-l5.md`.
+
+## Les questions telles que posées (un seul lot, après la maquette)
 1. Remplacer les cinq mécanismes existants par celui-ci (recommandé) ou l'ajouter à côté.
 2. Fiche d'exercice : un lead « Exemple » isolé pour s'entraîner (aucun drapeau n'existe sur Lead aujourd'hui) ou
    apprendre directement sur les vrais leads avec le référent.
