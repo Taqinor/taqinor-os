@@ -71,6 +71,8 @@ class LigneGeste(models.Model):
     etat = models.CharField(max_length=10, choices=Etat.choices, default=Etat.BON)
     note = models.CharField(max_length=255, blank=True, default='')
     numeros_serie = models.JSONField(default=list, blank=True)
+    # {numéro: chantier} promis avant ce chargement, pour que son annulation le rende.
+    promis_avant = models.JSONField(default=dict, blank=True)
     transfert = models.OneToOneField(
         'stock.TransfertStock', on_delete=models.PROTECT, null=True, blank=True, related_name='ligne_geste')
     reste_source = models.IntegerField(default=0)

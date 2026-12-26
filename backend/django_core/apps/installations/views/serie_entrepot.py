@@ -15,6 +15,7 @@ from authentication.permissions import LectureDuModule, IsResponsableOrAdmin
 from core.parametres_requete import choix_ou_400
 from core.viewsets import CompanyScopedModelViewSet
 
+from .. import series_du_depot
 from ..models import SerieEntrepot, Installation
 from ..serializers_series import SerieNommeeSerializer
 from . import _openapi as oa
@@ -104,6 +105,7 @@ class SerieEntrepotViewSet(oa.JsonOnlyMixin, CompanyScopedModelViewSet):
         serie = self.get_object()
         company = request.user.company
         inst_id = request.data.get('installation')
+        inst = None
         if inst_id:
             inst = Installation.objects.filter(
                 company=company, id=inst_id).first()
@@ -111,10 +113,7 @@ class SerieEntrepotViewSet(oa.JsonOnlyMixin, CompanyScopedModelViewSet):
                 return Response(
                     {'installation': 'Chantier inconnu pour cette société.'},
                     status=status.HTTP_400_BAD_REQUEST)
-            serie.installation = inst
-        serie.statut = SerieEntrepot.Statut.RESERVE
-        serie.save(update_fields=[
-            'statut', 'installation', 'date_modification'])
+        serie = series_du_depot.reserver(serie, inst)
         return Response(self.get_serializer(serie).data)
 
     @oa.extend_schema(request=None)
@@ -122,6 +121,5 @@ class SerieEntrepotViewSet(oa.JsonOnlyMixin, CompanyScopedModelViewSet):
     def sortir(self, request, pk=None):
         """FG323 — sort la pièce de l'entrepôt (→ sorti)."""
         serie = self.get_object()
-        serie.statut = SerieEntrepot.Statut.SORTI
-        serie.save(update_fields=['statut', 'date_modification'])
+        serie = series_du_depot.sortir(request.user.company, serie.produit_id, serie.numero_serie)
         return Response(self.get_serializer(serie).data)

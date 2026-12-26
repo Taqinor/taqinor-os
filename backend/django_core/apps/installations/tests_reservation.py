@@ -592,3 +592,56 @@ class TestLeRegistreSuitLeNumero(TestCase):
             self.chantier, [{'produit': self.onduleur.pk, 'numero_serie': self.NUMERO}], user=self.magasin)
         self.assertEqual(resultats[0]['statut'], 'cree', resultats)
         self.assertEqual(self.lire(), ('pose', self.chantier.pk, None))
+
+    def responsable(self):
+        return User.objects.create_user(
+            username='serie_resp', password='x', company=self.company, role_legacy='responsable')
+
+    def test_reserver_et_sortir_passent_par_l_ecrivain(self):
+        from unittest import mock
+        from apps.installations import series_du_depot
+        api = auth(self.responsable())
+        url = f'/api/django/installations/series-entrepot/{self.serie.pk}'
+        for geste, corps, attendu in (
+                ('reserver', {'installation': self.chantier.pk}, ('reserve', self.chantier.pk)),
+                ('sortir', {}, ('sorti', self.chantier.pk))):
+            ecrivain = getattr(series_du_depot, geste, None)
+            with mock.patch.object(series_du_depot, geste, wraps=ecrivain, create=True) as appel:
+                reponse = api.post(f'{url}/{geste}/', corps, format='json')
+            self.assertEqual(reponse.status_code, 200, reponse.content)
+            appel.assert_called_once()
+            self.assertEqual((reponse.json()['statut'], reponse.json()['installation']), attendu)
+            self.assertEqual(self.lire()[:2], attendu)
+
+    def test_annuler_un_chargement_rend_la_promesse(self):
+        promis = Installation.objects.create(
+            company=self.company, reference='CHT-SERIE-2', client=self.chantier.client)
+        self.serie.statut, self.serie.installation = 'reserve', promis
+        self.serie.save()
+        charge = self.charger()
+        reponse = auth(self.magasin).post(f"/api/django/stock/gestes/{charge['id']}/annuler/", {}, format='json')
+        self.assertEqual(reponse.status_code, 201, reponse.content)
+        self.assertEqual(self.lire(), ('reserve', promis.pk, self.depot.pk))
+
+    def test_annuler_un_chargement_d_un_numero_libre(self):
+        charge = self.charger()
+        reponse = auth(self.magasin).post(f"/api/django/stock/gestes/{charge['id']}/annuler/", {}, format='json')
+        self.assertEqual(reponse.status_code, 201, reponse.content)
+        self.assertEqual(self.lire(), ('en_stock', None, self.depot.pk))
+
+    def test_l_intervention_annulee_defait_la_pose_puis_relevee_la_refait(self):
+        from apps.installations.annulation_intervention import annuler_intervention_motivee
+        from apps.installations.services import _relever_interventions
+        releve = self.poser()
+        annuler_intervention_motivee(releve.intervention, self.magasin, 'erreur de chantier')
+        self.assertEqual(self.lire(), ('reserve', self.chantier.pk, None))
+        _relever_interventions(self.chantier.interventions.all(), self.magasin, 'test')
+        self.assertEqual(self.lire(), ('pose', self.chantier.pk, None))
+
+    def test_le_numero_corrige_sur_le_releve_n_est_plus_pose(self):
+        releve = self.poser()
+        releve.numero_serie = 'HW6K-AUTRE'
+        releve.save()
+        self.assertEqual(self.lire(), ('reserve', self.chantier.pk, None))
+        self.autre.refresh_from_db()
+        self.assertEqual(self.autre.statut, 'pose')
