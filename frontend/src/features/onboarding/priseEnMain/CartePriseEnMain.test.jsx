@@ -92,7 +92,7 @@ describe('CartePriseEnMain', () => {
 
   it('ne rend rien quand la route échoue', async () => {
     const lire = vi.fn(() => Promise.reject(new Error('404')))
-    const { container } = render(<CartePriseEnMain lire={lire} />)
+    const { container } = render(<MemoryRouter><CartePriseEnMain lire={lire} /></MemoryRouter>)
     await vi.waitFor(() => expect(lire).toHaveBeenCalled())
     expect(container).toBeEmptyDOMElement()
   })

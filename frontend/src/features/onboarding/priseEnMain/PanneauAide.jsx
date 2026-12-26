@@ -10,8 +10,14 @@ import {
   proposeAide, recouvrirEcran, reglerAide, useMoi,
 } from './commun'
 import { signalerOuverture } from './priseEnMainApi'
+import GesteAbsent from './GesteAbsent'
+import { useViser } from './viser'
 
+// La fiche d'un lead porte les mêmes gestes que sa ligne de la file (A-06).
+const SUR_LA_FICHE = ['noter_appel', 'envoyer_whatsapp', 'fixer_rappel', 'planifier_visite']
 const surCetEcran = (g, ecran) => Boolean(document.querySelector(`[data-aide="${g.ancre}"]`)) || chemin(g) === ecran
+  || (/^\/crm\/leads\/\d+$/.test(ecran) && SUR_LA_FICHE.includes(g.cle))
+const signaler = (g) => { Promise.resolve(signalerOuverture(g.cle)).catch(() => {}) }
 
 function etatDit(g) {
   if (g.etat === 'sait_deja') return 'Vous savez déjà'
@@ -41,7 +47,7 @@ function Geste({ geste, courant, onAller }) {
         <div className="px-2.5 pb-2 pl-[46px] text-[13px] text-[color:var(--d)]">
           <p className="m-0">{geste.pourquoi}</p>
           <p className="m-0 mt-1">Se coche tout seul quand {geste.se_coche_quand}.</p>
-          <Link to={chemin(geste)} onClick={() => { Promise.resolve(signalerOuverture(geste.cle)).catch(() => {}); onAller?.() }}
+          <Link to={chemin(geste)} onClick={(clic) => { signaler(geste); onAller?.(geste, clic) }}
             className="inline-flex min-h-11 items-center font-semibold text-[color:var(--info)]">Y aller</Link>
         </div>
       )}
@@ -93,7 +99,8 @@ function AideTelephone({ donnees, ecran, onFermer, croix }) {
   const ici = tous.filter((g) => surCetEcran(g, ecran) && aFaire(g) && garde(g))
   const faits = tous.filter((g) => g.etat === 'fait' && garde(g)).sort((a, b) => String(b.fait_le).localeCompare(String(a.fait_le)))
   const courant = ici.find((g) => g.cle === donnees.geste_suivant) ?? ici[0]
-  const aller = (g) => () => { Promise.resolve(signalerOuverture(g.cle)).catch(() => {}); onFermer() }
+  const { absent, viser } = useViser()
+  const aller = (g, clic) => viser(g, clic, onFermer)
   const autres = ici.filter((g) => g !== courant)
   const basculer = () => { reglerAide(!propose); setPropose(!propose) }
 
@@ -115,10 +122,11 @@ function AideTelephone({ donnees, ecran, onFermer, croix }) {
           <div className={CARTE}>
             <p className="m-0 text-base font-semibold">{courant.titre}</p>
             <p className="m-0 mb-3 mt-1 text-[color:var(--d)]">{courant.pourquoi}</p>
-            <Link to={chemin(courant)} onClick={aller(courant)} className={`${OR} !h-12 !rounded-2xl`}>Le faire maintenant</Link>
-            {autres.length > 0 && liste(autres, undefined, onFermer)}
+            <Link to={chemin(courant)} onClick={(clic) => { signaler(courant); aller(courant, clic) }} className={`${OR} !h-12 !rounded-2xl`}>Le faire maintenant</Link>
+            {autres.length > 0 && liste(autres, undefined, aller)}
           </div>
         ) : <p className="m-0 text-[color:var(--d)]">Aucun geste à faire sur cet écran.</p>}
+        {absent && <GesteAbsent geste={absent} donnees={donnees} onAller={onFermer} />}
         <h3 className={SOUS_TITRE}>Revoir un geste</h3>
         <div className={`${CARTE} !py-1`}>
           <ul aria-label="Gestes faits" className="m-0 list-none p-0">
@@ -135,7 +143,7 @@ function AideTelephone({ donnees, ecran, onFermer, croix }) {
                 </div>
                 {revu === g.cle && (
                   <p className="m-0 pb-1 pl-10 text-[color:var(--d)]">{g.pourquoi} Se coche tout seul quand {g.se_coche_quand}.{' '}
-                    <Link to={chemin(g)} onClick={aller(g)} className="inline-flex min-h-12 items-center font-semibold text-[color:var(--info)]">Y aller</Link>
+                    <Link to={chemin(g)} onClick={(clic) => { signaler(g); aller(g, clic) }} className="inline-flex min-h-12 items-center font-semibold text-[color:var(--info)]">Y aller</Link>
                   </p>
                 )}
               </li>
@@ -176,6 +184,7 @@ function AideTelephone({ donnees, ecran, onFermer, croix }) {
 export default function PanneauAide({ donnees, ecran, onFermer }) {
   const telephone = useEstTelephone()
   const croix = useRef(null)
+  const { absent, viser } = useViser()
   useEffect(() => {
     const avant = document.activeElement
     croix.current?.focus()
@@ -201,7 +210,8 @@ export default function PanneauAide({ donnees, ecran, onFermer }) {
         <h3 className="m-0 text-[13px] font-semibold">Les gestes de cet écran</h3>
         {premier && <span className="text-[color:var(--d)]"><strong className="text-[color:var(--e)]">{premier.faits} sur {premier.total}</strong> aujourd’hui</span>}
       </div>
-      {ici.length ? liste(ici, courant, onFermer) : <p className="m-0 text-[13px] text-[color:var(--d)]">Aucun geste sur cet écran.</p>}
+      {ici.length ? liste(ici, courant, (g, clic) => viser(g, clic, onFermer)) : <p className="m-0 text-[13px] text-[color:var(--d)]">Aucun geste sur cet écran.</p>}
+      {absent && <GesteAbsent geste={absent} donnees={donnees} onAller={onFermer} />}
       <Link to="/prise-en-main/gestes" onClick={onFermer} className="inline-flex min-h-11 flex-none items-center self-start px-2.5 text-sm font-semibold text-[color:var(--info)] no-underline">Voir tous mes gestes</Link>
       {(donnees.pret || donnees.paliers.some((p) => p.gestes.some((g) => g.etat === 'nouveau'))) && (
         <Link to="/prise-en-main" onClick={onFermer} className="inline-flex min-h-11 flex-none items-center self-start px-2.5 text-sm font-semibold text-[color:var(--info)] no-underline">Voir ma prise en main</Link>

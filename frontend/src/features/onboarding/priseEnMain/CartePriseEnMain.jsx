@@ -12,6 +12,8 @@ import { remettrePlusTard, signalerOuverture } from './priseEnMainApi'
 import usePriseEnMain from './usePriseEnMain'
 import { estTechnicien, useActionDoree } from './commun'
 import useFicheExemple from './useFicheExemple'
+import GesteAbsent from './GesteAbsent'
+import { useViser } from './viser'
 import { getApiError } from '../../../lib/apiError'
 
 // Jetons du langage v2 (LANGAGE.md), clair puis sombre.
@@ -176,6 +178,7 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
   const telephone = useEstTelephone()
   const [repliChoisi, setRepliChoisi] = useState(null)
   const [fermee, setFermee] = useState(false)
+  const { absent, viser } = useViser()
   if (!donnees || fermee) return null
 
   const { paliers, referent } = donnees
@@ -215,6 +218,8 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
 
   const termine = !geste && !aEnvoyer.length && <p className="my-3 text-sm font-semibold text-[color:var(--v)]">Tous vos gestes sont faits.</p>
   const coche = geste && `Se coche tout seul quand ${geste.se_coche_quand}.`
+  const faire = (g) => (clic) => { viser(g, clic); ouvrir(g)() }
+  const introuvable = geste && absent?.cle === geste.cle && <GesteAbsent geste={geste} donnees={donnees} />
 
   if (forme === 'journee') {
     const lien = referent && (waHref(referent.telephone) ?? telHref(referent.telephone))
@@ -236,7 +241,8 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
             <h3 className={`${TITRE} mt-3 text-lg font-bold leading-6`}>{geste.titre}</h3>
             <p className="m-0 mt-0.5 text-[15px] leading-[21px]">{geste.pourquoi}</p>
             <p className="m-0 mt-0.5 text-[15px] leading-[21px] text-[color:var(--d)]">Dans {geste.module}.<br />{coche}</p>
-            <Link to={chemin(geste)} onClick={ouvrir(geste)} className={`${action} mt-2.5 rounded-2xl text-[17px]`}>Le faire maintenant<ArrowRight size={20} aria-hidden="true" /></Link>
+            <Link to={chemin(geste)} onClick={faire(geste)} className={`${action} mt-2.5 rounded-2xl text-[17px]`}>Le faire maintenant<ArrowRight size={20} aria-hidden="true" /></Link>
+            {introuvable}
           </>
         )}
         <div className="mt-2.5 flex gap-2">
@@ -258,12 +264,13 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
               {ordonnes(p.gestes).map((g) => (g !== geste ? <Ligne key={g.cle} geste={g} maintenant={maintenant} /> : (
                 <li key={g.cle} aria-current="step" className="-mx-1.5 rounded-2xl bg-[var(--a)] p-3.5 text-[color:var(--at)]">
                   <span className="block text-sm font-bold text-[color:var(--ao)]">Le geste en cours</span>
-                  <Link to={chemin(g)} onClick={ouvrir(g)} className="flex min-h-11 items-center justify-between gap-2 text-[color:var(--at)] no-underline">
+                  <Link to={chemin(g)} onClick={faire(g)} className="flex min-h-11 items-center justify-between gap-2 text-[color:var(--at)] no-underline">
                     <span className={`${TITRE} text-[19px] font-bold leading-[23px]`}>{g.titre}</span>
                     <ArrowRight size={20} aria-hidden="true" className="flex-none" />
                   </Link>
                   <p className="m-0 text-[15px] leading-5">À quoi ça sert : {g.pourquoi}</p>
                   <p className="m-0 mt-2 text-sm leading-[19px] opacity-80">{coche} Dans {g.module}.</p>
+                  {introuvable}
                 </li>
               )))}
             </ul>
@@ -324,11 +331,12 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
         <PalierReplie key={p.cle} palier={p} maintenant={maintenant} className="max-h-[40%] flex-none overflow-y-auto border-0 border-t border-solid border-[var(--t)]" />
       ))}
       {geste && (
-        <Link to={chemin(geste)} onClick={ouvrir(geste)} className={`${action} mt-2.5 rounded-[14px] text-sm`}>
+        <Link to={chemin(geste)} onClick={faire(geste)} className={`${action} mt-2.5 rounded-[14px] text-sm`}>
           {geste.cle.includes('whatsapp') ? <MessageCircle size={18} aria-hidden="true" /> : <ArrowRight size={18} aria-hidden="true" />}
           {geste.titre}
         </Link>
       )}
+      {introuvable}
     </>,
     'flex h-full w-[400px] flex-col rounded-[22px] bg-[var(--s)] px-5 pb-5 pt-4 shadow-[0_18px_48px_rgba(12,19,53,0.14)]',
   )
