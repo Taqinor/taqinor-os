@@ -89,9 +89,11 @@ def abimes_de(reception):
         key=lambda a: a.pk)
 
 
-def presenter(abimes, company):
-    """La forme ABIME de chaque article abîmé (photos lues en une requête)."""
-    pieces = photos_par_objet(company, AbimeReception, [a.pk for a in abimes])
+def presenter(abimes, company, pieces=None):
+    """La forme ABIME de chaque article abîmé (photos lues en une requête, ou
+    ``pieces`` déjà lues pour toute une page)."""
+    if pieces is None:
+        pieces = photos_par_objet(company, AbimeReception, [a.pk for a in abimes])
     return [_presenter_un(a, pieces.get(a.pk, [])) for a in abimes]
 
 

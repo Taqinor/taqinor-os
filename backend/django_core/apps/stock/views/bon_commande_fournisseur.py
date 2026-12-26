@@ -753,7 +753,11 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
         """XPUR7 — liste des BCF ENVOYE en retard (prévue/confirmée dépassée
         sans réception complète). LECTURE SEULE."""
         from ..services import bcf_en_retard_list
-        en_retard = bcf_en_retard_list(request.user.company)
+        ids = [bc.pk for bc in bcf_en_retard_list(request.user.company)]
+        # Relues avec les préchargements de la liste : requêtes constantes.
+        par_id = {bc.pk: bc for bc in self.queryset.filter(
+            company=request.user.company, pk__in=ids)}
+        en_retard = [par_id[pk] for pk in ids]
         return Response(self.get_serializer(en_retard, many=True).data)
 
     @extend_schema(request=BcfRecevoirAvecNoteCorps,

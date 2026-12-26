@@ -14,7 +14,9 @@ from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
@@ -281,6 +283,42 @@ class ReceptionAbimesTests(TestCase):
         self.assertEqual(_en_retard(self.company, [produit.id, autre.id]), {autre.id})
         self.assertEqual(
             atp_produit(self.company, produit)['quantite_a_cette_date'], 0)
+
+    def test_listes_a_requetes_constantes(self):
+        def ajouter():
+            bc, ligne, _produit = self._bcf(10)
+            autre = self._bcf()[2]
+            recu = self._recevoir(
+                bc, ligne, 4, abimes=self._abimes(1, 'avoir'),
+                autres=[{'produit': autre.id, 'quantite': 1}]).data
+            rid = recu['reception']['id']
+            self._photo(rid)
+            self._photo(rid, 'abime', abime=recu['abimes'][0]['id'])
+            BonCommandeFournisseur.objects.filter(pk=bc.pk).update(
+                date_confirmee_fournisseur=timezone.localdate() - timedelta(days=1))
+
+        def mesure(url):
+            self.api.get(url)  # amorce les caches de types
+            with CaptureQueriesContext(connection) as requetes:
+                reponse = self.api.get(url)
+            donnees = reponse.data
+            lignes = donnees['results'] if 'results' in donnees else donnees
+            return len(requetes), lignes
+
+        urls = (f'{BASE}/receptions-fournisseur/',
+                f'{BASE}/bons-commande-fournisseur/en-retard/')
+        ajouter()
+        ajouter()
+        avant = [mesure(url)[0] for url in urls]
+        for _ in range(4):
+            ajouter()
+        apres = [mesure(url) for url in urls]
+        self.assertEqual([n for n, _ in apres], avant)
+        self.assertEqual([len(lignes) for _, lignes in apres], [6, 6])
+        for reception in apres[0][1]:
+            self.assertEqual(len(reception['photos_bon']), 1)
+            self.assertEqual(len(reception['abimes'][0]['photos']), 1)
+            self.assertEqual(reception['autres'][0]['nom'], 'Panneau Jinko 710 Wc')
 
     def _corriger(self, reception_id, corps, cle=None, api=None):
         entetes = {'HTTP_IDEMPOTENCY_KEY': cle} if cle else {}

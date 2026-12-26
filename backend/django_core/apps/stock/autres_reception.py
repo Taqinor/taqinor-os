@@ -17,7 +17,8 @@ class ListeAutres(serializers.ListSerializer):
     """En lecture, la liste vient du détail de la réception."""
 
     def get_attribute(self, reception):
-        return presenter_autres(reception)
+        lot = self.context.get('lot') or {}
+        return presenter_autres(reception, lot.get('noms'))
 
 
 class AutreArticleSerializer(serializers.Serializer):
@@ -37,13 +38,21 @@ def _saisis(reception):
     return (detail.saisie or {}).get('autres') or [] if detail else []
 
 
-def presenter_autres(reception):
+def noms_des_autres(company, receptions):
+    """``{id: nom}`` des articles non commandés de ces réceptions."""
+    ids = [a['produit'] for r in receptions for a in _saisis(r)]
+    if not ids:
+        return {}
+    return dict(Produit.objects.filter(
+        company=company, pk__in=ids).values_list('pk', 'nom'))
+
+
+def presenter_autres(reception, noms=None):
     saisis = _saisis(reception)
     if not saisis:
         return []
-    noms = dict(Produit.objects.filter(
-        company=reception.company, pk__in=[a['produit'] for a in saisis],
-    ).values_list('pk', 'nom'))
+    if noms is None:
+        noms = noms_des_autres(reception.company, [reception])
     return [{**a, 'nom': noms.get(a['produit'], '')} for a in saisis]
 
 
@@ -88,10 +97,10 @@ def ouvrir_points_autres(reception, user):
             reception=reception, created_by=user)
 
 
-def lignes_autres(reception, points):
+def lignes_autres(reception, points, noms=None):
     """Les entrées ``trop_recu`` des articles non commandés : rien d'attendu."""
     sortie = []
-    for autre in presenter_autres(reception):
+    for autre in presenter_autres(reception, noms):
         point = next((p for p in points if p.produit_id == autre['produit']
                       and p.quantite == autre['quantite']), None)
         if point is None:
