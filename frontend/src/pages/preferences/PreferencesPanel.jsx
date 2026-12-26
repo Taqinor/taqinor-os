@@ -255,7 +255,9 @@ export default function PreferencesPanel({ open, onOpenChange }) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent aria-label="Mes préférences">
+      {/* Le focus va à la fenêtre, pas au numéro : sinon le clavier du téléphone s'ouvre tout seul. */}
+      <DialogContent aria-label="Mes préférences"
+        onOpenAutoFocus={(e) => { e.preventDefault(); e.currentTarget.focus() }}>
         <DialogHeader>
           <DialogTitle>Mes préférences</DialogTitle>
           <DialogDescription>

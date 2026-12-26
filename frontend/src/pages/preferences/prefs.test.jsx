@@ -218,6 +218,12 @@ describe('Mes préférences — mon numéro de téléphone', () => {
   })
   afterEach(cleanup)
 
+  it('n’ouvre pas le clavier à l’ouverture : le focus reste sur la fenêtre', async () => {
+    ouvrir()
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus())
+    expect(screen.getByLabelText('Mon numéro de téléphone')).not.toHaveFocus()
+  })
+
   it('montre le numéro du compte et enregistre le nouveau', async () => {
     ouvrir()
     expect(screen.getByLabelText('Mon numéro de téléphone')).toHaveValue('0612000001')
