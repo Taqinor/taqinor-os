@@ -10,6 +10,7 @@ import api from '../../../api/axios'
 import ReferentPage from './ReferentPage'
 import AccesReferent from './AccesReferent'
 import { oublierSuivis } from './referentAcces'
+import { jour, jourFinDePhrase } from './outils'
 import { envoyerMot, lireSuivi, relancerGeste, validerPret } from './directeurApi'
 
 vi.mock('./directeurApi', () => ({ lireSuivi: vi.fn(), envoyerMot: vi.fn(), relancerGeste: vi.fn(), validerPret: vi.fn() }))
@@ -98,6 +99,23 @@ describe('Référent — son écran', () => {
     expect(validerPret).toHaveBeenCalledWith(31, { decision: 'vu_faire', mot: 'Beau travail' })
     expect(await screen.findByText(/Vu faire par Hamza Alaoui/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Pas encore' })).toBeNull()
+  })
+
+  it('une date en fin de phrase ne double jamais le point (« 26 déc.. »)', async () => {
+    const decembre = '2026-12-26T09:00:00+00:00'
+    expect(jour(decembre)).toBe('sam. 26 déc.')
+    expect(jourFinDePhrase(decembre)).toBe('sam. 26 déc')
+    expect(jourFinDePhrase('2026-05-02T09:00:00+00:00')).toBe('sam. 2 mai')
+    for (const fiche of [
+      { ...prete, pret: { le: decembre, par: 'Hamza Alaoui', valide_soi_meme: false } },
+      { ...prete, reponse_referent: { reponse: 'pas_encore', le: decembre } },
+    ]) {
+      lireSuivi.mockResolvedValue(avec(fiche))
+      const { container, unmount } = page()
+      expect(await screen.findByText(/le sam\. 26 déc\./)).toBeInTheDocument()
+      expect(container.textContent).not.toContain('..')
+      unmount()
+    }
   })
 
   it('le mot part aussi seul, et le refus du serveur s’affiche près du geste', async () => {
