@@ -214,7 +214,7 @@ export function nombreGrand(n) {
 export function tuilesClient(document, resultat, chiffrage = null, moteur = null) {
   const tuiles = []
   const panneaux = panneauxDuDocument(document)
-  if (panneaux !== null) tuiles.push({ cle: 'panneaux', valeur: formatNumber(panneaux, { locale: 'fr' }), libelle: 'panneaux' })
+  if (panneaux !== null) tuiles.push({ cle: 'panneaux', valeur: formatNumber(panneaux, { locale: 'fr' }), libelle: panneaux === 1 ? 'panneau' : 'panneaux' })
   // ACAL1268 (D-ACAL-66) — un lead de POMPAGE : ni kWh de réseau ni « production estimée » devant le client ; la pose reste (panneaux, kWc).
   const pompage = chiffrage?.marche === 'agricole'
   // B1 — même garde que l'atelier (`affichageErp.ts::productionServie`) : la production et la part servies sont celles de la
