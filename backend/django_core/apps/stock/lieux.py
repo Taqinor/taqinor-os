@@ -61,3 +61,50 @@ def tracer_le_lieu(mouvement, emplacement):
               for ligne in stock_breakdown(mouvement.produit) if ligne['emplacement_id'] is not None]
     ContexteMouvement.objects.create(
         company=mouvement.company, mouvement=mouvement, emplacement=emplacement, soldes=soldes)
+
+
+def camionnettes_des_equipes(company, equipes):
+    """Ids des lieux (hors dépôt principal) rattachés à l'une de ces équipes."""
+    from .models import ProfilLieu
+    return set(ProfilLieu.objects.filter(
+        company=company, equipe__in=equipes, emplacement__is_principal=False,
+    ).values_list('emplacement_id', flat=True))
+
+
+def lieux_ouverts(company):
+    """Les lieux non archivés de la société, profil et équipe chargés."""
+    from .models import EmplacementStock
+    from .services import ensure_emplacements
+    ensure_emplacements(company)
+    return (EmplacementStock.objects.filter(company=company, archived=False)
+            .select_related('profil__equipe').order_by('-is_principal', 'ordre', 'nom'))
+
+
+def articles_par_lieu(company):
+    """``{emplacement_id: nombre d'articles présents}``, en une passe."""
+    from .services import stock_breakdown_map
+    compte = {}
+    for lignes in stock_breakdown_map(company).values():
+        for ligne in lignes:
+            if ligne['emplacement_id'] is not None and ligne['quantite'] > 0:
+                compte[ligne['emplacement_id']] = compte.get(ligne['emplacement_id'], 0) + 1
+    return compte
+
+
+def regler_lieu(emplacement, **champs):
+    """Écrit le profil du lieu (``est_camionnette``, ``equipe``) ; le dépôt
+    principal n'est jamais une camionnette (409)."""
+    from core.conflit_etat import ConflitEtat
+
+    from .models import ProfilLieu
+    if emplacement.is_principal and (champs.get('est_camionnette') or champs.get('equipe')):
+        raise ConflitEtat('Le dépôt principal n’est jamais une camionnette.')
+    profil, _cree = ProfilLieu.objects.get_or_create(
+        emplacement=emplacement, defaults={
+            'company': emplacement.company, 'est_camionnette': est_camionnette(emplacement)})
+    for champ, valeur in champs.items():
+        setattr(profil, champ, valeur)
+    if champs:
+        profil.save(update_fields=list(champs))
+    emplacement.profil = profil
+    return emplacement

@@ -63,7 +63,7 @@ class ComptageCycliqueSnapshotSaisieTests(TestCase):
             f'{BASE}/sessions-comptage/{self.session.id}/ajouter-ligne/',
             {'produit': self.produit.id}, format='json')
         self.assertEqual(r.status_code, 201, r.content)
-        self.assertEqual(r.data['quantite_theorique'], 100)
+        self.assertIsNone(r.data['quantite_theorique'])  # ASTK281 : caché avant saisie
         ligne_id = r.data['id']
         # Sortie légitime APRÈS l'ajout de la ligne, AVANT la saisie.
         self._sortie(20)

@@ -7,14 +7,24 @@
     "intitule": "Allée B",
     "emplacement": 1,
     "emplacement_nom": "Dépôt principal",
+    "classe_abc": null,
+    "classe_abc_display": null,
     "statut": "en_cours",
+    "statut_display": "En cours",
+    "date_planifiee": "2026-12-28",
+    "note": "",
+    "created_by": 7,
+    "date_creation": "2026-12-28T08:00:00+01:00",
+    "date_modification": "2026-12-28T08:31:00+01:00",
     "comptes": 9,
     "total": 12,
     "ecarts": 2,
     "lignes": [
       {
         "id": 51,
+        "session": 6,
         "produit": 15,
+        "produit_nom": "Coffret DC 2 entrées",
         "designation": "Coffret DC 2 entrées",
         "quantite_theorique": 9,
         "quantite_comptee": 8,
@@ -48,9 +58,10 @@
     "corps": {
       "quantite_comptee": 8,
       "raison": "casse",
-      "raison_note": ""
+      "raison_note": "",
+      "compte_le_lu": null
     },
-    "regle": "409 si la ligne est déjà appliquée"
+    "regle": "409 si la ligne est déjà appliquée. `compte_le_lu` (facultatif) = le `compte_le` lu à l'écran : 409 avec `quantite_en_base` et `quantite_saisie` si quelqu'un d'autre a compté depuis"
   },
   "appliquer": {
     "endpoint": "POST /api/django/installations/sessions-comptage/<int:pk>/appliquer/",

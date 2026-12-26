@@ -1,0 +1,90 @@
+"""Sérialiseurs du comptage tournant : la feuille et ses lignes (FG324, ASTK281).
+
+``quantite_theorique`` et ``ecart`` sont servis ``null`` tant que la ligne n'est
+pas comptée : on compte sans connaître l'attendu."""
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema_field
+from rest_framework import serializers
+
+from core.champs_stricts import ChampsStrictsSansDecimalMixin, IdInconnu404Mixin, TexteLie
+from core.mixins import SameCompanyFKSerializerMixin
+
+from .models import ComptageLigne, SessionComptage
+from .nom_client import NomPersonneLu
+
+
+class ComptageLigneSerializer(SameCompanyFKSerializerMixin,
+                              serializers.ModelSerializer):
+    """FG324 - ligne de comptage (SKU + theorique snapshot + comptee + ecart)."""
+    # ENF17 — FK cross-app inscriptibles bornées à la société (id
+    # d'une autre société = id absent, 400).
+    same_company_fields = ('produit',)
+    produit_nom = TexteLie(
+        source='produit.nom', read_only=True, default=None, allow_null=True)
+    quantite_theorique = serializers.IntegerField(read_only=True, allow_null=True)
+    ecart = serializers.IntegerField(read_only=True, allow_null=True)  # ENF11 : null tant que non comptée
+    compte_par = NomPersonneLu()
+    # Ce que l'écran avait lu : un comptage n'en écrase jamais un autre en silence.
+    compte_le_lu = serializers.DateTimeField(write_only=True, required=False, allow_null=True)
+
+    class Meta:
+        model = ComptageLigne
+        fields = [
+            'id', 'session', 'produit', 'produit_nom', 'designation',
+            'quantite_theorique', 'quantite_comptee', 'compte', 'ecart',
+            'compte_par', 'compte_le', 'compte_le_lu', 'raison', 'raison_note',
+            'applique_le',
+        ]
+        read_only_fields = ['session', 'compte_le', 'applique_le']
+
+    def to_representation(self, instance):
+        donnees = super().to_representation(instance)
+        if instance.quantite_comptee is None:
+            donnees['quantite_theorique'] = None
+        return donnees
+
+
+class SessionComptageSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin, SameCompanyFKSerializerMixin,
+                                serializers.ModelSerializer):
+    """FG324 - session de comptage tournant. Reference/societe/`created_by`
+    poses COTE SERVEUR ; le statut avance via `demarrer`/`terminer` ; les
+    lignes sont generees serveur (action `generer-lignes`)."""
+    # ENF17 — FK cross-app inscriptibles bornées à la société (id
+    # d'une autre société = id absent, 400).
+    same_company_fields = ('emplacement',)
+    statut_display = serializers.CharField(
+        source='get_statut_display', read_only=True, default=None, allow_null=True)
+    classe_abc_display = serializers.CharField(
+        source='get_classe_abc_display', read_only=True, default=None, allow_null=True)
+    emplacement_nom = TexteLie(
+        source='emplacement.nom', read_only=True, default=None, allow_null=True)
+    lignes = ComptageLigneSerializer(many=True, read_only=True)
+    # Calculés sur les lignes préchargées : aucune requête par ligne.
+    comptes = serializers.SerializerMethodField()
+    total = serializers.SerializerMethodField()
+    ecarts = serializers.SerializerMethodField()
+
+    class Meta:
+        model = SessionComptage
+        fields = [
+            'id', 'reference', 'intitule', 'emplacement', 'emplacement_nom',
+            'classe_abc', 'classe_abc_display', 'statut', 'statut_display',
+            'date_planifiee', 'note', 'comptes', 'total', 'ecarts', 'lignes',
+            'created_by', 'date_creation', 'date_modification',
+        ]
+        read_only_fields = [
+            'reference', 'statut', 'created_by',
+            'date_creation', 'date_modification',
+        ]
+
+    @extend_schema_field(OpenApiTypes.INT)
+    def get_comptes(self, obj):
+        return sum(1 for ligne in obj.lignes.all() if ligne.quantite_comptee is not None)
+
+    @extend_schema_field(OpenApiTypes.INT)
+    def get_total(self, obj):
+        return len(obj.lignes.all())
+
+    @extend_schema_field(OpenApiTypes.INT)
+    def get_ecarts(self, obj):
+        return sum(1 for ligne in obj.lignes.all() if ligne.ecart)
