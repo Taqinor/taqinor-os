@@ -9,6 +9,9 @@ import contrat from '../../../../../backend/django_core/apps/onboarding/contract
 import SuiviDirecteurPage from './SuiviDirecteurPage'
 import FicheEmployePage from './FicheEmployePage'
 import { lireSuivi, validerPret } from './directeurApi'
+import { buildModuleRoutes, moduleConfigs, moduleNavSections } from '../../../router/moduleRoutes'
+import { filterNavSections } from '../../../router/moduleGating'
+import { buildInstalledApps } from '../../../lib/apps/useInstalledApps'
 
 vi.mock('./directeurApi', () => ({
   lireSuivi: vi.fn(), lireComptes: vi.fn(() => Promise.resolve([])), poserAccord: vi.fn(),
@@ -92,5 +95,32 @@ describe('Prises en main — Directeur', () => {
     lireSuivi.mockRejectedValue({ response: { status: 404 } })
     monter()
     expect(await screen.findByRole('alert')).toHaveTextContent('Cette page n’est pas disponible.')
+  })
+})
+
+describe('Prises en main — la fonction éteinte ne montre rien', () => {
+  const menu = (eteints) => filterNavSections(moduleNavSections, eteints)
+    .flatMap((s) => s.items.map((i) => i.to)).filter((to) => to.startsWith('/prises-en-main'))
+  const tuiles = (eteints) => buildInstalledApps(moduleConfigs, {
+    disabledModules: eteints, role: 'admin', permissions: ['users_gerer'],
+  }).filter((a) => a.key === 'prise_en_main')
+
+  it('ni entrée de menu ni tuile éteinte, les deux allumée', () => {
+    expect(menu(['prise_en_main'])).toEqual([])
+    expect(tuiles(['prise_en_main'])).toEqual([])
+    expect(menu([])).toEqual(['/prises-en-main'])
+    expect(tuiles([])).toHaveLength(1)
+  })
+
+  it('ses trois routes passent par la garde de module, sous la clé de la fonction', () => {
+    const Cadre = ({ children }) => children
+    const routes = buildModuleRoutes({
+      WithLayout: Cadre, authLoader: null, roleLoader: () => null, moduleLoader: (cle) => cle,
+    }).filter((r) => r.path.startsWith('/prises-en-main'))
+    expect(routes.map((r) => [r.path, r.loader])).toEqual([
+      ['/prises-en-main', 'prise_en_main'],
+      ['/prises-en-main/reglages', 'prise_en_main'],
+      ['/prises-en-main/:id', 'prise_en_main'],
+    ])
   })
 })
