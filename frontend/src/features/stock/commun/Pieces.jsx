@@ -2,8 +2,9 @@ import { useId, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import Icone from '../dessin/Icone'
 import { frenchError } from '../../../lib/frenchError'
-import { quantite } from './mots'
+import { compte, quantite } from './mots'
 import useEnvois from './useEnvois'
+import { passerQuandMeme } from './fileEnvois'
 import { useConfirmation } from '../useConfirmation'
 
 /* Stock L5 — pièces communes aux écrans de la maquette (styles : 75-commun-l5.css). */
@@ -81,8 +82,9 @@ export function EtatEnvoi({ apres = null }) {
   const [confirmer, dialogue] = useConfirmation()
   const reste = aEnvoyer + refuses.length
   const texte = sansReseau ? 'Sans réseau : gardé sur le téléphone' : reste > 0 ? `${reste} à envoyer` : 'Tout est envoyé'
-  const laisser = async ({ cle, titre }) => {
-    const oui = await confirmer({ title: 'Abandonner cet envoi ?', description: `« ${titre} » sera effacé du téléphone et ne sera pas compté.`, confirmLabel: 'Abandonner' })
+  const laisser = async ({ cle, titre, corps }) => {
+    const n = corps?.lignes?.length ?? 0
+    const oui = await confirmer({ title: 'Abandonner cet envoi ?', description: `« ${titre} »${n > 0 ? `, ${compte(n, 'article')},` : ''} sera effacé de cet appareil et ne sera pas compté.${n > 0 ? ' Pour le refaire, il faudra le ressaisir.' : ''}`, confirmLabel: 'Abandonner' })
     if (oui) await abandonner(cle)
   }
   return (
@@ -97,7 +99,11 @@ export function EtatEnvoi({ apres = null }) {
               <Icone nom="alerte" taille={18} trait={2} />
               <p><strong>Refusé : {r.titre}</strong><span>{r.raison}</span></p>
               <div>
-                <button type="button" className="st-bouton st-bouton--contour" aria-label={`Réessayer : ${r.titre}`} onClick={() => rejouer(r.cle)}>Réessayer</button>
+                {r.chantiers
+                  ? <Link className="st-bouton st-bouton--contour" to={`/stock/rendre?reserve=${r.corps.source}&choisir=${r.cle}`}>Choisir le chantier</Link>
+                  : r.depassement
+                  ? <button type="button" className="st-bouton st-bouton--contour" aria-label={`Passer quand même : ${r.titre}`} onClick={() => passerQuandMeme(r.cle)}>Passer quand même</button>
+                  : <button type="button" className="st-bouton st-bouton--contour" aria-label={`Réessayer : ${r.titre}`} onClick={() => rejouer(r.cle)}>Réessayer</button>}
                 <button type="button" className="st-bouton st-bouton--lien" aria-label={`Abandonner : ${r.titre}`} onClick={() => laisser(r)}>Abandonner</button>
               </div>
             </li>

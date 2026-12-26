@@ -56,3 +56,11 @@ Vrai serveur (réponses simulées, gardes lues dans le code). Dans mon banc, Pr�
 
 ## Optionnel
 Une croix bleue du navigateur apparaît dans le champ de recherche rempli.
+
+## Passe 2 (après `b70d34282f`) : FIDÈLE
+Le verdict PROCHE et les défauts ci-dessus sont ceux de la passe 1. Planche recapturée : 100 textes sur 100, à 1,5 px près ; seul le bouton de sortie s'ajoute.
+- **1 à 6 : ok**, rendus avec les droits du registre (Directeur, Administrateur, Commercial responsable, Commercial, Technicien responsable, Technicien, Responsable, Admin Ventes) et ceux du banc (Magasinier). Prévisions du Directeur s'affiche, avec des rapports vides.
+- **Menu d'outils de Produits : ok** pour 6 rôles, mêmes gardes.
+- **7 : partiel, non bloquant.** Filtre et phrase bons (2 articles sans prix, 2 montrés). Sans `prix_vente_voir` (Technicien, Technicien responsable), le serveur retire le prix : la ligne ouvre encore le catalogue ordinaire, sans phrase. Correction : `perm: 'prix_vente_voir'` sur la ligne (`vues.js`). Et quand aucun article ne manque de prix, « Ces articles n'ont pas de prix de vente » s'affiche au-dessus de « Aucun résultat ».
+- **9, 10, 12 : ok. 11 : ok pour Tab**, flèches assumées. 8, 13 : inchangés. 14 : assumé.
+- **`stock_magasin` n'est toujours PAS au registre** (`apps/roles/permissions_registre.py` : 0 occurrence ; seulement dans des exemples de contrat). Avec les droits réels, le Directeur n'a pas « Inventaire » dans le rail ; la capture le montre car le banc lui donne ce droit. ASTK282 reste à fusionner.

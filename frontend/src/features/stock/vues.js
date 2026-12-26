@@ -95,7 +95,7 @@ export const GROUPES_PLUS = [
     { nom: 'Kits', mot: 'Plusieurs articles vendus ensemble', to: '/stock/kits' },
     { nom: "Unités d'achat", mot: 'Rouleau, carton, palette', to: '/stock/conditionnements' },
     { nom: 'Étiquettes', mot: 'À imprimer et à coller', to: `${CATALOGUE}?ouvrir=etiquettes`, roles: A },
-    { nom: 'Fiches à compléter', mot: 'Ce qui manque avant un devis', to: `${CATALOGUE}?ouvrir=fiches` },
+    { nom: 'Fiches à compléter', mot: 'Ce qui manque avant un devis', to: `${CATALOGUE}?ouvrir=fiches`, perm: 'prix_vente_voir', permRepliPalier: 'roles' },
     { nom: 'Fiches techniques', mot: 'Les documents des fabricants', hors: '/parametres?onglet=donnees', roles: RA },
     { nom: 'Remplacer un article', mot: "Quand un modèle n'existe plus", hors: '/parametres?onglet=donnees', roles: RA },
     { nom: 'Articles archivés', mot: 'Les revoir ou les remettre', to: `${CATALOGUE}?ouvrir=archives`, roles: A },

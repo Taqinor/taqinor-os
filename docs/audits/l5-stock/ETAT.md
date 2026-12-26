@@ -14,6 +14,38 @@ Dernière écriture : 26/12/2026, session 2 (lot 0 : gel et tâches). AUCUN comp
   Chantiers, même table des commandes).
 - Déploiement : jamais par ces sessions, geste de Reda.
 
+## Écrans (session front, 26/12/2026)
+« FIDÈLE » = capture à la taille de la planche, posée à côté d'elle, jugée par un relecteur NEUF (`banc/verdicts/`). Données simulées par le banc :
+aucun écran n'a encore été essayé contre un vrai serveur, un vrai téléphone ou une vraie caméra. Rien n'est déployé.
+
+| Planche | État au 26/12 | Branche | Attend du serveur |
+|---|---|---|---|
+| Coque (rail, bandeau, onglets) | PR #1750, en file de fusion | `claude/l5-stock-front` | rien |
+| Plus | liens par rôle corrigés, contre-vérification en cours | `claude/l5-stock-plus-liens` | rien |
+| Main (Aujourd'hui) | FIDÈLE | `claude/l5-stock-ecrans` | lot 1 |
+| Produits | FIDÈLE | `claude/l5-stock-ecrans` | lot 1 (filtre par lieu, états) |
+| Fiche | FIDÈLE | `claude/l5-stock-ecrans` | lot 1 (promis, numéros au journal) |
+| Numero, TelNumero | FIDÈLE | `claude/l5-stock-ecrans` | lot 1 (bilan), lot 2 (frise) |
+| Demarrage | planche fidèle, derniers défauts de code corrigés | `claude/l5-stock-ecrans` | rien ; lot 2 (avancement, annulation) |
+| Inventaire, TelComptage | FIDÈLE | `claude/l5-stock-ecrans` | lot 1 (feuille remplie et démarrée) |
+| TelAccueil, TelAccueilTech, TelProduit | FIDÈLE | `claude/l5-stock-ecrans` | lot 1 |
+| TelCharger, TelRendre | FIDÈLE | `claude/l5-stock-ecrans` | lot 1 (`chantier_requis`) |
+| Mouvements | image fidèle, dernière relecture en cours | `lane/l5stk-mouvements` | lot 1 (`gestes/sortir/`, clé de `rebuter`) |
+| Achats | image fidèle, une correction en cours | `lane/l5stk-achats` | lot 1 ; lot 2 (`envoi` du bon) |
+| TelReception | FIDÈLE, à relire après « Autre chose est arrivé » | `lane/l5stk-reception` | lot 2 |
+| Reception | PROCHE, correction en cours | `lane/l5stk-reception` | lot 2 (`brouillon`, `autres`, abîmés) |
+
+Ne pas livrer un écran avant le lot serveur cité : un champ ignoré en silence ou un filtre non lu montrerait du faux.
+
+### Choix pris par la session front, sans question à Reda (réversibles)
+- L'ancien catalogue complet reste ouvert à `/stock/catalogue` ; « Plus » y renvoie pour les outils non redessinés.
+- Un geste gardé sans réseau ne repart plus tout seul après 23 h (le serveur oublie les clés à 24 h) : l'écran le dit.
+- La déconnexion voulue vide les gestes gardés et les brouillons de l'appareil (règle déjà en place) ; une session expirée, non.
+- Aucun prix d'achat n'est gardé sur l'appareil (Démarrage, Achats).
+- Le magasinier entre par « Achats » sur les livraisons à recevoir.
+- « Plus » ne montre que ce que le rôle peut ouvrir ; « Toutes les applications » s'ajoute à la planche, c'est la sortie du module.
+- Un courriel dont la réponse s'est perdue ne se renvoie qu'avec un accord explicite.
+
 **Correction de Reda (26/12, en cours de session), mot pour mot** : « when you said i want it an l5 you were wrong i
 wanted an l5 with multiple extra rounds of reasearch and enhancement before making the maquete ». Donc : plusieurs tours
 de recherche ET d'amélioration AVANT la maquette. Les douze écrans de `maquettes/` sont un BROUILLON de travail (matière
