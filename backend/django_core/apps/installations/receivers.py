@@ -19,7 +19,7 @@ from core.events import (
     abonne_best_effort, bon_commande_cree, devis_acceptation_annulee,
     devis_accepted, facture_annulee,
     reception_fournisseur_annulee, retour_fournisseur_valide, bon_commande_fournisseur_annule,
-    reception_fournisseur_confirmee, facture_fournisseur_creee, ticket_resolu,
+    reception_fournisseur_confirmee, facture_fournisseur_creee, record_restored, ticket_resolu,
 )
 
 from .models import Installation, PhotoChecklistMeta
@@ -270,6 +270,14 @@ def _preuve_checklist_retiree(sender, instance, **kwargs):
     if instance.checklist_item_id:
         from .field_capture import preuve_checklist_retiree
         preuve_checklist_retiree(instance)
+
+
+@receiver(record_restored, dispatch_uid='installations_piece_restauree')
+def _noter_piece_restauree(sender, element=None, obj=None, user=None, **kwargs):
+    """Une photo ou un fichier revenu de la corbeille : le fil dit par qui."""
+    from .pieces_retirees import CLE, noter_restauration
+    if obj is not None and element is not None and element.cle_modele == CLE:
+        noter_restauration(obj, user)
 
 
 # ── Critique du lot 3 (ACHT1902) — réponses à la date de pose ─────────────

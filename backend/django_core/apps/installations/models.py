@@ -93,6 +93,9 @@ from .models_indispo import (
 from .models_astreinte import (
     Astreinte,
 )
+from .models_piece_retiree import (
+    PieceChantierRetiree,
+)
 from .models_suivi_client import (
     PhotoClient,
     ReponseDatePose,
@@ -254,6 +257,7 @@ __all__ = [
     'ComponentSerial',
     'PhotoAnnotation',
     'PhotoChecklistMeta',
+    'PieceChantierRetiree',
     'MaterielConsommation',
     'ConsommationLigne',
     'VoiceMemo',

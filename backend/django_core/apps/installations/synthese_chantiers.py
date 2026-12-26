@@ -769,7 +769,8 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
     prefetch_related_objects([e for e, _t in heritees.values() if e is not None], 'membres')
     equipes_dites = _equipes_dites(heritees)
     detail = _equipes_sorties(interventions, du_jour, company, user, heritees,
-                              [i for i in planifiees if i.date_prevue == jour], datees)
+                              [i for i in planifiees if i.date_prevue == jour], datees,
+                              portee[1] if portee else ())
     absences = _absences_des_equipes(company, detail, jour)
     for d in detail:
         info = absences.get(d['equipe_id'], {}).get(jour)
@@ -823,7 +824,7 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
 
 
 def _equipes_sorties(interventions, du_jour, company, user, heritees,
-                     planifiees_du_jour=(), datees=None):
+                     planifiees_du_jour=(), datees=None, mes_equipes=()):
     """Détail des équipes (et techniciens seuls) du jour avec leur statut.
 
     ``planifiees_du_jour`` : les interventions du jour lues par le Planning
@@ -835,10 +836,15 @@ def _equipes_sorties(interventions, du_jour, company, user, heritees,
     N3 — l'équipe est celle qui pose (``planning_semaine._qui_pose``), héritée
     du chantier comprise (``heritees``) : la même que « sur le terrain ».
 
+    ``lecture_partielle`` — la règle du Planning (G1) : pour un compte borné,
+    l'équipe d'un autre (hors ``mes_equipes``) n'est jamais dite sans chantier,
+    il ne lit pas toute sa journée. Dit pour toute équipe d'un autre, occupée
+    ou non : la réponse ne révèle pas qu'un chantier existe.
+
     Statut, heure (``depuis``) et mots (``etat_libelle``) : ``_journee``."""
     from core.scoping import visible_user_ids
     from .planning_semaine import _qui_pose
-    par_equipe, seuls = {}, {}
+    par_equipe, seuls, comptes = {}, {}, visible_user_ids(user)
     connues = {i.pk for i in du_jour}
     d_equipe = [i for i in planifiees_du_jour
                 if i.pk not in connues and _qui_pose(i, heritees)[0] is not None]
@@ -849,7 +855,7 @@ def _equipes_sorties(interventions, du_jour, company, user, heritees,
         elif technicien is not None:
             seuls.setdefault(technicien.pk, (technicien, []))[1].append(i)
     equipes = Equipe.objects.filter(company=company, actif=True).order_by('nom', 'pk')
-    if visible_user_ids(user) is not None:
+    if comptes is not None:
         qui = [_qui_pose(i, heritees)[0] for i in interventions]
         qui += [heritees.get(c.pk, (None, None))[0] for lot in (datees or {}).values() for c in lot]
         visibles = {e.pk for e in qui if e is not None}
@@ -860,14 +866,16 @@ def _equipes_sorties(interventions, du_jour, company, user, heritees,
     maintenant = _maintenant()
     detail = [{'equipe_id': e.pk, 'technicien_id': None, 'nom': e.nom,
                'initiale': initiale_equipe(e.nom),
-               **_journee(par_equipe.get(e.pk, ()), maintenant), 'motif': None, 'jusquau': None}
+               **_journee(par_equipe.get(e.pk, ()), maintenant), 'motif': None, 'jusquau': None,
+               'lecture_partielle': comptes is not None and e.pk not in mes_equipes}
               for e in equipes]
     for tech_id, (tech, siennes) in sorted(seuls.items(), key=lambda kv: (_nom_technicien(kv[1][0]), kv[0])):
         nom = _nom_technicien(tech)
         detail.append({'equipe_id': None, 'technicien_id': tech_id, 'nom': nom,
                        'initiale': initiale_equipe(nom),
                        **_journee(siennes, maintenant, feminin=False),
-                       'motif': None, 'jusquau': None})
+                       'motif': None, 'jusquau': None,
+                       'lecture_partielle': comptes is not None and tech_id not in comptes})
     return detail
 
 
