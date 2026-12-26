@@ -12,6 +12,7 @@ const lg = (id, produit, quantite) => ({ id, produit, produit_nom: PRODUITS[prod
 const bon = (id, fournisseur, fournisseur_nom, d, prevue, lignes, confirme = true) => ({
   id, reference: `CF-00${id}`, fournisseur, fournisseur_nom, statut: 'envoye', date_commande: `2026-12-${d}`, date_livraison_prevue: `2026-12-${prevue}`,
   date_confirmee_fournisseur: confirme ? `2026-12-${prevue}` : null, created_by_username: 'Reda', nb_relances: 0, lignes,
+  envoi: { etat: 'parti', canal: id === 33 ? 'whatsapp' : 'courriel', le: `2026-12-${d}T10:15:00+01:00`, par: 'Reda', erreur: null }, derniere_relance: null,
 })
 const BONS = [
   bon(28, 4, 'Pompes du Sud', '08', '24', [lg(1, 12, 1)]),
@@ -26,9 +27,9 @@ const AUJOURDHUI = {
   livraisons: [{ bon_commande_id: 31, reference: 'CF-0031', fournisseur: 'Atlas Solaire', date_prevue: '2026-12-28', confirmee: true, articles: [], reception_commencee: false }],
   a_charger: [], a_rendre: [], comptages: [], a_verifier: { total: 0, lignes: [] }, sections_en_erreur: [],
   a_commander: {
-    total: 4, sans_fournisseur: [], bas_mais_en_route: [],
+    total: 4, sans_fournisseur: [], ecartees: [], bas_mais_en_route: [],
     fournisseurs: [
-      { fournisseur_id: 2, nom: 'Électro Casa', articles: [art(6, 10), art(8, 500)] },
+      { fournisseur_id: 2, nom: 'Électro Casa', articles: [art(6, 10), art(8, 500, { arrondi: 'il manque 440 m, vendu par rouleau de 500 m', conditionnement: { nom: 'Rouleau de 500 m', contenance: 500, nombre: 1 } })] },
       { fournisseur_id: 1, nom: 'Atlas Solaire', articles: [art(2, 5), art(4, 6)] },
     ],
   },

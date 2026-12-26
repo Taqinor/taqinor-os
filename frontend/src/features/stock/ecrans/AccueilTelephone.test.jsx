@@ -196,7 +196,7 @@ describe('AccueilTelephone — technicien', () => {
 
   it('garde la pose d’hier non chargée, dite en retard', async () => {
     const [villa] = technicien.a_charger
-    servir({ ...technicien, a_charger: [{ ...villa, installation: { ...villa.installation, date_pose: '2026-12-27' } }] })
+    servir({ ...technicien, a_charger: [{ ...villa, jour: 'en_retard', installation: { ...villa.installation, date_pose: '2026-12-27' } }] })
     monter('Youssef')
     expect(await screen.findByText('En retard, pose hier')).toBeInTheDocument()
     expect(document.querySelector('.st-bouton--or')).toHaveAttribute('href', '/stock/charger?chantier=41')
@@ -257,10 +257,50 @@ describe('AccueilTelephone — rejeu contre un vrai serveur', () => {
     expect(screen.getByRole('link', { name: /^Compter/ })).toHaveTextContent('Camionnette 1 : 3 sur 7')
   })
 
-  it('sans chantier servi, n’affirme rien sur aujourd’hui et garde « Chercher »', async () => {
+  it('sans chantier servi, dit qu’aucun n’est à charger aujourd’hui ni demain, et garde « Chercher »', async () => {
     servir({ ...technicien, a_charger: [], sans_chargement: [] })
     monter('Youssef')
-    expect(await screen.findByText('Rien à charger d’annoncé pour l’instant.')).toBeInTheDocument()
-    expect(document.body).not.toHaveTextContent('Aucun chantier')
+    expect(await screen.findByText('Aucun chantier à charger aujourd’hui ni demain.')).toBeInTheDocument()
+    expect(screen.queryByText(/pour l’instant/)).toBeNull()
+  })
+})
+
+describe('AccueilTelephone — le jour et le chargé servis par `a_charger`', () => {
+  const [villa] = serveur.a_charger
+  const chantier = (id, nom, jour, date_pose, plus = {}) => ({ ...villa, jour, installation: { ...villa.installation, id, nom, date_pose }, ...plus })
+  const retard = chantier(50, 'Ferme Tazi', 'en_retard', '2026-12-24')
+  const duJour = chantier(51, 'Villa Amal', 'aujourdhui', '2026-12-28')
+  const charge = chantier(52, 'Riad Zitoun', 'aujourdhui', '2026-12-28', { charge: true, articles_total: 0, articles_prets: 0 })
+
+  it('technicien : la pose du jour d’abord avec le doré, puis le retard, dit', async () => {
+    servir({ ...technicien, a_charger: [retard, villa, duJour] })
+    monter('Youssef')
+    expect(await screen.findByText(/^En retard, pose/)).toBeInTheDocument()
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent).filter((t) => /Amal|Tazi|Idrissi/.test(t)))
+      .toEqual(['Villa Amal, Mohammedia', 'Ferme Tazi, Mohammedia', 'Villa Idrissi, Mohammedia'])
+    expect(document.querySelectorAll('.st-bouton--or')).toHaveLength(1)
+    expect(document.querySelector('.st-bouton--or')).toHaveAttribute('href', '/stock/charger?chantier=51')
+  })
+
+  it('technicien : un chantier déjà chargé le dit, sans bouton doré', async () => {
+    servir({ ...technicien, a_charger: [charge], a_rendre: [], sans_chargement: [] })
+    monter('Youssef')
+    expect(await screen.findByText('Tout est chargé.')).toBeInTheDocument()
+    expect(document.querySelector('.st-bouton--or')).toBeNull()
+  })
+
+  it('magasinier : la pose du jour passe devant la livraison, le retard est dit, le chargé aussi sans geste', async () => {
+    servir({ ...serveur, a_charger: [retard, charge, duJour] })
+    monter()
+    const liste = await screen.findByRole('region', { name: 'À faire, par urgence' })
+    fireEvent.click(within(liste).getByRole('button', { name: /^Voir/ }))
+    const textes = within(liste).getAllByRole('listitem').map((li) => li.textContent)
+    const rang = (motif) => textes.findIndex((t) => motif.test(t))
+    expect(rang(/Charger Villa Amal/)).toBeLessThan(rang(/Recevoir Atlas/))
+    expect(textes[rang(/Ferme Tazi/)]).toMatch(/En retard/)
+    expect(textes[rang(/Riad Zitoun/)]).toMatch(/Chargé/)
+    expect(within(liste).queryByRole('link', { name: /Riad Zitoun/ })).toBeNull()
+    expect(document.querySelectorAll('.st-bouton--or')).toHaveLength(1)
+    expect(document.querySelector('.st-bouton--or')).toHaveAttribute('href', '/stock/charger?chantier=51')
   })
 })

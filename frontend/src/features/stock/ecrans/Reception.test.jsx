@@ -1,11 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useEffect } from 'react'
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, useNavigate } from 'react-router-dom'
-import { Provider } from 'react-redux'
-import { configureStore } from '@reduxjs/toolkit'
-import { documentContrat } from '../../../test/fixtures/contractSamples'
 
 /* Seul le transport est simulé ; la file d'envoi, le magasin et les écrans sont réels. */
 const request = vi.fn()
@@ -14,80 +9,16 @@ vi.mock('../../../api/axios', () => ({ default: { request: (...a) => request(...
 const toastError = vi.fn()
 vi.mock('../../../lib/toast', async (reel) => ({ ...(await reel()), toastError: (...a) => toastError(...a) }))
 
-import { ContexteStock } from '../coque/contexteCoque'
+import { abandonner, lireEtat } from '../commun/fileEnvois'
 import Reception from './Reception'
 import RecevoirTelephone from './RecevoirTelephone'
+import { BROUILLON, COMMANDE, CONTRAT, LU, PANNE, PLUS_TARD, REFUS_409, banc, bouton, boutonGarder, boutonValider,
+  brouillon, champBon, ecrireBon, garder, monter, pasSurLaCommande, preparerBureau, preparerContrat, ranger, retour,
+  tout, valider } from '../../../test/receptionStockHarness'
 
-const PANNE = Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' })
-const COMMANDE = {
-  id: 31, reference: 'CF-0031', fournisseur_nom: 'Atlas Solaire', statut: 'envoye', date_livraison_prevue: '2026-12-28',
-  emplacement_destination: null,
-  lignes: [{ id: 311, produit: 1, produit_nom: 'Panneau 710', produit_sku: 'PAN-710', quantite: 72, quantite_recue: 0 }],
-}
-// Le trop reçu tel que le serveur le rend (échantillon) ; `reception` s'ajoute à la réponse de « recevoir ».
-const SERVI = documentContrat('stock', 'envoi_fournisseur').reception_confirmer.cle_neuve
-let commande
-let receptions
-let reponseRecevoir
-let articleEnPanne
-let magasin = 100
-
-beforeEach(() => {
-  localStorage.clear()
-  commande = COMMANDE
-  articleEnPanne = false
-  receptions = []
-  reponseRecevoir = { brouillon_annule: true, abimes: [] }
-  magasin += 1
-  toastError.mockReset()
-  request.mockReset()
-  request.mockImplementation((c) => Promise.resolve({ data: {
-    id: 31, reception: { id: 90, reference: 'REC-0090' }, ...reponseRecevoir,
-    trop_recu: reponseRecevoir.trop_recu ?? (c.data.receptions?.[0].quantite > 72 ? SERVI.trop_recu : []),
-  } }))
-  get.mockReset()
-  get.mockImplementation((url) => {
-    const fiche = /receptions-fournisseur\/(\d+)\/$/.exec(url)
-    if (fiche) return Promise.resolve({ data: receptions.find((r) => r.id === Number(fiche[1])) })
-    if (url.includes('/receptions-fournisseur/')) return Promise.resolve({ data: { results: receptions } })
-    if (url.includes('/bons-commande-fournisseur/32/')) return Promise.resolve({ data: { ...commande, id: 32, reference: 'CF-0032' } })
-    if (url.includes('/bons-commande-fournisseur/31/')) return Promise.resolve({ data: commande })
-    if (url.includes('/bons-commande-fournisseur/')) return Promise.resolve({ data: { results: [commande] } })
-    if (articleEnPanne) return Promise.reject(PANNE)
-    return Promise.resolve({ data: { id: 1, nom: 'Panneau 710', quantite_stock: 148, quantite_disponible: 52, quantite_en_route: 72, stock_par_emplacement: [] } })
-  })
-  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
-})
-afterEach(async () => {
-  await act(async () => { window.dispatchEvent(new Event('taqinor:auth-logout')) })
-  cleanup()
-  vi.restoreAllMocks()
-})
-
-let allerA
-function Aller() {
-  const navigate = useNavigate()
-  useEffect(() => { allerA = navigate }, [navigate])
-  return null
-}
-function monter(Ecran, { url = '/stock/recevoir?commande=31', permissions = ['achats_receptionner'] } = {}) {
-  const user = { id: magasin, active_company_id: 1 }
-  const store = configureStore({ reducer: { auth: () => ({ user, role: 'normal', permissions }) } })
-  const sous = document.body.appendChild(document.createElement('div'))
-  render(
-    <Provider store={store}><MemoryRouter initialEntries={[url]}>
-      <ContexteStock.Provider value={{ placeSousTitre: sous, poserTitre: () => {} }}><Ecran /><Aller /></ContexteStock.Provider>
-    </MemoryRouter></Provider>,
-  )
-}
 const envois = () => request.mock.calls.map(([c]) => [c.method, c.url, c.data])
-const valider = () => screen.getByRole('button', { name: /^Valider/ })
-const tout = () => userEvent.click(screen.getByRole('button', { name: /Tout est arrivé comme commandé/ }))
-
-const BROUILLON = {
-  id: 77, reference: 'REC-0077', statut: 'brouillon', date_creation: '2026-12-28T08:52:00Z',
-  lignes: [{ id: 901, ligne_commande: 311, quantite: 70 }], abimes: [],
-}
+beforeEach(() => preparerBureau(request, get, toastError))
+afterEach(ranger)
 
 describe('Recevoir au bureau', () => {
   it('ne préremplit rien, puis reçoit en un appel, les abîmés à part', async () => {
@@ -100,7 +31,7 @@ describe('Recevoir au bureau', () => {
     const abimes = screen.getByRole('group', { name: 'Abîmés, Panneau 710' })
     await userEvent.click(abimes.querySelector('[aria-label="Un de plus"]'))
     expect(bon.value).toBe('71')
-    await userEvent.click(valider())
+    await userEvent.click(boutonValider())
     await screen.findByText('Reçu : 71 panneaux.')
     expect(envois()).toEqual([['post', '/stock/bons-commande-fournisseur/31/recevoir/', {
       receptions: [{ ligne: 311, quantite: 71, abimes: { quantite: 1, suite: 'garde', attente: 'a_decider', numeros_serie: [], note: '' } }],
@@ -113,7 +44,7 @@ describe('Recevoir au bureau', () => {
     monter(Reception)
     const bon = await screen.findByRole('textbox', { name: 'En bon état, Panneau 710' })
     await userEvent.type(bon, '80')
-    await userEvent.click(valider())
+    await userEvent.click(boutonValider())
     await screen.findByText('Panneau Jinko Tiger Neo 710 Wc : 8 en trop, non ajouté au stock.')
     expect(envois()[0][2].receptions).toEqual([{ ligne: 311, quantite: 80 }])
   })
@@ -123,7 +54,7 @@ describe('Recevoir au bureau', () => {
     monter(Reception)
     await screen.findByRole('textbox', { name: 'En bon état, Panneau 710' })
     await tout()
-    await userEvent.click(valider())
+    await userEvent.click(boutonValider())
     expect((await screen.findByRole('alert')).textContent).toContain('Contrôle qualité requis.')
     expect(screen.getByRole('textbox', { name: 'En bon état, Panneau 710' }).value).toBe('72')
   })
@@ -135,24 +66,24 @@ describe('Recevoir au bureau', () => {
   })
 
   it('tient sans la fiche article', async () => {
-    articleEnPanne = true
+    banc.articleEnPanne = true
     monter(Reception)
     await screen.findByRole('textbox', { name: 'En bon état, Panneau 710' })
     expect(screen.queryByText('En stock')).toBeNull()
   })
 
   it('le brouillon repris part avec la réception ; non annulé, on le dit', async () => {
-    receptions = [BROUILLON]
-    reponseRecevoir = {}
+    banc.receptions = [BROUILLON]
+    banc.reponseRecevoir = {}
     monter(Reception)
     await waitFor(() => expect(screen.getByRole('textbox', { name: 'En bon état, Panneau 710' }).value).toBe('70'))
-    await userEvent.click(valider())
+    await userEvent.click(boutonValider())
     await screen.findByText(/L'ancien brouillon REC-0077 n'a pas été annulé/)
     expect(envois()).toEqual([['post', '/stock/bons-commande-fournisseur/31/recevoir/', { brouillon: 77, receptions: [{ ligne: 311, quantite: 70 }] }]])
   })
 
   it('un brouillon plus ancien que la dernière réception ne se repropose pas', async () => {
-    receptions = [BROUILLON, { id: 80, reference: 'REC-0080', statut: 'confirme', date_creation: '2026-12-28T09:30:00Z' }]
+    banc.receptions = [BROUILLON, { id: 80, reference: 'REC-0080', statut: 'confirme', date_creation: '2026-12-28T09:30:00Z' }]
     monter(Reception)
     await screen.findByText(/REC-0077 : brouillon antérieur à la dernière réception/)
     expect(screen.getByRole('textbox', { name: 'En bon état, Panneau 710' }).value).toBe('')
@@ -162,13 +93,13 @@ describe('Recevoir au bureau', () => {
     monter(Reception)
     await screen.findByRole('textbox', { name: 'En bon état, Panneau 710' })
     await tout()
-    await userEvent.click(valider())
+    await userEvent.click(boutonValider())
     await screen.findByText('Reçu : 72 panneaux.')
-    await act(async () => allerA('/stock/recevoir?commande=32'))
+    await act(async () => banc.aller('/stock/recevoir?commande=32'))
     expect((await screen.findByRole('textbox', { name: 'En bon état, Panneau 710' })).value).toBe('')
     expect(screen.queryByText('Reçu : 72 panneaux.')).toBeNull()
     await tout()
-    await userEvent.click(valider())
+    await userEvent.click(boutonValider())
     await screen.findByText('Reçu : 72 panneaux.')
     const cles = request.mock.calls.map(([c]) => c.headers['Idempotency-Key'])
     expect(cles[0]).not.toBe(cles[1])
@@ -200,8 +131,8 @@ function serveurDeBrouillons(refuser = () => false) {
     const corrige = /receptions-fournisseur\/(\d+)\/$/.exec(c.url)
     let data = { ok: true }
     if (corrige && c.method === 'patch') {
-      receptions = receptions.map((r) => (r.id === Number(corrige[1]) ? { ...r, lignes: c.data.lignes.map((l, i) => ({ id: r.id * 10 + i, ...l })) } : r))
-      data = receptions.find((r) => r.id === Number(corrige[1]))
+      banc.receptions = banc.receptions.map((r) => (r.id === Number(corrige[1]) ? { ...r, lignes: c.data.lignes.map((l, i) => ({ id: r.id * 10 + i, ...l })) } : r))
+      data = banc.receptions.find((r) => r.id === Number(corrige[1]))
     } else if (c.method === 'post') {
       if (refuser(c.data)) return Promise.reject(Object.assign(new Error('409'), { response: { status: 409, data: { detail: 'Dépasse le reste dû.' }, headers: {} } }))
       suivant += 1
@@ -209,13 +140,12 @@ function serveurDeBrouillons(refuser = () => false) {
         id: suivant, reference: `REC-${suivant}`, statut: 'brouillon', date_creation: '2026-12-28T09:00:00Z',
         lignes: c.data.lignes.map((l, i) => ({ id: suivant * 10 + i, ...l })), abimes: [],
       }
-      receptions = [...receptions, data]
+      banc.receptions = [...banc.receptions, data]
     }
     rejeux.set(cle, { data })
     return Promise.resolve({ data })
   })
 }
-const champBon = () => screen.findByRole('textbox', { name: 'En bon état, Panneau 710' })
 async function ecrireEtGarder(n) {
   const bon = await champBon()
   await userEvent.clear(bon)
@@ -227,17 +157,17 @@ async function ecrireEtGarder(n) {
 
 describe('Brouillon, reste dû et photos', () => {
   it('A : un brouillon gardé se corrige, un seul reste', async () => {
-    receptions = [BROUILLON]
-    serveurDeBrouillons(() => receptions.length > 0) // un second brouillon serait refusé : le reste dû est pris
+    banc.receptions = [BROUILLON]
+    serveurDeBrouillons(() => banc.receptions.length > 0) // un second brouillon serait refusé : le reste dû est pris
     monter(Reception)
     await waitFor(async () => expect((await champBon()).value).toBe('70'))
     await ecrireEtGarder(71)
-    expect(receptions.map((r) => r.lignes[0].quantite)).toEqual([71])
+    expect(banc.receptions.map((r) => r.lignes[0].quantite)).toEqual([71])
     expect(screen.queryByText('Dépasse le reste dû.')).toBeNull()
   })
 
   it('A : la suite des abîmés seule se modifie sur place', async () => {
-    receptions = [{ ...BROUILLON, abimes: [{ id: 5, ligne_reception: 901, quantite: 2, suite: 'garde', attente: 'a_decider', numeros_serie: [], note: 'coin fendu', photos: [] }] }]
+    banc.receptions = [{ ...BROUILLON, abimes: [{ id: 5, ligne_reception: 901, quantite: 2, suite: 'garde', attente: 'a_decider', numeros_serie: [], note: 'coin fendu', photos: [] }] }]
     monter(Reception)
     await userEvent.click(await screen.findByRole('button', { name: 'Un remplacement' }))
     await userEvent.click(screen.getByRole('button', { name: 'Garder en brouillon' }))
@@ -248,18 +178,18 @@ describe('Brouillon, reste dû et photos', () => {
   })
 
   it("B : ce qu'un avoir a réglé n'est plus attendu", async () => {
-    commande = { ...COMMANDE, lignes: [{ ...COMMANDE.lignes[0], quantite_recue: 70, quantite_restante: 0 }] }
+    banc.commande = { ...COMMANDE, lignes: [{ ...COMMANDE.lignes[0], quantite_recue: 70, quantite_restante: 0 }] }
     monter(Reception)
     await screen.findByText(/Tout est déjà reçu/)
     expect(screen.queryByRole('textbox')).toBeNull()
   })
 
   it('C : « Reçu » dit ce qui est entré', async () => {
-    reponseRecevoir = { abimes: [], trop_recu: [{ produit_id: 1, nom: 'Panneau 710', attendu: 2, compte: 72, entre: 2, en_trop: 70, point_id: 4 }] }
+    banc.reponseRecevoir = { abimes: [], trop_recu: [{ produit_id: 1, nom: 'Panneau 710', attendu: 2, compte: 72, entre: 2, en_trop: 70, point_id: 4 }] }
     monter(Reception)
     await champBon()
     await tout()
-    await userEvent.click(valider())
+    await userEvent.click(boutonValider())
     await screen.findByText('Reçu : 2 panneaux.')
     screen.getByText('Panneau 710 : 70 en trop, non ajouté au stock.')
   })
@@ -277,9 +207,9 @@ describe('Brouillon, reste dû et photos', () => {
     await champBon()
     await userEvent.upload(screen.getByLabelText('Photo du bon'), photo())
     await tout()
-    await userEvent.click(valider())
+    await userEvent.click(boutonValider())
     await screen.findByText('Reçu : 72 panneaux.')
-    await act(async () => allerA('/stock/recevoir?commande=32'))
+    await act(async () => banc.aller('/stock/recevoir?commande=32'))
     await act(async () => lacher())
     await waitFor(() => expect(toastError).toHaveBeenCalledWith(expect.stringContaining('CF-0031 non envoyée')))
   })
@@ -295,7 +225,7 @@ describe('Brouillon, reste dû et photos', () => {
     screen.getByText(/ne partiront pas : 0 abîmé/)
     await userEvent.upload(screen.getByLabelText('Photo du bon'), photo())
     await tout()
-    await userEvent.click(valider())
+    await userEvent.click(boutonValider())
     await screen.findByRole('button', { name: 'Réessayer les photos' })
     await userEvent.click(screen.getByRole('button', { name: 'Annuler' }))
     await screen.findByText("Annulé : la réception n'est plus en stock.")
@@ -303,7 +233,7 @@ describe('Brouillon, reste dû et photos', () => {
   })
 
   it("H : un brouillon périmé s'annule ici", async () => {
-    receptions = [BROUILLON, { id: 80, reference: 'REC-0080', statut: 'confirme', date_creation: '2026-12-28T09:30:00Z' }]
+    banc.receptions = [BROUILLON, { id: 80, reference: 'REC-0080', statut: 'confirme', date_creation: '2026-12-28T09:30:00Z' }]
     monter(Reception)
     await userEvent.click(await screen.findByRole('button', { name: 'Annuler le brouillon REC-0077' }))
     await waitFor(() => expect(screen.queryByText(/brouillon antérieur/)).toBeNull())
@@ -314,7 +244,7 @@ describe('Brouillon, reste dû et photos', () => {
     serveurDeBrouillons()
     monter(Reception)
     for (const n of [70, 71, 70]) await ecrireEtGarder(n)
-    expect(receptions.map((r) => r.lignes[0].quantite)).toEqual([70])
+    expect(banc.receptions.map((r) => r.lignes[0].quantite)).toEqual([70])
   })
 
   it('J : la réception gardée qui part dit ce qui est entré', async () => {
@@ -324,9 +254,9 @@ describe('Brouillon, reste dû et photos', () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
     const normal = request.getMockImplementation()
     request.mockRejectedValue(PANNE)
-    await userEvent.click(valider())
+    await userEvent.click(boutonValider())
     await screen.findByText('Réception gardée sur cet appareil.')
-    receptions = [{
+    banc.receptions = [{
       id: 91, reference: 'REC-0091', statut: 'confirme', date_creation: '2026-12-28T10:00:00Z', lignes: [{ ligne_commande: 311, quantite: 72 }],
       trop_recu: [{ produit_id: 1, nom: 'Panneau 710', attendu: 2, compte: 72, entre: 2, en_trop: 70 }],
     }]
@@ -343,7 +273,7 @@ describe('Recevoir au téléphone', () => {
     monter(RecevoirTelephone)
     await screen.findByRole('textbox', { name: 'En bon état, Panneau 710' })
     await tout()
-    await userEvent.dblClick(valider())
+    await userEvent.dblClick(boutonValider())
     await screen.findByText('Reçu : 72 panneaux.')
     expect(envois()).toEqual([['post', '/stock/bons-commande-fournisseur/31/recevoir/', { receptions: [{ ligne: 311, quantite: 72 }] }]])
     expect(request.mock.calls[0][0].headers['Idempotency-Key']).toBeTruthy()
@@ -355,7 +285,7 @@ describe('Recevoir au téléphone', () => {
     await tout()
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
     request.mockRejectedValue(PANNE)
-    await userEvent.click(valider())
+    await userEvent.click(boutonValider())
     await screen.findByText('Réception gardée sur le téléphone.')
     expect(screen.queryByRole('button', { name: /^Valider/ })).toBeNull()
     cleanup()
@@ -367,5 +297,362 @@ describe('Recevoir au téléphone', () => {
     monter(Reception)
     await screen.findByText('Réception gardée sur cet appareil.')
     expect(screen.queryByRole('textbox')).toBeNull()
+  })
+})
+
+/* Relecture 3 : abîmés, brouillon remplacé, « Autre chose ». */
+describe('Réception, relecture 3', () => {
+  const abimes = () => screen.getByRole('group', { name: 'Abîmés, Panneau 710' })
+  const refus409 = (detail) => Object.assign(new Error('409'), { response: { status: 409, data: { detail }, headers: {} } })
+
+  describe('Relecture 3', () => {
+    it('1 : un nombre d’abîmés à 3 chiffres se resserre au lieu d’être coupé', async () => {
+      banc.commande = { ...COMMANDE, lignes: [{ ...COMMANDE.lignes[0], quantite: 200 }] }
+      monter(Reception)
+      await champBon()
+      await userEvent.type(screen.getByRole('textbox', { name: 'Abîmés, Panneau 710' }), '188')
+      expect(abimes().className).toContain('rec-pas--long')
+    })
+
+    it.each([['bureau', Reception], ['téléphone', RecevoirTelephone]])('2 : un nombre refusé éteint « Valider » et « Garder » (%s)', async (_, Ecran) => {
+      monter(Ecran)
+      await champBon()
+      await tout()
+      if (Ecran === RecevoirTelephone) await userEvent.click(screen.getByRole('button', { name: 'Signaler un abîmé' }))
+      const champ = screen.getByRole('textbox', { name: 'Abîmés, Panneau 710' })
+      await userEvent.clear(champ)
+      await userEvent.type(champ, '1.5')
+      expect(boutonValider().disabled).toBe(true)
+      expect(boutonGarder().disabled).toBe(true)
+      await userEvent.click(abimes().querySelector('[aria-label="Un de plus"]'))
+      expect(boutonValider().disabled).toBe(false)
+      expect(boutonGarder().disabled).toBe(false)
+    })
+
+    it('3 : un brouillon se remplace en une seule écriture, au même numéro', async () => {
+      banc.receptions = [{ ...BROUILLON, modifiee_le: '2026-12-28T08:54:00Z' }]
+      monter(Reception)
+      await waitFor(async () => expect((await champBon()).value).toBe('70'))
+      await ecrireBon(71)
+      await userEvent.click(boutonGarder())
+      await waitFor(() => expect(envois()).toEqual([['patch', '/stock/receptions-fournisseur/77/', {
+        lignes: [{ ligne_commande: 311, quantite: 71, numeros_serie: [], abimes: null }],
+        note: '', numero_bon: '', autres: [], modifiee_le_lu: '2026-12-28T08:54:00Z',
+      }]]))
+    })
+
+    it('3 : modifié par un collègue, rien n’est écrasé ; on dit qui, quand, et on relit', async () => {
+      banc.receptions = [BROUILLON]
+      request.mockRejectedValue(refus409('Modifié par Sara à 09:12, après votre lecture.'))
+      monter(Reception)
+      await waitFor(async () => expect((await champBon()).value).toBe('70'))
+      await ecrireBon(71)
+      await userEvent.click(boutonGarder())
+      await screen.findByText('Modifié par Sara à 09:12, après votre lecture.')
+      expect(envois()).toHaveLength(1)
+      expect(boutonValider().disabled).toBe(true)
+      banc.receptions = [{ ...BROUILLON, lignes: [{ ...BROUILLON.lignes[0], quantite: 68 }] }]
+      await userEvent.click(screen.getByRole('button', { name: /Relire/ }))
+      await waitFor(async () => expect((await champBon()).value).toBe('68'))
+      expect(boutonValider().disabled).toBe(false)
+    })
+
+    it.each([['bureau', Reception], ['téléphone', RecevoirTelephone]])('4 : « Autre chose » part avec la réception, puis se règle (%s)', async (_, Ecran) => {
+      banc.reponseRecevoir = { abimes: [], trop_recu: [{ produit_id: 9, nom: 'Câble 6 mm²', attendu: 0, compte: 3, entre: 0, en_trop: 3, point_id: 12 }] }
+      monter(Ecran)
+      await champBon()
+      await tout()
+      await userEvent.click(screen.getByRole('button', { name: 'Autre chose est arrivé' }))
+      await userEvent.type(screen.getByRole('searchbox', { name: "Chercher l'article arrivé" }), 'cab')
+      await userEvent.click(await screen.findByRole('button', { name: 'Câble 6 mm²' }))
+      expect(boutonValider().disabled).toBe(true)
+      await userEvent.type(screen.getByRole('textbox', { name: 'Quantité arrivée, Câble 6 mm²' }), '3')
+      await userEvent.click(boutonValider())
+      await screen.findByText('Câble 6 mm² : 3, pas sur la commande, non ajouté au stock.')
+      expect(envois()[0][2]).toEqual({ receptions: [{ ligne: 311, quantite: 72 }], autres: [{ produit: 9, quantite: 3, numeros_serie: [] }] })
+      await userEvent.click(screen.getByRole('button', { name: 'Rendre' }))
+      await screen.findByText('Noté : à rendre.')
+      expect(envois()[1]).toEqual(['post', '/stock/a-verifier/12/regler/', { note: '', decision: 'rendre' }])
+    })
+
+    it('4 : « Autre chose » se garde dans le brouillon', async () => {
+      banc.receptions = [BROUILLON]
+      monter(Reception)
+      await waitFor(async () => expect((await champBon()).value).toBe('70'))
+      await userEvent.click(screen.getByRole('button', { name: 'Autre chose est arrivé' }))
+      await userEvent.type(screen.getByRole('searchbox'), 'cab')
+      await userEvent.click(await screen.findByRole('button', { name: 'Câble 6 mm²' }))
+      await userEvent.type(screen.getByRole('textbox', { name: 'Quantité arrivée, Câble 6 mm²' }), '2')
+      await userEvent.click(boutonGarder())
+      await waitFor(() => expect(envois()[0]?.[2].autres).toEqual([{ produit: 9, quantite: 2, numeros_serie: [] }]))
+    })
+  })
+})
+
+/* Relecture 4 : le serveur du contrat. */
+describe('Réception, relecture 4', () => {
+  beforeEach(() => preparerContrat(request, get))
+  const appels = (methode) => request.mock.calls.map(([c]) => c).filter((c) => c.method === methode)
+
+  const gardeLocale = () => Object.keys(localStorage).filter((k) => k.startsWith('stock-gestes:brouillon:'))
+
+  describe('« Garder » sans réseau : sur l’appareil, jamais dans la file', () => {
+    for (const [nom, Ecran] of [['bureau', Reception], ['téléphone', RecevoirTelephone]]) {
+      it(`${nom} : deux fois hors ligne = un seul brouillon, le dernier nombre`, async () => {
+        monter(Ecran)
+        await champBon()
+        banc.enLigne = false
+        await ecrireBon(70)
+        await garder()
+        await screen.findByText('Gardé sur cet appareil, pas encore sur la commande.')
+        await ecrireBon(71)
+        await garder()
+        expect(request).not.toHaveBeenCalled()
+        expect(gardeLocale()).toHaveLength(1)
+        await retour()
+        await waitFor(() => expect(gardeLocale()).toHaveLength(0))
+        expect(appels('post')).toHaveLength(1)
+        expect(banc.receptions.map((r) => r.lignes[0].quantite)).toEqual([71])
+      })
+    }
+
+    it('rouvert : la saisie est reprise, l’écran le dit, puis l’enregistre ; aucun prix sur l’appareil', async () => {
+      const vue = monter()
+      await champBon()
+      banc.enLigne = false
+      await ecrireBon(64)
+      await garder()
+      await pasSurLaCommande()
+      expect(localStorage.getItem(gardeLocale()[0])).not.toMatch(/prix|SECRET/)
+      vue.unmount()
+      banc.enLigne = true
+      banc.reseau = 'coupe' // le serveur ne répond pas : la saisie reste, et l'écran le dit
+      monter()
+      await screen.findByText('Repris de ce que vous aviez gardé sur cet appareil, pas encore sur la commande.')
+      expect((await champBon()).value).toBe('64')
+      await retour()
+      await waitFor(() => expect(banc.receptions.map((r) => r.lignes[0].quantite)).toEqual([64]))
+      expect(await screen.findByText(/enregistré sur la commande/)).toBeTruthy()
+    })
+
+    it('brouillon existant : 71 puis 72 hors ligne, un seul PATCH de 72', async () => {
+      banc.receptions = [brouillon(70)]
+      monter()
+      await champBon()
+      banc.enLigne = false
+      await ecrireBon(71)
+      await garder()
+      await ecrireBon(72)
+      await garder()
+      await retour()
+      await waitFor(() => expect(banc.receptions[0].lignes[0].quantite).toBe(72))
+      expect(appels('patch')).toHaveLength(1)
+      expect(appels('post')).toHaveLength(0)
+    })
+
+    it('réponse perdue puis autre nombre : le 409 contre soi-même se résout sans retaper', async () => {
+      banc.receptions = [brouillon(70)]
+      monter()
+      await ecrireBon(71)
+      banc.reseau = 'perdu'
+      await garder()
+      await pasSurLaCommande()
+      banc.reseau = 'ok'
+      await ecrireBon(72)
+      await garder()
+      await waitFor(() => expect(banc.receptions[0].lignes[0].quantite).toBe(72))
+      expect(screen.queryByText(REFUS_409)).toBeNull()
+      expect((await champBon()).value).toBe('72')
+      expect(gardeLocale()).toHaveLength(0)
+    })
+
+    it('création restée sans réponse : on relit avant de créer, jamais deux brouillons', async () => {
+      monter()
+      await ecrireBon(71)
+      banc.reseau = 'perdu'
+      await garder()
+      await pasSurLaCommande()
+      banc.reseau = 'ok'
+      await ecrireBon(72)
+      await garder()
+      await waitFor(() => expect(banc.receptions[0].lignes[0].quantite).toBe(72))
+      expect(banc.receptions).toHaveLength(1)
+      expect(appels('post')).toHaveLength(1)
+    })
+
+    it('un collègue a modifié entre-temps : rien n’est écrasé, c’est dit', async () => {
+      banc.receptions = [brouillon(70)]
+      monter()
+      await ecrireBon(71)
+      Object.assign(banc.receptions[0], { modifiee_le: PLUS_TARD, lignes: [{ id: 901, ligne_commande: 311, quantite: 40 }] })
+      await garder()
+      await screen.findByText(REFUS_409)
+      expect(banc.receptions[0].lignes[0].quantite).toBe(40)
+    })
+
+    it('« Valider » hors ligne part dans la file avec le brouillon, et efface la saisie de l’appareil', async () => {
+      banc.receptions = [brouillon(70)]
+      monter()
+      await champBon()
+      banc.enLigne = false
+      await ecrireBon(71)
+      await garder()
+      await pasSurLaCommande()
+      banc.reseau = 'coupe'
+      await valider()
+      await screen.findByText('Réception gardée sur cet appareil.')
+      expect(gardeLocale()).toHaveLength(0)
+      await retour()
+      await waitFor(() => expect(appels('post').length).toBeGreaterThan(1)) // l'essai hors ligne, puis celui qui passe
+      expect(appels('post').filter((c) => !c.url.endsWith('/recevoir/'))).toHaveLength(0)
+      expect(appels('post').at(-1).data).toMatchObject({ brouillon: 77, modifiee_le_lu: LU, receptions: [{ ligne: 311, quantite: 71 }] })
+    })
+
+    it('la déconnexion vide la saisie gardée (préfixe `stock-gestes:`)', async () => {
+      const { PREFIXES_VIDES_A_LA_DECONNEXION } = await import('../../../providers/session-bridge')
+      monter()
+      banc.enLigne = false
+      await ecrireBon(3)
+      await garder()
+      expect(PREFIXES_VIDES_A_LA_DECONNEXION.some((p) => gardeLocale()[0].startsWith(p))).toBe(true)
+    })
+  })
+
+  describe('le reste', () => {
+    it('2. recevoir envoie `modifiee_le_lu` tel que servi ; 409 : dit, et « Relire »', async () => {
+      banc.receptions = [brouillon(70)]
+      monter()
+      const c = await champBon()
+      await waitFor(() => expect(c.value).toBe('70')) // le brouillon est repris après l'affichage du champ
+      Object.assign(banc.receptions[0], { modifiee_le: PLUS_TARD })
+      await valider()
+      expect(appels('post')[0].data).toMatchObject({ brouillon: 77, modifiee_le_lu: LU })
+      await screen.findByText(REFUS_409)
+      expect(bouton(/^Relire/)).toBeTruthy()
+    })
+
+    for (const [nom, Ecran] of [['bureau', Reception], ['téléphone', RecevoirTelephone]]) {
+      it(`4. ${nom} : un article non commandé seul est accepté, « Valider » s’allume`, async () => {
+        monter(Ecran)
+        await champBon()
+        await userEvent.click(bouton('Autre chose est arrivé'))
+        await userEvent.type(screen.getByRole('searchbox'), 'câble')
+        await userEvent.click(await screen.findByRole('button', { name: /Câble 6 mm²/ }))
+        await userEvent.type(screen.getByRole('textbox', { name: 'Quantité arrivée, Câble 6 mm²' }), '2')
+        expect(screen.queryByText(/au moins un article de la commande/)).toBeNull()
+        expect(bouton(/^Valider/).disabled).toBe(false)
+        await valider()
+        await waitFor(() => expect(appels('post')).toHaveLength(1))
+        expect(appels('post')[0].data).toMatchObject({ receptions: [], autres: [expect.objectContaining({ quantite: 2 })] })
+      })
+    }
+
+    it('5. la recherche montre les articles de la commande éteints, « Déjà sur la commande »', async () => {
+      monter()
+      await champBon()
+      await userEvent.click(bouton('Autre chose est arrivé'))
+      await userEvent.type(screen.getByRole('searchbox'), 'a')
+      const deja = await screen.findByRole('button', { name: /Panneau 710.*Déjà sur la commande/ })
+      expect(deja.disabled).toBe(true)
+      expect(screen.getByRole('button', { name: /Câble 6 mm²/ }).disabled).toBe(false)
+    })
+
+    it('6. « Relire » remet le champ à la valeur relue, sans « 1.5 » resté affiché', async () => {
+      banc.receptions = [brouillon(50)]
+      monter()
+      await waitFor(async () => expect((await champBon()).value).toBe('50'))
+      Object.assign(banc.receptions[0], { modifiee_le: PLUS_TARD })
+      await valider()
+      await screen.findByText(REFUS_409)
+      await ecrireBon('1.5')
+      await userEvent.click(bouton(/^Relire/))
+      await waitFor(async () => expect((await champBon()).value).toBe('50'))
+      expect(screen.queryByText('Un nombre entier seulement')).toBeNull()
+    })
+  })
+})
+
+/* Relecture 5 : réponse perdue puis envoi hors ligne. */
+describe('Réception, relecture 5', () => {
+  beforeEach(() => preparerContrat(request, get, { inscrireRecue: true }))
+  const appels = (methode) => request.mock.calls.map(([c]) => c).filter((c) => c.method === methode)
+
+  /* La réponse au « Garder » se perd (le serveur a écrit), puis « Valider » hors ligne. */
+  async function garderPerduPuisValider(garde, valide) {
+    monter()
+    if (banc.receptions.length) await waitFor(async () => expect((await champBon()).value).toBe('70'))
+    await ecrireBon(garde)
+    banc.reseau = 'perdu'
+    await garder()
+    await pasSurLaCommande()
+    banc.enLigne = false
+    banc.reseau = 'coupe'
+    await ecrireBon(valide)
+    await valider()
+    await screen.findByText('Réception gardée sur cet appareil.')
+    await retour()
+  }
+  const recus = () => appels('post').filter((c) => c.url.endsWith('/recevoir/'))
+  async function abandonnerLeRefus() {
+    await screen.findByText('Réception refusée par le serveur.')
+    await act(() => abandonner(lireEtat().refuses[0].cle))
+  }
+
+  describe('relecture 5', () => {
+    it('1. refus abandonné : la commande est relue, 69 reste, « Valider » part en un geste', async () => {
+      banc.receptions = [brouillon(70)]
+      await garderPerduPuisValider(71, 69)
+      await abandonnerLeRefus()
+      expect(await screen.findByText('Votre brouillon a été enregistré à 71 entre-temps.')).toBeTruthy()
+      expect((await champBon()).value).toBe('69')
+      await valider()
+      await waitFor(() => expect(banc.receptions.some((r) => r.statut === 'confirme')).toBe(true))
+      expect(recus().at(-1).data).toMatchObject({ brouillon: 77, modifiee_le_lu: PLUS_TARD, receptions: [{ ligne: 311, quantite: 69 }] })
+    })
+
+    it('1. modifié par un collègue : 69 reste, mais « Relire » avant d’écrire', async () => {
+      banc.receptions = [brouillon(70)]
+      monter()
+      await waitFor(async () => expect((await champBon()).value).toBe('70'))
+      banc.enLigne = false
+      banc.reseau = 'coupe'
+      await ecrireBon(69)
+      await valider()
+      await screen.findByText('Réception gardée sur cet appareil.')
+      Object.assign(banc.receptions[0], { modifiee_le: PLUS_TARD, lignes: [{ id: 901, ligne_commande: 311, quantite: 40 }] })
+      await retour()
+      await abandonnerLeRefus()
+      expect(await screen.findByRole('button', { name: /^Relire/ })).toBeTruthy()
+      expect((await champBon()).value).toBe('69')
+      expect(bouton(/^Valider/).disabled).toBe(true)
+      expect(screen.queryByText(/Votre brouillon a été enregistré/)).toBeNull()
+    })
+
+    it('2. création sans réponse puis « Valider » hors ligne : le message de succès propose d’annuler le brouillon', async () => {
+      await garderPerduPuisValider(71, 71)
+      await screen.findByText(/Votre brouillon REC-0077 est resté ouvert/)
+      await userEvent.click(bouton('Annuler le brouillon'))
+      await waitFor(() => expect(appels('post').some((c) => c.url.endsWith('/80/annuler/'))).toBe(true))
+      expect(screen.queryByRole('button', { name: /^Annuler le brouillon/ })).toBeNull()
+    })
+
+    for (const article of ['Onduleur Deye 12 kW', 'Crochet de toiture']) {
+      it(`3. « Garder » ${article} : rien ne dit les numéros de série perdus`, async () => {
+        const [trop] = CONTRAT.autre_arrive.trop_recu
+        get.mockImplementation((url) => {
+          if (url.includes('/receptions-fournisseur/')) return Promise.resolve({ data: { results: [] } })
+          if (url.includes('/bons-commande-fournisseur/31/')) return Promise.resolve({ data: COMMANDE })
+          return Promise.resolve({ data: { id: trop.produit_id, nom: url.includes(`/produits/${trop.produit_id}/`) ? article : 'Panneau 710' } })
+        })
+        request.mockImplementation(({ url }) => Promise.resolve({ data: url.endsWith('/recevoir/')
+          ? { reception: CONTRAT.exemple.reception, trop_recu: [trop], abimes: [] } : {} }))
+        monter()
+        await ecrireBon(1)
+        await valider()
+        await userEvent.click(await screen.findByRole('button', { name: 'Garder' }))
+        expect(await screen.findByText(/Noté : à garder\./)).toBeTruthy()
+        expect(screen.queryByText(/numéros de série ne sont pas encore enregistrés/)).toBeNull()
+      })
+    }
   })
 })

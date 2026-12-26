@@ -4,10 +4,10 @@ import Icone from '../../dessin/Icone'
 import Vignette from '../../dessin/Vignette'
 import { adresses } from '../../commun/api'
 import { compte, jour } from '../../commun/mots'
-import { jourEntier, nomDe, quantiteNommee, raison, resteDe } from './donnees'
+import { CANAL, jourEntier, nomDe, quantiteNommee, raison, resteDe } from './donnees'
 
 /* Stock L5 — Achats : une commande envoyée. « Relancer » ouvre WhatsApp sans rien changer à la commande. */
-export default function EnRoute({ bon, retard, choisie, droits, envoyer, cleDe, cleFinie, onChange, auj }) {
+export default function EnRoute({ bon, retard, choisie, droits, envoyer, cleDe, cleFinie, onChange, auj, contact }) {
   const naviguer = useNavigate()
   const boite = useRef(null)
   const [date, setDate] = useState(null)
@@ -15,24 +15,33 @@ export default function EnRoute({ bon, retard, choisie, droits, envoyer, cleDe, 
   const [encours, setEncours] = useState(false)
   /* Le lien WhatsApp ouvert, tant que la personne n'a pas dit si elle a envoyé. */
   const [demande, setDemande] = useState(null)
+  /* « Relancer » quand le fournisseur a les deux : par où ; et le courriel au sort inconnu, à renvoyer sur accord. */
+  const [choix, setChoix] = useState(false)
+  const [doute, setDoute] = useState(null)
   const verrou = useRef(false)
   useEffect(() => { if (choisie) boite.current?.scrollIntoView?.({ block: 'nearest' }) }, [choisie])
 
   const restantes = bon.lignes.filter((l) => resteDe(l) > 0)
   const attendue = bon.date_confirmee_fournisseur || bon.date_livraison_prevue
-  const confirmee = Boolean(bon.date_confirmee_fournisseur)
-  const partie = bon.lignes.some((l) => Number(l.quantite_recue) > 0)
+  const confirmee = Boolean(bon.date_confirmee_fournisseur) || bon.etat_affiche === 'confirmee'
+  const partie = bon.etat_affiche === 'recue_en_partie' || bon.lignes.some((l) => Number(l.quantite_recue) > 0)
   const etat = retard
     ? { ton: 'manque', icone: 'alerte', mot: `En retard de ${compte(retard.jours_de_retard, 'jour')}` }
     : attendue === auj ? { ton: 'ok', icone: 'boite', mot: "Attendue aujourd'hui" }
-      : { ton: 'neutre', icone: 'horloge', mot: partie ? 'Reçue en partie' : 'Envoyée' }
+      : bon.etat_affiche === 'en_retard' ? { ton: 'manque', icone: 'alerte', mot: 'En retard' }
+        : { ton: 'neutre', icone: 'horloge', mot: partie ? 'Reçue en partie' : 'Envoyée' }
   const contenu = restantes.map((l) => quantiteNommee(resteDe(l), { nom: nomDe(l) })).join(', ')
   const echeance = attendue && attendue !== auj ? `prévue ${retard ? jourEntier(attendue) : jour(attendue, { auj })}` : null
+  const leJour = (iso) => jour(iso.slice(0, 10), { relatif: false, auj })
+  const { envoi, derniere_relance: relance } = bon
+  const depart = envoi?.le
+    ? [[`Envoyée ${leJour(envoi.le)}`, CANAL[envoi.canal]].filter(Boolean).join(' '), envoi.par && `par ${envoi.par}`]
+    : [bon.date_commande && `Commande du ${jour(bon.date_commande, { relatif: false, auj })}`, bon.created_by_username && `par ${bon.created_by_username}`]
   const histoire = [
-    [bon.date_commande && `Commande du ${jour(bon.date_commande, { relatif: false, auj })}`, bon.created_by_username && `par ${bon.created_by_username}`].filter(Boolean).join(', '),
+    depart.filter(Boolean).join(', '),
     confirmee ? 'confirmée' : "le fournisseur n'a pas encore confirmé",
-    bon.nb_relances ? `relancée ${bon.nb_relances} fois` : retard && !bon.derniere_relance && 'pas encore relancée',
-    bon.derniere_relance && `dernière relance ${jour(bon.derniere_relance.slice(0, 10), { relatif: false, auj })}`,
+    bon.nb_relances ? `relancée ${bon.nb_relances} fois` : retard && !relance && 'pas encore relancée',
+    relance?.le && ['dernière relance', leJour(relance.le), CANAL[relance.canal]].filter(Boolean).join(' '),
   ].filter(Boolean).join(' · ')
 
   const essayer = async (geste, rate) => {
@@ -40,18 +49,41 @@ export default function EnRoute({ bon, retard, choisie, droits, envoyer, cleDe, 
     verrou.current = true
     setEncours(true)
     setAvis(null)
-    try { await geste() } catch (e) { setAvis(`${rate} : ${raison(e)}`) }
+    try { await geste() } catch (e) { setAvis({ texte: `${rate} : ${raison(e)}` }) }
     verrou.current = false
     setEncours(false)
   }
-  const relancer = () => essayer(async () => {
+  const parWhatsApp = () => essayer(async () => {
+    setChoix(false)
     const nom = `relance:${bon.id}`
-    const { donnees } = await envoyer({ titre: 'Relance', url: adresses.whatsapp(bon.id), corps: { marquer: false }, cle: cleDe(nom), gardable: false })
+    const { donnees } = await envoyer({ titre: 'Relance', url: adresses.whatsapp(bon.id), corps: { relance: true, marquer: false }, cle: cleDe(nom), gardable: false })
     cleFinie(nom)
     const lien = donnees.wa_link ?? donnees.wa_url
     window.open(lien, '_blank', 'noopener')
     setDemande(lien)
   }, "La relance n'a pas été préparée")
+  /* Le courriel part vraiment : le serveur compte la relance à l'envoi, il n'y a rien à confirmer ensuite. */
+  const parCourriel = (renvoyer = false) => essayer(async () => {
+    setChoix(false)
+    setDoute(null)
+    const nom = `relance-courriel:${bon.id}`
+    if (renvoyer) cleFinie(nom)
+    try {
+      await envoyer({ titre: 'Relance', url: adresses.courriel(bon.id), corps: { relance: true, ...(renvoyer ? { renvoyer: true } : {}) }, cle: cleDe(nom), gardable: false })
+    } catch (e) {
+      if (e.response?.data?.code === 'envoi_inconnu') setDoute(e.response.data.detail)
+      else if (typeof e.response?.data?.detail === 'string') cleFinie(nom)
+      throw e
+    }
+    cleFinie(nom)
+    setAvis({ bon: true, texte: 'Relance envoyée par courriel.' })
+    onChange()
+  }, "La relance n'est pas partie")
+  const relancer = () => {
+    if (contact?.email && contact?.telephone) setChoix(true)
+    else if (contact?.email) parCourriel()
+    else parWhatsApp()
+  }
   const confirmer = () => essayer(async () => {
     const nom = `confirmer:${bon.id}`
     await envoyer({ titre: 'Commande envoyée', url: adresses.confirmerEnvoi(bon.id), corps: { canal: 'whatsapp' }, cle: cleDe(nom), gardable: false })
@@ -63,7 +95,7 @@ export default function EnRoute({ bon, retard, choisie, droits, envoyer, cleDe, 
     const nom = `date:${bon.id}:${date}`
     const { etat: sort } = await envoyer({ titre: 'Date confirmée', url: `/stock/bons-commande-fournisseur/${bon.id}/confirmer/`, corps: { date_confirmee_fournisseur: date }, cle: cleDe(nom) })
     setDate(null)
-    if (sort === 'garde') { setAvis("Date gardée sur ce téléphone : elle n'est pas encore notée sur le serveur."); return }
+    if (sort === 'garde') { setAvis({ texte: "Date gardée sur ce téléphone : elle n'est pas encore notée sur le serveur." }); return }
     cleFinie(nom)
     onChange()
   }, "La date n'a pas été notée")
@@ -75,7 +107,22 @@ export default function EnRoute({ bon, retard, choisie, droits, envoyer, cleDe, 
         <strong data-ton={etat.ton}><Icone nom={etat.icone} taille={14} trait={2} />{etat.mot}</strong>
       </header>
       <p className="st-achats__contenu">{[contenu, echeance].filter(Boolean).join(' · ')}</p>
-      <p className="st-achats__histoire" role={avis ? 'alert' : undefined} data-ton={avis ? 'manque' : undefined}>{avis ?? histoire}</p>
+      <p className="st-achats__histoire" role={avis ? (avis.bon ? 'status' : 'alert') : undefined} data-ton={avis && !avis.bon ? 'manque' : undefined}>{avis?.texte ?? histoire}</p>
+      {choix && (
+        <div className="st-achats__demande">
+          <p>Relancer par où ?</p>
+          <button type="button" className="st-bouton st-bouton--nuit" disabled={encours} onClick={parWhatsApp}>Par WhatsApp</button>
+          <button type="button" className="st-bouton st-bouton--nuit" disabled={encours} onClick={() => parCourriel()}>Par courriel</button>
+          <button type="button" className="st-bouton st-bouton--contour" onClick={() => setChoix(false)}>Annuler</button>
+        </div>
+      )}
+      {doute && (
+        <div className="st-achats__demande">
+          <p>Le fournisseur pourrait recevoir la relance deux fois.</p>
+          <button type="button" className="st-bouton st-bouton--nuit" disabled={encours} onClick={() => parCourriel(true)}>Renvoyer quand même</button>
+          <button type="button" className="st-bouton st-bouton--contour" onClick={() => { setDoute(null); setAvis(null) }}>Ne pas renvoyer</button>
+        </div>
+      )}
       {demande && (
         <div className="st-achats__demande">
           <p>WhatsApp est ouvert avec le message prêt. L&apos;avez-vous envoyé ?</p>
@@ -95,7 +142,7 @@ export default function EnRoute({ bon, retard, choisie, droits, envoyer, cleDe, 
             <button type="button" className="st-bouton st-bouton--nuit" disabled={!date || encours} onClick={noter}>Noter</button>
           </>
         )}
-        {droits.commander && retard && !demande && <button type="button" className="st-bouton st-bouton--nuit" disabled={encours} onClick={relancer}>Relancer</button>}
+        {droits.commander && retard && !demande && !choix && <button type="button" className="st-bouton st-bouton--nuit" disabled={encours} onClick={relancer}>Relancer</button>}
         {droits.commander && !confirmee && !retard && date === null && (
           <button type="button" className="st-bouton st-achats__confirme" onClick={() => setDate('')}>Il a confirmé, pour le… <Icone nom="bas" taille={14} trait={2} /></button>
         )}

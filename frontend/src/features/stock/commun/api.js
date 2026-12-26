@@ -75,5 +75,6 @@ export const adresses = {
   promettre: (chantier) => `${I}/chantiers/${chantier}/promesses/reserver/`,
   whatsapp: (id) => `${S}/bons-commande-fournisseur/${id}/whatsapp/`,
   courriel: (id) => `${S}/bons-commande-fournisseur/${id}/envoyer-email/`,
+  pasCetteFois: (id) => `${S}/propositions/${id}/pas-cette-fois/`,
   confirmerEnvoi: (id) => `${S}/bons-commande-fournisseur/${id}/confirmer-envoi/`,
 }

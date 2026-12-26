@@ -79,22 +79,16 @@ export default function AutreChose({ reception, telephone = false }) {
 }
 
 const DECIDE = { garder: 'Noté : à garder.', rendre: 'Noté : à rendre.' }
-const SERIES = ' Ses numéros de série ne sont pas encore enregistrés au stock.'
 
 /** Après validation : ce qui est arrivé sans être commandé, à garder ou à rendre (a-verifier/<id>/regler/). */
 export function TropSansCommande({ trop, annule = false }) {
   const { envoyer } = useEnvois()
   const [etat, setEtat] = useState({ encours: false, dit: null, erreur: null })
-  // La phrase sur les numéros de série ne concerne que les articles qui en ont.
-  const id = trop.produit_id
-  const lire = useCallback(() => lectures.produit(id), [id])
-  const { donnees: article } = useLecture(id ? lire : null)
-  const dire = (decision) => DECIDE[decision] + (decision === 'garder' && article && suivi({ article }) ? SERIES : '')
   const regler = async (decision) => {
     setEtat({ encours: true, dit: null, erreur: null })
     try {
       const r = await envoyer({ titre: `${trop.nom} : ${decision}`, url: adresses.regler(trop.point_id), corps: { note: '', decision } })
-      setEtat({ encours: false, erreur: null, dit: r.etat === 'garde' ? `${dire(decision)} La décision partira au retour du réseau.` : dire(decision) })
+      setEtat({ encours: false, erreur: null, dit: r.etat === 'garde' ? `${DECIDE[decision]} La décision partira au retour du réseau.` : DECIDE[decision] })
     } catch (e) {
       setEtat({ encours: false, dit: null, erreur: e?.response?.data?.detail || frenchError(e, "La décision n'est pas partie.") })
     }

@@ -10,7 +10,7 @@ import { montant, phraseBesoin, phraseDelai, phrasePonctualite, prixDe, quantite
 const long = (v) => (Math.abs(toNumber(v) ?? 0) >= 1000 ? 'oui' : undefined)
 
 /* Stock L5 — Achats : la carte d'un fournisseur à commander. La quantité tapée n'est jamais arrondie ni refusée. */
-function Ligne({ article, q, prix, chantiers, onQuantite, voitPrix, deja, demandee, misChez }) {
+function Ligne({ article, q, prix, chantiers, onQuantite, voitPrix, deja, demandee, misChez, onEcarter }) {
   const phrase = phraseBesoin(article)
   const u = uniteDite(article.unite)
   const n = toNumber(q) ?? 0
@@ -27,6 +27,7 @@ function Ligne({ article, q, prix, chantiers, onQuantite, voitPrix, deja, demand
             <span>{phrase.avant}{phrase.urgent ? <b>{phrase.fort}</b> : phrase.fort}</span>
           </span>
         )}
+        {!article.arrondi && article.conditionnement && <small>vendu par {article.conditionnement.nom.toLowerCase()}</small>}
         {chantiers ? <small>{chantiers}</small> : null}
       </Link>
       <span className="st-achats__dispo" data-long={long(article.disponible)}><Nombre valeur={libre(article.disponible).disponible} unite={u} /></span>
@@ -55,19 +56,22 @@ function Ligne({ article, q, prix, chantiers, onQuantite, voitPrix, deja, demand
           ))}
       </span>
       <span aria-hidden="true" />
-      <span aria-hidden="true" />
+      {onEcarter && deja === undefined && toNumber(article.quantite) > 0
+        ? <button type="button" className="st-achats__ecarter" aria-label={`Pas cette fois : ${article.nom}`} onClick={() => onEcarter(article.produit_id)}>Pas cette fois</button>
+        : <span aria-hidden="true" />}
     </li>
   )
 }
 
-export default function APreparer({ groupe, quantites, onQuantite, details, voitPrix, principal, commander, auj, prixBrouillon, deja, demandees, misChez, onRelire, onGarder, onRelu }) {
+export default function APreparer({ groupe, quantites, onQuantite, details, voitPrix, principal, commander, auj, prixBrouillon, deja, demandees, misChez, onRelire, onGarder, onRelu, onEcarter }) {
   const [etat, setEtat] = useState(null)
   const verrou = useRef(false)
   const id = groupe.fournisseur_id
   const lignes = groupe.articles.map((a) => ({ article: a, q: quantites[a.produit_id] ?? a.quantite, prix: voitPrix ? prixBrouillon[a.produit_id] ?? prixDe(a, id, details) : null }))
   const retenues = lignes.filter((l) => (toNumber(l.q) ?? 0) > 0)
-  const chiffrable = voitPrix && retenues.every((l) => l.prix !== null)
-  const total = retenues.reduce((s, l) => s + l.q * (l.prix ?? 0), 0)
+  /* Le total ne compte que les prix connus : s'il en manque, il se dit « au moins » ; jamais 0. */
+  const chiffrees = retenues.filter((l) => l.prix !== null)
+  const total = chiffrees.reduce((s, l) => s + l.q * l.prix, 0)
   const delai = phraseDelai(groupe.articles, id, details, auj)
   const ponctualite = phrasePonctualite(details?.performances?.[id])
   const contact = groupe.contact
@@ -110,14 +114,16 @@ export default function APreparer({ groupe, quantites, onQuantite, details, voit
       </div>
       <ul>
         {lignes.map((l) => (
-          <Ligne key={l.article.produit_id} {...l} voitPrix={voitPrix} deja={deja[l.article.produit_id]} demandee={demandees[l.article.produit_id]} misChez={misChez[l.article.produit_id]} onQuantite={onQuantite}
+          <Ligne key={l.article.produit_id} {...l} voitPrix={voitPrix} deja={deja[l.article.produit_id]} demandee={demandees[l.article.produit_id]} misChez={misChez[l.article.produit_id]} onQuantite={onQuantite} onEcarter={commander ? onEcarter : undefined}
             chantiers={(details?.promis?.[l.article.produit_id]?.lignes ?? []).map((c) => c.nom).join(', ')} />
         ))}
       </ul>
-      {voitPrix && (
+      {voitPrix && retenues.length > 0 && (
         <p className="st-achats__total">
           <span>Total</span>
-          {chiffrable ? <strong>{montant(total)} <small>DH</small></strong> : <span>prix à renseigner</span>}
+          {chiffrees.length
+            ? <strong>{chiffrees.length < retenues.length ? 'au moins ' : ''}{montant(total)} <small>DH</small></strong>
+            : <span>prix à renseigner</span>}
         </p>
       )}
       {sansContact && <p className="st-achats__avis">Ni courriel ni téléphone pour ce fournisseur.</p>}

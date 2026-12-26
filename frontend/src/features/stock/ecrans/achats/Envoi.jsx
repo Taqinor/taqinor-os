@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { toNumber } from '../../../../lib/format'
 import { adresses } from '../../commun/api'
 import { heure, quantite } from '../../commun/mots'
-import { montant, quantiteNommee, raison, sansReponse } from './donnees'
+import { montant, phraseEnvoi, quantiteNommee, raison, sansReponse } from './donnees'
 
 const prixDit = (v) => (toNumber(v) > 0 ? toNumber(v) : null)
 /* Ce que porte le bon sur le serveur, dans la forme des lignes affichées. */
@@ -16,7 +16,7 @@ const signature = (lignes, voitPrix) => lignes.map((l) => `${l.article.produit_i
 /* Stock L5 — Achats : relire puis envoyer. Le bon est créé en brouillon ; il est relu sur le serveur avant de partir,
    et ce qui s'affiche est ce qu'il porte. Il n'est dit « envoyé » que si le serveur le dit, ou si la personne confirme
    que WhatsApp est parti. */
-export default function Envoi({ groupe, contact, fiches, lignes, voitPrix, envoyer, creer, relireBon, cleDe, incertain, onIncertain, onPartie, onFermer }) {
+export default function Envoi({ groupe, contact, fiches, lignes, voitPrix, envoyer, creer, relireBon, cleDe, cleFinie, auj, incertain, onIncertain, onPartie, onFermer }) {
   const [choix, setCanal] = useState(null)
   const canal = choix ?? (!contact || contact.email || !contact.telephone ? 'courriel' : 'whatsapp')
   const [etape, setEtape] = useState({ nom: incertain ? 'incertaine' : 'relire' })
@@ -38,7 +38,7 @@ export default function Envoi({ groupe, contact, fiches, lignes, voitPrix, envoy
   const engager = (titre, url, corps, nom) => envoyer({ titre, url, corps, cle: cleDe(nom), gardable: false })
   const lire = (id) => relireBon(id).then((b) => b, () => null)
   const dejaEnvoyee = () => { setEtape({ nom: 'confirmee' }); onPartie() }
-  const partir = () => tenter(async () => {
+  const partir = (renvoyer = false) => tenter(async () => {
     const cree = bon ?? await creer(lignes)
     setBon(cree)
     const { id } = cree
@@ -51,10 +51,17 @@ export default function Envoi({ groupe, contact, fiches, lignes, voitPrix, envoy
       setEtape({ nom: 'relire' })
       throw { phrase: "Le bon ne porte pas ce qui était affiché : relisez les lignes et le total, puis envoyez." }
     }
-    if (canal === 'courriel') {
+    /* Renvoyer après un doute : toujours par courriel, avec l'accord donné et une clé neuve. */
+    if (canal === 'courriel' || renvoyer) {
       try {
-        await engager('Envoi par courriel', adresses.courriel(id), {}, `courriel:${id}`)
+        if (renvoyer) cleFinie(`courriel:${id}`)
+        await engager('Envoi par courriel', adresses.courriel(id), renvoyer ? { renvoyer: true } : {}, `courriel:${id}`)
       } catch (e) {
+        const { code, detail } = e.response?.data ?? {}
+        if (code === 'envoi_inconnu') { onIncertain(cree); setEtape({ nom: 'incertaine', detail }); return }
+        if (code === 'envoi_en_cours') { setEtape({ nom: 'relire', attente: detail }); return }
+        /* Un refus que le serveur a noté se rejoue avec la même clé : l'essai suivant en prend une neuve. */
+        if (!sansReponse(e)) cleFinie(`courriel:${id}`)
         if (!sansReponse(e)) { setEtape({ nom: 'relire' }); throw e }
         onIncertain(cree)
         await constater(cree)
@@ -119,13 +126,14 @@ export default function Envoi({ groupe, contact, fiches, lignes, voitPrix, envoy
                 <button type="button" className="st-bouton st-bouton--discret" onClick={fiches.relire}>Réessayer</button>
               </p>
             ))}
+          {etape.attente && <p className="st-achats__avis" role="status">{etape.attente}</p>}
           <p className="st-achats__avis">{canal === 'courriel' ? 'Le bon de commande part en pièce jointe.' : 'WhatsApp s\'ouvre avec le message et le lien du bon.'}</p>
           {etape.erreur && (
             <p className="st-achats__avis" data-ton="manque" role="alert">
               Pas partie : {etape.erreur} {bon ? `Le bon ${bon.reference} est gardé en brouillon.` : etape.ancien ? `Le brouillon ${etape.ancien} n'a pas été mis à jour.` : etape.dit ? null : etape.muet ? "Rien n'a été envoyé ; si le bon a été créé, il sera repris." : "La création du bon n'a pas abouti."}
             </p>
           )}
-          <button type="button" className="st-bouton st-bouton--or" disabled={etape.encours || !(canal === 'courriel' ? contact?.email : contact?.telephone)} onClick={partir}>
+          <button type="button" className="st-bouton st-bouton--or" disabled={etape.encours || !(canal === 'courriel' ? contact?.email : contact?.telephone)} onClick={() => partir()}>
             {etape.encours ? 'Envoi en cours…' : etape.erreur ? 'Réessayer' : `Envoyer par ${canal === 'courriel' ? 'courriel' : 'WhatsApp'}`}
           </button>
         </>
@@ -133,11 +141,21 @@ export default function Envoi({ groupe, contact, fiches, lignes, voitPrix, envoy
       {etape.nom === 'incertaine' && (
         <>
           <p className="st-achats__avis" data-ton="manque" role="alert">
-            On ne sait pas si le courriel est parti.{etape.lu === true ? ` Le serveur montre le bon ${bon.reference} encore en brouillon.` : etape.lu === false ? ` Le bon ${bon.reference} n'a pas pu se relire.` : ''}
+            {etape.detail ?? (bon.envoi?.etat === 'inconnu' && etape.lu === undefined
+              ? phraseEnvoi(bon.envoi, auj).replace(/^o/, 'O')
+              : `On ne sait pas si le courriel est parti.${etape.lu === true ? ` Le serveur montre le bon ${bon.reference} encore en brouillon.` : etape.lu === false ? ` Le bon ${bon.reference} n'a pas pu se relire.` : ''}`)}
             {etape.erreur ? ` ${etape.erreur}` : ''}
           </p>
           <button type="button" className="st-bouton st-bouton--contour" disabled={etape.encours} onClick={() => tenter(() => constater(bon))}>Relire le bon</button>
-          <button type="button" className="st-bouton st-bouton--or" disabled={etape.encours || !contact?.email} onClick={partir}>Renvoyer quand même</button>
+          {etape.accord
+            ? (
+              <>
+                <p className="st-achats__avis">Le fournisseur pourrait recevoir la commande deux fois. Renvoyer quand même ?</p>
+                <button type="button" className="st-bouton st-bouton--or" disabled={etape.encours} onClick={() => partir(true)}>Oui, renvoyer</button>
+                <button type="button" className="st-bouton st-bouton--contour" disabled={etape.encours} onClick={() => setEtape((e) => ({ ...e, accord: false }))}>Non</button>
+              </>
+            )
+            : <button type="button" className="st-bouton st-bouton--or" disabled={etape.encours || !contact?.email} onClick={() => setEtape((e) => ({ ...e, accord: true }))}>Renvoyer quand même</button>}
         </>
       )}
       {etape.nom === 'confirmee' && <p role="status" className="st-achats__ok">Envoyée : le serveur marque le bon {bon.reference} envoyé.</p>}
