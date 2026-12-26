@@ -335,6 +335,9 @@ class SpecOnduleur:
     #: est le nombre d'entrées d'UN exemplaire, pour qu'une phrase dise l'entrée SAISIE (« entrée MPPT 1 de
     #: l'onduleur 2 ») et jamais le numéro global (« 3 ») qui ne sert que de clé. ``None`` = un seul onduleur.
     mppt_par_onduleur: Optional[int] = None
+    #: Tension assignée (V) du sectionneur et du parafoudre DC INTÉGRÉS à l'appareil (fiche), jamais
+    #: du fusible. ``None`` = non déclarée.
+    prot_dc_integrees_v: Optional[float] = None
 
     @property
     def tension_demarrage_v(self):
@@ -384,7 +387,9 @@ def spec_onduleur_pour_empreinte(onduleur):
     from dataclasses import asdict
 
     return {cle: valeur for cle, valeur in asdict(onduleur).items()
-            if cle not in CHAMPS_SPEC_ONDULEUR_HORS_EMPREINTE}
+            if cle not in CHAMPS_SPEC_ONDULEUR_HORS_EMPREINTE
+            # Non déclarée : la clé n'existe pas, l'empreinte reste celle d'avant.
+            and not (cle == "prot_dc_integrees_v" and valeur is None)}
 
 
 @dataclass(frozen=True)

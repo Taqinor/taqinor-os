@@ -519,6 +519,7 @@ def spec_onduleur_du_devis(devis):
         i_max_mppt_a=_flottant(specs.get("i_max_mppt_a"), 0.0),
         ac_kw=ac_kw,
         phases=phases,
+        prot_dc_integrees_v=(_flottant(specs.get("prot_dc_integrees_v"), 0.0) or None),
         # PVOND-H (2026-08-19) — la fiche fait foi quand elle la donne
         # (``FicheTechnique.ond_v_demarrage_v``) ; à défaut, le repli reste une
         # valeur de la MÊME fiche (bas de plage MPPT, cf. ``SpecOnduleur``),

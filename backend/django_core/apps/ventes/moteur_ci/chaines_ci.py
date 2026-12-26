@@ -50,11 +50,13 @@ def _chaines_par_entree(module, spec, chaines_max_par_mppt=None):
     return max(1, spm)
 
 
-def _limites_dc(tensions_organes_dc, chaines_par_entree):
+def _limites_dc(tensions_organes_dc, chaines_par_entree, spec):
     """Les tensions assignées du matériel DC, à la forme de ``fenetre_admissible``.
     ``tensions_organes_dc`` : celles du catalogue de la société (``()`` = le seul matériel
-    courant). Le parafoudre compte toujours : la longueur de liaison n'est pas connue ici."""
-    limites = limites_des_organes(SimpleNamespace(tensions_organes_dc=tensions_organes_dc))
+    courant) ; ``spec`` : l'onduleur, qui peut déclarer des protections DC intégrées.
+    Le parafoudre compte toujours : la longueur de liaison n'est pas connue ici."""
+    limites = limites_des_organes(
+        SimpleNamespace(tensions_organes_dc=tensions_organes_dc, onduleur=spec))
     if (chaines_par_entree or 0) < SEUIL_CHAINES_PARALLELES_FUSIBLE:
         return limites      # le fusible n'est pas exigé : ``fenetre_admissible`` l'écarte
     return ((SECTIONNEUR, min(tension for _organe, tension in limites)),)
@@ -84,7 +86,7 @@ def capacite_modules(module, spec, chaines_max_par_mppt=None,
     entrée × longueur maxi) ; ``None`` quand la fiche ne permet pas de le dire
     ou que la fenêtre est vide."""
     spm = _chaines_par_entree(module, spec, chaines_max_par_mppt)
-    fen = _fenetre(module, spec, temp_froid_c, _limites_dc(tensions_organes_dc, spm))
+    fen = _fenetre(module, spec, temp_froid_c, _limites_dc(tensions_organes_dc, spm, spec))
     if spm is None or fen is None or fen[2]:
         return None
     try:
@@ -112,7 +114,7 @@ def longueur_max_appareil(module, spec, temp_froid_c=TEMP_FROID_DEFAUT_C,
                           chaines_max_par_mppt=None, tensions_organes_dc=()):
     """Longueur maxi d'une chaîne (fenêtre de tension et matériel DC) ou ``None``."""
     spm = _chaines_par_entree(module, spec, chaines_max_par_mppt)
-    fen = _fenetre(module, spec, temp_froid_c, _limites_dc(tensions_organes_dc, spm))
+    fen = _fenetre(module, spec, temp_froid_c, _limites_dc(tensions_organes_dc, spm, spec))
     return fen[1] if fen and not fen[2] else None
 
 
@@ -125,7 +127,7 @@ def concevoir_chaines_ci(module, spec, nb_modules, *, produit=None, nom='',
     parent dit « chaînes à vérifier »). ``coupe_impossible`` : un autre appareil
     peut encore convenir (entrées insuffisantes, ou matériel DC trop bas)."""
     spm = _chaines_par_entree(module, spec, chaines_max_par_mppt)
-    fen = _fenetre(module, spec, temp_froid_c, _limites_dc(tensions_organes_dc, spm))
+    fen = _fenetre(module, spec, temp_froid_c, _limites_dc(tensions_organes_dc, spm, spec))
     sortie = {'produit': produit, 'nb_modules': nb_modules, 'nb_chaines': 0,
               'bloquants': [], 'entrees': [], 'coupe_impossible': False}
     if spm is None or fen is None:

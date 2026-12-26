@@ -535,7 +535,8 @@ def _specs_onduleur(specs, designation='', famille=()):
     specs = dict(specs)
     optionnels = {}
     for cle in ('rendement_euro_pct', 'v_demarrage_v', 'isc_max_mppt_a',
-                's_max_kva', 'dc_max_kwc', 'bat_max_charge_kw', 'bat_max_decharge_kw'):
+                's_max_kva', 'dc_max_kwc', 'bat_max_charge_kw', 'bat_max_decharge_kw',
+                'prot_dc_integrees_v'):
         valeur = _nombre(specs.get(cle))
         if valeur is not None:
             optionnels[cle] = valeur

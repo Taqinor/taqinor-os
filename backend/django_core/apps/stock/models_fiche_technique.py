@@ -330,6 +330,11 @@ class FicheTechnique(models.Model):
     ond_v_max_abs = models.DecimalField(
         max_digits=6, decimal_places=1, null=True, blank=True,
         help_text='Tension DC maximale absolue (V).')
+    ond_prot_dc_integrees_v = models.DecimalField(
+        max_digits=6, decimal_places=1, null=True, blank=True,
+        verbose_name='Protections DC intégrées (V)',
+        help_text="Tension assignée (V) du sectionneur et du parafoudre DC intégrés à l'onduleur. "
+                  "Vide = aucune protection intégrée déclarée.")
     ond_i_max_mppt_a = models.DecimalField(
         max_digits=5, decimal_places=1, null=True, blank=True,
         help_text='Courant maximal par entrée MPPT (A).')

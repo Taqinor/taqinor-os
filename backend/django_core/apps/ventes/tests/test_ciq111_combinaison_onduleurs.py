@@ -610,6 +610,49 @@ class MaterielDcTests(TestCase):
         # 1 500 V au catalogue, la chaîne reste bornée à 1 000 V.
         self.assertEqual(vendu(1500, ())[:2], (19, [(50.0, 2)]))
 
+    def test_protections_dc_integrees_ouvrent_la_borne_de_cet_onduleur(self):
+        # Sectionneur et parafoudre intégrés à l'onduleur, déclarés sur sa fiche : aucune
+        # protection externe 1 100 V n'est demandée au catalogue pour allonger la chaîne.
+        from apps.ventes.moteur_ci.chaines_ci import longueur_max_appareil
+        from core.electrique.types import spec_onduleur_pour_empreinte
+
+        def vendu(nb_modules, integrees):
+            vivier = self._vivier()
+            vivier[0]['spec'] = replace(vivier[0]['spec'], prot_dc_integrees_v=integrees)
+            r = self._combiner(nb_modules, vivier)
+            self.assertEqual(self._etude(nb_modules, r, vivier).conformite.bloquants, ())
+            return longueur_max_appareil(self._module(), vivier[0]['spec']), r
+
+        borne, r = vendu(78, None)
+        self.assertEqual((borne, self._quantites(r)), (19, [(50.0, 2)]))   # 1 000 V, inchangé
+        borne, r = vendu(78, 1100.0)
+        self.assertEqual((borne, self._quantites(r)), (21, [(50.0, 1)]))
+        self.assertEqual(sorted(e['longueur'] for e in r['chaines'][0]['entrees']), [19, 19, 20, 20])
+        # Même découpe (38 modules) : le champ ne change ni appareils ni chaînes, donc aucune
+        # ligne chiffrée.
+        self.assertEqual(vendu(38, 1100.0)[1], vendu(38, None)[1])
+        # Non déclaré : l'empreinte de l'étude rangée garde les clés d'avant.
+        nu = self._vivier()[0]['spec']
+        self.assertNotIn('prot_dc_integrees_v', spec_onduleur_pour_empreinte(nu))
+
+    def test_protections_integrees_jamais_le_fusible_ni_au_dela_des_appareils_poses(self):
+        from types import SimpleNamespace
+
+        from core.electrique.tensions_dc import FUSIBLE, limites_des_organes
+        nu = self._vivier()[0]['spec']
+        integre = replace(nu, prot_dc_integrees_v=1100.0)
+
+        def limites(*poses):
+            return dict(limites_des_organes(SimpleNamespace(
+                onduleur=integre, onduleurs_imposes=tuple(
+                    SimpleNamespace(onduleur=o) for o in poses))))
+
+        self.assertEqual(limites()['sectionneur'], 1100.0)
+        self.assertEqual(limites()['parafoudre'], 1100.0)
+        self.assertEqual(limites()[FUSIBLE], 1000.0)
+        # Un seul des onduleurs posés sans protections déclarées : retour à 1 000 V.
+        self.assertEqual(limites(integre, nu)['sectionneur'], 1000.0)
+
     def test_aucune_taille_vendue_n_est_refusee_par_l_etude(self):
         # Chaque entrée prend 1, puis 3 chaînes (là, le fusible est exigé) ; 1500 V sans fusible
         # assorti ne suffit donc pas.
