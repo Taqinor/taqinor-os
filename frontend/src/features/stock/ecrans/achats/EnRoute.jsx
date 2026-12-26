@@ -1,18 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { frenchError } from '../../../../lib/frenchError'
 import Icone from '../../dessin/Icone'
 import Vignette from '../../dessin/Vignette'
 import { adresses } from '../../commun/api'
 import { compte, jour } from '../../commun/mots'
-import { jourEntier, nomDe, quantiteNommee, resteDe } from './donnees'
+import { jourEntier, nomDe, quantiteNommee, raison, resteDe } from './donnees'
 
 /* Stock L5 — Achats : une commande envoyée. « Relancer » ouvre WhatsApp sans rien changer à la commande. */
-export default function EnRoute({ bon, retard, choisie, droits, envoyer, onChange, auj }) {
+export default function EnRoute({ bon, retard, choisie, droits, envoyer, cleDe, cleFinie, onChange, auj }) {
   const naviguer = useNavigate()
   const boite = useRef(null)
   const [date, setDate] = useState(null)
-  const [erreur, setErreur] = useState(null)
+  const [avis, setAvis] = useState(null)
+  const [encours, setEncours] = useState(false)
+  const verrou = useRef(false)
   useEffect(() => { if (choisie) boite.current?.scrollIntoView?.({ block: 'nearest' }) }, [choisie])
 
   const restantes = bon.lignes.filter((l) => resteDe(l) > 0)
@@ -31,19 +32,29 @@ export default function EnRoute({ bon, retard, choisie, droits, envoyer, onChang
     retard && (bon.nb_relances ? `relancée ${bon.nb_relances} fois` : 'pas encore relancée'),
   ].filter(Boolean).join(' · ')
 
-  const essayer = async (geste, repli) => {
-    setErreur(null)
-    try { await geste() } catch (e) { setErreur(e?.response?.data?.detail ?? frenchError(e, repli)) }
+  const essayer = async (geste, rate) => {
+    if (verrou.current) return
+    verrou.current = true
+    setEncours(true)
+    setAvis(null)
+    try { await geste() } catch (e) { setAvis(`${rate} : ${raison(e)}`) }
+    verrou.current = false
+    setEncours(false)
   }
   const relancer = () => essayer(async () => {
-    const { donnees } = await envoyer({ titre: 'Relance', url: adresses.whatsapp(bon.id), corps: { marquer: false } })
+    const nom = `relance:${bon.id}`
+    const { donnees } = await envoyer({ titre: 'Relance', url: adresses.whatsapp(bon.id), corps: { marquer: false }, cle: cleDe(nom), gardable: false })
+    cleFinie(nom)
     window.open(donnees.wa_link ?? donnees.wa_url, '_blank', 'noopener')
-  }, "La relance n'a pas été préparée.")
+  }, "La relance n'a pas été préparée")
   const noter = () => essayer(async () => {
-    await envoyer({ titre: 'Date confirmée', url: `/stock/bons-commande-fournisseur/${bon.id}/confirmer/`, corps: { date_confirmee_fournisseur: date } })
+    const nom = `date:${bon.id}:${date}`
+    const { etat: sort } = await envoyer({ titre: 'Date confirmée', url: `/stock/bons-commande-fournisseur/${bon.id}/confirmer/`, corps: { date_confirmee_fournisseur: date }, cle: cleDe(nom) })
     setDate(null)
+    if (sort === 'garde') { setAvis("Date gardée sur ce téléphone : elle n'est pas encore notée sur le serveur."); return }
+    cleFinie(nom)
     onChange()
-  }, "La date n'a pas été notée.")
+  }, "La date n'a pas été notée")
 
   return (
     <article ref={boite} className="st-carte st-achats__bon" data-choisie={choisie ? 'oui' : undefined}>
@@ -52,7 +63,7 @@ export default function EnRoute({ bon, retard, choisie, droits, envoyer, onChang
         <strong data-ton={etat.ton}><Icone nom={etat.icone} taille={14} trait={2} />{etat.mot}</strong>
       </header>
       <p className="st-achats__contenu">{[contenu, echeance].filter(Boolean).join(' · ')}</p>
-      <p className="st-achats__histoire" role={erreur ? 'alert' : undefined}>{erreur ?? histoire}</p>
+      <p className="st-achats__histoire" role={avis ? 'alert' : undefined} data-ton={avis ? 'manque' : undefined}>{avis ?? histoire}</p>
       <footer>
         <span className="st-achats__images">
           {restantes.slice(0, 3).map((l) => <Vignette key={l.id} produit={{ nom: nomDe(l) }} />)}
@@ -61,10 +72,10 @@ export default function EnRoute({ bon, retard, choisie, droits, envoyer, onChang
         {date !== null && (
           <>
             <input type="date" aria-label="Date confirmée par le fournisseur" value={date} onChange={(e) => setDate(e.target.value)} />
-            <button type="button" className="st-bouton st-bouton--nuit" disabled={!date} onClick={noter}>Noter</button>
+            <button type="button" className="st-bouton st-bouton--nuit" disabled={!date || encours} onClick={noter}>Noter</button>
           </>
         )}
-        {droits.commander && retard && <button type="button" className="st-bouton st-bouton--nuit" onClick={relancer}>Relancer</button>}
+        {droits.commander && retard && <button type="button" className="st-bouton st-bouton--nuit" disabled={encours} onClick={relancer}>Relancer</button>}
         {droits.commander && !confirmee && !retard && date === null && (
           <button type="button" className="st-bouton st-achats__confirme" onClick={() => setDate('')}>Il a confirmé, pour le… <Icone nom="bas" taille={14} trait={2} /></button>
         )}

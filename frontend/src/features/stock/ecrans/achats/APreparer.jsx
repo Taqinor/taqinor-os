@@ -1,12 +1,11 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { frenchError } from '../../../../lib/frenchError'
 import { toNumber } from '../../../../lib/format'
 import Icone from '../../dessin/Icone'
 import Vignette from '../../dessin/Vignette'
-import { MOTS, compte, quantite } from '../../commun/mots'
+import { MOTS, compte, libre, quantite } from '../../commun/mots'
 import { Compteur, Nombre } from '../../commun/Pieces'
-import { montant, phraseBesoin, phraseDelai, phrasePonctualite, prixDe, quantiteNommee } from './donnees'
+import { montant, phraseBesoin, phraseDelai, phrasePonctualite, prixDe, quantiteNommee, raison } from './donnees'
 
 /* Stock L5 — Achats : la carte d'un fournisseur à commander. La quantité tapée n'est jamais arrondie ni refusée. */
 function Ligne({ article, q, prix, chantiers, onQuantite, voitPrix }) {
@@ -26,7 +25,7 @@ function Ligne({ article, q, prix, chantiers, onQuantite, voitPrix }) {
         )}
         {chantiers ? <small>{chantiers}</small> : null}
       </Link>
-      <span className="st-achats__dispo"><Nombre valeur={article.disponible} unite={u} /></span>
+      <span className="st-achats__dispo"><Nombre valeur={libre(article.disponible).disponible} unite={u} /></span>
       <span><Nombre valeur={article.seuil} unite={u} /></span>
       <span><Nombre valeur={article.promis} unite={u} /></span>
       <span><Nombre valeur={article.en_route} unite={toNumber(article.en_route) ? u : ''} /></span>
@@ -43,6 +42,7 @@ function Ligne({ article, q, prix, chantiers, onQuantite, voitPrix }) {
 
 export default function APreparer({ groupe, quantites, onQuantite, details, voitPrix, principal, commander, auj, onRelire, onGarder }) {
   const [etat, setEtat] = useState(null)
+  const verrou = useRef(false)
   const id = groupe.fournisseur_id
   const lignes = groupe.articles.map((a) => ({ article: a, q: quantites[a.produit_id] ?? a.quantite, prix: voitPrix ? prixDe(a, id, details) : null }))
   const retenues = lignes.filter((l) => (toNumber(l.q) ?? 0) > 0)
@@ -55,9 +55,15 @@ export default function APreparer({ groupe, quantites, onQuantite, details, voit
   const dejaBrouillon = groupe.articles.filter((a) => toNumber(a.en_brouillon) > 0)
   const resume = retenues.map((l) => quantiteNommee(l.q, l.article, true)).join(', ')
 
+  /* Le brouillon gardé vaut pour CE contenu : une quantité changée rouvre le bouton. */
+  const contenu = retenues.map((l) => `${l.article.produit_id}:${l.q}`).join()
+  const garde = etat?.contenu === contenu ? etat.bon : null
   const garder = async () => {
+    if (verrou.current) return
+    verrou.current = true
     setEtat({ encours: true })
-    try { setEtat({ bon: await onGarder(retenues) }) } catch (e) { setEtat({ erreur: frenchError(e, "Le brouillon n'a pas été gardé.") }) }
+    try { setEtat({ bon: await onGarder(retenues), contenu }) } catch (e) { setEtat({ erreur: raison(e) }) }
+    verrou.current = false
   }
 
   return (
@@ -89,18 +95,18 @@ export default function APreparer({ groupe, quantites, onQuantite, details, voit
       )}
       {sansContact && <p className="st-achats__avis">Ni courriel ni téléphone pour ce fournisseur.</p>}
       {dejaBrouillon.length > 0 && <p className="st-achats__avis">{compte(dejaBrouillon.length, 'article')} déjà dans un brouillon.</p>}
-      {etat?.erreur && <p className="st-achats__avis" role="alert">{etat.erreur}</p>}
-      {etat?.bon && <p className="st-achats__avis" role="status">Brouillon gardé : <Link to={`/stock/bons-commande-fournisseur?ref=${etat.bon.reference}`}>{etat.bon.reference}</Link></p>}
+      {etat?.erreur && <p className="st-achats__avis" data-ton="manque" role="alert">Brouillon pas gardé : {etat.erreur}</p>}
+      {garde && <p className="st-achats__avis" role="status">Brouillon gardé : <Link to={`/stock/bons-commande-fournisseur?ref=${garde.reference}`}>{garde.reference}</Link></p>}
       <span className="st-achats__ressort" />
       {commander && (id == null
         ? <Link className="st-bouton st-bouton--contour st-achats__garder" to={`/stock/produits/${groupe.articles[0].produit_id}`}>Choisir un fournisseur</Link>
         : (
           <div className="st-achats__gestes">
             <button type="button" className={`st-bouton st-achats__envoyer ${principal ? 'st-bouton--or' : 'st-achats__second'}`}
-              disabled={retenues.length === 0} onClick={() => onRelire(groupe, retenues)}>
+              disabled={retenues.length === 0 || etat?.encours} onClick={() => onRelire(groupe, retenues)}>
               {principal && resume ? `Relire et envoyer : ${resume}` : 'Relire et envoyer'}
             </button>
-            <button type="button" className="st-bouton st-achats__garder" disabled={retenues.length === 0 || etat?.encours || Boolean(etat?.bon)} onClick={garder}>Garder en brouillon</button>
+            <button type="button" className="st-bouton st-achats__garder" disabled={retenues.length === 0 || etat?.encours || Boolean(garde)} onClick={garder}>Garder en brouillon</button>
           </div>
         ))}
     </article>

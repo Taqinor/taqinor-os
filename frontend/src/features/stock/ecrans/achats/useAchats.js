@@ -13,7 +13,7 @@ const lireFactures = liste((p) => stockApi.getFacturesFournisseur(p))
 const sinonRien = (promesse) => promesse.then((v) => v, () => null)
 const parId = async (ids, lire) => Object.fromEntries(await Promise.all(ids.map(async (id) => [id, await sinonRien(lire(id))])))
 
-export default function useAchats({ voitPrix, ajout }) {
+export default function useAchats({ voitPrix, ajouts }) {
   const aujourdhui = useLecture(lectures.aujourdhui)
   const bons = useLecture(lireBons)
   const fournisseurs = useLecture(lireFournisseurs)
@@ -21,12 +21,13 @@ export default function useAchats({ voitPrix, ajout }) {
   const factures = useLecture(voitPrix ? lireFactures : null)
 
   const groupes = aujourdhui.donnees?.a_commander
+  const demandes = ajouts.join()
   const cle = useMemo(() => {
     const articles = [...(groupes?.fournisseurs ?? []).flatMap((f) => f.articles), ...(groupes?.sans_fournisseur ?? [])]
     const ids = new Set(articles.map((a) => a.produit_id))
-    if (ajout) ids.add(ajout)
+    demandes.split(',').filter(Boolean).forEach((id) => ids.add(Number(id)))
     return JSON.stringify([[...ids], (groupes?.fournisseurs ?? []).map((f) => f.fournisseur_id)])
-  }, [groupes, ajout])
+  }, [groupes, demandes])
 
   const lireDetails = useCallback(async () => {
     const [ids, ponctuels] = JSON.parse(cle)

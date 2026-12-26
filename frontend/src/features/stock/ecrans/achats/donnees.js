@@ -1,4 +1,5 @@
 import { toNumber, formatNumber } from '../../../../lib/format'
+import { frenchError } from '../../../../lib/frenchError'
 import { compte, jour, quantite } from '../../commun/mots'
 import { genreArticle } from '../../dessin/genreArticle'
 
@@ -13,7 +14,7 @@ const GENRES = { panneau: 'panneaux', onduleur: 'onduleurs', batterie: 'batterie
 const motDe = (genre, n) => (n >= 2 ? GENRES[genre] : genre === 'cable' ? 'câble' : genre)
 
 export function quantiteNommee(n, article, court = false) {
-  const nom = article.nom ?? article.produit_nom ?? article.designation ?? ''
+  const nom = article.nom_court || article.nom || article.produit_nom || article.designation || ''
   const genre = genreArticle({ nom })
   if (article.unite && article.unite !== 'u') return `${quantite(n, article.unite)} de ${court && GENRES[genre] ? motDe(genre, 1) : nom.charAt(0).toLowerCase() + nom.slice(1)}`
   const [premier, ...reste] = nom.split(' ')
@@ -21,20 +22,23 @@ export function quantiteNommee(n, article, court = false) {
   return court ? `${quantite(n)} ${motDe(genre, n)}` : [quantite(n), motDe(genre, n), ...reste].join(' ')
 }
 
-/** La phrase sous le nom d'un article à commander : `{ avant, fort, urgent }` (urgent : il est déjà à découvert). */
+/** La phrase sous le nom d'un article à commander : `{ avant, fort, urgent }` (urgent : il est déjà à découvert).
+    Le serveur retire l'en-route ET les brouillons de ce qu'il propose : la cible les rajoute. */
 export function phraseBesoin(a) {
   const dispo = toNumber(a.disponible)
   const demande = toNumber(a.quantite)
   if (dispo === null || demande === null) return null
   const u = a.unite && a.unite !== 'u' ? a.unite : ''
-  const enRoute = toNumber(a.en_route) ?? 0
-  const manque = 2 * (toNumber(a.seuil) ?? 0) - dispo - enRoute
+  const couvert = (toNumber(a.en_route) ?? 0) + (toNumber(a.en_brouillon) ?? 0)
+  const manque = 2 * (toNumber(a.seuil) ?? 0) - dispo - couvert
   /* Un article au conditionnement : le serveur arrondit au-dessus de ce qui manque. */
-  if (u && manque > 0 && demande > manque) return { avant: '', fort: `il manque ${quantite(manque, u)}` }
-  const cible = quantite(demande + dispo + enRoute, u)
-  return dispo < 0
-    ? { avant: `on vise ${cible}, `, fort: `il en manque ${quantite(-dispo, u)}`, urgent: true }
-    : { avant: `on vise ${cible}, `, fort: `il en reste ${quantite(dispo, u)}` }
+  const conditionne = u && manque > 0 && demande > manque
+  if (dispo < 0) {
+    const fort = `il en manque ${quantite(-dispo, u)}`
+    return { avant: conditionne ? '' : `on vise ${quantite(demande + dispo + couvert, u)}, `, fort, urgent: true }
+  }
+  if (conditionne) return { avant: '', fort: `il manque ${quantite(manque, u)}` }
+  return { avant: `on vise ${quantite(demande + dispo + couvert, u)}, `, fort: `il en reste ${quantite(dispo, u)}` }
 }
 
 /** Le tarif de CE fournisseur, sinon le prix d'achat de la fiche, sinon rien (« prix à demander »). */
@@ -56,6 +60,13 @@ export function plusTard(iso, jours) {
   return d.toISOString().slice(0, 10)
 }
 
+/* « du Riad Fassi », « de la villa Amrani » ; sans nom commun reconnu, le nom entre parenthèses. */
+const deQui = (nom) => {
+  if (/^(riad|hangar|lycée|bâtiment|dépôt|domaine|magasin|collège|centre) /i.test(nom)) return `du ${nom}`
+  if (/^(villa|ferme|résidence|station|mosquée|clinique) /i.test(nom)) return `de la ${nom}`
+  return `(${nom})`
+}
+
 /** « livre en 2 jours : au plus tôt mercredi 30, jour de la pose (Riad Fassi) » */
 export function phraseDelai(articles, fournisseurId, details, auj) {
   const delai = delaiDe(articles, fournisseurId, details)
@@ -63,7 +74,7 @@ export function phraseDelai(articles, fournisseurId, details, auj) {
   const arrivee = plusTard(auj, delai)
   const pose = articles.flatMap((a) => details?.promis?.[a.produit_id]?.lignes ?? []).find((l) => l.date_pose === arrivee)
   const base = `livre en ${compte(delai, 'jour')}`
-  return pose ? `${base} : au plus tôt ${jour(arrivee, { auj })}, jour de la pose (${pose.nom})` : base
+  return pose ? `${base} : au plus tôt ${jour(arrivee, { auj })}, jour de la pose ${deQui(pose.nom)}` : base
 }
 
 export function phrasePonctualite(perf) {
@@ -80,3 +91,12 @@ export const jourEntier = (iso) => jour(iso, { relatif: false, auj: `${iso.slice
 
 export const resteDe = (ligne) => toNumber(ligne.quantite_restante) ?? toNumber(ligne.quantite) ?? 0
 export const nomDe = (ligne) => ligne.produit_nom || ligne.designation || 'article sans nom'
+
+/** Pourquoi un geste n'a pas abouti, en une phrase. */
+export function raison(e) {
+  if (!e?.response) return "pas de réseau, ou le serveur n'a pas répondu."
+  const { status, data } = e.response
+  if (typeof data?.detail === 'string') return data.detail
+  if (status >= 500) return `le serveur est en panne (erreur ${status}).`
+  return frenchError(e, `le serveur a refusé (erreur ${status}).`)
+}

@@ -4,7 +4,7 @@ import { jour, page, PRODUITS } from '../base.mjs'
 const art = (id, quantite, plus = {}) => {
   const p = PRODUITS[id - 1]
   return {
-    produit_id: id, nom: p.nom_court, sku: p.sku, unite: p.unite, en_stock: p.quantite_stock, promis: p.quantite_reservee, mis_de_cote: 0,
+    produit_id: id, nom: p.nom_court, sku: p.sku, unite: p.unite_stock, en_stock: p.quantite_stock, promis: p.quantite_reservee, mis_de_cote: 0,
     disponible: p.quantite_disponible, seuil: p.seuil_alerte, en_route: p.quantite_en_route, en_brouillon: 0, quantite, raison: '', etat: 'a_commander', ...plus,
   }
 }

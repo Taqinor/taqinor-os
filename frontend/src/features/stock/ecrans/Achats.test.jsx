@@ -24,13 +24,27 @@ vi.mock('../commun/api', async (importe) => ({
 const SERVI = echantillon.exemple
 const groupe = SERVI.a_commander.fournisseurs[0]
 const article = groupe.articles[0]
+/* Comme le socle : une panne sur un geste « gardable » rend { etat: 'garde' }, sinon elle est levée. */
+const PANNE = { response: { status: 502, data: { detail: "L'e-mail n'est pas parti." } } }
+const serveur = (enPanne = () => false, statut = 'brouillon') => vi.fn((geste) => {
+  if (enPanne(geste)) return geste.gardable === false ? Promise.reject(PANNE) : Promise.resolve({ etat: 'garde' })
+  return Promise.resolve({ etat: 'envoye', donnees: geste.url.includes('whatsapp') ? { wa_link: 'https://wa.me/212522000000', statut } : { id: 90, reference: 'CF-0090' } })
+})
+const appels = (mot) => etat.envoyer.mock.calls.map((c) => c[0]).filter((g) => g.url.endsWith(mot))
+const BONS = 'bons-commande-fournisseur/'
+const BON = { id: 28, reference: 'CF-0028', statut: 'envoye', fournisseur_nom: 'Atlas Énergie', date_commande: '2020-01-02', date_livraison_prevue: '2020-01-06', lignes: [{ id: 1, produit_nom: 'Câble', quantite: 5 }] }
+const relire = async () => {
+  const c = await carte()
+  await waitFor(() => expect(c.getByText(/× 620 =/)).toBeTruthy())
+  return c
+}
 const page = (results) => Promise.resolve({ data: { count: results.length, next: null, results } })
 
-function monter() {
+function monter(adresse = '/stock/achats') {
   const placeSousTitre = document.body.appendChild(document.createElement('div'))
   const placeAction = document.body.appendChild(document.createElement('div'))
   return render(
-    <MemoryRouter initialEntries={['/stock/achats']}>
+    <MemoryRouter initialEntries={[adresse]}>
       <ContexteStock.Provider value={{ config: {}, telephone: false, placeSousTitre, placeAction, poserTitre: () => {} }}>
         <Achats />
       </ContexteStock.Provider>
@@ -87,18 +101,125 @@ describe('Achats', () => {
     expect(await screen.findByText(/Envoyée à/)).toBeTruthy()
   })
 
-  it('courriel refusé : « Pas partie » et Réessayer sans recréer le bon', async () => {
+  it('courriel en panne : jamais « Envoyée », la raison, le bon gardé, mêmes clés au nouvel essai', async () => {
     const moi = userEvent.setup()
-    etat.envoyer = vi.fn(({ url }) => (url.includes('envoyer-email') || url.includes('courriel')
-      ? Promise.reject({ response: { data: { detail: "L'e-mail n'est pas parti." } } })
-      : Promise.resolve({ etat: 'envoye', donnees: { id: 90, reference: 'CF-0090' } })))
+    etat.envoyer = serveur((g) => g.url.endsWith('envoyer-email/'))
     monter()
-    await moi.click((await carte()).getByRole('button', { name: /Relire et envoyer/ }))
+    await moi.click((await relire()).getByRole('button', { name: /Relire et envoyer/ }))
     await moi.click(screen.getByRole('button', { name: 'Envoyer par courriel' }))
-    expect((await screen.findByRole('alert')).textContent).toContain("Pas partie : L'e-mail n'est pas parti.")
+    expect((await screen.findByRole('alert')).textContent).toContain("Pas partie : L'e-mail n'est pas parti. Le bon CF-0090 est gardé en brouillon.")
     await moi.click(screen.getByRole('button', { name: 'Réessayer' }))
-    expect(etat.envoyer).toHaveBeenCalledTimes(3)
     expect(screen.queryByText(/Envoyée à/)).toBeNull()
+    expect(appels(BONS)).toHaveLength(1)
+    const essais = appels('envoyer-email/')
+    expect(essais).toHaveLength(2)
+    expect(essais[0].cle).toBe(essais[1].cle)
+    expect(essais[0].gardable).toBe(false)
+  })
+
+  it('confirmation en panne : jamais « Envoyée »', async () => {
+    const moi = userEvent.setup()
+    etat.envoyer = serveur((g) => g.url.endsWith('confirmer-envoi/'))
+    monter()
+    await moi.click((await relire()).getByRole('button', { name: /Relire et envoyer/ }))
+    await moi.click(screen.getByRole('radio', { name: /WhatsApp/ }))
+    await moi.click(screen.getByRole('button', { name: 'Envoyer par WhatsApp' }))
+    await moi.click(await screen.findByRole('button', { name: 'Oui, envoyée' }))
+    expect((await screen.findByRole('alert')).textContent).toContain('Pas notée envoyée')
+    expect(screen.queryByText(/Envoyée à/)).toBeNull()
+  })
+
+  it('brouillon en panne : sa raison, puis la même clé et un seul envoi au double appui', async () => {
+    const moi = userEvent.setup()
+    etat.envoyer = serveur(() => true)
+    monter()
+    const c = await relire()
+    await moi.click(c.getByRole('button', { name: 'Garder en brouillon' }))
+    expect((await c.findByRole('alert')).textContent).toContain("Brouillon pas gardé : L'e-mail")
+    let finir
+    etat.envoyer.mockImplementation(() => new Promise((ok) => { finir = ok }))
+    await moi.dblClick(c.getByRole('button', { name: 'Garder en brouillon' }))
+    expect(appels(BONS)).toHaveLength(2)
+    expect(appels(BONS)[0].cle).toBe(appels(BONS)[1].cle)
+    finir({ etat: 'envoye', donnees: { id: 90, reference: 'CF-0090' } })
+    expect(await c.findByText('CF-0090')).toBeTruthy()
+  })
+
+  it('un brouillon gardé puis envoyé est le même bon', async () => {
+    const moi = userEvent.setup()
+    monter()
+    const c = await relire()
+    await moi.click(c.getByRole('button', { name: 'Garder en brouillon' }))
+    await c.findByText('CF-0090')
+    await moi.click(c.getByRole('button', { name: /Relire et envoyer/ }))
+    await moi.click(screen.getByRole('button', { name: 'Envoyer par courriel' }))
+    await screen.findByText(/Envoyée à/)
+    expect(appels(BONS)).toHaveLength(1)
+  })
+
+  it('le serveur marque envoyée dès WhatsApp : il le dit et ne demande pas de confirmer', async () => {
+    const moi = userEvent.setup()
+    etat.envoyer = serveur(undefined, 'envoye')
+    monter()
+    await moi.click((await relire()).getByRole('button', { name: /Relire et envoyer/ }))
+    await moi.click(screen.getByRole('radio', { name: /WhatsApp/ }))
+    await moi.click(screen.getByRole('button', { name: 'Envoyer par WhatsApp' }))
+    expect(await screen.findByText('Marquée envoyée par le serveur.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Oui, envoyée' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Pas partie' })).toBeNull()
+  })
+
+  it('?article et ?articles : fournisseur par son id, quantité illisible ignorée', async () => {
+    const moi = userEvent.setup()
+    lectures.produit.mockImplementation((id) => Promise.resolve({ id, nom: `Article ${id}`, prix_achat: '620', fournisseur: { id: 7, nom: 'Atlas' }, quantite_disponible: 0 }))
+    monter('/stock/achats?article=12&quantite=abc&articles=13:4')
+    const c = within((await screen.findByRole('heading', { level: 3, name: 'Atlas' })).closest('article'))
+    expect(c.getByLabelText('Quantité à commander : Article 12', { selector: 'input' }).value).toBe('')
+    expect(c.getByLabelText('Quantité à commander : Article 13', { selector: 'input' }).value).toBe('4')
+    await moi.click(c.getByRole('button', { name: 'Garder en brouillon' }))
+    expect(appels(BONS)[0].corps.fournisseur).toBe(7)
+  })
+
+  it('disponible négatif : 0 et le manque ; le brouillon compte dans ce qu\'on vise', async () => {
+    lectures.aujourdhui.mockResolvedValue({ ...SERVI, a_commander: { fournisseurs: [{ ...groupe, articles: [{ ...article, unite: 'u', disponible: -2, seuil: 5, en_route: 1, en_brouillon: 3, quantite: 8 }] }] } })
+    monter()
+    const c = await carte()
+    expect(c.queryByText('-2')).toBeNull()
+    expect(c.getByText('il en manque 2')).toBeTruthy()
+    expect(c.getByText('on vise 10,', { exact: false })).toBeTruthy()
+  })
+
+  it('fiches fournisseurs illisibles : « inconnu » et rien ne part', async () => {
+    const moi = userEvent.setup()
+    stockApi.getFournisseurs.mockImplementation(() => Promise.reject(PANNE))
+    monter()
+    await moi.click((await relire()).getByRole('button', { name: /Relire et envoyer/ }))
+    expect(screen.getByRole('radio', { name: /Courriel : inconnu/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Envoyer par courriel' }).disabled).toBe(true)
+    expect(screen.queryByText(/non renseigné/)).toBeNull()
+  })
+
+  it('sans la page du jour, un bon en retard se lit en retard', async () => {
+    lectures.aujourdhui.mockRejectedValue(PANNE)
+    stockApi.getBonsCommandeFournisseur.mockImplementation(() => page([BON]))
+    monter()
+    expect(await screen.findByText(/En retard de \d/)).toBeTruthy()
+    expect(screen.queryByText('Envoyée')).toBeNull()
+  })
+
+  it('relancer : un seul envoi au double appui, la panne se dit', async () => {
+    const moi = userEvent.setup()
+    stockApi.getBonsCommandeFournisseur.mockImplementation(() => page([BON]))
+    lectures.aujourdhui.mockResolvedValue({ ...SERVI, en_retard: [{ bon_commande_id: 28, jours_de_retard: 3 }] })
+    let rater
+    etat.envoyer = vi.fn(() => new Promise((ok, ko) => { rater = ko }))
+    monter()
+    await moi.dblClick(await screen.findByRole('button', { name: 'Relancer' }))
+    expect(etat.envoyer).toHaveBeenCalledTimes(1)
+    expect(etat.envoyer.mock.calls[0][0].gardable).toBe(false)
+    rater(PANNE)
+    expect((await screen.findByRole('alert')).textContent).toContain("La relance n'a pas été préparée")
+    expect(window.open).not.toHaveBeenCalled()
   })
 
   it('sans le droit sur les prix ni celui de commander : ni montant ni bouton', async () => {

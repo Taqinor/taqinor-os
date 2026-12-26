@@ -1,10 +1,12 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { todayLocalIso } from '../../../lib/dateLocale'
+import { toNumber } from '../../../lib/format'
+import { makeOpId } from '../../../lib/offlineOutbox'
 import useVoitPrixAchat from '../useVoitPrixAchat'
 import Icone from '../dessin/Icone'
 import { ActionBandeau, SousTitre } from '../coque/Bandeau'
-import { compte, jour } from '../commun/mots'
+import { compte, jour, uniteDe } from '../commun/mots'
 import { EtatLecture } from '../commun/Pieces'
 import useEnvois from '../commun/useEnvois'
 import APreparer from './achats/APreparer'
@@ -16,17 +18,30 @@ import useAchats from './achats/useAchats'
 /* Stock L5 — Achats : à gauche ce qu'il faut commander, à droite ce qui est en route. La liste complète des bons
    (réviser, annuler, PDF, modèles) reste sur l'écran des bons de commande. */
 
-/* `?article&quantite` : la ligne rejoint la carte de son fournisseur (ou « Sans fournisseur »). */
-function avecAjout(groupes, fiche, fournisseurs, ajout) {
-  if (!fiche || groupes.some((g) => g.articles.some((a) => a.produit_id === ajout.id))) return groupes
+/* `?article=&quantite=` et `?articles=<id>:<qte>,…` : une quantité qui n'est pas un nombre est ignorée. */
+function lireAjouts(adresse) {
+  const paires = (adresse.get('articles') ?? '').split(',').map((p) => p.split(':'))
+  if (adresse.get('article')) paires.unshift([adresse.get('article'), adresse.get('quantite')])
+  const vus = new Map()
+  for (const [texte, q] of paires) {
+    const id = Number(texte)
+    const n = toNumber(q)
+    if (Number.isInteger(id) && id > 0 && !vus.has(id)) vus.set(id, n !== null && n >= 0 ? n : null)
+  }
+  return [...vus].map(([id, quantite]) => ({ id, quantite }))
+}
+
+/* La ligne demandée rejoint la carte de son fournisseur (ou « Sans fournisseur »). */
+function avecAjout(groupes, fiche, fournisseurs, id) {
+  if (!fiche || groupes.some((g) => g.articles.some((a) => a.produit_id === id))) return groupes
   const article = {
-    produit_id: fiche.id, nom: fiche.nom, unite: fiche.unite, seuil: fiche.seuil_alerte, disponible: fiche.quantite_disponible,
+    produit_id: fiche.id, nom: fiche.nom, nom_court: fiche.nom_court, unite: uniteDe(fiche), seuil: fiche.seuil_alerte, disponible: fiche.quantite_disponible,
     promis: fiche.quantite_reservee, en_route: fiche.quantite_en_route, en_brouillon: fiche.quantite_en_brouillon, quantite: null,
   }
-  const id = fiche.fournisseur ?? null
-  if (groupes.some((g) => g.fournisseur_id === id)) return groupes.map((g) => (g.fournisseur_id === id ? { ...g, articles: [...g.articles, article] } : g))
-  const nom = fournisseurs.find((f) => f.id === id)?.nom ?? 'Sans fournisseur'
-  return [...groupes, { fournisseur_id: id, nom, articles: [article] }]
+  const chez = fiche.fournisseur?.id ?? fiche.fournisseur ?? null
+  if (groupes.some((g) => g.fournisseur_id === chez)) return groupes.map((g) => (g.fournisseur_id === chez ? { ...g, articles: [...g.articles, article] } : g))
+  const nom = fiche.fournisseur?.nom ?? fournisseurs.find((f) => f.id === chez)?.nom ?? 'Sans fournisseur'
+  return [...groupes, { fournisseur_id: chez, nom, articles: [article] }]
 }
 
 const BONS = '/stock/bons-commande-fournisseur/'
@@ -36,8 +51,8 @@ export default function Achats() {
   const [adresse] = useSearchParams()
   const voitPrix = useVoitPrixAchat()
   const { envoyer } = useEnvois()
-  const ajout = { id: Number(adresse.get('article')) || null, quantite: adresse.get('quantite') }
-  const { aujourdhui, bons, fournisseurs, retours, factures, details, relire } = useAchats({ voitPrix, ajout: ajout.id })
+  const ajouts = lireAjouts(adresse)
+  const { aujourdhui, bons, fournisseurs, retours, factures, details, relire } = useAchats({ voitPrix, ajouts: ajouts.map((a) => a.id) })
   const [quantites, setQuantites] = useState({})
   const [relu, setRelu] = useState(null)
 
@@ -49,26 +64,49 @@ export default function Achats() {
   const bruts = aCommander
     ? [...aCommander.fournisseurs, ...(aCommander.sans_fournisseur?.length ? [{ fournisseur_id: null, nom: 'Sans fournisseur', articles: aCommander.sans_fournisseur }] : [])]
     : []
-  const groupes = avecAjout(bruts, ajout.id ? details?.fiches?.[ajout.id] : null, contacts, ajout)
+  const groupes = ajouts.reduce((liste, a) => avecAjout(liste, details?.fiches?.[a.id], contacts, a.id), bruts)
     .map((g) => ({ ...g, contact: contacts.find((f) => f.id === g.fournisseur_id) ?? null }))
-  const choisies = ajout.id && ajout.quantite !== null ? { [ajout.id]: ajout.quantite, ...quantites } : quantites
+  const choisies = { ...Object.fromEntries(ajouts.filter((a) => a.quantite !== null).map((a) => [a.id, a.quantite])), ...quantites }
   const nbArticles = groupes.reduce((s, g) => s + g.articles.length, 0)
 
   const envoyes = (bons.donnees ?? []).filter((b) => b.statut === 'envoye')
-  const retardDe = (b) => jourServi?.en_retard?.find((r) => r.bon_commande_id === b.id) ?? null
   const attendue = (b) => b.date_confirmee_fournisseur || b.date_livraison_prevue || '9999'
+  /* Sans la page du jour, le retard se lit sur les dates du bon. */
+  const retardDe = (b) => {
+    if (jourServi?.en_retard) return jourServi.en_retard.find((r) => r.bon_commande_id === b.id) ?? null
+    return attendue(b) < auj ? { jours_de_retard: Math.round((Date.parse(auj) - Date.parse(attendue(b))) / 86400000) } : null
+  }
   const enRoute = [...envoyes].sort((a, b) => Number(!retardDe(a)) - Number(!retardDe(b)) || attendue(a).localeCompare(attendue(b)))
   const choisie = Number(adresse.get('commande')) || null
 
-  const creer = async (fournisseurId, lignes, cle) => (await envoyer({
-    titre: 'Commande en brouillon',
-    url: BONS,
-    cle,
-    corps: {
-      fournisseur: fournisseurId,
-      lignes: lignes.map((l) => ({ produit: l.article.produit_id, quantite: Number(l.q), ...(l.prix !== null ? { prix_achat_unitaire: l.prix } : {}) })),
-    },
-  })).donnees
+  /* Clés stables : un second appui, une panne ou un nouvel essai rejouent le MÊME geste. */
+  const cles = useRef(new Map())
+  const cleDe = (nom) => cles.current.get(nom) ?? cles.current.set(nom, makeOpId()).get(nom)
+  const cleFinie = (nom) => cles.current.delete(nom)
+  /* Un seul bon par fournisseur et contenu : gardé puis envoyé, c'est le même. */
+  const crees = useRef(new Map())
+  const contenuDe = (fournisseurId, lignes) => JSON.stringify([fournisseurId, lignes.map((l) => [l.article.produit_id, Number(l.q)])])
+  const figer = (lignes) => setQuantites((q) => ({ ...q, ...Object.fromEntries(lignes.map((l) => [l.article.produit_id, l.q])) }))
+
+  const creer = (fournisseurId, lignes) => {
+    const contenu = contenuDe(fournisseurId, lignes)
+    if (!crees.current.has(contenu)) {
+      const promesse = envoyer({
+        titre: 'Commande en brouillon',
+        url: BONS,
+        cle: cleDe(`bon:${contenu}`),
+        gardable: false,
+        corps: {
+          fournisseur: fournisseurId,
+          lignes: lignes.map((l) => ({ produit: l.article.produit_id, quantite: Number(l.q), ...(l.prix !== null ? { prix_achat_unitaire: l.prix } : {}) })),
+        },
+      }).then((r) => r.donnees)
+      promesse.catch(() => crees.current.delete(contenu))
+      crees.current.set(contenu, promesse)
+    }
+    return crees.current.get(contenu)
+  }
+  const oublier = (contenu) => { crees.current.delete(contenu); cleFinie(`bon:${contenu}`) }
 
   const sous = [aCommander && `${compte(groupes.length, 'commande')} à préparer`, bons.donnees && `${envoyes.length} en route`].filter(Boolean).join(' · ')
   const prochaine = jourServi?.livraisons?.[0]
@@ -104,16 +142,17 @@ export default function Achats() {
           <APreparer key={g.fournisseur_id ?? 'aucun'} groupe={g} quantites={choisies} details={details} voitPrix={voitPrix}
             principal={i === 0 && !relu} commander={Boolean(droits.commander)} auj={auj}
             onQuantite={(id, v) => setQuantites((q) => ({ ...q, [id]: v }))}
-            onRelire={(groupe, lignes) => setRelu({ groupe, lignes })}
-            onGarder={async (lignes) => { const b = await creer(g.fournisseur_id, lignes); relire(); return b }} />
+            onRelire={(groupe, lignes) => { figer(lignes); setRelu({ groupe, lignes, contenu: contenuDe(groupe.fournisseur_id, lignes) }) }}
+            onGarder={async (lignes) => { figer(lignes); const b = await creer(g.fournisseur_id, lignes); relire(); return b }} />
         ))}
       </section>
 
       <aside className="st-achats__cote">
         {relu ? (
-          <Envoi key={relu.groupe.fournisseur_id} {...relu} voitPrix={voitPrix} envoyer={envoyer}
-            creer={(lignes, cle) => creer(relu.groupe.fournisseur_id, lignes, cle)}
-            onFermer={(change) => { setRelu(null); if (change) relire() }} />
+          <Envoi key={relu.contenu} groupe={relu.groupe} lignes={relu.lignes} voitPrix={voitPrix} envoyer={envoyer} cleDe={cleDe}
+            fiches={fournisseurs} contact={contacts.find((f) => f.id === relu.groupe.fournisseur_id) ?? null}
+            creer={(lignes) => creer(relu.groupe.fournisseur_id, lignes)}
+            onFermer={(change, partie) => { if (partie) oublier(relu.contenu); setRelu(null); if (change) relire() }} />
         ) : (
           <>
             <section className="st-achats__route" aria-label="En route">
@@ -123,8 +162,9 @@ export default function Achats() {
               </header>
               <EtatLecture chargement={bons.chargement} erreur={bons.erreur} relire={bons.relire}
                 vide={bons.donnees && envoyes.length === 0 ? 'Aucune commande en route.' : null} />
+              {aujourdhui.erreur && enRoute.length > 0 && <p className="st-etat">Vos droits ne se sont pas lus : « Relancer » et « Recevoir » reviendront avec la liste à commander.</p>}
               {enRoute.map((b) => (
-                <EnRoute key={b.id} bon={b} retard={retardDe(b)} choisie={b.id === choisie} droits={droits} envoyer={envoyer} onChange={relire} auj={auj} />
+                <EnRoute key={b.id} bon={b} retard={retardDe(b)} choisie={b.id === choisie} droits={droits} envoyer={envoyer} cleDe={cleDe} cleFinie={cleFinie} onChange={relire} auj={auj} />
               ))}
             </section>
             <Pied retours={retours.donnees} factures={voitPrix ? factures.donnees : null} bons={bons.donnees} fournisseurs={fournisseurs.donnees} auj={auj} />
