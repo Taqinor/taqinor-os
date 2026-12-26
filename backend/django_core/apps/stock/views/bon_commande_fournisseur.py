@@ -557,7 +557,8 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
                 noter(bc, request.user, canal, True)
                 self._mark_bcf_envoye(bc)
                 tracer_envoi(bc, canal, request.user)
-            elif not confirmer_relance(bc, canal, request.user):
+            elif not (bc.statut == BonCommandeFournisseur.Statut.ENVOYE
+                      and confirmer_relance(bc, canal, request.user)):
                 return Response(
                     {'detail': 'Seule une commande en brouillon peut être '
                                'marquée envoyée.'},

@@ -77,9 +77,9 @@ def noter(bc, user, canal, reussi, **champs):
 
 
 def confirmer_relance(bc, canal, user):
-    """« L'avez-vous envoyée ? » après une relance ouverte sur ce canal."""
-    if bc.statut != bc.Statut.ENVOYE:
-        return False
+    """« L'avez-vous envoyée ? » après une relance ouverte sur ce canal.
+
+    L'appelant tient le verrou sur la commande et a vérifié qu'elle est envoyée."""
     attente = bc.envois.filter(
         company=bc.company, genre=EnvoiCommande.Genre.RELANCE,
         canal=canal, reussi=None, cle='').last()
