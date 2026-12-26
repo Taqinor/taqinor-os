@@ -3,16 +3,16 @@ import { HOME_MENU_PATH } from '../../../lib/apps/ActiveAppContext'
 import Icone from '../dessin/Icone'
 import { ActionBandeau, SousTitre } from '../coque/Bandeau'
 import { useCoqueStock, useEstPermise } from '../coque/contexteCoque'
-import { groupesOuverts } from '../vues'
+import { VUES, groupesOuverts, peutOuvrir, vuesOuvertes } from '../vues'
 
 /* Stock L5 — « Plus » (maquette Plus) : tout ce qui sert de temps en temps, sous un nom que tout le monde
    comprend. Aucun bouton doré : rien n'est à faire ici. Aucun montant. Un groupe que le lecteur ne peut pas
    ouvrir n'est pas montré. */
 const CHERCHEZ = [
-  'Commandes et réceptions : dans Achats.',
-  'Charger, rendre, sortir : dans Mouvements.',
-  'Comptages : dans Inventaire.',
-  'Un numéro de série : dans la recherche, en\u00a0haut.',
+  { vue: 'achats', mot: 'Commandes et réceptions : dans Achats.' },
+  { vue: 'mouvements', mot: 'Charger, rendre, sortir : dans Mouvements.' },
+  { vue: 'inventaire', mot: 'Comptages : dans Inventaire.' },
+  { chemin: '/stock/numero', mot: 'Un numéro de série : dans la recherche, en\u00a0haut.' },
 ]
 
 function Groupe({ groupe }) {
@@ -42,7 +42,11 @@ function Groupe({ groupe }) {
 
 export default function PlusStock() {
   const { config, telephone } = useCoqueStock()
-  const groupes = groupesOuverts(config, useEstPermise())
+  const estPermise = useEstPermise()
+  const groupes = groupesOuverts(config, estPermise)
+  // On ne renvoie que vers une vue que le lecteur a dans son rail.
+  const vues = vuesOuvertes(VUES, config, estPermise).map((v) => v.cle)
+  const cherchez = CHERCHEZ.filter((c) => (c.vue ? vues.includes(c.vue) : peutOuvrir(config, c.chemin, estPermise)))
   const sortie = (
     <Link to={HOME_MENU_PATH} className={telephone ? 'st-bouton st-bouton--contour st-plus__sortie' : 'st-bouton st-bouton--discret'}>
       Toutes les applications
@@ -57,10 +61,10 @@ export default function PlusStock() {
         {[1, 2, 3, 4].map((n) => (
           <div key={n} className="st-plus__colonne">
             {groupes.filter((g) => g.colonne === n).map((g) => <Groupe key={g.titre} groupe={g} />)}
-            {n === 4 && !telephone && (
+            {n === 4 && !telephone && cherchez.length > 0 && (
               <section className="st-plus__cherchez" aria-label="Vous cherchez">
                 <header className="st-plus__tete"><span className="st-plus__loupe" aria-hidden="true"><Icone nom="loupe" taille={18} /></span><h2>Vous cherchez…</h2></header>
-                <ul>{CHERCHEZ.map((t) => <li key={t}>{t}</li>)}</ul>
+                <ul>{cherchez.map((c) => <li key={c.mot}>{c.mot}</li>)}</ul>
               </section>
             )}
           </div>
