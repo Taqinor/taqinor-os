@@ -16,12 +16,12 @@ from rest_framework.test import APIClient
 from apps.crm.models import Client
 from apps.installations.models import (
     ComptageLigne, ConsommationLigne, Installation, Intervention, MaterielConsommation, SessionComptage,
-    StockReservation,
+    SerieEntrepot, StockReservation,
 )
 from apps.installations.tests_verrous_du_chantier import attendre_qu_on_me_bloque, ensemble
 from apps.stock import services
 from apps.roles.models import Role
-from apps.roles.permissions_registre import SCOPE_SELF
+from apps.roles.permissions_registre import SCOPE_SELF, TECHNICIEN_PERMISSIONS
 from apps.stock.bilan_chantier import reste_charge, restes_charges
 from apps.stock.lieux import soldes_par_lieu
 from apps.stock.models import (
@@ -591,3 +591,49 @@ class LibrePourLeSuivantTests(BaseGestes):
             company=self.co, produit=self.vis, type_mouvement='entree', quantite=5, quantite_avant=10,
             quantite_apres=15, reference='', note='', created_by=self.omar)
         self.assertEqual(self.sortir(self.riad).status_code, 201)
+
+
+class RefusSansLeNomDesAutresTests(BaseGestes):
+    """Un refus ne nomme au technicien que les chantiers qu'il lit."""
+
+    def setUp(self):
+        super().setUp()
+        self.karim = self.compte('karim', list(TECHNICIEN_PERMISSIONS))
+        self.sien = self.chantier('CHT-K', 'Ferme Amrani', technicien_responsable=self.karim)
+        self.cache = self.chantier('CHT-9', 'Riad Fassi', technicien_responsable=self.omar)
+
+    def refus(self, route, corps, compte):
+        reponse = self.poster(route, corps, compte)
+        self.assertEqual(reponse.status_code, 409, reponse.data)
+        return reponse.data
+
+    def test_un_numero_pose_ailleurs(self):
+        SerieEntrepot.objects.create(company=self.co, produit=self.panneau, numero_serie='SN-1',
+                                     statut=SerieEntrepot.Statut.POSE, installation=self.cache)
+        corps = {'destination': self.van.pk, 'installation': self.sien.pk,
+                 'lignes': [{'produit': self.panneau.pk, 'quantite': 1, 'numeros_serie': ['SN-1']}]}
+        refus = self.refus('charger/', corps, self.karim)
+        self.assertEqual(refus['detail'], 'Le numéro SN-1 est déjà posé sur un autre chantier.')
+        refus = self.refus('charger/', corps, self.omar)
+        self.assertEqual(refus['detail'], 'Le numéro SN-1 est déjà posé sur le chantier CHT-9.')
+
+    def test_un_depassement_promis_ailleurs(self):
+        StockReservation.objects.create(
+            company=self.co, installation=self.cache, produit=self.panneau, quantite=148)
+        corps = {'destination': self.van.pk, 'installation': self.sien.pk,
+                 'lignes': [{'produit': self.panneau.pk, 'quantite': 1}]}
+        refus = self.refus('charger/', corps, self.karim)
+        self.assertNotIn('Riad Fassi', str(refus))
+        self.assertIn('promis à un autre chantier.', refus['lignes'][0]['message'])
+        self.assertEqual(refus['lignes'][0]['promis_a'][0]['nom'], 'un autre chantier')
+        self.assertIn('Riad Fassi', str(self.refus('charger/', corps, self.omar)))
+
+    def test_un_retour_qui_prendrait_ce_qu_un_autre_a_charge(self):
+        self.charger([(self.panneau, 6)], installation=self.cache.pk)
+        self.charger([(self.panneau, 1)], installation=self.sien.pk)
+        corps = {'source': self.van.pk, 'installation': self.sien.pk,
+                 'lignes': [{'produit': self.panneau.pk, 'quantite': 3}]}
+        refus = self.refus('rendre/', corps, self.karim)
+        self.assertNotIn('Riad Fassi', str(refus))
+        self.assertIn('pour un autre chantier', refus['lignes'][0]['message'])
+        self.assertIn('Riad Fassi', str(self.refus('rendre/', corps, self.omar)))

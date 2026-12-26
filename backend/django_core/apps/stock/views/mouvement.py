@@ -277,7 +277,7 @@ class MouvementStockViewSet(IdempotentCreateMixin, CompanyScopedModelViewSet):  
             elif type_mv == MouvementStock.TypeMouvement.SORTIE:
                 # ERR10, ASTK248 — jamais sous zéro, jamais la part en
                 # quarantaine : c'est l'ÉTAT du stock qui s'oppose -> 409.
-                sortie = SortieDuMagasin(produit, qte, donnees)
+                sortie = SortieDuMagasin(produit, qte, donnees, user)
                 qte_apres = qte_avant - qte
                 quantite = qte
             else:

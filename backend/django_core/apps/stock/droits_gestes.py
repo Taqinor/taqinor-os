@@ -21,6 +21,13 @@ def chantiers_lisibles(company, user):
     return chantiers if gere_le_magasin(user) else chantiers_du_compte(chantiers, user)
 
 
+def chantiers_lus(company, lecteur, ids):
+    """Parmi ``ids``, ceux qu'un refus peut nommer à ``lecteur`` (sans lecteur : tous)."""
+    if lecteur is None:
+        return set(ids)
+    return set(chantiers_lisibles(company, lecteur).filter(pk__in=list(ids)).values_list('pk', flat=True))
+
+
 def exiger_le_droit(company, user, installation):
     """403 si ce compte ne peut ni gérer le magasin ni agir pour CE chantier."""
     if gere_le_magasin(user):
