@@ -24,12 +24,12 @@ from ..demarrage import (
 )
 from ..droits_magasin import gere_le_magasin
 from ..models_gestes import EtapeDemarrage
-from ..openapi_helpers import detail_reponse
+from ..openapi_helpers import OBJET, detail_reponse
 from .produit import PRODUIT_CREATE_PERMISSION
 
 TAILLE_MAX = 5 * 1024 * 1024  # même plafond que l'application d'import
 _FICHIER_ILLISIBLE = (zipfile.BadZipFile, InvalidFileException, UnicodeDecodeError, csv.Error, KeyError)
-_REFUS = {400: detail_reponse(), 403: detail_reponse(), 409: detail_reponse()}
+_REFUS = {400: OBJET, 403: detail_reponse(), 409: detail_reponse()}
 
 
 def _peut_importer(request, view=None):

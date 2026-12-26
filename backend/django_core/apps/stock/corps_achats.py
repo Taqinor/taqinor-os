@@ -71,8 +71,8 @@ class BcfReviserLigneCorps(serializers.Serializer):
     id = EntierStrict(required=False, min_value=1, max_value=ID_MAX)
     quantite = EntierStrict(required=False, min_value=1, max_value=ID_MAX)
     designation = ChaineStricte(required=False, allow_blank=True, max_length=255)
-    prix_achat_unitaire = DecimalSouple(required=False, max_digits=10, decimal_places=2)
-    prix_achat_unitaire_devise = DecimalSouple(required=False, max_digits=12, decimal_places=2)
+    prix_achat_unitaire = DecimalSouple(required=False, min_value=0, max_digits=10, decimal_places=2)
+    prix_achat_unitaire_devise = DecimalSouple(required=False, min_value=0, max_digits=12, decimal_places=2)
 
 
 class BcfReviserCorps(serializers.Serializer):
