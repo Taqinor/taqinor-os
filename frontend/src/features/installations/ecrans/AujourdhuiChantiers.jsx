@@ -411,6 +411,7 @@ function conflitsDe(semaine, jour) {
   return (semaine.conflits ?? []).filter((c) => c.date >= jour).map((c) => {
     const prises = c.cartes.map((id) => cartes.get(id)).filter(Boolean)
     const chantiers = [...new Map(prises.map((x) => [x.installation_id, x.client || x.reference])).values()]
+    if (chantiers.length === 1) chantiers.push('un autre chantier') // celui que ce compte ne lit pas
     return {
       genre: 'conflit', cle: cleConflit(c), jour: c.date,
       installations: prises.map((x) => x.installation_id), titre: c.equipe_nom,

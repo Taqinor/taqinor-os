@@ -59,6 +59,27 @@ def _interventions_lues(company_id, user, jour, conflits):
     return {i.pk for i in prises if i.installation_id in chantiers or i.pk in siennes}
 
 
+def conflits_partages(company_id, debut, lues, servis):
+    """D2 — ce que le Planning d'un compte BORNÉ doit encore dire : les conflits
+    de la société (``_conflits_de_la_societe``, la source de la fiche) dont il
+    voit une carte et que ses seules cartes ne montrent pas, l'autre chantier
+    n'étant pas lu. La fiche disait « Conflit mercredi », la grille rien.
+
+    ``lues`` = ids des interventions de sa semaine ; ``servis`` = les conflits
+    déjà trouvés. Même forme qu'eux, avec ses cartes seulement et sans remède
+    (aucun créneau n'est cherché) : rien ne dit quel est l'autre chantier.
+    Nombre de requêtes constant."""
+    from .synthese_chantiers import conflit_id
+    dits, ajoutes = {conflit_id(c) for c in servis}, []
+    for conflit, ivs in _conflits_de_la_societe(company_id, debut):
+        siennes = [i.pk for i in ivs if i.pk in lues]
+        partage = {**conflit, 'cartes': siennes, 'remede': None}
+        if siennes and conflit_id(partage) not in dits:
+            dits.add(conflit_id(partage))
+            ajoutes.append(partage)
+    return ajoutes
+
+
 def _fait(chantier_id, conflit, interventions, jour, nommer):
     """Le conflit vu d'UN chantier : ``date``, ``avec`` (les autres chantiers,
     ceux que le compte lit seulement), ``phrase`` ; et de quoi écrire sa ligne

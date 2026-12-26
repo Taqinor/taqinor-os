@@ -25,6 +25,7 @@ from django.db.models import Exists, OuterRef, Q
 from core.scoping import portee_memorisee, visible_user_ids
 
 from . import selectors, weather
+from .conflits_chantier import conflits_partages
 from .date_de_pose import equipe_de_pose, est_estampillee, poses_retenues
 from .ecritures_ouvertes import _vue_de_la_route
 from .entete_chantier import equipes_des_chantiers
@@ -716,6 +717,11 @@ def planning_semaine(company, installations, user, debut):
             'genre': 'personne', 'personnes': qui,
             'cartes': [iv.id for iv in cartes],
             'remede': _remede(company, cartes, jour, pris)})
+    if portee is not None and ivs:   # D2 — compte borné : la source de la fiche
+        partages = conflits_partages(
+            getattr(company, 'pk', None), debut, {iv.id for iv in ivs}, conflits)
+        en_conflit.update(pk for c in partages for pk in c['cartes'])
+        conflits += partages
     conflits.sort(key=lambda c: c['date'])   # tri stable : l'équipe avant la personne
     # Identité stable, la même que sur « Aujourd'hui » : une seule fonction.
     from .synthese_chantiers import conflit_id, nombre_prets_a_poser

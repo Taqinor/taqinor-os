@@ -765,6 +765,56 @@ class RelectureProduitPlanningTests(TestCase):
                           for c in self._get().data['conflits']],
                          [('equipe', self.equipe.id, [])])
 
+    # ── D2 ────────────────────────────────────────────────────────────────
+
+    def test_d2_conflit_dont_l_autre_chantier_n_est_pas_lu(self):
+        """D2 — l'Équipe Hamza est sur deux chantiers mercredi ; Anas n'en suit
+        qu'un. Sa fiche dit le conflit, son Planning le taisait : ROUGE sans la
+        correction (``conflits`` vide). Il reçoit SA carte, sans remède ni un
+        mot de l'autre chantier. Le Directeur garde un conflit, deux cartes."""
+        anas = self._technicien('Anas', 'Tahiri')
+        lundi = self._lundi_a_venir()
+        mercredi = lundi + datetime.timedelta(days=2)
+        suivi = self._chantier('Usine', technicien_responsable=anas)
+        cache = self._chantier('Riad Confidentiel')
+        sienne, autre = self._interv(suivi, mercredi), self._interv(cache, mercredi)
+        # Le lundi d'après n'est pas dans la semaine lue.
+        for inst in (suivi, cache):
+            self._interv(inst, lundi + datetime.timedelta(days=7))
+        r = self._get(self._api(anas), debut=lundi)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data['conflits'], [{
+            'date': mercredi.isoformat(), 'equipe_id': self.equipe.id,
+            'equipe_nom': 'Équipe Hamza', 'genre': 'equipe', 'personnes': [],
+            'cartes': [sienne.id], 'remede': None,
+            'conflit_id': f'{mercredi.isoformat()}:equipe:{self.equipe.id}'}])
+        self.assertEqual(set(r.data['conflits'][0]), set(CONTRAT['conflits'][0]))
+        cartes = self._cartes(r.data)
+        self.assertEqual({pk: c['conflit'] for pk, (_n, c) in cartes.items()}, {sienne.id: True})
+        charge = next(c for c in r.data['charge'] if c['equipe_id'] == self.equipe.id)
+        self.assertEqual(charge['jours_en_double'], [mercredi.isoformat()])
+        corps = r.content.decode('utf-8')
+        for secret in ('Riad Confidentiel', cache.reference):
+            self.assertNotIn(secret, corps)
+        tout = self._get(debut=lundi).data['conflits']
+        self.assertEqual([(c['conflit_id'], c['cartes']) for c in tout],
+                         [(r.data['conflits'][0]['conflit_id'], [sienne.id, autre.id])])
+
+    def test_d2_personne_en_double_et_conflit_deja_lu_dit_une_fois(self):
+        """D2 — Omar pose seul chez Anas et ailleurs : son nom est dit à Anas,
+        avec sa carte seule. Omar, qui lit les deux, a UN conflit à deux cartes ;
+        un technicien qui n'en lit aucune ne reçoit rien."""
+        anas, omar = self._technicien('Anas', 'Tahiri'), self._technicien('Omar', 'Idrissi')
+        a = self._seul(self._chantier('Usine', technicien_responsable=anas), LUNDI, omar)
+        b = self._seul(self._chantier('Riad'), LUNDI, omar)
+        self._seul(self._chantier('Villa'), LUNDI, self._technicien('Karim', 'Alami'))
+        etranger = self._technicien('Youssef', 'Fassi')
+        for compte, attendu in ((anas, [(['Omar Idrissi'], [a.id])]),
+                                (omar, [(['Omar Idrissi'], [a.id, b.id])]), (etranger, [])):
+            with self.subTest(compte=compte.last_name):
+                data = self._get(self._api(compte)).data
+                self.assertEqual([(c['personnes'], c['cartes']) for c in data['conflits']], attendu)
+
     # ── S4 ────────────────────────────────────────────────────────────────
 
     def test_s4_pose_sans_equipe_suit_l_equipe_du_chantier_sans_conflit(self):

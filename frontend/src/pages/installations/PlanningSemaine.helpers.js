@@ -461,9 +461,11 @@ export const enLettres = (n) => EN_LETTRES[n] ?? n
 export const enDouble = (k) => (k.genre === 'personne' ? enPersonnes(k.personnes?.length ? k.personnes : [k.equipe_nom])
   : /^équipe /i.test(k.equipe_nom ?? '') ? `L’${k.equipe_nom}` : k.equipe_nom)
 export const nbChantiers = (k, cartes) => new Set(cartes.filter((c) => (k.cartes ?? []).includes(c.intervention_id)).map((c) => c.installation_id)).size || (k.cartes ?? []).length
-export const phraseConflit = (k, cartes) => (k.genre === 'absence' ? `${enDouble(k)} n’est pas disponible` : `${enDouble(k)} ${(k.personnes ?? []).length > 1 ? 'ont' : 'a'} ${enLettres(nbChantiers(k, cartes))} chantiers`)
+// D2 — l'autre chantier n'est pas lu par ce compte : une seule carte servie, et on ne le nomme pas.
+export const autreNonLu = (k, cartes) => k.genre !== 'absence' && nbChantiers(k, cartes) < 2
+export const phraseConflit = (k, cartes) => (k.genre === 'absence' ? `${enDouble(k)} n’est pas disponible` : autreNonLu(k, cartes) ? `${enDouble(k)} ${(k.personnes ?? []).length > 1 ? 'sont' : 'est'} aussi sur un autre chantier` : `${enDouble(k)} ${(k.personnes ?? []).length > 1 ? 'ont' : 'a'} ${enLettres(nbChantiers(k, cartes))} chantiers`)
 export const alerteConflit = (k, cartes, ligne) => (k.genre === 'absence' ? (k.personnes.length ? 'Indisponible ce jour' : 'Équipe indisponible ce jour') : k.genre !== 'personne' || (k.personnes?.length === 1 && k.personnes[0] === ligne)
-  ? `${majuscule(String(enLettres(nbChantiers(k, cartes))))} chantiers le même jour` : `${enDouble(k)} : ${enLettres(nbChantiers(k, cartes))} chantiers`)
+  ? (autreNonLu(k, cartes) ? 'Aussi sur un autre chantier' : `${majuscule(String(enLettres(nbChantiers(k, cartes))))} chantiers le même jour`) : autreNonLu(k, cartes) ? phraseConflit(k, cartes) : `${enDouble(k)} : ${enLettres(nbChantiers(k, cartes))} chantiers`)
 // ACHT1901 (décision de Reda du 23/12) — météo à risque : pluie annoncée ou vent au-dessus
 // du seuil servi, un jour de pose ou de travail électrique. Bureau seulement : le serveur
 // sert `meteo` nul sans prévision.
