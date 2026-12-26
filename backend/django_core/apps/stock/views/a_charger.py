@@ -130,9 +130,11 @@ class PreparerChargementView(APIView):
             raise Http404
         if chantier.annule or chantier.canonical_statut(chantier.statut) == chantier.Statut.CLOTURE:
             raise ConflitEtat('Ce chantier est annulé ou clôturé : sa liste ne se prépare plus.')
-        cle = {'company': company, 'installation': chantier, 'produit_id': produit_id}
         if pret:
-            PreparationChargement.objects.get_or_create(**cle, defaults={'par': request.user})
+            PreparationChargement.objects.get_or_create(
+                company=company, installation=chantier, produit_id=produit_id,
+                defaults={'par': request.user})
         else:
-            PreparationChargement.objects.filter(**cle).delete()
+            PreparationChargement.objects.filter(
+                company=company, installation=chantier, produit_id=produit_id).delete()
         return Response(selectors_a_charger.liste_a_charger(company, chantier, request.user))
