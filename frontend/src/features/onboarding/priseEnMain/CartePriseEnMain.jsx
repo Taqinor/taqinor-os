@@ -11,6 +11,7 @@ import { fuseauMaroc } from '../../../lib/dateLocale'
 import { remettrePlusTard, signalerOuverture } from './priseEnMainApi'
 import usePriseEnMain from './usePriseEnMain'
 import { decompte, estTechnicien, useActionDoree } from './commun'
+import { nomEcran } from './nomEcran'
 import useFicheExemple from './useFicheExemple'
 import GesteAbsent from './GesteAbsent'
 import Nouvelles from './Nouvelles'
@@ -248,7 +249,7 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
             {geste.refus && <p role="status" className="m-0 mt-2.5 text-[15px] font-bold">À refaire : {geste.refus}</p>}
             <h3 className={`${TITRE} mt-3 text-lg font-bold leading-6`}>{geste.titre}</h3>
             <p className="m-0 mt-0.5 text-[15px] leading-[21px]">{geste.pourquoi}</p>
-            <p className="m-0 mt-0.5 text-[15px] leading-[21px] text-[color:var(--d)]">Dans {geste.module}.<br />{coche}</p>
+            <p className="m-0 mt-0.5 text-[15px] leading-[21px] text-[color:var(--d)]">Dans {nomEcran(geste)}.<br />{coche}</p>
             <Link to={chemin(geste)} onClick={faire(geste)} className={`${action} mt-2.5 rounded-2xl text-[17px]`}>Le faire maintenant<ArrowRight size={20} aria-hidden="true" /></Link>
             {introuvable}
           </>
@@ -278,7 +279,7 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
                     <ArrowRight size={20} aria-hidden="true" className="flex-none" />
                   </Link>
                   <p className="m-0 text-[15px] leading-5">À quoi ça sert : {g.pourquoi}</p>
-                  <p className="m-0 mt-2 text-sm leading-[19px] opacity-80">{coche} Dans {g.module}.</p>
+                  <p className="m-0 mt-2 text-sm leading-[19px] opacity-80">{coche} Dans {nomEcran(g)}.</p>
                   {introuvable}
                 </li>
               )))}
@@ -330,7 +331,7 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-bold">{g.titre}</span>
                 <span className="mt-1 block text-[13px] leading-[1.4] text-[color:var(--d)]">{g.pourquoi}</span>
-                <span className="mt-1 block text-xs leading-[1.4] text-[color:var(--l)]">Dans {g.module}. {coche}</span>
+                <span className="mt-1 block text-xs leading-[1.4] text-[color:var(--l)]">Dans {nomEcran(g)}. {coche}</span>
               </span>
             </li>
           )))}

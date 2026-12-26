@@ -10,7 +10,7 @@ import contrat from '../../../../backend/django_core/apps/onboarding/contract_sa
 import { lirePriseEnMain } from '../../features/onboarding/priseEnMain/priseEnMainApi'
 import HomeMenu from './HomeMenu'
 
-vi.mock('../../router/moduleRoutes', () => ({ moduleConfigs: [] }))
+vi.mock('../../router/moduleRoutes', () => ({ moduleConfigs: [], moduleNavSections: [] }))
 vi.mock('../../api/reportingApi', () => ({ default: { kpiBadges: () => Promise.resolve({ data: { badges: [] } }) } }))
 vi.mock('../../api/visitesApi', () => ({ default: { getMaJournee: () => Promise.resolve({ data: {} }) } }))
 vi.mock('../../features/onboarding/priseEnMain/priseEnMainApi', () => ({
