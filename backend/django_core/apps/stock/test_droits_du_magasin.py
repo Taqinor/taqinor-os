@@ -78,6 +78,55 @@ class EcrituresPhysiquesTests(DroitsDuMagasinBase):
         self.assertEqual(self._stock(), 20)
 
 
+class PrixCachesAuMagasinierTests(DroitsDuMagasinBase):
+    """Casse et découpe : le vrai rôle Magasinier ne lit jamais ce que ça coûte."""
+
+    def setUp(self):
+        super().setUp()
+        Produit.objects.filter(pk=self.produit.pk).update(prix_achat=Decimal('61.37'))
+        self.adil = self._compte('adil', 'Directeur')
+
+    def _lu(self, compte, chemin):
+        api = APIClient()
+        api.force_authenticate(compte)
+        reponse = api.get(f'{STOCK}/{chemin}')
+        self.assertEqual(reponse.status_code, 200, f'{chemin} {reponse.content}')
+        return reponse.content.decode()
+
+    def test_ni_la_reponse_ni_les_lectures_ne_disent_le_cout(self):
+        p = self.produit.pk
+        gestes = (
+            (f'produits/{p}/rebuter', {'quantite': 2, 'motif': 'casse'}, 201, {'valeur_perdue'}),
+            ('mouvements-rebut', {'produit': p, 'quantite': 2, 'motif': 'casse'}, 201, {'valeur_perte'}),
+            ('produits/decoupes', {'produit_source': p, 'quantite_consommee': 2, 'produit_cible': p,
+                                   'quantite_produite': 2}, 200, {'valeur_transferee', 'cout_unitaire'}))
+        for chemin, corps, statut, au_cout in gestes:
+            for compte, voit in ((self.omar, False), (self.adil, True)):
+                with self.subTest(chemin=chemin, voit=voit):
+                    reponse = self._post(compte, chemin, corps)
+                    self.assertEqual(reponse.status_code, statut, reponse.content)
+                    self.assertEqual(au_cout & set(reponse.data), au_cout if voit else set())
+                    self.assertEqual('61.37' in str(reponse.data) or '122.74' in str(reponse.data), voit)
+        for chemin in ('mouvements-rebut/', 'mouvements/', 'journal/', f'produits/{p}/'):
+            with self.subTest(lecture=chemin):
+                lu = self._lu(self.omar, chemin)
+                self.assertFalse([v for v in ('61.37', '122.74', 'valeur_perte') if v in lu], lu)
+
+    def test_le_rejeu_d_un_autre_compte_ne_dit_pas_le_cout(self):
+        for chemin, corps, cle in (
+                (f'produits/{self.produit.pk}/rebuter', {'quantite': 1, 'motif': 'casse'}, 'valeur_perdue'),
+                ('mouvements-rebut', {'produit': self.produit.pk, 'quantite': 1, 'motif': 'casse'}, 'valeur_perte')):
+            servis = []
+            for compte in (self.adil, self.omar):
+                api = APIClient()
+                api.force_authenticate(compte)
+                servis.append(api.post(
+                    f'{STOCK}/{chemin}/', corps, format='json', HTTP_IDEMPOTENCY_KEY='meme-cle'))
+            self.assertEqual([r.status_code for r in servis], [201, 201])
+            self.assertEqual([cle in r.data for r in servis], [True, False], chemin)
+        self.assertEqual(self._stock(), 18)
+
+
 class SortieLibreTests(DroitsDuMagasinBase):
     def _gestes(self):
         lot = LotEntrepot.objects.create(

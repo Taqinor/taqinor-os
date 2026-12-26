@@ -3,13 +3,18 @@ from rest_framework import status
 from rest_framework.response import Response
 
 from .models import EmplacementStock, MouvementStock
+from .permissions import cache_montants_achat
 from .utils.params import id_corps
 
 
 def rebuter_le_produit(vue, request):
-    """Même ``Idempotency-Key``, même corps : une seule casse, même réponse."""
+    """Même ``Idempotency-Key``, même corps : une seule casse, même réponse.
+    La valeur au coût n'est servie qu'à qui voit les prix d'achat, rejeu compris."""
     produit = vue.get_object()
-    return vue._avec_idempotence(request, lambda: _rebuter(request, produit), suffixe=f'rebuter.{produit.pk}')
+    reponse = vue._avec_idempotence(request, lambda: _rebuter(request, produit), suffixe=f'rebuter.{produit.pk}')
+    if cache_montants_achat(request):
+        reponse.data.pop('valeur_perdue', None)
+    return reponse
 
 
 def _rebuter(request, produit):
