@@ -427,3 +427,18 @@ class GesteCacheTests(SocleParcours):
         self.assertEqual(
             (etats['remplir_fiche'], etats['signaler_reserve']),
             ('sait_deja', 'sait_deja'))
+
+    def test_un_geste_offert_apres_pret_est_une_nouveaute(self):
+        self._accorder()
+        self._intervention(technicien=self.tech)
+        self.assertNotIn('remplir_fiche', self._etats())
+        self._valider()
+        pret = auth(self.tech).get(f'{PEM}/moi/').data['pret']
+        self._modele()
+        moi = auth(self.tech).get(f'{PEM}/moi/').data
+        self.assertEqual(self._etats(moi)['remplir_fiche'], 'nouveau')
+        self.assertEqual(moi['pret'], pret)
+        r = auth(self.referent).post(
+            f'{PEM}/employes/{self.tech.pk}/relance/',
+            {'cle': 'remplir_fiche'}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)

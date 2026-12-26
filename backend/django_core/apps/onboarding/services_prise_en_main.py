@@ -294,11 +294,14 @@ def valider(acteur, cible, decision, directeur, mot=''):
     if decision != 'pas_encore':
         accord.pret_le, accord.pret_par = maintenant, acteur
         accord.valide_soi_meme = soi_meme
-        # Les gestes connus ce jour-là : tout geste ajouté après est nouveau.
+        # Les gestes montrés ce jour-là ; un geste qui apparaît après (ajouté,
+        # démasqué ou devenu offert) est une nouveauté, pas un retard (K11).
+        montres = preuves.gestes_montres(
+            cible, preuves.masques_de(cible.company), accord.profil)
         PriseEnMainAvancement.objects.bulk_create([
             PriseEnMainAvancement(
                 company_id=accord.company_id, user=cible, cle=g.cle,
-                version=g.version) for g in registre.gestes_pour(cible)],
+                version=g.version) for g in montres],
             ignore_conflicts=True)
     accord.save()
 
