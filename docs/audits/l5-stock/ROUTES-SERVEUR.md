@@ -43,7 +43,7 @@ Préfixe : `/api/django/stock/`.
 - Droits : `stock_magasin` (code neuf ; Magasinier, Technicien responsable, Responsable, Administrateur, Directeur). Le Technicien ne l'a pas :
   il charge et rend SON chantier. Lire `droits` dans `aujourdhui/`, ne pas déduire d'un nom de rôle.
 - Compter : `stock_magasin` ouvre une feuille et saisit dans tout lieu ; le Technicien, dans sa camionnette seulement :
-  lire `peut_compter` par lieu dans `lieux/`. `…/appliquer/` et
+  lire `peut_compter` par lieu dans `lieux/` (`droits.compter` d'`aujourdhui/` : vrai si au moins un lieu l'est). `…/appliquer/` et
   `…/terminer/` (qui applique les écarts restants) sont à l'administrateur : le Magasinier laisse la feuille en cours, le gérant la valide.
 - `promis/`, `votre_chantier` : vrai seulement si le compte est le technicien responsable du chantier, ou s'il y sort (lui ou son équipe).
 - `produits/` et `produits/<id>/`, bloc `fournisseur` : `{id, nom}` seul sans `achats_commander`, `achats_receptionner`, `achats_payer` ni

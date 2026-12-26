@@ -15,6 +15,7 @@ from core.permissions import _user_has_or_legacy
 from . import selectors_aujourdhui_achats as achats
 from . import selectors_aujourdhui_terrain as terrain
 from .droits_magasin import gere_le_magasin
+from .lieux import lieux_ouverts
 from .profil_article import poser_noms_courts
 
 logger = logging.getLogger(__name__)
@@ -24,13 +25,16 @@ PLAFOND_POINTS = 5
 
 def droits(user):
     """Ce que le compte peut faire. Règle PROVISOIRE pour « charger » (le
-    magasin, ou un compte de terrain qui lit les chantiers)."""
+    magasin, ou un compte de terrain qui lit les chantiers). « compter » : au
+    moins un lieu où ``lieux/`` annonce ``peut_compter``."""
+    from apps.installations.services_comptage import lieux_ou_compter
     magasin = gere_le_magasin(user)
+    lieux = lieux_ouverts(user.company) if user.company else []
     charger = magasin or (_user_has_or_legacy(user, 'installation_voir') and not lit_seulement_l_etat(user))
     return {
         'commander': _user_has_or_legacy(user, 'achats_commander'),
         'recevoir': _user_has_or_legacy(user, 'achats_receptionner'),
-        'gerer_le_magasin': magasin, 'charger': charger, 'compter': charger,
+        'gerer_le_magasin': magasin, 'charger': charger, 'compter': bool(lieux_ou_compter(user, lieux)),
         'appliquer_un_ecart': bool(user.is_admin_role), 'demander_au_bureau': charger}
 
 

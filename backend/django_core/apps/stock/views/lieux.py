@@ -86,8 +86,8 @@ def _en_cours(session):
 
 
 def _servis(user, lieux):
-    from apps.installations.services_comptage import comptages_par_lieu, lieux_comptables
-    company, comptables = user.company, lieux_comptables(user)
+    from apps.installations.services_comptage import comptages_par_lieu, lieux_ou_compter
+    company, comptables = user.company, lieux_ou_compter(user, lieux)
     articles, comptages = articles_par_lieu(company), comptages_par_lieu(company)
     servis = []
     for lieu in lieux:
@@ -101,7 +101,7 @@ def _servis(user, lieux):
             'articles': articles.get(lieu.pk, 0),
             'dernier_comptage': _dernier(cases.get('dernier')),
             'comptage_en_cours': _en_cours(cases.get('en_cours')),
-            'peut_compter': comptables is None or lieu.pk in comptables,
+            'peut_compter': lieu.pk in comptables,
         })
     return servis
 
