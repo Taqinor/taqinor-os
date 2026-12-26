@@ -4,7 +4,7 @@ export const MAINTENANT = '2026-12-28T08:40:00+01:00'
 const jour = (d, h = '09:00') => `2026-12-${String(d).padStart(2, '0')}T${h}:00+01:00`
 export const page = (results) => ({ count: results.length, next: null, previous: null, results })
 
-const DROITS = ['stock_magasin', 'achats_commander', 'achats_receptionner', 'achats_payer', 'stock_mouvement', 'stock_creer', 'stock_export', 'stock_modifier',
+const DROITS = ['stock_magasin', 'prix_vente_voir', 'achats_commander', 'achats_receptionner', 'achats_payer', 'stock_mouvement', 'stock_creer', 'stock_export', 'stock_modifier',
   'stock_supprimer', 'stock_voir', 'prix_achat_voir', 'catalogue_prix_modifier', 'installations_voir', 'installation_voir', 'roles_gerer', 'parametres_voir', 'parametres_modifier']
 const personne = (id, prenom, role, role_nom, permissions) => ({
   id, username: prenom.toLowerCase(), email: `${prenom.toLowerCase()}@taqinor.ma`, first_name: prenom, last_name: '', role, menu_tier: role, role_legacy: role,

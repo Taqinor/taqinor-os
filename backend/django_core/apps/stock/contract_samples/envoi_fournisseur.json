@@ -25,6 +25,7 @@
         {
           "produit_id": 5,
           "nom": "Panneau Jinko Tiger Neo 710 Wc",
+          "nom_court": "Jinko 710 Wc",
           "attendu": 72,
           "compte": 80,
           "entre": 72,
@@ -47,6 +48,7 @@
         {
           "produit_id": 5,
           "nom": "Panneau Jinko Tiger Neo 710 Wc",
+          "nom_court": "Jinko 710 Wc",
           "attendu": 72,
           "compte": 80,
           "entre": 72,

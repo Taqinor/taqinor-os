@@ -38,6 +38,7 @@
           {
             "produit_id": 5,
             "nom": "Panneau Jinko Tiger Neo 710 Wc",
+            "nom_court": "Jinko 710 Wc",
             "quantite": 24,
             "unite": "u",
             "en_tout": 148,
@@ -83,6 +84,7 @@
           {
             "produit_id": 14,
             "nom": "Variateur VEICHI 5,5 kW",
+            "nom_court": "Variateur VEICHI 5,5 kW",
             "quantite": -1,
             "unite": "u",
             "en_tout": 2,

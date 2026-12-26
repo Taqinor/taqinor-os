@@ -34,9 +34,33 @@
         "compte_le": "2026-12-28T08:31:00+01:00",
         "raison": "",
         "raison_note": "",
-        "applique_le": null
+        "applique_le": null,
+        "sku": "COF-DC-2",
+        "nom_court": "Coffret DC 2E",
+        "rangement": "allée B, 03",
+        "unite": "unité"
       }
-    ]
+    ],
+    "allee": "B"
+  },
+  "ouvrir": {
+    "endpoint": "POST /api/django/installations/sessions-comptage/",
+    "corps": {
+      "avec_les_articles": true,
+      "emplacement": 1,
+      "intitule": "Allée B",
+      "allee": "B"
+    },
+    "reponse_201": "la feuille entière, en cours (forme `exemple`)",
+    "deja_en_cours_409": {
+      "detail": "La feuille CYC-202612-0002 est déjà en cours ici : commencée par Omar, 9 sur 12. Reprenez-la.",
+      "id": 6,
+      "reference": "CYC-202612-0002",
+      "par": "Omar",
+      "comptes": 9,
+      "total": 12
+    },
+    "regle": "`emplacement` requis (400). Lieu secondaire : les articles présents ; dépôt principal : tous les articles non archivés hors prestations, zéro compris ; `allee` (facultatif) : seulement les articles des casiers de cette allée. Sans `avec_les_articles`, création d'une feuille vide, inchangée."
   },
   "raisons": {
     "manque": [

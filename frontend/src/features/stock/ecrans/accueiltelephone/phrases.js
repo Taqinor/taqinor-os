@@ -3,14 +3,15 @@ import { jour, majuscule, nomCourt, nombreDe, quantite, uniteDe } from '../../co
 /* Les phrases de l'accueil, faites des seuls champs servis par `aujourdhui/`. */
 export const nombre = (v) => Number(v) || 0
 
-/* Regroupés sous un mot SEULEMENT si le nom de l'article commence par ce mot de métier (« 72 panneaux ») :
+/* Regroupés sous un mot SEULEMENT si le nom (court, sinon entier) commence par ce mot de métier (« 72 panneaux ») :
    jamais le genre du dessin. Une longueur ne se regroupe que pour le câble ; le reste se dit article par article. */
+const metier = (nom) => { const tete = (nom ?? '').split(' ')[0].toLowerCase(); return tete && nombreDe(2, { nom: tete }) !== `2 × ${tete}` ? tete : null }
 function motDeTete(a, total) {
   const tete = nomCourt(a).split(' ')[0].toLowerCase()
   const unite = uniteDe(a)
   const mesure = /[^\d\s.,]/.test(quantite(total, unite) ?? '')
   if (mesure) return tete === 'câble' ? tete : null
-  return nombreDe(2, { nom: tete }) !== `2 × ${tete}` ? tete : null
+  return metier(a.nom_court) ?? metier(a.nom) // le nom court peut commencer par la marque : « Jinko 710 Wc »
 }
 
 /** « 72 panneaux, 2 onduleurs » ; « 6 rails, 40 m de câble » ; « 200 × Vis inox ». */
