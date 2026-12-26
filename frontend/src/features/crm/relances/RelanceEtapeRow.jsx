@@ -1864,6 +1864,7 @@ export default function RelanceEtapeRow({
           déplace la visite existante et laisse la touche ouverte. */}
       <PlanifierVisiteModal
         leadId={etape.lead}
+        exemple={!!etape.exemple}
         open={planifierOuvert}
         onOpenChange={(o) => { setPlanifierOuvert(o); if (!o) setGestePlanification('') }}
         onPlanifie={visitePlanifiee}

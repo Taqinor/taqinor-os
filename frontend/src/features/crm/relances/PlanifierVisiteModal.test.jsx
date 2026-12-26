@@ -332,3 +332,15 @@ describe('VISCAD3 PlanifierVisiteModal', () => {
     await waitFor(() => expect(screen.getByLabelText(/Date prévue/).value).toBe(''))
   })
 })
+
+describe('A4-09 PlanifierVisiteModal — fiche d’exemple', () => {
+  it('dit avant et après le clic que rien n’est réellement planifié', async () => {
+    crmApi.planifierVisiteLead.mockResolvedValue({ data: { visite: { id: 1 } } })
+    monter({ exemple: true })
+    expect(await screen.findByText(/rien n’est réellement planifié — aucun rendez-vous/i)).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(/Date prévue/), { target: { value: '2999-01-01' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Essayer : rien n’est planifié' }))
+    await waitFor(() => expect(toastSuccess)
+      .toHaveBeenCalledWith('Fiche d’exemple : rien n’est réellement planifié.'))
+  })
+})

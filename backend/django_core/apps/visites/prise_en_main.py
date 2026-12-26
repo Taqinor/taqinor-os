@@ -36,7 +36,7 @@ GESTES = declarer(
         titre='Planifier une visite',
         pourquoi='Le technicien sait où aller et quand.',
         se_coche_quand='une visite a une date', chemin='/crm/relances',
-        preuve='evenement:visite_planifiee', lire=visite_datee),
+        preuve='evenement:visite_planifiee,visite_exemple_planifiee', lire=visite_datee),
     _geste(
         cle='terminer_visite', ordre=5, droit='visites_modifier',
         titre='Enregistrer une visite sur place',

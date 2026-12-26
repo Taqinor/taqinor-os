@@ -1315,6 +1315,62 @@ class PlanifierABlancTests(SocleDevisExemple):
         self.assertEqual(visite.commercial, self.employe)
         self.assertIn('planifier_visite', self.gestes_faits())
 
+    def test_le_bouton_et_la_date_planifient_a_blanc(self):
+        """A4-09 — ni agenda, ni ``visite_planifiee``, ni suivi recalculé."""
+        from apps.crm.models import Appointment
+        from apps.visites.models import VisiteTerrain
+        from core.events import visite_planifiee
+        recus = []
+
+        def ecouter(sender, **kwargs):
+            recus.append(kwargs)
+
+        visite_planifiee.connect(ecouter, dispatch_uid='essai-a4-09')
+        self.addCleanup(
+            visite_planifiee.disconnect, dispatch_uid='essai-a4-09')
+
+        def suivi():
+            return list(RelanceEtape.objects.filter(
+                lead_id=self.lead.pk).order_by('pk').values_list(
+                    'pk', 'statut', 'due_date', 'libelle'))
+        avant = suivi()
+        jours = [timezone.localdate() + timedelta(days=n) for n in (1, 2)]
+        with self.captureOnCommitCallbacks(execute=True):
+            rep = self.planifier()
+            self.assertEqual(rep.status_code, 201, rep.content)
+            rep = self.api.patch(
+                f'{LEADS}{self.lead.pk}/',
+                {'visite_prevue_le': jours[1].isoformat()}, format='json')
+            self.assertEqual(rep.status_code, 200, rep.content)
+            self.assertEqual(
+                rep.json()['visite_prevue_le'], jours[1].isoformat())
+        self.assertEqual(recus, [])
+        self.assertEqual(suivi(), avant)
+        self.assertFalse(
+            Appointment._base_manager.filter(lead_id=self.lead.pk).exists())
+        visite = VisiteTerrain._base_manager.get(lead_id=self.lead.pk)
+        self.assertEqual(visite.date_prevue, jours[1])
+        self.assertEqual(Lead.all_objects.get(
+            pk=self.lead.pk).visite_prevue_le, jours[1])
+        self.assertIn('planifier_visite', self.gestes_faits())
+
+    def test_la_touche_repondue_se_clot_sans_touche_de_visite(self):
+        """La réponse donnée sur la touche reste enregistrée ; la visite à
+        blanc ne pose ni confirmation ni débrief."""
+        rep = self.planifier(etape=self.etape.pk)
+        self.assertEqual(rep.status_code, 201, rep.content)
+        self.etape.refresh_from_db()
+        self.assertEqual(self.etape.statut, RelanceEtape.Statut.FAIT)
+        self.assertFalse(RelanceEtape.objects.filter(
+            lead_id=self.lead.pk, statut=RelanceEtape.Statut.A_FAIRE,
+            libelle__icontains='visite').exists())
+
+    def test_l_evenement_de_date_d_essai_n_a_que_la_prise_en_main(self):
+        from core.events import visite_exemple_planifiee
+        self.assertEqual(
+            [cle[0] for cle, *_ in visite_exemple_planifiee.receivers],
+            ['prise_en_main:visite_exemple_planifiee'])
+
     def test_ni_creneau_ni_autre_personne_ni_referent(self):
         from apps.visites.models import VisiteTerrain
         collegue = self.compte('collegue', 'Commercial responsable')

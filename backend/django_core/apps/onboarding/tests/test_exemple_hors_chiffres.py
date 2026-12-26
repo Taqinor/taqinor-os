@@ -14,7 +14,8 @@ from apps.adsengine import audiences as aud
 from apps.adsengine.tests.test_audiences import RecordingClient
 from apps.crm import cadence_selectors, mesure_cadence, stages
 from apps.crm.controle_suivi import controle_suivi
-from apps.crm.models import EquipeCommerciale, Lead, LeadActivity
+from apps.crm.models import (
+    Appointment, EquipeCommerciale, Lead, LeadActivity)
 from apps.crm.selectors import cold_reactivation_by_age_bucket
 from apps.crm.tests_fiche_exemple import FILE, LEADS, SocleExemple
 from apps.dataimport.export_registry import REGISTRY
@@ -236,6 +237,21 @@ class HorsChiffresTests(SocleExemple):
                               (a_faire, 'brouillon')):
             objet.refresh_from_db()
             self.assertEqual(objet.statut, statut)
+        self.planifier_a_blanc()
+
+    def planifier_a_blanc(self):
+        """A4-09 — le bouton puis la date de la fiche : aucun agenda."""
+        agenda = Appointment._base_manager.count()
+        jours = [timezone.localdate() + timedelta(days=n) for n in (1, 2)]
+        rep = self.api.post(
+            f'{LEADS}{self.lead.pk}/visites/planifier/',
+            {'date_prevue': jours[0].isoformat()}, format='json')
+        self.assertEqual(rep.status_code, 201, rep.content)
+        rep = self.api.patch(
+            f'{LEADS}{self.lead.pk}/',
+            {'visite_prevue_le': jours[1].isoformat()}, format='json')
+        self.assertEqual(rep.status_code, 200, rep.content)
+        self.assertEqual(Appointment._base_manager.count(), agenda)
 
     def test_chaque_sortie_identique(self):
         self.instant = timezone.now()

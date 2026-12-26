@@ -116,6 +116,10 @@ CATALOG = {
         "La visite d'une fiche d'exemple est terminée à blanc : rien ne part, "
         'seule la prise en main coche le geste.',
         ['visite', 'user']),
+    'visite_exemple_planifiee': _e(
+        "La visite d'une fiche d'exemple est datée à blanc : ni agenda, ni "
+        'recalage du suivi, seule la prise en main coche le geste.',
+        ['visite', 'user']),
     'devis_refused': _e(
         'Un devis passe à « refusé ».',
         ['devis', 'user', 'motif_refus', 'marquer_lead_perdu']),
