@@ -350,3 +350,18 @@ describe('Numero — article non suivi par numéro', () => {
     } finally { delete PRODUIT.suivi_serie }
   })
 })
+
+describe('Numero — photo de l’étiquette', () => {
+  it('la vignette quand elle est servie, rien sinon', async () => {
+    expect(friseSerie.exemple.appareil.photo_etiquette).toBeNull()
+    frise = friseDe(SERIE)
+    const sans = monter(Numero, SERIE)
+    await screen.findByRole('heading', { name: 'Garantie' })
+    expect(screen.queryByText('Photo de l’étiquette')).toBeNull()
+    sans.unmount()
+    frise = friseDe(SERIE, 1, { photo_etiquette: { url: '/media/etiquette.jpg' } })
+    monter(Numero, SERIE)
+    expect(await screen.findByRole('img', { name: 'Photo de l’étiquette' })).toHaveAttribute('src', '/media/etiquette.jpg')
+    expect(screen.getByRole('link', { name: 'Photo de l’étiquette' })).toHaveAttribute('href', '/media/etiquette.jpg')
+  })
+})
