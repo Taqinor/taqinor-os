@@ -40,6 +40,32 @@ describe('Recevoir au téléphone : numéro scanné', () => {
   })
 })
 
+describe('Recevoir au téléphone : ce qui se lit', () => {
+  it('« Scanner » ne se propose que s’il manque un numéro', async () => {
+    get.mockImplementation((url) => {
+      if (url.includes('/receptions-fournisseur/')) return Promise.resolve({ data: { results: [] } })
+      if (url.includes('/bons-commande-fournisseur/31/')) return Promise.resolve({ data: { ...COMMANDE, lignes: [{ ...COMMANDE.lignes[0], quantite: 1, produit_nom: 'Onduleur Deye 12 kW' }] } })
+      return Promise.resolve({ data: { id: 1, nom: 'Onduleur Deye 12 kW', suivi_serie: true, numero_serie_obligatoire: true } })
+    })
+    monter(RecevoirTelephone)
+    await userEvent.type(await screen.findByRole('textbox', { name: /^En bon état/ }), '1')
+    await userEvent.click(await screen.findByRole('button', { name: 'Scanner' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'lire le code' }))
+    await screen.findByText('SN-LU-1')
+    expect(screen.queryByRole('button', { name: 'Scanner' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Changer' })).toBeTruthy()
+  })
+
+  it.each([['70', '70 reçus, 2 encore attendus'], ['1', '1 reçu, 71 encore attendus'], ['71', '71 reçus, 1 encore attendu']])(
+    'la carte repliée accorde %s reçus', async (n, phrase) => {
+      banc.commande = { ...COMMANDE, lignes: [COMMANDE.lignes[0], { ...COMMANDE.lignes[0], id: 312, produit: 2, produit_nom: 'Rail 4,20 m' }] }
+      monter(RecevoirTelephone)
+      await userEvent.type(await screen.findByRole('textbox', { name: 'En bon état, Panneau 710' }), n)
+      await userEvent.click(screen.getByRole('button', { name: /^Ouvrir Rail/ }))
+      expect(screen.getByText(phrase)).toBeTruthy()
+    })
+})
+
 describe('Recevoir au bureau', () => {
   it('ne préremplit rien, puis reçoit en un appel, les abîmés à part', async () => {
     monter(Reception)

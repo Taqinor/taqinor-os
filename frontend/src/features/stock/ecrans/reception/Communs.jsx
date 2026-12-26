@@ -53,8 +53,10 @@ export function Series({ ligne, reception, telephone = false }) {
         </>}
       {series.length > 0 && manque > 0 && <span className="rec-serie__manque">{`${manque} ${manque > 1 ? 'numéros manquants' : 'numéro manquant'}, à compléter plus tard`}</span>}
       <span className="rec-espace" />
-      {telephone && <button type="button" onClick={() => setScan(true)}><Icone nom="scan" taille={18} />Scanner</button>}
-      <button type="button" onClick={() => setOuvert(!ouvert)}>{ouvert ? 'Fermer' : series.length ? 'Changer' : 'Écrire'}</button>
+      <span className="rec-serie__gestes">
+        {telephone && manque > 0 && <button type="button" onClick={() => setScan(true)}><Icone nom="scan" taille={18} />Scanner</button>}
+        <button type="button" onClick={() => setOuvert(!ouvert)}>{ouvert ? 'Fermer' : series.length ? 'Changer' : 'Écrire'}</button>
+      </span>
       {scan && <VoletScanSerie onValider={lu} onTaper={() => { setScan(false); setOuvert(true) }} onFermer={() => setScan(false)} />}
     </div>
   )

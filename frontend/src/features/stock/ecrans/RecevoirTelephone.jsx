@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import Icone from '../dessin/Icone'
 import Vignette from '../dessin/Vignette'
 import { EtatEnvoi, TeteTelephone } from '../commun/Pieces'
-import { chiffresDe, compte, quantite } from '../commun/mots'
+import { chiffresDe, compte, pluriel, quantite } from '../commun/mots'
 import useReception from './reception/useReception'
 import Liste from './reception/Liste'
 import { Bloque, EnAttente, Messages, Question, RefusNumero, Resultat, Series, Stepper } from './reception/Communs'
@@ -55,7 +55,7 @@ function Replie({ ligne, reception, ouvrir }) {
       <Vignette produit={ligne.article} taille={48} />
       <div>
         <h2>{nomCourt(ligne)}</h2>
-        <p>{s.bon === '' ? `commandé ${quantite(ligne.quantite)}` : `${quantite(s.bon)} reçu, ${quantite(manque)} encore attendu`}</p>
+        <p>{s.bon === '' ? `commandé ${quantite(ligne.quantite)}` : `${quantite(s.bon)} ${pluriel(nombre(s.bon), 'reçu')}, ${quantite(manque)} encore ${pluriel(manque, 'attendu')}`}</p>
         {series.length > 0 && <p className="rect-serie">{series.join(', ')}</p>}
       </div>
       <button type="button" aria-label={`Ouvrir ${nomCourt(ligne)}`} onClick={ouvrir}><Icone nom="bas" taille={20} /></button>

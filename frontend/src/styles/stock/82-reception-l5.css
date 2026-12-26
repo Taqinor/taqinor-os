@@ -44,6 +44,8 @@
 .stock-l5 .rec-choix, .stock-l5 .rec-preuves { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .stock-l5 .rec-choix__titre { flex: none; width: 112px; font-size: 13px; color: var(--st-texte-2); }
 .stock-l5 .rec-choix button, .stock-l5 .rec-preuves button, .stock-l5 .rec-attente button, .stock-l5 .rec-photo__bouton { min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 14px; border: 1px solid rgba(12, 19, 53, 0.14); border-radius: 12px; background: var(--st-surface); font: 600 13px/16px var(--st-police); color: var(--st-texte); cursor: pointer; }
+.stock-l5 .rec .rec-choix button { padding: 0 16px; }
+.stock-l5 .rec .rec-preuves input[type='file'] + input { margin-left: 16px; }
 .stock-l5 .rec-choix button[aria-pressed='true'] { border-color: var(--st-nuit); background: var(--st-nuit); color: var(--st-surface); }
 .stock-l5 .rec-choix button[aria-pressed='true'] svg { color: var(--st-or); }
 .stock-l5 .rec-photo { flex: none; width: 44px; height: 44px; border-radius: 10px; object-fit: cover; background: var(--st-surface-2); }
@@ -59,6 +61,7 @@
 .stock-l5 .rec-serie > svg:first-child { color: var(--st-texte-2); }
 .stock-l5 .rec-serie strong { font: 600 14px var(--st-titre); letter-spacing: 0.01em; color: var(--st-texte); }
 .stock-l5 .rec-serie__manque { color: var(--st-or-fonce); }
+.stock-l5 .rec-serie__gestes { display: flex; flex: none; gap: inherit; margin-left: auto; }
 .stock-l5 .rec-serie input { flex: 1; min-width: 0; height: 44px; min-height: 0; padding: 0 12px; border: 1px solid var(--st-contour); border-radius: 11px; background: var(--st-surface); font: 14px var(--st-police); color: var(--st-texte); }
 .stock-l5 .rec-serie button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 20px; border: 0; border-radius: 11px; background: var(--st-surface); box-shadow: 0 1px 3px rgba(12, 19, 53, 0.14); font: 600 13px var(--st-police); color: var(--st-texte); cursor: pointer; }
 .stock-l5 .rec .rec-question, .stock-l5 .rect .rec-question { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; font-weight: 600; }
