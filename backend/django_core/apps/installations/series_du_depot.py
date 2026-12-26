@@ -76,10 +76,11 @@ def reserver(serie, installation=None):
     return serie
 
 
-def exiger_disponibles(company_id, produit_id, numeros, installation_id, sens):
+def exiger_disponibles(company_id, produit_id, numeros, installation_id, sens, lit=None):
     """409 : reparti chez le fournisseur, ou posé. Une sortie ou un retour fait
     pour le chantier où il est posé passe ; un retour sans chantier aussi ; un
-    chargement d'un numéro posé, jamais. ``sens`` : chargement, retour, sortie."""
+    chargement d'un numéro posé, jamais. ``sens`` : chargement, retour, sortie.
+    ``lit(chantier)`` faux : le refus ne le nomme pas."""
     for numero in numeros or []:
         entree = _series(company_id, produit_id, [numero]).select_related('installation').first()
         if entree is not None and entree.statut == Statut.RETOURNE:
@@ -88,7 +89,8 @@ def exiger_disponibles(company_id, produit_id, numeros, installation_id, sens):
             continue
         chantier = _pose_sur(company_id, produit_id, numero, entree)
         if chantier is not None and (sens == 'chargement' or chantier.pk != installation_id):
-            raise ConflitEtat(f'Le numéro {numero} est déjà posé sur le chantier {chantier.reference}.')
+            ou = f'le chantier {chantier.reference}' if lit is None or lit(chantier) else 'un autre chantier'
+            raise ConflitEtat(f'Le numéro {numero} est déjà posé sur {ou}.')
 
 
 def _pose_sur(company_id, produit_id, numero, entree):

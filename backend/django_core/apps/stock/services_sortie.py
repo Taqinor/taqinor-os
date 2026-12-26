@@ -193,7 +193,8 @@ class SortieDuMagasin:
     lieu qui baisse (None : le dépôt principal). ``guidee`` : le corps porte une
     des clés de sortie."""
 
-    def __init__(self, produit, quantite, donnees):
+    def __init__(self, produit, quantite, donnees, lecteur=None):
+        self.lecteur = lecteur
         self.emplacement = donnees.get('emplacement_source')
         self.reference = donnees.get('reference')
         self.guidee = any(cle in donnees for cle in CLES_DE_SORTIE)
@@ -216,7 +217,8 @@ class SortieDuMagasin:
         self._refuser_la_part_de_cote(produit, quantite)
         self.lieu_de_depart = self.emplacement or EmplacementStock.objects.filter(
             company=produit.company, is_principal=True, archived=False).first()
-        self.lignes = depassements(produit.company, {produit: quantite}, self.lieu_de_depart, self.installation)
+        self.lignes = depassements(produit.company, {produit: quantite}, self.lieu_de_depart, self.installation,
+                                   None if accepte else self.lecteur)
         if self.lignes and not accepte:
             raise Depassement(self.lignes)
 
@@ -290,7 +292,7 @@ def sortir_du_magasin(*, company, user, source, installation, lignes, note, acce
     from .services_wms import note_sortie_sans_lot
     from apps.installations import series_du_depot
     demandes = verrouiller_les_articles(company, lignes)
-    au_dela = depassements(company, demandes, source, installation)
+    au_dela = depassements(company, demandes, source, installation, None if accepter_depassement else user)
     if au_dela and not accepter_depassement:
         raise Depassement(au_dela)
     reference = installation.reference if installation is not None else None
@@ -299,7 +301,8 @@ def sortir_du_magasin(*, company, user, source, installation, lignes, note, acce
         sortie = SortieDuMagasin(produit, quantite, {
             'emplacement_source': source, 'installation': installation, 'accepter_depassement': True})
         numeros = [n for li in lignes if li['produit'] == produit.pk for n in li.get('numeros_serie') or []]
-        exiger_numeros(company.pk, produit.pk, numeros, 'sortie', installation and installation.pk, source)
+        exiger_numeros(company.pk, produit.pk, numeros, 'sortie', installation and installation.pk, source,
+                       lecteur=user)
         avant = produit.quantite_stock
         mouvement = record_stock_movement(
             company=company, produit=produit, type_mouvement=mouvement_type_sortie(), quantite=quantite,

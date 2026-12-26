@@ -36,7 +36,8 @@ def charger(*, company, user, source, destination, lignes, installation=None, in
         raise ConflitEtat(f'« {destination.nom} » n’est pas une camionnette : choisissez celle à charger.')
     demandes = verrouiller_les_articles(company, lignes)
     exiger_deplacable(company, demandes, source, destination)
-    trop = depassements(company, demandes, emplacement=source, installation=installation)
+    lecteur = None if accepter_depassement else user  # un refus tait les chantiers non lus
+    trop = depassements(company, demandes, source, installation, lecteur)
     if trop and not accepter_depassement:
         raise Depassement(trop)
     geste = ecrire_geste(
@@ -66,7 +67,8 @@ def rendre(*, company, user, source, destination, lignes, installation=None, not
     exiger_deplacable(company, demandes, source, destination)
     if installation is None:
         note = '\n'.join(filter(None, (note, imputer_un_retour(company, demandes, source))))
-    trop = _au_dela_du_reste(company, demandes, source, installation)
+    lecteur = None if accepter_depassement else user
+    trop = _au_dela_du_reste(company, demandes, source, installation, lecteur)
     if trop and not accepter_depassement:
         refus = Depassement(trop)
         refus.detail['detail'] = refus.detail['detail'].replace('ce qui est libre', 'ce qui restait à rendre')
@@ -79,7 +81,7 @@ def rendre(*, company, user, source, destination, lignes, installation=None, not
     return geste
 
 
-def _au_dela_du_reste(company, demandes, source, installation):
+def _au_dela_du_reste(company, demandes, source, installation, lecteur=None):
     """Les articles rendus au-delà du reste du chantier ou de la camionnette, forme du 409."""
     from .bilan_chantier import a_rendre_du_lieu
     from .camionnettes_chargees import charge_pour_les_autres, dont_charges_pour
@@ -95,7 +97,7 @@ def _au_dela_du_reste(company, demandes, source, installation):
         phrase = f'Il ne restait que {reste} à rendre.' if reste else 'Il ne restait rien à rendre.'
         autres = pour_les_autres.get(produit.pk)
         compte = f'« {source.nom} » en compte {au_lieu}'
-        compte += f', dont {dont_charges_pour(company, autres)}.' if autres else '.'
+        compte += f', dont {dont_charges_pour(company, autres, lecteur)}.' if autres else '.'
         if au_lieu < reste or installation is None:
             phrase = compte
         elif autres:
@@ -187,7 +189,7 @@ def ecrire_geste(*, company, user, type, source, destination, lignes, demandes, 
         produit = produits[ligne['produit']]
         if type != GesteStock.Type.ANNULATION:
             exiger_numeros(company.pk, produit.pk, ligne.get('numeros_serie'), type,
-                           installation and installation.pk, source, destination)
+                           installation and installation.pk, source, destination, lecteur=user)
         transfert = _deplacer(geste, produit, ligne['quantite'], ligne.get('parti'))
         soldes = soldes_par_lieu(produit)
         promis = series_du_depot.avant_le_geste(company.pk, produit.pk, ligne.get('numeros_serie'))

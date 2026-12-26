@@ -7,6 +7,9 @@ premier envoi répond ``Depassement`` (409, ``code=depassement``, rien n'est
 from rest_framework import status
 from rest_framework.exceptions import APIException
 
+from .camionnettes_chargees import autres_chantiers
+from .droits_gestes import chantiers_lus
+
 
 class Depassement(APIException):
     """409 — le geste dépasse ce qui est libre ; à renvoyer confirmé.
@@ -34,14 +37,15 @@ def inscrire_point(*, company, type, message, produit, quantite, user, emplaceme
         ligne_geste=ligne_geste, mouvement=mouvement, reception=reception)
 
 
-def depassements(company, demandes, emplacement=None, installation=None):
+def depassements(company, demandes, emplacement=None, installation=None, lecteur=None):
     """Les articles demandés au-delà de ce qui est libre, forme du 409.
 
     ``demandes`` : ``{produit (verrouillé): quantité}``. Libre pour CE geste =
     disponible + ce qui est promis à CE chantier − ce qu'il a déjà chargé
     ailleurs − ce que les autres ont chargé sans promesse ; jamais plus que ce
     que le lieu de départ contient, moins ce que cette camionnette porte pour
-    d'autres chantiers. Liste vide : rien ne dépasse."""
+    d'autres chantiers. Liste vide : rien ne dépasse. ``lecteur`` : les phrases
+    taisent les chantiers qu'il ne lit pas."""
     from .camionnettes_chargees import charge_pour_les_autres, charge_sans_promesse, dont_charges_pour
     from .lieux import quantite_du_lieu
     from .profil_article import poser_noms_courts
@@ -61,11 +65,11 @@ def depassements(company, demandes, emplacement=None, installation=None):
         a_prendre = max(au_lieu - sum(autres.values()), 0)
         if demande <= min(libre, a_prendre):
             continue
-        promis_a = _promis_aux_autres(company, produit, installation)
+        promis_a = _promis_aux_autres(company, produit, installation, lecteur)
         phrase = _phrase(demande, au_lieu, libre, emplacement, promis_a)
         if autres and demande > a_prendre:
             phrase = (f'« {emplacement.nom} » en compte {au_lieu}, '
-                      f'dont {dont_charges_pour(company, autres)}.')
+                      f'dont {dont_charges_pour(company, autres, lecteur)}.')
         lignes.append({
             'produit_id': produit.pk, 'nom': produit.nom, 'demande': demande, 'au_lieu': au_lieu,
             'disponible': min(libre, a_prendre) if autres else libre, 'promis_a': promis_a, 'message': phrase})
@@ -92,7 +96,9 @@ def _phrase(demande, au_lieu, libre, emplacement, promis_a):
         lieu = f'« {emplacement.nom} »' if emplacement is not None else 'Le stock'
         return f'{lieu} en compte {au_lieu}.'
     reste = reste_de_libre(libre)
-    noms = [p['nom'] for p in promis_a]
+    noms = [p['nom'] for p in promis_a if p['nom'] != autres_chantiers(1)]
+    if len(noms) < len(promis_a):
+        noms.append(autres_chantiers(len(promis_a) - len(noms)))
     if not noms:
         return f'{reste}.'
     suite = noms[0] if len(noms) == 1 else f'{", ".join(noms[:-1])} et {noms[-1]}'
@@ -105,11 +111,13 @@ def reste_de_libre(libre, passe=False):
     return {0: f'{debut} aucun de libre', 1: f'{debut} qu’un de libre'}.get(libre, f'{debut} que {libre} de libres')
 
 
-def _promis_aux_autres(company, produit, installation):
+def _promis_aux_autres(company, produit, installation, lecteur):
     """Les autres chantiers qui attendent cet article, la pose la plus proche d'abord."""
     from .selectors_promis import promis_a
-    return [{cle: p[cle] for cle in ('installation_id', 'nom', 'quantite', 'date_pose')}
-            for p in promis_a(company, produit) if p['installation_id'] != getattr(installation, 'pk', None)]
+    promis = [{cle: p[cle] for cle in ('installation_id', 'nom', 'quantite', 'date_pose')}
+              for p in promis_a(company, produit) if p['installation_id'] != getattr(installation, 'pk', None)]
+    lus = chantiers_lus(company, lecteur, [p['installation_id'] for p in promis])
+    return [p if p['installation_id'] in lus else {**p, 'nom': autres_chantiers(1)} for p in promis]
 
 
 def points_visibles(user):

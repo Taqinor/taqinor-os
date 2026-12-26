@@ -3,13 +3,17 @@ from apps.installations import series_du_depot
 from apps.installations.selectors_series_relevees import au_registre
 from core.conflit_etat import ConflitEtat
 
+from .droits_gestes import chantiers_lus
 from .lieux import est_camionnette
 
 
-def exiger_numeros(company_id, produit_id, numeros, sens, installation_id, source, destination=None):
+def exiger_numeros(company_id, produit_id, numeros, sens, installation_id, source, destination=None,
+                   lecteur=None):
     """409 avant d'écrire, sous le verrou de l'article : le numéro est reparti,
     posé, déjà à bord d'une autre camionnette, déjà rendu ou déjà sorti."""
-    series_du_depot.exiger_disponibles(company_id, produit_id, numeros, installation_id, sens)
+    series_du_depot.exiger_disponibles(
+        company_id, produit_id, numeros, installation_id, sens,
+        lit=lambda chantier: bool(chantiers_lus(company_id, lecteur, [chantier.pk])))
     connus = au_registre(company_id, produit_id, numeros)
     for numero, serie in connus.items():
         if sens == 'sortie' and serie.statut == serie.Statut.SORTI:
