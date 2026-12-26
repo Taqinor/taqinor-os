@@ -16,7 +16,7 @@ from core.champs_stricts import ChaineStricte, EntierStrict
 from .abimes_reception import (
     AbimeSerializer, LigneAbimeeMixin, PhotoSerializer, abandonner_restes, abimes_de,
     clore_a_l_annulation, date_de_saisie, photo, photos_par_objet, poser_abimes_brouillon,
-    poser_detail, presenter,
+    poser_detail, presenter, recalculer_abandons,
 )
 from .autres_reception import (
     AutreArticleSerializer, lignes_autres, ouvrir_points_autres, valider_autres,
@@ -324,3 +324,4 @@ def cloturer_annulation(reception, user):
             point.note_reglement = 'réception annulée'
             point.save(update_fields=['regle_le', 'regle_par', 'note_reglement', 'updated_at'])
     clore_a_l_annulation(reception, user)  # ASTK291
+    recalculer_abandons(reception, user)

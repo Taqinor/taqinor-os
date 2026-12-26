@@ -318,6 +318,21 @@ def clore_a_l_annulation(reception, user):
         regle_le__isnull=True,
     ).update(regle_le=timezone.now(), regle_par=user, note_reglement=ANNULATION,
              updated_at=timezone.now())
+
+
+def recalculer_abandons(reception, user):
+    """Une réception confirmée vient d'être annulée : ce qu'elle avait apporté
+    n'est plus là, mais un avoir ou un remboursement déjà accordé sur une autre
+    réception de la commande continue de solder sa quantité."""
+    soldes = AbimeReception.objects.select_related('ligne_reception').filter(
+        company=reception.company, attente__in=AbimeReception.SANS_NOUVELLE_LIVRAISON,
+        ligne_reception__reception__bon_commande_id=reception.bon_commande_id,
+        ligne_reception__reception__statut=ReceptionFournisseur.Statut.CONFIRME,
+    ).order_by('pk')
+    for abime in soldes:
+        if not ResteAbandonne.objects.filter(
+                company=abime.company, abime=abime, quantite=abime.quantite).exists():
+            ajuster_abandon(abime, user)
     recaler_statut(reception.bon_commande_id, reception.company)
 
 

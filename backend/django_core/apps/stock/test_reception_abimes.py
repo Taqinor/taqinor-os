@@ -243,6 +243,39 @@ class ReceptionAbimesTests(_Gestes, TestCase):
         self.assertEqual(self._en_route(produit), 3)
         self.assertEqual(self._stock(produit), 0)
 
+    def test_avoir_accorde_puis_annulation_du_remplacement(self):
+        """70 bons + 2 abîmés, les 2 remplaçants arrivent, puis le fournisseur
+        fait un avoir : si la livraison de remplacement est annulée, l'avoir
+        solde toujours les 2."""
+        for clore in (False, True):
+            bc, ligne, produit = self._bcf()
+            abime = self._recevoir(bc, ligne, 70, abimes=self._abimes()).data['abimes'][0]['id']
+            deux = self._recevoir(bc, ligne, 2)
+            self.assertEqual(deux.data['statut'], 'recu')
+            regle = self._regler(abime, {'attente': 'avoir', 'clore': clore})
+            self.assertEqual(regle.status_code, 200, regle.content)
+            annulee = self.api.post(
+                f"{BASE}/receptions-fournisseur/{deux.data['reception']['id']}/annuler/",
+                {}, format='json')
+            self.assertEqual(annulee.status_code, 200, annulee.content)
+            self.assertEqual((self._stock(produit), self._en_route(produit)), (70, 0))
+            bc.refresh_from_db()
+            self.assertEqual(bc.statut, 'recu')
+
+    def test_annuler_un_brouillon_ne_rouvre_pas_une_commande_soldee(self):
+        """Ancienne commande « reçue » sans quantité reçue saisie : annuler un
+        vieux brouillon ne la repasse pas « envoyée »."""
+        bc, ligne, produit = self._bcf(10)
+        brouillon = self._brouillon(bc, ligne, 3).data['id']
+        bc.statut = BonCommandeFournisseur.Statut.RECU
+        bc.save(update_fields=['statut'])
+        reponse = self.api.post(
+            f'{BASE}/receptions-fournisseur/{brouillon}/annuler/', {}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.content)
+        bc.refresh_from_db()
+        self.assertEqual(bc.statut, 'recu')
+        self.assertEqual(self._en_route(produit), 0)
+
     def test_brouillon_memes_cles_puis_confirmation(self):
         bc, ligne, produit = self._bcf(quantite=10)
         saisie = {'ligne_commande': ligne.id, 'quantite': 0,
