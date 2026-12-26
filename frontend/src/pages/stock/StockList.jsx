@@ -755,6 +755,7 @@ export default function StockList() {
   // ADRG106 — « Supprimer » suit la route (PeutSupprimerStock) : administrateur ou `stock_supprimer`.
   const peutSupprimer = useHasPermission('stock_supprimer') || canDelete
   const peutMouvement = usePeutEcrireStock('stock_mouvement')  // ADRG107 — « Mettre au rebut » suit sa route
+  const peutTransferer = usePeutEcrireStock('stock_magasin')  // ASTK283 — « Transférer » aussi
   // QG5 — la CRÉATION de produit est restreinte à Directeur + Commercial
   // responsable (UX miroir de la garde backend QG4) ; canWrite reste pour la
   // modification/l'import, séparés de la création.
@@ -1305,7 +1306,7 @@ export default function StockList() {
                 <PackageX /> Pertes
               </Button>
             )}
-            {canWrite && (
+            {peutTransferer && (
               <Button variant="outline" size="sm" onClick={() => setShowTransfert(true)}
                       title="Transférer du stock entre emplacements (dépôt / camionnette)">
                 <Truck /> Transférer
@@ -1356,7 +1357,7 @@ export default function StockList() {
                     <PackageX /> Pertes
                   </DropdownMenuItem>
                 )}
-                {canWrite && (
+                {peutTransferer && (
                   <DropdownMenuItem onSelect={() => setShowTransfert(true)}>
                     <Truck /> Transférer
                   </DropdownMenuItem>

@@ -51,6 +51,7 @@ export const adresses = {
   recevoir: (id) => `${S}/bons-commande-fournisseur/${id}/recevoir/`,
   photosReception: (id) => `${S}/receptions-fournisseur/${id}/photos/`,
   abimes: `${S}/abimes-reception/`,
+  demander: `${I}/demandes-achat/demander/`, // « Demander au bureau », en un seul envoi (demander_au_bureau.json)
   liberer: (chantier) => `${I}/chantiers/${chantier}/promesses/liberer/`,
   promettre: (chantier) => `${I}/chantiers/${chantier}/promesses/reserver/`,
   whatsapp: (id) => `${S}/bons-commande-fournisseur/${id}/whatsapp/`,

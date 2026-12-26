@@ -244,3 +244,13 @@ describe('ADRG77 — le CSV des tableaux suit la case « Exporter » du stock (D
   })
 })
 
+
+describe('ASTK283 — « Saisir mouvement » suit `stock_magasin`', () => {
+  it('`stock_mouvement` seul : absent, même avec ?nouveau=1 ; `stock_magasin` : présent', () => {
+    const vue = renderPage({ role: 'responsable', permissions: ['stock_voir', 'stock_mouvement'] })
+    expect(screen.queryByRole('button', { name: /Saisir mouvement/ })).toBeNull()
+    vue.unmount()
+    renderPage({ role: 'normal', permissions: ['stock_voir', 'stock_magasin'] })
+    expect(screen.getByRole('button', { name: /Saisir mouvement/ })).toBeInTheDocument()
+  })
+})

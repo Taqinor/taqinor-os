@@ -1,0 +1,33 @@
+{
+  "endpoint": "POST /api/django/installations/demandes-achat/demander/",
+  "pourquoi": "« Demander au bureau » en UN envoi, tout ou rien : la demande, ses lignes, et sa soumission. `Idempotency-Key` lu : un rejeu rend la même demande. `lignes` ou `texte`, au moins un des deux (400 sinon). `installation` obligatoire pour qui n'a pas `stock_magasin`, et dans SES chantiers (403 sinon). Aucun prix, aucun fournisseur.",
+  "corps": {
+    "installation": 44,
+    "note": "",
+    "texte": "",
+    "lignes": [
+      {
+        "produit": 21,
+        "quantite": 1
+      }
+    ]
+  },
+  "exemple": {
+    "id": 8,
+    "installation_id": 44,
+    "chantier": "Riad Fassi",
+    "statut": "soumise",
+    "statut_libelle": "Envoyée au bureau",
+    "cree_le": "2026-12-28T08:42:00+01:00",
+    "note": "",
+    "texte": "",
+    "lignes": [
+      {
+        "produit_id": 21,
+        "nom": "Coffret AC 63 A",
+        "quantite": 1,
+        "unite": "u"
+      }
+    ]
+  }
+}
