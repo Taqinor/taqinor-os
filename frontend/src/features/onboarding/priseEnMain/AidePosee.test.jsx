@@ -52,6 +52,17 @@ describe('AidePosee', () => {
     expect(bulles()[0].querySelector('video, img')).toBeNull()
   })
 
+  it('un repère « sans bande » ne reçoit rien ; « Ouvrir Ma journée » non plus (la carte le dit déjà)', () => {
+    const ouvrir = registre.exemple.gestes.find((g) => g.cle === 'ouvrir_ma_journee')
+    const tous = [...gestes, { ...ouvrir, etat: 'a_faire', fait_le: null }]
+    render(<div>
+      <button type="button" data-aide="geste-noter-appel" data-aide-sans-bande="">rang</button>
+      <header data-aide="geste-ouvrir-ma-journee">Bonjour</header>
+      <AidePosee donnees={donnees({ paliers: [{ cle: 'aujourd_hui', titre: 'Aujourd\'hui', faits: 0, total: tous.length, gestes: tous }] })} />
+    </div>)
+    expect(bulles()).toHaveLength(0)
+  })
+
   it('échappement ferme, sans enchaîner sur un autre geste', async () => {
     render(<Ecran ancres={['geste-envoyer-whatsapp', 'geste-noter-appel']} />)
     await userEvent.keyboard('{Escape}')

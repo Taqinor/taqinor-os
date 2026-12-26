@@ -27,6 +27,7 @@ import InterventionLecteurSon from './InterventionLecteurSon'
 import { ecritureOuverte } from './ecritures'
 import { withOfflineFallback, FIELD_OPS, queuePhoto } from './offline/fieldOutbox'
 import { suivreEnvoi } from './offline/envoisEnCours'
+import { useEnLigne } from '../taches/lib/enLigne'
 import { compressPhotoForUpload } from '../../pages/preferences/prefs'
 import { renderTrustedSvg } from '../../lib/trustedSvg'
 import { estEcritureExpiree } from '../../lib/apiError'
@@ -34,7 +35,7 @@ import { toastErreurNonAffichee } from '../../lib/toast'
 import { useConfirm } from '../../providers/confirm-context'
 import { phraseDuRefus, raisonEchec } from './terrain/raisonEchec'
 import { lireSecurite, lireSeries, lireSeriesAttendues } from './terrain/copieTerrain'
-import { useSaisiesEnAttente } from './terrain/saisiesEnAttente'
+import { useGesteGarde, useSaisiesEnAttente } from './terrain/saisiesEnAttente'
 import { useSaisiesConsommees } from './terrain/useSaisiesConsommees'
 import useFonctionAllumee from '../onboarding/priseEnMain/useFonctionAllumee'
 import usePriseEnMain from '../onboarding/priseEnMain/usePriseEnMain'
@@ -180,8 +181,8 @@ export function useSuppressionAvecMotif(supprimer, apres) {
   return { busy, champ, remove: (cible) => envoyer(cible, '') }
 }
 
-/* PEM37 — l'aide du scan, dans le flux au-dessus de « Scanner » : elle ne recouvre ni le
-   viseur ni les envois en attente ; le premier numéro enregistré la replie. */
+/* PEM37 — l'aide du scan, dans le flux en tête de la liste (au-dessus de « Scanner ») : elle ne
+   recouvre ni le viseur ni les envois en attente ; le premier numéro enregistré la replie. */
 function AideScan({ replie, enAttente }) {
   const moi = usePriseEnMain(useFonctionAllumee() ? undefined : null)
   const [ferme, setFerme] = useState(false)
@@ -383,6 +384,8 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
   return (
     <ErrorBoundary>
     <div className="flex flex-col gap-3 py-2 text-sm">
+      {/* B14 — l'aide du scan en HAUT de la liste, jamais entre deux champs du relevé. */}
+      {peutAjouter && <AideScan replie={aNote} enAttente={aEnvoyer.length} />}
       {echec && (
         <div role="status" className="flex flex-col gap-1 rounded border border-border p-2 text-[13px]">
           <span className="font-medium">Numéros de série non chargés.</span>
@@ -445,7 +448,6 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
             value={designation} onChange={(e) => setDesignation(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (!busy) add() } }} />
         )}
-        <AideScan replie={aNote} enAttente={aEnvoyer.length} />
         <Button type="button" size="lg" variant="secondary" data-aide="geste-scanner-series" onClick={ouvrirScanner}>
           <ScanLine className="size-5" aria-hidden="true" /> Scanner
         </Button>
@@ -877,6 +879,7 @@ export function MemosPanel({ intervention, onChanged }) {
 // ── F16 — Réserves (punch-list) ──────────────────────────────────────────────
 export function ReservesPanel({ intervention, onChanged }) {
   const id = intervention.id
+  const enLigne = useEnLigne()
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -934,6 +937,8 @@ export function ReservesPanel({ intervention, onChanged }) {
         </div>
       )}
       {enVigueur.length === 0 && <span className="text-[12px] text-muted-foreground">Aucune réserve.</span>}
+      {!enLigne && ecritureOuverte(intervention, 'resoudre_reserve') && enVigueur.some((r) => r.statut !== 'resolue') && (
+        <DemandeReseau>Résoudre une réserve demande du réseau.</DemandeReseau>)}
       {[...enVigueur, ...rows.filter((r) => r.retrait)].map((r) => (
           <div key={r.id} className="flex items-start justify-between gap-2 rounded border border-border p-2">
             <div className="min-w-0">
@@ -945,7 +950,7 @@ export function ReservesPanel({ intervention, onChanged }) {
               </div>
             </div>
             {!r.retrait && r.statut !== 'resolue' && ecritureOuverte(intervention, 'resoudre_reserve') && (
-              <Button size="sm" variant="outline" disabled={busy} onClick={() => resolve(r.id)}>Résoudre</Button>)}
+              <Button size="sm" variant="outline" disabled={busy || !enLigne} onClick={() => resolve(r.id)}>Résoudre</Button>)}
           </div>
       ))}
     </div>
@@ -956,6 +961,7 @@ export function ReservesPanel({ intervention, onChanged }) {
 // ── F17 — Retour d'outillage ─────────────────────────────────────────────────
 export function ToolReturnPanel({ intervention, onChanged }) {
   const id = intervention.id
+  const enLigne = useEnLigne()
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -990,9 +996,11 @@ export function ToolReturnPanel({ intervention, onChanged }) {
   return (
     <ErrorBoundary>
     <div className="flex flex-col gap-2 py-2 text-sm">
+      {!enLigne && (peutCocher || ecritureOuverte(intervention, 'confirmer_tool_return')) && (
+        <DemandeReseau>Noter le retour des outils demande du réseau.</DemandeReseau>)}
       {rows.map((tr) => (
         <label key={tr.id} className="flex items-center gap-2 rounded border border-border p-2">
-          {peutCocher && <Checkbox checked={tr.rendu} disabled={busy}
+          {peutCocher && <Checkbox checked={tr.rendu} disabled={busy || !enLigne}
             onCheckedChange={(v) => toggle(tr.id, !!v)} />}
           <Wrench className="size-4 text-muted-foreground" aria-hidden="true" />
           <span className="flex-1">{tr.outil_nom}</span>
@@ -1001,7 +1009,7 @@ export function ToolReturnPanel({ intervention, onChanged }) {
         </label>
       ))}
       {ecritureOuverte(intervention, 'confirmer_tool_return') && (
-        <Button size="sm" disabled={busy} onClick={confirm}>Confirmer le retour</Button>
+        <Button size="sm" disabled={busy || !enLigne} onClick={confirm}>Confirmer le retour</Button>
       )}
     </div>
     </ErrorBoundary>
@@ -1033,6 +1041,8 @@ export function SafetyPanel({ intervention, onChanged, onLu }) {
     if (coche === undefined) suite.delete(cle); else suite.set(cle, coche)
     return suite
   })
+  // B11 — signature gardée sur le téléphone : faite à l'écran, sans second bouton.
+  const signee = useGesteGarde(data, ops, FIELD_OPS.SIGNER_SAFETY, id)
   const items = (data?.items || []).map((it) => {
     if (data.signe) return it
     return { ...it, coche: gestes.get(it.cle) ?? coches.get(it.cle) ?? it.coche }
@@ -1052,7 +1062,13 @@ export function SafetyPanel({ intervention, onChanged, onLu }) {
   }
   const sign = async () => {
     setBusy(true)
-    try { await suivreEnvoi(() => installationsApi.signerSafety(id)); toast.success('Consignes signées.'); await load(); onChanged?.() }
+    try {
+      // Des cases attendent encore leur envoi : la signature prend la même file et part après elles.
+      const r = await withOfflineFallback(
+        () => (coches.size ? Promise.reject(new Error('à la suite des cases')) : installationsApi.signerSafety(id)),
+        FIELD_OPS.SIGNER_SAFETY, { intervention: id })
+      toast.success(r.queued ? QUEUED_MSG : 'Consignes signées.'); await load(); onChanged?.()
+    }
     catch (err) { toastEchecSansFile(err, 'Consignes non signées', 'Signature impossible.') } finally { setBusy(false) }
   }
 
@@ -1066,7 +1082,7 @@ export function SafetyPanel({ intervention, onChanged, onLu }) {
     <div className="flex flex-col gap-2 py-2 text-sm">
       {items.map((it) => (
         <label key={it.cle} className="flex items-center gap-2 rounded border border-border p-2">
-          {peutCocher && <Checkbox checked={it.coche} disabled={busy || data.signe} aria-busy={gestes.has(it.cle) || undefined}
+          {peutCocher && <Checkbox checked={it.coche} disabled={busy || data.signe || signee.fait} aria-busy={gestes.has(it.cle) || undefined}
             onCheckedChange={(v) => toggle(it.cle, !!v)} />}
           {/* lot 3 (ACHT1407 écart 1) — l'icône garde 16 × 16 quel que soit le texte. */}
           <ShieldCheck className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -1076,14 +1092,15 @@ export function SafetyPanel({ intervention, onChanged, onLu }) {
       ))}
       {data.signe
         ? <Badge tone="success">Signé par {data.signe_par_nom} le {dateHeureMaroc(data.signe_le)}</Badge>
-        : peutSigner
-          ? <Button size="sm" disabled={busy || gestes.size > 0 || coches.size > 0 || items.some((it) => !it.coche)} data-aide="geste-signer-securite" onClick={sign}>{signature}</Button>
-          : <Badge tone="warning">Consignes non signées</Badge>}
+        : signee.fait
+          ? <Badge tone="warning">{signee.aEnvoyer ? 'Signé — à envoyer' : 'Signé'}</Badge>
+          : peutSigner
+            ? <Button size="sm" disabled={busy || gestes.size > 0 || items.some((it) => !it.coche)} data-aide="geste-signer-securite" onClick={sign}>{signature}</Button>
+            : <Badge tone="warning">Consignes non signées</Badge>}
       {/* Sous les cases : son arrivée ne les déplace pas sous le doigt. */}
-      {!data.signe && peutCocher && (copieDu || coches.size > 0) && (
+      {!data.signe && peutCocher && (copieDu || coches.size > 0 || signee.aEnvoyer) && (
         <p role="status" className="rounded border border-border p-2 text-[13px]">
-          Sans réseau, les cases cochées sont gardées sur le téléphone et partent au retour du réseau.
-          {peutSigner && " La signature, elle, n'est pas gardée : signez quand le réseau est revenu."}
+          Sans réseau, les cases cochées{peutSigner && ' et la signature'} sont gardées sur le téléphone et partent au retour du réseau.
         </p>
       )}
     </div>
@@ -1094,6 +1111,7 @@ export function SafetyPanel({ intervention, onChanged, onLu }) {
 // ── ACSV91 — Fiche d'intervention (relevé du gabarit, saisie par champ typé) ──
 export function FichePanel({ intervention, onChanged }) {
   const id = intervention.id
+  const enLigne = useEnLigne()
   const [releve, setReleve] = useState(null)
   const [echec, setEchec] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -1131,6 +1149,7 @@ export function FichePanel({ intervention, onChanged }) {
   return (
     <ErrorBoundary>
     <div className="flex flex-col gap-2 py-2 text-sm" data-aide="geste-remplir-fiche">
+      {!enLigne && peutRemplir && <DemandeReseau>Enregistrer la fiche demande du réseau.</DemandeReseau>}
       {releve.valeurs.map((v) => (
         <div key={v.id} className="flex flex-col gap-1 rounded border border-border p-2">
           {!peutRemplir ? (<>
@@ -1193,6 +1212,11 @@ export function CodePanel({ intervention }) {
       <code className="text-[11px] text-muted-foreground">{data.token}</code>
     </div>
   )
+}
+
+// K5c — un geste sans file d'attente le dit AVANT qu'on le tente.
+function DemandeReseau({ children }) {
+  return <p role="status" className="text-[13px] text-muted-foreground">{children}</p>
 }
 
 function PanelLoading({ label }) {

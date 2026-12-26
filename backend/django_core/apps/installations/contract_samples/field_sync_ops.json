@@ -75,6 +75,11 @@
       "client_ts": "2026-10-01T06:31:00Z",
       "payload": {"intervention": 41, "ligne": 6, "coche": true}
     },
+    "intervention.confirmer_charge": {
+      "client_op_id": "c0ffee00-0000-4000-8000-000000000123",
+      "client_ts": "2026-10-01T06:35:00Z",
+      "payload": {"intervention": 41}
+    },
     "intervention.serial": {
       "client_op_id": "c0ffee00-0000-4000-8000-000000000116",
       "client_ts": "2026-10-01T10:00:00Z",
@@ -95,6 +100,11 @@
       "client_op_id": "c0ffee00-0000-4000-8000-000000000119",
       "client_ts": "2026-10-01T08:05:00Z",
       "payload": {"intervention": 41, "cle": "harnais", "coche": true}
+    },
+    "intervention.signer_safety": {
+      "client_op_id": "c0ffee00-0000-4000-8000-000000000124",
+      "client_ts": "2026-10-01T08:10:00Z",
+      "payload": {"intervention": 41}
     },
     "intervention.signer_client": {
       "client_op_id": "c0ffee00-0000-4000-8000-000000000120",

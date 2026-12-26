@@ -17,6 +17,8 @@ import {
   ShieldCheck, Wrench, Clock, ChevronLeft, ChevronRight, Mic, ScanBarcode, Check, CloudUpload, Smartphone, ImageOff, PenLine,
 } from 'lucide-react'
 import installationsApi from '../../api/installationsApi'
+import BoutonAide from './terrain/BoutonAide'
+import useAideTerrain from './terrain/useAideTerrain'
 import savApi from '../../api/savApi'
 import fetchAllPages from '../../utils/fetchAllPages'
 import {
@@ -58,8 +60,11 @@ import { TICKET_OPEN_STATUSES, TICKET_STATUS_LABELS } from '../sav/ticketStatuse
 import { phraseEquipements, phraseTicketsSav } from './fiche/phrases'
 import { brouillonDuMot, etatJournee, finDeJourneeLe } from './terrain/etatJournee'
 import { garderDepuisImage, lireVignette } from './terrain/vignettes'
-import { lireAvecCopie, lirePhotos, lireSecurite } from './terrain/copieTerrain'
-import { arretAvecSaisies, direRefus, lireCoches, pointsAvecCoches, renvoyerRefus, useSaisiesEnAttente } from './terrain/saisiesEnAttente'
+import { lireAvecCopie, lirePhotos, lirePreparation, lireSecurite } from './terrain/copieTerrain'
+import {
+  arretAvecSaisies, direRefus, lireCoches, pointsAvecCoches, preparationAvecCoches, renvoyerRefus, useSaisiesEnAttente,
+  useArretAvecHeures, useGesteGarde, oublierSaisie,
+} from './terrain/saisiesEnAttente'
 import { phraseDuRefus, raisonEchec } from './terrain/raisonEchec'
 import PastilleEnvoi from './terrain/PastilleEnvoi'
 import { ecritureOuverte } from './ecritures'
@@ -217,7 +222,7 @@ function LigneACocher({ ouverte, fait, busy, onCocher, children }) {
   )
 }
 // Confirmation refusée par le serveur : ni bouton ni consigne ; « Tout est chargé » se lit une fois confirmé.
-function ConfirmationCharge({ confirme, complet, ouverte, busy, onConfirmer }) {
+function ConfirmationCharge({ confirme, aEnvoyer, complet, ouverte, busy, onConfirmer }) {
   if (!ouverte) {
     return confirme && <Badge tone="success" className="self-start"><CheckCircle2 className="size-3" aria-hidden="true" /> Tout est chargé</Badge>
   }
@@ -226,7 +231,7 @@ function ConfirmationCharge({ confirme, complet, ouverte, busy, onConfirmer }) {
       <Button size="sm" data-aide="geste-cocher-materiel" onClick={onConfirmer} disabled={busy || confirme || !complet}
         variant={confirme ? 'success' : 'default'}>
         {confirme ? (
-          <><CheckCircle2 className="size-4" aria-hidden="true" /> Tout est chargé</>
+          <><CheckCircle2 className="size-4" aria-hidden="true" /> {aEnvoyer ? 'Tout est chargé — à envoyer' : 'Tout est chargé'}</>
         ) : 'Confirmer « Tout est chargé »'}
       </Button>
       {!confirme && (
@@ -252,15 +257,20 @@ function ManquesDuChantier({ nb, ouvert, busy, onCommander }) {
 export function PreparationPanel({ intervention, onChanged, versDemandeAchat = true }) {
   const id = intervention.id
   const navigate = useNavigate()
-  const [prep, setPrep] = useState(null)
+  const [lue, setLue] = useState(null)
+  const [copieDu, setCopieDu] = useState(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
 
-  const load = useCallback(() => installationsApi.getPreparation(id)
-    .then((r) => setPrep(r.data))
-    .catch(() => setPrep(null))
+  // B11 — la liste se relit sur la copie du téléphone quand le réseau manque.
+  const load = useCallback(() => lirePreparation(id)
+    .then((r) => { setLue(r.data); setCopieDu(r.copieDu) })
+    .catch(() => setLue(null))
     .finally(() => setLoading(false)), [id])
   useEffect(() => { load() }, [load])
+  const { ops } = useSaisiesEnAttente(load)
+  const chargement = useGesteGarde(lue, ops, FIELD_OPS.CONFIRMER_CHARGE, id)
+  const prep = preparationAvecCoches(lue, ops, id)
 
   const toggleMateriel = async (ligne, charge) => {
     setBusy(true)
@@ -271,7 +281,7 @@ export function PreparationPanel({ intervention, onChanged, versDemandeAchat = t
       if (r.queued) {
         // Hors ligne : reflète l'état localement (l'op est filée) et resync au
         // retour réseau.
-        setPrep((p) => p && ({
+        setLue((p) => p && ({
           ...p,
           materiel: (p.materiel ?? []).map((l) => l.id === ligne.id ? { ...l, charge } : l),
         }))
@@ -281,7 +291,7 @@ export function PreparationPanel({ intervention, onChanged, versDemandeAchat = t
       // réponse AXIOS BRUTE (pas encore désenveloppée) : il faut lire `r.data.data`
       // (le corps JSON) et non `r.data` (l'objet AxiosResponse), sinon `prep` perd
       // `materiel`/`outils`/`completion` et l'écran se vide.
-      } else { setPrep(r.data.data) }
+      } else { setLue(r.data.data) }
       onChanged?.()
     } catch { toast.error('Mise à jour impossible.') } finally { setBusy(false) }
   }
@@ -292,23 +302,29 @@ export function PreparationPanel({ intervention, onChanged, versDemandeAchat = t
         () => installationsApi.cocherOutil(id, ligne.id, coche),
         FIELD_OPS.COCHER_OUTIL, { intervention: id, ligne: ligne.id, coche })
       if (r.queued) {
-        setPrep((p) => p && ({
+        setLue((p) => p && ({
           ...p,
           outils: (p.outils ?? []).map((l) => l.id === ligne.id ? { ...l, coche } : l),
         }))
         toast.success(QUEUED_MSG)
       // ERR-QAH-CHANTIERS-PREPARATION-MATERIEL-DISAPPEARS — même correctif que
       // `toggleMateriel` ci-dessus : `r.data.data`, pas `r.data`.
-      } else { setPrep(r.data.data) }
+      } else { setLue(r.data.data) }
       onChanged?.()
     } catch { toast.error('Mise à jour impossible.') } finally { setBusy(false) }
   }
   const confirmer = async () => {
     setBusy(true)
     try {
-      const r = await suivreEnvoi(() => installationsApi.confirmerCharge(id))
-      setPrep(r.data); onChanged?.()
-      toast.success('Préparation confirmée — « Tout est chargé ».')
+      // Des cases attendent encore leur envoi : la confirmation prend la même file et part après elles.
+      const enAttente = ops.some((o) => [FIELD_OPS.COCHER_MATERIEL, FIELD_OPS.COCHER_OUTIL].includes(o.op_type)
+        && !o.serverError && String(o.payload?.intervention) === String(id))
+      const r = await withOfflineFallback(
+        () => (enAttente ? Promise.reject(new Error('à la suite des cases')) : installationsApi.confirmerCharge(id)),
+        FIELD_OPS.CONFIRMER_CHARGE, { intervention: id })
+      if (!r.queued) setLue(r.data.data)
+      onChanged?.()
+      toast.success(r.queued ? QUEUED_MSG : 'Préparation confirmée — « Tout est chargé ».')
     } catch (e) {
       toast.error(e?.response?.data?.detail ?? 'Toutes les lignes doivent être cochées.')
     } finally { setBusy(false) }
@@ -338,6 +354,11 @@ export function PreparationPanel({ intervention, onChanged, versDemandeAchat = t
 
   return (
     <div className="flex flex-col gap-4 py-2 text-sm">
+      {copieDu && (
+        <p role="status" className="rounded border border-border p-2 text-[13px]">
+          Sans réseau : liste gardée sur le téléphone le {dateHeureMaroc(copieDu)}. Vos cases et « Tout est chargé » partent au retour du réseau.
+        </p>
+      )}
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between">
           <span className="text-muted-foreground">Préparation</span>
@@ -400,7 +421,8 @@ export function PreparationPanel({ intervention, onChanged, versDemandeAchat = t
       )}
 
       {/* ── Confirmation « Tout est chargé » ── */}
-      <ConfirmationCharge confirme={prep.tout_charge} complet={allChecked} busy={busy} onConfirmer={confirmer}
+      <ConfirmationCharge confirme={prep.tout_charge || chargement.fait} aEnvoyer={chargement.aEnvoyer}
+        complet={allChecked} busy={busy} onConfirmer={confirmer}
         ouverte={ecritureOuverte(intervention, 'confirmer_charge')} />
     </div>
   )
@@ -553,10 +575,11 @@ function GesteHeure({ fait, icone: Icone, premier, refaire, ...bouton }) {
   return <Button size="sm" variant="outline" {...bouton}><Signe className="size-4" aria-hidden="true" /> {fait ? refaire : premier}</Button>
 }
 // Départ et arrivée relèvent la position : route ouverte mais notice pas encore acceptée, la phrase dit où l'accepter.
-function GestesTrajet({ intervention, busy, onDepart, onArrivee, onRetour }) {
+function GestesTrajet({ intervention, aEnvoyer, busy, onDepart, onArrivee, onRetour }) {
   const { depart_depot_le: depart, arrivee_site_le: arrivee, retour_depot_le: retour } = intervention
-  const departOuvert = ecritureOuverte(intervention, 'depart_depot')
-  const arriveeOuverte = ecritureOuverte(intervention, 'checkin')
+  // Un geste gardé sur le téléphone ne se repropose pas avant d'être parti : il serait noté deux fois.
+  const departOuvert = !aEnvoyer.has('depart_depot_le') && ecritureOuverte(intervention, 'depart_depot')
+  const arriveeOuverte = !aEnvoyer.has('arrivee_site_le') && ecritureOuverte(intervention, 'checkin')
   const position = ecritureOuverte(intervention, 'position')
   return (
     <>
@@ -573,7 +596,7 @@ function GestesTrajet({ intervention, busy, onDepart, onArrivee, onRetour }) {
           <GesteHeure fait={arrivee} icone={Navigation} premier="Check-in (arrivée)" refaire="Changer l’heure d’arrivée"
             variant={arrivee ? 'outline' : undefined} data-aide="geste-pointer-arrivee" onClick={onArrivee} disabled={busy} />
         )}
-        {ecritureOuverte(intervention, 'retour') && (
+        {!aEnvoyer.has('retour_depot_le') && ecritureOuverte(intervention, 'retour') && (
           <GesteHeure fait={retour} icone={Truck} premier="Retour dépôt" refaire="Changer l’heure du retour dépôt"
             onClick={onRetour} disabled={busy} />
         )}
@@ -581,8 +604,9 @@ function GestesTrajet({ intervention, busy, onDepart, onArrivee, onRetour }) {
     </>
   )
 }
-export function TrajetPanel({ intervention, onChanged }) {
-  const id = intervention.id
+export function TrajetPanel({ intervention: servi, onChanged }) {
+  const id = servi.id
+  const { la: intervention, aEnvoyer } = useArretAvecHeures(servi, useSaisiesEnAttente().ops)
   const [busy, setBusy] = useState(false)
   const confirmer = useConfirm()
 
@@ -594,6 +618,7 @@ export function TrajetPanel({ intervention, onChanged }) {
     const enFile = async () => (await fieldOutbox.pending()).find((o) => o.client_op_id === cle)
     const annuler = async () => {
       if (!(await enFile())) { toast.error('Trop tard pour annuler : l’heure est déjà envoyée. Prévenez votre responsable.'); return }
+      oublierSaisie(cle)
       await fieldOutbox.discard(cle)
       notifyOfflineOutboxChange()
     }
@@ -716,16 +741,17 @@ export function TrajetPanel({ intervention, onChanged }) {
           {intervention.acces_instructions && <span>{intervention.acces_instructions}</span>}
         </div>
       )}
-      <Row label="Départ dépôt" value={quand(intervention.depart_depot_le)} />
-      <Row label="Arrivée sur site" value={quand(intervention.arrivee_site_le)} />
-      <Row label="Retour dépôt" value={quand(intervention.retour_depot_le)} />
+      {[['Départ dépôt', 'depart_depot_le'], ['Arrivée sur site', 'arrivee_site_le'], ['Retour dépôt', 'retour_depot_le']]
+        .map(([label, champ]) => (
+          <Row key={champ} label={label}
+            value={`${quand(intervention[champ])}${aEnvoyer.has(champ) ? ' · fait — à envoyer' : ''}`} />))}
       {dist != null && (
         <div className="flex items-center gap-1.5 rounded border border-border p-2">
           <MapPin className="size-4 text-primary" aria-hidden="true" />
           <span>Distance au chantier : <b>{dist} km</b></span>
         </div>
       )}
-      <GestesTrajet intervention={intervention} busy={busy}
+      <GestesTrajet intervention={intervention} aEnvoyer={aEnvoyer} busy={busy}
         onDepart={stampDepart} onArrivee={checkin} onRetour={stampRetour} />
     </div>
   )
@@ -1264,6 +1290,7 @@ function DetailSurLeToit({ intervention: stop, onChanged, onRetour, ongletInitia
   // Une adresse à l'onglet inconnu ouvre la première partie, jamais un écran vide.
   const [onglet, setOnglet] = useState(PANNEAUX_DETAIL.some(([cle]) => cle === ongletInitial) ? ongletInitial : 'prep')
   const p = { intervention: stop, onChanged }
+  const aide = useAideTerrain()
   return (
     <div className="chantiers-v2 ch-toit ch-toit-detail">
       <header className="ch-toit__tete">
@@ -1273,6 +1300,7 @@ function DetailSurLeToit({ intervention: stop, onChanged, onRetour, ongletInitia
           <strong>Tout le détail</strong>
           <small>{stop.client_nom || stop.installation_reference || `Intervention ${stop.id}`}</small>
         </span>
+        <BoutonAide donnees={aide} />
       </header>
       <nav className="ch-toit-detail__onglets" aria-label="Parties de l’intervention">
         {PANNEAUX_DETAIL.map(([cle, libelle]) => (
@@ -1379,6 +1407,7 @@ function VoletChecklist({ stop, items, ouvert, onFermer, onChanged }) {
 
 export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const id = stop.id
+  const aide = useAideTerrain()
   const fileRef = useRef(null)
   const cible = useRef(null)
   const [safety, setSafety] = useState(null)
@@ -1465,6 +1494,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const secoursDe = (cle) => imagesLocales[prisesIci[cle]] ?? undefined
   // Les comptes affichés comprennent ce qui attend encore sur le téléphone.
   const affiche = arretAvecSaisies(stop, saisies)
+  const { la, aEnvoyer } = useArretAvecHeures(stop, saisies.ops)
 
   const prendre = (slot) => { cible.current = slot?.cle; fileRef.current?.click() }
   const onFile = async (e) => {
@@ -1507,9 +1537,12 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
     setItems((l) => pointsAvecCoches(l, prises)); recharger()
   }
 
-  const arrivee = heureDe(stop.arrivee_site_le)
+  const arrivee = heureDe(la.arrivee_site_le)
   const consignes = safety?.items ?? []
-  const courant = !arrivee ? 0 : !safety?.signe ? 1 : 2
+  // B11 — la signature gardée sur le téléphone ouvre la suite, comme l'arrivée.
+  const signee = useGesteGarde(safety, saisies.ops, FIELD_OPS.SIGNER_SAFETY, id)
+  const signe = !!safety?.signe || signee.fait
+  const courant = !arrivee ? 0 : !signe ? 1 : 2
   const enLecture = !!arrivee && !securiteLue
   const priseDe = (cle) => prises.findLast((p) => p.cle === cle)
   const suivante = slots.find((s) => !s.photos?.length && !priseDe(s.cle))
@@ -1527,9 +1560,9 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const dicteeOuverte = ecritureOuverte(stop, 'ajouter_memo')
   const se = affiche.series
   const valeurs = [
-    [arrivee, stop.arrivee_gps_lat != null
+    [arrivee, aEnvoyer.has('arrivee_site_le') ? 'Fait — à envoyer au retour du réseau' : stop.arrivee_gps_lat != null
       ? 'Position enregistrée une fois, à l\'arrivée' : 'Arrivée déclarée, sans position'],
-    [safety ? `${consignes.filter((c) => c.coche).length} sur ${consignes.length}` : 'à renseigner',
+    [safety ? `${signe ? consignes.length : consignes.filter((c) => c.coche).length} sur ${consignes.length}` : 'à renseigner',
       nomsCourts(consignes)],
   ]
   // lot 2 (ACHT1407) — maquette : nom et valeur sur la 1re ligne, la
@@ -1545,16 +1578,16 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const rouvrir = (onglet) => (onglet === 'trajet' ? setVolet('trajet') : setDetail(onglet))
   // lot 3 (ACHT1521, R5-3) — la journée terminée (retour au dépôt noté) : le
   // temps 4 ne dit plus « à venir », il dit l'heure du retour.
-  const retourLe = heureDe(stop.retour_depot_le)
+  const retourLe = heureDe(la.retour_depot_le)
   // Rejeu P4-1 (défaut 8) — journée FINIE (même règle que Fin de journée) : plus
   // aucun geste de travail. Les cinq temps se relisent avec ce qui a été fait et
   // ce qui ne l'a pas été (« non signée »), et s'ouvrent encore pour corriger.
   // Un retour noté sans « Terminée » (dernier jour) garde ses gestes : on revient
   // ici pour compléter.
-  const journeeFinie = etatJournee(stop) === 'finie'
+  const journeeFinie = etatJournee(la) === 'finie'
   const bilan = journeeFinie ? [
     { fait: !!arrivee, valeur: arrivee ?? 'non déclarée' },
-    { fait: !!safety?.signe, valeur: !safety ? 'à renseigner' : safety.signe ? valeurs[1][0] : 'non signée' },
+    { fait: signe, valeur: !safety ? 'à renseigner' : signe ? valeurs[1][0] : 'non signée' },
     { fait: !!pd && pd.faits >= pd.total, valeur: pd ? `${pd.faits} sur ${pd.total} demandées` : 'à renseigner' },
     { fait: true, valeur: heureDe(finDeJourneeLe(stop)) ?? 'faite' },
   ] : []
@@ -1650,7 +1683,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   // débloquerait sur le toit), une réponse en erreur du serveur si : « Réessayer » est sous le doigt.
   const motifPhoto = journeeFinie || enLecture || !ajoutOuvert ? null
     : !arrivee ? 'Photo possible une fois l’arrivée notée.'
-      : safety && !safety.signe ? 'Photo possible une fois la sécurité signée.'
+      : safety && !signe ? 'Photo possible une fois la sécurité signée.'
         : !safety && securiteEnPanne ? 'Photo possible une fois les consignes lues.' : null
 
   if (detail) {
@@ -1671,6 +1704,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
           mot={!!brouillonDuMot(id)} horsLigne={!online}
           {...(pending + pendingPhotos > 0 && online ? { onClick: flush, disabled: flushing, action: 'Envoyer maintenant' }
             : reessayable ? { onClick: reessayer, action: 'Réessayer maintenant' } : {})} />
+        <BoutonAide donnees={aide} />
       </header>
       <main className="ch-toit__corps">
         {/* Le bandeau détaillé ne reste que pour ce que la pastille ne sait pas
@@ -1691,7 +1725,9 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
                 : i < courant ? 'fait' : i === courant ? 'courant' : 'a-venir'} />))}
           </div>
           <p className="ch-toit__compte">{journeeFinie ? <b>Journée terminée</b>
-            : <><b>{courant + 1}</b> sur 5 aujourd'hui</>}</p>
+            // B07 — le rang de l'étape à l'écran, pas un compte du jour : « N sur 5 aujourd'hui »
+            // n'est dit que par la carte « Ma prise en main », d'après la réponse de `moi/`.
+            : <>Étape <b>{courant + 1}</b> sur 5</>}</p>
         </div>
         {journeeFinie ? <ol className="ch-toit__liste">{[0, 1, 2, 3, 4].map(ligne)}</ol> : (<>
         {courant > 0 && <ol className="ch-toit__liste">{[0, 1].slice(0, courant).map(ligne)}</ol>}

@@ -22,6 +22,9 @@ import { arretAvecSaisies, useSaisiesEnAttente } from './saisiesEnAttente'
 import { makeOpId } from '../../../lib/offlineOutbox'
 import { useConfirm } from '../../../providers/confirm-context'
 import { phraseDuRefus, raisonEchec } from './raisonEchec'
+import BoutonAide from './BoutonAide'
+import useAideTerrain from './useAideTerrain'
+import { useEnLigne } from '../../taches/lib/enLigne'
 
 /* ACHT1361 — téléphone « Fin de journée » (maquette TelPhotos.dc.html, 390 × 844),
    ouverte depuis « Ma journée ». Le compte rendu se remplit seul depuis
@@ -408,11 +411,15 @@ function CarteMot({
 
 // Le geste qui clôt la journée ; absent quand le serveur le refusera à ce compte.
 function GesteFin({ stop, enSuspens, fini, busy, onRetour, onStatut }) {
+  const enLigne = useEnLigne()
   if (enSuspens) {
-    return ecritureOuverte(stop, 'statut') && (
-      <button type="button" className="ch-fin__or" data-aide="geste-cloturer-chantier" disabled={busy} onClick={onStatut}>
+    // Changer le statut n'a pas de file d'attente : dit avant le geste.
+    return ecritureOuverte(stop, 'statut') && (<>
+      {!enLigne && <p role="status" className="ch-fin__indice">Terminer l’intervention demande du réseau.</p>}
+      <button type="button" className="ch-fin__or" data-aide="geste-cloturer-chantier" disabled={busy || !enLigne} onClick={onStatut}>
         Terminer l’intervention
-      </button>)
+      </button>
+    </>)
   }
   return (fini || ecritureOuverte(stop, 'retour')) && (
     <button type="button" className="ch-fin__or" data-aide="geste-signer-fin-journee" disabled={busy || fini} onClick={onRetour}>
@@ -438,6 +445,7 @@ const versQui = (apercu) => (apercu?.wa_url ? 'Au client, par WhatsApp. Rien ne 
 export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTerminee, onCompleter }) {
   // Brouillon par arrêt et par jour : Retour ou rechargement ne le perd pas.
   const cleMot = `taqinor.fin-mot.${stop.id}`
+  const aide = useAideTerrain()
   const jourMot = date ?? todayLocalIso()
   const [saisie, setNote] = useState(() => {
     const b = lireGarde(cleMot)
@@ -678,6 +686,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
           </span>
         </div>
         {jour && <span className="ch-fin__jour">{jour}</span>}
+        <BoutonAide donnees={aide} />
       </header>
 
       <main className="ch-fin__corps">

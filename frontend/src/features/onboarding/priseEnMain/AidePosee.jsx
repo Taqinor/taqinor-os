@@ -7,8 +7,9 @@ import { Check, MessageCircle, Phone, SquarePen, X } from 'lucide-react'
 import { BOUTON, JETONS, TITRE, aFaire, proposeAide } from './commun'
 import { remettrePlusTard, signalerOuverture } from './priseEnMainApi'
 
-// Ces gestes ont leur propre aide dans leur écran : pas une seconde ici.
-const POSEES_AILLEURS = new Set(['scanner_series'])
+// Ces gestes ont leur propre aide dans leur écran : pas une seconde ici. « Ouvrir Ma journée » est
+// fait dès que l'écran s'ouvre : une bande ne ferait que répéter la carte juste en dessous (B12).
+const POSEES_AILLEURS = new Set(['scanner_series', 'ouvrir_ma_journee'])
 
 // Les aides fermées restent fermées tant que l'application est ouverte.
 const fermees = new Set()
@@ -33,7 +34,8 @@ function choisir(donnees) {
   const tous = donnees.paliers.flatMap((p) => p.gestes).filter((g) => aFaire(g) && !POSEES_AILLEURS.has(g.cle))
   tous.sort((a, b) => Number(b.cle === donnees.geste_suivant) - Number(a.cle === donnees.geste_suivant))
   for (const geste of tous) {
-    const repere = document.querySelector(`[data-aide="${geste.ancre}"]`)
+    // Un repère « sans bande » mène au geste sans le répéter (la carte le dit sur le même écran).
+    const repere = document.querySelector(`[data-aide="${geste.ancre}"]:not([data-aide-sans-bande])`)
     if (repere) return { geste, repere }
   }
   return null

@@ -233,6 +233,15 @@ describe('FinDeJournee (ACHT1361)', () => {
     expect(screen.getByRole('button', { name: 'Ouvrir la liste de préparation' })).toBeInTheDocument()
   })
 
+  it('K5c — réseau coupé : « Terminer l’intervention » est grisé et expliqué avant le geste', () => {
+    const reseau = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    const stop = { ...dernierJour(arret('exemple')), statut: 'a_preparer', retour_depot_le: '2026-12-18T17:30:00Z', journee_terminee_le: '2026-12-18T17:30:00Z' }
+    render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} onTerminee={vi.fn()} />)
+    expect(screen.getByRole('button', { name: /Terminer l’intervention/ })).toBeDisabled()
+    expect(screen.getByText('Terminer l’intervention demande du réseau.')).toBeInTheDocument()
+    reseau.mockRestore()
+  })
+
   it('NEUF-C — jour intermédiaire (N < M) : retour noté, « Terminée » jamais tenté, aucun refus', async () => {
     const onTerminee = vi.fn().mockResolvedValue(null)
     const stop = arret('exemple')
