@@ -1,1 +1,103 @@
-/* Stock L5 — achats. */
+/* Stock L5 — achats. Deux colonnes : à commander (720), en route et le reste (568). Chacune défile seule. */
+.stock-l5 .st-achats { box-sizing: border-box; height: var(--st-hauteur); display: grid; grid-template-columns: minmax(0, 720fr) minmax(0, 568fr); gap: 16px; color: var(--st-texte); }
+.stock-l5 .st-achats :is(h2, h3, p, ul) { margin: 0; padding: 0; }
+.stock-l5 .st-achats ul { list-style: none; }
+.stock-l5 .st-achats__gauche { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.stock-l5 .st-achats__cote { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
+.stock-l5 .st-achats__gauche > *, .stock-l5 .st-achats__cote > *, .stock-l5 .st-achats__route > * { flex: none; }
+.stock-l5 .st-achats__titre { height: 28px; padding: 0 6px; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.stock-l5 .st-achats__titre h2 { font: 600 20px/28px var(--st-titre); letter-spacing: -0.01em; white-space: nowrap; }
+.stock-l5 .st-achats__titre span { font-size: 13px; color: var(--st-texte-3); }
+
+.stock-l5 .st-achats__carte { container-type: inline-size; min-height: 372px; padding: 16px 24px; border-radius: 22px; display: flex; flex-direction: column; }
+.stock-l5 .st-achats__tete { min-height: 44px; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.stock-l5 .st-achats__tete h3 { font: 700 14px/22px var(--st-titre); }
+.stock-l5 .st-achats__tete p { font-size: 13px; line-height: 18px; color: var(--st-texte-2); }
+.stock-l5 .st-achats__droite { display: flex; flex-direction: column; align-items: flex-end; }
+.stock-l5 .st-achats__droite > span { display: inline-flex; align-items: center; gap: 6px; height: 22px; font-size: 13px; font-weight: 600; color: var(--st-texte-2); }
+.stock-l5 .st-achats__droite > span[data-bon] { color: var(--st-ok); }
+.stock-l5 .st-achats__droite small { font-size: 12px; line-height: 18px; color: var(--st-texte-3); }
+.stock-l5 .st-achats__colonnes, .stock-l5 .st-achats__ligne { display: grid; grid-template-columns: 54px minmax(0, 1fr) 56px 42px 48px 52px 10px 156px 4px 72px; align-items: center; }
+.stock-l5 .st-achats__colonnes { height: 20px; font-size: 12px; line-height: 16px; color: var(--st-texte-3); }
+.stock-l5 .st-achats__colonnes span:nth-child(n+3) { text-align: right; white-space: nowrap; }
+.stock-l5 .st-achats__colonnes span:nth-child(8) { text-align: center; }
+.stock-l5 .st-achats__ligne { min-height: 85px; border-top: 1px solid rgba(12, 19, 53, 0.09); }
+.stock-l5 .st-achats__ligne[data-nulle] { opacity: 0.55; }
+.stock-l5 .st-achats__vig { margin-bottom: 20px; }
+.stock-l5 .st-achats__ligne > span:nth-child(n+3):nth-child(-n+6) { margin-bottom: 20px; text-align: right; font: 500 14px/20px var(--st-titre); color: var(--st-texte-2); white-space: nowrap; }
+.stock-l5 .st-achats__ligne > span.st-achats__dispo { font-weight: 700; color: var(--st-texte); }
+.stock-l5 .st-achats__ligne > span.st-achats__dispo .st-nombre { font-weight: 700; }
+.stock-l5 .st-achats__ligne .st-nombre small { font: 500 12px var(--st-police); color: var(--st-texte-3); }
+.stock-l5 .st-achats__nom { min-width: 0; min-height: 44px; margin-bottom: 20px; display: flex; flex-direction: column; justify-content: center; color: inherit; text-decoration: none; }
+.stock-l5 .st-achats__nom strong { font-size: 14px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stock-l5 .st-achats__nom > span { display: flex; align-items: flex-start; gap: 5px; font-size: 12px; line-height: 18px; color: var(--st-texte-2); }
+.stock-l5 .st-achats__nom > span svg { flex: none; margin-top: 2px; }
+.stock-l5 .st-achats__nom b { color: var(--st-manque); }
+.stock-l5 .st-achats__nom small { font-size: 12px; line-height: 16px; color: var(--st-texte-3); }
+.stock-l5 .st-achats__saisie { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.stock-l5 .st-achats__saisie > small { font-size: 12px; line-height: 16px; color: var(--st-texte-3); white-space: nowrap; }
+.stock-l5 .st-achats__saisie .st-compteur { width: 156px; height: 44px; background: transparent; box-shadow: none; }
+.stock-l5 .st-achats__saisie .st-compteur button { width: 44px; height: 44px; box-sizing: border-box; border: 1.5px solid var(--st-contour-fort); border-radius: 12px; }
+.stock-l5 .st-achats__saisie .st-compteur input { width: 36px; text-align: center; }
+.stock-l5 .st-achats__saisie .st-compteur__unite { margin-right: 6px; }
+.stock-l5 .st-achats__total { min-height: 40px; display: flex; align-items: center; justify-content: space-between; border-top: 1px solid rgba(12, 19, 53, 0.09); font-size: 14px; font-weight: 600; }
+.stock-l5 .st-achats__total strong { font: 700 20px/28px var(--st-titre); letter-spacing: -0.02em; }
+.stock-l5 .st-achats__total strong small { font: 500 13px var(--st-police); letter-spacing: 0; }
+.stock-l5 .st-achats__avis { font-size: 13px; line-height: 18px; color: var(--st-texte-2); }
+.stock-l5 .st-achats__avis[data-ton='manque'] { color: var(--st-manque); }
+.stock-l5 .st-achats__avis a { display: inline-flex; align-items: center; min-height: 44px; color: var(--st-lien); }
+.stock-l5 .st-achats__ressort { flex: 1; }
+.stock-l5 .st-achats__carte > .st-achats__ressort { flex: 0 0 10px; }
+.stock-l5 .st-achats__gestes { display: flex; gap: 10px; }
+.stock-l5 .st-achats__gestes .st-bouton { min-height: 52px; border-radius: 14px; font-size: 14px; }
+.stock-l5 .st-achats__envoyer { flex: 0 1 460px; font-weight: 700; }
+.stock-l5 .st-achats__second { background: var(--st-surface); box-shadow: inset 0 0 0 1.5px var(--st-nuit); }
+.stock-l5 .st-achats__garder { flex: 0 0 202px; background: var(--st-surface); box-shadow: inset 0 0 0 1.5px rgba(12, 19, 53, 0.28); font-weight: 600; }
+
+.stock-l5 .st-achats__route { display: flex; flex-direction: column; gap: 10px; }
+.stock-l5 .st-achats__route > .st-achats__titre { margin-bottom: 2px; }
+.stock-l5 .st-achats__bon { min-height: 146px; padding: 14px 18px; border-radius: 22px; display: flex; flex-direction: column; }
+.stock-l5 .st-achats__bon[data-choisie] { box-shadow: 0 0 0 2px var(--st-nuit), var(--st-ombre); }
+.stock-l5 .st-achats__bon header { height: 24px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.stock-l5 .st-achats__bon header a { min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; }
+.stock-l5 .st-achats__bon h3 { font: 700 14px/24px var(--st-titre); white-space: nowrap; }
+.stock-l5 .st-achats__bon header a span { font-size: 13px; font-weight: 500; color: var(--st-texte-3); white-space: nowrap; }
+.stock-l5 .st-achats__bon header strong { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap; color: var(--st-texte-2); }
+.stock-l5 .st-achats__bon header strong[data-ton='manque'] { color: var(--st-manque); }
+.stock-l5 .st-achats__bon header strong[data-ton='ok'] { color: var(--st-ok); }
+.stock-l5 .st-achats__bon > p { margin-top: 4px; }
+.stock-l5 .st-achats__contenu { font-size: 14px; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stock-l5 .st-achats__histoire { font-size: 13px; line-height: 18px; color: var(--st-texte-3); }
+.stock-l5 .st-achats__bon footer { margin-top: 6px; display: flex; align-items: center; gap: 8px; }
+.stock-l5 .st-achats__images { display: flex; gap: 6px; }
+.stock-l5 .st-achats__bon footer .st-bouton { min-width: 128px; min-height: 44px; border-radius: 12px; font-size: 14px; font-weight: 600; }
+.stock-l5 .st-achats__bon footer input { min-height: 44px; font-size: 14px; }
+.stock-l5 .st-achats__confirme { background: var(--st-surface); box-shadow: inset 0 0 0 1px var(--st-contour); }
+
+.stock-l5 .st-achats__tuiles { margin-top: 16px; min-height: 222px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.stock-l5 .st-achats__tuile { padding: 12px 18px; border-radius: 22px; display: flex; flex-direction: column; font-size: 13px; line-height: 18px; color: var(--st-texte-2); }
+.stock-l5 .st-achats__tuile h3 { font: 700 14px/20px var(--st-titre); color: var(--st-texte); }
+.stock-l5 .st-achats__tuile h3 + p { margin-top: 6px; }
+.stock-l5 .st-achats__tuile b { color: var(--st-texte); }
+.stock-l5 .st-achats__tuile small { font-size: 12px; line-height: 16px; color: var(--st-texte-3); }
+.stock-l5 .st-achats__factures > small { margin-top: 8px; }
+.stock-l5 .st-achats__factures h3 + .st-achats__somme { margin-top: 14px; font: 700 20px/28px var(--st-titre); color: var(--st-texte); }
+.stock-l5 .st-achats__somme small { font: 500 13px var(--st-police); }
+.stock-l5 .st-achats__somme + p { margin-top: 4px; }
+.stock-l5 .st-achats__motif { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.stock-l5 .st-achats__tuile .st-bouton { min-height: 44px; }
+.stock-l5 .st-achats__barre { margin-top: 12px; box-sizing: border-box; min-height: 48px; padding: 2px; display: flex; gap: 2px; border-radius: 14px; background: var(--st-surface); box-shadow: var(--st-ombre); }
+.stock-l5 .st-achats__barre a { flex: 1; min-height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 12px; background: var(--st-surface-2); font-size: 13px; font-weight: 600; color: inherit; text-decoration: none; }
+
+.stock-l5 .st-achats__envoi { padding: 18px 24px; border-radius: 22px; display: flex; flex-direction: column; gap: 10px; }
+.stock-l5 .st-achats__envoi h2 { font: 600 20px/28px var(--st-titre); }
+.stock-l5 .st-achats__envoi li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--st-filet); font-size: 14px; }
+.stock-l5 .st-achats__canaux { display: flex; flex-direction: column; gap: 8px; }
+.stock-l5 .st-achats__ok { color: var(--st-ok); font-weight: 700; }
+
+/* Fenêtre plus étroite : les colonnes se resserrent pour que le nom reste lisible. */
+@container (max-width: 620px) {
+  .stock-l5 .st-achats__colonnes, .stock-l5 .st-achats__ligne { grid-template-columns: 46px minmax(0, 1fr) 58px 34px 46px 50px 8px 148px 0 0; }
+  .stock-l5 .st-achats__saisie .st-compteur { width: 148px; }
+  .stock-l5 .st-achats__nom strong { white-space: normal; }
+}

@@ -1,0 +1,108 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { frenchError } from '../../../../lib/frenchError'
+import { toNumber } from '../../../../lib/format'
+import Icone from '../../dessin/Icone'
+import Vignette from '../../dessin/Vignette'
+import { MOTS, compte, quantite } from '../../commun/mots'
+import { Compteur, Nombre } from '../../commun/Pieces'
+import { montant, phraseBesoin, phraseDelai, phrasePonctualite, prixDe, quantiteNommee } from './donnees'
+
+/* Stock L5 — Achats : la carte d'un fournisseur à commander. La quantité tapée n'est jamais arrondie ni refusée. */
+function Ligne({ article, q, prix, chantiers, onQuantite, voitPrix }) {
+  const phrase = phraseBesoin(article)
+  const u = article.unite && article.unite !== 'u' ? article.unite : ''
+  const n = toNumber(q) ?? 0
+  return (
+    <li className="st-achats__ligne" data-nulle={n === 0 ? 'oui' : undefined}>
+      <span className="st-achats__vig"><Vignette produit={{ nom: article.nom }} /></span>
+      <Link className="st-achats__nom" to={`/stock/produits/${article.produit_id}`}>
+        <strong>{article.nom}</strong>
+        {phrase && (
+          <span data-urgent={phrase.urgent ? 'oui' : undefined}>
+            {phrase.urgent && <Icone nom="alerte" taille={14} trait={2} />}
+            <span>{phrase.avant}{phrase.urgent ? <b>{phrase.fort}</b> : phrase.fort}</span>
+          </span>
+        )}
+        {chantiers ? <small>{chantiers}</small> : null}
+      </Link>
+      <span className="st-achats__dispo"><Nombre valeur={article.disponible} unite={u} /></span>
+      <span><Nombre valeur={article.seuil} unite={u} /></span>
+      <span><Nombre valeur={article.promis} unite={u} /></span>
+      <span><Nombre valeur={article.en_route} unite={toNumber(article.en_route) ? u : ''} /></span>
+      <span aria-hidden="true" />
+      <span className="st-achats__saisie">
+        <Compteur valeur={q} onChange={(v) => onQuantite(article.produit_id, v)} libelle={`Quantité à commander : ${article.nom}`} unite={u} />
+        {voitPrix && <small>{prix === null ? 'prix à demander' : `${quantite(n)} × ${montant(prix)} = ${montant(n * prix)} DH`}</small>}
+      </span>
+      <span aria-hidden="true" />
+      <span aria-hidden="true" />
+    </li>
+  )
+}
+
+export default function APreparer({ groupe, quantites, onQuantite, details, voitPrix, principal, commander, auj, onRelire, onGarder }) {
+  const [etat, setEtat] = useState(null)
+  const id = groupe.fournisseur_id
+  const lignes = groupe.articles.map((a) => ({ article: a, q: quantites[a.produit_id] ?? a.quantite, prix: voitPrix ? prixDe(a, id, details) : null }))
+  const retenues = lignes.filter((l) => (toNumber(l.q) ?? 0) > 0)
+  const chiffrable = voitPrix && retenues.every((l) => l.prix !== null)
+  const total = retenues.reduce((s, l) => s + l.q * (l.prix ?? 0), 0)
+  const delai = phraseDelai(groupe.articles, id, details, auj)
+  const ponctualite = phrasePonctualite(details?.performances?.[id])
+  const contact = groupe.contact
+  const sansContact = contact && !contact.email && !contact.telephone
+  const dejaBrouillon = groupe.articles.filter((a) => toNumber(a.en_brouillon) > 0)
+  const resume = retenues.map((l) => quantiteNommee(l.q, l.article, true)).join(', ')
+
+  const garder = async () => {
+    setEtat({ encours: true })
+    try { setEtat({ bon: await onGarder(retenues) }) } catch (e) { setEtat({ erreur: frenchError(e, "Le brouillon n'a pas été gardé.") }) }
+  }
+
+  return (
+    <article className="st-carte st-achats__carte" data-fournisseur={id ?? 'aucun'}>
+      <header className="st-achats__tete">
+        <span>
+          <h3>{groupe.nom}</h3>
+          {delai && <p>{delai}</p>}
+        </span>
+        <span className="st-achats__droite">
+          {ponctualite && <span data-bon={ponctualite.bon ? 'oui' : undefined}>{ponctualite.bon && <Icone nom="coche" taille={14} trait={2.4} />}{ponctualite.texte}</span>}
+          {voitPrix && <small>prix visibles par vous seulement</small>}
+        </span>
+      </header>
+      <div className="st-achats__colonnes" aria-hidden="true">
+        <span /><span>Article</span><span>{MOTS.disponible}</span><span>Seuil</span><span>{MOTS.promis}</span><span>{MOTS.enRoute}</span><span /><span>À commander</span><span /><span />
+      </div>
+      <ul>
+        {lignes.map((l) => (
+          <Ligne key={l.article.produit_id} {...l} voitPrix={voitPrix} onQuantite={onQuantite}
+            chantiers={(details?.promis?.[l.article.produit_id]?.lignes ?? []).map((c) => c.nom).join(', ')} />
+        ))}
+      </ul>
+      {voitPrix && (
+        <p className="st-achats__total">
+          <span>Total</span>
+          {chiffrable ? <strong>{montant(total)} <small>DH</small></strong> : <span>prix à demander</span>}
+        </p>
+      )}
+      {sansContact && <p className="st-achats__avis">Ni courriel ni téléphone pour ce fournisseur.</p>}
+      {dejaBrouillon.length > 0 && <p className="st-achats__avis">{compte(dejaBrouillon.length, 'article')} déjà dans un brouillon.</p>}
+      {etat?.erreur && <p className="st-achats__avis" role="alert">{etat.erreur}</p>}
+      {etat?.bon && <p className="st-achats__avis" role="status">Brouillon gardé : <Link to={`/stock/bons-commande-fournisseur?ref=${etat.bon.reference}`}>{etat.bon.reference}</Link></p>}
+      <span className="st-achats__ressort" />
+      {commander && (id == null
+        ? <Link className="st-bouton st-bouton--contour st-achats__garder" to={`/stock/produits/${groupe.articles[0].produit_id}`}>Choisir un fournisseur</Link>
+        : (
+          <div className="st-achats__gestes">
+            <button type="button" className={`st-bouton st-achats__envoyer ${principal ? 'st-bouton--or' : 'st-achats__second'}`}
+              disabled={retenues.length === 0} onClick={() => onRelire(groupe, retenues)}>
+              {principal && resume ? `Relire et envoyer : ${resume}` : 'Relire et envoyer'}
+            </button>
+            <button type="button" className="st-bouton st-achats__garder" disabled={retenues.length === 0 || etat?.encours || Boolean(etat?.bon)} onClick={garder}>Garder en brouillon</button>
+          </div>
+        ))}
+    </article>
+  )
+}
