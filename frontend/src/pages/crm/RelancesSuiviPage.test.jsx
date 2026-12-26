@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount } from '../../test/relancesSuiviHarness'
-import { isAdminOrResponsableMock } from '../../test/relancesSuiviMocks'
+import { authSuivi, isAdminOrResponsableMock } from '../../test/relancesSuiviMocks'
 import { screen, cleanup, waitFor, fireEvent } from '@testing-library/react'
 
 /* MRY31 — écran « Suivi des relances ». Charge utile venant de l'exemple
@@ -673,6 +673,19 @@ describe('RelancesSuiviPage (PEM28 — prise en main)', () => {
     }
     expect(rendus[1]).toBe(rendus[0])
     expect(rendus[2]).toBe(rendus[0])
+  })
+
+  it('fonction éteinte pour la société : aucune lecture, même écran que sans accord', async () => {
+    servir(() => Promise.resolve({ data: moi.exemple }))
+    authSuivi.modulesDesactives = ['prise_en_main']
+    try {
+      mount()
+      await screen.findAllByTestId('relance-etape-row')
+      await new Promise((r) => setTimeout(r, 0))
+      expect(lecture.mock.calls.filter(([url]) => url === MOI)).toEqual([])
+      expect(carte()).not.toBeInTheDocument()
+      expect(screen.queryByText(/plus votre fiche d’exemple/)).toBeNull()
+    } finally { authSuivi.modulesDesactives = [] }
   })
 
   it('le geste suivant s’ouvre sans son repère à l’écran, « Plus tard » replie', async () => {

@@ -1545,6 +1545,16 @@ describe('MaJourneePage (PEM29 — prise en main)', () => {
     expect(post).toHaveBeenCalledWith('/onboarding/prise-en-main/plus-tard/', undefined, { suppressErrorToast: true })
   })
 
+  it('fonction éteinte pour la société : aucune lecture, aucune carte', async () => {
+    const auth = { user: { id: 7 }, role: 'normal', role_nom: 'Technicien', permissions: ['installation_voir'], modulesDesactives: ['prise_en_main'] }
+    render(<Provider store={configureStore({ reducer: { auth: (s = auth) => s } })}>
+      <MemoryRouter><MaJourneePage /></MemoryRouter></Provider>)
+    await screen.findByRole('region', { name: 'Maintenant' })
+    await act(() => new Promise((r) => setTimeout(r, 50)))
+    expect(lecture.mock.calls.filter(([url]) => url === MOI)).toEqual([])
+    expect(carte()).not.toBeInTheDocument()
+  })
+
   it('la croix la retire pour la session', async () => {
     const user = userEvent.setup()
     rendre()

@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { Provider } from 'react-redux'
+import { configureStore } from '@reduxjs/toolkit'
 import CONTRAT from '../../../../backend/django_core/apps/installations/contract_samples/intervention_serials_attendus.json'
 import MOI from '../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_moi.json'
 import REGISTRE from '../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_registre.json'
@@ -236,6 +238,17 @@ describe('SerialsPanel — aide du scan (PEM37)', () => {
     await user.type(screen.getByLabelText('N° de série'), 'CS710-0003')
     await user.click(screen.getByRole('button', { name: /Ajouter le relevé/ }))
     await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Aide pour scanner' })).toBeNull())
+  })
+
+  it('fonction éteinte pour la société : aucune lecture, aucune aide', async () => {
+    priseEnMain.lirePriseEnMain.mockResolvedValue(avec('a_faire'))
+    const auth = { user: { id: 7 }, modulesDesactives: ['prise_en_main'] }
+    render(<Provider store={configureStore({ reducer: { auth: (s = auth) => s } })}>
+      <SerialsPanel intervention={INTERVENTION} /></Provider>)
+    await screen.findByRole('combobox', { name: 'Composant' })
+    await act(async () => {})
+    expect(priseEnMain.lirePriseEnMain).not.toHaveBeenCalled()
+    expect(screen.queryByRole('complementary')).toBeNull()
   })
 
   it('un geste déjà fait ne montre rien', async () => {

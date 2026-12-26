@@ -36,6 +36,7 @@ import { phraseDuRefus, raisonEchec } from './terrain/raisonEchec'
 import { lireSecurite, lireSeries, lireSeriesAttendues } from './terrain/copieTerrain'
 import { useSaisiesEnAttente } from './terrain/saisiesEnAttente'
 import { useSaisiesConsommees } from './terrain/useSaisiesConsommees'
+import useFonctionAllumee from '../onboarding/priseEnMain/useFonctionAllumee'
 import usePriseEnMain from '../onboarding/priseEnMain/usePriseEnMain'
 import { BOUTON, JETONS, aFaire } from '../onboarding/priseEnMain/commun'
 import { remettrePlusTard } from '../onboarding/priseEnMain/priseEnMainApi'
@@ -182,7 +183,7 @@ export function useSuppressionAvecMotif(supprimer, apres) {
 /* PEM37 — l'aide du scan, dans le flux au-dessus de « Scanner » : elle ne recouvre ni le
    viseur ni les envois en attente ; le premier numéro enregistré la replie. */
 function AideScan({ replie, enAttente }) {
-  const moi = usePriseEnMain()
+  const moi = usePriseEnMain(useFonctionAllumee() ? undefined : null)
   const [ferme, setFerme] = useState(false)
   const [rouvert, setRouvert] = useState(false)
   const geste = moi?.paliers.flatMap((p) => p.gestes).find((g) => g.cle === 'scanner_series')

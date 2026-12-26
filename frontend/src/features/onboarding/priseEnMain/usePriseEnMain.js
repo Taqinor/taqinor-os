@@ -8,13 +8,15 @@ const RIEN = { ops: [], ouvertures: [] }
 
 /* La réponse « moi » pour l'employé connecté. Rend null tant qu'il n'y a rien à montrer : non
    accordé, ou interrupteur éteint. Sans réseau : la dernière copie (PEM38), et les gestes encore
-   dans une file sont marqués « à envoyer » ou « à refaire ». */
+   dans une file sont marqués « à envoyer » ou « à refaire ».
+   `lire` nul (fonction éteinte pour la société) : aucune lecture, pas même la copie. */
 export default function usePriseEnMain(lire = lirePriseEnMain) {
   const [donnees, setDonnees] = useState(null)
   const [saisies, setSaisies] = useState(RIEN)
   const [tour, setTour] = useState(0)
 
   useEffect(() => {
+    if (!lire) return undefined
     let vivant = true
     lireAvecCopie(lire)
       .then((d) => { if (vivant) setDonnees(d?.accorde && d.paliers?.length ? d : null) })
@@ -44,5 +46,5 @@ export default function usePriseEnMain(lire = lirePriseEnMain) {
     }
   }, [])
 
-  return useMemo(() => marquer(donnees, saisies), [donnees, saisies])
+  return useMemo(() => (lire ? marquer(donnees, saisies) : null), [lire, donnees, saisies])
 }

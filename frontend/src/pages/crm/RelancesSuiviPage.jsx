@@ -23,6 +23,7 @@ import { toastError } from '../../lib/toast'
 import { TableauLignes } from '../../ui/TableauDefilant'
 import CartePriseEnMain from '../../features/onboarding/priseEnMain/CartePriseEnMain'
 import usePriseEnMain from '../../features/onboarding/priseEnMain/usePriseEnMain'
+import { useModuleActif } from '../../hooks/useModuleActif'
 
 /* ============================================================================
    MRY31 — Écran « Suivi des relances » (`/crm/relances`) : Meryem et sa
@@ -544,8 +545,8 @@ export default function RelancesSuiviPage() {
   const isResponsableOuAdmin = useIsAdminOrResponsable()
   const currentUserId = useSelector((s) => s.auth.user?.id)
   const prenom = useSelector((s) => s.auth.user?.first_name)
-  // PEM28 — `null` sans accord : l'écran reste alors exactement le même.
-  const priseEnMain = usePriseEnMain()
+  // PEM28 — `null` sans accord, ou fonction éteinte (aucune lecture) : l'écran reste alors exactement le même.
+  const priseEnMain = usePriseEnMain(useModuleActif('prise_en_main') ? undefined : null)
   const lirePriseEnMain = useCallback(() => Promise.resolve(priseEnMain), [priseEnMain])
   const [carteFermee, setCarteFermee] = useState(false)
   const carte = priseEnMain && !carteFermee && !priseEnMainFermee(currentUserId)

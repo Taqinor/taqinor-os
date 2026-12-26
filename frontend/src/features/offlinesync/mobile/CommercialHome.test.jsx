@@ -1,7 +1,7 @@
 // NTMOB4 — accueil mobile Commercial : redirection desktop, cartes leads/RDV.
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { isMobileMock } from '../../../test/mobileMocks'
-import '../../../test/utilisateur7Mock'
+import { authUtilisateur7 } from '../../../test/utilisateur7Mock'
 import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 
@@ -27,6 +27,7 @@ import { reponseContrat } from '../../../test/fixtures/contractSamples'
 beforeEach(() => {
   vi.clearAllMocks()
   isMobileMock.mockReturnValue(true)
+  authUtilisateur7.modulesDesactives = []
   crmApiMock.getRelances.mockResolvedValue({
     data: {
       count: 2,
@@ -137,6 +138,16 @@ describe('CommercialHome (NTMOB4)', () => {
     expect(await screen.findByTestId('onboarding-terrain')).toBeInTheDocument()
     expect(screen.queryByRole('complementary', { name: 'Ma prise en main' })).toBeNull()
     expect(screen.queryByRole('link', { name: 'Ouvrir ma file du jour' })).toBeNull()
+  })
+
+  it('fonction éteinte pour la société : aucune lecture, l’ancienne aide reste', async () => {
+    authUtilisateur7.modulesDesactives = ['prise_en_main']
+    lirePriseEnMain.mockResolvedValue(contrat.exemple)
+    renderPage()
+    expect(await screen.findByTestId('onboarding-terrain')).toBeInTheDocument()
+    expect(await screen.findByText('Visite chantier')).toBeInTheDocument()
+    expect(lirePriseEnMain).not.toHaveBeenCalled()
+    expect(screen.queryByRole('complementary', { name: 'Ma prise en main' })).toBeNull()
   })
 
   it('lecture en échec : l’ancienne aide reste', async () => {

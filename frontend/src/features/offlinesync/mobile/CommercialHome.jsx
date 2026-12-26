@@ -18,6 +18,7 @@ import {
   CardHeader, CardTitle, CardDescription, Badge, Button, Spinner, EmptyState,
   CarteContenu,
 } from '../../../ui'
+import { useModuleActif } from '../../../hooks/useModuleActif'
 import { useIsMobile } from '../../../ui/ResponsiveDialog'
 import { formatDate } from '../../../lib/format'
 import AFaireAujourdhui from './AFaireAujourdhui'
@@ -77,6 +78,7 @@ export default function CommercialHome() {
   }, [isMobile, userId, essai])
   const relire = () => { setLeads(null); setEvents(null); setEssai((n) => n + 1) }
 
+  const allumee = useModuleActif('prise_en_main') // éteinte : aucune lecture, l'ancienne aide reste
   // PEM40 — `null` tant que la réponse manque : jamais les deux aides à la fois.
   const [accorde, setAccorde] = useState(null)
   const lireAccord = useCallback(() => lirePriseEnMain().then(
@@ -88,7 +90,7 @@ export default function CommercialHome() {
 
   return (
     <div className="flex flex-col gap-3 p-3 pb-24">
-      <CartePriseEnMain variante="paliers" lire={lireAccord} />
+      {allumee && <CartePriseEnMain variante="paliers" lire={lireAccord} />}
 
       <div className="flex flex-col gap-2 sm:flex-row">
         <Button
@@ -106,7 +108,7 @@ export default function CommercialHome() {
       </div>
 
       {/* NTMOB33 — aide contextuelle premiere utilisation terrain. */}
-      {accorde === false && <OnboardingTerrain userId={userId} />}
+      {(!allumee || accorde === false) && <OnboardingTerrain userId={userId} />}
 
       {/* NTMOB19 — widget unifié cross-rôle, au-dessus des cartes du rôle. */}
       <AFaireAujourdhui />
