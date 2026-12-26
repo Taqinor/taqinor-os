@@ -185,6 +185,26 @@ describe('ACHT1201 — FilChantier', () => {
     expect(titres()).toEqual(['Le chantier passe de « Signé » à « Matériel commandé »', 'Chantier rouvert', 'Remarque : A → B'])
   })
 
+  it('passe 3 — le passage à « Planifié » dit la date de pose ; la création dit le devis et le vendeur', () => {
+    const base = { ...fil.entrees[0], detail: null, auteur: 'Reda' }
+    render(<FilChantier vendeur="Salma" fil={{ ...fil, entrees: [
+      { ...base, id: 's1', genre: 'statut', titre: 'Statut : Matériel commandé → Planifié', detail: 'Pose prévue le 23 déc.' },
+      { ...base, id: 's2', genre: 'statut', titre: 'Statut : Matériel commandé → Planifié', detail: 'Date à fixer' },
+      { ...base, id: 'c1', genre: 'creation', titre: 'Chantier créé', detail: "Chantier créé à l'acceptation du devis DEV-1 par Nadia", auteur: null },
+      { ...base, id: 'c2', genre: 'creation', titre: 'Chantier créé', detail: "Chantier créé à l'acceptation du devis DEV-2 (acceptation client en ligne)", auteur: null },
+      { ...base, id: 'c3', genre: 'creation', titre: 'Devis signé : chantier créé tout seul', detail: 'DEV-3', auteur: 'Salma' },
+      { ...base, id: 'c4', genre: 'creation', titre: 'Chantier créé', detail: null },
+    ] }} />)
+    expect(within(screen.getByRole('list')).getAllByRole('listitem').map((li) => [...li.querySelectorAll('span + div > span')].map((s) => s.textContent))).toEqual([
+      ['Pose planifiée : 23 déc.', 'par Reda'],
+      ['Le chantier passe de « Matériel commandé » à « Planifié »', 'Date à fixer · par Reda'],
+      ['Devis accepté : chantier créé tout seul', 'DEV-1 · accepté par Nadia · vendu par Salma'],
+      ['Devis accepté : chantier créé tout seul', 'DEV-2 · accepté en ligne par le client · vendu par Salma'],
+      ['Devis signé : chantier créé tout seul', 'DEV-3 · vendu par Salma'],
+      ['Chantier créé', 'par Reda'],
+    ])
+  })
+
   it('note en échec : le texte tapé reste et le refus est dit', async () => {
     const onNoter = vi.fn().mockRejectedValue(new Error('réseau'))
     render(<FilChantier fil={fil} onNoter={onNoter} />)

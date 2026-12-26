@@ -38,6 +38,13 @@
 }
 .chantiers-v2 .ch-fiche__haut > .ch-frise { flex: 1 1 auto; min-width: 0; justify-content: space-between; border-radius: 0; box-shadow: none; }
 .chantiers-v2 .ch-fiche__haut > .ch-prochaine { flex: 0 0 430px; border-radius: 0; }
+/* Bandeau de 188 px même quand la phrase tient sur deux lignes (maquette) : l'interligne
+   est celui de la frise, et le bouton descend au bas du bloc au lieu d'imposer 18 px. */
+@media (min-width: 768px) {
+  .chantiers-v2 .ch-fiche__haut > .ch-prochaine { line-height: 1.3; }
+  .chantiers-v2 .ch-fiche__haut .ch-prochaine__detail { margin-bottom: 5px; }
+  .chantiers-v2 .ch-fiche__haut .ch-prochaine__detail + .ch-prochaine__bouton { margin-top: auto; }
+}
 .chantiers-v2 .ch-fiche__bas { display: flex; align-items: flex-start; gap: 16px; }
 .chantiers-v2 .ch-fiche__bas > .ch-fil { flex: 1 1 auto; min-width: 0; padding: 22px 24px 0; }
 .chantiers-v2 .ch-fiche__colonne { flex: 0 0 430px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useIsMobile } from '../../../ui/ResponsiveDialog'
 import { VignettesServies } from './PhotoServie'
-import { phraseDuTitre } from './phrases'
+import { direEntree } from './phrases'
 import { estMessageClient } from './messageClient'
 
 /* ACHT1201 — « Le fil du chantier » (maquette Fiche). Présentation pure : rend
@@ -102,7 +102,7 @@ function Puce({ code, libelle, nombre, couleur, filtre, onFiltre, onPastille }) 
   )
 }
 
-export default function FilChantier({ fil, onNoter, onDeposer, filtre = null, onFiltre, onPastille, onVoirPlus, materielPret = null, enTete = null, onSaisie, etat = 'pret', onReessayer }) {
+export default function FilChantier({ fil, onNoter, onDeposer, filtre = null, onFiltre, onPastille, onVoirPlus, materielPret = null, enTete = null, vendeur = null, onSaisie, etat = 'pret', onReessayer }) {
   const [texte, setTexte] = useState('')
   const isMobile = useIsMobile()
   const [envoi, setEnvoi] = useState(false)
@@ -228,8 +228,8 @@ export default function FilChantier({ fil, onNoter, onDeposer, filtre = null, on
         <ol style={styles.liste}>
           {entrees.map((e, i) => {
             const { jour, heure } = dateDuFil(e.date_heure)
-            const ligne = [lisible(e.detail), e.auteur ? `par ${e.auteur}` : null].filter(Boolean).join(' · ')
-            const titre = e.genre === 'statut' ? phraseDuTitre(e.titre) : e.titre
+            const { titre, suite } = direEntree(e, vendeur)
+            const ligne = suite.filter(Boolean).map(lisible).join(' · ')
             return (
               <li key={e.id} data-genre={e.genre} style={styles.entree(i === entrees.length - 1)}>
                 <span style={styles.date}>{jour}{heure ? <><br />{heure}</> : null}</span>

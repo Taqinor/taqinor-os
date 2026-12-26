@@ -56,6 +56,31 @@ export function phraseDuTitre(titre) {
   return phraseDuChangement({ libelle, avant, apres })
 }
 
+/* Une entrée du fil dite comme la maquette : `{ titre, detail }`. Le passage à « Planifié »
+   qui porte sa date se dit « Pose planifiée : … » ; la naissance du chantier dit le devis qui
+   l'a créé et qui l'a vendu (`vendeur` : le commercial servi, « suivi par »). « Accepté », pas
+   « signé » : le journal ne garde pas de signature. Sans ces valeurs, le texte servi reste. */
+export function direEntree(e, vendeur = null) {
+  const par = e.auteur ? `par ${e.auteur}` : null
+  if (e.genre === 'statut') {
+    const pose = /→ Planifié$/.test(e.titre ?? '') && /^pose prévue le (.+)$/i.exec(e.detail ?? '')
+    if (pose) return { titre: `Pose planifiée : ${pose[1]}`, suite: [par] }
+    return { titre: phraseDuTitre(e.titre), suite: [e.detail, par] }
+  }
+  if (e.genre === 'creation') {
+    if (/^Devis (signé|accepté)/.test(e.titre ?? '')) return { titre: e.titre, suite: [e.detail, par && `vendu ${par}`] }
+    const ne = /^Chantier créé à l['’]acceptation du devis (\S+) (?:par (.+)|\((.+)\))$/.exec(e.detail ?? '')
+    if (ne) {
+      const [, devis, accepteur] = ne
+      return {
+        titre: 'Devis accepté : chantier créé tout seul',
+        suite: [devis, accepteur ? (accepteur !== vendeur && `accepté par ${accepteur}`) : 'accepté en ligne par le client', vendeur && `vendu par ${vendeur}`],
+      }
+    }
+  }
+  return { titre: e.titre, suite: [e.detail, par] }
+}
+
 /* Une ligne par jour et par cause (vente, sens) pour les réservations soldées —
    même règle que le fil du serveur (`fil_chantier._sorties_par_la_vente`). La
    ligne groupée prend la place de la première rencontrée. */
