@@ -184,6 +184,24 @@ class AnnulerUnMouvementTests(BaseGestes):
         self.assertEqual(sorted(BlocageQualite.objects.filter(statut='en_quarantaine').values_list(
             'motif', 'quantite')), [('Boîte ouverte', 1), ('Boîte ouverte', 2), ('Rendu fissuré', 2)])
 
+    def test_une_casse_en_camionnette_ne_touche_pas_au_mis_de_cote_du_depot(self):
+        StockEmplacement.objects.create(company=self.co, produit=self.panneau, emplacement=self.van, quantite=5)
+        type(self.panneau).objects.filter(pk=self.panneau.pk).update(quantite_stock=51)  # 36 à l'atelier
+        self.panneau.refresh_from_db()
+        mettre_en_quarantaine(company=self.co, produit=self.panneau, quantite=3, motif='Vitre fêlée')
+
+        def etat():
+            soldes = self.soldes(self.panneau)
+            return soldes[:2], quantite_en_quarantaine(self.co, produit=self.panneau), quantites(
+                self.panneau).disponible - 36
+
+        self.assertEqual(etat(), ((10, 5), 3, 12))
+        casse = rebuter_produit(company=self.co, produit=self.panneau, quantite=2, motif='casse', user=self.omar,
+                                emplacement=self.van)['mouvement']
+        self.assertEqual(etat(), ((10, 3), 3, 10))
+        self.assertEqual(self.annuler(casse).status_code, 201)
+        self.assertEqual(etat(), ((10, 5), 3, 12))
+
     def test_une_casse_ancienne_ne_se_devine_pas(self):
         casse = self.ecrire(2, 'rebut', reference='REBUT', note='Rebut (Casse)')
         refus = self.annuler(casse)
