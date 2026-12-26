@@ -94,6 +94,7 @@ export const nomDe = (ligne) => ligne.produit_nom || ligne.designation || 'artic
 
 /** Pourquoi un geste n'a pas abouti, en une phrase. */
 export function raison(e) {
+  if (e?.phrase) return e.phrase
   if (!e?.response) return "pas de réseau, ou le serveur n'a pas répondu."
   const { status, data } = e.response
   if (typeof data?.detail === 'string') return data.detail

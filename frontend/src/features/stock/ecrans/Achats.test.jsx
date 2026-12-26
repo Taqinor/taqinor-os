@@ -13,7 +13,7 @@ vi.mock('../useVoitPrixAchat', () => ({ default: () => etat.prix }))
 vi.mock('../commun/useEnvois', () => ({ default: () => ({ envoyer: etat.envoyer }) }))
 vi.mock('../../../api/stockApi', () => ({
   default: {
-    getBonsCommandeFournisseur: vi.fn(), getFournisseurs: vi.fn(), getRetoursFournisseur: vi.fn(), getFacturesFournisseur: vi.fn(),
+    getBonsCommandeFournisseur: vi.fn(), getBonCommandeFournisseur: vi.fn(), getFournisseurs: vi.fn(), getRetoursFournisseur: vi.fn(), getFacturesFournisseur: vi.fn(),
     getProduitPrixFournisseurs: vi.fn(), performanceFournisseur: vi.fn(),
   },
 }))
@@ -30,6 +30,15 @@ const serveur = (enPanne = () => false, statut = 'brouillon') => vi.fn((geste) =
   if (enPanne(geste)) return geste.gardable === false ? Promise.reject(PANNE) : Promise.resolve({ etat: 'garde' })
   return Promise.resolve({ etat: 'envoye', donnees: geste.url.includes('whatsapp') ? { wa_link: 'https://wa.me/212522000000', statut } : { id: 90, reference: 'CF-0090' } })
 })
+/* Le bon 90 tel que les écritures de l'écran l'ont laissé sur le serveur. */
+function bonEcrit(statut = 'brouillon') {
+  let lignes = []
+  for (const g of etat.envoyer.mock.calls.map((c) => c[0])) {
+    if (!g.corps?.lignes) continue
+    lignes = g.corps.lignes.map((l, i) => ({ ...lignes.find((x) => x.id === l.id), id: l.id ?? 501 + i, ...l }))
+  }
+  return { id: 90, reference: 'CF-0090', statut, lignes }
+}
 const appels = (mot) => etat.envoyer.mock.calls.map((c) => c[0]).filter((g) => g.url.endsWith(mot))
 const BONS = 'bons-commande-fournisseur/'
 const BON = { id: 28, reference: 'CF-0028', statut: 'envoye', fournisseur_nom: 'Atlas Énergie', date_commande: '2020-01-02', date_livraison_prevue: '2020-01-06', lignes: [{ id: 1, produit_nom: 'Câble', quantite: 5 }] }
@@ -72,6 +81,7 @@ beforeEach(() => {
   stockApi.getFacturesFournisseur.mockImplementation(() => page([]))
   stockApi.getProduitPrixFournisseurs.mockImplementation(() => page([]))
   stockApi.performanceFournisseur.mockResolvedValue({ data: { otd_nb_mesures: 2, otd_a_lheure_pct: 100 } })
+  stockApi.getBonCommandeFournisseur.mockImplementation(() => Promise.resolve({ data: bonEcrit() }))
   window.open = vi.fn()
 })
 afterEach(() => { cleanup(); document.body.innerHTML = ''; localStorage.clear(); vi.clearAllMocks() })
@@ -330,7 +340,10 @@ describe('Achats', () => {
     let c = await relire()
     await moi.clear(champ(c))
     await moi.type(champ(c), '11')
-    stockApi.getBonsCommandeFournisseur.mockImplementation(() => page([{ id: 90, reference: 'CF-0090', statut: 'brouillon', lignes }]))
+    /* Le serveur rend le brouillon une fois créé, avec ses prix. */
+    const rendu = { id: 90, reference: 'CF-0090', statut: 'brouillon', fournisseur: groupe.fournisseur_id, lignes: lignes.map((l) => ({ ...l, prix_achat_unitaire: '620' })) }
+    stockApi.getBonCommandeFournisseur.mockImplementation(() => Promise.resolve({ data: rendu }))
+    stockApi.getBonsCommandeFournisseur.mockImplementation(() => page(etat.envoyer.mock.calls.length ? [rendu] : []))
     await moi.click(c.getByRole('button', { name: 'Garder en brouillon' }))
     await screen.findByText('CF-0090')
     expect(champ(c).value).toBe('11')
@@ -345,5 +358,152 @@ describe('Achats', () => {
     expect(appels(BONS)[0].corps.lignes[0].quantite).toBe(11)
     expect(appels(`${BONS}90/`)).toHaveLength(0)
     expect(appels('/90/envoyer-email/')).toHaveLength(1)
+  })
+
+  /* Un serveur à état : ce que les relectures suivantes rendent dépend de ce qui a été écrit. */
+  const LIGNE = { id: 501, produit: article.produit_id, quantite: String(article.quantite), prix_achat_unitaire: '620' }
+  const CABLE = { id: 502, produit: 77, produit_nom: 'Variateur', quantite: '3', prix_achat_unitaire: '100' }
+  function serveurAvec(bon) {
+    const sur = { bon }
+    stockApi.getBonsCommandeFournisseur.mockImplementation(() => page(sur.bon ? [sur.bon] : []))
+    stockApi.getBonCommandeFournisseur.mockImplementation(() => Promise.resolve({ data: sur.bon }))
+    return sur
+  }
+  const brouillon = (lignes) => ({ id: 90, reference: 'CF-0090', statut: 'brouillon', fournisseur: groupe.fournisseur_id, fournisseur_nom: groupe.nom, lignes })
+
+  it('B1 : une ligne du brouillon que la carte ne proposait pas se voit, compte dans le total et se retire', async () => {
+    const moi = userEvent.setup()
+    serveurAvec(brouillon([LIGNE, CABLE]))
+    monter()
+    const c = await relire()
+    await waitFor(() => expect(champ(c, 'Variateur').value).toBe('3'))
+    await moi.click(c.getByRole('button', { name: /Relire et envoyer/ }))
+    const panneau = within(screen.getByRole('region', { name: `Commande pour ${groupe.nom}` }))
+    expect(panneau.getByText(/variateur/i)).toBeTruthy()
+    expect(panneau.getByText(/^3\s400/, { selector: 'strong' })).toBeTruthy()
+    await moi.click(panneau.getByRole('button', { name: 'Fermer' }))
+    await moi.clear(champ(c, 'Variateur'))
+    await moi.type(champ(c, 'Variateur'), '0')
+    await moi.click(c.getByRole('button', { name: 'Garder en brouillon' }))
+    await waitFor(() => expect(appels(`${BONS}90/`)).toHaveLength(1))
+    expect(appels(`${BONS}90/`)[0].corps.lignes.map((l) => l.id)).toEqual([501])
+  })
+
+  it('B1 : une ligne ajoutée ailleurs juste avant l’envoi arrête le départ et se montre', async () => {
+    const moi = userEvent.setup()
+    const sur = serveurAvec(brouillon([LIGNE]))
+    monter()
+    await moi.click((await relire()).getByRole('button', { name: /Relire et envoyer/ }))
+    sur.bon = brouillon([LIGNE, CABLE])
+    await moi.click(screen.getByRole('button', { name: 'Envoyer par courriel' }))
+    expect((await screen.findByRole('alert')).textContent).toContain('relisez les lignes et le total')
+    expect(appels('envoyer-email/')).toHaveLength(0)
+    const panneau = within(screen.getByRole('region', { name: `Commande pour ${groupe.nom}` }))
+    expect(panneau.getByText(/variateur/i)).toBeTruthy()
+    await moi.click(panneau.getByRole('button', { name: 'Réessayer' }))
+    await screen.findByText(/Envoyée à/)
+    expect(appels('envoyer-email/')).toHaveLength(1)
+  })
+
+  const perdue = (apres) => vi.fn((g) => {
+    if (g.url.endsWith('envoyer-email/')) { apres(); return Promise.reject(new Error('Network Error')) }
+    return Promise.resolve({ etat: 'envoye', donnees: brouillon([LIGNE]) })
+  })
+  /* Le bon créé se relit ; l'envoi, lui, reste sans réponse. */
+  const perdu = (sur, statut) => {
+    const mock = perdue(() => { sur.bon = { ...brouillon([LIGNE]), statut } })
+    return vi.fn((g) => { if (g.url.endsWith(BONS)) sur.bon = brouillon([LIGNE]); return mock(g) })
+  }
+
+  it('B2 : réponse perdue, le serveur dit envoyée : jamais « Pas partie », pas de second envoi ni de second bon', async () => {
+    const moi = userEvent.setup()
+    const sur = serveurAvec(null)
+    etat.envoyer = perdu(sur, 'envoye')
+    monter(`/stock/achats?articles=${article.produit_id}:${article.quantite}`)
+    await moi.click((await relire()).getByRole('button', { name: /Relire et envoyer/ }))
+    await moi.click(screen.getByRole('button', { name: 'Envoyer par courriel' }))
+    expect(await screen.findByText(/le serveur marque le bon CF-0090 envoyé/)).toBeTruthy()
+    expect(screen.queryByText(/Pas partie/)).toBeNull()
+    expect(screen.queryByRole('button', { name: /Réessayer|Renvoyer/ })).toBeNull()
+    expect(appels('envoyer-email/')).toHaveLength(1)
+    expect(ou()).toBe('')
+  })
+
+  it('B2 : réponse perdue, bon encore en brouillon : on ne sait pas, et renvoyer se demande, même clé', async () => {
+    const moi = userEvent.setup()
+    const sur = serveurAvec(null)
+    etat.envoyer = perdu(sur, 'brouillon')
+    monter()
+    const c = await relire()
+    await moi.click(c.getByRole('button', { name: /Relire et envoyer/ }))
+    await moi.click(screen.getByRole('button', { name: 'Envoyer par courriel' }))
+    expect((await screen.findByRole('alert')).textContent).toContain('On ne sait pas si le courriel est parti. Le serveur montre le bon CF-0090 encore en brouillon.')
+    expect(screen.queryByText(/Pas partie/)).toBeNull()
+    await moi.click(screen.getByRole('button', { name: 'Fermer' }))
+    await moi.click(c.getByRole('button', { name: /Relire et envoyer/ }))
+    expect(screen.queryByRole('button', { name: 'Envoyer par courriel' })).toBeNull()
+    await moi.click(screen.getByRole('button', { name: 'Renvoyer quand même' }))
+    await waitFor(() => expect(appels('envoyer-email/')).toHaveLength(2))
+    expect(appels('envoyer-email/')[0].cle).toBe(appels('envoyer-email/')[1].cle)
+    expect(appels(BONS)).toHaveLength(1)
+  })
+
+  it('B3 : rien n’est gardé dans le navigateur ; un autre compte ne voit aucun brouillon', async () => {
+    const moi = userEvent.setup()
+    const premier = monter()
+    await moi.click((await relire()).getByRole('button', { name: 'Garder en brouillon' }))
+    await screen.findByText('CF-0090')
+    expect(localStorage.length).toBe(0)
+    premier.unmount(); document.body.innerHTML = ''
+    stockApi.getBonsCommandeFournisseur.mockImplementation(() => Promise.reject(PANNE))
+    monter()
+    await relire()
+    expect(screen.queryByText('CF-0090')).toBeNull()
+  })
+
+  it('autre navigateur : le brouillon ouvert du fournisseur est repris, pas doublé', async () => {
+    const moi = userEvent.setup()
+    serveurAvec(brouillon([{ ...LIGNE, quantite: '11' }]))
+    monter(`/stock/achats?articles=${article.produit_id}:5`)
+    const c = await relire()
+    await waitFor(() => expect(champ(c).value).toBe('11'))
+    expect(screen.getByText('CF-0090')).toBeTruthy()
+    await envoyerCourriel(moi, c)
+    expect(appels(BONS)).toHaveLength(0)
+    expect(appels(`${BONS}90/`)).toHaveLength(0)
+    expect(appels('/90/envoyer-email/')).toHaveLength(1)
+  })
+
+  it('création sans réponse puis quantité changée : un seul brouillon', async () => {
+    const moi = userEvent.setup()
+    const sur = serveurAvec(null)
+    etat.envoyer = vi.fn((g) => {
+      if (g.url.endsWith(BONS)) { sur.bon = brouillon([{ ...LIGNE, quantite: String(g.corps.lignes[0].quantite) }]); return Promise.reject(new Error('Network Error')) }
+      return Promise.resolve({ etat: 'envoye', donnees: sur.bon })
+    })
+    monter()
+    const c = await relire()
+    await moi.click(c.getByRole('button', { name: 'Garder en brouillon' }))
+    await c.findByRole('alert')
+    await moi.clear(champ(c))
+    await moi.type(champ(c), '11')
+    await moi.click(c.getByRole('button', { name: 'Garder en brouillon' }))
+    expect((await c.findByRole('alert')).textContent).toContain('Un brouillon CF-0090 existe déjà')
+    await moi.click(c.getByRole('button', { name: 'Garder en brouillon' }))
+    await waitFor(() => expect(appels(`${BONS}90/`)).toHaveLength(1))
+    expect(appels(`${BONS}90/`)[0].corps.lignes[0]).toMatchObject({ id: 501, quantite: 11 })
+    expect(appels(BONS)).toHaveLength(1)
+  })
+
+  it('B2 : un bon envoyé porte déjà l’article : pas de second bon sans le dire', async () => {
+    const moi = userEvent.setup()
+    serveurAvec({ ...brouillon([LIGNE]), statut: 'envoye' })
+    monter()
+    const c = within((await within(await screen.findByRole('region', { name: 'À commander' })).findByRole('heading', { level: 3, name: groupe.nom })).closest('article'))
+    await moi.click(c.getByRole('button', { name: 'Garder en brouillon' }))
+    expect((await c.findByRole('alert')).textContent).toContain('CF-0090, envoyé et pas encore reçu')
+    expect(appels(BONS)).toHaveLength(0)
+    await moi.click(c.getByRole('button', { name: 'Garder en brouillon' }))
+    await waitFor(() => expect(appels(BONS)).toHaveLength(1))
   })
 })

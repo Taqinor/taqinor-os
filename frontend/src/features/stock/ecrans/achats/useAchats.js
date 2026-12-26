@@ -6,7 +6,7 @@ import useLecture from '../../commun/useLecture'
 
 /* Stock L5 — Achats : les lectures. Une lecture de détail qui échoue (droit absent) vaut « non servi », jamais zéro. */
 const liste = (appel) => () => lireToutesLesPages(appel)
-const lireBons = liste((p) => stockApi.getBonsCommandeFournisseur(p))
+export const lireBons = liste((p) => stockApi.getBonsCommandeFournisseur(p))
 const lireFournisseurs = liste((p) => stockApi.getFournisseurs(p))
 const lireRetours = liste((p) => stockApi.getRetoursFournisseur(p))
 const lireFactures = liste((p) => stockApi.getFacturesFournisseur(p))
@@ -26,8 +26,13 @@ export default function useAchats({ voitPrix, ajouts }) {
     const articles = [...(groupes?.fournisseurs ?? []).flatMap((f) => f.articles), ...(groupes?.sans_fournisseur ?? [])]
     const ids = new Set(articles.map((a) => a.produit_id))
     demandes.split(',').filter(Boolean).forEach((id) => ids.add(Number(id)))
+    /* Les lignes d'un brouillon ouvert rejoignent la carte de son fournisseur : leurs fiches se lisent aussi. */
+    const chez = new Set((groupes?.fournisseurs ?? []).map((f) => f.fournisseur_id))
+    for (const b of bons.donnees ?? []) {
+      if (b.statut === 'brouillon' && chez.has(b.fournisseur)) (b.lignes ?? []).forEach((l) => l.produit && ids.add(l.produit))
+    }
     return JSON.stringify([[...ids], (groupes?.fournisseurs ?? []).map((f) => f.fournisseur_id)])
-  }, [groupes, demandes])
+  }, [groupes, demandes, bons.donnees])
 
   const lireDetails = useCallback(async () => {
     const [ids, ponctuels] = JSON.parse(cle)

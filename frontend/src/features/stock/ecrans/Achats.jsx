@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import stockApi from '../../../api/stockApi'
 import { todayLocalIso } from '../../../lib/dateLocale'
 import { toNumber } from '../../../lib/format'
 import { makeOpId } from '../../../lib/offlineOutbox'
@@ -13,7 +14,7 @@ import APreparer from './achats/APreparer'
 import Envoi from './achats/Envoi'
 import EnRoute from './achats/EnRoute'
 import Pied from './achats/Pied'
-import useAchats from './achats/useAchats'
+import useAchats, { lireBons } from './achats/useAchats'
 
 /* Stock L5 — Achats : à gauche ce qu'il faut commander, à droite ce qui est en route. La liste complète des bons
    (réviser, annuler, PDF, modèles) reste sur l'écran des bons de commande. */
@@ -31,11 +32,6 @@ function lireAjouts(adresse) {
   return [...vus].map(([id, quantite]) => ({ id, quantite }))
 }
 
-/* Quel bon en brouillon cet écran a écrit, par fournisseur : de quoi le retrouver après un retour sur la page.
-   Ses quantités ne sont pas gardées ici, elles se relisent sur le serveur. */
-const MEMOIRE = 'stock-l5.achats.brouillons'
-const lireMemoire = () => { try { return JSON.parse(localStorage.getItem(MEMOIRE)) ?? {} } catch { return {} } }
-
 /* La ligne demandée rejoint la carte de son fournisseur (ou « Sans fournisseur »). */
 function avecAjout(groupes, fiche, fournisseurs, id) {
   if (!fiche || groupes.some((g) => g.articles.some((a) => a.produit_id === id))) return groupes
@@ -50,6 +46,23 @@ function avecAjout(groupes, fiche, fournisseurs, id) {
 }
 
 const BONS = '/stock/bons-commande-fournisseur/'
+const relireBon = (id) => stockApi.getBonCommandeFournisseur(id).then((r) => r.data)
+
+/* La quantité de chaque article d'un bon (deux lignes du même article s'additionnent). */
+const parArticle = (bon) => (bon?.lignes ?? []).reduce((m, l) => (l.produit ? m.set(l.produit, (m.get(l.produit) ?? 0) + toNumber(l.quantite)) : m), new Map())
+
+/* Les lignes du brouillon que la carte ne proposait pas la rejoignent : elles se voient et se retirent (à 0). */
+function avecBrouillon(groupe, bon, fiches) {
+  const vus = new Set(groupe.articles.map((a) => a.produit_id))
+  const enPlus = []
+  for (const l of bon?.lignes ?? []) {
+    if (!l.produit || vus.has(l.produit)) continue
+    vus.add(l.produit)
+    const fiche = { id: l.produit, nom: l.produit_nom || l.designation || `Article n° ${l.produit}`, ...fiches?.[l.produit] }
+    enPlus.push(...avecAjout([], fiche, [], l.produit)[0].articles)
+  }
+  return enPlus.length ? { ...groupe, articles: [...groupe.articles, ...enPlus] } : groupe
+}
 
 /* L'adresse sans les articles déjà envoyés ou gardés : un retour sur la page ne les propose pas une seconde fois. */
 function sansArticles(adresse, ids) {
@@ -69,12 +82,15 @@ export default function Achats() {
   const ajouts = lireAjouts(adresse)
   const [quantites, setQuantites] = useState({})
   const [relu, setRelu] = useState(null)
-  const [gardes, setGardes] = useState(lireMemoire)
-  useEffect(() => {
-    const aGarder = Object.fromEntries(Object.entries(gardes).map(([f, g]) => [f, { id: g.id, reference: g.reference, nom: g.nom, ajouts: g.ajouts }]))
-    try { localStorage.setItem(MEMOIRE, JSON.stringify(aGarder)) } catch { /* stockage refusé : la mémoire vaut pour cette page */ }
-  }, [gardes])
-  const { aujourdhui, bons, fournisseurs, retours, factures, details, relire } = useAchats({ voitPrix, ajouts: [...new Set([...ajouts.map((a) => a.id), ...Object.values(gardes).flatMap((g) => g.ajouts)])] })
+  /* Rien n'est gardé dans le navigateur : les brouillons se lisent sur le serveur, de n'importe quel poste.
+     Ici, seulement ce que cette page vient d'écrire, d'envoyer, ou ne sait pas parti. */
+  const [ecrits, setEcrits] = useState({})
+  const [retenus, setRetenus] = useState([])
+  const [partis, setPartis] = useState([])
+  const [incertains, setIncertains] = useState({})
+  const ecritsRef = useRef(new Map())
+  const signales = useRef(new Set())
+  const { aujourdhui, bons, fournisseurs, retours, factures, details, relire } = useAchats({ voitPrix, ajouts: [...new Set([...ajouts.map((a) => a.id), ...retenus])] })
 
   const jourServi = aujourdhui.donnees
   const auj = jourServi?.genere_le?.slice(0, 10) ?? todayLocalIso()
@@ -84,11 +100,14 @@ export default function Achats() {
   const bruts = aCommander
     ? [...aCommander.fournisseurs, ...(aCommander.sans_fournisseur?.length ? [{ fournisseur_id: null, nom: 'Sans fournisseur', articles: aCommander.sans_fournisseur }] : [])]
     : []
-  /* Un brouillon mémorisé compte tant que le serveur le rend en brouillon (ou qu'il vient d'être écrit ici). */
-  const bonDe = (fournisseurId) => (bons.donnees ?? []).find((b) => b.id === gardes[fournisseurId]?.id && b.statut === 'brouillon') ?? null
-  const enBrouillon = Object.entries(gardes).filter(([f, g]) => g.ici || !bons.donnees || bonDe(f))
-  const demandes = [...ajouts, ...enBrouillon.flatMap(([, g]) => g.ajouts.map((id) => ({ id })))]
+  const servis = bons.donnees ?? []
+  const ouvert = (b) => !partis.includes(b.id) && (servis.find((x) => x.id === b.id)?.statut ?? 'brouillon') === 'brouillon'
+  const brouillonsOuverts = [...Object.values(ecrits), ...servis.filter((b) => b.statut === 'brouillon')]
+    .filter((b, i, tous) => ouvert(b) && tous.findIndex((x) => x.id === b.id) === i)
+  const bonDe = (fournisseurId) => brouillonsOuverts.find((b) => b.fournisseur === fournisseurId) ?? null
+  const demandes = [...ajouts, ...retenus.map((id) => ({ id }))]
   const groupes = demandes.reduce((liste, a) => avecAjout(liste, details?.fiches?.[a.id], contacts, a.id), bruts)
+    .map((g) => avecBrouillon(g, bonDe(g.fournisseur_id), details?.fiches))
     .map((g) => ({ ...g, contact: contacts.find((f) => f.id === g.fournisseur_id) ?? null }))
   /* La carte montre ce que porte le brouillon : rien d'autre n'y part sans avoir été vu. */
   const duBrouillon = {}
@@ -96,11 +115,12 @@ export default function Achats() {
   const prixBrouillon = {}
   for (const g of groupes) {
     const bon = bonDe(g.fournisseur_id)
-    if (!bon) continue
+    if (!bon?.lignes) continue
+    const porte = parArticle(bon)
     for (const { produit_id: id } of g.articles) {
-      const ligne = bon.lignes?.find((x) => x.produit === id)
-      if (ligne) duBrouillon[id] = toNumber(ligne.quantite)
+      if (porte.has(id)) duBrouillon[id] = porte.get(id)
       else horsBrouillon[id] = 0
+      const ligne = bon.lignes.find((x) => x.produit === id)
       if (toNumber(ligne?.prix_achat_unitaire) > 0) prixBrouillon[id] = toNumber(ligne.prix_achat_unitaire)
     }
   }
@@ -121,76 +141,129 @@ export default function Achats() {
   const cles = useRef(new Map())
   const cleDe = (nom) => cles.current.get(nom) ?? cles.current.set(nom, makeOpId()).get(nom)
   const cleFinie = (nom) => cles.current.delete(nom)
-  /* Un seul brouillon par fournisseur tant qu'il n'est pas parti : même contenu, rien n'est réécrit ;
-     contenu changé, ses lignes sont mises à jour. */
-  const brouillons = useRef(new Map())
+  /* Un seul brouillon par fournisseur : celui que le serveur a déjà est repris. Les écritures se suivent. */
+  const file = useRef(new Map())
   const contenuDe = (fournisseurId, lignes) => JSON.stringify([fournisseurId, lignes.map((l) => [l.article.produit_id, Number(l.q)]).sort((x, y) => x[0] - y[0])])
   const figer = (lignes) => setQuantites((q) => ({ ...q, ...Object.fromEntries(lignes.map((l) => [l.article.produit_id, l.q])) }))
-  /* Après un retour sur la page : le brouillon tel que le serveur le rend. */
-  const depuisServeur = (fournisseurId) => {
-    const bon = bonDe(fournisseurId)
-    if (!bon) return undefined
-    const lignes = (bon.lignes ?? []).map((x) => ({ article: { produit_id: x.produit }, q: x.quantite }))
-    return { contenu: contenuDe(fournisseurId, lignes), promesse: Promise.resolve(bon) }
-  }
-
-  const creer = (fournisseurId, lignes) => {
-    const contenu = contenuDe(fournisseurId, lignes)
-    const avant = brouillons.current.get(fournisseurId) ?? depuisServeur(fournisseurId)
-    const carte = groupes.find((g) => g.fournisseur_id === fournisseurId)
-    const retenir = (bon) => setGardes((tous) => ({
-      ...tous,
-      [fournisseurId]: {
-        id: bon.id, reference: bon.reference, nom: carte?.nom ?? tous[fournisseurId]?.nom, ici: true,
-        ajouts: [...new Set([...(tous[fournisseurId]?.ajouts ?? []), ...lignes.map((l) => l.article.produit_id).filter((id) => ajouts.some((a) => a.id === id))])],
-      },
-    }))
-    if (avant?.contenu === contenu) return avant.promesse.then((bon) => { retenir(bon); return bon })
-    const ecrireBon = async (bon) => {
-      const nom = bon ? `maj:${bon.id}:${contenu}` : `bon:${contenu}`
-      const corps = lignes.map((l) => {
-        const id = bon?.lignes?.find((x) => x.produit === l.article.produit_id)?.id
-        /* Une ligne déjà écrite garde son prix. */
-        if (id) return { id, produit: l.article.produit_id, quantite: Number(l.q) }
-        return { produit: l.article.produit_id, quantite: Number(l.q), ...(l.prix !== null ? { prix_achat_unitaire: l.prix } : {}) }
-      })
-      /* Les lignes du bon qui ne sont pas sur la carte restent telles quelles. */
-      const surCarte = new Set([...(carte?.articles ?? []), ...lignes.map((l) => l.article)].map((x) => x.produit_id))
-      const autres = (bon?.lignes ?? []).filter((x) => x.id && !surCarte.has(x.produit)).map((x) => ({ id: x.id, produit: x.produit, quantite: x.quantite }))
-      try {
-        const { donnees } = await envoyer({
-          titre: 'Commande en brouillon',
-          ...(bon ? { methode: 'patch', url: `${BONS}${bon.id}/`, corps: { lignes: [...corps, ...autres] } } : { url: BONS, corps: { fournisseur: fournisseurId, lignes: corps } }),
-          cle: cleDe(nom),
-          gardable: false,
-        })
-        if (bon) cleFinie(nom)
-        return donnees
-      } catch (e) {
-        if (avant) brouillons.current.set(fournisseurId, avant)
-        else brouillons.current.delete(fournisseurId)
-        throw bon ? { response: e.response, message: e.message, ancien: bon.reference } : e
-      }
-    }
-    const promesse = (avant ? avant.promesse.then(ecrireBon) : ecrireBon(null)).then((bon) => { retenir(bon); return bon })
-    brouillons.current.set(fournisseurId, { contenu, promesse })
-    return promesse
-  }
-
-  /* Envoyés ou gardés, les articles sortent de l'adresse : un retour sur la page ne les commande pas deux fois. */
+  /* Envoyés ou écrits sur un bon, les articles sortent de l'adresse : un retour sur la page ne les commande pas deux fois. */
   const sortirDeLAdresse = (ids) => { if (ajouts.some((a) => ids.has(a.id))) setAdresse((a) => sansArticles(a, ids), { replace: true }) }
+  const noter = (fournisseurId, bon) => {
+    ecritsRef.current.set(fournisseurId, bon)
+    setEcrits((tous) => ({ ...tous, [fournisseurId]: bon }))
+  }
+  const retenir = (fournisseurId, lignes, bon) => {
+    const carte = groupes.find((g) => g.fournisseur_id === fournisseurId)
+    noter(fournisseurId, { ...bon, fournisseur: fournisseurId, fournisseur_nom: bon.fournisseur_nom ?? carte?.nom })
+    const ids = new Set(lignes.map((l) => l.article.produit_id))
+    setRetenus((r) => [...new Set([...r, ...ajouts.map((a) => a.id).filter((id) => ids.has(id))])])
+    sortirDeLAdresse(ids)
+  }
+
+  const ecrireBon = async (fournisseurId, lignes) => {
+    const connu = ecritsRef.current.get(fournisseurId) ?? bonDe(fournisseurId)
+    const vu = connu && !partis.includes(connu.id) ? connu : null
+    let bon = null
+    let envoye = null
+    try {
+      if (vu) bon = await relireBon(vu.id)
+      else {
+        const chez = (await lireBons()).filter((b) => b.fournisseur === fournisseurId)
+        bon = chez.find((b) => b.statut === 'brouillon' && !partis.includes(b.id)) ?? null
+        envoye = chez.find((b) => b.statut === 'envoye' && lignes.some((l) => parArticle(b).has(l.article.produit_id))) ?? null
+      }
+    } catch {
+      throw { phrase: "Les brouillons n'ont pas pu se lire : rien n'est écrit." }
+    }
+    if (bon && bon.statut !== 'brouillon') {
+      setPartis((p) => [...p, bon.id])
+      ecritsRef.current.delete(fournisseurId)
+      relire()
+      throw { phrase: `Le bon ${bon.reference} n'est plus en brouillon : rien n'est écrit, vérifiez-le avant de commander à nouveau.` }
+    }
+    const porte = parArticle(bon)
+    const voulu = new Map(lignes.map((l) => [l.article.produit_id, Number(l.q)]))
+    if (bon && !vu && [...voulu].some(([id, q]) => porte.has(id) && porte.get(id) !== q)) {
+      noter(fournisseurId, bon)
+      throw { phrase: `Un brouillon ${bon.reference} existe déjà pour ce fournisseur : la carte le montre, relisez avant de recommencer.` }
+    }
+    /* Jamais un second bon pour les mêmes articles sans le dire : le geste se refait en connaissance de cause. */
+    if (!bon && envoye && !signales.current.has(envoye.id)) {
+      signales.current.add(envoye.id)
+      throw { phrase: `Le bon ${envoye.reference}, envoyé et pas encore reçu, porte déjà un de ces articles. Recommencez pour commander quand même.` }
+    }
+    const contenu = contenuDe(fournisseurId, lignes)
+    const neuve = (l) => ({ produit: l.article.produit_id, quantite: Number(l.q), ...(l.prix !== null ? { prix_achat_unitaire: l.prix } : {}) })
+    const carte = groupes.find((g) => g.fournisseur_id === fournisseurId)
+    /* Retirées : seulement les lignes que la carte montrait et qu'on a mises à 0. */
+    const montrees = parArticle(vu)
+    const retirees = new Set((carte?.articles ?? []).map((a) => a.produit_id).filter((id) => montrees.has(id) && !voulu.has(id)))
+    let corps = null
+    if (bon) {
+      const faits = new Set()
+      let change = false
+      corps = []
+      for (const x of bon.lignes ?? []) {
+        const q = voulu.get(x.produit)
+        if (q === undefined) {
+          if (retirees.has(x.produit)) change = true
+          else corps.push({ id: x.id, produit: x.produit, quantite: x.quantite })
+        } else if (porte.get(x.produit) === q) {
+          faits.add(x.produit)
+          corps.push({ id: x.id, produit: x.produit, quantite: toNumber(x.quantite) })
+        } else if (!faits.has(x.produit)) {
+          faits.add(x.produit)
+          change = true
+          /* Une ligne déjà écrite garde son prix. */
+          corps.push({ id: x.id, produit: x.produit, quantite: q })
+        } else change = true
+      }
+      const neuves = lignes.filter((l) => !porte.has(l.article.produit_id))
+      corps.push(...neuves.map(neuve))
+      if (!change && neuves.length === 0) return bon
+    }
+    const nom = bon ? `maj:${bon.id}:${contenu}` : `bon:${contenu}`
+    try {
+      const { donnees } = await envoyer({
+        titre: 'Commande en brouillon',
+        ...(bon ? { methode: 'patch', url: `${BONS}${bon.id}/`, corps: { lignes: corps } } : { url: BONS, corps: { fournisseur: fournisseurId, lignes: lignes.map(neuve) } }),
+        cle: cleDe(nom),
+        gardable: false,
+      })
+      cleFinie(nom)
+      return donnees
+    } catch (e) {
+      throw bon ? { response: e.response, message: e.message, ancien: bon.reference } : e
+    }
+  }
+  const creer = (fournisseurId, lignes) => {
+    const suite = (file.current.get(fournisseurId) ?? Promise.resolve()).catch(() => {})
+      .then(() => ecrireBon(fournisseurId, lignes))
+      .then((bon) => { retenir(fournisseurId, lignes, bon); return bon })
+    file.current.set(fournisseurId, suite)
+    return suite
+  }
+
+  /* Relu pour l'envoi : la carte suit ce que le bon porte vraiment. */
+  const relirePour = (groupe, id) => relireBon(id).then((bon) => {
+    if (bon.statut === 'brouillon') noter(groupe.fournisseur_id, { fournisseur: groupe.fournisseur_id, fournisseur_nom: groupe.nom, ...bon })
+    return bon
+  })
+
   const garder = async (g, lignes) => {
     figer(lignes)
     await creer(g.fournisseur_id, lignes)
-    sortirDeLAdresse(new Set(lignes.map((l) => l.article.produit_id)))
     relire()
   }
   /* Parties : ces quantités ne sont plus à l'écran, qui suit de nouveau le serveur. */
   const partie = (fournisseurId, lignes) => {
     const ids = new Set(lignes.map((l) => l.article.produit_id))
-    brouillons.current.delete(fournisseurId)
-    cleFinie(`bon:${contenuDe(fournisseurId, lignes)}`)
-    setGardes((tous) => Object.fromEntries(Object.entries(tous).filter(([f]) => f !== String(fournisseurId))))
+    const bon = ecritsRef.current.get(fournisseurId)
+    ecritsRef.current.delete(fournisseurId)
+    file.current.delete(fournisseurId)
+    if (bon) setPartis((p) => [...p, bon.id])
+    setEcrits((tous) => Object.fromEntries(Object.entries(tous).filter(([f]) => f !== String(fournisseurId))))
+    setIncertains((tous) => Object.fromEntries(Object.entries(tous).filter(([f]) => f !== String(fournisseurId))))
+    setRetenus((r) => r.filter((id) => !ids.has(id)))
     setQuantites((q) => Object.fromEntries(Object.entries(q).filter(([id]) => !ids.has(Number(id)))))
     sortirDeLAdresse(ids)
   }
@@ -227,13 +300,12 @@ export default function Achats() {
           <p className="st-etat">Rien à commander.{prochaine ? ` Prochaine livraison : ${jour(prochaine.date_prevue, { auj })}, ${prochaine.fournisseur}.` : ''}</p>
         )}
         {introuvables.map((a) => <p key={a.id} className="st-achats__avis" role="alert">Article n° {a.id} introuvable ou illisible : il n’est pas ajouté.</p>)}
-        {enBrouillon.map(([id, g]) => (
-          <p key={id} className="st-achats__avis" role="status">Brouillon gardé pour {g.nom} : <Link to={`/stock/bons-commande-fournisseur?ref=${g.reference}`}>{g.reference}</Link></p>
+        {brouillonsOuverts.map((b) => (
+          <p key={b.id} className="st-achats__avis" role="status">Brouillon gardé pour {b.fournisseur_nom} : <Link to={`/stock/bons-commande-fournisseur?ref=${b.reference}`}>{b.reference}</Link></p>
         ))}
         {groupes.map((g, i) => (
           <APreparer key={g.fournisseur_id ?? 'aucun'} groupe={g} quantites={choisies} details={details} voitPrix={voitPrix} prixBrouillon={prixBrouillon}
             principal={i === 0 && !relu} commander={Boolean(droits.commander)} auj={auj}
-            enAttente={enBrouillon.some(([f, b]) => f === String(g.fournisseur_id) && !b.ici && !bons.donnees) ? gardes[g.fournisseur_id].reference : null}
             onQuantite={(id, v) => setQuantites((q) => ({ ...q, [id]: v }))}
             onRelire={(groupe, lignes) => { figer(lignes); setRelu({ groupe, lignes, contenu: contenuDe(groupe.fournisseur_id, lignes) }) }}
             onGarder={(lignes) => garder(g, lignes)} />
@@ -244,7 +316,9 @@ export default function Achats() {
         {relu ? (
           <Envoi key={relu.contenu} groupe={relu.groupe} lignes={relu.lignes} voitPrix={voitPrix} envoyer={envoyer} cleDe={cleDe}
             fiches={fournisseurs} contact={contacts.find((f) => f.id === relu.groupe.fournisseur_id) ?? null}
-            creer={(lignes) => creer(relu.groupe.fournisseur_id, lignes)}
+            creer={(lignes) => creer(relu.groupe.fournisseur_id, lignes)} relireBon={(id) => relirePour(relu.groupe, id)}
+            incertain={incertains[relu.groupe.fournisseur_id] ?? null}
+            onIncertain={(bon) => setIncertains((tous) => ({ ...tous, [relu.groupe.fournisseur_id]: bon }))}
             onPartie={() => partie(relu.groupe.fournisseur_id, relu.lignes)}
             onFermer={(change) => { setRelu(null); if (change) relire() }} />
         ) : (

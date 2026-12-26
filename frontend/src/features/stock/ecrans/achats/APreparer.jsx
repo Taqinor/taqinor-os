@@ -42,7 +42,7 @@ function Ligne({ article, q, prix, chantiers, onQuantite, voitPrix }) {
   )
 }
 
-export default function APreparer({ groupe, quantites, onQuantite, details, voitPrix, principal, commander, auj, prixBrouillon, enAttente, onRelire, onGarder }) {
+export default function APreparer({ groupe, quantites, onQuantite, details, voitPrix, principal, commander, auj, prixBrouillon, onRelire, onGarder }) {
   const [etat, setEtat] = useState(null)
   const verrou = useRef(false)
   const id = groupe.fournisseur_id
@@ -98,17 +98,16 @@ export default function APreparer({ groupe, quantites, onQuantite, details, voit
       {sansContact && <p className="st-achats__avis">Ni courriel ni téléphone pour ce fournisseur.</p>}
       {dejaBrouillon.length > 0 && <p className="st-achats__avis">{compte(dejaBrouillon.length, 'article')} déjà dans un brouillon.</p>}
       {etat?.erreur && <p className="st-achats__avis" data-ton="manque" role="alert">Brouillon pas gardé : {etat.erreur}</p>}
-      {enAttente && <p className="st-achats__avis" role="status">Le brouillon {enAttente} n&apos;est pas encore relu : rien ne part avant.</p>}
       <span className="st-achats__ressort" />
       {commander && (id == null
         ? <Link className="st-bouton st-bouton--contour st-achats__garder" to={`/stock/produits/${groupe.articles[0].produit_id}`}>Choisir un fournisseur</Link>
         : (
           <div className="st-achats__gestes">
             <button type="button" className={`st-bouton st-achats__envoyer ${principal ? 'st-bouton--or' : 'st-achats__second'}`}
-              disabled={retenues.length === 0 || etat?.encours || Boolean(enAttente)} onClick={() => onRelire(groupe, retenues)}>
+              disabled={retenues.length === 0 || etat?.encours} onClick={() => onRelire(groupe, retenues)}>
               {principal && resume ? `Relire et envoyer : ${resume}` : 'Relire et envoyer'}
             </button>
-            <button type="button" className="st-bouton st-achats__garder" disabled={retenues.length === 0 || etat?.encours || garde || Boolean(enAttente)} onClick={garder}>Garder en brouillon</button>
+            <button type="button" className="st-bouton st-achats__garder" disabled={retenues.length === 0 || etat?.encours || garde} onClick={garder}>Garder en brouillon</button>
           </div>
         ))}
     </article>
