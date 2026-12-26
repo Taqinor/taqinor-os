@@ -43,6 +43,7 @@ from ..services import enregistrer_reverification, lever_reserve_chantier
 from .. import field_services, journee_terrain
 from .. import field_capture
 from .. import field_sync, nom_client, selectors_recette
+from ..calendrier_interventions import colonnes_du_calendrier
 from . import _openapi as oa, intervention_liens, livraison  # APUB6 : mixin hors fichier-mur (C20)
 from ..serializers import PhotoAnnotationSerializer
 
@@ -2329,8 +2330,6 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         techniciens avec leurs interventions prévues sur la plage. Les
         interventions sans technicien d'une équipe nommée ont la colonne de LEUR
         équipe (`equipe` du groupe) ; `non_assigne` : ni technicien ni équipe."""
-        from django.contrib.auth import get_user_model
-        User = get_user_model()
         params = request.query_params
         date_from = date_ou_400(params.get('date_from'), 'date_from')
         date_to = date_ou_400(params.get('date_to'), 'date_to')
@@ -2351,51 +2350,15 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
             'technicien', 'equipe_ref', 'installation', 'installation__client',
             'installation__lead', 'camionnette',
         ).order_by('date_prevue', 'id')  # prefetch_related(dispatch) déjà posé par get_queryset
-        # Regrouper par technicien
-        from collections import defaultdict
-        by_tech, equipes = defaultdict(list), {}
-        for interv in qs:
-            key = interv.technicien_id or 'non_assigne'
-            # Delta 9 (D5) — la pose d'une équipe nommée tombait sous « Non assigné ».
-            if interv.technicien_id is None and interv.equipe_ref_id is not None:
-                key = ('equipe', interv.equipe_ref_id)
-                equipes[key] = {'id': interv.equipe_ref_id, 'nom': interv.equipe_ref.nom}
-            by_tech[key].append(interv)
-        # XFSM4 — au sein d'un même technicien, priorité (urgente d'abord)
-        # PUIS date (le regroupement ci-dessus est déjà trié par date).
-        from datetime import date as _date
-        for intervs in by_tech.values():
-            intervs.sort(key=lambda iv: (
-                self._PRIORITE_RANG.get(iv.priorite, 2),
-                iv.date_prevue or _date.min))
-        result = []
-        # Techniciens assignés
-        tech_ids = [k for k in by_tech if k != 'non_assigne' and k not in equipes]
-        techs = {u.id: u for u in User.objects.filter(id__in=tech_ids)}  # vide : aucune requête
+        colonnes = colonnes_du_calendrier(qs, self._PRIORITE_RANG)
         # ``ecritures`` par carte, comme la liste : une carte que la route refuserait ne se glisse pas.
         ecritures = intervention_liens.ecritures_des_interventions(
-            [iv for intervs in by_tech.values() for iv in intervs], request.user)
-        for tech_id, intervs in by_tech.items():
-            if tech_id == 'non_assigne':
-                tech_data = {'id': None, 'nom': 'Non assigné'}
-            elif tech_id in equipes:
-                tech_data = {'id': None, 'nom': equipes[tech_id]['nom']}
-            else:
-                u = techs.get(tech_id)
-                tech_data = {
-                    'id': tech_id,
-                    'nom': nom_client.nom_personne(u) or str(tech_id),
-                }
-            result.append({
-                'technicien': tech_data,
-                'equipe': equipes.get(tech_id),
-                'interventions': [{**ligne, 'ecritures': ecritures[ligne['id']]} for ligne in InterventionSerializer(
-                    intervs, many=True, context={'request': request}).data],
-            })
-        # Trier : techniciens assignés d'abord (par nom), puis équipes, puis non assigné
-        result.sort(key=lambda x: (x['technicien']['id'] is None, x['equipe'] is None,
-                                   x['technicien'].get('nom', '')))
-        return Response(result)
+            [iv for _tech, _equipe, siennes in colonnes for iv in siennes], request.user)
+        return Response([{
+            'technicien': technicien, 'equipe': equipe,
+            'interventions': [{**ligne, 'ecritures': ecritures[ligne['id']]} for ligne in InterventionSerializer(
+                siennes, many=True, context={'request': request}).data],
+        } for technicien, equipe, siennes in colonnes])
 
     # ── FG69 — signature client sur compte-rendu ─────────────────────────────
     @oa.extend_schema(
