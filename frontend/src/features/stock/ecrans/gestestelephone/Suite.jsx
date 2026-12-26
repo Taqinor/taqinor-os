@@ -9,7 +9,7 @@ export function Depassement({ geste, verbe }) {
   const { suite } = geste
   if (suite?.type !== 'depasse') return null
   return (
-    <Volet titre="Plus que le disponible" onFermer={geste.fermer}>
+    <Volet titre={verbe === 'Rendre' ? 'Plus que ce qui reste à rendre' : 'Plus que le disponible'} onFermer={geste.fermer}>
       {suite.phrases.map((p) => <p key={p} className="st-volet__phrase">{p}</p>)}
       <button type="button" className="st-bouton st-bouton--or" disabled={geste.occupe} onClick={geste.forcer}>{verbe} quand même</button>
     </Volet>
@@ -42,27 +42,29 @@ export function ChoixChantier({ geste }) {
 }
 
 /* Gardé n'est pas compté : ni « chargée » ni « rendu » tant que le serveur n'a pas répondu. */
-function useGarde(cles, titre) {
+function useGarde({ cles, type }, titre) {
   const { gardes, refuses } = useEnvois()
-  if (refuses.some((r) => cles.includes(r.cle))) return ['Envoi refusé', 'Pas compté : voyez la raison plus haut.']
-  if (gardes.some((g) => cles.includes(g.cle))) return [titre, 'Gardé sur le téléphone : il partira au retour du réseau.']
+  const annule = type === 'annulation'
+  if (refuses.some((r) => cles.includes(r.cle))) return [annule ? 'Annulation refusée' : 'Envoi refusé', annule ? 'Rien n’est annulé : voyez la raison plus haut.' : 'Pas compté : voyez la raison plus haut.', 'alerte']
+  if (gardes.some((g) => cles.includes(g.cle))) return [annule ? 'Annulation gardée' : titre, annule ? 'Pas encore annulé : l’annulation partira au retour du réseau.' : 'Gardé sur le téléphone : il partira au retour du réseau.']
+  if (annule) return ['Annulé', null, 'coche']
   return ['Plus rien en attente', 'La liste dit ce qui est compté.']
 }
 
 export default function Suite(props) {
-  return props.geste.suite.type === 'garde' ? <Gardee {...props} /> : <Fin {...props} />
+  return props.geste.suite.cles?.length ? <Gardee {...props} /> : <Fin {...props} />
 }
 function Gardee(props) {
-  const [titre, phrase] = useGarde(props.geste.suite.cles, props.titreGarde)
-  return <Fin {...props} titre={titre} phrase={phrase} />
+  const [titre, phrase, icone] = useGarde(props.geste.suite, props.titreGarde)
+  return <Fin {...props} titre={titre} phrase={phrase} icone={icone} />
 }
 
-function Fin({ geste, titre, phrase = null, children, onSuite }) {
+function Fin({ geste, titre, phrase = null, icone, children, onSuite }) {
   const { suite } = geste
   return (
     <div className="st-fait">
       <p className="st-fait__titre" role="status">
-        <Icone nom={suite.type === 'fait' ? 'coche' : 'nuage'} taille={28} trait={2.4} />
+        <Icone nom={icone ?? (['fait', 'annule'].includes(suite.type) ? 'coche' : 'nuage')} taille={28} trait={2.4} />
         <strong>{suite.type === 'annule' ? 'Annulé' : titre}</strong>
       </p>
       {phrase && <p>{phrase}</p>}

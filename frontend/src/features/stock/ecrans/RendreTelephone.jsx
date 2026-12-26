@@ -47,7 +47,7 @@ function Retour({ chantier, reserve, retour }) {
   const bloque = choisies.length || !dites.length ? null
     : dites.some((l) => geste.faits.has(l.id)) ? 'Déjà fait, en attente d’envoi' : 'Envoi refusé : voyez plus haut'
   const interdit = donnees && donnees.auj.droits?.charger !== true
-  const fini = ['fait', 'garde', 'annule'].includes(geste.suite?.type)
+  const fini = ['fait', 'garde', 'annule', 'annulation'].includes(geste.suite?.type)
   const phrase = choisies.length
     ? `${liste(choisies.map((l) => enMots(l, valeur(l))))} ${choisies.length === 1 && valeur(choisies[0]) < 2 ? 'revient' : 'reviennent'} au dépôt.`
     : 'Rien n’est encore choisi.'
