@@ -303,12 +303,10 @@ function ConfirmationDate({ confirmation, onRepondre }) {
               <Icone taille={18} trait={2.4} d="M20 6L9 17l-5-5" />
               {envoi ? 'Envoi…' : (
                 <span className="ch-suivi__confirmer-texte">
-                  {/* « Cette date » est celle que la carte écrit juste au-dessus ; après une autre date
-                      proposée il y en a deux : le bouton nomme celle qu'il garde. */}
-                  {c.etat !== 'autre_date_proposee' ? 'Confirmer cette date' : (<>
-                    <span>Garder la pose</span>{' '}
-                    {dateCourte(c.date) && <span>du {dateCourte(c.date)}</span>}
-                  </>)}
+                  {/* ACHT2024 — le bouton nomme la pose qu'il confirme : la carte peut écrire juste
+                      au-dessus une autre date (raccordement, date proposée). Jamais « cette date ». */}
+                  <span>{c.etat === 'autre_date_proposee' ? 'Garder la pose' : 'Confirmer la pose'}</span>{' '}
+                  {dateCourte(c.date) && <span>du {dateCourte(c.date)}</span>}
                 </span>
               )}
             </button>
