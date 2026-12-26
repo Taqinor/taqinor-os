@@ -2,17 +2,44 @@ import { useMemo, useState } from 'react'
 import { useSelector } from 'react-redux'
 import importApi from '../../../../api/importApi'
 import { frenchError } from '../../../../lib/frenchError'
-import { useVoitPrixAchat } from '../../useVoitPrixAchat'
-import { analyser, colonnesDe, fichierCorrige, lireTableur } from './fichier'
+import { analyser, colonnesDe, fichierCorrige, fichierDepuis, lireTableur } from './fichier'
 
 /* Démarrage guidé, étape 1 : le fichier choisi, ses corrections, puis l'écriture par l'import existant.
    Le brouillon est gardé sur cet appareil, par compte, pour reprendre où l'on s'est arrêté. */
 const relu = (cle) => { try { return JSON.parse(localStorage.getItem(cle)) } catch { return null } }
 
+/* Ce qui reste sur l'appareil : les seules colonnes reprises, et JAMAIS un prix d'achat (colonne non reconnue et
+   corrections comprises), quel que soit le droit. */
+function aGarder(b) {
+  const gardees = new Set(Object.entries(b.colonnes).filter(([champ]) => champ !== 'prix_achat').map(([, i]) => i))
+  const achat = b.colonnes.prix_achat
+  const corrections = Object.fromEntries(Object.entries(b.corrections).map(([n, c]) => [n, Object.fromEntries(Object.entries(c).filter(([champ]) => champ !== 'prix_achat'))]))
+  return {
+    ...b,
+    corrections,
+    lignes: b.lignes.map((l) => l.map((c, i) => (gardees.has(i) ? c : ''))),
+    achatRetire: b.achatRetire || (achat !== undefined && b.lignes.some((l) => String(l[achat] ?? '').trim())),
+  }
+}
+
+/* L'aperçu ne détaille que 200 lignes : on lui redonne la suite jusqu'à ce que tout soit jugé. */
+async function apercu(fichier, tableur) {
+  const { data } = await importApi.dryRun(fichier, 'products', { mode: 'creer' })
+  const conflits = [...(data.conflits || [])]
+  let suite = data
+  let debut = 0
+  while (suite.conflits_tronques && suite.conflits?.length) {
+    debut += suite.conflits.at(-1).ligne
+    const reste = fichierDepuis(tableur, debut, 'suite')
+    suite = (await importApi.dryRun(reste, 'products', { mode: 'creer' })).data
+    conflits.push(...(suite.conflits || []).map((c) => ({ ...c, ligne: c.ligne + debut })))
+  }
+  return { ...data, conflits }
+}
+
 export default function useImport() {
   const compte = useSelector((s) => s.auth?.user?.id ?? s.auth?.user?.username ?? s.auth?.username ?? 'moi')
-  const voitPrix = useVoitPrixAchat()
-  const cle = `stock.demarrage.${compte}`
+  const cle = `stock:demarrage:${compte}`
   const [brouillon, setBrouillon] = useState(() => relu(cle))
   const [bilan, setBilan] = useState(null)
   const [erreur, setErreur] = useState(null)
@@ -22,9 +49,7 @@ export default function useImport() {
     setBrouillon(b)
     try {
       if (!b) return localStorage.removeItem(cle)
-      const prix = voitPrix ? undefined : b.colonnes.prix_achat
-      const lignes = prix === undefined ? b.lignes : b.lignes.map((l) => l.map((c, i) => (i === prix ? '' : c)))
-      localStorage.setItem(cle, JSON.stringify({ ...b, lignes }))
+      localStorage.setItem(cle, JSON.stringify(aGarder(b)))
     } catch { /* appareil sans place : le brouillon reste à l'écran */ }
     return undefined
   }
@@ -33,14 +58,16 @@ export default function useImport() {
     if (!fichier) return
     setOccupe(true); setErreur(null); setBilan(null)
     try {
-      const { data } = await importApi.dryRun(fichier, 'products', { mode: 'creer' })
-      const { entetes, lignes } = await lireTableur(fichier)
+      const tableur = await lireTableur(fichier)
+      const data = await apercu(fichier, tableur)
+      const { entetes, lignes } = tableur
       const colonnes = colonnesDe(entetes, data.mapping)
       if (colonnes.nom === undefined) setErreur("La colonne du nom n'a pas été reconnue. Nommez-la « nom » dans votre fichier.")
       else {
         garder({
+          vides: lignes.flatMap((l, i) => (l.some((c) => String(c).trim()) ? [] : [i + 1])),
           nom: fichier.name.replace(/\.(csv|xlsx)$/i, ''), lu: new Date().toISOString(), entetes, lignes, colonnes,
-          laissees: data.non_mappees || [], conflits: data.conflits || [], corrections: {}, ecartees: [],
+          laissees: data.non_mappees || [], conflits: data.conflits, corrections: {}, ecartees: [], faites: [], refus: {}, ecrits: 0, deja: 0,
         })
       }
     } catch (e) {
@@ -50,7 +77,7 @@ export default function useImport() {
   }
 
   const lignes = useMemo(() => (brouillon ? analyser(brouillon) : []), [brouillon])
-  const pretes = lignes.filter((l) => !l.blocage && !l.ecartee)
+  const pretes = lignes.filter((l) => !l.blocage && !l.ecartee && !l.faite)
   const bloquees = lignes.filter((l) => l.blocage)
 
   const corriger = (n, champ, valeur) => garder({
@@ -63,13 +90,23 @@ export default function useImport() {
     try {
       const { data } = await importApi.commit(fichierCorrige(brouillon, pretes, brouillon.nom), 'products', { mode: 'creer' })
       // Les numéros rendus par le serveur sont ceux du fichier envoyé : on revient à ceux du tableur d'origine.
+      const ecartes = (data.skipped || []).map((s) => ({ ...s, ligne: pretes[s.ligne - 1]?.n ?? s.ligne }))
+      const deja = ecartes.filter((s) => /^doublon/.test(s.raison))
+      const refusees = ecartes.filter((s) => !/^doublon/.test(s.raison))
+      const refus = { ...brouillon.refus, ...Object.fromEntries(refusees.map((s) => [s.ligne, s.raison])) }
+      const faites = [...brouillon.faites, ...pretes.map((l) => l.n).filter((n) => !refus[n])]
+      const restees = bloquees.length + refusees.length
       setBilan({
-        ecrits: data.created, lus: lignes.length, restees: bloquees.length,
-        refusees: (data.skipped || []).map((s) => ({ ...s, ligne: pretes[s.ligne - 1]?.n ?? s.ligne })),
+        ecrits: data.created, deja: deja.length, restees,
+        memes: brouillon.ecartees.filter((n) => !brouillon.refus[n]).length, refusees,
       })
-      garder(null)
+      // Les lignes laissées « pour plus tard » restent ; sans elles, le brouillon est terminé.
+      garder(restees ? { ...brouillon, faites, refus, ecrits: brouillon.ecrits + data.created, deja: brouillon.deja + deja.length } : null)
     } catch (e) {
-      setErreur(frenchError(e, "Rien n'a été écrit : le serveur n'a pas répondu."))
+      // Sans réponse (ou passerelle en panne), l'écriture a pu aboutir : on ne dit pas le contraire.
+      setErreur(!e?.response || e.response.status >= 500
+        ? "La réponse n'est pas arrivée : l'écriture a peut-être eu lieu. Vous pouvez relancer : un article déjà au catalogue n'est pas recréé."
+        : frenchError(e, "Rien n'a été écrit."))
     }
     setOccupe(false)
   }

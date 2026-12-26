@@ -1,11 +1,11 @@
 // Démarrage guidé, premier jour (lundi 2 novembre, 15:12) : un tableur de 64 lignes, 61 prêtes, 3 à corriger.
-const ENTETES = ['nom', 'référence', 'marque', 'quantité', "prix d'achat", 'rayon']
+const ENTETES = ['nom', 'référence', 'marque', 'quantité', 'prix_achat', 'rayon']
 const TETE = [['Panneau Jinko Tiger Neo 710 Wc', 'PAN-JK-710', 'Jinko', '160'], ['Variateur VEICHI 5,5 kW', 'VAR-VE-55', 'VEICHI', '2'],
   ['Onduleur hybride Deye 12 kW', 'OND-DY-12K', 'Deye', '4'], ['Batterie Dyness 5,12 kWh', 'BAT-DN-5K', 'Dyness', '10'], ['Rail aluminium 4,20 m', 'STR-R42', '', '240']]
 const BLOQUEES = { 18: ['Câble solaire 6 mm² noir', 'CAB-6N', '', '900 m'], 41: ['Rail aluminium 3,30 m', 'STR-R42', '', '80'], 52: ['', 'FIX-VIS-8', '', '500'] }
 const LIGNES = Array.from({ length: 64 }, (_, i) => BLOQUEES[i + 1] || TETE[i] || [`Accessoire de pose ${i + 1}`, `ACC-${i + 1}`, '', '12'])
 const CSV = [ENTETES, ...LIGNES.map((l) => [...l, '100', 'B'])].map((l) => l.join(';')).join('\n')
-const MAPPING = { nom: 'nom', 'référence': 'sku', marque: 'marque', 'quantité': 'quantite_stock', "prix d'achat": 'prix_achat' }
+const MAPPING = { nom: 'nom', 'référence': 'sku', marque: 'marque', 'quantité': 'quantite_stock', prix_achat: 'prix_achat' }
 
 export default {
   url: '/stock/demarrage',

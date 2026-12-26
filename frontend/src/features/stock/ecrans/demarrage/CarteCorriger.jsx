@@ -28,15 +28,16 @@ function Quantite({ ligne, corriger }) {
 }
 
 function Blocage({ ligne }) {
-  const { sorte, autre, champ } = ligne.blocage
+  const { sorte, autre, champ, par, raison } = ligne.blocage
   if (sorte === 'nom') return <span>Le nom manque.{ligne.sku && ` Référence : ${ligne.sku}.`}</span>
   if (sorte === 'quantite') return <span>Quantité écrite « {ligne.quantite_stock} » : il faut un nombre seul.</span>
   if (sorte === 'prix') return <span>Le {CHAMPS[champ]} n&apos;est pas un nombre.</span>
+  if (sorte === 'refus') return <span>Refusée à l&apos;écriture : {raison}.</span>
   return (
     <span className="dm-doublon">
       <Icone nom="alerte" taille={14} />
-      <span>{sorte === 'catalogue' ? 'Déjà au catalogue : même référence ou même nom.'
-        : `Doublon : même référence que la ligne ${autre}${ligne.sku ? `, ${ligne.sku}` : ''}.`}</span>
+      <span>{sorte === 'catalogue' ? `Déjà au catalogue (même ${par}). La quantité du tableur ne sera pas ajoutée.`
+        : `Doublon : même ${par} que la ligne ${autre}${ligne.sku ? `, ${ligne.sku}` : ''}.`}</span>
     </span>
   )
 }
@@ -45,6 +46,7 @@ function Correction({ ligne, corriger, ecarter }) {
   const { sorte, champ } = ligne.blocage
   if (sorte === 'quantite') return <Quantite ligne={ligne} corriger={corriger} />
   if (sorte === 'nom') return <Saisie className="dm-long" libelle="Écrire le nom" onValider={(v) => corriger(ligne.n, 'nom', v)} />
+  if (sorte === 'refus') return <button type="button" className="st-bouton dm-contour" onClick={() => ecarter(ligne.n)}>Écarter</button>
   if (sorte === 'prix') return <Saisie libelle={`Récrire le ${CHAMPS[champ]}`} inputMode="decimal" onValider={(v) => corriger(ligne.n, champ, v)} />
   return (
     <>

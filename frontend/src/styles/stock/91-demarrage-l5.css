@@ -30,6 +30,7 @@
 .stock-l5[data-forme='telephone'] .dm-droite { margin: 0; padding: 0; }
 .stock-l5 .dm-doux { background: var(--st-surface-2); padding: 0 18px; }
 
+.stock-l5 .dm :is(.dm-fichier, .dm-valider) { border-radius: 22px; }
 .stock-l5 .dm-fichier { flex: none; min-height: 132px; display: flex; align-items: center; padding: 20px; }
 .stock-l5 .dm-fichier__nom { flex: 0 1 300px; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
 .stock-l5 .dm-rangee { display: flex; align-items: center; gap: 10px; max-width: 100%; font-size: 14px; line-height: 22px; }
@@ -40,9 +41,9 @@
 .stock-l5 .dm-chiffres p { width: 96px; display: flex; flex-direction: column; align-items: center; }
 .stock-l5 .dm-chiffres b { font-size: 20px; line-height: 30px; letter-spacing: -0.02em; }
 .stock-l5 .dm-chiffres span { display: flex; align-items: center; gap: 5px; margin-top: 2px; font-size: 13px; font-weight: 600; line-height: 18px; }
-.stock-l5 .dm-ok span { color: var(--st-ok); }
-.stock-l5 .dm-manque span { color: var(--st-manque); }
-.stock-l5 .dm-colonnes { position: relative; flex: 0 1 260px; min-width: 120px; padding-left: 20px; font-size: 13px; line-height: 18px; color: var(--st-texte-2); }
+.stock-l5 .dm-ok :is(b, span) { color: var(--st-ok); }
+.stock-l5 .dm-manque :is(b, span) { color: var(--st-manque); }
+.stock-l5 .dm-colonnes { position: relative; flex: 0 1 280px; min-width: 120px; padding-left: 20px; font-size: 13px; line-height: 18px; color: var(--st-texte-2); }
 .stock-l5 .dm-colonnes > span { display: block; }
 .stock-l5 .dm-colonnes button {
   min-width: 44px; height: 44px; margin: -4px 0 -12px; padding: 0 12px 0 0; border: 0; background: transparent; text-align: left;
@@ -71,6 +72,7 @@
 .stock-l5 .dm-corriger li > b { font-size: 14px; }
 .stock-l5 .dm-article { min-width: 0; display: flex; align-items: center; gap: 10px; padding-right: 12px; font-size: 14px; line-height: 20px; }
 .stock-l5 .dm-article strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--st-texte); }
+.stock-l5 .dm-article em { font-weight: 700; }
 .stock-l5 .dm-sansnom { flex: none; box-sizing: border-box; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border: 1.5px dashed rgb(170 177 200); border-radius: 9px; color: var(--st-texte-3); }
 .stock-l5 .dm-blocage { min-width: 0; padding-right: 20px; font-size: 13px; line-height: 18px; color: var(--st-texte-2); }
 .stock-l5 .dm-doublon { display: flex; gap: 8px; font-weight: 600; color: var(--st-manque); }

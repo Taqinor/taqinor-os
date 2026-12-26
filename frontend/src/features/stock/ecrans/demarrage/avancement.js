@@ -5,9 +5,13 @@ const PAS = ['non', 'Pas commencé']
 
 export default function etapes({ brouillon, bilan, comptage, lieux, compteurs }) {
   const articles = compteurs?.total
-  const un = brouillon ? [['encours', 'En cours'], `${compte(brouillon.lignes.length, 'article lu', 'articles lus')}, rien n'est encore écrit.`]
-    : bilan ? [['fait', 'Fait'], `${compte(bilan.ecrits, 'article écrit', 'articles écrits')}.`]
-      : [articles > 0 ? ['fait', compte(articles, 'article')] : articles === 0 ? PAS : null, 'Votre tableur : noms, références, quantités.']
+  const ecrits = (n, deja) => (!n && deja ? compte(deja, 'article déjà au catalogue', 'articles déjà au catalogue')
+    : compte(n, 'article écrit', 'articles écrits'))
+  let un
+  if (brouillon?.faites?.length) un = [['encours', 'En cours'], `${ecrits(brouillon.ecrits, brouillon.deja)}, des lignes restent à corriger.`]
+  else if (brouillon) un = [['encours', 'En cours'], `${compte(brouillon.lignes.length - brouillon.vides.length, 'article lu', 'articles lus')}, rien n'est encore écrit.`]
+  else if (bilan) un = [['fait', 'Fait'], `${ecrits(bilan.ecrits, bilan.deja)}.`]
+  else un = [articles > 0 ? ['fait', compte(articles, 'article')] : articles === 0 ? PAS : null, 'Votre tableur : noms, références, quantités.']
   let deux = null
   if (lieux) deux = lieux.length > 1 ? ['fait', compte(lieux.length, 'lieu', 'lieux')] : PAS
   let trois = null

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useCanCreateProduit } from '../../../hooks/useHasPermission'
+import { useVoitPrixAchat } from '../useVoitPrixAchat'
 import { SousTitre, TitreBandeau } from '../coque/Bandeau'
 import { lectures } from '../commun/api'
 import { compte, heure } from '../commun/mots'
@@ -16,10 +17,14 @@ import useImport from './demarrage/useImport'
 const dateLongue = () => new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Africa/Casablanca' })
 
 function Bilan({ bilan }) {
+  const deja = compte(bilan.deja, 'article déjà au catalogue', 'articles déjà au catalogue')
+  const seulementDeja = !bilan.ecrits && bilan.deja > 0
   return (
     <section className="st-carte dm-bilan" role="status">
-      <h2>{compte(bilan.ecrits, 'article écrit', 'articles écrits')}</h2>
-      {bilan.restees > 0 && <p>{compte(bilan.restees, 'ligne laissée de côté', 'lignes laissées de côté')} : elles ne sont pas au catalogue.</p>}
+      <h2>{seulementDeja ? deja : compte(bilan.ecrits, 'article écrit', 'articles écrits')}</h2>
+      {bilan.deja > 0 && <p>{seulementDeja ? 'Rien de nouveau à écrire' : deja} : la quantité du tableur n&apos;a pas été ajoutée.</p>}
+      {bilan.memes > 0 && <p>{compte(bilan.memes, 'ligne écartée', 'lignes écartées')} comme même article : quantité non ajoutée.</p>}
+      {bilan.restees > 0 && <p>{compte(bilan.restees, 'ligne gardée', 'lignes gardées')} pour plus tard : pas au catalogue.</p>}
       {bilan.refusees.length > 0 && (
         <ul>{bilan.refusees.map((r) => <li key={r.ligne}>Ligne {r.ligne} : {r.raison}</li>)}</ul>
       )}
@@ -30,6 +35,7 @@ function Bilan({ bilan }) {
 
 export default function Demarrage() {
   const peutCreer = useCanCreateProduit()
+  const voitPrix = useVoitPrixAchat()
   const aller = useNavigate()
   const [tout, voirTout] = useState(false)
   const { donnees: auj } = useLecture(lectures.aujourdhui)
@@ -55,9 +61,14 @@ export default function Demarrage() {
             <CarteFichier brouillon={brouillon} lues={lignes.length} pretes={pretes.length} aCorriger={bloquees.length}
               occupe={occupe} choisir={choisir} />
             {erreur && <p className="st-carte dm-erreur" role="alert">{erreur}</p>}
-            {bilan && !brouillon && <Bilan bilan={bilan} />}
+            {bilan && <Bilan bilan={bilan} />}
             {brouillon && (
               <>
+                {brouillon.achatRetire && voitPrix && (
+                  <p className="st-carte dm-erreur">
+                    Les prix d&apos;achat ne sont pas gardés sur cet appareil. Rechoisissez le fichier avant d&apos;écrire pour les reprendre.
+                  </p>
+                )}
                 {!tout && <CarteCorriger lignes={bloquees} corriger={corriger} ecarter={ecarter} />}
                 <CartePrets lignes={pretes} tout={tout} voirTout={voirTout} />
                 <section className="st-carte dm-valider" aria-label="Valider">
