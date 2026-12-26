@@ -7,6 +7,7 @@ import {
 import { appGlyph } from '../../lib/apps/appGlyph'
 // APX22 - accent unique de la famille inventaire (Stock/Magasin/Logistique).
 import { INVENTAIRE_ACCENT_KEY } from './inventaireAccent'
+import CoqueStock from './coque/CoqueStock'
 import { enCoque } from './coque/enCoque'
 
 /* ============================================================================
@@ -35,7 +36,7 @@ const navIcon = (Comp) => createElement(Comp, { size: 17, strokeWidth: 1.75, 'ar
 
 // Stock L5 (26/12/2026) — chaque écran du module est servi dans la coque de la maquette : cinq vues et
 // « Plus » (features/stock/vues.js).
-const coque = enCoque(() => config)
+const coque = enCoque((ecran) => <CoqueStock config={config}>{ecran}</CoqueStock>)
 
 // Pages chargées à la demande (code-splitting préservé — <Suspense> côté routeur).
 const StockList = lazy(() => import('../../pages/stock/StockList').then(coque))
