@@ -195,8 +195,10 @@ def _materiel(bons):
     for b in bons:
         if b['date_commande']:
             n = b['nb_lignes']
+            verbe = ('Commande en préparation (brouillon)' if b['statut'] == 'brouillon'
+                     else 'Matériel commandé')
             yield _entree(f"mat-{b['id']}", 'materiel', b['date_commande'],
-                          f"Matériel commandé : {n} ligne{'s' if n > 1 else ''}",
+                          f"{verbe} : {n} ligne{'s' if n > 1 else ''}",
                           ' · '.join(x for x in (b['reference'], b['fournisseur_nom']) if x))
 
 

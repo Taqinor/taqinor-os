@@ -181,3 +181,13 @@ describe('PretAPoser — point final d’une valeur texte', () => {
     expect(screen.getByText(libelle)).toBeInTheDocument()
   })
 })
+
+describe('ACHT1908 — raison de rester « Signé »', () => {
+  it('se lit sur la carte quand la fiche la sert, rien sinon', () => {
+    const raison = 'Le chantier reste à l’étape « Signé » : bon au brouillon.'
+    const { rerender } = render(<PretAPoser pretAPoser={{ ...exemple, statut_raison: raison }} />)
+    expect(screen.getByText(raison)).toBeInTheDocument()
+    rerender(<PretAPoser pretAPoser={exemple} />)
+    expect(screen.queryByText(raison)).toBeNull()
+  })
+})

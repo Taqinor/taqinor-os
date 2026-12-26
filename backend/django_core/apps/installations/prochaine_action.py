@@ -30,7 +30,11 @@ def preparation_chantier(installation, user):
     chantier : la variante en lot appliquée à une liste d'un élément, donc la
     MÊME définition que la synthèse, le planning et la fiche. La fiche compte
     en plus la réponse du client (``_point_du_client``)."""
-    return preparations_chantiers([installation], user, fiche=True)[installation.pk]
+    from .regles_etape import raison_a_lire
+
+    preparation = preparations_chantiers([installation], user, fiche=True)[installation.pk]
+    preparation['pret_a_poser']['statut_raison'] = raison_a_lire(installation, user)
+    return preparation
 
 
 def preparations_chantiers(installations, user, fiche=False):

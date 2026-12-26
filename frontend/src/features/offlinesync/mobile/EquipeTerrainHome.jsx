@@ -17,6 +17,7 @@ import coreApi from '../../../api/coreApi'
 import { apiErrorMessage } from '../../../lib/apiError'
 import useDroitMetier from '../../sav/useDroitMetier'
 import fetchAllPages from '../../../utils/fetchAllPages'
+import { formatDate } from '../../../lib/format'
 import {
   CardHeader, CardTitle, CardDescription, Spinner, EmptyState,
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
@@ -44,10 +45,14 @@ export default function EquipeTerrainHome() {
   // ACHT1933 — la route exige aussi ce droit ; `peut_redater` (servi par ligne)
   // porte le reste : jamais le Technicien, il faut écrire dans les interventions.
   const assigner = useDroitMetier('technicien_assign')
+  // `GET /users/` n'est ouvert qu'aux paliers Administrateur et Responsable :
+  // ailleurs on ne le lit pas et l'écran montre les interventions servies.
+  const palier = useSelector((s) => s.auth?.role)
+  const voitAnnuaire = palier === 'admin' || palier === 'responsable'
 
   const charger = useCallback(() => {
     const jour = todayIso()
-    fetchAllPages((page, { page_size: pageSize } = {}) =>
+    if (voitAnnuaire) fetchAllPages((page, { page_size: pageSize } = {}) =>
       coreApi.utilisateurs.list({ page, page_size: pageSize }).then((r) => r.data))
       .then((rows) => {
         const list = Array.isArray(rows) ? rows : (rows?.results ?? [])
@@ -63,7 +68,7 @@ export default function EquipeTerrainHome() {
     installationsApi.getConflitsAffectation({ debut: jour, fin: jour })
       .then((r) => setConflits(r.data?.conflits ?? r.data?.results ?? []))
       .catch(() => setConflits(false)) // AERR121 — échec ≠ « aucun »
-  }, [moi])
+  }, [moi, voitAnnuaire])
   const relire = () => { setEquipe(null); setInterventions(null); setConflits([]); charger() }
 
   useEffect(() => {
@@ -74,9 +79,18 @@ export default function EquipeTerrainHome() {
   if (!isMobile) return <Navigate to="/dashboard" replace />
 
   const membreIds = new Set((equipe || []).map((u) => u.id))
-  const duJour = (interventions || []).filter((iv) => membreIds.has(iv.technicien))
-  const nomMembre = (id) => (equipe || []).find((u) => u.id === id)?.username || '—'
-  const peutReaffecter = (iv) => assigner && iv.peut_redater === true
+  const duJour = (interventions || []).filter((iv) => !voitAnnuaire || membreIds.has(iv.technicien))
+  const nomTechnicien = (iv) => (voitAnnuaire
+    ? (equipe || []).find((u) => u.id === iv.technicien)?.username
+    : iv.technicien_nom) || '—'
+  const peutReaffecter = (iv) => voitAnnuaire && assigner && iv.peut_redater === true
+  const lectureEnCours = (voitAnnuaire && equipe === null) || interventions === null
+  const lectureRatee = (voitAnnuaire && equipe === false) || interventions === false
+  const phraseConflit = (c) => [
+    c.ressource_nom,
+    [...new Set((c.interventions ?? []).map((i) => i.chantier).filter(Boolean))].join(', '),
+    formatDate(c.date),
+  ].filter(Boolean).join(' — ')
 
   const reaffecter = async (intervention, technicienId) => {
     setBusyId(intervention.id)
@@ -112,8 +126,7 @@ export default function EquipeTerrainHome() {
           <ul className="flex flex-col divide-y divide-border text-sm">
             {conflits.map((c, i) => (
               <li key={c.id ?? `conflit-${i}`} className="py-2">
-                {c.libelle || c.message
-                  || `${nomMembre(c.technicien)} — ${c.date || todayIso()}`}
+                {c.libelle || c.message || phraseConflit(c)}
               </li>
             ))}
           </ul>
@@ -123,19 +136,20 @@ export default function EquipeTerrainHome() {
 
       <CarteContenu
         entete={(
-          <EnteteCarteBadge icone={Users} titre="Interventions de mon équipe"
-            description="Aujourd'hui, tous techniciens"
+          <EnteteCarteBadge icone={Users}
+            titre={voitAnnuaire ? 'Interventions de mon équipe' : 'Interventions du jour'}
+            description={voitAnnuaire ? "Aujourd'hui, tous techniciens" : "Aujourd'hui"}
             compte={duJour.length} tonCompte="neutral" />
         )}>
-        {equipe === null || interventions === null
+        {lectureEnCours
           ? <Spinner />
-          : equipe === false || interventions === false
+          : lectureRatee
             ? <EchecLecture onRetry={relire} />
           : duJour.length === 0
             ? (
               <EmptyState
                 icon={HardHat}
-                title="Aucune intervention d'équipe aujourd'hui" />
+                title={voitAnnuaire ? "Aucune intervention d'équipe aujourd'hui" : "Aucune intervention aujourd'hui"} />
             )
             : (
               <ul className="flex flex-col divide-y divide-border">
@@ -152,7 +166,7 @@ export default function EquipeTerrainHome() {
                         {iv.client_nom || iv.installation_reference || `Intervention #${iv.id}`}
                       </span>
                       <span className="block text-xs text-muted-foreground">
-                        {nomMembre(iv.technicien)}
+                        {nomTechnicien(iv)}
                         {iv.site_ville ? ` — ${iv.site_ville}` : ''}
                       </span>
                     </button>
@@ -182,13 +196,14 @@ export default function EquipeTerrainHome() {
                     )}
                   </li>
                 ))}
-                {!duJour.some(peutReaffecter) && (
-                  <li className="py-2 text-xs text-muted-foreground">
-                    Vous ne pouvez pas réaffecter : demandez à votre responsable ou au Directeur.
-                  </li>
-                )}
               </ul>
             )}
+        {!lectureEnCours && !lectureRatee && (!voitAnnuaire || duJour.length > 0)
+          && !duJour.some(peutReaffecter) && (
+          <p className="py-2 text-xs text-muted-foreground">
+            Vous ne pouvez pas réaffecter : demandez à votre responsable ou au Directeur.
+          </p>
+        )}
       </CarteContenu>
     </div>
   )

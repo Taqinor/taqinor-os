@@ -25,6 +25,23 @@ def bon_envoye_existe(installation):
                for bon in bcf_du_chantier(installation))
 
 
+def raison_a_lire(installation, user):
+    """ACHT1908 — pourquoi un chantier « Signé » y reste tant que ses bons sont
+    au brouillon, déduit des données ; ``None`` dans tous les autres cas."""
+    from apps.achats.selectors import bcf_du_chantier
+
+    from . import services
+    Statut = installation.Statut
+    if installation.annule or Installation.canonical_statut(installation.statut) != Statut.SIGNE:
+        return None
+    bons = bcf_du_chantier(installation)
+    if not bons or any(bon['statut'] != STATUT_BON_BROUILLON for bon in bons):
+        return None
+    raisons = services._raisons_transition(
+        installation, Statut.MATERIEL_COMMANDE, user, None, None)
+    return ' ; '.join(raisons) if raisons else RAISON_BON_AU_BROUILLON
+
+
 def avancer_apres_commande(installation, user):
     """Après ``commander-besoin`` (des bons au BROUILLON viennent de naître) :
     le chantier « Signé » ne passe à « Matériel commandé » que si un bon de ce

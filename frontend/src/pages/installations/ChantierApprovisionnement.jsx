@@ -127,7 +127,10 @@ export default function ChantierApprovisionnement({
   if (!data) return null
 
   const afficherSorti = lignes.some((l) => Number(l.deja_sorti) > 0)
-  const enManque = lignes.filter((l) => l.manque > 0)
+  // Un manque déjà porté par un bon au brouillon ne se recommande pas.
+  const aCommander = (l) => l.manque > (Number(l.en_commande_brouillon) || 0)
+  const enManque = lignes.filter(aCommander)
+  const couverts = enManque.length === 0 && lignes.some((l) => l.manque > 0)
   const nbACommander = selection.size > 0
     ? enManque.filter((l) => selection.has(l.produit_id)).length
     : enManque.length
@@ -199,7 +202,7 @@ export default function ChantierApprovisionnement({
               {lignes.map((l) => (
                 <tr key={l.produit_id} className={`border-t border-border ${l.manque > 0 ? 'bg-destructive/5' : ''}`}>
                   <td className="px-3 py-2">
-                    {l.manque > 0 && (
+                    {aCommander(l) && (
                       <Checkbox
                         aria-label={`Sélectionner ${l.designation}`}
                         checked={selection.has(l.produit_id)}
@@ -233,7 +236,17 @@ export default function ChantierApprovisionnement({
               </Button>
             ) : (
               <Vide>Permission achats_commander requise pour commander les manques.</Vide>
-            )) : (
+            )) : couverts ? (
+              <p className="text-sm">
+                Manques couverts par un bon au brouillon, à envoyer au fournisseur :{' '}
+                {(data.bons_commande ?? []).filter((b) => b.statut === 'brouillon').map((b) => (
+                  <Link key={b.id} to="/stock/bons-commande-fournisseur" state={{ ouvrirBcfId: b.id }}
+                    className="mr-2 font-medium text-primary underline-offset-2 hover:underline">
+                    {b.reference}
+                  </Link>
+                ))}
+              </p>
+            ) : (
               <Vide>Aucun manque : tout le matériel est couvert par le stock ou les commandes envoyées.</Vide>
             )}
           </>

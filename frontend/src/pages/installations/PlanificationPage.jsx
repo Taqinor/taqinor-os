@@ -707,6 +707,7 @@ function ChargeTab() {
                     className="rounded border border-destructive/40 p-2 text-sm">
                     <span className="font-medium">{c.ressource_nom}</span>
                     {' — '}{formatDate(c.date)} · {c.count} interventions ({c.type})
+                    <span className="block">{[...new Set((c.interventions ?? []).map((iv) => iv.chantier).filter(Boolean))].join(', ')}</span>
                   </li>
                 ))}
               </ul>
