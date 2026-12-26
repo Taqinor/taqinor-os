@@ -4,9 +4,12 @@ from pathlib import Path
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from rest_framework.test import APIClient
 
 from apps.onboarding.preuves_prise_en_main import PALIERS_ESSENTIELS
 from apps.onboarding.registre_gestes import collecter_gestes
+from apps.roles.models import Role
+from apps.roles.permissions_registre import COMMERCIAL_PERMISSIONS
 from apps.ventes.tasks import _signaler_pdf_genere
 from apps.ventes.tests._quote_engine_common import (
     make_client,
@@ -14,7 +17,7 @@ from apps.ventes.tests._quote_engine_common import (
     make_devis,
     make_user,
 )
-from core.events import document_pdf_generated
+from core.events import devis_accepted, devis_sent, document_pdf_generated
 
 CONTRAT = (
     Path(__file__).resolve().parents[2] / 'onboarding' / 'contract_samples'
@@ -95,3 +98,46 @@ class GestesVentesTests(TestCase):
                        motif_refus='prix')[0], self.user)
         # Signature en ligne par le client : ``user=None``.
         self.assertIsNone(geste.lire(devis=self.devis, user=None))
+
+    def test_la_commerciale_produit_elle_meme_chaque_preuve(self):
+        """Avec son seul rôle, les vraies routes : envoi, décision,
+        facture, paiement. Aucune coche n'attend le geste d'un autre métier."""
+        role = Role.objects.create(
+            company=self.company, nom='Commercial',
+            permissions=list(COMMERCIAL_PERMISSIONS))
+        elle = get_user_model().objects.create_user(
+            username='pem10_elle', password='x', company=self.company,
+            role=role)
+        devis = make_devis(
+            self.company, elle, self.devis.client,
+            [('Panneau mono 450W', '12', '1500')], reference='DEV-PEM10-2')
+        for cle in CLES + ('encaisser_paiement',):
+            self.assertIn(self.gestes[cle].droit, COMMERCIAL_PERMISSIONS, cle)
+        vus = {}
+
+        def abonne(signal, **kwargs):
+            cle = 'envoyer_devis' if signal is devis_sent else 'noter_decision'
+            vus[cle] = self.gestes[cle].lire(**kwargs)
+        for signal in (devis_sent, devis_accepted):
+            signal.connect(abonne, dispatch_uid='pem10_elle')
+            self.addCleanup(signal.disconnect, dispatch_uid='pem10_elle')
+        api = APIClient()
+        api.force_authenticate(elle)
+
+        def poster(route, corps):
+            reponse = api.post(
+                f'/api/django/ventes/{route}/', corps, format='json')
+            self.assertLess(
+                reponse.status_code, 300, (route, reponse.content[:300]))
+            return reponse.json()
+        poster(f'devis/{devis.pk}/whatsapp', {})
+        poster(f'devis/{devis.pk}/accepter', {'nom': 'Karim Alaoui'})
+        facture = poster(f'devis/{devis.pk}/generer-facture', {})
+        poster(f'factures/{facture["id"]}/enregistrer-paiement', {
+            'montant': '100.00', 'mode': 'virement',
+            'date_paiement': '2026-12-26'})
+        self.assertEqual(
+            {cle: preuve[0] for cle, preuve in vus.items()},
+            {'envoyer_devis': elle, 'noter_decision': elle})
+        self.assertEqual(
+            self.gestes['encaisser_paiement'].lire(elle, None)[0], elle)
