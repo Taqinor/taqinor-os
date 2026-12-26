@@ -297,6 +297,31 @@ describe('ADRG142 — prix fournisseurs selon le droit', () => {
   })
 })
 
+describe('B22 — sans le droit des prix d’achat', () => {
+  it('ni champ ni envoi du prix d’achat, une phrase simple, et la TVA servie s’affiche', async () => {
+    const produit = { ...BATTERIE, tva: '20.00' }
+    delete produit.prix_achat
+    render(<ProduitForm produit={produit} onClose={() => {}} onSaved={() => {}} />, {
+      wrapper: ({ children }) => (
+        <Provider store={configureStore({ reducer: {
+          auth: (s = { role: 'responsable', permissions: ['stock_voir', 'stock_modifier'] }) => s,
+          stock: (s = { categories: [], fournisseurs: [], produits: [] }) => s,
+        } })}>
+          <MemoryRouter><ThemeProvider>{children}</ThemeProvider></MemoryRouter>
+        </Provider>
+      ),
+    })
+    await screen.findByText('Données maîtres')
+    expect(screen.queryByLabelText(/Prix d'achat HT/)).toBeNull()
+    expect(screen.getByText('Le prix de vente se change avec le droit des prix du catalogue')).toBeTruthy()
+    expect(document.getElementById('pf-tva').value).toBe('20')
+    enregistrer()
+    await waitFor(() => expect(espionsStock.updateProduitApi).toHaveBeenCalled())
+    expect(dernierPatch()).not.toHaveProperty('prix_achat')
+    expect(dernierPatch().tva).toBe(20)
+  })
+})
+
 describe('AERR177 — toast de mise à jour', () => {
   it('l’enregistrement d’une modification dit Produit mis à jour', async () => {
     const succes = vi.spyOn(toast, 'success')
