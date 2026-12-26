@@ -1,6 +1,6 @@
 {
   "endpoint": "GET /api/django/stock/lieux/",
-  "pourquoi": "Les lieux (dépôt, camionnettes) avec leur dernier comptage. `equipe` rattache une camionnette à son équipe ; se règle par `PATCH /api/django/stock/lieux/<int:pk>/` avec `{\"est_camionnette\": true, \"equipe\": 5}` (droit `stock_magasin`).",
+  "pourquoi": "Les lieux (dépôt, camionnettes) avec leur dernier comptage. `equipe` rattache une camionnette à son équipe ; se règle par `PATCH /api/django/stock/lieux/<int:pk>/` avec `{\"est_camionnette\": true, \"equipe\": 5}` (droit `stock_magasin`). `peut_compter` : ce compte peut ouvrir une feuille ici (le magasin partout, le technicien dans sa camionnette), même règle que l'ouverture.",
   "comptage_en_cours_exemple": {
     "id": 6,
     "reference": "CYC-202612-0002",
@@ -28,7 +28,8 @@
           "ecarts": 1,
           "par": "Omar"
         },
-        "comptage_en_cours": null
+        "comptage_en_cours": null,
+        "peut_compter": true
       }
     ]
   }
