@@ -294,7 +294,7 @@ def _references_vivantes(produit, exclure=(), avec_protegees=True):
     comptes = {}
 
     def _ajoute(modele, nombre):
-        if modele is Produit or modele in exclure or not nombre:
+        if modele._meta.model_name in ('produit', 'profilarticle') or modele in exclure or not nombre:
             return
         cle = (str(modele._meta.verbose_name),
                str(modele._meta.verbose_name_plural))
@@ -337,7 +337,9 @@ def _texte_references(comptes):
                                                      'Filtre optionnel par entité juridique (NTADM2)'),
                                                    P('etat', STR, False, 'État de stock de l\'article',
                                                      ['a_commander', 'bas_en_route', 'bon',
-                                                      'seuil_a_definir'])]))
+                                                      'seuil_a_definir']),
+                                                   P('emplacement', INT, False,
+                                                     'Id d\'un lieu : seuls les articles présents dans ce lieu')]))
 class ProduitViewSet(QuantitesProduitMixin, MasquePrixVenteProduitMixin,  # D-ACAL-152 — prix de vente masqués
                      MasqueAchatRapportsProduitMixin, ScmProduitTcoMixin, AtpProduitMixin, EntiteScopeMixin,
                      IdempotentCreateMixin, CompanyScopedModelViewSet):
@@ -353,7 +355,8 @@ class ProduitViewSet(QuantitesProduitMixin, MasquePrixVenteProduitMixin,  # D-AC
     # APRF32 — `company` et `unite` chargés avec la ligne : le sérialiseur lit
     # `obj.unite` / `obj.company` (libellé d'unité) sans requête par produit.
     queryset = Produit.objects.select_related(
-        'categorie', 'fiche_technique', 'company', 'unite').prefetch_related(
+        'profil_stock', 'categorie', 'fiche_technique', 'company', 'unite'
+    ).prefetch_related(
         Prefetch(
             'fournisseur',
             queryset=Fournisseur.objects.annotate(

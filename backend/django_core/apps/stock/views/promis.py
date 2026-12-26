@@ -11,6 +11,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from ..openapi_helpers import ID_OU_VIDE, P, STR
+from ..profil_article import filtrer_par_lieu
 from ..quantites import ETATS
 from ..selectors_promis import compteurs_des_articles, etats_des_articles, promis_a
 from ..services import reserved_quantities
@@ -60,6 +61,7 @@ class QuantitesProduitMixin:
         if par_disponible:
             queryset = queryset.order_by(*queryset.query.order_by, 'pk')
         if self.action == 'list':
+            queryset = filtrer_par_lieu(queryset, company, self.request.query_params.get('emplacement'))
             etat = choix_ou_400(self.request.query_params.get('etat'), 'etat', ETATS)
             if etat:
                 etats = etats_des_articles(company, queryset.prefetch_related(None))

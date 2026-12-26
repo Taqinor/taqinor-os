@@ -178,6 +178,13 @@ class TableDeLHarmonisation(TestCase):
         self.assertEqual(etat_stock(Quantites(0, 2, 0, en_brouillon=9), 0), 'a_commander')
         self.assertEqual(etat_stock(Quantites(0, 2, 0, en_route=2), 0), 'bas_en_route')
 
+    def test_ne_plus_prevenir(self):
+        muet = dict(sans_seuil=True)
+        self.assertEqual(etat_stock(Quantites(5, 0, 0, **muet), 0), 'bon')
+        self.assertEqual(etat_stock(Quantites(1, 0, 0, **muet), 10), 'bon')
+        self.assertEqual(etat_stock(Quantites(0, 2, 0, **muet), 10), 'a_commander')
+        self.assertEqual(etat_stock(Quantites(0, 2, 0, en_route=2, **muet), 10), 'bas_en_route')
+
 
 class PromisCompteursEtTri(Base):
     def cles(self, valeur):
