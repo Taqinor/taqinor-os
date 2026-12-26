@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import crmApi from '../../../api/crmApi'
-import { lireToutesLesPages } from '../../../utils/fetchAllPages'
+import fetchAllPages from '../../../utils/fetchAllPages'
 
 // Z11 A2-06/07 — sur la fiche d'exemple, le bouton WhatsApp de la fiche ouvre le
 // même texte préparé que la ligne du suivi : une conversation vide n'apprend
@@ -11,7 +11,9 @@ export default function useWhatsAppExemple(leadId, actif) {
   useEffect(() => {
     if (!actif || !leadId) return undefined
     let vivant = true
-    lireToutesLesPages((p) => crmApi.getRelanceEtapesLead(leadId, p))
+    // La liste des touches d'un lead arrive entière (aucun paramètre de page) ;
+    // le lecteur commun le constate à `count` et ne demande rien de plus.
+    fetchAllPages(() => crmApi.getRelanceEtapesLead(leadId).then((r) => r.data))
       .then((etapes) => crmApi.getRelanceEtapeMessage(etapes[0].id))
       .then(({ data }) => {
         if (vivant && data.message?.trim() && !data.crochets?.length) {
