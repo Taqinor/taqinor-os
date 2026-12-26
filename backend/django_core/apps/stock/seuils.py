@@ -33,14 +33,15 @@ def _reglage(produit, mots, nom_court):
     }
 
 
-def reglages_de_seuil(company):
-    """Une ligne par article actif : son seuil, ou ce qu'on en propose."""
+def articles_a_regler(company):
+    """Les articles actifs, dans l'ordre servi (celui que la pagination découpe)."""
     from .models import Produit
 
-    produits = list(Produit.objects.filter(company=company, is_archived=False).order_by('nom', 'pk'))
+    return Produit.objects.filter(company=company, is_archived=False).order_by('nom', 'pk')
+
+
+def reglages_de_seuil(company, produits):
+    """Une ligne par article de la page : son seuil, ou ce qu'on en propose."""
     mots = quantites_en_lot(company, produits)
     courts = noms_courts(company, [p.pk for p in produits])
-    articles = [_reglage(p, mots[p.pk], courts.get(p.pk)) for p in produits]
-    return {'total': len(articles),
-            'a_definir': sum(1 for a in articles if a['proposition'] is not None),
-            'articles': articles}
+    return [_reglage(p, mots[p.pk], courts.get(p.pk)) for p in produits]

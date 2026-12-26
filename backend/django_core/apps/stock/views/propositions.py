@@ -6,9 +6,10 @@ from rest_framework.views import APIView
 
 from authentication.permissions import HasPermissionOrLegacy, LectureDuModule
 from core.idempotency import IdempotentCreateMixin
+from core.pagination import StandardPagination
 
 from .. import propositions, seuils
-from ..openapi_helpers import corps, detail_reponse
+from ..openapi_helpers import INT, P, corps, detail_reponse
 
 _ECART = dict(
     produit_id=serializers.IntegerField(), nom=serializers.CharField(), sku=serializers.CharField(),
@@ -17,17 +18,22 @@ _ECART = dict(
 
 
 class SeuilsView(APIView):
-    """``GET seuils/`` : une ligne par article, seuil réglé ou proposé. Aucun prix."""
+    """``GET seuils/`` : une ligne par article, seuil réglé ou proposé, paginé. Aucun prix."""
 
     permission_classes = [LectureDuModule]
     permission_module = 'stock'
     http_method_names = ['get', 'head', 'options']
 
-    @extend_schema(request=None, responses=corps(
-        'ReglagesDeSeuil', total=serializers.IntegerField(), a_definir=serializers.IntegerField(),
-        articles=serializers.ListField(child=serializers.DictField())))
+    @extend_schema(
+        request=None, parameters=[P('page', INT), P('page_size', INT)],
+        responses={200: corps(
+            'ReglagesDeSeuilPage', count=serializers.IntegerField(),
+            next=serializers.CharField(allow_null=True), previous=serializers.CharField(allow_null=True),
+            results=serializers.ListField(child=serializers.DictField())), 404: detail_reponse()})
     def get(self, request):
-        return Response(seuils.reglages_de_seuil(request.user.company))
+        company, page = request.user.company, StandardPagination()
+        produits = page.paginate_queryset(seuils.articles_a_regler(company), request, view=self)
+        return page.get_paginated_response(seuils.reglages_de_seuil(company, produits))
 
 
 class PasCetteFoisView(IdempotentCreateMixin, APIView):

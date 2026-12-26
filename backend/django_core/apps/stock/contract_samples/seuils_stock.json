@@ -1,10 +1,11 @@
 {
   "endpoint": "GET /api/django/stock/seuils/",
-  "pourquoi": "Une ligne par article actif (étape « Seuils »). `seuil` null + `proposition` : seuil à définir (jamais « Bon ») ; `seuil` null + `ne_plus_prevenir` : choix écrit. `proposition.valeur` null : « à vous de dire », champ vide. Écriture par article : PATCH produits/<id>/ (`seuil_alerte`, `quantite_reappro_cible`, `sans_seuil`). Aucun prix.",
+  "pourquoi": "Une ligne par article actif (étape « Seuils »), paginée comme les autres listes (`page`, `page_size`, 50 par défaut, 200 au plus). `seuil` null + `proposition` : seuil à définir (jamais « Bon ») ; `seuil` null + `ne_plus_prevenir` : choix écrit. `proposition.valeur` null : « à vous de dire », champ vide. Écriture par article : PATCH produits/<id>/ (`seuil_alerte`, `quantite_reappro_cible`, `sans_seuil`). Aucun prix.",
   "exemple": {
-    "total": 3,
-    "a_definir": 1,
-    "articles": [
+    "count": 3,
+    "next": null,
+    "previous": null,
+    "results": [
       {
         "produit_id": 4,
         "nom": "Câble solaire 6 mm² noir",
