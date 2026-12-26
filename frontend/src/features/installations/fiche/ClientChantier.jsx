@@ -16,7 +16,7 @@ const styles = {
   suiviTel: { display: 'inline-flex', alignItems: 'center', minHeight: 'var(--ch-cible)', fontSize: 13, color: 'var(--ch-texte-2)' },
   infos: { margin: '6px 0 0', fontSize: 13, lineHeight: 1.45, color: 'var(--ch-texte-2)' },
   // Poussés en bas de la carte (maquette), sous l'adresse et l'accès.
-  boutons: { marginTop: 'auto', paddingTop: 14, display: 'flex', gap: 8 },
+  boutons: { marginTop: 'auto', paddingTop: 8, display: 'flex', gap: 8 },
   bouton: {
     flex: 1, minHeight: 'var(--ch-cible)', display: 'flex', alignItems: 'center', justifyContent: 'center',
     borderRadius: 12, background: 'var(--ch-fond)', color: 'var(--ch-texte-1)', fontSize: 14, fontWeight: 600, textDecoration: 'none',
