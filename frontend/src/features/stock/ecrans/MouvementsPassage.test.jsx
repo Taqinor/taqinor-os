@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { exempleContrat } from '../../../test/fixtures/contractSamples'
 import { adresses, lectures } from '../commun/api'
 import { ajouter, charge, deux, monter, preparer } from './mouvements/banc'
-import { publier } from './mouvements/faux'
+import { envoyer, file, garder, publier } from './mouvements/faux'
 
 vi.mock('../../pwa/BarcodeScanner', async () => (await import('./mouvements/faux')).scanner)
 vi.mock('../../../api/stockApi', async () => (await import('./mouvements/faux')).stockApi)
@@ -91,5 +92,90 @@ describe('Mouvements — l’envoi gardé quitte la file', () => {
     await quitte()
     expect(await screen.findByText(phrase)).toBeTruthy()
     expect(screen.queryByRole('button', { name: nom })).toBeNull()
+  })
+
+  const bandeau = () => screen.getByText('Charger une autre camionnette').closest('[role="status"]')
+  const appuyer = async (nom) => {
+    const b = await screen.findByRole('button', { name: nom })
+    await waitFor(() => expect(b.disabled).toBe(false))
+    await act(async () => { fireEvent.click(b) })
+  }
+  const passe = (cles, refuses = []) => act(async () => {
+    publier(file.gardes.filter((g) => !cles.includes(g.cle)), [...file.refuses, ...refuses])
+  })
+  const cle = (i) => envoyer.mock.calls[i][0].cle
+
+  it('bandeau : le refus d’un envoi quitté ne se dit pas sur le suivant', async () => {
+    garder()
+    monter(CHARGER)
+    await appuyer(/^Charger [1-9]/)
+    fireEvent.click(screen.getByRole('button', { name: 'Charger une autre camionnette' }))
+    await passe([cle(0)], [{ cle: cle(0), raison: 'Stock insuffisant.' }])
+    await appuyer(/^Charger [1-9]/)
+    await passe([cle(1)])
+    await waitFor(() => expect(bandeau().textContent).toContain('Le chargement est passé.'))
+    expect(bandeau().textContent).not.toContain('refusé')
+  })
+
+  it('bandeau : un autre chargement qui passe ne dit pas « passé » pour le mien', async () => {
+    publier([{ cle: 'autre', url: adresses.charger, corps: { installation: 999 } }])
+    garder()
+    monter(CHARGER)
+    await appuyer(/^Charger [1-9]/)
+    await passe(['autre'])
+    await act(() => new Promise((fin) => setTimeout(fin, 400)))
+    expect(bandeau().textContent).toContain('En attente d\'envoi')
+    expect(bandeau().textContent).not.toContain('passé')
+  })
+
+  it('bandeau refusé : la raison, sans la coche verte', async () => {
+    garder()
+    monter(CHARGER)
+    await appuyer(/^Charger [1-9]/)
+    expect(bandeau().className).toBe('mv-fait')
+    await passe([cle(0)], [{ cle: cle(0), raison: 'Stock insuffisant.' }])
+    expect(bandeau().textContent).toContain('Le chargement a été refusé : Stock insuffisant.')
+    expect(bandeau().textContent).not.toContain('En attente')
+    expect(bandeau().className).toContain('mv-fait--refus')
+  })
+
+  it('bandeau de Sortir : « En attente d’envoi » s’efface quand c’est passé, dit une seule fois', async () => {
+    deux()
+    garder()
+    monter('/stock/mouvements?geste=sortir')
+    await ajouter(1)
+    await appuyer('Sortir 1 article')
+    await passe([cle(0)])
+    expect(await screen.findByText('La sortie est passée.')).toBeTruthy()
+    await act(() => new Promise((fin) => setTimeout(fin, 400)))
+    expect(screen.queryByText(/En attente d'envoi/)).toBeNull()
+    expect(screen.getAllByText('La sortie est passée.')).toHaveLength(1)
+  })
+
+  it('rendre, deux camionnettes, la 1re refusée et la 2e passée : les deux se disent et le refus reste', async () => {
+    const ligne = (a, id, nom) => ({ produit_id: 1, nom: 'Câble A', unite: 'm', a_rendre: a, emplacement: { id, nom } })
+    lectures.aRendre.mockResolvedValue([{ installation: { id: 37, nom: 'Usine' }, lignes: [ligne(2, 7, 'Van A'), ligne(3, 8, 'Van B')] }])
+    garder()
+    monter('/stock/mouvements?geste=rendre&chantier=37')
+    await appuyer('Rendre 2 articles')
+    await passe([cle(0)], [{ cle: cle(0), raison: 'Stock insuffisant.' }])
+    await passe([cle(1)])
+    await act(() => new Promise((fin) => setTimeout(fin, 400)))
+    expect(screen.getByText('Van A : Le retour a été refusé : Stock insuffisant.')).toBeTruthy()
+    expect(screen.getByText('Van B : Le retour est passé.')).toBeTruthy()
+    expect(screen.queryByText(/En attente d'envoi/)).toBeNull()
+  })
+
+  it('charger : relecture en échec puis autre chantier, le bouton suit le chantier montré', async () => {
+    const auj = exempleContrat('stock', 'aujourdhui_stock')
+    lectures.aujourdhui.mockResolvedValue({ ...auj,
+      a_charger: [auj.a_charger[0], { ...auj.a_charger[0], installation: { ...auj.a_charger[0].installation, id: 99, nom: 'Autre' } }] })
+    await garde()
+    lectures.aCharger.mockRejectedValueOnce(new Error('coupé'))
+    await quitte()
+    expect(await screen.findByText(/La liste n’a pas pu être relue/)).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Changer de chantier'), { target: { value: '99' } })
+    await waitFor(() => expect(bouton().disabled).toBe(false))
+    expect(screen.queryByText(/n’a pas pu être relue/)).toBeNull()
   })
 })

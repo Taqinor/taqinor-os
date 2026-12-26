@@ -1,41 +1,64 @@
-/* Un envoi gardé qui quitte la file (passé tout seul, ou refusé) : la liste à l'écran date d'avant lui. Le bouton
-   reste éteint tant qu'elle n'est pas relue, puis l'écran dit ce qui s'est passé. */
+/* Le suivi, clé par clé, des envois gardés : gardé → passé | refusé. Le bandeau lit les siennes (`useIssues`) ; une
+   liste à l'écran qui date d'avant le passage garde son bouton éteint jusqu'à sa relecture (`usePassage`). */
 import { useEffect, useRef, useState } from 'react'
 import useEnvois from '../../commun/useEnvois'
 
-/* Refus reçus par un écran qui attendait encore : la file ne les range pas dans ses refusés. */
-export const refusees = new Map()
 const laisserRepondre = () => new Promise((fin) => setTimeout(fin, 300))
+const refusDe = (refuses, cle) => refuses.find((r) => r.cle === cle)?.raison
 
-/** `suivi` : { concerne(garde), occupe, relire() → vrai si lu, apres?(garde), passe, refuse }. */
-export default function usePassage(suivi) {
+/** Où en sont ces envois (`[{ cle, lieu }]`) : `attend`, `passe`, ou `refus` avec sa raison, qui ne s'oublie pas. */
+export function useIssues(suivis = []) {
   const { gardes = [], refuses = [] } = useEnvois()
   const [vus, setVus] = useState(() => new Map())
-  const [dit, setDit] = useState({ phrase: '', echec: false })
-  const nouveaux = suivi && !suivi.occupe ? gardes.filter((g) => !vus.has(g.cle) && suivi.concerne(g)) : []
+  const neufs = suivis.filter(({ cle }) => refusDe(refuses, cle) && vus.get(cle) !== refusDe(refuses, cle))
+  if (neufs.length) setVus(new Map([...vus, ...neufs.map(({ cle }) => [cle, refusDe(refuses, cle)])]))
+  return suivis.map((s) => {
+    if (gardes.some((g) => g.cle === s.cle)) return { ...s, etat: 'attend' }
+    const raison = refusDe(refuses, s.cle) ?? vus.get(s.cle)
+    return { ...s, etat: raison ? 'refus' : 'passe', raison }
+  })
+}
+
+/** `suivi` : { concerne(garde), occupe, tenues (clés déjà dites par le bandeau), nom?(garde), relire() → vrai si lu,
+ *  apres?(garde), passe, refuse }. Seul ce qui concerne la liste montrée compte : changer de chantier change l'état. */
+export default function usePassage(suivi) {
+  const { gardes = [], refuses = [] } = useEnvois()
+  const [vus, setVus] = useState(() => new Map()) // clé → { garde, nom }
+  const [issues, setIssues] = useState(() => new Map()) // clé → { raison, lu }
+  const enFile = (cle) => gardes.some((g) => g.cle === cle)
+  const nouveaux = suivi.occupe ? [] : gardes.filter((g) => suivi.concerne(g) && (!vus.has(g.cle) || issues.has(g.cle)))
   if (nouveaux.length) {
-    setVus(new Map([...vus, ...nouveaux.map((g) => [g.cle, g])]))
-    setDit({ phrase: '', echec: false })
+    setVus(new Map([...vus, ...nouveaux.map((g) => [g.cle, { garde: g, nom: suivi.nom?.(g) }])]))
+    // Un nouvel envoi efface les « passé » ; un refus, lui, reste.
+    setIssues(new Map([...issues].filter(([c, i]) => i.raison && !nouveaux.some((g) => g.cle === c))))
   }
-  const partis = [...vus.values()].filter((g) => !gardes.some((x) => x.cle === g.cle))
-  const marque = partis.map((g) => g.cle).join(' ')
+  const sortis = [...vus].filter(([c, v]) => !enFile(c) && suivi.concerne(v.garde))
+  const partis = sortis.filter(([c]) => !issues.get(c)?.lu)
+  const marque = partis.map(([c]) => c).join(' ')
   const dernier = useRef(null)
   useEffect(() => { dernier.current = { suivi, refuses, partis } })
 
   const relire = async () => {
-    const { partis: lot } = dernier.current
-    setDit({ phrase: '', echec: false })
+    const lot = dernier.current.partis
     const [lu] = await Promise.all([dernier.current.suivi.relire(), laisserRepondre()])
     const { suivi: s, refuses: ranges } = dernier.current
-    const raison = (g) => refusees.get(g.cle) ?? ranges.find((r) => r.cle === g.cle)?.raison
-    const refuse = lot.find(raison)
-    const phrase = refuse ? `${s.refuse} : ${raison(refuse)}` : s.passe
-    if (!lu) { setDit({ phrase: `${phrase} La liste n’a pas pu être relue.`, echec: true }); return }
-    lot.filter((g) => !raison(g)).forEach((g) => s.apres?.(g))
-    setVus((v) => new Map([...v].filter(([c]) => !lot.some((g) => g.cle === c))))
-    setDit({ phrase, echec: false })
+    const issue = ([c]) => [c, { raison: refusDe(ranges, c), lu: Boolean(lu) }]
+    if (lu) lot.filter(([c]) => !refusDe(ranges, c)).forEach(([, v]) => s.apres?.(v.garde))
+    setIssues((i) => new Map([...i, ...lot.map(issue)]))
   }
   useEffect(() => { if (marque) Promise.resolve().then(relire) }, [marque])
 
-  return { bloque: partis.length > 0, phrase: dit.phrase, reessayer: dit.echec ? relire : null }
+  const dits = sortis.filter(([c]) => issues.has(c) && !suivi.tenues?.has(c))
+  const phrases = dits.map(([c, v]) => {
+    const { raison, lu } = issues.get(c)
+    const phrase = `${raison ? `${suivi.refuse} : ${raison}` : suivi.passe}${lu ? '' : ' La liste n’a pas pu être relue.'}`
+    return dits.length > 1 && v.nom ? `${v.nom} : ${phrase}` : phrase
+  })
+  return {
+    bloque: partis.length > 0,
+    phrases: [...new Set(phrases)],
+    reessayer: partis.some(([c]) => issues.has(c)) ? relire : null,
+    /** La personne envoie à nouveau : ce qui a été dit s'efface. */
+    oublier: () => setVus((v) => new Map([...v].filter(([c]) => !issues.get(c)?.lu))),
+  }
 }

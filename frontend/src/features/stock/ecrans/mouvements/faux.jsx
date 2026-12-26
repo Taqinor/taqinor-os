@@ -7,6 +7,11 @@ export const file = { gardes: [], refuses: [] }
 const ecrans = new Set()
 /** La file change sous l'écran : ce qui attend, ce qui a été refusé. */
 export const publier = (gardes, refuses = []) => { Object.assign(file, { gardes, refuses }); ecrans.forEach((f) => f()) }
+/** Le prochain geste (et les suivants) reste sur le poste : il entre dans la file. */
+export const garder = () => envoyer.mockImplementation(async ({ cle, url, corps }) => {
+  publier([...file.gardes, { cle, url, corps }], file.refuses)
+  return { etat: 'garde' }
+})
 const observer = (f) => { ecrans.add(f); return () => ecrans.delete(f) }
 const useFile = () => {
   const gardes = useSyncExternalStore(observer, () => file.gardes)

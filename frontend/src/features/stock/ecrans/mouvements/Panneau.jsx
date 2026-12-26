@@ -2,12 +2,11 @@
 import { useState } from 'react'
 import Icone from '../../dessin/Icone'
 import useEnvois from '../../commun/useEnvois'
-import { adresses } from '../../commun/api'
-import usePassage from './usePassage'
+import Bandeau from './Bandeau'
 import { frenchError } from '../../../../lib/frenchError'
 import Charger from './Charger'
 import { Casse, Recevoir, Rendre, Sortir } from './Gestes'
-import { TITRES } from './titres'
+import { MOTS, TITRES } from './titres'
 import useCles from './useCles'
 import { EtatLecture } from '../../commun/Pieces'
 
@@ -19,30 +18,25 @@ export default function Panneau({ geste, onGeste, onFermer, onChantier, onEcrit,
   const [tour, setTour] = useState(0)
   const [erreur, setErreur] = useState('')
   const { envoyer } = useEnvois()
-  // Le bandeau « En attente » d'un chargement : la liste n'est plus là, le journal se relit quand même.
-  const passage = usePassage(geste === 'charger' && fait?.garde ? {
-    concerne: (g) => g.url === adresses.charger,
-    relire: async () => { onEcrit(); return true },
-    passe: 'Le chargement est passé.',
-    refuse: 'Le chargement a été refusé',
-  } : null)
   const onFait = (f) => { setFait(f); setErreur(''); onEcrit() }
   const annuler = async () => {
     try {
-      let garde = false
+      const gardees = []
       for (const url of fait.annuler) {
-        const r = await envoyer({ titre: 'Annuler', url, corps: {}, cle: cles.de(url) })
+        const cle = cles.de(url)
+        const r = await envoyer({ titre: 'Annuler', url, corps: {}, cle })
         cles.fini(url)
-        garde ||= r?.etat === 'garde'
+        if (r?.etat === 'garde') gardees.push({ cle })
       }
-      if (garde) { setFait({ titre: 'Annulation', garde: true }); return }
+      if (gardees.length) { setFait({ titre: 'Annulation', garde: true, cles: gardees, mots: MOTS.annuler }); return }
       setFait(null)
       setTour((t) => t + 1)
       onEcrit()
     } catch (err) { setErreur(err?.response?.data?.detail || frenchError(err, "L'annulation n'a pas abouti.")) }
   }
   const aller = (g) => { setFait(null); onGeste(g) }
-  const commun = { ...donnees, onFait, onEcrit }
+  const tenues = new Set(fait?.cles?.map((c) => c.cle))
+  const commun = { ...donnees, onFait, onEcrit, tenues }
   const enPanne = listes.filter((l) => l.erreur)
   const cle = `${geste}-${tour}`
   return (
@@ -61,15 +55,13 @@ export default function Panneau({ geste, onGeste, onFermer, onChantier, onEcrit,
       </div>
       {enPanne.length ? <EtatLecture erreur={enPanne[0].erreur} relire={() => enPanne.forEach((l) => l.relire())} /> : null}
       {fait ? (
-        <div className="mv-fait" role="status">
-          <Icone nom="coche" taille={20} trait={2.4} />
-          <b>{passage.phrase || (fait.garde ? `En attente d'envoi · ${fait.titre}` : fait.titre)}</b>
+        <Bandeau fait={fait} mots={fait.mots ?? MOTS[geste]} onEcrit={onEcrit}>
           {fait.annuler?.length && !fait.garde ? <button type="button" className="mv-lien" onClick={annuler}>Annuler</button> : null}
           <button type="button" className="mv-lien" onClick={() => { setFait(null); setTour((t) => t + 1) }}>
             {geste === 'charger' ? 'Charger une autre camionnette' : 'Continuer'}
           </button>
           {erreur ? <p role="alert">{erreur}</p> : null}
-        </div>
+        </Bandeau>
       ) : null}
       {geste === 'charger' && !fait ? <Charger key={cle} {...commun} onChantier={onChantier} /> : null}
       {geste === 'sortir' ? <Sortir key={cle} {...commun} onCharger={(c) => { onChantier(c); aller('charger') }} /> : null}

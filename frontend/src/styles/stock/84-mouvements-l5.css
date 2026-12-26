@@ -120,6 +120,8 @@
 .stock-l5 .mv-ecran .mv-choisir button, .stock-l5 .mv-ecran .mv-choisir a { display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; min-height: 56px; padding: 8px 14px; border: 0; border-radius: 12px; background: var(--st-surface-2); color: var(--st-texte); font-weight: 600; text-align: left; text-decoration: none; }
 .stock-l5 .mv-fait { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 8px; padding: 10px 14px; border-radius: 14px; background: rgb(30 122 87 / .1); }
 .stock-l5 .mv-fait > svg { color: var(--st-ok); }
+.stock-l5 .mv-fait--refus { background: var(--st-surface-2); }
+.stock-l5 .mv-fait--refus > svg { color: var(--st-manque); }
 .stock-l5 .mv-ecran .mv-pied .mv-lien { padding: 0; }
 .stock-l5 .mv-ecran .mv-phrase--rendre { align-content: center; align-items: center; margin-top: 8px; }
 .stock-l5 .mv-chantier b, .stock-l5 .mv-serie > span { min-width: 0; overflow-wrap: anywhere; white-space: normal; }

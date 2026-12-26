@@ -119,3 +119,39 @@ Correction : quand un envoi gardé du chantier quitte `gardes` (`useGeste.js`, `
 sur 4, clés neuves. Casse perdue, renvoyée, puis une autre voulue : 2.
 
 Non vérifié : serveur réel, dont la clé dans `rebuter`.
+
+---
+
+# 4e passe, tête `b48e953bbd` : PROCHE, plus aucun double comptage joué ; quatre phrases ou états faux restent
+
+Vrai navigateur, vraie file, serveur simulé qui lit les clés et rend une liste vide une fois le chantier chargé. 1440 : capture
+identique à l'octet près. Tests Mouvements et `commun` en copie temporaire : 59 sur 59.
+
+| Cas joué | Résultat |
+|---|---|
+| gardé puis passé seul, Charger | 1 clé (`2976f725`, 503 puis 201), 1 compté ; « Charger 0 article », bouton éteint |
+| idem, Rendre (deux camionnettes) | 2 clés, une par camionnette, 2 comptés ; plus rien à rendre |
+| idem, Sortir et Entrée, même saisie refaite pendant l'attente | 1 clé, 1 compté ; la saisie est retirée, bouton éteint |
+| panneau fermé pendant un envoi de 3 s, rouvert | Charger 1, Sortir 1, Rendre 1 par camionnette ; jamais recompté |
+| relecture en échec, Charger et Rendre | « … La liste n'a pas pu être relue. », rien à presser, « Réessayer » rend la liste à jour ; 1 par envoi |
+| gardé refusé (400), Charger, Sortir, Rendre | dit avec la raison, bouton rallumé ; Charger et Sortir renvoyés : clé neuve, 1 compté |
+| l'inverse, second geste identique voulu | Sortir et Entrée après « passée » : clé neuve, 2 comptés |
+
+Restent, aucun ne compte deux fois :
+
+1. **Bandeau de Charger, refus faux.** Villa Idrissi gardée, bandeau quitté, puis refusée ; Riad Fassi gardé, bandeau laissé
+   ouvert, et il passe (201) : le bandeau dit « Le chargement a été refusé : Stock insuffisant. ». `Panneau.jsx` passe `null`
+   à `usePassage` quand le bandeau est quitté : `suivi.relire()` lève « Cannot read properties of null (reading 'relire') »
+   (vu dans la page) et l'ancien envoi reste suivi, avec son refus.
+2. **Bandeau de Charger, passage faux.** Villa Idrissi et Riad Fassi gardés : la première passe, le second reçoit encore 503. Le
+   bandeau du second dit « Le chargement est passé. ». `Panneau.jsx::concerne` prend tout chargement ; il doit suivre le sien.
+3. **Rendre, refus effacé.** 1re camionnette refusée, 2e passée : « Le retour a été refusé » reste environ 0,1 s, puis « Le
+   retour est passé. » reste seul. La ligne refusée est bien reproposée, mais la raison n'est plus à l'écran.
+4. **Charger bloqué.** Relecture en échec, puis « Changer » vers un autre chantier : sa liste s'affiche, bouton éteint, sans
+   « Réessayer » (`Charger.jsx` ne le montre que si `lu.erreur`). Fermer et rouvrir devrait suffire (non joué).
+
+Le bandeau de Charger, regardé : « Le chargement est passé. », coche verte, juste avec un seul envoi. Refusé : la
+phrase est juste, mais avec la même coche verte. Sortir et Rendre, bandeau laissé ouvert : « En attente d'envoi » reste à côté de
+« La sortie est passée. » / « Le retour est passé. » (`Panneau.jsx` ne suit que Charger).
+
+Non vérifié : serveur réel ; second geste voulu sur Charger et Rendre (leur liste est vide après passage).

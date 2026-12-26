@@ -10,6 +10,7 @@ import { cleJour, motArticle, nombre } from './journal'
 import { Ajout, LigneSaisie } from './articles'
 import { auDepot, ligneDe, qte } from './lignesGeste'
 import useGeste from './useGeste'
+import { MOTS } from './titres'
 import { contenu } from './clesGeste'
 import Pied from './Pied'
 
@@ -43,7 +44,7 @@ function Saisies({ s, produits, reste }) {
 
 const MOTIFS_SORTIE = ['Dépannage', 'Vente au comptoir', 'Atelier']
 
-export function Sortir({ auj, chantier, article, produits, onFait, onEcrit, onCharger }) {
+export function Sortir({ auj, chantier, article, produits, onFait, onEcrit, onCharger, tenues }) {
   const chantiers = auj?.a_charger || []
   const [choix, setChoix] = useState(null)
   /* Un chantier de l'adresse absent de la liste ne part pas en douce : « Dépannage » s'affiche, rien d'autre ne part. */
@@ -53,13 +54,14 @@ export function Sortir({ auj, chantier, article, produits, onFait, onEcrit, onCh
   const choisi = chantiers.find((c) => String(c.installation.id) === pour)
   const installation = choisi?.installation.id ?? null
   const partent = s.lignes.filter((l) => qte(l.quantite) > 0)
-  const geste = useGeste(({ garde }) => { onFait({ titre: `Sortie · ${pluriel(partent.length)}`, garde }); s.vider() }, {
+  const geste = useGeste(({ garde, cles }) => { onFait({ titre: `Sortie · ${pluriel(partent.length)}`, garde, cles }); s.vider() }, {
+    tenues,
     concerne: (g) => g.url === adresses.sortir,
     relire: async () => { onEcrit(); return true },
     // La même sortie, ressaisie pendant qu'elle attendait : elle est faite, elle n'est plus proposée.
     apres: (g) => { if (contenu(envois()[0]) === contenu(g)) s.vider() },
-    passe: 'La sortie est passée.',
-    refuse: 'La sortie a été refusée',
+    passe: MOTS.sortir[0],
+    refuse: MOTS.sortir[1],
   })
   const envois = () => [{
     id: 'sortir',
@@ -89,7 +91,7 @@ export function Sortir({ auj, chantier, article, produits, onFait, onEcrit, onCh
   )
 }
 
-export function Rendre({ chantier, onFait, onEcrit }) {
+export function Rendre({ chantier, onFait, onEcrit, tenues }) {
   const lu = useLecture(lectures.aRendre)
   // Ce qui vient de partir ne se repropose pas avant la relecture suivante.
   const [parti, setParti] = useState({ lu: null, sources: [] })
@@ -106,15 +108,17 @@ export function Rendre({ chantier, onFait, onEcrit }) {
   const de = (l) => ({ quantite: String(Number(l.a_rendre)), etat: 'bon', ...saisie[rang(l)] })
   const noter = (id, champ, v) => setSaisie((s) => ({ ...s, [id]: { ...s[id], [champ]: v } }))
   const partent = bilan ? bilan.lignes.filter((l) => qte(de(l).quantite) > 0) : []
-  const geste = useGeste(({ garde, donnees }) => {
-    onFait({ titre: `Retour · ${pluriel(partent.length)}`, garde, annuler: donnees.filter((d) => d.id).map((d) => adresses.annulerGeste(d.id)) })
+  const geste = useGeste(({ garde, cles, donnees }) => {
+    onFait({ titre: `Retour · ${pluriel(partent.length)}`, garde, cles, annuler: donnees.filter((d) => d.id).map((d) => adresses.annulerGeste(d.id)) })
     setChoix(null)
     lu.relire()
   }, {
     concerne: (g) => g.url === adresses.rendre,
     relire: () => { onEcrit(); return lu.relire() },
-    passe: 'Le retour est passé.',
-    refuse: 'Le retour a été refusé',
+    tenues,
+    nom: (g) => bilans.flatMap((b) => b.lignes).find((l) => l.emplacement?.id === g.corps?.source)?.emplacement.nom,
+    passe: MOTS.rendre[0],
+    refuse: MOTS.rendre[1],
   })
   const onPasse = (e) => {
     const source = `${e.corps.installation}-${e.corps.source}`
@@ -127,6 +131,7 @@ export function Rendre({ chantier, onFait, onEcrit }) {
     return {
       id: `rendre-${installation}-${source}`,
       url: adresses.rendre,
+      lieu: partent.find((l) => l.emplacement?.id === source)?.emplacement?.nom,
       vise: (c) => c?.installation === installation && c?.source === source,
       corps: {
         source, destination: null, installation, note: '', accepter_depassement: false,
@@ -135,7 +140,7 @@ export function Rendre({ chantier, onFait, onEcrit }) {
       },
     }
   })
-  const passage = geste.passage.phrase ? <p className="mv-refus" role="status">{geste.passage.phrase}</p> : null
+  const passage = geste.passage.phrases.map((p) => <p key={p} className="mv-refus" role="status">{p}</p>)
   if (lu.chargement || lu.erreur) {
     return <>{passage}<EtatLecture chargement={lu.chargement} erreur={lu.erreur} relire={geste.passage.reessayer || lu.relire} /></>
   }
@@ -177,22 +182,23 @@ export function Rendre({ chantier, onFait, onEcrit }) {
   )
 }
 
-export function Recevoir({ auj, aujLu, article, produits, onFait, onEcrit }) {
+export function Recevoir({ auj, aujLu, article, produits, onFait, onEcrit, tenues }) {
   const [libre, setLibre] = useState(false)
   const [raison, setRaison] = useState('')
   const s = useLignes(produits, article)
   const partent = s.lignes.filter((l) => qte(l.quantite) > 0)
   const [passees, setPassees] = useState(0)
-  const geste = useGeste(({ garde }) => {
-    onFait({ titre: `Entrée · ${pluriel(passees + partent.length)}`, garde })
+  const geste = useGeste(({ garde, cles }) => {
+    onFait({ titre: `Entrée · ${pluriel(passees + partent.length)}`, garde, cles })
     setPassees(0)
     s.vider()
   }, {
     concerne: (g) => g.url === adresses.mouvement && g.corps?.type_mouvement === 'entree',
     relire: async () => { onEcrit(); return true },
     apres: (g) => envois().filter((e) => contenu(e) === contenu(g)).forEach((e) => s.passee(e.id)),
-    passe: 'L’entrée est passée.',
-    refuse: 'L’entrée a été refusée',
+    tenues,
+    passe: MOTS.recevoir[0],
+    refuse: MOTS.recevoir[1],
   })
   const onPasse = (e) => { s.passee(e.id); setPassees((n) => n + 1); onEcrit() }
   const envois = () => partent.map((l) => ({

@@ -10,6 +10,7 @@ import { jourCourt, prenom } from './journal'
 import { Ajout, LigneSaisie } from './articles'
 import { ligneDe, qte } from './lignesGeste'
 import useGeste from './useGeste'
+import { MOTS } from './titres'
 import Pied from './Pied'
 
 const LE = { onduleur: "l'onduleur", cable: 'le câble', panneau: 'les panneaux', batterie: 'la batterie', rail: 'les rails',
@@ -47,7 +48,7 @@ function Serie({ numeros, onChanger }) {
   )
 }
 
-export default function Charger({ auj, aujLu, chantier, article, onChantier, produits, lieux, personnes, onFait, onEcrit }) {
+export default function Charger({ auj, aujLu, chantier, article, onChantier, produits, lieux, personnes, onFait, onEcrit, tenues }) {
   const liste = auj?.a_charger || []
   const id = Number(chantier) || liste[0]?.installation.id || null
   const lire = useCallback(() => (id ? lectures.aCharger(id) : Promise.resolve(null)), [id])
@@ -75,15 +76,16 @@ export default function Charger({ auj, aujLu, chantier, article, onChantier, pro
   const noms = [...new Set([d?.equipe, ...vans.map(nomDe), ...personnes.map((p) => prenom({ nom: p.mot }))].filter(Boolean))]
 
   const aPartir = lignes.filter((l) => qte(l.quantite) > 0)
-  const geste = useGeste(({ garde, donnees }) => onFait({
-    garde,
+  const geste = useGeste(({ garde, cles, donnees }) => onFait({
+    garde, cles,
     titre: `${van ? `${lieu(van.nom)}${garde ? '' : ' chargée'}` : 'Chargement'} · ${articles(donnees[0]?.lignes?.length ?? aPartir.length)}`,
     annuler: donnees.filter((d) => d.id).map((d) => adresses.annulerGeste(d.id)),
   }), {
     concerne: (g) => g.url === adresses.charger && g.corps?.installation === id,
     relire: () => { onEcrit(); return lu.relire() },
-    passe: 'Le chargement est passé.',
-    refuse: 'Le chargement a été refusé',
+    tenues,
+    passe: MOTS.charger[0],
+    refuse: MOTS.charger[1],
   })
   const marques = [...new Set(aPartir.filter((l) => l.pret === false).map((l) => LE[genreArticle({ nom: l.nom })]).filter(Boolean))]
   const n = articles(aPartir.length)

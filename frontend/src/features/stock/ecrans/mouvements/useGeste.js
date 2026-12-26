@@ -6,7 +6,7 @@ import useEnvois from '../../commun/useEnvois'
 import { frenchError } from '../../../../lib/frenchError'
 import { makeOpId } from '../../../../lib/offlineOutbox'
 import { aRepondu, clesDe, contenu } from './clesGeste'
-import usePassage, { refusees } from './usePassage'
+import usePassage from './usePassage'
 
 const empreinte = (e) => `${e.id} ${JSON.stringify(e.corps)}`
 const ATTEND = 'Un envoi précédent est resté sans réponse : il attend sur ce poste et partira seul.'
@@ -20,7 +20,7 @@ export default function useGeste(onFait, suivi) {
   const [memoire] = useState(() => new Map())
   const [enCours, setEnCours] = useState(false)
   const [refus, setRefus] = useState(null) // { phrases, montre }
-  const passage = usePassage(suivi && { ...suivi, occupe: enCours })
+  const passage = usePassage({ concerne: () => false, ...suivi, occupe: enCours })
   const enFile = (cle) => gardes.some((g) => g.cle === cle)
 
   /** Ce qu'il faut dire avant d'envoyer. `bloque` : le même geste (`vise`, sinon le même contenu) attend déjà. */
@@ -39,7 +39,9 @@ export default function useGeste(onFait, suivi) {
   const lancer = async (titre, envois, { accepter = null, onPasse } = {}) => {
     setEnCours(true)
     setRefus(null)
+    passage.oublier()
     const reponses = []
+    const gardees = []
     let passes = 0
     try {
       for (const e of envois) {
@@ -55,9 +57,10 @@ export default function useGeste(onFait, suivi) {
         try {
           const r = await envoyer({ titre, url: e.url, cle, corps, gardable: e.gardable })
           reponses.push(r)
+          if (r?.etat === 'garde') gardees.push({ cle, lieu: e.lieu })
           if (r?.etat !== 'garde') { cles.oublier(c); memoire.delete(c) }
         } catch (err) {
-          if (aRepondu(err)) { cles.oublier(c); refusees.set(cle, err.response.data?.detail || 'refusé par le serveur.') }
+          if (aRepondu(err)) cles.oublier(c)
           else cles.noter(c, { ...entree, direct: true })
           const d = err?.response?.data
           const depassement = d?.code === 'depassement'
@@ -70,7 +73,7 @@ export default function useGeste(onFait, suivi) {
         passes += e.corps.lignes?.length ?? 1
         onPasse?.(e)
       }
-      onFait?.({ garde: reponses.some((r) => r?.etat === 'garde'), donnees: reponses.map((r) => r?.donnees).filter(Boolean) })
+      onFait?.({ garde: gardees.length > 0, cles: gardees, donnees: reponses.map((r) => r?.donnees).filter(Boolean) })
     } finally { setEnCours(false) }
   }
   return { lancer, avant, enCours, refus, passage }

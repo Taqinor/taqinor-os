@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 import { exporterJournal, lectures } from '../commun/api'
 import { ajouter, article, charge, deux, monter, preparer } from './mouvements/banc'
-import { envoyer } from './mouvements/faux'
+import { envoyer, garder } from './mouvements/faux'
 
 vi.mock('../../pwa/BarcodeScanner', async () => (await import('./mouvements/faux')).scanner)
 vi.mock('../../../api/stockApi', async () => (await import('./mouvements/faux')).stockApi)
@@ -120,7 +120,7 @@ describe('Mouvements — verdict', () => {
 
   it('un geste gardé se dit en attente d’envoi, sans « Annuler » sur le panneau', async () => {
     deux()
-    envoyer.mockResolvedValue({ etat: 'garde' })
+    garder()
     monter('/stock/mouvements?geste=sortir')
     await ajouter(1)
     fireEvent.click(screen.getByRole('button', { name: 'Sortir 1 article' }))
