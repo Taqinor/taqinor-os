@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import contrat from '../../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_moi.json'
 import CartePriseEnMain from './CartePriseEnMain'
+import { marquer } from './copieLocale.js'
 import PanneauAide from './PanneauAide'
 import { creerFicheExemple, lireFicheExemple, remettrePlusTard, signalerOuverture } from './priseEnMainApi'
 
@@ -46,6 +47,24 @@ describe('CartePriseEnMain', () => {
     const texte = screen.getByRole('complementary', { name: 'Ma prise en main' }).textContent
     // Le geste suivant vient sous son palier, avant les gestes à envoyer, qui gardent le leur.
     expect(texte).toMatch(/Cette semaine · 0 sur 1.*Remplir la fiche.*Aujourd’hui · 2 sur 2 · dont 2 à envoyer.*Cocher le matériel.*Prendre les photos/)
+  })
+
+  it('au téléphone, une fin de journée à moitié en file dit ce qu’il faut encore, sans la cocher', () => {
+    const g = (cle, titre) => ({ cle, titre, pourquoi: 'p', se_coche_quand: 'q', chemin: '/ma-journee', ancre: cle, etat: 'a_faire', fait_le: null, preuve: null })
+    const ecran = (suivant) => {
+      const moi = { ...contrat.exemple, geste_suivant: suivant, paliers: [{ cle: 'aujourd_hui', titre: 'Aujourd’hui', gestes: [g('signer_fin_journee', 'Faire signer et finir'), g('b', 'Prendre les photos')] }] }
+      const ops = [{ op_type: 'intervention.retour', payload: { intervention: 7 } }]
+      return <MemoryRouter><CartePriseEnMain donnees={marquer(moi, { ops })} variante="journee" /></MemoryRouter>
+    }
+    const dit = /Retour à envoyer\. Il faut aussi la signature du client\./
+    const texte = () => screen.getByRole('complementary', { name: 'Ma prise en main' }).textContent
+    const { rerender } = render(ecran('signer_fin_journee'))
+    expect(screen.getAllByText(dit)).toHaveLength(1)
+    // Quand un autre geste est en cours, elle reste dite, sous « À envoyer ».
+    rerender(ecran('b'))
+    expect(texte()).toMatch(/Prendre les photos.*À envoyer.*Faire signer et finir.*Retour à envoyer\. Il faut aussi la signature du client\./)
+    expect(texte()).toContain('0 sur 2')
+    expect(texte()).not.toContain('Fait, à envoyer')
   })
 
   it('compte 2 sur 3 sans les gestes déjà sus', async () => {

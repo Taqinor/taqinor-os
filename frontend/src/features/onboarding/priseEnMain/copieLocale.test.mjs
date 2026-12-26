@@ -81,3 +81,15 @@ test('jumeaux : une moitié de fin de journée ou une consommation non validée 
   // Le serveur n'accorde le geste qu'à la consommation validée, et valider demande du réseau.
   assert.equal(marque('noter_consommation', de('intervention.consommation_ligne')), undefined)
 })
+
+// Tour 2 (Z12) — à moitié en file : ni « à envoyer » ni « fait », mais l'écran dit ce qu'il faut encore.
+test('une moitié de fin de journée en file se dit, avec ce qu’il faut encore', () => {
+  const de = (op_type, plus) => ({ op_type, payload: { intervention: 7 }, ...plus })
+  const marque = (...ops) => geste(marquer(technicien('signer_fin_journee'), { ops }), 'signer_fin_journee')
+  assert.equal(marque(de('intervention.retour')).moitie, 'Retour à envoyer. Il faut aussi la signature du client.')
+  assert.equal(marque(de('intervention.signer_client')).moitie, 'Signature à envoyer. Il faut aussi le retour au dépôt.')
+  assert.equal(marque(de('intervention.retour')).etat, 'a_faire')
+  assert.equal(marque(de('intervention.retour'), de('intervention.signer_client')).moitie, undefined)
+  // Une saisie refusée ne partira pas : elle ne se dit pas « à envoyer ».
+  assert.equal(marque(de('intervention.retour', { serverError: 'Refusé' })).moitie, undefined)
+})

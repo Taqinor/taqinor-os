@@ -82,7 +82,14 @@ const saisiesDe = (cle, ops) => {
   })
 }
 
-/* Les gestes pas encore cochés portent `attente` (à envoyer) ou `refus` (à refaire) ; `etat` et les
+// Fin de journée à moitié en file : `moi/` ne dit pas si l'autre moitié est déjà partie, on dit ce
+// qu'il faut encore, jamais qu'elle manque.
+const MOITIES = {
+  'intervention.retour': 'Retour à envoyer. Il faut aussi la signature du client.',
+  'intervention.signer_client': 'Signature à envoyer. Il faut aussi le retour au dépôt.',
+}
+
+/* Les gestes pas encore cochés portent `attente` (à envoyer), `moitie` ou `refus` (à refaire) ; `etat` et les
    comptes restent ceux du serveur. Une ouverture gardée n'en marque qu'un : un geste « ouvrir_… »,
    prouvé par elle (tout « Le faire maintenant » signale la sienne, ce qui ne fait pas le geste). */
 export function marquer(donnees, { ops = [], ouvertures = [] } = {}) {
@@ -93,7 +100,10 @@ export function marquer(donnees, { ops = [], ouvertures = [] } = {}) {
       ...saisiesDe(g.cle, ops).map((o) => o.serverError),
       ...ouvertures.filter((o) => o.cle === g.cle && g.cle.startsWith('ouvrir_')).map((o) => o.refus),
     ]
-    if (!motifs.length) return g
+    if (!motifs.length) {
+      const seule = g.cle === 'signer_fin_journee' && ops.find((o) => MOITIES[o.op_type] && !o.serverError)
+      return seule ? { ...g, moitie: MOITIES[seule.op_type] } : g
+    }
     return motifs.some((m) => !m) ? { ...g, attente: true } : { ...g, refus: motifs.find(Boolean) }
   }
   return { ...donnees, paliers: donnees.paliers.map((p) => ({ ...p, gestes: p.gestes.map(marque) })) }

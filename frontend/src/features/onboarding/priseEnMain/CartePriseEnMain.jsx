@@ -60,6 +60,7 @@ function detailDe(g, maintenant) {
   }
   if (g.attente) return 'Fait, à envoyer'
   if (g.refus) return `À refaire : ${g.refus}`
+  if (g.moitie) return g.moitie
   if (!fait(g)) return g.etat === 'nouveau' ? 'Nouveau' : null
   if (!g.fait_le) return 'Fait'
   const q = quand(g.fait_le, maintenant)
@@ -80,7 +81,7 @@ function Ligne({ geste, maintenant }) {
       <Pastille geste={geste} />
       <span className="min-w-0 flex-1">
         <span className={`block text-sm font-semibold ${dejaSu(geste) ? 'text-[color:var(--d)]' : ''}`}>{geste.titre}</span>
-        {detail && <span className={`block text-xs ${fait(geste) ? 'font-semibold text-[color:var(--v)]' : geste.attente || geste.refus ? 'font-semibold text-[color:var(--d)]' : 'text-[color:var(--l)]'}`}>{detail}</span>}
+        {detail && <span className={`block text-xs ${fait(geste) ? 'font-semibold text-[color:var(--v)]' : geste.attente || geste.refus || geste.moitie ? 'font-semibold text-[color:var(--d)]' : 'text-[color:var(--l)]'}`}>{detail}</span>}
       </span>
     </li>
   )
@@ -245,6 +246,8 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
   const introuvable = geste && absent?.cle === geste.cle && <GesteAbsent geste={geste} donnees={donnees} />
 
   if (forme === 'journee') {
+    // Une moitié en file se liste quand un autre geste est en cours (sinon elle est dite au-dessus).
+    const aDire = (g) => g.attente || (g.moitie && g !== geste)
     const lien = referent && (waHref(referent.telephone) ?? telHref(referent.telephone))
     return cadre(
       <>
@@ -261,6 +264,7 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
         {geste && (
           <>
             {geste.refus && <p role="status" className="m-0 mt-2.5 text-[15px] font-bold">À refaire : {geste.refus}</p>}
+            {geste.moitie && <p role="status" className="m-0 mt-2.5 text-[15px] font-bold">{geste.moitie}</p>}
             <h3 className={`${TITRE} mt-3 text-lg font-bold leading-6`}>{geste.titre}</h3>
             <p className="m-0 mt-0.5 text-[15px] leading-[21px]">{geste.pourquoi}</p>
             <p className="m-0 mt-0.5 text-[15px] leading-[21px] text-[color:var(--d)]">Dans {nomEcran(geste)}.<br />{coche}</p>
@@ -269,10 +273,10 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
           </>
         )}
         {/* Chaque palier qui attend un envoi liste les siens sous son titre (C11). */}
-        {paliers.filter((p) => p.gestes.some((g) => g.attente)).sort((a, b) => (b === palier) - (a === palier)).map((p) => (
+        {paliers.filter((p) => p.gestes.some(aDire)).sort((a, b) => (b === palier) - (a === palier)).map((p) => (
           <Fragment key={p.cle}>
             {(p !== palier || geste) && <p className="m-0 mt-2.5 text-[15px] leading-[22px] text-[color:var(--d)]">{p === palier ? 'À envoyer' : `${p.titre} · ${decompte(p.gestes).texte}`}</p>}
-            <ul className="m-0 mt-1.5 list-none p-0">{p.gestes.filter((g) => g.attente).map((g) => <Ligne key={g.cle} geste={g} maintenant={maintenant} />)}</ul>
+            <ul className="m-0 mt-1.5 list-none p-0">{p.gestes.filter(aDire).map((g) => <Ligne key={g.cle} geste={g} maintenant={maintenant} />)}</ul>
           </Fragment>
         ))}
         <div className="mt-2.5 flex gap-2">
@@ -301,6 +305,7 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
                   </Link>
                   <p className="m-0 text-[15px] leading-5">À quoi ça sert : {g.pourquoi}</p>
                   <p className="m-0 mt-2 text-sm leading-[19px] opacity-80">{coche} Dans {nomEcran(g)}.</p>
+                  {g.moitie && <p className="m-0 mt-1 text-sm font-bold">{g.moitie}</p>}
                   {introuvable}
                 </li>
               )))}
@@ -353,6 +358,7 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
                 <span className="block text-sm font-bold">{g.titre}</span>
                 <span className="mt-1 block text-[13px] leading-[1.4] text-[color:var(--d)]">{g.pourquoi}</span>
                 <span className="mt-1 block text-xs leading-[1.4] text-[color:var(--l)]">Dans {nomEcran(g)}. {coche}</span>
+                {g.moitie && <span className="mt-1 block text-[13px] font-semibold">{g.moitie}</span>}
               </span>
             </li>
           )))}
