@@ -25,6 +25,9 @@ const lu = (promesse) => promesse.then(
   (e) => ({ d: null, etat: e?.response?.status === 403 ? 'refuse' : 'panne' }),
 )
 
+/* Le parc sans le droit de le voir : la réponse est connue, la route n'est pas appelée. */
+const parcSi = (voit, params) => (voit ? lu(lireParc(params)) : Promise.resolve({ d: null, etat: 'refuse' }))
+
 /* Une ligne par couple (article, numéro) : l'appareil installé l'emporte sur le registre d'entrepôt. */
 export function fusionner(parc, registre) {
   const unites = new Map()
@@ -54,9 +57,9 @@ export const MOTS_ETAT = { rebut: 'Au rebut', remplace: 'Remplacé', hors: 'Hors
 export const pourquoiParc = (etat) => (etat === 'refuse' ? 'Votre compte ne voit pas le parc installé.' : 'Le parc installé ne répond pas.')
 
 /** Les numéros qui contiennent la saisie. Tout en panne : erreur ; une partie en panne : on le sait. */
-export async function chercherNumero(n) {
+export async function chercherNumero(n, voitParc = true) {
   const [parc, registre, frise] = await Promise.all([
-    lu(lireParc({ search: n })), lu(lireRegistre({ numero_serie: n })), ou(lectures.frise({ numero: n })),
+    parcSi(voitParc, { search: n }), lu(lireRegistre({ numero_serie: n })), ou(lectures.frise({ numero: n })),
   ])
   const contient = (u) => String(u.serie).toLowerCase().includes(n.toLowerCase())
   const connus = fusionner(lignes(parc.d), lignes(registre.d)).filter(contient)
@@ -73,15 +76,16 @@ export async function chercherNumero(n) {
 const lireBilan = (id) => ou(lectures.bilan(id))
 
 /** Tout ce que les routes savent d'un appareil et de son article. */
-export async function lireFiche(choisi) {
-  const [produit, chaine, registre, parc, servie] = await Promise.all([
+export async function lireFiche(choisi, voitParc = true) {
+  const [produit, registre, parc, servie] = await Promise.all([
     ou(lectures.produit(choisi.produit)),
-    ou(lire('/stock/produits/tracabilite/', { serie: choisi.serie })),
     ou(lireRegistre({ produit: choisi.produit })),
-    lu(lireParc({ produit: choisi.produit })),
+    parcSi(voitParc, { produit: choisi.produit }),
     ou(lectures.frise({ numero: choisi.serie, produit: choisi.produit })),
   ])
   const frise = meme(servie?.appareil?.numero_serie, choisi.serie) ? servie.appareil : null
+  // La frise dit déjà d'où vient l'appareil ; la traçabilité (404 sans réception) ne sert que sans elle.
+  const chaine = frise ? null : await ou(lire('/stock/produits/tracabilite/', { serie: choisi.serie }))
   const unites = fusionner(lignes(parc.d), lignes(registre))
   const unite = unites.find((u) => cleDe(u) === cleDe(choisi)) ?? choisi
   const appareil = unite.appareil ?? null
@@ -92,7 +96,7 @@ export async function lireFiche(choisi) {
   const [bilans, reclamations, duChantier, receptions] = await Promise.all([
     Promise.all(aLire.map(lireBilan)),
     appareil ? ou(lire(RECLAMATIONS, { equipement: appareil.id })) : null,
-    appareil?.installation ? ou(lireParc({ installation: appareil.installation })) : null,
+    appareil?.installation && voitParc ? ou(lireParc({ installation: appareil.installation })) : null,
     reference ? ou(lire('/stock/receptions-fournisseur/', { search: reference })) : null,
   ])
   const chantiers = Object.fromEntries(aLire.map((id, i) => [id, bilans[i]?.installation ?? null]))

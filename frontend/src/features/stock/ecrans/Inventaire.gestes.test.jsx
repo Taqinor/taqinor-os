@@ -153,6 +153,9 @@ describe('Inventaire : gestes', () => {
     lectures.comptage.mockRejectedValue(SANS_RESEAU)
     monter({ telephone: true })
     expect(await screen.findByText('Tout est envoyé')).toBeInTheDocument()
+    lectures.comptage.mockResolvedValue(avec(PAS_COMPTEE))
+    act(() => { window.dispatchEvent(new Event('online')) })
+    expect(await screen.findByRole('textbox', { name: 'Quantité comptée' })).toBeInTheDocument()
   })
 
   it('« Appliquer » attend la raison encore en route', async () => {

@@ -252,7 +252,7 @@ etape('R05-ASTK314-numeros-refus-puis-reception', ['ASTK314'], async ({ page, su
   suivi.attendre(/\/recevoir\/$/, 409) // le refus que l'étape provoque : numéro déjà en stock
   await saisie.fill(`DEJA-${d.m}, NEUF-${d.m}`)
   await valider(page).click()
-  await expect(ecran(page).getByRole('alert'), 'le refus nomme le numéro').toContainText(`DEJA-${d.m}`, T)
+  await expect(ecran(page).getByRole('alert').filter({ hasText: 'N° de série' }), 'le refus nomme le numéro').toContainText(`DEJA-${d.m}`, T)
   expect(await d.etat(), 'rien n’est reçu').toEqual(rien)
   await expect(saisie, 'la saisie reste').toHaveValue(`DEJA-${d.m}, NEUF-${d.m}`)
   // Le même numéro écrit deux fois ne compte qu'une fois (dit à l'écran) ; un numéro de trop bloque la validation.
@@ -572,6 +572,8 @@ sortie(dict(a=a.pk, b=b.pk, lieu=lieu.pk, cam=lieu.nom))`)
     await tel.ctx.setOffline(true)
     await carte.getByRole('textbox', { name: 'Quantité comptée' }).fill('8')
     await ecran(p).getByRole('button', { name: 'Garder 8 et continuer' }).click()
+    // L'article suivant s'affiche quand le nombre est écrit sur l'appareil : fermer avant n'est pas un geste gardé.
+    await expect(carte.getByRole('textbox', { name: 'Quantité comptée' })).toHaveValue('', T)
     await fermerRouvrirPuisReseau(tel, p, ouvert, serveur, { avant: [], apres: [8] })
     expect(await base(`sortie([stock_de(${d.a}), stock_de(${d.b})])`), 'rien ne bouge avant validation').toEqual([11, 3])
   } finally { await tel.ctx.close() }
@@ -611,7 +613,7 @@ sortie(dict(inst=i.pk, iv=i.iv_pk, lieu=lieu.pk, cam=lieu.nom, chez=i.client.nom
   await base(`ComponentSerial.objects.create(company_id=1, intervention_id=${c.iv}, produit_id=${d.ids[0]}, numero_serie='${numero}'); sortie(1)`)
   await lire([['recu', `Reçu d'${d.chez}`], ['charge', 'Chargé'], ['pose', `Posé à ${c.chez}`]])
   const ordre = await etapes.evaluateAll((l) => l.map((x) => x.getAttribute('data-etape')).filter(Boolean))
-  expect(ordre.filter((e) => e !== 'promis'), 'dans l’ordre des dates').toEqual(['recu', 'charge', 'pose'])
+  expect(ordre.filter((e) => !['promis', 'auj'].includes(e)), 'dans l’ordre des dates').toEqual(['recu', 'charge', 'pose'])
   await expect(ecran(page), 'garantie en durée saisie').toContainText(/2 ans|24 mois/)
   await expect(ecran(page)).toContainText('durée saisie sur l\'article')
   await expect(ecran(page)).toContainText('Départ à confirmer sur le certificat')
@@ -626,8 +628,10 @@ etape('R18-ASTK317-signaler-une-panne', ['ASTK317'], async ({ page }) => {
   const p = await base(`m='${m}'
 p = art(m,'Onduleur', serie=True, garantie=24)
 i = chantier(m, [(p,1)], 0)
-serie(p, '${numero}', 'reserve', i)
-ComponentSerial.objects.create(company_id=1, intervention_id=i.iv_pk, produit=p, numero_serie='${numero}')
+from apps.sav.models import Equipement
+serie(p, '${numero}', 'sorti', i)
+e = Equipement.objects.create(company_id=1, produit=p, numero_serie='${numero}', installation=i, date_pose=jour(0))
+e.recompute_garanties(); e.save()
 sortie(p.pk)`)
   await ouvrir(page, `/stock/numero?n=${numero}`)
   await bouton(page, 'Signaler une panne au fabricant').click()
