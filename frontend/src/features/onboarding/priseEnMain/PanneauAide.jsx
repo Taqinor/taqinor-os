@@ -189,13 +189,14 @@ function AideTelephone({ donnees, ecran, onFermer, croix }) {
           <h3 className="m-0 mb-2 text-[17px] font-semibold">Ma prise en main</h3>
           <dl className="m-0 flex gap-2">
             {donnees.paliers.map((p) => {
-              const { faits: n, total, fini, dejaSus } = decompte(p.gestes)
+              const { dits: n, total, fini, dejaSus, aEnvoyer } = decompte(p.gestes)
               return (
                 <div key={p.cle} className="min-w-0 flex-1">
                   <dt className="text-[13px] text-[color:var(--d)]">{p.titre}</dt>
                   <dd className="m-0 flex items-center gap-1 text-xl font-bold">{total ? `${n} sur ${total}` : dejaSus}
                     {fini && <Check size={16} strokeWidth={3} aria-label="terminé" className="text-[color:var(--v)]" />}
                   </dd>
+                  {aEnvoyer && <dd className="m-0 text-[13px] text-[color:var(--d)]">{aEnvoyer}</dd>}
                   {total > 0 && dejaSus && <dd className="m-0 text-[13px] text-[color:var(--l)]">{dejaSus}</dd>}
                 </div>
               )
@@ -244,7 +245,7 @@ export default function PanneauAide({ donnees, ecran, onFermer }) {
       <Nouvelles donnees={donnees} className="mt-3 flex-none" />
       <div className="mb-2 mt-3 flex items-baseline justify-between gap-2 text-[13px]">
         <h3 className="m-0 text-[13px] font-semibold">Les gestes de cet écran</h3>
-        {compte && <span className="text-[color:var(--d)]">{compte.total ? <><strong className="text-[color:var(--e)]">{compte.faits} sur {compte.total}</strong> aujourd’hui{compte.dejaSus && ` · ${compte.dejaSus}`}</> : compte.dejaSus}</span>}
+        {compte && <span className="text-[color:var(--d)]">{compte.total ? <><strong className="text-[color:var(--e)]">{compte.dits} sur {compte.total}</strong> aujourd’hui{compte.aEnvoyer && ` · ${compte.aEnvoyer}`}{compte.dejaSus && ` · ${compte.dejaSus}`}</> : compte.dejaSus}</span>}
       </div>
       {ici.length ? liste(ici, courant, (g, clic) => viser(g, clic, onFermer)) : <p className="m-0 text-[13px] text-[color:var(--d)]">Aucun geste sur cet écran.</p>}
       {absent && <GesteAbsent geste={absent} donnees={donnees} onAller={onFermer} />}

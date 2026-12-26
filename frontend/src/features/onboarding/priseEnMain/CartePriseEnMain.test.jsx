@@ -32,6 +32,22 @@ const carte = () => screen.findByRole('complementary', { name: 'Ma prise en main
 describe('CartePriseEnMain', () => {
   beforeEach(() => vi.clearAllMocks())
 
+  it('au téléphone, chaque titre de palier couvre les gestes listés dessous (C11)', () => {
+    const g = (cle, titre, plus) => ({ cle, titre, pourquoi: 'p', se_coche_quand: 'q', chemin: '/ma-journee', ancre: cle, etat: 'a_faire', fait_le: null, preuve: null, ...plus })
+    const donnees = {
+      ...contrat.exemple,
+      geste_suivant: 'c',
+      paliers: [
+        { cle: 'aujourd_hui', titre: 'Aujourd’hui', gestes: [g('a', 'Cocher le matériel', { attente: true }), g('b', 'Prendre les photos', { attente: true })] },
+        { cle: 'cette_semaine', titre: 'Cette semaine', gestes: [g('c', 'Remplir la fiche')] },
+      ],
+    }
+    render(<MemoryRouter><CartePriseEnMain donnees={donnees} variante="journee" /></MemoryRouter>)
+    const texte = screen.getByRole('complementary', { name: 'Ma prise en main' }).textContent
+    // Le geste suivant vient sous son palier, avant les gestes à envoyer, qui gardent le leur.
+    expect(texte).toMatch(/Cette semaine · 0 sur 1.*Remplir la fiche.*Aujourd’hui · 2 sur 2 · dont 2 à envoyer.*Cocher le matériel.*Prendre les photos/)
+  })
+
   it('compte 2 sur 3 sans les gestes déjà sus', async () => {
     monter()
     const c = await carte()

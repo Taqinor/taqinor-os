@@ -49,13 +49,17 @@ export function decompte(gestes) {
   const sus = gestes.filter((g) => g.etat === 'sait_deja').length
   const faits = gestes.filter((g) => g.etat === 'fait').length
   const total = gestes.length - sus
+  // Fait sur ce téléphone, pas encore reçu : compté à part, jamais comme une preuve (C11).
+  const enAttente = gestes.filter((g) => g.attente && aFaire(g)).length
+  const dits = faits + enAttente
+  const aEnvoyer = enAttente ? `dont ${enAttente} à envoyer` : ''
   const dejaSus = sus ? `${sus} déjà ${sus > 1 ? 'sus' : 'su'}` : ''
   return {
-    faits, sus, total, dejaSus,
+    faits, dits, aEnvoyer, sus, total, dejaSus,
     restants: total - faits,
     fini: total > 0 && faits === total,
     // Sans rien à compter, pas de « 0 sur 0 ».
-    texte: [total ? `${faits} sur ${total}` : '', dejaSus].filter(Boolean).join(' · '),
+    texte: [total ? `${dits} sur ${total}` : '', aEnvoyer, dejaSus].filter(Boolean).join(' · '),
   }
 }
 export const prenomDe = (nom) => (nom ?? '').split(' ')[0]
