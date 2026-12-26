@@ -24,12 +24,14 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.installations.models import SessionComptage
+from apps.stock.lieux import quantite_du_lieu
 from apps.stock.models import (
-    InventaireSession, LigneInventaire, MouvementStock, Produit,
+    ContexteMouvement, EmplacementStock, InventaireSession, LigneInventaire,
+    MouvementStock, Produit, StockEmplacement,
 )
 from apps.stock.services import (
-    appliquer_ecart_inventaire, record_stock_movement,
-    valider_inventaire_session,
+    appliquer_ecart_inventaire, ensure_emplacements, record_stock_movement,
+    theorique_a_la_saisie, valider_inventaire_session,
 )
 from authentication.models import Company
 
@@ -115,6 +117,29 @@ class ComptageCycliqueTests(TestCase):
         valider_inventaire_session(session, self.user)
         self.produit.refresh_from_db()
         self.assertEqual(self.produit.quantite_stock, 118)
+
+    def test_ecart_lieu_secondaire_ne_touche_pas_le_depot(self):
+        """ASTK280 — l'écart va au lieu ET au total ; le lieu reste ≥ 0."""
+        depot, camionnette = ensure_emplacements(self.company), EmplacementStock.objects.filter(
+            company=self.company, is_principal=False).first()
+        StockEmplacement.objects.create(
+            company=self.company, produit=self.produit, emplacement=camionnette, quantite=10)
+        self.assertEqual(theorique_a_la_saisie(self.company, self.produit.id, camionnette.id), 10)
+        mvt = appliquer_ecart_inventaire(
+            company=self.company, produit_id=self.produit.id, ecart=-3,
+            reference='CYC-L', note='x', user=self.user, emplacement=camionnette)
+        self.produit.refresh_from_db()
+        self.assertEqual(self.produit.quantite_stock, 97)
+        self.assertEqual(quantite_du_lieu(self.produit, camionnette.id), 7)
+        self.assertEqual(quantite_du_lieu(self.produit, depot.id), 90)
+        contexte = ContexteMouvement.objects.get(mouvement=mvt)
+        self.assertEqual(contexte.emplacement, camionnette)
+        self.assertEqual([x['quantite'] for x in contexte.soldes], [90, 7])
+        mvt = appliquer_ecart_inventaire(  # jamais sous 0 : 7 au plus
+            company=self.company, produit_id=self.produit.id, ecart=-50,
+            reference='CYC-L', note='x', user=self.user, emplacement=camionnette)
+        self.assertEqual(mvt.quantite, 7)
+        self.assertEqual(quantite_du_lieu(self.produit, camionnette.id), 0)
 
     def test_helper_ignore_produit_autre_societe(self):
         autre = Company.objects.create(
