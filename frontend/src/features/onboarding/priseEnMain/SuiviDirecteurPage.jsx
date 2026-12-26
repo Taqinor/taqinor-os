@@ -3,9 +3,9 @@
 import { Link } from 'react-router-dom'
 import { Check } from 'lucide-react'
 import { lireSuivi } from './directeurApi'
-import { Attente, Avatar } from './directeur'
+import { Attente, Avatar, Cadre } from './directeur'
 import {
-  BOUTON, CARTE, OR, PAGE, TITRE, dateSeule, gestesDe, jour, prenom, useLecture,
+  BOUTON, CARTE, NOUVEL_EMPLOYE, OR, TITRE, dateSeule, gestesDe, jour, prenom, useLecture,
 } from './outils'
 
 const titreDe = (fiche, cle) => gestesDe(fiche).find((g) => g.cle === cle)?.titre ?? cle
@@ -100,7 +100,8 @@ export default function SuiviDirecteurPage() {
   const autres = employes.filter((f) => f.situation !== 'en_cours')
   const aAider = enCours.find((f) => f.a_aider)
   return (
-    <div className={`${PAGE} flex flex-col gap-5`}>
+    <Cadre actif="suivi">
+    <div className="flex flex-col gap-5">
       <header className={`${CARTE} flex min-h-24 flex-wrap items-center gap-4 px-[22px] py-3`}>
         <div className="flex-1">
           <h1 className={`${TITRE} text-2xl`}>Qui en est où</h1>
@@ -108,8 +109,7 @@ export default function SuiviDirecteurPage() {
             <strong className="text-[color:var(--e)]">{donnees.en_cours} en cours · {donnees.a_aider} à aider</strong> · des faits datés, mis à jour quand le travail est fait
           </p>
         </div>
-        <Link to="/prises-en-main/reglages" className={BOUTON}>Réglages</Link>
-        <Link to="/admin/users" className={BOUTON}>Nouvel employé</Link>
+        <Link to={NOUVEL_EMPLOYE} className={BOUTON}>Nouvel employé</Link>
         {aAider && <Link to={`/prises-en-main/${aAider.employe.id}`} className={OR}>Aider {prenom(aAider.employe.nom)}</Link>}
       </header>
       {enCours.map((f) => <Carte key={f.employe.id} fiche={f} />)}
@@ -123,5 +123,6 @@ export default function SuiviDirecteurPage() {
         </section>
       )}
     </div>
+    </Cadre>
   )
 }

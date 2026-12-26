@@ -6,9 +6,9 @@ import { useSelector } from 'react-redux'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, Check } from 'lucide-react'
 import { envoyerMot, lireComptes, lireSuivi, marquerSaitDeja, poserAccord, relancerGeste, validerPret } from './directeurApi'
-import { Attente, Avatar, Erreur, Interrupteur } from './directeur'
+import { Attente, Avatar, Cadre, Erreur, Interrupteur } from './directeur'
 import {
-  BOUTON, CARTE, CHAMP, LIEN, OR, PAGE, TITRE, dateSeule, erreursDe, gestesDe, jour, jourHeure, prenom, useLecture,
+  BOUTON, CARTE, CHAMP, LIEN, OR, TITRE, dateSeule, erreursDe, gestesDe, jour, jourHeure, prenom, useLecture,
 } from './outils'
 
 const PROFILS = [
@@ -99,7 +99,8 @@ export default function FicheEmployePage() {
   const messages = (ou) => Object.values(erreurs[ou] ?? {}).join(' ')
 
   return (
-    <div className={`${PAGE} flex flex-wrap items-stretch gap-4`}>
+    <Cadre actif="suivi">
+    <div className="flex flex-wrap items-stretch gap-4">
       <section className={`${CARTE} min-w-[560px] flex-1 px-[26px] py-[22px]`}>
         <Link to="/prises-en-main" className={LIEN}><ArrowLeft size={16} aria-hidden="true" />Retour à Qui en est où</Link>
         <div className="flex items-center gap-3">
@@ -208,5 +209,6 @@ export default function FicheEmployePage() {
         )}
       </div>
     </div>
+    </Cadre>
   )
 }

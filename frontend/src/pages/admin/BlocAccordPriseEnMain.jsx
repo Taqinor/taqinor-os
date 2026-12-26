@@ -11,6 +11,20 @@ const PALIERS = [['aujourd_hui', 'Aujourd’hui'], ['cette_semaine', 'Cette sema
 const compter = (n) => `${n} geste${n > 1 ? 's' : ''}`
 const nomDe = (u) => [u.first_name, u.last_name].filter(Boolean).join(' ') || u.username
 
+// Depuis « Nouvel employé », la carte est là avant même le rôle : elle dit ce qui manque.
+export function CarteSansGeste({ role, lecture, children }) {
+  return (
+    <section aria-label="Prise en main" className={`${CARTE} flex min-w-0 flex-1 flex-col gap-4 px-[26px] py-[22px]`}>
+      <h3 className={`${TITRE} text-lg`}>Prise en main</h3>
+      <p className="m-0 rounded-xl bg-[var(--f)] px-3.5 py-3 text-[13px] text-[color:var(--d)]">
+        {(!role && 'Choisissez le rôle : les gestes à apprendre s’affichent ici.')
+          || (lecture ? `Le rôle ${role.nom} n’a pas de geste à apprendre : rien ne s’affichera sur ce compte.` : 'Lecture des gestes…')}
+      </p>
+      {children}
+    </section>
+  )
+}
+
 export default function BlocAccordPriseEnMain({ gestes, corps, changer, role, username, users, compteCree, children }) {
   // Les collègues du même rôle d'abord.
   const referents = users.filter((u) => u.is_active && u.username !== username)

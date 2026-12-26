@@ -102,6 +102,19 @@ describe('Prises en main — Directeur', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Sa prise en main est validée.')
   })
 
+  it('D-04 — « Nouvel employé » ouvre le formulaire, et le rail est sur les écrans du Directeur', async () => {
+    const RAIL = { 'Qui en est où': '/prises-en-main', 'Nouvel employé': '/admin/users?nouveau=employe', 'Réglages': '/prises-en-main/reglages' }
+    for (const url of ['/prises-en-main', '/prises-en-main/31']) {
+      const { unmount } = monter(url)
+      const rail = await screen.findByRole('navigation', { name: 'Prises en main' })
+      for (const [nom, href] of Object.entries(RAIL)) {
+        expect(within(rail).getByRole('link', { name: nom })).toHaveAttribute('href', href)
+      }
+      expect(within(rail).getByRole('link', { name: 'Qui en est où' })).toHaveAttribute('aria-current', 'page')
+      unmount()
+    }
+  })
+
   it('interrupteur éteint (404) : rien n’est montré', async () => {
     lireSuivi.mockRejectedValue({ response: { status: 404 } })
     monter()

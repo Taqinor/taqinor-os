@@ -2,6 +2,9 @@
 import { useEffect, useState } from 'react'
 import { fuseauMaroc } from '../../../lib/dateLocale'
 
+// « Nouvel employé » : l'écran des comptes, ouvert sur le formulaire.
+export const NOUVEL_EMPLOYE = '/admin/users?nouveau=employe'
+
 // Jetons du langage v2, clair puis sombre.
 export const PAGE = [
   '[--e:#0c1335] dark:[--e:#f3f5fb] [--d:#4a5072] dark:[--d:#a4abcb] [--l:#656b8c] dark:[--l:#8087a9]',

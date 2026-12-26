@@ -70,9 +70,9 @@ const USERS = [
   },
 ]
 
-function renderPage() {
+function renderPage(url = '/admin/users') {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[url]}>
       <ThemeProvider>
         <ConfirmProvider>
           <UsersManagement />
@@ -464,6 +464,32 @@ describe('UsersManagement — accorder la prise en main à la création (PEM44)'
     await user.click(await screen.findByRole('switch', { name: 'Accorder la prise en main' }))
     await user.selectOptions(screen.getByRole('combobox', { name: /^Référent/ }), 'salma (Commercial)')
   }
+
+  it('D-04 — depuis « Nouvel employé » : le formulaire est ouvert, le rôle demandé d’abord, la carte visible', async () => {
+    const user = userEvent.setup()
+    renderPage('/admin/users?nouveau=employe')
+    const carte = await screen.findByRole('region', { name: 'Prise en main' })
+    expect(screen.getByRole('heading', { name: 'Nouvel employé' })).toBeInTheDocument()
+    expect(carte.textContent).toContain('Choisissez le rôle')
+    expect(screen.queryByRole('button', { name: '+ Nouvel utilisateur' })).toBeNull()
+    expect(screen.queryByRole('table')).toBeNull()
+    expect(screen.queryByRole('grid')).toBeNull()
+    const rail = screen.getByRole('navigation', { name: 'Prises en main' })
+    expect(within(rail).getByRole('link', { name: 'Nouvel employé' })).toHaveAttribute('aria-current', 'page')
+    const form = screen.getByRole('button', { name: 'Créer' }).closest('form')
+    const role = within(form).getByRole('combobox', { name: /^Rôle/ })
+    // Demandé en premier, et aucun rôle pris à la place du Directeur.
+    expect(role.textContent).toContain('Choisir un rôle')
+    expect(role.compareDocumentPosition(form.querySelector('#new-username')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    await user.type(form.querySelector('#new-username'), 'yasmine')
+    await user.type(form.querySelector('input[type="password"]'), 'Az9ployxQ!')
+    await user.click(screen.getByRole('button', { name: 'Créer' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Choisissez un rôle.')
+    expect(postes()).toEqual([])
+    await user.click(role)
+    await user.click(await screen.findByRole('option', { name: /^Commercial / }))
+    expect(await screen.findByRole('switch', { name: 'Accorder la prise en main' })).toBeInTheDocument()
+  })
 
   it('crée puis accorde', async () => {
     const user = userEvent.setup()
