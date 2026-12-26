@@ -518,7 +518,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
             self.request.data.get('motif_derogation_8221') or '').strip()
         from ..date_de_pose import regler_patch
         from ..dossier_reseau import regler_patch_dossier
-        from ..planification_pose import effacer_fin_au_patch
+        from ..planification_pose import effacer_fin_au_patch, garder_premiere_date
         regler_patch(serializer.validated_data, old)  # ACSV113 + estampille
         regler_patch_dossier(serializer.validated_data, old)  # T7-4
         with transaction.atomic():
@@ -527,6 +527,9 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
             # repart de la ligne verrouillée, jamais d'une copie périmée.
             old = Installation.objects.select_for_update().get(pk=serializer.instance.pk)
             serializer.instance.refresh_from_db()
+            if not nouveau_statut:  # le changement de statut juge déjà l'acompte
+                garder_premiere_date(old, serializer.validated_data,
+                                     self.request, motif_override)
             super().perform_update(serializer)
             inst = serializer.instance
             effacer_fin_au_patch(  # D-CHL5-52

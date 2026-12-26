@@ -31,7 +31,7 @@ from core import audit_registry
 from core.dates import aujourd_hui_local
 
 from . import activity, intervention_activity
-from .date_de_pose import _choisir, date_fixee, date_saisie
+from .date_de_pose import _choisir, date_de_pose, date_fixee, date_saisie
 
 MOTIF_ASSISTANT = "Planifiée par l'assistant"
 MOTIF_AGENDA = 'Agenda — glisser-déposer'
@@ -233,17 +233,36 @@ def _pose_de_l_agenda(poses, date_pose, jour):
     return affichee
 
 
-def _garde_acompte(inst, pose):
+def _garde_acompte(inst, pose, user):
     """YSERV1 / ACSV12 — une pose datée POUR LA PREMIÈRE FOIS (créée, ou pose
-    ouverte sans date) : refus si l'acompte exigé n'est pas encaissé."""
+    ouverte sans date) : refus si l'acompte exigé n'est pas encaissé, que le
+    Directeur passe outre."""
     if pose is not None and pose.date_prevue is not None:
         return
     from .services import verifier_gate_acompte_planification
     raison = verifier_gate_acompte_planification(inst)
-    if raison:
+    if not raison:
+        return
+    from core import passe_outre
+
+    from . import garde_acompte
+    if not passe_outre.accorde(user=user):
         raise PoseRefusee(409, 'date_prevue', 'acompte_non_encaisse',
                           f"{raison} Encaissez-le, ou un responsable passe outre "
-                          "depuis la fiche du chantier.")
+                          "depuis la fiche du chantier.", gel=True)
+    # Une pose ouverte sans date est rejugée, et tracée, par ``replanifier``.
+    if pose is None:
+        garde_acompte.tracer(inst, user=user)
+
+
+def garder_premiere_date(inst, champs, request, motif):
+    """PATCH du chantier : la première date de pose saisie sur la fiche passe la
+    garde commune d'acompte (motif du bureau, ou Directeur)."""
+    jour = champs.get('date_pose_prevue')
+    if jour and date_de_pose(inst) is None:
+        from . import garde_acompte
+        from .models import Intervention
+        garde_acompte.garder(inst, Intervention.Type.POSE, jour, request, motif)
 
 
 def effacer_fin_caduque(inst, ancienne, date_pose, user):
@@ -459,8 +478,8 @@ def planifier_pose(inst, user, *, date_pose, date_fin=None, technicien_id=None,
                 "technicien : il s'affecte à l'intervention de pose ; planifiez "
                 'la pose avec son intervention, ou sans technicien.')
         pose = _pose_ouverte(_poses_actives(inst)) if creer_intervention else None
-        if creer_intervention:
-            _garde_acompte(inst, pose)
+        if creer_intervention or date_de_pose(inst) is None:
+            _garde_acompte(inst, pose, user)
         _ecrire_chantier(inst, user, date_pose, date_fin)
         if creer_intervention:
             if pose is None and tech is None and peut_assigner(user):
@@ -520,7 +539,7 @@ def deplacer_jours(inst, user, jours, *, technicien_id=None, equipe_id=EQUIPE_NO
             if equipe is None:
                 raise PoseRefusee(409, 'equipe', 'equipe_inconnue', 'equipe : équipe inconnue.')
         for pose, _ in a_ecrire:
-            _garde_acompte(inst, pose)
+            _garde_acompte(inst, pose, user)
         _ecrire_chantier(inst, user, debut, fin)
         for pose, jour in a_ecrire:
             avant = copy.copy(pose)
