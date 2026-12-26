@@ -26,9 +26,9 @@ on the document that matters most: `facturation.Facture` (the single
 Same reading for `compta.CompteTresorerie` (AUD175): a `devise` column
 with no rate column at all — mono-MAD in practice.
 
-- Money-bearing models scanned: **83**
+- Money-bearing models scanned: **84**
 - Already carry an explicit devise/currency field: **5**
-- Assume mono-devise MAD implicitly (no devise field): **78**
+- Assume mono-devise MAD implicitly (no devise field): **79**
 
 ## Models WITHOUT an explicit devise field (assume MAD)
 
@@ -92,6 +92,7 @@ with no rate column at all — mono-MAD in practice.
 | stock | RevalorisationStock | `apps/stock/models.py:2019` | ancien_cout, nouveau_cout |
 | stock | BudgetDepartement | `apps/stock/models.py:2358` | montant_alloue |
 | stock | EngagementBudget | `apps/stock/models.py:2418` | montant |
+| stock | ContexteMouvement | `apps/stock/models_gestes.py:89` | soldes |
 | stock | IncidentQualiteFournisseur | `apps/stock/models_incident_fournisseur.py:18` | cout_impact_mad |
 | stock | ParametresNegoce | `apps/stock/models_negoce_params.py:16` | cout_rupture_jour_mad |
 | stock | AccordRFAFournisseur | `apps/stock/models_rfa.py:16` | montant_fixe |

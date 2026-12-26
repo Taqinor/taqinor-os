@@ -7,6 +7,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework import serializers
 from core.champs_stricts import ChaineStricte
+from ..droits_magasin import PeutSortirDuStock
 from ..erreurs_achats import EtatIncompatible, statut_refus_metier
 from ..openapi_helpers import P, STR, corps
 from ..utils.params import ID_MAX, corps_objet, types_corps_ou_400
@@ -14,7 +15,7 @@ from core.idempotency import IdempotentCreateMixin  # ACNC22
 from core.viewsets import CompanyScopedModelViewSet
 from ..models import TransfertStock
 from ..serializers import TransfertStockSerializer
-from authentication.permissions import LectureDuModule, IsAdminRole, HasPermissionOrLegacy
+from authentication.permissions import LectureDuModule, IsAdminRole
 
 READ_ACTIONS = ['list', 'retrieve']
 WRITE_ACTIONS = ['create', 'update', 'partial_update']
@@ -75,8 +76,8 @@ class TransfertStockViewSet(IdempotentCreateMixin, CompanyScopedModelViewSet):  
         # chaque action NTRET7 est listée explicitement ici.
         if self.action in READ_ACTIONS + ['bon_pdf']:
             return [LectureDuModule()]
-        if self.action in ('create', 'demander', 'expedier', 'receptionner'):
-            return [HasPermissionOrLegacy('stock_mouvement')()]
+        if self.action in ('create', 'expedier', 'receptionner', 'demander'):
+            return [PeutSortirDuStock()]
         return [IsAdminRole()]
 
     def get_queryset(self):

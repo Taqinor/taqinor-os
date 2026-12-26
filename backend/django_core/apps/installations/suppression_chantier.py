@@ -38,7 +38,9 @@ def materiel_sorti_non_retourne(installation):
     Compte les seules sorties PROPRES au chantier : la consommation terrain
     F11 validée (``stock_applique``) et la consommation N14 au passage
     « Installé » (référence + note du chantier), moins les retours de
-    matériel VALIDÉS. Jamais les sorties de la VENTE (BC, facture, livraison
+    matériel VALIDÉS. Les sorties du magasin faites pour le chantier comptent
+    aussi : pour un article, c'est le plus grand de « consommé » et « sorti »
+    (les mêmes unités ne comptent pas deux fois). Jamais les sorties de la VENTE (BC, facture, livraison
     sous les références du devis) : elles appartiennent à la vente, qui
     survit au chantier. Rend ``[(libellé produit, quantité)]`` des seuls
     soldes > 0, triés par libellé."""
@@ -46,9 +48,11 @@ def materiel_sorti_non_retourne(installation):
     from django.db.models import Sum
     from apps.stock.selectors import mouvements_par_reference
     from apps.stock.services import mouvement_type_sortie
+    from apps.stock.services_sortie import libelles_des_articles, sorties_retenues
     from .models import ConsommationLigne
     from .models_retour_materiel import RetourMateriel, RetourMaterielLigne
     from .services import _note_consommation_n14
+    from .sorties_de_stock import DEBUT_NOTE_POSE
 
     champs = ('produit_id', 'produit__sku', 'produit__nom')
     sources = (
@@ -71,8 +75,29 @@ def materiel_sorti_non_retourne(installation):
             libelles[pid] = ligne['produit__sku'] or ligne['produit__nom'] or str(pid)
             soldes[pid] = soldes.get(pid, Decimal('0')) + signe * Decimal(
                 str(ligne['total'] or 0))
+    mouvements = {}
+    for _chantier, pid, _note, quantite in sorties_retenues(
+            [installation], DEBUT_NOTE_POSE, {_note_consommation_n14(installation)}):
+        mouvements[pid] = mouvements.get(pid, 0) + quantite
+    consommes = dict(soldes)
+    for pid, qte in _retours_valides(installation).items():
+        consommes[pid] = consommes.get(pid, 0) + qte
+    for pid, qte in mouvements.items():
+        ecart = Decimal(qte) - consommes.get(pid, 0)
+        if ecart > 0:
+            soldes[pid] = soldes.get(pid, Decimal('0')) + ecart
+    libelles.update(libelles_des_articles(installation.company, set(soldes) - set(libelles)))
     return sorted(((libelles[pid], qte) for pid, qte in soldes.items()
                    if qte > 0), key=lambda paire: paire[0])
+
+
+def _retours_valides(installation):
+    """``{article: quantité revenue}`` par les retours de matériel validés."""
+    from django.db.models import Sum
+    from .models_retour_materiel import RetourMateriel, RetourMaterielLigne
+    return {pid: total or 0 for pid, total in RetourMaterielLigne.objects.filter(
+        retour__installation=installation, retour__statut=RetourMateriel.Statut.VALIDE,
+        produit__isnull=False).values_list('produit_id').annotate(Sum('quantite'))}
 
 
 def message_actes_engages(actes):

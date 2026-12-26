@@ -34,12 +34,10 @@ def _horizon_atp(company):
 def atp_produit(company, produit, *, emplacement=None, aujourdhui=None):
     """NTDST10 — disponibilité DATÉE d'un produit.
 
-    ``disponible_maintenant`` = stock en main − réservé canonique (chantier +
-    assemblage, ``installations.selectors.reserved_quantity_for_produit``) −
-    quarantaine qualité (jamais négatif) : même disponible que la liste
-    produits (ASTK100).
-    ``disponible_le`` = date de la PREMIÈRE commande fournisseur CONFIRMÉE par
-    le fournisseur (``date_confirmee_fournisseur``) dans l'horizon, dont le
+    ``disponible_maintenant`` = le disponible de ``quantites.py`` (jamais
+    négatif ici) : même nombre que la liste produits (ASTK100).
+    ``disponible_le`` = date de la PREMIÈRE commande fournisseur ENVOYÉE et
+    CONFIRMÉE par le fournisseur (``date_confirmee_fournisseur``) dans l'horizon, dont le
     reliquat n'est pas déjà couvert par une réservation.
 
     Un produit en stock renvoie ``disponible_le = None`` : il est disponible
@@ -50,15 +48,11 @@ def atp_produit(company, produit, *, emplacement=None, aujourdhui=None):
     from .models import BonCommandeFournisseur, LigneBonCommandeFournisseur
 
     aujourdhui = aujourdhui or timezone.localdate()
-    from apps.installations.selectors import reserved_quantity_for_produit
+    from .quantites import quantites
 
-    from .services_wms import quantite_en_quarantaine
-
-    stock = int(produit.quantite_stock or 0)
-    reserve = int(reserved_quantity_for_produit(produit) or 0)
-    en_quarantaine = int(quantite_en_quarantaine(
-        company, produit=produit) or 0)
-    maintenant = max(stock - reserve - en_quarantaine, 0)
+    mots = quantites(produit)
+    stock, reserve = mots.en_stock, mots.promis
+    maintenant = max(mots.disponible, 0)
     # ASTK101 — le déficit (réservé au-delà du stock) consomme d'abord les
     # reliquats confirmés : pas de promesse d arrivée déjà due à un chantier.
     deficit = max(reserve - stock, 0)
@@ -67,10 +61,7 @@ def atp_produit(company, produit, *, emplacement=None, aujourdhui=None):
     lignes = (LigneBonCommandeFournisseur.objects
               .filter(produit=produit,
                       bon_commande__company=company,
-                      bon_commande__statut__in=[
-                          BonCommandeFournisseur.Statut.BROUILLON,
-                          BonCommandeFournisseur.Statut.ENVOYE,
-                      ],
+                      bon_commande__statut=BonCommandeFournisseur.Statut.ENVOYE,
                       bon_commande__date_confirmee_fournisseur__isnull=False,
                       bon_commande__date_confirmee_fournisseur__lte=horizon)
               .select_related('bon_commande')

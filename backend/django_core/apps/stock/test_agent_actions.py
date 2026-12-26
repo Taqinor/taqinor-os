@@ -40,11 +40,11 @@ class StockAgentActionsCatalogueTest(TestCase):
         # ready() les enregistre déjà au démarrage ; idempotent ici aussi.
         register_stock_actions()
         self.company = Company.objects.create(nom='AG7 Co', slug='ag7-co')
-        # Magasinier : stock_mouvement + stock_creer, PAS achats_commander
+        # Magasinier : stock_magasin + stock_creer, PAS achats_commander
         # (REP2 : la garde réelle de la création d'un BCF).
         self.magasinier_role = Role.objects.create(
             company=self.company, nom='Magasinier',
-            permissions=['stock_voir', 'stock_creer', 'stock_mouvement'])
+            permissions=['stock_voir', 'stock_creer', 'stock_magasin'])
         self.magasinier = User.objects.create_user(
             username='ag7_mag', password='x', role=self.magasinier_role,
             company=self.company)
@@ -79,7 +79,7 @@ class StockAgentActionsCatalogueTest(TestCase):
         self.assertNotIn(BROUILLON_COMMANDE_FOURNISSEUR.key, keys)
 
     def test_actions_required_permissions(self):
-        self.assertEqual(AJUSTER_STOCK.required_permission, 'stock_mouvement')
+        self.assertEqual(AJUSTER_STOCK.required_permission, 'stock_magasin')
         self.assertEqual(
             BROUILLON_COMMANDE_FOURNISSEUR.required_permission,
             'achats_commander')
@@ -164,7 +164,7 @@ class StockAgentActionRelayedCallTest(TestCase):
         self.other = Company.objects.create(nom='AG7 Other', slug='ag7-other')
         self.role = Role.objects.create(
             company=self.company, nom='Magasinier',
-            permissions=['stock_voir', 'stock_mouvement'])
+            permissions=['stock_voir', 'stock_magasin'])
         self.user = User.objects.create_user(
             username='ag7_relay', password='x', role=self.role,
             company=self.company)
@@ -320,7 +320,7 @@ class StockNiveauxAssistantTest(TestCase):
         magasin = User.objects.create_user(
             username='stk3_magasin', password='x', company=self.company,
             role=Role.objects.create(company=self.company, nom='Magasin', permissions=[
-                'stock_voir', 'stock_mouvement', 'achats_commander']))
+                'stock_voir', 'stock_magasin', 'achats_commander']))
         for interrupteur in ('admins', 'aucun'):
             with self.settings(ASSISTANT_COPILOTE=interrupteur):
                 self.assertEqual(cles(magasin), {AJUSTER_STOCK.key, BROUILLON_COMMANDE_FOURNISSEUR.key})

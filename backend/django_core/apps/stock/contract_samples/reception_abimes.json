@@ -1,0 +1,170 @@
+{
+  "endpoint": "POST /api/django/stock/bons-commande-fournisseur/<int:pk>/recevoir/",
+  "pourquoi": "ASTK291 — l'abîmé d'une livraison. `receptions[].quantite` = le BON état seulement : lui seul entre en stock. `abimes` dit combien sont abîmés, ce qu'on en fait (`suite` : `refuse` = reparti avec le livreur, `garde` = gardé à part au dépôt, jamais en stock) et ce qu'on attend du fournisseur (`attente`). `remplacement` ou `a_decider` : la quantité reste attendue (« En route »). `avoir` ou `remboursement` : elle n'est plus attendue. Tout est facultatif : sans ces clés, la route répond comme avant. Bon + abîmé au-delà du reste : le trop-reçu ne compte que le bon. Aucun prix.",
+  "corps": {
+    "note": "",
+    "numero_bon": "BL-88213",
+    "receptions": [
+      {
+        "ligne": 120,
+        "quantite": 70,
+        "numeros_serie": [],
+        "abimes": {
+          "quantite": 2,
+          "suite": "garde",
+          "attente": "remplacement",
+          "numeros_serie": [
+            "JK710-2612-0031"
+          ],
+          "note": ""
+        }
+      },
+      {
+        "ligne": 121,
+        "quantite": 1,
+        "numeros_serie": [
+          "DY12K-2612-0087"
+        ]
+      }
+    ]
+  },
+  "exemple": {
+    "reception": {
+      "id": 64,
+      "reference": "BR-202612-0011"
+    },
+    "trop_recu": [],
+    "abimes": [
+      {
+        "id": 14,
+        "ligne_reception": 210,
+        "produit_id": 5,
+        "nom": "Panneau Jinko Tiger Neo 710 Wc",
+        "quantite": 2,
+        "suite": "garde",
+        "attente": "remplacement",
+        "numeros_serie": [
+          "JK710-2612-0031"
+        ],
+        "note": "",
+        "photos": [
+          {
+            "id": 901,
+            "url": "/api/django/stock/receptions-fournisseur/64/photos/901/fichier/"
+          }
+        ],
+        "ouvert": true,
+        "regle_le": null,
+        "regle_par": null
+      }
+    ]
+  },
+  "suites": [
+    "refuse",
+    "garde"
+  ],
+  "attentes": [
+    "remplacement",
+    "avoir",
+    "remboursement",
+    "a_decider"
+  ],
+  "reception": {
+    "endpoint": "GET /api/django/stock/receptions-fournisseur/<int:pk>/",
+    "cles_neuves": {
+      "numero_bon": "BL-88213",
+      "abimes": [
+        {
+          "id": 14,
+          "ligne_reception": 210,
+          "produit_id": 5,
+          "nom": "Panneau Jinko Tiger Neo 710 Wc",
+          "quantite": 2,
+          "suite": "garde",
+          "attente": "remplacement",
+          "numeros_serie": [
+            "JK710-2612-0031"
+          ],
+          "note": "",
+          "photos": [
+            {
+              "id": 901,
+              "url": "/api/django/stock/receptions-fournisseur/64/photos/901/fichier/"
+            }
+          ],
+          "ouvert": true,
+          "regle_le": null,
+          "regle_par": null
+        }
+      ],
+      "photos_bon": [
+        {
+          "id": 902,
+          "url": "/api/django/stock/receptions-fournisseur/64/photos/902/fichier/"
+        }
+      ],
+      "modifiee_le": "2026-12-28T08:54:00+01:00"
+    },
+    "regle": "un brouillon de réception accepte `numero_bon` et `abimes` par ligne à la création et à la modification, avec la même forme"
+  },
+  "photos": {
+    "endpoint": "POST /api/django/stock/receptions-fournisseur/<int:pk>/photos/",
+    "corps_multipart": {
+      "photo": "fichier image",
+      "genre": "abime | bon",
+      "abime": 14
+    },
+    "reponse_201": {
+      "id": 901,
+      "url": "/api/django/stock/receptions-fournisseur/64/photos/901/fichier/"
+    },
+    "regle": "après la réception : une photo qui échoue ne bloque jamais la réception ; `Idempotency-Key` lu"
+  },
+  "reclamations": {
+    "endpoint": "GET /api/django/stock/abimes-reception/?ouvert=true",
+    "reponse_200": {
+      "count": 1,
+      "next": null,
+      "previous": null,
+      "results": [
+        {
+          "id": 14,
+          "ligne_reception": 210,
+          "produit_id": 5,
+          "nom": "Panneau Jinko Tiger Neo 710 Wc",
+          "quantite": 2,
+          "suite": "garde",
+          "attente": "remplacement",
+          "numeros_serie": [
+            "JK710-2612-0031"
+          ],
+          "note": "",
+          "photos": [
+            {
+              "id": 901,
+              "url": "/api/django/stock/receptions-fournisseur/64/photos/901/fichier/"
+            }
+          ],
+          "ouvert": true,
+          "regle_le": null,
+          "regle_par": null,
+          "bon_commande": {
+            "id": 31,
+            "reference": "CF-0031"
+          },
+          "fournisseur": "Atlas Solaire",
+          "jours": 20
+        }
+      ]
+    }
+  },
+  "regler": {
+    "endpoint": "POST /api/django/stock/abimes-reception/<int:pk>/regler/",
+    "corps": {
+      "attente": "avoir",
+      "note": "",
+      "clore": true
+    },
+    "regle": "change ce qu'on attend, ou clôt la réclamation ; droit `achats_receptionner` ou `achats_commander`"
+  }
+}

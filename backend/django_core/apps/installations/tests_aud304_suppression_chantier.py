@@ -361,6 +361,21 @@ class SuppressionChantierPasseOutreTests(TestCase):
         self.assertTrue(MouvementStock.objects.filter(
             reference=inst.reference).exists())
 
+    def test_sortie_du_magasin_pour_le_chantier_refuse_aussi(self):
+        from apps.stock.models import MouvementStock, Produit
+        from apps.stock.services_sortie import noter_contexte
+        inst = self._chantier(Installation.Statut.INSTALLE)
+        produit = Produit.objects.create(
+            company=self.company, nom='Câble magasin', prix_vente=10, prix_achat=0)
+        mouvement = MouvementStock.objects.create(
+            company=self.company, produit=produit, type_mouvement=MouvementStock.TypeMouvement.SORTIE,
+            quantite=3, quantite_avant=10, quantite_apres=7)
+        noter_contexte(mouvement, installation=inst)
+        r = auth(self.directeur).delete(f'{BASE}/{inst.id}/', MOTIF, format='json', **ENTETE)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertNotIn('passe_outre', r.data)
+        self.assertIn('3 × Câble magasin', r.data['detail'])
+
     def test_equipement_du_parc_refuse_sans_passe_outre(self):
         from apps.sav.models import Equipement
         from apps.stock.models import Produit

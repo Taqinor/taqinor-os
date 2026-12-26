@@ -245,6 +245,24 @@ def _user_has_or_legacy(user, code) -> bool:
     return user.has_erp_permission(code)
 
 
+#: Le RIB d'un fournisseur ou d'un sous-traitant sert à commander et à payer.
+DROITS_COORDONNEES_BANCAIRES = ('achats_commander', 'achats_payer')
+
+
+def lit_les_coordonnees_bancaires(user) -> bool:
+    """Vrai si ``user`` lit le RIB d'un fournisseur ou d'un sous-traitant.
+    La règle UNIQUE : fournisseurs, articles, sous-traitants et tiers."""
+    return any(_user_has_or_legacy(user, code) for code in DROITS_COORDONNEES_BANCAIRES)
+
+
+def garder_le_non_lu(valeurs, cles) -> None:
+    """Retire de ``valeurs`` les ``cles`` vides : un écran renvoie vide ce qui
+    ne lui a pas été servi, et cela n'efface rien."""
+    for cle in cles:
+        if cle in valeurs and not valeurs[cle]:
+            del valeurs[cle]
+
+
 class ScopedPermission(BasePermission):
     """Permission « lecture ≠ écriture » pilotée par un mixin de viewset.
 
