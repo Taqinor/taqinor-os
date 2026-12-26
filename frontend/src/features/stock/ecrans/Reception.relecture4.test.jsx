@@ -234,7 +234,8 @@ describe('le reste', () => {
   it('2. recevoir envoie `modifiee_le_lu` tel que servi ; 409 : dit, et « Relire »', async () => {
     receptions = [brouillon(70)]
     monter()
-    await champ()
+    const c = await champ()
+    await waitFor(() => expect(c.value).toBe('70')) // le brouillon est repris après l'affichage du champ
     Object.assign(receptions[0], { modifiee_le: PLUS_TARD })
     await valider()
     expect(envois('post')[0].data).toMatchObject({ brouillon: 77, modifiee_le_lu: LU })

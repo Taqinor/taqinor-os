@@ -264,6 +264,8 @@ describe('Achats', () => {
   const champ = (c, nom = article.nom) => c.getByLabelText(`Quantité à commander : ${nom}`, { selector: 'input' })
   it("un article venu de l'adresse, envoyé ou gardé, en sort : pas de second bon", async () => {
     const moi = userEvent.setup()
+    /* Seul l'article venu de l'adresse va chez « Atlas » : l'échantillon sert aussi un article sans fournisseur. */
+    lectures.aujourdhui.mockResolvedValue({ ...SERVI, a_commander: { ...SERVI.a_commander, sans_fournisseur: [] } })
     lectures.produit.mockImplementation((id) => Promise.resolve({ id, nom: `Article ${id}`, prix_achat: '620', fournisseur: { id: 7, nom: 'Atlas' }, quantite_disponible: 0 }))
     stockApi.getFournisseurs.mockImplementation(() => page([{ id: groupe.fournisseur_id, nom: groupe.nom, email: 'a@exemple.ma' }, { id: 7, nom: 'Atlas', email: 'b@exemple.ma' }]))
     monter(`/stock/achats?article=${article.produit_id}&quantite=5&articles=13:4`)
