@@ -22,10 +22,10 @@ les défauts d'écran trouvés sont corrigés. Pas encore essayé : un vrai tél
 | Planche | État au 26/12 | Branche |
 |---|---|---|
 | Coque, Plus | fusionnées (PR #1750, #1754) | main |
-| Main, Produits, Fiche, Achats, Mouvements, Inventaire, Numero, Demarrage | FIDÈLE | `claude/l5-stock-ecrans`, après le lot serveur 1 (PR #1753) |
+| Main, Produits, Fiche, Achats, Mouvements, Inventaire, Numero, Demarrage | FIDÈLE | PR #1760, après le lot serveur 1 (fusionné, PR #1753) |
 | TelAccueil, TelAccueilTech, TelProduit, TelCharger, TelRendre, TelComptage, TelNumero | FIDÈLE | la même |
 | Reception, TelReception | FIDÈLE | `claude/l5-stock-ecrans-lot2`, après le lot serveur 2 (PR #1755) |
-| Frise d'un numéro, avancement du démarrage, `envoi` d'un bon, relances, pose du jour | construits, à relire à côté de leur planche | `claude/l5-stock-ecrans-lot2` |
+| Frise d'un numéro, échange de numéro, avancement du démarrage, `envoi` d'un bon, relances, pose du jour | construits, joués sur un vrai serveur | `claude/l5-stock-ecrans-lot2` |
 
 Avant la fusion du lot 2, `/stock/recevoir` mène à l'écran de réception actuel, sur la commande demandée (`adresses/Reception.jsx`) ; le lot 2 remet
 la version `ParForme`. Un écran ne se livre jamais avant le lot serveur cité : un champ ignoré en silence montrerait du faux.
