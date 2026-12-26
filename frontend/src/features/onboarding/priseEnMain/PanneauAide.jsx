@@ -6,8 +6,8 @@ import { Check, ChevronLeft, ChevronRight, MessageCircle, Minus, Phone, Search, 
 import useEstTelephone from '../../../hooks/useEstTelephone'
 import { telHref, waHref } from '../../../lib/contactLinks'
 import {
-  BOUTON, JETONS, OR, PANNEAU, TITRE, aFaire, chemin, dateDite, decompte, estTechnicien, heure, jour, prenomDe,
-  proposeAide, recouvrirEcran, reglerAide, reste, useMoi,
+  BOUTON, JETONS, OR, PANNEAU, PHRASE_VRAI_CLIENT, TITRE, aFaire, chemin, dateDite, decompte, estTechnicien, heure,
+  jour, prenomDe, proposeAide, recouvrirEcran, reglerAide, reste, surUnVraiClient, useMoi,
 } from './commun'
 import { signalerOuverture } from './priseEnMainApi'
 import GesteAbsent from './GesteAbsent'
@@ -27,6 +27,8 @@ const AUSSI_ICI = [
 const surCetEcran = (g, ecran) => Boolean(document.querySelector(`[data-aide="${g.ancre}"]`)) || chemin(g) === ecran
   || AUSSI_ICI.some(([route, cles]) => route.test(ecran) && cles.includes(g.cle))
 const signaler = (g) => { Promise.resolve(signalerOuverture(g.cle)).catch(() => {}) }
+// Sur l'écran réel qui porte son repère (ses propres devis, ses paiements), le geste se montre.
+const sansCible = (g) => surUnVraiClient(g) && !document.querySelector(`[data-aide="${g.ancre}"]`)
 
 function etatDit(g) {
   if (g.etat === 'sait_deja') return 'Vous savez déjà'
@@ -61,8 +63,9 @@ function Geste({ geste, courant, onAller }) {
         <div className="px-2.5 pb-2 pl-[46px] text-[13px] text-[color:var(--d)]">
           <p className="m-0">{geste.pourquoi}</p>
           <p className="m-0 mt-1">Se coche tout seul quand {geste.se_coche_quand}.</p>
-          <Link to={chemin(geste)} onClick={(clic) => { signaler(geste); onAller?.(geste, clic) }}
-            className="inline-flex min-h-11 items-center font-semibold text-[color:var(--info)]">Y aller</Link>
+          {sansCible(geste) ? <p className="m-0 py-2 font-semibold text-[color:var(--e)]">{PHRASE_VRAI_CLIENT}</p>
+            : <Link to={chemin(geste)} onClick={(clic) => { signaler(geste); onAller?.(geste, clic) }}
+              className="inline-flex min-h-11 items-center font-semibold text-[color:var(--info)]">Y aller</Link>}
         </div>
       )}
     </li>
@@ -160,7 +163,8 @@ function AideTelephone({ donnees, ecran, onFermer, croix }) {
               {courant && (<>
                 <p className="m-0 text-[17px] font-semibold">{courant.titre}</p>
                 <p className="m-0 mb-3 mt-1 text-[color:var(--d)]">{courant.pourquoi}</p>
-                <Link to={chemin(courant)} onClick={(clic) => { signaler(courant); aller(courant, clic) }} className={`${OR} !h-12 !rounded-2xl !text-[17px]`}>Le faire maintenant</Link>
+                {sansCible(courant) ? <p className="m-0 mb-1 font-semibold">{PHRASE_VRAI_CLIENT}</p>
+                  : <Link to={chemin(courant)} onClick={(clic) => { signaler(courant); aller(courant, clic) }} className={`${OR} !h-12 !rounded-2xl !text-[17px]`}>Le faire maintenant</Link>}
               </>)}
               {autres.length > 0 && liste(autres, undefined, aller)}
             </div>

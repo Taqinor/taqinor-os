@@ -94,6 +94,13 @@ export const marquerFinVue = (fin) => {
 }
 export const chemin = (g) => g.chemin.replace(/\/:[^/]+/g, '')
 
+/* Ces gestes ne se font pas sur la fiche d'exemple : une décision ou un encaissement demandent un
+   vrai client, et sans la fiche (`detourne`) il n'y a pas de visite à planifier. Ni bouton doré,
+   ni « Y aller » : la phrase. */
+export const surUnVraiClient = (g) => g.cle === 'noter_decision' || g.cle === 'encaisser_paiement'
+  || (g.cle === 'planifier_visite' && !!g.detourne)
+export const PHRASE_VRAI_CLIENT = 'Ce geste se fera sur votre premier vrai client.'
+
 // Heure du Maroc, quelle que soit la base de fuseaux du poste (P94-08).
 const format = (iso, options) => {
   const d = new Date(iso)
