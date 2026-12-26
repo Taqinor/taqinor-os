@@ -1,0 +1,27 @@
+{
+  "endpoint": "GET /api/django/stock/lieux/",
+  "pourquoi": "Les lieux (dépôt, camionnettes) avec leur dernier comptage. `equipe` rattache une camionnette à son équipe ; se règle par `PATCH /api/django/stock/lieux/<int:pk>/` avec `{\"est_camionnette\": true, \"equipe\": 5}` (droit `stock_magasin`).",
+  "exemple": {
+    "lieux": [
+      {
+        "id": 3,
+        "nom": "Camionnette Hamza",
+        "est_principal": false,
+        "est_camionnette": true,
+        "equipe": {
+          "id": 5,
+          "nom": "Hamza"
+        },
+        "articles": 3,
+        "dernier_comptage": {
+          "id": 4,
+          "reference": "CYC-202611-0004",
+          "date": "2026-11-16",
+          "ecarts": 1,
+          "par": "Omar"
+        },
+        "comptage_en_cours": null
+      }
+    ]
+  }
+}

@@ -82,3 +82,7 @@ En-tête
   maquette sera approuvée. D4, D5, D8, D9, D10 répondues.
 - 26/12/2026 — D1 répondue : Reda approuve la maquette 1 (18 planches) comme référence. K4 se lit désormais « 18 / 18 ».
 - 26/12/2026 — Reda : « iam going to sleep dont ask me ». D11 à D14 tranchées par l'orchestrateur (option la plus prudente et réversible), à lui montrer dans le prochain rapport.
+- 26/12/2026 — session 2 : K10 enregistré AVANT tout code (`GEL-K10.md`). La classe `ChangeraAuLotServeurTests` du gel nomme les
+  comportements que le lot 1 change volontairement (D3, D5, D6, D8, D10) ; tout le reste du gel ne se modifie pas.
+- 26/12/2026 — « Disponible » retire aussi le matériel mis de côté, compté « En stock » (harmonisation B4 n° 28, qui prime sur la
+  parenthèse de D3). Tranché par l'orchestrateur, réversible.
