@@ -23,6 +23,7 @@ from .models import (
     LigneBonCommandeFournisseur, ReceptionFournisseur, ResteAbandonne,
 )
 from .services_verrous import verrouiller_commande
+from .series_reception import refuser_repetitions, saisies_recues
 
 ANNULATION = 'réception annulée'
 _URL_PHOTO = '/api/django/stock/receptions-fournisseur/{}/photos/{}/fichier/'
@@ -215,6 +216,7 @@ def enregistrer_a_la_reception(reception, saisie):
         ligne = next(lg for lg in lignes if lg.ligne_commande_id == rec['ligne'])
         lignes.remove(ligne)
         poser_abime(ligne, rec['abimes'])
+    refuser_repetitions(saisies_recues(reception.bon_commande, saisie))
     if saisie.get('brouillon'):
         remplacer_brouillon(
             reception, detail, saisie['brouillon'], saisie.get('modifiee_le_lu'))

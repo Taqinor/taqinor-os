@@ -1578,19 +1578,6 @@ def motif_series_en_trop(nb, qte):
     return None
 
 
-def _refuser_series_deja_en_stock(company, lignes):
-    """AAPV67 — un n° de série déjà « en stock »/« réservé » pour le produit
-    (registre installations, lu par son sélecteur) ne se reçoit pas deux
-    fois : ``EtatIncompatible`` (409). Une série « retournée » repasse."""
-    from apps.installations.selectors import series_en_stock
-    for ligne in lignes:
-        numeros = [n.strip() for n in (ligne.numeros_serie or []) if isinstance(n, str) and n.strip()]
-        deja = series_en_stock(company, ligne.produit_id, numeros) if numeros else {}
-        for numero, ref in deja.items():
-            raise EtatIncompatible(
-                f'N° de série {numero} déjà en stock ({ref}) pour {ligne.produit.nom}.')
-
-
 def confirm_reception_fournisseur(reception, user):
     """Confirme une réception fournisseur : crée un MouvementStock ENTREE par
     ligne reçue, incrémente le stock + `quantite_recue` du BCF, puis avance le
@@ -1619,6 +1606,7 @@ def confirm_reception_fournisseur(reception, user):
     # tant que le résultat du contrôle qualité n'est pas saisi. No-op total
     # pour une société sans plan (comportement historique inchangé).
     from .services_qualite_reception import verifier_controle_reception
+    from .series_reception import verifier_a_la_confirmation
     verifier_controle_reception(reception)
 
     today = timezone.now().date()
@@ -1636,7 +1624,7 @@ def confirm_reception_fournisseur(reception, user):
         lignes = list(reception.lignes.select_related('ligne_commande', 'produit'))
         if not lignes:
             raise EtatIncompatible('La réception ne contient aucune ligne.')
-        _refuser_series_deja_en_stock(reception.company, lignes)  # AAPV67
+        verifier_a_la_confirmation(reception)  # AAPV67
         applique_total = 0
         for ligne in lignes:
             qte = int(ligne.quantite or 0)

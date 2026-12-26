@@ -5329,19 +5329,16 @@ def peupler_series_entrepot_reception(*, reception, company, user):
     annulée, ASTK57) qui revient par une nouvelle réception repasse « en
     stock » avec la référence de CETTE réception. Une série sortie ou
     réservée n'est jamais remise en stock en silence."""
-    from .models_serie_entrepot import SerieEntrepot
+    from .series_reception import enregistrer_series
     from apps.stock.services import (
         ensure_emplacements, quantite_entree_ligne_reception,
     )
 
     if company is None or reception is None:
         return 0
-    depot_principal = ensure_emplacements(company)
+    ensure_emplacements(company)
     # AAPV66 — livraison directe au chantier : séries « sorti » sur CH.
     chantier_id = getattr(reception.bon_commande, 'chantier_livraison_id', None)
-    defaut = ({'statut': SerieEntrepot.Statut.SORTI, 'installation_id': chantier_id}
-              if chantier_id else {'statut': SerieEntrepot.Statut.EN_STOCK,
-                                   'emplacement': depot_principal})
     created = 0
     for ligne in reception.lignes.select_related('produit').all():
         if ligne.produit_id is None:
@@ -5354,21 +5351,10 @@ def peupler_series_entrepot_reception(*, reception, company, user):
             if numero and numero not in numeros:
                 numeros.append(numero)
         plafond = max(0, quantite_entree_ligne_reception(ligne))
-        for numero in numeros[:plafond]:
-            serie, was_created = SerieEntrepot.objects.get_or_create(
-                company=company, produit_id=ligne.produit_id,
-                numero_serie=numero,
-                defaults={
-                    **defaut,
-                    'reference_reception': reception.reference,
-                    'created_by': user,
-                })
-            if was_created:
-                created += 1
-            elif serie.statut == SerieEntrepot.Statut.RETOURNE:
-                serie.statut = SerieEntrepot.Statut.EN_STOCK
-                serie.reference_reception = reception.reference
-                serie.save(update_fields=['statut', 'reference_reception'])
+        created += enregistrer_series(
+            company=company, user=user, produit_id=ligne.produit_id,
+            numeros=numeros[:plafond], reference=reception.reference,
+            chantier_id=chantier_id)
     return created
 
 

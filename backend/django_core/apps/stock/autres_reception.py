@@ -38,6 +38,13 @@ def _saisis(reception):
     return (detail.saisie or {}).get('autres') or [] if detail else []
 
 
+def autres_gardes(reception):
+    """La saisie, relue en base (l'instance en main peut dater d'avant)."""
+    detail = DetailReception.objects.filter(
+        company=reception.company, reception=reception).first()
+    return (detail.saisie or {}).get('autres') or [] if detail else []
+
+
 def presenter_autres(reception):
     saisis = _saisis(reception)
     if not saisis:
@@ -86,9 +93,7 @@ def valider_autres(company, bon_commande, autres):
 
 def ouvrir_points_autres(reception, user):
     """À la confirmation : un point « à vérifier » par article non commandé."""
-    detail = DetailReception.objects.filter(
-        company=reception.company, reception=reception).first()
-    for autre in (detail.saisie or {}).get('autres') or [] if detail else []:
+    for autre in autres_gardes(reception):
         produit = Produit.objects.filter(
             company=reception.company, pk=autre['produit']).first()
         if produit is None:

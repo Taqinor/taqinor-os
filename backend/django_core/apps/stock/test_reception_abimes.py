@@ -19,11 +19,14 @@ from django.test import TestCase, TransactionTestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
+from apps.installations.selectors import series_en_stock
 from apps.roles.models import Role
 from apps.stock import abimes_reception, services, trop_recu
+from apps.stock.erreurs_achats import ConflitEtat
 from apps.stock.models import (
     AbimeReception, BonCommandeFournisseur, DetailReception, FactureFournisseur,
-    Fournisseur, MouvementStock, PointAVerifier, Produit, ReceptionFournisseur, ResteAbandonne,
+    Fournisseur, LigneReceptionFournisseur, MouvementStock, PointAVerifier, Produit,
+    ReceptionFournisseur, ResteAbandonne,
 )
 from apps.stock.selectors import bcf_sources_en_commande_map
 from apps.stock.trop_recu import trancher
@@ -129,6 +132,12 @@ class _Gestes:
         return self.api.post(
             f'{BASE}/receptions-fournisseur/',
             {'bon_commande': bc.id, 'lignes': lignes, **autres}, format='json', **entetes)
+
+    def _recevoir_series(self, bc, ligne, numeros):
+        return self.api.post(
+            f'{BASE}/bons-commande-fournisseur/{bc.id}/recevoir/',
+            {'receptions': [{'ligne': ligne.id, 'quantite': len(numeros),
+                             'numeros_serie': numeros}]}, format='json')
 
     def _photo(self, reception_id, genre='bon', contenu=PNG, cle=None, **autres):
         entetes = {'HTTP_IDEMPOTENCY_KEY': cle} if cle else {}
@@ -328,6 +337,82 @@ class ReceptionAbimesTests(_Gestes, TestCase):
             f'{BASE}/receptions-fournisseur/{rid}/confirmer/', {}, format='json')
         self.assertEqual(reponse.status_code, 409, reponse.content)
         self.assertIn('n’existe plus', str(reponse.data))
+
+    def test_numero_saisi_deux_fois(self):
+        """Un numéro ne se saisit qu'une fois par article, en bon état, abîmé
+        ou hors commande : 400 sur le champ fautif, rien n'est enregistré."""
+        bc, ligne, produit = self._bcf()
+        seconde = bc.lignes.create(
+            produit=produit, quantite=10, prix_achat_unitaire=Decimal('100'))
+        autre = self._article(self.company, 'Coffret')
+        en_double = {'numeros_serie': ['S1', ' S1 ']}
+        bons = {'quantite': 2, 'numeros_serie': ['S1', 'S2']}
+        cas = (
+            ('bons', [{'quantite': 2, **en_double}], []),
+            ('bons', [bons, {'quantite': 1, 'numeros_serie': ['S1']}], []),
+            ('abimes', [{'quantite': 1, 'abimes': self._abimes(**en_double)}], []),
+            ('abimes', [bons, {'quantite': 0, 'abimes': self._abimes(
+                1, numeros_serie=['S1'])}], []),
+            ('autres', [bons], [{'produit': autre.pk, 'quantite': 2, **en_double}]),
+        )
+        for champ, lignes, autres in cas:
+            with self.subTest(champ=champ, lignes=lignes):
+                brouillon = self._saisir(bc, [
+                    {'ligne_commande': cible.pk, **saisie}
+                    for cible, saisie in zip((ligne, seconde), lignes)], autres=autres)
+                self.assertEqual(brouillon.status_code, 400, brouillon.content)
+                self.assertIn('lignes' if champ == 'bons' else champ, brouillon.data)
+                recue = self.api.post(
+                    f'{BASE}/bons-commande-fournisseur/{bc.pk}/recevoir/',
+                    {'autres': autres, 'receptions': [
+                        {'ligne': cible.pk, **saisie}
+                        for cible, saisie in zip((ligne, seconde), lignes)]}, format='json')
+                self.assertEqual(recue.status_code, 400, recue.content)
+                self.assertIn('receptions' if champ == 'bons' else champ, recue.data)
+        self.assertFalse(bc.receptions.exists())
+
+        rid = self._saisir(bc, [{'ligne_commande': ligne.pk, **bons}]).data['id']
+        corrige = self._corriger(rid, {'lignes': [{'ligne_commande': ligne.pk, 'quantite': 2,
+                                                   **en_double}]})
+        self.assertEqual(corrige.status_code, 400, corrige.content)
+        # Brouillon d'avant ce refus : dit à la confirmation, rien n'entre.
+        LigneReceptionFournisseur.objects.filter(reception_id=rid).update(
+            numeros_serie=['S1', 'S1'])
+        confirmee = self.api.post(
+            f'{BASE}/receptions-fournisseur/{rid}/confirmer/', {}, format='json')
+        self.assertEqual(confirmee.status_code, 409, confirmee.content)
+        self.assertEqual(self._stock(produit), 0)
+
+    def test_numero_deja_en_stock_refuse_partout(self):
+        bc, ligne, produit = self._bcf()
+        self.assertEqual(self._recevoir_series(bc, ligne, ['S1']).status_code, 200)
+        autre_bc, autre_ligne, _autre = self._bcf()
+        cas = (
+            self._recevoir_series(bc, ligne, ['S1']),
+            self._recevoir(bc, ligne, 1, abimes=self._abimes(1, numeros_serie=['S1'])),
+            self._recevoir(autre_bc, autre_ligne, 1, autres=[
+                {'produit': produit.pk, 'quantite': 1, 'numeros_serie': ['S1']}]),
+        )
+        for reponse in cas:
+            self.assertEqual(reponse.status_code, 409, reponse.content)
+            self.assertIn('S1 déjà en stock', reponse.data['detail'])
+        self.assertEqual(self._stock(produit), 1)
+
+    def test_article_hors_commande_garde_entre_avec_son_numero(self):
+        bc, ligne, _produit = self._bcf()
+        autre = self._article(self.company, 'Coffret')
+        for bons, numero in ((1, 'C1'), (2, 'C1')):
+            recue = self._recevoir(bc, ligne, bons, autres=[
+                {'produit': autre.pk, 'quantite': 1, 'numeros_serie': [numero]}])
+            self.assertEqual(recue.status_code, 200, recue.content)
+        premier, second = PointAVerifier.objects.filter(produit=autre).order_by('pk')
+        self.assertEqual(series_en_stock(self.company, autre.pk, ['C1']), {})
+        trancher(premier, 'garder', self.user)
+        self.assertEqual(series_en_stock(self.company, autre.pk, ['C1']),
+                         {'C1': premier.reception.reference})
+        with self.assertRaisesMessage(ConflitEtat, 'C1 déjà en stock'):
+            trancher(second, 'garder', self.user)
+        self.assertEqual(self._stock(autre), 1)
 
     def test_brouillon_memes_cles_puis_confirmation(self):
         bc, ligne, produit = self._bcf(quantite=10)

@@ -33,6 +33,9 @@ from .utils.params import ID_MAX
 from .serializers import (
     LigneReceptionFournisseurSerializer, ReceptionFournisseurSerializer,
 )
+from .series_reception import (
+    numeros_hors_commande, refuser_deja_en_stock, refuser_repetitions, saisies_gardees,
+)
 from .services_verrous import verrouiller_commande
 
 GARDER = 'garder'
@@ -147,6 +150,7 @@ class ReceptionAvecTropRecuSerializer(ReceptionFournisseurSerializer):
             autres = valider_autres(reception.company, reception.bon_commande, autres)
             poser_abimes_brouillon(reception, lignes, numero_bon)
             poser_detail(reception, autres=autres)
+            refuser_repetitions(saisies_gardees(reception))
         return reception
 
     def update(self, reception, validated_data):
@@ -164,6 +168,7 @@ class ReceptionAvecTropRecuSerializer(ReceptionFournisseurSerializer):
             reception = super().update(reception, validated_data)
             remplacer_contenu(reception, lignes, autres, numero_bon,
                               self.context['request'].user)
+            refuser_repetitions(saisies_gardees(reception))
         return reception
 
     @extend_schema_field(AbimeSerializer(many=True))
@@ -257,7 +262,10 @@ def trancher(point, decision, user):
         if reception is None or reception.statut != ReceptionFournisseur.Statut.CONFIRME:
             raise ConflitEtat('La réception n’est plus confirmée.')
         if decision == GARDER:
-            _entrer(verrou, reception, user)
+            try:
+                _entrer(verrou, reception, user)
+            except EtatIncompatible as exc:  # numéro de série déjà en stock
+                raise ConflitEtat(str(exc)) from exc
         verrou.decision = decision
         verrou.regle_le = timezone.now()
         verrou.regle_par = user
@@ -275,8 +283,11 @@ def _entrer(point, reception, user):
         affecter_livraison_directe_chantier, credit_emplacement_destination,
         record_stock_movement,
     )
+    from apps.installations.series_reception import enregistrer_series
     company, bc = point.company, reception.bon_commande
     produit = Produit.objects.select_for_update().get(pk=point.produit_id, company=company)
+    numeros = numeros_hors_commande(reception, produit.pk)
+    refuser_deja_en_stock(company, produit.pk, numeros)
     avant, qte = produit.quantite_stock, point.quantite
     mouvement = record_stock_movement(
         company=company, produit=produit, type_mouvement=MouvementStock.TypeMouvement.ENTREE,
@@ -286,6 +297,10 @@ def _entrer(point, reception, user):
     chantier = bc.chantier_livraison if bc and bc.chantier_livraison_id else None
     destination = None if bc is None or chantier else bc.emplacement_destination
     credit_emplacement_destination(company, produit, destination, qte)
+    enregistrer_series(
+        company=company, user=user, produit_id=produit.pk, numeros=numeros,
+        reference=reception.reference, chantier_id=chantier and chantier.pk,
+        emplacement=destination)
     point.mouvement = mouvement
     point.emplacement = destination
     _contexte(mouvement, produit, destination, chantier)
