@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
-import { MemoryRouter, useNavigate } from 'react-router-dom'
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 
 // Neutralise les dépendances réseau / contexte manquant.
 vi.mock('./Sidebar', () => ({
@@ -14,6 +14,12 @@ vi.mock('./Sidebar', () => ({
   ),
 }))
 vi.mock('./Header', () => ({ default: () => <header className="header" /> }))
+// PEM33 — la prise en main : sans accord sauf dans son propre bloc (échantillon).
+vi.mock('../../features/onboarding/priseEnMain/priseEnMainApi', () => ({
+  lirePriseEnMain: vi.fn(() => Promise.resolve({ accorde: false })),
+  remettrePlusTard: vi.fn(() => Promise.resolve()),
+  signalerOuverture: vi.fn(() => Promise.resolve()),
+}))
 vi.mock('./BottomTabBar', () => ({ default: () => null }))
 vi.mock('../../features/ia/CopilotPanel', () => ({ default: () => null }))
 // NTIDE9/NTIDE37 — les deux CTA innovation ont quitté la coquille Layout le
@@ -39,6 +45,8 @@ import installationsApi from '../../api/installationsApi'
 import { todayLocalIso } from '../../lib/dateLocale'
 import { reponseContrat } from '../../test/fixtures/contractSamples'
 import { markCoachmarksSeen, resetCoachmarks } from '../../features/onboarding/onboardingHelpers'
+import { lirePriseEnMain } from '../../features/onboarding/priseEnMain/priseEnMainApi'
+import priseEnMain from '../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_moi.json'
 
 // Store minimal (`auth` : droits du compte connecté, compte hérité par défaut).
 function makeStore(auth = {}) {
@@ -334,5 +342,67 @@ describe('Lot 58 — focus de navigation : une fois par route, jamais sur une sa
     expect(focusMain).toHaveBeenCalledTimes(1)
     expect(annonce()).toHaveTextContent(titleFor(NOUVEAU))
     expect(titleFor(NOUVEAU)).not.toBe('')
+  })
+})
+
+/* PEM33 — l'accueil s'ouvre seul une fois ; jamais les deux aides ensemble. */
+describe('Layout — prise en main (PEM33)', () => {
+  // Accordé, rien de fait encore : la réponse d'une première connexion.
+  const NEUF = {
+    ...priseEnMain.exemple,
+    paliers: priseEnMain.exemple.paliers.map((p) => ({
+      ...p, gestes: p.gestes.map((g) => ({ ...g, etat: 'a_faire', fait_le: null })),
+    })),
+  }
+  const Ou = () => <output>{useLocation().pathname}</output>
+  const ouvrir = async (chemin, user) => {
+    const rendu = render(
+      <Provider store={makeStore({ user })}>
+        <MemoryRouter initialEntries={[chemin]}>
+          <Layout><Ou /></Layout>
+        </MemoryRouter>
+      </Provider>,
+    )
+    await act(() => new Promise((r) => setTimeout(r, 0)))
+    return { ...rendu, ou: () => rendu.container.querySelector('output').textContent }
+  }
+
+  beforeEach(() => {
+    window.localStorage.clear()
+    vi.mocked(lirePriseEnMain).mockClear()
+    vi.mocked(lirePriseEnMain).mockResolvedValue(NEUF)
+  })
+  afterEach(() => vi.mocked(lirePriseEnMain).mockResolvedValue({ accorde: false }))
+
+  it('première connexion : une seule fois, jamais sur un lien direct', async () => {
+    const direct = await ouvrir('/crm/leads', { id: 41 })
+    expect(direct.ou()).toBe('/crm/leads')
+    direct.unmount()
+    const premier = await ouvrir('/apps', { id: 41 })
+    expect(premier.ou()).toBe('/prise-en-main')
+    premier.unmount()
+    expect((await ouvrir('/apps', { id: 41 })).ou()).toBe('/apps')
+  })
+
+  it('un compte portail n’est jamais lu ni redirigé', async () => {
+    const portail = await ouvrir('/apps', { id: 42, portee: 'portail_client' })
+    expect(portail.ou()).toBe('/apps')
+    expect(lirePriseEnMain).not.toHaveBeenCalled()
+  })
+
+  it('déjà commencé : pas d’accueil', async () => {
+    vi.mocked(lirePriseEnMain).mockResolvedValue(priseEnMain.exemple)
+    expect((await ouvrir('/apps', { id: 43 })).ou()).toBe('/apps')
+  })
+
+  it('jamais les deux aides ensemble', async () => {
+    await ouvrir('/crm/leads', { id: 44 })
+    expect(screen.queryByRole('dialog', { name: "Guide d'accueil" })).toBeNull()
+  })
+
+  it('sans accord, l’ancien guide s’ouvre comme avant', async () => {
+    vi.mocked(lirePriseEnMain).mockResolvedValue(priseEnMain.exemple_non_accorde)
+    await ouvrir('/crm/leads', { id: 45 })
+    expect(screen.getByRole('dialog', { name: "Guide d'accueil" })).toBeInTheDocument()
   })
 })
