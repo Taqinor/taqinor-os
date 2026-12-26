@@ -13,15 +13,16 @@ from . import demo_resume, onboarding_kpi
     'mois': drf_serializers.CharField(),
     'devis_envoyes': drf_serializers.IntegerField(),
     'chantiers_receptionnes': drf_serializers.IntegerField(),
-    'ca_facture_ht': drf_serializers.FloatField(),
+    'ca_facture_ht': drf_serializers.FloatField(allow_null=True),
     'phrase': drf_serializers.CharField(),
 }))
 @api_view(['GET'])
 @permission_classes([IsAuthenticatedInterne])  # ASEC51 : jamais un compte portail
 def demo_resume_view(request):
     """NTDMO21 — résumé du mois, société DÉMO uniquement (404 sinon : le
-    widget n'existe tout simplement pas pour une société réelle)."""
-    resume = demo_resume.resume_pour_societe(request.user.company)
+    widget n'existe tout simplement pas pour une société réelle). Le CA n'est
+    servi qu'au compte qui a le droit de le lire."""
+    resume = demo_resume.resume_pour_compte(request.user)
     if resume is None:
         return Response({'detail': 'Introuvable.'}, status=404)
     return Response(resume)
