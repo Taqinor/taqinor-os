@@ -153,7 +153,7 @@ export default function useComptage(id) {
       return true
     } catch (e) {
       const sansReponse = !e?.response || e.response.status >= 500
-      setRefusGeste(sansReponse ? "La réponse n'est pas arrivée. La feuille est relue : ce qu'elle montre fait foi." : frenchError(e, nonFait))
+      setRefusGeste(sansReponse ? "La réponse n'est pas arrivée. La feuille est relue : ce qu'elle montre fait foi." : [nonFait, frenchError(e, '')].filter(Boolean).join(' '))
       relire()
       return false
     }

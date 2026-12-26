@@ -1,7 +1,9 @@
 import { useCallback, useState } from 'react'
+import { Link } from 'react-router-dom'
 import Vignette from '../../dessin/Vignette'
 import { genreArticle } from '../../dessin/genreArticle'
 import { useIsAdmin } from '../../../../hooks/useHasPermission'
+import { todayLocalIso } from '../../../../lib/dateLocale'
 import { lectures } from '../../commun/api'
 import useLecture from '../../commun/useLecture'
 import { compte, heure, libre, majuscule, quantite, uniteDe } from '../../commun/mots'
@@ -92,6 +94,7 @@ export default function Ecarts({ comptage }) {
   const [envoi, setEnvoi] = useState(false)
   const [fait, setFait] = useState(null)
   const [confirme, setConfirme] = useState(false)
+  const [echec, setEchec] = useState(false)
   // Les manques d'abord : c'est ce qui coûte.
   const ecarts = aAppliquer(lignes).sort((a, b) => ecartDe(a) - ecartDe(b))
   const corrigees = lignes.filter((l) => ecartDe(l) && l.applique_le).length
@@ -103,7 +106,9 @@ export default function Ecarts({ comptage }) {
 
   const valider = async () => {
     setEnvoi(true)
-    if (await appliquer(ecarts.map((l) => l.id))) setFait(ecarts.length)
+    const reussi = await appliquer(ecarts.map((l) => l.id))
+    if (reussi) setFait(ecarts.length)
+    setEchec(!reussi)
     setEnvoi(false)
   }
 
@@ -127,7 +132,8 @@ export default function Ecarts({ comptage }) {
     setEnvoi(false)
   }
 
-  let titre = inconnus ? 'Écarts au retour du réseau' : corrigees ? compte(corrigees, 'écart corrigé', 'écarts corrigés') : 'Aucun écart'
+  let titre = inconnus ? 'Écarts au retour du réseau' : corrigees ? compte(corrigees, 'écart corrigé', 'écarts corrigés')
+    : lignes.length && !restants ? 'Tout tombe juste' : 'Aucun écart'
   if (ecarts.length) {
     titre = sansRaison ? `${compte(ecarts.length, 'écart')} à expliquer`
       : `${compte(ecarts.length, 'écart')}, ${compte(expliques, 'raison choisie', 'raisons choisies')}`
@@ -136,6 +142,15 @@ export default function Ecarts({ comptage }) {
 
   // Pendant la confirmation, elle seule reste : un bouton doré, la liste des écarts une fois.
   const confirmant = pret && peutAppliquer && confirme && ecarts.length > 0
+
+  // Plus rien à appliquer parce que c'est fait (ailleurs, ou avant) : le serveur sert l'heure, pas la personne.
+  const applique = lignes.map((l) => l.applique_le).filter(Boolean).sort().at(-1)
+  const dejaApplique = !fini && !fait && !ecarts.length && corrigees > 0 && peutAppliquer
+    ? ['Déjà appliqué', applique.slice(0, 10) === todayLocalIso() ? null : `le ${jourCourt(applique)}`, `à ${heure(applique)}`].filter(Boolean).join(' ')
+    : null
+
+  // Une feuille sans article n'a pas d'écart à dire.
+  if (!lignes.length) return null
 
   return (
     <aside className="st-carte st-inv__ecarts" aria-label="Les écarts">
@@ -147,13 +162,20 @@ export default function Ecarts({ comptage }) {
         <Ecart key={l.id} ligne={l} article={article(l)} lieuId={session.emplacement} onRaison={choisirRaison}
           refus={refusLignes[l.id]?.sur === 'raison' ? refusLignes[l.id].texte : null} />
       ))}
-      {refusGeste && <p className="st-inv__refus" role="alert">{refusGeste}</p>}
-      {fait && !ecarts.length && <p className="st-inv__fait" role="status">{`Enregistré, ${compte(fait, 'article corrigé', 'articles corrigés')}`}</p>}
+      {fait && !ecarts.length && (
+        <>
+          <p className="st-inv__fait" role="status">{`Enregistré, ${compte(fait, 'article corrigé', 'articles corrigés')}`}</p>
+          <Link className="st-bouton st-bouton--lien" to="/stock/mouvements">Voir les mouvements</Link>
+        </>
+      )}
+      {dejaApplique && (pret ? <p className="st-inv__fait" role="status">{dejaApplique}</p>
+        : <button type="button" className="st-bouton st-bouton--or st-inv__appliquer" disabled>{dejaApplique}</button>)}
       {/* Prêt à terminer, les deux boutons restent collés en bas de la colonne : aucun ne se coupe. */}
-      <div className={pret && peutAppliquer && !confirme && ecarts.length ? 'st-inv__colle' : 'st-inv__suite'}>
+      <div className={(pret || echec) && peutAppliquer && !confirme && ecarts.length ? 'st-inv__colle' : 'st-inv__suite'}>
+      {refusGeste && <p className="st-inv__refus" role="alert">{refusGeste}</p>}
       {ecarts.length > 0 && peutAppliquer && !confirmant && (
         <button type="button" className="st-bouton st-bouton--or st-inv__appliquer" disabled={sansRaison > 0 || envoi} onClick={valider}>
-          {sansRaison ? `Il manque ${compte(sansRaison, 'raison')}` : ecarts.length === 1 ? "Appliquer l'écart" : `Appliquer les ${ecarts.length} écarts`}
+          {sansRaison ? `Il manque ${compte(sansRaison, 'raison')}` : echec ? 'Réessayer' : ecarts.length === 1 ? "Appliquer l'écart" : `Appliquer les ${ecarts.length} écarts`}
         </button>
       )}
       {ecarts.length > 0 && !peutAppliquer && droitDAppliquer !== false && <p className="st-inv__legende">Un administrateur applique les écarts.</p>}
