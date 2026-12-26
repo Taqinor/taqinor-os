@@ -14,6 +14,7 @@ from core.idempotency import IdempotentCreateMixin
 
 from .. import promesses
 from ..models import Installation
+from . import _openapi as oa
 
 
 class GereLeMagasin(BasePermission):
@@ -24,7 +25,7 @@ class GereLeMagasin(BasePermission):
 
 
 class ReservationSerializer(serializers.Serializer):
-    produit = serializers.IntegerField(min_value=1)
+    produit = serializers.IntegerField(min_value=1, max_value=oa.ID_MAX)
 
 
 class LiberationSerializer(ReservationSerializer):
@@ -37,7 +38,7 @@ REPONSE = inline_serializer('PromesseArticle', fields={
 })
 
 
-class _GesteSurUnArticle(IdempotentCreateMixin, APIView):
+class _GesteSurUnArticle(oa.JsonOnlyMixin, IdempotentCreateMixin, APIView):
     permission_classes = [IsAnyRole, GereLeMagasin]
 
     def _lire(self, request, pk, forme):
