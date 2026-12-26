@@ -1750,12 +1750,13 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
         if statut_macro:
             # ASAV13 — le statut d'une macro passe par LE service gardé
             # (graphe, YSERV2, effets complets d'ASAV12) ; un refus renvoie
-            # 400 SANS note ni changement de statut.
+            # 409 (l'état du ticket s'oppose, la requête est bien formée) SANS
+            # note ni changement de statut.
             try:
                 sav_services.appliquer_transition_ticket(
                     ticket, statut_macro, request.user, request=request)
             except sav_services.TransitionTicketRefusee as exc:
-                return Response(exc.detail, status=400)
+                return Response(exc.detail, status=status.HTTP_409_CONFLICT)
         # NTPRT12 — opt-in EXPLICITE : sans `visible_client` vrai dans le
         # corps, la note reste interne et le portail client ne la voit jamais.
         visible_client = bool(corps.get('visible_client'))
