@@ -1,0 +1,129 @@
+import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import Vignette from '../../dessin/Vignette'
+import { genreArticle } from '../../dessin/genreArticle'
+import { heure } from '../../commun/mots'
+import Segments from './Segments'
+import { Coche, Note, Triangle } from './Signes'
+import { compteurs, ecartDe, motEcart, nomRaison, personnes, sensDe, titreComptage } from './regles'
+
+const COLONNES = [
+  ['article', 'Article', (l) => l.designation ?? ''], ['attendu', 'Attendu', (l) => (l.compte ? l.quantite_theorique : null)],
+  ['compte', 'Compté', (l) => (l.compte ? l.quantite_comptee : null)], ['ecart', 'Écart', ecartDe], ['etat', 'État', (l) => (l.compte ? 1 : 0)],
+]
+
+function Etat({ ligne, ecart }) {
+  if (!ligne.compte) {
+    return <span className="st-inv__ligne-etat"><span className="st-inv__cercle" aria-hidden="true" /><span className="st-inv__attente">Pas encore compté</span></span>
+  }
+  const quand = [ligne.compte_par, heure(ligne.compte_le)].filter(Boolean).join(', ')
+  const mot = ligne.applique_le ? 'Écart appliqué' : !ecart ? 'Compté' : ligne.raison ? 'Écart expliqué' : 'Écart à expliquer'
+  return (
+    <>
+      <span className="st-inv__ligne-etat">
+        {!ecart || ligne.applique_le ? <span className="st-inv__rond" aria-hidden="true"><Coche /></span> : <Note />}
+        {ecart ? <strong>{mot}</strong> : mot}
+      </span>
+      {quand && <span className="st-inv__quand">{quand}</span>}
+    </>
+  )
+}
+
+/* La feuille d'un comptage : une ligne par article, l'attendu caché tant que l'article n'est pas compté. */
+export default function Feuille({ comptage }) {
+  const { session, lignes, article, saisir, conflit, garderLAutre } = comptage
+  const [tri, setTri] = useState(null)
+  const [saisie, setSaisie] = useState(false)
+  const [frappes, setFrappes] = useState({})
+  const { total, comptes } = compteurs(lignes)
+  const qui = personnes(lignes)
+  const pieces = lignes.length > 0 && lignes.every((l) => ['u', 'pce', 'unité'].includes(article(l)?.unite))
+  const triees = useMemo(() => {
+    if (!tri) return lignes
+    const lire = COLONNES.find(([c]) => c === tri)[2]
+    return [...lignes].sort((a, b) => {
+      const [x, y] = [lire(a), lire(b)]
+      if (x === null || y === null) return (x === null) - (y === null)
+      return typeof x === 'string' ? x.localeCompare(y, 'fr') : x - y
+    })
+  }, [lignes, tri])
+
+  const garder = async (ligne, champ) => {
+    const texte = frappes[ligne.id]
+    if (texte === undefined || texte === '') return
+    const suivante = champ?.closest('li')?.parentElement
+    const rendu = await saisir(ligne, Number(texte))
+    if (rendu) suivante?.querySelector('input')?.focus()
+  }
+
+  return (
+    <section className="st-carte st-inv__feuille" aria-label={`Comptage : ${titreComptage(session)}`}>
+      <div className="st-inv__tete">
+        <h1>{titreComptage(session)}</h1>
+        <Segments lignes={lignes} />
+        <div className="st-inv__avance">
+          <strong>{`${comptes} sur ${total} comptés`}</strong>
+          {(qui.length > 0 || pieces) && <span>{[qui.length ? `par ${qui.join(' et ')}` : null, pieces ? 'en pièces' : null].filter(Boolean).join(', ')}</span>}
+        </div>
+        {comptes < total && session.statut !== 'termine' && (
+          <button type="button" className="st-inv__compter" aria-pressed={saisie} onClick={() => setSaisie((v) => !v)}>
+            {saisie ? 'Fermer la saisie' : total - comptes === 1 ? 'Compter le dernier ici' : `Compter les ${total - comptes} restants ici`}
+          </button>
+        )}
+      </div>
+      {conflit && (
+        <p className="st-inv__conflit" role="alert">
+          {`${conflit.ligne.compte_par ?? 'Une autre personne'} a compté ${conflit.ligne.quantite_comptee} à ${heure(conflit.ligne.compte_le) ?? 'l’instant'} (${conflit.ligne.designation}).`}
+          <button type="button" className="st-bouton st-bouton--contour" onClick={garderLAutre}>{`Garder ${conflit.ligne.quantite_comptee}`}</button>
+          <button type="button" className="st-bouton st-bouton--contour" onClick={() => saisir(conflit.ligne, conflit.valeur, { forcer: true })}>{`Prendre ${conflit.valeur}`}</button>
+        </p>
+      )}
+      <div className="st-inv__colonnes">
+        {COLONNES.map(([cle, libelle]) => (
+          <button key={cle} type="button" data-colonne={cle} aria-label={`Trier par ${libelle}`} aria-pressed={tri === cle} onClick={() => setTri(cle)}>
+            {libelle}
+            {tri === cle && <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1l4 6H1z" fill="currentColor" /></svg>}
+          </button>
+        ))}
+      </div>
+      {lignes.length === 0 ? <p className="st-etat">Aucun article sur cette feuille.</p> : (
+        <ul className="st-inv__lignes">
+          {triees.map((l) => {
+            const ecart = ecartDe(l)
+            const p = article(l)
+            const raison = ecart ? nomRaison(sensDe(ecart), l.raison) : null
+            return (
+              <li key={l.id} data-ecart={ecart ? true : undefined} data-vide={!l.compte || undefined}>
+                <Link to={`/stock/produits/${l.produit}`} className="st-inv__article">
+                  <Vignette produit={p} genre={genreArticle(p ?? { nom: l.designation })} taille={40} />
+                  <span>{l.designation}</span>
+                </Link>
+                {l.compte ? (
+                  <>
+                    <span className="st-inv__attendu">{l.quantite_theorique}</span>
+                    <span className="st-inv__compte">{l.quantite_comptee}</span>
+                    <span className="st-inv__ecart">
+                      <span className="st-inv__mot">
+                        {ecart ? <><Triangle ecart={ecart} /><strong data-sens={sensDe(ecart)}>{motEcart(ecart)}</strong></> : <span className="st-inv__aucun">aucun</span>}
+                      </span>
+                      {raison && <span className="st-inv__raison">{raison}</span>}
+                      {!ecart && l.quantite_comptee === 0 && <span className="st-inv__raison">étagère vide</span>}
+                    </span>
+                  </>
+                ) : saisie ? (
+                  <span className="st-inv__saisie">
+                    <input type="text" inputMode="numeric" aria-label={`Quantité comptée : ${l.designation}`} value={frappes[l.id] ?? ''}
+                      onChange={(e) => setFrappes((f) => ({ ...f, [l.id]: e.target.value.replace(/\D/g, '') }))}
+                      onKeyDown={(e) => { if (e.key === 'Enter') garder(l, e.currentTarget) }} onBlur={() => garder(l)} />
+                    <span>Entrée pour garder</span>
+                  </span>
+                ) : <span className="st-inv__cache">Attendu montré après le comptage</span>}
+                <span className="st-inv__etat"><Etat ligne={l} ecart={ecart} /></span>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </section>
+  )
+}

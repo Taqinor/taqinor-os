@@ -1,0 +1,109 @@
+// L'inventaire sur les échantillons du serveur (comptage_par_lieu, lieux_stock) : attendu caché avant la
+// saisie, raison par écart, application réservée à l'administrateur, zone absente quand rien n'est servi.
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import Inventaire from './Inventaire'
+import { ContexteStock } from '../coque/contexteCoque'
+import { lectures, ecrire } from '../commun/api'
+import { useIsAdmin } from '../../../hooks/useHasPermission'
+import { exempleContrat } from '../../../test/fixtures/contractSamples'
+
+vi.mock('../commun/api', async (importOriginal) => ({
+  ...(await importOriginal()),
+  lectures: { lieux: vi.fn(), comptage: vi.fn(), produits: vi.fn(), journal: vi.fn() },
+  ecrire: vi.fn(),
+}))
+vi.mock('../../../hooks/useHasPermission', () => ({ useIsAdmin: vi.fn(), useHasPermission: () => true }))
+vi.mock('../../pwa/BarcodeScanner', () => ({ default: () => null }))
+
+const FEUILLE = exempleContrat('installations', 'comptage_par_lieu')
+const LIEUX = exempleContrat('stock', 'lieux_stock')
+const avec = (ligne) => ({ ...FEUILLE, lignes: [{ ...FEUILLE.lignes[0], ...ligne }] })
+const PAS_COMPTEE = { compte: false, quantite_comptee: null, quantite_theorique: null, ecart: null, compte_par: '', compte_le: null }
+
+const monter = (telephone = false) => render(
+  <MemoryRouter initialEntries={[`/stock/inventaire?comptage=${FEUILLE.id}`]}>
+    <ContexteStock.Provider value={{ telephone, placeSousTitre: null, placeAction: null, poserTitre: () => {} }}>
+      <Inventaire />
+    </ContexteStock.Provider>
+  </MemoryRouter>,
+)
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  useIsAdmin.mockReturnValue(true)
+  lectures.lieux.mockResolvedValue(LIEUX.lieux)
+  lectures.comptage.mockResolvedValue(FEUILLE)
+  lectures.produits.mockResolvedValue({ results: [] })
+  lectures.journal.mockResolvedValue({ results: [] })
+  ecrire.mockResolvedValue({})
+})
+
+describe('Inventaire', () => {
+  it('aucune raison cochée d’avance ; « Appliquer » attend la raison puis part avec la ligne', async () => {
+    monter()
+    const attente = await screen.findByRole('button', { name: 'Il manque 1 raison' })
+    expect(attente).toBeDisabled()
+    expect(screen.queryAllByRole('radio', { checked: true })).toHaveLength(0)
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Cassé' }))
+    expect(ecrire.mock.calls[0].slice(0, 3)).toEqual(['patch', expect.stringContaining('comptage-lignes/51/'), { raison: 'casse' }])
+
+    await userEvent.click(await screen.findByRole('button', { name: "Appliquer l'écart" }))
+    expect(ecrire.mock.calls[1].slice(1, 3)).toEqual([expect.stringContaining(`sessions-comptage/${FEUILLE.id}/appliquer/`), { lignes: [51] }])
+  })
+
+  it('cache l’attendu avant la saisie, puis envoie le nombre tapé', async () => {
+    lectures.comptage.mockResolvedValue(avec(PAS_COMPTEE))
+    monter()
+    expect(await screen.findByText('Attendu montré après le comptage')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Compter le dernier ici' }))
+    await userEvent.type(screen.getByRole('textbox'), '8{Enter}')
+    await waitFor(() => expect(ecrire).toHaveBeenCalled())
+    expect(ecrire.mock.calls[0][2]).toEqual({ quantite_comptee: 8, compte: true })
+  })
+
+  it('n’écrase pas le nombre qu’un autre vient de poser', async () => {
+    lectures.comptage.mockResolvedValueOnce(avec(PAS_COMPTEE)).mockResolvedValue(FEUILLE)
+    monter()
+    await userEvent.click(await screen.findByRole('button', { name: 'Compter le dernier ici' }))
+    await userEvent.type(screen.getByRole('textbox'), '9{Enter}')
+    expect(await screen.findByRole('button', { name: 'Prendre 9' })).toBeInTheDocument()
+    expect(ecrire).not.toHaveBeenCalled()
+  })
+
+  it('sans le droit d’administrateur, pas de bouton « Appliquer »', async () => {
+    useIsAdmin.mockReturnValue(false)
+    monter()
+    expect(await screen.findByText('Un administrateur applique les écarts.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Appliquer|raison/ })).toBeNull()
+  })
+
+  it('montre le refus du serveur à côté des écarts', async () => {
+    ecrire.mockRejectedValue({ response: { status: 409, data: { detail: 'Cet écart est déjà appliqué.' } } })
+    monter()
+    await userEvent.click(await screen.findByRole('radio', { name: 'Cassé' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Cet écart est déjà appliqué.')
+  })
+
+  it('omet ce que le serveur ne sert pas et dit la panne de lecture', async () => {
+    lectures.lieux.mockResolvedValue([{ ...LIEUX.lieux[0], dernier_comptage: null, articles: null }])
+    lectures.comptage.mockRejectedValue(new Error('panne'))
+    monter()
+    expect(await screen.findByText('Jamais compté')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /Réessayer/ })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /écart/ })).toBeNull()
+  })
+
+  it('au téléphone, l’article en cours se compte et « Garder » envoie le nombre', async () => {
+    lectures.comptage.mockResolvedValue(avec(PAS_COMPTEE))
+    monter(true)
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Quantité comptée' }), '9')
+    expect(screen.queryByText(/Le système en attendait/)).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Garder 9 et continuer' }))
+    await waitFor(() => expect(ecrire).toHaveBeenCalled())
+    expect(ecrire.mock.calls[0][2]).toEqual({ quantite_comptee: 9, compte: true })
+  })
+})
