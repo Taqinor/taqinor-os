@@ -58,13 +58,8 @@ def _references():
     """Les champs de cette app qui pointent une pièce sans lui appartenir
     (photo d'une réserve, plaque d'un relevé…) : vidés au retrait, rendus à la
     restauration."""
-    from apps.records.models import Attachment
-    # ``include_hidden`` : ces champs n'ont pas de nom inverse (``'+'``).
-    for rel in Attachment._meta.get_fields(include_hidden=True):
-        if (getattr(rel, 'on_delete', None) is models.SET_NULL and rel.auto_created
-                and rel.related_model._meta.app_label == 'installations'):
-            yield (f'{rel.related_model._meta.label_lower}.{rel.field.name}',
-                   rel.related_model, rel.field.name)
+    from apps.records.selectors import champs_pointant_une_piece
+    return champs_pointant_une_piece('installations')
 
 
 def _detacher(piece):
