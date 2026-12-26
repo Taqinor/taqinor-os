@@ -409,7 +409,7 @@ def _ecrire_chantier(inst, user, date_pose, date_fin):
     activity.log_changes(avant, inst, user)
 
 
-def _ecrire_pose(inst, user, pose, date_pose, tech, *, motif=MOTIF_ASSISTANT,
+def _ecrire_pose(inst, user, pose, date_pose, tech, *, motif=MOTIF_PLANNING,
                  trace_chantier=False, equipe_dite=EQUIPE_NON_DITE, fin_ecrite=False):
     """Déplace la pose ouverte (service unique ``replanifier`` : compteur de
     reports, confirmation du rendez-vous remise à zéro, trace) ou crée la pose
@@ -453,12 +453,13 @@ def _ecrire_pose(inst, user, pose, date_pose, tech, *, motif=MOTIF_ASSISTANT,
     elif inst.technicien_responsable_id:
         pose.equipe.add(inst.technicien_responsable_id)
     intervention_activity.log_creation(pose, user)
-    activity.log_intervention_ajoutee(pose, user, f' ({MOTIF_ASSISTANT.lower()})')
+    activity.log_intervention_ajoutee(
+        pose, user, f' ({motif.lower()})' if motif == MOTIF_ASSISTANT else '')
     return pose
 
 
 def planifier_pose(inst, user, *, date_pose, date_fin=None, technicien_id=None,
-                   creer_intervention=True, aujourdhui=None):
+                   creer_intervention=True, aujourdhui=None, motif=MOTIF_PLANNING):
     """Planifie la pose de ``inst`` (déjà lu dans la portée de ``user``) ;
     rend le chantier relu. Lève :class:`PoseRefusee` sans rien écrire.
 
@@ -485,7 +486,7 @@ def planifier_pose(inst, user, *, date_pose, date_fin=None, technicien_id=None,
             if pose is None and tech is None and peut_assigner(user):
                 tech = inst.technicien_responsable
             _ecrire_pose(inst, user, pose, date_pose, tech,
-                         fin_ecrite=date_fin is not None)
+                         motif=motif, fin_ecrite=date_fin is not None)
     return inst
 
 

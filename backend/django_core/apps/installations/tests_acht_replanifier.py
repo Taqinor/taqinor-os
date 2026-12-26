@@ -273,6 +273,24 @@ class PlanifierPoseAssistantTests(TestCase):
     def _jour(self, jours):
         return datetime.date.today() + datetime.timedelta(days=jours)
 
+    def test_le_fil_dit_la_voie_qui_a_planifie(self):
+        """Depuis l'écran, rien ne parle de l'assistant ; depuis son relais
+        (jeton Bearer), le fil le dit. L'auteur est le compte qui agit."""
+        ecran = APIClient()
+        ecran.force_authenticate(self.user)
+        inst = self.iv.installation
+        for api, jours, assistant in ((ecran, 4, False), (self.api, 5, True)):
+            with self.subTest(assistant=assistant):
+                Intervention.objects.filter(installation=inst).delete()
+                deja = set(inst.activites.values_list('pk', flat=True))
+                r = api.post(self._url(), {'date_pose_prevue': self._jour(jours).isoformat()},
+                             format='json')
+                self.assertEqual(r.status_code, 200, r.data)
+                neuves = inst.activites.exclude(pk__in=deja)
+                ajout = neuves.get(body__startswith='Intervention ajoutée')
+                self.assertEqual(ajout.user, self.user)
+                self.assertEqual('assistant' in ajout.body, assistant, ajout.body)
+
     def test_deplace_la_pose_ouverte_statut_inchange(self):
         inst = self.iv.installation
         statut_avant = inst.statut
