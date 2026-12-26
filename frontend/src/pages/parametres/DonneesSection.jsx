@@ -392,6 +392,7 @@ const CHAMPS_ONDULEUR_NUM = [
   ['ond_mppt_v_min', 'Tension MPPT min (V)'],
   ['ond_mppt_v_max', 'Tension MPPT max (V)'],
   ['ond_v_max_abs', 'Tension DC max absolue (V)'],
+  ['ond_prot_dc_integrees_v', 'Protections DC intégrées (V)'],
   ['ond_i_max_mppt_a', 'Courant max par MPPT (A)'],
   ['ond_ac_kw', 'Puissance AC nominale (kW)'],
   ['ond_rendement_euro_pct', 'Rendement européen (%)'],

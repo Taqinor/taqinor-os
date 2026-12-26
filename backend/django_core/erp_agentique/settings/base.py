@@ -1020,6 +1020,13 @@ SPECTACULAR_SETTINGS = {
         # `mrp.OperationOF.MotifRebut` (`MotifRebutOFEnum`), est retiré —
         # apps.mrp est sorti du MVP solaire (Groupe SOLMVP, coquille).
         'MotifRebutEnum': 'apps.stock.models.MouvementStock.MotifRebut',
+        # Le même jeu de choix sert plusieurs réponses (forme « après
+        # réception », forme de sortie) : un nom fixé, sans suffixe aléatoire.
+        'BonCommandeFournisseurStatutEnum': 'apps.achats.models.BonCommandeFournisseur.Statut',
+        'TypeMouvementEnum': 'apps.stock.models.MouvementStock.TypeMouvement',
+        'SuiteAbimeEnum': 'apps.stock.models_abimes.AbimeReception.Suite',
+        'AttenteAbimeEnum': 'apps.stock.models_abimes.AbimeReception.Attente',
+        'EtatEtapeDemarrageEnum': 'apps.stock.demarrage.ETATS_D_ETAPE',
         # SOLMVP-sweep (2026-09-21) — `TypeEvenementEnum`
         # (marketing.EvenementMarketing.Type) et `TypeEvenementDemandeEnum`
         # (scm.EvenementDemande.TypeEvenement) sont retirés : les deux apps du

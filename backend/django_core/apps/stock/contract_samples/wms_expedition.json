@@ -475,7 +475,7 @@
     },
     "mouvements_rebut": {
       "endpoint": "GET /api/django/stock/mouvements-rebut/?motif=<casse|perime|vol|erreur_reception>&produit=<id>",
-      "pourquoi": "NTWMS24 — déclarations de rebut (création seule : GET/POST). POST {produit, quantite, motif, bin?, note?} → 201 CET objet ; valeur_perte et mouvement posés par le serveur. `valeur_perte` est une valeur INTERNE (coût) servie par le serializer actuel : sa portée par rôle relève de C-ASTK-002 (tâches W1/W2), à confirmer à la fusion.",
+      "pourquoi": "NTWMS24 — déclarations de rebut (création seule : GET/POST). POST {produit, quantite, motif, bin?, note?} → 201 CET objet ; valeur_perte et mouvement posés par le serveur. `valeur_perte` est une valeur INTERNE (coût) : la clé est absente sans `prix_achat_voir`, rejeu compris.",
       "exemple": {
         "count": 1,
         "next": null,

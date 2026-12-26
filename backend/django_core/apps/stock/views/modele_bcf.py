@@ -9,7 +9,7 @@ from rest_framework.response import Response
 from rest_framework import serializers
 from ..openapi_helpers import corps
 from ..utils.params import ID_MAX, corps_objet, types_corps_ou_400
-from ..serializers import BonCommandeFournisseurSerializer
+from ..envoi_fournisseur import BcfSuiviSerializer
 from core.conflit_etat import ConflitEtat
 from core.viewsets import CompanyScopedModelViewSet
 from authentication.permissions import LectureDuModule, HasPermissionOrLegacy
@@ -56,7 +56,7 @@ class ModeleBonCommandeFournisseurViewSet(CompanyScopedModelViewSet):
 
     @extend_schema(request=corps('ModeleBcfGenererCorps', fournisseur=serializers.IntegerField(
         required=False, min_value=1, max_value=ID_MAX)),
-                   responses={201: BonCommandeFournisseurSerializer})
+                   responses={201: BcfSuiviSerializer})
     @action(detail=True, methods=['post'], url_path='generer')
     def generer(self, request, pk=None):
         """ZPUR3 — matérialise un BCF BROUILLON pré-rempli depuis les lignes
@@ -121,8 +121,7 @@ class ModeleBonCommandeFournisseurViewSet(CompanyScopedModelViewSet):
 
         create_with_reference(BonCommandeFournisseur, 'BCF', company, _save)
         bon = created['bon']
-        from ..serializers import BonCommandeFournisseurSerializer
         return Response(
-            BonCommandeFournisseurSerializer(
+            BcfSuiviSerializer(
                 bon, context={'request': request}).data,
             status=status.HTTP_201_CREATED)

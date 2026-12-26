@@ -233,6 +233,17 @@ def catalogue_batterie_ci(objets):
             'ecartees': ecartees, 'ht': ht}
 
 
+def catalogue_batterie_borne(company, objets, onduleurs):
+    """``catalogue_batterie_ci`` ; chaque onduleur proposé, réseau (``onduleurs``) ou hybride,
+    reçoit les tensions du matériel DC de ``company`` : aucune chaîne vendue au-dessus, c'est
+    la borne que l'étude électrique du devis contrôle ensuite."""
+    from apps.stock.selectors_organes_dc import tensions_organes_dc
+    catalogue, tensions = catalogue_batterie_ci(objets), tensions_organes_dc(company)
+    for candidat in (*onduleurs, *catalogue['hybrides'], *catalogue['ht']['hybrides']):
+        candidat['tensions_organes_dc'] = tensions
+    return catalogue
+
+
 def alertes_articles_ecartes(bat):
     """Les batteries BASSE tension que l'option « avec » n'a pas pu prendre
     (fiche incomplète), NOMMÉES en alerte interne. Les articles haute tension

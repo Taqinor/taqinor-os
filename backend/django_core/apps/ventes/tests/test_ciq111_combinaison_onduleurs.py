@@ -6,6 +6,7 @@ recopiés). Module PUR : aucun Django, aucune base.
 """
 import ast
 import time
+from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 from unittest import TestCase
@@ -240,9 +241,14 @@ def _vivier_deye():
             _cand(12, 'Deye 20K', 20, '40000', d(20))]
 
 
+#: Matériel DC de 1500 V déclaré au catalogue (forme de ``selectors_organes_dc``).
+ORGANES_1500_V = tuple((organe, 1500.0) for organe in ('fusible', 'parafoudre', 'sectionneur'))
+
+
 class ChainesCiTests(TestCase):
     """CMP1 — chaînes conçues appareil par appareil (valeurs calculées par la
-    fenêtre ``fenetre_admissible`` : CS7N-710 → 6 à 21 modules sur Huawei)."""
+    fenêtre ``fenetre_admissible`` : CS7N-710 → 6 à 19 modules sur Huawei, 21 avec
+    du matériel DC de 1500 V au catalogue)."""
 
     def test_29_modules_sur_15ktl_deux_chaines_sans_reserve(self):
         from apps.ventes.moteur_ci.chaines_ci import concevoir_chaines_ci
@@ -255,7 +261,11 @@ class ChainesCiTests(TestCase):
     def test_282_modules_sur_150k_mg0_deux_chaines_par_entree(self):
         from apps.ventes.moteur_ci.chaines_ci import concevoir_chaines_ci
         module = _module_cs7n()
-        r = concevoir_chaines_ci(module, _vivier_huawei()[4]['spec'], 282)
+        spec = _vivier_huawei()[4]['spec']
+        refus = concevoir_chaines_ci(module, spec, 282)     # 7 × 2 × 19 = 266 sous 1000 V
+        self.assertTrue(refus['coupe_impossible'])
+        self.assertIn('matériel DC de 1000 V', refus['bloquants'][0])
+        r = concevoir_chaines_ci(module, spec, 282, tensions_organes_dc=ORGANES_1500_V)
         self.assertEqual(r['bloquants'], [])
         self.assertEqual(r['nb_chaines'], 14)
         self.assertEqual(len(r['entrees']), 7)
@@ -274,14 +284,14 @@ class ChainesCiTests(TestCase):
         self.assertEqual(r['entrees'], [])
 
     def test_froid_du_site_borne_la_chaine_et_se_dit(self):
-        # ADEV122 (D-ACAL-80) — 715 Wc sur Huawei 20 kW : 20 modules à −5 °C,
-        # 21 au minimum de l'année type de Casablanca (+4,18 °C).
+        # ADEV122 (D-ACAL-80) — 715 Wc sur Huawei 20 kW : 18 modules à −5 °C, 19 au
+        # minimum de l'année type de Casablanca (+4,18 °C) — matériel DC de 1000 V.
         from apps.ventes.moteur_ci.chaines_ci import longueur_max_appareil
         from core.electrique.types import froid_de_dimensionnement
         huawei = _vivier_huawei()[1]
-        self.assertEqual(longueur_max_appareil(_module_715(), huawei['spec']), 20)
+        self.assertEqual(longueur_max_appareil(_module_715(), huawei['spec']), 18)
         self.assertEqual(longueur_max_appareil(
-            _module_715(), huawei['spec'], froid_de_dimensionnement(4.18).valeur_c), 21)
+            _module_715(), huawei['spec'], froid_de_dimensionnement(4.18).valeur_c), 19)
 
         def froid_dit(froid):
             r = combiner_onduleurs(20.0, [huawei], phase='tri', module=_module_715(), froid=froid)
@@ -515,11 +525,220 @@ class BalayageCablageTests(TestCase):
         self.assertNotEqual(sorted(c['nb_modules'] for c in r['chaines']), [27, 275])
 
     def test_champ_vraiment_infaisable_reste_bloquant(self):
-        # 150K seul : 275 modules (impair) = 14 chaines -> 8 entrees > 7,
+        # 150K seul : 253 modules (impair) = 14 chaines -> 8 entrees > 7,
         # aucune autre combinaison possible dans ce vivier.
         cat = [c for c in _vivier_huawei_10_a_150() if c['kw_ac'] == 150]
-        r = combiner_onduleurs(195.25, cat, phase='tri', module=_module_cs7n(),
+        r = combiner_onduleurs(179.63, cat, phase='tri', module=_module_cs7n(),
                                max_appareils=1)
         self.assertIsNotNone(r['combinaison'])
         self.assertTrue(any(a['code'] == 'OND_CHAINES_NON_FAISABLES'
                             and a['niveau'] == 'bloquant' for a in r['alertes']))
+
+
+class MaterielDcTests(TestCase):
+    """Le devis ne vend jamais une chaîne que l'étude électrique refuse : la longueur vendue est
+    bornée par le matériel DC (1000 V, ou ce que le catalogue déclare), pas par le seul onduleur."""
+
+    def _module(self):
+        from core.electrique.types import SpecModule
+        return SpecModule(voc_v=48.0, isc_a=18.0, vmp_v=40.0, imp_a=17.0, pmax_wc=710.0,
+                          temp_coeff_voc_pct_c=-0.25, temp_coeff_pmax_pct_c=-0.30)
+
+    def _vivier(self, organes=(), n_mppt=4, **autres):
+        cand = _cand(1, 'Huawei 50kW', 50, '45833.33', _spec_ond(n_mppt, 200, 1000, 1100, 30, 50))
+        return [dict(cand, tensions_organes_dc=organes, **autres)]
+
+    def _combiner(self, nb_modules, vivier, **kw):
+        return combiner_onduleurs(nb_modules * 0.71, vivier, phase='tri', module=self._module(), **kw)
+
+    def _etude(self, nb_modules, r, vivier):
+        """Le verdict de l'étude électrique sur les chaînes VENDUES."""
+        from core.electrique import concevoir
+        from core.electrique.types import EntreeElectrique, GroupePan, OnduleurImpose
+        imposes = tuple(OnduleurImpose(
+            onduleur=vivier[0]['spec'],
+            entrees=tuple((e['mppt'], e['nb_chaines'], e['longueur']) for e in c['entrees']))
+            for c in r['chaines'])
+        n_mppt = vivier[0]['spec'].n_mppt
+        onduleur = vivier[0]['spec']
+        if len(imposes) > 1:
+            onduleur = replace(onduleur, n_mppt=n_mppt * len(imposes), mppt_par_onduleur=n_mppt)
+        return concevoir(EntreeElectrique(
+            module=self._module(), onduleur=onduleur, phases=3, dc_m=30.0, ac_m=15.0,
+            groupes=(GroupePan('Toiture', nb_modules, 0.0, 0.0),),
+            tensions_organes_dc=vivier[0]['tensions_organes_dc'], onduleurs_imposes=imposes))
+
+    def _quantites(self, r):
+        return [(x['kw_ac'], x['quantite']) for x in r['combinaison']]
+
+    def test_78_modules_un_deuxieme_onduleur_plutot_que_1032_v(self):
+        # 1 × 50 kW, 20/20/19/19 : 1032 V à −5 °C, refusé par l'étude (sectionneur, parafoudre).
+        vivier = self._vivier()
+        r = self._combiner(78, vivier)
+        self.assertEqual(self._quantites(r), [(50.0, 2)])
+        self.assertEqual(sum(c['nb_modules'] for c in r['chaines']), 78)
+        self.assertEqual(self._etude(78, r, vivier).conformite.bloquants, ())
+
+    def test_78_modules_materiel_1500_v_declare_un_seul_onduleur(self):
+        vivier = self._vivier(ORGANES_1500_V)
+        r = self._combiner(78, vivier)
+        self.assertEqual(self._quantites(r), [(50.0, 1)])
+        self.assertEqual(sorted(e['longueur'] for e in r['chaines'][0]['entrees']), [19, 19, 20, 20])
+        self.assertEqual(self._etude(78, r, vivier).conformite.bloquants, ())
+
+    def test_onduleur_1500_v_chaines_plus_longues_et_un_onduleur_de_moins(self):
+        # Décision fondateur 26/12/2026 : un matériel 1 500 V ajouté au catalogue
+        # doit marcher. La borne est LUE sur les fiches, jamais figée à 1 000 V.
+        from apps.ventes.moteur_ci.chaines_ci import longueur_max_appareil
+
+        def vendu(tension_onduleur, organes):
+            vivier = self._vivier(organes)
+            vivier[0]['spec'] = _spec_ond(4, 200, tension_onduleur, tension_onduleur, 30, 50)
+            longueur_max = longueur_max_appareil(
+                self._module(), vivier[0]['spec'], tensions_organes_dc=organes)
+            r = self._combiner(78, vivier)
+            self.assertEqual(self._etude(78, r, vivier).conformite.bloquants, ())
+            chaines = [e['longueur'] for c in r['chaines'] for e in c['entrees']]
+            return longueur_max, self._quantites(r), max(chaines)
+
+        courte = vendu(1000, ORGANES_1500_V)
+        longue = vendu(1500, ORGANES_1500_V)
+        self.assertEqual(courte[:2], (19, [(50.0, 2)]))
+        self.assertEqual(longue, (29, [(50.0, 1)], 26))    # 3 chaînes de 26
+        self.assertGreater(longue[2], courte[2])
+        # L'onduleur 1 500 V seul ne suffit pas : sans sectionneur ni parafoudre
+        # 1 500 V au catalogue, la chaîne reste bornée à 1 000 V.
+        self.assertEqual(vendu(1500, ())[:2], (19, [(50.0, 2)]))
+
+    def test_protections_dc_integrees_ouvrent_la_borne_de_cet_onduleur(self):
+        # Sectionneur et parafoudre intégrés à l'onduleur, déclarés sur sa fiche : aucune
+        # protection externe 1 100 V n'est demandée au catalogue pour allonger la chaîne.
+        from apps.ventes.moteur_ci.chaines_ci import longueur_max_appareil
+        from core.electrique.types import spec_onduleur_pour_empreinte
+
+        def vendu(nb_modules, integrees):
+            vivier = self._vivier()
+            vivier[0]['spec'] = replace(vivier[0]['spec'], prot_dc_integrees_v=integrees)
+            r = self._combiner(nb_modules, vivier)
+            self.assertEqual(self._etude(nb_modules, r, vivier).conformite.bloquants, ())
+            return longueur_max_appareil(self._module(), vivier[0]['spec']), r
+
+        borne, r = vendu(78, None)
+        self.assertEqual((borne, self._quantites(r)), (19, [(50.0, 2)]))   # 1 000 V, inchangé
+        borne, r = vendu(78, 1100.0)
+        self.assertEqual((borne, self._quantites(r)), (21, [(50.0, 1)]))
+        self.assertEqual(sorted(e['longueur'] for e in r['chaines'][0]['entrees']), [19, 19, 20, 20])
+        # Même découpe (38 modules) : le champ ne change ni appareils ni chaînes, donc aucune
+        # ligne chiffrée.
+        self.assertEqual(vendu(38, 1100.0)[1], vendu(38, None)[1])
+        # Non déclaré : l'empreinte de l'étude rangée garde les clés d'avant.
+        nu = self._vivier()[0]['spec']
+        self.assertNotIn('prot_dc_integrees_v', spec_onduleur_pour_empreinte(nu))
+
+    def test_protections_integrees_jamais_le_fusible_ni_au_dela_des_appareils_poses(self):
+        from types import SimpleNamespace
+
+        from core.electrique.tensions_dc import FUSIBLE, limites_des_organes
+        nu = self._vivier()[0]['spec']
+        integre = replace(nu, prot_dc_integrees_v=1100.0)
+
+        def limites(*poses):
+            return dict(limites_des_organes(SimpleNamespace(
+                onduleur=integre, onduleurs_imposes=tuple(
+                    SimpleNamespace(onduleur=o) for o in poses))))
+
+        self.assertEqual(limites()['sectionneur'], 1100.0)
+        self.assertEqual(limites()['parafoudre'], 1100.0)
+        self.assertEqual(limites()[FUSIBLE], 1000.0)
+        # Un seul des onduleurs posés sans protections déclarées : retour à 1 000 V.
+        self.assertEqual(limites(integre, nu)['sectionneur'], 1000.0)
+
+    def _refus_de_l_etude(self, nb_modules, coupes, specs):
+        """Les bloquants de tension de l'étude sur une découpe à PLUSIEURS modèles,
+        entrées numérotées comme ``chaines_schema_ci.imposer_les_chaines``."""
+        from core.electrique import concevoir
+        from core.electrique.types import EntreeElectrique, GroupePan, OnduleurImpose
+        imposes = tuple(OnduleurImpose(
+            onduleur=specs[c['produit']],
+            entrees=tuple((e['mppt'], e['nb_chaines'], e['longueur']) for e in c['entrees']))
+            for c in coupes)
+        par = max(i.onduleur.n_mppt for i in imposes)
+        onduleur = imposes[0].onduleur
+        if len(imposes) > 1:
+            onduleur = replace(onduleur, n_mppt=par * len(imposes), mppt_par_onduleur=par)
+        resultat = concevoir(EntreeElectrique(
+            module=self._module(), onduleur=onduleur, phases=3, dc_m=30.0, ac_m=15.0,
+            groupes=(GroupePan('Toiture', nb_modules, 0.0, 0.0),), onduleurs_imposes=imposes))
+        return [b for b in resultat.conformite.bloquants if ' V' in b]
+
+    def test_composition_mixte_la_meme_regle_que_l_etude(self):
+        # Un 50 kW et un 100 kW ensemble : la tension intégrée est la plus basse des deux,
+        # et rien (1 000 V) si un seul n'en déclare pas, à la vente comme à l'étude.
+        from apps.ventes.moteur_ci.onduleurs import chaines_des_appareils
+
+        def vivier(integrees_50, integrees_100):
+            return [dict(_cand(pid, 'Huawei %dkW' % kw, kw, prix, replace(
+                _spec_ond(n_mppt, 200, 1000, 1100, 30, kw), prot_dc_integrees_v=v)),
+                tensions_organes_dc=()) for pid, kw, prix, n_mppt, v in (
+                    (1, 50, '45833.33', 4, integrees_50), (2, 100, '75000', 10, integrees_100))]
+
+        for declarees, plus_longue in (((1100.0, None), 19), ((None, 1100.0), 19),
+                                       ((1100.0, 1100.0), 21)):
+            cands = vivier(*declarees)
+            specs = {c['produit']: c['spec'] for c in cands}
+            longueurs, mixtes = [], 0
+            for nb_modules in range(100, 701, 3):
+                with self.subTest(declarees=declarees, nb_modules=nb_modules):
+                    r = self._combiner(nb_modules, cands)
+                    if len(r['combinaison']) < 2:
+                        continue
+                    mixtes += 1
+                    self.assertFalse([a for a in r['alertes'] if a['niveau'] == 'bloquant'])
+                    self.assertEqual(self._refus_de_l_etude(nb_modules, r['chaines'], specs), [])
+                    longueurs += [e['longueur'] for c in r['chaines'] for e in c['entrees']]
+            self.assertTrue(mixtes)
+            self.assertLessEqual(max(longueurs), plus_longue)
+            if plus_longue == 21:
+                self.assertGreater(max(longueurs), 19)
+            # Les appareils VENDUS (le schéma du devis) suivent la même règle.
+            vendus = [dict(c, quantite=1) for c in cands]
+            coupes = [coupe for _c, coupe in chaines_des_appareils(234, self._module(), vendus)]
+            self.assertEqual(self._refus_de_l_etude(234, coupes, specs), [])
+            self.assertLessEqual(
+                max(e['longueur'] for c in coupes for e in c['entrees']), plus_longue)
+
+    def test_aucune_taille_vendue_n_est_refusee_par_l_etude(self):
+        # Chaque entrée prend 1, puis 3 chaînes (là, le fusible est exigé) ; 1500 V sans fusible
+        # assorti ne suffit donc pas.
+        sans_fusible = ORGANES_1500_V[1:]
+        for organes, imposees in (((), None), (ORGANES_1500_V, None), (sans_fusible, 3)):
+            vivier = self._vivier(organes, chaines_max_par_mppt=imposees)
+            if imposees:
+                vivier[0]['spec'] = replace(vivier[0]['spec'], i_max_mppt_a=60.0)
+            for nb_modules in range(40, 706, 7):
+                with self.subTest(organes=organes, nb_modules=nb_modules):
+                    r = self._combiner(nb_modules, vivier)
+                    self.assertTrue(r['chaines'])
+                    self.assertFalse([a for a in r['alertes'] if a['niveau'] == 'bloquant'])
+                    refus = [b for b in self._etude(nb_modules, r, vivier).conformite.bloquants
+                             if ' V' in b]
+                    self.assertEqual(refus, [])
+
+    def test_aucune_combinaison_refus_nomme(self):
+        r = self._combiner(78, self._vivier(), max_appareils=1)
+        self.assertTrue([a for a in r['alertes'] if a['niveau'] == 'bloquant'])
+        self.assertFalse(r['chaines'])
+
+    def test_onduleur_sans_borne_haute_publiee_reste_a_verifier(self):
+        # Le matériel DC ne remplace pas la fiche muette de l'onduleur.
+        from apps.ventes.moteur_ci.chaines_ci import concevoir_chaines_ci
+        self.assertIsNone(concevoir_chaines_ci(
+            self._module(), _spec_ond(4, 200, 0, 0, 30, 50), 78))
+
+    def test_fenetre_fermee_par_le_materiel_dc_un_autre_appareil_peut_convenir(self):
+        # Démarrage à 850 V : l'onduleur seul admettrait 21 modules, le matériel DC 19.
+        from apps.ventes.moteur_ci.chaines_ci import concevoir_chaines_ci
+        spec = _spec_ond(4, 850, 1000, 1100, 30, 50)
+        r = concevoir_chaines_ci(self._module(), spec, 78)
+        self.assertTrue(r['coupe_impossible'])
+        self.assertIn('matériel DC', r['bloquants'][0])

@@ -23,7 +23,9 @@ from .erreurs_achats import (
     CapaciteMontantsBcfMixin, CapaciteMontantsFactureMixin, ConflitEtat, IdInconnu404LignesMixin,
     refus_corps_ou_etat)
 from .openapi_helpers import ChampsStrictsProduitMixin, ChampsStrictsSouplesMixin, DecimalLie
-from .permissions import MasquePrixVenteMixin  # D-ACAL-152 — prix de vente masqués
+from .permissions import (  # D-ACAL-152 — prix de vente
+    FicheFournisseurMasqueeMixin, MasqueCoordonneesFournisseurMixin, MasquePrixVenteMixin)
+from .serializers_quantites import ChampsQuantitesProduit
 from .models import (
     Produit, Categorie, Fournisseur, MouvementStock, Marque,
     BonCommandeFournisseur, LigneBonCommandeFournisseur,
@@ -158,8 +160,8 @@ class PortailFournisseurTokenSerializer(CompanyScopedRelationsMixin,
         ]
 
 
-class FournisseurSerializer(IdInconnu404Mixin, ChampsStrictsMixin, CompanyScopedRelationsMixin,
-                            serializers.ModelSerializer):
+class FournisseurSerializer(FicheFournisseurMasqueeMixin, IdInconnu404Mixin, ChampsStrictsMixin,
+                            CompanyScopedRelationsMixin, serializers.ModelSerializer):
     # ASTK4 — toute FK écrite vers un objet d'une autre société est
     # refusée comme un id absent (« objet inexistant » de DRF).
     # L699 — compteurs LECTURE SEULE : nombre de produits liés et de bons de
@@ -340,10 +342,11 @@ def _company_du_contexte(serializer):
     return company
 
 
-class ProduitSerializer(MasquePrixVenteMixin,  # D-ACAL-152
+class ProduitSerializer(MasquePrixVenteMixin, MasqueCoordonneesFournisseurMixin,  # D-ACAL-152
                         CompanyScopedRelationsMixin,
                         ChampsStrictsProduitMixin,
                         VerrouOptimisteSerializerMixin,  # NTPLT17 — opt-in
+                        ChampsQuantitesProduit,  # les mots de quantites.py
                         serializers.ModelSerializer):
     # ASTK5 — toute FK écrite vers un objet d'une autre société est
     # refusée comme un id absent (« objet inexistant » de DRF).
@@ -836,6 +839,8 @@ class ProduitSerializer(MasquePrixVenteMixin,  # D-ACAL-152
             'quantite_en_commande', 'bcf_sources_en_commande',
             # ASTK207 — quantité suggérée nette (lecture seule)
             'quantite_suggeree',
+            'quantite_en_route', 'quantite_en_brouillon',
+            'quantite_mise_de_cote', 'etat_stock', 'nom_court', 'sans_seuil', 'rangement', 'cout_moyen',
             # D-ACAL-169 — LE panneau par défaut de la société (lecture seule :
             # posé par l'action dédiée, jamais par un corps POST/PATCH).
             'panneau_par_defaut',
@@ -864,19 +869,6 @@ class ProduitSerializer(MasquePrixVenteMixin,  # D-ACAL-152
         # ci-dessus (``code_barres = serializers.CharField(required=False…)`` +
         # ``validate_code_barres``). Ne PAS la répéter dans ``extra_kwargs`` :
         # DRF interdit de déclarer un champ ET de le lister dans extra_kwargs.
-
-    def _reserved_map(self):
-        """Map {produit_id: quantité réservée} calculée UNE fois par sérialisation
-        (évite un N+1 sur la liste produits). Mémoïsée sur l'instance."""
-        cache = getattr(self, '_reserved_map_cache', None)
-        if cache is not None:
-            return cache
-        from .services import reserved_quantities
-        request = self.context.get('request')
-        company = getattr(getattr(request, 'user', None), 'company', None)
-        cache = reserved_quantities(company) if company is not None else {}
-        self._reserved_map_cache = cache
-        return cache
 
     def _unite_libelle_map(self, company):
         """APRF32 — {code: libellé} des unités actives de ``company``, lu UNE
@@ -958,32 +950,6 @@ class ProduitSerializer(MasquePrixVenteMixin,  # D-ACAL-152
         if not obj.photo_id:
             return None
         return f'/api/django/records/attachments/{obj.photo_id}/download/'
-
-    @extend_schema_field(serializers.IntegerField())
-    def get_quantite_reservee(self, obj):
-        return self._reserved_map().get(obj.id, 0)
-
-    def _quarantaine_map(self):
-        """NTWMS31 — map {produit_id: quantité en quarantaine}, calculée UNE
-        fois par sérialisation (jamais de N+1). Vide tant qu'aucun blocage
-        qualité n'existe : comportement historique inchangé."""
-        cache = getattr(self, '_quarantaine_map_cache', None)
-        if cache is not None:
-            return cache
-        from .services import quantite_en_quarantaine
-        request = self.context.get('request')
-        company = getattr(getattr(request, 'user', None), 'company', None)
-        cache = quantite_en_quarantaine(company) if company is not None else {}
-        self._quarantaine_map_cache = cache
-        return cache
-
-    @extend_schema_field(serializers.IntegerField())
-    def get_quantite_disponible(self, obj):
-        # N14 (réservé) + NTWMS31 (quarantaine qualité) : ni l'un ni l'autre
-        # n'est disponible pour une vague de prélèvement ou une vente.
-        return (obj.quantite_stock
-                - self._reserved_map().get(obj.id, 0)
-                - self._quarantaine_map().get(obj.id, 0))
 
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_categorie_type_display(self, obj):
@@ -1180,15 +1146,7 @@ class ProduitSerializer(MasquePrixVenteMixin,  # D-ACAL-152
     @extend_schema_field(serializers.BooleanField())
     def get_is_low_stock(self, obj):
         # Comportement historique conservé (stock brut vs seuil).
-        return obj.seuil_alerte > 0 and obj.quantite_stock <= obj.seuil_alerte
-
-    @extend_schema_field(serializers.BooleanField())
-    def get_is_low_stock_disponible(self, obj):
-        # N14 — alerte sur le DISPONIBLE (engagé-mais-non-consommé décompté).
-        if not obj.seuil_alerte or obj.seuil_alerte <= 0:
-            return False
-        disponible = obj.quantite_stock - self._reserved_map().get(obj.id, 0)
-        return disponible <= obj.seuil_alerte
+        return obj.seuil_alerte > 0 and obj.quantite_stock <= obj.seuil_alerte and not self._mots(obj).sans_seuil
 
     def _breakdown_map(self):
         """Map {produit_id: [ventilation par emplacement]} calculée UNE fois
@@ -1209,63 +1167,6 @@ class ProduitSerializer(MasquePrixVenteMixin,  # D-ACAL-152
         # alourdir la liste. La camionnette à 0 n'apparaît donc pas.
         rows = self._breakdown_map().get(obj.id, [])
         return [r for r in rows if r['quantite']]
-
-    def _en_commande_map(self):
-        """YOPSB13 — map {produit_id: [sources en-commande]} calculée UNE
-        fois par sérialisation (évite le N+1 ZPUR10 sur la liste produits :
-        `get_quantite_en_commande`/`get_bcf_sources_en_commande` appelaient
-        auparavant un sélecteur PAR produit). Mémoïsée sur l'instance, même
-        pattern que `_reserved_map`/`_breakdown_map` ci-dessus."""
-        cache = getattr(self, '_en_commande_map_cache', None)
-        if cache is not None:
-            return cache
-        from .selectors import bcf_sources_en_commande_map
-        request = self.context.get('request')
-        company = getattr(getattr(request, 'user', None), 'company', None)
-        cache = bcf_sources_en_commande_map(company) if company is not None \
-            else {}
-        self._en_commande_map_cache = cache
-        return cache
-
-    @extend_schema_field(serializers.IntegerField())
-    def get_quantite_en_commande(self, obj):
-        # ZPUR10 — réutilise la même map que `bcf_sources_en_commande`
-        # (jamais de logique dupliquée, jamais de requête par produit).
-        sources = self._en_commande_map().get(obj.id, [])
-        return sum(s['quantite_restante'] for s in sources)
-
-    @extend_schema_field(serializers.ListField(child=serializers.DictField()))
-    def get_bcf_sources_en_commande(self, obj):
-        return self._en_commande_map().get(obj.id, [])
-
-    def _profils_index(self):
-        """ASTK207 — profils saisonniers actifs indexés UNE fois par
-        sérialisation (pas de requête par produit)."""
-        cache = getattr(self, '_profils_index_cache', None)
-        if cache is not None:
-            return cache
-        from .services import profils_saisonniers_index
-        request = self.context.get('request')
-        company = getattr(getattr(request, 'user', None), 'company', None)
-        cache = profils_saisonniers_index(company) if company is not None \
-            else ({}, {})
-        self._profils_index_cache = cache
-        return cache
-
-    @extend_schema_field(serializers.IntegerField(allow_null=True))
-    def get_quantite_suggeree(self, obj):
-        # ASTK207 — disponible = stock − réservé (N14), en-commande = la même
-        # map que `quantite_en_commande` : agrégats déjà en cache.
-        from .services import quantite_suggeree_nette
-        request = self.context.get('request')
-        company = getattr(getattr(request, 'user', None), 'company', None)
-        if company is None:
-            return None
-        return quantite_suggeree_nette(
-            company, obj,
-            disponible=obj.quantite_stock - self._reserved_map().get(obj.id, 0),
-            en_commande=self.get_quantite_en_commande(obj),
-            index=self._profils_index())
 
     @extend_schema_field(inline_serializer('ProduitSpecsSolaire', {
         'famille': serializers.CharField(allow_null=True),
@@ -1992,31 +1893,8 @@ class ReceptionFournisseurSerializer(IdInconnu404LignesMixin, CompanyScopedRelat
         # Les lignes de réception se rattachent aux lignes du BCF ; le produit
         # est dérivé de la ligne de commande (jamais du corps de requête).
         bcf_lignes = {ligne.id: ligne for ligne in bon.lignes.all()}
-        # ASTK59 — plafond à la CRÉATION : la quantité saisie ne peut pas
-        # dépasser le reste dû de la ligne de BCF NET des réceptions encore
-        # en brouillon (deux réceptions de 10 sur une ligne de 10 : la 2e
-        # est refusée ici, avant toute écriture). Une sur-livraison SEULE
-        # (12 saisis sur un reste de 10, aucune autre réception en attente)
-        # reste acceptée : la confirmation la plafonne au reste dû et
-        # persiste `quantite_appliquee` (comportement historique conservé).
-        from .services import reste_du_net_ligne_bcf
-        demande = {}
-        for ligne in lignes_data:
-            ligne_cmd = bcf_lignes.get(ligne['ligne_commande'].id)
-            if ligne_cmd is None:
-                raise ConflitEtat(
-                    'Ligne de commande hors de ce bon de commande.')
-            demande[ligne_cmd.id] = (
-                demande.get(ligne_cmd.id, 0) + ligne['quantite'])
-            reste = reste_du_net_ligne_bcf(ligne_cmd)
-            reste_brut = max(ligne_cmd.quantite_restante, 0)
-            if demande[ligne_cmd.id] > reste and (
-                    reste < reste_brut or reste <= 0):
-                libelle = (getattr(ligne_cmd.produit, 'nom', None)
-                           or ligne_cmd.designation or 'ligne')
-                raise ConflitEtat(
-                    f'La quantité reçue pour « {libelle} » dépasse le reste '
-                    f'dû ({reste}, réceptions en brouillon déduites).')
+        from .brouillon_reception import verifier_reste
+        verifier_reste(bcf_lignes, lignes_data)
         reception = ReceptionFournisseur.objects.create(**validated_data)
         for ligne in lignes_data:
             ligne_cmd = bcf_lignes.get(ligne['ligne_commande'].id)

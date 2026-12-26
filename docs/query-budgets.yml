@@ -38,9 +38,9 @@ endpoints:
     note: "Liste des tickets SAV (YOPSB13) — 12 → 20 (ADCG48) : aligné sur l'assertMaxQueries(20) de apps/sav/tests_yopsb13_ticket_query_budget.py."
 
   - path: /api/django/stock/produits/
-    budget: 24
+    budget: 25
     enforced: true
-    note: "Liste des produits (YOPSB13) — plafond 24 : régime fixe mesuré en CI (22 requêtes à 5 comme à 50 lignes, hors compteur de catégories) + 1 requête groupée nb_produits."
+    note: "Liste des produits (YOPSB13) — plafond 25 : régime fixe mesuré en CI (22 requêtes à 5 comme à 50 lignes, hors compteur de catégories) + 1 requête groupée nb_produits + 1 lecture groupée des conditionnements (ASTK293)."
 
   # APRF5 (09/10/2026) — plafond MESURÉ par
   # apps/ventes/tests/test_yopsb13_devis_query_budget.py : 23 requêtes à 10 ET

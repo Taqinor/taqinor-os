@@ -3,23 +3,30 @@
 ``SessionComptageViewSet`` : CRUD des sessions ; référence anti-collision posée
 serveur ; action ``ajouter-ligne`` qui ajoute un SKU avec sa quantité théorique
 SNAPSHOTÉE serveur (lue via ``stock.selectors`` — jamais d'import du modèle
-stock) ; cycle ``demarrer`` / ``terminer``. ``ComptageLigneViewSet`` : saisie de
-la quantité comptée (cochage `compte`) — le théorique est re-snapshoté à la
-saisie (ERR-ASTK39, « stock à la saisie »). Lecture tout rôle, écriture
-responsable/admin. Multi-tenant via ``TenantMixin``.
+stock) ; cycle ``demarrer`` / ``appliquer`` / ``terminer``. ``ComptageLigneViewSet`` :
+saisie de la quantité comptée (``services_comptage``) — le théorique est celui
+du lieu de la feuille, re-snapshoté à la saisie (ERR-ASTK39, « stock à la
+saisie »). Lecture tout rôle. Ouvrir et compter : le magasin partout, le
+technicien dans sa camionnette. Corriger le stock (``appliquer``, et ``terminer``
+qui applique ce qui reste) : administrateur. Multi-tenant via ``TenantMixin``.
 """
+from django.db import transaction
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
+from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 
 from authentication.permissions import IsAdminRole, LectureDuModule, IsResponsableOrAdmin
+from core.conflit_etat import ConflitEtat
+from core.idempotency import IdempotentCreateMixin
 from core.viewsets import CompanyScopedModelViewSet
 
 from apps.ventes.utils.references import create_with_reference
 
 from ..models import SessionComptage, ComptageLigne
-from ..serializers import (
+from .. import services_comptage as comptage
+from ..serializers_comptage import (
     SessionComptageSerializer, ComptageLigneSerializer,
 )
 from . import _openapi as oa
@@ -27,20 +34,41 @@ from . import _openapi as oa
 READ_ACTIONS = ['list', 'retrieve']
 
 
+class PeutCompter(BasePermission):
+    """Ouvrir une feuille et y saisir ; le LIEU est vérifié ensuite par
+    ``services_comptage.exiger_sa_camionnette`` (même règle)."""
+
+    def has_permission(self, request, view):
+        return comptage.peut_saisir_un_comptage(request.user)
+
+
 @oa.listing(p0=oa.qs('classe_abc'), p1=oa.qs('statut'), p2=oa.qi('emplacement'))
-class SessionComptageViewSet(oa.CorpsObjetMixin, oa.JsonOnlyMixin, CompanyScopedModelViewSet):
-    """FG324 — sessions de comptage tournant. Lecture tout rôle, écriture
-    responsable/admin. Filtrable par `statut`, `classe_abc`, `emplacement`."""
+class SessionComptageViewSet(IdempotentCreateMixin, oa.CorpsObjetMixin, oa.JsonOnlyMixin,
+                             CompanyScopedModelViewSet):
+    """FG324 — sessions de comptage tournant. Lecture tout rôle, ouverture
+    et saisie ``PeutCompter``. Filtrable par `statut`, `classe_abc`, `emplacement`."""
     queryset = SessionComptage.objects.select_related(
-        'emplacement', 'created_by').prefetch_related('lignes__produit').all()
+        'emplacement', 'created_by').prefetch_related(
+        'lignes__produit', 'lignes__compte_par').all()
     serializer_class = SessionComptageSerializer
 
     def get_permissions(self):
         if self.action in READ_ACTIONS:
             return [LectureDuModule()]
-        if self.action == 'terminer':  # ADRG43 (D-ADRG-11) — poste des ajustements de stock : admin, comme le stock
+        if self.action in ('appliquer', 'terminer'):
+            # ADRG43 (D-ADRG-11) — poste des ajustements de stock : admin seul.
             return [IsAdminRole()]
+        if self.action in ('create', 'ajouter_ligne', 'demarrer'):
+            return [PeutCompter()]
         return [IsResponsableOrAdmin()]
+
+    def _rejouable(self, request, geste):
+        """Geste d'une feuille rejouable sous ``Idempotency-Key`` : la clé est
+        propre à l'action ET à la feuille ; un refus n'est pas mémorisé."""
+        session = self.get_object()
+        return self._avec_idempotence(
+            request, lambda: geste(request, session),
+            suffixe=f'{self.action}.{session.pk}')
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -68,6 +96,17 @@ class SessionComptageViewSet(oa.CorpsObjetMixin, oa.JsonOnlyMixin, CompanyScoped
     def perform_create(self, serializer):
         company = self.request.user.company
         self._check_tenant(serializer)
+        ouvrir, allee = self._retirer_ouverture(serializer)
+        emplacement = serializer.validated_data.get('emplacement')
+        if ouvrir and emplacement is None:
+            raise ValidationError({'emplacement': 'Choisissez le lieu à compter.'})
+        comptage.exiger_sa_camionnette(self.request.user, getattr(emplacement, 'pk', None))
+
+        if ouvrir:
+            session = comptage.ouvrir_feuille(
+                company, self.request.user, serializer.validated_data, allee)
+            serializer.instance = self.queryset.get(pk=session.pk)
+            return
 
         def _save(reference):
             return serializer.save(
@@ -76,9 +115,29 @@ class SessionComptageViewSet(oa.CorpsObjetMixin, oa.JsonOnlyMixin, CompanyScoped
 
         create_with_reference(SessionComptage, 'CYC', company, _save)
 
+    @staticmethod
+    def _retirer_ouverture(serializer):
+        """Retire les deux consignes d'ouverture, qui ne sont pas des champs."""
+        donnees = serializer.validated_data
+        return (donnees.pop('avec_les_articles', False),
+                (donnees.pop('allee', '') or '').strip())
+
     def perform_update(self, serializer):
         self._check_tenant(serializer)
-        serializer.save(company=self.request.user.company)
+        self._retirer_ouverture(serializer)
+        session, user = serializer.instance, self.request.user
+        comptage.exiger_sa_camionnette(user, session.emplacement_id)
+        lieu = serializer.validated_data.get('emplacement', session.emplacement)
+        if lieu != session.emplacement:
+            comptage.exiger_sa_camionnette(user, getattr(lieu, 'pk', None))
+            comptage.exiger_feuille_ouverte(session)
+            if session.lignes.filter(quantite_comptee__isnull=False).exists():
+                raise ConflitEtat('Des articles sont déjà comptés : le lieu ne change plus.')
+        serializer.save(company=user.company)
+
+    def perform_destroy(self, instance):
+        comptage.exiger_sa_camionnette(self.request.user, instance.emplacement_id)
+        instance.delete()
 
     @oa.extend_schema(
         request=oa.body('AjouterLigneComptageRequete', produit=oa.i(True)),
@@ -88,8 +147,12 @@ class SessionComptageViewSet(oa.CorpsObjetMixin, oa.JsonOnlyMixin, CompanyScoped
     def ajouter_ligne(self, request, pk=None):
         """FG324 — ajoute un SKU à compter ; la quantité théorique est
         snapshotée serveur (lecture via stock.selectors). Body : `produit`."""
-        session = self.get_object()
+        return self._rejouable(request, self._ajouter_ligne)
+
+    def _ajouter_ligne(self, request, session):
         company = request.user.company
+        comptage.exiger_sa_camionnette(request.user, session.emplacement_id)
+        comptage.exiger_feuille_ouverte(session)
         produit_id = request.data.get('produit')
         if not produit_id:
             return Response(
@@ -104,10 +167,12 @@ class SessionComptageViewSet(oa.CorpsObjetMixin, oa.JsonOnlyMixin, CompanyScoped
             return Response(
                 {'produit': 'Produit inconnu pour cette société.'},
                 status=status.HTTP_400_BAD_REQUEST)
+        from apps.stock.services import theorique_a_la_saisie
         ligne = ComptageLigne.objects.create(
             session=session, produit=produit,
             designation=getattr(produit, 'nom', None),
-            quantite_theorique=getattr(produit, 'quantite_stock', 0) or 0)
+            quantite_theorique=theorique_a_la_saisie(
+                company, produit.pk, emplacement_id=session.emplacement_id))
         return Response(
             ComptageLigneSerializer(ligne).data,
             status=status.HTTP_201_CREATED)
@@ -116,62 +181,56 @@ class SessionComptageViewSet(oa.CorpsObjetMixin, oa.JsonOnlyMixin, CompanyScoped
     @action(detail=True, methods=['post'])
     def demarrer(self, request, pk=None):
         """FG324 — passe la session en cours."""
-        session = self.get_object()
-        if session.statut != SessionComptage.Statut.PLANIFIE:  # AAPV50
-            return Response(
-                {'detail': 'Seule une session planifiée peut démarrer.'},
-                status=status.HTTP_409_CONFLICT)
-        session.statut = SessionComptage.Statut.EN_COURS
-        session.save(update_fields=['statut', 'date_modification'])
+        return self._rejouable(request, self._demarrer)
+
+    def _demarrer(self, request, session):
+        comptage.exiger_sa_camionnette(request.user, session.emplacement_id)
+        with transaction.atomic():
+            # La feuille relue sous verrou : deux démarrages ne passent pas.
+            verrou = SessionComptage.objects.select_for_update().get(pk=session.pk)
+            if verrou.statut != SessionComptage.Statut.PLANIFIE:  # AAPV50
+                return Response(
+                    {'detail': 'Seule une session planifiée peut démarrer.'},
+                    status=status.HTTP_409_CONFLICT)
+            verrou.statut = SessionComptage.Statut.EN_COURS
+            verrou.save(update_fields=['statut', 'date_modification'])
+        session.statut = verrou.statut
+        session.date_modification = verrou.date_modification
         return Response(self.get_serializer(session).data)
+
+    @oa.extend_schema(
+        request=oa.body('AppliquerComptageRequete', lignes=oa.ids(True)),
+        responses={200: SessionComptageSerializer},
+    )
+    @action(detail=True, methods=['post'])
+    def appliquer(self, request, pk=None):
+        """ASTK281 — corrige les écarts des lignes choisies, sans fermer."""
+        return self._rejouable(request, self._appliquer)
+
+    def _appliquer(self, request, session):
+        comptage.appliquer_lignes(session, oa.ids_entiers(request.data.get('lignes'), 'lignes'),
+                                  request.user)
+        return Response(self.get_serializer(self.get_object()).data)
 
     @oa.extend_schema(request=None)
     @action(detail=True, methods=['post'])
     def terminer(self, request, pk=None):
-        """FG324/YSTCK1 — clôture la session (→ terminé) ET poste l'écart
-        constaté en `MouvementStock` AJUSTEMENT (couche de CONSTAT → le
-        stock canonique s'aligne enfin sur le compté). IDEMPOTENTE : une
-        session déjà TERMINE ne re-poste jamais.
+        """FG324/YSTCK1 — clôture la feuille et corrige les écarts pas encore
+        appliqués (``services_comptage.terminer`` : verrou et idempotence)."""
+        return self._rejouable(request, self._terminer)
 
-        AUD320 — L'IDEMPOTENCE NE TENAIT QUE POUR DES APPELS SÉQUENTIELS. La
-        lecture de `statut` se faisait par un `get_object()` simple, SANS
-        `select_for_update()` et sans `transaction.atomic()` englobant
-        lecture + écriture + appel à `appliquer_ecarts_comptage` ; ce dernier
-        verrouille chaque `Produit` mais jamais la SESSION, et ne revérifie
-        pas son état sous verrou. Deux POST concurrents (double-clic, retry
-        réseau, deux onglets) lisaient donc tous deux `statut=EN_COURS` avant
-        que l'un ou l'autre committe : les deux passaient la garde et
-        postaient DEUX `MouvementStock` AJUSTEMENT pour le même écart.
-
-        Le verrou est pris sur la SESSION elle-même, et le statut relu SOUS
-        ce verrou : le second appel voit TERMINE et ne poste rien."""
-        from django.db import transaction
-        session = self.get_object()
-        with transaction.atomic():
-            verrouillee = (SessionComptage.objects
-                           .select_for_update()
-                           .get(pk=session.pk))
-            deja_terminee = (
-                verrouillee.statut == SessionComptage.Statut.TERMINE)
-            verrouillee.statut = SessionComptage.Statut.TERMINE
-            verrouillee.save(
-                update_fields=['statut', 'date_modification'])
-            if not deja_terminee:
-                from apps.stock.services import appliquer_ecarts_comptage
-                appliquer_ecarts_comptage(
-                    company=request.user.company,
-                    lignes=list(verrouillee.lignes.all()),
-                    user=request.user, reference=verrouillee.reference)
-        session.refresh_from_db()
-        return Response(self.get_serializer(session).data)
+    def _terminer(self, request, session):
+        comptage.terminer(session, request.user)
+        return Response(self.get_serializer(self.get_object()).data)
 
 
 @oa.listing(p0=oa.qi('session'))
-class ComptageLigneViewSet(oa.JsonOnlyMixin, viewsets.ModelViewSet):
+class ComptageLigneViewSet(IdempotentCreateMixin, oa.JsonOnlyMixin, viewsets.ModelViewSet):
     """FG324 — lignes de comptage. Pas de `company` propre : scope via la
-    session parente. Filtrable par `session`. Lecture tout rôle, écriture
-    responsable/admin (saisie de `quantite_comptee` / `compte`)."""
-    queryset = ComptageLigne.objects.select_related('session', 'produit').all()
+    session parente. Filtrable par `session`. Lecture tout rôle, saisie de
+    `quantite_comptee` / `compte` : ``PeutCompter``."""
+    queryset = ComptageLigne.objects.select_related(
+        'session__emplacement', 'produit', 'compte_par').all()
     serializer_class = ComptageLigneSerializer
     # ENF2 — lignes GÉNÉRÉES serveur (action `generer-lignes` de la session),
     # `session` en lecture seule : un POST ne pouvait QUE violer le NOT NULL
@@ -181,6 +240,8 @@ class ComptageLigneViewSet(oa.JsonOnlyMixin, viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in READ_ACTIONS:
             return [LectureDuModule()]
+        if self.action in ('update', 'partial_update'):
+            return [PeutCompter()]
         return [IsResponsableOrAdmin()]
 
     def get_queryset(self):
@@ -204,30 +265,22 @@ class ComptageLigneViewSet(oa.JsonOnlyMixin, viewsets.ModelViewSet):
             raise ValidationError(
                 {'session': 'Session inconnue pour cette société.'})
 
-    def _theorique_a_la_saisie(self, serializer):
-        """ERR-ASTK39 — règle D-ASTK « stock à la saisie » : quand la quantité
-        comptée est saisie, le théorique est RE-SNAPSHOTÉ serveur au stock
-        live du produit (``stock.services.theorique_a_la_saisie``, même règle
-        que la session d'inventaire). Sinon un mouvement survenu entre
-        ``ajouter-ligne`` et la saisie (ex. sortie de 20) était compté une
-        seconde fois dans l'écart posté par ``terminer`` (stock faux).
-        Renvoie les kwargs à passer à ``save()`` ({} si pas de saisie)."""
-        data = serializer.validated_data
-        if data.get('quantite_comptee') is None:
-            return {}
-        instance = getattr(serializer, 'instance', None)
-        produit = data.get('produit') or getattr(instance, 'produit', None)
-        session = data.get('session') or getattr(instance, 'session', None)
-        if produit is None or session is None:
-            return {}
-        from apps.stock.services import theorique_a_la_saisie
-        return {'quantite_theorique': theorique_a_la_saisie(
-            session.company, getattr(produit, 'pk', produit))}
-
-    def perform_create(self, serializer):
-        self._check_parent(serializer)
-        serializer.save(**self._theorique_a_la_saisie(serializer))
+    def update(self, request, *args, **kwargs):
+        """La saisie rejouée (même clé, même corps) rend la même réponse sans
+        relire le stock une seconde fois ; la clé est propre à la ligne."""
+        ligne = self.get_object()
+        return self._avec_idempotence(
+            request, lambda: super(ComptageLigneViewSet, self).update(
+                request, *args, **kwargs),
+            suffixe=f'{request.method.lower()}.{ligne.pk}')
 
     def perform_update(self, serializer):
         self._check_parent(serializer)
-        serializer.save(**self._theorique_a_la_saisie(serializer))
+        comptage.exiger_sa_camionnette(
+            self.request.user, serializer.instance.session.emplacement_id)
+        comptage.enregistrer_saisie(serializer, self.request.user)
+
+    def perform_destroy(self, instance):
+        comptage.exiger_sa_camionnette(self.request.user, instance.session.emplacement_id)
+        with transaction.atomic():
+            comptage.verrouiller_ligne(instance).delete()

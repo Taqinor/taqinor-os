@@ -1,3 +1,4 @@
+from django.db import transaction
 from django.http import HttpResponse
 from drf_spectacular.utils import extend_schema, extend_schema_view, inline_serializer
 from rest_framework.parsers import JSONParser
@@ -9,9 +10,12 @@ from ..corps_achats import ReceptionCrossDockCorps, valider_corps
 from ..utils.params import etiquette_options_ou_400
 from core.viewsets import CompanyScopedModelViewSet
 from apps.ventes.utils.references import create_with_reference
-from ..erreurs_achats import ConflitEtat, statut_refus_metier
+from ..erreurs_achats import statut_refus_metier
 from ..models import Produit, ReceptionFournisseur
-from ..serializers import ReceptionFournisseurSerializer, FactureFournisseurSerializer
+from ..serializers import FactureFournisseurSerializer
+from ..trop_recu import ReceptionAvecTropRecuSerializer, cloturer_annulation
+from ..abimes_reception import clore_a_l_annulation, refuser_facture_sans_bon
+from .abimes_reception import PhotosReceptionActionsMixin
 from authentication.permissions import (
     LectureDuModule,
     IsAdminRole,
@@ -41,6 +45,7 @@ from .document_fige import DocumentFigeMixin  # noqa: E402 — fin de module (an
 class ReceptionFournisseurViewSet(DocumentFigeMixin,
                                   ControleReceptionActionsMixin,
                                   PeseeLigneActionsMixin,
+                                  PhotosReceptionActionsMixin,
                                   CompanyScopedModelViewSet):
     """G5 — Réceptions fournisseur (goods-in / entrée de marchandises).
 
@@ -50,8 +55,9 @@ class ReceptionFournisseurViewSet(DocumentFigeMixin,
     ne re-crée jamais de mouvement). Usage INTERNE."""
     queryset = ReceptionFournisseur.objects.select_related(
         'bon_commande', 'bon_commande__fournisseur', 'recu_par', 'created_by',
-    ).prefetch_related('lignes__produit').all()
-    serializer_class = ReceptionFournisseurSerializer
+    ).select_related('detail', 'company').prefetch_related(
+        'lignes__produit', 'lignes__abimes__regle_par', 'points_a_verifier').all()
+    serializer_class = ReceptionAvecTropRecuSerializer
     # ASTK25 — confirmée (stock entré, BCF avancé) ou annulée : figée.
     messages_document_fige = {
         ReceptionFournisseur.Statut.CONFIRME:
@@ -74,7 +80,7 @@ class ReceptionFournisseurViewSet(DocumentFigeMixin,
                 'scan_gs1', 'etiquettes', 'suggestions_rangement',
                 'proposer_cross_dock',
                 # NTWMS34 — l'état de l'échantillonnage est une LECTURE.
-                'echantillonnage',
+                'echantillonnage', 'fichier_photo',
                 # NTWMS37 — consulter les relevés à unité variable : LECTURE.
                 'pesees']:
             # NTWMS2 — les suggestions de rangement sont une LECTURE (elles
@@ -83,7 +89,7 @@ class ReceptionFournisseurViewSet(DocumentFigeMixin,
             # d'où ce cas explicite — sinon repli IsAdminRole.
             return [LectureDuModule()]
         elif self.action in WRITE_ACTIONS + [
-                'confirmer', 'annuler', 'affecter_cross_dock',
+                'confirmer', 'annuler', 'affecter_cross_dock', 'photos',
                 # NTWMS34 — la saisie du verdict qualité est une ÉCRITURE.
                 'controle_qualite',
                 # NTWMS37 — la saisie d'un relevé réel est une ÉCRITURE.
@@ -129,17 +135,17 @@ class ReceptionFournisseurViewSet(DocumentFigeMixin,
             )
         create_with_reference(ReceptionFournisseur, 'REC', company, _save)
 
-    def perform_update(self, serializer):
-        """ENF11 (nocturne 15/10) — ``lignes`` est un sérialiseur imbriqué que
-        ``ModelSerializer.update`` refuse (AssertionError → 500). Les lignes
-        d'une réception sont rattachées aux lignes du BCF et plafonnées au reste
-        dû À SA CRÉATION : les remplacer ensuite contournerait ce plafond.
-        Refus d'état (409) : annuler la réception et la recréer."""
-        if 'lignes' in serializer.validated_data:
-            raise ConflitEtat(
-                "Les lignes d'une réception se saisissent à sa création : "
-                'annulez-la et recréez-la pour les changer.')
-        super().perform_update(serializer)
+    def create(self, request, *args, **kwargs):
+        """Un brouillon renvoyé avec la même clé n'en crée pas un second."""
+        creer = super().create
+        return self._avec_idempotence(request, lambda: creer(request, *args, **kwargs))
+
+    def update(self, request, *args, **kwargs):
+        """Correction d'un brouillon : la clé de rejeu est lue."""
+        modifier = super().update
+        return self._avec_idempotence(
+            request, lambda: modifier(request, *args, **kwargs),
+            suffixe=f'corriger.{kwargs.get("pk")}')
 
     @extend_schema(parameters=[P('code', STR, True,
                                  'Code GS1-128 / DataMatrix (AI 01 + GTIN 14 chiffres en tête)',
@@ -333,7 +339,7 @@ class ReceptionFournisseurViewSet(DocumentFigeMixin,
                             status=statut_refus_metier(exc))
         return Response(resultat)
 
-    @extend_schema(request=None, responses=ReceptionFournisseurSerializer)
+    @extend_schema(request=None, responses=ReceptionAvecTropRecuSerializer)
     @action(detail=True, methods=['post'], url_path='confirmer')
     def confirmer(self, request, pk=None):
         """Confirme la réception : incrémente le stock (ENTREE) pour chaque
@@ -354,9 +360,11 @@ class ReceptionFournisseurViewSet(DocumentFigeMixin,
         except ValueError as exc:
             return Response({'detail': str(exc)},
                             status=statut_refus_metier(exc))
+        # La réponse dit la quantité entrée et le trop-reçu sans relecture.
+        reception._prefetched_objects_cache = {}
         return Response(self.get_serializer(reception).data)
 
-    @extend_schema(request=None, responses=ReceptionFournisseurSerializer)
+    @extend_schema(request=None, responses=ReceptionAvecTropRecuSerializer)
     @action(detail=True, methods=['post'], url_path='annuler')
     def annuler(self, request, pk=None):
         """YSTCK6 — une réception CONFIRMÉE est annulée par CONTRE-PASSATION
@@ -372,17 +380,20 @@ class ReceptionFournisseurViewSet(DocumentFigeMixin,
         if (reception.statut == ReceptionFournisseur.Statut.CONFIRME
                 and statut_vu != ReceptionFournisseur.Statut.BROUILLON):
             try:
-                annuler_reception_confirmee(reception, request.user)
+                with transaction.atomic():
+                    annuler_reception_confirmee(reception, request.user)
+                    cloturer_annulation(reception, request.user)
             except ValueError as exc:  # AAPV12 — EtatIncompatible : 409
                 return Response({'detail': str(exc)},
                                 status=statut_refus_metier(exc))
-            return Response(self.get_serializer(reception).data)
+            return Response(self.get_serializer(self.get_object()).data)
         from ..services import annuler_reception_brouillon
         try:  # AAPV11 — relu sous verrou
             annuler_reception_brouillon(reception)
         except ValueError as exc:
             return Response({'detail': str(exc)}, status=statut_refus_metier(exc))
-        return Response(self.get_serializer(reception).data)
+        clore_a_l_annulation(reception, request.user)  # ASTK291
+        return Response(self.get_serializer(self.get_object()).data)
 
     @extend_schema(request=None, responses={201: FactureFournisseurSerializer})
     @action(detail=True, methods=['post'], url_path='facturer',
@@ -393,6 +404,7 @@ class ReceptionFournisseurViewSet(DocumentFigeMixin,
         from ..services import facturer_reception
         reception = self.get_object()
         try:
+            refuser_facture_sans_bon(reception)
             facture = facturer_reception(
                 company=request.user.company,
                 user=request.user,

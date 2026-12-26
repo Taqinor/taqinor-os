@@ -9,6 +9,7 @@ from authentication.permissions import (
     IsAdminRole, LectureDuModule, IsResponsableOrAdmin,
 )
 from apps.roles.permissions import DroitDeLaGrille  # ADRG35
+from ..droits_magasin import PeutSortirDuStock
 from ..permissions import PeutSupprimerStock  # ADRG44
 from core.champs_stricts import IdInconnu404Mixin, TexteLie
 from core.serializers import ChampsTexteBooleenStricts, CompanyScopedRelationsMixin
@@ -98,7 +99,7 @@ class TacheReapproInterneViewSet(CompanyScopedModelViewSet):
         if self.action in READ_ACTIONS:
             return [LectureDuModule()]
         if self.action in WRITE_ACTIONS + ['executer']:
-            return [IsResponsableOrAdmin(), DroitDeLaGrille('stock_mouvement')()]  # ADRG35
+            return [IsResponsableOrAdmin(), PeutSortirDuStock()]  # ADRG35
         return [PeutSupprimerStock() if self.action == 'destroy' else IsAdminRole()]  # ADRG44
 
     def get_queryset(self):
@@ -144,7 +145,7 @@ class TacheReapproInterneViewSet(CompanyScopedModelViewSet):
         return Response(resultat)
 
 
-class _MouvementSurPost(DroitDeLaGrille('stock_mouvement')):
+class _MouvementSurPost(PeutSortirDuStock):
     """ADRG35 — le POST (génération des tâches) est un mouvement ; GET libre."""
 
     def has_permission(self, request, view):

@@ -28,11 +28,13 @@ def sorties_de_la_vente(devis_id, company):
     """``{produit_id: Decimal}`` — Σ des SORTIES sous la référence du devis,
     de ses BC et de son chantier, chaque mouvement compté une fois, NETTES
     des ENTRÉES sous ces références (ASTK262 : stock rendu par l'annulation
-    d'une facture), bornées à 0. Devis inconnu ou d'une autre société :
+    d'une facture), bornées à 0 ; une sortie annulée au magasin ne compte
+    pas (``sans_les_annules``). Devis inconnu ou d'une autre société :
     ``{}``. Ne lit jamais ``quantite_deja_sortie_chantier`` (pas de boucle
     avec le chantier). En lot : :func:`sorties_des_ventes`."""
     from apps.installations.selectors import installation_for_devis
     from apps.stock.selectors import mouvements_par_reference
+    from apps.stock.selectors_sorties import sans_les_annules
     from .models import BonCommande, Devis
     from .selectors import devis_de_la_societe, devis_predecesseurs_revision_ids
     try:
@@ -50,7 +52,7 @@ def sorties_de_la_vente(devis_id, company):
         .values_list('reference', flat=True))} - {None, ''}
     signe = _signes()
     return _nettes((ligne for ref in refs for ligne in (
-        mouvements_par_reference(company, ref)
+        sans_les_annules(mouvements_par_reference(company, ref))
         .filter(type_mouvement__in=list(signe))
         .values_list('id', 'produit_id', 'type_mouvement', 'quantite'))),
         signe)
@@ -95,6 +97,7 @@ def sorties_des_ventes(devis_ids, company):
     devis, chantiers, une par niveau de révision (une sans révision), BC,
     mouvements."""
     from apps.installations.selectors_lot import references_chantiers_par_devis
+    from apps.stock.selectors_sorties import sans_les_annules
     from apps.stock.selectors_wms import mouvements_par_references
     from .models import BonCommande, Devis
     ids = {i for i in devis_ids if i}
@@ -116,9 +119,9 @@ def sorties_des_ventes(devis_ids, company):
             for pk in devis}
     signe = _signes()
     par_ref = {}
-    for mid, pid, typ, qte, ref in mouvements_par_references(
+    for mid, pid, typ, qte, ref in sans_les_annules(mouvements_par_references(
             company, {r for rs in refs.values() for r in rs},
-    ).filter(type_mouvement__in=list(signe)).values_list(
+    )).filter(type_mouvement__in=list(signe)).values_list(
             'id', 'produit_id', 'type_mouvement', 'quantite', 'reference'):
         par_ref.setdefault(ref, []).append((mid, pid, typ, qte))
     return {pk: _nettes((ligne for ref in refs[pk]

@@ -1,6 +1,6 @@
 {
   "endpoint": "GET /api/django/installations/series-entrepot/",
-  "pourquoi": "Les numéros de série d'un article au dépôt, lus par la Fiche, « Suivre un numéro » et « Est-ce qu'on l'a ? ». Filtres : `produit`, `statut`, `numero_serie` (partie d'un numéro), `emplacement`. Statuts d'aujourd'hui : `en_stock` (libre), `reserve` (promis à `installation`), `sorti`, `retourne`. `installation_nom` et `emplacement_nom` sont les clés neuves. La vie datée d'un numéro viendra avec ASTK294. Aucun prix.",
+  "pourquoi": "Les numéros de série d'un article au dépôt, lus par la Fiche, « Suivre un numéro » et « Est-ce qu'on l'a ? ». Filtres : `produit`, `statut`, `numero_serie` (partie d'un numéro), `emplacement`. Statuts d'aujourd'hui : `en_stock` (libre), `reserve` (promis à `installation`), `sorti`, `pose` (posé chez `installation`), `retourne`. `installation_nom` et `emplacement_nom` sont les clés neuves. La vie datée d'un numéro : `frise_serie.json`. Aucun prix.",
   "exemple": {
     "count": 1,
     "next": null,

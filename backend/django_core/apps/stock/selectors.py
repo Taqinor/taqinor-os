@@ -684,84 +684,40 @@ def derniere_facture_bcf(bon_commande):
             .order_by('-date_creation', '-pk').first())
 
 
-def quantite_en_commande_produit(company, produit_id):
-    """YPROC9 — quantité TOTALE de ``produit_id`` déjà « en commande » chez un
-    fournisseur (Σ ``quantite_restante`` des lignes de BCF BROUILLON ou
-    ENVOYE, jamais ANNULE/RECU — un BCF RECU n'a par construction plus de
-    restant). Ce pipeline arrive tôt ou tard en stock : le net de réappro doit
-    le déduire pour ne pas re-suggérer ce qui est déjà en route. INTERNE,
-    lecture seule."""
-    from .models import BonCommandeFournisseur, LigneBonCommandeFournisseur
-
-    lignes = (LigneBonCommandeFournisseur.objects
-              .filter(
-                  produit_id=produit_id,
-                  bon_commande__company=company,
-                  bon_commande__statut__in=[
-                      BonCommandeFournisseur.Statut.BROUILLON,
-                      BonCommandeFournisseur.Statut.ENVOYE,
-                  ])
-              .select_related('bon_commande'))
-    total = 0
-    for ligne in lignes:
-        total += max(ligne.quantite - ligne.quantite_recue, 0)
-    return total
+def quantite_en_commande_produit(company, produit_id, *, statut=None):
+    """YPROC9 — reste à recevoir de ``produit_id`` sur les commandes d'UN statut
+    (ENVOYE par défaut : « en route » ; BROUILLON : pas encore parti).
+    INTERNE, lecture seule."""
+    return sum(s['quantite_restante'] for s in bcf_sources_en_commande_produit(
+        company, produit_id, statut=statut))
 
 
-def bcf_sources_en_commande_produit(company, produit_id):
-    """YPROC9/ZPUR10 — détail des BCF sources contribuant à
-    ``quantite_en_commande_produit`` : liste de dicts {bon_commande_id,
-    reference, fournisseur_nom, quantite_restante, date_livraison_prevue}.
+def bcf_sources_en_commande_produit(company, produit_id, *, statut=None):
+    """YPROC9/ZPUR10 — détail des commandes sources d'un article : liste de dicts
+    {bon_commande_id, reference, fournisseur_nom, quantite_restante,
+    date_livraison_prevue}. INTERNE, lecture seule."""
+    return bcf_sources_en_commande_map(
+        company, statut=statut, produit_id=produit_id).get(produit_id, [])
+
+
+def bcf_sources_en_commande_map(company, *, statut=None, produit_id=None):
+    """YOPSB13 — ``{produit_id: [sources...]}`` en UNE requête, pour toute la
+    société ou pour un article. Seules les commandes ENVOYE sont « en route »
+    (``statut`` : BROUILLON pour le brouillon) ; restant <= 0 exclu.
     INTERNE, lecture seule."""
     from .models import BonCommandeFournisseur, LigneBonCommandeFournisseur
 
     lignes = (LigneBonCommandeFournisseur.objects
               .filter(
-                  produit_id=produit_id,
                   bon_commande__company=company,
-                  bon_commande__statut__in=[
-                      BonCommandeFournisseur.Statut.BROUILLON,
-                      BonCommandeFournisseur.Statut.ENVOYE,
-                  ])
-              .select_related('bon_commande', 'bon_commande__fournisseur'))
-    out = []
-    for ligne in lignes:
-        restant = max(ligne.quantite - ligne.quantite_recue, 0)
-        if restant <= 0:
-            continue
-        bc = ligne.bon_commande
-        out.append({
-            'bon_commande_id': bc.id,
-            'reference': bc.reference,
-            'fournisseur_nom': (
-                bc.fournisseur.nom if bc.fournisseur_id else None),
-            'quantite_restante': restant,
-            'date_livraison_prevue': bc.date_livraison_prevue,
-        })
-    return out
-
-
-def bcf_sources_en_commande_map(company):
-    """YOPSB13 — variante « toute la société en une requête » de
-    :func:`bcf_sources_en_commande_produit`, pour éviter le N+1 sur la LISTE
-    produits (``ProduitSerializer.get_bcf_sources_en_commande``/
-    ``get_quantite_en_commande`` appelés une fois par ligne). Renvoie
-    ``{produit_id: [sources...]}`` — même forme de dict par source que la
-    version unitaire, résultat identique (mêmes filtres BROUILLON/ENVOYE,
-    mêmes exclusions ANNULE/RECU/restant<=0). INTERNE, lecture seule."""
-    from .models import BonCommandeFournisseur, LigneBonCommandeFournisseur
-
-    lignes = (LigneBonCommandeFournisseur.objects
-              .filter(
-                  bon_commande__company=company,
-                  bon_commande__statut__in=[
-                      BonCommandeFournisseur.Statut.BROUILLON,
-                      BonCommandeFournisseur.Statut.ENVOYE,
-                  ])
-              .select_related('bon_commande', 'bon_commande__fournisseur'))
+                  bon_commande__statut=statut or BonCommandeFournisseur.Statut.ENVOYE)
+              .select_related('bon_commande', 'bon_commande__fournisseur')
+              .prefetch_related('restes_abandonnes'))
+    if produit_id is not None:
+        lignes = lignes.filter(produit_id=produit_id)
     out = {}
     for ligne in lignes:
-        restant = max(ligne.quantite - ligne.quantite_recue, 0)
+        restant = ligne.quantite_restante
         if restant <= 0:
             continue
         bc = ligne.bon_commande

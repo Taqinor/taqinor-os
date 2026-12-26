@@ -24,7 +24,6 @@ import logging
 
 from celery import shared_task
 from celery.exceptions import SoftTimeLimitExceeded
-from django.db.models import F
 from django.utils import timezone
 
 logger = logging.getLogger(__name__)
@@ -109,7 +108,8 @@ def relancer_bcf_en_retard_task():
     (OFF par défaut = no-op), PROPOSE un brouillon de relance pré-rempli
     (réutilise l'infra WhatsApp/email QS3 — jamais un envoi automatique) pour
     chaque BCF ENVOYE en retard (réutilise `bcf_en_retard_list` XPUR7 — jamais
-    de logique dupliquée) et incrémente `nb_relances` sur le BCF.
+    de logique dupliquée). Une proposition ne compte pas : `nb_relances` suit
+    les seules relances confirmées (`envoi_fournisseur`).
 
     NE RE-NOTIFIE JAMAIS l'alerte buyer de XPUR7 (`BCF_LATE`) : émet un
     événement DISTINCT (`BCF_RELANCE_PROPOSEE`). Idempotent : au plus une
@@ -161,13 +161,6 @@ def relancer_bcf_en_retard_task():
                     body=message, link=link, company=company)
                 if not crees:  # ACEL43 — aucune notification : rien à compter
                     continue
-                # AUD829 — F() atomic increment: a bare
-                # `bc.nb_relances = (... or 0) + 1` then save() loses a
-                # concurrent relance under two racing runs on the same BCF
-                # (cross-app model — type(bc) avoids importing
-                # apps.achats.models here, per the services.py boundary).
-                type(bc).objects.filter(pk=bc.pk).update(
-                    nb_relances=F('nb_relances') + 1)
                 count += 1
             except Exception:  # noqa: BLE001 — best-effort, jamais bloquant (D-ENF22-BLE001)
                 logger.warning(

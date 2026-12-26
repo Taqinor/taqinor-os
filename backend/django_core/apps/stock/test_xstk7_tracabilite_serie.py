@@ -11,7 +11,11 @@ Couvre :
 Run:
     python manage.py test apps.stock.test_xstk7_tracabilite_serie -v 2
 """
+import datetime
+import json
+
 from decimal import Decimal
+from pathlib import Path
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -203,3 +207,197 @@ class TestEndpoint(Xstk7Base):
         url = '/api/django/stock/produits/tracer/?serie=SN-INCONNUE'
         resp = self.api.get(url)
         self.assertEqual(resp.status_code, 404)
+
+
+FRISE = '/api/django/stock/series/frise/'
+FORME_FRISE = json.loads(
+    (Path(__file__).parent / 'contract_samples' / 'frise_serie.json').read_text(encoding='utf-8'))['exemple']
+
+
+def _cles(valeur):
+    """Les clés à toutes les profondeurs (liste : son premier élément)."""
+    if isinstance(valeur, dict):
+        return {cle: _cles(v) for cle, v in valeur.items()}
+    if isinstance(valeur, list) and valeur:
+        return [_cles(valeur[0])]
+    return None
+
+
+class TestFriseDUnNumero(Xstk7Base):
+    """ASTK294 — un numéro nu ouvre sa vie : reçu, promis, chargé, posé, rendu."""
+
+    NUMERO = 'HW6K-2611-0410'
+
+    def setUp(self):
+        from apps.crm.models import Client
+        from apps.installations.models import Installation
+        from apps.stock.models import EmplacementStock
+        from apps.stock.services import ensure_emplacements
+
+        super().setUp()
+        self.depot = ensure_emplacements(self.company)
+        self.van = EmplacementStock.objects.create(
+            company=self.company, nom='Camionnette Karim', ordre=50)
+        self.magasin = _user(self.company, 'xstk7-magasin', ['stock_magasin', 'stock_voir'])
+        self.produit.quantite_stock = 8
+        self.produit.save(update_fields=['quantite_stock'])
+        self.chantier = Installation.objects.create(
+            company=self.company, reference='CHT-FRISE-1', site_ville='Rabat',
+            client=Client.objects.create(company=self.company, nom='Villa Tazi'))
+
+    def frise(self, numero=None, api=None, **params):
+        if numero is not None:
+            params['numero'] = numero
+        reponse = (api or self.api).get(FRISE, params)
+        self.assertEqual(reponse.status_code, 200, reponse.content)
+        return reponse.json()
+
+    def etapes(self, numero=None):
+        return [e['etape'] for e in self.frise(numero or self.NUMERO)['appareil']['frise']]
+
+    def charger(self, numeros, chantier=None):
+        reponse = _api(self.magasin).post('/api/django/stock/gestes/charger/', {
+            'destination': self.van.pk, 'installation': (chantier or self.chantier).pk,
+            'lignes': [{'produit': self.produit.pk, 'quantite': 1, 'numeros_serie': numeros}]}, format='json')
+        self.assertEqual(reponse.status_code, 201, reponse.content)
+        return reponse.json()
+
+    def poser(self, numero):
+        from apps.installations.models import ComponentSerial, Intervention
+        intervention = Intervention.objects.create(company=self.company, installation=self.chantier)
+        return ComponentSerial.objects.create(
+            company=self.company, intervention=intervention, produit=self.produit,
+            numero_serie=numero, created_by=self.magasin)
+
+    def test_la_frise_d_un_numero_charge_puis_pose(self):
+        self._reception_avec_serie(self.NUMERO)
+        self.charger([self.NUMERO])
+        self.poser(self.NUMERO)
+        servi = self.frise(self.NUMERO.lower())
+        appareil = servi['appareil']
+        self.assertEqual([e['etape'] for e in appareil['frise']], ['recu', 'charge', 'pose'])
+        self.assertEqual((appareil['etat'], appareil['jours_depuis_la_pose']), ('pose', 0))
+        self.assertEqual((appareil['chantier']['nom'], appareil['chantier']['ville']), ('Villa Tazi', 'Rabat'))
+        recu, charge, pose = appareil['frise']
+        self.assertEqual(recu['reception']['fournisseur_nom'], 'Fournisseur XSTK7')
+        self.assertEqual(charge['lieu']['nom'], 'Camionnette Karim')
+        self.assertTrue(all((charge['date'], charge['par'], pose['date'], pose['par'])))
+        # La forme publiée : mêmes clés, à toutes les profondeurs.
+        attendu = FORME_FRISE['appareil']
+        self.assertEqual(_cles({**servi, 'appareil': None}), _cles({**FORME_FRISE, 'appareil': None}))
+        self.assertEqual(_cles({**appareil, 'frise': []}), _cles({**attendu, 'frise': []}))
+        for recue, publiee in zip(appareil['frise'], attendu['frise']):
+            self.assertEqual(_cles(recue), _cles(publiee))
+
+    def test_l_equipement_d_un_releve_annule_ne_dit_plus_pose(self):
+        from apps.installations.field_capture import push_serials_to_parc
+
+        self.charger([self.NUMERO])
+        intervention = self.poser(self.NUMERO).intervention
+        push_serials_to_parc(intervention, self.magasin)
+        self.assertEqual(self.frise(self.NUMERO)['appareil']['etat'], 'pose')
+        intervention.annulee = True
+        intervention.save(update_fields=['annulee'])
+        appareil = self.frise(self.NUMERO)['appareil']
+        self.assertNotEqual(appareil['etat'], 'pose')
+        self.assertNotIn('pose', [e['etape'] for e in appareil['frise']])
+
+    def test_charge_rendu_puis_vendu_au_comptoir_se_dit_sorti(self):
+        from apps.installations.services import marquer_serie_entrepot_sortie
+
+        self.charger([self.NUMERO])
+        reponse = _api(self.magasin).post('/api/django/stock/gestes/rendre/', {
+            'source': self.van.pk, 'destination': self.depot.pk, 'installation': self.chantier.pk,
+            'lignes': [{'produit': self.produit.pk, 'quantite': 1, 'numeros_serie': [self.NUMERO]}]}, format='json')
+        self.assertEqual(reponse.status_code, 201, reponse.content)
+        marquer_serie_entrepot_sortie(
+            company=self.company, produit_id=self.produit.pk, numero_serie=self.NUMERO)
+        appareil = self.frise(self.NUMERO)['appareil']
+        self.assertEqual((appareil['etat'], appareil['frise'][-1]['etape']), ('sorti', 'sorti'))
+
+    def test_l_etat_affiche_est_celui_du_registre(self):
+        from django.utils import timezone
+
+        from apps.installations.services import enregistrer_series_lot
+        from apps.sav.models import Equipement
+
+        self.chantier.date_pose_reelle = timezone.localdate() - datetime.timedelta(days=1)
+        self.chantier.save(update_fields=['date_pose_reelle'])
+        self.charger([self.NUMERO])
+        enregistrer_series_lot(self.chantier, [{'produit': self.produit.pk, 'numero_serie': self.NUMERO}], self.magasin)
+        self.assertEqual(self.frise(self.NUMERO)['appareil']['etat'], 'pose', 'pose datée d’hier')
+        Equipement.objects.filter(numero_serie=self.NUMERO).delete()
+        appareil = self.frise(self.NUMERO)['appareil']
+        self.assertEqual((appareil['etat'], appareil['chantier']['reference']), ('pose', 'CHT-FRISE-1'))
+        self.assertEqual(appareil['frise'][-1]['etape'], 'pose', 'équipement supprimé')
+
+    def test_le_technicien_ne_voit_ni_fournisseur_ni_chantier_d_un_autre(self):
+        from apps.roles.permissions_registre import SCOPE_SELF
+
+        technicien = _user(self.company, 'xstk7-hamza', ['stock_voir', SCOPE_SELF])
+        technicien.role_legacy = 'normal'
+        technicien.save(update_fields=['role_legacy'])
+        self._reception_avec_serie(self.NUMERO)
+        self.charger([self.NUMERO])
+        for sien, attendu in ((False, None), (True, 'CHT-FRISE-1')):
+            with self.subTest(son_chantier=sien):
+                self.chantier.technicien_responsable = technicien if sien else None
+                self.chantier.save(update_fields=['technicien_responsable'])
+                appareil = self.frise(self.NUMERO, api=_api(technicien))['appareil']
+                recu, charge = appareil['frise']
+                self.assertIsNone(recu['reception']['fournisseur_nom'])
+                for chantier in (appareil['chantier'], charge['chantier']):
+                    self.assertEqual(chantier and chantier['reference'], attendu)
+        magasin = self.frise(self.NUMERO, api=_api(self.magasin))['appareil']
+        self.assertTrue(magasin['frise'][0]['reception']['fournisseur_nom'])
+        self.assertEqual(magasin['chantier']['reference'], 'CHT-FRISE-1')
+
+    def test_saisi_a_la_main_sans_reception_puis_rendu(self):
+        from apps.installations.models import SerieEntrepot
+        SerieEntrepot.objects.create(company=self.company, produit=self.produit, numero_serie=self.NUMERO)
+        self.assertEqual(self.etapes(), ['enregistre'])
+        self.charger([self.NUMERO])
+        reponse = _api(self.magasin).post('/api/django/stock/gestes/rendre/', {
+            'source': self.van.pk, 'installation': self.chantier.pk,
+            'lignes': [{'produit': self.produit.pk, 'quantite': 1, 'numeros_serie': [self.NUMERO]}]},
+            format='json')
+        self.assertEqual(reponse.status_code, 201, reponse.content)
+        appareil = self.frise(self.NUMERO)['appareil']
+        self.assertEqual([e['etape'] for e in appareil['frise']], ['enregistre', 'charge', 'rendu'])
+        self.assertEqual((appareil['etat'], appareil['reception_connue']), ('libre', False))
+
+    def test_un_numero_jamais_recu_charge_se_dit_charge(self):
+        self.charger([self.NUMERO])
+        appareil = self.frise(self.NUMERO)['appareil']
+        self.assertEqual([e['etape'] for e in appareil['frise']], ['charge'])
+        self.assertEqual((appareil['etat'], appareil['reception_connue']), ('charge', False))
+        lignes = _api(self.magasin).get(
+            '/api/django/stock/series/frise/', {'numero': self.NUMERO}).json()
+        self.assertEqual(lignes['trouves'], 1)
+
+    def test_la_frise_dit_la_promesse_a_un_autre_chantier(self):
+        from apps.installations.models import SerieEntrepot
+        SerieEntrepot.objects.create(
+            company=self.company, produit=self.produit, numero_serie='HW6K-2611-0412',
+            statut=SerieEntrepot.Statut.RESERVE, installation=self.chantier)
+        SerieEntrepot.objects.create(company=self.company, produit=self.produit, numero_serie='HW6K-2611-0413')
+        promis = self.frise('HW6K-2611-0412')['appareil']
+        self.assertEqual((promis['etat'], promis['chantier']['nom']), ('promis', 'Villa Tazi'))
+        self.assertEqual([e['etape'] for e in promis['frise']], ['enregistre', 'promis'])
+        libre = self.frise('HW6K-2611-0413')['appareil']
+        self.assertEqual(libre['etat'], 'libre')
+        self.assertEqual([(a['numero_serie'], a['chantier']['nom']) for a in libre['attendus']],
+                         [('HW6K-2611-0412', 'Villa Tazi')])
+        partie = self.frise('0413')
+        self.assertEqual(partie['appareil']['numero_serie'], 'HW6K-2611-0413')
+        plusieurs = self.frise('2611-041')
+        self.assertEqual((plusieurs['trouves'], plusieurs['appareil']), (2, None))
+
+    def test_vide_inconnu_et_autre_societe(self):
+        self._reception_avec_serie(self.NUMERO)
+        for numero in (None, 'INCONNU-000', '04'):
+            servi = self.frise(numero)
+            self.assertEqual((servi['trouves'], servi['appareil']), (0, None))
+        autre = _company('xstk7-voisine')
+        voisin = _api(_user(autre, 'xstk7-voisin', ['stock_voir']))
+        self.assertEqual(self.frise(self.NUMERO, api=voisin)['trouves'], 0)

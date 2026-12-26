@@ -20,6 +20,8 @@ from .date_de_pose import date_de_pose, marquer_estampille
 from .listes_prechargees import relation
 from core import texte_libre
 from . import garde_absence
+# Branche aussi, au démarrage, le suivi de la pose au registre des numéros.
+from . import series_du_depot
 from .jalon_reception import (
     CLE_RECEPTION_DEFAITE, cle_du_jalon, jalons_non_factures,
     publier_jalon_statut, solde_deja_rappele,
@@ -772,7 +774,7 @@ def annuler_chantiers_desaccepte(devis, user, company):
     annulés."""
     from . import activity
     qs = (Installation.objects
-          .select_for_update()
+          .select_for_update(no_key=True)
           .filter(devis_id=devis.pk, company=company, annule=False)
           .order_by('pk'))
     nb = 0
@@ -1193,27 +1195,21 @@ def seed_reservations(installation):
 
 def quantite_deja_sortie_chantier(installation, produit_id):
     """ACHT1 (D-ACHT-1, « une vente = une sortie ») — LA source unique de la
-    quantité déjà SORTIE du stock pour ce chantier et ce produit HORS
-    réservation N14 : la vente (réservations soldées par
-    ``solder_reservations_vente``) + la consommation terrain F11 validée
-    (lignes ``stock_applique``), arrondie à l'entier comme la nomenclature
+    quantité déjà SORTIE du stock pour ce chantier et ce produit : la vente
+    (réservations soldées par ``solder_reservations_vente``) + la consommation
+    terrain F11 validée (lignes ``stock_applique``), ou ce qui est sorti au
+    passage à « Installé » ou à la main au magasin
+    (``sorties_de_stock``), arrondie à l'entier comme la nomenclature
     (HALF_UP). Lue par tout écrivain de réservation (``seed_reservations`` —
     V2, réactivation, ``reserver-stock`` — ``reserver_stock_depuis_bc`` et,
     ERR-ASTK121, ``reserver_stock_recu_pour_chantier``) pour ne réserver que
     l'écart."""
     from decimal import ROUND_HALF_UP
-    from django.db.models import Sum
-    from .models import ConsommationLigne
+    from .sorties_de_stock import pose_ou_sorti
     if installation.devis_id:  # AAPV18 — les sorties de la vente font foi
         total = _sorties_vente_du_chantier(installation, produit_id)
         return int(total.quantize(Decimal('1'), rounding=ROUND_HALF_UP))
-    f11 = (
-        ConsommationLigne.objects
-        .filter(consommation__intervention__installation=installation,
-                produit_id=produit_id, stock_applique=True)
-        .aggregate(total=Sum('quantite_utilisee'))['total']
-    ) or Decimal('0')
-    total = Decimal(str(f11)) + _quantite_soldee_par_vente(
+    total = pose_ou_sorti(installation, produit_id) + _quantite_soldee_par_vente(
         installation, produit_id)
     return int(total.quantize(Decimal('1'), rounding=ROUND_HALF_UP))
 
@@ -1335,12 +1331,16 @@ def consume_reservations(installation, user):
     CHT5 — une consommation PARTIELLE (stock en main insuffisant) soldait la
     réservation `consomme=True` en silence. Le manque est désormais tracé :
     UNE note chatter agrégée (toutes les références en manque, jamais une par
-    SKU) est posée après la transaction."""
+    SKU) est posée après la transaction.
+
+    L5 Stock (D8) — la pose vide la camionnette : ce qui y est chargé pour ce
+    chantier en sort d'abord, le reste sort du dépôt (``sortir_pour_la_pose``)."""
     from django.db import transaction
     from django.utils import timezone
     from apps.stock.selectors import lock_produit
-    from apps.stock.services import (
-        mouvement_type_sortie, record_stock_movement,
+    from apps.stock.bilan_chantier import reste_charge
+    from apps.stock.services_sortie import (
+        sortir_pour_la_pose, verrouiller_les_articles_du_chantier, vider_ce_que_la_vente_a_sorti,
     )
     from .carte_chantier import prestations_parmi
     from .field_capture import produits_sortis
@@ -1348,13 +1348,15 @@ def consume_reservations(installation, user):
 
     sorties, manques = {}, []
     with transaction.atomic():
+        verrouiller_les_articles_du_chantier(installation)
         reservations = (
             StockReservation.objects
-            .select_for_update()
+            .select_for_update(of=('self',))
             .filter(installation=installation, active=True, consomme=False)
             .select_related('produit')
         )
         prestations = prestations_parmi(installation, {r.produit_id for r in reservations})
+        charges = reste_charge(installation.company, installation)
         for resa in reservations:
             if resa.quantite <= 0 or resa.produit_id in prestations:
                 # Rien à sortir (une prestation n'est pas du stock) : on marque consommée pour ne pas la rejouer.
@@ -1371,14 +1373,9 @@ def consume_reservations(installation, user):
             # conforme) ne sort jamais au nom du chantier.
             qte_sortie, en_q = sortie_hors_quarantaine(
                 installation.company, produit, qte_avant, resa.quantite)
-            record_stock_movement(
-                company=installation.company, produit=produit,
-                type_mouvement=mouvement_type_sortie(),
-                quantite=qte_sortie,
-                quantite_avant=qte_avant, quantite_apres=qte_avant - qte_sortie,
-                reference=installation.reference,
-                note=_note_consommation_n14(installation),
-                created_by=user)
+            sortir_pour_la_pose(
+                installation=installation, produit=produit, quantite=qte_sortie,
+                note=_note_consommation_n14(installation), user=user, charges=charges)
             manquant = resa.quantite - qte_sortie
             if manquant > 0:
                 manques.append((produit.sku or produit.nom, manquant, en_q))
@@ -1386,6 +1383,7 @@ def consume_reservations(installation, user):
             resa.date_consommation = timezone.now()
             resa.save(update_fields=['consomme', 'date_consommation'])
             sorties[resa.produit_id] = sorties.get(resa.produit_id, 0) + qte_sortie
+        vider_ce_que_la_vente_a_sorti(installation, user, charges)
     if manques:
         from . import activity
         activity.log_note(
@@ -1501,35 +1499,16 @@ def _quantite_sortie_chantier(installation, produit_id):
     """Quantité TOTALE réellement sortie pour ce chantier pour ce produit.
 
     ASTK128 (C-ASTK-034) — TOUTES les sorties réelles du chantier :
-      * F11 : somme des `ConsommationLigne.quantite_utilisee` validées
-        (stock_applique) de toutes les interventions du chantier ;
-      * N14 : les mouvements SORTIE de `consume_reservations` au passage
-        « Installé » (référence du chantier, note N14), au montant réellement
-        sorti (le manque CHT5 n'est pas compté) ;
+      * pose validée (F11), passage à « Installé » (N14, au montant réellement
+        sorti : le manque CHT5 n'est pas compté) et sorties du magasin, chaque
+        unité une seule fois (``sorties_de_stock.pose_ou_sorti``) ;
       * les réservations soldées par une vente (`solder_reservations_vente`,
         ASTK120) : le matériel est sorti par la facture/BC/livraison.
     Les retours validés sont soustraits par `quantite_retournable`."""
-    from decimal import Decimal
-    from django.db.models import Sum
-    from apps.stock.selectors import mouvements_par_reference
-    from apps.stock.services import mouvement_type_sortie
-    from .models import ConsommationLigne
+    from .sorties_de_stock import pose_ou_sorti
     if installation.devis_id:  # AAPV18
         return _sorties_vente_du_chantier(installation, produit_id)
-    f11 = (
-        ConsommationLigne.objects
-        .filter(consommation__intervention__installation=installation,
-                produit_id=produit_id, stock_applique=True)
-        .aggregate(total=Sum('quantite_utilisee'))['total']
-    ) or Decimal('0')
-    n14 = (
-        mouvements_par_reference(installation.company, installation.reference)
-        .filter(produit_id=produit_id,
-                type_mouvement=mouvement_type_sortie(),
-                note=_note_consommation_n14(installation))
-        .aggregate(total=Sum('quantite'))['total']
-    ) or 0
-    return (Decimal(str(f11)) + Decimal(str(n14))
+    return (pose_ou_sorti(installation, produit_id)
             + _quantite_soldee_par_vente(installation, produit_id))
 
 
@@ -2427,6 +2406,7 @@ def enregistrer_series_lot(installation, lignes, user=None):
                 resultat['statut'] = 'doublon'
                 resultat['message'] = "Numéro de série déjà enregistré."
                 continue
+            series_du_depot.poser(installation.company_id, produit.pk, serie, installation.pk)
             if chaine and equip is not None:
                 equip.note = f"Chaîne : {chaine}"
                 equip.save(update_fields=['note'])
@@ -5094,17 +5074,7 @@ def marquer_serie_entrepot_sortie(*, company, produit_id, numero_serie):
     comptoir). No-op silencieux si la série n'y est pas enregistrée — un
     produit sérialisé peut très bien être vendu sans être jamais passé par
     l'entrepôt tracé. Renvoie l'objet mis à jour, ou None si non trouvé."""
-    from .models_serie_entrepot import SerieEntrepot
-
-    entry = SerieEntrepot.objects.filter(
-        company=company, produit_id=produit_id,
-        numero_serie=numero_serie).first()
-    if entry is None:
-        return None
-    if entry.statut != SerieEntrepot.Statut.SORTI:
-        entry.statut = SerieEntrepot.Statut.SORTI
-        entry.save(update_fields=['statut', 'date_modification'])
-    return entry
+    return series_du_depot.sortir(company, produit_id, numero_serie)
 
 
 class TicketSansInstallationError(Exception):
@@ -5329,19 +5299,16 @@ def peupler_series_entrepot_reception(*, reception, company, user):
     annulée, ASTK57) qui revient par une nouvelle réception repasse « en
     stock » avec la référence de CETTE réception. Une série sortie ou
     réservée n'est jamais remise en stock en silence."""
-    from .models_serie_entrepot import SerieEntrepot
+    from .series_reception import enregistrer_series
     from apps.stock.services import (
         ensure_emplacements, quantite_entree_ligne_reception,
     )
 
     if company is None or reception is None:
         return 0
-    depot_principal = ensure_emplacements(company)
+    ensure_emplacements(company)
     # AAPV66 — livraison directe au chantier : séries « sorti » sur CH.
     chantier_id = getattr(reception.bon_commande, 'chantier_livraison_id', None)
-    defaut = ({'statut': SerieEntrepot.Statut.SORTI, 'installation_id': chantier_id}
-              if chantier_id else {'statut': SerieEntrepot.Statut.EN_STOCK,
-                                   'emplacement': depot_principal})
     created = 0
     for ligne in reception.lignes.select_related('produit').all():
         if ligne.produit_id is None:
@@ -5354,21 +5321,10 @@ def peupler_series_entrepot_reception(*, reception, company, user):
             if numero and numero not in numeros:
                 numeros.append(numero)
         plafond = max(0, quantite_entree_ligne_reception(ligne))
-        for numero in numeros[:plafond]:
-            serie, was_created = SerieEntrepot.objects.get_or_create(
-                company=company, produit_id=ligne.produit_id,
-                numero_serie=numero,
-                defaults={
-                    **defaut,
-                    'reference_reception': reception.reference,
-                    'created_by': user,
-                })
-            if was_created:
-                created += 1
-            elif serie.statut == SerieEntrepot.Statut.RETOURNE:
-                serie.statut = SerieEntrepot.Statut.EN_STOCK
-                serie.reference_reception = reception.reference
-                serie.save(update_fields=['statut', 'reference_reception'])
+        created += enregistrer_series(
+            company=company, user=user, produit_id=ligne.produit_id,
+            numeros=numeros[:plafond], reference=reception.reference,
+            chantier_id=chantier_id)
     return created
 
 
@@ -5409,8 +5365,6 @@ def retourner_series_entrepot_reception(*, reception, company):
     stock » créées par cette réception (séries capturées sur ses lignes). Une
     série déjà sortie/réservée n'est pas touchée. Renvoie le nombre de séries
     modifiées (0 au rejeu)."""
-    from .models_serie_entrepot import SerieEntrepot
-
     if company is None or reception is None:
         return 0
     count = 0
@@ -5423,13 +5377,9 @@ def retourner_series_entrepot_reception(*, reception, company):
         numeros = [n for n in numeros if n]
         if not numeros:
             continue
-        count += SerieEntrepot.objects.filter(
-            company=company, produit_id=ligne.produit_id,
-            numero_serie__in=numeros,
-            # AAPV22 — seules les séries que CETTE réception a mises en stock.
-            reference_reception=reception.reference,
-            statut=SerieEntrepot.Statut.EN_STOCK,
-        ).update(statut=SerieEntrepot.Statut.RETOURNE)
+        # AAPV22 — seules les séries que CETTE réception a mises en stock.
+        count += series_du_depot.retourner_au_fournisseur(
+            company, ligne.produit_id, numeros, reference_reception=reception.reference)
     return count
 
 
@@ -5438,7 +5388,6 @@ def retourner_series_retour(*, retour, company):
     RETOUR fournisseur validé : les séries citées sur ses lignes encore « en
     stock » passent « retourné » (sortie/réservée : intactes). Idempotent.
     Renvoie le nombre de séries modifiées."""
-    from .models_serie_entrepot import SerieEntrepot
     if company is None or retour is None:
         return 0
     count = 0
@@ -5447,10 +5396,7 @@ def retourner_series_retour(*, retour, company):
                    if isinstance(n, str) and n.strip()]
         if not numeros or ligne.produit_id is None:
             continue
-        count += SerieEntrepot.objects.filter(
-            company=company, produit_id=ligne.produit_id, numero_serie__in=numeros,
-            statut=SerieEntrepot.Statut.EN_STOCK,
-        ).update(statut=SerieEntrepot.Statut.RETOURNE)
+        count += series_du_depot.retourner_au_fournisseur(company, ligne.produit_id, numeros)
     return count
 
 
