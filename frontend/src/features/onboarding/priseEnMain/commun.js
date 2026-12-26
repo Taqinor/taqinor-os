@@ -30,8 +30,12 @@ export const dateDite = (iso, options = { day: 'numeric', month: 'long' }) => fo
 // Le réglage « me proposer de l'aide » : gardé sur ce téléphone, aucun champ serveur.
 const SANS_AIDE = 'priseEnMain.sansAide'
 export const proposeAide = () => { try { return window.localStorage.getItem(SANS_AIDE) !== '1' } catch { return true } }
+// Rend `false` quand le téléphone refuse d'enregistrer : l'écran le dit.
 export const reglerAide = (oui) => {
-  try { if (oui) window.localStorage.removeItem(SANS_AIDE); else window.localStorage.setItem(SANS_AIDE, '1') } catch { /* stockage fermé */ }
+  try {
+    if (oui) window.localStorage.removeItem(SANS_AIDE); else window.localStorage.setItem(SANS_AIDE, '1')
+    return true
+  } catch { return false }
 }
 // `moi` ne porte pas de rôle : le Technicien se reconnaît à son premier geste.
 export const estTechnicien = (donnees) => donnees.paliers.some((p) => p.gestes.some((g) => g.cle === 'ouvrir_ma_journee'))
