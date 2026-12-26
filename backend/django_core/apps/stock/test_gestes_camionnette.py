@@ -551,3 +551,43 @@ class CasseEnCamionnetteTests(BaseGestes):
         self.casser(9)
         self.assertEqual((self.a_rendre(self.villa), self.a_rendre(self.riad)), (0, 0))
         self.assertEqual(self.soldes(self.rail)[1], 0)
+
+
+class LibrePourLeSuivantTests(BaseGestes):
+    """10 en stock, 5 promis à un troisième chantier, 5 chargés sans promesse :
+    rien n'est libre, même si « En stock » compte encore les 5 chargés."""
+
+    def setUp(self):
+        super().setUp()
+        self.riad = self.chantier('CHT-2', 'Riad Fassi')
+        self.vis = self.article('Vis', 'VIS', 10)
+        self.promettre(self.chantier('CHT-3', 'Dar Alami'), 5)
+        self.assertEqual(self.charger([(self.vis, 5)]).status_code, 201)
+
+    def promettre(self, chantier, quantite):
+        return StockReservation.objects.create(
+            company=self.co, installation=chantier, produit=self.vis, quantite=quantite, active=True)
+
+    def sortir(self, chantier=None, source=None):
+        return self.poster('sortir/', {
+            'source': (source or self.depot).pk, 'installation': chantier and chantier.pk,
+            'lignes': [{'produit': self.vis.pk, 'quantite': 5}]})
+
+    def test_ce_qu_un_autre_a_charge_sans_promesse_n_est_plus_libre(self):
+        for nom, geste in (('charger', lambda: self.charger([(self.vis, 5)], installation=self.riad.pk)),
+                           ('sortir', lambda: self.sortir(self.riad)), ('sans chantier', self.sortir)):
+            with self.subTest(geste=nom):
+                refus = geste()
+                self.assertEqual((refus.status_code, refus.data.get('code')), (409, 'depassement'), refus.data)
+                self.assertEqual(refus.data['lignes'][0]['disponible'], 0)
+        # Le chantier qui a chargé sort le sien.
+        self.assertEqual(self.sortir(self.villa, self.van).status_code, 201)
+
+    def test_une_promesse_servie_ne_se_deduit_pas_deux_fois(self):
+        self.promettre(self.villa, 5)
+        self.assertEqual(self.sortir(self.riad).status_code, 409)
+        self.vis.refresh_from_db()
+        record_stock_movement(
+            company=self.co, produit=self.vis, type_mouvement='entree', quantite=5, quantite_avant=10,
+            quantite_apres=15, reference='', note='', created_by=self.omar)
+        self.assertEqual(self.sortir(self.riad).status_code, 201)

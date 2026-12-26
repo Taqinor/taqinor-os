@@ -144,6 +144,33 @@ def charge_pour_les_autres(company, produits, emplacement, installation=None):
     return {produit: autres for (produit, _lieu), portage in portes.items() if (autres := portage.par_chantier(sauf))}
 
 
+def charge_sans_promesse(company, produits, installation=None):
+    """``{article: quantité}`` que les AUTRES chantiers portent en camionnette
+    au-delà de ce qui leur est promis : encore dans « En stock », retenu par
+    aucune promesse, et pourtant pris. Nombre de requêtes fixe."""
+    from django.db.models import Sum
+
+    from .models import GesteStock, LigneGeste
+    produits, portes = {p.pk for p in produits}, {}
+    lieux = set(LigneGeste.objects.filter(
+        geste__company=company, geste__type=GesteStock.Type.CHARGEMENT, geste__installation__isnull=False,
+        geste__annule_par__isnull=True, produit__in=produits).values_list('geste__destination_id', flat=True))
+    for (produit, _lieu), portage in portages(company, produits, lieux).items():
+        for chantier, quantite in portage.par_chantier(installation and installation.pk).items():
+            portes[(chantier, produit)] = portes.get((chantier, produit), 0) + quantite
+    if not portes:
+        return {}
+    chantiers = GesteStock._meta.get_field('installation').related_model.objects.filter(
+        company=company, pk__in={chantier for chantier, _produit in portes},
+        reservations__active=True, reservations__consomme=False, reservations__produit__in=produits)
+    promis = {(chantier, produit): quantite for chantier, produit, quantite in chantiers.order_by().values_list(
+        'pk', 'reservations__produit_id').annotate(Sum('reservations__quantite'))}
+    resultat = {}
+    for (chantier, produit), quantite in portes.items():
+        resultat[produit] = resultat.get(produit, 0) + max(quantite - promis.get((chantier, produit), 0), 0)
+    return resultat
+
+
 def imputer_un_retour(company, demandes, source):
     """Un retour sans chantier compte pour ceux que la camionnette portait, le
     plus ancien d'abord. Rend la phrase qui dit lesquels (vide : aucun) ;
