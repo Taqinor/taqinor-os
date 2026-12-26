@@ -2,11 +2,11 @@ import { useEffect, useMemo, useState } from 'react'
 import { useSelector } from 'react-redux'
 import importApi from '../../../../api/importApi'
 import { frenchError } from '../../../../lib/frenchError'
+import { garder as garderIci, relu } from '../../commun/memoire'
 import { analyser, colonnesDe, fichierCorrige, fichierDepuis, lireTableur } from './fichier'
 
 /* Démarrage guidé, étape 1 : le fichier choisi, ses corrections, puis l'écriture par l'import existant.
    Le brouillon est gardé sur cet appareil, par compte, pour reprendre où l'on s'est arrêté. */
-const relu = (cle) => { try { return JSON.parse(localStorage.getItem(cle)) } catch { return null } }
 
 /* Du serveur, seuls ces trois champs : ses « écrasements » portent les prix d'achat (catalogue et fichier). */
 const sansPrix = (conflits) => (conflits || []).map(({ ligne, action, raison }) => ({ ligne, action, raison }))
@@ -52,20 +52,16 @@ export default function useImport() {
   const [occupe, setOccupe] = useState(false)
   // Un envoi resté sans réponse : gardé à part, il survit au brouillon et au nouveau choix du fichier.
   const cleSans = `${cle}:sans-reponse`
-  const [incertain, setIncertain] = useState(() => Boolean(localStorage.getItem(cleSans)))
+  const [incertain, setIncertain] = useState(() => Boolean(relu(cleSans)))
 
   useEffect(() => {
     const ancien = relu(cle)
-    if (ancien) try { localStorage.setItem(cle, JSON.stringify(aGarder(ancien))) } catch { localStorage.removeItem(cle) }
+    if (ancien && !garderIci(cle, aGarder(ancien))) garderIci(cle, null)
   }, [cle])
 
   const garder = (b) => {
     setBrouillon(b)
-    try {
-      if (!b) return localStorage.removeItem(cle)
-      localStorage.setItem(cle, JSON.stringify(aGarder(b)))
-    } catch { /* appareil sans place : le brouillon reste à l'écran */ }
-    return undefined
+    garderIci(cle, b ? aGarder(b) : null) // appareil sans place : le brouillon reste à l'écran
   }
 
   const choisir = async (fichier) => {
@@ -102,7 +98,7 @@ export default function useImport() {
   const ecrire = async () => {
     setOccupe(true); setErreur(null)
     // Posé avant l'envoi : une page fermée en route compte aussi comme « sans réponse ».
-    const marquer = (oui) => { try { if (oui) localStorage.setItem(cleSans, '1'); else localStorage.removeItem(cleSans) } catch { /* sans place */ } }
+    const marquer = (oui) => garderIci(cleSans, oui ? 1 : null)
     marquer(true)
     try {
       const { data } = await importApi.commit(fichierCorrige(brouillon, pretes, brouillon.nom), 'products', { mode: 'creer' })

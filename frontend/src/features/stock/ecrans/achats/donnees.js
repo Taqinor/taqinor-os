@@ -1,6 +1,6 @@
 import { toNumber, formatNumber } from '../../../../lib/format'
 import { frenchError } from '../../../../lib/frenchError'
-import { compte, jour, quantite } from '../../commun/mots'
+import { compte, decaler, jour, quantite } from '../../commun/mots'
 import { genreArticle } from '../../dessin/genreArticle'
 
 /* Stock L5 — Achats : ce qui se DIT à partir des clés servies. Aucun chiffre n'est inventé : la cible d'un article
@@ -54,12 +54,6 @@ export function delaiDe(articles, fournisseurId, details) {
   return jours.length ? Math.max(...jours) : null
 }
 
-export function plusTard(iso, jours) {
-  const d = new Date(`${iso}T12:00:00Z`)
-  d.setUTCDate(d.getUTCDate() + jours)
-  return d.toISOString().slice(0, 10)
-}
-
 /* « du Riad Fassi », « de la villa Amrani » ; sans nom commun reconnu, le nom entre parenthèses. */
 const deQui = (nom) => {
   if (/^(riad|hangar|lycée|bâtiment|dépôt|domaine|magasin|collège|centre) /i.test(nom)) return `du ${nom}`
@@ -71,7 +65,7 @@ const deQui = (nom) => {
 export function phraseDelai(articles, fournisseurId, details, auj) {
   const delai = delaiDe(articles, fournisseurId, details)
   if (delai === null) return null
-  const arrivee = plusTard(auj, delai)
+  const arrivee = decaler(auj, delai)
   const pose = articles.flatMap((a) => details?.promis?.[a.produit_id]?.lignes ?? []).find((l) => l.date_pose === arrivee)
   const base = `livre en ${compte(delai, 'jour')}`
   return pose ? `${base} : au plus tôt ${jour(arrivee, { auj })}, jour de la pose ${deQui(pose.nom)}` : base

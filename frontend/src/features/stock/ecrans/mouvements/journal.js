@@ -1,5 +1,5 @@
 /* Stock L5 — le journal : filtres, jours, mots d'une ligne. Tout vient de `GET /stock/journal/`. */
-import { lieu } from '../../commun/mots'
+import { decaler, lieu } from '../../commun/mots'
 
 export const CHIPS = [
   { cle: '', mot: 'Tout' },
@@ -33,11 +33,7 @@ export function cleJour(date = new Date()) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' }).format(date)
 }
 
-export function reculer(cle, jours) {
-  const d = new Date(`${cle}T12:00:00Z`)
-  d.setUTCDate(d.getUTCDate() - jours)
-  return d.toISOString().slice(0, 10)
-}
+export const reculer = (cle, jours) => decaler(cle, -jours)
 
 const nomJour = (cle, options) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', ...options })
   .format(new Date(`${cle}T12:00:00Z`)).replace(',', '')

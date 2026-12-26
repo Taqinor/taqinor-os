@@ -1,4 +1,4 @@
-import { compte, jour, majuscule, nomCourt, nombreDe, pluriel, uniteDe } from '../../commun/mots'
+import { compte, decaler, jour, majuscule, nomCourt, nombreDe, pluriel, uniteDe } from '../../commun/mots'
 import { genreArticle } from '../../dessin/genreArticle'
 
 /* « Aujourd'hui » : les phrases, faites des seules valeurs servies par la lecture. */
@@ -50,7 +50,7 @@ export function suiteManque(m, datePose, dire, qui = null) {
 
 /** Les lignes de la carte de gauche, rangées par urgence. `auj` = jour du serveur (« AAAA-MM-JJ »). */
 export function ranger({ en_retard: retards, livraisons, a_charger: charger, a_rendre: rendre }, auj) {
-  const lendemain = new Date(Date.parse(`${auj}T12:00:00Z`) + 86400000).toISOString().slice(0, 10)
+  const lendemain = decaler(auj, 1)
   const aujourdhui = []
   const apres = []
   for (const l of livraisons ?? []) {

@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { toNumber } from '../../../../lib/format'
-import { compte, jour } from '../../commun/mots'
-import { montant, plusTard } from './donnees'
+import { compte, decaler, jour } from '../../commun/mots'
+import { montant } from './donnees'
 
 /* Stock L5 — Achats : retours en attente, factures à payer (droit de voir les prix) et les portes vers le reste. */
 function Retours({ retours, auj }) {
@@ -27,7 +27,7 @@ function Factures({ factures, auj }) {
   const total = dues.reduce((s, f) => s + toNumber(f.solde_du), 0)
   const echeances = dues.map((f) => f.date_echeance).filter(Boolean).sort()
   const jourSemaine = (new Date(`${auj}T12:00:00Z`).getUTCDay() + 6) % 7
-  const finSemaine = plusTard(auj, 6 - jourSemaine)
+  const finSemaine = decaler(auj, 6 - jourSemaine)
   const cetteSemaine = echeances.filter((e) => e <= finSemaine).length
   return (
     <article className="st-carte st-achats__tuile st-achats__factures">

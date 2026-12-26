@@ -1,6 +1,9 @@
 import { formatNumber, toNumber } from '../../../lib/format'
 import { heureMaroc, todayLocalIso } from '../../../lib/dateLocale'
 
+/** « 2026-12-28 », 3 → « 2026-12-31 » ; un nombre négatif recule. */
+export const decaler = (iso, jours) => todayLocalIso(new Date(Date.parse(`${iso}T12:00:00Z`) + jours * 86400000), 'UTC')
+
 /* Stock L5 — les mots et les nombres du module, écrits pareil sur tous les écrans (A2-DECISIONS, règle 1).
    Une valeur absente rend `null` : l'écran omet sa zone ou dit « à renseigner », jamais un zéro inventé. */
 export const MOTS = { enStock: 'En stock', promis: 'Promis', disponible: 'Disponible', enRoute: 'En route' }

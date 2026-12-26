@@ -2,28 +2,20 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { frenchError } from '../../../../lib/frenchError'
 import { makeOpId } from '../../../../lib/offlineOutbox'
 import { adresses } from '../../commun/api'
+import { garder, relu } from '../../commun/memoire'
 import useEnvois from '../../commun/useEnvois'
 import { lireEtat } from '../../commun/fileEnvois'
 
-const lireCles = (nom) => {
-  try { return new Map(Object.entries(JSON.parse(localStorage.getItem(nom) || '{}'))) } catch { return new Map() }
-}
-const garderCles = (nom, cles) => {
-  try {
-    if (cles.size) localStorage.setItem(nom, JSON.stringify(Object.fromEntries(cles)))
-    else localStorage.removeItem(nom)
-  } catch { /* stockage plein : la clé reste à l'écran */ }
-}
+const lireCles = (nom) => new Map(Object.entries(relu(nom, {})))
+const garderCles = (nom, cles) => garder(nom, cles.size ? Object.fromEntries(cles) : null)
 
 /* Les clés refusées en direct : rien n'est compté, leurs lignes restent au brouillon quand on les oublie. */
-const lireRefus = (nom) => {
-  try { return new Set(JSON.parse(localStorage.getItem(`${nom}:refus`) || '[]')) } catch { return new Set() }
-}
+const lireRefus = (nom) => new Set(relu(`${nom}:refus`, []))
 const noterRefus = (nom, cle, refusee) => {
   const s = lireRefus(nom)
   if (refusee) s.add(cle)
   else if (!s.delete(cle)) return
-  try { localStorage.setItem(`${nom}:refus`, JSON.stringify([...s].slice(-20))) } catch { /* stockage plein */ }
+  garder(`${nom}:refus`, s.size ? [...s].slice(-20) : null)
 }
 
 /* Retour de réserve ambigu : 409 `{ code, detail, chantiers: [{ id, nom }] }`, on choisit et le même envoi repart. */

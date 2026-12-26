@@ -32,6 +32,7 @@ function useJournal(params, version) {
   const lire = useCallback(async (page) => {
     const n = ++jeton.current
     try {
+      // parametres-requete: page, genre, date_min, date_max, installation, par, produit
       const d = await lectures.journal({ ...JSON.parse(cle), page })
       if (n !== jeton.current) return
       setEtat((e) => ({ lignes: page === 1 ? d.results : [...e.lignes, ...d.results], page, suite: Boolean(d.next), chargement: false, erreur: null }))

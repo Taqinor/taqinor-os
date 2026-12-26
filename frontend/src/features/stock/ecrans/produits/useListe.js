@@ -13,6 +13,7 @@ export default function useListe(params) {
     const mien = ++tour.current
     occupe.current = true
     try {
+      // parametres-requete: page, page_size, etat, categorie, ordering, emplacement
       const d = await lectures.produits({ ...JSON.parse(cle), page, page_size: PAR_PAGE })
       if (mien !== tour.current) return
       const recues = d.results ?? d
@@ -40,6 +41,7 @@ export default function useListe(params) {
     tousLesIds: async () => {
       const ids = []
       for (let page = 1, encore = true; encore; page += 1) {
+        // parametres-requete: page, page_size, etat, categorie, ordering, emplacement
         const d = await lectures.produits({ ...JSON.parse(cle), page, page_size: 200 })
         ids.push(...(d.results ?? d).map((p) => p.id))
         encore = Boolean(d.next)

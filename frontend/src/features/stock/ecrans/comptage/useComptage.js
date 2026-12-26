@@ -76,8 +76,8 @@ export default function useComptage(id) {
 
   /* 409 avec `quantite_en_base` : un autre a compté. La feuille relue dit qui et quand. */
   const montrerConflit = async (ligne, { quantite_en_base: enBase, quantite_saisie: tapee }) => {
-    let frais = null
-    try { frais = (await lectures.comptage(id)).lignes?.find((l) => l.id === ligne.id) } catch { /* les deux nombres suffisent */ }
+    // Relecture en échec : les deux nombres du refus suffisent à poser la question.
+    const frais = await lectures.comptage(id).then((d) => d.lignes?.find((l) => l.id === ligne.id), () => null)
     setConflit({ ligne: { ...ligne, compte_par: null, compte_le: null, ...frais, quantite_comptee: enBase }, valeur: tapee })
   }
 

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
-import { AUTH_LOGOUT_EVENT } from '../../../providers/session-bridge'
+import { emitAuthLogout } from '../../../providers/session-bridge'
 import { lectures } from '../commun/api'
 import { ajouter, deux, monter, preparer } from '../../../test/mouvementsStockHarness'
 import { envoyer, file } from '../../../test/mouvementsStockMocks'
@@ -58,7 +58,7 @@ describe('Mouvements — envoi resté sans réponse', () => {
     await appuyer(await casse())
     await screen.findByRole('alert')
     expect(Object.keys(localStorage).some((k) => k.startsWith('stock-gestes:'))).toBe(true)
-    window.dispatchEvent(new Event(AUTH_LOGOUT_EVENT))
+    emitAuthLogout()
     expect(Object.keys(localStorage).some((k) => k.startsWith('stock-gestes:'))).toBe(false)
   })
 

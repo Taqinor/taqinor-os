@@ -1,6 +1,7 @@
 import { toNumber } from '../../../../lib/format'
 import { lectures } from '../../commun/api'
 import { genreArticle } from '../../dessin/genreArticle'
+import { garder, relu } from '../../commun/memoire'
 import { quantite, uniteDe } from '../../commun/mots'
 
 /* Stock L5 — ce que « Charger » et « Rendre » lisent, et les mots qu'ils partagent. */
@@ -66,12 +67,8 @@ export async function lireRetour(installation) {
    ajoutés, par compte et par chantier (ou camionnette). « Prêt » est la marque partagée du serveur. */
 export const VIDE = { qtes: {}, series: {}, sans: {}, ajoutes: [] }
 export function lireBrouillon(cle) {
-  try { return { ...VIDE, ...JSON.parse(localStorage.getItem(cle) || '{}') } } catch { return { ...VIDE } }
+  return { ...VIDE, ...relu(cle, {}) }
 }
 export function garderBrouillon(cle, brouillon) {
-  try {
-    const vide = !Object.values(brouillon).some((v) => Object.keys(v).length)
-    if (vide) localStorage.removeItem(cle)
-    else localStorage.setItem(cle, JSON.stringify(brouillon))
-  } catch { /* stockage plein ou refusé : le brouillon reste à l'écran */ }
+  garder(cle, Object.values(brouillon).some((v) => Object.keys(v).length) ? brouillon : null)
 }
