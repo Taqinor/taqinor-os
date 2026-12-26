@@ -5,7 +5,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../commun/api', () => ({ lectures: { produits: vi.fn(), compteurs: vi.fn(), promis: vi.fn(), lieux: vi.fn() } }))
-vi.mock('../../../api/stockApi', () => ({ default: { getCategories: vi.fn() } }))
+vi.mock('../../../api/stockApi', () => ({ default: { getCategories: vi.fn(), etiquettesProduits: vi.fn() } }))
 import stockApi from '../../../api/stockApi'
 import { lectures } from '../commun/api'
 import { ContexteStock } from '../coque/contexteCoque'
@@ -117,7 +117,7 @@ describe('Produits — bureau', () => {
     expect(screen.queryByRole('button', { name: 'Étiquettes' })).toBeNull()
   })
 
-  it('seul un lieu dit camionnette est « en camionnette »', async () => {
+  it('seul un lieu dit camionnette est « en camionnette » ; avec un autre lieu, total court et détail en info-bulle', async () => {
     const camion = lieuxStock.exemple.lieux[0]
     const places = [...ARTICLE.stock_par_emplacement,
       { emplacement_id: camion.id, emplacement_nom: camion.nom, quantite: 5 },
@@ -125,7 +125,7 @@ describe('Produits — bureau', () => {
     lectures.produits.mockResolvedValue(liste([{ ...ARTICLE, stock_par_emplacement: places }]))
     monter()
     const ligne = await screen.findByRole('row', { name: /Huawei/ })
-    await waitFor(() => expect(ligne).toHaveTextContent('5 en camionnette, 3 · Dépôt Rabat'))
+    await waitFor(() => expect(within(ligne).getByTitle('5 en camionnette, 3 · Dépôt Rabat')).toHaveTextContent('8 dans 2 lieux'))
   })
 
   it('« Tous les lieux » filtre côté serveur', async () => {
@@ -160,6 +160,19 @@ describe('Produits — bureau', () => {
     expect(screen.getByRole('link', { name: 'Commander la sélection' }))
       .toHaveAttribute('href', `/stock/achats?articles=${ARTICLE.id}:5,12:6`)
   })
+
+  it.each([[403, /pas le droit de préparer les étiquettes/], [500, /n'ont pas été préparées/]])(
+    'étiquettes refusées (%i) : l’onglet ouvert d’avance se ferme et l’écran le dit', async (status, message) => {
+      const onglet = { close: vi.fn(), closed: false }
+      const ouvrir = vi.spyOn(window, 'open').mockReturnValue(onglet)
+      stockApi.etiquettesProduits.mockRejectedValue({ response: { status } })
+      monter()
+      fireEvent.click(await screen.findByRole('checkbox', { name: /Cocher Onduleur/ }))
+      fireEvent.click(screen.getByRole('button', { name: 'Étiquettes' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent(message)
+      expect(onglet.close).toHaveBeenCalled()
+      ouvrir.mockRestore()
+    })
 
   it('les anciennes adresses mènent où elles menaient', () => {
     monter({ chemin: '/stock?scan=1' })

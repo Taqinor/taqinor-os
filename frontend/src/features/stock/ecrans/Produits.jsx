@@ -100,7 +100,11 @@ function Ecran() {
     try {
       const r = await stockApi.etiquettesProduits(cochees.map((p) => p.id))
       if (!attente.deliver(new Blob([r.data], { type: 'application/pdf' }), 'etiquettes.pdf')) setMessage('Ouverture bloquée par le navigateur.')
-    } catch { setMessage("Les étiquettes n'ont pas été préparées. Réessayez.") }
+    } catch (e) {
+      attente.win?.close() // l'onglet ouvert d'avance ne reste pas blanc devant le message
+      setMessage(e?.response?.status === 403 ? "Vous n'avez pas le droit de préparer les étiquettes."
+        : "Les étiquettes n'ont pas été préparées. Réessayez.")
+    }
   }
 
   // « Commander » ne reprend que les articles dont le serveur propose une quantité.

@@ -40,7 +40,7 @@ function Ligne({ p, camionnettes, choisie, cochee, choisir, cocher }) {
   const { disponible: dispo, manque } = libre(p.quantite_disponible)
   const seuil = nombre(p.seuil_alerte)
   const etat = etatDe(p)
-  const places = ou(p, camionnettes).lignes
+  const { lignes: places, detail } = ou(p, camionnettes)
   return (
     <div role="row" className="pr-ligne" aria-selected={choisie} onClick={() => choisir(p.id)}>
       <label className="pr-case" onClick={(e) => e.stopPropagation()}>
@@ -48,9 +48,9 @@ function Ligne({ p, camionnettes, choisie, cochee, choisir, cocher }) {
       </label>
       <div role="cell" className="pr-col pr-col--vignette"><Vignette produit={p} taille={40} /></div>
       <div role="cell" className="pr-col pr-col--article">
-        <Link to={`/stock/produits/${p.id}`} onClick={(e) => e.stopPropagation()}><span>{p.nom}</span><small>{p.sku}</small></Link>
+        <Link to={`/stock/produits/${p.id}`} title={p.nom} onClick={(e) => e.stopPropagation()}><span>{p.nom}</span><small>{p.sku}</small></Link>
       </div>
-      <div role="cell" className="pr-col pr-col--ou">{places[0] ? <span>{places[0]}</span> : null}{places[1] ? <small>{places[1]}</small> : null}</div>
+      <div role="cell" className="pr-col pr-col--ou">{places[0] ? <span>{places[0]}</span> : null}{places[1] ? <small title={detail ?? undefined}>{places[1]}</small> : null}</div>
       <Chiffre cle="stock" valeur={p.quantite_stock} unite={uniteDe(p)} />
       <Chiffre cle="promis" valeur={p.quantite_reservee} unite={uniteDe(p)} />
       <div role="cell" className="pr-col pr-col--dispo">

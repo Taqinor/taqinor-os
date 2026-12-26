@@ -21,23 +21,23 @@
 .stock-l5 .pr-corps { flex: 1; min-height: 0; display: flex; gap: 16px; }
 .stock-l5 :is(.pr-table, .pr-panneau) { box-sizing: border-box; border-radius: 22px; background: var(--st-surface); box-shadow: var(--st-ombre); }
 .stock-l5 .pr-table { flex: 0 1 908px; min-width: 0; overflow: hidden; display: flex; flex-direction: column; container: pr-table / inline-size; }
-.stock-l5 .pr-defile { flex: 1; min-height: 0; overflow: auto; }
-.stock-l5 .pr-tete { position: sticky; top: 0; z-index: 2; height: 44px; min-width: 908px; display: flex; background: var(--st-surface); box-shadow: 0 1px 0 rgba(12, 19, 53, 0.12), 0 3px 8px rgba(12, 19, 53, 0.05); }
-.stock-l5 .pr-ligne { height: 54px; min-width: 908px; box-sizing: border-box; display: flex; border-bottom: 1px solid var(--st-filet); cursor: pointer; }
+.stock-l5 .pr-defile { flex: 1; min-height: 0; overflow: auto; display: grid; align-content: start; grid-template-columns: 44px 52px minmax(150px, 1fr) 122px minmax(92px, max-content) minmax(52px, max-content) minmax(84px, max-content) minmax(76px, max-content) 172px; }
+/* Les colonnes de chiffres s'élargissent avec leur plus long nombre : un chiffre n'est jamais coupé. */
+.stock-l5 .pr-defile > * { grid-column: 1 / -1; }
+.stock-l5 .pr-defile > :is(.pr-tete, .pr-ligne) { display: grid; grid-template-columns: subgrid; }
+.stock-l5 .pr-tete { position: sticky; top: 0; z-index: 2; height: 44px; background: var(--st-surface); box-shadow: 0 1px 0 rgba(12, 19, 53, 0.12), 0 3px 8px rgba(12, 19, 53, 0.05); }
+.stock-l5 .pr-ligne { height: 54px; box-sizing: border-box; border-bottom: 1px solid var(--st-filet); cursor: pointer; }
 .stock-l5 .pr-table--serre .pr-ligne { height: 46px; }
 .stock-l5 .pr-ligne[aria-selected='true'] { background: rgb(226, 231, 248); box-shadow: inset 3px 0 0 var(--st-nuit); }
 .stock-l5 .pr-case { flex: none; width: 44px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; margin: 0; padding-left: 6px; }
 .stock-l5 .pr-case input { width: 18px; height: 18px; min-height: 0; margin: 0; accent-color: var(--st-nuit); }
-.stock-l5 .pr-col { flex: none; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; white-space: nowrap; overflow: hidden; font: 500 14px/1.25 var(--st-police); font-variant-numeric: tabular-nums; }
-.stock-l5 .pr-col--vignette { width: 52px; align-items: flex-start; }
-.stock-l5 .pr-col--article { width: 214px; }
-.stock-l5 .pr-col--ou { width: 122px; padding-left: 6px; font: 400 13px/1.25 var(--st-police); color: var(--st-texte-2); }
-.stock-l5 .pr-col--stock { width: 92px; align-items: flex-end; }
-.stock-l5 .pr-col--promis { width: 52px; align-items: flex-end; }
-.stock-l5 .pr-col--dispo { width: 84px; align-items: flex-end; }
-.stock-l5 .pr-col--route { width: 76px; align-items: flex-end; font-weight: 600; }
+.stock-l5 .pr-col { min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; white-space: nowrap; overflow: hidden; font: 500 14px/1.25 var(--st-police); font-variant-numeric: tabular-nums; }
+.stock-l5 .pr-col--vignette { align-items: flex-start; }
+.stock-l5 .pr-col--ou { padding-left: 6px; white-space: normal; overflow-wrap: anywhere; font: 400 13px/1.25 var(--st-police); color: var(--st-texte-2); }
+.stock-l5 :is(.pr-col--stock, .pr-col--promis, .pr-col--dispo, .pr-col--route) { align-items: flex-end; padding-left: 6px; }
+.stock-l5 .pr-col--route { font-weight: 600; }
 .stock-l5 .pr-col--route span[data-zero] { font-weight: 400; color: var(--st-texte-3); }
-.stock-l5 .pr-col--etat { width: 172px; padding-left: 12px; }
+.stock-l5 .pr-col--etat { padding-left: 12px; }
 .stock-l5 .pr-ligne .pr-col--article a { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: 0; color: var(--st-texte); text-decoration: none; }
 .stock-l5 .pr-col--article a span { overflow: hidden; text-overflow: ellipsis; font: 600 14px/1.25 var(--st-police); }
 .stock-l5 .pr-col small { margin-top: 2px; font: 400 12px/1.25 var(--st-police); color: var(--st-texte-3); }
@@ -77,7 +77,7 @@
 .stock-l5 .pr-panneau__tete > div { min-width: 0; }
 .stock-l5 .pr-panneau h2 { font: 600 20px/1.25 var(--st-titre); letter-spacing: -0.01em; color: var(--st-texte); text-wrap: balance; }
 .stock-l5 .pr-panneau__tete span:not(.st-vignette) { display: block; margin-top: 6px; font-size: 13px; line-height: 1.25; color: var(--st-texte-2); }
-.stock-l5 .pr-nuit { height: 92px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; padding: 0 18px; border-radius: 16px; background: var(--st-nuit); color: var(--st-nuit-texte); box-shadow: var(--st-ombre-nuit); }
+.stock-l5 .pr-nuit { min-height: 92px; padding-block: 6px !important; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; padding: 0 18px; border-radius: 16px; background: var(--st-nuit); color: var(--st-nuit-texte); box-shadow: var(--st-ombre-nuit); }
 .stock-l5 .pr-nuit p { display: flex; align-items: baseline; gap: 10px; }
 .stock-l5 .pr-nuit strong { font: 700 46px/1 var(--st-titre); letter-spacing: -0.025em; }
 .stock-l5 .pr-nuit span { font: 600 14px/1.25 var(--st-police); }
@@ -104,15 +104,18 @@
 
 /* Fenêtre étroite (1180) : les colonnes se resserrent pour que « État » reste en vue. */
 @container pr-table (max-width: 907px) {
-  .stock-l5 :is(.pr-tete, .pr-ligne) { min-width: 0; }
+  .stock-l5 .pr-defile { grid-template-columns: 40px minmax(80px, 1fr) 108px minmax(62px, max-content) minmax(50px, max-content) minmax(70px, max-content) minmax(56px, max-content) 160px; }
   .stock-l5 .pr-case { width: 40px; }
   .stock-l5 .pr-col--vignette { display: none; }
-  .stock-l5 .pr-col--article { flex: 1 1 150px; min-width: 0; }
-  .stock-l5 .pr-col--article a span { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
-  .stock-l5 .pr-col--ou { width: 108px; white-space: normal; }
-  .stock-l5 .pr-col--stock { width: 62px; }
-  .stock-l5 .pr-col--promis { width: 50px; }
-  .stock-l5 .pr-col--dispo { width: 70px; }
-  .stock-l5 .pr-col--route { width: 56px; }
-  .stock-l5 .pr-col--etat { width: 160px; padding-left: 10px; }
+  .stock-l5 .pr-col--article a span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
+  .stock-l5 .pr-table--serre .pr-col--article a span { -webkit-line-clamp: 1; }
+  .stock-l5 .pr-col--article a small { overflow: hidden; text-overflow: ellipsis; }
+  .stock-l5 .pr-col--etat { padding-left: 10px; }
+}
+
+/* Fenêtre basse (820) : le panneau se tasse pour que « Commander » reste entier. */
+@media (max-height: 860px) {
+  .stock-l5 .pr-panneau { gap: 6px; padding-block: 14px; }
+  .stock-l5 .pr-nuit { min-height: 80px; }
+  .stock-l5 .pr-promis li { height: 30px; }
 }

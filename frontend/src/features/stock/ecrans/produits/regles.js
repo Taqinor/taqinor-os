@@ -31,8 +31,11 @@ export function ou(p, camionnettes = new Set()) {
   const repere = rangement ?? (depot && depotQte > 0 ? lieu(depot.emplacement_nom) : null)
   const panneau = rangement ? `${rangement}, ${lieu(depot?.emplacement_nom ?? 'dépôt').toLowerCase()}` : repere
   if (!second) return { lignes: [repere].filter(Boolean), panneau }
+  // Camionnette et autre lieu ensemble ne tiennent pas dans la colonne : total court, détail en info-bulle.
+  const melange = roulant.length && autres.length
+  const court = melange ? `${quantite(somme(ailleurs), unite)} dans ${ailleurs.length} lieux` : second
   const premiere = depotQte > 0 ? [quantite(depotQte, unite), repere].filter(Boolean).join(', ') : repere
-  return { lignes: [premiere, second].filter(Boolean), panneau }
+  return { lignes: [premiere, court].filter(Boolean), panneau, detail: melange ? second : null }
 }
 
 /** { etat, mot, detail, fort } pour la colonne État ; null si le serveur ne sert pas l'état. */
