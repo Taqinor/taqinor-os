@@ -251,3 +251,29 @@ describe('AERR100 — erreur des leads propre + autosauvegarde sans relecture', 
     expect(st.leads.map((l) => l.nom)).toEqual(['L1', 'Renommé'])
   })
 })
+
+/* ERR-VX163-STRICTMODE — LeadsPage sous StrictMode : dispatch(fetchLeads) →
+   abort() au démontage simulé → dispatch(fetchLeads). Le 2e montage recevait
+   la promesse annulée du 1er : zéro GET, « Aucun lead ». Store, thunk et
+   pagination RÉELS ; seul le transport est simulé (rejet si signal coupé,
+   comme axios). */
+describe('fetchLeads — double montage StrictMode', () => {
+  beforeEach(() => { crmApi.getLeads.mockReset() })
+
+  it('le 2e montage envoie sa requête et la liste se charge', async () => {
+    crmApi.getLeads.mockImplementation((params, { signal } = {}) => (signal?.aborted
+      ? Promise.reject(Object.assign(new Error('canceled'), { name: 'CanceledError', code: 'ERR_CANCELED' }))
+      : Promise.resolve({ data: { count: 2, next: null, results: [lead(1), lead(2)] } })))
+    const store = configureStore({ reducer: { crm: reducer } })
+
+    const premier = store.dispatch(fetchLeads({}))
+    premier.abort()
+    const second = store.dispatch(fetchLeads({}))
+    const [a1, a2] = await Promise.all([premier, second])
+
+    expect(a1.meta.aborted).toBe(true)
+    expect(a2.type).toBe(fetchLeads.fulfilled.type)
+    expect(crmApi.getLeads).toHaveBeenCalled()
+    expect(store.getState().crm.leads.map((l) => l.id).sort()).toEqual([1, 2])
+  })
+})
