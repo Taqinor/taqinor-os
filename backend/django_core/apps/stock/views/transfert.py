@@ -15,7 +15,7 @@ from core.idempotency import IdempotentCreateMixin  # ACNC22
 from core.viewsets import CompanyScopedModelViewSet
 from ..models import TransfertStock
 from ..serializers import TransfertStockSerializer
-from authentication.permissions import LectureDuModule, IsAdminRole, HasPermissionOrLegacy
+from authentication.permissions import LectureDuModule, IsAdminRole
 
 READ_ACTIONS = ['list', 'retrieve']
 WRITE_ACTIONS = ['create', 'update', 'partial_update']
@@ -76,10 +76,8 @@ class TransfertStockViewSet(IdempotentCreateMixin, CompanyScopedModelViewSet):  
         # chaque action NTRET7 est listée explicitement ici.
         if self.action in READ_ACTIONS + ['bon_pdf']:
             return [LectureDuModule()]
-        if self.action in ('create', 'expedier', 'receptionner'):
+        if self.action in ('create', 'expedier', 'receptionner', 'demander'):
             return [PeutSortirDuStock()]
-        if self.action == 'demander':  # une demande ne déplace rien
-            return [HasPermissionOrLegacy('stock_mouvement')()]
         return [IsAdminRole()]
 
     def get_queryset(self):

@@ -34,6 +34,7 @@ from ..serializers import ProduitSerializer, PrixFournisseurSerializer
 from ..permissions import (MasqueAchatRapportsProduitMixin, MasquePrixVenteProduitMixin, PeutSupprimerStock,
                            PeutVoirPrixAchat, cache_prix_vente)  # D-ACAL-152
 from apps.roles.permissions import DroitDeLaGrille, droits_de_la_grille  # ASEC70
+from ..droits_magasin import PeutSortirDuStock
 from authentication.permissions import (
     LectureDuModule,
     IsAdminRole,
@@ -429,22 +430,22 @@ class ProduitViewSet(QuantitesProduitMixin, MasquePrixVenteProduitMixin,  # D-AC
             return [PRODUIT_CREATE_PERMISSION()]
         elif self.action in WRITE_ACTIONS + [
                 'bulk', 'rebuter', 'decoupes', 'photo']:
-            # XSTK16/ADRG45 — rebut et découpe sont des MOUVEMENTS (`stock_mouvement`) ; `get_permissions`
+            # XSTK16/ADRG45 — rebut et découpe sortent du stock (le magasin) ; `get_permissions`
             # prime sur le `permission_classes` de l'@action (sinon repli IsAdminRole).
             # APX18 — `photo` (poser/retirer la photo produit) EST une écriture catalogue :
             # même garde `stock_modifier` (sinon repli IsAdminRole, photo impossible).
-            return [HasPermissionOrLegacy('stock_mouvement' if self.action in ('rebuter', 'decoupes')
-                                          else 'stock_modifier')()]
+            return [PeutSortirDuStock() if self.action in ('rebuter', 'decoupes')
+                    else HasPermissionOrLegacy('stock_modifier')()]
         elif self.action in ('destroy', 'force_delete'):  # ADRG44 : destroy suit `stock_supprimer`
             return [PeutSupprimerStock() if self.action == 'destroy' else IsAdminRole()]
         elif self.action == 'emplacements':
             # AAPV74 (rejeu 08/11) — la ventilation par emplacement alimente le
             # dialogue « Transférer » : même droit que le transfert lui-même
-            # (`stock_mouvement`, cf. TransfertStockViewSet). Aucun prix ni
+            # (`stock_magasin`, cf. TransfertStockViewSet). Aucun prix ni
             # valorisation dans la réponse (`stock_breakdown`), donc rien à
             # masquer. Cas explicite OBLIGATOIRE (sinon repli IsAdminRole →
             # un responsable ne voyait que « dispo 0 »).
-            return [HasPermissionOrLegacy('stock_mouvement')()]
+            return [HasPermissionOrLegacy('stock_magasin')()]
         elif self.action in ('prix_fournisseurs', 'historique_prix'):
             # AUD213 — cette action ne renvoie QUE des prix d'ACHAT (et leurs
             # paliers) : même gate `prix_achat_voir` que le ViewSet dédié et
@@ -729,7 +730,7 @@ class ProduitViewSet(QuantitesProduitMixin, MasquePrixVenteProduitMixin,  # D-AC
                                          produit_cible_quantite_stock=serializers.IntegerField(),
                                          numero_lot=serializers.CharField(allow_null=True))})
     @action(detail=False, methods=['post'], url_path='decoupes',  # headless: D-ENF15-STOCK-22
-            permission_classes=[HasPermissionOrLegacy('stock_mouvement')])
+            permission_classes=[PeutSortirDuStock])
     def decoupes(self, request):
         """XSTK16 — découpe/reconditionnement : débite `produit_source` et
         crédite `produit_cible` (peut être le même SKU) en transférant la
@@ -819,7 +820,7 @@ class ProduitViewSet(QuantitesProduitMixin, MasquePrixVenteProduitMixin,  # D-AC
 
     @extend_schema(responses=LISTE)
     @action(detail=True, methods=['get'], url_path='emplacements',
-            permission_classes=[HasPermissionOrLegacy('stock_mouvement')])
+            permission_classes=[HasPermissionOrLegacy('stock_magasin')])
     def emplacements(self, request, *args, **kwargs):
         """N15 — ventilation du stock de ce produit par emplacement (le dépôt
         principal détient le reste = total − somme des autres)."""

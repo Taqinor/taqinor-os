@@ -60,6 +60,24 @@ class DroitsDuMagasinBase(TestCase):
         return self.produit.quantite_stock
 
 
+class EcrituresPhysiquesTests(DroitsDuMagasinBase):
+    def test_rebut_decoupe_et_entrepot_reserves_au_magasin(self):
+        # Le Technicien porte `stock_mouvement` : il ne doit plus suffire.
+        api = APIClient()
+        api.force_authenticate(self.youssef)
+        p = self.produit.pk
+        for chemin in (f'produits/{p}/rebuter', 'produits/decoupes', 'mouvements-rebut',
+                       'vagues-picking', 'consignations', 'taches-reappro-interne',
+                       'casiers-a-reapprovisionner', 'retours-client', 'transferts/demander'):
+            with self.subTest(chemin=chemin):
+                reponse = self._post(self.youssef, chemin, {})
+                self.assertEqual(reponse.status_code, 403, reponse.content)
+                self.assertIn('réservé au magasin', str(reponse.data['detail']))
+        self.assertEqual(
+            api.get(f'{STOCK}/produits/{p}/emplacements/').status_code, 403)
+        self.assertEqual(self._stock(), 20)
+
+
 class SortieLibreTests(DroitsDuMagasinBase):
     def _gestes(self):
         lot = LotEntrepot.objects.create(

@@ -310,17 +310,14 @@ class TestEndpointsVague(Ntwms4Base):
             ('post', f'taches-reappro-interne/{n}/executer/'),
             ('post', 'casiers-a-reapprovisionner/'),
         ]
-        du_magasin = {'lots-entrepot/', f'lots-entrepot/{n}/', f'lots-entrepot/{n}/sortir/',
-                      f'unites-logistiques/{n}/deplacer/'}
-        self.assertNotIn('stock_mouvement', perms['Commercial responsable'])
+        self.assertNotIn('stock_magasin', perms['Commercial responsable'])
         avant = MouvementStock.objects.count()
         api = auth(compte('Commercial responsable'))
         for methode, route in ecritures:
             with self.subTest(role='Commercial responsable', route=route):
                 rep = getattr(api, methode)(s + route, {}, format='json')
                 self.assertEqual(rep.status_code, 403, rep.content)
-                self.assertIn('réservé au magasin' if route in du_magasin else 'stock_mouvement',
-                              str(rep.data['detail']))
+                self.assertIn('réservé au magasin', str(rep.data['detail']))
         self.assertEqual(MouvementStock.objects.count(), avant)
         legacy = User.objects.create_user(
             username='adrg35-legacy', password='x', company=self.company,
@@ -331,5 +328,5 @@ class TestEndpointsVague(Ntwms4Base):
             for methode, route in ecritures:
                 with self.subTest(user=user.username, route=route):
                     rep = getattr(api, methode)(s + route, {}, format='json')
-                    refuse = user == technicien and route in du_magasin
-                    self.assertEqual(rep.status_code == 403, refuse, rep.content)
+                    self.assertEqual(rep.status_code == 403, user == technicien,
+                                     rep.content)

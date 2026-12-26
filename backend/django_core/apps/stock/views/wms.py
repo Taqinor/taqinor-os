@@ -27,7 +27,7 @@ from ..droits_magasin import PeutSortirDuStock
 from ..erreurs_achats import (
     ConflitEtat, EtatIncompatible, debordement_compteur_en_409, statut_refus_metier)
 from authentication.permissions import (
-    IsAnyRole, LectureDuModule, IsAdminRole, IsResponsableOrAdmin, HasPermissionOrLegacy,
+    IsAnyRole, LectureDuModule, IsAdminRole, IsResponsableOrAdmin,
 )
 from apps.roles.permissions import DroitDeLaGrille  # ADRG35
 from ..permissions import PeutSupprimerStock  # ADRG44
@@ -177,7 +177,7 @@ class VaguePickingViewSet(CompanyScopedModelViewSet):
             return [LectureDuModule()]
         if self.action in WRITE_ACTIONS + [
                 'lancer', 'prelever', 'configurer_liberation']:
-            return [IsResponsableOrAdmin(), DroitDeLaGrille('stock_mouvement')()]  # ADRG35
+            return [IsResponsableOrAdmin(), PeutSortirDuStock()]  # ADRG35
         return [PeutSupprimerStock() if self.action == 'destroy' else IsAdminRole()]  # ADRG44
 
     def get_queryset(self):
@@ -303,7 +303,7 @@ class UniteLogistiqueViewSet(CompanyScopedModelViewSet):
             return [IsResponsableOrAdmin(), PeutSortirDuStock()]
         if self.action in WRITE_ACTIONS + [
                 'sceller', 'ajouter_ligne', 'controler_scan', 'import_asn']:
-            return [IsResponsableOrAdmin(), DroitDeLaGrille('stock_mouvement')()]  # ADRG35
+            return [IsResponsableOrAdmin(), PeutSortirDuStock()]  # ADRG35
         return [PeutSupprimerStock() if self.action == 'destroy' else IsAdminRole()]  # ADRG44
 
     def get_queryset(self):
@@ -709,7 +709,7 @@ class ExpeditionTransporteurViewSet(CompanyScopedModelViewSet):
         if self.action in READ_ACTIONS + ['tracking', 'tarifs', 'cmr_pdf']:
             return [LectureDuModule()]
         if self.action in WRITE_ACTIONS + ['generer_etiquette']:
-            return [IsResponsableOrAdmin(), DroitDeLaGrille('stock_mouvement')()]  # ADRG35
+            return [IsResponsableOrAdmin(), PeutSortirDuStock()]  # ADRG35
         return [PeutSupprimerStock() if self.action == 'destroy' else IsAdminRole()]  # ADRG44
 
     @extend_schema(responses={(200, 'application/pdf'): bytes})
@@ -963,9 +963,9 @@ class BlocageQualiteViewSet(CompanyScopedModelViewSet):
         if self.action in READ_ACTIONS:
             return [LectureDuModule()]
         if self.action in WRITE_ACTIONS:
-            return [IsResponsableOrAdmin(), DroitDeLaGrille('stock_mouvement')()]  # ADRG35
+            return [IsResponsableOrAdmin(), PeutSortirDuStock()]  # ADRG35
         if self.action in ['lever', 'lever_quarantaine_bin']:
-            return [IsResponsableOrAdmin(), DroitDeLaGrille('stock_mouvement')()]  # ADRG35
+            return [IsResponsableOrAdmin(), PeutSortirDuStock()]  # ADRG35
         return [PeutSupprimerStock() if self.action == 'destroy' else IsAdminRole()]  # ADRG44
 
     def get_queryset(self):
@@ -1067,7 +1067,7 @@ class PlanChargementViewSet(CompanyScopedModelViewSet):
         if self.action in READ_ACTIONS + ['verifier_capacite']:
             return [LectureDuModule()]
         if self.action in WRITE_ACTIONS + ['ajouter_unite']:
-            return [IsResponsableOrAdmin(), DroitDeLaGrille('stock_mouvement')()]  # ADRG35
+            return [IsResponsableOrAdmin(), PeutSortirDuStock()]  # ADRG35
         return [PeutSupprimerStock() if self.action == 'destroy' else IsAdminRole()]  # ADRG44
 
     def get_queryset(self):
@@ -1178,9 +1178,7 @@ class MouvementRebutViewSet(CompanyScopedModelViewSet):
         if self.action in READ_ACTIONS:
             return [LectureDuModule()]
         if self.action == 'create':
-            # AAPV36 : sous `stock_mouvement` (comme les mouvements) — le
-            # magasinier (Technicien) garde le geste, Commercial/Viewer non.
-            return [HasPermissionOrLegacy('stock_mouvement')()]
+            return [PeutSortirDuStock()]  # AAPV36 : un rebut est une sortie
         return [IsAdminRole()]
 
     def get_queryset(self):
@@ -1239,7 +1237,7 @@ class RetourClientViewSet(CompanyScopedModelViewSet):
         if self.action in READ_ACTIONS:
             return [LectureDuModule()]
         if self.action in WRITE_ACTIONS + ['receptionner', 'inspecter']:
-            return [IsResponsableOrAdmin(), DroitDeLaGrille('stock_mouvement')()]  # ADRG35
+            return [IsResponsableOrAdmin(), PeutSortirDuStock()]  # ADRG35
         return [IsAdminRole()]
 
     def get_queryset(self):
