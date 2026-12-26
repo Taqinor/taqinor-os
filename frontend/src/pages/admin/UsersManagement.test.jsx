@@ -633,6 +633,25 @@ describe('UsersManagement — accorder la prise en main à la création (PEM44)'
     expect(await screen.findByRole('switch', { name: 'Accorder la prise en main' })).toHaveAttribute('aria-checked', 'true')
   })
 
+  it('Z19 — un technicien à créer : « sait déjà » part même sur un geste qu’il ne verra qu’ensuite', async () => {
+    const siens = registre.exemple.gestes.filter((g) => g.role === 'Technicien')
+    rolesApiMock.getRoles.mockResolvedValue({ data: [...ROLES,
+      { id: 6, nom: 'Technicien', est_systeme: true, permissions: siens.map((g) => g.droit) }] })
+    const user = userEvent.setup()
+    await ouvrir(user, 'Technicien')
+    await accorder(user)
+    // Le registre ignore `offert` (aucun compte encore) : le serveur les accepte sans les compter.
+    await user.click(screen.getByRole('checkbox', { name: 'Sait déjà : Remplir la fiche' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Sait déjà : Signaler une réserve' }))
+    await user.click(screen.getByRole('button', { name: 'Créer le compte de yasmine' }))
+
+    await waitFor(() => expect(postes()).toEqual(['/users/', ACCORD]))
+    expect(apiMock.post).toHaveBeenLastCalledWith(ACCORD,
+      expect.objectContaining({ accorde: true, sait_deja: ['remplir_fiche', 'signaler_reserve'] }),
+      { suppressErrorToast: true })
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Prise en main' })).toBeNull())
+  })
+
   it('un geste hors des droits du rôle n’est pas montré ; un geste masqué non plus', async () => {
     const [premier, second, ...reste] = gestes
     rolesApiMock.getRoles.mockResolvedValue({ data: [...ROLES,

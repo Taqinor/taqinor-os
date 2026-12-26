@@ -136,11 +136,11 @@ def _referent(cible, pk):
     return choisi
 
 
-def _geste_montre(cible, cle, champ='cle', accord=None):
+def _geste_montre(cible, cle, champ='cle', accord=None, caches=False):
     accord = accord or getattr(cible, 'prise_en_main', None)
     for geste in preuves.gestes_montres(
             cible, preuves.masques_de(cible.company),
-            getattr(accord, 'profil', '')):
+            getattr(accord, 'profil', ''), caches):
         if geste.cle == cle:
             return geste
     raise ValidationError({champ: ["Ce geste n'est pas dans son parcours."]})
@@ -170,9 +170,10 @@ def accorder(acteur, cible, champs):
         _poser_mot(accord, acteur, champs['mot'])
     accord.save()
     for cle in champs.get('sait_deja', ()):
-        marquer_sait_deja(
-            acteur, accord, _geste_montre(cible, cle, 'sait_deja', accord),
-            ", à l'accord")
+        # Z19 — la création de compte ignore ``offert`` : un geste pas encore
+        # offert garde la parole donnée, sans effet tant qu'il reste caché.
+        geste = _geste_montre(cible, cle, 'sait_deja', accord, caches=True)
+        marquer_sait_deja(acteur, accord, geste, ", à l'accord")
     return accord
 
 
@@ -383,7 +384,7 @@ def registre_de(company):
     gestes = [{
         **{champ: getattr(g, champ) for champ in registre.CHAMPS_AFFICHES},
         'en_service': g.cle not in eteints, 'masque': g.cle in masques,
-        # Montré aussi au profil « A déjà du métier » (l'écran ne le redéduit pas).
+        # Montré aussi au profil « A déjà du métier » (l'écran le reçoit tel).
         'essentiel': g.palier in preuves.PALIERS_ESSENTIELS,
     } for g in registre.collecter_gestes().values()]
     return {

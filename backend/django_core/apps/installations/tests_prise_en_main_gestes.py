@@ -398,3 +398,32 @@ class MembreDEquipeTests(SocleParcours):
         autre = make_company(f'pem-z19-autre-{uuid.uuid4().hex[:8]}')
         self._intervention(company=autre, technicien=self.tech)
         self.assertProposes(False)
+
+
+class GesteCacheTests(SocleParcours):
+    """Z19 — un geste caché (pas de modèle de fiche) ne fait ni refuser
+    l'accord, ni naître un retard après « Prêt »."""
+
+    def test_sait_deja_d_un_geste_cache_garde_sans_refuser_l_accord(self):
+        # Le compte vient d'être créé : ni intervention, ni modèle de fiche.
+        def accorder(*sait_deja):
+            return auth(self.directeur).post(
+                f'{PEM}/employes/{self.tech.pk}/accord/',
+                {'accorde': True, 'profil': 'debute',
+                 'sait_deja': list(sait_deja)}, format='json')
+
+        self.assertEqual(accorder('creer_devis').status_code, 400)
+        self.assertFalse(PriseEnMainAccord.objects.exists())
+        r = accorder('cocher_materiel', 'remplir_fiche', 'signaler_reserve')
+        self.assertEqual(r.status_code, 200, r.data)
+        etats = self._etats(r.data)
+        self.assertEqual(etats['cocher_materiel'], 'sait_deja')
+        self.assertNotIn('remplir_fiche', etats)
+        self.assertNotIn('signaler_reserve', etats)
+        # Le jour où le geste s'offre, la parole du Directeur vaut.
+        self._modele()
+        self._intervention(technicien=self.tech)
+        etats = self._etats()
+        self.assertEqual(
+            (etats['remplir_fiche'], etats['signaler_reserve']),
+            ('sait_deja', 'sait_deja'))

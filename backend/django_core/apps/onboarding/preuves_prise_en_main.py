@@ -73,13 +73,14 @@ def paliers_montres(profil):
     return PALIERS_ESSENTIELS if profil == 'metier' else registre.PALIERS
 
 
-def gestes_montres(user, masques, profil=''):
+def gestes_montres(user, masques, profil='', caches=False):
     """Ce qui est proposé ET compté pour cet employé (B3-01 : jamais un geste
-    dont le produit ne peut pas lui offrir l'action)."""
+    dont le produit ne peut pas lui offrir l'action). ``caches`` rend aussi
+    ceux qu'il n'offre pas encore : pour l'accord seul."""
     paliers = paliers_montres(profil)
     return [g for g in registre.gestes_pour(user)
             if g.cle not in masques and g.palier in paliers
-            and (g.offert is None or g.offert(user))]
+            and (caches or g.offert is None or g.offert(user))]
 
 
 # ── Cocher ─────────────────────────────────────────────────────────────────
