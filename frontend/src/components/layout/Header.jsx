@@ -231,7 +231,7 @@ export default function Header({ onMenu, priseEnMain }) {
           {/* PEM42 — l'entrée du référent ; rien s'il n'accompagne personne. */}
           <Suspense fallback={null}><AccesReferent /></Suspense>
           {priseEnMain && (
-            <button type="button" aria-expanded={aideOuverte} onClick={() => setAideOuverte((v) => !v)}
+            <button type="button" aria-expanded={aideOuverte} data-aide-bouton onClick={() => setAideOuverte((v) => !v)}
               className="min-h-11 min-w-11 cursor-pointer whitespace-nowrap rounded-xl border-0 bg-[#f5f4f0] px-3.5 text-sm font-semibold text-[#0c1335] aria-expanded:bg-[#0c1335] aria-expanded:text-white dark:bg-[#1a2350] dark:text-white">
               ? Aide
             </button>

@@ -26,6 +26,8 @@ const JOUR = { weekday: 'short', day: 'numeric', month: 'short' }
 // Une date seule (« 2026-12-28 ») ne change pas de jour avec le fuseau.
 export const dateSeule = (iso, options = JOUR) => format(new Date(`${iso}T12:00:00Z`), 'UTC', options)
 export const jour = (iso) => format(new Date(iso), fuseauMaroc(new Date(iso)), JOUR)
+// Devant le point d'une phrase : sans celui de l'abréviation (« le sam. 26 déc. », pas « déc.. »).
+export const jourFinDePhrase = (iso) => jour(iso).replace(/\.$/, '')
 export const heure = (iso) => {
   const d = new Date(iso)
   return format(d, fuseauMaroc(d), { hour: 'numeric', minute: '2-digit' }).replace(':', ' h ').replace(/^0(?=\d h)/, '')

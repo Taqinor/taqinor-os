@@ -1,4 +1,7 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react'
+import { Provider } from 'react-redux'
+import { configureStore } from '@reduxjs/toolkit'
 // NTMOB12 — compressImage() dépend du décodage d'image (Image/canvas), non
 // fiable en jsdom : mocké pour vérifier que compressPhotoForUpload DÉLÈGUE
 // correctement, sans tester compressImage lui-même (hors périmètre ici).
@@ -15,6 +18,12 @@ import {
   APP_RESUME_KEY, APP_RESUME_ASK, APP_RESUME_ALWAYS, APP_RESUME_NEVER,
 } from './prefs'
 import { compressImage } from '../../ui/file-utils'
+import api from '../../api/axios'
+import PreferencesPanel from './PreferencesPanel'
+import { ThemeProvider } from '../../design/ThemeProvider'
+import { mockMatchMedia } from '../../test/matchMedia'
+
+vi.mock('../../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), patch: vi.fn() } }))
 
 const LANDING_KEY = 'taqinor.landingModule'
 const REDUCED_MOTION_KEY = 'taqinor.reducedMotion'
@@ -186,5 +195,49 @@ describe('VX46 — prefs.js (logique pure, persistance localStorage)', () => {
       expect(compressImage).not.toHaveBeenCalled()
       expect(out).toBe(file)
     })
+  })
+})
+
+describe('Mes préférences — mon numéro de téléphone', () => {
+  const ouvrir = () => render(
+    <Provider store={configureStore({
+      reducer: { auth: (etat = { user: { id: 3, phone_number: '0612000001' } }) => etat },
+    })}>
+      <ThemeProvider><PreferencesPanel open onOpenChange={() => {}} /></ThemeProvider>
+    </Provider>,
+  )
+  const saisir = (valeur) => {
+    fireEvent.change(screen.getByLabelText('Mon numéro de téléphone'), { target: { value: valeur } })
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer mon numéro' }))
+  }
+
+  beforeEach(() => {
+    mockMatchMedia(false)
+    api.get.mockReset().mockResolvedValue({ data: {} })
+    api.patch.mockReset().mockResolvedValue({ data: {} })
+  })
+  afterEach(cleanup)
+
+  it('n’ouvre pas le clavier à l’ouverture : le focus reste sur la fenêtre', async () => {
+    ouvrir()
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus())
+    expect(screen.getByLabelText('Mon numéro de téléphone')).not.toHaveFocus()
+  })
+
+  it('montre le numéro du compte et enregistre le nouveau', async () => {
+    ouvrir()
+    expect(screen.getByLabelText('Mon numéro de téléphone')).toHaveValue('0612000001')
+    saisir('06 12 00 00 02')
+    expect(await screen.findByText('Numéro enregistré.')).toBeInTheDocument()
+    expect(api.patch).toHaveBeenCalledWith('/auth/me/telephone/', { phone_number: '06 12 00 00 02' })
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/auth/me/', expect.anything()))
+  })
+
+  it('dit le refus du serveur', async () => {
+    api.patch.mockRejectedValue({ response: { status: 400, data: { phone_number: ['Numéro de téléphone invalide.'] } } })
+    ouvrir()
+    saisir('abc')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Numéro de téléphone invalide.')
+    expect(screen.queryByText('Numéro enregistré.')).toBeNull()
   })
 })

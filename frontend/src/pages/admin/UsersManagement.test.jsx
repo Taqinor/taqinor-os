@@ -170,6 +170,39 @@ describe('UsersManagement — DataTable (J145)', () => {
     })))
   })
 
+  it('téléphone : saisi à la création, refus du serveur dit sous le champ', async () => {
+    const refus = new Error('400')
+    refus.response = { status: 400, data: { phone_number: ['Numéro de téléphone invalide.'] } }
+    apiMock.post.mockRejectedValueOnce(refus)
+    renderPage()
+    await screen.findAllByText('sami')
+    fireEvent.click(screen.getByRole('button', { name: '+ Nouvel utilisateur' }))
+    const createBtn = screen.getByRole('button', { name: 'Créer' })
+    const form = createBtn.closest('form')
+    fireEvent.change(form.querySelector('input:not([type])'), { target: { value: 'nouveau' } })
+    fireEvent.change(form.querySelector('input[type="password"]'), { target: { value: 'Az9ployxQ!' } })
+    fireEvent.change(within(form).getByLabelText('Téléphone'), { target: { value: '06 12' } })
+    fireEvent.click(createBtn)
+
+    const message = await screen.findByText('Numéro de téléphone invalide.')
+    expect(message.closest('#new-phone-error')).toBeTruthy()
+    expect(apiMock.post).toHaveBeenCalledWith('/users/', expect.objectContaining({ phone_number: '06 12' }))
+  })
+
+  it('téléphone : l\'édition reprend le numéro du compte et l\'envoie', async () => {
+    apiMock.get.mockResolvedValue({ data: [USERS[0], { ...USERS[1], phone_number: '0612000001' }] })
+    renderPage()
+    await screen.findAllByText('sami')
+    const editButtons = screen.getAllByRole('button', { name: 'Modifier' })
+    fireEvent.click(editButtons[editButtons.length - 1])
+    const champ = await screen.findByLabelText('Téléphone')
+    expect(champ).toHaveValue('0612000001')
+    fireEvent.change(champ, { target: { value: '0612000002' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(apiMock.patch).toHaveBeenCalledWith(
+      '/users/11/', expect.objectContaining({ phone_number: '0612000002' })))
+  })
+
   it('AERR54 — mot de passe refusé : message sous le champ, jamais Request failed', async () => {
     const refus = new Error('Request failed with status code 400')
     refus.response = { status: 400, data: { password: ['Ce mot de passe est trop court.'] } }
@@ -598,7 +631,7 @@ describe('UsersManagement — accorder la prise en main à la création (PEM44)'
   it('fonction éteinte ou autre rôle : l’écran de création est celui d’avant', async () => {
     const user = userEvent.setup()
     // Les textes du formulaire d'avant PEM44, figés.
-    const avant = ['Nouvel utilisateur', 'Prénom', 'Nom', 'Nom d\'utilisateur', 'Email', 'Mot de passe', 'Rôle',
+    const avant = ['Nouvel utilisateur', 'Prénom', 'Nom', 'Nom d\'utilisateur', 'Email', 'Téléphone', 'Mot de passe', 'Rôle',
       'Superviseur direct (optionnel)', 'Sécurité', 'Demander un changement de mot de passe à la première connexion',
       'Annuler', 'Créer']
     const textes = (form) => [...form.querySelectorAll('h3, label, button:not([role]), p')]

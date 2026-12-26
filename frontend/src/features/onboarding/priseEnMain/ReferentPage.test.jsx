@@ -10,6 +10,7 @@ import api from '../../../api/axios'
 import ReferentPage from './ReferentPage'
 import AccesReferent from './AccesReferent'
 import { oublierSuivis } from './referentAcces'
+import { jour, jourFinDePhrase } from './outils'
 import { envoyerMot, lireSuivi, relancerGeste, validerPret } from './directeurApi'
 
 vi.mock('./directeurApi', () => ({ lireSuivi: vi.fn(), envoyerMot: vi.fn(), relancerGeste: vi.fn(), validerPret: vi.fn() }))
@@ -23,7 +24,7 @@ const anas = suivi.employes[0]
 const prete = { ...anas, blocage: null, validation_possible: true, validation_raison: null }
 const avec = (fiche) => ({ ...suivi, employes: [fiche] })
 
-const monter = (element, user = { id: anas.referent.id }, url = '/prise-en-main/suivi/31', modulesDesactives = []) => render(
+const monter = (element, user = { id: anas.referent.id, accompagne: true }, url = '/prise-en-main/suivi/31', modulesDesactives = []) => render(
   <Provider store={configureStore({ reducer: { auth: (s = { user, modulesDesactives }) => s } })}>
     <MemoryRouter initialEntries={[url]}>
       <Routes>
@@ -61,6 +62,14 @@ describe('Référent — son écran', () => {
     expect(container.textContent).toContain('4 sur 6')
   })
 
+  it('au téléphone, sans numéro : une phrase utile, jamais un bouton mort', async () => {
+    telephone.mockReturnValue(true)
+    lireSuivi.mockResolvedValue(avec({ ...anas, employe: { ...anas.employe, telephone: null } }))
+    page()
+    expect(await screen.findByText('Pas encore de numéro pour Anas : il s’ajoute dans « Mes préférences ».')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Appeler|WhatsApp/ })).toBeNull()
+  })
+
   it('le geste bloqué se rappelle par sa clé', async () => {
     relancerGeste.mockResolvedValue(anas)
     page()
@@ -90,6 +99,23 @@ describe('Référent — son écran', () => {
     expect(validerPret).toHaveBeenCalledWith(31, { decision: 'vu_faire', mot: 'Beau travail' })
     expect(await screen.findByText(/Vu faire par Hamza Alaoui/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Pas encore' })).toBeNull()
+  })
+
+  it('une date en fin de phrase ne double jamais le point (« 26 déc.. »)', async () => {
+    const decembre = '2026-12-26T09:00:00+00:00'
+    expect(jour(decembre)).toBe('sam. 26 déc.')
+    expect(jourFinDePhrase(decembre)).toBe('sam. 26 déc')
+    expect(jourFinDePhrase('2026-05-02T09:00:00+00:00')).toBe('sam. 2 mai')
+    for (const fiche of [
+      { ...prete, pret: { le: decembre, par: 'Hamza Alaoui', valide_soi_meme: false } },
+      { ...prete, reponse_referent: { reponse: 'pas_encore', le: decembre } },
+    ]) {
+      lireSuivi.mockResolvedValue(avec(fiche))
+      const { container, unmount } = page()
+      expect(await screen.findByText(/le sam\. 26 déc\./)).toBeInTheDocument()
+      expect(container.textContent).not.toContain('..')
+      unmount()
+    }
   })
 
   it('le mot part aussi seul, et le refus du serveur s’affiche près du geste', async () => {
@@ -130,9 +156,17 @@ describe('Référent — son entrée dans la coque', () => {
     expect(api.get).toHaveBeenCalledTimes(1)
   })
 
+  it('qui n’accompagne personne (/auth/me/) : aucune lecture de suivi/, donc aucun 403', async () => {
+    monter(<AccesReferent />, { id: 99, accompagne: false })
+    monter(<AccesReferent />, { id: 98 }) // profil pas encore relu (juste après la connexion)
+    await new Promise((fini) => setTimeout(fini, 0))
+    expect(api.get).not.toHaveBeenCalled()
+    expect(screen.queryByRole('link')).toBeNull()
+  })
+
   it('rien pour qui ne suit personne (403), ni fonction éteinte (aucun appel)', async () => {
     api.get.mockRejectedValue({ response: { status: 403 } })
-    monter(<AccesReferent />, { id: 99 })
+    monter(<AccesReferent />, { id: 99, accompagne: true })
     await Promise.resolve()
     expect(screen.queryByRole('link')).toBeNull()
     api.get.mockClear()

@@ -112,7 +112,7 @@ export default function UsersManagement() {
   // VX104 — `supervisor` réglable dès la création (auparavant seul
   // EquipeSection.jsx le permettait, après coup — hiérarchie oubliée en
   // silence). '' = aucun superviseur choisi.
-  const [form, setForm] = useState({ first_name: '', last_name: '', username: '', email: '', password: '', role: '', fonction: '', supervisor: '', must_change_password: false })
+  const [form, setForm] = useState({ first_name: '', last_name: '', username: '', email: '', phone_number: '', password: '', role: '', fonction: '', supervisor: '', must_change_password: false })
   const [saving, setSaving] = useState(false)
   const [createError, setCreateError] = useState(null)
   // PEM44 — compte déjà créé dont l'accord a échoué : on réessaie l'accord, jamais la création.
@@ -137,6 +137,7 @@ export default function UsersManagement() {
     setEditUser(u)
     setEditForm({
       email: u.email || '',
+      phone_number: u.phone_number || '',
       role: u.role || '',
       fonction: u.fonction ? String(u.fonction) : '',
       poste: u.poste || '',
@@ -167,6 +168,7 @@ export default function UsersManagement() {
     try {
       const payload = {
         email: editForm.email,
+        phone_number: editForm.phone_number,
         role: editForm.role || null,
         fonction: editForm.fonction ? Number(editForm.fonction) : null,
         poste: editForm.poste,
@@ -195,6 +197,7 @@ export default function UsersManagement() {
     } catch (err) {
       setEditError(err.response?.data?.detail
         ?? err.response?.data?.fonction?.[0]
+        ?? err.response?.data?.phone_number?.[0]
         ?? "Échec de l'enregistrement. Vérifiez les champs.")
     } finally {
       setEditSaving(false)
@@ -252,7 +255,10 @@ export default function UsersManagement() {
   }, [])
 
   const viderFormulaire = () => {
-    setForm({ first_name: '', last_name: '', username: '', email: '', password: '', role: '', fonction: '', supervisor: '', must_change_password: false })
+    setForm({
+      first_name: '', last_name: '', username: '', email: '', phone_number: '', password: '',
+      role: '', fonction: '', supervisor: '', must_change_password: false,
+    })
     setCompteCree(null)
     setChoixAccord({})
     setShowForm(false)
@@ -618,6 +624,9 @@ export default function UsersManagement() {
                     onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
                   />
                 </FormField>
+                <FormField label="Téléphone" htmlFor="new-phone" error={erreursChamps.phone_number}>
+                  <Input id="new-phone" type="tel" value={form.phone_number} onChange={e => setForm(f => ({ ...f, phone_number: e.target.value }))} />
+                </FormField>
                 <FormField label="Mot de passe" required htmlFor="new-password" error={erreursChamps.password}>
                   <Input
                     id="new-password"
@@ -785,6 +794,9 @@ export default function UsersManagement() {
                     value={editForm.email}
                     onChange={e => setEditForm(f => ({ ...f, email: e.target.value }))}
                   />
+                </FormField>
+                <FormField label="Téléphone" htmlFor="edit-phone">
+                  <Input id="edit-phone" type="tel" value={editForm.phone_number} onChange={e => setEditForm(f => ({ ...f, phone_number: e.target.value }))} />
                 </FormField>
                 <FormField label="Poste (intitulé du métier)" htmlFor="edit-poste">
                   <Input
