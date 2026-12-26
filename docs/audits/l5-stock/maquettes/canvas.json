@@ -1,0 +1,177 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-26T01:30:40Z"
+ },
+ "title": "Stock — maquettes L5",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "1 · Aujourd'hui (le gérant, chaque matin)"
+  },
+  "Produits.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "2 · Produits"
+  },
+  "Fiche.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "3 · Fiche d'un article"
+  },
+  "Achats.dc.html": {
+   "x": 4560,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "4 · Achats"
+  },
+  "Reception.dc.html": {
+   "x": 6080,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "5 · Recevoir une livraison"
+  },
+  "Mouvements.dc.html": {
+   "x": 7600,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "6 · Mouvements et chargement"
+  },
+  "Inventaire.dc.html": {
+   "x": 9120,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "7 · Inventaire"
+  },
+  "Numero.dc.html": {
+   "x": 10640,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "8 · Suivre un numéro de série"
+  },
+  "Demarrage.dc.html": {
+   "x": 12160,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "9 · Démarrage guidé"
+  },
+  "Plus.dc.html": {
+   "x": 13680,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "10 · Plus"
+  },
+  "TelAccueil.dc.html": {
+   "x": 0,
+   "y": 1360,
+   "w": 390,
+   "h": 844,
+   "title": "11 · Téléphone : accueil du magasinier"
+  },
+  "TelAccueilTech.dc.html": {
+   "x": 470,
+   "y": 1360,
+   "w": 390,
+   "h": 844,
+   "title": "12 · Téléphone : accueil du technicien"
+  },
+  "TelProduit.dc.html": {
+   "x": 940,
+   "y": 1360,
+   "w": 390,
+   "h": 844,
+   "title": "13 · Téléphone : est-ce qu'on l'a ?"
+  },
+  "TelCharger.dc.html": {
+   "x": 1410,
+   "y": 1360,
+   "w": 390,
+   "h": 844,
+   "title": "14 · Téléphone : charger la camionnette"
+  },
+  "TelRendre.dc.html": {
+   "x": 1880,
+   "y": 1360,
+   "w": 390,
+   "h": 844,
+   "title": "15 · Téléphone : rendre du matériel"
+  },
+  "TelReception.dc.html": {
+   "x": 2350,
+   "y": 1360,
+   "w": 390,
+   "h": 844,
+   "title": "16 · Téléphone : réception"
+  },
+  "TelComptage.dc.html": {
+   "x": 2820,
+   "y": 1360,
+   "w": 390,
+   "h": 844,
+   "title": "17 · Téléphone : comptage"
+  },
+  "TelNumero.dc.html": {
+   "x": 3290,
+   "y": 1360,
+   "w": 390,
+   "h": 844,
+   "title": "18 · Téléphone : numéro de série"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Produits.dc.html",
+  "Fiche.dc.html",
+  "Achats.dc.html",
+  "Reception.dc.html",
+  "Mouvements.dc.html",
+  "Inventaire.dc.html",
+  "Numero.dc.html",
+  "Demarrage.dc.html",
+  "Plus.dc.html",
+  "TelAccueil.dc.html",
+  "TelAccueilTech.dc.html",
+  "TelProduit.dc.html",
+  "TelCharger.dc.html",
+  "TelRendre.dc.html",
+  "TelReception.dc.html",
+  "TelComptage.dc.html",
+  "TelNumero.dc.html"
+ ],
+ "notes": {
+  "titre": {
+   "x": 0,
+   "y": -300,
+   "text": "Stock — maquettes L5 · au bureau",
+   "kind": "title1",
+   "maxW": 15120
+  },
+  "tel": {
+   "x": 0,
+   "y": 1060,
+   "text": "Au téléphone",
+   "kind": "title1",
+   "maxW": 3680
+  }
+ },
+ "designSystems": []
+}
