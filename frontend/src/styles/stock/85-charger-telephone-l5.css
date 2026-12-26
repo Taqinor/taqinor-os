@@ -22,7 +22,7 @@
 .stock-l5 .st-cha__ligne { box-sizing: border-box; display: flex; align-items: center; min-height: 72px; padding: 0 16px; border-top: 1px solid rgba(12, 19, 53, 0.09); }
 .stock-l5 .st-cha__ligne:first-child { border-top: 0; }
 .stock-l5 .st-cha__nom { display: flex; flex: 1; flex-direction: column; justify-content: center; min-width: 0; min-height: 48px; margin-left: 8px; text-decoration: none; }
-.stock-l5 .st-cha__nom > strong { font-size: 15px; font-weight: 700; line-height: 18px; text-wrap: balance; color: var(--st-texte); }
+.stock-l5 .st-cha__nom > strong { font-size: 15px; font-weight: 700; line-height: 18px; color: var(--st-texte); }
 .stock-l5 .st-cha__nom > span { margin-top: 1px; font-size: 13px; line-height: 17px; color: var(--st-texte-3); }
 .stock-l5 .st-cha__nom > span.st-cha__manque { color: var(--st-manque); font-weight: 600; }
 .stock-l5 .st-cha__qte { flex: none; width: 64px; height: 48px; margin-left: 10px; padding: 0; border: 1.5px solid rgb(154 160 187); border-radius: 12px; background: var(--st-surface); font: 700 18px/45px var(--st-titre); letter-spacing: -0.01em; color: var(--st-texte); }
