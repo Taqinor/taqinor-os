@@ -676,10 +676,14 @@ describe('RelancesSuiviPage (PEM28 — prise en main)', () => {
   })
 
   it('le geste suivant s’ouvre sans son repère à l’écran, « Plus tard » replie', async () => {
-    servir(() => Promise.resolve({ data: moi.exemple }))
+    // K23 — le repère du geste suivant n'existe pas à l'écran (ancre retirée ou renommée) :
+    // même réponse que l'échantillon, seule l'ancre de ce geste est remplacée.
+    const sansRepere = JSON.parse(JSON.stringify(moi.exemple))
+    sansRepere.paliers.flatMap((p) => p.gestes).find((g) => g.cle === sansRepere.geste_suivant).ancre = 'geste-repere-retire'
+    servir(() => Promise.resolve({ data: sansRepere }))
     mount()
     const prise = await screen.findByRole('complementary', { name: 'Ma prise en main' })
-    const suivant = moi.exemple.paliers.flatMap((p) => p.gestes).find((g) => g.cle === moi.exemple.geste_suivant)
+    const suivant = sansRepere.paliers.flatMap((p) => p.gestes).find((g) => g.cle === sansRepere.geste_suivant)
     expect(document.querySelector(`[data-aide="${suivant.ancre}"]`)).toBeNull()
     fireEvent.click(within(prise).getByRole('link', { name: suivant.titre }))
     expect(post).toHaveBeenCalledWith('/onboarding/prise-en-main/ouvertures/', { cle: suivant.cle }, { suppressErrorToast: true })

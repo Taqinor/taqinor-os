@@ -766,12 +766,11 @@ export default function RelancesSuiviPage() {
     a_faire: 0, en_retard: 0, fait: 0, sautee: 0, annulee: 0,
   }
 
-<<<<<<< HEAD
   // PEM16 — la ligne de la file qui porte les ancres : la première à faire
   // qui offre Appeler et WhatsApp, à défaut la première à faire.
   const ouvertes = groupes.flatMap(([, liste]) => liste).filter((e) => e.statut === 'a_faire')
   const etapeAncree = (ouvertes.find((e) => e.canal !== 'email' && e.lead_telephone) ?? ouvertes[0])?.id
-=======
+
   // PEM28 — « N leads dans votre file » : ce qu'il reste à faire, la fiche
   // d'exemple à part. Dit seulement quand la file affichée est la sienne.
   let enTete = null
@@ -781,7 +780,6 @@ export default function RelancesSuiviPage() {
     const n = new Set(aFaire.filter((e) => !e.exemple).map((e) => e.lead)).size
     enTete = `${n} ${n > 1 ? 'leads' : 'lead'} dans votre file${aFaire.some((e) => e.exemple) ? ', plus votre fiche d’exemple' : ''}.`
   }
->>>>>>> lane/pem-k
 
   return (
     <div className={carte ? 'page xl:relative xl:!max-w-[1616px] xl:min-h-[calc(100dvh-7rem)] xl:pr-[416px]' : 'page'}>
