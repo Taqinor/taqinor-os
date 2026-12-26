@@ -268,6 +268,8 @@ class MouvementStockViewSet(IdempotentCreateMixin, CompanyScopedModelViewSet):  
         # CI #997 fuzz (3) — un compteur (produit, casier) qui déborderait sa
         # colonne : 409 nommé (l'état s'oppose), jamais un 500.
         with debordement_compteur_en_409():
+            from apps.installations.promesse_du_magasin import verrouiller_le_chantier
+            verrouiller_le_chantier(donnees.get('installation'))  # avant l'article
             produit = (Produit.objects.select_for_update()
                        .get(pk=produit.pk))
             qte_avant = produit.quantite_stock

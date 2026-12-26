@@ -30,6 +30,22 @@ def _chantiers_du_lecteur(company, chantier_ids, user):
     return set(mes_chantiers(qs, user).values_list('pk', flat=True))
 
 
+def besoins_du_chantier(installation, produit_ids):
+    """``{produit_id: (encore promis, déjà posé ou sorti)}`` des articles de
+    ``produit_ids`` que ce chantier demande : sa promesse, en cours ou soldée.
+    Un article libéré ou jamais promis n'y est pas. Requêtes en nombre fixe."""
+    from .carte_chantier import _deja_sorties_en_lot
+    from .models import StockReservation
+    promesses = list(StockReservation.objects.filter(
+        installation=installation, produit_id__in=list(produit_ids), active=True,
+    ).values_list('produit_id', 'quantite', 'consomme'))
+    if not promesses:
+        return {}
+    sortis = _deja_sorties_en_lot([installation], {installation.pk: [p for p, _q, _c in promesses]})[installation.pk]
+    return {produit: (0 if consomme else quantite, sortis.get(produit, 0))
+            for produit, quantite, consomme in promesses}
+
+
 def promesses_du_produit(company, produit_id, user=None):
     """Une ligne par chantier qui attend cet article : nom, ville, quantité,
     date de pose retenue, équipe. La pose la plus proche d'abord."""

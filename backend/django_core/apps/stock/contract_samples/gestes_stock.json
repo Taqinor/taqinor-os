@@ -115,6 +115,22 @@
       }
     ]
   },
+  "exemple_409_depassement_du_besoin": {
+    "detail": "1 article dépasse ce que le chantier demande.",
+    "code": "depassement",
+    "lignes": [
+      {
+        "produit_id": 9,
+        "nom": "Onduleur réseau Huawei 6 kW",
+        "nom_court": "Huawei 6 kW",
+        "demande": 1,
+        "au_lieu": 9,
+        "disponible": 0,
+        "promis_a": [],
+        "message": "Déjà chargé pour ce chantier : 1 sur 1."
+      }
+    ]
+  },
   "exemple_409_chantier_requis": {
     "detail": "Ce matériel a été chargé pour plusieurs chantiers : dites lequel.",
     "code": "chantier_requis",
@@ -166,7 +182,7 @@
       ]
      },
      "reponse_201": "`{mouvements: [forme `exemple` de sortie_pour_un_chantier.json], a_verifier: nombre de points à vérifier créés}`",
-     "regle": "Droit `stock_magasin`. Tout ou rien, en-tête `Idempotency-Key`. `source` vide = le dépôt principal. Un article répété est cumulé en un seul mouvement. Au-delà du libre : un seul 409 `depassement` qui liste tous les articles en cause ; rien n'est écrit."
+     "regle": "Droit `stock_magasin`. Tout ou rien, en-tête `Idempotency-Key`. `source` vide = le dépôt principal. Un article répété est cumulé en un seul mouvement. Au-delà du libre, ou du besoin du chantier (`exemple_409_depassement_du_besoin`, même règle pour `charger/`) : un seul 409 `depassement` qui liste tous les articles en cause ; rien n'est écrit."
     },
     "liste": {
       "endpoint": "GET /api/django/stock/gestes/",

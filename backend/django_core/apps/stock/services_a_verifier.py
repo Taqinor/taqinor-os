@@ -23,8 +23,10 @@ class Depassement(APIException):
     def __init__(self, lignes):
         n = len(lignes)
         sujet = '1 article dépasse' if n == 1 else f'{n} articles dépassent'
-        super().__init__(f'{sujet} ce qui est libre.', code='depassement')
-        self.detail = {'detail': f'{sujet} ce qui est libre.', 'code': 'depassement', 'lignes': lignes}
+        demande = all(isinstance(ligne, LigneAuDelaDuBesoin) for ligne in lignes)
+        phrase = f'{sujet} {"ce que le chantier demande" if demande else "ce qui est libre"}.'
+        super().__init__(phrase, code='depassement')
+        self.detail = {'detail': phrase, 'code': 'depassement', 'lignes': lignes}
 
 
 def inscrire_point(*, company, type, message, produit, quantite, user, emplacement=None,
@@ -55,6 +57,7 @@ def depassements(company, demandes, emplacement=None, installation=None, lecteur
     deja = _deja_charge_ailleurs(company, installation, emplacement)
     pour_les_autres = charge_pour_les_autres(company, demandes, emplacement, installation)
     sans_promesse = charge_sans_promesse(company, demandes, installation)
+    hors_besoin = _au_dela_du_besoin(company, demandes, emplacement, installation)
     lignes = []
     for produit, demande in demandes.items():
         mots = quantites(produit)
@@ -63,17 +66,58 @@ def depassements(company, demandes, emplacement=None, installation=None, lecteur
         libre = max(mots.disponible + propres.get(produit.pk, 0) - deja.get(produit.pk, 0)
                     - sans_promesse.get(produit.pk, 0), 0)
         a_prendre = max(au_lieu - sum(autres.values()), 0)
-        if demande <= min(libre, a_prendre):
+        libre_ici = demande <= min(libre, a_prendre)
+        besoin = hors_besoin.get(produit.pk)
+        if libre_ici and besoin is None:
             continue
         promis_a = _promis_aux_autres(company, produit, installation, lecteur)
         phrase = _phrase(demande, au_lieu, libre, emplacement, promis_a)
         if autres and demande > a_prendre:
             phrase = (f'« {emplacement.nom} » en compte {au_lieu}, '
                       f'dont {dont_charges_pour(company, autres, lecteur)}.')
-        lignes.append({
+        ligne = {
             'produit_id': produit.pk, 'nom': produit.nom, 'demande': demande, 'au_lieu': au_lieu,
-            'disponible': min(libre, a_prendre) if autres else libre, 'promis_a': promis_a, 'message': phrase})
+            'disponible': min(libre, a_prendre) if autres else libre, 'promis_a': promis_a, 'message': phrase}
+        if besoin is not None:
+            reste, deja_dit = besoin
+            ligne = LigneAuDelaDuBesoin(ligne, disponible=min(ligne['disponible'], reste),
+                                        message=deja_dit if libre_ici else f'{deja_dit} {phrase}')
+        lignes.append(ligne)
     return poser_noms_courts(company, lignes)
+
+
+class LigneAuDelaDuBesoin(dict):
+    """Une ligne de dépassement du besoin du chantier : même forme servie."""
+
+
+def _au_dela_du_besoin(company, demandes, emplacement, installation):
+    """``{article: (ce que le chantier peut encore prendre, la phrase)}`` des
+    articles de son besoin que ce geste ferait dépasser : encore en camionnette
+    hors du lieu de départ, plus posé ou sorti, plus la demande."""
+    if installation is None:
+        return {}
+    from apps.installations.selectors_promesses import besoins_du_chantier
+    from .bilan_chantier import bilans
+    besoins = besoins_du_chantier(installation, [produit.pk for produit in demandes])
+    if not besoins:
+        return {}
+    charges = {}
+    for ligne in bilans(company, [installation])[installation.pk]:
+        if emplacement is None or ligne['emplacement'].pk != emplacement.pk:
+            charges[ligne['produit'].pk] = charges.get(ligne['produit'].pk, 0) + ligne['a_rendre']
+    trop = {}
+    for produit, demande in demandes.items():
+        if produit.pk not in besoins:
+            continue
+        promis, sorti = besoins[produit.pk]
+        charge = charges.get(produit.pk, 0)
+        if charge + demande <= promis:
+            continue
+        verbe = 'chargé ou sorti' if sorti else 'chargé'
+        phrase = (f'Déjà {verbe} pour ce chantier : {charge + sorti} sur {promis + sorti}.' if charge + sorti
+                  else f'Ce chantier n’en demande que {promis}.')
+        trop[produit.pk] = (max(promis - charge, 0), phrase)
+    return trop
 
 
 def _deja_charge_ailleurs(company, installation, emplacement):
