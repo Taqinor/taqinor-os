@@ -25,3 +25,25 @@ Serveur simulé d'après `services_comptage.py` (branche `claude/l5-stock-lot1`)
 - « 12,5 » est refusé (« Un nombre entier seulement ») et le bouton reste éteint.
 - Hors ligne : le compte est gardé, puis rejoué avec la même clé.
 - 60 lignes à 360 px : aucun débordement de côté.
+
+## Relecture 2 : PROCHE
+
+Tête b6102570ff, port 5310, vrai Chromium, planche recapturée et mesurée des deux côtés à 390 × 844. Serveur toujours simulé.
+
+**Visuel.** Code « B3 » à 22 px et « vous recomptez » : corrigés. Plus aucun écart mesuré au-dessus de 2 px. Reste : les vignettes de la liste « Ensuite » (`dessin/genreArticle.js`, socle commun).
+
+| Défaut 1re relecture | Verdict | Preuve |
+|---|---|---|
+| 1. « Garder 4 » puis bouton doré | corrigé | la case prend 4, « Le nombre tombe juste », « Continuer » ; 1 seul PATCH, base 4, Karim |
+| 2. Deux corrections hors ligne | corrigé | 1 seul geste, 1 clé, valeur 5, 409 au retour ; base 4 (8 essais sur 8) |
+| 3. Conflit reçu après coup | **pas corrigé** | voir A |
+| 4. Nouvelle feuille vide | corrigé | 1 POST, 12 articles ; double appui : 1 POST ; réponse perdue : 2 POST, même clé ; 409 : « Reprendre ce comptage » ouvre `?comptage=9` ; feuille sans ligne : le dit et n'ouvre rien |
+| 5. Nom long | corrigé | 98 caractères à 360 px : trois lignes puis points, rien ne se touche |
+| 6. En-tête à 360 px | partiel | corrigé sans refus (texte jusqu'à 224, bouton à 232). Avec un refus : voir B |
+| 7. Unité au mètre | corrigé | « 1 m de plus », « Le système en attendait 3 m » |
+
+60 lignes à 360 px : aucun débordement, le bouton doré reste atteignable.
+
+### Défauts restants
+- **A. BLOQUANT. Le conflit après coup ne pose pas la question.** 3 hors ligne, Karim compte 4, retour du réseau : « Refusé… Réessayer / Abandonner », sans « Garder 4 / Prendre 3 » (attendu 20 s). « Réessayer » renvoie la même chose et reçoit encore 409. Rouvrir l'article affiche « gardé, à envoyer », ce qui est faux. Après rechargement, la question vient et ses deux boutons marchent. Cause : `file.js::suiviDe` ne contient que les clés ; un geste gardé puis refusé garde la même, la feuille n'est pas relue. Correction : mettre l'état (gardé ou refusé) dans la chaîne.
+- **B. Refus illisible dans l'en-tête, à 390 px.** « Finir plus tard » (x 262 à 374, y 71 à 119) couvre le titre (jusqu'à 319) et la raison du refus, qui sort aussi de l'écran (392 pour 390). On ne lit ni l'article ni la raison. Correction : sortir le cadre des refus de la ligne du bouton.

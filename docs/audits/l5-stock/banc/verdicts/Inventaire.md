@@ -33,3 +33,27 @@ Serveur simulé d'après `services_comptage.py` (branche `claude/l5-stock-lot1`)
 - Magasinier : pas de bouton Appliquer, « Un administrateur applique les écarts. ».
 - Conflit : le 409 simulé porte bien `quantite_en_base` et `quantite_saisie` ; « Prendre 3 » renvoie le `compte_le` montré.
 - Pannes de la feuille, des lieux, des produits et des mouvements : aucune erreur de page.
+
+## Relecture 2 : PROCHE
+
+Tête b6102570ff, port 5310, vrai Chromium, planche recapturée et mesurée des deux côtés à 1440 × 900. Serveur toujours simulé.
+
+**Visuel.** Codes B1 à B5 : 14 px, corrigé. Plus aucun écart mesuré au-dessus de 2 px. Reste côté écran : vignettes des disjoncteurs, du parafoudre, du sectionneur et des compteurs d'énergie (coffret ou boîte générique, `dessin/genreArticle.js`, socle commun). Légende du bouton doré : noms courts servis, plus longs que la planche. Écarts dus au serveur : inchangés.
+
+| Défaut 1re relecture | Verdict | Preuve |
+|---|---|---|
+| 1. Nouvelle feuille vide | corrigé | 1 POST avec `avec_les_articles`, feuille de 12 lignes. Double clic : 1 POST. Réponse perdue puis second appui : 2 POST, même clé. 409 : « Reprendre ce comptage » ouvre `?comptage=9`, l'id relu dans `lieux/`. Feuille sans ligne : « le comptage n'est pas ouvert » |
+| 2. « 12,5 » devient 125 | corrigé | « 12,5 », « -3 », « 1e3 », « abc » restent affichés, « Un nombre entier seulement », 0 envoi |
+| 3. Écart dit « aucun » hors ligne | corrigé | « 3, à calculer, au retour du réseau, Gardé, à envoyer », identique après rechargement ; au retour, 1 PATCH, 1 clé |
+| 4. Appliquer hors ligne | corrigé | « Connexion perdue… », 2 raisons gardées. Second et troisième appuis : 3 POST de la page, 1 seule clé, 2 reçus. Double clic : 1 POST |
+| 5. 1180 × 820 | corrigé | tableau 708 px dans 708 px, colonnes Écart et État visibles |
+| 6. 60 lignes | corrigé | « 45 sur 60 comptés » et le bouton restent visibles à 1180 et 1440 |
+| 7. Unité au mètre | corrigé | « attendu 9 m, compté 8 m, il en manque 1 m » |
+| 8. Plus de 200 articles | corrigé | pages 1 et 2 lues par 200, l'article de la page 2 a sa case |
+| 9. Recompter au bureau | corrigé, mais défaut A | bouton « Recompter » sur le nombre compté |
+
+### Défauts restants
+- **A. BLOQUANT, nouveau. « Garder 9 » puis un clic écrase le compte de l'autre.** Omar recompte le variateur et tape 5, Karim a compté 9 : 409, question posée, « Garder 9 ». La case reste ouverte avec 5. Un clic dedans puis dehors envoie 5 avec le nouveau `compte_le_lu` : 200, base = 5, Omar, sans question. Deux PATCH, clé 1810b1b4. Cause : `Feuille.jsx`, « Garder » appelle `garderLAutre` sans `fermer(ligne.id)`, et `onBlur` renvoie la frappe. Correction : fermer la case de la ligne au moment de « Garder ».
+- **B. BLOQUANT. Un compte refusé après coup reste dit « Gardé, à envoyer ».** 3 saisi hors ligne, Karim compte 4, le réseau revient : 409. L'écran du bureau ne montre ni refus ni question (attendu 8 s). Elle vient seulement après un rechargement ou un autre compte enregistré. Rien n'est écrasé, mais l'écran affirme un faux état. Cause : `file.js::suiviDe` ne contient que les clés ; un geste qui passe de `gardes` à `refuses` garde la même, donc `useComptage` ne relit pas. Correction : mettre l'état (gardé ou refusé) dans la chaîne.
+
+Remarque : un nom de personne très long est coupé sans points dans la colonne État.
