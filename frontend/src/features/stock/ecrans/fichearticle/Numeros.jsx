@@ -22,14 +22,8 @@ export default function Numeros({ produit, lecture, promis }) {
   const { donnees, erreur, chargement, relire } = lecture
   const libresDits = (donnees ?? []).filter((s) => s.statut === 'en_stock').map((s) => s.numero_serie).join('\n')
   const rendus = useLecture(useMemo(() => (libresDits ? () => lireRendus(libresDits.split('\n'), produit.id) : null), [libresDits, produit.id])).donnees
-  if (!produit.suivi_serie && !donnees?.length) {
-    return (
-      <section className="sfi-carte sfi-numeros" aria-label="Numéros de série">
-        <header><h2>Numéros de série</h2></header>
-        <p className="st-etat">Cet article n&apos;est pas suivi par numéro de série.</p>
-      </section>
-    )
-  }
+  // Sans suivi par numéro, le bloc disparaît et « Promis à » s'allonge.
+  if (!produit.suivi_serie && !donnees?.length) return null
   const series = donnees ?? []
   const carte = promisParNumero(promis)
   const filtre = PASTILLES.find(([cle]) => cle === choix)[2]
@@ -99,7 +93,9 @@ function Compte({ produit, series, carte, promis }) {
   return (
     <p className="sfi-compte" data-juste={juste || undefined}>
       <strong>
-        {quantite(stock)} en stock, {compte(presents.length, 'numéro')} : {juste ? 'le compte est juste.' : 'le compte ne tombe pas juste.'}
+        {!juste && presents.length < stock
+          ? `${quantite(stock)} en stock, ${compte(presents.length, 'numéro')} ${presents.length < 2 ? 'connu' : 'connus'} : ${quantite(stock - presents.length)} à relever.`
+          : <>{quantite(stock)} en stock, {compte(presents.length, 'numéro')} : {juste ? 'le compte est juste.' : 'le compte ne tombe pas juste.'}</>}
       </strong>
       <span>
         {compte(libres, 'numéro libre', 'numéros libres')}

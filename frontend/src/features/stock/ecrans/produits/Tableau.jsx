@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import Icone from '../../dessin/Icone'
 import Vignette from '../../dessin/Vignette'
 import { EtatArticle, EtatLecture } from '../../commun/Pieces'
-import { libre, quantite, uniteDe } from '../../commun/mots'
+import { libre, lieu as lieuDit, quantite, uniteDe } from '../../commun/mots'
 import { TRI_PAR_URGENCE, etatDe, nombre, ou } from './regles'
 
 const COLONNES = [
@@ -28,16 +28,26 @@ function EnTete({ colonne, ordre, trier, avecEtats }) {
           {colonne.libelle}
           {actif ? <span className={ordre && !ordre.startsWith('-') ? 'pr-monte' : ''}><Icone nom="bas" taille={14} /></span> : null}
         </button>
-      ) : <span>{colonne.libelle}</span>}
+      ) : <span data-lieu={colonne.lieu}>{colonne.libelle}</span>}
     </div>
   )
 }
 
-const Chiffre = ({ cle, valeur, unite }) => (
-  <div role="cell" className={`pr-col pr-col--${cle}`}><span data-zero={nombre(valeur) === 0 || undefined}>{quantite(valeur, nombre(valeur) === 0 ? '' : unite)}</span></div>
+const Chiffre = ({ cle, valeur, unite, children }) => (
+  <div role="cell" className={`pr-col pr-col--${cle}`}><span data-zero={nombre(valeur) === 0 || undefined}>{quantite(valeur, nombre(valeur) === 0 ? '' : unite)}</span>{children}</div>
 )
 
-function Ligne({ p, camionnettes, choisie, cochee, choisir, cocher }) {
+/* Un lieu choisi : la colonne dit ce qu'il contient, le total dessous. Le serveur retire les lignes à zéro. */
+function Stock({ p, lieuChoisi }) {
+  const total = <Chiffre cle="stock" valeur={p.quantite_stock} unite={uniteDe(p)} />
+  if (!lieuChoisi || !p.stock_par_emplacement) return total
+  const ici = p.stock_par_emplacement.find((e) => e.emplacement_id === lieuChoisi.id)?.quantite ?? 0
+  return <Chiffre cle="stock" valeur={ici} unite={uniteDe(p)}><small>total {quantite(p.quantite_stock, uniteDe(p))}</small></Chiffre>
+}
+
+const titreLieu = (l) => (l.est_camionnette ? `Dans la ${l.nom[0].toLowerCase()}${l.nom.slice(1)}` : lieuDit(l.nom))
+
+function Ligne({ p, lieuChoisi, camionnettes, choisie, cochee, choisir, cocher }) {
   const { disponible: dispo, manque } = libre(p.quantite_disponible)
   const seuil = nombre(p.seuil_alerte)
   const etat = etatDe(p)
@@ -52,7 +62,7 @@ function Ligne({ p, camionnettes, choisie, cochee, choisir, cocher }) {
         <Link to={`/stock/produits/${p.id}`} title={p.nom} onClick={(e) => e.stopPropagation()}><span>{p.nom}</span><small>{p.sku}</small></Link>
       </div>
       <div role="cell" className="pr-col pr-col--ou">{places[0] ? <span>{places[0]}</span> : null}{places[1] ? <small title={detail ?? undefined}>{places[1]}</small> : null}</div>
-      <Chiffre cle="stock" valeur={p.quantite_stock} unite={uniteDe(p)} />
+      <Stock p={p} lieuChoisi={lieuChoisi} />
       <Chiffre cle="promis" valeur={p.quantite_reservee} unite={uniteDe(p)} />
       <div role="cell" className="pr-col pr-col--dispo">
         {dispo === null ? null : <strong data-manque={manque > 0 || undefined}>{quantite(dispo, uniteDe(p))}</strong>}
@@ -67,7 +77,7 @@ function Ligne({ p, camionnettes, choisie, cochee, choisir, cocher }) {
   )
 }
 
-export default function Tableau({ liste, choisi, choisir, coches, cocher, cocherTout, camionnettes, ordre, trier, serre, filtree, pied }) {
+export default function Tableau({ liste, choisi, choisir, coches, cocher, cocherTout, camionnettes, ordre, trier, serre, filtree, pied, lieuChoisi }) {
   const avecEtats = liste.lignes.some((p) => p.etat_stock)
   const tout = liste.lignes.length > 0 && liste.lignes.every((p) => coches.has(p.id))
   const bas = (e) => { const b = e.currentTarget; if (b.scrollHeight - b.scrollTop - b.clientHeight < 200) liste.suite() }
@@ -77,12 +87,12 @@ export default function Tableau({ liste, choisi, choisir, coches, cocher, cocher
         <div role="row" className="pr-tete">
           <label className="pr-case"><input type="checkbox" aria-label="Cocher tous les articles" checked={tout} onChange={() => cocherTout(!tout)} /></label>
           <div className="pr-col pr-col--vignette" />
-          {COLONNES.map((c) => <EnTete key={c.cle} colonne={c} ordre={ordre || (TRI_PAR_URGENCE ? '' : 'nom')} trier={trier} avecEtats={avecEtats} />)}
+          {COLONNES.map((c) => (c.cle === 'stock' && lieuChoisi ? { cle: c.cle, libelle: titreLieu(lieuChoisi), lieu: true } : c)).map((c) => <EnTete key={c.cle} colonne={c} ordre={ordre || (TRI_PAR_URGENCE ? '' : 'nom')} trier={trier} avecEtats={avecEtats} />)}
         </div>
         <EtatLecture chargement={liste.chargement} erreur={liste.lignes.length ? null : liste.erreur} relire={liste.relire}
           vide={liste.lignes.length ? null : filtree ? 'Aucun article pour ce filtre.' : "Aucun article pour l'instant."} />
         {liste.lignes.map((p) => (
-          <Ligne key={p.id} p={p} camionnettes={camionnettes} choisie={p.id === choisi} cochee={coches.has(p.id)} choisir={choisir} cocher={cocher} />
+          <Ligne key={p.id} p={p} lieuChoisi={lieuChoisi} camionnettes={camionnettes} choisie={p.id === choisi} cochee={coches.has(p.id)} choisir={choisir} cocher={cocher} />
         ))}
       </div>
       {liste.erreur && liste.lignes.length ? (

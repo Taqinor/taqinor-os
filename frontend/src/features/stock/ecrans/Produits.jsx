@@ -60,6 +60,8 @@ function Ecran() {
   const compteurs = useLecture(lectures.compteurs)
   const categories = useLecture(lireCategories)
   const lieux = useLecture(lectures.lieux).donnees ?? []
+  // Le premier comptage, tant qu'il n'est pas fini (`null` pour qui n'y a pas droit).
+  const comptage = useLecture(lectures.aujourdhui).donnees?.comptage_initial
   const camionnettes = new Set(lieux.filter((l) => l.est_camionnette).map((l) => l.id))
   const chiffres = compteurs.donnees
 
@@ -143,7 +145,8 @@ function Ecran() {
 
   return (
     <div className="pr">
-      <SousTitre>{[total === null ? null : `${quantite(total)} article${total > 1 ? 's' : ''} suivi${total > 1 ? 's' : ''}`, heure].filter(Boolean).join(' · ')}</SousTitre>
+      <SousTitre>{[total === null ? null : `${quantite(total)} article${total > 1 ? 's' : ''} suivi${total > 1 ? 's' : ''}`,
+        comptage && !comptage.fini ? `${quantite(comptage.comptes)} articles comptés sur ${quantite(comptage.total)}` : null, heure].filter(Boolean).join(' · ')}</SousTitre>
       {peutCreer ? (
         <ActionBandeau>
           <button type="button" className="st-bouton st-bouton--nuit" onClick={() => setNouveau(true)}>
@@ -187,7 +190,7 @@ function Ecran() {
       ) : null}
       <div className="pr-corps">
         <Tableau liste={liste} choisi={choisi?.id} choisir={setChoix} coches={coches} cocher={cocher} cocherTout={cocherTout} camionnettes={camionnettes}
-          ordre={ordre} trier={setOrdre} serre={serre} filtree={Object.keys(params).some((cle) => cle !== 'ordering')} pied={barre} />
+          ordre={ordre} trier={setOrdre} serre={serre} filtree={Object.keys(params).some((cle) => cle !== 'ordering')} pied={barre} lieuChoisi={lieuChoisi} />
         {choisi ? <Panneau p={choisi} camionnettes={camionnettes} droits={droits} or={!orBarre} /> : <aside className="pr-panneau pr-panneau--vide" />}
       </div>
       {nouveau ? <ProduitForm onClose={() => setNouveau(false)} onSaved={() => { liste.relire(); compteurs.relire() }} /> : null}

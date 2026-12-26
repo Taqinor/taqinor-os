@@ -119,3 +119,9 @@
   .stock-l5 .pr-nuit { min-height: 80px; }
   .stock-l5 .pr-promis li { height: 30px; }
 }
+/* ASTK331 — un lieu choisi : le total sous la quantité du lieu ; « Demander au bureau » reste dans le panneau. */
+.stock-l5 .pr-col--stock small { font-size: 12px; line-height: 16px; color: var(--st-texte-3); }
+.stock-l5 .st-bureau { display: flex; flex-direction: column; }
+.stock-l5 .st-bureau .st-demander { margin-top: 0; }
+/* Le nom du lieu passe à la ligne sans élargir sa colonne. */
+.stock-l5 .pr-tete span[data-lieu] { width: 0; min-width: 100%; white-space: normal; line-height: 14px; text-align: right; }
