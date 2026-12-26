@@ -676,7 +676,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
     def choisir_kit(self, request, pk=None):
         """F5 — sélectionne (ou retire) le kit d'outillage de la préparation et
         resynchronise les lignes outils. Corps : {"kit": <id|null>}."""
-        from apps.outillage.models import KitOutillage
+        from apps.outillage.selectors import kit_de
         interv = self.get_object()
         prep = field_services.ensure_preparation(interv)
         # api-fuzz-full 27/10 : `kit` OBLIGATOIRE et nullable (null = retirer le
@@ -685,8 +685,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         if kit_id is None:
             prep.kit = None
         else:
-            kit = KitOutillage.objects.filter(
-                id=oa.id_ou_none(kit_id), company=interv.company).first()
+            kit = kit_de(interv.company_id, oa.id_ou_none(kit_id))
             if kit is None:
                 return Response({'kit': 'Kit inconnu.'},
                                 status=oa.statut_inconnu(kit_id))
@@ -1956,16 +1955,13 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
             return {}
         # ACHT72 — lit les outils réellement SORTIS (statut « En
         # intervention ») que CETTE intervention n'a pas elle-même chargés.
-        from apps.outillage.models import Outillage
+        from apps.outillage.selectors import outils_sortis
         from ..models import PreparationOutilLigne
         ids = list(outil_ids)
         sortis_ici = set(PreparationOutilLigne.objects.filter(
             preparation__intervention=interv, coche=True, outil_id__in=ids
         ).values_list('outil_id', flat=True))
-        sortis = list(Outillage.objects.filter(
-            company=interv.company, id__in=ids,
-            statut=Outillage.Statut.EN_INTERVENTION,
-        ).exclude(id__in=sortis_ici).values_list('id', flat=True))
+        sortis = outils_sortis(interv.company_id, ids, sauf=sortis_ici)
         if not sortis:
             return {}
         par_qui = {}
@@ -2049,7 +2045,8 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         """F17 — confirme le retour d'outillage à la clôture : met à jour le
         statut + l'emplacement de chaque outil rendu (Disponible) et signale les
         non rendus (statut maintenu « En intervention »)."""
-        from apps.outillage.models import Outillage
+        from apps.outillage.selectors import est_sorti
+        from apps.outillage.services import garder_sorti, remettre_outil
         interv = self.get_object()
         self._tool_return_response(interv)
         retours = list(interv.tool_returns.select_related('outil').all())
@@ -2068,17 +2065,12 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                 continue
             # ACHT72 — ne traite QUE les outils sortis par CETTE intervention :
             # jamais un outil non chargé, Perdu, En réparation ou disponible.
-            if (outil.id not in charges
-                    or outil.statut != Outillage.Statut.EN_INTERVENTION):
+            if outil.id not in charges or not est_sorti(outil):
                 continue
             if tr.rendu:
-                outil.statut = Outillage.Statut.DISPONIBLE
-                if tr.emplacement_retour_id:
-                    outil.emplacement = tr.emplacement_retour
-                outil.save(update_fields=['statut', 'emplacement'])
+                remettre_outil(outil, tr.emplacement_retour or outil.emplacement)
             else:
-                outil.statut = Outillage.Statut.EN_INTERVENTION
-                outil.save(update_fields=['statut'])
+                garder_sorti(outil)
                 non_rendus.append(outil.nom)
             tr.confirme_par = request.user
             tr.confirme_le = timezone.now()

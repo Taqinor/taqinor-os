@@ -92,10 +92,8 @@ class ReceptionNonFactureeViewSet(oa.JsonOnlyMixin, CompanyScopedModelViewSet):
             if isinstance(facture_id, bool) or not str(facture_id).isdigit():
                 return Response({'facture': 'Identifiant entier attendu.'},
                                 status=status.HTTP_400_BAD_REQUEST)
-            from django.apps import apps as django_apps
-            facture_model = django_apps.get_model('achats', 'FactureFournisseur')
-            facture = facture_model.objects.filter(
-                id=facture_id, company=request.user.company).first()
+            from apps.achats.selectors import facture_fournisseur_de
+            facture = facture_fournisseur_de(request.user.company, facture_id)
             if facture is None:
                 return Response(
                     {'facture': 'Facture inconnue pour cette société.'},
