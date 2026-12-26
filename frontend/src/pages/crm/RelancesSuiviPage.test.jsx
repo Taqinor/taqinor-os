@@ -654,6 +654,25 @@ describe('RelancesSuiviPage (PEM28 — prise en main)', () => {
   beforeEach(() => { sessionStorage.clear(); crmApi.getRelanceEtapesSuivi.mockResolvedValue(file()) })
   afterEach(() => { lecture.mockRestore(); post.mockRestore() })
 
+  it('ouvrir la file par le menu ou l’adresse coche le geste : une écriture, puis une relecture', async () => {
+    window.dispatchEvent(new Event('taqinor:auth-logout')) // une nouvelle session
+    const aFaire = JSON.parse(JSON.stringify(moi.exemple))
+    Object.assign(aFaire.paliers[0].gestes[0], { etat: 'a_faire', fait_le: null })
+    expect(aFaire.paliers[0].gestes[0].cle).toBe('ouvrir_file_du_jour')
+    servir(() => Promise.resolve({ data: aFaire }))
+    const ouvertures = () => post.mock.calls.filter(([url]) => url.endsWith('/ouvertures/'))
+    const lectures = () => lecture.mock.calls.filter(([url]) => url === MOI)
+    const { unmount } = mount()
+    await waitFor(() => expect(lectures()).toHaveLength(2))
+    expect(ouvertures()).toEqual([[
+      '/onboarding/prise-en-main/ouvertures/', { cle: 'ouvrir_file_du_jour' }, { suppressErrorToast: true }]])
+    unmount()
+    mount()
+    await screen.findByRole('complementary', { name: 'Ma prise en main' })
+    await new Promise((r) => setTimeout(r, 100))
+    expect(ouvertures()).toHaveLength(1)
+  })
+
   it('la fiche d’exemple est la première ligne et n’entre pas dans le compte', async () => {
     servir(() => Promise.resolve({ data: moi.exemple }))
     mount()
@@ -696,6 +715,7 @@ describe('RelancesSuiviPage (PEM28 — prise en main)', () => {
       await waitFor(() => expect(lecture).toHaveBeenCalledWith(MOI, { suppressErrorToast: true }))
       await new Promise((r) => setTimeout(r, 0))
       expect(carte()).not.toBeInTheDocument()
+      expect(post).not.toHaveBeenCalled()
       // Les identifiants générés par React changent d'un montage à l'autre.
       rendus.push(container.innerHTML.replace(/(id|aria-controls|aria-labelledby)="[^"]*"/g, ''))
       unmount()

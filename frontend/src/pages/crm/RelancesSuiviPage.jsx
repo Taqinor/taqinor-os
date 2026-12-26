@@ -582,7 +582,7 @@ export default function RelancesSuiviPage() {
   const currentUserId = useSelector((s) => s.auth.user?.id)
   const prenom = useSelector((s) => s.auth.user?.first_name)
   // PEM28 — `null` sans accord, ou fonction éteinte (aucune lecture) : l'écran reste alors exactement le même.
-  const priseEnMain = usePriseEnMain(useModuleActif('prise_en_main') ? undefined : null)
+  const priseEnMain = usePriseEnMain(useModuleActif('prise_en_main') ? undefined : null, 'ouvrir_file_du_jour')
   const [carteFermee, setCarteFermee] = useState(false)
   const carte = priseEnMain && !carteFermee && !priseEnMainFermee(currentUserId)
   const [onglet, setOnglet] = useState('aujourdhui')

@@ -165,11 +165,12 @@ function LigneExemple() {
  * @param {'bureau'|'journee'|'paliers'} [variante] défaut : selon la taille d'écran
  * @param {() => Promise<object>} [lire] source des données (stable)
  * @param {object} [donnees] réponse « moi » que l'hôte a DÉJÀ lue : la carte ne la relit pas
+ * @param {string} [ecran] clé du geste que prouve l'ouverture de l'écran hôte
  * @param {Date} [maintenant] « aujourd'hui »
  * @param {() => void} [onFermer] prévient l'hôte quand la croix ferme la carte
  */
-export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues, maintenant = new Date(), onFermer, className = '' }) {
-  const relues = usePriseEnMain(lues ? null : lire)
+export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues, ecran, maintenant = new Date(), onFermer, className = '' }) {
+  const relues = usePriseEnMain(lues ? null : lire, ecran)
   const donnees = lues ?? relues
   const telephone = useEstTelephone()
   const [repliChoisi, setRepliChoisi] = useState(null)
