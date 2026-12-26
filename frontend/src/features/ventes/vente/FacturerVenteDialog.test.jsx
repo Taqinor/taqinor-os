@@ -390,7 +390,9 @@ describe('ATOT60 — avoir de révision à confirmer', () => {
     const reponse = documentContrat('ventes', 'devis_confirmer_avoir_revision').reponse_200
     ventesApi.confirmerAvoirRevision.mockResolvedValue({ data: reponse })
     const { vente, onRafraichir } = await monterPanneau('exemple_avoir_a_confirmer')
-    expect(document.body.textContent).toContain(vente.raison_bloquee)
+    // Le serveur écrit le montant avec des espaces insécables (U+202F, U+00A0) : on compare la phrase telle
+    // que servie, sans la réduction d'espaces de Testing Library (elle ne réduit que le texte du DOM).
+    expect(screen.getByText(vente.raison_bloquee, { normalizer: (t) => t })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Confirmer l.avoir/ }))
     // La boîte dit le montant et la facture ; la réussite nomme l'avoir émis.
     const boite = await screen.findByRole('alertdialog')

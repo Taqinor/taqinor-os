@@ -212,7 +212,6 @@
   font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
 }
 .chantiers-v2 .ch-reception__bouton--picto { display: flex; align-items: center; gap: 8px; }
-.chantiers-v2 .ch-reception__dicter { width: auto; height: 48px; justify-content: center; }
 .chantiers-v2 .ch-reception__bouton--picto[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--ch-ok); }
 /* ACHT1528 — « Retirer » : geste rare, discret à côté de « Lever » ; réserve retirée : estompée. */
 .chantiers-v2 .ch-reception__bouton--discret { padding: 0 10px; background: none; color: var(--ch-texte-2); text-decoration: underline; }

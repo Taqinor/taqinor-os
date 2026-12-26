@@ -18,10 +18,9 @@ import { getSpeechRecognition, isDictationSupported } from '../ui/DictationButto
    absent), lang 'fr-FR', interimResults ; à chaque résultat FINAL, appelle
    `onTexte(texte)` — l'appelant décide comment l'ajouter à son champ (jamais
    modifié ici directement). JAMAIS deux boutons micro sur un même champ
-   (cf. EZ15) : ce composant sert les champs qui n'ont pas déjà `DictationButton`.
-   `texte` : les deux mots écrits à côté du micro, au repos et pendant l'écoute (sinon le picto seul). */
+   (cf. EZ15) : ce composant sert les champs qui n'ont pas déjà `DictationButton`. */
 export default function MicDicteeButton({
-  onTexte, lang = 'fr-FR', label = 'Dicter', disabled = false, className, texte,
+  onTexte, lang = 'fr-FR', label = 'Dicter', disabled = false, className,
 }) {
   const [ecoute, setEcoute] = useState(false)
   const [erreur, setErreur] = useState('')
@@ -108,7 +107,6 @@ export default function MicDicteeButton({
         {ecoute
           ? <MicOff className="size-4" aria-hidden="true" />
           : <Mic className="size-4" aria-hidden="true" />}
-        {texte ? <span>{texte[ecoute ? 1 : 0]}</span> : null}
       </button>
       {erreur && (
         <p role="alert" className="max-w-[8rem] text-center text-[10px] leading-tight text-destructive">
