@@ -218,7 +218,7 @@ _ETAPE = dict(
     lieu=_ou_nul('FriseEtapeLieu', id=serializers.IntegerField(), nom=serializers.CharField()),
     reception=_ou_nul(
         'FriseEtapeReception', id=serializers.IntegerField(), reference=serializers.CharField(),
-        fournisseur_nom=serializers.CharField(), autres=serializers.IntegerField()))
+        fournisseur_nom=serializers.CharField(allow_null=True), autres=serializers.IntegerField()))
 FRISE = corps(
     'FriseSerie', numero=serializers.CharField(allow_blank=True), trouves=serializers.IntegerField(),
     appareils=inline_serializer(name='FriseAppareil', fields=dict(_APPAREIL), many=True),
@@ -245,4 +245,5 @@ class FriseSerieView(_LectureGeste):
         responses={200: FRISE, 400: detail_reponse()})
     def get(self, request):
         numero = valeur_unique_ou_400(request, 'numero') or ''
-        return Response(frise(request.user.company, numero, id_requete_ou_400(request, 'produit') or None))
+        produit = id_requete_ou_400(request, 'produit') or None
+        return Response(frise(request.user.company, numero, produit, request.user))

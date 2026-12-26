@@ -135,7 +135,11 @@ def _emplacement(company, donnees, nom):
 def _lignes(lignes):
     if not isinstance(lignes, list) or not lignes or not all(isinstance(ligne, dict) for ligne in lignes):
         raise ValidationError({'lignes': ['Au moins un article attendu.']})
-    return [_ligne(ligne) for ligne in lignes]
+    lues = [_ligne(ligne) for ligne in lignes]
+    cites = [(ligne['produit'], numero) for ligne in lues for numero in ligne['numeros_serie']]
+    if len(cites) != len(set(cites)):
+        raise ValidationError({'numeros_serie': ['Un même numéro est cité deux fois.']})
+    return lues
 
 
 def _ligne(ligne):
@@ -151,5 +155,7 @@ def _ligne(ligne):
     if not isinstance(series, list) or not all(
             isinstance(s, str) and s.strip() and len(s) <= SERIE_MAX and '\x00' not in s for s in series):
         raise ValidationError({'numeros_serie': ['Liste de numéros attendue.']})
+    if len(series) > ligne['quantite']:
+        raise ValidationError({'numeros_serie': ['Plus de numéros que la quantité.']})
     return {'produit': ligne['produit'], 'quantite': ligne['quantite'], 'etat': ligne.get('etat', 'bon'),
             'note': ligne.get('note', '').strip(), 'numeros_serie': [s.strip() for s in series]}

@@ -18,11 +18,13 @@ Run :
 """
 import itertools
 import json
+import threading
 from decimal import Decimal
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.db import connection
+from django.test import TestCase, TransactionTestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -661,9 +663,20 @@ class TestLeRegistreSuitLeNumero(TestCase):
             **corps}, format='json')
 
     def test_charger_inscrit_un_numero_inconnu_une_seule_fois(self):
-        for _ in range(2):
-            self.assertEqual(self.envoyer('charger', destination=self.van.pk).status_code, 201)
-            self.assertEqual(self.rangee(), [('reserve', self.chantier.pk, self.van.pk)])
+        self.assertEqual(self.envoyer('charger', destination=self.van.pk).status_code, 201)
+        second = self.envoyer('charger', destination=self.van.pk)
+        self.assertEqual(second.status_code, 409, second.content)
+        self.assertEqual(self.rangee(), [('reserve', self.chantier.pk, self.van.pk)])
+
+    def test_un_geste_ne_cite_pas_plus_de_numeros_que_sa_quantite_ni_deux_fois_le_meme(self):
+        def ligne(quantite, *numeros):
+            return {'produit': self.onduleur.pk, 'quantite': quantite, 'numeros_serie': list(numeros)}
+
+        for lignes in ([ligne(1, 'SN-A', 'SN-B')], [ligne(2, 'SN-A', 'SN-A')], [ligne(1, 'SN-A'), ligne(1, 'SN-A')]):
+            with self.subTest(lignes=lignes):
+                reponse = self.envoyer('charger', destination=self.van.pk, lignes=lignes)
+                self.assertEqual(reponse.status_code, 400, reponse.content)
+                self.assertIn('numeros_serie', reponse.json())
 
     def test_rendre_inscrit_un_numero_inconnu(self):
         self.charger()
@@ -734,6 +747,53 @@ class TestLeRegistreSuitLeNumero(TestCase):
         self.annuler(f"gestes/{rendu['id']}")
         self.assertEqual(self.rangee(), [('en_stock', None, self.depot.pk)])
 
+    def refuser_l_annulation(self, geste):
+        avant = self.rangee(self.NUMERO)
+        reponse = auth(self.magasin).post(f"/api/django/stock/gestes/{geste['id']}/annuler/", {}, format='json')
+        self.assertEqual(reponse.status_code, 409, reponse.content)
+        self.assertIn(self.NUMERO, reponse.json()['detail'])
+        self.assertEqual(self.rangee(self.NUMERO), avant)
+
+    def autre_chantier(self):
+        return Installation.objects.create(
+            company=self.company, reference='CHT-SERIE-B', client=self.chantier.client)
+
+    def test_annuler_le_chargement_d_un_numero_pose_depuis_est_refuse(self):
+        charge = self.charger()
+        self.poser()
+        self.refuser_l_annulation(charge)
+
+    def test_annuler_un_geste_apres_un_rechargement_pour_un_autre_est_refuse(self):
+        charge = self.charger()
+        rendu = self.geste('rendre', source=self.van.pk, destination=self.depot.pk)
+        self.geste('charger', destination=self.van.pk, installation=self.autre_chantier().pk)
+        self.refuser_l_annulation(charge)
+        self.refuser_l_annulation(rendu)
+
+    def test_annuler_le_premier_de_deux_chargements_identiques_est_refuse(self):
+        charge = self.charger()
+        self.geste('rendre', source=self.van.pk, destination=self.depot.pk)
+        self.charger()
+        self.refuser_l_annulation(charge)
+
+    def test_annuler_le_retour_rend_la_promesse_qu_il_portait(self):
+        promis = self.autre_chantier()
+        self.charger_sans_numero()
+        self.serie.statut, self.serie.installation = 'reserve', promis
+        self.serie.save()
+        rendu = self.geste('rendre', source=self.van.pk, destination=self.depot.pk)
+        self.annuler(f"gestes/{rendu['id']}")
+        self.assertEqual(self.lire(), ('reserve', promis.pk, self.van.pk))
+
+    def test_un_numero_pose_ne_se_recharge_pas_meme_pour_son_chantier(self):
+        self.poser()
+        for chantier in (self.autre_chantier(), self.chantier):
+            with self.subTest(chantier=chantier.reference):
+                reponse = self.envoyer('charger', self.NUMERO, destination=self.van.pk, installation=chantier.pk)
+                self.assertEqual(reponse.status_code, 409, reponse.content)
+                self.assertIn('CHT-SERIE-1', reponse.json()['detail'])
+                self.assertEqual(self.lire(), ('pose', self.chantier.pk, None))
+
     def test_annuler_la_sortie_rend_chaque_numero_a_son_etat(self):
         promis = Installation.objects.create(
             company=self.company, reference='CHT-SERIE-5', client=self.chantier.client)
@@ -749,3 +809,42 @@ class TestLeRegistreSuitLeNumero(TestCase):
         soldes = [s for ligne in journal.json()['results'] for a in ligne['articles'] for s in a['soldes']]
         self.assertTrue(soldes)
         self.assertEqual({tuple(sorted(s)) for s in soldes} - {('emplacement_id', 'nom', 'quantite')}, set())
+
+
+class TestUnNumeroNePartQuUneFois(TransactionTestCase):
+    """Le même numéro ne se charge, ne se rend ni ne sort deux fois, même à la même seconde."""
+
+    NUMERO = TestLeRegistreSuitLeNumero.NUMERO
+    setUp, envoyer = TestLeRegistreSuitLeNumero.setUp, TestLeRegistreSuitLeNumero.envoyer
+    rangee, geste = TestLeRegistreSuitLeNumero.rangee, TestLeRegistreSuitLeNumero.geste
+
+    def a_la_fois(self, nom, **corps):
+        depart, statuts = threading.Barrier(2), []
+
+        def envoyer():
+            try:
+                depart.wait(30)
+                statuts.append(self.envoyer(nom, self.NUMERO, **corps).status_code)
+            finally:
+                connection.close()
+
+        fils = [threading.Thread(target=envoyer) for _ in range(2)]
+        for fil in fils:
+            fil.start()
+        for fil in fils:
+            fil.join(60)
+        return sorted(statuts)
+
+    def test_deux_gestes_simultanes_un_seul_passe(self):
+        self.assertEqual(self.a_la_fois('charger', destination=self.van.pk), [201, 409])
+        self.assertEqual(self.a_la_fois('rendre', source=self.van.pk), [201, 409])
+        self.assertEqual(self.a_la_fois('sortir'), [201, 409])
+
+    def test_un_numero_rendu_sans_etre_cite_se_recharge_et_se_rend(self):
+        self.geste('charger', destination=self.van.pk)
+        sans_numero = [{'produit': self.onduleur.pk, 'quantite': 1}]
+        self.geste('rendre', source=self.van.pk, lignes=sans_numero)
+        self.geste('charger', destination=self.van.pk)
+        self.geste('rendre', source=self.van.pk)
+        self.geste('charger', destination=self.van.pk)
+        self.geste('rendre', source=self.van.pk)

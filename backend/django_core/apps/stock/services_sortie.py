@@ -286,6 +286,7 @@ def sortir_du_magasin(*, company, user, source, installation, lignes, note, acce
     from .services import mouvement_type_sortie, record_stock_movement
     from .services_a_verifier import Depassement, depassements
     from .services_gestes import verrouiller_les_articles
+    from .services_series import exiger_numeros
     from .services_wms import note_sortie_sans_lot
     from apps.installations import series_du_depot
     demandes = verrouiller_les_articles(company, lignes)
@@ -298,7 +299,7 @@ def sortir_du_magasin(*, company, user, source, installation, lignes, note, acce
         sortie = SortieDuMagasin(produit, quantite, {
             'emplacement_source': source, 'installation': installation, 'accepter_depassement': True})
         numeros = [n for li in lignes if li['produit'] == produit.pk for n in li.get('numeros_serie') or []]
-        series_du_depot.exiger_disponibles(company.pk, produit.pk, numeros, installation and installation.pk)
+        exiger_numeros(company.pk, produit.pk, numeros, 'sortie', installation and installation.pk, source)
         avant = produit.quantite_stock
         mouvement = record_stock_movement(
             company=company, produit=produit, type_mouvement=mouvement_type_sortie(), quantite=quantite,

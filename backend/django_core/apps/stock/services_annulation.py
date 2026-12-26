@@ -93,6 +93,7 @@ def annuler_un_geste(*, company, user, pk):
     """Le geste inverse, lié. L'auteur annule le sien, le magasin les annule tous."""
     from .models import GesteStock
     from .services_gestes import ecrire_geste, verrouiller_les_articles
+    from .services_series import exiger_numeros_intacts
     geste = gestes_lisibles(company, user).filter(pk=pk).select_related('source', 'destination', 'installation').first()
     if geste is None:
         raise Http404
@@ -109,6 +110,7 @@ def annuler_un_geste(*, company, user, pk):
     lignes = list(geste.lignes.select_related('transfert').order_by('pk'))
     demandes = verrouiller_les_articles(
         company, [{'produit': li.produit_id, 'quantite': li.quantite} for li in lignes])
+    exiger_numeros_intacts(geste, lignes)
     _reprendre_l_abime(geste, lignes, user)
     _exiger_encore_la(geste, demandes, lignes)
     _fermer_les_points(company, user, ligne_geste__geste=geste)
