@@ -20,6 +20,7 @@ Préfixe : `/api/django/stock/`.
 | Fiche, prix | `GET produits/<id>/`, clé `cout_moyen` (absente sans `prix_achat_voir`) | à écrire | lot 1 | lot 1 |
 | tous | `nom_court` (jamais vide) et `rangement` (texte ou null) sur les articles | à écrire | lot 1 | lot 1 |
 | TelAccueilTech, « Demander au bureau » | `POST /api/django/installations/demandes-achat/`, déjà ouvert au technicien : créer, ajouter une ligne, soumettre, relire | forme d’aujourd’hui | (test seul) | servi |
+| « Demander au bureau » en un envoi | `POST /api/django/installations/demandes-achat/demander/` | `demander_au_bureau.json` (installations) | ASTK283 | lot 1 |
 | Mouvements, « Sortir » | `POST mouvements/` avec `installation`, `emplacement_source`, `accepter_depassement` | `sortie_pour_un_chantier.json` | ASTK275, 277 | lot 1 |
 | Inventaire, TelComptage | `GET lieux/`, `PATCH lieux/<id>/` ; `/api/django/installations/sessions-comptage/`, `…/comptage-lignes/<id>/`, `…/appliquer/` | `lieux_stock.json`, `comptage_par_lieu.json` | ASTK279, 280, 281 | lot 1 |
 | Achats | `POST bons-commande-fournisseur/<id>/whatsapp/` avec `marquer: false`, puis `…/confirmer-envoi/` | `envoi_fournisseur.json` | ASTK285 | lot 1 |
