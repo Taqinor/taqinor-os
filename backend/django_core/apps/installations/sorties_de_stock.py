@@ -14,6 +14,21 @@ def chantier_de_reference(company, reference):
     return Installation.objects.filter(company=company, reference=reference).first()
 
 
+def chantiers_servis(chantiers):
+    """``{pk: {id, reference, nom, ville, date_pose}}`` : le chantier tel que
+    le magasin le nomme (client préchargé par l'appelant)."""
+    from .date_de_pose import dates_de_pose
+    from .selectors_promesses import _nom_du_client
+    chantiers = list(chantiers)
+    if not chantiers:
+        return {}
+    dates = dates_de_pose(chantiers)
+    return {inst.pk: {
+        'id': inst.pk, 'reference': inst.reference, 'nom': _nom_du_client(inst) or inst.reference,
+        'ville': (inst.site_ville or '').strip() or None,
+        'date_pose': dates[inst.pk].isoformat() if dates[inst.pk] else None} for inst in chantiers}
+
+
 def _sorties(installation):
     """``(hors_installe, du_magasin)`` : ``{produit_id: quantité}`` sorties pour
     ce chantier hors passage à « Installé » ; et, parmi elles, celles faites à

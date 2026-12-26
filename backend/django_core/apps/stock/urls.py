@@ -38,6 +38,7 @@ from .views import (
 )
 
 from .views.negoce import NiveauxStockAssistantView  # STK3 (copilote vague 2)
+from .views.a_verifier import PointsAVerifierView, ReglerPointView
 from .views.panneau_par_defaut import (  # D-ACAL-169
     DefinirPanneauParDefautView, PanneauParDefautView, RetirerPanneauParDefautView,
 )
@@ -192,5 +193,7 @@ urlpatterns = [
     path('produits/<int:pk>/retirer-panneau-par-defaut/',
          RetirerPanneauParDefautView.as_view(),
          name='stock-produit-retirer-panneau-par-defaut'),
+    path('a-verifier/', PointsAVerifierView.as_view(), name='stock-a-verifier'),
+    path('a-verifier/<int:pk>/regler/', ReglerPointView.as_view(), name='stock-a-verifier-regler'),
     path('', include(router.urls)),
 ]

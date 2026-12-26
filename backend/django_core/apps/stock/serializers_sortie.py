@@ -6,6 +6,7 @@ réponse sont exactement ceux d'hier. Forme :
 """
 from rest_framework import serializers
 
+from core.champs_stricts import BooleenStrict
 from core.serializers import CompanyScopedPrimaryKeyRelatedField
 
 from .models import ContexteMouvement, EmplacementStock, MouvementStock
@@ -22,6 +23,7 @@ class MouvementSaisiSerializer(MouvementStockSerializer):
 
     emplacement_source = CompanyScopedPrimaryKeyRelatedField(
         queryset=EmplacementStock.objects.filter(archived=False), required=False, allow_null=True)
+    accepter_depassement = BooleenStrict(required=False)
 
     class Meta(MouvementStockSerializer.Meta):
         pass

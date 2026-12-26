@@ -6,7 +6,7 @@ chantier, pour que la pose ne ressorte pas les mêmes unités.
 """
 from django.db.models import Q
 
-CLES_DE_SORTIE = ('installation', 'emplacement_source')
+CLES_DE_SORTIE = ('installation', 'emplacement_source', 'accepter_depassement')
 SORTIE_DU_MAGASIN = 'une sortie du magasin ({} sorti(s))'
 
 
@@ -92,28 +92,62 @@ class SortieDuMagasin:
         self.reference = donnees.get('reference')
         self.guidee = any(cle in donnees for cle in CLES_DE_SORTIE)
         self.installation = donnees.get('installation') or self._chantier_de_la_reference(produit.company)
-        self._exiger_le_stock(produit, quantite)
+        self.lignes = []
+        if self.guidee:
+            self._controler_le_libre(produit, quantite, donnees.get('accepter_depassement'))
+        else:
+            self._exiger_le_stock(produit, quantite)
 
     def _chantier_de_la_reference(self, company):
         from apps.installations.sorties_de_stock import chantier_de_reference
         return chantier_de_reference(company, self.reference) if self.reference else None
 
-    @staticmethod
-    def _exiger_le_stock(produit, quantite):
+    def _controler_le_libre(self, produit, quantite, accepte):
+        """Au-delà de ce qui est libre : refus nommé (409), puis, confirmée, la
+        sortie passe et reste à vérifier. La part mise de côté ne sort jamais."""
+        from .models import EmplacementStock
+        from .services_a_verifier import Depassement, depassements
+        self._refuser_la_part_de_cote(produit, quantite)
+        self.lieu_de_depart = self.emplacement or EmplacementStock.objects.filter(
+            company=produit.company, is_principal=True, archived=False).first()
+        self.lignes = depassements(produit.company, {produit: quantite}, self.lieu_de_depart, self.installation)
+        if self.lignes and not accepte:
+            raise Depassement(self.lignes)
+
+    def _exiger_le_stock(self, produit, quantite):
         """Jamais sous zéro (ERR10), jamais la part mise de côté (ASTK248)."""
         from .erreurs_achats import ConflitEtat
-        from .services_wms import exiger_hors_quarantaine
         if quantite > produit.quantite_stock:
             raise ConflitEtat('Stock insuffisant : la sortie dépasse le stock '
                               f'disponible ({produit.quantite_stock}).')
+        self._refuser_la_part_de_cote(produit, quantite)
+
+    @staticmethod
+    def _refuser_la_part_de_cote(produit, quantite):
+        from .erreurs_achats import ConflitEtat
+        from .services_wms import exiger_hors_quarantaine
         try:
             exiger_hors_quarantaine(produit.company, produit, quantite)
         except ValueError as exc:
             raise ConflitEtat(str(exc))
 
     def terminer(self, mouvement):
-        """Dans la transaction du mouvement : contexte et promesse."""
+        """Dans la transaction du mouvement : contexte, promesse, point à vérifier."""
         if self.guidee or self.installation is not None:
             noter_contexte(mouvement, installation=self.installation, emplacement=self.emplacement)
         if self.installation is not None:
             solder_la_promesse(mouvement, self.installation)
+        for ligne in self.lignes:
+            self._inscrire(mouvement, ligne)
+
+    def _inscrire(self, mouvement, ligne):
+        """Ce qui est passé quand même, avec ce qu'il y avait avant la sortie."""
+        from .services_a_verifier import inscrire_point, reste_de_libre
+        lieu, au_lieu, libre = self.lieu_de_depart, ligne['au_lieu'], ligne['disponible']
+        constat = (f'« {lieu.nom if lieu else "Le stock"} » en comptait {au_lieu}'
+                   if ligne['demande'] > au_lieu else reste_de_libre(libre, passe=True))
+        inscrire_point(
+            company=mouvement.company, type='sortie_au_dela', produit=mouvement.produit,
+            message=f'Sortie de {ligne["demande"]} « {ligne["nom"][:150]} » : {constat}.',
+            quantite=ligne['demande'] - min(au_lieu, libre), user=mouvement.created_by,
+            emplacement=lieu, installation=self.installation, mouvement=mouvement)
