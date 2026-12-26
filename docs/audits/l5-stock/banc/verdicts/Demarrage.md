@@ -55,3 +55,53 @@ Assumés : « exemple du premier jour » omis ; « ligne 5 » au lieu de « lign
 - Trois lectures en panne : états omis, rien d'inventé. 1180 × 820 : aucun débordement de page ; troisième article prêt coupé à mi-hauteur, « Nouvelle référence » tronqué, noms raccourcis.
 - 360 px : aucun débordement horizontal mesuré ; seul le haut de la page a été regardé.
 - Compte sans le droit d'ajouter : lu dans le code et le test, pas rendu.
+
+---
+
+# Relecture 2 — œil neuf, commit 8fee34ab10 : PROCHE
+
+Méthode : capture reprise (port 5332, aucune erreur de console, rien de non servi). Écran manœuvré dans Chromium ; l'aperçu et l'écriture étaient simulés par `parsing.py` réel et les fonctions
+`_map_headers`, `_row_to_fields`, `_nombre_saisi`, `_valider_ligne_produit`, `_raison_doublon_produit` extraites de `services.py`, sur un catalogue en mémoire.
+Pas de base Django : droits, verrou et contraintes du serveur non rejoués. `Demarrage.test.jsx` : 12 sur 12.
+
+## 1) Défauts du verdict 1
+| N° | Verdict | Preuve mesurée |
+|---|---|---|
+| 1 Déconnexion | ok | clé `stock:demarrage:1` présente avant, absente après `emitAuthLogout()` |
+| 2 Prix d'achat gardé | ok | trois colonnes de prix (« prix_achat », « prix d'achat », « Coût ») et un prix récrit : aucune valeur dans localStorage ni sessionStorage, avant correction, après correction, après écriture ; compte avec et sans `prix_achat_voir` |
+| 3 Mauvaise ligne | ok | CSV avec `;;` et ligne vide, XLSX avec ligne d'espaces : la bonne ligne est bloquée, les autres partent |
+| 4 Nouvelle référence | ok | envoyé : `nom;quantité;sku / Rail;5; / Rail;9;R-2` ; 2 articles créés |
+| 5 Lignes pour plus tard | ok | 1 écrit, 2 gardées, toujours là après rechargement, puis écrites ; brouillon vidé ensuite. Reste le défaut A |
+| 6 Coupure | partiel | « l'écriture a peut-être eu lieu », puis « 2 articles déjà au catalogue ». Reste le défaut B |
+| 7 Feuille active | ok | « Stock » active en second : c'est elle qui est lue |
+| 8 `2.2999999999999998` | ok | envoyé 2.3 |
+| 9 U+202F | ok | « 1 200 » envoyé 1200, « 3 500,50 » envoyé 3500,50 |
+| 10 Plus de 200 | ok | 450 au catalogue et 1 neuf : 450 à corriger, 1 prêt, 1 envoyé |
+| 11 Textes | ok | quantité non ajoutée dite ; « même nom » juste ; lignes écartées comptées au bilan |
+
+Double clic : une seule écriture (mesuré).
+
+## Défauts restants ou nouveaux
+- **A. Total faux à l'étape 1** (`avancement.js::etapes`, branche `bilan`). 1 article écrit, puis 2 après correction : l'étape dit « Fait · 2 articles écrits. », il y en a 3.
+  `bilan.ecrits` est celui du dernier envoi. Correction : y mettre le cumul `brouillon.ecrits + data.created` (et `deja` de même).
+- **B. Après une coupure, quantité mal dite** (`Demarrage.jsx::Bilan`). La première écriture avait abouti, quantités 1 et 2 comprises ; au renvoi : « la quantité du tableur n'a pas été ajoutée ».
+  Risque : la ressaisir. Correction : après un envoi sans réponse, dire que ces articles ont pu être écrits par l'envoi précédent, avec leur quantité.
+- **C. 360 px, boutons démesurés** (`91-demarrage-l5.css`) : les `flex-basis` de largeur deviennent des hauteurs en colonne. « Continuer plus tard » environ 190 px de haut, le bouton doré environ 290 ;
+  carte « Valider » 572 px ; carte « Le fichier » 518 px, dont une grande moitié basse vide. Correction en forme téléphone : `flex: none` sur `.dm-valider .st-bouton` et `.dm-colonnes`.
+- **D. 360 px, titre « 4 à corriger »** : coupé sur deux lignes dans un en-tête de 36 px, il touche la première ligne. Correction : en-tête `height: auto; flex-wrap: wrap`.
+
+## 2) Planche contre réel (1440 × 900)
+83 textes sur 88 identiques (position à 2 px près, taille, graisse, couleur). Les cinq autres : trois assumés (« exemple du premier jour », « ligne 40 », phrase d'annulation) et deux écarts réels.
+Les six écarts du verdict 1 sont corrigés.
+| Zone | Planche | Réel | Correction |
+|---|---|---|---|
+| Textes d'attente « Nouvelle référence » et « Écrire le nom » | rgb(101,107,140) | encre à 50 % (gris plus clair) | `.dm-correction input::placeholder { color: var(--st-texte-3); opacity: 1 }` |
+
+Blocs : 33 sur 38 identiques. Les deux cartes de listes ont un rayon de 20 au lieu de 22 (dans la tolérance) ; les trois traits entre étapes sont des pseudo-éléments que la mesure ne voit pas, ils sont à leur place sur la capture.
+Ce seul écart de couleur empêche FIDÈLE.
+
+## 3) États
+- 1180 × 820 : aucun débordement de page, bouton doré visible. Comme au verdict 1 : « Nouvelle référence » tronqué (71 px pour 120), « Récrire le prix d'achat » aussi (130 pour 139), noms raccourcis, troisième article prêt coupé en bas. « Choisir un autre fichier » passe sur deux lignes.
+- 360 px : aucun débordement horizontal, page entière regardée ; défauts C et D.
+- Sans droit d'ajout (Technicien), 1440 et 360 : « Ajout d'articles réservé », ni choix de fichier ni bouton doré.
+- Trois lectures en panne : états omis, rien d'inventé.
