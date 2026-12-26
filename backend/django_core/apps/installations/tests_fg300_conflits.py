@@ -27,6 +27,7 @@ import datetime
 import itertools
 
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
 from django.test import TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
@@ -34,6 +35,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 from apps.crm.models import Client
 from apps.installations.models import Installation, Intervention
 from apps.installations.selectors import conflits_affectation
+from apps.roles.models import Role
 from apps.stock.models import EmplacementStock
 
 User = get_user_model()
@@ -289,6 +291,34 @@ class TestConflitsEndpoint(TestCase):
         self.assertEqual(
             {i['chantier'] for i in r.data['conflits'][0]['interventions']},
             {f'Test Client ({self.inst.reference})'})
+
+    def test_un_technicien_ne_lit_pas_le_client_des_autres(self):
+        """Deux chantiers d'un collègue : conflit tu. Le sien contre un chantier
+        qu'il n'ouvre pas : conflit dit, l'autre client jamais nommé."""
+        call_command('init_roles', verbosity=0)
+        role = Role.objects.get(company=self.company, nom='Technicien')
+        lui, collegue = (User.objects.create_user(
+            username=f'fg300-t-{next(_seq)}', password='x', company=self.company, role=role)
+            for _ in range(2))
+        camion = make_camionnette(self.company)
+        sien = make_intervention(
+            self.company, self.inst, LUNDI, technicien=lui, camionnette=camion)
+        for jour, camionnette in ((LUNDI, camion), (MARDI, None), (MARDI, None)):
+            make_intervention(self.company, make_installation(self.company), jour,
+                              technicien=collegue, camionnette=camionnette)
+
+        def lu(user):
+            r = auth(user).get(
+                f'{BASE}/interventions/conflits-affectation/',
+                {'debut': LUNDI.isoformat(), 'fin': SEMAINE_FIN.isoformat()})
+            self.assertEqual(r.status_code, 200)
+            return r.data
+        self.assertEqual(lu(self.user)['totaux']['nb_conflits'], 2)
+        data = lu(lui)
+        self.assertEqual(data['totaux'], {
+            'nb_conflits': 1, 'nb_techniciens': 0, 'nb_camionnettes': 1})
+        self.assertEqual(data['conflits'][0]['count'], 2)
+        self.assertEqual([i['id'] for i in data['conflits'][0]['interventions']], [sien.pk])
 
     def test_endpoint_fenetre_inversee_409(self):
         """FG300 — fenêtre inversée côté endpoint → 409."""

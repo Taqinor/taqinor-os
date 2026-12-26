@@ -2559,11 +2559,10 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         Pure détection, scopée société, aucun nouveau modèle.
         Params : ``debut``, ``fin`` (YYYY-MM-DD ; défaut = semaine en cours,
         lundi→dimanche). Sortie JSON simple (aucun ``?format=``)."""
-        from .. import selectors
+        from .. import selectors, selectors_portee
 
-        debut, fin = oa.fenetre_semaine(request)
-        data = selectors.conflits_affectation(
-            request.user.company, debut, fin)
+        data = selectors.conflits_affectation(request.user.company, *oa.fenetre_semaine(request))
+        selectors_portee.borner_conflits(data, request.user)
         return Response(data)
 
     # ── FG301 — nivellement de charge (resource levelling) ───────────────────

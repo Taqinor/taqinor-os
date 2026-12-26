@@ -635,7 +635,7 @@ export default function FactureForm({ facture = null, onClose, onSaved, scopeRef
                     <th className="col-num">Qté</th>
                     <th className="col-num">Prix HT (DH)</th>
                     <th className="col-num">Rem. %</th>
-                    <th className="col-num">TVA %</th>
+                    <th className="col-num" style={{ minWidth: 72 }}>TVA %</th>
                     <th className="col-num">Total HT</th>
                     <th className="col-del" />
                   </tr>
@@ -715,7 +715,7 @@ export default function FactureForm({ facture = null, onClose, onSaved, scopeRef
                     </td>
                     <td data-label="TVA %">
                       <Input type="number" min="0" max="100" step="0.01" disabled={argentVerrouille}
-                             className="h-[var(--control-h-sm)] text-right text-xs"
+                             className="h-[var(--control-h-sm)] px-1.5 text-right text-xs"
                              value={l.taux_tva}
                              placeholder={String(tva)}
                              title="Vide = taux global de la facture"

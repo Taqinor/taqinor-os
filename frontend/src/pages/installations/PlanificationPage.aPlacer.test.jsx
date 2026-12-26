@@ -29,6 +29,18 @@ describe('PlanificationPage — Planning de la semaine : à placer', () => {
     expect(document.querySelector('.pl-cote')).not.toHaveAttribute('data-aise')
   })
 
+  it('attend l’acompte ET le matériel : la raison du matériel distingue le bon parti de rien de commandé', async () => {
+    const d = lot3()
+    const modele = d.a_placer.find((p) => !p.prete)
+    d.a_placer = [['commandé, en route', 981], ['pas encore commandé', 982]].map(([raison, id]) => (
+      { ...modele, installation_id: id, manques: ['acompte', 'materiel'], raison_materiel: raison }))
+    servir(d)
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    expect(screen.getAllByText(/^Attend /).map((n) => n.textContent)).toEqual([
+      "Attend l'acompte et le matériel (commandé, en route)", "Attend l'acompte et le matériel (pas encore commandé)"])
+  })
+
   it('ACHT1404 écart 5 · « À placer » : poignée sur la carte prête, cadenas sur celle qui attend, phrase « Glissez… » quand une carte se glisse', async () => {
     const { data } = reponseContrat('installations', 'chantiers_planning_semaine')
     const sansPrete = JSON.parse(JSON.stringify(data))

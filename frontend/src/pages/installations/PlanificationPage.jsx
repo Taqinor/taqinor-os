@@ -1809,6 +1809,8 @@ export function PlanningSemaine({ placeGeste }) {
             // Le dossier réseau avertit sans bloquer : dit tel que servi, et jamais « en règle » : `null` veut aussi dire « non concerné ».
             const dossier = p.avertissement_dossier
             const manques = (p.manques ?? []).map((m) => MANQUES[m]).filter(Boolean)
+            // La raison suit le matériel : seule, après deux-points ; avec l'acompte, entre parenthèses.
+            const attendus = manques.length > 1 && p.raison_materiel ? manques.map((m) => (m === MANQUES.materiel ? `${m} (${p.raison_materiel})` : m)) : manques
             const placable = placables.includes(p)
             const nbPanneaux = p.nb_panneaux ?? panneaux[p.installation_id]
             const points = <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">{[5, 12, 19].flatMap((y) => [9, 15].map((x) => <circle key={`${x}${y}`} cx={x} cy={y} r="1.6" />))}</svg>
@@ -1828,7 +1830,7 @@ export function PlanningSemaine({ placeGeste }) {
                   <span className="pl-placer__detail">{[nbPanneaux > 0 && `${nbPanneaux} ${nbPanneaux > 1 ? 'panneaux' : 'panneau'}`, kwc(p.puissance_kwc) ?? 'Puissance à renseigner'].filter(Boolean).join(' · ')}</span>
                   {prete
                     ? <span className="pl-placer__ok"><Coche taille={12} />Prête : matériel et acompte en règle</span>
-                    : <span className="pl-placer__manque">{`Attend ${manques.join(' et ') || 'sa préparation'}${p.raison_materiel && manques.length === 1 ? ` : ${p.raison_materiel}` : ''}`}</span>}
+                    : <span className="pl-placer__manque">{`Attend ${attendus.join(' et ') || 'sa préparation'}${p.raison_materiel && manques.length === 1 ? ` : ${p.raison_materiel}` : ''}`}</span>}
                   {dossier && <Link to={`/chantiers?id=${p.installation_id}`} className="pl-placer__dossier" title="N’empêche pas de fixer la date. Le champ est sur la fiche, dans « Tout le détail », Dossier réglementaire." aria-label={`${dossier} : ouvrir la fiche de ${p.client}`}>{dossier}</Link>}
                   {/* Plus de deux cartes : « Attend l'acompte » suffit, la phrase cède sa ligne à la carte suivante (F1). */}
                   {!prete && manques.length > 0 && data.a_placer.length <= 2 && (
