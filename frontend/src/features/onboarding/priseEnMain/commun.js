@@ -108,6 +108,7 @@ export const chemin = (g) => g.chemin.replace(/\/:[^/]+/g, '')
 // Z24 A4-01, B4-08 (K6) — ces deux gestes ne se prouvent que par l'écran réellement affiché
 // (`usePriseEnMain(…, cle)`) : un bouton qui y mène, ou ailleurs, n'envoie rien.
 export const preuveParEcran = (g) => g.cle === 'ouvrir_file_du_jour' || g.cle === 'ouvrir_ma_journee'
+  || g.cle === 'voir_pdf_devis'
 // Toucher un lien signale l'ouverture ; un échec ne gêne pas la navigation. N'envoient rien : un
 // geste prouvé par l'écran, et un « nouveau », qui reste annoncé sur l'écran où l'on va (B4-07).
 export const signalerClic = (g) => {

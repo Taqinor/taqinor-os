@@ -1,13 +1,30 @@
 import { describe, it, expect, vi } from 'vitest'
-import { renderHook, act, waitFor } from '@testing-library/react'
+import { render, renderHook, act, waitFor } from '@testing-library/react'
 import contrat from '../../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_moi.json'
 import api from '../../../api/axios'
 import usePriseEnMain, { relirePriseEnMain, useRelireApresEnvoi } from './usePriseEnMain'
-import { signalerOuverture } from './priseEnMainApi'
+import { lirePriseEnMain, signalerOuverture } from './priseEnMainApi'
+import PdfPreviewBody from '../../ventes/PdfPreviewBody'
 
 vi.mock('./priseEnMainApi', () => ({
   lirePriseEnMain: vi.fn(),
   signalerOuverture: vi.fn(() => Promise.resolve()),
+}))
+// PDF.js : la page ne se dessine que quand l'essai le dit.
+const pdf = vi.hoisted(() => ({ dessiner: null }))
+vi.mock('pdfjs-dist/build/pdf.worker.min.mjs?worker', () => ({ default: class {} }))
+vi.mock('pdfjs-dist', () => ({
+  GlobalWorkerOptions: {},
+  getDocument: () => ({
+    promise: Promise.resolve({
+      numPages: 1,
+      destroy: () => {},
+      getPage: async () => ({
+        getViewport: () => ({ width: 600, height: 800 }),
+        render: () => ({ promise: new Promise((r) => { pdf.dessiner = r }) }),
+      }),
+    }),
+  }),
 }))
 
 describe('Prise en main : une coche se voit partout', () => {
@@ -61,5 +78,28 @@ describe('Prise en main : une relecture ratée', () => {
     await waitFor(() => expect(result.current).not.toBeNull())
     act(() => relirePriseEnMain())
     await waitFor(() => expect(result.current).toBeNull())
+  })
+})
+
+// A4-17 (K6) — « Voir son PDF » : la preuve est le PDF AFFICHÉ, pas son rendu serveur.
+describe('Prise en main : voir le PDF du devis (A4-17)', () => {
+  const blob = { arrayBuffer: async () => new ArrayBuffer(1) }
+  const apercu = (props) => <PdfPreviewBody blob={blob} loading={false} onReload={() => {}} {...props} />
+
+  it('rien tant que la page n’est pas dessinée ; affichée, l’ouverture est signalée', async () => {
+    signalerOuverture.mockClear()
+    lirePriseEnMain.mockResolvedValue(contrat.exemple)
+    pdf.dessiner = null
+    const ferme = render(apercu({ geste: 'voir_pdf_devis' }))
+    await waitFor(() => expect(pdf.dessiner).toBeTypeOf('function'))
+    ferme.unmount() // fermé pendant « Rendu de l'aperçu… »
+    await act(() => new Promise((r) => setTimeout(r, 20)))
+    expect(signalerOuverture).not.toHaveBeenCalled()
+
+    pdf.dessiner = null
+    render(apercu({ geste: 'voir_pdf_devis' }))
+    await waitFor(() => expect(pdf.dessiner).toBeTypeOf('function'))
+    await act(async () => pdf.dessiner())
+    await waitFor(() => expect(signalerOuverture).toHaveBeenCalledWith('voir_pdf_devis'))
   })
 })

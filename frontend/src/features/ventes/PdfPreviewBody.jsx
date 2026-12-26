@@ -2,15 +2,25 @@
    paresseux, repli, recharger), monté par PdfPreviewSheet et par le panneau
    devis du lead. L'état vient de usePdfPreview ; l'appelant ne fournit que le
    message d'échec serveur et les actions de repli propres à son écran. */
-import { Suspense, lazy } from 'react'
+import { Suspense, lazy, useState } from 'react'
 import { RotateCcw, TriangleAlert } from 'lucide-react'
 import { Button, Spinner, EmptyState } from '../../ui'
 import { previewView, PREVIEW_VIEW } from './previewPdf'
+import usePriseEnMain from '../onboarding/priseEnMain/usePriseEnMain'
+import useFonctionAllumee from '../onboarding/priseEnMain/useFonctionAllumee'
 
 // pdfjs est lourd : il ne doit jamais entrer dans le chunk de la liste.
 const PdfCanvas = lazy(() => import('./PdfCanvas'))
 
+// A4-17 (K6) — la prise en main se coche sur le PDF AFFICHÉ, jamais sur son rendu serveur.
+function PreuveAffichage({ geste }) {
+  usePriseEnMain(useFonctionAllumee() ? undefined : null, geste)
+  return null
+}
+
 export default function PdfPreviewBody({
+  // Clé du geste prouvé par l'affichage (un PDF de devis) ; absente pour les autres documents.
+  geste,
   blob,
   loading,
   errorKind,
@@ -30,6 +40,7 @@ export default function PdfPreviewBody({
   fallbackDescription,
   fallbackActions,
 }) {
+  const [affiche, setAffiche] = useState(null)
   const serverShown = errorKind === 'server' && !!serverMessage
   const view = previewView({
     loading,
@@ -81,7 +92,8 @@ export default function PdfPreviewBody({
       )}
       {view === PREVIEW_VIEW.PDF && (
         <Suspense fallback={<p className="ldp-pdf-loading"><Spinner /> Chargement de l'aperçu…</p>}>
-          <PdfCanvas key={reloadKey} blob={blob} onError={onRenderError} />
+          <PdfCanvas key={reloadKey} blob={blob} onError={onRenderError} onShown={() => setAffiche(blob)} />
+          {geste && affiche === blob && <PreuveAffichage geste={geste} />}
         </Suspense>
       )}
     </>

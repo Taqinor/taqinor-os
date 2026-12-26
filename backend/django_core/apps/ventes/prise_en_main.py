@@ -37,12 +37,6 @@ def _par_evenement(devis, user, le=None):
     return user, le or timezone.now(), _texte(devis)
 
 
-def _pdf_vu(instance=None, kind=None, user=None, **kwargs):
-    if kind != 'devis':
-        return None
-    return _par_evenement(instance, user)
-
-
 def _devis_envoye(devis=None, user=None, **kwargs):
     if est_reference_exemple(getattr(devis, 'reference', '')):
         # L'essai peut être refait : c'est ce geste-ci qui compte.
@@ -69,8 +63,9 @@ GESTES = declarer(
         droit='ventes_pdf', titre='Voir son PDF',
         pourquoi='Vous relisez ce que le client va recevoir.',
         se_coche_quand='le PDF du devis est ouvert', chemin='/ventes/devis',
-        ancre='geste-voir-pdf-devis',
-        preuve='evenement:document_pdf_generated', lire=_pdf_vu, **_COMMUN),
+        # A4-17 (K6) — le rendu serveur ne prouve rien : c'est l'écran qui
+        # signale le PDF AFFICHÉ (``PdfPreviewBody``).
+        ancre='geste-voir-pdf-devis', preuve='ouverture', **_COMMUN),
     GestePriseEnMain(
         cle='envoyer_devis', palier='cette_semaine', ordre=3,
         droit='ventes_modifier', titre='Envoyer le devis',

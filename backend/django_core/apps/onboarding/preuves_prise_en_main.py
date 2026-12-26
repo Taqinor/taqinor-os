@@ -34,7 +34,8 @@ TITRES_PALIERS = {
     'ensuite': 'Ensuite'}
 PREUVES_OUVERTURE = {
     'ouvrir_file_du_jour': 'Votre file du jour',
-    'ouvrir_ma_journee': 'Votre journée'}
+    'ouvrir_ma_journee': 'Votre journée',
+    'voir_pdf_devis': 'PDF du devis affiché'}
 ATTENTE_DE_VISITE = 'Ces gestes se feront à votre première vraie visite.'
 NON_ACCORDE = {
     'accorde': False, 'profil': None, 'referent': None, 'mot': None,

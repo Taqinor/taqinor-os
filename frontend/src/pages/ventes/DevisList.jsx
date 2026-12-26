@@ -1255,6 +1255,7 @@ export default function DevisList({ ficheId = null } = {}) {
         description="Proposition client. Téléchargeable ou ouvrable dans un onglet."
         filename={previewDevis ? `${previewDevis.reference}.pdf` : undefined}
         fetchBlob={fetchDevisPreviewBlob}
+        geste="voir_pdf_devis"
       />
 
       {/* QX26 — Modale de refus OBLIGATOIRE : motif MotifPerte (taxonomie

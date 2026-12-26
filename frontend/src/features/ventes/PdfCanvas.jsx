@@ -13,8 +13,11 @@ import PdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?worker'
 // Un seul worker, servi localement, réutilisé pour tous les rendus.
 pdfjsLib.GlobalWorkerOptions.workerPort = new PdfWorker()
 
-export default function PdfCanvas({ blob, onError }) {
+// `onShown` : la première page est dessinée — le document est réellement sous les yeux.
+export default function PdfCanvas({ blob, onError, onShown }) {
   const pagesRef = useRef(null)
+  const montre = useRef(onShown)
+  useEffect(() => { montre.current = onShown })
   const [rendering, setRendering] = useState(true)
 
   useEffect(() => {
@@ -53,6 +56,7 @@ export default function PdfCanvas({ blob, onError }) {
           host.appendChild(canvas)
           await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise
           if (cancelled) return
+          if (n === 1) montre.current?.()
         }
         if (!cancelled) setRendering(false)
       } catch (err) {

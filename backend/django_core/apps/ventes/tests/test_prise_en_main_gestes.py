@@ -1,13 +1,19 @@
 """PEM10 — les gestes « devis » se cochent pour leur seul auteur."""
 import json
+from datetime import timedelta
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework.test import APIClient
 
+from apps.onboarding import preuves_prise_en_main as preuves
+from apps.onboarding.models import (
+    PriseEnMainAccord, PriseEnMainAvancement,
+)
 from apps.onboarding.preuves_prise_en_main import PALIERS_ESSENTIELS
-from apps.onboarding.registre_gestes import collecter_gestes
+from apps.onboarding.registre_gestes import OUVERTURE, collecter_gestes
 from apps.roles.models import Role
 from apps.roles.permissions_registre import COMMERCIAL_PERMISSIONS
 from apps.ventes.tasks import _signaler_pdf_genere
@@ -17,7 +23,8 @@ from apps.ventes.tests._quote_engine_common import (
     make_devis,
     make_user,
 )
-from core.events import devis_accepted, devis_sent, document_pdf_generated
+from core.events import devis_accepted, devis_sent
+from core.models import ModuleToggle
 
 CONTRAT = (
     Path(__file__).resolve().parents[2] / 'onboarding' / 'contract_samples'
@@ -59,27 +66,33 @@ class GestesVentesTests(TestCase):
         self.assertIsNone(lire(self.user, self.devis.date_creation.replace(
             year=self.devis.date_creation.year + 1)))
 
-    def test_pdf_vu(self):
-        lire = self.gestes['voir_pdf_devis'].lire
-        auteur, _, texte = lire(
-            instance=self.devis, kind='devis', user=self.user)
-        self.assertEqual(auteur, self.user)
-        self.assertNotIn('1500', texte)
-        self.assertIsNone(lire(
-            instance=self.devis, kind='facture', user=self.user))
-        # Rendu sans demandeur (tâche de fond, page publique) : rien.
-        recus = []
+    def test_pdf_genere_ne_coche_rien_seul_l_affichage_coche(self):
+        """A4-17 (K6) — le rendu serveur ne prouve pas que le PDF a été vu :
+        c'est l'écran qui le dit, PDF affiché."""
+        self.assertEqual(self.gestes['voir_pdf_devis'].preuve, OUVERTURE)
+        ModuleToggle.objects.create(
+            company=self.company, module=preuves.INTERRUPTEUR, actif=True)
+        role = Role.objects.create(
+            company=self.company, nom='Commercial',
+            permissions=list(COMMERCIAL_PERMISSIONS))
+        self.user.role = role
+        self.user.save(update_fields=['role'])
+        accord = PriseEnMainAccord.objects.create(
+            company=self.company, user=self.user, accorde=True,
+            accorde_le=timezone.now() - timedelta(days=1))
 
-        def abonne(sender, **kwargs):
-            recus.append(lire(**kwargs))
-        document_pdf_generated.connect(abonne, dispatch_uid='pem10_test')
-        self.addCleanup(
-            document_pdf_generated.disconnect, dispatch_uid='pem10_test')
-        _signaler_pdf_genere(self.devis.pk)
-        self.assertEqual(recus, [None])
-        # « Générer PDF » : la tâche porte le demandeur (PEM11).
+        def etat():
+            return PriseEnMainAvancement.objects.filter(
+                user=accord.user, cle='voir_pdf_devis', etat='fait').first()
         _signaler_pdf_genere(self.devis.pk, user_id=self.user.pk)
-        self.assertEqual(recus[-1][0], self.user)
+        self.assertIsNone(etat())
+        api = APIClient()
+        api.force_authenticate(self.user)
+        reponse = api.post(
+            '/api/django/onboarding/prise-en-main/ouvertures/',
+            {'cle': 'voir_pdf_devis'}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.content[:300])
+        self.assertEqual(etat().preuve, 'PDF du devis affiché')
 
     def test_devis_envoye(self):
         lire = self.gestes['envoyer_devis'].lire
