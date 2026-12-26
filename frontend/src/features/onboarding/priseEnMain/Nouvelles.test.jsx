@@ -76,6 +76,22 @@ describe('Les nouvelles sur la carte et dans l’aide', () => {
       `Salma Idrissi vous relance : il vous reste « ${geste.titre} », le jeu. 14 janv. à 10 h 05.`)
   })
 
+  it('Z10 N-09 — validée : l’état de fin une fois, sans geste ni compteur, puis plus de carte', () => {
+    const fin = { ...base, pret: { le: '2027-01-15T16:10:00+01:00', par: 'Reda Alaoui', valide_soi_meme: false } }
+    const laCarte = () => screen.queryByRole('complementary', { name: 'Ma prise en main' })
+    const premiere = carte(fin)
+    expect(nouvelles()).toHaveTextContent('Reda Alaoui a validé votre prise en main')
+    expect(laCarte().textContent).not.toMatch(/ sur \d/)
+    expect(screen.getAllByRole('link')).toHaveLength(1) // « Voir le détail », aucun geste à lancer
+    premiere.unmount()
+    const seconde = carte(fin)
+    expect(laCarte()).toBeNull()
+    seconde.unmount()
+    // Un mot arrivé ensuite se voit, une fois lui aussi.
+    carte({ ...fin, ...avecMots({ ...mot, le: '2027-01-16T09:00:00+01:00' }) })
+    expect(nouvelles()).toHaveTextContent('Appelez-moi avant vos rappels.')
+  })
+
   it('l’aide les montre aussi', () => {
     render(<MemoryRouter><PanneauAide donnees={{ ...base, ...avecMots(mot) }} ecran="/crm/relances" onFermer={() => {}} /></MemoryRouter>)
     expect(nouvelles()).toHaveTextContent('Appelez-moi avant vos rappels.')

@@ -25,7 +25,7 @@ import CartePriseEnMain from '../../features/onboarding/priseEnMain/CartePriseEn
 import usePriseEnMain from '../../features/onboarding/priseEnMain/usePriseEnMain'
 import { useModuleActif } from '../../hooks/useModuleActif'
 import useFicheExemple from '../../features/onboarding/priseEnMain/useFicheExemple'
-import { estTechnicien } from '../../features/onboarding/priseEnMain/commun'
+import { estTechnicien, useFin } from '../../features/onboarding/priseEnMain/commun'
 import { getApiError } from '../../lib/apiError'
 
 /* ============================================================================
@@ -589,7 +589,8 @@ export default function RelancesSuiviPage() {
   // PEM28 — `null` sans accord, ou fonction éteinte (aucune lecture) : l'écran reste alors exactement le même.
   const priseEnMain = usePriseEnMain(useModuleActif('prise_en_main') ? undefined : null, 'ouvrir_file_du_jour')
   const [carteFermee, setCarteFermee] = useState(false)
-  const carte = priseEnMain && !carteFermee && !priseEnMainFermee(currentUserId)
+  const { retiree: finVue } = useFin(priseEnMain)
+  const carte = priseEnMain && !finVue && !carteFermee && !priseEnMainFermee(currentUserId)
   const [onglet, setOnglet] = useState('aujourdhui')
   // CAD112 — défaut aligné sur le Cockpit (`RelancesDuJourWidget.jsx`), qui
   // n'envoie AUCUN filtre propriétaire : à « Moi », un admin/responsable
