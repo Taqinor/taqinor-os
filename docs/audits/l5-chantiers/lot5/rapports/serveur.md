@@ -10,7 +10,7 @@ La session des tâches transverses avait déjà livré sur cette base D-CHL5-73,
 |---|---|---|---|
 | ASEC97, D-CHL5-77 | d8aab0b515 | L'accès d'urgence pose le rôle « Administrateur », jamais « aucun rôle » (qui valait Directeur). Un Directeur dépanné garde le sien. À l'échéance le rôle d'avant revient ; s'il a été supprimé, « Utilisateur » ; s'il a été changé entre-temps, rien n'est écrasé | Preuve en direct |
 | ASEC97, D-CHL5-78 | d8aab0b515 | Le rôle « Directeur » ne se retire que par un Directeur, jamais au dernier : fiche du compte, revue d'accès, rôle par défaut d'une fonction, annuaire externe. L'écran grise le rôle et dit pourquoi | Preuve en direct |
-| ACHT1984 | 10a958ddd3, a9c769f51d, db7a30d254 | La quantité posée des panneaux et des onduleurs est le compte des numéros de série du chantier (96 relevés sur 216 : 96). Elle ne se tape plus ; sans aucun numéro, saisie à la main comme avant. Une réconciliation validée n'est jamais recalculée ; un passage suivant ne compte que les numéros nouveaux. Migration 0149, additive : colonne `quantite_source`, lignes existantes en « saisie » | Migration jouée sur une vraie base, sortie de stock réelle, écran vu en direct |
+| ACHT1984 | 10a958ddd3, a9c769f51d, db7a30d254, puis D-CHL5-86 | La quantité posée des panneaux et des onduleurs est le compte des numéros de série du chantier (96 relevés sur 216 : 96). Elle ne se tape plus ; sans aucun numéro, saisie à la main comme avant. Une réconciliation validée n'est jamais recalculée ; un passage suivant ne compte que les numéros nouveaux. Migration 0149, additive : colonne `quantite_source`, lignes existantes en « saisie » | Migration jouée sur une vraie base, sortie de stock réelle, écran vu en direct |
 
 Corrigé en passant : enregistrer la fiche d'un propriétaire sans rôle lui retirait sans bruit son palier d'administrateur.
 
@@ -19,7 +19,7 @@ Corrigé en passant : enregistrer la fiche d'un propriétaire sans rôle lui ret
 - ASEC97, sans base : 7 tests, rouges sur la base (3 échecs, 4 erreurs car la règle n'existait pas), verts maintenant ; 18 verts avec les modules voisins. Écran : 64 verts sur `pages/admin`. eslint et flake8 sans erreur sur les fichiers touchés, `lint-imports` 22 sur 22, `check_decisions`, `check_ancres_taches`, `check_ownership`, `check_forme_code` verts, description d'API à jour.
 - **Jamais joués ici : les tests qui demandent une base** (6 pour ASEC97). La CI les jouera pour la première fois.
   S'y ajoutent 6 tests d'ACHT1984 avec base, qui prouvent la sortie de stock.
-- ACHT1984, sans base : rouge d'abord (10 échecs, 5 erreurs, dit par la lane), puis vert. Tout le serveur rejoué après la reprise de la base : 67 verts. Écran, `features/installations` et `pages/admin` : 1353 verts. `makemigrations --check` : rien à ajouter. `backend-lint-fast` : 59 gardes vertes.
+- ACHT1984, sans base : rouge d'abord (10 échecs, 5 erreurs, dit par la lane), puis vert. 67 tests sans base verts après la reprise de la base, puis 58 après D-CHL5-86 (modules chantiers). Écran, `features/installations` et `pages/admin` : 1353 verts, puis 1290 sur `features/installations` seul après D-CHL5-86. `makemigrations --check` : rien à ajouter. `backend-lint-fast` : 59 gardes vertes avant la dernière reprise de la base ; depuis, une rouge qui ne vient pas de cette lane (voir la fin).
 
 ## Limites connues d'ACHT1984
 
@@ -43,3 +43,4 @@ Enregistrées sous les numéros 84 et 85 : 77 à 83 ont été pris entre-temps s
 1. **Prioritaire.** Un prix d'achat est lisible dans le journal général avec le seul droit « Voir le journal » : `CHAMPS_SOUS_DROIT` (`apps/audit/serializers.py`) ne ferme ni le prix d'achat d'un produit ni celui d'un fournisseur, et le journal les enregistre (`tests_astk_modeles_suivis_catalogue.py`). Lu, pas exécuté.
 2. Un Administrateur peut toujours désactiver un Directeur, ou le supprimer s'il n'a laissé aucune trace (hors de D-CHL5-78, qui parle du rôle).
 3. `support_bundle_view` (`apps/adminops/views.py`) trie sur `created_at`, champ absent du modèle. Lu, pas exécuté.
+4. **Garde rouge venue de la base** : `scripts/check_naive_datetime.py` refuse `BonCommandeFournisseur.envoye_le` (`apps/achats/models.py`, ACHT1960, lane écrans), un `DateField` au nom d'horodatage. La CI sera rouge tant que la lane écrans ne l'a pas réglé. Les 58 autres gardes de `backend-lint-fast` sont vertes après la reprise de la base.
