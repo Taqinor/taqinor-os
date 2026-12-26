@@ -22,6 +22,10 @@ Reda → amélioration 2 (`A2-DECISIONS.md`, cinq plans `A2-ecrans-*.md`, table 
 → maquette 1 : 18 planches (`maquettes/sources/`, `*.dc.html`, `captures/`), relecture neuve `maquettes/RELECTURE-2.md`.
 Tous les points de recherche sont des RÉSUMÉS de moteur de recherche : aucune page n'a été ouverte.
 
+Canevas privé de Reda (les 18 planches, version `1798248659-5a3f`) : https://claude.ai/artifact/8gMb9MRLAxquYY6wq4k9sj
+(slug `3e2eaa77-292a-4cc9-8a7d-2feed86ed986` ; mise à jour : `python3 construire.py … && python3 canvas.py`, puis `publish_files` en mode patch,
+fichiers sous `project/`). Relecture 2 : 23 constats, tous corrigés sauf la règle « cinq tailles de texte » (6 sur quatre planches).
+
 ## Décisions de Reda (26/12/2026) — voir `contrat-de-sortie.md` D4, D5, D8, D9, D10
 Chargé dans la camionnette la veille (la camionnette est un lieu, seule la pose retire du stock) ; rôle Magasinier +
 technicien limité à son chantier, sans prix ; quatre écrans en plus (Rendre, Charger, Numéro de série, Démarrage) ;

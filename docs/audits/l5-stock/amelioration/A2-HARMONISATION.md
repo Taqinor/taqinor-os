@@ -131,7 +131,7 @@ compté 4. Les stocks ci-dessus ne changent pas tant que Reda n'a pas appliqué.
 | HW6K-2611-0413, 0415, 0416 | libres | dépôt, allée B |
 | HW6K-2611-0414 | libre, rendu vendredi 11 décembre | dépôt, allée B |
 | DY12K-2612-0087 | Deye reçu dans le brouillon de réception, pas encore en stock | Reception, TelReception |
-| JK-EXEMPLE-01 | panneau abîmé, jamais en stock | Reception |
+| JK710-2612-0031 | panneau abîmé, jamais en stock | Reception |
 
 8 Huawei reçus jeudi 12 novembre = 5 en stock + 3 posés. L'historique du plan Produits fait foi (soldes 8, 7, 7, 6, 6, 5, 5).
 
@@ -163,7 +163,7 @@ compté 4. Les stocks ci-dessus ne changent pas tant que Reda n'a pas appliqué.
 | Reception | « Valider : 70 panneaux, 1 onduleur » | TelReception | « Valider : 70 panneaux, 1 onduleur » |
 | Mouvements | « Charger 5 articles » | TelCharger | « Charger 3 articles » |
 | Inventaire | « Appliquer les 2 écarts » | TelRendre | « Rendre 2 articles » |
-| Numero | « Préparer la demande au fabricant » | TelComptage | « Garder 8 et continuer » |
+| Numero | « Signaler une panne au fabricant » | TelComptage | « Garder 8 et continuer » |
 | Demarrage | « Écrire les 61 articles prêts » | TelNumero | « Prendre celui-ci pour Villa Idrissi » |
 
 `Plus` n'en a aucun : pour lui, `capturer.cjs` doit rendre `dores: 0`, et c'est juste.

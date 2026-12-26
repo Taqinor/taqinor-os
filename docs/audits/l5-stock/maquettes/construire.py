@@ -6,6 +6,7 @@ Raccourcis dans une source :
   [[bandeau:<titre>|<sous-titre>|<texte du bouton bleu nuit ou vide>]]   bandeau de bureau
   [[rail:<vue active>]]    menu de gauche (Aujourd'hui, Produits, Achats, Mouvements, Inventaire, Plus)
   [[onglets:<onglet>]]     barre du bas du telephone (Accueil, Chercher, Chargements, Plus)
+  [[onglets:<onglet>:tech]] la meme, planche d'un technicien : « Accueil » ouvre TelAccueilTech
 Premiere ligne d'une source : <!-- titre | largeur | hauteur -->"""
 import re,sys,pathlib
 D=pathlib.Path(__file__).parent
@@ -67,9 +68,11 @@ def rail(a):
     return o+"</nav>"
 TEL=[("Accueil","maison","TelAccueil"),("Chercher","loupe","TelProduit"),("Chargements","camion","TelCharger"),("Plus","points","TelAccueil")]
 def onglets(a):
+    a,_,role=a.partition(":")
     o='<nav aria-label="Onglets" style="position: absolute; left: 0; right: 0; bottom: 0; height: 64px; display: flex; background: #ffffff; box-shadow: 0 -1px 0 rgba(12,19,53,0.10)">'
     for n,i,f in TEL:
         on=n==a.replace("Mes chargements","Chargements")
+        if role=="tech" and n=="Accueil": f="TelAccueilTech"
         o+=f'<a href="{f}.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; text-decoration: none; color: {"#0c1335" if on else "#4a5072"}; font: {700 if on else 500} 13px {HK}"><span aria-hidden="true" style="width: 56px; height: 28px; display: flex; align-items: center; justify-content: center; border-radius: 14px{"; background: #0c1335" if on else ""}">{ico(i,20,"#e2b54a" if on else "currentColor")}</span>{n}</a>'
     return o+"</nav>"
 def page(p):
@@ -91,6 +94,7 @@ def page(p):
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
 <style>
 body{{margin:0}}
+input::placeholder{{color:#656b8c;opacity:1}}
 a{{color:#1f4fd8}}a:hover{{color:#0c1335}}
 </style>
 </helmet>
