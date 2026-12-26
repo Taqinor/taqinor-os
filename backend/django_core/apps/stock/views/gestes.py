@@ -110,6 +110,7 @@ class BilanGestesView(_LectureGeste):
         return Response(bilans_servis([(chantier, bilans(company, [chantier])[chantier.pk])])[0])
 
 
+# headless: écran du Stock L5 construit dans la PR des écrans (ASTK310 à 327)
 class ARendreGestesView(_LectureGeste):
     """``GET gestes/a-rendre/`` : pose commencée et matériel encore en camionnette."""
 
