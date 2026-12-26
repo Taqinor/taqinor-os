@@ -365,3 +365,22 @@ describe('Numero — photo de l’étiquette', () => {
     expect(screen.getByRole('link', { name: 'Photo de l’étiquette' })).toHaveAttribute('href', '/media/etiquette.jpg')
   })
 })
+
+const ATTENDU = friseSerie.element_de_attendus
+const libreAttendu = (attendus = [ATTENDU]) => friseDe('BAT-0002', 1, { etat: 'libre', chantier: null, depuis: null, jours_depuis_la_pose: null, attendus })
+
+describe('Numero — numéros attendus servis', () => {
+  it('dit le chantier et le numéro servis par `attendus`', async () => {
+    frise = libreAttendu()
+    monter(NumeroTelephone, 'BAT-0002')
+    expect(await screen.findByRole('heading', { name: `${ATTENDU.chantier.nom} attend un autre numéro` })).toBeInTheDocument()
+    expect(screen.getByText(ATTENDU.numero_serie)).toBeInTheDocument()
+  })
+
+  it('`attendus` vide : aucun chantier n’attend', async () => {
+    frise = libreAttendu([])
+    monter(NumeroTelephone, 'BAT-0002')
+    await screen.findByRole('heading', { name: 'Sa vie' })
+    expect(screen.queryByText(/attend un autre numéro/)).toBeNull()
+  })
+})

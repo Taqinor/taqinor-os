@@ -11,8 +11,16 @@ import { dateDite, dureeGarantie, etatDe, garantieAppareil, nomArticle, nomChant
 import useNumero from './numero/useNumero'
 import { useSignalement } from './numero/actions'
 
-/* Un autre numéro du même article attend un chantier : celui-ci, libre, convient. */
+/* La frise sert `appareil.attendus` : les numéros promis du même article, quand celui-ci est libre. */
+function attenteServie(frise) {
+  if (frise.etat !== 'libre') return null
+  const a = [...frise.attendus].sort((x, y) => (x.date_prevue ?? '9999').localeCompare(y.date_prevue ?? '9999'))[0]
+  return a ? { serie: a.numero_serie, id: a.chantier?.id, nom: a.chantier?.nom ?? 'un chantier', date: a.date_prevue, servi: true } : null
+}
+
+/* Un autre numéro du même article attend un chantier : celui-ci, libre, convient. Sans frise, on lit le registre. */
 function attente(fiche) {
+  if (fiche.frise?.attendus) return attenteServie(fiche.frise)
   if (etatDe(fiche.unite) !== 'libre') return null
   const date = (u) => fiche.chantiers[u.registre.installation]?.date_pose ?? '9999'
   // Plusieurs chantiers attendent : la pose la plus proche d'abord.
