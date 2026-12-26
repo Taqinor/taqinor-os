@@ -10,7 +10,8 @@ from unittest import mock
 from django.test import SimpleTestCase
 
 from apps.onboarding import registre_gestes as registre
-from apps.onboarding.tests.test_prise_en_main_contrat import CLES_REGISTRE
+from apps.onboarding.tests.test_prise_en_main_contrat import (
+    CLES_REGISTRE, echantillon)
 
 CHAMPS = {
     'cle': 'creer_devis', 'version': 1, 'role': 'Commercial',
@@ -105,6 +106,24 @@ class RegistreTests(SimpleTestCase):
         # `lire` et `offert` portent du code : hors du contrat servi.
         self.assertEqual(champs - {'lire', 'offert'}, CLES_REGISTRE - {
             'en_service', 'masque', 'essentiel'})
+
+    def test_semaine_commerciale_dans_l_ordre_du_parcours(self):
+        # « Visite d'abord, signature après » : la visite se propose une fois
+        # le premier devis envoyé (devis, visite, devis final).
+        attendu = ['creer_devis', 'voir_pdf_devis', 'envoyer_devis',
+                   'planifier_visite', 'terminer_visite']
+        declares = [c for c, g in registre.collecter_gestes().items()
+                    if (g.role, g.palier) == ('Commercial', 'cette_semaine')]
+        self.assertEqual(declares, attendu)
+        # Les échantillons servent les écrans : même ordre.
+        moi, suivi = echantillon('moi'), echantillon('suivi')['exemple']
+        blocs = [moi['exemple'], moi['exemple_valide'], *suivi['employes']]
+        for palier in (p for b in blocs for p in b['paliers']):
+            cles = [g['cle'] for g in palier['gestes'] if g['cle'] in attendu]
+            self.assertEqual(cles, [c for c in attendu if c in cles])
+        self.assertEqual(
+            [g['cle'] for g in echantillon('registre')['exemple']['gestes']
+             if g['cle'] in attendu], attendu)
 
     def test_ecran_nomme_comme_le_menu(self):
         # Z5-7 — les libellés du menu (`module.config.jsx` du frontend).
