@@ -815,7 +815,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
             {prepOuverte && <PreparationPanel intervention={stop} versDemandeAchat={false} />}
             {/* NEUF-C — le chemin pour compléter (photos, check-list, séries). */}
             {onCompleter && !prepBloque && aCompleter && (
-              <button type="button" className="ch-fin__secondaire" onClick={() => onCompleter(stop, partie)}>
+              <button type="button" className="ch-fin__secondaire" onClick={() => (partie ? onCompleter(stop, partie) : onCompleter(stop))}>
                 {partie === 'photos' ? 'Ajouter les photos' : partie === 'fiche' ? 'Remplir la fiche' : 'Compléter sur « Sur le toit »'}
               </button>)}
           </section>)}
