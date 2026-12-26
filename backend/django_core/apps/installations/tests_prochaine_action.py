@@ -12,7 +12,7 @@ from pathlib import Path
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
@@ -1516,3 +1516,18 @@ class AcompteEnLotTests(TestCase):
         for e in etat_vente(devis, self.user)['prochaines_echeances']:
             self.assertIn('type', e)
             self.assertIn(e['type'], types)
+
+
+class ManqueDejaPrepareTests(SimpleTestCase):
+    """« À régler maintenant » : tout tient déjà sur un bon au brouillon."""
+
+    def test_le_geste_envoie_le_bon_sans_en_refaire_un(self):
+        from types import SimpleNamespace as NS
+
+        from apps.installations import synthese_chantiers as sc
+        fassi = NS(pk=81, reference='CH-FASSI', client=None, site_ville='Fès',
+                   statut=Installation.Statut.PLANIFIE)
+        prete, = sc._a_regler({'retards': [], '_manquants': [fassi]}, [fassi],
+                              {81: {'manques': 2, 'commande_prete': True}}, True, datetime.date(2026, 12, 26))
+        self.assertEqual((prete['bouton'], prete['geste'], prete['detail']), (
+            'Envoyer la commande', 'envoyer_commande', 'Commande de matériel au brouillon, à envoyer.'))

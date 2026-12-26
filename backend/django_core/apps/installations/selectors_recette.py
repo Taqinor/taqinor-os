@@ -172,6 +172,19 @@ def constats_pour_acte(installation):
             or (None, None))
 
 
+#: D-CHL5-83 — constats faits avec le client ; vides, ils ne s'impriment pas.
+_CONSTATS_PV = (
+    ('etancheite_toit_ok', 'Étanchéité des passages de toit'),
+    ('production_vue_client_ok', 'Production visible par le client'),
+)
+
+
+def constats_du_pv(record):
+    """Les constats FAITS avec le client, en lignes ``{libelle, ok}`` du PV."""
+    return [{'libelle': libelle, 'ok': getattr(record, champ)}
+            for champ, libelle in _CONSTATS_PV if getattr(record, champ) is not None]
+
+
 def reserves_pour_acte(installation):
     """``(lignes, datees)`` — les réserves OUVERTES du chantier telles qu'un
     acte les imprime (procès-verbal de réception), de la plus ancienne à la

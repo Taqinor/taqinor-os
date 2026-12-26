@@ -3078,11 +3078,6 @@ _ESSAIS_PV_CI = (
     ('securite_coupure_ok', 'Coupure de sécurité'),
     ('securite_signalisation_ok', 'Signalisation'),
 )
-#: D-CHL5-83 — constats faits avec le client ; vides, ils ne s'impriment pas.
-_CONSTATS_PV = (
-    ('etancheite_toit_ok', 'Étanchéité des passages de toit'),
-    ('production_vue_client_ok', 'Production visible par le client'),
-)
 
 
 def pv_recette_ci(chantier):
@@ -3095,6 +3090,7 @@ def pv_recette_ci(chantier):
     if (chantier.type_installation
             != Installation.TypeInstallation.INDUSTRIEL):
         return None
+    from .selectors_recette import constats_du_pv
     from .services import LIBELLE_PR, pr_mesure_recette, reserves_ouvertes
     record = CommissioningRecord.objects.filter(installation=chantier).first()
     recette = None
@@ -3102,12 +3098,9 @@ def pv_recette_ci(chantier):
         recette = {
             'date': record.date_essai,
             'resultat': record.get_resultat_display(),
-            'pr': pr_mesure_recette(record),
-            'pr_libelle': LIBELLE_PR,
+            'pr': pr_mesure_recette(record), 'pr_libelle': LIBELLE_PR,
             'essais': [{'libelle': libelle, 'ok': getattr(record, champ)}
-                       for champ, libelle in _ESSAIS_PV_CI] + [
-                {'libelle': libelle, 'ok': getattr(record, champ)}
-                for champ, libelle in _CONSTATS_PV if getattr(record, champ) is not None],
+                       for champ, libelle in _ESSAIS_PV_CI] + constats_du_pv(record),
         }
     from core.texte_libre import reserve_pour_document  # N° 40 : document du client
     return {
