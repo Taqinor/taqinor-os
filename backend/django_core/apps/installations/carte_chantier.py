@@ -63,7 +63,12 @@ def _quantites(chantier):
 
 
 def _lectures_groupees(chantiers, produit_ids):
-    """Stock, réservations, assemblage et commandes envoyées : 4 requêtes."""
+    """Stock, réservations, assemblage, mis de côté et commandes envoyées :
+    4 requêtes, plus une par société.
+
+    Le disponible lu pour un chantier retire ce qui passe avant lui
+    (``_anterieures``), jamais sa propre promesse ; ``assemblage`` porte donc
+    aussi le « mis de côté », que personne ne peut prendre."""
     societes = {c.company_id for c in chantiers}
     ids_chantiers = [c.pk for c in chantiers]
     from apps.stock.selectors import produits_qs
@@ -81,6 +86,10 @@ def _lectures_groupees(chantiers, produit_ids):
             active=True, consomme=False, company_id__in=societes,
             produit_id__in=produit_ids).values_list('produit_id', 'quantite'):
         assemblage[pid] = assemblage.get(pid, 0) + (qte or 0)
+    from apps.stock.selectors_promis import mis_de_cote_par_article
+    for societe in societes:
+        for pid, qte in mis_de_cote_par_article(societe).items():
+            assemblage[pid] = assemblage.get(pid, 0) + qte
     from apps.achats.selectors import quantites_en_route_des_chantiers
     return (stock, reservations, assemblage,
             quantites_en_route_des_chantiers(societes, ids_chantiers, produit_ids))
