@@ -18,6 +18,7 @@ from apps.crm.stages import CONTACTED, NEW, QUOTE_SENT, SIGNED
 
 from apps.adsengine import capi_crm
 from apps.ventes.domain import cycle_vie as domaine_cycle_vie
+from core.exemple_ouverture import fermee, ouvrir
 
 _ENV_ON = {
     'META_CRM_STAGE_CAPI_ENABLED': '1',
@@ -56,6 +57,31 @@ class BuildStageEventTests(TestCase):
         vivant = self._meta_lead()
         self.assertTrue(capi_crm.build_stage_event(
             self.company, vivant.pk, CONTACTED, old_stage=NEW)['eligible'])
+
+    def test_fiche_exemple_rien_vers_meta(self):
+        """PEM25 — même rouverte par la requête de son employé, la fiche
+        d'exemple ne construit ni n'émet aucun événement."""
+        exemple = Lead.all_objects.create(
+            company=self.company, nom='Exemple', exemple=True, stage=NEW,
+            canal=Lead.Canal.META_ADS, telephone='0612345678')
+        envois = []
+        for ouverte, raison in ((False, 'lead_not_found'), (True, 'opposed')):
+            with fermee():
+                if ouverte:
+                    ouvrir(exemple)
+                for built in (
+                        capi_crm.build_stage_event(
+                            self.company, exemple.pk, CONTACTED,
+                            old_stage=NEW),
+                        capi_crm.build_appointment_event(
+                            self.company, exemple.pk, 1, 'effectue')):
+                    self.assertEqual(built['reason'], raison)
+                with mock.patch.dict(os.environ, _ENV_ON):
+                    res = capi_crm.emit_lead_stage_event(
+                        self.company, exemple.pk, CONTACTED, old_stage=NEW,
+                        transport=lambda *a: envois.append(a))
+                self.assertFalse(res['emitted'])
+        self.assertEqual(envois, [])
 
     def test_lead_oppose_non_eligible(self):
         """AMSG10 (D-AMSG-3) — un lead « ne plus contacter » : rien vers Meta."""

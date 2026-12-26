@@ -353,3 +353,18 @@ describe('ACAL1245 — responsable servi dans le sélecteur de la fiche', () => 
     assigneeReel.current = false
   })
 })
+
+describe('PEM44 — bandeau de la fiche d’exemple', () => {
+  const BANDEAU = 'Fiche d’exemple — rien n’est envoyé à un client'
+
+  it('la fiche d’exemple ouverte le montre, une vraie fiche non', async () => {
+    crmApi.getLead.mockResolvedValueOnce({ data: { ...LEAD_A, exemple: true } })
+    renderEdit({ lead: { ...LEAD_A, exemple: true } })
+    await settled()
+    expect(screen.getByRole('note')).toHaveTextContent(BANDEAU)
+    cleanup()
+    renderEdit()
+    await settled()
+    expect(screen.queryByText(BANDEAU)).toBeNull()
+  })
+})

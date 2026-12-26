@@ -8,7 +8,8 @@ import logging
 import re as _re
 
 from . import activity
-from .cadence_reperes import _lead_porte_tag, prefixe_activite_message_ouvert
+from .cadence_reperes import (
+    CHAMP_WHATSAPP_OUVERT, _lead_porte_tag, prefixe_activite_message_ouvert)
 from .cadence_temps import numero_joignable
 from .leads_premier_contact import marquer_premier_contact
 from .models import Lead, LeadActivity, RelanceEtape
@@ -518,7 +519,8 @@ def journaliser_message_visite_ouvert(lead, user, *, cle, langue, etape=None):
                  f'{langue_txt} : message préparé, rien n’est marqué fait.')
     activite = activity.creer_activite(
         company=lead.company, lead=lead, user=user,
-        kind=LeadActivity.Kind.WHATSAPP, body=corps)
+        kind=LeadActivity.Kind.WHATSAPP, body=corps,
+        field=CHAMP_WHATSAPP_OUVERT)
     marquer_premier_contact(lead)
     return activite
 

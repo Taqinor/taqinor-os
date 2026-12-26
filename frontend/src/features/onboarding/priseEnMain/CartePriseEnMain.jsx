@@ -1,7 +1,7 @@
 /* PEM27 — la carte « Ma prise en main ». Dessin : docs/audits/l5-onboarding/maquettes
    (`Main` = bureau, `TelJournee` = « journee », `TelCommercial` = « paliers »). */
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import {
   ArrowRight, Check, ChevronDown, ChevronUp, MessageCircle, Minus, Phone, X,
 } from 'lucide-react'
@@ -10,6 +10,9 @@ import { telHref, waHref } from '../../../lib/contactLinks'
 import { fuseauMaroc } from '../../../lib/dateLocale'
 import { remettrePlusTard, signalerOuverture } from './priseEnMainApi'
 import usePriseEnMain from './usePriseEnMain'
+import { estTechnicien } from './commun'
+import useFicheExemple from './useFicheExemple'
+import { getApiError } from '../../../lib/apiError'
 
 // Jetons du langage v2 (LANGAGE.md), clair puis sombre.
 const JETONS = [
@@ -122,6 +125,40 @@ function Contacts({ referent, classe }) {
   )
 }
 
+// La fiche d'exemple se rouvre (ou se crée) d'ici ; rien tant que sa route n'a pas répondu.
+function LigneExemple() {
+  const navigate = useNavigate()
+  const { fiche, creer } = useFicheExemple(true)
+  const [refus, setRefus] = useState(null)
+  const [enCours, setEnCours] = useState(false)
+  if (fiche === undefined) return null
+
+  const classe = `${CARTE} !rounded-[14px] flex min-h-11 w-full items-center justify-between gap-2 border-0 px-3.5 text-left text-sm font-semibold text-[color:var(--e)] no-underline`
+  const creerEtOuvrir = async () => {
+    setRefus(null)
+    setEnCours(true)
+    try {
+      const creee = await creer()
+      navigate(`/crm/leads/${creee.lead}`, { state: { avisExemple: creee.avis } })
+    } catch (erreur) {
+      setRefus(getApiError(erreur).message)
+      setEnCours(false)
+    }
+  }
+  return (
+    <>
+      {fiche ? (
+        <Link to={`/crm/leads/${fiche.lead}`} className={classe}>
+          <span>Ma fiche d’exemple</span><span className="text-[color:var(--info)]">Rouvrir</span>
+        </Link>
+      ) : (
+        <button type="button" onClick={creerEtOuvrir} disabled={enCours} className={classe}>Créer ma fiche d’exemple</button>
+      )}
+      {refus && <p role="alert" className="m-0 text-sm font-semibold text-destructive">{refus}</p>}
+    </>
+  )
+}
+
 /**
  * Carte « Ma prise en main ». Ne rend rien sans accord.
  * @param {string} [prenom] prénom de l'employé (« Bonjour … », bureau)
@@ -229,6 +266,7 @@ export default function CartePriseEnMain({ prenom, variante, lire, maintenant = 
           </section>
         )))}
         {termine}
+        {!estTechnicien(donnees) && <LigneExemple />}
         {referent && (
           <div className="flex items-center gap-2">
             <span className="flex-1 text-sm font-semibold">Demander à {nomReferent}</span>

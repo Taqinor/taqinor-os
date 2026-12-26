@@ -89,3 +89,12 @@ Maquette v1.2 : `maquettes/CORRECTIONS-v1.2.md`.
   (la maquette disait « fermer pour de bon » : à trancher par un relecteur, défaut = session) ; heures affichées en
   GMT (règle P94-08 du dépôt), l'échantillon du contrat sera aligné.
 - À faire au moment de cocher PEM21/PEM23 (après preuve en direct) : `check_forme_code` veut une tâche COCHÉE qui cite `apps/crm/views.py` (+14 lignes, PEM21), or ce fichier appartient à l'unité « crm » et PEM21 vit dans le plan « lead » : déposer une tâche PEM54 dans le plan propriétaire de `crm/views.py` (ou le transverse) qui porte ces lignes, la cocher avec PEM21.
+
+## Point du 26/12/2026, 05:30 UTC
+
+- Branche d'intégration `claude/gallant-mendel-qn8nn0` @ 497ff41f02 (main fusionné à 05:05 UTC). PR brouillon #1752.
+- Fusionné depuis le point précédent : Technicien au téléphone (PEM36-38), Référent (PEM40, PEM42), accord à la création du compte et interrupteur (PEM44, PEM45), fiche d'exemple (PEM21-23), gestes du chantier, du SAV et du stock (PEM13, 14, 15, 19), gardes de couverture et d'ancres (PEM7, PEM8). `check_ancres_aide` : 24 gestes, 0 défaut.
+- Cochées : PEM1-7, 8-16, 18-20, 22. Livrées, preuve en direct due : PEM21, 23, 27-29, 31-34, 36-38, 40, 42, 44-46.
+- Lanes en cours : S (fiche d'exemple à l'écran, `lane/pem-s`), T (PEM24-26, `lane/pem-t`), U (PEM48, `lane/pem-u`), V (retrait des cinq anciens mécanismes PEM49-51, `lane/pem-v` — à ne fusionner qu'après K5 vert, K18), relecture adverse du serveur (rapport `scratchpad/revue-serveur.md`), pile de revue sans Docker (`scratchpad/pile/`, migration de la base en cours).
+- Chemin critique : la pile de revue → rejeux en direct (PEM30, 35, 39, 41, 43, 47) par des relecteurs neufs → enregistrements PASS → cocher les tâches d'écran → `check_test_placement` vert → la CI joue enfin les tests.
+- PEM52 (sixième mécanisme, aide de terrain du téléphone) : PAS construit, la question reste à Reda ; la lane V n'y touche pas.

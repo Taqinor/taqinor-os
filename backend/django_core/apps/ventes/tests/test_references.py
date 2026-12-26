@@ -21,8 +21,11 @@ from django.utils import timezone
 from apps.crm.models import Client, Lead
 from apps.crm.tests_fiche_exemple import NUMERO, URL, SocleExemple
 from apps.roles.models import Role
+from apps.stock.models import Produit
 from apps.ventes import services, selectors_cadence, selectors_publicite
 from apps.ventes.bi_datasets import devis_queryset
+from apps.ventes.domain.catalogue_events import (
+    resynchroniser_devis_pour_produit)
 from apps.ventes.domain.envoi import mark_devis_sent
 from apps.ventes.email_service import send_document_email
 from apps.ventes.models import Devis, BonCommande, Facture, LigneDevis, ShareLink
@@ -289,6 +292,7 @@ class TestDevisCreateApiNoCollision(TestCase):
 
 
 DEVIS = '/api/django/ventes/devis/'
+LIGNES = '/api/django/ventes/devis-lignes/'
 
 
 class DevisExempleTests(SocleExemple):
@@ -522,6 +526,51 @@ class DevisExempleTests(SocleExemple):
             pk=self.lead.client_id).exists())
         vrai.refresh_from_db()
         self.assertEqual(vrai.lead_id, jumeau.pk)
+
+    def test_prix_catalogue_suit_les_vrais_brouillons_seuls(self):
+        """Un essai portant le produit n'annule pas la propagation."""
+        produit = Produit.objects.create(
+            company=self.company, nom='Panneau', prix_vente=Decimal('1000'),
+            prix_achat=Decimal('600'), tva=Decimal('20'), quantite_stock=5)
+        vrai = Devis.objects.get(pk=self.poster(self.vrai_lead).data['id'])
+        lignes = [LigneDevis.objects.create(
+            devis=devis, produit=produit, designation='Panneau', quantite=2,
+            prix_unitaire=Decimal('1000')) for devis in (vrai, self.essai())]
+        produit.prix_vente = Decimal('1200')
+        produit.save()
+        bilan = resynchroniser_devis_pour_produit(
+            produit=produit, company=self.company,
+            champs={'prix_vente': ('1000', '1200')})
+        for ligne in lignes:
+            ligne.refresh_from_db()
+        self.assertEqual(
+            [ligne.prix_unitaire for ligne in lignes],
+            [Decimal('1200'), Decimal('1000')])
+        self.assertEqual(bilan['devis_touches'], 1)
+
+    def test_la_route_des_lignes_ignore_l_essai(self):
+        """Ni liste, ni lecture, ni écriture : 404, jamais 500."""
+        ligne = self.essai().lignes.get()
+        vrai = self.poster(self.vrai_lead).data['id']
+        temoin = LigneDevis.objects.create(
+            devis_id=vrai, designation='Module', quantite=1,
+            prix_unitaire=Decimal('1000'))
+        autre = self.api_de(self.compte('admin', None, role_legacy='admin'))
+        autre.raise_request_exception = False
+        for nom, api in (('collègue', autre), ('employé', self.api)):
+            with self.subTest(nom):
+                rep = api.get(f'{LIGNES}?page_size=100')
+                self.assertEqual(rep.status_code, 200, rep.content)
+                vus = rep.data['results'] if 'results' in rep.data \
+                    else rep.data
+                self.assertEqual([li['id'] for li in vus], [temoin.pk])
+                url = f'{LIGNES}{ligne.pk}/'
+                self.assertEqual(api.get(url).status_code, 404)
+                self.assertEqual(api.patch(
+                    url, {'quantite': '3'}, format='json').status_code, 404)
+                self.assertEqual(api.delete(url).status_code, 404)
+        self.assertEqual(
+            LigneDevis.objects.get(pk=ligne.pk).quantite, Decimal('10'))
 
     def test_annuler_l_acceptation_ne_publie_rien(self):
         devis = self.essai(Devis.Statut.ACCEPTE)

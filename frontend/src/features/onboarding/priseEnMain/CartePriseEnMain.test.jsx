@@ -4,12 +4,15 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import contrat from '../../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_moi.json'
 import CartePriseEnMain from './CartePriseEnMain'
-import { remettrePlusTard, signalerOuverture } from './priseEnMainApi'
+import { creerFicheExemple, lireFicheExemple, remettrePlusTard, signalerOuverture } from './priseEnMainApi'
 
 vi.mock('./priseEnMainApi', () => ({
   lirePriseEnMain: vi.fn(),
   remettrePlusTard: vi.fn(() => Promise.resolve()),
   signalerOuverture: vi.fn(() => Promise.reject(new Error('hors ligne'))),
+  lireFicheExemple: vi.fn(() => Promise.reject(new Error('404'))),
+  creerFicheExemple: vi.fn(),
+  retirerFicheExemple: vi.fn(),
 }))
 
 const MAINTENANT = new Date('2027-01-04T10:40:00+01:00')
@@ -97,5 +100,31 @@ describe('CartePriseEnMain', () => {
     const c = await carte()
     expect(c.textContent).toContain('Le geste en cours')
     expect(within(c).queryByRole('link', { name: 'Le faire maintenant' })).not.toBeInTheDocument()
+  })
+
+  const FICHE = {
+    lead: 9, client: 4, etape: 31, nom: 'Exemple (votre fiche d’essai)',
+    telephone: '+212600000000', avis: null,
+  }
+
+  it('en paliers : « Ma fiche d’exemple · Rouvrir » quand elle existe', async () => {
+    lireFicheExemple.mockResolvedValueOnce({ fiche: FICHE })
+    monter(contrat.exemple, { variante: 'paliers' })
+    const lien = await screen.findByRole('link', { name: /Ma fiche d’exemple\s*Rouvrir/ })
+    expect(lien).toHaveAttribute('href', '/crm/leads/9')
+  })
+
+  it('en paliers : sans fiche, elle se crée d’ici et le refus se dit', async () => {
+    lireFicheExemple.mockResolvedValueOnce({ fiche: null })
+    creerFicheExemple.mockRejectedValueOnce({ response: { status: 409, data: { detail: 'Refus du serveur.' } } })
+    monter(contrat.exemple, { variante: 'paliers' })
+    await userEvent.click(await screen.findByRole('button', { name: 'Créer ma fiche d’exemple' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Refus du serveur.')
+  })
+
+  it('hors paliers : aucun appel fiche-exemple', async () => {
+    monter(contrat.exemple, { variante: 'bureau' })
+    await carte()
+    expect(lireFicheExemple).not.toHaveBeenCalled()
   })
 })

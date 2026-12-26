@@ -253,6 +253,7 @@ def audit_log(request):
     from apps.installations.models import InstallationActivity
     from apps.sav.models import TicketActivity
     from apps.parametres.models import SettingsAuditLog
+    from core.numbering import PREFIXE_EXEMPLE
 
     type_filter = request.query_params.get('type')
     user_filter = request.query_params.get('user')
@@ -306,13 +307,15 @@ def audit_log(request):
             })
 
     # Pour limiter le coût, on borne chaque source à `limit` entrées récentes.
+    # PEM24 — le chatter ne filtre pas l'exemple : écarté AVANT la borne.
     _collect('lead',
-             LeadActivity.objects.filter(**co)
+             LeadActivity.objects.filter(**co).exclude(lead__exemple=True)
              .select_related('user', 'lead')[:limit],
              lambda a: str(a.lead) if a.lead_id else '—',
              lambda a: a.lead_id)
     _collect('devis',
              DevisActivity.objects.filter(**co)
+             .exclude(devis__reference__startswith=PREFIXE_EXEMPLE)
              .select_related('user', 'devis')[:limit],
              lambda a: a.devis.reference if a.devis_id else '—',
              lambda a: a.devis_id)

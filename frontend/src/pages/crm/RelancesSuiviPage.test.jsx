@@ -715,4 +715,31 @@ describe('RelancesSuiviPage (PEM28 — prise en main)', () => {
     await screen.findByText('2 leads dans votre file, plus votre fiche d’exemple.')
     expect(carte()).not.toBeInTheDocument()
   })
+
+  it('la fiche d’exemple se retire en un geste confirmé dans la ligne, jamais une vraie fiche', async () => {
+    const fiche = {
+      lead: 12, client: 4, etape: 3, nom: 'Exemple (votre fiche d’essai)',
+      telephone: '+212600000000', avis: null,
+    }
+    lecture = vi.spyOn(api, 'get').mockImplementation((url) => Promise.resolve(
+      { data: url === MOI ? moi.exemple : { fiche } }))
+    post = vi.spyOn(api, 'post').mockResolvedValue({ data: {} })
+    const suppression = vi.spyOn(api, 'delete')
+      .mockRejectedValueOnce({ response: { status: 409, data: { detail: 'Retrait refusé par le serveur.' } } })
+      .mockResolvedValue({})
+    mount()
+    const retirer = await screen.findByRole('button', { name: 'Retirer la fiche d’exemple' })
+    expect(screen.getAllByRole('button', { name: 'Retirer la fiche d’exemple' })).toHaveLength(1)
+    fireEvent.click(retirer)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(suppression).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Oui, la retirer' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Retrait refusé par le serveur.')
+    crmApi.getRelanceEtapesSuivi.mockResolvedValue({ data: { ...DONNEES, results: [ligne(1, 10), ligne(2, 11)] } })
+    fireEvent.click(screen.getByRole('button', { name: 'Oui, la retirer' }))
+    expect(await screen.findByText('Votre fiche d’exemple est retirée')).toBeInTheDocument()
+    expect(suppression).toHaveBeenCalledWith('/crm/fiche-exemple/', { suppressErrorToast: true })
+    await waitFor(() => expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(2))
+    suppression.mockRestore()
+  })
 })

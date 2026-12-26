@@ -97,7 +97,7 @@ function AideTelephone({ donnees, ecran, onFermer, croix }) {
   const basculer = () => { reglerAide(!propose); setPropose(!propose) }
 
   return (
-    <aside aria-label="Aide" className={`${JETONS} fixed inset-0 z-[1210] overflow-y-auto bg-[var(--f)] text-[15px]`}>
+    <aside aria-label="Aide" className={`${JETONS} fixed inset-0 z-[var(--z-modal)] overflow-y-auto bg-[var(--f)] text-[15px]`}>
       <div className="sticky top-0 flex h-16 items-center gap-1 bg-[var(--s)] px-2">
         <button ref={croix} type="button" aria-label="Fermer l’aide" onClick={onFermer} className={`${BOUTON} size-12 bg-transparent !px-0`}><ChevronLeft size={24} aria-hidden="true" /></button>
         <h2 className={`${TITRE} flex-1 text-[22px] font-semibold`}>Aide</h2>
