@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5447, operations: 8325, components: 4183}
+counts: {paths: 5467, operations: 8347, components: 4212}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -2500,6 +2500,17 @@ operations:
 - get /api/django/onboarding/items-masques/ -> django_onboarding_items_masques_list
 - post /api/django/onboarding/items-masques/{id}/demasquer/ -> django_onboarding_items_masques_demasquer_create
 - post /api/django/onboarding/items-masques/{id}/masquer/ -> django_onboarding_items_masques_masquer_create
+- post /api/django/onboarding/prise-en-main/employes/{id}/accord/ -> django_onboarding_prise_en_main_employes_accord_create
+- post /api/django/onboarding/prise-en-main/employes/{id}/mot/ -> django_onboarding_prise_en_main_employes_mot_create
+- post /api/django/onboarding/prise-en-main/employes/{id}/relance/ -> django_onboarding_prise_en_main_employes_relance_create
+- post /api/django/onboarding/prise-en-main/employes/{id}/sait-deja/ -> django_onboarding_prise_en_main_employes_sait_deja_create
+- post /api/django/onboarding/prise-en-main/employes/{id}/validation/ -> django_onboarding_prise_en_main_employes_validation_create
+- get /api/django/onboarding/prise-en-main/moi/ -> django_onboarding_prise_en_main_moi_retrieve
+- post /api/django/onboarding/prise-en-main/ouvertures/ -> django_onboarding_prise_en_main_ouvertures_create
+- post /api/django/onboarding/prise-en-main/plus-tard/ -> django_onboarding_prise_en_main_plus_tard_create
+- get /api/django/onboarding/prise-en-main/registre/ -> django_onboarding_prise_en_main_registre_retrieve
+- patch /api/django/onboarding/prise-en-main/registre/ -> django_onboarding_prise_en_main_registre_partial_update
+- get /api/django/onboarding/prise-en-main/suivi/ -> django_onboarding_prise_en_main_suivi_retrieve
 - get /api/django/onboarding/progress/ -> django_onboarding_progress_retrieve
 - post /api/django/onboarding/progress/ignorer-tout/ -> django_onboarding_progress_ignorer_tout_create
 - get /api/django/onboarding/progress/resume/ -> django_onboarding_progress_resume_retrieve
@@ -6710,6 +6721,17 @@ operations:
 - get /api/v1/onboarding/items-masques/ -> v1_onboarding_items_masques_list
 - post /api/v1/onboarding/items-masques/{id}/demasquer/ -> v1_onboarding_items_masques_demasquer_create
 - post /api/v1/onboarding/items-masques/{id}/masquer/ -> v1_onboarding_items_masques_masquer_create
+- post /api/v1/onboarding/prise-en-main/employes/{id}/accord/ -> v1_onboarding_prise_en_main_employes_accord_create
+- post /api/v1/onboarding/prise-en-main/employes/{id}/mot/ -> v1_onboarding_prise_en_main_employes_mot_create
+- post /api/v1/onboarding/prise-en-main/employes/{id}/relance/ -> v1_onboarding_prise_en_main_employes_relance_create
+- post /api/v1/onboarding/prise-en-main/employes/{id}/sait-deja/ -> v1_onboarding_prise_en_main_employes_sait_deja_create
+- post /api/v1/onboarding/prise-en-main/employes/{id}/validation/ -> v1_onboarding_prise_en_main_employes_validation_create
+- get /api/v1/onboarding/prise-en-main/moi/ -> v1_onboarding_prise_en_main_moi_retrieve
+- post /api/v1/onboarding/prise-en-main/ouvertures/ -> v1_onboarding_prise_en_main_ouvertures_create
+- post /api/v1/onboarding/prise-en-main/plus-tard/ -> v1_onboarding_prise_en_main_plus_tard_create
+- get /api/v1/onboarding/prise-en-main/registre/ -> v1_onboarding_prise_en_main_registre_retrieve
+- patch /api/v1/onboarding/prise-en-main/registre/ -> v1_onboarding_prise_en_main_registre_partial_update
+- get /api/v1/onboarding/prise-en-main/suivi/ -> v1_onboarding_prise_en_main_suivi_retrieve
 - get /api/v1/onboarding/progress/ -> v1_onboarding_progress_retrieve
 - post /api/v1/onboarding/progress/ignorer-tout/ -> v1_onboarding_progress_ignorer_tout_create
 - get /api/v1/onboarding/progress/resume/ -> v1_onboarding_progress_resume_retrieve
@@ -10078,6 +10100,7 @@ components:
 - AccordClientEnum
 - AccordRFAFournisseur
 - AccordRFAFournisseurRequest
+- AccordRequest
 - AchatsParametres
 - AclGed
 - AclGedRequest
@@ -10837,6 +10860,7 @@ components:
 - ConfirmationActionOrigineEnum
 - ConfirmationActionRequest
 - ConfirmationClientPublique
+- ConfirmationClientPubliqueEtatEnum
 - ConfirmerDatePoseRequeteRequest
 - ConfirmerRdvRequeteRequest
 - ConsentRecord
@@ -11061,6 +11085,7 @@ components:
 - DemandeTransfertRequest
 - DemandeTransfertStatutEnum
 - DemoResumeReponse
+- DemoWizardCreateRequestProfilEnum
 - DemoWizardCreateRequestRequest
 - DemoWizardStatut
 - DensiteEnum
@@ -11343,7 +11368,6 @@ components:
 - EtapePlanActiviteRequest
 - EtatActePublic
 - EtatConstateEnum
-- EtatEnum
 - EtatEssaiRecetteEnum
 - EtatSysteme
 - EtudeCiPreviewResponse
@@ -11966,6 +11990,7 @@ components:
 - MonitoringSettingsRequest
 - MonitoringSlaDisponibiliteEcart
 - MonitoringSyncNow
+- MotRequest
 - MotifPerte
 - MotifPerteRequest
 - MotifRebutEnum
@@ -12056,6 +12081,7 @@ components:
 - OutillageRequest
 - OutillageStatutEnum
 - OutillageSuppressionRefusee
+- OuvertureRequest
 - OwnershipEnum
 - PaginatedAbonnementMonitoringList
 - PaginatedAcceptationDevisPortailList
@@ -12723,6 +12749,7 @@ components:
 - PatchedReceptionNonFactureeRequest
 - PatchedRecettePompageRequest
 - PatchedRecordsPieceJointePhaseCorpsRequest
+- PatchedReglageRequest
 - PatchedReglagesEquipeRequest
 - PatchedRegleAclMetadonneeRequest
 - PatchedRegleApprobationAchatRequest
@@ -12951,6 +12978,26 @@ components:
 - PreuveLivraisonRequest
 - PrioriteQuatreNiveauxEnum
 - PrioriteTroisNiveauxEnum
+- PriseEnMainBlocage
+- PriseEnMainCompte
+- PriseEnMainDernierFait
+- PriseEnMainEmploye
+- PriseEnMainGeste
+- PriseEnMainGesteDuRegistre
+- PriseEnMainGesteEtatEnum
+- PriseEnMainInterdit
+- PriseEnMainIntrouvable
+- PriseEnMainMoi
+- PriseEnMainMot
+- PriseEnMainPalier
+- PriseEnMainPalierCleEnum
+- PriseEnMainPret
+- PriseEnMainReferent
+- PriseEnMainRefus
+- PriseEnMainRegistre
+- PriseEnMainReponseReferent
+- PriseEnMainReponseReferentReponseEnum
+- PriseEnMainSuivi
 - PrixApplicableResponse
 - PrixFournisseur
 - PrixFournisseurEffectifReponse
@@ -12991,7 +13038,7 @@ components:
 - ProduitRequest
 - ProduitSpecsSolaire
 - ProfilConflit
-- ProfilEnum
+- ProfilPriseEnMainEnum
 - ProfilSaisonnier
 - ProfilSaisonnierRequest
 - ProfilType
@@ -13266,8 +13313,8 @@ components:
 - ReordonnerDefinitionsRequest
 - ReplanifierEnMasseRequeteRequest
 - ReponseDatePoseEnregistree
+- ReponseDatePosePubliqueReponseEnum
 - ReponseDatePosePubliqueRequest
-- ReponseEnum
 - ReponseType
 - ReponseTypeRequest
 - ReportingKpiP2p
@@ -13353,6 +13400,7 @@ components:
 - SafetyChecklistSlot
 - SafetyChecklistSlotRequest
 - SafetySignoff
+- SaitDejaRequest
 - SalleVente
 - SalleVenteItem
 - SalleVenteItemRequest
@@ -13517,6 +13565,7 @@ components:
 - SiteCountEnum
 - SiteProfile
 - SiteProfileRequest
+- SituationEnum
 - SlaCreditDu
 - SlaCreditStatutRequeteRequest
 - SlaCreditStatutRequeteStatutEnum
@@ -14107,7 +14156,9 @@ components:
 - VaguePickingRequest
 - VaguePickingStatutEnum
 - VaguePreleverCorpsRequest
+- ValidationDecisionEnum
 - ValidationOcrDocument
+- ValidationRequest
 - VanStockCreerTransfertCorpsRequest
 - VarianteEnum
 - VeilleAnnonceur
