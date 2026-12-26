@@ -110,3 +110,10 @@ def equipements_a_numero_de_serie(societes, installation_ids):
                 produit__isnull=False)
         .exclude(numero_serie__isnull=True).exclude(numero_serie='')
         .select_related('produit__categorie', 'produit__fiche_technique').order_by('id'))]
+
+
+def societe_du_ticket(ticket_id):
+    """Identifiant de la société qui porte ce ticket, ou ``None`` (ticket
+    inconnu ou sans société)."""
+    from .models import Ticket
+    return Ticket.objects.filter(pk=ticket_id).values_list('company_id', flat=True).first()

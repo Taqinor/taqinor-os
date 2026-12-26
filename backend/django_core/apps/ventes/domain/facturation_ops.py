@@ -44,12 +44,12 @@ class EmissionRefusee(Exception):
     Porte ``motif`` (le message français) pour que les vues le renvoient tel
     quel dans un 400 sans jamais reformuler la règle métier."""
 
-    def __init__(self, motif, champ=None, etat=False):
+    def __init__(self, motif, champ=None, etat=False, code=None):
         super().__init__(motif)
         self.motif = motif
         # api-fuzz — ``etat`` : le refus tient à l'ÉTAT des données (version
         # remplacée, vente déjà facturée), pas au corps : l'écran répond 409.
-        self.etat = etat
+        self.etat, self.code = etat, code
         # CIQ217 — le champ fautif (p. ex. ``client.ice``), pour l'afficher
         # sous le champ ; None pour les refus qui ne visent aucun champ.
         self.champ = champ
@@ -77,7 +77,7 @@ def verifier_ice_client_entreprise(facture):
 
 
 def emettre_facture(facture, *, user=None, source='', exiger_lignes=False,
-                    verifier_credit=True):
+                    verifier_credit=True, crediter_trop_percu=False):
     """AUD101 — LE SERVICE UNIQUE D'ÉMISSION d'une ``ventes.Facture``.
 
     AUCUN autre site du domaine ventes ne doit poser ``Facture.Statut.EMISE``
@@ -124,14 +124,19 @@ def emettre_facture(facture, *, user=None, source='', exiger_lignes=False,
         raise EmissionRefusee(
             'La facture doit contenir au moins une ligne.')
     verifier_ice_client_entreprise(facture)
+    from apps.facturation.reemission import refus_total_sous_le_paye
+    if motif := refus_total_sous_le_paye(facture, crediter=crediter_trop_percu):
+        raise EmissionRefusee(motif, etat=True, code='total_sous_le_paye')
     from .facturation_vente import verrouiller_emission
     with transaction.atomic():  # ATOT58 — vente verrouillée de la borne à ÉMISE
         verrouiller_emission(facture, statut)
         return _poser_emise(facture, user=user, source=source,
-                            verifier_credit=verifier_credit, statut=statut)
+                            verifier_credit=verifier_credit, statut=statut,
+                            crediter_trop_percu=crediter_trop_percu)
 
 
-def _poser_emise(facture, *, user, source, verifier_credit, statut):
+def _poser_emise(facture, *, user, source, verifier_credit, statut,
+                 crediter_trop_percu=False):
     from apps.ventes.models import Facture
     if verifier_credit and facture.client_id:
         from apps.ventes.domain.recouvrement import verifier_credit_hold
@@ -208,7 +213,8 @@ def _poser_emise(facture, *, user, source, verifier_credit, statut):
         sender=Facture, instance=facture, company=facture.company)
     if reemise:
         from apps.facturation.reemission import rederiver_statut_a_la_reemission
-        rederiver_statut_a_la_reemission(facture, user=user)
+        rederiver_statut_a_la_reemission(
+            facture, user=user, crediter_trop_percu=crediter_trop_percu)
     logger.info(
         'AUD101: facture %s émise (source=%s, company=%s)',
         facture.reference, source or 'inconnue',
@@ -1442,6 +1448,8 @@ def generer_facture_intervention(*, intervention, user):
     lignes = []  # ENF47 — bornées AVANT toute écriture (bornes.ecrire_facture_generee)
     consommation = getattr(intervention, 'consommation', None)
     if consommation is not None:
+        # D-CHL5-56 : un texte saisi au chantier sort sans son montant écrit.
+        from core.texte_libre import designation_pour_document
         for ligne in consommation.lignes.all():
             produit = ligne.produit
             quantite = ligne.quantite_utilisee
@@ -1449,7 +1457,9 @@ def generer_facture_intervention(*, intervention, user):
                 continue
             lignes.append(dict(
                 produit=produit,
-                designation=ligne.designation or produit.nom,
+                designation=designation_pour_document(
+                    ligne.designation, produit.nom,
+                    not ligne.hors_nomenclature) or produit.nom,
                 quantite=quantite,
                 prix_unitaire=Decimal(str(produit.prix_vente or 0)),
                 taux_tva=(produit.tva if produit.tva is not None

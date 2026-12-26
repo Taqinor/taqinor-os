@@ -21,6 +21,7 @@
   "lead_est_junk": false,
   "lead_frein_principal": "",
   "lead_langue": "fr",
+  "lead_ne_plus_contacter": false,
   "lead_nom": "Prospect Golden Deux",
   "lead_owner_nom": "golden-http-comm",
   "lead_pii_masquee": false,

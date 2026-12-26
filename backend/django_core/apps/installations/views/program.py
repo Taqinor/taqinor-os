@@ -28,7 +28,7 @@ from core.viewsets import CompanyScopedModelViewSet
 from apps.ventes.utils.references import create_with_reference
 
 from ..models import (
-    Projet, ProjetTache, ProjetChantier, ProjetDevis, ProjetTicket,
+    Installation, Projet, ProjetTache, ProjetChantier, ProjetDevis, ProjetTicket,
     BudgetProjet, BudgetEngagement,
 )
 from ..selectors import budget_projet_synthese, projet_pnl
@@ -87,6 +87,20 @@ def _check_tenant(serializer, company, field):
 def _check_projet_tenant(serializer, company):
     """Le programme ciblé doit appartenir à la société du user."""
     _check_tenant(serializer, company, 'projet')
+
+
+def _cible_du_rattachement(field, cible_id, company):
+    """Le chantier, devis ou ticket à rattacher, lu par le sélecteur de son
+    app, ou ``None`` s'il est inconnu ou d'une autre société."""
+    if field == 'installation':
+        return Installation.objects.filter(pk=cible_id, company=company).first()
+    if field == 'ticket':
+        from apps.sav.selectors import ticket_scoped
+        return ticket_scoped(company, cible_id)
+    from apps.ventes.selectors import get_devis_by_pk
+    devis = get_devis_by_pk(cible_id)
+    memes = devis is not None and devis.company_id == getattr(company, 'pk', None)
+    return devis if memes else None
 
 
 def _lier(field, projet, cible_id, company):
@@ -153,19 +167,14 @@ class ProjetViewSet(oa.JsonOnlyMixin, DeprecatedProgrammeSurfaceMixin, CompanySc
         serializer.save(company=self.request.user.company)
 
     # ── Actions de regroupement ──────────────────────────────────────────────
-    def _attach(self, request, link_model, field, serializer_class):
+    def _attach(self, request, field, serializer_class):
         projet = self.get_object()
         # ERR-ENF11 : id 1..ID_MAX strict (`0` était lu « absent », `abc`
         # faisait un 500 ORM) ; absent → 400 nommant le champ.
         target_id = oa.id_entier(oa.corps_objet(request).get(field), field)
         company = request.user.company
-        # Résout l'objet cible (chantier/devis/ticket) via la métadonnée du FK
-        # string — jamais d'import des modèles d'une autre app. Tenant-check :
-        # il doit appartenir à la société du user.
-        target_model = link_model._meta.get_field(field).related_model
-        target = (target_model.objects
-                  .filter(pk=target_id, company=company).first())
-        if target is None:  # ERR-ENF11 : inconnu OU d'une autre société = 404
+        # ERR-ENF11 : inconnu OU d'une autre société = 404
+        if _cible_du_rattachement(field, target_id, company) is None:
             return Response(
                 {field: 'Objet inconnu pour cette société.'},
                 status=status.HTTP_404_NOT_FOUND)
@@ -185,7 +194,7 @@ class ProjetViewSet(oa.JsonOnlyMixin, DeprecatedProgrammeSurfaceMixin, CompanySc
     def attacher_chantier(self, request, pk=None):
         """FG291 — rattache un chantier (`installation`) au programme."""
         return self._attach(
-            request, ProjetChantier, 'installation', ProjetChantierSerializer)
+            request, 'installation', ProjetChantierSerializer)
 
     @oa.extend_schema(
         request=oa.body('AttacherDevisRequete', devis=oa.idf(True)),
@@ -195,7 +204,7 @@ class ProjetViewSet(oa.JsonOnlyMixin, DeprecatedProgrammeSurfaceMixin, CompanySc
     def attacher_devis(self, request, pk=None):
         """FG291 — rattache un devis (`devis`) au programme (statut intact)."""
         return self._attach(
-            request, ProjetDevis, 'devis', ProjetDevisSerializer)
+            request, 'devis', ProjetDevisSerializer)
 
     @oa.extend_schema(
         request=oa.body('AttacherTicketRequete', ticket=oa.idf(True)),
@@ -206,7 +215,7 @@ class ProjetViewSet(oa.JsonOnlyMixin, DeprecatedProgrammeSurfaceMixin, CompanySc
         """FG291 — rattache un ticket SAV (`ticket`) au programme (statut
         intact)."""
         return self._attach(
-            request, ProjetTicket, 'ticket', ProjetTicketSerializer)
+            request, 'ticket', ProjetTicketSerializer)
 
     @oa.extend_schema(responses=oa.OBJ)
     @action(detail=True, methods=['get'],

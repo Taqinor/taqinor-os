@@ -752,6 +752,22 @@ class FacturerVenteEndpointVNT31(_BaseVente):
         self.assertEqual(set(resp.data['vente']), set(apercu['vente']))
         self.assertEqual(resp.data['vente']['prix_convenu_ttc'], '49000.00')
         self.assertEqual(resp.data['prochaine']['cle'], 'acompte')
+        self.assertEqual(set(resp.data['prochaine']), set(apercu['prochaine']))
+
+    def test_la_tranche_annoncee_se_facture_avec_la_nature_servie(self):
+        """Acompte émis : la livraison du matériel (clé « materiel ») se
+        facture en renvoyant la nature et la clé de l'aperçu."""
+        devis = self._388('DEV-NATURE')
+        emis = self.api.post(self._url(devis), {
+            'nature': 'acompte', 'cle_attendue': 'acompte', 'emettre': True}, format='json')
+        self.assertEqual(emis.status_code, 201, emis.data)
+        prochaine = self.api.get(self._url(devis)).data['prochaine']
+        self.assertEqual((prochaine['cle'], prochaine['nature']), ('materiel', 'intermediaire'))
+        resp = self.api.post(self._url(devis), {
+            'nature': prochaine['nature'], 'cle_attendue': prochaine['cle'],
+            'emettre': True}, format='json')
+        self.assertEqual(resp.status_code, 201, resp.data)
+        self.assertEqual(resp.data['facture']['total_ttc'], prochaine['montant_ttc'])
 
     def test_post_acompte_15000_forme_du_contrat(self):
         devis = self._388('DEV-VNT31-POST')

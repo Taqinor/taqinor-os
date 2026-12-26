@@ -23,6 +23,10 @@ User = get_user_model()
 _CTR = [0]
 
 
+def _lisible(phrase):
+    return phrase.replace('\xa0', ' ').replace('\u202f', ' ')
+
+
 def _nxt():
     _CTR[0] += 1
     return _CTR[0]
@@ -413,7 +417,7 @@ class EtatVenteVNT23Tests(TestCase):
         v2 = self._v2_avoir_a_confirmer()
         etat = etat_vente(v2, self.user)
         self.assertTrue(etat['peut']['confirmer_avoir_revision'])
-        self.assertIn('11000.00 MAD TTC', etat['raison_bloquee'])
+        self.assertIn('11 000 DH TTC', _lisible(etat['raison_bloquee']))
         exemple = self._contrat()['exemple_avoir_a_confirmer']['vente']
         self.assertEqual(set(etat['peut']), set(exemple['peut']))
         self.assertTrue(exemple['peut']['confirmer_avoir_revision'])
@@ -422,7 +426,79 @@ class EtatVenteVNT23Tests(TestCase):
             role_legacy='normal', company=self.company)
         sans = etat_vente(v2, normal)
         self.assertFalse(sans['peut']['confirmer_avoir_revision'])
-        self.assertNotIn('MAD TTC', sans['raison_bloquee'])
+        self.assertNotIn('11 000 DH', _lisible(sans['raison_bloquee']))
+        # La phrase nomme les factures que l'avoir crédite vraiment.
+        api = APIClient()
+        api.force_authenticate(self.user)
+        emis = api.post(f'/api/django/ventes/devis/{v2.pk}/confirmer-avoir-revision/')
+        self.assertEqual(emis.status_code, 200, emis.data)
+        for avoir in emis.data['avoirs']:
+            self.assertIn(avoir['facture'], etat['raison_bloquee'])
+
+    def test_modification_sur_place_sous_le_facture_le_dit(self):
+        """APOD60 — accepté ramené 20 000 TTC sous sa facture émise : la vente
+        le dit et nomme la facture ; le geste suit l'instantané ; l'avoir de
+        correction efface la phrase. Mutant : garder la seule condition
+        ``predecesseurs_acceptes`` ⇒ échec."""
+        from apps.ventes.domain.facturation_ops import creer_avoir_facture
+        from apps.ventes.models import Avoir, Devis
+        from apps.ventes.vente_facturation import etat_vente
+        devis = self._devis()
+        prix = Decimal(etat_vente(devis, self.user)['prix_convenu_ttc'])
+        facture = self._facture(devis, 'solde', str(prix + 20000), statut='payee')
+        phrase = ('Facturé au-delà du prix convenu de '
+                  '20 000 DH TTC : faites '
+                  f'un avoir de correction sur la facture {facture.reference}.')
+
+        def _etat():
+            return etat_vente(Devis.objects.get(pk=devis.pk), self.user)
+        etat = _etat()
+        self.assertIn(phrase, _lisible(etat['raison_bloquee']))
+        self.assertFalse(etat['peut']['confirmer_avoir_revision'])
+        Devis.objects.filter(pk=devis.pk).update(etude_params={
+            'modifie_apres_acceptation': {
+                'date': '2026-12-01T10:00:00+00:00', 'instantane': 1}})
+        for _lecture in range(2):  # relue : même phrase tant que rien n'est crédité
+            etat = _etat()
+            self.assertIn(phrase, _lisible(etat['raison_bloquee']))
+            self.assertTrue(etat['peut']['confirmer_avoir_revision'])
+        creer_avoir_facture(
+            facture=facture, user=self.user, motif='Correction',
+            type_avoir=Avoir.Type.CORRECTION, montant_ventile={
+                'ht': Decimal('16666.67'), 'tva': Decimal('3333.33'),
+                'ttc': Decimal('20000.00'), 'ventilation': [
+                    {'taux': '20.00', 'base_ht': '16666.67',
+                     'montant': '3333.33'}]})
+        etat = _etat()
+        self.assertNotIn('Facturé au-delà', etat['raison_bloquee'])
+        self.assertFalse(etat['peut']['confirmer_avoir_revision'])
+
+    def test_facture_nommee_est_celle_que_l_avoir_credite(self):
+        """Acompte, solde plus récent et facture annulée : la phrase nomme la
+        facture au plus fort reste, celle que l'avoir crédite."""
+        from apps.ventes.domain.facturation_vente import (
+            crediter_ecart_de_vente)
+        from apps.ventes.models import Devis
+        from apps.ventes.vente_facturation import etat_vente
+        devis = self._devis()
+        prix = Decimal(etat_vente(devis, self.user)['prix_convenu_ttc'])
+        grosse = self._facture(devis, 'materiel', str(prix - 1000),
+                               statut='payee')
+        derniere = self._facture(devis, 'solde', '21000.00')
+        annulee = self._facture(devis, 'solde', str(prix * 2),
+                                statut='annulee', reference=f'ANN-{_nxt()}')
+        raison = etat_vente(Devis.objects.get(pk=devis.pk),
+                            self.user)['raison_bloquee']
+        self.assertIn(f'un avoir de correction sur la facture '
+                      f'{grosse.reference}.', raison)
+        self.assertNotIn(derniere.reference, raison)
+        self.assertNotIn(annulee.reference, raison)
+        avoirs = crediter_ecart_de_vente(
+            devis, Decimal('20000.00'), [{'taux': Decimal('20.00'),
+                                          'base_ht': Decimal('16666.67'),
+                                          'montant': Decimal('3333.33')}],
+            user=self.user, motif='Correction')
+        self.assertEqual([a.facture_id for a in avoirs], [grosse.pk])
 
     def test_avoir_de_revision_sans_encaisser_non_propose(self):
         """ASEC91 (C-ASEC-VER6-091) — ``peut.confirmer_avoir_revision`` suit

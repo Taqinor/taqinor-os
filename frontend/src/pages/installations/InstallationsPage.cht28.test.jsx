@@ -39,6 +39,8 @@ const mocks = vi.hoisted(() => ({
   getChantiersSynthese: vi.fn(),
   getInstallation: vi.fn(),
   getChantierArgent: vi.fn(),
+  demandes: [],
+  getDemandesAchat: vi.fn((params) => Promise.resolve({ data: { count: mocks.demandes.length, results: params.statut === 'soumise' ? mocks.demandes : [] } })),
   dnd: null,
   plan: null,
 }))
@@ -66,6 +68,7 @@ vi.mock('../../api/installationsApi', async () => ({
     getChantiersSynthese: (...args) => mocks.getChantiersSynthese(...args),
     getInstallation: (...args) => mocks.getInstallation(...args),
     getChantierArgent: (...args) => mocks.getChantierArgent(...args),
+    getDemandesAchat: (...args) => mocks.getDemandesAchat(...args),
     // Appelés au montage de InstallationDetail (deep-link) — voir
     // InstallationDetail.cht20/21/22.test.jsx pour le même patron.
   },
@@ -286,6 +289,23 @@ describe('InstallationsPage (CHT28)', () => {
     appel.mockRestore()
   })
 
+  it('passe 3 — la carte dit ce que le chantier a demandé ; sans le code du module, rien n’est demandé au serveur', async () => {
+    mocks.getInstallations.mockResolvedValue({ data: { count: 1, results: [
+      { id: 71, reference: 'CH-P3-071', client_nom: 'Atlas Plast', statut: 'en_cours', materiel_resume: { etat: 'complet', manques: 0, libelle: '48 / 48' } }] } })
+    mocks.demandes = [{ id: 9, chantier: 71, lignes: [{ designation: 'Crochet de toit', quantite: '3.00' }] }]
+    try {
+      localStorage.setItem('taqinor.chantiers.view', 'etape')
+      renderPage('/chantiers', { user: { id: 1 }, role: 'admin', permissions: ['installation_voir'] })
+      expect((await screen.findByText('3 demandés')).parentElement.textContent).toBe('Crochets 3 demandés')
+      cleanup(); mocks.getDemandesAchat.mockClear()
+      localStorage.setItem('taqinor.chantiers.view', 'etape')
+      renderPage('/chantiers', { user: { id: 1 }, role: 'admin', permissions: ['chantiers_voir'] })
+      await waitFor(() => expect(screen.getAllByText('Atlas Plast').length).toBeGreaterThan(0))
+      expect(mocks.getDemandesAchat).not.toHaveBeenCalled()
+      expect(screen.queryByText('3 demandés')).toBeNull()
+    } finally { mocks.demandes = [] }
+  })
+
   // ADRG21 — « Exporter Excel » suit le code de la route d'export.
   it('sans installation_export : pas d’Exporter Excel ; avec : présent', async () => {
     mocks.getInstallations.mockResolvedValue({ data: { count: 0, results: [] } })
@@ -361,7 +381,7 @@ describe('InstallationsPage (CHT28)', () => {
     const now = new Date()
     const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
     const inst = { id: 51, reference: 'CH-2026-0123', client_nom: 'Client G', statut: 'planifie',
-      date_pose_prevue: `${ym}-12` }
+      date_pose_prevue: `${ym}-12`, date_pose_fin_prevue: `${ym}-14` }
     let enBase = inst
     mocks.getInstallations.mockImplementation(() => Promise.resolve({ data: { count: 1, results: [enBase] } }))
     mocks.updateInstallation.mockImplementation((id, data) => { enBase = { ...enBase, ...data }; return Promise.resolve({ data: enBase }) })
@@ -381,7 +401,7 @@ describe('InstallationsPage (CHT28)', () => {
     expect(opts.message).toBe(`Pose de CH-2026-0123 déplacée au 19/${ym.slice(5)}`)
     expect(opts.onCommit).toBeUndefined()
     await opts.onUndo()
-    expect(mocks.updateInstallation).toHaveBeenLastCalledWith(51, { date_pose_prevue: `${ym}-12` })
+    expect(mocks.updateInstallation).toHaveBeenLastCalledWith(51, { date_pose_prevue: `${ym}-12`, date_pose_fin_prevue: `${ym}-14` })
   })
 
   // L5 coque-cadre (S2) — « Par étape » est le défaut dans le cadre plein ; la
@@ -683,7 +703,8 @@ describe('InstallationsPage (CHT28)', () => {
         puissance_kwc: 37, date_pose: '2027-03-12', equipe_nom: 'Équipe Essai', materiel_resume: { libelle: 'complet', etat: 'complet', manques: 0 },
         etat_carte: { niveau: 'a_surveiller', libelle: 'Acompte attendu' } },
     ] } })
-    const { container } = renderPage('/chantiers', { user: { id: 1 }, role: 'admin', permissions: ['installation_export'] }, { plein: true })
+    const poserGeste = vi.fn()
+    const { container } = renderPage('/chantiers', { user: { id: 1 }, role: 'admin', permissions: ['installation_export'] }, { plein: true, poserGeste })
     await screen.findByText('Signé Un')
     fireEvent.click(within(screen.getByRole('group', { name: 'Choisir la vue' })).getByRole('button', { name: 'Liste' }))
     const lignes = await waitFor(() => {
@@ -701,7 +722,11 @@ describe('InstallationsPage (CHT28)', () => {
     expect(within(vues).getByRole('button', { name: 'Liste' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.queryByRole('button', { name: /Exporter Excel/ })).toBeNull()
     expect(screen.queryByText(/Entonnoir/)).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Tableau complet' }))
+    // ACHT1950 — plus de lien au pied : l'écran le range dans « Plus », et l'en retire une fois le tableau ouvert.
+    expect(screen.queryByRole('button', { name: 'Tableau complet' })).toBeNull()
+    expect(poserGeste.mock.lastCall[0]).toMatchObject({ label: 'Tableau complet' })
+    act(() => poserGeste.mock.lastCall[0].onClick())
+    expect(poserGeste).toHaveBeenLastCalledWith(null)
     expect(await screen.findByRole('button', { name: /Exporter Excel/ })).toBeInTheDocument()
     expect(container.querySelector('.cte-ecran')).toBeNull()
     for (const vue of ['Par étape', 'Liste', 'Tableau', 'Kanban', 'Calendrier']) {

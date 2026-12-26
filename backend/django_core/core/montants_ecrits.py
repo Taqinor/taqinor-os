@@ -27,7 +27,8 @@ câble à revoir, rangée 3 panneau 12 ») ; « remise en état » (pas une remi
 d'argent) ; un nombre suivi d'un nom d'objet ou d'un mois (« avoir 3 câbles »,
 « doit poser 4 chevrons », « le 15 janvier ») ; « doit revenir le 15 » ; un
 téléphone, même après « prix convenu » ; un MODÈLE de matériel (« Onduleur Deye
-12K ») ; la RÉFÉRENCE collée devant un montant (« B51 900 DH » : 900 DH) ; « montant » pièce de structure
+12K », « Coffret DH 63 ») ; la RÉFÉRENCE collée devant un montant
+(« B51 900 DH » : 900 DH) ; « montant » pièce de structure
 (« Montant 45 tordu ») ; un rang ou une référence (« Tranche 2
 du chantier », « semaine 12 », « Facture ONEE 45872 ») ; un nombre nu ailleurs
 (« 96 panneaux », « 3 jours », « 10 mm² », une date, « 15 % du solde ») ; un
@@ -62,10 +63,24 @@ AVEC_DEVISE = re.compile(
     rf"|درهم|دراهم",
     re.IGNORECASE)
 
+#: « Montant 1 250 » : des milliers séparés ou des centimes sont une somme, sauf
+#: si la suite décrit une PIÈCE de structure (cote, défaut, côté, matière, geste
+#: de pose). « Montant 45 tordu », « Montant 1250 » restent un repère de pièce.
+_SUITE_DE_PIECE = (
+    r"\s*,?\s*(?:(?:x|×)(?![^\W\d_])|tord|pli[ée]|perc|cass|ray|rouill|fiss|fendu|ab[îi]m|desserr|d[ée]form|mal\s"
+    r"|gauche|droit|c[ôo]t[ée]|en\s+(?:alu|acier|inox)|(?:du|de\s+la|de\s+l['’]|des)\s*"
+    r"(?:portique|rail|toit|support|structure|fa[çc]ade|ch[âa]ssis|cadre|porte)"
+    r"|[àa]\s+(?!(?:payer|r[ée]gler|encaisser|verser|voir|confirmer|v[ée]rifier|demander|r[ée]cup[ée]rer)\b)"
+    r"[^\W\d_]+(?:er|ir|re)\b)")
+_APRES_MONTANT = (
+    rf"[{_ESP}]+(?:\d{{1,3}}(?:[{_ESP}.]\d{{3}})+(?:,\d{{2}})?|\d{{3,}},\d{{2}})(?![\w/-]|[,.]\d)"
+    rf"(?!{_SUITE_DE_PIECE})")
 #: Les NOMS d'argent : un nombre NU qu'ils introduisent est un montant.
 _MOT_D_ARGENT = re.compile(
     r"\b(?:retenues?|factures?|prix|acomptes?|soldes?|avoirs?\s+d[e'’]|totaux|total"
-    r"|montants?(?=\s*(?:[:=]|d[eu]\b|d['’]|des\b|total|ttc|ht|convenu|restant|pay|vers))"
+    r"|montants?(?=\s*(?:[:=]|d[eu]\b|d['’]|des\b|total|ttc|ht|convenu|restant|pay|vers)"
+    r"|\s+(?:est|[ée]tait|sera|fait)\s+(?:de\b|d['’]|\d)"
+    rf"|{_APRES_MONTANT})"
     r"|p[ée]nalit[ée]s?|marges?|tarifs?|cautions?|primes?|avances?|budgets?|suppl[ée]ments?|gestes?\s+commercia\w+"
     r"|remises?(?!\s+en\s+(?:[ée]tat|place|service|conformit[ée]|route|main|peinture))"
     r"|co[uû]ts?|tranches?|devis\s+(?:de\b|d['’]|[àa]\b)|ch[èe]ques?|virements?|esp[èe]ces"
@@ -79,7 +94,12 @@ _VERBE_D_ARGENT = re.compile(
     r"|doi(?:t|s|vent)|d(?:oi)?ve\w*|devoir|devait|d[uû]e?s|dûe?|due|encaiss\w+|vers(?:e|é|er)\w*"
     r"|ret(?:ien(?:t|s|nent|dra)|en(?:u|ue|us|ir|ait|ons|ez))|co[uû]t(?:e|ent|ait|era|[ée]|er)|r[ée]clam\w+"
     r"|r[èeé]gl(?:e|é|er)\w*|rembours\w*|factur(?:e|é|er)\w*|n[ée]goci\w+|vend(?:u|ue|us|ues|re|s)?"
-    r"|donn(?:e|é|ée|er|ait|ons))(?![^\W\d_])", re.IGNORECASE)
+    r"|donn(?:e|é|ée|er|ait|ons)"
+    # « Laisser 300 au gardien » : trois chiffres au moins, remis à une personne (jamais « laisser 300 au bord »).
+    rf"|laiss(?:e|é|er|ez|ons)(?=\s+(?:encore\s+|environ\s+)?(?:\d{{1,3}}(?:[{_ESP}]\d{{3}})+|\d{{3,}})\s+"
+    r"(?:(?:au|chez\s+le|pour\s+les?)\s+|(?:[àa]|chez|pour)\s+(?:la\s+|l['’]))"
+    r"(?:gardien|concierge|voisin|client|ouvrier|[ée]quipe|chauffeur|livreur|ma[çc]on|syndic|locataire"
+    r"|propri[ée]taire|technicien)(?:ne|e)?s?\b))(?![^\W\d_])", re.IGNORECASE)
 #: Un nombre nu SUIVI d'un verbe d'argent (« reste 4 500 à encaisser »).
 _A_PAYER = re.compile(
     r"[\s\u00a0\u202f]+(?:[àa]\s+(?:encaisser|payer|r[ée]gler|verser|facturer|rembourser)"
@@ -117,7 +137,9 @@ _RANG_DU = re.compile(r"\s+(?:du|des|de\s+la|de\s+l['’])\b", re.IGNORECASE)
 _INTRODUIT = re.compile(
     r"[\s:=]*(?:[^\s,()]+\s+){0,3}[:=]?\s*"     # « prix convenu 4500 »
     r"|[^,;()\n]*[:=]\s*"                        # « Coût des travaux de reprise du mur : 4 800 »
-    r"|\s*\(\s*|\s*,\s*soit\s+")                # « Solde (4 500) », « Solde, soit 4 500 »
+    r"|\s*\(\s*|\s*,\s*soit\s+"                 # « Solde (4 500) », « Solde, soit 4 500 »
+    # « retenue, après discussion avec le client, de 900 » : une incise entre deux virgules.
+    r"|(?:(?<=retenue)|(?<=retenues)|(?<=acompte))\s*,[^,;()\n]*,\s*d[e'’]\s*", re.IGNORECASE)
 #: Ce qui sépare le VERBE d'argent du nombre : rien, ou de petits mots.
 _GOUVERNE = re.compile(
     r"[\s:=]*(?:(?:encore|toujours|d[ée]j[àa]|nous|vous|lui|leur|en|que|environ|bien|au\s+total|plus\s+de"
@@ -134,6 +156,10 @@ _QUANTITE = re.compile(
     r"|novembre|d[ée]cembre|c[âa]ble|chevron|tuile|rail|crochet|panneau|module|onduleur|batterie|coffret"
     r"|disjoncteur|rang[ée]e|[ée]tage)\b",
     re.IGNORECASE)
+#: « retenue de 900 appliqués » : le participe parle de la somme, là seulement
+#: (« Total 120 appliqués » compte des pièces).
+_SOMME_DE = re.compile(r"\b(?:retenue|remise|p[ée]nalit[ée]|acompte)s?\s+d[e'’]\s*$", re.IGNORECASE)
+_APPLIQUES = re.compile(r"\s+(?:appliqu[ée]e?s|d[ée]duite?s|accord[ée]e?s)\b", re.IGNORECASE)
 #: « Reste 1 800 boulon à poser » : la petite fourniture écrite au singulier,
 #: lue après « reste » SEULEMENT (« Payé 4 500 goulotte » est une somme).
 _FOURNITURE = re.compile(
@@ -180,7 +206,8 @@ def _est_une_somme(texte, nombre):
                                    and _ANNEE.search(avant))):
         return False
     return not (_TELEPHONE.match(texte, nombre.start())
-                or _QUANTITE.match(texte, nombre.end())
+                or (_QUANTITE.match(texte, nombre.end())
+                    and not (_APPLIQUES.match(texte, nombre.end()) and _SOMME_DE.search(avant)))
                 or _MESURE.search(avant, depart)
                 or _RANG.search(avant) or sigle
                 or (len(nombre.group()) <= 2 and _RANG_DU.match(texte, nombre.end())))
@@ -235,6 +262,23 @@ def _est_un_calibre(texte, debut, fin):
         and not any(m.search(texte) for m in (_MOT_D_ARGENT, _VERBE_D_ARGENT, _TOURNURE_DE_PRIX)))
 
 
+#: « Coffret DH 63 » : une gamme de matériel et son calibre, pas un prix. Liste
+#: FERMÉE d'appareils et de calibres, « DH » en capitales, rien d'autre en devise.
+_GAMME_DH = re.compile(rf"\b(?:[Cc]offrets?|COFFRETS?|[Aa]rmoires?|ARMOIRES?|[Ss]ectionneurs?|SECTIONNEURS?)[{_ESP}]+$")
+_CALIBRE_DH = re.compile(rf"DH[{_ESP}]?(?:16|32|40|63|80|125|160)")
+_LIEU = re.compile(r"[àa]|pour|contre|remis\w*", re.IGNORECASE)
+
+
+def _est_une_gamme(texte, debut, fin):
+    """« DH 63 » de « Coffret DH 63 à refixer ». Dans le doute (un mot d'argent,
+    une tournure de prix ou une autre devise dans le texte) c'est une somme."""
+    return bool(
+        _CALIBRE_DH.fullmatch(texte, debut, fin) and _GAMME_DH.search(texte, 0, debut)
+        and len(re.findall(_DEBUT + _DEVISE + _FIN, texte, re.IGNORECASE)) == 1
+        and not any(m.search(texte) for m in (_MOT_D_ARGENT, _VERBE_D_ARGENT))
+        and all(_LIEU.fullmatch(m.group()) for m in _TOURNURE_DE_PRIX.finditer(texte)))
+
+
 #: Une RÉFÉRENCE collée au premier groupe d'un nombre. Listes FERMÉES : une
 #: capitale seule autre que A (« B51 900 DH », « C16 900 DH ») ou un préfixe de
 #: produit connu (« MC4 900 DH »). Tout autre mot collé (« CHQ20 000 DH »,
@@ -259,7 +303,7 @@ def _avec_devise(texte):
                           and _GROUPE_DE_PIECE.match(texte, debut, m.end('n'))))
             if groupe:
                 debut, nombre = groupe.end(), nombre[groupe.end() - debut:]
-        if not _est_un_calibre(texte, debut, m.end()):
+        if not (_est_un_calibre(texte, debut, m.end()) or _est_une_gamme(texte, debut, m.end())):
             yield debut, m.end(), nombre, m
 
 

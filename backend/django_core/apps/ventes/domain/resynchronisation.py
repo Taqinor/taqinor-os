@@ -1962,8 +1962,11 @@ from apps.ventes.domain.lignes import (  # noqa: E402 — fin de module (anti-cy
     _classe_ligne,
     _lignes_produit,
     creer_ligne,
+    garder_les_livraisons,
     retarifer_forfaits_par_panneau,
 )
+# Toute écriture de :func:`reconcilier` respecte ce qui est déjà livré (409).
+reconcilier = garder_les_livraisons(reconcilier)
 # QJR97 — le pipeline est importé EN BAS, comme tout pont de ce paquet. Il n'y
 # a pas de cycle : ``pipeline`` n'importe CE module que depuis l'intérieur de
 # son étape ``reconcilier`` (import fonction-local, délibéré), donc il est

@@ -632,10 +632,14 @@ class ReparationRefusee(Exception):
 
 
 def _signe_electroniquement(devis):
-    """Une ``DevisSignature`` existe (même lecture que ``negociation.avenant_a_signer``)."""
+    """Le client a signé en ligne : même définition que ``selectors_calepinage.devis_est_signe``,
+    relue en base (une acceptation au bureau, sans consentement, n'en est pas une)."""
+    from django.db.models import Q
+
     from apps.ventes.models import DevisSignature
 
-    return DevisSignature.objects.filter(devis_id=devis.pk).exists()
+    return DevisSignature.objects.filter(
+        Q(consentement_explicite=True) | Q(consent_esign=True), devis_id=devis.pk).exists()
 
 
 def reparer_engage(devis, *, appliquer=False, client=None, simuler=None):

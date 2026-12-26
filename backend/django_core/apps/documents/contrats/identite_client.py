@@ -25,7 +25,9 @@ PHRASES_AUTRE_CLIENT = {
 def _mots(nom):
     nu = ''.join(c for c in unicodedata.normalize('NFKD', str(nom or '').casefold())
                  if not unicodedata.combining(c))
-    return {m for m in re.findall(r'[^\W\d_]+', nu) if len(m) > 1}
+    # Toute lettre compte, même isolée : « Client A » et « Client B » sont
+    # deux personnes (sinon le contrat de l'un s'est montré à l'autre).
+    return set(re.findall(r'[^\W_]+', nu))
 
 
 def _chiffres(numero):

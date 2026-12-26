@@ -327,6 +327,7 @@ body:has(.cte-corps) [role='alertdialog'].safe-top { padding-top: max(20px, env(
 .chantiers-v2 .cte-pied strong { white-space: nowrap; }
 .chantiers-v2 .cte-pied strong { font-weight: 600; color: var(--ch-texte-1); }
 .chantiers-v2 .cte-pied strong.cte-refus { color: var(--ch-refus); }
+.chantiers-v2 .cte-pied strong.cte-demande { font-weight: 700; color: var(--ch-or-texte); }
 .chantiers-v2 .cte-pied strong.cte-ok { font-weight: 700; color: var(--ch-ok); }
 .chantiers-v2 .cte-equipe {
   display: inline-flex;
@@ -399,9 +400,6 @@ body:has(.cte-corps) [role='alertdialog'].safe-top { padding-top: max(20px, env(
 .chantiers-v2 .cte-ligne strong { font-weight: 600; color: var(--ch-texte-1); }
 .chantiers-v2 .cte-ligne strong.cte-refus { color: var(--ch-refus); }
 .chantiers-v2 .cte-ligne strong.cte-ok { color: var(--ch-ok); }
-/* Verdict 3 (A2) — la cible déborde vers le HAUT seulement : vers le bas, elle faisait défiler tout l'écran de 12 px.
-   Lien du pied vers l'ancien écran : cible tactile sans grandir la légende, discret (absent de la maquette). */
-.chantiers-v2 .cte-legende .cte-tableau { display: inline-flex; align-items: flex-end; min-height: var(--ch-cible); margin-block: -24px 0; color: var(--ch-texte-3); font-weight: 400; }
 
 /* ---- Légende ---- */
 .chantiers-v2 .cte-legende {

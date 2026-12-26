@@ -153,6 +153,50 @@ class DemoResumeEtKpiOnboardingTests(TestCase):
         self.assertIsNone(cache.get(
             demo_resume.cle_cache(self.reelle.id, date.today())))
 
+    def test_le_ca_n_est_servi_qu_a_qui_a_le_droit_de_le_lire(self):
+        """Un Technicien lisait « 1 560 103 MAD facturés ce mois ». Le cache est
+        commun à la société : l'ordre des lecteurs ne change rien. ROUGE si la
+        vue sert le résumé du cache tel quel, ou si elle le modifie."""
+        import json
+        from unittest import mock
+        from django.core.cache import cache
+        from apps.reporting import demo_resume
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
+        codes = dict(CANONICAL_SYSTEM_ROLES)
+
+        def compte(nom):
+            role = Role.objects.create(
+                company=self.demo, nom=nom, permissions=list(codes[nom]))
+            return get_user_model().objects.create_user(
+                username=f'd3-{role.pk}', password='x', company=self.demo, role=role)
+        sans = [compte(n) for n in ('Technicien', 'Technicien responsable', 'Commercial')]
+        avec = [compte('Directeur'), self.u_demo]
+        for ordre in (avec + sans, sans + avec):
+            cache.clear()
+            with mock.patch('apps.reporting.metriques_ca.ca_ht', return_value=1560103):
+                for user in ordre:
+                    with self.subTest(user=user.username, premier=ordre[0].username):
+                        resp = self._api(user).get('/api/django/reporting/demo-resume/')
+                        self.assertEqual(resp.status_code, 200, resp.data)
+                        self.assertEqual(resp.data['devis_envoyes'], 0)
+                        if user in avec:
+                            self.assertEqual(resp.data['ca_facture_ht'], 1560103.0)
+                            self.assertIn('1 560 103 MAD facturés', resp.data['phrase'])
+                            continue
+                        self.assertIsNone(resp.data['ca_facture_ht'])
+                        self.assertEqual(resp.data['phrase'], demo_resume.phrase(0, 0, None))
+                        corps = json.dumps(resp.data, ensure_ascii=False)
+                        self.assertNotIn('MAD', corps)
+                        self.assertNotIn('1560103', ''.join(corps.split()))
+
+    def test_phrase_sans_montant(self):
+        from apps.reporting.demo_resume import phrase
+        self.assertEqual(
+            phrase(12, 5, None),
+            '12 devis envoyés, 5 chantiers réceptionnés ce mois — '
+            'données de démonstration')
+
     def test_phrase_formate_les_milliers(self):
         from apps.reporting.demo_resume import phrase
         self.assertEqual(

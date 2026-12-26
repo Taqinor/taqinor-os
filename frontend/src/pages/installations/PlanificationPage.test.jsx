@@ -186,7 +186,7 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
       expect(entete.parentElement).toHaveTextContent(abr[i])
     })
     expect(screen.getByText('Usine Atlas Plast')).toBeInTheDocument()
-    expect([...document.querySelectorAll('.pl-carte__detail')].map((e) => e.textContent)).toContain('Casablanca\u00a0· Pose')
+    expect([...document.querySelectorAll('.pl-carte__detail')].map((e) => e.textContent)).toContain('Casablanca\u00a0· pose')
     // Carte d'un jour : la puissance se lit dans l'infobulle (la maquette écrit « Fès · pose »).
     expect(carteDe('Villa Bennani').title).toContain('6,96 kWc')
     expect(screen.getByTitle('Deux chantiers le même jour')).toBeInTheDocument()
@@ -194,7 +194,7 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     expect(document.querySelectorAll('.pl-conflit__action')).toHaveLength(1)
     expect(screen.getByText(/Décaler .* au jeudi 24 décembre avec Karim/)).toBeInTheDocument()
     expect(screen.getByText('Villa Idrissi — Mohammedia')).toBeInTheDocument()
-    expect(screen.getByText('Attend le matériel')).toBeInTheDocument()
+    expect(screen.getByText('Attend le matériel : pas encore commandé')).toBeInTheDocument()
     expect(screen.queryByText(/planifiee|confirmee|materiel\b/)).toBeNull()
   })
 
@@ -234,7 +234,8 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     expect(bloc.textContent).not.toMatch(/Jour \d+ sur/)
     await userEvent.click(screen.getByRole('button', { name: 'Planifier Sans pose 0' }))
     expect(await screen.findByText('Planifier la pose · Sans pose 0')).toBeInTheDocument()
-    expect(screen.getByRole('dialog')).toHaveTextContent('l’acompte encaissé est exigé')
+    // L'écran n'annonce aucune règle d'acompte : le serveur la dit quand il refuse.
+    expect(screen.getByRole('dialog')).not.toHaveTextContent(/acompte/i)
   })
 
   it('rejeu lot 2 V1 · « Planifier » vit dans la tuile de la carte, dans sa case du jour, et reste cliquable', async () => {
@@ -302,8 +303,6 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     await waitFor(() => expect(api.planifierPose).toHaveBeenCalledWith(103, { date_pose_prevue: '2026-12-24', technicien: PROPOSE }))
     expect(await screen.findByRole('alert')).toHaveTextContent("Date de pose : L'acompte n'est pas encaissé.")
     expect(screen.queryByText('karim.b')).toBeNull()
-    // Le serveur n'exige l'acompte qu'à la PREMIÈRE date : replanifier ne le promet pas.
-    expect(screen.getByRole('dialog')).not.toHaveTextContent('acompte encaissé est exigé')
   })
 
   it('lot 2 · régler un conflit REplanifie ; deux comptes au même prénom se distinguent', async () => {

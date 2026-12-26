@@ -1,0 +1,47 @@
+{
+ "etape": "c06",
+ "taches": [
+  "ACHT1968"
+ ],
+ "sha_servi": "7f532cdaf",
+ "date": "2026-12-26T17:46:58.072Z",
+ "jour_du_semis": "2026-12-26",
+ "profil": "rev_technicien2",
+ "taille": "390x844",
+ "gestes": [
+  {
+   "quoi": "fixture : compte du terrain sans equipement_voir, et son passage « ZC Parc réservé »",
+   "attendu": "liste 403 et passage trouvé (sinon : jouer fixtures-lectures.py)",
+   "lu": "{\"d\":{\"role\":\"ZC Terrain sans parc\",\"equipement_voir\":false,\"liste\":403},\"passage\":27}",
+   "ok": true
+  },
+  {
+   "quoi": "« Sur le toit » : la réserve est dite",
+   "attendu": "/3 équipements — réservés au SAV|Équipements réservés : votre profil ne permet pas de les lire/",
+   "lu": "hui | 1 | Arrivée | En cours | Infos client | Équipements : 3 équipements — réservés au SAV. | Aucun ticket SAV ouvert. | Départ dépôt | — | Arrivée sur site | — | Retour dépôt | — | Départ dépôt | Check-in (arrivée) | Retour dépôt | Tout le détail de l'interv",
+   "ok": true
+  },
+  {
+   "quoi": "« Sur le toit » : jamais « aucun équipement »",
+   "attendu": "jamais /Aucun équipement/",
+   "lu": "absent",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [
+  "403 GET /api/django/sav/equipements/ :: Vous n'avez pas la permission d'effectuer cette action."
+ ],
+ "console_erreurs": [
+  "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+ ],
+ "captures": [
+  "c06-….png"
+ ],
+ "notes": [],
+ "verdict": "PASS",
+ "droits": {
+  "role": "ZC Terrain sans parc",
+  "equipement_voir": false,
+  "liste": 403
+ }
+}

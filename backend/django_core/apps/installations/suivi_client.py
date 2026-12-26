@@ -5,9 +5,9 @@ la clé ``suivi_client`` du lien public « technicien en route » (sans compte).
 
 LISTE BLANCHE : seules les clés de ``CLES`` sortent ; aucun prix, aucune marge,
 aucun montant, aucun produit, aucun identifiant de connexion. Lecture seule :
-aucun jeton n'est créé ici. Décision du fondateur (25/12/2026) : ``documents``
-propose aussi le devis signé et le reçu d'acompte ; leurs prix restent DANS les
-deux PDF, la page n'en dit aucun. ACHT1520 : ``garanties`` (durées saisies sur le
+aucun jeton n'est créé ici. D-CHL5-47 (25/12/2026) : ``documents`` = les
+comptes rendus seulement ; un document à montants (devis, reçu) ne se donne
+jamais sur un lien sans compte. ACHT1520 : ``garanties`` (durées saisies sur le
 chantier, sinon rien) et ``nouvelles`` (passages d'étape datés, en mots du
 client) ; ``salutation_client`` et ``conseiller`` lisent les sélecteurs de
 l'en-tête de la fiche (ACHT1501 / ACHT1502), la règle n'est pas recopiée ici.
@@ -30,6 +30,7 @@ import unicodedata
 
 from core.dates import aujourd_hui_local
 
+from .nom_client import nom_affiche_client
 from .date_de_pose import intervention_de_pose
 from .models import Installation, Intervention
 
@@ -47,7 +48,8 @@ MOTS_DU_CLIENT = {
 
 LIBELLE_MATERIEL_RECU = 'Matériel reçu'
 
-#: Le PDF remis garde son cadre « Bon pour accord » vide (moteur de devis) : il
+#: Un devis accepté au bureau n'a pas été signé par le client : l'étape dit
+#: « accepté ». Le PDF remis garde son cadre « Bon pour accord » vide (moteur de devis) : il
 #: ne s'appelle pas « signé » tant qu'il ne montre pas la signature.
 LIBELLE_DEVIS = 'Devis accepté'
 
@@ -63,6 +65,11 @@ NOUVELLE_D_ETAPE = {
     'installe': 'Votre installation est mise en service.',
     'receptionne': 'La réception est faite avec vous.',
     'cloture': 'Votre dossier est complet.',
+}
+#: Les deux étapes dont les mots dépendent du fait constaté.
+NOUVELLE_DU_LIBELLE = {
+    LIBELLE_DEVIS: 'Votre devis est accepté.',
+    LIBELLE_MATERIEL_RECU: 'Votre matériel est reçu.',
 }
 MAX_NOUVELLES = 8
 
@@ -166,6 +173,12 @@ def passage_a_annoncer(visites, periode, jour):
                  and arrivee_a_venir(v, jour) and not deja_dit(v)), None)
 
 
+#: Types dont le libellé est féminin : « Pose prévue », « Raccordement prévu ».
+TYPES_AU_FEMININ = frozenset((
+    Intervention.Type.POSE, Intervention.Type.MISE_EN_SERVICE,
+    Intervention.Type.REVERIFICATION_62446))
+
+
 def _prochain_passage(installation, periode):
     """La prochaine visite du CHANTIER telle que le client la lit : la même sur
     chacun de ses liens et dans l'aperçu du bureau. ``None`` sans visite à dire."""
@@ -175,7 +188,10 @@ def _prochain_passage(installation, periode):
         annulee=False, date_prevue__gte=jour), periode, jour)
     if visite is None:
         return None
-    return {'date_prevue': _iso(visite.date_prevue),
+    libelle = str(visite.get_type_intervention_display())
+    accord = 'prévue' if visite.type_intervention in TYPES_AU_FEMININ else 'prévu'
+    return {'libelle': libelle, 'annonce': f'{libelle} {accord}',
+            'date_prevue': _iso(visite.date_prevue),
             'fenetre_debut': _iso(visite.fenetre_debut),
             'fenetre_fin': _iso(visite.fenetre_fin),
             'en_route': visite.statut == Intervention.Statut.EN_ROUTE}
@@ -204,6 +220,12 @@ def debut_reel_de_pose(installation):
     return debuts_reels_de_pose(installation.company_id, [installation.pk]).get(installation.pk)
 
 
+def signe_en_ligne(installation):
+    """Le client a-t-il lui-même signé le devis du chantier ?"""
+    from apps.ventes.selectors_calepinage import devis_est_signe
+    return devis_est_signe(installation.devis)
+
+
 def _etapes(installation, debut_reel=None):
     # Une date dite au client n'est jamais le jour d'un clic : la date réelle,
     # sinon la date prévue dite « prévue », sinon aucune (``jours_reels``) ;
@@ -218,6 +240,8 @@ def _etapes(installation, debut_reel=None):
     etapes, derniere = [], None
     for i, cle in enumerate(ordre):
         libelle = MOTS_DU_CLIENT[cle]
+        if cle == 'signe' and not signe_en_ligne(installation):
+            libelle = LIBELLE_DEVIS
         etat = 'fait' if i < rang or tout_fait else ('en_cours' if i == rang else 'a_venir')
         date, prevue = dates.get(cle, (None, None))
         if cle == 'en_cours':
@@ -290,8 +314,7 @@ def nouvelles(etapes, photos=()):
     (lignes prêtes, ACHT1903) ; de la plus récente à la plus ancienne, au plus
     ``MAX_NOUVELLES``. Une étape sans date ne produit aucune ligne."""
     lignes = [{'type': 'etape', 'date': e['date'],
-               'texte': ('Votre matériel est reçu.' if e['libelle'] == LIBELLE_MATERIEL_RECU
-                         else NOUVELLE_D_ETAPE[e['cle']]),
+               'texte': NOUVELLE_DU_LIBELLE.get(e['libelle']) or NOUVELLE_D_ETAPE[e['cle']],
                'photo_url': None}
               for e in etapes
               if e['date'] and e['etat'] != 'a_venir' and e['cle'] in NOUVELLE_D_ETAPE]
@@ -330,16 +353,17 @@ def _mots(texte):
 def _salutation(installation):
     """Salutation de l'en-tête (ACHT1501) ; ``appel`` ``None`` = « Bonjour » seul.
 
-    Entreprise (``type_client``) : la personne « à l'attention de », sinon
-    personne ; la civilité du lead n'est jamais mise devant une raison sociale.
+    Entreprise (``type_client``) : la personne « à l'attention de », sinon le
+    nom enregistré de la société (« Bonjour Atlas SARL ») ; la civilité du lead
+    n'est jamais mise devant une raison sociale.
     Particulier : ni un nom de famille seul, ni « Bonjour Coopérative »."""
     lue = _de_l_entete('salutation_client', installation)
     if not lue:
         return lue
     client = getattr(installation, 'client', None)
     if getattr(client, 'type_client', None) == 'entreprise':
-        contact = client.contact_nom or (client.nom if client.raison_sociale_a_confirmer else '')
-        return {**lue, 'civilite': None, 'prenom': None, 'appel': (contact or '').strip() or None}
+        nom = (client.contact_nom or '').strip() or nom_affiche_client(client.prenom, client.nom)
+        return {**lue, 'civilite': None, 'prenom': None, 'appel': nom or None}
     prenom = lue.get('prenom')
     if not lue.get('civilite') and (not prenom or MOTS_DE_SOCIETE.intersection(_mots(prenom)[:1])):
         lue = {**lue, 'appel': None}
@@ -384,46 +408,15 @@ def _chemin_compte_rendu(jeton):
     return '/intervention-rapport/' + jeton
 
 
-#: Les deux PDF de la vente, ouverts par le jeton de la page de suivi.
-URL_DOCUMENT = '/api/django/public/installations/intervention/{jeton}/{document}/'
-
-
 def _jeton_servi(installation):
     """Le jeton d'un lien de suivi du chantier DÉJÀ créé et encore servi, ou
-    ``None`` ; aucun n'est créé pour l'aperçu du bureau."""
+    ``None`` ; aucun n'est créé ici."""
     if installation.annule:
         return None
     interventions = Intervention.objects.select_related('installation').filter(
         installation=installation, company_id=installation.company_id,
         annulee=False, lien_client_token__isnull=False).order_by('-id')
     return next((i.lien_client_token for i in interventions if not i.lien_client_expire), None)
-
-
-def _documents_de_la_vente(installation, request, jeton, date_signature):
-    """« Devis accepté » et « Reçu de l'acompte », sans montant ni référence.
-
-    ``jeton`` : celui de la page publique ouverte. Sans lui (aperçu du bureau),
-    les mêmes lignes que le client, avec un jeton encore servi et seulement
-    pour qui voit les montants de vente (ces PDF portent des prix) ; sinon
-    ``url`` est ``None`` : le document est annoncé, sans adresse."""
-    if installation.annule or not installation.devis_id:
-        return []
-    if jeton is None:
-        from .prochaine_action import voit_montants_vente
-        if voit_montants_vente(getattr(request, 'user', None)):
-            jeton = _jeton_servi(installation)
-    from apps.ventes.selectors_portail import documents_du_chantier
-    vente = documents_du_chantier(installation.devis_id, installation.company)
-    if vente is None:
-        return []
-    if vente['devis_id'] != installation.devis_id:  # révision acceptée depuis
-        date_signature = _iso(vente['date_acceptation'])
-    docs = [{'libelle': LIBELLE_DEVIS, 'date': date_signature,
-             'url': jeton and URL_DOCUMENT.format(jeton=jeton, document='devis-signe')}]
-    if vente['acompte_le']:
-        docs.append({'libelle': "Reçu de l'acompte", 'date': _iso(vente['acompte_le']),
-                     'url': jeton and URL_DOCUMENT.format(jeton=jeton, document='recu-acompte')})
-    return docs
 
 
 def _comptes_rendus(installation):
@@ -446,13 +439,6 @@ def _comptes_rendus(installation):
                 'url': _chemin_compte_rendu(interv.lien_rapport_token),
             })
     return docs
-
-
-def nombre_de_documents_du_client(installation):
-    """Combien de documents la page du client propose : le compteur
-    « Documents » de la fiche lit les mêmes listes qu'elle."""
-    return (len(_documents_de_la_vente(installation, None, None, None))
-            + len(_comptes_rendus(installation)))
 
 
 def _societe(company):
@@ -489,9 +475,8 @@ def _equipe_montree(installation, pose, debut):
     return {'chef_prenom': _prenom(chef), 'effectif': len(membres)}
 
 
-def suivi_client(installation, request=None, jeton=None):
-    """Le suivi du chantier tel que le client le voit (liste blanche ``CLES``).
-    ``jeton`` : celui du lien public ouvert, ``None`` pour l'aperçu du bureau."""
+def suivi_client(installation):
+    """Le suivi du chantier tel que le client le voit (liste blanche ``CLES``)."""
     from .confirmation_pose import confirmation_client
     from .photos_client import nouvelles_du_chantier
 
@@ -534,8 +519,7 @@ def suivi_client(installation, request=None, jeton=None):
         'nouvelles': nouvelles(etapes, [*nouvelle_de_visite(installation),
                                         *nouvelles_du_chantier(installation)]),
         'garanties': garanties(installation),
-        'documents': [*_documents_de_la_vente(installation, request, jeton, etapes[0]['date']),
-                      *_comptes_rendus(installation)],
+        'documents': _comptes_rendus(installation),
         'conseiller': _conseiller(installation),
     }
     return {cle: data[cle] for cle in CLES}

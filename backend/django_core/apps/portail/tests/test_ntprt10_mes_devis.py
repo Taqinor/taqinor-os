@@ -235,6 +235,17 @@ class ProposalPdfPortailTests(TestCase):
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res['Content-Type'], 'application/pdf')
 
+    def test_le_devis_accepte_reste_ouvert_avec_compte(self):
+        """D-CHL5-47 — retiré du lien sans compte, le devis accepté reste
+        servi au client connecté à son espace : listé, et ouvert."""
+        Devis.objects.filter(pk=self.devis_a.pk).update(statut=Devis.Statut.ACCEPTE)
+        self.api.force_authenticate(user=self.user_a)
+        self.assertContains(self.api.get('/api/django/portail/mes-devis/'), self.devis_a.reference)
+        with self._stub_pdf(), patch(
+                'apps.ventes.utils.pdf.download_pdf', return_value=b'%PDF-'):
+            res = self.api.get(self.url)
+        self.assertEqual((res.status_code, res['Content-Type']), (200, 'application/pdf'))
+
     def test_un_autre_client_recoit_404_pas_403(self):
         """Aucun oracle d'existence : le devis d'autrui est INTROUVABLE."""
         self.api.force_authenticate(user=self.user_b)

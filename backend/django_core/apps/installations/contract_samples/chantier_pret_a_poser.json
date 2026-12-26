@@ -81,7 +81,8 @@
       "date_fin": "2026-12-24",
       "commencee": false,
       "jour": null,
-      "periode": null
+      "periode": null,
+      "par_intervention": true
     },
     "prochaine_action": {
       "cle": "poser",
@@ -93,6 +94,7 @@
       "ok": true,
       "nombre_ok": 4,
       "total": 4,
+      "statut_raison": null,
       "points": [
         {
           "cle": "acompte",
@@ -246,7 +248,8 @@
       "date_fin": "2026-12-24",
       "commencee": false,
       "jour": null,
-      "periode": null
+      "periode": null,
+      "par_intervention": true
     },
     "prochaine_action": {
       "cle": "poser",
@@ -258,6 +261,7 @@
       "ok": true,
       "nombre_ok": 4,
       "total": 4,
+      "statut_raison": null,
       "points": [
         {
           "cle": "acompte",
@@ -416,6 +420,7 @@
       "ok": false,
       "nombre_ok": 0,
       "total": 4,
+      "statut_raison": null,
       "points": [
         {
           "cle": "acompte",
@@ -489,7 +494,8 @@
         "n": 2,
         "total": 4
       },
-      "periode": null
+      "periode": null,
+      "par_intervention": true
     }
   },
   "exemple_client_a_confirmer": {
@@ -570,7 +576,8 @@
       "date_fin": "2026-12-24",
       "commencee": false,
       "jour": null,
-      "periode": null
+      "periode": null,
+      "par_intervention": true
     },
     "prochaine_action": {
       "cle": "confirmer_pose",
@@ -582,6 +589,7 @@
       "ok": true,
       "nombre_ok": 4,
       "total": 5,
+      "statut_raison": null,
       "points": [
         {
           "cle": "acompte",

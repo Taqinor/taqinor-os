@@ -14,6 +14,9 @@
    "crm_flip_parrainage_converti_on_devis_accepted",
    "crm_lien_parrainage_on_devis_accepted"
   ],
+  "devis_modifie_apres_acceptation": [
+   "crm_deal_commission_on_devis_modifie"
+  ],
   "devis_refused": [
    "crm_stop_apres_devis_on_devis_refused",
    "crm_mark_lead_perdu_on_devis_refused",

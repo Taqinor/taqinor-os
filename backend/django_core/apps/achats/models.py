@@ -134,6 +134,10 @@ class BonCommandeFournisseur(VerrouOptimisteMixin, models.Model):
         default=Statut.BROUILLON,
     )
     date_commande = models.DateField(null=True, blank=True)
+    # ACHT1960 — jour où le bon est RÉELLEMENT parti chez le fournisseur, posé
+    # par le serveur au passage à « envoyé ». Vide = bon parti avant ce champ.
+    date_envoi = models.DateField(
+        null=True, blank=True, editable=False, verbose_name='Envoyé le')
     # XPUR3 — devise du document (défaut MAD, comportement historique
     # inchangé) + taux de change saisi à la date du document (aucun appel
     # externe). Les LIGNES portent le prix d'achat unitaire EN CETTE DEVISE ;
@@ -265,6 +269,19 @@ class BonCommandeFournisseur(VerrouOptimisteMixin, models.Model):
         return bool(lignes) and all(
             ligne.quantite_recue >= ligne.quantite for ligne in lignes
         )
+
+    def dater_depart(self):
+        """ACHT1960 — LA règle des dates d'un bon qui quitte le brouillon, quel
+        que soit le geste : ``date_envoi`` = aujourd'hui ; REV6A-02 —
+        ``date_commande`` aussi, sauf date déjà saisie (la liste et la fiche la
+        lisent). À appeler AVANT de changer le statut ; n'enregistre rien et
+        renvoie les champs posés (aucun si le bon était déjà parti)."""
+        from core.dates import aujourd_hui_local
+        if self.statut != self.Statut.BROUILLON:
+            return []
+        self.date_envoi = aujourd_hui_local()
+        self.date_commande = self.date_commande or self.date_envoi
+        return ['date_envoi', 'date_commande']
 
 
 class LigneBonCommandeFournisseur(models.Model):

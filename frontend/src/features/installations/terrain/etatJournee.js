@@ -1,6 +1,6 @@
 // Nouveau fichier car : règle partagée par deux écrans qui s'importent déjà l'un l'autre
 // (« Sur le toit » et « Fin de journée »).
-import { todayLocalIso } from '../../../lib/dateLocale'
+import { fuseauMaroc, todayLocalIso } from '../../../lib/dateLocale'
 import { INTERVENTION_STATUSES, interventionStatusRank } from '../statuses'
 
 /* Verdict du tour 2 — « Terminer la journée » se note aussi sur le téléphone. Comparer des heures ne suffit pas : un
@@ -79,6 +79,22 @@ export function etatJournee(stop) {
   const jc = stop.jour_chantier
   return jc?.n > 0 && jc.n < jc.total ? 'finie' : 'retour'
 }
+
+/* ACHT61 / EZ6 — un départ ou une arrivée peut être enregistré alors que le changement de statut est refusé (« Tout est
+   chargé » pas encore confirmé). L'heure déclarée AUJOURD'HUI fait alors foi pour dire où est l'équipe ; celle d'un
+   autre jour, ou d'avant un retour au dépôt, ne dit rien. */
+export const estDuJour = (instant) => !!instant
+  && todayLocalIso(new Date(instant), fuseauMaroc(instant)) === todayLocalIso()
+/** `{ statut, le }` : ce que l'équipe a déclaré aujourd'hui et que le statut ne dit pas encore, sinon `null`. */
+export function declareAujourdhui(stop) {
+  if (!stop || stop.annulee || etatJournee(stop)) return null
+  const pas = [['sur_site', stop.arrivee_site_le], ['en_route', stop.depart_depot_le]].find(([, le]) => estDuJour(le)
+    && !(stop.retour_depot_le && new Date(le) <= new Date(stop.retour_depot_le)))
+  return pas && interventionStatusRank(stop.statut) < interventionStatusRank(pas[0]) ? { statut: pas[0], le: pas[1] } : null
+}
+/** Le serveur garde « À préparer » tant que « Tout est chargé » n'est pas confirmé (clé absente : on n'en dit rien). */
+export const chargementAConfirmer = (stop) => stop?.statut === 'a_preparer'
+  && 'preparation_confirmee' in stop && !stop.preparation_confirmee
 
 /** L'instant de fin d'une journée terminée (`null` si elle continue) : le retour connu du serveur, ou celui noté ici
     quand le serveur n'en connaît pas encore, ou seulement un retour d'avant le dernier départ. */

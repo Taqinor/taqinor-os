@@ -1,0 +1,237 @@
+{
+ "etape": "k15",
+ "taches": [
+  "ACTR49",
+  "ACTR48",
+  "ACTR40",
+  "ACTR41",
+  "ACTR37"
+ ],
+ "sha_servi": "51fbb9b14",
+ "date": "2026-12-26",
+ "joue_le": "2026-12-26T17:07:19.168Z",
+ "gestes": [
+  {
+   "quoi": "dialogue d’émission",
+   "attendu": null,
+   "lu": "Émettre « Contrat d'installation » ? Émettre fige le texte et le PDF. Tant que l'acte n'est pas signé, vous pourrez le rouvrir ; il repartira alors en version suivante. Annuler Émettre l'acte",
+   "ok": null
+  },
+  {
+   "quoi": "bouton prêt : Émettre l’acte contrat",
+   "attendu": "visible et actif",
+   "lu": {
+    "vu": true,
+    "actif": true
+   },
+   "ok": true
+  },
+  {
+   "quoi": "GESTE Émettre l’acte contrat",
+   "attendu": null,
+   "lu": "joué",
+   "ok": null
+  },
+  {
+   "quoi": "acte émis",
+   "attendu": "statut emis",
+   "lu": {
+    "statut": "emis",
+    "reference": "CTR-202612-0018",
+    "version": 1
+   },
+   "ok": true
+  },
+  {
+   "quoi": "deux liens préparés",
+   "attendu": [
+    200,
+    200
+   ],
+   "lu": [
+    200,
+    200
+   ],
+   "ok": true
+  },
+  {
+   "quoi": "ACTR49 : panne dite en français et en arabe",
+   "attendu": "Le document n'a pas pu être chargé. Vérifiez votre réseau, puis rechargez la page. ; تعذّر تحميل الوثيقة. تحققوا من الشبكة ثم أعيدوا تحميل الصفحة. ; SANS /a expiré/",
+   "lu": {
+    "trouve": [
+     "…Le document n'a pas pu être chargé. Vérifiez votre réseau, puis rechargez la page. تعذّر تحميل الوثيقة. تحققوا من الشبكة ثم أعيدوا تحميل الصفحة. Recharger إعادة…",
+     "…z votre réseau, puis rechargez la page. تعذّر تحميل الوثيقة. تحققوا من الشبكة ثم أعيدوا تحميل الصفحة. Recharger إعادة التحميل…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "titre lu sur la page arabe",
+   "attendu": null,
+   "lu": "TAQINOR Démo\n\nعقد تركيب منظومة شمسية كهروضوئية\n\nالمرجع CTR-202612-0018 · وثيقة مُعدّة لفائدة ZK Signature distance — test\n\nتحميل الوثيقة (PDF)\nتوقيع الوثيقة\n\nال",
+   "ok": null
+  },
+  {
+   "quoi": "ACTR48 : aperçu impossible",
+   "attendu": "utilisez « Télécharger le PDF » pour le lire",
+   "lu": {
+    "trouve": [
+     "…ent ne s'affiche pas sur cet appareil : utilisez « Télécharger le PDF » pour le lire. Télécharger le PDF…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR48 : aucun formulaire avant lecture",
+   "attendu": 0,
+   "lu": 0,
+   "ok": true
+  },
+  {
+   "quoi": "ACTR48 : le PDF se télécharge",
+   "attendu": true,
+   "lu": true,
+   "ok": true
+  },
+  {
+   "quoi": "ACTR48 : le formulaire apparaît ensuite",
+   "attendu": 1,
+   "lu": 1,
+   "ok": true
+  },
+  {
+   "quoi": "GESTE envoyer une signature au tracé vide (doit être refusée)",
+   "attendu": null,
+   "lu": "joué",
+   "ok": null
+  },
+  {
+   "quoi": "ACTR40 : 400, tracé vide",
+   "attendu": "400 ; Signature : le tracé est vide.",
+   "lu": {
+    "trouve": [
+     "…400 {\"detail\":\"Signature : le tracé est vide.\",\"code\":\"contenu_invalide\"}…",
+     "…400 {\"detail\":\"Signature : le tracé est vide.\",\"code\":\"contenu_invalide\"}…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR40 : toujours émis",
+   "attendu": "emis",
+   "lu": "emis",
+   "ok": true
+  },
+  {
+   "quoi": "la page a bien reçu le tracé",
+   "attendu": false,
+   "lu": {
+    "cadre_vide": false
+   },
+   "ok": true
+  },
+  {
+   "quoi": "bouton prêt : Signer le document (page du client)",
+   "attendu": "visible et actif",
+   "lu": {
+    "vu": true,
+    "actif": true
+   },
+   "ok": true
+  },
+  {
+   "quoi": "GESTE Signer le document (page du client)",
+   "attendu": null,
+   "lu": "joué",
+   "ok": null
+  },
+  {
+   "quoi": "réponse du serveur à la signature",
+   "attendu": null,
+   "lu": {
+    "statut": 200,
+    "ms": 4474,
+    "etat": "signe"
+   },
+   "ok": null
+  },
+  {
+   "quoi": "page du client après signature",
+   "attendu": "/Mickey Mouse/ ; SANS /Signer le document/",
+   "lu": {
+    "trouve": [
+     "…t signé le 26 décembre 2026 à 17:08 par Mickey Mouse. Signature faite à distance, depuis ce lien. Merci, votre signature est enregistrée. Vous pouvez télécharger le document signé. Télécharger le PDF…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "signé à distance",
+   "attendu": "signe",
+   "lu": {
+    "statut": "signe",
+    "par": "Mickey Mouse",
+    "mode": "distance"
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR41 : l’écart de nom est dit",
+   "attendu": "/Signé sous le nom .{0,3}Mickey Mouse.{0,3} : le client de l'acte est .+, vérifiez/",
+   "lu": {
+    "trouve": [
+     "…Signé sous le nom Mickey Mouse : le client de l'acte est ZK Signature distance — test, vérifiez CTR-202612-0018 (Contrat d'installation, version 1) signé à dist…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR37 : le lien préparé est à l’historique, avec version et numéro",
+   "attendu": "/Lien WhatsApp préparé pour CTR-202612-0018 \\(Contrat d'installation, version \\d+\\), pour le [+\\d ]*600 ?000 ?903/",
+   "lu": {
+    "trouve": [
+     "…se, depuis le lien envoyé par WhatsApp. Lien WhatsApp préparé pour CTR-202612-0018 (Contrat d'installation, version 1), pour le +212600000903. Lien WhatsApp préparé pour CTR-202612-0018 (Contrat d'ins…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR37 : `lien_prepare_le` se lit par preuves-k.py",
+   "attendu": null,
+   "lu": 161,
+   "ok": null
+  },
+  {
+   "quoi": "onglet de l’historique",
+   "attendu": null,
+   "lu": "clic",
+   "ok": null
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "k15-01-emission-dialogue.png",
+  "k15-02-emission-apres.png",
+  "k15-03-ACTR49-panne.png",
+  "k15-04-page-arabe.png",
+  "k15-05-ACTR48-apercu-impossible.png",
+  "k15-….png",
+  "k15-07-ACTR41-avant-signature.png",
+  "k15-08-ACTR41-signe.png",
+  "k15-09-historique.png"
+ ],
+ "verdict": "PASS"
+}

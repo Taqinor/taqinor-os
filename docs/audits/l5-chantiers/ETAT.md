@@ -1,11 +1,113 @@
 # Chantiers L5 — état de la campagne (à lire EN PREMIER pour reprendre, sur ce poste ou un autre)
 
-Dernière écriture : 25/12/2026, fin du lot 4 (branche `dev-l5-chantiers-lot4-final`, PR #1735, une seule fusion par la file ;
-NON déployé : le déploiement est le geste de Reda). Les lots 1 à 3 sont sur `main`.
+Dernière écriture : 26/12/2026, fin du lot 5 (branche `dev-l5-chantiers-lot5`, PR #1743, une seule fusion par la file ;
+NON déployé : le déploiement est le geste de Reda). Les lots 1 à 4 sont sur `main`. Le « lot 6 » a été plié dans le lot 5.
 
-**Prochaine action unique** : le lot 5, dans une session NEUVE. Rejouer d'abord les étapes en échec du lot 4 (scripts à
-réparer, section ci-dessous), puis les constats D1 à D5, la fermeture des deux détours du rôle « Directeur », APOD80,
-ACHT1984 et les six tâches de fidélité.
+**Prochaine action unique** : les réponses de Reda (section « Lot 5 : ce qui attend Reda »), puis, dans une session NEUVE,
+les 27 tâches ouvertes ci-dessous. Rien d'autre n'est dû : la campagne est finie pour tout ce qui ne dépend pas de lui.
+
+## Lot 5 : état final (26/12/2026, PR #1743, branche `dev-l5-chantiers-lot5`)
+- Campagne entière : 320 tâches, 293 cochées à preuve, 27 ouvertes avec leur raison. Le lot 5 en coche 105
+  (`docs/plans/`, journaux du 26/12), chacune sur un rejeu en direct (script `c..`/`k..` joué par l'orchestrateur, ou
+  relecteur neuf sur la pile de revue) ou, quand sa preuve est « n/a », sur ses tests.
+- Enregistrements d'acceptation : `docs/audits/acceptation/ACHT/2026-12-26-*.md` et `APOD/2026-12-26-*.md`, un par
+  commit de pile jugé ; traces `lot5/acceptation-live/traces/`, rapports des relecteurs `lot5/verdicts/`.
+  `scripts/check_acceptation.py` : vert.
+- Contrat de sortie, parcours : P1 à P7 et les cinq profils PASS en UN rejeu d'un relecteur neuf sur `51fbb9b14c`
+  (`lot5/verdicts/sortie7.md` ; P4 et P6 hors signature, interdite aux relecteurs). Ses trois défauts mineurs : deux
+  corrigés ensuite (montant du tableau de bord lu par le Technicien ; conflit d'équipe absent du Planning du
+  technicien), un conforme (« pose : à renseigner » après passe-outre, ACHT1507 et ACHT1962). Ce qui a changé entre ce
+  rejeu et la tête fusionnée a été rejugé à part sur `7f532cdaf9` (`lot5/verdicts/delta9.md`, `client9.md`).
+- Contrat de sortie, fidélité (relecteur neuf à l'aveugle, `lot5/verdicts/fid8.md`, sur `529caca2dd`) : 6 FIDÈLE
+  (Chantiers, Matériel, Ma journée, Sur le toit, Fin de journée, Page du client), 4 PROCHE (Aujourd'hui, Planning,
+  Fiche, Réception). Ce qui sépare les quatre, et qui ne se ferme pas sans Reda :
+  - Aujourd'hui : « pas encore payées » (produit) contre « facturées » (maquette).
+  - Planning : « Autres vues », bouton du calendrier, « Retirer », « Valider », « Glissez ici une pose… », légende
+    « Conflit », phrase « Le client sera prévenu. » absente.
+  - Fiche : téléphone du client près de « suivi par » (carte sous 900 px).
+  - Réception : « cochée le… par… », « Fiches techniques », « Encore 2 pièces plus bas », « Générer le pack de
+    remise », « Voir les essais », « Voir le procès-verbal ».
+  Les écarts sans décision (libellés, quelques pixels) sont listés dans le même rapport ; ACHT1401, 1404, 1405 restent
+  ouvertes pour cela.
+- Scripts : rejeu complet `acc4/jeu11` sur `51fbb9b14c`, 37 étapes PASS sur 41 ; les quatre autres rejouées PASS sur
+  `7f532cdaf9` (c03 après correction des boutons du client opposé ; k09 après réparation du script ; c06 et c09 dans
+  leurs conditions de jeu, `jouer-c06.sh` et `jouer-c09.sh`). Étapes neuves : c26 (ACHT1920, FAIL voulu, voir plus
+  bas), c27 (ACHT1927 : 1,09 s à froid contre 20,5 s au constat).
+- Critique adverse du diff serveur par un vérificateur neuf, deux passes (`2e119acc5d`, puis le reste jusqu'à
+  `a1adde2236`) : rien de bloquant ni de majeur. Corrigé : annulation d'un bon de commande, date de départ d'une
+  commande fournisseur, une requête par chantier. LAISSÉ : chantier réceptionné avec solde en brouillon, la fiche dit
+  « Solde, à facturer » et la prochaine action « Solde à encaisser » (`prochaine_action.py`, `carte_chantier.py`,
+  jumeaux de `367f9931c1`) ; supprimer une ligne emporte les lignes de livraison d'un bon annulé ; une commande
+  fournisseur envoyée par la réception n'avance pas le chantier à « Matériel commandé ».
+- Gel K10 : `test_regime.py` identique à `main`. `test_gel_l5_chantiers.py` : UNE attente recalée par
+  l'orchestrateur, l'empreinte de `chantier_planifier_pose.json` (D-CHL5-55, seul le texte « pourquoi » de l'exemple
+  change). Les 48 comportements figés tiennent (CI verte).
+- Montants : aucun montant pour le Technicien, y compris `/dashboard` depuis `c5a0f0b54a` ; coût, prix d'achat et
+  marge lisibles à l'écran par le seul Directeur (D-CHL5-65), jamais dans un document.
+- Les 27 tâches ouvertes :
+  - fidélité : ACHT1401, ACHT1404, ACHT1405.
+  - règle à trancher par Reda : ACHT1920 (le Commercial reçoit encore remise maximale, seuil d'accord, bande de prix
+    et taux horaire SAV ; le titre de la tâche l'interdit, sa clause le laisse à qui voit les prix de vente),
+    ACHT1922 (une phrase contestée), APOD21 (D-CHL5-66).
+  - non jouable sur la pile de revue : ACHT1921 (construit en `030cdf06e9` ; la pile n'a ni Caddy ni nginx, aucune
+    ligne de journal à citer), APOD10, APOD20, APOD1, APOD2, APOD79 (aucun compte Administrateur d'essai), ACHT2025 et
+    ACHT1924 (il faut un client connecté au portail), ACHT1932 (aperçu de partage posé par nginx), ACHT1940 (aucune
+    prévision météo en mémoire), ACHT2018 (aucune facture en retard au semis).
+  - geste interdit aux relecteurs (signature, géolocalisation) et non rejoué par l'orchestrateur : ACHT1944, ACHT1954,
+    ACHT1984, ACHT2000, ACHT2030.
+  - non rejugées faute de preuve en direct : ACHT2004, ACHT2019 (réponse perdue du stockage), ACTR4, ACTR71 (k23 passe,
+    l'avertissement affiché reste à lire), APOD5.
+- Mesures : coût au tarif API de la session entière (lots 3 à 5) 1 095 $ (orchestrateur 361 $, 253 agents 735 $, dont
+  opus 723 $), soit environ 231 $ pour le lot 5 ; 0 % du coût des agents au-dessus de 200k de contexte ; sessions
+  cloud non comptées. CI de la branche : 5 passages en échec, 29 annulés, 5 verts au 26/12. Rejugement à l'aveugle :
+  46 tâches rejugées par un relecteur neuf, 24 PASS, 2 FAIL, 17 partielles ; les 5 défauts réels corrigés puis
+  rejugés PASS. « A » faux : une correction (ACHT1923, numéro non servi) a fait disparaître deux boutons, attrapé par
+  le rejeu scripté c03 et corrigé avant fusion.
+- Incident du poste : `git worktree remove --force` sur un worktree d'agent dont `frontend/node_modules` est une
+  jonction a vidé le dossier CIBLE (`C:/dev/taqinor-pile-chl5/nm/node_modules`) ; réparé par `npm ci`. Avant de
+  retirer un tel worktree : défaire la jonction (`cmd /c rmdir`).
+
+## Lot 5 : défauts trouvés par les deux derniers relecteurs, déjà sur `main`, NON corrigés (périmètre gelé)
+- « Aujourd'hui » lu par un Technicien : une équipe qui a une pose sur un chantier qui n'est pas le sien est dite
+  « Pas de chantier aujourd'hui » ; son Planning dit « non visible avec votre compte » (`lot5/verdicts/delta9.md`, D1).
+- Photo de chantier retirée depuis la fiche (onglet Photos, `ChantierPhotos.jsx`) : « Cette action est
+  irréversible », aucune trace au fil ni à l'historique, rien à `/parametres/corbeille` (D2). Contraire à « rien
+  n'est supprimé » : à construire en premier à la reprise.
+- Mineurs : 403 sur `/sav/tickets/` à l'ouverture de `/dashboard` par l'Admin des ventes ; « Ouvrir le planning »
+  ouvre la semaine courante, pas celle du conflit ; calendrier Jour (noms coupés, pose d'une équipe sous « Non
+  assigné ») ; tuiles à 0 au Technicien pour ce qu'il ne lit pas ; la valeur de stock de la société servie (non
+  affichée) au Commercial ; « Fermer » demande « Quitter sans enregistrer ? » après une mise à jour réussie ;
+  « Facturer » propose la tranche de livraison quand l'acompte est en brouillon, puis 409 ; compte rendu d'une visite
+  non terminée : « À préparer » à côté des heures d'arrivée et de retour (`lot5/verdicts/client9.md`).
+- Corrigé avant fusion, lui : la page de suivi publique ne sert plus « Devis accepté » ni « Reçu de l'acompte »
+  (D-CHL5-47, ACHT1947) ; un Technicien lisait des montants par ce lien.
+
+- Suite du retrait des deux documents du lien public : le client n'obtient plus le reçu de l'acompte que par le
+  bureau (le portail avec compte sert le devis accepté, pas ce reçu) ; l'ouverture du devis au portail n'est pas
+  prouvée en direct (aucun client connecté sur la pile). À vérifier : « Tout exporter (.xlsx) » de l'archive
+  documentaire est offert au Technicien, fichier non ouvert (`lot5/verdicts/lien10.md`).
+
+## Lot 5 : ce qui attend Reda
+- Déployer : `scripts/deploy-prod.ps1` (lots 4 et 5 ne sont pas en ligne). Fermer les sessions cloud arrêtées.
+- Les écarts de fidélité listés ci-dessus (quatre écrans PROCHE).
+- ACHT1920, ACHT1922, APOD21. (ACHT1947 fermée : `lot5/verdicts/lien10.md`.)
+- Non repris de `lane/l5ch5-serveur` (ne jamais fusionner cette branche entière) : restriction de l'accès d'urgence
+  (ASEC97, `d8aab0b515`, `ce75b65577`) ; appareil sans numéro lisible ajouté à la main.
+- Le Commercial ne lit plus le chiffre d'affaires de toute la société sur `/dashboard` (il garde ses chiffres).
+- Le bureau reçoit encore le téléphone de site d'un client opposé (champ qu'il saisit, `serializers.py:784`) ; la
+  fiche d'intervention retire le contact d'un opposé sans dire la raison.
+- Refus d'une macro SAV : 409 au lieu du 400 écrit dans ASAV13 (exigé par le contrôle de l'API).
+- La règle ACHT1392 « un technicien seul sorti compte pour une équipe » est retirée (compte des équipes d'Aujourd'hui).
+- Une date de mise en service saisie seule fait lire au client « La réception est faite avec vous », sans
+  procès-verbal ; « Jalons de chantier » écrit le jour du clic comme date d'installation quand aucune n'est donnée ;
+  le compte rendu client imprime une quantité validée à 0.
+- Montants encore écrits « MAD » hors du module (émission de facture, tableau de bord, éditeur de devis) ; un rôle
+  personnalisé avec un droit de ventes mais sans le droit de voir les prix lirait des montants sur
+  `/reporting/dashboard/`.
+- Jetons des autres pages publiques encore dans les journaux nginx (/acte/, /pre-visite/, /rdv/, /payer/, /suivi/,
+  /portail/) ; six exemples de contrat encore en +01:00 après le 20/09/2026 ; environ 10 s d'attente après une
+  signature à distance ; dictée du navigateur sur le terrain ; garde serveur de la photo « Chantier nettoyé » avant la
+  signature de sécurité.
 
 ## Lot 4 : état final (25/12/2026, PR #1735, branche `dev-l5-chantiers-lot4-final`)
 - Périmètre GELÉ par Reda le 25/12 (« Gèle le périmètre ») : plus aucune correction sauf défaut bloquant ou rouge de CI.

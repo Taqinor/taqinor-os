@@ -94,6 +94,15 @@ class IdentiteFigeeTests(SimpleTestCase):
                 with self.subTest(statut=statut, note=note):
                     self.assertTrue(self._autre(A, B, note=note, statut=statut))
         self.assertFalse(self._autre(A, B, statut=base.T.BROUILLON))
+        # Deux noms qui ne diffèrent que par une lettre isolée ou un chiffre :
+        # deux personnes dès que le téléphone diffère ou manque (constat de l'acceptation du lot 5).
+        sans = {'nom_complet': 'Test Client A', 'cin': '', 'ice': '', 'telephone': '0600000001'}
+        for autre_nom in ('Test Client B', 'Test Client 2'):
+            for tel in ('0600000002', ''):
+                with self.subTest(autre_nom=autre_nom, tel=tel):
+                    self.assertTrue(self._autre(
+                        sans, {**sans, 'nom_complet': autre_nom, 'telephone': tel}, note=1))
+        self.assertTrue(self._autre(sans, {**sans, 'nom_complet': 'Test Client B', 'telephone': ''}))
         # Deux homonymes : la CIN tranche.
         self.assertTrue(self._autre(A, {**A, 'cin': 'X1'}, note=1))
 

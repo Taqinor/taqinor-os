@@ -1,0 +1,33 @@
+{
+  "endpoint": "GET /api/django/installations/chantiers/<int:pk>/documents-vente/",
+  "forme_serveur": "partielle",
+  "pourquoi": "D-CHL5-47 (décision du fondateur du 25/12/2026) : les deux documents à montants de la vente ne sont donnés que derrière un compte ; la page publique du client n'en dit rien. Lus par l'onglet Documents de la fiche du chantier. DROITS : la lecture du module, société et portée du chantier ; autre société ou hors portée : 404. `documents` : « Devis accepté » (le devis ACCEPTÉ en vigueur de la vente du chantier ; date de l'étape « Devis signé », ou de l'acceptation de la révision en vigueur) puis « Reçu de l'acompte » (premier paiement compté sur une facture d'acompte non annulée de cette vente ; date du paiement) ; `[]` sans devis accepté ou sur un chantier annulé ; sans acompte encaissé, pas de reçu. Ni montant ni référence dans cette réponse. `url` : la route du fichier, `null` pour un compte qui ne voit pas les montants de vente (Technicien : annoncé, sans adresse). FICHIERS : `GET …/documents-vente/devis-signe/` et `GET …/documents-vente/recu-acompte/` (PDF, `no-store`) : 403 {detail, code: droit_manquant} sans le droit des montants, 404 {detail} sans document, sur un chantier annulé ou quand le rendu échoue.",
+  "exemple": {
+    "documents": [
+      {
+        "libelle": "Devis accepté",
+        "date": "2026-12-01",
+        "url": "/api/django/installations/chantiers/101/documents-vente/devis-signe/"
+      },
+      {
+        "libelle": "Reçu de l'acompte",
+        "date": "2026-12-02",
+        "url": "/api/django/installations/chantiers/101/documents-vente/recu-acompte/"
+      }
+    ]
+  },
+  "exemple_technicien": {
+    "documents": [
+      {
+        "libelle": "Devis accepté",
+        "date": "2026-12-01",
+        "url": null
+      },
+      {
+        "libelle": "Reçu de l'acompte",
+        "date": "2026-12-02",
+        "url": null
+      }
+    ]
+  }
+}

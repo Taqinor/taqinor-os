@@ -100,6 +100,7 @@ class CommissioningRecordSerializer(SansMontantMixin, IdInconnu404Mixin, Unicite
             'isolement_mohm', 'isolement_ok',
             'production_test_kw', 'production_attendue_kw', 'performance_ok',
             'securite_coupure_ok', 'securite_signalisation_ok',
+            'etancheite_toit_ok', 'production_vue_client_ok',
             'resultat', 'resultat_display', 'passe', 'verrouillee', 'observations',
             'ventes_recette_id', 'iv_readings',
             # CIQ626 — sections C&I (saisies à plat ; servies groupées).
@@ -169,12 +170,11 @@ class CommissioningRecordSerializer(SansMontantMixin, IdInconnu404Mixin, Unicite
         société du demandeur (jamais un id étranger ni inexistant)."""
         if value in (None, ''):
             return value
-        from apps.outillage.models import Outillage
+        from apps.outillage.selectors import outil_existe
         request = self.context.get('request')
         company_id = getattr(getattr(request, 'user', None), 'company_id',
                              None)
-        if not Outillage.objects.filter(
-                pk=value, company_id=company_id).exists():
+        if not outil_existe(company_id, value):
             # Identifiant bien formé sans ligne dans la société : 404, la
             # requête est conforme au schéma (fuzz CI #997).
             raise NotFound('Instrument inconnu.')
@@ -183,7 +183,7 @@ class CommissioningRecordSerializer(SansMontantMixin, IdInconnu404Mixin, Unicite
     def validate_instruments_par_essai(self, value):
         """CIQ626 — ``{essai: instrument_id}`` ; chaque instrument doit
         appartenir à l'outillage de la société (jamais une autre société)."""
-        from apps.outillage.models import Outillage
+        from apps.outillage.selectors import outil_existe
         if value is None:
             return {}   # CI #997 : null publié = aucun instrument
         if not isinstance(value, dict):
@@ -201,8 +201,7 @@ class CommissioningRecordSerializer(SansMontantMixin, IdInconnu404Mixin, Unicite
             except (TypeError, ValueError):
                 raise serializers.ValidationError(
                     f"Instrument invalide pour l'essai « {essai} ».")
-            if not Outillage.objects.filter(
-                    pk=iid, company_id=company_id).exists():
+            if not outil_existe(company_id, iid):
                 raise NotFound(
                     f"Instrument inconnu pour l'essai « {essai} ».")
             propre[str(essai)] = iid

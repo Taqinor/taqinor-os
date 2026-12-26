@@ -17,6 +17,8 @@ from django.conf import settings
 from django.db.models import Count, Q
 from django.utils import timezone
 
+from apps.parametres.selectors import heure_depart_depot
+
 from .nom_client import nom_affiche_client
 from .field_services import CRENEAU_CHANTIER_NETTOYE
 from .selectors_lot import jour_sur_total, jours_de_pose_par_chantier
@@ -153,7 +155,7 @@ def contact_site(installation, user):
     la fiche (``whatsapp_client.numero_du_chantier``), et le téléphone
     seulement pour un compte qui voit les coordonnées client. DERRIÈRE la règle de contact du CRM : une personne qui
     a demandé à ne plus être contactée n'a ni numéro ni appel, et le motif est
-    dit. Aucune requête si ``installation.lead`` / ``.client`` sont chargés."""
+    dit. Une liste partage la lecture des oppositions (``partager_oppositions``)."""
     from apps.crm.selectors import MOTIF_CONTACT_REFUSE, peut_contacter
 
     from .whatsapp_client import numero_du_chantier
@@ -175,10 +177,12 @@ def telephone_servi_au_terrain(installation, user, telephone):
     """ACHT1516 — LA règle du téléphone du client servi au terrain : ``None``
     pour une personne qui a demandé à ne plus être contactée, sauf pour un
     compte du bureau (``peut_modifier_la_fiche``), qui garde le numéro. Sans
-    compte connu (document imprimé) : traité comme le terrain. Lecteurs : la
-    fiche (``entete_chantier.client_site``), toute lecture d'une intervention
-    (``masquer_contact_refuse``), le compte rendu et le rapport de production
-    (PDF)."""
+    compte connu (document imprimé) : traité comme le terrain. Lecteurs : le
+    champ SAISISSABLE ``contact_site_telephone`` de la fiche (le bureau le
+    corrige ; le vider l'effacerait à l'enregistrement), le compte rendu et le
+    rapport de production (PDF). Les lectures qui servent à appeler
+    (``entete_chantier.client_site``, ``masquer_contact_refuse``) ne font
+    aucune exception pour le bureau (ACHT1923)."""
     from apps.crm.selectors import peut_contacter
 
     from .permissions import peut_modifier_la_fiche
@@ -190,21 +194,31 @@ def telephone_servi_au_terrain(installation, user, telephone):
 
 
 def masquer_contact_refuse(data, intervention, contexte):
-    """Applique ``telephone_servi_au_terrain`` à UNE intervention sérialisée
-    (``contact_site_telephone`` ; le nom du contact part avec le numéro). Le
-    verdict d'un chantier est gardé dans le contexte du sérialiseur : une
-    lecture par chantier, aucune pour un compte du bureau."""
-    tel = data.get('contact_site_telephone')
-    if not tel:
+    """ACHT1923 — UNE intervention sérialisée d'un client opposé ne sert
+    ``contact_site_telephone`` à personne, bureau compris : l'écran en fait un
+    lien d'appel et une fiche contact (le nom part avec le numéro). Le verdict
+    d'un chantier est gardé dans le contexte du sérialiseur : une lecture par
+    chantier."""
+    from apps.crm.selectors import partager_oppositions, peut_contacter
+    if not data.get('contact_site_telephone'):
         return
-    user = getattr(contexte.get('request'), 'user', None)
     vus = contexte.setdefault('_telephone_terrain', {})
     cle = intervention.installation_id
     if cle not in vus:
-        vus[cle] = telephone_servi_au_terrain(intervention.installation, user, tel) is not None
+        partager_oppositions([intervention.installation], contexte.setdefault('_oppositions', {}))
+        vus[cle] = peut_contacter(intervention.installation)
     if not vus[cle]:
         data['contact_site_telephone'] = None
         data['contact_site_nom'] = None
+
+
+def telephone_de_la_liste(installation, contexte, telephone):
+    """``telephone_servi_au_terrain`` pour UN chantier sérialisé : toute la
+    réponse partage la lecture des oppositions."""
+    from apps.crm.selectors import partager_oppositions
+    partager_oppositions([installation], contexte.setdefault('_oppositions', {}))
+    return telephone_servi_au_terrain(
+        installation, getattr(contexte.get('request'), 'user', None), telephone)
 
 
 def demandes_du_compte(company, user, installation_ids):
@@ -237,12 +251,15 @@ def demandes_du_compte(company, user, installation_ids):
 def calculer_arrets(company, interventions, user=None):
     """``{intervention_id: {photos_demandees, checklist, series, bilan_du_jour,
     contact_site}}`` ; ``user`` : le compte qui lit (coordonnées client)."""
+    from apps.crm.selectors import partager_oppositions
+
     from .field_services import active_shotlist
     from .droits_intervention import droits_intervention
     from .ecritures_ouvertes import ecritures_des_interventions
     from .photos_client import compteurs_par_intervention
     if not interventions:
         return {}
+    partager_oppositions(i.installation for i in interventions)  # ACHT1923
     obligatoires = [s.cle for s in active_shotlist(company) if s.obligatoire]
     checklists, faits_du_jour = _checklists(
         company, {i.installation_id for i in interventions})
@@ -348,11 +365,9 @@ def demain(company, technicien, jour):
                        if client else None),
         'jour_chantier': jour_sur_total(
             iv, jours_de_pose_par_chantier(company, {iv.installation_id})),
-        # ACHT1342 — AUCUNE heure de départ PRÉVUE n'est stockée : ``depart_depot_le``
-        # est le départ DÉCLARÉ (réel), ``fenetre_debut`` l'arrivée promise au
-        # client. Rien à servir, donc ``None`` (jamais une heure par défaut) ;
-        # l'écran n'affiche alors pas « Départ du dépôt à ».
-        'heure_depart_depot': None,
+        # ACHT1951 — l'heure réglée par la société ; ``None`` sans réglage (jamais
+        # une heure par défaut) : l'écran n'affiche alors pas la ligne.
+        'heure_depart_depot': heure_depart_depot(company),
         'a_charger': None if preparee is None else [
             ligne_a_charger(ligne) for ligne in preparee[0]],
         # La raison d'une liste vide (``listes_preparees``) ; ``None`` sans préparation.

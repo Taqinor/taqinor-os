@@ -1,0 +1,122 @@
+{
+ "etape": "c05",
+ "taches": [
+  "ACHT1917"
+ ],
+ "sha_servi": "51fbb9b14",
+ "date": "2026-12-26T16:20:50.228Z",
+ "jour_du_semis": "2026-12-26",
+ "profil": "rev_adminventes",
+ "taille": "1440x900",
+ "gestes": [
+  {
+   "quoi": "Matériel : l’avertissement paraît sur un chantier incomplet",
+   "attendu": "au moins une ligne incomplète qui le dit",
+   "lu": "[\"Lun. | 28 | Riad Fassi — Fès | Équipe Hamza | Manque : 1 coffret AC 25 A, 20 m de câble solaire 6 mm² | Dossier réseau (loi 82-21) à renseigner | 3 / 5 | articl\",\"Mar. | 29 | ZC Conflit Un — test — Casablanca | Équipe Karim | Nomenclature vide : à renseigner | Dossier réseau (loi 82-21) à renseigner | à renseigner | À ren\",\"Mar. | 29 | ZC Conflit Deux — test — Casablanca | Équipe Karim | Nomenclature vide : à renseigner | Dossier réseau (loi 82-21) à renseigner | à renseigner | À r\",\"Lun. | 4 | ZC Trois Jours — test — Casablanca | Équipe Youssef | Nomenclature vide : à renseigner | Dossier réseau (loi 82-21) à renseigner | à renseigner | À r\",\"Lun. | 4 | ZC Sans Matériel — test — Casablanc",
+   "ok": true
+  },
+  {
+   "quoi": "Matériel : une seule tournure sur toutes les lignes",
+   "attendu": "« Dossier réseau (loi 82-21) <où il en est> », une fois par ligne",
+   "lu": "[[\"Dossier réseau (loi 82-21) à renseigner\"],[\"Dossier réseau (loi 82-21) à renseigner\"],[\"Dossier réseau (loi 82-21) à renseigner\"],[\"Dossier réseau (loi 82-21) à renseigner\"],[\"Dossier réseau (loi 82-21) à renseigner\"],[\"Dossier réseau (loi 82-21) à renseigner\"],[\"Dossier réseau (loi 82-21) à renseigner\"],[\"Dossier réseau (loi 82-21) à renseigner\"],[\"Dossier réseau (loi 82-21) à renseigner\"],[\"Dossier réseau (loi 82-21) à renseigner\"],[\"Dossier réseau (loi 82-21) à renseigner\"],[\"Dossier réseau (loi 82-21) à renseigner\"],[\"Dossier réseau (loi 82-21) à renseigner\"],[\"Dossier réseau (loi 82-21) à renseigner\"],[\"Dossier réseau (loi 82-21) à renseigner\"],[\"Dossier réseau (loi 82-21) à renseign",
+   "ok": true
+  },
+  {
+   "quoi": "Matériel : l’ancienne tournure a disparu",
+   "attendu": "jamais /Loi 82-21 ?:|Dossier requis/",
+   "lu": "absent",
+   "ok": true
+  },
+  {
+   "quoi": "Planning : le matériel en route est dit sur la pose de Ferme Lahcen (80)",
+   "attendu": "une mention du matériel commandé ou attendu",
+   "lu": "[\"Ferme Aït Lahcen | Berrechid · pose | Livraison mar. 29 | Client à confirmer\"]",
+   "ok": true
+  },
+  {
+   "quoi": "ZC Dossier : dit sur sa ligne de Matériel et sur sa fiche, dans la même tournure",
+   "attendu": "« Dossier réseau (loi 82-21) » aux deux",
+   "lu": "{\"materiel\":[\"Dossier réseau (loi 82-21) à déposer\"],\"planning\":[\"Dossier réseau non approuvé\",\"Dossier réseau non approuvé\"],\"fiche\":[\"Dossier réseau (loi 82-21)\"]}",
+   "ok": true
+  },
+  {
+   "quoi": "zéro 403 au réseau",
+   "attendu": "aucun",
+   "lu": "[]",
+   "ok": true
+  },
+  {
+   "quoi": "zéro erreur 403 en console",
+   "attendu": "aucune",
+   "lu": "[]",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "c05-….png",
+  "c05-….png",
+  "c05-….png",
+  "c05-….png"
+ ],
+ "notes": [
+  "Planning (hors du constat T10-2, pinned par PlanificationPage.aPlacer.test.jsx) : [\"Dossier réseau non approuvé\"]"
+ ],
+ "verdict": "PASS",
+ "lignes_materiel": [
+  "Sam. | 26 | Omar Tazi — Casablanca | Hamza Chef | Complet, attend l'acompte | Dossier réseau (loi 82-21) à renseigner | 8 / 8 | articles | Complet",
+  "Lun. | 28 | Riad Fassi — Fès | Équipe Hamza | Manque : 1 coffret AC 25 A, 20 m de câble solaire 6 mm² | Dossier réseau (loi 82-21) à renseigner | 3 / 5 | articles | À commander",
+  "Mar. | 29 | ZC Conflit Un — test — Casablanca | Équipe Karim | Nomenclature vide : à renseigner | Dossier réseau (loi 82-21) à renseigner | à renseigner | À renseigner",
+  "Mar. | 29 | ZC Conflit Deux — test — Casablanca | Équipe Karim | Nomenclature vide : à renseigner | Dossier réseau (loi 82-21) à renseigner | à renseigner | À renseigner",
+  "Mer. | 30 | Youssef Bennani — Casablanca | Équipe Hamza | Complet, déjà sorti du stock | Dossier réseau (loi 82-21) à renseigner | 5 / 5 | articles | Complet",
+  "liv. | 29 | Ferme Aït Lahcen — Berrechid | Solo Poseur · pose mer. 30 | Pompe immergée solaire 10 CV et Variateur de pompe solaire attendus le 29 déc. | 2 / 4 | articles | En route | Ouvrir la fiche",
+  "Lun. | 4 | ZC Commercial — test — Casablanca | équipe à choisir | Complet, attend l'acompte | Dossier réseau (loi 82-21) à renseigner | 2 / 2 | articles | Complet",
+  "Lun. | 4 | ZC Trois Jours — test — Casablanca | Équipe Youssef | Nomenclature vide : à renseigner | Dossier réseau (loi 82-21) à renseigner | à renseigner | À renseigner",
+  "Lun. | 4 | ZC Sans Matériel — test — Casablanca | équipe à choisir | Nomenclature vide : à renseigner | Dossier réseau (loi 82-21) à renseigner | à renseigner | À renseigner",
+  "Jeu. | 7 | ZK Contrat — test — Casablanca | équipe à choisir | Nomenclature vide : à renseigner | Dossier réseau (loi 82-21) à renseigner | à renseigner | À renseigner",
+  "Jeu. | 7 | ZK Opposé — test — Casablanca | équipe à choisir | Nomenclature vide : à renseigner | Dossier réseau (loi 82-21) à renseigner | à renseigner | À renseigner",
+  "Jeu. | 7 | ZK Signature distance — test — Casablanca | équipe à choisir | Nomenclature vide : à renseigner | Dossier réseau (loi 82-21) à renseigner | à renseigner | À renseigner",
+  "Jeu. | 7 | ZK Signature sur place — test — Casablanca | équipe à choisir | Nomenclature vide : à renseigner | Dossier réseau (loi 82-21) à renseigner | à renseigner | À renseigner",
+  "Jeu. | 7 | ZK Échéancier — test — Casablanca | équipe à choisir | Nomenclature vide : à renseigner | Dossier réseau (loi 82-21) à renseigner | à renseigner | À renseigner",
+  "Jeu. | 7 | ZK Raison À Confirmer — test — Casablanca | équipe à choisir | Nomenclature vide : à renseigner | Dossier réseau (loi 82-21) à renseigner | à renseigner | À renseigner",
+  "Jeu. | 7 | ZK Société Alaoui SARL — test — Casablanca | équipe à choisir | Nomenclature vide : à renseigner | Dossier réseau (loi 82-21) à renseigner | à renseigner | À renseigner",
+  "Jeu. | 7 | ZK Garanties — test — Casablanca | équipe à choisir | Manque : 1 onduleur hybride 5kW — test, 8 panneaux Canadian Solar 710W — test | Dossier réseau (loi 82-21) à renseigner | 0 / 2 | artic",
+  "Jeu. | 7 | ZK Date document — test — Casablanca | équipe à choisir | Nomenclature vide : à renseigner | Dossier réseau (loi 82-21) à renseigner | à renseigner | À renseigner",
+  "Jeu. | 7 | ZK Stockage — test — Casablanca | équipe à choisir | Nomenclature vide : à renseigner | Dossier réseau (loi 82-21) à renseigner | à renseigner | À renseigner",
+  "Jeu. | 7 | ZK Annulé — test — Casablanca | équipe à choisir | Nomenclature vide : à renseigner | Dossier réseau (loi 82-21) à renseigner | à renseigner | À renseigner",
+  "date | à fixer | Villa Idrissi — Mohammedia | équipe à choisir | Complet, déjà sorti du stock | Dossier réseau (loi 82-21) à renseigner | 5 / 5 | articles | Complet | Ouvrir le planning",
+  "date | à fixer | Villa El Amrani — Témara | équipe à choisir | Complet, attend l'acompte | Dossier réseau (loi 82-21) à déposer | 3 / 3 | articles | Complet",
+  "date | à fixer | Boulangerie Nour — Salé | équipe à choisir | Complet, attend l'acompte | 4 / 4 | articles | Complet",
+  "date | à fixer | Villa Opposée — test — Rabat | équipe à choisir | Nomenclature vide : à renseigner | Dossier réseau (loi 82-21) à renseigner | à renseigner | À renseigner",
+  "date | à fixer | Maison Sans Nouvelle — test — Salé | équipe à choisir | Nomenclature vide : à renseigner | Dossier réseau (loi 82-21) à renseigner | à renseigner | À renseigner",
+  "date | à fixer | ZK Acceptation — test — Casablanca | équipe à choisir | Nomenclature vide : à renseigner | Dossier réseau (loi 82-21) à renseigner | à renseigner | À renseigner",
+  "date | à fixer | ZC Dossier — test — Casablanca | équipe à choisir | Complet, attend l'acompte | Dossier réseau (loi 82-21) à déposer | 1 / 1 | articles | Complet",
+  "date | à fixer | ZC Commande — test — Casablanca | équipe à choisir | Manque : 1 coffret AC 25 A | Dossier réseau (loi 82-21) à renseigner | 0 / 1 | articles | À commander",
+  "date | à fixer | ZC Commande Deux — test — Casablanca | équipe à choisir | Manque : 1 coffret AC 25 A | Dossier réseau (loi 82-21) à renseigner | 0 / 1 | articles | À commander",
+  "date | à fixer | Omar ZW Autre Lead — test — Rabat | équipe à choisir | Nomenclature vide : à renseigner | Dossier réseau (loi 82-21) à renseigner | à renseigner | À renseigner",
+  "date | à fixer | Omar ZW Même Numéro Deux — test — Rabat | équipe à choisir | Nomenclature vide : à renseigner | Dossier réseau (loi 82-21) à renseigner | à renseigner | À renseigner",
+  "date | à fixer | Omar ZW Sans Lead — test — Rabat | équipe à choisir | Nomenclature vide : à renseigner | Dossier réseau (loi 82-21) à renseigner | à renseigner | À renseigner",
+  "date | à fixer | Omar ZW Témoin — test — Rabat | équipe à choisir | Nomenclature vide : à renseigner | Dossier réseau (loi 82-21) à renseigner | à renseigner | À renseigner",
+  "pose | 22 | Hôtel Al Kasbah — Marrakech | Équipe Karim · pose mar. 22 déc. | 0 / 67 | posés · 0 %",
+  "jour | 2 / 4 | Usine Atlas Plast — Mohammedia | Équipe Hamza | 96 / 222 | posés · 43 %",
+  "pose | 25 | ZC Jetable — test — Casablanca | équipe à choisir · pose ven. 25 déc. | à renseigner",
+  "pose | 24 | ZC Raccordement — test — Casablanca | équipe à choisir · pose jeu. 24 déc. | à renseigner",
+  "jour | 1 / 1 | ZC Pose Du Jour — test — Casablanca | Youssef Amrani | à renseigner",
+  "pose | 7 | ZK Livraison — test — Casablanca | équipe à choisir · pose jeu. 7 janv. | à renseigner",
+  "pose | 7 | ZK Tranche réglée — test — Casablanca | équipe à choisir · pose jeu. 7 janv. | à renseigner",
+  "pose | 7 | ZK Éditeur — test — Casablanca | équipe à choisir · pose jeu. 7 janv. | à renseigner"
+ ],
+ "tournures": {
+  "materiel": [
+   "Dossier réseau (loi 82-21) à déposer"
+  ],
+  "planning": [
+   "Dossier réseau non approuvé",
+   "Dossier réseau non approuvé"
+  ],
+  "fiche": [
+   "Dossier réseau (loi 82-21)"
+  ]
+ }
+}

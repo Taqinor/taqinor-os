@@ -22,6 +22,8 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 from django.db import transaction
 
+from core.formats_fr import formater_montant_court
+
 from .bornes import MOTIF_MONTANT_DEMANDE, MOTIF_POURCENTAGE_DEMANDE
 
 #: Les natures d'une facture de vente (``Facture.TypeFacture``).
@@ -400,7 +402,7 @@ def ecrire_echeancier_depuis_acompte(devis, montant, *, user=None,
         devis.echeancier = entrees
         consigner_correction_apres_envoi(
             devis, user=user, objet='echeancier',
-            resume=f'échéancier — acompte {_q(montant)} MAD',
+            resume=f'échéancier — acompte {formater_montant_court(_q(montant))}',
             apres_acceptation=True)
     return cles_tranches(valider_echeancier(
         entrees, controler_somme=False))[rang]
@@ -816,6 +818,29 @@ def modifier_echeancier_vente(devis, tranches, *, user, passe_outre=False):
     return devis
 
 
+def montant_devis_divergent(facture):
+    """D-CHL5-81 — le montant d'acompte que l'échéancier du devis annonce
+    quand il diffère de celui de la facture en brouillon, sinon ``None``."""
+    from apps.ventes.utils.echeancier import (
+        UNITE_MONTANT, cles_tranches, tranches_normalisees)
+    from apps.ventes.utils.options import option_totaux
+    if (facture.statut != 'brouillon' or facture.type_facture != 'acompte'
+            or not facture.devis_id or not facture.cle_tranche
+            or facture.montant_ttc is None):
+        return None
+    devis = facture.devis
+    tranches = tranches_normalisees(devis)
+    tranche = dict(zip(cles_tranches(tranches), tranches)
+                   ).get(facture.cle_tranche)
+    if tranche is None:
+        return None
+    montant = Decimal(str(tranche['valeur']))
+    if tranche['unite'] != UNITE_MONTANT:
+        montant = Decimal(str(option_totaux(devis)['ttc'])) * montant / 100
+    montant = _q(montant)
+    return None if montant == _q(facture.montant_ttc) else montant
+
+
 # ── VNT67 — le TTC d'un BROUILLON de tranche (D-VNT-1 « modifient librement ») ─
 
 def modifier_montant_tranche(facture, montant_ttc, *, user):
@@ -893,7 +918,7 @@ def modifier_montant_tranche(facture, montant_ttc, *, user):
         devis.echeancier = entrees
         consigner_correction_apres_envoi(
             devis, user=user, objet='echeancier',
-            resume=f'échéancier — {facture.libelle} {montant} MAD',
+            resume=f'échéancier — {facture.libelle} {formater_montant_court(montant)}',
             apres_acceptation=True)
         ht, tva, vent = montants_au_prorata(devis, plan, montant)
         tranche = next(t for t in plan_facturation(devis)['tranches']
@@ -933,6 +958,44 @@ def _creditable_par_taux(facture):
     return reste
 
 
+def _plan_credit_ecart(montant_ttc, paniers, emises):
+    """``(plan, couvert)`` : les factures qu'un avoir d'écart créditera, avec
+    leur ventilation, et si tout le montant y tient. ``emises`` : les factures
+    émises du devis, sous verrou à l'émission, déjà chargées en lot à l'annonce
+    (aucune requête par facture). Le MÊME calcul sert aux deux : la facture
+    nommée est la facture créditée."""
+    from datetime import date
+
+    montant = _q(montant_ttc)
+    total = sum(_q(p['base_ht']) + _q(p['montant']) for p in paniers)
+    if total and total != montant:
+        paniers = _ventiler_part(paniers, montant, total)
+    restes = [[str(p['taux']), _q(p['base_ht']), _q(p['montant'])]
+              for p in paniers]
+    plan = []
+    factures = sorted((
+        (_q(f.total_ttc + f.notes_debit_total - f.avoirs_total
+            - (f.abandon_montant or 0)), f.date_emission or date.min,
+         f.pk, f) for f in emises
+    ), key=lambda x: x[:3], reverse=True)
+    for creditable, _date, _pk, facture in factures:
+        par_taux, vent = _creditable_par_taux(facture), []
+        for r in restes:
+            part = min(r[1] + r[2], max(creditable, 0), max(
+                par_taux.get(Decimal(r[0]), 0), 0))
+            if part <= 0:
+                continue
+            tva = r[2] if part == r[1] + r[2] else _q(
+                part * r[2] / (r[1] + r[2]))
+            r[1], r[2] = r[1] - (part - tva), r[2] - tva
+            creditable -= part
+            vent.append({'taux': r[0], 'base_ht': str(part - tva),
+                         'montant': str(tva)})
+        if vent:
+            plan.append((facture, vent))
+    return plan, bool(total) and not any(r[1] + r[2] for r in restes)
+
+
 def crediter_ecart_de_vente(devis, montant_ttc, paniers, *, user, motif):
     """ATOT43 — crédite ``montant_ttc`` (paniers de l'écart) sur les factures
     émises de la vente, chacune sous son créditable (le plafond de
@@ -941,42 +1004,14 @@ def crediter_ecart_de_vente(devis, montant_ttc, paniers, *, user, motif):
     facture (jamais de base négative) ; la dernière part d'un taux porte son
     solde au centime. Σ créditable (par taux) insuffisant ⇒
     ``AvoirPlafondDepasse``, rien n'est écrit (transaction unique)."""
-    from datetime import date
-
     from apps.ventes.models import Avoir, Facture
     from .facturation_ops import AvoirPlafondDepasse, creer_avoir_facture
-    montant = _q(montant_ttc)
-    total = sum(_q(p['base_ht']) + _q(p['montant']) for p in paniers)
-    if total and total != montant:
-        paniers = _ventiler_part(paniers, montant, total)
-    restes = [[str(p['taux']), _q(p['base_ht']), _q(p['montant'])]
-              for p in paniers]
-    plan = []
     with transaction.atomic():
-        factures = sorted((
-            (_q(f.total_ttc + f.notes_debit_total - f.avoirs_total
-                - (f.abandon_montant or 0)), f.date_emission or date.min,
-             f.pk, f)
-            for f in Facture.objects.select_for_update().filter(
+        plan, couvert = _plan_credit_ecart(
+            montant_ttc, paniers, Facture.objects.select_for_update().filter(
                 company_id=devis.company_id, devis_id=devis.pk).exclude(
-                statut__in=(Facture.Statut.BROUILLON, Facture.Statut.ANNULEE))
-        ), key=lambda x: x[:3], reverse=True)
-        for creditable, _date, _pk, facture in factures:
-            par_taux, vent = _creditable_par_taux(facture), []
-            for r in restes:
-                part = min(r[1] + r[2], max(creditable, 0), max(
-                    par_taux.get(Decimal(r[0]), 0), 0))
-                if part <= 0:
-                    continue
-                tva = r[2] if part == r[1] + r[2] else _q(
-                    part * r[2] / (r[1] + r[2]))
-                r[1], r[2] = r[1] - (part - tva), r[2] - tva
-                creditable -= part
-                vent.append({'taux': r[0], 'base_ht': str(part - tva),
-                             'montant': str(tva)})
-            if vent:
-                plan.append((facture, vent))
-        if not total or any(r[1] + r[2] for r in restes):
+                statut__in=(Facture.Statut.BROUILLON, Facture.Statut.ANNULEE)))
+        if not couvert:
             raise AvoirPlafondDepasse(
                 "L'écart dépasse le montant restant des factures de la vente.")
         avoirs = []

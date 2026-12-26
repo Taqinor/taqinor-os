@@ -331,13 +331,13 @@ function ChampsSection({
 }
 
 export default function ActeEditeur({
-  open, onOpenChange, acteId, onSaved, onApercu, estDirecteur = false,
+  open, onOpenChange, acteId, onSaved, onApercu, estDirecteur = false, onPerte,
 }) {
   const [acte, setActe] = useState(null)
   const [base, setBase] = useState({})
   const [brouillon, setBrouillon] = useState({})
   const [chargement, setChargement] = useState(true)
-  const { occupe, erreur, setErreur, soumettre } = useSoumission()
+  const { occupe, erreur, setErreur, soumettre } = useSoumission({ relire: onPerte })
   const [langue, setLangue] = useState('fr')
   const [langueDemandee, setLangueDemandee] = useState(null)
   const [fermetureDemandee, setFermetureDemandee] = useState(false)

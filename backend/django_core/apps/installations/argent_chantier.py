@@ -101,11 +101,12 @@ def _acompte(installation):
 
 def argent_du_chantier(installation, user):
     """Le bloc argent ; l'appelant a déjà vérifié les droits de vente."""
-    from apps.ventes.selectors import etat_vente
+    from apps.ventes.selectors import etat_vente, prochaine_tranche_a_emettre
 
     etat = etat_vente(installation.devis, user) if installation.devis_id else None
     acompte_ttc, acompte_recu = _acompte(installation)
-    echeances = (etat or {}).get('prochaines_echeances') or []
+    # Première tranche pas encore ÉMISE : l'acompte tant qu'il n'est qu'en brouillon.
+    echeance = prochaine_tranche_a_emettre(installation.devis) if etat else None
     data = {
         'installation': installation.id,
         'reference': installation.reference,
@@ -116,12 +117,12 @@ def argent_du_chantier(installation, user):
         'acompte_recu': acompte_recu,
         'encaisse_ttc': etat['paye_ttc'] if etat else None,
         'reste_ttc': etat['reste_a_payer_ttc'] if etat else None,
-        # Les échéances servies par la vente sont des tranches « à faire ».
-        'prochaine_echeance': ({'libelle': echeances[0]['libelle'],
+        # Tranche « à faire » ou en brouillon : aucune facture émise, donc « à facturer ».
+        'prochaine_echeance': ({'libelle': echeance['libelle'],
                                 'pourcentage': _pourcentage(
-                                    echeances[0], etat['prix_convenu_ttc']),
-                                'montant_ttc': echeances[0]['montant_ttc'],
-                                'a_facturer': True} if echeances else None),
+                                    echeance, etat['prix_convenu_ttc']),
+                                'montant_ttc': echeance['montant_ttc'],
+                                'a_facturer': True} if echeance else None),
     }
     if voit_le_cout(user):
         materiel = compute_chantier_cout(installation)['materiel']

@@ -117,13 +117,29 @@ class RecetteCITest(TestCase):
             {'decouplage_etat': 'non_ok'}, format='json')
         self.assertEqual(r.data['resultat'], 'non_conforme')
 
+    def test_constats_avec_le_client_hors_du_resultat_calcule(self):
+        from apps.installations.services import ESSAIS_RECETTE
+        url = f'{BASE}/recettes-commissioning/{self.record.id}/'
+        r = self.api.patch(url, dict.fromkeys(ESSAIS_RECETTE, True), format='json')
+        self.assertEqual(
+            (r.data['resultat'], r.data['etancheite_toit_ok'], r.data['production_vue_client_ok']),
+            ('conforme', None, None))
+        r = self.api.patch(url, {'etancheite_toit_ok': False, 'production_vue_client_ok': True},
+                           format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.record.refresh_from_db()
+        self.assertIs(self.record.etancheite_toit_ok, False)
+        self.assertIs(self.record.production_vue_client_ok, True)
+        self.assertEqual(self.record.resultat, 'conforme')
+
     def test_sortie_conforme_au_contrat(self):
         contrat = json.loads(_CONTRAT.read_text(encoding='utf-8'))
         modele = contrat['exemple']['record']
         r = self.api.get(f'{BASE}/chantiers/{self.inst.id}/recette/')
         for cle in ('irradiance', 'energie', 'thermographie',
                     'limitation_injection', 'decouplage', 'echantillon_iv',
-                    'instruments_par_essai', 'terre_installation_ohm'):
+                    'instruments_par_essai', 'terre_installation_ohm',
+                    'etancheite_toit_ok', 'production_vue_client_ok'):
             self.assertIn(cle, r.data)
         for section in ('irradiance', 'energie', 'thermographie',
                         'limitation_injection', 'decouplage',

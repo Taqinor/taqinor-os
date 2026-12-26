@@ -18,17 +18,52 @@ def peut_contacter(instance, canal=None):
 
     Faux quand ``instance`` est un ``crm.Lead`` — ou porte un ``lead`` —
     marqué ``ne_plus_contacter`` : aucun émetteur automatique (règles
-    d'automatisation, réveils, envois en masse) ne lui écrit. Vrai sinon (une
-    instance sans lead n'est pas concernée par ce drapeau). ``canal`` est
-    accepté pour l'avenir (consentement par canal, ACRM59) ; le drapeau
-    actuel couvre TOUS les canaux. Lecture pure."""
+    d'automatisation, réveils, envois en masse) ne lui écrit. ACHT1923 — un
+    CHANTIER suit la personne, pas la seule fiche dont il est né
+    (``_chantier_oppose``), même sans lead. Vrai sinon (toute autre instance
+    sans lead n'est pas concernée par ce drapeau). ``canal`` est accepté pour
+    l'avenir (consentement par canal, ACRM59) ; le drapeau actuel couvre TOUS
+    les canaux. Lecture pure."""
     from .models import Lead
 
     lead = instance if isinstance(instance, Lead) else getattr(
         instance, 'lead', None)
-    if not isinstance(lead, Lead):
-        return True
-    return not getattr(lead, 'ne_plus_contacter', False)
+    if isinstance(lead, Lead) and getattr(lead, 'ne_plus_contacter', False):
+        return False
+    modele = getattr(getattr(instance, '_meta', None), 'label_lower', None)
+    return modele != 'installations.installation' or not _chantier_oppose(instance)
+
+
+def partager_oppositions(chantiers, lecteurs=None, societe=None):
+    """ACHT1923 — à appeler avant de juger une LISTE de chantiers : ils
+    partagent une seule lecture des oppositions de leur société (deux requêtes
+    en tout, aucune si personne ne la demande). ``lecteurs`` : le dict à
+    partager entre plusieurs appels d'une même réponse. ``societe`` (id) : lit
+    ses oppositions tout de suite, pour un nombre de requêtes constant."""
+    from .leads_doublons import lecteur_des_clients_opposes
+
+    lecteurs = {} if lecteurs is None else lecteurs
+    if societe is not None and societe not in lecteurs:
+        lecteurs[societe] = lecteur_des_clients_opposes(societe)
+    for chantier in chantiers:
+        if chantier is not None:
+            chantier._lecteurs_opposition = lecteurs
+
+
+def _chantier_oppose(chantier):
+    """Le client du chantier est-il opposé, dans SA société : par une autre de
+    ses fiches, ou parce qu'un de ses contacts (site, client, lead) est à la
+    liste d'opposition ? Numéros comparés normalisés."""
+    from .leads_doublons import lecteur_des_clients_opposes
+
+    lecteurs, societe = getattr(chantier, '_lecteurs_opposition', {}), chantier.company_id
+    if societe not in lecteurs:
+        lecteurs[societe] = lecteur_des_clients_opposes(societe)
+    lead = chantier.lead if chantier.lead_id else None
+    contacts = [(None, chantier.contact_site_telephone)]
+    if lead is not None:
+        contacts.append((lead.email, lead.telephone, lead.whatsapp))
+    return lecteurs[societe](chantier.client if chantier.client_id else None, *contacts)
 
 
 def masquer_objectifs_hors_portee(lignes, user):

@@ -153,14 +153,14 @@ def seed_types_intervention(company):
 # package __init__ ré-exporte toutes les vues publiques.
 
 
-def _quantite_f11(request):
-    """AAPV52 — quantité F11 bornée ET entière (le stock se compte en unités) :
-    refusée dès la saisie, jamais à la validation de toute la F11. Corps
+def _quantite_f11(request, ligne=None):
+    """AAPV52 — quantité F11 bornée ET entière (le stock se compte en unités), refusée
+    dès la saisie ; une ligne comptée sur ses séries ne se saisit pas (ACHT1984). Corps
     conforme au schéma (décimal publié) ⇒ règle d'état 409 (ENF11), au champ."""
     qte = oa.quantite_bornee(request, 'quantite_utilisee')
-    if qte != qte.to_integral_value():
+    if motif := field_capture.refus_quantite_f11(ligne, qte):
         from core.conflit_etat import ConflitEtat
-        raise ConflitEtat({'quantite_utilisee': [field_capture.MESSAGE_QTE_ENTIERE_F11]})
+        raise ConflitEtat({'quantite_utilisee': [motif]})
     return qte
 
 
@@ -187,7 +187,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
     # `equipe`, sinon chaque intervention tirait ses propres requêtes.
     queryset = Intervention.objects.select_related(
         'installation', 'installation__client', 'installation__devis',
-        'technicien', 'camionnette').prefetch_related(
+        'installation__lead', 'technicien', 'camionnette').prefetch_related(
             *dispatch_prefetches()).all()
     serializer_class = InterventionSerializer
     filter_backends = [filters.OrderingFilter]
@@ -676,7 +676,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
     def choisir_kit(self, request, pk=None):
         """F5 — sélectionne (ou retire) le kit d'outillage de la préparation et
         resynchronise les lignes outils. Corps : {"kit": <id|null>}."""
-        from apps.outillage.models import KitOutillage
+        from apps.outillage.selectors import kit_de
         interv = self.get_object()
         prep = field_services.ensure_preparation(interv)
         # api-fuzz-full 27/10 : `kit` OBLIGATOIRE et nullable (null = retirer le
@@ -685,8 +685,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         if kit_id is None:
             prep.kit = None
         else:
-            kit = KitOutillage.objects.filter(
-                id=oa.id_ou_none(kit_id), company=interv.company).first()
+            kit = kit_de(interv.company_id, oa.id_ou_none(kit_id))
             if kit is None:
                 return Response({'kit': 'Kit inconnu.'},
                                 status=oa.statut_inconnu(kit_id))
@@ -1421,7 +1420,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                             status=oa.statut_inconnu(request.data.get('ligne')))
         fields = []
         if 'quantite_utilisee' in request.data:
-            ligne.quantite_utilisee = _quantite_f11(request)
+            ligne.quantite_utilisee = _quantite_f11(request, ligne)
             fields.append('quantite_utilisee')
         if 'justification' in request.data:
             ligne.justification = intervention_liens.texte_garde(
@@ -1956,16 +1955,13 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
             return {}
         # ACHT72 — lit les outils réellement SORTIS (statut « En
         # intervention ») que CETTE intervention n'a pas elle-même chargés.
-        from apps.outillage.models import Outillage
+        from apps.outillage.selectors import outils_sortis
         from ..models import PreparationOutilLigne
         ids = list(outil_ids)
         sortis_ici = set(PreparationOutilLigne.objects.filter(
             preparation__intervention=interv, coche=True, outil_id__in=ids
         ).values_list('outil_id', flat=True))
-        sortis = list(Outillage.objects.filter(
-            company=interv.company, id__in=ids,
-            statut=Outillage.Statut.EN_INTERVENTION,
-        ).exclude(id__in=sortis_ici).values_list('id', flat=True))
+        sortis = outils_sortis(interv.company_id, ids, sauf=sortis_ici)
         if not sortis:
             return {}
         par_qui = {}
@@ -2049,7 +2045,8 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         """F17 — confirme le retour d'outillage à la clôture : met à jour le
         statut + l'emplacement de chaque outil rendu (Disponible) et signale les
         non rendus (statut maintenu « En intervention »)."""
-        from apps.outillage.models import Outillage
+        from apps.outillage.selectors import est_sorti
+        from apps.outillage.services import garder_sorti, remettre_outil
         interv = self.get_object()
         self._tool_return_response(interv)
         retours = list(interv.tool_returns.select_related('outil').all())
@@ -2068,17 +2065,12 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                 continue
             # ACHT72 — ne traite QUE les outils sortis par CETTE intervention :
             # jamais un outil non chargé, Perdu, En réparation ou disponible.
-            if (outil.id not in charges
-                    or outil.statut != Outillage.Statut.EN_INTERVENTION):
+            if outil.id not in charges or not est_sorti(outil):
                 continue
             if tr.rendu:
-                outil.statut = Outillage.Statut.DISPONIBLE
-                if tr.emplacement_retour_id:
-                    outil.emplacement = tr.emplacement_retour
-                outil.save(update_fields=['statut', 'emplacement'])
+                remettre_outil(outil, tr.emplacement_retour or outil.emplacement)
             else:
-                outil.statut = Outillage.Statut.EN_INTERVENTION
-                outil.save(update_fields=['statut'])
+                garder_sorti(outil)
                 non_rendus.append(outil.nom)
             tr.confirme_par = request.user
             tr.confirme_le = timezone.now()
@@ -2356,7 +2348,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         # intervention sur l'écran de dispatch le plus consulté.
         qs = qs.select_related(
             'technicien', 'installation', 'installation__client',
-            'camionnette',
+            'installation__lead', 'camionnette',
         ).order_by('date_prevue', 'id')  # prefetch_related(dispatch) déjà posé par get_queryset
         # Regrouper par technicien
         from collections import defaultdict
@@ -2559,11 +2551,10 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         Pure détection, scopée société, aucun nouveau modèle.
         Params : ``debut``, ``fin`` (YYYY-MM-DD ; défaut = semaine en cours,
         lundi→dimanche). Sortie JSON simple (aucun ``?format=``)."""
-        from .. import selectors
+        from .. import selectors, selectors_portee
 
-        debut, fin = oa.fenetre_semaine(request)
-        data = selectors.conflits_affectation(
-            request.user.company, debut, fin)
+        data = selectors.conflits_affectation(request.user.company, *oa.fenetre_semaine(request))
+        selectors_portee.borner_conflits(data, request.user)
         return Response(data)
 
     # ── FG301 — nivellement de charge (resource levelling) ───────────────────

@@ -44,6 +44,30 @@ class PapiersDuChantierSansBaseTest(SimpleTestCase):
             [_date_lue(d) for d in ('2026-12-24T09:15:00+00:00', '2026-12-24', None)],
             ['24/12/2026', '24/12/2026', ''])
 
+    def test_les_gardes_de_l_apercu_sont_celles_de_la_route(self):
+        """D4 — si la route change de garde, ce test rougit."""
+        from django.urls import resolve
+        from apps.reporting.archive import GARDES_OUVERTURE
+        for type_, chemin in (('devis', 'devis/1/proposal/'),
+                              ('facture', 'factures/1/telecharger-pdf/'),
+                              ('avoir', 'avoirs/1/telecharger-pdf/')):
+            route = resolve(f'/api/django/ventes/{chemin}').func
+            vue = route.cls(**route.initkwargs)
+            vue.action = route.actions['get']
+            self.assertEqual([type(g).__name__ for g in vue.get_permissions()],
+                             [g.__name__ for g in GARDES_OUVERTURE[type_]], type_)
+
+    def test_un_technicien_n_a_pas_d_apercu_sur_les_papiers_de_vente(self):
+        from types import SimpleNamespace
+        from apps.reporting.archive import _chantier_post_sale_docs, _ouvrables
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import TECHNICIEN_PERMISSIONS
+        technicien = User(username='t', role=Role(pk=1, nom='Technicien', permissions=list(TECHNICIEN_PERMISSIONS)))
+        for type_ in ('devis', 'facture', 'avoir'):
+            self.assertEqual(_ouvrables(SimpleNamespace(user=technicien, method='GET'), type_, None), frozenset())
+        pose = Installation(pk=1, reference='CH-1', statut=Installation.Statut.INSTALLE)
+        self.assertTrue(all(d['peut_ouvrir'] for d in _chantier_post_sale_docs(pose)))
+
 
 class ArchiveDocumentsTest(TestCase):
     def setUp(self):
@@ -108,6 +132,46 @@ class ArchiveDocumentsTest(TestCase):
                 self.assertEqual({d['type'] for d in r.data['documents']}, {'devis'})
             pdf = self.api.get(f'/api/django/documents/chantiers/{self.chantier.id}/pv-reception/')
             self.assertEqual(pdf.status_code, 409)
+
+    def _technicien(self, company, username):
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import TECHNICIEN_PERMISSIONS
+        role, _ = Role.objects.get_or_create(
+            company=company, nom='Technicien', defaults={'permissions': list(TECHNICIEN_PERMISSIONS)})
+        user = User.objects.create_user(username=username, password='pw', company=company, role=role)
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+        return user, api
+
+    def test_archive_suit_la_portee_de_la_fiche_du_chantier(self):
+        """D3 — par son équipe ou une intervention, le technicien ouvre la fiche
+        ET l'archive ; sans rien, ou si elle est annulée, ni l'une ni l'autre."""
+        from apps.installations.models import Equipe, Intervention
+        poseur, api = self._technicien(self.company, 'arch_poseur')
+        membre, api_membre = self._technicien(self.company, 'arch_membre')
+        _, api_autre = self._technicien(self.company, 'arch_autre')
+        _, api_etranger = self._technicien(self.other_company, 'arch_etranger')
+        equipe = Equipe.objects.create(company=self.company, nom='Équipe archive')
+        equipe.membres.add(membre)
+        iv = Intervention.objects.create(
+            company=self.company, installation=self.chantier, type_intervention='pose',
+            technicien=poseur, equipe_ref=equipe)
+
+        def codes(client):
+            return [client.get(f'/api/django/{u}/{self.chantier.id}/').status_code
+                    for u in ('installations/chantiers', 'reporting/archive/chantier')]
+        self.assertEqual([codes(c) for c in (api, api_membre, api_autre, api_etranger)],
+                         [[200, 200], [200, 200], [404, 404], [404, 404]])
+        docs = api.get(f'/api/django/reporting/archive/chantier/{self.chantier.id}/').data['documents']
+        for d in docs:
+            self.assertEqual(d['peut_ouvrir'], api.get(d['download_url']).status_code != 403, d['type'])
+        self.assertFalse(next(d for d in docs if d['type'] == 'devis')['peut_ouvrir'])
+        Intervention.objects.filter(pk=iv.pk).update(annulee=True)
+        self.assertEqual(codes(api), [404, 404])
+
+    def test_apercu_offert_au_responsable(self):
+        r = self.api.get(f'/api/django/reporting/archive/chantier/{self.chantier.id}/')
+        self.assertTrue(all(d['peut_ouvrir'] for d in r.data['documents']))
 
     def test_archive_client_foreign_404(self):
         token = str(AccessToken.for_user(self.other_user))

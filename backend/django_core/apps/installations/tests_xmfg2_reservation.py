@@ -93,8 +93,49 @@ class TestReservationAssemblage(TestCase):
         self.assertEqual(len(lignes), 1)
         ligne = lignes[0]
         self.assertEqual(ligne['requis'], 15)
-        # 10 en stock, rien d'autre réservé → manquant (15 > 10)
-        self.assertEqual(ligne['statut'], 'manquant')
+        # 10 en stock, rien de réservé par un autre : 10 sur 15 sont là.
+        self.assertEqual((ligne['statut'], ligne['disponible']), ('partiel', 10))
+
+    def _ordre(self, quantite, reference):
+        """Un ordre de ``quantite`` pièces (kit à une pièce), réservé."""
+        from apps.installations.services import seed_reservations_assemblage
+        KitComposant.objects.filter(kit=self.kit).update(quantite=1)
+        ordre = OrdreAssemblage.objects.create(
+            company=self.company, reference=reference, kit=self.kit, quantite=quantite)
+        seed_reservations_assemblage(ordre)
+        self.assertEqual(ordre.reservations.get(produit=self.comp1).quantite, quantite)
+        return ordre
+
+    def _dispo(self, ordre):
+        r = self.api.get(f'{BASE}/ordres-assemblage/{ordre.id}/disponibilite/')
+        self.assertEqual(r.status_code, 200, r.content)
+        ligne = r.data[0]
+        return ligne['requis'], ligne['disponible'], ligne['statut']
+
+    def test_reservation_de_l_ordre_lui_meme_jamais_comptee_contre_lui(self):
+        """ACHT2021 — ROUGE sans la correction : 196 en stock et un ordre de
+        100 donnaient « Partiel » (96) ; 193 libres pour un ordre de 250
+        donnaient « Manquant ». Mutant : ignorer aussi la réservation des
+        AUTRES ordres ⇒ échec."""
+        self.comp1.quantite_stock = 196
+        self.comp1.save(update_fields=['quantite_stock'])
+        cent = self._ordre(100, 'ASM-100')
+        self.assertEqual(self._dispo(cent), (100, 196, 'disponible'))
+        trois = self._ordre(3, 'ASM-3')
+        self.assertEqual(self._dispo(cent), (100, 193, 'disponible'))
+        # Le premier ordre annulé : 196 − 3 = 193 libres pour un ordre de 250.
+        cent.reservations.update(active=False)
+        grand = self._ordre(250, 'ASM-250')
+        self.assertEqual(self._dispo(grand), (250, 193, 'partiel'))
+        # Tout le stock engagé ailleurs : rien n'est là pour le petit ordre.
+        self.assertEqual(self._dispo(trois), (3, -54, 'manquant'))
+
+    def test_reservation_consommee_n_est_pas_rajoutee(self):
+        """Une réservation déjà sortie du stock n'est plus un engagement :
+        la rajouter annoncerait plus que le stock."""
+        ordre = self._ordre(8, 'ASM-8')
+        ordre.reservations.update(consomme=True)
+        self.assertEqual(self._dispo(ordre), (8, 10, 'disponible'))
 
     def test_demarrer_avec_manque_non_bloquant(self):
         ordre = OrdreAssemblage.objects.create(

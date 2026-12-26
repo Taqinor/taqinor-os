@@ -538,6 +538,13 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     expect(screen.getByRole('link', { name: 'Voir le bilan du jour' })).toHaveAttribute('href', `/ma-journee/fin-de-journee/${STOP.id}`)
   })
 
+  it('journée finie sans heure d’arrivée : jamais « Arrivée déclarée » à côté de « non déclarée »', async () => {
+    const { container } = render(<MemoryRouter><SurLeToit intervention={{ ...STOP, arrivee_site_le: null, arrivee_gps_lat: null,
+      retour_depot_le: '2026-12-18T17:05:00Z', journee_terminee_le: '2026-12-18T17:05:00Z' }} /></MemoryRouter>)
+    expect(await screen.findByRole('button', { name: 'Arrivée : non déclarée. Ouvrir' })).toBeInTheDocument()
+    expect(container.querySelector('[data-etape="Arrivée"] small').textContent).toBe('Heure et position non enregistrées')
+  })
+
   it('rejeu P4-1 (défaut 1) — tuile dont l’image est en 404 : « Image non affichée », libellé et coche gardés', async () => {
     render(<MemoryRouter><SurLeToit intervention={STOP} /></MemoryRouter>)
     const tuile = await screen.findByRole('button', { name: 'Voir la photo Rails' })

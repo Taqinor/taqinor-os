@@ -126,7 +126,8 @@ async function ouvrirDialogue(p, v) {
 async function jusquAuRemplacement(p, dlg, v, f) {
   await dlg.getByRole('tab', { name: 'Totalité' }).click()
   const emettre = dlg.getByRole('switch', { name: 'Émettre tout de suite' })
-  await emettre.click()
+  // Sans `encaisser`, l'interrupteur est déjà éteint et ne s'active pas.
+  if (await emettre.isEnabled()) await emettre.click()
   await expect(emettre, '« Émettre » coupé : le geste testé est le remplacement seul').toHaveAttribute('aria-checked', 'false')
   const cible = new RegExp(`/ventes/devis/${v.devisId}/facturer/$`)
   const [rep] = await Promise.all([

@@ -1,0 +1,91 @@
+{
+ "etape": "c25",
+ "taches": [
+  "APOD23"
+ ],
+ "sha_servi": "51fbb9b14",
+ "date": "2026-12-26T16:50:33.902Z",
+ "jour_du_semis": "2026-12-26",
+ "profil": "rev_directeur",
+ "taille": "1440x900",
+ "gestes": [
+  {
+   "quoi": "deux clients distincts",
+   "attendu": "A et B",
+   "lu": "[2683,2684]",
+   "ok": true
+  },
+  {
+   "quoi": "routage GED « ventes_avoir » actif",
+   "attendu": "présent et actif",
+   "lu": "{\"actif\":true}",
+   "ok": true
+  },
+  {
+   "quoi": "un produit pour la ligne",
+   "attendu": "INST-STD",
+   "lu": "INST-STD",
+   "ok": true
+  },
+  {
+   "quoi": "facture de A au brouillon",
+   "attendu": "id",
+   "lu": "{\"id\":126,\"statut\":\"brouillon\"}",
+   "ok": true
+  },
+  {
+   "quoi": "avoir de A : son PDF nomme A",
+   "attendu": "200 et « ZC Avoir A »",
+   "lu": "{\"ref\":\"AVO-202612-0001\",\"http\":200}",
+   "ok": true
+  },
+  {
+   "quoi": "GED : un document pour l’avoir de A",
+   "attendu": "1",
+   "lu": "[{\"id\":9,\"nom\":\"AVO-202612-0001.pdf\",\"client\":2683,\"versions\":1}]",
+   "ok": true
+  },
+  {
+   "quoi": "avoir et facture de A supprimés par passe-outre",
+   "attendu": "deux réponses 2xx",
+   "lu": "{\"avoir\":204,\"facture\":204}",
+   "ok": true
+  },
+  {
+   "quoi": "l’avoir de B reprend le numéro de A",
+   "attendu": "AVO-202612-0001",
+   "lu": "AVO-202612-0001",
+   "ok": true
+  },
+  {
+   "quoi": "PDF de l’avoir de B : nomme B, jamais A",
+   "attendu": "« ZC Avoir B »",
+   "lu": "{\"http\":200}",
+   "ok": true
+  },
+  {
+   "quoi": "GED : deux documents, un par client",
+   "attendu": "2 documents, chacun en une seule version ; clients 2683 et 2684",
+   "lu": "[{\"id\":9,\"nom\":\"AVO-202612-0001.pdf\",\"client\":2683,\"versions\":1},{\"id\":10,\"nom\":\"AVO-202612-0001.pdf\",\"client\":2684,\"versions\":1}]",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "c25-rev_directeur-1440-ged.png"
+ ],
+ "notes": [
+  "préparation : facture brouillon pour ZC Avoir A — test → HTTP 201",
+  "préparation : une ligne → HTTP 201",
+  "préparation : GESTE joué : facture émise → HTTP 200",
+  "préparation : GESTE joué : avoir émis → HTTP 201",
+  "passe-outre hors écran : avoir de A supprimé → HTTP 204",
+  "passe-outre hors écran : facture de A supprimée → HTTP 204",
+  "préparation : facture brouillon pour ZC Avoir B — test → HTTP 201",
+  "préparation : une ligne → HTTP 201",
+  "préparation : GESTE joué : facture émise → HTTP 200",
+  "préparation : GESTE joué : avoir émis → HTTP 201"
+ ],
+ "verdict": "PASS"
+}

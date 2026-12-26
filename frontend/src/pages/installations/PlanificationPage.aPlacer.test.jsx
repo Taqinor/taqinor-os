@@ -29,6 +29,18 @@ describe('PlanificationPage — Planning de la semaine : à placer', () => {
     expect(document.querySelector('.pl-cote')).not.toHaveAttribute('data-aise')
   })
 
+  it('attend l’acompte ET le matériel : la raison du matériel distingue le bon parti de rien de commandé', async () => {
+    const d = lot3()
+    const modele = d.a_placer.find((p) => !p.prete)
+    d.a_placer = [['commandé, en route', 981], ['pas encore commandé', 982]].map(([raison, id]) => (
+      { ...modele, installation_id: id, manques: ['acompte', 'materiel'], raison_materiel: raison }))
+    servir(d)
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    expect(screen.getAllByText(/^Attend /).map((n) => n.textContent)).toEqual([
+      "Attend l'acompte et le matériel (commandé, en route)", "Attend l'acompte et le matériel (pas encore commandé)"])
+  })
+
   it('ACHT1404 écart 5 · « À placer » : poignée sur la carte prête, cadenas sur celle qui attend, phrase « Glissez… » quand une carte se glisse', async () => {
     const { data } = reponseContrat('installations', 'chantiers_planning_semaine')
     const sansPrete = JSON.parse(JSON.stringify(data))
@@ -213,7 +225,7 @@ describe('PlanificationPage — Planning de la semaine : à placer', () => {
     servir(d)
     renderPage('responsable', droits)
     const carte = (await screen.findByText((t) => t.startsWith(p.client), { selector: '.pl-placer__titre' })).closest('.pl-placer__item')
-    expect(carte.querySelector('.pl-placer__ok')).toHaveTextContent(/^Prête : matériel et acompte en règle$/)
+    expect(carte.querySelector('.pl-placer__ok')).toHaveTextContent(/^Prête : matériel complet, acompte reçu$/)
     expect(within(carte).getByRole('link', { name: `${dit} : ouvrir la fiche de ${p.client}` })).toHaveAttribute('href', `/chantiers?id=${p.installation_id}`)
     expect(carte).toHaveAttribute('draggable', 'true')
     // Prête d'abord : la carte qui se glisse est la première vue.
@@ -232,8 +244,8 @@ describe('PlanificationPage — Planning de la semaine : à placer', () => {
     renderPage('responsable', droits)
     await screen.findByText('Semaine du 21 décembre')
     const [nul, inconnu] = document.querySelectorAll('.pl-placer__ok')
-    expect(nul).toHaveTextContent(/^Prête : matériel et acompte en règle$/)
-    expect(inconnu).toHaveTextContent(/^Prête : matériel et acompte en règle$/)
+    expect(nul).toHaveTextContent(/^Prête : matériel complet, acompte reçu$/)
+    expect(inconnu).toHaveTextContent(/^Prête : matériel complet, acompte reçu$/)
     expect(document.querySelector('.pl-placer__dossier')).toBeNull()
   })
 

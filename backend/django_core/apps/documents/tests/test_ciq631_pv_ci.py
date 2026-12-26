@@ -12,7 +12,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.crm.models import Client
-from apps.installations.models import Installation, Reserve
+from apps.installations.models import CommissioningRecord, Installation, Reserve
 from apps.installations.services import (
     ESSAIS_RECETTE, ensure_commissioning_record,
 )
@@ -74,6 +74,13 @@ class PvReceptionCITests(TestCase):
         self.assertIn('Conforme avec réserves', html)
         self.assertIn('PR mesuré (à titre d&#x27;information)', html)
         self.assertNotIn('prix_achat', html)
+        # D-CHL5-83 — deux constats faits avec le client, imprimés une fois constatés.
+        self.assertNotIn('Étanchéité des passages de toit', html)
+        CommissioningRecord.objects.filter(installation=self.inst).update(
+            etancheite_toit_ok=True, production_vue_client_ok=False)
+        html = self._html(mock_pdf, self.inst)
+        self.assertIn('<td>Étanchéité des passages de toit</td><td>Oui</td>', html)
+        self.assertIn('<td>Production visible par le client</td><td>Non</td>', html)
 
     def test_modifier_une_reserve_change_l_empreinte(self, mock_pdf, _dl):
         from apps.documents.builders import empreinte_signature

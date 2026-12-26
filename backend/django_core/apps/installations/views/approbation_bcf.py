@@ -92,9 +92,8 @@ class ApprobationBCFViewSet(oa.JsonOnlyMixin, TenantMixin, viewsets.ReadOnlyMode
                             status=status.HTTP_400_BAD_REQUEST)
 
         # Le BCF doit appartenir à la société (lu via sélecteur, string-FK).
-        from django.apps import apps as django_apps
-        bcf_model = django_apps.get_model('achats', 'BonCommandeFournisseur')
-        bcf = bcf_model.objects.filter(id=bcf_id, company=company).first()
+        from apps.achats.selectors import bon_commande_de
+        bcf = bon_commande_de(company, bcf_id)
         if bcf is None:
             return Response(
                 {'bcf': 'Bon de commande inconnu pour cette société.'},

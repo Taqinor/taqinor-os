@@ -29,7 +29,8 @@ Lecture seule, toutes les valeurs viennent d'une source réelle ; sans source,
   ``equipes_des_chantiers`` (la même que « Date et équipe ») ; pose finie :
   premier et dernier jour réels, ``periode`` (``periode_pose``).
 - ``client_site`` : client, adresse et accès du site ; ``telephone`` seulement
-  avec ``client_pii_voir`` ; ``civilite`` (ACHT1501) = celle du lead lié,
+  avec ``client_pii_voir``, et ``None`` pour TOUS si le client s'est opposé au
+  contact (ACHT1923) ; ``civilite`` (ACHT1501) = celle du lead lié,
   portée aussi devant ``nom`` ; ``suivi_par`` = le commercial du lead lié
   (``crm.selectors.suivi_du_lead``, ``Lead.owner``), ``None`` sans lead ou
   sans commercial, et ``suivi_par_telephone`` (ACHT1502) le numéro de son
@@ -358,7 +359,8 @@ def equipe_du_chantier(inst):
 
 
 def equipe_pose(inst, periode=None):
-    """``{equipe_nom, date_debut, date_fin, commencee, jour, periode}`` de la pose,
+    """``{equipe_nom, date_debut, date_fin, commencee, jour, periode,
+    par_intervention}`` de la pose,
     ``None`` tant que ni intervention de pose ni date de pose n'existe. Pose
     commencée (« En cours » avec un fait réel) : ``date_debut`` = son début
     réel, jamais la prochaine journée ; sans fait réel, ``date_debut`` reste la
@@ -367,12 +369,15 @@ def equipe_pose(inst, periode=None):
     et dernier jour réels, dits par ``periode`` (``periode_pose``)."""
     lue = periode or periode_de_pose(inst)
     en_cours, debut = lue['en_cours'], lue['debut']
-    nom = equipe_du_chantier(inst)
+    pose = intervention_de_pose(inst)
+    nom = equipes_des_chantiers([inst], {inst.pk: pose})[inst.pk]
     if debut is None and nom is None:
         return None
     return {'equipe_nom': nom, 'date_debut': _iso(debut),
             'date_fin': _iso(lue['fin']), 'commencee': bool(en_cours.get('debut_pose')),
-            'jour': en_cours.get('pose_du_jour'), 'periode': lue['periode']}
+            'jour': en_cours.get('pose_du_jour'), 'periode': lue['periode'],
+            # Faux : la date ne tient qu'au chantier, la fiche la laisse saisir.
+            'par_intervention': pose is not None or bool(en_cours.get('debut_pose'))}
 
 
 def _adresse(inst):
@@ -386,17 +391,15 @@ def client_site(inst, user):
     acces = ' · '.join(filter(None, [_texte(inst.acces_instructions),
                                      _texte(inst.horaires_acces)])) or None
     pii = bool(user is not None and getattr(user, 'can_view_client_pii', False))
-    from .journee_terrain import telephone_servi_au_terrain  # ACHT1516
     from .whatsapp_client import numero_du_chantier
-    tel = telephone_servi_au_terrain(inst, user, numero_du_chantier(inst))
     suivi = _suivi(inst)
     civilite = suivi['civilite']
     conseiller = _conseiller(suivi['commercial'])
     # P46-01 — l'opposition au contact, lue par le selector du CRM et servie
-    # à TOUS les profils : elle ne dépend d'aucun droit. Le numéro peut rester
-    # affiché au bureau ; ``peut_appeler`` seul autorise le geste.
+    # à TOUS les profils : elle ne dépend d'aucun droit. ACHT1923 — opposé :
+    # aucun numéro, bureau compris ; ``motif`` dit pourquoi.
     joignable = peut_contacter(inst)
-    tel = tel if pii else None
+    tel = numero_du_chantier(inst) if pii and joignable else None
     return {'civilite': civilite, 'nom': _avec_civilite(inst, civilite),
             'suivi_par': conseiller and conseiller['nom'],
             'suivi_par_telephone': conseiller and conseiller['telephone'],

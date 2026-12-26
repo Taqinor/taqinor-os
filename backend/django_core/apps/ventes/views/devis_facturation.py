@@ -60,9 +60,11 @@ def apercu_facturer(devis, user):
         'plan': [{'cle': t['cle'], 'libelle': t['libelle'],
                   'unite': t['unite'], 'valeur': _texte(t['valeur']),
                   'montant_ttc': _texte(t['montant_ttc']),
-                  'statut': t['statut']} for t in plan['tranches']],
+                  'statut': t['statut'], 'nature': str(t['type'])}
+                 for t in plan['tranches']],
         'prochaine': ({'cle': p['cle'], 'libelle': p['libelle'],
-                       'montant_ttc': _texte(p['montant_ttc'])}
+                       'montant_ttc': _texte(p['montant_ttc']),
+                       'nature': str(p['type'])}
                       if p else None),
         'acompte_propose': etat['acompte_propose'],
         'vente': {cle: etat[cle] for cle in CLES_VENTE_FACTURER},

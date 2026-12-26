@@ -10,14 +10,15 @@ from .selectors_lot import CHAMPS_RELEVE, raisons_pret_a_poser, series_des_chant
 
 def lignes_du_besoin(besoins, produits, fournisseurs):
     """Fonction pure. ``besoins`` = ``{produit_id: (requis, déjà sorti, disponible,
-    en commande envoyée)}`` ; le manque est celui de ``compute_besoin_materiel``,
+    en commande envoyée, au brouillon)}`` ; le manque est celui de ``compute_besoin_materiel``,
     le fournisseur le moins cher (``fournisseurs``), sinon celui du catalogue."""
     lignes = []
-    for pid, (requis, sorti, disponible, envoye) in besoins.items():
+    for pid, (requis, sorti, disponible, envoye, brouillon) in besoins.items():
         p = produits[pid]
         lignes.append({
             'produit_id': pid, 'designation': p.nom, 'requis': requis,
             'deja_sorti': sorti, 'disponible': disponible, 'en_commande_envoye': envoye,
+            'en_commande_brouillon': brouillon,
             'manque': max(max(requis - sorti - disponible, 0) - envoye, 0),
             'fournisseur_nom': fournisseurs.get(pid, p.fournisseur.nom if p.fournisseur_id else None),
             'stock_total': p.quantite_stock})
@@ -35,7 +36,7 @@ def approvisionnements(company, chantiers, preparations):
     catalogue = produits_qs(company).filter(pk__in=ids)
     produits = {p.pk: p for p in catalogue.select_related('fournisseur', 'categorie')}
     fournisseurs = fournisseurs_les_moins_chers(catalogue)
-    _stock, reservations, assemblage, envoyes = _lectures_groupees(chantiers, ids)
+    _stock, reservations, assemblage, envoyes, brouillons = _lectures_groupees(chantiers, ids)
     sorties = _deja_sorties_en_lot(chantiers, quantites)
     livraisons = _livraisons_prevues(chantiers)
     out = {}
@@ -45,7 +46,8 @@ def approvisionnements(company, chantiers, preparations):
         lignes = lignes_du_besoin({pid: (
             voulus[pid], sorties[c.pk][pid],
             max(p.quantite_stock - _anterieures(c.pk, pid, reservations, assemblage), 0),
-            envoyes.get((c.pk, pid), 0)) for pid, p in materiel.items()}, produits, fournisseurs)
+            envoyes.get((c.pk, pid), 0), brouillons.get((c.pk, pid), 0))
+            for pid, p in materiel.items()}, produits, fournisseurs)
         pret, _raisons = raisons_pret_a_poser(
             c, lignes, sum(li['manque'] > 0 for li in lignes), preparations[c.pk])
         out[c.pk] = {'lignes': lignes, 'resume': {'pret_a_poser': pret}, 'bons_commande': [

@@ -90,7 +90,7 @@ class PhrasesDuFilTests(SimpleTestCase):
                 mock.patch('apps.installations.materiel_chantiers._produits',
                            return_value=produits), \
                 mock.patch.object(carte_chantier, '_lectures_groupees',
-                                  return_value=({1: 0, 2: 0}, [], {}, {})):
+                                  return_value=({1: 0, 2: 0}, [], {}, {}, {})):
             total = carte_chantier.comptes_materiel([chantier])[7]['total']
             titres = [e['titre'] for e in fil_chantier._journal(
                 mock.Mock(wraps=chantier, activites=activites, company_id=1, bom=[]))]
@@ -459,13 +459,15 @@ class FilChantierTests(TestCase):
         self.assertNotIn('message_client', self._genres(r))
 
     def test_compteurs_non_mesures(self):
-        # Le devis accepté du chantier : « Devis accepté », seul document que la
-        # page du client liste ici ; un chantier annulé ne lui en montre aucun.
+        # D-CHL5-47 — le devis accepté est au bureau, jamais sur la page du
+        # client ; un chantier annulé n'en liste aucun.
         vide = CONTRAT['exemple_vide']['compteurs']
-        page = _auth(self.directeur).get(f'{BASE}{self.inst.id}/suivi-client/').data
-        self.assertEqual([d['libelle'] for d in page['documents']], ['Devis accepté'])
+        api = _auth(self.directeur)
+        self.assertEqual(api.get(f'{BASE}{self.inst.id}/suivi-client/').data['documents'], [])
+        vente = api.get(f'{BASE}{self.inst.id}/documents-vente/').data
+        self.assertEqual([d['libelle'] for d in vente['documents']], ['Devis accepté'])
         r = self._fil(self.directeur)
-        self.assertEqual(r.data['compteurs'], {**vide, 'documents': len(page['documents'])})
+        self.assertEqual(r.data['compteurs'], {**vide, 'documents': len(vente['documents'])})
         Installation.objects.filter(pk=self.inst.pk).update(annule=True)
         self.assertEqual(self._fil(self.directeur).data['compteurs'], vide)
         self.assertEqual(r.data['page'], 1)
@@ -534,6 +536,8 @@ class FilChantierTests(TestCase):
         """La pastille du fil et l'écran Matériel lisent LA même source. ROUGE
         sans la correction : la pastille comptait les lignes du bon fournisseur
         (ici 1 / 1) quand l'écran disait 1 / 2."""
+        from django.utils.timezone import localdate
+
         from apps.stock.models import (
             BonCommandeFournisseur, Fournisseur, LigneBonCommandeFournisseur,
             Produit,
@@ -559,6 +563,16 @@ class FilChantierTests(TestCase):
         ligne = next(c for c in ecran.data['chantiers']
                      if c['installation_id'] == self.inst.id)
         self.assertEqual((ligne['articles_ok'], ligne['articles_total']), (1, 2))
+        # Un bon sans date de commande a sa ligne : au brouillon, puis parti à sa date d'envoi.
+
+        def du_bon():
+            return next((e['titre'], e['date_heure'][:10]) for e in self._fil(self.directeur).data['entrees']
+                        if e['id'] == f'mat-{bon.id}')
+        self.assertEqual(du_bon(), ('Commande en préparation (brouillon) : 1 ligne',
+                                    localdate(bon.date_creation).isoformat()))
+        BonCommandeFournisseur.objects.filter(pk=bon.pk).update(
+            statut=BonCommandeFournisseur.Statut.ENVOYE, date_envoi='2026-10-26')
+        self.assertEqual(du_bon(), ('Matériel commandé : 1 ligne', '2026-10-26'))
         fil = self._fil(self.directeur)
         self.assertEqual(fil.data['compteurs']['materiel'],
                          {'recu': ligne['articles_ok'], 'total': ligne['articles_total']})

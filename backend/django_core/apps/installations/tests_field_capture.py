@@ -288,6 +288,117 @@ class TestConsommation(_Base):
         r = self.api.post(f'{self.url}/valider-consommation/', {}, format='json')
         self.assertEqual(r.status_code, 409, r.data)
 
+    def _relever(self, interv, produit, n, prefixe):
+        ComponentSerial.objects.bulk_create([ComponentSerial(
+            company=self.company, intervention=interv, produit=produit,
+            numero_serie=f'{prefixe}-{i}') for i in range(n)])
+
+    def test_le_pose_vient_des_numeros_de_serie(self):
+        """ACHT1984 — 216 panneaux au devis, 96 numéros relevés : « Consommé »
+        dit 96 sans saisie et d'où il vient, 96 sortent du stock ; au passage
+        suivant, seuls les numéros relevés depuis comptent."""
+        panneau = make_produit(self.company, 'Panneau 700W', stock=300)
+        inst = make_chantier(self.company, self.user, [(panneau, 216)])
+
+        def passage(n, prefixe):
+            interv = make_intervention(inst, self.company, self.user)
+            url = f'/api/django/installations/interventions/{interv.id}'
+            self._relever(interv, panneau, n, prefixe)
+            ligne = self.api.get(f'{url}/consommation/').data['lignes'][0]
+            self.assertEqual(Decimal(ligne['quantite_utilisee']), n)
+            self.assertEqual(ligne['origine_quantite'], 'series')
+            self.assertFalse(ligne['justification_requise'])
+            # Le nombre ne se tape plus : le bureau le dit, il reste compté.
+            r = self.api.post(f'{url}/modifier-ligne-consommation/', {
+                'ligne': ligne['id'], 'quantite_utilisee': '216'}, format='json')
+            self.assertEqual(r.status_code, 409, r.data)
+            # Un numéro relevé après l'ouverture de l'écran compte aussi.
+            self._relever(interv, panneau, 1, f'{prefixe}-APRES')
+            r = self.api.post(f'{url}/valider-consommation/', {}, format='json')
+            self.assertEqual(r.status_code, 200, r.data)
+            return interv
+        premier = passage(95, 'A')
+        panneau.refresh_from_db()
+        self.assertEqual(panneau.quantite_stock, 300 - 96)
+        second = passage(29, 'B')
+        panneau.refresh_from_db()
+        self.assertEqual(panneau.quantite_stock, 300 - 96 - 30)
+        from apps.installations.intervention_pdf import _consommation_payload
+        for interv, n in ((premier, 96), (second, 30)):
+            interv.refresh_from_db()
+            for public in (True, False):
+                self.assertEqual([li['quantite_utilisee'] for li in _consommation_payload(interv, public)], [n])
+
+    def test_un_numero_ne_compte_que_sur_la_visite_ou_il_est_releve(self):
+        """Défaut attrapé (REV6A-01) : chantier à quatre visites, 96 panneaux
+        relevés sur les deux premières ; les deux suivantes, pas commencées,
+        affichaient « Utilisé : 96 » comme elles."""
+        panneau = make_produit(self.company, 'Panneau 700W', stock=300)
+        inst = make_chantier(self.company, self.user, [(panneau, 216)])
+        visites = [make_intervention(inst, self.company, self.user) for _ in range(4)]
+        Intervention.objects.filter(pk__in=[v.pk for v in visites[:2]]).update(statut='terminee')
+        self._relever(visites[0], panneau, 60, 'J1')
+        self._relever(visites[1], panneau, 36, 'J2')
+        self._relever(visites[1], panneau, 5, 'J1')  # relus le lendemain : déjà comptés
+
+        def lues():
+            return [Decimal(self.api.get(
+                f'/api/django/installations/interventions/{v.id}/consommation/'
+            ).data['lignes'][0]['quantite_utilisee']) for v in visites]
+        self.assertEqual(lues(), [60, 36, 0, 0])
+        # Quel que soit l'ordre des validations, 96 panneaux sortent une fois.
+        for v in (visites[3], visites[1], visites[2], visites[0]):
+            r = self.api.post(
+                f'/api/django/installations/interventions/{v.id}/valider-consommation/', {}, format='json')
+            self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(lues(), [60, 36, 0, 0])
+        panneau.refresh_from_db()
+        self.assertEqual(panneau.quantite_stock, 300 - 96)
+
+    def test_un_numero_sans_visite_ouverte_revient_a_la_visite_commencee(self):
+        """Relevé après la validation de sa visite : compté une fois, sur la
+        visite commencée, jamais sur celle qui ne l'est pas."""
+        self._relever(self.interv, self.panneau, 6, 'A')
+        self._relever(self.interv, self.onduleur, 1, 'OND')
+        field_capture.validate_consommation(field_capture.ensure_consommation(self.interv), self.user)
+        self._relever(self.interv, self.panneau, 2, 'TARD')
+        future, en_cours = (make_intervention(self.inst, self.company, self.user) for _ in range(2))
+
+        def posee(interv):
+            interv.refresh_from_db()
+            return field_capture.ensure_consommation(interv).lignes.get(produit=self.panneau).quantite_utilisee
+        self.assertEqual((posee(future), posee(en_cours)), (0, 0))
+        Intervention.objects.filter(pk=en_cours.pk).update(statut='sur_site')
+        self.assertEqual((posee(future), posee(en_cours)), (0, 2))
+
+    def test_un_numero_supprime_ou_absent_rend_la_ligne_a_la_saisie(self):
+        """Sans aucun numéro du genre, la ligne se saisit ; un onduleur relevé
+        ne met pas les panneaux au compte."""
+        def lues():
+            r = self.api.get(f'{self.url}/consommation/')
+            return {li['designation']: (Decimal(li['quantite_utilisee']), li['origine_quantite'])
+                    for li in r.data['lignes']}
+        self._relever(self.interv, self.onduleur, 1, 'OND')
+        self.assertEqual(lues(), {'Panneau 550W': (0, 'saisie'), 'Onduleur 5kW': (1, 'series')})
+        self.interv.serials.all().delete()
+        self.assertEqual(lues(), {'Panneau 550W': (0, 'saisie'), 'Onduleur 5kW': (0, 'saisie')})
+
+    def test_une_ligne_hors_devis_du_meme_article_n_est_pas_comptee_deux_fois(self):
+        self._relever(self.interv, self.panneau, 10, 'P')
+        self.api.post(f'{self.url}/ajouter-ligne-consommation/', {
+            'designation': 'Panneau en plus', 'produit': self.panneau.id,
+            'quantite_utilisee': '2'}, format='json')
+        cons = field_capture.ensure_consommation(self.interv)
+        self.assertEqual(sorted(cons.lignes.filter(produit=self.panneau)
+                                .values_list('quantite_utilisee', flat=True)), [2, 8])
+
+    def test_une_reconciliation_validee_garde_sa_saisie(self):
+        cons = self._tout_pose()
+        field_capture.validate_consommation(cons, self.user)
+        self._relever(self.interv, self.panneau, 5, 'P')
+        ligne = field_capture.ensure_consommation(self.interv).lignes.get(produit=self.panneau)
+        self.assertEqual((ligne.quantite_utilisee, ligne.origine_quantite), (12, 'saisie'))
+
     def test_variance_requires_justification(self):
         cons = self._tout_pose()
         ligne = cons.lignes.get(designation='Panneau 550W')

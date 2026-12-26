@@ -382,6 +382,21 @@ class ContratLot3PlanningTests(TestCase):
         self.assertEqual((cartes[a.pk]['latitude'], cartes[a.pk]['longitude']), (33.6861, -7.3828))
         self.assertEqual((cartes[b.pk]['latitude'], cartes[b.pk]['longitude']), (34.0331, -5.0003))
 
+    def test_la_carte_dit_si_la_ville_du_chantier_est_reconnue(self):
+        """D-CHL5-40 — sans position, une ville reconnue suffit à la météo : la
+        carte le dit, l'écran ne demande pas de position."""
+        connue = self._chantier('Connue')
+        self._interv(connue, LUNDI)
+        inconnue = self._chantier('Inconnue', statut='planifie', date_pose_prevue=LUNDI)
+        for chantier, ville in ((connue, 'Casablanca'), (inconnue, 'Douar Zzzz')):
+            chantier.site_ville = ville
+            chantier.save(update_fields=['site_ville'])
+        r = self._get()
+        cartes = {c['installation_id']: c for e in r.data['equipes']
+                  for j in e['jours'] for c in j['cartes']}
+        self.assertIs(cartes[connue.pk]['ville_reconnue'], True)
+        self.assertIs(cartes[inconnue.pk]['ville_reconnue'], False)
+
     def test_acht1527_charge_chiffree_et_remede_nomme_par_une_personne(self):
         """ACHT1527 — la charge porte son nombre de jours et leur étendue ; le
         remède d'un conflit nomme une personne (prénom et nom) et son équipe,
@@ -539,6 +554,8 @@ class ContratLot3PlanningTests(TestCase):
         self.assertEqual(risque['texte'],
                          f'Pluie annoncée lundi {lundi.day} à Fès : pose à revoir (Riad Fassi).')
         self.assertEqual((risque['source'], meteo['par_ville']), ('site', []))
+        # ACHT1940 — ni ciel ni température dans ces prévisions : rien n'est dit.
+        self.assertEqual((risque['temperature_c'], meteo['ciels']), (None, []))
 
     def test_sans_position_la_meteo_est_celle_de_la_ville_et_le_dit(self):
         """Décision du 24/12/2026 — sans position : la prévision de la ville,
@@ -558,11 +575,17 @@ class ContratLot3PlanningTests(TestCase):
             self._interv(inconnu, jour, equipe=False)
         point = weather.point_meteo(None, None, 'Fès')
         cle = weather.cle_prevision(point['lat'], point['lng'], lundi)
-        cache.set(cle, {'precipitation_mm': 9.0, 'windgusts_kmh': 0.0}, 60)
+        cache.set(cle, {'precipitation_mm': 9.0, 'windgusts_kmh': 0.0,
+                        'code_ciel': 61, 'temperature_max_c': 12.4}, 60)
         self.addCleanup(cache.delete, cle)
         meteo = self._get(debut=lundi).data['meteo']
         self.assertEqual(meteo['par_ville'],
                          [{'date': lundi.isoformat(), 'installation_id': riad.pk}])
+        # ACHT1940 — le ciel du jour, lu à la ville lui aussi.
+        self.assertEqual(meteo['ciels'], [
+            {'date': lundi.isoformat(), 'ville': 'Fès', 'source': 'ville',
+             'ciel': 'pluie', 'temperature_c': 12}])
+        self.assertEqual(set(meteo['ciels'][0]), set(CONTRAT['meteo']['ciels'][0]))
         risque, = meteo['risques']
         self.assertEqual((risque['installation_id'], risque['source'], risque['ville']),
                          (riad.pk, 'ville', 'Fès'))
@@ -742,6 +765,56 @@ class RelectureProduitPlanningTests(TestCase):
                           for c in self._get().data['conflits']],
                          [('equipe', self.equipe.id, [])])
 
+    # ── D2 ────────────────────────────────────────────────────────────────
+
+    def test_d2_conflit_dont_l_autre_chantier_n_est_pas_lu(self):
+        """D2 — l'Équipe Hamza est sur deux chantiers mercredi ; Anas n'en suit
+        qu'un. Sa fiche dit le conflit, son Planning le taisait : ROUGE sans la
+        correction (``conflits`` vide). Il reçoit SA carte, sans remède ni un
+        mot de l'autre chantier. Le Directeur garde un conflit, deux cartes."""
+        anas = self._technicien('Anas', 'Tahiri')
+        lundi = self._lundi_a_venir()
+        mercredi = lundi + datetime.timedelta(days=2)
+        suivi = self._chantier('Usine', technicien_responsable=anas)
+        cache = self._chantier('Riad Confidentiel')
+        sienne, autre = self._interv(suivi, mercredi), self._interv(cache, mercredi)
+        # Le lundi d'après n'est pas dans la semaine lue.
+        for inst in (suivi, cache):
+            self._interv(inst, lundi + datetime.timedelta(days=7))
+        r = self._get(self._api(anas), debut=lundi)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data['conflits'], [{
+            'date': mercredi.isoformat(), 'equipe_id': self.equipe.id,
+            'equipe_nom': 'Équipe Hamza', 'genre': 'equipe', 'personnes': [],
+            'cartes': [sienne.id], 'remede': None,
+            'conflit_id': f'{mercredi.isoformat()}:equipe:{self.equipe.id}'}])
+        self.assertEqual(set(r.data['conflits'][0]), set(CONTRAT['conflits'][0]))
+        cartes = self._cartes(r.data)
+        self.assertEqual({pk: c['conflit'] for pk, (_n, c) in cartes.items()}, {sienne.id: True})
+        charge = next(c for c in r.data['charge'] if c['equipe_id'] == self.equipe.id)
+        self.assertEqual(charge['jours_en_double'], [mercredi.isoformat()])
+        corps = r.content.decode('utf-8')
+        for secret in ('Riad Confidentiel', cache.reference):
+            self.assertNotIn(secret, corps)
+        tout = self._get(debut=lundi).data['conflits']
+        self.assertEqual([(c['conflit_id'], c['cartes']) for c in tout],
+                         [(r.data['conflits'][0]['conflit_id'], [sienne.id, autre.id])])
+
+    def test_d2_personne_en_double_et_conflit_deja_lu_dit_une_fois(self):
+        """D2 — Omar pose seul chez Anas et ailleurs : son nom est dit à Anas,
+        avec sa carte seule. Omar, qui lit les deux, a UN conflit à deux cartes ;
+        un technicien qui n'en lit aucune ne reçoit rien."""
+        anas, omar = self._technicien('Anas', 'Tahiri'), self._technicien('Omar', 'Idrissi')
+        a = self._seul(self._chantier('Usine', technicien_responsable=anas), LUNDI, omar)
+        b = self._seul(self._chantier('Riad'), LUNDI, omar)
+        self._seul(self._chantier('Villa'), LUNDI, self._technicien('Karim', 'Alami'))
+        etranger = self._technicien('Youssef', 'Fassi')
+        for compte, attendu in ((anas, [(['Omar Idrissi'], [a.id])]),
+                                (omar, [(['Omar Idrissi'], [a.id, b.id])]), (etranger, [])):
+            with self.subTest(compte=compte.last_name):
+                data = self._get(self._api(compte)).data
+                self.assertEqual([(c['personnes'], c['cartes']) for c in data['conflits']], attendu)
+
     # ── S4 ────────────────────────────────────────────────────────────────
 
     def test_s4_pose_sans_equipe_suit_l_equipe_du_chantier_sans_conflit(self):
@@ -902,6 +975,29 @@ class RelectureProduitPlanningTests(TestCase):
             lignes.append({'produit_id': produit.pk, 'designation': nom, 'quantite': quantite})
         return lignes
 
+    def test_a_placer_dit_pourquoi_le_materiel_manque(self):
+        """« Attend le matériel : pas encore commandé » : un bon en brouillon ne
+        compte pas comme une commande ; un bon parti, si."""
+        from apps.stock.models import (
+            BonCommandeFournisseur, Fournisseur, LigneBonCommandeFournisseur)
+        bom = self._bom()
+        chantier = self._chantier('Nour', statut='materiel_commande', bom=bom)
+
+        def raison():
+            return self._get().data['a_placer'][0]['raison_materiel']
+        self.assertEqual(raison(), 'pas encore commandé')
+        bon = BonCommandeFournisseur.objects.create(
+            company=self.company, reference=f'BCF-RAI-{next(_seq)}', chantier_origine=chantier,
+            fournisseur=Fournisseur.objects.create(company=self.company, nom='F'))
+        lignes = [LigneBonCommandeFournisseur.objects.create(
+            bon_commande=bon, produit_id=ligne['produit_id'], quantite=ligne['quantite'])
+            for ligne in bom]
+        self.assertEqual(raison(), 'pas encore commandé')
+        BonCommandeFournisseur.objects.filter(pk=bon.pk).update(statut='envoye')
+        self.assertEqual(raison(), 'commandé, en route')
+        lignes[1].delete()
+        self.assertEqual(raison(), 'commandé en partie')
+
     def test_carte_panneaux_manques_et_retard_a_leur_source(self):
         """« 12 panneaux », « 2 manquent », « En retard de 2 jours » : lus aux
         règles des autres écrans ; ``null`` sans nomenclature ni retard. Échoue
@@ -962,6 +1058,28 @@ class RelectureProduitPlanningTests(TestCase):
             remede = self._get().data['conflits'][0]['remede']
         self.assertEqual((remede['equipe_id'], remede['technicien_id'], remede['date']),
                          (karim.id, youssef.id, '2026-12-24'))
+
+    def test_equipes_sorties_d_aujourd_hui_compte_les_equipes_du_planning(self):
+        """Trois équipes dont une sans chantier, et un technicien seul en route :
+        « Aujourd'hui » dit 2 sur 3 (il disait 3 sur 4), les équipes de cette page."""
+        from core.dates import aujourd_hui_local
+        jour = aujourd_hui_local()
+        karim, _ = [Equipe.objects.create(company=self.company, nom=nom)
+                    for nom in ('Équipe Karim', 'Équipe Youssef')]
+        seul = User.objects.create_user(
+            username=f'seul-{next(_seq)}', password='x', company=self.company,
+            role=Role.objects.get(company=self.company, nom='Technicien'))
+        for qui in ({'equipe_ref': self.equipe}, {'equipe_ref': karim}, {'technicien': seul}):
+            Intervention.objects.create(
+                company=self.company, installation=self._chantier('Villa'),
+                type_intervention='pose', date_prevue=jour, statut='en_route', **qui)
+        r = self.api.get('/api/django/installations/chantiers/aujourdhui/')
+        self.assertEqual(r.status_code, 200, r.data)
+        bloc = r.data['equipes_sorties']
+        self.assertEqual((bloc['sorties'], bloc['total']), (2, 3))
+        semaine = self._get(debut=jour - datetime.timedelta(days=jour.weekday())).data
+        self.assertEqual({e['equipe_id'] for e in semaine['equipes'] if e['equipe_id']},
+                         {d['equipe_id'] for d in bloc['detail'] if d['equipe_id']})
 
     def test_nombre_de_requetes_constant(self):
         """Les clés ajoutées sont lues EN LOT : 2 ou 6 chantiers, même nombre de

@@ -35,7 +35,7 @@ from core.openapi_erreurs import EXTENSION_CORPS_RESSERRE
 from core.parametres_requete import choix_ou_400
 from core.parseurs import PARSEURS_JSON, JsonSeulementMixin
 from core.permissions import declared_action_permissions
-from core.texte_libre import EcritureSansMentionMixin, sans_montant
+from core.texte_libre import EcritureSansMentionMixin, RechercheSansMontant, pour_document, sans_montant
 from core.viewsets import CompanyScopedModelViewSet
 from apps.ventes.utils.references import create_with_reference
 
@@ -324,7 +324,7 @@ class EquipementViewSet(EcritureSansMentionMixin, JsonSeulementMixin,
         'categorie', 'created_by', 'remplace_par_ticket',
     ).all()
     serializer_class = EquipementSerializer
-    filter_backends = [filters.SearchFilter, filters.OrderingFilter]
+    filter_backends = [RechercheSansMontant, filters.OrderingFilter]
     search_fields = ['numero_serie', 'produit__nom', 'produit__marque']
     ordering_fields = [
         'date_fin_garantie', 'date_pose', 'date_creation', 'numero_serie',
@@ -980,7 +980,7 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
         'categorie_equipement',
     ).prefetch_related('interventions__technicien').all()
     serializer_class = TicketSerializer
-    filter_backends = [filters.SearchFilter, filters.OrderingFilter]
+    filter_backends = [RechercheSansMontant, filters.OrderingFilter]
     search_fields = [
         'reference', 'description', 'client__nom', 'client__prenom',
         'installation__reference',
@@ -1750,12 +1750,13 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
         if statut_macro:
             # ASAV13 — le statut d'une macro passe par LE service gardé
             # (graphe, YSERV2, effets complets d'ASAV12) ; un refus renvoie
-            # 400 SANS note ni changement de statut.
+            # 409 (l'état du ticket s'oppose, la requête est bien formée) SANS
+            # note ni changement de statut.
             try:
                 sav_services.appliquer_transition_ticket(
                     ticket, statut_macro, request.user, request=request)
             except sav_services.TransitionTicketRefusee as exc:
-                return Response(exc.detail, status=400)
+                return Response(exc.detail, status=status.HTTP_409_CONFLICT)
         # NTPRT12 — opt-in EXPLICITE : sans `visible_client` vrai dans le
         # corps, la note reste interne et le portail client ne la voit jamais.
         visible_client = bool(corps.get('visible_client'))
@@ -2527,13 +2528,12 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
         lead OUVERT existant du même client plutôt que d'en créer un second."""
         ticket = self.get_object()
         from apps.crm.services import create_lead_depuis_ticket
-        # Le contexte (référence + description du ticket) est tracé sur le
-        # chatter du lead. `create_lead_depuis_ticket` attribue cette note au
-        # SYSTÈME (user=None), donc le récepteur QJ7 ne fait PAS avancer le
-        # lead hors du stade NEW attendu par ZSAV8.
+        # Le contexte (référence + description du ticket, sans montant : ACHT1934)
+        # est tracé sur le chatter du lead, attribué au SYSTÈME (user=None) : le
+        # récepteur QJ7 ne fait PAS avancer le lead hors du stade NEW (ZSAV8).
         contexte = (
             f'Créé depuis le ticket SAV {ticket.reference}'
-            + (f' : {ticket.description}' if ticket.description else ''))
+            + (f' : {defaut}' if (defaut := pour_document(ticket.description)) else ''))
         lead, created = create_lead_depuis_ticket(
             company=ticket.company, user=request.user, client=ticket.client,
             contexte=contexte)
@@ -3037,7 +3037,7 @@ class WarrantyClaimViewSet(EcritureSansMentionMixin, JsonSeulementMixin, Company
         'equipement', 'equipement__produit', 'ticket',
     ).all()
     serializer_class = WarrantyClaimSerializer
-    filter_backends = [filters.SearchFilter, filters.OrderingFilter]
+    filter_backends = [RechercheSansMontant, filters.OrderingFilter]
     search_fields = ['rma_ref', 'description', 'fournisseur_nom_cache']
     ordering_fields = ['date_creation', 'date_signalement', 'statut']
     ordering = ['-date_creation']
@@ -3128,7 +3128,7 @@ class KbArticleViewSet(EcritureSansMentionMixin, JsonSeulementMixin, CompanyScop
     Cherchables par texte libre + filtrables par produit/catégorie."""
     queryset = KbArticle.objects.select_related('produit').all()
     serializer_class = KbArticleSerializer
-    filter_backends = [filters.SearchFilter, filters.OrderingFilter]
+    filter_backends = [RechercheSansMontant, filters.OrderingFilter]
     search_fields = ['titre', 'corps', 'categorie', 'tags']
     ordering_fields = ['date_modification', 'date_creation', 'titre']
     ordering = ['-date_modification']
@@ -3174,7 +3174,7 @@ class AlarmeOnduleurViewSet(EcritureSansMentionMixin,
         'equipement', 'equipement__produit', 'ticket', 'acquittee_par',
     ).all()
     serializer_class = AlarmeOnduleurSerializer
-    filter_backends = [filters.SearchFilter, filters.OrderingFilter]
+    filter_backends = [RechercheSansMontant, filters.OrderingFilter]
     search_fields = ['code', 'libelle', 'description']
     ordering_fields = [
         'date_creation', 'date_detection', 'gravite', 'statut', 'code',
@@ -3582,7 +3582,7 @@ class ProblemeViewSet(EcritureSansMentionMixin, JsonSeulementMixin,
     """
     queryset = Probleme.objects.all()
     serializer_class = ProblemeSerializer
-    filter_backends = [filters.SearchFilter, filters.OrderingFilter]
+    filter_backends = [RechercheSansMontant, filters.OrderingFilter]
     search_fields = ['reference', 'titre', 'description', 'cause_racine']
     ordering_fields = ['reference', 'titre', 'statut', 'created_at']
     ordering = ['-created_at']

@@ -28,6 +28,7 @@ from scripts.tests.test_nginx_cache_control import (
     JETON_CAPTURE,
     JETON_FLUX,
     LIGNES_A_SECRET,
+    lignes_des_chantiers,
     masque_django,
 )
 
@@ -184,6 +185,15 @@ class CaddyJournalJetonTests(unittest.TestCase):
                 self.assertNotIn("EXEMPLE", rendu)
             for ligne in AUTRES_LIGNES:
                 self.assertEqual(self._masquer(champ, ligne), ligne)
+
+    def test_jeton_des_liens_publics_de_chantier_masque(self):
+        """ACHT1921 — suivi, compte rendu et photo d'un chantier : jamais leur jeton dans une
+        ligne d'erreur de Caddy ; un numéro d'intervention, lui, reste lisible."""
+        interne = "/api/django/installations/intervention/1234/"
+        for champ in self.CHAMPS:
+            for recue, ecrite in lignes_des_chantiers():
+                self.assertEqual(self._masquer(champ, recue), ecrite)
+            self.assertEqual(self._masquer(champ, interne), interne)
 
     def test_meme_masquage_que_la_brique_django(self):
         """Jumeau de `apps/taches/auth_jeton.py::CHEMINS_SENSIBLES` (toutes les

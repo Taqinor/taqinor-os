@@ -5,6 +5,7 @@
 // les noms `facturesEcartConfirmeRef` / `forcerSansJetonRef` (règle
 // react-hooks/immutability).
 import { erreursConditions, erreurEcheancier } from '../../echeancierEdition'
+import { gelFranchissable } from '../../devisStatuts'
 import { isPompe, texteClassement } from '../../calc/classification.js'
 import { equipementSolaireDesLignes } from '../gardeComposition.js'
 import { controlerFacturesSaisies, controlerKwhDeclare, MESSAGE_KWH_INCOHERENT } from '../../calc/tarifs.js'
@@ -12,6 +13,7 @@ import { CATEGORIE_NON_PRECISEE } from '../../../../pages/ventes/generator/Panne
 import { choixDeEtat, etatVersEcritures, etudeDeCreation, facturesHiverEte, serieMixte } from '../etatDevis'
 import ventesApi from '../../../../api/ventesApi'
 import { erreursTarifDeclare } from '../etudeMarcheBloc'
+import { avecPasseOutre, estRefusFranchissable } from '../../../../lib/passeOutre'
 import { toast } from '../../../../ui/confirm'
 import { formatNumber } from '../../../../lib/format'
 import { ecartsAuRegistre } from '../overrides'
@@ -91,7 +93,7 @@ export async function lierDevisALAtelier({ atelier, mode, leadId, devisId }) {
 export function usePersistanceDevis(ctx) {
   const {
     navigate, confirm, setClients, setLeads, setSaving, setErrors, setWarnings,
-    facturesEcartConfirmeRef, finish, editId, editDevis, dirty, jetonRef, forcerSansJetonRef,
+    facturesEcartConfirmeRef, finish, editId, editDevis, dirty, retoucheAbsorbeeRef = null, jetonRef, forcerSansJetonRef,
     setConflitVerrou, armerJeton, setRechargeEdit, recommendedChoice, overridesReg, produits,
     setOverridesReg, setOverridesErreur, messageErreurOverrides, leadId, setLeadId, clientId,
     setClientId, dateValidite, note, echeancierSaisie, echeancierAEnvoyer, conditions,
@@ -482,6 +484,17 @@ export function usePersistanceDevis(ctx) {
     }
   }
 
+  // APOD70 — refus décliné : rien à dire. QJR549 — 409 `devis_modifie` :
+  // quelqu'un (ou le catalogue) a écrit ce devis depuis l'ouverture ; bannière
+  // NON bloquante, rien d'autre écrit.
+  const refusDejaDit = (err) => {
+    if (estRefusFranchissable(err)) return true
+    const { status, data } = err?.response ?? {}
+    if (status !== 409 || data?.code !== 'devis_modifie') return false
+    setConflitVerrou({ par: data.updated_by_nom || '', parVous: Boolean(data.par_vous) })
+    return true
+  }
+
   const persisterDevis = async (surcharge = null) => {
     setSaving(true)
     // AGNR21 — trois issues : ok, PARTIEL (lignes écrites, étude ou registre
@@ -509,6 +522,8 @@ export function usePersistanceDevis(ctx) {
 
       let devisId
       let devisCree = null
+      // APOD70 — le « oui » du Directeur vaut pour tout CET enregistrement.
+      const suite = []
       if (editDevis) {
         // QJR544 — ÉDITION ATOMIQUE : en-tête + lignes + choix d'écran en UN
         // appel, UNE transaction serveur (replace-lines). Un échec ne change
@@ -530,6 +545,7 @@ export function usePersistanceDevis(ctx) {
         forcerSansJetonRef.current = false
         const reponse = await avecRepriseEnCours(() => ventesApi.replaceLignesDevis(
           editDevis.id, surcharge?.lignes ?? lignesPayload, extra))
+        if (reponse?.config?._passeOutre) suite.push(avecPasseOutre())
         armerJeton(reponse?.data?.updated_at)
         setConflitVerrou(null)
         devisId = editDevis.id
@@ -580,7 +596,7 @@ export function usePersistanceDevis(ctx) {
       const etudeMarche = surcharge ? null : ecritures.etude
       if (etudeMarche) {
         try {
-          const reponseEtude = await ventesApi.patchEtudeParams(devisId, etudeMarche)
+          const reponseEtude = await ventesApi.patchEtudeParams(devisId, etudeMarche, ...suite) // parametres-requete: (aucun — en-tête seul)
           // QJR549 — cette écriture avance aussi le jeton : ré-armé.
           armerJeton(reponseEtude?.data?.updated_at)
         } catch (errEtude) {
@@ -616,12 +632,12 @@ export function usePersistanceDevis(ctx) {
         }, overridesReg)
         try {
           if (Object.keys(patch).length) {
-            const { data } = await ventesApi.poserOverrides(devisId, patch)
+            const { data } = await ventesApi.poserOverrides(devisId, patch, ...suite) // parametres-requete: (aucun — en-tête seul)
             setOverridesReg(data)
             armerJeton(data?.updated_at)
           }
           for (const chemin of regenerer) {
-            const { data } = await ventesApi.regenererOverride(devisId, chemin)
+            const { data } = await ventesApi.regenererOverride(devisId, chemin, ...suite) // parametres-requete: (aucun — en-tête seul)
             setOverridesReg(data)
             armerJeton(data?.updated_at)
           }
@@ -643,15 +659,7 @@ export function usePersistanceDevis(ctx) {
       setReserveEnregistrement(reserve)
       return { devisId, devisCree, reserve }
     } catch (err) {
-      // QJR549 — 409 `devis_modifie` : quelqu'un (ou le catalogue) a écrit ce
-      // devis depuis l'ouverture. Bannière NON bloquante, rien d'autre écrit.
-      if (err?.response?.status === 409 && err?.response?.data?.code === 'devis_modifie') {
-        setConflitVerrou({
-          par: err.response.data.updated_by_nom || '',
-          parVous: Boolean(err.response.data.par_vous),
-        })
-        return null
-      }
+      if (refusDejaDit(err)) return null
       // Message HUMAIN, jamais de JSON brut — et le formulaire reste vivant.
       const raw = err?.response?.data ?? err
       let msg
@@ -705,11 +713,25 @@ export function usePersistanceDevis(ctx) {
     }
   }
 
+  // D1 (relecture lot 5) — un devis accepté, refusé ou expiré ouvert par le
+  // Directeur et NON modifié : rien n'est écrit. Sinon les défauts de l'écran
+  // (scénario jamais déclaré…) partaient comme une modification, et le PDF du
+  // client disait « Modifié … après acceptation ». La ville et la phase d'un
+  // devis sans lead ne sont pas dans l'instantané que `dirty` compare.
+  const rienAEnregistrer = () => {
+    if (dirty || retoucheAbsorbeeRef?.current || !gelFranchissable(editDevis)) return false
+    const servies = editDevis.saisiesSansLead ?? {}
+    return Boolean(leadId)
+      || ((sansLead?.ville ?? '') === (servies.ville ?? '')
+        && (sansLead?.phase ?? '') === (servies.phase ?? ''))
+  }
+
   // QJR547 — « Enregistrer comme modèle » photographie l'ÉCRAN : le devis
   // est d'abord enregistré par le chemin unique (`persisterDevis`), sans
   // quitter l'écran ; un échec (validation ou serveur) → aucun modèle.
   const enregistrerAvantModele = async () => {
     if (!validate()) return false
+    if (rienAEnregistrer()) return true
     const res = await persisterDevis()
     if (!res || res.reserve) return false
     clear(); marquerEnregistre()
@@ -796,6 +818,11 @@ export function usePersistanceDevis(ctx) {
     if (signature && lignesEcarteesConfirmeRef.current !== signature) {
       lignesEcarteesConfirmeRef.current = signature
       montrerLignesEcartees()
+      return
+    }
+    if (rienAEnregistrer()) {
+      toast.info('Aucune modification à enregistrer : le devis reste tel quel.')
+      if (embedded && !onEnregistre) finish(editDevis.id, null)
       return
     }
     // EDC7 — capturé AVANT l'écriture : `editDevis` décide édition vs création.

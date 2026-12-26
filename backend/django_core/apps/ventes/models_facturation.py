@@ -9,6 +9,8 @@ l'importe qu'en FIN, une fois ``Devis``/``LigneDevis`` définis.
 """
 import datetime
 
+from decimal import Decimal
+
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
@@ -378,7 +380,9 @@ class BonCommande(models.Model):
                 'designation': ligne.designation,
                 'quantite_commandee': commandee,
                 'quantite_livree': livre,
-                'reliquat': commandee - livre,
+                # Un reste à livrer n'est jamais négatif, même sur des
+                # données où le devis est passé sous le livré.
+                'reliquat': max(commandee - livre, Decimal('0')),
             })
         return out
 

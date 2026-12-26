@@ -16,10 +16,12 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from core.dates import aujourd_hui_local
+from apps.installations import selectors_assistant
 from apps.installations.date_de_pose import fin_de_pose, marquer_estampille
 from apps.installations.models import Installation, InstallationActivity, Intervention
 from apps.installations.planification_pose import (
-    _ecrire_chantier, date_du_chantier_suivie, planifier_pose,
+    _ecrire_chantier, date_du_chantier_suivie, effacer_fin_au_patch,
+    effacer_fin_caduque, planifier_pose,
 )
 from apps.installations.retard_chantier import retard_du_chantier
 from apps.installations.selectors_lot import chantiers_en_retard_qs
@@ -75,6 +77,66 @@ class RegleRetardTests(SimpleTestCase):
             with self.subTest(saisie=saisie, avant=avant, apres=apres):
                 self.assertEqual(date_du_chantier_suivie(
                     j(saisie), [j(n) for n in avant], [j(n) for n in apres], J), j(attendu))
+
+    def test_tout_report_efface_l_ancienne_fin(self):
+        """D-CHL5-52 — (ancienne date, nouvelle) → la fin, saisie à J+4, est
+        effacée ou non. ROUGE AVANT : reportée à J+2, ou avancée, elle restait."""
+        def j(n):
+            return None if n is None else J + datetime.timedelta(days=n)
+        cas = [(1, 2, True), (3, 1, True), (1, 6, True),   # reports
+               (1, 1, False), (None, 2, False),            # même date, première date
+               (6, 6, True), (None, 6, True)]              # fin déjà passée ce jour-là
+        for ancienne, nouvelle, efface in cas:
+            with self.subTest(ancienne=ancienne, nouvelle=nouvelle), patch(
+                    'apps.installations.activity.log_note') as note:
+                inst = _chantier(debut=j(ancienne), fin=j(4))
+                self.assertIs(effacer_fin_caduque(inst, j(ancienne), j(nouvelle), None), efface)
+                self.assertEqual(inst.date_pose_fin_prevue, None if efface else j(4))
+                self.assertEqual(note.call_count, int(efface))
+
+    def test_la_fiche_qui_reporte_efface_l_ancienne_fin(self):
+        """D-CHL5-52 — PATCH du chantier : une fin envoyée avec la date tient."""
+        demain, apres = J + datetime.timedelta(days=1), J + datetime.timedelta(days=2)
+        cas = [({'date_pose_prevue': apres}, demain, True),
+               ({'date_pose_prevue': apres, 'date_pose_fin_prevue': apres}, demain, False),
+               ({'date_pose_prevue': demain}, demain, False),
+               ({'date_pose_prevue': apres}, None, False),
+               ({'date_pose_prevue': None}, demain, False),
+               ({'notes': 'RAS'}, demain, False)]
+        for champs, avant, efface in cas:
+            with self.subTest(champs=champs, avant=avant), patch(
+                    'apps.installations.activity.log_note'), patch.object(
+                    Installation, 'save') as save:
+                ancien = _chantier(debut=avant, fin=J + datetime.timedelta(days=4))
+                inst = _chantier(debut=champs.get('date_pose_prevue', avant),
+                                 fin=ancien.date_pose_fin_prevue)
+                effacer_fin_au_patch(inst, ancien, champs, None)
+                self.assertIs(inst.date_pose_fin_prevue is None, efface)
+                self.assertEqual(save.call_count, int(efface))
+
+    def test_dater_n_ecrit_jamais_le_responsable(self):
+        """D-CHL5-55 — ce qui date une pose n'écrit que les dates du chantier ;
+        « qui pose » se lit sur l'intervention, le responsable à défaut."""
+        from types import SimpleNamespace
+        with patch.object(Installation, 'save') as save, patch(
+                'apps.installations.activity.log_changes'):
+            _ecrire_chantier(_chantier(debut=J), None, J + datetime.timedelta(days=1), None)
+        self.assertEqual(save.call_args.kwargs['update_fields'],
+                         ['date_pose_prevue', 'date_pose_fin_prevue', 'custom_data'])
+        chef, poseur = SimpleNamespace(pk=1), SimpleNamespace(pk=2)
+        for tech, poses_a, attendu in ((chef, poseur, poseur), (chef, None, chef),
+                                       (None, poseur, poseur), (None, None, None)):
+            with self.subTest(responsable=tech, pose=poses_a):
+                inst = SimpleNamespace(
+                    technicien_responsable=tech, technicien_responsable_id=tech and tech.pk,
+                    statut='planifie', date_pose_prevue=J, date_pose_fin_prevue=None,
+                    annule=False, custom_data=None)
+                pose = SimpleNamespace(pk=7, technicien=poses_a, statut='a_preparer',
+                                       technicien_id=poses_a and poses_a.pk, date_prevue=J)
+                self.assertIs(selectors_assistant._technicien(inst, pose), attendu)
+                self.assertEqual(
+                    'sans_technicien' in selectors_assistant.blocages_du_chantier(
+                        inst, J, False, [pose]), attendu is None)
 
     def test_la_fin_prevue_prime_sur_le_debut(self):
         """Mutant « lire date_pose_prevue avant date_pose_fin_prevue » ⇒ échec :
@@ -203,7 +265,7 @@ class RetardServiTests(TestCase):
         inst = self._cree(-6, -3)
         self._pose(inst, -5)
         self.assertEqual(retard_du_chantier(inst, jour), {'en_retard': True, 'jours': 3})
-        _ecrire_chantier(inst, self.user, jour + datetime.timedelta(days=2), None, None)
+        _ecrire_chantier(inst, self.user, jour + datetime.timedelta(days=2), None)
         self._pose(inst, 2)
         inst.refresh_from_db()
         self.assertIsNone(inst.date_pose_fin_prevue)
@@ -274,6 +336,47 @@ class RetardServiTests(TestCase):
                 self.assertNotIn(inst.pk, self._retards_requete())
                 self.assertEqual(InstallationActivity.objects.filter(
                     installation=inst, body__startswith='Fin de pose prévue le').count(), 1)
+
+    def test_tout_report_efface_la_fin_encore_a_venir(self):
+        """D-CHL5-52 — fin saisie à J+9, pose de J+5 reportée à J+7 puis avancée
+        à J+3 : l'ancienne fin tombe par tout chemin. ROUGE AVANT : tous la
+        gardaient, elle n'était pas encore dépassée."""
+        jour = aujourd_hui_local()
+
+        def chantier_patch(iv, cible):
+            r = self.api.patch(f'{BASE}{iv.installation_id}/',
+                               {'date_pose_prevue': str(cible)}, format='json')
+            self.assertEqual(r.status_code, 200, r.data)
+        for deplacer in (self._par_service, self._par_rendez_vous, self._par_masse,
+                         self._par_fiche, self._par_agenda, self._par_planifier_la_pose,
+                         chantier_patch):
+            for vers in (7, 3):
+                with self.subTest(chemin=deplacer.__name__, vers=vers):
+                    inst = self._cree(5, 9)
+                    self._pose(inst, 5)
+                    iv = Intervention.objects.get(installation=inst)
+                    deplacer(iv, jour + datetime.timedelta(days=vers))
+                    inst.refresh_from_db()
+                    self.assertIsNone(inst.date_pose_fin_prevue)
+                    self.assertEqual(InstallationActivity.objects.filter(
+                        installation=inst, body__startswith='Fin de pose prévue le').count(), 1)
+
+    def test_meme_date_ou_nouvelle_fin_ne_perd_pas_la_fin(self):
+        """D-CHL5-52 — confirmer la même date n'est pas un report ; un report qui
+        porte sa fin garde celle-là."""
+        jour = aujourd_hui_local()
+        inst = self._cree(5, 9)
+        self._pose(inst, 5)
+        iv = Intervention.objects.get(installation=inst)
+        self._par_rendez_vous(iv, iv.date_prevue)
+        inst.refresh_from_db()
+        self.assertEqual(inst.date_pose_fin_prevue, jour + datetime.timedelta(days=9))
+        planifier_pose(inst, self.user, date_pose=jour + datetime.timedelta(days=7),
+                       date_fin=jour + datetime.timedelta(days=8))
+        inst.refresh_from_db()
+        self.assertEqual(
+            (inst.date_pose_prevue, inst.date_pose_fin_prevue),
+            (jour + datetime.timedelta(days=7), jour + datetime.timedelta(days=8)))
 
     def test_la_date_du_chantier_suit_la_pose_reportee_par_tout_chemin(self):
         """Le planning et l'agenda faisaient suivre ``date_pose_prevue`` ; un

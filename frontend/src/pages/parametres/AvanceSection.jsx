@@ -369,6 +369,18 @@ export default function AvanceSection({
           </p>
       </CarteSection>
 
+      {/* ACHT1951 — une heure pour toute la société ; vide = ligne absente. */}
+      <CarteContenu contenu="pt-4 sm:pt-5">
+        <Field label="Chantiers — Heure de départ du dépôt" htmlFor="pe-heure-depart-depot">
+          <Input id="pe-heure-depart-depot" type="time" name="heure_depart_depot"
+                 value={form.heure_depart_depot ?? ''} onChange={set} />
+          <p className="text-[11px] text-muted-foreground">
+            Affichée aux techniciens dans « Ma journée », pour le lendemain.
+            Vide : aucune heure n&apos;est affichée.
+          </p>
+        </Field>
+      </CarteContenu>
+
       {/* Chantiers — Types d'intervention */}
       <CarteContenu contenu="pt-4 sm:pt-5">
         <SectionTitle label="Chantiers — Types d'intervention" icon={<><path d="M14.7 6.3a4 4 0 0 0-5.6 5.6l-6 6 2 2 6-6a4 4 0 0 0 5.6-5.6l-2.5 2.5-2-2 2.5-2.5z"/></>}/>

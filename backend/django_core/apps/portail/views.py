@@ -85,7 +85,7 @@ class ComptePortailClientViewSet(_PortailBaseViewSet):
     d'un VRAI compte utilisateur (NTPRT2). Le token est généré côté serveur ;
     le compte se lie au client par id (résolu via le service crm) et ne
     duplique aucune donnée métier (DC32)."""
-    queryset = ComptePortailClient.objects.all()
+    queryset = ComptePortailClient.objects.prefetch_related('client')
     serializer_class = ComptePortailClientSerializer
     permission_module = 'crm'  # AARG8 — écritures bornées au module (ASEC11)
     filter_backends = [filters.OrderingFilter]
@@ -191,15 +191,8 @@ class ComptePortailClientViewSet(_PortailBaseViewSet):
             'email': user.email,
             'actif': user.is_active,
             'cree': cree,
-            # AMSG58 — « envoyé » seulement si l'e-mail est réellement parti.
             'email_envoye': envoye,
-            'detail': (
-                'Un accès portail existe déjà pour ce client.' if not cree
-                else 'Accès portail créé — mot de passe temporaire envoyé '
-                'par email.' if envoye
-                else 'Accès portail créé — e-mail non opérationnel : '
-                'identifiants non envoyés.'
-            ),
+            'detail': services.phrase_du_provisionnement(cree, envoye),
         })
 
     # ── AUD141 — le jeton d'accès quitte le payload de liste ────────────────
@@ -281,7 +274,7 @@ class AcceptationDevisPortailViewSet(_PortailBaseViewSet):
     (``apps.portail.views_client.MesDevisPortailViewSet.accepter``, qui signe
     au nom du CLIENT connecté).
     """
-    queryset = AcceptationDevisPortail.objects.all()
+    queryset = AcceptationDevisPortail.objects.prefetch_related('devis')
     serializer_class = AcceptationDevisPortailSerializer
     permission_module = 'ventes'  # AARG8
     filter_backends = [filters.OrderingFilter]
@@ -306,7 +299,7 @@ class PaiementFacturePortailViewSet(_PortailBaseViewSet):
     (``apps.portail.views_client.MesFacturesPortailViewSet.payer``), qui appelle
     ``services.initier_paiement_facture``.
     """
-    queryset = PaiementFacturePortail.objects.all()
+    queryset = PaiementFacturePortail.objects.prefetch_related('facture')
     serializer_class = PaiementFacturePortailSerializer
     permission_module = 'ventes'  # AARG8
     filter_backends = [filters.OrderingFilter]
@@ -397,7 +390,7 @@ class DocumentClientPortailViewSet(_PortailBaseViewSet):
     """Documents (factures ONEE…) téléversés par le client depuis le portail
     (FG231). La société est posée côté serveur ; ``marquer_traite`` signale
     qu'un document a été intégré à l'étude."""
-    queryset = DocumentClientPortail.objects.all()
+    queryset = DocumentClientPortail.objects.prefetch_related('client', 'lead')
     serializer_class = DocumentClientPortailSerializer
     permission_module = 'crm'  # AARG8
     filter_backends = [filters.OrderingFilter]
@@ -431,7 +424,7 @@ class JalonChantierPortailViewSet(_PortailBaseViewSet):
     suivi par ``apps.audit``) ; la suppression est réservée aux jalons HÉRITÉS
     sans clé de phase (409 pour un jalon issu du chantier).
     """
-    queryset = JalonChantierPortail.objects.all()
+    queryset = JalonChantierPortail.objects.prefetch_related('chantier__client')
     serializer_class = JalonChantierPortailSerializer
     permission_module = 'installations'  # AARG8
     filter_backends = [filters.OrderingFilter]
@@ -496,7 +489,7 @@ class DemandeTicketPortailViewSet(_PortailBaseViewSet):
     La société est posée côté serveur ; ``prendre_en_charge`` avance la demande
     et référence le ticket SAV créé (par id — le vrai ticket vit dans l'app sav,
     créé via son service, jamais importée ici)."""
-    queryset = DemandeTicketPortail.objects.all()
+    queryset = DemandeTicketPortail.objects.prefetch_related('client', 'chantier__client', 'ticket')
     serializer_class = DemandeTicketPortailSerializer
     permission_module = 'sav'  # AARG8
     filter_backends = [filters.OrderingFilter]

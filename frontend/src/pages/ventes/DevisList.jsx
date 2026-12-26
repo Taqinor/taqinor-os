@@ -1251,7 +1251,7 @@ export default function DevisList({ ficheId = null } = {}) {
       <PdfPreviewSheet
         open={!!previewDevis}
         onOpenChange={(o) => { if (!o) setPreviewDevis(null) }}
-        title={`Aperçu — ${previewDevis?.reference ?? ''}`}
+        title={`Aperçu — Devis ${previewDevis?.reference ?? ''}`}
         description="Proposition client. Téléchargeable ou ouvrable dans un onglet."
         filename={previewDevis ? `${previewDevis.reference}.pdf` : undefined}
         fetchBlob={fetchDevisPreviewBlob}

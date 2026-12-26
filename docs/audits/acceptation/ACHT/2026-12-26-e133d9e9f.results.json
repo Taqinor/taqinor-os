@@ -1,0 +1,87 @@
+{
+ "sha": "e133d9e9fec25bb0cefd2142e12c1b130c0247d3",
+ "date": "2026-12-26",
+ "groupe": "ACHT",
+ "verdict": "PASS",
+ "couvre": [
+  "ACHT1908",
+  "ACHT1928",
+  "ACHT1933",
+  "ACHT1945",
+  "ACHT1946",
+  "ACHT1951",
+  "ACHT1952",
+  "ACHT1959",
+  "ACHT1960",
+  "ACHT2006",
+  "ACHT2007",
+  "ACHT2008",
+  "ACHT2013",
+  "ACHT2014",
+  "ACHT2016",
+  "ACHT2017"
+ ],
+ "couvre_avec_ecart": [],
+ "etapes": [
+  {
+   "id": "rev6a",
+   "taches": [
+    "ACHT1908",
+    "ACHT1933",
+    "ACHT1945",
+    "ACHT1946",
+    "ACHT1951",
+    "ACHT1952",
+    "ACHT1959",
+    "ACHT1960",
+    "ACHT2006",
+    "ACHT2007",
+    "ACHT2008",
+    "ACHT2013",
+    "ACHT2014"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot5/verdicts/rev6a.md",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Rejeu en direct par un relecteur neuf (opus) sur la pile de revue ; verdict et preuve dans le rapport."
+  },
+  {
+   "id": "rev6b",
+   "taches": [
+    "ACHT1928",
+    "ACHT2016",
+    "ACHT2017"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot5/verdicts/rev6b.md",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Rejeu en direct par un relecteur neuf (opus) sur la pile de revue ; verdict et preuve dans le rapport."
+  }
+ ]
+}

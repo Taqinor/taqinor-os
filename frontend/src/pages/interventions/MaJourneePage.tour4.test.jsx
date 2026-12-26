@@ -28,6 +28,7 @@ import useEstTelephone from '../../hooks/useEstTelephone'
 import MaJourneePage, { FinDeJourneePage } from './MaJourneePage'
 import ManqueMateriel from '../../features/installations/terrain/ManqueMateriel'
 import { readCache } from '../../features/offlinesync/readCache'
+import { ATTENTE_MS, tourneeRapide } from '../../features/offlinesync/lectureRapide'
 import { emitAuthLogout } from '../../providers/session-bridge'
 import { publierEtatReseau } from '../../lib/sondeReseau'
 import { deLigne } from '../../features/installations/libelleArticle'
@@ -545,6 +546,27 @@ describe('Ma journée — tour 4', () => {
       await screen.findByText('Tournée indisponible — vérifiez la connexion')
       await act(async () => { vi.advanceTimersByTime(60_000) })
       expect(installationsApi.getMaTournee).toHaveBeenCalledTimes(1)
+    })
+
+    it('sortie de lot, D1 — serveur lent : la copie d’abord, puis sa réponse la remplace, même après 25 s', async () => {
+      const stop = reponseContrat('installations', 'ma_tournee_journee').data.stops[0]
+      for (const delai of [ATTENTE_MS + 500, 25_000]) {
+        await readCache.vider()
+        preparer({ client_nom: 'Frais' })
+        const fraiche = await installationsApi.getMaTournee()
+        await readCache.put('tournee', todayLocalIso(), [{ ...stop, statut: 'sur_site', annulee: false, client_nom: 'Gardé' }])
+        installationsApi.getMaTournee.mockImplementation((d) => tourneeRapide(d, () => new Promise((ok) => { setTimeout(ok, delai, fraiche) })))
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
+        const { container } = rendre()
+        await act(async () => { await vi.advanceTimersByTimeAsync(ATTENTE_MS + 100) })
+        expect(container).toHaveTextContent('Gardé')
+        expect(container).toHaveTextContent(/Données hors-ligne/)
+        await act(async () => { await vi.advanceTimersByTimeAsync(delai) })
+        expect(container).toHaveTextContent('Frais')
+        expect(container).not.toHaveTextContent('Gardé')
+        expect(container).not.toHaveTextContent(/Données hors-ligne/)
+        vi.useRealTimers(); cleanup()
+      }
     })
 
     it('le retour du réseau relit la tournée aussitôt', async () => {

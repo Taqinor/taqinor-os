@@ -191,8 +191,8 @@ def _gardes_mise_a_jour(instance, validated_data, user, *, t17=True,
         raise ConflitEtat({'is_active': 'Devis accepté : il ne se désactive '
                                         'pas — révisez-le.'})
     from ..domain.modifiabilite import (
-        ENTETE, marquer_refus_edition, passe_outre_edition, phrase_du_refus,
-        verdict)
+        ENTETE, effet_edition_passe_outre, marquer_refus_edition,
+        passe_outre_edition, phrase_du_refus, verdict)
     if not verdict(instance, ENTETE)['modifiable']:
         nouveau_is_active = validated_data.get(
             'is_active', instance.is_active)
@@ -208,8 +208,20 @@ def _gardes_mise_a_jour(instance, validated_data, user, *, t17=True,
             corps = {'statut': phrase_du_refus(instance, (
                 'Devis figé — révisez-le (reviser) pour le modifier.'))}
             if request is not None:
-                corps = marquer_refus_edition(corps, instance, request)
+                corps = marquer_refus_edition(
+                    corps, instance, request,
+                    effet=effet_edition_passe_outre(instance, validated_data))
             raise ConflitEtat(corps)
+    if (instance.statut == 'accepte' and 'echeancier' in validated_data
+            and (validated_data['echeancier'] or []) != (instance.echeancier or [])):
+        # APOD33 — l'en-tête ne contourne pas la règle des tranches facturées.
+        from ..domain.modifiabilite import EcheancierRefuse, controler_echeancier_vente
+        try:
+            controler_echeancier_vente(
+                instance, validated_data['echeancier'], passe_outre=True)
+        except EcheancierRefuse as exc:
+            erreur = ConflitEtat if exc.status == 409 else ValidationError
+            raise erreur(exc.corps())
     company = getattr(user, 'company', None)
     if company is not None:
         lead = validated_data.get('lead')
@@ -612,8 +624,11 @@ class DevisEditionActionsMixin:
         remise_avant = profondeur_remise_effective(devis) if envoye else None
         geste_complet = entete_ser is not None or bool(etude_in)
         from ..domain.modifiabilite import (
+            noter_contenu_identique, photo_du_contenu,
             rebaser_echeancier_ou_409, ttc_du_devis)
         ttc_avant = ttc_du_devis(devis)
+        champs_entete = (tuple(entete_ser.validated_data)
+                         if entete_ser is not None else ())
         try:
             with transaction.atomic():
                 # T4-X4-021 — le jeton est re-jugé SOUS le verrou de la ligne
@@ -624,6 +639,8 @@ class DevisEditionActionsMixin:
                 # T4-X6-012 — les lignes d'avant le geste : un brouillon né d'une
                 # conception enregistré avec d'autres lignes est « retouché ».
                 from ..conception.brouillons import empreinte_des_lignes, marquer_retouche_ecran
+                # D1 — un passe-outre qui ne change rien ne laisse aucune trace.
+                photo_avant = photo_du_contenu(devis, request, champs_entete)
                 lignes_avant = empreinte_des_lignes(devis)
                 # QJR544 — avec un en-tête, la trace QJR518 encadre le geste
                 # ENTIER : UNE ligne de chatter et UN instantané par clic.
@@ -662,6 +679,7 @@ class DevisEditionActionsMixin:
                     from ..domain.modifiabilite import fin_de_geste_devis
                     fin_de_geste_devis(devis, request.user, avant=avant_geste,
                                        objet='lignes')
+                noter_contenu_identique(devis, photo_avant, request, champs_entete)
                 # T4-X4-021 — le jeton avance AVANT le commit, pas après le
                 # recalcul des études (hors transaction, ~30 s) : un second
                 # onglet au jeton d'avant est refusé dès que ces lignes sont
@@ -749,7 +767,10 @@ class DevisEditionActionsMixin:
         # seulement) ; trace posée en fin de geste si l'en-tête ou la note
         # visibles ont changé.
         from ..domain.modifiabilite import (
-            debut_de_geste_devis, fin_de_geste_devis)
+            debut_de_geste_devis, fin_de_geste_devis,
+            noter_geste_sans_changement)
+        noter_geste_sans_changement(serializer.instance, serializer.instance,
+                                    serializer.validated_data, self.request)
         avant_geste = debut_de_geste_devis(
             serializer.instance, self.request.user)
         # ADEV26 — décidé AVANT l'écriture (l'instance porte encore la base).

@@ -93,8 +93,9 @@ logger = logging.getLogger(__name__)
 # ``_drop_huawei_accessories`` plus bas.
 
 
-def date_correction_apres_envoi(devis) -> str:
+def date_correction_apres_envoi(devis, cle="resync_apres_envoi") -> str:
     """QJR628 — « JJ/MM/AAAA » de la dernière correction après envoi, sinon ''.
+    APOD32 — ``cle`` nomme le marqueur daté lu (``modifie_apres_acceptation``).
 
     SEULE source : ``etude_params['resync_apres_envoi']['date']`` (posée par
     ``domain.modifiabilite.consigner_correction_apres_envoi``, QJR518). Deux
@@ -102,14 +103,9 @@ def date_correction_apres_envoi(devis) -> str:
     et ``updated_at`` (auto_now — bouge à chaque sauvegarde)."""
     import datetime as _dt
 
-    marque = (getattr(devis, "etude_params", None) or {}).get(
-        "resync_apres_envoi")
-    if not isinstance(marque, dict):
-        return ""
-    brut = marque.get("date")
-    if not brut:
-        return ""
-    try:
+    marque = (getattr(devis, "etude_params", None) or {}).get(cle)
+    brut = marque.get("date") if isinstance(marque, dict) else None
+    try:  # une date absente (None, '') n'est pas ISO : même repli ''
         quand = _dt.datetime.fromisoformat(str(brut))
     except (TypeError, ValueError):
         return ""
@@ -117,6 +113,14 @@ def date_correction_apres_envoi(devis) -> str:
         from django.utils import timezone as _tz
         quand = _tz.localtime(quand)
     return quand.strftime("%d/%m/%Y")
+
+
+def marque_modification_acceptee(devis) -> dict:
+    """APOD32 — ``{"modifie_apres_acceptation_le": "JJ/MM/AAAA"}`` d'un accepté
+    modifié par passe-outre (marqueur daté d'APOD31), sinon ``{}`` : la charge
+    utile d'un devis ordinaire ne gagne aucune clé."""
+    quand = date_correction_apres_envoi(devis, "modifie_apres_acceptation")
+    return {"modifie_apres_acceptation_le": quand} if quand else {}
 
 
 def reference_remplacee(devis) -> str:
@@ -1577,6 +1581,8 @@ def build_quote_data(devis, pdf_options=None) -> dict:
         # (révision). '' = rien à imprimer (octet-identique).
         "mis_a_jour_le": ("" if _totaux_seuls
                           else date_correction_apres_envoi(devis)),
+        # APOD32 — imprimée À LA PLACE de la précédente quand elle est posée.
+        **({} if _totaux_seuls else marque_modification_acceptee(devis)),
         "remplace_reference": ("" if _totaux_seuls
                                else reference_remplacee(devis)),
         "client_name": client_name or "Client",

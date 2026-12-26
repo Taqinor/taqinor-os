@@ -34,8 +34,12 @@ Ce qui ne se passe JAMAIS outre, parce que ce ne sont pas des gels par statut :
 le cloisonnement par société, les droits de lecture, la vérité d'un document
 (montants d'un acte, paiement supposé) et l'unicité d'un numéro légal.
 """
+import logging
+
 from core import audit_registry
 from core.conflit_etat import ConflitEtat
+
+logger = logging.getLogger(__name__)
 
 #: APOD1 (D-APOD-1) — le droit qui FAIT le Directeur ; lui seul l'octroie.
 #: « Voir le journal » n'est qu'un droit de lecture.
@@ -112,6 +116,15 @@ def _utilisateur(request=None, user=None):
     return getattr(_requete(request), 'user', None)
 
 
+def memoriser_requete(request):
+    """Rend le corps lu par la vue (JSON) lisible à une trace écrite dans un
+    service qui ne reçoit pas la requête : le motif n'est jamais perdu en
+    route. ``accorde(request)`` le fait déjà pour qui l'appelle."""
+    brut = getattr(request, '_request', None)
+    if brut is not None:
+        brut.requete_drf = request
+
+
 def demande(request=None):
     """La requête porte-t-elle l'en-tête de passe-outre ? Ne dit rien du
     droit de celui qui l'envoie."""
@@ -129,6 +142,7 @@ def accorde(request=None, user=None):
     ``request`` : la requête de la vue ; à défaut, celle que le middleware du
     journal a posée pour ce fil. ``user`` : à défaut, celui de la requête."""
     requete = _requete(request)
+    memoriser_requete(requete)
     return demande(requete) and est_directeur(_utilisateur(requete, user))
 
 
@@ -142,6 +156,18 @@ def motif_ecrit(request=None):
         return ''
     valeur = corps.get(CHAMP_MOTIF)
     return valeur.strip() if isinstance(valeur, str) else ''
+
+
+def _motif_a_tracer(request=None):
+    """``motif_ecrit`` pour ``tracer`` : le geste est déjà fait, un corps
+    illisible ne l'annule pas et se dit au journal technique."""
+    from rest_framework.exceptions import APIException
+    try:
+        return motif_ecrit(request)
+    except APIException:
+        logger.warning('passe-outre : motif illisible, non tracé',
+                       exc_info=True)
+        return ''
 
 
 def marquer(corps, request=None, user=None, effet=None):
@@ -171,7 +197,12 @@ def tracer(objet, geste, *, request=None, user=None,
            action='update', changes=None, motif=None):
     """Une ligne au journal d'activité : qui a passé outre quoi, sur quel
     objet. ``changes`` : ``[{"field", "old", "new"}]`` quand le geste modifie
-    des valeurs. Jamais bloquant (le journal est écrit au mieux)."""
+    des valeurs. Jamais bloquant (le journal est écrit au mieux).
+
+    ``motif`` : à défaut, celui que le Directeur a écrit dans le dialogue
+    (``motif_ecrit``) — écrit, il est inscrit QUEL QUE SOIT le geste, sans que
+    chaque appelant ait à y penser."""
+    motif = motif or _motif_a_tracer(request)
     acteur = _utilisateur(request, user)
     # Sans acteur connu ici, le journal le résout lui-même depuis la requête.
     qui = {} if acteur is None else {'user': acteur}
@@ -190,12 +221,11 @@ def franchir(corps, *, request=None, user=None, objet=None, geste='',
     Passe-outre accordé → écrit la ligne de journal et rend ``True`` : la
     garde laisse passer. Sinon lève le 409 ``ConflitEtat`` de ``corps``,
     marqué pour un Directeur (avec ``effet``, la conséquence annoncée).
-    ``motif`` : le motif du Directeur ; à défaut, celui qu'il a écrit dans le
-    dialogue (``motif_ecrit``, corps de la requête). Inscrit par ``tracer``
-    dans la même forme que partout (« … — motif : … ») quand il existe ;
-    jamais exigé : sans motif, le passe-outre passe et la ligne n'en porte pas."""
+    ``motif`` : le motif du Directeur ; à défaut, ``tracer`` lit celui qu'il a
+    écrit dans le dialogue et l'inscrit dans la même forme que partout
+    (« … — motif : … ») ; jamais exigé : sans motif, le passe-outre passe et la ligne n'en porte pas."""
     if not accorde(request, user):
         raise refus(corps, request, user, code, effet)
     tracer(objet, geste, request=request, user=user, action=action,
-           changes=changes, motif=motif or motif_ecrit(request) or None)
+           changes=changes, motif=motif)
     return True

@@ -47,8 +47,34 @@ def _montant(valeur):
 
 
 def phrase(nb_devis, nb_chantiers, ca_ht):
+    """La phrase du widget ; ``ca_ht`` ``None`` : le lecteur n'a pas le droit
+    au montant, la phrase n'en parle pas."""
+    if ca_ht is None:
+        return (f'{nb_devis} devis envoyés, {nb_chantiers} chantiers réceptionnés '
+                'ce mois — données de démonstration')
     return (f'{nb_devis} devis envoyés, {nb_chantiers} chantiers réceptionnés, '
             f'{_montant(ca_ht)} MAD facturés ce mois — données de démonstration')
+
+
+def lit_le_ca_de_la_societe(user):
+    """Le CA facturé de TOUTE la société se lit avec le droit aux montants de
+    vente (``core.texte_libre.voit_montants_vente``, le même que le module
+    Chantiers) et une portée « tout » (ALEC22) : un Commercial, borné à ses
+    propres chiffres, ne lit pas celui des autres."""
+    from core.texte_libre import voit_montants_vente
+
+    from .services import portee_du_role
+    return voit_montants_vente(user) and portee_du_role(user) is None
+
+
+def resume_pour_compte(user, today=None):
+    """``resume_pour_societe`` tel que ``user`` a le droit de le lire. Le cache
+    est commun à la société : le montant se retire ici, sur une copie."""
+    resume = resume_pour_societe(user.company, today)
+    if resume is None or lit_le_ca_de_la_societe(user):
+        return resume
+    return {**resume, 'ca_facture_ht': None,
+            'phrase': phrase(resume['devis_envoyes'], resume['chantiers_receptionnes'], None)}
 
 
 def calculer_resume(company, today=None):

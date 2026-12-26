@@ -1,0 +1,27 @@
+{
+ "etape": "c14",
+ "taches": [
+  "ACHT1972",
+  "ACHT1974"
+ ],
+ "sha_servi": "51fbb9b14",
+ "date": "2026-12-26T16:29:33.033Z",
+ "jour_du_semis": "2026-12-26",
+ "profil": "rev_responsable",
+ "taille": "1180x820",
+ "gestes": [
+  {
+   "quoi": "« Faire signer la réception » entier sur 73",
+   "attendu": "entier, dans l’écran, texte non coupé",
+   "lu": "{\"gauche\":804,\"droite\":1144,\"haut\":684,\"bas\":740,\"ecran\":[1180,820],\"coupe\":false,\"texte\":\"Faire signer la réception\"}",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "c14-….png"
+ ],
+ "notes": [],
+ "verdict": "PASS"
+}

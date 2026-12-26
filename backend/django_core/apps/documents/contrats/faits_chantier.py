@@ -70,6 +70,38 @@ def avertissements_etape(acte):
     return [phrase]
 
 
+def _textes_de(valeur):
+    """Chaque texte d'une personnalisation, listes et blocs compris."""
+    if isinstance(valeur, str):
+        yield valeur
+    elif isinstance(valeur, (list, dict)):
+        for v in (valeur.values() if isinstance(valeur, dict) else valeur):
+            yield from _textes_de(v)
+
+
+def avertissement_montant_tape(acte):
+    """D-CHL5-57 — brouillon : les textes de l'acte où un montant est tapé à
+    la main et qui s'émettent quand même. Dit, jamais imposé. Se tait sur ce
+    que l'émission refuse déjà (articles, quitus, réserves du PV de réception :
+    ``contenu.montants_figes``) et sur les réserves du chantier, imprimées sans
+    leur montant."""
+    refuses = {'articles', 'quitus'} | (
+        {'reserves'} if acte.type == T.RECEPTION else set())
+    noms = []
+    for surcharges, suffixe in ((acte.surcharges, ''),
+                                (acte.surcharges_ar, ' (traduction arabe)')):
+        for section in T.SECTIONS_MODIFIABLES[acte.type]:
+            for texte in _textes_de((surcharges or {}).get(section)):
+                if porte_un_montant(texte) and not (section in refuses and (
+                        M.montants_en_dirhams(texte) or ligne_du_systeme(texte))):
+                    noms.append(T.LIBELLES_SECTIONS[section] + suffixe)
+    if not noms:
+        return []
+    return ['Un montant est tapé à la main dans : '
+            + ', '.join(dict.fromkeys(noms)) + ". Il s'imprimera tel quel et ne "
+            "suivra pas la vente : vérifiez-le avant d'émettre."]
+
+
 #: Le constat « j'ai reçu les notices » se reconnaît à ce mot (fr, ar).
 _NOTICES = ('notices', 'دلائل الاستعمال')
 
@@ -88,6 +120,18 @@ def faits_de_reception(contenu):
         isinstance(k, dict) and k.get('cochee')
         and any(mot in str(k.get('texte') or '') for mot in _NOTICES)
         for k in contenu.get('constats') or [])
+
+
+def constats_de_la_recette(contenu, lecture, textes):
+    """D-CHL5-83 — étanchéité et production visible, constatées sur la recette :
+    imprimées à la suite des cases du PV (cochée = conforme). Pas constatées :
+    aucune ligne. Hors de ``constats``, que l'acte laisse modifier."""
+    if contenu.get('type') != T.RECEPTION:
+        return
+    lignes = [{'texte': texte, 'cochee': ok} for texte, ok in zip(
+        textes.CONSTATS_DE_RECETTE, lecture.constats_de_recette()) if ok is not None]
+    if lignes:
+        contenu['constats_recette'] = lignes
 
 
 def lignes_ecrites(lignes, du_chantier):

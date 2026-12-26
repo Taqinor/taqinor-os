@@ -23,6 +23,7 @@ import { MODES_PAIEMENT } from '../modesPaiement'
 import { aplatirErreurs, erreursParChamp, bandeau } from './erreursVente'
 import { ouvrirPdfFacture } from './facturePdf'
 import { arrondiCentime } from '../remise'
+import useDroitMetier from '../../sav/useDroitMetier'
 
 const REPLI_CHARGEMENT = "Impossible de lire l'état de la vente."
 const REPLI_CREATION = 'Création de la facture impossible.'
@@ -50,16 +51,18 @@ function erreursDuServeur(data, { tab, pct }) {
   return liste
 }
 
+/* La tranche d'acompte que le serveur reprend : la dernière de nature acompte (la clé est
+   un nom d'échéancier, « commande » ou « materiel », jamais une nature). */
+const acompteDuPlan = (plan) => (plan || []).filter((t) => t.nature === 'acompte').at(-1)
+
 function ongletParDefaut(apercu) {
   // Un acompte non émis (à faire ou brouillon VNT62) passe avant la « prochaine » tranche :
   // le plan saute le brouillon, mais « Créer » doit reprendre CE brouillon (sinon 409).
-  const acompteNonEmis = (apercu?.plan || []).find((t) => t.cle === 'acompte' && t.statut !== 'emise')
-  if (acompteNonEmis) return 'acompte'
-  const cle = apercu?.prochaine?.cle || ''
-  if (cle.startsWith('intermediaire')) return 'intermediaire'
-  if (cle === 'solde') return 'solde'
-  const acompte = (apercu?.plan || []).find((t) => t.cle === 'acompte')
-  return acompte && acompte.statut === 'emise' ? 'complete' : 'acompte'
+  const acompte = acompteDuPlan(apercu?.plan)
+  if (acompte && acompte.statut !== 'emise') return 'acompte'
+  const nature = apercu?.prochaine?.nature
+  if (nature === 'intermediaire' || nature === 'solde') return nature
+  return acompte ? 'complete' : 'acompte'
 }
 
 const NATURE_PAR_ONGLET = {
@@ -73,8 +76,12 @@ function CorpsFacturer({ devis, onOpenChange, onDone }) {
   const [tab, setTab] = useState('acompte')
   const [montant, setMontant] = useState('')
   const [pct, setPct] = useState('')
-  const [emettre, setEmettre] = useState(true)
-  const [paye, setPaye] = useState(false)
+  // Émettre et encaisser exigent `encaisser` (`refus_avant_facturer`) ; sans lui, le brouillon seul.
+  const peutEncaisser = useDroitMetier('encaisser')
+  const [emettreVoulu, setEmettre] = useState(true)
+  const emettre = emettreVoulu && peutEncaisser
+  const [payeVoulu, setPaye] = useState(false)
+  const paye = payeVoulu && peutEncaisser
   const [payeMontant, setPayeMontant] = useState('')
   const [payeDate, setPayeDate] = useState(() => todayLocalIso())
   const [payeMode, setPayeMode] = useState('virement')
@@ -106,11 +113,13 @@ function CorpsFacturer({ devis, onOpenChange, onDone }) {
   const plan = apercu?.plan || []
   const prochaine = apercu?.prochaine || null
   const vente = apercu?.vente || null
-  const acompte = plan.find((t) => t.cle === 'acompte')
+  const acompte = acompteDuPlan(plan)
   const acompteOuvert = !acompte || acompte.statut !== 'emise'
   const cleAcompte = acompte && acompteOuvert ? acompte.cle : null
-  const soldeOuvert = prochaine?.cle === 'solde'
-  const tranche = prochaine?.cle?.startsWith('intermediaire') ? prochaine : null
+  const soldeOuvert = prochaine?.nature === 'solde'
+  const tranche = prochaine?.nature === 'intermediaire' ? prochaine : null
+  // Une facture émise ferme « Totalité » : le serveur la refuserait (`deja_facture`).
+  const totaliteOuverte = !(num(vente?.emis_ttc) > 0)
 
   // Montant de la facture dont le paiement est consigné (par défaut = la facture).
   let montantFacture = ''
@@ -219,6 +228,7 @@ function CorpsFacturer({ devis, onOpenChange, onDone }) {
     }
   }
 
+  const sansDroit = peutEncaisser ? undefined : 'facturer-sans-droit'
   const ligneVente = (libelle, valeur, testid) => (
     <>
       <dt>{libelle}</dt>
@@ -271,7 +281,10 @@ function CorpsFacturer({ devis, onOpenChange, onDone }) {
           <TabsTrigger value="acompte" disabled={!acompteOuvert}
                        title={acompteOuvert ? undefined : 'Acompte déjà émis'}>Acompte</TabsTrigger>
           {tranche && <TabsTrigger value="intermediaire">{tranche.libelle}</TabsTrigger>}
-          <TabsTrigger value="complete">Totalité</TabsTrigger>
+          <TabsTrigger value="complete" disabled={!totaliteOuverte}
+                       title={totaliteOuverte ? undefined : 'Une facture est déjà émise : facturez la tranche suivante'}>
+            Totalité
+          </TabsTrigger>
           <TabsTrigger value="solde" disabled={!soldeOuvert}
                        title={soldeOuvert ? undefined : "Le solde se facture après les tranches qui le précèdent"}>
             Solde
@@ -321,13 +334,20 @@ function CorpsFacturer({ devis, onOpenChange, onDone }) {
       <div className="flex items-center justify-between gap-3">
         <Label htmlFor="facturer-emettre">Émettre tout de suite</Label>
         <Switch id="facturer-emettre" aria-label="Émettre tout de suite"
-                checked={emettre || paye} disabled={paye}
+                checked={emettre || paye} disabled={paye || !peutEncaisser}
+                aria-describedby={sansDroit}
                 onCheckedChange={setEmettre} />
       </div>
       <div className="flex items-center justify-between gap-3">
         <Label htmlFor="facturer-paye">Déjà payé</Label>
-        <Switch id="facturer-paye" aria-label="Déjà payé" checked={paye} onCheckedChange={setPaye} />
+        <Switch id="facturer-paye" aria-label="Déjà payé" checked={paye} onCheckedChange={setPaye}
+                disabled={!peutEncaisser} aria-describedby={sansDroit} />
       </div>
+      {!peutEncaisser && (
+        <p id={sansDroit} className="text-xs text-muted-foreground">
+          Émettre ou encaisser exige le droit d&apos;encaissement, que votre profil n&apos;a pas : la facture sera créée en brouillon.
+        </p>
+      )}
       {paye && (
         <div className="grid gap-2 rounded-md border p-2 sm:grid-cols-2" data-testid="facturer-paiement">
           <FormField label="Montant encaissé" htmlFor="facturer-paye-montant" error={parChamp['paiements.0.montant']}>
@@ -380,7 +400,7 @@ function CorpsFacturer({ devis, onOpenChange, onDone }) {
               <span> Version à jour : {succ.reference}.</span>
             )}
           </div>
-          {brouillon && (
+          {brouillon && peutEncaisser && (
             <Button type="button" variant="outline" loading={emission} onClick={emettreBrouillon}>
               Émettre le brouillon
             </Button>

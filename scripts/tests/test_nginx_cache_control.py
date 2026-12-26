@@ -404,6 +404,10 @@ AUTH_JETON = ROOT / "backend" / "django_core" / "apps" / "taches" / "auth_jeton.
 JETON_FLUX = "tqf_EXEMPLEjetonFACTICE0123456789abcdefghijklm"
 JETON_CAPTURE = "tqc_EXEMPLEcaptureFACTICE0123456789abcdefghijk"
 FLUX = "/api/django/taches/flux/"
+# ACHT1921 — liens publics d'un chantier : jeton sans préfixe d'usage.
+JETON_CHANTIER = "EXEMPLE-jeton_FACTICE0123456789abcdefghijkl"
+CHANTIERS = "/api/django/public/installations/"
+URLS_CHANTIERS = ROOT / "backend" / "django_core" / "apps" / "installations" / "public_urls.py"
 # Variables nginx qui portent l'adresse (ou un morceau) telle que le client l'a envoyée.
 ADRESSES_BRUTES = {
     "request", "request_uri", "uri", "document_uri", "args", "query_string",
@@ -479,6 +483,25 @@ def motifs_django():
     raise AssertionError("CHEMINS_SENSIBLES introuvable dans apps/taches/auth_jeton.py")
 
 
+def routes_a_jeton_des_chantiers():
+    """Les adresses `path('…<str:token>…')` d'apps/installations/public_urls.py, lues
+    sans importer Django ; `<int:…>` y vaut 7."""
+    arbre = ast.parse(URLS_CHANTIERS.read_text(encoding="utf-8"))
+    routes = [n.args[0].value for n in ast.walk(arbre)
+              if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "path"]
+    return [re.sub(r"<int:\w+>", "7", r) for r in routes if "<str:token>" in r]
+
+
+def lignes_des_chantiers():
+    """[(ligne reçue, ligne écrite)] : chaque adresse à jeton d'un chantier (routes et
+    pages de l'écran), en clair et `/` encodés."""
+    adresses = [CHANTIERS + route for route in routes_a_jeton_des_chantiers()]
+    adresses += ["/intervention/<str:token>", "/intervention-rapport/<str:token>?imprimer=1"]
+    return [tuple(f"GET {forme.replace('<str:token>', jeton)} HTTP/1.1"
+                  for jeton in (JETON_CHANTIER, "<jeton>"))
+            for adresse in adresses for forme in (adresse, adresse.replace("/", "%2F"))]
+
+
 def masque_django(texte, occurrences=0):
     """`texte` tel que la brique Django le masque (`core.chemins_sensibles.masquer` :
     chaque motif, dans l'ordre), écrit avec `<jeton>`. `occurrences=1` : la première
@@ -516,7 +539,9 @@ def variable_journal(arbre, variable, contexte):
     les variables de la valeur sont recollées."""
     if variable in contexte:
         return contexte[variable]
-    for nom, args, enfants in bloc_http(arbre):
+    # nginx.conf : bloc http ; frontend/nginx.conf : inclus dans le bloc http de l'image.
+    directives = next((e for n, _, e in arbre if n == "http"), arbre)
+    for nom, args, enfants in directives:
         if nom == "map" and len(args) == 2 and args[1] == variable:
             source = variable_journal(arbre, args[0], contexte)
             entrees = [(_mot_nginx(cle), _mot_nginx(vals[0]) if vals else "")
@@ -611,6 +636,60 @@ class JournalJetonMasqueTests(unittest.TestCase):
             attendu = masque_django(ligne, occurrences=1)
             self.assertEqual(self._requete(ligne), attendu, ligne)
             self.assertEqual(self._referent(ligne), attendu, ligne)
+
+    def test_jeton_des_liens_publics_de_chantier_masque(self):
+        """ACHT1921 — chaque route à jeton de `apps/installations/public_urls.py`, et les
+        pages de l'écran qui les ouvrent : jamais le jeton dans le journal d'accès, ni en
+        requête ni en Referer ; aucun journal d'erreurs sur ces routes."""
+        routes = routes_a_jeton_des_chantiers()
+        for nom in ("intervention/", "photo-client/", "intervention-rapport/"):
+            self.assertTrue([r for r in routes if r.startswith(nom)], nom)
+        for recue, ecrite in lignes_des_chantiers():
+            self.assertEqual(self._requete(recue), ecrite)
+            self.assertEqual(self._referent(recue), ecrite)
+        # Un lien de chantier et un jeton d'agenda sur la même ligne : les deux partent.
+        double = f"GET {CHANTIERS}intervention/{JETON_CHANTIER}/?q={JETON_FLUX} HTTP/1.1"
+        self.assertEqual(self._requete(double),
+                         f"GET {CHANTIERS}intervention/<jeton>/?q=tqf_<jeton> HTTP/1.1")
+        # Un numéro d'intervention n'est pas un secret : la ligne sort inchangée.
+        interne = "GET /api/django/installations/intervention/1234/ HTTP/1.1"
+        self.assertEqual(self._requete(interne), interne)
+
+        server = server_principal(self.arbre)
+        motif, lien = location_pour(server, f"{CHANTIERS}intervention/{JETON_CHANTIER}/")
+        self.assertEqual(motif, CHANTIERS)
+        self.assertIn(("^~", CHANTIERS), [(mod, m) for mod, m, _ in locations(server)])
+        directives = [(n, a) for n, a, _ in lien]
+        self.assertEqual([a for n, a in directives if n == "error_log"], [["/dev/null"]])
+        _, api = location_pour(server, "/api/django/crm/leads/")
+        self.assertEqual([d for d in directives if d[0] != "error_log"], [(n, a) for n, a, _ in api])
+
+        # Les pages du client : même amont que l'écran, sans journal d'erreurs.
+        _, ecran = location_pour(server, "/interventions/12")
+        for page in ("/intervention/", "/intervention-rapport/"):
+            directives = [(n, a) for n, a, _ in location_pour(server, page + JETON_CHANTIER)[1]]
+            self.assertEqual(directives, [("error_log", ["/dev/null"])] + [(n, a) for n, a, _ in ecran])
+
+    def test_front_jeton_des_liens_de_chantier_jamais_journalise(self):
+        """ACHT1921 — le conteneur du front sert les pages du client et leurs JS/CSS (dont le
+        Referer porte le jeton) : même masquage, et rien dans le journal d'erreurs."""
+        arbre, _ = _blocs(_jetons(FRONT_NGINX.read_text(encoding="utf-8")))
+        for variable, source in (("$requete_sans_lien", "$request"), ("$referent_sans_lien", "$http_referer")):
+            for recue, ecrite in lignes_des_chantiers():
+                self.assertEqual(variable_journal(arbre, variable, {source: recue}), ecrite)
+            for ligne in AUTRES_LIGNES + ("GET /interventions/1234 HTTP/1.1",):
+                self.assertEqual(variable_journal(arbre, variable, {source: ligne}), ligne)
+            self.assertEqual(variable_journal(arbre, variable, {source: ""}), "-")
+        (_, gabarit, _), = [d for d in arbre if d[0] == "log_format"]
+        self.assertFalse(set(re.findall(r"\$(\w+)", "".join(gabarit[1:]))) & ADRESSES_BRUTES)
+        journaux = [a for n, a, _ in _toutes_les_directives(arbre) if n == "access_log" and a != ["off"]]
+        self.assertEqual(journaux, [["/var/log/nginx/access.log", gabarit[0]]])
+        for motif, enfants in _locations_front():
+            directives = [(n, a) for n, a, _ in enfants]
+            if motif == FrontPagesClientTests.MOTIF:
+                self.assertEqual([a for n, a in directives if n == "error_log"], [["/dev/null"]])
+            elif motif.startswith("\\."):
+                self.assertIn(("log_not_found", ["off"]), directives, motif)
 
     def test_flux_sans_journal_d_erreurs_memes_reglages_que_l_api(self):
         server = server_principal(self.arbre)

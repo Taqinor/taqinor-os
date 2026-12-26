@@ -1,35 +1,52 @@
 """Rejeu des chantiers L5, lot 4 : les défauts de l'intervention tenus au
 serveur (P48-02, P48-04, P410-01, P410-03)."""
+import json
 from datetime import date, timedelta
+from decimal import Decimal
+from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
+from urllib.parse import unquote
 
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
 from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase
+from django.urls import Resolver404, resolve
 from django.utils import timezone
-from rest_framework.test import APIClient
+from rest_framework.test import APIClient, APIRequestFactory, force_authenticate
 
 from authentication.models import Company
+from authentication.permissions import LectureDuModule
 from apps.crm.models import Client
 from apps.installations import (
     entete_chantier, field_capture, field_services, gps_tracking_service, intervention_pdf,
-    partage_rapport, public_views, tests_synthese_chantiers, whatsapp_client,
+    partage_rapport, public_urls, public_views, suivi_client, tests_suivi_client, tests_synthese_chantiers,
+    whatsapp_client,
 )
 from apps.installations.droits_intervention import (
     GESTES_AU_BUREAU, MESSAGE_COMPTE_RENDU_AU_BUREAU, MESSAGE_RESERVE_AU_BUREAU,
     message_du_refus,
 )
 from apps.installations.models import Installation, Intervention, Reserve, VoiceMemo
+from apps.installations.services import create_installation_from_devis
+from apps.installations.views.installation import InstallationViewSet
 from apps.records.models import Attachment
 from apps.roles.models import Role
+from apps.ventes.models import Devis
 from core.conflit_etat import ConflitEtat
 
 User = get_user_model()
 BASE = '/api/django/installations'
+CHANTIERS = f'{BASE}/chantiers/'
+PUBLIC = '/api/django/public/installations/intervention/'
+JETON = 'j' * 32
+FICHIERS = {'devis_signe': 'devis-signe', 'recu_acompte': 'recu-acompte'}
+CONTRAT_VENTE = json.loads((Path(__file__).resolve().parent / 'contract_samples'
+                            / 'chantier_documents_vente.json').read_text(encoding='utf-8'))
 PROFILS = ('Directeur', 'Responsable', 'Technicien', 'Admin Ventes')
 Statut = Intervention.Statut
+_auth = tests_suivi_client._auth
 
 
 def _interv(**champs):
@@ -352,6 +369,30 @@ class ConsommationDuClientTests(_Socle):
         self.assertEqual(['Erreur de métré' in html for html in rendus], [False, True])
 
 
+class DevisAccepteOuSigneTests(_Socle):
+    def test_signe_ne_se_dit_que_si_le_client_a_signe(self):
+        from apps.installations.suivi_client import _etapes, nouvelles
+        from apps.ventes.models import Devis, DevisSignature
+        devis = Devis.objects.create(
+            company=self.company, reference='DEV-L4B', client=self.inst.client,
+            statut=Devis.Statut.ACCEPTE, created_by=self.comptes['Directeur'])
+        Installation.objects.filter(pk=self.inst.pk).update(
+            devis=devis, date_signature=date(2026, 12, 1))
+
+        def dit():
+            etapes = _etapes(Installation.objects.get(pk=self.inst.pk))[1]
+            return etapes[0]['libelle'], [n['texte'] for n in nouvelles(etapes)]
+        accepte = ('Devis accepté', ['Votre devis est accepté.'])
+        self.assertEqual(dit(), accepte)
+        # « Accepter » au bureau range une preuve sans consentement du client.
+        preuve = DevisSignature.objects.create(
+            company=self.company, devis=devis, signataire_nom='Berrada',
+            signed_at=timezone.now())
+        self.assertEqual(dit(), accepte)
+        DevisSignature.objects.filter(pk=preuve.pk).update(consentement_explicite=True)
+        self.assertEqual(dit(), ('Devis signé', ['Votre devis est signé.']))
+
+
 class CompteRenduAuBureauTests(_Socle):
     def test_le_technicien_lit_la_phrase_du_compte_rendu(self):
         """P48-04 — mutant : la phrase générale ⇒ échec. Droits inchangés."""
@@ -520,26 +561,161 @@ class DureeEtDocumentsTests(SimpleTestCase):
             lus.return_value = {}
             self.assertEqual(_duree_jours(inst, mardi, mercredi), 2)
 
-    def test_l_apercu_annonce_les_documents_du_client_avant_son_lien(self):
+    def test_le_bureau_annonce_les_documents_de_la_vente_sans_lien_du_client(self):
+        """D-CHL5-47 — mêmes lignes pour tous ; l'adresse, au droit des montants."""
         from datetime import date
         from types import SimpleNamespace as N
         from unittest import mock
 
-        from apps.installations import suivi_client
+        from apps.installations import documents_vente
         inst = N(pk=68, company=None, devis_id=4, annule=False)
         vente = {'devis_id': 4, 'date_acceptation': None, 'acompte_le': date(2026, 12, 2)}
         with mock.patch('apps.ventes.selectors_portail.documents_du_chantier', return_value=vente), \
-                mock.patch('apps.installations.prochaine_action.voit_montants_vente', return_value=True), \
-                mock.patch.object(suivi_client, '_jeton_servi', return_value=None):
-            bureau = suivi_client._documents_de_la_vente(inst, None, None, '2026-12-01')
-            client = suivi_client._documents_de_la_vente(inst, None, 'abc', '2026-12-01')
+                mock.patch.object(documents_vente, '_etapes', return_value=(1, [{'date': '2026-12-01'}])), \
+                mock.patch.object(documents_vente, 'voit_montants_vente', side_effect=[True, False]):
+            bureau = documents_vente.documents_de_la_vente(inst)
+            technicien = documents_vente.documents_de_la_vente(inst)
             inst.annule = True
-            self.assertEqual(suivi_client._documents_de_la_vente(inst, None, None, None), [])
+            self.assertEqual(documents_vente.documents_de_la_vente(inst), [])
         self.assertEqual([(d['libelle'], d['date']) for d in bureau],
-                         [(d['libelle'], d['date']) for d in client])
+                         [(d['libelle'], d['date']) for d in technicien])
         self.assertEqual(len(bureau), 2)
-        self.assertEqual({d['url'] for d in bureau}, {None})
-        self.assertNotIn(None, {d['url'] for d in client})
+        self.assertEqual({d['url'] for d in technicien}, {None})
+        self.assertNotIn(None, {d['url'] for d in bureau})
+
+
+class MessagesDeReceptionTests(SimpleTestCase):
+    """D-CHL5-43 — sans base : les messages que la Réception tient prêts."""
+
+    NUMERO = '0661234567'
+    RESERVES = [
+        {'id': 1, 'statut': 'ouverte', 'retrait': None, 'description': 'Goulotte à refixer'},
+        {'id': 2, 'statut': 'resolue', 'retrait': None,
+         'description': 'Coffret rayé, remise de 500 DH accordée'},
+        {'id': 3, 'statut': 'resolue', 'retrait': {'motif': 'doublon'}, 'description': 'Doublon'},
+    ]
+
+    def _lire(self, numero=NUMERO, joignable=True, ecrit=True, appel='Mme Alaoui', annule=False,
+              signe=False, pieces=(), lien=None):
+        with mock.patch('apps.crm.selectors.peut_contacter',
+                        return_value=joignable) as garde, \
+                mock.patch.object(whatsapp_client, 'numero_du_chantier', return_value=numero), \
+                mock.patch('apps.installations.permissions.peut_ecrire_au_client',
+                           return_value=ecrit), \
+                mock.patch('apps.installations.suivi_client._salutation',
+                           return_value={'appel': appel}), \
+                mock.patch('apps.installations.selectors_recette.pv_reception_signe',
+                           return_value=signe), \
+                mock.patch('apps.installations.services.assemble_handover_pieces',
+                           return_value={'pieces': pieces}), \
+                mock.patch.object(whatsapp_client, '_lien_du_dossier', return_value=lien):
+            lu = whatsapp_client.messages_de_reception(
+                SimpleNamespace(annule=annule), self.RESERVES, None)
+        self.assertLessEqual(garde.call_count, 1)
+        return lu
+
+    def test_seule_la_reserve_levee_a_un_message_sans_montant(self):
+        lu = self._lire()
+        self.assertIsNone(lu['motif'])
+        self.assertEqual([m['reserve'] for m in lu['reserves_levees']], [2])
+        adresse, texte = unquote(lu['reserves_levees'][0]['wa_url']).split('?text=')
+        self.assertEqual(adresse, 'https://wa.me/212661234567')
+        self.assertTrue(texte.startswith('Bonjour Mme Alaoui, le point noté'), texte)
+        self.assertIn('Coffret rayé', texte)
+        self.assertNotIn('500', texte)
+        sans_nom = unquote(self._lire(appel=None)['reserves_levees'][0]['wa_url'])
+        self.assertIn('?text=Bonjour, le point', sans_nom)
+
+    def test_sans_contact_possible_un_motif_et_aucun_lien(self):
+        from apps.crm.selectors import MOTIF_CONTACT_REFUSE
+        for numero, joignable, motif in (
+                (self.NUMERO, False, MOTIF_CONTACT_REFUSE),
+                (None, True, whatsapp_client.MOTIF_SANS_NUMERO),
+                ('12', True, whatsapp_client.MOTIF_NUMERO_INUTILISABLE)):
+            self.assertEqual(self._lire(numero, joignable), {
+                'motif': motif, 'reserves_levees': [], 'dossier': None})
+
+    def test_rien_sans_le_droit_d_ecrire_ni_sur_un_chantier_annule(self):
+        self.assertIsNone(self._lire(ecrit=False))
+        self.assertIsNone(self._lire(annule=True))
+
+    def test_dossier_pret_apres_la_signature_et_complet_seulement(self):
+        """D-CHL5-44."""
+        self.assertIsNone(self._lire()['dossier'])
+        absente = {'libelle': 'Garanties', 'obligatoire': True, 'present': False}
+        manque = self._lire(signe=True, pieces=[
+            absente, {**absente, 'libelle': 'Accès', 'obligatoire': False}])['dossier']
+        self.assertEqual(manque, {'wa_url': None, 'motif': 'il manque au dossier : Garanties'})
+        for lien, fin in ((None, 'souhaitez le recevoir.'),
+                          ('https://erp.example/portail/client', 'example/portail/client')):
+            pret = self._lire(signe=True, pieces=[{**absente, 'present': True}], lien=lien)
+            texte = unquote(pret['dossier']['wa_url'])
+            self.assertIn('votre dossier est prêt', texte)
+            self.assertTrue(texte.endswith(fin), texte)
+
+    def test_le_lien_du_dossier_est_un_lien_que_le_client_ouvre_deja(self):
+        """D-CHL5-47 — jamais un document à montants sur un lien sans compte."""
+        inst = SimpleNamespace(company_id=1, client_id=2)
+        for acces, jeton, attendu in (
+                (True, 'abc', '/portail/client'),
+                (None, 'abc', '/intervention/abc'),
+                (False, 'abc', '/intervention/abc'),
+                (None, None, None)):
+            with mock.patch('apps.portail.selectors.acces_portail_client', return_value=acces), \
+                    mock.patch('apps.installations.suivi_client._jeton_servi',
+                               return_value=jeton), \
+                    mock.patch('apps.installations.field_services.url_page_client',
+                               side_effect=lambda chemin, _: chemin):
+                self.assertEqual(whatsapp_client._lien_du_dossier(inst, None), attendu)
+
+
+class AccesClientDepuisLaReceptionTests(SimpleTestCase):
+    """D-CHL5-46 — sans base : l'état dit au bureau, et le geste."""
+
+    def _bloc(self, acces, admin=True, bureau=True, client_id=2):
+        from apps.installations.remise_client import acces_du_client
+        with mock.patch('apps.portail.selectors.acces_portail_client', return_value=acces), \
+                mock.patch('apps.installations.permissions.peut_ecrire_au_client',
+                           return_value=bureau):
+            return acces_du_client(SimpleNamespace(company_id=1, client_id=client_id),
+                                   SimpleNamespace(is_admin_role=admin))
+
+    def test_le_bouton_seulement_pour_l_administrateur_et_sans_acces(self):
+        self.assertEqual(self._bloc(None), {'etat': 'absent', 'peut_creer': True})
+        self.assertEqual(self._bloc(None, admin=False), {'etat': 'absent', 'peut_creer': False})
+        self.assertEqual(self._bloc(True), {'etat': 'actif', 'peut_creer': False})
+        self.assertEqual(self._bloc(False), {'etat': 'retire', 'peut_creer': False})
+        self.assertIsNone(self._bloc(None, admin=False, bureau=False))
+        self.assertIsNone(self._bloc(None, client_id=None))
+
+    def _creer(self, etat, admin=True, **service):
+        from rest_framework.test import APIRequestFactory, force_authenticate
+
+        from apps.installations.views.commissioning import CreerAccesClientView
+        requete = APIRequestFactory().post('/', {}, format='json')
+        force_authenticate(requete, SimpleNamespace(is_authenticated=True, is_admin_role=admin))
+        chantier = SimpleNamespace(company='societe', client_id=2)
+        with mock.patch.object(CreerAccesClientView, '_chantier', return_value=chantier), \
+                mock.patch('apps.installations.remise_client.acces_du_client',
+                           return_value={'etat': etat}), \
+                mock.patch('apps.portail.services.provisionner_compte_portail_client',
+                           **service) as cree:
+            return CreerAccesClientView.as_view()(requete, pk=1), cree
+
+    def test_la_creation_passe_par_le_service_du_portail(self):
+        r, cree = self._creer('absent', return_value=(object(), True, False))
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertIn('identifiants non envoyés', r.data['detail'])
+        cree.assert_called_once_with('societe', 2, avec_envoi=True)
+
+    def test_refus_droit_sans_email_et_acces_retire(self):
+        from apps.portail.services import ProvisionnementSansEmail
+        r, cree = self._creer('absent', admin=False)
+        self.assertEqual((r.status_code, cree.call_count), (403, 0))
+        r, cree = self._creer('retire')
+        self.assertEqual((r.status_code, cree.call_count), (409, 0))
+        r, _ = self._creer('absent', side_effect=ProvisionnementSansEmail('Sans e-mail'))
+        self.assertEqual((r.status_code, str(r.data['detail'])), (409, 'Sans e-mail'))
 
 
 class DevisSigneSansOnduleurTests(SimpleTestCase):
@@ -586,6 +762,17 @@ class ProchainPassageTests(SimpleTestCase):
         return SimpleNamespace(**{**dict(
             pk=pk, date_prevue=jour, type_intervention=genre, statut=statut, date_realisee=None,
             arrivee_site_le=None, fenetre_debut=None, fenetre_fin=None), **champs})
+
+    def test_la_visite_annoncee_dit_son_objet(self):
+        from apps.installations import suivi_client
+        periode = {'debut': None, 'fin': None, 'faite': False, 'en_cours': {}}
+        for genre, annonce in (('raccordement', 'Raccordement prévu'), ('pose', 'Pose prévue'),
+                               ('mise_en_service', 'Mise en service prévue'), ('controle', 'Contrôle prévu')):
+            visite = Intervention(pk=1, date_prevue=self.JOUR, type_intervention=genre)
+            with mock.patch.object(Intervention.objects, 'filter', return_value=[visite]), \
+                    mock.patch.object(suivi_client, 'aujourd_hui_local', return_value=self.JOUR):
+                dit = suivi_client._prochain_passage(SimpleNamespace(company_id=1), periode)
+            self.assertEqual((dit['libelle'], dit['annonce']), (str(Intervention.Type(genre).label), annonce))
 
     def test_pose_planifiee_en_cours_faite(self):
         dimanche, lundi = date(2026, 12, 27), date(2026, 12, 28)
@@ -681,11 +868,11 @@ class MessagesDuRejeuFinalTests(SimpleTestCase):
             sortis.return_value.values_list.return_value = []
             self.assertEqual(field_capture.references_sorties(cons), 0)
 
-    def test_la_fiche_compte_les_documents_de_la_page_du_client(self):
-        from apps.installations import suivi_client
-        with mock.patch.object(suivi_client, '_documents_de_la_vente', return_value=[{}, {}]), \
-                mock.patch.object(suivi_client, '_comptes_rendus', return_value=[{}]):
-            self.assertEqual(suivi_client.nombre_de_documents_du_client(None), 3)
+    def test_la_fiche_compte_les_documents_de_la_vente_et_les_comptes_rendus(self):
+        from apps.installations import documents_vente
+        with mock.patch.object(documents_vente, 'documents_de_la_vente', return_value=[{}, {}]), \
+                mock.patch.object(documents_vente, '_comptes_rendus', return_value=[{}]):
+            self.assertEqual(documents_vente.nombre_de_documents(None), 3)
 
 
 class SocieteDuLienTests(SimpleTestCase):
@@ -708,3 +895,279 @@ class SocieteDuLienTests(SimpleTestCase):
             self.assertEqual(r['Cache-Control'], 'private, no-store')
             self.assertEqual(self._lire(chemin, SimpleNamespace(company=None), None).content, b'')
             self.assertEqual(self._lire(chemin, None).status_code, 404)
+
+
+class DocumentsDeLaVenteTests(TestCase):
+    """D-CHL5-47 — devis accepté et reçu d'acompte : au bureau, jamais par le
+    lien sans compte. Sur le jeu de données de ``SuiviClientTests``."""
+
+    setUp = tests_suivi_client.SuiviClientTests.setUp
+    _user = tests_suivi_client.SuiviClientTests._user
+    _personnel = tests_suivi_client.SuiviClientTests._personnel
+    _public = tests_suivi_client.SuiviClientTests._public
+
+    def _lire_pdf(self, api, url, document):
+        """Moteur, reçu et stockage simulés ; ``self.appels`` = le rendu demandé."""
+        with mock.patch('apps.ventes.quote_engine.generate_premium_devis_pdf',
+                        return_value='devis/moteur.pdf') as moteur, \
+                mock.patch('apps.ventes.utils.pdf.download_pdf', return_value=b'%PDF-devis'), \
+                mock.patch('apps.ventes.utils.pdf.generate_recu_pdf', return_value=b'%PDF-recu') as recu:
+            reponse = api.get(f'{url}{document}/')
+        self.appels = {'devis-signe': moteur, 'recu-acompte': recu}[document]
+        return reponse
+
+    def _pdf(self, document, user=None, inst=None):
+        """La route du bureau."""
+        return self._lire_pdf(_auth(user or self.directeur),
+                              f'{CHANTIERS}{(inst or self.inst).id}/documents-vente/', document)
+
+    def _documents(self, user=None, inst=None):
+        r = _auth(user or self.directeur).get(f'{CHANTIERS}{(inst or self.inst).id}/documents-vente/')
+        self.assertEqual(r.status_code, 200, r.content)
+        return r.json()['documents']
+
+    def _jeton_refuse(self, token=None):
+        """Aucun des deux fichiers par un lien sans compte, quel qu'il soit."""
+        for document in ('devis-signe', 'recu-acompte'):
+            r = self._lire_pdf(APIClient(), f'{PUBLIC}{token or self.token}/', document)
+            self.assertEqual(r.status_code, 404, document)
+            self.assertNotIn(b'%PDF', r.content)
+            self.appels.assert_not_called()
+
+    def _acompte(self, montant='18600.00', type_facture='acompte', **paiement):
+        from apps.ventes.models import Facture, Paiement
+        facture = Facture.objects.create(
+            company=self.company, devis=self.inst.devis, client=self.inst.devis.client,
+            type_facture=type_facture, statut=Facture.Statut.PAYEE,
+            reference=f'FAC-1370-{next(tests_suivi_client._seq)}', montant_ttc=Decimal('18600'))
+        return Paiement.objects.create(**{
+            'company': self.company, 'facture': facture, 'montant': Decimal(montant),
+            'date_paiement': date(2026, 12, 2), 'mode': 'virement', **paiement})
+
+    def _refuse(self, document, inst=None):
+        r = self._pdf(document, inst=inst)
+        self.assertEqual((r.status_code, r.json()),
+                         (404, {'detail': "Ce chantier n'a pas ce document."}), document)
+        self.appels.assert_not_called()
+
+    def test_devis_et_recu_jamais_par_le_lien_du_client_ouverts_au_bureau(self):
+        """Acompte encaissé : la page sans compte n'annonce ni l'un ni l'autre,
+        son jeton ne les ouvre pas ; le bureau les lit et les ouvre."""
+        paiement = self._acompte()
+        public = self._public()
+        self.assertEqual(public.json()['suivi_client']['documents'], [])
+        self.assertNotIn("Reçu de l'acompte", public.content.decode())
+        self._jeton_refuse()
+        self.assertEqual(self._personnel().json(), public.json()['suivi_client'])
+        documents = self._documents()
+        self.assertEqual(documents, [
+            {'libelle': d['libelle'], 'date': d['date'], 'url': d['url'].replace('/101/', f'/{self.inst.id}/')}
+            for d in CONTRAT_VENTE['exemple']['documents']])
+        # Les prix ne sont QUE dans les deux PDF : rien dans la page ni la liste.
+        liste = _auth(self.directeur).get(f'{CHANTIERS}{self.inst.id}/documents-vente/')
+        for reponse in (public, self._personnel(), liste):
+            texte = reponse.content.decode()
+            for interdit in ('18600', '18 600', 'FAC-1370', self.inst.devis.reference, 'MAD', 'DH'):
+                self.assertNotIn(interdit, texte.replace(self.token, ''))
+        for document, octets in (('devis-signe', b'%PDF-devis'), ('recu-acompte', b'%PDF-recu')):
+            r = self._pdf(document)
+            self.assertEqual((r.status_code, r['Content-Type'], r.content),
+                             (200, 'application/pdf', octets))
+            self.assertIn('no-store', r['Cache-Control'])
+            attendu = self.inst.devis_id if document == 'devis-signe' else paiement
+            self.assertEqual(self.appels.call_args.args[0], attendu)
+
+    def test_lien_cree_par_un_technicien_ne_donne_aucun_montant(self):
+        """Interventions › Outils : le Technicien crée le lien du client ; ce
+        lien ne lui ouvre ni devis, ni reçu, ni montant."""
+        self._acompte()
+        Intervention.objects.filter(pk=self.interv.pk).update(lien_client_token=None)
+        r = _auth(self.chef).get(f'/api/django/installations/interventions/{self.interv.id}/lien-client/')
+        self.assertEqual(r.status_code, 200, r.content)
+        jeton = r.json()['token']
+        page = self._public(jeton)
+        self.assertEqual((page.status_code, page.json()['suivi_client']['documents']), (200, []))
+        texte = page.content.decode().replace(jeton, '')
+        for interdit in ('18600', '18 600', 'devis-signe', 'recu-acompte', self.inst.devis.reference):
+            self.assertNotIn(interdit, texte)
+        self._jeton_refuse(jeton)
+
+    def test_exemplaire_signe_fige_servi_avant_tout_rendu(self):
+        from apps.ventes.models import DevisSignature
+        DevisSignature.objects.create(
+            company=self.company, devis=self.inst.devis, signataire_nom='Client',
+            consentement_explicite=True, signed_at=timezone.now(), signed_pdf_key='devis/signe/1370.pdf')
+        with mock.patch('apps.ventes.public_views.download_pdf', return_value=b'%PDF-signe'):
+            r = self._pdf('devis-signe')
+        self.assertEqual((r.status_code, r.content), (200, b'%PDF-signe'))
+        self.appels.assert_not_called()
+
+    def test_documents_de_la_vente_refuses_par_tout_lien_servis_au_bureau_sans_lien(self):
+        self._acompte()
+        self._jeton_refuse('inconnu-xyz')
+        Installation.objects.filter(pk=self.inst.pk).update(
+            statut=Installation.Statut.RECEPTIONNE, date_reception=date.today() - timedelta(days=5))
+        Intervention.objects.filter(pk=self.interv.pk).update(date_prevue=date.today() - timedelta(days=5))
+        self._jeton_refuse()  # lien expiré
+        Installation.objects.filter(pk=self.inst.pk).update(
+            statut=Installation.Statut.PLANIFIE, date_reception=None)
+        Intervention.objects.filter(pk=self.interv.pk).update(lien_client_token=None)
+        self._jeton_refuse()  # lien coupé
+        # Le bureau ne dépend d'aucun lien du client.
+        self.assertEqual(len([d for d in self._documents() if d['url']]), 2)
+        self.assertEqual(self._pdf('recu-acompte').status_code, 200)
+
+    def test_un_autre_chantier_ne_donne_que_ses_documents(self):
+        """Autre chantier de la MÊME société : sa fiche ne donne que SON
+        devis ; devis non accepté ⇒ ni document, ni ligne."""
+        self._acompte()
+        devis = Devis.objects.create(
+            company=self.company, reference=f'DEV-1370-{next(tests_suivi_client._seq)}', client=self.inst.devis.client,
+            lead=self.inst.devis.lead, statut=Devis.Statut.ACCEPTE, taux_tva=Decimal('20'))
+        autre, _ = create_installation_from_devis(devis, self.directeur, self.company)
+        self.assertNotEqual(autre.pk, self.inst.pk)
+        jeton = Intervention.objects.create(
+            company=self.company, installation=autre, type_intervention=Intervention.Type.POSE,
+            date_prevue=date.today() + timedelta(days=3)).ensure_lien_client_token()
+        self._jeton_refuse(jeton)
+        self.assertEqual(self._pdf('devis-signe', inst=autre).status_code, 200)
+        self.assertEqual(self.appels.call_args.args[0], devis.pk)  # le SIEN, jamais l'autre
+        self._refuse('recu-acompte', autre)
+        Devis.objects.filter(pk=devis.pk).update(statut=Devis.Statut.ENVOYE)
+        for document in ('devis-signe', 'recu-acompte'):
+            self._refuse(document, autre)
+        self.assertEqual(self._documents(inst=autre), [])
+        self.assertEqual(self._public(jeton).json()['suivi_client']['documents'], [])
+
+    def test_recu_seulement_pour_un_acompte_reellement_encaisse(self):
+        from apps.ventes.models import Paiement
+        self._acompte(statut=Paiement.Statut.REJETE)
+        self._acompte(montant='-500.00')
+        self._acompte(type_facture='solde')
+        self.assertEqual([d['libelle'] for d in self._documents()], ['Devis accepté'])
+        self._refuse('recu-acompte')
+
+    def test_recu_absent_quand_la_facture_d_acompte_est_annulee(self):
+        from apps.ventes.models import Facture
+        paiement = self._acompte()
+        self.assertEqual(self._pdf('recu-acompte').status_code, 200)
+        Facture.objects.filter(pk=paiement.facture_id).update(statut=Facture.Statut.ANNULEE)
+        self._refuse('recu-acompte')
+        self.assertEqual([d['libelle'] for d in self._documents()], ['Devis accepté'])
+
+    def test_chantier_ou_intervention_annules_ne_servent_plus_ces_pdf(self):
+        self._acompte()
+        for objet, champ in ((self.inst, 'annule'), (self.interv, 'annulee')):
+            type(objet).objects.filter(pk=objet.pk).update(**{champ: True})
+            self._jeton_refuse()
+            if objet is self.inst:
+                self.assertEqual(self._documents(), [])
+                for document in ('devis-signe', 'recu-acompte'):
+                    self._refuse(document)
+            type(objet).objects.filter(pk=objet.pk).update(**{champ: False})
+        self.assertEqual(self._pdf('devis-signe').status_code, 200)
+
+    def test_rendu_impossible_dit_sans_erreur_500(self):
+        with mock.patch('apps.ventes.selectors_portail.pdf_devis_signe', side_effect=RuntimeError('stockage')), \
+                self.assertLogs('apps.installations.views.chantier_fiche', 'WARNING'):
+            r = self._pdf('devis-signe')
+        self.assertEqual((r.status_code, r.json()),
+                         (404, {'detail': 'Document indisponible pour le moment.'}))
+
+    def test_documents_du_bureau_sans_adresse_pour_qui_ne_voit_pas_les_montants(self):
+        """Ces PDF portent des prix : un Technicien les voit annoncés, sans
+        adresse, et la route directe le refuse ; l'aperçu n'en dit rien."""
+        self._acompte()
+        self.assertEqual([(d['libelle'], d['url']) for d in self._documents(self.chef)],
+                         [('Devis accepté', None), ("Reçu de l'acompte", None)])
+        for document in ('devis-signe', 'recu-acompte'):
+            r = self._pdf(document, self.chef)
+            self.assertEqual((r.status_code, r.json()['code']), (403, 'droit_manquant'))
+            self.appels.assert_not_called()
+        self.assertEqual(len(self._documents()), 2)
+        for user in (self.chef, self.directeur):
+            self.assertEqual(self._personnel(user=user).json()['documents'], [])
+
+    def test_sans_acompte_le_devis_seul(self):
+        self.assertEqual(self._documents(), [{
+            'libelle': 'Devis accepté', 'date': '2026-12-01',
+            'url': f'{CHANTIERS}{self.inst.id}/documents-vente/devis-signe/'}])
+
+    def test_autre_societe_404(self):
+        autre = tests_suivi_client._company()
+        call_command('init_roles', verbosity=0)
+        intrus = User.objects.create_user(
+            username='chl5-47-intrus', password='x', company=autre,
+            role=Role.objects.get(company=autre, nom='Directeur'))
+        self.assertEqual(_auth(intrus).get(f'{CHANTIERS}{self.inst.id}/documents-vente/').status_code, 404)
+        for document in ('devis-signe', 'recu-acompte'):
+            self.assertEqual(self._pdf(document, intrus).status_code, 404)
+            self.appels.assert_not_called()
+
+
+class LienSansCompteTests(SimpleTestCase):
+    def test_aucune_route_publique_ne_mene_aux_deux_pdf(self):
+        for document in FICHIERS.values():
+            with self.subTest(document=document):
+                with self.assertRaises(Resolver404):
+                    resolve(f'{PUBLIC}{JETON}/{document}/')
+                r = APIClient().get(f'{PUBLIC}{JETON}/{document}/')
+                self.assertEqual(r.status_code, 404)
+                self.assertNotIn(b'%PDF', r.content)
+        self.assertEqual([str(p.pattern) for p in public_urls.urlpatterns
+                          if 'devis' in str(p.pattern) or 'recu' in str(p.pattern)], [])
+
+    def test_la_page_ne_liste_que_les_comptes_rendus(self):
+        """Mutant : relire la vente dans ``suivi_client`` ⇒ échec."""
+        rendu = [{'libelle': "Compte rendu d'intervention", 'date': None, 'url': '/intervention-rapport/x'}]
+        periode = {'en_cours': {}, 'debut': None, 'fin': None, 'periode': None, 'faite': False}
+        with mock.patch.multiple(suivi_client, _comptes_rendus=mock.Mock(return_value=rendu),
+                                 _etapes=mock.Mock(return_value=(1, [])), **{nom: mock.DEFAULT for nom in (
+                                     '_societe', '_salutation', '_duree_jours', '_equipe_sur_place', '_conseiller',
+                                     '_prochain_passage', '_equipe_montree', 'nouvelles', 'nouvelle_de_visite',
+                                     'garanties', 'debut_reel_de_pose', 'intervention_de_pose')}), \
+                mock.patch('apps.installations.periode_pose.periode_de_pose', return_value=periode), \
+                mock.patch('apps.installations.confirmation_pose.confirmation_client'), \
+                mock.patch('apps.installations.photos_client.nouvelles_du_chantier', return_value=[]), \
+                mock.patch('apps.ventes.selectors_portail.documents_du_chantier') as vente:
+            servi = suivi_client.suivi_client(mock.MagicMock())
+        self.assertEqual(servi['documents'], rendu)
+        vente.assert_not_called()
+
+
+class FichiersDuBureauTests(SimpleTestCase):
+    def _lire(self, action, voit=True, lecteur=(b'%PDF-x', 'Doc.pdf'), **chantier):
+        inst = SimpleNamespace(**{'pk': 101, 'annule': False, 'devis_id': 4, 'company': None, **chantier})
+        requete = APIRequestFactory().get('/')
+        force_authenticate(requete, SimpleNamespace(is_authenticated=True, is_active=True, pk=1))
+        with mock.patch.object(InstallationViewSet, 'check_permissions'), \
+                mock.patch.object(InstallationViewSet, 'get_object', return_value=inst), \
+                mock.patch('apps.installations.views.chantier_fiche.voit_montants_vente', return_value=voit), \
+                mock.patch(f'apps.ventes.selectors_portail.pdf_{action}', return_value=lecteur) as self.lu:
+            return InstallationViewSet.as_view({'get': action})(requete, pk=101)
+
+    def test_ouverts_avec_le_droit_des_montants_seulement(self):
+        for action in FICHIERS:
+            with self.subTest(action=action):
+                r = self._lire(action)
+                self.assertEqual((r.status_code, r.content, r['Content-Type']), (200, b'%PDF-x', 'application/pdf'))
+                self.assertEqual(r['Cache-Control'], 'private, no-store')
+                self.lu.assert_called_once_with(4, None)
+                refus = self._lire(action, voit=False)
+                self.assertEqual((refus.status_code, refus.data['code']), (403, 'droit_manquant'))
+                self.lu.assert_not_called()
+
+    def test_introuvables_sans_document_sans_devis_ou_chantier_annule(self):
+        for action in FICHIERS:
+            for cas in ({'lecteur': None}, {'devis_id': None}, {'annule': True}):
+                with self.subTest(action=action, cas=cas):
+                    self.assertEqual(self._lire(action, **cas).status_code, 404)
+
+    def test_garde_et_adresses_du_contrat(self):
+        for action, document in FICHIERS.items():
+            url = next(d['url'] for d in CONTRAT_VENTE['exemple']['documents'] if d['url'].endswith(f'{document}/'))
+            self.assertEqual(resolve(url).func.actions['get'], action)
+            self.assertEqual(getattr(InstallationViewSet, action).kwargs['permission_classes'], [LectureDuModule])
+            vue = InstallationViewSet()
+            vue.action, vue.request = action, SimpleNamespace(method='GET', user=None)
+            self.assertEqual([type(p) for p in vue.get_permissions()], [LectureDuModule])

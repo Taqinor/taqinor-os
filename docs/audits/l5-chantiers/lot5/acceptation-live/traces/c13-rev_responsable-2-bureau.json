@@ -1,0 +1,24 @@
+{
+ "etape": "c13",
+ "taches": [
+  "ACHT1967"
+ ],
+ "sha_servi": "51fbb9b14",
+ "date": "2026-12-26T16:26:59.396Z",
+ "jour_du_semis": "2026-12-26",
+ "profil": "rev_responsable",
+ "taille": "1440x900",
+ "gestes": [
+  {
+   "quoi": "mémo « Supplément de 7 300 DH à voir avec le client » posé",
+   "attendu": "201 puis 200",
+   "lu": "{\"ajout\":201,\"texte\":200}",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [],
+ "notes": [],
+ "verdict": "PASS"
+}

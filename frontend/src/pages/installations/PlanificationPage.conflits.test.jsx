@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { screen, cleanup, waitFor, fireEvent, within } from '@testing-library/react'
 import { api, crm, preparer, appliquerFeuille, style, surLaCase, carteDe, renderPage, droits, lot3, avantLot3, cartesDe, poseLongue, servir, surDeuxLignes, bandeDe, ouvrirRemede, deuxSemaines, sansConflit, sansPhrase } from '../../test/planificationSemaineHarness'
 import userEvent from '@testing-library/user-event'
+import { proposesDe } from './PlanningSemaine.helpers'
 
 /* « Planning » (`/planification`) — les conflits, leur remède et « Proposé ici ». */
 
@@ -19,7 +20,7 @@ describe('PlanificationPage — Planning de la semaine : conflits', () => {
     expect(lignes).toContain('Équipe Youssef0jour · congé ven. 25')
     const barre = document.querySelectorAll('.pl-charge__barre')[lignes.indexOf('Équipe Youssef0jour · congé ven. 25')]
     expect([...barre.children].map((b) => b.getAttribute('data-etat'))).toEqual(['libre', 'libre', 'libre', 'libre', 'indisponible', 'libre'])
-    expect(screen.getByText(/avec Karim Bennis \(Équipe Karim\)\. Pourquoi : libre ce jour-là, parmi les moins chargés\./)).toBeInTheDocument()
+    expect(screen.getByText(/avec Karim Bennis \(Équipe Karim\) : libre ce jour-là, parmi les moins chargés\./)).toBeInTheDocument()
     expect(d.legende.length).toBeGreaterThan(0)
     expect([...document.querySelectorAll('.pl-legende > span')].map((e) => e.textContent)).toEqual(d.legende.map((l) => l.libelle))
     expect([...document.querySelectorAll('.pl-legende__forme')].map((e) => e.getAttribute('data-forme'))).toEqual(d.legende.map((l) => l.cle))
@@ -63,7 +64,7 @@ describe('PlanificationPage — Planning de la semaine : conflits', () => {
     const conflit = cases.filter((c) => c.getAttribute('data-conflit') === 'oui')
     expect(conflit).toHaveLength(1)
     expect(surLaCase(conflit[0], '.pl-carte')).toHaveLength(2)
-    expect(surLaCase(conflit[0], '.pl-case__alerte').map((e) => e.textContent)).toEqual(['En doubleDeux chantiers le même jour'])
+    expect(surLaCase(conflit[0], '.pl-case__alerte').map((e) => e.textContent)).toEqual(['Deux chantiers le même jour'])
     // Une case qui porte une carte (ou une indisponibilité) ne dit jamais l'état vide ; une case vide le dit une fois.
     for (const c of cases) {
       const vide = c.querySelectorAll('.pl-case__vide').length
@@ -102,7 +103,7 @@ describe('PlanificationPage — Planning de la semaine : conflits', () => {
     const jeudi = [...document.querySelectorAll('.pl-case[data-jour="2026-12-24"][data-conflit="oui"]')]
     expect(jeudi).toHaveLength(2)
     // Dans la ligne de son équipe, l'alerte la NOMME ; dans la sienne, son nom est déjà en tête.
-    expect(jeudi.flatMap((c) => surLaCase(c, '.pl-case__alerte').map((e) => e.textContent))).toEqual(['Hamza Chef : deux chantiers', 'En doubleDeux chantiers le même jour'])
+    expect(jeudi.flatMap((c) => surLaCase(c, '.pl-case__alerte').map((e) => e.textContent))).toEqual(['Hamza Chef : deux chantiers', 'Deux chantiers le même jour'])
     // Chaque cadre nomme les deux chantiers, même quand l'autre est sur l'autre ligne.
     const noms = [...document.querySelectorAll('.pl-pile[data-conflit="oui"]')].map((p) => [...p.querySelectorAll('.pl-cadre__nom, .pl-carte__client')].map((e) => e.textContent).sort())
     expect(noms.filter((n) => n.includes('Omar Test'))).toEqual([['Omar Test', 'Usine Test'], ['Omar Test', 'Usine Test']])
@@ -144,13 +145,33 @@ describe('PlanificationPage — Planning de la semaine : conflits', () => {
     await screen.findByText('Semaine du 21 décembre')
     const pile = document.querySelector('.pl-pile[data-conflit="oui"]')
     expect(pile.querySelectorAll('.pl-carte')).toHaveLength(2)
-    expect(pile.lastElementChild).toHaveTextContent(/^En doubleDeux chantiers le même jour$/)
+    expect(pile.lastElementChild).toHaveTextContent(/^Deux chantiers le même jour$/)
     expect(document.querySelector('.pl-cadre-haut')).toBeNull()
     appliquerFeuille()
     expect(style(pile).alignSelf).toBe('start')
     expect(style(pile).borderTopWidth).toBe('2px')
     // La case, haute comme la bande, ne porte plus le cadre.
     expect(style(document.querySelector('.pl-case[data-conflit="oui"]')).outlineStyle).not.toBe('solid')
+  })
+
+  // D2 — le serveur dit au technicien le conflit de sa fiche ; l'autre chantier, qu'il ne lit pas, n'est pas servi.
+  it.each([
+    ['équipe', {}, 'L’Équipe Hamza est aussi sur un autre chantier le même jour', 'Aussi sur un autre chantier'],
+    ['personne', { genre: 'personne', equipe_id: null, equipe_nom: 'Omar Idrissi', personnes: ['Omar Idrissi'] },
+      'Omar Idrissi est aussi sur un autre chantier le même jour', 'Omar Idrissi est aussi sur un autre chantier'],
+  ])('D2 · conflit dont une seule carte est servie (%s) : dit sans « un chantiers », sans remède inventé', async (_genre, qui, titre, alerte) => {
+    const d = lot3()
+    const eq = d.equipes[0]
+    const carte = eq.jours[2].cartes[0]
+    for (const j of eq.jours) j.cartes = j.cartes.map((c) => ({ ...c, conflit: c === carte }))
+    d.conflits = [{ ...d.conflits[0], ...qui, date: d.jours[2].date, cartes: [carte.intervention_id], remede: null }]
+    servir(d)
+    renderPage('technicien', ['installation_voir'])
+    expect(await screen.findByText(titre)).toBeInTheDocument()
+    expect(screen.getByText('L’autre chantier n’est pas parmi ceux que vous suivez.')).toBeInTheDocument()
+    expect(screen.getByText('Un conflit mercredi 23')).toBeInTheDocument()
+    expect([...document.querySelectorAll('.pl-case__alerte')].map((e) => e.textContent)).toContain(alerte)
+    expect(document.body).not.toHaveTextContent(/un chantiers|1 chantiers|Aucun créneau libre/i)
   })
 
   it('conflit un jour d’une pose de plusieurs jours : une seule carte étirée, et dessous le cadre rouge nomme les deux chantiers', async () => {
@@ -257,6 +278,34 @@ describe('PlanificationPage — Planning de la semaine : conflits', () => {
     expect(document.querySelector('.pl-conflit')).toHaveTextContent('mercredi 23. Son créneau sera cherché une fois le premier conflit réglé.')
   })
 
+  it('FID6-1 · une semaine quittée ne prend pas le créneau : le panneau et la grille proposent le même chantier', async () => {
+    const d = lot3()
+    const suivante = deuxSemaines(d)
+    const carte = { ...d.equipes[0].jours[0].cartes[0], intervention_id: 911, installation_id: 191, client: 'Omar Test' }
+    suivante.equipes[0].jours[0].cartes = [carte, { ...carte, intervention_id: 912, installation_id: 192, client: 'Usine Test' }]
+    suivante.conflits = [{ ...d.conflits[0], date: '2026-12-28', cartes: [911, 912], remede: { ...d.conflits[0].remede, installation_id: 191 } }]
+    renderPage('responsable', droits)
+    await userEvent.click(await screen.findByRole('button', { name: 'Riad Fassi proposé ici le mar. 29 décembre' }))
+    await screen.findByText('Semaine du 28 décembre')
+    await waitFor(() => expect(document.querySelector('.pl-conflit')).toHaveTextContent('Décaler Omar Test au mardi 29 décembre'))
+    expect([...document.querySelectorAll('.pl-propose__titre')].map((e) => e.textContent)).toEqual(['Proposé ici : Omar Test'])
+  })
+
+  it('proposesDe · deux poses ne se proposent jamais le même jour sur la même ligne, jours suivants compris', () => {
+    const pose = (installation_id, equipe_id, jours, suite = {}) => ({ installation_id, equipe_id, date: jours[0], jours, ...suite })
+    const garde = proposesDe([pose(1, 7, ['2026-12-28', '2026-12-29']), pose(2, 7, ['2026-12-29']), pose(3, 8, ['2026-12-29']), pose(4, 7, ['2026-12-30'], { empeche: 'x' }), pose(5, 7, ['2026-12-30'])])
+    expect(garde.map((x) => x.installation_id)).toEqual([1, 3, 5])
+  })
+
+  it('FID6-4 · la grille contient ses éléments hors flux : rien n’allonge la page sous la légende', async () => {
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    appliquerFeuille()
+    expect(style(document.querySelector('.pl-grille')).position).toBe('relative')
+    expect(style(document.querySelector('.pl-placer')).position).toBe('relative')
+    expect(document.querySelector('.pl-rang--alerte .sr-only')).toBeNull()
+  })
+
   it('ACHT1527 · l’entrée « conflit » de la légende servie montre un cadre plein et le signe ⚠', async () => {
     const d = lot3()
     const libelle = 'Cadre rouge et ⚠ : équipe ou personne prise deux fois le même jour'
@@ -271,6 +320,25 @@ describe('PlanificationPage — Planning de la semaine : conflits', () => {
     expect(document.querySelectorAll('.pl-legende__alerte')).toHaveLength(1)
   })
 
+  it('« Proposé ici » s’étend sur les jours de la pose, et la charge les compte une fois validés', async () => {
+    const d = lot3()
+    Object.assign(d.conflits[0].remede, { date: '2026-12-24', equipe_id: 7, equipe_nom: 'Équipe Hamza' })
+    servir(d)
+    const jourDePose = (id, date) => ({ id, type_intervention: 'pose', statut: 'a_preparer', date_prevue: date })
+    api.getInterventions.mockResolvedValue({ data: [jourDePose(302, '2026-12-21'), jourDePose(390, '2026-12-22')] })
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    await waitFor(() => expect(document.querySelector('.pl-propose')).toHaveAttribute('data-au', '2026-12-25'))
+    const propose = document.querySelector('.pl-propose')
+    expect(propose).toHaveAttribute('data-du', '2026-12-24')
+    expect(propose.style.gridColumn).toBe('5 / 7')
+    const hamza = screen.getByRole('img', { name: /^Équipe Hamza : / })
+    expect(hamza.querySelector('.pl-charge__ligne')).toHaveTextContent(/^Équipe Hamza2jours · 4 avec Riad Fassi$/)
+    expect(hamza).toHaveAccessibleName(/lun\. 21|lundi 21/)
+    expect(hamza).toHaveAccessibleName(/4 avec Riad Fassi/)
+    expect([...hamza.querySelectorAll('.pl-charge__barre > span')].map((x) => x.dataset.etat).slice(3, 5)).toEqual(['propose', 'propose'])
+  })
+
   it('tour 4 (M6) · un remède posé après le raccordement déjà fixé le dit, au panneau et dans la fenêtre', async () => {
     const d = lot3()
     const c = d.equipes[0].jours[0].cartes.find((x) => x.intervention_id === 302)
@@ -279,7 +347,7 @@ describe('PlanificationPage — Planning de la semaine : conflits', () => {
     api.getInterventions.mockResolvedValue({ data: [{ id: 390, type_intervention: 'raccordement', type_intervention_display: 'Raccordement', statut: 'a_preparer', date_prevue: '2026-12-22' }] })
     renderPage('responsable', droits)
     await screen.findByText('Semaine du 21 décembre')
-    expect(document.querySelector('.pl-conflit')).toHaveTextContent('Déplace aussi son raccordement du mardi 22 décembre, prévu avant cette pose.')
+    expect(document.querySelector('.pl-conflit')).toHaveTextContent('Déplace aussi son raccordement du mar. 22.')
     // Une seule phrase continue : un paragraphe de plus repoussait la dernière carte d'« À placer ».
     expect(document.querySelectorAll('.pl-conflit__action ~ .pl-conflit__texte, .pl-conflit__texte + .pl-conflit__texte')).toHaveLength(0)
     await ouvrirRemede()
@@ -327,7 +395,7 @@ describe('PlanificationPage — Planning de la semaine : conflits', () => {
     api.getLienWhatsappChantier.mockResolvedValue({ data: {} })
     renderPage('responsable', droits)
     // Le raccordement n'est sur aucune carte servie : la proposition le lit comme la fenêtre.
-    await waitFor(() => expect(document.querySelector('.pl-conflit')).toHaveTextContent('Déplace aussi son raccordement du mardi 22 décembre'))
+    await waitFor(() => expect(document.querySelector('.pl-conflit')).toHaveTextContent('Déplace aussi son raccordement du mar. 22 au ven. 25.'))
     await ouvrirRemede()
     expect(await screen.findByLabelText('Déplacer aussi son raccordement au vendredi 25 décembre')).toBeChecked()
     await userEvent.click(screen.getByRole('button', { name: 'Replanifier la pose' }))
@@ -415,5 +483,73 @@ describe('PlanificationPage — Planning de la semaine : conflits', () => {
     expect(document.querySelector('.pl-placee')).toHaveTextContent('Riad Fassi : pose déplacée du')
     lien({ data: { wa_url: 'https://wa.me/?text=x' } })
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+})
+
+// Passe 3 de fidélité (Planning.dc.html) : la proposition dit pourquoi, le ciel et le matériel servis.
+describe('PlanificationPage — Planning : les mots de la maquette (passe 3)', () => {
+  const proposition = (change = {}) => {
+    const d = lot3()
+    const { remede } = d.conflits[0]
+    for (const c of cartesDe(d, remede.installation_id)) Object.assign(c, { ville: 'Fès', materiel_manques: 0, materiel_en_route: null }, change)
+    d.equipes.push({ ...d.equipes[1], equipe_id: remede.equipe_id, nom: 'Équipe Karim', jours: d.jours.map((j) => ({ ...j, cartes: [] })) })
+    d.meteo = { ...d.meteo, par_ville: [],
+      risques: [{ date: '2026-12-22', installation_id: remede.installation_id, intervention_id: 390, client: 'Riad Fassi', ville: 'Fès', nature: 'electricite', causes: ['pluie'], texte: 'pluie' }],
+      ciels: ['2026-12-24', '2026-12-25'].map((date) => ({ date, ville: 'Fès', source: 'site', ciel: 'soleil', temperature_c: 12 })) }
+    return d
+  }
+  const lignesDe = (carte) => [...carte.querySelectorAll('.pl-propose__qui')].map((e) => e.textContent)
+
+  it('« Proposé ici » : la flèche, « Pose … · électricité … », puis « Sec à Fès, matériel arrivé »', async () => {
+    servir(proposition())
+    api.getInterventions.mockResolvedValue({ data: [
+      { id: 302, type_intervention: 'pose', statut: 'a_preparer', date_prevue: '2026-12-21' },
+      { id: 390, type_intervention: 'raccordement', type_intervention_display: 'Raccordement', statut: 'a_preparer', date_prevue: '2026-12-22' }] })
+    renderPage('responsable', droits)
+    const carte = (await screen.findByText('Proposé ici : Riad Fassi')).closest('.pl-propose')
+    await waitFor(() => expect(lignesDe(carte)).toEqual(['Pose jeu. 24 · électricité ven. 25', 'Sec à Fès, matériel arrivé']))
+    expect(carte.querySelector('.pl-propose__titre > svg')).not.toBeNull()
+    expect(document.querySelector('.pl-conflit')).toHaveTextContent('(Équipe Karim) : après la pluie, et le matériel est arrivé.')
+  })
+
+  it('une pose de deux jours : « à jeudi 24 et vendredi 25 », les jours en entier sur la carte étirée', async () => {
+    servir(proposition({ materiel_en_route: { livraison_prevue: '2026-12-23' } }))
+    api.getInterventions.mockResolvedValue({ data: ['2026-12-21', '2026-12-22'].map((date_prevue, i) => ({ id: 302 + i, type_intervention: 'pose', statut: 'a_preparer', date_prevue })) })
+    renderPage('responsable', droits)
+    await waitFor(() => expect(document.querySelector('.pl-conflit')).toHaveTextContent('Décaler Riad Fassi à jeudi 24 et vendredi 25 avec Karim Bennis (Équipe Karim) : après la pluie, et le matériel sera arrivé.'))
+    expect(lignesDe(document.querySelector('.pl-propose'))).toEqual(['Pose jeudi et vendredi', 'Sec à Fès, matériel en route'])
+  })
+
+  it('aucune prévision lue pour le créneau : ni « sec », ni « après la pluie »', async () => {
+    const d = proposition()
+    d.meteo.ciels = []
+    servir(d)
+    renderPage('responsable', droits)
+    await screen.findByText('Proposé ici : Riad Fassi')
+    expect(document.querySelector('.pl-propose')).not.toHaveTextContent(/sec/i)
+    expect(document.querySelector('.pl-conflit')).not.toHaveTextContent(/après la pluie/)
+    expect(document.querySelector('.pl-conflit')).toHaveTextContent(': libre ce jour-là, et le matériel est arrivé.')
+  })
+
+  it('« Fès · électricité », « Réception … / Rabat », et « Reprise » avec le triangle du retard', async () => {
+    const d = poseLongue()
+    const longue = cartesDe(d, 101)
+    longue.forEach((c, i) => Object.assign(c, { jour_rang: i + 2, jour_total: 4, retard_jours: 2 }))
+    const c = d.equipes[0].jours[0].cartes[0]
+    d.equipes[1].jours[0].cartes = [{ ...c, installation_id: 970, intervention_id: 970, client: 'Villa Chraibi', ville: 'Rabat', type: 'reception', type_libelle: 'Réception', jour_rang: 1, jour_total: 1, conflit: false },
+      { ...c, installation_id: 971, intervention_id: 971, client: 'Riad Test', ville: 'Fès', type: 'raccordement', type_libelle: 'Raccordement', jour_rang: 1, jour_total: 1, conflit: false }]
+    servir(d)
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    const detail = (nom) => screen.getByText(nom, { selector: '.pl-carte__client' }).closest('.pl-carte').querySelector('.pl-carte__detail').textContent
+    expect(detail('Réception Villa Chraibi')).toBe('Rabat')
+    expect(detail('Riad Test')).toBe('Fès\u00a0· électricité')
+    const reprise = carteDe('Villa Bennani')
+    expect(reprise).toHaveTextContent('Reprise · 12 panneaux · 6,96 kWc')
+    expect(reprise).not.toHaveTextContent('jours 2 à 4')
+    expect(reprise.title).toContain('jours 2 à 4 sur 4')
+    const signe = within(reprise).getByText('En retard de 2 jours').querySelector('svg')
+    expect(signe).not.toBeNull()
+    expect(signe.closest('.pl-pile')).toBeNull()
   })
 })

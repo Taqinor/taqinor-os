@@ -1,0 +1,30 @@
+{
+ "etape": "c27",
+ "taches": [
+  "ACHT1927"
+ ],
+ "sha_servi": "7f532cdaf",
+ "date": "2026-12-26T17:31:17.672Z",
+ "jour_du_semis": "2026-12-26",
+ "profil": "rev_responsable",
+ "taille": "1440x900",
+ "gestes": [
+  {
+   "quoi": "première lecture à froid de la route que lit « Commander les manques »",
+   "attendu": "200 en moins de 3 000 ms",
+   "lu": "{\"ms\":1090,\"http\":200,\"octets\":7423}",
+   "ok": true
+  },
+  {
+   "quoi": "lectures suivantes : même réponse",
+   "attendu": "même taille, moins de 3 000 ms",
+   "lu": "[{\"ms\":1010,\"http\":200,\"octets\":7423},{\"ms\":847,\"http\":200,\"octets\":7423}]",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [],
+ "notes": [],
+ "verdict": "PASS"
+}

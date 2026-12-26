@@ -1,0 +1,189 @@
+{
+ "etape": "c20",
+ "taches": [
+  "APOD11",
+  "APOD12",
+  "APOD16"
+ ],
+ "sha_servi": "9f1a17487",
+ "date": "2026-12-26T19:01:41.085Z",
+ "jour_du_semis": "2026-12-26",
+ "profil": "rev_directeur",
+ "taille": "1440x900",
+ "gestes": [
+  {
+   "quoi": "chantier clôturé au départ",
+   "attendu": "cloture",
+   "lu": "cloture",
+   "ok": true
+  },
+  {
+   "quoi": "1. dialogue « Passer outre » avec l’effet",
+   "attendu": "/chantier clôturé .* sera modifié/i",
+   "lu": "Passer outre en tant que directeur ? | Chantier clôturé — champ gelé, non modifiable. Le chantier clôturé CHT-202612-0035 sera modifié — puissance installée (kWc) : 4.40 → 13.50. Le geste sera inscrit au journal d'activité. | Motif (facult",
+   "ok": true
+  },
+  {
+   "quoi": "1. « Annuler »",
+   "attendu": "clic",
+   "lu": "clic",
+   "ok": true
+  },
+  {
+   "quoi": "1. ni bandeau ni toast après « Annuler »",
+   "attendu": "aucun message",
+   "lu": "[]",
+   "ok": true
+  },
+  {
+   "quoi": "1. la saisie est gardée",
+   "attendu": "13.5",
+   "lu": "13.5",
+   "ok": true
+  },
+  {
+   "quoi": "1. rien au serveur",
+   "attendu": "4.40",
+   "lu": "4.40",
+   "ok": true
+  },
+  {
+   "quoi": "2. « Annuler le chantier »",
+   "attendu": "clic",
+   "lu": "clic",
+   "ok": true
+  },
+  {
+   "quoi": "2. dialogue « Passer outre »",
+   "attendu": "/Passer outre/i",
+   "lu": "Passer outre en tant que directeur ? | Ce chantier est CLÔTURÉ : seul un Directeur peut l'annuler. Le chantier clôturé CHT-202612-0035 sera annulé (ses réservations de stock libérées, ses intervention",
+   "ok": true
+  },
+  {
+   "quoi": "2. « Annuler »",
+   "attendu": "clic",
+   "lu": "clic",
+   "ok": true
+  },
+  {
+   "quoi": "2. aucun toast",
+   "attendu": "aucun message",
+   "lu": "[]",
+   "ok": true
+  },
+  {
+   "quoi": "2. le chantier n’a pas changé",
+   "attendu": "cloture, non annulé",
+   "lu": "[\"cloture\",false]",
+   "ok": true
+  },
+  {
+   "quoi": "3. B choisi, « Enregistrer le client »",
+   "attendu": "clic",
+   "lu": "clic",
+   "ok": true
+  },
+  {
+   "quoi": "3. le dialogue dit le client de A à B",
+   "attendu": "/Client : .* → .*/i",
+   "lu": "ifiable. Le chantier clôturé CHT-202612-0035 sera modifié — client : ZC Clôturé — test → ZC Client B — test . Le geste sera inscrit au journal d'activité. | Motif (facultatif) | Annuler | Passer outre",
+   "ok": true
+  },
+  {
+   "quoi": "3. « Passer outre »",
+   "attendu": "clic",
+   "lu": "clic",
+   "ok": true
+  },
+  {
+   "quoi": "3. après rechargement, la fiche est au nom de B",
+   "attendu": "ZC Client B — test",
+   "lu": "{\"serveur\":\"ZC Client B — test\",\"ecran\":true}",
+   "ok": true
+  },
+  {
+   "quoi": "3. retour au client A",
+   "attendu": "ZC Clôturé — test",
+   "lu": "{\"geste\":\"clic\",\"client\":\"ZC Clôturé — test\"}",
+   "ok": true
+  },
+  {
+   "quoi": "4. le dialogue commun dit la réouverture",
+   "attendu": "/chantier clôturé .* sera rouvert/i",
+   "lu": "hantier est CLÔTURÉ : seul un Directeur peut le rouvrir. Le chantier clôturé CHT-202612-0035 sera rouvert, alors que facturation, garantie et parc en aval le considèrent clos. Le geste sera inscrit au journal d'activité. | Motif (facultatif) | Annuler | Passer",
+   "ok": true
+  },
+  {
+   "quoi": "4. « Passer outre »",
+   "attendu": "clic",
+   "lu": "clic",
+   "ok": true
+  },
+  {
+   "quoi": "4. le chantier est rouvert",
+   "attendu": "receptionne",
+   "lu": "receptionne",
+   "ok": true
+  },
+  {
+   "quoi": "4. journal central : UNE ligne « Passe-outre du directeur » avec le motif",
+   "attendu": "une ligne nouvelle, avec « Reprise d’un coffret »",
+   "lu": "[\"rev_directeur · 2026-12-26T19:03:07.024597+00:00 · Passe-outre du directeur : Réouverture du chantier clôturé CHT-202612-0035 (motif de réouverture : Reprise d'un coffret) — motif : Reprise d'un coffret\"]",
+   "ok": true
+  },
+  {
+   "quoi": "4. fil du chantier : la réouverture et son motif",
+   "attendu": "une ligne avec « Reprise d’un coffret »",
+   "lu": "[\"Directeur · 2026-12-26T19:03 · Chantier CLÔTURÉ rouvert par un Directeur — motif : Reprise d'un coffret\",\"Directeur · 2026-12-26T19:03 · Pack de remise assemblé (pièces manquantes — voir le détail).\",\"Directeur · 2026-12-26T19:03 · Chantier réceptionné — système ajouté au parc installé.\",\"Directeur · 2026-12-26T19:03 · Statut : Clôturé → Réceptionné\"]",
+   "ok": true
+  },
+  {
+   "quoi": "remise : clôturé, client A",
+   "attendu": "cloture, ZC Clôturé — test",
+   "lu": "[\"cloture\",\"ZC Clôturé — test\"]",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [
+  "409 PATCH /api/django/installations/chantiers/102/ :: Chantier clôturé — champ gelé, non modifiable.",
+  "409 POST /api/django/installations/chantiers/102/annuler/ :: Ce chantier est CLÔTURÉ : seul un Directeur peut l'annuler.",
+  "409 PATCH /api/django/installations/chantiers/102/ :: Chantier clôturé — champ gelé, non modifiable.",
+  "409 PATCH /api/django/installations/chantiers/102/ :: Chantier clôturé — champ gelé, non modifiable.",
+  "409 PATCH /api/django/installations/chantiers/102/ :: Ce chantier est CLÔTURÉ : sa réouverture exige un motif explicite (`motif_reouverture`), journalisé à l'historique.",
+  "409 PATCH /api/django/installations/chantiers/102/ :: Ce chantier est CLÔTURÉ : seul un Directeur peut le rouvrir."
+ ],
+ "console_erreurs": [
+  "Failed to load resource: the server responded with a status of 409 (Conflict)",
+  "Failed to load resource: the server responded with a status of 409 (Conflict)",
+  "Failed to load resource: the server responded with a status of 409 (Conflict)",
+  "Failed to load resource: the server responded with a status of 409 (Conflict)",
+  "Failed to load resource: the server responded with a status of 409 (Conflict)",
+  "Failed to load resource: the server responded with a status of 409 (Conflict)"
+ ],
+ "captures": [
+  "c20-….png",
+  "c20-….png",
+  "c20-….png",
+  "c20-….png",
+  "c20-….png",
+  "c20-….png",
+  "c20-….png",
+  "c20-….png",
+  "c20-….png",
+  "c20-rev_directeur-1440-4-fil.png",
+  "c20-….png"
+ ],
+ "notes": [
+  "passe-outre hors écran : chantier refermé → HTTP 200"
+ ],
+ "verdict": "PASS",
+ "client_A": {
+  "id": 2665,
+  "nom": "ZC Clôturé — test"
+ },
+ "motif_demande": 1,
+ "reouverture": {
+  "statut": "choisi",
+  "motif_sur_la_fiche": 0
+ }
+}

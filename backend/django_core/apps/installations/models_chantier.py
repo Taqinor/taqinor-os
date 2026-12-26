@@ -266,6 +266,10 @@ class CommissioningRecord(models.Model):
     # ── Sécurité ──
     securite_coupure_ok = models.BooleanField(null=True, blank=True)
     securite_signalisation_ok = models.BooleanField(null=True, blank=True)
+    # ACHT1405 — constats faits avec le client à la réception ; hors du résultat
+    # calculé (``ESSAIS_RECETTE``) : vides, ils ne retiennent rien.
+    etancheite_toit_ok = models.BooleanField(null=True, blank=True)
+    production_vue_client_ok = models.BooleanField(null=True, blank=True)
     resultat = models.CharField(
         max_length=14, choices=Resultat.choices, default=Resultat.EN_COURS)
     observations = models.TextField(blank=True, null=True)
@@ -351,17 +355,14 @@ class CommissioningRecord(models.Model):
 
     @property
     def instrument(self):
-        """XFSM12 — instrument de mesure référencé (résolu par id, jamais un
-        import au niveau module — ``apps.outillage.models`` reste une lecture
-        locale à la fonction, cf. le patron déjà en place dans
-        ``field_services.py``). None si ``instrument_id`` est vide ou pointe
+        """XFSM12 — instrument de mesure référencé (résolu par id, par le
+        sélecteur de l'outillage). None si ``instrument_id`` est vide ou pointe
         vers un outil supprimé."""
         if not self.instrument_id:
             return None
-        from apps.outillage.models import Outillage
+        from apps.outillage.selectors import outil_de
         # ACHT44 — jamais l'outil d'une autre société (donnée héritée).
-        return Outillage.objects.filter(
-            pk=self.instrument_id, company_id=self.company_id).first()
+        return outil_de(self.company_id, self.instrument_id)
 
     @property
     def instrument_etalonnage_expire(self):

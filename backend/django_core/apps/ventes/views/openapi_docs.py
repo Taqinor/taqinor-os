@@ -1404,10 +1404,12 @@ FacturerVenteResponse = _ser('DevisFacturerVenteResponse', {
 FacturerVenteApercu = _ser('DevisFacturerVenteApercu', {
     'plan': _ser('DevisFacturerVentePlanLigne', {
         cle: s.CharField() for cle in (
-            'cle', 'libelle', 'unite', 'valeur', 'montant_ttc', 'statut')},
+            'cle', 'libelle', 'unite', 'valeur', 'montant_ttc', 'statut',
+            'nature')},
         many=True),
     'prochaine': _ser('DevisFacturerVenteProchaine', {
-        cle: s.CharField() for cle in ('cle', 'libelle', 'montant_ttc')},
+        cle: s.CharField() for cle in (
+            'cle', 'libelle', 'montant_ttc', 'nature')},
         allow_null=True),
     'acompte_propose': s.CharField(),
     'vente': FacturerVenteMontants,

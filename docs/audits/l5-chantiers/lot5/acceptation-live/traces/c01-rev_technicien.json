@@ -1,0 +1,92 @@
+{
+ "etape": "c01",
+ "taches": [
+  "ACHT1999"
+ ],
+ "sha_servi": "51fbb9b14",
+ "date": "2026-12-26T16:08:29.060Z",
+ "jour_du_semis": "2026-12-26",
+ "profil": "rev_technicien",
+ "taille": "1440x900",
+ "gestes": [
+  {
+   "quoi": "Technicien : la liste montre des chantiers",
+   "attendu": "au moins une carte",
+   "lu": "4 carte(s) ; 4 chantiers en cours | Tous | 4 | En retard | 0 | Matériel manquant | 1 | Prêts à poser | 0 | Mes chantiers | Par étape ",
+   "ok": true
+  },
+  {
+   "quoi": "Technicien : ni coût, ni marge, ni prix d'achat",
+   "attendu": "jamais /co[ûu]t pr[ée]vu|d[ée]pens[ée] à ce jour|marge|prix d'achat/i",
+   "lu": "absent",
+   "ok": true
+  },
+  {
+   "quoi": "Technicien : aucun montant sur la liste ni la fiche",
+   "attendu": "aucun « … DH »",
+   "lu": "{\"liste\":[],\"fiche\":[]}",
+   "ok": true
+  },
+  {
+   "quoi": "Technicien : le fil a ses pastilles",
+   "attendu": "au moins Matériel et Tout le détail",
+   "lu": "[\"Matériel | 6 / 6\",\"Photos | 6\",\"Documents | 2\",\"Plan de pose\",\"Tout le détail\"]",
+   "ok": true
+  },
+  {
+   "quoi": "Technicien : pastille « Matériel | 6 / 6 »",
+   "attendu": "onglet /^Mat[ée]riel/",
+   "lu": "Matériel",
+   "ok": true
+  },
+  {
+   "quoi": "Technicien : pastille « Photos | 6 »",
+   "attendu": "onglet /^Photos/",
+   "lu": "Photos",
+   "ok": true
+  },
+  {
+   "quoi": "Technicien : pastille « Documents | 2 »",
+   "attendu": "onglet /^Documents/",
+   "lu": "Documents & historique",
+   "ok": true
+  },
+  {
+   "quoi": "Technicien : pastille « Plan de pose »",
+   "attendu": "onglet /^Aper[cç]u/",
+   "lu": "Aperçu",
+   "ok": true
+  },
+  {
+   "quoi": "Technicien : pastille « Tout le détail »",
+   "attendu": "onglet /^Aper[cç]u/",
+   "lu": "Aperçu",
+   "ok": true
+  },
+  {
+   "quoi": "Technicien : #ch-ville présent",
+   "attendu": "1 champ",
+   "lu": "1",
+   "ok": true
+  },
+  {
+   "quoi": "Technicien : aucun refus réseau",
+   "attendu": "aucun 4xx/5xx",
+   "lu": "[]",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "c01-rev_technicien-1440-liste.png",
+  "c01-rev_technicien-1440-fiche.png",
+  "c01-rev_technicien-1440-detail.png"
+ ],
+ "notes": [],
+ "verdict": "PASS",
+ "argent_mot_pour_mot": {
+  "liste": [],
+  "fiche": []
+ }
+}

@@ -27,6 +27,8 @@ import {
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
 } from '../../ui'
 import { toast } from '../../ui/confirm'
+import VisiteExistanteAvertissement from '../../features/visites/VisiteExistanteAvertissement'
+import { messageVisiteExistante } from '../../features/visites/visiteExistante'
 
 // Sous ce seuil on n'interroge pas le serveur : une requête à une lettre
 // ramènerait un pan entier de l'annuaire — exactement ce que cet écran refuse.
@@ -89,6 +91,8 @@ export default function PlanifierVisitePage() {
   const [membres, setMembres] = useState([])
   const [creation, setCreation] = useState(false)
   const [erreurs, setErreurs] = useState({})
+  // D-CHL5-74 — `{lead, message}` : la phrase ne vaut que pour CE client.
+  const [existante, setExistante] = useState(null)
   const abort = useRef(null)
 
   // T4-X8-017 — seuls les comptes qui peuvent OUVRIR une visite (`visites_voir`).
@@ -133,18 +137,20 @@ export default function PlanifierVisitePage() {
   const resultatsAffiches = assezLong && !lead ? resultats : []
   const chercheAffiche = assezLong && !lead && cherche
 
-  const planifier = async () => {
+  const planifier = async (remplacer = false) => {
     if (!lead) return
     setCreation(true)
     setErreurs({})
+    setExistante(null)
     try {
       const corps = { lead: lead.id }
       if (datePrevue) corps.date_prevue = datePrevue
       if (commercial) corps.commercial = Number(commercial)
       if (heureDebut) corps.heure_debut = heureDebut
       if (duree !== '') corps.duree_minutes = Number(duree)
+      if (remplacer) corps.replanifier = true
       const res = await visitesApi.createVisite(corps)
-      toast.success('Visite planifiée.')
+      toast.success(remplacer ? 'Visite déplacée.' : 'Visite planifiée.')
       // AVIS28 — des conflits de créneau sont un AVERTISSEMENT : la visite est
       // créée dans tous les cas. On les dit en texte et on laisse ouvrir la visite.
       const avertissements = Array.isArray(res.data?.conflits) ? res.data.conflits : []
@@ -158,7 +164,9 @@ export default function PlanifierVisitePage() {
       // Erreurs SERVEUR sous le champ fautif (règle fondateur), jamais un
       // « non enregistré » générique.
       const data = err?.response?.data
-      if (data && typeof data === 'object') setErreurs(data)
+      const dejaPosee = messageVisiteExistante(err)
+      if (dejaPosee) setExistante({ lead: lead.id, message: dejaPosee })
+      else if (data && typeof data === 'object') setErreurs(data)
       else toast.error('Planification impossible.')
     } finally {
       setCreation(false)
@@ -315,6 +323,11 @@ export default function PlanifierVisitePage() {
           </div>
         </Etape>
 
+        <VisiteExistanteAvertissement
+          message={existante && existante.lead === lead?.id ? existante.message : ''}
+          disabled={creation} onRemplacer={() => planifier(true)}
+        />
+
         {conflits.length > 0 && (
           <div role="status" className="rounded-md border-2 border-warning p-3 text-sm" data-testid="visite-conflits">
             <p className="flex items-center gap-2 font-semibold">
@@ -335,7 +348,7 @@ export default function PlanifierVisitePage() {
 
         {/* AVIS333 — bouton à la taille de son libellé (w-fit) ; AVIS50 — ≥ 56 px, dit ce qui manque. */}
         {creee == null && (
-          <Button type="button" className="min-h-14 w-fit text-base" disabled={!peutCreer} onClick={planifier}>
+          <Button type="button" className="min-h-14 w-fit text-base" disabled={!peutCreer} onClick={() => planifier()}>
             {libelleAction}
           </Button>
         )}

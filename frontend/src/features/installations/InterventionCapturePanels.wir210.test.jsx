@@ -175,6 +175,19 @@ describe('ConsommationPanel — WIR210 hors-ligne (F11)', () => {
   })
 })
 
+describe('ConsommationPanel — panneaux comptés sur les numéros de série', () => {
+  it('la ligne dit 96 et d’où il vient, sans champ à remplir ; les autres articles se saisissent', async () => {
+    api.getConsommation.mockResolvedValue({ data: { ...CONSOMMATION, lignes: [
+      { ...CONSOMMATION.lignes[0], quantite_prevue: '216.00', quantite_utilisee: '96.00', variance: -120, origine_quantite: 'series' },
+      { ...CONSOMMATION.lignes[0], id: 6, designation: 'Câble solaire', origine_quantite: 'saisie' },
+    ] } })
+    render(<ConsommationPanel intervention={INTERVENTION} />)
+    expect(await screen.findByText('Utilisé : 96, compté sur les numéros de série relevés')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Utilisé : Panneau 450W')).toBeNull()
+    expect(screen.getByLabelText('Utilisé : Câble solaire')).toHaveValue(10)
+  })
+})
+
 describe('ConsommationPanel — chaque quantité tapée est gardée', () => {
   const DEUX = { ...CONSOMMATION, lignes: [CONSOMMATION.lignes[0], { ...CONSOMMATION.lignes[0], id: 6, designation: 'Kit fixation toiture', quantite_prevue: 6, quantite_utilisee: 6 }] }
   const taper = (champ, valeur) => { fireEvent.focus(champ); fireEvent.change(champ, { target: { value: valeur } }); fireEvent.blur(champ) }
@@ -226,6 +239,57 @@ describe('ConsommationPanel — chaque quantité tapée est gardée', () => {
     fireEvent.click(screen.getByRole('button', { name: /Réessayer/ }))
     await waitFor(() => expect(envoyees()).toEqual([[5, '60'], [5, '60']]))
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+  })
+
+  describe('tapée sans quitter le champ', () => {
+    const cacher = () => {
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+      fireEvent(document, new Event('visibilitychange'))
+    }
+    const recharger = () => {
+      const e = new Event('beforeunload', { cancelable: true })
+      fireEvent(window, e)
+      return e.defaultPrevented
+    }
+    const frapper = async (valeur) => {
+      serveurLent()
+      const vue = render(<ConsommationPanel intervention={INTERVENTION} />)
+      const champ = await screen.findByDisplayValue('6')
+      fireEvent.focus(champ)
+      fireEvent.change(champ, { target: { value: valeur } })
+      return { ...vue, champ }
+    }
+    afterEach(() => vi.restoreAllMocks())
+
+    it('Entrée l’enregistre, et la quitter ensuite n’envoie rien de plus', async () => {
+      const { champ } = await frapper('9')
+      fireEvent.keyDown(champ, { key: 'Enter' })
+      fireEvent.blur(champ)
+      await waitFor(() => expect(envoyees()).toEqual([[6, '9']]))
+      expect(recharger()).toBe(false)
+    })
+
+    it.each([
+      ['fermer le panneau', ({ unmount }) => unmount()],
+      ['passer à une autre application', cacher],
+    ])('%s l’enregistre', async (_, geste) => {
+      geste(await frapper('9'))
+      await waitFor(() => expect(envoyees()).toEqual([[6, '9']]))
+    })
+
+    it('recharger la page l’envoie et prévient ; sans saisie, rien', async () => {
+      await frapper('9')
+      expect(recharger()).toBe(true)
+      await waitFor(() => expect(envoyees()).toEqual([[6, '9']]))
+      expect(recharger()).toBe(false)
+    })
+
+    it.each([['même quantité', '6.00'], ['champ vidé', '']])('%s : fermer n’envoie rien', async (_, valeur) => {
+      const { unmount } = await frapper(valeur)
+      unmount()
+      await act(async () => {})
+      expect(envoyees()).toEqual([])
+    })
   })
 })
 

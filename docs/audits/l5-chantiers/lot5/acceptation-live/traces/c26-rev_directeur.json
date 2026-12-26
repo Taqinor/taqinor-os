@@ -1,0 +1,36 @@
+{
+ "etape": "c26",
+ "taches": [
+  "ACHT1920"
+ ],
+ "sha_servi": "7f532cdaf",
+ "date": "2026-12-26T17:35:41.520Z",
+ "jour_du_semis": "2026-12-26",
+ "profil": "rev_directeur",
+ "taille": "1440x900",
+ "gestes": [
+  {
+   "quoi": "/parametres/ lue par le Directeur",
+   "attendu": "200",
+   "lu": "{\"http\":200,\"commission\":[\"commission_mode\",\"commission_valeur\"],\"prix\":[\"remise_max_pct\",\"discount_approval_threshold\",\"prix_cible_kwc_defaut\",\"bande_prix_kwc_ci\",\"taux_horaire_sav\"]}",
+   "ok": true
+  },
+  {
+   "quoi": "/parametres/tarification/ lue par le Directeur",
+   "attendu": "200",
+   "lu": "{\"http\":200,\"commission\":[],\"prix\":[]}",
+   "ok": true
+  },
+  {
+   "quoi": "/parametres/config-export/ lue par le Directeur",
+   "attendu": "200",
+   "lu": "{\"http\":200,\"commission\":[],\"prix\":[\"remise_max_pct\",\"discount_approval_threshold\",\"prix_cible_kwc_defaut\"]}",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [],
+ "notes": [],
+ "verdict": "PASS"
+}

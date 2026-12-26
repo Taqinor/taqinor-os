@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import installationsApi from '../../../api/installationsApi'
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '../../../ui/Dialog'
 import SuiviClient from '../client/SuiviClient'
@@ -12,8 +12,8 @@ import SuiviClient from '../client/SuiviClient'
    (`SuiviClient`) : l'aperçu ne peut plus dire autre chose que le client. Le prochain
    passage vient de la même réponse (`prochain_passage`). */
 
-/* Les photos relues, lues par la SESSION de l'employé (le client n'a peut-être pas encore son lien) :
-   chaque adresse servie devient une image locale. Une photo illisible est comptée et dite en mots,
+/* ACHT1963 — les photos relues, lues dès l'ouverture à leur adresse signée (dix minutes ; le client n'a
+   peut-être pas encore son lien) : chacune devient une image locale, visible au-delà. Une photo illisible est comptée et dite en mots,
    jamais montrée cassée. `adresses` reçoit les images à libérer à la fermeture. */
 async function avecPhotos(suivi, adresses) {
   if (!Array.isArray(suivi?.nouvelles)) return { suivi, manquantes: 0 }
@@ -32,6 +32,8 @@ async function avecPhotos(suivi, adresses) {
 // Monté à l'ouverture (la fiche le rend quand on le demande) : chaque ouverture relit.
 export default function ApercuClient({ id, ouvert = true, onFermer }) {
   const [etat, setEtat] = useState({ statut: 'chargement', suivi: null })
+  // Ouvert sans `DialogTrigger` : à la fermeture, le focus revient à ce qui l'avait à l'ouverture (le bouton de la fiche).
+  const ouvreur = useRef(null)
 
   useEffect(() => {
     if (!ouvert) return undefined
@@ -50,7 +52,9 @@ export default function ApercuClient({ id, ouvert = true, onFermer }) {
 
   return (
     <Dialog open={ouvert} onOpenChange={(o) => { if (!o) onFermer?.() }}>
-      <DialogContent showClose={false} className="chantiers-v2 ch-apercu">
+      <DialogContent showClose={false} className="chantiers-v2 ch-apercu"
+        onOpenAutoFocus={() => { ouvreur.current = document.activeElement }}
+        onCloseAutoFocus={(e) => { e.preventDefault(); ouvreur.current?.focus?.() }}>
         <DialogTitle className="ch-apercu__entete">Ce que voit le client</DialogTitle>
         <DialogDescription className="ch-apercu__aide">
           Lecture seule : la page de suivi telle que le client la lit. Aucun prix n&apos;y figure.

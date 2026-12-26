@@ -31,6 +31,8 @@ from __future__ import annotations
 from contextlib import contextmanager
 from decimal import Decimal, ROUND_HALF_UP
 
+from core.formats_fr import formater_montant_court
+
 ZERO = Decimal('0')
 CENT = Decimal('0.01')
 #: Statuts d'une facture ÉMISE (numéro légal) : la seule comptée « facturée ».
@@ -688,16 +690,39 @@ def _gestes_vente(plan, actionnable, palier, ecrit=False) -> tuple:
     return prochaine, a_venir, peut
 
 
+def _sur_les_factures(factures):
+    """ « sur la facture X », « sur les factures X et Y », ou rien."""
+    if not factures:
+        return ''
+    noms = ' et '.join(f.reference for f in factures)
+    return f" sur {'la facture' if len(factures) == 1 else 'les factures'} {noms}"
+
+
 def _avoir_revision_a_confirmer(tete, plan):
-    """ATOT59 — avoir de révision à confirmer (VNT64) : max(0, ``prevu`` −
-    prix convenu) si une facture est émise et ``tete`` remplace une version
-    acceptée (lue seulement quand ``prevu`` dépasse)."""
-    ecart = plan['prevu'] - plan['prix_convenu_ttc']
-    if ecart <= 0 or not any(f.statut in STATUTS_EMIS
-                             for f, _r in plan['factures_parts']):
-        return ZERO
+    """ATOT59 — ``(avoir de révision à confirmer, phrase)`` (VNT64) : max(0,
+    ``prevu`` − prix convenu) si une facture est émise et ``tete`` remplace une
+    version acceptée (lue seulement quand ``prevu`` dépasse). APOD60 — sinon la
+    phrase nomme la ou les factures que l'avoir créditera ; l'avoir se confirme si le devis
+    nomme l'instantané de sa version acceptée (APOD41)."""
+    ecart = _q(plan['prevu'] - plan['prix_convenu_ttc'])
+    emises = [f for f, _r in plan['factures_parts'] if f.statut in STATUTS_EMIS]
+    if ecart <= 0 or not emises:
+        return ZERO, ''
+    from apps.ventes.domain.revision import factures_a_crediter
     from apps.ventes.selectors import predecesseurs_acceptes
-    return _q(ecart) if predecesseurs_acceptes(tete) else ZERO
+    if predecesseurs_acceptes(tete):
+        return ecart, (f'Avoir de révision de {formater_montant_court(ecart)} TTC à confirmer'
+                       f'{_sur_les_factures(factures_a_crediter(tete, ecart, emises))} : '
+                       'confirmez-le pour ramener la facturation au prix convenu.')
+    ecart = _q(plan['emis_net'] - plan['prix_convenu_ttc'])
+    if ecart <= 0:  # seul un brouillon dépasse : rien à créditer
+        return ZERO, ''
+    marque = (tete.etude_params or {}).get('modifie_apres_acceptation') or {}
+    visees = factures_a_crediter(tete, ecart, emises) or [max(emises, key=lambda f: f.pk)]
+    return ecart if marque.get('instantane') else ZERO, (
+        'Facturé au-delà du prix convenu de '
+        f'{formater_montant_court(ecart)} TTC : faites un avoir de correction '
+        f'{_sur_les_factures(visees).strip()}.')
 
 
 def etat_vente(devis, user=None) -> dict:
@@ -725,14 +750,11 @@ def _etat_vente(devis, palier, encaisse=False, ecrit=False,
     prochaine, a_venir, peut = _gestes_vente(plan, actionnable, palier, ecrit)
     brouillon = next((t for t in plan['tranches']
                       if t['statut'] == 'brouillon'), None)
-    avoir = _avoir_revision_a_confirmer(tete, plan) if (
-        actionnable and palier) else ZERO
+    avoir, a_corriger = _avoir_revision_a_confirmer(tete, plan) if (
+        actionnable and palier) else (ZERO, '')
     peut['confirmer_avoir_revision'] = avoir > 0 and encaisse  # ASEC91
-    raison = _raison_bloquee(devis, tete, revision, brouillon)
-    if avoir > 0:
-        raison = ' '.join(filter(None, [raison, (
-            f'Avoir de révision de {avoir:.2f} MAD TTC à confirmer : '
-            'confirmez-le pour ramener la facturation au prix convenu.')]))
+    raison = ' '.join(filter(None, [
+        _raison_bloquee(devis, tete, revision, brouillon), a_corriger]))
     return {
         **_montants_vente(plan),
         'factures': [_facture_etat(f, ids, palier, actionnable and encaisse,
@@ -795,6 +817,22 @@ def acomptes_des_ventes(rows) -> dict:
             montant = tranches[0]['montant_ttc'] if tranches else ZERO
             out[d.pk] = _txt(montant) if montant > 0 else None
     return out
+
+
+def prochaine_tranche_a_emettre(devis):
+    """``{cle, libelle, montant_ttc}`` (montant en TEXTE) de la première
+    tranche pas encore ÉMISE de la vente ; ``None`` s'il n'y en a plus, ou pour
+    une version remplacée. Un acompte en BROUILLON reste la prochaine échéance :
+    ``prochaines_echeances`` (:func:`etat_vente`) le saute, car elle liste les
+    tranches encore à CRÉER."""
+    tete, _revision = _tete_de_vente(chaine_vente(devis))
+    if tete.pk != devis.pk:
+        return None
+    return next(({'cle': t['cle'], 'libelle': t['libelle'],
+                  'montant_ttc': _txt(t['montant_ttc'])}
+                 for t in plan_facturation(tete)['tranches']
+                 if t['statut'] in ('a_faire', STATUT_BROUILLON)
+                 and t['montant_ttc'] > 0), None)
 
 
 # ── Le lot d'une liste de devis (VNT68) ──────────────────────────────────────

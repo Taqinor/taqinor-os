@@ -45,7 +45,9 @@ from rest_framework.response import Response
 from authentication.permissions import IsAnyRole
 from core import platform
 from core.recherche_fts import requete_prefixe, trigramme_disponible
-from core.texte_libre import TexteLu, sans_montant
+from core.texte_libre import (
+    extrait, lu_seulement_dans_un_montant, masque, sans_montant, sans_trouvailles_masquees,
+)
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers as drf_serializers
@@ -225,11 +227,11 @@ def _spec_ticket(co, q, user=None):
         fts, '-id')
     # P47-03 — le montant est masqué AVANT la coupe à 40 caractères : coupé
     # d'abord, « 900 DH » deviendrait « 900 D » et ne serait plus reconnu.
-    # ``TexteLu`` : déjà jugé (auteur compris), le passage final le laisse.
+    # ``extrait`` : déjà jugé (auteur compris), le passage final le laisse.
     return 'ticket', 'Tickets SAV', qs, lambda t: {
         'id': t.id, 'label': t.reference,
-        'sublabel': TexteLu((sans_montant(
-            t.description, user, t, 'description') or '')[:40])}
+        'sublabel': extrait(sans_montant(
+            t.description, user, t, 'description'), 40)}
 
 
 def _spec_bon_commande(co, q, user=None):
@@ -341,7 +343,8 @@ def _custom_record_groups(user, co, q):
         ).order_by('-date_creation')[:_CUSTOM_RECORD_SCAN_MAX]
         for record in qs:
             data = record.data or {}
-            if any(terme in str(v).lower() for v in data.values()):
+            if any(terme in str(sans_montant(str(v), user)).lower()
+                   for v in data.values()):
                 candidats.append(record)
         if not candidats:
             continue
@@ -573,6 +576,18 @@ _SEARCH_SPECS = [
 ]
 
 
+#: Par type de groupe, les textes SAISIS sur lesquels il se cherche : pour qui ne
+#: voit pas les montants, une ligne trouvée par un montant masqué ne sort pas.
+_TEXTES_SAISIS = {
+    'lead': ('nom', 'prenom', 'societe', 'ville'),
+    'client': ('nom', 'prenom'),
+    'ticket': ('reference', 'description'),
+    'contrat': ('client__nom', 'notes'),
+    'dossier': ('dossier_reference', 'dossier_operateur'),
+    'calepinage': ('titre', 'client__nom'),
+}
+
+
 _SEARCH_GLOBAL_SEARCH_REPONSE = inline_serializer('SearchGlobalSearchReponse', {
     'query': drf_serializers.JSONField(allow_null=True),
     'groups': drf_serializers.JSONField(allow_null=True),
@@ -638,6 +653,8 @@ def global_search(request):
         if cle not in cherchables or not _groupe_permis(request.user, cle):
             continue
         type_key, label_fr, qs, mapper = spec_builder(co, q, user=request.user)
+        qs = sans_trouvailles_masquees(
+            qs, [q], _TEXTES_SAISIS.get(type_key), request.user)
         add(type_key, label_fr, _dans_la_portee(cle, qs, request.user), mapper)
 
     # NTEXT35 — objets personnalisés : un groupe par objet actif, jamais un
@@ -720,10 +737,14 @@ def suggest(request):
     if len(q) < 2:
         return Response({'query': q, 'results': []})
     trigramme = trigramme_disponible()
+    reserve = masque(request.user)
     resultats = []
     for type_, qs, etiquette in _sources_suggest(request.user, co):
         for obj in _suggestions(qs, q, trigramme):
-            label, sublabel = etiquette(obj)
+            textes = etiquette(obj)
+            if reserve and lu_seulement_dans_un_montant([t for t in textes if t], q):
+                continue
+            label, sublabel = (sans_montant(t, request.user) for t in textes)
             score = getattr(obj, 'score_trgm', None)
             resultats.append({
                 'type': type_, 'id': obj.pk, 'label': label or '—',

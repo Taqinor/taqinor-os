@@ -1,0 +1,105 @@
+{
+ "etape": "c16",
+ "taches": [
+  "ACHT1929",
+  "ACHT1970",
+  "ACHT1982"
+ ],
+ "sha_servi": "51fbb9b14",
+ "date": "2026-12-26T16:34:37.421Z",
+ "jour_du_semis": "2026-12-26",
+ "profil": "rev_responsable",
+ "taille": "1440x900",
+ "gestes": [
+  {
+   "quoi": "fiche : le dossier en mots, une phrase",
+   "attendu": "/Dossier réseau \\(loi 82-21\\) \\| à déposer/",
+   "lu": " 4 | Acompte reçu | en attente | Matériel complet | 1 / 1 | Dossier réseau (loi 82-21) | à déposer | Date et équipe | en attente | L'argent | Vendu | 5 300 DH | Encaissé | 0 DH | Reste | 5 300 DH | Prochaine échéance : 30 % d'acompte, à facturer. | ZC Dossier ",
+   "ok": true
+  },
+  {
+   "quoi": "fiche : jamais « Dossier requis non approuvé »",
+   "attendu": "jamais /Dossier requis|requis non approuv/i",
+   "lu": "absent",
+   "ok": true
+  },
+  {
+   "quoi": "fiche « En cours », Responsable : seulement les étapes voisines",
+   "attendu": "En cours, Planifié ou Installé, rien d’autre",
+   "lu": "[\"Planifié\",\"En cours\",\"Installé\"]",
+   "ok": true
+  },
+  {
+   "quoi": "« Installé » choisi",
+   "attendu": "choisi",
+   "lu": "choisi",
+   "ok": true
+  },
+  {
+   "quoi": "« Mettre à jour »",
+   "attendu": "clic",
+   "lu": "clic",
+   "ok": true
+  },
+  {
+   "quoi": "Responsable, étape refusée : titre du refus",
+   "attendu": "un bandeau « Cette étape est bloquée »",
+   "lu": "[\"Cette étape est bloquée : | • Passage de Planifié à Installé refusé : un pas à la fois.\"]",
+   "ok": true
+  },
+  {
+   "quoi": "la raison dans ce bandeau, en français et une fois",
+   "attendu": "« … refusé : un pas à la fois. »",
+   "lu": "[\"Cette étape est bloquée : | • Passage de Planifié à Installé refusé : un pas à la fois.\"]",
+   "ok": true
+  },
+  {
+   "quoi": "jamais « gate » à l’écran",
+   "attendu": "jamais /\\bgate/i",
+   "lu": "absent",
+   "ok": true
+  },
+  {
+   "quoi": "aucun « Passer outre »",
+   "attendu": "0",
+   "lu": "0",
+   "ok": true
+  },
+  {
+   "quoi": "le chantier n’a pas bougé",
+   "attendu": "planifie",
+   "lu": "planifie",
+   "ok": true
+  },
+  {
+   "quoi": "Matériel : « Dossier réseau (loi 82-21) à déposer », une fois",
+   "attendu": "une ligne, une phrase",
+   "lu": "[\"date | à fixer | ZC Dossier — test — Casablanca | équipe à choisir | Complet, attend l'acompte | Dossier réseau (loi 82-21) à déposer | 1 / 1 | articles | Complet\"]",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [
+  "409 PATCH /api/django/installations/chantiers/113/ :: Passage de Planifié à Installé refusé : un pas à la fois."
+ ],
+ "console_erreurs": [
+  "Failed to load resource: the server responded with a status of 409 (Conflict)"
+ ],
+ "captures": [
+  "c16-….png",
+  "c16-….png"
+ ],
+ "notes": [
+  "le chantier recule d’un pas pendant que la fiche est ouverte (route) → HTTP 200"
+ ],
+ "verdict": "PASS",
+ "geste": {
+  "g": "choisi",
+  "m": "clic",
+  "alerte": [
+   "Cette étape est bloquée : | • Passage de Planifié à Installé refusé : un pas à la fois."
+  ],
+  "rouges": [
+   "Cette étape est bloquée : | • Passage de Planifié à Installé refusé : un pas à la fois."
+  ]
+ }
+}

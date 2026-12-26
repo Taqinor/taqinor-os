@@ -1,0 +1,41 @@
+{
+ "sha": "2e119acc5dfbcd75b0bbd7d5e18db536709d49f5",
+ "date": "2026-12-26",
+ "groupe": "ACHT",
+ "verdict": "PASS",
+ "couvre": [
+  "ACHT1402",
+  "ACHT1406",
+  "ACHT1408",
+  "ACHT2015"
+ ],
+ "couvre_avec_ecart": [],
+ "etapes": [
+  {
+   "id": "fid7",
+   "taches": [
+    "ACHT1402",
+    "ACHT1406",
+    "ACHT1408",
+    "ACHT2015"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot5/verdicts/fid7.md",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Rejeu en direct par un relecteur neuf (opus) sur la pile de revue ; verdict et preuve dans le rapport."
+  }
+ ]
+}

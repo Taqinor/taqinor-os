@@ -180,7 +180,7 @@ def numbering_config(company, key):
             'period': period}
 
 
-def create_numbered(model, company, key, save_fn):
+def create_numbered(model, company, key, save_fn, *, monotonic=False):
     """Crée une pièce numérotée selon la config (D3) du type `key`.
 
     Centralise la résolution préfixe + largeur + période et délègue à
@@ -190,8 +190,8 @@ def create_numbered(model, company, key, save_fn):
     from apps.ventes.utils.references import create_with_reference
     cfg = numbering_config(company, key)
     return create_with_reference(
-        model, cfg['prefix'], company, save_fn,
-        padding=cfg['padding'], period=cfg['period'])
+        model, cfg['prefix'], company, save_fn, padding=cfg['padding'],
+        period=cfg['period'], monotonic=monotonic)
 
 
 def create_provisoire(save_fn):
@@ -209,9 +209,9 @@ def numeroter_a_l_emission(document, key='facture'):
     """ATOT27 (D-ATOT-5) — attribue le numéro LÉGAL au moment de l'émission.
 
     Seule une référence provisoire est numérotée : la série configurée
-    (``numbering_config``) reçoit le plus-haut-utilisé + 1, savepoint +
-    retry sur course (``create_numbered``) — l'ordre des numéros est donc
-    l'ordre d'émission, sans trou ni réutilisation. Une facture déjà
+    (``numbering_config``) reçoit le numéro suivant d'un compteur qui ne
+    recule jamais (APOD36, ``monotonic``) — l'ordre des numéros est l'ordre
+    d'émission ; un numéro supprimé laisse un trou. Une facture déjà
     numérotée (réémise après « remettre en brouillon », brouillon antérieur
     à ATOT27) garde son numéro : jamais de renumérotation. Renvoie ``True``
     si un numéro a été posé."""
@@ -225,7 +225,7 @@ def numeroter_a_l_emission(document, key='facture'):
         document.reference = reference
         return document
 
-    create_numbered(modele, document.company, key, _poser)
+    create_numbered(modele, document.company, key, _poser, monotonic=True)
     return True
 
 

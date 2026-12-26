@@ -163,6 +163,28 @@ def pose_lancee_pour_acte(installation):
         statut in ordre and ordre.index(statut) >= ordre.index(Installation.Statut.EN_COURS))
 
 
+def constats_pour_acte(installation):
+    """D-CHL5-83 — ``(étanchéité, production visible)`` : les deux constats faits
+    avec le client, tels que la recette les porte ; ``None`` = pas constaté."""
+    from .models import CommissioningRecord
+    return (CommissioningRecord.objects.filter(installation=installation)
+            .values_list('etancheite_toit_ok', 'production_vue_client_ok').first()
+            or (None, None))
+
+
+#: D-CHL5-83 — constats faits avec le client ; vides, ils ne s'impriment pas.
+_CONSTATS_PV = (
+    ('etancheite_toit_ok', 'Étanchéité des passages de toit'),
+    ('production_vue_client_ok', 'Production visible par le client'),
+)
+
+
+def constats_du_pv(record):
+    """Les constats FAITS avec le client, en lignes ``{libelle, ok}`` du PV."""
+    return [{'libelle': libelle, 'ok': getattr(record, champ)}
+            for champ, libelle in _CONSTATS_PV if getattr(record, champ) is not None]
+
+
 def reserves_pour_acte(installation):
     """``(lignes, datees)`` — les réserves OUVERTES du chantier telles qu'un
     acte les imprime (procès-verbal de réception), de la plus ancienne à la

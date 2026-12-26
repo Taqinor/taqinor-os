@@ -5,6 +5,8 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { Provider } from 'react-redux'
+import { configureStore } from '@reduxjs/toolkit'
 import { documentContrat } from '../../../test/fixtures/contractSamples.js'
 
 const CONTRAT = documentContrat('ventes', 'devis_facturer')
@@ -47,7 +49,7 @@ function apercuNeuf() {
   const a = clone(CONTRAT.apercu_get.reponse_200)
   a.plan[0] = { ...a.plan[0], statut: 'a_faire' }
   a.plan[1] = { ...a.plan[1], statut: 'a_faire' }
-  a.prochaine = { cle: 'acompte', libelle: 'Acompte', montant_ttc: a.plan[0].montant_ttc }
+  a.prochaine = { cle: 'acompte', libelle: 'Acompte', montant_ttc: a.plan[0].montant_ttc, nature: 'acompte' }
   a.vente = {
     prix_convenu_ttc: '49000.00', emis_ttc: '0.00', brouillons_ttc: '0.00', paye_ttc: '0.00',
     reste_a_facturer_ttc: '49000.00', reste_a_payer_ttc: '49000.00',
@@ -163,7 +165,7 @@ describe('FacturerVenteDialog (VNT45)', () => {
   it('onglet Solde ouvert seulement quand le solde est la prochaine tranche', async () => {
     const a = apercuNeuf()
     a.plan = a.plan.map((t) => (t.cle === 'solde' ? t : { ...t, statut: 'emise' }))
-    a.prochaine = { cle: 'solde', libelle: 'Solde', montant_ttc: '14400.00' }
+    a.prochaine = { cle: 'solde', libelle: 'Solde', montant_ttc: '14400.00', nature: 'solde' }
     ventesApi.apercuFacturerVente.mockResolvedValue({ data: a })
     const user = userEvent.setup()
     monter()
@@ -180,11 +182,11 @@ describe('FacturerVenteDialog (VNT45)', () => {
   it('acompte automatique encore en brouillon ⇒ onglet Acompte actif, « Créer » poste nature acompte', async () => {
     const a = apercuNeuf()
     a.plan = [
-      { cle: 'acompte', libelle: 'Acompte', statut: 'brouillon', montant_ttc: '14700.00' },
-      { cle: 'intermediaire', libelle: 'Livraison du matériel', statut: 'a_faire', montant_ttc: '29400.00' },
-      { cle: 'solde', libelle: 'Solde', statut: 'a_faire', montant_ttc: '4900.00' },
+      { cle: 'acompte', libelle: 'Acompte', statut: 'brouillon', montant_ttc: '14700.00', nature: 'acompte' },
+      { cle: 'materiel', libelle: 'Livraison du matériel', statut: 'a_faire', montant_ttc: '29400.00', nature: 'intermediaire' },
+      { cle: 'solde', libelle: 'Solde', statut: 'a_faire', montant_ttc: '4900.00', nature: 'solde' },
     ]
-    a.prochaine = { cle: 'intermediaire', libelle: 'Livraison du matériel', montant_ttc: '29400.00' }
+    a.prochaine = { cle: 'materiel', libelle: 'Livraison du matériel', montant_ttc: '29400.00', nature: 'intermediaire' }
     ventesApi.apercuFacturerVente.mockResolvedValue({ data: a })
     const user = userEvent.setup()
     monter()
@@ -193,6 +195,23 @@ describe('FacturerVenteDialog (VNT45)', () => {
     await user.click(screen.getByRole('button', { name: 'Créer la facture' }))
     await waitFor(() => expect(ventesApi.facturerVente).toHaveBeenCalled())
     expect(ventesApi.facturerVente.mock.calls[0][1].nature).toBe('acompte')
+  })
+
+  it('acompte émis : la tranche annoncée se facture ici, « Totalité » se ferme', async () => {
+    const a = clone(CONTRAT.apercu_get.reponse_200)
+    a.plan[1].statut = 'a_faire'
+    a.vente.brouillons_ttc = '0.00'
+    ventesApi.apercuFacturerVente.mockResolvedValue({ data: a })
+    const user = userEvent.setup()
+    monter()
+    await attendreApercu()
+    expect(screen.getByRole('tab', { name: 'Livraison du matériel' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'Totalité' }).disabled).toBe(true)
+    await user.click(screen.getByRole('button', { name: 'Créer la facture' }))
+    await waitFor(() => expect(ventesApi.facturerVente).toHaveBeenCalled())
+    expect(ventesApi.facturerVente.mock.calls[0][1]).toEqual({
+      nature: 'intermediaire', cle_attendue: 'materiel', emettre: true,
+    })
   })
 
   it("Solde fermé tant que la prochaine tranche n'est pas le solde", async () => {
@@ -241,6 +260,42 @@ describe('FacturerVenteDialog (VNT45)', () => {
     await user.click(screen.getByRole('button', { name: 'Émettre le brouillon' }))
     await waitFor(() => expect(ventesApi.emettreFacture).toHaveBeenCalledWith(117))
     await waitFor(() => expect(ventesApi.apercuFacturerVente).toHaveBeenCalledTimes(2))
+  })
+
+  // Sortie de lot 5, D5 — Admin Ventes : « Émettre tout de suite » était coché d'office, « Créer » répondait 403.
+  const monterAvec = (permissions) => {
+    const auth = { user: { portee: 'interne' }, role: 'responsable', role_nom: 'Admin Ventes', permissions }
+    return render(
+      <Provider store={configureStore({ reducer: { auth: (s = auth) => s } })}>
+        <FacturerVenteDialog devis={DEVIS} onOpenChange={() => {}} />
+      </Provider>)
+  }
+
+  it("sans le droit d'encaissement : options éteintes, raison dite, le brouillon se crée", async () => {
+    const user = userEvent.setup()
+    monterAvec(['ventes_voir', 'ventes_creer'])
+    await attendreApercu()
+    for (const name of ['Émettre tout de suite', 'Déjà payé']) {
+      const option = screen.getByRole('switch', { name })
+      expect(option.getAttribute('aria-checked')).toBe('false')
+      expect(option.disabled).toBe(true)
+      expect(document.getElementById(option.getAttribute('aria-describedby')).textContent)
+        .toContain("droit d'encaissement")
+    }
+    await user.click(screen.getByRole('button', { name: 'Créer la facture' }))
+    await waitFor(() => expect(ventesApi.facturerVente).toHaveBeenCalled())
+    const corps = ventesApi.facturerVente.mock.calls[0][1]
+    expect(corps.emettre).toBe(false)
+    expect(corps).not.toHaveProperty('paiements')
+  })
+
+  it("avec le droit d'encaissement : émission cochée d'office, aucune raison affichée", async () => {
+    monterAvec(['ventes_voir', 'encaisser'])
+    await attendreApercu()
+    const option = screen.getByRole('switch', { name: 'Émettre tout de suite' })
+    expect(option.getAttribute('aria-checked')).toBe('true')
+    expect(option.disabled).toBe(false)
+    expect(screen.queryByText(/droit d'encaissement/)).toBeNull()
   })
 
   it('brouillons_a_remplacer : confirmation listant les brouillons puis remplacer_brouillons', async () => {
@@ -373,9 +428,17 @@ describe('ATOT60 — avoir de révision à confirmer', () => {
     const reponse = documentContrat('ventes', 'devis_confirmer_avoir_revision').reponse_200
     ventesApi.confirmerAvoirRevision.mockResolvedValue({ data: reponse })
     const { vente, onRafraichir } = await monterPanneau('exemple_avoir_a_confirmer')
-    expect(screen.getByText(vente.raison_bloquee)).toBeInTheDocument()
+    // Le serveur écrit le montant avec des espaces insécables (U+202F, U+00A0) : on compare la phrase telle
+    // que servie, sans la réduction d'espaces de Testing Library (elle ne réduit que le texte du DOM).
+    expect(screen.getByText(vente.raison_bloquee, { normalizer: (t) => t })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Confirmer l.avoir/ }))
-    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Confirmer' }))
+    // La boîte dit le montant et la facture ; la réussite nomme l'avoir émis.
+    const boite = await screen.findByRole('alertdialog')
+    expect(boite).toHaveTextContent('4 900 DH TTC')
+    expect(boite).toHaveTextContent('sur la facture FAC-202610-0007')
+    await user.click(within(boite).getByRole('button', { name: 'Confirmer' }))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(
+      expect.stringMatching(/AV-202611-0004.*FAC-202610-0012/)))
     await waitFor(() => expect(onRafraichir).toHaveBeenCalledTimes(1))
     expect(ventesApi.confirmerAvoirRevision).toHaveBeenCalledTimes(1)
     expect(ventesApi.confirmerAvoirRevision).toHaveBeenCalledWith(DEVIS.id)

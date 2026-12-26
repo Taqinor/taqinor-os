@@ -1,0 +1,117 @@
+{
+ "etape": "c15",
+ "taches": [
+  "ACHT1931",
+  "ACHT1935"
+ ],
+ "sha_servi": "51fbb9b14",
+ "date": "2026-12-26T16:30:22.418Z",
+ "jour_du_semis": "2026-12-26",
+ "profil": "rev_directeur",
+ "taille": "1440x900",
+ "gestes": [
+  {
+   "quoi": "Directeur : dialogue « Passer outre » avec la raison",
+   "attendu": "/Passer outre/i",
+   "lu": "Passer outre en tant que directeur ? | Pose refusée le 01/01/2027 : Équipe Hamza indisponible : Équipe Hamza en formation. La pose sera placée ce jour-là malgré cette absence ; ce sera inscrit au jour",
+   "ok": true
+  },
+  {
+   "quoi": "la raison nomme l’équipe",
+   "attendu": "/Hamza/",
+   "lu": " tant que directeur ? | Pose refusée le 01/01/2027 : Équipe Hamza indisponible : Équipe Hamza en formation. La pose sera placée ce jour-là malgré cette absence ; ce sera inscrit au journal. | Motif (facultatif) | Annuler | Passer outre",
+   "ok": true
+  },
+  {
+   "quoi": "titre du dialogue dégagé du haut (1440×900)",
+   "attendu": "haut >= 8, rien par-dessus",
+   "lu": "{\"titre\":\"Passer outre en tant que directeur ?\",\"haut\":318,\"visible\":true}",
+   "ok": true
+  },
+  {
+   "quoi": "titre du dialogue dégagé du haut (390×844)",
+   "attendu": "haut >= 8, rien par-dessus",
+   "lu": "{\"titre\":\"Passer outre en tant que directeur ?\",\"haut\":256,\"visible\":true}",
+   "ok": true
+  },
+  {
+   "quoi": "« Annuler » ne change rien",
+   "attendu": "2026-12-28 / fiche 2026-12-28",
+   "lu": "2026-12-28 / fiche 2026-12-28",
+   "ok": true
+  },
+  {
+   "quoi": "confirmé : la pose est au nouveau jour",
+   "attendu": "2027-01-01",
+   "lu": "2027-01-01 / fiche 2027-01-01",
+   "ok": true
+  },
+  {
+   "quoi": "UNE ligne au journal central : le passe-outre, l’équipe et le motif",
+   "attendu": "une ligne nouvelle « Passe-outre du directeur … Équipe Hamza … motif : Essai : équipe rappelée »",
+   "lu": "[\"rev_directeur · 2026-12-26T16:31:02.795671+00:00 · Passe-outre du directeur : Pose placée le 01/01/2027 malgré une absence déclarée (Équipe Hamza indisponible : Équipe Hamza en formation) — motif : Essai : équipe rappelée\"]",
+   "ok": true
+  },
+  {
+   "quoi": "remise : fin de pose du 70",
+   "attendu": "2026-12-29",
+   "lu": "2026-12-29",
+   "ok": true
+  },
+  {
+   "quoi": "remise : pose du 70 à sa date",
+   "attendu": "2026-12-28 / fiche 2026-12-28",
+   "lu": "2026-12-28 / fiche 2026-12-28",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [
+  "409 POST /api/django/reporting/calendar/reschedule/ :: Pose refusée le 01/01/2027 : Équipe Hamza indisponible : Équipe Hamza en formation.",
+  "409 POST /api/django/reporting/calendar/reschedule/ :: Pose refusée le 01/01/2027 : Équipe Hamza indisponible : Équipe Hamza en formation."
+ ],
+ "console_erreurs": [
+  "Failed to load resource: the server responded with a status of 409 (Conflict)",
+  "Failed to load resource: the server responded with a status of 409 (Conflict)"
+ ],
+ "captures": [
+  "c15-….png",
+  "c15-….png",
+  "c15-….png",
+  "c15-….png",
+  "c15-….png"
+ ],
+ "notes": [
+  "après « Annuler », message rouge à l’écran : aucun (non exigé par la tâche)",
+  "préparation : absence retirée → HTTP 204",
+  "préparation : pose du 70 remise au 28/12/2026 → HTTP 200",
+  "préparation : fin de pose du 70 remise au 29/12/2026 → HTTP 200",
+  "un chantier 70 replanifié peut garder sa ligne au journal : c’est voulu"
+ ],
+ "verdict": "PASS",
+ "deplacements_envoyes": [
+  {
+   "type": "pose",
+   "id": 70,
+   "date": "2027-01-01",
+   "sort": "envoye"
+  },
+  {
+   "type": "pose",
+   "id": 70,
+   "date": "2027-01-01",
+   "sort": "envoye"
+  },
+  {
+   "type": "pose",
+   "id": 70,
+   "date": "2027-01-01",
+   "sort": "envoye"
+  }
+ ],
+ "fil_du_chantier": [
+  "Directeur · 2026-12-26T16:31 · Date de pose prévue : 2026-12-28 → 2027-01-01",
+  "Directeur · 2026-12-26T16:31 · Fin de pose prévue le 29 déc. effacée : la pose est déplacée au 1 janv..",
+  "Nadia Berrada · 2026-12-26T16:05 · Pluie annoncée mardi : prévoir une bâche pour les panneaux.",
+  "Nadia Berrada · 2026-12-26T16:05 · Date à fixer"
+ ]
+}

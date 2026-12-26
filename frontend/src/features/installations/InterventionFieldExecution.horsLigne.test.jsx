@@ -204,6 +204,42 @@ describe('Réseau tombé, puis revenu', () => {
       expect(await screen.findByText('Harnais, Ligne de vie et 2 autres')).toBeInTheDocument()
     })
 
+    it('Sécurité : les consignes du catalogue par leur mot du métier (maquette), jamais leur phrase', async () => {
+      api.getSafety.mockResolvedValue({ data: { signe: true, items: [
+        ['epi_portes', 'EPI portés (casque, gants, chaussures, harnais si hauteur)'], ['consignation_electrique', 'Consignation électrique effectuée (VAT)'],
+        ['zone_securisee', 'Zone de travail balisée et sécurisée'],
+      ].map(([cle, libelle]) => ({ cle, libelle, coche: true })) } })
+      toit(ARRET)
+      expect(await screen.findByText('EPI, consignation, balisage')).toBeInTheDocument()
+    })
+
+    it.each([
+      ['panneaux', [['Panneau mono 550W', 216]]],
+      ['panneaux et onduleurs', [['Panneau mono 550W', 216], ['Onduleur 100 kW', 2]]],
+      ['appareils', [['Panneau mono 550W', 10], ['Batterie 5 kWh', 1]]],
+      ['appareils', []],
+    ])('Numéros de série : « %s » selon ce que le total compte', async (mot, produits) => {
+      api.getSerialsAttendus.mockResolvedValue({ data: { produits: produits.map(([designation, attendu]) => ({ designation, attendu })) } })
+      const { container } = toit({ ...ARRET, series: { jour: 0, faits: 96, total: 216 } })
+      await screen.findByText('Rails posés')
+      await waitFor(() => expect(container.querySelector('[data-compteur="series"] > span > span').textContent).toBe(`96 / 216 ${mot}`))
+    })
+
+    it('hors réseau, ni photo gardée ni case cochée n’ouvrent de message : la tuile et « à envoyer » le disent', async () => {
+      const dire = vi.spyOn(toast, 'success')
+      const { container } = toit(ARRET)
+      const caseRails = await screen.findByRole('checkbox', { name: /Rails posés/ })
+      await userEvent.click(await screen.findByRole('button', { name: /^Rails/ }))
+      coupure()
+      await userEvent.upload(container.querySelector('footer input[type=file]'), photo())
+      await waitFor(() => expect(container.querySelector('.ch-toit__tuile')).toHaveAttribute('data-attente'))
+      await userEvent.click(caseRails)
+      await waitFor(async () => expect(await fieldOutbox.pending()).toHaveLength(1))
+      expect(await screen.findByText(/2 à envoyer/)).toBeInTheDocument()
+      expect(dire).not.toHaveBeenCalled()
+      dire.mockRestore()
+    })
+
     it('Trajet : l’heure seule pour un fait du jour, et le geste fait se dit fait', async () => {
       const depart = new Date().toISOString()
       toit({ ...ARRET, arrivee_site_le: null, depart_depot_le: depart })
@@ -460,6 +496,15 @@ describe('Envois, images et gestes refusés', () => {
       await screen.findByRole('button', { name: 'Prendre la photo suivante' })
       expect(dore()).toBeDisabled()
       expect(dore()).toHaveAccessibleDescription('Photo possible une fois l’arrivée notée.')
+    })
+
+    it('le bouton photo fermé se voit fermé : ni fond doré, ni ombre d’action', () => {
+      const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'styles', 'chantiers', '68-sur-le-toit.css'), 'utf8')
+      const ferme = css.split('}').find((r) => r.split('{')[0].trim().endsWith('.chantiers-v2.ch-toit .ch-toit__or:disabled')) ?? ''
+      expect(ferme).toContain('background: var(--ch-surface-2)')
+      expect(ferme).toContain('color: var(--ch-texte-2)')
+      expect(ferme).toContain('box-shadow: inset 0 0 0 1px var(--ch-filet)')
+      expect(ferme).toContain('cursor: not-allowed')
     })
 
     it('G7 — sécurité non signée : fermé ; sécurité non lue (réseau) : ouvert', async () => {
@@ -805,5 +850,108 @@ describe('Rafale — chaque photo à son emplacement', () => {
       await waitFor(() => expect(api.ajouterPhoto).toHaveBeenCalledTimes(2))
       expect(api.ajouterPhoto.mock.calls.map((c) => c[2])).toEqual(['rails', 'coffret'])
     })
+  })
+})
+
+// Sortie de lot 5, D2 — après le check-in, « Sur le toit » taisait le chargement non confirmé que « Ma journée » dit.
+describe('Sur le toit — arrivée déclarée, chargement pas confirmé', () => {
+  const arret = (plus) => ({
+    ...exempleContrat('installations', 'ma_tournee_journee').stops[0], id: 77, installation: 40, statut: 'a_preparer',
+    arrivee_site_le: new Date().toISOString(), retour_depot_le: null, preparation_confirmee: false, ...plus,
+  })
+  const monter = async (plus) => {
+    render(<MemoryRouter><SurLeToit intervention={arret(plus)} /></MemoryRouter>)
+    await screen.findByText(/sur 5 aujourd'hui/)
+  }
+  beforeEach(() => {
+    reseau.mockReturnValue(true)
+    api.getPhotos.mockResolvedValue({ data: { autres: [], obligatoires_manquants: [], groupes: {} } })
+    api.getSafety.mockResolvedValue({ data: { signe: true, items: [] } })
+    api.getChecklist.mockResolvedValue({ data: { items: [] } })
+    api.getSerialsAttendus.mockResolvedValue({ data: [] })
+    api.getPreparation?.mockResolvedValue({ data: { completion: 0, materiel: [], outils: [] } })
+  })
+
+  it('le rappel de Ma journée est dit, et son geste ouvre la préparation', async () => {
+    await monter()
+    expect(screen.getByText(/^Arrivée déclarée à .*« À préparer » : le chargement n.est pas confirmé\.$/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmer le chargement' }))
+    expect(await screen.findByText('Tout le détail')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Préparation', pressed: true })).toBeInTheDocument()
+  })
+
+  it.each([
+    ['chargement confirmé', { preparation_confirmee: true }],
+    ['statut déjà « sur site »', { statut: 'sur_site' }],
+  ])('%s : rien à rappeler', async (_cas, plus) => {
+    await monter(plus)
+    expect(screen.queryByText(/chargement n.est pas confirmé/)).toBeNull()
+  })
+
+  it('sans le droit de confirmer : prévenir le responsable, sans bouton', async () => {
+    await monter({ ecritures: { confirmer_charge: false } })
+    expect(screen.getByText(/pas confirmé\. Prévenez votre responsable\.$/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Confirmer le chargement' })).toBeNull()
+  })
+})
+
+describe('D-CHL5-75 — aucune photo de chantier avant la sécurité signée', () => {
+  const PHRASE = 'Photo possible une fois la sécurité signée.'
+  const consignes = (signe) => ({ data: { signe, items: [{ cle: 'epi', libelle: 'EPI portés', coche: true }] } })
+  const monter = (ui) => render(<MemoryRouter>{ui}</MemoryRouter>)
+  const gestes = () => [/Photo$/, /Rafale$/, /Caméra$/].map((name) => screen.getByRole('button', { name }))
+
+  beforeEach(() => {
+    reseau.mockReturnValue(true)
+    api.getPhotos.mockResolvedValue({ data: { autres: [], obligatoires_manquants: [],
+      groupes: { pendant: [{ cle: 'rails', libelle: 'Rails', obligatoire: false, photos: [] }] } } })
+    api.getSafety.mockResolvedValue(consignes(false))
+    for (const nom of ['getSerials', 'getSerialsAttendus']) api[nom].mockResolvedValue({ data: [] })
+  })
+
+  it('photos de l’équipe : les trois prises attendent et disent pourquoi', async () => {
+    monter(<PhotosPanel intervention={{ id: 77 }} terrain />)
+    expect(await screen.findByText(PHRASE)).toBeInTheDocument()
+    for (const geste of gestes()) expect(geste).toBeDisabled()
+  })
+
+  it('la signature, posée dans le panneau d’à côté, libère la photo sans quitter l’écran', async () => {
+    api.signerSafety.mockImplementation(async () => { api.getSafety.mockResolvedValue(consignes(true)); return { data: {} } })
+    monter(<><SafetyPanel intervention={{ id: 77 }} /><PhotosPanel intervention={{ id: 77 }} terrain /></>)
+    await screen.findByText(PHRASE)
+    await userEvent.click(await screen.findByRole('button', { name: 'Signer les consignes' }))
+    await waitFor(() => expect(screen.queryByText(PHRASE)).not.toBeInTheDocument())
+    for (const geste of gestes()) expect(geste).toBeEnabled()
+  })
+
+  it('sans réseau et sans consignes gardées, la photo reste possible', async () => {
+    api.getSafety.mockRejectedValue(new Error('Network Error'))
+    monter(<PhotosPanel intervention={{ id: 77 }} terrain />)
+    await screen.findByText('Rails')
+    await waitFor(() => { for (const geste of gestes()) expect(geste).toBeEnabled() })
+    expect(screen.queryByText(/^Photo possible/)).not.toBeInTheDocument()
+  })
+
+  it('erreur du serveur : la photo attend, et les consignes se relisent sur place', async () => {
+    api.getSafety.mockRejectedValueOnce({ response: { status: 500, data: {} } }).mockResolvedValue(consignes(true))
+    monter(<PhotosPanel intervention={{ id: 77 }} terrain />)
+    expect(await screen.findByText('Photo possible une fois les consignes lues.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Relire les consignes' }))
+    await waitFor(() => { for (const geste of gestes()) expect(geste).toBeEnabled() })
+  })
+
+  it('au bureau, la photo ne dépend pas de la signature', async () => {
+    monter(<PhotosPanel intervention={{ id: 77 }} />)
+    await screen.findByText('Rails')
+    for (const geste of gestes()) expect(geste).toBeEnabled()
+    expect(api.getSafety).not.toHaveBeenCalled()
+  })
+
+  it('numéros de série : la photo de la plaque attend, le numéro se saisit', async () => {
+    monter(<SerialsPanel intervention={{ id: 77 }} terrain />)
+    expect(await screen.findByText(PHRASE)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Choisir une photo' })).toBeDisabled()
+    expect(screen.getByRole('textbox', { name: 'N° de série' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /Ajouter le relevé/ })).toBeEnabled()
   })
 })

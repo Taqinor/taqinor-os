@@ -17,7 +17,7 @@ import { GestePlanifier } from '../../../pages/installations/PlanificationPage'
 import { decaler, joursDeplaces, joursOuverts, lundiDe, refusServeur } from '../../../pages/installations/PlanningSemaine.helpers'
 import toutesLesPages from '../../../pages/parametres/toutesLesPages'
 import { useIsMobile } from '../../../ui/ResponsiveDialog'
-import { accord, de, deLigne, mesure, unite } from '../libelleArticle'
+import { accordDemande, accord, de, deLigne, mesure, unite } from '../libelleArticle'
 
 /* ACHT1321 — vue « Matériel » de tous les chantiers (maquette Materiel.dc.html,
    contrat contract_samples/chantiers_materiel.json). AUCUN prix : seules des
@@ -64,6 +64,7 @@ const GESTES = {
   commander_manques: { aucun: true },
   imprimer_chargement: { libelle: 'Liste de chargement', rendu: GesteChargement },
   donner_nouvelles: { libelle: 'Donner des nouvelles', rendu: GesteNouvelles },
+  envoyer_commande: { libelle: 'Envoyer la commande', to: '/stock/bons-commande-fournisseur' },
   voir_demande: { libelle: 'Voir la demande', to: '/chantiers/demandes-achat' },
   fixer_reception: { libelle: 'Fixer la réception', fiche: true },
   fixer_date_pose: { libelle: 'Fixer la date', planifier: true },
@@ -406,8 +407,17 @@ function texteDemande(demande, da, aujourdhui) {
   const lignes = da?.lignes?.length > 0 ? da.lignes : (demande.designation ? [demande] : [])
   const articles = lignes.map((l) => deLigne({ ...l, quantite: Number(l.quantite) })).join(', ')
   if (!articles) return !demande.libelle || OBJET_TERRAIN.test(demande.libelle) ? 'Demande de matériel du chantier' : demande.libelle
-  if (!da) return `${articles}, demande du chantier`
-  return `${articles}, demande ${/Ma journée/.test(da.note ?? '') ? 'de l’équipe' : 'du chantier'}${quandDemandee(da.date_creation, aujourdhui)}`
+  // Maquette « 3 crochets demandés par l'équipe ce matin » : qui et quand, lus sur la demande d'achat.
+  const demandes = accordDemande(lignes)
+  if (!da) return `${articles} ${demandes} pour ce chantier`
+  return `${articles} ${demandes} ${/Ma journée/.test(da.note ?? '') ? 'par l’équipe' : 'pour ce chantier'}${quandDemandee(da.date_creation, aujourdhui)}`
+}
+
+/* Un jour de sortie est « de pose » quand une pose y est servie (`nb_poses`) ; si TOUS le sont, le bandeau
+   prend le mot de la maquette, sinon celui du serveur (« jours d'intervention »). */
+const motDesJours = (p7) => {
+  const mot = (p7.libelle ?? '').replace(/^\d+\s*/, '')
+  return p7.par_jour.length > 0 && p7.par_jour.every((j) => j.nb_poses > 0) ? (p7.jours > 1 ? 'jours de pose' : 'jour de pose') : mot
 }
 
 function LigneEnPose({ p, da, demandeId, litDemandes, aujourdhui }) {
@@ -457,14 +467,15 @@ function DialogueCommande({ commande, onFermer, onFait }) {
   const [bilan, setBilan] = useState(null)
   const lancer = async () => {
     setEnvoi(true)
-    const bons = []; const refus = []
+    const bons = []; const refus = []; const raisons = []
     for (const c of commande) {
       try {
         const r = await installationsApi.commanderBesoin(c.installation_id, c.lignes.length ? { produits: c.lignes.map((l) => l.produit_id) } : {})
         bons.push(...(r.data?.bons_commande ?? []))
+        if (r.data?.statut_chantier === 'signe' && r.data.statut_raison) raisons.push(`${c.client} : ${r.data.statut_raison}`)
       } catch (e) { refus.push(`${c.client} : ${e?.response?.data?.detail || 'bons de commande non créés.'}`) }
     }
-    setEnvoi(false); setBilan({ bons, refus }); onFait()
+    setEnvoi(false); setBilan({ bons, refus, raisons }); onFait()
   }
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onFermer() }}>
@@ -478,6 +489,7 @@ function DialogueCommande({ commande, onFermer, onFait }) {
             <p>{plur(bilan.bons.length, 'bon de commande créé en brouillon', 'bons de commande créés en brouillon')}</p>
             <ul>{bilan.bons.map((b) => <li key={b.id}><Link to="/stock/bons-commande-fournisseur" state={{ ouvrirBcfId: b.id }}>{b.reference}</Link> — {b.fournisseur_nom ?? 'fournisseur à choisir'}</li>)}</ul>
             {bilan.refus.map((m) => <p key={m} role="alert">{m}</p>)}
+            {bilan.raisons.map((m) => <p key={m}>{m}</p>)}
           </div>
         ) : (
           /* MAT-4 — chaque article avec son fournisseur et sa quantité. La quantité
@@ -784,8 +796,10 @@ export default function MaterielChantiers(props) {
   const p7 = d?.poses_7_jours
   /* Le compteur du bouton or compte ce qui est listé (après recherche), et le
      dialogue reprend exactement ces articles. */
-  const nbArticles = aCommander.length
-  const ouvrir = () => setCommande(parChantier(aCommander))
+  // Un article déjà entièrement porté par un bon au brouillon ne se recommande pas.
+  const aPreparer = aCommander.filter((a) => a.quantite > (a.au_brouillon ?? 0))
+  const nbArticles = aPreparer.length
+  const ouvrir = () => setCommande(parChantier(aPreparer))
 
   return (
     <Coque badgeMateriel={d?.manques_a_commander?.chantiers ?? null}>
@@ -805,11 +819,11 @@ export default function MaterielChantiers(props) {
             <section className="mat-sept" aria-label="Poses des 7 prochains jours">
               <span>Poses des 7 prochains jours</span>
               {p7.jours > 0 ? (
-                <div className="mat-sept__total"><strong>{p7.jours}</strong><span>{(p7.libelle ?? '').replace(/^\d+\s*/, '')}, <b>{plur(p7.prets, 'prêt', 'prêts')}</b> et <b className="mat-sept__manque">{p7.avec_manque} avec un manque</b></span></div>
+                <div className="mat-sept__total"><strong>{p7.jours}</strong><span>{motDesJours(p7)}, <b>{plur(p7.prets, 'prêt', 'prêts')}</b> et <b className="mat-sept__manque">{p7.avec_manque} avec un manque</b></span></div>
               ) : <p className="mat-sept__total">Aucune pose prévue dans les 7 prochains jours.</p>}
-              {/* Au-delà de cinq jours, la date perd son point et la pastille se resserre : une ligne chacune. */}
+              {/* Six ou sept jours : les pastilles se serrent, la date et l'écart du « ! » restent ceux de la maquette. */}
               <ul className={p7.par_jour.length > 5 ? 'mat-sept__serre' : undefined}>{p7.par_jour.map((j) => (
-                <li key={j.date} className={`mat-sept__jour mat-sept__jour--${j.etat}`}><strong>{maj(jour(j.date, { weekday: 'short' })).replace(p7.par_jour.length > 5 ? '.' : '', '')} {jour(j.date, { day: 'numeric' })}</strong><span>{j.etat === 'pret' ? <Check size={12} aria-hidden="true" /> : <b aria-hidden="true">!</b>}{j.etat === 'pret' ? 'prêt' : 'manque'}</span></li>
+                <li key={j.date} className={`mat-sept__jour mat-sept__jour--${j.etat}`}><strong>{maj(jour(j.date, { weekday: 'short' }))} {jour(j.date, { day: 'numeric' })}</strong><span>{j.etat === 'pret' ? <Check size={12} aria-hidden="true" /> : <b aria-hidden="true">!</b>}{j.etat === 'pret' ? 'prêt' : 'manque'}</span></li>
               ))}</ul>
             </section>
             <Compte titre="Complets" nombre={d.complets.nombre} un="chantier" plusieurs="chantiers" pied={d.complets.chantiers.length > 0 && <><Check size={14} aria-hidden="true" className="mat-ok" />{d.complets.chantiers.map((c) => c.client).join(', ')}</>} />
@@ -836,7 +850,7 @@ export default function MaterielChantiers(props) {
                 <span className="mat-sous">Tous les manques réunis, tous chantiers confondus</span>
                 <ul className="mat-commande__liste" {...zoneCommande}>{aCommander.map((a) => (
                   <li key={a.produit_id}><span className="mat-icone" aria-hidden="true">{createElement(iconeArticle(a.designation), { size: 20 })}</span>
-                    <div><strong>{mesure(a).designation} <span className="mat-fois">× {a.quantite}{unite(a)}</span></strong><span>{[(a.chantiers ?? []).map((c) => c.client).join(', '), a.fournisseur_nom || 'fournisseur à renseigner'].join(' · ')}</span></div>
+                    <div><strong>{mesure(a).designation} <span className="mat-fois">× {a.quantite}{unite(a)}</span></strong><span>{[(a.chantiers ?? []).map((c) => c.client).join(', '), a.fournisseur_nom || 'fournisseur à renseigner', a.au_brouillon > 0 && `${a.au_brouillon}${unite(a)} sur un bon au brouillon`].filter(Boolean).join(' · ')}</span></div>
                     <span className="mat-stock">en stock : {a.stock_total ?? 'à renseigner'}</span></li>
                 ))}{duTerrain.map((a, i) => (
                   <li key={`terrain-${a.demande_id}-${i}`}><span className="mat-icone" aria-hidden="true">{createElement(iconeArticle(a.designation), { size: 20 })}</span>
@@ -847,6 +861,7 @@ export default function MaterielChantiers(props) {
                   <button type="button" className="mat-bouton-or" onClick={ouvrir}><ShoppingCart size={18} aria-hidden="true" />Préparer la commande ({plur(nbArticles, 'article', 'articles')})</button>
                   <span className="mat-note">Vous relisez la commande avant tout envoi au fournisseur.</span>
                 </>) : <span className="mat-note">Commander est réservé aux personnes qui ont le droit d’acheter.</span>)}
+                {nbArticles === 0 && aCommander.length > 0 && <span className="mat-note">Tout est déjà sur un bon au brouillon : <Link to="/stock/bons-commande-fournisseur">envoyer la commande</Link>.</span>}
               </section>
               {/* Une ligne (maquette « Équipe Hamza — Usine Atlas Plast ») : le client
                   seul, lu sur le même chantier ; sans correspondance, le texte servi. */}

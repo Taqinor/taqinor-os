@@ -14,6 +14,12 @@ from django.utils import timezone
 
 logger = logging.getLogger(__name__)
 
+#: D-CHL5-73 — refus dit à qui s'accorde l'accès d'urgence.
+REFUS_SOI_MEME = (
+    "Personne ne s'accorde l'accès d'urgence à soi-même : demandez à un autre "
+    'Directeur ou Administrateur de vous l\'accorder.')
+CODE_SOI_MEME = 'acces_urgence_soi_meme'
+
 
 def acting_user_has_mfa(user):
     """Vrai si le Directeur agissant a une MFA active (proxy NTSEC9).
@@ -28,7 +34,11 @@ def grant_break_glass(*, target, motif, duree_minutes, accorde_par):
     """Crée un octroi break-glass et élève ``target`` au rôle Administrateur.
 
     Fige le rôle antérieur pour restauration. Journalise + notifie les
-    Directeurs. Renvoie l'octroi créé."""
+    Directeurs. Renvoie l'octroi créé. D-CHL5-73 : 403 quand la cible est
+    celui qui accorde, Directeur compris."""
+    if accorde_par is not None and accorde_par.pk == target.pk:
+        from rest_framework.exceptions import PermissionDenied
+        raise PermissionDenied({'detail': REFUS_SOI_MEME, 'code': CODE_SOI_MEME})
     from authentication.models import CustomUser
 
     from .models import BreakGlassGrant

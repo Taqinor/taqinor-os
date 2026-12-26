@@ -127,7 +127,15 @@ class MaterielChantiersTests(TestCase):
         LigneBonCommandeFournisseur.objects.create(
             bon_commande=bon, produit=self.coffret, quantite=1,
             prix_achat_unitaire=Decimal('500'))
-        self.assertEqual(self._get()['chantiers'][0]['etat'], 'a_commander')
+        data = self._get()
+        ch = data['chantiers'][0]
+        # Le manque reste dit ; le geste mène au bon déjà préparé, il n'en refait pas un.
+        self.assertEqual((ch['etat'], ch['ligne_etat'], ch['geste']),
+                         ('a_commander', 'Commande au brouillon, à envoyer', 'envoyer_commande'))
+        carte = self.api.get(f'/api/django/installations/chantiers/?search={c.reference}').data['results'][0]
+        self.assertEqual(carte['action'], {'libelle': 'Commande à envoyer', 'geste': 'envoyer_commande'})
+        self.assertTrue(carte['materiel_resume']['commande_prete'])
+        self.assertEqual([(a['quantite'], a['au_brouillon']) for a in data['a_commander']], [(1, 1)])
         bon.statut = BonCommandeFournisseur.Statut.ENVOYE
         bon.save()
         data = self._get()
@@ -849,7 +857,8 @@ class CompteUniqueMaterielTests(TestCase):
         from apps.installations.carte_chantier import comptes_materiel, resumes_materiel
         inst = self._cinq_lignes('CH-AIT')
         self.assertEqual(comptes_materiel([inst])[inst.pk], {
-            'total': 5, 'prets': 3, 'en_route': 2, 'manques': 0, 'etat': 'en_route'})
+            'total': 5, 'prets': 3, 'en_route': 2, 'manques': 0, 'etat': 'en_route',
+            'commande_prete': False})
         ecran = self._get()['chantiers'][0]
         carte = resumes_materiel([inst])[inst.pk]
         self.assertEqual((ecran['articles_ok'], ecran['articles_total'], ecran['etat']),
@@ -1477,7 +1486,7 @@ class SansBaseTests(SimpleTestCase):
             2: N(nom='câble', fournisseur_id=7, fournisseur=N(nom='Atlas'), quantite_stock=0),
             3: N(nom='Rail', fournisseur_id=None, fournisseur=None, quantite_stock=0)}
         lignes = lignes_du_besoin(
-            {1: (10, 2, 3, 1), 2: (5, 0, 0, 9), 3: (1, 4, 0, 0)}, produits, {2: 'Moins cher'})
+            {1: (10, 2, 3, 1, 0), 2: (5, 0, 0, 9, 0), 3: (1, 4, 0, 0, 0)}, produits, {2: 'Moins cher'})
         self.assertEqual(
             [(li['designation'], li['manque'], li['fournisseur_nom'], li['stock_total'])
              for li in lignes],

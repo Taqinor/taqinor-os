@@ -572,7 +572,7 @@ _CLES_COMPLEMENTS_DETAIL = ('entete', 'frise', 'etape_rang', 'etape_total',
 #: toute autre réponse que ``list``.
 _CLES_LISTE_SEULEMENT = ('equipe_nom', 'equipe_initiale', 'materiel_resume',
                          'livraison_prevue', 'etat_carte', 'action',
-                         'materiel_manquant', 'series_onduleur')
+                         'materiel_manquant', 'series_onduleur', 'pompe_cv')
 #: Clés du détail ET de la liste, d'aucune autre action.
 _CLES_DETAIL_ET_LISTE = ('peut_modifier', 'date_pose', 'reserves_ouvertes', 'sans_nouvelle_jours')
 #: Clés du DÉTAIL seulement — ``get_fields`` les retire de la liste.
@@ -662,7 +662,8 @@ class InstallationSerializer(SansMontantMixin, ClientNomChantierMixin, IdInconnu
     equipe_initiale = champ_de_carte(serializers.CharField(allow_null=True))
     materiel_resume = champ_de_carte(serializers.DictField(allow_null=True))
     # srv-complements — clés de la carte (liste seulement), même contexte.
-    livraison_prevue = serializers.SerializerMethodField()
+    livraison_prevue = champ_de_carte(serializers.DateField(allow_null=True))
+    pompe_cv = champ_de_carte(serializers.FloatField(allow_null=True))  # ACHT1949
     etat_carte = serializers.SerializerMethodField()
     date_pose = serializers.SerializerMethodField()  # rejeu C1 — liste seulement
     action = serializers.SerializerMethodField()
@@ -772,10 +773,6 @@ class InstallationSerializer(SansMontantMixin, ClientNomChantierMixin, IdInconnu
     def _carte(self, obj):
         return (self.context.get('cartes_chantier') or {}).get(obj.pk) or {}
 
-    @extend_schema_field(serializers.DateField(allow_null=True))
-    def get_livraison_prevue(self, obj):
-        return self._carte(obj).get('livraison_prevue')
-
     def to_representation(self, instance):
         """L'estampille de « Planifié » (jour du clic) n'est jamais servie comme
         une date de pose : ``date_de_pose.date_saisie``."""
@@ -784,10 +781,9 @@ class InstallationSerializer(SansMontantMixin, ClientNomChantierMixin, IdInconnu
         if data.get('date_pose_prevue') and date_saisie(instance) is None:
             data['date_pose_prevue'] = None
         if data.get('contact_site_telephone'):  # ACHT1516 — client opposé : rien au terrain
-            from .journee_terrain import telephone_servi_au_terrain
-            data['contact_site_telephone'] = telephone_servi_au_terrain(
-                instance, getattr(self.context.get('request'), 'user', None),
-                data['contact_site_telephone'])
+            from .journee_terrain import telephone_de_la_liste
+            data['contact_site_telephone'] = telephone_de_la_liste(
+                instance, self.context, data['contact_site_telephone'])
         return data
 
     @extend_schema_field(serializers.DateField(allow_null=True))
@@ -1049,11 +1045,11 @@ class ConsommationLigneSerializer(SansMontantMixin, SameCompanyFKSerializerMixin
     class Meta:
         model = ConsommationLigne
         fields = ['id', 'produit', 'produit_nom', 'designation',
-                  'quantite_prevue', 'quantite_utilisee', 'hors_nomenclature',
+                  'quantite_prevue', 'quantite_utilisee', 'origine_quantite', 'hors_nomenclature',
                   'justification', 'justification_memo', 'stock_applique',
                   'variance', 'justification_requise', 'ordre',
                   'date_modification']
-        read_only_fields = ['stock_applique', 'ordre', 'date_modification']
+        read_only_fields = ['origine_quantite', 'stock_applique', 'ordre', 'date_modification']
 
     # api-fuzz-full 27/10 (ENF11) : l'écart (Decimal) est SERVI en nombre JSON
     # (encodeur DRF) — publié ``number`` (il était annoncé chaîne).

@@ -13,10 +13,13 @@ test('23:30 UTC la veille, 2025 : lendemain à Casablanca en dur', () => {
 })
 
 test('P94-08 — heure du Maroc : GMT depuis le 20/09/2026, UTC+1 avant, quelle que soit la base du poste', async () => {
-  const { heureMaroc, fuseauMaroc } = await import('./dateLocale.js')
+  const { heureMaroc, fuseauMaroc, jourCourtMaroc } = await import('./dateLocale.js')
   assert.equal(heureMaroc('2026-12-21T03:40:00Z'), '03:40')
   assert.equal(heureMaroc('2026-09-19T03:40:00Z'), '04:40')
   assert.equal(heureMaroc('illisible'), '')
+  assert.equal(jourCourtMaroc('2026-12-22T23:30:00Z'), '22 déc.')
+  assert.equal(jourCourtMaroc('2026-09-18T23:30:00Z'), '19 sept.')
+  assert.equal(jourCourtMaroc('illisible'), '')
   assert.equal(todayLocalIso(new Date('2026-12-21T23:30:00Z'), fuseauMaroc('2026-12-21T23:30:00Z')), '2026-12-21')
 })
 

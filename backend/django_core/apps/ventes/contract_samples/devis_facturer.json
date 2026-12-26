@@ -59,11 +59,11 @@
     "endpoint": "GET /api/django/ventes/devis/<int:pk>/facturer/",
     "reponse_200": {
       "plan": [
-        {"cle": "acompte", "libelle": "Acompte", "unite": "montant", "valeur": "15000.00", "montant_ttc": "15000.00", "statut": "emise"},
-        {"cle": "intermediaire_1", "libelle": "Livraison du matériel", "unite": "pct", "valeur": "40.00", "montant_ttc": "19600.00", "statut": "brouillon"},
-        {"cle": "solde", "libelle": "Solde", "unite": "montant", "valeur": "14400.00", "montant_ttc": "14400.00", "statut": "a_faire"}
+        {"cle": "acompte", "libelle": "Acompte", "unite": "montant", "valeur": "15000.00", "montant_ttc": "15000.00", "statut": "emise", "nature": "acompte"},
+        {"cle": "materiel", "libelle": "Livraison du matériel", "unite": "pct", "valeur": "40.00", "montant_ttc": "19600.00", "statut": "brouillon", "nature": "intermediaire"},
+        {"cle": "solde", "libelle": "Solde", "unite": "montant", "valeur": "14400.00", "montant_ttc": "14400.00", "statut": "a_faire", "nature": "solde"}
       ],
-      "prochaine": {"cle": "intermediaire_1", "libelle": "Livraison du matériel", "montant_ttc": "19600.00"},
+      "prochaine": {"cle": "materiel", "libelle": "Livraison du matériel", "montant_ttc": "19600.00", "nature": "intermediaire"},
       "acompte_propose": "14700.00",
       "vente": {
         "prix_convenu_ttc": "49000.00",
@@ -76,7 +76,7 @@
     }
   },
   "notes": {
-    "types": "tous les montants et valeurs sont du TEXTE décimal ; `statut` d'une ligne du plan ∈ emise | brouillon | a_faire ; `unite` ∈ pct | montant.",
+    "types": "tous les montants et valeurs sont du TEXTE décimal ; `statut` d'une ligne du plan ∈ emise | brouillon | a_faire ; `unite` ∈ pct | montant ; `nature` = celle à renvoyer dans le POST pour facturer la tranche (la `cle` est un nom d'échéancier : « materiel », « commande »…, jamais une nature).",
     "libelle": "règle de libellé unique (arbitrage 6) : le serveur compose le libellé depuis la nature et la clé ; `libelle` de la requête ne sert qu'à le surcharger.",
     "statuts": "aucune nouvelle valeur de statut Devis ou Facture (règle #4)."
   },

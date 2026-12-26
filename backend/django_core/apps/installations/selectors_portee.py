@@ -94,6 +94,28 @@ def interventions_de_l_action(qs, request, action):
     return (interventions_de_terrain if terrain else scoper_interventions)(qs, request.user)
 
 
+def borner_conflits(data, user):
+    """Réduit ``data`` (``selectors.conflits_affectation``) à ce que ``user`` lit : un conflit
+    entre interventions hors de sa portée disparaît ; dans un conflit qui le
+    concerne, l'intervention qu'il n'ouvre pas compte (``count``) sans être
+    nommée. Portée entière : inchangé."""
+    from core.scoping import visible_user_ids
+
+    from .models import Intervention
+    if visible_user_ids(user) is None:
+        return
+    ids = {iv['id'] for c in data['conflits'] for iv in c['interventions']}
+    lues = set(interventions_du_compte(Intervention.objects.filter(
+        company_id=user.company_id, pk__in=ids), user).values_list('pk', flat=True))
+    conflits = [{**c, 'interventions': [iv for iv in c['interventions'] if iv['id'] in lues]}
+                for c in data['conflits']]
+    conflits = [c for c in conflits if c['interventions']]
+    genres = [c['type'] for c in conflits]
+    data.update({'conflits': conflits, 'totaux': {
+        'nb_conflits': len(conflits), 'nb_techniciens': genres.count('technicien'),
+        'nb_camionnettes': genres.count('camionnette')}})
+
+
 def interventions_de_la_personne(qs, user):
     """Ma journée : ce que ``user`` fait LUI-MÊME, technicien désigné ou membre
     de l'équipe. Plus étroit que ``interventions_du_compte`` : ni la journée de

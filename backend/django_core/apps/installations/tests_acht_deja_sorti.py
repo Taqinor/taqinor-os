@@ -176,6 +176,25 @@ class DejaSortiTests(TestCase):
         self._installe()
         self._assert_sorties(10, 1)
 
+    def test_pose_comptee_sur_les_series_puis_installe(self):
+        """ACHT1984 — deux passages, 6 puis 4 panneaux relevés : 10 sortis, et
+        « Installé » n'en sort pas un de plus."""
+        for n, onduleurs in ((6, 1), (4, 0)):
+            interv = Intervention.objects.create(
+                company=self.company, installation=self.inst,
+                type_intervention='pose', created_by=self.user)
+            for produit, combien in ((self.panneau, n), (self.onduleur, onduleurs)):
+                for i in range(combien):
+                    interv.serials.create(company=self.company, produit=produit,
+                                          numero_serie=f'{interv.id}-{produit.id}-{i}')
+            r = self.api.post(
+                f'/api/django/installations/interventions/{interv.id}/'
+                'valider-consommation/', {}, format='json')
+            self.assertEqual(r.status_code, 200, r.data)
+        self._assert_sorties(10, 1)
+        self._installe()
+        self._assert_sorties(10, 1)
+
     def test_reserver_stock_apres_f11(self):
         self._f11_tout_pose()
         r = self.api.post(self._url('reserver-stock'), {}, format='json')

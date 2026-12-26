@@ -5,6 +5,7 @@
 // J43 — cartes portées sur le système de design (StatusPill, Progress, Select)
 // SANS toucher au câblage du drag (dnd-kit) : la structure kb-* est conservée.
 import { idsPretsAPoser } from '../../../features/installations/pretsAPoser'
+import { demandeCourte } from '../../../features/installations/libelleArticle'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { MapPin, Zap, CalendarDays, ChevronRight, ChevronLeft } from 'lucide-react'
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
@@ -18,6 +19,7 @@ import {
   refusDuGlisser,
   canonicalRank,
   datePoseDe,
+  motDuMarche,
 } from '../../../features/installations/statuses'
 import {
   buildKanbanAnnouncements,
@@ -102,6 +104,8 @@ const libelleRetard = (retard) => {
 }
 
 function ChantierCard({ inst, isNew }) {
+  const kwc = inst.puissance_installee_kwc
+  const puissance = inst.type_installation === 'agricole' ? puissanceDe(inst) : kwc && `${kwc} kWc`
   // rejeu C1 — la date de pose servie par la liste (date_de_pose.py), lue par
   // la même fonction que la liste, la fiche et le calendrier (ACHT1522).
   const datePose = datePoseDe(inst)
@@ -118,8 +122,8 @@ function ChantierCard({ inst, isNew }) {
         {inst.site_ville && (
           <span className="kc-chip"><MapPin className="kc-chip-icon" aria-hidden="true" />{inst.site_ville}</span>
         )}
-        {inst.puissance_installee_kwc && (
-          <span className="kc-chip"><Zap className="kc-chip-icon" aria-hidden="true" />{inst.puissance_installee_kwc} kWc</span>
+        {puissance && (
+          <span className="kc-chip"><Zap className="kc-chip-icon" aria-hidden="true" />{puissance}</span>
         )}
         {formatDate(datePose) !== '—' && (
           <span className="kc-chip"><CalendarDays className="kc-chip-icon" aria-hidden="true" />{formatDate(datePose)}</span>
@@ -356,7 +360,7 @@ const IconeListe = (props) => (
 // ACHT1400 — « Par étape / Liste / Carte » (maquette). « Carte » n'existe que si la
 // synthèse sert au moins une position de site.
 // L'ancien écran (tableau, export, actions groupées, Kanban, Calendrier) reste entier
-// derrière le lien « Tableau complet » du pied.
+// derrière « Tableau complet », dans « Plus ».
 const VUES = [{ value: 'etape', label: 'Par étape', Icone: IconeEtape }, { value: 'liste', label: 'Liste', Icone: IconeListe }]
 const IconeCarte = (props) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
@@ -389,13 +393,20 @@ export function MaterielCarte({ inst }) {
   // Verdict 1 (E7) — à l'étape Signé, rien n'est encore commandé ni sorti : ce qui manque
   // est « à commander » ; tout trouvé en stock se dit ainsi, sans le vert du matériel prêt.
   const signe = canonicalStatus(inst.statut) === INSTALLATION_STATUSES[0]
+  if (m?.manques > 0 && m.commande_prete) return <span>Commande <strong className="cte-refus">à envoyer</strong></span>
   if (m?.manques > 0) return signe ? <span>Matériel à commander</span> : <span><strong className="cte-refus">Manque {m.manques}</strong></span>
   if (livraison && !['complet', 'pose'].includes(m?.etat)) return <span>Livraison <strong>{livraison}</strong></span>
+  // Maquette « Crochets 3 demandés » : ce que l'équipe a demandé (lu avec la page) passe devant
+  // « complet » tant que la pose n'est pas finie.
+  const demande = canonicalRank(inst.statut) < canonicalRank('installe') ? demandeCourte(inst.demande_terrain) : null
+  if (demande) return <span title={demande.entiere}>{demande.nom && `${demande.nom} `}<strong className="cte-demande">{demande.compte}</strong></span>
   if (!m?.libelle) return <span>Matériel à renseigner</span>
+  if (m.etat === 'a_commander') return <span>Matériel {m.libelle}</span>
   if (signe && m.etat === 'complet') return <span>Matériel en stock</span>
-  // Verdict 3 (A8) — rien ne manque : « complet », le compte servi reste au survol.
-  if (m.etat === 'complet') return <span title={`Matériel ${m.libelle}`}>Matériel <strong className="cte-ok">complet</strong></span>
-  return <span>Matériel <strong className={m.etat === 'pose' ? 'cte-ok' : undefined}>{m.libelle}</strong></span>
+  // Maquette — une pose datée montre le compte servi (« 14 / 14 »), en vert ; ailleurs « complet », le compte au survol.
+  const datee = canonicalStatus(inst.statut) === 'planifie' && Boolean(datePoseDe(inst))
+  if (m.etat === 'complet' && !datee) return <span title={`Matériel ${m.libelle}`}>Matériel <strong className="cte-ok">complet</strong></span>
+  return <span>Matériel <strong className={['pose', 'complet'].includes(m.etat) ? 'cte-ok' : undefined}>{m.libelle}</strong></span>
 }
 
 // Phrase d'état SERVIE (`etat_carte`), préfixée du retard servi — carte et ligne.
@@ -436,18 +447,26 @@ const TOURNURES_DE_CARTE = [
   [/ pour la pose du /, ' pour le '],
   [/, à confirmer avec le client/, ', client à confirmer'],
   [/, prochaine journée le /, ', suite le '],
+  [/^Acompte reçu, matériel complet : date de pose à fixer$/, 'Prêt à poser, date à fixer'],
   [/^Acompte reçu, matériel complet : date/, 'Matériel complet, date'],
   [/^Installé depuis (\d+ jours?), réception pas encore faite$/, 'Réception à faire, posé il y a $1'],
   [/^Installé, réception pas encore faite$/, 'Réception à faire'],
 ]
-const phraseDeCarte = (phrase, inst) => {
-  const courte = TOURNURES_DE_CARTE.reduce((t, [de, vers]) => t.replace(de, vers), phrase)
+const phraseDeCarte = (phrase, inst, dossier) => {
+  // Un dossier réseau en attente : le chantier n'est pas « prêt à poser ».
+  const dite = dossier ? phrase.replace(/^Acompte reçu, matériel complet : /, 'Matériel complet, ') : phrase
+  const courte = TOURNURES_DE_CARTE.reduce((t, [de, vers]) => t.replace(de, vers), dite)
   // Maquette « Pose jour 2 sur 4 · Équipe Hamza » : l'équipe servie par la carte.
   const equipe = /^Pose jour \d+ sur \d+$/.test(courte) && inst.equipe_nom
   return equipe ? `${courte} · ${/^[ée]quipe\b/i.test(equipe) ? equipe : `Équipe ${equipe}`}` : courte
 }
 // eslint-disable-next-line react-refresh/only-export-components -- règle pure, lue aussi par la vue « Carte »
-export const niveauDe = (inst) => (libelleRetard(inst?.retard) ? 'a_regler' : inst?.etat_carte?.niveau)
+export const niveauDe = (inst) => {
+  if (libelleRetard(inst?.retard)) return 'a_regler'
+  const { niveau, libelle } = inst?.etat_carte ?? {}
+  // Maquette — « Prêt à poser, date à fixer » porte l'anneau doré : il reste une date à choisir.
+  return niveau === 'tout_va_bien' && /date (?:de pose )?à fixer/i.test(libelle ?? '') ? 'a_surveiller' : niveau
+}
 
 export function EtatCarte({ inst, sansDate, carte = false }) {
   const etat = inst.etat_carte && { ...inst.etat_carte, libelle: phraseSansDate(inst.etat_carte.libelle, sansDate) }
@@ -472,7 +491,7 @@ export function EtatCarte({ inst, sansDate, carte = false }) {
   const reserves = n > 0 && !/réserves? ouverte/i.test(etat?.libelle ?? '') && `${n}\u00a0réserve${n > 1 ? 's' : ''} ouverte${n > 1 ? 's' : ''}`
   return (<>
     {phrase && <LigneEtat niveau={niveau} entiere={autres.length ? [phrase, ...autres].join(' ; ') : carte ? phrase : undefined} autres={autres}
-      phrase={datesEntieres(carte ? phraseDeCarte(sansDossier, inst) : phrase, inst)} />}
+      phrase={datesEntieres(carte ? phraseDeCarte(sansDossier, inst, dossier) : phrase, inst)} />}
     {dossier && <LigneEtat niveau="a_surveiller" phrase={`D${dossier.slice(1)}`} />}
     {sansDatePose && <LigneEtat niveau="a_surveiller" phrase="Date de pose à fixer" />}
     {reserves && <LigneEtat niveau="a_surveiller" phrase={reserves} />}
@@ -503,14 +522,17 @@ const poseFaite = (inst) => canonicalRank(inst.statut) >= INSTALLATION_STATUSES.
 export const sansEquipe = (inst) => (poseFaite(inst) ? 'Équipe non renseignée' : 'Équipe à choisir')
 
 // « type · puissance » servis ; rien de servi ⇒ omis. Tour 6 (C5-8) — les mots du type sont ceux de la
-// fiche (même libellé servi), jamais abrégés ici.
+// fiche (`motDuMarche`, partagé avec son bandeau).
+// ACHT1949 — un pompage se dit en CV, celui de sa pompe ; CV inconnu ⇒ aucun chiffre, jamais les kWc des panneaux.
 const puissanceDe = (inst) => {
+  if (inst.type_installation === 'agricole') return inst.pompe_cv > 0 ? `${nombreFr(inst.pompe_cv)}\u00a0CV` : null
   const kwc = inst.puissance_kwc ?? inst.puissance_installee_kwc
   // ACHT1400 écart 3 — le nombre et « kWc » ne se séparent jamais à la coupure de ligne.
   return kwc != null && kwc !== '' ? `${nombreFr(kwc)}\u00a0kWc` : null
 }
-const typeDe = (inst) => inst.type_libelle ?? inst.type_installation_display
-// Tour 8 (C7-2) — « Industriel / Commercial » remplit seul la largeur d'une carte (153 px) : la puissance
+// eslint-disable-next-line react-refresh/only-export-components -- règle pure, lue aussi par la vue « Liste »
+export const typeDe = (inst) => motDuMarche(inst.type_libelle ?? inst.type_installation_display)
+// Tour 8 (C7-2) — un type qui remplit seul la largeur d'une carte (153 px) : la puissance
 // passe alors à côté de la ville. Rien n'est coupé, rien ne prend une ligne de plus.
 const typeSeul = (inst) => (typeDe(inst) ?? '').length > 20
 
@@ -606,7 +628,7 @@ const pluriel = (n) => `${n} chantier${n > 1 ? 's' : ''}`
 const allerA = (cle) => document.getElementById(`cte-col-${cle}`)?.scrollIntoView?.({ inline: 'start', block: 'nearest' })
 
 // ACHT1400 — cadre commun à « Par étape » et « Liste » : titre, filtres à pastilles,
-// sélecteur de vue, message « rien à montrer » et pied (légende, lien « Tableau »).
+// sélecteur de vue, message « rien à montrer » et pied (légende).
 export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTous, onVue, restreint = false, attente = false, aucun = null, bandeau, aide, children, filtre: filtreImpose, onFiltre }) {
   // La page tient la pastille pour qu'elle suive les vues ; sans elle, état local.
   const [filtreLocal, setFiltreLocal] = useState('tous')
@@ -682,10 +704,6 @@ export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTo
       <div className="cte-legende">
         <span className="cte-legende-texte">
           {aide}
-          {onVue && (
-            <button type="button" className="cte-lien cte-tableau" onClick={() => onVue('tableau')}
-              title="Export Excel, actions groupées, calendrier">Tableau complet</button>
-          )}
         </span>
         {Object.entries(NIVEAUX).map(([niveau, mot]) => <span key={niveau}><Forme niveau={niveau} taille={11} />{mot}</span>)}
       </div>
