@@ -153,7 +153,7 @@ LIGNE_INVENTAIRE = corps('ProduitInventaireLigneCorps',
 from .fournisseur_scm import ScmProduitTcoMixin  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
 from .negoce import AtpProduitMixin  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
 from .promis import (  # noqa: E402 — fin de module (anti-cycle)
-    CHAMPS_DE_TRI, TRI_PRODUITS, TRIS_PRODUITS, QuantitesProduitMixin  # noqa: E402 — fin de module (anti-cycle),
+    CHAMPS_DE_TRI, TRI_PRODUITS, TRIS_PRODUITS, QuantitesProduitMixin,
 )
 
 
