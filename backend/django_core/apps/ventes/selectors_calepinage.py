@@ -1097,10 +1097,16 @@ def compatibilite_du_materiel(panneau_id, onduleur_id, company, batterie_id=None
 
 
 def devis_est_signe(devis):
-    """ACAL2056 — UNE définition de « signé » : le devis porte une
-    ``DevisSignature`` (l'accès inverse absent lève une ``AttributeError``,
-    lue comme « non signé »). Lecture pure."""
-    return getattr(devis, 'signature', None) is not None
+    """ACAL2056 — UNE définition de « signé électroniquement » : le CLIENT a
+    consenti à signer en ligne (lien public, portail, avenant).
+
+    Relecture lot 5, D3 — la présence d'une ``DevisSignature`` ne suffit pas :
+    « Accepter » au bureau en crée une aussi (l'empreinte du contenu accepté),
+    sans consentement (ADVS19). La lire comme une signature du client fermait
+    le devis à tous, Directeur compris. L'accès inverse absent lève une
+    ``AttributeError``, lue comme « non signé ». Lecture pure."""
+    return any(getattr(getattr(devis, 'signature', None), marque, False)
+               for marque in ('consentement_explicite', 'consent_esign'))
 
 
 #: ACAL2055 — jour où le niveau « pose réelle » a été déclaré (D-ACAL-36, 21/11/2026).
@@ -1114,9 +1120,8 @@ def production_annoncee_du_devis(devis_id, company):
     Relaye le résolveur du marché (``diagnostic_plan_pose_pompage`` pour
     l'agricole, ``diagnostic_base_de_production`` sinon) : rien n'est recalculé.
     Rend ``{regles_a_jour, servie, incomplete, motif, signe, cree_apres_le_niveau}`` — ``motif`` dit pourquoi la
-    ville sert quand ``servie`` est faux ; ``signe`` (ACAL2056) : le devis porte
-    une ``DevisSignature`` (l'accès inverse absent lève une ``AttributeError``,
-    lue comme « non signé ») ; ``cree_apres_le_niveau`` (ACAL2055) : créé
+    ville sert quand ``servie`` est faux ; ``signe`` (ACAL2056) :
+    :func:`devis_est_signe` ; ``cree_apres_le_niveau`` (ACAL2055) : créé
     strictement après le jour du niveau, faux sans date — ou ``None`` (devis inconnu / d'une autre
     société). Lecture pure, ne lève pas."""
     from datetime import date

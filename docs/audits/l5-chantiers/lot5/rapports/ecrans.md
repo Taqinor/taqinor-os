@@ -252,7 +252,7 @@ Aucune case cochée : tout attend la CI et la preuve en direct.
 
 Le jour d'envoi s'appelle `date_envoi` (d'abord `envoye_le`, refusé par la garde des dates : c'est un jour, pas un horodatage). La migration a changé de nom, `achats/0012_acht1960_date_envoi.py` : **une base de revue qui a déjà joué l'ancienne est à recréer, ou `migrate achats 0011` AVANT de prendre ce code**.
 
-`ReceptionChantier.test.jsx` dépassait 2 000 lignes : les trois messages au client ont leur fichier, `ReceptionChantier.messagesClient.test.jsx`.
+Aucun fichier de test neuf ne reste : ceux de la question d'émission, des constats et des messages au client sont rangés dans des modules existants (`FactureList.test.jsx`, `ChantierGateTimelineRecette.test.jsx`, `ReceptionChantier.test.jsx`, qui tient sous 2 000 lignes).
 
 ### Gel K10 (D-CHL5-82) : le changement ne vient PAS de la règle nommée
 
@@ -263,6 +263,50 @@ Fichier : `backend/django_core/apps/installations/contract_samples/chantier_plan
 - ajouté : « technicien donné sans créer l'intervention → 409 ; ».
 
 D-CHL5-82 dit d'annuler tout changement qui ne vient pas de cette règle ; mais ce texte décrit une autre décision du fondateur, déjà construite. L'annuler ferait mentir le contrat. Je n'ai touché ni au texte ni au test : à l'orchestrateur de trancher. Pour annuler le texte seul : `git checkout origin/main -- backend/django_core/apps/installations/contract_samples/chantier_planifier_pose.json`.
+
+## Défauts lus en direct par trois relecteurs (pile 6054d5d5d2, 26/12/2026)
+
+D1, D3, D4 et D10 du premier relecteur sont à la lane `lane/l5ch5-devis` : pas touchés ici, repris par la fusion de la branche du lot. Chaque ligne a son test, rouge sur le code d'avant. Rien n'est rejoué dans un navigateur.
+
+| Lu en direct | Tâche | Commit | Ce qui change |
+|---|---|---|---|
+| Bon d'assemblage : « Câbler (retenue 750 DH) » lu par le Technicien | ACHT1959 | 457088606b | Noms d'étape, de kit et de pièce sans montant ; pareil sur la fiche SAV interne |
+| « Le montant est de 1 250 », « Montant 1 250 à voir samedi » | ACHT1922 | 897e55988a | Masqués ; un repère de pièce (« Montant 1250 ») reste lisible |
+| Chercher « 900 DH » confirme un montant masqué | ACHT2016 | b4c6770b92, 5c985b1c74, abd7e68a74, 03bb403acd | Liste des chantiers, SAV, recherche globale et autocomplétion ne rendent plus la ligne |
+| Quantité d'un devis accepté sous le livré : reste de −2 | APOD30 | 756bcc897d | Refus qui dit le livré et quoi faire ; un reste n'est jamais négatif |
+| La boîte dit que les actes émis ne changent pas | ACHT2017 | a0ebf9eaae, e4561589ab | Elle nomme ceux qui repassent en brouillon, et les signés, inchangés |
+| Avoir annoncé sur la mauvaise facture, montant mal écrit | APOD41 | 36a4c8a597 | Même calcul pour l'annonce et l'avoir ; montants en DH |
+| Menu « Actions » resté ouvert | ACHT2018 | 27ba6f9258, 1def1700ce | Fermé après le geste |
+| k23 : stockage injoignable, l'écran dit « Réessayez » | ACHT2019 | 5a612bf91c | Les délais ne s'additionnent plus ; réponse perdue : le dossier est relu et l'écran le dit |
+| Planning : « 4 positions à renseigner » avec la ville connue | ACHT1940 | f4e6f591bd | Une ville reconnue suffit |
+| « Identifiants… Pas encore créés » après la création | ACHT1946 | 13e0bf91ac | La carte s'efface dès que l'accès existe |
+| « Pose prévue le » verrouillé vers un onglet vide | ACHT1952 | 6f7910fac8 | Saisissable tant qu'aucune intervention de pose ne porte la date |
+| « Acompte exigé » annoncé, pose enregistrée sans lui | ACHT2022 | 0ec645ed6e | Une règle partout, celle de la société ; le Directeur passe outre |
+| « Planifiée par l'assistant » pour une pose à la main | ACHT2023 | bcda11c5e8 | Dit seulement quand c'est lui |
+| « Prendre la photo » fermé mais d'aspect actif | ACHT2000 | ef92d73a4b | Gris quand il est fermé |
+| « Autre rendez-vous » à 12:00 pour 11:00 | ACHT2026 | f1c9ce0d82 | Heure du Maroc sur tout poste ; les messages WhatsApp de visite n'écrivent que la date, rien à corriger |
+| « #2672 » au Portail client | ACHT2025 | fe006d40c3 | Noms et références dans les six tableaux |
+| « ×— » à l'Atelier | ACHT2021 | fe006d40c3 | Quantité requise ; la disponibilité, jamais affichée non plus, l'est |
+| Z6-4 : le 29 est le raccordement et rien ne le dit | ACHT2024 | ce1ad88b1f, 67f01462f1 | « Raccordement prévu mardi 29 décembre » ; le bouton dit « Confirmer la pose du 28 déc. » ; le raccordement se lit aussi quand l'heure de la pose est promise |
+| Z6-2 : motif du Directeur absent du journal du bon | (lane devis, D4) | 580c281161, fusionné avec 4f94d2cac1 | Même correctif des deux côtés, celui de la lane devis est gardé ; test sur le bon ajouté |
+| Z6-1 : « son nouveau devis » sans devis | ACHT2020 | 8ae71f4fbd | La boîte dit ce qui se passera, avec ou sans devis |
+| Z6-3 : « Client : 2689 → 2690 » | ACHT2020 | c7811cf461 | Noms ou références, lus à l'affichage ; les lignes du journal ne sont pas réécrites |
+
+### Étapes de rejeu c07, c15, c18, et APOD37
+
+Établi en lisant et en exécutant le code, sans les scripts de rejeu, absents du dépôt.
+
+- **c07** (« Câble 30 m » invisible d'un coéquipier) : non reproduit. Deux techniciens de la même équipe voient tous deux l'arrêt et le matériel. Un technicien ajouté en renfort ponctuel, hors de l'équipe posée, ne le voit pas : règle existante de portée. À vérifier dans le rejeu : le second compte est-il bien membre de l'équipe ?
+- **c15** (1er janvier jugé passé) : cause non établie. Aucun contrôle ne refuse 2027-01-01 le 26/12/2026. Piste non vérifiée : une année mal saisie par le rejeu (0027), le message ne disant pas l'année.
+- **c18** (« Pose commencée ») : ce n'est pas le produit d'après le code. La phrase ne sort que d'une arrivée sur site pointée ou d'une date de pose réelle saisie, jamais d'une date prévue.
+- **APOD37**, obtenir un devis expiré à l'écran : au générateur, « Date de validité » = aujourd'hui, enregistrer, envoyer le devis ; la tâche de 01:00 (heure de Casablanca) le passe « expiré » le lendemain. Un devis envoyé sans date expire après la validité de la société. L'autre moitié de la tâche (journal en panne sur l'échéancier) ne se joue pas à l'écran : aucun écran n'appelle cette route ; seul le test serveur la prouve.
+
+### Régénéré, et pourquoi
+
+- `docs/on-delete-financial-audit.md` : numéros de ligne seulement.
+- `factureList.dialogues.html` (golden) : le menu refermé disparaît de la capture, rien d'autre.
+- `split_dm_rev.json` (golden) : une empreinte, à cause des montants écrits en DH dans l'historique.
+- Exemples de contrat, clés ajoutées seulement : `chantier_pret_a_poser.json` (`par_intervention`), `chantiers_planning_semaine.json` (`ville_reconnue`), `chantier_suivi_client.json` (`libelle`, `annonce`). Les cinq contrats gelés ne bougent pas ici.
 
 ## Tranché sans le fondateur
 
@@ -278,9 +322,19 @@ D-CHL5-82 dit d'annuler tout changement qui ne vient pas de cette règle ; mais 
 | Constat fait mais non conforme | Imprimé, case vide sur l'acte, « Non » sur le PV industriel ; hors du résultat calculé | Le client lit la vérité ; le résultat des essais garde sa règle | `constats_de_la_recette` |
 | « Montant du devis » d'un acompte | La tranche d'acompte de l'échéancier du devis, pas son total | C'est le montant que l'écran annonçait | `montant_devis_divergent` |
 | Écart de montant gardé volontairement | La question revient à chaque enregistrement tant que les deux diffèrent | Prudent : aucun choix n'est caché | Garder le choix sur la facture (colonne) |
+| Quantité sous le livré quand du matériel est revenu | Toujours refusée ; la phrase renvoie au « Retour client » de la facture, qui crédite sans changer le devis | Rien n'efface une livraison enregistrée | Annuler 756bcc897d |
+| Première date de pose saisie sur la fiche, acompte exigé et non encaissé | Refusée, le Directeur passe outre avec trace ; sans effet si la société n'a pas activé la règle | C'est la règle déjà appliquée au Planning avec intervention | Annuler 0ec645ed6e |
+| Anciennes lignes « planifiée par l'assistant » | Laissées telles quelles | Un journal ne se réécrit pas | — |
+| Nom actuel ou nom de l'époque dans le journal | Nom actuel, « élément supprimé » si la fiche n'existe plus | Aucun nom recopié : l'effacement des données personnelles reste complet | Annuler c7811cf461 |
+| Fiche disparue au Portail client | Un tiret | Un numéro n'apprend rien à l'équipe | Annuler le commit d'ACHT2025 |
+| Relecture ratée après une réponse perdue | L'écran et la saisie restent, la phrase demande de recharger | Rien de saisi n'est perdu | Annuler 5a612bf91c |
 
 ## Notes, rien de fait (26/12/2026)
 
 - Les textes du contrat et du PV parlent encore de « notices » (`apps/documents/contrats/textes.py`, `textes_ar.py`) alors que la remise n'en compte plus.
 - « MAD » reste dans d'autres messages de paiement et de suppression, l'ancien PDF de facture et la page publique d'appel d'offres.
 - `frontend/e2e/acceptation/atot4.spec.js` a été adapté et n'a pas été joué.
+- Stockage injoignable à l'émission d'un acte : son contenu est figé sans logo, et le reste.
+- Un stockage qui accepte la connexion puis se tait n'est pas borné (60 s) ; seul l'écran le couvre.
+- « Se place dès que l'acompte est en règle » (À placer) s'affiche quel que soit le réglage de la société ; un chantier créé déjà daté n'est pas soumis à l'acompte.
+- Devis modifié avec une facture au brouillon : l'excédent annoncé peut être inférieur à l'avoir émis.

@@ -18,6 +18,16 @@ export const dossier = (annule = false) => {
   } }
 }
 
+// Le dossier dont le procès-verbal de réception est dans cet état ; `exemple` : celui du contrat.
+export const PV_EMIS = { statut: 'emis', peut_emettre: false, peut_signer: true }
+export const PV_SIGNE_PAR_OMAR = { statut: 'signe', signe_le: '2026-12-23', signataire_nom: 'Omar Chraibi', peut_emettre: false, peut_signer: false }
+export const dossierAvecPv = (etat, exemple) => {
+  const { data } = reponseContrat('documents', 'dossier_contractuel', exemple)
+  return { data: { ...data, actes: data.actes.map((a) => (a.type === 'pv_reception' ? { ...a, ...etat } : a)) } }
+}
+// L'accès à l'application manque au dossier.
+export const PIECE_ACCES_ABSENT = { type: 'monitoring', libelle: 'Accès monitoring / application', reference: null, present: false, obligatoire: false, detail: '' }
+
 export function preparer({ argent = reponseContrat('installations', 'chantier_argent'), inst = chantier(), dos = dossier() } = {}) {
   installationsApi.getInstallation.mockResolvedValue(inst)
   installationsApi.getRecette.mockResolvedValue(reponseContrat('installations', 'recette_ci'))

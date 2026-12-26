@@ -534,6 +534,50 @@ def noter_geste_sans_changement(devis, instance, validated_data, request):
         entree['sans_changement'] = True
 
 
+def _entree_en_attente(devis, request):
+    return (getattr(_requete_http(request), _ATTENTE, None) or {}).get(
+        getattr(devis, 'pk', None))
+
+
+def photo_du_contenu(devis, request, champs_entete=()):
+    """D1 — le contenu SAISI de ce devis, relu en base : les champs d'en-tête
+    reçus, chaque ligne dans son ordre (sans son id ni son rang : le
+    remplacement recrée les lignes), les entrées de l'étude. ``None`` quand
+    aucun passe-outre n'attend sa trace : rien à comparer."""
+    if _entree_en_attente(devis, request) is None:
+        return None
+    from apps.ventes.domain.etude_schema import ENTREE, SCHEMA
+    from apps.ventes.models import Devis, LigneDevis
+    connus = {f.name for f in Devis._meta.concrete_fields}
+    entete = Devis.objects.filter(pk=devis.pk).values(
+        'taux_tva', 'etude_params',
+        *(c for c in champs_entete if c in connus)).first() or {}
+    etude = entete.pop('etude_params', None)
+    lignes = list(LigneDevis.objects.filter(devis_id=devis.pk)
+                  .order_by('ordre', 'id').values())
+    for ligne in lignes:
+        for cle in ('id', 'devis_id', 'ordre'):
+            ligne.pop(cle, None)
+        # ATOT20 — sans taux propre, la ligne suit celui du devis.
+        if ligne.get('taux_tva') is None:
+            ligne['taux_tva'] = entete.get('taux_tva')
+    return {
+        'entete': entete, 'lignes': lignes,
+        'etude': {cle: valeur for cle, valeur in (
+            etude if isinstance(etude, dict) else {}).items()
+            if valeur is not None
+            and SCHEMA.get(cle, {}).get('nature') == ENTREE},
+    }
+
+
+def noter_contenu_identique(devis, avant, request, champs_entete=()):
+    """D1 — APRÈS l'écriture : le contenu saisi est celui d'``avant``
+    (:func:`photo_du_contenu`), le passe-outre en attente ne se trace pas."""
+    if avant is not None and avant == photo_du_contenu(
+            devis, request, champs_entete):
+        _entree_en_attente(devis, request)['sans_changement'] = True
+
+
 def _tracer_entree(pk, entree, request):
     """Écrit la trace d'UN devis franchi (journal + fil), une seule fois. Lève
     si le journal est en panne : l'appelant décide."""
@@ -632,6 +676,9 @@ _LIBELLES_DEPENDANCES = {
     'renouvellements': ('renouvellement', 'renouvellements'),
 }
 
+#: La preuve rangée par « Accepter » au bureau : aucune signature du client.
+LIBELLE_ACCEPTATION_BUREAU = "1 acceptation enregistrée au bureau"
+
 
 def _libelle_dependance(relation, nombre):
     noms = _LIBELLES_DEPENDANCES.get(relation.get_accessor_name())
@@ -665,6 +712,8 @@ def dependances_suppression_devis(devis):
                 superseded_by=devis).order_by('pk')
                 .values_list('reference', flat=True))
             detaches.append(f'{refs} redevient la version en vigueur')
+        elif acces == 'signature' and not signe_electroniquement(devis):
+            bloquants.append(LIBELLE_ACCEPTATION_BUREAU)
         else:
             bloquants.append(_libelle_dependance(relation, nombre))
     return {'bloquants': bloquants, 'parties': parties, 'detaches': detaches}
