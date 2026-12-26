@@ -119,7 +119,7 @@ function AccueilTechnicien({ donnees, premier, prenom, societe, ouvrir, plusTard
         </ol>
         <p className="m-0 mt-3 flex items-start gap-2">
           <Smartphone size={18} aria-hidden="true" className="flex-none text-[color:var(--v)]" />
-          <span><strong>Tout marche sans réseau.</strong> Chaque geste se coche tout seul.</span>
+          <span><strong>Presque tout marche sans réseau</strong> ; l’écran vous prévient quand un geste demande du réseau. Chaque geste se coche tout seul.</span>
         </p>
         <div className="min-h-3 flex-1" />
         <Link to={chemin(journee)} onClick={() => ouvrir(journee)} className={`${action} !rounded-2xl !text-[17px]`}>Ouvrir ma journée<ArrowRight size={18} aria-hidden="true" /></Link>

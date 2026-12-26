@@ -125,7 +125,7 @@ describe('BienvenuePage', () => {
     const lien = await screen.findByRole('link', { name: /Ouvrir ma journée/ })
     expect(lien.getAttribute('href')).toBe('/ma-journee')
     expect(screen.getAllByRole('listitem')).toHaveLength(5)
-    expect(document.body.textContent).toContain('Tout marche sans réseau.')
+    expect(document.body.textContent).toContain('Presque tout marche sans réseau ; l’écran vous prévient quand un geste demande du réseau.')
     expect(document.body.textContent).toContain('adressez-vous au Directeur')
     expect(screen.queryByText(/fiche d’exemple/)).toBeNull()
     expect(screen.getByRole('button', { name: 'Plus tard' })).toBeTruthy()
