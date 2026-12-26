@@ -10,7 +10,7 @@ from rest_framework import serializers
 from ..erreurs_achats import controler_capacite_bcf, EtatIncompatible, IntrouvableMetier
 from ..utils.params import corps_objet, id_requete_ou_400
 from ..corps_achats import (
-    BcfConfirmerCorps, BcfEnvoyerEmailCorps, BcfRecevoirCorps, BcfReviserCorps, valider_corps)
+    BcfConfirmerCorps, BcfEnvoyerEmailCorps, BcfReviserCorps, valider_corps)
 from ..openapi_helpers import (
     BINARY, DATE_OU_VIDE, ID_ENTIER, ID_OU_VIDE, INT, LISTE, P, PDF, STR, corps, detail_reponse,
 )
@@ -20,7 +20,8 @@ from core.viewsets import CompanyScopedModelViewSet
 from apps.ventes.utils.references import create_with_reference
 from ..models import Fournisseur, BonCommandeFournisseur, ReceptionFournisseur
 from ..serializers import BonCommandeFournisseurSerializer, FactureFournisseurSerializer
-from ..trop_recu import BcfRecuSerializer, lignes_trop_recu
+from ..trop_recu import (
+    BcfRecevoirAvecNoteCorps, BcfRecuSerializer, lignes_trop_recu, note_reception)
 from ..envoi_fournisseur import (
     ConfirmerEnvoiCorps, LienWhatsappCorps, tracer_echec_courriel, tracer_envoi)
 from authentication.permissions import LectureDuModule, IsAdminRole, HasPermissionOrLegacy
@@ -761,13 +762,14 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
         en_retard = bcf_en_retard_list(request.user.company)
         return Response(self.get_serializer(en_retard, many=True).data)
 
-    @extend_schema(request=BcfRecevoirCorps,
+    @extend_schema(request=BcfRecevoirAvecNoteCorps,
                    responses={200: BcfRecuSerializer, 409: detail_reponse()})
     @action(detail=True, methods=['post'], url_path='recevoir')
     def recevoir(self, request, pk=None):
         """Réception (totale ou partielle) — incrémente le stock par ENTREE.
 
-        Corps : {"receptions": [{"ligne": <id>, "quantite": <int>}, ...]}.
+        Corps : {"receptions": [{"ligne": <id>, "quantite": <int>}, ...],
+        "note": <texte facultatif>}. ``quantite`` est le COMPTÉ.
         Idempotent/sûr : on ne reçoit jamais plus que le reste dû ; le stock
         n'augmente que des quantités effectivement reçues.
 
@@ -779,14 +781,15 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
         séries), annulation et facturation sont donc IDENTIQUES par les deux
         portes ; la réception créée est visible, annulable et facturable. Une
         quantité non entière répond 400 (plus de ``int()`` muet). Réponse :
-        le BCF sérialisé, plus ``trop_recu`` (liste vide s'il n'y en a pas).
+        le BCF sérialisé, plus ``trop_recu`` (liste vide s'il n'y en a pas)
+        et ``reception`` {id, reference}.
         """
         # ACNC23 — même ``Idempotency-Key`` + même corps ⇒ une seule réception.
         return self._avec_idempotence(request, lambda: self._recevoir(request), suffixe=f'recevoir.{pk}')
 
     def _recevoir(self, request):
         bc = self.get_object()
-        receptions = valider_corps(BcfRecevoirCorps, request)['receptions']
+        saisie = valider_corps(BcfRecevoirAvecNoteCorps, request)
         if bc.statut in (
             BonCommandeFournisseur.Statut.BROUILLON,
             BonCommandeFournisseur.Statut.ANNULE,
@@ -806,8 +809,8 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
         from ..services import (
             convertir_en_unites_stock, resoudre_conditionnement,
         )
-        plan = []
-        for rec in receptions:
+        plan, series_en_trop = [], []
+        for rec in saisie['receptions']:
             ligne_id = rec['ligne']
             ligne = lignes.get(ligne_id)
             # ASTK2 — une ligne (héritée) pointant le produit d'une autre
@@ -840,11 +843,12 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
             compte, qte = qte, min(qte, ligne.quantite_restante)
             series = rec.get('numeros_serie') or []
             from ..services import motif_series_en_trop  # ACHT122/AAPV68 : règle unique
-            motif_series = motif_series_en_trop(len(series), qte)
+            motif_series = motif_series_en_trop(len(series), compte)
             if motif_series:
                 return Response({'detail': motif_series}, status=status.HTTP_400_BAD_REQUEST)
+            series_en_trop += series[qte:]  # leurs unités n'entrent pas
             if compte > 0:
-                plan.append((ligne, compte, series, (rec.get('numero_lot') or '').strip() or None,
+                plan.append((ligne, compte, series[:qte], (rec.get('numero_lot') or '').strip() or None,
                              rec.get('date_peremption')))  # AAPV39
 
         if not any(ligne.quantite_restante > 0 for ligne, *_reste in plan):
@@ -865,7 +869,7 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
                         statut=ReceptionFournisseur.Statut.BROUILLON,
                         date_reception=today, recu_par=request.user,
                         created_by=request.user,
-                        note=f'Réception par le BCF {bc.reference}')
+                        note=note_reception(bc, saisie.get('note'), series_en_trop))
 
                 reception = create_with_reference(
                     ReceptionFournisseur, 'REC', bc.company, _creer)
@@ -886,7 +890,7 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
             return Response(
                 {'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         bc.refresh_from_db()
-        bc.trop_recu = lignes_trop_recu(reception)
+        bc.trop_recu, bc.reception = lignes_trop_recu(reception), reception
         return Response(BcfRecuSerializer(bc, context=self.get_serializer_context()).data)
 
     @extend_schema(responses={PDF: BINARY})

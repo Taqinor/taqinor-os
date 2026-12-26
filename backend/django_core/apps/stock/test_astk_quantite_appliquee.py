@@ -209,6 +209,36 @@ class QuantiteAppliqueeTests(TestCase):
                            .read_text(encoding='utf-8'))['reception_confirmer']['cle_neuve']['trop_recu'][0]
         self.assertEqual(set(resp.data['trop_recu'][0]), set(forme))
 
+    def test_recevoir_rejeu_note_et_series_en_trop(self):
+        bc, ligne = self._bcf(quantite=2)
+        url = f'/api/django/stock/bons-commande-fournisseur/{bc.pk}/recevoir/'
+        corps = {'receptions': [{'ligne': ligne.pk, 'quantite': 3,
+                                 'numeros_serie': ['S1', 'S2', 'S3']}], 'note': 'Carton ouvert'}
+        r1 = self.api.post(url, corps, format='json', HTTP_IDEMPOTENCY_KEY='tel-1')
+        r2 = self.api.post(url, corps, format='json', HTTP_IDEMPOTENCY_KEY='tel-1')
+        self.assertEqual((r1.status_code, r2.status_code), (200, 200), r1.data)
+        rec = ReceptionFournisseur.objects.get(company=self.company)
+        self.assertEqual(r2.json(), r1.json())
+        self.assertEqual(r1.data['reception'], {'id': rec.pk, 'reference': rec.reference})
+        self.assertEqual(r1.data['trop_recu'][0]['en_trop'], 1)
+        ligne_rec = rec.lignes.get()
+        self.assertEqual((ligne_rec.quantite, ligne_rec.quantite_appliquee), (3, 2))
+        self.assertEqual(ligne_rec.numeros_serie, ['S1', 'S2'])
+        self.assertIn('Carton ouvert', rec.note)
+        self.assertIn('non enregistrés : S3', rec.note)
+        forme = json.loads((Path(__file__).parent / 'contract_samples' / 'envoi_fournisseur.json')
+                           .read_text(encoding='utf-8'))['recevoir']['cles_neuves']
+        self.assertEqual(set(forme['reception']), set(r1.data['reception']))
+        self.assertEqual(set(forme['trop_recu'][0]), set(r1.data['trop_recu'][0]))
+        self.assertEqual(self._stock(), 2)
+
+    def test_recevoir_plus_de_series_que_compte_400(self):
+        bc, ligne = self._bcf(quantite=2)
+        r = self.api.post(f'/api/django/stock/bons-commande-fournisseur/{bc.pk}/recevoir/', {
+            'receptions': [{'ligne': ligne.pk, 'quantite': 1, 'numeros_serie': ['S1', 'S2']}],
+        }, format='json')
+        self.assertEqual(r.status_code, 400, r.data)
+
     def test_rien_en_trop_liste_vide(self):
         bc, ligne = self._bcf(quantite=10)
         rec = self._creer_orm(bc, ligne, 10)

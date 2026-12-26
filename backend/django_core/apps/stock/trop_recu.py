@@ -11,6 +11,9 @@ from django.utils import timezone
 from drf_spectacular.utils import extend_schema_field, extend_schema_serializer
 from rest_framework import serializers
 
+from core.champs_stricts import ChaineStricte
+
+from .corps_achats import BcfRecevoirCorps
 from .erreurs_achats import ConflitEtat, EtatIncompatible
 from .models import (
     ContexteMouvement, MouvementStock, PointAVerifier, Produit, ReceptionFournisseur,
@@ -94,12 +97,34 @@ class ReceptionAvecTropRecuSerializer(ReceptionFournisseurSerializer):
         return lignes_trop_recu(reception)
 
 
+@extend_schema_serializer(component_name='BcfRecevoirCorps')
+class BcfRecevoirAvecNoteCorps(BcfRecevoirCorps):
+    """Le corps de ``recevoir``, avec la note facultative de la réception."""
+    note = ChaineStricte(required=False, allow_blank=True, allow_null=True, max_length=2000)
+
+
+def note_reception(bon_commande, note, series_en_trop):
+    """La note de la réception : son origine, la saisie, puis les numéros de
+    série comptés en trop (non enregistrés : leurs unités ne sont pas entrées)."""
+    lignes = [f'Réception par le BCF {bon_commande.reference}', (note or '').strip()]
+    if series_en_trop:
+        lignes.append('Numéros de série en trop, non enregistrés : ' + ', '.join(series_en_trop))
+    return '\n'.join(ligne for ligne in lignes if ligne)
+
+
+class ReceptionRefSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    reference = serializers.CharField()
+
+
 class BcfRecuSerializer(BonCommandeFournisseurSerializer):
-    """La commande rendue par ``recevoir`` : ``trop_recu`` est posé par la vue."""
+    """La commande rendue par ``recevoir`` : ``trop_recu`` et ``reception``
+    sont posés par la vue."""
     trop_recu = TropRecuLigneSerializer(many=True, read_only=True)
+    reception = ReceptionRefSerializer(read_only=True)
 
     class Meta(BonCommandeFournisseurSerializer.Meta):
-        fields = [*BonCommandeFournisseurSerializer.Meta.fields, 'trop_recu']
+        fields = [*BonCommandeFournisseurSerializer.Meta.fields, 'trop_recu', 'reception']
 
 
 def trancher(point, decision, user):
