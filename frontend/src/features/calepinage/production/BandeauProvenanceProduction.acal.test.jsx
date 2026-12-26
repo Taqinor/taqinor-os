@@ -197,6 +197,25 @@ describe('Tuile de tête des Résultats — pastilles « Année basse » et « D
     expect(screen.getByTestId('cal-resultats-pied')).not.toHaveTextContent(/Année basse|Dans \d+ ans/)
   })
 
+  it('ACAL1302 — écart PVGIS calculé : quatre tuiles dans la même rangée, valeurs servies ; sans lui trois ; sans valeur « — »', () => {
+    const complet = exempleContrat('calepinage', 'calepinage_resultat')
+    const tuiles = () => [...screen.getByTestId('cal-resultats-tuiles').children].map((t) => t.getAttribute('data-tuile'))
+    const tuile = (nom) => document.querySelector(`[data-tuile="${nom}"]`)
+    const { unmount } = render(<MemoryRouter><TuilesResultat data={complet} /></MemoryRouter>)
+    expect(screen.getByTestId('cal-resultats-tuiles')).toHaveAttribute('data-tuiles', '4')
+    expect(tuiles()).toEqual(['heros', 'couverture', 'pertes', 'ecart-pvgis'])
+    expect(complet.validation.ecart_pct).toBe(-1.96)
+    expect(tuile('ecart-pvgis')).toHaveTextContent(/Écart avec PVGIS.*− 2,0 %/)
+    unmount()
+    const sans = structuredClone(complet)
+    sans.validation = null
+    sans.production.total.total_loss_pct = null
+    render(<MemoryRouter><TuilesResultat data={sans} /></MemoryRouter>)
+    expect(screen.getByTestId('cal-resultats-tuiles')).toHaveAttribute('data-tuiles', '3')
+    expect(tuiles()).toEqual(['heros', 'couverture', 'pertes'])
+    expect(tuile('pertes')).toHaveTextContent('Pertes au total—Pertes non disponibles.')
+  })
+
   it('ACAL1302 — une lecture non servie n’a pas de pastille : ni « Année basse » sans p90, ni « Dans N ans » sans projection', () => {
     const complet = JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat')))
     delete complet.production.total.p90_kwh

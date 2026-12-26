@@ -2,7 +2,7 @@ import { createElement, lazy } from 'react'
 import {
   Package, Boxes, Truck, ArrowLeftRight, ClipboardList, PackageCheck, Receipt,
   Undo2, ScanLine, Layers, Lock, TrendingUp, PackagePlus, Banknote, Gauge,
-  LayoutGrid, MoreHorizontal, Link2, Handshake, BadgePercent, PackageOpen, ShieldAlert, Blocks, ShieldCheck,
+  LayoutGrid, MoreHorizontal, Link2, Handshake, Sun, ShoppingCart, ClipboardCheck, BadgePercent, PackageOpen, ShieldAlert, Blocks, ShieldCheck,
 } from 'lucide-react'
 import { appGlyph } from '../../lib/apps/appGlyph'
 // APX22 - accent unique de la famille inventaire (Stock/Magasin/Logistique).
@@ -91,6 +91,20 @@ const KitsStock = lazy(() => import('../../pages/stock/KitsStock').then(coque))
 // Stock L5 — « Plus » : tout ce qui sert de temps en temps, rangé, rien de supprimé.
 const PlusStock = lazy(() => import('./plus/PlusStock').then(coque))
 
+// Stock L5 — les écrans de la maquette. `adresses/` : une adresse à deux dessins, bureau et téléphone.
+const EcranAujourdhui = lazy(() => import('./adresses/Aujourdhui').then(coque))
+const EcranProduits = lazy(() => import('./adresses/Produits').then(coque))
+const EcranFiche = lazy(() => import('./adresses/Fiche').then(coque))
+const EcranReception = lazy(() => import('./adresses/Reception').then(coque))
+const EcranMouvements = lazy(() => import('./adresses/Mouvements').then(coque))
+const EcranInventaire = lazy(() => import('./adresses/Inventaire').then(coque))
+const EcranNumero = lazy(() => import('./adresses/Numero').then(coque))
+const EcranChercher = lazy(() => import('./ecrans/Chercher').then(coque))
+const EcranAchats = lazy(() => import('./ecrans/Achats').then(coque))
+const EcranCharger = lazy(() => import('./ecrans/ChargerTelephone').then(coque))
+const EcranRendre = lazy(() => import('./ecrans/RendreTelephone').then(coque))
+const EcranDemarrage = lazy(() => import('./ecrans/Demarrage').then(coque))
+
 const config = {
   key: 'stock',
   order: 20,
@@ -113,12 +127,17 @@ const config = {
     // Stock). Source unique : `features/stock/inventaireAccent.js`.
     accent: INVENTAIRE_ACCENT_KEY,
     items: [
+      { to: '/stock/aujourdhui',     label: "Aujourd'hui",      icon: navIcon(Sun), roles: ['normal','responsable','admin'] },
       { to: '/stock',                label: 'Produits',         k: 'nav.produits',   icon: navIcon(Package),     roles: ['normal','responsable','admin'] },
       { to: '/stock/categories',     label: 'Catégories & marques', k: 'nav.categories', icon: navIcon(Boxes), roles: ['responsable','admin'] },
       { to: '/stock/fournisseurs',   label: 'Fournisseurs',     k: 'nav.fournisseurs', icon: navIcon(Truck), roles: ['responsable','admin'] },
       { to: '/stock/mouvements',     label: 'Mouvements',       k: 'nav.mouvements', icon: navIcon(ArrowLeftRight),   roles: ['normal','responsable','admin'] },
       // ENF15 — pas de clé `k` (catalogue i18n fermé, `tr()` retombe sur le FR).
       { to: '/stock/fournisseurs/conformite', label: 'Conformité fournisseurs', icon: navIcon(ShieldCheck), roles: ['responsable','admin'] },
+      { to: '/stock/achats',         label: 'Achats',           icon: navIcon(ShoppingCart), roles: ['responsable','admin'] },
+      // Compter : le magasin (droit `stock_magasin`) ; compte sans rôle fin : responsable et administrateur.
+      { to: '/stock/inventaire',     label: 'Inventaire',       icon: navIcon(ClipboardCheck), roles: ['responsable','admin'], perm: 'stock_magasin', permRepliPalier: true },
+      { to: '/stock/recevoir',       label: 'Recevoir une livraison', icon: navIcon(PackageCheck), roles: ['responsable','admin'], perm: 'achats_receptionner', permRepliPalier: true },
       // ── ACHATS — sous-groupe prêt à déplacer (ODX20 pas livré : `apps/achats`
       // existe déjà côté backend — manifest `key:'achats'`, `depends:['stock']`
       // — mais sa vue/frontend n'a pas atterri ; en attendant, ces 5 écrans
@@ -167,11 +186,23 @@ const config = {
   routes: [
     // Stock L5 — `plein: 'bureau'` : la coque du module remplace le cadre de l'ERP au bureau ; au téléphone,
     // l'écran d'avant garde le cadre mobile. `plein: true` : écran de la maquette, sans cadre partout.
-    { path: '/stock', component: StockList, plein: 'bureau' },
+    { path: '/stock', component: EcranProduits, plein: 'bureau' },
+    { path: '/stock/aujourdhui', component: EcranAujourdhui, plein: true },
+    { path: '/stock/produits/:id', component: EcranFiche, plein: true },
+    { path: '/stock/chercher', component: EcranChercher, plein: true },
+    { path: '/stock/achats', component: EcranAchats, plein: 'bureau' },
+    { path: '/stock/recevoir', component: EcranReception, plein: true },
+    { path: '/stock/charger', component: EcranCharger, plein: true },
+    { path: '/stock/rendre', component: EcranRendre, plein: true },
+    { path: '/stock/inventaire', component: EcranInventaire, plein: true },
+    { path: '/stock/numero', component: EcranNumero, plein: true },
+    { path: '/stock/demarrage', component: EcranDemarrage, plein: 'bureau' },
     // Même écran, adresse stable des outils rangés sous « Plus » (`?ouvrir=import`, `archives`, `valeur`…).
     { path: '/stock/catalogue', component: StockList, plein: 'bureau' },
     { path: '/stock/plus', component: PlusStock, plein: true },
-    { path: '/stock/mouvements', component: MouvementsPage, plein: 'bureau' },
+    { path: '/stock/mouvements', component: EcranMouvements, plein: 'bureau' },
+    // Le journal d'avant (transferts, groupé par article ou par mois), ouvert depuis Mouvements.
+    { path: '/stock/mouvements/detail', component: MouvementsPage, plein: 'bureau' },
     { path: '/stock/categories', component: CategoriesStock, plein: 'bureau' },
     { path: '/stock/fournisseurs', component: FournisseursStock, plein: 'bureau' },
     { path: '/stock/fournisseurs/conformite', component: ConformiteFournisseurs, plein: 'bureau' },

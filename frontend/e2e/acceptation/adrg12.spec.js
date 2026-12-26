@@ -437,7 +437,7 @@ sortie(dict(marque=ma.pk, produit=p.pk, fournisseur=f.pk, contact=ct.pk, doc=d.p
         expect(refus(s.reseau), `${passe}${c.nomRole} catégories : aucune réponse refusée`).toEqual([])
       }
       // Catalogue : « Supprimer » au menu de la ligne.
-      await charger(s, '/stock', '')
+      await charger(s, '/stock/catalogue', '')
       const menu = await menuProduit(s, nomProduit)
       expect(menu.some((t) => /^Supprimer$/.test(t)), `${c.nomRole} catalogue : « Supprimer » ${J(menu)}`).toBe(supprime)
       // Liste des fournisseurs › gestionnaire « Catégories » : « Supprimer » d'une catégorie fournisseur.
@@ -505,7 +505,7 @@ sortie(dict(produit=p.pk, role=r.pk))`)
     for (const [c, rebut] of [[perso, false], [te, true]]) {
       const s = await ecranDe(page, suivi, testInfo, c)
       for (const passe of PASSES) {
-        await charger(s, '/stock', passe)
+        await charger(s, '/stock/catalogue', passe)
         const menu = await menuProduit(s, nomProduit)
         expect(menu.some((t) => /Mettre au rebut/.test(t)), `${passe}${c.nomRole} : « Mettre au rebut » au menu de la ligne ${J(menu)}`).toBe(rebut)
         // Fiche produit.
@@ -519,7 +519,7 @@ sortie(dict(produit=p.pk, role=r.pk))`)
       }
       if (rebut) {
         // Preuve : le Technicien met une unité au rebut depuis le catalogue ⇒ 201, stock relu diminué d'une unité.
-        await charger(s, '/stock', '')
+        await charger(s, '/stock/catalogue', '')
         await menuProduit(s, nomProduit).catch(() => undefined)
         await bouton(s.p.getByRole('row').filter({ hasText: nomProduit }).first(), "Plus d'actions sur la ligne").click()
         await s.p.getByRole('menuitem', { name: /Mettre au rebut/ }).click()

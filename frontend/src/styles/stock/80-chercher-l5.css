@@ -1,0 +1,85 @@
+/* Stock L5 — chercher (planche TelProduit, 390 x 844). */
+.stock-l5 .ch-page { padding: 12px 16px 8px; color: var(--st-nuit); }
+.stock-l5 .ch-page h1, .stock-l5 .ch-page h2, .stock-l5 .ch-page p, .stock-l5 .ch-page ul,
+.stock-l5 .ch-page dl, .stock-l5 .ch-page dd { margin: 0; padding: 0; }
+.stock-l5 .ch-page ul { list-style: none; }
+
+.stock-l5 .ch-barre { display: flex; align-items: center; gap: 8px; height: 52px; }
+.stock-l5 .ch-retour, .stock-l5 .ch-champ, .stock-l5 .ch-scanner {
+  border: 0; background: var(--st-surface); color: var(--st-nuit);
+  box-shadow: 0 8px 24px rgb(12 19 53 / 0.07), 0 1px 2px rgb(12 19 53 / 0.06);
+}
+.stock-l5 .ch-retour { flex: none; display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; padding: 0; border-radius: 14px; }
+.stock-l5 .ch-champ { flex: 1; min-width: 0; display: flex; align-items: center; height: 52px; margin: 0; padding: 0 2px 0 14px; border-radius: 16px; }
+.stock-l5 .ch-champ input { flex: 1; width: 0; min-width: 0; height: 48px; padding: 0; border: 0; outline: 0; background: transparent; box-shadow: none; font: 600 16px var(--st-police); color: var(--st-nuit); }
+.stock-l5 .ch-champ:focus-within { outline: 2px solid var(--st-lien); }
+.stock-l5 .ch-champ button { flex: none; display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; padding: 0; border: 0; background: transparent; color: var(--st-texte-2); }
+.stock-l5 .ch-scanner { flex: none; display: flex; align-items: center; justify-content: center; gap: 7px; width: 104px; height: 52px; padding: 0; border-radius: 16px; font: 600 14px var(--st-police); }
+.stock-l5 .ch-viseur { display: grid; gap: 8px; margin-top: 8px; }
+
+.stock-l5 .ch-page .st-envoi { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 6px 0 8px; padding: 0; font-size: 13px; line-height: 18px; color: var(--st-texte-2); }
+.stock-l5 .ch-page .st-envoi svg { width: 16px; height: 16px; }
+.stock-l5 .ch-page .st-envoi[data-ton='ok'] svg { color: var(--st-ok); }
+
+.stock-l5 .ch-nuit {
+  min-height: 228px; padding: 14px 16px 8px; border-radius: 24px; color: var(--st-surface);
+  background: radial-gradient(75% 75% at 96% 0%, rgb(226 181 74 / 0.38) 0, rgb(226 181 74 / 0.06) 55%, rgb(226 181 74 / 0) 100%), var(--st-nuit);
+  box-shadow: 0 18px 40px rgb(12 19 53 / 0.28);
+}
+.stock-l5 .ch-nuit__haut { display: flex; gap: 14px; min-height: 108px; }
+.stock-l5 .ch-nuit__haut > .st-vignette { flex: none; }
+.stock-l5 .ch-nuit__textes { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.stock-l5 .ch-page .ch-nuit h1 { margin-top: 2px; font: 700 16px/21px var(--st-titre); letter-spacing: -0.01em; color: var(--st-surface); }
+.stock-l5 .ch-ref { margin-top: 1px; font-size: 13px; line-height: 18px; color: rgb(199 204 227); }
+.stock-l5 .ch-page .ch-nuit__textes p { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; min-height: 54px; margin-top: auto; }
+.stock-l5 .ch-nombre { display: flex; align-items: baseline; gap: 4px; white-space: nowrap; }
+.stock-l5 .ch-nombre strong { font: 700 52px/54px var(--st-titre); letter-spacing: -0.03em; }
+.stock-l5 .ch-nombre strong[data-taille='moyen'] { font-size: 40px; }
+.stock-l5 .ch-nombre strong[data-taille='petit'] { font-size: 30px; }
+.stock-l5 .ch-nombre small, .stock-l5 .ch-dispo { font: 600 22px/26px var(--st-titre); letter-spacing: -0.01em; }
+.stock-l5 .ch-page .ch-nuit__textes p.ch-absent { align-items: center; font: 600 15px/20px var(--st-police); }
+.stock-l5 .ch-page .ch-nuit dl { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 11px; padding-top: 11px; border-top: 1px solid rgb(255 255 255 / 0.16); text-align: center; }
+.stock-l5 .ch-nuit dl div + div { border-left: 1px solid rgb(255 255 255 / 0.16); }
+.stock-l5 .ch-nuit dt { font-size: 13px; line-height: 17px; font-weight: 400; color: rgb(199 204 227); }
+.stock-l5 .ch-page .ch-nuit dd { margin-top: 2px; font: 700 22px/26px var(--st-titre); }
+.stock-l5 .ch-page .ch-nuit dd.ch-absent { font: 400 13px/26px var(--st-police); color: rgb(199 204 227); }
+.stock-l5 .ch-page .ch-phrase { margin-top: 12px; text-align: center; font-size: 13px; line-height: 18px; color: rgb(199 204 227); }
+
+.stock-l5 .ch-carte { display: block; width: 100%; margin-top: 10px; padding: 11px 16px 0; border: 0; border-radius: 20px; background: var(--st-surface); color: var(--st-nuit); box-shadow: var(--st-ombre); text-align: left; }
+.stock-l5 .ch-page .ch-ou h2, .stock-l5 .ch-titre { font: 600 16px/20px var(--st-titre); color: var(--st-nuit); }
+.stock-l5 .ch-page .ch-ou h2 { margin-bottom: 4px; }
+.stock-l5 .ch-page .ch-ou ul { padding-bottom: 3px; }
+.stock-l5 .ch-ou li { display: flex; align-items: center; gap: 10px; min-height: 30px; font-size: 14px; }
+.stock-l5 .ch-ou li + li { border-top: 1px solid rgb(12 19 53 / 0.08); color: var(--st-texte-2); }
+.stock-l5 .ch-ou li > span { flex: 1; }
+.stock-l5 .ch-ou li strong { font: 700 16px var(--st-titre); }
+
+.stock-l5 .ch-promis { padding-bottom: 3px; font: 400 14px var(--st-police); }
+.stock-l5 .ch-promis__tete { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 4px; font-size: 13px; color: var(--st-texte-3); }
+.stock-l5 .ch-promis__ligne { display: flex; align-items: center; gap: 8px; min-height: 30px; }
+.stock-l5 .ch-promis__ligne + .ch-promis__ligne { border-top: 1px solid rgb(12 19 53 / 0.08); }
+.stock-l5 .ch-promis__ligne strong { font-weight: 600; }
+.stock-l5 .ch-mien { flex: none; white-space: nowrap; height: 22px; padding: 0 8px; border-radius: 11px; background: rgb(226 231 248); font: 600 13px/22px var(--st-police); }
+.stock-l5 .ch-date { margin-left: auto; color: var(--st-texte-2); }
+.stock-l5 .ch-autres { min-height: 28px; justify-content: space-between; font-weight: 600; color: var(--st-lien); }
+
+.stock-l5 .ch-arrivage { display: flex; align-items: center; gap: 8px; min-height: 56px; margin-top: 10px; padding: 0 5px 0 14px; border: 1px solid rgb(239 223 174); border-radius: 18px; background: rgb(251 246 230); color: rgb(91 74 18); }
+.stock-l5 .ch-page .ch-arrivage p { flex: 1; min-width: 0; font-size: 13px; line-height: 18px; }
+.stock-l5 .ch-arrivage strong { display: block; font-size: 14px; }
+
+.stock-l5 .ch-demander, .stock-l5 .ch-page .ch-fait { flex: none; width: 176px; }
+.stock-l5 .ch-demander { display: flex; align-items: center; justify-content: center; gap: 7px; height: 48px; padding: 0; border: 1px solid rgb(239 223 174); border-radius: 14px; background: var(--st-surface); color: var(--st-nuit); font: 600 14px var(--st-police); }
+
+.stock-l5 .ch-duo { display: flex; gap: 12px; margin-top: 10px; }
+.stock-l5 .ch-second { flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px; height: 48px; padding: 0 8px; border: 1px solid rgb(12 19 53 / 0.16); border-radius: 14px; background: var(--st-surface); color: var(--st-nuit); font: 600 14px var(--st-police); text-decoration: none; }
+.stock-l5 .st-bouton.ch-or { display: flex; align-items: center; justify-content: center; width: 100%; height: 56px; margin-top: 12px; border-radius: 16px; font-size: 16px; font-weight: 700; text-align: center; text-decoration: none; box-shadow: var(--st-ombre-or); }
+
+.stock-l5 .ch-page .ch-numeros { padding: 4px 16px; }
+.stock-l5 .ch-numeros a { display: flex; align-items: center; justify-content: space-between; min-height: 48px; color: var(--st-nuit); text-decoration: none; }
+.stock-l5 .ch-page .ch-reponses { display: grid; gap: 8px; margin-top: 12px; }
+.stock-l5 .ch-reponses a { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 12px; border-radius: 16px; background: var(--st-surface); color: var(--st-nuit); box-shadow: var(--st-ombre); text-decoration: none; }
+.stock-l5 .ch-reponses strong, .stock-l5 .ch-reponses small { display: block; }
+.stock-l5 .ch-reponses small { font-size: 13px; color: var(--st-texte-2); }
+.stock-l5 .ch-page .st-etat { margin-top: 12px; }
+/* Un seul doré à l'écran : le formulaire de demande ouvert prend la place de « Charger ». */
+.stock-l5 .ch-page:has(.st-demander) .ch-or { display: none; }

@@ -904,3 +904,12 @@
 @media (max-width: 640px) {
   body[data-cal-atelier] [data-sonner-toaster][data-y-position='top'] { top: calc(env(safe-area-inset-top, 0px) + 176px); }
 }
+
+/* ACAL2166 (L73.2166-TRACE) — l'état (« Modifications non enregistrées », « Enregistrement… », le refus) n'ajoute PLUS de rangée à
+   l'en-tête : il se pose dans le haut des 44 px du bouton, qui descend son libellé ; la consigne du tracé reste sous le doigt.
+   Écrit « all and » : hors du « dernier bloc (max-width: 639px) » que lisent les gardes. */
+@media all and (max-width: 639px) {
+  .cal-coque .cal-barre-enregistrement > .cal-etat-modifie { position: absolute; top: 2px; left: 0; right: 0; text-align: center; white-space: nowrap; pointer-events: none; }
+  .cal-coque .cal-barre-enregistrement > button.cal-bouton-enregistrer { align-self: stretch; justify-content: center; }
+  .cal-coque .cal-barre-enregistrement > .cal-etat-modifie + button.cal-bouton-enregistrer { padding-top: 14px; }
+}

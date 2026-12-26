@@ -133,7 +133,7 @@ etape('PF4.4-ADRG129', ['ADRG129'], async ({ page, suivi, testInfo }) => {
     for (const passe of ['', 'relu après rechargement : ']) {
       s.reseau.length = 0
       const charge = reponse(s.p, /^\/api\/django\/stock\/produits\/$/)
-      if (passe) await s.p.reload(); else await s.p.goto('/stock')
+      if (passe) await s.p.reload(); else await s.p.goto('/stock/catalogue')
       expect((await charge).status(), `${passe}${nomRole} : catalogue lu`).toBe(200)
       const exporter = s.p.getByRole('button', { name: /^Exporter$/ })
       await expect(exporter.first(), `${passe}${nomRole} : barre de la table catalogue`).toBeVisible(V)
@@ -236,7 +236,7 @@ sortie(dict(produit=p.pk, profil=pr.pk, fournisseur=f.pk, dossier=d.pk))`)
       for (const passe of ['', 'relu après rechargement : ']) {
         // Fiche produit : catalogue filtré → menu de la ligne → « Fiche produit » → onglet « Saison de réappro ».
         const charge = reponse(s.p, /^\/api\/django\/stock\/produits\/$/)
-        await s.p.goto('/stock')
+        await s.p.goto('/stock/catalogue')
         expect((await charge).status(), `${passe}${nomRole} : catalogue lu`).toBe(200)
         await s.p.getByPlaceholder('Chercher partout…').fill(nomProduit)
         const ligne = s.p.getByRole('row').filter({ hasText: nomProduit }).first()
