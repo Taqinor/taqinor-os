@@ -9,15 +9,21 @@ from django.test import TestCase
 from django.utils import timezone
 
 from apps.onboarding import preuves_prise_en_main as preuves
-from apps.onboarding.models import PriseEnMainAccord
+from apps.onboarding.models import (
+    PriseEnMainAccord, PriseEnMainAvancement,
+)
 from apps.records.models import Attachment
 from apps.roles.models import Role
+from apps.roles.permissions_registre import (
+    DIRECTEUR_PERMISSIONS, TECHNICIEN_PERMISSIONS,
+)
 from core.events import intervention_completed
 from core.models import ModuleToggle
 from testkit.time import frozen
 
 from . import field_services
 from .models import (
+    Equipe,
     FicheInterventionChamp,
     FicheInterventionTemplate,
     Installation,
@@ -27,8 +33,11 @@ from .prise_en_main import GESTES
 from .tests_field_sync import auth, make_company, make_user
 
 API = '/api/django/installations'
+PEM = '/api/django/onboarding/prise-en-main'
 SIG = 'data:image/png;base64,QUFB'
 PAR_CLE = {g.cle: g for g in GESTES}
+# Ouverts seulement sur SES interventions (hors ``GESTES_DE_TERRAIN``).
+HORS_TERRAIN = ('noter_consommation', 'signaler_reserve')
 
 
 @frozen('2026-03-10T10:00:00+00:00')
@@ -246,10 +255,12 @@ class FicheSansModeleTests(TestCase):
         return [g['cle'] for g in palier['gestes']], palier['total']
 
     def assertFiche(self, proposee):
-        cles, total = self._palier()
-        self.assertEqual('remplir_fiche' in cles, proposee, cles)
-        attendu = len([g for g in GESTES if g.palier == 'cette_semaine'])
-        self.assertEqual(total, attendu if proposee else attendu - 1)
+        attendu = [g.cle for g in GESTES if g.palier == 'cette_semaine']
+        if not Intervention.objects.filter(technicien=self.tech).exists():
+            attendu = [c for c in attendu if c not in HORS_TERRAIN]
+        if not proposee:
+            attendu.remove('remplir_fiche')
+        self.assertEqual(self._palier(), (attendu, len(attendu)))
 
     def test_aucun_modele_ni_propose_ni_compte(self):
         self._intervention()
@@ -279,3 +290,111 @@ class FicheSansModeleTests(TestCase):
         self.assertFiche(False)
         self._modele('maintenance')
         self.assertFiche(True)
+
+
+class SocleParcours(TestCase):
+    """Un technicien accordé, son référent, le Directeur, par l'API."""
+
+    def setUp(self):
+        self.company = make_company(f'pem-z19-{uuid.uuid4().hex[:8]}')
+        ModuleToggle.objects.create(
+            company=self.company, module=preuves.INTERRUPTEUR, actif=True)
+        self.roles = {
+            nom: Role.objects.create(
+                company=self.company, nom=nom, permissions=list(droits))
+            for nom, droits in (('Technicien', TECHNICIEN_PERMISSIONS),
+                                ('Directeur', DIRECTEUR_PERMISSIONS))}
+        self.tech = self._compte('tech', 'Technicien')
+        self.designe = self._compte('designe', 'Technicien')
+        self.referent = self._compte('referent', 'Technicien')
+        self.directeur = self._compte('directeur', 'Directeur')
+
+    def _compte(self, nom, role):
+        return get_user_model().objects.create_user(
+            username=f'{nom}-{self.company.slug}', password='pw',
+            company=self.company, role=self.roles[role])
+
+    def _accorder(self):
+        PriseEnMainAccord.objects.create(
+            company=self.company, user=self.tech, accorde=True,
+            referent=self.referent,
+            accorde_le=timezone.now() - timedelta(days=1))
+
+    def _intervention(self, company=None, **champs):
+        company = company or self.company
+        inst = Installation.objects.create(
+            company=company, reference=f'CH-{uuid.uuid4().hex[:8]}')
+        return Intervention.objects.create(
+            company=company, installation=inst, type_intervention='pose',
+            **champs)
+
+    def _modele(self):
+        modele = FicheInterventionTemplate.objects.create(
+            company=self.company, nom='Pose', type_intervention='pose')
+        FicheInterventionChamp.objects.create(
+            company=self.company, template=modele, cle='tension',
+            libelle='Tension DC', type_champ='mesure', ordre=1)
+
+    def _etats(self, rendu=None):
+        """``{clé: état}`` des gestes que « moi » sert au technicien."""
+        if rendu is None:
+            rendu = auth(self.tech).get(f'{PEM}/moi/').data
+        return {g['cle']: g['etat']
+                for p in rendu['paliers'] for g in p['gestes']}
+
+    def _valider(self):
+        """Règle tout ce qui est montré, puis le référent dit « vu faire »."""
+        for cle in self._etats():
+            PriseEnMainAvancement.objects.update_or_create(
+                user=self.tech, cle=cle, defaults={
+                    'company': self.company, 'etat': 'fait',
+                    'fait_le': timezone.now(), 'preuve': 'vu'})
+        r = auth(self.referent).post(
+            f'{PEM}/employes/{self.tech.pk}/validation/',
+            {'decision': 'vu_faire'}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+
+
+class MembreDEquipeTests(SocleParcours):
+    """Z19 — la consommation et la réserve ne sont pas des gestes de terrain :
+    l'équipe voit l'intervention dans sa journée mais les routes lui répondent
+    404. Un geste qu'on ne peut pas faire n'est ni proposé ni compté."""
+
+    def setUp(self):
+        super().setUp()
+        self._accorder()
+
+    def assertProposes(self, proposes):
+        etats = self._etats()
+        self.assertEqual(
+            [c for c in HORS_TERRAIN if c in etats],
+            list(HORS_TERRAIN) if proposes else [], etats)
+
+    def test_membre_de_l_equipe_seulement(self):
+        equipe = Equipe.objects.create(company=self.company, nom='Toiture')
+        equipe.membres.add(self.tech)
+        for champs in ({'equipe_ref': equipe}, {}):
+            iv = self._intervention(technicien=self.designe, **champs)
+            if not champs:
+                iv.equipe.add(self.tech)
+            for action, corps in (
+                    ('ajouter-ligne-consommation',
+                     {'designation': 'Câble', 'quantite_utilisee': 2}),
+                    ('ajouter-reserve', {'description': 'Joint'})):
+                r = auth(self.tech).post(
+                    f'{API}/interventions/{iv.pk}/{action}/', corps,
+                    format='json')
+                self.assertEqual(r.status_code, 404, action)
+        self.assertProposes(False)
+        self._valider()
+
+    def test_technicien_designe(self):
+        self._intervention(technicien=self.designe).equipe.add(self.tech)
+        self._intervention(technicien=self.tech)
+        self.assertProposes(True)
+
+    def test_ni_annulee_ni_autre_societe(self):
+        self._intervention(technicien=self.tech, annulee=True)
+        autre = make_company(f'pem-z19-autre-{uuid.uuid4().hex[:8]}')
+        self._intervention(company=autre, technicien=self.tech)
+        self.assertProposes(False)

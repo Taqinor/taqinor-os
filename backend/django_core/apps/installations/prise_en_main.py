@@ -7,6 +7,7 @@ la fiche et le retour dépôt, l'auteur est celui de la ligne d'historique
 hors réseau ne gardent en base que l'heure de réception.
 """
 from datetime import timedelta
+from types import SimpleNamespace
 
 from django.db.models import Q
 from django.utils import timezone
@@ -23,7 +24,7 @@ from .models import (
     Reserve,
     SafetySignoff,
 )
-from .selectors_portee import _q_de_son_equipe
+from .selectors_portee import _q_de_son_equipe, interventions_de_l_action
 
 
 def _preuve(user, le, quoi, intervention):
@@ -108,6 +109,17 @@ def _fiche_offerte(user):
     return modeles.exists()
 
 
+def _offerte_sur_une_intervention(action):
+    """Z19 — ``offert`` d'un geste dont la route ``action`` ne suit pas la
+    journée : vrai si une intervention non annulée de sa société la lui ouvre.
+    La portée est celle de la route elle-même, équipe comprise ou non."""
+    def offert(user):
+        return interventions_de_l_action(
+            Intervention.objects.filter(company=user.company, annulee=False),
+            SimpleNamespace(user=user, method='POST'), action).exists()
+    return offert
+
+
 def _lire_photo(user, depuis=None):
     qs = PhotoChecklistMeta.objects.filter(
         company=user.company, attachment__uploaded_by=user,
@@ -190,12 +202,14 @@ GESTES = declarer(
     _geste('noter_consommation', 'cette_semaine', 3, 'Noter la consommation',
            'Le stock reste juste après le chantier.',
            'le matériel utilisé est noté', 'Chantier',
-           _lire_consommation),
+           _lire_consommation,
+           offert=_offerte_sur_une_intervention('ajouter_ligne_consommation')),
     _geste('signaler_reserve', 'cette_semaine', 4, 'Signaler une réserve',
            'Un défaut écrit est un défaut réparé.',
            'une réserve est enregistrée', 'Chantier', _lecteur(
                Reserve, 'Réserve enregistrée', 'created_by', 'date_creation',
-               intervention__isnull=False)),
+               intervention__isnull=False),
+           offert=_offerte_sur_une_intervention('ajouter_reserve')),
     _geste('signer_fin_journee', 'cette_semaine', 5,
            'Signature du client et fin de journée',
            'Le client confirme le travail du jour.',
