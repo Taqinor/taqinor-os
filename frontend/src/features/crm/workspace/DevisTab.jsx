@@ -471,6 +471,7 @@ export default function DevisTab({
                   <Button
                     type="button" size="sm" variant="default"
                     onClick={() => setEnvoiOuvert(d.id)}
+                    data-aide={state.server?.exemple ? 'geste-envoyer-devis' : undefined}
                   >
                     <Send size={14} aria-hidden="true" /> Envoyer au client
                   </Button>
