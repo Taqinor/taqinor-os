@@ -464,7 +464,10 @@ export default function RelanceEtapeRow({
   // (la fenêtre « Appeler » de la fiche lead : script, questions, puis
   // l'issue, sans quitter la fenêtre).
   panneauAppelInitial = false,
+  // PEM16 — une SEULE ligne par écran porte les ancres de la prise en main.
+  porteAncres = false,
 }) {
+  const ancre = (cle) => (porteAncres ? `geste-${cle}` : undefined)
   // CAD80 — un brouillon de note laissé par un appel (page rechargée au
   // retour) rouvre le panneau « Fait » avec SA note, jamais une page vide.
   // Lu UNE fois, au montage (initialiseur paresseux).
@@ -1182,7 +1185,7 @@ export default function RelanceEtapeRow({
         <div className="mt-2 flex flex-wrap justify-end gap-1.5">
           <Button
             size="sm" variant="outline" disabled={busy || !etape.lead_telephone}
-            onClick={ouvrirPanneauAppel}
+            onClick={ouvrirPanneauAppel} data-aide={ancre('noter-appel')}
             title="Ouvre le script et les questions avant de composer le numéro."
           >
             <Phone className="size-3.5" /> Appeler
@@ -1199,14 +1202,14 @@ export default function RelanceEtapeRow({
           ) : (
             <Button
               size="sm" variant="outline" disabled={busy || sansNumeroWhatsApp}
-              onClick={() => onOuvrirMessage(etape)}
+              onClick={() => onOuvrirMessage(etape)} data-aide={ancre('envoyer-whatsapp')}
             >
               <MessageCircle className="size-3.5" /> WhatsApp
             </Button>
           )}
           <Button
             size="sm" variant="outline" disabled={busy}
-            onClick={() => setPanel('reporter')}
+            onClick={() => setPanel('reporter')} data-aide={ancre('fixer-rappel')}
           >
             <Clock3 className="size-3.5" /> Reporter
           </Button>

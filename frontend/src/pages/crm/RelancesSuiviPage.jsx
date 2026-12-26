@@ -747,6 +747,11 @@ export default function RelancesSuiviPage() {
     a_faire: 0, en_retard: 0, fait: 0, sautee: 0, annulee: 0,
   }
 
+  // PEM16 — la ligne de la file qui porte les ancres : la première à faire
+  // qui offre Appeler et WhatsApp, à défaut la première à faire.
+  const ouvertes = groupes.flatMap(([, liste]) => liste).filter((e) => e.statut === 'a_faire')
+  const etapeAncree = (ouvertes.find((e) => e.canal !== 'email' && e.lead_telephone) ?? ouvertes[0])?.id
+
   return (
     <div className="page">
       <div className="lp-controlbar crm-controlbar mb-3">
@@ -816,7 +821,7 @@ export default function RelancesSuiviPage() {
         )}
       </div>
 
-      <Card className="mt-3">
+      <Card className="mt-3" data-aide="geste-ouvrir-file-du-jour">
         <CardContent className="pt-4">
           {/* SUIVI-RELOAD — le serveur n'a pas répondu, mais les touches
               affichées restent : on le DIT au lieu de vider l'écran, et on
@@ -855,7 +860,7 @@ export default function RelancesSuiviPage() {
                       <Fragment key={etape.id}>
                         <RelanceEtapeRow
                           etape={etape} busyId={busyId} navigate={navigate}
-                          showStatut
+                          showStatut porteAncres={etape.id === etapeAncree}
                           readOnly={etape.statut !== 'a_faire'}
                           enAvance={Boolean(etape.due_date) && etape.due_date > today}
                           onFait={(id, payload) => traiter(id, 'fait', payload)}
