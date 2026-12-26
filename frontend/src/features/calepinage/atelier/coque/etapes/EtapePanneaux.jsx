@@ -63,6 +63,9 @@ const LIGNE_PRIX_A_RENSEIGNER = 'Chiffrage indisponible : un prix manque dans le
 // ACAL1340), jamais ici : l'étape ne fait que la lire (couleurAccesActive) pour sa légende.
 
 
+// ACAL1807 — un dossier non simulé : la phrase entière (carte, lecteur d'écran) tient sur la poignée en trois mots.
+const NON_SIMULEE = /pas encore simulée/
+
 /** ACAL1829 — la ligne d'une carte de taille (« 12 panneaux · 6,96 kWc · ≈ 82 % de la consommation ») : le nombre de chaque
     morceau est dessiné en gras (Archivo), le texte reste celui de la lecture ; le « · » ne se voit pas (l'écart le remplace). */
 function Seg({ texte }) {
@@ -968,11 +971,11 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
     ]
   const lus = indicateurs.filter(([, valeur]) => valeur)
   // TEL-FACTURE — une raison écrite à la place d'un chiffre (« non calculée : renseignez la facture ») prend sa propre ligne.
-  const enPhrase = (t) => t.length > 20 && !/^[≈\d]/.test(t)
+  const enPhrase = (t) => t.length > 20 && !/^[≈\d]/.test(t) && !NON_SIMULEE.test(t) // ACAL1807 — dite en trois mots sur la poignée
   // ACAL2138 — Panneaux / Puissance / Production, les valeurs MÊMES de la carte, publiées pour la poignée du tiroir (téléphone).
   const resumeTiroir = lus.filter(([libelle]) => libelle !== 'Total du site' && libelle !== 'De la consommation')
     .map(([libelle, lue]) => [libelle, libelle === 'Production' && prodEtat ? prodEtat.court : lue])
-    .map(([libelle, valeur], i) => ({ libelle, valeur, phrase: enPhrase(valeur), court: i === 0 && /^\d+$/.test(valeur) ? `${valeur} panneau${Number(valeur) > 1 ? 'x' : ''}`
+    .map(([libelle, valeur], i) => ({ libelle, valeur, phrase: enPhrase(valeur), court: NON_SIMULEE.test(valeur) ? 'production non simulée' : i === 0 && /^\d+$/.test(valeur) ? `${valeur} panneau${Number(valeur) > 1 ? 'x' : ''}`
       // ACAL1501 — sur la poignée (téléphone), l'estimation reste nommée, en un mot : jamais un chiffre nu pris pour une production ombrée.
       : libelle === 'Production · estimation' ? valeur.replace(/ · hors ombres proches$/, ' · estimation') : valeur }))
   // ACAL2029 — les chiffres du constructeur sont ceux de son dernier calcul (recalcul injoignable) : DIT à côté d'eux, dans la
