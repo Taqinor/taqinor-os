@@ -78,12 +78,14 @@ def _reponse_refus_devis_final(motif):
                     status=status.HTTP_409_CONFLICT)
 
 
-def _signaler_pdf_devis_genere(devis):
+def _signaler_pdf_devis_genere(devis, user):
     """ADEV22 — émet ``document_pdf_generated(kind='devis')`` (journal
-    d'audit) ; jamais bloquant pour le rendu."""
+    d'audit) ; jamais bloquant pour le rendu. PEM11 — ``user`` : le compte
+    connecté qui a demandé le PDF (les pages publiques n'émettent pas)."""
     from core.events import document_pdf_generated
     try:
-        document_pdf_generated.send(sender=Devis, instance=devis, kind='devis')
+        document_pdf_generated.send(
+            sender=Devis, instance=devis, kind='devis', user=user)
     except Exception:  # noqa: BLE001 — un journal raté ne casse pas le rendu (D-ENF22-BLE001)
         logger.warning("devis_pdf._signaler_pdf_devis_genere : erreur ignorée (mode dégradé)", exc_info=True)
         import logging
@@ -286,7 +288,7 @@ class DevisPdfActionsMixin:
             )
         # ADEV22 — audit au RENDU réussi (M4 : ventes émet, le satellite audit
         # journalise AuditLog.Action.PDF ; signal synchrone, même acteur).
-        _signaler_pdf_devis_genere(devis)
+        _signaler_pdf_devis_genere(devis, request.user)
         response = HttpResponse(pdf_bytes, content_type='application/pdf')
         # QD2 — nom cohérent (société _ type _ client _ référence).
         from ..utils.filenames import document_filename
