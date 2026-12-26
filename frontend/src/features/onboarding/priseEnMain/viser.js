@@ -15,7 +15,37 @@ const ATTENTE = 8000
 const CACHE = '[hidden], [aria-hidden="true"], [inert]'
 const SAISISSABLE = 'a[href], button, input, select, textarea, [tabindex]'
 // Z11 A2-05/08 — les gestes dont la fiche d'exemple a toujours le repère.
-export const SUR_LA_FICHE = ['envoyer_whatsapp', 'fixer_rappel']
+export const SUR_LA_FICHE = ['noter_appel', 'envoyer_whatsapp', 'fixer_rappel']
+
+// Z18 A3-01 — sous l'en-tête fixe, au-dessus de la barre du bas du téléphone.
+const HAUT = 64
+const BAS = 80
+// Toutes les demi-secondes pendant dix secondes : une fiche longue à lire s'allonge tard.
+const REPRISES = Array.from({ length: 20 }, (_, i) => (i + 1) * 500)
+const PRISE_EN_MAIN = ['wheel', 'touchstart', 'pointerdown', 'keydown']
+let lacher = () => {}
+
+// Dans la fenêtre ET à découvert : la zone de la fiche peut s'arrêter avant le bas de l'écran.
+function enVue(vise) {
+  const { top, bottom, left, width, height } = vise.getBoundingClientRect()
+  if (top < HAUT || bottom > window.innerHeight - BAS) return false
+  const dessus = document.elementFromPoint?.(left + width / 2, top + height / 2)
+  return !dessus || vise.contains(dessus)
+}
+
+/* La page bouge encore après la désignation (fiche lue, consigne posée) : on ramène le repère
+   tant que la personne n'a pas repris la main. */
+function garderEnVue(vise) {
+  lacher()
+  const reprises = REPRISES.map((attente) => setTimeout(() => {
+    if (vise.isConnected && !enVue(vise)) vise.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+  }, attente))
+  lacher = () => {
+    reprises.forEach(clearTimeout)
+    PRISE_EN_MAIN.forEach((e) => window.removeEventListener(e, lacher, true))
+  }
+  PRISE_EN_MAIN.forEach((e) => window.addEventListener(e, lacher, { capture: true, passive: true }))
+}
 
 export const cibleDe = (geste) => [...document.querySelectorAll(`[data-aide="${geste.ancre}"]`)]
   .find((n) => !n.closest(CACHE) && getComputedStyle(n).display !== 'none') ?? null
@@ -26,6 +56,7 @@ export function designer(cible) {
   if (!vise.matches(SAISISSABLE)) vise.setAttribute('tabindex', '-1')
   vise.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
   vise.focus({ preventScroll: true })
+  garderEnVue(vise)
   vise.style.outline = '3px solid #c99a2b'
   vise.style.outlineOffset = '3px'
   setTimeout(() => { vise.style.outline = ''; vise.style.outlineOffset = '' }, 6000)
@@ -77,7 +108,8 @@ export function useViser() {
       designerDesQuIlParait(geste)
       return
     }
-    if (!cible && chemin(geste) !== pathname) { fermer?.(); return }
+    // Le lien mène à l'écran du geste : le repère s'y montre dès qu'il paraît.
+    if (!cible && chemin(geste) !== pathname) { fermer?.(); designerDesQuIlParait(geste); return }
     if (!cible && SUR_LA_FICHE.includes(geste.cle)) {
       clic.preventDefault()
       setManque(null)

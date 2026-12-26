@@ -3,6 +3,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useEffect, useState } from 'react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import contrat from '../../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_moi.json'
 import CartePriseEnMain from './CartePriseEnMain'
@@ -122,10 +123,75 @@ describe('Le bouton doré de la carte', () => {
     await waitFor(() => expect(cible).toHaveFocus())
   })
 
-  it('depuis un autre écran : y mène', async () => {
-    monter(<CartePriseEnMain variante="paliers" lire={lire} />, '/apps')
+  // Z18 A3-01 — l'écran d'arrivée se lit après le clic : le repère est montré dès qu'il paraît.
+  it('depuis un autre écran : y mène et montre le repère dès qu’il paraît', async () => {
+    const Relances = () => {
+      const { pathname } = useLocation()
+      const [lue, setLue] = useState(false)
+      useEffect(() => {
+        if (pathname !== '/crm/relances') return undefined
+        const t = setTimeout(() => setLue(true), 50)
+        return () => clearTimeout(t)
+      }, [pathname])
+      return lue ? <button type="button" data-aide="geste-envoyer-whatsapp">WhatsApp de la ligne</button> : null
+    }
+    monter(<><CartePriseEnMain variante="paliers" lire={lire} /><Relances /></>, '/apps')
     await userEvent.click(await screen.findByRole('link', { name: /Envoyer le message WhatsApp/ }))
     expect(ou()).toBe('/crm/relances')
+    const cible = await screen.findByRole('button', { name: 'WhatsApp de la ligne' })
+    await waitFor(() => expect(cible).toHaveFocus())
+  })
+
+  // Z18 A3-01 — la page s'allonge après coup (fiche lue, consigne posée) : le repère reparti
+  // hors de l'écran est ramené ; la main posée sur l'écran arrête ce recadrage.
+  const repousse = async () => {
+    const vu = vi.fn()
+    monter(
+      <>
+        <CartePriseEnMain variante="bureau" lire={lire} />
+        <button type="button" data-aide="geste-envoyer-whatsapp" ref={(n) => {
+          if (!n) return
+          n.scrollIntoView = vu
+          n.getBoundingClientRect = () => ({ top: window.innerHeight + 300, bottom: window.innerHeight + 344 })
+        }}>WhatsApp</button>
+      </>,
+    )
+    await userEvent.click(await dore())
+    expect(vu).toHaveBeenCalledTimes(1)
+    return vu
+  }
+
+  it('le repère repoussé hors de l’écran est ramené en vue', async () => {
+    const vu = await repousse()
+    await waitFor(() => expect(vu.mock.calls.length).toBeGreaterThan(1))
+  })
+
+  // Au téléphone, la zone de la fiche s'arrête avant le bas de la fenêtre : le repère peut y
+  // être masqué alors que ses coordonnées sont dans la fenêtre.
+  it('le repère dans la fenêtre mais masqué est ramené en vue', async () => {
+    document.elementFromPoint = () => document.body
+    const vu = vi.fn()
+    monter(
+      <>
+        <CartePriseEnMain variante="bureau" lire={lire} />
+        <button type="button" data-aide="geste-envoyer-whatsapp" ref={(n) => {
+          if (!n) return
+          n.scrollIntoView = vu
+          n.getBoundingClientRect = () => ({ top: 636, bottom: 657, left: 30, width: 90, height: 21 })
+        }}>WhatsApp</button>
+      </>,
+    )
+    await userEvent.click(await dore())
+    try {
+      await waitFor(() => expect(vu.mock.calls.length).toBeGreaterThan(1))
+    } finally { delete document.elementFromPoint }
+  })
+
+  it('la personne fait défiler : on ne ramène plus', async () => {
+    const vu = await repousse()
+    window.dispatchEvent(new Event('wheel'))
+    await new Promise((fini) => { setTimeout(fini, 900) })
+    expect(vu).toHaveBeenCalledTimes(1)
   })
 
   it('technicien : un bouton éteint se montre par ce qui l’entoure', async () => {

@@ -1021,6 +1021,7 @@ export default function LeadWorkspace({
             type="button"
             className="lw-thumbbar-btn"
             disabled={!callPhone}
+            data-aide={leadExemple ? 'geste-noter-appel' : undefined}
             onClick={() => window.dispatchEvent(new CustomEvent('lw:open-appel', { detail: { leadId } }))}
           >
             <span aria-hidden="true">☎</span>
