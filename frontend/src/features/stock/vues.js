@@ -47,7 +47,7 @@ const ONGLET_DE = {
   '/stock/produits': 'chercher',
   '/stock/numero': 'chercher',
   '/stock/charger': 'chargements',
-  '/stock/rendre': 'chargements',
+  '/stock/rendre': 'accueil',
 }
 const couvre = (prefixe, chemin) => chemin === prefixe || chemin.startsWith(`${prefixe}/`)
 function selon(table, chemin) {
