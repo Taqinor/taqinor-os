@@ -40,6 +40,17 @@ INTERDITS = {
 }
 
 
+#: Le magasin compte tout lieu : ouvrir une feuille et y saisir. Appliquer,
+#: terminer et supprimer n'y sont pas.
+COMPTAGE = {
+    ('SessionComptageViewSet', 'create', 'POST'),
+    ('SessionComptageViewSet', 'demarrer', 'POST'),
+    ('SessionComptageViewSet', 'ajouter_ligne', 'POST'),
+    ('ComptageLigneViewSet', 'update', 'PUT'),
+    ('ComptageLigneViewSet', 'partial_update', 'PATCH'),
+}
+
+
 class MatriceTests(SimpleTestCase):
     def test_la_matrice_du_magasinier(self):
         self.assertEqual(set(MAGASINIER_PERMISSIONS), {
@@ -58,7 +69,7 @@ class MatriceTests(SimpleTestCase):
                     CODE in codes, 'stock_mouvement' in codes and nom != 'Technicien')
         self.assertIn('stock_mouvement', dict(CANONICAL_SYSTEM_ROLES)['Technicien'])
 
-    def test_il_n_ecrit_rien_sur_un_chantier_ni_un_outil(self):
+    def test_il_n_ecrit_que_le_comptage_ni_chantier_ni_outil(self):
         from apps.installations.tests_acht79_balai_permissions import (
             PASSIF_ECRITURES, _actions_ecriture, _autorise, _utilisateur,
         )
@@ -71,7 +82,7 @@ class MatriceTests(SimpleTestCase):
             for _prefixe, viewset, _base in routeur.registry
             for action, methode in _actions_ecriture(viewset)
             if _autorise(viewset, action, methode, magasinier)}
-        self.assertEqual(ouvertes - set(PASSIF_ECRITURES), set())
+        self.assertEqual(ouvertes - set(PASSIF_ECRITURES), COMPTAGE)
 
 
 class MigrationTests(TestCase):
