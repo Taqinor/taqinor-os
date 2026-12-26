@@ -294,6 +294,26 @@ class CreationTests(SocleExemple):
         self.assertEqual(api.get(FILE).json()['results'], [])
         self.assertEqual(api.get(LEADS).json()['results'], [])
 
+    def test_lectures_annexes_vides_et_non_introuvables(self):
+        """N-06 — la fiche ouverte lit la photo du toit et la conception :
+        réponse vide, jamais 404 ; le collègue garde son 404."""
+        self.creer()
+        photo = f'{LEADS}{self.lead.pk}/photo-toit/'
+        conception = f'/api/django/ventes/conception/{self.lead.pk}/'
+        rep = self.api.get(photo)
+        self.assertEqual(rep.status_code, 200)
+        self.assertEqual(rep.json(), {
+            'visite_id': None, 'url': None, 'texture_calage': None})
+        rep = self.api.get(conception)
+        self.assertEqual(rep.status_code, 200)
+        self.assertEqual(rep.json()['etat'], 'aucune')
+        collegue = self.compte('collegue', 'Commercial responsable')
+        self.accorder(collegue)
+        api = self.api_de(collegue)
+        for chemin in (photo, conception):
+            with self.subTest(chemin=chemin):
+                self.assertEqual(api.get(chemin).status_code, 404)
+
     def test_l_employe_travaille_dessus(self):
         self.creer()
         fiche = f'{LEADS}{self.lead.pk}/'
