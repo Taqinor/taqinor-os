@@ -162,7 +162,7 @@ class SuiviClientTests(TestCase):
     def test_etapes_en_mots_du_client_et_decisions_en_attente(self):
         corps = self._personnel().json()
         self.assertEqual([e['libelle'] for e in corps['etapes']], [
-            'Devis signé', 'Matériel commandé', 'Pose planifiée', 'Pose', 'Mise en service',
+            'Devis accepté', 'Matériel commandé', 'Pose planifiée', 'Pose', 'Mise en service',
             'Réception avec vous', 'Dossier complet et garanties'])
         self.assertEqual(corps['etape_courante'], 3)
         self.assertEqual([e['etat'] for e in corps['etapes'][:4]], ['fait', 'fait', 'en_cours', 'a_venir'])
@@ -229,14 +229,14 @@ class SuiviClientTests(TestCase):
         self.assertEqual(corps['nouvelles'], [
             {'type': 'etape', 'date': '2026-12-04', 'texte': 'Votre matériel est commandé.',
              'photo_url': None},
-            {'type': 'etape', 'date': '2026-12-01', 'texte': 'Votre devis est signé.',
+            {'type': 'etape', 'date': '2026-12-01', 'texte': 'Votre devis est accepté.',
              'photo_url': None}])
         # Une étape pas encore atteinte, même datée, n'est pas une nouvelle ;
         # une étape atteinte sans date non plus (rien d'inventé).
         Installation.objects.filter(pk=self.inst.pk).update(
             date_mise_en_service=date(2026, 12, 20), date_materiel_commande=None)
         self.assertEqual([n['texte'] for n in self._personnel().json()['nouvelles']],
-                         ['Votre devis est signé.'])
+                         ['Votre devis est accepté.'])
 
     def test_conseiller_et_salutation_lus_aux_selecteurs_de_l_entete(self):
         """ACHT1501 / ACHT1502 — la page appelle les sélecteurs de l'en-tête,
@@ -928,7 +928,7 @@ class SuiviClientTests(TestCase):
         corps = self._public().json()['suivi_client']
         self.assertEqual(corps['etapes'][0]['date'], '2026-11-20')
         self.assertEqual([(n['date'], n['texte']) for n in corps['nouvelles']],
-                         [('2026-11-20', 'Votre devis est signé.')])
+                         [('2026-11-20', 'Votre devis est accepté.')])
 
     def test_civilite_et_telephone_du_conseiller_lus_du_lead(self):
         """ACHT1501 / ACHT1502 — civilité saisie sur le lead ; conseiller = le
@@ -1447,7 +1447,7 @@ class PhotosClientTests(TestCase):
         self.assertEqual({(n['type'], n['date']) for n in corps['nouvelles']}, {
             ('photo', jour.isoformat()), ('etape', (jour - timedelta(days=9)).isoformat())})
         self.assertEqual([n['texte'] for n in corps['nouvelles'] if n['type'] == 'etape'],
-                         ['Votre devis est signé.'])
+                         ['Votre devis est accepté.'])
         self.assertIsNone(next(e['date'] for e in corps['etapes'] if e['cle'] == 'planifie'))
         self.assertEqual([g['cle'] for g in corps['garanties']], ['installation'])
         PhotoClient.objects.all().delete()

@@ -325,7 +325,8 @@ function ConfirmationDate({ confirmation, onRepondre }) {
 const Fort = ({ children }) => <span className="ch-suivi__date">{children}</span>
 function titreDeLEtape(etape, datePose, passee) {
   switch (etape?.cle) {
-    case 'signe': return <>Votre devis est <Fort>signé</Fort></>
+    case 'signe':
+      return <>Votre devis est <Fort>{etape.libelle === 'Devis accepté' ? 'accepté' : 'signé'}</Fort></>
     case 'materiel_commande':
       return <>Votre matériel est <Fort>{etape.libelle === 'Matériel reçu' ? 'reçu' : 'commandé'}</Fort></>
     case 'planifie':
@@ -342,6 +343,7 @@ function titreDeLEtape(etape, datePose, passee) {
    défaut : sa date est tue. Une nouvelle d'étape restée sans date n'est pas montrée. */
 const ETAPE_DE_LA_NOUVELLE = {
   'Votre devis est signé.': 'signe',
+  'Votre devis est accepté.': 'signe',
   'Votre matériel est commandé.': 'materiel_commande',
   'Votre matériel est reçu.': 'materiel_commande',
   'La pose a commencé.': 'en_cours',

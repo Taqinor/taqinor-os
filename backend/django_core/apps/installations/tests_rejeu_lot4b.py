@@ -353,6 +353,30 @@ class ConsommationDuClientTests(_Socle):
         self.assertEqual(['Erreur de métré' in html for html in rendus], [False, True])
 
 
+class DevisAccepteOuSigneTests(_Socle):
+    def test_signe_ne_se_dit_que_si_le_client_a_signe(self):
+        from apps.installations.suivi_client import _etapes, nouvelles
+        from apps.ventes.models import Devis, DevisSignature
+        devis = Devis.objects.create(
+            company=self.company, reference='DEV-L4B', client=self.inst.client,
+            statut=Devis.Statut.ACCEPTE, created_by=self.comptes['Directeur'])
+        Installation.objects.filter(pk=self.inst.pk).update(
+            devis=devis, date_signature=date(2026, 12, 1))
+
+        def dit():
+            etapes = _etapes(Installation.objects.get(pk=self.inst.pk))[1]
+            return etapes[0]['libelle'], [n['texte'] for n in nouvelles(etapes)]
+        accepte = ('Devis accepté', ['Votre devis est accepté.'])
+        self.assertEqual(dit(), accepte)
+        # « Accepter » au bureau range une preuve sans consentement du client.
+        preuve = DevisSignature.objects.create(
+            company=self.company, devis=devis, signataire_nom='Berrada',
+            signed_at=timezone.now())
+        self.assertEqual(dit(), accepte)
+        DevisSignature.objects.filter(pk=preuve.pk).update(consentement_explicite=True)
+        self.assertEqual(dit(), ('Devis signé', ['Votre devis est signé.']))
+
+
 class CompteRenduAuBureauTests(_Socle):
     def test_le_technicien_lit_la_phrase_du_compte_rendu(self):
         """P48-04 — mutant : la phrase générale ⇒ échec. Droits inchangés."""

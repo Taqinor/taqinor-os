@@ -1159,7 +1159,7 @@ class ComplementsDetailTests(TestCase):
         pose = _jour_de_pose()
         self.assertEqual(data['equipe_pose'], {'equipe_nom': None, 'date_debut': pose.isoformat(),
                                                'date_fin': None, 'commencee': False, 'jour': None,
-                                               'periode': None})
+                                               'periode': None, 'par_intervention': False})
         equipe = Equipe.objects.create(company=self.company, nom='Équipe Hamza')
         Intervention.objects.create(
             company=self.company, installation=self.inst, type_intervention='pose',
@@ -1198,7 +1198,8 @@ class ComplementsDetailTests(TestCase):
                 f'{j[0].day} '))
             return data['equipe_pose'], carte
         attendu = {'equipe_nom': None, 'date_debut': j[0].isoformat(),
-                   'date_fin': j[3].isoformat(), 'commencee': True, 'periode': None}
+                   'date_fin': j[3].isoformat(), 'commencee': True, 'periode': None,
+                   'par_intervention': True}
         pose, carte = lire()
         self.assertEqual(pose, {**attendu, 'jour': {'n': 2, 'total': 4}})
         self.assertTrue(carte.startswith('Pose jour 2 sur 4'), carte)

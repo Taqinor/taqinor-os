@@ -11,7 +11,8 @@
 // le montant est dans `raison_bloquee` (serveur), jamais calculé ici.
 import { useState } from 'react'
 import ventesApi from '../../../api/ventesApi'
-import { Button } from '../../../ui'
+import { Button, toast } from '../../../ui'
+import { formatMAD } from '../../../lib/format'
 import { useConfirmDialog } from '../../../ui/confirm'
 import BilanVente from './BilanVente'
 import LigneFactureVente from './LigneFactureVente'
@@ -52,12 +53,16 @@ export default function PanneauVente({ devis, onRafraichir, avecFacturer = true,
   const prix = !remplacee && peutVente(d, 'prix_negocie')
   const confirmer = !remplacee && peutVente(d, 'confirmer_avoir_revision')
   const confirmerAvoir = async () => {
-    // AERR17 — un avoir sera émis : confirmation qui nomme le devis.
+    // AERR17 — un avoir sera émis : confirmation qui nomme le devis, et dit avec la
+    // phrase du serveur le montant et la ou les factures créditées.
     if (!(await confirm({ title: `Confirmer l'avoir de révision du devis ${devis.reference} ?`,
-      description: 'Un avoir sera émis sur la facture de ce devis.' }))) return
+      description: `Un avoir sera émis. ${vente.raison_bloquee || ''}`.trim() }))) return
     setAvoir({ enCours: true, erreur: '' })
     try {
-      await ventesApi.confirmerAvoirRevision(devis.id)
+      const { data } = await ventesApi.confirmerAvoirRevision(devis.id)
+      const emis = (data?.avoirs || []).map((a) => (
+        `Avoir ${a.reference} de ${formatMAD(a.montant_ttc)} sur la facture ${a.facture}`))
+      toast.success(emis.length ? `${emis.join(' ; ')}.` : 'Avoir émis.')
       setAvoir({ enCours: false, erreur: '' })
       onRafraichir?.()
     } catch (e) {
