@@ -46,7 +46,7 @@ function Onglets({ onglet, onChange }) {
 function LigneVague({ vague, ligne, onPrelever, occupe }) {
   const [qte, setQte] = useState('')
   // ADRG35 — prélever est un mouvement : `stock_mouvement`, comme le serveur.
-  const peut = usePeutEcrireStock('stock_mouvement')
+  const peut = usePeutEcrireStock('stock_magasin')
   const lancee = vague.statut === 'lancee' && peut
   return (
     <tr className="border-t border-[var(--border)]">
@@ -77,7 +77,7 @@ function LigneVague({ vague, ligne, onPrelever, occupe }) {
 function CarteVague({ vague, geste, occupe }) {
   const [mode, setMode] = useState(vague.mode_liberation)
   const [seuil, setSeuil] = useState(vague.seuil_lignes ?? '')
-  const peut = usePeutEcrireStock('stock_mouvement')  // ADRG35
+  const peut = usePeutEcrireStock('stock_magasin')  // ADRG35
   const brouillon = vague.statut === 'brouillon' && peut
   return (
     <div className="rounded-md border border-[var(--border)] p-3">
@@ -143,7 +143,7 @@ function CarteVague({ vague, geste, occupe }) {
 }
 
 export default function PickingPage() {
-  const peutMouvement = usePeutEcrireStock('stock_mouvement')  // ADRG35
+  const peutMouvement = usePeutEcrireStock('stock_magasin')  // ADRG35
   const estAdmin = useIsAdmin()  // ADRG130 — plans-comptage-tournant/generer : IsAdminRole
   const [onglet, setOnglet] = useState('vagues')
   const [vagues, setVagues] = useState([])
