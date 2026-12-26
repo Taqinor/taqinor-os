@@ -1,7 +1,7 @@
 {
  "recepteur": false,
  "symboles": {
-  "AppointmentSerializer": "6b8a93bd1393103747e742aea7cd434f5fe0ddb726391544915418e145dba77f",
+  "AppointmentSerializer": "3d624294ad090a169f3e8f952cd3b77f11eaca159ef1cd84fe9b5dbe1bb0b943",
   "CHAMPS_LEAD_EXACTS": "f4c781595d9e7d1ac9354759c7837fe7e00389c10f73f9ba0bec21198428964a",
   "CLIENT_INTROUVABLE": "b3dd9a8b934de19558a0e76f8b8d18b5f12d4252643e0d3bb5dabc8cbdd37e27",
   "CanalSerializer": "7ec201d8e68209464ca77478464180466efc826a9a78c71b30f892d605bcb03e",

@@ -1274,7 +1274,8 @@ def debut_de_geste_devis(devis, user=None):
         from apps.ventes.domain.historique_config import capturer_configuration_devis
         frais = Devis.objects.get(pk=devis.pk)
         if frais.statut == Devis.Statut.ACCEPTE:
-            return _debut_sur_accepte(frais, user)
+            # Un aperçu (joué puis annulé) ne garde ni ne date aucune version.
+            return None if getattr(devis, 'apercu_annule', False) else _debut_sur_accepte(frais, user)
         if frais.statut != Devis.Statut.ENVOYE:
             return None
         capturer_configuration_devis(frais, user=user, avant_correction=True)

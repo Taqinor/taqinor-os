@@ -29,3 +29,6 @@ backend/django_core/apps/ventes/domain/facturation_ticket_sav.py::completer_brou
 
 # ADEV133 : `resultat` est un ResultatConception (dataclass de sortie du moteur unique), PAS un devis - l'attribut recoit, sans le modifier, le bloc deja fusionne cle a cle (etude_schema.appliquer) du brouillon jamais enregistre.
 backend/django_core/apps/ventes/conception/moteur.py::_lignes_du_moteur::etude_params_bloc::resultat.etude_params | ADEV133 : attribut d'un ResultatConception (dataclass en memoire, jamais un Devis) ; recopie le bloc deja fusionne par etude_schema.appliquer du brouillon non enregistre - le moteur ne fait aucune ecriture (test zero ecriture), aucune cle perdue
+
+# APOD41 : `copie` est une instance JETABLE relue en base pour comparer la version acceptee (instantane) a l'actuelle - jamais enregistree ; l'etude y est fusionnee cle a cle (dict unpack), aucune cle n'est perdue.
+backend/django_core/apps/ventes/domain/revision.py::_version_acceptee_modifiee::etude_params_bloc::copie.etude_params | APOD41 : copie en memoire jamais enregistree, etude fusionnee cle a cle avec celle de l'instantane pour calculer l'ecart par taux ; aucune ecriture en base
