@@ -4,7 +4,7 @@ import { EtatEnvoi, EtatLecture, TeteTelephone } from '../commun/Pieces'
 import { chiffresDe, compte, majuscule } from '../commun/mots'
 import Icone from '../dessin/Icone'
 import Vignette from '../dessin/Vignette'
-import { Retour } from './numero/Cartes'
+import { PasLeBon, Retour } from './numero/Cartes'
 import Resultats from './numero/Resultats'
 import { etapesFrise } from './numero/frise'
 import { dateDite, dureeGarantie, etatDe, garantieAppareil, nomArticle, nomChantier, phraseEtat, pourquoiParc } from './numero/donnees'
@@ -99,9 +99,7 @@ export default function NumeroTelephone() {
             </div>
             {nb != null || f.parc !== 'lu' ? <p className="st-numtel__reclamation">{nb === 0 ? 'Réclamation : aucune' : nb ? compte(nb, 'Réclamation', 'Réclamations') : pourquoiParc(f.parc)}</p> : null}
           </section>
-          <button type="button" className="st-numtel__contour" onClick={() => { saisie.current.value = ''; saisie.current.focus() }}>
-            <Icone nom="crayon" taille={18} />Ce n&apos;est pas le bon appareil
-          </button>
+          <PasLeBon key={u.serie} classe="st-numtel__contour" taille={18} mal="Le numéro est mal lu" corriger={() => { saisie.current.value = ''; saisie.current.focus() }} />
           <Retour signalement={signalement} />
           <Retour signalement={echange} />
           {aPrendre ? (

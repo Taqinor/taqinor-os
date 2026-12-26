@@ -11,6 +11,13 @@ vi.mock('../commun/api', async (original) => ({
   ...(await original()),
   lectures: { produits: vi.fn(), compteurs: vi.fn(), promis: vi.fn(), lieux: vi.fn(), aujourdhui: vi.fn() },
 }))
+vi.mock('./numero/useNumero', () => ({
+  default: () => {
+    const unite = { produit: 1, serie: 'OND-0412', nom: 'Onduleur 6 kW', registre: { statut: 'reserve', installation: 41 } }
+    const donnees = { unite, unites: [unite], chantiers: { 41: { nom: 'Villa Idrissi' } }, chantierId: 41, produit: null, parc: 'lu', frise: null, releves: null, reclamations: [], complet: true }
+    return { n: 'OND-0412', recherche: { donnees: null }, choisi: unite, fiche: { donnees, relire: vi.fn() }, chercher: vi.fn() }
+  },
+}))
 vi.mock('../../../api/stockApi', () => ({ default: { getCategories: vi.fn(), etiquettesProduits: vi.fn() } }))
 vi.mock('../../../pages/stock/ProduitForm', () => ({ default: () => <p>formulaire article</p> }))
 import stockApi from '../../../api/stockApi'
@@ -25,6 +32,12 @@ import Resultats from './chercher/Resultats'
 import CombienTelephone from './chercher/Combien'
 import CombienFiche from './fichearticle/Combien'
 import Numeros from './fichearticle/Numeros'
+import Promis from './fichearticle/Promis'
+import Historique from './fichearticle/Historique'
+import Resultats2 from './numero/Resultats'
+import { PasLeBon } from './numero/Cartes'
+import Numero from './Numero'
+import journal from '../../../../../backend/django_core/apps/stock/contract_samples/journal_stock.json'
 
 const JOUR = jourEchantillon.exemple
 const CAMIONNETTE = lieuxStock.exemple.lieux.find((l) => l.est_camionnette)
@@ -149,5 +162,63 @@ describe('Au téléphone', () => {
     monter(<Resultats texte="ondleur" />)
     fireEvent.click(await screen.findByRole('button', { name: 'Créer cet article' }))
     expect(await screen.findByText('formulaire article')).toBeTruthy()
+  })
+})
+
+describe('Gestes de la fiche', () => {
+  const ligne = echantillon.exemple.lignes[0]
+  const onduleur = { id: 5, nom: 'Onduleur réseau Huawei 6 kW', nom_court: 'onduleur 6 kW', unite: 'u' }
+  const lecture = (donnees) => ({ donnees, erreur: null, chargement: false, relire: vi.fn() })
+
+  it('« Libérer » demande avec la phrase du plan, et « Garder » renonce', async () => {
+    monter(<Promis produit={onduleur} lecture={lecture({ total: 1, lignes: [{ ...ligne, quantite: 1, date_pose: '2026-12-29' }] })} peutLiberer apresEcriture={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: `Libérer ${ligne.nom}` }))
+    const boite = await screen.findByRole('alertdialog')
+    expect(boite.textContent).toContain('Rendre cet onduleur au stock ?')
+    expect(boite.textContent).toContain(`${ligne.nom}, le mardi 29, ne l'aura plus. Si le chantier est préparé de nouveau, il sera promis à nouveau.`)
+    expect(within(boite).queryByRole('button', { name: /autre chantier/ })).toBeNull()
+    fireEvent.click(within(boite).getByRole('button', { name: 'Garder' }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+
+  it('« Annuler » montre le mouvement inverse avant de l’écrire', async () => {
+    const [entree] = journal.exemple.results
+    monter(<Historique produitId={entree.articles[0].produit_id} lecture={lecture({ results: [entree] })} peutAnnuler={() => true} apresEcriture={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }))
+    const boite = await screen.findByRole('alertdialog')
+    expect(boite.textContent).toContain('24 × Jinko 710 Wc, camionnette Youssef → dépôt')
+    fireEvent.click(within(boite).getByRole('button', { name: 'Garder' }))
+    expect(screen.queryByText('Annulation enregistrée.')).toBeNull()
+  })
+})
+
+describe('Numéro', () => {
+  const rien = (parc) => ({ donnees: { exacts: [], trouves: [], coupe: false, auMoins: 0, parc }, chargement: false, erreur: null, relire: vi.fn() })
+
+  it('inconnu : « pas chez nous » seulement quand tout a été lu', () => {
+    const vue = monter(<Resultats2 n="ZZZ" recherche={rien('lu')} chercher={vi.fn()} />)
+    expect(screen.getByText("Ce numéro n'est pas chez nous.")).toBeTruthy()
+    vue.unmount()
+    monter(<Resultats2 n="ZZZ" recherche={rien('refuse')} chercher={vi.fn()} />)
+    expect(screen.queryByText(/pas chez nous/)).toBeNull()
+  })
+
+  it('promis : un seul bouton doré, « Charger », et pas de « Libérer » (le serveur ne libère pas un numéro)', () => {
+    monter(<Numero />)
+    const ors = document.querySelectorAll('.st-num__or')
+    expect(ors.length).toBe(1)
+    expect(ors[0].textContent).toBe('Charger pour Villa Idrissi')
+    expect(ors[0].getAttribute('href')).toBe('/stock/charger?chantier=41')
+    expect(screen.queryByRole('button', { name: /Libérer/ })).toBeNull()
+  })
+
+  it('« Ce n’est pas le bon appareil » : seulement les corrections qui mènent quelque part', () => {
+    const corriger = vi.fn()
+    monter(<PasLeBon classe="c" mal="Le numéro est mal lu" corriger={corriger} />)
+    fireEvent.click(screen.getByRole('button', { name: /bon appareil/ }))
+    expect(screen.getByRole('link', { name: 'C\'est un autre article' }).getAttribute('href')).toBe('/stock/chercher')
+    expect(screen.queryByText(/ailleurs|pas où/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Le numéro est mal lu' }))
+    expect(corriger).toHaveBeenCalled()
   })
 })

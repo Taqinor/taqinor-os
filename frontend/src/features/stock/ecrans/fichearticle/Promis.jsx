@@ -4,9 +4,26 @@ import { makeOpId } from '../../../../lib/offlineOutbox'
 import { useConfirmation } from '../../useConfirmation'
 import { adresses } from '../../commun/api'
 import { EtatLecture } from '../../commun/Pieces'
-import { compte, nombreDe, quantite, uniteDe } from '../../commun/mots'
+import { compte, jour, nombreDe, quantite, uniteDe } from '../../commun/mots'
 import useEnvois from '../../commun/useEnvois'
 import { dateCourte, finSerie, jourCourt, motArticle } from './donnees'
+
+const FEMININS = ['batterie', 'pompe']
+
+/* « Rendre cet onduleur au stock ? Villa Idrissi, le mardi 29, ne l'aura plus. » : mot de métier inconnu, le nombre servi. */
+function question(l, produit, mot) {
+  const n = Number(l.quantite)
+  const f = FEMININS.includes(mot)
+  const connu = mot !== 'unité'
+  const ce = f ? 'cette' : /^[aeiouéè]/.test(mot) ? 'cet' : 'ce'
+  const quoi = !connu ? nombreDe(l.quantite, produit) : n === 1 ? `${ce} ${mot}` : `ces ${compte(n, mot, mot === 'panneau' ? 'panneaux' : undefined)}`
+  const jourDit = jour(l.date_pose, { relatif: false })
+  const suite = n > 1 ? (f ? 'elles seront promises' : 'ils seront promis') : f ? 'elle sera promise' : 'il sera promis'
+  return {
+    title: `Rendre ${quoi} au stock ?`,
+    description: `${l.nom}${jourDit ? `, le ${jourDit},` : ''} ne ${n > 1 ? 'les' : "l'"}${n > 1 ? ' ' : ''}aura plus. Si le chantier est préparé de nouveau, ${suite} à nouveau.`,
+  }
+}
 
 /* « Promis à » : les chantiers qui attendent l'article, dans l'ordre servi. */
 export default function Promis({ produit, lecture, peutLiberer, apresEcriture }) {
@@ -42,11 +59,7 @@ export default function Promis({ produit, lecture, peutLiberer, apresEcriture })
     }
   }
   const liberer = async (l) => {
-    const oui = await confirmer({
-      title: `Libérer ${nombreDe(l.quantite, produit)} de ${l.nom} ?`,
-      description: 'La quantité redevient disponible. Cette promesse peut être reposée au prochain recalcul du chantier.',
-      confirmLabel: 'Libérer',
-    })
+    const oui = await confirmer({ ...question(l, produit, mot), confirmLabel: 'Libérer', cancelLabel: 'Garder' })
     const corps = { produit: produit.id, motif: '' }
     if (oui && await partir(`liberer-${l.installation_id}`, adresses.liberer(l.installation_id), corps, `Libérer ${l.nom}`)) {
       setSuite({ libere: l })

@@ -54,6 +54,8 @@ function ouvrir(auth = { role: 'admin', role_nom: '', permissions: [] }) {
     </Provider>,
   )
 }
+// L'aperçu du mouvement inverse : « Annuler » dans la boîte l'écrit.
+const confirmerAnnulation = () => fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Annuler' }))
 const zone = async (nom) => within(await screen.findByRole('region', { name: nom }))
 
 describe('Fiche article (bureau)', () => {
@@ -76,6 +78,7 @@ describe('Fiche article (bureau)', () => {
     api.request.mockRejectedValueOnce(erreur(409, REFUS)).mockResolvedValueOnce({ data: {} })
     ouvrir()
     fireEvent.click((await screen.findAllByRole('button', { name: 'Annuler' }))[0])
+    confirmerAnnulation()
     expect(await screen.findByText(REFUS.lignes[0].message)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Annuler quand même' }))
     expect(await screen.findByText('Annulation enregistrée.')).toBeTruthy()
@@ -170,7 +173,7 @@ describe('Fiche article (bureau)', () => {
     api.request.mockResolvedValue({ data: LIBERE })
     ouvrir()
     fireEvent.click(await screen.findByRole('button', { name: 'Libérer Villa Idrissi' }))
-    expect(await screen.findByText(/reposée au prochain recalcul/)).toBeTruthy()
+    expect(await screen.findByText(/sera promis à nouveau/)).toBeTruthy()
     expect(api.request).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Libérer' }))
     const status = await screen.findByText(/Libéré : Villa Idrissi/)
@@ -216,6 +219,7 @@ describe('Fiche article (bureau)', () => {
     api.request.mockRejectedValue(coupure())
     const vue = ouvrir(moi(7))
     fireEvent.click(await (await zone('Historique')).findByRole('button', { name: 'Annuler' }))
+    confirmerAnnulation()
     expect(await screen.findByText(/gardée sur cet appareil/)).toBeTruthy()
     return vue
   }

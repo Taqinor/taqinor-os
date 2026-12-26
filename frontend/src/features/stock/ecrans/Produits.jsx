@@ -177,9 +177,8 @@ function Ecran() {
           ]} />
         ) : null}
         <Menu libelle="Autres filtres" icone="filtre" choix={autres} />
-        {peutExporter ? (
-          <button type="button" className="pr-bouton" onClick={exporter}><Icone nom="telecharger" taille={17} />Exporter</button>
-        ) : null}
+        <button type="button" className="pr-bouton" onClick={exporter} disabled={!peutExporter}
+          title={peutExporter ? undefined : "Demandez le droit d'exporter au gérant"}><Icone nom="telecharger" taille={17} />Exporter</button>
         <Menu libelle="Plus d'actions" icone="points" choix={outils(coque?.config, estPermise)} />
       </div>
       {message ? <p className="pr-message" role="alert">{message}</p> : null}

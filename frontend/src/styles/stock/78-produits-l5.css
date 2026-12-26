@@ -125,3 +125,4 @@
 .stock-l5 .st-bureau .st-demander { margin-top: 0; }
 /* Le nom du lieu passe à la ligne sans élargir sa colonne. */
 .stock-l5 .pr-tete span[data-lieu] { width: 0; min-width: 100%; white-space: normal; line-height: 14px; text-align: right; }
+.stock-l5 .pr-bouton:disabled { color: var(--st-texte-3); cursor: default; }
