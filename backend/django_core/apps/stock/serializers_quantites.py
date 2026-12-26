@@ -7,10 +7,11 @@ quantités seulement : aucun prix.
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from .profil_article import ChampsProfilArticle
 from .quantites import ETATS, Quantites, etat_stock, lecteur_en_lot
 
 
-class ChampsQuantitesProduit(serializers.Serializer):
+class ChampsQuantitesProduit(ChampsProfilArticle):
     quantite_en_route = serializers.SerializerMethodField()
     quantite_en_brouillon = serializers.SerializerMethodField()
     quantite_mise_de_cote = serializers.SerializerMethodField()
@@ -52,7 +53,8 @@ class ChampsQuantitesProduit(serializers.Serializer):
         # N14 — alerte sur le DISPONIBLE (promis et mis de côté retirés).
         if not obj.seuil_alerte or obj.seuil_alerte <= 0:
             return False
-        return self._mots(obj).disponible <= obj.seuil_alerte
+        mots = self._mots(obj)
+        return not mots.sans_seuil and mots.disponible <= obj.seuil_alerte
 
     @extend_schema_field(serializers.IntegerField())
     def get_quantite_en_commande(self, obj):
@@ -91,6 +93,8 @@ class ChampsQuantitesProduit(serializers.Serializer):
         if societe is None:
             return None
         mots = self._mots(obj)
+        if mots.sans_seuil:
+            return 0
         return quantite_suggeree_nette(
             societe, obj, disponible=mots.disponible,
             en_commande=mots.deja_commande, index=self._profils_index())

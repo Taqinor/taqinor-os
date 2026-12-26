@@ -39,11 +39,18 @@ from .views import (
 
 from .views.lieux import LieuView, LieuxView
 from .views.negoce import NiveauxStockAssistantView  # STK3 (copilote vague 2)
+from .views.aujourdhui import AujourdhuiStockView
+from .views.journal import JournalStockView
 from .views.a_charger import AChargerView, PreparerChargementView
+from .views.a_verifier import PointsAVerifierView, ReglerPointView
 from .views.panneau_par_defaut import (  # D-ACAL-169
     DefinirPanneauParDefautView, PanneauParDefautView, RetirerPanneauParDefautView,
 )
 from .views.abimes_reception import AbimeReceptionViewSet
+from .views.gestes import (
+    AnnulerGesteView, AnnulerMouvementView, ARendreGestesView, BilanGestesView, ChargerGesteView, GestesView,
+    GesteView, RendreGesteView, SortirGesteView,
+)
 
 router = DefaultRouter()
 router.register(r'produits', ProduitViewSet)
@@ -124,6 +131,15 @@ router.register(r'accords-rfa-fournisseur', AccordRFAFournisseurViewSet)
 router.register(r'profils-saisonniers', ProfilSaisonnierViewSet)
 
 urlpatterns = [
+    path('gestes/charger/', ChargerGesteView.as_view(), name='stock-gestes-charger'),
+    path('gestes/rendre/', RendreGesteView.as_view(), name='stock-gestes-rendre'),
+    path('gestes/sortir/', SortirGesteView.as_view(), name='stock-gestes-sortir'),
+    path('gestes/bilan/', BilanGestesView.as_view(), name='stock-gestes-bilan'),
+    path('gestes/a-rendre/', ARendreGestesView.as_view(), name='stock-gestes-a-rendre'),
+    path('gestes/<int:pk>/annuler/', AnnulerGesteView.as_view(), name='stock-geste-annuler'),
+    path('mouvements/<int:pk>/annuler/', AnnulerMouvementView.as_view(), name='stock-mouvement-annuler'),
+    path('gestes/<int:pk>/', GesteView.as_view(), name='stock-geste'),
+    path('gestes/', GestesView.as_view(), name='stock-gestes'),
     # ASTK233 - les routes publiques quai-checkin et tiers/<token>/solde ne
     # vivent plus ici : survivant unique = public_urls.py
     # (/api/django/public/stock/...).
@@ -153,6 +169,8 @@ urlpatterns = [
          name='stock-simuler-capacite'),
     # NTWMS36 - interleaving : tache de prelevement sur le trajet retour.
     path('tache-retour/', tache_retour_view, name='stock-tache-retour'),
+    path('journal/', JournalStockView.as_view(), name='stock-journal'),
+    path('aujourdhui/', AujourdhuiStockView.as_view(), name='stock-aujourdhui'),
     # NTDST18 - catalogue B2B temps reel resolu pour un client (jamais de
     # prix d'achat) : donnee du futur portail client, pas d'ecran public ici.
     # headless: donnee du futur portail client B2B, aucun ecran ERP en face
@@ -202,5 +220,7 @@ urlpatterns = [
     path('gestes/preparer/', PreparerChargementView.as_view(), name='stock-preparer-chargement'),
     path('abimes-reception/', AbimeReceptionViewSet.as_view({'get': 'list'})),
     path('abimes-reception/<int:pk>/regler/', AbimeReceptionViewSet.as_view({'post': 'regler'})),
+    path('a-verifier/', PointsAVerifierView.as_view(), name='stock-a-verifier'),
+    path('a-verifier/<int:pk>/regler/', ReglerPointView.as_view(), name='stock-a-verifier-regler'),
     path('', include(router.urls)),
 ]

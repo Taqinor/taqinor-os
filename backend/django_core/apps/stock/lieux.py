@@ -28,6 +28,21 @@ def quantite_du_lieu(produit, emplacement_id):
     return soldes_par_lieu(produit).get(emplacement_id, 0)
 
 
+def quantite_au_comptage(produit, emplacement_id):
+    """Le théorique d'un comptage. Au dépôt principal, la quantité DÉDUITE sans
+    la borne à 0 de l'affichage : après un dépassement confirmé elle est
+    négative, et l'écart reste juste."""
+    from .models import EmplacementStock, StockEmplacement
+    from .services import quantite_en_transit
+    company = produit.company
+    if not EmplacementStock.objects.filter(pk=emplacement_id, company=company, is_principal=True).exists():
+        return quantite_du_lieu(produit, emplacement_id)
+    ailleurs = sum(StockEmplacement.objects.filter(
+        company=company, produit=produit, emplacement__is_principal=False, emplacement__archived=False,
+    ).values_list('quantite', flat=True))
+    return produit.quantite_stock - ailleurs - quantite_en_transit(company, produit)
+
+
 def lieu_servi(emplacement):
     """``{id, nom, est_camionnette}`` : la forme d'un lieu dans les réponses."""
     if emplacement is None:
@@ -89,6 +104,32 @@ def articles_par_lieu(company):
             if ligne['emplacement_id'] is not None and ligne['quantite'] > 0:
                 compte[ligne['emplacement_id']] = compte.get(ligne['emplacement_id'], 0) + 1
     return compte
+
+
+def verrouiller_lieu(company, emplacement_id):
+    """Le lieu sous verrou, dans la transaction de l'appelant."""
+    from .models import EmplacementStock
+    return EmplacementStock.objects.select_for_update().get(company=company, pk=emplacement_id)
+
+
+def articles_a_compter(company, emplacement):
+    """``{produit_id: (nom, quantité du lieu)}`` de ce qu'on compte ici : au
+    dépôt principal, tout article non archivé qui n'est pas une prestation,
+    zéro compris ; ailleurs, les articles présents."""
+    from .models import Produit
+    from .selectors_prestation import sans_prestations
+    from .services import stock_breakdown_map
+    quantites = {pid: ligne['quantite']
+                 for pid, lignes in stock_breakdown_map(company).items()
+                 for ligne in lignes if ligne['emplacement_id'] == emplacement.pk}
+    produits = Produit.objects.filter(company=company)
+    if emplacement.is_principal:
+        actifs = produits.filter(is_archived=False).select_related('categorie')
+        retenus = sans_prestations({p.pk: p for p in actifs}, None)
+    else:
+        presents = [pid for pid, quantite in quantites.items() if quantite > 0]
+        retenus = {p.pk: p for p in produits.filter(pk__in=presents)}
+    return {pk: (p.nom, quantites.get(pk, 0)) for pk, p in retenus.items()}
 
 
 def regler_lieu(emplacement, **champs):

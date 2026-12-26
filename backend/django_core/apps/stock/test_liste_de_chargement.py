@@ -128,6 +128,14 @@ class ListeDeChargementTests(TestCase):
         self.assertFalse(PreparationChargement.objects.exists())
         self.assertEqual(Produit.objects.get(pk=self.panneau.pk).quantite_stock, stock)
 
+    def test_charger_efface_les_marques_pret_des_articles_charges(self):
+        self._marquer()
+        r = self.api.post('/api/django/stock/gestes/charger/', {
+            'source': self.depot.pk, 'destination': self.camion.pk, 'installation': self.chantier.pk,
+            'lignes': [{'produit': self.panneau.pk, 'quantite': 2}]}, format='json')
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertFalse(PreparationChargement.objects.exists())
+
     def test_refus_de_forme_et_d_etat(self):
         self.assertIn('installation', self.api.get(URL).data)
         self.assertIn('pret', self._marquer(pret='oui').data)

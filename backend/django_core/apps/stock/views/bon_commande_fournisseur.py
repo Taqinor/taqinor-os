@@ -540,6 +540,7 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
         self._mark_bcf_envoye(bc)
         return Response(self.get_serializer(self.get_object()).data)
 
+    # headless: écran du Stock L5 construit dans la PR des écrans (ASTK310 à 327)
     @extend_schema(request=ConfirmerEnvoiCorps,
                    responses={200: BcfSuiviSerializer, 409: detail_reponse()})
     @action(detail=True, methods=['post'], url_path='confirmer-envoi')
@@ -549,6 +550,10 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
         Mêmes gardes que ``envoyer``. Hors brouillon : ne vaut que pour une
         relance ouverte sur ce canal, sinon 409."""
         bc = self.get_object()
+        return self._avec_idempotence(
+            request, lambda: self._confirmer_envoi(request, bc), suffixe=f'confirmer_envoi.{bc.pk}')
+
+    def _confirmer_envoi(self, request, bc):
         canal = valider_corps(ConfirmerEnvoiCorps, request)['canal']
         with transaction.atomic():
             # Verrou : deux réponses simultanées n'écrivent qu'un envoi.

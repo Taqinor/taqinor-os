@@ -223,6 +223,7 @@
       {
         "produit_id": 41,
         "nom": "Disjoncteur AC 32 A",
+        "nom_court": "Disjoncteur 32 A",
         "attendu": 0,
         "compte": 3,
         "entre": 0,

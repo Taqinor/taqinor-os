@@ -839,7 +839,7 @@ class ProduitSerializer(MasquePrixVenteMixin,  # D-ACAL-152
             # ASTK207 — quantité suggérée nette (lecture seule)
             'quantite_suggeree',
             'quantite_en_route', 'quantite_en_brouillon',
-            'quantite_mise_de_cote', 'etat_stock',
+            'quantite_mise_de_cote', 'etat_stock', 'nom_court', 'sans_seuil', 'rangement', 'cout_moyen',
             # D-ACAL-169 — LE panneau par défaut de la société (lecture seule :
             # posé par l'action dédiée, jamais par un corps POST/PATCH).
             'panneau_par_defaut',
@@ -1145,7 +1145,7 @@ class ProduitSerializer(MasquePrixVenteMixin,  # D-ACAL-152
     @extend_schema_field(serializers.BooleanField())
     def get_is_low_stock(self, obj):
         # Comportement historique conservé (stock brut vs seuil).
-        return obj.seuil_alerte > 0 and obj.quantite_stock <= obj.seuil_alerte
+        return obj.seuil_alerte > 0 and obj.quantite_stock <= obj.seuil_alerte and not self._mots(obj).sans_seuil
 
     def _breakdown_map(self):
         """Map {produit_id: [ventilation par emplacement]} calculée UNE fois

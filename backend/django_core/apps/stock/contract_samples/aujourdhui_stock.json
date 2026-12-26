@@ -1,6 +1,6 @@
 {
   "endpoint": "GET /api/django/stock/aujourdhui/",
-  "pourquoi": "Tout l'écran « Aujourd'hui » du bureau et l'accueil du magasinier en UNE lecture. Une section interdite au compte vaut null (jamais une liste vide) ; une section qui n'a pas pu se lire est nommée dans `sections_en_erreur` et vaut null. `a_commander` : droit `achats_commander`. Le technicien n'a que `a_charger` (SES chantiers), `a_rendre` et `droits`. Aucun prix, aucune valeur de stock (A2 règle 10).",
+  "pourquoi": "Tout l'écran « Aujourd'hui » du bureau et l'accueil du magasinier en UNE lecture. Une section interdite au compte vaut null (jamais une liste vide) ; une section qui n'a pas pu se lire est nommée dans `sections_en_erreur` et vaut null. `a_commander` : droit `achats_commander`. Le technicien n'a que `a_charger` (SES chantiers), `a_rendre`, `sans_chargement`, SES `demandes` et `droits`. Aucun prix, aucune valeur de stock (A2 règle 10).",
   "exemple": {
     "genere_le": "2026-12-28T08:40:00+01:00",
     "droits": {
@@ -29,6 +29,7 @@
           {
             "produit_id": 16,
             "nom": "Pompe immergée OSP 7,5 CV",
+            "nom_court": "Pompe immergée OSP 7,5 CV",
             "reste": 1,
             "unite": "u"
           }
@@ -46,6 +47,7 @@
           {
             "produit_id": 5,
             "nom": "Panneau Jinko Tiger Neo 710 Wc",
+            "nom_court": "Jinko 710 Wc",
             "reste": 72,
             "unite": "u"
           }
@@ -86,6 +88,7 @@
           {
             "produit_id": 21,
             "nom": "Coffret AC 63 A",
+            "nom_court": "Coffret AC 63 A",
             "quantite": 1,
             "unite": "u",
             "commande": "non",
@@ -108,6 +111,7 @@
           {
             "produit_id": 12,
             "nom": "Rail aluminium 4,20 m",
+            "nom_court": "Rail aluminium 4,20 m",
             "quantite": 6,
             "unite": "u"
           }
@@ -125,6 +129,7 @@
             {
               "produit_id": 9,
               "nom": "Onduleur réseau Huawei 6 kW",
+              "nom_court": "Huawei 6 kW",
               "sku": "OND-HW-6K",
               "unite": "u",
               "en_stock": 5,
@@ -147,7 +152,8 @@
       "bas_mais_en_route": [
         {
           "produit_id": 10,
-          "nom": "Onduleur hybride Deye 12 kW"
+          "nom": "Onduleur hybride Deye 12 kW",
+          "nom_court": "Onduleur hybride Deye 12 kW"
         }
       ]
     },
@@ -174,14 +180,18 @@
         "installation_id": 45,
         "chantier": "Boulangerie Nour",
         "equipe": "Youssef",
+        "texte": "",
         "articles": [
           {
             "produit_id": 21,
             "nom": "Coffret AC 63 A",
+            "nom_court": "Coffret AC 63 A",
             "quantite": 1,
             "unite": "u"
           }
         ],
+        "statut": "soumise",
+        "statut_libelle": "Soumise",
         "deja_compris": true
       }
     ],

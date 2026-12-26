@@ -63,7 +63,7 @@ class Xstk10Base(TestCase):
         self.user = _user(
             self.company, 'xstk10-user',
             permissions=['stock_modifier', 'stock_voir',
-                         'stock_mouvement',  # ADRG45 : rebut/découpe = mouvement
+                         'stock_magasin',  # rebut/découpe = le magasin
                          # ASTK17-20 (D-ASTK-3) : l'acheteur porte les codes achats.
                          'achats_commander', 'achats_receptionner',
                          'achats_payer', 'catalogue_prix_modifier'])
@@ -180,20 +180,19 @@ class TestEndpoints(Xstk10Base):
         self.produit.refresh_from_db()
         self.assertEqual(self.produit.quantite_stock, 7)
 
-    def test_technicien_livre_rebute_decoupe_et_scanne(self):
-        """ADRG45 (C-ADRG-034) — rebut, découpe et mouvement scanné sont des
-        MOUVEMENTS : le Technicien livré (``stock_mouvement`` sans
-        ``stock_modifier``) les pose ; la grille Responsable amputée du seul
-        ``stock_mouvement`` reçoit 403, stock inchangé. Mutant : remettre
-        ``stock_modifier`` sur ``rebuter`` ⇒ échec."""
+    def test_le_magasin_rebute_et_decoupe_pas_le_technicien(self):
+        """Un rebut et une découpe sortent du stock : le magasin seul. Le
+        Technicien livré et un rôle sans ``stock_magasin`` reçoivent 403,
+        stock inchangé."""
         from apps.roles.permissions_registre import (
-            RESPONSABLE_PERMISSIONS, TECHNICIEN_PERMISSIONS)
+            CANONICAL_SYSTEM_ROLES, RESPONSABLE_PERMISSIONS, TECHNICIEN_PERMISSIONS)
         coupe = Produit.objects.create(
             company=self.company, nom='Coupe X10', sku='CPE-X10',
             prix_achat=Decimal('100'), prix_vente=Decimal('150'),
             quantite_stock=0)
         sans = _user(self.company, 'xstk10-sans-mvt', permissions=[
-            p for p in RESPONSABLE_PERMISSIONS if p != 'stock_mouvement'])
+            p for p in RESPONSABLE_PERMISSIONS
+            if p not in ('stock_mouvement', 'stock_magasin')])
         tech = _user(self.company, 'xstk10-tech', role_legacy='normal',
                      permissions=list(TECHNICIEN_PERMISSIONS))
         self.assertNotIn('stock_modifier', tech.role.permissions)
@@ -214,6 +213,15 @@ class TestEndpoints(Xstk10Base):
         self.produit.refresh_from_db()
         self.assertEqual(self.produit.quantite_stock, 10)
         api = _api(tech)
+        for url, corps in ((rebut, {'quantite': 1, 'motif': 'casse'}),
+                           (decoupe, corps_decoupe)):
+            with self.subTest(role='Technicien', url=url):
+                self.assertEqual(api.post(url, corps, format='json')
+                                 .status_code, 403)
+        self.produit.refresh_from_db()
+        self.assertEqual(self.produit.quantite_stock, 10)
+        api = _api(_user(self.company, 'xstk10-magasin', role_legacy='normal',
+                         permissions=list(dict(CANONICAL_SYSTEM_ROLES)['Magasinier'])))
         resp = api.post(rebut, {'quantite': 1, 'motif': 'casse'},
                         format='json')
         self.assertEqual(resp.status_code, 201, resp.data)
@@ -221,8 +229,8 @@ class TestEndpoints(Xstk10Base):
         self.assertEqual(self.produit.quantite_stock, 9)
         resp = api.post(decoupe, corps_decoupe, format='json')
         self.assertEqual(resp.status_code, 200, resp.data)
-        resp = api.post(scan, corps_scan, format='json')
-        self.assertEqual(resp.status_code, 201, resp.data)
+        resp = _api(tech).post(scan, corps_scan, format='json')
+        self.assertEqual(resp.status_code, 403, resp.data)
 
     def test_endpoint_rebuter_sans_motif_400(self):
         resp = self.api.post(

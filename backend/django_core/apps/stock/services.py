@@ -2469,7 +2469,8 @@ def _own_reservation_map(installation):
 def is_low_stock_available(produit, reserved=None):
     """Alerte de stock bas N14 : compare le DISPONIBLE (et non le stock brut) au
     seuil d'alerte. Un seuil ≤ 0 désactive l'alerte (comportement historique)."""
-    if produit.seuil_alerte is None or produit.seuil_alerte <= 0:
+    if (produit.seuil_alerte is None or produit.seuil_alerte <= 0
+            or getattr(getattr(produit, 'profil_stock', None), 'sans_seuil', False)):
         return False
     return available_quantity(produit, reserved) <= produit.seuil_alerte
 
@@ -3098,7 +3099,7 @@ def _notify_seuil_atteint_si_franchi(*, company, produit, quantite_avant,
     l'exige la frontière inter-app."""
     try:
         seuil, _cible = seuil_effectif_produit(company, produit)
-        if seuil is None or seuil <= 0:
+        if seuil is None or seuil <= 0 or getattr(getattr(produit, 'profil_stock', None), 'sans_seuil', False):
             return
         if quantite_avant > seuil and quantite_apres <= seuil:
             from apps.publicapi.services import notify_stock_seuil_atteint
@@ -3187,12 +3188,12 @@ def theorique_a_la_saisie(company, produit_id, emplacement_id=None):
     (session d'inventaire et comptage cyclique). Lecture seule.
 
     ASTK280 — avec ``emplacement_id``, la quantité de CE lieu."""
-    from .lieux import quantite_du_lieu
+    from .lieux import quantite_au_comptage
     from .models import Produit
 
     if emplacement_id is not None:
         produit = Produit.objects.filter(pk=produit_id, company=company).first()
-        return 0 if produit is None else quantite_du_lieu(produit, emplacement_id)
+        return 0 if produit is None else quantite_au_comptage(produit, emplacement_id)
     valeur = (Produit.objects.filter(pk=produit_id, company=company)
               .values_list('quantite_stock', flat=True).first())
     return valeur or 0
@@ -3221,7 +3222,7 @@ def appliquer_ecarts_comptage(*, company, lignes, user, reference, emplacement=N
 
     count = 0
     with transaction.atomic():
-        for ligne in lignes:
+        for ligne in sorted(lignes, key=lambda li: li.produit_id or 0):
             if ligne.produit_id is None:
                 continue
             if ligne.quantite_comptee is None:
@@ -3309,7 +3310,7 @@ def rebuter_produit(
     méthode société ou ``method`` explicite). Renvoie {mouvement,
     valeur_perdue}."""
     from django.db import transaction
-    from .models import MouvementStock, Produit, StockEmplacement
+    from .models import MouvementStock, Produit
 
     if quantite is None or quantite <= 0:
         raise ValueError('La quantité de rebut doit être positive.')
@@ -3335,16 +3336,8 @@ def rebuter_produit(
             quantite=quantite, quantite_avant=avant, quantite_apres=apres,
             reference=reference_chantier or 'REBUT', note=note,
             motif_rebut=motif, created_by=user)
-        from .services_wms import imputer_sortie_sur_quarantaine  # AAPV37
-        imputer_sortie_sur_quarantaine(
-            company=company, produit=p, quantite=quantite, user=user,
-            motif=f'évacué par le rebut ({motif})')
-        if emplacement is not None and not emplacement.is_principal:
-            se, _ = StockEmplacement.objects.select_for_update().get_or_create(
-                company=company, produit=p, emplacement=emplacement,
-                defaults={'quantite': 0})
-            se.quantite = max(se.quantite - quantite, 0)
-            se.save(update_fields=['quantite'])
+        from .services_rebut import evacuer  # AAPV37 : le mis de côté d'abord
+        evacuer(mouvement, emplacement, motif)
     return {'mouvement': mouvement, 'valeur_perdue': valeur_perdue}
 
 
@@ -3707,7 +3700,7 @@ def produits_a_reapprovisionner(company):
         # être suggéré pour le reliquat — seul `qte_suggere <= 0` (calculé
         # plus bas contre la CIBLE, pas le seuil) exclut réellement le
         # produit une fois le pipeline prix en compte.
-        if disponible > (seuil_effectif or 0):
+        if disponible > (seuil_effectif or 0) or mots.sans_seuil:
             continue
         # ASUP61 — le moins cher COMMANDABLE (actif, prix > 0, en vigueur).
         best = cheapest_prix_fournisseur(p)
@@ -4917,8 +4910,8 @@ def previsions_reappro(company, nb_mois=6):
 
     produits = Produit.objects.filter(
         company=company, id__in=list(sorties_map.keys()),
-        is_archived=False).only('id', 'nom', 'sku', 'quantite_stock',
-                                'seuil_alerte', 'quantite_reappro_cible')
+        is_archived=False).exclude(profil_stock__sans_seuil=True).only(
+            'id', 'nom', 'sku', 'quantite_stock', 'seuil_alerte', 'quantite_reappro_cible')
     # ASTK207 — réservations et pipeline agrégés UNE fois (pas de N+1).
     from .quantites import lecteur_en_lot
     lire = lecteur_en_lot(company)

@@ -17,6 +17,7 @@ from rest_framework.response import Response
 
 from authentication.permissions import IsAdminRole, LectureDuModule, IsResponsableOrAdmin
 from core.conflit_etat import ConflitEtat
+from core.idempotency import IdempotentCreateMixin
 from core.viewsets import CompanyScopedModelViewSet
 
 from apps.ventes.utils.references import create_with_reference
@@ -32,7 +33,8 @@ READ_ACTIONS = ['list', 'retrieve']
 
 
 @oa.listing(p0=oa.qs('classe_abc'), p1=oa.qs('statut'), p2=oa.qi('emplacement'))
-class SessionComptageViewSet(oa.CorpsObjetMixin, oa.JsonOnlyMixin, CompanyScopedModelViewSet):
+class SessionComptageViewSet(IdempotentCreateMixin, oa.CorpsObjetMixin, oa.JsonOnlyMixin,
+                             CompanyScopedModelViewSet):
     """FG324 — sessions de comptage tournant. Lecture tout rôle, écriture
     responsable/admin. Filtrable par `statut`, `classe_abc`, `emplacement`."""
     queryset = SessionComptage.objects.select_related(
@@ -47,6 +49,14 @@ class SessionComptageViewSet(oa.CorpsObjetMixin, oa.JsonOnlyMixin, CompanyScoped
             # ADRG43 (D-ADRG-11) — poste des ajustements de stock : admin seul.
             return [IsAdminRole()]
         return [IsResponsableOrAdmin()]
+
+    def _rejouable(self, request, geste):
+        """Geste d'une feuille rejouable sous ``Idempotency-Key`` : la clé est
+        propre à l'action ET à la feuille ; un refus n'est pas mémorisé."""
+        session = self.get_object()
+        return self._avec_idempotence(
+            request, lambda: geste(request, session),
+            suffixe=f'{self.action}.{session.pk}')
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -74,8 +84,17 @@ class SessionComptageViewSet(oa.CorpsObjetMixin, oa.JsonOnlyMixin, CompanyScoped
     def perform_create(self, serializer):
         company = self.request.user.company
         self._check_tenant(serializer)
+        ouvrir, allee = self._retirer_ouverture(serializer)
         emplacement = serializer.validated_data.get('emplacement')
+        if ouvrir and emplacement is None:
+            raise ValidationError({'emplacement': 'Choisissez le lieu à compter.'})
         comptage.exiger_sa_camionnette(self.request.user, getattr(emplacement, 'pk', None))
+
+        if ouvrir:
+            session = comptage.ouvrir_feuille(
+                company, self.request.user, serializer.validated_data, allee)
+            serializer.instance = self.queryset.get(pk=session.pk)
+            return
 
         def _save(reference):
             return serializer.save(
@@ -84,8 +103,16 @@ class SessionComptageViewSet(oa.CorpsObjetMixin, oa.JsonOnlyMixin, CompanyScoped
 
         create_with_reference(SessionComptage, 'CYC', company, _save)
 
+    @staticmethod
+    def _retirer_ouverture(serializer):
+        """Retire les deux consignes d'ouverture, qui ne sont pas des champs."""
+        donnees = serializer.validated_data
+        return (donnees.pop('avec_les_articles', False),
+                (donnees.pop('allee', '') or '').strip())
+
     def perform_update(self, serializer):
         self._check_tenant(serializer)
+        self._retirer_ouverture(serializer)
         session, user = serializer.instance, self.request.user
         comptage.exiger_sa_camionnette(user, session.emplacement_id)
         lieu = serializer.validated_data.get('emplacement', session.emplacement)
@@ -108,7 +135,9 @@ class SessionComptageViewSet(oa.CorpsObjetMixin, oa.JsonOnlyMixin, CompanyScoped
     def ajouter_ligne(self, request, pk=None):
         """FG324 — ajoute un SKU à compter ; la quantité théorique est
         snapshotée serveur (lecture via stock.selectors). Body : `produit`."""
-        session = self.get_object()
+        return self._rejouable(request, self._ajouter_ligne)
+
+    def _ajouter_ligne(self, request, session):
         company = request.user.company
         comptage.exiger_sa_camionnette(request.user, session.emplacement_id)
         comptage.exiger_feuille_ouverte(session)
@@ -140,14 +169,21 @@ class SessionComptageViewSet(oa.CorpsObjetMixin, oa.JsonOnlyMixin, CompanyScoped
     @action(detail=True, methods=['post'])
     def demarrer(self, request, pk=None):
         """FG324 — passe la session en cours."""
-        session = self.get_object()
+        return self._rejouable(request, self._demarrer)
+
+    def _demarrer(self, request, session):
         comptage.exiger_sa_camionnette(request.user, session.emplacement_id)
-        if session.statut != SessionComptage.Statut.PLANIFIE:  # AAPV50
-            return Response(
-                {'detail': 'Seule une session planifiée peut démarrer.'},
-                status=status.HTTP_409_CONFLICT)
-        session.statut = SessionComptage.Statut.EN_COURS
-        session.save(update_fields=['statut', 'date_modification'])
+        with transaction.atomic():
+            # La feuille relue sous verrou : deux démarrages ne passent pas.
+            verrou = SessionComptage.objects.select_for_update().get(pk=session.pk)
+            if verrou.statut != SessionComptage.Statut.PLANIFIE:  # AAPV50
+                return Response(
+                    {'detail': 'Seule une session planifiée peut démarrer.'},
+                    status=status.HTTP_409_CONFLICT)
+            verrou.statut = SessionComptage.Statut.EN_COURS
+            verrou.save(update_fields=['statut', 'date_modification'])
+        session.statut = verrou.statut
+        session.date_modification = verrou.date_modification
         return Response(self.get_serializer(session).data)
 
     @oa.extend_schema(
@@ -157,7 +193,9 @@ class SessionComptageViewSet(oa.CorpsObjetMixin, oa.JsonOnlyMixin, CompanyScoped
     @action(detail=True, methods=['post'])
     def appliquer(self, request, pk=None):
         """ASTK281 — corrige les écarts des lignes choisies, sans fermer."""
-        session = self.get_object()
+        return self._rejouable(request, self._appliquer)
+
+    def _appliquer(self, request, session):
         comptage.appliquer_lignes(session, oa.ids_entiers(request.data.get('lignes'), 'lignes'),
                                   request.user)
         return Response(self.get_serializer(self.get_object()).data)
@@ -167,17 +205,20 @@ class SessionComptageViewSet(oa.CorpsObjetMixin, oa.JsonOnlyMixin, CompanyScoped
     def terminer(self, request, pk=None):
         """FG324/YSTCK1 — clôture la feuille et corrige les écarts pas encore
         appliqués (``services_comptage.terminer`` : verrou et idempotence)."""
-        comptage.terminer(self.get_object(), request.user)
+        return self._rejouable(request, self._terminer)
+
+    def _terminer(self, request, session):
+        comptage.terminer(session, request.user)
         return Response(self.get_serializer(self.get_object()).data)
 
 
 @oa.listing(p0=oa.qi('session'))
-class ComptageLigneViewSet(oa.JsonOnlyMixin, viewsets.ModelViewSet):
+class ComptageLigneViewSet(IdempotentCreateMixin, oa.JsonOnlyMixin, viewsets.ModelViewSet):
     """FG324 — lignes de comptage. Pas de `company` propre : scope via la
     session parente. Filtrable par `session`. Lecture tout rôle, écriture
     responsable/admin (saisie de `quantite_comptee` / `compte`)."""
     queryset = ComptageLigne.objects.select_related(
-        'session', 'produit', 'compte_par').all()
+        'session__emplacement', 'produit', 'compte_par').all()
     serializer_class = ComptageLigneSerializer
     # ENF2 — lignes GÉNÉRÉES serveur (action `generer-lignes` de la session),
     # `session` en lecture seule : un POST ne pouvait QUE violer le NOT NULL
@@ -209,6 +250,15 @@ class ComptageLigneViewSet(oa.JsonOnlyMixin, viewsets.ModelViewSet):
                 session, 'company_id', None) != cid:
             raise ValidationError(
                 {'session': 'Session inconnue pour cette société.'})
+
+    def update(self, request, *args, **kwargs):
+        """La saisie rejouée (même clé, même corps) rend la même réponse sans
+        relire le stock une seconde fois ; la clé est propre à la ligne."""
+        ligne = self.get_object()
+        return self._avec_idempotence(
+            request, lambda: super(ComptageLigneViewSet, self).update(
+                request, *args, **kwargs),
+            suffixe=f'{request.method.lower()}.{ligne.pk}')
 
     def perform_update(self, serializer):
         self._check_parent(serializer)

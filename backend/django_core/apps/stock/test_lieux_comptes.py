@@ -14,6 +14,7 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.installations.models import Equipe, SessionComptage
+from apps.stock.lieux import soldes_par_lieu
 from apps.stock.models import EmplacementStock, Produit, StockEmplacement
 from apps.stock.services import ensure_emplacements
 from authentication.models import Company
@@ -89,7 +90,54 @@ class LieuxTests(TestCase):
         lieu = next(x for x in lieux if x['id'] == self.camionnette.id)
         self.assertEqual(lieu['comptage_en_cours']['id'], session)
         self.assertEqual(lieu['comptage_en_cours']['comptes'], 1)
+        with open(Path(__file__).parent / 'contract_samples' / 'lieux_stock.json',
+                  encoding='utf-8') as f:
+            forme = json.load(f)['comptage_en_cours_exemple']
+        self.assertEqual(cles(lieu['comptage_en_cours']), cles(forme))
+        self.assertTrue(lieu['comptage_en_cours']['par'] and lieu['comptage_en_cours']['depuis'])
         self.assertIsNone(lieu['dernier_comptage'])
+
+    def test_en_cours_sans_requete_par_lieu(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        def requetes():
+            with CaptureQueriesContext(connection) as vues:
+                self.assertEqual(self.api.get(f'{BASE}/stock/lieux/').status_code, 200)
+            return len(vues)
+
+        def ouvrir(lieu):
+            SessionComptage.objects.create(
+                company=self.company, reference=f'CYC-L-{next(_seq)}', emplacement=lieu,
+                created_by=self.admin, statut=SessionComptage.Statut.EN_COURS)
+
+        ouvrir(self.camionnette)
+        avant = requetes()
+        for n in range(5):
+            ouvrir(EmplacementStock.objects.create(company=self.company, nom=f'Annexe {n}'))
+        self.assertEqual(requetes(), avant)
+
+    def test_comptage_du_depot_apres_un_depassement(self):
+        """Sortie ou chargement au-delà du stock : compter 4 au dépôt y laisse 4."""
+        for total, au_vehicule in ((-3, 4), (3, 10)):
+            with self.subTest(total=total, au_vehicule=au_vehicule):
+                Produit.objects.filter(pk=self.produit.pk).update(quantite_stock=total)
+                StockEmplacement.objects.filter(produit=self.produit).update(quantite=au_vehicule)
+                url = f'{BASE}/installations/sessions-comptage/'
+                session = self.api.post(url, {'emplacement': self.depot.id}, format='json').data['id']
+                ligne = self.api.post(
+                    f'{url}{session}/ajouter-ligne/', {'produit': self.produit.id}, format='json').data['id']
+                r = self.api.patch(
+                    f'{BASE}/installations/comptage-lignes/{ligne}/', {'quantite_comptee': 4}, format='json')
+                self.assertEqual((r.data['quantite_theorique'], r.data['ecart']),
+                                 (total - au_vehicule, 4 - (total - au_vehicule)), r.data)
+                self.api.post(f'{url}{session}/demarrer/')
+                r = self.api.post(f'{url}{session}/terminer/')
+                self.assertEqual(r.status_code, 200, r.content)
+                self.produit.refresh_from_db()
+                self.assertEqual(self.produit.quantite_stock, au_vehicule + 4)
+                self.assertEqual(soldes_par_lieu(self.produit)[self.depot.id], 4)
+                SessionComptage.objects.filter(pk=session).delete()
 
     def test_refus(self):
         url = f'{BASE}/stock/lieux/'

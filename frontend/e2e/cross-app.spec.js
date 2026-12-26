@@ -17,7 +17,8 @@ const STOPS = [
   // L5 coque-cadre : sur écran large, /chantiers s'ouvre en PLEIN CADRE (rail du module, pas de sidebar).
   { path: '/chantiers', app: 'installations', foreign: '/ventes', plein: true },
   { path: '/sav', app: 'sav', foreign: '/crm' },
-  { path: '/stock', app: 'stock', foreign: '/sav' },
+  // Stock L5 (26/12/2026) : même cadre ; « Plus » y est un écran, qui porte la sortie vers les autres applications.
+  { path: '/stock', app: 'stock', foreign: '/sav', plein: true, coque: '.st-coque', vue: 'Produits' },
 ]
 
 test('ODY7: chaque bascule inter-apps reconstruit la coquille sur l’app cible', async ({ page }) => {
@@ -25,11 +26,11 @@ test('ODY7: chaque bascule inter-apps reconstruit la coquille sur l’app cible'
     await page.goto(stop.path)
     if (stop.plein && (page.viewportSize()?.width ?? 0) >= 768) {
       // Plein cadre : la coque du module EST celle de l'app cible, sans barre latérale ERP.
-      await expect(page.locator('.ch-coque[data-cadre="plein"]')).toBeVisible()
+      await expect(page.locator(`${stop.coque ?? '.ch-coque'}[data-cadre="plein"]`)).toBeVisible()
       await expect(page.locator('aside.sidebar')).toHaveCount(0)
       const rail = page.getByRole('navigation', { name: 'Vues du module' })
-      await expect(rail.getByRole('link', { name: 'Chantiers', exact: true })).toBeVisible()
-      const plus = rail.getByRole('button', { name: 'Plus', exact: true })
+      await expect(rail.getByRole('link', { name: stop.vue ?? 'Chantiers', exact: true })).toBeVisible()
+      const plus = rail.getByRole('button', { name: 'Plus', exact: true }).or(rail.getByRole('link', { name: 'Plus', exact: true }))
       if (await plus.count()) await plus.click()
       await expect(
         rail.locator(`a[href^="${stop.foreign}"]`),

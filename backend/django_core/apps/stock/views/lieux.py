@@ -12,6 +12,7 @@ from drf_spectacular.utils import extend_schema
 
 from authentication.permissions import LectureDuModule
 from core.champs_stricts import BooleenStrict
+from core.idempotency import IdempotentCreateMixin
 
 from ..droits_magasin import gere_le_magasin
 from ..lieux import articles_par_lieu, est_camionnette, lieux_ouverts, regler_lieu
@@ -42,6 +43,8 @@ class _ComptageEnCours(serializers.Serializer):
     reference = serializers.CharField()
     comptes = serializers.IntegerField()
     total = serializers.IntegerField()
+    par = serializers.CharField(allow_null=True)
+    depuis = serializers.DateTimeField()
 
 
 class _Lieu(serializers.Serializer):
@@ -77,7 +80,8 @@ def _en_cours(session):
     if session is None:
         return None
     return {'id': session.pk, 'reference': session.reference,
-            'comptes': session.comptes, 'total': session.total}
+            'comptes': session.comptes, 'total': session.total, 'par': session.par,
+            'depuis': timezone.localtime(session.date_creation).isoformat()}
 
 
 def _servis(company, lieux):
@@ -99,6 +103,7 @@ def _servis(company, lieux):
     return servis
 
 
+# headless: écran du Stock L5 construit dans la PR des écrans (ASTK310 à 327)
 class LieuxView(APIView):
     parser_classes = [JSONParser]
     permission_classes = [LectureDuModule]
@@ -110,12 +115,16 @@ class LieuxView(APIView):
         return Response({'lieux': _servis(company, lieux) if company else []})
 
 
-class LieuView(APIView):
+# headless: écran du Stock L5 construit dans la PR des écrans (ASTK310 à 327)
+class LieuView(IdempotentCreateMixin, APIView):
     parser_classes = [JSONParser]
     permission_classes = [_GereLeMagasin]
 
     @extend_schema(request=_ReglageLieu, responses=_Lieu)
     def patch(self, request, pk):
+        return self._avec_idempotence(request, lambda: self._regler(request, pk), suffixe=str(pk))
+
+    def _regler(self, request, pk):
         company = request.user.company
         lieu = lieux_ouverts(company).filter(pk=pk).first() if company else None
         if lieu is None:

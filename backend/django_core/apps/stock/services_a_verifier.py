@@ -38,25 +38,49 @@ def depassements(company, demandes, emplacement=None, installation=None):
     """Les articles demandés au-delà de ce qui est libre, forme du 409.
 
     ``demandes`` : ``{produit (verrouillé): quantité}``. Libre pour CE geste =
-    disponible + ce qui est déjà promis à CE chantier ; jamais plus que ce que
-    le lieu de départ contient. Liste vide : rien ne dépasse."""
+    disponible + ce qui est promis à CE chantier − ce qu'il a déjà chargé
+    ailleurs ; jamais plus que ce que le lieu de départ contient, moins ce que
+    cette camionnette porte pour d'autres chantiers. Liste vide : rien ne dépasse."""
+    from .camionnettes_chargees import charge_pour_les_autres, dont_charges_pour
     from .lieux import quantite_du_lieu
+    from .profil_article import poser_noms_courts
     from .quantites import quantites
     from .services import _own_reservation_map
     propres = _own_reservation_map(installation) if installation is not None else {}
+    deja = _deja_charge_ailleurs(company, installation, emplacement)
+    pour_les_autres = charge_pour_les_autres(company, demandes, emplacement, installation)
     lignes = []
     for produit, demande in demandes.items():
         mots = quantites(produit)
-        au_lieu = quantite_du_lieu(produit, emplacement.pk) if emplacement is not None else mots.en_stock
-        libre = max(mots.disponible + propres.get(produit.pk, 0), 0)
-        if demande <= min(libre, au_lieu):
+        au_lieu = quantite_du_lieu(produit, emplacement.pk) if emplacement is not None else max(mots.en_stock, 0)
+        autres = pour_les_autres.get(produit.pk, {})
+        libre = max(mots.disponible + propres.get(produit.pk, 0) - deja.get(produit.pk, 0), 0)
+        a_prendre = max(au_lieu - sum(autres.values()), 0)
+        if demande <= min(libre, a_prendre):
             continue
         promis_a = _promis_aux_autres(company, produit, installation)
+        phrase = _phrase(demande, au_lieu, libre, emplacement, promis_a)
+        if autres and demande > a_prendre:
+            phrase = (f'« {emplacement.nom} » en compte {au_lieu}, '
+                      f'dont {dont_charges_pour(company, autres)}.')
         lignes.append({
             'produit_id': produit.pk, 'nom': produit.nom, 'demande': demande, 'au_lieu': au_lieu,
-            'disponible': libre, 'promis_a': promis_a,
-            'message': _phrase(demande, au_lieu, libre, emplacement, promis_a)})
-    return lignes
+            'disponible': min(libre, a_prendre) if autres else libre, 'promis_a': promis_a, 'message': phrase})
+    return poser_noms_courts(company, lignes)
+
+
+def _deja_charge_ailleurs(company, installation, emplacement):
+    """``{article: quantité}`` que ce chantier porte déjà en camionnette : sa
+    promesse est servie d'autant. Ce que le lieu de départ porte pour lui reste
+    à lui : il peut l'en sortir."""
+    if installation is None:
+        return {}
+    from .bilan_chantier import reste_charge
+    deja = {}
+    for (produit, lieu), quantite in reste_charge(company, installation).items():
+        if emplacement is None or lieu != emplacement.pk:
+            deja[produit] = deja.get(produit, 0) + quantite
+    return deja
 
 
 def _phrase(demande, au_lieu, libre, emplacement, promis_a):
@@ -64,8 +88,7 @@ def _phrase(demande, au_lieu, libre, emplacement, promis_a):
     if demande > au_lieu:
         lieu = f'« {emplacement.nom} »' if emplacement is not None else 'Le stock'
         return f'{lieu} en compte {au_lieu}.'
-    reste = {0: 'Il n’en reste aucun de libre', 1: 'Il n’en reste qu’un de libre'}.get(
-        libre, f'Il n’en reste que {libre} de libres')
+    reste = reste_de_libre(libre)
     noms = [p['nom'] for p in promis_a]
     if not noms:
         return f'{reste}.'
@@ -73,8 +96,88 @@ def _phrase(demande, au_lieu, libre, emplacement, promis_a):
     return f'{reste} : les autres sont promis à {suite}.'
 
 
+def reste_de_libre(libre, passe=False):
+    """« Il n’en reste qu’un de libre » ; ``passe`` : au passé, en suite de phrase."""
+    debut = 'il n’en restait' if passe else 'Il n’en reste'
+    return {0: f'{debut} aucun de libre', 1: f'{debut} qu’un de libre'}.get(libre, f'{debut} que {libre} de libres')
+
+
 def _promis_aux_autres(company, produit, installation):
     """Les autres chantiers qui attendent cet article, la pose la plus proche d'abord."""
     from .selectors_promis import promis_a
     return [{cle: p[cle] for cle in ('installation_id', 'nom', 'quantite', 'date_pose')}
             for p in promis_a(company, produit) if p['installation_id'] != getattr(installation, 'pk', None)]
+
+
+def points_visibles(user):
+    """Les points de la société ; qui ne gère pas le magasin et n'a qu'une
+    portée restreinte ne lit que ceux qu'il a créés."""
+    from core.scoping import visible_user_ids
+
+    from .droits_magasin import gere_le_magasin
+    from .models import PointAVerifier
+    points = PointAVerifier.objects.filter(company=user.company).select_related(
+        'produit', 'emplacement__profil', 'installation__client', 'ligne_geste', 'created_by', 'regle_par')
+    if not gere_le_magasin(user) and visible_user_ids(user) is not None:
+        points = points.filter(created_by=user)
+    return points
+
+
+def points_servis(points):
+    """Forme ``contract_samples/points_a_verifier.json``, sans prix."""
+    from django.utils.timezone import localtime
+
+    from apps.installations.sorties_de_stock import chantiers_servis
+    from core.user_display import nom_affiche
+
+    from .lieux import lieu_servi
+    from .profil_article import poser_noms_courts
+    points = list(points)
+    chantiers = chantiers_servis({p.installation for p in points if p.installation_id})
+
+    def personne(user):
+        return {'id': user.pk, 'nom': nom_affiche(user)} if user is not None else None
+
+    servis = [{
+        'id': p.pk, 'type': p.type, 'message': p.message,
+        'produit': {'id': p.produit_id, 'nom': p.produit.nom, 'sku': p.produit.sku},
+        'quantite': p.quantite, 'emplacement': lieu_servi(p.emplacement),
+        'installation': chantiers.get(p.installation_id),
+        'geste_id': p.ligne_geste.geste_id if p.ligne_geste_id else None,
+        'mouvement_id': p.mouvement_id, 'reception_id': p.reception_id,
+        'par': personne(p.created_by), 'cree_le': localtime(p.created_at).isoformat(),
+        'ouvert': p.regle_le is None, 'regle_par': personne(p.regle_par),
+        'regle_le': localtime(p.regle_le).isoformat() if p.regle_le else None,
+        'note_reglement': p.note_reglement,
+    } for p in points]
+    return poser_noms_courts(points[0].company_id, servis) if points else servis
+
+
+def regler_point(*, company, pk, user, note='', decision=None):
+    """Règle UN point, une seule fois. « Reçu en trop » demande une décision,
+    appliquée dans la même transaction. ``None`` : inconnu dans la société."""
+    from django.db import transaction
+    from django.utils import timezone
+    from rest_framework.exceptions import ValidationError
+
+    from .erreurs_achats import ConflitEtat
+    from .models import PointAVerifier, ReceptionFournisseur
+    with transaction.atomic():
+        # La réception d'abord, comme son annulation : sinon les deux gestes
+        # s'attendent l'un l'autre.
+        reception = PointAVerifier.objects.filter(company=company, pk=pk).values('reception_id')
+        list(ReceptionFournisseur.objects.select_for_update().filter(company=company, pk__in=reception))
+        point = PointAVerifier.objects.select_for_update().filter(company=company, pk=pk).first()
+        if point is None:
+            return None
+        if point.regle_le is not None:
+            raise ConflitEtat('Ce point est déjà réglé.')
+        if point.type == PointAVerifier.Type.TROP_RECU:
+            if not decision:
+                raise ValidationError({'decision': ['Dites si vous gardez ou rendez ce qui est reçu en trop.']})
+            from .trop_recu import trancher
+            trancher(point, decision, user)
+            point.decision = decision
+        point.regle_le, point.regle_par, point.note_reglement = timezone.now(), user, note
+        point.save(update_fields=['regle_le', 'regle_par', 'note_reglement', 'decision', 'updated_at'])
+    return point

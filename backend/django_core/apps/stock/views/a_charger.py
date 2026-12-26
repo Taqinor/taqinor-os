@@ -15,6 +15,7 @@ from apps.installations.selectors import installation_scoped
 from apps.installations.selectors_portee import chantiers_du_compte
 from authentication.permissions import IsAnyRole
 from core.conflit_etat import ConflitEtat
+from core.idempotency import IdempotentCreateMixin
 from core.permissions import _user_has_or_legacy
 
 from .. import selectors_a_charger
@@ -79,6 +80,7 @@ def _chantier_autorise(user, pk):
     raise PermissionDenied(REFUS_HORS_DE_SON_CHANTIER)
 
 
+# headless: écran du Stock L5 construit dans la PR des écrans (ASTK310 à 327)
 class AChargerView(APIView):
     """``GET stock/gestes/a-charger/?installation=<id>`` — la liste d'un chantier."""
 
@@ -109,7 +111,7 @@ def _corps_preparer(request):
     return donnees['installation'], donnees['produit'], donnees['pret']
 
 
-class PreparerChargementView(APIView):
+class PreparerChargementView(IdempotentCreateMixin, APIView):
     """``POST stock/gestes/preparer/`` — pose ou retire la marque « prêt »."""
 
     permission_classes = [IsAnyRole]
@@ -123,6 +125,9 @@ class PreparerChargementView(APIView):
                       pret=serializers.BooleanField()),
         responses={200: _LISTE, 400: _REFUS, 403: _REFUS, 404: _REFUS, 409: _REFUS})
     def post(self, request):
+        return self._avec_idempotence(request, lambda: self._marquer(request))
+
+    def _marquer(self, request):
         installation_id, produit_id, pret = _corps_preparer(request)
         company = request.user.company
         chantier = _chantier_autorise(request.user, installation_id)

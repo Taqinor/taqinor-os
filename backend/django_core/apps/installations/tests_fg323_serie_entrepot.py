@@ -149,6 +149,12 @@ class TestSerieEntrepot(TestCase):
         return SerieEntrepot.objects.create(
             company=self.company, produit=self.produit, numero_serie=numero, **champs)
 
+    def test_filtre_illisible_refuse(self):
+        for filtre in ('produit=abc', 'emplacement=null', 'statut=perdu'):
+            r = self.api.get(f'{BASE}/series-entrepot/?{filtre}')
+            self.assertEqual(r.status_code, 400, filtre)
+        self.assertEqual(self.api.get(f'{BASE}/series-entrepot/?statut=').status_code, 200)
+
     def test_noms_du_chantier_et_de_l_emplacement(self):
         chemin = Path(__file__).parent / 'contract_samples' / 'series_d_un_article.json'
         modele = json.loads(chemin.read_text(encoding='utf-8'))['exemple']['results'][0]

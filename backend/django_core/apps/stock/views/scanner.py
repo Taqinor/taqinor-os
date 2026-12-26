@@ -23,9 +23,10 @@ from rest_framework.parsers import JSONParser
 from rest_framework.decorators import api_view, parser_classes, permission_classes
 from rest_framework.response import Response
 
-from authentication.permissions import IsAnyRole, HasPermissionOrLegacy
+from authentication.permissions import IsAnyRole
 from core.champs_stricts import MOTIF_NON_BLANC_SANS_NUL, QUANTITE_MAX, ChaineStricte
 from ..services_wms import TYPES_MOUVEMENT_SCANNABLES
+from ..droits_magasin import PeutSortirDuStock
 from ..erreurs_achats import debordement_compteur_en_409, statut_refus_metier
 
 
@@ -100,7 +101,7 @@ _REFERENCE_MAX = 100
 })
 @api_view(['POST'])
 @parser_classes([JSONParser])
-@permission_classes([HasPermissionOrLegacy('stock_mouvement')])  # ADRG45 : un mouvement
+@permission_classes([PeutSortirDuStock])  # ADRG45 : un mouvement
 def scanner_mouvement_view(request):
     """Pose un mouvement de stock SCANNÉ, casiers tracés.
 

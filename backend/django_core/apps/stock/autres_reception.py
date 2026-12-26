@@ -34,7 +34,7 @@ class AutreArticleSerializer(serializers.Serializer):
         list_serializer_class = ListeAutres
 
 
-def _saisis(reception):
+def autres_saisis(reception):
     detail = getattr(reception, 'detail', None)
     return (detail.saisie or {}).get('autres') or [] if detail else []
 
@@ -52,7 +52,7 @@ def autres_gardes(reception):
 
 def noms_des_autres(company, receptions):
     """``{id: nom}`` des articles non commandés de ces réceptions."""
-    ids = [a['produit'] for r in receptions for a in _saisis(r)]
+    ids = [a['produit'] for r in receptions for a in autres_saisis(r)]
     if not ids:
         return {}
     return dict(Produit.objects.filter(
@@ -60,7 +60,7 @@ def noms_des_autres(company, receptions):
 
 
 def presenter_autres(reception, noms=None):
-    saisis = _saisis(reception)
+    saisis = autres_saisis(reception)
     if not saisis:
         return []
     if noms is None:

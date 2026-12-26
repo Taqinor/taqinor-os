@@ -19,7 +19,7 @@ from .abimes_reception import (
     poser_detail, presenter, recalculer_abandons,
 )
 from .autres_reception import (
-    AutreArticleSerializer, autres_gardes, lignes_autres, noms_des_autres,
+    AutreArticleSerializer, autres_gardes, autres_saisis, lignes_autres, noms_des_autres,
     ouvrir_points_autres, valider_autres,
 )
 from .brouillon_reception import remplacer_contenu, verrouiller_brouillon
@@ -30,6 +30,7 @@ from .models import (
     AbimeReception, ContexteMouvement, DetailReception, MouvementStock, PointAVerifier,
     Produit, ReceptionFournisseur,
 )
+from .profil_article import noms_courts, poser_noms_courts
 from .utils.params import ID_MAX
 from .serializers import (
     LigneReceptionFournisseurSerializer, ReceptionFournisseurSerializer,
@@ -48,6 +49,7 @@ class TropRecuLigneSerializer(serializers.Serializer):
     """Une ligne arrivée en trop (``contract_samples/envoi_fournisseur.json``)."""
     produit_id = serializers.IntegerField()
     nom = serializers.CharField()
+    nom_court = serializers.CharField()
     attendu = serializers.IntegerField()
     compte = serializers.IntegerField()
     entre = serializers.IntegerField()
@@ -83,7 +85,7 @@ def enregistrer_confirmation(reception, recu_par, lignes, user):
     abandonner_restes(reception, user)  # ASTK291 — avoir/remboursement
 
 
-def lignes_trop_recu(reception, noms=None):
+def lignes_trop_recu(reception, noms=None, courts=None):
     """Le trop-reçu d'une réception confirmée ; liste vide s'il n'y en a pas."""
     if reception.statut != ReceptionFournisseur.Statut.CONFIRME:
         return []
@@ -95,7 +97,10 @@ def lignes_trop_recu(reception, noms=None):
         'attendu': ligne.quantite_appliquee, 'compte': ligne.quantite,
         'entre': ligne.quantite_appliquee, 'en_trop': point.quantite, 'point_id': point.pk,
     } for ligne, point in _lignes_et_points(reception, points)]
-    return sortie + lignes_autres(reception, points, noms)
+    sortie += lignes_autres(reception, points, noms)
+    if courts is None:
+        return poser_noms_courts(reception.company_id, sortie)
+    return [{**ligne, 'nom_court': courts.get(ligne['produit_id'], ligne['nom'])} for ligne in sortie]
 
 
 def _points_de(reception):
@@ -150,6 +155,9 @@ def _lot_de_page(receptions):
         'abimes': photos_par_objet(company, AbimeReception, abimes),
         'bon': photos_par_objet(company, DetailReception, details),
         'noms': noms_des_autres(company, receptions),
+        'courts': noms_courts(company, {
+            *(lg.produit_id for r in receptions for lg in r.lignes.all() if _surplus(lg)),
+            *(a['produit'] for r in receptions for a in autres_saisis(r))}),
     }
 
 
@@ -253,7 +261,7 @@ class ReceptionAvecTropRecuSerializer(ReceptionFournisseurSerializer):
     @extend_schema_field(TropRecuLigneSerializer(many=True))
     def get_trop_recu(self, reception):
         lot = self.context.get('lot') or {}
-        return lignes_trop_recu(reception, lot.get('noms'))
+        return lignes_trop_recu(reception, lot.get('noms'), lot.get('courts'))
 
 
 @extend_schema_serializer(component_name='BcfRecevoirCorps')
