@@ -10,7 +10,7 @@ import { telHref, waHref } from '../../../lib/contactLinks'
 import { fuseauMaroc } from '../../../lib/dateLocale'
 import { remettrePlusTard, signalerOuverture } from './priseEnMainApi'
 import usePriseEnMain from './usePriseEnMain'
-import { estTechnicien } from './commun'
+import { estTechnicien, useActionDoree } from './commun'
 import useFicheExemple from './useFicheExemple'
 import { getApiError } from '../../../lib/apiError'
 
@@ -170,6 +170,7 @@ function LigneExemple() {
  * @param {() => void} [onFermer] prévient l'hôte quand la croix ferme la carte
  */
 export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues, ecran, maintenant = new Date(), onFermer, className = '' }) {
+  const action = useActionDoree(OR)
   const relues = usePriseEnMain(lues ? null : lire, ecran)
   const donnees = lues ?? relues
   const telephone = useEstTelephone()
@@ -235,7 +236,7 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
             <h3 className={`${TITRE} mt-3 text-lg font-bold leading-6`}>{geste.titre}</h3>
             <p className="m-0 mt-0.5 text-[15px] leading-[21px]">{geste.pourquoi}</p>
             <p className="m-0 mt-0.5 text-[15px] leading-[21px] text-[color:var(--d)]">Dans {geste.module}.<br />{coche}</p>
-            <Link to={chemin(geste)} onClick={ouvrir(geste)} className={`${OR} mt-2.5 rounded-2xl text-[17px]`}>Le faire maintenant<ArrowRight size={20} aria-hidden="true" /></Link>
+            <Link to={chemin(geste)} onClick={ouvrir(geste)} className={`${action} mt-2.5 rounded-2xl text-[17px]`}>Le faire maintenant<ArrowRight size={20} aria-hidden="true" /></Link>
           </>
         )}
         <div className="mt-2.5 flex gap-2">
@@ -323,7 +324,7 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
         <PalierReplie key={p.cle} palier={p} maintenant={maintenant} className="max-h-[40%] flex-none overflow-y-auto border-0 border-t border-solid border-[var(--t)]" />
       ))}
       {geste && (
-        <Link to={chemin(geste)} onClick={ouvrir(geste)} className={`${OR} mt-2.5 rounded-[14px] text-sm`}>
+        <Link to={chemin(geste)} onClick={ouvrir(geste)} className={`${action} mt-2.5 rounded-[14px] text-sm`}>
           {geste.cle.includes('whatsapp') ? <MessageCircle size={18} aria-hidden="true" /> : <ArrowRight size={18} aria-hidden="true" />}
           {geste.titre}
         </Link>

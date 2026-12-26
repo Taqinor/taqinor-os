@@ -1,5 +1,5 @@
 // PEM31-34 — ce que les écrans de la prise en main partagent (jetons v2, dates, lecture).
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { fuseauMaroc } from '../../../lib/dateLocale'
 import { lirePriseEnMain } from './priseEnMainApi'
 
@@ -15,6 +15,15 @@ export const PANNEAU = 'box-border rounded-[22px] bg-[var(--s)] shadow-[0_8px_24
 export const OR = 'flex h-[52px] flex-none cursor-pointer items-center justify-center gap-2 rounded-[14px] border-0 bg-[#e2b54a] px-6 text-sm font-bold text-[#0c1335] no-underline shadow-[0_8px_20px_rgba(201,154,43,0.38)]'
 export const BOUTON = 'flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border-0 px-4 text-sm font-semibold text-[color:var(--e)] no-underline'
 export const TITRE = 'm-0 font-[family-name:var(--font-display)] tracking-[-0.01em]'
+
+// Une seule action dorée : sous l'aide en plein écran (téléphone), le doré est à
+// elle et celui de l'écran recouvert passe en style secondaire.
+const RECOUVERT = 'flex h-[52px] flex-none cursor-pointer items-center justify-center gap-2 rounded-[14px] border border-solid border-[var(--t)] bg-[var(--f)] px-6 text-sm font-bold text-[color:var(--e)] no-underline'
+let recouvert = false
+const abonnes = new Set()
+const abonner = (rappel) => { abonnes.add(rappel); return () => abonnes.delete(rappel) }
+export function recouvrirEcran(oui) { recouvert = oui; abonnes.forEach((r) => r()) }
+export const useActionDoree = (dore = OR) => (useSyncExternalStore(abonner, () => recouvert) ? RECOUVERT : dore)
 
 export const aFaire = (g) => g.etat === 'a_faire' || g.etat === 'nouveau'
 export const prenomDe = (nom) => (nom ?? '').split(' ')[0]
