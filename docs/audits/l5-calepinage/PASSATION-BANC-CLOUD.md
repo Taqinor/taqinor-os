@@ -108,3 +108,30 @@ Annonce de la lane (rien n'est revérifié par le banc) :
 `features/calepinage` (arrêté après 31 minutes) ; le serveur réel ; le clic sur une carte de variante, qui change aussi
 le besoin sans recalculer le tableau (lu dans `optimizer.ts::applyVariant`, non testé). Non touché : « Recommandé »
 (`matrix.ts::isMatrixWinner`), à trancher.
+
+### `lot69/cloud-toit-en-l-sur-main` @ `f31f79fdaa` : fusion de `main` faite ; le CODE était déjà jugé bon, la FUSION n'est pas contre-vérifiée
+
+Le vérificateur Opus avait jugé le port `57b0cde1c7` sans défaut de code et avait essayé cette fusion à blanc (même
+empreinte que celle obtenue ici). La lane l'a faite pour de bon ; ses mesures retrouvent celles du vérificateur. Il manque
+seulement une relecture indépendante de la fusion elle-même.
+
+- Fusionne `main` `c53c5a64fc` ; `main` est depuis à `8b8099a442` (un document seul : `git merge-tree` sans conflit).
+- `9c5b4c7ee7` : 3 conflits résolus : entrées de cran de `main` identiques, seule l'entrée 14 s'ajoute,
+  `VERSION_RENDU = 14` ; tests de planche des deux côtés (46) ; `garde_rendu.py::FICHIERS` = ceux de `main` +
+  `planche_mentions.py` ; `planche_pan.py` identique à `main`.
+- `f31f79fdaa` : délai de 120 s (constante commune, celle du cas voisin de `main`) pour les 6 cas « L puis Auto ».
+- **Cran 14, empreinte `634f6960bb7c90aa1603f12e88c9c93e562991d90eedb26d06e19c509a0efa2e`**, produite par
+  `garde_rendu.py`. Si une autre branche prend le cran 14 avant elle, il faudra renuméroter et refiger.
+- Tests annoncés, aucun rouge : Django planche 146, mentions et DXF 65, empreinte et garde 40, golden 28, pv78 74,
+  conception_lead 219 ; front : proposition 1 341, prefill + freeLayout 127, layoutEditor 112, setbacks 44,
+  packMixed 26 ; `npm run check` 0 dépassement ; flake8, lint-imports 22 / 0, migrations, forme, placement, codemap,
+  stages : OK ; mutation « largeur doublée » : rouge.
+- Mesures face à `main` : pose automatique, 426 cas : 21 425 → 21 848 panneaux, 2 toits à −1 ; toit en L, 24 cas :
+  0 paire qui se chevauche ; cotes fausses de plus de 1 cm : 0 / 416 (`main` : 133) ; 332 documents sans module
+  tourné : identiques à `main`.
+- Aucun gros fichier ne grossit (`proposition.ts` 5 352 → 5 351, `electrical_service.py` 2 001 → 1 999).
+- Effet à dire au fondateur : après l'entrée, tous les documents de calepinage déjà remis s'affichent « périmés » (comme
+  à chaque cran) ; un PDF déjà envoyé ne change jamais.
+
+Non vérifié : la CI ; `layoutHistoryCAL100` en entier (10 cas joués sur 27) ; la fusion avec `lot69/cloud-pose-libre-azimut-2`
+(`freeMode.ts` : voir le verdict de cette branche quand il arrive).
