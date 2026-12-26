@@ -191,6 +191,7 @@ Corrigé dans le code :
 - Synthèse « Aujourd'hui » (42 requêtes au lieu de 40) : la liste d'opposition est lue une fois, d'avance, et partagée par toutes les sections. Le nombre attendu n'a pas été touché.
 - Aperçu de la resynchronisation d'un calepinage : une simple lecture gardait une version du devis accepté. Elle n'en garde plus.
 - Archive d'un chantier : « Aperçu » de l'attestation n'est plus offert à qui la route la refuse (même garde, même portée).
+- Écart d'un accepté modifié (`_version_acceptee_modifiee`) : la copie de comparaison passe par `etude_schema.rendre_en_memoire`, aucune exemption ajoutée au registre.
 
 Corrigé dans l'essai, le code étant juste :
 
@@ -206,7 +207,6 @@ Régénéré, parce que le changement est voulu :
 - `scission_crm` : `AppointmentSerializer` et son champ `replanifier` (D-CHL5-74), `__all__` des sélecteurs (deux lectures ajoutées), le récepteur `devis_modifie_apres_acceptation` (APOD25), donc 35 récepteurs au lieu de 34. Les autres écarts anciens de ces fichiers n'ont pas été recapturés.
 - `PA4.json` : la source renommée `sortir_en_avance`.
 - `docs/openapi-schema.yml`, `docs/api-contracts.md`, `carte_erp.md` : générés par leurs scripts.
-- `scripts/override_registry_allow.txt` : une entrée, la copie jamais enregistrée de `_version_acceptee_modifiee`.
 
 Gel K10, laissé rouge : le contrat changé est `chantier_planifier_pose.json`, par le commit ebf6702f84 (ACHT1955), pour D-CHL5-55 = b (le responsable du chantier ne change plus quand on planifie la pose ; un technicien sans intervention reçoit 409). Une décision du fondateur le demande : le changement reste, l'empreinte est à relever par l'orchestrateur.
 

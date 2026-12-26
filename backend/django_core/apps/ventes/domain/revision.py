@@ -643,6 +643,7 @@ def _version_acceptee_modifiee(devis):
     from django.utils import timezone
     from django.utils.dateparse import parse_datetime
 
+    from apps.ventes.domain.etude_schema import rendre_en_memoire
     from apps.ventes.models import ConfigurationDevisSnapshot, Devis, LigneDevis
     from apps.ventes.utils.options import (
         deux_options_declarees, filter_lines_for_option)
@@ -662,7 +663,7 @@ def _version_acceptee_modifiee(devis):
 
     contenu = instantane.contenu
     copie = Devis.objects.get(pk=devis.pk)
-    copie.etude_params = {**(copie.etude_params or {}), **(contenu.get('etude') or {})}
+    rendre_en_memoire(copie, {**(copie.etude_params or {}), **(contenu.get('etude') or {})})
     entete = contenu.get('entete') or {}
     for nom, valeur in _champs(Devis, {
             'remise_globale': contenu['remise_globale'],
