@@ -97,7 +97,7 @@ class TestCommit(ImportBase):
         self.assertEqual(resp.status_code, 200, resp.data)
         self.assertEqual(resp.data['created'], 1)
         self.assertEqual(
-            [ligne['reason'] for ligne in resp.data['skipped']],
+            [ligne['raison'] for ligne in resp.data['skipped']],
             ['doublon (nom existe)', 'doublon (nom existe)'])
         self.assertTrue(Produit.objects.filter(sku='PIN-2').exists())
 
