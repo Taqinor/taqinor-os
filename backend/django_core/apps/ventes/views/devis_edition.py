@@ -624,8 +624,11 @@ class DevisEditionActionsMixin:
         remise_avant = profondeur_remise_effective(devis) if envoye else None
         geste_complet = entete_ser is not None or bool(etude_in)
         from ..domain.modifiabilite import (
+            noter_contenu_identique, photo_du_contenu,
             rebaser_echeancier_ou_409, ttc_du_devis)
         ttc_avant = ttc_du_devis(devis)
+        champs_entete = (tuple(entete_ser.validated_data)
+                         if entete_ser is not None else ())
         try:
             with transaction.atomic():
                 # T4-X4-021 — le jeton est re-jugé SOUS le verrou de la ligne
@@ -636,6 +639,8 @@ class DevisEditionActionsMixin:
                 # T4-X6-012 — les lignes d'avant le geste : un brouillon né d'une
                 # conception enregistré avec d'autres lignes est « retouché ».
                 from ..conception.brouillons import empreinte_des_lignes, marquer_retouche_ecran
+                # D1 — un passe-outre qui ne change rien ne laisse aucune trace.
+                photo_avant = photo_du_contenu(devis, request, champs_entete)
                 lignes_avant = empreinte_des_lignes(devis)
                 # QJR544 — avec un en-tête, la trace QJR518 encadre le geste
                 # ENTIER : UNE ligne de chatter et UN instantané par clic.
@@ -674,6 +679,7 @@ class DevisEditionActionsMixin:
                     from ..domain.modifiabilite import fin_de_geste_devis
                     fin_de_geste_devis(devis, request.user, avant=avant_geste,
                                        objet='lignes')
+                noter_contenu_identique(devis, photo_avant, request, champs_entete)
                 # T4-X4-021 — le jeton avance AVANT le commit, pas après le
                 # recalcul des études (hors transaction, ~30 s) : un second
                 # onglet au jeton d'avant est refusé dès que ces lignes sont

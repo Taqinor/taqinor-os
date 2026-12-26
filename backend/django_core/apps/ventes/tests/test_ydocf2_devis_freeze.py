@@ -582,6 +582,57 @@ class PasseOutreDirecteurDevisTests(TestCase):
                 self.assertEqual(lignes_passe_outre(devis.id).count(), lignes)
                 self.assertEqual(notes.count(), lignes)
 
+    def test_enregistrement_a_l_identique_aucune_trace(self):
+        """D1 (relecture du lot 5) — l'éditeur renvoie le même contenu
+        (``replace-lines`` puis ``etude-params``) : 200, le devis n'est pas
+        daté « modifié après acceptation » et le journal ne prend rien. Une
+        vraie modification, elle, est datée et journalisée."""
+        from apps.ventes.domain.lignes import creer_ligne
+        devis = self._devis(21, Devis.Statut.ACCEPTE, note='A',
+                            etude_params={'scenario': 'Sans batterie'})
+        # Par l'écrivain unique, comme l'écran : rôle et taux déjà rangés.
+        creer_ligne(devis, produit=self.produit, designation='Panneau',
+                    quantite=Decimal('1'), prix_unitaire=Decimal('1000'),
+                    remise=Decimal('0'))
+        base = f'/api/django/ventes/devis/{devis.id}/'
+
+        def lignes(prix, note, scenario):
+            return ('post', f'{base}replace-lines/', {
+                'lignes': [{'produit': self.produit.id, 'quantite': '1',
+                            'prix_unitaire': prix, 'ordre': 3,
+                            'designation': 'Panneau'}],
+                'entete': {'note': note, 'client': self.client_obj.id},
+                'etude_params': {'scenario': scenario}})
+
+        def etude(scenario):
+            return ('patch', f'{base}etude-params/',
+                    {'scenario': scenario, 'nombre_proprietes': None})
+
+        sans, deux = 'Sans batterie', 'Les deux (Sans + Avec)'
+        # (geste, lignes au journal après lui, devis daté ?)
+        for (methode, url, corps), attendu, date in (
+                (lignes('1000', 'A', sans), 0, False),
+                (etude(sans), 0, False),
+                (lignes('1000', 'B', sans), 1, True),
+                (lignes('1200', 'B', sans), 2, True),
+                (lignes('1200', 'B', sans), 2, True),
+                (etude(deux), 3, True),
+                (etude(deux), 3, True)):
+            with self.subTest(corps=corps):
+                marque = Devis.objects.get(pk=devis.pk).etude_params.get(
+                    'modifie_apres_acceptation')
+                trace_avant = lignes_passe_outre(devis.id).count()
+                r = getattr(auth(self.directeur), methode)(
+                    url, corps, format='json', **ENTETE_PASSE_OUTRE)
+                self.assertEqual(r.status_code, 200, r.data)
+                self.assertEqual(
+                    lignes_passe_outre(devis.id).count(), attendu)
+                apres = Devis.objects.get(pk=devis.pk).etude_params.get(
+                    'modifie_apres_acceptation')
+                self.assertIs(apres is not None, date)
+                if attendu == trace_avant:
+                    self.assertEqual(apres, marque)
+
     def test_accepte_modifie_emet_devis_modifie_apres_acceptation(self):
         """APOD80 — un geste qui change un accepté s'annonce UNE fois, devis
         relu et auteur compris ; sans changement, ou sur un envoyé : rien."""
