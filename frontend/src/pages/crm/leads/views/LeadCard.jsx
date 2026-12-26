@@ -16,7 +16,7 @@
 // stables (useCallback sur onOpenLead/onAutoQuote/changeStage/… dans LeadsPage).
 import { useState, useRef, memo } from 'react'
 // VX45 — icônes lucide (rendu stable multi-OS, contrairement à un emoji brut).
-import { Zap, MapPin, Pentagon, FileText, MoreHorizontal, Lock } from 'lucide-react'
+import { Zap, MapPin, Pentagon, FileText, MoreHorizontal, Lock, MessageCircleOff } from 'lucide-react'
 import BadgeParcage from '../../../../features/crm/workspace/BadgeParcage'
 import { catalogueCiBloque, raisonCatalogueCi } from '../../../../features/crm/workspace/devisTabLogique'
 import { releveEauRequis } from '../../../../features/crm/workspace/missingFields'
@@ -27,7 +27,9 @@ import {
   NEW_STAGE,
   PIPELINE_STAGES,
   QUOTE_SENT_STAGE,
+  RAISON_WHATSAPP_OPPOSE,
   TYPE_INSTALLATION_LABELS,
+  estOppose,
   formatMAD,
   isPerdu,
   latestDevisTotal,
@@ -556,7 +558,17 @@ function LeadCard({
                     ☎
                   </a>
                 )}
-                {wa && (
+                {estOppose(lead) && (
+                  <span
+                    role="img"
+                    className="kb-quick-lock"
+                    title={RAISON_WHATSAPP_OPPOSE}
+                    aria-label={RAISON_WHATSAPP_OPPOSE}
+                  >
+                    <MessageCircleOff size={12} aria-hidden="true" />
+                  </span>
+                )}
+                {!estOppose(lead) && wa && (
                   <ExternalLink
                     className="kb-quick-btn kb-quick-wa"
                     href={wa}

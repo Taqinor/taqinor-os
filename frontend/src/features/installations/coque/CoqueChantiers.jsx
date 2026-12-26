@@ -41,9 +41,11 @@ export default function CoqueChantiers({ config, badgeMateriel: badgeEcran = nul
   // Place du geste propre à l'écran, à droite de l'en-tête.
   const [actions, setActions] = useState(null)
   const emplacementActions = plein ? actions : null
+  // ACHT1950 — le geste que l'écran range dans « Plus » (`useGesteDansPlus`).
+  const [geste, poserGeste] = useState(null)
   const coque = useMemo(
-    () => ({ config, badgeMateriel, plein, emplacementRecherche, emplacementActions }),
-    [config, badgeMateriel, plein, emplacementRecherche, emplacementActions],
+    () => ({ config, badgeMateriel, plein, emplacementRecherche, emplacementActions, geste, poserGeste }),
+    [config, badgeMateriel, plein, emplacementRecherche, emplacementActions, geste],
   )
   // Plein cadre (bureau) : la route passe par `WithAtelier`, sans `<main>` de l'ERP — l'écran porte le
   // repère `main` (WCAG 1.3.1 / 2.4.1, règle axe `landmark-one-main`). Ailleurs, le cadre de l'ERP a le sien.
@@ -57,7 +59,7 @@ export default function CoqueChantiers({ config, badgeMateriel: badgeEcran = nul
         {barreTelephone && createPortal(
           /* T4-J8 — le cadre est là dès le premier rendu : la place de la barre ne reste jamais à l'ancienne. */
           <div className="chantiers-v2 ch-barre-ecran">
-            <Suspense fallback={<div className="ch-barre ch-barre--attente" />}><BarreJournee /></Suspense>
+            <Suspense fallback={<div className="ch-barre ch-barre--attente" />}><BarreJournee actions={geste ? [geste] : undefined} /></Suspense>
           </div>,
           document.body)}
       </div>

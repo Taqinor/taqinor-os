@@ -134,7 +134,7 @@ export default function ComptesPortailAdmin() {
   }
 
   const columns = [
-    { id: 'client', header: 'Client', width: 160, accessor: (r) => `#${r.client}` },
+    { id: 'client', header: 'Client', width: 160, accessor: (r) => r.client_nom || '—' },
     { id: 'email', header: 'Email', width: 200, accessor: (r) => r.email || '—' },
     {
       // AUD141 — aperçu seul (4 derniers caractères, servi par le serveur) :

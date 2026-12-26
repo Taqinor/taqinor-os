@@ -451,7 +451,7 @@ class DemandeAchatViewSet(oa.CorpsObjetMixin, oa.JsonOnlyMixin, ChatterViewSetMi
     def _gardes_generer_bcf(self, da, request):
         """YPROC5 — gardes de ``generer-bcf`` relues sous verrou : renvoie
         ``(fournisseur, lignes)`` ou lève ``_RefusGenererBcf``."""
-        from django.apps import apps as django_apps
+        from apps.stock.selectors import get_fournisseur_by_id
 
         def refus(corps, code=status.HTTP_409_CONFLICT):
             raise _RefusGenererBcf(Response(corps, status=code))
@@ -463,8 +463,7 @@ class DemandeAchatViewSet(oa.CorpsObjetMixin, oa.JsonOnlyMixin, ChatterViewSetMi
             da.fournisseur_suggere_id)
         if not fournisseur_id:
             refus({'detail': 'Aucun fournisseur (ni suggéré, ni fourni).'})
-        fournisseur = django_apps.get_model('stock', 'Fournisseur').objects.filter(
-            id=fournisseur_id, company=request.user.company).first()
+        fournisseur = get_fournisseur_by_id(request.user.company, fournisseur_id)
         if fournisseur is None:
             refus({'fournisseur': 'Fournisseur inconnu pour cette société.'},
                   status.HTTP_404_NOT_FOUND)
@@ -566,8 +565,7 @@ class DemandeAchatViewSet(oa.CorpsObjetMixin, oa.JsonOnlyMixin, ChatterViewSetMi
                 status=status.HTTP_409_CONFLICT)  # ENF11 : fichier lisible mais inexploitable
         entetes = {(h or '').strip().lower(): h for h in reader.fieldnames}
 
-        from django.apps import apps as django_apps
-        produit_model = django_apps.get_model('stock', 'Produit')
+        from apps.stock.selectors import produits_qs
         company = request.user.company
 
         creees = []
@@ -584,7 +582,7 @@ class DemandeAchatViewSet(oa.CorpsObjetMixin, oa.JsonOnlyMixin, ChatterViewSetMi
 
             produit = None
             if sku:
-                produit = produit_model.objects.filter(
+                produit = produits_qs().filter(
                     company=company, sku=sku).first()
                 if produit is None:
                     erreurs.append(

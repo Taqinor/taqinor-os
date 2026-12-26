@@ -294,7 +294,7 @@ def pv_reception(contenu):
                 c.esc(chantier.get('adresse') or '')),
     )
     corps += c.h2(libelle('verifie_ensemble', langue))
-    corps += c.cases(contenu.get('constats'))
+    corps += c.cases((contenu.get('constats') or []) + (contenu.get('constats_recette') or []))
 
     corps += c.h2(libelle('la_reception', langue),
                   libelle('une_seule_case', langue))

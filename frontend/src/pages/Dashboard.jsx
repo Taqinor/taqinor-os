@@ -53,6 +53,7 @@ import { useDeviseTenant } from '../hooks/useDeviseTenant'
 import { useCanLireVentes, useCanLireEquipesCrm, useCanLireTableauDeBord } from '../hooks/useHasPermission'
 import { useTachesActives } from '../features/taches/presence/useTachesActives'
 import useDroitMetier from '../features/sav/useDroitMetier'
+import useAccesMontant from '../features/parametres/useAccesMontant'
 import { fetchInstallations } from '../features/installations/store/installationsSlice'
 // VX27 — cockpit du matin par rôle : le SAV réutilise les helpers de statut/SLA
 // existants (aucune logique de ticket dupliquée ici) et les tickets déjà en
@@ -483,6 +484,8 @@ export function Component() {
   const roleNom = useSelector((s) => s.auth.role_nom)
   const roleTier = useSelector((s) => s.auth.role)
   const peutLireVentes = useCanLireVentes()
+  // Aucun montant de vente sans le droit de les lire (`ventes_voir` et `prix_vente_voir`), pas même « 0 MAD ».
+  const voitMontants = useAccesMontant() === 'visible'
   const peutTaches = useTachesActives() // F4 revue #15 : permission ET module Tâches actif
   const peutLireEquipes = useCanLireEquipesCrm()
   const lectures = lecturesAccueil({
@@ -966,7 +969,7 @@ export function Component() {
               envoyes={mesChiffres.envoyes}
               acceptes={mesChiffres.acceptes}
               tauxSignature={mesChiffres.tauxSignature}
-              caSigne={mesChiffres.caSigne}
+              caSigne={voitMontants ? mesChiffres.caSigne : null}
               leadsChauds={mesLeadsChauds}
               userId={user.id}
               navigate={navigate}
@@ -1094,7 +1097,7 @@ export function Component() {
             </ErrorBoundary>
           )}
 
-          {profile === 'directeur' && caTotal > 0 && (
+          {profile === 'directeur' && voitMontants && caTotal > 0 && (
             <ErrorBoundary>
             <Card className="p-5" data-testid="cockpit-directeur">
               <div className="flex flex-wrap items-end justify-between gap-3">
@@ -1133,6 +1136,7 @@ export function Component() {
 
           {/* Rangée graphiques : CA mensuel + devis par statut */}
           <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2">
+            {voitMontants && (
             <ChartCard
               title="Chiffre d'affaires mensuel"
               description={`Paiements reçus HT · ${formatMontant(caTotal, { decimals: 0, devise })} sur 6 mois`}
@@ -1165,6 +1169,7 @@ export function Component() {
                 />
               )}
             </ChartCard>
+            )}
 
             <ChartCard
               title="Devis par statut"
@@ -1207,6 +1212,7 @@ export function Component() {
               />
             </ChartCard>
 
+            {voitMontants && (
             <ChartCard
               title="Encours clients (balance âgée)"
               description={`${formatMontant(encoursTotal, { decimals: 0, devise })} à recouvrer`}
@@ -1224,6 +1230,7 @@ export function Component() {
                 tooltipFormat={(v) => formatMontant(v, { decimals: 0, devise })}
               />
             </ChartCard>
+            )}
           </div>
 
           {/* Rangée : chantiers par statut (réalisation physique) */}
@@ -1316,9 +1323,11 @@ export function Component() {
                           </p>
                         </div>
                         <div className="flex shrink-0 flex-col items-end gap-1">
-                          <span className="text-sm font-medium tabular-nums text-foreground">
-                            {a.montant != null ? formatMAD(a.montant, { decimals: 0 }) : '—'}
-                          </span>
+                          {voitMontants && (
+                            <span className="text-sm font-medium tabular-nums text-foreground">
+                              {a.montant != null ? formatMAD(a.montant, { decimals: 0 }) : '—'}
+                            </span>
+                          )}
                           {a.statut && <StatusPill status={a.statut} label={a.statut} />}
                         </div>
                       </li>
@@ -1386,9 +1395,11 @@ export function Component() {
                       <span className="font-medium">{f.reference}</span>
                       <span className="text-muted-foreground"> · {f.client_nom || '—'}</span>
                     </span>
-                    <span className="shrink-0 tabular-nums font-medium text-destructive">
-                      {f.total_ttc != null ? formatMAD(f.total_ttc, { decimals: 0 }) : '—'}
-                    </span>
+                    {voitMontants && (
+                      <span className="shrink-0 tabular-nums font-medium text-destructive">
+                        {f.total_ttc != null ? formatMAD(f.total_ttc, { decimals: 0 }) : '—'}
+                      </span>
+                    )}
                   </li>
                 ))}
               </ul>

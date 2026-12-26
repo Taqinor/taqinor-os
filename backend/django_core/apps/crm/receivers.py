@@ -19,6 +19,7 @@ from core.events import (
     conception_recalculee,
     devis_acceptation_annulee,
     devis_accepted,
+    devis_modifie_apres_acceptation,
     devis_refused,
     devis_sent,
     facture_emise,
@@ -152,6 +153,16 @@ def _relais_calculer_commission_deal_on_devis_accepted(**kwargs):
     # lit les commissions dues par ``deals-enregistres/a-payer/`` (inchangé).
     # QJR560 : un recalcul sur révision (V2 d’un devis signé) reste une mise
     # à jour du montant, jamais une seconde commission.
+
+
+@receiver(devis_modifie_apres_acceptation,
+          dispatch_uid="crm_deal_commission_on_devis_modifie")
+@_point_de_sauvegarde
+def _relais_recalculer_commission_deal_on_devis_modifie(**kwargs):
+    # APOD25 — même porte que l'acceptation : apporteurs parqués, rien.
+    from .parcage import apporteurs_actifs
+    if apporteurs_actifs(kwargs['devis'].company_id):
+        receivers_clients._recalculer_commission_deal_on_devis_modifie(**kwargs)
 
 
 @receiver(devis_acceptation_annulee,

@@ -15,12 +15,12 @@ import PiedDialogue from './PiedDialogue'
 import { useSoumission } from './useSoumission'
 import { annoncerGeste, signataireParDefaut } from './outils'
 
-export default function SignatureActeDialog({ open, onOpenChange, acte, onSigned, onConflit }) {
+export default function SignatureActeDialog({ open, onOpenChange, acte, onSigned, onConflit, onPerte }) {
   const { acte: detail } = useActeContenu(acte?.id, open)
   const [signature, setSignature] = useState(null)
   const [nomSaisi, setNomSaisi] = useState(null)
   const [lieuSaisi, setLieuSaisi] = useState(null)
-  const { occupe, erreur, soumettre } = useSoumission({ surConflit: onConflit })
+  const { occupe, erreur, soumettre } = useSoumission({ surConflit: onConflit, relire: onPerte })
 
   // Préremplis depuis l'acte, tant que l'utilisateur n'a rien tapé.
   const nom = nomSaisi ?? signataireParDefaut(detail?.contenu?.client)

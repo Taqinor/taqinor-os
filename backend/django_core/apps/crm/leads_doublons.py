@@ -535,7 +535,9 @@ def retirer_empreintes_opposition(company, le):
 def lecteur_des_clients_opposes(company_id):
     """Pour toute une liste de clients : ``oppose(client) -> bool``, deux
     requêtes en tout. Opposé = une de ses fiches porte « ne plus contacter »,
-    ou son contact est à la liste d'opposition (fiche non rattachée, effacée)."""
+    ou son contact est à la liste d'opposition (fiche non rattachée, effacée).
+    ``oppose(client, *contacts)`` lit aussi d'autres contacts de la même
+    personne, chacun ``(email, telephone, whatsapp)`` ; ``client`` peut manquer."""
     from .models import EmpreinteOpposition, Lead
 
     ids = set(Lead.objects.filter(
@@ -544,9 +546,13 @@ def lecteur_des_clients_opposes(company_id):
     empreintes = set(EmpreinteOpposition.objects.filter(
         company_id=company_id).values_list('nature', 'empreinte'))
 
-    def oppose(client):
-        return client.pk in ids or bool(
-            empreintes and empreintes & empreintes_contact(client.email, client.telephone))
+    def oppose(client, *contacts):
+        if client is not None:
+            if client.pk in ids:
+                return True
+            contacts = ((client.email, client.telephone), *contacts)
+        return bool(empreintes) and any(
+            empreintes & empreintes_contact(*contact) for contact in contacts)
     return oppose
 
 

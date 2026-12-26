@@ -113,6 +113,7 @@ from .facturation import (
 from .devis import (
     devis_accepted, devis_acceptation_annulee, devis_sent, layout_finalise, devis_revise,
     devis_refused, devis_expired, document_pdf_generated, revision_abandonnee,
+    devis_modifie_apres_acceptation,
     conception_recalculee,
 )
 from .stock import (
@@ -159,6 +160,7 @@ __all__ = [
     'appointment_effectue', 'salle_vente_signal_interet', 'meta_lead_captured',
     'lead_trace_toit_recu', 'intervention_completed', 'chantier_annule', 'chantier_receptionne',
     'ticket_resolu', 'equipement_remplace', 'calepinage_simule',
+    'devis_modifie_apres_acceptation',
     'revision_abandonnee', 'echeancier_vente_modifie', 'reste_du_facture_augmente',
     # ACAL2010 — les trois signaux du moteur unique (D-ACAL-97).
     'lead_entrees_modifiees', 'pose_enregistree', 'conception_recalculee',

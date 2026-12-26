@@ -27,7 +27,16 @@ export async function lireAvecCopie(type, id, appel, tard) {
 const MUET = { suppressErrorToast: true } // l'écran dit lui-même ce qui n'a pas pu être lu
 export const lirePhotos = (id, tard) => lireAvecCopie('photos', id, () => installationsApi.getPhotos(id, MUET), tard)
 export const lirePhotosClient = (id, tard) => lireAvecCopie('photos-client', id, () => installationsApi.getPhotosClient(id, MUET), tard)
-export const lireSecurite = (id, tard) => lireAvecCopie('securite', id, () => installationsApi.getSafety(id, MUET), tard)
+// D-CHL5-75 — chaque lecture de la sécurité se dit aux écrans ouverts : la signature libère la photo sans les quitter.
+const suiveursSecurite = new Set()
+const direSecurite = (id, data) => suiveursSecurite.forEach((f) => f(id, data))
+export const suivreSecurite = (f) => { suiveursSecurite.add(f); return () => { suiveursSecurite.delete(f) } }
+export async function lireSecurite(id, tard) {
+  const enRetard = tard && ((data) => { direSecurite(id, data); tard(data) })
+  const lue = await lireAvecCopie('securite', id, () => installationsApi.getSafety(id, MUET), enRetard)
+  direSecurite(id, lue.data)
+  return lue
+}
 
 /* Numéros relevés et attendus partagent UNE fiche `{ lignes, attendus }`, gardée d'avance par « Ma journée » (la copie
    locale est limitée à 30 fiches). Les écritures passent l'une après l'autre pour ne pas s'effacer. */

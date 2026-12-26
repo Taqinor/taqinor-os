@@ -6,23 +6,87 @@ la valeur). Le PATCH/PUT générique refuse ``password`` (400
 ``password_via_reinitialisation``) ; la création sans mot de passe rend 400 (et
 non plus un 500).
 """
+from datetime import timedelta
+from unittest import mock
+
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
+from django.utils import timezone
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from apps.identity.models import BreakGlassGrant
 from apps.parametres.models import SettingsAuditLog
 from apps.roles.models import Role
 from apps.roles.permissions_registre import (
+    ADMIN_PERMISSIONS,
     COMMERCIAL_PERMISSIONS,
     DIRECTEUR_PERMISSIONS,
 )
+from authentication import services
 from authentication.models import Company, UserSession
+from authentication.services import exiger_courriel
 from authentication.session_policy import SESSION_CLAIM
 
 User = get_user_model()
 
 _URL = '/api/django/users/{}/reinitialiser-mot-de-passe/'
+
+
+class DirecteurSansBaseTests(SimpleTestCase):
+    """D-CHL5-73 — le mot de passe et l'adresse d'un Directeur ne changent que
+    par un Directeur, ou par lui-même."""
+
+    def setUp(self):
+        societe = Company(pk=1, nom='A')
+
+        def compte(pk, codes, **kw):
+            role = Role(pk=pk, nom=str(pk), company=societe, permissions=list(codes)) if codes else None
+            return User(pk=pk, username=str(pk), email=f'{pk}@x.ma', company=societe, role=role, **kw)
+        self.directeur = compte(1, DIRECTEUR_PERMISSIONS)
+        self.second = compte(2, DIRECTEUR_PERMISSIONS)
+        self.admin = compte(3, ADMIN_PERMISSIONS)
+        self.commercial = compte(4, COMMERCIAL_PERMISSIONS)
+        self.proprietaire = compte(5, None, role_legacy='admin')
+
+    def _suspendu(self, suspendu):
+        return mock.patch('apps.identity.selectors.retrouvera_role_directeur', return_value=suspendu)
+
+    def _reinitialiser(self, acteur, cible, suspendu=False):
+        """Le mot de passe s'arrête à la politique : rien n'est écrit."""
+        with self._suspendu(suspendu), mock.patch(
+                'authentication.password_policy.validate_new_password', return_value=['politique']):
+            return services.reinitialiser_mot_de_passe(acteur, cible, '')
+
+    def test_mot_de_passe_refus_d_un_administrateur(self):
+        for cible in (self.directeur, self.proprietaire):
+            with self.assertRaises(PermissionDenied) as refus:
+                self._reinitialiser(self.admin, cible)
+            self.assertEqual(refus.exception.detail['code'], 'role_directeur')
+            self.assertIn('demandez à un autre Directeur', str(refus.exception.detail['detail']))
+
+    def test_directeur_suspendu_par_un_acces_d_urgence(self):
+        with self.assertRaises(PermissionDenied):
+            self._reinitialiser(self.admin, self.commercial, suspendu=True)
+        self.assertEqual(self._reinitialiser(self.commercial, self.commercial, suspendu=True), ['politique'])
+
+    def test_les_autres_gestes_restent(self):
+        for acteur, cible in ((self.directeur, self.second), (self.proprietaire, self.directeur),
+                              (self.directeur, self.admin), (self.admin, self.commercial),
+                              (self.admin, self.admin)):
+            self.assertEqual(self._reinitialiser(acteur, cible), ['politique'])
+
+    def test_adresse_d_un_directeur(self):
+        with self._suspendu(False):
+            for acteur in (self.admin, None):  # None : annuaire externe
+                with self.assertRaises(PermissionDenied) as refus:
+                    exiger_courriel(acteur, self.directeur, 'pirate@x.ma')
+                self.assertEqual(refus.exception.detail['code'], 'role_directeur')
+                exiger_courriel(acteur, self.directeur, self.directeur.email)
+                exiger_courriel(acteur, self.commercial, 'neuf@x.ma')
+            exiger_courriel(self.second, self.directeur, 'neuf@x.ma')
+            exiger_courriel(self.directeur, self.directeur, 'neuf@x.ma')
 
 
 class ReinitialisationMotDePasseTests(TestCase):
@@ -182,6 +246,36 @@ class ReinitialisationMotDePasseTests(TestCase):
         self.assertEqual(resp.status_code, 403)
         self.directeur.refresh_from_db()
         self.assertTrue(self.directeur.check_password('Dir-mdp-123!'))
+
+    def _administrateur(self):
+        role = Role.objects.create(company=self.company, nom='Administrateur',
+                                   permissions=list(ADMIN_PERMISSIONS), est_systeme=True)
+        api = APIClient()
+        api.force_authenticate(User.objects.create_user(
+            username='asec3_adm', password='Adm-mdp-123!', role=role, company=self.company))
+        return api
+
+    def test_administrateur_refuse_sur_un_directeur(self):
+        """D-CHL5-73 — prendre le mot de passe du Directeur prenait ses droits."""
+        api, corps = self._administrateur(), {'password': 'Nouveau-mdp-456!'}
+        resp = api.post(_URL.format(self.directeur.id), corps, format='json')
+        self.assertEqual(resp.status_code, 403, resp.data)
+        self.assertEqual(resp.data['code'], 'role_directeur')
+        self.directeur.refresh_from_db()
+        self.assertTrue(self.directeur.check_password('Dir-mdp-123!'))
+        self.assertEqual(api.post(_URL.format(self.cible.id), corps, format='json').status_code, 200)
+
+    def test_directeur_retrograde_pendant_un_acces_d_urgence(self):
+        """D-CHL5-73 — protégé tant que la révocation peut lui rendre son rôle."""
+        api, corps = self._administrateur(), {'password': 'Nouveau-mdp-456!'}
+        octroi = BreakGlassGrant.objects.create(
+            company=self.company, user=self.directeur, motif='x', role_id_avant=str(self.r_dir.pk),
+            active_jusqu_a=timezone.now() - timedelta(minutes=1))
+        User.objects.filter(pk=self.directeur.pk).update(role=self.r_com)
+        self.assertEqual(api.post(_URL.format(self.directeur.id), corps, format='json').status_code, 403)
+        octroi.revoque_le = timezone.now()
+        octroi.save(update_fields=['revoque_le'])
+        self.assertEqual(api.post(_URL.format(self.directeur.id), corps, format='json').status_code, 200)
 
     def test_corps_publie_de_modification_sans_password(self):
         """CI #997 api-fuzz : le corps PUT/PATCH du schéma ne promet pas un

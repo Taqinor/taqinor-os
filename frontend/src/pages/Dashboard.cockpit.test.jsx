@@ -217,3 +217,52 @@ describe('Dashboard — TCH125 : carte des tâches avec taches_voir seulement', 
     expect(tachesApiMock.lireAujourdhui).not.toHaveBeenCalled()
   })
 })
+
+/* Un Technicien lisait « Chiffre d'affaires mensuel » et « … MAD à recouvrer » sur son tableau de bord :
+   aucun montant sans `ventes_voir` et `prix_vente_voir` (`useAccesMontant`), pas même « 0 MAD ». */
+describe('Dashboard : aucun montant sans le droit de le lire', () => {
+  const rien = { items: [], loading: false, error: null }
+  const facture = { id: 1, reference: 'FAC-1', client_nom: 'Riad', statut: 'en_retard', date_emission: '2026-07-01', date_echeance: '2026-07-02', total_ttc: '4800', montant_du: '4800' }
+  const monter = (auth, factures = []) => {
+    const etat = {
+      auth: { user: { id: 42, username: 'x' }, modulesDesactives: [], ...auth },
+      stock: { produits: [], loading: false, error: null },
+      crm: { clients: [{ id: 1 }], leads: [], loading: false, error: null },
+      ventes: { devis: [], factures, loading: false, error: null },
+      installations: rien, tickets: rien, parametres: { profile: null },
+    }
+    const store = configureStore({ reducer: Object.fromEntries(Object.entries(etat).map(([k, v]) => [k, (s = v) => s])) })
+    return render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/dashboard']}><Dashboard /></MemoryRouter>
+      </Provider>,
+    )
+  }
+  const TECHNICIEN = ['installation_voir', 'installation_modifier', 'sav_voir', 'reporting_voir', 'taches_voir']
+  const COMMERCIAL = ['crm_voir', 'ventes_voir', 'prix_vente_voir', 'reporting_voir']
+
+  it.each([
+    ['Technicien', 'normal', TECHNICIEN],
+    ['Technicien responsable', 'responsable', TECHNICIEN],
+    // Droit aux prix du catalogue sans droit aux ventes : ni « Mes chiffres · CA signé » ni encours.
+    ['Commercial terrain', 'normal', ['crm_voir', 'prix_vente_voir']],
+    ['Lecture des factures sans les prix', 'normal', ['crm_voir', 'ventes_voir', 'reporting_voir']],
+  ])('%s : ni chiffre d\'affaires, ni encours, ni aucun montant', async (role_nom, role, permissions) => {
+    const { container } = monter({ role, role_nom, permissions }, [facture])
+    expect(await screen.findByText('Chantiers par statut')).toBeInTheDocument()
+    expect(screen.queryByText("Chiffre d'affaires mensuel")).toBeNull()
+    expect(screen.queryByText('Encours clients (balance âgée)')).toBeNull()
+    expect(container).not.toHaveTextContent(/MAD|DH\b|CA signé|4\s?800/)
+  })
+
+  it.each([
+    ['Commercial', 'normal', COMMERCIAL],
+    ['Directeur', 'admin', COMMERCIAL],
+    [null, 'responsable', []], // compte hérité sans rôle fin
+  ])('%s garde ses montants', async (role_nom, role, permissions) => {
+    const { container } = monter({ role, role_nom, permissions }, [facture])
+    expect(await screen.findByText("Chiffre d'affaires mensuel")).toBeInTheDocument()
+    expect(screen.getByText('Encours clients (balance âgée)')).toBeInTheDocument()
+    expect(container).toHaveTextContent(/4\s?800/)
+  })
+})

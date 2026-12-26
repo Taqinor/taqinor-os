@@ -1,0 +1,85 @@
+{
+ "sha": "7f532cdaf9ec960cf840206af00842ee436b8887",
+ "date": "2026-12-26",
+ "groupe": "ACHT",
+ "verdict": "PASS",
+ "couvre": [
+  "ACHT1911",
+  "ACHT1927",
+  "ACHT1968",
+  "ACHT1971"
+ ],
+ "couvre_avec_ecart": [],
+ "etapes": [
+  {
+   "id": "c06",
+   "taches": [
+    "ACHT1968"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot5/acceptation-live/traces/c06-rev_adminventes-fiche.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Script joué par l’orchestrateur sur la pile de revue, tous les points attendus lus."
+  },
+  {
+   "id": "c09",
+   "taches": [
+    "ACHT1911",
+    "ACHT1971"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot5/acceptation-live/traces/c09-rev_responsable.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Script joué par l’orchestrateur sur la pile de revue, tous les points attendus lus."
+  },
+  {
+   "id": "c27",
+   "taches": [
+    "ACHT1927"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot5/acceptation-live/traces/c27-rev_responsable.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Script joué par l’orchestrateur sur la pile de revue, tous les points attendus lus."
+  }
+ ]
+}

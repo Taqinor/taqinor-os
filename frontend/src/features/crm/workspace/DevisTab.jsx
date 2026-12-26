@@ -28,7 +28,8 @@ import { reviserEtOuvrir } from '../../ventes/reviserDevis'
 import { jumpToField } from './jumpToField'
 import useDroitMetier from '../../sav/useDroitMetier' // ADRG121 — code fin, sinon palier
 import { missingFieldTarget, missingChampPourLead } from './missingFields'
-import { getField } from './draftCore'
+import { getField, leadOppose } from './draftCore'
+import { RAISON_WHATSAPP_OPPOSE } from '../stages'
 import {
   DEVIS_MINI_TRACK, devisTrackCurrent, waArmed, devisIntent, lectureClientLabel,
   catalogueCiBloque, raisonCatalogueCi, noteDemandeCatalogueCi,
@@ -216,7 +217,9 @@ export default function DevisTab({
   // ALEA52 — la boîte « Envoyer au client » (état + gestes : WhatsApp, e-mail,
   // copier le lien, réglages avancés) est PARTAGÉE avec l'aperçu du panneau devis
   // de la fiche (LeadDevisPanel) : useEnvoiDevis.js / EnvoiDevisDialog.jsx.
+  const oppose = leadOppose(state)
   const envoi = useEnvoiDevis({
+    oppose,
     leadPhone,
     leadEmail: (state.server?.email || '').trim(),
     leadNom: `${state.server?.nom ?? ''} ${state.server?.prenom ?? ''}`.trim(),
@@ -241,7 +244,7 @@ export default function DevisTab({
   }
 
   const envoyerWhatsApp = () => {
-    if (!waArmed(leadPhone, wa.selected.length) || !state.leadId) return
+    if (oppose || !waArmed(leadPhone, wa.selected.length) || !state.leadId) return
     setWaBusy(true)
     // QJR538 — l'aperçu n'écrit RIEN : « Annuler » laisse les devis tels quels.
     crmApi.whatsappDevisApercu(state.leadId, { devis_ids: wa.selected, langue: wa.langue })
@@ -389,11 +392,13 @@ export default function DevisTab({
           devisList.map((d) => (
             <div key={d.id} id={`devis-carte-${d.id}`} className="lw-context-devis-card">
               <div className="lw-context-devis-card-head">
-                <Checkbox
-                  checked={wa.selected.includes(d.id)}
-                  onCheckedChange={() => onWaToggle(d.id)}
-                  aria-label={`Sélectionner ${d.reference} pour WhatsApp`}
-                />
+                {!oppose && (
+                  <Checkbox
+                    checked={wa.selected.includes(d.id)}
+                    onCheckedChange={() => onWaToggle(d.id)}
+                    aria-label={`Sélectionner ${d.reference} pour WhatsApp`}
+                  />
+                )}
                 <button
                   type="button"
                   className="lw-context-devis-ref"
@@ -532,7 +537,7 @@ export default function DevisTab({
                     current={devisTrackCurrent(d)}
                   />
                   {/* VNT74/VNT75 — la vente LUE de `d.vente` ; facturer = `vente.peut`. */}
-                  <PanneauVente devis={d} onRafraichir={() => onAction?.('refresh')} />
+                  <PanneauVente devis={d} oppose={oppose} onRafraichir={() => onAction?.('refresh')} />
                   <div className="lw-context-devis-actions">
                     {d.chantier ? (
                       // CHT21(b) — span inerte devenu cliquable : deep-link
@@ -563,7 +568,8 @@ export default function DevisTab({
       </div>
       {actionMsg && <p className="gen-hint" role="status">{actionMsg}</p>}
 
-      {devisList.length > 0 && (
+      {devisList.length > 0 && oppose && <p className="gen-hint">{RAISON_WHATSAPP_OPPOSE}</p>}
+      {devisList.length > 0 && !oppose && (
         <div className="lw-context-wa-bar">
           <Button
             type="button" variant="success" loading={waBusy}
@@ -594,7 +600,7 @@ export default function DevisTab({
         </div>
       )}
 
-      <Dialog open={!!wa.preview} onOpenChange={(o) => { if (!o) onWaPreview(null) }}>
+      <Dialog open={!!wa.preview && !oppose} onOpenChange={(o) => { if (!o) onWaPreview(null) }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Aperçu du message WhatsApp</DialogTitle>

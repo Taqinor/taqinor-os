@@ -5,9 +5,11 @@ statut via les signaux pendant une requête, non-capture hors requête (ORM
 direct), gating de permission (Directeur uniquement par défaut), et les
 endpoints stats/liste.
 """
+from datetime import datetime, timezone as dt_timezone
 from decimal import Decimal
 from itertools import count
 from unittest.mock import MagicMock, patch
+from zoneinfo import ZoneInfo
 
 from django.contrib.auth.models import AnonymousUser
 from django.core.cache import cache
@@ -461,6 +463,69 @@ class TestFournisseurAuditTrail(AuditBase):
         self.assertEqual(par_id[diff.id], 'Expected annual kwh : 6000.00 → 9000.00')
         self.assertEqual(par_id[ecrit.id], 'Statut : A → B')
 
+    def test_un_changement_se_lit_en_francais_sans_code(self):
+        """Un contenu structuré n'est pas recopié, une date se lit à l'heure du
+        Maroc, un choix et un oui / non en toutes lettres."""
+        from apps.ventes.models import Devis
+        from django.contrib.contenttypes.models import ContentType
+        ct = ContentType.objects.get_for_model(Devis)
+
+        def lu(*changes):
+            ligne = AuditLog.objects.create(
+                company=self.company, action='update', content_type=ct, object_id='9',
+                object_repr='DEV-9', detail='', changes=[
+                    dict(zip(('field', 'old', 'new'), c)) for c in changes])
+            listing = auth(self.directeur).get(
+                '/api/django/audit/entries/', {'module': 'ventes', 'model': 'devis'})
+            return next(r['detail'] for r in listing.data['results'] if r['id'] == ligne.id)
+        self.assertEqual(
+            lu(('etude_params', "{'scenario': 'Avec batterie'…", "{'scenario': 'Sans'…"),
+               ('clauses_appliquees', '', "[{'type': 'doc_texts_geles'…"),
+               ('overrides', "{'a': 1}", '{}')),
+            "Paramètres de l'étude : modifié ; Clauses du devis : renseigné ; "
+            'Valeurs saisies à la main : vidé')
+        envoi = datetime(2026, 12, 26, 23, 30, tzinfo=dt_timezone.utc).astimezone(
+            ZoneInfo('Africa/Casablanca'))
+        self.assertEqual(
+            lu(('date_envoi', '', '2026-12-26 23:30:00+00:00'),
+               ('date_validite', '2026-12-26', '2026-02-31'),
+               ('is_active', 'True', 'False'), ('statut', 'brouillon', 'envoye')),
+            f"Date d'envoi : — → {envoi:%d/%m/%Y à %H:%M} ; "
+            'Date de validité : 26/12/2026 → 2026-02-31 ; '
+            'Version en vigueur : oui → non ; Statut : Brouillon → Envoyé')
+
+    def test_une_cle_etrangere_se_lit_par_son_nom(self):
+        """Le Journal écrit le nom ou la référence, jamais le numéro, y compris
+        pour une ligne enregistrée avant ce correctif (elle reste intacte)."""
+        from apps.audit.selectors import reconstruct_as_of
+        from apps.crm.models import Client
+        from apps.ventes.models import BonCommande
+        from django.contrib.contenttypes.models import ContentType
+        ancien, nouveau = (
+            Client.objects.create(company=self.company, nom=nom)
+            for nom in ('Amrani', 'Bennani'))
+        ailleurs = Client.objects.create(
+            company=Company.objects.create(slug='cle-ailleurs', nom='Ailleurs'),
+            nom='Secret')
+        changes = [{'field': 'client', 'old': str(ancien.pk), 'new': str(nouveau.pk)},
+                   {'field': 'devis', 'old': str(ailleurs.pk + 10_000), 'new': ''}]
+        autre = [{'field': 'client', 'old': str(ailleurs.pk), 'new': str(nouveau.pk)}]
+        ct = ContentType.objects.get_for_model(BonCommande)
+        lignes = [AuditLog.objects.create(
+            company=self.company, action='update', content_type=ct, object_id='7',
+            object_repr='BC-7', detail='', changes=diff) for diff in (changes, autre)]
+        listing = auth(self.directeur).get(
+            '/api/django/audit/entries/', {'module': 'ventes', 'model': 'boncommande'})
+        par_id = {row['id']: row['detail'] for row in listing.data['results']}
+        self.assertEqual(
+            par_id[lignes[0].id],
+            'Client : Amrani → Bennani ; Devis : élément supprimé → —')
+        self.assertNotIn('Secret', par_id[lignes[1].id])
+        lignes[0].refresh_from_db()
+        self.assertEqual(lignes[0].changes, changes)
+        etat = reconstruct_as_of(ct, '7', company=self.company)
+        self.assertEqual(etat['fields']['client'], 'Bennani')
+
     def test_fournisseur_orm_create_outside_request_not_logged(self):
         from apps.stock.models import Fournisseur
 
@@ -655,6 +720,31 @@ class RefusEtFranchirTests(TestCase):
         self.assertEqual(ligne.company, self.societe)
         self.assertEqual(ligne.object_id, str(self.societe.pk))
         self.assertEqual(ligne.changes[0]['old'], 'emise')
+
+    def test_tracer_inscrit_le_motif_du_corps_sans_que_l_appelant_y_pense(self):
+        """L5 Chantiers lot 5 (D4) — le motif écrit est tracé partout ; un
+        corps illisible n'annule pas un geste déjà fait."""
+        from rest_framework.exceptions import UnsupportedMediaType
+        requete = _requete(self.directeur, 'directeur')
+        requete.data = {'motif_passe_outre': ' Accord du client '}
+        passe_outre.tracer(self.societe, 'Essai', request=requete)
+        passe_outre.tracer(self.societe, 'Essai', request=requete, motif='Dit ici')
+
+        class Illisible:
+            user = self.directeur
+            headers = requete.headers
+
+            @property
+            def data(self):
+                raise UnsupportedMediaType('application/x-www-form-urlencoded')
+        passe_outre.tracer(self.societe, 'Essai', request=Illisible())
+        self.assertEqual(
+            list(AuditLog.objects.filter(
+                detail__startswith=passe_outre.PREFIXE_JOURNAL)
+                .order_by('pk').values_list('detail', flat=True)),
+            ['Passe-outre du directeur : Essai — motif : Accord du client',
+             'Passe-outre du directeur : Essai — motif : Dit ici',
+             'Passe-outre du directeur : Essai'])
 
     def test_tracer_depuis_un_service_sans_requete(self):
         passe_outre.tracer(self.societe, 'Acte signé rouvert',

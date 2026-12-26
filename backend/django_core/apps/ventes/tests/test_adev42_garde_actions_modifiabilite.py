@@ -263,3 +263,47 @@ class GardeActionsModifiabiliteTests(TestCase):
         self.assertTrue(inline.has_add_permission(requete, brouillon))
         self.assertFalse(inline.has_add_permission(requete, self.devis))
         self.assertFalse(inline.has_delete_permission(requete, self.devis))
+
+    def test_admin_devis_signe_et_bc_livre_jamais_supprimes(self):
+        """APOD39 — /admin/ ne supprime ni un devis signé, ni un bon de
+        commande livré (fiche, suppression directe, suppression en masse) ;
+        un brouillon dont rien ne dépend se supprime toujours."""
+        from django.contrib import admin as dj_admin
+        from django.core.exceptions import PermissionDenied
+        from django.test import RequestFactory
+        from django.utils import timezone
+
+        from apps.ventes.admin import BonCommandeAdmin, DevisAdmin
+        from apps.ventes.models import BonCommande, DevisSignature
+        requete = RequestFactory().get('/admin/')
+        requete.user = User.objects.create_user(
+            username='adev42-root-suppr', password='x', company=self.company,
+            is_staff=True, is_superuser=True)
+
+        def devis(numero):
+            return Devis.objects.create(
+                company=self.company, reference=f'DEV-ADEV42-{numero}',
+                client=self.devis.client, created_by=self.user)
+        signe, libre = devis('0101'), devis('0102')
+        DevisSignature.objects.create(
+            company=self.company, devis=signe, signataire_nom='Signataire',
+            consentement_explicite=True, signed_at=timezone.now())
+        livre = BonCommande.objects.create(
+            company=self.company, reference='BC-ADEV42-0101',
+            devis=self.devis, client=self.devis.client,
+            statut=BonCommande.Statut.LIVRE)
+        for classe, objet in ((DevisAdmin, signe), (BonCommandeAdmin, livre)):
+            with self.subTest(objet=objet.reference):
+                modele = type(objet)
+                fiche = classe(modele, dj_admin.site)
+                self.assertFalse(fiche.has_delete_permission(requete, objet))
+                with self.assertRaises(PermissionDenied):
+                    fiche.delete_model(requete, objet)
+                with self.assertRaises(PermissionDenied):
+                    fiche.delete_queryset(
+                        requete, modele.objects.filter(pk=objet.pk))
+                self.assertTrue(modele.objects.filter(pk=objet.pk).exists())
+        fiche = DevisAdmin(Devis, dj_admin.site)
+        self.assertTrue(fiche.has_delete_permission(requete, libre))
+        fiche.delete_model(requete, libre)
+        self.assertFalse(Devis.objects.filter(pk=libre.pk).exists())

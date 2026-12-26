@@ -110,7 +110,7 @@ class DetailContratTest(BaseApiCalepinage):
         self.assertIs(self._detail(self.rempli)['devis']['signe'], False)
         DevisSignature.objects.create(
             company=self.company, devis=self.devis, signataire_nom='Client',
-            signed_at=timezone.now())
+            consentement_explicite=True, signed_at=timezone.now())
         detail = self._detail(self.rempli)
         self.assertIs(detail['devis']['signe'], True)
         lu = production_annoncee_du_devis(self.devis.pk, self.company)

@@ -56,6 +56,7 @@ const GESTES = {
   ouvrir_planning: () => PLANNING,
   commander_manques: () => MATERIEL,
   voir_manques: () => MATERIEL,
+  envoyer_commande: () => '/stock/bons-commande-fournisseur',
   voir_demande: () => '/chantiers/demandes-achat',
   preparer_commande: fiche,
   imprimer_chargement: fiche,
@@ -81,17 +82,22 @@ function jourDe(iso) {
   if (!m) return null
   return { nom: JOURS[new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay()], n: Number(m[3]) }
 }
-const jourLong = (iso) => { const j = jourDe(iso); return j ? `${j.nom} ${j.n}` : null }
+// FID2 — la date s'écrit comme la maquette : le premier du mois est « 1er ».
+const quantieme = (n) => (n === 1 ? '1er' : n)
+const jourLong = (iso) => { const j = jourDe(iso); return j ? `${j.nom} ${quantieme(j.n)}` : null }
 const jourCourt = (iso) => {
   const j = jourDe(iso)
-  return j ? `${j.nom[0].toUpperCase()}${j.nom.slice(1, 3)}. ${j.n}` : A_RENSEIGNER
+  return j ? `${j.nom[0].toUpperCase()}${j.nom.slice(1, 3)}. ${quantieme(j.n)}` : A_RENSEIGNER
 }
 const entier = (n) => Number.isInteger(n) && n >= 0
 // « Pose » au milieu d'une phrase s'écrit « pose » ; un sigle (« SAV ») reste tel quel.
 const minuscule = (t) => (/^\p{Lu}\p{Ll}/u.test(t ?? '') ? t[0].toLowerCase() + t.slice(1) : t)
 const pluriel = (n, mot) => `${mot}${n > 1 ? 's' : ''}`
 const montant = (v) => { const n = toNumber(v); return n === null ? null : formatNumber(n, { decimals: Number.isInteger(n) ? 0 : 2 }) }
-const motifEquipe = (e) => (e.motif ? `${e.motif}${e.jusquau ? ` jusqu'à ${jourLong(e.jusquau)}` : ''}` : null)
+// FID2 — un motif saisi « Équipe Hamza en formation » ne redit pas le nom que sa ligne porte déjà.
+const sansRedite = (t) => t?.replace(/([^,:]+) indisponible\s*: \1(?=[\s.,]|$)/gu, '$1')
+const sansNom = (motif, nom) => (nom && motif.startsWith(`${nom} `) ? motif.slice(nom.length + 1) : motif)
+const motifEquipe = (e) => (e.motif ? `${sansNom(e.motif, e.nom)}${e.jusquau ? ` jusqu'à ${jourLong(e.jusquau)}` : ''}` : null)
 
 function Chiffre({ titre, valeur, unite, pied }) {
   return (
@@ -105,7 +111,16 @@ function Chiffre({ titre, valeur, unite, pied }) {
   )
 }
 
-function EnCours({ s }) {
+/* FID2 — UN nombre « à régler » : les chantiers que la liste nomme (`nb`, voir `useARegler`), le même
+   dans la tuile et en tête de liste. Le compte du serveur laisse de côté réceptions, conflits et
+   retards ; les siens qui n'ont pas de ligne y sont ajoutés par `autresARegler`. */
+function PartsEnCours({ s, nb }) {
+  const retard = <b className={s.en_retard > 0 ? 'ch-auj__retard' : undefined}>{s.en_retard} en retard</b>
+  if (!(entier(s.nb_a_regler) && s.nb_a_regler > 0 && nb > 0)) return <span>dont <b>{s.a_l_heure} à l&apos;heure</b> et {retard}</span>
+  return <span>dont <b>{Math.max(0, s.en_cours - nb)} à l&apos;heure</b> et <b>{nb} à régler</b>{s.en_retard > 0 ? <>, dont {retard}</> : null}</span>
+}
+
+function EnCours({ s, nb }) {
   const etapes = s?.par_etape ?? []
   const resume = etapes.map((e) => `${e.nombre} ${e.libelle}`).join(', ')
   return (
@@ -113,10 +128,7 @@ function EnCours({ s }) {
       <span className="ch-auj__surtitre">Chantiers en cours</span>
       <p className="ch-auj__encours-total">
         <strong>{entier(s?.en_cours) ? s.en_cours : A_RENSEIGNER}</strong>
-        {entier(s?.a_l_heure) && entier(s?.en_retard) ? (
-          // AU4-8 — le compte dit toutes ses parts, telles que servies : à l'heure, à régler, en retard.
-          <span>dont <b>{s.a_l_heure} à l&apos;heure</b>{entier(s.nb_a_regler) && s.nb_a_regler > 0 ? <>, <b>{s.nb_a_regler} à régler</b></> : null} et <b className={s.en_retard > 0 ? 'ch-auj__retard' : undefined}>{s.en_retard} en retard</b></span>
-        ) : null}
+        {entier(s?.en_cours) && entier(s?.a_l_heure) && entier(s?.en_retard) ? <PartsEnCours s={s} nb={nb} /> : null}
       </p>
       <div className="ch-auj__repartition" role="img" aria-label={`Répartition : ${resume}`}>
         {etapes.map((e) => (
@@ -269,6 +281,7 @@ const SANS_DROIT = {
   pose_a_confirmer: { bouton: 'Ouvrir la fiche', geste: 'voir_fiche' },
   acompte_attendu: { bouton: 'Ouvrir la fiche', geste: 'voir_fiche' },
   retard: { bouton: 'Ouvrir la fiche', geste: 'voir_fiche' },
+  securite_non_signee: { bouton: 'Ouvrir la fiche', geste: 'voir_fiche' },
 }
 // Servi par chantier sur sa ligne d'argent ; clé absente : le bouton reste.
 const acompteRefuse = (l) => l.genre === 'a_encaisser' && l.peut_demander_acompte === false
@@ -398,6 +411,7 @@ function conflitsDe(semaine, jour) {
   return (semaine.conflits ?? []).filter((c) => c.date >= jour).map((c) => {
     const prises = c.cartes.map((id) => cartes.get(id)).filter(Boolean)
     const chantiers = [...new Map(prises.map((x) => [x.installation_id, x.client || x.reference])).values()]
+    if (chantiers.length === 1) chantiers.push('un autre chantier') // celui que ce compte ne lit pas
     return {
       genre: 'conflit', cle: cleConflit(c), jour: c.date,
       installations: prises.map((x) => x.installation_id), titre: c.equipe_nom,
@@ -599,21 +613,45 @@ function useLignesEntieres(n) {
 
 // AU6-2 — le technicien ne redate rien : ni ligne « à déplacer », ni « (à déplacer) » dans sa semaine.
 // L'absence de son équipe et ses conflits, des faits, restent dits.
-function ARegler({ donnees, cible, voirPlanning, onFait, technicien }) {
+function useARegler(donnees, voirPlanning, technicien) {
   const planning = usePlanning(donnees, voirPlanning)
   const argent = useMemo(() => argentDu(donnees), [donnees])
   const lignes = lignesARegler(donnees, planning?.conflits ?? [], argent).filter((l) => !(technicien && l.genre === 'pose_a_deplacer'))
+  const autres = autresARegler(donnees, lignes)
+  const nommes = new Set([...(donnees.synthese?.retards ?? []).map((r) => r.installation_id),
+    ...lignes.flatMap((l) => [l.installation_id, ...(l.installation_ids ?? l.installations ?? [])])].filter(Boolean))
+  return { planning, argent, lignes, autres, nb: nommes.size + autres }
+}
+
+/* « (attente de livraison) » : pourquoi le client est sans nouvelle, su par la page Matériel, lue seulement
+   si une telle ligne est servie. Illisible ou sans droit : la ligne reste telle que servie. */
+function useAttenteLivraison(donnees) {
+  const utile = (donnees.a_regler ?? []).some((l) => l.genre === 'client_sans_nouvelle')
+  const [ids, setIds] = useState(null)
+  useEffect(() => {
+    if (!utile) return undefined
+    let vivant = true
+    Promise.resolve().then(() => installationsApi.getChantiersMateriel({ suppressErrorToast: true }))
+      .then((r) => { if (vivant) setIds(new Set((r?.data?.en_attente_livraison?.chantiers ?? []).map((c) => c.installation_id))) }).catch(() => {})
+    return () => { vivant = false }
+  }, [utile, donnees])
+  return (l) => (l.genre === 'client_sans_nouvelle' && l.detail && ids?.has(l.installation_id)
+    ? `${l.detail.replace(/\.$/, '')} (attente de livraison).` : l.detail)
+}
+
+function ARegler({ donnees, liste, cible, onFait }) {
+  const detailDe = useAttenteLivraison(donnees)
+  const { planning, argent, lignes, autres, nb } = liste
   const avecBouton = lignes.map((l) => (l.genre === 'conflit' && !l.geste ? PLANNING : l.bouton ? cible(l.geste, l.installation_id) : null))
   const premier = avecBouton.findIndex(Boolean)
   const n = lignes.length
-  const autres = autresARegler(donnees, lignes)
   const rienDAutre = toutEstDit(donnees, planning, argent, lignes)
   const { cadre, plusBas, compter, avancer } = useLignesEntieres(n)
   return (
     <section ref={cadre} className="ch-auj__panneau ch-auj__regler" aria-label="À régler maintenant">
       <div className="ch-auj__tete">
         <h2 className="ch-auj__titre">À régler maintenant</h2>
-        {n > 1 ? <span className="ch-auj__sous">{n}, du plus urgent au moins urgent</span> : null}
+        {n > 1 ? <span className="ch-auj__sous">{nb === n ? n : `${nb} ${pluriel(nb, 'chantier')}`}, du plus urgent au moins urgent</span> : null}
       </div>
       {n === 0 ? (autres > 0 ? null : <p className="ch-auj__rien">Rien à régler pour l&apos;instant.</p>) : (
         // Tour 12 (6) — au-delà de cinq lignes, elles se resserrent, comme les cartes du terrain.
@@ -623,7 +661,7 @@ function ARegler({ donnees, cible, voirPlanning, onFait, technicien }) {
               <span className="ch-auj__point" data-genre={l.genre} data-niveau={l.etat?.niveau} aria-hidden="true" />
               <div className="ch-auj__ligne-texte">
                 <Link to={l.installation_id ? fiche(l.installation_id) : PLANNING} state={DEPUIS_ICI} className="ch-auj__lien">{l.titre || l.reference}</Link>
-                {l.detail ? <span className="ch-auj__detail">{l.detail}</span> : null}
+                {l.detail ? <span className="ch-auj__detail">{sansRedite(detailDe(l))}</span> : null}
               </div>
               <Gestes l={l} vers={avecBouton[i]} or={i === premier} donnees={donnees} onFait={onFait} cible={cible} />
             </li>
@@ -637,7 +675,8 @@ function ARegler({ donnees, cible, voirPlanning, onFait, technicien }) {
         </p>
       ) : null}
       <div className="ch-auj__note">
-        <p>Une ligne disparaît dès qu&apos;elle est réglée.{rienDAutre ? ' Rien d\'autre ne demande votre attention.' : ''}</p>
+        {/* « Rien d'autre » se tait tant que des lignes attendent plus bas (la place reste : la mesure ne bouge pas). */}
+        <p>Une ligne disparaît dès qu&apos;elle est réglée.{rienDAutre ? <span style={plusBas ? { visibility: 'hidden' } : undefined}> Rien d&apos;autre ne demande votre attention.</span> : null}</p>
         {plusBas === null ? null : (
           <button type="button" className="ch-auj__suite" onClick={avancer}>
             {plusBas ? `↓ ${plusBas} ${pluriel(plusBas, 'ligne')} plus bas` : '↑ Revenir en haut'}
@@ -649,7 +688,8 @@ function ARegler({ donnees, cible, voirPlanning, onFait, technicien }) {
 }
 
 // L'heure d'arrivée servie est celle promise au client, pas une estimation : passée au moment de la
-// lecture, elle ne s'annonce plus : pas encore partie, ou en route et attendue depuis cette heure.
+// lecture, une équipe pas encore partie ne l'annonce plus. FID2 — en route, le serveur ne la sert que
+// tant qu'elle est à venir : la phrase de la maquette, « arrivée vers », est toujours la bonne.
 function heurePassee(t, lueA) {
   return Boolean(lueA && t.arrivee_prevue) && t.arrivee_prevue < heureMaroc(lueA)
 }
@@ -668,8 +708,24 @@ function etatEquipe(t, lueA) {
     return passee ? `Prévue à ${t.arrivee_prevue}, pas encore partie` : 'Pas encore partie'
   }
   if (t.statut === 'rentre') return seul ? 'De retour au dépôt' : 'Rentrée au dépôt'
-  if (!t.arrivee_prevue) return 'En route'
-  return passee ? `En route · attendue depuis ${t.arrivee_prevue}` : `En route · arrivée vers ${t.arrivee_prevue}`
+  return t.arrivee_prevue ? `En route · arrivée vers ${t.arrivee_prevue}` : 'En route'
+}
+
+/* FID2 — « Essai de débit à faire » (maquette) : le compte servi (« 1 point à faire ») est nommé par
+   la check-list du chantier. Pas lue, ou rien n'y reste : la phrase servie. */
+const COMPTE_DE_POINTS = /^\d+ points? à faire$/
+function PointAFaire({ id, texte }) {
+  const [restent, setRestent] = useState([])
+  useEffect(() => {
+    let vivant = true
+    Promise.resolve().then(() => installationsApi.getChecklist(id))
+      .then((r) => { if (vivant) setRestent((r?.data?.items ?? []).filter((i) => !i.fait && i.libelle)) })
+      .catch(() => {})
+    return () => { vivant = false }
+  }, [id])
+  if (!restent.length) return <span>{texte}</span>
+  const autres = restent.length - 1
+  return <span>{restent[0].libelle}{autres ? ` et ${autres} ${pluriel(autres, 'autre')} ${pluriel(autres, 'point')}` : ''} à faire</span>
 }
 
 function Equipe({ t, lueA }) {
@@ -692,7 +748,8 @@ function Equipe({ t, lueA }) {
     manquent.length > 0 && <span key="ar" className="ch-auj__a-renseigner">{enMots(manquent)[0].toUpperCase() + enMots(manquent).slice(1)} {A_RENSEIGNER}</span>,
     t.client_prevenu_a && <span key="cp">Client prévenu à {t.client_prevenu_a}</span>,
     // « 5 points à faire » sous « Check-list 6 / 11 » : le même fait, dit une fois.
-    t.a_faire && !(mesures && ck && /^\d+ points? à faire$/.test(t.a_faire)) && <span key="af">{t.a_faire}</span>,
+    t.a_faire && !COMPTE_DE_POINTS.test(t.a_faire) && <span key="af">{t.a_faire}</span>,
+    COMPTE_DE_POINTS.test(t.a_faire ?? '') && !(mesures && ck) && <PointAFaire key="af" id={t.installation_id} texte={t.a_faire} />,
   ].filter(Boolean)
   return (
     <article className="ch-auj__equipe">
@@ -781,7 +838,7 @@ function semaineDe(jours, aujourdhui, equipes) {
       const cle = `${l.equipe}|${l.libelle}`
       const plage = absences.get(cle)
       if (plage && plusJours(plage.fin, 1) === j.date) { plage.fin = j.date; continue }
-      const ligne = { ...l, plage: { fin: j.date } }
+      const ligne = { ...l, libelle: sansRedite(l.libelle), plage: { fin: j.date } }
       absences.set(cle, ligne.plage)
       lignes.push(ligne)
     }
@@ -1050,6 +1107,7 @@ export function VueAujourdhui({ donnees, routes = [], onRecharger, chargeA = nul
   const prets = pretsAPoser(s)
   const encaisser = Object.prototype.hasOwnProperty.call(s, 'a_encaisser') ? s.a_encaisser : undefined
   const voirPlanning = permis(PLANNING)
+  const liste = useARegler(donnees, voirPlanning, technicien)
   const plein = useCadrePlein()
   const outils = <OutilsBandeau chargeA={chargeA} donnees={donnees} voirPlanning={voirPlanning} />
 
@@ -1064,7 +1122,7 @@ export function VueAujourdhui({ donnees, routes = [], onRecharger, chargeA = nul
         </header>
       )}
       <div className="ch-auj__rangee ch-auj__rangee--haut">
-        <EnCours s={s} />
+        <EnCours s={s} nb={liste.nb} />
         <Chiffre titre="Équipes sorties" valeur={entier(eq.sorties) ? eq.sorties : null}
           unite={entier(eq.total) ? `${pluriel(eq.sorties, 'équipe')} sur ${eq.total}` : ''} pied={phraseEquipes(eq, donnees.sur_le_terrain ?? [])} />
         <Chiffre titre="Prêts à poser" valeur={prets ? prets.length : null}
@@ -1079,7 +1137,7 @@ export function VueAujourdhui({ donnees, routes = [], onRecharger, chargeA = nul
         ) : null}
       </div>
       <div className="ch-auj__rangee ch-auj__rangee--bas">
-        <ARegler donnees={donnees} cible={cible} voirPlanning={voirPlanning} onFait={onRecharger} technicien={technicien} />
+        <ARegler donnees={donnees} liste={liste} cible={cible} onFait={onRecharger} />
         <Terrain terrain={donnees.sur_le_terrain || []} equipes={eq.detail || []} meteo={donnees.meteo_a_risque || []}
           voirPlanning={voirPlanning} lueA={chargeA} />
         <Semaine jours={donnees.jours || []} aujourdhui={donnees.date} equipes={eq.detail || []} voirPlanning={voirPlanning} technicien={technicien} />

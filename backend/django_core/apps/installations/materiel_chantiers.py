@@ -235,7 +235,7 @@ def _hors_stock(chantiers, restes):
     concernes = [c for c in chantiers if restes.get(c.pk)]
     if not concernes:
         return {}
-    stock, reservations, assemblage, _commandes = _lectures_groupees(
+    stock, reservations, assemblage, *_commandes = _lectures_groupees(
         concernes, {pid for c in concernes for pid in restes[c.pk]})
     hors = {}
     for c in concernes:
@@ -307,7 +307,10 @@ def _evaluer(inst, appro, equipe, unite, date_pose, preparation=None, compte=Non
     nommes = [{'designation': li['designation'], 'quantite': li['manque'],
               'unite': unite(inst.company, li['produit_id'])} for li in manques]
     if compte['etat'] == 'a_commander':
-        etat, ligne, geste, livraison = 'a_commander', 'À commander', 'commander_manques', None
+        prete = all(li['manque'] <= li.get('en_commande_brouillon', 0) for li in manques)
+        etat, livraison = 'a_commander', None
+        ligne, geste = (('Commande au brouillon, à envoyer', 'envoyer_commande') if prete
+                        else ('À commander', 'commander_manques'))
     elif compte['etat'] == 'en_route':
         livraison = _livraison(appro['bons_commande'])
         noms = ' et '.join(li['designation'] for li in attente[:2]) or 'Articles'
@@ -352,11 +355,12 @@ def _ajouter_manques(inst, manques, unite, regroupe, manques_par):
     for li in manques:
         r = regroupe.setdefault(li['produit_id'], {
             'produit_id': li['produit_id'], 'designation': li['designation'],
-            'quantite': 0, 'unite': unite(inst.company, li['produit_id']),
+            'quantite': 0, 'au_brouillon': 0, 'unite': unite(inst.company, li['produit_id']),
             'fournisseur_nom': li['fournisseur_nom'] or None,
             'stock_total': li['stock_total'], 'chantiers': [],
             'origine': 'nomenclature', 'demande_id': None})
         r['quantite'] += li['manque']
+        r['au_brouillon'] += min(li['manque'], li.get('en_commande_brouillon', 0))
         r['chantiers'].append({'installation_id': inst.pk, 'client': client})
 
 

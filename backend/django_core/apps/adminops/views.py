@@ -368,6 +368,7 @@ def support_bundle_view(request):
     audit_rows = []
     try:
         from apps.audit.models import AuditLog
+        from core.jetons import masquer_jetons
         for row in AuditLog.objects.filter(company=company).order_by(
                 '-created_at').values('action', 'detail', 'created_at')[:100]:
             audit_rows.append({
@@ -376,7 +377,7 @@ def support_bundle_view(request):
                 # `detail` textuel générique (jamais un nom/tel/email de
                 # tiers — la journalisation AuditLog ne stocke pas ces
                 # champs pour ce type d'événement).
-                'detail': row['detail'][:200],
+                'detail': masquer_jetons(row['detail'])[:200],
             })
     except Exception:
         logger.warning("views.support_bundle_view : erreur ignorée (mode dégradé)", exc_info=True)

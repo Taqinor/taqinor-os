@@ -99,6 +99,17 @@ class AppelerExpliqueTests(TestCase):
         self.assertEqual(
             self._donnees(self.avec_pii)['lead_contact_preference'], '')
 
+    def test_l_opposition_du_client_atteint_la_touche(self):
+        """D-CHL5-61 — l'écran retire « WhatsApp » quand le client a demandé
+        à ne plus être contacté ; le numéro, lui, reste servi (« Appeler »)."""
+        self.assertIs(
+            self._donnees(self.avec_pii)['lead_ne_plus_contacter'], False)
+        self.lead.ne_plus_contacter = True
+        self.lead.save(update_fields=['ne_plus_contacter'])
+        donnees = self._donnees(self.avec_pii)
+        self.assertIs(donnees['lead_ne_plus_contacter'], True)
+        self.assertEqual(donnees['lead_telephone'], '+212661000450')
+
     def test_la_forme_est_celle_du_contrat(self):
         contrat = _contrat('relance_etape_v2')
         attendu = set(contrat['exemple']['results'][0])

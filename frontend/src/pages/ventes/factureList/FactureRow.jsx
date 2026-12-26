@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom'
 import { Plus, Download, FileWarning, MessageCircle, Code2, Check, FileText, ReceiptText, MoreHorizontal, CreditCard, ShieldCheck, Zap, Eye } from 'lucide-react'
 import { Button, Badge, StatusPill, Input, Checkbox, DropdownMenuItem, Popover, PopoverTrigger, PopoverContent } from '../../../ui'
 import { formatMAD, toNumber, normalizePhoneE164 } from '../../../lib/format'
+import { confirmationEmission } from '../../../features/ventes/confirmationEmission'
 import DocumentStageTrack from '../../../ui/DocumentStageTrack'
 import MenuActionsLigne from '../../../ui/MenuActionsLigne'
 import { DOC_STATUT_TRACK, factureTrack } from '../../../features/ventes/documentChain'
@@ -81,7 +82,7 @@ export default function FactureRow({ f, ctx }) {
     openAvoirModal, handleWhatsApp, handleUbl, handleDgiExport, handleDgiConformite,
   } = ctx
   // AERR17 — émettre attribue un numéro légal : confirmation qui nomme la facture.
-  const confirmerEmission = `Émettre la facture ${f.reference} (${formatMAD(f.total_ttc)}) ? Un numéro légal lui sera attribué.`
+  const confirmerEmission = confirmationEmission(f)
   // Déstructuration en deux temps (ACAL345 : la liste miroir de rowCtx dans
   // FactureList.jsx ne doit pas former un bloc littéral identique ≥ 6 lignes).
   const {
@@ -431,8 +432,7 @@ export default function FactureRow({ f, ctx }) {
                     disabled={isWaBusy || !waPhoneOk || relanceSuspendue}
                     title={relanceSuspendue ? 'Facture contestée : la relance est suspendue.'
                       : !waPhoneOk ? 'Numéro invalide' : undefined}
-                    onSelect={(e) => {
-                      e.preventDefault()
+                    onSelect={() => {
                       // VX245(c) — une facture EN RETARD envoie le gabarit
                       // « relance » (déjà supporté par `whatsappFacture`,
                       // jamais construit ailleurs) plutôt que le gabarit
@@ -463,7 +463,7 @@ export default function FactureRow({ f, ctx }) {
                 {peutExporter && dgiActif && ['emise', 'payee', 'en_retard'].includes(f.statut) && (
                   <DropdownMenuItem
                     disabled={isDgiBusy}
-                    onSelect={(e) => { e.preventDefault(); handleDgiExport(f) }}>
+                    onSelect={() => handleDgiExport(f)}>
                     <ShieldCheck /> Export DGI
                   </DropdownMenuItem>
                 )}
@@ -477,7 +477,7 @@ export default function FactureRow({ f, ctx }) {
                   <DropdownMenuItem
                     data-testid="remettre-brouillon"
                     disabled={wir183Busy}
-                    onSelect={(e) => { e.preventDefault(); handleRemettreBrouillon(f) }}>
+                    onSelect={() => handleRemettreBrouillon(f)}>
                     Remettre en brouillon
                   </DropdownMenuItem>
                 )}
@@ -485,7 +485,7 @@ export default function FactureRow({ f, ctx }) {
                   <DropdownMenuItem
                     data-testid="facturer-penalites"
                     disabled={wir183Busy}
-                    onSelect={(e) => { e.preventDefault(); handleFacturerPenalites(f) }}>
+                    onSelect={() => handleFacturerPenalites(f)}>
                     Facturer les pénalités de retard
                   </DropdownMenuItem>
                 )}

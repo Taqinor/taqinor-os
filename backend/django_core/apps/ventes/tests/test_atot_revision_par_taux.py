@@ -26,7 +26,7 @@ from apps.ventes.domain.cycle_vie import accept_devis
 from apps.ventes.domain.revision import (
     rattacher_aval_financier_revision, reviser_devis,
 )
-from apps.ventes.models import Devis, LigneDevis
+from apps.ventes.models import Devis, DevisSignature, LigneDevis
 from apps.ventes.tests._quote_engine_common import (
     make_client, make_company, make_devis, make_user,
 )
@@ -63,7 +63,7 @@ class RevisionParTauxTests(TestCase):
                             date_acceptation=date.today(),
                             option='sans_batterie')
 
-    def _facturer_tout(self, devis):
+    def _facturer_tout(self, devis, attendu='116000.00'):
         while True:
             try:
                 creer_facture_tranche(Devis.objects.get(pk=devis.pk),
@@ -75,7 +75,7 @@ class RevisionParTauxTests(TestCase):
                      .filter(devis=devis)
                      .exclude(statut=Facture.Statut.ANNULEE)),
                     Decimal('0'))
-        self.assertEqual(total, Decimal('116000.00'))
+        self.assertEqual(total, Decimal(attendu))
 
     def _v2(self, prix):
         v2 = reviser_devis(self.v1, user=self.user)
@@ -198,6 +198,94 @@ class RevisionParTauxTests(TestCase):
         resp = api.post(f'/api/django/ventes/devis/{v2.pk}/confirmer-avoir-revision/', {}, format='json')
         self.assertEqual(resp.status_code, 200, resp.data)
         self.assertEqual(Avoir.objects.get(company=self.company).montant_ttc, Decimal('11000.00'))
+
+    # ── APOD41 : l'accepté est modifié SUR PLACE sous son déjà facturé ─────
+    def _baisser_sur_place(self, devis, designation, prix):
+        """Le Directeur baisse une ligne de l'accepté, passe-outre demandé.
+        Un devis qui porte une signature reste fermé à tous : l'accepté
+        modifiable n'en porte pas."""
+        from rest_framework.test import APIClient
+
+        from apps.roles.permissions_registre import DIRECTEUR_PERMISSIONS
+        DevisSignature.objects.filter(devis=devis).delete()
+        api = APIClient()
+        api.force_authenticate(self._compte_role(
+            'apod41_dir', 'Directeur', 'admin', DIRECTEUR_PERMISSIONS))
+        ligne = LigneDevis.objects.get(devis=devis, designation=designation)
+        resp = api.patch(
+            f'/api/django/ventes/devis-lignes/{ligne.pk}/',
+            {'prix_unitaire': prix}, format='json',
+            HTTP_X_TAQINOR_PASSE_OUTRE='directeur')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        return Devis.objects.get(pk=devis.pk)
+
+    def _confirmer_avoir(self, devis):
+        from rest_framework.test import APIClient
+        api = APIClient()
+        api.force_authenticate(self.user)
+        return api.post(
+            f'/api/django/ventes/devis/{devis.pk}/confirmer-avoir-revision/',
+            {}, format='json')
+
+    def test_confirmer_avoir_modification_sur_place_par_la_route(self, *_):
+        """APOD41 — ligne à 20 % baissée de 20 000 TTC : un avoir de
+        CORRECTION à 20 %, puis 409. Sans instantané nommé ⇒ 409, rien
+        d'écrit. Mutant : ignorer l'instantané ⇒ échec."""
+        from apps.ventes.models import DevisActivity
+        self.v1 = self._accepter(self.v1)
+        self._facturer_tout(self.v1)
+        devis = self._baisser_sur_place(self.v1, A20, '43333.33')
+        self.assertEqual(devis.total_ttc, Decimal('96000.00'))
+        etude = devis.etude_params
+        Devis.objects.filter(pk=devis.pk).update(etude_params={
+            c: v for c, v in etude.items() if c != 'modifie_apres_acceptation'})
+        self.assertEqual(self._confirmer_avoir(devis).status_code, 409)
+        self.assertFalse(Avoir.objects.filter(company=self.company).exists())
+        Devis.objects.filter(pk=devis.pk).update(etude_params=etude)
+
+        resp = self._confirmer_avoir(devis)
+        self.assertEqual(resp.status_code, 200, resp.data)
+        avoir = Avoir.objects.get(company=self.company)
+        self.assertEqual(resp.data['avoirs'], [{
+            'reference': avoir.reference, 'montant_ttc': '20000.00',
+            'facture': avoir.facture.reference}])
+        self.assertEqual(
+            (avoir.type, avoir.montant_ht, avoir.montant_tva, avoir.taux_tva),
+            (Avoir.Type.CORRECTION, Decimal('16666.67'), Decimal('3333.33'),
+             Decimal('20')))
+        self.assertRegex(avoir.motif, r'^Modification après acceptation du \d\d/\d\d/\d{4}$')
+        self.assertTrue(DevisActivity.objects.filter(
+            devis=devis, body__contains='modification après acceptation du').exists())
+        encore = self._confirmer_avoir(devis)
+        self.assertEqual((encore.status_code, encore.data['code']),
+                         (409, 'aucun_avoir_a_confirmer'))
+        self.assertEqual(Avoir.objects.filter(company=self.company).count(), 1)
+
+    def test_confirmer_avoir_modification_sur_place_deux_options(self, *_):
+        """APOD41 — seule l'option ACCEPTÉE compte : l'avoir de 5 000 est à
+        20 %, la ligne à 10 % de l'autre option n'y entre pas. Mutant : ne
+        pas filtrer les lignes de l'instantané ⇒ échec."""
+        devis = make_devis(
+            self.company, self.user, self.client_obj,
+            [(A10, '1', '40000', '10'), ('Onduleur réseau 10kW', '1', '20000', '10'),
+             ('Onduleur hybride 10kW', '1', '30000', '20'),
+             ('Batterie 10kWh', '1', '20000', '20')], reference='DEV-APOD41-0001')
+        for designation, variante in (('Onduleur réseau 10kW', 'sans'),
+                                      ('Onduleur hybride 10kW', 'avec'), ('Batterie 10kWh', 'avec')):
+            LigneDevis.objects.filter(
+                devis=devis, designation=designation).update(variante=variante)
+        Devis.objects.filter(pk=devis.pk).update(statut=Devis.Statut.ENVOYE)
+        devis = accept_devis(
+            devis=Devis.objects.get(pk=devis.pk), user=self.user, nom='Client APOD41',
+            date_acceptation=date.today(), option='avec_batterie')
+        self._facturer_tout(devis, '104000.00')
+        devis = self._baisser_sur_place(devis, 'Onduleur hybride 10kW', '25833.33')
+        resp = self._confirmer_avoir(devis)
+        self.assertEqual(resp.status_code, 200, resp.data)
+        avoir = Avoir.objects.get(company=self.company)
+        self.assertEqual(
+            (avoir.montant_ttc, avoir.montant_tva, avoir.taux_tva),
+            (Decimal('5000.00'), Decimal('833.33'), Decimal('20')))
 
     def test_complement_revision_ventile(self, *_):
         self.v1 = self._accepter(self.v1)

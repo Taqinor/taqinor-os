@@ -9,6 +9,7 @@ import {
 // les options » du dialogue d'envoi — rien n'est réinventé.
 import DevisOffresTailles from '../../../pages/ventes/DevisOffresTailles'
 import { formatDate } from '../../../lib/format'
+import { RAISON_WHATSAPP_OPPOSE } from '../stages'
 import { SECTIONS_ENVOI, optionsCountFromTailles } from './devisTabLogique'
 import { optionsTaillesOffertes } from './useEnvoiDevis'
 
@@ -26,16 +27,18 @@ function CanauxEnvoi({ devis: d, envoi }) {
   const { linkBusy, leadPhoneOk, leadEmail } = envoi
   return (
     <div className="lw-context-devis-links">
-      <Button
-        type="button" size="sm" variant="outline"
-        disabled={!leadPhoneOk} loading={linkBusy === `w-${d.id}`}
-        title={leadPhoneOk
-          ? 'Envoyer le lien de la page client par WhatsApp'
-          : 'Aucun numéro de téléphone exploitable'}
-        onClick={() => envoi.envoyerWhatsAppUnique(d)}
-      >
-        <MessageCircle size={14} aria-hidden="true" /> WhatsApp
-      </Button>
+      {!envoi.oppose && (
+        <Button
+          type="button" size="sm" variant="outline"
+          disabled={!leadPhoneOk} loading={linkBusy === `w-${d.id}`}
+          title={leadPhoneOk
+            ? 'Envoyer le lien de la page client par WhatsApp'
+            : 'Aucun numéro de téléphone exploitable'}
+          onClick={() => envoi.envoyerWhatsAppUnique(d)}
+        >
+          <MessageCircle size={14} aria-hidden="true" /> WhatsApp
+        </Button>
+      )}
       <Button
         type="button" size="sm" variant="outline"
         disabled={!leadEmail} loading={linkBusy === `e-${d.id}`}
@@ -89,11 +92,12 @@ function CanauxIndisponibles({ envoi }) {
     envoi.raisonWhatsApp && `WhatsApp indisponible : ${envoi.raisonWhatsApp}.`,
     envoi.raisonEmail && `E-mail indisponible : ${envoi.raisonEmail}.`,
   ].filter(Boolean)
-  if (!raisons.length) return null
+  if (!raisons.length && !envoi.oppose) return null
   return (
     <div className="gen-hint" data-testid="envoi-canaux-indisponibles">
+      {envoi.oppose && <p>{RAISON_WHATSAPP_OPPOSE}</p>}
       {raisons.map((r) => <p key={r}>{r}</p>)}
-      <p>Complétez la fiche du lead, ou copiez le lien pour l’envoyer vous-même.</p>
+      {raisons.length > 0 && <p>Complétez la fiche du lead, ou copiez le lien pour l’envoyer vous-même.</p>}
     </div>
   )
 }

@@ -81,12 +81,12 @@ for (const taille of TAILLES) {
   test(`${nom} — à confirmer : rien de coupé, tout s'atteint`, async ({ page }) => {
     await ouvrir(page, taille, { statut: 'planifiee', suivi_client: suivi(A_CONFIRMER) })
     expect(await coupes(page)).toEqual([])
-    const confirmer = page.getByRole('button', { name: 'Confirmer cette date' })
+    const confirmer = page.getByRole('button', { name: /^Confirmer la pose du / })
     await atteignable(page, page.getByRole('heading', { level: 1 }))
     await atteignable(page, confirmer)
     await atteignable(page, page.getByRole('button', { name: 'Proposer une autre date' }))
     await atteignable(page, page.getByRole('link', { name: 'Appeler' }))
-    expect(await lignes(confirmer), '« Confirmer cette date » sur une seule ligne').toBe(1)
+    expect(await lignes(confirmer), 'le geste puis sa date : deux lignes, jamais trois').toBe(2)
     expect(await lignes(page.locator('.ch-suivi__date')), 'la date tient entière sur une ligne').toBe(1)
     // le vrai geste de défilement mène jusqu'au bas du contenu
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
@@ -109,7 +109,7 @@ for (const taille of TAILLES) {
     await atteignable(page, proposer)
     await proposer.click()
     expect(await coupes(page)).toEqual([])
-    await atteignable(page, page.getByLabel('Quel jour vous conviendrait ?'))
+    await atteignable(page, page.getByLabel('Quel jour vous conviendrait pour la pose ?'))
     await atteignable(page, page.getByRole('button', { name: 'Envoyer cette date' }))
     await atteignable(page, page.getByRole('button', { name: 'Annuler' }))
 

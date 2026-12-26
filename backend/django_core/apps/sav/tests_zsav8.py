@@ -88,6 +88,17 @@ class ZSAV8CreerLeadTest(TestCase):
         self.assertIn(self.ticket.reference, note.body)
         self.assertIn('Onduleur en fin de vie', note.body)
 
+    def test_note_du_lead_sans_le_montant_du_ticket(self):
+        self.ticket.description = 'Onduleur à changer, 900 DH'
+        self.ticket.save(update_fields=['description'])
+        resp = auth(self.admin).post(
+            f'/api/django/sav/tickets/{self.ticket.id}/creer-lead/')
+        self.assertEqual(resp.status_code, 201, resp.content)
+        note = LeadActivity.objects.get(
+            lead_id=resp.data['lead_id'], kind=LeadActivity.Kind.NOTE,
+            body__contains=self.ticket.reference)
+        self.assertTrue(note.body.endswith(' : Onduleur à changer'), note.body)
+
     def test_reutilise_lead_ouvert_existant(self):
         lead_existant = Lead.objects.create(
             company=self.company, nom='Client Test', client=self.client_obj,

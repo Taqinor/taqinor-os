@@ -1,0 +1,111 @@
+{
+ "etape": "c03",
+ "taches": [
+  "ACHT1925",
+  "ACHT1977"
+ ],
+ "sha_servi": "7f532cdaf",
+ "date": "2026-12-26T17:34:26.978Z",
+ "jour_du_semis": "2026-12-26",
+ "profil": "rev_responsable",
+ "taille": "390x844",
+ "gestes": [
+  {
+   "quoi": "81 : « Appeler » grisé",
+   "attendu": "présent, éteint, sans lien",
+   "lu": "{\"la\":1,\"eteint\":true,\"href\":null,\"aria\":null}",
+   "ok": true
+  },
+  {
+   "quoi": "81 : « WhatsApp » grisé",
+   "attendu": "présent, éteint, sans lien",
+   "lu": "{\"la\":1,\"eteint\":true,\"href\":null,\"aria\":null}",
+   "ok": true
+  },
+  {
+   "quoi": "81 : la raison est écrite",
+   "attendu": "une phrase qui dit que la personne refuse d’être contactée",
+   "lu": "Contact refusé : la personne a demandé à ne plus être contactée",
+   "ok": true
+  },
+  {
+   "quoi": "81 : aucun numéro dans le bloc client",
+   "attendu": "jamais /(\\+212|\\b0[5-7])[\\d .]{7,}/",
+   "lu": "absent",
+   "ok": true
+  },
+  {
+   "quoi": "81 : aucune fenêtre WhatsApp ni lien wa.me",
+   "attendu": "rien",
+   "lu": "{\"ouvert\":[],\"wa\":0}",
+   "ok": true
+  },
+  {
+   "quoi": "Suivi GPS : quatre onglets",
+   "attendu": "4",
+   "lu": "4",
+   "ok": true
+  },
+  {
+   "quoi": "Suivi GPS « Consentements » : aucun numéro nu",
+   "attendu": "jamais /#\\d+|Technicien \\d+|Chantier \\d+\\b|Intervention \\d+\\b/",
+   "lu": "absent",
+   "ok": true
+  },
+  {
+   "quoi": "Suivi GPS « Carte live » : aucun numéro nu",
+   "attendu": "jamais /#\\d+|Technicien \\d+|Chantier \\d+\\b|Intervention \\d+\\b/",
+   "lu": "absent",
+   "ok": true
+  },
+  {
+   "quoi": "Suivi GPS « Alertes géofence » : aucun numéro nu",
+   "attendu": "jamais /#\\d+|Technicien \\d+|Chantier \\d+\\b|Intervention \\d+\\b/",
+   "lu": "absent",
+   "ok": true
+  },
+  {
+   "quoi": "Suivi GPS « Historique de présence » : aucun numéro nu",
+   "attendu": "jamais /#\\d+|Technicien \\d+|Chantier \\d+\\b|Intervention \\d+\\b/",
+   "lu": "absent",
+   "ok": true
+  },
+  {
+   "quoi": "74 : « Suivi par » un conseiller nommé (fixture jouée)",
+   "attendu": "/suivi par [A-ZÀ-Ý]/i",
+   "lu": "Coopérative Agdal | suivi par Commercial | +212 6 00 00 01 74 | Route de Meknès, Agdal, Meknès | Appeler | WhatsApp | Itinéraire",
+   "ok": true
+  },
+  {
+   "quoi": "74 : lien du téléphone du conseiller",
+   "attendu": "tel:+212600000174 nommé « Appeler … » (fixture : téléphone du conseiller)",
+   "lu": "{\"n\":1,\"nomme\":\"Appeler Commercial, +212 6 00 00 01 74\",\"tous\":[\"Appeler Commercial, +212 6 00 00 01 74\",null]}",
+   "ok": true
+  },
+  {
+   "quoi": "68, sans conseiller : aucun lien vide",
+   "attendu": "aucun href vide ni « tel: » nu, aucun lien sans nom",
+   "lu": "[{\"h\":\"tel:+212\",\"n\":\"Appeler\"},{\"h\":\"https://\",\"n\":\"Itinéraire\"}]",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "c03-….png",
+  "c03-….png",
+  "c03-….png",
+  "c03-….png",
+  "c03-….png",
+  "c03-….png",
+  "c03-….png"
+ ],
+ "notes": [
+  "Consentements : Suivi GPS terrain | Consentement explicite des techniciens, carte des dernières positions et alertes de géofence. | Consentements | Carte live | Alertes géofence | Historique de présence | Le suivi de position n'est possible qu'avec un consentement actif ET l'accord du technicien, donné une fois dans « Ma journée » après lecture de la notice (loi 09-08). Cet accord conditionne l'accès aux missions : un technicien qui ouvre « Ma journée » sans consentement apparaît ici « En attente d'accord ». Le",
+  "Carte live : Suivi GPS terrain | Consentement explicite des techniciens, carte des dernières positions et alertes de géofence. | Consentements | Carte live | Alertes géofence | Historique de présence | Dernière position par technicien, rafraîchie toutes les 30 s (0 affiché(s)). Les positions de plus de 15 min sont masquées : un technicien hors intervention n'est pas suivi. Marqueur rouge = hors du périmètre du site de l'intervention. | — Tracé d'un technicien — | Nadia Berrada | Client Portail | Karim Tahiri",
+  "Alertes géofence : Suivi GPS terrain | Consentement explicite des techniciens, carte des dernières positions et alertes de géofence. | Consentements | Carte live | Alertes géofence | Historique de présence | Une alerte est levée quand, pendant une intervention SUR SITE, la position du technicien sort du rayon du chantier (une seule alerte ouverte jusqu'à son retour ; le responsable est notifié), et quand le suivi d'une intervention en route / sur site s'interrompt plus de 15 minutes (géolocalisation coupée, téléph",
+  "Historique de présence : Suivi GPS terrain | Consentement explicite des techniciens, carte des dernières positions et alertes de géofence. | Consentements | Carte live | Alertes géofence | Historique de présence | Temps sur site du jour | Intervention\tTechnicien\tArrivée\tDernier relevé sur site\tSur site\tSource | CHT-202612-0001\tHamza Chef\t—\t—\t—\taucun relevé | CHT-202612-0045\tYoussef Amrani\t—\t—\t—\taucun relevé | CHT-202612-0006\tHamza Chef\t08:12\t—\t—\tpointage manuel | CHT-202612-0010\tSolo Poseur\t—\t—\t—\taucun relevé | CHT-2026",
+  "68 : Omar Tazi | 12 Boulevard Zerktouni, Casablanca | Appeler | WhatsApp | Itinéraire"
+ ],
+ "verdict": "PASS"
+}

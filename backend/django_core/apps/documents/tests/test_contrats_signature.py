@@ -801,6 +801,37 @@ class AvertissementsDuGesteTests(TestCase):
         self.assertEqual(r.status_code, 200, r.data)
         self.assertEqual(r.data['avertissements_geste'], [])
 
+    def test_stockage_injoignable_l_emission_n_y_retourne_pas(self):
+        """Après une première connexion refusée, la même requête ne retente
+        plus (l'écran coupait avant la réponse) ; la suivante réessaie."""
+        from botocore.exceptions import ConnectTimeoutError
+
+        from apps.parametres.models import CompanyProfile
+
+        profil, _ = CompanyProfile.objects.get_or_create(company=self.v.company)
+        profil.logo_key = 'attachments/logo.png'
+        profil.signature_key = 'attachments/signature.png'
+        profil.save(update_fields=['logo_key', 'signature_key'])
+        essais = []
+
+        def refus(session, requete):
+            essais.append(requete.method)
+            raise ConnectTimeoutError(endpoint_url=requete.url)
+
+        with mock.patch('botocore.httpsession.URLLib3Session.send', refus):
+            autre = Vente(self)
+            for rang, (vente, client) in enumerate(
+                    ((self.v, self.api), (autre, api(autre.user))), 1):
+                acte = vente.acte(T.CONTRAT)
+                r = client.post(ACTE.format(acte.pk) + 'emettre/')
+                self.assertEqual(r.status_code, 200, r.data)
+                self.assertEqual(r.data['statut'], T.EMIS)
+                self.assertEqual(len(r.data['avertissements_geste']), 2)
+                # Un seul appel au stockage par requête, avec ses trois essais.
+                self.assertEqual(len(essais), 3 * rang, essais)
+        self.assertEqual(
+            client.get(ACTE.format(acte.pk)).data['statut'], T.EMIS)
+
     def test_enregistrer_un_brouillon_ne_redit_pas_le_resume(self):
         """Le résumé d'un brouillon de livraison « reste à régler » porte un
         avertissement permanent : un PATCH ne le fait pas passer pour un raté
