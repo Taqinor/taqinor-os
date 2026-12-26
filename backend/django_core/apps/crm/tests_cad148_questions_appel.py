@@ -16,6 +16,8 @@ lit que des attributs et deux fonctions pures — aucune base n'est nécessaire,
 et ces tests s'exécutent donc partout. Seule la classe finale (touche +
 endpoint HTTP) a besoin de l'ORM.
 """
+import re
+
 from decimal import Decimal
 
 from django.test import SimpleTestCase, TestCase
@@ -200,8 +202,24 @@ class ChaqueQuestionVientDuChampLuiMeme(SimpleTestCase):
                 attendu = (panneau.PREFIXE_QUESTION
                            + panneau.QUESTIONS_ETE[champ])
             else:
-                attendu = str(Lead._meta.get_field(champ).help_text or '')
+                # A2-03 — la question citée, sans les notes qui la suivent.
+                aide = str(Lead._meta.get_field(champ).help_text or '')
+                # Sans question citée, la première phrase seule.
+                attendu = (aide[:aide.find('»') + 1] if '»' in aide else
+                           aide and re.split(r'\. | : ', aide)[0].rstrip('.') + '.')
             self.assertEqual(question['question'], attendu, champ)
+
+    def test_aucune_note_de_developpeur_dans_le_script_d_appel(self):
+        """A2-03 — à l'écran, rien que ce qui se dit."""
+        questions = panneau.questions_a_poser(_lead())
+        self.assertIn('occupation_jour', [q['champ'] for q in questions])
+        for question in questions:
+            with self.subTest(champ=question['champ']):
+                if question['question']:  # Sans help_text : le libellé.
+                    self.assertRegex(question['question'], r'(»|\.)$')
+                for note in ('.py', 'PILOTE', 'mémo', 'par défaut', 'fondateur',
+                             'vide ='):
+                    self.assertNotIn(note, question['question'])
 
     def test_un_champ_a_vocabulaire_ferme_sert_ses_choix_dans_l_ordre(self):
         questions = {q['champ']: q for q in panneau.questions_a_poser(_lead())}
