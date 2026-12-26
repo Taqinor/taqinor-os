@@ -959,14 +959,17 @@ def _champs_creation_produit(f, user):
         f.pop('prix_achat', None)
 
 
-def _valider_ligne_produit(f):
+def _valider_ligne_produit(f, user=None):
     """AANA12 — valide une ligne d'import produit SANS rien coercer en silence.
 
     Renvoie ``(champs, stock_ouverture, erreur)`` : ``erreur`` est le motif
     affiché dans ``skipped`` (``None`` si la ligne est valide). Prix : décimal
     ≥ 0 et < ``PRIX_MAX`` ; quantité : entier ≥ 0 (``2.7`` est refusé, jamais
-    tronqué en 2). Partagé par le commit et l'aperçu."""
+    tronqué en 2). Partagé par le commit et l'aperçu. Sans ``prix_achat_voir``,
+    la colonne prix d'achat est retirée AVANT le contrôle : ni refus, ni recopie."""
     champs = dict(f)
+    if user is not None and not user.can_view_buy_prices:
+        champs.pop('prix_achat', None)
     for cle in ('prix_vente', 'prix_achat'):
         if cle not in champs:
             continue
@@ -1088,7 +1091,7 @@ def _analyser_conflits(target, rows, mapped, company, mode, external_system,
             existing = _doublon_produit(company, f)
             if existing is not None:
                 action, raison = 'ignoree', _raison_doublon_produit(f, existing)
-            elif _valider_ligne_produit(f)[2]:
+            elif _valider_ligne_produit(f, user)[2]:
                 # AANA12 — la ligne que le commit refusera n'est pas annoncée
                 # comme une création.
                 action = 'ignoree'
@@ -1327,7 +1330,7 @@ def _commit_raw(file_bytes, filename, target, company, user, mode='creer',
                 # registre des mouvements (audit) comme partout ailleurs : on
                 # crée le produit à 0 puis on enregistre un MouvementStock
                 # ENTREE pour la quantité importée.
-                f, opening, erreur = _valider_ligne_produit(f)
+                f, opening, erreur = _valider_ligne_produit(f, user)
                 if erreur:
                     skipped.append({'ligne': i, 'raison': erreur})
                     continue

@@ -54,3 +54,21 @@ def promesses_du_produit(company, produit_id, user=None):
             'date_pose': jour.isoformat() if jour else None, 'equipe': equipes.get(inst.pk),
             'votre_chantier': inst.pk in miens, 'numeros_serie': series.get(inst.pk, [])})
     return sorted(lignes, key=lambda li: (li['date_pose'] is None, li['date_pose'] or '', li['installation_id']))
+
+
+def produits_promis_depuis(company, depuis):
+    """Les ``produit_id`` de ``depuis`` (``{produit_id: date}``) dont une
+    promesse — chantier ou assemblage — a été créée après cette date, ou reste
+    en cours en ayant été réécrite après elle. Une promesse seulement libérée
+    n'en fait pas partie. Lecture seule."""
+    from .models import ReservationAssemblage, StockReservation
+
+    if not depuis:
+        return set()
+    chantier, assemblage = (modele.objects.filter(
+        company=company, produit_id__in=list(depuis),
+        date_modification__gt=min(depuis.values()),
+    ).order_by().values_list('produit_id', 'date_creation', 'date_modification', 'active')
+        for modele in (StockReservation, ReservationAssemblage))
+    return {produit_id for produit_id, creee, modifiee, active in chantier.union(assemblage, all=True)
+            if creee > depuis[produit_id] or (active and modifiee > depuis[produit_id])}

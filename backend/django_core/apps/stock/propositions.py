@@ -7,7 +7,7 @@ les propositions écartées.
 from decimal import ROUND_CEILING, Decimal
 
 from django.db import transaction
-from django.db.models import F, Prefetch
+from django.db.models import Exists, F, OuterRef, Prefetch, Q
 from django.utils import timezone
 from rest_framework.exceptions import NotFound
 
@@ -18,12 +18,21 @@ def _en_nombre(valeur):
     return int(valeur) if valeur == int(valeur) else float(valeur)
 
 
-def _conditionnement(company, produit):
-    """Le plus petit conditionnement de plus d'une unité : celui qui commande
-    le moins en trop. ``all()`` profite du ``prefetch_related`` des listes."""
-    choix = [c for c in produit.conditionnements.all()
-             if c.company_id == company.id and c.facteur > 1]
-    return min(choix, key=lambda c: (c.facteur, c.pk), default=None)
+def _conditionnement(company, produit, manque):
+    """``(conditionnement, nombre, quantité)`` qui couvre ``manque`` avec le
+    moins de surplus, puis le moins de colis ; ``None`` sans conditionnement de
+    plus d'une unité. ``all()`` profite du ``prefetch_related`` des listes."""
+    choix = []
+    for c in produit.conditionnements.all():
+        if c.company_id != company.id or c.facteur <= 1:
+            continue
+        nombre = (Decimal(manque) / c.facteur).to_integral_value(rounding=ROUND_CEILING)
+        quantite = int((nombre * c.facteur).to_integral_value(rounding=ROUND_CEILING))
+        choix.append((quantite, int(nombre), c.facteur, c.pk, c))
+    if not choix:
+        return None
+    quantite, nombre, _facteur, _pk, cond = min(choix)
+    return cond, nombre, quantite
 
 
 def prefetches_de_proposition():
@@ -41,13 +50,12 @@ def prefetches_de_proposition():
 def arrondir(company, produit, manque, *, expliquer=False):
     """La quantité à commander pour combler ``manque``. Avec ``expliquer`` :
     ``(quantité, {'arrondi': phrase ou None, 'conditionnement': … ou None})``."""
-    cond = _conditionnement(company, produit) if manque > 0 else None
+    choisi = _conditionnement(company, produit, manque) if manque > 0 else None
     quantite, dit = manque, {'arrondi': None, 'conditionnement': None}
-    if cond is not None:
-        nombre = (Decimal(manque) / cond.facteur).to_integral_value(rounding=ROUND_CEILING)
-        quantite = int((nombre * cond.facteur).to_integral_value(rounding=ROUND_CEILING))
+    if choisi is not None:
+        cond, nombre, quantite = choisi
         contenance = _en_nombre(cond.facteur)
-        dit['conditionnement'] = {'nom': cond.nom, 'contenance': contenance, 'nombre': int(nombre)}
+        dit['conditionnement'] = {'nom': cond.nom, 'contenance': contenance, 'nombre': nombre}
         if quantite != manque:
             unite = produit.unite_stock or ''
             unite = '' if unite in ('', 'unité') else f' {unite}'
@@ -57,23 +65,38 @@ def arrondir(company, produit, manque, *, expliquer=False):
     return (quantite, dit) if expliquer else quantite
 
 
+def _baissees_au_magasin():
+    """Vrai pour un écart que le magasin a fait baisser depuis : mouvement qui
+    retire, ou mise de côté. Lu avec les lignes, sans requête de plus."""
+    from .models import MouvementStock
+    from .models_wms import BlocageQualite
+
+    depuis = {'company_id': OuterRef('company_id'), 'produit_id': OuterRef('produit_id')}
+    retraits = MouvementStock.objects.filter(
+        Q(type_mouvement=MouvementStock.TypeMouvement.SORTIE) | Q(quantite_apres__lt=F('quantite_avant')),
+        date__gt=OuterRef('ecartee_le'), **depuis)
+    cotes = BlocageQualite.objects.filter(created_at__gt=OuterRef('ecartee_le'), **depuis)
+    return Exists(retraits) | Exists(cotes)
+
+
 def _encore_ecartees(company, disponibles):
-    """``{produit_id: PropositionEcartee}`` encore valables. La proposition
-    revient à la prochaine baisse : un disponible passé sous celui du jour de
-    l'écart, ou une sortie de stock écrite depuis."""
-    from .models import MouvementStock, PropositionEcartee
+    """``{produit_id: PropositionEcartee}`` encore valables. La première baisse
+    écrite depuis l'écart le consomme pour de bon : ce qui remonte ensuite ne le
+    ranime pas. Un article repassé au-dessus du besoin n'y revient que par une
+    telle baisse. Rien n'est écrit à la lecture."""
+    from apps.installations.selectors_promesses import produits_promis_depuis
+
+    from .models import PropositionEcartee
 
     lignes = list(PropositionEcartee.objects.filter(
-        company=company, produit_id__in=list(disponibles)).select_related('produit'))
+        company=company, produit_id__in=list(disponibles),
+    ).annotate(baissee=_baissees_au_magasin()).select_related('produit'))
     if not lignes:
         return {}
-    sortis = set(MouvementStock.objects.filter(
-        company=company, produit_id__in=[li.produit_id for li in lignes],
-        type_mouvement=MouvementStock.TypeMouvement.SORTIE,
-        date__gt=F('produit__proposition_ecartee__ecartee_le'),
-    ).values_list('produit_id', flat=True))
+    promis = produits_promis_depuis(company, {li.produit_id: li.ecartee_le for li in lignes})
     return {li.produit_id: li for li in lignes
-            if li.produit_id not in sortis and disponibles[li.produit_id] >= li.disponible}
+            if not li.baissee and li.produit_id not in promis
+            and disponibles[li.produit_id] >= li.disponible}
 
 
 def sans_les_ecartees(company, propositions):
@@ -90,18 +113,32 @@ def _ecart_servi(ligne):
             'disponible': ligne.disponible, 'ecartee_le': ligne.ecartee_le.isoformat()}
 
 
-def ecartees(company, lire=None):
-    """Les lignes écartées toujours en cours, avec leur date."""
+def _au_besoin(company, produit, mots, index):
+    """L'article est-il encore à commander ? Même test que les propositions
+    (l'arrondi ne change pas le signe du manque)."""
+    from .services import seuil_effectif_produit
+
+    seuil, cible = seuil_effectif_produit(company, produit, index=index)
+    if mots.sans_seuil or mots.disponible > (seuil or 0):
+        return False
+    return (cible or (seuil or 0) * 2) - mots.disponible - mots.deja_commande > 0
+
+
+def ecartees(company, lire=None, index=None):
+    """Les lignes écartées toujours en cours et toujours dans le besoin."""
     from .models import PropositionEcartee
     from .quantites import lecteur_en_lot
+    from .services import profils_saisonniers_index
 
     lignes = PropositionEcartee.objects.filter(
         company=company, produit__is_archived=False).select_related('produit')
     lire = lire or lecteur_en_lot(company)
     mots = {li.produit_id: lire(li.produit) for li in lignes}
     valables = _encore_ecartees(company, {pk: m.disponible for pk, m in mots.items()})
+    index = profils_saisonniers_index(company) if index is None else index
     return [_ecart_servi(li) for li in sorted(
-        valables.values(), key=lambda li: (li.produit.nom, li.produit_id))]
+        valables.values(), key=lambda li: (li.produit.nom, li.produit_id))
+        if _au_besoin(company, li.produit, mots[li.produit_id], index)]
 
 
 def defaire(*, company, produit_id):

@@ -29,8 +29,8 @@ Préfixe : `/api/django/stock/`.
 | Numero, TelNumero | frise d'un numéro | `GET series/frise/?numero=&produit=` | `frise_serie.json` | ASTK294, lot 2 |
 | Demarrage | `GET demarrage/`, `POST demarrage/import/` (fichier, `ecrire`), `POST demarrage/imports/<id>/annuler/`, `POST demarrage/etapes/<cle>/` | `demarrage_guide.json` | ASTK297 | lot 2 |
 | Reception, TelReception, Achats : abîmés, photos, numéro du bon, réclamations | `…/recevoir/` (clés `abimes`, `numero_bon`), `receptions-fournisseur/<id>/photos/`, `abimes-reception/` | `reception_abimes.json` | ASTK291 | lot 2, en construction |
-| Achats, Aujourd'hui : « il manque 440 m, vendu par rouleau de 500 m », « Pas cette fois » | `POST propositions/{produit_id}/pas-cette-fois/` (défaire : `DELETE`, 204 / 404) ; `aujourdhui/` → `a_commander` (`arrondi`, `conditionnement`, `ecartees`) | `pas_cette_fois.json`, `aujourdhui_stock.json` | ASTK293 | lot 2 |
-| Demarrage étape 4, Produits : « seuil à définir », seuil proposé | `GET seuils/` (paginé : `page`, `page_size` → `{count,next,previous,results}`) | `seuils_stock.json` | ASTK296 | lot 2 |
+| Achats, Aujourd'hui : « il manque 440 m, vendu par rouleau de 500 m », « Pas cette fois » | `POST propositions/{produit_id}/pas-cette-fois/` (défaire : `DELETE`, 204 / 404) ; `aujourdhui/` → `a_commander` (`arrondi`, `conditionnement`, `ecartees`) — l’écart est consommé à la première baisse écrite (mouvement qui retire, promesse, mise de côté) ; `ecartees` ne liste que les articles encore dans le besoin | `pas_cette_fois.json`, `aujourdhui_stock.json` | ASTK293 | lot 2 |
+| Demarrage étape 4, Produits : « seuil à définir », seuil proposé | `GET seuils/` (paginé : `page`, `page_size` → `{count,next,previous,results}`) — le seuil et l’état servis sont ceux du moment (profil saisonnier compris) | `seuils_stock.json` | ASTK296 | lot 2 |
 
 ## Les quatre mots
 - **En stock** = `quantite_stock` ; **Promis** = `quantite_reservee` ; **En route** = `quantite_en_route` (commandes ENVOYÉES seulement) ;
@@ -44,6 +44,7 @@ Préfixe : `/api/django/stock/`.
   lieu, chantier), un numéro connu est mis à jour ; posé sur un autre chantier ou reparti chez le fournisseur → 409 qui
   le nomme. Annuler le geste qui l'a inscrit le remet « en stock » au dépôt.
 - 409 `code=chantier_requis` (`gestes/rendre/` sans `installation`) : montrer `chantiers`, puis renvoyer le même corps avec `installation`.
+- 409 sur `bons-commande-fournisseur/<id>/annuler/` : la commande vient d’être annulée par un autre geste (ou une réception vient d’entrer) — recharger la commande, le motif déjà enregistré reste.
 - Une section interdite vaut `null` : dire la phrase du plan, jamais un zéro ni une carte vide.
 - Droits : `stock_magasin` (code neuf ; Magasinier, Technicien responsable, Responsable, Administrateur, Directeur). Le Technicien ne l'a pas :
   il charge et rend SON chantier. Lire `droits` dans `aujourdhui/`, ne pas déduire d'un nom de rôle.

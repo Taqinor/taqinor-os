@@ -183,6 +183,22 @@ class DemarrageTests(TestCase):
         self.assertEqual(MouvementStock.objects.filter(company=self.company).count(), 6)
         self.assertEqual(self.api.get(URL).json()['imports'][0]['annule']['par'], 'Reda')
 
+    def test_annuler_ne_compte_que_les_articles_retires_par_ce_geste(self):
+        fait = self._importer()
+        Produit.objects.filter(pk=self._article('FIX-M10').pk).update(is_archived=True)
+        r = self._annuler(fait['id'])
+        self.assertEqual((r.status_code, r.json()['retires']), (200, 3))
+
+    def test_sans_droit_prix_la_colonne_prix_d_achat_n_est_pas_lue(self):
+        user, api = self._compte(
+            self.company, 'Commercial responsable', ['stock_voir', 'stock_creer', 'stock_magasin'])
+        self.assertFalse(user.can_view_buy_prices)
+        r = self._envoyer(api=api, texte="Nom,SKU,Prix de vente,Prix d'achat,Quantité\nOnd,ND-1,100,abc77.77,5\n")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual((r.json()['import']['ecrits'], r.json()['lignes_a_corriger']), (1, []))
+        self.assertNotIn('77.77', r.content.decode())
+        self.assertEqual(self._article('ND-1').prix_achat, 0)
+
     def test_refuser_s_il_a_servi(self):
         fait = self._importer()
         rail = self._article('STR-R42')

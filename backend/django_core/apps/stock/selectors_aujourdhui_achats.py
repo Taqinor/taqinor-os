@@ -148,7 +148,7 @@ def a_commander(company):
                          for f, articles in sorted(groupes.items(), key=lambda g: (noms[g[0]], g[0]))],
         'sans_fournisseur': sans,
         'bas_mais_en_route': _bas_mais_en_route(company, ids, index, lire),
-        'ecartees': ecartees(company, lire)}
+        'ecartees': ecartees(company, lire, index)}
 
 
 def _ids_proposes(section):

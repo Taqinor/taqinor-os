@@ -889,7 +889,7 @@ class DeuxGestesSimultanesTests(_Gestes, TransactionTestCase):
     def _pendant(self, cible, geste, autre):
         """Joue ``autre`` (seconde connexion) au moment où ``geste`` appelle
         ``cible`` : après sa première lecture de la commande, avant ses verrous."""
-        reel, statuts = getattr(services, cible), []
+        reel, statuts, lances = getattr(services, cible), [], []
 
         def jouer():
             try:
@@ -898,7 +898,8 @@ class DeuxGestesSimultanesTests(_Gestes, TransactionTestCase):
                 connection.close()
 
         def suivie(*args, **kwargs):
-            if not statuts:
+            if not lances:  # une seule fois, même si ``autre`` repasse ici
+                lances.append(True)
                 fil = threading.Thread(target=jouer)
                 fil.start()
                 fil.join(60)
@@ -924,6 +925,14 @@ class DeuxGestesSimultanesTests(_Gestes, TransactionTestCase):
             self.assertIn('Une réception vient d’entrer', reponse.data['detail'])
             bc.refresh_from_db()
             self.assertEqual((bc.statut, self._stock(produit)), (statut, recu))
+
+    def test_la_seconde_annulation_d_une_commande_est_refusee(self):
+        bc, _, _ = self._bcf(10)
+        reponse, autre = self._pendant(
+            'motif_bcf_engage', self._annuler_commande(bc),
+            self._annuler_commande(bc))
+        self.assertEqual((reponse.status_code, autre), (409, [200]), reponse.content)
+        self.assertIn('vient d’être annulée', reponse.data['detail'])
 
     def test_recevoir_une_commande_annulee_entre_temps(self):
         for cible, geste in (

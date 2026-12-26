@@ -19,6 +19,8 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from authentication.models import Company
+from apps.crm.models import Client
+from apps.installations.models import Installation, StockReservation
 from apps.stock.models import (
     BonCommandeFournisseur, ConditionnementProduit, Fournisseur,
     LigneBonCommandeFournisseur, MouvementStock, Produit,
@@ -169,6 +171,23 @@ class ArrondiEtPasCetteFoisTests(TestCase):
         article = self._section()['sans_fournisseur'][0]
         self.assertEqual((article['quantite'], article['arrondi']), (500, None))
 
+    def test_plusieurs_conditionnements_le_moins_de_surplus(self):
+        for stock, seuil, contenances, attendu in (
+                (0, 20, ('10', '25'), (25, 25, 1)),
+                (0, 20, ('7', '3.333'), (21, 7, 3)),
+                (0, 25, ('25', '5'), (25, 25, 1))):
+            Produit.objects.filter(pk=self.cable.pk).update(
+                quantite_stock=stock, seuil_alerte=seuil,
+                quantite_reappro_cible=21 if attendu[0] == 21 else 25)
+            self.cable.conditionnements.all().delete()
+            for contenance in contenances:
+                ConditionnementProduit.objects.create(
+                    company=self.company, produit=self.cable, nom=f'Lot de {contenance}',
+                    facteur=Decimal(contenance))
+            article = self._section()['sans_fournisseur'][0]
+            lot = article['conditionnement']
+            self.assertEqual((article['quantite'], lot['contenance'], lot['nombre']), attendu)
+
     def test_ecartee_relue_puis_revient_a_la_baisse(self):
         resp = self._ecarter()
         self.assertEqual(resp.status_code, 201, resp.content)
@@ -191,6 +210,42 @@ class ArrondiEtPasCetteFoisTests(TestCase):
             company=self.company, produit=self.cable,
             type_mouvement=MouvementStock.TypeMouvement.SORTIE,
             quantite=1, quantite_avant=161, quantite_apres=160, reference='SORTIE-APRES')
+        self.assertEqual(self._section()['total'], 1)
+
+    def _promettre(self, quantite):
+        client = Client.objects.create(company=self.company, nom='Client')
+        chantier = Installation.objects.create(
+            company=self.company, client=client, reference=f'CHT-{quantite}')
+        return StockReservation.objects.create(
+            company=self.company, installation=chantier, produit=self.cable, quantite=quantite)
+
+    def _bouger(self, type_mouvement, quantite, avant, apres):
+        Produit.objects.filter(pk=self.cable.pk).update(quantite_stock=apres)
+        MouvementStock.objects.create(
+            company=self.company, produit=self.cable, type_mouvement=type_mouvement,
+            quantite=quantite, quantite_avant=avant, quantite_apres=apres, reference='SUITE')
+
+    def test_repasse_au_dessus_du_besoin_puis_promis(self):
+        self._ecarter()
+        self._bouger(MouvementStock.TypeMouvement.ENTREE, 600, 160, 760)
+        self.assertEqual(self._section()['ecartees'], [])
+        self._promettre(595)
+        section = self._section()
+        self.assertEqual((section['total'], section['ecartees']), (1, []))
+
+    def test_promesse_levee_ne_ranime_pas_l_ecart(self):
+        self._ecarter()
+        promesse = self._promettre(20)
+        self.assertEqual(self._section()['total'], 1)
+        promesse.active = False
+        promesse.save()
+        section = self._section()
+        self.assertEqual((section['total'], section['ecartees']), (1, []))
+
+    def test_ajustement_a_la_baisse_consomme(self):
+        self._ecarter()
+        self._bouger(MouvementStock.TypeMouvement.AJUSTEMENT, 150, 160, 150)
+        self._bouger(MouvementStock.TypeMouvement.ENTREE, 20, 150, 170)
         self.assertEqual(self._section()['total'], 1)
 
     def test_defaire_rend_la_proposition(self):
