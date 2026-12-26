@@ -819,3 +819,26 @@ class AppelSurExempleTests(SocleExemple):
         faits = [g['cle'] for palier in rep.json()['paliers']
                  for g in palier['gestes'] if g['etat'] == 'fait']
         self.assertIn('noter_appel', faits)
+
+    def test_le_message_de_l_exemple_est_prepare_et_coche_le_geste(self):
+        self.creer()
+        url = f'/api/django/crm/relance-etapes/{self.etape.pk}/'
+        rendu = self.api.get(f'{url}message/').json()
+        self.assertTrue(rendu['message'].strip())
+        self.assertIn(NUMERO.lstrip('+'), rendu['wa_url'])
+        self.assertEqual(self.api.post(f'{url}whatsapp/').status_code, 200)
+        rep = self.api.get('/api/django/onboarding/prise-en-main/moi/')
+        faits = [g['cle'] for palier in rep.json()['paliers']
+                 for g in palier['gestes'] if g['etat'] == 'fait']
+        self.assertIn('envoyer_whatsapp', faits)
+
+    def test_sans_texte_prepare_le_geste_whatsapp_reste_a_faire(self):
+        self.creer()
+        RelanceEtape.objects.filter(pk=self.etape.pk).update(template_cle='')
+        rep = self.api.post(
+            f'/api/django/crm/relance-etapes/{self.etape.pk}/whatsapp/')
+        self.assertEqual(rep.status_code, 200)
+        rep = self.api.get('/api/django/onboarding/prise-en-main/moi/')
+        faits = [g['cle'] for palier in rep.json()['paliers']
+                 for g in palier['gestes'] if g['etat'] == 'fait']
+        self.assertNotIn('envoyer_whatsapp', faits)
