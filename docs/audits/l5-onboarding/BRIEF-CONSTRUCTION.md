@@ -89,3 +89,12 @@ Tout est sous `backend/django_core/apps/onboarding/`.
 9. Base de test locale : Postgres 16 tourne dans le conteneur (paquet pgvector installé). Crée TA base
    (`createdb pem_<lettre>`), ne réutilise pas celles d'une autre lane. Un `migrate` complet prend plus de 25 minutes :
    lance les tests de tes modules avec `--keepdb`, pas un migrate à vide.
+
+## Gardes de CI apprises au premier passage (26/12)
+- Un fichier de test NEUF fait échouer `check_test_placement` sauf s'il est cité sur la tâche cochée : ajoute tes tests
+  à un module de test existant quand il y en a un ; sinon écris dans ton rapport la ligne exacte
+  « Nouveau fichier car : `<chemin>` (<raison>) » pour que l'orchestrateur la porte sur la tâche.
+- Un composant d'écran neuf non monté fait échouer `check_ecrans_atteignables.py` : dis-le dans ton rapport.
+- Toute structure neuve (modèle, route, écran) change l'empreinte de `docs/CODEMAP.md` : ne touche pas à CODEMAP,
+  mais liste dans ton rapport ce que tu as ajouté (une ligne), l'orchestrateur met la carte à jour.
+- Les réponses d'API simulées dans un test front doivent égaler les échantillons du contrat (`check_api_shapes`).
