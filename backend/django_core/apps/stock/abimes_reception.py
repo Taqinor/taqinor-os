@@ -22,6 +22,7 @@ from .models import (
     AbimeReception, BonCommandeFournisseur, DetailReception,
     LigneBonCommandeFournisseur, ReceptionFournisseur, ResteAbandonne,
 )
+from .services_verrous import verrouiller_commande
 
 ANNULATION = 'réception annulée'
 _URL_PHOTO = '/api/django/stock/receptions-fournisseur/{}/photos/{}/fichier/'
@@ -308,6 +309,7 @@ def recaler_statut(bon_commande_id, company):
 @transaction.atomic
 def clore_a_l_annulation(reception, user):
     """Réception annulée : ses abîmés se ferment, leurs abandons disparaissent."""
+    verrouiller_commande(reception.bon_commande_id)
     ResteAbandonne.objects.filter(
         company=reception.company,
         abime__ligne_reception__reception=reception).delete()
@@ -329,6 +331,7 @@ def refuser_facture_sans_bon(reception):
 @transaction.atomic
 def regler(abime, user, attente=None, note=None, clore=False):
     """Change l'attente envers le fournisseur et/ou clôt la réclamation."""
+    verrouiller_commande(abime.ligne_reception.reception.bon_commande_id)
     reception = ReceptionFournisseur.objects.select_for_update().get(
         pk=abime.ligne_reception.reception_id, company=user.company)
     verrou = AbimeReception.objects.select_for_update().get(pk=abime.pk, company=user.company)

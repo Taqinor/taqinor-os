@@ -10,6 +10,7 @@ from django.db import models, transaction
 
 from .erreurs_achats import ConflitEtat, EtatIncompatible, IntrouvableMetier, delta_revalorisation_borne
 from .services_produit import get_or_create_produit
+from .services_verrous import verrouiller_commande, verrouiller_pour_reception
 
 logger = logging.getLogger('stock.audit')
 
@@ -1626,8 +1627,7 @@ def confirm_reception_fournisseur(reception, user):
         # ASTK49 — la réception est relue SOUS verrou et son statut
         # re-contrôlé DANS la transaction : une 2e confirmation sur une
         # instance périmée (double clic) n'ajoute rien (patron AUD217).
-        verrou = (ReceptionFournisseur.objects.select_for_update()
-                  .get(pk=reception.pk))
+        verrou = verrouiller_pour_reception(reception)
         if verrou.statut != ReceptionFournisseur.Statut.BROUILLON:
             raise EtatIncompatible(
                 'Seule une réception en brouillon peut être confirmée '
@@ -1909,8 +1909,7 @@ def annuler_reception_confirmee(reception, user):
     with transaction.atomic():
         # ASTK49 — statut relu SOUS verrou : une 2e annulation sur une
         # instance périmée ne contre-passe pas une seconde fois.
-        verrou = (ReceptionFournisseur.objects.select_for_update()
-                  .get(pk=reception.pk))
+        verrou = verrouiller_pour_reception(reception)
         if verrou.statut != ReceptionFournisseur.Statut.CONFIRME:
             raise ValueError(
                 'Seule une réception confirmée peut être annulée par '
@@ -4110,13 +4109,12 @@ def facturer_reception(company, user, reception):
     """
     from decimal import Decimal
     from django.db import transaction
-    from .models import FactureFournisseur, ReceptionFournisseur
+    from .models import FactureFournisseur
 
     with transaction.atomic():
         # ERR-ASTK53 — statut et « déjà facturée » relus SOUS verrou : deux
         # « Facturer » concurrents ne créent jamais deux factures.
-        reception = ReceptionFournisseur.objects.select_for_update().get(
-            pk=reception.pk)
+        reception = verrouiller_pour_reception(reception)
         if reception.statut != 'confirme':
             raise EtatIncompatible("Seule une réception confirmée peut être facturée.")
 
@@ -6392,6 +6390,7 @@ def annuler_receptions_brouillon_bcf(bc, user=None):
     today = timezone.now().date()
     count = 0
     with transaction.atomic():  # AAPV11 — brouillons relus sous verrou
+        verrouiller_commande(bc.pk)
         receptions = list(bc.receptions.select_for_update().filter(
             statut=ReceptionFournisseur.Statut.BROUILLON))
     for reception in receptions:

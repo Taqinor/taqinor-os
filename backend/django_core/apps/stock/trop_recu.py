@@ -33,6 +33,7 @@ from .utils.params import ID_MAX
 from .serializers import (
     LigneReceptionFournisseurSerializer, ReceptionFournisseurSerializer,
 )
+from .services_verrous import verrouiller_commande
 
 GARDER = 'garder'
 RENDRE = 'rendre'
@@ -141,6 +142,7 @@ class ReceptionAvecTropRecuSerializer(ReceptionFournisseurSerializer):
         autres = validated_data.pop('autres', [])
         lignes = validated_data['lignes']
         with transaction.atomic():
+            verrouiller_commande(validated_data['bon_commande'].pk)
             reception = super().create(validated_data)
             autres = valider_autres(reception.company, reception.bon_commande, autres)
             poser_abimes_brouillon(reception, lignes, numero_bon)
@@ -157,6 +159,7 @@ class ReceptionAvecTropRecuSerializer(ReceptionFournisseurSerializer):
         if bon is not None and bon.pk != reception.bon_commande_id:
             raise ConflitEtat('Le bon de commande d’une réception ne change pas.')
         with transaction.atomic():
+            verrouiller_commande(reception.bon_commande_id)
             verrouiller_brouillon(reception, lu_le)
             reception = super().update(reception, validated_data)
             remplacer_contenu(reception, lignes, autres, numero_bon,
@@ -243,6 +246,8 @@ def trancher(point, decision, user):
     if decision not in (GARDER, RENDRE):
         raise serializers.ValidationError({'decision': 'Choisissez « garder » ou « rendre ».'})
     with transaction.atomic():
+        if point.reception_id:
+            verrouiller_commande(point.reception.bon_commande_id)
         reception = (ReceptionFournisseur.objects.select_for_update()
                      .filter(pk=point.reception_id, company=user.company).first())
         verrou = PointAVerifier.objects.select_for_update().get(

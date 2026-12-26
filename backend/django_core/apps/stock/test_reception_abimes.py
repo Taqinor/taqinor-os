@@ -7,17 +7,20 @@ Run :
 import io
 import itertools
 import json
+import threading
 from decimal import Decimal
 from pathlib import Path
 from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
+from django.db import connection
+from django.test import TestCase, TransactionTestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.roles.models import Role
+from apps.stock import abimes_reception, services, trop_recu
 from apps.stock.models import (
     AbimeReception, BonCommandeFournisseur, FactureFournisseur, Fournisseur,
     MouvementStock, PointAVerifier, Produit, ReceptionFournisseur, ResteAbandonne,
@@ -60,7 +63,9 @@ class _Depot:
         self.objets.pop(Key, None)
 
 
-class ReceptionAbimesTests(TestCase):
+class _Gestes:
+    """Une société, ses droits et les gestes de la réception par l'API."""
+
     def setUp(self):
         self.depot = _Depot()
         for cible, valeur in (('get_minio_client', lambda: self.depot),
@@ -141,6 +146,19 @@ class ReceptionAbimesTests(TestCase):
         return (api or self.api).post(
             f'{BASE}/abimes-reception/{abime_id}/regler/', corps, format='json')
 
+    def _corriger(self, reception_id, corps, cle=None, api=None):
+        entetes = {'HTTP_IDEMPOTENCY_KEY': cle} if cle else {}
+        return (api or self.api).patch(
+            f'{BASE}/receptions-fournisseur/{reception_id}/', corps,
+            format='json', **entetes)
+
+    def _article(self, company, nom='Disjoncteur AC 32 A'):
+        return Produit.objects.create(
+            company=company, nom=nom, sku=f'AB-{next(_seq)}', prix_vente=Decimal('90'),
+            prix_achat=Decimal('45'), quantite_stock=0)
+
+
+class ReceptionAbimesTests(_Gestes, TestCase):
     def test_abime_n_entre_pas(self):
         bc, ligne, produit = self._bcf()
         corps = dict(numero_bon='BL-88213', abimes=self._abimes(
@@ -253,12 +271,6 @@ class ReceptionAbimesTests(TestCase):
         fige = self.api.patch(f'{url}/', {'lignes': [saisie]}, format='json')
         self.assertEqual(fige.status_code, 409, fige.content)
 
-    def _corriger(self, reception_id, corps, cle=None, api=None):
-        entetes = {'HTTP_IDEMPOTENCY_KEY': cle} if cle else {}
-        return (api or self.api).patch(
-            f'{BASE}/receptions-fournisseur/{reception_id}/', corps,
-            format='json', **entetes)
-
     def test_corriger_un_brouillon_puis_recevoir(self):
         bc, ligne, produit = self._bcf(quantite=72)
         brouillon = self._brouillon(bc, ligne, 70, abimes=self._abimes(2)).data
@@ -299,11 +311,6 @@ class ReceptionAbimesTests(TestCase):
         self.assertEqual(self._stock(produit), 71)
         annule = self._corriger(rid, {'note': 'x'})
         self.assertEqual(annule.status_code, 409, annule.content)
-
-    def _article(self, company, nom='Disjoncteur AC 32 A'):
-        return Produit.objects.create(
-            company=company, nom=nom, sku=f'AB-{next(_seq)}', prix_vente=Decimal('90'),
-            prix_achat=Decimal('45'), quantite_stock=0)
 
     def test_autre_chose_est_arrive(self):
         bc, ligne, produit = self._bcf(quantite=10)
@@ -454,3 +461,92 @@ class ReceptionAbimesTests(TestCase):
             lignes = donnees['results'] if isinstance(donnees, dict) else donnees
             self.assertEqual(len(lignes), attendu, filtre)
         self.assertEqual(self.api.get(f'{url}?statut=envoye,perdu').status_code, 400)
+
+
+class DeuxGestesSimultanesTests(_Gestes, TransactionTestCase):
+    """Deux personnes sur la même commande, deux connexions : jamais un
+    interblocage (500), et le stock ne compte que ce qui a été reçu."""
+
+    def _neuf(self):
+        api = APIClient(raise_request_exception=False)
+        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.user)}')
+        return api
+
+    def _croiser(self, premier, second):
+        """``premier`` s'arrête avant de relire la commande, ``second`` avant de
+        verrouiller sa ligne : l'instant où l'ordre des verrous compte."""
+        rendez_vous, vus, statuts = threading.Barrier(2), set(), {}
+
+        def arreter(qui, fonction):
+            def suivie(*args, **kwargs):
+                nom = threading.current_thread().name
+                if nom == qui and nom not in vus:
+                    vus.add(nom)
+                    try:
+                        rendez_vous.wait(1)
+                    except threading.BrokenBarrierError:
+                        pass  # l'autre attend déjà son tour : c'est voulu
+                return fonction(*args, **kwargs)
+            return suivie
+
+        def jouer(geste):
+            try:
+                statuts[threading.current_thread().name] = geste().status_code
+            finally:
+                connection.close()
+
+        fils = [threading.Thread(target=jouer, args=(geste,), name=nom)
+                for nom, geste in (('premier', premier), ('second', second))]
+        with mock.patch.object(abimes_reception, 'recaler_statut', arreter(
+                'premier', abimes_reception.recaler_statut)), \
+             mock.patch.object(trop_recu, 'enregistrer_confirmation', arreter(
+                 'premier', trop_recu.enregistrer_confirmation)), \
+             mock.patch.object(services, '_garde_annulation_reception_entiere', arreter(
+                 'premier', services._garde_annulation_reception_entiere)), \
+             mock.patch.object(services, '_verrouiller_ligne_bcf', arreter(
+                 'second', services._verrouiller_ligne_bcf)):
+            for fil in fils:
+                fil.start()
+            for fil in fils:
+                fil.join(60)
+        return [statuts.get('premier'), statuts.get('second')]
+
+    def _recevoir_a_la_place(self, bc, ligne, bons, brouillon):
+        api = self._neuf()
+        return lambda: api.post(
+            f'{BASE}/bons-commande-fournisseur/{bc.id}/recevoir/',
+            {'receptions': [{'ligne': ligne.id, 'quantite': bons}], 'brouillon': brouillon},
+            format='json')
+
+    def _action(self, reception_id, action):
+        api = self._neuf()
+        return lambda: api.post(
+            f'{BASE}/receptions-fournisseur/{reception_id}/{action}/', {}, format='json')
+
+    def test_confirmer_un_brouillon_pendant_une_reception(self):
+        bc, ligne, produit = self._bcf(10)
+        un = self._brouillon(bc, ligne, 3).data['id']
+        deux = self._brouillon(bc, ligne, 4).data['id']
+        self.assertEqual(self._croiser(
+            self._action(deux, 'confirmer'),
+            self._recevoir_a_la_place(bc, ligne, 3, un)), [200, 200])
+        self.assertEqual((self._stock(produit), self._en_route(produit)), (7, 3))
+
+    def test_annuler_une_reception_pendant_une_autre(self):
+        bc, ligne, produit = self._bcf(10)
+        recue = self._recevoir(bc, ligne, 4).data['reception']['id']
+        brouillon = self._brouillon(bc, ligne, 3).data['id']
+        self.assertEqual(self._croiser(
+            self._action(recue, 'annuler'),
+            self._recevoir_a_la_place(bc, ligne, 3, brouillon)), [200, 200])
+        self.assertEqual((self._stock(produit), self._en_route(produit)), (3, 7))
+
+    def test_regler_un_abime_pendant_une_reception(self):
+        bc, ligne, produit = self._bcf(10)
+        abime = self._recevoir(bc, ligne, 3, abimes=self._abimes()).data['abimes'][0]['id']
+        brouillon = self._brouillon(bc, ligne, 3).data['id']
+        api = self._neuf()
+        self.assertEqual(self._croiser(
+            lambda: self._regler(abime, {'attente': 'avoir'}, api=api),
+            self._recevoir_a_la_place(bc, ligne, 3, brouillon)), [200, 200])
+        self.assertEqual((self._stock(produit), self._en_route(produit)), (6, 2))

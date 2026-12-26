@@ -21,6 +21,7 @@ from core.viewsets import CompanyScopedModelViewSet
 from apps.ventes.utils.references import create_with_reference
 from ..models import Fournisseur, BonCommandeFournisseur, ReceptionFournisseur
 from ..serializers import FactureFournisseurSerializer
+from ..services_verrous import verrouiller_commande
 from ..models_envois import EnvoiCommande
 from ..abimes_reception import enregistrer_a_la_reception
 from ..trop_recu import (
@@ -852,6 +853,8 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
         today = timezone.now().date()
         try:
             with transaction.atomic():
+                verrouiller_commande(bc.pk)
+
                 def _creer(reference):
                     return ReceptionFournisseur.objects.create(
                         company=bc.company, reference=reference,
