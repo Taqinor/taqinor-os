@@ -2,14 +2,20 @@
 """Contrôle local d'une ou plusieurs branches, sans modèle : un script lent, un résumé court.
 
 POURQUOI. Mesure du 22 au 25/12/2026 sur la campagne calepinage L5 : lancer, attendre et relire
-tests et gardes coûtait 27 % des tokens. Ici une lane pousse et s'arrête ; ce script juge la
+tests et gardes coûtait 27 % des tokens. Ici une lane pousse et s'arrête ; ce script examine la
 branche et rend un résumé de 10 lignes au plus, le détail restant dans des fichiers.
+
+LA CI D'ABORD (Reda, 25/12/2026). La branche est poussée et sa PR ouverte AVANT ce contrôle, qui tourne
+en parallèle et n'est jamais une condition pour pousser, assembler ou fusionner : la CI répond en
+40 minutes environ, un contrôle avec les tests Django a dépassé 3 heures sur une seule branche.
 
 Usage :
     python scripts/controle_branche.py <branche> [<branche> ...] [--base origin/main]
     python scripts/controle_branche.py --file <branche> <branche> ...   (même chose, dit autrement)
     python scripts/controle_branche.py --etat                           (lit la file, n'attend pas)
-Options : --sans-fetch (référence déjà ici), --sans-django, --complet (toutes les suites d'écran),
+Options : --minutes N (arrêt au bout de N minutes par branche, défaut 15 ; 0 : sans limite),
+--avec-django (joue aussi les tests Django, des heures, sans limite de temps sauf --minutes),
+--sans-django (rien du serveur), --sans-fetch (référence déjà ici), --complet (toutes les suites d'écran),
 --jobs N (gardes simultanées, défaut 2), --resultats DOSSIER (défaut : dossier temporaire).
 Codes : 0 vert, 1 rouge, 2 non jugé (une panne n'est jamais un vert).
 
@@ -19,12 +25,15 @@ vivent à côté du dépôt principal (`../taqinor-controle/`). Un programme mor
 CE QUI EST JOUÉ, dans cette copie dédiée (jamais celle d'un agent), selon les fichiers changés :
   * les gardes de `scripts/ci_guards.py` (flake8, lint-imports, forme, placement, CODEMAP…) ; les
     tests DES outils ne sont joués que si la branche touche, hors produit, un fichier qu'ils nomment ;
+  * côté serveur : migrations manquantes, schéma OpenAPI, empreinte du rendu ;
   * eslint des fichiers changés ; vitest lié aux fichiers changés, plus les tests qui citent un fichier
     changé par son nom ; dès qu'un fichier de `frontend/` change, même un .css, TOUS les tests de logique
     pure du job `frontend-static` (`node --test "src/**/*.test.mjs"`). La copie est un commit propre :
     « SPL280 (c) css_golden --base HEAD », rouge sur un arbre non commité, n'y donne pas de faux rouge ;
-  * côté serveur : migrations manquantes, schéma OpenAPI, empreinte du rendu, puis les tests Django
-    changés ou qui nomment un module changé — SANS Docker, sur SQLite en mémoire.
+  * avec --avec-django seulement : les tests Django changés ou qui nomment un module changé — SANS
+    Docker, sur SQLite en mémoire.
+Au bout du temps donné, la commande en cours est arrêtée : les rouges déjà vus sont rendus, le reste est
+dit NON JUGÉ. Le dernier cinquième du temps est gardé pour comparer ces rouges à la base.
 Tout rouge est comparé PAR NOM à la base commune ; les verdicts de la base sont gardés par commit.
 
 LIMITES. SQLite n'est pas PostgreSQL et WeasyPrint peut manquer : un test qui en dépend est rouge
@@ -64,6 +73,7 @@ CAS_NODE = re.compile(r'<testcase name="([^"]*)"[^<]*? file="([^"]*)" failure="(
 MAX_FICHIERS = 150  # au-delà, la ligne de commande Windows devient trop longue
 MAX_CITATIONS = 60  # un module nommé par plus de tests (« services », « devis »…) ferait tout jouer
 DELAI_GARDE, DELAI_SUITE = 900, 7200
+MINUTES = 15  # par branche : au-delà, la CI a répondu ou va répondre
 VERT, ROUGE, NON_JUGE = 'vert', 'rouge', 'non jugé'
 # Un contrôle modifié ne relit pas les rouges de base d'avant : ils pouvaient venir de ses propres réglages.
 VERSION = hashlib.sha256(Path(__file__).read_bytes().replace(b'\r', b'')).hexdigest()[:8]
@@ -130,6 +140,12 @@ class NonJuge(Exception):
     """Le contrôle n'a pas pu avoir lieu : ni vert ni rouge."""
 
 
+class Echeance:
+    """L'heure (time.monotonic) où toute commande s'arrête ; None : pas de limite."""
+
+    fin = None
+
+
 # ── Outils ───────────────────────────────────────────────────────────────────
 
 def lancer(commande, dossier, journal, delai, shell=False, ajouts=None):
@@ -137,6 +153,10 @@ def lancer(commande, dossier, journal, delai, shell=False, ajouts=None):
     env = dict(os.environ, PYTHONIOENCODING='utf-8', PYTHONUTF8='1', CI='1', TZ='UTC', **(ajouts or {}))
     env['PATH'] = os.pathsep.join([os.path.dirname(sys.executable), sysconfig.get_path('scripts'),
                                    env.get('PATH', '')])
+    if Echeance.fin is not None:
+        delai = min(delai, Echeance.fin - time.monotonic())
+        if delai <= 0:
+            raise NonJuge('temps écoulé, laissé à la CI')
     with open(journal, 'ab') as sortie:
         sortie.write(f'$ {commande}   (dans {dossier})\n'.encode('utf-8'))
         sortie.flush()
@@ -146,7 +166,9 @@ def lancer(commande, dossier, journal, delai, shell=False, ajouts=None):
                 return proc.wait(timeout=delai)
             except subprocess.TimeoutExpired:
                 arreter(proc)
-                raise NonJuge(f'délai de {delai // 60} min dépassé') from None
+                if Echeance.fin is not None and time.monotonic() >= Echeance.fin:
+                    raise NonJuge('temps écoulé, laissé à la CI') from None
+                raise NonJuge(f'délai de {delai // 60:.0f} min dépassé') from None
 
 
 def arreter(proc):
@@ -610,6 +632,14 @@ def jouer(controle, changes, options, seulement=None):
     non_juges += rates
     joue.append(f'{len(gardes)} gardes')
 
+    # Avant les suites d'écran, bien plus longues : la limite de temps les couperait toujours.
+    serveur = any(c.startswith('backend/django_core/') for c in changes) and not options.sans_django
+    if serveur and (seulement is None or seulement['serveur']):
+        resultat = tenter(controle.serveur_statique)
+        if resultat:
+            rouges['serveur'], rates = resultat
+            non_juges += rates
+
     for ecran in ECRANS:
         propres = [c[len(ecran) + 1:] for c in changes if c.startswith(ecran + '/') and c.endswith(SOURCES_ECRAN)
                    and (controle.copie / c).exists()]
@@ -626,13 +656,9 @@ def jouer(controle, changes, options, seulement=None):
         tenter(lambda ecran=ecran, propres=propres, citant=citant, entier=entier: joue.append(
             jouer_ecran(controle, ecran, propres, citant, entier, seulement is not None, rouges, tenter)))
 
-    serveur = any(c.startswith('backend/django_core/') for c in changes)
-    if serveur and not options.sans_django:
-        if seulement is None or seulement['serveur']:
-            resultat = tenter(controle.serveur_statique)
-            if resultat:
-                rouges['serveur'], rates = resultat
-                non_juges += rates
+    if serveur and not options.avec_django:
+        joue.append('tests Django laissés à la CI')
+    elif serveur:
         partages = []
         if seulement is None:
             modules, partages = controle.modules_django(changes)
@@ -700,8 +726,12 @@ def controler(copie, tete, options, sorties, principal, outils):
     if not changes:
         raise NonJuge(f'aucun changement par rapport à {options.base} (déjà fusionnée ?) : donner --base')
     controle = Controle(copie, sorties, principal, outils, options.jobs, options.base)
+    minutes = options.minutes if options.minutes is not None else 0 if options.avec_django else MINUTES
+    fin = time.monotonic() + minutes * 60
+    Echeance.fin = fin - minutes * 12 if minutes else None  # un cinquième gardé pour la comparaison
     rouges, non_juges, joue = jouer(controle, changes, options)
-    seulement, deja = a_rejouer(rouges), set()
+    Echeance.fin = fin if minutes else None
+    seulement, deja, compares = a_rejouer(rouges), set(), True
     if any(seulement.values()):
         placer(copie, ancetre)
         base = Controle(copie, sorties / 'base', principal, outils, options.jobs, options.base)
@@ -709,6 +739,7 @@ def controler(copie, tete, options, sorties, principal, outils):
         cache = outils / 'bases' / f'{ancetre}-{VERSION}.json'
         deja, rates = rouges_de_la_base(base, seulement, options, changes, cache)
         non_juges += rates
+        compares = not rates
     neufs = {f: {n: m for n, m in noms.items() if n not in deja} for f, noms in rouges.items()}
     placer(copie, tete)
     neufs, instables, rates = ecarter_instables(
@@ -720,8 +751,9 @@ def controler(copie, tete, options, sorties, principal, outils):
     gardes = [f'{n} — {m}' for f in ('gardes', 'serveur') for n, m in neufs.get(f, {}).items()]
     tests = [f'{n} — {m}' for f, noms in neufs.items() if f not in ('gardes', 'serveur') for n, m in noms.items()]
     lignes = [f'Joué : {len(changes)} fichiers changés, {joue}.']
-    for titre, noms, limite in ((f'Gardes rouges ({len(gardes)})', gardes, 4),
-                                (f'Tests rouges NOUVEAUX ({len(tests)})', tests, 5),
+    reserve = '' if compares else ', PAS TOUS COMPARÉS à la base'
+    for titre, noms, limite in ((f'Gardes rouges ({len(gardes)}){reserve}', gardes, 4),
+                                (f'Tests rouges NOUVEAUX ({len(tests)}){reserve}', tests, 5),
                                 (f'Rouges aussi sur la base, non départagés ici ({len(anciens)})', anciens, 2),
                                 (f"DÉPENDENT DE L'ORDRE ou des numéros de fiche, à corriger ({len(ordre)})", ordre, 3),
                                 (f'INSTABLES, rouges puis verts rejoués seuls ({len(instables)})', instables, 3),
@@ -730,7 +762,7 @@ def controler(copie, tete, options, sorties, principal, outils):
             lignes.append(f'{titre} : {abreger(noms, limite)}')
     detail = [f'NOUVEAU  {n}' for n in gardes + tests] + [f'base     {n}' for n in anciens] + [
         f'ordre    {n}' for n in ordre] + [f'instable {n}' for n in instables] + [f'non jugé {n}' for n in non_juges]
-    return ROUGE if gardes or tests or ordre else NON_JUGE if non_juges else VERT, lignes, detail
+    return ROUGE if compares and (gardes or tests or ordre) else NON_JUGE if non_juges else VERT, lignes, detail
 
 
 def traiter(branche, options, outils, resultats, principal):
@@ -751,6 +783,7 @@ def traiter(branche, options, outils, resultats, principal):
     except Exception as erreur:  # noqa: BLE001 — toute panne du contrôle est dite, jamais un vert
         etat, lignes = NON_JUGE, [f'Contrôle impossible : {type(erreur).__name__} : {str(erreur)[:300]}']
     finally:
+        Echeance.fin = None
         with contextlib.suppress(OSError):
             retirer_liens(copie)
     minutes = round((time.monotonic() - debut) / 60)
@@ -766,7 +799,10 @@ def options_communes(analyseur):
     analyseur.add_argument('--jobs', type=int, default=2, help='gardes simultanées')
     analyseur.add_argument('--complet', action='store_true', help='toutes les suites vitest')
     analyseur.add_argument('--sans-fetch', action='store_true', help='référence ou commit déjà présent ici')
-    analyseur.add_argument('--sans-django', action='store_true')
+    serveur = analyseur.add_mutually_exclusive_group()
+    serveur.add_argument('--avec-django', action='store_true', help='tests Django aussi : des heures')
+    serveur.add_argument('--sans-django', action='store_true', help='rien du serveur')
+    analyseur.add_argument('--minutes', type=int, help=f'arrêt par branche (défaut {MINUTES}, 0 : sans limite)')
     analyseur.add_argument('--resultats', type=Path, default=Path(tempfile.gettempdir()) / 'taqinor-controle')
 
 
