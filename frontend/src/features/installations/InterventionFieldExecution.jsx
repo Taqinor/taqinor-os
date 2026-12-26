@@ -59,7 +59,9 @@ import { phraseEquipements, phraseTicketsSav } from './fiche/phrases'
 import { brouillonDuMot, etatJournee, finDeJourneeLe } from './terrain/etatJournee'
 import { garderDepuisImage, lireVignette } from './terrain/vignettes'
 import { lireAvecCopie, lirePhotos, lireSecurite } from './terrain/copieTerrain'
-import { arretAvecSaisies, direRefus, lireCoches, pointsAvecCoches, renvoyerRefus, useSaisiesEnAttente } from './terrain/saisiesEnAttente'
+import {
+  arretAvecSaisies, direRefus, lireCoches, pointsAvecCoches, renvoyerRefus, useSaisiesEnAttente, useArretAvecHeures, oublierSaisie,
+} from './terrain/saisiesEnAttente'
 import { phraseDuRefus, raisonEchec } from './terrain/raisonEchec'
 import PastilleEnvoi from './terrain/PastilleEnvoi'
 import { ecritureOuverte } from './ecritures'
@@ -553,10 +555,11 @@ function GesteHeure({ fait, icone: Icone, premier, refaire, ...bouton }) {
   return <Button size="sm" variant="outline" {...bouton}><Signe className="size-4" aria-hidden="true" /> {fait ? refaire : premier}</Button>
 }
 // Départ et arrivée relèvent la position : route ouverte mais notice pas encore acceptée, la phrase dit où l'accepter.
-function GestesTrajet({ intervention, busy, onDepart, onArrivee, onRetour }) {
+function GestesTrajet({ intervention, aEnvoyer, busy, onDepart, onArrivee, onRetour }) {
   const { depart_depot_le: depart, arrivee_site_le: arrivee, retour_depot_le: retour } = intervention
-  const departOuvert = ecritureOuverte(intervention, 'depart_depot')
-  const arriveeOuverte = ecritureOuverte(intervention, 'checkin')
+  // Un geste gardé sur le téléphone ne se repropose pas avant d'être parti : il serait noté deux fois.
+  const departOuvert = !aEnvoyer.has('depart_depot_le') && ecritureOuverte(intervention, 'depart_depot')
+  const arriveeOuverte = !aEnvoyer.has('arrivee_site_le') && ecritureOuverte(intervention, 'checkin')
   const position = ecritureOuverte(intervention, 'position')
   return (
     <>
@@ -573,7 +576,7 @@ function GestesTrajet({ intervention, busy, onDepart, onArrivee, onRetour }) {
           <GesteHeure fait={arrivee} icone={Navigation} premier="Check-in (arrivée)" refaire="Changer l’heure d’arrivée"
             variant={arrivee ? 'outline' : undefined} data-aide="geste-pointer-arrivee" onClick={onArrivee} disabled={busy} />
         )}
-        {ecritureOuverte(intervention, 'retour') && (
+        {!aEnvoyer.has('retour_depot_le') && ecritureOuverte(intervention, 'retour') && (
           <GesteHeure fait={retour} icone={Truck} premier="Retour dépôt" refaire="Changer l’heure du retour dépôt"
             onClick={onRetour} disabled={busy} />
         )}
@@ -581,8 +584,9 @@ function GestesTrajet({ intervention, busy, onDepart, onArrivee, onRetour }) {
     </>
   )
 }
-export function TrajetPanel({ intervention, onChanged }) {
-  const id = intervention.id
+export function TrajetPanel({ intervention: servi, onChanged }) {
+  const id = servi.id
+  const { la: intervention, aEnvoyer } = useArretAvecHeures(servi, useSaisiesEnAttente().ops)
   const [busy, setBusy] = useState(false)
   const confirmer = useConfirm()
 
@@ -594,6 +598,7 @@ export function TrajetPanel({ intervention, onChanged }) {
     const enFile = async () => (await fieldOutbox.pending()).find((o) => o.client_op_id === cle)
     const annuler = async () => {
       if (!(await enFile())) { toast.error('Trop tard pour annuler : l’heure est déjà envoyée. Prévenez votre responsable.'); return }
+      oublierSaisie(cle)
       await fieldOutbox.discard(cle)
       notifyOfflineOutboxChange()
     }
@@ -716,16 +721,17 @@ export function TrajetPanel({ intervention, onChanged }) {
           {intervention.acces_instructions && <span>{intervention.acces_instructions}</span>}
         </div>
       )}
-      <Row label="Départ dépôt" value={quand(intervention.depart_depot_le)} />
-      <Row label="Arrivée sur site" value={quand(intervention.arrivee_site_le)} />
-      <Row label="Retour dépôt" value={quand(intervention.retour_depot_le)} />
+      {[['Départ dépôt', 'depart_depot_le'], ['Arrivée sur site', 'arrivee_site_le'], ['Retour dépôt', 'retour_depot_le']]
+        .map(([label, champ]) => (
+          <Row key={champ} label={label}
+            value={`${quand(intervention[champ])}${aEnvoyer.has(champ) ? ' · fait — à envoyer' : ''}`} />))}
       {dist != null && (
         <div className="flex items-center gap-1.5 rounded border border-border p-2">
           <MapPin className="size-4 text-primary" aria-hidden="true" />
           <span>Distance au chantier : <b>{dist} km</b></span>
         </div>
       )}
-      <GestesTrajet intervention={intervention} busy={busy}
+      <GestesTrajet intervention={intervention} aEnvoyer={aEnvoyer} busy={busy}
         onDepart={stampDepart} onArrivee={checkin} onRetour={stampRetour} />
     </div>
   )
@@ -1465,6 +1471,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const secoursDe = (cle) => imagesLocales[prisesIci[cle]] ?? undefined
   // Les comptes affichés comprennent ce qui attend encore sur le téléphone.
   const affiche = arretAvecSaisies(stop, saisies)
+  const { la, aEnvoyer } = useArretAvecHeures(stop, saisies.ops)
 
   const prendre = (slot) => { cible.current = slot?.cle; fileRef.current?.click() }
   const onFile = async (e) => {
@@ -1507,7 +1514,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
     setItems((l) => pointsAvecCoches(l, prises)); recharger()
   }
 
-  const arrivee = heureDe(stop.arrivee_site_le)
+  const arrivee = heureDe(la.arrivee_site_le)
   const consignes = safety?.items ?? []
   const courant = !arrivee ? 0 : !safety?.signe ? 1 : 2
   const enLecture = !!arrivee && !securiteLue
@@ -1527,7 +1534,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const dicteeOuverte = ecritureOuverte(stop, 'ajouter_memo')
   const se = affiche.series
   const valeurs = [
-    [arrivee, stop.arrivee_gps_lat != null
+    [arrivee, aEnvoyer.has('arrivee_site_le') ? 'Fait — à envoyer au retour du réseau' : stop.arrivee_gps_lat != null
       ? 'Position enregistrée une fois, à l\'arrivée' : 'Arrivée déclarée, sans position'],
     [safety ? `${consignes.filter((c) => c.coche).length} sur ${consignes.length}` : 'à renseigner',
       nomsCourts(consignes)],
@@ -1545,13 +1552,13 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const rouvrir = (onglet) => (onglet === 'trajet' ? setVolet('trajet') : setDetail(onglet))
   // lot 3 (ACHT1521, R5-3) — la journée terminée (retour au dépôt noté) : le
   // temps 4 ne dit plus « à venir », il dit l'heure du retour.
-  const retourLe = heureDe(stop.retour_depot_le)
+  const retourLe = heureDe(la.retour_depot_le)
   // Rejeu P4-1 (défaut 8) — journée FINIE (même règle que Fin de journée) : plus
   // aucun geste de travail. Les cinq temps se relisent avec ce qui a été fait et
   // ce qui ne l'a pas été (« non signée »), et s'ouvrent encore pour corriger.
   // Un retour noté sans « Terminée » (dernier jour) garde ses gestes : on revient
   // ici pour compléter.
-  const journeeFinie = etatJournee(stop) === 'finie'
+  const journeeFinie = etatJournee(la) === 'finie'
   const bilan = journeeFinie ? [
     { fait: !!arrivee, valeur: arrivee ?? 'non déclarée' },
     { fait: !!safety?.signe, valeur: !safety ? 'à renseigner' : safety.signe ? valeurs[1][0] : 'non signée' },

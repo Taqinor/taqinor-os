@@ -14,10 +14,12 @@ Run :
     python manage.py test apps.installations.tests_field_sync -v2
 """
 import itertools
+from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -25,7 +27,7 @@ from apps.crm.models import Client, Lead
 from apps.ventes.models import Devis, LigneDevis
 from apps.stock.models import Produit
 from apps.installations.models import (
-    ComponentSerial, FieldOp, Intervention, Reserve,
+    ComponentSerial, FieldOp, Intervention, InterventionActivity, Reserve,
 )
 from apps.installations.services import create_installation_from_devis
 from apps.installations import field_sync
@@ -342,6 +344,26 @@ class CheckinStatutSurSiteTests(FieldSyncBaseTest):
         res2 = self._checkin('ck-1')
         self.assertEqual(res2['status'], 'replayed', res2)
         self.assertEqual(self.iv.statut, Intervention.Statut.SUR_SITE)
+
+    def test_arrivee_hors_reseau_envoyee_deux_fois_notee_une_fois(self):
+        """B08 — l'op gardée sur le téléphone garde l'heure de l'appui ; son
+        renvoi (réponse perdue) n'écrit ni une 2e heure ni une 2e note."""
+        appui = timezone.now() - timedelta(hours=2)
+        # Intervention planifiée la veille : une heure d'appui antérieure à sa
+        # création serait tenue pour une horloge fausse (ACHT130).
+        Intervention.objects.filter(pk=self.iv.pk).update(
+            date_creation=appui - timedelta(days=1))
+        op = {'client_op_id': 'ck-hl', 'op_type': 'intervention.checkin',
+              'client_ts': appui.isoformat(),
+              'payload': {'intervention': self.iv.id}}
+        statuts = [self.api.post(SYNC_URL, {'ops': [op]}, format='json')
+                   .data['results'][0]['status'] for _ in range(2)]
+        self.assertEqual(statuts, ['applied', 'replayed'])
+        self.iv.refresh_from_db()
+        self.assertEqual(self.iv.arrivee_site_le, appui)
+        self.assertEqual(InterventionActivity.objects.filter(
+            intervention=self.iv,
+            body__startswith='Arrivée sur site enregistrée').count(), 1)
 
     def test_jamais_de_recul(self):
         self._statut(Intervention.Statut.TERMINEE)

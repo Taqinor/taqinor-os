@@ -192,6 +192,66 @@ describe('Réseau tombé, puis revenu', () => {
     })
   })
 
+  describe('Pointer l’arrivée sans réseau (B08)', () => {
+    const AVANT = { ...ARRET, arrivee_site_le: null, retour_depot_le: null, statut: 'en_route' }
+    const applique = async (ops) => ({ data: { results: ops.map((o) => ({ client_op_id: o.client_op_id, status: 'applied' })) } })
+    const pointer = async () => {
+      api.getMaTournee.mockResolvedValue({ data: { stops: [AVANT] } })
+      api.getSafety.mockResolvedValue({ data: { signe: false, items: [{ cle: 'epi', libelle: 'EPI portés', coche: false }] } })
+      const vue = page()
+      const bouton = await screen.findByRole('button', { name: 'Check-in (arrivée)' })
+      await waitFor(async () => expect(await readCache.get('securite', 77)).toBeTruthy())
+      coupure()
+      await userEvent.click(bouton)
+      return vue
+    }
+
+    it('l’arrivée se lit « à envoyer », ne se refait pas, et la sécurité s’ouvre', async () => {
+      const { container } = await pointer()
+      await waitFor(() => expect(container.querySelector('.ch-toit__courante')).toHaveAttribute('data-etape', 'Sécurité'))
+      expect(screen.queryByRole('button', { name: /Check-in|heure d’arrivée/ })).not.toBeInTheDocument()
+      const arrivee = container.querySelector('[data-etape="Arrivée"]')
+      expect(arrivee).toHaveAttribute('data-etat', 'fait')
+      expect(arrivee).toHaveTextContent(/\d{2}:\d{2}/)
+      expect(arrivee).toHaveTextContent('Fait — à envoyer')
+      expect(await screen.findByRole('checkbox', { name: 'EPI portés' })).toBeEnabled()
+      expect((await fieldOutbox.pending()).map((o) => o.op_type)).toEqual([FIELD_OPS.CHECKIN])
+
+      // Rouverte sur place : l'heure, sa mention, et aucun second pointage.
+      await userEvent.click(screen.getByRole('button', { name: /^Arrivée, faite/ }))
+      const volet = await screen.findByRole('dialog', { name: 'Arrivée' })
+      expect(within(volet).getByText(/\d{2}:\d{2} · fait — à envoyer/)).toBeInTheDocument()
+      expect(within(volet).queryByRole('button', { name: /Check-in|heure d’arrivée/ })).not.toBeInTheDocument()
+    })
+
+    it('au retour du réseau : un seul envoi, et le bouton ne revient pas pendant la relecture', async () => {
+      const { container } = await pointer()
+      await screen.findByText(/Fait — à envoyer/)
+      const [gardee] = await fieldOutbox.pending()
+
+      serveur()
+      api.syncField.mockImplementation(applique)
+      api.getMaTournee.mockReturnValue(new Promise(() => {})) // la relecture tarde
+      await act(async () => { window.dispatchEvent(new Event('online')) })
+      await waitFor(async () => expect(await fieldOutbox.count()).toBe(0))
+      await act(async () => {})
+      expect(api.syncField).toHaveBeenCalledTimes(1)
+      expect(api.syncField.mock.calls[0][0].map((o) => o.client_op_id)).toEqual([gardee.client_op_id])
+      expect(screen.queryByRole('button', { name: 'Check-in (arrivée)' })).not.toBeInTheDocument()
+      expect(container.querySelector('[data-etape="Arrivée"]')).not.toHaveTextContent('à envoyer')
+    })
+
+    it('« Annuler » rend le bouton : une heure annulée ne se retient pas', async () => {
+      reseau.mockReturnValue(true)
+      render(<MemoryRouter><ConfirmContext.Provider value={() => Promise.resolve(true)}>
+        <TrajetPanel intervention={{ ...ARRET, retour_depot_le: null }} /></ConfirmContext.Provider></MemoryRouter>)
+      await userEvent.click(screen.getByRole('button', { name: 'Retour dépôt' }))
+      await waitFor(() => expect(screen.queryByRole('button', { name: /Retour dépôt|heure du retour/ })).not.toBeInTheDocument())
+      await act(() => annulable.mock.calls[0][0].onUndo())
+      expect(await screen.findByRole('button', { name: 'Retour dépôt' })).toBeEnabled()
+    })
+  })
+
   describe('Sur le toit — ce qui se lit (tour 2)', () => {
     it('journée terminée notée sur le téléphone', async () => {
       noterJourneeTerminee(ARRET)
