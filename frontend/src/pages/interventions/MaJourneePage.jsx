@@ -64,6 +64,7 @@ import { SignatureClientPanel } from '../../features/installations/SignatureClie
 import ChantierChecklist from '../installations/ChantierChecklist'
 import ManqueMateriel from '../../features/installations/terrain/ManqueMateriel'
 import { direDemande } from '../../features/installations/terrain/direDemande'
+import ChargementNonConfirme from '../../features/installations/terrain/ChargementNonConfirme'
 import BarreJournee from '../../features/installations/terrain/BarreJournee'
 import useLignesEntieres from '../../features/installations/terrain/useLignesEntieres'
 import PastilleEnvoi from '../../features/installations/terrain/PastilleEnvoi'
@@ -457,16 +458,7 @@ function ChantierEnCours({ stop, onToit, onLigne, gps = null }) {
           </div>)}
         {/* ACHT1516 — refus de contact : la phrase du serveur, telle quelle. */}
         {contact.motif && <p id="mj-contact-refus" className="ch-journee__contact-refus">{contact.motif}</p>}
-        {declare && chargementAConfirmer(stop) && (
-          <div className="ch-journee__retenue">
-            <p role="status">{surSite ? 'Arrivée déclarée' : 'Départ déclaré'} à {heure(declare.le)}. L&apos;intervention reste
-              « {interventionStatusLabel(stop.statut)} » : le chargement n&apos;est pas confirmé.
-              {!ecritureOuverte(stop, 'confirmer_charge') && ' Prévenez votre responsable.'}</p>
-            {ecritureOuverte(stop, 'confirmer_charge') && (
-              <button type="button" onClick={() => onLigne(stop, 'prep')}>
-                <Package className="size-5" aria-hidden="true" /> Confirmer le chargement
-              </button>)}
-          </div>)}
+        <ChargementNonConfirme stop={stop} onConfirmer={() => onLigne(stop, 'prep')} />
       </section>
       <section className="ch-journee__bloc" aria-labelledby="mj-afaire-titre">
         <div className="ch-journee__h2-rang">
