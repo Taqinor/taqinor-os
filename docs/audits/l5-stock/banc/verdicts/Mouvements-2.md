@@ -155,3 +155,35 @@ phrase est juste, mais avec la même coche verte. Sortir et Rendre, bandeau lais
 « La sortie est passée. » / « Le retour est passé. » (`Panneau.jsx` ne suit que Charger).
 
 Non vérifié : serveur réel ; second geste voulu sur Charger et Rendre (leur liste est vide après passage).
+
+---
+
+# 5e passe, tête `988f36f773` : FIDÈLE
+
+Vrai navigateur, vraie file, serveur simulé qui lit les clés. 1440 : capture identique à l'octet près. Tests Mouvements et
+`commun` en copie temporaire : 65 sur 65.
+
+| Point de la 4e passe | Verdict | Preuve jouée |
+|---|---|---|
+| 1 bandeau de Charger, refus faux | ok | 41 refusé, puis 44 gardé et passé : « Le chargement est passé. » ; plus d'erreur dans la page |
+| 2 bandeau de Charger, passage faux | ok | 41 passé, 44 encore en attente : le bandeau de 44 reste « En attente d'envoi » |
+| 3 Rendre, refus effacé | ok | 1re refusée, 2e passée : les deux phrases restent, à l'écran comme au bandeau, qui nomme chaque camionnette |
+| 4 Charger bloqué | ok | relecture en échec sur 41, puis « Changer » : bouton de 44 actif |
+| coche verte sur un refus | ok | triangle rouge, fond neutre |
+| « En attente » à côté de « passée » | ok | Sortir et Rendre : le bandeau ne dit plus que « passée » / « passé » |
+
+- **Bandeau d'un refus, regardé à 1440 et 1180**, Charger et Rendre : lisible, rien ne déborde. Sous un refus de Rendre, la
+  camionnette refusée reste proposée (« Camionnette Karim · Usine Atlas Plast · 1 article »).
+- **Second geste voulu** (la liste redemande la même chose) : Charger 2 comptés, Rendre 4 (2 par camionnette), clés neuves,
+  après une réponse reçue comme après un envoi gardé puis passé.
+- **Double comptage, rejoué** : gardé puis passé (Charger, Rendre, Sortir, Entrée), panneau fermé pendant un envoi lent (Charger,
+  Rendre, Sortir), relecture en échec, refus puis renvoi (Charger, Sortir) : 1 clé par geste compté, aucun double.
+- **Refus d'un envoi lent, panneau fermé puis rouvert** (Charger, Rendre) : dit avec sa raison, jamais « passé ».
+
+Hors écran, toujours ouvert dans cette branche (lu) : `views/produit.py::rebuter` ne lit pas la clé (défaut 1 de la 2e lecture), et
+« Entrée sans commande » exige `stock_mouvement` (`views/mouvement.py:60`), que l'écran ne regarde pas (défaut 5).
+
+Facultatif : à deux camionnettes, le triangle est seul sur sa ligne, au-dessus des phrases ; bandeau quitté, les
+deux phrases de Rendre ne nomment plus la camionnette.
+
+Non vérifié : serveur réel ; annulation gardée (`MOTS.annuler`), non jouée.
