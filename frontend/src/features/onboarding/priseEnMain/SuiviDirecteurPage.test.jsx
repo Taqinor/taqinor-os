@@ -6,15 +6,17 @@ import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import contrat from '../../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_suivi.json'
+import listeReferents from '../../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_referents.json'
 import SuiviDirecteurPage from './SuiviDirecteurPage'
 import FicheEmployePage from './FicheEmployePage'
-import { lireSuivi, validerPret } from './directeurApi'
+import { envoyerMot, lireReferents, lireSuivi, relancerGeste, validerPret } from './directeurApi'
+import { compter, de } from './outils'
 import { buildModuleRoutes, moduleConfigs, moduleNavSections } from '../../../router/moduleRoutes'
 import { filterNavSections } from '../../../router/moduleGating'
 import { buildInstalledApps } from '../../../lib/apps/useInstalledApps'
 
 vi.mock('./directeurApi', () => ({
-  lireSuivi: vi.fn(), lireComptes: vi.fn(() => Promise.resolve([])), poserAccord: vi.fn(),
+  lireSuivi: vi.fn(), lireReferents: vi.fn(), poserAccord: vi.fn(),
   marquerSaitDeja: vi.fn(), envoyerMot: vi.fn(), relancerGeste: vi.fn(), validerPret: vi.fn(),
 }))
 
@@ -36,6 +38,7 @@ describe('Prises en main — Directeur', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     lireSuivi.mockResolvedValue(suivi)
+    lireReferents.mockResolvedValue(listeReferents.exemple)
   })
 
   it('« à aider » vient du serveur', async () => {
@@ -72,6 +75,19 @@ describe('Prises en main — Directeur', () => {
     expect(screen.queryByRole('button', { name: 'Je l’ai vu faire' })).toBeNull()
   })
 
+  it('D-03 — la fiche ne propose que les référents servis, rôle à côté du nom', async () => {
+    monter('/prises-en-main/31')
+    const liste = await screen.findByRole('combobox', { name: /^Référent/ })
+    await within(liste).findByRole('option', { name: 'Salma Idrissi (Commercial)' })
+    expect(lireReferents).toHaveBeenCalledWith({ employe: 31 })
+    const attendus = ['Aucun', 'Salma Idrissi (Commercial)', 'Reda Kasri (Directeur)']
+    // Le référent en place qui n'est plus permis reste lisible, sans être un choix.
+    const enPlace = anas.referent && !listeReferents.exemple.referents.some((r) => r.id === anas.referent.id)
+    if (enPlace) attendus.splice(1, 0, anas.referent.nom)
+    expect([...liste.options].map((o) => o.textContent)).toEqual(attendus)
+    expect([...liste.options].filter((o) => o.disabled).map((o) => o.textContent)).toEqual(enPlace ? [anas.referent.nom] : [])
+  })
+
   it('« Valider moi-même » est tracé comme tel, après confirmation', async () => {
     const pret = { le: '2027-01-05T10:00:00+01:00', par: 'Reda Kasri', valide_soi_meme: true }
     validerPret.mockResolvedValue({ ...anas, pret })
@@ -100,6 +116,85 @@ describe('Prises en main — Directeur', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Valider moi-même' }))
     await userEvent.click(screen.getByRole('button', { name: 'Oui, valider' }))
     expect((await screen.findByRole('alert')).textContent).toBe('Sa prise en main est validée.')
+  })
+
+  it('D-04 — « Nouvel employé » ouvre le formulaire, et le rail est sur les écrans du Directeur', async () => {
+    const RAIL = { 'Qui en est où': '/prises-en-main', 'Nouvel employé': '/admin/users?nouveau=employe', 'Réglages': '/prises-en-main/reglages' }
+    for (const url of ['/prises-en-main', '/prises-en-main/31']) {
+      const { unmount } = monter(url)
+      const rail = await screen.findByRole('navigation', { name: 'Prises en main' })
+      for (const [nom, href] of Object.entries(RAIL)) {
+        expect(within(rail).getByRole('link', { name: nom })).toHaveAttribute('href', href)
+      }
+      expect(within(rail).getByRole('link', { name: 'Qui en est où' })).toHaveAttribute('aria-current', 'page')
+      unmount()
+    }
+  })
+
+  it('D-06 — « de » s’élide devant une voyelle ou un h, pas devant une consonne ni un y semi-voyelle', async () => {
+    expect(['Nour', 'Anas', 'Élise', 'Hamid', 'Youssef', 'Yasmine', 'Yves'].map(de))
+      .toEqual(['de Nour', 'd’Anas', 'd’Élise', 'd’Hamid', 'de Youssef', 'de Yasmine', 'd’Yves'])
+    lireSuivi.mockResolvedValue({ ...suivi, employes: [{ ...anas, employe: { ...anas.employe, nom: 'Nour Haddad' } }] })
+    monter('/prises-en-main/31')
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(/^La prise en main de Nour Haddad$/)
+  })
+
+  it('D-07 — la fiche attend la validation sans accord de genre', async () => {
+    const yasmine = { ...anas, employe: { ...anas.employe, nom: 'Yasmine El Fassi' }, pret: null }
+    lireSuivi.mockResolvedValue({ ...suivi, employes: [yasmine] })
+    const { container, unmount } = monter('/prises-en-main/31')
+    expect(await screen.findByRole('heading', { name: /dira quand la prise en main de Yasmine est terminée$/ })).toBeInTheDocument()
+    expect(container.textContent).not.toMatch(/prête?\b/i)
+    unmount()
+    lireSuivi.mockResolvedValue({ ...suivi, employes: [{ ...yasmine, pret: { le: '2027-01-05T10:00:00+01:00', par: 'Reda Kasri', valide_soi_meme: false } }] })
+    monter('/prises-en-main/31')
+    expect(await screen.findByRole('heading', { name: 'La prise en main de Yasmine est terminée' })).toBeInTheDocument()
+  })
+
+  it('D-13 — un seul geste, un seul jour : au singulier', async () => {
+    expect([compter(0, 'geste'), compter(1, 'geste'), compter(2, 'jour')]).toEqual(['0 geste', '1 geste', '2 jours'])
+    lireSuivi.mockResolvedValue({ ...suivi, employes: [{ ...anas, blocage: { ...anas.blocage, jours: 1 } }] })
+    const { container } = monter()
+    await screen.findByRole('article', { name: 'Anas Berrada' })
+    expect(container.textContent).toContain('Bloqué depuis 1 jour sur')
+  })
+
+  it('D-12 — « Dernier fait » dit l’heure', async () => {
+    monter()
+    const carte = await screen.findByRole('article', { name: 'Yasmine El Fassi' })
+    expect(carte.textContent).toContain('M. Karim Bennis (Casablanca) · lun. 4 janv. 9 h 31')
+  })
+
+  it('D-08 — la relance laisse sa trace, et le second clic le dit avant d’envoyer', async () => {
+    const relancee = { ...anas, relances: [{ geste: anas.blocage.geste, le: '2026-12-29T09:31:00+01:00' }] }
+    lireSuivi.mockResolvedValue({ ...suivi, employes: [relancee, ...suivi.employes.slice(1)] })
+    relancerGeste.mockResolvedValue(relancee)
+    monter('/prises-en-main/31')
+    const traces = await screen.findByRole('list', { name: 'Relances envoyées' })
+    expect(traces.textContent).toBe('Scanner les numéros de série : relancé le mar. 29 déc. à 8 h 31')
+    await userEvent.click(screen.getByRole('button', { name: 'Relancer ce geste' }))
+    expect(relancerGeste).not.toHaveBeenCalled()
+    expect(screen.getByRole('group', { name: 'Confirmer la relance' }).textContent).toContain('Déjà relancé le mar. 29 déc. à 8 h 31.')
+    await userEvent.click(screen.getByRole('button', { name: 'Oui, relancer' }))
+    expect(relancerGeste).toHaveBeenCalledTimes(1)
+    expect(await screen.findByRole('status')).toHaveTextContent('Rappel envoyé à Anas.')
+  })
+
+  it('D-09 — « Un mot » : envoi confirmé avec l’heure, champ vidé, mot gardé sur la fiche', async () => {
+    const avec = { ...anas, mot: { texte: 'Courage', auteur: 'Reda', le: '2026-12-29T09:31:00+01:00' } }
+    envoyerMot.mockResolvedValue(avec)
+    monter('/prises-en-main/31')
+    const champ = await screen.findByRole('textbox', { name: 'Un mot pour Anas' })
+    await userEvent.type(champ, 'Courage')
+    await userEvent.click(screen.getByRole('button', { name: 'Envoyer le mot' }))
+    expect(envoyerMot).toHaveBeenCalledWith(31, { mot: 'Courage' })
+    expect(await screen.findByRole('status')).toHaveTextContent('Envoyé à Anas, 8 h 31')
+    expect(champ).toHaveValue('')
+    expect(screen.getByText('« Courage »')).toBeInTheDocument()
+    expect(screen.getByText('mar. 29 déc. à 8 h 31, par Reda')).toBeInTheDocument()
+    envoyerMot.mockResolvedValue({ ...avec, mot: null })
+    await userEvent.click(screen.getByRole('button', { name: 'Retirer le mot' }))
+    expect(envoyerMot).toHaveBeenLastCalledWith(31, { mot: '' })
   })
 
   it('interrupteur éteint (404) : rien n’est montré', async () => {

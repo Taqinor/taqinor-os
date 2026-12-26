@@ -60,8 +60,18 @@ def masques_de(company):
         reglages.gestes_masques if reglages else ())
 
 
-def gestes_montres(user, masques):
-    return [g for g in registre.gestes_pour(user) if g.cle not in masques]
+# « A déjà du métier » : l'essentiel de la maison, sans le palier « Ensuite ».
+PALIERS_ESSENTIELS = ('aujourd_hui', 'cette_semaine')
+
+
+def paliers_montres(profil):
+    return PALIERS_ESSENTIELS if profil == 'metier' else registre.PALIERS
+
+
+def gestes_montres(user, masques, profil=''):
+    paliers = paliers_montres(profil)
+    return [g for g in registre.gestes_pour(user)
+            if g.cle not in masques and g.palier in paliers]
 
 
 # ── Cocher ─────────────────────────────────────────────────────────────────
@@ -209,10 +219,10 @@ def prise_en_main_de(accord, masques):
     """La réponse du contrat ``prise_en_main_moi.json`` pour un accord."""
     user = accord.user
     lignes = {ligne.cle: ligne for ligne in user.prise_en_main_gestes.all()}
-    gestes = gestes_montres(user, masques)
+    gestes = gestes_montres(user, masques, accord.profil)
     paliers = [
         _palier(accord, cle, [g for g in gestes if g.palier == cle], lignes)
-        for cle in registre.PALIERS]
+        for cle in paliers_montres(accord.profil)]
     # « Plus tard » replie tout jusqu'à la prochaine connexion, pas au-delà.
     plus_tard = accord.plus_tard_le
     if plus_tard and user.last_login and user.last_login > plus_tard:

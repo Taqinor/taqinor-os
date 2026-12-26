@@ -10,7 +10,7 @@ la réponse « non accordée » du contrat et toutes les autres routes réponden
 """
 from django.utils import timezone
 from drf_spectacular.utils import (
-    OpenApiResponse, extend_schema, inline_serializer,
+    OpenApiParameter, OpenApiResponse, extend_schema, inline_serializer,
 )
 from rest_framework import serializers as s
 from rest_framework.exceptions import (
@@ -122,7 +122,7 @@ class OuverturesView(PriseEnMainView):
         corps = OuvertureSerializer(data=request.data)
         corps.is_valid(raise_exception=True)
         servis = {g.cle: g for g in preuves.gestes_montres(
-            accord.user, preuves.masques_de(accord.company))}
+            accord.user, preuves.masques_de(accord.company), accord.profil)}
         geste = servis.get(corps.validated_data['cle'])
         if geste is None:
             raise ValidationError({'cle': ["Ce geste n'est pas le vôtre."]})
@@ -155,7 +155,9 @@ SUIVI_EMPLOYE = _forme('Employe', {
         'geste': s.CharField(), 'fait_le': s.DateTimeField(),
         'preuve': s.CharField()}, allow_null=True),
     'validation_possible': s.BooleanField(),
-    'validation_raison': s.CharField(allow_null=True)})
+    'validation_raison': s.CharField(allow_null=True),
+    'relances': _forme('Relance', {
+        'geste': s.CharField(), 'le': s.DateTimeField()}, many=True)})
 SUIVI = _forme('Suivi', {
     'en_cours': s.IntegerField(), 'a_aider': s.IntegerField(),
     'employes': type(SUIVI_EMPLOYE)(many=True)})
@@ -165,8 +167,14 @@ REGISTRE = _forme('Registre', {
     'gestes': _forme('GesteDuRegistre', {
         **{champ: s.CharField() for champ in CHAMPS_AFFICHES},
         'version': s.IntegerField(), 'ordre': s.IntegerField(),
-        'en_service': s.BooleanField(), 'masque': s.BooleanField()},
+        'en_service': s.BooleanField(), 'masque': s.BooleanField(),
+        'essentiel': s.BooleanField()},
         many=True)})
+REFERENTS = _forme('Referents', {
+    'referents': _forme('ReferentPermis', {
+        'id': s.IntegerField(), 'nom': s.CharField(),
+        'role': s.CharField()}, many=True),
+})
 REFUS_403 = OpenApiResponse(
     _forme('Interdit', {'detail': s.CharField()}),
     description="Ni le Directeur, ni le référent nommé, ou l'employé "
@@ -204,6 +212,18 @@ class ValidationSerializer(s.Serializer):
         *PriseEnMainAccord.REPONSE_CHOICES,
         (services.MOI_MEME, 'Valider moi-même')])
     mot = _mot(required=False, default='')
+
+
+class ReferentsSerializer(s.Serializer):
+    """Pour un compte (``employe``) ou un rôle à créer (``role``)."""
+    employe = s.IntegerField(required=False, min_value=1)
+    role = s.IntegerField(required=False, min_value=1)
+
+    def validate(self, champs):
+        if len(champs) != 1:
+            raise ValidationError(
+                {'detail': ["Précisez l'employé ou le rôle."]})
+        return champs
 
 
 class ReglageSerializer(s.Serializer):
@@ -258,6 +278,20 @@ class SuiviView(GestionView):
         """Les prises en main que je suis : toutes, ou celles qu'on m'a
         confiées."""
         return Response(services.suivi(request.user, self.directeur))
+
+
+class ReferentsView(GestionView):
+    @extend_schema(parameters=[
+        OpenApiParameter('employe', int), OpenApiParameter('role', int)],
+        responses={200: REFERENTS, 400: REFUS_400, 403: REFUS_403,
+                   404: INTROUVABLE})
+    def get(self, request):
+        """Les référents que ``accord`` acceptera (Directeur)."""
+        self.exiger_directeur()
+        question = ReferentsSerializer(data=request.query_params.dict())
+        question.is_valid(raise_exception=True)
+        return Response(services.liste_referents(
+            request.user.company, **question.validated_data))
 
 
 class AccordView(GestionView):

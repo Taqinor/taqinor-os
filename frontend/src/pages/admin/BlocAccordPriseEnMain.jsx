@@ -1,20 +1,29 @@
 /* PEM44 — la carte « Prise en main » du nouvel employé (maquette `DirNouvelEmploye`).
    Le serveur garde le dernier mot : il refuse en clair un référent ou un geste qui ne va pas. */
 import { Interrupteur } from '../../features/onboarding/priseEnMain/directeur'
-import { CARTE, CHAMP, TITRE } from '../../features/onboarding/priseEnMain/outils'
+import { CARTE, CHAMP, TITRE, compter, de } from '../../features/onboarding/priseEnMain/outils'
 
 const PROFILS = [
   ['debute', 'Débute dans le métier', 'Tous les gestes, pas à pas'],
   ['metier', 'A déjà du métier', 'L’essentiel de la maison'],
 ]
 const PALIERS = [['aujourd_hui', 'Aujourd’hui'], ['cette_semaine', 'Cette semaine'], ['ensuite', 'Ensuite']]
-const compter = (n) => `${n} geste${n > 1 ? 's' : ''}`
-const nomDe = (u) => [u.first_name, u.last_name].filter(Boolean).join(' ') || u.username
 
-export default function BlocAccordPriseEnMain({ gestes, corps, changer, role, username, users, compteCree, children }) {
-  // Les collègues du même rôle d'abord.
-  const referents = users.filter((u) => u.is_active && u.username !== username)
-    .sort((a, b) => (b.role === role.id) - (a.role === role.id))
+// Depuis « Nouvel employé », la carte est là avant même le rôle : elle dit ce qui manque.
+export function CarteSansGeste({ role, lecture, children }) {
+  return (
+    <section aria-label="Prise en main" className={`${CARTE} flex min-w-0 flex-1 flex-col gap-4 px-[26px] py-[22px]`}>
+      <h3 className={`${TITRE} text-lg`}>Prise en main</h3>
+      <p className="m-0 rounded-xl bg-[var(--f)] px-3.5 py-3 text-[13px] text-[color:var(--d)]">
+        {(!role && 'Choisissez le rôle : les gestes à apprendre s’affichent ici.')
+          || (lecture ? `Le rôle ${role.nom} n’a pas de geste à apprendre : rien ne s’affichera sur ce compte.` : 'Lecture des gestes…')}
+      </p>
+      {children}
+    </section>
+  )
+}
+
+export default function BlocAccordPriseEnMain({ gestes, corps, changer, role, nom, referents, compteCree, children }) {
   const choisi = referents.find((u) => u.id === corps.referent)
   const cocher = (cle, su) => changer({ sait_deja: su ? [...corps.sait_deja, cle] : corps.sait_deja.filter((c) => c !== cle) })
 
@@ -40,18 +49,18 @@ export default function BlocAccordPriseEnMain({ gestes, corps, changer, role, us
               <select className={`${CHAMP} mt-1 font-normal`} value={corps.referent ?? ''}
                 onChange={(e) => changer({ referent: e.target.value ? Number(e.target.value) : null })}>
                 <option value="">Choisir un référent…</option>
-                {referents.map((u) => <option key={u.id} value={u.id}>{nomDe(u)}{u.role_nom && ` (${u.role_nom})`}</option>)}
+                {referents.map((u) => <option key={u.id} value={u.id}>{u.nom}{u.role && ` (${u.role})`}</option>)}
               </select>
-              {choisi && <span className="mt-1 block text-xs font-normal">C’est {nomDe(choisi)} qui dira quand {username || 'l’employé'} est prêt.</span>}
+              {choisi && <span className="mt-1 block text-xs font-normal">C’est {choisi.nom} qui dira quand la prise en main {de(nom || 'l’employé')} est terminée.</span>}
             </label>
           </div>
-          <p className="m-0 text-sm font-semibold">{compter(gestes.length)}, tirés de ce que le rôle {role.nom} a le droit de faire</p>
+          <p className="m-0 text-sm font-semibold">{compter(gestes.length, 'geste')}, {gestes.length > 1 ? 'tirés' : 'tiré'} de ce que le rôle {role.nom} a le droit de faire</p>
           <div className="grid items-start gap-3.5 md:grid-cols-3">
             {PALIERS.map(([cle, titre]) => [cle, titre, gestes.filter((g) => g.palier === cle)]).filter(([, , liste]) => liste.length > 0).map(([cle, titre, liste]) => (
               <div key={cle}>
                 <div className="flex items-baseline justify-between border-0 border-b border-solid border-[var(--t)] pb-2">
                   <h4 className={`${TITRE} text-sm`}>{titre}</h4>
-                  <span className="text-xs text-[color:var(--l)]">{compter(liste.length)}</span>
+                  <span className="text-xs text-[color:var(--l)]">{compter(liste.length, 'geste')}</span>
                 </div>
                 <ul className="m-0 mt-2 flex list-none flex-col gap-1.5 p-0">
                   {liste.map((g) => {

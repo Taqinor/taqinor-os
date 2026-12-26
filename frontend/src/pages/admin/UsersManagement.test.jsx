@@ -51,6 +51,7 @@ import { confirmerSuppression } from './confirmation.testHelpers.js'
 import { toast } from '../../ui/confirm'
 import { mockMatchMedia } from '../../test/matchMedia'
 import registre from '../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_registre.json'
+import referents from '../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_referents.json'
 
 const ROLES = [
   { id: 1, nom: 'Administrateur', est_systeme: true, permissions: ['roles_gerer'] },
@@ -70,9 +71,9 @@ const USERS = [
   },
 ]
 
-function renderPage() {
+function renderPage(url = '/admin/users') {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[url]}>
       <ThemeProvider>
         <ConfirmProvider>
           <UsersManagement />
@@ -468,13 +469,14 @@ describe('UsersManagement — accorder la prise en main à la création (PEM44)'
   const ACCORD = '/onboarding/prise-en-main/employes/77/accord/'
   const lu = () => apiMock.get.mock.calls.some(([url]) => url.includes('prise-en-main'))
   const postes = () => apiMock.post.mock.calls.map(([url]) => url)
+  const servir = (lu, comptes) => (url) => Promise.resolve({
+    data: (url.endsWith('/registre/') && lu) || (url.endsWith('/referents/') && referents.exemple) || comptes,
+  })
 
   beforeEach(() => {
     vi.spyOn(toast, 'success')
     rolesApiMock.getRoles.mockResolvedValue({ data: [...ROLES, COMMERCIAL] })
-    apiMock.get.mockImplementation((url) => Promise.resolve({
-      data: url.endsWith('/registre/') ? registre.exemple : [...USERS, SALMA],
-    }))
+    apiMock.get.mockImplementation(servir(registre.exemple, [...USERS, SALMA]))
     apiMock.post.mockImplementation((url, corps) => Promise.resolve({
       data: url === '/users/' ? { ...SALMA, id: 77, username: corps.username } : {},
     }))
@@ -495,15 +497,76 @@ describe('UsersManagement — accorder la prise en main à la création (PEM44)'
   // Les deux gestes de plus : l'interrupteur et le référent.
   async function accorder(user) {
     await user.click(await screen.findByRole('switch', { name: 'Accorder la prise en main' }))
-    await user.selectOptions(screen.getByRole('combobox', { name: /^Référent/ }), 'salma (Commercial)')
+    await user.selectOptions(screen.getByRole('combobox', { name: /^Référent/ }), 'Salma Idrissi (Commercial)')
   }
+
+  it('D-04 — depuis « Nouvel employé » : le formulaire est ouvert, le rôle demandé d’abord, la carte visible', async () => {
+    const user = userEvent.setup()
+    renderPage('/admin/users?nouveau=employe')
+    const carte = await screen.findByRole('region', { name: 'Prise en main' })
+    expect(screen.getByRole('heading', { name: 'Nouvel employé' })).toBeInTheDocument()
+    expect(carte.textContent).toContain('Choisissez le rôle')
+    expect(screen.queryByRole('button', { name: '+ Nouvel utilisateur' })).toBeNull()
+    expect(screen.queryByRole('table')).toBeNull()
+    expect(screen.queryByRole('grid')).toBeNull()
+    const rail = screen.getByRole('navigation', { name: 'Prises en main' })
+    expect(within(rail).getByRole('link', { name: 'Nouvel employé' })).toHaveAttribute('aria-current', 'page')
+    const form = screen.getByRole('button', { name: 'Créer' }).closest('form')
+    const role = within(form).getByRole('combobox', { name: /^Rôle/ })
+    // Demandé en premier, et aucun rôle pris à la place du Directeur.
+    expect(role.textContent).toContain('Choisir un rôle')
+    expect(role.compareDocumentPosition(form.querySelector('#new-username')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    await user.type(form.querySelector('#new-username'), 'yasmine')
+    await user.type(form.querySelector('input[type="password"]'), 'Az9ployxQ!')
+    await user.click(screen.getByRole('button', { name: 'Créer' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Choisissez un rôle.')
+    expect(postes()).toEqual([])
+    await user.click(role)
+    await user.click(await screen.findByRole('option', { name: /^Commercial / }))
+    expect(await screen.findByRole('switch', { name: 'Accorder la prise en main' })).toBeInTheDocument()
+  })
+
+  it('D-05 — prénom et nom saisis à la création : envoyés, et affichés à la place de l’identifiant', async () => {
+    const user = userEvent.setup()
+    const form = await ouvrir(user, 'Commercial')
+    await user.type(within(form).getByLabelText('Prénom'), 'Yasmine')
+    await user.type(within(form).getByLabelText('Nom'), 'El Fassi')
+    await user.click(await screen.findByRole('switch', { name: 'Accorder la prise en main' }))
+    await user.selectOptions(screen.getByRole('combobox', { name: /^Référent/ }), 'Salma Idrissi (Commercial)')
+    expect(screen.getByText(/la prise en main de Yasmine El Fassi est terminée/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Créer le compte de Yasmine El Fassi' }))
+    await waitFor(() => expect(apiMock.post).toHaveBeenCalledWith('/users/', expect.objectContaining({
+      username: 'yasmine', first_name: 'Yasmine', last_name: 'El Fassi',
+    })))
+  })
+
+  it('D-15 — « A déjà du métier » : sans « Ensuite », et rien de masqué n’est envoyé', async () => {
+    const user = userEvent.setup()
+    await ouvrir(user, 'Commercial')
+    await accorder(user)
+    await user.click(screen.getByRole('checkbox', { name: 'Sait déjà : Fixer un rappel' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Sait déjà : Encaisser un paiement' }))
+    await user.click(screen.getByRole('button', { name: /A déjà du métier/ }))
+    expect(screen.getByText('9 gestes, tirés de ce que le rôle Commercial a le droit de faire')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Ensuite' })).toBeNull()
+    expect(screen.queryByRole('checkbox', { name: 'Sait déjà : Encaisser un paiement' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Créer le compte de yasmine' }))
+    await waitFor(() => expect(apiMock.post).toHaveBeenLastCalledWith(ACCORD, {
+      accorde: true, profil: 'metier', referent: 12, sait_deja: ['fixer_rappel'],
+    }, { suppressErrorToast: true }))
+  })
 
   it('crée puis accorde', async () => {
     const user = userEvent.setup()
     await ouvrir(user, 'Commercial')
     await accorder(user)
     expect(screen.getByText('11 gestes, tirés de ce que le rôle Commercial a le droit de faire')).toBeInTheDocument()
-    expect(screen.getByText('C’est salma qui dira quand yasmine est prêt.')).toBeInTheDocument()
+    expect(screen.getByText('C’est Salma Idrissi qui dira quand la prise en main de yasmine est terminée.')).toBeInTheDocument()
+    // D-03 — la liste est celle du serveur, pour ce rôle, avec le rôle à côté du nom.
+    expect(apiMock.get).toHaveBeenCalledWith('/onboarding/prise-en-main/referents/',
+      { params: { role: 4 }, suppressErrorToast: true })
+    expect([...screen.getByRole('combobox', { name: /^Référent/ }).options].map((o) => o.textContent))
+      .toEqual(['Choisir un référent…', 'Salma Idrissi (Commercial)', 'Reda Kasri (Directeur)'])
     expect(screen.getByText(/Une fiche d’exemple lui sera proposée\./)).toBeInTheDocument()
     await user.click(screen.getByRole('checkbox', { name: 'Sait déjà : Fixer un rappel' }))
     await user.click(screen.getByRole('button', { name: /A déjà du métier/ }))
@@ -549,9 +612,7 @@ describe('UsersManagement — accorder la prise en main à la création (PEM44)'
     expect(postes()).toEqual(['/users/'])
 
     cleanup()
-    apiMock.get.mockImplementation((url) => Promise.resolve({
-      data: url.endsWith('/registre/') ? { ...registre.exemple, proposer_nouveaux_comptes: true } : USERS,
-    }))
+    apiMock.get.mockImplementation(servir({ ...registre.exemple, proposer_nouveaux_comptes: true }, USERS))
     await ouvrir(user, 'Commercial')
     expect(await screen.findByRole('switch', { name: 'Accorder la prise en main' })).toHaveAttribute('aria-checked', 'true')
   })
@@ -560,9 +621,7 @@ describe('UsersManagement — accorder la prise en main à la création (PEM44)'
     const [premier, second, ...reste] = gestes
     rolesApiMock.getRoles.mockResolvedValue({ data: [...ROLES,
       { ...COMMERCIAL, permissions: gestes.map((g) => g.droit).filter((d) => d !== premier.droit) }] })
-    apiMock.get.mockImplementation((url) => Promise.resolve({
-      data: url.endsWith('/registre/') ? { ...registre.exemple, gestes: [premier, { ...second, masque: true }, ...reste] } : USERS,
-    }))
+    apiMock.get.mockImplementation(servir({ ...registre.exemple, gestes: [premier, { ...second, masque: true }, ...reste] }, USERS))
     const user = userEvent.setup()
     await ouvrir(user, 'Commercial')
     await user.click(await screen.findByRole('switch', { name: 'Accorder la prise en main' }))
@@ -572,7 +631,7 @@ describe('UsersManagement — accorder la prise en main à la création (PEM44)'
   it('fonction éteinte ou autre rôle : l’écran de création est celui d’avant', async () => {
     const user = userEvent.setup()
     // Les textes du formulaire d'avant PEM44, figés.
-    const avant = ['Nouvel utilisateur', 'Nom d\'utilisateur', 'Email', 'Téléphone', 'Mot de passe', 'Rôle',
+    const avant = ['Nouvel utilisateur', 'Prénom', 'Nom', 'Nom d\'utilisateur', 'Email', 'Téléphone', 'Mot de passe', 'Rôle',
       'Superviseur direct (optionnel)', 'Sécurité', 'Demander un changement de mot de passe à la première connexion',
       'Annuler', 'Créer']
     const textes = (form) => [...form.querySelectorAll('h3, label, button:not([role]), p')]

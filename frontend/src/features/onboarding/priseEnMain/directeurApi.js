@@ -1,6 +1,5 @@
 /* PEM45/46 — les appels du Directeur (API PEM6). */
 import api from '../../../api/axios'
-import fetchAllPages from '../../../utils/fetchAllPages'
 
 const BASE = '/onboarding/prise-en-main'
 const data = (r) => r.data
@@ -16,8 +15,5 @@ export const relancerGeste = (id, corps) => api.post(`${BASE}/employes/${id}/rel
 export const validerPret = (id, corps) => api.post(`${BASE}/employes/${id}/validation/`, corps).then(data)
 export const lireRegistre = () => api.get(`${BASE}/registre/`).then(data)
 export const reglerRegistre = (corps) => api.patch(`${BASE}/registre/`, corps).then(data)
-// Les référents possibles : les comptes actifs ; le serveur refuse en clair les autres.
-export const lireComptes = () => fetchAllPages(
-  (page, { page_size: pageSize } = {}) => api.get('/users/', { params: { page, page_size: pageSize } }).then(data),
-  { concurrency: 3 },
-)
+// Les référents permis (`{ employe }` ou `{ role }`) : la règle est celle du refus, au serveur.
+export const lireReferents = (params) => api.get(`${BASE}/referents/`, { params, ...SILENCE }).then(data)

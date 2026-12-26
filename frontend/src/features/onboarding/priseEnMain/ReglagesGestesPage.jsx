@@ -4,9 +4,9 @@ import { Fragment, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, Check } from 'lucide-react'
 import { lireRegistre, reglerRegistre } from './directeurApi'
-import { Attente, Erreur, Interrupteur } from './directeur'
+import { Attente, Cadre, Erreur, Interrupteur } from './directeur'
 import {
-  CARTE, LIEN, OR, PAGE, TITRE,
+  CARTE, LIEN, OR, TITRE,
   erreursDe, useLecture,
 } from './outils'
 
@@ -96,7 +96,8 @@ export default function ReglagesGestesPage() {
   }
 
   return (
-    <div className={`${PAGE} flex flex-col gap-2`}>
+    <Cadre actif="reglages">
+    <div className="flex flex-col gap-2">
       <Link to="/prises-en-main" className={`${LIEN} self-start`}><ArrowLeft size={16} aria-hidden="true" />Retour à Qui en est où</Link>
       <div className="flex flex-wrap items-stretch gap-4">
         <div className="flex min-w-[320px] flex-1 items-center gap-3 rounded-2xl border border-solid border-[#bfdfcf] bg-[#e8f4ee] px-[18px] py-2 dark:border-[#24523f] dark:bg-[#10291f]">
@@ -127,5 +128,6 @@ export default function ReglagesGestesPage() {
         </div>
       )}
     </div>
+    </Cadre>
   )
 }

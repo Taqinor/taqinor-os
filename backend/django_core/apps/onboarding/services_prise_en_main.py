@@ -6,16 +6,22 @@ le référent NOMMÉ sur cet accord. Jamais l'employé lui-même (contrat K21).
 
 La société vient toujours de l'acteur, jamais du corps de la requête.
 """
+from collections import Counter
+
 from django.contrib.auth import get_user_model
+from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import (
     NotFound, PermissionDenied, ValidationError,
 )
 
+from apps.audit.models import AuditLog
 from apps.notifications.services import notify
 from apps.notifications.types_evenements import EventType
+from apps.roles.models import Role
 from authentication.role_tiers import rang
+from core import audit_registry
 from core.feature_flags import modules_desactives
 
 from . import preuves_prise_en_main as preuves
@@ -26,6 +32,7 @@ from .models import (
 
 MOI_MEME = 'moi_meme'
 JOURS_AVANT_AIDE = 3
+CHAMP_RELANCE = 'relance'
 PALIERS_REQUIS = {
     'aujourd_hui': "aujourd'hui", 'cette_semaine': 'cette semaine'}
 
@@ -68,25 +75,63 @@ def _metier(user):
                  if f'{nom} '.startswith(f'{g.role} ')), None)
 
 
+def _peut_accompagner(choisi, cible):
+    """Même rôle, ou rôle qui encadre l'employé."""
+    if cible.role_id and choisi.role_id == cible.role_id:
+        return True
+    metier, ecart = _metier(choisi), rang(choisi) - rang(cible)
+    return ecart > 0 if metier is None else (
+        metier == _metier(cible) and ecart >= 0)
+
+
+def referents_permis(cible):
+    """La règle du référent, une seule : elle sert la liste et fait le refus.
+
+    ``cible`` est le compte, ou un compte pas encore enregistré (son rôle).
+    """
+    comptes = _comptes(cible.company).exclude(pk=cible.pk)
+    return sorted(
+        (c for c in comptes if _peut_accompagner(c, cible)),
+        key=lambda c: (c.role_id != cible.role_id,
+                       preuves.nom_de(c).lower()))
+
+
+def liste_referents(company, *, employe=None, role=None):
+    """Les référents à proposer, pour un compte ou pour un rôle à créer."""
+    if employe is not None:
+        cible = _comptes(company).filter(pk=employe).first()
+    else:
+        choisi = Role.objects.filter(company=company, pk=role).first()
+        cible = choisi and get_user_model()(company=company, role=choisi)
+    if cible is None:
+        raise NotFound()
+    lignes = [(c, preuves.compte(c)) for c in referents_permis(cible)]
+    paires = Counter((ligne['nom'], ligne['role']) for _, ligne in lignes)
+    return {'referents': [{
+        'id': ligne['id'], 'role': ligne['role'],
+        # Deux homonymes du même rôle : l'identifiant les sépare.
+        'nom': (ligne['nom'] if paires[ligne['nom'], ligne['role']] == 1
+                else f"{ligne['nom']} · {compte.username}"),
+    } for compte, ligne in lignes]}
+
+
 def _referent(cible, pk):
-    """Compte actif, même société, même rôle ou rôle qui encadre l'employé."""
+    """Le compte ``pk`` s'il est dans la liste servie, sinon le refus."""
     if pk is None:
         return None
-    choisi = _comptes(cible.company).exclude(pk=cible.pk).filter(pk=pk).first()
-    if choisi is not None:
-        meme_role = cible.role_id and choisi.role_id == cible.role_id
-        metier, ecart = _metier(choisi), rang(choisi) - rang(cible)
-        if meme_role or (metier is None and ecart > 0) or (
-                metier and metier == _metier(cible) and ecart >= 0):
-            return choisi
-    raise ValidationError({'referent': [
-        "Choisissez un collègue actif du même rôle, ou d'un rôle qui "
-        "l'encadre."]})
+    choisi = next((c for c in referents_permis(cible) if c.pk == pk), None)
+    if choisi is None:
+        raise ValidationError({'referent': [
+            "Choisissez un collègue actif du même rôle, ou d'un rôle qui "
+            "l'encadre."]})
+    return choisi
 
 
-def _geste_montre(cible, cle, champ='cle'):
+def _geste_montre(cible, cle, champ='cle', accord=None):
+    accord = accord or getattr(cible, 'prise_en_main', None)
     for geste in preuves.gestes_montres(
-            cible, preuves.masques_de(cible.company)):
+            cible, preuves.masques_de(cible.company),
+            getattr(accord, 'profil', '')):
         if geste.cle == cle:
             return geste
     raise ValidationError({champ: ["Ce geste n'est pas dans son parcours."]})
@@ -117,7 +162,7 @@ def accorder(acteur, cible, champs):
     accord.save()
     for cle in champs.get('sait_deja', ()):
         marquer_sait_deja(
-            acteur, accord, _geste_montre(cible, cle, 'sait_deja'),
+            acteur, accord, _geste_montre(cible, cle, 'sait_deja', accord),
             ", à l'accord")
     return accord
 
@@ -166,6 +211,25 @@ def relancer(acteur, cible, cle):
            body=f'{preuves.nom_de(acteur)} vous propose de faire ce geste. '
                 f'{geste.pourquoi}',
            link=geste.chemin, company=cible.company)
+    # La trace que la fiche relit : une ligne du journal, jamais un champ.
+    audit_registry.record(
+        AuditLog.Action.NOTIFY, instance=cible.prise_en_main, user=acteur,
+        company=cible.company,
+        detail=f'Relance « {geste.titre} » à {preuves.nom_de(cible)}',
+        changes=[{'field': CHAMP_RELANCE, 'old': None, 'new': cle}])
+
+
+def _relances(accord):
+    """Les rappels partis, lus au journal : le dernier envoi par geste."""
+    derniers = {}
+    for ligne in AuditLog.objects.filter(
+            company_id=accord.company_id, action=AuditLog.Action.NOTIFY,
+            content_type=ContentType.objects.get_for_model(PriseEnMainAccord),
+            object_id=str(accord.pk)).order_by('timestamp', 'pk'):
+        for champ in ligne.changes or ():
+            if champ.get('field') == CHAMP_RELANCE:
+                derniers[champ['new']] = preuves.heure(ligne.timestamp)
+    return [{'geste': cle, 'le': le} for cle, le in derniers.items()]
 
 
 # ── Valider « Prêt » ───────────────────────────────────────────────────────
@@ -247,7 +311,7 @@ def fiche(cible, accord, masques):
     rendu = {
         **preuves.NON_ACCORDE, 'situation': 'non_accordee', 'a_aider': False,
         'blocage': None, 'dernier_fait': None, 'validation_possible': False,
-        'validation_raison': None, 'employe': {
+        'validation_raison': None, 'relances': [], 'employe': {
             **preuves.compte(cible),
             'arrive_le': timezone.localdate(cible.date_joined)}}
     if accord is None or not accord.accorde:
@@ -256,6 +320,7 @@ def fiche(cible, accord, masques):
     if not accord.pret_le:
         preuves.relire_les_faits(accord)
     rendu.update(preuves.prise_en_main_de(accord, masques))
+    rendu['relances'] = _relances(accord)
     faits = [g for p in rendu['paliers'] for g in p['gestes'] if g['fait_le']]
     dernier = max(faits, key=lambda g: g['fait_le'], default=None)
     rendu['dernier_fait'] = dernier and {
@@ -304,6 +369,8 @@ def registre_de(company):
     gestes = [{
         **{champ: getattr(g, champ) for champ in registre.CHAMPS_AFFICHES},
         'en_service': g.cle not in eteints, 'masque': g.cle in masques,
+        # Montré aussi au profil « A déjà du métier » (l'écran ne le redéduit pas).
+        'essentiel': g.palier in preuves.PALIERS_ESSENTIELS,
     } for g in registre.collecter_gestes().values()]
     return {
         'total': len(gestes),

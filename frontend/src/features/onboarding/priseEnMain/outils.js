@@ -2,6 +2,9 @@
 import { useEffect, useState } from 'react'
 import { fuseauMaroc } from '../../../lib/dateLocale'
 
+// « Nouvel employé » : l'écran des comptes, ouvert sur le formulaire.
+export const NOUVEL_EMPLOYE = '/admin/users?nouveau=employe'
+
 // Jetons du langage v2, clair puis sombre.
 export const PAGE = [
   '[--e:#0c1335] dark:[--e:#f3f5fb] [--d:#4a5072] dark:[--d:#a4abcb] [--l:#656b8c] dark:[--l:#8087a9]',
@@ -25,12 +28,19 @@ export const dateSeule = (iso, options = JOUR) => format(new Date(`${iso}T12:00:
 export const jour = (iso) => format(new Date(iso), fuseauMaroc(new Date(iso)), JOUR)
 // Devant le point d'une phrase : sans celui de l'abréviation (« le sam. 26 déc. », pas « déc.. »).
 export const jourFinDePhrase = (iso) => jour(iso).replace(/\.$/, '')
-export const jourHeure = (iso) => {
+export const heure = (iso) => {
   const d = new Date(iso)
-  const heure = format(d, fuseauMaroc(d), { hour: 'numeric', minute: '2-digit' }).replace(':', ' h ').replace(/^0(?=\d h)/, '')
-  return `${jour(iso)} ${heure}`
+  return format(d, fuseauMaroc(d), { hour: 'numeric', minute: '2-digit' }).replace(':', ' h ').replace(/^0(?=\d h)/, '')
 }
+export const jourHeure = (iso) => `${jour(iso)} ${heure(iso)}`
+// « mar. 29 déc. à 9 h 31 », pour une trace dite en phrase.
+export const jourAHeure = (iso) => `${jour(iso)} à ${heure(iso)}`
 export const prenom = (nom) => nom.split(' ')[0]
+// « de Nour », « d’Anas », « d’Hamid » ; un y suivi d'une voyelle ne s'élide pas (« de Youssef »).
+const ELIDE = /^([aàâeéèêëiîïoôöuùûü]|h|y(?![aàâeéèêëiîïoôöuùûü]))/i
+export const de = (nom) => (ELIDE.test(nom) ? `d’${nom}` : `de ${nom}`)
+// « 0 geste », « 1 geste », « 2 gestes ».
+export const compter = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`
 export const gestesDe = (fiche) => fiche.paliers.flatMap((p) => p.gestes)
 
 // Le message du serveur, rangé par champ ; `detail` quand il n'en nomme aucun.

@@ -3,14 +3,14 @@
 import { Link } from 'react-router-dom'
 import { Check } from 'lucide-react'
 import { lireSuivi } from './directeurApi'
-import { Attente, Avatar } from './directeur'
+import { Attente, Avatar, Cadre } from './directeur'
 import {
-  BOUTON, CARTE, OR, PAGE, TITRE, dateSeule, gestesDe, jour, prenom, useLecture,
+  BOUTON, CARTE, NOUVEL_EMPLOYE, OR, TITRE, compter, dateSeule, de, gestesDe, jourHeure, prenom, useLecture,
 } from './outils'
 
 const titreDe = (fiche, cle) => gestesDe(fiche).find((g) => g.cle === cle)?.titre ?? cle
 const ouvrir = (f) => (
-  <Link to={`/prises-en-main/${f.employe.id}`} aria-label={`Ouvrir la prise en main de ${f.employe.nom}`} className={BOUTON}>Ouvrir</Link>
+  <Link to={`/prises-en-main/${f.employe.id}`} aria-label={`Ouvrir la prise en main ${de(f.employe.nom)}`} className={BOUTON}>Ouvrir</Link>
 )
 
 function Palier({ palier }) {
@@ -52,7 +52,7 @@ function Carte({ fiche }) {
       <div className="min-w-[180px] flex-1 text-[13px]">
         {blocage ? (
           <div className="rounded-xl border border-solid border-[var(--ab)] bg-[var(--af)] px-3.5 py-2.5 text-[color:var(--at)]">
-            <p className="m-0 text-xs">Bloqué depuis {blocage.jours} jours sur</p>
+            <p className="m-0 text-xs">Bloqué depuis {compter(blocage.jours, 'jour')} sur</p>
             <p className="m-0 font-bold">{titreDe(fiche, blocage.geste)}</p>
             <p className="m-0 text-xs">{blocage.ouvertures > 0 ? `Ouvert ${blocage.ouvertures} fois, jamais terminé` : 'Pas encore ouvert'}</p>
           </div>
@@ -60,7 +60,7 @@ function Carte({ fiche }) {
           <>
             <p className="m-0 text-xs text-[color:var(--l)]">Dernier fait</p>
             <p className="m-0 font-semibold">{dernier ? titreDe(fiche, dernier.geste) : 'Rien pour le moment'}</p>
-            {dernier && <p className="m-0 text-xs text-[color:var(--l)]">{[dernier.preuve, dernier.fait_le && jour(dernier.fait_le)].filter(Boolean).join(' · ')}</p>}
+            {dernier && <p className="m-0 text-xs text-[color:var(--l)]">{[dernier.preuve, dernier.fait_le && jourHeure(dernier.fait_le)].filter(Boolean).join(' · ')}</p>}
           </>
         )}
       </div>
@@ -85,7 +85,7 @@ function Ligne({ fiche, employes }) {
         {situation === 'terminee' ? <><Check size={14} strokeWidth={3} aria-hidden="true" />Terminée</> : 'Non accordée'}
       </p>
       <p className="m-0 min-w-0 flex-1 text-[13px] text-[color:var(--d)]">
-        {suivis.length > 0 ? `Référent de ${suivis.join(', ')}` : situation === 'non_accordee' && 'Rien ne s’affiche sur son compte'}
+        {suivis.length > 0 ? `Référent ${suivis.map(de).join(', ')}` : situation === 'non_accordee' && 'Rien ne s’affiche sur son compte'}
       </p>
       {ouvrir(fiche)}
     </li>
@@ -100,7 +100,8 @@ export default function SuiviDirecteurPage() {
   const autres = employes.filter((f) => f.situation !== 'en_cours')
   const aAider = enCours.find((f) => f.a_aider)
   return (
-    <div className={`${PAGE} flex flex-col gap-5`}>
+    <Cadre actif="suivi">
+    <div className="flex flex-col gap-5">
       <header className={`${CARTE} flex min-h-24 flex-wrap items-center gap-4 px-[22px] py-3`}>
         <div className="flex-1">
           <h1 className={`${TITRE} text-2xl`}>Qui en est où</h1>
@@ -108,8 +109,7 @@ export default function SuiviDirecteurPage() {
             <strong className="text-[color:var(--e)]">{donnees.en_cours} en cours · {donnees.a_aider} à aider</strong> · des faits datés, mis à jour quand le travail est fait
           </p>
         </div>
-        <Link to="/prises-en-main/reglages" className={BOUTON}>Réglages</Link>
-        <Link to="/admin/users" className={BOUTON}>Nouvel employé</Link>
+        <Link to={NOUVEL_EMPLOYE} className={BOUTON}>Nouvel employé</Link>
         {aAider && <Link to={`/prises-en-main/${aAider.employe.id}`} className={OR}>Aider {prenom(aAider.employe.nom)}</Link>}
       </header>
       {enCours.map((f) => <Carte key={f.employe.id} fiche={f} />)}
@@ -123,5 +123,6 @@ export default function SuiviDirecteurPage() {
         </section>
       )}
     </div>
+    </Cadre>
   )
 }

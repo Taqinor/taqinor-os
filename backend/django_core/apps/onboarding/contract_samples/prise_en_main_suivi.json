@@ -8,7 +8,7 @@
         "employe": {"id": 31, "nom": "Anas Berrada", "role": "Technicien", "telephone": "+212600000031", "arrive_le": "2026-12-28"},
         "situation": "en_cours", "a_aider": true, "blocage": {"geste": "scanner_series", "jours": 3, "ouvertures": 4},
         "dernier_fait": {"geste": "signer_fin_journee", "fait_le": "2026-12-30T17:20:00+01:00", "preuve": "Villa Bennani"},
-        "validation_possible": false, "validation_raison": "Il reste 2 gestes à faire cette semaine.", "accorde": true, "profil": "debute",
+        "relances": [], "validation_possible": false, "validation_raison": "Il reste 2 gestes à faire cette semaine.", "accorde": true, "profil": "debute",
         "referent": {"id": 14, "nom": "Hamza Alaoui", "role": "Technicien", "telephone": "+212600000014"}, "mot": null, "plus_tard_le": null,
         "reponse_referent": null, "pret": null, "geste_suivant": "scanner_series",
         "paliers": [
@@ -37,8 +37,8 @@
         "employe": {"id": 32, "nom": "Yasmine El Fassi", "role": "Commercial", "telephone": "+212600000032", "arrive_le": "2027-01-04"},
         "situation": "en_cours", "a_aider": false, "blocage": null,
         "dernier_fait": {"geste": "noter_appel", "fait_le": "2027-01-04T10:31:00+01:00", "preuve": "M. Karim Bennis (Casablanca)"},
-        "validation_possible": false, "validation_raison": "Il reste 1 geste à faire aujourd'hui et 5 cette semaine.", "accorde": true,
-        "profil": "metier", "referent": {"id": 12, "nom": "Salma Idrissi", "role": "Commercial", "telephone": "+212600000012"}, "mot": null,
+        "relances": [], "validation_possible": false, "validation_raison": "Il reste 1 geste à faire aujourd'hui et 5 cette semaine.", "accorde": true,
+        "profil": "debute", "referent": {"id": 12, "nom": "Salma Idrissi", "role": "Commercial", "telephone": "+212600000012"}, "mot": null,
         "plus_tard_le": null, "reponse_referent": null, "pret": null, "geste_suivant": "envoyer_whatsapp",
         "paliers": [
           {"cle": "aujourd_hui", "titre": "Aujourd'hui", "faits": 2, "total": 3, "termine_le": null, "gestes": [
@@ -62,7 +62,7 @@
       },
       {
         "employe": {"id": 40, "nom": "Compte sous-traitant", "role": "Technicien", "telephone": "", "arrive_le": "2026-11-02"},
-        "situation": "non_accordee", "a_aider": false, "blocage": null, "dernier_fait": null, "validation_possible": false,
+        "situation": "non_accordee", "a_aider": false, "blocage": null, "dernier_fait": null, "relances": [], "validation_possible": false,
         "validation_raison": null, "accorde": false, "profil": null, "referent": null, "mot": null, "plus_tard_le": null,
         "reponse_referent": null, "pret": null, "geste_suivant": null, "paliers": []
       }

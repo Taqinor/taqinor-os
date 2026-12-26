@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSelector } from 'react-redux'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { UserPlus, Users, Pencil, Trash2, ShieldCheck, UserCheck, UserX, AlertTriangle } from 'lucide-react'
 import api from '../../api/axios'
 import rolesApi from '../../api/rolesApi'
@@ -25,9 +25,10 @@ import { useServerFieldErrors } from '../../hooks/useServerFieldErrors'
 import { frenchError } from '../../lib/frenchError'
 import { useEstDirecteur } from '../../hooks/useHasPermission'
 import { useModuleActif } from '../../hooks/useModuleActif'
-import { lireRegistre, poserAccord } from '../../features/onboarding/priseEnMain/directeurApi'
-import { CARTE, OR, PAGE, erreursDe, useLecture } from '../../features/onboarding/priseEnMain/outils'
-import BlocAccordPriseEnMain from './BlocAccordPriseEnMain'
+import { lireReferents, lireRegistre, poserAccord } from '../../features/onboarding/priseEnMain/directeurApi'
+import { CARTE, OR, PAGE, de, erreursDe, useLecture } from '../../features/onboarding/priseEnMain/outils'
+import { Cadre } from '../../features/onboarding/priseEnMain/directeur'
+import BlocAccordPriseEnMain, { CarteSansGeste } from './BlocAccordPriseEnMain'
 import { roleReserve, SUFFIXE_RESERVE } from './roleReserveDirecteur'
 
 // AERR54 — le toast global (api/axios) dit déjà le refus servi ; seul le 404,
@@ -57,6 +58,9 @@ const isAdminRole = (r) => {
   return n.includes('admin') || n.includes('directeur')
 }
 
+// Le nom affiché partout ; l'identifiant seulement quand le nom est vide.
+const nomDe = (u) => [u.first_name, u.last_name].filter(Boolean).join(' ').trim() || u.username
+
 // PEM44 — l'accord proposé à la création. `null` (rien à l'écran) quand la fonction est éteinte
 // ou que le registre n'a aucun geste pour ce rôle, dans ses droits (même règle que le serveur).
 const sansRegistre = () => Promise.resolve(null)
@@ -66,12 +70,22 @@ function useAccord(role, ouvert) {
   const [choix, setChoix] = useState({})
   const gestes = (donnees?.gestes ?? []).filter((g) => g.en_service && !g.masque
     && `${role?.nom} `.startsWith(`${g.role} `) && role.permissions?.includes(g.droit))
-  if (!actif || gestes.length === 0) return { bloc: null, setChoix }
+  // Les référents permis pour ce rôle, servis par le serveur (la règle de son refus).
+  const pour = actif && gestes.length > 0 ? role.id : null
+  const lireListe = useCallback(
+    () => (pour ? lireReferents({ role: pour }).then((r) => ({ ...r, pour })) : sansRegistre()), [pour])
+  const { donnees: liste } = useLecture(lireListe)
+  if (!pour) return { bloc: null, lecture: !!donnees, setChoix }
+  const referents = liste?.pour === pour ? liste.referents : []
+  // « A déjà du métier » : le serveur dit quels gestes restent (`essentiel`).
+  const montres = choix.profil === 'metier' ? gestes.filter((g) => g.essentiel) : gestes
   const corps = {
-    accorde: donnees.proposer_nouveaux_comptes, profil: 'debute', referent: null, ...choix,
-    sait_deja: gestes.map((g) => g.cle).filter((cle) => choix.sait_deja?.includes(cle)),
+    accorde: donnees.proposer_nouveaux_comptes, profil: 'debute', ...choix,
+    // Un référent choisi pour l'ancien rôle et plus permis ne part pas.
+    referent: referents.some((r) => r.id === choix.referent) ? choix.referent : null,
+    sait_deja: montres.map((g) => g.cle).filter((cle) => choix.sait_deja?.includes(cle)),
   }
-  return { bloc: { gestes, corps, changer: (champs) => setChoix((c) => ({ ...c, ...champs })) }, setChoix }
+  return { bloc: { gestes: montres, referents, corps, changer: (champs) => setChoix((c) => ({ ...c, ...champs })) }, setChoix }
 }
 
 export default function UsersManagement() {
@@ -89,17 +103,24 @@ export default function UsersManagement() {
   // NTADM8 — statut des sièges (bannière NON bloquante, jamais d'empêchement
   // de création). null tant que non chargé / indisponible (silencieux).
   const [licenceStatut, setLicenceStatut] = useState(null)
-  const [showForm, setShowForm] = useState(false)
+  const [formOuvert, setShowForm] = useState(false)
+  // « Nouvel employé » (écrans « Prise en main ») : le formulaire seul, ouvert, rôle demandé d'abord.
+  const [params] = useSearchParams()
+  const priseActive = useModuleActif('prise_en_main')
+  const pourEmploye = priseActive && params.get('nouveau') === 'employe'
+  const showForm = formOuvert || pourEmploye
   // VX104 — `supervisor` réglable dès la création (auparavant seul
   // EquipeSection.jsx le permettait, après coup — hiérarchie oubliée en
   // silence). '' = aucun superviseur choisi.
-  const [form, setForm] = useState({ username: '', email: '', phone_number: '', password: '', role: '', fonction: '', supervisor: '', must_change_password: false })
+  const [form, setForm] = useState({ first_name: '', last_name: '', username: '', email: '', phone_number: '', password: '', role: '', fonction: '', supervisor: '', must_change_password: false })
   const [saving, setSaving] = useState(false)
   const [createError, setCreateError] = useState(null)
   // PEM44 — compte déjà créé dont l'accord a échoué : on réessaie l'accord, jamais la création.
   const [compteCree, setCompteCree] = useState(null)
-  const roleChoisi = roles.find(r => String(r.id) === String(form.role))
-  const { bloc: accord, setChoix: setChoixAccord } = useAccord(roleChoisi, showForm)
+  // Rôle proposé par défaut à l'écran des comptes ; jamais à la place du Directeur.
+  const role = form.role || (pourEmploye ? '' : roles.find(r => r.nom === 'Utilisateur')?.id || roles[0]?.id || '')
+  const roleChoisi = roles.find(r => String(r.id) === String(role))
+  const { bloc: accord, lecture, setChoix: setChoixAccord } = useAccord(roleChoisi, showForm)
   // AERR54 — refus serveur rattaché au champ (jamais « Request failed … »).
   const { errors: erreursChamps, setFromResponse, clearAll: effacerErreursChamps } = useServerFieldErrors()
 
@@ -216,10 +237,6 @@ export default function UsersManagement() {
       setUsers(Array.isArray(userList) ? userList : (userList?.results ?? []))
       const roleList = Array.isArray(roleListBrut) ? roleListBrut : (roleListBrut?.results ?? [])
       setRoles(roleList)
-      // Default form role to first role in list
-      if (roleList.length > 0) {
-        setForm(f => (f.role ? f : { ...f, role: roleList.find(r => r.nom === 'Utilisateur')?.id || roleList[0].id }))
-      }
     } catch {
       setError('Impossible de charger les données.')
     } finally {
@@ -239,15 +256,15 @@ export default function UsersManagement() {
 
   const viderFormulaire = () => {
     setForm({
-      username: '', email: '', phone_number: '', password: '',
-      role: roles.find(r => r.nom === 'Utilisateur')?.id || roles[0]?.id || '',
-      fonction: '', supervisor: '', must_change_password: false,
+      first_name: '', last_name: '', username: '', email: '', phone_number: '', password: '',
+      role: '', fonction: '', supervisor: '', must_change_password: false,
     })
     setCompteCree(null)
     setChoixAccord({})
     setShowForm(false)
   }
   const annulerCreation = () => {
+    if (pourEmploye) return navigate('/prises-en-main')
     if (compteCree) viderFormulaire()
     setShowForm(false)
     setCreateError(null)
@@ -261,7 +278,7 @@ export default function UsersManagement() {
       return true
     } catch (err) {
       setCompteCree(compte)
-      setCreateError(`Le compte de ${compte.username} est créé, mais sa prise en main n’est pas accordée. ${Object.values(erreursDe(err)).join(' ')}`)
+      setCreateError(`Le compte ${de(nomDe(compte))} est créé, mais sa prise en main n’est pas accordée. ${Object.values(erreursDe(err)).join(' ')}`)
       return false
     }
   }
@@ -275,8 +292,13 @@ export default function UsersManagement() {
       if (await accorder(compteCree)) {
         viderFormulaire()
         toast.success('Prise en main accordée.')
+        if (pourEmploye) navigate(`/prises-en-main/${compteCree.id}`)
       }
       setSaving(false)
+      return
+    }
+    if (!role) {
+      setCreateError('Choisissez un rôle.')
       return
     }
     // La fonction est obligatoire dès que la société en a défini (le rôle en découle).
@@ -291,6 +313,7 @@ export default function UsersManagement() {
       // Paramètres → Équipe, où la hiérarchie reste réglable après coup.
       const payload = {
         ...form,
+        role,
         supervisor: form.supervisor ? Number(form.supervisor) : null,
         fonction: form.fonction ? Number(form.fonction) : undefined,
       }
@@ -300,7 +323,9 @@ export default function UsersManagement() {
         return
       }
       const hadSupervisor = !!form.supervisor
+      const accorde = !!accord?.corps.accorde
       viderFormulaire()
+      if (pourEmploye) navigate(accorde ? `/prises-en-main/${compte.id}` : '/prises-en-main')
       if (hadSupervisor) {
         toast.success('Utilisateur créé.')
       } else {
@@ -499,27 +524,48 @@ export default function UsersManagement() {
     },
   ]
 
+  const deuxColonnes = !!accord || pourEmploye
   const piedCreation = (
     <>
       {(createError || erreursChamps.submit) && (
         <p role="alert" className="text-sm text-destructive">{createError || erreursChamps.submit}</p>
       )}
-      <FormActions sticky={false} className={accord ? 'mt-auto border-0 bg-transparent' : undefined}>
+      <FormActions sticky={false} className={deuxColonnes ? 'mt-auto border-0 bg-transparent' : undefined}>
         <Button type="button" variant="ghost" onClick={annulerCreation}>
           {compteCree ? 'Fermer' : 'Annuler'}
         </Button>
-        <Button type="submit" loading={saving} className={accord ? OR : undefined}>
-          {compteCree ? 'Réessayer' : <><UserPlus /> {accord && form.username ? `Créer le compte de ${form.username}` : 'Créer'}</>}
+        <Button type="submit" loading={saving} className={deuxColonnes ? OR : undefined}>
+          {compteCree ? 'Réessayer' : <><UserPlus /> {accord && form.username ? `Créer le compte ${de(nomDe(form))}` : 'Créer'}</>}
         </Button>
       </FormActions>
     </>
   )
 
-  return (
+  const champRole = (
+    <FormField label="Rôle" htmlFor="new-role" error={erreursChamps.role}>
+      <Select
+        value={role ? String(role) : undefined}
+        onValueChange={v => setForm(f => ({ ...f, role: Number(v) }))}
+      >
+        <SelectTrigger id="new-role">
+          <SelectValue placeholder="Choisir un rôle…" />
+        </SelectTrigger>
+        <SelectContent>
+          {roles.map(r => (
+            <SelectItem key={r.id} value={String(r.id)} disabled={roleReserve(r, estDirecteur)}>
+              {roleOptionLabel(r)}{roleReserve(r, estDirecteur) && SUFFIXE_RESERVE}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </FormField>
+  )
+
+  const contenu = (
     <TooltipProvider delayDuration={200}>
       <div className="flex flex-col gap-6">
         {/* ── Header ── */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        {!pourEmploye && <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-display text-xl font-semibold tracking-tight">Gestion des utilisateurs</h2>
           {showForm ? (
             <Button variant="outline" onClick={annulerCreation}>
@@ -530,7 +576,7 @@ export default function UsersManagement() {
               + Nouvel utilisateur
             </Button>
           )}
-        </div>
+        </div>}
 
         {/* NTADM8 — bannière NON bloquante de quota de sièges : informe
             seulement, la création d'un compte reste toujours possible. */}
@@ -546,9 +592,18 @@ export default function UsersManagement() {
 
         {/* ── Formulaire de création ── */}
         {showForm && (
-          <Card className={accord ? `${PAGE} mx-0 max-w-none border-0 bg-transparent shadow-none` : 'p-4 sm:p-5'}>
-            <Form onSubmit={handleCreate} className={accord ? 'gap-4 xl:flex-row' : 'gap-4'}>
-              <FormSection title="Nouvel utilisateur" className={accord ? `${compteCree ? 'hidden' : ''} ${CARTE} px-6 py-5 xl:w-[420px] xl:flex-none [&>div:last-child]:sm:grid-cols-1` : undefined}>
+          <Card className={deuxColonnes ? `${PAGE} mx-0 max-w-none border-0 bg-transparent shadow-none` : 'p-4 sm:p-5'}>
+            <Form onSubmit={handleCreate} className={deuxColonnes ? 'gap-4 xl:flex-row' : 'gap-4'}>
+              <FormSection title={pourEmploye ? 'Nouvel employé' : 'Nouvel utilisateur'} className={deuxColonnes ? `${compteCree ? 'hidden' : ''} ${CARTE} px-6 py-5 xl:w-[420px] xl:flex-none [&>div:last-child]:sm:grid-cols-1` : undefined}>
+                {pourEmploye && champRole}
+                <div className="grid grid-cols-2 gap-3">
+                  {[['first_name', 'Prénom'], ['last_name', 'Nom']].map(([champ, libelle]) => (
+                    <FormField key={champ} label={libelle} htmlFor={`new-${champ}`} error={erreursChamps[champ]}>
+                      <Input id={`new-${champ}`} autoFocus={champ === 'first_name'} value={form[champ]}
+                        onChange={e => setForm(f => ({ ...f, [champ]: e.target.value }))} />
+                    </FormField>
+                  ))}
+                </div>
                 <FormField label="Nom d'utilisateur" required htmlFor="new-username" error={erreursChamps.username}>
                   {/* IMPORTANT : champ sans attribut `type` (sélecteur e2e
                       input:not([type]) = nom d'utilisateur). On ne passe pas par
@@ -556,7 +611,6 @@ export default function UsersManagement() {
                   <input
                     id="new-username"
                     required
-                    autoFocus
                     value={form.username}
                     onChange={e => setForm(f => ({ ...f, username: e.target.value }))}
                     className="flex h-[var(--control-h)] w-full rounded-md border border-input bg-card px-[var(--control-px)] text-base text-foreground shadow-ui-xs transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
@@ -590,7 +644,7 @@ export default function UsersManagement() {
                       value={form.fonction ? String(form.fonction) : undefined}
                       onValueChange={v => setForm(f => {
                         const poste = postes.find(p => String(p.id) === v)
-                        return { ...f, fonction: v, role: poste?.role ?? f.role }
+                        return { ...f, fonction: v, role: (pourEmploye && f.role) || (poste?.role ?? f.role) }
                       })}
                     >
                       <SelectTrigger id="new-fonction">
@@ -604,23 +658,7 @@ export default function UsersManagement() {
                     </Select>
                   </FormField>
                 )}
-                <FormField label="Rôle" htmlFor="new-role" error={erreursChamps.role}>
-                  <Select
-                    value={form.role ? String(form.role) : undefined}
-                    onValueChange={v => setForm(f => ({ ...f, role: Number(v) }))}
-                  >
-                    <SelectTrigger id="new-role">
-                      <SelectValue placeholder="Choisir un rôle…" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {roles.map(r => (
-                        <SelectItem key={r.id} value={String(r.id)} disabled={roleReserve(r, estDirecteur)}>
-                          {roleOptionLabel(r)}{roleReserve(r, estDirecteur) && SUFFIXE_RESERVE}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </FormField>
+                {!pourEmploye && champRole}
                 {/* VX104 — superviseur réglable dès la création (mêmes options
                     que EquipeSection.jsx) : sans lien, la hiérarchie est
                     oubliée en silence (visibilité des dossiers cassée sans
@@ -637,7 +675,7 @@ export default function UsersManagement() {
                     <SelectContent>
                       <SelectItem value="__none__">— Aucun —</SelectItem>
                       {users.map(u => (
-                        <SelectItem key={u.id} value={String(u.id)}>{u.username}</SelectItem>
+                        <SelectItem key={u.id} value={String(u.id)}>{nomDe(u)}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
@@ -658,10 +696,12 @@ export default function UsersManagement() {
                 </FormField>
               </FormSection>
               {accord ? (
-                <BlocAccordPriseEnMain {...accord} role={roleChoisi} username={compteCree?.username ?? form.username}
-                  users={users} compteCree={!!compteCree}>
+                <BlocAccordPriseEnMain {...accord} role={roleChoisi} nom={nomDe(compteCree ?? form)}
+                  compteCree={!!compteCree}>
                   {piedCreation}
                 </BlocAccordPriseEnMain>
+              ) : pourEmploye ? (
+                <CarteSansGeste role={roleChoisi} lecture={lecture}>{piedCreation}</CarteSansGeste>
               ) : piedCreation}
             </Form>
           </Card>
@@ -678,7 +718,7 @@ export default function UsersManagement() {
 
         {/* ── Liste (DataTable unifié : recherche, tri, cellule avatar,
               pastilles de rôle/statut, actions de ligne + groupées) ── */}
-        {error ? (
+        {pourEmploye ? null : error ? (
           <EmptyState
             icon={Users}
             title="Données indisponibles"
@@ -885,4 +925,5 @@ export default function UsersManagement() {
       </div>
     </TooltipProvider>
   )
+  return pourEmploye ? <Cadre actif="nouveau">{contenu}</Cadre> : contenu
 }
