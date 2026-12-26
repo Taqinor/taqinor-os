@@ -9,6 +9,7 @@ from drf_spectacular.extensions import OpenApiSerializerFieldExtension
 from rest_framework import serializers
 
 from core.champs_stricts import BooleenStrict, ChaineStricte, DecimalStricte
+from core.permissions import garder_le_non_lu, lit_les_coordonnees_bancaires
 
 from .models import Tiers
 
@@ -86,4 +87,17 @@ class TiersSerializer(serializers.ModelSerializer):
         if user is not None and not getattr(user, 'can_view_client_pii', True):
             for cle in self.CLES_PERSONNELLES:
                 data.pop(cle, None)
+        if self._rib_ferme(instance):
+            data.pop('rib', None)
         return data
+
+    def _rib_ferme(self, instance):
+        """Le RIB d'un fournisseur ou d'un sous-traitant : à qui commande ou paie."""
+        user = getattr(self.context.get('request'), 'user', None)
+        return (user is not None and (instance.is_fournisseur or instance.is_soustraitant)
+                and not lit_les_coordonnees_bancaires(user))
+
+    def update(self, instance, validated_data):
+        if self._rib_ferme(instance):
+            garder_le_non_lu(validated_data, ('rib',))
+        return super().update(instance, validated_data)

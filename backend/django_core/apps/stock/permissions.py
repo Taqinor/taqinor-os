@@ -19,10 +19,12 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 from drf_spectacular.extensions import OpenApiSerializerExtension
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import BasePermission
 
 from authentication.permissions import HasPermission, IsAdminRole
-from core.permissions import _user_has_or_legacy
+from core.permissions import (
+    _user_has_or_legacy, garder_le_non_lu, lit_les_coordonnees_bancaires)
 
 #: Code fin NTP2P36 — inscrit au catalogue ``roles.ALL_PERMISSIONS``.
 PERM_VALIDER_DOSSIER_FOURNISSEUR = 'valider_dossier_fournisseur'
@@ -318,16 +320,27 @@ CLES_CHOIX_FOURNISSEUR = (
 
 class FicheFournisseurMasqueeMixin:
     """La fiche d'un fournisseur se réduit à ``CLES_CHOIX_FOURNISSEUR`` sans
-    ``lit_les_coordonnees_fournisseur``. Sans requête en contexte : inchangée."""
+    ``lit_les_coordonnees_fournisseur`` ; le RIB suit
+    ``lit_les_coordonnees_bancaires``. Sans requête en contexte : inchangée."""
 
     cles_toujours_servies = CLES_CHOIX_FOURNISSEUR
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
         requete = self.context.get('request')
-        if requete is None or lit_les_coordonnees_fournisseur(requete.user):
+        if requete is None:
             return data
-        return {cle: data[cle] for cle in CLES_CHOIX_FOURNISSEUR}
+        if not lit_les_coordonnees_fournisseur(requete.user):
+            return {cle: data[cle] for cle in CLES_CHOIX_FOURNISSEUR}
+        if not lit_les_coordonnees_bancaires(requete.user):
+            data.pop('rib', None)
+        return data
+
+    def update(self, instance, validated_data):
+        requete = self.context.get('request')
+        if requete is not None and not lit_les_coordonnees_bancaires(requete.user):
+            garder_le_non_lu(validated_data, ('rib',))
+        return super().update(instance, validated_data)
 
 
 class PieceFournisseurMasqueeMixin:
@@ -343,9 +356,25 @@ class PieceFournisseurMasqueeMixin:
             retirer_cles(data, self.cles_masquees)
         return data
 
+    def update(self, instance, validated_data):
+        requete = self.context.get('request')
+        if requete is not None and not lit_la_piece_fournisseur(requete.user, instance):
+            if validated_data.get('type_document', instance.type_document) != instance.type_document:
+                raise PermissionDenied(REFUS_CHANGER_PIECE_BANCAIRE)  # la rendrait lisible
+            garder_le_non_lu(validated_data, self.cles_masquees)
+        return super().update(instance, validated_data)
+
+
+#: Pièce de dossier qui porte des coordonnées bancaires.
+PIECE_BANCAIRE = 'rib_certifie'
+REFUS_CHANGER_PIECE_BANCAIRE = (
+    'Le type d\'un RIB certifié ne se change que par qui commande ou paie.')
+
 
 def lit_la_piece_fournisseur(user, piece):
     """Vrai si ``user`` lit la référence, la note et le fichier de ``piece``."""
+    if piece.type_document == PIECE_BANCAIRE and not lit_les_coordonnees_bancaires(user):
+        return False
     return lit_les_coordonnees_fournisseur(user)
 
 

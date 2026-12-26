@@ -18,9 +18,11 @@ from rest_framework.response import Response
 
 from apps.roles.permissions import DroitDeLaGrille  # ADRG41
 from authentication.permissions import LectureDuModule, IsResponsableOrAdmin
+from core.permissions import garder_le_non_lu, lit_les_coordonnees_bancaires
 
 from apps.stock import selectors as stock_selectors
 from apps.stock import services as stock_services
+from apps.stock.permissions import retirer_cles
 
 from ..serializers import SousTraitantSerializer
 from . import _openapi as oa
@@ -89,10 +91,17 @@ class SousTraitantViewSet(oa.JsonOnlyMixin, viewsets.ViewSet):
     def _get_object(self, pk):
         return stock_selectors.get_sous_traitant(self._company(), pk)
 
+    def _servir(self, objet, **options):
+        """Le RIB n'est servi qu'à qui commande ou paie."""
+        data = SousTraitantSerializer(objet, **options).data
+        if lit_les_coordonnees_bancaires(self.request.user):
+            return data
+        return retirer_cles(data, ('rib',))
+
     # ── Actions REST ─────────────────────────────────────────────────────────
     def list(self, request):
         qs = list(self._queryset())
-        data = SousTraitantSerializer(qs, many=True).data
+        data = self._servir(qs, many=True)
         # Réponse paginée-compatible (les tests lisent `count`/`results`).
         return Response({'count': len(data), 'next': None, 'previous': None,
                          'results': data})
@@ -103,7 +112,7 @@ class SousTraitantViewSet(oa.JsonOnlyMixin, viewsets.ViewSet):
             return Response(
                 {'detail': 'Sous-traitant introuvable.'},
                 status=status.HTTP_404_NOT_FOUND)
-        return Response(SousTraitantSerializer(obj).data)
+        return Response(self._servir(obj))
 
     def create(self, request):
         serializer = SousTraitantSerializer(data=request.data)
@@ -116,7 +125,7 @@ class SousTraitantViewSet(oa.JsonOnlyMixin, viewsets.ViewSet):
             telephone=vd.get('telephone'), adresse=vd.get('adresse'),
             ice=vd.get('ice'), rib=vd.get('rib'),
             actif=vd.get('actif', True), note=vd.get('note'))
-        return Response(SousTraitantSerializer(fournisseur).data,
+        return Response(self._servir(fournisseur),
                         status=status.HTTP_201_CREATED)
 
     def _update(self, request, pk, partial):
@@ -128,6 +137,8 @@ class SousTraitantViewSet(oa.JsonOnlyMixin, viewsets.ViewSet):
         serializer = SousTraitantSerializer(data=request.data, partial=partial)
         serializer.is_valid(raise_exception=True)
         vd = serializer.validated_data
+        if not lit_les_coordonnees_bancaires(request.user):
+            garder_le_non_lu(vd, ('rib',))
         identity = {}
         if 'raison_sociale' in vd:
             identity['nom'] = vd['raison_sociale']
@@ -141,7 +152,7 @@ class SousTraitantViewSet(oa.JsonOnlyMixin, viewsets.ViewSet):
             fournisseur=obj, metier=vd.get('metier'), actif=vd.get('actif'),
             note=vd.get('note'), **identity)
         obj = self._get_object(pk)
-        return Response(SousTraitantSerializer(obj).data)
+        return Response(self._servir(obj))
 
     def update(self, request, pk=None):
         return self._update(request, pk, partial=False)

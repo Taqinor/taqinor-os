@@ -51,6 +51,9 @@ Préfixe : `/api/django/stock/`.
 - `fournisseurs/` et `fournisseurs/<id>/`, même règle : sans l'un de ces quatre droits, `id`, `nom`, `type`, `statut`, `statut_validation`,
   `categorie`, `categorie_nom`, `is_archived`, `nb_produits`, `nb_bons_commande` seulement (clés facultatives au schéma pour le reste) ;
   `contacts-fournisseur/` et `documents-fournisseur/<id>/telecharger/` : 403 ; une pièce y perd `reference`, `note`, `filename`.
+- `rib` d'un fournisseur ou d'un sous-traitant (`fournisseurs/`, bloc `fournisseur`, `sous-traitants/`, `tiers/`) : clé absente sans `achats_commander`
+  ni `achats_payer` (donc absente pour le Magasinier) ; une pièce `rib_certifie` suit la même règle (`telecharger` : 403). Un `rib` vide envoyé
+  par un compte qui ne le lit pas n'efface rien.
 - Aucune de ces réponses ne porte de prix. `produits/<id>/rebuter/` (`valeur_perdue`), `mouvements-rebut/` (`valeur_perte`) et `produits/decoupes/`
   (`valeur_transferee`, `cout_unitaire`) : clé absente sans `prix_achat_voir`, rejeu compris.
 

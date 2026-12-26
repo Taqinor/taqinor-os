@@ -24,6 +24,8 @@ from apps.stock.models import (
     ContactFournisseur, DocumentFournisseur, DossierOnboardingFournisseur,
     EmplacementStock, Fournisseur, LotEntrepot, MouvementStock, Produit, TransfertStock,
 )
+from apps.stock.services import create_sous_traitant
+from apps.tiers.models import Tiers
 from authentication.models import Company
 
 User = get_user_model()
@@ -257,7 +259,10 @@ class CoordonneesDuFournisseurTests(FournisseurConnuBase):
         for compte in comptes:
             for lu in self._fournisseurs_lus(compte):
                 with self.subTest(compte=compte.username):
-                    self.assertEqual({c: lu[c] for c in self.COORDONNEES}, self.COORDONNEES)
+                    attendu = dict(self.COORDONNEES)
+                    if not compte.username.startswith('salma'):  # le RIB : à qui commande ou paie
+                        del attendu['rib']
+                    self.assertEqual({c: lu[c] for c in self.COORDONNEES if c in lu}, attendu)
 
     def test_article_sans_fournisseur(self):
         self.produit.fournisseur = None
@@ -344,3 +349,99 @@ class RepertoireDesFournisseursTests(FournisseurConnuBase):
         fiche = self._get(self.omar, f'fournisseurs/{self.fournisseur.pk}/').json()
         self.assertEqual((fiche['telephone'], fiche['contacts'][0]['nom']), ('0522000000', 'Samir'))
         self.assertEqual(self._get(self.omar, 'contacts-fournisseur/').json()['count'], 1)
+
+
+class CoordonneesBancairesTests(FournisseurConnuBase):
+    """Le RIB d'un fournisseur : à qui commande ou paie, jamais au Magasinier."""
+
+    RIB = FournisseurConnuBase.COORDONNEES['rib']
+
+    def setUp(self):
+        super().setUp()
+        self.dossier = DossierOnboardingFournisseur.objects.create(
+            company=self.company, fournisseur=self.fournisseur)
+        self.pieces = {t: DocumentFournisseur.objects.create(
+            company=self.company, dossier=self.dossier, type_document=t, reference=f'REF {t}',
+            note=self.RIB, filename=f'{t}.pdf') for t in ('ice', 'rib_certifie')}
+        self.sous_traitant = create_sous_traitant(
+            company=self.company, nom='Terrasol', metier='terrassement', rib=self.RIB)
+        self.tiers = Tiers.objects.create(
+            company=self.company, nom='Atlas', rib=self.RIB, is_fournisseur=True)
+        self.salma = self._compte('salma', 'Directeur')
+        self.said = self._compte('said', 'Technicien responsable')
+
+    def _api(self, compte):
+        api = APIClient()
+        api.force_authenticate(compte)
+        return api
+
+    def _chemins(self):
+        f = self.fournisseur.pk
+        return [f'{STOCK}/{r}/' for r in (
+            'fournisseurs', f'fournisseurs/{f}', 'produits', f'produits/{self.produit.pk}',
+            f'fournisseurs/{f}/vue-360')] + [
+            '/api/django/installations/sous-traitants/',
+            f'/api/django/installations/sous-traitants/{self.sous_traitant.pk}/',
+            '/api/django/tiers/tiers/', f'/api/django/tiers/tiers/{self.tiers.pk}/']
+
+    def test_le_rib_seulement_a_qui_commande_ou_paie(self):
+        roles = ('Technicien', 'Commercial', 'Commercial responsable', 'Viewer', 'Utilisateur',
+                 'Responsable', 'Admin Ventes', 'Administrateur')
+        comptes = [(r, self._compte(f'c{i}', r)) for i, r in enumerate(roles)]
+        comptes += [('Magasinier', self.omar), ('Directeur', self.salma), ('Technicien responsable', self.said)]
+        for role, compte in comptes:
+            for chemin in self._chemins():
+                with self.subTest(role=role, chemin=chemin):
+                    reponse = self._api(compte).get(chemin)
+                    self.assertIn(reponse.status_code, (200, 403), reponse.content)
+                    if role not in ('Directeur', 'Administrateur'):
+                        self.assertNotIn(self.RIB, reponse.content.decode())
+                    elif 'vue-360' not in chemin:
+                        self.assertIn(self.RIB, reponse.content.decode())
+
+    def test_le_rib_certifie_reste_ferme(self):
+        ice, rib = self.pieces['ice'].pk, self.pieces['rib_certifie'].pk
+        for compte, lue in ((self.omar, False), (self.said, False), (self.salma, True)):
+            with self.subTest(compte=compte.username):
+                lues = {d['id']: d for d in self._api(compte).get(
+                    f'{STOCK}/documents-fournisseur/').json()['results']}
+                self.assertEqual(lues[ice]['reference'], 'REF ice')
+                for cle in ('reference', 'note', 'filename'):
+                    self.assertEqual(cle in lues[rib], lue)
+                statut = self._api(compte).get(
+                    f'{STOCK}/documents-fournisseur/{rib}/telecharger/').status_code
+                self.assertEqual(statut, 409 if lue else 403)
+
+    def test_enregistrer_la_fiche_sans_voir_le_rib_ne_l_efface_pas(self):
+        """L'écran renvoie un champ vide pour ce qu'il n'a pas reçu."""
+        api = self._api(self._compte('rim', 'Responsable'))
+        reponse = api.patch(f'{STOCK}/fournisseurs/{self.fournisseur.pk}/',
+                            {'rib': None, 'telephone': '0533000000'}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.content)
+        self.assertNotIn('rib', reponse.json())
+        self.fournisseur.refresh_from_db()
+        self.assertEqual((self.fournisseur.rib, self.fournisseur.telephone), (self.RIB, '0533000000'))
+        for chemin, objet in (
+                (f'/api/django/installations/sous-traitants/{self.sous_traitant.pk}/', self.sous_traitant),
+                (f'/api/django/tiers/tiers/{self.tiers.pk}/', self.tiers)):
+            reponse = api.patch(chemin, {'rib': ''}, format='json')
+            self.assertEqual(reponse.status_code, 200, reponse.content)
+            self.assertNotIn('rib', reponse.json())
+            objet.refresh_from_db()
+            self.assertEqual(objet.rib, self.RIB, chemin)
+
+    def test_la_piece_bancaire_se_corrige_sans_se_devoiler(self):
+        chemin = f'{STOCK}/documents-fournisseur/{self.pieces["rib_certifie"].pk}/'
+        api = self._api(self._compte('rim', 'Responsable'))
+        self.assertEqual(api.patch(chemin, {'type_document': 'assurance'}, format='json').status_code, 403)
+        reponse = api.patch(chemin, {'note': '', 'date_expiration': '2030-01-01'}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.content)
+        self.assertNotIn(self.RIB, reponse.content.decode())
+        piece = DocumentFournisseur.objects.get(pk=self.pieces['rib_certifie'].pk)
+        self.assertEqual((piece.note, piece.type_document), (self.RIB, 'rib_certifie'))
+
+    def test_qui_paie_efface_encore_le_rib(self):
+        self._api(self.salma).patch(
+            f'{STOCK}/fournisseurs/{self.fournisseur.pk}/', {'rib': None}, format='json')
+        self.fournisseur.refresh_from_db()
+        self.assertFalse(self.fournisseur.rib)
