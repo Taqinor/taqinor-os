@@ -1,0 +1,62 @@
+# Prise en main — brief commun des lanes de construction
+
+À lire EN ENTIER par chaque lane avant d'écrire une ligne. Le texte de ta tâche (dans le plan nommé par ta consigne)
+fait foi ; ce brief donne le cadre.
+
+## Ce qu'on construit
+Une « Prise en main » : un parcours d'accueil que le Directeur accorde ou non à un nouvel employé. Un **geste** est
+déclaré par l'app qui possède la fonction (fichier `prise_en_main.py`), montré seulement à qui en a le droit, et coché
+par un fait réel (événement du bus ou fait en base), jamais par un clic de l'employé sur une case.
+Documents : `docs/audits/l5-onboarding/contrat-de-sortie.md` (critères K1-K21, décisions de Reda),
+`conception.md`, `inventaire.md`, `inventaire-gestes.md`, `maquettes/` (le dessin fait foi : un fichier `.dc.html` par
+écran, à ouvrir dans un navigateur ; `maquettes/BRIEF-MAQUETTES.md` pour les données d'exemple).
+Écart connu : `conception.md` fait encore valider « Prêt » par le Directeur ; le contrat dit **le référent** — le
+contrat gagne.
+
+## Règles de la maison (non négociables)
+- **Multi-société** : tout nouveau modèle porte une FK `company` ; toute vue filtre par `request.user.company` et
+  force `company` à la création, jamais depuis le corps de la requête.
+- **Frontière entre apps** : entre `crm`, `ventes`, `stock`, `installations`, `sav`, on passe par le `selectors.py`
+  (lectures) ou `services.py` (écritures) de l'app cible, ou par une FK en chaîne ; jamais d'import de ses `models` ou
+  `views`. `core` ne dépend de rien. `lint-imports` (dans `backend/django_core`) doit rester vert.
+- **Invisible tant que l'interrupteur est éteint** : rien de ce que tu construis ne s'affiche ni ne répond tant que
+  l'interrupteur `prise_en_main` est éteint ; éteint par défaut.
+- **Étapes du pipeline** : jamais de liste d'étapes en dur, tout vient de `STAGES.py`.
+- **Devis** : ne touche à aucun rendu PDF ; `/proposal` reste le seul chemin ; `prix_achat` n'apparaît dans aucune
+  sortie vue par un client ou un employé non autorisé.
+- **Numérotation** : jamais `count()+1` ; `apps/ventes/utils/references.py`.
+- **Migrations** : additives seulement (table neuve, colonne avec valeur par défaut) ; relis le dernier numéro de
+  migration de l'app sur `origin/main` au moment d'écrire ; une migration par tâche au plus ; `makemigrations --check`
+  doit rester propre.
+- **Mots visibles** : jamais « onboarding », « checklist », « tutoriel », « tour » dans un texte que l'utilisateur lit ;
+  vouvoiement ; français simple.
+- **Périmètre** : seulement les fichiers que ta tâche nomme (plus leurs tests). Ce que tu vois d'autre : une note dans
+  ton rapport, pas une correction.
+- **Tests** : chaque tâche livre ses tests (le « fini quand » de la tâche est un test). Jamais de test sauté,
+  désactivé ou affaibli pour passer au vert.
+
+## Vérifier avant de dire « fait »
+- Backend : `cd backend/django_core && ruff check . && lint-imports` ; puis les tests de tes modules. Une base
+  Postgres locale peut manquer dans ce conteneur : essaie (`python manage.py test <module> --keepdb`), et si la base
+  n'est pas joignable, dis-le tel quel — la CI jugera. Ne dis jamais « tests verts » sans la sortie.
+- Frontend : `cd frontend && npx eslint <tes fichiers> && npx vitest run <tes tests>`.
+- Gardes : `python scripts/check_stages.py`, `python scripts/check_ownership.py --base origin/main`,
+  `python scripts/check_ecrans_atteignables.py` si tu touches une route ou un écran.
+- Un écran : capture Playwright à la taille de sa maquette (Chromium préinstallé, `require('playwright')`, ne rien
+  installer), posée à côté de la capture de la maquette, et regarde les deux toi-même avant d'écrire ton verdict.
+
+## Git
+Tu travailles dans TON worktree, sur TA branche. Commits petits, un par tâche, message
+`feat(prise-en-main): PEM<n> — <ce qui est fait>`, terminés par ces deux lignes :
+```
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01XrNECCdDxHUCvqPcdEd6nu
+```
+Ne pousse RIEN, ne coche RIEN dans un plan, ne touche ni à `docs/plans/` ni à `docs/CODEMAP.md` : l'orchestrateur
+assemble, vérifie, coche et pousse.
+
+## Rapport de fin (court)
+Par tâche : fait / partiel / bloqué ; le SHA du commit ; la commande de vérification lancée et ses dernières lignes ;
+ce qui n'a PAS pu être vérifié ici ; les faits du code qui contredisent le texte de la tâche ; les notes hors périmètre.
+
+Before reporting progress, audit each claim against a tool result from this session. Only report work you can point to evidence for; if something is not yet verified, say so explicitly. If tests fail, say so with the output.
