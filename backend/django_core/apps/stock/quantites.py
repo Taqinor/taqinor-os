@@ -55,6 +55,17 @@ def etat_stock(mots, seuil):
     return 'a_commander'
 
 
+def cible_a_proposer(mots, seuil, cible=None):
+    """La quantité à atteindre par une commande proposée, ``None`` quand on ne
+    propose rien : seul un article « à commander » (``etat_stock``) l'est. Un
+    article « ne plus prévenir » ne remonte qu'à zéro."""
+    if etat_stock(mots, seuil) != 'a_commander':
+        return None
+    if mots.sans_seuil:
+        return 0
+    return cible or max(seuil or 0, 0) * 2
+
+
 def disponible_de(produit, promis=None):
     """Le disponible d'UN article. ``promis`` déjà lu par l'appelant, sinon lu ici."""
     from .services import reserved_quantity

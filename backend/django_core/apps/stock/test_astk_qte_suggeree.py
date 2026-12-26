@@ -1,6 +1,6 @@
 """ASTK207 (C-ASTK-053, MVT-21) — UNE quantité suggérée pour trois lectures.
 
-Reproduction MVT-21 : produit stock 2, seuil 6, quantite_reappro_cible 20, un
+Reproduction MVT-21 : produit stock 2, seuil 8, quantite_reappro_cible 20, un
 BCF ouvert de 5. AVANT : a-reapprovisionner = 13, previsions-reappro = 20
 (cible brute), catalogue « ~5 » (seuil × 2 − stock, calcul front). APRÈS :
 les trois lisent `quantite_suggeree_nette` → 13.
@@ -44,7 +44,7 @@ class QteSuggereeTests(TestCase):
         self.produit = Produit.objects.create(
             company=self.company, nom='Onduleur ASTK207', sku='ASTK207-OND',
             prix_vente=Decimal('3000'), prix_achat=Decimal('1500'),
-            quantite_stock=2, seuil_alerte=6, quantite_reappro_cible=20)
+            quantite_stock=2, seuil_alerte=8, quantite_reappro_cible=20)
         bc = BonCommandeFournisseur.objects.create(
             company=self.company, reference='BCF-ASTK207-1',
             fournisseur=self.fournisseur,
@@ -96,11 +96,21 @@ class QteSuggereeTests(TestCase):
         Produit.objects.filter(pk=self.produit.pk).update(
             quantite_reappro_cible=0)
         self.produit.refresh_from_db()
-        # 6 × 2 − 2 − 5 = 5
-        self.assertEqual(self._reappro()['quantite_suggere'], 5)
-        self.assertEqual(self._catalogue()['quantite_suggeree'], 5)
+        # 8 × 2 − 2 − 5 = 9
+        self.assertEqual(self._reappro()['quantite_suggere'], 9)
+        self.assertEqual(self._catalogue()['quantite_suggeree'], 9)
         self.assertEqual(
-            quantite_suggeree_nette(self.company, self.produit), 5)
+            quantite_suggeree_nette(self.company, self.produit), 9)
+
+    def test_en_route_qui_couvre_le_seuil_rien_n_est_propose(self):
+        # D18 : 2 disponibles + 5 en route couvrent le seuil 6.
+        Produit.objects.filter(pk=self.produit.pk).update(seuil_alerte=6)
+        proposes = self.api.get('/api/django/stock/produits/a-reapprovisionner/').json()
+        self.assertEqual(proposes, [])
+        fiche = self._catalogue()
+        self.assertEqual((fiche['etat_stock'], fiche['quantite_suggeree']), ('bas_en_route', 0))
+        refus = self.api.post('/api/django/stock/produits/generer-bcf-reappro/', {}, format='json')
+        self.assertEqual(refus.status_code, 409, refus.content)
 
     def test_jamais_negative(self):
         Produit.objects.filter(pk=self.produit.pk).update(quantite_stock=40)

@@ -3636,89 +3636,47 @@ def quantite_suggeree_nette(company, produit, *, disponible=None,
 
 
 def produits_a_reapprovisionner(company, *, lire=None, index=None):
-    """Retourne les produits dont la POSITION NETTE (disponible N14 + déjà EN
-    COMMANDE via BCF brouillon/envoyé, YPROC9) est <= seuil EFFECTIF (XSTK17 :
-    le profil saisonnier ACTIF prime sur `seuil_alerte` pendant sa fenêtre ;
-    hors saison, repli byte-identique sur `seuil_alerte`), groupés par
-    fournisseur le moins cher (PrixFournisseur). INTERNE.
+    """Les articles « à commander » (``quantites.etat_stock``, seuil saisonnier
+    compris : ce qui est parti chez le fournisseur et couvre le seuil ne se
+    propose pas), chacun chez le fournisseur le moins cher. INTERNE.
 
     Chaque item : {produit_id, nom, quantite_stock, seuil_alerte,
     quantite_suggere, disponible, en_commande, fournisseur_id,
     fournisseur_nom, prix_achat, action, kit_id}. ``quantite_suggere`` est
-    NETTE du disponible ET du pipeline déjà en route (0 → produit exclu du tout : ce qui
-    arrive déjà suffit). ``action`` = 'assembler' (kit_id renseigné) quand le
-    produit sous seuil est le ``produit_compose`` d'un kit ACTIF
-    (`installations.Kit`, XMFG3) — la suggestion devient « assembler N »
-    plutôt qu'un bon de commande fournisseur ; sinon 'acheter'.
+    NETTE du disponible et du déjà commandé, brouillon compris (0 → article
+    absent). ``action`` = 'assembler' (kit_id renseigné) quand l'article est le
+    ``produit_compose`` d'un kit ACTIF (`installations.Kit`, XMFG3), sinon
+    'acheter'.
     """
-    from .models import Produit, ProfilSaisonnier
+    from .models import Produit
     from .propositions import prefetches_de_proposition, sans_les_ecartees, tarif_et_fournisseur
-    from .quantites import lecteur_en_lot
+    from .quantites import cible_a_proposer, lecteur_en_lot
     from apps.installations.selectors import kit_map_for_produits_composes
 
-    # XSTK17 — exclut seulement les produits SANS seuil_alerte ET sans
-    # profil saisonnier actif (repli inchangé : seuil_alerte=0 = pas de
-    # suivi de seuil, comme avant). Les candidats avec un profil actif
-    # passent même si seuil_alerte=0 (le profil peut définir un seuil que
-    # le produit n'a pas statiquement).
-    candidats_ids = set(
-        Produit.objects.filter(
-            company=company, is_archived=False)
-        .exclude(seuil_alerte=0).values_list('id', flat=True))
-    from django.utils import timezone
-    mois_actuel = timezone.now().month
-    for profil in ProfilSaisonnier.objects.filter(
-            company=company, actif=True).select_related('categorie'):
-        if not profil.couvre_mois(mois_actuel):
-            continue
-        if profil.produit_id:
-            candidats_ids.add(profil.produit_id)
-        elif profil.categorie_id:
-            candidats_ids.update(
-                Produit.objects.filter(
-                    company=company, is_archived=False,
-                    categorie_id=profil.categorie_id)
-                .values_list('id', flat=True))
-
     produits = list(Produit.objects
-                    .filter(company=company, id__in=candidats_ids).select_related('fournisseur')
+                    .filter(company=company, is_archived=False).select_related('fournisseur')
                     .prefetch_related(*prefetches_de_proposition()))
     index = profils_saisonniers_index(company) if index is None else index
     kit_map = kit_map_for_produits_composes(
         company, [p.id for p in produits])
-    # Le besoin réel : le DISPONIBLE, puis ce qui est déjà commandé (en route
-    # ou en brouillon) — sinon `generer_bcf_reappro` recommande le même manque.
     lire = lire or lecteur_en_lot(company)
 
     result = []
     for p in produits:
         seuil_effectif, cible_effective = seuil_effectif_produit(
-            company, p, mois=mois_actuel, index=index)
+            company, p, index=index)
         mots = lire(p)
         disponible = mots.disponible
-        # YPROC9 — le produit reste candidat tant que le DISPONIBLE seul (hors
-        # pipeline) est sous seuil (comportement historique inchangé) : un
-        # BCF ouvert qui ne couvre qu'UNE PARTIE du manque (position nette
-        # au-dessus du seuil mais toujours sous la cible) doit continuer à
-        # être suggéré pour le reliquat — seul `qte_suggere <= 0` (calculé
-        # plus bas contre la CIBLE, pas le seuil) exclut réellement le
-        # produit une fois le pipeline prix en compte.
-        if disponible > (seuil_effectif or 0) or mots.sans_seuil:
+        cible = cible_a_proposer(mots, seuil_effectif, cible_effective)
+        if cible is None:
             continue
         # ASUP61 — le moins cher COMMANDABLE ; à défaut de tarif, l'habituel.
         best, chez = tarif_et_fournisseur(p)
-        # ERR-QAH-STOCK-REAPPRO-QTE-INCOHERENTE — la quantité SUGGÉRÉE est ce
-        # qu'il MANQUE pour atteindre la cible : cible − disponible (stock −
-        # réservations) − pipeline déjà en commande (YPROC9). Avant, elle
-        # valait la cible PLEINE (12 pour stock 2 / seuil 6) alors que la ligne
-        # produit disait « commander ~10 » : deux quantités pour un même
-        # produit, et un BCF auto qui sur-commandait le stock déjà présent.
-        # Une quantité nette <= 0 exclut le produit (ce qui est là + ce qui
-        # arrive suffit). ASTK207 — calculée par LA fonction partagée.
+        # ASTK207 — LA fonction de quantité : ce qu'il manque pour atteindre la
+        # cible, net du disponible et du déjà commandé (YPROC9).
         qte_suggere, explication = quantite_suggeree_nette(
             company, p, disponible=disponible, en_commande=mots.deja_commande, expliquer=True,
-            cible=(cible_effective if cible_effective
-                   else (seuil_effectif or 0) * 2))
+            cible=cible)
         if qte_suggere <= 0:
             continue
         kit_id = kit_map.get(p.id)
