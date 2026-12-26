@@ -7,8 +7,9 @@ import { Check, MessageCircle, Phone, SquarePen, X } from 'lucide-react'
 import { BOUTON, JETONS, TITRE, aFaire, proposeAide } from './commun'
 import { remettrePlusTard, signalerOuverture } from './priseEnMainApi'
 
-// Ces gestes ont leur propre aide dans leur écran : pas une seconde ici.
-const POSEES_AILLEURS = new Set(['scanner_series'])
+// Ces gestes ont leur propre aide dans leur écran : pas une seconde ici. « Ouvrir Ma journée » est
+// fait dès que l'écran s'ouvre : une bande ne ferait que répéter la carte juste en dessous (B12).
+const POSEES_AILLEURS = new Set(['scanner_series', 'ouvrir_ma_journee'])
 
 // Les aides fermées restent fermées tant que l'application est ouverte.
 const fermees = new Set()
