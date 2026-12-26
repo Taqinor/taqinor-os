@@ -16,7 +16,7 @@ from apps.installations.models import Installation, SerieEntrepot, StockReservat
 from apps.roles.models import Role
 from apps.roles.permissions_registre import SCOPE_TEAM
 from apps.stock.models import (
-    BonCommandeFournisseur, Fournisseur, LigneBonCommandeFournisseur, Produit,
+    BonCommandeFournisseur, Fournisseur, LigneBonCommandeFournisseur, Produit, ProfilSaisonnier,
 )
 from apps.stock.models_gestes import PointAVerifier
 from apps.stock.models_wms import BlocageQualite
@@ -274,6 +274,13 @@ class SeuilsAReglerEtProposes(Base):
         resp = self.api.get(f'/api/django/stock/seuils/{filtres}')
         self.assertEqual(resp.status_code, 200, resp.content)
         return resp.json()
+
+    def test_profil_saisonnier_en_cours_fait_le_seuil_servi(self):
+        article = self.article('Pompe', 0, 0)
+        ProfilSaisonnier.objects.create(
+            company=self.company, produit=article, mois_debut=1, mois_fin=12, seuil_min=9)
+        ligne = self._lire()['results'][0]
+        self.assertEqual((ligne['seuil'], ligne['etat'], ligne['proposition']), (9, 'a_commander', None))
 
     def test_sans_seuil_n_est_pas_bon(self):
         cable = self.article('Câble', 640, 0, promis=480)
