@@ -532,6 +532,19 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [], terrai
 }
 
 // ── F11/F12 — Réconciliation du matériel consommé ───────────────────────────
+// Panneaux et onduleurs dont des numéros sont relevés : le serveur compte, rien ne se tape.
+const suitLesSeries = (li) => li.quantite_source === 'series'
+function QuantiteDesSeries({ ligne }) {
+  const n = toNumber(ligne.quantite_utilisee) ?? 0
+  return (
+    <p className="text-[13px]">
+      {`Utilisé : ${formatNumber(n)}. `}
+      <span className="text-muted-foreground">
+        {n === 0 ? 'Aucun nouveau numéro de série relevé.' : `Compté sur ${n > 1 ? 'les numéros' : 'le numéro'} de série ${n > 1 ? 'relevés' : 'relevé'}.`}
+      </span>
+    </p>
+  )
+}
 // Ce qui n'a pas pu être enregistré reste tapé dans le champ, et la ligne le dit.
 function EchecsDeLaLigne({ echecs, ligne, onReessayer }) {
   return ['quantite', 'justification'].map((champ) => echecs[`${ligne.id}:${champ}`]).filter(Boolean).map((e) => (
@@ -588,6 +601,11 @@ export function ConsommationPanel({ intervention, onChanged }) {
     const perdues = await terminer()
     if (perdues.length) return toast.error(`Pas encore enregistré : ${[...new Set(perdues.map((e) => e.ligne.designation))].join(', ')}. Réessayez avant de valider.`)
     if (enFile(ops, FIELD_OPS.CONSOMMATION_LIGNE, id).length) return toast.error('Des quantités attendent encore le réseau : validez après leur envoi.')
+    if (enFile(ops, FIELD_OPS.SERIAL, id).length) return toast.error('Des numéros de série attendent encore le réseau : validez après leur envoi.')
+    // Le compte des séries a pu changer depuis l'ouverture : la confirmation annonce celui du moment.
+    const frais = await installationsApi.getConsommation(id).catch(() => null)
+    if (!frais?.data) return toast.error('Les quantités n’ont pas pu être relues. Réessayez.')
+    poser(frais.data)
     const data = dernier.current
     // AERR77 — sortie de stock définitive (aucune dé-validation) : boîte nommée.
     const nom = intervention.reference ?? intervention.installation_reference ?? `#${id}`
@@ -617,7 +635,7 @@ export function ConsommationPanel({ intervention, onChanged }) {
   // Numéros relevés sur CETTE intervention (le « releve » servi couvre tout le chantier), file comprise.
   // Ligne hors devis, ou produit porté par deux lignes : aucun rapprochement.
   const releves = (li) => {
-    if (li.hors_nomenclature || !li.produit) return 0
+    if (li.hors_nomenclature || !li.produit || suitLesSeries(li)) return 0
     if ((data?.lignes || []).filter((l) => l.produit === li.produit && !l.hors_nomenclature).length > 1) return 0
     const produit = attendus?.produits?.find((p) => p.produit_id === li.produit)
     if (!produit) return 0
@@ -642,8 +660,10 @@ export function ConsommationPanel({ intervention, onChanged }) {
       {data.valide && <Badge tone="success">{`Validée${effetSurLeStock(data)}`}</Badge>}
       {!data.valide && peutCorriger && (data.lignes || []).some((li) => !li.hors_nomenclature) && (
         <p role="note" className="rounded border border-border p-2 text-[13px]">
-          Comptez les panneaux et les onduleurs réellement posés et saisissez-les dans « Utilisé ». Les
-          autres articles sont pré-remplis avec le prévu : corrigez-les avant de valider.
+          {data.lignes.some(suitLesSeries)
+            ? 'Les panneaux et les onduleurs dont les numéros de série sont relevés se comptent seuls : pour corriger, ajoutez ou retirez un numéro. Sans numéro relevé, saisissez ce qui est réellement posé dans « Utilisé ». '
+            : 'Comptez les panneaux et les onduleurs réellement posés et saisissez-les dans « Utilisé ». '}
+          Les autres articles sont pré-remplis avec le prévu : corrigez-les avant de valider.
         </p>
       )}
       {(data.lignes || []).map((li) => (
@@ -654,7 +674,7 @@ export function ConsommationPanel({ intervention, onChanged }) {
             <span className="text-[12px] text-muted-foreground">Prévu : {toNumber(li.quantite_prevue) === null ? 'à renseigner' : formatNumber(li.quantite_prevue)}</span>
           </div>
           <div className="mt-1 flex items-center gap-2">
-            {peutCorriger ? (<>
+            {suitLesSeries(li) ? <QuantiteDesSeries ligne={li} /> : peutCorriger ? (<>
               <label className="text-[12px] text-muted-foreground">Utilisé</label>
               <Input key={reprises[li.id]?.fois ?? 'servie'} className="w-24" type="number" step="any"
                 aria-label={`Utilisé : ${li.designation}`}
@@ -682,7 +702,7 @@ export function ConsommationPanel({ intervention, onChanged }) {
               )}
             </div>
           )}
-          {li.variance !== 0 && (
+          {li.variance !== 0 && (!suitLesSeries(li) || li.variance > 0 || li.justification) && (
             <TexteLibre className="mt-1.5" rows={2} placeholder="Justification de l'écart"
               valeur={li.justification} disabled={data.valide || validation} ouvert={peutCorriger}
               onEnregistrer={async (texte) => !!(await enregistrer(li, { ligne: li.id, justification: texte }))} />
