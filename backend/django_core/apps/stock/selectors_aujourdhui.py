@@ -129,7 +129,8 @@ def aujourdhui(user):
         ('a_rendre', chantiers, lambda: terrain.a_rendre(user)),
         ('comptages', magasin, lambda: comptages(company)),
         ('a_verifier', magasin, lambda: a_verifier(company)),
-        ('demandes', commander or magasin, lambda: achats.demandes(company, propositions)),
+        ('demandes', commander or magasin or peut['demander_au_bureau'],
+         lambda: achats.demandes(company, propositions, None if commander or magasin else user)),
         ('sans_chargement', chantiers, lambda: terrain.sans_chargement(user)),
     )
     corps = {'genere_le': timezone.localtime().isoformat(timespec='seconds'), 'droits': peut,

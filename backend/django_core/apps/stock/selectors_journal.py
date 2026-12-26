@@ -130,7 +130,7 @@ def _chercher(sources, texte):
 def _filtrer(sources, company, filtres):
     """Les filtres de la requête, déjà validés, appliqués à chaque source."""
     if filtres.get('genre'):
-        sources = {k: qs.filter(nature=filtres['genre']) for k, qs in sources.items()}
+        sources = {k: qs.filter(nature__in=filtres['genre']) for k, qs in sources.items()}
     if filtres.get('produit'):
         pid = filtres['produit']
         sources = {MOUVEMENT: sources[MOUVEMENT].filter(produit_id=pid),

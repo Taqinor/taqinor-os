@@ -1,11 +1,14 @@
 """Le journal du stock : une ligne par geste ou mouvement, sans aucun prix."""
 import json
+from io import BytesIO
 from pathlib import Path
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
+from openpyxl import load_workbook
 from rest_framework.test import APIClient
 
 from apps.crm.models import Client
@@ -137,6 +140,7 @@ class JournalDuStockTests(TestCase):
         self.assertEqual(cles(), [m, g])
         self.assertEqual(cles(genre='chargement'), [g])
         self.assertEqual(cles(genre='sortie'), [m])
+        self.assertEqual(cles(genre='sortie,chargement'), [m, g])
         self.assertEqual(cles(produit=self.articles[4].pk), [g])
         self.assertEqual(cles(installation=self.chantier.pk), [g])
         self.assertEqual(cles(emplacement=self.camion.pk), [g])
@@ -150,7 +154,8 @@ class JournalDuStockTests(TestCase):
         self.assertEqual((page['count'], [li['cle'] for li in page['results']]), (2, [g]))
         api = APIClient()
         api.force_authenticate(self.magasinier)
-        for nom, valeur in (('genre', 'vol'), ('produit', 'abc'), ('date_min', '12/12'), ('par', '-1')):
+        for nom, valeur in (('genre', 'vol'), ('genre', 'sortie,vol'), ('export', 'pdf'),
+                           ('produit', 'abc'), ('date_min', '12/12'), ('par', '-1')):
             reponse = api.get(URL, {nom: valeur})
             self.assertEqual(reponse.status_code, 400, nom)
             self.assertIn(nom, reponse.json())
@@ -188,6 +193,28 @@ class JournalDuStockTests(TestCase):
         self._comparer(attendu, corps, 'journal')
         self.assertNotIn('7531', json.dumps(corps))
         self.assertNotIn('9642', json.dumps(corps))
+
+    def test_export_excel_memes_filtres_sous_le_droit_stock_export(self):
+        self._chargement()
+        self._mouvement('sortie', 1, 50, 49, note='=1+1')
+        api = APIClient()
+        api.force_authenticate(self.magasinier)
+        self.assertEqual(api.get(URL, {'export': 'xlsx'}).status_code, 403)
+        api.force_authenticate(self._compte('exporteur', ['stock_voir', 'stock_export']))
+
+        def lignes(**params):
+            reponse = api.get(URL, {'export': 'xlsx', **params})
+            self.assertEqual(reponse.status_code, 200, reponse.content)
+            return list(load_workbook(BytesIO(reponse.content)).active.iter_rows(values_only=True))
+
+        self.assertEqual(len(lignes()), 7)
+        chargement = lignes(genre='chargement')
+        self.assertEqual((len(chargement), chargement[1][1]), (6, 'Chargement'))
+        contenu = ' '.join(str(c) for ligne in lignes() for c in ligne)
+        self.assertNotIn('7531', contenu)
+        self.assertNotIn('9642', contenu)
+        with patch('apps.stock.views.journal.should_async_export', return_value=True):
+            self.assertEqual(api.get(URL, {'export': 'xlsx'}).status_code, 400)
 
     def test_nombre_de_requetes_constant(self):
         def requetes():

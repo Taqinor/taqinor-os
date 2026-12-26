@@ -98,7 +98,7 @@ class TestAujourdhuiDuStock(TestCase):
         LigneGeste.objects.create(geste=geste, produit=self.rail, quantite=6)
         demande = DemandeAchat.objects.create(
             company=self.company, reference='DA-AJ', objet='Il manque du rail', chantier=self.a_poser,
-            statut=DemandeAchat.Statut.SOUMISE)
+            statut=DemandeAchat.Statut.SOUMISE, created_by=self.magasinier)
         DemandeAchatLigne.objects.create(demande=demande, produit=self.rail, quantite=4)
         session = SessionComptage.objects.create(
             company=self.company, reference='CYC-AJ', intitule='Allée B', emplacement=self.depot,
@@ -143,7 +143,9 @@ class TestAujourdhuiDuStock(TestCase):
         self.assertEqual(corps['comptages'][0]['ecarts'], 1)
         self.assertEqual(corps['comptage_initial'], {'comptes': 0, 'total': 4, 'fini': False})
         self.assertEqual(corps['a_verifier']['total'], 1)
-        self.assertEqual(corps['demandes'][0]['deja_compris'], True)
+        demande = corps['demandes'][0]
+        self.assertEqual(
+            (demande['deja_compris'], demande['statut'], demande['statut_libelle']), (True, 'soumise', 'Soumise'))
         self.assertTrue(corps['droits']['appliquer_un_ecart'])
 
     def test_magasinier_et_technicien_sans_les_sections_interdites(self):
@@ -153,10 +155,12 @@ class TestAujourdhuiDuStock(TestCase):
         self.assertFalse(corps['droits']['commander'])
         self.assertFalse(corps['droits']['appliquer_un_ecart'])
         corps = self._lire(self.technicien)
-        for cle in ('comptage_initial', 'en_retard', 'livraisons', 'a_commander', 'comptages',
-                    'a_verifier', 'demandes'):
+        for cle in ('comptage_initial', 'en_retard', 'livraisons', 'a_commander', 'comptages', 'a_verifier'):
             self.assertIsNone(corps[cle], cle)
         self.assertEqual(corps['sections_en_erreur'], [])
+        self.assertEqual(corps['demandes'], [])  # la seule demande n'est pas la sienne
+        DemandeAchat.objects.filter(company=self.company).update(created_by=self.technicien)
+        self.assertEqual([d['statut_libelle'] for d in self._lire(self.technicien)['demandes']], ['Soumise'])
         self.assertEqual([c['installation']['id'] for c in corps['a_charger']], [self.a_poser.pk])
 
     def _comparer(self, attendu, recu, chemin):
