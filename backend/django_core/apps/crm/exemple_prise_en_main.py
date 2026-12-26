@@ -15,9 +15,9 @@ from django.http import Http404
 
 from core.conflit_etat import ConflitEtat
 
-from core.exemple_ouverture import fermee, ouvrir
+from core.exemple_ouverture import NOM_FICHE_EXEMPLE, fermee, ouvrir
 
-NOM = 'Exemple (votre fiche d’essai)'
+NOM = NOM_FICHE_EXEMPLE
 LIBELLE_ETAPE = 'Exemple : premier appel d’essai'
 NUMERO_MANQUANT = (
     'Votre compte ne porte pas de numéro de téléphone : les boutons Appeler et '
