@@ -28,9 +28,13 @@ export const lectures = {
   comptage: (id) => lire(`${I}/sessions-comptage/${id}/`),
 }
 
+/* Le journal filtré, en tableur (droit `stock_export`). */
+export const exporterJournal = (params) => api.get(`${S}/journal/`, { params: { ...params, export: 'xlsx' }, responseType: 'blob' })
+
 /* Adresses d'écriture (à passer à `ecrire` ou à `useEnvois().envoyer`). */
 export const adresses = {
   charger: `${S}/gestes/charger/`,
+  sortir: `${S}/gestes/sortir/`, // plusieurs articles, tout ou rien, une seule clé
   preparer: `${S}/gestes/preparer/`,
   rendre: `${S}/gestes/rendre/`,
   annulerGeste: (id) => `${S}/gestes/${id}/annuler/`,
