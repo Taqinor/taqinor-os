@@ -1092,6 +1092,18 @@ export default function MaJourneePage() {
   const [manque, setManque] = useState(null)
   const ouvrirLigne = (stop, tab) => { setIndiceStatut(null); setVolet({ stop, tab }) }
   const versLeToit = (stop) => navigate(`/ma-journee/sur-le-toit/${stop.id}`)
+  // La demande partie se garde aussi dans la copie du téléphone, à l'âge de cette copie : rouvert sans réseau, l'écran
+  // la redit au lieu de proposer de demander une seconde fois. La relecture qui suit fait foi dès qu'elle répond.
+  const demandeEnvoyee = async (demande, stop) => {
+    setManqueInfo(direDemande(demande))
+    const garde = await readCache.get('tournee', today).catch(() => null)
+    if (garde) {
+      await readCache.put('tournee', today, garde.data.map((s) => (s.installation === stop.installation
+        ? { ...s, demande_materiel: { ...demande, autres: s.demande_materiel ? (s.demande_materiel.autres ?? 0) + 1 : 0 } } : s)),
+      garde.cachedAt).catch(() => {})
+    }
+    load()
+  }
   const demanderMateriel = (stop) => {
     if (!stop.installation) {
       setManqueInfo("Aucun chantier rattaché à cette intervention : prévenez votre responsable.")
@@ -1207,7 +1219,7 @@ export default function MaJourneePage() {
         </button>
       )}
       <ManqueMateriel stop={manque} ouvert={!!manque} onFermer={() => setManque(null)}
-        onEnvoyee={setManqueInfo}
+        onEnvoyee={demandeEnvoyee}
         libelleIntervention={manque ? [typeLabel(manque.type_intervention),
           manque.date_prevue && `du ${jourLong(manque.date_prevue)}`].filter(Boolean).join(' ') : null} />
       <VoletSurPlace titre="Numéros de série" ouvert={!!voletSeries}

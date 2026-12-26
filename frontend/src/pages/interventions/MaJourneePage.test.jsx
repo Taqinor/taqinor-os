@@ -718,6 +718,24 @@ describe('MaJourneePage (ACHT1341)', () => {
       expect(await screen.findByRole('dialog', { name: 'Il me manque du matériel' })).toBeInTheDocument()
     })
 
+    it('manque envoyé puis écran rouvert sans réseau : la copie du téléphone redit la demande', async () => {
+      installationsApi.createDemandeAchat.mockResolvedValue({ data: { id: 41 } })
+      installationsApi.createDemandeAchatLigne.mockResolvedValue({ data: { id: 1 } })
+      installationsApi.soumettreDemandeAchat.mockResolvedValue({ data: {} })
+      const { unmount } = await ecran()
+      installationsApi.getMaTournee.mockRejectedValue(new Error('réseau'))
+      await userEvent.click(screen.getByRole('button', { name: /Il me manque du matériel/ }))
+      const feuille = await screen.findByRole('dialog', { name: 'Il me manque du matériel' })
+      await userEvent.type(within(feuille).getByRole('textbox', { name: 'Désignation' }), 'Connecteur MC4')
+      const lectures = installationsApi.getMaTournee.mock.calls.length
+      await userEvent.click(within(feuille).getByRole('button', { name: /Envoyer la demande/ }))
+      await waitFor(() => expect(installationsApi.getMaTournee.mock.calls.length).toBeGreaterThan(lectures))
+      unmount()
+      render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
+      expect(await screen.findByText('Demande de matériel envoyée : 1 × Connecteur MC4')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Il me manque du matériel' })).toBeNull()
+    })
+
     it('demande déjà envoyée, écran rechargé : l’arrêt servi la redit, avec « Autre demande »', async () => {
       const demande = exempleContrat('installations', 'ma_tournee_journee', 'exemple_demande_materiel')
       await ecran({ demande_materiel: { ...demande, autres: 2 } })
