@@ -16,6 +16,7 @@ const api = vi.hoisted(() => ({}))
 vi.mock('../../../api/installationsApi', () => ({ default: api }))
 
 import FicheChantier from './FicheChantier'
+import useContactClient from './useContactClient'
 
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
@@ -24,10 +25,15 @@ const CLES = ['entete', 'frise', 'etape_rang', 'etape_total', 'equipe_pose', 'cl
 
 const STORE = configureStore({ reducer: { auth: (s = { role: null, permissions: [] }) => s } })
 
+// La fiche telle que `InstallationDetail` la monte : le contact est lu dans le chantier servi.
+function FicheEtContact({ installation }) {
+  return <FicheChantier installation={installation} contact={useContactClient(installation)} />
+}
+
 async function rendre(installation) {
   api.getChantierArgent = vi.fn(() => Promise.reject({ response: { status: 403 } }))
   api.getChantierFil = vi.fn(() => Promise.resolve(reponseContrat('installations', 'chantier_fil')))
-  const { container } = render(<Provider store={STORE}><MemoryRouter><FicheChantier installation={installation} /></MemoryRouter></Provider>)
+  const { container } = render(<Provider store={STORE}><MemoryRouter><FicheEtContact installation={installation} /></MemoryRouter></Provider>)
   await screen.findByRole('heading', { name: 'Le fil du chantier' })
   return container
 }
@@ -44,6 +50,30 @@ describe('Fiche v2 — clés du détail servies ou absentes', () => {
     const dates = servi.frise.map((e) => e.date).filter(Boolean)
     expect(dates.length).toBeGreaterThan(0)
     expect(c.textContent).not.toMatch(/undefined|null|NaN/)
+  })
+
+  it('client opposé, aucun numéro servi (ACHT1923) : « Appeler » et « WhatsApp » restent, éteints, sans lien, raison dite', async () => {
+    const motif = 'Contact refusé : la personne a demandé à ne plus être contactée'
+    const { telephone } = servi.client_site
+    expect(telephone).toBeTruthy()
+    const c = await rendre({ id: 101, reference: 'CHT-202612-0101', statut: 'planifie', ...servi,
+      client_site: { ...servi.client_site, telephone: null, peut_appeler: false, motif } })
+    const client = within(screen.getByRole('region', { name: 'Le client' }))
+    for (const nom of ['Appeler', 'WhatsApp']) {
+      const bouton = client.getByRole('button', { name: nom })
+      expect(bouton).toBeDisabled()
+      expect(bouton).not.toHaveAttribute('href')
+      expect(bouton).toHaveAccessibleDescription(motif)
+      expect(client.queryByRole('link', { name: nom })).toBeNull()
+    }
+    expect(client.getByRole('status')).toHaveTextContent(motif)
+    expect(c.querySelector('a[href*="wa.me"]')).toBeNull()
+    expect(c.innerHTML).not.toContain(telephone.slice(-9))
+  })
+
+  it('aucun numéro et aucun refus : ni « Appeler » ni « WhatsApp »', async () => {
+    await rendre({ id: 101, statut: 'planifie', ...servi, client_site: { ...servi.client_site, telephone: null, peut_appeler: false, motif: null } })
+    expect(within(screen.getByRole('region', { name: 'Le client' })).queryByText(/^(Appeler|WhatsApp)$/)).toBeNull()
   })
 
   it('absentes : « à renseigner », les 7 étapes restent, aucun texte brut', async () => {
