@@ -177,7 +177,7 @@ function Suivi({ fiche, onFiche, telephone }) {
   return (
     <div className="flex flex-wrap items-start gap-4">
       <article className={`${CARTE} min-w-0 flex-[1_1_640px] px-[26px] py-[22px]`}>
-        <h1 className={`${TITRE} text-2xl`}>La prise en main de {employe.nom}</h1>
+        <h1 className={`${TITRE} text-2xl`}>La prise en main {de(employe.nom)}</h1>
         <p className="m-0 mt-1 text-sm text-[color:var(--d)]">{employe.role} · arrivée {dateSeule(employe.arrive_le, LONG)} · vous l’accompagnez</p>
         <div className="mt-6 flex flex-wrap gap-7">
           {fiche.paliers.map((p) => <Colonne key={p.cle} palier={p} />)}

@@ -54,6 +54,11 @@ describe('Référent — son écran', () => {
     expect(container.innerHTML).not.toMatch(/onboarding|checklist|tutoriel|\btour\b/i)
   })
 
+  it('Z10 N-11 — le titre élide : « d’Anas », jamais « de Anas »', async () => {
+    page()
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(`La prise en main d’${anas.employe.nom}`)
+  })
+
   it('au téléphone : le geste bloqué, avec Appeler et WhatsApp', async () => {
     telephone.mockReturnValue(true)
     const { container } = page()
