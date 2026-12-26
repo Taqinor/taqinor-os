@@ -996,6 +996,13 @@ def _valider_ligne_produit(f):
     return champs, ouverture, None
 
 
+def _creer_produit(company, f, user):
+    """L'article de la ligne : neuf, ou repris d'une annulation d'import (ASTK297)."""
+    from apps.stock.services_import import creer_ou_reprendre
+    _champs_creation_produit(f, user)  # ADRG78
+    return creer_ou_reprendre(company, f)
+
+
 def _raison_doublon_client(cle):
     """AUD824 — même convention que ``_raison_doublon_produit`` : le motif
     affiché nomme la clé qui a RÉELLEMENT matché (``cle`` renvoyée par
@@ -1301,7 +1308,6 @@ def _commit_raw(file_bytes, filename, target, company, user, mode='creer',
 
         elif target == 'products':
             from apps.stock.models import MouvementStock
-            from apps.stock.services_import import creer_ou_reprendre
             for i, row in enumerate(rows, 1):
                 f = _row_to_fields(row, mapped)
                 if not f.get('nom'):
@@ -1311,8 +1317,7 @@ def _commit_raw(file_bytes, filename, target, company, user, mode='creer',
                 # déjà présent fait ignorer la ligne (l'aperçu le dit, champ par
                 # champ, via le même ``_doublon_produit``) — et, pour une ligne
                 # SANS SKU, un homonyme actif (contrainte stock.0135).
-                doublon = _doublon_produit(company, f)
-                if doublon is not None:
+                if doublon := _doublon_produit(company, f):
                     skipped.append({'ligne': i, 'raison': _raison_doublon_produit(f, doublon)})
                     continue
                 # AANA12 — chaque valeur est VALIDÉE (jamais coercée en
@@ -1325,8 +1330,7 @@ def _commit_raw(file_bytes, filename, target, company, user, mode='creer',
                 if erreur:
                     skipped.append({'ligne': i, 'raison': erreur})
                     continue
-                _champs_creation_produit(f, user)  # ADRG78
-                produit = creer_ou_reprendre(company, f)
+                produit = _creer_produit(company, f, user)
                 if opening > 0:
                     # AUD223 — le stock d'ouverture passe par le service
                     # unique de mouvement (miroir comptable + alerte
