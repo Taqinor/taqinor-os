@@ -539,11 +539,13 @@ test('ACAL1725 (lot 50) : sous 960 px de haut, la carte des contrôles se compac
   assert.equal(pied['padding-bottom'], '14px')
   assert.equal(pied['row-gap'], '4px')
   assert.equal(decl('.cdoc-ecran .cdoc-devis').gap, '0')
-  // Rejeu 20 (ACAL1725) : détail lu en entier (ni coupure ni « Tout voir »), colonne de gauche élargie, devis à droite du texte du pied, colonne de droite à la hauteur du cadre
+  // Rejeu 20 (ACAL1725) : détail lu en entier (ni coupure ni « Tout voir »), devis à droite du texte du pied, colonne de droite à la hauteur du cadre
   assert.equal(decl('.cdoc-ecran .cdoc-ligne-detail')['-webkit-line-clamp'], 'unset')
   assert.equal(decl('.cdoc-ecran .cdoc-ligne-detail').overflow, 'visible')
   assert.equal(decl('.cdoc-ecran .cdoc-ligne-plus').display, 'none')
-  assert.equal(decl('.cdoc-ecran')['grid-template-columns'], 'minmax(0, 700px) minmax(0, 1fr)')
+  // ACAL1307 / ACAL1726 : aucune règle de densité ne redéfinit les colonnes, la maquette (580 px + reste) vaut à 1440 × 900
+  for (const r of dense) assert.equal(declarations(r.corps)['grid-template-columns'], undefined, r.sel)
+  assert.equal(valeursFeuille(feuille('calepinage/55-etape-documents.css'), '.cdoc-ecran')['grid-template-columns'], 'minmax(0, 580px) minmax(0, 1fr)')
   assert.equal(pied['flex-wrap'], 'nowrap')
   assert.equal(decl('.cdoc-ecran > .cdoc-colonne:last-child')['align-self'], 'stretch')
   assert.equal(decl('.cdoc-ecran > .cdoc-colonne:last-child').height, 'auto')

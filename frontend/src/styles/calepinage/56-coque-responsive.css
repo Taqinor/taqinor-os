@@ -183,13 +183,17 @@
   /* Pied : le devis (bouton + « Devis lié ») se range À DROITE du texte et de la légende au lieu de s'empiler dessous (trois rangées
      devenaient une) ; le lien « Devis lié » garde 24 px de haut utile, le bouton ses 52 px. */
   .cdoc-ecran .cdoc-pret > .cdoc-pied > .cdoc-pied-texte { min-width: 0; }
-  .cdoc-ecran .cdoc-pret > .cdoc-pied > .cdoc-devis { flex: none; max-width: 60%; }
+  .cdoc-ecran .cdoc-pret > .cdoc-pied > .cdoc-devis { flex: none; max-width: 48%; }
+  .cdoc-ecran .cdoc-legende { gap: 4px 10px; }
   .cdoc-ecran .cdoc-devis > [data-testid='cal-bouton-devis'] { flex-direction: column; align-items: flex-end; flex-wrap: nowrap; }
   .cdoc-ecran .cdoc-devis a { min-height: 28px; }
   /* Bandeau de carte au-dessus du cadre (728 px au lieu de 796) : la colonne de droite suivait la FENÊTRE (100dvh − 104 px) et gardait
      796 px dans un cadre de 728, soit 68 px de défilement. Elle prend maintenant la hauteur de la rangée, que l'écran remplit jusqu'en
      bas du cadre : sans bandeau 796 px comme avant, avec bandeau 728 px. */
-  .cdoc-ecran { flex: 1 0 auto; grid-template-columns: minmax(0, 700px) minmax(0, 1fr); }
+  /* ACAL1307 / ACAL1726 — aucune largeur de colonne ici : les contrôles gardent les 580 px de la maquette v2
+     (55-etape-documents.css). Élargis à 700 px, ils écrasaient les cartes de documents à 262 px à 1440 × 900 au lieu de 386 ;
+     la colonne des contrôles défile si sa carte dépasse le cadre (lot 67, ci-dessous). */
+  .cdoc-ecran { flex: 1 0 auto; }
   .cdoc-ecran > .cdoc-colonne:last-child { align-self: stretch; height: auto; contain: size; }
   /* Lot 67 (point 2) — « 5 points à régler » annoncés, une seule ligne visible et coupée : la liste RÉTRÉCISSAIT dans sa carte
      (lots 52 et 54 : `flex: 0 1 auto`, `overflow-y: auto`, carte bornée, avec ou sans bandeau d'alerte). L'écran garde la hauteur
