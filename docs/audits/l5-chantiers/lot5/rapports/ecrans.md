@@ -213,3 +213,5 @@ Gel K10, laissé rouge : le contrat changé est `chantier_planifier_pose.json`, 
 Constat, non corrigé : accepter un devis au bureau enregistre aussi une preuve de signature. Depuis a46e62892a, un devis qui en porte une est fermé à tous, Directeur compris. Les chemins « modifié après acceptation » (APOD25, APOD31, APOD41) ne servent donc qu'aux acceptés sans signature. L'ouvrir serait une décision du fondateur.
 
 Rejoué ici sur une base créée depuis les modèles, sans rejouer les migrations. Non rejoué faute de stockage de fichiers : `apps.documents` (contrats) et trois essais de `test_alea_planification_unique`.
+
+Gardes jouées ici : `ci_guards.py backend-lint-fast` tout vert ; `stage-names` vert sauf deux essais propres à ce poste, verts en CI sur le même code (`test_feuille_neuve_jugee_par_les_tests_de_logique_pure`, node:test interrompu ici ; `test_message_suit_le_journal_du_serveur`, PowerShell absent). `check_stages.py` a été joué sur une copie propre du dépôt.
