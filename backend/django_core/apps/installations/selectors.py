@@ -2914,16 +2914,13 @@ def chantier_photos(company, chantier_id, *, phase=None, avec_retirees=False):
     from apps.records.models import Attachment
 
     from .models import Installation
-    from .pieces_retirees import avec_marque_retrait, sans_pieces_retirees
+    from .pieces_retirees import selon_retrait
 
     ct = ContentType.objects.get_for_model(Installation)
-    qs = Attachment.objects.filter(
+    qs = selon_retrait(Attachment.objects.filter(
         company=company, content_type=ct, object_id=chantier_id,
-        mime__startswith='image/')
-    qs = avec_marque_retrait(qs) if avec_retirees else sans_pieces_retirees(qs)
-    if phase:
-        qs = qs.filter(phase=phase)
-    return qs
+        mime__startswith='image/'), avec_retirees)
+    return qs.filter(phase=phase) if phase else qs
 
 
 def chantier_a_photos(company, chantier_id, *, phase=None):

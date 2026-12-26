@@ -30,6 +30,11 @@ def avec_marque_retrait(qs):
         _marques_en_vigueur().filter(attachment_id=models.OuterRef('pk'))))
 
 
+def selon_retrait(qs, avec_retirees):
+    """Les pièces en place, ou toutes (``avec_retirees``), chacune marquée."""
+    return avec_marque_retrait(qs) if avec_retirees else sans_pieces_retirees(qs)
+
+
 def _nom_sans_montant(piece):
     """Le nom du fichier, lu ensuite par d'autres comptes (fil, corbeille) :
     aucun montant écrit n'y passe, quel que soit celui qui retire."""
