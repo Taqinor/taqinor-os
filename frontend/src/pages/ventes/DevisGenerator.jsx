@@ -1306,7 +1306,7 @@ export default function DevisGenerator({
     // `applyLead` réécrirait les 12 factures réelles stockées par une
     // estimation hiver/été sans aucun geste du vendeur.
     if (!leadParam || autoRan.current || editId) return
-    if (!leads.length || !produits.length) return
+    if ((refsLoading && !leads.length) || !produits.length) return // PEM23 — liste vide : relu par son id
     autoRan.current = true
     // AGNR19 — le lead d'ARRIVÉE est relu PAR SON ID (jamais cherché dans la
     // page 1 d'une liste paginée) ; la liste chargée ne sert que de repli, et
@@ -1341,7 +1341,7 @@ export default function DevisGenerator({
         if (lead) setLeadDuDevis(lead)
         appliquerArrivee(lead)
       })
-  }, [leads, produits]) // eslint-disable-line react-hooks/exhaustive-deps -- arrivée par ?lead= appliquée une seule fois (autoRan), au premier chargement de leads et produits (D-ENF22)
+  }, [leads, produits, refsLoading]) // eslint-disable-line react-hooks/exhaustive-deps -- arrivée par ?lead= appliquée une seule fois (autoRan), au premier chargement de leads et produits (D-ENF22)
 
   // AGNR19 — le client d'arrivée (`?client=<id>`, plein écran sans lead) est
   // relu par son id, une fois.

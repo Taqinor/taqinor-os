@@ -12,7 +12,7 @@ from rest_framework.parsers import JSONParser
 from rest_framework import status
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from ..exemple_devis import sans_devis_exemple
+from ..exemple_devis import est_reference_exemple, sans_devis_exemple
 from ..models import Devis
 from ..serializers import (
     DevisListeSerializer,
@@ -173,7 +173,11 @@ def _reponse_devis_auto(devis, alertes, decide_par_la_requete=False):
     from ..models import ShareLink
     from ..domain.composition_imposee import lignes_ttc
     from ..selectors_assistant import options_du_devis
-    link = ShareLink.for_devis(devis)
+    # PEM23 — un devis d'essai n'a JAMAIS de lien client : champs vides.
+    token = chemin = ''
+    if not est_reference_exemple(devis.reference):
+        token = ShareLink.for_devis(devis).token
+        chemin = chemin_proposition(devis, token)
     resume = _resume_devis_auto(devis)
     return {
         'id': devis.id,
@@ -183,8 +187,8 @@ def _reponse_devis_auto(devis, alertes, decide_par_la_requete=False):
         'statut': devis.statut,
         'kwc': (devis.etude_params or {}).get('puissance_kwc'),
         'nb_lignes': devis.lignes.count(),
-        'proposal_token': link.token,
-        'proposal_path': chemin_proposition(devis, link.token),
+        'proposal_token': token,
+        'proposal_path': chemin,
         'alertes': list(alertes or []),
         'total_ttc': resume['total_ttc'],
         'economie_an_1_ht': resume['economie_an_1_ht'],
@@ -259,7 +263,7 @@ class DevisViewSet(OuvreMonExemple, OrdreTotalMixin, DevisEditionActionsMixin,
     # n'envoie, ne facture, ni n'ouvre un lien client.
     GESTES_EXEMPLE = frozenset({
         'create', 'atomic', 'update', 'partial_update', 'replace_lines',
-        'etude_params', 'accepter', 'noter'})
+        'etude_params', 'accepter', 'noter', 'auto', 'composition'})
     queryset = Devis.all_objects.select_related(
         'client', 'created_by', 'lead', 'bon_commande', 'signature',
         'superseded_by', 'version_parent',
@@ -515,7 +519,7 @@ class DevisViewSet(OuvreMonExemple, OrdreTotalMixin, DevisEditionActionsMixin,
         suivre_passe_outre(request)
         super().initial(request, *args, **kwargs)
         # PEM23 — devis d'essai créé (ou listé) depuis SA fiche d'exemple.
-        if self.action in ('create', 'atomic') and isinstance(request.data, dict):
+        if self.action in ('create', 'atomic', 'auto', 'composition') and isinstance(request.data, dict):
             self.ouvrir_exemple(request.data.get('lead'))
         elif self.action == 'list' and request.query_params.get('lead'):
             self.ouvrir_exemple(request.query_params['lead'])

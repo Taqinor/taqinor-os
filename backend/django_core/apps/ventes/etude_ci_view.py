@@ -135,7 +135,8 @@ def etude_ci_preview(request):
         # (exception, pas un dict : la forme 200 du contrat reste seule.)
         from rest_framework.exceptions import NotFound
         raise NotFound('Devis introuvable.')
-    lead = _lead_de_la_societe(company, corps.get('lead'))
+    from apps.crm.services import lead_ouvrable  # PEM23 — sa fiche d'exemple
+    lead = _lead_de_la_societe(company, corps.get('lead')) or lead_ouvrable(request.user, corps.get('lead'))
     entrees = {k: v for k, v in corps.items() if k not in CLES_CONTEXTE}
     vu = _devis_a_la_saisie(devis, corps)
     etude = None
