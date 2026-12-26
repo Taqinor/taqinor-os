@@ -104,6 +104,16 @@ describe('envoi direct', () => {
 })
 
 describe('sans réseau', () => {
+  it('un écran rouvert sait quel geste attend déjà', async () => {
+    await ouvrir()
+    await reseau(false)
+    request.mockRejectedValue(PANNE)
+    await envoyer(sortie(4))
+    fermer()
+    await ouvrir()
+    await waitFor(() => expect(api.gardes).toEqual([{ cle: 'cle-4', titre: 'Sortie 4', url: '/stock/gestes/4/', corps: { n: 4 } }]))
+  })
+
   it('un geste non gardable lève la panne et ne laisse rien sur le téléphone', async () => {
     await ouvrir()
     request.mockRejectedValue(PANNE)

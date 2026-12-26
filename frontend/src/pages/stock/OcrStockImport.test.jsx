@@ -42,10 +42,10 @@ import OcrStockImport from './OcrStockImport.jsx'
 
 const PRODUIT = { id: 5, nom: 'Onduleur 5 kW', sku: 'OND5', prix_achat: '1000', fournisseur: 1 }
 
-function monter() {
+function monter(auth = { role: 'admin', role_nom: null, permissions: [] }) {
   const store = configureStore({
     reducer: {
-      auth: (s = { role: 'admin', role_nom: null, permissions: [] }) => s,
+      auth: (s = auth) => s,
       stock: (s = { produits: [PRODUIT], fournisseurs: [{ id: 1, nom: 'Grossiste' }], categories: [] }) => s,
       ia: (s = {
         stockOcrResult: { fournisseur: 'Grossiste', reference_document: 'BL-1', mouvement_suggere: 'entree',
@@ -80,5 +80,18 @@ describe('ACNC29 — import OCR en mode BCF : réessai sans recréer', () => {
     expect(stockApi.createBonCommandeFournisseur).toHaveBeenCalledTimes(1)
     expect(stockApi.recevoirBcf).toHaveBeenCalledTimes(1)
     expect(stockApi.envoyerBcf).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('Import OCR — les mouvements exigent `stock_magasin`', () => {
+  it('sans le droit : bouton éteint avec sa raison ; le BCF reçu reste ouvert', async () => {
+    monter({ role: 'responsable', role_nom: null, permissions: ['stock_voir', 'stock_mouvement'] })
+    const appliquer = await screen.findByRole('button', { name: /Appliquer les mouvements/ })
+    expect(appliquer).toBeDisabled()
+    expect(screen.getByText(/réservé au magasin/)).toBeInTheDocument()
+    const option = screen.getByText('Créer un bon de commande fournisseur reçu').closest('label')
+    fireEvent.click(within(option).getByRole('checkbox'))
+    expect(await screen.findByRole('button', { name: /Créer le bon de commande reçu/ })).toBeEnabled()
+    expect(screen.queryByText(/réservé au magasin/)).toBeNull()
   })
 })

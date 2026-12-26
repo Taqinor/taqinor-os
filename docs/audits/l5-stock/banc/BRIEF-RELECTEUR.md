@@ -8,3 +8,5 @@ Tu n'as pas construit cet écran. Tu ne modifies aucun fichier du produit.
 Verdict UNIQUE : FIDÈLE (aucun écart visible hors donnée non servie, dite), PROCHE, ÉLOIGNÉ ou ABSENT ; jamais arrondi vers le haut. Un écart dû au serveur est listé à part. Donne pour chaque écart : zone, mesure planche, mesure réelle, correction chiffrée ; puis les défauts de code
 (fichier, symbole, scénario d'échec). Écris le tout dans `docs/audits/l5-stock/banc/verdicts/<Nom>.md` du worktree, commit et push sur sa branche. Arrête ton vite. Message final : 15 lignes au plus. Seuls comptent la justesse et la planche ; le style de code est facultatif.
 Before reporting progress, audit each claim against a tool result from this session. Only report work you can point to evidence for; if something is not yet verified, say so explicitly. If tests fail, say so with the output.
+
+Dossier temporaire PARTAGÉ entre agents : tes scripts vont dans TON sous-dossier (`<temporaire>/<écran>-<port>/`), jamais à la racine ; n'écrase ni n'exécute un fichier que tu n'as pas écrit.
