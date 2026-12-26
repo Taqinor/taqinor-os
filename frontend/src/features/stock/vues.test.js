@@ -52,7 +52,7 @@ describe('Stock L5 — cinq vues et « Plus »', () => {
     expect(vueCourante('/stock/receptions-fournisseur')).toBe('achats')
     expect(vueCourante('/stock/entrepot/casiers')).toBe('plus')
     expect(ongletCourant('/stock/inventaire')).toBe('accueil')
-    expect(ongletCourant('/stock/rendre')).toBe('chargements')
+    expect(ongletCourant('/stock/rendre')).toBe('accueil')
     expect(titreDe('/stock/lots-entrepot')).toBe('Lots et dates')
     expect(titreDe('/stock/fournisseurs/12/360')).toBe('Fournisseur')
   })
