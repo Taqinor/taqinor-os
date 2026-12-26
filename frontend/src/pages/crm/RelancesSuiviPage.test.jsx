@@ -18,6 +18,7 @@ vi.mock('../../api/crmApi', async () => (await import('../../test/relancesSuiviM
   marquerRelanceEtapeFait: vi.fn(() => Promise.resolve({ data: {} })),
   marquerRelanceEtapeSautee: vi.fn(() => Promise.resolve({ data: {} })),
   reporterRelanceEtape: vi.fn(() => Promise.resolve({ data: {} })),
+  aToucheExempleAFaire: vi.fn(() => Promise.resolve(false)),
 }))
 
 // SUIVI-REFUS — seul `toastError` est remplacé (pour prouver qu'un refus NOMMÉ
@@ -704,6 +705,8 @@ describe('RelancesSuiviPage (PEM28 — prise en main)', () => {
       ...DONNEES,
       results: date_debut > aujourdhui && aVenir ? [ligne(3, 12, { exemple: true })] : [],
     } }))
+    crmApi.aToucheExempleAFaire.mockImplementation(({ date_debut }) =>
+      Promise.resolve(date_debut > aujourdhui && aVenir))
     mount()
     await screen.findByText('Aucune touche sur cette période.')
     const detail = { montrer: vi.fn(), sinon: vi.fn() }

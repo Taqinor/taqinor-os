@@ -1,5 +1,4 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import fetchAllPages from '../../utils/fetchAllPages'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import { CalendarClock } from 'lucide-react'
@@ -704,10 +703,9 @@ export default function RelancesSuiviPage() {
       e.preventDefault()
       const { montrer, sinon } = e.detail
       const params = { ...bornesOnglet('semaine', today), ...(owner ? { owner } : {}) }
-      fetchAllPages((page, { page_size: pageSize } = {}) =>
-        crmApi.getRelanceEtapesSuivi({ ...params, page_size: pageSize }).then((r) => r.data))
-        .then((lignes) => {
-          if (!lignes?.some?.((t) => t.exemple && t.statut === 'a_faire')) { sinon(); return }
+      crmApi.aToucheExempleAFaire(params)
+        .then((aFaire) => {
+          if (!aFaire) { sinon(); return }
           setOnglet('semaine')
           montrer()
         })
