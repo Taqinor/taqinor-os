@@ -1,0 +1,43 @@
+// PEM31-34 — ce que les écrans de la prise en main partagent (jetons v2, dates, lecture).
+import { useEffect, useState } from 'react'
+import { fuseauMaroc } from '../../../lib/dateLocale'
+import { lirePriseEnMain } from './priseEnMainApi'
+
+// Jetons du langage v2 (LANGAGE.md), clair puis sombre.
+export const JETONS = [
+  '[--e:#0c1335] dark:[--e:#f3f5fb] [--d:#4a5072] dark:[--d:#a4abcb] [--l:#656b8c] dark:[--l:#8087a9]',
+  '[--s:#fff] dark:[--s:#121a3f] [--f:#f5f4f0] dark:[--f:#1a2350] [--p:#ebe9e2] dark:[--p:#2a3566]',
+  '[--t:rgba(12,19,53,0.08)] dark:[--t:rgba(255,255,255,0.14)] [--v:#1e7a57] dark:[--v:#3dbe8b]',
+  '[--vf:#e6f2ec] dark:[--vf:#163a32] [--a:#0c1335] dark:[--a:#e2b54a] [--at:#e2b54a] dark:[--at:#0c1335]',
+  'text-[color:var(--e)] tabular-nums text-left',
+].join(' ')
+export const PANNEAU = 'box-border rounded-[22px] bg-[var(--s)] shadow-[0_8px_24px_rgba(12,19,53,0.07),0_1px_2px_rgba(12,19,53,0.06)]'
+export const OR = 'flex h-[52px] flex-none cursor-pointer items-center justify-center gap-2 rounded-[14px] border-0 bg-[#e2b54a] px-6 text-sm font-bold text-[#0c1335] no-underline shadow-[0_8px_20px_rgba(201,154,43,0.38)]'
+export const BOUTON = 'flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border-0 px-4 text-sm font-semibold text-[color:var(--e)] no-underline'
+export const TITRE = 'm-0 font-[family-name:var(--font-display)] tracking-[-0.01em]'
+
+export const prenomDe = (nom) => (nom ?? '').split(' ')[0]
+export const chemin = (g) => g.chemin.replace(/\/:[^/]+/g, '')
+
+// Heure du Maroc, quelle que soit la base de fuseaux du poste (P94-08).
+const format = (iso, options) => {
+  const d = new Date(iso)
+  return new Intl.DateTimeFormat('fr-FR', { timeZone: fuseauMaroc(d), ...options }).format(d)
+}
+export const jour = (iso) => format(iso, { weekday: 'short', day: 'numeric', month: 'short' })
+export const heure = (iso) => format(iso, { hour: 'numeric', minute: '2-digit' }).replace(':', ' h ').replace(/^0/, '')
+
+/* La réponse `moi` : `undefined` pendant la lecture, `null` sans accord ou en
+   erreur. `lire` doit être stable. */
+export function useMoi(lire = lirePriseEnMain) {
+  const [donnees, setDonnees] = useState(undefined)
+  useEffect(() => {
+    let vivant = true
+    Promise.resolve()
+      .then(lire)
+      .then((d) => { if (vivant) setDonnees(d?.accorde && d.paliers?.length ? d : null) })
+      .catch(() => { if (vivant) setDonnees(null) })
+    return () => { vivant = false }
+  }, [lire])
+  return donnees
+}
