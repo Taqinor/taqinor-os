@@ -764,4 +764,21 @@ describe('Taille ou étude périmée : rien n’est composé', () => {
     const lignes = vue.ventesApi.replaceLignesDevis.mock.calls[0]?.[1]
     expect(panneauxEnvoyes({ lignes })).toEqual([8])
   }, 90000)
+
+  it('édition : facture réelle tapée, étude hors délai → « Auto-remplir » ne compose pas sur l’étude pas à jour', async () => {
+    let panne = false
+    const vue = await monter(`/ventes/devis/nouveau?edit=${DEVIS_ETUDE_HORAIRE.id}`, { devis: DEVIS_ETUDE_HORAIRE, avant: ({ ventesApi }) => {
+      ventesApi.apercuConception.mockImplementation(async () => { if (panne) throw DELAI; return reponse(6, 7) })
+    } })
+    composeFidele(vue.ventesApi.composerDevis)
+    await attendreStable(vue.container, act)
+    panne = true
+    await reel('5000')
+    await attendreStable(vue.container, act)
+    await act(async () => { fireEvent.click(auto()) })
+    await attendreStable(vue.container, act)
+    expect(vue.ventesApi.composerDevis).not.toHaveBeenCalled()
+    expect(texte()).toContain('rien n’a été rempli')
+    expect(champPanneaux().value).toBe('8')
+  }, 90000)
 })
