@@ -776,10 +776,8 @@ class LeadViewSet(LeadCadenceActionsMixin, LeadIntakeActionsMixin,
             permission_classes=[IsResponsableOrAdmin])
     def archiver(self, request, pk=None):
         """Archive un lead (réversible). Le retire des vues par défaut."""
-        from core.passe_outre import memoriser_requete
         from .fiche_bulk import archiver_lead
         lead = self.get_object()
-        memoriser_requete(request)  # le motif du passe-outre, lu par sa trace
         if not lead.is_archived:
             archiver_lead(lead, request.user)
         return Response(LeadSerializer(lead, context={'request': request}).data)
@@ -1403,9 +1401,7 @@ class LeadViewSet(LeadCadenceActionsMixin, LeadIntakeActionsMixin,
         'archive'|'unarchive'|'delete', + paramètres de l'action}. La société et
         l'acteur viennent du serveur ; la règle métier (funnel, garde-fous,
         Historique « en masse ») vit dans services.apply_bulk_action."""
-        from core.passe_outre import memoriser_requete
         from .fiche_bulk import BULK_ACTIONS, BULK_ADMIN_ONLY, ReferenceInconnue, apply_bulk_action
-        memoriser_requete(request)  # le motif du passe-outre, lu par sa trace
         op = corps_objet(request).get('action')
         ids = request.data.get('ids') or []
         # ENF11 (api-fuzz) — `action: {}` (non hachable) levait TypeError (500).

@@ -1105,9 +1105,8 @@ def devis_est_signe(devis):
     sans consentement (ADVS19). La lire comme une signature du client fermait
     le devis à tous, Directeur compris. L'accès inverse absent lève une
     ``AttributeError``, lue comme « non signé ». Lecture pure."""
-    signature = getattr(devis, 'signature', None)
-    return bool(getattr(signature, 'consentement_explicite', False)
-                or getattr(signature, 'consent_esign', False))
+    marques = ('consentement_explicite', 'consent_esign')
+    return any(getattr(getattr(devis, 'signature', None), m, False) for m in marques)
 
 
 #: ACAL2055 — jour où le niveau « pose réelle » a été déclaré (D-ACAL-36, 21/11/2026).
