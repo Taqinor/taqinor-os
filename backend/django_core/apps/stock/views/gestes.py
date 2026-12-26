@@ -1,0 +1,90 @@
+"""Gestes de stock du terrain : charger, relire (L5 Stock, D8, D9)."""
+from django.db.models import Q
+from django.http import Http404
+from drf_spectacular.utils import extend_schema
+from rest_framework import serializers, status
+from rest_framework.parsers import JSONParser
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from authentication.permissions import IsAnyRole, LectureDuModule
+from core.idempotency import IdempotentCreateMixin
+from core.pagination import StandardPagination
+
+from .. import corps_gestes, services_gestes
+from ..droits_gestes import gestes_lisibles
+from ..gestes_servis import avec_ses_liens, geste_servi, gestes_servis
+from ..models import GesteStock
+from ..openapi_helpers import DATE_OU_VIDE, ID_OU_VIDE, INT, STR, P, corps, detail_reponse
+from ..utils.params import choix_ou_400, date_ou_400, id_requete_ou_400, valeur_unique_ou_400
+
+_REFUS = {400: detail_reponse(), 403: detail_reponse(), 409: detail_reponse()}
+
+
+class _EcritureGeste(IdempotentCreateMixin, APIView):
+    """Le droit se juge sur le chantier du corps (``droits_gestes``), pas sur la vue."""
+
+    permission_classes = [IsAnyRole]
+    parser_classes = [JSONParser]
+    http_method_names = ['post', 'options']
+
+
+class _LectureGeste(APIView):
+    permission_classes = [LectureDuModule]
+    permission_module = 'stock'
+    http_method_names = ['get', 'head', 'options']
+
+
+class ChargerGesteView(_EcritureGeste):
+    """``POST gestes/charger/`` : du dépôt vers une camionnette, tout ou rien."""
+
+    @extend_schema(request=corps_gestes.CHARGER, responses={201: corps_gestes.GESTE, **_REFUS})
+    def post(self, request):
+        return self._avec_idempotence(request, lambda: self._charger(request))
+
+    def _charger(self, request):
+        lu, intervention, remis_a = corps_gestes.lire_corps(request, exige='destination')
+        geste = services_gestes.charger(
+            company=request.user.company, user=request.user, intervention=intervention, remis_a=remis_a, **lu)
+        return Response(geste_servi(geste, request.user), status=status.HTTP_201_CREATED)
+
+
+class GestesView(_LectureGeste):
+    """``GET gestes/`` : les gestes, le plus récent d'abord."""
+
+    @extend_schema(
+        parameters=[P('type', STR, enum=GesteStock.Type.values, vide=True), P('installation', ID_OU_VIDE),
+                    P('emplacement', ID_OU_VIDE), P('date_min', DATE_OU_VIDE), P('date_max', DATE_OU_VIDE),
+                    P('page', INT), P('page_size', INT)],
+        responses={200: corps(
+            'GesteStockPage', count=serializers.IntegerField(), next=serializers.CharField(allow_null=True),
+            previous=serializers.CharField(allow_null=True),
+            results=serializers.ListField(child=corps_gestes.GESTE)), 400: detail_reponse()})
+    def get(self, request):
+        page = StandardPagination()
+        gestes = page.paginate_queryset(avec_ses_liens(self._filtres(request)), request, view=self)
+        return page.get_paginated_response(gestes_servis(gestes, request.user))
+
+    @staticmethod
+    def _filtres(request):
+        gestes = gestes_lisibles(request.user.company, request.user)
+        lieu = id_requete_ou_400(request, 'emplacement')
+        if lieu:
+            gestes = gestes.filter(Q(source_id=lieu) | Q(destination_id=lieu))
+        criteres = {
+            'type': choix_ou_400(valeur_unique_ou_400(request, 'type'), 'type', GesteStock.Type.values),
+            'installation_id': id_requete_ou_400(request, 'installation'),
+            'created_at__date__gte': date_ou_400(valeur_unique_ou_400(request, 'date_min'), 'date_min'),
+            'created_at__date__lte': date_ou_400(valeur_unique_ou_400(request, 'date_max'), 'date_max')}
+        return gestes.filter(**{cle: v for cle, v in criteres.items() if v})
+
+
+class GesteView(_LectureGeste):
+    """``GET gestes/<id>/`` : un geste relu, soldes d'alors compris."""
+
+    @extend_schema(responses={200: corps_gestes.GESTE, 404: detail_reponse()})
+    def get(self, request, pk):
+        geste = gestes_lisibles(request.user.company, request.user).filter(pk=pk).first()
+        if geste is None:
+            raise Http404
+        return Response(geste_servi(geste, request.user))

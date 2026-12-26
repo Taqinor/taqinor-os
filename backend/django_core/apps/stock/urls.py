@@ -41,6 +41,7 @@ from .views.negoce import NiveauxStockAssistantView  # STK3 (copilote vague 2)
 from .views.panneau_par_defaut import (  # D-ACAL-169
     DefinirPanneauParDefautView, PanneauParDefautView, RetirerPanneauParDefautView,
 )
+from .views.gestes import ChargerGesteView, GestesView, GesteView
 
 router = DefaultRouter()
 router.register(r'produits', ProduitViewSet)
@@ -121,6 +122,9 @@ router.register(r'accords-rfa-fournisseur', AccordRFAFournisseurViewSet)
 router.register(r'profils-saisonniers', ProfilSaisonnierViewSet)
 
 urlpatterns = [
+    path('gestes/charger/', ChargerGesteView.as_view(), name='stock-gestes-charger'),
+    path('gestes/<int:pk>/', GesteView.as_view(), name='stock-geste'),
+    path('gestes/', GestesView.as_view(), name='stock-gestes'),
     # ASTK233 - les routes publiques quai-checkin et tiers/<token>/solde ne
     # vivent plus ici : survivant unique = public_urls.py
     # (/api/django/public/stock/...).
