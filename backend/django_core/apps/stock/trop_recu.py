@@ -179,7 +179,9 @@ class ReceptionAvecTropRecuSerializer(ReceptionFournisseurSerializer):
         autres = validated_data.pop('autres', [])
         lignes = validated_data['lignes']
         with transaction.atomic():
-            verrouiller_commande(validated_data['bon_commande'].pk)
+            commande = verrouiller_commande(validated_data['bon_commande'].pk)
+            if commande.statut == commande.Statut.ANNULE:  # entre-temps
+                raise ConflitEtat('Ce bon de commande est annulé.')
             reception = super().create(validated_data)
             autres = valider_autres(reception.company, reception.bon_commande, autres)
             poser_abimes_brouillon(reception, lignes, numero_bon)

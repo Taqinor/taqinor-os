@@ -853,3 +853,54 @@ class DeuxGestesSimultanesTests(_Gestes, TransactionTestCase):
             lambda: self._regler(abime, {'attente': 'avoir'}, api=api),
             self._recevoir_a_la_place(bc, ligne, 3, brouillon)), [200, 200])
         self.assertEqual((self._stock(produit), self._en_route(produit)), (6, 2))
+
+    def _pendant(self, cible, geste, autre):
+        """Joue ``autre`` (seconde connexion) au moment où ``geste`` appelle
+        ``cible`` : après sa première lecture de la commande, avant ses verrous."""
+        reel, statuts = getattr(services, cible), []
+
+        def jouer():
+            try:
+                statuts.append(autre().status_code)
+            finally:
+                connection.close()
+
+        def suivie(*args, **kwargs):
+            if not statuts:
+                fil = threading.Thread(target=jouer)
+                fil.start()
+                fil.join(60)
+            return reel(*args, **kwargs)
+
+        with mock.patch.object(services, cible, suivie):
+            reponse = geste()
+        return reponse, statuts
+
+    def _annuler_commande(self, bc):
+        api = self._neuf()
+        return lambda: api.post(
+            f'{BASE}/bons-commande-fournisseur/{bc.id}/annuler/',
+            {'motif_annulation': 'Erreur'}, format='json')
+
+    def test_annuler_la_commande_pendant_une_reception(self):
+        for recu, statut in ((3, 'envoye'), (10, 'recu')):
+            bc, ligne, produit = self._bcf(10)
+            reponse, autre = self._pendant(
+                'motif_bcf_engage', self._annuler_commande(bc),
+                self._recevoir_a_la_place(bc, ligne, recu, None))
+            self.assertEqual((reponse.status_code, autre), (409, [200]), reponse.content)
+            self.assertIn('Une réception vient d’entrer', reponse.data['detail'])
+            bc.refresh_from_db()
+            self.assertEqual((bc.statut, self._stock(produit)), (statut, recu))
+
+    def test_recevoir_une_commande_annulee_entre_temps(self):
+        for cible, geste in (
+                ('motif_series_en_trop', lambda bc, lg: self._recevoir(bc, lg, 3)),
+                ('bcf_refuse_reception', lambda bc, lg: self._brouillon(bc, lg, 3))):
+            bc, ligne, produit = self._bcf(10)
+            reponse, autre = self._pendant(
+                cible, lambda: geste(bc, ligne), self._annuler_commande(bc))
+            self.assertEqual((reponse.status_code, autre), (409, [200]), reponse.content)
+            self.assertIn('annulé', reponse.data['detail'])
+            self.assertFalse(bc.receptions.exists())
+            self.assertEqual(self._stock(produit), 0)

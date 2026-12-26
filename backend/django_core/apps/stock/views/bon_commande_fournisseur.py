@@ -21,7 +21,8 @@ from core.viewsets import CompanyScopedModelViewSet
 from apps.ventes.utils.references import create_with_reference
 from ..models import Fournisseur, BonCommandeFournisseur, ReceptionFournisseur
 from ..serializers import FactureFournisseurSerializer
-from ..services_verrous import verrouiller_commande
+from ..services_verrous import (
+    receptions_entrees, verrouiller_commande, verrouiller_pour_annulation)
 from ..models_envois import EnvoiCommande
 from ..abimes_reception import enregistrer_a_la_reception
 from ..trop_recu import (
@@ -575,6 +576,7 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
     @action(detail=True, methods=['post'], url_path='annuler')
     def annuler(self, request, pk=None):
         bc = self.get_object()
+        entrees = receptions_entrees(bc)
         if bc.statut == BonCommandeFournisseur.Statut.RECU:
             return Response(
                 {'detail': 'Un BCF entièrement reçu ne peut pas être annulé.'},
@@ -596,20 +598,20 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
                 {'detail': "Un motif d'annulation est requis."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        bc.statut = BonCommandeFournisseur.Statut.ANNULE
-        bc.motif_annulation = motif
-        bc.save(update_fields=['statut', 'motif_annulation'])
-        from ..services import log_bcf_chatter
-        log_bcf_chatter(
-            bc, user=request.user,
-            body=f'BCF annulé — motif : {motif}')
         # YPROC7 — cascade : les réceptions brouillon de ce BCF ne doivent
         # plus jamais être confirmables, et le créateur est notifié
         # (best-effort). Un BCF partiellement reçu reste annulable
         # (comportement inchangé) ; le détail des quantités déjà entrées en
         # stock est renvoyé pour décision (retour fournisseur éventuel).
-        from ..services import annuler_bcf_cascade
+        from ..services import annuler_bcf_cascade, log_bcf_chatter
         with transaction.atomic():  # AAPV17 — l'abonné (DA rouverte) est obligatoire
+            verrouiller_pour_annulation(bc, entrees)
+            bc.statut = BonCommandeFournisseur.Statut.ANNULE
+            bc.motif_annulation = motif
+            bc.save(update_fields=['statut', 'motif_annulation'])
+            log_bcf_chatter(
+                bc, user=request.user,
+                body=f'BCF annulé — motif : {motif}')
             detail_cascade = annuler_bcf_cascade(bc, user=request.user)
         data = self.get_serializer(bc).data
         data['cascade'] = detail_cascade

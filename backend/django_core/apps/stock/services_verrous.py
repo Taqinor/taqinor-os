@@ -139,6 +139,25 @@ def verrouiller_commande(bon_commande_id):
     return commande
 
 
+def receptions_entrees(bon_commande):
+    """Les réceptions confirmées de la commande, par numéro."""
+    from .models import ReceptionFournisseur
+    return set(ReceptionFournisseur.objects.filter(
+        bon_commande=bon_commande, statut=ReceptionFournisseur.Statut.CONFIRME,
+    ).values_list('pk', flat=True))
+
+
+def verrouiller_pour_annulation(bon_commande, entrees):
+    """Avant d'annuler une commande : elle est relue sous verrou, et refusée
+    (409) si une réception est entrée depuis la lecture de ``entrees``."""
+    from .erreurs_achats import ConflitEtat
+    commande = verrouiller_commande(bon_commande.pk)
+    if (commande.statut == commande.Statut.RECU
+            or receptions_entrees(commande) - entrees):
+        raise ConflitEtat('Une réception vient d’entrer sur cette commande : '
+                          'rechargez-la avant de l’annuler.')
+
+
 def verrouiller_articles(produits):
     """Verrouille des articles par numéro croissant."""
     from .models import Produit
