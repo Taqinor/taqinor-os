@@ -135,3 +135,31 @@ seulement une relecture indépendante de la fusion elle-même.
 
 Non vérifié : la CI ; `layoutHistoryCAL100` en entier (10 cas joués sur 27) ; la fusion avec `lot69/cloud-pose-libre-azimut-2`
 (`freeMode.ts` : voir le verdict de cette branche quand il arrive).
+
+### `lot69/cloud-taille-sur-main-2` @ `6d6409c53f` : RENDUE PAR LA LANE, NON JUGÉE, et EN RETARD SUR `main`
+
+**Elle est bâtie sur `main` `3eab225eb4`, pas sur le `main` du jour** : contre `8b8099a442`, `git merge-tree` donne 2
+conflits : `apps/web/src/scripts/roofPro11/optimizer.ts` et `frontend/src/features/crm/workspace/CarteConception.jsx`.
+Une nouvelle fusion et une remesure sont nécessaires avant tout jugement.
+
+Annonce de la lane (rien n'est revérifié par le banc) :
+
+- Commits : `10a4a882df` (fusion ; conflits `chiffresVariante.ts`, `optimizer.ts`, `zones.ts` : les deux côtés gardés),
+  `6d6409c53f` (tests).
+- Le défaut de forme de la branche d'origine est levé : `BarreProjet.test.jsx` revient à la version de `main` (1 971) ;
+  les 3 blocs de tests de la branche sont déplacés dans `BandeauxCoque.test.jsx` (1 604 → 1 687) ; 213 tests et 736
+  attentes avant comme après.
+- Mesure : les cartes de taille égalent « Appliquer » dans 63 cas sur 63 (`main` seul : 12 sur 63).
+- 84 devis créés par le code de `main` : lignes et totaux sans écart ; le seul écart listé est un état d'affichage de la
+  signature tenu en cache.
+- Ni prix d'achat ni marge dans le JSON des cartes.
+- Tests annoncés verts : Django 231, 344, 331, 200, 52, 71 ; front 2 744 ; `node --test` 4 771 passés, 0 échec ; eslint,
+  build, `npm run check`, flake8, lint-imports 22 / 0, forme, placement, stages : OK.
+- **`ci.yml` modifié d'une ligne** (le filtre `frontend` couvre `calepinage/data/explications.json`), nécessaire selon la
+  lane. Conséquence : `codemap_fingerprint.py --check` est ROUGE sur la branche ; **à l'atterrissage, l'orchestrateur doit
+  lancer `codemap_fingerprint.py --write`** (le banc n'a pas le droit de toucher `docs/CODEMAP.md`).
+- Gros fichiers : `optimizer.ts` 2 034 → 2 025 ; `offres_tailles.py` 2 204 → 2 094 ; `test_pret_a_envoyer.py`
+  2 116 → 2 112 ; `ci.yml` et `roof-tool-pro11.ts` inchangés.
+
+Recouvrement possible avec le petit lot prévu par la session orchestratrice sur la carte « Couvrir la facture »
+(ACAL1829) : même zone d'écran, non mesuré.
