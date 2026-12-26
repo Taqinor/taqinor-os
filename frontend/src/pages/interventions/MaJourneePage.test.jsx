@@ -1552,6 +1552,26 @@ describe('MaJourneePage (PEM29 — prise en main)', () => {
     expect(lecture.mock.calls.filter(([url]) => url === MOI)).toHaveLength(1)
   })
 
+  it('un geste fait dans une feuille relit la carte, une seule fois (C05)', async () => {
+    installationsApi.ajouterSerial = vi.fn(() => Promise.resolve({ data: {} }))
+    installationsApi.getSerialsAttendus = vi.fn(() => Promise.resolve({ data: [] })) // saisie libre
+    const lectures = () => lecture.mock.calls.filter(([url]) => url === MOI).length
+    const user = userEvent.setup()
+    rendre()
+    await screen.findByRole('complementary', { name: 'Ma prise en main' })
+    await user.click(screen.getByRole('button', { name: /Numéros de série/ }))
+    const volet = await screen.findByRole('dialog', { name: 'Numéros de série' })
+    await user.type(await within(volet).findByPlaceholderText(/Composant/), 'Onduleur')
+    await user.type(within(volet).getByLabelText('N° de série'), 'SN-1')
+    await act(() => new Promise((r) => setTimeout(r, 100))) // la feuille a fini de se lire
+    const avant = lectures()
+    await user.click(within(volet).getByRole('button', { name: /Ajouter le relevé/ }))
+    await waitFor(() => expect(lectures()).toBe(avant + 1))
+    await act(() => new Promise((r) => setTimeout(r, 100)))
+    expect(lectures()).toBe(avant + 1) // ni boucle, ni double lecture
+    expect(installationsApi.ajouterSerial).toHaveBeenCalledTimes(1)
+  })
+
   it('ouvrir Ma journée coche son geste, une seule fois', async () => {
     window.dispatchEvent(new Event('taqinor:auth-logout')) // une nouvelle session
     const moi = JSON.parse(JSON.stringify(exempleContrat('onboarding', 'prise_en_main_moi')))

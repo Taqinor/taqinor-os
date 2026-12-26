@@ -1082,6 +1082,8 @@ export default function MaJourneePage() {
   const [relu, setRelu] = useState(0) // un geste fait ici : la carte et l'aide se relisent
   // UNE lecture pour la carte, « ? Aide » et la ligne du matériel : un seul « sur 5 ».
   const donneesAide = useAideTerrain(relu, 'ouvrir_ma_journee')
+  // C05 — le serveur coche à la lecture : chaque écriture faite ici relit la carte, une fois.
+  const apresGeste = useCallback(() => { setRelu((n) => n + 1); return load() }, [load, setRelu])
   useEffect(() => {
     if (telephone && jourOuvert) jourRef.current?.scrollIntoView?.({ block: 'start' })
   }, [telephone, jourOuvert])
@@ -1271,15 +1273,15 @@ export default function MaJourneePage() {
         onFermer={() => setVolet(null)}>
         {voletSeries && (
           <div className="ch-journee__series">
-            <SerialsPanel intervention={voletSeries} onChanged={load} />
+            <SerialsPanel intervention={voletSeries} onChanged={apresGeste} />
           </div>)}
       </VoletSurPlace>
       <VoletSurPlace titre="Matériel à charger" ouvert={volet?.tab === 'preparation'}
         description="Cochez ce qui est chargé, puis confirmez : c'est gardé sur le téléphone, même sans réseau."
-        onFermer={() => { setVolet(null); setRelu((n) => n + 1) }}>
+        onFermer={() => setVolet(null)}>
         {volet?.tab === 'preparation' && (
           <div className="ch-journee__series">
-            <PreparationPanel intervention={volet.stop} onChanged={load} versDemandeAchat={false} />
+            <PreparationPanel intervention={volet.stop} onChanged={apresGeste} versDemandeAchat={false} />
           </div>)}
       </VoletSurPlace>
       <VoletSurPlace titre="Photos du jour" ouvert={volet?.tab === 'photos'}
@@ -1287,7 +1289,7 @@ export default function MaJourneePage() {
         onFermer={() => setVolet(null)}>
         {volet?.tab === 'photos' && (
           <div className="ch-journee__series">
-            <PhotosPanel intervention={volet.stop} onChanged={load} />
+            <PhotosPanel intervention={volet.stop} onChanged={apresGeste} />
           </div>)}
       </VoletSurPlace>
       <VoletSurPlace titre="Check-list" ouvert={volet?.tab === 'checklist'}
@@ -1296,7 +1298,7 @@ export default function MaJourneePage() {
         {volet?.tab === 'checklist' && (
           <div className="ch-journee__series">
             {volet.stop.installation
-              ? <ChantierChecklist installationId={volet.stop.installation} onChanged={load} />
+              ? <ChantierChecklist installationId={volet.stop.installation} onChanged={apresGeste} />
               : <p role="status">Cette intervention n'est rattachée à aucun chantier : pas de check-list à cocher.</p>}
           </div>)}
       </VoletSurPlace>
@@ -1503,7 +1505,7 @@ export default function MaJourneePage() {
         indiceStatut={indiceStatut}
         onIndiceStatut={setIndiceStatut}
         /* EZ6 — chaque action terrain repasse par le dérivateur de statut. */
-        onChanged={onFieldChanged} />
+        onChanged={(avant) => { setRelu((n) => n + 1); return onFieldChanged(avant) }} />
 
       {/* ACHT1341 — l'UNIQUE bouton or, au pouce : la prochaine étape du flux.
           fin-tel — dans le flux, collé en bas : la liste s'arrête au-dessus de

@@ -94,6 +94,7 @@ vi.mock('./offline/OfflineSyncIndicator', () => ({ default: () => <div data-test
 
 import { PreparationPanel, PhotosPanel, SurLeToit, TrajetPanel } from './InterventionFieldExecution'
 import { exempleContrat } from '../../test/fixtures/contractSamples'
+import http from '../../api/axios'
 
 const INTERVENTION = { id: 11 }
 
@@ -366,6 +367,22 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
       { cle: 'b', libelle: 'Câbles attachés', fait: false },
       { cle: 'c', libelle: 'Terre raccordée', fait: false },
       { cle: 'd', libelle: 'Toit nettoyé', fait: false }] } })
+  })
+
+  it('un geste fait sur le chantier relit la prise en main, une seule fois (C05)', async () => {
+    api.checkin = vi.fn(() => Promise.resolve({ data: {} }))
+    const lecture = vi.spyOn(http, 'get').mockResolvedValue({ data: exempleContrat('onboarding', 'prise_en_main_moi') })
+    const lectures = () => lecture.mock.calls.filter(([url]) => url === '/onboarding/prise-en-main/moi/').length
+    try {
+      render(<MemoryRouter><SurLeToit intervention={{ ...STOP, arrivee_site_le: null }} /></MemoryRouter>)
+      const bouton = await screen.findByRole('button', { name: 'Check-in (arrivée)' })
+      await waitFor(() => expect(lectures()).toBe(1))
+      await userEvent.click(bouton)
+      await waitFor(() => expect(lectures()).toBe(2))
+      await new Promise((r) => setTimeout(r, 100))
+      expect(lectures()).toBe(2) // ni boucle, ni double lecture
+      expect(api.checkin).toHaveBeenCalledTimes(1)
+    } finally { lecture.mockRestore() }
   })
 
   it('cinq étapes dans l\'ordre ; un seul bouton or', async () => {

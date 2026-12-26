@@ -1407,7 +1407,8 @@ function VoletChecklist({ stop, items, ouvert, onFermer, onChanged }) {
 
 export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const id = stop.id
-  const aide = useAideTerrain()
+  const [relu, setRelu] = useState(0) // C05 — un geste écrit ici : la prise en main se relit
+  const aide = useAideTerrain(relu)
   const fileRef = useRef(null)
   const cible = useRef(null)
   const [safety, setSafety] = useState(null)
@@ -1476,6 +1477,8 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   ]), [id, stop.installation, consignesLues])
   useEffect(() => { load() }, [load])
   const recharger = useCallback(() => { load(); onChanged?.() }, [load, onChanged])
+  // Une relecture par écriture directe ; les envois de la file relisent déjà d'eux-mêmes.
+  const apresGeste = useCallback(() => { setRelu((n) => n + 1); recharger() }, [recharger])
   // L'écran se relit seul : au retour du réseau, puis quand la file diminue.
   useAuRetourDuReseau(recharger)
   const saisies = useSaisiesEnAttente(recharger)
@@ -1687,7 +1690,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
         : !safety && securiteEnPanne ? 'Photo possible une fois les consignes lues.' : null
 
   if (detail) {
-    return <DetailSurLeToit intervention={stop} onChanged={recharger} key={detail} ongletInitial={detail} onRetour={fermerDetail} />
+    return <DetailSurLeToit intervention={stop} onChanged={apresGeste} key={detail} ongletInitial={detail} onRetour={fermerDetail} />
   }
   return (
     <div className="chantiers-v2 ch-toit">
@@ -1734,8 +1737,8 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
         <section className="ch-toit__courante" data-etape={ETAPES_TOIT[courant][0]}>
           <h1><span className="ch-toit__puce">{courant + 1}</span>{ETAPES_TOIT[courant][0]}
             {(courant !== 1 || safety) && <small>En cours</small>}</h1>
-          {courant === 0 && <TrajetPanel intervention={stop} onChanged={recharger} />}
-          {courant === 1 && <SafetyPanel intervention={stop} onChanged={recharger} onLu={consignesLues} />}
+          {courant === 0 && <TrajetPanel intervention={stop} onChanged={apresGeste} />}
+          {courant === 1 && <SafetyPanel intervention={stop} onChanged={apresGeste} onLu={consignesLues} />}
           {courant === 2 && pose}
         </section>
         {/* fin-tel A — le détail s'ouvre ICI, en plein écran, avec un retour.
@@ -1769,12 +1772,12 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
       </footer>
       <VoletSurPlace ouvert={volet === 'trajet'} onFermer={() => setVolet(null)}
         titre="Arrivée" description="Les heures notées aujourd'hui. Refaire un geste remplace son heure, après confirmation.">
-        <TrajetPanel intervention={stop} onChanged={recharger} />
+        <TrajetPanel intervention={stop} onChanged={apresGeste} />
         <button type="button" className="ch-toit__detail" onClick={() => { setVolet(null); setDetail('prep') }}>Tout le détail de l’intervention</button>
       </VoletSurPlace>
       <VoletSurPlace ouvert={volet === 'serials'} onFermer={() => setVolet(null)}
         titre="Numéros de série" description="Scannez ou saisissez le numéro : il est gardé sur le téléphone, même sans réseau.">
-        <SerialsPanel intervention={stop} onChanged={recharger} />
+        <SerialsPanel intervention={stop} onChanged={apresGeste} />
       </VoletSurPlace>
       <VoletChecklist stop={stop} items={items} ouvert={volet === 'checklist'} onFermer={() => setVolet(null)} onChanged={recharger} />
       <VoletSurPlace ouvert={volet === 'memos'} onFermer={() => setVolet(null)}
