@@ -336,14 +336,14 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   // champ NON touché suit la nouvelle valeur serveur, un champ édité par
   // l'utilisateur garde sa saisie. Le diff envoyé à « Mettre à jour » se
   // calcule contre `initialFields`, donc un champ périmé n'est jamais renvoyé.
-  useResyncForm(initialFields, setFields)
+  // C4 — « Mettre à jour » réussi : ce qui est parti (`fields`), « Enregistré. » tant que rien n'est retouché.
+  const [enregistre, setEnregistre] = useState(false)
+  useResyncForm(initialFields, setFields, enregistre)
   const set = (k, v) => setFields(f => ({ ...f, [k]: v }))
   const dirty = JSON.stringify(fields) !== JSON.stringify(initialFields)
 
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState(null)
-  // C4 — « Mettre à jour » réussi : « Enregistré. » tant que rien n'est retouché.
-  const [enregistre, setEnregistre] = useState(false)
   // CHT22 — un seul niveau de qualité pour changer le statut : le chemin
   // Select legacy affiche désormais les MÊMES raisons formatées (ch6-blocked-
   // reasons) que le stepper CH6, au lieu d'un message d'erreur brut. Même
@@ -678,7 +678,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
       // Sans lui (parc installé), comportement historique : `onSaved` ferme.
       if (onEnregistre) {
         setCurrent((c) => ({ ...c, ...(maj && typeof maj === 'object' ? maj : data) }))
-        setEnregistre(true)
+        setEnregistre(fields) // parti : plus une saisie en attente, même remis en forme par le serveur
         onEnregistre()
         refreshInstallation()
       } else {

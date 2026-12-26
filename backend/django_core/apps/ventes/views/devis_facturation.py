@@ -50,8 +50,10 @@ def _texte(valeur):
 
 def apercu_facturer(devis, user):
     """GET ``devis/<id>/facturer/`` : le plan (tranches émise / brouillon /
-    à faire), la prochaine tranche, l'acompte proposé et la vente — lus
-    sur ``plan_facturation`` / ``etat_vente`` (aucun calcul ici)."""
+    à faire), la prochaine tranche, le brouillon à émettre avant elle,
+    l'acompte proposé et la vente — lus sur ``plan_facturation`` /
+    ``brouillon_a_emettre`` / ``etat_vente`` (aucun calcul ici)."""
+    from ..domain.facturation_vente import brouillon_a_emettre
     from ..vente_facturation import etat_vente, plan_facturation
     plan = plan_facturation(devis)
     etat = etat_vente(devis, user)
@@ -66,6 +68,7 @@ def apercu_facturer(devis, user):
                        'montant_ttc': _texte(p['montant_ttc']),
                        'nature': str(p['type'])}
                       if p else None),
+        'brouillon_a_emettre': brouillon_a_emettre(plan),
         'acompte_propose': etat['acompte_propose'],
         'vente': {cle: etat[cle] for cle in CLES_VENTE_FACTURER},
     }

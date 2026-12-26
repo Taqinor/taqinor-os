@@ -16,14 +16,14 @@ from unittest import mock
 
 import fitz
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 
 from authentication.models import Company
 
 from apps.crm.models import Client
 from apps.installations import intervention_pdf
-from apps.installations.intervention_pdf import compte_rendu_pdf
+from apps.installations.intervention_pdf import compte_rendu_pdf, statut_imprime
 from apps.installations.models import Installation, Intervention
 
 User = get_user_model()
@@ -45,6 +45,32 @@ def _pdf(contenu):
     return texte, images
 
 
+class StatutImprimeTests(SimpleTestCase):
+    """Client 9, D5 — « Statut À préparer » était imprimé à côté de l'arrivée
+    17:45 et du retour 17:54 : noter ces heures n'avance pas le statut."""
+
+    def test_statut_coherent_avec_les_heures(self):
+        S = Intervention.Statut
+        h = [timezone.make_aware(datetime(2026, 12, 26, 17, m)) for m in (10, 45, 54, 58)]
+        cas = (
+            (S.A_PREPARER, None, None, None, 'À préparer'),
+            (S.PRETE, None, None, None, 'Prête'),
+            (S.A_PREPARER, h[0], None, None, 'En route'),
+            (S.A_PREPARER, h[0], h[1], None, 'Sur site'),
+            (S.SUR_SITE, h[0], None, None, 'Sur site'),
+            (S.A_PREPARER, None, h[1], h[2], 'Non terminée'),
+            (S.SUR_SITE, h[0], h[1], h[2], 'Non terminée'),
+            (S.A_PREPARER, None, h[3], h[2], 'Sur site'),  # second passage
+            (S.TERMINEE, h[0], h[1], h[2], 'Terminée'),
+            (S.VALIDEE, None, None, None, 'Validée'),
+        )
+        for statut, depart, arrivee, retour, attendu in cas:
+            with self.subTest(statut=statut, attendu=attendu):
+                self.assertEqual(statut_imprime(Intervention(
+                    statut=statut, depart_depot_le=depart, arrivee_site_le=arrivee,
+                    retour_depot_le=retour)), attendu)
+
+
 class CompteRenduSignatureTests(TestCase):
     def setUp(self):
         self.company, _ = Company.objects.get_or_create(
@@ -64,6 +90,16 @@ class CompteRenduSignatureTests(TestCase):
             type_intervention='pose', created_by=self.user,
             technicien=self.user, statut=Intervention.Statut.VALIDEE,
             **extra)
+
+    def test_visite_non_terminee_jamais_a_preparer_a_cote_du_retour(self):
+        iv = self._intervention(
+            arrivee_site_le=timezone.make_aware(datetime(2026, 12, 26, 17, 45)),
+            retour_depot_le=timezone.make_aware(datetime(2026, 12, 26, 17, 54)))
+        iv.statut = Intervention.Statut.A_PREPARER
+        texte, _images = _pdf(compte_rendu_pdf(iv))
+        self.assertIn('26/12/2026 17:54', texte)
+        self.assertIn('Non terminée', texte)
+        self.assertNotIn('À préparer', texte)
 
     def test_signature_imprimee(self):
         signe_le = timezone.make_aware(datetime(2026, 10, 1, 10, 15))

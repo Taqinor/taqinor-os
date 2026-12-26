@@ -104,6 +104,25 @@ def _facture_du_plan(plan, facture_id):
                  if f.pk == facture_id), None)
 
 
+def brouillon_a_emettre(plan):
+    """``{cle, libelle, nature, facture: {id, reference}}`` de la tranche EN
+    BROUILLON qui précède la prochaine tranche à faire et la bloque ; ``None``
+    si rien ne la bloque. LA règle du refus ``tranche_en_brouillon``
+    (:func:`_tranche_cible`), servie aussi par l'aperçu pour que l'écran ne
+    propose pas un geste refusé."""
+    tranches, prochaine = plan['tranches'], plan['prochaine']
+    if prochaine is None:
+        return None
+    t = next((t for t in tranches[:tranches.index(prochaine)]
+              if t['statut'] == 'brouillon'), None)
+    if t is None:
+        return None
+    f = _facture_du_plan(plan, t['facture_id'])
+    return {'cle': t['cle'], 'libelle': t['libelle'], 'nature': str(t['type']),
+            'facture': {'id': t['facture_id'],
+                        'reference': getattr(f, 'reference', '')}}
+
+
 def _tranche_cible(plan, nature, cle_attendue):
     """La tranche à facturer (``plan['prochaine']``) — refus nommés : 409
     ``tranche_deja_creee`` (la clé attendue est déjà couverte),
@@ -119,16 +138,13 @@ def _tranche_cible(plan, nature, cle_attendue):
         raise FacturationVenteRefusee(
             "Il n'y a plus rien à facturer sur cette vente.",
             code='rien_a_facturer', status=409)  # ENF11 : état de la vente
-    avant = tranches[:tranches.index(prochaine)]
-    brouillon = next((t for t in avant if t['statut'] == 'brouillon'), None)
+    brouillon = brouillon_a_emettre(plan)
     if brouillon is not None:
-        f = _facture_du_plan(plan, brouillon['facture_id'])
         raise _conflit(
             'tranche_en_brouillon',
             f"La tranche « {brouillon['libelle']} » est encore en brouillon "
             ': émettez-la avant de facturer la suivante.',
-            facture={'id': brouillon['facture_id'],
-                     'reference': getattr(f, 'reference', '')})
+            facture=brouillon['facture'])
     if (cle_attendue and cle_attendue != prochaine['cle']) \
             or str(prochaine['type']) != nature:
         raise _conflit('cle_inattendue',

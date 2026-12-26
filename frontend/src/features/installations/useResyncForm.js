@@ -4,19 +4,27 @@ import { useEffect, useRef, useState } from 'react'
    chaque rafraîchissement : un champ NON touché suit la nouvelle valeur
    serveur, un champ édité par l'utilisateur garde sa saisie. Le diff envoyé se
    calcule contre `initial`, donc un champ périmé n'est jamais renvoyé.
+   `envoi` : les valeurs du dernier enregistrement RÉUSSI (sinon `false`). Un
+   champ resté tel qu'envoyé prend la valeur servie, même remise en forme par
+   le serveur (« 7 » → « 7.00 ») ; retouché depuis, il garde sa saisie.
    UNE seule implémentation pour les formulaires `fields` et `mes` de la fiche
    chantier. */
-export function useResyncForm(initial, setForm) {
+export function useResyncForm(initial, setForm, envoi = false) {
   const cle = JSON.stringify(initial)
   const base = useRef(cle)
+  const envoiTraite = useRef(false)
   useEffect(() => {
-    if (base.current === cle) return
+    const envoyes = envoiTraite.current === envoi ? false : envoi
+    if (base.current === cle && !envoyes) return
     const ancien = JSON.parse(base.current)
     base.current = cle
+    envoiTraite.current = envoi
+    const pareil = (a, b) => JSON.stringify(a) === JSON.stringify(b)
     setForm((f) => Object.fromEntries(Object.keys(initial).map(
-      (k) => [k, JSON.stringify(f[k]) === JSON.stringify(ancien[k]) ? initial[k] : f[k]])))
+      (k) => [k, pareil(f[k], ancien[k]) || (envoyes && k in envoyes && pareil(f[k], envoyes[k]))
+        ? initial[k] : f[k]])))
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `cle` encode `initial` : seul son changement resynchronise (ACHT57, D-ENF22)
-  }, [cle])
+  }, [cle, envoi])
 }
 
 export default useResyncForm

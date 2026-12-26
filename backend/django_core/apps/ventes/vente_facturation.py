@@ -819,20 +819,35 @@ def acomptes_des_ventes(rows) -> dict:
     return out
 
 
+def _tranches_a_emettre(devis):
+    """Les tranches pas encore ÉMISES de la vente de ``devis`` (« à faire » ou
+    en brouillon, montant > 0) ; aucune pour une version remplacée."""
+    tete, _revision = _tete_de_vente(chaine_vente(devis))
+    if tete.pk != devis.pk:
+        return []
+    return [t for t in plan_facturation(tete)['tranches']
+            if t['statut'] in ('a_faire', STATUT_BROUILLON) and t['montant_ttc'] > 0]
+
+
 def prochaine_tranche_a_emettre(devis):
     """``{cle, libelle, montant_ttc}`` (montant en TEXTE) de la première
     tranche pas encore ÉMISE de la vente ; ``None`` s'il n'y en a plus, ou pour
     une version remplacée. Un acompte en BROUILLON reste la prochaine échéance :
     ``prochaines_echeances`` (:func:`etat_vente`) le saute, car elle liste les
     tranches encore à CRÉER."""
-    tete, _revision = _tete_de_vente(chaine_vente(devis))
-    if tete.pk != devis.pk:
-        return None
     return next(({'cle': t['cle'], 'libelle': t['libelle'],
                   'montant_ttc': _txt(t['montant_ttc'])}
-                 for t in plan_facturation(tete)['tranches']
-                 if t['statut'] in ('a_faire', STATUT_BROUILLON)
-                 and t['montant_ttc'] > 0), None)
+                 for t in _tranches_a_emettre(devis)), None)
+
+
+def cles_des_tranches_a_emettre(rows) -> dict:
+    """``{devis.pk: {cle, …}}`` des tranches pas encore ÉMISES de chaque vente,
+    brouillon compris : la règle de :func:`prochaine_tranche_a_emettre`, pour
+    une liste. Aucun montant. Chargé en lot : le nombre de requêtes ne grandit
+    pas avec la liste."""
+    rows = list(rows)
+    with ventes_prechargees(rows):
+        return {d.pk: frozenset(t['cle'] for t in _tranches_a_emettre(d)) for d in rows}
 
 
 # ── Le lot d'une liste de devis (VNT68) ──────────────────────────────────────
