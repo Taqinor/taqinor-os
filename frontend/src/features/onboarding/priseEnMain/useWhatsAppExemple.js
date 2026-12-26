@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import crmApi from '../../../api/crmApi'
+import { lireToutesLesPages } from '../../../utils/fetchAllPages'
 
 // Z11 A2-06/07 — sur la fiche d'exemple, le bouton WhatsApp de la fiche ouvre le
 // même texte préparé que la ligne du suivi : une conversation vide n'apprend
@@ -10,8 +11,8 @@ export default function useWhatsAppExemple(leadId, actif) {
   useEffect(() => {
     if (!actif || !leadId) return undefined
     let vivant = true
-    Promise.resolve(crmApi.getRelanceEtapesLead(leadId))
-      .then((r) => crmApi.getRelanceEtapeMessage(r.data.results[0].id))
+    lireToutesLesPages((p) => crmApi.getRelanceEtapesLead(leadId, p))
+      .then((etapes) => crmApi.getRelanceEtapeMessage(etapes[0].id))
       .then(({ data }) => {
         if (vivant && data.message?.trim() && !data.crochets?.length) {
           setPrepare({ leadId, url: data.wa_url })
