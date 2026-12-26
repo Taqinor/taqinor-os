@@ -1,13 +1,32 @@
 /* Ce que le référent ou le Directeur a dit à l'employé : le mot, « pas encore », la validation.
    Le plus récent en tête, toujours signé et daté (C-10, D-11, C-18). Rien sans nouvelle. */
 import { Link } from 'react-router-dom'
-import { heure, jour } from './commun'
+import { aFaire, heure, jour } from './commun'
 
 const quand = (iso) => `le ${jour(iso)} à ${heure(iso)}`
 
 export default function Nouvelles({ donnees, lien = false, className = '' }) {
-  const { pret, mots = [], reponse_referent: reponse, referent } = donnees
+  const { pret, mots = [], relances = [], paliers = [], reponse_referent: reponse, referent } = donnees
+  // Z10 N-14 — qui relance, et ce qui reste de sa relance (rien une fois le geste fait).
+  const titres = new Map(paliers.flatMap((p) => p.gestes).filter((g) => aFaire(g) && !g.attente).map((g) => [g.cle, g.titre]))
+  const parAuteur = new Map()
+  for (const r of relances.filter((x) => titres.has(x.geste))) {
+    const auteur = r.auteur ?? 'Votre référent'
+    parAuteur.set(auteur, [...(parAuteur.get(auteur) ?? []), r])
+  }
   const nouvelles = [
+    ...[...parAuteur].map(([auteur, siennes]) => {
+      const le = siennes.map((r) => r.le).sort().at(-1)
+      return {
+        cle: `relance-${auteur}`,
+        le,
+        texte: (
+          <p className="m-0 font-semibold">
+            {auteur} vous relance : il vous reste {siennes.map((r) => `« ${titres.get(r.geste)} »`).join(', ')}, {quand(le)}.
+          </p>
+        ),
+      }
+    }),
     pret && {
       cle: 'pret',
       le: pret.le,

@@ -93,7 +93,7 @@ describe('Référent — son écran', () => {
     page()
     await userEvent.click(await screen.findByRole('button', { name: 'Rappeler ce geste à Anas' }))
     expect(relancerGeste).toHaveBeenCalledWith(31, { cle: 'scanner_series' })
-    expect(await screen.findByText('Rappel envoyé.')).toBeInTheDocument()
+    expect(await screen.findByText('Rappel envoyé. Anas le verra à sa prochaine connexion.')).toBeInTheDocument()
   })
 
   it('deux réponses, pas de note : « pas encore » reste réversible', async () => {

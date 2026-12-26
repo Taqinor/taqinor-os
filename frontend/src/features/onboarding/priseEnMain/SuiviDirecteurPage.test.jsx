@@ -193,7 +193,7 @@ describe('Prises en main — Directeur', () => {
     expect(screen.getByRole('group', { name: 'Confirmer la relance' }).textContent).toContain('Déjà relancé le mar. 29 déc. à 8 h 31.')
     await userEvent.click(screen.getByRole('button', { name: 'Oui, relancer' }))
     expect(relancerGeste).toHaveBeenCalledTimes(1)
-    expect(await screen.findByRole('status')).toHaveTextContent('Rappel envoyé à Anas.')
+    expect(await screen.findByRole('status')).toHaveTextContent('Rappel envoyé. Anas le verra à sa prochaine connexion.')
   })
 
   it('D-09 — « Un mot » : envoi confirmé avec l’heure, champ vidé, mot gardé sur la fiche', async () => {

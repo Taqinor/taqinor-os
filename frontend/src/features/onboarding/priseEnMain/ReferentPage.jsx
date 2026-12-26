@@ -110,7 +110,7 @@ function Suivi({ fiche, onFiche, telephone }) {
       <h2 className={`${TITRE} text-base`}>{bloque.titre}</h2>
       <p className="m-0 text-sm">{blocage.ouvertures ? `Ouvert ${blocage.ouvertures} fois, jamais terminé` : 'Pas encore ouvert'}</p>
       <button type="button" disabled={envoi} className={`${fiche.validation_possible ? BOUTON : OR} mt-2 !min-h-12`}
-        onClick={() => agir('relance', () => relancerGeste(employe.id, { cle: blocage.geste }), 'Rappel envoyé.')}>
+        onClick={() => agir('relance', () => relancerGeste(employe.id, { cle: blocage.geste }), `Rappel envoyé. ${nom} le verra à sa prochaine connexion.`)}>
         Rappeler ce geste à {nom}
       </button>
       {retour('relance')}

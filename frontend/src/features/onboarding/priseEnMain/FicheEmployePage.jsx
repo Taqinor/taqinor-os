@@ -103,7 +103,7 @@ export default function FicheEmployePage() {
   const accord = (champs) => agir('accord', () => poserAccord(id, { accorde: fiche.accorde, ...champs }))
   const valider = (decision) => agir('pret', () => validerPret(id, { decision }), () => setConfirme(false))
   const messages = (ou) => Object.values(erreurs[ou] ?? {}).join(' ')
-  const relancer = () => agir('geste', () => relancerGeste(id, { cle: geste }), () => setRetour({ geste: `Rappel envoyé à ${nom}.` }))
+  const relancer = () => agir('geste', () => relancerGeste(id, { cle: geste }), () => setRetour({ geste: `Rappel envoyé. ${nom} le verra à sa prochaine connexion.` }))
   const direMot = (texte) => agir('mot', () => envoyerMot(id, { mot: texte }), (nouvelle) => {
     setMot(null)
     if (nouvelle.mot) setRetour({ mot: `Envoyé à ${nom}, ${heure(nouvelle.mot.le)}` })
@@ -171,7 +171,9 @@ export default function FicheEmployePage() {
               </label>
               <div className="flex flex-wrap gap-2">
                 <button type="button" className={BOUTON} disabled={envoi || !geste} onClick={() => agir('geste', () => marquerSaitDeja(id, { cle: geste, sait_deja: true }), () => setChoix(null))}>Marquer « sait déjà »</button>
-                <button type="button" className={BOUTON} disabled={envoi || !geste} onClick={() => (dejaRelance ? setARenvoyer(geste) : relancer())}>Relancer ce geste</button>
+                {(!fiche.pret || aRegler.some((g) => g.etat === 'nouveau')) && (
+                  <button type="button" className={BOUTON} disabled={envoi || !geste} onClick={() => (dejaRelance ? setARenvoyer(geste) : relancer())}>Relancer ce geste</button>
+                )}
               </div>
               {dejaRelance && aRenvoyer === geste && (
                 <div role="group" aria-label="Confirmer la relance" className="flex flex-wrap items-center gap-2">

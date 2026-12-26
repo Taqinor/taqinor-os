@@ -69,6 +69,13 @@ describe('Les nouvelles sur la carte et dans l’aide', () => {
     expect(texte.indexOf('Appelez-moi')).toBeLessThan(texte.indexOf('Bienvenue'))
   })
 
+  it('Z10 N-14 — la relance se voit chez l’employé, signée et datée', () => {
+    const geste = base.paliers[0].gestes.find((g) => g.etat === 'a_faire')
+    carte({ ...base, relances: [{ geste: geste.cle, le: '2027-01-14T11:05:00+01:00', auteur: 'Salma Idrissi' }] })
+    expect(nouvelles()).toHaveTextContent(
+      `Salma Idrissi vous relance : il vous reste « ${geste.titre} », le jeu. 14 janv. à 10 h 05.`)
+  })
+
   it('l’aide les montre aussi', () => {
     render(<MemoryRouter><PanneauAide donnees={{ ...base, ...avecMots(mot) }} ecran="/crm/relances" onFermer={() => {}} /></MemoryRouter>)
     expect(nouvelles()).toHaveTextContent('Appelez-moi avant vos rappels.')

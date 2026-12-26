@@ -323,6 +323,25 @@ class GestionTests(ApiTestCase):
                            instants(premiere[0]['le']))
         self.assertEqual(lue()['relances'], seconde)
 
+    def test_la_relance_se_voit_chez_l_employe_tant_qu_elle_a_un_objet(self):
+        def chez_lui():
+            return self.appeler('moi', user=self.employe).json()['relances']
+
+        self.assertEqual(chez_lui(), [])
+        self.agir('relance', {'cle': 'noter_appel'}, self.referent)
+        self.assertEqual(
+            [(r['geste'], r['auteur']) for r in chez_lui()],
+            [('noter_appel', 'Salma')])
+        self.agir('sait-deja', {'cle': 'noter_appel'}, self.referent)
+        self.assertEqual(chez_lui(), [])
+
+    def test_rien_a_relancer_apres_la_validation(self):
+        self.tout_regler()
+        self.repondre('vu_faire', self.referent)
+        self.assertEqual(self.agir(
+            'relance', {'cle': 'noter_decision'}, self.directeur
+        ).status_code, 400)
+
     def test_a_deja_du_metier_ne_montre_que_l_essentiel(self):
         def fiche(profil):
             return self.agir(

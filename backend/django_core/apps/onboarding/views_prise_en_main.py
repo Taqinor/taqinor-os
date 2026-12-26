@@ -52,6 +52,9 @@ _CHAMPS_MOI = {
     'mots': _forme('MotDeLHistorique', {
         'texte': s.CharField(), 'le': _instant(),
         'auteur': s.CharField(allow_null=True)}, many=True),
+    'relances': _forme('Relance', {
+        'geste': s.CharField(), 'le': s.DateTimeField(),
+        'auteur': s.CharField(allow_null=True)}, many=True),
     'plus_tard_le': _instant(),
     'reponse_referent': _forme('ReponseReferent', {
         'reponse': s.ChoiceField(PriseEnMainAccord.REPONSE_CHOICES),
@@ -159,9 +162,7 @@ SUIVI_EMPLOYE = _forme('Employe', {
         'geste': s.CharField(), 'fait_le': s.DateTimeField(),
         'preuve': s.CharField()}, allow_null=True),
     'validation_possible': s.BooleanField(),
-    'validation_raison': s.CharField(allow_null=True),
-    'relances': _forme('Relance', {
-        'geste': s.CharField(), 'le': s.DateTimeField()}, many=True)})
+    'validation_raison': s.CharField(allow_null=True)})
 SUIVI = _forme('Suivi', {
     'en_cours': s.IntegerField(), 'a_aider': s.IntegerField(),
     'employes': type(SUIVI_EMPLOYE)(many=True)})
