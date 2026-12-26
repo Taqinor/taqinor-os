@@ -180,6 +180,7 @@
         "installation_id": 45,
         "chantier": "Boulangerie Nour",
         "equipe": "Youssef",
+        "texte": "",
         "articles": [
           {
             "produit_id": 21,

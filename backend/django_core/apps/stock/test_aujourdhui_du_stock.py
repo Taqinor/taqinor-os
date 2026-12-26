@@ -4,6 +4,7 @@ from datetime import timedelta
 from pathlib import Path
 from unittest.mock import patch
 
+from django.utils import timezone
 from django.test import TestCase
 from rest_framework.test import APIClient
 
@@ -162,6 +163,16 @@ class TestAujourdhuiDuStock(TestCase):
         self.assertEqual(corps['demandes'], [])  # la seule demande n'est pas la sienne
         DemandeAchat.objects.filter(company=self.company).update(created_by=self.technicien)
         self.assertEqual([d['statut_libelle'] for d in self._lire(self.technicien)['demandes']], ['Soumise'])
+        siennes = DemandeAchat.objects.filter(company=self.company)
+        siennes.update(statut=DemandeAchat.Statut.REFUSEE)
+        ligne = siennes.get().lignes.first()
+        ligne.pk, ligne.produit, ligne.designation = None, None, 'Deux colliers de 32'
+        ligne.save()
+        demande, = self._lire(self.technicien)['demandes']
+        self.assertEqual((demande['statut'], demande['texte']), ('refusee', 'Deux colliers de 32'))
+        self.assertEqual(self._lire(self.magasinier)['demandes'], [])  # le bureau : les seules soumises
+        siennes.update(date_creation=timezone.now() - timedelta(days=15))
+        self.assertEqual(self._lire(self.technicien)['demandes'], [])
         self.assertEqual([c['installation']['id'] for c in corps['a_charger']], [self.a_poser.pk])
 
     def _comparer(self, attendu, recu, chemin):

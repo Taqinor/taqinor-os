@@ -150,25 +150,29 @@ def _nombre(quantite):
     return int(quantite) if quantite == int(quantite) else float(quantite)
 
 
-def _demandes_en_attente(company, ids):
+def _demandes_en_attente(company, ids, auteur=None, depuis=None):
     """``{installation_id: [demande]}`` : les demandes d'achat SOUMISES du
     chantier (ni décidées ni archivées), la plus récente d'abord. Une demande =
     ``{id, libelle, lignes}`` ; une demande du terrain porte ce qui est demandé
     dans ses LIGNES (désignation libre ou produit), pas dans son objet. Une
-    requête, aucun prix."""
+    requête, aucun prix. Avec ``auteur`` : SES demandes depuis ``depuis``, tous
+    statuts ; ``texte`` = ce qu'il a écrit en clair (ligne sans produit)."""
     demandes = {}
+    voulues = ({'statut': DemandeAchat.Statut.SOUMISE} if auteur is None
+               else {'created_by': auteur, 'date_creation__gte': depuis})
     for d in (DemandeAchat.objects.filter(
-            company=company, chantier_id__in=ids, archivee=False,
-            statut=DemandeAchat.Statut.SOUMISE)
+            company=company, chantier_id__in=ids, archivee=False, **voulues)
             .order_by('-date_creation', '-pk', 'lignes__pk')
             .values('pk', 'chantier_id', 'objet', 'lignes__designation',
                     'lignes__quantite', 'lignes__produit_id', 'lignes__produit__nom',
                     'lignes__produit__unite_stock', 'lignes__produit__quantite_stock',
                     'lignes__produit__fournisseur__nom')):
         demande = demandes.setdefault(d['chantier_id'], OrderedDict()).setdefault(
-            d['pk'], {'id': d['pk'], 'libelle': (d['objet'] or '').strip(), 'lignes': []})
+            d['pk'], {'id': d['pk'], 'libelle': (d['objet'] or '').strip(), 'texte': '', 'lignes': []})
         designation = ((d['lignes__designation'] or '').strip()
                        or d['lignes__produit__nom'])
+        if designation and d['lignes__produit_id'] is None:
+            demande['texte'] = ' ; '.join(filter(None, (demande['texte'], designation)))
         if designation and (d['lignes__quantite'] or 0) > 0:
             demande['lignes'].append({
                 'produit_id': d['lignes__produit_id'], 'designation': designation,

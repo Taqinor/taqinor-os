@@ -2,6 +2,10 @@
 
 Lecture seule. Aucun prix ne sort de ce module.
 """
+from datetime import timedelta
+
+from django.utils import timezone
+
 from apps.installations.materiel_chantiers import _demandes_en_attente
 from core.dates import aujourd_hui_local
 
@@ -144,23 +148,19 @@ def _ids_proposes(section):
     return {a['produit_id'] for articles in groupes for a in articles}
 
 
-def _statuts_des_demandes(company, ids, auteur):
-    """``{demande: (statut, libellé)}`` ; ``auteur`` = les siennes seulement."""
+def _statuts_des_demandes(company, ids):
+    """``{demande: (statut, libellé)}``."""
     qs = company.installations_demandes_achat.filter(pk__in=ids)
-    if auteur is not None:
-        qs = qs.filter(created_by=auteur)
     return {d.pk: (d.statut, d.get_statut_display()) for d in qs}
 
 
 def demandes(company, propositions, auteur=None):
-    """Les demandes d'achat en attente des chantiers. ``propositions`` : la
+    """Les demandes d'achat des chantiers : en attente pour le magasin. ``propositions`` : la
     section « à commander » servie, ou ``None`` si elle ne l'est pas.
-    ``auteur`` : ne rendre que ses propres demandes (compte de terrain)."""
+    ``auteur`` : compte de terrain, SES demandes des 14 derniers jours."""
     chantiers = chantiers_de_la_societe(company)
-    lues = _demandes_en_attente(company, chantiers.values('pk'))
-    statuts = _statuts_des_demandes(company, [d['id'] for ds in lues.values() for d in ds], auteur)
-    lues = {pk: [d for d in ds if d['id'] in statuts] for pk, ds in lues.items()}
-    lues = {pk: ds for pk, ds in lues.items() if ds}
+    lues = _demandes_en_attente(company, chantiers.values('pk'), auteur, timezone.now() - timedelta(days=14))
+    statuts = _statuts_des_demandes(company, [d['id'] for ds in lues.values() for d in ds])
     concernes = list(chantiers.filter(pk__in=lues).select_related('client'))
     blocs, equipes = chantiers_servis(concernes), equipes_de_pose(concernes)
     proposes = _ids_proposes(propositions) if propositions is not None else None
@@ -170,7 +170,7 @@ def demandes(company, propositions, auteur=None):
             ids = {li['produit_id'] for li in d['lignes'] if li['produit_id']}
             servis.append({
                 'id': d['id'], 'installation_id': pk, 'chantier': blocs[pk]['nom'],
-                'equipe': equipes[pk],
+                'equipe': equipes[pk], 'texte': d['texte'],
                 'statut': statuts[d['id']][0], 'statut_libelle': statuts[d['id']][1],
                 'articles': [{'produit_id': li['produit_id'], 'nom': li['designation'],
                               'quantite': li['quantite'], 'unite': li['unite']} for li in d['lignes']],
