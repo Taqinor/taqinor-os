@@ -90,14 +90,15 @@ def _ecart_servi(ligne):
             'disponible': ligne.disponible, 'ecartee_le': ligne.ecartee_le.isoformat()}
 
 
-def ecartees(company):
+def ecartees(company, lire=None):
     """Les lignes écartées toujours en cours, avec leur date."""
     from .models import PropositionEcartee
-    from .quantites import quantites_en_lot
+    from .quantites import lecteur_en_lot
 
     lignes = PropositionEcartee.objects.filter(
         company=company, produit__is_archived=False).select_related('produit')
-    mots = quantites_en_lot(company, [li.produit for li in lignes])
+    lire = lire or lecteur_en_lot(company)
+    mots = {li.produit_id: lire(li.produit) for li in lignes}
     valables = _encore_ecartees(company, {pk: m.disponible for pk, m in mots.items()})
     return [_ecart_servi(li) for li in sorted(
         valables.values(), key=lambda li: (li.produit.nom, li.produit_id))]

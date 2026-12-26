@@ -207,10 +207,60 @@ class TestAujourdhuiDuStock(TestCase):
             company=self.company, produit=produit, disponible=1, quantite=10, ecartee_le=timezone.now())
         self._bon(f'CF-R{rang:02d}', self._article(f'R{rang:02d}', f'AJ-R-{rang}', stock=1, seuil=3), 50)
 
-    def test_requetes_constantes_de_3_a_30_propositions(self):
+    def _charge(self, ref, jour, produit, genre=Intervention.Type.POSE):
+        bom = [{'produit_id': produit.pk, 'designation': produit.nom, 'quantite': 2}]
+        chantier = self._chantier(ref, ref, Installation.Statut.PLANIFIE, bom)
+        self._sortie(chantier, jour, genre)
+        return chantier
+
+    def _geste(self, chantier, ref, camion):
+        geste = GesteStock.objects.create(
+            company=self.company, type='chargement', reference=ref, source=self.depot,
+            destination=camion, installation=chantier, created_by=self.magasinier)
+        LigneGeste.objects.create(geste=geste, produit=self.rail, quantite=1)
+
+    def _dimensions(self, rang):
+        """Un de plus sur chaque dimension de l'écran, sans proposition de plus."""
+        demain = self.jour + timedelta(days=1)
+        article = self._article(f'D{rang:02d}', f'AJ-D-{rang}', stock=0, seuil=0)
+        # Chantiers chargés demain ET posés aujourd'hui : les deux journées lisent.
+        charge = self._charge(f'D-DEM-{rang}', demain, article)
+        self._charge(f'D-JOUR-{rang}', self.jour, article)
+        PreparationChargement.objects.create(
+            company=self.company, installation=charge, produit=article, par=self.magasinier)
+        self._sortie(charge, demain, Intervention.Type.POSE)  # une intervention de plus
+        self._sortie(self._chantier(f'D-SANS-{rang}', 'S', Installation.Statut.EN_COURS, []),
+                     self.jour, Intervention.Type.DEPANNAGE)
+        # Une ligne de nomenclature et une ligne de commande de plus sur les mêmes.
+        self.a_poser.bom = [*self.a_poser.bom, {'produit_id': article.pk, 'designation': article.nom, 'quantite': 1}]
+        self.a_poser.save()
+        LigneBonCommandeFournisseur.objects.create(
+            bon_commande=self.en_retard, produit=article, quantite=5, prix_achat_unitaire='5')
+        # Une camionnette, son équipe, et un chantier commencé à rendre.
+        equipe = Equipe.objects.create(company=self.company, nom=f'eq{rang}')
+        camion = EmplacementStock.objects.create(company=self.company, nom=f'cam{rang}')
+        ProfilLieu.objects.create(company=self.company, emplacement=camion, est_camionnette=True, equipe=equipe)
+        self._geste(self._chantier(f'D-REN-{rang}', 'R', Installation.Statut.EN_COURS, []), f'D-G{rang}', camion)
+        # Une livraison et un retard.
+        self._bon(f'D-L{rang}', article, 5, date_livraison_prevue=demain)
+        self._bon(f'D-T{rang}', article, 5, date_livraison_prevue=self.jour - timedelta(days=2))
+        demande = DemandeAchat.objects.create(
+            company=self.company, reference=f'D-DA{rang}', objet='x', chantier=charge,
+            statut=DemandeAchat.Statut.SOUMISE, created_by=self.magasinier)
+        DemandeAchatLigne.objects.create(demande=demande, produit=article, quantite=4)
+        session = SessionComptage.objects.create(
+            company=self.company, reference=f'D-CY{rang}', intitule='z', emplacement=self.depot,
+            statut=SessionComptage.Statut.EN_COURS, created_by=self.magasinier)
+        ComptageLigne.objects.create(session=session, produit=article, quantite_theorique=1)
+        PointAVerifier.objects.create(
+            company=self.company, type='sortie_au_dela', message='m', produit=article, quantite=1,
+            emplacement=self.depot, installation=charge, created_by=self.magasinier)
+
+    def test_requetes_constantes_de_3_a_30_sur_chaque_dimension(self):
         def mesurer(depuis, nombre):
             for rang in range(depuis, nombre):
                 self._proposition(rang)
+                self._dimensions(rang)
             with CaptureQueriesContext(connection) as requetes:
                 corps = self._lire()
             section = corps['a_commander']
@@ -219,9 +269,12 @@ class TestAujourdhuiDuStock(TestCase):
             self.assertEqual(sum(1 for a in proposes if a['conditionnement']), nombre)
             self.assertEqual(len(section['ecartees']), nombre)
             self.assertEqual(len(section['bas_mais_en_route']), nombre + 1)  # le câble du jeu d'essai
-            return len(requetes)
+            # Sans les points de reprise de la transaction de test.
+            return [r['sql'] for r in requetes if 'SAVEPOINT' not in r['sql']]
 
-        self.assertEqual(mesurer(0, 3), mesurer(3, 30))
+        peu, beaucoup = mesurer(0, 3), mesurer(3, 30)
+        self.assertEqual(len(peu), len(beaucoup))
+        self.assertLess(len(beaucoup), 80)
 
     def test_une_section_en_panne_ne_prive_pas_des_autres(self):
         def casser(company):

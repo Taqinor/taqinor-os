@@ -122,17 +122,19 @@ def aujourdhui(user):
     commandes = commander or peut['recevoir']
     chantiers = peut['charger'] or _user_has_or_legacy(user, 'installation_voir')
     propositions = _section('a_commander', commander, lambda: achats.a_commander(company), erreurs)
+    bons = achats.commandes_envoyees(company)  # une lecture pour « en retard » et « livraisons »
+    sorties = terrain.lecture_des_sorties(user)  # « à charger » et « sans chargement »
     sections = (
         ('comptage_initial', magasin, lambda: comptage_initial(company)),
-        ('en_retard', commandes, lambda: achats.en_retard(company)),
-        ('livraisons', commandes, lambda: achats.livraisons(company)),
-        ('a_charger', chantiers, lambda: terrain.a_charger(user)),
+        ('en_retard', commandes, lambda: achats.en_retard(company, bons)),
+        ('livraisons', commandes, lambda: achats.livraisons(company, bons)),
+        ('a_charger', chantiers, lambda: terrain.a_charger(user, sorties)),
         ('a_rendre', chantiers, lambda: terrain.a_rendre(user)),
         ('comptages', magasin, lambda: comptages(company)),
         ('a_verifier', magasin, lambda: a_verifier(company)),
         ('demandes', commander or magasin or peut['demander_au_bureau'],
          lambda: achats.demandes(company, propositions, None if commander or magasin else user)),
-        ('sans_chargement', chantiers, lambda: terrain.sans_chargement(user)),
+        ('sans_chargement', chantiers, lambda: terrain.sans_chargement(user, sorties)),
     )
     corps = {'genere_le': timezone.localtime().isoformat(timespec='seconds'), 'droits': peut,
              'a_commander': propositions}

@@ -6,18 +6,19 @@ from datetime import timedelta
 
 from django.utils import timezone
 
+from apps.installations.date_de_pose import poses_retenues
 from apps.installations.materiel_chantiers import _demandes_en_attente
 from core.dates import aujourd_hui_local
 
 from .propositions import ecartees
-from .quantites import etat_stock, quantites_en_lot
+from .quantites import etat_stock, lecteur_en_lot
 from .selectors_aujourdhui_terrain import equipes_de_pose
 from .selectors_journal import chantiers_de_la_societe, chantiers_servis
 
 PLAFOND_COMMANDES = 20
 
 
-def _commandes_envoyees(company):
+def commandes_envoyees(company):
     from .models import BonCommandeFournisseur as Bon
     return (Bon.objects.filter(company=company, statut=Bon.Statut.ENVOYE)
             .select_related('fournisseur')
@@ -34,11 +35,12 @@ def _date_attendue(bon):
     return bon.date_confirmee_fournisseur or bon.date_livraison_prevue
 
 
-def en_retard(company):
+def en_retard(company, commandes=None):
     """Commandes envoyées en retard (règle ``services.bcf_en_retard``)."""
     from .services import bcf_en_retard
     jour = aujourd_hui_local()
-    bons = [b for b in _commandes_envoyees(company) if bcf_en_retard(b, a_la_date=jour)]
+    lues = commandes_envoyees(company) if commandes is None else commandes
+    bons = [b for b in lues if bcf_en_retard(b, a_la_date=jour)]
     bons.sort(key=lambda b: (_date_attendue(b), b.pk))
     return [{'bon_commande_id': b.pk, 'reference': b.reference, 'fournisseur': b.fournisseur.nom,
              'jours_de_retard': (jour - _date_attendue(b)).days,
@@ -46,10 +48,11 @@ def en_retard(company):
              'articles': _articles_attendus(b)} for b in bons]
 
 
-def livraisons(company):
+def livraisons(company, commandes=None):
     """Commandes envoyées encore attendues, pas en retard, la plus proche d'abord."""
     jour = aujourd_hui_local()
-    bons = [b for b in _commandes_envoyees(company)
+    lues = commandes_envoyees(company) if commandes is None else commandes
+    bons = [b for b in lues
             if (_date_attendue(b) is None or _date_attendue(b) >= jour) and not b.est_entierement_recu]
     bons.sort(key=lambda b: (_date_attendue(b) is None, _date_attendue(b) or jour, b.pk))
     servis = []
@@ -102,7 +105,7 @@ def _delais(groupes):
                 .annotate(delai=Max('delai_livraison_jours')).values_list('fournisseur_id', 'delai'))
 
 
-def _bas_mais_en_route(company, proposes, index):
+def _bas_mais_en_route(company, proposes, index, lire):
     """Articles sous le seuil que ce qui est en route suffit à couvrir."""
     from .models import BonCommandeFournisseur as Bon, Produit
     produits = list(Produit.objects.filter(
@@ -110,7 +113,7 @@ def _bas_mais_en_route(company, proposes, index):
         lignes_bon_commande_fournisseur__bon_commande__company=company,
         lignes_bon_commande_fournisseur__bon_commande__statut=Bon.Statut.ENVOYE)
         .exclude(pk__in=proposes).distinct().order_by('nom', 'pk'))
-    mots = quantites_en_lot(company, produits)
+    mots = {p.pk: lire(p) for p in produits}
     servis = []
     for p in produits:
         seuil, _regle_dite = _regle(company, p, index)
@@ -123,11 +126,11 @@ def a_commander(company):
     """Les propositions de ``services.produits_a_reapprovisionner``, sans prix."""
     from .models import Produit
     from .services import produits_a_reapprovisionner, profils_saisonniers_index
-    index = profils_saisonniers_index(company)
-    propositions = [p for p in produits_a_reapprovisionner(company) if p['action'] == 'acheter']
+    index, lire = profils_saisonniers_index(company), lecteur_en_lot(company)  # lus une fois
+    propositions = [p for p in produits_a_reapprovisionner(company, lire=lire, index=index) if p['action'] == 'acheter']
     ids = [p['produit_id'] for p in propositions]
     produits = Produit.objects.filter(company=company, pk__in=ids).in_bulk()
-    mots = quantites_en_lot(company, produits.values())
+    mots = {pk: lire(p) for pk, p in produits.items()}
     groupes, noms, sans = {}, {}, []
     for p in propositions:
         pk = p['produit_id']
@@ -144,8 +147,8 @@ def a_commander(company):
                           'delai_jours': delais.get(f)}
                          for f, articles in sorted(groupes.items(), key=lambda g: (noms[g[0]], g[0]))],
         'sans_fournisseur': sans,
-        'bas_mais_en_route': _bas_mais_en_route(company, ids, index),
-        'ecartees': ecartees(company)}
+        'bas_mais_en_route': _bas_mais_en_route(company, ids, index, lire),
+        'ecartees': ecartees(company, lire)}
 
 
 def _ids_proposes(section):
@@ -167,7 +170,8 @@ def demandes(company, propositions, auteur=None):
     lues = _demandes_en_attente(company, chantiers.values('pk'), auteur, timezone.now() - timedelta(days=14))
     statuts = _statuts_des_demandes(company, [d['id'] for ds in lues.values() for d in ds])
     concernes = list(chantiers.filter(pk__in=lues).select_related('client'))
-    blocs, equipes = chantiers_servis(concernes), equipes_de_pose(concernes)
+    poses = poses_retenues(concernes)
+    blocs, equipes = chantiers_servis(concernes, poses), equipes_de_pose(concernes, poses)
     proposes = _ids_proposes(propositions) if propositions is not None else None
     servis = []
     for pk, demandes_du_chantier in lues.items():
