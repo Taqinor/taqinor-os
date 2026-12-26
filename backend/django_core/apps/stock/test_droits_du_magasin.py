@@ -471,6 +471,19 @@ class CoordonneesBancairesTests(FournisseurConnuBase):
         reponse = self._api(self.salma).patch(f'{tiers}{self.tiers.pk}/', {'rib': autre}, format='json')
         self.assertEqual(reponse.status_code, 200, reponse.content)
 
+    def test_decocher_un_tiers_ne_devoile_pas_son_rib(self):
+        chemin = f'/api/django/tiers/tiers/{self.tiers.pk}/'
+        marques = {'is_fournisseur': False, 'is_soustraitant': False, 'is_client': True}
+        for compte in (self._compte('rim', 'Responsable'), self.salma):
+            with self.subTest(compte=compte.username):
+                reponse = self._api(compte).patch(chemin, marques, format='json')
+                self.assertEqual(reponse.status_code, 409, reponse.content)
+        self.assertNotIn(self.RIB, self._api(self.omar).get(chemin).content.decode())
+        reponse = self._api(self.salma).patch(chemin, {**marques, 'rib': ''}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.content)
+        self.tiers.refresh_from_db()
+        self.assertFalse(self.tiers.rib)
+
     def test_qui_paie_efface_encore_le_rib(self):
         self._api(self.salma).patch(
             f'{STOCK}/fournisseurs/{self.fournisseur.pk}/', {'rib': None}, format='json')
