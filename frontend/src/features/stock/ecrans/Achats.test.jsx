@@ -490,10 +490,10 @@ describe('Achats', () => {
     const c = await relire()
     await moi.click(c.getByRole('button', { name: 'Garder en brouillon' }))
     await c.findByRole('alert')
+    /* La liste relue montre le brouillon que le serveur a bien créé. */
+    expect(await screen.findByRole('link', { name: 'CF-0090' })).toBeTruthy()
     await moi.clear(champ(c))
     await moi.type(champ(c), '11')
-    await moi.click(c.getByRole('button', { name: 'Garder en brouillon' }))
-    expect((await c.findByRole('alert')).textContent).toContain('Un brouillon CF-0090 existe déjà')
     await moi.click(c.getByRole('button', { name: 'Garder en brouillon' }))
     await waitFor(() => expect(appels(`${BONS}90/`)).toHaveLength(1))
     expect(appels(`${BONS}90/`)[0].corps.lignes[0]).toMatchObject({ id: 501, quantite: 11 })
@@ -724,5 +724,71 @@ describe('Stock L5 — Achats : points d, e, f', () => {
     await moi.click(c.getByRole('button', { name: 'Garder en brouillon' }))
     expect(await screen.findByText(`3 × ${article.nom} tapé chez ${groupe.nom} : la ligne n’est plus à commander, rien n’est envoyé.`)).toBeTruthy()
     expect(etat.envoyer).toHaveBeenCalledTimes(1)
+  })
+})
+
+const sansFournisseur = (plus) => ({ ...SERVI, a_commander: { ...SERVI.a_commander, fournisseurs: [], sans_fournisseur: [{ ...article, ...plus }] } })
+const carteDe = async (nom) => within((await screen.findByRole('heading', { level: 3, name: nom })).closest('article'))
+
+describe('Stock L5 — Achats : défauts vus au bureau', () => {
+  it('B17 : « Choisir un fournisseur » reste un bouton, « unité » ne s’écrit pas, le nom entier est en title', async () => {
+    lectures.aujourdhui.mockResolvedValue(sansFournisseur({ unite: 'unité', en_stock: 280, disponible: 280 }))
+    monter()
+    const c = await carteDe('Sans fournisseur')
+    expect(c.getByRole('link', { name: 'Choisir un fournisseur' }).parentElement.className).toBe('st-achats__gestes')
+    expect(c.queryByText('unité')).toBeNull()
+    expect(c.getByText(article.nom).getAttribute('title')).toBe(article.nom)
+  })
+})
+
+describe('Stock L5 — Achats : fournisseur habituel et prix absent', () => {
+  it('B16 : servie « sans fournisseur », la ligne va chez le fournisseur habituel de la fiche, sans prix et sans 0', async () => {
+    lectures.aujourdhui.mockResolvedValue(sansFournisseur())
+    lectures.produit.mockResolvedValue({ prix_achat: null, fournisseur: 7, fournisseur_nom: 'SunPro Maroc' })
+    monter()
+    const c = await carteDe('SunPro Maroc')
+    expect(screen.queryByRole('heading', { name: 'Sans fournisseur' })).toBeNull()
+    expect(c.queryByRole('link', { name: 'Choisir un fournisseur' })).toBeNull()
+    expect(c.getAllByText('prix à renseigner')).toHaveLength(2)
+    expect(c.queryByText(/DH/)).toBeNull()
+    expect(c.getByRole('button', { name: /Relire et envoyer/ }).disabled).toBe(false)
+  })
+})
+
+describe('Stock L5 — Achats : les mots', () => {
+  it('B21 : le bouton doré dit l’article en entier ; le démarrage ne se dit pas au-dessus de propositions', async () => {
+    const sansNomCourt = { ...groupe, articles: [{ ...article, nom_court: '' }] }
+    lectures.aujourdhui.mockResolvedValue({ ...SERVI, a_commander: { ...SERVI.a_commander, fournisseurs: [sansNomCourt] }, comptage_initial: { fini: false, comptes: 0, total: 13 } })
+    monter()
+    const c = await carte()
+    expect(c.getByRole('button', { name: `Relire et envoyer : ${article.quantite} onduleurs réseau Huawei 6 kW` })).toBeTruthy()
+    expect(screen.queryByText(/comptés sur/)).toBeNull()
+  })
+
+  it('B21 : réponse perdue sur « Garder en brouillon » : on ne sait pas, et les bons se relisent', async () => {
+    const moi = userEvent.setup()
+    etat.envoyer = vi.fn(() => Promise.reject({ message: 'Network Error' }))
+    monter()
+    const c = await relire()
+    const avant = stockApi.getBonsCommandeFournisseur.mock.calls.length
+    await moi.click(c.getByRole('button', { name: 'Garder en brouillon' }))
+    expect((await screen.findByRole('alert')).textContent).toContain('On ne sait pas s’il est gardé'.replace('’', "'"))
+    expect(screen.queryByText(/pas gardé/)).toBeNull()
+    await waitFor(() => expect(stockApi.getBonsCommandeFournisseur.mock.calls.length).toBeGreaterThan(avant + 1))
+  })
+})
+
+describe('Stock L5 — Achats : la relance', () => {
+  it('B19 : après WhatsApp, « L’avez-vous envoyé ? » ; oui appelle la confirmation d’envoi', async () => {
+    const moi = userEvent.setup()
+    stockApi.getBonsCommandeFournisseur.mockImplementation(() => page([{ ...BON, nb_relances: 2 }]))
+    lectures.aujourdhui.mockResolvedValue({ ...SERVI, en_retard: [{ bon_commande_id: 28, jours_de_retard: 3 }] })
+    monter()
+    expect(await screen.findByText(/relancée 2 fois/)).toBeTruthy()
+    await moi.click(await screen.findByRole('button', { name: 'Relancer' }))
+    expect(appels('confirmer-envoi/')).toHaveLength(0)
+    await moi.click(await screen.findByRole('button', { name: 'Oui, envoyée' }))
+    expect(appels('confirmer-envoi/')[0]).toMatchObject({ corps: { canal: 'whatsapp' }, gardable: false })
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Oui, envoyée' })).toBeNull())
   })
 })

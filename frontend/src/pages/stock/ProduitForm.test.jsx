@@ -175,6 +175,30 @@ describe('AERR76 — verrou de version à l’enregistrement', () => {
   })
 })
 
+describe('B14 — « Régler le seuil » quand la réponse se perd', () => {
+  it('message en français, fiche relue, et le second appui reconnaît sa propre valeur', async () => {
+    espionsStock.updateProduitApi.mockRejectedValueOnce(Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' }))
+      .mockRejectedValueOnce({ response: { status: 409, data: { detail: 'Modifié par quelqu’un d’autre.', code: 'conflit_version' } } })
+    const fiche = { ...BATTERIE, lock_version: 3 }
+    stockApi.getProduit = vi.fn(() => Promise.resolve({ data: { ...fiche, seuil_alerte: 4, lock_version: 4 } }))
+    const onClose = vi.fn()
+    const onSaved = vi.fn()
+    render(<ProduitForm produit={fiche} champInitial="seuil_alerte" onClose={onClose} onSaved={onSaved} />,
+      { wrapper: wrapperProduitForm })
+    await screen.findByText('Données maîtres')
+    await waitFor(() => expect(reseau.options).toHaveBeenCalledWith('/stock/produits/'))
+    fireEvent.change(screen.getByLabelText(/Seuil d.alerte/), { target: { value: '4' } })
+    enregistrer()
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
+    expect(screen.queryByText('Network Error')).toBeNull()
+    expect(onClose).not.toHaveBeenCalled()
+    enregistrer()
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
+    expect(stockApi.getProduit).toHaveBeenCalledWith(fiche.id)
+    expect(screen.queryByText(/quelqu’un d’autre/)).toBeNull()
+  })
+})
+
 describe('CCAT5 — rôle de devis : libellés français et aide batterie C&I', () => {
   it('les options sont en français, le « Rôle effectif » aussi', async () => {
     await ouvrir({ ...BATTERIE, role_devis_effectif: 'onduleur_hybride', role_devis_source: 'déclaré' })
@@ -270,6 +294,31 @@ describe('ADRG142 — prix fournisseurs selon le droit', () => {
     const lire = await ouvrirAvec(['stock_voir', 'stock_modifier', 'prix_achat_voir'])
     await waitFor(() => expect(lire).toHaveBeenCalled())
     lire.mockRestore()
+  })
+})
+
+describe('B22 — sans le droit des prix d’achat', () => {
+  it('ni champ ni envoi du prix d’achat, une phrase simple, et la TVA servie s’affiche', async () => {
+    const produit = { ...BATTERIE, tva: '20.00' }
+    delete produit.prix_achat
+    render(<ProduitForm produit={produit} onClose={() => {}} onSaved={() => {}} />, {
+      wrapper: ({ children }) => (
+        <Provider store={configureStore({ reducer: {
+          auth: (s = { role: 'responsable', permissions: ['stock_voir', 'stock_modifier'] }) => s,
+          stock: (s = { categories: [], fournisseurs: [], produits: [] }) => s,
+        } })}>
+          <MemoryRouter><ThemeProvider>{children}</ThemeProvider></MemoryRouter>
+        </Provider>
+      ),
+    })
+    await screen.findByText('Données maîtres')
+    expect(screen.queryByLabelText(/Prix d'achat HT/)).toBeNull()
+    expect(screen.getByText('Le prix de vente se change avec le droit des prix du catalogue')).toBeTruthy()
+    expect(document.getElementById('pf-tva').value).toBe('20')
+    enregistrer()
+    await waitFor(() => expect(espionsStock.updateProduitApi).toHaveBeenCalled())
+    expect(dernierPatch()).not.toHaveProperty('prix_achat')
+    expect(dernierPatch().tva).toBe(20)
   })
 })
 

@@ -146,6 +146,18 @@ describe('Stock L5 — cinq vues et « Plus »', () => {
     ['Paiements', 'responsable', ['stock_voir'], null],
     ['Paiements', 'responsable', ['prix_achat_voir'], '/stock/paiements-fournisseur'],
     ['Paiements', 'responsable', ['achats_payer'], '/stock/paiements-fournisseur'],
+    ['Casiers', 'responsable', ['stock_voir'], null],
+    ['Casiers', 'responsable', ['intervention_gerer'], '/stock/entrepot/casiers'],
+    ['Casiers', 'responsable', [], '/stock/entrepot/casiers'],
+    ['Poste de scan', 'responsable', ['stock_voir'], null],
+    ['Poste de scan', 'responsable', ['stock_mouvement'], '/stock/entrepot/scanner'],
+    ['Poste de scan', 'responsable', [], '/stock/entrepot/scanner'],
+    ['Réglages des achats', 'responsable', ['ventes_voir'], null],
+    ['Réglages des achats', 'responsable', ['achats_payer'], '/parametres/achats'],
+    ['Réglages des achats', 'normal', ['stock_voir'], null],
+    ['Fiches techniques', 'responsable', ['stock_voir'], null],
+    ['Remplacer un article', 'responsable', [], null],
+    ['Remplacer un article', 'admin', ['stock_voir'], '/parametres?onglet=donnees'],
   ])('« Plus » suit la garde du serveur : %s pour %s %j', (nom, role, droits, vers) => {
     const ligne = groupesOuverts(config, pour(role, droits)).flatMap((g) => g.lignes).find((l) => l.nom === nom)
     expect(ligne?.vers ?? null).toBe(vers)

@@ -5,14 +5,14 @@ import Icone from '../../dessin/Icone'
 import Vignette from '../../dessin/Vignette'
 import { MOTS, compte, libre, quantite } from '../../commun/mots'
 import { Compteur, Nombre } from '../../commun/Pieces'
-import { montant, phraseBesoin, phraseDelai, phrasePonctualite, prixDe, quantiteNommee, raison } from './donnees'
+import { montant, phraseBesoin, phraseDelai, phrasePonctualite, prixDe, quantiteNommee, raison, sansReponse, uniteDite } from './donnees'
 
 const long = (v) => (Math.abs(toNumber(v) ?? 0) >= 1000 ? 'oui' : undefined)
 
 /* Stock L5 — Achats : la carte d'un fournisseur à commander. La quantité tapée n'est jamais arrondie ni refusée. */
 function Ligne({ article, q, prix, chantiers, onQuantite, voitPrix, deja, demandee, misChez }) {
   const phrase = phraseBesoin(article)
-  const u = article.unite && article.unite !== 'u' ? article.unite : ''
+  const u = uniteDite(article.unite)
   const n = toNumber(q) ?? 0
   /* Ce que le serveur demande encore en plus du brouillon. */
   const manque = toNumber(article.quantite) ?? 0
@@ -20,7 +20,7 @@ function Ligne({ article, q, prix, chantiers, onQuantite, voitPrix, deja, demand
     <li className="st-achats__ligne" data-nulle={n === 0 ? 'oui' : undefined}>
       <span className="st-achats__vig"><Vignette produit={{ nom: article.nom }} /></span>
       <Link className="st-achats__nom" to={`/stock/produits/${article.produit_id}`}>
-        <strong>{article.nom}</strong>
+        <strong title={article.nom}>{article.nom}</strong>
         {phrase && (
           <span data-urgent={phrase.urgent ? 'oui' : undefined}>
             {phrase.urgent && <Icone nom="alerte" taille={14} trait={2} />}
@@ -36,7 +36,7 @@ function Ligne({ article, q, prix, chantiers, onQuantite, voitPrix, deja, demand
       <span aria-hidden="true" />
       <span className="st-achats__saisie" data-long={long(q)}>
         <Compteur valeur={q} onChange={(v) => onQuantite(article.produit_id, v)} libelle={`Quantité à commander : ${article.nom}`} unite={u} />
-        {voitPrix && <small>{prix === null ? 'prix à demander' : `${quantite(n)} × ${montant(prix)} = ${montant(n * prix)} DH`}</small>}
+        {voitPrix && <small>{prix === null ? 'prix à renseigner' : `${quantite(n)} × ${montant(prix)} = ${montant(n * prix)} DH`}</small>}
         {misChez && <small className="st-achats__mis">{quantite(misChez.q, u)} demandés, mis chez {misChez.nom}</small>}
         {deja !== undefined && (demandee === undefined
           ? manque > 0 && n === deja
@@ -60,7 +60,7 @@ function Ligne({ article, q, prix, chantiers, onQuantite, voitPrix, deja, demand
   )
 }
 
-export default function APreparer({ groupe, quantites, onQuantite, details, voitPrix, principal, commander, auj, prixBrouillon, deja, demandees, misChez, onRelire, onGarder }) {
+export default function APreparer({ groupe, quantites, onQuantite, details, voitPrix, principal, commander, auj, prixBrouillon, deja, demandees, misChez, onRelire, onGarder, onRelu }) {
   const [etat, setEtat] = useState(null)
   const verrou = useRef(false)
   const id = groupe.fournisseur_id
@@ -73,7 +73,9 @@ export default function APreparer({ groupe, quantites, onQuantite, details, voit
   const contact = groupe.contact
   const sansContact = contact && !contact.email && !contact.telephone
   const dejaBrouillon = groupe.articles.filter((a) => toNumber(a.en_brouillon) > 0)
-  const resume = retenues.map((l) => quantiteNommee(l.q, l.article, true)).join(', ')
+  /* Le bouton doré : une seule ligne se dit en entier ; trop long pour un bouton, on compte les articles. */
+  const enEntier = retenues.map((l) => quantiteNommee(l.q, l.article, retenues.length > 1)).join(', ')
+  const resume = enEntier.length > 60 ? compte(retenues.length, 'article') : enEntier
 
   /* Le brouillon gardé vaut pour CE contenu : une quantité changée rouvre le bouton. */
   const contenu = retenues.map((l) => `${l.article.produit_id}:${l.q}`).join()
@@ -82,7 +84,12 @@ export default function APreparer({ groupe, quantites, onQuantite, details, voit
     if (verrou.current) return
     verrou.current = true
     setEtat({ encours: true })
-    try { await onGarder(retenues); setEtat({ contenu }) } catch (e) { setEtat({ erreur: raison(e) }) }
+    try { await onGarder(retenues); setEtat({ contenu }) } catch (e) {
+      /* Réponse perdue : on ne sait pas, la liste des bons se relit. */
+      const perdue = !e.phrase && sansReponse(e)
+      setEtat(perdue ? { perdue } : { erreur: raison(e) })
+      if (perdue) onRelu()
+    }
     verrou.current = false
   }
 
@@ -110,15 +117,20 @@ export default function APreparer({ groupe, quantites, onQuantite, details, voit
       {voitPrix && (
         <p className="st-achats__total">
           <span>Total</span>
-          {chiffrable ? <strong>{montant(total)} <small>DH</small></strong> : <span>prix à demander</span>}
+          {chiffrable ? <strong>{montant(total)} <small>DH</small></strong> : <span>prix à renseigner</span>}
         </p>
       )}
       {sansContact && <p className="st-achats__avis">Ni courriel ni téléphone pour ce fournisseur.</p>}
       {dejaBrouillon.length > 0 && <p className="st-achats__avis">{compte(dejaBrouillon.length, 'article')} déjà dans un brouillon.</p>}
+      {etat?.perdue && <p className="st-achats__avis" data-ton="manque" role="alert">La réponse s&apos;est perdue en route. On ne sait pas s&apos;il est gardé : les brouillons se relisent.</p>}
       {etat?.erreur && <p className="st-achats__avis" data-ton="manque" role="alert">Brouillon pas gardé : {etat.erreur}</p>}
       <span className="st-achats__ressort" />
       {commander && (id == null
-        ? <Link className="st-bouton st-bouton--contour st-achats__garder" to={`/stock/produits/${groupe.articles[0].produit_id}`}>Choisir un fournisseur</Link>
+        ? (
+          <div className="st-achats__gestes">
+            <Link className="st-bouton st-bouton--contour st-achats__garder" to={`/stock/produits/${groupe.articles[0].produit_id}`}>Choisir un fournisseur</Link>
+          </div>
+        )
         : (
           <div className="st-achats__gestes">
             <button type="button" className={`st-bouton st-achats__envoyer ${principal ? 'st-bouton--or' : 'st-achats__second'}`}

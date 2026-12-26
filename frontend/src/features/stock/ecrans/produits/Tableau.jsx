@@ -3,7 +3,7 @@ import Icone from '../../dessin/Icone'
 import Vignette from '../../dessin/Vignette'
 import { EtatArticle, EtatLecture } from '../../commun/Pieces'
 import { libre, quantite, uniteDe } from '../../commun/mots'
-import { etatDe, nombre, ou } from './regles'
+import { TRI_PAR_URGENCE, etatDe, nombre, ou } from './regles'
 
 const COLONNES = [
   { cle: 'article', libelle: 'Article', tri: 'nom' },
@@ -12,7 +12,8 @@ const COLONNES = [
   { cle: 'promis', libelle: 'Promis' },
   { cle: 'dispo', libelle: 'Disponible', tri: 'disponible', lot: true },
   { cle: 'route', libelle: 'En route' },
-  { cle: 'etat', libelle: 'État', tri: '', lot: true },
+  // « État » rend le tri par urgence, seulement quand le serveur le sert.
+  { cle: 'etat', libelle: 'État', tri: TRI_PAR_URGENCE ? '' : undefined, lot: true },
 ]
 
 /* En-tête : un bouton seulement quand le serveur sait trier la colonne (`lot` : avec les états servis). */
@@ -76,7 +77,7 @@ export default function Tableau({ liste, choisi, choisir, coches, cocher, cocher
         <div role="row" className="pr-tete">
           <label className="pr-case"><input type="checkbox" aria-label="Cocher tous les articles" checked={tout} onChange={() => cocherTout(!tout)} /></label>
           <div className="pr-col pr-col--vignette" />
-          {COLONNES.map((c) => <EnTete key={c.cle} colonne={c} ordre={ordre} trier={trier} avecEtats={avecEtats} />)}
+          {COLONNES.map((c) => <EnTete key={c.cle} colonne={c} ordre={ordre || (TRI_PAR_URGENCE ? '' : 'nom')} trier={trier} avecEtats={avecEtats} />)}
         </div>
         <EtatLecture chargement={liste.chargement} erreur={liste.lignes.length ? null : liste.erreur} relire={liste.relire}
           vide={liste.lignes.length ? null : filtree ? 'Aucun article pour ce filtre.' : "Aucun article pour l'instant."} />
@@ -94,7 +95,7 @@ export default function Tableau({ liste, choisi, choisir, coches, cocher, cocher
           {liste.total === null ? <span /> : (
             <span><strong>{quantite(liste.total)} article{liste.total > 1 ? 's' : ''}</strong>{liste.lignes.length < liste.total ? ', la liste continue en descendant' : ''}</span>
           )}
-          {avecEtats && !ordre ? <span className="pr-pied__tri">Triés : le plus urgent en haut</span> : null}
+          {avecEtats && !ordre ? <span className="pr-pied__tri">Triés : {TRI_PAR_URGENCE ? 'le plus urgent en haut' : 'par nom'}</span> : null}
         </div>
       )}
     </section>

@@ -18,6 +18,7 @@ import Menu from './produits/Menu'
 import Panneau from './produits/Panneau'
 import Tableau from './produits/Tableau'
 import useListe from './produits/useListe'
+import { TRI_PAR_URGENCE } from './produits/regles'
 
 const PASTILLES = [
   { etat: 'a_commander', libelle: 'À commander', point: 'manque' },
@@ -51,7 +52,7 @@ function Ecran() {
   const [message, setMessage] = useState(null)
 
   const params = useMemo(() => ({
-    ...(etat ? { etat } : {}), ...(famille ? { categorie: famille.id } : {}), ...(ordre ? { ordering: ordre } : {}),
+    ...(etat ? { etat } : {}), ...(famille ? { categorie: famille.id } : {}), ...(ordre ? { ordering: ordre } : TRI_PAR_URGENCE ? { ordering: 'urgence' } : {}),
     ...(lieuChoisi ? { emplacement: lieuChoisi.id } : {}),
   }), [etat, famille, ordre, lieuChoisi])
   const liste = useListe(params)
@@ -183,7 +184,7 @@ function Ecran() {
       ) : null}
       <div className="pr-corps">
         <Tableau liste={liste} choisi={choisi?.id} choisir={setChoix} coches={coches} cocher={cocher} cocherTout={cocherTout} camionnettes={camionnettes}
-          ordre={ordre} trier={setOrdre} serre={serre} filtree={Object.keys(params).length > 0} pied={barre} />
+          ordre={ordre} trier={setOrdre} serre={serre} filtree={Object.keys(params).some((cle) => cle !== 'ordering')} pied={barre} />
         {choisi ? <Panneau p={choisi} camionnettes={camionnettes} droits={droits} or={!orBarre} /> : <aside className="pr-panneau pr-panneau--vide" />}
       </div>
       {nouveau ? <ProduitForm onClose={() => setNouveau(false)} onSaved={() => { liste.relire(); compteurs.relire() }} /> : null}

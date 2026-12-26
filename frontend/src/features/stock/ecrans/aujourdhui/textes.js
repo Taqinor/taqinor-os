@@ -72,3 +72,20 @@ export function ranger({ en_retard: retards, livraisons, a_charger: charger, a_r
     jour: (iso, options) => jour(iso, { auj, ...options }),
   }
 }
+
+/* `null` = le serveur refuse la section à ce compte (sauf panne, dite à part). Le nom commun quand tout le
+   groupe est refusé, sinon le nom de la seule section refusée. « À commander » le dit dans sa propre carte. */
+const GROUPES = [
+  ['Achats', [['en_retard', 'Commandes en retard'], ['livraisons', 'Livraisons attendues']]],
+  ['Chargements', [['a_charger', 'Chargements'], ['a_rendre', 'Retours de chantier']]],
+  ['Comptages', [['comptages', 'Comptages']]],
+  ['Points à vérifier', [['a_verifier', 'Points à vérifier']]],
+]
+
+export function interdits(donnees) {
+  const refusee = ([cle]) => donnees[cle] === null && !donnees.sections_en_erreur?.includes(cle)
+  return GROUPES.flatMap(([nom, sections]) => {
+    const refusees = sections.filter(refusee)
+    return refusees.length === sections.length ? [nom] : refusees.map(([, seul]) => seul)
+  })
+}

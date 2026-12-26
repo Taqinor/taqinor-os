@@ -12,11 +12,13 @@ export const montant = (n) => formatNumber(n, { decimals: Number.isInteger(n) ? 
    quand il est un nom de genre connu ; sinon « n × nom ». */
 const GENRES = { panneau: 'panneaux', onduleur: 'onduleurs', batterie: 'batteries', coffret: 'coffrets', crochet: 'crochets', pompe: 'pompes', variateur: 'variateurs', rail: 'rails', connecteur: 'connecteurs', cable: 'câbles' }
 const motDe = (genre, n) => (n >= 2 ? GENRES[genre] : genre === 'cable' ? 'câble' : genre)
+/* « unité », « pièce » : on compte des articles, ce n'est pas une unité à écrire. */
+export const uniteDite = (u) => (u && quantite(1, u) !== '1' ? u : '')
 
 export function quantiteNommee(n, article, court = false) {
   const nom = article.nom_court || article.nom || article.produit_nom || article.designation || ''
   const genre = genreArticle({ nom })
-  if (article.unite && article.unite !== 'u') return `${quantite(n, article.unite)} de ${court && GENRES[genre] ? motDe(genre, 1) : nom.charAt(0).toLowerCase() + nom.slice(1)}`
+  if (uniteDite(article.unite)) return `${quantite(n, article.unite)} de ${court && GENRES[genre] ? motDe(genre, 1) : nom.charAt(0).toLowerCase() + nom.slice(1)}`
   const [premier, ...reste] = nom.split(' ')
   if (!GENRES[genre] || premier.toLowerCase() !== motDe(genre, 1)) return `${quantite(n)} × ${nom}`
   return court ? `${quantite(n)} ${motDe(genre, n)}` : [quantite(n), motDe(genre, n), ...reste].join(' ')
@@ -28,7 +30,7 @@ export function phraseBesoin(a) {
   const dispo = toNumber(a.disponible)
   const demande = toNumber(a.quantite)
   if (dispo === null || demande === null) return null
-  const u = a.unite && a.unite !== 'u' ? a.unite : ''
+  const u = uniteDite(a.unite)
   const couvert = (toNumber(a.en_route) ?? 0) + (toNumber(a.en_brouillon) ?? 0)
   const manque = 2 * (toNumber(a.seuil) ?? 0) - dispo - couvert
   /* Un article au conditionnement : le serveur arrondit au-dessus de ce qui manque. */
@@ -41,7 +43,7 @@ export function phraseBesoin(a) {
   return { avant: `on vise ${quantite(demande + dispo + couvert, u)}, `, fort: `il en reste ${quantite(dispo, u)}` }
 }
 
-/** Le tarif de CE fournisseur, sinon le prix d'achat de la fiche, sinon rien (« prix à demander »). */
+/** Le tarif de CE fournisseur, sinon le prix d'achat de la fiche, sinon rien (« prix à renseigner »). */
 export function prixDe(article, fournisseurId, details) {
   const tarif = (details?.tarifs?.[article.produit_id] ?? []).find((t) => t.fournisseur === fournisseurId)
   const prix = toNumber(tarif?.prix_achat) ?? toNumber(details?.fiches?.[article.produit_id]?.prix_achat)
@@ -85,6 +87,9 @@ export const jourEntier = (iso) => jour(iso, { relatif: false, auj: `${iso.slice
 
 export const resteDe = (ligne) => toNumber(ligne.quantite_restante) ?? toNumber(ligne.quantite) ?? 0
 export const nomDe = (ligne) => ligne.produit_nom || ligne.designation || 'article sans nom'
+
+/* Pas de réponse de l'application (réseau coupé, passerelle muette) : on ne sait pas si c'est parti. */
+export const sansReponse = (e) => !e?.response || (e.response.status >= 500 && typeof e.response.data?.detail !== 'string')
 
 /** Pourquoi un geste n'a pas abouti, en une phrase. */
 export function raison(e) {
