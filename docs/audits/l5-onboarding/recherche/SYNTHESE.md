@@ -1,6 +1,6 @@
 # Synthèse de la recherche « Prise en main »
 
-Écrite le 26/12/2026 à partir des registres `R1/` (12) et `R2/` (7 ; `R3/` était encore vide), des contre-vérifications `verif/V1` et `verif/V2` et de `conception.md`.
+Écrite le 26/12/2026 à partir des registres `R1/` (12) et `R2/` (7), des contre-vérifications `verif/V1` et `verif/V2` et de `conception.md`.
 Quand une contre-vérification contredit un registre, c'est elle qui l'emporte.
 
 **Comment lire les identifiants.** Un identifiant sans préfixe porte déjà la lettre de son registre (A062, C-103, Q-137, RI040). Quand deux registres utilisent le même
@@ -33,6 +33,10 @@ done | awk '{t+=$1; print} END{print t, "TOTAL"}'
 | | | | | U, aide au bon moment | 172 |
 
 **Tour 1 : 1 839. Tour 2 : 1 298. Total : 3 137 lignes.**
+
+Un premier registre du tour 3 (`R3/V-validation-referent.md`, 118 lignes) est arrivé pendant l'écriture, à 01 h 58 UTC. Il n'est pas dans ce total. Ses motifs et une
+vingtaine de ses lignes ont été lus ; ils servent seulement aux points sur le référent, en 4.3 et en section 6. Ses études sont lues en résumé et viennent
+surtout du monde médical. Personne ne l'a contre-vérifié.
 
 On peut donc dire « environ trois mille extraits », avec trois réserves :
 - **Des doublons.** 110 textes reviennent dans plusieurs lignes (mêmes 60 premiers caractères), soit 136 lignes en trop. Il reste environ 3 000 lignes distinctes. M et E,
@@ -192,7 +196,9 @@ lignes GitHub du registre H et les 40 avis Trustpilot du registre I (I119 à I15
 1. **Écrire le contenu prend beaucoup de temps : il faut le livrer déjà fait.** MOYEN. G001, G002, G003, G014.
 2. **Donner un parcours par rôle, avec des exceptions possibles à la main.** MOYEN. G020, G027, G030, G032, RI015.
 3. **Voir d'un coup d'œil où en est chacun, avec un chiffre juste.** MOYEN. G042, G045, I065 ; G049 et G050 décrivent des pourcentages trompeurs.
-4. **Pouvoir attester qu'une personne sait faire le geste en vrai.** FAIBLE (un avis et une consultante). G051, K077.
+4. **Pouvoir attester qu'une personne sait faire le geste en vrai, après l'avoir vue faire.** FAIBLE comme demande (un avis et une consultante : G051, K077). Les études
+   du registre V mettent surtout en garde : une case cochée ne prouve pas que la chose est faite (V048, V050, V052), avoir observé change le verdict dans 44 % des
+   cas (V019), et des référents valident par indulgence ou par manque de temps (V006, V008, V010).
 5. **Un ajout au parcours ne doit pas annuler ce qui est acquis.** MOYEN. G073, G074, G079, N:N22, N:N23.
 6. **Prévenir seulement les personnes concernées quand un contenu change.** FAIBLE. G075, A053.
 7. **Des rappels utiles, jamais en rafale.** MOYEN. Pour : G064. Contre : G069, J190. L, mesure C4 : 47 % des avis qui parlent de notifications sont à une ou deux
@@ -205,8 +211,7 @@ lignes GitHub du registre H et les 40 avis Trustpilot du registre I (I119 à I15
 
 ### 4.4 Faire évoluer le parcours avec le produit
 
-Les lignes du registre H tirées de GitHub n'ont été relues qu'à travers un outil qui résume (section 1). Celles du registre N
-viennent du code source, lu directement par leur auteur, mais personne ne les a contre-vérifiées.
+Les lignes du registre H tirées de GitHub n'ont été relues qu'à travers un outil qui résume (section 1). Celles du registre N viennent du code source, lu directement par leur auteur, mais personne ne les a contre-vérifiées.
 
 1. **La panne à craindre est la visite qui pointe un élément disparu.** Elle est rapportée plusieurs fois (H27, H29, H31, H37, G084) ; sa fréquence n'est pas mesurée.
    MOYEN.
@@ -297,7 +302,7 @@ constat.
 **Registre I.**
 - Les motifs 2, 5, 7 à 12 et 21 s'appuient sur des lignes que personne n'a pu ouvrir. Ils ne tiennent que par leurs autres preuves ; « de 6 % vers 100 % » n'est pas
   vérifié et ne doit pas être répété.
-- Motif 21 : dire « WhatsApp est un canal familier », rien de plus. Le suivi par le responsable tient à I065.
+- Motif 21 : dire « WhatsApp est un canal familier, un avis le trouve plus commode » (I072), rien de plus. Le suivi par le responsable tient à I065.
 - I153 : l'auteur est faux. I155 : la phrase est coupée et critique un ancien fournisseur.
 
 **Registre J.** Motif 14 : J199 (un client jamais rappelé) et J200 (la mise en service d'un client) ne parlent pas d'un nouvel employé. Le motif tient sans eux.
@@ -350,7 +355,8 @@ constat.
 - **Des chiffres solides sur l'accueil des employés** : ils sont lus en résumé, dans d'autres métiers et d'autres pays.
 - **Une entreprise d'une dizaine de personnes.** Les avis de dirigeants viennent surtout de sociétés plus grandes.
 - **Une fiche d'exemple dans un logiciel commercial** : l'idée est cohérente avec les études d'entraînement (E:R01, U145), mais aucun essai lu ne l'a testée telle quelle.
-- **La validation par un référent** : elle tient à un avis et à une consultante (G051, K077).
+- **L'effet de la validation par un référent** : aucune étude lue ne compare « avec » et « sans » (registre V, contre-preuves). La demande elle-même tient à un avis et à
+  une consultante (G051, K077).
 - **Le filtre par rôle** : une seule étude le mesure, dans un ERP, et le résumé lu ne dit pas sur combien de personnes (E:R47).
 - **Qui écrit les avis.** Le registre R ne connaît le métier que de 95 auteurs sur 466.
 - **Des documentations officielles non lues** (Salesforce, HubSpot, Connecteam, Jobber, ServiceTitan) : accès refusé.
@@ -367,11 +373,12 @@ constat.
 | 6. Le premier accès d'abord | **À NUANCER** | La règle tient (L033, L034, RI055, RI060, J137) ; le « 71 % » compte toutes les connexions, et L036 est à retirer. |
 | 7. Contenu prêt, oui ou non, exceptions, rien d'annulé | **À NUANCER** | « Rien d'annulé » et « contenu prêt » tiennent (G073, G074, G001, G032) ; le refus de configurer est une déduction. |
 | 8. Chaque nouveauté porte son petit guide | **À NUANCER** | Prouvé pour une refonte (B:P057, RI253, RI257, L070), pas pour chaque nouveauté ; la panne H27 est réelle, sa fréquence inconnue. |
-| 9. Terrain : hors réseau, gros boutons, montrer puis faire, WhatsApp, un nom | **À NUANCER** | Réseau, saisie gardée, boutons et humain tiennent (RI111, RI141, T036, T041, RI040) ; WhatsApp est **NON PORTÉ** par des preuves relues. |
+| 9. Terrain : hors réseau, gros boutons, montrer puis faire, WhatsApp, un nom | **À NUANCER** | Réseau, saisie gardée, boutons et humain tiennent (RI111, RI141, T036, T041, RI040) ; WhatsApp est **à peine porté** : un avis (I072) et 20 enseignants marocains, dont une partie s'y noie (P:N22, P:N23). |
 | 10. Beau : épuré, rapide, lisible, sobre | **TENUE** | L176, T010, T043, T058, J158, T142 ; à corriger : une fenêtre peut prendre 200 à 300 ms (T059), et la couleur est utile pour dire l'état (L190, I046). |
 
-Aucune règle n'est entièrement contredite. Aucune n'est entièrement non portée ; seule la partie « WhatsApp » de la règle 9 l'est.
+Aucune règle n'est entièrement contredite. Aucune n'est non portée ; la partie « WhatsApp » de la règle 9 est la plus faible.
 
 **Sur les décisions déjà prises** : la fiche d'exemple d'abord est cohérente avec les études d'entraînement, à condition qu'elle soit marquée et qu'elle disparaisse sans
 effort (D62, J103). Le texte avec image d'abord se défend (U016, U025, U031), en gardant la porte ouverte à la vidéo courte. Remplacer les cinq accueils actuels par un
-seul répond aux plaintes de répétition (D32, A048). La validation par le référent est raisonnable, mais c'est un choix et non un résultat de recherche.
+seul répond aux plaintes de répétition (D32, A048). La validation par le référent est un choix raisonnable, et non un résultat de recherche : elle
+vaut surtout si le référent a vu faire le geste (V019, V048), si « pas encore » est une réponse normale (V006, V008) et si le nouveau connaît le nom de son référent (V096).
