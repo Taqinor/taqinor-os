@@ -225,7 +225,8 @@ def _consommation_payload(intervention, public=False):
 
     ``public`` — porte du client (page et PDF de son lien) : ce qui est posé, et
     rien d'autre. Le prévu, l'écart et la justification, écrite pour le bureau,
-    ne sortent pas."""
+    ne sortent pas ; une quantité à 0 non plus (rien n'a été posé). Le bureau,
+    lui, garde cette ligne avec sa justification."""
     from core.texte_libre import pour_document
     cons = getattr(intervention, 'consommation', None)
     if cons is None or not cons.valide:
@@ -251,7 +252,7 @@ def _consommation_payload(intervention, public=False):
             else not est_prestation(None, designation=li.designation))]
     if public:
         return [{'designation': _designation_imprimee(li, du_devis=not li.hors_nomenclature),
-                 'quantite_utilisee': dites[id(li)]} for li in servies]
+                 'quantite_utilisee': dites[id(li)]} for li in servies if dites[id(li)]]
     return [
         {
             'designation': _designation_imprimee(li, du_devis=not li.hors_nomenclature),
