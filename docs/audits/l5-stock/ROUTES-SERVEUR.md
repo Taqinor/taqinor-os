@@ -41,8 +41,14 @@ Préfixe : `/api/django/stock/`.
 - Tout geste d'écriture envoie l'en-tête `Idempotency-Key` ; la MÊME clé sert au rejeu d'un envoi gardé sur le téléphone.
 - 409 `code=depassement` : montrer les phrases `lignes[].message`, puis renvoyer le même corps avec `accepter_depassement: true`.
 - `numeros_serie` (`gestes/charger/`, `rendre/`, `sortir/`) : un numéro inconnu du registre y entre (article, statut,
-  lieu, chantier), un numéro connu est mis à jour ; posé sur un autre chantier ou reparti chez le fournisseur → 409 qui
-  le nomme. Annuler le geste qui l'a inscrit le remet « en stock » au dépôt.
+  lieu, chantier), un numéro connu est mis à jour. 400 : plus de numéros que la quantité, ou un numéro cité deux fois.
+  409 qui le nomme : reparti chez le fournisseur ; posé sur un autre chantier (posé tout court pour un chargement) ;
+  chargement d'un numéro à bord d'une autre camionnette (sauf retour de l'article parti d'elle depuis) ; numéro déjà
+  rendu ; numéro déjà sorti. Annuler le geste qui l'a inscrit le remet « en stock » au dépôt.
+- `gestes/<id>/annuler/` : 409 si un numéro du geste a bougé depuis (autre geste, pose, sortie, retour fournisseur).
+- `series/frise/` : l'état affiché est celui du registre quand il connaît le numéro ; l'équipement d'un relevé annulé
+  ne compte pas. Hors `stock_magasin`, `chantier` vaut `null` (et la ligne disparaît d'`attendus`) pour les chantiers
+  des autres ; sans droit d'achat non plus, `reception.fournisseur_nom` vaut `null`.
 - 409 `code=chantier_requis` (`gestes/rendre/` sans `installation`) : montrer `chantiers`, puis renvoyer le même corps avec `installation`.
 - Une section interdite vaut `null` : dire la phrase du plan, jamais un zéro ni une carte vide.
 - Droits : `stock_magasin` (code neuf ; Magasinier, Technicien responsable, Responsable, Administrateur, Directeur). Le Technicien ne l'a pas :
