@@ -5,6 +5,7 @@ import Vignette from '../../dessin/Vignette'
 import { todayLocalIso } from '../../../../lib/dateLocale'
 import { compte, majuscule, nomCourt, pluriel } from '../../commun/mots'
 import { dateComplete, dateDite, dureeGarantie, garantieAppareil, nomChantier, phraseEtat, pourquoiParc } from './donnees'
+import { etapesFrise } from './frise'
 
 /* La grande carte nuit : le dessin, le numéro, l'état. */
 export function Heros({ fiche }) {
@@ -25,8 +26,8 @@ export function Heros({ fiche }) {
 
 const joursDepuis = (iso) => Math.round((Date.parse(todayLocalIso()) - Date.parse(iso.slice(0, 10))) / 86400000)
 
-/* « Sa vie » : seulement les étapes que les routes servent. */
-function etapes(fiche) {
+/* Sans la frise (route en panne) : la réception et la pose, lues ailleurs. */
+function etapesLues(fiche) {
   const liste = []
   const r = fiche.reception
   const u = fiche.unite
@@ -46,10 +47,17 @@ function etapes(fiche) {
       lien: u.appareil.installation ? [`/chantiers?id=${u.appareil.installation}`, 'Ouvrir le chantier'] : null,
     })
   }
+  return liste
+}
+
+/* « Sa vie » : seulement les étapes que les routes servent, puis aujourd'hui. */
+function etapes(fiche) {
+  const liste = fiche.frise ? etapesFrise(fiche.frise, { commande: fiche.commande }) : etapesLues(fiche)
+  const u = fiche.unite
   const nb = fiche.reclamations?.length
   const suite = nb === 0 ? 'aucune réclamation' : nb ? compte(nb, 'réclamation') : null
   const { etat, mot } = phraseEtat(fiche)
-  const jours = etat === 'pose' && u.appareil?.date_pose ? joursDepuis(u.appareil.date_pose) : null
+  const jours = etat !== 'pose' ? null : fiche.frise?.jours_depuis_la_pose ?? (u.appareil?.date_pose ? joursDepuis(u.appareil.date_pose) : null)
   liste.push({
     cle: 'auj', point: true, titre: `Aujourd'hui : ${[mot.toLowerCase(), suite].filter(Boolean).join(', ')}`,
     detail: jours != null ? `${compte(jours, 'jour')} après la pose` : '',
@@ -62,10 +70,10 @@ export function SaVie({ fiche, children }) {
     <section className="st-num__vie st-num__carte">
       <h2>Sa vie</h2>
       {fiche.parc !== 'lu' ? <p className="st-num__note">{pourquoiParc(fiche.parc)} La pose et les réclamations ne sont pas connues.</p> : null}
-      {!fiche.reception && fiche.unite.appareil ? <p className="st-num__note">Réception inconnue : posé avant le suivi des numéros.</p> : null}
+      {(fiche.frise ? !fiche.frise.reception_connue : !fiche.reception) && fiche.unite.appareil ? <p className="st-num__note">Réception inconnue : posé avant le suivi des numéros.</p> : null}
       <ol>
         {etapes(fiche).map((e) => (
-          <li key={e.cle} data-etape={e.cle}>
+          <li key={e.cle} data-etape={e.etape ?? e.cle}>
             <span className="st-num__jalon" data-point={e.point || undefined}>{e.point ? <i /> : <Icone nom={e.icone} taille={20} />}</span>
             <span><strong>{e.titre}</strong><span>{e.detail}</span></span>
             {e.lien ? <Link to={e.lien[0]}>{e.lien[1]}<Icone nom="droite" taille={16} /></Link> : null}

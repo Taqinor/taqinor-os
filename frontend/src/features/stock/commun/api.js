@@ -36,6 +36,7 @@ export const lectures = {
   aVerifier: (params) => lire(`${S}/a-verifier/`, params),
   lieux: () => lire(`${S}/lieux/`).then((d) => d.lieux),
   series: (params) => lire(`${I}/series-entrepot/`, params),
+  frise: (params) => lire(`${S}/series/frise/`, params),
   comptages: (params) => lire(`${I}/sessions-comptage/`, params),
   comptage: (id) => lire(`${I}/sessions-comptage/${id}/`),
 }

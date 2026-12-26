@@ -1,10 +1,12 @@
 import api from '../../../../api/axios'
 import { lectures } from '../../commun/api'
-import { jour, lieu, majuscule, nomCourt } from '../../commun/mots'
+import { lieu, majuscule, nomCourt } from '../../commun/mots'
+import { dateComplete, dateDite } from './dates'
+import { phraseFrise } from './frise'
 
-/* Stock L5 — la vie d'un numéro de série, lue sur les routes existantes (la frise du serveur n'est pas écrite) :
-   traçabilité (réception), parc installé (pose, garantie), registre des numéros en entrepôt, réclamations,
-   bilan d'un chantier. Une route qui ne répond pas laisse sa zone absente, jamais un zéro. */
+/* Stock L5 — la vie d'un numéro de série : la frise du serveur (`series/frise/`) pour les étapes, le parc installé
+   (pose, garantie), le registre des numéros en entrepôt, les réclamations, le bilan d'un chantier.
+   Une route qui ne répond pas laisse sa zone absente, jamais un zéro. */
 const muet = { suppressErrorToast: true }
 const lire = (url, params) => api.get(url, { params, ...muet }).then((r) => r.data)
 const ou = (promesse) => promesse.catch(() => null)
@@ -53,10 +55,16 @@ export const pourquoiParc = (etat) => (etat === 'refuse' ? 'Votre compte ne voit
 
 /** Les numéros qui contiennent la saisie. Tout en panne : erreur ; une partie en panne : on le sait. */
 export async function chercherNumero(n) {
-  const [parc, registre] = await Promise.all([lu(lireParc({ search: n })), lu(lireRegistre({ numero_serie: n }))])
-  if (parc.etat !== 'lu' && registre.etat !== 'lu') throw new Error('numero')
+  const [parc, registre, frise] = await Promise.all([
+    lu(lireParc({ search: n })), lu(lireRegistre({ numero_serie: n })), ou(lectures.frise({ numero: n })),
+  ])
   const contient = (u) => String(u.serie).toLowerCase().includes(n.toLowerCase())
-  const trouves = fusionner(lignes(parc.d), lignes(registre.d)).filter(contient)
+  const connus = fusionner(lignes(parc.d), lignes(registre.d)).filter(contient)
+  // Un numéro que seule la frise connaît n'est pas « hors registre ».
+  const vus = new Set(connus.map(cleDe))
+  const servis = (frise?.appareils ?? []).map((a) => ({ produit: a.produit_id, serie: a.numero_serie, nom: a.nom })).filter((u) => !vus.has(cleDe(u)))
+  const trouves = [...connus, ...servis]
+  if (parc.etat !== 'lu' && registre.etat !== 'lu' && !trouves.length) throw new Error('numero')
   const coupe = [parc, registre].some((r) => r.d && !complet(r.d))
   // Seul le registre filtre sur le numéro seul : son compte est un plancher sûr.
   return { exacts: trouves.filter((u) => meme(u.serie, n)), trouves, coupe, auMoins: Math.max(trouves.length, registre.d?.count ?? 0), parc: parc.etat }
@@ -66,31 +74,34 @@ const lireBilan = (id) => ou(lectures.bilan(id))
 
 /** Tout ce que les routes savent d'un appareil et de son article. */
 export async function lireFiche(choisi) {
-  const [produit, chaine, registre, parc] = await Promise.all([
+  const [produit, chaine, registre, parc, servie] = await Promise.all([
     ou(lectures.produit(choisi.produit)),
     ou(lire('/stock/produits/tracabilite/', { serie: choisi.serie })),
     ou(lireRegistre({ produit: choisi.produit })),
     lu(lireParc({ produit: choisi.produit })),
+    ou(lectures.frise({ numero: choisi.serie, produit: choisi.produit })),
   ])
+  const frise = meme(servie?.appareil?.numero_serie, choisi.serie) ? servie.appareil : null
   const unites = fusionner(lignes(parc.d), lignes(registre))
   const unite = unites.find((u) => cleDe(u) === cleDe(choisi)) ?? choisi
   const appareil = unite.appareil ?? null
   const chantierId = appareil?.installation ?? unite.registre?.installation ?? null
   const aLire = [...new Set([chantierId, ...unites.filter((u) => etatDe(u) === 'promis').map((u) => u.registre.installation)].filter(Boolean))]
   const reception = chaine?.amont?.find((a) => a.produit_id == null || a.produit_id === choisi.produit) ?? null
+  const reference = frise?.frise.find((e) => e.etape === 'recu')?.reception?.reference ?? reception?.reception_reference
   const [bilans, reclamations, duChantier, receptions] = await Promise.all([
     Promise.all(aLire.map(lireBilan)),
     appareil ? ou(lire(RECLAMATIONS, { equipement: appareil.id })) : null,
     appareil?.installation ? ou(lireParc({ installation: appareil.installation })) : null,
-    reception?.reception_reference ? ou(lire('/stock/receptions-fournisseur/', { search: reception.reception_reference })) : null,
+    reference ? ou(lire('/stock/receptions-fournisseur/', { search: reference })) : null,
   ])
   const chantiers = Object.fromEntries(aLire.map((id, i) => [id, bilans[i]?.installation ?? null]))
   const releves = lignes(duChantier)
-  const recu = lignes(receptions)?.find((r) => r.reference === reception?.reception_reference)
+  const recu = lignes(receptions)?.find((r) => r.reference === reference)
   // « Aucune réclamation » n'est dit que si on le sait : parc lu, et pas un appareil sorti qu'on ne voit pas.
   const sansAppareil = parc.etat === 'lu' && unite.registre?.statut !== 'sorti' ? [] : null
   return {
-    produit, unite, unites, chantiers, chantierId, reception, parc: parc.etat,
+    produit, unite, unites, chantiers, chantierId, reception, frise, parc: parc.etat,
     complet: complet(registre) && complet(parc.d),
     posesSurs: parc.etat === 'lu' && !unites.some((u) => !u.appareil && u.registre?.statut === 'sorti'),
     commande: recu?.bon_commande ?? null,
@@ -122,10 +133,7 @@ export const nomChantier = (fiche, u) => fiche.chantiers[u.appareil?.installatio
 /** « Dépôt, allée B » : le lieu du registre, puis son casier quand il est servi. */
 export const place = (u) => [lieu(u.registre?.emplacement_nom), u.registre?.bin_code].filter(Boolean).join(', ')
 
-/** La date en toutes lettres ; l'année vient du socle quand la date est ancienne. */
-export const dateDite = (iso) => (iso ? jour(iso, { relatif: false }) : null)
-/** La réception se dit avec son année, comme la planche. */
-export const dateComplete = (iso) => (iso ? jour(iso, { relatif: false, auj: '1970-01-01' }) : null)
+export { dateComplete, dateDite }
 
 const MOTS_GARANTIE = { sous_garantie: 'Sous garantie', expire_bientot: 'Expire bientôt', hors_garantie: 'Garantie terminée' }
 /** La garantie servie par l'appareil : `{ mot, fin }`, ou null s'il n'en dit rien (on lit alors l'article). */
@@ -145,6 +153,9 @@ export function dureeGarantie(produit) {
 /* Les mots de l'état : le grand mot de la carte, puis la ligne qui le précise. */
 export function phraseEtat(fiche) {
   const u = fiche.unite
+  // Sans appareil au parc, l'état servi fait foi (« chargé » n'existe que là).
+  const servi = !u.appareil && fiche.frise ? phraseFrise(fiche.frise) : null
+  if (servi) return servi.etat === 'libre' ? { ...servi, detail: place(u) || servi.detail } : servi
   const etat = etatDe(u, fiche.parc)
   const chantier = nomChantier(fiche, u)
   const ville = fiche.chantiers[fiche.chantierId]?.ville
