@@ -996,20 +996,20 @@ describe('Étape Résultats — la simulation part seule (ACAL1987)', () => {
     const nManquants = INCOMPLETE().manquants.length
     const { unmount } = render(
       <MemoryRouter>
-        <RailGuide vertical calepinageId={1} etapeActive="resultats" etats={etats} manque={parcoursServi} onChoisir={() => {}} />
-        <EtapeResultats calepinageId={1} />
+        <RailGuide vertical calepinageId={11} etapeActive="resultats" etats={etats} manque={parcoursServi} onChoisir={() => {}} />
+        <EtapeResultats calepinageId={11} />
       </MemoryRouter>,
     )
     const pastille = () => within(screen.getByTestId('cal-etape-resultats'))
     expect(pastille().queryByText(/à régler/)).toBeNull() // Lot 22 (R81) : la liste n'est pas lue, le rail ne dit rien
     await waitFor(() => expect(pastille().getByText(`${nManquants} à régler`)).toBeInTheDocument())
     // le bouton de calcul publie aussi : démonter l'étape ne retire que la publication de l'étape
-    publierRefus(1, [{ champ: 'a', motif: 'A' }, { champ: 'b', motif: 'B' }, { champ: 'c', motif: 'C' }], 'autre')
+    publierRefus(11, [{ champ: 'a', motif: 'A' }, { champ: 'b', motif: 'B' }, { champ: 'c', motif: 'C' }], 'autre')
     unmount()
     cleanup()
-    render(<MemoryRouter><RailGuide vertical calepinageId={1} etapeActive="resultats" etats={etats} manque={parcoursServi} onChoisir={() => {}} /></MemoryRouter>)
+    render(<MemoryRouter><RailGuide vertical calepinageId={11} etapeActive="resultats" etats={etats} manque={parcoursServi} onChoisir={() => {}} /></MemoryRouter>)
     expect(within(screen.getByTestId('cal-etape-resultats')).getByText('3 à régler')).toBeInTheDocument()
-    publierRefus(1, [], 'autre')
+    publierRefus(11, [], 'autre')
     await waitFor(() => expect(within(screen.getByTestId('cal-etape-resultats')).getByText('5 à régler')).toBeInTheDocument())
   })
 

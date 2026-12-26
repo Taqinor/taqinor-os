@@ -19,7 +19,7 @@ export function phraseChaine(c) {
   const demarrage = c.demarrage_v == null || signe === null
     ? ', démarrage non renseigné'
     : ` ${signe} démarrage ${volts(c.demarrage_v)}`
-  return `Chaîne ${c.chaine_affichee ?? c.chaine} : ${c.nombre_modules} modules — Voc à froid ${volts(c.voc_froid_v)} / ${volts(c.voc_froid_limite_v)}${limite}, Vmp à chaud ${volts(c.vmp_chaud_v)}${demarrage}`
+  return `Chaîne ${c.chaine_affichee ?? c.chaine} : ${c.nombre_modules} ${c.nombre_modules === 1 ? 'module' : 'modules'} — Voc à froid ${volts(c.voc_froid_v)} / ${volts(c.voc_froid_limite_v)}${limite}, Vmp à chaud ${volts(c.vmp_chaud_v)}${demarrage}`
 }
 
 /** Les phrases des seules chaînes `numeros` (affectées dans la session), dans l'ordre du serveur. */

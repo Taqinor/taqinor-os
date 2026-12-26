@@ -1138,7 +1138,7 @@ def _horizon_demande(horizon, masque_dans_la_geometrie):
         if horizon is not None:
             raise EntreeInvalide(
                 "Les trois cas d'horizon sont exclusifs : un profil est "
-                'fourni ET le masque est déclaré déjà porté par la géométrie '
+                'fourni et le masque est déclaré déjà porté par la géométrie '
                 '3D. Il faut choisir — sans quoi le même masque serait '
                 'compté deux fois.', champ='horizon')
         return ({'usehorizon': 0},

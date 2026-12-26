@@ -293,7 +293,7 @@ class _OrdreStatutDerive(filters.OrderingFilter):
                          description="Identifiant du responsable."),
         OpenApiParameter('etiquette', {'type': 'string', 'pattern': _MOTIF_ETIQUETTES},
                          OpenApiParameter.QUERY, required=False,
-                         description="Identifiant(s) d'étiquette, séparés par des virgules (ET logique)."),
+                         description="Identifiant(s) d'étiquette, séparés par des virgules (et logique)."),
     ]),
 )
 class CalepinageViewSet(ParsersParActionMixin, PhotosSiteMixin, ReleveTerrainMixin,
