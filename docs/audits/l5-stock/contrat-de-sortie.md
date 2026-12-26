@@ -59,7 +59,7 @@ En-tête
 
 | # | Question | Recommandation | Réponse |
 |---|---|---|---|
-| D1 | La maquette fait-elle foi pour le module Stock ? | oui, après ses retouches | en attente |
+| D1 | La maquette fait-elle foi pour le module Stock ? | oui, après ses retouches | Reda 26/12 : « Maquette approuvée » (maquette 1, 18 planches, canevas version `1798248659-5a3f`) |
 | D2 | Menu du module : cinq vues (Aujourd'hui, Produits, Achats, Mouvements, Inventaire), le reste sous « Plus » | oui ; rien n'est supprimé | en attente |
 | D3 | Les quatre mots et leur formule : Disponible = En stock − Promis (la quarantaine sort de « En stock ») ; En route = commandes ENVOYÉES seulement, jamais les brouillons | oui, une formule partout | en attente |
 | D4 | Un rôle « Magasinier » (voit tout le stock, reçoit, sort, compte ; aucun prix) | oui : aujourd'hui un compte normal ne voit que Produits et Mouvements | Reda 26/12 : oui, « Rôle Magasinier + technicien limité » |
@@ -76,3 +76,4 @@ En-tête
 - 26/12/2026 — correction de Reda : plusieurs tours de recherche et d'amélioration AVANT la maquette. Périmètre rouvert
   par D9 : la liste des écrans passe de 12 à 18 (`amelioration/A2-DECISIONS.md`) ; K4 se lira « 18 / 18 » quand la
   maquette sera approuvée. D4, D5, D8, D9, D10 répondues.
+- 26/12/2026 — D1 répondue : Reda approuve la maquette 1 (18 planches) comme référence. K4 se lit désormais « 18 / 18 ».

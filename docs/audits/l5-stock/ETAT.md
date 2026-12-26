@@ -32,7 +32,7 @@ technicien limité à son chantier, sans prix ; quatre écrans en plus (Rendre, 
 article à zéro : laisser passer, « à vérifier ».
 
 ## Ce qui n'est PAS fait
-- Reda n'a pas encore approuvé la maquette 1 (D1). Tant que non : aucun code.
+- Reda a APPROUVÉ la maquette 1 le 26/12/2026 (« Maquette approuvée ») : elle fait foi (D1). Aucun code n'est encore écrit.
 - Questions encore ouvertes pour lui : réception conforme en 3 gestes (contrat : 2) ; le retour d'un technicien compte-t-il
   tout de suite et qui contrôle l'état ; le technicien compte-t-il sa camionnette ; « Promis » ou « Réservé ».
 - États « à dessiner plus tard » listés dans chaque plan `A2-ecrans-*.md` (vide, erreur, sans réseau…) ; l'onglet « Plus »
