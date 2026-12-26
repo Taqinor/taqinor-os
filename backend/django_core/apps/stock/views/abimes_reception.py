@@ -1,5 +1,6 @@
 """ASTK291 — photos d'une réception et réclamations des articles abîmés."""
 from django.contrib.contenttypes.models import ContentType
+from django.db import transaction
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema, extend_schema_view
@@ -53,11 +54,15 @@ class PhotosReceptionActionsMixin:
         return self._avec_idempotence(
             request, lambda: self._joindre(request, reception), suffixe=f'photos.{pk}')
 
+    @transaction.atomic
     def _joindre(self, request, reception):
         saisie = valider_corps(PhotoReceptionCorps, request)
+        company = request.user.company
+        # Verrou : une annulation concurrente ne passe pas entre lecture et ajout.
+        reception = ReceptionFournisseur.objects.select_for_update().get(
+            pk=reception.pk, company=company)
         if reception.statut == ReceptionFournisseur.Statut.ANNULE:
             raise ConflitEtat('Réception annulée : aucune photo ne s’y ajoute.')
-        company = request.user.company
         if saisie['genre'] == 'abime':
             if not saisie.get('abime'):
                 raise serializers.ValidationError({'abime': ['Indiquez l’article abîmé.']})
