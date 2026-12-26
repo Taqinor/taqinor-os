@@ -8,7 +8,7 @@ from django.db.models.signals import post_delete, post_save, pre_save
 from django.dispatch import receiver
 from django.utils import timezone
 
-from core.conflit_etat import ConflitEtat
+from core.refus_numero import NumeroPris
 
 from .models_serie_entrepot import SerieEntrepot
 from .selectors_series_relevees import parc_du_numero, releves_du_numero
@@ -47,12 +47,12 @@ def exiger_inchange(company_id, produit_id, numeros, installation_id, lieu_id, a
     for numero, *lu in _series(company_id, produit_id, numeros).values_list(
             'numero_serie', 'statut', 'installation_id', 'emplacement_id'):
         if tuple(lu) != laisse:
-            raise a_bouge(numero)
+            raise a_bouge(produit_id, numero)
 
 
-def a_bouge(numero):
-    return ConflitEtat(f'Le numéro {numero} a bougé depuis ce geste : il ne s’annule plus. '
-                       'Annulez d’abord ce qui l’a suivi.')
+def a_bouge(produit_id, numero):
+    return NumeroPris(f'Le numéro {numero} a bougé depuis ce geste : il ne s’annule plus. '
+                      'Annulez d’abord ce qui l’a suivi.', produit_id, numero)
 
 
 def poser(company_id, produit_id, numero, installation_id):
@@ -84,13 +84,13 @@ def exiger_disponibles(company_id, produit_id, numeros, installation_id, sens, l
     for numero in numeros or []:
         entree = _series(company_id, produit_id, [numero]).select_related('installation').first()
         if entree is not None and entree.statut == Statut.RETOURNE:
-            raise ConflitEtat(f'Le numéro {numero} est reparti chez le fournisseur.')
+            raise NumeroPris(f'Le numéro {numero} est reparti chez le fournisseur.', produit_id, numero)
         if sens == 'retour' and installation_id is None:
             continue
         chantier = _pose_sur(company_id, produit_id, numero, entree)
         if chantier is not None and (sens == 'chargement' or chantier.pk != installation_id):
             ou = f'le chantier {chantier.reference}' if lit is None or lit(chantier) else 'un autre chantier'
-            raise ConflitEtat(f'Le numéro {numero} est déjà posé sur {ou}.')
+            raise NumeroPris(f'Le numéro {numero} est déjà posé sur {ou}.', produit_id, numero)
 
 
 def _pose_sur(company_id, produit_id, numero, entree):

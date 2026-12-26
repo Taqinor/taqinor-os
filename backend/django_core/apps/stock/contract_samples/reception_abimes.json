@@ -231,5 +231,18 @@
         "point_id": 12
       }
     ]
+  },
+  "refus_de_numero": {
+    "pourquoi": "Un refus qui vise un numéro dit `produit` et `numero` à côté de `detail`. Saisi deux fois, ou abîmé en trop : 400 aussi sur le champ (`receptions`, `abimes`, `autres`, `lignes`) ; trop de numéros sur la ligne : 400 ; déjà en stock : 409, à la saisie comme à la confirmation et au trop-reçu gardé. Exception : un brouillon écrit par POST receptions-fournisseur/ avec trop de numéros garde son refus imbriqué, sans ces deux clés.",
+    "trop_de_numeros_400": {
+      "detail": "2 n° de série saisis pour 1 reçu(s) : retirez-en 1.",
+      "produit": 9,
+      "numero": "N2"
+    },
+    "deja_en_stock_409": {
+      "detail": "N° de série N6 déjà en stock (REC-202612-0001) pour Panneau Jinko 710 Wc.",
+      "produit": 9,
+      "numero": "N6"
+    }
   }
 }

@@ -233,5 +233,21 @@
         "results": ["la forme `autres_routes.bilan.reponse_200`, chantiers où il reste à rendre, le plus ancien d’abord"]
       }
     }
+  },
+  "refus_de_numero": {
+    "pourquoi": "Un refus qui vise un numéro (déjà posé, déjà à bord, déjà sorti ou rendu, reparti, a bougé, saisi deux fois, plus de numéros que la quantité) dit `produit` (identifiant) et `numero` à côté de `detail`, même quand le chantier n'est pas nommé. L'enveloppe `error` ne change pas ; en 400 le champ fautif reste servi.",
+    "etat_409": {
+      "detail": "Le numéro SN-1 est déjà posé sur un autre chantier.",
+      "produit": 9,
+      "numero": "SN-1"
+    },
+    "saisie_400": {
+      "numeros_serie": [
+        "Un même numéro est cité deux fois."
+      ],
+      "detail": "Un même numéro est cité deux fois.",
+      "produit": 9,
+      "numero": "SN-1"
+    }
   }
 }

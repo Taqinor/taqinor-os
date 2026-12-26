@@ -8,7 +8,8 @@ from rest_framework import filters, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework import serializers
-from ..erreurs_achats import controler_capacite_bcf, EtatIncompatible, IntrouvableMetier
+from ..erreurs_achats import (
+    controler_capacite_bcf, corps_du_refus, EtatIncompatible, IntrouvableMetier)
 from ..utils.params import corps_objet, id_requete_ou_400
 from ..corps_achats import (
     BcfConfirmerCorps, BcfReviserCorps, valider_corps)
@@ -859,7 +860,8 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
             from ..services import motif_series_en_trop  # ACHT122/AAPV68 : règle unique
             motif_series = motif_series_en_trop(len(series), compte)
             if motif_series:
-                return Response({'detail': motif_series}, status=status.HTTP_400_BAD_REQUEST)
+                return Response({'detail': motif_series, 'produit': ligne.produit_id,
+                                 'numero': str(series[compte]).strip()}, status=status.HTTP_400_BAD_REQUEST)
             rec['series_en_trop'] = series[qte:]  # leurs unités n'entrent pas
             if compte > 0 or rec.get('abimes'):
                 plan.append((ligne, compte, series[:qte], (rec.get('numero_lot') or '').strip() or None,
@@ -903,8 +905,7 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
                 # XSTK6 lots) : la confirmation de réception.
                 confirm_reception_fournisseur(reception, request.user)
         except EtatIncompatible as exc:
-            return Response(
-                {'detail': str(exc)}, status=status.HTTP_409_CONFLICT)
+            return Response(corps_du_refus(exc), status=status.HTTP_409_CONFLICT)
         except ValueError as exc:
             return Response(
                 {'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)

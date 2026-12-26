@@ -1,7 +1,7 @@
 """Ce que les gestes du magasin exigent des numéros de série qu'ils citent."""
 from apps.installations import series_du_depot
 from apps.installations.selectors_series_relevees import au_registre
-from core.conflit_etat import ConflitEtat
+from core.refus_numero import NumeroPris
 
 from .droits_gestes import chantiers_lus
 from .lieux import est_camionnette
@@ -17,15 +17,15 @@ def exiger_numeros(company_id, produit_id, numeros, sens, installation_id, sourc
     connus = au_registre(company_id, produit_id, numeros)
     for numero, serie in connus.items():
         if sens == 'sortie' and serie.statut == serie.Statut.SORTI:
-            raise ConflitEtat(f'Le numéro {numero} est déjà sorti.')
+            raise NumeroPris(f'Le numéro {numero} est déjà sorti.', produit_id, numero)
         if serie.statut not in (serie.Statut.EN_STOCK, serie.Statut.RESERVE):
             continue
         if (sens == 'chargement' and serie.emplacement_id != source.pk and est_camionnette(serie.emplacement)
                 and not _revenu(company_id, produit_id, numero, serie.emplacement_id)):
-            raise ConflitEtat(f'Le numéro {numero} est déjà à bord de « {serie.emplacement.nom} ».')
+            raise NumeroPris(f'Le numéro {numero} est déjà à bord de « {serie.emplacement.nom} ».', produit_id, numero)
         if (sens == 'retour' and serie.statut == serie.Statut.EN_STOCK and serie.emplacement_id == destination.pk
                 and _deja_rendu(company_id, produit_id, numero, source.pk)):
-            raise ConflitEtat(f'Le numéro {numero} est déjà rendu.')
+            raise NumeroPris(f'Le numéro {numero} est déjà rendu.', produit_id, numero)
 
 
 def _lignes_valables(company_id, produit_id):
@@ -69,7 +69,7 @@ def exiger_numeros_intacts(geste, lignes):
             geste__annule_par__isnull=True).exclude(geste__type=GesteStock.Type.ANNULATION)
         for numero in ligne.numeros_serie:
             if suite.exclude(geste=geste).filter(numeros_serie__contains=[numero]).exists():
-                raise series_du_depot.a_bouge(numero)
+                raise series_du_depot.a_bouge(ligne.produit_id, numero)
         series_du_depot.exiger_inchange(
             geste.company_id, ligne.produit_id, ligne.numeros_serie, geste.installation_id,
             geste.destination_id, a_bord)

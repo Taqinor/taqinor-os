@@ -114,6 +114,46 @@ class EchantillonsDuStockTests(TestCase):
                 json.loads(fichier.read_text(encoding='utf-8'), object_pairs_hook=_sans_cle_en_double)
 
 
+class LeRefusNommeLeNumeroTests(BaseGestes):
+    """Un refus de numéro dit l'article et le numéro à côté de la phrase."""
+
+    def corps(self, numeros, quantite=1, **champs):
+        return {'destination': self.van.pk, 'installation': self.villa.pk, **champs,
+                'lignes': [{'produit': self.panneau.pk, 'quantite': quantite, 'numeros_serie': numeros}]}
+
+    def refus(self, statut, numero, corps, route='charger/', compte=None):
+        reponse = self.poster(route, corps, compte)
+        self.assertEqual(reponse.status_code, statut, reponse.data)
+        self.assertEqual((reponse.data['produit'], reponse.data['numero']), (self.panneau.pk, numero))
+        self.assertIsInstance(reponse.data['detail'], str)
+        self.assertEqual(reponse.data['error']['message'], reponse.data['detail'])
+        return reponse.data
+
+    def test_deux_fois_le_meme_ou_plus_de_numeros_que_la_quantite(self):
+        forme = FORME['refus_de_numero']
+        double = self.refus(400, 'SN-1', self.corps(['SN-1', 'SN-1'], 2))
+        trop = self.refus(400, 'SN-2', self.corps(['SN-1', 'SN-2']))
+        for donnees in (double, trop):
+            self.assertEqual(set(donnees) - {'error'}, set(forme['saisie_400']))
+            self.assertEqual(list(donnees['error']['fields']), ['numeros_serie'])
+
+    def test_pose_ailleurs_meme_sans_voir_le_chantier(self):
+        autre = self.chantier('CHT-9', 'Riad Fassi', technicien_responsable=self.omar)
+        SerieEntrepot.objects.create(company=self.co, produit=self.panneau, numero_serie='SN-1',
+                                     statut=SerieEntrepot.Statut.POSE, installation=autre)
+        karim = self.compte('karim', list(TECHNICIEN_PERMISSIONS))
+        self.villa.technicien_responsable = karim
+        self.villa.save(update_fields=['technicien_responsable'])
+        donnees = self.refus(409, 'SN-1', self.corps(['SN-1']), compte=karim)
+        self.assertEqual(set(donnees) - {'error'}, set(FORME['refus_de_numero']['etat_409']))
+        self.assertNotIn('CHT-9', str(donnees))
+
+    def test_deja_a_bord_d_une_autre_camionnette(self):
+        self.assertEqual(self.poster('charger/', self.corps(['SN-1'])).status_code, 201)
+        autre = EmplacementStock.objects.create(company=self.co, nom='Camionnette Karim', ordre=70)
+        self.refus(409, 'SN-1', self.corps(['SN-1'], destination=autre.pk))
+
+
 class TablesDesGestesTests(BaseGestes):
     def test_les_tables_existent_et_sont_bornees_a_la_societe(self):
         self.assertEqual(self.charger([(self.panneau, 1)]).status_code, 201)
