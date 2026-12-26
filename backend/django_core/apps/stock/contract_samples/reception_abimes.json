@@ -168,5 +168,31 @@
       "clore": true
     },
     "regle": "change ce qu'on attend, ou clôt la réclamation ; droit `achats_receptionner` ou `achats_commander`"
+  },
+  "correction": {
+    "endpoint": "PATCH /api/django/stock/receptions-fournisseur/<int:pk>/",
+    "corps": {
+      "numero_bon": "BL-88213",
+      "note": "",
+      "modifiee_le_lu": "2026-12-28T08:54:00+01:00",
+      "lignes": [
+        {
+          "ligne_commande": 120,
+          "quantite": 71,
+          "numeros_serie": [],
+          "abimes": {
+            "quantite": 1,
+            "suite": "garde",
+            "attente": "remplacement",
+            "numeros_serie": [],
+            "note": ""
+          }
+        }
+      ]
+    },
+    "regle": "en brouillon seulement. `lignes` remplace TOUT le contenu (une clé absente d'une ligne vaut vide) ; `lignes` absent : inchangées ; même id ; photos gardées, celles d'un abîmé retiré passent en photos du bon. Réception confirmée ou annulée : 409. `modifiee_le_lu` (facultatif) : le `modifiee_le` lu ; s'il a changé, 409 et rien n'est écrit. `Idempotency-Key` lu. Réponse 200 : la réception.",
+    "reponse_409": {
+      "detail": "Réception modifiée entre-temps par Karim Alami le 28/12 à 08:54 : rien n’a été écrasé, rechargez-la."
+    }
   }
 }

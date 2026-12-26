@@ -243,14 +243,61 @@ class ReceptionAbimesTests(TestCase):
             [(a['id'], a['quantite']) for a in modifie.data['abimes']], [(abime, 4)])
         self.assertEqual(self._en_route(produit), 10)  # rien tant que brouillon
 
-        autre = self.api.patch(f'{url}/', {'lignes': [{**saisie, 'quantite': 5}]}, format='json')
-        self.assertEqual(autre.status_code, 409, autre.content)
         self.assertEqual(self._brouillon(bc, ligne, 0).status_code, 400)
 
         confirme = self.api.post(f'{url}/confirmer/', {}, format='json')
         self.assertEqual(confirme.status_code, 200, confirme.content)
         self.assertEqual(self._stock(produit), 0)
         self.assertEqual(self._en_route(produit), 6)
+        fige = self.api.patch(f'{url}/', {'lignes': [saisie]}, format='json')
+        self.assertEqual(fige.status_code, 409, fige.content)
+
+    def _corriger(self, reception_id, corps, cle=None, api=None):
+        entetes = {'HTTP_IDEMPOTENCY_KEY': cle} if cle else {}
+        return (api or self.api).patch(
+            f'{BASE}/receptions-fournisseur/{reception_id}/', corps,
+            format='json', **entetes)
+
+    def test_corriger_un_brouillon_puis_recevoir(self):
+        bc, ligne, produit = self._bcf(quantite=72)
+        brouillon = self._brouillon(bc, ligne, 70, abimes=self._abimes(2)).data
+        rid = brouillon['id']
+        self._photo(rid)
+        self._photo(rid, 'abime', abime=brouillon['abimes'][0]['id'])
+        # L'ancien contenu n'est pas déduit du reste ; l'abîmé retiré laisse sa photo.
+        corps = {'numero_bon': 'BL-71', 'note': 'recompté', 'modifiee_le_lu': brouillon['modifiee_le'],
+                 'lignes': [{'ligne_commande': ligne.id, 'quantite': 71}]}
+        coupure = mock.patch('apps.stock.brouillon_reception.poser_abime',
+                             side_effect=RuntimeError('coupure'))
+        with coupure:
+            self.assertEqual(self._corriger(rid, corps, cle='c1').status_code, 500)
+        relue = self._lire(rid)
+        self.assertEqual((relue['lignes'][0]['quantite'], relue['numero_bon']), (70, ''))
+        self.assertEqual(len(relue['abimes']), 1)
+
+        corrige = self._corriger(rid, corps, cle='c1')
+        self.assertEqual(corrige.status_code, 200, corrige.content)
+        self.assertEqual((corrige.data['id'], corrige.data['lignes'][0]['quantite']), (rid, 71))
+        self.assertEqual(corrige.data['abimes'], [])
+        self.assertEqual(len(corrige.data['photos_bon']), 2)
+        self.assertNotEqual(corrige.data['modifiee_le'], brouillon['modifiee_le'])
+        self.assertNotIn('prix', json.dumps(corrige.data))
+        self.assertEqual(self._corriger(rid, corps, cle='c1').data, corrige.data)
+
+        perime = self._corriger(rid, corps)
+        self.assertEqual(perime.status_code, 409, perime.content)
+        self.assertIn(self.user.username, perime.data['detail'])
+        trop = self._corriger(rid, {'lignes': [{'ligne_commande': ligne.id}]})
+        self.assertEqual(trop.status_code, 400, trop.content)
+        self.assertIn('lignes', trop.data)
+        _co, _user, etranger = self._societe(['stock_voir', 'achats_receptionner'])
+        self.assertEqual(self._corriger(rid, {'note': 'x'}, api=etranger).status_code, 404)
+
+        reponse = self._recevoir(bc, ligne, 71, brouillon=rid, numero_bon='BL-71', cle='r1')
+        self.assertEqual(reponse.status_code, 200, reponse.content)
+        self.assertEqual(self._stock(produit), 71)
+        annule = self._corriger(rid, {'note': 'x'})
+        self.assertEqual(annule.status_code, 409, annule.content)
 
     def test_recevoir_remplace_le_brouillon_sans_double_entree(self):
         bc, ligne, produit = self._bcf(quantite=74)

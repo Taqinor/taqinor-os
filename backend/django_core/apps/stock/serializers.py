@@ -1892,31 +1892,8 @@ class ReceptionFournisseurSerializer(IdInconnu404LignesMixin, CompanyScopedRelat
         # Les lignes de réception se rattachent aux lignes du BCF ; le produit
         # est dérivé de la ligne de commande (jamais du corps de requête).
         bcf_lignes = {ligne.id: ligne for ligne in bon.lignes.all()}
-        # ASTK59 — plafond à la CRÉATION : la quantité saisie ne peut pas
-        # dépasser le reste dû de la ligne de BCF NET des réceptions encore
-        # en brouillon (deux réceptions de 10 sur une ligne de 10 : la 2e
-        # est refusée ici, avant toute écriture). Une sur-livraison SEULE
-        # (12 saisis sur un reste de 10, aucune autre réception en attente)
-        # reste acceptée : la confirmation la plafonne au reste dû et
-        # persiste `quantite_appliquee` (comportement historique conservé).
-        from .services import reste_du_net_ligne_bcf
-        demande = {}
-        for ligne in lignes_data:
-            ligne_cmd = bcf_lignes.get(ligne['ligne_commande'].id)
-            if ligne_cmd is None:
-                raise ConflitEtat(
-                    'Ligne de commande hors de ce bon de commande.')
-            demande[ligne_cmd.id] = (
-                demande.get(ligne_cmd.id, 0) + ligne['quantite'])
-            reste = reste_du_net_ligne_bcf(ligne_cmd)
-            reste_brut = max(ligne_cmd.quantite_restante, 0)
-            if demande[ligne_cmd.id] > reste and (
-                    reste < reste_brut or reste <= 0):
-                libelle = (getattr(ligne_cmd.produit, 'nom', None)
-                           or ligne_cmd.designation or 'ligne')
-                raise ConflitEtat(
-                    f'La quantité reçue pour « {libelle} » dépasse le reste '
-                    f'dû ({reste}, réceptions en brouillon déduites).')
+        from .brouillon_reception import verifier_reste
+        verifier_reste(bcf_lignes, lignes_data)
         reception = ReceptionFournisseur.objects.create(**validated_data)
         for ligne in lignes_data:
             ligne_cmd = bcf_lignes.get(ligne['ligne_commande'].id)

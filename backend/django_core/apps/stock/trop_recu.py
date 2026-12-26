@@ -15,8 +15,10 @@ from core.champs_stricts import ChaineStricte, EntierStrict
 
 from .abimes_reception import (
     AbimeSerializer, LigneAbimeeMixin, PhotoSerializer, abandonner_restes, abimes_de,
-    clore_a_l_annulation, photo, photos_par_objet, poser_abimes_brouillon, presenter,
+    clore_a_l_annulation, date_de_saisie, photo, photos_par_objet, poser_abimes_brouillon,
+    presenter,
 )
+from .brouillon_reception import remplacer_contenu, verrouiller_brouillon
 from .corps_achats import BcfRecevoirCorps
 from .erreurs_achats import ConflitEtat, EtatIncompatible
 from .models import (
@@ -116,10 +118,11 @@ class ReceptionAvecTropRecuSerializer(ReceptionFournisseurSerializer):
     abimes = serializers.SerializerMethodField()
     photos_bon = serializers.SerializerMethodField()
     modifiee_le = serializers.SerializerMethodField()
+    modifiee_le_lu = serializers.DateTimeField(write_only=True, required=False)
 
     class Meta(ReceptionFournisseurSerializer.Meta):
         fields = [*ReceptionFournisseurSerializer.Meta.fields, 'trop_recu',
-                  'numero_bon', 'abimes', 'photos_bon', 'modifiee_le']
+                  'numero_bon', 'abimes', 'photos_bon', 'modifiee_le', 'modifiee_le_lu']
 
     def to_representation(self, reception):
         sortie = super().to_representation(reception)
@@ -128,6 +131,7 @@ class ReceptionAvecTropRecuSerializer(ReceptionFournisseurSerializer):
 
     def create(self, validated_data):
         numero_bon = validated_data.pop('detail', {}).get('numero_bon')
+        validated_data.pop('modifiee_le_lu', None)
         lignes = validated_data['lignes']
         with transaction.atomic():
             reception = super().create(validated_data)
@@ -135,11 +139,18 @@ class ReceptionAvecTropRecuSerializer(ReceptionFournisseurSerializer):
         return reception
 
     def update(self, reception, validated_data):
+        """``lignes`` remplace TOUT le contenu d'un brouillon, sous verrou."""
         numero_bon = validated_data.pop('detail', {}).get('numero_bon')
-        lignes = validated_data.pop('lignes', [])
+        lu_le = validated_data.pop('modifiee_le_lu', None)
+        lignes = validated_data.pop('lignes', None)
+        bon = validated_data.get('bon_commande')
+        if bon is not None and bon.pk != reception.bon_commande_id:
+            raise ConflitEtat('Le bon de commande d’une réception ne change pas.')
         with transaction.atomic():
+            verrouiller_brouillon(reception, lu_le)
             reception = super().update(reception, validated_data)
-            poser_abimes_brouillon(reception, lignes, numero_bon)
+            remplacer_contenu(reception, lignes, numero_bon,
+                              self.context['request'].user)
         return reception
 
     @extend_schema_field(AbimeSerializer(many=True))
@@ -156,9 +167,7 @@ class ReceptionAvecTropRecuSerializer(ReceptionFournisseurSerializer):
 
     @extend_schema_field(serializers.DateTimeField())
     def get_modifiee_le(self, reception):
-        detail = getattr(reception, 'detail', None)
-        quand = (detail and detail.modifiee_le) or reception.date_mise_a_jour
-        return timezone.localtime(quand).isoformat()
+        return timezone.localtime(date_de_saisie(reception)).isoformat()
 
     @extend_schema_field(TropRecuLigneSerializer(many=True))
     def get_trop_recu(self, reception):

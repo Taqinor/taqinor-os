@@ -10,12 +10,11 @@ from ..corps_achats import ReceptionCrossDockCorps, valider_corps
 from ..utils.params import etiquette_options_ou_400
 from core.viewsets import CompanyScopedModelViewSet
 from apps.ventes.utils.references import create_with_reference
-from ..erreurs_achats import ConflitEtat, statut_refus_metier
+from ..erreurs_achats import statut_refus_metier
 from ..models import Produit, ReceptionFournisseur
 from ..serializers import FactureFournisseurSerializer
 from ..trop_recu import ReceptionAvecTropRecuSerializer, cloturer_annulation
-from ..abimes_reception import (
-    clore_a_l_annulation, lignes_inchangees, refuser_facture_sans_bon)
+from ..abimes_reception import clore_a_l_annulation, refuser_facture_sans_bon
 from .abimes_reception import PhotosReceptionActionsMixin
 from authentication.permissions import (
     LectureDuModule,
@@ -136,18 +135,12 @@ class ReceptionFournisseurViewSet(DocumentFigeMixin,
             )
         create_with_reference(ReceptionFournisseur, 'REC', company, _save)
 
-    def perform_update(self, serializer):
-        """ENF11 (nocturne 15/10) — ``lignes`` est un sérialiseur imbriqué que
-        ``ModelSerializer.update`` refuse (AssertionError → 500). Les lignes
-        d'une réception sont rattachées aux lignes du BCF et plafonnées au reste
-        dû À SA CRÉATION : les remplacer ensuite contournerait ce plafond.
-        Refus d'état (409) : annuler la réception et la recréer."""
-        lignes = serializer.validated_data.get('lignes')
-        if lignes is not None and not lignes_inchangees(serializer.instance, lignes):
-            raise ConflitEtat(
-                "Les lignes d'une réception se saisissent à sa création : "
-                'annulez-la et recréez-la pour les changer.')
-        super().perform_update(serializer)
+    def update(self, request, *args, **kwargs):
+        """Correction d'un brouillon : la clé de rejeu est lue."""
+        modifier = super().update
+        return self._avec_idempotence(
+            request, lambda: modifier(request, *args, **kwargs),
+            suffixe=f'corriger.{kwargs.get("pk")}')
 
     @extend_schema(parameters=[P('code', STR, True,
                                  'Code GS1-128 / DataMatrix (AI 01 + GTIN 14 chiffres en tête)',

@@ -1614,9 +1614,6 @@ def confirm_reception_fournisseur(reception, user):
         raise EtatIncompatible(
             'Ce bon de commande fournisseur est annulé : la réception ne '
             'peut pas être confirmée.')
-    lignes = list(reception.lignes.select_related('ligne_commande', 'produit'))
-    if not lignes:
-        raise EtatIncompatible('La réception ne contient aucune ligne.')
     # NTWMS34 — un plan d'échantillonnage applicable BLOQUE la confirmation
     # tant que le résultat du contrôle qualité n'est pas saisi. No-op total
     # pour une société sans plan (comportement historique inchangé).
@@ -1635,6 +1632,10 @@ def confirm_reception_fournisseur(reception, user):
             raise EtatIncompatible(
                 'Seule une réception en brouillon peut être confirmée '
                 '(déjà confirmée ou annulée).')
+        # Lignes lues SOUS verrou : un brouillon peut être corrigé en parallèle.
+        lignes = list(reception.lignes.select_related('ligne_commande', 'produit'))
+        if not lignes:
+            raise EtatIncompatible('La réception ne contient aucune ligne.')
         _refuser_series_deja_en_stock(reception.company, lignes)  # AAPV67
         applique_total = 0
         for ligne in lignes:

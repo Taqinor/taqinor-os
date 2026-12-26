@@ -142,6 +142,12 @@ class Migration(migrations.Migration):
                     ),
                 ),
                 (
+                    "saisie",
+                    models.JSONField(
+                        blank=True, default=dict, verbose_name="Saisie complémentaire"
+                    ),
+                ),
+                (
                     "company",
                     models.ForeignKey(
                         on_delete=django.db.models.deletion.CASCADE,

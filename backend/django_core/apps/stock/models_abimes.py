@@ -68,6 +68,10 @@ class DetailReception(TenantModel):
         verbose_name='Numéro du bon de livraison')
     modifiee_le = models.DateTimeField(
         null=True, blank=True, verbose_name='Modifiée le')
+    # « par » : auteur de la dernière saisie ; « autres » : articles arrivés
+    # sans être commandés.
+    saisie = models.JSONField(
+        default=dict, blank=True, verbose_name='Saisie complémentaire')
 
     class Meta:
         verbose_name = 'Détail de réception'

@@ -129,8 +129,14 @@ def presenter_reclamations(abimes, company):
 
 # ── Écriture ─────────────────────────────────────────────────────────────────
 
-def poser_detail(reception, numero_bon=None):
-    """Numéro du bon de livraison et date de dernière saisie."""
+def date_de_saisie(reception):
+    """``modifiee_le`` servi : la dernière saisie de la réception."""
+    detail = getattr(reception, 'detail', None)
+    return (detail and detail.modifiee_le) or reception.date_mise_a_jour
+
+
+def poser_detail(reception, numero_bon=None, par=None):
+    """Numéro du bon de livraison, date et auteur de la dernière saisie."""
     detail, _cree = DetailReception.objects.get_or_create(
         reception=reception, defaults={'company': reception.company})
     detail.modifiee_le = timezone.now()
@@ -138,6 +144,9 @@ def poser_detail(reception, numero_bon=None):
     if numero_bon is not None:
         detail.numero_bon = numero_bon.strip()
         champs.append('numero_bon')
+    if par is not None:
+        detail.saisie = {**(detail.saisie or {}), 'par': par.get_full_name() or par.username}
+        champs.append('saisie')
     detail.save(update_fields=champs)
     reception.detail = detail
     return detail
@@ -147,15 +156,19 @@ def _series(numeros):
     return [n.strip() for n in numeros or [] if n and n.strip()]
 
 
-def poser_abime(ligne_reception, saisie):
+def poser_abime(ligne_reception, saisie, detail=None):
     """Pose, corrige ou retire (``saisie`` vide) l'abîmé d'une ligne. La ligne
-    est mise à jour sur place : les photos déjà jointes restent attachées."""
-    existant = ligne_reception.abimes.all().first()
+    est mise à jour sur place : les photos déjà jointes restent attachées ;
+    celles d'un abîmé retiré passent en photos du bon (``detail``)."""
+    existant = AbimeReception.objects.filter(ligne_reception=ligne_reception).first()
     if not saisie:
         if existant is not None:
+            detail = detail or poser_detail(ligne_reception.reception)
             Attachment.objects.filter(
                 company=existant.company, object_id=existant.pk,
-                content_type=ContentType.objects.get_for_model(AbimeReception)).delete()
+                content_type=ContentType.objects.get_for_model(AbimeReception),
+            ).update(content_type=ContentType.objects.get_for_model(DetailReception),
+                     object_id=detail.pk)
             existant.delete()
         return None
     numeros = _series(saisie.get('numeros_serie'))
@@ -185,7 +198,7 @@ def _verifier_series(ligne_reception, quantite, numeros):
 def enregistrer_a_la_reception(reception, saisie):
     """``recevoir`` : numéro du bon, abîmés et brouillon remplacé, avant la
     confirmation et dans la même transaction."""
-    detail = poser_detail(reception, saisie.get('numero_bon'))
+    detail = poser_detail(reception, saisie.get('numero_bon'), par=reception.created_by)
     lignes = list(reception.lignes.order_by('pk'))
     for rec in saisie['receptions']:
         if not rec.get('abimes'):
@@ -345,24 +358,8 @@ class LigneAbimeeMixin(serializers.Serializer):
         return value
 
 
-def lignes_inchangees(reception, lignes):
-    """Une modification de brouillon ne touche que les abîmés : mêmes lignes,
-    mêmes quantités et numéros (le plafond posé à la création tient)."""
-    if not any('abimes' in ligne for ligne in lignes):
-        return False
-    existantes = {lg.ligne_commande_id: lg for lg in reception.lignes.all()}
-    for saisie in lignes:
-        commande = saisie.get('ligne_commande')
-        ligne = existantes.get(commande.pk if commande else None)
-        if ligne is None or saisie.get('quantite', ligne.quantite) != ligne.quantite:
-            return False
-        if _series(saisie.get('numeros_serie', ligne.numeros_serie)) != _series(ligne.numeros_serie):
-            return False
-    return True
-
-
 def poser_abimes_brouillon(reception, lignes, numero_bon):
-    """Écrit les abîmés saisis sur un brouillon (création ou modification)."""
+    """Écrit les abîmés saisis sur un brouillon à sa création."""
     restantes = list(reception.lignes.order_by('pk'))
     for saisie in lignes:
         commande = saisie.get('ligne_commande')
@@ -370,4 +367,4 @@ def poser_abimes_brouillon(reception, lignes, numero_bon):
         restantes.remove(ligne)
         if 'abimes' in saisie:
             poser_abime(ligne, saisie['abimes'])
-    poser_detail(reception, numero_bon)
+    poser_detail(reception, numero_bon, par=reception.created_by)
