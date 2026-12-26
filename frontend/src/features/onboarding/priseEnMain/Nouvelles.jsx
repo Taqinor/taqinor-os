@@ -33,7 +33,7 @@ export default function Nouvelles({ donnees, lien = false, className = '' }) {
       texte: (
         <p className="m-0 font-bold text-[color:var(--v)]">
           {pret.par ?? 'Votre référent'} a validé votre prise en main, {quand(pret.le)}.
-          {lien && <>{' '}<Link to="/prise-en-main" className="inline-flex min-h-11 items-center font-semibold text-[color:var(--info)]">Voir le détail</Link></>}
+          {lien && <>{' '}<Link to="/prise-en-main" className="py-3.5 font-semibold text-[color:var(--info)]">Voir le détail</Link></>}
         </p>
       ),
     },
