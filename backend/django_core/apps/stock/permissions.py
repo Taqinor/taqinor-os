@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+from drf_spectacular.extensions import OpenApiSerializerExtension
 from rest_framework.permissions import BasePermission
 
 from authentication.permissions import HasPermission, IsAdminRole
@@ -282,7 +283,7 @@ DROITS_COORDONNEES_FOURNISSEUR = (
 
 def lit_les_coordonnees_fournisseur(user):
     """Vrai si ``user`` lit courriel, téléphone, adresse, contacts et RIB d'un
-    fournisseur à travers un article. Le nom, lui, est lu par tous."""
+    fournisseur, sur l'article comme sur sa fiche. Le nom, lui, est lu par tous."""
     return any(_user_has_or_legacy(user, code) for code in DROITS_COORDONNEES_FOURNISSEUR)
 
 
@@ -298,3 +299,77 @@ class MasqueCoordonneesFournisseurMixin:
         if bloc and requete is not None and not lit_les_coordonnees_fournisseur(requete.user):
             data['fournisseur'] = {'id': bloc['id'], 'nom': bloc['nom']}
         return data
+
+
+class PeutLireCoordonneesFournisseur(BasePermission):
+    """Une route qui ne sert QUE des coordonnées (contacts secondaires)."""
+
+    message = 'Les coordonnées des fournisseurs sont réservées aux achats et au magasin.'
+
+    def has_permission(self, request, view):
+        return lit_les_coordonnees_fournisseur(request.user)
+
+
+#: Ce que la liste et les choix de fournisseur affichent, sans rien de personnel.
+CLES_CHOIX_FOURNISSEUR = (
+    'id', 'nom', 'type', 'statut', 'statut_validation', 'categorie', 'categorie_nom',
+    'is_archived', 'nb_produits', 'nb_bons_commande')
+
+
+class FicheFournisseurMasqueeMixin:
+    """La fiche d'un fournisseur se réduit à ``CLES_CHOIX_FOURNISSEUR`` sans
+    ``lit_les_coordonnees_fournisseur``. Sans requête en contexte : inchangée."""
+
+    cles_toujours_servies = CLES_CHOIX_FOURNISSEUR
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        requete = self.context.get('request')
+        if requete is None or lit_les_coordonnees_fournisseur(requete.user):
+            return data
+        return {cle: data[cle] for cle in CLES_CHOIX_FOURNISSEUR}
+
+
+class PieceFournisseurMasqueeMixin:
+    """Une pièce de dossier garde son type et ses dates ; sa référence, sa note
+    et son fichier suivent ``lit_la_piece_fournisseur``."""
+
+    cles_masquees = ('reference', 'note', 'filename')
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        requete = self.context.get('request')
+        if requete is not None and not lit_la_piece_fournisseur(requete.user, instance):
+            retirer_cles(data, self.cles_masquees)
+        return data
+
+
+def lit_la_piece_fournisseur(user, piece):
+    """Vrai si ``user`` lit la référence, la note et le fichier de ``piece``."""
+    return lit_les_coordonnees_fournisseur(user)
+
+
+class _SchemaClesFacultatives(OpenApiSerializerExtension):
+    """Le schéma publié dit facultative toute clé qu'un compte peut ne pas recevoir."""
+
+    match_subclasses = True
+
+    def map_serializer(self, auto_schema, direction):
+        schema = auto_schema._map_serializer(self.target, direction, bypass_extensions=True)
+        if direction == 'response' and 'required' in schema:
+            schema['required'] = [c for c in schema['required'] if self.toujours_servie(c)]
+        return schema
+
+
+class _SchemaFicheFournisseur(_SchemaClesFacultatives):
+    target_class = 'apps.stock.permissions.FicheFournisseurMasqueeMixin'
+
+    def toujours_servie(self, cle):
+        return cle in self.target.cles_toujours_servies
+
+
+class _SchemaPieceFournisseur(_SchemaClesFacultatives):
+    target_class = 'apps.stock.permissions.PieceFournisseurMasqueeMixin'
+
+    def toujours_servie(self, cle):
+        return cle not in self.target.cles_masquees

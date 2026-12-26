@@ -21,6 +21,7 @@ from apps.stock.droits_magasin import (
     exiger_son_chantier,
 )
 from apps.stock.models import (
+    ContactFournisseur, DocumentFournisseur, DossierOnboardingFournisseur,
     EmplacementStock, Fournisseur, LotEntrepot, MouvementStock, Produit, TransfertStock,
 )
 from authentication.models import Company
@@ -218,9 +219,7 @@ class PorteeDuTechnicienTests(DroitsDuMagasinBase):
                 exiger_son_chantier(compte, ailleurs)
 
 
-class CoordonneesDuFournisseurTests(DroitsDuMagasinBase):
-    """L'article nomme son fournisseur ; ses coordonnées suivent les achats."""
-
+class FournisseurConnuBase(DroitsDuMagasinBase):
     COORDONNEES = {
         'email': 'atlas@example.com', 'telephone': '0522000000', 'adresse': '12 rue du Port',
         'contact_personne': 'M. Alami', 'rib': '011780000012345678901234'}
@@ -231,6 +230,10 @@ class CoordonneesDuFournisseurTests(DroitsDuMagasinBase):
             company=self.company, nom='Atlas', **self.COORDONNEES)
         self.produit.fournisseur = self.fournisseur
         self.produit.save(update_fields=['fournisseur'])
+
+
+class CoordonneesDuFournisseurTests(FournisseurConnuBase):
+    """L'article nomme son fournisseur ; ses coordonnées suivent les achats."""
 
     def _fournisseurs_lus(self, compte):
         api = APIClient()
@@ -260,3 +263,84 @@ class CoordonneesDuFournisseurTests(DroitsDuMagasinBase):
         self.produit.fournisseur = None
         self.produit.save(update_fields=['fournisseur'])
         self.assertEqual(self._fournisseurs_lus(self.youssef), [None, None])
+
+
+class RepertoireDesFournisseursTests(FournisseurConnuBase):
+    """`fournisseurs/`, sa fiche et ses sous-routes : la même règle que l'article."""
+
+    #: Ce que la liste et les choix affichent aujourd'hui ; rien de personnel.
+    CLES_DE_CHOIX = {
+        'id', 'nom', 'type', 'statut', 'statut_validation', 'categorie', 'categorie_nom',
+        'is_archived', 'nb_produits', 'nb_bons_commande'}
+    SECRETS = ('atlas@example.com', '0522000000', '12 rue du Port', 'Alami', '011780000012345678901234',
+               '001234567000012', 'samir@example.com', '0661000000', 'REF-SECRETE', 'piece-secrete.pdf')
+
+    def setUp(self):
+        super().setUp()
+        Fournisseur.objects.filter(pk=self.fournisseur.pk).update(ice='001234567000012')
+        self.contact = ContactFournisseur.objects.create(
+            company=self.company, fournisseur=self.fournisseur, nom='Samir',
+            email='samir@example.com', telephone='0661000000')
+        self.dossier = DossierOnboardingFournisseur.objects.create(
+            company=self.company, fournisseur=self.fournisseur)
+        self.pieces = {t: DocumentFournisseur.objects.create(
+            company=self.company, dossier=self.dossier, type_document=t, reference='REF-SECRETE',
+            note='REF-SECRETE', filename='piece-secrete.pdf') for t in ('ice', 'rib_certifie')}
+
+    def _sans_achats(self):
+        return [self.youssef, self._compte('nadia', 'Commercial'), self._compte('lina', 'Viewer'),
+                self._compte('hind', 'Commercial responsable'), self._compte('omayma', 'Utilisateur')]
+
+    def _get(self, compte, chemin):
+        api = APIClient()
+        api.force_authenticate(compte)
+        return api.get(f'{STOCK}/{chemin}')
+
+    def test_liste_et_fiche_sans_coordonnees(self):
+        for compte in self._sans_achats():
+            liste = self._get(compte, 'fournisseurs/').json()['results']
+            fiche = self._get(compte, f'fournisseurs/{self.fournisseur.pk}/').json()
+            for lu in (liste[0], fiche):
+                with self.subTest(compte=compte.username):
+                    self.assertEqual(set(lu), self.CLES_DE_CHOIX)
+                    self.assertEqual((lu['nom'], lu['nb_produits'], lu['statut']), ('Atlas', 1, 'actif'))
+
+    def test_aucune_sous_route_ne_les_dit(self):
+        f = self.fournisseur.pk
+        chemins = [f'fournisseurs/{f}/{r}/' for r in (
+            'vue-360', 'performance', 'otif', 'onboarding', 'score-risque')] + [
+            'fournisseurs/export-conformite/', 'fournisseurs/documents-expirants/',
+            'contacts-fournisseur/', f'contacts-fournisseur/{self.contact.pk}/',
+            'dossiers-onboarding-fournisseur/', 'documents-fournisseur/']
+        servis = set()
+        for compte in self._sans_achats():
+            for chemin in chemins:
+                with self.subTest(compte=compte.username, chemin=chemin):
+                    reponse = self._get(compte, chemin)
+                    self.assertIn(reponse.status_code, (200, 403), reponse.content)
+                    lu = reponse.content.decode()
+                    self.assertEqual([x for x in self.SECRETS if x in lu], [])
+                    if reponse.status_code == 200:
+                        servis.add(chemin)
+        self.assertEqual(set(chemins) - servis, {c for c in chemins if 'contacts' in c})
+
+    def test_la_piece_ne_se_telecharge_pas(self):
+        chemin = f'documents-fournisseur/{self.pieces["ice"].pk}/telecharger/'
+        self.assertEqual(self._get(self.youssef, chemin).status_code, 403)
+        self.assertEqual(self._get(self.omar, chemin).status_code, 409)  # aucun fichier attaché
+
+    def test_la_recherche_et_le_tri_ne_les_devinent_pas(self):
+        for recherche, trouve in (('atlas@example', 0), ('Alami', 0), ('Atl', 1)):
+            for compte, attendu in ((self.youssef, trouve), (self.omar, 1)):
+                with self.subTest(recherche=recherche, compte=compte.username):
+                    lu = self._get(compte, f'fournisseurs/?search={recherche}').json()
+                    self.assertEqual(lu['count'], attendu)
+        Fournisseur.objects.create(company=self.company, nom='Bahia', email='aaa@example.com')
+        for compte, premier in ((self.youssef, 'Atlas'), (self.omar, 'Bahia')):
+            lu = self._get(compte, 'fournisseurs/?ordering=email').json()['results']
+            self.assertEqual(lu[0]['nom'], premier, compte.username)
+
+    def test_qui_achete_lit_tout(self):
+        fiche = self._get(self.omar, f'fournisseurs/{self.fournisseur.pk}/').json()
+        self.assertEqual((fiche['telephone'], fiche['contacts'][0]['nom']), ('0522000000', 'Samir'))
+        self.assertEqual(self._get(self.omar, 'contacts-fournisseur/').json()['count'], 1)
