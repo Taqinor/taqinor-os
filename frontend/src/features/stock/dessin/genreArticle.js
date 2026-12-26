@@ -9,7 +9,7 @@ const PAR_MOT = [
   [/\bmc4\b|connecteur/, 'connecteur'],
   [/coffret|disjoncteur|parafoudre|sectionneur|fusible/, 'coffret'],
   [/\bcables?\b|touret/, 'cable'],
-  [/crochet|fixation|\bvis\b|bride/, 'crochet'],
+  [/crochet|fixation|\bvis\b|\bbrides?\b/, 'crochet'],
   [/\brails?\b|structure|profile/, 'rail'],
   [/variateur|\bvfd\b/, 'variateur'],
   [/pompe/, 'pompe'],

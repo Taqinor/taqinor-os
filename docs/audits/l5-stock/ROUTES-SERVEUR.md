@@ -9,6 +9,7 @@ Préfixe : `/api/django/stock/`.
 |---|---|---|---|---|
 | Main, TelAccueil, TelAccueilTech | `GET aujourdhui/` | `aujourdhui_stock.json` | ASTK287 | lot 1 |
 | Mouvements (panneau), TelCharger | `POST gestes/charger/`, `GET gestes/`, `GET gestes/<id>/` | `gestes_stock.json` | ASTK273 | lot 1 |
+| Mouvements (panneau), TelCharger : la liste d'un chantier et « prêt » | `GET gestes/a-charger/?installation=`, `POST gestes/preparer/` | `a_charger.json` | ASTK273 | lot 1 |
 | TelRendre | `POST gestes/rendre/`, `GET gestes/bilan/?installation=`, `GET gestes/a-rendre/` | `gestes_stock.json` | ASTK274 | lot 1 |
 | tous, « Enregistré · Annuler » | `POST gestes/<id>/annuler/`, `POST mouvements/<id>/annuler/` | `gestes_stock.json` | ASTK278 | lot 1 |
 | Main, « À vérifier » | `GET a-verifier/`, `POST a-verifier/<id>/regler/` | `points_a_verifier.json` | ASTK275 | lot 1 |

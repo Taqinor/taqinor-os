@@ -20,16 +20,18 @@ fs.mkdirSync(SORTIE, { recursive: true })
 const noms = process.argv.slice(2).length ? process.argv.slice(2)
   : fs.readdirSync(path.join(ICI, 'ecrans')).map((f) => f.replace(/\.mjs$/, ''))
 
+// Le Maroc est revenu à l'heure GMT (lib/dateLocale.js) : les « +01:00 » des échantillons se lisent ici comme l'heure écrite.
+const heureEcrite = (t) => t.replaceAll('+01:00', 'Z')
 const navigateur = await pw.chromium.launch({ args: ['--lang=fr-FR'] })
 async function capturer(nom) {
   // { url, qui = 'reda', maintenant, reponse(chemin, query, methode, corps), prep(page), planche = nom }
   const ecran = (await import(pathToFileURL(path.join(ICI, 'ecrans', `${nom}.mjs`)))).default
   const telephone = nom.startsWith('Tel')
   const taille = telephone ? { width: 390, height: 844 } : { width: 1440, height: 900 }
-  const ctx = await navigateur.newContext({ viewport: taille, deviceScaleFactor: 1, isMobile: telephone, hasTouch: telephone, locale: 'fr-FR', timezoneId: 'Africa/Casablanca' })
+  const ctx = await navigateur.newContext({ viewport: taille, deviceScaleFactor: 1, isMobile: telephone, hasTouch: telephone, locale: 'fr-FR', timezoneId: 'UTC' })
   await ctx.addInitScript(() => { for (const c of ['taqinor-pwa-install-dismissed', 'taqinor:welcome:seen:v1', 'taqinor:gps:consent']) localStorage.setItem(c, '1') })
   const pg = await ctx.newPage()
-  await pg.clock.setFixedTime(new Date(ecran.maintenant || MAINTENANT))
+  await pg.clock.setFixedTime(new Date(heureEcrite(ecran.maintenant || MAINTENANT)))
   const erreurs = []; const nonServies = new Set()
   pg.on('console', (m) => { if (m.type() === 'error') erreurs.push(m.text().slice(0, 200)) })
   pg.on('pageerror', (e) => erreurs.push(String(e).slice(0, 200)))
@@ -39,7 +41,7 @@ async function capturer(nom) {
     let corps = ecran.reponse?.(p, u.searchParams, req.method(), req.postDataJSON?.bind(req)) ?? undefined
     if (corps === undefined && req.method() === 'GET') corps = reponseCommune(p, u.searchParams, ecran.qui || 'reda')
     if (corps === undefined) { nonServies.add(`${req.method()} ${p}`); corps = req.method() === 'GET' ? liste([]) : { ok: true, id: 1 } }
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(corps) })
+    return route.fulfill({ status: 200, contentType: 'application/json', body: heureEcrite(JSON.stringify(corps)) })
   })
   await pg.goto(BASE + ecran.url, { waitUntil: 'domcontentloaded' })
   await pg.locator('.st-coque').waitFor({ timeout: 40000 })
