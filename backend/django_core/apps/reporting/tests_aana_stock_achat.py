@@ -57,9 +57,12 @@ class TestValorisationAchatGatee(TestCase):
         self.assertNotIn('valorisation_vente', resp.data)
 
     def test_portee_societe_sans_prix_achat_lit_la_seule_valeur_de_vente(self):
+        # Le rapport relève du module ``reporting`` (``IsResponsableOrAdmin``)
+        # ET lit le module ``stock`` (``lecture_source``) : il faut les deux.
         role = Role.objects.create(
             company=self.company, nom='Lecteur du stock',
-            permissions=['stock_voir', 'stock_modifier', 'prix_vente_voir'])
+            permissions=['reporting_voir', 'stock_voir', 'stock_modifier',
+                         'prix_vente_voir'])
         lecteur = User.objects.create_user(
             username='aana26_lecteur', password='x', company=self.company,
             role=role)
