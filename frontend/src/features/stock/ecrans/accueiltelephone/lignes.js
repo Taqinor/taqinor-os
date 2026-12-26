@@ -1,5 +1,5 @@
 import { genreArticle } from '../../dessin/genreArticle'
-import { compte, equipeDite, lieu, nomCourt, quantite } from '../../commun/mots'
+import { compte, equipeDite, lieu, majuscule, nomCourt, quantite } from '../../commun/mots'
 import {
   jourDe, majQuand, manques, nombre, parUrgence, partiesManque, quand, quandArrive, resume, versCharger, versRendre,
 } from './phrases'
@@ -11,7 +11,7 @@ const auDepot = (c) => lieu(c.lieu ?? '') === 'Dépôt'
 
 /* « À faire, par urgence » : retard, pose du jour, livraisons, chargements prêts, retours, ce qui manque, déjà chargé.
    `or` = le bouton doré que ce compte peut faire depuis cette ligne (sinon absent). */
-export function lignesDuJour(d) {
+export function lignesDuJour(d, moi = null) {
   const { droits, genere_le: genere } = d
   const retards = (d.en_retard ?? []).map((c) => ({
     cle: `retard-${c.bon_commande_id}`,
@@ -49,16 +49,21 @@ export function lignesDuJour(d) {
     const charger = droits.charger && (manque.length === 0 || proche) ? versCharger(c) : null
     const commun = { cle: `charger-${c.installation.id}`, to: charger, or: charger ? titre : null }
     const vers = jour === 'aujourdhui' ? duJour : null
+    // Commencé par un autre que moi : la ligne le dit, où il en est, et qu'on peut reprendre.
+    const autre = c.commence_par && c.commence_par !== moi ? c.commence_par : null
     if (manque.length) {
       const { fort, suite } = partiesManque(manque)
       const arrive = quandArrive(manque, date, genere)
       ;(vers ?? bloques).push({
         ...commun, to: charger ?? fiche(manque[0]), genre: genreArticle(manque[0]), titre: c.installation.nom,
-        alerte: fort, complement: suite, sansIcone: true, suite: retard ? ['En retard.', arrive].filter(Boolean).join(' ') : arrive,
+        alerte: fort, complement: suite, sansIcone: true, suite: [retard && 'En retard.', arrive, autre && `Commencé par ${autre}.`].filter(Boolean).join(' ') || null,
       })
     } else {
-      const phrase = [pose(c) ? `Pose ${pose(c)}` : null,
-        `${compte(nombre(c.articles_prets), 'prêt')} sur ${quantite(nombre(c.articles_total))}`].filter(Boolean).join(' · ')
+      const total = quantite(nombre(c.articles_total))
+      const avance = autre ? `commencé par ${autre}, ${quantite(nombre(c.articles_prets))} sur ${total}`
+        : `${compte(nombre(c.articles_prets), 'prêt')} sur ${total}`
+      const phrase = [pose(c) ? `Pose ${pose(c)}` : null, pose(c) ? avance : majuscule(avance),
+        autre && charger ? 'Reprendre' : null].filter(Boolean).join(' · ')
       ;(vers ?? prets).push({
         ...commun, camion: true, titre,
         ...(retard ? { alerte: 'En retard', suite: phrase } : { phrase }),

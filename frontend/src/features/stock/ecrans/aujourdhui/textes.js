@@ -3,6 +3,25 @@ import { genreArticle } from '../../dessin/genreArticle'
 
 /* « Aujourd'hui » : les phrases, faites des seules valeurs servies par la lecture. */
 
+/* Une section en panne se dit à sa place, avec ces mots. */
+export const PANNES = {
+  en_retard: "Les commandes en retard n'ont pas pu se charger.",
+  livraisons: "Les livraisons n'ont pas pu se charger.",
+  a_charger: "Les chargements n'ont pas pu se charger.",
+  a_rendre: "Les retours de chantier n'ont pas pu se charger.",
+  sans_chargement: "Vos chantiers sans chargement n'ont pas pu se charger.",
+  comptages: "Les comptages n'ont pas pu se charger.",
+  comptage_initial: "Le comptage de départ n'a pas pu se charger.",
+  a_verifier: "Les points à vérifier n'ont pas pu se charger.",
+  demandes: "Les demandes des équipes n'ont pas pu se charger.",
+  a_commander: "À commander n'a pas pu se charger.",
+}
+/* Qui dit quoi : les deux cartes du bureau, puis les deux accueils du téléphone. */
+export const A_GAUCHE = ['en_retard', 'livraisons', 'a_charger', 'a_rendre']
+export const A_DROITE = ['comptage_initial', 'comptages', 'a_verifier', 'demandes']
+export const AU_MAGASIN = [...A_GAUCHE, 'comptages', 'comptage_initial']
+export const AU_TECHNICIEN = ['a_charger', 'a_rendre', 'sans_chargement', 'demandes']
+
 /** Le nom au milieu d'une phrase : « onduleur Deye 12 kW ». Seuls les mots de métier perdent leur majuscule. */
 export function dansLaPhrase(a) {
   const dit = nombreDe(1, { ...a, unite: '' })

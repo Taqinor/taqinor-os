@@ -34,6 +34,7 @@ export const lectures = {
   aRendre: () => toutesLesPages(`${S}/gestes/a-rendre/`),
   bilan: (installation) => lire(`${S}/gestes/bilan/`, { installation }),
   aVerifier: (params) => lire(`${S}/a-verifier/`, params),
+  aVerifierTous: () => toutesLesPages(`${S}/a-verifier/?ouvert=1`),
   lieux: () => lire(`${S}/lieux/`).then((d) => d.lieux),
   series: (params) => lire(`${I}/series-entrepot/`, params),
   demarrage: () => lire(`${S}/demarrage/`),

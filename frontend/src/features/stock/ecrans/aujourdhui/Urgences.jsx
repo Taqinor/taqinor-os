@@ -2,7 +2,8 @@ import { Link } from 'react-router-dom'
 import Icone from '../../dessin/Icone'
 import Vignette from '../../dessin/Vignette'
 import { compte, majuscule, nombreDe, quantite, uniteDe } from '../../commun/mots'
-import { avancement, de, equipe, interdits, liste, manques, ranger, rendu, suiteManque } from './textes'
+import { A_GAUCHE, avancement, de, equipe, interdits, liste, manques, ranger, rendu, suiteManque } from './textes'
+import Pannes from './Pannes'
 
 /* La carte de gauche : « À faire, par urgence ». */
 
@@ -99,7 +100,7 @@ function uneLigne(x, droits, dire) {
 const aDroite = (d) => Boolean(d.a_commander?.total || d.a_commander?.bas_mais_en_route?.length || d.a_verifier?.total
   || d.comptages?.length || d.demandes?.length || d.comptage_initial?.fini === false)
 
-export default function Urgences({ donnees, auj }) {
+export default function Urgences({ donnees, auj, relire }) {
   const range = ranger(donnees, auj)
   const droits = donnees.droits ?? {}
   const refus = interdits(donnees)
@@ -117,8 +118,9 @@ export default function Urgences({ donnees, auj }) {
           <ul>{lignes.map((x) => uneLigne(x, droits, range.jour))}</ul>
         </div>
       ))}
-      {groupes.length || refus.length || donnees.sections_en_erreur?.length ? null
-        : <p className="st-etat">{aDroite(donnees) ? "Rien d'urgent pour le moment." : 'Rien à faire pour le moment.'}</p>}
+      <Pannes donnees={donnees} parmi={A_GAUCHE} relire={relire} />
+      {groupes.length || refus.length || A_GAUCHE.some((s) => donnees.sections_en_erreur?.includes(s)) ? null
+        : <p className="st-etat">{aDroite(donnees) || donnees.sections_en_erreur?.length ? "Rien d'urgent pour le moment." : 'Rien à faire pour le moment.'}</p>}
       {refus.map((nom) => <p key={nom} className="st-etat">{nom} : votre compte n&apos;y a pas accès</p>)}
     </section>
   )

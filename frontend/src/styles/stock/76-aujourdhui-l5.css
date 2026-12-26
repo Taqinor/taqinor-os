@@ -66,3 +66,9 @@
 .stock-l5 .aj-point__fait { font-size: 13px; font-weight: 700; color: var(--st-ok); }
 .stock-l5 .aj .aj-pied { flex: none; box-sizing: border-box; height: 28px; display: flex; align-items: flex-end; gap: 8px; padding: 0 4px; border-top: 1px solid var(--st-filet); font-size: 13px; line-height: 18px; color: var(--st-texte-2); }
 .stock-l5 .aj-pied > svg { color: var(--st-ok); }
+
+.stock-l5 .aj-voir { align-self: flex-start; margin: 8px 16px 14px; }
+
+/* Sections en panne : une ligne chacune, pour que plusieurs tiennent dans la carte. */
+.stock-l5 .st-pannes .st-etat { flex: none; flex-direction: row; justify-content: space-between; gap: 12px; padding: 8px; text-align: left; }
+.stock-l5 .st-pannes .st-bouton { flex: none; }
