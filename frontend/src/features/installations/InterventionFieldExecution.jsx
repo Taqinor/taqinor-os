@@ -1538,7 +1538,8 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const se = affiche.series
   const valeurs = [
     [arrivee, stop.arrivee_gps_lat != null
-      ? 'Position enregistrée une fois, à l\'arrivée' : 'Arrivée déclarée, sans position'],
+      ? 'Position enregistrée une fois, à l\'arrivée'
+      : arrivee ? 'Arrivée déclarée, sans position' : 'Heure et position non enregistrées'],
     [safety ? `${consignes.filter((c) => c.coche).length} sur ${consignes.length}` : 'à renseigner',
       nomsCourts(consignes)],
   ]

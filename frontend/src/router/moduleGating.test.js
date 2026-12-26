@@ -151,6 +151,7 @@ describe('écrans Chantiers — garde de route = droit du serveur, par rôle et 
     '/planification': CHANTIERS,
     '/chantiers/reception': CHANTIERS,
     '/interventions': INTERVENTIONS,
+    '/atelier': INTERVENTIONS,
     '/ma-journee': INTERVENTIONS,
     '/ma-journee/sur-le-toit/:id': INTERVENTIONS,
     '/ma-journee/fin-de-journee/:id': INTERVENTIONS,

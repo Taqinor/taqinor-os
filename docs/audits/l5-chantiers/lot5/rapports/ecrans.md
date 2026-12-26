@@ -331,6 +331,18 @@ Rouges serveur de la tête 64f76d00f4 : 2 (`tests_prochaine_action`) et 4 (`test
 - 3 : deux lectures des livraisons et deux des bons de commande sur un devis qui vient d'être créé (gardes de livraison de D5 et APOD30) ; un devis sans bon de commande n'a rien de livré.
 - 5 : seul `LeadActivitySerializer` a changé, voulu : il hérite de `SansJetonMixin` (D10, commit 65dd7d8daf).
 
+Seconde liste du même relecteur :
+
+| Lu en direct | Tâche | Ce qui change |
+|---|---|---|
+| Planning : « Attend l'acompte et le matériel » sans raison | ACHT2031 | La raison déjà servie s'écrit aussi quand l'acompte manque : « le matériel (commandé, en route) », « (pas encore commandé) » |
+| Commercial : « Atelier » puis 403 | ACHT2032 | Menu et route suivent la garde du serveur ; rien n'est ouvert de plus |
+| « Arrivée non déclarée » et « déclarée » ensemble | ACHT2033 | « Heure et position non enregistrées » sous « non déclarée » |
+| « TVA % » coupé | ACHT2035 | Marges de la case réduites, au devis et à la facture ; largeur minimale de la colonne à la facture. Calculé, pas mesuré dans un navigateur |
+| Clients du conflit d'un autre technicien | ACHT2034 | `conflits-affectation` suit la portée des interventions du compte |
+
+Instantanés régénérés, changement voulu : les dix de l'écran de devis (`generator/__golden__`), pour la seule marge de la case « TVA % ».
+
 ## Tranché sans le fondateur
 
 | Question | Option prise | Pourquoi | Revenir en arrière |
@@ -353,6 +365,7 @@ Rouges serveur de la tête 64f76d00f4 : 2 (`tests_prochaine_action`) et 4 (`test
 | Relecture ratée après une réponse perdue | L'écran et la saisie restent, la phrase demande de recharger | Rien de saisi n'est perdu | Annuler 5a612bf91c |
 | Client qui a signé sur papier au bureau | « Accepté » sur sa page : rien en base ne distingue cette signature d'un simple clic | Mieux vaut un mot en dessous que dire « signé » à tort | Annuler 75ed87105d |
 | Contenu structuré au Journal | Dit « modifié », sans son contenu | Le contenu enregistré est tronqué et illisible | Annuler 75ed87105d |
+| Conflit dont le Technicien n'ouvre qu'une des deux interventions | Dit, avec le nombre, sans nommer l'autre chantier | Même règle que la carte du chantier (« un autre chantier ») | Retirer `conflits_lus` de la vue |
 
 ## Notes, rien de fait (26/12/2026)
 
