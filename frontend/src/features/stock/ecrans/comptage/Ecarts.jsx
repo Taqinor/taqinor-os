@@ -4,9 +4,9 @@ import { genreArticle } from '../../dessin/genreArticle'
 import { useIsAdmin } from '../../../../hooks/useHasPermission'
 import { lectures } from '../../commun/api'
 import useLecture from '../../commun/useLecture'
-import { compte, heure, majuscule, quantite, uniteDe } from '../../commun/mots'
-import { Coche, Triangle } from './Signes'
-import { aAppliquer, codeCase, ecartDe, enPhrase, nomDit, jourCourt, motEcart, personnes, RAISONS, sensDe, signe } from './regles'
+import { compte, heure, libre, majuscule, quantite, uniteDe } from '../../commun/mots'
+import { Coche, Stock, Triangle } from './Signes'
+import { aAppliquer, codeCase, ecartDe, enPhrase, nomDit, jourCourt, motEcart, personnes, RAISONS, sensDe, signe, stockDit } from './regles'
 
 const GENRES = { sortie: 'Sortie', entree: 'Entrée', reception: 'Entrée', chargement: 'Chargement', retour: 'Retour', ajustement: 'Correction', transfert: 'Déplacement' }
 
@@ -22,24 +22,26 @@ function Mouvements({ produit, lieuId }) {
   const lignes = gardes.map((g) => {
     const a = g.articles?.find((x) => x.produit_id === produit) ?? {}
     const solde = a.soldes?.find((s) => s.emplacement_id === lieuId)?.quantite
-    return { g, a, solde }
+    // Le lieu est à 0 mais le stock total servi est négatif : le manque se dit, sinon deux sorties « restent » 0.
+    const { disponible, manque } = libre(solde)
+    return { g, a, solde, reste: disponible, manque: manque || (disponible === 0 ? libre(a.en_tout).manque : 0) }
   })
-  const reste = lignes.some((l) => l.solde !== undefined)
+  const avecReste = lignes.some((l) => l.solde !== undefined)
   return (
     <>
       <p className="st-inv__titre-mvt">
         <strong>{`Ses ${compte(gardes.length, 'dernier', 'derniers').replace('1 dernier', 'dernier')} ${gardes.length > 1 ? 'mouvements' : 'mouvement'}${tous.some((g) => g.annulee_par || g.annule_ligne) ? ', hors annulés' : ''}`}</strong>
-        {reste && <span>reste</span>}
+        {avecReste && <span>reste</span>}
       </p>
-      <table className="st-inv__mvt">
+      <table className="st-inv__mvt" data-manque={lignes.some((l) => l.manque) || undefined}>
         <colgroup><col className="st-inv__mvt-quand" /><col /><col className="st-inv__mvt-qte" /><col className="st-inv__mvt-reste" /></colgroup>
         <tbody>
-          {lignes.map(({ g, a, solde }) => (
+          {lignes.map(({ g, a, reste, manque }) => (
             <tr key={g.cle}>
               <td>{[jourCourt(g.date), heure(g.date)].filter(Boolean).join(', ')}</td>
               <td>{[GENRES[g.genre] ?? majuscule(g.genre), g.installation?.nom || g.note].filter(Boolean).join(', ')}</td>
               <td>{g.deplace || a.quantite === undefined ? a.quantite : signe(a.quantite)}</td>
-              <td>{solde}</td>
+              <td><Stock disponible={reste} manque={manque} /></td>
             </tr>
           ))}
         </tbody>
@@ -54,13 +56,14 @@ function Ecart({ ligne, article, lieuId, onRaison, refus }) {
   const unite = uniteDe(article)
   const choix = RAISONS[sens]
   const rangees = sens === 'manque' ? [choix.slice(0, 3), choix.slice(3)] : [choix.slice(0, 2), choix.slice(2)]
+  const enManque = libre(ligne.quantite_theorique).manque > 0
   return (
     <article className="st-inv__carte">
-      <div className="st-inv__carte-tete">
+      <div className="st-inv__carte-tete" data-manque={enManque || undefined}>
         <Vignette produit={article} genre={genreArticle(article ?? { nom: ligne.designation })} taille={36} />
         <div>
           <strong>{ligne.designation}</strong>
-          <span>{majuscule([codeCase(article), `attendu ${quantite(ligne.quantite_theorique, unite)}`, `compté ${quantite(ligne.quantite_comptee, unite)}`].filter(Boolean).join(', '))}</span>
+          <span>{majuscule([codeCase(article), `attendu ${stockDit(ligne.quantite_theorique, unite)}`, `compté ${quantite(ligne.quantite_comptee, unite)}`].filter(Boolean).join(', '))}</span>
         </div>
         <span className="st-inv__mot"><Triangle ecart={ecart} /><strong data-sens={sens}>{motEcart(ecart, unite)}</strong></span>
       </div>
@@ -91,6 +94,7 @@ export default function Ecarts({ comptage }) {
   const [confirme, setConfirme] = useState(false)
   // Les manques d'abord : c'est ce qui coûte.
   const ecarts = aAppliquer(lignes).sort((a, b) => ecartDe(a) - ecartDe(b))
+  const corrigees = lignes.filter((l) => ecartDe(l) && l.applique_le).length
   const sansRaison = ecarts.filter((l) => !l.raison).length
   const expliques = ecarts.length - sansRaison
   const inconnus = lignes.filter((l) => l.compte && ecartDe(l) === null).length
@@ -123,12 +127,15 @@ export default function Ecarts({ comptage }) {
     setEnvoi(false)
   }
 
-  let titre = inconnus ? 'Écarts au retour du réseau' : 'Aucun écart'
+  let titre = inconnus ? 'Écarts au retour du réseau' : corrigees ? compte(corrigees, 'écart corrigé', 'écarts corrigés') : 'Aucun écart'
   if (ecarts.length) {
     titre = sansRaison ? `${compte(ecarts.length, 'écart')} à expliquer`
       : `${compte(ecarts.length, 'écart')}, ${compte(expliques, 'raison choisie', 'raisons choisies')}`
   }
   const sousTitre = [qui.length ? `Compté par ${qui.join(' et ')}` : null, peutAppliquer && ecarts.length ? 'à valider par vous' : null].filter(Boolean).join(', ')
+
+  // Pendant la confirmation, elle seule reste : un bouton doré, la liste des écarts une fois.
+  const confirmant = pret && peutAppliquer && confirme && ecarts.length > 0
 
   return (
     <aside className="st-carte st-inv__ecarts" aria-label="Les écarts">
@@ -142,7 +149,7 @@ export default function Ecarts({ comptage }) {
       ))}
       {refusGeste && <p className="st-inv__refus" role="alert">{refusGeste}</p>}
       {fait && !ecarts.length && <p className="st-inv__fait" role="status">{`Enregistré, ${compte(fait, 'article corrigé', 'articles corrigés')}`}</p>}
-      {ecarts.length > 0 && peutAppliquer && (
+      {ecarts.length > 0 && peutAppliquer && !confirmant && (
         <button type="button" className="st-bouton st-bouton--or st-inv__appliquer" disabled={sansRaison > 0 || envoi} onClick={valider}>
           {sansRaison ? `Il manque ${compte(sansRaison, 'raison')}` : ecarts.length === 1 ? "Appliquer l'écart" : `Appliquer les ${ecarts.length} écarts`}
         </button>
@@ -152,7 +159,7 @@ export default function Ecarts({ comptage }) {
       {droitDAppliquer === false && !fini && lignes.length > 0 && restants === 0
         && <p className="st-inv__fait" role="status">Comptage fini : le gérant valide les écarts.</p>}
       {inconnus > 0 && <p className="st-inv__legende">{`${compte(inconnus, 'écart à calculer', 'écarts à calculer')} au retour du réseau.`}</p>}
-      {!fini && (ecarts.length > 0 || restants > 0) && (
+      {!fini && !confirmant && (ecarts.length > 0 || restants > 0) && (
         <p className="st-inv__legende">
           {ecarts.length > 0 && <>{`${nommes}.`}<br /></>}
           {restants === 1 ? "L'article pas encore compté ne change pas." : restants > 1 ? `Les ${restants} articles pas encore comptés ne changent pas.` : null}
@@ -165,7 +172,7 @@ export default function Ecarts({ comptage }) {
           {ecarts.length ? `Terminer : ${corriges}` : 'Terminer le comptage'}
         </button>
       )}
-      {pret && peutAppliquer && confirme && ecarts.length > 0 && (
+      {confirmant && (
         <div className="st-inv__confirme" role="group" aria-label="Confirmer la fin du comptage">
           <p>{`En terminant, ${corriges} dans le stock : ${nommes}.`}</p>
           <button type="button" className="st-bouton st-bouton--or st-inv__appliquer" disabled={envoi} onClick={clore}>Corriger et terminer</button>

@@ -104,8 +104,13 @@
 .stock-l5 .st-inv__legende { margin: 8px 0 0; text-align: center; font-size: 13px; line-height: 17px; color: var(--st-texte-2); }
 .stock-l5 .st-inv__refus { margin: 8px 0 0; font-size: 13px; color: var(--st-manque); }
 .stock-l5 .st-inv__fait { margin: 8px 0 0; font-weight: 700; color: var(--st-ok); }
-.stock-l5 .st-inv__confirme { margin-top: 10px; text-align: center; font-size: 13px; line-height: 19px; }
-.stock-l5 .st-inv__confirme p { margin: 0; }
+.stock-l5 .st-inv__confirme { position: sticky; bottom: -16px; z-index: 1; margin: 10px 0 -16px; padding: 10px 0 16px; border-top: 1px solid var(--st-filet); background: var(--st-surface); text-align: center; font-size: 13px; line-height: 19px; }
+.stock-l5 .st-inv__confirme p { margin: 0; max-height: 30vh; overflow-y: auto; }
+/* Un stock négatif prend deux lignes : « 0, » puis « il en manque N ». */
+.stock-l5 :is(.st-inv__attendu, .st-inv__mvt td) small { display: block; font: 600 12px/14px var(--st-police); color: var(--st-manque); white-space: nowrap; }
+.stock-l5 .st-inv__mvt[data-manque] .st-inv__mvt-reste { width: 86px; }
+.stock-l5 .st-inv__carte-tete[data-manque] { height: auto; min-height: 44px; }
+.stock-l5 .st-inv__carte-tete[data-manque] > div { white-space: normal; }
 .stock-l5 .st-inv__choix { flex: 1; min-width: 0; padding: 20px; overflow: auto; }
 .stock-l5 .st-inv__choix h1 { margin: 0 0 8px; font: 700 18px/24px var(--st-titre); }
 .stock-l5 .st-inv__choix ul { list-style: none; margin: 0 0 8px; padding: 0; }
