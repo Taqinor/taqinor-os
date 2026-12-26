@@ -1,6 +1,6 @@
 {
   "endpoint": "POST /api/django/stock/propositions/{produit_id}/pas-cette-fois/",
-  "pourquoi": "« Pas cette fois » sur une ligne à commander (droit `achats_commander`, sans corps, `Idempotency-Key` lu). La ligne sort de `a_commander` (et de la commande de réappro) jusqu'à la prochaine baisse : disponible passé sous `disponible`, ou sortie de stock écrite après `ecartee_le`. Elle reste relue dans `aujourdhui/` → `a_commander.ecartees` avec la même forme. 404 : article d'une autre société ; 409 : aucune proposition en cours.",
+  "pourquoi": "« Pas cette fois » sur une ligne à commander (droit `achats_commander`, sans corps, `Idempotency-Key` lu). La ligne sort de `a_commander` (et de la commande de réappro) jusqu'à la prochaine baisse : disponible passé sous `disponible`, ou sortie de stock écrite après `ecartee_le`. Elle reste relue dans `aujourdhui/` → `a_commander.ecartees` avec la même forme. 404 : article d'une autre société ; 409 : aucune proposition en cours. Défaire : `DELETE` sur la même route, même droit, sans corps → 204 sans contenu, la ligne revient ; 404 s'il n'y a rien à défaire.",
   "exemple": {
     "produit_id": 4,
     "nom": "Câble solaire 6 mm² noir",

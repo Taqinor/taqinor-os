@@ -37,10 +37,10 @@ class SeuilsView(APIView):
 
 
 class PasCetteFoisView(IdempotentCreateMixin, APIView):
-    """``POST propositions/{produit_id}/pas-cette-fois/`` : jusqu'à la prochaine baisse."""
+    """``propositions/{produit_id}/pas-cette-fois/`` : POST écarte jusqu'à la prochaine baisse, DELETE défait."""
 
     permission_classes = [HasPermissionOrLegacy('achats_commander')]
-    http_method_names = ['post', 'options']
+    http_method_names = ['post', 'delete', 'options']
 
     @extend_schema(request=None, responses={
         201: corps('PropositionEcarteeServie', **_ECART),
@@ -51,3 +51,8 @@ class PasCetteFoisView(IdempotentCreateMixin, APIView):
                 company=request.user.company, user=request.user, produit_id=produit_id),
                 status=status.HTTP_201_CREATED),
             suffixe=str(produit_id))
+
+    @extend_schema(request=None, responses={204: None, 403: detail_reponse(), 404: detail_reponse()})
+    def delete(self, request, produit_id):
+        propositions.defaire(company=request.user.company, produit_id=produit_id)
+        return Response(status=status.HTTP_204_NO_CONTENT)

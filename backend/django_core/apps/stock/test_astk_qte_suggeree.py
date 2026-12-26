@@ -193,6 +193,26 @@ class ArrondiEtPasCetteFoisTests(TestCase):
             quantite=1, quantite_avant=161, quantite_apres=160, reference='SORTIE-APRES')
         self.assertEqual(self._section()['total'], 1)
 
+    def test_defaire_rend_la_proposition(self):
+        url = f'/api/django/stock/propositions/{self.cable.pk}/pas-cette-fois/'
+        self.assertEqual(self.api.delete(url).status_code, 404)
+        self._ecarter()
+        voisin = User.objects.create_user(
+            username='arrondi-voisin', password='x', role_legacy='admin',
+            company=Company.objects.create(nom='arrondi-c', slug='arrondi-c'))
+        lecteur = User.objects.create_user(
+            username='arrondi-lit', password='x', company=self.company, role_legacy='normal')
+        for compte, attendu in ((voisin, 404), (lecteur, 403)):
+            self.api.force_authenticate(compte)
+            self.assertEqual(self.api.delete(url).status_code, attendu)
+        self.api.force_authenticate(self.admin)
+        self.assertEqual(self._section()['total'], 0)
+        resp = self.api.delete(url)
+        self.assertEqual((resp.status_code, resp.content), (204, b''))
+        section = self._section()
+        self.assertEqual((section['total'], section['ecartees']), (1, []))
+        self.assertEqual(self.api.delete(url).status_code, 404)
+
     def test_societe_droit_et_rejeu(self):
         autre = Company.objects.create(nom='arrondi-b', slug='arrondi-b')
         voisin = Produit.objects.create(

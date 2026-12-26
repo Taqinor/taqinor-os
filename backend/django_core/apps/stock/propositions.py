@@ -103,6 +103,15 @@ def ecartees(company):
         valables.values(), key=lambda li: (li.produit.nom, li.produit_id))]
 
 
+def defaire(*, company, produit_id):
+    """Retire le « pas cette fois » d'un article : la proposition revient."""
+    from .models import PropositionEcartee
+
+    supprimees, _ = PropositionEcartee.objects.filter(company=company, produit_id=produit_id).delete()
+    if not supprimees:
+        raise NotFound('Rien à défaire pour cet article.')
+
+
 @transaction.atomic
 def ecarter(*, company, user, produit_id):
     """« Pas cette fois » : écarte la proposition en cours d'un article."""

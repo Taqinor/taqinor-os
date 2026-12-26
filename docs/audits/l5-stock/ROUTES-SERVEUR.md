@@ -29,7 +29,7 @@ Préfixe : `/api/django/stock/`.
 | Numero, TelNumero | frise d'un numéro | à écrire | ASTK294 | lot 2 |
 | Demarrage | avancement et annulation d'import | à écrire | ASTK297 | lot 2 |
 | Reception, TelReception, Achats : abîmés, photos, numéro du bon, réclamations | `…/recevoir/` (clés `abimes`, `numero_bon`), `receptions-fournisseur/<id>/photos/`, `abimes-reception/` | `reception_abimes.json` | ASTK291 | lot 2, en construction |
-| Achats, Aujourd'hui : « il manque 440 m, vendu par rouleau de 500 m », « Pas cette fois » | `POST propositions/{produit_id}/pas-cette-fois/` ; `aujourdhui/` → `a_commander` (`arrondi`, `conditionnement`, `ecartees`) | `pas_cette_fois.json`, `aujourdhui_stock.json` | ASTK293 | lot 2 |
+| Achats, Aujourd'hui : « il manque 440 m, vendu par rouleau de 500 m », « Pas cette fois » | `POST propositions/{produit_id}/pas-cette-fois/` (défaire : `DELETE`, 204 / 404) ; `aujourdhui/` → `a_commander` (`arrondi`, `conditionnement`, `ecartees`) | `pas_cette_fois.json`, `aujourdhui_stock.json` | ASTK293 | lot 2 |
 | Demarrage étape 4, Produits : « seuil à définir », seuil proposé | `GET seuils/` (paginé : `page`, `page_size` → `{count,next,previous,results}`) | `seuils_stock.json` | ASTK296 | lot 2 |
 
 ## Les quatre mots
