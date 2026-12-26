@@ -316,6 +316,28 @@ class TestSuggestTrigramme(TestCase):
             self.assertGreater(r['score'], 0.3)
         scores = [r['score'] for r in resp.data['results']]
         self.assertEqual(scores, sorted(scores, reverse=True))
+
+    def test_montant_ecrit_dans_un_nom_reserve_a_qui_voit_les_montants(self):
+        from apps.roles.models import Role
+        from apps.stock.models import Produit
+        Produit.objects.create(company=self.company, nom='Rail alu (retenue 750 DH)',
+                               prix_vente=0)
+        terrain = User.objects.create_user(
+            username='suggest_terrain', password='x', company=self.company,
+            role=Role.objects.create(company=self.company, nom='Magasin',
+                                     permissions=['stock_voir']))
+
+        def lire(user, q):
+            api = APIClient()
+            api.force_authenticate(user)
+            rep = api.get(self.URL, {'q': q})
+            self.assertEqual(rep.status_code, 200, rep.data)
+            return [r['label'] for r in rep.data['results'] if r['type'] == 'produit']
+        self.assertEqual(lire(self.user, 'Rail alu'), ['Rail alu (retenue 750 DH)'])
+        [vu] = lire(terrain, 'Rail alu')
+        self.assertIn('Rail alu', vu)
+        self.assertNotIn('750', vu)
+        self.assertEqual(lire(terrain, '750 DH'), [])
         for i in range(12):
             Lead.objects.create(company=self.company, nom=f'Bennani{i}')
         self.assertLessEqual(
