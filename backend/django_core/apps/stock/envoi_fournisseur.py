@@ -4,11 +4,26 @@ Ouvrir WhatsApp avec ``marquer: false`` ne change rien ; c'est la réponse de
 la personne (« confirmer-envoi ») qui fait passer la commande en « envoyée ».
 Chaque départ, et chaque courriel qui n'est pas parti, s'écrit au fil de la
 commande avec la personne et l'heure.
-"""
-from django.utils import timezone
-from rest_framework import serializers
 
-from .services import log_bcf_chatter
+ASTK292 — chaque tentative s'écrit aussi dans ``EnvoiCommande`` : par courriel,
+AVANT l'envoi (hors de toute transaction qui l'annulerait), puis conclue. Une
+tentative jamais conclue veut dire « on ne sait pas » : rien n'est renvoyé sans
+que la personne le demande.
+"""
+import logging
+
+from django.db import transaction
+from django.utils import timezone
+from drf_spectacular.utils import extend_schema_field
+from rest_framework import serializers
+from rest_framework.response import Response
+
+from .corps_achats import BcfEnvoyerEmailCorps
+from .models_envois import EnvoiCommande
+from .serializers import BonCommandeFournisseurSerializer
+from .services import bcf_en_retard, log_bcf_chatter
+
+logger = logging.getLogger(__name__)
 
 # Canal reçu → la façon de le dire au fil de la commande.
 CANAUX = {
@@ -24,6 +39,11 @@ PAS_PARTIE = "Pas partie : le courriel n'a pas pu partir"
 class LienWhatsappCorps(serializers.Serializer):
     """``POST bons-commande-fournisseur/{id}/whatsapp/`` (tout facultatif)."""
     marquer = serializers.BooleanField(required=False)
+
+
+class EnvoyerEmailCorps(BcfEnvoyerEmailCorps):
+    """``POST bons-commande-fournisseur/{id}/envoyer-email/`` (tout facultatif)."""
+    renvoyer = serializers.BooleanField(required=False)
 
 
 class ConfirmerEnvoiCorps(serializers.Serializer):
@@ -43,3 +63,216 @@ def tracer_echec_courriel(bon_commande, user):
     """Courriel non parti : dit au fil d'une commande restée en brouillon."""
     if bon_commande.statut == bon_commande.Statut.BROUILLON:
         log_bcf_chatter(bon_commande, user=user, body=PAS_PARTIE)
+
+
+def noter(bc, user, canal, reussi, **champs):
+    """Une ligne de plus : « envoi » en brouillon, « relance » ensuite.
+
+    À appeler AVANT de changer le statut de la commande."""
+    genre = (EnvoiCommande.Genre.ENVOI if bc.statut == bc.Statut.BROUILLON
+             else EnvoiCommande.Genre.RELANCE)
+    return EnvoiCommande.objects.create(
+        company=bc.company, bon_commande=bc, genre=genre, canal=canal,
+        par=user, reussi=reussi, **champs)
+
+
+def confirmer_relance(bc, canal, user):
+    """« L'avez-vous envoyée ? » après une relance ouverte sur ce canal."""
+    if bc.statut != bc.Statut.ENVOYE:
+        return False
+    attente = bc.envois.filter(
+        company=bc.company, genre=EnvoiCommande.Genre.RELANCE,
+        canal=canal, reussi=None, cle='').last()
+    if attente is None:
+        return False
+    attente.reussi, attente.par = True, user
+    attente.save(update_fields=['reussi', 'par', 'updated_at'])
+    quand = timezone.localtime().strftime('%d/%m/%Y à %H:%M')
+    log_bcf_chatter(bc, user=user,
+                    body=f'Relancée {CANAUX[canal]}, le {quand} par {_nom(user)}')
+    return True
+
+
+def _nom(user):
+    if user is None:
+        return None
+    return user.get_full_name() or user.get_username()
+
+
+def _quand(instant):
+    return serializers.DateTimeField().to_representation(instant)
+
+
+def _etat(envoi):
+    return {True: 'parti', False: 'echec', None: 'inconnu'}[envoi.reussi]
+
+
+def _resume(envoi):
+    return {'etat': _etat(envoi), 'canal': envoi.canal or None,
+            'le': _quand(envoi.tente_le), 'par': _nom(envoi.par),
+            'erreur': envoi.erreur or None}
+
+
+def rejouer(bc, cle):
+    """La réponse déjà donnée pour cette clé, ou ``None`` si elle est neuve."""
+    if not cle:
+        return None
+    envoi = bc.envois.filter(company=bc.company, cle=cle).first()
+    if envoi is None:
+        return None
+    if envoi.code_reponse is None:
+        return _refus_inconnu(envoi)
+    return Response(envoi.reponse, status=envoi.code_reponse)
+
+
+def _refus_inconnu(envoi):
+    quand = timezone.localtime(envoi.tente_le).strftime('%d/%m/%Y à %H:%M')
+    return Response({
+        'detail': (f'Envoi par courriel tenté le {quand} par {_nom(envoi.par)} : '
+                   'on ne sait pas si la commande est partie. Vérifiez avant de renvoyer.'),
+        'code': 'envoi_inconnu', 'derniere_tentative': _resume(envoi),
+    }, status=409)
+
+
+def _reserver(bc, user, cle, renvoyer):
+    """La tentative écrite avant de partir : ``(ligne, None)`` ou ``(None, refus)``.
+
+    Verrou sur la commande : deux demandes simultanées n'envoient qu'une fois."""
+    with transaction.atomic():
+        bc = type(bc).objects.select_for_update().get(pk=bc.pk, company=bc.company)
+        deja = rejouer(bc, cle)
+        if deja is not None:
+            return None, deja
+        dernier = bc.envois.filter(company=bc.company, canal='courriel').last()
+        if dernier is not None and dernier.reussi is None and not renvoyer:
+            return None, _refus_inconnu(dernier)
+        return noter(bc, user, 'courriel', None, cle=cle or ''), None
+
+
+def _conclure(envoi, reussi, code, corps_reponse, erreur=''):
+    envoi.reussi, envoi.code_reponse = reussi, code
+    envoi.reponse, envoi.erreur = corps_reponse, (erreur or '')[:200]
+    envoi.save(update_fields=['reussi', 'code_reponse', 'reponse', 'erreur', 'updated_at'])
+    return Response(corps_reponse, status=code)
+
+
+def _partir(bc, user, saisie, to_email):
+    """Rend le PDF puis envoie : ``(ok, log)``, ``(False, None)`` sans PDF."""
+    from apps.ventes.services import log_supplier_email
+    from .utils.pdf_fournisseur import generate_bcf_pdf
+
+    # AMSG70 (C-AMSG-030) — le corps promet « ci-joint » : PDF indisponible ⇒
+    # rien ne part (jumeau AFAC42).
+    try:
+        piece = generate_bcf_pdf(bc)
+    except Exception:  # noqa: BLE001 — journalisé, refus nommé (D-ENF22-BLE001)
+        logger.warning('envoyer_email : PDF indisponible, envoi refusé', exc_info=True)
+        return False, None
+    fournisseur_nom = bc.fournisseur.nom if bc.fournisseur_id else ''
+    sujet = (saisie.get('sujet') or '').strip() or f'Bon de commande {bc.reference}'
+    texte = (saisie.get('corps') or '').strip() or (
+        f'Bonjour {fournisseur_nom},\n\n'
+        f'Veuillez trouver ci-joint notre bon de commande {bc.reference}.\n\n'
+        f'Merci de nous confirmer la disponibilité.\n\n'
+        f'Cordialement,')
+    return log_supplier_email(
+        company=bc.company, to_email=to_email, sujet=sujet, corps=texte,
+        attachment=piece, attachment_name=f'{bc.reference}.pdf',
+        reference=bc.reference, user=user)
+
+
+def envoyer_courriel(bc, user, saisie, to_email, cle, marquer):
+    """Tente un envoi par courriel et le conclut. ``marquer`` passe la commande
+    « envoyée ». Rend la réponse ; une tentative interrompue reste « inconnue »."""
+    envoi, refus = _reserver(bc, user, cle, saisie.get('renvoyer'))
+    if refus is not None:
+        return refus
+    try:
+        ok, log = _partir(bc, user, saisie, to_email)
+    except Exception as exc:
+        envoi.erreur = f'Envoi interrompu ({type(exc).__name__})'[:200]
+        envoi.save(update_fields=['erreur', 'updated_at'])
+        raise
+    if log is None:
+        tracer_echec_courriel(bc, user)
+        detail = "PDF du bon de commande indisponible : rien n'est parti."
+        return _conclure(envoi, False, 502, {'detail': detail}, detail)
+    if not ok:
+        # AAPV46 : l'e-mail n'est pas parti -> le BCF reste en brouillon.
+        tracer_echec_courriel(bc, user)
+        return _conclure(envoi, False, 502, {
+            'detail': "L'e-mail n'est pas parti : le bon de commande reste en brouillon.",
+            'log_id': log.id, 'email_statut': log.statut, 'statut': bc.statut,
+        }, getattr(log, 'erreur', '') or "Le courriel n'a pas pu partir")
+    statut = bc.Statut.ENVOYE if bc.statut == bc.Statut.BROUILLON else bc.statut
+    reponse = _conclure(envoi, True, 200, {
+        'detail': f'Email envoyé à {to_email}.',
+        'log_id': log.id, 'email_statut': log.statut, 'statut': statut,
+    })
+    marquer(bc)
+    tracer_envoi(bc, 'courriel', user)
+    return reponse
+
+
+def etat_affiche(bc):
+    """L'état montré d'une commande : le SEUL calcul (reste abandonné compris)."""
+    statut = bc.Statut
+    fixes = {statut.ANNULE: 'annulee', statut.BROUILLON: 'brouillon', statut.RECU: 'recue'}
+    if bc.statut in fixes:
+        return fixes[bc.statut]
+    if bc.est_entierement_recu:
+        return 'recue'
+    if bcf_en_retard(bc):
+        return 'en_retard'
+    if any(ligne.quantite_recue > 0 for ligne in bc.lignes.all()):
+        return 'recue_en_partie'
+    return 'confirmee' if bc.date_confirmee_fournisseur else 'envoyee'
+
+
+class EnvoiResumeSerializer(serializers.Serializer):
+    etat = serializers.CharField(help_text='jamais, parti, echec ou inconnu')
+    canal = serializers.CharField(allow_null=True)
+    le = serializers.DateTimeField(allow_null=True)
+    par = serializers.CharField(allow_null=True)
+    erreur = serializers.CharField(allow_null=True)
+
+
+class DerniereRelanceSerializer(serializers.Serializer):
+    canal = serializers.CharField(allow_null=True)
+    le = serializers.DateTimeField()
+    par = serializers.CharField(allow_null=True)
+
+
+class BcfSuiviSerializer(BonCommandeFournisseurSerializer):
+    """La commande, avec son envoi, sa dernière relance et son état montré."""
+    envoi = serializers.SerializerMethodField()
+    derniere_relance = serializers.SerializerMethodField()
+    etat_affiche = serializers.SerializerMethodField()
+
+    class Meta(BonCommandeFournisseurSerializer.Meta):
+        fields = [*BonCommandeFournisseurSerializer.Meta.fields,
+                  'envoi', 'derniere_relance', 'etat_affiche']
+
+    @extend_schema_field(EnvoiResumeSerializer)
+    def get_envoi(self, bc):
+        envois = [e for e in bc.envois.all() if e.genre == EnvoiCommande.Genre.ENVOI]
+        if envois:
+            return _resume(envois[-1])
+        # Commande partie avant qu'on l'écrive : on le dit, sans rien inventer.
+        partie = (bc.statut in (bc.Statut.ENVOYE, bc.Statut.RECU)
+                  or any(ligne.quantite_recue > 0 for ligne in bc.lignes.all()))
+        return {'etat': 'parti' if partie else 'jamais', 'canal': None, 'le': None,
+                'par': None, 'erreur': None}
+
+    @extend_schema_field(DerniereRelanceSerializer(allow_null=True))
+    def get_derniere_relance(self, bc):
+        parties = [e for e in bc.envois.all()
+                   if e.genre == EnvoiCommande.Genre.RELANCE and e.reussi]
+        if not parties:
+            return None
+        resume = _resume(parties[-1])
+        return {cle: resume[cle] for cle in ('canal', 'le', 'par')}
+
+    @extend_schema_field(serializers.CharField())
+    def get_etat_affiche(self, bc):
+        return etat_affiche(bc)
