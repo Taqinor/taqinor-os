@@ -199,6 +199,8 @@ class ReceptionAvecTropRecuSerializer(ReceptionFournisseurSerializer):
             lignes = self.instance.lignes.all() if lignes is None else lignes
             autres = autres_gardes(self.instance) if autres is None else autres
         if not lignes and not autres:
+            if self.instance is not None:  # rien d'écrit et rien d'envoyé
+                raise ConflitEtat('Au moins une ligne est requise.')
             raise serializers.ValidationError({'lignes': ['Au moins une ligne est requise.']})
         return attrs
 

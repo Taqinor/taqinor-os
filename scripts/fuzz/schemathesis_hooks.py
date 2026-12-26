@@ -764,6 +764,9 @@ _FICHIERS_VALIDES = (
     # les octets (``store_attachment`` : image PNG/JPEG/WebP).
     (re.compile(r'^/api/django/visites/visites/\{[^/]+\}/photos/$'), {'POST'},
      {'fichier': _PNG_MINIMAL}),
+    # ASTK291 — photo d'une réception (``store_attachment`` : image).
+    (re.compile(r'^/api/django/(stock|achats)/receptions-fournisseur/\{[^/]+\}/photos/$'), {'POST'},
+     {'photo': _PNG_MINIMAL}),
     # ERR-ENF11-FUZZ-AUTOMATION — pièce jointe d'une demande d'approbation : le
     # part ``file`` nommé mais VIDE est refusé par le stockage (400) alors que
     # le schéma n'exprime que ``format: binary``.

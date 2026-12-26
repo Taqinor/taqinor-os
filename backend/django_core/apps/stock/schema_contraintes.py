@@ -117,6 +117,11 @@ MOUVEMENT_LIBRE = {'remplacer': {'type_mouvement': TYPE_MOUVEMENT_LIBRE},
                    'proprietes': {'quantite': {'maximum': QUANTITE_MAX}},
                    'racine': QUANTITE_SELON_TYPE}
 
+BON_OU_ABIME = {'anyOf': [
+    {'properties': {'quantite': {'minimum': 1}}},
+    {'required': ['abimes'], 'properties': {'abimes': {'type': 'object'}}},
+]}
+
 #: CI #997 fuzz — édition de prix en masse (``apply_product_bulk``) : mode
 #: percent (> -100 %) ou fixed (> 0), bornés à 99 999 999,99 ; les autres
 #: actions ignorent mode/valeur.
@@ -198,7 +203,9 @@ CONTRAINTES = {
         'proprietes': QUANTITE_POSITIVE},
     'ReceptionFournisseurRequest': {'proprietes': LIGNES_NON_VIDE},
     'PatchedReceptionFournisseurRequest': {'proprietes': LIGNES_NON_VIDE},
+    # ASTK291 — à « recevoir », 0 en bon état seulement si la ligne porte de l'abîmé.
     'LigneReceptionFournisseurRequest': {'proprietes': QUANTITE_POSITIVE},
+    'BcfRecevoirLigneCorpsRequest': {'racine': BON_OU_ABIME},
     'PatchedLigneReceptionFournisseurRequest': {
         'proprietes': QUANTITE_POSITIVE},
     'RetourFournisseurRequest': {'proprietes': LIGNES_NON_VIDE},

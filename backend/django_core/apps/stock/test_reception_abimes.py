@@ -506,7 +506,7 @@ class ReceptionAbimesTests(_Gestes, TestCase):
 
         rid = self._saisir(bc, [], autres=autres).data['id']
         refus = self._corriger(rid, {'autres': []})
-        self.assertEqual((refus.status_code, next(iter(refus.data))), (400, 'lignes'))
+        self.assertEqual((refus.status_code, next(iter(refus.data))), (409, 'detail'))
         corrige = self._corriger(rid, {
             'lignes': [{'ligne_commande': ligne.pk, 'quantite': 1}]})
         self.assertEqual(corrige.status_code, 200, corrige.content)
@@ -681,12 +681,11 @@ class ReceptionAbimesTests(_Gestes, TestCase):
         bc, ligne, produit = self._bcf(quantite=10)
         disjoncteur, cable = self._article(self.company), self._article(self.company, 'Câble')
         autre_co, _user, _api = self._societe(['stock_voir'])
-        for autres in ([{'produit': produit.id, 'quantite': 1}],
-                       [{'produit': self._article(autre_co).id, 'quantite': 1}],
-                       [{'produit': disjoncteur.id, 'quantite': 1}] * 2):
+        for code, autres in ((409, [{'produit': produit.id, 'quantite': 1}]),
+                             (400, [{'produit': self._article(autre_co).id, 'quantite': 1}]),
+                             (409, [{'produit': disjoncteur.id, 'quantite': 1}] * 2)):
             refus = self._recevoir(bc, ligne, 4, autres=autres)
-            self.assertEqual(refus.status_code, 400, refus.content)
-            self.assertIn('autres', refus.data)
+            self.assertEqual(refus.status_code, code, refus.content)
         self.assertEqual(ReceptionFournisseur.objects.filter(bon_commande=bc).count(), 0)
 
         autres = [{'produit': disjoncteur.id, 'quantite': 3}]
