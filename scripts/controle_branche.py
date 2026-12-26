@@ -32,8 +32,10 @@ CE QUI EST JOUÉ, dans cette copie dédiée (jamais celle d'un agent), selon les
     « SPL280 (c) css_golden --base HEAD », rouge sur un arbre non commité, n'y donne pas de faux rouge ;
   * avec --avec-django seulement : les tests Django changés ou qui nomment un module changé — SANS
     Docker, sur SQLite en mémoire.
-Au bout du temps donné, la commande en cours est arrêtée : les rouges déjà vus sont rendus, le reste est
-dit NON JUGÉ. Le dernier cinquième du temps est gardé pour comparer ces rouges à la base.
+Avec une limite, l'utile d'abord : les gardes les plus courtes (durées du contrôle précédent) sur un quart
+du temps, puis les tests d'écran directs des fichiers changés, avant tous ceux qui leur sont liés. Au bout
+du temps donné, la commande en cours est arrêtée : les rouges déjà vus sont rendus, le reste est dit NON
+JUGÉ. Le dernier cinquième du temps est gardé pour comparer ces rouges à la base.
 Tout rouge est comparé PAR NOM à la base commune ; les verdicts de la base sont gardés par commit.
 
 LIMITES. SQLite n'est pas PostgreSQL et WeasyPrint peut manquer : un test qui en dépend est rouge
@@ -73,6 +75,7 @@ CAS_NODE = re.compile(r'<testcase name="([^"]*)"[^<]*? file="([^"]*)" failure="(
 MAX_FICHIERS = 150  # au-delà, la ligne de commande Windows devient trop longue
 MAX_CITATIONS = 60  # un module nommé par plus de tests (« services », « devis »…) ferait tout jouer
 DELAI_GARDE, DELAI_SUITE = 900, 7200
+ECOULE = 'temps écoulé, laissé à la CI'
 MINUTES = 15  # par branche : au-delà, la CI a répondu ou va répondre
 VERT, ROUGE, NON_JUGE = 'vert', 'rouge', 'non jugé'
 # Un contrôle modifié ne relit pas les rouges de base d'avant : ils pouvaient venir de ses propres réglages.
@@ -156,7 +159,7 @@ def lancer(commande, dossier, journal, delai, shell=False, ajouts=None):
     if Echeance.fin is not None:
         delai = min(delai, Echeance.fin - time.monotonic())
         if delai <= 0:
-            raise NonJuge('temps écoulé, laissé à la CI')
+            raise NonJuge(ECOULE)
     with open(journal, 'ab') as sortie:
         sortie.write(f'$ {commande}   (dans {dossier})\n'.encode('utf-8'))
         sortie.flush()
@@ -167,7 +170,7 @@ def lancer(commande, dossier, journal, delai, shell=False, ajouts=None):
             except subprocess.TimeoutExpired:
                 arreter(proc)
                 if Echeance.fin is not None and time.monotonic() >= Echeance.fin:
-                    raise NonJuge('temps écoulé, laissé à la CI') from None
+                    raise NonJuge(ECOULE) from None
                 raise NonJuge(f'délai de {delai // 60:.0f} min dépassé') from None
 
 
@@ -377,6 +380,9 @@ class Controle:
         return any(re.search(rf'(?<![A-Za-z0-9]){re.escape(nom)}(?![A-Za-z0-9])', texte) for nom in noms)
 
     def jouer_gardes(self, gardes):
+        memoire = self.outils / 'durees-gardes.json'
+        connues = json.loads(lire(memoire)) if memoire.exists() else {}
+
         def une(paire):
             nom, (commande, dossier) = paire
             journal = self.sorties / f"garde-{hashlib.sha1(nom.encode()).hexdigest()[:10]}.log"
@@ -385,20 +391,28 @@ class Controle:
                 code = lancer(commande.replace('origin/main', self.base), self.copie / dossier, journal,
                               DELAI_GARDE, shell=True)
             except (NonJuge, OSError) as erreur:
-                return nom, None, str(erreur), 0
+                return nom, None, str(erreur), time.monotonic() - debut
             return nom, code, premiere_erreur(lire(journal)), time.monotonic() - debut
 
         with ThreadPoolExecutor(max_workers=max(1, self.jobs)) as groupe:
-            finis = list(groupe.map(une, gardes.items()))
+            finis = list(groupe.map(une, sorted(gardes.items(), key=lambda g: connues.get(g[0], 0))))
         durees = sorted(((duree, nom) for nom, _, _, duree in finis), reverse=True)
         (self.sorties / 'durees-gardes.txt').write_text(
             '\n'.join(f'{duree:6.0f} s  {nom}' for duree, nom in durees), encoding='utf-8')
+        # Une garde coupée a duré au moins ce temps-là ; une garde jamais lancée n'apprend rien.
+        connues |= {nom: round(max(duree, connues.get(nom, 0) if code is None else 0), 1)
+                    for nom, code, _, duree in finis if code is not None or duree > 1}
+        self.outils.mkdir(parents=True, exist_ok=True)
+        memoire.write_text(json.dumps(connues, ensure_ascii=False, indent=1), encoding='utf-8')
+        coupees = [nom for nom, code, message, _ in finis if code is None and message == ECOULE]
         return ({nom: message for nom, code, message, _ in finis if code},
-                [f'{nom} : {message}' for nom, code, message, _ in finis if code is None])
+                [f'{nom} : {message}' for nom, code, message, _ in finis if code is None and message != ECOULE]
+                + ([f'{len(coupees)} gardes, les plus longues : {ECOULE}'] if coupees else []))
 
     # Écran -------------------------------------------------------------------
     def tests_citant(self, ecran, changes):
-        """Tests d'écran qui citent un fichier changé par son nom (lecture de source, contrat JSON)."""
+        """Tests d'écran directs : ils citent un fichier changé par son nom, ou portent le sien."""
+        propres = {Path(c).name.split('.')[0] for c in changes if c.startswith(ecran + '/')} - {'index'}
         noms = {Path(c).name for c in changes if Path(c).stem not in ('index', '__init__', 'apps', 'models')}
         if not noms:
             return []
@@ -407,7 +421,7 @@ class Controle:
         for racine, dossiers, fichiers in os.walk(dossier):
             dossiers[:] = [d for d in dossiers if d not in ('node_modules', 'dist', '.astro', 'e2e')]
             for nom in fichiers:
-                if '.test.' in nom and motif.search(lire(Path(racine) / nom)):
+                if '.test.' in nom and (nom.split('.')[0] in propres or motif.search(lire(Path(racine) / nom))):
                     trouves.append((Path(racine) / nom).relative_to(dossier).as_posix())
         return trouves
 
@@ -592,17 +606,19 @@ def jouer_ecran(controle, ecran, propres, citant, entier, rejeu, rouges, tenter)
         logique = sorted(noeud) if rejeu else tous
         rouges['node'], purs = (tenter(lambda: controle.node_test(logique)) if logique else None) or ({}, 0)
     propres = [f for f in propres if f not in noeud]
-    faits, joues = {}, set()
+    faits, joues = rouges.setdefault(ecran, {}), set()
+    # Les tests directs d'abord : si le temps manque pour tous les tests liés, leurs rouges sont déjà vus.
+    directs = [] if entier else sorted(set(citant) - noeud)
+    passages = [(['run', *directs[rang:rang + MAX_FICHIERS]], f'cites-{rang}')
+                for rang in range(0, len(directs), MAX_FICHIERS)]
     if entier:
-        faits, joues = controle.vitest(ecran, ['run'], 'entier')
+        passages = [(['run'], 'entier')]
     elif propres:
-        faits, joues = controle.vitest(ecran, ['related', '--run', *propres], 'lies')
-    reste = [] if entier else sorted(set(citant) - joues - noeud)
-    for rang in range(0, len(reste), MAX_FICHIERS):
-        plus, encore = controle.vitest(ecran, ['run', *reste[rang:rang + MAX_FICHIERS]], f'cites-{rang}')
+        passages.append((['related', '--run', *propres], 'lies'))
+    for arguments, passage in passages:
+        plus, encore = tenter(lambda a=arguments, p=passage: controle.vitest(ecran, a, p)) or ({}, set())
         faits.update(plus)
         joues |= encore
-    rouges[ecran] = faits
     return f'{len(joues)} fichiers de test {ecran}' + (f' et {purs} tests node:test' if purs else '')
 
 
@@ -627,7 +643,11 @@ def jouer(controle, changes, options, seulement=None):
         gardes = {n: g for n, g in toutes.items() if controle.garde_utile(g[0], changes)}
     else:
         gardes = {n: g for n, g in toutes.items() if n in seulement['gardes']}
+    fin = Echeance.fin
+    if fin is not None and seulement is None:
+        Echeance.fin = time.monotonic() + (fin - time.monotonic()) / 4
     trouves, rates = controle.jouer_gardes(gardes)
+    Echeance.fin = fin
     rouges['gardes'] = trouves
     non_juges += rates
     joue.append(f'{len(gardes)} gardes')

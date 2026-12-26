@@ -524,6 +524,24 @@ class TestControleBranche(unittest.TestCase):
         self.assertEqual(etat, cb.NON_JUGE, texte)
         self.assertIn('temps écoulé, laissé à la CI', texte)
 
+    def test_gardes_courtes_d_abord_et_longues_dites_en_une_ligne(self):
+        controle = cb.Controle(self.depot, self.sorties, self.depot, self.racine / 'outils', jobs=1)
+        (self.racine / 'outils').mkdir()
+        (self.racine / 'outils' / 'durees-gardes.json').write_text('{"longue": 90, "courte": 1}', encoding='utf-8')
+        ordre = []
+
+        def lancer(commande, _, journal, *__, **___):
+            journal.touch()
+            ordre.append(commande)
+            if commande == 'longue':
+                raise cb.NonJuge(cb.ECOULE)
+            return 0
+        with mock.patch.object(cb, 'lancer', lancer):
+            rouges, non_juges = controle.jouer_gardes({'longue': ('longue', '.'), 'courte': ('courte', '.')})
+        self.assertEqual((ordre, rouges), (['courte', 'longue'], {}))
+        self.assertEqual(non_juges, [f'1 gardes, les plus longues : {cb.ECOULE}'])
+        self.assertEqual(json.loads(cb.lire(self.racine / 'outils' / 'durees-gardes.json'))['longue'], 90)
+
     def test_echeance_arrete_la_commande_en_cours(self):
         self.addCleanup(setattr, cb.Echeance, 'fin', None)
         cb.Echeance.fin = time.monotonic() + 1
