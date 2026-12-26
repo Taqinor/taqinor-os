@@ -155,7 +155,7 @@ class JournalDuStockTests(TestCase):
         api = APIClient()
         api.force_authenticate(self.magasinier)
         for nom, valeur in (('genre', 'vol'), ('genre', 'sortie,vol'), ('export', 'pdf'),
-                           ('produit', 'abc'), ('date_min', '12/12'), ('par', '-1')):
+                            ('produit', 'abc'), ('date_min', '12/12'), ('par', '-1')):
             reponse = api.get(URL, {nom: valeur})
             self.assertEqual(reponse.status_code, 400, nom)
             self.assertIn(nom, reponse.json())
