@@ -25,7 +25,7 @@ const CLASSES_DANGER = {
 
 export default function QualitePage() {
   // ADRG35 — écritures d'entrepôt : `stock_mouvement`, comme le serveur.
-  const peutMouvement = usePeutEcrireStock('stock_mouvement')
+  const peutMouvement = usePeutEcrireStock('stock_magasin')
   const peutLireCasiers = useCanLireInterventions()  // ALEC48 — `installations/bin-locations/` exige le module chantiers
   // ADRG36 — référentiels (rappels, plans d'échantillonnage, hazmat) : `stock_modifier`.
   const peutReferentiel = usePeutEcrireStock()
