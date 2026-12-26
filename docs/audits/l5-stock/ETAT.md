@@ -1,7 +1,18 @@
 # Stock L5 — état de la campagne (à lire EN PREMIER pour reprendre, sur ce poste ou un autre)
 
-Dernière écriture : 26/12/2026, fin du tour 0 (session cloud, branche `claude/hopeful-brahmagupta-kifkob`).
-AUCUN code du produit n'a été touché : ce tour ne contient que de la recherche, un inventaire, une maquette et un contrat.
+Dernière écriture : 26/12/2026, session 2 (lot 0 : gel et tâches). AUCUN comportement du produit n'a changé à ce lot.
+
+## Reprendre ici
+- **Lot 0** (branche `claude/l5-stock-lot0`) : gel K10 (`GEL-K10.md`, `backend/django_core/apps/stock/test_gel_l5_stock.py`), 54 tâches
+  écrites chez les propriétaires de leurs fichiers (`docs/plans/PLAN_AUDIT_STOCK.md`, groupe « ASTK, complément du 2026-12-26 (L5 Stock) » ;
+  ASTK276, 279, 281, 290, 295 dans `PLAN_AUDIT_CHANTIERS.md` ; ASTK282 dans `PLAN_AUDIT_SECURITE.md`), et les formes que les écrans
+  appellent : **`ROUTES-SERVEUR.md`** et ses échantillons.
+- **Lot suivant : lot 1, le serveur** (ASTK270 à 288), migrations additives et réversibles seulement. En parallèle, une autre session
+  construit la coque et les écrans (`frontend/src`, ASTK300 à 334) : le serveur ne touche pas au front, le front ne touche pas au serveur.
+- Ordre : lots 1 et 2 serveur, lot 3 coque, lot 4 un écran par tâche avec sa planche, lot 5 états, puis acceptation ASTK340.
+- Migrations : ASTK270, 281, 282, 291, 292, 293, 296, 297. Droits : ASTK282, 283. ASTK291 et 292 attendent ACHT1960 (PR #1743 des
+  Chantiers, même table des commandes).
+- Déploiement : jamais par ces sessions, geste de Reda.
 
 **Correction de Reda (26/12, en cours de session), mot pour mot** : « when you said i want it an l5 you were wrong i
 wanted an l5 with multiple extra rounds of reasearch and enhancement before making the maquete ». Donc : plusieurs tours

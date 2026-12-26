@@ -1,0 +1,64 @@
+{
+  "endpoint": "GET /api/django/stock/a-verifier/",
+  "pourquoi": "Contrat D10 et D12 : ce qui est passé quand même et qu'un responsable doit regarder. Liste paginée, ouvertes d'abord. `POST /a-verifier/<int:pk>/regler/` avec `{\"note\": \"\"}` règle la ligne (droit `stock_magasin` ; un trop-reçu demande `decision` = `garder` ou `rendre`). Aucun prix.",
+  "exemple": {
+    "count": 1,
+    "next": null,
+    "previous": null,
+    "results": [
+      {
+        "id": 3,
+        "type": "sortie_au_dela",
+        "message": "Sortie de 3 onduleurs Huawei 6 kW : il n'en restait qu'un de libre.",
+        "produit": {
+          "id": 9,
+          "nom": "Onduleur réseau Huawei 6 kW",
+          "sku": "OND-HW-6K"
+        },
+        "quantite": 2,
+        "emplacement": {
+          "id": 1,
+          "nom": "Dépôt principal",
+          "est_camionnette": false
+        },
+        "installation": {
+          "id": 41,
+          "reference": "CHT-202612-0009",
+          "nom": "Villa Idrissi",
+          "ville": "Mohammedia",
+          "date_pose": "2026-12-29"
+        },
+        "geste_id": null,
+        "mouvement_id": 812,
+        "reception_id": null,
+        "par": {
+          "id": 7,
+          "nom": "Omar"
+        },
+        "cree_le": "2026-12-28T08:32:00+01:00",
+        "ouvert": true,
+        "regle_par": null,
+        "regle_le": null,
+        "note_reglement": ""
+      }
+    ]
+  },
+  "types": [
+    "sortie_au_dela",
+    "chargement_au_dela",
+    "retour_au_dela",
+    "retour_a_controler",
+    "trop_recu"
+  ],
+  "parametres": [
+    "ouvert",
+    "type"
+  ],
+  "regler": {
+    "endpoint": "POST /api/django/stock/a-verifier/<int:pk>/regler/",
+    "corps": {
+      "note": "Vu, compté le soir.",
+      "decision": null
+    }
+  }
+}
