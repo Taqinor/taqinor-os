@@ -27,6 +27,14 @@
 .stock-l5 .dm .dm-etapes > p { box-sizing: border-box; flex: none; height: 88px; margin-top: auto; padding: 18px 10px 0; border-top: 1px solid var(--st-filet); font-size: 13px; line-height: 18px; color: var(--st-texte-2); }
 
 .stock-l5 .dm-droite { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 16px; overflow: auto; margin: -16px; padding: 16px; }
+.stock-l5 .dm-etapes li > button { display: flex; flex: 1; gap: 12px; align-items: flex-start; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.stock-l5 :is(.dm-imports, .dm-seuils, .dm-etape-carte) { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 20px; border-radius: 22px; }
+.stock-l5 :is(.dm-imports, .dm-seuils, .dm-etape-carte) ul { align-self: stretch; }
+.stock-l5 :is(.dm-imports, .dm-seuils, .dm-etape-carte) li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--st-filet); font-size: 13px; }
+.stock-l5 :is(.dm-imports, .dm-seuils) li > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.stock-l5 :is(.dm-imports, .dm-seuils) [role='alert'], .stock-l5 .dm-refus { color: var(--st-manque); font-weight: 600; }
+.stock-l5 .dm-seuils input { width: 96px; height: 48px; padding: 0 12px; border: 1px solid var(--st-filet); border-radius: 12px; font: inherit; }
+.stock-l5 :is(.dm-imports, .dm-seuils) li .st-bouton { height: 48px; }
 .stock-l5[data-forme='telephone'] .dm-droite { margin: 0; padding: 0; }
 .stock-l5 .dm-doux { background: var(--st-surface-2); padding: 0 18px; }
 

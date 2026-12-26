@@ -1,11 +1,15 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSelector } from 'react-redux'
 import importApi from '../../../../api/importApi'
 import { frenchError } from '../../../../lib/frenchError'
+import { makeOpId } from '../../../../lib/offlineOutbox'
+import { adresses } from '../../commun/api'
+import useEnvois from '../../commun/useEnvois'
 import { garder as garderIci, relu } from '../../commun/memoire'
 import { analyser, colonnesDe, fichierCorrige, fichierDepuis, lireTableur } from './fichier'
 
-/* Démarrage guidé, étape 1 : le fichier choisi, ses corrections, puis l'écriture par l'import existant.
+/* Démarrage guidé, étape 1 : le fichier choisi, ses corrections (aperçu de l'import), puis l'écriture par
+   `demarrage/import/`, qui garde l'import annulable.
    Le brouillon est gardé sur cet appareil, par compte, pour reprendre où l'on s'est arrêté. */
 
 /* Du serveur, seuls ces trois champs : ses « écrasements » portent les prix d'achat (catalogue et fichier). */
@@ -54,7 +58,24 @@ async function dejaAuCatalogue(brouillon, envoyees) {
   }
 }
 
-export default function useImport() {
+function formulaire(fichier, ecrire) {
+  const f = new FormData()
+  f.append('file', fichier)
+  f.append('ecrire', ecrire ? 'true' : 'false')
+  return f
+}
+
+export default function useImport(suivre) {
+  const { envoyer } = useEnvois()
+  // Même contenu renvoyé = même clé : une réponse perdue n'écrit pas deux fois.
+  const cles = useRef({})
+  const partir = async (fichier, ecrit, contenu) => {
+    cles.current[contenu] ??= makeOpId()
+    const { donnees } = await envoyer({ titre: 'Import des articles', methode: 'post', url: adresses.demarrageImport,
+      corps: formulaire(fichier, ecrit), cle: cles.current[contenu], gardable: false })
+    delete cles.current[contenu]
+    return donnees
+  }
   const compte = useSelector((s) => s.auth?.user?.id ?? s.auth?.user?.username ?? s.auth?.username ?? 'moi')
   const cle = `stock:demarrage:${compte}`
   const [brouillon, setBrouillon] = useState(() => relu(cle))
@@ -92,6 +113,8 @@ export default function useImport() {
           nom: fichier.name.replace(/\.(csv|xlsx)$/i, ''), lu: new Date().toISOString(), entetes, lignes, colonnes,
           laissees: data.non_mappees || [], conflits: sansPrix(data.conflits), corrections: {}, ecartees: [], faites: [], refus: {}, ecrits: 0, deja: 0,
         })
+        // Le fichier lu est noté pour la société (étape « en cours ») ; rien n'est écrit, un échec ne gêne pas.
+        partir(fichier, false, `lu:${fichier.name}:${fichier.size}`).then(suivre, () => {})
       }
     } catch (e) {
       setErreur(frenchError(e, "Le fichier n'a pas pu être lu."))
@@ -114,17 +137,20 @@ export default function useImport() {
     const marquer = (oui) => garderIci(cleSans, oui ? 1 : null)
     marquer(true)
     try {
-      const { data } = await importApi.commit(fichierCorrige(brouillon, pretes, brouillon.nom), 'products', { mode: 'creer' })
+      const contenu = JSON.stringify([brouillon.lu, pretes.map((l) => l.n), brouillon.corrections])
+      const data = await partir(fichierCorrige(brouillon, pretes, brouillon.nom), true, contenu)
       marquer(incertain)
+      suivre?.()
+      const ecrits = data.import?.ecrits ?? 0
       // Les numéros rendus par le serveur sont ceux du fichier envoyé : on revient à ceux du tableur d'origine.
-      const ecartes = (data.skipped || []).map((s) => ({ ...s, ligne: pretes[s.ligne - 1]?.n ?? s.ligne }))
+      const ecartes = (data.lignes_a_corriger || []).map((s) => ({ ...s, ligne: pretes[s.ligne - 1]?.n ?? s.ligne }))
       const deja = ecartes.filter((s) => /^doublon/.test(s.raison))
       const refusees = ecartes.filter((s) => !/^doublon/.test(s.raison))
       const refus = { ...brouillon.refus, ...Object.fromEntries(refusees.map((s) => [s.ligne, s.raison])) }
       const faites = [...brouillon.faites, ...pretes.map((l) => l.n).filter((n) => !refus[n])]
       const restees = bloquees.length + refusees.length
       // Totaux depuis le choix du fichier : une écriture en plusieurs fois s'additionne.
-      const total = { ecrits: brouillon.ecrits + data.created, deja: brouillon.deja + deja.length }
+      const total = { ecrits: brouillon.ecrits + ecrits, deja: brouillon.deja + deja.length }
       setBilan({
         ...total, restees,
         memes: brouillon.ecartees.filter((n) => !brouillon.refus[n]).length, refusees,

@@ -1,19 +1,22 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useCanCreateProduit } from '../../../hooks/useHasPermission'
 import { useVoitPrixAchat } from '../useVoitPrixAchat'
 import { SousTitre, TitreBandeau } from '../coque/Bandeau'
 import { lectures } from '../commun/api'
 import { compte, heure } from '../commun/mots'
 import useLecture from '../commun/useLecture'
-import etapes from './demarrage/avancement'
+import etapes, { CLES } from './demarrage/avancement'
+import CarteEtape from './demarrage/CarteEtape'
+import CarteImports from './demarrage/CarteImports'
+import CarteSeuils from './demarrage/CarteSeuils'
 import CarteCorriger from './demarrage/CarteCorriger'
 import CarteFichier from './demarrage/CarteFichier'
 import CartePrets from './demarrage/CartePrets'
 import Etapes from './demarrage/Etapes'
 import useImport from './demarrage/useImport'
 
-/* Stock L5 — démarrage guidé, étape 1 : importer le tableur. RIEN ne s'écrit avant le bouton doré. */
+/* Stock L5 — démarrage guidé en quatre étapes, avancement gardé par société. RIEN ne s'écrit avant le bouton doré. */
 const dateLongue = () => new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Africa/Casablanca' })
 
 function Bilan({ bilan, incertain }) {
@@ -43,14 +46,18 @@ export default function Demarrage() {
   const { donnees: auj } = useLecture(lectures.aujourdhui)
   const { donnees: lieux } = useLecture(lectures.lieux)
   const { donnees: compteurs } = useLecture(lectures.compteurs)
-  const { incertain, relus, brouillon, lignes, pretes, bloquees, bilan, erreur, occupe, choisir, corriger, ecarter, ecrire } = useImport()
-  const liste = etapes({ brouillon, incertain, relus, bilan, comptage: auj?.comptage_initial, lieux, compteurs })
+  const { donnees: guide, relire } = useLecture(lectures.demarrage)
+  const { incertain, relus, brouillon, lignes, pretes, bloquees, bilan, erreur, occupe, choisir, corriger, ecarter, ecrire } = useImport(relire)
+  const liste = etapes({ guide, brouillon, incertain, relus, bilan, comptage: auj?.comptage_initial, lieux, compteurs })
+  const [adresse, setAdresse] = useSearchParams()
+  const courante = CLES.includes(adresse.get('etape')) ? adresse.get('etape') : 'articles'
+  const rang = CLES.indexOf(courante)
 
   return (
     <div className="dm">
       <TitreBandeau>Démarrage guidé</TitreBandeau>
-      <SousTitre>Étape 1 sur 4 · {dateLongue()}, {heure(new Date())}</SousTitre>
-      <Etapes liste={liste} />
+      <SousTitre>Étape {rang + 1} sur 4 · {dateLongue()}, {heure(new Date())}</SousTitre>
+      <Etapes liste={liste} courante={courante} choisir={(cle) => setAdresse({ etape: cle })} />
       <div className="dm-droite">
         {!peutCreer ? (
           <section className="st-carte dm-bilan">
@@ -58,12 +65,15 @@ export default function Demarrage() {
             <p>Votre compte ne peut pas ajouter d&apos;articles. Demandez au directeur.</p>
             <Link className="st-bouton st-bouton--contour" to="/stock/aujourdhui">Retour à Aujourd&apos;hui</Link>
           </section>
-        ) : (
+        ) : courante === 'seuils' ? <CarteSeuils etape={liste[rang]} permis={guide?.avancer} relire={relire} />
+        : courante !== 'articles' ? <CarteEtape etape={liste[rang]} lieux={lieux} guide={guide} relire={relire} />
+        : (
           <>
             <CarteFichier brouillon={brouillon} lues={lignes.length} pretes={pretes.length} aCorriger={bloquees.length}
               occupe={occupe} choisir={choisir} />
             {erreur && <p className="st-carte dm-erreur" role="alert">{erreur}</p>}
             {bilan && <Bilan bilan={bilan} incertain={incertain} />}
+            {!brouillon && <CarteImports imports={guide?.imports} relire={relire} />}
             {brouillon && (
               <>
                 {brouillon.achatRetire && voitPrix && (
@@ -74,7 +84,7 @@ export default function Demarrage() {
                 {!tout && <CarteCorriger lignes={bloquees} corriger={corriger} ecarter={ecarter} incertain={incertain} />}
                 <CartePrets lignes={pretes} tout={tout} voirTout={voirTout} />
                 <section className="st-carte dm-valider" aria-label="Valider">
-                  <p>Ces quantités seront « à compter » : le premier comptage dira la vérité.</p>
+                  <p>Ces quantités seront « à compter » : le premier comptage dira la vérité.<br />Vous pourrez annuler tout l&apos;import tant qu&apos;aucun de ses articles n&apos;a servi.</p>
                   <button type="button" className="st-bouton dm-doux" onClick={() => aller('/stock/aujourdhui')}>Continuer plus tard</button>
                   <button type="button" className="st-bouton st-bouton--or" disabled={occupe || !pretes.length} onClick={ecrire}>
                     {pretes.length > 1 ? `Écrire les ${pretes.length} articles prêts` : `Écrire ${compte(pretes.length, 'article prêt', 'articles prêts')}`}
