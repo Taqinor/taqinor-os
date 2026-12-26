@@ -990,26 +990,27 @@ describe('Étape Résultats — la simulation part seule (ACAL1987)', () => {
   })
 
   it('ACAL1650 — guidé : la pastille Résultats du rail compte les manquants de la simulation automatique, et les retire au démontage sans effacer le bouton de calcul', async () => {
+    const ID = 11 // ACAL2171 : la phrase des Résultats lit désormais la liste du rail ; un dossier qu'aucun test n'a encore lu
     const etats = { toit: 'fait', panneaux: 'fait', electrique: 'fait', resultats: 'a_faire' }
     const parcoursServi = [1, 2, 3, 4, 5].map((n) => ({ code: `x${n}`, message: `Point ${n}`, etape: 'resultats', gravite: 'a_regler', nombre: 1, cible: { onglet: 'reglages', champ: '' } }))
     calepinageApi.calepinages.resultat.mockResolvedValue({ data: avecAuto(INCOMPLETE()) })
     const nManquants = INCOMPLETE().manquants.length
     const { unmount } = render(
       <MemoryRouter>
-        <RailGuide vertical calepinageId={1} etapeActive="resultats" etats={etats} manque={parcoursServi} onChoisir={() => {}} />
-        <EtapeResultats calepinageId={1} />
+        <RailGuide vertical calepinageId={ID} etapeActive="resultats" etats={etats} manque={parcoursServi} onChoisir={() => {}} />
+        <EtapeResultats calepinageId={ID} />
       </MemoryRouter>,
     )
     const pastille = () => within(screen.getByTestId('cal-etape-resultats'))
     expect(pastille().queryByText(/à régler/)).toBeNull() // Lot 22 (R81) : la liste n'est pas lue, le rail ne dit rien
     await waitFor(() => expect(pastille().getByText(`${nManquants} à régler`)).toBeInTheDocument())
     // le bouton de calcul publie aussi : démonter l'étape ne retire que la publication de l'étape
-    publierRefus(1, [{ champ: 'a', motif: 'A' }, { champ: 'b', motif: 'B' }, { champ: 'c', motif: 'C' }], 'autre')
+    publierRefus(ID, [{ champ: 'a', motif: 'A' }, { champ: 'b', motif: 'B' }, { champ: 'c', motif: 'C' }], 'autre')
     unmount()
     cleanup()
-    render(<MemoryRouter><RailGuide vertical calepinageId={1} etapeActive="resultats" etats={etats} manque={parcoursServi} onChoisir={() => {}} /></MemoryRouter>)
+    render(<MemoryRouter><RailGuide vertical calepinageId={ID} etapeActive="resultats" etats={etats} manque={parcoursServi} onChoisir={() => {}} /></MemoryRouter>)
     expect(within(screen.getByTestId('cal-etape-resultats')).getByText('3 à régler')).toBeInTheDocument()
-    publierRefus(1, [], 'autre')
+    publierRefus(ID, [], 'autre')
     await waitFor(() => expect(within(screen.getByTestId('cal-etape-resultats')).getByText('5 à régler')).toBeInTheDocument())
   })
 
