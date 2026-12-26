@@ -353,7 +353,43 @@ export const TITRE_ECRAN_ERREUR = 'Une erreur est survenue'
 // accuse toujours « page blanche » si rien n'apparaît. Une clé qui ne serait plus
 // une route lue par `routesParModule()` fait échouer la garde d'union de la fumée
 // (`declarerGardeUnion`, groupe 1).
+const stockPlein = (chemin, nom) => [chemin, {
+  marqueur: '[data-testid="st-bandeau"]',
+  raison: `coque du module Stock (${nom}), maquette L5 approuvée le 26/12/2026 : le module porte son rail et son `
+    + 'bandeau, sans la coquille (sous 768 px la coquille de l’app reste en place)',
+}]
 export const ECRANS_PLEIN_ECRAN = {
+  ...Object.fromEntries([
+    stockPlein('/stock', 'Produits'),
+    stockPlein('/stock/catalogue', 'Catalogue complet'),
+    stockPlein('/stock/plus', 'Plus'),
+    stockPlein('/stock/mouvements', 'Mouvements'),
+    stockPlein('/stock/categories', 'Catégories et marques'),
+    stockPlein('/stock/fournisseurs', 'Fournisseurs'),
+    stockPlein('/stock/fournisseurs/conformite', 'Papiers des fournisseurs'),
+    stockPlein('/stock/bons-commande-fournisseur', 'Commandes'),
+    stockPlein('/stock/modeles-bcf', 'Modèles de commande'),
+    stockPlein('/stock/receptions-fournisseur', 'Livraisons reçues'),
+    stockPlein('/stock/factures-fournisseur', 'Factures'),
+    stockPlein('/stock/retours-fournisseur', 'Retours et avoirs'),
+    stockPlein('/stock/paiements-fournisseur', 'Paiements'),
+    stockPlein('/stock/ocr-import', 'Lire un document fournisseur'),
+    stockPlein('/stock/lots-entrepot', 'Lots et dates'),
+    stockPlein('/stock/inventaires-annuels', 'Valeur de fin d’année'),
+    stockPlein('/stock/revalorisations', 'Corriger un coût moyen'),
+    stockPlein('/stock/conditionnements', 'Unités d’achat'),
+    stockPlein('/stock/kits', 'Kits'),
+    stockPlein('/stock/entrepot', 'Vue du dépôt'),
+    stockPlein('/stock/entrepot/casiers', 'Casiers'),
+    stockPlein('/stock/entrepot/scanner', 'Poste de scan'),
+    stockPlein('/stock/entrepot/picking', 'Préparation groupée'),
+    stockPlein('/stock/entrepot/quais', 'Quais et rendez-vous'),
+    stockPlein('/stock/entrepot/expeditions', 'Colis et expéditions'),
+    stockPlein('/stock/entrepot/qualite', 'Rappels et mises de côté'),
+    stockPlein('/stock/negoce/consignations', 'Déposé chez un client'),
+    stockPlein('/stock/negoce/rfa', 'Remises de fin d’année'),
+    stockPlein('/stock/negoce/portails-tiers', 'Accès pour un dépôt extérieur'),
+  ]),
   '/chantiers': {
     marqueur: '[data-testid="ch-entete-module"]',
     raison: 'cadre plein écran du module Chantiers (liste / vue Par étape), maquette L5 approuvée le '

@@ -1,0 +1,200 @@
+{
+  "endpoint": "POST /api/django/stock/gestes/charger/",
+  "pourquoi": "Contrat D8 et D9 (L5 Stock). UN geste = plusieurs articles déplacés, tout ou rien ; « Charger » et « Rendre » ne changent JAMAIS le total de la société (`en_tout`). `source` null à l'envoi = dépôt principal. L'en-tête `Idempotency-Key` évite le doublon d'un envoi rejoué. Au-delà du disponible ou du lieu : 409 `code=depassement` (rien n'est écrit) ; renvoyer le même corps avec `accepter_depassement: true` fait passer le geste et ouvre une ligne « à vérifier ». Le matériel en quarantaine reste refusé (409 sans `code`). Droit : `stock_magasin`, ou technicien sur SON chantier (sinon 403). Aucun prix.",
+  "exemple": {
+    "id": 12,
+    "type": "chargement",
+    "reference": "CHG-202612-0012",
+    "date": "2026-12-28T09:05:00+01:00",
+    "par": {
+      "id": 7,
+      "nom": "Omar"
+    },
+    "source": {
+      "id": 1,
+      "nom": "Dépôt principal",
+      "est_camionnette": false
+    },
+    "destination": {
+      "id": 4,
+      "nom": "Camionnette Youssef",
+      "est_camionnette": true
+    },
+    "installation": {
+      "id": 41,
+      "reference": "CHT-202612-0009",
+      "nom": "Villa Idrissi",
+      "ville": "Mohammedia",
+      "date_pose": "2026-12-29"
+    },
+    "remis_a": "Youssef",
+    "note": "",
+    "lignes": [
+      {
+        "id": 31,
+        "produit_id": 5,
+        "nom": "Panneau Jinko Tiger Neo 710 Wc",
+        "sku": "PAN-JK-710",
+        "quantite": 10,
+        "unite": "u",
+        "etat": "bon",
+        "numeros_serie": [],
+        "reste_source": 102,
+        "reste_destination": 10,
+        "en_tout": 148,
+        "a_verifier": false
+      },
+      {
+        "id": 32,
+        "produit_id": 9,
+        "nom": "Onduleur réseau Huawei 6 kW",
+        "sku": "OND-HW-6K",
+        "quantite": 1,
+        "unite": "u",
+        "etat": "bon",
+        "numeros_serie": [
+          "HW6K-2611-0412"
+        ],
+        "reste_source": 4,
+        "reste_destination": 1,
+        "en_tout": 5,
+        "a_verifier": false
+      }
+    ],
+    "annulable": true,
+    "annule_par_geste_id": null,
+    "annule_geste_id": null,
+    "annule_le": null,
+    "a_verifier": 0
+  },
+  "corps": {
+    "destination": 4,
+    "source": null,
+    "installation": 41,
+    "intervention": null,
+    "remis_a": "Youssef",
+    "note": "",
+    "accepter_depassement": false,
+    "lignes": [
+      {
+        "produit": 5,
+        "quantite": 10,
+        "numeros_serie": []
+      },
+      {
+        "produit": 9,
+        "quantite": 1,
+        "numeros_serie": [
+          "HW6K-2611-0412"
+        ]
+      }
+    ]
+  },
+  "exemple_409_depassement": {
+    "detail": "1 article dépasse ce qui est libre.",
+    "code": "depassement",
+    "lignes": [
+      {
+        "produit_id": 9,
+        "nom": "Onduleur réseau Huawei 6 kW",
+        "demande": 3,
+        "au_lieu": 5,
+        "disponible": 1,
+        "promis_a": [
+          {
+            "installation_id": 44,
+            "nom": "Riad Fassi",
+            "quantite": 1,
+            "date_pose": "2026-12-30"
+          }
+        ],
+        "message": "Il n'en reste qu'un de libre : les autres sont promis à Riad Fassi."
+      }
+    ]
+  },
+  "types": [
+    "chargement",
+    "retour",
+    "annulation"
+  ],
+  "autres_routes": {
+    "rendre": {
+      "endpoint": "POST /api/django/stock/gestes/rendre/",
+      "corps": {
+        "source": 3,
+        "destination": null,
+        "installation": 37,
+        "note": "",
+        "accepter_depassement": false,
+        "lignes": [
+          {
+            "produit": 12,
+            "quantite": 6,
+            "etat": "bon",
+            "note": ""
+          }
+        ]
+      },
+      "reponse_201": "la forme `exemple`, `type` = `retour`",
+      "regle": "`etat` = `bon` ou `abime`. L'abîmé rentre au dépôt et passe « mis de côté » : compté en stock, pas disponible. Rendu par un technicien : compté tout de suite, une ligne « à vérifier » de type `retour_a_controler` (D12). Plus que « à rendre » : même 409 `depassement`."
+    },
+    "liste": {
+      "endpoint": "GET /api/django/stock/gestes/",
+      "parametres": [
+        "type",
+        "installation",
+        "emplacement",
+        "date_min",
+        "date_max"
+      ],
+      "reponse_200": "page de la forme `exemple`"
+    },
+    "detail": {
+      "endpoint": "GET /api/django/stock/gestes/<int:pk>/"
+    },
+    "annuler": {
+      "endpoint": "POST /api/django/stock/gestes/<int:pk>/annuler/",
+      "corps": {},
+      "reponse_201": "le geste inverse (`type` = `annulation`, `annule_geste_id` rempli) ; 409 si déjà annulé ou si une partie est déjà posée"
+    },
+    "annuler_mouvement": {
+      "endpoint": "POST /api/django/stock/mouvements/<int:pk>/annuler/",
+      "corps": {},
+      "reponse_201": "le mouvement inverse, lié ; 409 si déjà annulé ou si le mouvement vient d’un document (réception, facture, chantier)"
+    },
+    "bilan": {
+      "endpoint": "GET /api/django/stock/gestes/bilan/?installation=37",
+      "reponse_200": {
+        "installation": {
+          "id": 37,
+          "reference": "CHT-202612-0004",
+          "nom": "Usine Atlas Plast",
+          "ville": "Casablanca",
+          "date_pose": "2026-12-26"
+        },
+        "lignes": [
+          {
+            "produit_id": 12,
+            "nom": "Rail aluminium 4,20 m",
+            "sku": "STR-R42",
+            "unite": "u",
+            "charge": 40,
+            "pose": 34,
+            "rendu": 0,
+            "a_rendre": 6,
+            "emplacement": {
+              "id": 3,
+              "nom": "Camionnette Hamza",
+              "est_camionnette": true
+            }
+          }
+        ],
+        "pose_dite": true
+      }
+    },
+    "bilans": {
+      "endpoint": "GET /api/django/stock/gestes/a-rendre/",
+      "reponse_200": "liste de la forme du bilan, chantiers où il reste à rendre, le plus ancien d’abord"
+    }
+  }
+}

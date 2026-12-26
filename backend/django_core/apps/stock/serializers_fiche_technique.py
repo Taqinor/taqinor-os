@@ -210,7 +210,7 @@ class FicheTechniqueSerializer(IdInconnu404Mixin,
             # « Max. PV access power » (Deye hybride) / « Recommended max. PV
             # power » (Huawei) — la borne panneaux ; jamais une puissance
             # nominale.
-            'ond_dc_max_kwc',
+            'ond_dc_max_kwc', 'ond_prot_dc_integrees_v',
             'bat_c_rate_charge', 'bat_c_rate_decharge', 'bat_chimie',
             'bat_temp_min_c', 'bat_temp_max_c',
             # HT24 (24/11/2026) — grappe en série d'un pack haute tension et
