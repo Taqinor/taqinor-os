@@ -207,6 +207,25 @@ class DocumentDuClientSansBaseTests(SimpleTestCase):
                                  [a - li['quantite_prevue'] for a, li in zip(attendu, servi)])
                 self.assertNotIn(3, poses_au_plus(iv.installation, produits.values()))
 
+    def test_une_quantite_a_zero_n_est_pas_dite_posee_au_client(self):
+        """Le client lisait « Matériel posé : Panneau mono 550W 0 »."""
+        def ligne(nom, qte):
+            return SimpleNamespace(
+                produit_id=None, designation=nom, hors_nomenclature=False,
+                quantite_prevue=4, quantite_utilisee=qte, justification='Non posé')
+        zero, pose = ligne('Panneau mono 550W', 0), ligne('Câble 6 mm²', 4)
+
+        def servi(lignes, public):
+            return intervention_pdf._consommation_payload(SimpleNamespace(
+                consommation=SimpleNamespace(valide=True, lignes=SimpleNamespace(
+                    select_related=lambda *a: lignes))), public=public)
+        self.assertEqual(servi([zero, pose], True),
+                         [{'designation': 'Câble 6 mm²', 'quantite_utilisee': 4}])
+        self.assertEqual(servi([zero], True), [])
+        self.assertNotIn('Matériel posé', self._html(consommation=servi([zero], True)))
+        # Le bureau garde la ligne, avec sa raison.
+        self.assertEqual([li['quantite_utilisee'] for li in servi([zero, pose], False)], [0, 4])
+
     def test_rentree_au_depot_suit_la_regle_de_ma_journee(self):
         """Rejeu du lot 4 : journée finie, intervention encore « Sur site »."""
         from datetime import timedelta

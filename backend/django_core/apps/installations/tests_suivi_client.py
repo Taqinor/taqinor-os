@@ -490,8 +490,10 @@ class SuiviClientTests(TestCase):
             with self.subTest(etape=cle):
                 self._cliquer(cle)
                 Installation.objects.filter(pk=self.inst.pk).update(**{champ: reel})
-                self.assertEqual(self._etape_du_client(cle),
-                                 (MOTS_DU_CLIENT[cle], reel.isoformat(), NOUVELLE_D_ETAPE[cle]))
+                # La réception se dit au PV signé, jamais à la date seule.
+                self.assertEqual(self._etape_du_client(cle), (
+                    MOTS_DU_CLIENT[cle], reel.isoformat(),
+                    None if cle == 'receptionne' else NOUVELLE_D_ETAPE[cle]))
 
     def test_etape_cliquee_aujourd_hui_fait_constate_il_y_a_huit_jours(self):
         """Sans saisie sur le chantier, le fait constaté date l'étape : bon de
@@ -520,7 +522,8 @@ class SuiviClientTests(TestCase):
             company=self.company, chantier=self.inst, type='pv_reception')
         acte.objects.filter(pk=pv.pk).update(statut='signe', signe_le=instant)
         self._cliquer('receptionne')
-        self.assertEqual(self._etape_du_client('receptionne')[1], reel.isoformat())
+        self.assertEqual(self._etape_du_client('receptionne')[1:],
+                         (reel.isoformat(), 'La réception est faite avec vous.'))
         # « Signé » cliqué aujourd'hui : l'acceptation du devis fait foi.
         InstallationActivity.objects.create(
             company=self.company, installation=self.inst, field='statut',

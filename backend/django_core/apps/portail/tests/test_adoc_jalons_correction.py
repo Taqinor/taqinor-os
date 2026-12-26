@@ -96,6 +96,18 @@ class JalonsCorrectionTests(TestCase):
         diff = {c['field']: (c['old'], c['new']) for c in ligne.changes}
         self.assertEqual(diff['atteint'], ('True', 'False'))
 
+    def test_marquer_atteint_n_invente_aucune_date(self):
+        """Sans date donnée, rien n'est écrit (« à renseigner » à l'écran) ; une
+        date déjà saisie est gardée. ROUGE AVANT : le jour du clic."""
+        for date_saisie in (None, '2026-10-02'):
+            with self.subTest(date=date_saisie):
+                JalonChantierPortail.objects.filter(pk=self.herite.pk).update(
+                    atteint=False, date_jalon=date_saisie)
+                res = self.api.post(f'{RACINE}{self.herite.id}/marquer_atteint/')
+                self.assertEqual(res.status_code, 200, res.content)
+                self.assertIs(res.json()['atteint'], True)
+                self.assertEqual(res.json()['date_jalon'], date_saisie)
+
     def test_cle_phase_et_chantier_non_modifiables(self):
         res = self.api.patch(f'{RACINE}{self.pose.id}/', {
             'cle_phase': 'autre', 'chantier_id': 999999,

@@ -6030,7 +6030,7 @@ def changer_statut_chantier(installation, nouveau_statut, user, *, etape=None,
         installation, ancien_statut, (champs_supplementaires or {}).get('date_mise_en_service'))
     # ADOC172 — « Matériel » / « Installation » du suivi client.
     effets['jalon_suivi'] = publier_jalon_statut(
-        installation, canon_old, canon_new, user)
+        installation, canon_old, canon_new, user, estampille=effets['date_jalon'])
     activity.log_changes(old, installation, user)
     if effets['date_jalon'] == 'date_pose_prevue':
         activity.log_passage_a_planifie(installation, user)

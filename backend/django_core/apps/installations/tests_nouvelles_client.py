@@ -74,6 +74,20 @@ class NouvellesApresLaPoseTests(SimpleTestCase):
                     (signe.isoformat(), 'Votre devis est accepté.')])
 
 
+class ReceptionDiteAuPvSigneTests(SimpleTestCase):
+    """« La réception est faite avec vous » : un PV signé, jamais une date."""
+
+    def test_sans_pv_signe_la_phrase_ne_sort_pas(self):
+        from apps.installations.suivi_client import nouvelles
+        etapes = [{'cle': cle, 'libelle': cle, 'etat': 'faite', 'date': '2026-12-21'}
+                  for cle in ('installe', 'receptionne')]
+        mes, reception = ('Votre installation est mise en service.',
+                          'La réception est faite avec vous.')
+        self.assertEqual([n['texte'] for n in nouvelles(etapes)], [mes])
+        self.assertEqual([n['texte'] for n in nouvelles(etapes, pv_signe=True)],
+                         [reception, mes])
+
+
 class NouvellesSurLaPageTests(TestCase):
     """La page publique, sur le jeu de données de ``SuiviClientTests``."""
 
@@ -99,6 +113,19 @@ class NouvellesSurLaPageTests(TestCase):
                                       # « accepté » : ce devis n'a pas de signature en ligne ;
                                       # « signé » est réservé à celle-ci (rapports/ecrans.md, lot 5).
                                       'Votre devis est accepté.'], statut)
+
+    def test_mise_en_service_saisie_seule_ne_dit_pas_la_reception(self):
+        """Date de mise en service tapée, chantier réceptionné, aucun PV : le
+        client lit la mise en service, pas la réception ; le PV signé la dit."""
+        jour = timezone.localdate() - timedelta(days=3)
+        chantier = Installation.objects.filter(pk=self.inst.pk)
+        chantier.update(statut=Installation.Statut.RECEPTIONNE,
+                        date_mise_en_service=jour, date_reception=jour, signe_le=None)
+        textes = self._page()[2]
+        self.assertIn('Votre installation est mise en service.', textes)
+        self.assertNotIn('La réception est faite avec vous.', textes)
+        chantier.update(signe_le=timezone.now() - timedelta(days=3))
+        self.assertIn('La réception est faite avec vous.', self._page()[2])
 
     def test_visite_technique_faite_dans_les_nouvelles_sinon_omise(self):
         from apps.visites.models import VisiteTerrain

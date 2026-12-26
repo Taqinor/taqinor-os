@@ -268,10 +268,9 @@ class PortailDocumentsRemiseTests(TestCase):
                 company=self.company, client=self.client_obj).count(), 1)
 
     def test_changement_de_client_et_annulation_retirent_le_partage(self):
-        """ACSV96 (C-ACSV-043), D-CHL5-66 — PATCH client A→B : le BL porte le
-        nom et la signature de A. A ne le lit plus, B ne le reçoit jamais, ni
-        après une annulation puis une réactivation ; le chantier rendu à A, il
-        le retrouve."""
+        """ACSV96 (C-ACSV-043), décision du fondateur (26/12/2026) — PATCH
+        client A→B : A ne lit plus le BL, B le lit ; annulé : personne ;
+        réactivé : B ; le chantier rendu à A, il le retrouve seul."""
         self.assertEqual(self._signer().status_code, 200)
         self.assertEqual(len(self._documents_portail(self.company, self.client_obj)), 1)
         b = make_client(self.company)
@@ -280,18 +279,18 @@ class PortailDocumentsRemiseTests(TestCase):
             r = self.api.patch(f'{BASE}/{self.inst.pk}/', {'client': client.pk}, format='json')
             self.assertEqual(r.status_code, 200, r.content)
 
-        def personne_ne_le_lit():
-            for client in (self.client_obj, b):
-                self.assertEqual(self._documents_portail(self.company, client), [])
+        def lus():
+            return [len(self._documents_portail(self.company, client))
+                    for client in (self.client_obj, b)]
 
         passer_a(b)
-        personne_ne_le_lit()
-        for geste in ('annuler', 'reactiver'):
+        self.assertEqual(lus(), [0, 1])
+        for geste, attendu in (('annuler', [0, 0]), ('reactiver', [0, 1])):
             r = self.api.post(f'{BASE}/{self.inst.pk}/{geste}/', {}, format='json')
             self.assertEqual(r.status_code, 200, r.content)
-            personne_ne_le_lit()
+            self.assertEqual(lus(), attendu)
         passer_a(self.client_obj)
-        self.assertEqual(len(self._documents_portail(self.company, self.client_obj)), 1)
+        self.assertEqual(lus(), [1, 0])
 
     def test_un_autre_client_ou_une_autre_societe_ne_voit_rien(self):
         self.assertEqual(self._signer().status_code, 200)

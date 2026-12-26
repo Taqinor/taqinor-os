@@ -12,13 +12,15 @@ from . import types as T
 #: ``ActeContractuel.preuve`` : la fiche client au nom de qui l'acte a été émis.
 CLE_CLIENT = 'client_id'
 
-#: Décision du fondateur (25/12/2026) : dit sur l'onglet Contrats.
+#: Décisions du fondateur (25 et 26/12/2026) : le portail suit le client du
+#: chantier, l'envoi et la signature attendent la réémission. Dit sur l'onglet Contrats.
 PHRASES_AUTRE_CLIENT = {
-    T.EMIS: "Établi au nom de l'ancien client : à réémettre. Il n'est ni "
-            "montré ni envoyé au client d'aujourd'hui.",
-    T.SIGNE: "Établi et signé au nom de l'ancien client : il reste dans "
-             "l'historique du chantier, le client d'aujourd'hui ne le reçoit "
-             "pas.",
+    T.EMIS: "Établi au nom de l'ancien client : à réémettre. Le client "
+            "d'aujourd'hui le lit sur son portail ; il ne peut ni le recevoir "
+            "par WhatsApp ni le signer.",
+    T.SIGNE: "Établi et signé au nom de l'ancien client : le client "
+             "d'aujourd'hui le lit sur son portail, il ne lui est pas envoyé "
+             "par WhatsApp.",
 }
 
 
@@ -51,8 +53,8 @@ def _meme_personne(fige, vif):
 
 def autre_client(acte):
     """L'acte émis ou signé est-il figé au nom d'un AUTRE client que celui du
-    chantier ? Il n'est alors ni montré ni envoyé (portail, page publique,
-    WhatsApp, signature sur place). La fiche notée à l'émission fait foi : une
+    chantier ? Il n'est alors ni envoyé ni signé (page publique, WhatsApp,
+    signature sur place) ; le portail, lui, suit le client du chantier. La fiche notée à l'émission fait foi : une
     simple correction de nom n'en fait pas un autre client. Fiches fusionnées,
     ou acte émis avant que la fiche ne soit notée : l'identité FIGÉE se compare
     à celle d'aujourd'hui."""
