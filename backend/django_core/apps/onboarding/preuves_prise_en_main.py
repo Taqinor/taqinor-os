@@ -44,15 +44,6 @@ def interrupteur_allume(company):
         company, INTERRUPTEUR, defaut=False)
 
 
-def semer_interrupteur(company, *, user=None):
-    """Pose la ligne éteinte qui rend l'interrupteur allumable ; vrai si neuve.
-
-    Un réglage déjà présent n'est jamais touché.
-    """
-    return ModuleToggle.objects.get_or_create(
-        company=company, module=INTERRUPTEUR, defaults={'actif': False})[1]
-
-
 def accord_de(user):
     """L'accord en vigueur de l'employé dans SA société, ou ``None``."""
     if user is None or not user.company_id \

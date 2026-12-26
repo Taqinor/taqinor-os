@@ -15,6 +15,14 @@ class OnboardingConfig(AppConfig):
         'depends': [],
         'description': 'Checklist « Premiers pas » et avancement utilisateur.',
         'categorie': 'Technique',
+        # Livrée éteinte : le Directeur l'allume dans Paramètres →
+        # Applications, sans ligne à semer ni commande à lancer.
+        'fonctions': [{
+            'key': 'prise_en_main',
+            'label': 'Prise en main',
+            'description': 'Le parcours d’accueil que vous accordez à un '
+                           'nouvel employé, geste par geste.',
+        }],
     }
 
     def ready(self):

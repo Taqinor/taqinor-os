@@ -1,8 +1,6 @@
 """PEM5 — l'employé lit sa prise en main, derrière un interrupteur éteint."""
 from datetime import datetime
-from io import StringIO
 
-from django.core.management import call_command
 from rest_framework.test import APIClient
 
 from apps.onboarding import preuves_prise_en_main as preuves
@@ -11,9 +9,11 @@ from apps.onboarding.models import (
 )
 from apps.onboarding.tests.test_prise_en_main_contrat import echantillon
 from apps.onboarding.tests.test_prise_en_main_preuves import SocleTestCase
-from core.feature_flags import activer_module
+from apps.roles.permissions_registre import ALL_PERMISSIONS
+from core.feature_flags import (
+    activer_module, desactiver_module, modules_desactives, societes_avec_module,
+)
 from core.models import ModuleToggle
-from core.signup_hooks import run_signup_hooks
 
 BASE = '/api/django/onboarding/prise-en-main/'
 NON_ACCORDE = echantillon('moi')['exemple_non_accorde']
@@ -86,23 +86,61 @@ class MoiTests(ApiTestCase):
                 self.assertEqual(self.appeler(route, corps).status_code, 404)
         self.assertFalse(PriseEnMainOuverture.objects.exists())
 
-    def test_interrupteur_seme_eteint_puis_allumable(self):
+    def test_societe_sans_ligne_eteinte_partout_puis_allumee_a_l_ecran(self):
+        """Aucune commande à lancer : l'écran Applications propose la fonction
+        éteinte, l'allumer crée sa ligne, et la voisine ne bouge pas."""
         ModuleToggle.objects.all().delete()
-        call_command('semer_interrupteur_prise_en_main', stdout=StringIO())
+        directeur, voisin = (
+            self.creer_compte(
+                nom, societe, role='Directeur', droits=ALL_PERMISSIONS)
+            for nom, societe in (
+                ('directeur-sans-ligne', self.societe),
+                ('directeur-voisin', self.creer_societe('V', 'pem-voisine'))))
+        ModuleToggle.objects.all().delete()
+        fiche = f'employes/{self.employe.pk}/'
+        routes = (
+            ('suivi', None), ('registre', None),
+            ('ouvertures', {'cle': 'ouvrir_file_du_jour'}), ('plus-tard', {}),
+            (f'{fiche}accord', {'accorde': True}),
+            (f'{fiche}sait-deja', {'cle': 'ouvrir_file_du_jour'}),
+            (f'{fiche}mot', {'texte': 'Bienvenue.'}), (f'{fiche}relance', {}),
+            (f'{fiche}validation', {'reponse': 'prete'}))
+        for route, corps in routes:
+            with self.subTest(route=route):
+                self.assertEqual(
+                    self.appeler(route, corps, user=directeur).status_code,
+                    404)
+
+        client = APIClient()
+        client.force_authenticate(directeur)
+        catalogue = '/api/django/core/modules/'
+        ligne = {m['key']: m for m in client.get(catalogue).json()}[
+            preuves.INTERRUPTEUR]
+        self.assertEqual((ligne['label'], ligne['actif']),
+                         ('Prise en main', False))
+        self.assertFalse(ModuleToggle.objects.exists())
+        reponse = client.post(f'{catalogue}{preuves.INTERRUPTEUR}/activer/')
+        self.assertEqual(reponse.status_code, 200)
+
+        self.assertEqual(
+            list(ModuleToggle.objects.values_list(
+                'company', 'module', 'actif')),
+            [(self.societe.pk, preuves.INTERRUPTEUR, True)])
+        for route in ('suivi', 'registre'):
+            self.assertEqual(
+                self.appeler(route, user=directeur).status_code, 200)
+            self.assertEqual(
+                self.appeler(route, user=voisin).status_code, 404)
+        self.assertTrue(self.appeler('moi').json()['accorde'])
+        self.assertEqual(societes_avec_module(preuves.INTERRUPTEUR),
+                         [self.societe])
+
+    def test_eteindre_le_module_eteint_la_prise_en_main(self):
+        desactiver_module(self.societe, 'onboarding')
         self.assertFalse(preuves.interrupteur_allume(self.societe))
+        self.assertIn(preuves.INTERRUPTEUR, modules_desactives(self.societe))
         activer_module(self.societe, preuves.INTERRUPTEUR)
         self.assertTrue(preuves.interrupteur_allume(self.societe))
-        # Rejouer la semence n'éteint pas une société déjà allumée.
-        call_command('semer_interrupteur_prise_en_main', stdout=StringIO())
-        self.assertTrue(self.appeler('moi').json()['accorde'])
-
-    def test_nouvelle_societe_nait_eteinte_et_allumable(self):
-        societe = self.creer_societe('Société neuve', 'pem-neuve')
-        ModuleToggle.objects.filter(company=societe).delete()
-        run_signup_hooks(societe)
-        ligne = ModuleToggle.objects.get(
-            company=societe, module=preuves.INTERRUPTEUR)
-        self.assertFalse(ligne.actif)
 
     def test_forme_du_contrat(self):
         for nom in ('exemple', 'exemple_valide'):

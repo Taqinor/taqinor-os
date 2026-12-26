@@ -2,7 +2,8 @@
 
 Le frontend lit ce champ au bootstrap pour masquer la navigation des modules
 désactivés et bloquer leurs routes. Invariants testés :
-  - défaut (aucun ``ModuleToggle``) → liste VIDE (nav strictement inchangée) ;
+  - défaut (aucun ``ModuleToggle``) → seule la fonction livrée éteinte
+    (« Prise en main ») ; tous les modules restent actifs ;
   - un module désactivé apparaît dans la liste ;
   - un module ré-activé (toggle ``actif=True``) n'apparaît pas ;
   - ISOLEMENT multi-tenant : le toggle de la société A ne fuit pas dans le
@@ -44,11 +45,12 @@ class MeModulesDesactivesTest(TestCase):
         api.credentials(HTTP_AUTHORIZATION=f'Bearer {token}')
         return api.get('/api/django/auth/me/')
 
-    def test_defaut_liste_vide(self):
+    def test_defaut_seule_la_fonction_livree_eteinte(self):
         resp = self._me(self.user_a)
         self.assertEqual(resp.status_code, 200)
         self.assertIn('modules_desactives', resp.data)
-        self.assertEqual(list(resp.data['modules_desactives']), [])
+        self.assertEqual(list(resp.data['modules_desactives']),
+                         ['prise_en_main'])
 
     def test_module_desactive_apparait(self):
         ModuleToggle.objects.create(
@@ -71,7 +73,8 @@ class MeModulesDesactivesTest(TestCase):
             company=self.company_a, module='flotte', actif=False)
         resp_b = self._me(self.user_b)
         self.assertEqual(resp_b.status_code, 200)
-        self.assertEqual(list(resp_b.data['modules_desactives']), [])
+        self.assertEqual(list(resp_b.data['modules_desactives']),
+                         ['prise_en_main'])
         # A, elle, le voit bien.
         resp_a = self._me(self.user_a)
         self.assertIn('flotte', resp_a.data['modules_desactives'])
