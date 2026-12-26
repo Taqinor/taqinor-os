@@ -275,6 +275,13 @@ describe('Mouvements — défauts vus contre un vrai serveur', () => {
     expect(envoyer.mock.calls[0][0].corps).toMatchObject({ destination: 9, remis_a: 'Youssef Technicien' })
   })
 
+  it('deux camionnettes possibles (camionnette_raison) : le bureau le dit', async () => {
+    expect(Object.keys(charge)).toContain('camionnette_raison')
+    lectures.aCharger.mockResolvedValue({ ...charge, camionnette: null, camionnette_raison: 'plusieurs' })
+    monter('/stock/mouvements?geste=charger&chantier=41')
+    expect(await screen.findByText('Deux camionnettes sont possibles : choisissez celle qui part.')).toBeInTheDocument()
+  })
+
   it('avant toute pose, Rendre n’affirme rien sur les camionnettes', async () => {
     lectures.aRendre.mockResolvedValue([])
     monter('/stock/mouvements?geste=rendre')

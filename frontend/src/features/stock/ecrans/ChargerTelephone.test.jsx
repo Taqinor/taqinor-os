@@ -113,8 +113,18 @@ describe('Charger la camionnette', () => {
     liste.equipe = null
     ouvrir()
     expect(await screen.findByRole('button', { name: 'Choisir la camionnette' })).toBeInTheDocument()
-    expect(screen.getByText(/aucune, ou deux possibles/)).toBeInTheDocument()
     expect(await bouton()).toBeDisabled()
+  })
+
+  it.each([
+    ['plusieurs', 'Deux camionnettes sont possibles : choisissez celle qui part.'],
+    ['aucune', `Pas de camionnette désignée pour ${aCharger.exemple.equipe} : choisissez celle qui part.`],
+  ])('camionnette_raison « %s » : la phrase dit laquelle des deux', async (raison, phrase) => {
+    expect(Object.keys(aCharger.exemple)).toContain('camionnette_raison')
+    liste.camionnette = null
+    liste.camionnette_raison = raison
+    ouvrir()
+    expect(await screen.findByText(phrase)).toBeInTheDocument()
   })
 
   it('fermer, rouvrir, second appui = un seul chargement', async () => {

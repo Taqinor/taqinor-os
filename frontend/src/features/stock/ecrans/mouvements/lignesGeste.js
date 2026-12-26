@@ -26,5 +26,7 @@ export function articleEnCause(corps, data) {
   return ligne ? { produit: ligne.produit, phrase } : null
 }
 
-/* `a-charger/` ne sert pas de camionnette quand il n'y en a pas, ou quand deux sont possibles. */
-export const pourquoiChoisir = (equipe) => `Pas de camionnette désignée pour ${equipe || 'ce chantier'} (aucune, ou deux possibles) : choisissez celle qui part.`
+/* `a-charger/` ne sert pas de camionnette quand il n'y en a pas (`aucune`) ou quand deux sont possibles (`plusieurs`). */
+export const pourquoiChoisir = (equipe, raison) => (raison === 'plusieurs'
+  ? 'Deux camionnettes sont possibles : choisissez celle qui part.'
+  : `Pas de camionnette désignée pour ${equipe || 'ce chantier'} : choisissez celle qui part.`)

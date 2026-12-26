@@ -155,7 +155,7 @@ export default function Charger({ auj, aujLu, chantier, article, onChantier, pro
       {aChoisir ? (
         <>
           <p className="mv-refus" role="status">
-            {pourquoiChoisir(d.equipe)}
+            {pourquoiChoisir(d.equipe, d.camionnette_raison)}
           </p>
           <label className="mv-remis">
             <b>Camionnette</b>

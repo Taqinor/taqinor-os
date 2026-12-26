@@ -42,6 +42,7 @@ export async function lireChargement(installation) {
   const lignes = liste.lignes ?? []
   return {
     auj, lieux, installation: liste.installation, equipe: liste.equipe ?? null, camionnette: liste.camionnette ?? null,
+    raison: liste.camionnette_raison ?? null,
     lignes: lignes.map(aCharger).filter((l) => l.quantite > 0), prevus: lignes.length,
   }
 }
