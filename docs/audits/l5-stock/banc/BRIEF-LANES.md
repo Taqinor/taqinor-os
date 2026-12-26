@@ -45,6 +45,8 @@ Les routes à listes sont PAGINÉES (`{count, next, results}`) : compter avec `c
 
 **Clé d'un geste.** `envoyer` reçoit une `cle` STABLE tenue par l'écran (`useState(makeOpId)`), la même pour un second appui, une panne ou « quand même » (409) ; une neuve seulement après une réussite. Sans elle, deux appuis = deux gestes.
 `envoyer` peut rendre `{ etat: 'garde' }` (réseau ou panne 5xx) : TOUJOURS le lire, ne jamais dire « envoyé » dans ce cas. Un geste qui engage un tiers (courriel, « envoyée ») ou dont la suite a besoin de la réponse (créer un bon) passe `gardable: false` : la panne est levée, rien n'est gardé.
+`useEnvois().gardes` = les gestes qui attendent (`{ cle, titre, url, corps }`) : à l'ouverture, un écran qui vise la même chose (même commande, même chantier, même ligne) le DIT et ne propose pas de le refaire.
+Un état d'écran (succès, clé, saisies) appartient à SON sujet : `key={id}` quand la commande, le chantier ou le comptage change.
 Texte second sur la carte nuit : `--st-nuit-detail`.
 Recevoir en deux appels (créer, puis confirmer par id) ne se garde pas hors ligne : une seule route avec la clé (`bons-commande-fournisseur/<id>/recevoir/`, vérifie ce qu'elle rend).
 
