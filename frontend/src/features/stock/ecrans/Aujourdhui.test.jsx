@@ -157,3 +157,11 @@ describe("Aujourd'hui", () => {
     expect(await carte('À faire, par urgence')).toHaveTextContent(/au plus tôt .*, après la pose du mercredi 30, Équipe Youssef\./)
   })
 })
+
+describe('Aujourd’hui — commande sans date', () => {
+  it('écrit « Sans date », jamais « null »', async () => {
+    monter({ ...SERVI, livraisons: [{ bon_commande_id: 90, fournisseur: 'Atlas Solaire', date_prevue: null, articles: [{ nom: 'Panneau mono 450W' }] }] })
+    expect(await screen.findByText(/^Sans date : /)).toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent('null')
+  })
+})
