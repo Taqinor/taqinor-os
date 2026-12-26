@@ -310,3 +310,28 @@ class MemoireDeLInventaireTest(SimpleTestCase):
             electrique.resultat_calepinage(calepinage)
         self.assertEqual(calcul.call_count, 2)
         self.assertIsNone(electrique._PUBLICATION_PAR_LECTURE.get())
+
+
+class ComptageSurCalculReelTest(SimpleTestCase):
+    """ACAL2156 — le comptage sur un calepinage SIMULÉ par les vrais écrivains, publication RÉELLEMENT calculée
+    (espionnée, jamais remplacée) : une liste = un calcul ; la liste suivante recalcule."""
+
+    def _compter(self, lectures, inventaire):
+        from apps.calepinage.services import electrique
+        from .acal_livrables_helpers import (
+            LAYOUT_PLANCHE_SIMULABLE, calepinage_simule_reel, patch_materiel, pvgis_injoignable)
+
+        calepinage = calepinage_simule_reel(LAYOUT_PLANCHE_SIMULABLE)  # dessinable : la liste lit aussi le DXF
+        reel = electrique._resultat_calepinage_calcule
+        with patch_materiel(), pvgis_injoignable(), mock.patch.object(
+                electrique, '_resultat_calepinage_calcule', wraps=reel) as calcul:
+            for _ in range(lectures):
+                inventaire(calepinage)
+        return calcul.call_count
+
+    def test_chaque_liste_calcule_la_publication_exactement_une_fois(self):
+        self.assertEqual(self._compter(1, vue_sorties.inventaire_des_sorties), 1)
+        self.assertEqual(self._compter(2, vue_sorties.inventaire_des_sorties), 2)
+
+    def test_temoin_sans_le_cadre_la_meme_liste_calcule_plusieurs_fois(self):
+        self.assertGreater(self._compter(1, vue_sorties._inventaire_des_sorties), 1)
