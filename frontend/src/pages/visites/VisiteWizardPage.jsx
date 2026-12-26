@@ -1167,7 +1167,7 @@ function VisiteWizard() {
               <Button
                 type="button" className="min-h-14 flex-1"
                 disabled={!complet || terminant}
-                onClick={terminer}
+                onClick={terminer} data-aide="geste-terminer-visite"
               >
                 {qualifiee ? 'Terminer la visite' : 'Terminer sans qualification'}
               </Button>
@@ -1193,13 +1193,13 @@ function VisiteWizard() {
               )}
             </div>
           ) : complet ? (
-            <Button type="button" className="min-h-14 w-full" onClick={() => setVerifier(true)}>
+            <Button type="button" className="min-h-14 w-full" data-aide="geste-terminer-visite" onClick={() => setVerifier(true)}>
               Vérifier et terminer
             </Button>
           ) : (
             // T12 (K8 paire 2) — un seul bouton : tant que la visite est incomplète,
             // « Vérifier et terminer » n'existe pas, il reste « Voir ce qui manque ».
-            <Button type="button" className="min-h-14 w-full" onClick={() => setVerifier(true)}>
+            <Button type="button" className="min-h-14 w-full" data-aide="geste-terminer-visite" onClick={() => setVerifier(true)}>
               Voir ce qui manque
             </Button>
           )}
