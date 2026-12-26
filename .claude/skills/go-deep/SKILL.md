@@ -135,6 +135,7 @@ numbers, caps and steps are in `L4.md` / `L5.md`.
 - **Never prod, never a deploy, never another session's stack**: the instrument serves only
   pushed code, mail forced to console, no real key — its tour-0 control STOPS the run otherwise
   (`gabarits/instrument-de-revue.md`). Never start Docker « to see ».
+  Exception (decision of 26/12/2026, see L5.md §4): the test company `taqinor-essai` of the live ERP, in the session where Reda is already signed in; never type a password, never touch the real company other than read-only.
 - **Cost line before tour 0**, quota read with `mcp__ccd_session_mgmt__get_usage` (« Weekly · all
   models »); unreadable → tour 0 only and the cost line asks Reda for the figure.
 - **State pushed at every checkpoint** (`gabarits/etat.md`): worktrees idle for 7 days are deleted

@@ -32,6 +32,7 @@ complaisance ce qui n'est pas au niveau. Tu n'as pas vu les tours précédents :
    dans ces deux fichiers ; personne ne les recopie pour toi.
 2. N'arrête ni ne relance l'instrument ; aucune commande `docker` ; jamais la prod ni un autre hôte que `<adresse>`.
    Si l'instrument ne répond plus : dis-le et arrête-toi.
+   Exception (décision du 26/12/2026, voir L5.md §4) : la société d'essai `taqinor-essai` de l'ERP en ligne, dans la session où Reda est déjà connecté ; jamais de mot de passe tapé, jamais la vraie société autrement qu'en lecture.
 3. Chaque constat est PROUVÉ : gestes exacts + capture regardée + ce que tu attendais. Un constat que tu n'as pas vu
    de tes yeux sur l'écran réel va dans « à vérifier », pas au registre.
 4. Calibrage : un constat = ce que l'utilisateur remarquerait, ou qui le ferait hésiter, chercher, se tromper, perdre du
