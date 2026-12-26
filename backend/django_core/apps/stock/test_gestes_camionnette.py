@@ -693,3 +693,29 @@ class RefusSansLeNomDesAutresTests(BaseGestes):
         self.assertNotIn('Riad Fassi', str(refus))
         self.assertIn('pour un autre chantier', refus['lignes'][0]['message'])
         self.assertIn('Riad Fassi', str(self.refus('rendre/', corps, self.omar)))
+
+
+class SupprimerUnChantierChargeTests(BaseGestes):
+    """Tant que du matériel est à bord pour lui, personne ne le supprime."""
+
+    def test_refus_pour_tous_puis_suppression_une_fois_rendu(self):
+        from apps.installations.tests_aud304_suppression_chantier import (
+            BASE, ENTETE, MOTIF, auth, make_directeur,
+        )
+
+        self.assertEqual(self.charger([(self.panneau, 2)]).status_code, 201)
+        directeur = make_directeur(self.co)
+        url = f'{BASE}/{self.villa.pk}/'
+        for statut in (Installation.Statut.PLANIFIE, Installation.Statut.EN_COURS):
+            Installation.objects.filter(pk=self.villa.pk).update(statut=statut)
+            refus = auth(directeur).delete(url, MOTIF, format='json', **ENTETE)
+            self.assertEqual(refus.status_code, 409, refus.data)
+            self.assertIn('2 × Panneau 710 Wc, Camionnette Youssef', refus.data['detail'])
+            self.assertIn('rendez-le au dépôt', refus.data['detail'])
+        self.assertTrue(Installation.objects.filter(pk=self.villa.pk).exists())
+        rendu = self.poster('rendre/', {
+            'source': self.van.pk, 'installation': self.villa.pk,
+            'lignes': [{'produit': self.panneau.pk, 'quantite': 2}]})
+        self.assertEqual(rendu.status_code, 201, rendu.data)
+        reponse = auth(directeur).delete(url, MOTIF, format='json', **ENTETE)
+        self.assertNotIn('camionnette', str(getattr(reponse, 'data', '')))
