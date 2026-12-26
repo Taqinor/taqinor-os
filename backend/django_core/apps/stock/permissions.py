@@ -272,3 +272,29 @@ class MasquePrixVenteProduitMixin(MasquePrixVenteReponseMixin):
             if not lit_les_devis(getattr(request, 'user', None)):
                 donnees['devis'] = []
         return super().finalize_response(request, response, *args, **kwargs)
+
+
+#: Qui commande, réceptionne ou paie traite avec le fournisseur ;
+#: ``stock_modifier`` est le droit qui écrit sa fiche (``FournisseurViewSet``).
+DROITS_COORDONNEES_FOURNISSEUR = (
+    'achats_commander', 'achats_receptionner', 'achats_payer', 'stock_modifier')
+
+
+def lit_les_coordonnees_fournisseur(user):
+    """Vrai si ``user`` lit courriel, téléphone, adresse, contacts et RIB d'un
+    fournisseur à travers un article. Le nom, lui, est lu par tous."""
+    return any(_user_has_or_legacy(user, code) for code in DROITS_COORDONNEES_FOURNISSEUR)
+
+
+class MasqueCoordonneesFournisseurMixin:
+    """Le bloc ``fournisseur`` d'un article se réduit à ``{id, nom}`` pour qui
+    n'a aucun de ``DROITS_COORDONNEES_FOURNISSEUR``. Sans requête en contexte
+    (usage service) : réponse inchangée."""
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        requete = self.context.get('request')
+        bloc = data.get('fournisseur')
+        if bloc and requete is not None and not lit_les_coordonnees_fournisseur(requete.user):
+            data['fournisseur'] = {'id': bloc['id'], 'nom': bloc['nom']}
+        return data

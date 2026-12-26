@@ -42,6 +42,12 @@ Préfixe : `/api/django/stock/`.
 - Une section interdite vaut `null` : dire la phrase du plan, jamais un zéro ni une carte vide.
 - Droits : `stock_magasin` (code neuf ; Magasinier, Technicien responsable, Responsable, Administrateur, Directeur). Le Technicien ne l'a pas :
   il charge et rend SON chantier. Lire `droits` dans `aujourdhui/`, ne pas déduire d'un nom de rôle.
+- Compter : `stock_magasin` ouvre une feuille et saisit dans tout lieu ; le Technicien, dans sa camionnette seulement :
+  lire `peut_compter` par lieu dans `lieux/`. `…/appliquer/` et
+  `…/terminer/` (qui applique les écarts restants) sont à l'administrateur : le Magasinier laisse la feuille en cours, le gérant la valide.
+- `promis/`, `votre_chantier` : vrai seulement si le compte est le technicien responsable du chantier, ou s'il y sort (lui ou son équipe).
+- `produits/` et `produits/<id>/`, bloc `fournisseur` : `{id, nom}` seul sans `achats_commander`, `achats_receptionner`, `achats_payer` ni
+  `stock_modifier` (Technicien, commerciaux, Viewer) ; le bloc entier sinon (Magasinier : il réceptionne).
 - Aucune de ces réponses ne porte de prix. `produits/<id>/rebuter/` (`valeur_perdue`), `mouvements-rebut/` (`valeur_perte`) et `produits/decoupes/`
   (`valeur_transferee`, `cout_unitaire`) : clé absente sans `prix_achat_voir`, rejeu compris.
 

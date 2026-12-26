@@ -6,13 +6,15 @@ SNAPSHOTÉE serveur (lue via ``stock.selectors`` — jamais d'import du modèle
 stock) ; cycle ``demarrer`` / ``appliquer`` / ``terminer``. ``ComptageLigneViewSet`` :
 saisie de la quantité comptée (``services_comptage``) — le théorique est celui
 du lieu de la feuille, re-snapshoté à la saisie (ERR-ASTK39, « stock à la
-saisie »). Lecture tout rôle, écriture responsable/admin (hors magasin : sa
-camionnette seulement). Multi-tenant via ``TenantMixin``.
+saisie »). Lecture tout rôle. Ouvrir et compter : le magasin partout, le
+technicien dans sa camionnette. Corriger le stock (``appliquer``, et ``terminer``
+qui applique ce qui reste) : administrateur. Multi-tenant via ``TenantMixin``.
 """
 from django.db import transaction
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
+from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 
 from authentication.permissions import IsAdminRole, LectureDuModule, IsResponsableOrAdmin
@@ -32,11 +34,19 @@ from . import _openapi as oa
 READ_ACTIONS = ['list', 'retrieve']
 
 
+class PeutCompter(BasePermission):
+    """Ouvrir une feuille et y saisir ; le LIEU est vérifié ensuite par
+    ``services_comptage.exiger_sa_camionnette`` (même règle)."""
+
+    def has_permission(self, request, view):
+        return comptage.peut_saisir_un_comptage(request.user)
+
+
 @oa.listing(p0=oa.qs('classe_abc'), p1=oa.qs('statut'), p2=oa.qi('emplacement'))
 class SessionComptageViewSet(IdempotentCreateMixin, oa.CorpsObjetMixin, oa.JsonOnlyMixin,
                              CompanyScopedModelViewSet):
-    """FG324 — sessions de comptage tournant. Lecture tout rôle, écriture
-    responsable/admin. Filtrable par `statut`, `classe_abc`, `emplacement`."""
+    """FG324 — sessions de comptage tournant. Lecture tout rôle, ouverture
+    et saisie ``PeutCompter``. Filtrable par `statut`, `classe_abc`, `emplacement`."""
     queryset = SessionComptage.objects.select_related(
         'emplacement', 'created_by').prefetch_related(
         'lignes__produit', 'lignes__compte_par').all()
@@ -48,6 +58,8 @@ class SessionComptageViewSet(IdempotentCreateMixin, oa.CorpsObjetMixin, oa.JsonO
         if self.action in ('appliquer', 'terminer'):
             # ADRG43 (D-ADRG-11) — poste des ajustements de stock : admin seul.
             return [IsAdminRole()]
+        if self.action in ('create', 'ajouter_ligne', 'demarrer'):
+            return [PeutCompter()]
         return [IsResponsableOrAdmin()]
 
     def _rejouable(self, request, geste):
@@ -215,8 +227,8 @@ class SessionComptageViewSet(IdempotentCreateMixin, oa.CorpsObjetMixin, oa.JsonO
 @oa.listing(p0=oa.qi('session'))
 class ComptageLigneViewSet(IdempotentCreateMixin, oa.JsonOnlyMixin, viewsets.ModelViewSet):
     """FG324 — lignes de comptage. Pas de `company` propre : scope via la
-    session parente. Filtrable par `session`. Lecture tout rôle, écriture
-    responsable/admin (saisie de `quantite_comptee` / `compte`)."""
+    session parente. Filtrable par `session`. Lecture tout rôle, saisie de
+    `quantite_comptee` / `compte` : ``PeutCompter``."""
     queryset = ComptageLigne.objects.select_related(
         'session__emplacement', 'produit', 'compte_par').all()
     serializer_class = ComptageLigneSerializer
@@ -228,6 +240,8 @@ class ComptageLigneViewSet(IdempotentCreateMixin, oa.JsonOnlyMixin, viewsets.Mod
     def get_permissions(self):
         if self.action in READ_ACTIONS:
             return [LectureDuModule()]
+        if self.action in ('update', 'partial_update'):
+            return [PeutCompter()]
         return [IsResponsableOrAdmin()]
 
     def get_queryset(self):
