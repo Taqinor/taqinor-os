@@ -176,6 +176,7 @@ def ecrire_geste(*, company, user, type, source, destination, lignes, demandes, 
     from apps.ventes.utils.references import create_with_reference
 
     from .models import GesteStock, LigneGeste
+    from .services_series import exiger_numeros
     prefixe = {GesteStock.Type.CHARGEMENT: 'CHG', GesteStock.Type.RETOUR: 'RET'}.get(type, 'ANN')
     geste = create_with_reference(GesteStock, prefixe, company, lambda reference: GesteStock.objects.create(
         company=company, reference=reference, type=type, source=source, destination=destination,
@@ -185,8 +186,8 @@ def ecrire_geste(*, company, user, type, source, destination, lignes, demandes, 
     for ligne in lignes:
         produit = produits[ligne['produit']]
         if type != GesteStock.Type.ANNULATION:
-            series_du_depot.exiger_disponibles(
-                company.pk, produit.pk, ligne.get('numeros_serie'), installation and installation.pk, type)
+            exiger_numeros(company.pk, produit.pk, ligne.get('numeros_serie'), type,
+                           installation and installation.pk, source, destination)
         transfert = _deplacer(geste, produit, ligne['quantite'], ligne.get('parti'))
         soldes = soldes_par_lieu(produit)
         promis = series_du_depot.avant_le_geste(company.pk, produit.pk, ligne.get('numeros_serie'))

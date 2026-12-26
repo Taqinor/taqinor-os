@@ -44,6 +44,14 @@ def registre_du_numero(company, fragment):
         'installation__client', 'emplacement', 'bin', 'created_by').order_by('pk'))
 
 
+def au_registre(company_id, produit_id, numeros):
+    """``{numéro: ligne du registre}`` des numéros cités qu'il connaît."""
+    from .models import SerieEntrepot
+    return {s.numero_serie: s for s in SerieEntrepot.objects.filter(
+        company_id=company_id, produit_id=produit_id, numero_serie__in=numeros or [],
+    ).select_related('emplacement')}
+
+
 def numeros_promis(company, produit_id):
     """ASTK294 — les numéros de cet article promis à un chantier."""
     from .models import SerieEntrepot

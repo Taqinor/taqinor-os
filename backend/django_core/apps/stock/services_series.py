@@ -1,5 +1,55 @@
 """Ce que les gestes du magasin exigent des numéros de série qu'ils citent."""
 from apps.installations import series_du_depot
+from apps.installations.selectors_series_relevees import au_registre
+from core.conflit_etat import ConflitEtat
+
+from .lieux import est_camionnette
+
+
+def exiger_numeros(company_id, produit_id, numeros, sens, installation_id, source, destination=None):
+    """409 avant d'écrire, sous le verrou de l'article : le numéro est reparti,
+    posé, déjà à bord d'une autre camionnette, déjà rendu ou déjà sorti."""
+    series_du_depot.exiger_disponibles(company_id, produit_id, numeros, installation_id, sens)
+    connus = au_registre(company_id, produit_id, numeros)
+    for numero, serie in connus.items():
+        if sens == 'sortie' and serie.statut == serie.Statut.SORTI:
+            raise ConflitEtat(f'Le numéro {numero} est déjà sorti.')
+        if serie.statut not in (serie.Statut.EN_STOCK, serie.Statut.RESERVE):
+            continue
+        if (sens == 'chargement' and serie.emplacement_id != source.pk and est_camionnette(serie.emplacement)
+                and not _revenu(company_id, produit_id, numero, serie.emplacement_id)):
+            raise ConflitEtat(f'Le numéro {numero} est déjà à bord de « {serie.emplacement.nom} ».')
+        if (sens == 'retour' and serie.statut == serie.Statut.EN_STOCK and serie.emplacement_id == destination.pk
+                and _deja_rendu(company_id, produit_id, numero, source.pk)):
+            raise ConflitEtat(f'Le numéro {numero} est déjà rendu.')
+
+
+def _lignes_valables(company_id, produit_id):
+    """Les lignes de chargement et de retour qui n'ont pas été annulées."""
+    from .models import GesteStock, LigneGeste
+    return LigneGeste.objects.filter(
+        geste__company_id=company_id, produit_id=produit_id, geste__annule_par__isnull=True,
+    ).exclude(geste__type=GesteStock.Type.ANNULATION)
+
+
+def _revenu(company_id, produit_id, numero, camionnette_id):
+    """Un retour de cet article est parti de cette camionnette depuis que le
+    numéro y a été chargé, même sans citer de numéro."""
+    lignes = _lignes_valables(company_id, produit_id)
+    monte = lignes.filter(geste__type='chargement', geste__destination_id=camionnette_id,
+                          numeros_serie__contains=[numero]).order_by('-pk').first()
+    return lignes.filter(geste__type='retour', geste__source_id=camionnette_id,
+                         pk__gt=monte.pk if monte else 0).exists()
+
+
+def _deja_rendu(company_id, produit_id, numero, camionnette_id):
+    """Le dernier geste qui le cite l'a rendu, et l'article n'a pas été rechargé
+    dans cette camionnette depuis."""
+    lignes = _lignes_valables(company_id, produit_id)
+    dernier = lignes.filter(numeros_serie__contains=[numero]).select_related('geste').order_by('-pk').first()
+    return (dernier is not None and dernier.geste.type == 'retour'
+            and not lignes.filter(geste__type='chargement', geste__destination_id=camionnette_id,
+                                  pk__gt=dernier.pk).exists())
 
 
 def exiger_numeros_intacts(geste, lignes):
