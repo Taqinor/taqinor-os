@@ -1,4 +1,5 @@
-import { Link } from 'react-router-dom'
+import { useSelector } from 'react-redux'
+import { Link, useSearchParams } from 'react-router-dom'
 import Icone from '../dessin/Icone'
 import Vignette from '../dessin/Vignette'
 import { SousTitre, TitreBandeau } from '../coque/Bandeau'
@@ -6,7 +7,8 @@ import { heure, majuscule, quantite } from '../commun/mots'
 import useReception from './reception/useReception'
 import Liste from './reception/Liste'
 import Effet from './reception/Effet'
-import { Abimes, Bloque, Messages, Question, Resultat, Series, Stepper } from './reception/Communs'
+import { Bloque, EnAttente, Messages, Question, Resultat, Series, Stepper } from './reception/Communs'
+import Abimes, { Photo } from './reception/Abimes'
 import useToutArrive from './reception/useToutArrive'
 import {
   attendus, changerAbime, enMots, libelleValider, livraisonsAttendues, motifBloquant, nombre, phraseLigne, resteDe, saisieDe, suivi, toutArrive,
@@ -43,7 +45,9 @@ function Ligne({ ligne, reception }) {
 }
 
 function Saisie({ reception }) {
-  const { lignes, brouillon, bl, setBl, saisie } = reception
+  const { lignes, brouillon, bl, setBl, saisie, photosBon, setPhotosBon } = reception
+  const role = useSelector((s) => s.auth?.role)
+  const achats = role === 'responsable' || role === 'admin' // la page Achats n'est ouverte qu'à eux
   const tout = useToutArrive(reception, () => reception.setSaisie(toutArrive(lignes, saisie)))
   const manquants = attendus(lignes, saisie)
   const suivis = lignes.filter((l) => suivi(l) && nombre(saisieDe(saisie, l).bon) > 0)
@@ -51,10 +55,11 @@ function Saisie({ reception }) {
     <>
       <div className="rec-gauche">
         <div className="st-carte rec-entete">
-          <Link to="/stock/achats" className="rec-retour"><Icone nom="gauche" taille={18} />Achats</Link>
+          <Link to={achats ? '/stock/achats' : '/stock/recevoir'} className="rec-retour"><Icone nom="gauche" taille={18} />{achats ? 'Achats' : 'Livraisons'}</Link>
           <input aria-label="Numéro du bon de livraison" placeholder="Numéro du bon de livraison (facultatif)" value={bl} onChange={(e) => setBl(e.target.value)} />
+          <Photo libelle="Photo du bon" fichiers={photosBon} ajouter={setPhotosBon} className="rec-photo-bon">Photo du bon</Photo>
           <span className="rec-espace" />
-          {brouillon && <span className="rec-brouillon"><Icone nom="coche" taille={16} trait={2.4} />{`Brouillon gardé à ${heure(brouillon.date_creation)}`}</span>}
+          {brouillon && <span className="rec-brouillon"><Icone nom="coche" taille={16} trait={2.4} />{`Brouillon gardé à ${heure(brouillon.modifiee_le ?? brouillon.date_creation)}`}</span>}
         </div>
         <section className="st-carte rec-carte" aria-label="Ce qui est arrivé">
           <div className="rec-titre">
@@ -70,13 +75,11 @@ function Saisie({ reception }) {
             return (
               <div key={l.id} className={i ? 'rec-rang rec-rang--suite' : 'rec-rang'}>
                 <Ligne ligne={l} reception={reception} />
-                {n > 0 && <Abimes n={n} />}
+                {n > 0 && <Abimes ligne={l} reception={reception} />}
               </div>
             )
           })}
           {suivis.map((l) => <Series key={l.id} ligne={l} reception={reception} />)}
-          <span className="rec-espace" />
-          <Link className="rec-autre" to="/stock/receptions-fournisseur">Lots, dates et anciennes réceptions</Link>
         </section>
       </div>
       <div className="rec-droite">
@@ -86,7 +89,7 @@ function Saisie({ reception }) {
             <p>
               {manquants.some(([, n]) => n > 0)
                 ? <>La commande restera <strong>reçue en partie</strong>{` : ${enMots(manquants, ' et ')} encore attendus.`}</>
-                : <>La commande sera <strong>entièrement reçue</strong>.</>}
+                : <>Plus rien ne sera attendu sur cette commande.</>}
             </p>
             <Messages reception={reception} />
           </div>
@@ -100,9 +103,9 @@ function Saisie({ reception }) {
   )
 }
 
-export default function Reception() {
+function Ecran() {
   const reception = useReception()
-  const { bc, brouillon, commande, livraisons, tronque, fait } = reception
+  const { bc, brouillon, commande, livraisons, tronque, fait, attente, refus } = reception
   const attendues = livraisons && !tronque ? livraisonsAttendues(livraisons).length : null
   const qui = brouillon?.created_by_username
   const sous = bc
@@ -114,7 +117,15 @@ export default function Reception() {
       <TitreBandeau>Recevoir la livraison</TitreBandeau>
       {sous && <SousTitre><span className="rec-sous">{sous}</span></SousTitre>}
       {!commande && <Liste reception={reception} />}
-      {commande && (fait ? <Resultat reception={reception} /> : bloque ? <section className="st-carte rec-liste"><Bloque reception={reception} /></section> : <Saisie reception={reception} />)}
+      {commande && (fait ? <Resultat reception={reception} />
+        : attente || refus ? <EnAttente reception={reception} />
+          : bloque ? <section className="st-carte rec-liste"><Bloque reception={reception} /></section> : <Saisie reception={reception} />)}
     </div>
   )
+}
+
+/* Une livraison, un écran : l'état, la clé et les saisies ne passent jamais à la commande suivante. */
+export default function Reception() {
+  const [params] = useSearchParams()
+  return <Ecran key={params.get('commande') ?? ''} />
 }

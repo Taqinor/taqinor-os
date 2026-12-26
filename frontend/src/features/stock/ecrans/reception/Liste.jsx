@@ -15,6 +15,7 @@ export default function Liste({ reception }) {
       <EtatLecture chargement={lecture.chargement} erreur={lecture.erreur} relire={lecture.relire}
         vide={livraisons && !attendues.length ? 'Aucune livraison attendue.' : null} />
       {!droit && <p className="st-etat">Vous n'avez pas le droit de réceptionner. Prévenez le magasinier.</p>}
+      {reception.tronque && <p className="st-etat">Seules les 200 premières commandes envoyées sont regardées ici.</p>}
       {attendues.map((bc, i) => {
         const e = echeance(bc, auj)
         const restants = bc.lignes.filter((l) => resteDe(l) > 0)

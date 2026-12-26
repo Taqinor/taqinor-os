@@ -14,18 +14,19 @@ export const COMMANDES = [
   bc(28, 'CF-0028', 4, 'Pompes du Sud', '2026-12-24', [ligne(281, 'PMP-OSP-75', 1)]),
   bc(33, 'CF-0033', 3, 'Métal Toiture', '2026-12-30', [ligne(331, 'FIX-TUI', 200)]),
 ]
-export const BROUILLON = {
-  id: 90, reference: 'REC-202612-0009', bon_commande: 31, statut: 'brouillon', date_reception: '2026-12-28',
-  note: 'Abîmés, pas entrés en stock : 2 × PAN-JK-710.', created_by_username: 'omar', date_creation: '2026-12-28T08:52:00Z', // heure affichée par le navigateur du banc (Casablanca = GMT)
-
+export const brouillon = (attente) => ({
+  id: 90, reference: 'REC-202612-0009', bon_commande: 31, statut: 'brouillon', date_reception: '2026-12-28', numero_bon: '', note: '',
+  created_by_username: 'omar', date_creation: '2026-12-28T08:52:00Z', modifiee_le: '2026-12-28T08:54:00Z', // heure affichée par le navigateur du banc (Casablanca = GMT)
   lignes: [{ id: 901, ligne_commande: 311, quantite: 70, numeros_serie: [] }, { id: 902, ligne_commande: 312, quantite: 1, numeros_serie: ['DY12K-2612-0087'] }],
-}
-export const reponse = (chemin) => {
+  abimes: [{ id: 5, ligne_reception: 901, quantite: 2, suite: 'garde', attente, numeros_serie: ['JK710-2612-0031'], note: '', photos: [] }],
+})
+export const reponse = (attente) => (chemin) => {
   if (chemin === '/stock/bons-commande-fournisseur/') return page(COMMANDES)
   const m = chemin.match(/^\/stock\/bons-commande-fournisseur\/(\d+)\/$/)
   if (m) return COMMANDES.find((c) => c.id === Number(m[1]))
-  if (chemin === '/stock/receptions-fournisseur/') return page([BROUILLON])
+  if (chemin === '/stock/receptions-fournisseur/') return page([brouillon(attente)])
+  if (chemin === '/stock/receptions-fournisseur/90/') return brouillon(attente)
   return undefined
 }
 
-export default { url: '/stock/recevoir?commande=31', qui: 'omar', maintenant: '2026-12-28T08:54:00Z', reponse }
+export default { url: '/stock/recevoir?commande=31', qui: 'omar', maintenant: '2026-12-28T08:54:00Z', reponse: reponse('remplacement') }

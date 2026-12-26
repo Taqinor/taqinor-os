@@ -1,13 +1,15 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import Icone from '../../dessin/Icone'
-import { Compteur, EtatLecture } from '../../commun/Pieces'
+import { Compteur, EtatEnvoi, EtatLecture } from '../../commun/Pieces'
 import { parseSeries } from '../../../../pages/stock/numerosSerie'
-import { enMots, motifBloquant, nombre, nomGenre, resteDe, saisieDe } from './modele'
+import { enMots, motifBloquant, nombre, nomCourt, nomGenre, resteDe, saisieDe } from './modele'
+import { pluriel, quantite } from '../../commun/mots'
 
 export function Stepper({ ligne, champ, valeur, surChange, className = '' }) {
   const libelle = champ === 'abime' ? `Abîmés, ${ligne.produit_nom || ligne.designation}` : `En bon état, ${ligne.produit_nom || ligne.designation}`
-  return <Compteur libelle={libelle} valeur={champ === 'abime' && !valeur ? 0 : valeur} onChange={surChange} className={className} />
+  const long = String(valeur ?? '').length > 4 ? ' rec-pas--long' : ''
+  return <Compteur libelle={libelle} valeur={champ === 'abime' && !valeur ? 0 : valeur} onChange={surChange} className={`${className}${long}`} />
 }
 
 /** Numéros de série d'un article suivi : écrits ou scannés, jamais obligatoires. */
@@ -34,27 +36,29 @@ export function Series({ ligne, reception }) {
   )
 }
 
-/** Abîmés : le serveur ne sait pas encore les ranger, l'écran dit ce qui reste à faire. */
-export function Abimes({ n }) {
-  return (
-    <div className="rec-abimes">
-      <h3><Icone nom="alerte" taille={18} />{`${n} ${n > 1 ? "abîmés : ils n'entrent" : "abîmé : il n'entre"} pas en stock`}</h3>
-      <p>Le remplacement, l'avoir et les photos ne s'enregistrent pas encore ici. Le nombre est écrit dans la note de la réception.</p>
-      <p className="rec-abimes__signer"><Icone nom="crayon" taille={14} />Avant de signer, écrivez le dégât sur le bon du livreur.</p>
-    </div>
-  )
-}
-
 /** Après validation : ce qui est entré, et le retour en arrière. */
 export function Resultat({ reception, telephone = false }) {
-  const { fait, annule, annuler, erreur, encours, lignes } = reception
+  const { fait, annule, annuler, erreur, encours, lignes, reprendrePhotos } = reception
+  const abimes = fait.abimes.filter(([, n]) => n > 0)
+  const n = abimes.reduce((t, [, x]) => t + x, 0)
+  const recus = enMots(fait.paires)
   const rangements = [...new Set(lignes.map((l) => l.article?.rangement).filter(Boolean))]
   return (
     <section className="st-carte rec-fait" role="status">
       <span className="rec-fait__coche" data-annule={annule || undefined}><Icone nom={annule ? 'retour' : 'coche'} taille={34} trait={2.6} /></span>
-      <h2>{annule ? "Annulé : la réception n'est plus en stock." : `Reçu : ${enMots(fait.paires)}.`}</h2>
+      <h2>{annule ? "Annulé : la réception n'est plus en stock." : recus ? `Reçu : ${recus}.` : `Enregistré : ${enMots(abimes)} ${pluriel(n, 'abîmé')}, rien en stock.`}</h2>
       {!annule && telephone && rangements.length > 0 && <p>{`À ranger : ${rangements.join(' · ')}`}</p>}
       {fait.trop.map((t) => <p key={t.produit_id}>{`${t.nom} : ${t.en_trop} en trop, non ajouté au stock.`}</p>)}
+      {!annule && fait.brouillonOuvert && (
+        <p role="alert" className="rec-alerte">{`L'ancien brouillon ${fait.brouillonOuvert} n'a pas été annulé. Ne le validez pas : sa marchandise vient d'entrer.`}</p>
+      )}
+      {!annule && fait.abimesPerdus && <p role="alert" className="rec-alerte">{"Les abîmés n'ont pas été enregistrés. Gardez leurs numéros et leurs photos."}</p>}
+      {fait.ratees.length > 0 && (
+        <p role="alert" className="rec-alerte">
+          {`${fait.ratees.length} ${pluriel(fait.ratees.length, 'photo')} non ${pluriel(fait.ratees.length, 'envoyée')}. La réception est enregistrée. `}
+          {fait.id && <button type="button" className="st-bouton st-bouton--lien" onClick={reprendrePhotos}>Réessayer les photos</button>}
+        </p>
+      )}
       {!annule && (fait.id
         ? <p>Enregistré · <button type="button" className="st-bouton st-bouton--lien" disabled={encours} onClick={annuler}>Annuler</button></p>
         : <p>Enregistré. Pour annuler : <Link to="/stock/receptions-fournisseur">les réceptions</Link>.</p>)}
@@ -71,6 +75,28 @@ export function Bloque({ reception }) {
   return <p className="st-etat">{motifBloquant(reception)} <Link className="st-bouton st-bouton--contour" to="/stock/recevoir">Livraisons attendues</Link></p>
 }
 
+/** La réception de cette commande attend (ou a été refusée) : rien ne se ressaisit. */
+export function EnAttente({ reception, telephone = false }) {
+  const { attente, refus, lignes, bc, avis } = reception
+  const corps = (attente ?? refus)?.corps
+  const comptes = (corps?.receptions ?? []).map((r) => {
+    const l = lignes.find((x) => x.id === r.ligne)
+    const nom = l ? nomCourt(l) : 'article'
+    return [r.ligne, `${nom} : ${quantite(r.quantite)} en bon état${r.abimes ? `, ${quantite(r.abimes.quantite)} ${pluriel(r.abimes.quantite, 'abîmé')}` : ''}`]
+  })
+  return (
+    <section className="st-carte rec-fait" role="status">
+      <span className="rec-fait__coche" data-annule="oui"><Icone nom={attente ? 'nuage' : 'alerte'} taille={34} /></span>
+      <h2>{attente ? 'Réception gardée sur le téléphone.' : 'Réception refusée par le serveur.'}</h2>
+      <p>{attente ? `Elle partira au retour du réseau. Ne la ressaisissez pas${bc ? ` : commande ${bc.reference}` : ''}.` : "Réessayez-la, ou abandonnez-la avant de recompter."}</p>
+      {comptes.map(([cle, texte]) => <p key={cle}>{texte}</p>)}
+      {avis && <p className="rec-alerte">{avis}</p>}
+      {!telephone && <EtatEnvoi />}
+      <Link className="st-bouton st-bouton--or" to="/stock/recevoir">Voir les livraisons attendues</Link>
+    </section>
+  )
+}
+
 export function Question({ tout }) {
   if (!tout.demande) return null
   return (
@@ -83,11 +109,18 @@ export function Question({ tout }) {
 }
 
 export function Messages({ reception }) {
-  const { erreur, erreurSaisie, garde, gardee } = reception
+  const { erreur, erreurSaisie, garde, partie, perimes, autres, avis } = reception
   return (
     <>
+      {partie && <p className="rec-alerte" role="status">La réception gardée est partie. Voici ce qui reste.</p>}
+      {perimes.length > 0 && (
+        <p className="rec-alerte" role="status">
+          {`${perimes.map((p) => p.reference).join(', ')} : brouillon antérieur à la dernière réception, non repris. Ne le validez pas.`}
+        </p>
+      )}
+      {autres.length > 0 && <p className="rec-alerte" role="status">{`Autre brouillon sur cette commande : ${autres.map((p) => p.reference).join(', ')}.`}</p>}
+      {avis && <p className="rec-alerte" role="status">{avis}</p>}
       {(erreurSaisie || erreur) && <p className="rec-alerte" role="alert">{erreurSaisie || erreur}</p>}
-      {gardee && <p className="rec-alerte" role="status">Gardé sur le téléphone : la réception partira au retour du réseau.</p>}
       {garde && <p className="rec-alerte" role="status">Sans réseau : gardé sur le téléphone. La réception reste à valider.</p>}
     </>
   )

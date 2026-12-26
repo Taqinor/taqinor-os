@@ -1,11 +1,13 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import Icone from '../dessin/Icone'
 import Vignette from '../dessin/Vignette'
 import { EtatEnvoi, TeteTelephone } from '../commun/Pieces'
 import { chiffresDe, compte, quantite } from '../commun/mots'
 import useReception from './reception/useReception'
 import Liste from './reception/Liste'
-import { Abimes, Bloque, Messages, Question, Resultat, Series, Stepper } from './reception/Communs'
+import { Bloque, EnAttente, Messages, Question, Resultat, Series, Stepper } from './reception/Communs'
+import Abimes, { Photo } from './reception/Abimes'
 import useToutArrive from './reception/useToutArrive'
 import {
   changerAbime, libelleValider, motifBloquant, nomCourt, nombre, phraseLigne, resteDe, saisieDe, suivi, toutArrive,
@@ -32,7 +34,7 @@ function Ouvert({ ligne, reception }) {
           : <button type="button" className="rect-signaler" onClick={() => poser(1)}><Icone nom="alerte" taille={18} />Signaler un abîmé</button>}
       </div>
       {phrase && <p className="rec-phrase" data-ton={phrase.ton}><Icone nom={phrase.ton === 'ok' ? 'coche' : 'alerte'} taille={14} trait={2.4} />{phrase.texte}</p>}
-      {abime > 0 && <Abimes n={abime} />}
+      {abime > 0 && <Abimes ligne={ligne} reception={reception} telephone />}
       {suivi(ligne) && nombre(s.bon) > 0 && <Series ligne={ligne} reception={reception} />}
     </section>
   )
@@ -62,7 +64,12 @@ function Saisie({ reception }) {
   const tout = useToutArrive(reception, () => reception.setSaisie(toutArrive(lignes, saisie)))
   return (
     <>
-      <button type="button" className="rect-tout" onClick={tout.lancer}><Icone nom="coche" taille={20} trait={2.2} />Tout est arrivé comme commandé</button>
+      <div className="rect-haut">
+        <Photo libelle="Photo du bon" fichiers={reception.photosBon} ajouter={reception.setPhotosBon} className="rect-photo">
+          <span>Photo du bon <br />(facultatif)</span>
+        </Photo>
+        <button type="button" className="rect-tout" onClick={tout.lancer}><Icone nom="coche" taille={20} trait={2.2} /><span>Tout est arrivé <br />comme commandé</span></button>
+      </div>
       <Question tout={tout} />
       {lignes.map((l) => (l.id === courant
         ? <Ouvert key={l.id} ligne={l} reception={reception} />
@@ -76,12 +83,12 @@ function Saisie({ reception }) {
   )
 }
 
-export default function RecevoirTelephone() {
+function Ecran() {
   const reception = useReception({ telephone: true })
-  const { bc, commande, lignes, fait, brouillon, lecture } = reception
+  const { bc, commande, lignes, fait, brouillon, lecture, attente, refus } = reception
   const bloque = commande ? motifBloquant(reception) : null
   const titre = commande ? `Livraison ${bc?.fournisseur_nom ?? ''}` : 'Recevoir une livraison'
-  const instant = brouillon?.date_creation ?? lecture.lueA
+  const instant = brouillon?.modifiee_le ?? brouillon?.date_creation ?? lecture.lueA
   return (
     <div className="rect">
       <TeteTelephone titre={titre} retour={commande ? '/stock/recevoir' : null}>
@@ -89,7 +96,14 @@ export default function RecevoirTelephone() {
       </TeteTelephone>
       <EtatEnvoi apres={instant ? chiffresDe(instant) : null} />
       {!commande && <Liste reception={reception} />}
-      {commande && (fait ? <Resultat reception={reception} telephone /> : bloque ? <Bloque reception={reception} /> : <Saisie reception={reception} />)}
+      {commande && (fait ? <Resultat reception={reception} telephone />
+        : attente || refus ? <EnAttente reception={reception} telephone />
+          : bloque ? <Bloque reception={reception} /> : <Saisie reception={reception} />)}
     </div>
   )
+}
+
+export default function RecevoirTelephone() {
+  const [params] = useSearchParams()
+  return <Ecran key={params.get('commande') ?? ''} />
 }

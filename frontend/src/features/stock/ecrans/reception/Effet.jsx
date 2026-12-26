@@ -1,19 +1,21 @@
 import Vignette from '../../dessin/Vignette'
 import Icone from '../../dessin/Icone'
 import { quantite } from '../../commun/mots'
-import { effet, enMots, genreDe, nomCourt, totalAbimes } from './modele'
+import { effet, enMots, genreDe, nomCourt, nomGenre, saisieDe, sortiDeRoute, totalAbimes } from './modele'
 
 /** Colonne de droite : avant → après, à partir des chiffres servis et de ce qui est tapé. */
 export default function Effet({ reception }) {
-  const { lignes, recu, saisie, bc, fait } = reception
+  const { lignes, recu, saisie, bc, fait, series } = reception
   const abimes = totalAbimes(lignes, saisie)
-  const series = lignes.filter((l) => String(saisie[l.id]?.series ?? '').trim())
+  const etiquettes = series.filter(([, n]) => n > 0)
+  const total = etiquettes.reduce((t, [, n]) => t + n, 0)
+  const repartis = lignes.every((l) => !saisieDe(saisie, l).abime || saisieDe(saisie, l).suite === 'refuse')
   return (
     <aside className="st-carte rec-effet">
       <h2>Ce que cela change</h2>
       <p className="rec-effet__note">{"Rien n'entre en stock avant de valider."}</p>
       {recu.map(([l, n]) => {
-        const e = effet(l, n, bc.emplacement_destination)
+        const e = effet(l, n, bc.emplacement_destination, sortiDeRoute(l, n, saisie))
         if (!e) return null
         return (
           <div key={l.id} className="rec-bloc">
@@ -35,12 +37,14 @@ export default function Effet({ reception }) {
         <div className="rec-reclamer">
           <Icone nom="message" taille={20} />
           <p><strong>{`${enMots(lignes.map((l) => [l, saisie[l.id]?.abime ?? 0]))} à réclamer à ${bc.fournisseur_nom}.`}</strong><br />
-            {"Ils n'entrent ni en stock, ni en disponible."}<br />Aucun message ne part tout seul.</p>
+            {repartis ? 'Ils repartent : ni en stock, ni disponibles.' : 'Ils sont à part : ni en stock, ni disponibles.'}<br />Aucun message ne part tout seul.</p>
         </div>
       )}
-      {series.length > 0 && !fait && (
+      {total > 0 && !fait && (
         <p className="rec-etiquettes"><Icone nom="imprimer" taille={16} />
-          {`${series.length} ${series.length > 1 ? 'étiquettes' : 'étiquette'} à imprimer : ${series.map((l) => `l'${genreDe(l) === 'onduleur' ? 'onduleur' : 'article'}`).join(', ')}`}
+          {total === 1
+            ? `1 étiquette à imprimer : l'${genreDe(etiquettes[0][0]) === 'onduleur' ? 'onduleur' : 'article'}`
+            : `${total} étiquettes à imprimer : ${etiquettes.map(([l, n]) => `${n} ${nomGenre(l)}${n > 1 ? 's' : ''}`).join(', ')}`}
         </p>
       )}
     </aside>
