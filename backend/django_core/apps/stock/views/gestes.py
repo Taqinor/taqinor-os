@@ -228,6 +228,7 @@ FRISE = corps(
         chantier=_ou_nul('FriseChantier', **_CHANTIER), depuis=serializers.DateField(),
         jours_depuis_la_pose=serializers.IntegerField(allow_null=True), reception_connue=serializers.BooleanField(),
         garantie_mois=serializers.IntegerField(allow_null=True),
+        photo_etiquette=_ou_nul('FrisePhotoEtiquette', url=serializers.CharField()),
         attendus=inline_serializer(name='FriseAttendu', many=True, fields={
             'chantier': inline_serializer(name='FriseAttenduChantier', fields=dict(_CHANTIER)),
             'numero_serie': serializers.CharField(),

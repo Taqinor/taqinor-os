@@ -210,8 +210,9 @@ class TestEndpoint(Xstk7Base):
 
 
 FRISE = '/api/django/stock/series/frise/'
-FORME_FRISE = json.loads(
-    (Path(__file__).parent / 'contract_samples' / 'frise_serie.json').read_text(encoding='utf-8'))['exemple']
+ECHANTILLON_FRISE = json.loads(
+    (Path(__file__).parent / 'contract_samples' / 'frise_serie.json').read_text(encoding='utf-8'))
+FORME_FRISE = ECHANTILLON_FRISE['exemple']
 
 
 def _cles(valeur):
@@ -375,6 +376,23 @@ class TestFriseDUnNumero(Xstk7Base):
             '/api/django/stock/series/frise/', {'numero': self.NUMERO}).json()
         self.assertEqual(lignes['trouves'], 1)
 
+    def test_la_photo_de_l_etiquette_du_releve_est_servie(self):
+        from django.contrib.contenttypes.models import ContentType
+
+        from apps.installations.models import Intervention
+        from apps.records.models import Attachment
+
+        releve = self.poser(self.NUMERO)
+        self.assertIsNone(self.frise(self.NUMERO)['appareil']['photo_etiquette'])
+        releve.plaque_attachment = Attachment.objects.create(
+            company=self.company, content_type=ContentType.objects.get_for_model(Intervention),
+            object_id=releve.intervention_id, file_key='test/plaque.jpg', filename='plaque.jpg',
+            size=3, mime='image/jpeg')
+        releve.save(update_fields=['plaque_attachment'])
+        self.assertEqual(self.frise(self.NUMERO)['appareil']['photo_etiquette'], {'url': (
+            f'/api/django/installations/interventions/{releve.intervention_id}'
+            f'/serials/{releve.pk}/plaque/fichier/')})
+
     def test_la_frise_dit_la_promesse_a_un_autre_chantier(self):
         from apps.installations.models import SerieEntrepot
         SerieEntrepot.objects.create(
@@ -388,6 +406,7 @@ class TestFriseDUnNumero(Xstk7Base):
         self.assertEqual(libre['etat'], 'libre')
         self.assertEqual([(a['numero_serie'], a['chantier']['nom']) for a in libre['attendus']],
                          [('HW6K-2611-0412', 'Villa Tazi')])
+        self.assertEqual(_cles(libre['attendus'][0]), _cles(ECHANTILLON_FRISE['element_de_attendus']))
         partie = self.frise('0413')
         self.assertEqual(partie['appareil']['numero_serie'], 'HW6K-2611-0413')
         plusieurs = self.frise('2611-041')
