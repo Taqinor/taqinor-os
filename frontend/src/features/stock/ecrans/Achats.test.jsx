@@ -740,3 +740,17 @@ describe('Stock L5 — Achats : défauts vus au bureau', () => {
     expect(c.getByText(article.nom).getAttribute('title')).toBe(article.nom)
   })
 })
+
+describe('Stock L5 — Achats : fournisseur habituel et prix absent', () => {
+  it('B16 : servie « sans fournisseur », la ligne va chez le fournisseur habituel de la fiche, sans prix et sans 0', async () => {
+    lectures.aujourdhui.mockResolvedValue(sansFournisseur())
+    lectures.produit.mockResolvedValue({ prix_achat: null, fournisseur: 7, fournisseur_nom: 'SunPro Maroc' })
+    monter()
+    const c = await carteDe('SunPro Maroc')
+    expect(screen.queryByRole('heading', { name: 'Sans fournisseur' })).toBeNull()
+    expect(c.queryByRole('link', { name: 'Choisir un fournisseur' })).toBeNull()
+    expect(c.getAllByText('prix à renseigner')).toHaveLength(2)
+    expect(c.queryByText(/DH/)).toBeNull()
+    expect(c.getByRole('button', { name: /Relire et envoyer/ }).disabled).toBe(false)
+  })
+})

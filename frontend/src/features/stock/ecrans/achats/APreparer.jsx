@@ -36,7 +36,7 @@ function Ligne({ article, q, prix, chantiers, onQuantite, voitPrix, deja, demand
       <span aria-hidden="true" />
       <span className="st-achats__saisie" data-long={long(q)}>
         <Compteur valeur={q} onChange={(v) => onQuantite(article.produit_id, v)} libelle={`Quantité à commander : ${article.nom}`} unite={u} />
-        {voitPrix && <small>{prix === null ? 'prix à demander' : `${quantite(n)} × ${montant(prix)} = ${montant(n * prix)} DH`}</small>}
+        {voitPrix && <small>{prix === null ? 'prix à renseigner' : `${quantite(n)} × ${montant(prix)} = ${montant(n * prix)} DH`}</small>}
         {misChez && <small className="st-achats__mis">{quantite(misChez.q, u)} demandés, mis chez {misChez.nom}</small>}
         {deja !== undefined && (demandee === undefined
           ? manque > 0 && n === deja
@@ -110,7 +110,7 @@ export default function APreparer({ groupe, quantites, onQuantite, details, voit
       {voitPrix && (
         <p className="st-achats__total">
           <span>Total</span>
-          {chiffrable ? <strong>{montant(total)} <small>DH</small></strong> : <span>prix à demander</span>}
+          {chiffrable ? <strong>{montant(total)} <small>DH</small></strong> : <span>prix à renseigner</span>}
         </p>
       )}
       {sansContact && <p className="st-achats__avis">Ni courriel ni téléphone pour ce fournisseur.</p>}

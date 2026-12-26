@@ -43,7 +43,7 @@ export function phraseBesoin(a) {
   return { avant: `on vise ${quantite(demande + dispo + couvert, u)}, `, fort: `il en reste ${quantite(dispo, u)}` }
 }
 
-/** Le tarif de CE fournisseur, sinon le prix d'achat de la fiche, sinon rien (« prix à demander »). */
+/** Le tarif de CE fournisseur, sinon le prix d'achat de la fiche, sinon rien (« prix à renseigner »). */
 export function prixDe(article, fournisseurId, details) {
   const tarif = (details?.tarifs?.[article.produit_id] ?? []).find((t) => t.fournisseur === fournisseurId)
   const prix = toNumber(tarif?.prix_achat) ?? toNumber(details?.fiches?.[article.produit_id]?.prix_achat)

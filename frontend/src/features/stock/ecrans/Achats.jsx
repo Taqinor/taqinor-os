@@ -41,8 +41,24 @@ function avecAjout(groupes, fiche, fournisseurs, id) {
   }
   const chez = fiche.fournisseur?.id ?? fiche.fournisseur ?? null
   if (groupes.some((g) => g.fournisseur_id === chez)) return groupes.map((g) => (g.fournisseur_id === chez ? { ...g, articles: [...g.articles, article] } : g))
-  const nom = fiche.fournisseur?.nom ?? fournisseurs.find((f) => f.id === chez)?.nom ?? 'Sans fournisseur'
+  const nom = fiche.fournisseur_nom ?? fiche.fournisseur?.nom ?? fournisseurs.find((f) => f.id === chez)?.nom ?? 'Sans fournisseur'
   return [...groupes, { fournisseur_id: chez, nom, articles: [article] }]
+}
+
+/* Servie « sans fournisseur » mais la fiche connaît son fournisseur habituel : la ligne va dans sa carte. */
+function chezLHabituel(aCommander, fiches, fournisseurs) {
+  const groupes = [...aCommander.fournisseurs]
+  const sans = []
+  for (const a of aCommander.sans_fournisseur ?? []) {
+    const fiche = fiches?.[a.produit_id]
+    const chez = fiche?.fournisseur?.id ?? fiche?.fournisseur ?? null
+    const i = groupes.findIndex((g) => g.fournisseur_id === chez)
+    const nom = fiche?.fournisseur_nom ?? fiche?.fournisseur?.nom ?? fournisseurs.find((f) => f.id === chez)?.nom
+    if (chez === null || (i < 0 && !nom)) sans.push(a)
+    else if (i < 0) groupes.push({ fournisseur_id: chez, nom, articles: [a] })
+    else groupes[i] = { ...groupes[i], articles: [...groupes[i].articles, a] }
+  }
+  return sans.length ? [...groupes, { fournisseur_id: null, nom: 'Sans fournisseur', articles: sans }] : groupes
 }
 
 const BONS = '/stock/bons-commande-fournisseur/'
@@ -100,9 +116,7 @@ export default function Achats() {
   const droits = jourServi?.droits ?? {}
   const aCommander = jourServi?.a_commander
   const contacts = fournisseurs.donnees ?? []
-  const bruts = aCommander
-    ? [...aCommander.fournisseurs, ...(aCommander.sans_fournisseur?.length ? [{ fournisseur_id: null, nom: 'Sans fournisseur', articles: aCommander.sans_fournisseur }] : [])]
-    : []
+  const bruts = aCommander ? chezLHabituel(aCommander, details?.fiches, contacts) : []
   const servis = bons.donnees ?? []
   const ouvert = (b) => !partis.includes(b.id) && (servis.find((x) => x.id === b.id)?.statut ?? 'brouillon') === 'brouillon'
   const brouillonsOuverts = [...Object.values(ecrits), ...servis.filter((b) => b.statut === 'brouillon')]

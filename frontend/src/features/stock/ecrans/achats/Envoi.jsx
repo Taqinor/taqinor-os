@@ -98,7 +98,7 @@ export default function Envoi({ groupe, contact, fiches, lignes, voitPrix, envoy
         {montrees.map((l) => (
           <li key={l.cle ?? l.article.produit_id}>
             <span>{quantiteNommee(l.q, l.article)}</span>
-            {voitPrix && <span>{l.prix === null ? 'prix à demander' : `${quantite(l.q)} × ${montant(l.prix)} = ${montant(l.q * l.prix)} DH`}</span>}
+            {voitPrix && <span>{l.prix === null ? 'prix à renseigner' : `${quantite(l.q)} × ${montant(l.prix)} = ${montant(l.q * l.prix)} DH`}</span>}
           </li>
         ))}
       </ul>
