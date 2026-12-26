@@ -958,13 +958,14 @@ def _creditable_par_taux(facture):
     return reste
 
 
-def _plan_credit_ecart(devis, montant_ttc, paniers, *, verrou=False):
+def _plan_credit_ecart(montant_ttc, paniers, emises):
     """``(plan, couvert)`` : les factures qu'un avoir d'écart créditera, avec
-    leur ventilation, et si tout le montant y tient. La MÊME lecture sert à
-    l'annonce et à l'émission : la facture nommée est la facture créditée."""
+    leur ventilation, et si tout le montant y tient. ``emises`` : les factures
+    émises du devis, sous verrou à l'émission, déjà chargées en lot à l'annonce
+    (aucune requête par facture). Le MÊME calcul sert aux deux : la facture
+    nommée est la facture créditée."""
     from datetime import date
 
-    from apps.ventes.models import Facture
     montant = _q(montant_ttc)
     total = sum(_q(p['base_ht']) + _q(p['montant']) for p in paniers)
     if total and total != montant:
@@ -972,14 +973,10 @@ def _plan_credit_ecart(devis, montant_ttc, paniers, *, verrou=False):
     restes = [[str(p['taux']), _q(p['base_ht']), _q(p['montant'])]
               for p in paniers]
     plan = []
-    lues = Facture.objects.select_for_update() if verrou else Facture.objects
     factures = sorted((
         (_q(f.total_ttc + f.notes_debit_total - f.avoirs_total
             - (f.abandon_montant or 0)), f.date_emission or date.min,
-         f.pk, f)
-        for f in lues.filter(
-            company_id=devis.company_id, devis_id=devis.pk).exclude(
-            statut__in=(Facture.Statut.BROUILLON, Facture.Statut.ANNULEE))
+         f.pk, f) for f in emises
     ), key=lambda x: x[:3], reverse=True)
     for creditable, _date, _pk, facture in factures:
         par_taux, vent = _creditable_par_taux(facture), []
@@ -1007,11 +1004,13 @@ def crediter_ecart_de_vente(devis, montant_ttc, paniers, *, user, motif):
     facture (jamais de base négative) ; la dernière part d'un taux porte son
     solde au centime. Σ créditable (par taux) insuffisant ⇒
     ``AvoirPlafondDepasse``, rien n'est écrit (transaction unique)."""
-    from apps.ventes.models import Avoir
+    from apps.ventes.models import Avoir, Facture
     from .facturation_ops import AvoirPlafondDepasse, creer_avoir_facture
     with transaction.atomic():
         plan, couvert = _plan_credit_ecart(
-            devis, montant_ttc, paniers, verrou=True)
+            montant_ttc, paniers, Facture.objects.select_for_update().filter(
+                company_id=devis.company_id, devis_id=devis.pk).exclude(
+                statut__in=(Facture.Statut.BROUILLON, Facture.Statut.ANNULEE)))
         if not couvert:
             raise AvoirPlafondDepasse(
                 "L'écart dépasse le montant restant des factures de la vente.")

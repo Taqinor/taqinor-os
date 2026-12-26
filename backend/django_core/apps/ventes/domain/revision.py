@@ -637,9 +637,11 @@ def _reprendre_aval(devis, ids, user):
     return bc, factures, sources
 
 
-def factures_a_crediter(devis, montant):
+def factures_a_crediter(devis, montant, emises):
     """Les factures qu'un avoir de ``montant`` TTC créditerait sur la vente de
-    ``devis`` : par le même calcul que son émission."""
+    ``devis`` : par le même calcul que son émission. ``emises`` : les factures
+    émises de la vente, déjà chargées par l'appelant (jamais relues une à une) ;
+    seules celles de ``devis`` lui-même sont créditables."""
     from decimal import Decimal
 
     from apps.ventes.domain.facturation_vente import _plan_credit_ecart
@@ -655,7 +657,9 @@ def factures_a_crediter(devis, montant):
         taux = Decimal(str(devis.taux_tva))
         ht = quantize_mad(montant / (1 + taux / 100))
         paniers = [{'taux': taux, 'base_ht': ht, 'montant': montant - ht}]
-    plan, _couvert = _plan_credit_ecart(devis, montant, paniers)
+    plan, _couvert = _plan_credit_ecart(montant, paniers, [
+        f for f in emises
+        if f.devis_id == devis.pk and f.company_id == devis.company_id])
     return [facture for facture, _ventilation in plan]
 
 

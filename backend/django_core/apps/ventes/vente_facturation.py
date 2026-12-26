@@ -712,13 +712,13 @@ def _avoir_revision_a_confirmer(tete, plan):
     from apps.ventes.selectors import predecesseurs_acceptes
     if predecesseurs_acceptes(tete):
         return ecart, (f'Avoir de révision de {formater_montant_court(ecart)} TTC à confirmer'
-                       f'{_sur_les_factures(factures_a_crediter(tete, ecart))} : '
+                       f'{_sur_les_factures(factures_a_crediter(tete, ecart, emises))} : '
                        'confirmez-le pour ramener la facturation au prix convenu.')
     ecart = _q(plan['emis_net'] - plan['prix_convenu_ttc'])
     if ecart <= 0:  # seul un brouillon dépasse : rien à créditer
         return ZERO, ''
     marque = (tete.etude_params or {}).get('modifie_apres_acceptation') or {}
-    visees = factures_a_crediter(tete, ecart) or [max(emises, key=lambda f: f.pk)]
+    visees = factures_a_crediter(tete, ecart, emises) or [max(emises, key=lambda f: f.pk)]
     return ecart if marque.get('instantane') else ZERO, (
         'Facturé au-delà du prix convenu de '
         f'{formater_montant_court(ecart)} TTC : faites un avoir de correction '
