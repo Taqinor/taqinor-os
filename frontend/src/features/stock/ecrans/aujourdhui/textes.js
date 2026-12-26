@@ -53,6 +53,9 @@ export function ranger({ en_retard: retards, livraisons, a_charger: charger, a_r
   const lendemain = decaler(auj, 1)
   const aujourdhui = []
   const apres = []
+  const enRetard = (retards ?? []).map((r) => ({ genre: 'retard', cle: `x${r.bon_commande_id}`, ...r }))
+  // La pose du jour passe devant les livraisons.
+  const duJour = []
   for (const l of livraisons ?? []) {
     (l.date_prevue <= auj ? aujourdhui : apres).push({ genre: 'livraison', cle: `l${l.bon_commande_id}`, date: l.date_prevue, ...l })
   }
@@ -60,14 +63,16 @@ export function ranger({ en_retard: retards, livraisons, a_charger: charger, a_r
     const date = c.installation?.date_pose
     // Posé aujourd'hui ou avant : toujours « Aujourd'hui ». Demain : seulement s'il reste à charger.
     const aCharger = !c.charge && !manques(c).length
+    const jourPose = c.jour === 'aujourdhui' || (date && date <= auj)
     const maintenant = date ? date <= auj || (aCharger && date <= lendemain) : aCharger
-    ;(maintenant ? aujourdhui : apres).push({ genre: 'chantier', cle: `c${c.installation?.id}`, date, ...c })
+    const groupe = c.jour === 'en_retard' ? enRetard : jourPose ? duJour : maintenant ? aujourdhui : apres
+    groupe.push({ genre: 'chantier', cle: `c${c.installation?.id}`, date, ...c })
   }
   for (const r of rendre ?? []) aujourdhui.push({ genre: 'rendre', cle: `r${r.installation_id}-${r.emplacement?.id}`, ...r })
   apres.sort((a, b) => String(a.date).localeCompare(String(b.date)) || (a.genre === 'chantier' ? -1 : 1) - (b.genre === 'chantier' ? -1 : 1))
   return {
-    retard: (retards ?? []).map((r) => ({ genre: 'retard', cle: `x${r.bon_commande_id}`, ...r })),
-    aujourdhui,
+    retard: enRetard,
+    aujourdhui: [...duJour, ...aujourdhui],
     apres,
     jour: (iso, options) => jour(iso, { auj, ...options }),
   }

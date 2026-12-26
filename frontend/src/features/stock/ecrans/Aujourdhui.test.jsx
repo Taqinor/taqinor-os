@@ -101,7 +101,7 @@ describe("Aujourd'hui", () => {
 
   it('range sous « Aujourd\'hui » un chantier posé ce jour, même chargé', async () => {
     const [c] = SERVI.a_charger
-    monter({ ...SERVI, a_charger: [{ ...c, charge: true, installation: { ...c.installation, date_pose: '2026-12-28' } }] })
+    monter({ ...SERVI, a_charger: [{ ...c, jour: 'aujourdhui', charge: true, installation: { ...c.installation, date_pose: '2026-12-28' } }] })
     const urgences = await carte('À faire, par urgence')
     expect(within(urgences).queryByRole('heading', { name: 'Demain et après' })).toBeNull()
   })
@@ -163,5 +163,29 @@ describe('Aujourd’hui — commande sans date', () => {
     monter({ ...SERVI, livraisons: [{ bon_commande_id: 90, fournisseur: 'Atlas Solaire', date_prevue: null, articles: [{ nom: 'Panneau mono 450W' }] }] })
     expect(await screen.findByText(/^Sans date : /)).toBeInTheDocument()
     expect(document.body).not.toHaveTextContent('null')
+  })
+})
+
+describe("Aujourd'hui — le jour servi par `a_charger`", () => {
+  const [villa] = SERVI.a_charger
+  const chantier = (id, nom, jour, date_pose, plus = {}) => ({ ...villa, jour, installation: { ...villa.installation, id, nom, date_pose }, ...plus })
+
+  it('range le retard sous « En retard » et le dit, la pose du jour avant la livraison, le chargé sans geste', async () => {
+    monter({ ...SERVI, a_charger: [
+      chantier(50, 'Ferme Tazi', 'en_retard', '2026-12-24'),
+      chantier(51, 'Villa Amal', 'aujourdhui', '2026-12-28'),
+      chantier(52, 'Riad Zitoun', 'aujourdhui', '2026-12-28', { charge: true, articles_total: 0, articles_prets: 0 }),
+    ] })
+    const urgences = await carte('À faire, par urgence')
+    const groupe = (cle) => urgences.querySelector(`[data-groupe="${cle}"]`)
+    expect(groupe('retard')).toHaveTextContent('Ferme Tazi')
+    const tazi = within(groupe('retard')).getByText('Charger pour Ferme Tazi, Mohammedia').closest('li')
+    expect(tazi).toHaveTextContent('En retard.')
+    const textes = within(groupe('aujourdhui')).getAllByRole('listitem').map((li) => li.textContent)
+    const rang = (motif) => textes.findIndex((t) => motif.test(t))
+    expect(rang(/Villa Amal/)).toBeLessThan(rang(/Livraison/))
+    const zitoun = within(urgences).getByText('Riad Zitoun, Mohammedia').closest('li')
+    expect(zitoun).toHaveTextContent('Chargé')
+    expect(within(zitoun).queryByRole('link')).toBeNull()
   })
 })

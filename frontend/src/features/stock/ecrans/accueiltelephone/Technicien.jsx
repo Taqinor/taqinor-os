@@ -12,13 +12,13 @@ import Recherche from './Recherche'
 import VotreDemande from './Demande'
 import DemanderAuBureau, { DemandesGardees, ResultatDemande } from '../../commun/demanderAuBureau'
 import {
-  libelleCharger, majQuand, manques, nombre, phraseManque, quand, versCharger, versRendre,
+  jourDe, libelleCharger, majQuand, manques, nombre, parUrgence, phraseManque, quand, versCharger, versRendre,
 } from './phrases'
 
 function Carte({ chantier: c, genere, nuit, to }) {
   const date = c.installation.date_pose
-  const aujourdhui = quand(date, genere) === "aujourd'hui"
-  const enRetard = date < genere.slice(0, 10)
+  const aujourdhui = jourDe(c, genere) === 'aujourdhui'
+  const enRetard = jourDe(c, genere) === 'en_retard'
   const manque = manques(c)
   // La liste article par article n'est lue que pour la carte à charger.
   const id = c.installation.id
@@ -67,9 +67,8 @@ export default function Technicien({ donnees, relire }) {
   const chargements = donnees.a_charger ?? []
   const proches = [...chargements]
     // Une pose passée pas encore chargée reste là, dite en retard.
-    .filter((c) => ["aujourd'hui", 'demain'].includes(quand(c.installation.date_pose, genere))
-      || (!c.charge && c.installation.date_pose < genere.slice(0, 10)))
-    .sort((a, b) => String(a.installation.date_pose).localeCompare(String(b.installation.date_pose)))
+    .filter((c) => jourDe(c, genere) && !(c.charge && jourDe(c, genere) === 'en_retard'))
+    .sort(parUrgence(genere))
   const cible = droits.charger ? proches.find((c) => !c.charge) : null
   const retour = droits.charger ? donnees.a_rendre?.[0] : null
   const sansChargement = donnees.sans_chargement ?? []
@@ -103,7 +102,7 @@ export default function Technicien({ donnees, relire }) {
           to={droits.charger && !c.charge ? versCharger(c) : null} />
       ))}
       {!proches.length && !sansChargement.length && Array.isArray(donnees.a_charger)
-        ? <p className="st-etat">Rien à charger d’annoncé pour l’instant.</p> : null}
+        ? <p className="st-etat">Aucun chantier à charger aujourd’hui ni demain.</p> : null}
       {droits.charger || peutDemander ? (
         <div className="st-at-gestes">
           {droits.charger ? (

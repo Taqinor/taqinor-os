@@ -31,6 +31,19 @@ export function resume(articles, champ) {
 export const quand = (iso, genere, options) => jour(iso, { auj: genere?.slice(0, 10), ...options })
 export const majQuand = (iso, genere, options) => majuscule(quand(iso, genere, options))
 
+/* `jour` servi par `a_charger` (en_retard, aujourdhui, demain) ; sans lui, la date de pose le dit. */
+export const jourDe = (c, genere) => {
+  if (c.jour) return c.jour
+  const date = c.installation?.date_pose
+  if (!date) return null
+  if (date < genere?.slice(0, 10)) return 'en_retard'
+  return { "aujourd'hui": 'aujourdhui', demain: 'demain' }[quand(date, genere)] ?? null
+}
+/** La pose du jour d'abord, puis le retard, puis demain. */
+const RANG = { aujourdhui: 0, en_retard: 1, demain: 2 }
+export const parUrgence = (genere) => (a, b) => (RANG[jourDe(a, genere)] ?? 3) - (RANG[jourDe(b, genere)] ?? 3)
+  || String(a.installation.date_pose).localeCompare(String(b.installation.date_pose))
+
 export const manques = (c) => (Array.isArray(c.manque) ? c.manque : [])
 const COMMANDE = { non: 'pas commandé', brouillon: 'commande en brouillon', envoyee: 'commandé' }
 

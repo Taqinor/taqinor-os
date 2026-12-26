@@ -68,13 +68,16 @@ function uneLigne(x, droits, dire) {
   const quand = (options) => (pose ? dire(pose, options) : null)
   const qui = equipe(x.equipe)
   const dateEtEquipe = [majuscule(quand({ relatif: false })), qui].filter(Boolean).join(', ')
+  const retard = x.jour === 'en_retard'
+  const ton = retard ? 'retard' : undefined
+  const dit = (texte) => (retard ? <><strong>En retard.</strong> {texte}</> : texte)
   if (manque.length) {
     const seul = manque.length === 1 ? manque[0] : null
     const suite = seul ? suiteManque(seul, pose, dire, qui) : null
     return (
-      <Ligne key={x.cle} dessin={<Dessin noms={[manque[0].nom]} />}
+      <Ligne key={x.cle} ton={ton} dessin={<Dessin noms={[manque[0].nom]} />}
         titre={`${nom} : il manque ${seul ? nombreDe(seul.quantite, seul) : compte(manque.length, 'article')}`}
-        phrase={suite ?? (dateEtEquipe ? `${dateEtEquipe}.` : null)}
+        phrase={dit(suite ?? (dateEtEquipe ? `${dateEtEquipe}.` : null))}
         geste={<Pastille ton="manque" icone="alerte">{seul ? `Il en manque ${quantite(seul.quantite, uniteDe(seul))}` : `Il manque ${manque.length} articles`}</Pastille>} />
     )
   }
@@ -86,8 +89,8 @@ function uneLigne(x, droits, dire) {
     )
   }
   return (
-    <Ligne key={x.cle} dessin={<Dessin icone="camion" />} titre={`Charger pour ${nom}`}
-      phrase={[pose ? `Pose ${quand()}${qui ? `, ${qui}` : ''}.` : qui && `${qui}.`, avancement(x)].filter(Boolean).join(' ')}
+    <Ligne key={x.cle} ton={ton} dessin={<Dessin icone="camion" />} titre={`Charger pour ${nom}`}
+      phrase={dit([pose ? `Pose ${quand()}${qui ? `, ${qui}` : ''}.` : qui && `${qui}.`, avancement(x)].filter(Boolean).join(' '))}
       geste={droits.charger ? <Bouton vers={`/stock/mouvements?geste=charger&chantier=${chantier.id}`}>Voir le chargement</Bouton> : null} />
   )
 }
