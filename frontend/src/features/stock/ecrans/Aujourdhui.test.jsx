@@ -73,7 +73,7 @@ describe("Aujourd'hui", () => {
     monter({ ...SERVI, droits: {}, a_commander: null, a_verifier: null, comptages: null, comptage_initial: null })
     await carte('À faire, par urgence')
     expect(screen.queryByRole('link', { name: 'Relancer' })).toBeNull()
-    expect(screen.queryByRole('region', { name: 'À commander' })).toBeNull()
+    expect(await carte('À commander')).toHaveTextContent("Vous n'avez pas accès aux commandes.")
     expect(screen.queryByRole('region', { name: 'À vérifier' })).toBeNull()
   })
 
@@ -83,5 +83,31 @@ describe("Aujourd'hui", () => {
     expect(c).toHaveTextContent('12 articles comptés sur 64')
     expect(within(c).getByRole('link', { name: 'Continuer le démarrage' })).toHaveAttribute('href', '/stock/demarrage')
     expect(screen.queryByRole('link', { name: /Relire/ })).toBeNull()
+  })
+
+  it('écrit les clés servies : délai, équipe, manque et demande', async () => {
+    monter()
+    const urgences = await carte('À faire, par urgence')
+    const [riad] = SERVI.a_charger.filter((c) => c.manque.length)
+    expect(urgences).toHaveTextContent(`${riad.installation.nom}, ${riad.installation.ville} : il manque 1 ${riad.manque[0].nom.replace('Coffret', 'coffret')}`)
+    expect(urgences).toHaveTextContent('Pas encore commandé.')
+    expect(urgences).toHaveTextContent('le jour de la pose')
+    expect(urgences).toHaveTextContent(`Équipe ${SERVI.a_rendre[0].equipe}`)
+    expect(await carte('À commander')).toHaveTextContent(`livre en ${SERVI.a_commander.fournisseurs[0].delai_jours} jours`)
+    const verifier = await carte('À vérifier')
+    expect(within(verifier).getByRole('link', { name: /Demande de l'Équipe Youssef/ })).toHaveAttribute('href', '/stock/achats')
+    expect(verifier).toHaveTextContent('1 point à vérifier.')
+  })
+
+  it('range sous « Aujourd\'hui » un chantier posé ce jour, même chargé', async () => {
+    const [c] = SERVI.a_charger
+    monter({ ...SERVI, a_charger: [{ ...c, charge: true, installation: { ...c.installation, date_pose: '2026-12-28' } }] })
+    const urgences = await carte('À faire, par urgence')
+    expect(within(urgences).queryByRole('heading', { name: 'Demain et après' })).toBeNull()
+  })
+
+  it('dit l’absence de droit plutôt qu’un écran blanc', async () => {
+    monter({ ...SERVI, en_retard: null, livraisons: null, a_charger: null, a_rendre: null, a_commander: null, a_verifier: null, comptages: null, comptage_initial: null })
+    expect(await screen.findByText("Ce compte n'a pas accès au stock du jour.")).toBeInTheDocument()
   })
 })

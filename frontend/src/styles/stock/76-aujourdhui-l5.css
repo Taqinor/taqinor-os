@@ -38,7 +38,7 @@
 .stock-l5 .aj-commander > header { flex: none; height: 52px; }
 .stock-l5 .aj-commander > header p { margin-top: 3px; font-size: 13px; line-height: 18px; color: var(--st-texte-2); }
 .stock-l5 .aj-defile { flex: 1; min-height: 0; overflow-y: auto; }
-.stock-l5 .aj-commander h3 { box-sizing: border-box; height: 28px; display: flex; align-items: center; border-bottom: 1px solid rgba(12, 19, 53, 0.14); font: 700 14px var(--st-police); color: var(--st-texte); }
+.stock-l5 .aj-commander h3 { box-sizing: content-box; height: 28px; display: flex; align-items: center; border-bottom: 1px solid rgba(12, 19, 53, 0.14); font: 700 14px var(--st-police); color: var(--st-texte); }
 .stock-l5 .aj-commander li { box-sizing: border-box; min-height: 64px; display: flex; align-items: center; gap: 12px; }
 .stock-l5 .aj-commander li:has(div > span + span) { min-height: 84px; }
 .stock-l5 .aj-commander li + li { border-top: 1px solid var(--st-filet); }
@@ -49,6 +49,8 @@
 .stock-l5 .aj-commander li em { flex: none; font: normal 700 20px/1 var(--st-titre); letter-spacing: -0.01em; }
 .stock-l5 .aj .aj-calme { flex: none; box-sizing: border-box; min-height: 46px; display: flex; align-items: center; gap: 10px; padding: 0 10px; border-radius: 10px; background: var(--st-surface-2); font-size: 13px; line-height: 17px; color: var(--st-texte-2); }
 .stock-l5 .aj-calme > svg { flex: none; }
+.stock-l5 .aj-calme > span { max-height: 68px; overflow-y: auto; }
+.stock-l5 .aj-commander h3 > span { margin-left: 6px; font-weight: 400; color: var(--st-texte-2); }
 .stock-l5 .aj .aj-or { flex: none; box-sizing: border-box; height: 48px; margin-top: 8px; justify-content: center; border-radius: 13px; font-size: 14px; }
 .stock-l5 .aj .aj-promesse { flex: none; margin-top: 8px; text-align: center; font-size: 13px; line-height: 18px; color: var(--st-texte-3); }
 .stock-l5 .aj .aj-demarrage { flex: 1; font-size: 17px; line-height: 24px; color: var(--st-texte-2); }

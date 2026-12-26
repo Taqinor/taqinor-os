@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom'
 import Icone from '../../dessin/Icone'
 import Vignette from '../../dessin/Vignette'
-import { compte, majuscule } from '../../commun/mots'
-import { article, avancement, de, equipe, liste, manques, ranger, rendu } from './textes'
+import { compte, majuscule, nombreDe, quantite, uniteDe } from '../../commun/mots'
+import { avancement, de, equipe, liste, manques, ranger, rendu, suiteManque } from './textes'
 
 /* La carte de gauche : « À faire, par urgence ». */
 
@@ -52,11 +52,13 @@ function uneLigne(x, droits, dire) {
   }
   if (x.genre === 'rendre') {
     const arts = x.articles ?? []
-    const lieu = x.emplacement?.nom
+    const qui = equipe(x.equipe)
+    const lieu = qui ?? x.emplacement?.nom
+    const ou = !x.emplacement?.est_camionnette ? 'sur place' : `dans ${qui ? 'sa' : 'la'} camionnette`
     return (
       <Ligne key={x.cle} dessin={<Dessin noms={arts.slice(0, 2).map((a) => a.nom)} />}
         titre={`À rendre : ${lieu ? `${lieu}, ` : ''}${x.nom}`}
-        phrase={`${arts.map(rendu).join(', ')}, encore ${x.emplacement?.est_camionnette ? 'dans la camionnette' : 'sur place'}.`} />
+        phrase={`${arts.map(rendu).join(', ')}, encore ${ou}.`} />
     )
   }
   const chantier = x.installation ?? {}
@@ -65,19 +67,21 @@ function uneLigne(x, droits, dire) {
   const pose = chantier.date_pose
   const quand = (options) => (pose ? dire(pose, options) : null)
   const qui = equipe(x.equipe)
+  const dateEtEquipe = [majuscule(quand({ relatif: false })), qui].filter(Boolean).join(', ')
   if (manque.length) {
     const seul = manque.length === 1 ? manque[0] : null
+    const suite = seul ? suiteManque(seul, pose, dire) : null
     return (
-      <Ligne key={x.cle} dessin={<Dessin noms={[manque[0].designation]} />}
-        titre={`${nom} : il manque ${seul ? article(seul.quantite, seul.unite, seul.designation) : compte(manque.length, 'article')}`}
-        phrase={`${[majuscule(quand({ relatif: false })), qui].filter(Boolean).join(', ')}.`}
-        geste={<Pastille ton="manque" icone="alerte">{seul ? `Il en manque ${seul.quantite}` : `Il manque ${manque.length} articles`}</Pastille>} />
+      <Ligne key={x.cle} dessin={<Dessin noms={[manque[0].nom]} />}
+        titre={`${nom} : il manque ${seul ? nombreDe(seul.quantite, seul) : compte(manque.length, 'article')}`}
+        phrase={suite ?? (dateEtEquipe ? `${dateEtEquipe}.` : null)}
+        geste={<Pastille ton="manque" icone="alerte">{seul ? `Il en manque ${quantite(seul.quantite, uniteDe(seul))}` : `Il manque ${manque.length} articles`}</Pastille>} />
     )
   }
   if (x.charge) {
     return (
       <Ligne key={x.cle} dessin={<Dessin icone="coche" ton="ok" />} titre={nom}
-        phrase={`${[majuscule(quand({ relatif: false })), qui].filter(Boolean).join(', ')}. Déjà chargé.`}
+        phrase={[dateEtEquipe && `${dateEtEquipe}.`, 'Déjà chargé.'].filter(Boolean).join(' ')}
         geste={<Pastille ton="ok" icone="coche">Chargé</Pastille>} />
     )
   }

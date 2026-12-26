@@ -1,10 +1,12 @@
 import { Link } from 'react-router-dom'
 import Icone from '../../dessin/Icone'
 import Vignette from '../../dessin/Vignette'
-import { compte, pluriel, quantite } from '../../commun/mots'
-import { enMinuscule } from './textes'
+import { compte, pluriel, quantite, uniteDe } from '../../commun/mots'
+import { dansLaPhrase } from './textes'
 
-/* La carte « À commander ». Le calcul écrit (`raison`) et la quantité sont ceux du serveur. */
+/* La carte « À commander ». Le calcul écrit (`raison`), la règle et la quantité sont ceux du serveur. */
+
+const DEUX_FOIS = /deux fois le seuil\.?$/
 
 /* Le nombre ne se sépare pas de son unité en fin de ligne. */
 const colle = (t) => t.replace(/(\p{Ll}) (?=\p{Lu}{2,} \d)/gu, '$1\u00a0').replace(/(\d) (kW|kWh|Wc|CV|m|mm²|A)(?![\p{L}])/gu, '$1\u00a0$2').replace(/(\p{Lu}{2,}) (?=\d)/gu, '$1\u00a0')
@@ -31,29 +33,40 @@ function Demarrage({ comptage }) {
 export default function Commander({ donnees }) {
   const { a_commander: aCommander, comptage_initial: comptage, droits = {} } = donnees
   if (comptage && comptage.fini === false) return <Demarrage comptage={comptage} />
-  if (!aCommander) return null
+  if (!aCommander) {
+    if (donnees.sections_en_erreur?.includes('a_commander')) return null
+    return (
+      <section className="st-carte aj-commander" aria-labelledby="aj-commander">
+        <header><h2 id="aj-commander">À commander</h2></header>
+        <p className="st-etat">Vous n&apos;avez pas accès aux commandes.</p>
+      </section>
+    )
+  }
   const groupes = [
-    ...(aCommander.fournisseurs ?? []).map((f) => ({ cle: f.fournisseur_id, nom: f.nom, articles: f.articles })),
+    ...(aCommander.fournisseurs ?? []).map((f) => ({ cle: f.fournisseur_id, nom: f.nom, delai: f.delai_jours, articles: f.articles })),
     ...(aCommander.sans_fournisseur?.length ? [{ cle: 'sans', nom: 'Sans fournisseur', articles: aCommander.sans_fournisseur }] : []),
   ]
   const enRoute = aCommander.bas_mais_en_route ?? []
   const commandes = aCommander.fournisseurs?.length ?? 0
+  // Une seule phrase en tête quand tous les articles suivent la même règle ; sinon chacun écrit la sienne.
+  const regles = groupes.flatMap((g) => g.articles.map((a) => a.regle_quantite))
+  const commune = regles.length > 0 && regles.every((r) => DEUX_FOIS.test(r ?? ''))
   return (
     <section className="st-carte aj-commander" aria-labelledby="aj-commander">
       <header>
         <h2 id="aj-commander">À commander</h2>
-        {aCommander.total ? <p>{compte(aCommander.total, 'article')}. On remonte à deux fois le seuil.</p> : null}
+        {aCommander.total ? <p>{compte(aCommander.total, 'article')}.{commune ? ' On remonte à deux fois le seuil.' : ''}</p> : null}
       </header>
       <div className="aj-defile">
         {groupes.map((g) => (
           <div key={g.cle}>
-            <h3>{g.nom}</h3>
+            <h3>{g.nom}{g.delai > 0 ? <span>· livre en {compte(g.delai, 'jour')}</span> : null}</h3>
             <ul>
               {g.articles.map((a) => (
                 <li key={a.produit_id}>
                   <Vignette produit={a} taille={44} />
-                  <div><strong>{a.nom}</strong><Raison texte={a.raison} /></div>
-                  <em>{quantite(a.quantite, a.unite)}</em>
+                  <div><strong>{a.nom}</strong><Raison texte={a.raison} />{!commune && a.regle_quantite ? <span>{a.regle_quantite}</span> : null}</div>
+                  <em>{quantite(a.quantite, uniteDe(a))}</em>
                 </li>
               ))}
             </ul>
@@ -64,7 +77,7 @@ export default function Commander({ donnees }) {
       {enRoute.length ? (
         <p className="aj-calme">
           <Icone nom="boite" taille={18} trait={2} />
-          <span>{enRoute.length} {pluriel(enRoute.length, 'autre est bas', 'autres sont bas')}, mais déjà en route : {colle(enRoute.map((a) => enMinuscule(a.nom)).join(', '))}.</span>
+          <span>{enRoute.length} {pluriel(enRoute.length, 'autre est bas', 'autres sont bas')}, mais déjà en route : {colle(enRoute.map(dansLaPhrase).join(', '))}.</span>
         </p>
       ) : null}
       {droits.commander && commandes ? (

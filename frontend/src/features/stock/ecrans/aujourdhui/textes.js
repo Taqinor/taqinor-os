@@ -1,26 +1,21 @@
-import { compte, jour, majuscule, pluriel, quantite } from '../../commun/mots'
+import { compte, jour, majuscule, nomCourt, nombreDe, pluriel, uniteDe } from '../../commun/mots'
 import { genreArticle } from '../../dessin/genreArticle'
 
 /* « Aujourd'hui » : les phrases, faites des seules valeurs servies par la lecture. */
 
-/** « Pompe OSP 7,5 CV » → « pompe OSP 7,5 CV » ; un sigle ou une marque en tête reste tel quel. */
-export const enMinuscule = (nom = '') => (/^\p{Lu}\p{Ll}/u.test(nom) ? nom[0].toLowerCase() + nom.slice(1) : nom)
-
-/** Le premier mot du nom prend le pluriel : « panneau Jinko » → « panneaux Jinko ». */
-const auPluriel = (nom) => nom.replace(/^\p{L}+/u, (m) => (/[sxz]$/.test(m) ? m : /(au|eu)$/.test(m) ? `${m}x` : `${m}s`))
-
-/** 72, 'u', « Panneau Jinko 710 Wc » → « 72 panneaux Jinko 710 Wc ». */
-export function article(valeur, unite, nom) {
-  const q = quantite(valeur, unite)
-  if (q === null) return enMinuscule(nom)
-  if (q.includes(' ') && unite && q.endsWith(` ${unite}`)) return `${q} de ${enMinuscule(nom)}`
-  return `${q} ${Number(valeur) >= 2 ? auPluriel(enMinuscule(nom)) : enMinuscule(nom)}`
+/** Le nom au milieu d'une phrase : « onduleur Deye 12 kW ». Seuls les mots de métier perdent leur majuscule. */
+export function dansLaPhrase(a) {
+  const dit = nombreDe(1, { ...a, unite: '' })
+  return dit.startsWith('1 ') && !dit.startsWith('1 × ') ? dit.slice(2) : nomCourt(a)
 }
-export const liste = (articles = []) => articles.map((a) => article(a.reste, a.unite, a.nom)).join(', ')
+export const liste = (articles = []) => articles.map((a) => nombreDe(a.reste, a)).join(', ')
 
-const GENERIQUES = { panneau: 'panneau', onduleur: 'onduleur', batterie: 'batterie', cable: 'câble', coffret: 'coffret', connecteur: 'connecteur', pompe: 'pompe', variateur: 'variateur', crochet: 'crochet', rail: 'rail' }
+const GENERIQUES = { panneau: 'Panneau', onduleur: 'Onduleur', batterie: 'Batterie', cable: 'Câble', coffret: 'Coffret', connecteur: 'Connecteur', pompe: 'Pompe', variateur: 'Variateur', crochet: 'Crochet', rail: 'Rail' }
 /** Ce qui est resté dans la camionnette, en mots courts : « 6 rails », « 40 m de câble ». */
-export const rendu = (a) => article(a.quantite, a.unite, GENERIQUES[genreArticle(a)] ?? a.nom)
+export function rendu(a) {
+  const mot = GENERIQUES[genreArticle(a)]
+  return nombreDe(a.quantite, mot ? { nom: mot, unite: uniteDe(a) } : a)
+}
 
 /** « d'Atlas Solaire », « de Métal Toiture ». */
 export const de = (nom = '') => (/^[aeiouyàâéèêîôûh]/i.test(nom) ? `d'${nom}` : `de ${nom}`)
@@ -36,7 +31,20 @@ export function avancement({ commence_par: par, articles_prets: prets, articles_
   return par ? `Commencé par ${par} : ${fait}` : majuscule(fait)
 }
 
-export const manques = (c) => (c.manque ?? []).filter((m) => m?.designation)
+export const manques = (c) => (c.manque ?? []).filter((m) => m?.nom)
+
+/** Où en est la commande de ce qui manque, d'après les clés servies ; `null` = rien de servi. */
+export function suiteManque(m, datePose, dire) {
+  const le = (iso) => dire(iso, { relatif: false })
+  if (m.commande === 'non') {
+    if (!m.au_plus_tot) return 'Pas encore commandé.'
+    const pose = m.au_plus_tot === datePose ? ', le jour de la pose' : ''
+    return `Pas encore commandé. Commandé aujourd'hui, il arrive au plus tôt ${le(m.au_plus_tot)}${pose}.`
+  }
+  if (m.commande === 'brouillon') return 'Commande en brouillon, pas encore envoyée.'
+  if (m.commande === 'envoyee') return m.arrivee_prevue ? `Commande envoyée, attendue ${le(m.arrivee_prevue)}.` : 'Commande envoyée.'
+  return null
+}
 
 /** Les lignes de la carte de gauche, rangées par urgence. `auj` = jour du serveur (« AAAA-MM-JJ »). */
 export function ranger({ en_retard: retards, livraisons, a_charger: charger, a_rendre: rendre }, auj) {
@@ -48,7 +56,9 @@ export function ranger({ en_retard: retards, livraisons, a_charger: charger, a_r
   }
   for (const c of charger ?? []) {
     const date = c.installation?.date_pose
-    const maintenant = !c.charge && !manques(c).length && (!date || date <= lendemain)
+    // Posé aujourd'hui ou avant : toujours « Aujourd'hui ». Demain : seulement s'il reste à charger.
+    const aCharger = !c.charge && !manques(c).length
+    const maintenant = date ? date <= auj || (aCharger && date <= lendemain) : aCharger
     ;(maintenant ? aujourdhui : apres).push({ genre: 'chantier', cle: `c${c.installation?.id}`, date, ...c })
   }
   for (const r of rendre ?? []) aujourdhui.push({ genre: 'rendre', cle: `r${r.installation_id}-${r.emplacement?.id}`, ...r })

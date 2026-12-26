@@ -16,8 +16,11 @@ export default function Aujourdhui() {
   const auj = new Date(instant).toLocaleDateString('en-CA', { timeZone: 'Africa/Casablanca' })
   const gauche = ['en_retard', 'livraisons', 'a_charger', 'a_rendre'].some((k) => donnees[k])
   const droite = Boolean(donnees.a_commander || donnees.a_verifier || donnees.comptages || donnees.comptage_initial?.fini === false)
+  if (!gauche && !droite && !donnees.sections_en_erreur?.length) {
+    return <div className="st-carte aj-attente"><EtatLecture vide="Ce compte n'a pas accès au stock du jour." /></div>
+  }
   return (
-    <div className="aj" data-colonnes={gauche && droite ? 2 : 1}>
+    <div className="aj" data-colonnes={gauche ? 2 : 1}>
       <SousTitre>{majuscule(jourComplet(instant))} · {chiffresDe(instant)}</SousTitre>
       {erreur || donnees.sections_en_erreur?.length ? (
         <div className="aj-alerte" role="alert">
@@ -26,7 +29,7 @@ export default function Aujourdhui() {
         </div>
       ) : null}
       {gauche ? <Urgences donnees={donnees} auj={auj} /> : null}
-      {droite ? <div className="aj-droite"><Commander donnees={donnees} /><AVerifier donnees={donnees} /></div> : null}
+      {droite || gauche ? <div className="aj-droite"><Commander donnees={donnees} /><AVerifier donnees={donnees} /></div> : null}
     </div>
   )
 }

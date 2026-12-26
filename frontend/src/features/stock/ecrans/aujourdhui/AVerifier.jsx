@@ -3,10 +3,12 @@ import { Link } from 'react-router-dom'
 import Icone from '../../dessin/Icone'
 import useEnvois from '../../commun/useEnvois'
 import { adresses } from '../../commun/api'
-import { compte, pluriel } from '../../commun/mots'
+import { compte, nombreDe, pluriel } from '../../commun/mots'
+import { makeOpId } from '../../../../lib/offlineOutbox'
+import { equipe } from './textes'
 import { frenchError } from '../../../../lib/frenchError'
 
-/* La carte « À vérifier » : les comptages à valider, puis les points que Reda règle. */
+/* La carte « À vérifier » : les comptages à valider, les demandes des équipes, puis les points à régler. */
 
 const nomComptage = (c) => (/^allée /i.test(c.intitule ?? '') ? `de l'${c.intitule[0].toLowerCase()}${c.intitule.slice(1)}` : c.intitule || c.lieu || c.reference)
 
@@ -25,15 +27,38 @@ function Comptage({ comptage: c, valide }) {
   )
 }
 
+/* La ligne mène à un geste réel (commander, sinon charger) ; sans geste permis, elle ne se montre pas. */
+function Demande({ demande: d, commandes, droits }) {
+  const vers = d.deja_compris && droits.commander ? '/stock/achats'
+    : droits.charger && d.installation_id ? `/stock/mouvements?geste=charger&chantier=${d.installation_id}` : null
+  if (!vers || !d.articles?.length) return null
+  const quoi = d.articles.map((a) => nombreDe(a.quantite, a)).join(', ')
+  const propose = d.articles.length === 1 ? commandes.find((a) => a.produit_id === d.articles[0].produit_id)?.quantite : null
+  const compris = d.deja_compris === true ? ` Déjà compris dans ${propose ? `les ${propose}` : 'les articles'} à\u00a0commander.`
+    : d.deja_compris === false ? " Pas compris dans ce qu'on propose de commander." : ''
+  return (
+    <Link className="aj-point" to={vers}>
+      <span className="aj-point__icone" aria-hidden="true"><Icone nom="message" taille={20} trait={2} /></span>
+      <span className="aj-point__textes">
+        <strong>Demande{equipe(d.equipe) ? ` de l'${equipe(d.equipe)}` : ''}</strong>
+        <span>{quoi}{d.chantier ? ` pour ${d.chantier}` : ''}.{compris}</span>
+      </span>
+      <Icone nom="droite" taille={18} trait={2} />
+    </Link>
+  )
+}
+
 function Point({ point, regle, peutRegler, onRegle }) {
   const { envoyer } = useEnvois()
   const [occupe, setOccupe] = useState(false)
   const [refus, setRefus] = useState(null)
+  // Une clé par choix, tenue tant que la ligne est là : deux appuis ou une panne ne font qu'un geste.
+  const [cles] = useState(() => ({ garder: makeOpId(), rendre: makeOpId(), regler: makeOpId() }))
   const regler = async (decision) => {
     setOccupe(true)
     setRefus(null)
     try {
-      const reponse = await envoyer({ titre: 'Point réglé', methode: 'post', url: adresses.regler(point.id), corps: { note: '', decision } })
+      const reponse = await envoyer({ titre: 'Point réglé', methode: 'post', url: adresses.regler(point.id), corps: { note: '', decision }, cle: cles[decision ?? 'regler'] })
       onRegle(point.id, reponse.etat)
     } catch (erreur) {
       setRefus(frenchError(erreur, "Le stock n'a pas répondu."))
@@ -58,20 +83,24 @@ function Point({ point, regle, peutRegler, onRegle }) {
 }
 
 export default function AVerifier({ donnees }) {
-  const { a_verifier: aVerifier, comptages, droits = {} } = donnees
+  const { a_verifier: aVerifier, comptages, demandes, droits = {} } = donnees
+  const commandes = (donnees.a_commander?.fournisseurs ?? []).flatMap((f) => f.articles)
   const [regles, setRegles] = useState({})
   if (!aVerifier && !comptages) return null
   const lignes = aVerifier?.lignes ?? []
+  const autres = Math.max(0, (aVerifier?.total ?? 0) - lignes.length)
   return (
     <section className="st-carte aj-verifier" aria-labelledby="aj-verifier">
       <header><h2 id="aj-verifier">À vérifier</h2></header>
       <div className="aj-defile">
         {(comptages ?? []).map((c) => <Comptage key={c.id} comptage={c} valide={droits.appliquer_un_ecart} />)}
+        {(demandes ?? []).map((d) => <Demande key={d.id} demande={d} commandes={commandes} droits={droits} />)}
         {lignes.map((p) => (
           <Point key={p.id} point={p} regle={regles[p.id]} peutRegler={droits.gerer_le_magasin}
             onRegle={(id, etat) => setRegles((r) => ({ ...r, [id]: etat }))} />
         ))}
       </div>
+      {autres ? <p className="aj-pied">{compte(autres, lignes.length ? 'autre point' : 'point', lignes.length ? 'autres points' : 'points')} à vérifier.</p> : null}
       {aVerifier && !aVerifier.total ? (
         <p className="aj-pied"><Icone nom="coche" taille={18} trait={2.2} />Aucun chargement ni sortie à vérifier.</p>
       ) : null}
