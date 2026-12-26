@@ -1173,7 +1173,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   )
   const champMotifReouverture = (
     <label className="mt-1 flex flex-col gap-1 text-foreground" htmlFor="ch-motif-reouverture">
-      Motif de réouverture (Directeur)
+      Motif de la réouverture (Directeur)
       <Input id="ch-motif-reouverture" value={motifReouverture} onChange={(e) => setMotifReouverture(e.target.value)} />
     </label>
   )
@@ -1418,7 +1418,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
               {/* « Annuler » du passe-outre : le motif saisi reste en vue, sans refus. */}
               {!statutBlockedReasons && !!motifReouverture && champMotifReouverture}
               {statutBlockedReasons ? (
-                <RaisonsBlocageGate raisons={statutBlockedReasons}>
+                <RaisonsBlocageGate raisons={statutBlockedReasons} champAttendu="#ch-motif-reouverture, #ch-motif-acompte">
                   {/* CIQ621/CIQ630 — un Directeur peut passer outre avec un
                       motif, journalisé ; il part au prochain enregistrement. */}
                   {estDirecteur && <label className="mt-1 flex flex-col gap-1 text-foreground" htmlFor="ch-derogation">

@@ -47,44 +47,52 @@ function AssertiveAnnouncer() {
    d'onglets du téléphone. Le haut ne porte aucune action principale. */
 export const TOASTER_ETROIT = '(max-width: 640px)'
 
+/* Un toast flotte au-dessus des fenêtres sans leur appartenir : Radix (fiche, dialogue, menu) lit tout
+   appui hors de sa fenêtre sur `document` et la ferme. Fermer un toast fermait donc la fiche dessous.
+   L'appui s'arrête ici, une fois pour toutes les fenêtres ; les gestes du toast l'ont déjà reçu. */
+const garderPourLeToast = (e) => e.stopPropagation()
+
 export function Toaster(props) {
   const { resolvedTheme } = useTheme()
   const etroit = useIsMobile(TOASTER_ETROIT)
   return (
     <>
       <AssertiveAnnouncer />
-      <SonnerToaster
-        theme={resolvedTheme}
-        position={etroit ? 'top-center' : 'bottom-right'}
-        closeButton
-        icons={{
-          success: <CheckCircle2 className="size-4" aria-hidden="true" />,
-          error: <AlertTriangle className="size-4" aria-hidden="true" />,
-          warning: <AlertTriangle className="size-4" aria-hidden="true" />,
-          info: <Info className="size-4" aria-hidden="true" />,
-        }}
-        style={{ zIndex: 'var(--z-popover)' }}
-        toastOptions={{
-          // AERR179 — Radix pose `pointer-events: none` sur le body sous une modale :
-          // le toast (hors modale) doit rester cliquable (« Annuler »).
-          style: { pointerEvents: 'auto' },
-          classNames: {
-            toast:
-              'rounded-lg border border-border bg-card text-card-foreground shadow-ui-lg font-brand',
-            description: 'text-muted-foreground',
-            actionButton: 'bg-primary text-primary-foreground',
-            cancelButton: 'bg-muted text-muted-foreground',
-            // VX130 — un registre par type, dérivé des mêmes tokens sémantiques
-            // que Badge (bg-X/12 border-X/40 text-X) : parité clair/sombre
-            // automatique, sans plus dépendre de la palette figée `richColors`.
-            success: 'border-success/40 bg-success/12 text-success',
-            error: 'border-destructive/40 bg-destructive/12 text-destructive',
-            warning: 'border-warning/40 bg-warning/12 text-warning',
-            info: 'border-info/40 bg-info/12 text-info',
-          },
-        }}
-        {...props}
-      />
+      <div className="contents" onPointerDown={garderPourLeToast}>
+        <SonnerToaster
+          theme={resolvedTheme}
+          position={etroit ? 'top-center' : 'bottom-right'}
+          closeButton
+          icons={{
+            success: <CheckCircle2 className="size-4" aria-hidden="true" />,
+            error: <AlertTriangle className="size-4" aria-hidden="true" />,
+            warning: <AlertTriangle className="size-4" aria-hidden="true" />,
+            info: <Info className="size-4" aria-hidden="true" />,
+          }}
+          style={{ zIndex: 'var(--z-popover)' }}
+          toastOptions={{
+            closeButtonAriaLabel: 'Fermer',
+            // AERR179 — Radix pose `pointer-events: none` sur le body sous une modale :
+            // le toast (hors modale) doit rester cliquable (« Annuler »).
+            style: { pointerEvents: 'auto' },
+            classNames: {
+              toast:
+                'rounded-lg border border-border bg-card text-card-foreground shadow-ui-lg font-brand',
+              description: 'text-muted-foreground',
+              actionButton: 'bg-primary text-primary-foreground',
+              cancelButton: 'bg-muted text-muted-foreground',
+              // VX130 — un registre par type, dérivé des mêmes tokens sémantiques
+              // que Badge (bg-X/12 border-X/40 text-X) : parité clair/sombre
+              // automatique, sans plus dépendre de la palette figée `richColors`.
+              success: 'border-success/40 bg-success/12 text-success',
+              error: 'border-destructive/40 bg-destructive/12 text-destructive',
+              warning: 'border-warning/40 bg-warning/12 text-warning',
+              info: 'border-info/40 bg-info/12 text-info',
+            },
+          }}
+          {...props}
+        />
+      </div>
     </>
   )
 }

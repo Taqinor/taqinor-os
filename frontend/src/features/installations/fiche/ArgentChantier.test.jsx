@@ -51,6 +51,12 @@ describe('ACHT1203 — ArgentChantier', () => {
     expect(container.textContent).toContain('Prochaine échéance : 30\u00a0% d\'acompte, à facturer.')
   })
 
+  it('le devis a bougé après le brouillon : pourcentage convenu et « brouillon à mettre à jour »', () => {
+    const { container } = render(<ArgentChantier argent={variante('exemple_brouillon_a_mettre_a_jour')} />)
+    expect(container.textContent).toContain(
+      'Prochaine échéance : 30\u00a0% d\'acompte, à facturer (brouillon à mettre à jour).')
+  })
+
   it('sans clé cout aucune ligne de coût', () => {
     const { container } = render(<ArgentChantier argent={commercial} />)
     expect(container.querySelector('[data-cout]')).toBeNull()

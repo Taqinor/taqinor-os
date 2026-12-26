@@ -819,13 +819,38 @@ def acomptes_des_ventes(rows) -> dict:
     return out
 
 
-def _tranches_a_emettre(devis):
-    """Les tranches pas encore ÉMISES de la vente de ``devis`` (« à faire » ou
-    en brouillon, montant > 0) ; aucune pour une version remplacée."""
+def _montant_prevu(plan, cle):
+    """Le TTC que l'échéancier convenu donne à la tranche ``cle`` au prix du
+    jour, SANS regarder ce que porte son brouillon : la part déclarée, corrigée
+    de l'écart laissé par les tranches précédentes ; le reste exact pour la
+    dernière (la règle de :func:`_montants_a_faire`)."""
+    from apps.ventes.utils.echeancier import UNITE_MONTANT
+    tranches, prix = plan['tranches'], plan['prix_convenu_ttc']
+    rang = next(i for i, t in enumerate(tranches) if t['cle'] == cle)
+    tranche, avant = tranches[rang], tranches[:rang]
+    if tranche['statut'] == 'a_faire':
+        return tranche['montant_ttc']
+    hors = _somme([(f, r) for f, r in plan['factures_parts']
+                   if f.pk in plan['hors_tranche']])[0]
+    reste = prix - hors - sum((t['montant_ttc'] for t in avant), ZERO)
+    if rang == len(tranches) - 1:
+        return _q(max(ZERO, reste))
+    part = tranche['valeur'] if tranche['unite'] == UNITE_MONTANT else \
+        prix * tranche['valeur'] / 100
+    cible = _q(part) + (avant[-1]['cible_cumul_ttc'] if avant else ZERO)
+    return _q(max(ZERO, min(cible - (prix - reste), reste)))
+
+
+def _plan_en_jeu(devis):
+    """Le plan de facturation de ``devis`` ; ``None`` pour une version remplacée."""
     tete, _revision = _tete_de_vente(chaine_vente(devis))
-    if tete.pk != devis.pk:
-        return []
-    return [t for t in plan_facturation(tete)['tranches']
+    return plan_facturation(tete) if tete.pk == devis.pk else None
+
+
+def _tranches_a_emettre(plan):
+    """Les tranches pas encore ÉMISES du ``plan`` (« à faire » ou en brouillon,
+    montant > 0) ; aucune sans plan (version remplacée)."""
+    return [t for t in (plan['tranches'] if plan else ())
             if t['statut'] in ('a_faire', STATUT_BROUILLON) and t['montant_ttc'] > 0]
 
 
@@ -834,10 +859,23 @@ def prochaine_tranche_a_emettre(devis):
     tranche pas encore ÉMISE de la vente ; ``None`` s'il n'y en a plus, ou pour
     une version remplacée. Un acompte en BROUILLON reste la prochaine échéance :
     ``prochaines_echeances`` (:func:`etat_vente`) le saute, car elle liste les
-    tranches encore à CRÉER."""
-    return next(({'cle': t['cle'], 'libelle': t['libelle'],
-                  'montant_ttc': _txt(t['montant_ttc'])}
-                 for t in _tranches_a_emettre(devis)), None)
+    tranches encore à CRÉER.
+
+    S'y ajoute ce que l'échéancier CONVENU dit de cette tranche : ``unite`` et
+    ``valeur`` tels que déclarés, ``montant_prevu_ttc`` (son montant au prix
+    convenu du jour) et ``brouillon_a_mettre_a_jour`` (le brouillon porte un
+    autre montant : le devis a bougé après lui)."""
+    plan = _plan_en_jeu(devis)
+    t = next(iter(_tranches_a_emettre(plan)), None)
+    if t is None:
+        return None
+    prevu = _montant_prevu(plan, t['cle'])
+    return {'cle': t['cle'], 'libelle': t['libelle'],
+            'montant_ttc': _txt(t['montant_ttc']),
+            'unite': t['unite'], 'valeur': str(t['valeur']),
+            'montant_prevu_ttc': _txt(prevu),
+            'brouillon_a_mettre_a_jour': (
+                t['statut'] == STATUT_BROUILLON and prevu != t['montant_ttc'])}
 
 
 def cles_des_tranches_a_emettre(rows) -> dict:
@@ -847,7 +885,8 @@ def cles_des_tranches_a_emettre(rows) -> dict:
     pas avec la liste."""
     rows = list(rows)
     with ventes_prechargees(rows):
-        return {d.pk: frozenset(t['cle'] for t in _tranches_a_emettre(d)) for d in rows}
+        return {d.pk: frozenset(t['cle'] for t in _tranches_a_emettre(_plan_en_jeu(d)))
+                for d in rows}
 
 
 # ── Le lot d'une liste de devis (VNT68) ──────────────────────────────────────

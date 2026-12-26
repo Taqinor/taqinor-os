@@ -983,6 +983,57 @@ class ApiEcheancierVente(TestCase):
         self.assertEqual(lignes_passe_outre(devis.pk).count(), 1)
         self.assertEqual(notes.count(), 1)
 
+    def test_tranche_en_brouillon_le_directeur_remet_les_pourcentages(self):
+        """D1 — l'acompte n'est qu'en BROUILLON : l'équipe est refusée, le
+        Directeur remet 30 / 60 / 10 % (tracé), la facture garde son montant ;
+        la tranche ne disparaît pas sous le brouillon, même pour lui."""
+        from apps.ventes.domain.facturation_vente import (
+            creer_brouillon_tranche)
+        from apps.ventes.tests.test_ydocf2_devis_freeze import (
+            ENTETE_PASSE_OUTRE, lignes_passe_outre, make_directeur)
+        from apps.ventes.vente_facturation import plan_facturation
+        altere = [dict(ECHEANCIER_30_60_10[0], unite='montant',
+                       pct_or_montant=14700),
+                  ECHEANCIER_30_60_10[1],
+                  dict(ECHEANCIER_30_60_10[2], unite='montant',
+                       pct_or_montant=4900)]
+        directeur = make_directeur(self.company, 'echeancier_po_dir5')
+        for n, par_patch in ((5, False), (6, True)):
+            with self.subTest(par_patch=par_patch):
+                devis = self._388(f'DEV-PO-ECH-{n}', echeancier=altere,
+                                  statut='accepte')
+                brouillon = creer_brouillon_tranche(
+                    devis, plan_facturation(devis)['prochaine'], self.user)
+                r = self._put(devis, ECHEANCIER_30_60_10)
+                self.assertEqual(r.status_code, 409, r.data)
+                self.assertEqual(r.data['code'], 'tranche_facturee')
+                self.assertNotIn('passe_outre', r.data)
+                r = self._put(devis, ECHEANCIER_30_60_10, directeur)
+                self.assertEqual(r.status_code, 409, r.data)
+                self.assertEqual(r.data['passe_outre'], 'directeur')
+                self.assertIn('brouillon', r.data['passe_outre_effet'])
+                r = self._put_entetes(devis, [
+                    dict(ECHEANCIER_30_60_10[1], pct_or_montant=100)],
+                    directeur, **ENTETE_PASSE_OUTRE)
+                self.assertEqual(r.status_code, 409, r.data)
+                self.assertFalse(lignes_passe_outre(devis.pk).exists())
+                if par_patch:
+                    r = self._api(directeur).patch(
+                        f'/api/django/ventes/devis/{devis.id}/',
+                        {'echeancier': ECHEANCIER_30_60_10}, format='json',
+                        **ENTETE_PASSE_OUTRE)
+                else:
+                    r = self._put_entetes(devis, ECHEANCIER_30_60_10,
+                                          directeur, **ENTETE_PASSE_OUTRE)
+                self.assertEqual(r.status_code, 200, r.data)
+                devis.refresh_from_db()
+                self.assertEqual(devis.echeancier, ECHEANCIER_30_60_10)
+                self.assertEqual(lignes_passe_outre(devis.pk).count(), 1)
+                self.assertIn('brouillon de facture',
+                              lignes_passe_outre(devis.pk).get().detail)
+                brouillon.refresh_from_db()
+                self.assertEqual(brouillon.montant_ttc, Decimal('14700.00'))
+
     def test_passe_outre_patch_tranche_emise_409(self):
         """APOD33 — le Directeur qui corrige l'en-tête d'un accepté ne change
         jamais une tranche déjà facturée (PATCH et replace-lines)."""

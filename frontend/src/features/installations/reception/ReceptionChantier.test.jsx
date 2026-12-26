@@ -183,6 +183,18 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(phrase.closest('.ch-reception__signature')).not.toBeNull()
   })
 
+  // Réponse perdue : l'acte est peut-être émis — l'écran relit et dit de vérifier, jamais « réessayez ».
+  it('émission du PV, réponse perdue : le dossier est relu et l’écran dit de vérifier l’acte', async () => {
+    preparer()
+    documentsApi.emettreActe.mockRejectedValue(new Error('Network Error'))
+    monter()
+    fireEvent.click(await screen.findByRole('button', { name: 'Faire signer la réception' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Continuer' }))
+    const phrase = await screen.findByText(/vérifiez l’état de l’acte avant de recommencer/)
+    expect(phrase).toHaveAttribute('role', 'alert')
+    expect(document.body.textContent).not.toMatch(/Réessayez|réessayez/)
+  })
+
   it('réception signée : « Signée le … par … » à la place de la zone et du bouton doré', async () => {
     preparer({ dos: dossierAvecPv(PV_SIGNE_PAR_OMAR) })
     monter()
