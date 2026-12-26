@@ -3602,7 +3602,7 @@ def creer_profil_saisonnier(
 
 def quantite_suggeree_nette(company, produit, *, disponible=None,
                             en_commande=None, cible=None, mois=None,
-                            index=None):
+                            index=None, expliquer=False):
     """ASTK207 (C-ASTK-053, MVT-21) — LA quantité à commander pour un
     produit, seule formule du module : ``cible − disponible − en commande``
     (jamais négative). Lue par a-reapprovisionner, previsions-reappro et le
@@ -3617,6 +3617,8 @@ def quantite_suggeree_nette(company, produit, *, disponible=None,
     * ``disponible`` : en stock − promis − mis de côté (``quantites.py``).
     * ``en_commande`` : en route + en brouillon, jamais commandé deux fois.
     Les trois peuvent être fournis pré-agrégés (liste) pour éviter un N+1.
+    Le manque est arrondi au conditionnement d'achat (``propositions``) ;
+    ``expliquer`` rend aussi la phrase de cet arrondi.
     """
     if cible is None:
         seuil_effectif, cible_effective = seuil_effectif_produit(
@@ -3625,10 +3627,12 @@ def quantite_suggeree_nette(company, produit, *, disponible=None,
             (seuil_effectif or 0) * 2)
     if disponible is None:
         disponible = available_quantity(produit)
+    from . import propositions, quantites
     if en_commande is None:
-        from .quantites import quantites
-        en_commande = quantites(produit).deja_commande
-    return max((cible or 0) - disponible - en_commande, 0)
+        en_commande = quantites.quantites(produit).deja_commande
+    return propositions.arrondir(
+        company, produit, max((cible or 0) - disponible - en_commande, 0),
+        expliquer=expliquer)
 
 
 def produits_a_reapprovisionner(company):
@@ -3647,7 +3651,8 @@ def produits_a_reapprovisionner(company):
     (`installations.Kit`, XMFG3) — la suggestion devient « assembler N »
     plutôt qu'un bon de commande fournisseur ; sinon 'acheter'.
     """
-    from .models import Produit
+    from .models import Produit, ProfilSaisonnier
+    from .propositions import prefetches_de_proposition, sans_les_ecartees
     from .quantites import lecteur_en_lot
     from apps.installations.selectors import kit_map_for_produits_composes
 
@@ -3660,7 +3665,6 @@ def produits_a_reapprovisionner(company):
         Produit.objects.filter(
             company=company, is_archived=False)
         .exclude(seuil_alerte=0).values_list('id', flat=True))
-    from .models import ProfilSaisonnier
     from django.utils import timezone
     mois_actuel = timezone.now().month
     for profil in ProfilSaisonnier.objects.filter(
@@ -3676,11 +3680,10 @@ def produits_a_reapprovisionner(company):
                     categorie_id=profil.categorie_id)
                 .values_list('id', flat=True))
 
-    qs = (Produit.objects
-          .filter(company=company, id__in=candidats_ids)
-          .prefetch_related('prix_fournisseurs__fournisseur'))
-
-    produits = list(qs)
+    produits = list(Produit.objects
+                    .filter(company=company, id__in=candidats_ids)
+                    .prefetch_related(*prefetches_de_proposition()))
+    index = profils_saisonniers_index(company)
     kit_map = kit_map_for_produits_composes(
         company, [p.id for p in produits])
     # Le besoin réel : le DISPONIBLE, puis ce qui est déjà commandé (en route
@@ -3690,7 +3693,7 @@ def produits_a_reapprovisionner(company):
     result = []
     for p in produits:
         seuil_effectif, cible_effective = seuil_effectif_produit(
-            company, p, mois=mois_actuel)
+            company, p, mois=mois_actuel, index=index)
         mots = lire(p)
         disponible = mots.disponible
         # YPROC9 — le produit reste candidat tant que le DISPONIBLE seul (hors
@@ -3703,7 +3706,7 @@ def produits_a_reapprovisionner(company):
         if disponible > (seuil_effectif or 0) or mots.sans_seuil:
             continue
         # ASUP61 — le moins cher COMMANDABLE (actif, prix > 0, en vigueur).
-        best = cheapest_prix_fournisseur(p)
+        best = next(iter(p.tarifs_proposables), None)
         # ERR-QAH-STOCK-REAPPRO-QTE-INCOHERENTE — la quantité SUGGÉRÉE est ce
         # qu'il MANQUE pour atteindre la cible : cible − disponible (stock −
         # réservations) − pipeline déjà en commande (YPROC9). Avant, elle
@@ -3712,8 +3715,8 @@ def produits_a_reapprovisionner(company):
         # produit, et un BCF auto qui sur-commandait le stock déjà présent.
         # Une quantité nette <= 0 exclut le produit (ce qui est là + ce qui
         # arrive suffit). ASTK207 — calculée par LA fonction partagée.
-        qte_suggere = quantite_suggeree_nette(
-            company, p, disponible=disponible, en_commande=mots.deja_commande,
+        qte_suggere, explication = quantite_suggeree_nette(
+            company, p, disponible=disponible, en_commande=mots.deja_commande, expliquer=True,
             cible=(cible_effective if cible_effective
                    else (seuil_effectif or 0) * 2))
         if qte_suggere <= 0:
@@ -3736,8 +3739,9 @@ def produits_a_reapprovisionner(company):
             'prix_achat': str(best.prix_achat) if best else None,
             'action': 'assembler' if kit_id else 'acheter',
             'kit_id': kit_id,
+            **explication,
         })
-    return result
+    return sans_les_ecartees(company, result)
 
 
 REAPPRO_NOTE_MARKER = 'Réapprovisionnement automatique (stock < seuil)'
@@ -4911,7 +4915,8 @@ def previsions_reappro(company, nb_mois=6):
     produits = Produit.objects.filter(
         company=company, id__in=list(sorties_map.keys()),
         is_archived=False).exclude(profil_stock__sans_seuil=True).only(
-            'id', 'nom', 'sku', 'quantite_stock', 'seuil_alerte', 'quantite_reappro_cible')
+            'id', 'nom', 'sku', 'quantite_stock', 'seuil_alerte', 'quantite_reappro_cible',
+            'unite_stock').prefetch_related('conditionnements')
     # ASTK207 — réservations et pipeline agrégés UNE fois (pas de N+1).
     from .quantites import lecteur_en_lot
     lire = lecteur_en_lot(company)

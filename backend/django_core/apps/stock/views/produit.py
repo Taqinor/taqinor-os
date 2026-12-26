@@ -366,6 +366,7 @@ class ProduitViewSet(QuantitesProduitMixin, MasquePrixVenteProduitMixin,  # D-AC
                 nb_bons_commande_annot=Count('bons_commande', distinct=True),
             ).prefetch_related('contacts'),
         ),
+        'conditionnements',
     ).all()
     serializer_class = ProduitSerializer
     # STKCAT27 — `RechercheProduitSansAccents` EST un `SearchFilter` : mêmes

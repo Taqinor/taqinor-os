@@ -9,6 +9,7 @@ from django.utils import timezone
 from apps.installations.materiel_chantiers import _demandes_en_attente
 from core.dates import aujourd_hui_local
 
+from .propositions import ecartees
 from .quantites import etat_stock, quantites_en_lot
 from .selectors_aujourdhui_terrain import equipes_de_pose
 from .selectors_journal import chantiers_de_la_societe, chantiers_servis
@@ -19,7 +20,8 @@ PLAFOND_COMMANDES = 20
 def _commandes_envoyees(company):
     from .models import BonCommandeFournisseur as Bon
     return (Bon.objects.filter(company=company, statut=Bon.Statut.ENVOYE)
-            .select_related('fournisseur').prefetch_related('lignes__produit', 'receptions'))
+            .select_related('fournisseur')
+            .prefetch_related('lignes__produit', 'lignes__restes_abandonnes', 'receptions'))
 
 
 def _articles_attendus(bon):
@@ -63,10 +65,10 @@ def livraisons(company):
     return servis
 
 
-def _regle(company, produit):
+def _regle(company, produit, index):
     """``(seuil, phrase de la quantité visée)`` réellement appliqués."""
     from .services import seuil_effectif_produit
-    seuil, cible = seuil_effectif_produit(company, produit)
+    seuil, cible = seuil_effectif_produit(company, produit, index=index)
     if not cible:
         return seuil, f'On vise {(seuil or 0) * 2} : deux fois le seuil.'
     origine = ('la quantité visée réglée sur sa fiche' if cible == produit.quantite_reappro_cible
@@ -74,8 +76,8 @@ def _regle(company, produit):
     return seuil, f'On vise {cible} : {origine}.'
 
 
-def _article_a_commander(company, produit, proposition, mots):
-    seuil, regle = _regle(company, produit)
+def _article_a_commander(company, produit, proposition, mots, index):
+    seuil, regle = _regle(company, produit, index)
     return {
         'produit_id': produit.pk, 'nom': produit.nom, 'sku': produit.sku,
         'unite': produit.unite_stock or 'u', 'en_stock': mots.en_stock, 'promis': mots.promis,
@@ -83,7 +85,8 @@ def _article_a_commander(company, produit, proposition, mots):
         'en_route': mots.en_route, 'en_brouillon': mots.en_brouillon,
         'quantite': proposition['quantite_suggeree'],
         'raison': f'{mots.disponible} disponible, seuil {seuil}, {mots.en_route} en route',
-        'etat': etat_stock(mots, seuil), 'regle_quantite': regle}
+        'etat': etat_stock(mots, seuil), 'regle_quantite': regle,
+        'arrondi': proposition['arrondi'], 'conditionnement': proposition['conditionnement']}
 
 
 def _delais(groupes):
@@ -99,7 +102,7 @@ def _delais(groupes):
                 .annotate(delai=Max('delai_livraison_jours')).values_list('fournisseur_id', 'delai'))
 
 
-def _bas_mais_en_route(company, proposes):
+def _bas_mais_en_route(company, proposes, index):
     """Articles sous le seuil que ce qui est en route suffit à couvrir."""
     from .models import BonCommandeFournisseur as Bon, Produit
     produits = list(Produit.objects.filter(
@@ -110,7 +113,7 @@ def _bas_mais_en_route(company, proposes):
     mots = quantites_en_lot(company, produits)
     servis = []
     for p in produits:
-        seuil, _regle_dite = _regle(company, p)
+        seuil, _regle_dite = _regle(company, p, index)
         if etat_stock(mots[p.pk], seuil) == 'bas_en_route':
             servis.append({'produit_id': p.pk, 'nom': p.nom})
     return servis
@@ -119,7 +122,8 @@ def _bas_mais_en_route(company, proposes):
 def a_commander(company):
     """Les propositions de ``services.produits_a_reapprovisionner``, sans prix."""
     from .models import Produit
-    from .services import produits_a_reapprovisionner
+    from .services import produits_a_reapprovisionner, profils_saisonniers_index
+    index = profils_saisonniers_index(company)
     propositions = [p for p in produits_a_reapprovisionner(company) if p['action'] == 'acheter']
     ids = [p['produit_id'] for p in propositions]
     produits = Produit.objects.filter(company=company, pk__in=ids).in_bulk()
@@ -127,7 +131,7 @@ def a_commander(company):
     groupes, noms, sans = {}, {}, []
     for p in propositions:
         pk = p['produit_id']
-        article = _article_a_commander(company, produits[pk], p, mots[pk])
+        article = _article_a_commander(company, produits[pk], p, mots[pk], index)
         if p['fournisseur_id'] is None:
             sans.append(article)
             continue
@@ -140,7 +144,8 @@ def a_commander(company):
                           'delai_jours': delais.get(f)}
                          for f, articles in sorted(groupes.items(), key=lambda g: (noms[g[0]], g[0]))],
         'sans_fournisseur': sans,
-        'bas_mais_en_route': _bas_mais_en_route(company, ids)}
+        'bas_mais_en_route': _bas_mais_en_route(company, ids, index),
+        'ecartees': ecartees(company)}
 
 
 def _ids_proposes(section):

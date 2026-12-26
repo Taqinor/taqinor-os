@@ -90,7 +90,9 @@ class ProduitListQueryBudgetTests(AssertQueryBudgetMixin, TestCase):
 
     def test_query_count_stays_within_fixed_budget(self):
         self._seed_produits(50)
-        with self.assertMaxQueries(24):
+        # ASTK293 : une requête constante de plus, les conditionnements d'achat
+        # que « quantité à commander » lit pour arrondir.
+        with self.assertMaxQueries(25):
             resp = self.api.get(PRODUITS_URL + '?page_size=50')
         self.assertEqual(resp.status_code, 200)
 

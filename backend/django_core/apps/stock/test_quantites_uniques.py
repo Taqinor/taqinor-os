@@ -6,7 +6,9 @@ from decimal import Decimal
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -263,3 +265,75 @@ class PromisCompteursEtTri(Base):
         self.assertEqual([p['id'] for p in monte], [a.pk, c.pk, b.pk])
         descend = self.api.get(PRODUITS, {'ordering': '-disponible'}).json()['results']
         self.assertEqual([p['id'] for p in descend], [b.pk, c.pk, a.pk])
+
+
+class SeuilsAReglerEtProposes(Base):
+    """``GET seuils/`` : à définir, proposé d'après les chantiers, ou muet."""
+
+    def _lire(self, filtres=''):
+        resp = self.api.get(f'/api/django/stock/seuils/{filtres}')
+        self.assertEqual(resp.status_code, 200, resp.content)
+        return resp.json()
+
+    def test_sans_seuil_n_est_pas_bon(self):
+        cable = self.article('Câble', 640, 0, promis=480)
+        self.article('Rail', 210, 0)
+        corps = self._lire()
+        servis = {a['produit_id']: a for a in corps['results']}
+        self.assertEqual(corps['count'], 2)
+        ligne = servis[cable.pk]
+        self.assertEqual((ligne['seuil'], ligne['etat']), (None, 'seuil_a_definir'))
+        self.assertEqual(ligne['proposition']['valeur'], 480)
+        self.assertIn("d'après vos chantiers signés", ligne['proposition']['origine'])
+        rail = next(a for a in corps['results'] if a['produit_id'] != cable.pk)
+        self.assertEqual(rail['proposition'], {'valeur': None, 'origine': 'à vous de dire'})
+
+    def test_ne_plus_prevenir_est_ecrit_et_relu(self):
+        coffret = self.article('Coffret', 2, 0)
+        resp = self.api.patch(f'/api/django/stock/produits/{coffret.pk}/', {'sans_seuil': True}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.content)
+        ligne, = self._lire()['results']
+        self.assertEqual((ligne['ne_plus_prevenir'], ligne['seuil'], ligne['proposition']), (True, None, None))
+
+    def test_forme_de_l_echantillon_et_societe(self):
+        self.article('Câble', 640, 0, promis=480)
+        Produit.objects.create(
+            company=Company.objects.create(nom='voisine', slug='voisine-seuils'),
+            nom='Voisin', sku='V-1', prix_vente=Decimal('1'))
+        corps = self._lire()
+        chemin = Path(__file__).resolve().parent / 'contract_samples' / 'seuils_stock.json'
+        exemple = json.loads(chemin.read_text(encoding='utf-8'))['exemple']
+        self.assertEqual(corps['count'], 1)
+        self.assertEqual(set(corps), set(exemple))
+        self.assertEqual(set(corps['results'][0]), set(exemple['results'][0]))
+        self.assertEqual(set(corps['results'][0]['proposition']), set(exemple['results'][0]['proposition']))
+
+    def test_pagine_comme_les_autres_listes(self):
+        for rang in range(3):
+            self.article(f'Art {rang}', 1, 0, promis=2)
+        corps = self._lire('?page_size=2')
+        self.assertEqual(set(corps), {'count', 'next', 'previous', 'results'})
+        self.assertEqual((corps['count'], len(corps['results']), corps['previous']), (3, 2, None))
+        self.assertIn('page=2', corps['next'])
+        self.assertEqual([a['nom'] for a in self._lire('?page_size=2&page=2')['results']], ['Art 2'])
+        self.assertEqual(self.api.get('/api/django/stock/seuils/?page_size=abc').status_code, 400)
+        self.assertEqual(self.api.get('/api/django/stock/seuils/?page=9').status_code, 404)
+
+    def test_requetes_constantes_de_3_a_30_lignes(self):
+        def mesurer(nombre):
+            for rang in range(Produit.objects.filter(company=self.company).count(), nombre):
+                self.article(f'Art {rang:02d}', 1, rang % 2, promis=2, cote=1, route=1)
+            with CaptureQueriesContext(connection) as requetes:
+                corps = self._lire()
+            self.assertEqual(len(corps['results']), nombre)
+            return len(requetes)
+
+        self.assertEqual(mesurer(3), mesurer(30))
+
+    def test_ne_plus_prevenir_n_est_pas_stock_bas_dans_l_explorateur(self):
+        from apps.stock.bi_datasets import produits_queryset
+        bas = self.article('Bas', 1, 5)
+        muet = self.article('Muet', 1, 5)
+        self.api.patch(f'/api/django/stock/produits/{muet.pk}/', {'sans_seuil': True}, format='json')
+        lus = dict(produits_queryset(self.company, self.user).values_list('pk', 'est_low_stock'))
+        self.assertEqual((lus[bas.pk], lus[muet.pk]), (True, False))
