@@ -1,6 +1,6 @@
 # Brief des maquettes Stock (L5, tour 0, 26/12/2026)
 
-`sources/Main.html` (« Aujourd'hui ») fait foi pour la finition : la lire en entier avant d'écrire. Langage visuel :
+`brouillon-0/sources/Main.html` (« Aujourd'hui ») fait foi pour la finition : la lire en entier avant d'écrire. Langage visuel :
 `docs/audits/l5-calepinage/maquettes-v2/LANGAGE.md`. Chaque maquette s'écrit dans `sources/<Nom>.html`, puis
 `python3 construire.py <Nom>` et `node capturer.cjs <Nom>` (depuis `docs/audits/l5-stock/maquettes/`), puis on REGARDE
 `captures/<Nom>.png` et on corrige. Sortie attendue : `dehors: []`, `coupe: []`, `petits: []`, `dores: 1`.

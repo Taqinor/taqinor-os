@@ -22,13 +22,13 @@ Téléphone (390 × 844) : `TelAccueil` (magasinier), `TelAccueilTech` (technici
 (remplace TelSortie), `TelRendre`, `TelReception`, `TelComptage`, `TelNumero`.
 Menu du bureau inchangé : Aujourd'hui, Produits, Achats, Mouvements, Inventaire, Plus. `Numero` s'ouvre depuis la recherche
 du bandeau et depuis la Fiche ; `Demarrage` depuis « Plus » et depuis « Aujourd'hui » tant que le premier comptage n'est
-pas fini. Onglets du téléphone : Accueil, Chercher, Mes chargements, Plus.
+pas fini. Onglets du téléphone : Accueil, Chercher, Chargements, Plus.
 
 ## Règles communes (elles s'ajoutent aux dix règles de `../maquettes/BRIEF-MAQUETTES.md`)
 1. **Mots.** « En stock », « Promis », « Disponible », « En route ». Disponible = En stock − Promis. En route = commandes
    ENVOYÉES seulement (les brouillons sont à part, jamais comptés). « Promis » partout (jamais « réservé »), à confirmer au
    dépôt. Une commande n'a que ces états : brouillon, envoyée, confirmée, en retard, reçue en partie, reçue.
-2. **Lieux.** Chaque quantité dit son lieu quand il compte : « 136 au dépôt · 12 camionnette Hamza · 148 en tout ».
+2. **Lieux.** Chaque quantité dit son lieu quand il compte : « 112 au dépôt · 12 camionnette Hamza · 24 camionnette Karim · 148 en tout ».
    « Charger » est un déplacement (le total ne change pas, écrit sans signe : « 12 déplacés ») ; seule la pose retire du
    stock ; « Rendre » ramène au dépôt. À la fin d'un chantier on voit : chargé / posé / à rendre.
 3. **Zéro et manque.** Un zéro simple reste neutre ; un manque s'écrit en brique avec les mots « il en manque 2 ». Une
@@ -62,5 +62,5 @@ pas fini. Onglets du téléphone : Accueil, Chercher, Mes chargements, Plus.
 13. **Prix.** Tout montant en DH porte « visible par vous seulement » (ou n'existe pas pour le rôle). Aucun prix au
     téléphone.
 14. **Données d'exemple** : celles de `../maquettes/BRIEF-MAQUETTES.md`, corrigées par la relecture 1 (les 20 constats),
-    plus : panneaux 136 au dépôt + 12 dans la camionnette Hamza = 148 ; le coffret AC 63 A reste « à commander » (aucune
+    plus : panneaux 112 au dépôt + 12 camionnette Hamza + 24 camionnette Karim = 148 (la table de vérité de `A2-HARMONISATION.md` prime) ; le coffret AC 63 A reste « à commander » (aucune
     commande passée) ; l'écart d'inventaire n'a pas de valeur en DH inventée.

@@ -5,7 +5,7 @@ Raccourcis dans une source :
   [[i:<icone>:<taille>]]   icone de trait, couleur du texte (icones : cle de ICO)
   [[bandeau:<titre>|<sous-titre>|<texte du bouton bleu nuit ou vide>]]   bandeau de bureau
   [[rail:<vue active>]]    menu de gauche (Aujourd'hui, Produits, Achats, Mouvements, Inventaire, Plus)
-  [[onglets:<onglet>]]     barre du bas du telephone (Accueil, Chercher, Mes chargements, Plus)
+  [[onglets:<onglet>]]     barre du bas du telephone (Accueil, Chercher, Chargements, Plus)
 Premiere ligne d'une source : <!-- titre | largeur | hauteur -->"""
 import re,sys,pathlib
 D=pathlib.Path(__file__).parent
@@ -30,7 +30,7 @@ ICO={
 "scan":'<path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 9v6M11 9v6M13.500 9v6M16 9v6"/>',"coche":'<path d="M20 6L9 17l-5-5"/>',
 "camion":'<path d="M3 6h11v10H3zM14 9.500h4l3 3.500v3h-7z"/><circle cx="7.500" cy="17.500" r="1.800"/><circle cx="17" cy="17.500" r="1.800"/>',
 "depot":'<path d="M3 10l9-6 9 6v10H3z"/><path d="M7 20v-7h10v7M7 16.500h10"/>',"maison":'<path d="M3.500 11L12 4l8.500 7M6 9.500V20h12V9.500"/>',
-"droite":'<path d="M9 6l6 6-6 6"/>',"gauche":'<path d="M15 6l-6 6 6 6"/>',"bas":'<path d="M6 9l6 6 6-6"/>',"croix":'<path d="M6 6l12 12M18 6L6 18"/>',
+"haut":'<path d="M12 19V6M6.500 11.500L12 6l5.500 5.500M5 4h14"/>',"droite":'<path d="M9 6l6 6-6 6"/>',"gauche":'<path d="M15 6l-6 6 6 6"/>',"bas":'<path d="M6 9l6 6 6-6"/>',"croix":'<path d="M6 6l12 12M18 6L6 18"/>',
 "alerte":'<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.1"/>',"horloge":'<circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/>',
 "photo":'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.500"/>',"retour":'<path d="M9 7L4 12l5 5M4 12h10a5 5 0 015 5v1"/>',
 "nuage":'<path d="M7 18.500a4.500 4.500 0 01-.6-8.960A6 6 0 0118 9.500a4.500 4.500 0 01-.5 9z"/><path d="M9 14l2 2 4-4"/>',
@@ -40,18 +40,22 @@ ICO={
 "filtre":'<path d="M4 6h16M7 12h10M10 18h4"/>',"reglages":'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
 "bouclier":'<path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z"/><path d="M8.500 12l2.500 2.500 4.500-5"/>',
 "personnes":'<circle cx="9" cy="8.500" r="3.500"/><path d="M3 20c0-4 2.500-6 6-6s6 2 6 6M16 5.500a3.500 3.500 0 010 6M17.500 14.500c2.500.6 3.500 2.500 3.500 5"/>',
-"points":'<g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.800"/><circle cx="12" cy="12" r="1.800"/><circle cx="19" cy="12" r="1.800"/></g>'}
-def ico(n,t,c="currentColor",w=1.9): return f'<svg width="{t}" height="{t}" viewBox="0 0 24 24" fill="none" stroke="{c}" stroke-width="{w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none">{ICO[n]}</svg>'
+"points":'<g fill="CCC" stroke="none"><circle cx="5" cy="12" r="1.800"/><circle cx="12" cy="12" r="1.800"/><circle cx="19" cy="12" r="1.800"/></g>'}
+def ico(n,t,c="currentColor",w=1.9):
+    return ICO_(n,t,c,w).replace('fill="CCC"',f'fill="{c}"')
+def ICO_(n,t,c="currentColor",w=1.9): return f'<svg width="{t}" height="{t}" viewBox="0 0 24 24" fill="none" stroke="{c}" stroke-width="{w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none">{ICO[n]}</svg>'
 def vig(n,t):
     t=int(t);d=round(t*.82);r=max(8,round(t*.24))
     return f'<span aria-hidden="true" style="flex: none; width: {t}px; height: {t}px; display: flex; align-items: center; justify-content: center; border-radius: {r}px; background: #eceef4"><svg width="{d}" height="{d}" viewBox="0 0 48 48">{VIG[n]}</svg></span>'
 OMB="0 8px 24px rgba(12,19,53,0.07), 0 1px 2px rgba(12,19,53,0.06)";HK="'Hanken Grotesk', sans-serif";AR="'Archivo', sans-serif"
 def bandeau(a):
     t,s,b=(a.split("|")+["",""])[:3]
-    bt=f'<button type="button" style="height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 16px; border: 0; border-radius: 11px; background: #0c1335; color: #ffffff; font: 600 14px {HK}; box-shadow: 0 2px 6px rgba(12,19,53,0.24)">{ico("plus",16,"#e2b54a",2.6)}{b}</button>' if b else ""
+    ic="plus"
+    if b.startswith("="): ic="";b=b[1:]
+    bt=f'<button type="button" style="height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 16px; border: 0; border-radius: 11px; background: #0c1335; color: #ffffff; font: 600 13px {HK}; box-shadow: 0 2px 6px rgba(12,19,53,0.24)">{ico(ic,16,"#e2b54a",2.6) if ic else ""}{b}</button>' if b else ""
     return f'''<header style="position: absolute; left: 16px; right: 16px; top: 16px; height: 56px; box-sizing: border-box; display: flex; align-items: center; gap: 14px; padding: 0 10px 0 18px; border-radius: 16px; background: #ffffff; box-shadow: {OMB}">
 <span style="font: 600 16px/1.2 {AR}; letter-spacing: -0.01em">{t}</span><span style="font-size: 13px; color: #4a5072">{s}</span><div style="flex: 1"></div>
-<label style="width: 360px; height: 40px; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 0 12px; border-radius: 11px; background: #f5f4f0; color: #656b8c">{ico("loupe",18,"currentColor",2)}<input aria-label="Rechercher dans le stock" placeholder="Article, référence ou numéro de série" style="flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: 400 14px {HK}; color: #0c1335"><span style="height: 22px; padding: 0 7px; display: flex; align-items: center; border-radius: 6px; background: #ffffff; font-size: 12px; font-weight: 600; color: #656b8c">Ctrl K</span></label>
+<label style="width: 360px; height: 44px; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 0 12px; border-radius: 11px; background: #f5f4f0; color: #656b8c">{ico("loupe",18,"currentColor",2)}<input aria-label="Rechercher dans le stock" placeholder="Article, référence ou numéro de série" style="flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: 400 14px {HK}; color: #0c1335"></label>
 {bt}</header>'''
 VUES=[("Aujourd'hui","soleil","Main"),("Produits","boite","Produits"),("Achats","panier","Achats"),("Mouvements","fleches","Mouvements"),("Inventaire","liste","Inventaire"),("Plus","points","Plus")]
 def rail(a):
@@ -61,12 +65,12 @@ def rail(a):
         on=n==a;st=f"background: #0c1335; color: #ffffff; font: 600 12px {HK}; box-shadow: 0 6px 14px rgba(12,19,53,0.28)" if on else f"color: #4a5072; font: 500 12px {HK}"
         o+=f'<a href="{f}.dc.html"{" aria-current=page" if on else ""} style="position: relative; width: 76px; height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border-radius: 14px; text-decoration: none; {st}">{ico(i,22,"#e2b54a" if on else "currentColor")}{n}</a>'.replace("aria-current=page",'aria-current="page"')
     return o+"</nav>"
-TEL=[("Accueil","maison","TelAccueil"),("Chercher","loupe","TelProduit"),("Mes chargements","camion","TelCharger"),("Plus","points","TelAccueil")]
+TEL=[("Accueil","maison","TelAccueil"),("Chercher","loupe","TelProduit"),("Chargements","camion","TelCharger"),("Plus","points","TelAccueil")]
 def onglets(a):
     o='<nav aria-label="Onglets" style="position: absolute; left: 0; right: 0; bottom: 0; height: 64px; display: flex; background: #ffffff; box-shadow: 0 -1px 0 rgba(12,19,53,0.10)">'
     for n,i,f in TEL:
-        on=n==a
-        o+=f'<a href="{f}.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none; color: {"#0c1335" if on else "#4a5072"}; font: {700 if on else 500} 13px {HK}"><span aria-hidden="true" style="width: 56px; height: 28px; display: flex; align-items: center; justify-content: center; border-radius: 14px{"; background: #0c1335" if on else ""}">{ico(i,20,"#e2b54a" if on else "currentColor")}</span>{n}</a>'
+        on=n==a.replace("Mes chargements","Chargements")
+        o+=f'<a href="{f}.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; text-decoration: none; color: {"#0c1335" if on else "#4a5072"}; font: {700 if on else 500} 13px {HK}"><span aria-hidden="true" style="width: 56px; height: 28px; display: flex; align-items: center; justify-content: center; border-radius: 14px{"; background: #0c1335" if on else ""}">{ico(i,20,"#e2b54a" if on else "currentColor")}</span>{n}</a>'
     return o+"</nav>"
 def page(p):
     s=p.read_text(encoding="utf-8");m=re.match(r"<!--\s*(.*?)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*-->",s);ti,w,h=m.groups();s=s[m.end():]
