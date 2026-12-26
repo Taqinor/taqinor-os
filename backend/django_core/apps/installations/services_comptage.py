@@ -67,6 +67,12 @@ def lieux_comptables(user):
     return camionnettes_du_compte(user) if peut_saisir_un_comptage(user) else set()
 
 
+def lieux_ou_compter(user, lieux):
+    """Parmi ``lieux``, les ids de ceux que ``user`` peut compter."""
+    comptables = lieux_comptables(user)
+    return {lieu.pk for lieu in lieux if comptables is None or lieu.pk in comptables}
+
+
 def exiger_sa_camionnette(user, emplacement_id):
     """Sans le droit sur le magasin, on ne touche qu'au comptage de SA camionnette."""
     lieux = lieux_comptables(user)

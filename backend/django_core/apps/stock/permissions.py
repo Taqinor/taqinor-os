@@ -18,10 +18,13 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+from drf_spectacular.extensions import OpenApiSerializerExtension
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import BasePermission
 
 from authentication.permissions import HasPermission, IsAdminRole
-from core.permissions import _user_has_or_legacy
+from core.permissions import (
+    _user_has_or_legacy, garder_le_non_lu, lit_les_coordonnees_bancaires)
 
 #: Code fin NTP2P36 — inscrit au catalogue ``roles.ALL_PERMISSIONS``.
 PERM_VALIDER_DOSSIER_FOURNISSEUR = 'valider_dossier_fournisseur'
@@ -282,7 +285,7 @@ DROITS_COORDONNEES_FOURNISSEUR = (
 
 def lit_les_coordonnees_fournisseur(user):
     """Vrai si ``user`` lit courriel, téléphone, adresse, contacts et RIB d'un
-    fournisseur à travers un article. Le nom, lui, est lu par tous."""
+    fournisseur, sur l'article comme sur sa fiche. Le nom, lui, est lu par tous."""
     return any(_user_has_or_legacy(user, code) for code in DROITS_COORDONNEES_FOURNISSEUR)
 
 
@@ -298,3 +301,104 @@ class MasqueCoordonneesFournisseurMixin:
         if bloc and requete is not None and not lit_les_coordonnees_fournisseur(requete.user):
             data['fournisseur'] = {'id': bloc['id'], 'nom': bloc['nom']}
         return data
+
+
+class PeutLireCoordonneesFournisseur(BasePermission):
+    """Une route qui ne sert QUE des coordonnées (contacts secondaires)."""
+
+    message = 'Les coordonnées des fournisseurs sont réservées aux achats et au magasin.'
+
+    def has_permission(self, request, view):
+        return lit_les_coordonnees_fournisseur(request.user)
+
+
+#: Ce que la liste et les choix de fournisseur affichent, sans rien de personnel.
+CLES_CHOIX_FOURNISSEUR = (
+    'id', 'nom', 'type', 'statut', 'statut_validation', 'categorie', 'categorie_nom',
+    'is_archived', 'nb_produits', 'nb_bons_commande')
+
+
+class FicheFournisseurMasqueeMixin:
+    """La fiche d'un fournisseur se réduit à ``CLES_CHOIX_FOURNISSEUR`` sans
+    ``lit_les_coordonnees_fournisseur`` ; le RIB suit
+    ``lit_les_coordonnees_bancaires``. Sans requête en contexte : inchangée."""
+
+    cles_toujours_servies = CLES_CHOIX_FOURNISSEUR
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        requete = self.context.get('request')
+        if requete is None:
+            return data
+        if not lit_les_coordonnees_fournisseur(requete.user):
+            return {cle: data[cle] for cle in CLES_CHOIX_FOURNISSEUR}
+        if not lit_les_coordonnees_bancaires(requete.user):
+            data.pop('rib', None)
+        return data
+
+    def update(self, instance, validated_data):
+        requete = self.context.get('request')
+        if requete is not None and not lit_les_coordonnees_bancaires(requete.user):
+            garder_le_non_lu(validated_data, ('rib',))
+        return super().update(instance, validated_data)
+
+
+class PieceFournisseurMasqueeMixin:
+    """Une pièce de dossier garde son type et ses dates ; sa référence, sa note
+    et son fichier suivent ``lit_la_piece_fournisseur``."""
+
+    cles_masquees = ('reference', 'note', 'filename')
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        requete = self.context.get('request')
+        if requete is not None and not lit_la_piece_fournisseur(requete.user, instance):
+            retirer_cles(data, self.cles_masquees)
+        return data
+
+    def update(self, instance, validated_data):
+        requete = self.context.get('request')
+        if requete is not None and not lit_la_piece_fournisseur(requete.user, instance):
+            if validated_data.get('type_document', instance.type_document) != instance.type_document:
+                raise PermissionDenied(REFUS_CHANGER_PIECE_BANCAIRE)  # la rendrait lisible
+            garder_le_non_lu(validated_data, self.cles_masquees)
+        return super().update(instance, validated_data)
+
+
+#: Pièce de dossier qui porte des coordonnées bancaires.
+PIECE_BANCAIRE = 'rib_certifie'
+REFUS_CHANGER_PIECE_BANCAIRE = (
+    'Le type d\'un RIB certifié ne se change que par qui commande ou paie.')
+
+
+def lit_la_piece_fournisseur(user, piece):
+    """Vrai si ``user`` lit la référence, la note et le fichier de ``piece``."""
+    if piece.type_document == PIECE_BANCAIRE and not lit_les_coordonnees_bancaires(user):
+        return False
+    return lit_les_coordonnees_fournisseur(user)
+
+
+class _SchemaClesFacultatives(OpenApiSerializerExtension):
+    """Le schéma publié dit facultative toute clé qu'un compte peut ne pas recevoir."""
+
+    match_subclasses = True
+
+    def map_serializer(self, auto_schema, direction):
+        schema = auto_schema._map_serializer(self.target, direction, bypass_extensions=True)
+        if direction == 'response' and 'required' in schema:
+            schema['required'] = [c for c in schema['required'] if self.toujours_servie(c)]
+        return schema
+
+
+class _SchemaFicheFournisseur(_SchemaClesFacultatives):
+    target_class = 'apps.stock.permissions.FicheFournisseurMasqueeMixin'
+
+    def toujours_servie(self, cle):
+        return cle in self.target.cles_toujours_servies
+
+
+class _SchemaPieceFournisseur(_SchemaClesFacultatives):
+    target_class = 'apps.stock.permissions.PieceFournisseurMasqueeMixin'
+
+    def toujours_servie(self, cle):
+        return cle not in self.target.cles_masquees

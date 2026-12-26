@@ -114,6 +114,8 @@ class LieuxTests(TestCase):
         accepte = {pk: api.post(f'{BASE}/installations/sessions-comptage/', {'emplacement': pk},
                                 format='json').status_code == 201 for pk in annonce}
         self.assertEqual(annonce, accepte, nom)
+        droits = api.get(f'{BASE}/stock/aujourdhui/').json()['droits']
+        self.assertIs(droits['compter'], any(annonce.values()), nom)
         return annonce[self.depot.id], annonce[self.camionnette.id]
 
     def test_peut_compter_dit_ce_que_la_garde_accepte(self):
@@ -122,7 +124,11 @@ class LieuxTests(TestCase):
         self.assertEqual(self._peut_compter('Magasinier'), (True, True))
         self.assertEqual(self._peut_compter('Technicien', membre=True), (False, True))
         self.assertEqual(self._peut_compter('Commercial'), (False, False))
+        self.assertEqual(self._peut_compter('Technicien responsable'), (True, True))
         self.assertEqual(self._peut_compter('Utilisateur', membre=True), (False, False))
+
+    def test_technicien_sans_camionnette_ne_compte_nulle_part(self):
+        self.assertEqual(self._peut_compter('Technicien', membre=True), (False, False))
 
     def test_en_cours_sans_requete_par_lieu(self):
         from django.db import connection
