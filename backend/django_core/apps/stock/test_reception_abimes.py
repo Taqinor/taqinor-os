@@ -20,9 +20,10 @@ from rest_framework_simplejwt.tokens import AccessToken
 from apps.roles.models import Role
 from apps.stock.models import (
     AbimeReception, BonCommandeFournisseur, FactureFournisseur, Fournisseur,
-    MouvementStock, Produit, ReceptionFournisseur, ResteAbandonne,
+    MouvementStock, PointAVerifier, Produit, ReceptionFournisseur, ResteAbandonne,
 )
 from apps.stock.selectors import bcf_sources_en_commande_map
+from apps.stock.trop_recu import trancher
 from authentication.models import Company
 
 User = get_user_model()
@@ -164,7 +165,7 @@ class ReceptionAbimesTests(TestCase):
         self.assertEqual(self._photo(reception).status_code, 201)
 
         relue = self._lire(reception)
-        neuves = FORME['reception']['cles_neuves']
+        neuves = dict(FORME['reception']['cles_neuves'], autres=[])  # rien d'autre ici
         self.assertEqual(cles({k: relue[k] for k in neuves}), cles(neuves))
         self.assertEqual(relue['numero_bon'], 'BL-88213')
         self.assertEqual(relue['abimes'][0]['quantite'], 2)
@@ -298,6 +299,47 @@ class ReceptionAbimesTests(TestCase):
         self.assertEqual(self._stock(produit), 71)
         annule = self._corriger(rid, {'note': 'x'})
         self.assertEqual(annule.status_code, 409, annule.content)
+
+    def _article(self, company, nom='Disjoncteur AC 32 A'):
+        return Produit.objects.create(
+            company=company, nom=nom, sku=f'AB-{next(_seq)}', prix_vente=Decimal('90'),
+            prix_achat=Decimal('45'), quantite_stock=0)
+
+    def test_autre_chose_est_arrive(self):
+        bc, ligne, produit = self._bcf(quantite=10)
+        disjoncteur, cable = self._article(self.company), self._article(self.company, 'Câble')
+        autre_co, _user, _api = self._societe(['stock_voir'])
+        for autres in ([{'produit': produit.id, 'quantite': 1}],
+                       [{'produit': self._article(autre_co).id, 'quantite': 1}],
+                       [{'produit': disjoncteur.id, 'quantite': 1}] * 2):
+            refus = self._recevoir(bc, ligne, 4, autres=autres)
+            self.assertEqual(refus.status_code, 400, refus.content)
+            self.assertIn('autres', refus.data)
+        self.assertEqual(ReceptionFournisseur.objects.filter(bon_commande=bc).count(), 0)
+
+        autres = [{'produit': disjoncteur.id, 'quantite': 3}]
+        brouillon = self._brouillon(bc, ligne, 4).data
+        corrige = self._corriger(brouillon['id'], {'autres': autres})
+        self.assertEqual(corrige.status_code, 200, corrige.content)
+        self.assertEqual(cles(corrige.data['autres']),
+                         cles(FORME['reception']['cles_neuves']['autres']))
+        self.assertEqual(corrige.data['lignes'][0]['quantite'], 4)
+
+        reponse = self._recevoir(bc, ligne, 4, brouillon=brouillon['id'], autres=autres + [
+            {'produit': cable.id, 'quantite': 1}])
+        self.assertEqual(reponse.status_code, 200, reponse.content)
+        self.assertEqual(self._stock(disjoncteur), 0)
+        trop = reponse.data['trop_recu']
+        self.assertEqual(cles(trop), cles(FORME['autre_arrive']['trop_recu']))
+        self.assertEqual([(t['attendu'], t['compte'], t['entre']) for t in trop],
+                         [(0, 3, 0), (0, 1, 0)])
+        self.assertNotIn('prix', json.dumps(trop))
+        points = PointAVerifier.objects.filter(company=self.company).order_by('pk')
+        self.assertTrue(points[0].message.startswith(
+            '3 Disjoncteur AC 32 A arrivés sans être commandés'))
+        trancher(points[0], 'garder', self.user)
+        trancher(points[1], 'rendre', self.user)
+        self.assertEqual((self._stock(disjoncteur), self._stock(cable)), (3, 0))
 
     def test_recevoir_remplace_le_brouillon_sans_double_entree(self):
         bc, ligne, produit = self._bcf(quantite=74)

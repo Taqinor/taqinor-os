@@ -16,6 +16,7 @@ from rest_framework import serializers
 from apps.records.models import Attachment
 
 from .corps_achats import AbimesCorps
+from .autres_reception import valider_autres
 from .erreurs_achats import ConflitEtat, EtatIncompatible
 from .models import (
     AbimeReception, BonCommandeFournisseur, DetailReception,
@@ -135,8 +136,9 @@ def date_de_saisie(reception):
     return (detail and detail.modifiee_le) or reception.date_mise_a_jour
 
 
-def poser_detail(reception, numero_bon=None, par=None):
-    """Numéro du bon de livraison, date et auteur de la dernière saisie."""
+def poser_detail(reception, numero_bon=None, par=None, autres=None):
+    """Numéro du bon de livraison, date et auteur de la dernière saisie, et
+    articles non commandés (``None`` = inchangé)."""
     detail, _cree = DetailReception.objects.get_or_create(
         reception=reception, defaults={'company': reception.company})
     detail.modifiee_le = timezone.now()
@@ -146,6 +148,9 @@ def poser_detail(reception, numero_bon=None, par=None):
         champs.append('numero_bon')
     if par is not None:
         detail.saisie = {**(detail.saisie or {}), 'par': par.get_full_name() or par.username}
+        champs.append('saisie')
+    if autres is not None:
+        detail.saisie = {**(detail.saisie or {}), 'autres': autres}
         champs.append('saisie')
     detail.save(update_fields=champs)
     reception.detail = detail
@@ -198,7 +203,10 @@ def _verifier_series(ligne_reception, quantite, numeros):
 def enregistrer_a_la_reception(reception, saisie):
     """``recevoir`` : numéro du bon, abîmés et brouillon remplacé, avant la
     confirmation et dans la même transaction."""
-    detail = poser_detail(reception, saisie.get('numero_bon'), par=reception.created_by)
+    autres = valider_autres(
+        reception.company, reception.bon_commande, saisie.get('autres') or [])
+    detail = poser_detail(reception, saisie.get('numero_bon'),
+                          par=reception.created_by, autres=autres)
     lignes = list(reception.lignes.order_by('pk'))
     for rec in saisie['receptions']:
         if not rec.get('abimes'):

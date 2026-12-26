@@ -16,7 +16,10 @@ from core.champs_stricts import ChaineStricte, EntierStrict
 from .abimes_reception import (
     AbimeSerializer, LigneAbimeeMixin, PhotoSerializer, abandonner_restes, abimes_de,
     clore_a_l_annulation, date_de_saisie, photo, photos_par_objet, poser_abimes_brouillon,
-    presenter,
+    poser_detail, presenter,
+)
+from .autres_reception import (
+    AutreArticleSerializer, lignes_autres, ouvrir_points_autres, valider_autres,
 )
 from .brouillon_reception import remplacer_contenu, verrouiller_brouillon
 from .corps_achats import BcfRecevoirCorps
@@ -70,6 +73,7 @@ def enregistrer_confirmation(reception, recu_par, lignes, user):
             company=reception.company, type=PointAVerifier.Type.TROP_RECU,
             message=message[:300], produit=ligne.produit, quantite=en_trop,
             reception=reception, created_by=user)
+    ouvrir_points_autres(reception, user)
     abandonner_restes(reception, user)  # ASTK291 — avoir/remboursement
 
 
@@ -94,7 +98,7 @@ def lignes_trop_recu(reception):
             'produit_id': ligne.produit_id, 'nom': ligne.produit.nom,
             'attendu': ligne.quantite_appliquee, 'compte': ligne.quantite,
             'entre': ligne.quantite_appliquee, 'en_trop': en_trop, 'point_id': point.pk})
-    return sortie
+    return sortie + lignes_autres(reception, points)
 
 
 @extend_schema_serializer(component_name='LigneReceptionFournisseur')
@@ -119,10 +123,12 @@ class ReceptionAvecTropRecuSerializer(ReceptionFournisseurSerializer):
     photos_bon = serializers.SerializerMethodField()
     modifiee_le = serializers.SerializerMethodField()
     modifiee_le_lu = serializers.DateTimeField(write_only=True, required=False)
+    autres = AutreArticleSerializer(many=True, required=False)
 
     class Meta(ReceptionFournisseurSerializer.Meta):
         fields = [*ReceptionFournisseurSerializer.Meta.fields, 'trop_recu',
-                  'numero_bon', 'abimes', 'photos_bon', 'modifiee_le', 'modifiee_le_lu']
+                  'numero_bon', 'abimes', 'photos_bon', 'modifiee_le', 'modifiee_le_lu',
+                  'autres']
 
     def to_representation(self, reception):
         sortie = super().to_representation(reception)
@@ -132,10 +138,13 @@ class ReceptionAvecTropRecuSerializer(ReceptionFournisseurSerializer):
     def create(self, validated_data):
         numero_bon = validated_data.pop('detail', {}).get('numero_bon')
         validated_data.pop('modifiee_le_lu', None)
+        autres = validated_data.pop('autres', [])
         lignes = validated_data['lignes']
         with transaction.atomic():
             reception = super().create(validated_data)
+            autres = valider_autres(reception.company, reception.bon_commande, autres)
             poser_abimes_brouillon(reception, lignes, numero_bon)
+            poser_detail(reception, autres=autres)
         return reception
 
     def update(self, reception, validated_data):
@@ -143,13 +152,14 @@ class ReceptionAvecTropRecuSerializer(ReceptionFournisseurSerializer):
         numero_bon = validated_data.pop('detail', {}).get('numero_bon')
         lu_le = validated_data.pop('modifiee_le_lu', None)
         lignes = validated_data.pop('lignes', None)
+        autres = validated_data.pop('autres', None)
         bon = validated_data.get('bon_commande')
         if bon is not None and bon.pk != reception.bon_commande_id:
             raise ConflitEtat('Le bon de commande d’une réception ne change pas.')
         with transaction.atomic():
             verrouiller_brouillon(reception, lu_le)
             reception = super().update(reception, validated_data)
-            remplacer_contenu(reception, lignes, numero_bon,
+            remplacer_contenu(reception, lignes, autres, numero_bon,
                               self.context['request'].user)
         return reception
 
@@ -181,6 +191,8 @@ class BcfRecevoirAvecNoteCorps(BcfRecevoirCorps):
     numero_bon = ChaineStricte(required=False, allow_blank=True, max_length=80)
     # Le brouillon de cette commande que la réception remplace (et annule).
     brouillon = EntierStrict(required=False, allow_null=True, min_value=1, max_value=ID_MAX)
+    # « Autre chose est arrivé » : articles hors commande, rien n'entre.
+    autres = AutreArticleSerializer(many=True, required=False)
 
 
 def note_reception(bon_commande, note, series_en_trop):

@@ -9,6 +9,7 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from .abimes_reception import date_de_saisie, poser_abime, poser_detail
+from .autres_reception import valider_autres
 from .erreurs_achats import ConflitEtat
 from .models import LigneReceptionFournisseur, ReceptionFournisseur
 
@@ -52,9 +53,12 @@ def verrouiller_brouillon(reception, lu_le=None):
 
 
 @transaction.atomic
-def remplacer_contenu(reception, lignes, numero_bon, user):
-    """Remplace les lignes (``None`` = inchangées) d'un brouillon verrouillé."""
-    detail = poser_detail(reception, numero_bon, par=user)
+def remplacer_contenu(reception, lignes, autres, numero_bon, user):
+    """Remplace les lignes (``None`` = inchangées) et les articles non commandés
+    (``None`` = inchangés) d'un brouillon déjà verrouillé."""
+    if autres is not None:
+        autres = valider_autres(reception.company, reception.bon_commande, autres)
+    detail = poser_detail(reception, numero_bon, par=user, autres=autres)
     if lignes is None:
         return
     for saisie in lignes:
