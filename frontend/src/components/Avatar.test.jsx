@@ -39,3 +39,10 @@ describe('Avatar — photo de profil (T-U13)', () => {
     expect(screen.getByRole('img')).toBeInTheDocument()
   })
 })
+
+describe('C-11 — les initiales ne prennent que des lettres', () => {
+  it('la parenthèse du nom de la fiche d’exemple n’est pas une initiale', () => {
+    render(<Avatar name={'Exemple (votre fiche d’essai)'} />)
+    expect(screen.getByText('EV')).toBeInTheDocument()
+  })
+})
