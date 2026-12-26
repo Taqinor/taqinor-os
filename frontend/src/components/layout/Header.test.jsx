@@ -35,6 +35,7 @@ vi.mock('../../design/theme-context', () => ({
 }))
 
 import { exempleContrat } from '../../test/fixtures/contractSamples'
+import priseEnMain from '../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_moi.json'
 import Header from './Header'
 import { resetTenantTheme, setTenantTheme } from '../../design/tenantTheme'
 import { useLibelleFil } from './libelleFil'
@@ -454,5 +455,30 @@ describe('Lot 66 — en-tête commun : rien ne se recouvre, le champ se replie d
       expect(cs('.gs-input').display).toBe('none')
       expect(cs('.gs-mobile-toggle').display).toBe('flex')
     })
+  })
+})
+
+describe('Header — « ? Aide » (PEM33)', () => {
+  const monter = (moi) => render(
+    <Provider store={makeStore()}>
+      <MemoryRouter initialEntries={['/crm/relances']}>
+        <Header onMenu={() => {}} priseEnMain={moi} />
+      </MemoryRouter>
+    </Provider>,
+  )
+
+  it('« ? Aide » absent sans accord', () => {
+    monter(null)
+    expect(screen.queryByRole('button', { name: '? Aide' })).toBeNull()
+  })
+
+  it('accordé : « ? Aide » ouvre et ferme le panneau', async () => {
+    monter(priseEnMain.exemple)
+    const bouton = screen.getByRole('button', { name: '? Aide' })
+    expect(bouton.className).toContain('min-h-11')
+    await userEvent.click(bouton)
+    expect(await screen.findByRole('complementary', { name: 'Aide' })).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('complementary', { name: 'Aide' })).toBeNull()
   })
 })

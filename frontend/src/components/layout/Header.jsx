@@ -1,6 +1,7 @@
 import { useSelector, useDispatch } from 'react-redux'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { useState, useEffect, useRef, lazy, Suspense } from 'react'
+import { useState, useCallback, useEffect, useRef, lazy, Suspense } from 'react'
+import { createPortal } from 'react-dom'
 // VX154 — mot-symbole soleil-éclair de la marque (remplace le <Zap> générique).
 import TaqinorMark from '../../ui/TaqinorMark'
 import {
@@ -55,6 +56,7 @@ import { initPreferences } from '../../pages/preferences/prefs'
 // SCA24 — marque produit neutre par défaut (build-time), écrasée par le
 // `nom_affichage` du TenantTheme de la société quand il est renseigné.
 // TCH123 — pastille ✓+ « tâches liées à cette fiche » : chargée à part, et seulement avec `taches_voir`.
+const PanneauAide = lazy(() => import('../../features/onboarding/priseEnMain/PanneauAide'))
 const BoutonTachesIci = lazy(() => import('../../features/taches/presence/BoutonTachesIci'))
 
 const PRODUCT_NAME = import.meta.env.VITE_PRODUCT_NAME || 'ERP'
@@ -67,7 +69,10 @@ function fireCommandPalette() {
   } catch { /* environnement sans window : silencieux */ }
 }
 
-export default function Header({ onMenu }) {
+export default function Header({ onMenu, priseEnMain }) {
+  // PEM33 — « ? Aide » : rien sans accord (compte portail, interrupteur éteint).
+  const [aideOuverte, setAideOuverte] = useState(false)
+  const fermerAide = useCallback(() => setAideOuverte(false), [])
   const location = useLocation()
   const navigate = useNavigate()
   const dispatch = useDispatch()
@@ -222,6 +227,17 @@ export default function Header({ onMenu }) {
         </div>
 
         <div className="header-cluster header-cluster-comm">
+          {priseEnMain && (
+            <button type="button" aria-expanded={aideOuverte} onClick={() => setAideOuverte((v) => !v)}
+              className="min-h-11 min-w-11 cursor-pointer whitespace-nowrap rounded-xl border-0 bg-[#f5f4f0] px-3.5 text-sm font-semibold text-[#0c1335] aria-expanded:bg-[#0c1335] aria-expanded:text-white dark:bg-[#1a2350] dark:text-white">
+              ? Aide
+            </button>
+          )}
+          {priseEnMain && aideOuverte && createPortal(
+            <Suspense fallback={null}>
+              <PanneauAide donnees={priseEnMain} ecran={location.pathname} onFermer={fermerAide} />
+            </Suspense>, document.body,
+          )}
           {/* FG350 — bascule du tiroir Copilote (agent FastAPI) accessible
               partout dans l'app shell. */}
           <button
