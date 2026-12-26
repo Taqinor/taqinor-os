@@ -159,7 +159,10 @@ export default function SectionVisite({ state, setField, errors = {}, mode, refD
           divergence avec le message d'erreur qui les nomme). */}
       <p className="mt-3 text-xs font-medium text-muted-foreground">Champs manuels (repli)</p>
       <div className="form-row">
-        <FormField label="Visite prévue le" htmlFor="lf-visite-prevue" error={errors.visite_prevue_le}>
+        <FormField
+          label="Visite prévue le" htmlFor="lf-visite-prevue" error={errors.visite_prevue_le}
+          hint={exemple ? 'Fiche d’exemple : rien n’est réellement planifié.' : undefined}
+        >
           <Input
             id="lf-visite-prevue" type="date" invalid={!!errors.visite_prevue_le}
             data-aide={exemple ? 'geste-planifier-visite' : undefined}

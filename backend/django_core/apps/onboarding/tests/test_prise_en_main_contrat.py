@@ -11,7 +11,7 @@ from django.test import SimpleTestCase
 DOSSIER = Path(__file__).resolve().parent.parent / 'contract_samples'
 CLES_ACCORD = {
     'accorde', 'profil', 'referent', 'mot', 'mots', 'relances', 'plus_tard_le',
-    'reponse_referent', 'pret', 'geste_suivant', 'paliers'}
+    'attente', 'reponse_referent', 'pret', 'geste_suivant', 'paliers'}
 CLES_EMPLOYE = CLES_ACCORD | {
     'employe', 'situation', 'a_aider', 'blocage', 'dernier_fait',
     'validation_possible', 'validation_raison', 'relances',

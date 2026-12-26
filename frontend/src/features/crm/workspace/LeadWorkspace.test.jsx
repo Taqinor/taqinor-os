@@ -367,6 +367,21 @@ describe('PEM44 — bandeau de la fiche d’exemple', () => {
     await settled()
     expect(screen.queryByText(BANDEAU)).toBeNull()
   })
+
+  it('A4-06 — au téléphone il défile avec la fiche, au bureau il reste au-dessus', async () => {
+    const dansLeCorps = async () => {
+      crmApi.getLead.mockResolvedValueOnce({ data: { ...LEAD_A, exemple: true } })
+      renderEdit({ lead: { ...LEAD_A, exemple: true } })
+      await settled()
+      const notes = screen.getAllByRole('note').filter((n) => n.textContent.includes(BANDEAU))
+      expect(notes).toHaveLength(1)
+      return Boolean(notes[0].closest('.lw-body--edit'))
+    }
+    expect(await dansLeCorps()).toBe(false)
+    cleanup()
+    mockMatchMedia(true)
+    expect(await dansLeCorps()).toBe(true)
+  })
 })
 
 describe('A-12 — barre du pouce : la raison d’un bouton grisé est écrite au-dessus', () => {

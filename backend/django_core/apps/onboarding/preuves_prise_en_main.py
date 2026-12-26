@@ -35,10 +35,12 @@ TITRES_PALIERS = {
 PREUVES_OUVERTURE = {
     'ouvrir_file_du_jour': 'Votre file du jour',
     'ouvrir_ma_journee': 'Votre journée'}
+ATTENTE_DE_VISITE = 'Ces gestes se feront à votre première vraie visite.'
 NON_ACCORDE = {
     'accorde': False, 'profil': None, 'referent': None, 'mot': None,
     'mots': [], 'relances': [],
-    'plus_tard_le': None, 'reponse_referent': None, 'pret': None,
+    'plus_tard_le': None, 'attente': None, 'reponse_referent': None,
+    'pret': None,
     'geste_suivant': None, 'paliers': []}
 
 
@@ -81,6 +83,17 @@ def gestes_montres(user, masques, profil='', caches=False):
     return [g for g in registre.gestes_pour(user)
             if g.cle not in masques and g.palier in paliers
             and (caches or g.offert is None or g.offert(user))]
+
+
+def attente_de(user, masques, profil=''):
+    """Z24 A4-13 — la phrase à dire quand rien n'est encore offert à cet
+    employé parce qu'aucune visite n'est à son nom ; sinon ``None``."""
+    if gestes_montres(user, masques, profil):
+        return None
+    caches = gestes_montres(user, masques, profil, caches=True)
+    if caches and all(g.module == 'Visites' for g in caches):
+        return ATTENTE_DE_VISITE
+    return None
 
 
 # ── Cocher ─────────────────────────────────────────────────────────────────
@@ -284,6 +297,7 @@ def prise_en_main_de(accord, masques):
         # Chez l'employé : seulement ce qui reste à faire.
         'relances': [r for r in relances_de(accord) if r['geste'] in a_faire],
         'plus_tard_le': heure(plus_tard),
+        'attente': attente_de(user, masques, accord.profil),
         'reponse_referent': {'reponse': accord.reponse_referent,
                              'le': heure(accord.reponse_referent_le)}
         if accord.reponse_referent else None,

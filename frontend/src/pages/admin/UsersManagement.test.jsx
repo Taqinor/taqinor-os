@@ -607,6 +607,17 @@ describe('UsersManagement — accorder la prise en main à la création (PEM44)'
     }, { suppressErrorToast: true }))
   })
 
+  it('A4-02 — accordée sans numéro : une phrase prévient, le champ reste facultatif', async () => {
+    const user = userEvent.setup()
+    const form = await ouvrir(user, 'Commercial')
+    const phrase = 'Sans numéro, elle ne pourra pas s’exercer à appeler.'
+    await accorder(user)
+    expect(screen.getByText(phrase)).toBeInTheDocument()
+    expect(within(form).getByLabelText('Téléphone')).not.toBeRequired()
+    await user.type(within(form).getByLabelText('Téléphone'), '0600000000')
+    expect(screen.queryByText(phrase)).toBeNull()
+  })
+
   it('crée puis accorde', async () => {
     const user = userEvent.setup()
     await ouvrir(user, 'Commercial')

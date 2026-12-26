@@ -7,7 +7,7 @@ import { configureStore } from '@reduxjs/toolkit'
 import contrat from '../../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_moi.json'
 import registre from '../../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_registre.json'
 import BienvenuePage from './BienvenuePage'
-import { creerFicheExemple, lireFicheExemple, remettrePlusTard } from './priseEnMainApi'
+import { creerFicheExemple, lireFicheExemple, remettrePlusTard, signalerOuverture } from './priseEnMainApi'
 import { tailles } from './taillesEcrites'
 
 vi.mock('./priseEnMainApi', () => ({
@@ -79,6 +79,15 @@ describe('BienvenuePage', () => {
     await userEvent.click(bouton)
     expect(creerFicheExemple).toHaveBeenCalledTimes(1)
     expect(await screen.findByText('Fiche ouverte')).toBeTruthy()
+  })
+
+  // Z24 A4-01 — ouvrir la fiche d'exemple n'est pas voir sa file : la preuve ne part que de l'écran.
+  it('Essayer ne coche pas « Ouvrir ma file du jour »', async () => {
+    creerFicheExemple.mockResolvedValue({ fiche: FICHE })
+    monter()
+    await userEvent.click(await essayer())
+    expect(await screen.findByText('Fiche ouverte')).toBeTruthy()
+    expect(signalerOuverture).not.toHaveBeenCalledWith('ouvrir_file_du_jour')
   })
 
   // Z18 A3-01 — arrivée sur la fiche d'exemple, le geste suivant est amené sous les yeux.

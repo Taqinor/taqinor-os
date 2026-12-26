@@ -1,14 +1,17 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, renderHook, screen, act, waitFor } from '@testing-library/react'
+import { render, renderHook, screen, act, waitFor, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import BandeauExemple from './BandeauExemple'
 import useFicheExemple from './useFicheExemple'
-import { creerFicheExemple, lireFicheExemple, retirerFicheExemple } from './priseEnMainApi'
+import {
+  ajouterMonNumero, creerFicheExemple, lireFicheExemple, retirerFicheExemple,
+} from './priseEnMainApi'
 
 vi.mock('./priseEnMainApi', () => ({
   lireFicheExemple: vi.fn(),
   creerFicheExemple: vi.fn(),
   retirerFicheExemple: vi.fn(),
+  ajouterMonNumero: vi.fn(),
 }))
 
 const FICHE = {
@@ -62,5 +65,17 @@ describe('BandeauExemple', () => {
     lireFicheExemple.mockResolvedValue({ fiche: { ...FICHE, telephone: '', avis: 'Ajoutez votre numéro.' } })
     render(<MemoryRouter><BandeauExemple /></MemoryRouter>)
     expect(await screen.findByText('Ajoutez votre numéro.')).toBeTruthy()
+  })
+
+  it('A4-02 : le numéro manquant s’ajoute depuis la fiche même', async () => {
+    lireFicheExemple.mockResolvedValue({ fiche: { ...FICHE, telephone: '', avis: 'Ajoutez votre numéro.' } })
+    ajouterMonNumero.mockResolvedValue({})
+    const recharger = vi.fn()
+    render(<MemoryRouter><BandeauExemple onNumero={recharger} /></MemoryRouter>)
+    const champ = await screen.findByLabelText('Mon numéro de téléphone')
+    fireEvent.change(champ, { target: { value: '0600000000' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter mon numéro' }))
+    await waitFor(() => expect(recharger).toHaveBeenCalled())
+    expect(ajouterMonNumero).toHaveBeenCalledWith('0600000000')
   })
 })

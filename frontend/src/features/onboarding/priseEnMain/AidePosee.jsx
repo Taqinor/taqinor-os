@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, MessageCircle, Phone, SquarePen, X } from 'lucide-react'
-import { BOUTON, JETONS, TITRE, proposeAide, reste } from './commun'
+import { BOUTON, JETONS, TITRE, preuveParEcran, proposeAide, reste } from './commun'
 import { remettrePlusTard, signalerOuverture } from './priseEnMainApi'
 
 // Ces gestes ont leur propre aide dans leur écran : pas une seconde ici. « Ouvrir Ma journée » est
@@ -91,7 +91,7 @@ export default function AidePosee({ donnees, ecran = '' }) {
         hote.style.listStyle = 'none'
         cible.parentElement.insertBefore(hote, cible)
         // Une nouveauté montrée est une nouveauté vue : le serveur la garde.
-        if (geste.geste.etat === 'nouveau') Promise.resolve(signalerOuverture(geste.geste.cle)).catch(() => {})
+        if (geste.geste.etat === 'nouveau' && !preuveParEcran(geste.geste)) Promise.resolve(signalerOuverture(geste.geste.cle)).catch(() => {})
       }
       setPose(geste ? { geste: geste.geste, hote } : null)
     }

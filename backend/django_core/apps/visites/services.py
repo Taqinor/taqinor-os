@@ -950,6 +950,30 @@ def refuser_si_visite_a_venir(lead):
         raise VisiteExistante(existante)
 
 
+def _planifier_a_blanc(lead, user, date_prevue, commercial, notes):
+    """K7 — la visite de la fiche d'exemple se « planifie » à blanc : elle est
+    datée (la même se déplace), et c'est tout. Ni agenda, ni avis, ni
+    ``visite_planifiee`` (donc aucun recalage du suivi) : la prise en main est
+    seule abonnée à ``visite_exemple_planifiee``."""
+    from apps.crm.services import dater_visite_exemple
+    from core.events import visite_exemple_planifiee
+
+    from .models import VisiteTerrain
+
+    visite = visite_en_attente(lead) or VisiteTerrain(
+        company=lead.company, lead=lead,
+        statut=VisiteTerrain.Statut.BROUILLON,
+        gabarit=gabarit_pour_lead(lead))
+    visite.date_prevue = date_prevue
+    visite.commercial = commercial or visite.commercial or user
+    visite.notes = (notes or '').strip() or visite.notes
+    visite.save()
+    dater_visite_exemple(lead, date_prevue)
+    visite_exemple_planifiee.send(
+        sender=VisiteTerrain, visite=visite, user=user)
+    return visite
+
+
 def planifier_visite(lead, user, date_prevue, commercial=None, notes='',
                      replanifier=False, date_requise=True,
                      assigne_par_defaut=None, heure_debut=None,
@@ -1024,6 +1048,11 @@ def planifier_visite(lead, user, date_prevue, commercial=None, notes='',
         erreurs['duree_minutes'] = [message]
     if erreurs:
         return None, erreurs
+
+    if getattr(lead, 'exemple', False) and date_prevue is not None:
+        return _planifier_a_blanc(
+            lead, user, date_prevue, commercial or assigne_par_defaut,
+            notes), {}
 
     if avertir_existante and date_prevue is not None:
         refuser_si_visite_a_venir(lead)

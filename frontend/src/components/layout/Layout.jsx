@@ -81,9 +81,9 @@ function usePriseEnMainCoquille(user, connecte, pathname) {
   const interne = allumee && connecte && user?.id != null && !isPortalUser(user)
   const compte = interne ? user.id : null
   const frais = useMoi(interne ? lirePriseEnMain : sansAide, `${compte}:${pathname}`)
-  useRelireApresEnvoi()
   const garde = memoire.compte === compte ? memoire.donnees : undefined
   const donnees = frais === undefined ? garde : frais
+  useRelireApresEnvoi(Boolean(donnees))
   useEffect(() => { if (frais !== undefined) memoire = { compte, donnees: frais } }, [compte, frais])
 
   // Une fois, à la première arrivée sur l'accueil ; jamais sur un lien précis.

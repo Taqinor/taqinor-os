@@ -243,6 +243,18 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
     )
   }
 
+  // Z24 A4-13 — aucune visite à son nom : la carte le dit, sans geste ni bouton vers une journée vide.
+  if (donnees.attente) {
+    return cadre(
+      <>
+        {forme !== 'paliers' && (
+          <div className="flex h-11 items-center gap-2"><h2 className={`${TITRE} flex-1 text-base font-semibold`}>Ma prise en main</h2>{croix}</div>
+        )}
+        <p className="m-0 mt-2 text-[13px] text-[color:var(--d)]">{donnees.attente}</p>
+      </>, forme === 'paliers' ? '' : `${CARTE} px-3.5 py-2`,
+    )
+  }
+
   if (replie) {
     return cadre(
       <>

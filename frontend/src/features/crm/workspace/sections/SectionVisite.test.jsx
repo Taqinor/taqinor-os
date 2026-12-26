@@ -92,6 +92,7 @@ describe('VISCAD5 SectionVisite', () => {
     crmApi.getLeadVisites.mockResolvedValue({ data: { visites: [] } })
     const { unmount } = render(<SectionVisite state={initState({ lead: { id: 1489, exemple: true }, mode: 'edit' })} {...base} />)
     const date = screen.getByLabelText('Visite prévue le')
+    expect(screen.getByText('Fiche d’exemple : rien n’est réellement planifié.')).toBeInTheDocument()
     expect(date).toHaveAttribute('data-aide', 'geste-planifier-visite')
     // La fenêtre de planification est refusée sur l'exemple : le bouton mène à la date.
     fireEvent.click(screen.getByRole('button', { name: /Planifier la visite technique/ }))

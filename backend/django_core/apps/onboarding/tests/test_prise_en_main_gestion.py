@@ -7,6 +7,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from apps.crm.models import Lead
 from apps.crm.services import creer_exemple
 from apps.notifications.models import Notification
 from apps.onboarding import preuves_prise_en_main as preuves
@@ -24,8 +25,11 @@ from apps.onboarding.tests.test_prise_en_main_preuves import (
     gestes_du_contrat,
 )
 from apps.roles.permissions_registre import (
-    COMMERCIAL_RESP_PERMISSIONS, TECHNICIEN_RESP_PERMISSIONS,
+    COMMERCIAL_RESP_PERMISSIONS, COMMERCIAL_TERRAIN_PERMISSIONS,
+    TECHNICIEN_RESP_PERMISSIONS,
 )
+from apps.visites.models import VisiteTerrain
+from apps.visites.prise_en_main import GESTES as GESTES_DES_VISITES
 from core.models import ModuleToggle
 
 DROITS_DIRECTEUR = ['users_gerer', 'users_voir', 'roles_gerer']
@@ -50,8 +54,9 @@ class SocleGestion(ApiTestCase):
         cible = cible or self.employe
         return self.appeler(f'employes/{cible.pk}/{action}', corps, user=user)
 
-    def repondre(self, decision, user, **corps):
-        return self.agir('validation', {'decision': decision, **corps}, user)
+    def repondre(self, decision, user, cible=None, **corps):
+        return self.agir(
+            'validation', {'decision': decision, **corps}, user, cible)
 
     def tout_regler(self, sauf=()):
         for geste in self.gestes.values():
@@ -796,3 +801,49 @@ class MatriceDesDroitsTests(SocleGestion):
         self.assertEqual(reponse.status_code, 200, reponse.content)
         self.assertTrue(reponse.json()['peut_ecrire'])
         self.assertEqual(self.relu().mot, 'Bienvenue')
+
+
+class TerrainSansVisiteTests(SocleGestion):
+    """Z24 A4-13 — sans visite attribuée, rien n'est offert au terrain."""
+
+    PHRASE = 'Ces gestes se feront à votre première vraie visite.'
+
+    def setUp(self):
+        super().setUp()
+        self.gestes.update({g.cle: g for g in GESTES_DES_VISITES})
+        self.terrain = self.creer_compte(
+            'imane', self.societe, role='Commercial terrain',
+            droits=COMMERCIAL_TERRAIN_PERMISSIONS)
+        self.accorder(self.terrain, referent=self.referent)
+
+    def moi(self):
+        return self.appeler('moi', user=self.terrain).json()
+
+    def gestes_servis(self):
+        return {g['cle']: g['etat']
+                for p in self.moi()['paliers'] for g in p['gestes']}
+
+    def attribuer_une_visite(self):
+        lead = Lead.objects.create(company=self.societe, nom='Bennis')
+        VisiteTerrain.objects.create(
+            company=self.societe, lead=lead, commercial=self.terrain)
+
+    def test_sans_visite_la_carte_le_dit_et_le_referent_valide(self):
+        self.assertEqual(self.gestes_servis(), {})
+        self.assertEqual(self.moi()['attente'], self.PHRASE)
+        reponse = self.repondre(
+            'vu_faire', self.referent, cible=self.terrain)
+        self.assertEqual(reponse.status_code, 200, reponse.content)
+        self.assertIsNotNone(self.moi()['pret'])
+        self.attribuer_une_visite()
+        self.assertEqual(self.gestes_servis(), {
+            'planifier_visite': 'nouveau', 'terminer_visite': 'nouveau'})
+
+    def test_avec_une_visite_les_gestes_sont_offerts(self):
+        self.attribuer_une_visite()
+        self.assertEqual(self.gestes_servis(), {
+            'planifier_visite': 'a_faire', 'terminer_visite': 'a_faire'})
+        self.assertIsNone(self.moi()['attente'])
+        reponse = self.repondre(
+            'vu_faire', self.referent, cible=self.terrain)
+        self.assertEqual(reponse.status_code, 400, reponse.content)
