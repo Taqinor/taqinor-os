@@ -1,7 +1,7 @@
 /* PEM44 — la carte « Prise en main » du nouvel employé (maquette `DirNouvelEmploye`).
    Le serveur garde le dernier mot : il refuse en clair un référent ou un geste qui ne va pas. */
 import { Interrupteur } from '../../features/onboarding/priseEnMain/directeur'
-import { CARTE, CHAMP, TITRE } from '../../features/onboarding/priseEnMain/outils'
+import { CARTE, CHAMP, TITRE, de } from '../../features/onboarding/priseEnMain/outils'
 
 const PROFILS = [
   ['debute', 'Débute dans le métier', 'Tous les gestes, pas à pas'],
@@ -52,7 +52,7 @@ export default function BlocAccordPriseEnMain({ gestes, corps, changer, role, us
                 <option value="">Choisir un référent…</option>
                 {referents.map((u) => <option key={u.id} value={u.id}>{u.nom}{u.role && ` (${u.role})`}</option>)}
               </select>
-              {choisi && <span className="mt-1 block text-xs font-normal">C’est {choisi.nom} qui dira quand {username || 'l’employé'} est prêt.</span>}
+              {choisi && <span className="mt-1 block text-xs font-normal">C’est {choisi.nom} qui dira quand la prise en main {de(username || 'l’employé')} est terminée.</span>}
             </label>
           </div>
           <p className="m-0 text-sm font-semibold">{compter(gestes.length)}, tirés de ce que le rôle {role.nom} a le droit de faire</p>

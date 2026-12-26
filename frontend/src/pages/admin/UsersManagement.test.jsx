@@ -498,7 +498,7 @@ describe('UsersManagement — accorder la prise en main à la création (PEM44)'
     await ouvrir(user, 'Commercial')
     await accorder(user)
     expect(screen.getByText('11 gestes, tirés de ce que le rôle Commercial a le droit de faire')).toBeInTheDocument()
-    expect(screen.getByText('C’est Salma Idrissi qui dira quand yasmine est prêt.')).toBeInTheDocument()
+    expect(screen.getByText('C’est Salma Idrissi qui dira quand la prise en main de yasmine est terminée.')).toBeInTheDocument()
     // D-03 — la liste est celle du serveur, pour ce rôle, avec le rôle à côté du nom.
     expect(apiMock.get).toHaveBeenCalledWith('/onboarding/prise-en-main/referents/',
       { params: { role: 4 }, suppressErrorToast: true })

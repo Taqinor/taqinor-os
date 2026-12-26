@@ -139,6 +139,18 @@ describe('Prises en main — Directeur', () => {
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(/^La prise en main de Nour Haddad$/)
   })
 
+  it('D-07 — la fiche attend la validation sans accord de genre', async () => {
+    const yasmine = { ...anas, employe: { ...anas.employe, nom: 'Yasmine El Fassi' }, pret: null }
+    lireSuivi.mockResolvedValue({ ...suivi, employes: [yasmine] })
+    const { container, unmount } = monter('/prises-en-main/31')
+    expect(await screen.findByRole('heading', { name: /dira quand la prise en main de Yasmine est terminée$/ })).toBeInTheDocument()
+    expect(container.textContent).not.toMatch(/prête?\b/i)
+    unmount()
+    lireSuivi.mockResolvedValue({ ...suivi, employes: [{ ...yasmine, pret: { le: '2027-01-05T10:00:00+01:00', par: 'Reda Kasri', valide_soi_meme: false } }] })
+    monter('/prises-en-main/31')
+    expect(await screen.findByRole('heading', { name: 'La prise en main de Yasmine est terminée' })).toBeInTheDocument()
+  })
+
   it('interrupteur éteint (404) : rien n’est montré', async () => {
     lireSuivi.mockRejectedValue({ response: { status: 404 } })
     monter()

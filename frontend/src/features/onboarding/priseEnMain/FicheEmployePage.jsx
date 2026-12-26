@@ -180,12 +180,12 @@ export default function FicheEmployePage() {
           <section className={`${CARTE} mt-auto flex flex-col gap-2 p-5`}>
             {fiche.pret ? (
               <>
-                <h2 className={`${TITRE} text-base`}>{nom} est prêt</h2>
+                <h2 className={`${TITRE} text-base`}>La prise en main {de(nom)} est terminée</h2>
                 <p className="m-0 text-[13px]">{fiche.pret.valide_soi_meme ? 'Validé sans le référent' : 'Vu faire'} par {fiche.pret.par}{fiche.pret.le && `, ${jour(fiche.pret.le)}`}</p>
               </>
             ) : (
               <>
-                <h2 className={`${TITRE} text-base`}>{referent ? `${prenom(referent.nom)} dira quand ${nom} est prêt` : 'Aucun référent nommé'}</h2>
+                <h2 className={`${TITRE} text-base`}>{referent ? `${prenom(referent.nom)} dira quand la prise en main ${de(nom)} est terminée` : 'Aucun référent nommé'}</h2>
                 {fiche.validation_raison && <p className="m-0 text-[13px] text-[color:var(--d)]">{fiche.validation_raison}</p>}
                 {fiche.reponse_referent?.reponse === 'pas_encore' && <p className="m-0 text-[13px] font-semibold">Réponse : pas encore, {jour(fiche.reponse_referent.le)}</p>}
                 {referent && referent.id === moi && (
