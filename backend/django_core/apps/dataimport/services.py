@@ -903,24 +903,33 @@ def _match_client(company, f, ext_id, external_system):
     return existing
 
 
+def _homonyme_actif(company, nom):
+    """Les produits ACTIFS de même nom, sans casse ni espaces autour."""
+    from django.db.models.functions import Trim
+
+    from apps.stock.models import Produit
+    return Produit.objects.annotate(nom_net=Trim('nom')).filter(
+        company=company, is_archived=False, nom_net__iexact=str(nom).strip())
+
+
 def _doublon_produit(company, f):
+    """La fiche que la ligne doublerait. Un même nom ne compte que si la
+    référence manque d'un côté : deux références différentes font deux
+    articles. Le catalogue réel n'est jamais écrasé par un import."""
     from django.db.models import Q
 
     from apps.stock.models import Produit
+    sans_reference = Q(sku__isnull=True) | Q(sku='')
     if f.get('sku'):
         # ASTK297 — archivé par une annulation d'import : le commit le reprend.
         from apps.stock.services_import import article_annule
         doublon = Produit.objects.filter(company=company, sku=f['sku']).first()
-        return None if doublon and doublon.is_archived and article_annule(company, f) else doublon
-    # Ligne SANS SKU : depuis ``stock.0135``, (company, nom) est UNIQUE pour
-    # les produits ACTIFS sans SKU. Un homonyme doit donc être IGNORÉ comme
-    # doublon (le catalogue réel n'est jamais écrasé par un import — même
-    # doctrine que le doublon par SKU) plutôt que de faire échouer l'import
-    # entier sur une ``IntegrityError``.
+        if doublon:
+            return None if doublon.is_archived and article_annule(company, f) else doublon
+        return _homonyme_actif(company, f['nom']).filter(
+            sans_reference).first() if f.get('nom') else None
     if f.get('nom'):
-        return Produit.objects.filter(
-            company=company, nom=f['nom'], is_archived=False).filter(
-            Q(sku__isnull=True) | Q(sku='')).first()
+        return _homonyme_actif(company, f['nom']).first()
     return None
 
 
@@ -928,7 +937,7 @@ def _raison_doublon_produit(f, doublon):
     """Motif d'ignorance affiché : dit VRAI sur la clé qui a matché."""
     if doublon.is_archived:
         return 'doublon (SKU existe, article archivé)'
-    return ('doublon (SKU existe)' if f.get('sku')
+    return ('doublon (SKU existe)' if f.get('sku') and doublon.sku == f['sku']
             else 'doublon (nom existe)')
 
 
