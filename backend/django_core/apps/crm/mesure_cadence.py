@@ -35,7 +35,7 @@ import datetime
 import logging
 import re
 
-from .exemple_ouverture import lead_ouvert
+from core.exemple_ouverture import lead_ouvert
 
 logger = logging.getLogger(__name__)
 

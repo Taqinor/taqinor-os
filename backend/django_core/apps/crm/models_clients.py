@@ -27,7 +27,7 @@ from core.models import TenantModel
 from .models import (
     Lead, _default_deal_expiry, _default_salle_vente_expiry,
     _default_salle_vente_token)
-from .exemple_ouverture import sans_exemple
+from core.exemple_ouverture import sans_exemple
 from .stages import STAGE_CHOICES
 import logging
 

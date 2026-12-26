@@ -6,7 +6,7 @@ inter-apps). N'importe jamais `.selectors` au niveau module.
 """
 import datetime
 
-from .exemple_ouverture import lead_ouvert
+from core.exemple_ouverture import lead_ouvert
 from .portee_selectors import (
     portee_leads, leads_visibles,
 )

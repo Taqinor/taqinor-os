@@ -9,7 +9,7 @@ from core.champs_plateforme import RechercheFTSMixin, VerrouOptimisteMixin, inde
 from core.models import SoftDeleteManager, SoftDeleteModel, TenantModel
 
 from .stages import STAGE_CHOICES, NEW
-from .exemple_ouverture import sans_exemple
+from core.exemple_ouverture import sans_exemple
 from .categories_commerciales import (CategorieCommerciale, EquipementsHorsHoraires,
                                       REPONSES_CATEGORIE_CLES)
 from .models_lead_pompage import LeadPompageMixin, valider_mois_irrigation

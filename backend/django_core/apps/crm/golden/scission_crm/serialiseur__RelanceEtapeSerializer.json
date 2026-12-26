@@ -281,6 +281,12 @@
    "nom": "lead_visite_prevue_ou_faite",
    "read_only": true,
    "required": false
+  },
+  {
+   "classe": "BooleanField",
+   "nom": "exemple",
+   "read_only": true,
+   "required": false
   }
  ]
 }

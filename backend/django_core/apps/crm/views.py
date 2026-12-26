@@ -28,7 +28,7 @@ from .serializers import (
     CanalSerializer, _tag_en_usage, _motif_en_usage, SiteProfileSerializer,
     WebsiteLeadPayloadSerializer, SavedViewSerializer,
 )
-from .exemple_ouverture import lead_ouvert
+from core.exemple_ouverture import lead_ouvert
 from .exemple_prise_en_main import (
     GESTE_REFUSE, OuvreMonExemple, refuser_champs_figes)
 from .actions_crud import READ_ACTIONS, WRITE_ACTIONS, _PorteeEnfantsMixin

@@ -15,7 +15,7 @@ from django.http import Http404
 
 from core.conflit_etat import ConflitEtat
 
-from .exemple_ouverture import fermee, ouvrir
+from core.exemple_ouverture import fermee, ouvrir
 
 NOM = 'Exemple (votre fiche d’essai)'
 LIBELLE_ETAPE = 'Exemple : premier appel d’essai'
@@ -162,13 +162,19 @@ def creer_exemple(user):
 def retirer_exemple(user):
     """Efface la fiche d'exemple de ``user`` et rien d'autre : visée par son
     marqueur, sa société ET son propriétaire, jamais par son nom."""
+    from apps.ventes.services import exemple_devis
+
     from .models import Client, Lead
 
     with transaction.atomic():
         miens = Lead.all_objects.select_for_update().filter(
             exemple=True, company_id=user.company_id, owner_id=user.pk)
-        clients = [c for _pk, c in miens.values_list('pk', 'client_id') if c]
-        nombre = miens.count()
+        fiches = list(miens.values_list('pk', 'client_id'))
+        clients = [c for _pk, c in fiches if c]
+        nombre = len(fiches)
+        # PEM23 — d'abord ses devis d'essai : ils retiendraient le client.
+        exemple_devis.retirer_devis_exemple(
+            company_id=user.company_id, lead_ids=[pk for pk, _c in fiches])
         miens.delete()
         Client.all_objects.filter(
             pk__in=clients, exemple=True, company_id=user.company_id).delete()

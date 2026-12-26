@@ -1,7 +1,7 @@
 """PEM21 — quelle fiche d'exemple la requête en cours a ouverte.
 
-Lu par ``models.py`` : n'importe rien des apps, sinon les modèles du CRM
-tireraient ceux des autres domaines.
+Lu par les gestionnaires des modèles de ``crm`` et de ``ventes`` : dans
+``core``, sinon chacun de ces modèles tirerait ceux de l'autre domaine.
 """
 from contextlib import contextmanager
 from contextvars import ContextVar

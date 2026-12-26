@@ -55,6 +55,12 @@
    "required": false
   },
   {
+   "classe": "BooleenStrict",
+   "nom": "exemple",
+   "read_only": true,
+   "required": false
+  },
+  {
    "classe": "ChaineStricte",
    "nom": "nom",
    "read_only": false,

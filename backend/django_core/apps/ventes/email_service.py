@@ -345,7 +345,9 @@ def send_document_email(document, *, to_email=None, sujet=None, corps=None,
     (AMSG28, motif ``EMAIL_NON_OPERATIONNEL``).
     Templates FR par défaut. Renvoie l'EmailLog créé.
     """
+    from .exemple_devis import refuser_exemple
     from .models import Devis, Facture
+    refuser_exemple(document)  # PEM23
     client = getattr(document, 'client', None)
     dest = (to_email or (getattr(client, 'email', '') or '')).strip()
     reference = getattr(document, 'reference', '') or ''

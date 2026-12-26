@@ -28,7 +28,7 @@ from . import schema_docs as sd
 from .cadence_selectors import STATUTS_SUIVI
 from .cadence_temps import instant_utc
 from .controle_suivi import SEGMENTS_ADMIS
-from .exemple_ouverture import lead_ouvert
+from core.exemple_ouverture import lead_ouvert
 from .exemple_prise_en_main import OuvreMonExemple
 from .params_requete import CorpsTexteMixin, corps_objet, entier_param, texte_verifie, verifier_corps_texte
 from .cadence_reponses import CANAUX_RECONTACT_API, CLES_MESSAGE_REPONSE, REPONSES_TOUCHE, TYPES_PIECE_RECUE

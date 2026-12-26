@@ -187,6 +187,8 @@ raison_blocage_annulation_acceptation = (
     _cycle_vie.raison_blocage_annulation_acceptation)
 from apps.ventes.domain import suppression_client  # noqa: E402,F401 — passe-outre : suppression d'un client (crm)
 # VNT50 — liens de partage et courriel fournisseur dans ``domain/partage.py``.
+from apps.ventes import exemple_devis  # noqa: E402,F401 — PEM23 : retrait des devis d'essai (crm)
+
 from apps.ventes.domain import partage as _partage  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
 share_link_for_bcf = _partage.share_link_for_bcf
 INSTALLATION_SHARE_UTM_CAMPAIGN = _partage.INSTALLATION_SHARE_UTM_CAMPAIGN
