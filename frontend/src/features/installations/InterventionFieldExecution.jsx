@@ -1687,7 +1687,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
         : !safety && securiteEnPanne ? 'Photo possible une fois les consignes lues.' : null
 
   if (detail) {
-    return <DetailSurLeToit intervention={stop} onChanged={recharger} ongletInitial={detail} onRetour={fermerDetail} />
+    return <DetailSurLeToit intervention={stop} onChanged={recharger} key={detail} ongletInitial={detail} onRetour={fermerDetail} />
   }
   return (
     <div className="chantiers-v2 ch-toit">

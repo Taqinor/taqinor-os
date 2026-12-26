@@ -60,31 +60,41 @@ export async function rejouerOuvertures(envoyer) {
   }
 }
 
-// Le geste que prouve chaque saisie de la file du chantier.
-const OP_DU_GESTE = {
-  cocher_materiel: 'intervention.confirmer_charge', // une case cochée ne fait pas le geste
-  pointer_arrivee: 'intervention.checkin',
-  signer_securite: 'intervention.signer_safety',
-  prendre_photos: 'intervention.photo',
-  scanner_series: 'intervention.serial',
-  noter_consommation: 'intervention.consommation_ligne',
-  signaler_reserve: 'intervention.reserve',
-  signer_fin_journee: 'intervention.signer_client',
-  cloturer_chantier: 'intervention.terminer',
+// Les saisies de la file du chantier qui prouvent chaque geste : toutes, sur une même intervention.
+// La consommation n'y est pas : le serveur ne l'accorde qu'une fois validée, et valider demande du réseau.
+const OPS_DU_GESTE = {
+  cocher_materiel: ['intervention.confirmer_charge'], // une case cochée ne fait pas le geste
+  pointer_arrivee: ['intervention.checkin'],
+  signer_securite: ['intervention.signer_safety'],
+  prendre_photos: ['intervention.photo'],
+  scanner_series: ['intervention.serial'],
+  signaler_reserve: ['intervention.reserve'],
+  signer_fin_journee: ['intervention.retour', 'intervention.signer_client'],
+  cloturer_chantier: ['intervention.terminer'],
+}
+
+const saisiesDe = (cle, ops) => {
+  const [premier, ...autres] = OPS_DU_GESTE[cle] ?? []
+  const meme = (a, b) => a.payload?.intervention === b.payload?.intervention
+  return ops.filter((o) => o.op_type === premier).flatMap((o) => {
+    const lot = [o, ...autres.map((t) => ops.find((x) => x.op_type === t && meme(x, o)))]
+    return lot.every(Boolean) ? lot : []
+  })
 }
 
 /* Les gestes pas encore cochés portent `attente` (à envoyer) ou `refus` (à refaire) ; `etat` et les
-   comptes restent ceux du serveur. */
+   comptes restent ceux du serveur. Une ouverture gardée n'en marque qu'un : un geste « ouvrir_… »,
+   prouvé par elle (tout « Le faire maintenant » signale la sienne, ce qui ne fait pas le geste). */
 export function marquer(donnees, { ops = [], ouvertures = [] } = {}) {
   if (!donnees) return donnees
   const marque = (g) => {
     if (g.etat !== 'a_faire' && g.etat !== 'nouveau') return g
     const motifs = [
-      ...ops.filter((o) => o.op_type === OP_DU_GESTE[g.cle]).map((o) => o.serverError),
-      ...ouvertures.filter((o) => o.cle === g.cle).map((o) => o.refus),
+      ...saisiesDe(g.cle, ops).map((o) => o.serverError),
+      ...ouvertures.filter((o) => o.cle === g.cle && g.cle.startsWith('ouvrir_')).map((o) => o.refus),
     ]
     if (!motifs.length) return g
-    return motifs.some((m) => !m) ? { ...g, attente: true } : { ...g, refus: motifs.at(-1) }
+    return motifs.some((m) => !m) ? { ...g, attente: true } : { ...g, refus: motifs.find(Boolean) }
   }
   return { ...donnees, paliers: donnees.paliers.map((p) => ({ ...p, gestes: p.gestes.map(marque) })) }
 }

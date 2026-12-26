@@ -16,6 +16,7 @@ import { dateHeureMaroc } from '../../lib/format'
 import { withOfflineFallback, FIELD_OPS } from './offline/fieldOutbox'
 import SignaturePad from './SignaturePad'
 import { ecritureOuverte } from './ecritures'
+import { useGesteGarde, useSaisiesEnAttente } from './terrain/saisiesEnAttente'
 
 const QUEUED_MSG = 'Hors ligne — signature enregistrée, synchro au retour du réseau.'
 
@@ -30,7 +31,14 @@ export function SignatureClientPanel({ intervention, onChanged }) {
   const dejaSignee = !!intervention.signe_le
   // Sans le droit de faire signer, la signature déjà prise reste lisible.
   const peutSigner = ecritureOuverte(intervention, 'signer_client')
-  const showPad = peutSigner && (!dejaSignee || resign)
+  // Une signature prise sans réseau attend dans la file : elle se lit ici, pas de cadre vide.
+  const { ops } = useSaisiesEnAttente()
+  const garde = useGesteGarde(intervention, ops, FIELD_OPS.SIGNER_CLIENT, id)
+  const gardee = garde.aEnvoyer ? ops.findLast((o) => o.op_type === FIELD_OPS.SIGNER_CLIENT && !o.serverError
+    && String(o.payload?.intervention) === String(id))?.payload : null
+  const prise = dejaSignee || garde.fait
+  const showPad = peutSigner && (!prise || resign)
+  const trace = gardee?.signature_client ?? (dejaSignee ? intervention.signature_client : null)
 
   const enregistrer = async () => {
     if (!sig) { toast.error('Faites signer le client avant d’enregistrer.'); return }
@@ -57,7 +65,14 @@ export function SignatureClientPanel({ intervention, onChanged }) {
 
   return (
     <div className="flex flex-col gap-3 py-2 text-sm">
-      {dejaSignee && (
+      {garde.fait && (
+        <p role="status" className="rounded border border-border p-2 font-semibold">
+          {gardee ? `Signature de ${gardee.signataire_nom || 'votre client'} gardée sur le téléphone, à envoyer au retour du réseau.`
+            : 'Signature envoyée.'}
+        </p>
+      )}
+
+      {dejaSignee && !garde.fait && (
         <div className="flex items-center gap-2 rounded border border-success/30 bg-success/5 p-2 text-success">
           <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
           <span>
@@ -68,17 +83,16 @@ export function SignatureClientPanel({ intervention, onChanged }) {
       )}
 
       {/* Aperçu de la signature déjà enregistrée (data-URL PNG). */}
-      {dejaSignee && !resign && typeof intervention.signature_client === 'string'
-        && intervention.signature_client.startsWith('data:image') && (
-        <img src={intervention.signature_client} alt="Signature du client"
+      {!resign && typeof trace === 'string' && trace.startsWith('data:image') && (
+        <img src={trace} alt="Signature du client"
           className="max-h-32 w-full rounded border border-border bg-white object-contain" />
       )}
 
-      {!dejaSignee && !peutSigner && (
+      {!prise && !peutSigner && (
         <p className="text-muted-foreground">Le client n’a pas encore signé.</p>
       )}
 
-      {peutSigner && dejaSignee && !resign && (
+      {peutSigner && prise && !resign && (
         <Button size="sm" variant="outline" onClick={() => setResign(true)}>
           <PenLine className="size-4" aria-hidden="true" /> Re-signer
         </Button>

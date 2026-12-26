@@ -129,7 +129,13 @@ export function arretAvecSaisies(stop, { ops, photos }) {
     ...la,
     ...(ck && { checklist: { ...ck, faits: Math.min(ck.total, Math.max(0, ck.faits + ecart)) } }),
     ...(series && { series: { ...series, faits: series.faits + enSeries } }),
-    ...(bilan?.photos != null && { bilan_du_jour: { ...bilan, photos: bilan.photos + enPhotos } }),
+    ...(bilan && { bilan_du_jour: {
+      ...bilan,
+      ...(bilan.photos != null && { photos: bilan.photos + enPhotos }),
+      // C09 — le relevé gardé sur le téléphone compte, et se dit « à envoyer ».
+      ...(bilan.series_total != null && { series_total: bilan.series_total + enSeries, series_en_file: enSeries }),
+      ...(bilan.series_jour != null && { series_jour: bilan.series_jour + enSeries }),
+    } }),
   }
 }
 

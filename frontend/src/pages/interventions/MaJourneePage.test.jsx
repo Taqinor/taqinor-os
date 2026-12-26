@@ -1641,6 +1641,34 @@ describe('MaJourneePage (PEM29 — prise en main)', () => {
     expect(await screen.findByRole('dialog', { name: 'Matériel à charger' })).toBeInTheDocument()
   })
 
+  // Z8-2 — un geste demandé depuis un autre écran : Ma journée trouve son lieu, ou le dit.
+  const Ou = () => <output data-testid="ou">{useLocation().pathname + useLocation().search}</output>
+  const arriverPour = (cle) => render(
+    <MemoryRouter initialEntries={[{ pathname: '/ma-journee', state: { viser: { cle, titre: `geste ${cle}`, ancre: `ancre-${cle}` } } }]}>
+      <Routes><Route path="/ma-journee" element={<><MaJourneePage /><Ou /></>} /><Route path="*" element={<Ou />} /></Routes>
+    </MemoryRouter>)
+
+  it('geste du chantier demandé : le chantier du jour s’ouvre sur sa partie (C02)', async () => {
+    arriverPour('signaler_reserve')
+    await waitFor(() => expect(screen.getByTestId('ou').textContent)
+      .toMatch(/^\/ma-journee\/sur-le-toit\/\d+\?detail=reserves$/))
+  })
+
+  it('matériel demandé : la préparation s’ouvre ici', async () => {
+    materiel()
+    arriverPour('cocher_materiel')
+    expect(await screen.findByRole('dialog', { name: 'Matériel à charger' })).toBeInTheDocument()
+  })
+
+  it('aucun chantier aujourd’hui : l’écran le dit et donne la suite, sans bouger', async () => {
+    const { data } = reponseContrat('installations', 'ma_tournee_journee')
+    installationsApi.getMaTournee.mockResolvedValue({ data: { ...data, stops: [] } })
+    arriverPour('prendre_photos')
+    expect(await screen.findByText(/Aucun chantier dans votre journée aujourd’hui : « geste prendre_photos » se fera sur votre prochain chantier/))
+      .toBeInTheDocument()
+    expect(screen.getByTestId('ou').textContent).toBe('/ma-journee')
+  })
+
   it('sans geste de matériel à faire : la liste du chantier garde sa forme', async () => {
     lecture.mockImplementation((url, config) => (url === MOI
       ? Promise.resolve({ data: { accorde: false } }) : vraiGet(url, config)))

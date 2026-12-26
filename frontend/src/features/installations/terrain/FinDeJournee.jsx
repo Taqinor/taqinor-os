@@ -516,6 +516,8 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
   const ckJour = b.checklist_jour
   const toutDuJour = ckJour?.faits > 0 && ckJour.faits === vu.checklist?.faits
   const motSeries = b.series_total != null && b.series_total <= 1 ? 'série relevée' : 'séries relevées'
+  const aEnvoyer = !b.series_en_file ? ''
+    : b.series_en_file === b.series_total ? ', à envoyer' : `, dont ${b.series_en_file} à envoyer`
   const jour = date ? new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(`${date}T12:00:00`)) : null
   const retourLe = heure(stop.retour_depot_le)
   // C8 (rejeu) — le statut « Terminée » est un SECOND enregistrement, que le
@@ -721,8 +723,8 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
             <Ligne fait={b.series_total > 0 && stop.series?.total != null}
               vide={b.series_total > 0 ? 'total à renseigner' : 'aucune série relevée'}>
               {stop.series?.total != null
-                ? <>Au total : <strong>{b.series_total ?? A_RENSEIGNER}</strong> {motSeries} sur <strong>{stop.series.total}</strong></>
-                : <><strong>{b.series_total ?? A_RENSEIGNER}</strong> {motSeries} · total <strong>{A_RENSEIGNER}</strong></>}
+                ? <>Au total : <strong>{b.series_total ?? A_RENSEIGNER}</strong> {motSeries} sur <strong>{stop.series.total}</strong>{aEnvoyer}</>
+                : <><strong>{b.series_total ?? A_RENSEIGNER}</strong> {motSeries}{aEnvoyer} · total <strong>{A_RENSEIGNER}</strong></>}
             </Ligne>
             {b.chantier_nettoye != null && (nettoye || ecritureOuverte(stop, 'ajouter_photo')) && (
               <Ligne fait={nettoye}>

@@ -25,6 +25,23 @@ const abonner = (rappel) => { abonnes.add(rappel); return () => abonnes.delete(r
 export function recouvrirEcran(oui) { recouvert = oui; abonnes.forEach((r) => r()) }
 export const useActionDoree = (dore = OR) => (useSyncExternalStore(abonner, () => recouvert) ? RECOUVERT : dore)
 
+// Où vit chaque geste du technicien : la partie du chantier à ouvrir, ou la fin de journée. Leur
+// `chemin` servi est « Ma journée » : c'est elle qui trouve le chantier du jour.
+export const LIEUX = {
+  cocher_materiel: { partie: 'prep' },
+  pointer_arrivee: { partie: 'trajet' },
+  signer_securite: { partie: 'safety' },
+  prendre_photos: { partie: 'photos' },
+  remplir_fiche: { partie: 'fiche' },
+  scanner_series: { partie: 'serials' },
+  noter_consommation: { partie: 'conso' },
+  signaler_reserve: { partie: 'reserves' },
+  signer_fin_journee: { fin: true },
+  cloturer_chantier: { fin: true },
+}
+export const adresseDe = (cle, id) => (LIEUX[cle].fin
+  ? `/ma-journee/fin-de-journee/${id}` : `/ma-journee/sur-le-toit/${id}?detail=${LIEUX[cle].partie}`)
+
 export const aFaire = (g) => g.etat === 'a_faire' || g.etat === 'nouveau'
 /* C-17, K21 — le SEUL décompte de la prise en main : un « savait déjà » n'est
    ni fait ni à faire. `gestes` : ceux d'un palier, ou de plusieurs. */

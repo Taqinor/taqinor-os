@@ -59,3 +59,25 @@ test('l’ouverture faite sans réseau part au retour, ou revient à refaire', a
   const d = marquer(technicien('ouvrir_ma_journee'), { ouvertures: await ouverturesGardees() })
   assert.equal(geste(d, 'ouvrir_ma_journee').refus, 'Geste inconnu')
 })
+
+// Tour 2 (C06) — « Fait, à envoyer » seulement quand le fait réel attend dans la file.
+test('un volet ouvert puis fermé sans confirmer ne fait aucun geste', async () => {
+  await effacer()
+  for (const cle of ['cocher_materiel', 'pointer_arrivee', 'signaler_reserve', 'noter_appel']) {
+    await signalerOuGarder(coupe, cle) // « Le faire maintenant » sans réseau
+    const d = marquer(technicien(cle), { ouvertures: await ouverturesGardees() })
+    assert.equal(geste(d, cle).attente, undefined, cle)
+  }
+  await effacer()
+})
+
+test('jumeaux : une moitié de fin de journée ou une consommation non validée ne font rien', () => {
+  const marque = (cle, ...ops) => geste(marquer(technicien(cle), { ops }), cle).attente
+  const de = (op_type, intervention = 7) => ({ op_type, payload: { intervention } })
+  assert.equal(marque('signer_fin_journee', de('intervention.signer_client')), undefined)
+  assert.equal(marque('signer_fin_journee', de('intervention.retour')), undefined)
+  assert.equal(marque('signer_fin_journee', de('intervention.signer_client'), de('intervention.retour', 8)), undefined)
+  assert.equal(marque('signer_fin_journee', de('intervention.signer_client'), de('intervention.retour')), true)
+  // Le serveur n'accorde le geste qu'à la consommation validée, et valider demande du réseau.
+  assert.equal(marque('noter_consommation', de('intervention.consommation_ligne')), undefined)
+})
