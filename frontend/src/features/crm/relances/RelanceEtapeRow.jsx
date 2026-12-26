@@ -1034,6 +1034,7 @@ export default function RelanceEtapeRow({
         <Badge tone={CADENCE_TONE[etape.cadence] ?? 'neutral'} data-testid="badge-famille">
           {type.famille}
         </Badge>
+        {etape.exemple && <Badge tone="outline" className="border-dashed">Exemple</Badge>}
         {/* COCKPIT-CONTRÔLE F3 — une TÂCHE (préparer le devis, décider la suite,
             planifier la visite…) se dit : elle se traite dès maintenant, quelle
             que soit sa date, et ne se saute jamais. `estTache(type)` lit la table. */}

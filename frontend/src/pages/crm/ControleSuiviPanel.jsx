@@ -293,8 +293,11 @@ function ListeDuJour({
   // ni due ni manquée. Elle n'a pas de ligne ici — la liste compte alors autant de
   // lignes que le `du` de la case — mais une phrase discrète dit combien ont été
   // mises de côté (les lignes écartées, comme « total − lignes » ailleurs).
-  const lignes = resultat.lignes.filter((etape) => etape.statut !== 'annulee')
-  const annulees = resultat.lignes.length - lignes.length
+  // La fiche d'exemple du demandeur (`exemple`) n'entre ni dans les lignes ni
+  // dans ce compte : la case du jour ne la compte pas.
+  const reelles = resultat.lignes.filter((etape) => !etape.exemple)
+  const lignes = reelles.filter((etape) => etape.statut !== 'annulee')
+  const annulees = reelles.length - lignes.length
   return (
     <div
       id={id} role="region" aria-label={`Étapes du ${jourLong(date)}`}

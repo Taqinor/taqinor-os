@@ -464,17 +464,17 @@ class RelanceEtapeViewSet(OuvreMonExemple, CorpsTexteMixin, TenantMixin, mixins.
         owner = entier_ou_400(
             request.query_params.get('owner'), 'owner', mini=1)
 
+        filtres = {'date_debut': date_debut, 'date_fin': date_fin,
+                   'owner': owner, 'statut': statut or None}
         etapes, resume = relance_etapes_periode(
-            request.user.company, request.user,
-            date_debut=date_debut, date_fin=date_fin,
-            owner=owner, statut=statut or None)
+            request.user.company, request.user, **filtres)
         lignes = self.get_serializer(etapes, many=True).data
         return Response({
             'count': len(lignes),
             'date_debut': date_debut.isoformat(),
             'date_fin': date_fin.isoformat(),
             'resume': resume,
-            'results': lignes,
+            'results': self.avec_exemple(lignes, **filtres),
         })
 
     @extend_schema(parameters=[sd.P_LEAD_REQ], responses=inline_serializer('CrmJournalRelance', {

@@ -615,6 +615,17 @@ describe('fusionnerLignes (SUIVI-RELOAD)', () => {
     expect(apres.resume).toEqual({ a_faire: 2, en_retard: 2, fait: 1, sautee: 0, annulee: 0 })
   })
 
+  it('la fiche d’exemple n’entre dans aucun compteur, ni avant ni après un geste', () => {
+    const exemple = ligne({ id: 9, lead: 3, due_date: '2026-09-10', exemple: true })
+    const resume = { a_faire: 1, en_retard: 1, fait: 0, sautee: 0, annulee: 0 }
+    const avant = donnees([exemple, ligne({ id: 1, lead: 7, due_date: '2026-09-10' })], resume)
+    const apres = fusionnerLignes(
+      avant, new Set([9]), [{ ...exemple, statut: 'fait', overdue: false }], BORNES, TODAY)
+    expect(apres.resume).toEqual(resume)
+    expect(apres.count).toBe(1)
+    expect(apres.results).toHaveLength(2)
+  })
+
   it('un compteur ne descend jamais sous zéro, et une liste absente est rendue telle quelle', () => {
     const avant = donnees(
       [ligne({ id: 1, lead: 7, due_date: '2026-09-10' })],
@@ -649,6 +660,10 @@ describe('RelancesSuiviPage (PEM28 — prise en main)', () => {
     expect(await screen.findByText('2 leads dans votre file, plus votre fiche d’exemple.')).toBeInTheDocument()
     const premier = screen.getAllByRole('heading', { level: 3 }).find((h) => !h.closest('aside'))
     expect(premier).toHaveTextContent('Exemple')
+    // La pastille « Exemple » est sur SA ligne, et sur elle seule.
+    const [exemple, ...vraies] = screen.getAllByTestId('relance-etape-row')
+    expect(within(exemple).getByText('Exemple', { exact: true })).toBeInTheDocument()
+    vraies.forEach((l) => expect(within(l).queryByText('Exemple', { exact: true })).toBeNull())
     expect(carte()).toBeInTheDocument()
     expect(lecture).toHaveBeenCalledWith(MOI, { suppressErrorToast: true })
   })
