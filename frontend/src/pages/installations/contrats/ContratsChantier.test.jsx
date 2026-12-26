@@ -376,15 +376,49 @@ describe('Onglet Contrats', () => {
     expect(documentsApiMock.marquerActeSigne.mock.calls.map((c) => c[1].version)).toEqual([3, 4])
   })
 
-  it('refus sans réponse (réseau) d’un geste : le message s’affiche, le dossier n’est pas relu', async () => {
+  it('expiration d’un geste : le dossier est relu, l’état réel s’affiche avec une phrase', async () => {
+    const emis = dossier()
+    const rang = emis.actes.findIndex((a) => a.titre === 'Réception des travaux')
+    emis.actes[rang] = { ...emis.actes[rang], statut: 'emis', emis_le: '2026-12-15T09:00:00Z', peut_emettre: false }
+    documentsApiMock.emettreActe.mockRejectedValue(Object.assign(new Error('timeout'), { code: 'ECONNABORTED' }))
+    const user = userEvent.setup()
+    monter()
+    await screen.findByText('Réception des travaux')
+    documentsApiMock.dossierContrats.mockResolvedValue({ data: emis })
+    await user.click(within(carte('Réception des travaux')).getByRole('button', { name: 'Émettre' }))
+    await user.click(await screen.findByRole('button', { name: 'Émettre l’acte' }))
+    const alerte = await within(carte('Réception des travaux')).findByRole('alert')
+    expect(alerte).toHaveTextContent('La réponse du serveur n’est pas arrivée. Le dossier a été relu')
+    expect(alerte).not.toHaveTextContent('Réessayez')
+    expect(within(carte('Réception des travaux')).queryByRole('button', { name: 'Émettre' })).toBeNull()
+  })
+
+  it('réponse perdue et dossier illisible : l’écran reste et le dit', async () => {
     documentsApiMock.emettreActe.mockRejectedValue(new Error('Network Error'))
     const user = userEvent.setup()
     monter()
     await screen.findByText('Réception des travaux')
+    documentsApiMock.dossierContrats.mockRejectedValue(new Error('Network Error'))
     await user.click(within(carte('Réception des travaux')).getByRole('button', { name: 'Émettre' }))
     await user.click(await screen.findByRole('button', { name: 'Émettre l’acte' }))
-    expect(await within(carte('Réception des travaux')).findByRole('alert')).toBeInTheDocument()
-    expect(documentsApiMock.dossierContrats).toHaveBeenCalledTimes(1)
+    expect(await within(carte('Réception des travaux')).findByRole('alert'))
+      .toHaveTextContent('le dossier n’a pas pu être relu')
+  })
+
+  it('réponse perdue dans un dialogue de signature : le dossier est relu derrière la fenêtre', async () => {
+    const d = dossier()
+    const acte = d.actes.find((a) => a.titre === 'Réception des travaux')
+    Object.assign(acte, { statut: 'emis', peut_signer: true, version: 3 })
+    documentsApiMock.dossierContrats.mockResolvedValue({ data: d })
+    documentsApiMock.marquerActeSigne.mockRejectedValue(new Error('Network Error'))
+    const user = userEvent.setup()
+    monter()
+    await screen.findByText('Réception des travaux')
+    await user.click(within(carte('Réception des travaux')).getByRole('button', { name: 'Signé sur papier' }))
+    await user.type(await screen.findByLabelText('Nom du signataire'), 'Client')
+    await user.click(screen.getByRole('button', { name: 'Marquer signé' }))
+    expect(await screen.findByText(/Le dossier a été relu/)).toBeInTheDocument()
+    expect(documentsApiMock.dossierContrats).toHaveBeenCalledTimes(2)
   })
 
   // ACTR74 — la fiche garde l'onglet monté quand on passe d'un chantier à l'autre.
