@@ -26,7 +26,7 @@ vi.mock('../../../api/installationsApi', () => ({
   },
 }))
 vi.mock('../offline/fieldOutbox', () => ({
-  FIELD_OPS: { RETOUR: 'intervention.retour' },
+  FIELD_OPS: { RETOUR: 'intervention.retour', SERIAL: 'intervention.serial' },
   BINARY_OPS: { PHOTO_INTERVENTION: 'intervention.photo', CHOIX_PHOTOS_CLIENT: 'intervention.photos_client', MOT_POUR_DEMAIN: 'intervention.mot_demain' },
   laisserMot: async ({ chantier, corps, cle }) => (await import('../../../api/installationsApi')).default.noterMuet(chantier, corps, cle),
   filerMot: vi.fn(() => Promise.resolve()),
@@ -319,6 +319,18 @@ describe('FinDeJournee (ACHT1361)', () => {
     expect(ligne).toHaveTextContent('Au total : 0 série relevée sur 17')
     expect(ligne).not.toHaveAttribute('data-fait')
     expect(within(ligne).getByRole('img', { name: 'aucune série relevée' })).toHaveClass('lucide-minus')
+  })
+
+  it.each([
+    ['rien n’était parti', 0, /Au total : 1 série relevée sur 17, à envoyer/],
+    ['deux déjà sur le serveur', 2, /Au total : 3 séries relevées sur 17, dont 1 à envoyer/],
+  ])('C09 — une série gardée sur le téléphone est comptée (%s)', async (_cas, envoyees, attendu) => {
+    const base = arret('exemple')
+    const stop = { ...base, series: { jour: envoyees, faits: envoyees, total: 17 }, bilan_du_jour: { ...base.bilan_du_jour, series_jour: envoyees, series_total: envoyees } }
+    file.ops = [{ client_op_id: 's1', op_type: 'intervention.serial', payload: { intervention: stop.id, numero_serie: 'SN-HL-0002' } }]
+    render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} />)
+    const auj = screen.getByRole('region', { name: "Aujourd'hui" })
+    await waitFor(() => expect(auj.textContent).toMatch(attendu))
   })
 
   it('lot 3 (ACHT1408 écart 5) — aucun rond vide : 0 relevé aujourd’hui : la ligne du total reste seule, sans ligne à part', () => {
