@@ -399,6 +399,11 @@ class TestAujourdhuiDuStock(TestCase):
         servi = self._lire()['comptages'][0]
         self.assertEqual((servi['comptes'], servi['total'], servi['ecarts']), (3, 4, 1))
 
+    def test_les_services_ne_sont_pas_dans_le_comptage_initial(self):
+        self._article('Installation', 'AJ-INST', stock=999, seuil=0)
+        self._article('Transport', 'AJ-TRANS', stock=999, seuil=0)
+        self.assertEqual(self._lire()['comptage_initial']['total'], 4)
+
     def test_une_section_en_panne_ne_prive_pas_des_autres(self):
         def casser(company):
             Produit.objects.filter(colonne_absente=1).count()

@@ -388,6 +388,15 @@ class TestOuvrirUneFeuille(TestCase):
             list(ComptageLigne.objects.order_by('id').values_list('quantite_theorique', flat=True)),
             [0, 6])
 
+    def test_les_services_ne_sont_a_compter_dans_aucun_lieu(self):
+        from apps.stock.models import StockEmplacement
+        services = [make_produit(self.company, nom=nom, stock=999) for nom in ('Installation', 'Transport')]
+        for service in services:
+            StockEmplacement.objects.create(
+                company=self.company, produit=service, emplacement=self.van, quantite=1)
+        for lieu, attendus in ((self.van, [self.coffret.id]), (self.depot, [self.cable.id, self.coffret.id])):
+            self.assertEqual(self._produits(self._ouvrir(emplacement=lieu.id)), attendus, lieu.nom)
+
     def test_allee_et_ordre_des_casiers(self):
         rail = make_produit(self.company, nom='Rail', stock=2)
         self._casier(self.coffret, 'B', 2)

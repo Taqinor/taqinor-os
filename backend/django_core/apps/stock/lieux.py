@@ -135,8 +135,8 @@ def verrouiller_lieu(company, emplacement_id):
 
 def articles_a_compter(company, emplacement):
     """``{produit_id: (nom, quantité du lieu)}`` de ce qu'on compte ici : au
-    dépôt principal, tout article non archivé qui n'est pas une prestation,
-    zéro compris ; ailleurs, les articles présents."""
+    dépôt principal, tout article non archivé, zéro compris ; ailleurs, les
+    articles présents. Jamais une prestation, quel que soit son stock."""
     from .models import Produit
     from .selectors_prestation import sans_prestations
     from .services import stock_breakdown_map
@@ -145,11 +145,10 @@ def articles_a_compter(company, emplacement):
                  for ligne in lignes if ligne['emplacement_id'] == emplacement.pk}
     produits = Produit.objects.filter(company=company)
     if emplacement.is_principal:
-        actifs = produits.filter(is_archived=False).select_related('categorie')
-        retenus = sans_prestations({p.pk: p for p in actifs}, None)
+        candidats = produits.filter(is_archived=False)
     else:
-        presents = [pid for pid, quantite in quantites.items() if quantite > 0]
-        retenus = {p.pk: p for p in produits.filter(pk__in=presents)}
+        candidats = produits.filter(pk__in=[pid for pid, quantite in quantites.items() if quantite > 0])
+    retenus = sans_prestations({p.pk: p for p in candidats.select_related('categorie')}, None)
     return {pk: (p.nom, quantites.get(pk, 0)) for pk, p in retenus.items()}
 
 
