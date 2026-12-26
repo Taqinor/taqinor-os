@@ -14,7 +14,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.dataimport.schema_fields import BooleenFormulaire
-from authentication.permissions import IsResponsableOrAdmin, LectureDuModule
+from authentication.permissions import LectureDuModule
 from core.idempotency import IdempotentCreateMixin
 
 from ..corps_achats import valider_corps
@@ -33,7 +33,7 @@ _REFUS = {400: detail_reponse(), 403: detail_reponse(), 409: detail_reponse()}
 
 
 def _peut_importer(request, view=None):
-    return all(garde().has_permission(request, view) for garde in (IsResponsableOrAdmin, PRODUIT_CREATE_PERMISSION))
+    return PRODUIT_CREATE_PERMISSION().has_permission(request, view)
 
 
 class _FaitAvancer(BasePermission):
@@ -149,7 +149,7 @@ class DemarrageView(APIView):
 # headless: écran du Stock L5 construit dans la PR des écrans (ASTK310 à 327)
 class ImportDemarrageView(IdempotentCreateMixin, APIView):
     parser_classes = [MultiPartParser]
-    permission_classes = [IsResponsableOrAdmin, PRODUIT_CREATE_PERMISSION]
+    permission_classes = [PRODUIT_CREATE_PERMISSION]
 
     @extend_schema(request={'multipart/form-data': _CorpsImport}, responses={200: _ImportFait, **_REFUS})
     def post(self, request):
@@ -178,7 +178,7 @@ class ImportDemarrageView(IdempotentCreateMixin, APIView):
 # headless: écran du Stock L5 construit dans la PR des écrans (ASTK310 à 327)
 class AnnulerImportView(IdempotentCreateMixin, APIView):
     parser_classes = [JSONParser]
-    permission_classes = [IsResponsableOrAdmin, PRODUIT_CREATE_PERMISSION]
+    permission_classes = [PRODUIT_CREATE_PERMISSION]
 
     @extend_schema(request=None, responses={
         200: _ImportAnnule, 403: detail_reponse(), 404: detail_reponse(), 409: _ImportDejaServi})

@@ -280,7 +280,8 @@ class TestAujourdhuiDuStock(TestCase):
 
         peu, beaucoup = mesurer(0, 3), mesurer(3, 30)
         self.assertEqual(len(peu), len(beaucoup))
-        self.assertLess(len(beaucoup), 80)
+        # 81 depuis les poses en retard à charger (une lecture de plus, constante).
+        self.assertLess(len(beaucoup), 85)
 
     def _pose(self, ref, jour, quantite=2, intervention=True, statut=Installation.Statut.PLANIFIE):
         """Un chantier de panneaux, posé le ``jour`` : avec son intervention, ou daté seul."""
