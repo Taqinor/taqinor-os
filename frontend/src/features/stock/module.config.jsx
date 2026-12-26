@@ -2,11 +2,13 @@ import { createElement, lazy } from 'react'
 import {
   Package, Boxes, Truck, ArrowLeftRight, ClipboardList, PackageCheck, Receipt,
   Undo2, ScanLine, Layers, Lock, TrendingUp, PackagePlus, Banknote, Gauge,
-  LayoutGrid, Link2, Handshake, BadgePercent, PackageOpen, ShieldAlert, Blocks, ShieldCheck,
+  LayoutGrid, MoreHorizontal, Link2, Handshake, BadgePercent, PackageOpen, ShieldAlert, Blocks, ShieldCheck,
 } from 'lucide-react'
 import { appGlyph } from '../../lib/apps/appGlyph'
 // APX22 - accent unique de la famille inventaire (Stock/Magasin/Logistique).
 import { INVENTAIRE_ACCENT_KEY } from './inventaireAccent'
+import CoqueStock from './coque/CoqueStock'
+import { enCoque } from './coque/enCoque'
 
 /* ============================================================================
    ARC48 — Migration des routes legacy Stock vers le registre de modules.
@@ -32,56 +34,62 @@ import { INVENTAIRE_ACCENT_KEY } from './inventaireAccent'
 
 const navIcon = (Comp) => createElement(Comp, { size: 17, strokeWidth: 1.75, 'aria-hidden': 'true' })
 
+// Stock L5 (26/12/2026) — chaque écran du module est servi dans la coque de la maquette : cinq vues et
+// « Plus » (features/stock/vues.js).
+const coque = enCoque((ecran) => <CoqueStock config={config}>{ecran}</CoqueStock>)
+
 // Pages chargées à la demande (code-splitting préservé — <Suspense> côté routeur).
-const StockList = lazy(() => import('../../pages/stock/StockList'))
-const MouvementsPage = lazy(() => import('../../pages/stock/MouvementsPage'))
-const CategoriesStock = lazy(() => import('../../pages/stock/CategoriesStock'))
-const FournisseursStock = lazy(() => import('../../pages/stock/FournisseursStock'))
+const StockList = lazy(() => import('../../pages/stock/StockList').then(coque))
+const MouvementsPage = lazy(() => import('../../pages/stock/MouvementsPage').then(coque))
+const CategoriesStock = lazy(() => import('../../pages/stock/CategoriesStock').then(coque))
+const FournisseursStock = lazy(() => import('../../pages/stock/FournisseursStock').then(coque))
 // XPUR25/WIR27 — fiche fournisseur 360 (BCF/factures/retours/conformité/
 // accords de prix), jusqu'ici construite mais routée nulle part. Atteinte
 // depuis un lien de `FournisseursStock.jsx` (pas d'entrée de menu dédiée).
-const FournisseurFiche360 = lazy(() => import('../../pages/stock/FournisseurFiche360'))
+const FournisseurFiche360 = lazy(() => import('../../pages/stock/FournisseurFiche360').then(coque))
 // ENF15 (D-ENF15-STOCK-22) — pièces qui expirent, conformité (+ export Excel), délai réel vs annoncé.
-const ConformiteFournisseurs = lazy(() => import('../../pages/stock/ConformiteFournisseurs'))
-const BonsCommandeFournisseur = lazy(() => import('../../pages/stock/BonsCommandeFournisseur'))
-const ModelesBcf = lazy(() => import('../../pages/stock/ModelesBcf'))
-const ReceptionsFournisseur = lazy(() => import('../../pages/stock/ReceptionsFournisseur'))
-const FacturesFournisseur = lazy(() => import('../../pages/stock/FacturesFournisseur'))
-const RetoursFournisseur = lazy(() => import('../../pages/stock/RetoursFournisseur'))
+const ConformiteFournisseurs = lazy(() => import('../../pages/stock/ConformiteFournisseurs').then(coque))
+const BonsCommandeFournisseur = lazy(() => import('../../pages/stock/BonsCommandeFournisseur').then(coque))
+const ModelesBcf = lazy(() => import('../../pages/stock/ModelesBcf').then(coque))
+const ReceptionsFournisseur = lazy(() => import('../../pages/stock/ReceptionsFournisseur').then(coque))
+const FacturesFournisseur = lazy(() => import('../../pages/stock/FacturesFournisseur').then(coque))
+const RetoursFournisseur = lazy(() => import('../../pages/stock/RetoursFournisseur').then(coque))
 // PACT51 — registre consolidé des paiements fournisseur + relevé RAS-TVA
 // (XPUR2/XPUR6). La ressource autonome `/stock/paiements-fournisseur/` existait
 // sans aucun appelant : l'export Simpl-TVA, la vue trésorerie tous fournisseurs
 // confondus et le flag d'escompte n'étaient atteignables nulle part.
-const PaiementsFournisseurLedgerPage = lazy(() => import('../../pages/stock/PaiementsFournisseurLedgerPage'))
-const OcrStockImport = lazy(() => import('../../pages/stock/OcrStockImport'))
+const PaiementsFournisseurLedgerPage = lazy(() => import('../../pages/stock/PaiementsFournisseurLedgerPage').then(coque))
+const OcrStockImport = lazy(() => import('../../pages/stock/OcrStockImport').then(coque))
 // WIR109 — inventaire/stock avancé (XSTK6/13/14/15), jusqu'ici backend-only.
-const LotsEntrepot = lazy(() => import('../../pages/stock/LotsEntrepot'))
-const InventairesAnnuels = lazy(() => import('../../pages/stock/InventairesAnnuels'))
-const RevalorisationsStock = lazy(() => import('../../pages/stock/RevalorisationsStock'))
-const ConditionnementsProduit = lazy(() => import('../../pages/stock/ConditionnementsProduit'))
+const LotsEntrepot = lazy(() => import('../../pages/stock/LotsEntrepot').then(coque))
+const InventairesAnnuels = lazy(() => import('../../pages/stock/InventairesAnnuels').then(coque))
+const RevalorisationsStock = lazy(() => import('../../pages/stock/RevalorisationsStock').then(coque))
+const ConditionnementsProduit = lazy(() => import('../../pages/stock/ConditionnementsProduit').then(coque))
 // NTWMS29 — cockpit entrepôt (remplissage par zone, vagues en retard,
 // comptages dus, expéditions du jour, lots proches de péremption).
-const CockpitEntrepot = lazy(() => import('../../pages/stock/CockpitEntrepot'))
+const CockpitEntrepot = lazy(() => import('../../pages/stock/CockpitEntrepot').then(coque))
 // ASTK215 — casiers : seuils, tâches de réappro, étiquettes, reslotting.
-const CasiersPage = lazy(() => import('../../pages/stock/wms/CasiersPage'))
+const CasiersPage = lazy(() => import('../../pages/stock/wms/CasiersPage').then(coque))
 // ASTK216 — poste scanner (résoudre un code, mouvement scanné, retour fournisseur).
-const PosteScannerPage = lazy(() => import('../../pages/stock/wms/PosteScannerPage'))
+const PosteScannerPage = lazy(() => import('../../pages/stock/wms/PosteScannerPage').then(coque))
 // ASTK217 — picking : vagues, prélèvement, comptages tournants, productivité.
-const PickingPage = lazy(() => import('../../pages/stock/wms/PickingPage'))
+const PickingPage = lazy(() => import('../../pages/stock/wms/PickingPage').then(coque))
 // ASTK218 — quais, planning, rendez-vous transporteur, ASN.
-const QuaisPage = lazy(() => import('../../pages/stock/wms/QuaisPage'))
+const QuaisPage = lazy(() => import('../../pages/stock/wms/QuaisPage').then(coque))
 // ASTK220 — expéditions : unités logistiques, plans de chargement, retours, rebuts.
-const ExpeditionsPage = lazy(() => import('../../pages/stock/wms/ExpeditionsPage'))
+const ExpeditionsPage = lazy(() => import('../../pages/stock/wms/ExpeditionsPage').then(coque))
 // ASTK224 — qualité et rappels : rappels de lots, blocages, échantillonnage, hazmat.
-const QualitePage = lazy(() => import('../../pages/stock/wms/QualitePage'))
+const QualitePage = lazy(() => import('../../pages/stock/wms/QualitePage').then(coque))
 // ASTK223 — liens 3PL (portails-tiers) : générer, lister, révoquer.
-const PortailsTiersPage = lazy(() => import('../../pages/stock/negoce/PortailsTiersPage'))
+const PortailsTiersPage = lazy(() => import('../../pages/stock/negoce/PortailsTiersPage').then(coque))
 // ASTK221 — consignation : dépôts chez les clients, déclarations, réglages négoce.
-const ConsignationsPage = lazy(() => import('../../pages/stock/negoce/ConsignationsPage'))
+const ConsignationsPage = lazy(() => import('../../pages/stock/negoce/ConsignationsPage').then(coque))
 // ASTK222 — remises arrière fournisseur (RFA) : accords, calcul, avoir.
-const RfaPage = lazy(() => import('../../pages/stock/negoce/RfaPage'))
+const RfaPage = lazy(() => import('../../pages/stock/negoce/RfaPage').then(coque))
 // ASTK229 — nomenclatures de stock (kits vendables) : créer, éditer, dupliquer.
-const KitsStock = lazy(() => import('../../pages/stock/KitsStock'))
+const KitsStock = lazy(() => import('../../pages/stock/KitsStock').then(coque))
+// Stock L5 — « Plus » : tout ce qui sert de temps en temps, rangé, rien de supprimé.
+const PlusStock = lazy(() => import('./plus/PlusStock').then(coque))
 
 const config = {
   key: 'stock',
@@ -153,42 +161,48 @@ const config = {
       { to: '/stock/negoce/consignations', label: 'Consignation', icon: navIcon(Handshake), roles: ['responsable','admin'] },
       { to: '/stock/negoce/rfa', label: 'Remises arrière (RFA)', icon: navIcon(BadgePercent), roles: ['responsable','admin'] },
       { to: '/stock/negoce/portails-tiers', label: 'Dépôts tiers (3PL)', icon: navIcon(Link2), roles: ['admin'] },
+      { to: '/stock/plus', label: 'Plus', icon: navIcon(MoreHorizontal), roles: ['normal','responsable','admin'] },
     ],
   },
   routes: [
-    { path: '/stock', component: StockList },
-    { path: '/stock/mouvements', component: MouvementsPage },
-    { path: '/stock/categories', component: CategoriesStock },
-    { path: '/stock/fournisseurs', component: FournisseursStock },
-    { path: '/stock/fournisseurs/conformite', component: ConformiteFournisseurs },
-    { path: '/stock/fournisseurs/:id/360', component: FournisseurFiche360 },
+    // Stock L5 — `plein: 'bureau'` : la coque du module remplace le cadre de l'ERP au bureau ; au téléphone,
+    // l'écran d'avant garde le cadre mobile. `plein: true` : écran de la maquette, sans cadre partout.
+    { path: '/stock', component: StockList, plein: 'bureau' },
+    // Même écran, adresse stable des outils rangés sous « Plus » (`?ouvrir=import`, `archives`, `valeur`…).
+    { path: '/stock/catalogue', component: StockList, plein: 'bureau' },
+    { path: '/stock/plus', component: PlusStock, plein: true },
+    { path: '/stock/mouvements', component: MouvementsPage, plein: 'bureau' },
+    { path: '/stock/categories', component: CategoriesStock, plein: 'bureau' },
+    { path: '/stock/fournisseurs', component: FournisseursStock, plein: 'bureau' },
+    { path: '/stock/fournisseurs/conformite', component: ConformiteFournisseurs, plein: 'bureau' },
+    { path: '/stock/fournisseurs/:id/360', component: FournisseurFiche360, plein: 'bureau' },
     // ── ACHATS — même sous-groupe que la nav ci-dessus (miroir `group`). ──
-    { path: '/stock/bons-commande-fournisseur', component: BonsCommandeFournisseur, group: 'achats' },
-    { path: '/stock/modeles-bcf', component: ModelesBcf, group: 'achats' },
-    { path: '/stock/receptions-fournisseur', component: ReceptionsFournisseur, group: 'achats' },
-    { path: '/stock/factures-fournisseur', component: FacturesFournisseur, group: 'achats' },
-    { path: '/stock/retours-fournisseur', component: RetoursFournisseur, group: 'achats' },
-    { path: '/stock/paiements-fournisseur', component: PaiementsFournisseurLedgerPage, group: 'achats' },
+    { path: '/stock/bons-commande-fournisseur', component: BonsCommandeFournisseur, plein: 'bureau', group: 'achats' },
+    { path: '/stock/modeles-bcf', component: ModelesBcf, plein: 'bureau', group: 'achats' },
+    { path: '/stock/receptions-fournisseur', component: ReceptionsFournisseur, plein: 'bureau', group: 'achats' },
+    { path: '/stock/factures-fournisseur', component: FacturesFournisseur, plein: 'bureau', group: 'achats' },
+    { path: '/stock/retours-fournisseur', component: RetoursFournisseur, plein: 'bureau', group: 'achats' },
+    { path: '/stock/paiements-fournisseur', component: PaiementsFournisseurLedgerPage, plein: 'bureau', group: 'achats' },
     // ── fin du sous-groupe ACHATS ──
-    { path: '/stock/ocr-import', component: OcrStockImport },
+    { path: '/stock/ocr-import', component: OcrStockImport, plein: 'bureau' },
     // WIR109 — lots FEFO, inventaire annuel, revalorisations, conditionnements.
-    { path: '/stock/lots-entrepot', component: LotsEntrepot },
-    { path: '/stock/inventaires-annuels', component: InventairesAnnuels },
-    { path: '/stock/revalorisations', component: RevalorisationsStock },
-    { path: '/stock/conditionnements', component: ConditionnementsProduit },
-    { path: '/stock/kits', component: KitsStock },
+    { path: '/stock/lots-entrepot', component: LotsEntrepot, plein: 'bureau' },
+    { path: '/stock/inventaires-annuels', component: InventairesAnnuels, plein: 'bureau' },
+    { path: '/stock/revalorisations', component: RevalorisationsStock, plein: 'bureau' },
+    { path: '/stock/conditionnements', component: ConditionnementsProduit, plein: 'bureau' },
+    { path: '/stock/kits', component: KitsStock, plein: 'bureau' },
     // NTWMS29 — route ET entrée de nav déclarées ENSEMBLE (motif PACT150 :
     // un écran livré sans l'une des deux est un écran mort).
-    { path: '/stock/entrepot', component: CockpitEntrepot },
-    { path: '/stock/entrepot/casiers', component: CasiersPage },
-    { path: '/stock/entrepot/scanner', component: PosteScannerPage },
-    { path: '/stock/entrepot/picking', component: PickingPage },
-    { path: '/stock/entrepot/quais', component: QuaisPage },
-    { path: '/stock/entrepot/expeditions', component: ExpeditionsPage },
-    { path: '/stock/entrepot/qualite', component: QualitePage },
-    { path: '/stock/negoce/consignations', component: ConsignationsPage },
-    { path: '/stock/negoce/rfa', component: RfaPage },
-    { path: '/stock/negoce/portails-tiers', component: PortailsTiersPage },
+    { path: '/stock/entrepot', component: CockpitEntrepot, plein: 'bureau' },
+    { path: '/stock/entrepot/casiers', component: CasiersPage, plein: 'bureau' },
+    { path: '/stock/entrepot/scanner', component: PosteScannerPage, plein: 'bureau' },
+    { path: '/stock/entrepot/picking', component: PickingPage, plein: 'bureau' },
+    { path: '/stock/entrepot/quais', component: QuaisPage, plein: 'bureau' },
+    { path: '/stock/entrepot/expeditions', component: ExpeditionsPage, plein: 'bureau' },
+    { path: '/stock/entrepot/qualite', component: QualitePage, plein: 'bureau' },
+    { path: '/stock/negoce/consignations', component: ConsignationsPage, plein: 'bureau' },
+    { path: '/stock/negoce/rfa', component: RfaPage, plein: 'bureau' },
+    { path: '/stock/negoce/portails-tiers', component: PortailsTiersPage, plein: 'bureau' },
   ],
 }
 

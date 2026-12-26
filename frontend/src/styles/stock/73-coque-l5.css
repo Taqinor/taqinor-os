@@ -1,0 +1,84 @@
+/* Stock L5 — la coque : bandeau de 56 px, rail de 88 px, l'écran à droite ; au téléphone, quatre onglets. */
+.stock-l5.st-coque { flex: 1 1 auto; align-self: flex-start; width: 100%; min-width: 0; box-sizing: border-box; background: var(--st-fond); }
+.stock-l5.st-coque[data-forme='bureau'] {
+  display: grid;
+  grid-template: 'bandeau bandeau' 56px 'rail ecran' 1fr / 88px minmax(0, 1fr);
+  gap: 16px;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 16px;
+  --st-hauteur: calc(100dvh - 104px);
+}
+.st-coque .st-coque__ecran { min-width: 0; }
+.st-coque[data-forme='bureau'] .st-coque__ecran { grid-area: ecran; position: relative; }
+
+.stock-l5 .st-bandeau {
+  grid-area: bandeau; box-sizing: border-box; height: 56px; min-width: 0;
+  display: flex; align-items: center; gap: 14px; padding: 0 10px 0 18px;
+  border-radius: 16px; background: var(--st-surface); box-shadow: var(--st-ombre);
+}
+.stock-l5 .st-bandeau__titre { margin: 0; font: 600 16px/1.2 var(--st-titre); letter-spacing: -0.01em; white-space: nowrap; color: var(--st-texte); }
+.stock-l5 .st-bandeau__sous { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--st-texte-2); }
+.stock-l5 .st-bandeau__espace { flex: 1 1 0; }
+.stock-l5 .st-bandeau__action { display: flex; align-items: center; gap: 8px; }
+.stock-l5 .st-bandeau__action:empty { display: none; }
+.stock-l5 .st-recherche { position: relative; flex: 0 1 360px; min-width: 200px; }
+.stock-l5 .st-recherche__champ {
+  height: 44px; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 0 12px;
+  border-radius: 11px; background: var(--st-surface-2); color: var(--st-texte-3);
+}
+.stock-l5 .st-recherche__champ:focus-within { box-shadow: 0 0 0 2px var(--st-texte); }
+.stock-l5 .st-recherche__champ input {
+  flex: 1; min-width: 0; min-height: 0; padding: 0; border: 0; outline: 0; box-shadow: none; background: transparent;
+  font: 400 14px var(--st-police); color: var(--st-texte);
+}
+.stock-l5 .st-recherche__champ input::placeholder { color: var(--st-texte-3); opacity: 1; }
+.stock-l5 .st-recherche__liste {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: var(--z-dropdown); width: max(100%, 360px); box-sizing: border-box;
+  padding: 8px; border-radius: 16px; background: var(--st-surface); box-shadow: var(--st-ombre), 0 0 0 1px var(--st-filet-2);
+}
+.stock-l5 .st-recherche__ligne {
+  min-height: 48px; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 4px 8px;
+  border-radius: 10px; color: var(--st-texte); text-decoration: none;
+}
+.stock-l5 .st-recherche__ligne small { display: block; font-size: 12px; color: var(--st-texte-2); }
+.stock-l5 .st-recherche__picto { width: 36px; display: flex; justify-content: center; }
+.stock-l5 .st-recherche__mot { margin: 0; padding: 10px 8px; font-size: 14px; color: var(--st-texte-2); }
+
+.stock-l5 .st-rail {
+  grid-area: rail; position: sticky; top: 16px; align-self: start; box-sizing: border-box; height: var(--st-hauteur);
+  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 0;
+  border-radius: var(--st-rayon); background: var(--st-surface); box-shadow: var(--st-ombre);
+}
+.stock-l5 .st-rail__vue {
+  width: 76px; height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+  border-radius: 14px; font: 500 12px/1.3 var(--st-police); color: var(--st-texte-2); text-decoration: none; white-space: nowrap;
+}
+.stock-l5 .st-rail__vue[data-vue='plus'] { margin-top: auto; }
+.stock-l5 .st-rail__vue[aria-current='page'] { background: var(--st-nuit); color: var(--st-nuit-texte); font-weight: 600; box-shadow: var(--st-ombre-nuit); }
+.stock-l5 .st-rail__vue[aria-current='page'] svg { color: var(--st-or); }
+@media (hover: hover) {
+  .stock-l5 .st-rail__vue:not([aria-current='page']):hover, .stock-l5 .st-recherche__ligne:hover { background: var(--st-surface-2); color: var(--st-texte); }
+}
+
+/* Téléphone. Un écran plein laisse la place des onglets ; un écran d'avant garde le cadre mobile de l'ERP. */
+.stock-l5.st-coque[data-forme='telephone'][data-cadre='plein'] {
+  min-height: 100vh; min-height: 100dvh;
+  padding-bottom: calc(64px + env(safe-area-inset-bottom));
+}
+.stock-l5.st-coque[data-forme='telephone'][data-cadre='erp'] { background: transparent; }
+.stock-l5.st-barre-ecran { position: fixed; inset: auto 0 0; z-index: var(--z-sticky); background: var(--st-surface); box-shadow: 0 -1px 0 var(--st-filet-2); padding-bottom: env(safe-area-inset-bottom); }
+.stock-l5 .st-onglets { height: 64px; display: flex; }
+.stock-l5 .st-onglets__onglet {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  font: 500 13px/1.3 var(--st-police); color: var(--st-texte-2); white-space: nowrap; text-decoration: none;
+}
+.stock-l5 .st-onglets__onglet[aria-current='page'] { color: var(--st-texte); font-weight: 700; }
+.stock-l5 .st-onglets__picto { width: 56px; height: 28px; display: flex; align-items: center; justify-content: center; border-radius: 14px; }
+.stock-l5 .st-onglets__onglet[aria-current='page'] .st-onglets__picto { background: var(--st-nuit); color: var(--st-or); }
+body:has(> .st-barre-ecran) .bottom-tabbar { display: none; }
+body:has(> .st-barre-ecran) .layout-content { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+@media print {
+  .stock-l5 .st-bandeau, .stock-l5 .st-rail, .st-barre-ecran { display: none; }
+  .stock-l5.st-coque[data-forme='bureau'] { display: block; padding: 0; }
+}
