@@ -13,6 +13,7 @@ import config from '../module.config.jsx'
 import echantillon from '../../../../../backend/django_core/apps/stock/contract_samples/promis_et_compteurs.json'
 import lieuxStock from '../../../../../backend/django_core/apps/stock/contract_samples/lieux_stock.json'
 import Produits from './Produits'
+import { arrivee } from './produits/regles'
 
 const PROMIS = echantillon.exemple
 const COMPTEURS = echantillon.compteurs.reponse_200
@@ -189,5 +190,12 @@ describe('Produits — bureau', () => {
   it('les anciennes adresses mènent où elles menaient', () => {
     monter({ chemin: '/stock?scan=1' })
     expect(screen.getByTestId('adresse')).toHaveTextContent('/stock/chercher?scan=1')
+  })
+})
+
+describe('Produits — commande confirmée à une autre date', () => {
+  it('la date confirmée prime sur la date demandée', () => {
+    const p = { bcf_sources_en_commande: [{ date_livraison_prevue: '2026-12-26', date_confirmee_fournisseur: '2026-12-28' }] }
+    expect(arrivee(p)).toBe('2026-12-28')
   })
 })

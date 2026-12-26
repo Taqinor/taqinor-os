@@ -9,9 +9,12 @@ export const TRI_PAR_URGENCE = false
 
 export const nombre = (v) => (v === null || v === undefined || v === '' || Number.isNaN(Number(v)) ? null : Number(v))
 
-/** Première date prévue des commandes en route (« AAAA-MM-JJ »), ou null. */
+/** La date attendue d'une commande : celle que le fournisseur a confirmée prime sur la date demandée. */
+export const dateAttendue = (s) => s.date_confirmee_fournisseur || s.date_livraison_prevue
+
+/** Première date attendue des commandes en route (« AAAA-MM-JJ »), ou null. */
 export const arrivee = (p) => (p?.bcf_sources_en_commande ?? [])
-  .map((s) => s.date_livraison_prevue).filter(Boolean).sort()[0] ?? null
+  .map(dateAttendue).filter(Boolean).sort()[0] ?? null
 
 const jours = (de, a) => Math.round((Date.parse(`${a}T00:00:00Z`) - Date.parse(`${de}T00:00:00Z`)) / 86400000)
 

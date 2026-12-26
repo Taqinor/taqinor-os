@@ -1,6 +1,7 @@
 import api from '../../../../api/axios'
 import { libre, lieu, quantite, uniteDe } from '../../commun/mots'
 import { toNumber } from '../../../../lib/format'
+import { dateAttendue } from '../produits/regles'
 
 /* Ce que l'écran tire des réponses du serveur. Rien n'est inventé : une donnée absente ne s'écrit pas. */
 
@@ -45,8 +46,8 @@ export function mesLignes(p, lieux, aujourdhui) {
 export function prochainArrivage(p) {
   const restes = (p.bcf_sources_en_commande ?? []).filter((b) => Number(b.quantite_restante) > 0)
   if (!restes.length) return null
-  const [b] = [...restes].sort((a, z) => String(a.date_livraison_prevue ?? '9').localeCompare(String(z.date_livraison_prevue ?? '9')))
-  return { date: b.date_livraison_prevue, quantite: b.quantite_restante }
+  const [b] = [...restes].sort((a, z) => String(dateAttendue(a) ?? '9').localeCompare(String(dateAttendue(z) ?? '9')))
+  return { date: dateAttendue(b), quantite: b.quantite_restante }
 }
 
 /** Une phrase sous les trois nombres. */
