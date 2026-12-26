@@ -115,6 +115,14 @@
       }
     ]
   },
+  "exemple_409_chantier_requis": {
+    "detail": "Ce matériel a été chargé pour plusieurs chantiers : dites lequel.",
+    "code": "chantier_requis",
+    "chantiers": [
+      {"id": 37, "nom": "Usine Atlas Plast"},
+      {"id": 44, "nom": "Riad Fassi"}
+    ]
+  },
   "types": [
     "chargement",
     "retour",
@@ -139,7 +147,7 @@
         ]
       },
       "reponse_201": "la forme `exemple`, `type` = `retour`",
-      "regle": "`etat` = `bon` ou `abime`. L'abîmé rentre au dépôt et passe « mis de côté » : compté en stock, pas disponible. Rendu par un technicien : compté tout de suite, une ligne « à vérifier » de type `retour_a_controler` (D12). Plus que « à rendre » : même 409 `depassement`."
+      "regle": "`etat` = `bon` ou `abime`. L'abîmé rentre au dépôt et passe « mis de côté » : compté en stock, pas disponible. Rendu par un technicien : compté tout de suite, une ligne « à vérifier » de type `retour_a_controler` (D12). Plus que « à rendre » : même 409 `depassement`. Matériel chargé pour un autre chantier : même 409, dont le message nomme ce chantier. L'abîmé ne se rend qu'au dépôt principal (409). Sans `installation` : le retour compte pour les chantiers de cette camionnette, le plus ancien chargement d'abord, et la `note` du geste dit lesquels ; si plusieurs chantiers sont possibles, 409 `exemple_409_chantier_requis`, à renvoyer avec `installation`."
     },
     "sortir": {
      "endpoint": "POST /api/django/stock/gestes/sortir/",

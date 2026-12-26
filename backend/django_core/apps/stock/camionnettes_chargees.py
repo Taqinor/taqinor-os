@@ -7,6 +7,18 @@ du chargé ne se retranche jamais du chargement suivant.
 """
 from types import SimpleNamespace
 
+from core.conflit_etat import ConflitEtat
+
+
+class ChantierRequis(ConflitEtat):
+    """409 : ce matériel a été chargé pour plusieurs chantiers ; à renvoyer avec
+    ``installation``. Forme : ``exemple_409_chantier_requis``."""
+
+    def __init__(self, chantiers):
+        phrase = 'Ce matériel a été chargé pour plusieurs chantiers : dites lequel.'
+        super().__init__(phrase)
+        self.detail = {'detail': phrase, 'code': 'chantier_requis', 'chantiers': chantiers}
+
 
 class Portage:
     """UN article dans UNE camionnette. ``lots`` : ``[[chantier ou None, quantité]]``,
@@ -121,6 +133,30 @@ def charge_pour_les_autres(company, produits, emplacement, installation=None):
     sauf = installation.pk if installation is not None else None
     portes = portages(company, {p.pk for p in produits}, {emplacement.pk})
     return {produit: autres for (produit, _lieu), portage in portes.items() if (autres := portage.par_chantier(sauf))}
+
+
+def imputer_un_retour(company, demandes, source):
+    """Un retour sans chantier compte pour ceux que la camionnette portait, le
+    plus ancien d'abord. Rend la phrase qui dit lesquels (vide : aucun) ;
+    ``ChantierRequis`` quand plusieurs, encore ouverts, peuvent être le bon."""
+    from .services_gestes import est_ferme, nom_du_chantier
+    portes = portages(company, {p.pk for p in demandes}, {source.pk})
+    noms = chantiers_nommes(company, {c for portage in portes.values() for c in portage.par_chantier()})
+    ambigus, comptes = {}, {}
+    for produit, demande in demandes.items():
+        portage = portes.get((produit.pk, source.pk))
+        if portage is None:
+            continue
+        restes = portage.par_chantier()
+        possibles = [pk for pk in restes if not est_ferme(noms[pk])]
+        parts = portage.rendre_sans_chantier(demande)
+        if len(possibles) > 1 and 0 < sum(parts.values()) < sum(restes.values()):
+            ambigus.update(dict.fromkeys(possibles))
+        for pk, part in parts.items():
+            comptes.setdefault(pk, []).append(f'{part} × {produit.nom}')
+    if ambigus:
+        raise ChantierRequis([{'id': pk, 'nom': nom_du_chantier(noms[pk])} for pk in ambigus])
+    return ' ; '.join(f'Compté pour {nom_du_chantier(noms[pk])} : {", ".join(parts)}' for pk, parts in comptes.items())
 
 
 def dont_charges_pour(company, autres):

@@ -7,6 +7,7 @@ from rest_framework.exceptions import ValidationError
 
 from core.conflit_etat import ConflitEtat
 
+from .camionnettes_chargees import imputer_un_retour
 from .droits_gestes import exiger_le_droit
 from .droits_magasin import gere_le_magasin
 from .lieux import est_camionnette, quantite_du_lieu, soldes_par_lieu
@@ -63,6 +64,8 @@ def rendre(*, company, user, source, destination, lignes, installation=None, not
         raise ConflitEtat('Le matériel abîmé se rend au dépôt principal : choisissez-le comme arrivée.')
     demandes = verrouiller_les_articles(company, lignes)
     exiger_deplacable(company, demandes, source, destination)
+    if installation is None:
+        note = '\n'.join(filter(None, (note, imputer_un_retour(company, demandes, source))))
     trop = _au_dela_du_reste(company, demandes, source, installation)
     if trop and not accepter_depassement:
         refus = Depassement(trop)
@@ -126,11 +129,13 @@ def _controler_le_retour(geste):
                 installation=geste.installation, ligne_geste=ligne)
 
 
+def est_ferme(installation):
+    """Annulé ou clôturé : plus aucun geste ne se fait pour lui."""
+    return installation.annule or installation.canonical_statut(installation.statut) == installation.Statut.CLOTURE
+
+
 def exiger_chantier_ouvert(installation):
-    if installation is None:
-        return
-    cloture = installation.canonical_statut(installation.statut) == installation.Statut.CLOTURE
-    if installation.annule or cloture:
+    if installation is not None and est_ferme(installation):
         raise ConflitEtat(f'Le chantier {nom_du_chantier(installation)} est '
                           f'{"annulé" if installation.annule else "clôturé"}.')
 

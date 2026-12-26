@@ -390,6 +390,37 @@ class RendreTests(BaseGestes):
             self.assertEqual(self.bilan()['lignes'][0]['a_rendre'], reste, nom)
         self.assertEqual(self.rendre([(self.rail, 22)]).status_code, 201)
 
+    def test_un_retour_sans_chantier_compte_pour_le_seul_qui_a_charge(self):
+        reponse = self.rendre([(self.rail, 6)], installation=None, note='Vu avec Omar')
+        self.assertEqual(reponse.status_code, 201, reponse.data)
+        self.assertEqual(reponse.data['note'], 'Vu avec Omar\nCompté pour Villa Idrissi : 6 × Rail 4,20 m')
+        ligne = self.bilan()['lignes'][0]
+        self.assertEqual([ligne[c] for c in ('charge', 'rendu', 'a_rendre')], [40, 6, 34])
+        self.assertEqual(self.poster(f'{reponse.data["id"]}/annuler/', {}).status_code, 201)
+        self.assertEqual(self.bilan()['lignes'][0]['a_rendre'], 40)
+
+    def test_un_retour_sans_chantier_ambigu_demande_lequel(self):
+        riad = self.chantier('CHT-2', 'Riad Fassi', statut='en_cours')
+        self.assertEqual(self.charger([(self.rail, 5)], installation=riad.pk).status_code, 201)
+        avant = self.soldes(self.rail)
+        for confirme in (False, True):
+            refus = self.rendre([(self.rail, 5)], installation=None, accepter_depassement=confirme)
+            refus.data.pop('error')  # l'enveloppe commune à tous les refus
+            self.assertEqual((refus.status_code, refus.data), (409, {
+                **FORME['exemple_409_chantier_requis'], 'chantiers': [
+                    {'id': self.villa.pk, 'nom': 'Villa Idrissi'}, {'id': riad.pk, 'nom': 'Riad Fassi'}]}))
+        self.assertEqual(self.soldes(self.rail), avant)
+        self.assertEqual(self.rendre([(self.rail, 5)], installation=riad.pk).status_code, 201)
+        self.assertEqual(self.bilan()['lignes'][0]['a_rendre'], 40)
+        # Tout vider n'a rien d'ambigu : chacun a rendu sa part.
+        self.assertEqual(self.charger([(self.rail, 5)], installation=riad.pk).status_code, 201)
+        tout = self.rendre([(self.rail, 45)], installation=None)
+        self.assertEqual(tout.status_code, 201, tout.data)
+        self.assertEqual(tout.data['note'], 'Compté pour Villa Idrissi : 40 × Rail 4,20 m ; '
+                                            'Compté pour Riad Fassi : 5 × Rail 4,20 m')
+        self.assertEqual(reste_charge(self.co, riad), {})
+        self.assertEqual(self.bilan()['lignes'][0]['a_rendre'], 0)
+
     def test_rendre_part_d_une_camionnette_et_de_son_chantier(self):
         self.assertEqual(self.rendre([(self.rail, 1)], source=self.atelier.pk).status_code, 409)
         self.assertEqual(self.rendre([(self.rail, 1)], source=None).status_code, 400)
