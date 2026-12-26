@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import api from '../../../api/axios'
 import { onOfflineOutboxChange } from '../../../lib/offlineOutbox'
 import { binaryOutbox, fieldOutbox } from '../../installations/offline/fieldOutbox'
 import { CHANGEMENT, lireAvecCopie, marquer, ouverturesGardees } from './copieLocale'
@@ -42,10 +43,24 @@ function useSaisies(onEnvoi) {
   return saisies
 }
 
+// Les écritures commerciales qui peuvent cocher un geste (le terrain passe par sa file d'attente).
+const COCHABLE = /^(\/api\/django)?\/(crm|ventes|visites)\//
+
 /* Z18 — la coquille le monte une fois : quand la file part, tout ce qui affiche la réponse « moi »
-   (« ? Aide » de l'en-tête compris, panneau fermé ou ouvert) la relit, sans attendre un autre écran. */
-export function useRelireApresEnvoi() {
+   (« ? Aide » de l'en-tête compris, panneau fermé ou ouvert) la relit, sans attendre un autre écran.
+   A4-05 — de même après un geste envoyé en ligne (appel noté, WhatsApp ouvert, devis) : une écriture
+   acceptée suffit. `actif` : rien à relire pour qui n'a pas d'accord. */
+export function useRelireApresEnvoi(actif = true) {
   useSaisies(relirePriseEnMain)
+  useEffect(() => {
+    if (!actif) return undefined
+    const ecoute = api.interceptors?.response.use((reponse) => {
+      const { method, url } = reponse.config || {}
+      if (method !== 'get' && COCHABLE.test(url || '')) relirePriseEnMain()
+      return reponse
+    })
+    return () => { if (ecoute != null) api.interceptors.response.eject(ecoute) }
+  }, [actif])
 }
 
 // Pour qui reçoit déjà la réponse « moi » (« ? Aide ») : les mêmes marques que la carte.
