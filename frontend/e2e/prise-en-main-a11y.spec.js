@@ -19,6 +19,10 @@ const titre = (nom) => (page) => page.getByRole('heading', { name: nom }).first(
 const validation = (page) => page.getByRole('region', { name: 'Validation' })
 const bulle = (page) => page.getByRole('region', { name: 'Aide pour ce geste' })
 
+// La carte dépliée dit déjà le geste : la bulle n'existe que carte fermée (bureau) ou repliée (téléphone).
+const fermerCarte = (page) => page.getByRole('button', { name: 'Fermer la prise en main' }).click()
+const replierCarte = (page) => page.getByRole('button', { name: 'Replier Ma prise en main en une ligne' }).click()
+
 // [maquette, compte, chemin, au téléphone, repère d'écran, geste d'ouverture]
 const ECRANS = [
   ['DirSuivi', 'directeur', () => '/prises-en-main', false, titre('Qui en est où')],
@@ -32,10 +36,10 @@ const ECRANS = [
     }],
   ['Bienvenue', 'sara', () => '/prise-en-main', false, titre(/Bienvenue/)],
   ['Main', 'sara', () => '/crm/relances', false, carte],
-  ['Geste', 'sara', () => '/crm/relances', false, bulle],
+  ['Geste', 'sara', () => '/crm/relances', false, bulle, fermerCarte],
   ['Referent', 'referent', (c) => `/prise-en-main/suivi/${c.sara.id}`, false, validation],
   ['TelCommercial', 'sara', () => '/mobile/commercial', true, carte],
-  ['TelGeste', 'sara', () => '/crm/relances', true, bulle],
+  ['TelGeste', 'sara', () => '/crm/relances', true, bulle, replierCarte],
   ['TelAide', 'sara', () => '/crm/relances', true, (p) => p.getByRole('complementary', { name: 'Aide' }),
     (page) => page.getByRole('button', { name: '? Aide' }).click()],
   ['TelReferent', 'referentTech', (c) => `/prise-en-main/suivi/${c.youssef.id}`, true, validation],

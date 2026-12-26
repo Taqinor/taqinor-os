@@ -1,10 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import moi from '../../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_moi.json'
 import registre from '../../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_registre.json'
 import AidePosee from './AidePosee'
+import { useMoi } from './commun'
+import usePriseEnMain from './usePriseEnMain'
 import PanneauAide from './PanneauAide'
 import { remettrePlusTard, signalerOuverture } from './priseEnMainApi'
 
@@ -71,6 +73,42 @@ describe('AidePosee', () => {
       </>,
     )
     expect(container.ownerDocument.querySelector('[aria-label="Aide pour ce geste"]')).toBeNull()
+  })
+
+  it('jamais un geste déjà fait : la coche posée par l’écran fait relire la bulle, aussi au rechargement', async () => {
+    const file = gestes.find((g) => g.cle === 'ouvrir_file_du_jour')
+    const appel = gestes.find((g) => g.cle === 'noter_appel')
+    const reponse = (etat) => donnees({ geste_suivant: etat === 'fait' ? appel.cle : file.cle,
+      paliers: [{ cle: 'aujourd_hui', titre: 'Aujourd\'hui', faits: 0, total: 2, gestes: [{ ...file, etat }, appel] }] })
+    // La coquille lit avant que l'ouverture ne soit enregistrée (le cas d'un rechargement).
+    const lireCoquille = vi.fn().mockResolvedValueOnce(reponse('a_faire')).mockResolvedValue(reponse('fait'))
+    const lirePage = vi.fn(() => Promise.resolve(reponse('a_faire')))
+    const Hote = () => {
+      usePriseEnMain(lirePage, file.cle)
+      return <><button type="button" data-aide={file.ancre}>file</button><button type="button" data-aide={appel.ancre}>appel</button></>
+    }
+    const Coquille = () => {
+      const moiLu = useMoi(lireCoquille)
+      return <><Hote />{moiLu && <AidePosee donnees={moiLu} />}</>
+    }
+    render(<Coquille />)
+    await waitFor(() => expect(bulles()[0]?.textContent).toContain(appel.titre))
+    expect(bulles()).toHaveLength(1)
+    expect(bulles()[0].textContent).not.toContain(file.titre)
+  })
+
+  it('seulement le palier en cours : sinon rien ; un geste en file d’envoi n’est plus proposé', () => {
+    const [premier, second] = [gestes[0], gestes[1]]
+    const paliers = [
+      { cle: 'aujourd_hui', titre: 'Aujourd\'hui', faits: 0, total: 1, gestes: [premier] },
+      { cle: 'cette_semaine', titre: 'Cette semaine', faits: 0, total: 1, gestes: [second] },
+    ]
+    const { unmount } = render(<Ecran ancres={[second.ancre]} donnees={donnees({ geste_suivant: premier.cle, paliers })} />)
+    expect(bulles()).toHaveLength(0)
+    unmount()
+    render(<Ecran ancres={[premier.ancre]}
+      donnees={donnees({ geste_suivant: premier.cle, paliers: [{ ...paliers[0], gestes: [{ ...premier, attente: true }] }] })} />)
+    expect(bulles()).toHaveLength(0)
   })
 
   it('échappement ferme, sans enchaîner sur un autre geste', async () => {
