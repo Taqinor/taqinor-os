@@ -419,10 +419,11 @@ class TestLibererUnSeulArticle(TestCase):
         self.inst, _ = create_installation_from_devis(
             devis, self.gerant, self.company)
 
-    def _post(self, geste, corps, user=None, pk=None):
+    def _post(self, geste, corps, user=None, pk=None, cle=None):
         url = (f'/api/django/installations/chantiers/{pk or self.inst.pk}'
                f'/promesses/{geste}/')
-        return auth(user or self.gerant).post(url, corps, format='json')
+        entetes = {'HTTP_IDEMPOTENCY_KEY': cle} if cle else {}
+        return auth(user or self.gerant).post(url, corps, format='json', **entetes)
 
     def _actives(self):
         return set(self.inst.reservations.filter(active=True)
@@ -488,3 +489,23 @@ class TestLibererUnSeulArticle(TestCase):
         for geste in ('liberer', 'reserver'):
             self.assertEqual(self._post(geste, corps).status_code, 409)
         self.assertEqual(self._actives(), {self.panneau.id, self.onduleur.id})
+
+    def test_rejeu_sous_la_meme_cle(self):
+        corps = {'produit': self.onduleur.id}
+        for geste in ('liberer', 'reserver'):
+            notes = self.inst.activites.count()
+            un = self._post(geste, corps, cle=f'cle-{geste}')
+            deux = self._post(geste, corps, cle=f'cle-{geste}')
+            self.assertEqual((un.status_code, deux.status_code), (200, 200), deux.content)
+            self.assertEqual(un.json(), deux.json())
+            self.assertEqual(self.inst.activites.count(), notes + 1)
+            autre = self._post(geste, {'produit': self.panneau.id}, cle=f'cle-{geste}')
+            self.assertEqual(autre.status_code, 409, autre.content)
+
+    def test_un_refus_n_est_pas_memorise(self):
+        corps = {'produit': self.onduleur.id}
+        refus = self._post('reserver', corps, cle='cle-refus')  # déjà couvert
+        self.assertEqual(refus.status_code, 409, refus.content)
+        self._post('liberer', corps)
+        r = self._post('reserver', corps, cle='cle-refus')
+        self.assertEqual(r.status_code, 200, r.content)
