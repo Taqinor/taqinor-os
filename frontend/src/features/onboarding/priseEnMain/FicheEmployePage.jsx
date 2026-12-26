@@ -123,6 +123,7 @@ export default function FicheEmployePage() {
               {[employe.role, `arrivée : ${dateSeule(employe.arrive_le, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`,
                 PROFILS.find(([v]) => v === fiche.profil)?.[1].toLowerCase(), referent && `référent ${prenom(referent.nom)}`].filter(Boolean).join(' · ')}
             </p>
+            {fiche.pret && <p className="m-0 text-[13px] font-semibold text-[color:var(--v)]">Terminée le {jourAHeure(fiche.pret.le)}</p>}
           </div>
         </div>
         {fiche.paliers.length === 0 ? <p className="mt-6 text-sm">Rien ne s’affiche sur son compte : la prise en main n’est pas accordée.</p> : (

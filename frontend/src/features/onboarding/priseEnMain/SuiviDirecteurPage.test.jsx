@@ -149,6 +149,8 @@ describe('Prises en main — Directeur', () => {
     lireSuivi.mockResolvedValue({ ...suivi, employes: [{ ...yasmine, pret: { le: '2027-01-05T10:00:00+01:00', par: 'Reda Kasri', valide_soi_meme: false } }] })
     monter('/prises-en-main/31')
     expect(await screen.findByRole('heading', { name: 'La prise en main de Yasmine est terminée' })).toBeInTheDocument()
+    // Z10 N-13 — l'état se lit en tête de fiche, avec l'heure.
+    expect(screen.getByRole('heading', { level: 1 }).parentElement).toHaveTextContent('Terminée le mar. 5 janv. à 9 h 00')
   })
 
   // Z5-6 — un palier entièrement « déjà su » ne se lit pas « 0 sur 0 » en vert (un seul décompte : `commun.js`).
