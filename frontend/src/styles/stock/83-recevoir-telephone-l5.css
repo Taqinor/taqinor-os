@@ -61,3 +61,7 @@
 .stock-l5 .rect .rec-abimes__signer svg { flex: none; }
 .stock-l5 .rect .st-compteur.rec-pas--long input { font-size: 15px; letter-spacing: -0.02em; }
 .stock-l5 .rect .rec-abimes__signer span { max-width: 200px; }
+.stock-l5 .rect .rec-autre { margin: 6px 0 0; padding: 0 0 6px; align-items: stretch; }
+.stock-l5 .rect .rec-autre__ouvrir { min-height: 48px; justify-content: center; font-size: 15px; color: var(--st-texte); }
+.stock-l5 .rect .rec-autre__retirer { min-height: 48px; }
+.stock-l5 .rect .rec-autre__recherche input { height: 48px; }

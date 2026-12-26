@@ -9,14 +9,14 @@ import { adresses, lectures } from '../../commun/api'
 import useLecture from '../../commun/useLecture'
 import useEnvois from '../../commun/useEnvois'
 import {
-  bons, depuisBrouillon, entre, lignesServeur, nombre, nomCourt, photosServies, recusSelon, resteDe, saisieDe, totalAbimes, trierBrouillons,
+  autresServeur, bons, depuisBrouillon, entre, lignesServeur, nomAutre, nombre, nomCourt, photosServies, recusSelon, resteDe, saisieDe, totalAbimes, trierBrouillons,
 } from './modele'
 import { envoyerPhotos, preparerPhotos } from './photos'
 import { bilanEnvoi, garder } from './serveur'
 import { toastError } from '../../../../lib/toast'
 
 const liste = (d) => d?.results ?? d ?? []
-const REPOS = { encours: false, erreur: null, garde: false, gardee: false, partie: false, fait: null, annule: false, avis: null }
+const REPOS = { encours: false, erreur: null, garde: false, gardee: false, partie: false, fait: null, annule: false, avis: null, conflit: false }
 
 /* Stock L5 — réception d'UNE commande (l'écran est remonté par `key={commande}`) : lecture, saisie, brouillon,
    validation, annulation. */
@@ -39,7 +39,12 @@ export default function useReception({ telephone = false } = {}) {
     // Les abîmés et le numéro du bon ne sont servis que par la fiche de la réception.
     const fiche = tri.brouillon ? await stockApi.getReceptionFournisseur(tri.brouillon.id).then((r) => r.data).catch(() => null) : null
     const connues = liste(br.data).map((r) => r.id)
-    return { bc: bc.data, lignes, connues, brouillon: tri.brouillon && { ...tri.brouillon, ...fiche }, perimes: tri.perimes, autres: tri.autres }
+    const brouillon = tri.brouillon && { ...tri.brouillon, ...fiche }
+    const enPlus = await Promise.all((brouillon?.autres ?? []).map(async (x) => ({
+      produit: x.produit, quantite: nombre(x.quantite), series: (x.numeros_serie ?? []).join(', '), nom: x.produit_nom ?? x.nom,
+      article: await lectures.produit(x.produit).catch(() => null),
+    })))
+    return { bc: bc.data, lignes, connues, brouillon, enPlus, perimes: tri.perimes, autres: tri.autres }
   }, [commande])
   const lecture = useLecture(lire)
   const { donnees, relire } = lecture
@@ -48,6 +53,10 @@ export default function useReception({ telephone = false } = {}) {
   const [bl, setBl] = useState('')
   const [photosBon, setPhotosBon] = useState([])
   const [brouillon, setBrouillon] = useState(null)
+  const [enPlus, setEnPlus] = useState([])
+  // Les champs qui affichent un nombre refusé (« 1.5 ») : rien ne part tant qu'il en reste un.
+  const [refusees, setRefusees] = useState([])
+  const signalerRefus = useCallback((cle, oui) => setRefusees((r) => (r.includes(cle) === oui ? r : oui ? [...r, cle] : r.filter((x) => x !== cle))), [])
   const [etat, setEtat] = useState(REPOS)
   const [jetes, setJetes] = useState([])
   const dernier = useRef(null)
@@ -62,6 +71,8 @@ export default function useReception({ telephone = false } = {}) {
     setSaisie(reprise.saisie)
     setBl(reprise.bl)
     setBrouillon(donnees.brouillon)
+    setEnPlus(donnees.enPlus ?? [])
+    setRefusees([])
   }, [donnees])
 
   // Une réception de CETTE commande qui attend sur le téléphone : on le dit, et on ne la ressaisit pas.
@@ -82,12 +93,21 @@ export default function useReception({ telephone = false } = {}) {
 
   const lignes = donnees?.lignes ?? []
   const changer = (l, valeurs) => setSaisie((s) => ({ ...s, [l.id]: { ...saisieDe(s, l), ...valeurs } }))
-  const erreurSaisie = lignes.map((l) => {
+  const refusee = refusees[0]?.split(':')
+  const nomRefuse = refusee && (refusee[0] === 'autre' ? nomAutre(enPlus.find((a) => String(a.produit) === refusee[1]))
+    : nomCourt(lignes.find((l) => String(l.id) === refusee[1]) ?? {}))
+  const sansQuantite = enPlus.find((a) => !nombre(a.quantite))
+  const erreurSaisie = (refusee ? `Un nombre refusé sur ${nomRefuse} : écrivez un nombre entier.` : null)
+    ?? (sansQuantite ? `Écrivez la quantité de ${nomAutre(sansQuantite)}, ou retirez-le.` : null)
+    ?? enPlus.map((a) => erreurComptageSeries(a.series, nombre(a.quantite))).find(Boolean)
+    ?? lignes.map((l) => {
     const s = saisieDe(saisie, l)
     return erreurComptageSeries(s.series, Math.min(nombre(s.bon), resteDe(l))) || erreurComptageSeries(s.seriesAbimes, nombre(s.abime))
   }).find(Boolean) ?? null
   const recu = entre(lignes, saisie)
-  const rienAValider = !recu.some(([, n]) => n > 0) && totalAbimes(lignes, saisie) === 0
+  const autresSaisis = autresServeur(enPlus)
+  const rienAValider = !recu.some(([, n]) => n > 0) && totalAbimes(lignes, saisie) === 0 && !autresSaisis.length
+  const ici = telephone ? 'sur le téléphone' : 'sur cet appareil'
 
   /* Un envoi resté sans réponse et redemandé à l'identique garde sa clé ; après une réussite, ou après un autre geste,
      elle est neuve : 70, puis 71, puis 70 sont trois écritures. */
@@ -107,7 +127,7 @@ export default function useReception({ telephone = false } = {}) {
   const photographier = async (reception, photos) => {
     const ratees = await envoyerPhotos(envoyer, reception, photos)
     if (!monte.current) {
-      if (ratees.length) toastError(`${ratees.length} photo(s) de la réception ${donnees.bc.reference} non envoyée(s). Gardez-les sur le téléphone.`)
+      if (ratees.length) toastError(`${ratees.length} photo(s) de la réception ${donnees.bc.reference} non envoyée(s). Gardez-les ${ici}.`)
       return
     }
     setEtat((e) => (e.fait ? { ...e, fait: { ...e.fait, ratees } } : e))
@@ -120,11 +140,12 @@ export default function useReception({ telephone = false } = {}) {
     const receptions = lignesServeur(lignes, saisie).map(({ ligne_commande, ...reste }) => ({ ligne: ligne_commande, ...reste }))
     const r = await envoyer({
       titre: `Réception ${donnees.bc.reference}`, url: adresses.recevoir(donnees.bc.id),
-      corps: { ...numeroBon(), ...(brouillon ? { brouillon: brouillon.id } : {}), receptions }, cle: cleRecevoir,
+      corps: { ...numeroBon(), ...(brouillon ? { brouillon: brouillon.id } : {}), receptions, ...(autresSaisis.length ? { autres: autresSaisis } : {}) },
+      cle: cleRecevoir,
     })
     if (r.etat === 'garde') {
       setCleRecevoir(makeOpId())
-      return { gardee: true, avis: nombrePhotos() ? 'Les photos ne se gardent pas sans réseau : gardez-les sur le téléphone.' : null }
+      return { gardee: true, avis: nombrePhotos() ? `Les photos ne se gardent pas sans réseau : gardez-les ${ici}.` : null }
     }
     const servi = r.donnees ?? {}
     const fait = {
@@ -144,20 +165,22 @@ export default function useReception({ telephone = false } = {}) {
   }
 
   const agir = async (geste) => {
-    setEtat((e) => ({ ...e, encours: true, erreur: null, garde: false, partie: false, avis: null }))
+    setEtat((e) => ({ ...e, encours: true, erreur: null, garde: false, partie: false, avis: null, conflit: false }))
     try {
       const suite = await geste()
       setEtat((e) => ({ ...e, encours: false, ...suite }))
     } catch (erreur) {
       const dit = erreur?.response?.data
-      setEtat((e) => ({ ...e, encours: false, erreur: dit?.detail || frenchError(erreur, "La réception n'est pas partie.") }))
+      // Un brouillon refusé en 409 (collègue, confirmé, annulé) : le serveur dit qui et quand ; on relit avant d'écrire.
+      const conflit = erreur?.response?.status === 409 && Boolean(brouillon)
+      setEtat((e) => ({ ...e, encours: false, conflit, erreur: dit?.detail || frenchError(erreur, "La réception n'est pas partie.") }))
     }
   }
 
   const garderBrouillon = () => agir(async () => {
     if (telephone && sansReseau()) return { erreur: HORS_LIGNE }
     const suite = await garder({
-      bc: donnees.bc, brouillon, corpsLignes: lignesServeur(lignes, saisie), bl: bl.trim(), horsLigne: sansReseau(), ecrire, setBrouillon,
+      bc: donnees.bc, brouillon, corpsLignes: lignesServeur(lignes, saisie), autres: autresSaisis, bl: bl.trim(), ecrire, setBrouillon,
     })
     return nombrePhotos() && !suite.erreur ? { avis: 'Les photos ne sont pas gardées avec le brouillon.', ...suite } : suite
   })
@@ -168,6 +191,7 @@ export default function useReception({ telephone = false } = {}) {
     setJetes((j) => [...j, perime.id])
     return {}
   })
+  const relireTout = () => { setEtat(REPOS); relire() }
   const reprendrePhotos = () => photographier(etat.fait.id, etat.fait.ratees)
   const annuler = () => agir(async () => {
     const r = await ecrire({ url: `${adresses.receptions}${etat.fait.id}/annuler/`, corps: { statut_vu: 'confirme' } })
@@ -181,6 +205,7 @@ export default function useReception({ telephone = false } = {}) {
     photosSaisies: nombrePhotos(), series: lignes.map((l) => [l, parseSeries(saisieDe(saisie, l).series).length]),
     attente: etat.encours ? null : attente, refus: etat.encours ? null : refus,
     recu, rienAValider, erreurSaisie, garderBrouillon, valider, annuler, reprendrePhotos, ...etat,
-    validable: droit && !rienAValider && !erreurSaisie && !etat.encours,
+    validable: droit && !rienAValider && !erreurSaisie && !etat.encours && !etat.conflit,
+    enPlus, setEnPlus, signalerRefus, ici, relireTout,
   }
 }

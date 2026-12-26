@@ -86,3 +86,30 @@ Serveur réel, vrai appareil photo, mesure au pixel de chaque position et couleu
 ## OPTIONNEL
 
 « 1 pompe abîmé » (accord). Texte « (facultatif) » coupé à 1180. Commentaire de `useReception.js`, l.133, dépassé par le lot 2.
+
+# Relecture 3 (c1e7c0a31f)
+
+**Verdict : PROCHE.** Un seul défaut empêche FIDÈLE : le nombre d'abîmés à 3 chiffres est coupé. Essais au navigateur, contre un simulateur du lot 2 (pas le serveur réel).
+
+| Point | Verdict | Preuve |
+|---|---|---|
+| B. Avoir et remboursement encore attendus | ok | reste 0, en route 72 → 0 ; 40 reçus + 2 en avoir : « Tout est arrivé » met 30 et envoie 30 |
+| C. Reçu réel après un croisement | ok | « Reçu : 2 panneaux … 70 en trop » ; 80 envoyés : « 72 … 8 en trop » |
+| E. Reste 0 | ok | la colonne affiche 0 |
+| F. Sommes | ok | 80 sur 72 : « = 80 comptés » ; 70 + 5 : « = 75 comptés » |
+| G. Photos non envoyées | ok | avis affiché après avoir quitté l'écran ; reprise avec les mêmes clés, 3 photos, aucun double |
+| H. Brouillon périmé | ok | « Annuler le brouillon REC-90 » marche, la saisie 30 reste ; refus 409 affiché |
+| J. Réception gardée partie | ok | « 72 panneaux en stock … 8 en trop » ; la bonne réception, même s'il en existe une identique (rejoué au téléphone seulement, même code) |
+| K. Deux lignes du même produit | ok | chaque photo va au bon abîmé |
+| L. Nombres longs | partiel | 4 et 5 chiffres tiennent. **3 chiffres sont coupés dans « Abîmé »** : 188 se lit « 18 », à 1180 et 1440 (36 px pour 30). Cause : `reception/Communs.jsx::Stepper`, l.12, seuil « plus de 3 » au lieu de « plus de 2 » |
+| L. Saisies fausses | ok | −1, 1.5, 12.7, abc : « Un nombre entier seulement », rien de faux n'est envoyé |
+| A, I et la coupure entre annuler et créer | non rejoué | chemin remplacé par le PATCH du lot 2 |
+| D | non rejoué | autre lane |
+
+Planche recapturée : vignettes affichées, mêmes nombres, mêmes textes. Restent « Autre chose est arrivé » (route à venir), « Livraisons » et « sur son téléphone », admis.
+
+1180x820 : « Valider » sur deux lignes ne gêne pas (rien de coupé, bouton visible). « à réclamer » gêne un peu, sans bloquer : la colonne défile, mais seul le haut de la première ligne se voit. Même coupe à 1280x800.
+
+`Reception.test.jsx` : 22 sur 22. E, F, K et L n'ont pas de test.
+
+OPTIONNEL : « Valider » reste actif quand un nombre est refusé (70 et « 1.5 » abîmés : envoie 70 sans abîmé ; l'écran et le bouton le disent). « Gardez-les sur le téléphone » s'affiche aussi au bureau.

@@ -42,3 +42,23 @@ Le téléphone partage `useReception.js` et `modele.js` avec l'ordinateur : le d
 ## Non couvert
 
 Vrai téléphone, vrai appareil photo, lecture d'un code par la caméra, serveur réel.
+
+# Relecture 3 (c1e7c0a31f)
+
+**Verdict : FIDÈLE.** Reste « Autre chose est arrivé » (route à venir). Essais au navigateur, contre un simulateur du lot 2 (pas le serveur réel).
+
+| Point | Verdict | Preuve |
+|---|---|---|
+| B, C, F, G, H | ok | mêmes essais que `Reception-2.md`, rejoués au téléphone |
+| K. Deux lignes du même produit | ok | rejoué au bureau seulement, même code (`reception/photos.js`) |
+| J. Réception gardée partie | ok | rejoué au téléphone, voir `Reception-2.md` |
+| E. Reste 0 | ok | ligne repliée : « 70 reçu, 0 encore attendu » |
+| L. Nombres longs | ok | 3 et 4 chiffres tiennent à 390 et 360 |
+| L. Saisies fausses | ok | « Un nombre entier seulement » affiché pour « abc » |
+| A, I et la coupure entre annuler et créer | non rejoué | chemin remplacé par le PATCH du lot 2 |
+
+Planche recapturée à 390 : deux vignettes, « Photo » et « Numéro : 1 sur 2 » sur une ligne, « Avant de signer… » coupé après « dégât », comme la planche.
+
+360x740 : rien ne déborde. « Numéro » passe seul sur la ligne suivante et « Valider » sur deux lignes, tout reste lisible et visible, 12 abîmés, 4 photos et 30 lignes compris.
+
+Non couvert : vrai téléphone, vrai appareil photo, serveur réel.

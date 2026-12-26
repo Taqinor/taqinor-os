@@ -197,10 +197,12 @@ function serveurDeBrouillons(refuser = () => false) {
   request.mockImplementation((c) => {
     const cle = c.headers['Idempotency-Key']
     if (rejeux.has(cle)) return Promise.resolve(rejeux.get(cle))
-    const annule = /receptions-fournisseur\/(\d+)\/annuler\/$/.exec(c.url)
+    const corrige = /receptions-fournisseur\/(\d+)\/$/.exec(c.url)
     let data = { ok: true }
-    if (annule) receptions = receptions.filter((r) => r.id !== Number(annule[1]))
-    else if (c.method === 'post') {
+    if (corrige && c.method === 'patch') {
+      receptions = receptions.map((r) => (r.id === Number(corrige[1]) ? { ...r, lignes: c.data.lignes.map((l, i) => ({ id: r.id * 10 + i, ...l })) } : r))
+      data = receptions.find((r) => r.id === Number(corrige[1]))
+    } else if (c.method === 'post') {
       if (refuser(c.data)) return Promise.reject(Object.assign(new Error('409'), { response: { status: 409, data: { detail: 'Dépasse le reste dû.' }, headers: {} } }))
       suivant += 1
       data = {
@@ -226,22 +228,12 @@ async function ecrireEtGarder(n) {
 describe('Brouillon, reste dû et photos', () => {
   it('A : un brouillon gardé se corrige, un seul reste', async () => {
     receptions = [BROUILLON]
-    serveurDeBrouillons(() => receptions.length > 0) // le reste dû est pris par le brouillon encore là
+    serveurDeBrouillons(() => receptions.length > 0) // un second brouillon serait refusé : le reste dû est pris
     monter(Reception)
     await waitFor(async () => expect((await champBon()).value).toBe('70'))
     await ecrireEtGarder(71)
     expect(receptions.map((r) => r.lignes[0].quantite)).toEqual([71])
     expect(screen.queryByText('Dépasse le reste dû.')).toBeNull()
-  })
-
-  it("A : un nouveau refusé remet l'ancien", async () => {
-    receptions = [BROUILLON]
-    serveurDeBrouillons((corps) => corps.lignes[0].quantite === 71)
-    monter(Reception)
-    await waitFor(async () => expect((await champBon()).value).toBe('70'))
-    await ecrireEtGarder(71)
-    expect(receptions.map((r) => r.lignes[0].quantite)).toEqual([70])
-    screen.getByText('Dépasse le reste dû.')
   })
 
   it('A : la suite des abîmés seule se modifie sur place', async () => {
@@ -250,8 +242,8 @@ describe('Brouillon, reste dû et photos', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Un remplacement' }))
     await userEvent.click(screen.getByRole('button', { name: 'Garder en brouillon' }))
     await waitFor(() => expect(envois()).toEqual([['patch', '/stock/receptions-fournisseur/77/', {
-      numero_bon: '',
       lignes: [{ ligne_commande: 311, quantite: 70, numeros_serie: [], abimes: { quantite: 2, suite: 'garde', attente: 'remplacement', numeros_serie: [], note: 'coin fendu' } }],
+      note: '', numero_bon: '', autres: [],
     }]]))
   })
 
@@ -333,7 +325,7 @@ describe('Brouillon, reste dû et photos', () => {
     const normal = request.getMockImplementation()
     request.mockRejectedValue(PANNE)
     await userEvent.click(valider())
-    await screen.findByText('Réception gardée sur le téléphone.')
+    await screen.findByText('Réception gardée sur cet appareil.')
     receptions = [{
       id: 91, reference: 'REC-0091', statut: 'confirme', date_creation: '2026-12-28T10:00:00Z', lignes: [{ ligne_commande: 311, quantite: 72 }],
       trop_recu: [{ produit_id: 1, nom: 'Panneau 710', attendu: 2, compte: 72, entre: 2, en_trop: 70 }],
@@ -373,7 +365,7 @@ describe('Recevoir au téléphone', () => {
     expect(JSON.parse(localStorage.getItem('taqinor-field-outbox:module:stock-gestes'))).toHaveLength(1)
     cleanup()
     monter(Reception)
-    await screen.findByText('Réception gardée sur le téléphone.')
+    await screen.findByText('Réception gardée sur cet appareil.')
     expect(screen.queryByRole('textbox')).toBeNull()
   })
 })

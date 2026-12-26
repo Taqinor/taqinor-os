@@ -8,6 +8,7 @@ import useReception from './reception/useReception'
 import Liste from './reception/Liste'
 import { Bloque, EnAttente, Messages, Question, Resultat, Series, Stepper } from './reception/Communs'
 import Abimes, { Photo, Servies } from './reception/Abimes'
+import AutreChose from './reception/AutreChose'
 import useToutArrive from './reception/useToutArrive'
 import {
   changerAbime, libelleValider, motifBloquant, nomCourt, nombre, phraseLigne, resteApres, saisieDe, suivi, toutArrive,
@@ -21,6 +22,10 @@ function Ouvert({ ligne, reception }) {
   const phrase = phraseLigne(ligne, s)
   const deja = nombre(ligne.quantite_recue)
   const poser = (n) => reception.changer(ligne, changerAbime(ligne, s, nombre(n)))
+  // Une fois signalé, le champ reste : effacer pour réécrire (ou « 1.5 », qui vaut 0) ne doit pas le retirer.
+  const [signale, setSignale] = useState(false)
+  const signaler = (champ) => (oui) => reception.signalerRefus(`${champ}:${ligne.id}`, oui)
+  const montreAbime = abime > 0 || signale
   return (
     <section className="st-carte rect-ouvert" aria-label={nomCourt(ligne)}>
       <div className="rect-article">
@@ -28,10 +33,10 @@ function Ouvert({ ligne, reception }) {
         <div><h2>{nomCourt(ligne)}</h2><p>{`commandé ${quantite(ligne.quantite)}${deja ? ` · déjà reçu ${quantite(deja)}` : ''}`}</p></div>
       </div>
       <div className="rect-pas">
-        <div><span>En bon état</span><Stepper ligne={ligne} champ="bon" valeur={s.bon} surChange={(bon) => reception.changer(ligne, { bon })} className="rec-pas" /></div>
-        {abime > 0
-          ? <div data-abime="true"><span><Icone nom="alerte" taille={14} />Abîmé</span><Stepper ligne={ligne} champ="abime" valeur={s.abime} surChange={poser} className="rec-pas" /></div>
-          : <button type="button" className="rect-signaler" onClick={() => poser(1)}><Icone nom="alerte" taille={18} />Signaler un abîmé</button>}
+        <div><span>En bon état</span><Stepper ligne={ligne} champ="bon" valeur={s.bon} surChange={(bon) => reception.changer(ligne, { bon })} className="rec-pas" surRefus={signaler('bon')} /></div>
+        {montreAbime
+          ? <div data-abime="true"><span><Icone nom="alerte" taille={14} />Abîmé</span><Stepper ligne={ligne} champ="abime" valeur={s.abime} surChange={poser} className="rec-pas" surRefus={signaler('abime')} /></div>
+          : <button type="button" className="rect-signaler" onClick={() => { setSignale(true); poser(1) }}><Icone nom="alerte" taille={18} />Signaler un abîmé</button>}
       </div>
       {phrase && <p className="rec-phrase" data-ton={phrase.ton}><Icone nom={phrase.ton === 'ok' ? 'coche' : 'alerte'} taille={14} trait={2.4} />{phrase.texte}</p>}
       {abime > 0 && <Abimes ligne={ligne} reception={reception} telephone />}
@@ -75,11 +80,12 @@ function Saisie({ reception }) {
       {lignes.map((l) => (l.id === courant
         ? <Ouvert key={l.id} ligne={l} reception={reception} />
         : <Replie key={l.id} ligne={l} reception={reception} ouvrir={() => setOuvert(l.id)} />))}
-      <button type="button" className="rect-garder" disabled={!reception.validable} onClick={reception.garderBrouillon}>Garder en brouillon</button>
+      <AutreChose reception={reception} telephone />
       <Messages reception={reception} />
       <button type="button" className="st-bouton st-bouton--or rect-valider" disabled={!reception.validable} onClick={reception.valider}>
         {!reception.rienAValider && <Icone nom="coche" taille={20} trait={2.4} />}{libelleValider(reception)}
       </button>
+      <button type="button" className="rect-garder" disabled={!reception.validable} onClick={reception.garderBrouillon}>Garder en brouillon</button>
     </>
   )
 }

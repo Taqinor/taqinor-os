@@ -47,7 +47,7 @@ export const attendus = (lignes, saisie) => lignes.map((l) => [l, resteApres(l, 
 
 /** Ce que le serveur dit avoir fait entrer : `trop_recu[].entre` pour les lignes en trop, le compte sinon. */
 export function recusSelon(comptes, trop = []) {
-  const libres = [...trop]
+  const libres = trop.filter((t) => t.attendu !== 0) // attendu 0 : « autre chose », sur aucune ligne
   return comptes.map(([l, n]) => {
     const i = libres.findIndex((t) => t.produit_id === l.produit && t.compte === n)
     return [l, i >= 0 ? libres.splice(i, 1)[0].entre : n]
@@ -115,6 +115,13 @@ export const lignesServeur = (lignes, saisie) => lignes.map((l) => [l, saisieDe(
     return { ligne_commande: l.id, quantite: nombre(s.bon), ...(series.length ? { numeros_serie: series } : {}), ...(abimes ? { abimes } : {}) }
   })
 
+/** « Autre chose est arrivé » : ce qui n'est sur aucune ligne ; rien n'en entre en stock. */
+export const autresServeur = (enPlus) => enPlus.filter((a) => nombre(a.quantite) > 0)
+  .map((a) => ({ produit: a.produit, quantite: nombre(a.quantite), numeros_serie: parseSeries(a.series) }))
+export const nomAutre = (a) => a?.article?.nom_court || a?.article?.nom || a?.nom || 'Autre article'
+export const signatureAutres = (autres) => JSON.stringify((autres ?? [])
+  .map((a) => [a.produit, nombre(a.quantite), a.numeros_serie ?? []]).sort((a, b) => a[0] - b[0]))
+
 /** Les lignes d'un brouillon servi, avec ses abîmés rattachés à leur ligne de réception. */
 export const lignesDuBrouillon = (brouillon) => (brouillon.lignes ?? []).map((x) => {
   const a = (brouillon.abimes ?? []).find((y) => y.ligne_reception === x.id)
@@ -124,10 +131,6 @@ export const lignesDuBrouillon = (brouillon) => (brouillon.lignes ?? []).map((x)
 export const signature = (lignes) => JSON.stringify(lignes.map((x) => [
   x.ligne_commande, x.quantite, x.numeros_serie ?? [], x.abimes ? [x.abimes.quantite, x.abimes.suite, x.abimes.attente, x.abimes.numeros_serie] : null,
 ]).sort((a, b) => a[0] - b[0]))
-
-/** Ce que le serveur ne change pas dans un brouillon : ses lignes, leurs nombres et leurs numéros. */
-export const lignesFixes = (lignes) => JSON.stringify(lignes.map((x) => [x.ligne_commande, x.quantite, x.numeros_serie ?? []])
-  .sort((a, b) => a[0] - b[0]))
 
 /** Les photos déjà au serveur pour les abîmés de cette ligne du brouillon. */
 export const photosServies = (brouillon, l) => (brouillon?.abimes ?? [])
@@ -214,5 +217,6 @@ export function libelleValider({ encours, rienAValider, recu, lignes, saisie }) 
   }
   if (recu.some(([, n]) => n > 0)) return `Valider : ${dire(recu)}`
   const abimes = lignes.map((l) => [l, nombre(saisieDe(saisie, l).abime)])
+  if (!totalAbimes(lignes, saisie)) return 'Valider : rien en stock'
   return `Valider : ${dire(abimes)} ${motAbime(abimes, totalAbimes(lignes, saisie))}, rien en stock`
 }

@@ -9,6 +9,7 @@ import Liste from './reception/Liste'
 import Effet from './reception/Effet'
 import { Bloque, EnAttente, Messages, Question, Resultat, Series, Stepper } from './reception/Communs'
 import Abimes, { Photo, Servies } from './reception/Abimes'
+import AutreChose from './reception/AutreChose'
 import useToutArrive from './reception/useToutArrive'
 import {
   attendus, changerAbime, enMots, libelleValider, livraisonsAttendues, motifBloquant, nombre, phraseLigne, resteApres, saisieDe, suivi, toutArrive,
@@ -28,11 +29,13 @@ function Ligne({ ligne, reception }) {
         </div>
         <span className="rec-nb">{quantite(ligne.quantite)}</span>
         <span className="rec-nb">{quantite(ligne.quantite_recue)}</span>
-        <Stepper ligne={ligne} champ="bon" valeur={s.bon} surChange={(bon) => reception.changer(ligne, { bon })} className="rec-pas" />
+        <Stepper ligne={ligne} champ="bon" valeur={s.bon} surChange={(bon) => reception.changer(ligne, { bon })} className="rec-pas"
+          surRefus={(oui) => reception.signalerRefus(`bon:${ligne.id}`, oui)} />
         <div className="rec-pas-abime" data-abime={abime > 0 || undefined}>
           {abime > 0 && <Icone nom="alerte" taille={14} />}
           <Stepper ligne={ligne} champ="abime" valeur={s.abime} className="rec-pas"
-            surChange={(n) => reception.changer(ligne, changerAbime(ligne, s, nombre(n)))} />
+            surChange={(n) => reception.changer(ligne, changerAbime(ligne, s, nombre(n)))}
+            surRefus={(oui) => reception.signalerRefus(`abime:${ligne.id}`, oui)} />
         </div>
         <span className="rec-nb rec-nb--reste">{quantite(resteApres(ligne, s))}</span>
       </div>
@@ -80,6 +83,7 @@ function Saisie({ reception }) {
             )
           })}
           {suivis.map((l) => <Series key={l.id} ligne={l} reception={reception} />)}
+          <AutreChose reception={reception} />
         </section>
       </div>
       <div className="rec-droite">

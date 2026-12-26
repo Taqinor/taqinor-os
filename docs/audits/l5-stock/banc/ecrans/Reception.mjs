@@ -17,7 +17,7 @@ export const COMMANDES = [
 // Une image en ligne à la place du fichier servi : le banc ne répond qu'en JSON.
 const vue = (id, teinte) => ({ id, url: `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"><rect width="48" height="48" fill="${teinte}"/><path d="M6 36l12-14 9 10 6-6 9 10z" fill="#cbd3e1"/></svg>`)}` })
 export const brouillon = (attente) => ({
-  id: 90, reference: 'REC-202612-0009', bon_commande: 31, statut: 'brouillon', date_reception: '2026-12-28', numero_bon: '', note: '',
+  id: 90, reference: 'REC-202612-0009', bon_commande: 31, statut: 'brouillon', date_reception: '2026-12-28', numero_bon: '', note: '', autres: [],
   created_by_username: 'omar', date_creation: '2026-12-28T08:52:00Z', modifiee_le: '2026-12-28T08:54:00Z', // heure affichée par le navigateur du banc (Casablanca = GMT)
   lignes: [{ id: 901, ligne_commande: 311, quantite: 70, numeros_serie: [] }, { id: 902, ligne_commande: 312, quantite: 1, numeros_serie: ['DY12K-2612-0087'] }],
   abimes: [{ id: 5, ligne_reception: 901, quantite: 2, suite: 'garde', attente, numeros_serie: ['JK710-2612-0031'], note: '', photos: [vue(1, '#2b3a67'), vue(2, '#5a6b8c')] }],
