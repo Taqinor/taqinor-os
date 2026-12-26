@@ -1,47 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { configureStore } from '@reduxjs/toolkit'
-import { Provider } from 'react-redux'
-import { MemoryRouter } from 'react-router-dom'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
-
-const envoyer = vi.fn()
-vi.mock('../../pwa/BarcodeScanner', () => ({ default: ({ onDetected }) => <button type="button" onClick={() => onDetected('X1')}>lire</button> }))
-vi.mock('../../../api/stockApi', () => ({ default: { resolveCode: () => Promise.resolve({ data: { type: 'emplacement', id: 1 } }) } }))
-vi.mock('../commun/useEnvois', () => ({ default: () => ({ envoyer, aEnvoyer: [], sansReseau: false, refuses: [] }) }))
-vi.mock('../commun/api', async (original) => {
-  const reel = await original()
-  return {
-    ...reel,
-    exporterJournal: vi.fn(),
-    lectures: {
-      aujourdhui: vi.fn(), journal: vi.fn(), aCharger: vi.fn(), aRendre: vi.fn(), lieux: vi.fn(), produits: vi.fn(),
-    },
-  }
-})
-
 import { exporterJournal, lectures } from '../commun/api'
-import { ContexteStock } from '../coque/contexteCoque'
-import Mouvements from './Mouvements'
+import { ajouter, article, charge, deux, monter, preparer } from './mouvements/banc'
+import { envoyer } from './mouvements/faux'
 
-const monter = (adresse, permissions = ['stock_magasin', 'stock_export']) => render(
-  <Provider store={configureStore({ reducer: { auth: () => ({ role: 'x', permissions }) } })}>
-    <MemoryRouter initialEntries={[adresse]}>
-      <ContexteStock.Provider value={null}><Mouvements /></ContexteStock.Provider>
-    </MemoryRouter>
-  </Provider>,
-)
+vi.mock('../../pwa/BarcodeScanner', async () => (await import('./mouvements/faux')).scanner)
+vi.mock('../../../api/stockApi', async () => (await import('./mouvements/faux')).stockApi)
+vi.mock('../commun/useEnvois', async () => (await import('./mouvements/faux')).envois)
+vi.mock('../commun/api', async (original) => (await import('./mouvements/faux')).api(original))
 
-const charge = exempleContrat('stock', 'a_charger')
-
-beforeEach(() => {
-  envoyer.mockReset().mockResolvedValue({ etat: 'envoye', donnees: { id: 5, lignes: [{}, {}] } })
-  lectures.journal.mockReset().mockResolvedValue(exempleContrat('stock', 'journal_stock'))
-  lectures.aujourdhui.mockResolvedValue(exempleContrat('stock', 'aujourdhui_stock'))
-  lectures.aCharger.mockResolvedValue(charge)
-  lectures.lieux.mockResolvedValue([])
-  lectures.produits.mockResolvedValue({ results: [] })
-})
+beforeEach(preparer)
 
 describe('Mouvements', () => {
   it('affiche le journal et la liste à charger telle que servie', async () => {
@@ -97,15 +66,6 @@ describe('Mouvements', () => {
   })
 })
 
-const article = (id, nom, extra = {}) => ({
-  id, nom, unite: 2, unite_stock: 'm', stock_par_emplacement: [{ emplacement_id: 1, is_principal: true, quantite: 4 }], ...extra,
-})
-const deux = () => lectures.produits.mockResolvedValue({ results: [article(1, 'Câble A'), article(2, 'Câble B'), article(3, 'Câble C')] })
-const ajouter = async (id) => {
-  const liste = await screen.findByLabelText('Ajouter un article')
-  await waitFor(() => expect(liste.querySelector(`option[value="${id}"]`)).toBeTruthy())
-  fireEvent.change(liste, { target: { value: String(id) } })
-}
 const depasse = (id) => ({ response: { data: { code: 'depassement', lignes: [{ produit_id: id, message: `Trop pour ${id}.` }] } } })
 const entree = async () => {
   deux()

@@ -20,9 +20,13 @@ export default function Panneau({ geste, onGeste, onFermer, onChantier, onEcrit,
   const onFait = (f) => { setFait(f); setErreur(''); onEcrit() }
   const annuler = async () => {
     try {
-      const r = await envoyer({ titre: 'Annuler', url: fait.annuler, corps: {}, cle: cles.de(fait.annuler) })
-      cles.fini(fait.annuler)
-      if (r?.etat === 'garde') { setFait({ titre: 'Annulation', garde: true }); return }
+      let garde = false
+      for (const url of fait.annuler) {
+        const r = await envoyer({ titre: 'Annuler', url, corps: {}, cle: cles.de(url) })
+        cles.fini(url)
+        garde ||= r?.etat === 'garde'
+      }
+      if (garde) { setFait({ titre: 'Annulation', garde: true }); return }
       setFait(null)
       setTour((t) => t + 1)
       onEcrit()
@@ -51,7 +55,7 @@ export default function Panneau({ geste, onGeste, onFermer, onChantier, onEcrit,
         <div className="mv-fait" role="status">
           <Icone nom="coche" taille={20} trait={2.4} />
           <b>{fait.garde ? `En attente d'envoi · ${fait.titre}` : fait.titre}</b>
-          {fait.annuler && !fait.garde ? <button type="button" className="mv-lien" onClick={annuler}>Annuler</button> : null}
+          {fait.annuler?.length && !fait.garde ? <button type="button" className="mv-lien" onClick={annuler}>Annuler</button> : null}
           <button type="button" className="mv-lien" onClick={() => { setFait(null); setTour((t) => t + 1) }}>
             {geste === 'charger' ? 'Charger une autre camionnette' : 'Continuer'}
           </button>

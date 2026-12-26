@@ -1,0 +1,92 @@
+# Mouvements, 2e lecture : PROCHE
+
+Relu sur la tête `8e4e379e86`, banc sur le port 5394, `/api/**` intercepté : le serveur réel n'a pas été lancé.
+« Joué » = dans un vrai navigateur ; « lu » = vu dans le code seulement.
+
+**L'image est fidèle.** Le bloquant de la 1re lecture est corrigé. Mais un double comptage reste possible par
+d'autres chemins : la casse (bloquant, surtout côté serveur), puis charger et rendre (à corriger).
+
+## Image, 1440 x 900
+
+Capture refaite, identique octet pour octet à `captures/Mouvements.png`. 155 textes de la planche comparés
+(position à 2 px, taille, graisse, couleur). Restent :
+- « Voir le bon de pose » absent : route manquante, connu.
+- « déplacés » 3,4 px trop à droite : facultatif.
+
+## Défauts restants
+
+1. **BLOQUANT, casse comptée deux fois après une réponse perdue.** `mouvements/Gestes.jsx:211` et
+   `apps/stock/views/produit.py:1775` (`rebuter`).
+   - Reproduction : `?geste=casse&article=1`, le serveur enregistre mais la réponse se perd. L'écran dit
+     « Connexion perdue. Vérifiez le réseau, puis réessayez. » ; second appui : 2 envois, même clé `bfdbc699` (joué).
+   - `rebuter` ne lit pas la clé (lu, et dans toutes les branches `l5stk`) : la casse est donc retirée deux fois.
+   - Serveur : passer `rebuter` par `_avec_idempotence`. Cela ne suffit pas : fermer, rouvrir et renvoyer donne
+     deux clés, `aa381a6b` puis `f1598b9c` (joué). Une fois le serveur corrigé, ôter `gardable: false`.
+2. **À corriger, chargement compté deux fois.** `mouvements/useGeste.js:12`, clé perdue au remontage
+   (`Panneau.jsx:34`).
+   - 503 : « En attente d'envoi », puis « Charger une autre camionnette » remontre le MÊME chantier, liste pleine et
+     bouton actif, sans dire qu'un envoi attend. Un appui : `17ff2858` rejouée et `0a6c1c00` neuve, deux 201 (joué).
+   - Serveur lent : fermer pendant l'envoi, rouvrir, appuyer : `3e47dda5` et `29fa6adb`, deux 201 (joué).
+   - Le total de la société ne bouge pas, mais dépôt et camionnette deviennent faux. Correction : tant qu'un envoi du
+     même geste et du même chantier est en cours ou gardé, le dire et bloquer le bouton.
+3. **À corriger, retour compté deux fois.** `Gestes.jsx::Rendre`, même cause. 503, le chantier reste proposé,
+   second appui : `41732942` et `43902640`, deux 201 (joué).
+4. **À corriger, retour depuis la mauvaise camionnette.** `Gestes.jsx:104` prend `lignes[0].emplacement` pour tout
+   l'envoi. Chantier avec des articles dans deux camionnettes : tout part de la première (`source: 3`, joué). Le
+   contrat donne un `emplacement` par ligne, et `RendreTelephone.jsx:55` (branche `charger`) fait un envoi par lieu.
+5. **Mineur, droit `stock_mouvement` jamais regardé** (`Mouvements.jsx:30`). Avec `stock_magasin` seul, « Entrée sans
+   commande » et « Déclarer la casse » sont actifs (joué) alors que le serveur exige `stock_mouvement` (lu).
+   Rôle touché : seulement un rôle réglé à la main ; Omar (Magasinier du banc) a les deux.
+
+## Les 14 défauts de la 1re lecture
+
+| N° | Verdict | Preuve |
+|---|---|---|
+| 1 ligne passée renvoyée | corrigé | Entrée, 2e refusée puis second appui : produit 1 un envoi ; 2 `e4183c32` deux fois ; 3 `183a130e` une fois. Message « 1 article est déjà passé et ne repartira pas. » Sortir : un seul envoi |
+| 2 dépassement non montré | corrigé | 409 sur 1 puis sur 2 : chaque « quand même » ne couvre que sa ligne |
+| 3 chantier caché | corrigé | `chantier=999` : `installation: null` |
+| 4 succès à tort | corrigé | 503 : « En attente d'envoi » |
+| 5 boutons refusés | partiel | « Annuler » : 0 sans `stock_magasin` ; reste le défaut 5 ci-dessus |
+| 6 « Annuler » sans clé | corrigé | clé tenue après un refus ; double clic : un envoi |
+| 7 casse à virgule | corrigé | 1,5 : bouton éteint, phrase claire ; la clé côté serveur reste (défaut 1) |
+| 8 « Aucun » à tort | corrigé | `null` et 500 : « ne sont pas disponibles » ou erreur et « Réessayer » |
+| 9 export | corrigé | mêmes paramètres que la liste : genre, dates, chantier, personne, produit |
+| 10 200 articles | corrigé | pages suivies (test, échoue sur l'ancien code) |
+| 11 scan d'un autre objet | corrigé | `type === 'produit'` exigé (test) |
+| 12 retour sans « Annuler » | corrigé | test |
+| 13 accords | corrigé | test |
+| 14 casse, autre lieu | corrigé | « 24 à Camionnette Karim aujourd'hui. » |
+
+Écarts visuels de la 1re lecture : tous corrigés (graisses, couleur de la ligne annulée, unité, phrase de Rendre,
+noms longs : panneau à 480 px, 1180 x 820).
+
+## Double comptage : ce qui tient
+
+Vrai double clic souris sur Charger, Sortir, Casse, « Annuler » : un seul envoi. Entrée et Sortir, réponse perdue :
+rejeu avec la même clé, aucun doublon. Entrée fermée en cours d'envoi : 3 envois, 3 articles.
+
+## Droits et export
+
+- Lecture seule, `stock_mouvement` seul, technicien (Youssef) : ni panneau, ni « Annuler », même par l'adresse.
+- « Exporter » éteint sans `stock_export`.
+
+## Tailles
+
+1180 x 820, 1280 x 800, 5 gestes, noms courts et longs ; 1280 x 720 pour Charger : rien ne sort du panneau ni du
+journal, bouton doré toujours visible, aucune barre horizontale. Journal ouvert : lignes sur deux étages, lisible.
+
+## Tests
+
+Copie temporaire : 17 sur 17 avec les correctifs ; ancien code (`a8e91b662e`) : les 12 nouveaux échouent, les 5
+anciens passent. Six retours en arrière ciblés font échouer au moins un test chacun. Deux passent inaperçus (17 sur
+17) : ôter `gardable: false` de la casse, et ôter `geste.enCours` du bouton doré (garde du double clic).
+
+## Non vérifié
+
+Serveur réel (routes `gestes/*` et `journal/` absentes de cette branche), caméra du scan, fichier exporté lui-même.
+
+## Facultatif
+
+- Panneau ouvert à 1440 : nom de chantier de plus de 100 caractères, l'« Annuler » de la Pose sort du journal
+  (`84-mouvements-l5.css:66`). Rien à 55 caractères.
+- 1180 et 1280, panneau ouvert : « Casse et corrections » seul, étiré sur toute une ligne.

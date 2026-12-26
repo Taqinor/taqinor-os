@@ -77,8 +77,8 @@ export default function Charger({ auj, aujLu, chantier, article, onChantier, pro
   const aPartir = lignes.filter((l) => qte(l.quantite) > 0)
   const geste = useGeste(({ garde, donnees }) => onFait({
     garde,
-    titre: `${van ? `${lieu(van.nom)}${garde ? '' : ' chargée'}` : 'Chargement'} · ${articles(donnees?.lignes?.length ?? aPartir.length)}`,
-    annuler: donnees?.id ? adresses.annulerGeste(donnees.id) : null,
+    titre: `${van ? `${lieu(van.nom)}${garde ? '' : ' chargée'}` : 'Chargement'} · ${articles(donnees[0]?.lignes?.length ?? aPartir.length)}`,
+    annuler: donnees.filter((d) => d.id).map((d) => adresses.annulerGeste(d.id)),
   }))
   const marques = [...new Set(aPartir.filter((l) => l.pret === false).map((l) => LE[genreArticle({ nom: l.nom })]).filter(Boolean))]
   const n = articles(aPartir.length)
@@ -87,6 +87,7 @@ export default function Charger({ auj, aujLu, chantier, article, onChantier, pro
   const envois = () => [{
     id: `charger-${id}`,
     url: adresses.charger,
+    vise: (c) => c?.installation === id,
     corps: {
       destination: van?.id, source: null, installation: id, intervention: null,
       remis_a: personne, note: '', accepter_depassement: false,

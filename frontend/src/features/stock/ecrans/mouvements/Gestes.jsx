@@ -83,28 +83,45 @@ export function Sortir({ auj, chantier, article, produits, onFait, onCharger }) 
 
 export function Rendre({ chantier, onFait }) {
   const lu = useLecture(lectures.aRendre)
+  // Ce qui vient de partir ne se repropose pas avant la relecture suivante.
+  const [parti, setParti] = useState({ lu: null, sources: [] })
   const bilans = (lu.donnees?.results || lu.donnees || []).map((b) => ({
-    ...b, lignes: b.lignes.filter((l) => Number(l.a_rendre) > 0),
+    ...b,
+    lignes: b.lignes.filter((l) => Number(l.a_rendre) > 0
+      && !(parti.lu === lu.lueA && parti.sources.includes(`${b.installation.id}-${l.emplacement?.id}`))),
   })).filter((b) => b.lignes.length)
   const [choix, setChoix] = useState(chantier ? Number(chantier) : null)
   const bilan = bilans.find((b) => b.installation.id === choix) || null
   const [saisie, setSaisie] = useState({})
-  const de = (l) => ({ quantite: String(Number(l.a_rendre)), etat: 'bon', ...saisie[l.produit_id] })
+  // La clé d'une ligne porte son lieu : un article peut être dans deux camionnettes.
+  const rang = (l) => `${l.produit_id}-${l.emplacement?.id}`
+  const de = (l) => ({ quantite: String(Number(l.a_rendre)), etat: 'bon', ...saisie[rang(l)] })
   const noter = (id, champ, v) => setSaisie((s) => ({ ...s, [id]: { ...s[id], [champ]: v } }))
   const partent = bilan ? bilan.lignes.filter((l) => qte(de(l).quantite) > 0) : []
   const geste = useGeste(({ garde, donnees }) => {
-    onFait({ titre: `Retour · ${pluriel(partent.length)}`, garde, annuler: donnees?.id ? adresses.annulerGeste(donnees.id) : null })
+    onFait({ titre: `Retour · ${pluriel(partent.length)}`, garde, annuler: donnees.filter((d) => d.id).map((d) => adresses.annulerGeste(d.id)) })
     setChoix(null)
     lu.relire()
   })
-  const envois = () => [{
-    id: `rendre-${bilan.installation.id}`,
-    url: adresses.rendre,
-    corps: {
-      source: bilan.lignes[0].emplacement?.id, destination: null, installation: bilan.installation.id, note: '', accepter_depassement: false,
-      lignes: partent.map((l) => ({ produit: l.produit_id, quantite: qte(de(l).quantite), etat: de(l).etat, note: '' })),
-    },
-  }]
+  const onPasse = (e) => {
+    const source = `${e.corps.installation}-${e.corps.source}`
+    setParti((p) => ({ lu: lu.lueA, sources: p.lu === lu.lueA ? [...p.sources, source] : [source] }))
+    lu.relire()
+  }
+  /* Un envoi par lieu d'origine, chacun sa clé. */
+  const envois = () => [...new Set(partent.map((l) => l.emplacement?.id))].map((source) => {
+    const installation = bilan.installation.id
+    return {
+      id: `rendre-${installation}-${source}`,
+      url: adresses.rendre,
+      vise: (c) => c?.installation === installation && c?.source === source,
+      corps: {
+        source, destination: null, installation, note: '', accepter_depassement: false,
+        lignes: partent.filter((l) => l.emplacement?.id === source)
+          .map((l) => ({ produit: l.produit_id, quantite: qte(de(l).quantite), etat: de(l).etat, note: '' })),
+      },
+    }
+  })
   if (lu.chargement || lu.erreur) return <EtatLecture chargement={lu.chargement} erreur={lu.erreur} relire={lu.relire} />
   if (!bilan) {
     return bilans.length ? (
@@ -126,11 +143,11 @@ export function Rendre({ chantier, onFait }) {
       <div className="mv-corps">
         <ul className="mv-saisies">
           {bilan.lignes.map((l) => (
-            <LigneSaisie key={l.produit_id} reste={false}
-              ligne={{ ...l, quantite: de(l).quantite }} onQuantite={(v) => noter(l.produit_id, 'quantite', v)}>
+            <LigneSaisie key={rang(l)} reste={false}
+              ligne={{ ...l, quantite: de(l).quantite }} onQuantite={(v) => noter(rang(l), 'quantite', v)}>
               <div className="mv-serie">
                 <span>À rendre : {quantite(l.a_rendre, l.unite)}</span>
-                <select aria-label={`État de ${l.nom}`} value={de(l).etat} onChange={(e) => noter(l.produit_id, 'etat', e.target.value)}>
+                <select aria-label={`État de ${l.nom}`} value={de(l).etat} onChange={(e) => noter(rang(l), 'etat', e.target.value)}>
                   <option value="bon">En bon état</option>
                   <option value="abime">Abîmé</option>
                 </select>
@@ -139,7 +156,7 @@ export function Rendre({ chantier, onFait }) {
           ))}
         </ul>
       </div>
-      <Pied geste={geste} titre="Rendre" envois={envois} pret={partent.length > 0} libelle={`Rendre ${pluriel(partent.length)}`} />
+      <Pied geste={geste} titre="Rendre" envois={envois} pret={partent.length > 0} libelle={`Rendre ${pluriel(partent.length)}`} onPasse={onPasse} />
     </>
   )
 }

@@ -1,43 +1,74 @@
-/* Envoi d'un geste du panneau. Une clé par envoi, tenue jusqu'à son succès ; « quand même » ne vaut que pour le
-   refus montré, avec le même contenu : un nouveau 409 se remontre. */
+/* Envoi d'un geste du panneau. La clé d'un envoi resté sans réponse survit à l'écran (`clesGeste`) ; « quand même » ne
+   vaut que pour le refus montré, avec le même contenu : un nouveau 409 se remontre. */
 import { useState } from 'react'
+import { useSelector } from 'react-redux'
 import useEnvois from '../../commun/useEnvois'
 import { frenchError } from '../../../../lib/frenchError'
-import useCles from './useCles'
+import { makeOpId } from '../../../../lib/offlineOutbox'
+import { aRepondu, clesDe, contenu } from './clesGeste'
 
 const empreinte = (e) => `${e.id} ${JSON.stringify(e.corps)}`
+const ATTEND = 'Un envoi précédent est resté sans réponse : il attend sur ce poste et partira seul.'
+const MEME = 'Un envoi précédent est resté sans réponse. Le renvoyer ne le comptera pas deux fois.'
+const AUTRE = 'Un envoi précédent est resté sans réponse. Regardez le journal avant d’envoyer.'
 
 export default function useGeste(onFait) {
-  const { envoyer } = useEnvois()
-  const cles = useCles()
+  const { envoyer, gardes = [] } = useEnvois()
+  const user = useSelector((s) => s.auth?.user)
+  const cles = clesDe(`${user?.active_company_id ?? user?.company_id ?? ''}:${user?.id ?? ''}`)
+  const [memoire] = useState(() => new Map())
   const [enCours, setEnCours] = useState(false)
   const [refus, setRefus] = useState(null) // { phrases, montre }
+  const enFile = (cle) => gardes.some((g) => g.cle === cle)
 
-  /** `envois` : [{ id, url, corps }], dans l'ordre. `onPasse(envoi)` retire ce qui est parti. */
+  /** Ce qu'il faut dire avant d'envoyer. `bloque` : le même geste (`vise`, sinon le même contenu) attend déjà. */
+  const avant = (envois) => {
+    if (enCours || !envois.length) return { bloque: false, phrase: '' }
+    const attend = envois.some((e) => gardes.some((g) => g.url === e.url
+      && (e.vise ? e.vise(g.corps) : contenu(g) === contenu(e))))
+    if (attend) return { bloque: true, phrase: ATTEND }
+    const restes = Object.entries(cles.lire()).filter(([, x]) => x.direct && envois.some((e) => e.id === x.id))
+    if (!restes.length || refus) return { bloque: false, phrase: '' }
+    return { bloque: false, phrase: restes.every(([c]) => envois.some((e) => contenu(e) === c)) ? MEME : AUTRE }
+  }
+
+  /** `envois` : [{ id, url, corps, gardable?, vise? }], dans l'ordre. `onPasse(envoi)` retire ce qui est parti. */
   const lancer = async (titre, envois, { accepter = null, onPasse } = {}) => {
     setEnCours(true)
     setRefus(null)
     const reponses = []
+    let passes = 0
     try {
       for (const e of envois) {
         const corps = accepter === empreinte(e) ? { ...e.corps, accepter_depassement: true } : e.corps
+        const c = contenu(e)
+        let note = cles.lire()[c]
+        // Une clé confiée à la file et qu'elle ne tient plus : le serveur a répondu, le geste suivant en est un neuf.
+        if (note && !note.direct && !enFile(note.cle)) { cles.oublier(c); memoire.delete(c); note = null }
+        const cle = note?.cle ?? memoire.get(c) ?? makeOpId()
+        memoire.set(c, cle)
+        const entree = { cle, id: e.id, direct: note?.direct || e.gardable === false }
+        cles.noter(c, entree)
         try {
-          reponses.push(await envoyer({ titre, url: e.url, cle: cles.de(e.id), corps, gardable: e.gardable }))
+          const r = await envoyer({ titre, url: e.url, cle, corps, gardable: e.gardable })
+          reponses.push(r)
+          if (r?.etat !== 'garde') { cles.oublier(c); memoire.delete(c) }
         } catch (err) {
+          if (aRepondu(err)) cles.oublier(c)
+          else cles.noter(c, { ...entree, direct: true })
           const d = err?.response?.data
           const depassement = d?.code === 'depassement'
           const phrases = depassement && d.lignes?.length ? d.lignes.map((l) => l.message || d.detail)
             : [d?.detail || frenchError(err, "Le serveur n'a pas répondu. Réessayez.")]
-          const n = reponses.length
-          if (n) phrases.push(`${n} article${n > 1 ? 's sont déjà passés' : ' est déjà passé'} et ne repartir${n > 1 ? 'ont' : 'a'} pas.`)
+          if (passes) phrases.push(`${passes} article${passes > 1 ? 's sont déjà passés' : ' est déjà passé'} et ne repartir${passes > 1 ? 'ont' : 'a'} pas.`)
           setRefus({ phrases, montre: depassement ? empreinte(e) : null })
           return
         }
-        cles.fini(e.id)
+        passes += e.corps.lignes?.length ?? 1
         onPasse?.(e)
       }
-      onFait?.({ garde: reponses.some((r) => r?.etat === 'garde'), donnees: reponses.at(-1)?.donnees })
+      onFait?.({ garde: reponses.some((r) => r?.etat === 'garde'), donnees: reponses.map((r) => r?.donnees).filter(Boolean) })
     } finally { setEnCours(false) }
   }
-  return { lancer, enCours, refus }
+  return { lancer, avant, enCours, refus }
 }
