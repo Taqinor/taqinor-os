@@ -478,7 +478,7 @@ export default function ReceptionChantier() {
   ].filter(Boolean)
   const etapes = [
     ['verifier', 'Vérifier ensemble', compteVerifie ?? bilan.compte ?? resultat ?? 'aucun essai', verifie],
-    ['reserves', 'Réserves', reservesInconnues ? 'non disponibles' : aLeverEnTout ? pluriel(aLeverEnTout, aLeverEnTout === notees ? 'notée' : 'ouverte') : (reserves.length ? 'toutes levées' : (versRemise ? 'aucune' : 'aucune notée')), !reservesInconnues && aLeverEnTout === 0 && (reserves.length > 0 || versRemise)],
+    ['reserves', 'Réserves', reservesInconnues ? 'non disponibles' : aLeverEnTout ? pluriel(aLeverEnTout, aLeverEnTout === notees ? 'notée' : 'ouverte') : (reserves.length ? 'toutes levées' : 'aucune notée'), !reservesInconnues && aLeverEnTout === 0 && reserves.length > 0],
     ['documents', 'Documents remis', pieces.length ? `${remises} sur ${totalLignes}${absentes ? ` · ${absentes} manque${absentes > 1 ? 'nt' : ''}` : ''}` : 'pack à préparer', pieces.length > 0 && manquantes === 0],
     ['signature', 'Signature', annule ? 'Chantier annulé' : receptionneSansPv ? 'Réceptionné sans PV' : (ETAT_ACTE[acte?.statut] ?? 'Acte à préparer'), acte?.statut === 'signe'],
   ]

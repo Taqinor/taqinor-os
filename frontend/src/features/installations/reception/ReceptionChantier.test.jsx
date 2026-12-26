@@ -1065,8 +1065,9 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(document.querySelector('[data-etape="documents"] small').textContent).toMatch(/^0 sur 4 · 4 manquent$/)
   })
 
-  // Tour 2, G10 et G8 — sans réserve notée, le temps 2 n'est « Fait » qu'après « Aucune autre réserve ».
-  it('tour 2 G10/G8 · temps 2 : « aucune notée » tant que rien n\'est dit, « Fait · aucune » après « Aucune autre réserve »', async () => {
+  // Relecture de sortie, défaut C — « Aucune autre réserve » n'enregistre rien : le temps 2 ne dit donc pas « Fait »
+  // (le rechargement le contredisait) ; le geste fait seulement passer à la suite, aux documents remis.
+  it('défaut C · « Aucune autre réserve » passe aux documents sans affirmer « Fait » : même compte avant et après', async () => {
     preparer()
     monter()
     const bouton = await screen.findByRole('button', { name: 'Aucune autre réserve' })
@@ -1074,9 +1075,11 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(temps.dataset.fait).toBe('non')
     expect(temps.querySelector('small').textContent).toMatch(/aucune notée$/)
     fireEvent.click(bouton)
-    expect(temps.dataset.fait).toBe('oui')
-    expect(temps.querySelector('small').textContent).toBe('Fait · aucune')
+    expect(temps.dataset.fait).toBe('non')
+    expect(temps.querySelector('small').textContent).toMatch(/aucune notée$/)
+    expect(temps.textContent).not.toContain('Fait')
     expect(document.querySelector('[data-etape="verifier"]').dataset.courant).toBe('non')
+    expect(document.querySelector('[data-etape="documents"]').dataset.courant).toBe('oui')
   })
 
   // Rejeu G5 — « Aucune autre réserve » a un effet visible : la colonne de droite est marquée et la phrase le dit.
