@@ -169,6 +169,16 @@ describe('ChantierGateTimeline — WIR202 fiche de recette IEC 62446-1', () => {
     ).toBeInTheDocument()
   })
 
+  it('les deux constats faits avec le client se saisissent ; vide reste vide', async () => {
+    const user = userEvent.setup()
+    await ouvrirFormulaire(user)
+    await user.selectOptions(screen.getByLabelText('Étanchéité des passages de toit : vue sous le toit, rien qui goutte'), 'true')
+    await user.click(screen.getByRole('button', { name: /Enregistrer la fiche/ }))
+    await waitFor(() => expect(api.updateRecette).toHaveBeenCalledTimes(1))
+    const [, payload] = api.updateRecette.mock.calls[0]
+    expect(payload).toMatchObject({ etancheite_toit_ok: true, production_vue_client_ok: null })
+  })
+
   it('ajoute un relevé I-V via ajouter-iv une fois la fiche enregistrée', async () => {
     const user = userEvent.setup()
     await ouvrirFormulaire(user)

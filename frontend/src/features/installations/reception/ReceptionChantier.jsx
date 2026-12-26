@@ -335,7 +335,7 @@ export default function ReceptionChantier() {
   const bilan = bilanRecette(points, fiche)
   // Le premier temps suit les constats affichés : un constat à renseigner n'est jamais couvert par « Fait ». Les essais
   // conformes suffisent en revanche à passer au temps suivant.
-  const constats = points.length && inst.type_installation !== 'agricole' ? bilanConstats([...constatsClient(fiche), constatNettoye(reception)]) : null
+  const constats = points.length && inst.type_installation !== 'agricole' ? bilanConstats([...constatsClient(fiche), constatNettoye(reception)], reception.pv_signe) : null
   const verifie = bilan.fait && (constats?.complet ?? true)
   const compteVerifie = constats && [constats.court, bilan.fait && constats.aRenseigner ? `${constats.aRenseigner} à renseigner` : null].filter(Boolean).join(' · ')
   const dateEssai = dateFr(fiche?.date_essai ?? fiche?.date_recette)
