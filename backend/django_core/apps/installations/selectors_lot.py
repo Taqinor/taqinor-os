@@ -100,6 +100,12 @@ def poses_au_plus(installation, produits):
     et des onduleurs de ``produits`` (décision du fondateur, 25/12/2026 : le
     posé dit au client suit les numéros de série). Un genre sans aucune série
     sur le chantier est absent : la quantité saisie reste dite."""
+    return {pid: len(numeros) for pid, numeros in _numeros_poses(installation, produits).items()}
+
+
+def _numeros_poses(installation, produits):
+    """Les numéros que ``poses_au_plus`` compte, chacun une fois :
+    ``{produit_id: [série]}``."""
     from apps.sav.selectors import equipements_series_du_chantier
     from .entete_chantier import _genre
     from .models import ComponentSerial
@@ -114,8 +120,44 @@ def poses_au_plus(installation, produits):
         .exclude(numero_serie='').order_by('id').values(*CHAMPS_RELEVE),
         equipements_series_du_chantier(installation.company, installation.pk))
     suivis = {genres[p.pk][0] for p, _n in vises if numeros.get(p.pk)}
-    return {p.pk: len(numeros.get(p.pk, ())) for p, _n in vises
+    return {p.pk: numeros.get(p.pk, []) for p, _n in vises
             if genres[p.pk][0] in suivis}
+
+
+def poses_de_la_visite(intervention, produits, deja_comptes):
+    """``{produit_id: quantité}`` : la part de ``poses_au_plus`` qui revient à
+    ``intervention``, dont la réconciliation n'est pas validée. Un numéro compte
+    UNE fois, sur la visite où il a été relevé ; le total du chantier, validé
+    compris (``deja_comptes(installation)`` : ``{produit_id: quantité}``), ne
+    dépasse jamais ses numéros. Un numéro qu'aucune visite ouverte ne porte
+    (import au parc, relevé d'une visite déjà validée ou annulée) revient à la
+    première visite ouverte COMMENCÉE ; tant qu'il n'y en a pas, l'article d'une
+    visite sans numéro est absent : il se saisit."""
+    from collections import Counter
+    from .models import Intervention
+    numeros = _numeros_poses(intervention.installation, produits)
+    if not numeros:
+        return {}
+    deja = deja_comptes(intervention.installation)
+    ouvertes = [v for v in Intervention.objects
+                .filter(company=intervention.company, installation=intervention.installation)
+                .order_by('id').values('id', 'statut', 'annulee', 'arrivee_site_le', 'consommation__valide')
+                if v['id'] == intervention.pk or not (v['annulee'] or v['consommation__valide'])]
+    sur_place = (Intervention.Statut.SUR_SITE, Intervention.Statut.TERMINEE, Intervention.Statut.VALIDEE)
+    porteuse = next((v['id'] for v in ouvertes if v['arrivee_site_le'] or v['statut'] in sur_place), None)
+    parts = {}
+    for pid, series in numeros.items():
+        releves = Counter(s['intervention'] for s in series)
+        reste, part = max(len(series) - deja.get(pid, 0), 0), 0
+        for v in ouvertes:
+            n = min(releves[v['id']], reste)
+            reste -= n
+            part = n if v['id'] == intervention.pk else part
+        if porteuse == intervention.pk:
+            part += reste
+        if part or porteuse or not reste:
+            parts[pid] = part
+    return parts
 
 
 def _porteurs_par_chantier(company, installations):
