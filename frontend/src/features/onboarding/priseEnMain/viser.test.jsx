@@ -137,6 +137,22 @@ describe('Le bouton doré de l’aide, au téléphone', () => {
     expect(ou()).toBe('/crm/relances')
   })
 
+  it('la recherche trouve un geste d’un autre écran, ou dit qu’il n’y a rien (C04)', async () => {
+    monter(<PanneauAide donnees={technicien} ecran="/crm/relances" onFermer={() => {}} />)
+    const champ = screen.getByRole('searchbox', { name: 'Chercher un geste' })
+    await userEvent.type(champ, 'arrivee')
+    await userEvent.click(screen.getByRole('button', { name: /Pointer mon arrivée/ }))
+    expect(screen.getByRole('link', { name: 'Y aller' })).toHaveAttribute('href', '/ma-journee')
+    expect(screen.queryByText('Aucun geste à faire sur cet écran.')).not.toBeInTheDocument()
+
+    await userEvent.clear(champ)
+    await userEvent.type(champ, 'zzz')
+    expect(screen.getByText('Rien trouvé pour « zzz »')).toHaveAttribute('role', 'status')
+    await userEvent.click(screen.getByRole('button', { name: 'Effacer la recherche' }))
+    expect(champ).toHaveValue('')
+    expect(screen.getByText('Les gestes de cet écran')).toBeInTheDocument()
+  })
+
   it('sans ligne : reste ouverte et le dit', async () => {
     const fermer = vi.fn()
     monter(<PanneauAide donnees={donnees} ecran="/crm/relances" onFermer={fermer} />)

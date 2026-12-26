@@ -102,10 +102,12 @@ function AideTelephone({ donnees, ecran, onFermer, croix }) {
   const [revu, setRevu] = useState(null)
   const [propose, setPropose] = useState(proposeAide)
   useEffect(() => { recouvrirEcran(true); return () => recouvrirEcran(false) }, [])
-  const garde = (g) => sansAccent(g.titre).includes(sansAccent(cherche.trim()))
   const tous = donnees.paliers.flatMap((p) => p.gestes)
-  const ici = tous.filter((g) => surCetEcran(g, ecran) && aFaire(g) && garde(g))
-  const faits = tous.filter((g) => g.etat === 'fait' && garde(g)).sort((a, b) => String(b.fait_le).localeCompare(String(a.fait_le)))
+  const ici = tous.filter((g) => surCetEcran(g, ecran) && aFaire(g))
+  const faits = tous.filter((g) => g.etat === 'fait').sort((a, b) => String(b.fait_le).localeCompare(String(a.fait_le)))
+  // Une recherche porte sur TOUS les gestes, pas seulement ceux de cet écran (C04).
+  const mots = sansAccent(cherche.trim())
+  const trouves = mots ? tous.filter((g) => sansAccent(`${g.titre} ${g.pourquoi} ${g.se_coche_quand}`).includes(mots)) : []
   const courant = ici.find((g) => g.cle === donnees.geste_suivant) ?? ici[0]
   const { absent, viser } = useViser()
   const aller = (g, clic) => viser(g, clic, onFermer)
@@ -131,41 +133,54 @@ function AideTelephone({ donnees, ecran, onFermer, croix }) {
           <input type="search" aria-label="Chercher un geste" placeholder="Chercher un geste" value={cherche} onChange={(e) => setCherche(e.target.value)}
             className="min-w-0 flex-1 border-0 bg-transparent text-base text-[color:var(--e)] outline-none" />
         </label>
-        <h3 className={SOUS_TITRE}>Les gestes de cet écran</h3>
-        {courant ? (
-          <div className={CARTE}>
-            <p className="m-0 text-base font-semibold">{courant.titre}</p>
-            <p className="m-0 mb-3 mt-1 text-[color:var(--d)]">{courant.pourquoi}</p>
-            <Link to={chemin(courant)} onClick={(clic) => { signaler(courant); aller(courant, clic) }} className={`${OR} !h-12 !rounded-2xl`}>Le faire maintenant</Link>
-            {autres.length > 0 && liste(autres, undefined, aller)}
+        {mots ? (
+          <>
+            <h3 className={SOUS_TITRE}>Résultats</h3>
+            {trouves.length ? <div className={`${CARTE} !py-1`}>{liste(trouves, undefined, aller)}</div> : (
+              <>
+                <p role="status" className="m-0 font-semibold">Rien trouvé pour « {cherche.trim()} »</p>
+                <p className="m-0 mt-1 text-[color:var(--d)]">Essayez un autre mot, ou demandez à votre référent plus bas.</p>
+                <button type="button" onClick={() => setCherche('')} className={`${BOUTON} !min-h-12 self-start bg-transparent !px-0 !text-[color:var(--info)]`}>Effacer la recherche</button>
+              </>
+            )}
+          </>
+        ) : (<>
+          <h3 className={SOUS_TITRE}>Les gestes de cet écran</h3>
+          {courant ? (
+            <div className={CARTE}>
+              <p className="m-0 text-base font-semibold">{courant.titre}</p>
+              <p className="m-0 mb-3 mt-1 text-[color:var(--d)]">{courant.pourquoi}</p>
+              <Link to={chemin(courant)} onClick={(clic) => { signaler(courant); aller(courant, clic) }} className={`${OR} !h-12 !rounded-2xl`}>Le faire maintenant</Link>
+              {autres.length > 0 && liste(autres, undefined, aller)}
+            </div>
+          ) : <p className="m-0 text-[color:var(--d)]">Aucun geste à faire sur cet écran.</p>}
+          <h3 className={SOUS_TITRE}>Revoir un geste</h3>
+          <div className={`${CARTE} !py-1`}>
+            <ul aria-label="Gestes faits" className="m-0 list-none p-0">
+              {(tout ? faits : faits.slice(0, 3)).map((g) => (
+                <li key={g.cle} className="border-0 border-t border-solid border-[var(--t)] py-1 first:border-t-0">
+                  <div className="flex min-h-12 items-center gap-3">
+                    <span aria-hidden="true" className="flex size-7 flex-none items-center justify-center rounded-full bg-[var(--vf)] text-[color:var(--v)]"><Check size={15} strokeWidth={3} /></span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold">{g.titre}</span>
+                      {g.fait_le && <span className="block text-[13px] text-[color:var(--v)]">fait le {dateDite(g.fait_le)}</span>}
+                    </span>
+                    <button type="button" aria-expanded={revu === g.cle} onClick={() => setRevu(revu === g.cle ? null : g.cle)}
+                      className={`${BOUTON} !min-h-12 bg-transparent !text-[color:var(--info)]`}>Revoir</button>
+                  </div>
+                  {revu === g.cle && (
+                    <p className="m-0 pb-1 pl-10 text-[color:var(--d)]">{g.pourquoi} Se coche tout seul quand {g.se_coche_quand}.{' '}
+                      <Link to={chemin(g)} onClick={(clic) => { signaler(g); aller(g, clic) }} className="inline-flex min-h-12 items-center font-semibold text-[color:var(--info)]">Y aller</Link>
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {!faits.length && <p className="m-0 py-3 text-[color:var(--d)]">Aucun geste fait pour l’instant.</p>}
+            {faits.length > 3 && !tout && <button type="button" onClick={() => setTout(true)} className={`${BOUTON} !min-h-12 w-full bg-transparent !text-[color:var(--info)]`}>Voir les {faits.length} gestes faits<ChevronRight size={16} aria-hidden="true" /></button>}
           </div>
-        ) : <p className="m-0 text-[color:var(--d)]">Aucun geste à faire sur cet écran.</p>}
+        </>)}
         {absent && <GesteAbsent geste={absent} donnees={donnees} onAller={onFermer} />}
-        <h3 className={SOUS_TITRE}>Revoir un geste</h3>
-        <div className={`${CARTE} !py-1`}>
-          <ul aria-label="Gestes faits" className="m-0 list-none p-0">
-            {(tout ? faits : faits.slice(0, 3)).map((g) => (
-              <li key={g.cle} className="border-0 border-t border-solid border-[var(--t)] py-1 first:border-t-0">
-                <div className="flex min-h-12 items-center gap-3">
-                  <span aria-hidden="true" className="flex size-7 flex-none items-center justify-center rounded-full bg-[var(--vf)] text-[color:var(--v)]"><Check size={15} strokeWidth={3} /></span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-semibold">{g.titre}</span>
-                    {g.fait_le && <span className="block text-[13px] text-[color:var(--v)]">fait le {dateDite(g.fait_le)}</span>}
-                  </span>
-                  <button type="button" aria-expanded={revu === g.cle} onClick={() => setRevu(revu === g.cle ? null : g.cle)}
-                    className={`${BOUTON} !min-h-12 bg-transparent !text-[color:var(--info)]`}>Revoir</button>
-                </div>
-                {revu === g.cle && (
-                  <p className="m-0 pb-1 pl-10 text-[color:var(--d)]">{g.pourquoi} Se coche tout seul quand {g.se_coche_quand}.{' '}
-                    <Link to={chemin(g)} onClick={(clic) => { signaler(g); aller(g, clic) }} className="inline-flex min-h-12 items-center font-semibold text-[color:var(--info)]">Y aller</Link>
-                  </p>
-                )}
-              </li>
-            ))}
-          </ul>
-          {!faits.length && <p className="m-0 py-3 text-[color:var(--d)]">Aucun geste fait pour l’instant.</p>}
-          {faits.length > 3 && !tout && <button type="button" onClick={() => setTout(true)} className={`${BOUTON} !min-h-12 w-full bg-transparent !text-[color:var(--info)]`}>Voir les {faits.length} gestes faits<ChevronRight size={16} aria-hidden="true" /></button>}
-        </div>
         {(donnees.pret || donnees.paliers.some((p) => p.gestes.some((g) => g.etat === 'nouveau'))) && (
           <Link to="/prise-en-main" onClick={onFermer} className="mt-3 inline-flex min-h-12 items-center text-[15px] font-semibold text-[color:var(--info)] no-underline">Voir ma prise en main</Link>
         )}
