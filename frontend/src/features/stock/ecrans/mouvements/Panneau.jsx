@@ -6,10 +6,13 @@ import { frenchError } from '../../../../lib/frenchError'
 import Charger from './Charger'
 import { Casse, Recevoir, Rendre, Sortir } from './Gestes'
 import { TITRES } from './titres'
+import useCles from './useCles'
+import { EtatLecture } from '../../commun/Pieces'
 
 const ONGLETS = [['charger', 'Charger', 'camion'], ['sortir', 'Sortir', 'haut'], ['rendre', 'Rendre', 'depot'], ['recevoir', 'Recevoir', 'telecharger']]
 
-export default function Panneau({ geste, onGeste, onFermer, onChantier, onEcrit, ...donnees }) {
+export default function Panneau({ geste, onGeste, onFermer, onChantier, onEcrit, listes, ...donnees }) {
+  const cles = useCles()
   const [fait, setFait] = useState(null)
   const [tour, setTour] = useState(0)
   const [erreur, setErreur] = useState('')
@@ -17,14 +20,17 @@ export default function Panneau({ geste, onGeste, onFermer, onChantier, onEcrit,
   const onFait = (f) => { setFait(f); setErreur(''); onEcrit() }
   const annuler = async () => {
     try {
-      await envoyer({ titre: 'Annuler', url: fait.annuler, corps: {} })
+      const r = await envoyer({ titre: 'Annuler', url: fait.annuler, corps: {}, cle: cles.de(fait.annuler) })
+      cles.fini(fait.annuler)
+      if (r?.etat === 'garde') { setFait({ titre: 'Annulation', garde: true }); return }
       setFait(null)
       setTour((t) => t + 1)
       onEcrit()
     } catch (err) { setErreur(err?.response?.data?.detail || frenchError(err, "L'annulation n'a pas abouti.")) }
   }
   const aller = (g) => { setFait(null); onGeste(g) }
-  const commun = { ...donnees, onFait }
+  const commun = { ...donnees, onFait, onEcrit }
+  const enPanne = listes.filter((l) => l.erreur)
   const cle = `${geste}-${tour}`
   return (
     <section className="mv-panneau" aria-label={TITRES[geste]}>
@@ -40,11 +46,12 @@ export default function Panneau({ geste, onGeste, onFermer, onChantier, onEcrit,
           </button>
         ))}
       </div>
+      {enPanne.length ? <EtatLecture erreur={enPanne[0].erreur} relire={() => enPanne.forEach((l) => l.relire())} /> : null}
       {fait ? (
         <div className="mv-fait" role="status">
           <Icone nom="coche" taille={20} trait={2.4} />
-          <b>{fait.titre}</b>
-          {fait.annuler ? <button type="button" className="mv-lien" onClick={annuler}>Annuler</button> : null}
+          <b>{fait.garde ? `En attente d'envoi · ${fait.titre}` : fait.titre}</b>
+          {fait.annuler && !fait.garde ? <button type="button" className="mv-lien" onClick={annuler}>Annuler</button> : null}
           <button type="button" className="mv-lien" onClick={() => { setFait(null); setTour((t) => t + 1) }}>
             {geste === 'charger' ? 'Charger une autre camionnette' : 'Continuer'}
           </button>

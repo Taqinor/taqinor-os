@@ -1,20 +1,21 @@
 /* Le bouton doré du panneau, avec le refus du serveur au-dessus. */
 import Icone from '../../dessin/Icone'
 
-export default function Pied({ geste, titre, libelle, envois, pret }) {
+export default function Pied({ geste, titre, libelle, envois, pret, onPasse }) {
   return (
     <>
       {geste.refus ? (
         <div className="mv-refus" role="alert">
           {geste.refus.phrases.map((p) => <p key={p}>{p}</p>)}
-          {geste.refus.depassement ? (
-            <button type="button" className="mv-lien" onClick={() => geste.lancer(titre, geste.refus.depassement, { accepter: true })}>
+          {geste.refus.montre ? (
+            <button type="button" className="mv-lien" disabled={!pret || geste.enCours}
+              onClick={() => geste.lancer(titre, envois(), { accepter: geste.refus.montre, onPasse })}>
               {titre} quand même
             </button>
           ) : null}
         </div>
       ) : null}
-      <button type="button" className="mv-or" disabled={!pret || geste.enCours} onClick={() => geste.lancer(titre, envois())}>
+      <button type="button" className="mv-or" disabled={!pret || geste.enCours} onClick={() => geste.lancer(titre, envois(), { onPasse })}>
         <Icone nom="coche" taille={20} trait={2.4} />{libelle}
       </button>
     </>

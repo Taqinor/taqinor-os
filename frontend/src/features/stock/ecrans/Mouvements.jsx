@@ -1,5 +1,5 @@
 /* Stock L5 — Mouvements au bureau : le journal à gauche, le geste en cours à droite (`?geste=`). */
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import '../../../styles/stock/84-mouvements-l5.css'
 import { lectures } from '../commun/api'
@@ -14,6 +14,17 @@ import { cleJour, jourLong } from './mouvements/journal'
 
 const uniques = (liste) => [...new Map(liste.map((x) => [x.cle, x])).values()]
 
+/* Le serveur plafonne la page à 200 : on suit `next` pour que chaque article reste choisissable et scannable. */
+const lireProduits = async () => {
+  const tous = []
+  for (let page = 1; page <= 50; page += 1) {
+    const d = await lectures.produits({ page_size: 200, page })
+    tous.push(...(d.results || d))
+    if (!d.next) break
+  }
+  return tous
+}
+
 export default function Mouvements() {
   const [recherche, setRecherche] = useSearchParams()
   const magasin = useHasPermission('stock_magasin')
@@ -25,10 +36,10 @@ export default function Mouvements() {
   const [version, setVersion] = useState(0)
   const [reperes, setReperes] = useState({ auj: 0, lignes: [] })
   const aujourdhui = useLecture(lectures.aujourdhui)
-  const lireLieux = useCallback(() => lectures.lieux().catch(() => []), [])
-  const lireProduits = useCallback(() => lectures.produits({ page_size: 500 }).then((d) => d.results || d), [])
-  const lieux = useLecture(lireLieux).donnees
-  const produits = useLecture(lireProduits).donnees
+  const lieuxLus = useLecture(lectures.lieux)
+  const produitsLus = useLecture(lireProduits)
+  const lieux = lieuxLus.donnees
+  const produits = produitsLus.donnees
   const auj = cleJour()
 
   /* Le sous-titre compte les lignes du jour ; les listes de filtres viennent des 100 dernières lignes. */
@@ -76,7 +87,7 @@ export default function Mouvements() {
       {ouvert ? (
         <Panneau geste={geste} onGeste={(g) => aller({ geste: g })} onFermer={() => aller({ geste: '', article: '', chantier: '' })}
           onChantier={(c) => aller({ chantier: String(c) })} onEcrit={ecrit}
-          auj={aujourdhui.donnees} chantier={recherche.get('chantier')} article={recherche.get('article')}
+          auj={aujourdhui.donnees} aujLu={aujourdhui} listes={[lieuxLus, produitsLus]} chantier={recherche.get('chantier')} article={recherche.get('article')}
           produits={listeProduits} lieux={listeLieux} personnes={personnes} />
       ) : null}
     </div>

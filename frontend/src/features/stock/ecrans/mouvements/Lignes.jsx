@@ -32,7 +32,7 @@ function Vignettes({ ligne, attenue }) {
 }
 
 function Annuler({ ligne, onAnnuler }) {
-  if (!ligne.annulable) return null
+  if (!ligne.annulable || !onAnnuler) return null
   const g = GENRES[ligne.genre] || GENRES.ajustement
   return (
     <button type="button" className="mv-lien" aria-label={`Annuler ${g.annuler} de ${heure(ligne.date)}`}

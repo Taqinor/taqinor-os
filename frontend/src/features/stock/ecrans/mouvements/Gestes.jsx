@@ -5,7 +5,7 @@ import Icone from '../../dessin/Icone'
 import { adresses, lectures } from '../../commun/api'
 import useLecture from '../../commun/useLecture'
 import { EtatLecture } from '../../commun/Pieces'
-import { jour, quantite } from '../../commun/mots'
+import { jour, lieu, quantite } from '../../commun/mots'
 import { cleJour, motArticle, nombre } from './journal'
 import { Ajout, LigneSaisie } from './articles'
 import { auDepot, ligneDe, qte } from './lignesGeste'
@@ -25,6 +25,7 @@ function useLignes(produits, article) {
     lignes, ajouter, vider: () => setLignes([]),
     changer: (i, v) => setLignes((l) => l.map((x, k) => (k === i ? { ...x, quantite: v } : x))),
     retirer: (i) => setLignes((l) => l.filter((_, k) => k !== i)),
+    passee: (id) => setLignes((l) => l.filter((x) => x.produit_id !== id)),
   }
 }
 
@@ -43,26 +44,29 @@ const MOTIFS_SORTIE = ['Dépannage', 'Vente au comptoir', 'Atelier']
 
 export function Sortir({ auj, chantier, article, produits, onFait, onCharger }) {
   const chantiers = auj?.a_charger || []
-  const [pour, setPour] = useState(chantier ? String(chantier) : MOTIFS_SORTIE[0])
+  const [choix, setChoix] = useState(null)
+  /* Un chantier de l'adresse absent de la liste ne part pas en douce : « Dépannage » s'affiche, rien d'autre ne part. */
+  const pour = choix ?? (chantiers.some((c) => String(c.installation.id) === String(chantier)) ? String(chantier) : MOTIFS_SORTIE[0])
   const [reference, setReference] = useState('')
   const s = useLignes(produits, article)
   const choisi = chantiers.find((c) => String(c.installation.id) === pour)
-  const installation = choisi ? choisi.installation.id : (Number(pour) || null)
+  const installation = choisi?.installation.id ?? null
   const partent = s.lignes.filter((l) => qte(l.quantite) > 0)
-  const geste = useGeste(() => { onFait({ titre: `Sortie enregistrée · ${pluriel(partent.length)}` }); s.vider() })
-  const envois = () => partent.map((l) => ({
-    url: adresses.mouvement,
+  const geste = useGeste(({ garde }) => { onFait({ titre: `Sortie · ${pluriel(partent.length)}`, garde }); s.vider() })
+  const envois = () => [{
+    id: 'sortir',
+    url: adresses.sortir,
     corps: {
-      produit: l.produit_id, type_mouvement: 'sortie', quantite: qte(l.quantite), installation,
-      emplacement_source: l.produit.stock_par_emplacement?.find((e) => e.is_principal)?.emplacement_id ?? null,
-      accepter_depassement: false, note: [installation ? '' : pour, reference.trim()].filter(Boolean).join(', '),
+      source: null, installation, accepter_depassement: false,
+      note: [installation ? '' : pour, reference.trim()].filter(Boolean).join(', '),
+      lignes: partent.map((l) => ({ produit: l.produit_id, quantite: qte(l.quantite) })),
     },
-  }))
+  }]
   return (
     <>
       <label className="mv-remis">
         <b>Pour</b>
-        <select value={pour} onChange={(e) => setPour(e.target.value)}>
+        <select value={pour} onChange={(e) => setChoix(e.target.value)}>
           {MOTIFS_SORTIE.map((m) => <option key={m} value={m}>{m}</option>)}
           {chantiers.map((c) => <option key={c.installation.id} value={c.installation.id}>{c.installation.nom}</option>)}
         </select>
@@ -88,8 +92,13 @@ export function Rendre({ chantier, onFait }) {
   const de = (l) => ({ quantite: String(Number(l.a_rendre)), etat: 'bon', ...saisie[l.produit_id] })
   const noter = (id, champ, v) => setSaisie((s) => ({ ...s, [id]: { ...s[id], [champ]: v } }))
   const partent = bilan ? bilan.lignes.filter((l) => qte(de(l).quantite) > 0) : []
-  const geste = useGeste(() => { onFait({ titre: `Retour enregistré · ${pluriel(partent.length)}` }); setChoix(null); lu.relire() })
+  const geste = useGeste(({ garde, donnees }) => {
+    onFait({ titre: `Retour · ${pluriel(partent.length)}`, garde, annuler: donnees?.id ? adresses.annulerGeste(donnees.id) : null })
+    setChoix(null)
+    lu.relire()
+  })
   const envois = () => [{
+    id: `rendre-${bilan.installation.id}`,
     url: adresses.rendre,
     corps: {
       source: bilan.lignes[0].emplacement?.id, destination: null, installation: bilan.installation.id, note: '', accepter_depassement: false,
@@ -113,7 +122,7 @@ export function Rendre({ chantier, onFait }) {
   }
   return (
     <>
-      <p className="mv-phrase"><button type="button" className="mv-lien" onClick={() => setChoix(null)}>Changer</button> {bilan.installation.nom}</p>
+      <p className="mv-phrase mv-phrase--rendre"><button type="button" className="mv-lien" onClick={() => setChoix(null)}>Changer</button> {bilan.installation.nom}</p>
       <div className="mv-corps">
         <ul className="mv-saisies">
           {bilan.lignes.map((l) => (
@@ -135,13 +144,20 @@ export function Rendre({ chantier, onFait }) {
   )
 }
 
-export function Recevoir({ auj, article, produits, onFait }) {
+export function Recevoir({ auj, aujLu, article, produits, onFait, onEcrit }) {
   const [libre, setLibre] = useState(false)
   const [raison, setRaison] = useState('')
   const s = useLignes(produits, article)
   const partent = s.lignes.filter((l) => qte(l.quantite) > 0)
-  const geste = useGeste(() => { onFait({ titre: `Entrée enregistrée · ${pluriel(partent.length)}` }); s.vider() })
+  const [passees, setPassees] = useState(0)
+  const geste = useGeste(({ garde }) => {
+    onFait({ titre: `Entrée · ${pluriel(passees + partent.length)}`, garde })
+    setPassees(0)
+    s.vider()
+  })
+  const onPasse = (e) => { s.passee(e.id); setPassees((n) => n + 1); onEcrit() }
   const envois = () => partent.map((l) => ({
+    id: l.produit_id,
     url: adresses.mouvement,
     corps: { produit: l.produit_id, type_mouvement: 'entree', quantite: qte(l.quantite), note: raison.trim() },
   }))
@@ -150,6 +166,8 @@ export function Recevoir({ auj, article, produits, onFait }) {
     <>
       <div className="mv-corps">
         <h3>Recevoir une commande</h3>
+        {aujLu.erreur ? <EtatLecture erreur={aujLu.erreur} relire={aujLu.relire} /> : null}
+        {auj && !auj.livraisons ? <p>Les livraisons attendues ne sont pas disponibles.</p> : null}
         <ul className="mv-choisir">
           {livraisons.map((l) => (
             <li key={l.bon_commande_id}>
@@ -170,7 +188,7 @@ export function Recevoir({ auj, article, produits, onFait }) {
           </>
         ) : null}
       </div>
-      {libre ? <Pied geste={geste} titre="Entrer" envois={envois} pret={partent.length > 0 && raison.trim() !== ''} libelle={`Entrer ${pluriel(partent.length)}`} /> : null}
+      {libre ? <Pied geste={geste} titre="Entrer" envois={envois} pret={partent.length > 0 && raison.trim() !== ''} libelle={`Entrer ${pluriel(partent.length)}`} onPasse={onPasse} /> : null}
     </>
   )
 }
@@ -183,9 +201,14 @@ export function Casse({ article, produits, lieux, onFait }) {
   const [motif, setMotif] = useState('casse')
   const [emplacement, setEmplacement] = useState('')
   const p = produits.find((x) => String(x.id) === String(produit))
-  const geste = useGeste(() => { onFait({ titre: 'Casse enregistrée' }); setProduit('') })
-  const stock = auDepot(p)
+  const geste = useGeste(({ garde }) => { onFait({ titre: 'Casse', garde }); setProduit('') })
+  const lieuChoisi = lieux.find((l) => String(l.id) === emplacement)
+  const ligneLieu = p?.stock_par_emplacement?.find((e) => String(e.emplacement_id) === emplacement)
+  const stock = emplacement ? (ligneLieu ? Number(ligneLieu.quantite) : null) : auDepot(p)
+  const entiere = Number.isInteger(qte(q)) && qte(q) >= 1
   const envois = () => [{
+    id: `casse-${p.id}`,
+    gardable: false, // la route rebuter ne dédoublonne pas la clé : jamais rejouée toute seule
     url: `/stock/produits/${p.id}/rebuter/`,
     corps: { quantite: qte(q), motif, ...(emplacement ? { emplacement: Number(emplacement) } : {}) },
   }]
@@ -210,10 +233,11 @@ export function Casse({ article, produits, lieux, onFait }) {
             {lieux.filter((l) => !l.est_principal && !l.is_principal).map((l) => <option key={l.id} value={l.id}>{l.nom}</option>)}
           </select>
         </label>
-        {stock !== null ? <p>{nombre(stock)} au dépôt aujourd&apos;hui.</p> : null}
+        {stock !== null ? <p>{nombre(stock)} {emplacement ? `à ${lieu(lieuChoisi?.nom || 'ce lieu')}` : 'au dépôt'} aujourd&apos;hui.</p> : null}
+        {q.trim() && !entiere ? <p role="alert" className="mv-trop">La casse se déclare en unités entières, 1 ou plus.</p> : null}
       </div>
       <p className="mv-rappel">Ce matériel quitte le stock tout de suite.</p>
-      <Pied geste={geste} titre="Déclarer" envois={envois} pret={Boolean(p) && qte(q) >= 1} libelle="Déclarer la casse" />
+      <Pied geste={geste} titre="Déclarer" envois={envois} pret={Boolean(p) && entiere} libelle="Déclarer la casse" />
     </>
   )
 }

@@ -53,7 +53,8 @@ export function Ajout({ produits, onAjouter }) {
     setScan(false)
     try {
       const { data } = await stockApi.resolveCode(code)
-      const trouve = produits.find((p) => p.id === (data?.produit?.id ?? data?.produit_id ?? data?.id))
+      if (data?.type !== 'produit') { setErreur(`Code ${code} : ce n'est pas un article.`); return }
+      const trouve = produits.find((p) => p.id === data.id)
       if (trouve) { setErreur(''); onAjouter(trouve) } else setErreur(`Code ${code} : aucun article trouvé.`)
     } catch { setErreur(`Code ${code} : aucun article trouvé.`) }
   }

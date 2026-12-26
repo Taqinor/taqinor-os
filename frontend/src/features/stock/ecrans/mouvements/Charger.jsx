@@ -15,6 +15,19 @@ import Pied from './Pied'
 const LE = { onduleur: "l'onduleur", cable: 'le câble', panneau: 'les panneaux', batterie: 'la batterie', rail: 'les rails',
   crochet: 'les crochets', coffret: 'le coffret', connecteur: 'les connecteurs', pompe: 'la pompe', variateur: 'le variateur' }
 const nomDe = (van) => van.equipe?.nom || van.nom.split(' ').pop()
+const articles = (n) => `${n} article${n > 1 ? 's' : ''}`
+const FEMININS = ['la batterie', 'la pompe']
+const charges = (marques) => {
+  const fem = marques.every((m) => FEMININS.includes(m))
+  const plusieurs = marques.length > 1 || marques[0]?.startsWith('les ')
+  return `chargé${fem ? 'e' : ''}${plusieurs ? 's' : ''}`
+}
+/* Titre quand aucune liste n'est servie : une panne ou une section absente ne dit jamais « aucun ». */
+const sansChantier = (id, auj, aujLu) => {
+  if (id) return ''
+  if (aujLu.erreur || (auj && !auj.a_charger)) return 'Les chantiers à charger ne sont pas disponibles'
+  return auj ? 'Aucun chantier à charger' : ''
+}
 
 function Serie({ numeros, onChanger }) {
   const [ouvert, setOuvert] = useState(false)
@@ -34,7 +47,7 @@ function Serie({ numeros, onChanger }) {
   )
 }
 
-export default function Charger({ auj, chantier, article, onChantier, produits, lieux, personnes, onFait }) {
+export default function Charger({ auj, aujLu, chantier, article, onChantier, produits, lieux, personnes, onFait }) {
   const liste = auj?.a_charger || []
   const id = Number(chantier) || liste[0]?.installation.id || null
   const lire = useCallback(() => (id ? lectures.aCharger(id) : Promise.resolve(null)), [id])
@@ -62,15 +75,17 @@ export default function Charger({ auj, chantier, article, onChantier, produits, 
   const noms = [...new Set([d?.equipe, ...vans.map(nomDe), ...personnes.map((p) => prenom({ nom: p.mot }))].filter(Boolean))]
 
   const aPartir = lignes.filter((l) => qte(l.quantite) > 0)
-  const geste = useGeste((donnees) => onFait({
-    titre: `${van ? `${lieu(van.nom)} chargée` : 'Chargement enregistré'} · ${donnees?.lignes?.length ?? aPartir.length} articles`,
+  const geste = useGeste(({ garde, donnees }) => onFait({
+    garde,
+    titre: `${van ? `${lieu(van.nom)}${garde ? '' : ' chargée'}` : 'Chargement'} · ${articles(donnees?.lignes?.length ?? aPartir.length)}`,
     annuler: donnees?.id ? adresses.annulerGeste(donnees.id) : null,
   }))
-  const marques = aPartir.filter((l) => l.pret === false).map((l) => LE[genreArticle({ nom: l.nom })]).filter(Boolean)
-  const n = `${aPartir.length} article${aPartir.length > 1 ? 's' : ''}`
+  const marques = [...new Set(aPartir.filter((l) => l.pret === false).map((l) => LE[genreArticle({ nom: l.nom })]).filter(Boolean))]
+  const n = articles(aPartir.length)
   const aVerifier = aPartir.filter((l) => l.au_depot !== null && l.au_depot !== undefined && qte(l.quantite) > l.au_depot).length
   const changer = (i, champ, v) => setLignes((l) => l.map((x, k) => (k === i ? { ...x, [champ]: v } : x)))
   const envois = () => [{
+    id: `charger-${id}`,
     url: adresses.charger,
     corps: {
       destination: van?.id, source: null, installation: id, intervention: null,
@@ -84,7 +99,7 @@ export default function Charger({ auj, chantier, article, onChantier, produits, 
       <div className="mv-chantier">
         <Icone nom="camion" taille={24} />
         <span>
-          <b>{d ? `${d.installation.nom}, ${d.installation.ville}` : 'Aucun chantier à charger'}</b>
+          <b>{d ? `${d.installation.nom}, ${d.installation.ville}` : sansChantier(id, auj, aujLu)}</b>
           <span>
             {[van ? `Dépôt → ${lieu(van.nom).replace(/^C/, 'c')}` : '',
               d?.installation.date_pose ? `pose ${jourCourt(d.installation.date_pose)}` : ''].filter(Boolean).join(' · ')}
@@ -101,9 +116,10 @@ export default function Charger({ auj, chantier, article, onChantier, produits, 
       </div>
       <p className="mv-phrase">
         {d?.commence_par ? `Commencé par ${d.commence_par} sur son téléphone : ${d.articles_prets} prêts sur ${d.articles_total}. ` : ''}
-        {marques.length ? `Charger ${n} marque aussi ${marques.join(' et ')} comme chargés.` : ''}
+        {marques.length ? `Charger ${n} marque aussi ${marques.join(' et ')} comme ${charges(marques)}.` : ''}
       </p>
       <div className="mv-corps">
+        {!id && aujLu.erreur ? <EtatLecture erreur={aujLu.erreur} relire={aujLu.relire} /> : null}
         {lu.chargement || lu.erreur ? <EtatLecture chargement={lu.chargement} erreur={lu.erreur} relire={lu.relire} /> : null}
         <ul className="mv-saisies">
           {lignes.map((l, i) => (

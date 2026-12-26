@@ -6,7 +6,7 @@ const P = { omar: { id: 2, nom: 'Omar' }, karim: { id: 5, nom: 'Karim' }, yousse
 const DEPOT = { id: 1, nom: 'Dépôt principal', est_camionnette: false }
 const van = (id, nom) => ({ id, nom: `Camionnette ${nom}`, est_camionnette: true })
 const art = (produit_id, quantite, en_tout, extra = {}) => ({
-  produit_id, nom: PRODUITS[produit_id - 1].nom, quantite, unite: PRODUITS[produit_id - 1].unite, en_tout, soldes: [], ...extra,
+  produit_id, nom: PRODUITS[produit_id - 1].nom, quantite, unite: PRODUITS[produit_id - 1].unite_stock, en_tout, soldes: [], ...extra,
 })
 const inst = (id, nom, ville) => ({ id, reference: `CHT-202612-000${id % 10}`, nom, ville, date_pose: '2026-12-29' })
 const ligne = (cle, genre, date, par, articles, extra = {}) => ({
@@ -34,7 +34,7 @@ const JOURNAL = [
 const contrat = (nom) => JSON.parse(fs.readFileSync(new URL(`../../../../../backend/django_core/apps/stock/contract_samples/${nom}.json`, import.meta.url)))
 const CHARGE = contrat('a_charger').exemple
 const item = (produit_id, besoin, au_depot, pret, extra = {}) => ({
-  produit_id, nom: PRODUITS[produit_id - 1].nom, sku: PRODUITS[produit_id - 1].sku, unite: PRODUITS[produit_id - 1].unite,
+  produit_id, nom: PRODUITS[produit_id - 1].nom, sku: PRODUITS[produit_id - 1].sku, unite: PRODUITS[produit_id - 1].unite_stock,
   besoin, deja_charge: 0, quantite: besoin, au_depot, reste_au_depot_apres: au_depot - besoin, manque: 0,
   pret, pret_par: pret ? 'Omar' : null, numeros_serie: [], ...extra,
 })

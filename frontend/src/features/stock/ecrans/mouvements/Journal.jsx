@@ -2,13 +2,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Icone from '../../dessin/Icone'
-import { adresses, lectures } from '../../commun/api'
+import { adresses, exporterJournal, lectures } from '../../commun/api'
 import { EtatLecture } from '../../commun/Pieces'
 import useEnvois from '../../commun/useEnvois'
-import stockApi from '../../../../api/stockApi'
 import { downloadBlob, stampedFilename } from '../../../../utils/downloadBlob'
 import { useHasPermission } from '../../../../hooks/useHasPermission'
 import { frenchError } from '../../../../lib/frenchError'
+import useCles from './useCles'
 import { Ligne, Paire, Pose } from './Lignes'
 import { CHIPS, PERIODES, cleJour, enJours, parametres, titreJour } from './journal'
 
@@ -47,6 +47,8 @@ export default function Journal({ filtres, onFiltre, personnes, chantiers, artic
   const j = useJournal(parametres(filtres), version)
   const { envoyer } = useEnvois()
   const peutExporter = useHasPermission('stock_export')
+  const magasin = useHasPermission('stock_magasin')
+  const cles = useCles()
   const [message, setMessage] = useState(null)
   const [serre, setSerre] = useState(() => window.localStorage?.getItem('stock.journal.serre') === '1')
   const auj = cleJour()
@@ -55,7 +57,9 @@ export default function Journal({ filtres, onFiltre, personnes, chantiers, artic
     setMessage(null)
     const [sorte, id] = l.cle.split('-')
     try {
-      await envoyer({ titre: 'Annuler', url: sorte === 'geste' ? adresses.annulerGeste(id) : adresses.annulerMouvement(id), corps: {} })
+      const r = await envoyer({ titre: 'Annuler', url: sorte === 'geste' ? adresses.annulerGeste(id) : adresses.annulerMouvement(id), corps: {}, cle: cles.de(l.cle) })
+      cles.fini(l.cle)
+      if (r?.etat === 'garde') { setMessage("Annulation en attente d'envoi."); return }
       j.relire()
       onChange?.()
     } catch (err) {
@@ -65,7 +69,7 @@ export default function Journal({ filtres, onFiltre, personnes, chantiers, artic
   const exporter = async () => {
     setMessage(null)
     try {
-      const res = await stockApi.exportMouvementsXlsx(filtres.article ? { produit: filtres.article } : {})
+      const res = await exporterJournal(parametres(filtres))
       if (res.status === 202) { setMessage('Export en préparation. Une notification vous préviendra.'); return }
       downloadBlob(res.data, stampedFilename('mouvements-stock', 'xlsx'))
     } catch { setMessage('Export indisponible. Réessayez.') }
@@ -127,9 +131,9 @@ export default function Journal({ filtres, onFiltre, personnes, chantiers, artic
             <div key={jour.cle} role="rowgroup" className="mv-jour">
               <div role="row"><span role="cell" className="mv-jour__titre">{titreJour(jour.cle, auj)}</span></div>
               {jour.blocs.map((b) => {
-                if (b.paire) return <Paire key={b.cle} paire={b.paire} onAnnuler={annuler} />
-                if (b.ligne.genre === 'pose') return <Pose key={b.cle} ligne={b.ligne} onAnnuler={annuler} />
-                return <Ligne key={b.cle} ligne={b.ligne} onAnnuler={annuler} />
+                if (b.paire) return <Paire key={b.cle} paire={b.paire} onAnnuler={magasin ? annuler : null} />
+                if (b.ligne.genre === 'pose') return <Pose key={b.cle} ligne={b.ligne} onAnnuler={magasin ? annuler : null} />
+                return <Ligne key={b.cle} ligne={b.ligne} onAnnuler={magasin ? annuler : null} />
               })}
             </div>
           ))}
