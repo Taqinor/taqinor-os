@@ -206,7 +206,10 @@ def creer_exemple(user):
         RelanceEtape.objects.bulk_create([RelanceEtape(
             company=user.company, lead=lead, due_date=aujourd_hui_local(),
             cadence=Cadence.GENERIQUE, ordre=1,
-            canal=RelanceEtape.Canal.APPEL, libelle=LIBELLE_ETAPE)])
+            canal=RelanceEtape.Canal.APPEL, libelle=LIBELLE_ETAPE,
+            # Sans gabarit, le message de la touche serait vide : le geste
+            # WhatsApp ne pourrait rien préparer sur l'exemple.
+            template_cle='appel_ouverture')])
     return lead, True
 
 

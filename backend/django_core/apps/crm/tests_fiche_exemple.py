@@ -820,6 +820,42 @@ class AppelSurExempleTests(SocleExemple):
                  for g in palier['gestes'] if g['etat'] == 'fait']
         self.assertIn('noter_appel', faits)
 
+    def test_le_message_de_l_exemple_est_prepare_et_coche_le_geste(self):
+        self.creer()
+        url = f'/api/django/crm/relance-etapes/{self.etape.pk}/'
+        rendu = self.api.get(f'{url}message/').json()
+        self.assertTrue(rendu['message'].strip())
+        self.assertIn(NUMERO.lstrip('+'), rendu['wa_url'])
+        self.assertFalse(rendu['crochets'])  # Z11-2 : le bouton vert l'ouvre tel quel
+        self.assertEqual(self.api.post(f'{url}whatsapp/').status_code, 200)
+        rep = self.api.get('/api/django/onboarding/prise-en-main/moi/')
+        faits = [g['cle'] for palier in rep.json()['paliers']
+                 for g in palier['gestes'] if g['etat'] == 'fait']
+        self.assertIn('envoyer_whatsapp', faits)
+
+    # Z11 A2-08 — le champ « Relance le » de la fiche, où la carte mène.
+    def test_la_date_saisie_sur_la_fiche_d_exemple_coche_le_rappel(self):
+        self.creer()
+        demain = str(timezone.localdate() + timedelta(days=1))
+        self.assertLess(self.api.patch(
+            f'{LEADS}{self.lead.pk}/', {'relance_date': demain},
+            format='json').status_code, 300)
+        rep = self.api.get('/api/django/onboarding/prise-en-main/moi/')
+        faits = [g['cle'] for palier in rep.json()['paliers']
+                 for g in palier['gestes'] if g['etat'] == 'fait']
+        self.assertIn('fixer_rappel', faits)
+
+    def test_sans_texte_prepare_le_geste_whatsapp_reste_a_faire(self):
+        self.creer()
+        RelanceEtape.objects.filter(pk=self.etape.pk).update(template_cle='')
+        rep = self.api.post(
+            f'/api/django/crm/relance-etapes/{self.etape.pk}/whatsapp/')
+        self.assertEqual(rep.status_code, 200)
+        rep = self.api.get('/api/django/onboarding/prise-en-main/moi/')
+        faits = [g['cle'] for palier in rep.json()['paliers']
+                 for g in palier['gestes'] if g['etat'] == 'fait']
+        self.assertNotIn('envoyer_whatsapp', faits)
+
     # Z10 N-01 — la preuve d'un geste ne dépend pas de l'ordre des gestes :
     # touche d'appel fermée, il ne reste que le bouton WhatsApp de la fiche.
     def gestes_faits(self):

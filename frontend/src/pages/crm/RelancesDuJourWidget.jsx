@@ -469,6 +469,10 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0 } = {}) 
               className="mb-3 max-w-full flex-wrap" size="sm" aria-label="Filtrer par type"
               options={optionsFiltres} value={filtre} onChange={setFiltre}
             />
+            {/* A2-17 — listée, jamais comptée (K7) : on le dit. */}
+            {etapes.some((e) => e.exemple) && (
+              <p className="mb-2 text-xs text-muted-foreground">Plus votre fiche d’exemple, hors compteurs.</p>
+            )}
             {visibles.length === 0 ? (
               <p className="text-sm text-muted-foreground" data-testid="file-filtre-vide">
                 {filtreCourant?.libelleVide}

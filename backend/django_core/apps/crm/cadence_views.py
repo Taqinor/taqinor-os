@@ -1197,7 +1197,7 @@ class RelanceEtapeViewSet(ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin, mixi
             raise ConflitEtat(
                 {'erreurs': {'preuve': REFUS_PREUVE_MANQUANTE}})
         garde_rendu_whatsapp(etape, rendu=rendu)  # ACVI44
-        journaliser_whatsapp_ouvert(etape, request.user)
+        journaliser_whatsapp_ouvert(etape, request.user, rendu)
         marquer_premier_contact(etape.lead)
 
         def _audit():

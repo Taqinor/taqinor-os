@@ -63,6 +63,16 @@ describe('AidePosee', () => {
     expect(bulles()).toHaveLength(0)
   })
 
+  it('A-19 : la carte dit déjà le geste sur cet écran : aucune bande en plus', () => {
+    const { container } = render(
+      <>
+        <aside data-carte-detaillee="" />
+        <Ecran ancres={['geste-noter-appel']} />
+      </>,
+    )
+    expect(container.ownerDocument.querySelector('[aria-label="Aide pour ce geste"]')).toBeNull()
+  })
+
   it('échappement ferme, sans enchaîner sur un autre geste', async () => {
     render(<Ecran ancres={['geste-envoyer-whatsapp', 'geste-noter-appel']} />)
     await userEvent.keyboard('{Escape}')

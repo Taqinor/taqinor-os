@@ -9,7 +9,8 @@ from django.db.models import Q
 from apps.onboarding.registre_gestes import GestePriseEnMain, declarer
 
 from .cadence_reperes import (
-    CHAMP_RAPPEL_POSE, CHAMP_WHATSAPP_OUVERT, prefixe_activite_message_ouvert,
+    CHAMP_RAPPEL_POSE, CHAMP_WHATSAPP_OUVERT, OUVERTURE_SANS_TEXTE,
+    prefixe_activite_message_ouvert,
 )
 from .models import LeadActivity, RelanceEtape
 from .suite_touche import q_tache
@@ -70,7 +71,8 @@ def whatsapp_ouvert(user, depuis):
     """WhatsApp OUVERT depuis la fiche (le serveur ne voit pas l'envoi) : la
     marque posée par le serveur, jamais le texte d'une ligne."""
     return _premiere_ligne(user, depuis, Q(
-        kind=LeadActivity.Kind.WHATSAPP, field=CHAMP_WHATSAPP_OUVERT))
+        kind=LeadActivity.Kind.WHATSAPP, field=CHAMP_WHATSAPP_OUVERT)
+        & ~Q(new_value=OUVERTURE_SANS_TEXTE))
 
 
 def rappel_fixe(user, depuis):

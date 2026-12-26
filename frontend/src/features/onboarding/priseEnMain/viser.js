@@ -1,20 +1,24 @@
 /* B04 — un bouton « Le faire maintenant » ou « Y aller » a toujours un effet. Si le repère du
    geste (`data-aide`) est à l'écran, on le montre et on y pose le focus. Sinon, un geste du
    technicien mène à son endroit (partie du chantier, fin de journée ; hors d'un chantier, « Ma
-   journée » le trouve) ; ailleurs on le dit sur son écran, et le lien navigue depuis un autre. */
+   journée » le trouve) ; un geste que la fiche d'exemple porte mène à elle quand la file n'a plus
+   de ligne ; ailleurs on le dit sur son écran, et le lien navigue depuis un autre. */
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { toast } from '../../../lib/toast'
 import { LIEUX, adresseDe, chemin } from './commun'
+import { lireFicheExemple } from './priseEnMainApi'
 
 const CHANTIER = /^\/ma-journee\/(sur-le-toit|fin-de-journee)\/(\d+)$/
 const ATTENTE = 8000
 
 const CACHE = '[hidden], [aria-hidden="true"], [inert]'
 const SAISISSABLE = 'a[href], button, input, select, textarea, [tabindex]'
+// Z11 A2-05/08 — les gestes dont la fiche d'exemple a toujours le repère.
+export const SUR_LA_FICHE = ['envoyer_whatsapp', 'fixer_rappel']
 
 export const cibleDe = (geste) => [...document.querySelectorAll(`[data-aide="${geste.ancre}"]`)]
-  .find((n) => !n.closest(CACHE)) ?? null
+  .find((n) => !n.closest(CACHE) && getComputedStyle(n).display !== 'none') ?? null
 
 export function designer(cible) {
   // Un bouton éteint ne prend pas le focus : on montre ce qui l'entoure.
@@ -46,7 +50,8 @@ export function designerDesQuIlParait(geste) {
   veille.observe(document.body, { childList: true, subtree: true, attributeFilter: ['aria-hidden', 'hidden', 'inert'] })
   minuteur = setTimeout(() => {
     arreter()
-    toast.info?.(`« ${geste.titre} » n’est pas disponible sur ce chantier pour l’instant.`)
+    const ou = LIEUX[geste.cle] ? 'ce chantier' : 'cette fiche'
+    toast.info?.(`« ${geste.titre} » n’est pas disponible sur ${ou} pour l’instant.`)
   }, ATTENTE)
 }
 
@@ -73,6 +78,17 @@ export function useViser() {
       return
     }
     if (!cible && chemin(geste) !== pathname) { fermer?.(); return }
+    if (!cible && SUR_LA_FICHE.includes(geste.cle)) {
+      clic.preventDefault()
+      setManque(null)
+      Promise.resolve(lireFicheExemple()).catch(() => null).then((d) => {
+        if (!d?.fiche) { setManque({ geste, pathname }); return }
+        fermer?.()
+        navigate(`/crm/leads/${d.fiche.lead}`)
+        designerDesQuIlParait(geste)
+      })
+      return
+    }
     clic.preventDefault()
     setManque(cible ? null : { geste, pathname })
     if (!cible) return

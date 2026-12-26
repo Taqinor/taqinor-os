@@ -11,6 +11,7 @@ import { initials } from '../../../ui/Avatar'
 import { normalizePhoneE164, formatDate, formatNumber } from '../../../lib/format'
 import { buildWaUrl } from '../../../lib/contactLinks'
 import { signalerWhatsAppExemple } from '../../onboarding/priseEnMain/priseEnMainApi'
+import useWhatsAppExemple from '../../onboarding/priseEnMain/useWhatsAppExemple'
 import { useConfirmDialog, toast } from '../../../ui/confirm'
 import { useDuplicateCheck } from '../../../hooks/useDuplicateCheck'
 import { useIsAdminOrResponsable } from '../../../hooks/useHasPermission'
@@ -434,11 +435,17 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
       .catch((err) => toast.error(err?.response?.data?.detail || 'Mise à jour de la fiche client impossible.'))
       .finally(() => setSyncBusy(false))
   }
+  const messageExemple = useWhatsAppExemple(leadId, exemple)
   const openWhatsApp = () => {
-    const url = buildWaUrl(waPhone)  // QJR635 — constructeur unique
+    const url = messageExemple || buildWaUrl(waPhone)  // QJR635 — constructeur unique
     if (url) window.open(url, '_blank', 'noopener')
-    if (url && exemple) signalerWhatsAppExemple(leadId)
+    if (messageExemple) signalerWhatsAppExemple(leadId)
   }
+  // Z11 A2-07 — la barre-pouce mobile passe par le même chemin que ce bouton.
+  useEffect(() => {
+    window.addEventListener('lw:open-whatsapp', openWhatsApp)
+    return () => window.removeEventListener('lw:open-whatsapp', openWhatsApp)
+  })
   const composer = () => {
     if (callPhone) window.location.href = `tel:${callPhone}`
   }
@@ -709,6 +716,7 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
           <span className="lw-rail-label">Relance le</span>
           <FieldSavedPulse pulseKey={relancePulse}>
             <DatePicker
+              data-aide={exemple ? 'geste-fixer-rappel' : undefined}
               value={relance ? new Date(`${relance}T00:00:00`) : null}
               onChange={onRelanceChange}
               disabled={!peutModifier}
@@ -882,6 +890,7 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
           className="lw-rail-actions-wa"
           disabled={!waPhone}
           onClick={openWhatsApp}
+          data-aide={exemple ? 'geste-envoyer-whatsapp' : undefined}
           title={waPhone ? 'Ouvrir WhatsApp avec ce contact' : raisonNumero}
         >
           🟢 WhatsApp

@@ -136,6 +136,9 @@ PREFIXE_NOTE_VEILLE = 'Mise en veille '
 # appel, e-mail) n'écrit ce champ, un texte tapé ne coche donc rien.
 CHAMP_RAPPEL_POSE = 'rappel_pose'
 CHAMP_WHATSAPP_OUVERT = 'whatsapp_ouvert'
+#: ``new_value`` d'une ouverture dont AUCUN texte n'était préparé (touche sans
+#: gabarit) : la conversation s'ouvre, le geste de prise en main non.
+OUVERTURE_SANS_TEXTE = 'sans_texte'
 #: Attribut TRANSITOIRE de la touche close sur un créneau d'appel DATÉ.
 ATTRIBUT_RAPPEL_CONVENU = '_rappel_convenu'
 
@@ -626,7 +629,7 @@ def prefixe_activite_message_ouvert(etape):
     return f'WhatsApp ouvert — touche « {libelle} »'
 
 
-def journaliser_whatsapp_ouvert(etape, user):
+def journaliser_whatsapp_ouvert(etape, user, rendu=None):
     """RELANCE-WA (fondateur 08/09/2026) — ouvrir WhatsApp depuis une touche
     n'AVANCE plus la touche. Le clic est INSCRIT dans l'historique du lead
     (activité typée WhatsApp : comptée comme tentative MRY20 et comme premier
@@ -635,11 +638,14 @@ def journaliser_whatsapp_ouvert(etape, user):
     touche faite (décision D5 du 07/09) : une conversation ouverte n'est pas
     une réponse du client. Aucune issue posée → aucune cadence arrêtée,
     aucune avance d'étape."""
+    vide = rendu is not None and not (rendu.get('message') or '').strip()
+    prepare = 'conversation ouverte sans texte' if vide else 'message préparé'
     return creer_activite(
         company=etape.company, lead=etape.lead, user=user,
         kind=LeadActivity.Kind.WHATSAPP, field=CHAMP_WHATSAPP_OUVERT,
+        new_value=OUVERTURE_SANS_TEXTE if vide else None,
         body=(f'{prefixe_activite_message_ouvert(etape)} (cadence '
-              f'{etape.cadence}) : message préparé ; la touche reste à faire '
+              f'{etape.cadence}) : {prepare} ; la touche reste à faire '
               "jusqu'à la réponse du client."))
 
 

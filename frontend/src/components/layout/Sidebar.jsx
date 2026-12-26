@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { Link, NavLink, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import {
   LogOut, ChevronLeft, ChevronRight, Key, Briefcase, User as UserIcon, LayoutGrid,
@@ -118,6 +118,8 @@ export default function Sidebar({ collapsed, onToggle, onNavigate }) {
   const t           = useT()
   // ODY4 — l'app active (null hors app ⇒ coquille neutre).
   const activeApp   = useActiveApp()
+  // A-10 — « Ma prise en main » est un accueil : elle ne demande pas de choisir une app.
+  const surAccueil  = useLocation().pathname === '/prise-en-main'
   // VX86 — badge numérique sur l'item « Approbations » : masqué à 0/erreur/
   // chargement (jamais un « 0 » affiché avant que le compteur réel arrive).
   const { total: approbationsTotal, loading: approbationsLoading, error: approbationsError } = useApprobationsCount()
@@ -193,7 +195,7 @@ export default function Sidebar({ collapsed, onToggle, onNavigate }) {
         ) : (
           // Coquille NEUTRE minimale : Menu d'accueil, préférences, écrans
           // transverses. Aucune app n'est « ouverte », donc aucune nav d'app.
-          !collapsed && (
+          !collapsed && !surAccueil && (
             <p className="sidebar-neutral-hint">
               Choisissez une application pour commencer.
             </p>

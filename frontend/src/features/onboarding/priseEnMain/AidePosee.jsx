@@ -31,6 +31,8 @@ function pointDInsertion(repere) {
 
 // Le geste suivant d'abord, puis le premier à faire dont le repère est là.
 function choisir(donnees) {
+  // A-19 — la carte dépliée est sur l'écran : une seule consigne, la sienne.
+  if (document.querySelector('[data-carte-detaillee]')) return null
   const tous = donnees.paliers.flatMap((p) => p.gestes).filter((g) => aFaire(g) && !POSEES_AILLEURS.has(g.cle))
   tous.sort((a, b) => Number(b.cle === donnees.geste_suivant) - Number(a.cle === donnees.geste_suivant))
   for (const geste of tous) {
@@ -92,7 +94,7 @@ export default function AidePosee({ donnees, ecran = '' }) {
     }
     placer()
     const veille = new MutationObserver(placer)
-    veille.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-aide'] })
+    veille.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-aide', 'data-carte-detaillee'] })
     return () => { veille.disconnect(); retirer(); setPose(null) }
   }, [actif, donnees])
 

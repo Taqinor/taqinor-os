@@ -205,6 +205,14 @@ class HorsChiffresTests(SocleExemple):
             email='essai@example.ma', canal=Lead.Canal.META_ADS,
             gps_lat=33.5, gps_lng=-7.6)
         self.suivre(self.lead)
+        # A2-17 — les gestes de la file, que « Gestes clés par famille
+        # d'appareil » (CAD178, dans « cadences ») compterait.
+        demain = str(timezone.localdate() + timedelta(days=1))
+        for geste, corps in (('reporter', {'rappel_le': demain}),
+                             ('fait', {'outcome': 'joint'})):
+            rep = self.api.post(
+                f'{FILE}{self.etape.pk}/{geste}/', corps, format='json')
+            self.assertLess(rep.status_code, 300, rep.content)
         for chemin, corps in self.travail(self.lead):
             # Ni activité ni rendez-vous ne naissent sur l'exemple.
             rep = self.api.post(chemin, corps, format='json')
