@@ -17,8 +17,36 @@ from __future__ import annotations
 from typing import Any, Dict
 
 from django.contrib.contenttypes.models import ContentType
+from django.core.exceptions import FieldDoesNotExist, ValidationError
 
 from .models import AuditLog
+
+
+def nom_de_reference(modele, champ, valeur, company_id, cache=None):
+    """Une clé étrangère journalisée se LIT par le nom ou la référence de ce
+    qu'elle désigne, jamais par son numéro. Résolu à la lecture : la ligne
+    enregistrée ne change pas (et aucun nom n'y est recopié). Un champ
+    ordinaire, ou une valeur déjà écrite en toutes lettres, est rendu tel quel.
+    """
+    try:
+        field = modele._meta.get_field(champ)
+        cible = field.related_model if field.concrete else None
+        if cible is None or field.many_to_many or valeur in (None, ''):
+            return valeur
+        pk = cible._meta.pk.to_python(valeur)
+    except (AttributeError, FieldDoesNotExist, ValidationError, ValueError,
+            TypeError):
+        return valeur
+    cache = {} if cache is None else cache
+    cle = (cible, pk, company_id)
+    if cle not in cache:
+        objet = cible._base_manager.filter(pk=pk).first()
+        autre = getattr(objet, 'company_id', None)
+        if objet is None or (company_id and autre and autre != company_id):
+            cache[cle] = 'élément supprimé'
+        else:
+            cache[cle] = str(objet).strip()
+    return cache[cle]
 
 
 def reconstruct_as_of(instance_or_ct, object_id=None, dt=None, *, company=None):
@@ -77,7 +105,9 @@ def reconstruct_as_of(instance_or_ct, object_id=None, dt=None, *, company=None):
                 continue
             # ASEC8 — un champ secret n'est jamais restitué en clair (même une
             # ligne écrite avant le caviardage).
-            fields[field] = caviarder_valeur(modele, field, new)
+            fields[field] = nom_de_reference(
+                modele, field, caviarder_valeur(modele, field, new),
+                entry.company_id)
             covered += 1
 
     return {

@@ -51,6 +51,7 @@
                 "peut_modifier": true,
                 "latitude": 33.6861,
                 "longitude": -7.3828,
+                "ville_reconnue": true,
                 "nb_panneaux": null,
                 "materiel_manques": null,
                 "materiel_en_route": null,
@@ -73,6 +74,7 @@
                 "peut_modifier": true,
                 "latitude": 34.0331,
                 "longitude": -5.0003,
+                "ville_reconnue": true,
                 "nb_panneaux": null,
                 "materiel_manques": 2,
                 "materiel_en_route": null,
@@ -108,6 +110,7 @@
                 "peut_modifier": true,
                 "latitude": null,
                 "longitude": null,
+                "ville_reconnue": true,
                 "nb_panneaux": 12,
                 "materiel_manques": 0,
                 "materiel_en_route": {

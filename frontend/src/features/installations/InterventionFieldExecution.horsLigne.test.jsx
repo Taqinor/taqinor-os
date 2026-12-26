@@ -462,6 +462,15 @@ describe('Envois, images et gestes refusés', () => {
       expect(dore()).toHaveAccessibleDescription('Photo possible une fois l’arrivée notée.')
     })
 
+    it('le bouton photo fermé se voit fermé : ni fond doré, ni ombre d’action', () => {
+      const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'styles', 'chantiers', '68-sur-le-toit.css'), 'utf8')
+      const ferme = css.split('}').find((r) => r.split('{')[0].trim().endsWith('.chantiers-v2.ch-toit .ch-toit__or:disabled')) ?? ''
+      expect(ferme).toContain('background: var(--ch-surface-2)')
+      expect(ferme).toContain('color: var(--ch-texte-2)')
+      expect(ferme).toContain('box-shadow: inset 0 0 0 1px var(--ch-filet)')
+      expect(ferme).toContain('cursor: not-allowed')
+    })
+
     it('G7 — sécurité non signée : fermé ; sécurité non lue (réseau) : ouvert', async () => {
       api.getSafety.mockResolvedValue({ data: { signe: false, items: [] } })
       const premier = toit()

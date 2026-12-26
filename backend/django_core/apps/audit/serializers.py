@@ -10,6 +10,7 @@ from apps.parametres.montants_reglages import VALEUR_RESERVEE, valeur_de_journal
 from core.jetons import champ_de_jeton, masquer_jetons
 
 from .models import AuditLog
+from .selectors import nom_de_reference
 
 CASABLANCA = ZoneInfo('Africa/Casablanca')
 
@@ -119,6 +120,11 @@ class AuditLogSerializer(serializers.ModelSerializer):
             if champ_de_jeton(c.get('field')):
                 morceaux.append(changement_de_lien(nom, ancien, nouveau))
                 continue
+            cache = self.context.setdefault('noms_de_reference', {})
+            ancien, nouveau = (
+                nom_de_reference(modele, c.get('field'), c.get(cle),
+                                 obj.company_id, cache)
+                for cle in ('old', 'new'))
             morceaux.append(f'{nom} : {"—" if ancien in (None, "") else ancien} → '
                             f'{"—" if nouveau in (None, "") else nouveau}')
         if len(changes) > 5:

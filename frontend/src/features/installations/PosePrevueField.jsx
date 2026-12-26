@@ -4,7 +4,7 @@ import { FormField, Input } from '../../ui'
    planifiée (date_de_pose.py), le champ la MONTRE en lecture et
    l'enregistrement ne réécrit jamais l'autre date. */
 export default function PosePrevueField({ current, fields, set }) {
-  const datePoseIntervention = current.equipe_pose?.date_debut
+  const datePoseIntervention = current.equipe_pose?.par_intervention && current.equipe_pose.date_debut
     ? String(current.equipe_pose.date_debut).slice(0, 10) : null
   return (
     <FormField label="Pose prévue le" htmlFor="ch-pp"

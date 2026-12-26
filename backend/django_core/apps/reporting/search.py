@@ -45,7 +45,9 @@ from rest_framework.response import Response
 from authentication.permissions import IsAnyRole
 from core import platform
 from core.recherche_fts import requete_prefixe, trigramme_disponible
-from core.texte_libre import TexteLu, sans_montant, sans_trouvailles_masquees
+from core.texte_libre import (
+    TexteLu, lu_seulement_dans_un_montant, masque, sans_montant, sans_trouvailles_masquees,
+)
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers as drf_serializers
@@ -735,10 +737,14 @@ def suggest(request):
     if len(q) < 2:
         return Response({'query': q, 'results': []})
     trigramme = trigramme_disponible()
+    reserve = masque(request.user)
     resultats = []
     for type_, qs, etiquette in _sources_suggest(request.user, co):
         for obj in _suggestions(qs, q, trigramme):
-            label, sublabel = etiquette(obj)
+            textes = etiquette(obj)
+            if reserve and lu_seulement_dans_un_montant([t for t in textes if t], q):
+                continue
+            label, sublabel = (sans_montant(t, request.user) for t in textes)
             score = getattr(obj, 'score_trgm', None)
             resultats.append({
                 'type': type_, 'id': obj.pk, 'label': label or '—',

@@ -33,12 +33,12 @@ function renderPage(ui) {
 describe('JalonsChantierPortailAdmin — PACT100', () => {
   it('affiche la timeline avec statut atteint/non atteint', async () => {
     portailApi.admin.jalonsChantier.liste.mockResolvedValue({
-      data: enveloppe([{ id: 1, chantier_id: 21, libelle: 'Étude', ordre: 1, atteint: true, date_jalon: '2026-07-01', cle_phase: 'etude' }]),
+      data: enveloppe([{ id: 1, chantier_id: 21, chantier_nom: 'Omar Tazi (CHT-7)', libelle: 'Étude', ordre: 1, atteint: true, date_jalon: '2026-07-01', cle_phase: 'etude' }]),
     })
     renderPage(<JalonsChantierPortailAdmin />)
     await waitFor(() => expect(screen.getAllByText('Étude').length).toBeGreaterThan(0))
     expect(screen.getAllByText('Atteint').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('#21').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Omar Tazi (CHT-7)').length).toBeGreaterThan(0)
   })
 
   it('marque un jalon non atteint comme atteint', async () => {

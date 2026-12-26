@@ -224,3 +224,47 @@ class DemandeTicketPortailFkTests(TestCase):
         self.assertIsNone(demande.ticket_id)
         self.assertIsNone(demande.chantier_id)
         self.assertIsNone(demande.client_id)
+
+
+class NomsServisALEquipeTests(TestCase):
+    """L'équipe lit des noms et des références, jamais un numéro de base."""
+
+    def lire(self, vue, acces):
+        from authentication.models import CustomUser
+        from rest_framework.test import APIClient
+        n = next(_seq)
+        api = APIClient()
+        api.force_authenticate(CustomUser.objects.create_user(
+            username=f'wir95-{n}', password='x', role_legacy='admin', company=acces))
+        rep = api.get(f'/api/django/portail/{vue}-portail/')
+        self.assertEqual(rep.status_code, 200, rep.content)
+        return rep.json()['results']
+
+    def test_chaque_liste_nomme_ses_fiches(self):
+        co = make_company()
+        client, lead = make_client(co), make_lead(co)
+        devis, facture = make_devis(co, client), make_facture(co, client)
+        chantier = make_installation(co, client)
+        ticket = make_ticket(co, client, chantier)
+        AcceptationDevisPortail.objects.create(company=co, devis=devis, nom_signataire='M. Test')
+        PaiementFacturePortail.objects.create(company=co, facture=facture, montant=Decimal('10'))
+        DocumentClientPortail.objects.create(company=co, client=client, lead=lead)
+        JalonChantierPortail.objects.create(company=co, chantier=chantier, libelle='Pose')
+        DemandeTicketPortail.objects.create(
+            company=co, client=client, chantier=chantier, ticket=ticket, sujet='Panne')
+        nom, site = 'WIR95 Client', f'WIR95 Client ({chantier.reference})'
+        for vue, attendu in (
+                ('acceptations-devis', {'devis_reference': devis.reference}),
+                ('paiements-facture', {'facture_reference': facture.reference}),
+                ('documents-client', {'client_nom': nom, 'lead_nom': 'Lead WIR95'}),
+                ('jalons-chantier', {'chantier_nom': site}),
+                ('demandes-ticket', {'client_nom': nom, 'chantier_nom': site,
+                                     'ticket_reference': ticket.reference})):
+            with self.subTest(vue=vue):
+                ligne = self.lire(vue, co)[0]
+                self.assertEqual({c: ligne[c] for c in attendu}, attendu)
+
+    def test_fiche_liee_disparue_rend_null_sans_masquer_la_ligne(self):
+        co = make_company()
+        AcceptationDevisPortail.objects.create(company=co, devis_id=999999, nom_signataire='M. Test')
+        self.assertIsNone(self.lire('acceptations-devis', co)[0]['devis_reference'])

@@ -461,6 +461,38 @@ class TestFournisseurAuditTrail(AuditBase):
         self.assertEqual(par_id[diff.id], 'Expected annual kwh : 6000.00 → 9000.00')
         self.assertEqual(par_id[ecrit.id], 'Statut : A → B')
 
+    def test_une_cle_etrangere_se_lit_par_son_nom(self):
+        """Le Journal écrit le nom ou la référence, jamais le numéro, y compris
+        pour une ligne enregistrée avant ce correctif (elle reste intacte)."""
+        from apps.audit.selectors import reconstruct_as_of
+        from apps.crm.models import Client
+        from apps.ventes.models import BonCommande
+        from django.contrib.contenttypes.models import ContentType
+        ancien, nouveau = (
+            Client.objects.create(company=self.company, nom=nom)
+            for nom in ('Amrani', 'Bennani'))
+        ailleurs = Client.objects.create(
+            company=Company.objects.create(slug='cle-ailleurs', nom='Ailleurs'),
+            nom='Secret')
+        changes = [{'field': 'client', 'old': str(ancien.pk), 'new': str(nouveau.pk)},
+                   {'field': 'devis', 'old': str(ailleurs.pk + 10_000), 'new': ''}]
+        autre = [{'field': 'client', 'old': str(ailleurs.pk), 'new': str(nouveau.pk)}]
+        ct = ContentType.objects.get_for_model(BonCommande)
+        lignes = [AuditLog.objects.create(
+            company=self.company, action='update', content_type=ct, object_id='7',
+            object_repr='BC-7', detail='', changes=diff) for diff in (changes, autre)]
+        listing = auth(self.directeur).get(
+            '/api/django/audit/entries/', {'module': 'ventes', 'model': 'boncommande'})
+        par_id = {row['id']: row['detail'] for row in listing.data['results']}
+        self.assertEqual(
+            par_id[lignes[0].id],
+            'Client : Amrani → Bennani ; Devis : élément supprimé → —')
+        self.assertNotIn('Secret', par_id[lignes[1].id])
+        lignes[0].refresh_from_db()
+        self.assertEqual(lignes[0].changes, changes)
+        etat = reconstruct_as_of(ct, '7', company=self.company)
+        self.assertEqual(etat['fields']['client'], 'Bennani')
+
     def test_fournisseur_orm_create_outside_request_not_logged(self):
         from apps.stock.models import Fournisseur
 
