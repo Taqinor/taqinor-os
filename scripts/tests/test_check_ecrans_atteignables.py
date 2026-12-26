@@ -721,7 +721,9 @@ class DepotReelTests(unittest.TestCase):
         # avec (SOLMVP40) ; 19 est le compte REEL mesure sur ce depot a cette
         # date, jamais un plancher arbitraire.
         # 19 -> 20 : app Tâches (features/taches/module.config.jsx, routes seules, sans nav).
-        self.assertEqual(stats["configs"], 20)
+        # 20 -> 21 : « Prise en main » (features/onboarding/module.config.jsx, sans route pour l'instant ;
+        # les écrans du nouvel employé et du Directeur s'y déclareront).
+        self.assertEqual(stats["configs"], 21)
 
     def test_parametres_achats_est_desormais_navigable(self):
         """PACT150 : cas vivant du 07/08/2026 — `AchatsParametresPage` (182
