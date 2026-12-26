@@ -14,6 +14,8 @@ Run :
     python manage.py test apps.installations.tests_fg324_comptage -v2
 """
 import itertools
+import json
+from pathlib import Path
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -157,6 +159,129 @@ class TestSessionComptage(TestCase):
         self.assertEqual(MouvementStock.objects.filter(
             produit=self.produit,
             type_mouvement=MouvementStock.TypeMouvement.AJUSTEMENT).count(), 1)
+
+
+def cles(valeur):
+    """Les clés d'une forme, récursivement (première ligne d'une liste)."""
+    if isinstance(valeur, dict):
+        return {k: cles(v) for k, v in valeur.items()}
+    if isinstance(valeur, list) and valeur and isinstance(valeur[0], dict):
+        return [cles(valeur[0])]
+    return None
+
+
+class TestComptageADeux(TestCase):
+    """ASTK281 — auteur, attendu caché, raison, correction sans fermer."""
+
+    def setUp(self):
+        self.company = make_company()
+        self.admin = make_user(self.company, role='admin')
+        self.api = auth(self.admin)
+        self.session = SessionComptage.objects.create(
+            company=self.company, reference=f'CYC-2-{next(_seq)}',
+            statut=SessionComptage.Statut.EN_COURS)
+        self.lignes = [self._ligne(f'Article {n}') for n in (1, 2, 3)]
+
+    def _ligne(self, nom):
+        r = self.api.post(
+            f'{BASE}/sessions-comptage/{self.session.id}/ajouter-ligne/',
+            {'produit': make_produit(self.company, nom=nom, stock=10).id}, format='json')
+        self.assertEqual(r.status_code, 201, r.content)
+        return r.data['id']
+
+    def _compter(self, ligne, api=None, **corps):
+        return (api or self.api).patch(f'{BASE}/comptage-lignes/{ligne}/', corps, format='json')
+
+    def _appliquer(self, *ids, api=None):
+        return (api or self.api).post(
+            f'{BASE}/sessions-comptage/{self.session.id}/appliquer/',
+            {'lignes': list(ids)}, format='json')
+
+    def _ajustements(self):
+        from apps.stock.models import MouvementStock
+        return MouvementStock.objects.filter(
+            company=self.company, type_mouvement=MouvementStock.TypeMouvement.AJUSTEMENT)
+
+    def test_attendu_cache_avant_la_saisie(self):
+        url = f'{BASE}/sessions-comptage/{self.session.id}/'
+        ligne = self.api.get(url).json()['lignes'][0]
+        self.assertEqual((ligne['quantite_theorique'], ligne['ecart']), (None, None))
+        self.assertEqual(self._compter(self.lignes[0], quantite_comptee=8).status_code, 200)
+        feuille = self.api.get(url).json()
+        ligne = next(x for x in feuille['lignes'] if x['id'] == self.lignes[0])
+        self.assertEqual((ligne['quantite_theorique'], ligne['ecart']), (10, -2))
+        self.assertTrue(ligne['compte_par'] and ligne['compte_le'])
+        self.assertEqual((feuille['comptes'], feuille['total'], feuille['ecarts']), (1, 3, 1))
+        with open(Path(__file__).parent / 'contract_samples' / 'comptage_par_lieu.json',
+                  encoding='utf-8') as f:
+            forme = json.load(f)['exemple']
+        self.assertEqual(cles(feuille), cles(forme))
+
+    def test_appliquer_deux_ecarts_sans_fermer(self):
+        a, b, c = self.lignes
+        self._compter(a, quantite_comptee=8, raison='casse')
+        self._compter(b, quantite_comptee=12)
+        self._compter(c, quantite_comptee=9, raison='perte')
+        r = self._appliquer(a, b)
+        self.assertEqual(r.status_code, 400, r.content)
+        self.assertIn('Article 2', r.json()['lignes'])
+        self.assertEqual(self._ajustements().count(), 0)
+        self.assertEqual(self._compter(b, raison='casse').status_code, 400)  # surplus
+        self.assertEqual(self._compter(b, raison='retour_oublie').status_code, 200)
+        r = self._appliquer(a, b)
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()['statut'], 'en_cours')
+        self.assertEqual(self._ajustements().count(), 2)
+        self.assertEqual(self._appliquer(a, b).status_code, 200)  # second clic
+        self.assertEqual(self._ajustements().count(), 2)
+        self.assertEqual(self._compter(a, quantite_comptee=7).status_code, 409)
+        self.assertEqual(self.api.delete(f'{BASE}/comptage-lignes/{a}/').status_code, 409)
+        r = self.api.post(f'{BASE}/sessions-comptage/{self.session.id}/terminer/')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(self._ajustements().count(), 3)  # seul l'écart restant
+        self.session.refresh_from_db()
+        self.assertIsNotNone(self.session.termine_le)
+        self.assertEqual(self._compter(c, quantite_comptee=10).status_code, 409)
+
+    def test_un_comptage_n_en_ecrase_pas_un_autre(self):
+        autre = auth(make_user(self.company))
+        self._compter(self.lignes[0], quantite_comptee=8)
+        r = self._compter(self.lignes[0], api=autre, quantite_comptee=9, compte_le_lu=None)
+        self.assertEqual(r.status_code, 409, r.content)
+        self.assertEqual((r.json()['quantite_en_base'], r.json()['quantite_saisie']), (8, 9))
+        lu = self.api.get(f'{BASE}/comptage-lignes/{self.lignes[0]}/').json()['compte_le']
+        r = self._compter(self.lignes[0], api=autre, quantite_comptee=9, compte_le_lu=lu)
+        self.assertEqual(r.status_code, 200, r.content)
+
+    def test_technicien_ne_compte_que_sa_camionnette(self):
+        from apps.installations.models import Equipe
+        from apps.roles import permissions_registre as reg
+        from apps.roles.models import Role
+        from apps.stock.models import ProfilLieu
+        role = Role.objects.create(
+            company=self.company, nom='Technicien comptage',
+            permissions=list(reg.TECHNICIEN_PERMISSIONS))
+        tech = User.objects.create_user(
+            username=f'fg324-{next(_seq)}', password='x', company=self.company,
+            role=role)
+        equipe = Equipe.objects.create(company=self.company, nom='Hamza')
+        equipe.membres.add(tech)
+        sienne = make_emplacement(self.company, 'Camionnette Hamza')
+        ProfilLieu.objects.create(
+            company=self.company, emplacement=sienne, est_camionnette=True, equipe=equipe)
+        api = auth(tech)
+        url = f'{BASE}/sessions-comptage/'
+        refus = api.post(url, {'emplacement': make_emplacement(self.company).id}, format='json')
+        self.assertEqual(refus.status_code, 403, refus.content)
+        self.assertEqual(api.post(url, {}, format='json').status_code, 403)
+        self.assertEqual(self._compter(self.lignes[0], api=api, quantite_comptee=8).status_code, 403)
+        r = api.post(url, {'emplacement': sienne.id}, format='json')
+        self.assertEqual(r.status_code, 201, r.content)
+        produit = make_produit(self.company, nom='Câble', stock=5)
+        ligne = api.post(f'{url}{r.data["id"]}/ajouter-ligne/', {'produit': produit.id}, format='json')
+        self.assertEqual(ligne.status_code, 201, ligne.content)
+        self.assertEqual(self._compter(ligne.data['id'], api=api, quantite_comptee=0).status_code, 200)
+        self.assertEqual(self._appliquer(ligne.data['id'], api=api).status_code, 403)
 
 
 class TestFiltresIllisibles(TestCase):

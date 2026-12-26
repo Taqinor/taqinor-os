@@ -1,0 +1,104 @@
+"""Les lieux du stock : contenu, dernier comptage, réglage d'une camionnette.
+
+Run :
+    python manage.py test apps.stock.test_lieux_comptes -v 2
+"""
+import itertools
+import json
+from decimal import Decimal
+from pathlib import Path
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from rest_framework.test import APIClient
+from rest_framework_simplejwt.tokens import AccessToken
+
+from apps.installations.models import Equipe, SessionComptage
+from apps.stock.models import EmplacementStock, Produit, StockEmplacement
+from apps.stock.services import ensure_emplacements
+from authentication.models import Company
+
+User = get_user_model()
+_seq = itertools.count(1)
+BASE = '/api/django'
+
+
+def cles(valeur):
+    if isinstance(valeur, dict):
+        return {k: cles(v) for k, v in valeur.items()}
+    if isinstance(valeur, list) and valeur and isinstance(valeur[0], dict):
+        return [cles(valeur[0])]
+    return None
+
+
+class LieuxTests(TestCase):
+    def setUp(self):
+        n = next(_seq)
+        self.company = Company.objects.create(slug=f'lieux-co-{n}', nom=f'Lieux {n}')
+        self.admin = User.objects.create_user(
+            username=f'lieux-{n}', password='x', role_legacy='admin', company=self.company)
+        self.api = APIClient()
+        self.api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.admin)}')
+        self.depot = ensure_emplacements(self.company)
+        self.camionnette = EmplacementStock.objects.filter(
+            company=self.company, is_principal=False).first()
+        self.equipe = Equipe.objects.create(company=self.company, nom='Hamza')
+        self.produit = Produit.objects.create(
+            company=self.company, nom='Coffret', sku=f'LIEUX-{n}',
+            prix_achat=Decimal('1'), prix_vente=Decimal('2'), quantite_stock=10)
+        StockEmplacement.objects.create(
+            company=self.company, produit=self.produit, emplacement=self.camionnette, quantite=4)
+
+    def _compter(self, compte):
+        url = f'{BASE}/installations/sessions-comptage/'
+        r = self.api.post(url, {'emplacement': self.camionnette.id}, format='json')
+        self.assertEqual(r.status_code, 201, r.content)
+        session = r.data['id']
+        r = self.api.post(f'{url}{session}/ajouter-ligne/', {'produit': self.produit.id}, format='json')
+        self.api.patch(
+            f'{BASE}/installations/comptage-lignes/{r.data["id"]}/',
+            {'quantite_comptee': compte}, format='json')
+        self.api.post(f'{url}{session}/demarrer/')
+        return session
+
+    def test_reglage_puis_liste_conforme(self):
+        r = self.api.patch(
+            f'{BASE}/stock/lieux/{self.camionnette.id}/',
+            {'est_camionnette': True, 'equipe': self.equipe.id}, format='json')
+        self.assertEqual(r.status_code, 200, r.content)
+        session = self._compter(3)
+        self.api.post(f'{BASE}/installations/sessions-comptage/{session}/terminer/')
+        r = self.api.get(f'{BASE}/stock/lieux/')
+        self.assertEqual(r.status_code, 200, r.content)
+        lieu = next(x for x in r.json()['lieux'] if x['id'] == self.camionnette.id)
+        with open(Path(__file__).parent / 'contract_samples' / 'lieux_stock.json',
+                  encoding='utf-8') as f:
+            forme = json.load(f)['exemple']
+        self.assertEqual(cles({'lieux': [lieu]}), cles(forme))
+        self.assertEqual(lieu['equipe'], {'id': self.equipe.id, 'nom': 'Hamza'})
+        self.assertEqual(lieu['articles'], 1)
+        dernier = lieu['dernier_comptage']
+        self.assertEqual((dernier['id'], dernier['ecarts']), (session, 1))
+        self.assertTrue(dernier['date'] and dernier['par'])
+        self.assertIsNone(lieu['comptage_en_cours'])
+
+    def test_comptage_en_cours(self):
+        session = self._compter(4)
+        SessionComptage.objects.filter(pk=session).update(statut=SessionComptage.Statut.EN_COURS)
+        lieux = self.api.get(f'{BASE}/stock/lieux/').json()['lieux']
+        lieu = next(x for x in lieux if x['id'] == self.camionnette.id)
+        self.assertEqual(lieu['comptage_en_cours']['id'], session)
+        self.assertEqual(lieu['comptage_en_cours']['comptes'], 1)
+        self.assertIsNone(lieu['dernier_comptage'])
+
+    def test_refus(self):
+        url = f'{BASE}/stock/lieux/'
+        r = self.api.patch(f'{url}{self.depot.id}/', {'est_camionnette': True}, format='json')
+        self.assertEqual(r.status_code, 409, r.content)
+        autre = Company.objects.create(slug=f'lieux-autre-{next(_seq)}', nom='Autre')
+        etrangere = Equipe.objects.create(company=autre, nom='X')
+        r = self.api.patch(f'{url}{self.camionnette.id}/', {'equipe': etrangere.id}, format='json')
+        self.assertEqual(r.status_code, 400, r.content)
+        ailleurs = EmplacementStock.objects.create(company=autre, nom='Ailleurs')
+        r = self.api.patch(f'{url}{ailleurs.id}/', {'est_camionnette': True}, format='json')
+        self.assertEqual(r.status_code, 404, r.content)

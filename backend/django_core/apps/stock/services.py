@@ -3149,7 +3149,7 @@ def mouvement_type_rebut():
 # FG63, le comptage one-shot) — la diff EST le mouvement.
 
 def appliquer_ecart_inventaire(*, company, produit_id, ecart, reference,
-                               note, user):
+                               note, user, emplacement=None):
     """ASTK38 — UNIQUE application d'un écart d'inventaire au stock LIVE.
 
     Sert les deux chemins de comptage : la session d'inventaire
@@ -3161,7 +3161,11 @@ def appliquer_ecart_inventaire(*, company, produit_id, ecart, reference,
     mouvements (sonde MVT-7). Le mouvement AJUSTEMENT est cohérent avec
     lui-même : |après − avant| == quantite. À appeler dans la transaction de
     l'appelant. Renvoie le mouvement, ou None si écart nul / produit absent
-    (ou d'une autre société)."""
+    (ou d'une autre société).
+
+    ASTK280 — avec ``emplacement``, l'écart porte sur ce lieu ET le total (au
+    dépôt principal, seul le total bouge) et le mouvement garde son lieu."""
+    from .lieux import ecart_au_lieu, tracer_le_lieu
     from .models import MouvementStock, Produit
 
     if not ecart:
@@ -3170,30 +3174,42 @@ def appliquer_ecart_inventaire(*, company, produit_id, ecart, reference,
         id=produit_id, company=company).first()
     if produit is None:
         return None
+    ecart = ecart_au_lieu(produit, emplacement, ecart)
+    if not ecart:
+        return None
     avant = produit.quantite_stock
     apres = avant + ecart
-    return record_stock_movement(
+    mouvement = record_stock_movement(
         company=company, produit=produit,
         type_mouvement=MouvementStock.TypeMouvement.AJUSTEMENT,
         quantite=abs(ecart), quantite_avant=avant, quantite_apres=apres,
         reference=reference, note=note, created_by=user)
+    if emplacement is not None:
+        tracer_le_lieu(mouvement, emplacement)
+    return mouvement
 
 
-def theorique_a_la_saisie(company, produit_id):
+def theorique_a_la_saisie(company, produit_id, emplacement_id=None):
     """ASTK39 — règle fondateur D-ASTK (ASTK37, 06/10/2026) « stock à la
     saisie » : l'écart d'inventaire = compté − stock AU MOMENT où la quantité
     comptée est saisie. Renvoie ce stock (``quantite_stock`` live du produit
     de la société, 0 si inconnu) ; c'est le snapshot à poser dans
     ``quantite_theorique`` au moment de la saisie, pour les DEUX chemins
-    (session d'inventaire et comptage cyclique). Lecture seule."""
+    (session d'inventaire et comptage cyclique). Lecture seule.
+
+    ASTK280 — avec ``emplacement_id``, la quantité de CE lieu."""
+    from .lieux import quantite_du_lieu
     from .models import Produit
 
+    if emplacement_id is not None:
+        produit = Produit.objects.filter(pk=produit_id, company=company).first()
+        return 0 if produit is None else quantite_du_lieu(produit, emplacement_id)
     valeur = (Produit.objects.filter(pk=produit_id, company=company)
               .values_list('quantite_stock', flat=True).first())
     return valeur or 0
 
 
-def appliquer_ecarts_comptage(*, company, lignes, user, reference):
+def appliquer_ecarts_comptage(*, company, lignes, user, reference, emplacement=None):
     """YSTCK1 — poste UN `MouvementStock` AJUSTEMENT par ligne dont
     `quantite_comptee != quantite_theorique` (attribut ``ecart`` non nul, non
     None) et applique cet ÉCART en delta au stock live (ASTK38 — jamais le
@@ -3210,7 +3226,7 @@ def appliquer_ecarts_comptage(*, company, lignes, user, reference):
     ``Produit`` mais jamais la ``SessionComptage``, et ne revérifie pas son
     état : deux appels concurrents pour la MÊME session posteraient deux
     ajustements. C'est l'APPELANT qui doit prendre le verrou de session
-    (``installations.views.comptage.terminer`` le fait, sous
+    (``installations.services_comptage.terminer`` le fait, sous
     ``select_for_update()`` + ``transaction.atomic()``)."""
     from django.db import transaction
 
@@ -3244,7 +3260,7 @@ def appliquer_ecarts_comptage(*, company, lignes, user, reference):
                 company=company, produit_id=ligne.produit_id, ecart=ecart,
                 reference=reference,
                 note=f'Comptage cyclique {reference} — écart {ecart}',
-                user=user)
+                user=user, emplacement=emplacement)
             if mouvement is not None:
                 count += 1
     return count

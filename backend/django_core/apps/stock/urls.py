@@ -37,6 +37,7 @@ from .views import (
     tableau_bord_achats_view,
 )
 
+from .views.lieux import LieuView, LieuxView
 from .views.negoce import NiveauxStockAssistantView  # STK3 (copilote vague 2)
 from .views.panneau_par_defaut import (  # D-ACAL-169
     DefinirPanneauParDefautView, PanneauParDefautView, RetirerPanneauParDefautView,
@@ -171,6 +172,9 @@ urlpatterns = [
     # NTWMS41 - mode « Retour fournisseur » du poste scanner (pre-remplissage).
     path('scanner/retour-fournisseur/', scanner_retour_fournisseur_view,
          name='stock-scanner-retour-fournisseur'),
+    # ASTK279 - les lieux (dépôt, camionnettes) et leur dernier comptage.
+    path('lieux/', LieuxView.as_view(), name='stock-lieux'),
+    path('lieux/<int:pk>/', LieuView.as_view(), name='stock-lieu'),
     # NTP2P17 - dashboard spend management (budgets/top fournisseurs/delais/
     # exceptions 3 voies/notes de frais en attente), lecture seule.
     path('tableau-bord-achats/', tableau_bord_achats_view,

@@ -33,3 +33,78 @@ def lieu_servi(emplacement):
     if emplacement is None:
         return None
     return {'id': emplacement.pk, 'nom': emplacement.nom, 'est_camionnette': est_camionnette(emplacement)}
+
+
+def ecart_au_lieu(produit, emplacement, ecart):
+    """Porte l'écart sur la quantité enregistrée d'un lieu secondaire, qui ne
+    passe jamais sous 0, et rend l'écart réellement applicable au total. Au
+    dépôt principal rien n'est enregistré (il se déduit). Article verrouillé par
+    l'appelant, dans sa transaction."""
+    from .models import StockEmplacement
+    if emplacement is None or emplacement.is_principal:
+        return ecart
+    solde, _cree = StockEmplacement.objects.select_for_update().get_or_create(
+        company=produit.company, produit=produit, emplacement=emplacement,
+        defaults={'quantite': 0})
+    avant = solde.quantite
+    solde.quantite = max(avant + ecart, 0)
+    solde.save(update_fields=['quantite'])
+    return solde.quantite - avant
+
+
+def tracer_le_lieu(mouvement, emplacement):
+    """Note sur le mouvement son lieu et les soldes par lieu juste après."""
+    from .models import ContexteMouvement
+    from .services import stock_breakdown
+    soldes = [{'emplacement_id': ligne['emplacement_id'], 'nom': ligne['emplacement_nom'],
+               'quantite': ligne['quantite']}
+              for ligne in stock_breakdown(mouvement.produit) if ligne['emplacement_id'] is not None]
+    ContexteMouvement.objects.create(
+        company=mouvement.company, mouvement=mouvement, emplacement=emplacement, soldes=soldes)
+
+
+def camionnettes_des_equipes(company, equipes):
+    """Ids des lieux (hors dépôt principal) rattachés à l'une de ces équipes."""
+    from .models import ProfilLieu
+    return set(ProfilLieu.objects.filter(
+        company=company, equipe__in=equipes, emplacement__is_principal=False,
+    ).values_list('emplacement_id', flat=True))
+
+
+def lieux_ouverts(company):
+    """Les lieux non archivés de la société, profil et équipe chargés."""
+    from .models import EmplacementStock
+    from .services import ensure_emplacements
+    ensure_emplacements(company)
+    return (EmplacementStock.objects.filter(company=company, archived=False)
+            .select_related('profil__equipe').order_by('-is_principal', 'ordre', 'nom'))
+
+
+def articles_par_lieu(company):
+    """``{emplacement_id: nombre d'articles présents}``, en une passe."""
+    from .services import stock_breakdown_map
+    compte = {}
+    for lignes in stock_breakdown_map(company).values():
+        for ligne in lignes:
+            if ligne['emplacement_id'] is not None and ligne['quantite'] > 0:
+                compte[ligne['emplacement_id']] = compte.get(ligne['emplacement_id'], 0) + 1
+    return compte
+
+
+def regler_lieu(emplacement, **champs):
+    """Écrit le profil du lieu (``est_camionnette``, ``equipe``) ; le dépôt
+    principal n'est jamais une camionnette (409)."""
+    from core.conflit_etat import ConflitEtat
+
+    from .models import ProfilLieu
+    if emplacement.is_principal and (champs.get('est_camionnette') or champs.get('equipe')):
+        raise ConflitEtat('Le dépôt principal n’est jamais une camionnette.')
+    profil, _cree = ProfilLieu.objects.get_or_create(
+        emplacement=emplacement, defaults={
+            'company': emplacement.company, 'est_camionnette': est_camionnette(emplacement)})
+    for champ, valeur in champs.items():
+        setattr(profil, champ, valeur)
+    if champs:
+        profil.save(update_fields=list(champs))
+    emplacement.profil = profil
+    return emplacement
