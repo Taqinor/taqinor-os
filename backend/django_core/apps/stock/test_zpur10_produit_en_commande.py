@@ -4,7 +4,8 @@ produit + exposition de la quantité en-commande.
 Le sélecteur `quantite_en_commande_produit`/`bcf_sources_en_commande_produit`
 (YPROC9) existait déjà et alimentait le NET de réappro, mais n'était PAS
 exposé sur la fiche produit. Ce test couvre :
-  * le calcul (Σ des restants sur BCF BROUILLON/ENVOYE, jamais ANNULE/RECU) ;
+  * le calcul (en route = Σ des restants sur BCF ENVOYE ; le brouillon à part ;
+    jamais ANNULE/RECU) ;
   * l'exposition sur `ProduitSerializer` (retrieve) avec les BCF sources ;
   * cross-company : un produit d'une autre société ne fuit rien ;
   * l'impact réappro (le net déduit déjà l'en-commande — non-régression).
@@ -77,7 +78,7 @@ class Zpur10Base(TestCase):
 
 
 class TestCalculEnCommande(Zpur10Base):
-    def test_somme_restants_brouillon_et_envoye(self):
+    def test_un_brouillon_n_est_pas_en_route(self):
         statut_envoye = BonCommandeFournisseur.Statut.ENVOYE
         statut_brouillon = BonCommandeFournisseur.Statut.BROUILLON
         self._bcf('BCF-ZPUR10-0001', statut_envoye,
@@ -85,7 +86,9 @@ class TestCalculEnCommande(Zpur10Base):
         self._bcf('BCF-ZPUR10-0002', statut_brouillon,
                   quantite=10, quantite_recue=4)
         total = quantite_en_commande_produit(self.company, self.produit.id)
-        self.assertEqual(total, 50 + 6)
+        self.assertEqual(total, 50)
+        self.assertEqual(quantite_en_commande_produit(
+            self.company, self.produit.id, statut=statut_brouillon), 6)
 
     def test_annule_et_recu_exclus(self):
         statut_annule = BonCommandeFournisseur.Statut.ANNULE

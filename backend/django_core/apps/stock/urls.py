@@ -37,9 +37,11 @@ from .views import (
     tableau_bord_achats_view,
 )
 
+from .views.lieux import LieuView, LieuxView
 from .views.negoce import NiveauxStockAssistantView  # STK3 (copilote vague 2)
 from .views.aujourdhui import AujourdhuiStockView
 from .views.journal import JournalStockView
+from .views.a_charger import AChargerView, PreparerChargementView
 from .views.panneau_par_defaut import (  # D-ACAL-169
     DefinirPanneauParDefautView, PanneauParDefautView, RetirerPanneauParDefautView,
 )
@@ -175,6 +177,9 @@ urlpatterns = [
     # NTWMS41 - mode « Retour fournisseur » du poste scanner (pre-remplissage).
     path('scanner/retour-fournisseur/', scanner_retour_fournisseur_view,
          name='stock-scanner-retour-fournisseur'),
+    # ASTK279 - les lieux (dépôt, camionnettes) et leur dernier comptage.
+    path('lieux/', LieuxView.as_view(), name='stock-lieux'),
+    path('lieux/<int:pk>/', LieuView.as_view(), name='stock-lieu'),
     # NTP2P17 - dashboard spend management (budgets/top fournisseurs/delais/
     # exceptions 3 voies/notes de frais en attente), lecture seule.
     path('tableau-bord-achats/', tableau_bord_achats_view,
@@ -196,5 +201,7 @@ urlpatterns = [
     path('produits/<int:pk>/retirer-panneau-par-defaut/',
          RetirerPanneauParDefautView.as_view(),
          name='stock-produit-retirer-panneau-par-defaut'),
+    path('gestes/a-charger/', AChargerView.as_view(), name='stock-a-charger'),
+    path('gestes/preparer/', PreparerChargementView.as_view(), name='stock-preparer-chargement'),
     path('', include(router.urls)),
 ]

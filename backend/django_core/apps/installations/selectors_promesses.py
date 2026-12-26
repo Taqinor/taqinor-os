@@ -6,7 +6,29 @@ def _nom_du_client(inst):
     return ' '.join(p for p in (client.prenom, client.nom) if p) if client is not None else ''
 
 
-def promesses_du_produit(company, produit_id):
+def _series_promises(company, produit_id, chantier_ids):
+    """``{installation_id: [numéros]}`` réservés pour ces chantiers au registre des séries."""
+    from .models import SerieEntrepot
+    numeros = {}
+    for pid, numero in (SerieEntrepot.objects.filter(
+            company=company, produit_id=produit_id, installation_id__in=chantier_ids,
+            statut=SerieEntrepot.Statut.RESERVE)
+            .order_by('numero_serie').values_list('installation_id', 'numero_serie')):
+        numeros.setdefault(pid, []).append(numero)
+    return numeros
+
+
+def _chantiers_du_lecteur(company, chantier_ids, user):
+    """Ceux de ``chantier_ids`` que ``user`` compte parmi ses chantiers."""
+    if user is None:
+        return set()
+    from .models import Installation
+    from .selectors_portee import chantiers_du_compte
+    qs = Installation.objects.filter(company=company, pk__in=chantier_ids)
+    return set(chantiers_du_compte(qs, user).values_list('pk', flat=True))
+
+
+def promesses_du_produit(company, produit_id, user=None):
     """Une ligne par chantier qui attend cet article : nom, ville, quantité,
     date de pose retenue, équipe. La pose la plus proche d'abord."""
     from .date_de_pose import date_retenue, poses_retenues
@@ -18,6 +40,9 @@ def promesses_du_produit(company, produit_id):
     chantiers = [r.installation for r in resas]
     poses = poses_retenues(chantiers)
     equipes = equipes_des_chantiers(chantiers, poses)
+    ids = [c.pk for c in chantiers]
+    series = _series_promises(company, produit_id, ids)
+    miens = _chantiers_du_lecteur(company, ids, user)
     lignes = []
     for resa in resas:
         inst = resa.installation
@@ -26,5 +51,6 @@ def promesses_du_produit(company, produit_id):
             'installation_id': inst.pk, 'reference': inst.reference,
             'nom': _nom_du_client(inst) or inst.reference,
             'ville': (inst.site_ville or '').strip() or None, 'quantite': resa.quantite,
-            'date_pose': jour.isoformat() if jour else None, 'equipe': equipes.get(inst.pk)})
+            'date_pose': jour.isoformat() if jour else None, 'equipe': equipes.get(inst.pk),
+            'votre_chantier': inst.pk in miens, 'numeros_serie': series.get(inst.pk, [])})
     return sorted(lignes, key=lambda li: (li['date_pose'] is None, li['date_pose'] or '', li['installation_id']))
