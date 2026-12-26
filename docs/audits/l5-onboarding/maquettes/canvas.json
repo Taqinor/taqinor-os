@@ -14,13 +14,15 @@
     "DirSuivi.dc.html": { "x": 1520, "y": 2040, "w": 1440, "h": 900, "title": "Directeur · 2 · Qui en est où" },
     "DirFiche.dc.html": { "x": 3040, "y": 2040, "w": 1440, "h": 900, "title": "Directeur · 3 · La prise en main d'Anas" },
     "DirReglages.dc.html": { "x": 4560, "y": 2040, "w": 1440, "h": 900, "title": "Directeur · 4 · Réglages" },
+    "Referent.dc.html": { "x": 6080, "y": 2040, "w": 1440, "h": 900, "title": "Référent · 1 · Valider (bureau)" },
     "TelBienvenue.dc.html": { "x": 0, "y": 3060, "w": 390, "h": 844, "title": "Technicien · 1 · Première connexion" },
     "TelJournee.dc.html": { "x": 470, "y": 3060, "w": 390, "h": 844, "title": "Technicien · 2 · Ma journée" },
     "TelGeste.dc.html": { "x": 940, "y": 3060, "w": 390, "h": 844, "title": "Technicien · 3 · Sur le toit" },
     "TelAide.dc.html": { "x": 1410, "y": 3060, "w": 390, "h": 844, "title": "Technicien · 4 · Aide" },
-    "TelCommercial.dc.html": { "x": 1880, "y": 3060, "w": 390, "h": 844, "title": "Commerciale · au téléphone" }
+    "TelCommercial.dc.html": { "x": 1880, "y": 3060, "w": 390, "h": 844, "title": "Commerciale · au téléphone" },
+    "TelReferent.dc.html": { "x": 2350, "y": 3060, "w": 390, "h": 844, "title": "Référent · 2 · Au téléphone" }
   },
-  "order": ["Main.dc.html", "Bienvenue.dc.html", "Geste.dc.html", "Termine.dc.html", "Nouveaute.dc.html", "DirNouvelEmploye.dc.html", "DirSuivi.dc.html", "DirFiche.dc.html", "DirReglages.dc.html", "TelBienvenue.dc.html", "TelJournee.dc.html", "TelGeste.dc.html", "TelAide.dc.html", "TelCommercial.dc.html"],
+  "order": ["Main.dc.html", "Bienvenue.dc.html", "Geste.dc.html", "Termine.dc.html", "Nouveaute.dc.html", "DirNouvelEmploye.dc.html", "DirSuivi.dc.html", "DirFiche.dc.html", "DirReglages.dc.html", "TelBienvenue.dc.html", "TelJournee.dc.html", "TelGeste.dc.html", "TelAide.dc.html", "TelCommercial.dc.html", "Referent.dc.html", "TelReferent.dc.html"],
   "notes": {
     "titre": { "x": 0, "y": -300, "text": "Prise en main — maquettes v1", "kind": "title1", "maxW": 4480 }
   },
