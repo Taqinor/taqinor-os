@@ -65,7 +65,7 @@ export default function Magasin({ donnees }) {
           <Tuile to="/stock/inventaire" icone="liste" titre="Compter">
             {comptage ? (
               <span className="st-at-avance">
-                <small>{`${comptage.lieu ? `${lieu(comptage.lieu)} : ` : ''}${quantite(comptage.comptes)} sur ${quantite(comptage.total)}`}</small>
+                <small>{`${comptage.lieu && lieu(comptage.lieu) !== 'Dépôt' ? `${lieu(comptage.lieu)} : ` : ''}${quantite(comptage.comptes)} sur ${quantite(comptage.total)}`}</small>
                 <span className="st-at-barre" aria-hidden="true">
                   <span style={{ width: `${Math.min(100, (nombre(comptage.comptes) / nombre(comptage.total)) * 100)}%` }} />
                 </span>
