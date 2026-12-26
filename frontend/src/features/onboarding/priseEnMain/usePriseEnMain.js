@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { onOfflineOutboxChange } from '../../../lib/offlineOutbox'
 import { binaryOutbox, fieldOutbox } from '../../installations/offline/fieldOutbox'
 import { CHANGEMENT, lireAvecCopie, marquer, ouverturesGardees } from './copieLocale'
@@ -13,6 +13,40 @@ globalThis.window?.addEventListener('taqinor:auth-logout', () => signales.clear(
 // Z10 N-02 — l'écran hôte dit qu'un geste vient d'être fait : la carte relit la réponse « moi ».
 export const relirePriseEnMain = () => window.dispatchEvent(new Event(COCHEE))
 
+/* Ce qui attend encore sur le téléphone, relu à chaque changement de file. `onEnvoi` (stable) :
+   quelque chose est parti. */
+function useSaisies(onEnvoi) {
+  const [saisies, setSaisies] = useState(RIEN)
+  useEffect(() => {
+    let vivant = true
+    let gardees = 0
+    const relire = async () => {
+      const [ops, photos, ouvertures] = await Promise.all(
+        [fieldOutbox.pending(), binaryOutbox.pending(), ouverturesGardees()].map((p) => p.catch(() => [])))
+      if (!vivant) return
+      const attendent = [...ops, ...photos, ...ouvertures].filter((o) => !o.serverError && !o.refus).length
+      if (attendent < gardees) onEnvoi?.() // un envoi est parti : la coche vient du serveur
+      gardees = attendent
+      setSaisies({ ops: [...ops, ...photos], ouvertures })
+    }
+    relire()
+    const desabonner = onOfflineOutboxChange(relire)
+    window.addEventListener(CHANGEMENT, relire)
+    return () => {
+      vivant = false
+      desabonner()
+      window.removeEventListener(CHANGEMENT, relire)
+    }
+  }, [onEnvoi])
+  return saisies
+}
+
+// Pour qui reçoit déjà la réponse « moi » (« ? Aide ») : les mêmes marques que la carte.
+export function useMarquage(donnees) {
+  const saisies = useSaisies()
+  return useMemo(() => marquer(donnees, saisies), [donnees, saisies])
+}
+
 /* La réponse « moi » pour l'employé connecté. Rend null tant qu'il n'y a rien à montrer : non
    accordé, ou interrupteur éteint. Sans réseau : la dernière copie (PEM38), et les gestes encore
    dans une file sont marqués « à envoyer » ou « à refaire ».
@@ -21,8 +55,8 @@ export const relirePriseEnMain = () => window.dispatchEvent(new Event(COCHEE))
    vienne (menu, adresse, carte) ; rien ne part sans accord ni pour un geste déjà coché. */
 export default function usePriseEnMain(lire = lirePriseEnMain, ecran = null) {
   const [donnees, setDonnees] = useState(null)
-  const [saisies, setSaisies] = useState(RIEN)
   const [tour, setTour] = useState(0)
+  const saisies = useSaisies(useCallback(() => setTour((t) => t + 1), []))
 
   useEffect(() => {
     if (!lire) return undefined
@@ -35,28 +69,9 @@ export default function usePriseEnMain(lire = lirePriseEnMain, ecran = null) {
   }, [lire, tour])
 
   useEffect(() => {
-    let vivant = true
-    let gardees = 0
-    const relire = async () => {
-      const [ops, photos, ouvertures] = await Promise.all(
-        [fieldOutbox.pending(), binaryOutbox.pending(), ouverturesGardees()].map((p) => p.catch(() => [])))
-      if (!vivant) return
-      const reste = [...ops, ...photos, ...ouvertures].filter((o) => !o.serverError && !o.refus).length
-      if (reste < gardees) setTour((t) => t + 1) // un envoi est parti : la coche vient du serveur
-      gardees = reste
-      setSaisies({ ops: [...ops, ...photos], ouvertures })
-    }
-    relire()
-    const desabonner = onOfflineOutboxChange(relire)
     const recharger = () => setTour((t) => t + 1)
-    window.addEventListener(CHANGEMENT, relire)
     window.addEventListener(COCHEE, recharger)
-    return () => {
-      vivant = false
-      desabonner()
-      window.removeEventListener(CHANGEMENT, relire)
-      window.removeEventListener(COCHEE, recharger)
-    }
+    return () => window.removeEventListener(COCHEE, recharger)
   }, [])
 
   const du = Boolean(ecran) && Boolean(lire) && Boolean(donnees?.paliers.some(

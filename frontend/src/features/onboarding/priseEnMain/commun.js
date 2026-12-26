@@ -43,6 +43,8 @@ export const adresseDe = (cle, id) => (LIEUX[cle].fin
   ? `/ma-journee/fin-de-journee/${id}` : `/ma-journee/sur-le-toit/${id}?detail=${LIEUX[cle].partie}`)
 
 export const aFaire = (g) => g.etat === 'a_faire' || g.etat === 'nouveau'
+// Ce qui reste à proposer : un geste fait sur ce téléphone, en file d'envoi, ne l'est plus.
+export const reste = (g) => aFaire(g) && !g.attente
 /* C-17, K21 — le SEUL décompte de la prise en main : un « savait déjà » n'est
    ni fait ni à faire. `gestes` : ceux d'un palier, ou de plusieurs. */
 export function decompte(gestes) {

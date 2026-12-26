@@ -7,12 +7,13 @@ import useEstTelephone from '../../../hooks/useEstTelephone'
 import { telHref, waHref } from '../../../lib/contactLinks'
 import {
   BOUTON, JETONS, OR, PANNEAU, TITRE, aFaire, chemin, dateDite, decompte, estTechnicien, heure, jour, prenomDe,
-  proposeAide, recouvrirEcran, reglerAide, useMoi,
+  proposeAide, recouvrirEcran, reglerAide, reste, useMoi,
 } from './commun'
 import { signalerOuverture } from './priseEnMainApi'
 import GesteAbsent from './GesteAbsent'
 import Nouvelles from './Nouvelles'
 import { useViser } from './viser'
+import { useMarquage } from './usePriseEnMain'
 
 // Le registre ne nomme qu'un écran par geste ; ceux-ci s'en font aussi ailleurs
 // (A-06, Z5-7) : fiche d'un lead, intervention et fin de journée du chantier.
@@ -29,7 +30,12 @@ const signaler = (g) => { Promise.resolve(signalerOuverture(g.cle)).catch(() => 
 
 function etatDit(g) {
   if (g.etat === 'sait_deja') return 'Vous savez déjà'
-  if (g.etat !== 'fait') return g.etat === 'nouveau' ? 'Nouveau' : 'À faire'
+  if (g.etat !== 'fait') {
+    // Comme la carte : ce qui attend sur le téléphone se dit, `etat` restant celui du serveur.
+    if (g.attente) return 'Fait, à envoyer'
+    if (g.refus) return `À refaire : ${g.refus}`
+    return g.moitie ?? (g.etat === 'nouveau' ? 'Nouveau' : 'À faire')
+  }
   if (!g.fait_le) return 'Fait'
   return jour(g.fait_le) === jour(new Date().toISOString()) ? `Fait à ${heure(g.fait_le)}` : `Fait ${jour(g.fait_le)}`
 }
@@ -85,6 +91,9 @@ function Demander({ referent, grand }) {
   )
 }
 
+// Le geste à mettre en avant : le « suivant » du serveur s'il reste à faire, sinon le premier qui reste.
+const enTete = (gestes, suivant) => gestes.find((g) => g.cle === suivant && reste(g)) ?? gestes.find(reste)
+
 const liste = (gestes, courant, onAller) => (
   <ul className="m-0 list-none p-0">
     {gestes.map((g) => <Geste key={g.cle} geste={g} courant={g.cle === courant} onAller={onAller} />)}
@@ -108,7 +117,7 @@ function AideTelephone({ donnees, ecran, onFermer, croix }) {
   // Une recherche porte sur TOUS les gestes, pas seulement ceux de cet écran (C04).
   const mots = sansAccent(cherche.trim())
   const trouves = mots ? tous.filter((g) => sansAccent(`${g.titre} ${g.pourquoi} ${g.se_coche_quand}`).includes(mots)) : []
-  const courant = ici.find((g) => g.cle === donnees.geste_suivant) ?? ici[0]
+  const courant = enTete(ici, donnees.geste_suivant)
   const { absent, viser } = useViser()
   const aller = (g, clic) => viser(g, clic, onFermer)
   const autres = ici.filter((g) => g !== courant)
@@ -146,11 +155,13 @@ function AideTelephone({ donnees, ecran, onFermer, croix }) {
           </>
         ) : (<>
           <h3 className={SOUS_TITRE}>Les gestes de cet écran</h3>
-          {courant ? (
-            <div className={CARTE}>
-              <p className="m-0 text-[17px] font-semibold">{courant.titre}</p>
-              <p className="m-0 mb-3 mt-1 text-[color:var(--d)]">{courant.pourquoi}</p>
-              <Link to={chemin(courant)} onClick={(clic) => { signaler(courant); aller(courant, clic) }} className={`${OR} !h-12 !rounded-2xl !text-[17px]`}>Le faire maintenant</Link>
+          {ici.length ? (
+            <div className={courant ? CARTE : `${CARTE} !py-1`}>
+              {courant && (<>
+                <p className="m-0 text-[17px] font-semibold">{courant.titre}</p>
+                <p className="m-0 mb-3 mt-1 text-[color:var(--d)]">{courant.pourquoi}</p>
+                <Link to={chemin(courant)} onClick={(clic) => { signaler(courant); aller(courant, clic) }} className={`${OR} !h-12 !rounded-2xl !text-[17px]`}>Le faire maintenant</Link>
+              </>)}
               {autres.length > 0 && liste(autres, undefined, aller)}
             </div>
           ) : <p className="m-0 text-[color:var(--d)]">Aucun geste à faire sur cet écran.</p>}
@@ -216,7 +227,8 @@ function AideTelephone({ donnees, ecran, onFermer, croix }) {
   )
 }
 
-export default function PanneauAide({ donnees, ecran, onFermer }) {
+export default function PanneauAide({ donnees: recues, ecran, onFermer }) {
+  const donnees = useMarquage(recues)
   const telephone = useEstTelephone()
   const croix = useRef(null)
   const { absent, viser } = useViser()
@@ -232,7 +244,7 @@ export default function PanneauAide({ donnees, ecran, onFermer }) {
 
   const tous = donnees.paliers.flatMap((p) => p.gestes)
   const ici = tous.filter((g) => surCetEcran(g, ecran))
-  const courant = (ici.find((g) => g.cle === donnees.geste_suivant && aFaire(g)) ?? ici.find(aFaire))?.cle
+  const courant = enTete(ici, donnees.geste_suivant)?.cle
   const premier = donnees.paliers.find((p) => p.cle === 'aujourd_hui')
   const compte = premier && decompte(premier.gestes)
 
@@ -259,7 +271,7 @@ export default function PanneauAide({ donnees, ecran, onFermer }) {
 }
 
 export function PageGestes({ lire }) {
-  const donnees = useMoi(lire)
+  const donnees = useMarquage(useMoi(lire))
   if (donnees === undefined) return <p role="status" className="p-6 text-sm">Chargement…</p>
   if (!donnees) return <Navigate to="/apps" replace />
   return (
@@ -268,7 +280,7 @@ export function PageGestes({ lire }) {
       {donnees.paliers.map((p) => (
         <section key={p.cle} aria-label={p.titre}>
           <h2 className="m-0 mb-2 flex justify-between text-base font-semibold">{p.titre}<span className="text-[13px] text-[color:var(--d)]">{decompte(p.gestes).texte}</span></h2>
-          {liste(p.gestes, donnees.geste_suivant)}
+          {liste(p.gestes, enTete(donnees.paliers.flatMap((x) => x.gestes), donnees.geste_suivant)?.cle)}
         </section>
       ))}
       <Demander referent={donnees.referent} />

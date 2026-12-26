@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, MessageCircle, Phone, SquarePen, X } from 'lucide-react'
-import { BOUTON, JETONS, TITRE, aFaire, proposeAide } from './commun'
+import { BOUTON, JETONS, TITRE, proposeAide, reste } from './commun'
 import { remettrePlusTard, signalerOuverture } from './priseEnMainApi'
 
 // Ces gestes ont leur propre aide dans leur écran : pas une seconde ici. « Ouvrir Ma journée » est
@@ -34,7 +34,6 @@ function pointDInsertion(repere) {
 function choisir(donnees) {
   // A-19 — la carte dépliée est sur l'écran : une seule consigne, la sienne.
   if (document.querySelector('[data-carte-detaillee]')) return null
-  const reste = (g) => aFaire(g) && !g.attente
   const palier = donnees.paliers.find((p) => p.gestes.some((g) => g.cle === donnees.geste_suivant && reste(g)))
     ?? donnees.paliers.find((p) => p.gestes.some(reste))
   const tous = (palier?.gestes ?? []).filter((g) => reste(g) && !POSEES_AILLEURS.has(g.cle))

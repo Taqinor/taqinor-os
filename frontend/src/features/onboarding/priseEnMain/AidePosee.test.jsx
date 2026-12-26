@@ -7,11 +7,18 @@ import registre from '../../../../../backend/django_core/apps/onboarding/contrac
 import AidePosee from './AidePosee'
 import { useMoi } from './commun'
 import usePriseEnMain from './usePriseEnMain'
-import PanneauAide from './PanneauAide'
+import PanneauAide, { PageGestes } from './PanneauAide'
 import { remettrePlusTard, signalerOuverture } from './priseEnMainApi'
 
 let telephone = false
 vi.mock('../../../hooks/useEstTelephone', () => ({ default: () => telephone }))
+
+// Les saisies encore sur le téléphone : vides, sauf dans les tests hors réseau.
+let enFile = []
+vi.mock('../../installations/offline/fieldOutbox', () => ({
+  fieldOutbox: { pending: () => Promise.resolve(enFile) },
+  binaryOutbox: { pending: () => Promise.resolve([]) },
+}))
 
 vi.mock('./priseEnMainApi', () => ({
   lirePriseEnMain: vi.fn(),
@@ -35,7 +42,7 @@ const Ecran = ({ ancres, ...props }) => (
 )
 
 describe('AidePosee', () => {
-  beforeEach(() => { vi.clearAllMocks(); telephone = false; window.localStorage.clear() })
+  beforeEach(() => { vi.clearAllMocks(); telephone = false; enFile = []; window.localStorage.clear() })
 
   it('ancre absente, rien', () => {
     const { container } = render(<Ecran ancres={['autre-repere']} />)
@@ -182,5 +189,55 @@ describe('AidePosee', () => {
     unmount()
     monter(moi.exemple_valide)
     expect(screen.getByRole('link', { name: 'Voir ma prise en main' })).toHaveAttribute('href', '/prise-en-main')
+  })
+
+  // Le technicien a coché son matériel et pointé son arrivée sans réseau.
+  const horsReseau = () => {
+    const tous = registre.exemple.gestes.filter((g) => g.role === 'Technicien')
+      .map((g) => ({ ...g, etat: g.cle === 'ouvrir_ma_journee' ? 'fait' : 'a_faire', fait_le: null }))
+    const enAttente = ['cocher_materiel', 'pointer_arrivee']
+    enFile = ['intervention.confirmer_charge', 'intervention.checkin'].map((op) => ({ op_type: op, payload: { intervention: 1 } }))
+    return {
+      tous,
+      enAttente: tous.filter((g) => enAttente.includes(g.cle)),
+      suivant: tous.find((g) => g.etat === 'a_faire' && !enAttente.includes(g.cle)),
+      moi: donnees({ geste_suivant: 'cocher_materiel',
+        paliers: [{ cle: 'aujourd_hui', titre: 'Aujourd\'hui', faits: 1, total: tous.length, gestes: tous }] }),
+    }
+  }
+  const panneau = (moiLu) => render(<MemoryRouter><PanneauAide donnees={moiLu} ecran="/ma-journee" onFermer={() => {}} /></MemoryRouter>)
+  const ligne = (g) => screen.getByText(g.titre).closest('li').textContent
+
+  it('B3-04 : au téléphone, un geste en file se dit « à envoyer » et la proposition passe au suivant', async () => {
+    telephone = true
+    const { enAttente, suivant, moi: moiLu } = horsReseau()
+    panneau(moiLu)
+    await waitFor(() => expect(screen.getAllByText('Fait, à envoyer')).toHaveLength(2))
+    for (const g of enAttente) expect(ligne(g)).toContain('Fait, à envoyer')
+    const carte = screen.getByRole('link', { name: 'Le faire maintenant' }).parentElement
+    expect(carte.querySelector('p').textContent).toBe(suivant.titre)
+    expect(screen.getByText('dont 2 à envoyer')).toBeTruthy()
+  })
+
+  it('B3-04 : tout ce qui est à faire ici est en file : la liste le dit, aucun bouton doré', async () => {
+    telephone = true
+    const { enAttente, moi: moiLu } = horsReseau()
+    panneau({ ...moiLu, paliers: [{ ...moiLu.paliers[0], gestes: enAttente }] })
+    await waitFor(() => expect(screen.getAllByText('Fait, à envoyer')).toHaveLength(2))
+    expect(screen.queryByRole('link', { name: 'Le faire maintenant' })).toBeNull()
+    expect(screen.queryByText('Aucun geste à faire sur cet écran.')).toBeNull()
+  })
+
+  it('B3-04 : au poste et sur « Tous mes gestes », la même lecture', async () => {
+    const { enAttente, suivant, moi: moiLu } = horsReseau()
+    const enCours = () => document.querySelector('[aria-current="step"]')?.textContent
+    const { unmount } = panneau(moiLu)
+    await waitFor(() => expect(ligne(enAttente[0])).toContain('Fait, à envoyer'))
+    expect(enCours()).toContain(suivant.titre)
+    unmount()
+    const lire = () => Promise.resolve({ ...moiLu, accorde: true })
+    render(<MemoryRouter><PageGestes lire={lire} /></MemoryRouter>)
+    await waitFor(() => expect(ligne(enAttente[1])).toContain('Fait, à envoyer'))
+    expect(enCours()).toContain(suivant.titre)
   })
 })
