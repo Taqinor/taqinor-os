@@ -377,6 +377,8 @@ describe('BoutonDevis (CAL38)', () => {
     const cadre = await screen.findByTestId('cal-devis-bloquants')
     expect(cadre).toHaveTextContent('Le passe-outre du couple panneau / onduleur est accordé')
     expect(cadre).toHaveTextContent('Prise de terre non justifiée.')
+    // ACAL935 — le cadre refusé dit « Bloquant : N » comme le résumé, N = les points listés.
+    expect(within(cadre).getByTestId('cal-devis-bloquants-etat')).toHaveTextContent('Bloquant : 1 point du dossier')
     expect(cadre).not.toHaveTextContent('TERRE_JUSTIFICATION_MANQUANTE')
   })
 
