@@ -24,6 +24,7 @@ import { useFocusedRecordShortcuts, LEAD_STAGE_SHORTCUTS, dialogueParDessus } fr
 import { pushRecentEntity } from '../../../providers/commandActions'
 import { normalizePhoneE164 } from '../../../lib/format'
 import { buildWaUrl } from '../../../lib/contactLinks'
+import { signalerWhatsAppExemple } from '../../onboarding/priseEnMain/priseEnMainApi'
 import { COLD_STAGE, isStageMoveBackward } from '../stages'
 import { useRaisonFroid } from '../useRaisonFroid'
 import { useSaisieCourte } from '../useSaisieCourte'
@@ -1035,6 +1036,7 @@ export default function LeadWorkspace({
               // QJR635 — constructeur wa.me unique (lib/contactLinks).
               const url = buildWaUrl(waPhone)
               if (url) window.open(url, '_blank', 'noopener')
+              if (url && leadExemple) signalerWhatsAppExemple(leadId)
             }}
           >
             <span aria-hidden="true">🟢</span>

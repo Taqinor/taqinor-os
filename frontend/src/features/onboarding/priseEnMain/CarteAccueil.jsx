@@ -4,14 +4,15 @@
 import { Link } from 'react-router-dom'
 import { useModuleActif } from '../../../hooks/useModuleActif'
 import CartePriseEnMain from './CartePriseEnMain'
-import { estTechnicien } from './commun'
+import { estTechnicien, useFin } from './commun'
 import { lirePriseEnMain } from './priseEnMainApi'
 import usePriseEnMain from './usePriseEnMain'
 
 export default function CarteAccueil({ className = '' }) {
   const allumee = useModuleActif('prise_en_main')
   const donnees = usePriseEnMain(allumee ? lirePriseEnMain : null)
-  if (!donnees || estTechnicien(donnees)) return null
+  const { retiree } = useFin(donnees)
+  if (!donnees || retiree || estTechnicien(donnees)) return null
   return (
     <div className={`flex flex-col gap-2 rounded-[22px] bg-[#f5f4f0] p-2 dark:bg-[#0c1335] ${className}`}>
       <h2 className="m-0 px-2 pt-1 text-xl font-bold text-[#0c1335] dark:text-[#f5f4f0]">Ma prise en main</h2>

@@ -9,7 +9,7 @@ import { telHref, waHref } from '../../../lib/contactLinks'
 import { fuseauMaroc } from '../../../lib/dateLocale'
 import { envoyerMot, lireSuivi, relancerGeste, validerPret } from './directeurApi'
 import { PAGE, CARTE, TITRE, OR, BOUTON, LIEN, CHAMP, dateSeule, jour, jourFinDePhrase, jourHeure, prenom, de, gestesDe, erreursDe, useLecture } from './outils'
-import { Attente, Erreur } from './directeur'
+import { Attente, ConfirmerVuFaire, Erreur, MotsLaisses } from './directeur'
 import { decompte } from './commun'
 
 const LONG = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }
@@ -79,6 +79,7 @@ function Barres({ paliers }) {
 function Suivi({ fiche, onFiche, telephone }) {
   const [mot, setMot] = useState('')
   const [envoi, setEnvoi] = useState(false)
+  const [aConfirmer, setAConfirmer] = useState(false)
   const [suite, setSuite] = useState({}) // le refus du serveur ou la confirmation, par geste
   const { employe, blocage, pret } = fiche
   const nom = prenom(employe.nom)
@@ -110,7 +111,7 @@ function Suivi({ fiche, onFiche, telephone }) {
       <h2 className={`${TITRE} text-base`}>{bloque.titre}</h2>
       <p className="m-0 text-sm">{blocage.ouvertures ? `Ouvert ${blocage.ouvertures} fois, jamais terminé` : 'Pas encore ouvert'}</p>
       <button type="button" disabled={envoi} className={`${fiche.validation_possible ? BOUTON : OR} mt-2 !min-h-12`}
-        onClick={() => agir('relance', () => relancerGeste(employe.id, { cle: blocage.geste }), 'Rappel envoyé.')}>
+        onClick={() => agir('relance', () => relancerGeste(employe.id, { cle: blocage.geste }), `Rappel envoyé. ${nom} le verra à sa prochaine connexion.`)}>
         Rappeler ce geste à {nom}
       </button>
       {retour('relance')}
@@ -132,11 +133,12 @@ function Suivi({ fiche, onFiche, telephone }) {
       )}
       <label htmlFor="mot-referent" className={`${TITRE} mt-1 text-base`}>Un mot pour {nom}</label>
       <span id="mot-facultatif" className="text-xs text-[color:var(--l)]">Facultatif</span>
-      {fiche.mot && <p className="m-0 text-xs text-[color:var(--d)]">Dernier mot : « {fiche.mot.texte} »</p>}
+      <MotsLaisses mots={fiche.mots} />
       <input id="mot-referent" aria-describedby="mot-facultatif" placeholder="Une phrase courte" value={mot}
         onChange={(e) => setMot(e.target.value)} className={`${CHAMP} !min-h-12 !text-base`} />
-      {!pret && fiche.validation_possible && (
-        <button type="button" disabled={envoi} className={`${OR} mt-2`} onClick={() => repondre('vu_faire')}>Je l’ai vu faire</button>
+      {!pret && fiche.validation_possible && (aConfirmer
+        ? <ConfirmerVuFaire nom={nom} disabled={envoi} classe={`${OR} mt-1 w-full`} oui={() => repondre('vu_faire')} annuler={() => setAConfirmer(false)} />
+        : <button type="button" disabled={envoi} className={`${OR} mt-2`} onClick={() => setAConfirmer(true)}>Je l’ai vu faire</button>
       )}
       {!pret && <button type="button" disabled={envoi} className={`${BOUTON} !min-h-12`} onClick={() => repondre('pas_encore')}>Pas encore</button>}
       {texte && (
@@ -175,7 +177,7 @@ function Suivi({ fiche, onFiche, telephone }) {
   return (
     <div className="flex flex-wrap items-start gap-4">
       <article className={`${CARTE} min-w-0 flex-[1_1_640px] px-[26px] py-[22px]`}>
-        <h1 className={`${TITRE} text-2xl`}>La prise en main de {employe.nom}</h1>
+        <h1 className={`${TITRE} text-2xl`}>La prise en main {de(employe.nom)}</h1>
         <p className="m-0 mt-1 text-sm text-[color:var(--d)]">{employe.role} · arrivée {dateSeule(employe.arrive_le, LONG)} · vous l’accompagnez</p>
         <div className="mt-6 flex flex-wrap gap-7">
           {fiche.paliers.map((p) => <Colonne key={p.cle} palier={p} />)}

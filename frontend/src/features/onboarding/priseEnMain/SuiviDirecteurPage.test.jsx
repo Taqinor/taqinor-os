@@ -149,6 +149,8 @@ describe('Prises en main — Directeur', () => {
     lireSuivi.mockResolvedValue({ ...suivi, employes: [{ ...yasmine, pret: { le: '2027-01-05T10:00:00+01:00', par: 'Reda Kasri', valide_soi_meme: false } }] })
     monter('/prises-en-main/31')
     expect(await screen.findByRole('heading', { name: 'La prise en main de Yasmine est terminée' })).toBeInTheDocument()
+    // Z10 N-13 — l'état se lit en tête de fiche, avec l'heure.
+    expect(screen.getByRole('heading', { level: 1 }).parentElement).toHaveTextContent('Terminée le mar. 5 janv. à 9 h 00')
   })
 
   // Z5-6 — un palier entièrement « déjà su » ne se lit pas « 0 sur 0 » en vert (un seul décompte : `commun.js`).
@@ -193,11 +195,13 @@ describe('Prises en main — Directeur', () => {
     expect(screen.getByRole('group', { name: 'Confirmer la relance' }).textContent).toContain('Déjà relancé le mar. 29 déc. à 8 h 31.')
     await userEvent.click(screen.getByRole('button', { name: 'Oui, relancer' }))
     expect(relancerGeste).toHaveBeenCalledTimes(1)
-    expect(await screen.findByRole('status')).toHaveTextContent('Rappel envoyé à Anas.')
+    expect(await screen.findByRole('status')).toHaveTextContent('Rappel envoyé. Anas le verra à sa prochaine connexion.')
   })
 
   it('D-09 — « Un mot » : envoi confirmé avec l’heure, champ vidé, mot gardé sur la fiche', async () => {
-    const avec = { ...anas, mot: { texte: 'Courage', auteur: 'Reda', le: '2026-12-29T09:31:00+01:00' } }
+    const mot = { texte: 'Courage', auteur: 'Reda', le: '2026-12-29T09:31:00+01:00' }
+    const avant = { texte: 'Bienvenue.', auteur: 'Salma', le: '2026-12-28T10:00:00+01:00' }
+    const avec = { ...anas, mot, mots: [mot, avant] }
     envoyerMot.mockResolvedValue(avec)
     monter('/prises-en-main/31')
     const champ = await screen.findByRole('textbox', { name: 'Un mot pour Anas' })
@@ -208,9 +212,25 @@ describe('Prises en main — Directeur', () => {
     expect(champ).toHaveValue('')
     expect(screen.getByText('« Courage »')).toBeInTheDocument()
     expect(screen.getByText('mar. 29 déc. à 8 h 31, par Reda')).toBeInTheDocument()
-    envoyerMot.mockResolvedValue({ ...avec, mot: null })
+    // Z10 N-07 — le mot d'avant reste lisible, sous le dernier.
+    expect(screen.getByText('lun. 28 déc. à 9 h 00, par Salma')).toBeInTheDocument()
+    envoyerMot.mockResolvedValue({ ...avec, mot: null, mots: [] })
     await userEvent.click(screen.getByRole('button', { name: 'Retirer le mot' }))
     expect(envoyerMot).toHaveBeenLastCalledWith(31, { mot: '' })
+  })
+
+  it('Z10 N-15 — Directeur référent : « Je l’ai vu faire » se confirme ou s’annule', async () => {
+    const sien = { ...anas, referent: { ...anas.referent, id: 1 }, validation_possible: true, validation_raison: null }
+    lireSuivi.mockResolvedValue({ ...suivi, employes: [sien, ...suivi.employes.slice(1)] })
+    validerPret.mockResolvedValue(sien)
+    monter('/prises-en-main/31')
+    await userEvent.click(await screen.findByRole('button', { name: 'Je l’ai vu faire' }))
+    expect(validerPret).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Annuler' }))
+    expect(validerPret).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Je l’ai vu faire' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Oui, je l’ai vu faire' }))
+    expect(validerPret).toHaveBeenCalledWith(31, { decision: 'vu_faire' })
   })
 
   it('N-12 — le serveur dit « pas d’écriture » : ni champ ni bouton du mot, le dernier reste lisible', async () => {
@@ -220,7 +240,8 @@ describe('Prises en main — Directeur', () => {
     expect(await screen.findByRole('button', { name: 'Valider moi-même' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Un mot pour Anas' })).toBeNull()
     unmount()
-    lireSuivi.mockResolvedValue({ ...suivi, employes: [{ ...lecteur, mot: { texte: 'Courage', auteur: 'Reda', le: '2026-12-29T09:31:00+01:00' } }] })
+    const courage = { texte: 'Courage', auteur: 'Reda', le: '2026-12-29T09:31:00+01:00' }
+    lireSuivi.mockResolvedValue({ ...suivi, employes: [{ ...lecteur, mot: courage, mots: [courage] }] })
     monter('/prises-en-main/31')
     expect(await screen.findByText('« Courage »')).toBeInTheDocument()
     expect(screen.queryByRole('textbox')).toBeNull()

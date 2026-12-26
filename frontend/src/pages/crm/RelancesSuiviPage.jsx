@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import { CalendarClock } from 'lucide-react'
@@ -22,10 +22,10 @@ import { useIsAdminOrResponsable } from '../../hooks/useHasPermission'
 import { toastError } from '../../lib/toast'
 import { TableauLignes } from '../../ui/TableauDefilant'
 import CartePriseEnMain from '../../features/onboarding/priseEnMain/CartePriseEnMain'
-import usePriseEnMain from '../../features/onboarding/priseEnMain/usePriseEnMain'
+import usePriseEnMain, { relirePriseEnMain } from '../../features/onboarding/priseEnMain/usePriseEnMain'
 import { useModuleActif } from '../../hooks/useModuleActif'
 import useFicheExemple from '../../features/onboarding/priseEnMain/useFicheExemple'
-import { estTechnicien } from '../../features/onboarding/priseEnMain/commun'
+import { estTechnicien, useFin } from '../../features/onboarding/priseEnMain/commun'
 import { getApiError } from '../../lib/apiError'
 
 /* ============================================================================
@@ -589,7 +589,8 @@ export default function RelancesSuiviPage() {
   // PEM28 — `null` sans accord, ou fonction éteinte (aucune lecture) : l'écran reste alors exactement le même.
   const priseEnMain = usePriseEnMain(useModuleActif('prise_en_main') ? undefined : null, 'ouvrir_file_du_jour')
   const [carteFermee, setCarteFermee] = useState(false)
-  const carte = priseEnMain && !carteFermee && !priseEnMainFermee(currentUserId)
+  const { retiree: finVue } = useFin(priseEnMain)
+  const carte = priseEnMain && !finVue && !carteFermee && !priseEnMainFermee(currentUserId)
   const [onglet, setOnglet] = useState('aujourdhui')
   // CAD112 — défaut aligné sur le Cockpit (`RelancesDuJourWidget.jsx`), qui
   // n'envoie AUCUN filtre propriétaire : à « Moi », un admin/responsable
@@ -694,6 +695,14 @@ export default function RelancesSuiviPage() {
   useEffect(() => charger(),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `charger` recrée une fermeture à chaque rendu (owner/today/onglet la referment déjà) ; l'ajouter provoquerait un rechargement à chaque frappe sans rien changer aux dépendances réelles. (D-ENF22)
     [onglet, owner, today])
+
+  // Z10 N-02 — la liste a changé après un geste : la carte se coche sous les yeux.
+  const listeServie = useRef(null)
+  useEffect(() => {
+    if (priseEnMain && listeServie.current && donnees && listeServie.current !== donnees) relirePriseEnMain()
+    listeServie.current = donnees
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- seul un changement de la liste compte : relire « moi » ne doit pas se redéclencher lui-même.
+  }, [donnees])
 
   /** Le lead d'une touche AFFICHÉE (jamais un aller-retour pour le savoir). */
   const leadDeLaTouche = (id) => donnees?.results?.find((e) => e.id === id)?.lead

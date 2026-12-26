@@ -48,6 +48,13 @@ _CHAMPS_MOI = {
     'mot': _forme('Mot', {
         'texte': s.CharField(), 'le': _instant(),
         'auteur': s.CharField(allow_null=True)}, allow_null=True),
+    # Tous les mots, le dernier en tête (``mot`` est le premier).
+    'mots': _forme('MotDeLHistorique', {
+        'texte': s.CharField(), 'le': _instant(),
+        'auteur': s.CharField(allow_null=True)}, many=True),
+    'relances': _forme('Relance', {
+        'geste': s.CharField(), 'le': s.DateTimeField(),
+        'auteur': s.CharField(allow_null=True)}, many=True),
     'plus_tard_le': _instant(),
     'reponse_referent': _forme('ReponseReferent', {
         'reponse': s.ChoiceField(PriseEnMainAccord.REPONSE_CHOICES),
@@ -156,9 +163,7 @@ SUIVI_EMPLOYE = _forme('Employe', {
         'preuve': s.CharField()}, allow_null=True),
     'validation_possible': s.BooleanField(),
     'validation_raison': s.CharField(allow_null=True),
-    'peut_ecrire': s.BooleanField(),
-    'relances': _forme('Relance', {
-        'geste': s.CharField(), 'le': s.DateTimeField()}, many=True)})
+    'peut_ecrire': s.BooleanField()})
 SUIVI = _forme('Suivi', {
     'en_cours': s.IntegerField(), 'a_aider': s.IntegerField(),
     'employes': type(SUIVI_EMPLOYE)(many=True)})

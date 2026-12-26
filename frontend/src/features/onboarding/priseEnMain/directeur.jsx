@@ -1,7 +1,7 @@
 /* PEM45/46 — les composants partagés des écrans du Directeur. */
 import { Link } from 'react-router-dom'
 import { SlidersHorizontal, UserPlus, Users } from 'lucide-react'
-import { CARTE, NOUVEL_EMPLOYE, PAGE, erreursDe } from './outils'
+import { CARTE, LIEN, NOUVEL_EMPLOYE, PAGE, erreursDe, jourAHeure } from './outils'
 
 const RAIL = [
   ['suivi', '/prises-en-main', 'Qui en est où', Users],
@@ -57,5 +57,33 @@ export function Interrupteur({ libelle, actif, onChange, disabled }) {
         <span className={`absolute top-[3px] size-5 rounded-full bg-white ${actif ? 'left-[23px]' : 'left-[3px]'}`} />
       </span>
     </button>
+  )
+}
+
+/* Z10 N-15 — « Je l’ai vu faire » est définitif : il se confirme, sur place (aucune boîte). */
+export function ConfirmerVuFaire({ nom, disabled, oui, annuler, classe }) {
+  return (
+    <div role="group" aria-label="Confirmer la validation" className="flex flex-wrap items-center gap-2">
+      <p className="m-0 w-full text-[13px]">Vous avez vu {nom} faire ces gestes ? Sa prise en main sera terminée, sans retour possible.</p>
+      <button type="button" className={classe} disabled={disabled} onClick={oui}>Oui, je l’ai vu faire</button>
+      <button type="button" className={LIEN} disabled={disabled} onClick={annuler}>Annuler</button>
+    </div>
+  )
+}
+
+/* Z10 N-07 — tous les mots laissés, le dernier en tête : aucun n'en écrase un autre.
+   `retirer` (le Directeur) ne retire que le dernier. */
+export function MotsLaisses({ mots = [], retirer, disabled }) {
+  if (!mots.length) return null
+  return (
+    <ul aria-label="Mots laissés" className="m-0 flex list-none flex-col gap-2 p-0">
+      {mots.map((m, i) => (
+        <li key={`${m.le}-${m.texte}`} className="border-0 border-t border-solid border-[var(--t)] pt-2">
+          <p className="m-0 text-[13px] font-semibold">« {m.texte} »</p>
+          <p className="m-0 text-xs text-[color:var(--d)]">{[m.le && jourAHeure(m.le), m.auteur && `par ${m.auteur}`].filter(Boolean).join(', ')}</p>
+          {i === 0 && retirer && <button type="button" className={`${LIEN} self-start`} disabled={disabled} onClick={retirer}>Retirer le mot</button>}
+        </li>
+      ))}
+    </ul>
   )
 }

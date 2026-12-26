@@ -331,6 +331,25 @@ class GestionTests(SocleGestion):
                            instants(premiere[0]['le']))
         self.assertEqual(lue()['relances'], seconde)
 
+    def test_la_relance_se_voit_chez_l_employe_tant_qu_elle_a_un_objet(self):
+        def chez_lui():
+            return self.appeler('moi', user=self.employe).json()['relances']
+
+        self.assertEqual(chez_lui(), [])
+        self.agir('relance', {'cle': 'noter_appel'}, self.referent)
+        self.assertEqual(
+            [(r['geste'], r['auteur']) for r in chez_lui()],
+            [('noter_appel', 'Salma')])
+        self.agir('sait-deja', {'cle': 'noter_appel'}, self.referent)
+        self.assertEqual(chez_lui(), [])
+
+    def test_rien_a_relancer_apres_la_validation(self):
+        self.tout_regler()
+        self.repondre('vu_faire', self.referent)
+        self.assertEqual(self.agir(
+            'relance', {'cle': 'noter_decision'}, self.directeur
+        ).status_code, 400)
+
     def test_a_deja_du_metier_ne_montre_que_l_essentiel(self):
         def fiche(profil):
             return self.agir(
@@ -372,6 +391,49 @@ class GestionTests(SocleGestion):
         self.assertEqual(self.agir(
             'relance', {'cle': 'noter_appel'}, self.referent).status_code,
             400)
+
+    def test_mots_en_historique_aucun_perdu(self):
+        # Z10 N-07 : le mot du référent n'écrase pas celui du Directeur.
+        def lus(rendu):
+            tete = rendu['mot'] and rendu['mot']['texte']
+            self.assertEqual(
+                tete, rendu['mots'][0]['texte'] if rendu['mots'] else None)
+            return [(m['texte'], m['auteur']) for m in rendu['mots']]
+
+        self.agir('mot', {'mot': 'Du Directeur'}, self.directeur)
+        rendu = self.agir('mot', {'mot': 'Du référent'}, self.referent).json()
+        attendu = [('Du référent', 'Salma'), ('Du Directeur', 'Reda')]
+        self.assertEqual(lus(rendu), attendu)
+        self.assertEqual(lus(self.appeler('moi').json()), attendu)
+        self.assertTrue(all(m['le'] for m in rendu['mots']))
+        # La raison jointe à « pas encore » s'ajoute, elle ne remplace pas.
+        rendu = self.repondre(
+            'pas_encore', self.referent, mot='Encore un devis').json()
+        attendu = [('Encore un devis', 'Salma')] + attendu
+        self.assertEqual(lus(rendu), attendu)
+        # « Retirer le mot » ne retire que le dernier.
+        rendu = self.agir('mot', {'mot': ''}, self.directeur).json()
+        self.assertEqual(lus(rendu), attendu[1:])
+        self.assertEqual(lus(self.appeler('moi').json()), attendu[1:])
+
+    def test_un_mot_refuse_ne_va_pas_au_journal(self):
+        # N-12 + Z10 N-07 : le refus passe avant la ligne du journal.
+        rachid = self.creer_compte(
+            'rachid', self.societe, role='Commercial responsable',
+            droits=list(COMMERCIAL_RESP_PERMISSIONS))
+        for action, corps in (
+                ('mot', {'mot': 'Interdit'}), ('mot', {'mot': ''}),
+                ('accord', {'accorde': True, 'mot': 'Interdit'}),
+                ('validation', {'decision': 'moi_meme', 'mot': 'Interdit'})):
+            self.assertEqual(
+                self.agir(action, corps, rachid).status_code, 403, corps)
+        self.assertEqual(
+            list(preuves.journal_de(self.relu(), 'update')), [])
+        self.assertEqual(self.appeler('moi').json()['mots'], [])
+        # L'historique ne se lit qu'avec la fiche : un collègue n'a rien.
+        self.agir('mot', {'mot': 'Pour elle'}, self.directeur)
+        self.assertEqual(self.appeler(
+            'suivi', user=self.collegue, methode='get').status_code, 403)
 
     # ── Valider « Prêt » ──────────────────────────────────────────────────
     def test_pret_refuse_si_un_geste_manque(self):

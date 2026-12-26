@@ -10,6 +10,7 @@ import {
 import { initials } from '../../../ui/Avatar'
 import { normalizePhoneE164, formatDate, formatNumber } from '../../../lib/format'
 import { buildWaUrl } from '../../../lib/contactLinks'
+import { signalerWhatsAppExemple } from '../../onboarding/priseEnMain/priseEnMainApi'
 import { useConfirmDialog, toast } from '../../../ui/confirm'
 import { useDuplicateCheck } from '../../../hooks/useDuplicateCheck'
 import { useIsAdminOrResponsable } from '../../../hooks/useHasPermission'
@@ -436,6 +437,7 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
   const openWhatsApp = () => {
     const url = buildWaUrl(waPhone)  // QJR635 — constructeur unique
     if (url) window.open(url, '_blank', 'noopener')
+    if (url && exemple) signalerWhatsAppExemple(leadId)
   }
   const composer = () => {
     if (callPhone) window.location.href = `tel:${callPhone}`

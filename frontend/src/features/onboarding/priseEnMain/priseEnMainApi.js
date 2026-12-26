@@ -22,3 +22,6 @@ rejouer()
 export const lireFicheExemple = () => api.get('/crm/fiche-exemple/', silence()).then((r) => r.data)
 export const creerFicheExemple = () => api.post('/crm/fiche-exemple/', undefined, silence()).then((r) => r.data)
 export const retirerFicheExemple = () => api.delete('/crm/fiche-exemple/', silence())
+// Z10 N-01 — le bouton WhatsApp de la fiche d'exemple n'envoie rien : son ouverture est notée.
+export const signalerWhatsAppExemple = (leadId) => api.post(`/crm/leads/${leadId}/whatsapp-ouvert/`, undefined, silence())
+  .catch(() => {})
