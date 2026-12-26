@@ -23,6 +23,7 @@ from .autres_reception import (
 )
 from .brouillon_reception import remplacer_contenu, verrouiller_brouillon
 from .corps_achats import BcfRecevoirCorps
+from .envoi_fournisseur import BcfSuiviSerializer
 from .erreurs_achats import ConflitEtat, EtatIncompatible
 from .models import (
     ContexteMouvement, DetailReception, MouvementStock, PointAVerifier, Produit,
@@ -30,8 +31,7 @@ from .models import (
 )
 from .utils.params import ID_MAX
 from .serializers import (
-    BonCommandeFournisseurSerializer, LigneReceptionFournisseurSerializer,
-    ReceptionFournisseurSerializer,
+    LigneReceptionFournisseurSerializer, ReceptionFournisseurSerializer,
 )
 
 GARDER = 'garder'
@@ -211,7 +211,8 @@ class ReceptionRefSerializer(serializers.Serializer):
     reference = serializers.CharField()
 
 
-class BcfRecuSerializer(BonCommandeFournisseurSerializer):
+@extend_schema_serializer(component_name='BcfRecu')
+class BcfRecuSerializer(BcfSuiviSerializer):
     """La commande rendue par ``recevoir`` : ``trop_recu`` et ``reception``
     sont posés par la vue."""
     trop_recu = TropRecuLigneSerializer(many=True, read_only=True)
@@ -219,8 +220,8 @@ class BcfRecuSerializer(BonCommandeFournisseurSerializer):
     abimes = serializers.SerializerMethodField()
     brouillon_annule = serializers.SerializerMethodField()
 
-    class Meta(BonCommandeFournisseurSerializer.Meta):
-        fields = [*BonCommandeFournisseurSerializer.Meta.fields, 'trop_recu', 'reception',
+    class Meta(BcfSuiviSerializer.Meta):
+        fields = [*BcfSuiviSerializer.Meta.fields, 'trop_recu', 'reception',
                   'abimes', 'brouillon_annule']
 
     @extend_schema_field(serializers.BooleanField())

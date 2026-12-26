@@ -14,7 +14,7 @@ import logging
 
 from django.db import transaction
 from django.utils import timezone
-from drf_spectacular.utils import extend_schema_field
+from drf_spectacular.utils import extend_schema_field, extend_schema_serializer
 from rest_framework import serializers
 from rest_framework.response import Response
 
@@ -243,6 +243,7 @@ class DerniereRelanceSerializer(serializers.Serializer):
     par = serializers.CharField(allow_null=True)
 
 
+@extend_schema_serializer(component_name='BonCommandeFournisseur')  # même composant publié
 class BcfSuiviSerializer(BonCommandeFournisseurSerializer):
     """La commande, avec son envoi, sa dernière relance et son état montré."""
     envoi = serializers.SerializerMethodField()
