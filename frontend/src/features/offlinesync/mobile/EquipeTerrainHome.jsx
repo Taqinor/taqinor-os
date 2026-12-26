@@ -1,7 +1,8 @@
 // NTMOB25 — Accueil mobile rôle « Technicien responsable » :
 // `/mobile/equipe-terrain`, distinct de « Ma journée » (F22, individuelle).
 // Vue d'ÉQUIPE compacte : les interventions du jour de TOUS ses subordonnés
-// directs (`CustomUser.supervisor`, déjà existant), les conflits d'affectation
+// directs (`CustomUser.supervisor`, déjà existant) — REV6A-03 : personne ne lui
+// est rattaché ? toutes celles que le serveur sert —, les conflits d'affectation
 // du jour (`installations/interventions/conflits-affectation/`, FG300 déjà
 // construit) et la réaffectation d'une intervention à un collègue disponible.
 // LECTURE + RÉAFFECTATION seulement : aucune nouvelle règle métier de planning,
@@ -14,6 +15,8 @@ import installationsApi from '../../../api/installationsApi'
 // L'annuaire de la société est DÉJÀ exposé par `coreApi.utilisateurs.list`
 // (PACT120, `GET /users/`) — aucun nouvel endpoint.
 import coreApi from '../../../api/coreApi'
+import crmApi from '../../../api/crmApi'
+import { useCanListAssignableUsers } from '../../../hooks/useHasPermission'
 import { apiErrorMessage } from '../../../lib/apiError'
 import useDroitMetier from '../../sav/useDroitMetier'
 import fetchAllPages from '../../../utils/fetchAllPages'
@@ -37,6 +40,7 @@ export default function EquipeTerrainHome() {
   const isMobile = useIsMobile()
   const navigate = useNavigate()
   const moi = useSelector((s) => s.auth?.user?.id)
+  // { rattachee, membres } : ses subordonnés directs ; sinon les comptes à qui confier une intervention.
   const [equipe, setEquipe] = useState(null)
   const [interventions, setInterventions] = useState(null)
   const [conflits, setConflits] = useState([])
@@ -49,6 +53,7 @@ export default function EquipeTerrainHome() {
   // ailleurs on ne le lit pas et l'écran montre les interventions servies.
   const palier = useSelector((s) => s.auth?.role)
   const voitAnnuaire = palier === 'admin' || palier === 'responsable'
+  const peutLister = useCanListAssignableUsers() && assigner
 
   const charger = useCallback(() => {
     const jour = todayIso()
@@ -58,8 +63,13 @@ export default function EquipeTerrainHome() {
         const list = Array.isArray(rows) ? rows : (rows?.results ?? [])
         // Subordonnés DIRECTS uniquement (le sous-arbre complet est une autre
         // notion, portée par la visibilité des enregistrements — pas ici).
-        setEquipe(list.filter((u) => u.supervisor === moi))
+        const rattaches = list.filter((u) => u.supervisor === moi)
+        if (rattaches.length > 0) return { rattachee: true, membres: rattaches }
+        if (!peutLister) return { rattachee: false, membres: [] }
+        return crmApi.getAssignableUsers({ permission: 'intervention_gerer' })
+          .then((r) => ({ rattachee: false, membres: Array.isArray(r.data) ? r.data : [] }))
       })
+      .then(setEquipe)
       .catch(() => setEquipe(false))
     fetchAllPages((page, { page_size: pageSize } = {}) =>
       installationsApi.getInterventions({ date_prevue: jour, page, page_size: pageSize }).then((r) => r.data))
@@ -68,7 +78,7 @@ export default function EquipeTerrainHome() {
     installationsApi.getConflitsAffectation({ debut: jour, fin: jour })
       .then((r) => setConflits(r.data?.conflits ?? r.data?.results ?? []))
       .catch(() => setConflits(false)) // AERR121 — échec ≠ « aucun »
-  }, [moi, voitAnnuaire])
+  }, [moi, voitAnnuaire, peutLister])
   const relire = () => { setEquipe(null); setInterventions(null); setConflits([]); charger() }
 
   useEffect(() => {
@@ -78,12 +88,14 @@ export default function EquipeTerrainHome() {
 
   if (!isMobile) return <Navigate to="/dashboard" replace />
 
-  const membreIds = new Set((equipe || []).map((u) => u.id))
-  const duJour = (interventions || []).filter((iv) => !voitAnnuaire || membreIds.has(iv.technicien))
-  const nomTechnicien = (iv) => (voitAnnuaire
-    ? (equipe || []).find((u) => u.id === iv.technicien)?.username
+  const rattachee = equipe?.rattachee === true
+  const membres = equipe?.membres ?? []
+  const membreIds = new Set(membres.map((u) => u.id))
+  const duJour = (interventions || []).filter((iv) => !rattachee || membreIds.has(iv.technicien))
+  const nomTechnicien = (iv) => (rattachee
+    ? membres.find((u) => u.id === iv.technicien)?.username
     : iv.technicien_nom) || '—'
-  const peutReaffecter = (iv) => voitAnnuaire && assigner && iv.peut_redater === true
+  const peutReaffecter = (iv) => assigner && membres.length > 0 && iv.peut_redater === true
   const lectureEnCours = (voitAnnuaire && equipe === null) || interventions === null
   const lectureRatee = (voitAnnuaire && equipe === false) || interventions === false
   const phraseConflit = (c) => [
@@ -137,8 +149,9 @@ export default function EquipeTerrainHome() {
       <CarteContenu
         entete={(
           <EnteteCarteBadge icone={Users}
-            titre={voitAnnuaire ? 'Interventions de mon équipe' : 'Interventions du jour'}
-            description={voitAnnuaire ? "Aujourd'hui, tous techniciens" : "Aujourd'hui"}
+            titre={rattachee ? 'Interventions de mon équipe' : 'Interventions du jour'}
+            description={rattachee ? "Aujourd'hui, les techniciens qui me sont rattachés"
+              : voitAnnuaire ? "Aujourd'hui, tous techniciens" : "Aujourd'hui"}
             compte={duJour.length} tonCompte="neutral" />
         )}>
         {lectureEnCours
@@ -149,7 +162,7 @@ export default function EquipeTerrainHome() {
             ? (
               <EmptyState
                 icon={HardHat}
-                title={voitAnnuaire ? "Aucune intervention d'équipe aujourd'hui" : "Aucune intervention aujourd'hui"} />
+                title={rattachee ? "Aucune intervention d'équipe aujourd'hui" : "Aucune intervention aujourd'hui"} />
             )
             : (
               <ul className="flex flex-col divide-y divide-border">
@@ -183,9 +196,9 @@ export default function EquipeTerrainHome() {
                           <SelectValue placeholder="Réaffecter à…" />
                         </SelectTrigger>
                         <SelectContent>
-                          {(equipe || []).map((u) => (
+                          {membres.map((u) => (
                             <SelectItem key={u.id} value={String(u.id)}>
-                              {u.username}
+                              {u.nom || u.username}
                             </SelectItem>
                           ))}
                         </SelectContent>

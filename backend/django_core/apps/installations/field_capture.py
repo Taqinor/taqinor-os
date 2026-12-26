@@ -360,18 +360,17 @@ def ensure_consommation(intervention):
 
 def compter_par_series(cons):
     """ACHT1984 — pose la quantité des panneaux et des onduleurs de ``cons`` :
-    les numéros relevés sur le chantier (``selectors_lot.poses_au_plus``), moins
-    ce que les réconciliations validées ont déjà compté et ce qu'une ligne hors
-    devis du même article porte. Un genre sans aucun numéro se saisit."""
-    from .selectors_lot import poses_au_plus
+    les numéros relevés sur CETTE visite (``selectors_lot.poses_de_la_visite``),
+    moins ce qu'une ligne hors devis du même article porte. Un genre sans aucun
+    numéro sur le chantier se saisit."""
+    from .selectors_lot import poses_de_la_visite
     saisie, series = ConsommationLigne.OrigineQuantite
     lignes = list(cons.lignes.filter(produit__isnull=False, stock_applique=False)
                   .select_related('produit__categorie'))
-    installation = cons.intervention.installation
-    reste = poses_au_plus(installation, {li.produit_id: li.produit for li in lignes}.values())
-    deja = _deja_pose_f11(installation) if reste else {}
+    reste = poses_de_la_visite(
+        cons.intervention, {li.produit_id: li.produit for li in lignes}.values(), _deja_pose_f11)
     for pid in reste:
-        reste[pid] = max(reste[pid] - deja.get(pid, 0) - sum(
+        reste[pid] = max(reste[pid] - sum(
             li.quantite_utilisee for li in lignes
             if li.hors_nomenclature and li.produit_id == pid), 0)
     du_devis = [li for li in lignes if not li.hors_nomenclature]

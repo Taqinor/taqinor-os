@@ -117,6 +117,23 @@ class BcfStatutTests(TestCase):
         bons.update(date_envoi=None)
         self.assertEqual(date_de_commande_du_chantier(chantier), jour - timedelta(days=9))
 
+    def test_un_bon_envoye_sans_date_porte_le_jour_de_l_envoi(self):
+        """Défaut attrapé (REV6A-02) : un bon envoyé sans date saisie se lisait
+        « — » dans la liste et sans « Date de commande » sur la fiche ; une date
+        saisie, elle, ne bouge pas."""
+        from datetime import timedelta
+
+        from core.dates import aujourd_hui_local
+        jour = aujourd_hui_local()
+        SeuilApprobationBCF.objects.filter(company=self.company).update(actif=False)
+        for saisie, attendue in ((None, jour), (jour - timedelta(days=3),) * 2):
+            BonCommandeFournisseur.objects.filter(pk=self.brouillon.pk).update(
+                statut=BonCommandeFournisseur.Statut.BROUILLON, date_envoi=None, date_commande=saisie)
+            rep = self._post(self.brouillon, 'envoyer')
+            self.assertEqual(rep.status_code, 200, rep.data)
+            lu = self.api.get(f'{BCF}{self.brouillon.pk}/').data
+            self.assertEqual(str(lu['date_commande']), attendue.isoformat())
+
     def test_patch_statut_ignore(self):
         for cible in ('envoye', 'recu'):
             rep = self.api.patch(f'{BCF}{self.brouillon.pk}/',
