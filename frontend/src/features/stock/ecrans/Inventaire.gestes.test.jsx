@@ -149,6 +149,12 @@ describe('Inventaire : gestes', () => {
     expect(screen.getByRole('radio', { name: 'Cassé' })).toBeChecked()
   })
 
+  it('au téléphone, feuille illisible sans réseau : le compte gardé se voit quand même', async () => {
+    lectures.comptage.mockRejectedValue(SANS_RESEAU)
+    monter({ telephone: true })
+    expect(await screen.findByText('Tout est envoyé')).toBeInTheDocument()
+  })
+
   it('« Appliquer » attend la raison encore en route', async () => {
     lectures.comptage.mockResolvedValue(avec(COMPTE))
     let arriver

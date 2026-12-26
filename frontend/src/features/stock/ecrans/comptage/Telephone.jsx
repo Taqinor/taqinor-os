@@ -27,6 +27,7 @@ export default function Telephone({ comptage, ligne: demandee, aller, avis, onFi
   if (!session) {
     return (
       <div className="st-tc">
+        {comptage.erreur && <EtatEnvoi />}
         <EtatLecture chargement={comptage.chargement} erreur={comptage.erreur} relire={comptage.relire} />
       </div>
     )
