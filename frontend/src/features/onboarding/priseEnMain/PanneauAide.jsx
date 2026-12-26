@@ -246,7 +246,9 @@ export default function PanneauAide({ donnees: recues, ecran, onFermer }) {
   const ici = tous.filter((g) => surCetEcran(g, ecran))
   const courant = enTete(ici, donnees.geste_suivant)?.cle
   const premier = donnees.paliers.find((p) => p.cle === 'aujourd_hui')
-  const compte = premier && decompte(premier.gestes)
+  // A2-10 — « aujourd’hui » ne coiffe que des gestes du jour ; sinon on compte les lignes affichées.
+  const duJour = ici.every((g) => premier?.gestes.includes(g))
+  const compte = premier && decompte(duJour ? premier.gestes : ici)
 
   return (
     <aside aria-label="Aide" className={`${JETONS} ${PANNEAU} fixed bottom-4 right-4 top-[88px] z-40 flex w-[384px] max-w-[calc(100vw-2rem)] flex-col overflow-y-auto p-5 !shadow-[0_18px_48px_rgba(12,19,53,0.18)]`}>
@@ -257,7 +259,7 @@ export default function PanneauAide({ donnees: recues, ecran, onFermer }) {
       <Nouvelles donnees={donnees} className="mt-3 flex-none" />
       <div className="mb-2 mt-3 flex items-baseline justify-between gap-2 text-[13px]">
         <h3 className="m-0 text-[13px] font-semibold">Les gestes de cet écran</h3>
-        {compte && <span className="text-[color:var(--d)]">{compte.total ? <><strong className="text-[color:var(--e)]">{compte.dits} sur {compte.total}</strong> aujourd’hui{compte.aEnvoyer && ` · ${compte.aEnvoyer}`}{compte.dejaSus && ` · ${compte.dejaSus}`}</> : compte.dejaSus}</span>}
+        {compte && <span className="text-[color:var(--d)]">{compte.total ? <><strong className="text-[color:var(--e)]">{compte.dits} sur {compte.total}</strong>{duJour && ' aujourd’hui'}{compte.aEnvoyer && ` · ${compte.aEnvoyer}`}{compte.dejaSus && ` · ${compte.dejaSus}`}</> : compte.dejaSus}</span>}
       </div>
       {ici.length ? liste(ici, courant, (g, clic) => viser(g, clic, onFermer)) : <p className="m-0 text-[13px] text-[color:var(--d)]">Aucun geste sur cet écran.</p>}
       {absent && <GesteAbsent geste={absent} donnees={donnees} onAller={onFermer} />}

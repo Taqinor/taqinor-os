@@ -191,6 +191,23 @@ describe('AidePosee', () => {
     expect(screen.getByRole('link', { name: 'Voir ma prise en main' })).toHaveAttribute('href', '/prise-en-main')
   })
 
+  // A2-10 — « 4 sur 4 aujourd’hui » ne coiffe pas une liste qui porte aussi un geste de la semaine.
+  it('le compte du panneau est celui des lignes affichées', () => {
+    const tous = registre.exemple.gestes.filter((g) => g.role === 'Commercial').map((g) => ({ ...g, etat: 'fait', fait_le: null }))
+    const palier = (cle, titre, cles) => ({ cle, titre, gestes: tous.filter((g) => cles.includes(g.cle)) })
+    const panneau = (semaine) => render(<MemoryRouter><PanneauAide onFermer={() => {}} ecran="/crm/relances" donnees={{ ...moi.exemple,
+      paliers: [palier('aujourd_hui', 'Aujourd’hui', ['ouvrir_file_du_jour', 'noter_appel']), palier('cette_semaine', 'Cette semaine', semaine)] }} /></MemoryRouter>)
+    document.body.insertAdjacentHTML('beforeend', '<i data-aide="geste-planifier-visite"></i>')
+    const { unmount } = panneau(['planifier_visite'])
+    const texte = () => screen.getByRole('complementary', { name: 'Aide' }).textContent
+    expect(texte()).toContain('Les gestes de cet écran3 sur 3')
+    expect(texte()).not.toContain('aujourd’hui')
+    unmount()
+    document.querySelector('[data-aide="geste-planifier-visite"]').remove()
+    panneau(['creer_devis'])
+    expect(texte()).toContain('2 sur 2 aujourd’hui')
+  })
+
   // Le technicien a coché son matériel et pointé son arrivée sans réseau.
   const horsReseau = () => {
     const tous = registre.exemple.gestes.filter((g) => g.role === 'Technicien')
