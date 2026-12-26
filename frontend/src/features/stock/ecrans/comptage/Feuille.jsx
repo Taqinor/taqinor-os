@@ -32,7 +32,7 @@ function Etat({ ligne, ecart }) {
 }
 
 /* La feuille d'un comptage : une ligne par article, l'attendu caché tant que l'article n'est pas compté. */
-export default function Feuille({ comptage }) {
+export default function Feuille({ comptage, premier }) {
   const { session, lignes, article, saisir, conflit, prendre, garderLAutre, refusLignes, oublierRefus } = comptage
   const [tri, setTri] = useState(null)
   const [saisie, setSaisie] = useState(false)
@@ -77,11 +77,12 @@ export default function Feuille({ comptage }) {
     <section className="st-carte st-inv__feuille" data-cases={rangees || undefined} aria-label={`Comptage : ${titreComptage(session)}`}>
       <div className="st-inv__tete">
         <h1>{titreComptage(session)}</h1>
-        <Segments lignes={lignes} />
-        <div className="st-inv__avance">
+        {total > 0 && <Segments lignes={lignes} />}
+        {total > 0 && <div className="st-inv__avance">
           <strong>{`${comptes} sur ${total} comptés`}</strong>
           {(qui.length > 0 || pieces) && <span>{[qui.length ? `par ${qui.join(' et ')}` : null, pieces ? 'en pièces' : null].filter(Boolean).join(', ')}</span>}
-        </div>
+          {premier && <Link className="st-bouton st-bouton--lien" to="/stock/demarrage">Démarrage guidé</Link>}
+        </div>}
         {comptes < total && session.statut !== 'termine' && (
           <button type="button" className="st-inv__compter" aria-pressed={saisie} onClick={() => setSaisie((v) => !v)}>
             {saisie ? 'Fermer la saisie' : total - comptes === 1 ? 'Compter le dernier ici' : `Compter les ${total - comptes} restants ici`}
@@ -98,14 +99,14 @@ export default function Feuille({ comptage }) {
       {Object.entries(refusLignes).filter(([, r]) => r.sur === 'nombre').map(([id, r]) => (
         <p key={id} className="st-inv__conflit" role="alert">{`Non enregistré : ${r.designation}, vous avez saisi ${r.saisi}. ${r.texte}`}</p>
       ))}
-      <div className="st-inv__colonnes">
+      {total > 0 && <div className="st-inv__colonnes">
         {colonnes.map(([cle, libelle]) => (
           <button key={cle} type="button" data-colonne={cle} aria-label={`Trier par ${libelle}`} aria-pressed={triPar === cle} onClick={() => setTri(cle)}>
             {libelle}
             {triPar === cle && <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1l4 6H1z" fill="currentColor" /></svg>}
           </button>
         ))}
-      </div>
+      </div>}
       {lignes.length === 0 ? <p className="st-etat">Aucun article sur cette feuille.</p> : (
         <ul className="st-inv__lignes">
           {triees.map((l) => {
