@@ -183,9 +183,10 @@ def chantiers_servis(chantiers):
     return servis
 
 
-def _article(produit, quantite, en_tout, soldes):
+def _article(produit, quantite, en_tout, soldes, series=None):
     return {'produit_id': produit.pk, 'nom': produit.nom, 'quantite': quantite,
-            'unite': produit.unite_stock or 'u', 'en_tout': en_tout, 'soldes': soldes}
+            'unite': produit.unite_stock or 'u', 'en_tout': en_tout, 'soldes': soldes,
+            'numeros_serie': list(series or [])}
 
 
 def _cle(origine, pk):
@@ -253,7 +254,7 @@ def _ligne_geste(geste):
     return {
         'reference': geste.reference or '', 'note': geste.note or '',
         'de': lieu_servi(geste.source), 'vers': lieu_servi(geste.destination), 'deplace': True,
-        'articles': [_article(li.produit, li.quantite, li.en_tout, _soldes_de_ligne(geste, li))
+        'articles': [_article(li.produit, li.quantite, li.en_tout, _soldes_de_ligne(geste, li), li.numeros_serie)
                      for li in sorted(geste.lignes.all(), key=lambda li: li.pk)],
         'annulable': geste.type in _DEPLACEMENTS and annule_par is None,
         'annulee_par': _cle(GESTE, annule_par.pk if annule_par else None),

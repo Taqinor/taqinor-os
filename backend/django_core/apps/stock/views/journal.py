@@ -29,7 +29,8 @@ _ARTICLE = corps(
     'StockJournalArticle', produit_id=serializers.IntegerField(), nom=serializers.CharField(),
     quantite=serializers.IntegerField(), unite=serializers.CharField(),
     en_tout=serializers.IntegerField(allow_null=True),
-    soldes=serializers.ListField(child=_SOLDE))
+    soldes=serializers.ListField(child=_SOLDE),
+    numeros_serie=serializers.ListField(child=serializers.CharField()))
 _LIGNE = corps(
     'StockJournalLigne', cle=serializers.CharField(),
     genre=serializers.ChoiceField(choices=selectors_journal.GENRES),

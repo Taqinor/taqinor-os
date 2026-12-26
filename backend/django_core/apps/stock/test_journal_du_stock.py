@@ -79,8 +79,10 @@ class JournalDuStockTests(TestCase):
 
     def test_un_chargement_de_cinq_articles_tient_en_une_ligne(self):
         geste = self._chargement()
+        LigneGeste.objects.filter(geste=geste, produit=self.articles[0]).update(numeros_serie=['SN-1', 'SN-2'])
         corps = self._lire()
         self.assertEqual(corps['count'], 1, corps)
+        self.assertEqual([a['numeros_serie'] for a in corps['results'][0]['articles'][:2]], [['SN-1', 'SN-2'], []])
         ligne = corps['results'][0]
         self.assertEqual((ligne['cle'], ligne['genre'], ligne['deplace']), (f'geste-{geste.pk}', 'chargement', True))
         self.assertEqual(len(ligne['articles']), 5)
