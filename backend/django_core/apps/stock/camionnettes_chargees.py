@@ -104,24 +104,33 @@ def _faits(company, produits, lieux, sauf_geste):
             faits.append((le, (produit, source), 'sortir', (chantier, quantite, reste)))
         if genre == GesteStock.Type.CHARGEMENT and destination in lieux:
             faits.append((le, (produit, destination), 'charger', (chantier, quantite)))
-    faits += _sorties(company, produits, lieux)
+    faits += _sorties(company, produits, lieux, chantiers.values())
     faits += [(le, (produit, lieu), 'sortir', (chantier, quantite, None))
               for le, chantier, produit, lieu, quantite in vidages(company, list(chantiers.values()))
               if produit in produits and lieu in lieux]
     return faits
 
 
-def _sorties(company, produits, lieux):
-    """Ce qui est sorti du stock DEPUIS ces camionnettes : la pose, le magasin."""
+def _sorties(company, produits, lieux, chantiers):
+    """Ce qui est sorti du stock DEPUIS ces camionnettes : la pose, le magasin,
+    la casse. Une casse ne vide que ce que la camionnette a vraiment perdu, au nom
+    du chantier que sa référence dit ; sans chantier dit, ce qui n'est à personne d'abord."""
     from .models import ContexteMouvement, MouvementStock
     from .services_sortie import solde_retenu
-    return [(c.mouvement.date, (c.mouvement.produit_id, c.emplacement_id), 'sortir', (
-        c.installation_id, c.mouvement.quantite, solde_retenu(c, c.emplacement_id).get('quantite')))
-        for c in ContexteMouvement.objects.filter(
+    T = MouvementStock.TypeMouvement
+    par_reference, sorties = {c.reference: c.pk for c in chantiers}, []
+    for c in ContexteMouvement.objects.filter(
             company=company, emplacement__in=lieux, mouvement__produit__in=produits,
-            mouvement__type_mouvement=MouvementStock.TypeMouvement.SORTIE,
+            mouvement__type_mouvement__in=(T.SORTIE, T.REBUT),
             annulation_de__isnull=True, mouvement__contexte_annulation__isnull=True,
-        ).select_related('mouvement').order_by('pk')]
+    ).select_related('mouvement').order_by('pk'):
+        solde = solde_retenu(c, c.emplacement_id)
+        chantier, quantite = c.installation_id, c.mouvement.quantite
+        if c.mouvement.type_mouvement == T.REBUT:
+            chantier, quantite = par_reference.get(c.mouvement.reference), solde.get('perdu', quantite)
+        sorties.append((c.mouvement.date, (c.mouvement.produit_id, c.emplacement_id), 'sortir', (
+            chantier, quantite, solde.get('quantite'))))
+    return sorties
 
 
 def charge_pour_les_autres(company, produits, emplacement, installation=None):
@@ -133,6 +142,33 @@ def charge_pour_les_autres(company, produits, emplacement, installation=None):
     sauf = installation.pk if installation is not None else None
     portes = portages(company, {p.pk for p in produits}, {emplacement.pk})
     return {produit: autres for (produit, _lieu), portage in portes.items() if (autres := portage.par_chantier(sauf))}
+
+
+def charge_sans_promesse(company, produits, installation=None):
+    """``{article: quantité}`` que les AUTRES chantiers portent en camionnette
+    au-delà de ce qui leur est promis : encore dans « En stock », retenu par
+    aucune promesse, et pourtant pris. Nombre de requêtes fixe."""
+    from django.db.models import Sum
+
+    from .models import GesteStock, LigneGeste
+    produits, portes = {p.pk for p in produits}, {}
+    lieux = set(LigneGeste.objects.filter(
+        geste__company=company, geste__type=GesteStock.Type.CHARGEMENT, geste__installation__isnull=False,
+        geste__annule_par__isnull=True, produit__in=produits).values_list('geste__destination_id', flat=True))
+    for (produit, _lieu), portage in portages(company, produits, lieux).items():
+        for chantier, quantite in portage.par_chantier(installation and installation.pk).items():
+            portes[(chantier, produit)] = portes.get((chantier, produit), 0) + quantite
+    if not portes:
+        return {}
+    chantiers = GesteStock._meta.get_field('installation').related_model.objects.filter(
+        company=company, pk__in={chantier for chantier, _produit in portes},
+        reservations__active=True, reservations__consomme=False, reservations__produit__in=produits)
+    promis = {(chantier, produit): quantite for chantier, produit, quantite in chantiers.order_by().values_list(
+        'pk', 'reservations__produit_id').annotate(Sum('reservations__quantite'))}
+    resultat = {}
+    for (chantier, produit), quantite in portes.items():
+        resultat[produit] = resultat.get(produit, 0) + max(quantite - promis.get((chantier, produit), 0), 0)
+    return resultat
 
 
 def imputer_un_retour(company, demandes, source):

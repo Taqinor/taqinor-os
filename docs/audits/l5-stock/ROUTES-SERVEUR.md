@@ -44,7 +44,8 @@ Préfixe : `/api/django/stock/`.
 - Une section interdite vaut `null` : dire la phrase du plan, jamais un zéro ni une carte vide.
 - Droits : `stock_magasin` (code neuf ; Magasinier, Technicien responsable, Responsable, Administrateur, Directeur). Le Technicien ne l'a pas :
   il charge et rend SON chantier. Lire `droits` dans `aujourdhui/`, ne pas déduire d'un nom de rôle.
-- Aucune de ces réponses ne porte de prix.
+- Aucune de ces réponses ne porte de prix. `produits/<id>/rebuter/` (`valeur_perdue`), `mouvements-rebut/` (`valeur_perte`) et `produits/decoupes/`
+  (`valeur_transferee`, `cout_unitaire`) : clé absente sans `prix_achat_voir`, rejeu compris.
 
 ## Rejeu (en-tête `Idempotency-Key`)
 

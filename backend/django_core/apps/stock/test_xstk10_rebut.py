@@ -63,6 +63,7 @@ class Xstk10Base(TestCase):
         self.user = _user(
             self.company, 'xstk10-user',
             permissions=['stock_modifier', 'stock_voir',
+                         'prix_achat_voir',  # la réponse dit alors ce que ça coûte
                          'stock_magasin',  # rebut/découpe = le magasin
                          # ASTK17-20 (D-ASTK-3) : l'acheteur porte les codes achats.
                          'achats_commander', 'achats_receptionner',

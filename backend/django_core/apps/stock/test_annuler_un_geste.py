@@ -72,6 +72,29 @@ class AnnulerUnGesteTests(BaseGestes):
                          'Impossible : 1 de ces 5 « Rail 4,20 m » est sorti de « Camionnette Youssef » entre-temps.')
         self.assertFalse(GesteStock.objects.filter(type='annulation').exists())
 
+    def test_annuler_ne_prend_pas_ce_que_des_chantiers_doivent_encore_rendre(self):
+        def sortir(quantite):
+            return self.poster('sortir/', {'source': self.van.pk, 'installation': self.villa.pk, 'lignes': [
+                {'produit': self.rail.pk, 'quantite': quantite}]})
+
+        premier = self.charger([(self.rail, 4)], installation=None).data
+        self.assertEqual(sortir(4).status_code, 201)
+        second = self.charger([(self.rail, 4)]).data
+        refus = self.annuler(premier['id'])
+        self.assertEqual((refus.status_code, refus.data.get('detail')), (
+            409, 'Impossible : 4 de ces 4 « Rail 4,20 m » sont sortis de « Camionnette Youssef » entre-temps.'))
+        self.assertEqual(self.soldes(self.rail), (52, 4, 56))
+        # Le chargement du chantier, lui, se reprend.
+        self.assertEqual(self.annuler(second['id']).status_code, 201)
+        # Une partie seulement est partie : elle est comptée.
+        troisieme = self.charger([(self.rail, 5)], installation=None).data
+        self.assertEqual(self.charger([(self.rail, 3)]).status_code, 201)
+        self.assertEqual(sortir(5).status_code, 201)
+        self.assertEqual(self.charger([(self.rail, 3)]).status_code, 201)
+        refus = self.annuler(troisieme['id'])
+        self.assertIn('2 de ces 5', refus.data.get('detail', ''))
+        self.assertEqual(refus.status_code, 409)
+
     def test_annuler_un_geste_ferme_ses_points(self):
         geste = self.charger([(self.rail, 1)]).data
         ligne = LigneGeste.objects.get(geste_id=geste['id'])
@@ -183,6 +206,24 @@ class AnnulerUnMouvementTests(BaseGestes):
         self.assertEqual(quantites(self.onduleur).disponible, 4)
         self.assertEqual(sorted(BlocageQualite.objects.filter(statut='en_quarantaine').values_list(
             'motif', 'quantite')), [('Boîte ouverte', 1), ('Boîte ouverte', 2), ('Rendu fissuré', 2)])
+
+    def test_une_casse_en_camionnette_ne_touche_pas_au_mis_de_cote_du_depot(self):
+        StockEmplacement.objects.create(company=self.co, produit=self.panneau, emplacement=self.van, quantite=5)
+        type(self.panneau).objects.filter(pk=self.panneau.pk).update(quantite_stock=51)  # 36 à l'atelier
+        self.panneau.refresh_from_db()
+        mettre_en_quarantaine(company=self.co, produit=self.panneau, quantite=3, motif='Vitre fêlée')
+
+        def etat():
+            soldes = self.soldes(self.panneau)
+            return soldes[:2], quantite_en_quarantaine(self.co, produit=self.panneau), quantites(
+                self.panneau).disponible - 36
+
+        self.assertEqual(etat(), ((10, 5), 3, 12))
+        casse = rebuter_produit(company=self.co, produit=self.panneau, quantite=2, motif='casse', user=self.omar,
+                                emplacement=self.van)['mouvement']
+        self.assertEqual(etat(), ((10, 3), 3, 10))
+        self.assertEqual(self.annuler(casse).status_code, 201)
+        self.assertEqual(etat(), ((10, 5), 3, 12))
 
     def test_une_casse_ancienne_ne_se_devine_pas(self):
         casse = self.ecrire(2, 'rebut', reference='REBUT', note='Rebut (Casse)')

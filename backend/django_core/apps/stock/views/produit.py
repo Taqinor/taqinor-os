@@ -33,7 +33,7 @@ from ..erreurs_achats import ConflitEtat, IntrouvableMetier
 from ..models import Produit, Categorie, Fournisseur, MouvementStock, EmplacementStock, RegleCodeBarres
 from ..serializers import ProduitSerializer, PrixFournisseurSerializer
 from ..permissions import (MasqueAchatRapportsProduitMixin, MasquePrixVenteProduitMixin, PeutSupprimerStock,
-                           PeutVoirPrixAchat, cache_prix_vente)  # D-ACAL-152
+                           PeutVoirPrixAchat, cache_montants_achat, cache_prix_vente)  # D-ACAL-152
 from apps.roles.permissions import DroitDeLaGrille, droits_de_la_grille  # ASEC70
 from ..droits_magasin import PeutSortirDuStock
 from ..rebut_produit import rebuter_le_produit
@@ -726,8 +726,8 @@ class ProduitViewSet(QuantitesProduitMixin, MasquePrixVenteProduitMixin,  # D-AC
 
     @extend_schema(request=ProduitDecoupeCorps,
                    responses={200: corps('ProduitDecoupeReponse', reference=serializers.CharField(),
-                                         valeur_transferee=serializers.CharField(),
-                                         cout_unitaire=serializers.CharField(),
+                                         valeur_transferee=serializers.CharField(required=False),
+                                         cout_unitaire=serializers.CharField(required=False),
                                          produit_source_quantite_stock=serializers.IntegerField(),
                                          produit_cible_quantite_stock=serializers.IntegerField(),
                                          numero_lot=serializers.CharField(allow_null=True))})
@@ -740,7 +740,8 @@ class ProduitViewSet(QuantitesProduitMixin, MasquePrixVenteProduitMixin,  # D-AC
         "produit_cible", "quantite_produite", "emplacement" (optionnel),
         "lot_source" (optionnel, id LotEntrepot)}. Réponse 200 (jamais 201 :
         aucune ressource n'est créée sous une URL). Produit/lot/emplacement
-        inconnu : 404 ; stock ou lot insuffisant : 409."""
+        inconnu : 404 ; stock ou lot insuffisant : 409. ``valeur_transferee``
+        et ``cout_unitaire`` : seulement avec ``prix_achat_voir``."""
         from ..services import decouper_produit
         company = request.user.company
         saisie = valider_corps(ProduitDecoupeCorps, request)
@@ -775,10 +776,12 @@ class ProduitViewSet(QuantitesProduitMixin, MasquePrixVenteProduitMixin,  # D-AC
                 emplacement=emplacement, lot_source=lot_source)
         except ValueError as exc:  # stock / lot insuffisant, lot périmé ou bloqué : refus d'état
             raise ConflitEtat(detail=str(exc)) from exc
+        couts = {} if cache_montants_achat(request) else {
+            'valeur_transferee': str(result['valeur_transferee']),
+            'cout_unitaire': str(result['cout_unitaire'])}
         return Response({
             'reference': result['reference'],
-            'valeur_transferee': str(result['valeur_transferee']),
-            'cout_unitaire': str(result['cout_unitaire']),
+            **couts,
             'produit_source_quantite_stock': result['produit_source'].quantite_stock,
             'produit_cible_quantite_stock': result['produit_cible'].quantite_stock,
             'numero_lot': result['numero_lot'],
@@ -1780,7 +1783,7 @@ class ProduitViewSet(QuantitesProduitMixin, MasquePrixVenteProduitMixin,  # D-AC
                                  reference_chantier=serializers.CharField(required=False, allow_blank=True,
                                                                           allow_null=True, max_length=100)),
                    responses={201: corps('ProduitRebutReponse', mouvement_id=serializers.IntegerField(),
-                                         valeur_perdue=serializers.CharField())})
+                                         valeur_perdue=serializers.CharField(required=False))})
     @action(detail=True, methods=['post'], url_path='rebuter')
     def rebuter(self, request, *args, **kwargs):
         """XSTK10 — met au rebut une quantité de ce produit (casse/obsolète/
@@ -1788,7 +1791,7 @@ class ProduitViewSet(QuantitesProduitMixin, MasquePrixVenteProduitMixin,  # D-AC
         "obsolete"|"perime"|"vol"|"defaut"|"erreur"|"autre",
         "emplacement": id (optionnel), "reference_chantier": str
         (optionnel)}``. Motif obligatoire ; respecte le garde de stock
-        négatif (XSTK8)."""
+        négatif (XSTK8). ``valeur_perdue`` : seulement avec ``prix_achat_voir``."""
         return rebuter_le_produit(self, request)
 
     @extend_schema(parameters=[P('date_debut', DATE), P('date_fin', DATE)], responses=LISTE)

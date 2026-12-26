@@ -17,7 +17,7 @@ from apps.roles.permissions import DroitDeLaGrille
 from authentication.permissions import LectureDuModule
 
 from .. import selectors_journal
-from ..openapi_helpers import BINARY, DATE_OU_VIDE, ID_OU_VIDE, XLSX, P, corps
+from ..openapi_helpers import BINARY, DATE_OU_VIDE, ID_OU_VIDE, INT, XLSX, P, corps
 from ..utils.params import choix_ou_400, date_ou_400, id_requete_ou_400, texte_sans_nul_ou_400
 
 _IDS = ('produit', 'installation', 'par', 'emplacement')
@@ -107,6 +107,7 @@ class JournalStockView(APIView):
             P('genre', desc='Un ou plusieurs genres, séparés par des virgules'),
             *(P(nom, ID_OU_VIDE) for nom in _IDS),
             P('date_min', DATE_OU_VIDE), P('date_max', DATE_OU_VIDE), P('search'),
+            P('page', INT, mini=1), P('page_size', INT),
             P('export', desc='xlsx pour télécharger', enum=['xlsx']),
         ],
         responses={200: _PAGE, XLSX: BINARY})

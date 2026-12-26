@@ -8,16 +8,18 @@ CASSE_SANS_ORIGINE = ('Impossible : cette casse a été saisie avant que le lieu
 
 
 def evacuer(mouvement, emplacement, motif):
-    """La casse vide d'abord le mis de côté, puis baisse son lieu, et retient
-    les deux. Article verrouillé, dans la transaction du rebut."""
+    """Au dépôt, où il se trouve, la casse vide d'abord le mis de côté ; ailleurs
+    elle n'y touche pas. Puis elle baisse son lieu, et retient les deux. Article
+    verrouillé, dans la transaction du rebut."""
     from .lieux import ecart_au_lieu
     from .services_sortie import noter_contexte
     from .services_wms import imputer_sortie_sur_quarantaine
     company, produit, quantite = mouvement.company, mouvement.produit, mouvement.quantite
     avant = _mis_de_cote(company, produit)
-    imputer_sortie_sur_quarantaine(
-        company=company, produit=produit, quantite=quantite, user=mouvement.created_by,
-        motif=f'évacué par le rebut ({motif})')
+    if emplacement is None or emplacement.is_principal:
+        imputer_sortie_sur_quarantaine(
+            company=company, produit=produit, quantite=quantite, user=mouvement.created_by,
+            motif=f'évacué par le rebut ({motif})')
     apres = _mis_de_cote(company, produit)
     pris = [{'blocage_id': pk, 'quantite': cote - apres.get(pk, (0, ''))[0], 'motif': raison}
             for pk, (cote, raison) in avant.items() if cote > apres.get(pk, (0, ''))[0]]

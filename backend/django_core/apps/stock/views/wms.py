@@ -32,7 +32,7 @@ from authentication.permissions import (
     IsAnyRole, LectureDuModule, IsAdminRole, IsResponsableOrAdmin,
 )
 from apps.roles.permissions import DroitDeLaGrille  # ADRG35
-from ..permissions import PeutSupprimerStock  # ADRG44
+from ..permissions import PeutSupprimerStock, cache_montants_achat, retirer_cles  # ADRG44
 
 from ..models_wms import (
     AlerteRappel, BlocageQualite, ExpeditionTransporteur, LigneRetourClient, MouvementRebut,
@@ -1196,8 +1196,11 @@ class MouvementRebutViewSet(IdempotentCreateMixin, CompanyScopedModelViewSet):
         return qs
 
     def create(self, request, *args, **kwargs):
-        # Même clé, même corps : une seule casse, même réponse.
-        return self._avec_idempotence(request, lambda: self._declarer(request))
+        # Même clé, même corps : une seule casse, même réponse (sans le coût
+        # pour qui ne voit pas les prix d'achat, rejeu compris).
+        reponse = self._avec_idempotence(request, lambda: self._declarer(request))
+        return Response(retirer_cles(reponse.data, ('valeur_perte',)), status=reponse.status_code
+                        ) if cache_montants_achat(request) else reponse
 
     def _declarer(self, request):
         from ..services import declarer_mouvement_rebut
