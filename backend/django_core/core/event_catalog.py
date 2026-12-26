@@ -113,7 +113,8 @@ CATALOG = {
         ['devis', 'ancien_statut']),
     'document_pdf_generated': _e(
         'Un PDF de document a été généré.',
-        ['instance', 'kind']),
+        # PEM11 — ``user`` (optionnel) : qui a demandé le PDF.
+        ['instance', 'kind', 'user']),
     'payment_captured': _e(
         'Un paiement carte en ligne a été capturé.',
         ['transaction', 'company']),
