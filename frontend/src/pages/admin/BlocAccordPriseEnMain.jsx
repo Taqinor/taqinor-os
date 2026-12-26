@@ -23,7 +23,7 @@ export function CarteSansGeste({ role, lecture, children }) {
   )
 }
 
-export default function BlocAccordPriseEnMain({ gestes, corps, changer, role, nom, referents, compteCree, children }) {
+export default function BlocAccordPriseEnMain({ gestes, corps, changer, role, nom, referents, compteCree, sansNumero, children }) {
   const choisi = referents.find((u) => u.id === corps.referent)
   const cocher = (cle, su) => changer({ sait_deja: su ? [...corps.sait_deja, cle] : corps.sait_deja.filter((c) => c !== cle) })
 
@@ -54,6 +54,9 @@ export default function BlocAccordPriseEnMain({ gestes, corps, changer, role, no
               {choisi && <span className="mt-1 block text-xs font-normal">C’est {choisi.nom} qui dira quand la prise en main {de(nom || 'l’employé')} est terminée.</span>}
             </label>
           </div>
+          {sansNumero && gestes.some((g) => g.cle === 'noter_appel') && (
+            <p role="status" className="m-0 rounded-xl bg-[var(--f)] px-3.5 py-3 text-[13px] font-semibold">Sans numéro, elle ne pourra pas s’exercer à appeler.</p>
+          )}
           <p className="m-0 text-sm font-semibold">{compter(gestes.length, 'geste')}, {gestes.length > 1 ? 'tirés' : 'tiré'} de ce que le rôle {role.nom} a le droit de faire</p>
           <div className="grid items-start gap-3.5 md:grid-cols-3">
             {PALIERS.map(([cle, titre]) => [cle, titre, gestes.filter((g) => g.palier === cle)]).filter(([, , liste]) => liste.length > 0).map(([cle, titre, liste]) => (

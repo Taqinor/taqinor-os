@@ -700,7 +700,7 @@ export default function UsersManagement() {
               </FormSection>
               {accord ? (
                 <BlocAccordPriseEnMain {...accord} role={roleChoisi} nom={nomDe(compteCree ?? form)}
-                  compteCree={!!compteCree}>
+                  compteCree={!!compteCree} sansNumero={!form.phone_number.trim()}>
                   {piedCreation}
                 </BlocAccordPriseEnMain>
               ) : pourEmploye ? (
