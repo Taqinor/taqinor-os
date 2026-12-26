@@ -16,3 +16,9 @@ export const signalerOuverture = (cle) => signalerOuGarder(poster, cle)
 const rejouer = () => { rejouerOuvertures(poster).catch(() => {}) }
 window.addEventListener('online', rejouer)
 rejouer()
+
+/* PEM21 — la fiche d'exemple (serveur : `apps/crm/exemple_prise_en_main.py`). Les trois appels se
+   taisent : l'écran dit le refus du serveur près du bouton. */
+export const lireFicheExemple = () => api.get('/crm/fiche-exemple/', silence()).then((r) => r.data)
+export const creerFicheExemple = () => api.post('/crm/fiche-exemple/', undefined, silence()).then((r) => r.data)
+export const retirerFicheExemple = () => api.delete('/crm/fiche-exemple/', silence())
