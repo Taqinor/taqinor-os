@@ -15,7 +15,7 @@ import { nomEcran } from './nomEcran'
 import useFicheExemple from './useFicheExemple'
 import GesteAbsent from './GesteAbsent'
 import Nouvelles from './Nouvelles'
-import { useViser } from './viser'
+import { cibleDe, useViser } from './viser'
 import { getApiError } from '../../../lib/apiError'
 
 // Jetons du langage v2 (LANGAGE.md), clair puis sombre.
@@ -252,7 +252,9 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
   const termine = !geste && !aEnvoyer.length && <p className="my-3 text-sm font-semibold text-[color:var(--v)]">Tous vos gestes sont faits.</p>
   const coche = geste && `Se coche tout seul quand ${geste.se_coche_quand}.`
   const faire = (g) => (clic) => { viser(g, clic); ouvrir(g)() }
-  const introuvable = geste && absent?.cle === geste.cle && <GesteAbsent geste={geste} donnees={donnees} />
+  // A2-01 — introuvable ici, le bouton doré ne peut rien : le message prend sa place (empilé sous
+  // lui, il coupait la liste). Le bouton revient dès que le repère reparaît.
+  const introuvable = geste && absent?.cle === geste.cle && !cibleDe(geste) && <GesteAbsent geste={geste} donnees={donnees} />
 
   if (forme === 'journee') {
     // Une moitié en file se liste quand un autre geste est en cours (sinon elle est dite au-dessus).
@@ -277,8 +279,7 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
             <h3 className={`${TITRE} mt-3 text-lg font-bold leading-6`}>{geste.titre}</h3>
             <p className="m-0 mt-0.5 text-[15px] leading-[21px]">{geste.pourquoi}</p>
             <p className="m-0 mt-0.5 text-[15px] leading-[21px] text-[color:var(--d)]">Dans {nomEcran(geste)}.<br />{coche}</p>
-            <LienDore to={chemin(geste)} onClick={faire(geste)} className={`${action} mt-2.5 rounded-2xl text-[17px]`}>Le faire maintenant<ArrowRight size={20} aria-hidden="true" /></LienDore>
-            {introuvable}
+            {introuvable || <LienDore to={chemin(geste)} onClick={faire(geste)} className={`${action} mt-2.5 rounded-2xl text-[17px]`}>Le faire maintenant<ArrowRight size={20} aria-hidden="true" /></LienDore>}
           </>
         )}
         {/* Chaque palier qui attend un envoi liste les siens sous son titre (C11). */}
@@ -379,7 +380,7 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
         <PalierReplie key={p.cle} palier={p} maintenant={maintenant} className="max-h-[40%] flex-none overflow-y-auto border-0 border-t border-solid border-[var(--t)]" />
       ))}
       {!estTechnicien(donnees) && <div className="mt-2 flex-none empty:hidden"><LigneExemple /></div>}
-      {geste && (
+      {geste && !introuvable && (
         <LienDore to={chemin(geste)} onClick={faire(geste)} className={`${action} mt-2.5 rounded-[14px] text-sm`}>
           {geste.cle.includes('whatsapp') ? <MessageCircle size={18} aria-hidden="true" /> : <ArrowRight size={18} aria-hidden="true" />}
           {geste.titre}
