@@ -5,6 +5,7 @@ import stockApi from '../../../api/stockApi'
 import { useCanCreateProduit, useHasPermission, useIsAdmin, useIsAdminOrResponsable } from '../../../hooks/useHasPermission'
 import ProduitForm from '../../../pages/stock/ProduitForm'
 import { downloadBlobInGesture } from '../../../utils/downloadBlob'
+import { lireToutesLesPages } from '../../../utils/fetchAllPages'
 import { openPdfInGesture } from '../../../utils/pdfBlob'
 import { ActionBandeau, SousTitre } from '../coque/Bandeau'
 import { useCoqueStock, useEstPermise } from '../coque/contexteCoque'
@@ -22,7 +23,7 @@ const PASTILLES = [
   { etat: 'a_commander', libelle: 'À commander', point: 'manque' },
   { etat: 'bas_en_route', libelle: 'Bas mais en route', point: 'route' },
 ]
-const lireCategories = () => stockApi.getCategories().then((r) => r.data.results ?? r.data)
+const lireCategories = () => lireToutesLesPages((p) => stockApi.getCategories(p))
 
 /* Les outils du catalogue d'avant, avec les mêmes droits que le menu « Plus ». */
 function outils(config, estPermise) {
