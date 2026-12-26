@@ -12,15 +12,22 @@ from authentication.permissions import IsAnyRole, LectureDuModule
 from core.idempotency import IdempotentCreateMixin
 from core.pagination import StandardPagination
 
-from .. import corps_gestes, services_gestes
+from .. import corps_gestes, services_annulation, services_gestes
 from ..bilan_chantier import bilans, chantiers_a_rendre
 from ..droits_gestes import chantiers_lisibles, gestes_lisibles
 from ..gestes_servis import avec_ses_liens, bilans_servis, geste_servi, gestes_servis
 from ..models import GesteStock
 from ..openapi_helpers import DATE_OU_VIDE, ID_OU_VIDE, INT, STR, P, corps, detail_reponse
+from ..serializers import MouvementStockSerializer
 from ..utils.params import choix_ou_400, date_ou_400, id_requete_ou_400, valeur_unique_ou_400
 
 _REFUS = {400: detail_reponse(), 403: detail_reponse(), 409: detail_reponse()}
+
+
+class MouvementAnnulantSerializer(MouvementStockSerializer):
+    """Le mouvement inverse, avec le mouvement qu'il annule."""
+
+    annule_mouvement_id = serializers.IntegerField(source='contexte.annulation_de_id', read_only=True)
 
 
 class _EcritureGeste(IdempotentCreateMixin, APIView):
@@ -127,3 +134,29 @@ class GesteView(_LectureGeste):
         if geste is None:
             raise Http404
         return Response(geste_servi(geste, request.user))
+
+
+class AnnulerGesteView(_EcritureGeste):
+    """``POST gestes/<id>/annuler/`` : le geste inverse, lié ; rien n'est effacé."""
+
+    @extend_schema(request=corps_gestes.VIDE, responses={201: corps_gestes.GESTE, 404: detail_reponse(), **_REFUS})
+    def post(self, request, pk):
+        return self._avec_idempotence(request, lambda: self._annuler(request, pk), suffixe=str(pk))
+
+    def _annuler(self, request, pk):
+        inverse = services_annulation.annuler_un_geste(company=request.user.company, user=request.user, pk=pk)
+        return Response(geste_servi(inverse, request.user), status=status.HTTP_201_CREATED)
+
+
+class AnnulerMouvementView(_EcritureGeste):
+    """``POST mouvements/<id>/annuler/`` : l'inverse d'une saisie à la main, lié."""
+
+    @extend_schema(request=corps_gestes.VIDE,
+                   responses={201: MouvementAnnulantSerializer, 404: detail_reponse(), **_REFUS})
+    def post(self, request, pk):
+        return self._avec_idempotence(request, lambda: self._annuler(request, pk), suffixe=str(pk))
+
+    def _annuler(self, request, pk):
+        inverse = services_annulation.annuler_un_mouvement(company=request.user.company, user=request.user, pk=pk)
+        return Response(MouvementAnnulantSerializer(inverse, context={'request': request}).data,
+                        status=status.HTTP_201_CREATED)

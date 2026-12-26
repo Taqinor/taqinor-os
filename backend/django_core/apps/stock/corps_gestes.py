@@ -47,6 +47,8 @@ BILAN = corps(
         charge=serializers.IntegerField(), pose=serializers.IntegerField(), rendu=serializers.IntegerField(),
         a_rendre=serializers.IntegerField(), emplacement=_lieu())))
 
+VIDE = corps('AnnulationCorps')
+
 GESTE = corps(
     'GesteStockServi', id=serializers.IntegerField(),
     type=serializers.ChoiceField(choices=['chargement', 'retour', 'annulation']),

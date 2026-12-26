@@ -161,7 +161,7 @@ def ecrire_geste(*, company, user, type, source, destination, lignes, demandes, 
     produits = {p.pk: p for p in demandes}
     for ligne in lignes:
         produit = produits[ligne['produit']]
-        transfert = _deplacer(geste, produit, ligne['quantite'])
+        transfert = _deplacer(geste, produit, ligne['quantite'], ligne.get('parti'))
         soldes = soldes_par_lieu(produit)
         LigneGeste.objects.create(
             geste=geste, produit=produit, quantite=ligne['quantite'], transfert=transfert,
@@ -171,19 +171,22 @@ def ecrire_geste(*, company, user, type, source, destination, lignes, demandes, 
     return geste
 
 
-def _deplacer(geste, produit, quantite):
+def _deplacer(geste, produit, quantite, arrivee=None):
     """Un ``TransfertStock``. Quand le lieu n'en compte pas assez (dépassement
-    confirmé), le départ s'arrête à zéro et l'arrivée reçoit la quantité réelle."""
+    confirmé), le départ s'arrête à zéro, l'arrivée reçoit la quantité réelle et
+    le transfert retient ce qui est vraiment parti ; l'annulation le rend
+    (``arrivee``), ni plus ni moins."""
     from .models import StockEmplacement, TransfertStock
     from .services import transfer_stock
     company, source, destination = geste.company, geste.source, geste.destination
-    if quantite <= quantite_du_lieu(produit, source.pk):
+    arrivee, au_lieu = quantite if arrivee is None else arrivee, quantite_du_lieu(produit, source.pk)
+    if arrivee == quantite <= au_lieu:
         # Seuil d'approbation déjà opposé sur le cumul (``exiger_deplacable``) ;
         # une annulation, elle, ne fait que remettre en place.
         return transfer_stock(
             company=company, user=geste.created_by, produit_id=produit.pk, source_id=source.pk,
             destination_id=destination.pk, quantite=quantite, note=geste.reference, demande_approuvee=True)
-    for lieu, ecart in ((source, -quantite), (destination, quantite)):
+    for lieu, ecart in ((source, -quantite), (destination, arrivee)):
         if lieu.is_principal:
             continue  # déduit du total, jamais enregistré
         solde, _ = StockEmplacement.objects.select_for_update().get_or_create(
@@ -191,8 +194,8 @@ def _deplacer(geste, produit, quantite):
         solde.quantite = max(solde.quantite + ecart, 0)
         solde.save(update_fields=['quantite'])
     return TransfertStock.objects.create(
-        company=company, produit=produit, source=source, destination=destination,
-        quantite=quantite, note=geste.reference, created_by=geste.created_by)
+        company=company, produit=produit, source=source, destination=destination, note=geste.reference,
+        quantite=quantite if source.is_principal else min(quantite, au_lieu), created_by=geste.created_by)
 
 
 def signaler_les_depassements(geste, demandes, trop, type_point):

@@ -160,7 +160,7 @@
     "annuler_mouvement": {
       "endpoint": "POST /api/django/stock/mouvements/<int:pk>/annuler/",
       "corps": {},
-      "reponse_201": "le mouvement inverse, lié ; 409 si déjà annulé ou si le mouvement vient d’un document (réception, facture, chantier)"
+      "reponse_201": "le mouvement inverse, lié (forme d’un mouvement, plus `annule_mouvement_id`) ; 409 si déjà annulé ou si le mouvement vient d’un document (réception, facture, chantier)"
     },
     "bilan": {
       "endpoint": "GET /api/django/stock/gestes/bilan/?installation=37",
