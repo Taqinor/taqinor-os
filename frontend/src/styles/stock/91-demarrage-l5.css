@@ -61,7 +61,7 @@
 .stock-l5 .dm-corriger > header > span { font-size: 13px; color: var(--st-texte-3); }
 .stock-l5 .dm-prets h2 svg { color: var(--st-ok); }
 .stock-l5 :is(.dm-corriger, .dm-prets) > ul { min-height: 0; overflow: auto; }
-.stock-l5 .dm-corriger .dm-grille { display: grid; grid-template-columns: 72px minmax(0, 250fr) minmax(0, 300fr) minmax(0, 330fr); align-items: center; }
+.stock-l5 .dm-corriger .dm-grille { display: grid; grid-template-columns: 72px minmax(0, 250fr) minmax(0, 300fr) minmax(272px, 330fr); align-items: center; }
 .stock-l5 .dm-prets .dm-grille { display: grid; grid-template-columns: minmax(0, 420fr) minmax(0, 210fr) minmax(0, 160fr) minmax(0, 162fr); align-items: center; }
 .stock-l5 .dm-entete { flex: none; font-size: 12px; color: var(--st-texte-3); }
 .stock-l5 .dm-corriger .dm-entete { height: 20px; }
@@ -83,6 +83,8 @@
   box-sizing: border-box; flex: 0 1 180px; min-width: 0; height: 44px; min-height: 44px; padding: 0 12px; border: 1.5px solid var(--st-contour-fort);
   border-radius: 12px; background: var(--st-surface); font: 600 14px var(--st-police); color: var(--st-texte);
 }
+.stock-l5 .dm-correction input:not(.dm-court) { min-width: 148px; }
+.stock-l5 .dm-correction input::placeholder { color: var(--st-texte-3); opacity: 1; }
 .stock-l5 .dm-correction input.dm-court { flex-basis: 100px; }
 .stock-l5 .dm-correction input.dm-long { flex: 0 1 330px; }
 .stock-l5 .dm-unite { flex: none; min-width: 24px; font-size: 13px; color: var(--st-texte-3); }
@@ -112,3 +114,6 @@
 .stock-l5[data-forme='telephone'] .dm-correction { flex-wrap: wrap; }
 .stock-l5[data-forme='telephone'] .dm-correction input { flex: 1 1 100%; }
 .stock-l5[data-forme='telephone'] .dm-valider :is(.st-bouton, .st-bouton--or) { width: auto; }
+.stock-l5[data-forme='telephone'] :is(.dm-valider .st-bouton, .dm-colonnes) { flex: none; }
+.stock-l5[data-forme='telephone'] .dm-corriger > header { height: auto; flex-wrap: wrap; padding-bottom: 6px; }
+.stock-l5[data-forme='telephone'] :is(.dm-correction input, .dm-colonnes button) { height: 48px; min-height: 48px; }

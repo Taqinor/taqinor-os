@@ -156,6 +156,21 @@ describe('Démarrage guidé', () => {
     fireEvent.click(await bouton('Écrire 1 article prêt'))
     expect(within(await screen.findByRole('status')).getByRole('heading').textContent).toBe('1 article déjà au catalogue')
     expect(screen.queryByText(/0 article écrit/)).toBeNull()
+    expect(screen.getByText(/Ces articles sont au catalogue/)).toBeTruthy()
+    expect(screen.queryByText(/n'a pas été ajoutée/)).toBeNull()
+  })
+
+  it('additionne les articles écrits en plusieurs fois', async () => {
+    apercuDe({ nom: 'nom' })
+    importApi.commit.mockResolvedValueOnce({ data: { created: 1, skipped: [] } }).mockResolvedValue({ data: { created: 2, skipped: [] } })
+    monter()
+    choisir('nom;sku\nRail;A\n;B\n')
+    fireEvent.click(await bouton('Écrire 1 article prêt'))
+    const saisie = await screen.findByLabelText('Écrire le nom')
+    fireEvent.change(saisie, { target: { value: 'Vis' } })
+    fireEvent.blur(saisie)
+    fireEvent.click(await bouton('Écrire 1 article prêt'))
+    expect(await screen.findByText('3 articles écrits.')).toBeTruthy()
   })
 
   it('envoie les nombres sans espace fine', async () => {

@@ -22,7 +22,9 @@ function Bilan({ bilan }) {
   return (
     <section className="st-carte dm-bilan" role="status">
       <h2>{seulementDeja ? deja : compte(bilan.ecrits, 'article écrit', 'articles écrits')}</h2>
-      {bilan.deja > 0 && <p>{seulementDeja ? 'Rien de nouveau à écrire' : deja} : la quantité du tableur n&apos;a pas été ajoutée.</p>}
+      {bilan.deja > 0 && (bilan.incertain
+        ? <p>{seulementDeja ? 'Ces articles sont au catalogue' : `${deja} : ils sont au catalogue`}. L&apos;envoi précédent a pu les écrire.</p>
+        : <p>{seulementDeja ? 'Rien de nouveau à écrire' : deja} : la quantité du tableur n&apos;a pas été ajoutée.</p>)}
       {bilan.memes > 0 && <p>{compte(bilan.memes, 'ligne écartée', 'lignes écartées')} comme même article : quantité non ajoutée.</p>}
       {bilan.restees > 0 && <p>{compte(bilan.restees, 'ligne gardée', 'lignes gardées')} pour plus tard : pas au catalogue.</p>}
       {bilan.refusees.length > 0 && (

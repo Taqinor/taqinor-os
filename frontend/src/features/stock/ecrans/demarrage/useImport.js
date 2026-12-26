@@ -96,15 +96,19 @@ export default function useImport() {
       const refus = { ...brouillon.refus, ...Object.fromEntries(refusees.map((s) => [s.ligne, s.raison])) }
       const faites = [...brouillon.faites, ...pretes.map((l) => l.n).filter((n) => !refus[n])]
       const restees = bloquees.length + refusees.length
+      // Totaux depuis le choix du fichier : une écriture en plusieurs fois s'additionne.
+      const total = { ecrits: brouillon.ecrits + data.created, deja: brouillon.deja + deja.length }
       setBilan({
-        ecrits: data.created, deja: deja.length, restees,
+        ...total, restees, incertain: Boolean(brouillon.incertain),
         memes: brouillon.ecartees.filter((n) => !brouillon.refus[n]).length, refusees,
       })
       // Les lignes laissées « pour plus tard » restent ; sans elles, le brouillon est terminé.
-      garder(restees ? { ...brouillon, faites, refus, ecrits: brouillon.ecrits + data.created, deja: brouillon.deja + deja.length } : null)
+      garder(restees ? { ...brouillon, ...total, faites, refus, incertain: false } : null)
     } catch (e) {
       // Sans réponse (ou passerelle en panne), l'écriture a pu aboutir : on ne dit pas le contraire.
-      setErreur(!e?.response || e.response.status >= 500
+      const sansReponse = !e?.response || e.response.status >= 500
+      if (sansReponse) garder({ ...brouillon, incertain: true })
+      setErreur(sansReponse
         ? "La réponse n'est pas arrivée : l'écriture a peut-être eu lieu. Vous pouvez relancer : un article déjà au catalogue n'est pas recréé."
         : frenchError(e, "Rien n'a été écrit."))
     }
