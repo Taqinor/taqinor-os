@@ -12,7 +12,8 @@ const JOUR = /^\d{4}-\d{2}-\d{2}$/
 export function lireVisee(params) {
   const jour = params.get('jour') ?? ''
   const date = JOUR.test(jour) ? new Date(`${jour}T00:00:00Z`) : null
-  const valide = date && !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === jour
+  // Le 31 février se lit « 3 mars » : un jour valide garde son numéro de jour une fois interprété.
+  const valide = date && !Number.isNaN(date.getTime()) && date.getUTCDate() === Number(jour.slice(8))
   return { jour: valide ? jour : null, chantier: Number(params.get('chantier')) || null }
 }
 
