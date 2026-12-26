@@ -1574,6 +1574,19 @@ describe('MaJourneePage (PEM29 — prise en main)', () => {
     } finally { useEstTelephone.mockReturnValue(false) }
   })
 
+  // B03 — une seule action dorée par écran : celle de la carte quand elle montre un geste.
+  it('carte dépliée : le bouton du chantier n’est plus doré ; repliée, il le redevient', async () => {
+    const regles = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'features', 'installations', 'terrain', 'unSeulOr.css'), 'utf8')
+    const selecteur = regles.replace(/\/\*[\s\S]*?\*\//g, '').split('{')[0].trim()
+    const user = userEvent.setup()
+    rendre()
+    const prise = await screen.findByRole('complementary', { name: 'Ma prise en main' })
+    const bouton = screen.getByRole('button', { name: /(Commencer|Continuer) le chantier/ })
+    expect(bouton.matches(selecteur)).toBe(true)
+    await user.click(within(prise).getByRole('button', { name: 'Replier Ma prise en main en une ligne' }))
+    expect(bouton.matches(selecteur)).toBe(false)
+  })
+
   // « Cocher le matériel » n'avait aucune entrée sur Ma journée (Commencer > Tout le détail > Préparation).
   const materiel = () => {
     const g = exempleContrat('onboarding', 'prise_en_main_registre').gestes.find((x) => x.cle === 'cocher_materiel')

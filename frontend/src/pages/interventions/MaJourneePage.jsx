@@ -29,6 +29,7 @@ import CartePriseEnMain from '../../features/onboarding/priseEnMain/CartePriseEn
 import useFonctionAllumee from '../../features/onboarding/priseEnMain/useFonctionAllumee'
 import BoutonAide from '../../features/installations/terrain/BoutonAide'
 import useAideTerrain from '../../features/installations/terrain/useAideTerrain'
+import '../../features/installations/terrain/unSeulOr.css'
 import { aFaire } from '../../features/onboarding/priseEnMain/commun'
 import { premiereErreurDeLaCoupure } from '../../lib/apiError'
 import { deLigne, mesure } from '../../features/installations/libelleArticle'
