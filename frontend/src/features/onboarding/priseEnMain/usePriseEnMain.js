@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { onOfflineOutboxChange } from '../../../lib/offlineOutbox'
 import { binaryOutbox, fieldOutbox } from '../../installations/offline/fieldOutbox'
 import { CHANGEMENT, lireAvecCopie, marquer, ouverturesGardees } from './copieLocale'
+import { usePourLeCompte } from './acces'
 import { COCHEE, aFaire } from './commun'
 import { lirePriseEnMain, signalerOuverture } from './priseEnMainApi'
 
@@ -50,7 +51,7 @@ export function useRelireApresEnvoi() {
 // Pour qui reçoit déjà la réponse « moi » (« ? Aide ») : les mêmes marques que la carte.
 export function useMarquage(donnees) {
   const saisies = useSaisies()
-  return useMemo(() => marquer(donnees, saisies), [donnees, saisies])
+  return usePourLeCompte(useMemo(() => marquer(donnees, saisies), [donnees, saisies]))
 }
 
 /* La réponse « moi » pour l'employé connecté. Rend null tant qu'il n'y a rien à montrer : non
@@ -90,5 +91,5 @@ export default function usePriseEnMain(lire = lirePriseEnMain, ecran = null) {
     signalerOuverture(ecran).then(() => window.dispatchEvent(new Event(COCHEE))).catch(() => {})
   }, [du, ecran])
 
-  return useMemo(() => (lire ? marquer(donnees, saisies) : null), [lire, donnees, saisies])
+  return usePourLeCompte(useMemo(() => (lire ? marquer(donnees, saisies) : null), [lire, donnees, saisies]))
 }

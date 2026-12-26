@@ -11,8 +11,9 @@ import {
 } from 'lucide-react'
 import { telHref, waHref } from '../../../lib/contactLinks'
 import {
-  BOUTON, JETONS, OR, PANNEAU, TITRE, aFaire, chemin, dateDite, estTechnicien, heure, prenomDe, useActionDoree, useMoi,
+  BOUTON, JETONS, OR, PANNEAU, TITRE, aFaire, chemin, dateDite, estTechnicien, heure, prenomDe, retourDuMetier, useActionDoree, useMoi,
 } from './commun'
+import { usePourLeCompte } from './acces'
 import CartePriseEnMain from './CartePriseEnMain'
 import EtatsDeFin from './EtatsDeFin'
 import Nouvelles from './Nouvelles'
@@ -155,6 +156,8 @@ function EtatCourant({ donnees, ouvrir }) {
   const enCours = tous.find((g) => g.cle === donnees.geste_suivant && aFaire(g)) ?? tous.find(aFaire)
   const autre = !journee && enCours && enCours.cle !== 'ouvrir_file_du_jour' ? enCours : null
   const cible = journee ?? autre
+  const retour = retourDuMetier(donnees)
+  const file = retour.vers === '/crm/relances'
   // Z18 A3-01 — à l'arrivée, le geste en cours est amené sous les yeux.
   const toucher = (clic) => { if (autre) viser(autre, clic); ouvrir(cible) }
   return (
@@ -165,9 +168,9 @@ function EtatCourant({ donnees, ouvrir }) {
       </div>
       {/* Elle est venue la lire : « Plus tard » déjà dit ne la replie pas ici. */}
       <CartePriseEnMain variante="paliers" donnees={{ ...donnees, plus_tard_le: null }} />
-      <Link to={cible ? chemin(cible) : '/crm/relances'} onClick={cible ? toucher : undefined}
+      <Link to={cible ? chemin(cible) : retour.vers} onClick={cible ? toucher : undefined}
         className={`${action} !rounded-2xl !text-[17px]`}>
-        {journee ? 'Ouvrir ma journée' : autre ? 'Le faire maintenant' : 'Ouvrir ma file du jour'}<ArrowRight size={18} aria-hidden="true" />
+        {journee ? 'Ouvrir ma journée' : autre ? 'Le faire maintenant' : file ? 'Ouvrir ma file du jour' : retour.libelle}<ArrowRight size={18} aria-hidden="true" />
       </Link>
     </div>
   )
@@ -178,7 +181,7 @@ export default function BienvenuePage({ lire }) {
   const prenom = useSelector((s) => s.auth.user?.first_name)
   const userId = useSelector((s) => s.auth.user?.id)
   const societe = useSelector((s) => s.parametres?.profile?.nom)
-  const donnees = useMoi(lire)
+  const donnees = usePourLeCompte(useMoi(lire))
   const bienvenue = Boolean(donnees) && premierJour(donnees, userId)
   const exemple = useFicheExemple(bienvenue && !estTechnicien(donnees))
   const [refus, setRefus] = useState(null)

@@ -8,7 +8,7 @@ import contrat from '../../../../../backend/django_core/apps/onboarding/contract
 import BienvenuePage from './BienvenuePage'
 import { moduleConfigs } from '../../../router/moduleRoutes'
 import { estAutoriseEntree } from '../../../router/moduleGating'
-import { signalerOuverture } from './priseEnMainApi'
+import { lireFicheExemple, signalerOuverture } from './priseEnMainApi'
 
 vi.mock('./priseEnMainApi', () => ({
   lirePriseEnMain: vi.fn(),
@@ -45,9 +45,9 @@ const ouvrable = (chemin, palier, permissions) => {
 const TECHNICIEN = ['installation_voir', 'installation_gerer', 'intervention_gerer', 'stock_voir']
 
 // Les heures s'affichent à l'heure légale du Maroc (GMT en 2027), pas au décalage écrit.
-function monter(reponse) {
+function monter(reponse, auth = { user: { first_name: 'Yasmine' } }) {
   const lire = () => Promise.resolve(reponse)
-  const store = configureStore({ reducer: { auth: (s = { user: { first_name: 'Yasmine' } }) => s } })
+  const store = configureStore({ reducer: { auth: (s = auth) => s } })
   return render(
     <Provider store={store}>
       <MemoryRouter><BienvenuePage lire={lire} /></MemoryRouter>
@@ -80,6 +80,39 @@ describe('EtatsDeFin', () => {
     const lien = await screen.findByRole('link', { name: new RegExp(libelle) })
     expect(lien).toHaveAttribute('href', vers)
     expect(ouvrable(lien.getAttribute('href'), 'responsable', droits)).toBe(true)
+  })
+
+  // Z18 — droits des rôles système (apps/roles/permissions_registre.py), la part qui ouvre une route.
+  it.each([
+    ['Commercial', 'normal', ['crm_voir', 'crm_modifier', 'visites_voir'], '/crm/relances', 'Retour à ma file du jour'],
+    ['Commercial responsable', 'responsable', ['crm_voir', 'crm_modifier', 'visites_voir', 'visites_valider'], '/crm/relances', 'Retour à ma file du jour'],
+    ['Commercial terrain', 'normal', ['visites_voir', 'visites_creer', 'visites_modifier'], '/visites', 'Retour à l’accueil'],
+    ['Technicien', 'normal', ['installation_voir', 'intervention_gerer', 'visites_voir'], '/visites', 'Retour à l’accueil'],
+    ['Technicien responsable', 'responsable', ['installation_voir', 'intervention_gerer', 'visites_voir', 'visites_valider'], '/visites', 'Retour à l’accueil'],
+    ['sans CRM ni terrain', 'normal', ['stock_voir'], '/apps', 'Retour à l’accueil'],
+  ])('Z18 — %s : « Le faire maintenant » et le bouton de fin ne mènent qu’à un écran ouvrable', async (nom, palier, permissions, vers, fin) => {
+    const auth = { user: { first_name: 'Yasmine' }, role: palier, permissions, role_nom: nom }
+    const visite = contrat.exemple.paliers.flatMap((p) => p.gestes).find((g) => g.cle === 'planifier_visite')
+    const paliers = [{ ...contrat.exemple.paliers[0], faits: 1, total: 2, gestes: [
+      { ...visite, cle: 'deja_vu', titre: 'Déjà vu', etat: 'fait' }, visite,
+    ] }]
+    const enCours = { ...contrat.exemple, pret: null, mot: null, geste_suivant: visite.cle, paliers }
+    const courant = monter(enCours, auth)
+    const faire = await screen.findAllByRole('link', { name: /Le faire maintenant/ })
+    for (const lien of faire) {
+      expect(lien).toHaveAttribute('href', vers)
+      expect(ouvrable(lien.getAttribute('href'), palier, permissions)).toBe(true)
+    }
+    // Sur un écran de repli, le toucher ne va pas chercher la fiche d'exemple (fiche CRM).
+    if (vers !== '/crm/relances') {
+      lireFicheExemple.mockClear()
+      await userEvent.click(faire.at(-1))
+      expect(lireFicheExemple).not.toHaveBeenCalled()
+    }
+    courant.unmount()
+    monter(sansNeuf({ ...valide, paliers: [{ ...valide.paliers[0], gestes: paliers[0].gestes }] }), auth)
+    const retour = await screen.findByRole('link', { name: new RegExp(fin) })
+    expect(ouvrable(retour.getAttribute('href'), palier, permissions)).toBe(true)
   })
 
   it('B3-03 — la file de la commerciale n’est pas ouvrable au technicien', () => {

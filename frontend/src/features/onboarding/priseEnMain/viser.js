@@ -29,7 +29,7 @@ const FICHE = {
   envoyer_devis: onglet('devis'),
   terminer_visite: onglet('visite'),
 }
-export const surLaFiche = (geste) => Object.hasOwn(FICHE, geste.cle)
+export const surLaFiche = (geste) => !geste.detourne && Object.hasOwn(FICHE, geste.cle)
 
 // Z18 A3-01 — sous l'en-tête fixe, au-dessus de la barre du bas du téléphone.
 const HAUT = 64
@@ -140,6 +140,8 @@ export function useViser() {
       })
       return
     }
+    // Écran de repli (le compte n'ouvre pas celui du geste) : le lien mène, sans repère à attendre.
+    if (!cible && geste.detourne && chemin(geste) !== pathname) { fermer?.(); return }
     // Le lien mène à l'écran du geste : le repère s'y montre dès qu'il paraît.
     if (!cible && chemin(geste) !== pathname) { fermer?.(); designerDesQuIlParait(geste); return }
     clic.preventDefault()
