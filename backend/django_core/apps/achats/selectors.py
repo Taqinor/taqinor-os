@@ -167,3 +167,10 @@ def facture_fournisseur_de(company, facture_id):
     ``None``. Une requête. Montants INTERNES : jamais dans une sortie client."""
     from .models import FactureFournisseur
     return FactureFournisseur.objects.filter(id=facture_id, company=company).first()
+
+
+def bon_commande_de(company, bcf_id):
+    """ACHT1983 — le bon de commande fournisseur ``bcf_id`` de ``company``, ou
+    ``None``. Une requête. Montants INTERNES : jamais dans une sortie client."""
+    from .models import BonCommandeFournisseur
+    return BonCommandeFournisseur.objects.filter(id=bcf_id, company=company).first()

@@ -1445,6 +1445,9 @@ def _lectures_directes(source):
             if nom == 'get_model' and str(app).split('.')[0] != 'installations':
                 fautes.append((noeud.lineno, f'get_model({app!r})'))
             continue
+        if isinstance(noeud, ast.Attribute) and noeud.attr == 'related_model':
+            fautes.append((noeud.lineno, 'related_model'))
+            continue
         if isinstance(noeud, ast.Import):
             modules = [a.name for a in noeud.names]
         elif isinstance(noeud, ast.ImportFrom) and not noeud.level:
@@ -1530,11 +1533,27 @@ class FrontiereDesLecturesTests(SimpleTestCase):
                 self.assertEqual([faute for faute in _lectures_directes(source)
                                   if not faute[1].startswith(self.SOCLE)], [])
 
+    def test_aucun_fichier_du_module_n_ouvre_un_modele_d_un_autre_metier(self):
+        """Tout le module, hors tests et migrations ; seul le socle est permis."""
+        dossier = Path(__file__).resolve().parent
+        fautes, lus = [], 0
+        for chemin in sorted(dossier.rglob('*.py')):
+            relatif = chemin.relative_to(dossier)
+            if 'migrations' in relatif.parts or relatif.parts[0].startswith('test'):
+                continue
+            lus += 1
+            fautes += [(str(relatif), *faute) for faute
+                       in _lectures_directes(chemin.read_text(encoding='utf-8'))
+                       if not faute[1].startswith(self.SOCLE)]
+        self.assertGreater(lus, 100)
+        self.assertEqual(fautes, [])
+
     def test_la_garde_voit_les_deux_facons_d_ouvrir_un_modele(self):
         for ligne in ("apps.get_model('sav', 'Equipement')",
                       "get_model('sav.Equipement')", 'apps.get_model(app, nom)',
                       'from apps.sav.models import Equipement',
-                      'from apps.stock import models', 'import apps.stock.models_wms'):
+                      'from apps.stock import models', 'import apps.stock.models_wms',
+                      "X._meta.get_field('devis').related_model.objects"):
             self.assertTrue(_lectures_directes(ligne), ligne)
         for ligne in ("apps.get_model('installations', 'Livraison')",
                       'from .models import Installation',

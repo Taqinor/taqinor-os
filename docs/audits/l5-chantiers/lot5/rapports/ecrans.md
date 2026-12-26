@@ -343,6 +343,33 @@ Seconde liste du même relecteur :
 
 Instantanés régénérés, changement voulu : les dix de l'écran de devis (`generator/__golden__`), pour la seule marge de la case « TVA % ».
 
+## ACHT1983 fermé en entier (26/12/2026)
+
+Construit, rien de coché. Plus aucun fichier du module Chantiers n'ouvre le modèle d'une autre app métier. Mesuré par la garde de `tests_carte_chantier.py`, étendue à tout le module (tests et migrations exclus) ; seul le socle reste permis (réglages, notifications, pièces jointes), comme avant.
+
+| Endroit | Passe maintenant par | Test qui couvre le chemin |
+|---|---|---|
+| `views/approbation_bcf.py` | `achats.selectors.bon_commande_de` (nouveau) | `tests_fg312_approbation_bcf` |
+| `views/gr_ir.py` | `achats.selectors.facture_fournisseur_de` | `tests_fg317_gr_ir` |
+| `views/demande_achat.py`, fournisseur | `stock.selectors.get_fournisseur_by_id` | `tests_yproc5_da_generer_bcf` |
+| `views/demande_achat.py`, SKU de l'import | `stock.selectors.produits_qs` | ajouté : `tests_acht_da_lignes`, `test_csv_sku_resolu_dans_la_seule_societe` |
+| `field_services.py`, kit proposé et outil coché | `outillage/selectors.py` et `outillage/services.py` (nouveaux) | `tests_acht72_pret_outillage`, `tests_field_execution` ; ajouté : `outillage/tests.py`, `GestesDesChantiersTests` |
+
+Au-delà des six endroits nommés, trouvés en balayant le module :
+
+| Endroit | Passe maintenant par | Test qui couvre le chemin |
+|---|---|---|
+| `views/intervention.py` : choix du kit, outils déjà sortis, retour confirmé | `outillage/selectors.py`, `outillage/services.py` | `tests_acht72_pret_outillage`, `tests_field_capture` |
+| `models_chantier.py`, `serializers_commissioning.py`, `services.py` : instruments de la recette | `outillage/selectors.py` | `tests_xfsm12_instrument_etalonnage`, `tests_acht44_instrument_recette_tenant`, `tests_ciq626_recette_ci`, `tests_acht73_referentiels_en_usage` |
+| `services.py` : composants et séries d'un assemblage | `stock.selectors.produits_qs`, `get_produit_scoped` | `tests_xmfg2_reservation`, `tests_xmfg7_series` |
+| `services.py` : emplacement « Camionnette », qui se crée s'il manque | `stock/services_emplacements.py` (nouveau, `stock/services.py` ne peut plus grossir) | `tests_ystck5_livraison_stock`, `tests_zstk8_retour_livraison` |
+| `services.py` : société d'un ticket fusionné, lue par `related_model` | `sav.selectors_chantier.societe_du_ticket` (nouveau) | `tests_yserv6_annulation_interventions` |
+| `views/program.py` : devis ou ticket à rattacher, lu par `related_model` | `ventes.selectors.get_devis_by_pk`, `sav.selectors.ticket_scoped` | `tests_program` ; ajouté : `CibleDuRattachementTests` |
+
+Joués ici, sans base : `GestesDesChantiersTests`, `FrontiereDesLecturesTests`, `CibleDuRattachementTests`, 8 tests verts. **Non joués** : tous les tests avec base du tableau, l'ajout sur le SKU compris ; la CI les joue. L'égalité des réponses avant et après est lue dans le code, pas mesurée.
+
+Reste, hors du texte de la tâche : deux vues importent `BonCommandeFournisseurSerializer` de `apps.stock.serializers` (`views/installation.py`, `views/intervention.py`). C'est un format de réponse, pas un modèle.
+
 ## Tranché sans le fondateur
 
 | Question | Option prise | Pourquoi | Revenir en arrière |
