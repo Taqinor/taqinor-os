@@ -472,7 +472,7 @@ def validate_consommation(cons, user):
     from django.db import transaction
     from apps.stock.bilan_chantier import reste_charge
     from apps.stock.selectors import lock_produit
-    from apps.stock.services_sortie import sortir_pour_la_pose
+    from apps.stock.services_sortie import sortir_pour_la_pose, vider_la_camionnette
 
     missing = consommation_missing_justifications(cons)
     if missing:
@@ -520,6 +520,8 @@ def validate_consommation(cons, user):
                 # tort. Sans camionnette assignée : comportement historique
                 # inchangé (défaut None).
                 emplacement=cons.intervention.camionnette)
+            vider_la_camionnette(
+                installation=installation, produit=produit, quantite=qte - qte_sortie, user=user, charges=charges)
             li.stock_applique = True
             li.save(update_fields=['stock_applique'])
             sorties[li.produit_id] = sorties.get(li.produit_id, 0) + qte_sortie

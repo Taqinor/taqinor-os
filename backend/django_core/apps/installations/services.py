@@ -1339,7 +1339,7 @@ def consume_reservations(installation, user):
     from django.utils import timezone
     from apps.stock.selectors import lock_produit
     from apps.stock.bilan_chantier import reste_charge
-    from apps.stock.services_sortie import sortir_pour_la_pose
+    from apps.stock.services_sortie import sortir_pour_la_pose, vider_ce_que_la_vente_a_sorti
     from .carte_chantier import prestations_parmi
     from .field_capture import produits_sortis
     from .sortie_quarantaine import detail_manques, sortie_hors_quarantaine
@@ -1380,6 +1380,7 @@ def consume_reservations(installation, user):
             resa.date_consommation = timezone.now()
             resa.save(update_fields=['consomme', 'date_consommation'])
             sorties[resa.produit_id] = sorties.get(resa.produit_id, 0) + qte_sortie
+        vider_ce_que_la_vente_a_sorti(installation, user, charges)
     if manques:
         from . import activity
         activity.log_note(

@@ -36,11 +36,13 @@ from apps.installations.selectors import quantites_deja_sorties_chantier
 from apps.installations.services import (
     _apply_stock_statut_effects, solder_reservations_vente,
 )
-from apps.stock.bilan_chantier import reste_charge
+from apps.stock.bilan_chantier import bilans, reste_charge
+from apps.stock.lieux import soldes_par_lieu
 from apps.stock.models import (
     EmplacementStock, GesteStock, LigneGeste, MouvementStock, Produit, StockEmplacement,
 )
 from apps.stock.quantites import quantites
+from apps.stock.services import record_stock_movement
 from apps.ventes.domain.revision import reviser_devis
 from apps.ventes.models import Devis, LigneDevis
 from core.events import devis_accepted
@@ -351,6 +353,53 @@ class SortiDuMagasinTests(DejaSortiTests):
         self.assertEqual((self._sortie(self.panneau), self._stock()), (6, 94))
         self._pose(4)
         self.assertEqual((self._sortie(self.panneau), self._stock()), (10, 90))
+
+    def _vendu_puis_charge(self):
+        """La facture a sorti les 10 du stock, puis on les charge."""
+        record_stock_movement(
+            company=self.company, produit=self.panneau, type_mouvement='sortie', quantite=10, quantite_avant=100,
+            quantite_apres=90, reference=self.v1.reference, note='Facture', created_by=self.user)
+        solder_reservations_vente(self.inst, {self.panneau.pk: 10}, self.v1.reference, user=self.user)
+        self._charge(10)
+
+    def _soldes(self):
+        """(au dépôt, dans la camionnette, au total, promis)"""
+        promis, lieux = self._promis(), soldes_par_lieu(self.panneau)
+        return lieux[self.depot.pk], lieux[self.karim.pk], self.panneau.quantite_stock, promis
+
+    def _bilan(self):
+        ligne, = bilans(self.company, [self.inst])[self.inst.pk]
+        return ligne['pose'], ligne['a_rendre']
+
+    def test_vendu_puis_charge_la_pose_vide_la_camionnette_sans_baisser_le_total(self):
+        self._vendu_puis_charge()
+        self.assertEqual(self._soldes(), (80, 10, 90, 0))
+        self._pose(6)
+        self.assertEqual(self._soldes(), (86, 4, 90, 0))
+        self.assertEqual(self._bilan(), (6, 4))
+        self.assertEqual(reste_charge(self.company, self.inst), {(self.panneau.pk, self.karim.pk): 4})
+        self._installe()
+        self.assertEqual(self._soldes(), (86, 4, 90, 0))
+        self._pose(4)
+        self.assertEqual(self._soldes(), (90, 0, 90, 0))
+        self.assertEqual((self._bilan(), reste_charge(self.company, self.inst)), ((10, 0), {}))
+        self.assertEqual(self._sortie(self.panneau), 0)
+        self.assertEqual(services.quantite_deja_sortie_chantier(self.inst, self.panneau.pk), 10)
+
+    def test_vendu_puis_charge_installe_vide_la_camionnette_une_fois(self):
+        self._vendu_puis_charge()
+        for _passage in range(2):
+            self._installe()
+            self.assertEqual((self._soldes(), self._bilan()), ((90, 0, 90, 0), (10, 0)))
+        self._pose(10)
+        self.assertEqual((self._soldes(), self._bilan()), ((90, 0, 90, 0), (10, 0)))
+
+    def test_vendu_puis_charge_la_camionnette_a_moitie_vide(self):
+        """Elle ne contient plus que 3 des 10 : elle ne passe pas sous zéro."""
+        self._vendu_puis_charge()
+        StockEmplacement.objects.filter(produit=self.panneau, emplacement=self.karim).update(quantite=3)
+        self._pose(10)
+        self.assertEqual(self._soldes(), (90, 0, 90, 0))
 
     def test_l_ecran_en_lot_compte_comme_la_fiche(self):
         """Magasin, pose et « Installé » : la carte, le matériel et la fiche

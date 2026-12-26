@@ -59,6 +59,61 @@ def sortir_pour_la_pose(*, installation, produit, quantite, note, user, charges,
         noter_contexte(mouvement, installation=installation, emplacement=lieu)
 
 
+def note_deja_sorti(installation):
+    """La note EXACTE d'un vidage de camionnette : elle l'écrit et le relit."""
+    return f'Posé au chantier {installation.reference} : déjà sorti du stock'
+
+
+def vider_la_camionnette(*, installation, produit, quantite, user, charges):
+    """Ce qui est posé mais déjà sorti du stock (par la vente, le magasin ou
+    « Installé ») quitte la camionnette chargée pour ce chantier. Le total ne
+    baisse pas une seconde fois : la première sortie avait baissé le dépôt pour
+    des unités qui étaient dans la camionnette, le transfert rend au dépôt ce
+    qu'elle lui avait pris. Borné à ce qui y est chargé et à ce qu'elle
+    contient ; ``charges`` est décompté."""
+    from .lieux import quantite_du_lieu
+    from .models import EmplacementStock
+    from .services import ensure_emplacements, transfer_stock
+    depot, reste = None, int(quantite)
+    for cle in sorted(c for c, q in charges.items() if c[0] == produit.pk and q > 0):
+        part = min(reste, charges[cle], quantite_du_lieu(produit, cle[1]))
+        if part <= 0:
+            continue
+        if depot is None:
+            ensure_emplacements(installation.company)
+            depot = EmplacementStock.objects.get(
+                company=installation.company, is_principal=True, archived=False)
+        transfer_stock(
+            company=installation.company, user=user, produit_id=produit.pk, source_id=cle[1],
+            destination_id=depot.pk, quantite=part, note=note_deja_sorti(installation), demande_approuvee=True)
+        charges[cle] -= part
+        reste -= part
+
+
+def vider_ce_que_la_vente_a_sorti(installation, user, charges):
+    """À « Installé », sans relevé de pose : la part chargée que le bilan compte
+    déjà comme posée (sortie du stock sans dire d'où) quitte sa camionnette."""
+    if not any(charges.values()):
+        return
+    from .bilan_chantier import bilans
+    for ligne in bilans(installation.company, [installation])[installation.pk]:
+        cle = (ligne['produit'].pk, ligne['emplacement'].pk)
+        if ligne['sans_lieu'] and charges.get(cle):
+            vider_la_camionnette(
+                installation=installation, produit=ligne['produit'], quantite=ligne['sans_lieu'],
+                user=user, charges={cle: charges[cle]})
+
+
+def vidages(company, installations):
+    """``[(instant, chantier, article, camionnette, quantité)]`` des
+    :func:`vider_la_camionnette` de ces chantiers. Une requête."""
+    from .models import TransfertStock
+    par_note = {note_deja_sorti(i): i.pk for i in installations}
+    return [(le, par_note[note], produit, lieu, quantite) for le, note, produit, lieu, quantite in (
+        TransfertStock.objects.filter(company=company, note__in=list(par_note), statut=TransfertStock.Statut.RECU)
+        .values_list('date', 'note', 'produit_id', 'source_id', 'quantite'))]
+
+
 def sorties_retenues(installations, debut_note, notes):
     """``[(installation_id, produit_id, note, quantité)]`` : les sorties non
     annulées faites pour ces chantiers, plus celles de leur référence dont la
