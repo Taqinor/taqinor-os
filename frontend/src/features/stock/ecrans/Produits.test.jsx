@@ -199,3 +199,19 @@ describe('Produits — commande confirmée à une autre date', () => {
     expect(arrivee(p)).toBe('2026-12-28')
   })
 })
+
+describe('Produits — Charger et Sortir', () => {
+  it('suivent le droit d’écrire, pas celui d’ouvrir Mouvements', async () => {
+    monter({ role: 'normal', permissions: ['stock_voir', 'stock_mouvement'] })
+    const panneau = await screen.findByRole('complementary', { name: /Huawei/ })
+    expect(within(panneau).queryByRole('link', { name: 'Charger' })).toBeNull()
+    expect(within(panneau).queryByRole('link', { name: 'Sortir' })).toBeNull()
+  })
+
+  it('le magasin les garde', async () => {
+    monter({ role: 'normal', permissions: ['stock_voir', 'stock_mouvement', 'stock_magasin'] })
+    const panneau = await screen.findByRole('complementary', { name: /Huawei/ })
+    expect(within(panneau).getByRole('link', { name: 'Charger' })).toBeInTheDocument()
+    expect(within(panneau).getByRole('link', { name: 'Sortir' })).toBeInTheDocument()
+  })
+})

@@ -14,6 +14,7 @@ import { chiffresDe, compte, quantite } from '../commun/mots'
 import useLecture from '../commun/useLecture'
 import Icone from '../dessin/Icone'
 import { groupesOuverts, peutOuvrir } from '../vues'
+import usePeutEcrireStock from '../../../pages/stock/usePeutEcrireStock'
 import Menu from './produits/Menu'
 import Panneau from './produits/Panneau'
 import Tableau from './produits/Tableau'
@@ -70,10 +71,12 @@ function Ecran() {
   const peutExporter = permissionsFines ? exportPermis : exportParRole
   // Les étiquettes : le serveur les réserve à l'administrateur.
   const peutEtiqueter = useIsAdmin()
+  // Charger et Sortir écrivent : le droit du magasin, en plus de l'écran ouvert.
+  const peutMouvementer = usePeutEcrireStock('stock_magasin')
   const droits = {
     commander: peutOuvrir(coque?.config, '/stock/achats', estPermise),
     recevoir: peutOuvrir(coque?.config, '/stock/recevoir', estPermise),
-    mouvement: peutOuvrir(coque?.config, '/stock/mouvements', estPermise),
+    mouvement: peutMouvementer && peutOuvrir(coque?.config, '/stock/mouvements', estPermise),
   }
   const choisi = liste.lignes.find((p) => p.id === choix) ?? liste.lignes[0] ?? null
   const cochees = [...coches.values()]
