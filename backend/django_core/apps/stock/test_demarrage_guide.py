@@ -5,18 +5,22 @@ Run :
 """
 import itertools
 import json
+import threading
 from pathlib import Path
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
-from django.test import TestCase
+from django.test import TestCase, TransactionTestCase
 from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.installations.models import SessionComptage
+from apps.installations.tests_verrous_du_chantier import attendre_qu_on_me_bloque, ensemble
 from apps.roles.models import Role
+from apps.stock import demarrage
 from apps.stock.lieux import lieux_ouverts
 from apps.stock.models import ContexteMouvement, EmplacementStock, MouvementStock, Produit, StockEmplacement
 from apps.stock.models_gestes import ArticleImporte, EtapeDemarrage, ImportDemarrage
@@ -331,3 +335,36 @@ class DemarrageTests(TestCase):
         self._importer(texte='Nom,SKU,Quantité\n' + ''.join(f'Article {n},A-{n},5\n' for n in range(30)))
         self.assertEqual(requetes(), avant)
         self.assertLess(avant, 30)
+
+
+class DeuxAnnulationsTests(TransactionTestCase):
+    """Le même import annulé au même moment, depuis deux connexions."""
+    _societe, _compte = DemarrageTests._societe, DemarrageTests._compte
+    _envoyer, _importer = DemarrageTests._envoyer, DemarrageTests._importer
+
+    def test_une_seule_passe(self):
+        DemarrageTests.setUp(self)
+        fait = self._importer()
+        self.api.get(URL)  # les routes se chargent hors de la course
+        tenu, vraie = threading.Event(), demarrage.articles_qui_ont_servi
+
+        def lente(*args):
+            if not tenu.is_set():
+                tenu.set()
+                attendre_qu_on_me_bloque()
+            return vraie(*args)
+
+        def annuler(attendre):
+            api = APIClient(raise_request_exception=False)
+            api.force_authenticate(self.reda)
+            if attendre:
+                tenu.wait(30)
+            r = api.post(f"{URL}imports/{fait['id']}/annuler/")
+            return r.status_code, r.json().get('detail', '')
+
+        with mock.patch.object(demarrage, 'articles_qui_ont_servi', lente):
+            premier, second = ensemble(lambda: annuler(False), lambda: annuler(True))
+        self.assertEqual((premier[0], second[0]), (200, 409), (premier, second))
+        self.assertIn('déjà annulé', second[1])
+        self.assertEqual(MouvementStock.objects.filter(company=self.company).count(), 6)
+        self.assertEqual(set(Produit.objects.values_list('quantite_stock', 'is_archived')), {(0, True)})
