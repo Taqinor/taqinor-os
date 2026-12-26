@@ -12,9 +12,11 @@ from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
-from apps.installations.models import Installation, SerieEntrepot, StockReservation
+from apps.installations.models import (
+    Equipe, Installation, Intervention, SerieEntrepot, StockReservation,
+)
 from apps.roles.models import Role
-from apps.roles.permissions_registre import SCOPE_TEAM
+from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES, SCOPE_TEAM
 from apps.stock.models import (
     BonCommandeFournisseur, Fournisseur, LigneBonCommandeFournisseur, Produit, ProfilSaisonnier,
 )
@@ -228,6 +230,39 @@ class PromisCompteursEtTri(Base):
         lignes = api.get(f'{PRODUITS}{produit.pk}/promis/').json()['lignes']
         self.assertEqual({li['installation_id']: li['votre_chantier'] for li in lignes},
                          {date.pk: True, sans_date.pk: False})
+
+    def _votre_chantier(self, produit, compte):
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(compte)}')
+        lignes = api.get(f'{PRODUITS}{produit.pk}/promis/').json()['lignes']
+        return {li['installation_id'] for li in lignes if li['votre_chantier']}
+
+    def test_votre_chantier_est_celui_ou_le_compte_travaille(self):
+        """Rôles livrés : lire tous les chantiers ne les rend pas siens."""
+        comptes = {}
+        for cle, nom in (('omar', 'Magasinier'), ('youssef', 'Technicien'),
+                         ('karim', 'Technicien'), ('directrice', 'Directeur')):
+            role, _ = Role.objects.get_or_create(
+                company=self.company, nom=nom, est_systeme=True,
+                defaults={'permissions': list(dict(CANONICAL_SYSTEM_ROLES)[nom])})
+            comptes[cle] = User.objects.create_user(
+                username=f'qu-{cle}', password='x', company=self.company, role=role)
+        produit = self.article('Onduleur', 9, 1)
+        responsable = self.chantier(technicien_responsable=comptes['youssef'])
+        en_equipe = self.chantier(technicien_responsable=comptes['karim'])
+        annule = self.chantier(technicien_responsable=comptes['karim'])
+        equipe = Equipe.objects.create(company=self.company, nom='Équipe QU')
+        equipe.membres.add(comptes['youssef'])
+        for chantier, annulee in ((en_equipe, False), (annule, True)):
+            Intervention.objects.create(
+                company=self.company, installation=chantier, equipe_ref=equipe, annulee=annulee)
+        for chantier in (responsable, en_equipe, annule):
+            self.promettre(produit, 1, chantier)
+
+        lus = {cle: self._votre_chantier(produit, compte) for cle, compte in comptes.items()}
+        self.assertEqual(lus, {
+            'omar': set(), 'directrice': set(),
+            'youssef': {responsable.pk, en_equipe.pk}, 'karim': {en_equipe.pk, annule.pk}})
 
     def test_promis_d_une_autre_societe_introuvable(self):
         ailleurs = Company.objects.create(nom='qu-b', slug='qu-b')

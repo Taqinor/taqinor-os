@@ -56,6 +56,7 @@ class _Lieu(serializers.Serializer):
     articles = serializers.IntegerField()
     dernier_comptage = _DernierComptage(allow_null=True)
     comptage_en_cours = _ComptageEnCours(allow_null=True)
+    peut_compter = serializers.BooleanField()
 
 
 class _Lieux(serializers.Serializer):
@@ -84,8 +85,9 @@ def _en_cours(session):
             'depuis': timezone.localtime(session.date_creation).isoformat()}
 
 
-def _servis(company, lieux):
-    from apps.installations.services_comptage import comptages_par_lieu
+def _servis(user, lieux):
+    from apps.installations.services_comptage import comptages_par_lieu, lieux_ou_compter
+    company, comptables = user.company, lieux_ou_compter(user, lieux)
     articles, comptages = articles_par_lieu(company), comptages_par_lieu(company)
     servis = []
     for lieu in lieux:
@@ -99,6 +101,7 @@ def _servis(company, lieux):
             'articles': articles.get(lieu.pk, 0),
             'dernier_comptage': _dernier(cases.get('dernier')),
             'comptage_en_cours': _en_cours(cases.get('en_cours')),
+            'peut_compter': lieu.pk in comptables,
         })
     return servis
 
@@ -112,7 +115,7 @@ class LieuxView(APIView):
     def get(self, request):
         company = request.user.company
         lieux = lieux_ouverts(company) if company else []
-        return Response({'lieux': _servis(company, lieux) if company else []})
+        return Response({'lieux': _servis(request.user, lieux) if company else []})
 
 
 # headless: écran du Stock L5 construit dans la PR des écrans (ASTK310 à 327)
@@ -137,4 +140,4 @@ class LieuView(IdempotentCreateMixin, APIView):
             champs['equipe'] = equipe_de_la_societe(company, champs['equipe'])
             if champs['equipe'] is None:
                 raise ValidationError({'equipe': 'Équipe inconnue pour cette société.'})
-        return Response(_servis(company, [regler_lieu(lieu, **champs)])[0])
+        return Response(_servis(request.user, [regler_lieu(lieu, **champs)])[0])

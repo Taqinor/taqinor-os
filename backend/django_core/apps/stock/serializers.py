@@ -23,7 +23,8 @@ from .erreurs_achats import (
     CapaciteMontantsBcfMixin, CapaciteMontantsFactureMixin, ConflitEtat, IdInconnu404LignesMixin,
     refus_corps_ou_etat)
 from .openapi_helpers import ChampsStrictsProduitMixin, ChampsStrictsSouplesMixin, DecimalLie
-from .permissions import MasquePrixVenteMixin  # D-ACAL-152 — prix de vente masqués
+from .permissions import (  # D-ACAL-152 — prix de vente
+    FicheFournisseurMasqueeMixin, MasqueCoordonneesFournisseurMixin, MasquePrixVenteMixin)
 from .serializers_quantites import ChampsQuantitesProduit
 from .models import (
     Produit, Categorie, Fournisseur, MouvementStock, Marque,
@@ -159,8 +160,8 @@ class PortailFournisseurTokenSerializer(CompanyScopedRelationsMixin,
         ]
 
 
-class FournisseurSerializer(IdInconnu404Mixin, ChampsStrictsMixin, CompanyScopedRelationsMixin,
-                            serializers.ModelSerializer):
+class FournisseurSerializer(FicheFournisseurMasqueeMixin, IdInconnu404Mixin, ChampsStrictsMixin,
+                            CompanyScopedRelationsMixin, serializers.ModelSerializer):
     # ASTK4 — toute FK écrite vers un objet d'une autre société est
     # refusée comme un id absent (« objet inexistant » de DRF).
     # L699 — compteurs LECTURE SEULE : nombre de produits liés et de bons de
@@ -341,7 +342,7 @@ def _company_du_contexte(serializer):
     return company
 
 
-class ProduitSerializer(MasquePrixVenteMixin,  # D-ACAL-152
+class ProduitSerializer(MasquePrixVenteMixin, MasqueCoordonneesFournisseurMixin,  # D-ACAL-152
                         CompanyScopedRelationsMixin,
                         ChampsStrictsProduitMixin,
                         VerrouOptimisteSerializerMixin,  # NTPLT17 — opt-in

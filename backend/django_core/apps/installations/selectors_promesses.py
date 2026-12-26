@@ -19,13 +19,15 @@ def _series_promises(company, produit_id, chantier_ids):
 
 
 def _chantiers_du_lecteur(company, chantier_ids, user):
-    """Ceux de ``chantier_ids`` que ``user`` compte parmi ses chantiers."""
+    """Ceux de ``chantier_ids`` où ``user`` travaille vraiment : il en est le
+    technicien responsable, ou il y sort (lui ou son équipe). Pouvoir LIRE tous
+    les chantiers (Magasinier, Directeur) n'en fait pas les siens."""
     if user is None:
         return set()
     from .models import Installation
-    from .selectors_portee import chantiers_du_compte
+    from .selectors_portee import mes_chantiers
     qs = Installation.objects.filter(company=company, pk__in=chantier_ids)
-    return set(chantiers_du_compte(qs, user).values_list('pk', flat=True))
+    return set(mes_chantiers(qs, user).values_list('pk', flat=True))
 
 
 def promesses_du_produit(company, produit_id, user=None):

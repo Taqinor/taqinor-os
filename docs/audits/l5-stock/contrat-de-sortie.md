@@ -73,6 +73,9 @@ En-tête
 | D12 | Retour fait par un technicien | compté tout de suite au dépôt, marqué « à vérifier » pour le magasinier qui contrôle l'état | tranché par l'orchestrateur le 26/12, réversible |
 | D13 | Le technicien compte-t-il sa camionnette ? | oui, il COMPTE ; seul le gérant valide les écarts (règle 8) | tranché par l'orchestrateur le 26/12, réversible |
 | D14 | « Promis » ou « Réservé » | « Promis », comme la maquette approuvée ; un seul mot à changer si le dépôt dit autrement | tranché par l'orchestrateur le 26/12, réversible |
+| D15 | Qui lit les coordonnées et le RIB d'un fournisseur | coordonnées : qui commande, réceptionne, paie ou tient le stock ; RIB : qui commande ou paie seulement (Directeur et Administrateur aujourd'hui) ; les autres voient le nom | tranché par l'orchestrateur le 26/12, réversible (`core/permissions.py`, `stock/permissions.py`) ; Responsable, Admin Ventes et Technicien responsable perdent la lecture du RIB |
+| D16 | Le Magasinier termine-t-il un comptage ? | non : il ouvre et compte tout lieu, le gérant termine et applique (règle 8) | tranché par l'orchestrateur le 26/12, réversible |
+| D17 | Prendre dans une camionnette ce qui est chargé pour un autre chantier | possible une fois confirmé, le message nomme ce chantier, un point « à vérifier » s'ouvre | tranché par l'orchestrateur le 26/12, réversible |
 
 ## 4. Journal du contrat
 - 26/12/2026 — contrat écrit au tour 0 (session cloud). K10 non enregistré : première tâche de la session suivante,
@@ -92,3 +95,4 @@ En-tête
   ((20, 18) → (3, 3)) (D3) ; le Technicien ne fait plus de sortie libre, de transfert libre ni de comptage hors de sa
   camionnette (201 → 403) (D5, D13). L'ancienne clé `is_low_stock` garde sa règle sur le stock brut. Aucune autre valeur
   du gel n'a bougé.
+- 26/12/2026 — lot 1, contre-vérification et rejeu des écrans sur un vrai serveur : 5 puis 4 défauts corrigés avec leur test ; D15 à D17 tranchées.

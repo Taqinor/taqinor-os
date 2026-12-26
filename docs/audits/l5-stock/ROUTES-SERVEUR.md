@@ -48,6 +48,18 @@ Préfixe : `/api/django/stock/`.
 - Une section interdite vaut `null` : dire la phrase du plan, jamais un zéro ni une carte vide.
 - Droits : `stock_magasin` (code neuf ; Magasinier, Technicien responsable, Responsable, Administrateur, Directeur). Le Technicien ne l'a pas :
   il charge et rend SON chantier. Lire `droits` dans `aujourdhui/`, ne pas déduire d'un nom de rôle.
+- Compter : `stock_magasin` ouvre une feuille et saisit dans tout lieu ; le Technicien, dans sa camionnette seulement :
+  lire `peut_compter` par lieu dans `lieux/` (`droits.compter` d'`aujourdhui/` : vrai si au moins un lieu l'est). `…/appliquer/` et
+  `…/terminer/` (qui applique les écarts restants) sont à l'administrateur : le Magasinier laisse la feuille en cours, le gérant la valide.
+- `promis/`, `votre_chantier` : vrai seulement si le compte est le technicien responsable du chantier, ou s'il y sort (lui ou son équipe).
+- `produits/` et `produits/<id>/`, bloc `fournisseur` : `{id, nom}` seul sans `achats_commander`, `achats_receptionner`, `achats_payer` ni
+  `stock_modifier` (Technicien, commerciaux, Viewer) ; le bloc entier sinon (Magasinier : il réceptionne).
+- `fournisseurs/` et `fournisseurs/<id>/`, même règle : sans l'un de ces quatre droits, `id`, `nom`, `type`, `statut`, `statut_validation`,
+  `categorie`, `categorie_nom`, `is_archived`, `nb_produits`, `nb_bons_commande` seulement (clés facultatives au schéma pour le reste) ;
+  `contacts-fournisseur/` et `documents-fournisseur/<id>/telecharger/` : 403 ; une pièce y perd `reference`, `note`, `filename`.
+- `rib` d'un fournisseur ou d'un sous-traitant (`fournisseurs/`, bloc `fournisseur`, `sous-traitants/`, `tiers/`) : clé absente sans `achats_commander`
+  ni `achats_payer` (donc absente pour le Magasinier) ; une pièce `rib_certifie` suit la même règle (`telecharger` : 403). Un `rib` vide envoyé
+  par un compte qui ne le lit pas n'efface rien.
 - Aucune de ces réponses ne porte de prix. `produits/<id>/rebuter/` (`valeur_perdue`), `mouvements-rebut/` (`valeur_perte`) et `produits/decoupes/`
   (`valeur_transferee`, `cout_unitaire`) : clé absente sans `prix_achat_voir`, rejeu compris.
 

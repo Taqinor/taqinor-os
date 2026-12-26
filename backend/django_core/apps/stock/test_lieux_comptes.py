@@ -14,6 +14,8 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.installations.models import Equipe, SessionComptage
+from apps.roles.models import Role
+from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
 from apps.stock.lieux import soldes_par_lieu
 from apps.stock.models import EmplacementStock, Produit, StockEmplacement
 from apps.stock.services import ensure_emplacements
@@ -96,6 +98,37 @@ class LieuxTests(TestCase):
         self.assertEqual(cles(lieu['comptage_en_cours']), cles(forme))
         self.assertTrue(lieu['comptage_en_cours']['par'] and lieu['comptage_en_cours']['depuis'])
         self.assertIsNone(lieu['dernier_comptage'])
+
+    def _peut_compter(self, nom, membre=False):
+        """Ce que ``lieux/`` annonce au rôle livré, et ce que l'ouverture accepte."""
+        role = Role.objects.create(
+            company=self.company, nom=nom, est_systeme=True,
+            permissions=list(dict(CANONICAL_SYSTEM_ROLES)[nom]))
+        compte = User.objects.create_user(
+            username=f'lieux-role-{next(_seq)}', password='x', company=self.company, role=role)
+        if membre:
+            self.equipe.membres.add(compte)
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(compte)}')
+        annonce = {x['id']: x['peut_compter'] for x in api.get(f'{BASE}/stock/lieux/').json()['lieux']}
+        accepte = {pk: api.post(f'{BASE}/installations/sessions-comptage/', {'emplacement': pk},
+                                format='json').status_code == 201 for pk in annonce}
+        self.assertEqual(annonce, accepte, nom)
+        droits = api.get(f'{BASE}/stock/aujourdhui/').json()['droits']
+        self.assertIs(droits['compter'], any(annonce.values()), nom)
+        return annonce[self.depot.id], annonce[self.camionnette.id]
+
+    def test_peut_compter_dit_ce_que_la_garde_accepte(self):
+        self.api.patch(f'{BASE}/stock/lieux/{self.camionnette.id}/',
+                       {'est_camionnette': True, 'equipe': self.equipe.id}, format='json')
+        self.assertEqual(self._peut_compter('Magasinier'), (True, True))
+        self.assertEqual(self._peut_compter('Technicien', membre=True), (False, True))
+        self.assertEqual(self._peut_compter('Commercial'), (False, False))
+        self.assertEqual(self._peut_compter('Technicien responsable'), (True, True))
+        self.assertEqual(self._peut_compter('Utilisateur', membre=True), (False, False))
+
+    def test_technicien_sans_camionnette_ne_compte_nulle_part(self):
+        self.assertEqual(self._peut_compter('Technicien', membre=True), (False, False))
 
     def test_en_cours_sans_requete_par_lieu(self):
         from django.db import connection
