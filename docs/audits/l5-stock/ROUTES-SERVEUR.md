@@ -29,6 +29,7 @@ Préfixe : `/api/django/stock/`.
 | Numero, TelNumero | frise d'un numéro | à écrire | ASTK294 | lot 2 |
 | Demarrage | avancement et annulation d'import | à écrire | ASTK297 | lot 2 |
 | Reception, TelReception, Achats : abîmés, photos, numéro du bon, réclamations | `…/recevoir/` (clés `abimes`, `numero_bon`), `receptions-fournisseur/<id>/photos/`, `abimes-reception/` | `reception_abimes.json` | ASTK291 | lot 2, en construction |
+| Achats, Aujourd'hui : « il manque 440 m, vendu par rouleau de 500 m », « Pas cette fois » | `POST propositions/{produit_id}/pas-cette-fois/` ; `aujourdhui/` → `a_commander` (`arrondi`, `conditionnement`, `ecartees`) | `pas_cette_fois.json`, `aujourdhui_stock.json` | ASTK293 | lot 2 |
 
 ## Les quatre mots
 - **En stock** = `quantite_stock` ; **Promis** = `quantite_reservee` ; **En route** = `quantite_en_route` (commandes ENVOYÉES seulement) ;
@@ -48,7 +49,7 @@ Préfixe : `/api/django/stock/`.
 
 Même clé et même corps : un seul effet, même réponse. Lisent la clé, côté stock : `gestes/charger/`,
 `gestes/rendre/`, `gestes/sortir/`, `gestes/preparer/`, `gestes/<id>/annuler/`, `mouvements/<id>/annuler/`,
-`a-verifier/<id>/regler/`, `lieux/<id>/` (PATCH), `bons-commande-fournisseur/<id>/recevoir/` et
+`a-verifier/<id>/regler/`, `propositions/<id>/pas-cette-fois/`, `lieux/<id>/` (PATCH), `bons-commande-fournisseur/<id>/recevoir/` et
 `confirmer-envoi/`, `produits/<id>/rebuter/`, `mouvements-rebut/`, et la création d'un mouvement et d'un
 transfert. Côté installations (lane terrain, commit `0b60d362a9`) : `demandes-achat/demander/`, les gestes des
 sessions de comptage et de leurs lignes, et les gestes sur un article d'une promesse de chantier.

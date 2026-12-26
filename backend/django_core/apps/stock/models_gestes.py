@@ -208,6 +208,29 @@ class PreparationChargement(TenantModel):
         return f'{self.produit_id} prêt pour {self.installation_id}'
 
 
+class PropositionEcartee(TenantModel):
+    """« Pas cette fois » : la proposition de commande d'un article, tue
+    jusqu'à la prochaine baisse (``propositions.py``)."""
+
+    produit = models.OneToOneField(
+        # on_delete: ne décrit que CET article — n'existe pas sans lui
+        'stock.Produit', on_delete=models.CASCADE, related_name='proposition_ecartee')
+    disponible = models.IntegerField()
+    quantite = models.PositiveIntegerField()
+    ecartee_le = models.DateTimeField()
+    ecartee_par = models.ForeignKey(
+        # on_delete: l'écart reste si le compte disparaît
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='+')
+
+    class Meta:
+        verbose_name = 'Proposition écartée'
+        verbose_name_plural = 'Propositions écartées'
+
+    def __str__(self):
+        return f'Proposition écartée : {self.produit_id}'
+
+
 class ProfilArticle(TenantModel):
     """Ce que les écrans du stock ajoutent à une fiche : son nom court. Vide :
     le nom complet est servi."""

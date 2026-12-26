@@ -1,0 +1,13 @@
+{
+  "endpoint": "POST /api/django/stock/propositions/{produit_id}/pas-cette-fois/",
+  "pourquoi": "« Pas cette fois » sur une ligne à commander (droit `achats_commander`, sans corps, `Idempotency-Key` lu). La ligne sort de `a_commander` (et de la commande de réappro) jusqu'à la prochaine baisse : disponible passé sous `disponible`, ou sortie de stock écrite après `ecartee_le`. Elle reste relue dans `aujourdhui/` → `a_commander.ecartees` avec la même forme. 404 : article d'une autre société ; 409 : aucune proposition en cours.",
+  "exemple": {
+    "produit_id": 4,
+    "nom": "Câble solaire 6 mm² noir",
+    "sku": "CAB-6N",
+    "unite": "m",
+    "quantite": 500,
+    "disponible": 160,
+    "ecartee_le": "2026-12-28T08:40:00+01:00"
+  }
+}

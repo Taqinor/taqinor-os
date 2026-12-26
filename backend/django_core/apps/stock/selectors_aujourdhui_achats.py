@@ -9,6 +9,7 @@ from django.utils import timezone
 from apps.installations.materiel_chantiers import _demandes_en_attente
 from core.dates import aujourd_hui_local
 
+from .propositions import ecartees
 from .quantites import etat_stock, quantites_en_lot
 from .selectors_aujourdhui_terrain import equipes_de_pose
 from .selectors_journal import chantiers_de_la_societe, chantiers_servis
@@ -83,7 +84,8 @@ def _article_a_commander(company, produit, proposition, mots):
         'en_route': mots.en_route, 'en_brouillon': mots.en_brouillon,
         'quantite': proposition['quantite_suggeree'],
         'raison': f'{mots.disponible} disponible, seuil {seuil}, {mots.en_route} en route',
-        'etat': etat_stock(mots, seuil), 'regle_quantite': regle}
+        'etat': etat_stock(mots, seuil), 'regle_quantite': regle,
+        'arrondi': proposition['arrondi'], 'conditionnement': proposition['conditionnement']}
 
 
 def _delais(groupes):
@@ -140,7 +142,8 @@ def a_commander(company):
                           'delai_jours': delais.get(f)}
                          for f, articles in sorted(groupes.items(), key=lambda g: (noms[g[0]], g[0]))],
         'sans_fournisseur': sans,
-        'bas_mais_en_route': _bas_mais_en_route(company, ids)}
+        'bas_mais_en_route': _bas_mais_en_route(company, ids),
+        'ecartees': ecartees(company)}
 
 
 def _ids_proposes(section):

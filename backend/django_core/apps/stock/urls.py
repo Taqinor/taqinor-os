@@ -40,6 +40,7 @@ from .views import (
 from .views.lieux import LieuView, LieuxView
 from .views.negoce import NiveauxStockAssistantView  # STK3 (copilote vague 2)
 from .views.aujourdhui import AujourdhuiStockView
+from .views.propositions import PasCetteFoisView
 from .views.journal import JournalStockView
 from .views.a_charger import AChargerView, PreparerChargementView
 from .views.a_verifier import PointsAVerifierView, ReglerPointView
@@ -171,6 +172,9 @@ urlpatterns = [
     path('tache-retour/', tache_retour_view, name='stock-tache-retour'),
     path('journal/', JournalStockView.as_view(), name='stock-journal'),
     path('aujourdhui/', AujourdhuiStockView.as_view(), name='stock-aujourdhui'),
+    # headless: ligne « Pas cette fois » de l'écran Achats, construit ailleurs (ASTK293)
+    path('propositions/<int:produit_id>/pas-cette-fois/', PasCetteFoisView.as_view(),
+         name='stock-proposition-ecarter'),
     # NTDST18 - catalogue B2B temps reel resolu pour un client (jamais de
     # prix d'achat) : donnee du futur portail client, pas d'ecran public ici.
     # headless: donnee du futur portail client B2B, aucun ecran ERP en face

@@ -28,7 +28,7 @@ def _produits_visibles(user, q, categorie):
 
     qs = scope_entite_queryset(
         Produit.objects.filter(company_id=user.company_id, is_archived=False),
-        user, 'entite').select_related('categorie')
+        user, 'entite').select_related('categorie').prefetch_related('conditionnements')
     for terme in q.split():
         qs = qs.filter(Q(nom__icontains=terme) | Q(marque__icontains=terme)
                        | Q(sku__icontains=terme))

@@ -9,7 +9,9 @@ Run :
     python manage.py test apps.stock.test_astk_qte_suggeree -v 2
 """
 import datetime
+import json
 from decimal import Decimal
+from pathlib import Path
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -18,12 +20,13 @@ from rest_framework.test import APIClient
 
 from authentication.models import Company
 from apps.stock.models import (
-    BonCommandeFournisseur, Fournisseur, LigneBonCommandeFournisseur,
-    MouvementStock, Produit,
+    BonCommandeFournisseur, ConditionnementProduit, Fournisseur,
+    LigneBonCommandeFournisseur, MouvementStock, Produit,
 )
 from apps.stock.services import quantite_suggeree_nette
 
 User = get_user_model()
+ECHANTILLONS = Path(__file__).resolve().parent / 'contract_samples'
 
 
 class QteSuggereeTests(TestCase):
@@ -124,3 +127,82 @@ class QteSuggereeTests(TestCase):
             if 'profilsaisonnier' in q['sql'].lower()]
         self.assertLessEqual(len(requetes_profil), 1)
         self.assertGreater(len(avec_6.captured_queries), 0)
+
+
+class ArrondiEtPasCetteFoisTests(TestCase):
+    """La planche : 160 m disponibles, seuil 300, rouleau de 500 m."""
+
+    PHRASE = 'il manque 440 m, vendu par rouleau de 500 m'
+
+    def setUp(self):
+        self.company = Company.objects.create(nom='arrondi', slug='arrondi')
+        self.admin = User.objects.create_user(
+            username='arrondi-admin', password='x', company=self.company, role_legacy='admin')
+        self.api = APIClient()
+        self.api.force_authenticate(self.admin)
+        self.cable = Produit.objects.create(
+            company=self.company, nom='Câble solaire 6 mm² noir', sku='CAB-6N', unite_stock='m',
+            prix_vente=Decimal('12'), prix_achat=Decimal('8.50'),
+            quantite_stock=160, seuil_alerte=300)
+        ConditionnementProduit.objects.create(
+            company=self.company, produit=self.cable, nom='Rouleau de 500 m', facteur=Decimal('500'))
+
+    def _section(self):
+        resp = self.api.get('/api/django/stock/aujourdhui/')
+        self.assertEqual(resp.status_code, 200, resp.content)
+        return resp.json()['a_commander']
+
+    def _ecarter(self, produit_id=None, **entetes):
+        return self.api.post(
+            f'/api/django/stock/propositions/{produit_id or self.cable.pk}/pas-cette-fois/', **entetes)
+
+    def test_arrondi_au_rouleau_explique(self):
+        article = self._section()['sans_fournisseur'][0]
+        self.assertEqual((article['quantite'], article['arrondi']), (500, self.PHRASE))
+        self.assertEqual(article['conditionnement'],
+                         {'nom': 'Rouleau de 500 m', 'contenance': 500, 'nombre': 1})
+        fiche = self.api.get(f'/api/django/stock/produits/{self.cable.pk}/').json()
+        self.assertEqual(fiche['quantite_suggeree'], 500)
+
+    def test_compte_juste_sans_phrase(self):
+        Produit.objects.filter(pk=self.cable.pk).update(quantite_stock=100)
+        article = self._section()['sans_fournisseur'][0]
+        self.assertEqual((article['quantite'], article['arrondi']), (500, None))
+
+    def test_ecartee_relue_puis_revient_a_la_baisse(self):
+        resp = self._ecarter()
+        self.assertEqual(resp.status_code, 201, resp.content)
+        exemple = json.loads((ECHANTILLONS / 'pas_cette_fois.json').read_text(encoding='utf-8'))['exemple']
+        self.assertEqual(set(resp.json()), set(exemple))
+        section = self._section()
+        self.assertEqual((section['total'], section['sans_fournisseur']), (0, []))
+        self.assertEqual(section['ecartees'], [{**resp.json(), 'nom_court': self.cable.nom}])
+        self.assertEqual(self._ecarter().status_code, 409)
+        # Une remontée du stock n'est pas une baisse.
+        Produit.objects.filter(pk=self.cable.pk).update(quantite_stock=200)
+        self.assertEqual(self._section()['total'], 0)
+        Produit.objects.filter(pk=self.cable.pk).update(quantite_stock=150)
+        section = self._section()
+        self.assertEqual((section['total'], section['ecartees']), (1, []))
+
+    def test_une_sortie_ecrite_ensuite_est_une_baisse(self):
+        self._ecarter()
+        MouvementStock.objects.create(
+            company=self.company, produit=self.cable,
+            type_mouvement=MouvementStock.TypeMouvement.SORTIE,
+            quantite=1, quantite_avant=161, quantite_apres=160, reference='SORTIE-APRES')
+        self.assertEqual(self._section()['total'], 1)
+
+    def test_societe_droit_et_rejeu(self):
+        autre = Company.objects.create(nom='arrondi-b', slug='arrondi-b')
+        voisin = Produit.objects.create(
+            company=autre, nom='Voisin', sku='VOISIN', prix_vente=Decimal('1'), seuil_alerte=5)
+        self.assertEqual(self._ecarter(voisin.pk).status_code, 404)
+        premier = self._ecarter(HTTP_IDEMPOTENCY_KEY='ecart-1')
+        rejeu = self._ecarter(HTTP_IDEMPOTENCY_KEY='ecart-1')
+        self.assertEqual((premier.status_code, rejeu.status_code), (201, 201))
+        self.assertEqual(premier.json(), rejeu.json())
+        lecteur = User.objects.create_user(
+            username='arrondi-lecteur', password='x', company=self.company, role_legacy='normal')
+        self.api.force_authenticate(lecteur)
+        self.assertEqual(self._ecarter().status_code, 403)
