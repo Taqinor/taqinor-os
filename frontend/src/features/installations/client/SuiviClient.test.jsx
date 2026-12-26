@@ -378,6 +378,14 @@ describe('SuiviClient — relecture 4 (jeudi 24 décembre 2026)', () => {
       .toEqual(['10 nov.La visite technique est faite.', 'Votre devis est signé.'])
   }))
 
+  it('un devis accepté sans signature du client ne se dit jamais « signé »', () => le24(() => {
+    const suivi = { ...chantier(1, { date_debut: null, date_fin: null, a_venir: null }), nouvelles: [nouvelle('Votre devis est accepté.', '2026-11-20')] }
+    suivi.etapes = suivi.etapes.map((e) => (e.cle === 'signe' ? { ...e, libelle: 'Devis accepté' } : e))
+    render(<SuiviClient suivi={suivi} />)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Votre devis est accepté$/)
+    expect(document.body.textContent).not.toMatch(/signé/)
+  }))
+
   it('PC4-02 — pose de plusieurs jours : le jour en cours et le premier jour ; un seul jour : rien à compter', () => le24(() => {
     render(<SuiviClient suivi={chantier(4, { date_debut: '2026-12-23', date_fin: '2026-12-26', commencee: true, jour: { n: 2, total: 4 } }, {}, { date_prevue: '2026-12-24' })} />)
     expect(carte()).toHaveTextContent(/Aujourd'hui, jour 2 sur 4\..*Pose commencée mercredi 23\sdécembre\..*Fin de la pose prévue samedi 26\sdécembre\./)

@@ -571,7 +571,7 @@
       "tete_id": 503,
       "revision_en_cours": null,
       "prochaine_action": "aucune",
-      "raison_bloquee": "Avoir de révision de 4 900 DH TTC à confirmer : confirmez-le pour ramener la facturation au prix convenu.",
+      "raison_bloquee": "Avoir de révision de 4 900 DH TTC à confirmer sur la facture FAC-202610-0007 : confirmez-le pour ramener la facturation au prix convenu.",
       "prochaines_echeances": [],
       "peut": {
         "facturer_acompte": false,

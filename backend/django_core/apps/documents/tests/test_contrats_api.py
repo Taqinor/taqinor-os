@@ -1318,6 +1318,8 @@ class PasseOutreDirecteurTests(TestCase):
         devis = self.v.devis
         devis.refresh_from_db()
         self.assertNotIn('actes', effet_edition_passe_outre(devis).lower())
+        # Personne n'a signé ce devis : la phrase ne parle pas de signature.
+        self.assertNotIn('sign', effet_edition_passe_outre(devis).lower())
         figer(self.v.acte(T.CONTRAT), T.EMIS)
         figer(self.v.acte(T.RECEPTION), T.SIGNE)
         effet = effet_edition_passe_outre(devis)

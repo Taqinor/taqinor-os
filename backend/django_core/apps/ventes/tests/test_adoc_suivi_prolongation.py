@@ -23,6 +23,7 @@ from django.test import TestCase
 from freezegun import freeze_time
 from rest_framework.test import APIClient
 
+from apps.audit.models import AuditLog
 from apps.crm.models import Client
 from apps.installations.services import (
     changer_statut_chantier, create_installation_from_devis,
@@ -118,6 +119,15 @@ class SuiviProlongationTests(TestCase):
         # Persistance : la révocation est relue depuis la base.
         self.link.refresh_from_db()
         self.assertIsNotNone(self.link.revoque_le)
+        # Le geste se lit à l'historique du devis et au Journal, une fois.
+        self.api.force_authenticate(user=self.user)
+        self.assertEqual(self.api.post(
+            f'/api/django/ventes/devis/{self.devis.id}/revoquer-lien-public/').data['revoques'], 0)
+        self.api.force_authenticate(user=None)
+        note = self.devis.activites.get(body='Lien client révoqué.')
+        self.assertEqual(note.user, self.user)
+        ligne = AuditLog.objects.get(detail='Lien client révoqué')
+        self.assertEqual((ligne.object_id, ligne.user), (str(self.devis.pk), self.user))
         self.assertEqual(self._suivi(32), 404)
         with freeze_time(_jour(32)):
             prop = self.api.get(

@@ -690,6 +690,14 @@ def _gestes_vente(plan, actionnable, palier, ecrit=False) -> tuple:
     return prochaine, a_venir, peut
 
 
+def _sur_les_factures(factures):
+    """ « sur la facture X », « sur les factures X et Y », ou rien."""
+    if not factures:
+        return ''
+    noms = ' et '.join(f.reference for f in factures)
+    return f" sur {'la facture' if len(factures) == 1 else 'les factures'} {noms}"
+
+
 def _avoir_revision_a_confirmer(tete, plan):
     """ATOT59 — ``(avoir de révision à confirmer, phrase)`` (VNT64) : max(0,
     ``prevu`` − prix convenu) si une facture est émise et ``tete`` remplace une
@@ -700,21 +708,21 @@ def _avoir_revision_a_confirmer(tete, plan):
     emises = [f for f, _r in plan['factures_parts'] if f.statut in STATUTS_EMIS]
     if ecart <= 0 or not emises:
         return ZERO, ''
+    from apps.ventes.domain.revision import factures_a_crediter
     from apps.ventes.selectors import predecesseurs_acceptes
     if predecesseurs_acceptes(tete):
-        return ecart, (f'Avoir de révision de {formater_montant_court(ecart)} TTC à confirmer : '
+        return ecart, (f'Avoir de révision de {formater_montant_court(ecart)} TTC à confirmer'
+                       f'{_sur_les_factures(factures_a_crediter(tete, ecart))} : '
                        'confirmez-le pour ramener la facturation au prix convenu.')
     ecart = _q(plan['emis_net'] - plan['prix_convenu_ttc'])
     if ecart <= 0:  # seul un brouillon dépasse : rien à créditer
         return ZERO, ''
     marque = (tete.etude_params or {}).get('modifie_apres_acceptation') or {}
-    from apps.ventes.domain.revision import factures_a_crediter
     visees = factures_a_crediter(tete, ecart) or [max(emises, key=lambda f: f.pk)]
-    noms = ' et '.join(f.reference for f in visees)
     return ecart if marque.get('instantane') else ZERO, (
         'Facturé au-delà du prix convenu de '
         f'{formater_montant_court(ecart)} TTC : faites un avoir de correction '
-        f"sur {'la facture' if len(visees) == 1 else 'les factures'} {noms}.")
+        f'{_sur_les_factures(visees).strip()}.')
 
 
 def etat_vente(devis, user=None) -> dict:

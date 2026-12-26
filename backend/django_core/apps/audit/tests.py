@@ -5,9 +5,11 @@ statut via les signaux pendant une requête, non-capture hors requête (ORM
 direct), gating de permission (Directeur uniquement par défaut), et les
 endpoints stats/liste.
 """
+from datetime import datetime, timezone as dt_timezone
 from decimal import Decimal
 from itertools import count
 from unittest.mock import MagicMock, patch
+from zoneinfo import ZoneInfo
 
 from django.contrib.auth.models import AnonymousUser
 from django.core.cache import cache
@@ -460,6 +462,37 @@ class TestFournisseurAuditTrail(AuditBase):
         par_id = {row['id']: row['detail'] for row in listing.data['results']}
         self.assertEqual(par_id[diff.id], 'Expected annual kwh : 6000.00 → 9000.00')
         self.assertEqual(par_id[ecrit.id], 'Statut : A → B')
+
+    def test_un_changement_se_lit_en_francais_sans_code(self):
+        """Un contenu structuré n'est pas recopié, une date se lit à l'heure du
+        Maroc, un choix et un oui / non en toutes lettres."""
+        from apps.ventes.models import Devis
+        from django.contrib.contenttypes.models import ContentType
+        ct = ContentType.objects.get_for_model(Devis)
+
+        def lu(*changes):
+            ligne = AuditLog.objects.create(
+                company=self.company, action='update', content_type=ct, object_id='9',
+                object_repr='DEV-9', detail='', changes=[
+                    dict(zip(('field', 'old', 'new'), c)) for c in changes])
+            listing = auth(self.directeur).get(
+                '/api/django/audit/entries/', {'module': 'ventes', 'model': 'devis'})
+            return next(r['detail'] for r in listing.data['results'] if r['id'] == ligne.id)
+        self.assertEqual(
+            lu(('etude_params', "{'scenario': 'Avec batterie'…", "{'scenario': 'Sans'…"),
+               ('clauses_appliquees', '', "[{'type': 'doc_texts_geles'…"),
+               ('overrides', "{'a': 1}", '{}')),
+            "Paramètres de l'étude : modifié ; Clauses du devis : renseigné ; "
+            'Valeurs saisies à la main : vidé')
+        envoi = datetime(2026, 12, 26, 23, 30, tzinfo=dt_timezone.utc).astimezone(
+            ZoneInfo('Africa/Casablanca'))
+        self.assertEqual(
+            lu(('date_envoi', '', '2026-12-26 23:30:00+00:00'),
+               ('date_validite', '2026-12-26', '2026-02-31'),
+               ('is_active', 'True', 'False'), ('statut', 'brouillon', 'envoye')),
+            f"Date d'envoi : — → {envoi:%d/%m/%Y à %H:%M} ; "
+            'Date de validité : 26/12/2026 → 2026-02-31 ; '
+            'Version en vigueur : oui → non ; Statut : Brouillon → Envoyé')
 
     def test_une_cle_etrangere_se_lit_par_son_nom(self):
         """Le Journal écrit le nom ou la référence, jamais le numéro, y compris

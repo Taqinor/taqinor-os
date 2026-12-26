@@ -48,7 +48,8 @@ MOTS_DU_CLIENT = {
 
 LIBELLE_MATERIEL_RECU = 'Matériel reçu'
 
-#: Le PDF remis garde son cadre « Bon pour accord » vide (moteur de devis) : il
+#: Un devis accepté au bureau n'a pas été signé par le client : l'étape dit
+#: « accepté ». Le PDF remis garde son cadre « Bon pour accord » vide (moteur de devis) : il
 #: ne s'appelle pas « signé » tant qu'il ne montre pas la signature.
 LIBELLE_DEVIS = 'Devis accepté'
 
@@ -64,6 +65,11 @@ NOUVELLE_D_ETAPE = {
     'installe': 'Votre installation est mise en service.',
     'receptionne': 'La réception est faite avec vous.',
     'cloture': 'Votre dossier est complet.',
+}
+#: Les deux étapes dont les mots dépendent du fait constaté.
+NOUVELLE_DU_LIBELLE = {
+    LIBELLE_DEVIS: 'Votre devis est accepté.',
+    LIBELLE_MATERIEL_RECU: 'Votre matériel est reçu.',
 }
 MAX_NOUVELLES = 8
 
@@ -214,6 +220,12 @@ def debut_reel_de_pose(installation):
     return debuts_reels_de_pose(installation.company_id, [installation.pk]).get(installation.pk)
 
 
+def signe_en_ligne(installation):
+    """Le client a-t-il lui-même signé le devis du chantier ?"""
+    from apps.ventes.selectors_calepinage import devis_est_signe
+    return devis_est_signe(installation.devis)
+
+
 def _etapes(installation, debut_reel=None):
     # Une date dite au client n'est jamais le jour d'un clic : la date réelle,
     # sinon la date prévue dite « prévue », sinon aucune (``jours_reels``) ;
@@ -228,6 +240,8 @@ def _etapes(installation, debut_reel=None):
     etapes, derniere = [], None
     for i, cle in enumerate(ordre):
         libelle = MOTS_DU_CLIENT[cle]
+        if cle == 'signe' and not signe_en_ligne(installation):
+            libelle = LIBELLE_DEVIS
         etat = 'fait' if i < rang or tout_fait else ('en_cours' if i == rang else 'a_venir')
         date, prevue = dates.get(cle, (None, None))
         if cle == 'en_cours':
@@ -300,8 +314,7 @@ def nouvelles(etapes, photos=()):
     (lignes prêtes, ACHT1903) ; de la plus récente à la plus ancienne, au plus
     ``MAX_NOUVELLES``. Une étape sans date ne produit aucune ligne."""
     lignes = [{'type': 'etape', 'date': e['date'],
-               'texte': ('Votre matériel est reçu.' if e['libelle'] == LIBELLE_MATERIEL_RECU
-                         else NOUVELLE_D_ETAPE[e['cle']]),
+               'texte': NOUVELLE_DU_LIBELLE.get(e['libelle']) or NOUVELLE_D_ETAPE[e['cle']],
                'photo_url': None}
               for e in etapes
               if e['date'] and e['etat'] != 'a_venir' and e['cle'] in NOUVELLE_D_ETAPE]
