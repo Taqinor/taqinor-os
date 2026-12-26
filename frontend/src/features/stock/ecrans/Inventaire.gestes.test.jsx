@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { Provider } from 'react-redux'
@@ -147,6 +147,19 @@ describe('Inventaire : gestes', () => {
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     expect(lireEtat().gardes).toHaveLength(0)
     expect(screen.getByRole('radio', { name: 'Cassé' })).toBeChecked()
+  })
+
+  it('« Appliquer » attend la raison encore en route', async () => {
+    lectures.comptage.mockResolvedValue(avec(COMPTE))
+    let arriver
+    ecrire.mockImplementation((methode) => (methode === 'patch' ? new Promise((ok) => { arriver = () => ok({ raison: 'perte' }) }) : Promise.resolve({})))
+    monter()
+    await userEvent.click(await screen.findByRole('radio', { name: 'Perdu ou volé' }))
+    await userEvent.click(screen.getByRole('button', { name: "Appliquer l'écart" }))
+    expect(ecrire.mock.calls.map(([m]) => m)).toEqual(['patch'])
+    act(() => arriver())
+    await waitFor(() => expect(ecrire).toHaveBeenCalledTimes(2))
+    expect(ecrire.mock.calls[1][0]).toBe('post')
   })
 
   it('au bureau, « 12,5 » reste affiché, est refusé en clair et ne part pas', async () => {

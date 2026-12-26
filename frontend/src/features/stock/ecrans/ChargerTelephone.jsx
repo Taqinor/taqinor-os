@@ -29,7 +29,7 @@ function Chargement({ chantier, reserve, retour }) {
   const lire = useCallback(() => (chantier ? lireChargement(chantier) : lireReserve()), [chantier])
   const { donnees, erreur, chargement, relire } = useLecture(lire)
   const cle = `stock-l5:charger:${compteId}:${chantier ? `c${chantier}` : `r${reserve}`}`
-  const liste = useListe({ cle, chantier, attendues: donnees?.lignes ?? [] })
+  const liste = useListe({ cle, chantier, attendues: donnees?.lignes ?? [], relire })
   const [volet, setVolet] = useState(null)
   const [camionChoisi, setCamion] = useState(reserve)
   const [charges, setCharges] = useState({ faits: 0, restent: 0 })

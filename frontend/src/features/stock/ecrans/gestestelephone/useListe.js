@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { frenchError } from '../../../../lib/frenchError'
 import { adresses } from '../../commun/api'
 import useEnvois from '../../commun/useEnvois'
@@ -6,19 +6,28 @@ import { VIDE, garderBrouillon, lireBrouillon } from './donnees'
 
 /* La liste qu'on charge : les lignes du serveur, les articles ajoutés à la main, « Prêt » (marque partagée,
    montrée tout de suite) et le brouillon du téléphone. */
-export default function useListe({ cle, chantier, attendues }) {
-  const { envoyer } = useEnvois()
+export default function useListe({ cle, chantier, attendues, relire }) {
+  const { envoyer, gardes = [] } = useEnvois()
   const [brouillon, setBrouillon] = useState(() => lireBrouillon(cle))
   const [marques, setMarques] = useState({})
   const [alerte, setAlerte] = useState(null)
   useEffect(() => { garderBrouillon(cle, brouillon) }, [cle, brouillon])
+
+  // Les « Prêt » d'une page fermée trop tôt : montrés tant qu'ils attendent, et la liste se relit quand ils sont partis.
+  const enRoute = new Map(gardes.filter((g) => g.url === adresses.preparer && g.corps.installation === chantier).map((g) => [g.corps.produit, g.corps.pret]))
+  const restes = [...enRoute.keys()].filter((id) => !(id in marques)).length
+  const avant = useRef(restes)
+  useEffect(() => {
+    if (restes < avant.current) relire?.()
+    avant.current = restes
+  }, [restes, relire])
 
   const changer = (suite) => setBrouillon((b) => ({ ...b, ...suite(b) }))
   const partagee = (id) => Boolean(chantier) && attendues.some((l) => l.id === id)
   const ajouts = brouillon.ajoutes.filter((a) => !attendues.some((l) => l.id === a.id))
   const lignes = [...attendues, ...ajouts].map((l) => ({
     ...l, quantite: brouillon.qtes[l.id] ?? l.quantite ?? 1,
-    pret: marques[l.id] ?? Boolean(l.pret), series: brouillon.series[l.id] ?? [], sans: Boolean(brouillon.sans[l.id]),
+    pret: marques[l.id] ?? enRoute.get(l.id) ?? Boolean(l.pret), series: brouillon.series[l.id] ?? [], sans: Boolean(brouillon.sans[l.id]),
     corrigee: brouillon.qtes[l.id] != null,
   }))
 

@@ -166,6 +166,23 @@ describe('Charger la camionnette', () => {
     expect(await screen.findByText('Annulé')).toBeInTheDocument()
   })
 
+  it('une marque « Prêt » restée en file se voit après rechargement, et la liste se relit quand elle part', async () => {
+    liste.lignes.forEach((l) => { l.pret = false })
+    api.request.mockImplementation(coupe)
+    ouvrir()
+    await userEvent.click((await screen.findAllByRole('button', { name: / : Pas encore$/ }))[0])
+    cleanup()
+    ouvrir()
+    expect(await screen.findByText(/^1 prêt sur/)).toBeInTheDocument()
+    const lues = () => api.get.mock.calls.filter(([u]) => u.includes('a-charger')).length
+    const avant = lues()
+    liste.lignes[0].pret = true
+    api.request.mockImplementation(() => Promise.resolve({ data: {} }))
+    act(() => { window.dispatchEvent(new Event('online')) })
+    await waitFor(() => expect(lues()).toBeGreaterThan(avant))
+    expect(await screen.findByText(/^1 prêt sur/)).toBeInTheDocument()
+  })
+
   it('dit ce qui manque', async () => {
     Object.assign(liste.lignes[0], { au_depot: 0, reste_au_depot_apres: 0, manque: 1 })
     ouvrir()

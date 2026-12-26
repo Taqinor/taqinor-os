@@ -54,6 +54,8 @@ export default function Commander({ donnees }) {
   ]
   const enRoute = aCommander.bas_mais_en_route ?? []
   const commandes = aCommander.fournisseurs?.length ?? 0
+  // Achats range un article sans fournisseur chez son fournisseur habituel : tant qu'il en reste, le nombre n'est pas sûr.
+  const relire = aCommander.sans_fournisseur?.length ? 'Relire les commandes' : commandes > 1 ? `Relire les ${commandes} commandes` : 'Relire la commande'
   // Une seule phrase en tête quand tous les articles suivent la même règle ; sinon chacun écrit la sienne.
   const regles = groupes.flatMap((g) => g.articles.map((a) => a.regle_quantite))
   const commune = regles.length > 0 && regles.every((r) => DEUX_FOIS.test(r ?? ''))
@@ -88,7 +90,7 @@ export default function Commander({ donnees }) {
       ) : null}
       {droits.commander && commandes ? (
         <>
-          <Link className="st-bouton st-bouton--or aj-or" to="/stock/achats">{commandes > 1 ? `Relire les ${commandes} commandes` : 'Relire la commande'}</Link>
+          <Link className="st-bouton st-bouton--or aj-or" to="/stock/achats">{relire}</Link>
           <p className="aj-promesse">Rien ne part sans vous. Vous pouvez tout modifier.</p>
         </>
       ) : null}

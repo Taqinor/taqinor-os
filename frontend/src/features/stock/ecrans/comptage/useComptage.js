@@ -144,6 +144,8 @@ export default function useComptage(id) {
   const surLaFeuille = async (place, args, nonFait) => {
     setRefus(null)
     setRefusGeste(null)
+    // Un nombre ou une raison encore en route doit arriver avant : sinon le serveur refuse ce que l'écran montre déjà.
+    await Promise.allSettled([...gestes.current].map(([p, g]) => (p === place ? null : g.enCours)))
     try {
       await unGeste(place, { ...args, gardable: false })
       setPosees({})
