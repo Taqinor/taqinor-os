@@ -19,10 +19,6 @@ factures existantes ; on ne réimplémente aucun calcul d'argent à la main.
 """
 from __future__ import annotations
 
-import copy
-
-from django.db.models import Prefetch, prefetch_related_objects
-
 from core.product_roles import role_va_dans_avec, role_va_dans_sans
 
 # Prédicats de classification — partagés avec le moteur de devis. Purs (chaînes).
@@ -118,16 +114,6 @@ def lignes_avec_produit(devis):
                for li in lignes):
             return lignes
     return list(devis.lignes.select_related('produit').all())
-
-
-def copie_a_lignes_lues(devis):
-    """Lot 69 — une COPIE de ``devis`` dont les lignes (avec leur produit) sont lues une fois, à neuf : les
-    règles d'option et l'appelant servent les mêmes objets. Le devis reçu n'est pas touché."""
-    vue = copy.copy(devis)
-    vue._prefetched_objects_cache = {}
-    lignes = devis.lignes.model.objects.select_related('produit')
-    prefetch_related_objects([vue], Prefetch('lignes', queryset=lignes))
-    return vue
 
 
 def _variante(ligne) -> str:

@@ -407,6 +407,25 @@ def lignes_vendues_de_l_option(devis, variante):
     return filter_lines_for_option(lignes_vendues(devis), option, devis=devis)
 
 
+def lignes_produit_de_l_equipement(devis):
+    """CAL243 / lot 69 — les lignes PRODUIT (avec produit, hors optionnelles et hors variante « avec ») de
+    l'option « sans » de ``devis``, par identifiant. Elles sont lues UNE fois, avec leur produit, à neuf, sur
+    une COPIE du devis (l'objet reçu n'est pas touché) : la règle des paniers et le filtre les partagent."""
+    import copy
+
+    from django.db.models import Prefetch, prefetch_related_objects
+
+    vue = copy.copy(devis)
+    vue._prefetched_objects_cache = {}
+    lignes = devis.lignes.model.objects.select_related('produit')
+    prefetch_related_objects([vue], Prefetch('lignes', queryset=lignes))
+    # ADEV163 — sur un devis à deux options, les lignes « sans » par la règle des paniers, pas la seule étiquette.
+    retenues = {li.pk for li in lignes_vendues_de_l_option(vue, 'sans')}
+    return [li for li in sorted(vue.lignes.all(), key=lambda li: li.pk)
+            if li.pk in retenues and li.type_ligne == 'produit' and li.produit_id is not None
+            and not li.optionnelle and li.variante != 'avec']
+
+
 def _compter_modules_du_devis(devis):
     """Le NOMBRE de modules batterie des lignes réelles (0 = aucun).
 
