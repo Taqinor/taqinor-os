@@ -37,7 +37,7 @@ from .models import (
     ComponentSerial, FieldOp, Installation, Intervention,
 )
 from core import texte_libre
-from . import field_capture, field_services, intervention_activity
+from . import field_capture, field_services, intervention_activity, pose_par_series
 from .selectors_portee import interventions_de_terrain
 
 
@@ -319,6 +319,9 @@ def _h_consommation_ligne(company, user, payload):
     ligne = cons.lignes.filter(id=payload.get('ligne')).first()
     if ligne is None:
         raise FieldOpError('Ligne de consommation inconnue.')
+    if pose_par_series.contredit_les_series(ligne, payload.get('quantite_utilisee')):  # ACHT1984
+        raise FieldOpConflit(pose_par_series.MESSAGE_QUANTITE_DES_SERIES, {
+            'ligne': ligne.id, 'quantite_utilisee': str(ligne.quantite_utilisee)})
     # ACHT32 — option (a) d'ACHT91 : la détection de conflit est celle de
     # `offlinesync/conflicts.py` (version lue par le terminal vs serveur).
     from apps.offlinesync import conflicts
@@ -354,7 +357,8 @@ def _h_consommation_ligne(company, user, payload):
     ligne.save(update_fields=[
         'quantite_utilisee', 'justification', 'date_modification'])
     return dict(sortie, ligne=ligne.id,
-                quantite_utilisee=str(ligne.quantite_utilisee))
+                quantite_utilisee=str(ligne.quantite_utilisee),
+                quantite_source=ligne.quantite_source)
 
 
 def _h_reserve(company, user, payload):

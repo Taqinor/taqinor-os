@@ -24,7 +24,7 @@
     ]
   },
   "exemple": {
-    "applied": 2,
+    "applied": 1,
     "replayed": 0,
     "errors": 0,
     "detail": null,
@@ -43,19 +43,6 @@
         "valeur_serveur": {"ligne": 9, "quantite_utilisee": "5.000"}
       },
       {
-        "client_op_id": "c0ffee00-0000-4000-8000-000000000104",
-        "op_type": "intervention.consommation_ligne",
-        "status": "conflit",
-        "detail": "Cette quantité vient des numéros de série relevés : elle ne se tape pas. Ajoutez ou retirez un numéro de série pour la changer.",
-        "valeur_serveur": {"ligne": 12, "quantite_utilisee": "96.00"}
-      },
-      {
-        "client_op_id": "c0ffee00-0000-4000-8000-000000000105",
-        "op_type": "intervention.consommation_ligne",
-        "status": "applied",
-        "result": {"ligne": 14, "quantite_utilisee": "3", "quantite_source": "saisie"}
-      },
-      {
         "client_op_id": "c0ffee00-0000-4000-8000-000000000103",
         "op_type": "intervention.retour",
         "status": "error",
@@ -63,6 +50,21 @@
       }
     ]
   },
+  "exemples_quantites_par_series": [
+    {
+      "client_op_id": "c0ffee00-0000-4000-8000-000000000104",
+      "op_type": "intervention.consommation_ligne",
+      "status": "conflit",
+      "detail": "Cette quantité vient des numéros de série relevés : elle ne se tape pas. Ajoutez ou retirez un numéro de série pour la changer.",
+      "valeur_serveur": {"ligne": 12, "quantite_utilisee": "96.00"}
+    },
+    {
+      "client_op_id": "c0ffee00-0000-4000-8000-000000000105",
+      "op_type": "intervention.consommation_ligne",
+      "status": "applied",
+      "result": {"ligne": 14, "quantite_utilisee": "3", "quantite_source": "saisie"}
+    }
+  ],
   "exemples_ops": {
     "intervention.depart_depot": {
       "client_op_id": "c0ffee00-0000-4000-8000-000000000111",

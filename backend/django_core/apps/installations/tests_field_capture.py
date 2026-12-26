@@ -288,6 +288,70 @@ class TestConsommation(_Base):
         r = self.api.post(f'{self.url}/valider-consommation/', {}, format='json')
         self.assertEqual(r.status_code, 409, r.data)
 
+    # ACHT1984 (D-CHL5-64) — la quantité des panneaux vient des séries.
+    def _relever(self, n, interv=None, prefixe='PAN'):
+        return [ComponentSerial.objects.create(
+            company=self.company, intervention=interv or self.interv, produit=self.panneau,
+            numero_serie=f'{prefixe}-{i}', created_by=self.user) for i in range(n)]
+
+    def _ligne_panneau(self, interv=None):
+        url = f'/api/django/installations/interventions/{(interv or self.interv).id}'
+        r = self.api.get(f'{url}/consommation/')
+        self.assertEqual(r.status_code, 200, r.data)
+        li = next(li for li in r.data['lignes'] if li['designation'] == 'Panneau 550W')
+        return li, (Decimal(li['quantite_utilisee']), li['quantite_source'])
+
+    def test_les_series_font_la_quantite(self):
+        series = self._relever(5)
+        li, lu = self._ligne_panneau()
+        self.assertEqual(lu, (5, 'series'))
+        self.assertFalse(li['justification_requise'])
+        self._relever(1, prefixe='PLUS')
+        self.assertEqual(self._ligne_panneau()[1], (6, 'series'))
+        series[0].delete()
+        self.assertEqual(self._ligne_panneau()[1], (5, 'series'))
+        # Un recompte n'est pas une correction : pas de faux conflit hors ligne.
+        self.assertEqual(self._ligne_panneau()[0]['date_modification'], li['date_modification'])
+        # L'onduleur, sans aucun numéro, reste à saisir.
+        onduleur = self.interv.consommation.lignes.get(designation='Onduleur 5kW')
+        self.assertEqual(onduleur.quantite_source, 'saisie')
+        ComponentSerial.objects.filter(intervention=self.interv).delete()
+        self.assertEqual(self._ligne_panneau()[1], (0, 'saisie'))
+
+    def test_saisie_en_ligne_refusee_sur_une_ligne_suivie(self):
+        self._relever(5)
+        li, _lu = self._ligne_panneau()
+        r = self.api.post(f'{self.url}/modifier-ligne-consommation/', {
+            'ligne': li['id'], 'quantite_utilisee': '12'}, format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertIn('numéros de série', str(r.data['quantite_utilisee']))
+        self.assertEqual(self._ligne_panneau()[1], (5, 'series'))
+
+    def test_saisie_deja_faite_remplacee_et_notee(self):
+        li, _lu = self._ligne_panneau()
+        self.api.post(f'{self.url}/modifier-ligne-consommation/', {
+            'ligne': li['id'], 'quantite_utilisee': '9'}, format='json')
+        self._relever(5)
+        self.assertEqual(self._ligne_panneau()[1], (5, 'series'))
+        self.assertTrue(self.interv.activites.filter(
+            body__contains='quantité saisie 9 remplacée par 5').exists())
+
+    def test_les_series_sortent_du_stock_et_le_passage_suivant_repart_de_la(self):
+        self._relever(5)
+        cons = field_capture.ensure_consommation(self.interv)
+        cons.lignes.filter(designation='Onduleur 5kW').update(quantite_utilisee=F('quantite_prevue'))
+        avant = self.panneau.quantite_stock
+        r = self.api.post(f'{self.url}/valider-consommation/', {}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.panneau.refresh_from_db()
+        self.assertEqual(self.panneau.quantite_stock, avant - 5)
+        suivante = make_intervention(self.inst, self.company, self.user)
+        self.assertEqual(self._ligne_panneau(suivante)[1], (0, 'series'))
+        self._relever(7, interv=suivante, prefixe='J2')
+        self.assertEqual(self._ligne_panneau(suivante)[1], (7, 'series'))
+        # Validée, la première ne bouge plus.
+        self.assertEqual(self._ligne_panneau()[1], (5, 'series'))
+
     def test_variance_requires_justification(self):
         cons = self._tout_pose()
         ligne = cons.lignes.get(designation='Panneau 550W')

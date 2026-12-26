@@ -41,7 +41,7 @@ from ..serializers import (
 )
 from ..services import enregistrer_reverification, lever_reserve_chantier
 from .. import field_services, journee_terrain
-from .. import field_capture
+from .. import field_capture, pose_par_series
 from .. import field_sync, nom_client, selectors_recette
 from . import _openapi as oa, intervention_liens, livraison  # APUB6 : mixin hors fichier-mur (C20)
 from ..serializers import PhotoAnnotationSerializer
@@ -1421,7 +1421,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                             status=oa.statut_inconnu(request.data.get('ligne')))
         fields = []
         if 'quantite_utilisee' in request.data:
-            ligne.quantite_utilisee = _quantite_f11(request)
+            ligne.quantite_utilisee = pose_par_series.quantite_acceptee(ligne, _quantite_f11(request))
             fields.append('quantite_utilisee')
         if 'justification' in request.data:
             ligne.justification = intervention_liens.texte_garde(

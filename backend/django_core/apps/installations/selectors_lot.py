@@ -100,6 +100,11 @@ def poses_au_plus(installation, produits):
     et des onduleurs de ``produits`` (décision du fondateur, 25/12/2026 : le
     posé dit au client suit les numéros de série). Un genre sans aucune série
     sur le chantier est absent : la quantité saisie reste dite."""
+    return {pk: len(series) for pk, series in series_suivies(installation, produits).items()}
+
+
+def series_suivies(installation, produits):
+    """``{produit_id: [série]}`` : les séries que compte ``poses_au_plus``."""
     from apps.sav.selectors import equipements_series_du_chantier
     from .entete_chantier import _genre
     from .models import ComponentSerial
@@ -114,7 +119,7 @@ def poses_au_plus(installation, produits):
         .exclude(numero_serie='').order_by('id').values(*CHAMPS_RELEVE),
         equipements_series_du_chantier(installation.company, installation.pk))
     suivis = {genres[p.pk][0] for p, _n in vises if numeros.get(p.pk)}
-    return {p.pk: len(numeros.get(p.pk, ())) for p, _n in vises
+    return {p.pk: numeros.get(p.pk, []) for p, _n in vises
             if genres[p.pk][0] in suivis}
 
 

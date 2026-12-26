@@ -243,8 +243,10 @@ def _consommation_payload(intervention, public=False):
     dites = {}
     for li in lignes:
         dites[id(li)] = min(li.quantite_utilisee, reste.get(li.produit_id, li.quantite_utilisee))
+        if getattr(li, 'quantite_source', '') == 'series':  # ACHT1984 : déjà le compte des séries
+            dites[id(li)] = li.quantite_utilisee
         if li.produit_id in reste:  # deux lignes d'un article : jamais deux fois ses séries
-            reste[li.produit_id] -= dites[id(li)]
+            reste[li.produit_id] = max(reste[li.produit_id] - dites[id(li)], 0)
     servies = [
         li for li in lignes
         if (li.produit_id in materiel if li.produit_id

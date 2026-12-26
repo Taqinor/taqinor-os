@@ -120,6 +120,24 @@ class DejaSortiTests(TestCase):
                         type_mouvement=MouvementStock.TypeMouvement.SORTIE)
                 .aggregate(t=Sum('quantite'))['t']) or 0
 
+    def test_deux_passages_comptes_par_les_series(self):
+        """ACHT1984 — 6 séries puis 4 : 6 puis 4 sortis, jamais 6 puis 10."""
+        from apps.installations.models import ComponentSerial
+        for rang, n, total in ((1, 6, 6), (2, 4, 10)):
+            interv = Intervention.objects.create(
+                company=self.company, installation=self.inst,
+                type_intervention='pose', created_by=self.user)
+            for i in range(n):
+                ComponentSerial.objects.create(
+                    company=self.company, intervention=interv, produit=self.panneau,
+                    numero_serie=f'P{rang}-{i}', created_by=self.user)
+            cons = field_capture.ensure_consommation(interv)
+            ligne = cons.lignes.get(produit=self.panneau)
+            self.assertEqual((ligne.quantite_utilisee, ligne.quantite_source), (n, 'series'))
+            cons.lignes.exclude(produit=self.panneau).update(justification='Posé un autre jour')
+            field_capture.validate_consommation(cons, self.user)
+            self.assertEqual(self._sortie(self.panneau), total)
+
     def _assert_sorties(self, panneaux, onduleurs):
         self.assertEqual(self._sortie(self.panneau), panneaux)
         self.assertEqual(self._sortie(self.onduleur), onduleurs)

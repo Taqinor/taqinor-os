@@ -303,7 +303,8 @@ def ensure_consommation(intervention):
     réconciliation validée, conserve les quantités utilisées et lignes hors
     nomenclature déjà saisies. Panneaux et onduleurs partent de ZÉRO (décision
     du fondateur, 25/12/2026) : le posé se compte, il ne se recopie pas du
-    total du chantier. Renvoie l'objet."""
+    total du chantier, et suit les numéros de série (``pose_par_series``).
+    Renvoie l'objet."""
     company = intervention.company
     cons, _ = MaterielConsommation.objects.get_or_create(
         intervention=intervention, defaults={'company': company})
@@ -339,6 +340,8 @@ def ensure_consommation(intervention):
     for key, li in existing.items():
         if key not in seen:
             li.delete()
+    from .pose_par_series import suivre
+    suivre(cons)
     return cons
 
 
@@ -363,8 +366,10 @@ def _deja_pose_f11(installation):
 
 def ligne_needs_justification(ligne):
     """F11 — une ligne exige une justification quand utilisé ≠ prévu et qu'aucune
-    justification (texte OU mémo vocal) n'est fournie."""
-    if ligne.variance == 0:
+    justification (texte OU mémo vocal) n'est fournie. ACHT1984 — comptée sur
+    les séries, une quantité sous le prévu n'a rien à justifier : les numéros la
+    prouvent et une pose se fait en plusieurs passages ; un dépassement, si."""
+    if ligne.variance == 0 or (ligne.quantite_source == 'series' and ligne.variance < 0):
         return False
     return not (ligne.justification.strip() or ligne.justification_memo_id)
 
