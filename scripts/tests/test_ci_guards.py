@@ -522,8 +522,8 @@ class TestControleBranche(unittest.TestCase):
             self.assertEqual(etat, cb.NON_JUGE)
             self.assertIn('introuvable', texte)
             cb.git(self.depot, 'remote', 'set-url', 'origin', str(self.racine / 'nulle-part'))
-            etat, _ = cb.traiter('locale', options, self.racine, self.sorties, self.depot)
-            self.assertEqual(etat, cb.NON_JUGE)
+            with self.assertRaises(cb.NonJuge):
+                cb.tete_de('locale', False)
 
     def controler(self, base='base', minutes=None):
         self.commettre()
