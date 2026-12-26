@@ -586,6 +586,30 @@ class MaterielDcTests(TestCase):
         self.assertEqual(sorted(e['longueur'] for e in r['chaines'][0]['entrees']), [19, 19, 20, 20])
         self.assertEqual(self._etude(78, r, vivier).conformite.bloquants, ())
 
+    def test_onduleur_1500_v_chaines_plus_longues_et_un_onduleur_de_moins(self):
+        # Décision fondateur 26/12/2026 : un matériel 1 500 V ajouté au catalogue
+        # doit marcher. La borne est LUE sur les fiches, jamais figée à 1 000 V.
+        from apps.ventes.moteur_ci.chaines_ci import longueur_max_appareil
+
+        def vendu(tension_onduleur, organes):
+            vivier = self._vivier(organes)
+            vivier[0]['spec'] = _spec_ond(4, 200, tension_onduleur, tension_onduleur, 30, 50)
+            longueur_max = longueur_max_appareil(
+                self._module(), vivier[0]['spec'], tensions_organes_dc=organes)
+            r = self._combiner(78, vivier)
+            self.assertEqual(self._etude(78, r, vivier).conformite.bloquants, ())
+            chaines = [e['longueur'] for c in r['chaines'] for e in c['entrees']]
+            return longueur_max, self._quantites(r), max(chaines)
+
+        courte = vendu(1000, ORGANES_1500_V)
+        longue = vendu(1500, ORGANES_1500_V)
+        self.assertEqual(courte[:2], (19, [(50.0, 2)]))
+        self.assertEqual(longue, (29, [(50.0, 1)], 26))    # 3 chaînes de 26
+        self.assertGreater(longue[2], courte[2])
+        # L'onduleur 1 500 V seul ne suffit pas : sans sectionneur ni parafoudre
+        # 1 500 V au catalogue, la chaîne reste bornée à 1 000 V.
+        self.assertEqual(vendu(1500, ())[:2], (19, [(50.0, 2)]))
+
     def test_aucune_taille_vendue_n_est_refusee_par_l_etude(self):
         # Chaque entrée prend 1, puis 3 chaînes (là, le fusible est exigé) ; 1500 V sans fusible
         # assorti ne suffit donc pas.
