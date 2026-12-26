@@ -202,9 +202,10 @@ def dashboard(request):
 
     # ── Stock critique (produits sous seuil, seuil > 0) ───────────────────────
     from django.db.models import F
+
+    from apps.stock.selectors_promis import sans_les_muets
     stock_alerte_list = list(
-        Produit.objects
-        .filter(**co, is_archived=False)
+        sans_les_muets(Produit.objects.filter(**co, is_archived=False))
         .exclude(seuil_alerte=0)
         .filter(quantite_stock__lte=F('seuil_alerte'))
         .order_by('quantite_stock')

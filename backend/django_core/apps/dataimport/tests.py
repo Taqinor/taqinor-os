@@ -83,6 +83,24 @@ class TestCommit(ImportBase):
         p = Produit.objects.get(sku='SKU-9')
         self.assertEqual(str(p.prix_vente), '1200.50')
 
+    def test_meme_nom_reference_donnee_d_un_seul_cote_est_un_doublon(self):
+        Produit.objects.create(company=self.company, nom='Rail Alu', prix_vente=10)
+        Produit.objects.create(company=self.company, nom='Pince', sku='PIN-1',
+                               prix_vente=10)
+        f = self._csv('Nom,SKU,Prix\n'
+                      ' rail alu ,RAIL-9,20\n'
+                      'PINCE,,20\n'
+                      'Pince,PIN-2,20\n')
+        resp = self.api_dir.post(
+            '/api/django/imports/commit/',
+            {'file': f, 'target': 'products'}, format='multipart')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(resp.data['created'], 1)
+        self.assertEqual(
+            [ligne['raison'] for ligne in resp.data['skipped']],
+            ['doublon (nom existe)', 'doublon (nom existe)'])
+        self.assertTrue(Produit.objects.filter(sku='PIN-2').exists())
+
     def test_produit_importe_sans_prix_achat_voir_garde_le_prix_d_achat_par_defaut(
             self):
         """ADRG78 (D-ASTK-2) — sans ``prix_achat_voir``, la colonne prix

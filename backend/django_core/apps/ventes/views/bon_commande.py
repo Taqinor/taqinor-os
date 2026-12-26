@@ -755,6 +755,8 @@ class BonCommandeViewSet(OrdreTotalMixin, CompanyScopedModelViewSet):
                     Decimal(quantite).quantize(
                         Decimal('1'), rounding=ROUND_HALF_UP)))
                 reste[produit.id] = reste.get(produit.id, 0) - qte_entiere
+                # Le stock physique, pas le « disponible » du Stock : une
+                # livraison sert la marchandise présente, promise ou non.
                 qte_avant = produit.quantite_stock - stock_reserve.get(produit.id, 0)
                 qte_apres = qte_avant - qte_entiere
                 # AUD228 — la décision passe par le réglage société
@@ -767,7 +769,7 @@ class BonCommandeViewSet(OrdreTotalMixin, CompanyScopedModelViewSet):
                     return Response(
                         {'detail': (
                             f'Stock insuffisant pour « {produit.nom} » '
-                            f'(disponible : {qte_avant}, requis : {qte_entiere}).'
+                            f'(en stock : {qte_avant}, requis : {qte_entiere}).'
                         )},
                         status=status.HTTP_409_CONFLICT,
                     )

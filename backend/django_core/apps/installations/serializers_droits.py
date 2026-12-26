@@ -5,7 +5,10 @@ ne la devine pas. Chaque clé lit la règle portée par la vue ; hors vue ⇒ Fa
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from core.permissions import garder_le_non_lu
+
 from .champs_detail import ComplementDetail
+from .portee_demandes_achat import CLES_DU_BUREAU, lit_toutes_les_demandes
 
 
 class EtapeOfferteSerializer(serializers.Serializer):
@@ -23,6 +26,27 @@ class NumeroDuJournalMixin(serializers.Serializer):
         if instance.field == CITE_TELEPHONE:
             data['body'] = corps_lu(instance, getattr(self.context.get('request'), 'user', None))
         return data
+
+
+class SansSecretsDAchatMixin(serializers.Serializer):
+    """Demande d'achat et ses lignes : ni fournisseur suggéré ni prix pour qui
+    n'achète pas et ne gère pas le magasin."""
+
+    def _au_bureau(self):
+        user = getattr(self.context.get('request'), 'user', None)
+        return user is None or lit_toutes_les_demandes(user)
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if not self._au_bureau():
+            for cle in CLES_DU_BUREAU:
+                data.pop(cle, None)
+        return data
+
+    def update(self, instance, validated_data):
+        if not self._au_bureau():
+            garder_le_non_lu(validated_data, CLES_DU_BUREAU[:2])
+        return super().update(instance, validated_data)
 
 
 class DroitsDuDetailMixin(serializers.Serializer):

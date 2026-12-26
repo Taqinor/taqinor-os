@@ -40,6 +40,7 @@ from ..models import (
     RegleApprobationAchat,
 )
 from ..permissions import PeutApprouverDemandeAchat, la_route_accepte
+from ..portee_demandes_achat import demande_lue, demandes_lues, lignes_lues
 from ..serializers import (
     DemandeAchatSerializer, DemandeAchatLigneSerializer,
     EtapeApprobationAchatSerializer, RegleApprobationAchatSerializer,
@@ -186,7 +187,7 @@ class DemandeAchatViewSet(oa.CorpsObjetMixin, oa.JsonOnlyMixin, ChatterViewSetMi
         return [IsResponsableOrAdmin()]
 
     def get_queryset(self):
-        qs = super().get_queryset()
+        qs = demandes_lues(super().get_queryset(), self.request.user)
         params = self.request.query_params
         for key, col in (('statut', 'statut'),
                          ('chantier', 'chantier_id'),
@@ -693,6 +694,7 @@ class DemandeAchatLigneViewSet(oa.JsonOnlyMixin, viewsets.ModelViewSet):
             qs = qs.filter(demande__company=user.company)
         elif not user.is_superuser:
             qs = qs.none()
+        qs = lignes_lues(qs, user)
         demande = self.request.query_params.get('demande')
         if demande:
             qs = qs.filter(demande_id=demande)
@@ -701,8 +703,7 @@ class DemandeAchatLigneViewSet(oa.JsonOnlyMixin, viewsets.ModelViewSet):
     def _check_parent(self, serializer):
         company = self.request.user.company
         demande = serializer.validated_data.get('demande')
-        if demande is not None and getattr(
-                demande, 'company_id', None) != getattr(company, 'id', None):
+        if demande is not None and not demande_lue(demande, self.request.user):
             raise ValidationError(
                 {'demande': 'Demande inconnue pour cette société.'})
         produit = serializer.validated_data.get('produit')

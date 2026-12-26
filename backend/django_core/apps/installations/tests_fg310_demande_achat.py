@@ -237,7 +237,10 @@ class TestScopeAndRole(TestCase):
         url = f'{BASE}/demandes-achat/'
         for nom, creer in (('Directeur', True), ('Technicien responsable', True),
                            ('Viewer', False), ('Utilisateur', False)):
-            api = auth(compte(nom))
+            user = compte(nom)
+            # Hors achats et magasin, on ne lit que ses demandes.
+            DemandeAchat.objects.filter(pk=da.pk).update(created_by=user)
+            api = auth(user)
             r = api.get(url)
             self.assertEqual(r.status_code, 200, r.data)
             self.assertIs(r.data['peut_creer'], creer, nom)
