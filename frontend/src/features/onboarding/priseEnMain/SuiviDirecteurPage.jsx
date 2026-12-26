@@ -17,7 +17,7 @@ const ouvrir = (f) => (
 function Palier({ palier }) {
   const { faits, total, fini, texte } = decompte(palier.gestes)
   return (
-    <div className="w-[124px] flex-none">
+    <div className="w-[112px] flex-none">
       <p className="m-0 mb-2 text-xs text-[color:var(--l)]">{palier.titre}</p>
       <div aria-hidden="true" className="flex gap-[3px]">
         {Array.from({ length: total }, (_, i) => (
@@ -45,12 +45,12 @@ function Carte({ fiche }) {
         </div>
       </div>
       {fiche.paliers.map((p) => <Palier key={p.cle} palier={p} />)}
-      <div className="w-[104px] flex-none text-[13px]">
+      <div className="w-[96px] flex-none text-[13px]">
         <p className="m-0 text-xs text-[color:var(--l)]">Référent</p>
         <p className="m-0 font-semibold">{referent ? prenom(referent.nom) : 'Aucun'}</p>
         {referent && <p className="m-0 text-xs text-[color:var(--l)]">{fiche.pret ? 'a validé' : 'valide'}</p>}
       </div>
-      <div className="min-w-[180px] flex-1 text-[13px]">
+      <div className="min-w-[150px] flex-1 text-[13px]">
         {blocage ? (
           <div className="rounded-xl border border-solid border-[var(--ab)] bg-[var(--af)] px-3.5 py-2.5 text-[color:var(--at)]">
             <p className="m-0 text-xs">Bloqué depuis {compter(blocage.jours, 'jour')} sur</p>
