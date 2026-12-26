@@ -22,11 +22,11 @@ export const charge = exempleContrat('stock', 'a_charger')
 
 export const preparer = () => {
   localStorage.clear()
-  file.gardes = []
+  Object.assign(file, { gardes: [], refuses: [] })
   envoyer.mockReset().mockResolvedValue({ etat: 'envoye', donnees: { id: 5, lignes: [{}, {}] } })
   lectures.journal.mockReset().mockResolvedValue(exempleContrat('stock', 'journal_stock'))
-  lectures.aujourdhui.mockResolvedValue(exempleContrat('stock', 'aujourdhui_stock'))
-  lectures.aCharger.mockResolvedValue(charge)
+  lectures.aujourdhui.mockReset().mockResolvedValue(exempleContrat('stock', 'aujourdhui_stock'))
+  lectures.aCharger.mockReset().mockResolvedValue(charge)
   lectures.lieux.mockResolvedValue([])
   lectures.produits.mockResolvedValue({ results: [] })
 }

@@ -5,6 +5,7 @@ export default function Pied({ geste, titre, libelle, envois, pret, onPasse }) {
   const { bloque, phrase } = geste.avant(pret ? envois() : [])
   return (
     <>
+      {geste.passage.phrase ? <p className="mv-refus" role="status">{geste.passage.phrase}</p> : null}
       {phrase ? <p className="mv-refus" role="status">{phrase}</p> : null}
       {geste.refus ? (
         <div className="mv-refus" role="alert">

@@ -10,6 +10,7 @@ import { cleJour, motArticle, nombre } from './journal'
 import { Ajout, LigneSaisie } from './articles'
 import { auDepot, ligneDe, qte } from './lignesGeste'
 import useGeste from './useGeste'
+import { contenu } from './clesGeste'
 import Pied from './Pied'
 
 const pluriel = (n) => `${n} article${n > 1 ? 's' : ''}`
@@ -42,7 +43,7 @@ function Saisies({ s, produits, reste }) {
 
 const MOTIFS_SORTIE = ['Dépannage', 'Vente au comptoir', 'Atelier']
 
-export function Sortir({ auj, chantier, article, produits, onFait, onCharger }) {
+export function Sortir({ auj, chantier, article, produits, onFait, onEcrit, onCharger }) {
   const chantiers = auj?.a_charger || []
   const [choix, setChoix] = useState(null)
   /* Un chantier de l'adresse absent de la liste ne part pas en douce : « Dépannage » s'affiche, rien d'autre ne part. */
@@ -52,7 +53,14 @@ export function Sortir({ auj, chantier, article, produits, onFait, onCharger }) 
   const choisi = chantiers.find((c) => String(c.installation.id) === pour)
   const installation = choisi?.installation.id ?? null
   const partent = s.lignes.filter((l) => qte(l.quantite) > 0)
-  const geste = useGeste(({ garde }) => { onFait({ titre: `Sortie · ${pluriel(partent.length)}`, garde }); s.vider() })
+  const geste = useGeste(({ garde }) => { onFait({ titre: `Sortie · ${pluriel(partent.length)}`, garde }); s.vider() }, {
+    concerne: (g) => g.url === adresses.sortir,
+    relire: async () => { onEcrit(); return true },
+    // La même sortie, ressaisie pendant qu'elle attendait : elle est faite, elle n'est plus proposée.
+    apres: (g) => { if (contenu(envois()[0]) === contenu(g)) s.vider() },
+    passe: 'La sortie est passée.',
+    refuse: 'La sortie a été refusée',
+  })
   const envois = () => [{
     id: 'sortir',
     url: adresses.sortir,
@@ -81,7 +89,7 @@ export function Sortir({ auj, chantier, article, produits, onFait, onCharger }) 
   )
 }
 
-export function Rendre({ chantier, onFait }) {
+export function Rendre({ chantier, onFait, onEcrit }) {
   const lu = useLecture(lectures.aRendre)
   // Ce qui vient de partir ne se repropose pas avant la relecture suivante.
   const [parti, setParti] = useState({ lu: null, sources: [] })
@@ -102,6 +110,11 @@ export function Rendre({ chantier, onFait }) {
     onFait({ titre: `Retour · ${pluriel(partent.length)}`, garde, annuler: donnees.filter((d) => d.id).map((d) => adresses.annulerGeste(d.id)) })
     setChoix(null)
     lu.relire()
+  }, {
+    concerne: (g) => g.url === adresses.rendre,
+    relire: () => { onEcrit(); return lu.relire() },
+    passe: 'Le retour est passé.',
+    refuse: 'Le retour a été refusé',
   })
   const onPasse = (e) => {
     const source = `${e.corps.installation}-${e.corps.source}`
@@ -122,9 +135,12 @@ export function Rendre({ chantier, onFait }) {
       },
     }
   })
-  if (lu.chargement || lu.erreur) return <EtatLecture chargement={lu.chargement} erreur={lu.erreur} relire={lu.relire} />
+  const passage = geste.passage.phrase ? <p className="mv-refus" role="status">{geste.passage.phrase}</p> : null
+  if (lu.chargement || lu.erreur) {
+    return <>{passage}<EtatLecture chargement={lu.chargement} erreur={lu.erreur} relire={geste.passage.reessayer || lu.relire} /></>
+  }
   if (!bilan) {
-    return bilans.length ? (
+    return <>{passage}{bilans.length ? (
       <ul className="mv-choisir">
         {bilans.map((b) => (
           <li key={b.installation.id}>
@@ -135,7 +151,7 @@ export function Rendre({ chantier, onFait }) {
           </li>
         ))}
       </ul>
-    ) : <p className="st-etat">Aucune camionnette n&apos;a de matériel à rendre.</p>
+    ) : <p className="st-etat">Aucune camionnette n&apos;a de matériel à rendre.</p>}</>
   }
   return (
     <>
@@ -171,6 +187,12 @@ export function Recevoir({ auj, aujLu, article, produits, onFait, onEcrit }) {
     onFait({ titre: `Entrée · ${pluriel(passees + partent.length)}`, garde })
     setPassees(0)
     s.vider()
+  }, {
+    concerne: (g) => g.url === adresses.mouvement && g.corps?.type_mouvement === 'entree',
+    relire: async () => { onEcrit(); return true },
+    apres: (g) => envois().filter((e) => contenu(e) === contenu(g)).forEach((e) => s.passee(e.id)),
+    passe: 'L’entrée est passée.',
+    refuse: 'L’entrée a été refusée',
   })
   const onPasse = (e) => { s.passee(e.id); setPassees((n) => n + 1); onEcrit() }
   const envois = () => partent.map((l) => ({

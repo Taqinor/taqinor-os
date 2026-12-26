@@ -2,6 +2,8 @@
 import { useState } from 'react'
 import Icone from '../../dessin/Icone'
 import useEnvois from '../../commun/useEnvois'
+import { adresses } from '../../commun/api'
+import usePassage from './usePassage'
 import { frenchError } from '../../../../lib/frenchError'
 import Charger from './Charger'
 import { Casse, Recevoir, Rendre, Sortir } from './Gestes'
@@ -17,6 +19,13 @@ export default function Panneau({ geste, onGeste, onFermer, onChantier, onEcrit,
   const [tour, setTour] = useState(0)
   const [erreur, setErreur] = useState('')
   const { envoyer } = useEnvois()
+  // Le bandeau « En attente » d'un chargement : la liste n'est plus là, le journal se relit quand même.
+  const passage = usePassage(geste === 'charger' && fait?.garde ? {
+    concerne: (g) => g.url === adresses.charger,
+    relire: async () => { onEcrit(); return true },
+    passe: 'Le chargement est passé.',
+    refuse: 'Le chargement a été refusé',
+  } : null)
   const onFait = (f) => { setFait(f); setErreur(''); onEcrit() }
   const annuler = async () => {
     try {
@@ -54,7 +63,7 @@ export default function Panneau({ geste, onGeste, onFermer, onChantier, onEcrit,
       {fait ? (
         <div className="mv-fait" role="status">
           <Icone nom="coche" taille={20} trait={2.4} />
-          <b>{fait.garde ? `En attente d'envoi · ${fait.titre}` : fait.titre}</b>
+          <b>{passage.phrase || (fait.garde ? `En attente d'envoi · ${fait.titre}` : fait.titre)}</b>
           {fait.annuler?.length && !fait.garde ? <button type="button" className="mv-lien" onClick={annuler}>Annuler</button> : null}
           <button type="button" className="mv-lien" onClick={() => { setFait(null); setTour((t) => t + 1) }}>
             {geste === 'charger' ? 'Charger une autre camionnette' : 'Continuer'}

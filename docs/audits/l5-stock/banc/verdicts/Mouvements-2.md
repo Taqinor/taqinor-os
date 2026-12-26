@@ -90,3 +90,32 @@ Serveur réel (routes `gestes/*` et `journal/` absentes de cette branche), camé
 - Panneau ouvert à 1440 : nom de chantier de plus de 100 caractères, l'« Annuler » de la Pose sort du journal
   (`84-mouvements-l5.css:66`). Rien à 55 caractères.
 - 1180 et 1280, panneau ouvert : « Casse et corrections » seul, étiré sur toute une ligne.
+
+---
+
+# 3e passe, tête `04e7814646` : PROCHE, un double comptage reste sur Charger et Rendre
+
+Joué en vrai navigateur, serveur simulé qui lit la clé partout, `rebuter` compris (à venir au lot 1). 1440 : capture
+identique à l'octet près. Tests Mouvements et `commun` en copie temporaire : 53 sur 53.
+
+| Défaut | Verdict | Preuve jouée |
+|---|---|---|
+| 1 casse | corrigé à l'écran, attend `rebuter` | réponse perdue puis second appui, panneau rouvert, page rechargée, ou fermeture pendant l'envoi : même clé, comptée une fois |
+| 2 charger | **partiel, à corriger** | tant que l'envoi attend : dit et bouton éteint. Dès qu'il est passé tout seul, voir ci-dessous |
+| 3 rendre | **partiel, à corriger** | même chose : dit et bouton éteint tant que l'envoi attend, puis bouton rallumé |
+| 4 deux camionnettes | corrigé | `source` 3 puis 2, une clé chacun, « Annuler » annule les deux ; 2e refusée : la 1re ne repart pas |
+| 5 `stock_mouvement` | inchangé à l'écran | casse réglée si `rebuter` passe à `stock_magasin` ; « Entrée sans commande » demande encore `stock_mouvement` (`views/mouvement.py:60`, lu) |
+
+**Reste sur Charger et Rendre.** `?geste=charger&chantier=41`, 503, « Charger une autre camionnette » : bouton éteint. Environ
+15 s plus tard l'envoi gardé passe (`0ff6bd57`, 201) : la phrase disparaît, la même liste de 5 articles reste et le bouton se rallume.
+Un appui : clé neuve `9b3f4d35`, chargement compté deux fois. Même effet après fermeture pendant un envoi lent
+(`affb94fa`, `9726d84f`). Rendre, deux 503, « Continuer », même chantier : après le rejeu, les 3 lignes restent et un
+appui rend tout une 2e fois (`4535fd05` et `c3314af2`, puis `bd18d6a7` et `170aa314`). Cause : rien n'est relu quand la file se vide (Charger : aucune lecture en 17 s, mesuré).
+Correction : quand un envoi gardé du chantier quitte `gardes` (`useGeste.js`, `Charger.jsx`,
+`Gestes.jsx::Rendre`), relire la liste et `aujourdhui/`, et dire que l'envoi est passé. Le contrat s'y prête :
+`quantite` = « ce qui reste à charger ».
+
+**L'inverse tient.** Réponse reçue, puis même geste voulu : casse 3 fois sur 3, sortie 2 sur 2, entrée de 2 articles 4 lignes
+sur 4, clés neuves. Casse perdue, renvoyée, puis une autre voulue : 2.
+
+Non vérifié : serveur réel, dont la clé dans `rebuter`.

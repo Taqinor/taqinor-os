@@ -47,7 +47,7 @@ function Serie({ numeros, onChanger }) {
   )
 }
 
-export default function Charger({ auj, aujLu, chantier, article, onChantier, produits, lieux, personnes, onFait }) {
+export default function Charger({ auj, aujLu, chantier, article, onChantier, produits, lieux, personnes, onFait, onEcrit }) {
   const liste = auj?.a_charger || []
   const id = Number(chantier) || liste[0]?.installation.id || null
   const lire = useCallback(() => (id ? lectures.aCharger(id) : Promise.resolve(null)), [id])
@@ -79,7 +79,12 @@ export default function Charger({ auj, aujLu, chantier, article, onChantier, pro
     garde,
     titre: `${van ? `${lieu(van.nom)}${garde ? '' : ' chargée'}` : 'Chargement'} · ${articles(donnees[0]?.lignes?.length ?? aPartir.length)}`,
     annuler: donnees.filter((d) => d.id).map((d) => adresses.annulerGeste(d.id)),
-  }))
+  }), {
+    concerne: (g) => g.url === adresses.charger && g.corps?.installation === id,
+    relire: () => { onEcrit(); return lu.relire() },
+    passe: 'Le chargement est passé.',
+    refuse: 'Le chargement a été refusé',
+  })
   const marques = [...new Set(aPartir.filter((l) => l.pret === false).map((l) => LE[genreArticle({ nom: l.nom })]).filter(Boolean))]
   const n = articles(aPartir.length)
   const aVerifier = aPartir.filter((l) => l.au_depot !== null && l.au_depot !== undefined && qte(l.quantite) > l.au_depot).length
@@ -121,7 +126,7 @@ export default function Charger({ auj, aujLu, chantier, article, onChantier, pro
       </p>
       <div className="mv-corps">
         {!id && aujLu.erreur ? <EtatLecture erreur={aujLu.erreur} relire={aujLu.relire} /> : null}
-        {lu.chargement || lu.erreur ? <EtatLecture chargement={lu.chargement} erreur={lu.erreur} relire={lu.relire} /> : null}
+        {lu.chargement || lu.erreur ? <EtatLecture chargement={lu.chargement} erreur={lu.erreur} relire={geste.passage.reessayer || lu.relire} /> : null}
         <ul className="mv-saisies">
           {lignes.map((l, i) => (
             <LigneSaisie key={l.produit_id} ligne={l} onQuantite={(v) => changer(i, 'quantite', v)}

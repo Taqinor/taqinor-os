@@ -6,23 +6,26 @@ import useEnvois from '../../commun/useEnvois'
 import { frenchError } from '../../../../lib/frenchError'
 import { makeOpId } from '../../../../lib/offlineOutbox'
 import { aRepondu, clesDe, contenu } from './clesGeste'
+import usePassage, { refusees } from './usePassage'
 
 const empreinte = (e) => `${e.id} ${JSON.stringify(e.corps)}`
 const ATTEND = 'Un envoi précédent est resté sans réponse : il attend sur ce poste et partira seul.'
 const MEME = 'Un envoi précédent est resté sans réponse. Le renvoyer ne le comptera pas deux fois.'
 const AUTRE = 'Un envoi précédent est resté sans réponse. Regardez le journal avant d’envoyer.'
 
-export default function useGeste(onFait) {
+export default function useGeste(onFait, suivi) {
   const { envoyer, gardes = [] } = useEnvois()
   const user = useSelector((s) => s.auth?.user)
   const cles = clesDe(`${user?.active_company_id ?? user?.company_id ?? ''}:${user?.id ?? ''}`)
   const [memoire] = useState(() => new Map())
   const [enCours, setEnCours] = useState(false)
   const [refus, setRefus] = useState(null) // { phrases, montre }
+  const passage = usePassage(suivi && { ...suivi, occupe: enCours })
   const enFile = (cle) => gardes.some((g) => g.cle === cle)
 
   /** Ce qu'il faut dire avant d'envoyer. `bloque` : le même geste (`vise`, sinon le même contenu) attend déjà. */
   const avant = (envois) => {
+    if (passage.bloque) return { bloque: true, phrase: '' }
     if (enCours || !envois.length) return { bloque: false, phrase: '' }
     const attend = envois.some((e) => gardes.some((g) => g.url === e.url
       && (e.vise ? e.vise(g.corps) : contenu(g) === contenu(e))))
@@ -54,7 +57,7 @@ export default function useGeste(onFait) {
           reponses.push(r)
           if (r?.etat !== 'garde') { cles.oublier(c); memoire.delete(c) }
         } catch (err) {
-          if (aRepondu(err)) cles.oublier(c)
+          if (aRepondu(err)) { cles.oublier(c); refusees.set(cle, err.response.data?.detail || 'refusé par le serveur.') }
           else cles.noter(c, { ...entree, direct: true })
           const d = err?.response?.data
           const depassement = d?.code === 'depassement'
@@ -70,5 +73,5 @@ export default function useGeste(onFait) {
       onFait?.({ garde: reponses.some((r) => r?.etat === 'garde'), donnees: reponses.map((r) => r?.donnees).filter(Boolean) })
     } finally { setEnCours(false) }
   }
-  return { lancer, avant, enCours, refus }
+  return { lancer, avant, enCours, refus, passage }
 }
