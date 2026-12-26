@@ -637,6 +637,28 @@ describe('fusionnerLignes (SUIVI-RELOAD)', () => {
   })
 })
 
+// ── PEM48 — la page hôte passe axe (onglets reliés, tableaux au clavier) ────
+describe('RelancesSuiviPage — accessibilité (PEM48)', () => {
+  afterEach(() => { delete crmApi.getMesureCadence })
+
+  it('l’onglet choisi désigne un panneau présent et les tableaux larges se font défiler au clavier', async () => {
+    crmApi.getMesureCadence = vi.fn().mockResolvedValue(reponseContrat('crm', 'mesure_cadence'))
+    const { container } = mount()
+    await screen.findByTestId('mesure-par-segment')
+    for (const nom of [screen.getAllByRole('tab')[0].textContent, '7 derniers jours']) {
+      activerOnglet(nom)
+      const onglet = screen.getByRole('tab', { selected: true })
+      expect(document.getElementById(onglet.getAttribute('aria-controls'))).not.toBeNull()
+    }
+    const enveloppes = container.querySelectorAll('.overflow-x-auto')
+    expect(enveloppes).toHaveLength(2)
+    for (const enveloppe of enveloppes) {
+      expect(enveloppe.getAttribute('tabindex')).toBe('0')
+      expect(enveloppe.getAttribute('aria-label')).toBeTruthy()
+    }
+  })
+})
+
 // ── PEM28 — « Ma prise en main » à côté de la file (maquette Main) ───────────
 describe('RelancesSuiviPage (PEM28 — prise en main)', () => {
   const MOI = '/onboarding/prise-en-main/moi/'
