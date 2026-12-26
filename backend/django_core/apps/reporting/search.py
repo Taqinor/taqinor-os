@@ -45,8 +45,7 @@ from rest_framework.response import Response
 from authentication.permissions import IsAnyRole
 from core import platform
 from core.recherche_fts import requete_prefixe, trigramme_disponible
-from core.recherche_texte_libre import sans_trouvailles_masquees
-from core.texte_libre import TexteLu, sans_montant
+from core.texte_libre import TexteLu, sans_montant, sans_trouvailles_masquees
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers as drf_serializers

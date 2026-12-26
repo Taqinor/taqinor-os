@@ -7,7 +7,7 @@ from rest_framework.response import Response
 from authentication.permissions import (
     IsAnyRole, LectureDuModule, IsResponsableOrAdmin, IsAdminRole, HasPermissionOrLegacy, codes_du_module,
 )
-from core.recherche_texte_libre import RechercheSansMontant
+from core.texte_libre import RechercheSansMontant
 from core.viewsets import CompanyScopedModelViewSet
 from apps.roles.permissions import DroitDeLaGrille, droits_de_la_grille  # ASEC75
 from django.utils import timezone

@@ -1,7 +1,6 @@
 """Textes libres du SAV écrits ou lus hors sérialiseur (``core.texte_libre``) :
 notes de checklist, feuille de maintenance, historique, recherche."""
 from core.montants_ecrits import portees
-from core.recherche_texte_libre import RechercheSansMontant  # noqa: F401 — listes du SAV
 from core.texte_libre import (
     ecrire, est_auteur, lecteur, masque, noter_ignore, sans_montant,
 )

@@ -15,7 +15,7 @@ from rest_framework import serializers as drf
 
 from authentication.models import Company
 from apps.roles.models import Role
-from core import recherche_texte_libre, texte_libre
+from core import texte_libre
 
 from . import (
     activity, dsr_provider, selectors_assistant, serializers, serializers_maintenance,
@@ -73,7 +73,7 @@ class GardeSerialiseursTests(SimpleTestCase):
         for terme, cache in (('000', True), ('12 000', True), ('12 000 DH', True),
                              ('12', False), ('SOLDE', False), ('atlas rue', False),
                              ('ailleurs', False)):
-            self.assertIs(recherche_texte_libre.lu_seulement_dans_un_montant(
+            self.assertIs(texte_libre.lu_seulement_dans_un_montant(
                 textes, terme), cache, terme)
 
     def test_export_remplace_le_montant_pour_tout_compte(self):
