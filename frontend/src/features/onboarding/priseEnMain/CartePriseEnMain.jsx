@@ -139,7 +139,7 @@ function LigneExemple() {
     setEnCours(true)
     try {
       const creee = await creer()
-      navigate(`/crm/leads/${creee.lead}`)
+      navigate(`/crm/leads/${creee.lead}`, { state: { avisExemple: creee.avis } })
     } catch (erreur) {
       setRefus(getApiError(erreur).message)
       setEnCours(false)

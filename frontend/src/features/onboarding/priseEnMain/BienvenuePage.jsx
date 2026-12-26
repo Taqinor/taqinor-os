@@ -153,7 +153,7 @@ export default function BienvenuePage({ lire }) {
     setEnCours(true)
     try {
       const fiche = exemple.fiche ?? await exemple.creer()
-      navigate(`/crm/leads/${fiche.lead}`)
+      navigate(`/crm/leads/${fiche.lead}`, { state: { avisExemple: fiche.avis } })
     } catch (erreur) {
       setRefus(getApiError(erreur).message)
       setEnCours(false)
