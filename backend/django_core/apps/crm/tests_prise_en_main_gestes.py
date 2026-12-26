@@ -6,9 +6,11 @@ from pathlib import Path
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.utils import timezone
+from rest_framework.test import APIClient
 
 from apps.crm.cadence_plan import reporter_prochaine_touche
 from apps.crm.cadence_reperes import journaliser_whatsapp_ouvert
+from apps.crm.cadence_reponses import repondre_rappel_convenu
 from apps.crm.cadence_touche import marquer_etape_relance
 from apps.crm.models import Lead, RelanceEtape
 from apps.onboarding.registre_gestes import collecter_gestes
@@ -100,11 +102,42 @@ class GestesCrmTests(TestCase):
             timezone.now() + datetime.timedelta(days=3), etape=etape)
         self.coche('fixer_rappel')
 
-    def test_rappel_par_issue_d_appel(self):
+    def test_rappel_sans_date_ne_compte_pas(self):
         marquer_etape_relance(
             self.etape(RelanceEtape.Canal.APPEL), self.moi,
             RelanceEtape.Statut.FAIT, outcome='rappel', suite=False)
+        self.assertIsNone(self.lire('fixer_rappel'))
+
+    def test_un_texte_tape_ne_coche_rien(self):
+        for route, corps in (
+                ('noter', {'body': 'Rappel demandé le client veut réfléchir'}),
+                ('log-interaction', {'kind': 'whatsapp',
+                                     'body': 'WhatsApp ouvert'}),
+                ('log-interaction', {'kind': 'appel', 'outcome': 'rappel'})):
+            self.assertEqual(self.poster(route, corps), 201, route)
+        self.assertIsNone(self.lire('fixer_rappel'))
+        self.assertIsNone(self.lire('envoyer_whatsapp'))
+
+    def test_rappel_convenu_date(self):
+        repondre_rappel_convenu(
+            self.etape(RelanceEtape.Canal.WHATSAPP), self.moi,
+            timezone.now() + datetime.timedelta(days=2))
         self.coche('fixer_rappel')
+
+    def test_rappel_date_sur_la_fiche_sans_touche(self):
+        api = APIClient()
+        api.force_authenticate(self.moi)
+        jour = timezone.localdate() + datetime.timedelta(days=3)
+        reponse = api.patch(f'/api/django/crm/leads/{self.lead.pk}/',
+                            {'relance_date': jour.isoformat()}, format='json')
+        self.assertEqual(reponse.status_code, 200)
+        self.coche('fixer_rappel')
+
+    def poster(self, route, corps):
+        api = APIClient()
+        api.force_authenticate(self.moi)
+        return api.post(f'/api/django/crm/leads/{self.lead.pk}/{route}/',
+                        corps, format='json').status_code
 
     def recu(self, signal):
         """Les arguments réels du signal, tels que l'abonné les reçoit."""

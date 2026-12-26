@@ -10,6 +10,8 @@ from __future__ import annotations
 from datetime import timedelta
 
 from django.utils import timezone
+
+from core.exemple_ouverture import journal_sans_exemple
 import logging
 
 logger = logging.getLogger(__name__)
@@ -52,8 +54,8 @@ def _score_usage(company, jours=30):
     try:
         from apps.audit.models import AuditLog
         depuis = timezone.now() - timedelta(days=jours)
-        n = AuditLog.objects.filter(
-            company=company, timestamp__gte=depuis).count()
+        n = journal_sans_exemple(AuditLog.objects.filter(
+            company=company, timestamp__gte=depuis)).count()
         return min(int(n / 50 * 100), 100)
     except Exception:
         logger.warning("health_score._score_usage : erreur ignorée (mode dégradé)", exc_info=True)

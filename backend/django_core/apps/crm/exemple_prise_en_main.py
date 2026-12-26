@@ -15,9 +15,8 @@ from django.http import Http404
 
 from core.conflit_etat import ConflitEtat
 
-from core.exemple_ouverture import fermee, ouvrir
+from core.exemple_ouverture import NOM_FICHE_EXEMPLE, fermee, ouvrir
 
-NOM = 'Exemple (votre fiche d’essai)'
 LIBELLE_ETAPE = 'Exemple : premier appel d’essai'
 NUMERO_MANQUANT = (
     'Votre compte ne porte pas de numéro de téléphone : les boutons Appeler et '
@@ -144,7 +143,7 @@ def creer_exemple(user):
         if deja is not None:
             return deja, False
         numero = (getattr(user, 'phone_number', '') or '').strip() or None
-        commun = {'company': user.company, 'exemple': True, 'nom': NOM}
+        commun = {'company': user.company, 'exemple': True, 'nom': NOM_FICHE_EXEMPLE}
         client, = Client.all_objects.bulk_create([
             Client(telephone=numero, **commun)])
         Client.all_objects.filter(pk=client.pk).update(
@@ -162,10 +161,16 @@ def creer_exemple(user):
 def retirer_exemple(user):
     """Efface la fiche d'exemple de ``user`` et rien d'autre : visée par son
     marqueur, sa société ET son propriétaire, jamais par son nom."""
+    from apps.onboarding.preuves_prise_en_main import relire_les_faits
     from apps.ventes.services import exemple_devis
 
     from .models import Client, Lead
 
+    # K6 — les preuves des gestes faits sur elle partent avec ses lignes
+    # d'historique : on les relève avant d'effacer.
+    accord = accord_exemple(user)
+    if accord:
+        relire_les_faits(accord)
     with transaction.atomic():
         miens = Lead.all_objects.select_for_update().filter(
             exemple=True, company_id=user.company_id, owner_id=user.pk)

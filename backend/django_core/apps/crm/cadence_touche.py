@@ -26,6 +26,8 @@ from .cadence_plan import (
     materialiser_touche_suivante,
 )
 from .cadence_reperes import (
+    ATTRIBUT_RAPPEL_CONVENU,
+    CHAMP_RAPPEL_POSE,
     OUTCOME_VISITE_ACCEPTEE,
     VERBE_TOUCHE_SAUTEE,
     _ATTRIBUT_KIND_TOUCHE,
@@ -220,7 +222,9 @@ def marquer_etape_relance(etape, user, statut, note='', outcome='',
         kind = LeadActivity.Kind.NOTE
     ligne = LeadActivity(
         company=etape.company, lead=etape.lead, user=user,
-        kind=kind, body=corps, outcome=(outcome or ''))
+        kind=kind, body=corps, outcome=(outcome or ''),
+        field=(CHAMP_RAPPEL_POSE
+               if getattr(etape, ATTRIBUT_RAPPEL_CONVENU, False) else ''))
     # SUIVI E22 (30/09/2026) — la touche close VOYAGE avec sa ligne de
     # chatter (attribut TRANSITOIRE, jamais une colonne) : le récepteur
     # d'issue MRY9, qui ne tient que l'activité, sait ainsi QUELLE touche

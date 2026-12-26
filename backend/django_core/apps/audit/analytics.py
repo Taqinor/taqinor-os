@@ -23,6 +23,8 @@ from rest_framework import serializers
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
+from core.exemple_ouverture import journal_sans_exemple
+
 from .models import AuditLog
 from .views import CanViewActivityLog
 
@@ -97,7 +99,7 @@ _COMPTE_JOUR = {'date': serializers.CharField(),
 def audit_analytics(request):
     """FG97 — rollups analytiques du journal d'activité."""
     user = request.user
-    qs = AuditLog.objects.all()
+    qs = journal_sans_exemple(AuditLog.objects.all())
     if user.company_id:
         qs = qs.filter(company=user.company)
     elif not user.is_superuser:
