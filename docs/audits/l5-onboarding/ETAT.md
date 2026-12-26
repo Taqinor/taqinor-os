@@ -1,8 +1,8 @@
 # L5 « Prise en main » (onboarding accordé par le Directeur) — état du chantier (à lire EN PREMIER pour reprendre)
 
 Dernière écriture : 26/12/2026 par la session cloud du tour 0 · poussé sur `claude/gallant-mendel-qn8nn0`.
-**Prochaine action unique** : recevoir les réponses de Reda aux quatre décisions (voir « Décisions en attente »), puis
-écrire le contrat de sortie depuis `gabarits/contrat-de-sortie.md` et inscrire les tâches dans le plan du propriétaire.
+**Prochaine action unique** : écrire le contrat de sortie (`contrat-de-sortie.md`) depuis la synthèse et la maquette
+v1.2, puis inscrire les tâches dans le plan du propriétaire (unité « parametres »).
 
 ## Demande et cadre
 - Demande de Reda (26/12/2026), résumée sans la déformer : un L5 sur une nouvelle prise en main que le Directeur peut
@@ -43,11 +43,12 @@ Dernière écriture : 26/12/2026 par la session cloud du tour 0 · poussé sur `
 5. Recherche tour 2 : 7 lanes (4 rendues : 565 preuves), contre-vérification V2 (H à L).
 6. Corrections v1.1 des maquettes (incohérences entre écrans).
 
-## Décisions en attente (une seule fournée, posée à Reda)
-1. Remplacer les cinq mécanismes d'accueil existants par un seul, ou ajouter à côté.
-2. Fiche d'exemple pour s'exercer, ou apprentissage sur de vraies fiches avec le référent.
-3. « Prêt » validé par le Directeur, ou automatique.
-4. Courtes vidéos pour le Technicien, ou texte et image seulement au départ.
+## Décisions de Reda (26/12/2026, recopiées dans `docs/claude-memory/prise-en-main-decisions-l5.md`)
+1. Les cinq mécanismes existants sont remplacés par la seule « Prise en main ».
+2. Fiche d'exemple d'abord pour le commercial.
+3. Le référent valide « Prêt » (le Directeur garde « Valider moi-même »).
+4. Texte et image d'abord ; emplacement vidéo caché tant qu'il est vide.
+Maquette v1.2 : `maquettes/CORRECTIONS-v1.2.md`.
 
 ## Restes connus
 - Aucune voix marocaine ou arabophone solide au tour 1 (lane dédiée au tour 2).
