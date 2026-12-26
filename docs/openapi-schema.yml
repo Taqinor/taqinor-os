@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5467, operations: 8347, components: 4212}
+counts: {paths: 5469, operations: 8353, components: 4214}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -1035,6 +1035,9 @@ operations:
 - post /api/django/crm/experiences-cadence/ -> django_crm_experiences_cadence_create
 - get /api/django/crm/experiences-cadence/{id}/ -> django_crm_experiences_cadence_retrieve
 - patch /api/django/crm/experiences-cadence/{id}/ -> django_crm_experiences_cadence_partial_update
+- delete /api/django/crm/fiche-exemple/ -> django_crm_fiche_exemple_destroy
+- get /api/django/crm/fiche-exemple/ -> django_crm_fiche_exemple_retrieve
+- post /api/django/crm/fiche-exemple/ -> django_crm_fiche_exemple_create
 - get /api/django/crm/forecast-entries/ -> django_crm_forecast_entries_list
 - post /api/django/crm/forecast-entries/ -> django_crm_forecast_entries_create
 - delete /api/django/crm/forecast-entries/{id}/ -> django_crm_forecast_entries_destroy
@@ -5256,6 +5259,9 @@ operations:
 - post /api/v1/crm/experiences-cadence/ -> v1_crm_experiences_cadence_create
 - get /api/v1/crm/experiences-cadence/{id}/ -> v1_crm_experiences_cadence_retrieve
 - patch /api/v1/crm/experiences-cadence/{id}/ -> v1_crm_experiences_cadence_partial_update
+- delete /api/v1/crm/fiche-exemple/ -> v1_crm_fiche_exemple_destroy
+- get /api/v1/crm/fiche-exemple/ -> v1_crm_fiche_exemple_retrieve
+- post /api/v1/crm/fiche-exemple/ -> v1_crm_fiche_exemple_create
 - get /api/v1/crm/forecast-entries/ -> v1_crm_forecast_entries_list
 - post /api/v1/crm/forecast-entries/ -> v1_crm_forecast_entries_create
 - delete /api/v1/crm/forecast-entries/{id}/ -> v1_crm_forecast_entries_destroy
@@ -10951,6 +10957,8 @@ components:
 - CrmDispatchReglagesReponse
 - CrmEquipeStatistiques
 - CrmEquipesStatistiques
+- CrmFicheExemple
+- CrmFicheExempleDetail
 - CrmInitialiserRelanceRequestCadenceEnum
 - CrmInitialiserRelanceRequestRequest
 - CrmJournalRelance
