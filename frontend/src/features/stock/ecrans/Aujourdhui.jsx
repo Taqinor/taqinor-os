@@ -18,21 +18,34 @@ export default function Aujourdhui() {
   const auj = new Date(instant).toLocaleDateString('en-CA', { timeZone: 'Africa/Casablanca' })
   // Une section interdite se dit dans la carte de gauche : la carte reste tant qu'il y a quelque chose à dire.
   const gauche = ['en_retard', 'livraisons', 'a_charger', 'a_rendre'].some((k) => donnees[k]) || interdits(donnees).length > 0
-  const droite = Boolean(donnees.a_commander || donnees.a_verifier || donnees.comptages || donnees.demandes?.length || donnees.comptage_initial?.fini === false)
+  const pannes = donnees.sections_en_erreur ?? []
+  // « À commander » en panne se dit dans sa carte ; le bandeau parle des autres pannes.
+  const commanderEnPanne = !donnees.a_commander && pannes.includes('a_commander') && donnees.comptage_initial?.fini !== false
+  const droite = Boolean(commanderEnPanne || donnees.a_commander || donnees.a_verifier || donnees.comptages || donnees.demandes?.length || donnees.comptage_initial?.fini === false)
   // Tout est interdit : cet écran n'a rien à montrer, on ouvre Produits.
   const rien = ['en_retard', 'livraisons', 'a_charger', 'a_rendre', 'a_commander', 'a_verifier', 'comptages'].every((k) => !donnees[k])
-  if (rien && !droite && !donnees.sections_en_erreur?.length) return <Navigate replace to="/stock" />
+  if (rien && !droite && !pannes.length) return <Navigate replace to="/stock" />
   return (
     <div className="aj" data-colonnes={gauche ? 2 : 1}>
       <SousTitre>{majuscule(jourComplet(instant))} · {chiffresDe(instant)}</SousTitre>
-      {erreur || donnees.sections_en_erreur?.length ? (
+      {erreur || pannes.some((s) => !commanderEnPanne || s !== 'a_commander') ? (
         <div className="aj-alerte" role="alert">
           <span>{erreur ? `La lecture a échoué. Ce sont les ${chiffresDe(instant)}.` : "Une partie n'a pas pu être lue."}</span>
           <button type="button" className="st-bouton st-bouton--contour aj-bouton" onClick={relire}>Réessayer</button>
         </div>
       ) : null}
       {gauche ? <Urgences donnees={donnees} auj={auj} /> : null}
-      {droite || gauche ? <div className="aj-droite"><Commander donnees={donnees} /><AVerifier donnees={donnees} /></div> : null}
+      {droite || gauche ? (
+        <div className="aj-droite">
+          {commanderEnPanne ? (
+            <section className="st-carte aj-commander" aria-labelledby="aj-commander">
+              <header><h2 id="aj-commander">À commander</h2></header>
+              <EtatLecture erreur="À commander n'a pas pu se charger." relire={relire} />
+            </section>
+          ) : <Commander donnees={donnees} />}
+          <AVerifier donnees={donnees} />
+        </div>
+      ) : null}
     </div>
   )
 }

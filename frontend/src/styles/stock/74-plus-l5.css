@@ -17,6 +17,12 @@
 .stock-l5 .st-plus__cherchez .st-plus__tete { padding: 0; }
 .stock-l5 .st-plus__cherchez li { min-height: 48px; box-sizing: border-box; display: flex; align-items: center; border-top: 1px solid var(--st-filet); font-size: 14px; line-height: 18px; }
 .stock-l5 .st-plus__loupe { width: 28px; display: flex; justify-content: center; color: var(--st-or-fonce); }
+.stock-l5 .st-plus__continuer { width: 100%; box-sizing: border-box; min-height: 44px; justify-content: center; margin-bottom: 10px; }
+@media (min-width: 1240px) {
+  .stock-l5 .st-plus__colonne:empty { display: none; }
+  .stock-l5 .st-plus__colonne { max-width: calc((100% - 48px) / 4); }
+}
+.stock-l5 .st-plus__autres { margin: 0; padding: 0 4px; font-size: 14px; line-height: 20px; color: var(--st-texte-2); }
 @media (hover: hover) { .stock-l5 .st-plus__ligne:hover { background: var(--st-surface-2); border-radius: 8px; } }
 @media (min-width: 768px) and (max-width: 1239px) {
   .stock-l5 .st-plus { flex-wrap: wrap; }
