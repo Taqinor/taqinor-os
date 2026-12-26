@@ -18,6 +18,7 @@ from ..exemple_devis import est_reference_exemple
 from ..models import Devis
 from ..domain.envoi import exiger_contact_permis
 from ..domain.modifiabilite import ENVOYER
+from apps.roles.permissions import DroitDeLaGrille
 from authentication.permissions import IsAnyRole, IsResponsableOrAdmin
 from ..utils.client_links import chemin_proposition, url_proposition
 from ..utils.corps import valider_corps
@@ -616,7 +617,7 @@ class DevisEnvoiActionsMixin:
 
     @extend_schema(request=None, responses=D.EnvoiExempleResponse)
     @action(detail=True, methods=['post'], url_path='envoyer-exemple',
-            permission_classes=[IsResponsableOrAdmin])
+            permission_classes=[IsResponsableOrAdmin, DroitDeLaGrille('ventes_creer')])
     def envoyer_exemple(self, request, pk=None):
         """L'envoi À BLANC du devis de sa fiche d'exemple : rien ne part."""
         from ..services import envoyer_a_blanc
