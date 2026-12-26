@@ -679,3 +679,42 @@ class TestLeRegistreSuitLeNumero(TestCase):
         frise = auth(self.magasin).get('/api/django/stock/series/frise/', {'numero': self.INCONNU}).json()
         self.assertEqual((frise['appareil']['etat'], frise['appareil']['chantier']['nom']), ('sorti', 'Villa Tazi'))
         self.assertEqual(frise['appareil']['frise'][-1]['etape'], 'sorti')
+
+    def test_pose_ailleurs_ou_reparti_chez_le_fournisseur_est_refuse(self):
+        ailleurs = Installation.objects.create(
+            company=self.company, reference='CHT-SERIE-3', client=self.chantier.client)
+        self.chantier, ici = ailleurs, self.chantier
+        self.poser()                     # posé sur CHT-SERIE-3
+        self.chantier = ici
+        self.autre.statut = 'retourne'
+        self.autre.save()
+        gestes = (('charger', {'destination': self.van.pk}), ('sortir', {'source': self.depot.pk}),
+                  ('rendre', {'source': self.van.pk, 'destination': self.depot.pk}))
+        self.charger_sans_numero()
+        for numero, attendu in ((self.NUMERO, 'CHT-SERIE-3'), ('HW6K-AUTRE', 'fournisseur')):
+            avant = self.rangee(numero)
+            for nom, corps in gestes:
+                with self.subTest(nom=nom, numero=numero):
+                    reponse = self.envoyer(nom, numero, **corps)
+                    self.assertEqual(reponse.status_code, 409, reponse.content)
+                    self.assertIn(attendu, reponse.json()['detail'])
+                    self.assertIn(numero, reponse.json()['detail'])
+                    self.assertEqual(self.rangee(numero), avant)
+
+    def test_un_numero_releve_ailleurs_sans_etre_au_registre_est_refuse(self):
+        ailleurs = Installation.objects.create(
+            company=self.company, reference='CHT-SERIE-4', client=self.chantier.client)
+        self.chantier, ici = ailleurs, self.chantier
+        self.NUMERO = self.INCONNU
+        self.poser()
+        self.chantier = ici
+        reponse = self.envoyer('charger', destination=self.van.pk)
+        self.assertEqual(reponse.status_code, 409, reponse.content)
+        self.assertIn('CHT-SERIE-4', reponse.json()['detail'])
+        self.assertEqual(self.rangee(), [])
+
+    def charger_sans_numero(self):
+        reponse = auth(self.magasin).post('/api/django/stock/gestes/charger/', {
+            'installation': self.chantier.pk, 'destination': self.van.pk,
+            'lignes': [{'produit': self.onduleur.pk, 'quantite': 2}]}, format='json')
+        self.assertEqual(reponse.status_code, 201, reponse.content)

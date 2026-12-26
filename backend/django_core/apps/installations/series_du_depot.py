@@ -2,13 +2,17 @@
 
 Un seul écrivain : le chargement, la remise au dépôt, la pose relevée sur
 place, la sortie et le retour au fournisseur passent tous par ici. Un numéro
-que le registre ne connaît pas n'y est jamais créé.
+cité à un chargement, une remise ou une sortie, et inconnu du registre, y entre.
 """
 from django.db.models.signals import post_delete, post_save, pre_save
 from django.dispatch import receiver
 from django.utils import timezone
 
+from apps.sav.selectors_numeros import equipements_du_numero
+from core.conflit_etat import ConflitEtat
+
 from .models_serie_entrepot import SerieEntrepot
+from .selectors_series_relevees import releves_du_numero
 
 Statut = SerieEntrepot.Statut
 
@@ -55,6 +59,33 @@ def reserver(serie, installation=None):
     serie.statut = Statut.RESERVE
     serie.save(update_fields=['statut', 'installation', 'date_modification'])
     return serie
+
+
+def exiger_disponibles(company_id, produit_id, numeros, installation_id, retour=False):
+    """409 : reparti chez le fournisseur, ou posé sur un autre chantier. Un retour
+    qui ne nomme aucun chantier reprend le matériel posé, sans refus."""
+    for numero in numeros or []:
+        entree = _series(company_id, produit_id, [numero]).select_related('installation').first()
+        if entree is not None and entree.statut == Statut.RETOURNE:
+            raise ConflitEtat(f'Le numéro {numero} est reparti chez le fournisseur.')
+        if retour and installation_id is None:
+            continue
+        chantier = _pose_sur(company_id, produit_id, numero, entree)
+        if chantier is not None and chantier.pk != installation_id:
+            raise ConflitEtat(f'Le numéro {numero} est déjà posé sur le chantier {chantier.reference}.')
+
+
+def _pose_sur(company_id, produit_id, numero, entree):
+    """Le registre fait foi ; un numéro qu'il ignore se cherche dans les relevés et le parc."""
+    if entree is not None:
+        return entree.installation if entree.statut == Statut.POSE else None
+    for releve in releves_du_numero(company_id, numero):
+        if (releve.produit_id, releve.numero_serie) == (produit_id, numero):
+            return releve.intervention.installation
+    for equipement in equipements_du_numero(company_id, numero):
+        if (equipement.produit_id, equipement.numero_serie) == (produit_id, numero) and equipement.installation_id:
+            return equipement.installation
+    return None
 
 
 def promesses(company_id, produit_id, numeros):

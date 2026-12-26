@@ -181,8 +181,13 @@ def ecrire_geste(*, company, user, type, source, destination, lignes, demandes, 
         company=company, reference=reference, type=type, source=source, destination=destination,
         created_by=user, **champs))
     produits = {p.pk: p for p in demandes}
+    installation = champs.get('installation')
     for ligne in lignes:
         produit = produits[ligne['produit']]
+        if type != GesteStock.Type.ANNULATION:
+            series_du_depot.exiger_disponibles(
+                company.pk, produit.pk, ligne.get('numeros_serie'), installation and installation.pk,
+                retour=type == GesteStock.Type.RETOUR)
         transfert = _deplacer(geste, produit, ligne['quantite'], ligne.get('parti'))
         soldes = soldes_par_lieu(produit)
         promis = series_du_depot.promesses(company.pk, produit.pk, ligne.get('numeros_serie'))

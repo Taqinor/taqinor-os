@@ -278,13 +278,14 @@ def sortir_du_magasin(*, company, user, source, installation, lignes, note, acce
     for produit, quantite in demandes.items():
         sortie = SortieDuMagasin(produit, quantite, {
             'emplacement_source': source, 'installation': installation, 'accepter_depassement': True})
+        numeros = [n for li in lignes if li['produit'] == produit.pk for n in li.get('numeros_serie') or []]
+        series_du_depot.exiger_disponibles(company.pk, produit.pk, numeros, installation and installation.pk)
         avant = produit.quantite_stock
         mouvement = record_stock_movement(
             company=company, produit=produit, type_mouvement=mouvement_type_sortie(), quantite=quantite,
             quantite_avant=avant, quantite_apres=avant - quantite, reference=reference,
             note=note_sortie_sans_lot(company, produit, note), created_by=user, emplacement_source=source)
         sortie.terminer(mouvement)
-        numeros = [n for li in lignes if li['produit'] == produit.pk for n in li.get('numeros_serie') or []]
         if numeros:
             series_du_depot.sortir_du_depot(
                 company.pk, produit.pk, numeros, installation and installation.pk, source.pk, user.pk)
