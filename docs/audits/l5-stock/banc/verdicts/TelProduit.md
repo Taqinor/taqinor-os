@@ -44,3 +44,46 @@ Les clés sont décidées dans `BRIEF-LANES.md` (c24fe24bb4, branche `claude/l5-
 Aucun prix à l'écran, aucun chiffre d'exemple dans le code, aucune écriture (ni `useEnvois` ni 409 en jeu). `/stock/rendre`, `/stock/charger`, `/stock/numero`, `/stock/chercher` sont routés.
 ## Non vérifié
 Vrai serveur, vrai téléphone, vraie caméra, thème sombre, rôle omar, contenu des écrans ouverts par les boutons.
+
+---
+# Relecture 2 (œil neuf, sur a2359b4da6)
+
+**Verdict : FIDÈLE.** Le seul écart de contenu est « de Casablanca », non servi. Restent deux défauts de code, A et B ci-dessous, hors de l'état dessiné.
+Capture refaite : identique à celle déposée ; `deborde`, `petits`, `basses`, `erreurs`, `nonServies` vides, `dores` 1. Test de l'écran : 15 sur 15 verts.
+
+## Planche contre réel (390 × 844)
+36 textes, 20 boîtes et 15 icônes de la planche comparés à l'écran : position, taille, police, graisse, couleur, rayon.
+- Boîtes : 20 sur 20 à 3 px près au plus, mêmes fond, rayon et bordure. Icônes : 15 sur 15 à 2 px près.
+- Textes : tous à 1,3 px près au plus. Les trois écarts du verdict 1 (police de « disponible », hauteur du « 1 », nom court) sont corrigés.
+- « Où » et « Promis à » : sans l'approche de -0,01em, 1,3 px de large au plus ; sous le seuil.
+- Reste : « Dépôt, allée B » au lieu de « Dépôt de Casablanca, allée B » (ville non servie).
+
+## Défauts du verdict 1, rejoués
+| N° | Rejoué | Constat | Verdict |
+|---|---|---|---|
+| 1 | Caméra simulée, `PRODUIT:2`, réponse `'produit'` | l'article s'ouvre ; 404 : recherche du code ; 500 : le refus est dit | ok |
+| 2 | `unite: 3` ; `unite: null` avec `unite_stock: 'm'` | « 1 disponible », « Sous le seuil de 3. » ; « 160 m », « 640 m » | ok |
+| 3 | Câble à 390 et 360 px ; 12 345,50 m à 360 px | aucun chevauchement, rien hors de la carte | ok |
+| 4 | 102 en stock + 46 réservés ; puis 260 sur deux pages | « Les 148 numéros », 148 liens ; « Les 260 numéros », 260 liens | ok |
+| 5 | Chantier du technicien en troisième | premier de la carte ; le doré porte son nom | ok |
+| 6 | `quantite_reservee: 1` | « L'autre est promis. » | ok |
+| 7 | 73 réponses, 50 servies | la fin de liste dite est vérifiée par le test de l'écran (« Encore 72 ») | ok |
+| 8 | Frappe à 40 et 120 ms depuis un article | en fin de texte, chaque lettre arrive ; au milieu du texte, non : défaut A | partiel |
+| 9 | Toutes les quantités et `stock_par_emplacement` à null | « à renseigner », pas de carte « Où », aucun zéro, rien ne déborde | ok |
+
+États difficiles du verdict 1 : nom long à 360 px (pastille entière), marge sous le champ vide, pannes de `lieux` et des numéros dites avec « Réessayer » : ok.
+
+## Défauts restants
+- **A. Corriger au milieu du texte brouille la recherche.** `Chercher.jsx`, champ « Article cherché » : sa valeur vient de l'adresse, mise à jour après coup ; après chaque frappe le curseur saute à la fin.
+  Rejoué en développement ET sur la version construite, à 120 ms : « onduleur huawei », curseur après « ond », taper X, Y, Z donne « ondXuleur huaweiYZ ». Deux effacements au milieu de « onduleurr huawei », à 300 ms, donnent « ondueurr huawe ».
+  Une frappe sans délai perd aussi des lettres (« onduleur » puis « huawei 6 » donne « onduleurhaw 6 »).
+  Correction : garder la frappe dans un état local (`useState`) et écrire l'adresse à partir de lui. Le test actuel (`fireEvent.change`) ne peut pas voir ce défaut.
+- **B. Scanner l'étiquette d'un numéro de série dit « Rien trouvé ».** `Chercher.jsx::lu` ne traite que `'produit'`. Pour `SERIE:<produit>:<numéro>` (étiquette de `labels.py`), `resolve` rend `'serie_entrepot'` et `numero_serie`.
+  Rejoué : « Rien trouvé pour « SERIE:2:HW6K-2611-0412 » », alors que le serveur l'a reconnu. Correction : ouvrir `/stock/numero?n=<numero_serie>`. Non signalé au verdict 1.
+
+## Compte omar (magasinier)
+Doré « Charger pour Villa Idrissi » vers `/stock/charger?chantier=41` (première pose, sans pastille « votre chantier ») ; « Rendre » vers `/stock/rendre` ; pas de « Votre camionnette » ; panneaux : dépôt 112, Hamza 12, Karim 24. Aucun prix.
+« Demander au bureau » : caché sans la clé et avec `false`, montré avec `true`. L'envoi en plusieurs appels sans clé, déjà connu, n'est pas rejugé.
+
+## Non vérifié
+Vrai serveur (`nom_court`, `rangement` et `demander_au_bureau` ne sont pas encore dans le code serveur de cette branche, seulement dans le brief et un échantillon), vrai téléphone, vraie caméra, thème sombre, écrans ouverts par les boutons.
