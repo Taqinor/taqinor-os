@@ -1,5 +1,6 @@
 import stockApi from '../../../../api/stockApi'
 import { todayLocalIso } from '../../../../lib/dateLocale'
+import { lireToutesLesPages } from '../../../../utils/fetchAllPages'
 import { makeOpId } from '../../../../lib/offlineOutbox'
 import { adresses } from '../../commun/api'
 import { enMots, lignesDuBrouillon, recusSelon, signature, signatureAutres, trierBrouillons } from './modele'
@@ -103,8 +104,8 @@ export async function bilanEnvoi(commande, { corps, lignes, connues }) {
   const envoyees = corps?.receptions ?? []
   const memes = (servies) => JSON.stringify((servies ?? []).map((x) => [x.ligne_commande, x.quantite]).sort((a, b) => a[0] - b[0]))
     === JSON.stringify(envoyees.map((x) => [x.ligne, x.quantite]).sort((a, b) => a[0] - b[0]))
-  const { data } = await stockApi.getReceptionsFournisseur({ bon_commande: commande })
-  const trouvee = (data?.results ?? data ?? []).find((r) => r.statut === 'confirme' && !connues.includes(r.id) && memes(r.lignes))
+  const toutes = await lireToutesLesPages((p) => stockApi.getReceptionsFournisseur({ bon_commande: commande, ...p }))
+  const trouvee = toutes.find((r) => r.statut === 'confirme' && !connues.includes(r.id) && memes(r.lignes))
   if (!trouvee) return null
   const trop = (await stockApi.getReceptionFournisseur(trouvee.id)).data.trop_recu ?? []
   const comptes = envoyees.map((e) => [lignes.find((l) => l.id === e.ligne), e.quantite]).filter(([l]) => l)
