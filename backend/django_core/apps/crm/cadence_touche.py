@@ -114,6 +114,23 @@ def reprendre_cadence_apres_reouverture(lead, user, *, origine=''):
     return etapes
 
 
+#: Le canal déclaré par l'écran voyage avec la touche (attribut TRANSITOIRE).
+_ATTRIBUT_CANAL_DECLARE = '_canal_declare'
+
+
+def declarer_canal(etape, data):
+    """D6 — l'issue saisie depuis le panneau d'appel est un APPEL, quel que
+    soit son résultat et le canal prévu. Seul l'appel se déclare : toute autre
+    valeur est ignorée."""
+    if data.get('canal_reel') == RelanceEtape.Canal.APPEL:
+        setattr(etape, _ATTRIBUT_CANAL_DECLARE, RelanceEtape.Canal.APPEL)
+
+
+def canal_fait(etape):
+    """Le canal réellement utilisé : celui déclaré, sinon celui prévu."""
+    return getattr(etape, _ATTRIBUT_CANAL_DECLARE, None) or etape.canal
+
+
 @_sous_verrou_du_lead(_lead_de_l_etape)
 def marquer_etape_relance(etape, user, statut, note='', outcome='',
                           body='', suite=True, canal_reel=None):
@@ -182,7 +199,8 @@ def marquer_etape_relance(etape, user, statut, note='', outcome='',
              else VERBE_TOUCHE_SAUTEE)
     # SUIVI E16 — le canal RÉEL, quand la touche n'a pas été faite par le
     # canal prévu (le préfixe RLC2, seul relu ailleurs, ne change pas).
-    canal_reel = (canal_reel or '').strip() or None
+    canal_reel = (canal_reel or '').strip() or getattr(
+        etape, _ATTRIBUT_CANAL_DECLARE, None)
     if canal_reel == etape.canal:
         canal_reel = None
     canal_affiche = (f'{RelanceEtape.Canal(canal_reel).label} au lieu de '

@@ -139,6 +139,36 @@ class GestesCrmTests(TestCase):
         return api.post(f'/api/django/crm/leads/{self.lead.pk}/{route}/',
                         corps, format='json').status_code
 
+    def clore(self, etape, corps):
+        api = APIClient()
+        api.force_authenticate(self.moi)
+        return api.post(f'/api/django/crm/relance-etapes/{etape.pk}/fait/',
+                        corps, format='json').status_code
+
+    def test_appel_note_depuis_une_touche_message(self):
+        # D6 — un appel noté EST le geste, quel que soit son résultat, même
+        # quand la touche prévoyait un message.
+        etape = self.etape(RelanceEtape.Canal.WHATSAPP)
+        self.assertEqual(self.clore(
+            etape, {'outcome': 'non_joint', 'canal_reel': 'appel'}), 200)
+        self.coche('noter_appel')
+
+    def test_reponse_du_client_au_telephone_est_un_appel_note(self):
+        etape = self.etape(RelanceEtape.Canal.WHATSAPP)
+        rappel = timezone.localdate() + datetime.timedelta(days=20)
+        self.assertEqual(self.clore(etape, {
+            'reponse': 'plus_tard', 'rappel_le': rappel.isoformat(),
+            'canal_reel': 'appel'}), 200)
+        self.coche('noter_appel')
+
+    def test_un_message_sans_appel_declare_ne_coche_pas_l_appel(self):
+        for ordre, corps in (
+                (1, {'outcome': 'non_joint'}),
+                (5, {'outcome': 'non_joint', 'canal_reel': 'email'})):
+            etape = self.etape(RelanceEtape.Canal.WHATSAPP, ordre=ordre)
+            self.assertEqual(self.clore(etape, corps), 200)
+        self.assertIsNone(self.lire('noter_appel'))
+
     def recu(self, signal):
         """Les arguments réels du signal, tels que l'abonné les reçoit."""
         recus = []

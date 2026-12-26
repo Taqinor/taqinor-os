@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import { CalendarClock } from 'lucide-react'
@@ -189,6 +189,9 @@ const APPAREIL_LABELS_MESURE = {
   inconnu: 'Inconnu',
 }
 
+// Un tableau qui défile de côté se rejoint et se fait défiler au clavier (axe).
+const defilable = (nom) => ({ tabIndex: 0, role: 'group', 'aria-label': `${nom}, tableau à faire défiler` })
+
 /** CAD100 — les deux tableaux produits par CAD87 (`mesure_cadence`), en
  *  LECTURE SEULE : taux de joint par (touche × canal × heure × jour de
  *  semaine) et signatures par nombre de touches consommées. Rien n'est
@@ -247,6 +250,7 @@ function MesureCadencePanel() {
             <p className="text-xs text-muted-foreground">—</p>
           ) : (
             <TableauLignes enveloppe="overflow-x-auto" className="w-full text-xs" data-testid="mesure-taux-joint"
+              enveloppeProps={defilable('Taux de joint')}
               tete={(
                 <thead>
                   <tr className="border-b border-border text-left text-muted-foreground">
@@ -392,6 +396,7 @@ function MesureParSegment({ lignes }) {
       <CardContent className="flex flex-col gap-2 pt-4">
         <h3 className="text-sm font-semibold">Par segment</h3>
         <TableauLignes enveloppe="overflow-x-auto" className="w-full text-xs"
+          enveloppeProps={defilable('Par segment')}
           tete={(
             <thead>
               <tr className="border-b border-border text-left text-muted-foreground">
@@ -582,8 +587,7 @@ export default function RelancesSuiviPage() {
   const currentUserId = useSelector((s) => s.auth.user?.id)
   const prenom = useSelector((s) => s.auth.user?.first_name)
   // PEM28 — `null` sans accord, ou fonction éteinte (aucune lecture) : l'écran reste alors exactement le même.
-  const priseEnMain = usePriseEnMain(useModuleActif('prise_en_main') ? undefined : null)
-  const lirePriseEnMain = useCallback(() => Promise.resolve(priseEnMain), [priseEnMain])
+  const priseEnMain = usePriseEnMain(useModuleActif('prise_en_main') ? undefined : null, 'ouvrir_file_du_jour')
   const [carteFermee, setCarteFermee] = useState(false)
   const carte = priseEnMain && !carteFermee && !priseEnMainFermee(currentUserId)
   const [onglet, setOnglet] = useState('aujourdhui')
@@ -863,7 +867,7 @@ export default function RelancesSuiviPage() {
       {carte && (
         <div className="mb-3 xl:absolute xl:bottom-0 xl:right-0 xl:top-0 xl:mb-0 xl:w-[400px]">
           <div className="xl:sticky xl:top-0 xl:h-[calc(100dvh-7rem)]">
-            <CartePriseEnMain prenom={prenom} lire={lirePriseEnMain}
+            <CartePriseEnMain prenom={prenom} donnees={priseEnMain}
               onFermer={() => { fermerPriseEnMain(currentUserId); setCarteFermee(true) }} />
           </div>
         </div>
@@ -879,7 +883,7 @@ export default function RelancesSuiviPage() {
       <Tabs value={onglet} onValueChange={setOnglet}>
         <TabsList>
           {ONGLETS.map((o) => (
-            <TabsTrigger key={o.value} value={o.value}>{o.label}</TabsTrigger>
+            <TabsTrigger key={o.value} value={o.value} aria-controls="suivi-liste">{o.label}</TabsTrigger>
           ))}
         </TabsList>
       </Tabs>
@@ -914,7 +918,8 @@ export default function RelancesSuiviPage() {
         <p role="status" className="mt-3 text-sm font-medium">Votre fiche d’exemple est retirée</p>
       )}
 
-      <Card className="mt-3" data-aide="geste-ouvrir-file-du-jour">
+      {/* `suivi-liste` = le panneau commun que désignent les onglets (axe). */}
+      <Card className="mt-3" data-aide="geste-ouvrir-file-du-jour" id="suivi-liste" role="tabpanel" aria-label="Touches de la période">
         <CardContent className="pt-4">
           {/* SUIVI-RELOAD — le serveur n'a pas répondu, mais les touches
               affichées restent : on le DIT au lieu de vider l'écran, et on

@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { isMobileMock } from '../../../test/mobileMocks'
 import { authUtilisateur7 } from '../../../test/utilisateur7Mock'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 
 const { crmApiMock, reportingApiMock, installationsApiMock } = vi.hoisted(() => ({
@@ -126,6 +126,14 @@ describe('CommercialHome (NTMOB4)', () => {
     expect(carte.textContent).toContain('Demander à Salma')
     expect(screen.getByRole('button', { name: /Cette semaine/ })).toHaveAttribute('aria-expanded', 'false')
     expect(screen.getByRole('link', { name: 'Ouvrir ma file du jour' })).toHaveAttribute('href', '/crm/relances')
+  })
+
+  it('accordé : une lecture au montage, pas de relecture sans cause', async () => {
+    lirePriseEnMain.mockResolvedValue(contrat.exemple)
+    renderPage()
+    await screen.findByRole('complementary', { name: 'Ma prise en main' })
+    await act(() => new Promise((r) => setTimeout(r, 100)))
+    expect(lirePriseEnMain).toHaveBeenCalledTimes(1)
   })
 
   it('accordé : jamais les deux aides ensemble', async () => {

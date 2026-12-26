@@ -7,7 +7,7 @@ import useEstTelephone from '../../../hooks/useEstTelephone'
 import { telHref, waHref } from '../../../lib/contactLinks'
 import {
   BOUTON, JETONS, OR, PANNEAU, TITRE, aFaire, chemin, dateDite, estTechnicien, heure, jour, prenomDe,
-  proposeAide, reglerAide, useMoi,
+  proposeAide, recouvrirEcran, reglerAide, useMoi,
 } from './commun'
 import { signalerOuverture } from './priseEnMainApi'
 
@@ -87,6 +87,7 @@ function AideTelephone({ donnees, ecran, onFermer, croix }) {
   const [tout, setTout] = useState(false)
   const [revu, setRevu] = useState(null)
   const [propose, setPropose] = useState(proposeAide)
+  useEffect(() => { recouvrirEcran(true); return () => recouvrirEcran(false) }, [])
   const garde = (g) => sansAccent(g.titre).includes(sansAccent(cherche.trim()))
   const tous = donnees.paliers.flatMap((p) => p.gestes)
   const ici = tous.filter((g) => surCetEcran(g, ecran) && aFaire(g) && garde(g))

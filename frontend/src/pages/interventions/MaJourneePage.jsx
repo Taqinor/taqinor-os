@@ -1119,7 +1119,7 @@ export default function MaJourneePage() {
   const manqueDit = manqueInfo ?? direDemande(courant?.demande_materiel)
   // PEM29 — sous le chantier en cours (TelJournee) ; sans chantier, sous l'en-tête.
   const priseEnMain = aideAllumee && !priseEnMainFermee(compte) && (
-    <CartePriseEnMain variante="journee" prenom={prenom} lire={lirePriseEnMain}
+    <CartePriseEnMain variante="journee" prenom={prenom} lire={lirePriseEnMain} ecran="ouvrir_ma_journee"
       onFermer={() => fermerPriseEnMain(compte)} className="shrink-0" />)
   const besoin = courant && (manqueDit ? (
     <div className="ch-journee__manque-rang">

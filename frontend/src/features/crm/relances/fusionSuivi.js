@@ -40,8 +40,10 @@ export function comparerLignes(a, b) {
 
 /** Les compteurs de `resume` auxquels une ligne appartient. « En retard » est
  *  un SOUS-ENSEMBLE de « à faire » (contrat), jamais un cinquième statut :
- *  une touche ouverte et échue compte dans les deux. */
+ *  une touche ouverte et échue compte dans les deux. La fiche d'exemple
+ *  (`exemple`, PEM21) n'appartient à aucun : le serveur ne la compte pas. */
 function seauxResume(etape, today) {
+  if (etape.exemple) return []
   const seaux = [etape.statut]
   if (estEnRetard(etape, today)) seaux.push('en_retard')
   return seaux
@@ -84,5 +86,6 @@ export function fusionnerLignes(donnees, idsRemplaces, servies, bornes, today) {
     }))
   bouger(donnees.results.filter((e) => remplacee(e) && dansFenetre(e)), -1)
   bouger(ajoutees, 1)
-  return { ...donnees, count: results.length, resume, results }
+  const count = results.filter((e) => !e.exemple).length
+  return { ...donnees, count, resume, results }
 }
