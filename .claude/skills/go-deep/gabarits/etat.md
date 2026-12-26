@@ -11,7 +11,7 @@ Ce fichier vit POUSSÉ : un worktree sans activité git depuis 7 jours est suppr
   bascules : <aucune | date — raison>
 - Contrat de sortie : `<chemin>` (critères K1-K<n>) ; registre : `<chemin>/registre/`
 - Coût annoncé : k = <k> tours (dernier compris) × c = <c> points + réserve finale 10 ; quota au départ <u> % (lu par
-  `mcp__ccd_session_mgmt__get_usage`, « Weekly · all models » | donné par Reda le <date>) ; L5 : « coût non mesuré »
+  `mcp__ccd_session_mgmt__get_usage`, « Weekly · all models » | donné par Reda le <date>) ; L5 : ligne de coût de `L5.md` §9
 - Poste mesuré au tour 0 : <cœurs, mémoire libre, disque libre, autres piles> → <n> agents à navigateur au plus
 - Contrôle de l'instrument : « instrument sur » le <date heure> (sortie collée en annexe)
 
