@@ -187,7 +187,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
     # `equipe`, sinon chaque intervention tirait ses propres requêtes.
     queryset = Intervention.objects.select_related(
         'installation', 'installation__client', 'installation__devis',
-        'technicien', 'camionnette').prefetch_related(
+        'installation__lead', 'technicien', 'camionnette').prefetch_related(
             *dispatch_prefetches()).all()
     serializer_class = InterventionSerializer
     filter_backends = [filters.OrderingFilter]
@@ -2348,7 +2348,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         # intervention sur l'écran de dispatch le plus consulté.
         qs = qs.select_related(
             'technicien', 'installation', 'installation__client',
-            'camionnette',
+            'installation__lead', 'camionnette',
         ).order_by('date_prevue', 'id')  # prefetch_related(dispatch) déjà posé par get_queryset
         # Regrouper par technicien
         from collections import defaultdict
