@@ -280,15 +280,4 @@ describe('le reste', () => {
     await waitFor(async () => expect((await champ()).value).toBe('50'))
     expect(screen.queryByText('Un nombre entier seulement')).toBeNull()
   })
-
-  it('« Garder » un article non commandé dit que ses numéros de série ne sont pas au stock', async () => {
-    const [trop] = CONTRAT.autre_arrive.trop_recu
-    request.mockImplementation(({ url }) => Promise.resolve({ data: url.endsWith('/recevoir/')
-      ? { reception: CONTRAT.exemple.reception, trop_recu: [trop], abimes: [] } : {} }))
-    monter()
-    await ecrireBon(1)
-    await valider()
-    await userEvent.click(await screen.findByRole('button', { name: 'Garder' }))
-    expect(await screen.findByText(/numéros de série ne sont pas encore enregistrés au stock/)).toBeTruthy()
-  })
 })

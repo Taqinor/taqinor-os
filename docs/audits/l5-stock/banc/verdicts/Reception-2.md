@@ -140,3 +140,29 @@ Simulateur mis à la forme de `contract_samples/reception_abimes.json`. Les 400 
 `Reception.test.jsx` et `Reception.relecture3.test.jsx` : 29 sur 29.
 
 À dire : « Garder » fait entrer l'article en stock (`trop_recu.py::_entrer`) et ses numéros de série ne sont pas enregistrés ; l'écran dit seulement « Noté : à garder. ».
+
+## Relecture 5 (b3930ec6fc, contrat 3100c7d2d2)
+
+Vrai navigateur, serveur simulé d'après le code du lot 2. Bureau et téléphone, sauf mention contraire.
+
+**Planche : FIDÈLE**, inchangée.
+
+| Point | Verdict | Preuve |
+|---|---|---|
+| 1. Deux « Garder » hors ligne | ok | 30 puis 31 : un POST, un brouillon à 31, annulé à la validation |
+| 2. Collègue, à « Valider » | ok | `modifiee_le_lu` envoyé, 409 affiché, 50 gardé, « Relire » puis valider : ok |
+| 3. Hors ligne 71 puis 72 | ok | un PATCH à 72 au retour ; rouvert : 72 |
+| 4. Article non commandé seul | ok | « Valider » et « Garder » éteints, phrase claire |
+| 5. Article déjà commandé | ok | « Déjà sur la commande », non touchable |
+| 6. « 1.5 » puis « Relire » | ok | champ à 50, bouton à 50 |
+| 7. Réponse perdue, autre nombre | ok | relu puis PATCH à 69 ; création perdue puis 69 : un seul brouillon |
+| Garder hors ligne, fermer, rouvrir | ok | un seul brouillon, article en plus et numéros compris ; troisième ouverture : rien de plus |
+| Garder puis valider hors ligne | ok | une réception de 71, brouillon d'avant annulé, rien sur l'appareil |
+| Valider hors ligne après un PATCH à réponse perdue | partiel | rien n'entre en double, mais sept gestes : refus « modifiée par Omar » (lui-même), « Réessayer » échoue toujours, « Abandonner » et confirmer, « Valider » de nouveau refusé, « Relire » remplace 69 par 71, retaper 69, « Valider ». Cause : après « Abandonner », `useReception.js` ne relit pas la commande |
+| Valider hors ligne après une création à réponse perdue | partiel | la réception passe, le brouillon reste ouvert ; l'écran dit « Ne le validez pas » et propose « Annuler le brouillon » |
+| Brouillon créé ailleurs | ok | refus avec REC-077 ; « Relire » le reprend à 40, puis garder et valider sur lui : ok. Les nombres tapés sont à refaire, le bouton le dit |
+| Déconnexion | ok | essayée au bureau avec le vrai `logoutUser` : la saisie gardée est effacée |
+| Aucun prix dans le navigateur | ok | essayé au téléphone, prix ajoutés à toutes les réponses du stock : aucun dans localStorage, sessionStorage ni IndexedDB, après garder et après valider hors ligne |
+| Phrase après « Garder » (article non commandé) | non-fait | « Ses numéros de série ne sont pas encore enregistrés au stock. » s'affiche aussi pour un crochet, qui n'en a pas (`AutreChose.jsx::DECIDE`) |
+
+Tests ciblés : 44 sur 44.

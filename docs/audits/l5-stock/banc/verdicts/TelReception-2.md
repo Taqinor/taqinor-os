@@ -82,3 +82,11 @@ Non couvert : vrai téléphone, vrai appareil photo, serveur réel.
 360x740 : rien ne déborde, avec l'article non commandé et la recherche ouverte.
 
 Non couvert : vrai téléphone, vrai serveur.
+
+## Relecture 5 (b3930ec6fc, contrat 3100c7d2d2)
+
+**Planche : FIDÈLE**, inchangée. Les sept points sont ok au téléphone, ainsi que garder, fermer, rouvrir (un seul brouillon), garder puis valider hors ligne, et la reprise d'un brouillon créé ailleurs. « Garder » hors ligne garde maintenant la saisie sur l'appareil.
+
+Partiel : valider hors ligne après une réponse perdue. Mêmes gestes, mêmes phrases et même cause que dans `Reception-2.md`. Non-fait : la phrase sur les numéros de série après « Garder ».
+
+Non couvert : vrai téléphone, vrai serveur, ouverture de l'application installée sans réseau.

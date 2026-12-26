@@ -15,6 +15,7 @@ import {
 import { envoyerPhotos, preparerPhotos } from './photos'
 import { bilanEnvoi, contenu, relu, retrouver } from './serveur'
 import useGarder, { sansReseau } from './useGarder'
+import useApresFile, { retenirEnvois } from './useApresFile'
 import { lireLocal, nomLocal, oublierLocal } from './local'
 import { toastError } from '../../../../lib/toast'
 
@@ -116,6 +117,11 @@ export default function useReception({ telephone = false } = {}) {
     }
   }, [attente, refus, etat.encours, etat.fait, relire, commande, donnees])
 
+  const orphelin = useApresFile({
+    nom, commande, moi, donnees, relire, refus, attente, etat, setEtat, setSaisie, setBl, setEnPlus, setEssai,
+  })
+  const ouvert = (r) => !jetes.includes(r.id) && r.id !== orphelin?.id
+
   const lignes = donnees?.lignes ?? []
   const changer = (l, valeurs) => setSaisie((s) => ({ ...s, [l.id]: { ...saisieDe(s, l), ...valeurs } }))
   const refusee = refusees[0]?.split(':')
@@ -187,6 +193,7 @@ export default function useReception({ telephone = false } = {}) {
     oublierLocal(nom)
     setAttend(null)
     if (r.etat === 'garde') {
+      retenirEnvois(nom, local?.envois)
       setCleRecevoir(makeOpId())
       return { gardee: true, avis: nombrePhotos() ? `Les photos ne se gardent pas sans réseau : gardez-les ${ici}.` : null }
     }
@@ -249,7 +256,8 @@ export default function useReception({ telephone = false } = {}) {
 
   return {
     commande, droit, lecture, bc: donnees?.bc, lignes, livraisons: donnees?.livraisons, tronque: donnees?.tronque,
-    perimes: (donnees?.perimes ?? []).filter((r) => !jetes.includes(r.id)), autres: (donnees?.autres ?? []).filter((r) => !jetes.includes(r.id)), brouillon, jeter,
+    perimes: (donnees?.perimes ?? []).filter(ouvert), autres: (donnees?.autres ?? []).filter(ouvert), brouillon, jeter,
+    orphelin: orphelin && !jetes.includes(orphelin.id) ? orphelin : null,
     photosOubliees: lignes.filter((l) => !nombre(saisieDe(saisie, l).abime) && saisieDe(saisie, l).photos.length + photosServies(brouillon, l).length > 0).map(nomCourt), saisie, bl, setBl, changer, setSaisie, photosBon, setPhotosBon,
     photosSaisies: nombrePhotos(), series: lignes.map((l) => [l, parseSeries(saisieDe(saisie, l).series).length]),
     attente: etat.encours ? null : attente, refus: etat.encours ? null : refus,

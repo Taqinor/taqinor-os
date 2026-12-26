@@ -50,12 +50,18 @@ const TropRecu = ({ trop, annule = false }) => trop.map((t, i) => (t.attendu ===
   : <p key={i}>{`${t.nom} : ${t.en_trop} en trop, non ajouté au stock.`}</p>))
 
 /** La réception gardée hors ligne est partie : ce que le serveur en dit, quand on l'a retrouvée. */
-function Partie({ partie }) {
+function Partie({ reception }) {
+  const { partie, orphelin, encours, jeter } = reception
   if (!partie) return null
   return (
     <div className="rec-alerte" role="status">
       <p>{`La réception gardée est partie${partie.recus ? ` : ${partie.recus} en stock` : ''}. Voici ce qui reste.`}</p>
       {partie.trop && <TropRecu trop={partie.trop} />}
+      {orphelin && (
+        <p>{`Votre brouillon ${orphelin.reference} est resté ouvert. Ne le validez pas. `}
+          <button type="button" className="st-bouton st-bouton--lien" disabled={encours} onClick={() => jeter(orphelin)}>Annuler le brouillon</button>
+        </p>
+      )}
     </div>
   )
 }
@@ -103,7 +109,7 @@ export function Bloque({ reception }) {
   if (!bc) return <EtatLecture chargement={lecture.chargement} erreur={lecture.erreur} relire={lecture.relire} />
   return (
     <>
-      <Partie partie={reception.partie} />
+      <Partie reception={reception} />
       <p className="st-etat">{motifBloquant(reception)} <Link className="st-bouton st-bouton--contour" to="/stock/recevoir">Livraisons attendues</Link></p>
     </>
   )
@@ -159,11 +165,11 @@ function ABrouillon({ reception, brouillons, texte }) {
 }
 
 export function Messages({ reception }) {
-  const { erreur, erreurSaisie, garde, partie, perimes, autres, avis, photosOubliees, conflit, relireTout } = reception
+  const { erreur, erreurSaisie, garde, perimes, autres, avis, photosOubliees, conflit, relireTout } = reception
   const noms = (liste) => liste.map((p) => p.reference).join(', ')
   return (
     <>
-      <Partie partie={partie} />
+      <Partie reception={reception} />
       <ABrouillon reception={reception} brouillons={perimes}
         texte={`${noms(perimes)} : brouillon antérieur à la dernière réception, non repris. Ne le validez pas.`} />
       <ABrouillon reception={reception} brouillons={autres} texte={`Autre brouillon sur cette commande : ${noms(autres)}.`} />

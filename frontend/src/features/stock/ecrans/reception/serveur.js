@@ -29,7 +29,7 @@ export const passager = (err) => {
 const refus = (detail) => Object.assign(new Error(detail), { response: { status: 409, data: { detail } }, relire: true })
 
 /* Notre propre écriture, restée sans réponse : même auteur, et un contenu que cet appareil a envoyé. */
-const aNous = (f, local, moi) => f.statut === 'brouillon' && Boolean(moi) && f.created_by_username === moi
+export const aNous = (f, local, moi) => f.statut === 'brouillon' && Boolean(moi) && f.created_by_username === moi
   && local.envois.includes(contenuServi(f))
 
 export const relu = async (id, local, moi) => {
