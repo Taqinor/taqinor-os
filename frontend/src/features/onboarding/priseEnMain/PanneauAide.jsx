@@ -101,6 +101,9 @@ export default function PanneauAide({ donnees, ecran, onFermer }) {
       </div>
       {ici.length ? liste(ici, courant, onFermer) : <p className="m-0 text-[13px] text-[color:var(--d)]">Aucun geste sur cet écran.</p>}
       <Link to="/prise-en-main/gestes" onClick={onFermer} className="inline-flex min-h-11 flex-none items-center self-start px-2.5 text-sm font-semibold text-[color:var(--info)] no-underline">Voir tous mes gestes</Link>
+      {(donnees.pret || donnees.paliers.some((p) => p.gestes.some((g) => g.etat === 'nouveau'))) && (
+        <Link to="/prise-en-main" onClick={onFermer} className="inline-flex min-h-11 flex-none items-center self-start px-2.5 text-sm font-semibold text-[color:var(--info)] no-underline">Voir ma prise en main</Link>
+      )}
       {donnees.referent && <Demander referent={donnees.referent} />}
     </aside>
   )

@@ -87,4 +87,15 @@ describe('AidePosee', () => {
     await userEvent.keyboard('{Escape}')
     expect(onFermer).toHaveBeenCalled()
   })
+
+  it('« Voir ma prise en main » : seulement validé ou avec un geste neuf', () => {
+    const monter = (donnees) => render(
+      <MemoryRouter><PanneauAide donnees={donnees} ecran="/crm/relances" onFermer={() => {}} /></MemoryRouter>,
+    )
+    const { unmount } = monter(moi.exemple)
+    expect(screen.queryByRole('link', { name: 'Voir ma prise en main' })).not.toBeInTheDocument()
+    unmount()
+    monter(moi.exemple_valide)
+    expect(screen.getByRole('link', { name: 'Voir ma prise en main' })).toHaveAttribute('href', '/prise-en-main')
+  })
 })
