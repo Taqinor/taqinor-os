@@ -16,6 +16,13 @@ def promis_a(company, produit, user=None):
     return promesses_du_produit(company, produit.pk, user=user)
 
 
+def mis_de_cote_par_article(company):
+    """``{produit_id: quantité}`` mise de côté : ce qu'aucun chantier ne peut
+    prendre (lu par les « disponible » des chantiers)."""
+    from .services_wms import quantite_en_quarantaine
+    return quantite_en_quarantaine(company)
+
+
 def alerte_coupee(produit):
     """Vrai si le Stock ne prévient jamais pour cet article : « Ne plus
     prévenir » sur sa fiche, ou prestation (rien à racheter)."""

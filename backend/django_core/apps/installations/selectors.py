@@ -429,8 +429,8 @@ def reservations_anterieures_map(installation):
     """AAPV70 — {produit_id: quantité} déjà promise par les réservations
     actives non consommées des AUTRES chantiers posées AVANT celle de ce
     chantier (ordre ``(date_creation, id)`` ; toutes si le chantier n'en a
-    pas pour ce produit), + les réservations d'assemblage actives. Le stock
-    sert d'abord ces réservations antérieures (contrat lu par AAPV15)."""
+    pas pour ce produit), + les réservations d'assemblage actives, + le mis
+    de côté. Le stock sert d'abord ces quantités (contrat lu par AAPV15)."""
     base = _active_reservations().filter(company=installation.company_id)
     propres = {pid: (dc, rid) for pid, dc, rid in base.filter(
         installation=installation).values_list('produit_id', 'date_creation', 'id')}
@@ -442,6 +442,9 @@ def reservations_anterieures_map(installation):
     for pid, qte in _active_reservations_assemblage().filter(
             company=installation.company_id).values_list('produit_id', 'quantite'):
         out[pid] = out.get(pid, 0) + (qte or 0)
+    from apps.stock.selectors_promis import mis_de_cote_par_article
+    for pid, qte in mis_de_cote_par_article(installation.company_id).items():
+        out[pid] = out.get(pid, 0) + qte
     return out
 
 
