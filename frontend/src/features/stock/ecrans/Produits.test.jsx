@@ -56,23 +56,23 @@ describe('Produits — bureau', () => {
     expect(screen.getByRole('button', { name: 'Exporter' })).toBeInTheDocument()
   })
 
-  it('dit l’ordre réel du serveur, par nom, tant qu’il ne sait pas trier par urgence', async () => {
+  it('demande le tri par urgence au serveur, et le dit en tête et au pied', async () => {
     monter()
     await screen.findByText('Villa Idrissi')
-    expect(screen.getByText('Triés : par nom')).toBeInTheDocument()
-    expect(screen.queryByText(/le plus urgent en haut/)).toBeNull()
-    expect(screen.getByRole('columnheader', { name: 'Article' })).toHaveAttribute('aria-sort', 'ascending')
-    expect(screen.queryByRole('button', { name: 'État' })).toBeNull()
-    expect(lectures.produits).toHaveBeenLastCalledWith({ page: 1, page_size: 50 })
+    expect(lectures.produits).toHaveBeenLastCalledWith({ ordering: 'urgence', page: 1, page_size: 50 })
+    expect(screen.getByText('Triés : le plus urgent en haut')).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'État' })).toHaveAttribute('aria-sort', 'descending')
     fireEvent.click(screen.getByRole('button', { name: 'Article' }))
-    await waitFor(() => expect(lectures.produits).toHaveBeenLastCalledWith({ ordering: '-nom', page: 1, page_size: 50 }))
+    await waitFor(() => expect(lectures.produits).toHaveBeenLastCalledWith({ ordering: 'nom', page: 1, page_size: 50 }))
+    fireEvent.click(await screen.findByRole('button', { name: 'État' }))
+    await waitFor(() => expect(lectures.produits).toHaveBeenLastCalledWith({ ordering: 'urgence', page: 1, page_size: 50 }))
   })
 
   it('une pastille filtre côté serveur, et « Commander » porte la quantité corrigée vers Achats', async () => {
     monter()
     fireEvent.click(await screen.findByRole('button', { name: /^À commander/ }))
     await screen.findByText('Villa Idrissi')
-    expect(lectures.produits).toHaveBeenLastCalledWith({ etat: 'a_commander', page: 1, page_size: 50 })
+    expect(lectures.produits).toHaveBeenLastCalledWith({ etat: 'a_commander', ordering: 'urgence', page: 1, page_size: 50 })
     expect(screen.getByRole('link', { name: 'Commander 5' })).toHaveAttribute('href', `/stock/achats?article=${ARTICLE.id}&quantite=5`)
     fireEvent.change(screen.getByRole('textbox', { name: 'Quantité à commander' }), { target: { value: '8' } })
     fireEvent.click(screen.getByRole('link', { name: 'Commander 8' }))
@@ -146,7 +146,7 @@ describe('Produits — bureau', () => {
     monter()
     fireEvent.click(await screen.findByRole('button', { name: /Tous les lieux/ }))
     fireEvent.click(screen.getByText(camion.nom))
-    await waitFor(() => expect(lectures.produits).toHaveBeenLastCalledWith({ emplacement: camion.id, page: 1, page_size: 50 }))
+    await waitFor(() => expect(lectures.produits).toHaveBeenLastCalledWith({ emplacement: camion.id, ordering: 'urgence', page: 1, page_size: 50 }))
   })
 
   it('ce qui est mis de côté entre dans le calcul', async () => {
@@ -162,7 +162,7 @@ describe('Produits — bureau', () => {
     fireEvent.scroll(screen.getByRole('table').firstChild)
     expect(await screen.findByRole('alert')).toHaveTextContent('La suite de la liste n’a pas répondu.'.replace('’', "'"))
     fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
-    await waitFor(() => expect(lectures.produits).toHaveBeenLastCalledWith({ page: 2, page_size: 50 }))
+    await waitFor(() => expect(lectures.produits).toHaveBeenLastCalledWith({ ordering: 'urgence', page: 2, page_size: 50 }))
   })
 
   it('« Commander la sélection » porte chaque article et sa quantité proposée', async () => {

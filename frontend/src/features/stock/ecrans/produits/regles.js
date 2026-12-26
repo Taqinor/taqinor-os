@@ -3,9 +3,9 @@ import { todayLocalIso } from '../../../../lib/dateLocale'
 
 /* Ce qu'un article dit à l'écran. Les quatre chiffres (en stock, promis, disponible, en route) sont ceux des clés
    servies ; rien n'est recalculé. Une clé absente donne `null` : la case reste vide. */
-/* Le serveur classe la liste par nom et ignore `ordering=urgence`. Passer à `true` quand
-   `apps/stock/views/produit.py` accepte ce tri et sert les articles les plus urgents en premier. */
-export const TRI_PAR_URGENCE = false
+/* Le serveur sait `ordering=urgence` (`views/promis.py`) : en retard, à commander, bas mais en route,
+   seuil à définir, bon ; à égalité le nom. */
+export const TRI_PAR_URGENCE = true
 
 export const nombre = (v) => (v === null || v === undefined || v === '' || Number.isNaN(Number(v)) ? null : Number(v))
 
