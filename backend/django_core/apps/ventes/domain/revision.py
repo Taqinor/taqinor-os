@@ -643,6 +643,7 @@ def factures_a_crediter(devis, montant):
     from decimal import Decimal
 
     from apps.ventes.domain.facturation_vente import _plan_credit_ecart
+    from core.money import quantize_mad
     version, paniers = _version_acceptee_modifiee(devis), []
     if version:
         precedent, lignes, _date = version
@@ -652,7 +653,7 @@ def factures_a_crediter(devis, montant):
                    if p['base_ht'] < 0]
     if not paniers:
         taux = Decimal(str(devis.taux_tva))
-        ht = (montant / (1 + taux / 100)).quantize(Decimal('0.01'))
+        ht = quantize_mad(montant / (1 + taux / 100))
         paniers = [{'taux': taux, 'base_ht': ht, 'montant': montant - ht}]
     plan, _couvert = _plan_credit_ecart(devis, montant, paniers)
     return [facture for facture, _ventilation in plan]
