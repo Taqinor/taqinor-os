@@ -44,3 +44,41 @@ Aucun prix, aucun chiffre d'exemple en dur ; écriture par `useEnvois`. Test vit
 ## Non vérifié
 Les adresses des gestes existent dans `module.config.jsx`, mais Achats, Réception, Mouvements et Inventaire sont vides (`return null`) sur cette branche :
 la prise en compte de `?commande=`, `?geste=charger&chantier=` et `?comptage=` n'est pas vérifiable ici. Vrai serveur non essayé.
+
+# Relecture 2 (contre-vérification, œil neuf)
+
+Lu sur `3adc067b6d`, port 5321, 26/12/2026. **Verdict : FIDÈLE.** Seuls restent « Omar reçoit. » et « Omar s'en occupe. », non servis.
+
+## Mesures (Playwright des deux côtés, 1440 × 900)
+Capture reprise : identique à celle du dépôt. `deborde`, `petits`, `basses`, `erreurs`, `nonServies` vides ; `dores` = 1.
+Blocs : 62 de chaque côté, aucun à plus de 2 px. Seul décalage : les lignes et le pied de « À vérifier », 2 px plus haut (774 → 772, 852 → 850).
+Textes des cartes, mot à mot : deux phrases diffèrent, celles d'Omar. Tailles, graisses et couleurs égales.
+Les cinq textes absents au verdict 1 et servis depuis (délais, équipe, « sa camionnette », Riad Fassi sur 2 lignes, demande) sont là, à leur place.
+
+## Les huit défauts du verdict 1, rejoués
+| N° | Verdict | Rendu |
+|---|---|---|
+| 1 manque perdu | ok | `nom` lu ; « Riad Fassi, Fès : il manque 1 coffret AC ». Échantillon identique à `origin/claude/l5-stock-lot1` ; un test couvre le manque |
+| 2 rangement | ok | posé le 28 avec manque, posé le 27 chargé : sous « Aujourd'hui » |
+| 3 marques | ok | « 72 × Jinko Tiger Neo 710 Wc, 2 × Deye SUN-12K, 1 × Huawei SUN2000 » |
+| 4 ligne calme | ok | 1180 × 820, 12 en route à noms longs : ligne 68 px (elle défile), liste 232 px, bouton doré entier (y 468 à 516), carte 468/468 |
+| 5 sections `null` | ok | tout à null : « Ce compte n'a pas accès au stock du jour. » ; `a_commander` seul : « Vous n'avez pas accès aux commandes. » |
+| 6 phrase « . », unité | ok | sans date ni équipe : aucune phrase ; « Il en manque 40 m » |
+| 7 `total` 3, `lignes` [] | ok | « 3 points à vérifier. » |
+| 8 règle en dur | ok | règles mêlées : la phrase de tête part, chaque article écrit sa `regle_quantite` |
+
+## États rendus
+1180 × 820, noms longs, 12 articles à commander et 12 en route : les cartes défilent, bouton doré visible ; une superposition (A). Panne 500 : message et « Réessayer ».
+Section en erreur : bandeau, les autres cartes restent. 30 chantiers : ça défile. Vitest de l'écran : 10 sur 10 ; eslint de `ecrans/` : vert.
+
+## Défauts neufs (hors planche, aucun bloquant)
+A. **`76-aujourdhui-l5.css`, `.aj-commander h3 { height: 28px }`** : à 1180, un fournisseur au nom long (« Atlas Solaire Équipements du Maroc SARL », 39 lettres) passe sur 2 lignes
+   dans 28 px (contenu 32) : le filet traverse la 2e ligne, qui touche l'article. Rien à 1440 avec ce nom, ni à 1180 avec 31 lettres. Correction : `min-height: 28px`, `flex: none` et `white-space: nowrap` sur le délai.
+B. **`AVerifier.jsx::Demande`** : une demande en texte libre (`deja_compris: null`, cas écrit dans l'échantillon), rendue ici avec `articles: []` (forme supposée), disparaît sans un mot.
+   De même, `demandes` servi avec `a_verifier` et `comptages` à null : la carte entière disparaît. Correction : montrer la ligne (équipe, chantier) et compter `demandes` dans la condition de la carte.
+C. **`AVerifier.jsx::Demande`** : l'unité manque : « 40 m de câble… Déjà compris dans les 500 à commander. » Correction : `quantite(propose, uniteDe(article))`.
+D. **`textes.js::suiteManque`** : quand l'article arrive APRÈS la pose, la phrase ne dit plus la date de pose ni l'équipe. Rendu pour une pose le mercredi 30 : « Commandé aujourd'hui, il arrive
+   au plus tôt samedi 2 janvier. » Le retard ne se voit pas. Correction : ajouter « , après la pose du mercredi 30 ».
+
+## Non vérifié
+Vrai serveur : sur `lot1`, `deja_compris`, `au_plus_tot` et `regle_quantite` n'existent encore que dans l'échantillon, pas dans le code Python. Arrivée des gestes sur Achats, Mouvements, Inventaire : écrans non repris ici.
