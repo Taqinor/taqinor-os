@@ -1306,7 +1306,7 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer, onPret 
       <DialogContent className="chantiers-v2 pl-dialogue">
         <DialogHeader>
           <DialogTitle>{titre} · {cible.client}</DialogTitle>
-          <DialogDescription>{cible.reference} · {cible.replanifier ? 'le' : 'l’acompte encaissé est exigé ; le'} statut du chantier ne change pas.</DialogDescription>
+          <DialogDescription>{cible.reference} · le statut du chantier ne change pas.</DialogDescription>
         </DialogHeader>
         <form noValidate onSubmit={envoyer} className="pl-dialogue__form">
           <label className="pl-dialogue__champ">{poses.length > ouvertes.length && ouvertes.length > 0 ? 'Reprise de la pose' : plusieurs ? 'Premier jour de la pose' : 'Date de pose'}

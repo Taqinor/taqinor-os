@@ -488,7 +488,7 @@ export default function ReceptionChantier() {
       onClick={() => { setPackDit(false); geste('pack', () => installationsApi.genererPackRemise(id), null, { puis: () => () => setPackDit(true) }) }}>Générer le pack de remise</button>
   ) : null
   const liensPv = lisible && !annule ? <LiensProcesVerbal acte={acte} occupe={occupe} onVoir={apercuActe} onEnvoyer={envoyer} /> : null
-  const identifiantsManquants = remis.identifiants && !remis.identifiants.present ? <IdentifiantsManquants sansMontant={sansMontant} /> : null
+  const identifiantsManquants = remis.identifiants && !remis.identifiants.present ? <IdentifiantsManquants sansMontant={sansMontant} acces={reception?.acces_client} /> : null
 
   return (
     <main className="chantiers-v2 ch-reception">

@@ -69,13 +69,12 @@ class GardeSerialiseursTests(SimpleTestCase):
         self.assertEqual(texte, MASQUE)
 
     def test_terme_lu_seulement_dans_un_montant(self):
-        juge = textes_reserves.RechercheSansMontant()._trouve_par_un_montant
-        ticket = SimpleNamespace(
-            description='Solde de 12 000 DH, passer au 12 rue Atlas')
-        with mock.patch.object(texte_libre, 'masque', return_value=True):
-            for terme, cache in (('000', True), ('12 000', True),
-                                 ('12', False), ('SOLDE', False)):
-                self.assertIs(juge(ticket, terme, None), cache, terme)
+        textes = ['Solde de 12 000 DH, passer au 12 rue Atlas']
+        for terme, cache in (('000', True), ('12 000', True), ('12 000 DH', True),
+                             ('12', False), ('SOLDE', False), ('atlas rue', False),
+                             ('ailleurs', False)):
+            self.assertIs(texte_libre.lu_seulement_dans_un_montant(
+                textes, terme), cache, terme)
 
     def test_export_remplace_le_montant_pour_tout_compte(self):
         self.assertEqual(
@@ -221,6 +220,38 @@ class SavMontantsReservesRouteTest(TestCase):
         Ticket.objects.filter(reference='SAV-MNT-S').update(
             created_by=self.tech)
         self.assertEqual(self._references(self.tech, '12 000'), ['SAV-MNT-S'])
+
+    def test_les_autres_recherches_ne_revelent_pas_un_montant(self):
+        from apps.sav.models import Probleme
+
+        KbArticle.objects.create(
+            company=self.company, titre='Fiche onduleur',
+            corps='Rail à poser (900 DH) sur le toit')
+        Probleme.objects.create(
+            company=self.company, reference='PRB-MNT', titre='Rail',
+            cause_racine='Retenue de 900 DH')
+        for url in ('/api/django/sav/kb-articles/', '/api/django/sav/problemes/'):
+            for cherche, pour_le_tech in (('900', 0), ('900 DH', 0), ('rail', 1)):
+                for user, attendu in ((self.tech, pour_le_tech), (self.resp, 1)):
+                    data = self._get(user, f'{url}?search={cherche}')
+                    lignes = data['results'] if isinstance(data, dict) else data
+                    self.assertEqual(len(lignes), attendu, (url, cherche, user))
+
+    def test_la_recherche_globale_ne_revele_pas_un_montant(self):
+        from core.recherche_fts import indexer
+
+        def tickets(user, q):
+            data = self._get(user, f'/api/django/reporting/search/?q={q}')
+            return [ligne['label'] for groupe in data['groups']
+                    if groupe['type'] == 'ticket' for ligne in groupe['results']]
+
+        ticket = self._ticket('SAV-GLOB', description='Rail à poser (900 DH) au toit')
+        indexer(Ticket, [ticket.pk])  # chemin plein-texte (ligne indexée)
+        for cherche in ('900', '900 DH', 'toit 900'):
+            self.assertEqual(tickets(self.tech, cherche), [], cherche)
+            self.assertIn('SAV-GLOB', tickets(self.resp, cherche), cherche)
+        for cherche in ('toit', 'rail toit', 'SAV-GLOB'):
+            self.assertIn('SAV-GLOB', tickets(self.tech, cherche), cherche)
 
     def test_export_des_donnees_personnelles_sans_montant(self):
         type(self.client_obj).objects.filter(pk=self.client_obj.pk).update(

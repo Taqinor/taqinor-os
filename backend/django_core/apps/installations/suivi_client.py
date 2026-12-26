@@ -167,6 +167,12 @@ def passage_a_annoncer(visites, periode, jour):
                  and arrivee_a_venir(v, jour) and not deja_dit(v)), None)
 
 
+#: Types dont le libellé est féminin : « Pose prévue », « Raccordement prévu ».
+TYPES_AU_FEMININ = frozenset((
+    Intervention.Type.POSE, Intervention.Type.MISE_EN_SERVICE,
+    Intervention.Type.REVERIFICATION_62446))
+
+
 def _prochain_passage(installation, periode):
     """La prochaine visite du CHANTIER telle que le client la lit : la même sur
     chacun de ses liens et dans l'aperçu du bureau. ``None`` sans visite à dire."""
@@ -176,7 +182,10 @@ def _prochain_passage(installation, periode):
         annulee=False, date_prevue__gte=jour), periode, jour)
     if visite is None:
         return None
-    return {'date_prevue': _iso(visite.date_prevue),
+    libelle = str(visite.get_type_intervention_display())
+    accord = 'prévue' if visite.type_intervention in TYPES_AU_FEMININ else 'prévu'
+    return {'libelle': libelle, 'annonce': f'{libelle} {accord}',
+            'date_prevue': _iso(visite.date_prevue),
             'fenetre_debut': _iso(visite.fenetre_debut),
             'fenetre_fin': _iso(visite.fenetre_fin),
             'en_route': visite.statut == Intervention.Statut.EN_ROUTE}

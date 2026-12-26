@@ -53,8 +53,8 @@ export default function DocumentsClientPortailAdmin() {
   }
 
   const columns = [
-    { id: 'client', header: 'Client', width: 110, accessor: (r) => (r.client_id ? `#${r.client_id}` : '—') },
-    { id: 'lead', header: 'Lead', width: 100, accessor: (r) => (r.lead_id ? `#${r.lead_id}` : '—') },
+    { id: 'client', header: 'Client', width: 160, accessor: (r) => r.client_nom || '—' },
+    { id: 'lead', header: 'Lead', width: 160, accessor: (r) => r.lead_nom || '—' },
     { id: 'type_document', header: 'Type', width: 140, accessor: (r) => TYPE_LABELS[r.type_document] ?? r.type_document },
     { id: 'libelle', header: 'Libellé', width: 180, accessor: (r) => r.libelle || '—' },
     {
@@ -72,7 +72,7 @@ export default function DocumentsClientPortailAdmin() {
         </a>
       ) : '—'),
     },
-    { id: 'ged', header: 'GED', width: 90, accessor: (r) => (r.document_ged ? `#${r.document_ged}` : '—') },
+    { id: 'ged', header: 'GED', width: 90, accessor: (r) => (r.document_ged ? 'Classé' : '—') },
     {
       id: 'traite', header: 'Statut', width: 110, sortable: false,
       cell: (_v, row) => (

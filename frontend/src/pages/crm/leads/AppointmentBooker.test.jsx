@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, vi, afterEach, onTestFinished } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 
 /* AERR105 — « Annuler » un rendez-vous demande une confirmation qui NOMME le
@@ -120,5 +120,21 @@ describe('D-CHL5-61 — client qui ne veut plus être contacté : la confirmatio
     expect(await screen.findByRole('button', { name: 'Annuler' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /WhatsApp/ })).toBeNull()
     expect(screen.getByText('Ce client ne veut plus être contacté : pas de message WhatsApp.')).toBeInTheDocument()
+  })
+})
+
+describe('L\'heure d\'un rendez-vous est celle du Maroc, jamais celle du poste', () => {
+  it('11:00 reste 11:00 sur la ligne et dans la confirmation d\'annulation', async () => {
+    const poste = globalThis.process.env.TZ
+    globalThis.process.env.TZ = 'Europe/Paris'
+    onTestFinished(() => { globalThis.process.env.TZ = poste ?? 'UTC' })
+    fetchAllPages.mockResolvedValue([{ ...RDV, scheduled_at: '2026-12-28T11:00:00+00:00' }])
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    render(<AppointmentBooker leadId={9} />)
+    const annuler = await screen.findByRole('button', { name: 'Annuler' })
+    expect(screen.getByText(/28 décembre 2026/)).toHaveTextContent('11:00')
+    fireEvent.click(annuler)
+    await waitFor(() => expect(confirmer).toHaveBeenCalledTimes(1))
+    expect(confirmer.mock.calls[0][0]).toContain('28/12/2026 à 11:00')
   })
 })

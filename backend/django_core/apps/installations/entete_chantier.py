@@ -358,7 +358,8 @@ def equipe_du_chantier(inst):
 
 
 def equipe_pose(inst, periode=None):
-    """``{equipe_nom, date_debut, date_fin, commencee, jour, periode}`` de la pose,
+    """``{equipe_nom, date_debut, date_fin, commencee, jour, periode,
+    par_intervention}`` de la pose,
     ``None`` tant que ni intervention de pose ni date de pose n'existe. Pose
     commencée (« En cours » avec un fait réel) : ``date_debut`` = son début
     réel, jamais la prochaine journée ; sans fait réel, ``date_debut`` reste la
@@ -367,12 +368,15 @@ def equipe_pose(inst, periode=None):
     et dernier jour réels, dits par ``periode`` (``periode_pose``)."""
     lue = periode or periode_de_pose(inst)
     en_cours, debut = lue['en_cours'], lue['debut']
-    nom = equipe_du_chantier(inst)
+    pose = intervention_de_pose(inst)
+    nom = equipes_des_chantiers([inst], {inst.pk: pose})[inst.pk]
     if debut is None and nom is None:
         return None
     return {'equipe_nom': nom, 'date_debut': _iso(debut),
             'date_fin': _iso(lue['fin']), 'commencee': bool(en_cours.get('debut_pose')),
-            'jour': en_cours.get('pose_du_jour'), 'periode': lue['periode']}
+            'jour': en_cours.get('pose_du_jour'), 'periode': lue['periode'],
+            # Faux : la date ne tient qu'au chantier, la fiche la laisse saisir.
+            'par_intervention': pose is not None or bool(en_cours.get('debut_pose'))}
 
 
 def _adresse(inst):

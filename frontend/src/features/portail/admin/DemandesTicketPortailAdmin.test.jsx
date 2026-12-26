@@ -71,12 +71,14 @@ describe('DemandesTicketPortailAdmin — PACT101', () => {
     portailApi.admin.demandesTicket.liste.mockResolvedValue({
       data: enveloppe([{
         id: 4, client_id: 2, chantier_id: null, sujet: 'Coupure onduleur',
-        statut: 'prise_en_charge', ticket_id: 55, date_creation: '2026-08-01T08:00:00Z',
+        statut: 'prise_en_charge', ticket_id: 55, ticket_reference: 'SAV-202612-0004', client_nom: 'Omar Tazi', chantier_nom: 'Omar Tazi (CHT-7)', date_creation: '2026-08-01T08:00:00Z',
       }]),
     })
     renderPage(<DemandesTicketPortailAdmin />)
-    const liens = await screen.findAllByRole('link', { name: /Voir le ticket SAV #55/ })
+    const liens = await screen.findAllByRole('link', { name: /Voir le ticket SAV SAV-202612-0004/ })
     expect(liens[0]).toHaveAttribute('href', '/sav?id=55')
+    expect(screen.getAllByText('Omar Tazi (CHT-7)').length).toBeGreaterThan(0)
+    expect(document.body.textContent).not.toMatch(/#\d/)
   })
 })
 
@@ -94,7 +96,7 @@ describe('ADOC118 — modifier le ticket lié', () => {
     portailApi.admin.demandesTicket.liste.mockResolvedValue({
       data: enveloppe([{
         id: 8, client_id: 2, chantier_id: null, sujet: 'Mauvais ticket',
-        statut: 'prise_en_charge', ticket_id: 55, date_creation: '2026-08-01T08:00:00Z',
+        statut: 'prise_en_charge', ticket_id: 55, ticket_reference: 'SAV-202612-0004', client_nom: 'Omar Tazi', chantier_nom: 'Omar Tazi (CHT-7)', date_creation: '2026-08-01T08:00:00Z',
       }]),
     })
     portailApi.admin.demandesTicket.lierTicket.mockResolvedValue({
@@ -117,11 +119,11 @@ describe('ADOC118 — modifier le ticket lié', () => {
     portailApi.admin.demandesTicket.liste.mockResolvedValue({
       data: enveloppe([{
         id: 9, client_id: 2, chantier_id: null, sujet: 'Close',
-        statut: 'resolue', ticket_id: 55, date_creation: '2026-08-01T08:00:00Z',
+        statut: 'resolue', ticket_id: 55, ticket_reference: 'SAV-202612-0004', client_nom: 'Omar Tazi', chantier_nom: 'Omar Tazi (CHT-7)', date_creation: '2026-08-01T08:00:00Z',
       }]),
     })
     renderPage(<DemandesTicketPortailAdmin />)
-    await screen.findAllByRole('link', { name: /Voir le ticket SAV #55/ })
+    await screen.findAllByRole('link', { name: /Voir le ticket SAV SAV-202612-0004/ })
     expect(screen.queryAllByRole('button', { name: 'Modifier le ticket lié' })).toHaveLength(0)
   })
 })

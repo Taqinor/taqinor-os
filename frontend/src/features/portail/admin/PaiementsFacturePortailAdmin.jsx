@@ -65,7 +65,7 @@ export default function PaiementsFacturePortailAdmin() {
   }
 
   const columns = [
-    { id: 'facture', header: 'Facture', width: 110, accessor: (r) => `Facture #${r.facture_id}` },
+    { id: 'facture', header: 'Facture', width: 160, accessor: (r) => r.facture_reference || '—' },
     { id: 'montant', header: 'Montant', width: 130, accessor: (r) => formatMAD(r.montant) },
     { id: 'methode', header: 'Méthode', width: 130, accessor: (r) => METHODE_LABELS[r.methode] ?? r.methode },
     {

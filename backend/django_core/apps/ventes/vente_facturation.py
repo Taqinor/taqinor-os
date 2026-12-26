@@ -694,7 +694,7 @@ def _avoir_revision_a_confirmer(tete, plan):
     """ATOT59 — ``(avoir de révision à confirmer, phrase)`` (VNT64) : max(0,
     ``prevu`` − prix convenu) si une facture est émise et ``tete`` remplace une
     version acceptée (lue seulement quand ``prevu`` dépasse). APOD60 — sinon la
-    phrase nomme la dernière facture émise ; l'avoir se confirme si le devis
+    phrase nomme la ou les factures que l'avoir créditera ; l'avoir se confirme si le devis
     nomme l'instantané de sa version acceptée (APOD41)."""
     ecart = _q(plan['prevu'] - plan['prix_convenu_ttc'])
     emises = [f for f, _r in plan['factures_parts'] if f.statut in STATUTS_EMIS]
@@ -708,11 +708,13 @@ def _avoir_revision_a_confirmer(tete, plan):
     if ecart <= 0:  # seul un brouillon dépasse : rien à créditer
         return ZERO, ''
     marque = (tete.etude_params or {}).get('modifie_apres_acceptation') or {}
-    derniere = max(emises, key=lambda f: f.pk)
+    from apps.ventes.domain.revision import factures_a_crediter
+    visees = factures_a_crediter(tete, ecart) or [max(emises, key=lambda f: f.pk)]
+    noms = ' et '.join(f.reference for f in visees)
     return ecart if marque.get('instantane') else ZERO, (
         'Facturé au-delà du prix convenu de '
-        f'{formater_montant_court(ecart)} TTC : faites un '
-        f'avoir de correction sur la facture {derniere.reference}.')
+        f'{formater_montant_court(ecart)} TTC : faites un avoir de correction '
+        f"sur {'la facture' if len(visees) == 1 else 'les factures'} {noms}.")
 
 
 def etat_vente(devis, user=None) -> dict:

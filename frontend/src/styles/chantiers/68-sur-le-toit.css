@@ -378,6 +378,11 @@
   box-shadow: inset 0 0 0 1px var(--ch-filet); font-size: 16px; font-weight: 700; text-decoration: none;
 }
 .chantiers-v2.ch-toit button:disabled { opacity: 0.6; }
+/* D-CHL5-75 — bouton photo fermé (sécurité non signée) : un bouton doré, même pâli, paraissait encore actif. */
+.chantiers-v2.ch-toit .ch-toit__or:disabled {
+  background: var(--ch-surface-2); color: var(--ch-texte-2);
+  box-shadow: inset 0 0 0 1px var(--ch-filet); opacity: 1; cursor: not-allowed;
+}
 /* fin-tel — la croix des volets (manque, séries…) fait 48 px, pas 24. */
 .chantiers-v2.ch-volet > button[aria-label='Fermer'] {
   display: inline-flex; align-items: center; justify-content: center;

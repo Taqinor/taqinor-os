@@ -63,16 +63,23 @@ AVEC_DEVISE = re.compile(
     rf"|درهم|دراهم",
     re.IGNORECASE)
 
-#: « Montant 1 250 » : des milliers séparés ou des centimes, puis la fin ou un mot
-#: de paiement. « Montant 45 tordu », « Montant 1250 » restent un repère de pièce.
+#: « Montant 1 250 » : des milliers séparés ou des centimes sont une somme, sauf
+#: si la suite décrit une PIÈCE de structure (cote, défaut, côté, matière, geste
+#: de pose). « Montant 45 tordu », « Montant 1250 » restent un repère de pièce.
+_SUITE_DE_PIECE = (
+    r"\s*,?\s*(?:(?:x|×)(?![^\W\d_])|tord|pli[ée]|perc|cass|ray|rouill|fiss|fendu|ab[îi]m|desserr|d[ée]form|mal\s"
+    r"|gauche|droit|c[ôo]t[ée]|en\s+(?:alu|acier|inox)|(?:du|de\s+la|de\s+l['’]|des)\s*"
+    r"(?:portique|rail|toit|support|structure|fa[çc]ade|ch[âa]ssis|cadre|porte)"
+    r"|[àa]\s+(?!(?:payer|r[ée]gler|encaisser|verser|voir|confirmer|v[ée]rifier|demander|r[ée]cup[ée]rer)\b)"
+    r"[^\W\d_]+(?:er|ir|re)\b)")
 _APRES_MONTANT = (
-    rf"[{_ESP}]+(?:\d{{1,3}}(?:[{_ESP}.]\d{{3}})+(?:,\d{{2}})?|\d{{3,}},\d{{2}})(?![\w/-])(?:\s*(?:$|[.;!?)\n])"
-    r"|\s*,(?!\s*(?:tord|pli|perc|cass|ray|rouill|fiss|gauche|droit|[àa]\s+(?!(?:payer|r[ée]gler|encaisser|verser)\b)))"
-    r"|\s+(?:pour|convenu|pay[ée]|vers[ée]|r[ée]gl[ée]|re[çc]u|d[uû]|restant|factur[ée]|encaiss[ée]))")
+    rf"[{_ESP}]+(?:\d{{1,3}}(?:[{_ESP}.]\d{{3}})+(?:,\d{{2}})?|\d{{3,}},\d{{2}})(?![\w/-]|[,.]\d)"
+    rf"(?!{_SUITE_DE_PIECE})")
 #: Les NOMS d'argent : un nombre NU qu'ils introduisent est un montant.
 _MOT_D_ARGENT = re.compile(
     r"\b(?:retenues?|factures?|prix|acomptes?|soldes?|avoirs?\s+d[e'’]|totaux|total"
     r"|montants?(?=\s*(?:[:=]|d[eu]\b|d['’]|des\b|total|ttc|ht|convenu|restant|pay|vers)"
+    r"|\s+(?:est|[ée]tait|sera|fait)\s+(?:de\b|d['’]|\d)"
     rf"|{_APRES_MONTANT})"
     r"|p[ée]nalit[ée]s?|marges?|tarifs?|cautions?|primes?|avances?|budgets?|suppl[ée]ments?|gestes?\s+commercia\w+"
     r"|remises?(?!\s+en\s+(?:[ée]tat|place|service|conformit[ée]|route|main|peinture))"

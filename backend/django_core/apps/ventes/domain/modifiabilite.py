@@ -275,18 +275,34 @@ def _effet_identite_figee(devis):
             "et le tiers payeur d'avant.")
 
 
+def _effet_sur_les_actes(devis):
+    """Les actes du dossier contractuel que le nouveau prix touche, nommés ;
+    ``''`` quand aucun n'est émis ni signé."""
+    from apps.documents.selectors import actes_face_au_prix
+    emis, signes = actes_face_au_prix(devis)
+    effet = ''
+    if emis:
+        effet += (" Actes émis qui repassent en brouillon si le prix ou "
+                  "l'échéancier change (leur lien client ne vaudra plus) : "
+                  f"{', '.join(emis)}.")
+    if signes:
+        effet += f" Actes signés, inchangés : {', '.join(signes)}."
+    return effet
+
+
 def effet_edition_passe_outre(devis, champs=()):
     """La conséquence, dite au Directeur avant son oui. Lue dans le code :
-    BOM du chantier, lignes de facture et actes émis sont COPIÉS à leur
-    création ; le bon de commande lit les totaux du devis et le plan de
-    facturation calcule les tranches non facturées sur son TTC courant. Un
-    devis signé électroniquement n'arrive jamais ici (:func:`gel_du_geste`).
+    BOM du chantier et lignes de facture sont COPIÉS à leur création ; le bon
+    de commande lit les totaux du devis et le plan de facturation calcule les
+    tranches non facturées sur son TTC courant ; un acte émis que le nouveau
+    prix dément redevient un brouillon. Un devis signé électroniquement n'arrive jamais ici (:func:`gel_du_geste`).
     ``champs`` : les champs que le geste change."""
     if getattr(devis, 'statut', None) == _ACCEPTE:
-        effet = ('Il reste accepté, même référence. Le chantier, les factures '
-                 'et les actes déjà émis ne changent pas ; le bon de commande '
+        effet = ('Il reste accepté, même référence. Le chantier et les '
+                 'factures déjà créés ne changent pas ; le bon de commande '
                  'et les tranches non facturées suivent le nouveau total, et '
                  'la signature du client reste celle du contenu signé.')
+        effet += _effet_sur_les_actes(devis)
         if {'client', 'lead', 'tiers_payeur'} & set(champs):
             effet += _effet_identite_figee(devis)
         return effet

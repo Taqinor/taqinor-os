@@ -81,21 +81,25 @@ function momentAttendu(jourIso, debut, fin) {
   if (hhmm < '12') return 'ce matin'
   return (debut || fin) >= '12' && hhmm < '18' ? 'cet après-midi' : "aujourd'hui"
 }
+// Chaque date dit son objet : `libelle` (type de la visite) et `annonce` (« Raccordement prévu »)
+// sont écrits par le serveur.
 function ligneFenetre(intervention) {
+  const objet = intervention?.libelle
   const debut = heure(intervention?.fenetre_debut)
   const prevue = /^\d{4}-\d{2}-\d{2}/.exec(intervention?.date_prevue || '')
   if (prevue && prevue[0] < aujourdhuiIso()) return null
   if (!debut) {
     // PC4-04 — passage prévu sans heure saisie (un contrôle, par exemple) : le jour seul.
     if (!prevue) return null
-    return `Passage prévu ${prevue[0] === aujourdhuiIso() ? "aujourd'hui" : dateLongue(prevue[0])}.`
+    return `${intervention.annonce || 'Passage prévu'} ${prevue[0] === aujourdhuiIso() ? "aujourd'hui" : dateLongue(prevue[0])}.`
   }
   const fin = heure(intervention?.fenetre_fin)
   const moment = momentAttendu(intervention?.date_prevue, intervention.fenetre_debut, intervention.fenetre_fin)
-  if (moment) return `L'équipe est attendue ${moment}.`
+  if (moment) return objet ? `${objet}${NB}: l'équipe est attendue ${moment}.` : `L'équipe est attendue ${moment}.`
   const jour = dateLongue(intervention?.date_prevue)
   const quand = jour ? ` ${jour},` : ''
-  return fin ? `Arrivée prévue${quand} ${plage(debut, fin)}.` : `Arrivée prévue${quand} à partir de ${debut}.`
+  const tete = objet ? `${objet}${NB}: arrivée prévue` : 'Arrivée prévue'
+  return fin ? `${tete}${quand} ${plage(debut, fin)}.` : `${tete}${quand} à partir de ${debut}.`
 }
 // Distance à la française (« 4,2 km ») ; rien sans valeur servie.
 function lignesArrivee(arrivee, enRoute) {
@@ -263,8 +267,10 @@ function ConfirmationDate({ confirmation, onRepondre }) {
   }
 
   let etat = null
+  const laPose = jourPose ? `la pose du ${jourPose}` : 'la date de votre pose'
   if (c.etat === 'confirmee') {
-    etat = c.canal === 'telephone' ? 'Date confirmée avec vous par téléphone.' : 'Vous avez confirmé cette date. Merci.'
+    etat = c.canal === 'telephone'
+      ? `${majuscule(laPose)}${NB}: confirmée avec vous par téléphone.` : `Vous avez confirmé ${laPose}. Merci.`
   } else if (c.etat === 'autre_date_proposee') {
     const jour = dateLongue(c.date_proposee)
     etat = `${jour ? `Vous avez proposé ${jour}. ` : ''}Votre demande est transmise à la personne qui suit votre dossier.`
@@ -277,7 +283,7 @@ function ConfirmationDate({ confirmation, onRepondre }) {
       {ouvert ? (
         <form className="ch-suivi__proposer" onSubmit={proposer} noValidate>
           <label className="ch-suivi__proposer-champ">
-            <span>Quel jour vous conviendrait ?</span>
+            <span>Quel jour vous conviendrait pour la pose ?</span>
             <input type="date" value={proposee} min={isoLocal(1)} max={isoLocal(DELAI_MAX_JOURS)}
               onChange={(ev) => { setProposee(ev.target.value); setRefus(null) }} />
           </label>
@@ -295,7 +301,12 @@ function ConfirmationDate({ confirmation, onRepondre }) {
             <button type="button" className="ch-suivi__confirmer" disabled={inerte || envoi}
               onClick={() => envoyer({ reponse: 'confirmer', date: c.date })}>
               <Icone taille={18} trait={2.4} d="M20 6L9 17l-5-5" />
-              {envoi ? 'Envoi…' : c.etat === 'autre_date_proposee' ? 'Garder la date prévue' : 'Confirmer cette date'}
+              {envoi ? 'Envoi…' : (
+                <span className="ch-suivi__confirmer-texte">
+                  <span>{c.etat === 'autre_date_proposee' ? 'Garder la pose' : 'Confirmer la pose'}</span>{' '}
+                  {dateCourte(c.date) && <span>du {dateCourte(c.date)}</span>}
+                </span>
+              )}
             </button>
           )}
           <button type="button" className="ch-suivi__autre" disabled={inerte || envoi}
@@ -445,7 +456,9 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
   const jourDejaDit = enRoute || (rang === 4 && !!s.pose?.jour && jourDuLien === aujourdhuiIso())
     || (avantPose && !!jourDuLien && (jourDuLien === finDePose.slice(0, 10)
       || (rang === 4 && !!s.pose?.commencee && jourDuLien <= finDePose.slice(0, 10))))
-  const dejaDit = (avantPose && !!heure(s.pose?.fenetre_debut))
+  // L'heure de la pose dit les jours de la pose, jamais une visite d'après (le raccordement).
+  const apresLaPose = jourDuLien > (s.pose?.date_fin || s.pose?.date_debut || '').slice(0, 10)
+  const dejaDit = (avantPose && !!heure(s.pose?.fenetre_debut) && !apresLaPose)
     || (jourDejaDit && !heure(intervention?.fenetre_debut))
   const lignes = [
     ...lignesArrivee(arrivee, enRoute),

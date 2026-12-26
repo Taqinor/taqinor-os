@@ -79,6 +79,7 @@ class DateDePoseUniqueTests(TestCase):
 
         fiche = self._get(f'{BASE}{self.inst.id}/')
         self.assertEqual(fiche['equipe_pose']['date_debut'], iso)
+        self.assertIs(fiche['equipe_pose']['par_intervention'], True)
         en_cours = next(e for e in fiche['frise'] if e['cle'] == 'en_cours')
         self.assertEqual(en_cours['date'], iso)
         self.assertEqual(_point(fiche['pret_a_poser'], 'date_equipe')['valeur'].split(' · ')[0],
@@ -130,6 +131,9 @@ class DateDePoseUniqueTests(TestCase):
     def test_sans_intervention_de_pose_la_date_prevue(self):
         Intervention.objects.filter(installation=self.inst).update(annulee=True)
         self.assertEqual(date_de_pose(self.inst), self.jour + timedelta(days=10))
+        # Sans intervention, la date vient du chantier : la fiche la laisse saisir.
+        equipe_pose = self._get(f'{BASE}{self.inst.id}/')['equipe_pose']
+        self.assertIs(equipe_pose['par_intervention'], False)
 
     def test_arrivee_de_l_equipe_ne_change_pas_l_etape_du_client(self):
         """Rejeu N3 — check-in fait, chantier resté « Planifié » : l'étape

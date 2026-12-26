@@ -8,6 +8,7 @@ from rest_framework import serializers
 from apps.parametres.montants_reglages import VALEUR_RESERVEE, valeur_de_journal_reservee
 
 from .models import AuditLog
+from .selectors import nom_de_reference
 
 CASABLANCA = ZoneInfo('Africa/Casablanca')
 
@@ -92,7 +93,11 @@ class AuditLogSerializer(serializers.ModelSerializer):
             if valeur_masquee(obj.content_type, c.get('field'), lecteur):
                 morceaux.append(f'{nom} : modifié ({VALEUR_RESERVEE})')
                 continue
-            ancien, nouveau = c.get('old'), c.get('new')
+            cache = self.context.setdefault('noms_de_reference', {})
+            ancien, nouveau = (
+                nom_de_reference(modele, c.get('field'), c.get(cle),
+                                 obj.company_id, cache)
+                for cle in ('old', 'new'))
             morceaux.append(f'{nom} : {"—" if ancien in (None, "") else ancien} → '
                             f'{"—" if nouveau in (None, "") else nouveau}')
         if len(changes) > 5:

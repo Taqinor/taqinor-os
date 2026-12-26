@@ -16,6 +16,7 @@ Run :
 """
 import itertools
 import inspect
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -101,6 +102,24 @@ class TestBonAssemblagePdf(TestCase):
         r = self.api.get(
             f'{BASE}/ordres-assemblage/{self.ordre.id}/bon-pdf/')
         self.assertEqual(r.status_code, 200)
+
+    def test_nom_d_etape_et_textes_libres_sans_montant_sur_le_papier(self):
+        self.kit.nom = 'Coffret AC (acompte 900 DH)'
+        self.kit.save()
+        self.produit.nom = 'Rail posé, retenue 750 DH'
+        self.produit.save()
+        EtapeAssemblage.objects.create(
+            kit=self.kit, ordre=1, libelle='Câbler (retenue 750 DH)')
+        EtapeAssemblage.objects.create(
+            kit=self.kit, ordre=2, libelle='Rail à poser (900 DH)')
+        rendus = []
+        with mock.patch.object(assembly_pdf, '_html_to_pdf',
+                               side_effect=lambda h: rendus.append(h) or b'%PDF-t'):
+            assembly_pdf.bon_assemblage_pdf(self.ordre)
+        self.assertNotIn('750 DH', rendus[0])
+        self.assertNotIn('900 DH', rendus[0])
+        self.assertIn('Câbler (retenue [montant réservé au bureau])', rendus[0])
+        self.assertIn('Rail à poser ([montant réservé au bureau])', rendus[0])
 
     def test_composants_repli_bom_kit_sans_lignes(self):
         composants = assembly_pdf._composants_payload(self.ordre)
