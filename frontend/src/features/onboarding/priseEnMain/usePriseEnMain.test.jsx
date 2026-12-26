@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
-import { renderHook, waitFor } from '@testing-library/react'
+import { renderHook, act, waitFor } from '@testing-library/react'
 import contrat from '../../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_moi.json'
-import usePriseEnMain from './usePriseEnMain'
+import usePriseEnMain, { relirePriseEnMain } from './usePriseEnMain'
 import { signalerOuverture } from './priseEnMainApi'
 
 vi.mock('./priseEnMainApi', () => ({
@@ -20,5 +20,28 @@ describe('Prise en main : une coche se voit partout', () => {
     await waitFor(() => expect(signalerOuverture).toHaveBeenCalledWith(cle))
     await waitFor(() => expect(lireAide).toHaveBeenCalledTimes(2))
     expect(lireCarte).toHaveBeenCalledTimes(2)
+  })
+})
+
+// Tour 2 technicien, « à vérifier » : la carte et « ? Aide » disparus après la fermeture d'une feuille.
+describe('Prise en main : une relecture ratée', () => {
+  const lireUnePuis = (erreur) => vi.fn().mockResolvedValueOnce(contrat.exemple).mockRejectedValue(erreur)
+
+  it.each([500, 429])('erreur %i : la carte et l’aide déjà affichées restent', async (status) => {
+    const lire = lireUnePuis({ response: { status } })
+    const { result } = renderHook(() => usePriseEnMain(lire))
+    await waitFor(() => expect(result.current).not.toBeNull())
+    act(() => relirePriseEnMain())
+    await waitFor(() => expect(lire).toHaveBeenCalledTimes(2))
+    await act(() => new Promise((r) => setTimeout(r, 30)))
+    expect(result.current).not.toBeNull()
+  })
+
+  it('accès retiré (403) : plus rien', async () => {
+    const lire = lireUnePuis({ response: { status: 403 } })
+    const { result } = renderHook(() => usePriseEnMain(lire))
+    await waitFor(() => expect(result.current).not.toBeNull())
+    act(() => relirePriseEnMain())
+    await waitFor(() => expect(result.current).toBeNull())
   })
 })

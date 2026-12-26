@@ -31,7 +31,8 @@ export default function usePriseEnMain(lire = lirePriseEnMain, ecran = null) {
     let vivant = true
     lireAvecCopie(lire)
       .then((d) => { if (vivant) setDonnees(d?.accorde && d.paliers?.length ? d : null) })
-      .catch(() => { if (vivant) setDonnees(null) })
+      // Une relecture ratée (serveur en panne ou débordé) n'efface pas ce qui est affiché ; un accès retiré, si.
+      .catch((err) => { if (vivant && [401, 403, 404].includes(err?.response?.status)) setDonnees(null) })
     return () => { vivant = false }
   }, [lire, tour])
 
