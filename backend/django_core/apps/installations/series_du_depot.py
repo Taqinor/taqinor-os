@@ -40,6 +40,22 @@ def rendre(company_id, produit_id, numeros, lieu_id):
                    installation=None, emplacement_id=lieu_id, bin=None)
 
 
+def exiger_inchange(company_id, produit_id, numeros, installation_id, lieu_id, a_bord):
+    """409 à l'annulation d'un geste : l'état, le chantier ou le lieu d'un numéro
+    n'est plus celui que :func:`charger` ou :func:`rendre` lui avait donné."""
+    statut = Statut.RESERVE if a_bord and installation_id else Statut.EN_STOCK
+    laisse = (statut, installation_id if a_bord else None, lieu_id)
+    for numero, *lu in _series(company_id, produit_id, numeros).values_list(
+            'numero_serie', 'statut', 'installation_id', 'emplacement_id'):
+        if tuple(lu) != laisse:
+            raise a_bouge(numero)
+
+
+def a_bouge(numero):
+    return ConflitEtat(f'Le numéro {numero} a bougé depuis ce geste : il ne s’annule plus. '
+                       'Annulez d’abord ce qui l’a suivi.')
+
+
 def poser(company_id, produit_id, numero, installation_id):
     """Relevé sur place : posé sur ce chantier, plus dans aucun lieu du stock."""
     return _ecrire(company_id, produit_id, [numero], Statut.POSE,
@@ -144,7 +160,7 @@ def _inscrire(company_id, produit_id, numeros, lieu_id, auteur_id):
 
 def noter_le_geste(geste, lignes):
     """Chargement ou remise (ou son annulation) : le registre suit les numéros cités.
-    Annuler un chargement rend à chaque numéro la promesse qu'il portait."""
+    Annuler un geste rend à chaque numéro la promesse qu'il portait."""
     annule = geste.annulation_de if geste.type == geste.Type.ANNULATION else None
     a_bord = geste.type == geste.Type.CHARGEMENT or (annule is not None and annule.type == geste.Type.RETOUR)
     for ligne in lignes:
@@ -161,15 +177,15 @@ def noter_le_geste(geste, lignes):
 
 
 def _retablir(company_id, annule):
-    """Geste annulé : un numéro qu'il avait inscrit reste au dépôt, en stock ; un
-    chargement annulé rend aussi à chacun la promesse qu'il portait."""
+    """Geste annulé : un numéro qu'il avait inscrit reste au dépôt, en stock ; les
+    autres reprennent la promesse qu'ils portaient."""
     chargement = annule.type == annule.Type.CHARGEMENT
     depot_id = annule.source_id if chargement else annule.destination_id
     for ligne in annule.lignes.all():
         for numero, avant in ligne.promis_avant.items():
             if avant is False:
                 rendre(company_id, ligne.produit_id, [numero], depot_id)
-            elif chargement:
+            else:
                 _ecrire(company_id, ligne.produit_id, [numero], Statut.RESERVE, installation_id=avant)
 
 

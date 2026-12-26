@@ -734,6 +734,44 @@ class TestLeRegistreSuitLeNumero(TestCase):
         self.annuler(f"gestes/{rendu['id']}")
         self.assertEqual(self.rangee(), [('en_stock', None, self.depot.pk)])
 
+    def refuser_l_annulation(self, geste):
+        avant = self.rangee(self.NUMERO)
+        reponse = auth(self.magasin).post(f"/api/django/stock/gestes/{geste['id']}/annuler/", {}, format='json')
+        self.assertEqual(reponse.status_code, 409, reponse.content)
+        self.assertIn(self.NUMERO, reponse.json()['detail'])
+        self.assertEqual(self.rangee(self.NUMERO), avant)
+
+    def autre_chantier(self):
+        return Installation.objects.create(
+            company=self.company, reference='CHT-SERIE-B', client=self.chantier.client)
+
+    def test_annuler_le_chargement_d_un_numero_pose_depuis_est_refuse(self):
+        charge = self.charger()
+        self.poser()
+        self.refuser_l_annulation(charge)
+
+    def test_annuler_un_geste_apres_un_rechargement_pour_un_autre_est_refuse(self):
+        charge = self.charger()
+        rendu = self.geste('rendre', source=self.van.pk, destination=self.depot.pk)
+        self.geste('charger', destination=self.van.pk, installation=self.autre_chantier().pk)
+        self.refuser_l_annulation(charge)
+        self.refuser_l_annulation(rendu)
+
+    def test_annuler_le_premier_de_deux_chargements_identiques_est_refuse(self):
+        charge = self.charger()
+        self.geste('rendre', source=self.van.pk, destination=self.depot.pk)
+        self.charger()
+        self.refuser_l_annulation(charge)
+
+    def test_annuler_le_retour_rend_la_promesse_qu_il_portait(self):
+        promis = self.autre_chantier()
+        self.charger_sans_numero()
+        self.serie.statut, self.serie.installation = 'reserve', promis
+        self.serie.save()
+        rendu = self.geste('rendre', source=self.van.pk, destination=self.depot.pk)
+        self.annuler(f"gestes/{rendu['id']}")
+        self.assertEqual(self.lire(), ('reserve', promis.pk, self.van.pk))
+
     def test_annuler_la_sortie_rend_chaque_numero_a_son_etat(self):
         promis = Installation.objects.create(
             company=self.company, reference='CHT-SERIE-5', client=self.chantier.client)
