@@ -1,1 +1,76 @@
-/* Stock L5 — accueil-telephone. */
+/* Stock L5 — accueil-telephone (planches TelAccueil et TelAccueilTech, 390 × 844). */
+.stock-l5 .st-at { box-sizing: border-box; min-height: calc(100dvh - 64px); padding: 16px 16px 20px; display: flex; flex-direction: column; color: var(--st-texte); }
+.stock-l5 .st-at :is(h1, h2, p, ul) { margin: 0; padding: 0; }
+.stock-l5 .st-at ul { list-style: none; }
+.stock-l5 .st-at a { color: inherit; text-decoration: none; }
+.stock-l5 .st-at-tete { height: 52px; display: flex; flex-direction: column; justify-content: space-between; padding: 0; }
+.stock-l5 .st-at-tete h1 { font: 700 20px/28px var(--st-titre); letter-spacing: -0.015em; }
+.stock-l5 .st-at-partiel { margin-top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; color: var(--st-manque); }
+
+.stock-l5 .st-at-recherche { margin-top: 12px; display: flex; gap: 8px; }
+.stock-l5 .st-at-recherche a { box-sizing: border-box; height: 52px; display: flex; align-items: center; border: 1.5px solid rgb(12 19 53 / 0.24); border-radius: 15px; background: var(--st-surface); }
+.stock-l5 .st-at-recherche .st-at-champ { flex: 1; min-width: 0; gap: 9px; padding: 0 8px 0 14px; color: var(--st-texte-3); font-size: 14px; font-weight: 500; }
+.stock-l5 .st-at-champ span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stock-l5 .st-at-recherche .st-at-scanner { width: 100px; justify-content: center; gap: 7px; font-size: 14px; font-weight: 700; }
+
+.stock-l5 .st-at-tuiles { margin-top: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.stock-l5 .st-at a.st-at-tuile { box-sizing: border-box; min-height: 72px; display: flex; align-items: center; gap: 9px; padding: 0 6px 0 11px; border-radius: 18px; background: var(--st-surface); box-shadow: var(--st-ombre); }
+.stock-l5 .st-at-tuile__icone { flex: none; width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; background: var(--st-nuit); color: var(--st-or); }
+.stock-l5 .st-at-tuile__textes { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.stock-l5 .st-at-tuile strong { font: 700 17px/22px var(--st-titre); letter-spacing: -0.01em; }
+.stock-l5 .st-at-tuile small { font-size: 13px; line-height: 18px; white-space: nowrap; color: var(--st-texte-2); }
+.stock-l5 .st-at-avance { display: flex; align-items: center; gap: 9px; padding-right: 7px; }
+.stock-l5 .st-at-barre { flex: 1; height: 6px; border-radius: 3px; overflow: hidden; background: rgb(230 228 221); }
+.stock-l5 .st-at-barre span { display: block; height: 100%; background: var(--st-nuit); }
+
+.stock-l5 .st-at-faire { margin-top: 12px; }
+.stock-l5 .st-at-faire h2 { margin: 0 4px 6px; font: 700 17px/24px var(--st-titre); letter-spacing: -0.01em; }
+.stock-l5 .st-at-liste { min-height: 342px; border-radius: 20px; overflow: hidden; background: var(--st-surface); box-shadow: var(--st-ombre); }
+.stock-l5 .st-at-liste li + li { border-top: 1px solid rgb(12 19 53 / 0.08); }
+.stock-l5 .st-at-ligne { box-sizing: border-box; min-height: 64px; display: flex; align-items: center; gap: 10px; padding: 5px 6px 5px 10px; }
+.stock-l5 .st-at-liste li:first-child .st-at-ligne { min-height: 72px; }
+.stock-l5 .st-at-liste li + li .st-at-ligne { min-height: 63px; }
+.stock-l5 .st-at-liste li:nth-child(5) .st-at-ligne { min-height: 77px; }
+.stock-l5 .st-at-ligne__icone { flex: none; width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: rgb(236 238 244); }
+.stock-l5 .st-at-ligne > svg { flex: none; color: var(--st-texte-3); }
+.stock-l5 .st-at-ligne__textes { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.stock-l5 .st-at-ligne__textes strong { font: 700 17px/22px var(--st-titre); letter-spacing: -0.01em; }
+.stock-l5 .st-at-ligne__textes > span { font-size: 14px; line-height: 19px; color: var(--st-texte-2); }
+.stock-l5 .st-at-alerte { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: var(--st-manque); }
+.stock-l5 .st-at-voir { width: 100%; min-height: 48px; border: 0; border-top: 1px solid rgb(12 19 53 / 0.08); background: transparent; font: 700 14px var(--st-police); color: var(--st-texte); }
+
+.stock-l5 .st-at a.st-at-or { box-sizing: border-box; flex: none; width: 100%; height: auto; min-height: 56px; margin-top: auto; display: flex; align-items: center; justify-content: center; padding: 0 12px; border-radius: 17px; font-size: 17px; text-align: center; color: var(--st-or-texte); }
+.stock-l5 .st-at > :has(+ .st-at-or) { margin-bottom: 20px; }
+
+.stock-l5 .st-at .st-at-carte { box-sizing: border-box; display: block; margin-top: 12px; min-height: 96px; padding: 12px 14px 12px 16px; border-radius: 20px; background: var(--st-surface); box-shadow: var(--st-ombre); }
+.stock-l5 .st-at-carte p { font-size: 14px; line-height: 20px; margin-top: 2px; color: var(--st-texte-2); }
+.stock-l5 .st-at-carte p.st-at-carte__jour { margin: 0; font-size: 13px; line-height: 18px; font-weight: 700; color: var(--st-texte-3); }
+.stock-l5 .st-at-carte h2 { margin-top: 2px; font: 700 17px/24px var(--st-titre); letter-spacing: -0.01em; }
+.stock-l5 .st-at section.st-at-carte:not(.st-at-carte--nuit) { display: flex; flex-direction: column; justify-content: center; }
+.stock-l5 .st-at .st-at-carte--nuit :is(h2, p) { margin-top: 0; }
+.stock-l5 .st-at .st-at-carte--nuit { border-radius: 22px; color: rgb(255 255 255); background: radial-gradient(circle at 96% 0%, rgb(226 181 74 / 0.34) 0, rgb(226 181 74 / 0.06) 38%, rgb(226 181 74 / 0) 70%), var(--st-nuit); box-shadow: 0 16px 34px rgb(12 19 53 / 0.28); }
+.stock-l5 .st-at-carte--nuit p, .stock-l5 .st-at-carte--nuit p.st-at-carte__jour { color: rgb(199 204 227); line-height: 26px; }
+.stock-l5 .st-at-carte--nuit p.st-at-carte__jour { line-height: 18px; }
+.stock-l5 .st-at-carte--nuit strong { color: rgb(255 255 255); }
+.stock-l5 .st-at-carte li { display: flex; align-items: center; gap: 10px; min-height: 36px; border-top: 1px solid rgb(255 255 255 / 0.11); font-size: 14px; line-height: 20px; font-weight: 700; }
+.stock-l5 .st-at-carte li[data-etat='pret'] { font-weight: 500; color: rgb(223 226 242); }
+.stock-l5 .st-at-carte__nom { flex: 1; min-width: 0; }
+.stock-l5 .st-at-carte__etat { flex: none; display: flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 700; color: rgb(255 255 255); }
+.stock-l5 .st-at-carte li[data-etat='pret'] .st-at-carte__etat { color: rgb(143 227 191); }
+.stock-l5 .st-at-rond { box-sizing: border-box; width: 14px; height: 14px; margin-right: 1px; border: 2px solid rgb(255 255 255); border-radius: 50%; }
+.stock-l5 .st-at-carte .st-etat { padding: 8px 0 0; color: rgb(255 255 255); }
+
+.stock-l5 .st-at-gestes { margin-top: 12px; display: flex; gap: 12px; }
+.stock-l5 .st-at-gestes > * { box-sizing: border-box; flex: 1; min-width: 0; min-height: 64px; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0 12px; border: 1.5px solid var(--st-contour); border-radius: 17px; background: var(--st-surface); font: 700 14px/18px var(--st-police); color: var(--st-texte); }
+.stock-l5 .st-demander-fait { margin-top: 12px; font-size: 14px; font-weight: 700; color: var(--st-ok); }
+.stock-l5 .st-at-demande { box-sizing: border-box; margin-top: 12px; min-height: 72px; display: flex; align-items: center; gap: 11px; padding: 8px 10px 8px 16px; border-radius: 18px; background: var(--st-surface); box-shadow: var(--st-ombre); }
+.stock-l5 .st-at-demande strong { font-size: 14px; line-height: 20px; }
+.stock-l5 .st-at-demande > svg { flex: none; color: var(--st-texte-3); }
+.stock-l5 .st-at-demande__textes { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.stock-l5 .st-at-demande__textes > span { font-size: 13px; line-height: 17px; color: var(--st-texte-2); }
+
+.stock-l5 .st-demander { margin-top: 20px; display: flex; flex-direction: column; gap: 12px; }
+.stock-l5 .st-demander h2 { font: 700 17px/24px var(--st-titre); }
+.stock-l5 .st-demander label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; font-weight: 700; }
+.stock-l5 .st-demander :is(input, select) { box-sizing: border-box; width: 100%; min-height: 52px; padding: 0 14px; border: 1.5px solid var(--st-contour); border-radius: 15px; background: var(--st-surface); font: 500 16px var(--st-police); color: var(--st-texte); }
+.stock-l5 .st-demander [role='alert'] { font-size: 14px; color: var(--st-manque); }
