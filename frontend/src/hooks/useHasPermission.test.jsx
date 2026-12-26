@@ -305,4 +305,7 @@ describe('useEstDirecteur (APOD2)', () => {
     expect(lire({ role: 'admin', role_nom: null })).toBe(true)
     expect(lire({ role: 'responsable', role_nom: null })).toBe(false)
   })
+  it('superuser : toujours, quel que soit son rôle (règle du serveur)', () => {
+    expect(lire({ role: 'admin', role_nom: 'Administrateur', permissions: [], user: { is_superuser: true } })).toBe(true)
+  })
 })

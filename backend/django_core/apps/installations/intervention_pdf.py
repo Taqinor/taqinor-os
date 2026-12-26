@@ -367,6 +367,21 @@ def statut_imprime(intervention):
     return str(max(S(intervention.statut), selon_les_heures, key=ordre.index).label)
 
 
+def jour_realise_imprime(intervention):
+    """Le jour « Réalisée le » du compte rendu : celui de la page du client
+    (``jours_reels.jour_du_compte_rendu``), jamais le jour d'un clic. ``None``
+    tant que l'intervention n'est pas finie (la page n'existe pas encore) ou
+    sans jour connu : le gabarit imprime alors la date prévue."""
+    from datetime import date
+
+    from .jours_reels import jour_du_compte_rendu
+    S = intervention.Statut
+    if intervention.statut not in (S.TERMINEE, S.VALIDEE):
+        return None
+    jour = jour_du_compte_rendu(intervention)
+    return date.fromisoformat(jour) if jour else None
+
+
 def compte_rendu_pdf(intervention, prenoms=False):
     """Génère le compte-rendu d'intervention (PDF, octets). Client-facing.
     ``prenoms`` : porte publique du client — intervenants par leur prénom."""
@@ -390,7 +405,7 @@ def compte_rendu_pdf(intervention, prenoms=False):
         # publique du client (``prenoms`` : P47-02).
         **_acces_au_site(inst, public=prenoms),
         'date_prevue': intervention.date_prevue,
-        'date_realisee': intervention.date_realisee,
+        'date_realisee': jour_realise_imprime(intervention),
         'arrivee_site_le': _heure_locale(intervention.arrivee_site_le),
         'depart_depot_le': _heure_locale(intervention.depart_depot_le),
         'retour_depot_le': _heure_locale(intervention.retour_depot_le),

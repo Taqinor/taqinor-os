@@ -33,7 +33,7 @@ import FicheInterventionModelesSection from './FicheInterventionModelesSection'
 
 const store = configureStore({
   reducer: {
-    auth: (s = { role: 'admin', role_nom: 'Directeur', permissions: [], user: null }) => s,
+    auth: (s = { role: 'admin', role_nom: 'Directeur', permissions: ['passe_outre_directeur'], user: null }) => s,
   },
 })
 
