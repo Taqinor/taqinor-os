@@ -5179,3 +5179,51 @@ ENTRER dès maintenant). `main` inchangé (`c53c5a64fc`).
 Points que le banc fait casser : l'ancien client pris pour un « payeur tiers » ; le client changé par un chemin qui
 n'écrit pas au journal (tâche, admin, fusion de doublons) ; l'aller-retour A → B → A ; ce que la lane a ajouté à `core`
 (couche de base sous contrat) ; le coût en requêtes de la page publique ; le reste 2 rejoué en rouge sur `main` seul.
+
+## Contre-vérification Opus : `lot69/cloud-restes-90-sur-main` @ `987db4eb59` (écran du devis : taille conseillée, changement de lead)
+
+**Verdict : NE PEUT PAS ENTRER en l'état.** Bonne en création, mais (1) elle introduit une régression en ÉDITION, et (2)
+`main` `c53c5a64fc` lui donne 1 fichier en conflit (`generator/hooks/useApercuEtude.js`). Les deux corrections ont été
+essayées par le vérificateur et tiennent ; une lane les applique sur la même branche (pas encore rendue).
+
+**La régression (chiffre enregistré sur un devis, y compris déjà ENVOYÉ)** : devis existant de 8 panneaux ; le vendeur tape
+une facture réelle (ou 12 mois), l'efface, puis clique « Auto-remplir » : la branche enregistre **10 panneaux / 54 300**
+alors que le conseil affiché est 6 et que `main` garde 8 / 50 800. Variante « un mois tapé puis effacé » : 6 / 47 300.
+Rien ne change sans le clic sur « Auto-remplir ». Correction : `generator/gestesTailleFactures.js::rouvrirTaille`
+(`!editId &&` à la place de `(v || !editId) &&`) : redonne 8 / 50 800, les 9 tests d'édition restent verts. Aucun test ne
+couvrait ce cas.
+
+**Ce que la branche gagne, en création (panneaux / TTC, moteur simulé)**
+
+| Geste | Attendu | `main` | Branche |
+|---|---|---|---|
+| 12 mois, hiver 2 000, Estimer | 6 / 66 500 | 10 / 73 500 | 6 / 66 500 |
+| idem, hiver 4 000 | 8 / 70 000 | 10 / 73 500 | 8 / 70 000 |
+| hiver effacé | 6 / 66 500 | 10 / 73 500 | 6 / 66 500 |
+| quantité changée sur le lead A, puis lead B | 3 / 61 300 | 9 / 71 700 | 3 / 61 300 |
+| produit échangé sur A, puis B | 3 / 61 300 | 6 + 3 / 69 200 | 3 / 61 300 |
+| prix baissé sur A, puis B | 3 / 61 300 | 60 600 | 61 300 |
+| accessoire ou panneau ajouté, puis B | gardé | gardé | gardé |
+| client changé sans lead (conseil 3) | 3 / 61 300 | 10 / 73 500 | 10 / 73 500 (hérité) |
+
+Devis créés à une taille différente du conseil sans geste du vendeur : `main` au moins 10 scénarios, la branche 3 (tous
+hérités de `main`).
+
+| Point | Verdict | Preuve |
+|---|---|---|
+| Périmètre | VRAI | 13 fichiers du front, aucun interdit, aucun fichier de test neuf ; `DevisGenerator.jsx` 2 264 → 2 250 |
+| Tests touchés | rien de relâché | aucune assertion retirée face à `main` ; le test A1 modifié attend ce que `main` exige déjà ailleurs (« Recalculer ne compose rien avant la réponse fraîche ») : changement voulu |
+| Nombre tapé jamais rejeté | VRAI | 961 tests verts ; `VisiteWizardPage` 112 / 112 (les 3 rouges annoncés par la lane tenaient au banc) |
+| Tests | VRAI | générateur 594 / 594 ; « SURVIT » 0 rouge sur 10 ; `node --test` 4 765 verts, 3 sautés, 0 rouge ; eslint, build, forme : OK |
+| Mutations | 5 rouges sur 6 | `perimee = false` dans `gardeTaille` ne fait rougir aucun test (test à ajouter, optionnel) |
+| Aveux de la lane | corrigés | « champ 6 / conseil 10 » était un artefact de son simulateur ; les deux lignes de panneaux 3 + 4 : voulu, identique à `main` (mais l'onduleur et le conseil restent calculés pour 3) |
+
+**À trancher par le fondateur** (tous déjà présents sur `main`)
+
+1. En édition, « facture d'hiver tapée puis effacée » puis « Auto-remplir » : 10 panneaux pour un conseil de 6.
+2. Changement de client SANS lead : la taille de l'ancien client reste (devis à 10 pour un conseil de 3, sans message).
+3. Prix négocié pour le lead A : il disparaît sans message en passant au lead B, même en revenant sur A (`main` le
+   gardait, mais l'appliquait aussi à B).
+
+Non vérifié : le vrai moteur de calcul (tailles simulées), le PDF imprimé, l'enregistrement en édition lu en base, la
+suite complète du générateur sur la fusion.
