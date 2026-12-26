@@ -23,11 +23,13 @@ import pointsRecette, { bilanConstats, bilanRecette, constatNettoye, constatsCli
 import { Coche, Svg } from './pictos'
 import Verifications from './Verifications'
 import useBrouillonsReserve from './useBrouillonsReserve'
+import useReservesGardees from './useReservesGardees'
 import { STATUS_LABELS, canonicalRank, canonicalStatus, peutAjouterReserve, peutLeverReserve } from '../statuses'
 import usePeutLireVentes from '../usePeutLireVentes'
 import { ecritureOuverte } from '../ecritures'
 import useEstDirecteurSansStore from '../../calepinage/useEstDirecteurSansStore'
 import { useFieldOutbox } from '../offline/useFieldOutbox'
+import { filerReserve } from '../offline/fieldOutbox'
 import InterventionLecteurSon from '../InterventionLecteurSon'
 
 /* ACHT1380 — « Réception avec le client » (tablette, maquette Reception) : les
@@ -240,6 +242,7 @@ export default function ReceptionChantier() {
   }), [id, peutLireVentes])
 
   useEffect(() => { if (id) charger() }, [id, charger])
+  const gardees = useReservesGardees(id, charger)
 
   // RC10-3 — `puis` : ce qui part APRÈS le geste, une fois qu'il est enregistré et relu (la photo d'une réserve). Son échec
   // est le sien : « Réessayer » ne rejoue que lui. `quoi` : ce que l'en-tête dit non enregistré.
@@ -336,6 +339,16 @@ export default function ReceptionChantier() {
   const compteVerifie = constats && [constats.court, bilan.fait && constats.aRenseigner ? `${constats.aRenseigner} à renseigner` : null].filter(Boolean).join(' · ')
   const dateEssai = dateFr(fiche?.date_essai ?? fiche?.date_recette)
   const ouvertes = reserves.filter((r) => r.statut === 'ouverte')
+  const aLeverEnTout = ouvertes.length + gardees.length
+  const notees = reserves.length + gardees.length
+  // Sans réseau : la réserve est gardée sur la tablette (avec sa photo) au lieu d'un échec.
+  const garderReserve = async (corps) => {
+    setNotee(null); setFaite(null); setOccupe(true)
+    try {
+      await filerReserve({ chantier: id, corps, connues: servies.map((r) => r.id) }, photoNouvelle)
+      setTexte(''); setEcheance(''); setResponsable(''); setPhotoNouvelle(null)
+    } catch (err) { setFaite(err.message) } finally { setOccupe(false) }
+  }
   const levees = reserves.filter((r) => r.statut !== 'ouverte')
   const bloquanteOuverte = ouvertes.some((r) => r.bloquante)
   const pieces = Array.isArray(pack?.pieces) ? pack.pieces : []
@@ -446,12 +459,12 @@ export default function ReceptionChantier() {
   const rappels = [
     !bilan.compte ? "Aucun essai n'est saisi pour ce chantier." : null,
     reservesInconnues ? 'Les réserves ne sont pas disponibles pour votre compte.' : null,
-    ouvertes.length ? `${pluriel(ouvertes.length, 'réserve')} ouverte${ouvertes.length > 1 ? 's' : ''} : ${ouvertes.length > 1 ? 'elles restent' : 'elle reste'} à lever après la signature.` : null,
+    aLeverEnTout ? `${pluriel(aLeverEnTout, 'réserve')} ouverte${aLeverEnTout > 1 ? 's' : ''} : ${aLeverEnTout > 1 ? 'elles restent' : 'elle reste'} à lever après la signature.` : null,
     pieces.length && absentes ? `${absentes} pièce${absentes > 1 ? 's' : ''} obligatoire${absentes > 1 ? 's' : ''} du dossier ${absentes > 1 ? 'manquent' : 'manque'} encore.` : null,
   ].filter(Boolean)
   const etapes = [
     ['verifier', 'Vérifier ensemble', compteVerifie ?? bilan.compte ?? resultat ?? 'aucun essai', verifie],
-    ['reserves', 'Réserves', reservesInconnues ? 'non disponibles' : ouvertes.length ? pluriel(ouvertes.length, 'ouverte') : (reserves.length ? 'toutes levées' : (versRemise ? 'aucune' : 'aucune notée')), !reservesInconnues && ouvertes.length === 0 && (reserves.length > 0 || versRemise)],
+    ['reserves', 'Réserves', reservesInconnues ? 'non disponibles' : aLeverEnTout ? pluriel(aLeverEnTout, 'ouverte') : (reserves.length ? 'toutes levées' : (versRemise ? 'aucune' : 'aucune notée')), !reservesInconnues && aLeverEnTout === 0 && (reserves.length > 0 || versRemise)],
     ['documents', 'Documents remis', pieces.length ? `${remises} sur ${totalLignes}${absentes ? ` · ${absentes} manque${absentes > 1 ? 'nt' : ''}` : ''}` : 'pack à préparer', pieces.length > 0 && manquantes === 0],
     ['signature', 'Signature', annule ? 'Chantier annulé' : receptionneSansPv ? 'Réceptionné sans PV' : (ETAT_ACTE[acte?.statut] ?? 'Acte à préparer'), acte?.statut === 'signe'],
   ]
@@ -501,7 +514,7 @@ export default function ReceptionChantier() {
                 {`${echec.quoi ?? 'Le dernier geste'} n'est pas ${echec.quoi ? 'enregistrée' : 'enregistré'}`}
                 <button type="button" className="ch-reception__lien" disabled={occupe} onClick={() => echec.rejouer()}>Réessayer</button>
               </span>
-            ) : file.online === false ? (
+            ) : file.online === false && aEnvoyer === 0 ? (
               <span className="ch-reception__enregistre" data-etat="hors-ligne" role="status">Hors ligne : rien ne part pour l'instant</span>
             ) : reservesInconnues ? null : (
               <span className="ch-reception__enregistre"><Svg taille={18} trait={2.4}><path d="M20 6L9 17l-5-5" /></Svg>Tout est enregistré<span className="ch-reception__sur-tablette"> sur la tablette</span></span>
@@ -551,7 +564,7 @@ export default function ReceptionChantier() {
             <h2 className="ch-reception__titre">Réserves</h2>
             {courant === 'reserves' ? <span className="ch-reception__pastille">en cours</span> : null}
             <span className="ch-reception__espace" />
-            <span className="ch-reception__compte-reserves">{reserves.length ? `${pluriel(reserves.length, 'réserve')} notée${reserves.length > 1 ? 's' : ''}` : 'Aucune réserve notée'}</span>
+            <span className="ch-reception__compte-reserves">{notees ? `${pluriel(notees, 'réserve')} notée${notees > 1 ? 's' : ''}` : 'Aucune réserve notée'}</span>
             {levees.length || retirees.length ? (
               <button type="button" className="ch-reception__levees" aria-expanded={voirLevees} onClick={() => setVoirLevees((v) => !v)}>
                 {[levees.length ? `${levees.length} levée${levees.length > 1 ? 's' : ''}` : null,
@@ -593,6 +606,17 @@ export default function ReceptionChantier() {
                 <GestesReserve reserve={r} gestes={gestesDe(r)} occupe={occupe} />
               </li>
             ))}
+            {gardees.map((g) => (
+              <li key={g.cle} className="ch-reception__reserve" data-statut="ouverte">
+                <span><strong>{g.description}</strong>
+                  {g.responsable ? <small>Responsable : <b>{g.responsable}</b></small> : null}
+                  <small className="ch-reception__statut">
+                    <Svg><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></Svg>
+                    {g.refus ? `Refusée par le serveur : ${g.refus}`
+                      : ['À envoyer', g.photo ? 'avec sa photo' : null, g.date_echeance ? `· à lever avant le ${dateFr(g.date_echeance)}` : null].filter(Boolean).join(' ')}
+                  </small></span>
+              </li>
+            ))}
           </ul>
           {faite ? <p className="ch-reception__note ch-reception__notee ch-reception__annonce" role="status" data-geste-fait="">{faite}</p> : null}
           {faite && levee ? <PrevenirClient messages={reception.messages_client} reserve={levee} /> : null}
@@ -606,10 +630,12 @@ export default function ReceptionChantier() {
           <form className="ch-reception__ajout" noValidate onSubmit={(e) => {
             e.preventDefault()
             const description = texte.trim()
-            if (description) {
+            const corps = { description, origine: ORIGINES_RESERVE[0].value, bloquante: false, date_echeance: echeance || null, responsable: responsable.trim() }
+            if (description && (file.online === false || navigator.onLine === false)) garderReserve(corps)
+            else if (description) {
               setNotee(null); setFaite(null)
               geste('reserves', async () => {
-                const creee = (await installationsApi.ajouterReserveChantier(id, { description, origine: ORIGINES_RESERVE[0].value, bloquante: false, date_echeance: echeance || null, responsable: responsable.trim() }))?.data
+                const creee = (await installationsApi.ajouterReserveChantier(id, corps))?.data
                 setTexte(''); setEcheance(''); setResponsable(''); setPhotoNouvelle(null)
                 setNotee(description)
                 return creee

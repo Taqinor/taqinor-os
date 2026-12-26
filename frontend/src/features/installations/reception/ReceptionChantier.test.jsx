@@ -13,6 +13,8 @@ import installationsApi from '../../../api/installationsApi'
 import documentsApi from '../../../api/documentsApi'
 import recordsApi from '../../../api/recordsApi'
 import ReceptionChantier from './ReceptionChantier'
+import { binaryOutbox } from '../offline/fieldOutbox'
+import { notifyOfflineOutboxChange } from '../../../lib/offlineOutbox'
 
 /* ACHT1380 — écran « Réception avec le client ». Les réponses viennent des
    exemples de contrat COMMITTÉS (jamais une charge inventée). Deux gardes :
@@ -641,6 +643,26 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(document.querySelector('.ch-reception__entete [data-etat="hors-ligne"]').textContent).toBe("Hors ligne : rien ne part pour l'instant")
   })
 
+  // Fidélité lot 5 — sans réseau, la réserve est GARDÉE sur la tablette (maquette « 2 à envoyer ») puis part seule.
+  it('sans réseau : la réserve est mise en file, montrée « À envoyer », puis envoyée une seule fois au retour', async () => {
+    preparer()
+    installationsApi.getReservesChantier.mockResolvedValue({ data: [] })
+    installationsApi.ajouterReserveChantier.mockResolvedValue({ data: { id: 31 } })
+    file.etat = { online: false, pending: 0, pendingPhotos: 0 }
+    monter()
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Ajouter une réserve' }), { target: { value: 'Vis de rail à resserrer' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter' }))
+    const ligne = (await screen.findByText('Vis de rail à resserrer')).closest('li')
+    expect(ligne.textContent).toMatch(/À envoyer/)
+    expect(installationsApi.ajouterReserveChantier).not.toHaveBeenCalled()
+    expect(document.querySelector('.ch-reception__entete [data-etat="echec"]')).toBeNull()
+    await binaryOutbox.flush()
+    notifyOfflineOutboxChange()
+    await waitFor(() => expect(screen.queryByText('Vis de rail à resserrer')).toBeNull())
+    expect(installationsApi.ajouterReserveChantier).toHaveBeenCalledTimes(1)
+    expect(installationsApi.ajouterReserveChantier.mock.calls[0][1]).toMatchObject({ description: 'Vis de rail à resserrer', origine: 'recette' })
+  })
+
   // Tour 4, RC4-3 — une réserve ajoutée ici peut porter son responsable et son délai (acceptés par le serveur à l'ajout).
   it('tour 4 RC4-3 · ajout d\'une réserve avec responsable et délai : les deux partent au serveur', async () => {
     preparer()
@@ -1215,7 +1237,7 @@ describe('ACHT1380 — Réception avec le client', () => {
     // Qui a coché, et quand, lus du serveur ; rien sous une case vide.
     const geste = 'cochée le 23/12/2026 par Youssef Alami'
     const ligne = (nom) => screen.getByRole('checkbox', { name: `${nom} : remis au client` }).closest('li')
-    expect(within(ligne('Garantie des panneaux')).getByText(geste)).toBeInTheDocument()
+    expect(ligne('Garantie des panneaux').textContent).toContain(geste)
     expect(ligne('Garantie de pose').textContent).not.toMatch(/cochée/)
     expect(screen.queryByRole('checkbox', { name: /Schéma/ })).toBeNull()
     expect(carte.textContent).toContain('Numéros de sériefacultatif15 sur 15 relevés')
@@ -1233,7 +1255,7 @@ describe('ACHT1380 — Réception avec le client', () => {
     installationsApi.getChantierReception.mockResolvedValue({ data: { ...lue, remise: { ...remise, remis: { ...remise.remis, 'garantie-pose': remise.remis['garantie-panneaux'] } } } })
     fireEvent.click(screen.getByRole('checkbox', { name: 'Garantie de pose : remis au client' }))
     await waitFor(() => expect(compte()).toBe('2 sur 4'))
-    expect(await within(ligne('Garantie de pose')).findByText(geste)).toBeInTheDocument()
+    await waitFor(() => expect(ligne('Garantie de pose').textContent).toContain(geste))
     cleanup()
 
     // Sans le droit : les cases se lisent, éteintes ; sans notice ni série servies : « à joindre », aucune ligne de séries.
