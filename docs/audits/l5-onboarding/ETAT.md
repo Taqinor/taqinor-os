@@ -1,8 +1,9 @@
 # L5 « Prise en main » (onboarding accordé par le Directeur) — état du chantier (à lire EN PREMIER pour reprendre)
 
 Dernière écriture : 26/12/2026 par la session cloud du tour 0 · poussé sur `claude/gallant-mendel-qn8nn0`.
-**Prochaine action unique** : écrire le contrat de sortie (`contrat-de-sortie.md`) depuis la synthèse et la maquette
-v1.2, puis inscrire les tâches dans le plan du propriétaire (unité « parametres »).
+**Prochaine action unique** : assembler les lanes de construction du lot 0 (branches `lane/pem-a` PEM1-3,
+`lane/pem-b` PEM20, `lane/pem-c` PEM11) sur `claude/gallant-mendel-qn8nn0`, pousser, lire la CI de la PR
+taqinor/taqinor-os#1752, puis lancer la vague suivante (PEM4-6, PEM9-15, PEM21-26, PEM27) selon les `@after` du plan.
 
 ## Demande et cadre
 - Demande de Reda (26/12/2026), résumée sans la déformer : un L5 sur une nouvelle prise en main que le Directeur peut
@@ -49,6 +50,24 @@ v1.2, puis inscrire les tâches dans le plan du propriétaire (unité « paramet
 3. Le référent valide « Prêt » (le Directeur garde « Valider moi-même »).
 4. Texte et image d'abord ; emplacement vidéo caché tant qu'il est vide.
 Maquette v1.2 : `maquettes/CORRECTIONS-v1.2.md`.
+
+## Construction (ajouté le 26/12/2026)
+- Reda, 26/12 au soir : « stop asking me », « keep always all lanes full, I want this to finish asap ». Plus aucune
+  question ; les choix par défaut sont écrits au contrat (§ 3 « À CONFIRMER ») et ci-dessous.
+- Pris par défaut sans lui redemander : les deux migrations de schéma additives (PEM3 tables de l'app `onboarding`,
+  PEM20 colonne « exemple » sur lead et client) sont construites — elles ne s'appliquent en production qu'à son
+  déploiement ; PEM52 (sixième mécanisme, l'aide de terrain du téléphone) suit la décision n° 1 : retiré en dernier,
+  après le remplaçant vérifié ; le téléphone de la fiche d'exemple est celui de l'employé ; aucun envoi réel n'est
+  possible depuis la fiche d'exemple (recherche R3/S).
+- Plan : groupe PEM, 52 tâches dans 12 plans (`grep -rn "PEM[0-9]* —" docs/plans`). Brief des lanes :
+  `BRIEF-CONSTRUCTION.md`. PR en brouillon : taqinor/taqinor-os#1752 (suivie par la session).
+- Claims : `plan_claims.py claim app:onboarding` a échoué depuis la session cloud (aucune clé gardée) — à reprendre
+  depuis un poste si une autre session travaille sur les mêmes plans.
+- Outils dans le conteneur cloud : dépendances backend et frontend installées ; Postgres 16 local présent ;
+  `dockerd` démarre (essai de 20 s) — une pile de revue est donc possible ici, pas encore montée.
+- Recherche : 3 tours, synthèse `recherche/SYNTHESE.md` (3 137 lignes de preuve recomptées pour les tours 1 et 2,
+  tour 3 en plus) ; contre-vérifications V1, V2, V3 (0 citation introuvable ; 3 à 9 % de preuves mal employées,
+  corrigées dans la synthèse).
 
 ## Restes connus
 - Aucune voix marocaine ou arabophone solide au tour 1 (lane dédiée au tour 2).
