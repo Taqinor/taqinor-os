@@ -11,14 +11,14 @@ import {
 } from 'lucide-react'
 import { telHref, waHref } from '../../../lib/contactLinks'
 import {
-  BOUTON, JETONS, OR, PANNEAU, TITRE, aFaire, chemin, dateDite, estTechnicien, heure, prenomDe, retourDuMetier, useActionDoree, useMoi,
+  BOUTON, JETONS, OR, PANNEAU, TITRE, aFaire, chemin, dateDite, estTechnicien, heure, prenomDe, retourDuMetier, signalerClic, useActionDoree, useMoi,
 } from './commun'
 import { usePourLeCompte } from './acces'
 import CartePriseEnMain from './CartePriseEnMain'
 import EtatsDeFin from './EtatsDeFin'
 import Nouvelles from './Nouvelles'
 import PanneauAide from './PanneauAide'
-import { remettrePlusTard, signalerOuverture } from './priseEnMainApi'
+import { remettrePlusTard } from './priseEnMainApi'
 import useFicheExemple from './useFicheExemple'
 import { surLaFiche, designerDesQuIlParait, useViser } from './viser'
 import { getApiError } from '../../../lib/apiError'
@@ -202,7 +202,7 @@ export default function BienvenuePage({ lire }) {
   const aEssayer = premier.gestes.find((g) => g.etat === 'a_faire' || g.etat === 'nouveau') ?? premier.gestes[0]
   const par = ouvertPar(donnees)
 
-  const ouvrir = (g) => { Promise.resolve(signalerOuverture(g.cle)).catch(() => {}) }
+  const ouvrir = (g) => signalerClic(g.cle)
   // La fiche d'exemple n'est annoncée que si sa route a répondu.
   const proposee = exemple.fiche !== undefined
   // Z18 A3-01 — sur la fiche ouverte, on montre le geste qui suit celui que l'essai vient de cocher.

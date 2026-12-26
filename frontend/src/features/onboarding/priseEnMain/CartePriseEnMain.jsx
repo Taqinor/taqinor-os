@@ -8,11 +8,11 @@ import {
 import useEstTelephone from '../../../hooks/useEstTelephone'
 import { telHref, waHref } from '../../../lib/contactLinks'
 import { fuseauMaroc } from '../../../lib/dateLocale'
-import { remettrePlusTard, signalerOuverture } from './priseEnMainApi'
+import { remettrePlusTard } from './priseEnMainApi'
 import usePriseEnMain from './usePriseEnMain'
 import {
   PHRASE_VRAI_CLIENT, decompte, estTechnicien, marquerFinVue, poserCarteDoree, surUnVraiClient,
-  useActionDoree, useFin,
+  signalerClic, useActionDoree, useFin,
 } from './commun'
 import { nomEcran } from './nomEcran'
 import useFicheExemple from './useFicheExemple'
@@ -60,7 +60,7 @@ function LienDore(props) {
 }
 const prenomDe = (nom) => nom.split(' ')[0]
 // Ouvrir l'écran d'un geste se signale ; un échec ne gêne pas la navigation.
-const ouvrir = (g) => () => { Promise.resolve(signalerOuverture(g.cle)).catch(() => {}) }
+const ouvrir = (g) => () => signalerClic(g.cle)
 
 function detailDe(g, maintenant) {
   if (dejaSu(g)) {

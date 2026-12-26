@@ -1627,6 +1627,24 @@ describe('MaJourneePage (PEM29 — prise en main)', () => {
     expect(ouvertures()).toHaveLength(1)
   })
 
+  it('mur d’accord devant la journée : la preuve d’ouverture ne part qu’après (B4-08)', async () => {
+    window.dispatchEvent(new Event('taqinor:auth-logout')) // une nouvelle session
+    const moi = JSON.parse(JSON.stringify(exempleContrat('onboarding', 'prise_en_main_moi')))
+    Object.assign(moi.paliers[0].gestes[0], { cle: 'ouvrir_ma_journee', etat: 'a_faire', fait_le: null })
+    lecture.mockImplementation((url, config) => (url === MOI ? Promise.resolve({ data: moi }) : vraiGet(url, config)))
+    const contrat = reponseContrat('installations', 'gps_mon_consentement')
+    installationsApi.getMonConsentementGps.mockResolvedValue(contrat)
+    installationsApi.accepterConsentementGps.mockResolvedValue({ data: { ...contrat.data, statut: 'actif' } })
+    const ouvertures = () => post.mock.calls.filter(([url]) => url.endsWith('/ouvertures/'))
+    const user = userEvent.setup()
+    rendre()
+    await screen.findByTestId('gps-consentement-bloquant')
+    await act(() => new Promise((r) => setTimeout(r, 100)))
+    expect(ouvertures()).toEqual([])
+    await user.click(screen.getByRole('button', { name: /J'ai lu et j'accepte/ }))
+    await waitFor(() => expect(ouvertures()).toHaveLength(1))
+  })
+
   it('fonction éteinte pour la société : aucune lecture, aucune carte', async () => {
     const auth = { user: { id: 7 }, role: 'normal', role_nom: 'Technicien', permissions: ['installation_voir'], modulesDesactives: ['prise_en_main'] }
     render(<Provider store={configureStore({ reducer: { auth: (s = auth) => s } })}>

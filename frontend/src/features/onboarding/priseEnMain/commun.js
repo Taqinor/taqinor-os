@@ -1,7 +1,7 @@
 // PEM31-34 — ce que les écrans de la prise en main partagent (jetons v2, dates, lecture).
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { fuseauMaroc } from '../../../lib/dateLocale'
-import { lirePriseEnMain } from './priseEnMainApi'
+import { lirePriseEnMain, signalerOuverture } from './priseEnMainApi'
 
 // Jetons du langage v2 (LANGAGE.md), clair puis sombre.
 export const JETONS = [
@@ -98,6 +98,12 @@ export const marquerFinVue = (fin) => {
   try { window.localStorage.setItem(FIN_VUE, fin); return true } catch { return false }
 }
 export const chemin = (g) => g.chemin.replace(/\/:[^/]+/g, '')
+
+// Toucher un lien signale l'ouverture ; un échec ne gêne pas la navigation. B4-08 — « Ouvrir
+// Ma journée » non : seul l'écran le prouve, une fois affiché (mur d'accord passé).
+export const signalerClic = (cle) => {
+  if (cle !== 'ouvrir_ma_journee') Promise.resolve(signalerOuverture(cle)).catch(() => {})
+}
 
 /* Ces gestes ne se font pas sur la fiche d'exemple : une décision ou un encaissement demandent un
    vrai client, et sans la fiche (`detourne`) il n'y a pas de visite à planifier. Ni bouton doré,

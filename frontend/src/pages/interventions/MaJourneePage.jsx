@@ -1106,7 +1106,9 @@ export default function MaJourneePage() {
   const telephone = useEstTelephone()
   const [relu, setRelu] = useState(0) // un geste fait ici : la carte et l'aide se relisent
   // UNE lecture pour la carte, « ? Aide » et la ligne du matériel : un seul « sur 5 ».
-  const donneesAide = useAideTerrain(relu, 'ouvrir_ma_journee')
+  // B4-08 — la journée n'est « ouverte » qu'affichée : accord répondu et non bloquant.
+  const donneesAide = useAideTerrain(relu,
+    lueGps && !consentementBloquant(consentementGps) ? 'ouvrir_ma_journee' : null)
   // C05 — le serveur coche à la lecture : chaque écriture faite ici relit la carte, une fois.
   const apresGeste = useCallback(() => { setRelu((n) => n + 1); return load() }, [load, setRelu])
   useEffect(() => {

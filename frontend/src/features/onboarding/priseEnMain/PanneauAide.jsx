@@ -7,9 +7,8 @@ import useEstTelephone from '../../../hooks/useEstTelephone'
 import { telHref, waHref } from '../../../lib/contactLinks'
 import {
   BOUTON, JETONS, OR, PANNEAU, PHRASE_VRAI_CLIENT, TITRE, aFaire, chemin, dateDite, decompte, estTechnicien, heure,
-  jour, prenomDe, proposeAide, recouvrirEcran, reglerAide, reste, surUnVraiClient, useMoi,
+  jour, prenomDe, proposeAide, recouvrirEcran, reglerAide, reste, signalerClic, surUnVraiClient, useMoi,
 } from './commun'
-import { signalerOuverture } from './priseEnMainApi'
 import GesteAbsent from './GesteAbsent'
 import Nouvelles from './Nouvelles'
 import { useViser } from './viser'
@@ -26,7 +25,7 @@ const AUSSI_ICI = [
 ]
 const surCetEcran = (g, ecran) => Boolean(document.querySelector(`[data-aide="${g.ancre}"]`)) || chemin(g) === ecran
   || AUSSI_ICI.some(([route, cles]) => route.test(ecran) && cles.includes(g.cle))
-const signaler = (g) => { Promise.resolve(signalerOuverture(g.cle)).catch(() => {}) }
+const signaler = (g) => signalerClic(g.cle)
 // Sur l'écran réel qui porte son repère (ses propres devis, ses paiements), le geste se montre.
 const sansCible = (g) => surUnVraiClient(g) && !document.querySelector(`[data-aide="${g.ancre}"]`)
 
