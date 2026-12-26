@@ -69,6 +69,10 @@ En-tête
 | D8 | La veille d'une pose : chargé dans la camionnette ou sorti ? | chargé (la camionnette est un lieu ; seule la pose retire du stock) | Reda 26/12 : « Chargé dans la camionnette » |
 | D9 | Écrans en plus : Rendre, Charger la camionnette, Suivre un numéro de série, Démarrage guidé | les quatre | Reda 26/12 : les quatre |
 | D10 | Article à zéro ou tout promis, et quelqu'un veut le sortir | laisser passer, liste « à vérifier » | Reda 26/12 : « Laisser passer, à vérifier » |
+| D11 | Réception conforme : 3 gestes (rien de prérempli, « Tout est arrivé comme commandé ») au lieu des 2 visés par K6 | 3 gestes | tranché par l'orchestrateur le 26/12 (Reda : « dont ask me »), option prudente et réversible ; K6 se lit 3 pour ce parcours |
+| D12 | Retour fait par un technicien | compté tout de suite au dépôt, marqué « à vérifier » pour le magasinier qui contrôle l'état | tranché par l'orchestrateur le 26/12, réversible |
+| D13 | Le technicien compte-t-il sa camionnette ? | oui, il COMPTE ; seul le gérant valide les écarts (règle 8) | tranché par l'orchestrateur le 26/12, réversible |
+| D14 | « Promis » ou « Réservé » | « Promis », comme la maquette approuvée ; un seul mot à changer si le dépôt dit autrement | tranché par l'orchestrateur le 26/12, réversible |
 
 ## 4. Journal du contrat
 - 26/12/2026 — contrat écrit au tour 0 (session cloud). K10 non enregistré : première tâche de la session suivante,
@@ -77,3 +81,4 @@ En-tête
   par D9 : la liste des écrans passe de 12 à 18 (`amelioration/A2-DECISIONS.md`) ; K4 se lira « 18 / 18 » quand la
   maquette sera approuvée. D4, D5, D8, D9, D10 répondues.
 - 26/12/2026 — D1 répondue : Reda approuve la maquette 1 (18 planches) comme référence. K4 se lit désormais « 18 / 18 ».
+- 26/12/2026 — Reda : « iam going to sleep dont ask me ». D11 à D14 tranchées par l'orchestrateur (option la plus prudente et réversible), à lui montrer dans le prochain rapport.

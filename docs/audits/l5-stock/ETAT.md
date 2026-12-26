@@ -33,8 +33,7 @@ article à zéro : laisser passer, « à vérifier ».
 
 ## Ce qui n'est PAS fait
 - Reda a APPROUVÉ la maquette 1 le 26/12/2026 (« Maquette approuvée ») : elle fait foi (D1). Aucun code n'est encore écrit.
-- Questions encore ouvertes pour lui : réception conforme en 3 gestes (contrat : 2) ; le retour d'un technicien compte-t-il
-  tout de suite et qui contrôle l'état ; le technicien compte-t-il sa camionnette ; « Promis » ou « Réservé ».
+- Les quatre questions restantes sont tranchées par l'orchestrateur (contrat D11 à D14, réversibles) : Reda a dit de ne plus lui demander.
 - États « à dessiner plus tard » listés dans chaque plan `A2-ecrans-*.md` (vide, erreur, sans réseau…) ; l'onglet « Plus »
   du téléphone n'a pas d'écran.
 - `SYNTHESE.md` ne couvre que R1-R17 ; les tours 3 et 4 sont exploités dans A1 et A2, pas resynthétisés.
