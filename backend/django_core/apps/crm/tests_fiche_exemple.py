@@ -1228,6 +1228,47 @@ class VisiteABlancTests(SocleDevisExemple):
             with self.subTest(canal=canal):
                 espion.assert_not_called()
 
+    def test_retirer_emporte_devis_et_visite_et_rien_d_autre(self):
+        """K23 — envoyé et faite, le devis et la visite d'essai partent avec
+        la fiche ; les vrais, et ceux d'un collègue, restent."""
+        from apps.ventes.models import Devis
+        from apps.visites.models import VisiteTerrain
+        devis = self.devis_d_essai()
+        for url in (f'{DEVIS}{devis.pk}/envoyer-exemple/',
+                    f'{self.url}terminer/'):
+            rep = self.api.post(url, {}, format='json')
+            self.assertEqual(rep.status_code, 200, rep.content)
+        collegue = self.compte('collegue', 'Commercial responsable',
+                               phone_number=NUMERO)
+        self.accorder(collegue)
+        sienne, _ = services.creer_exemple(collegue)
+        rep = self.api_de(collegue).post(
+            f'{DEVIS}auto/', {'lead': sienne.pk}, format='json')
+        self.assertEqual(rep.status_code, 201, rep.content)
+        vrai = Lead.objects.create(
+            company=self.company, nom=self.lead.nom, owner=self.employe)
+        restent = [
+            Devis.all_objects.get(pk=rep.json()['id']),
+            Devis.objects.create(
+                company=self.company, created_by=self.employe, lead=vrai,
+                reference='DEV-1', client=Client.objects.create(
+                    company=self.company, nom=self.lead.nom)),
+            *(VisiteTerrain._base_manager.create(
+                company=self.company, lead=lead, commercial=self.employe)
+              for lead in (sienne, vrai))]
+        self.assertEqual(self.api.delete(URL).status_code, 204)
+        for parti in (self.lead, devis, self.visite):
+            self.assertFalse(type(parti)._base_manager.filter(
+                pk=parti.pk).exists(), parti)
+        self.assertEqual(
+            Devis._base_manager.count() + VisiteTerrain._base_manager.count(),
+            len(restent))
+        for objet in restent:
+            self.assertTrue(type(objet)._base_manager.filter(
+                pk=objet.pk).exists(), objet)
+        self.assertLessEqual(
+            {'envoyer_devis', 'terminer_visite'}, self.gestes_faits())
+
     def test_une_vraie_visite_garde_ses_regles(self):
         from apps.visites.models import VisiteTerrain
         vrai = Lead.objects.create(
