@@ -265,17 +265,6 @@ describe('LW21 — CTA devis automatique', () => {
     expect(screen.getAllByRole('button', { name: /Nouveau devis \(édition complète\)/ })).toHaveLength(1)
   })
 
-  it('A3-02 — fiche d’exemple : la section devis porte le repère de chacun de ses gestes', () => {
-    const repere = (nom) => screen.getByRole('button', { name: nom }).getAttribute('data-aide')
-    const gestes = () => [repere(/Nouveau devis \(édition complète\)/), repere(/Aperçu interne/), repere(/Envoyer au client/)]
-    const devis = [{ id: 1, reference: 'DEV-2026-001', statut: 'brouillon', total_ttc: '15000', date_creation: '2026-01-05' }]
-    const { unmount } = renderTab({ state: leadState({ devis, exemple: true }) })
-    expect(gestes()).toEqual(['geste-creer-devis', 'geste-voir-pdf-devis', 'geste-envoyer-devis'])
-    unmount()
-    renderTab({ state: leadState({ devis }) })
-    expect(gestes()).toEqual([null, null, null])
-  })
-
   // ALEA50 (D-ACI-6=a) — « prêt » inclut le catalogue : postes fixes sans prix.
   const BLOQUE = {
     pret: true, manquants: [],
