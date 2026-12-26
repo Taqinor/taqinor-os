@@ -854,7 +854,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
       <p className="text-sm" data-testid="cal234-selection">
         {selection.size === 0
           ? 'Aucun module sélectionné.'
-          : `${selection.size} module(s) sélectionné(s).`}
+          : `${selection.size} ${selection.size === 1 ? 'module sélectionné' : 'modules sélectionnés'}.`}
       </p>
 
       <div className="flex flex-wrap items-end gap-3">

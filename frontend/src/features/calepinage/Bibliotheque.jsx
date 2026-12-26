@@ -841,7 +841,7 @@ export default function Bibliotheque() {
                     {' — '}
                     <span className="text-muted-foreground">
                       {kit.modules_par_kit != null
-                        ? `${kit.modules_par_kit} module(s)/kit`
+                        ? `${kit.modules_par_kit} ${Number(kit.modules_par_kit) === 1 ? 'module' : 'modules'}/kit`
                         : 'composition non renseignée'}
                       {kit.puissance_module_w ? ` · ${kit.puissance_module_w} W` : ''}
                     </span>

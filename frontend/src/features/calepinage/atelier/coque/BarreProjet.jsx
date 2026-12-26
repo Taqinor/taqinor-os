@@ -135,6 +135,21 @@ function EntreeVisite({ id }) {
   ))
 }
 
+/** ACAL1835 — tablette : « Plein écran » et « Remettre le nord » quittent la carte pour « Plus » (22 commandes au plus,
+    D-ACAL-283). Le geste reste celui du bouton de la carte, masqué par la feuille (56-coque-responsive.css) : il est cliqué. */
+function CommandesCarte() {
+  const geste = (selecteur) => (e) => {
+    document.querySelector(selecteur)?.click()
+    e.currentTarget.closest('details').open = false
+  }
+  return (
+    <div className="cal-barre-plus-carte">
+      <button type="button" className="cal-barre-entree" onClick={geste('.cal-carte-plein-ecran')}>Plein écran</button>
+      <button type="button" className="cal-barre-entree" onClick={geste('#rp9-compass')}>Remettre le nord</button>
+    </div>
+  )
+}
+
 export default function BarreProjet({
   retour, titre, sousTitre = '', enregistrement = null, expert = false, onExpert,
   libelleDevis = 'Générer le devis', onDevis = null, lienDevis = null, devisEnCours = false, cache = false, attenteSimulation = false, attenteLecture = false,
@@ -229,10 +244,11 @@ export default function BarreProjet({
         Mode expert
       </label>
       {!replie.has('mode') && segmente()}
-      {replie.size > 0 && (
+      {(replie.size > 0 || tablette) && (
         <MenuPlus>
           {replie.has('mode') && segmente()}
           {replie.has('visite') && entree()}
+          {tablette && <CommandesCarte />}
         </MenuPlus>
       )}
       {/* R41-10 — la phrase d'attente DANS le bandeau (plus une bulle posée sur l'étape), ne se lit ici que si l'attente vient

@@ -80,7 +80,7 @@ def signaux(conception):
         if verdict.code in CODES_SURCHARGE_COURANT)
     reste = int(getattr(conception.resultat, 'reste_total', 0) or 0)
     if reste > 0:
-        lignes.append("%d module(s) restent hors chaîne" % reste)
+        lignes.append("%d modules restent hors chaîne" % reste if reste > 1 else "1 module reste hors chaîne")
     return lignes
 
 

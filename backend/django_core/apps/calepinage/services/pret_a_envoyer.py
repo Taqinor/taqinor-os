@@ -1143,7 +1143,7 @@ def _hypotheses_conso(suppose):
                          'Aucune hypothèse servie', cible=CIBLE_KWH)
     # Pour information : la facture du lead est la source normale, elle ne retient pas le dossier (à confirmer).
     return _controle('hypotheses_conso', libelle, 'info',
-                     '%d hypothèse(s) à confirmer' % len(hypotheses),
+                     '%d hypothèse%s à confirmer' % (len(hypotheses), 's' if len(hypotheses) > 1 else ''),
                      cause=str(hypotheses[0]),
                      geste='Confirmer la consommation', cible=CIBLE_KWH)
 
@@ -1816,7 +1816,7 @@ def controle_pentes_confirmees(calepinage):
         return _controle('pentes_confirmees', libelle, 'ok', 'Confirmées',
                          cible=CIBLE_PENTE)
     return _controle('pentes_confirmees', libelle, 'a_regler',
-                     '%d hypothèse(s) à confirmer' % len(messages),
+                     '%d hypothèse%s à confirmer' % (len(messages), 's' if len(messages) > 1 else ''),
                      cause=' '.join(messages), geste='Confirmer la pente',
                      cible=CIBLE_PENTE)
 

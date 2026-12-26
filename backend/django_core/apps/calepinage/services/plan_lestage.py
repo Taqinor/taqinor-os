@@ -160,7 +160,7 @@ def _bandeau(calepinage, repartition, zones):
             for s, noms in par_source.items()]
     sources = ' et '.join(filter(None, [', '.join(refs[:-1]), refs[-1]]))
     lignes = [f'Plan de lestage — {titre_du_dossier(calepinage)}'] + [
-        f'{TEINTES[z][0]} : {totaux[z]} module(s), lest additionnel '
+        f'{TEINTES[z][0]} : {totaux[z]} module{"s" if totaux[z] > 1 else ""}, lest additionnel '
         f'{_kg(lest[z])}' for z in TEINTES] + [
         f"Lest additionnel total : {_kg(repartition['total_lest_kg'])}",
         f"Valeurs saisies par {societe} d'après {sources}, non calculées."]

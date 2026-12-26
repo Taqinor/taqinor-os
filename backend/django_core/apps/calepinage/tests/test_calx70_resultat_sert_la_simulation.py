@@ -605,7 +605,7 @@ class ConsommationARenseignerTest(SimpleTestCase):
                                             SimpleNamespace(lead_id=None, company=None))
         controle = _hypotheses_conso([{'code': 'allee_par_defaut', 'libelle': 'allée'}, entree])
         self.assertEqual((controle['etat'], controle['valeur_texte'], controle['cause']),
-                         ('info', '1 hypothèse(s) à confirmer', entree['libelle']))
+                         ('info', '1 hypothèse à confirmer', entree['libelle']))
         self.assertEqual(_hypotheses_conso([{'code': 'allee_par_defaut'}])['valeur_texte'], 'Aucune hypothèse servie')
 
     def test_rien_a_renseigner_la_raison_seule(self):

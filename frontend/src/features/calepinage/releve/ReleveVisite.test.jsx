@@ -825,12 +825,9 @@ describe('ACAL1836 — le relevé sur la maquette v2 : la carte du toit, les cot
     await waitFor(() => expect(screen.getByTestId('releve-longueur')).toHaveValue('12,4'))
     expect(screen.getByTestId('releve-largeur')).toHaveValue('8,6')
     expect(screen.getByTestId('releve-cotes-reprises')).toHaveTextContent('Reprises du toit')
-    // Lot 40 (ACAL1836) — l'explication est repliée derrière « ? » (Telephone.dc.html) : fermée à l'ouverture, rien de supprimé.
-    const explication = screen.getByTestId('releve-cotes-explication')
-    expect(explication.tagName).toBe('DETAILS')
-    expect(explication.open).toBe(false)
-    expect(explication).toContainElement(screen.getByTestId('releve-cotes-reprises'))
-    expect(within(explication).getByText('D’où viennent ces cotes ?')).toBeInTheDocument()
+    // ACAL1836 — la mention se lit sans toucher : hors de tout <details>, et aucun « ? » pour un toit à un seul pan.
+    expect(screen.getByTestId('releve-cotes-reprises').closest('details')).toBeNull()
+    expect(screen.queryByTestId('releve-cotes-explication')).toBeNull()
     // La carte du toit porte le plan servi et les mêmes cotes en pilules.
     expect(within(screen.getByTestId('releve-carte-toit')).getByTestId('client-plan')).toBeInTheDocument()
     expect(screen.getByTestId('releve-cote-longueur')).toHaveTextContent('12,4')
