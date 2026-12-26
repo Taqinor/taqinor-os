@@ -55,6 +55,18 @@ describe('Produits — bureau', () => {
     expect(screen.getByRole('button', { name: 'Exporter' })).toBeInTheDocument()
   })
 
+  it('dit l’ordre réel du serveur, par nom, tant qu’il ne sait pas trier par urgence', async () => {
+    monter()
+    await screen.findByText('Villa Idrissi')
+    expect(screen.getByText('Triés : par nom')).toBeInTheDocument()
+    expect(screen.queryByText(/le plus urgent en haut/)).toBeNull()
+    expect(screen.getByRole('columnheader', { name: 'Article' })).toHaveAttribute('aria-sort', 'ascending')
+    expect(screen.queryByRole('button', { name: 'État' })).toBeNull()
+    expect(lectures.produits).toHaveBeenLastCalledWith({ page: 1, page_size: 50 })
+    fireEvent.click(screen.getByRole('button', { name: 'Article' }))
+    await waitFor(() => expect(lectures.produits).toHaveBeenLastCalledWith({ ordering: '-nom', page: 1, page_size: 50 }))
+  })
+
   it('une pastille filtre côté serveur, et « Commander » porte la quantité corrigée vers Achats', async () => {
     monter()
     fireEvent.click(await screen.findByRole('button', { name: /^À commander/ }))
