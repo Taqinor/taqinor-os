@@ -1,9 +1,10 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { EtatLecture } from '../../commun/Pieces'
 import { compte, lieu, quantite } from '../../commun/mots'
+import useLecture from '../../commun/useLecture'
 import Icone from '../../dessin/Icone'
-import { estPose, estPresent, etatSerie, jourMois, promisParNumero } from './donnees'
+import { estPose, estPresent, etatSerie, jourMois, lireRendus, promisParNumero } from './donnees'
 
 const BarcodeScanner = lazy(() => import('../../../pwa/BarcodeScanner'))
 
@@ -19,6 +20,8 @@ export default function Numeros({ produit, lecture, promis }) {
   const [cherche, setCherche] = useState('')
   const [scan, setScan] = useState(false)
   const { donnees, erreur, chargement, relire } = lecture
+  const libresDits = (donnees ?? []).filter((s) => s.statut === 'en_stock').map((s) => s.numero_serie).join('\n')
+  const rendus = useLecture(useMemo(() => (libresDits ? () => lireRendus(libresDits.split('\n'), produit.id) : null), [libresDits, produit.id])).donnees
   if (!produit.suivi_serie && !donnees?.length) {
     return (
       <section className="sfi-carte sfi-numeros" aria-label="Numéros de série">
@@ -66,11 +69,12 @@ export default function Numeros({ produit, lecture, promis }) {
           <ul>
             {visibles.map((s) => {
               const etat = etatSerie(s, carte)
+              const rendu = etat.ton === 'libre' && rendus?.get(s.numero_serie)
               return (
                 <li key={s.id}>
                   <Link to={`/stock/numero?n=${encodeURIComponent(s.numero_serie)}`}>
                     <strong>{s.numero_serie}</strong>
-                    <span data-ton={etat.ton}><i />{etat.texte}</span>
+                    <span data-ton={etat.ton}><i />{rendu ? `${etat.texte}, rendu le ${jourMois(rendu)}` : etat.texte}</span>
                     <span>{estPresent(s) ? nomLieu(s) : '—'}</span>
                     <span>{jourMois(s.date_creation)}</span>
                   </Link>
