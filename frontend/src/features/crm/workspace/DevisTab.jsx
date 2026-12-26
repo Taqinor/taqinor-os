@@ -462,7 +462,7 @@ export default function DevisTab({
                 {/* Exemple : l'envoi à blanc se fait depuis la liste des devis. */}
                 {estDevisExemple(d) && (
                   <Button asChild size="sm">
-                    <Link to={`/ventes/devis?devis=${d.id}&envoyer=1`}>
+                    <Link to={`/ventes/devis?devis=${d.id}&envoyer=1`} data-aide="geste-envoyer-devis">
                       <Send size={14} aria-hidden="true" /> Envoyer au client
                     </Link>
                   </Button>
@@ -471,7 +471,6 @@ export default function DevisTab({
                   <Button
                     type="button" size="sm" variant="default"
                     onClick={() => setEnvoiOuvert(d.id)}
-                    data-aide={state.server?.exemple ? 'geste-envoyer-devis' : undefined}
                   >
                     <Send size={14} aria-hidden="true" /> Envoyer au client
                   </Button>

@@ -312,6 +312,16 @@ describe('VisiteWizardPage — VT10', () => {
     expect(terminerVisite).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['En route', null], ['Arrivé', '2026-12-10T08:00:00Z'],
+  ])('Z22 — visite pas encore commencée : « %s » porte le repère du geste', async (nom, depart) => {
+    getVisite.mockResolvedValue({
+      data: { ...VISITE_INCOMPLETE, statut: 'brouillon', en_route_le: depart, arrivee_le: null },
+    })
+    withProviders()
+    expect(await screen.findByRole('button', { name: nom })).toHaveAttribute('data-aide', 'geste-terminer-visite')
+  })
+
   it('« Terminer » est activé quand completude.complet=true', async () => {
     getVisite.mockResolvedValue({
       data: { ...VISITE_INCOMPLETE, completude: { complet: true, manquants: [] } },

@@ -317,6 +317,9 @@ export default function MaJourneePage() {
   const rang = (v) => `${v.date_prevue ?? ''} ${v.heure_debut ?? ''}`
   const resteAvant = Boolean(epinglee) && suivantes.some((v) => rang(v) < rang(epinglee))
   const idEpinglee = epinglee?.id ?? null
+  // Prise en main : « Enregistrer une visite » désigne le bouton principal de la première carte.
+  const idRepere = (epinglee ?? suivantes[0] ?? faites[0])?.id
+  const repere = (v) => (v.id === idRepere ? 'geste-terminer-visite' : undefined)
 
   // AVIS50 — le téléphone de la visite épinglée (un seul agrégat lu).
   useEffect(() => {
@@ -341,7 +344,7 @@ export default function MaJourneePage() {
         type="button"
         variant={estEpinglee ? 'default' : 'outline'}
         className={estEpinglee ? 'min-h-14 w-full text-base' : 'min-h-12 w-full'}
-        disabled={enVol === v.id} onClick={() => progresser(v, etape)}
+        disabled={enVol === v.id} onClick={() => progresser(v, etape)} data-aide={repere(v)}
       >
         {etape === 'route' ? 'En route' : 'Arrivé'}
       </Button>
@@ -411,6 +414,7 @@ export default function MaJourneePage() {
               className="min-h-14 w-full text-base"
               aria-label={`Reprendre la visite en cours — ${v.lead_nom ?? ''}`.trim()}
               onClick={() => navigate(`/visites/${v.id}`)}
+              data-aide={repere(v)}
             >
               <Play {...ICONE} />
               Reprendre la visite en cours
@@ -421,6 +425,7 @@ export default function MaJourneePage() {
               variant={estEpinglee ? 'default' : 'outline'}
               className={estEpinglee ? 'min-h-14 w-full text-base' : 'min-h-12 w-full'}
               onClick={() => navigate(`/visites/${v.id}`)}
+              data-aide={repere(v)}
             >
               Ouvrir la visite
             </Button>
@@ -534,10 +539,12 @@ export default function MaJourneePage() {
           {visites.length === 0 ? (
             // État vide HONNÊTE : rien n'est planifié aujourd'hui — on ne
             // remplit pas l'écran avec autre chose pour faire joli.
-            <EmptyState
-              title="Aucune visite aujourd’hui"
-              description="Rien n’est planifié pour vous à cette date. Une visite planifiée par le bureau apparaîtra ici."
-            />
+            <div data-aide="geste-terminer-visite">
+              <EmptyState
+                title="Aucune visite aujourd’hui"
+                description="Rien n’est planifié pour vous à cette date. Une visite planifiée par le bureau apparaîtra ici."
+              />
+            </div>
           ) : (
             <div className="space-y-4">
               {epinglee && (

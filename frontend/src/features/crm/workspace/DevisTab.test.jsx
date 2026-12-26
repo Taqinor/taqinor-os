@@ -137,6 +137,8 @@ describe('A3-04 — le devis de la fiche d’exemple', () => {
     renderTab({ state })
     expect(screen.getByRole('link', { name: /Envoyer au client/ }))
       .toHaveAttribute('href', '/ventes/devis?devis=61&envoyer=1')
+    // Z22 — c'est ce lien-là que « Envoyer le devis » désigne sur la fiche d'exemple.
+    expect(screen.getByRole('link', { name: /Envoyer au client/ })).toHaveAttribute('data-aide', 'geste-envoyer-devis')
     expect(screen.queryByRole('button', { name: /Envoyer au client/ })).toBeNull()
   })
 })

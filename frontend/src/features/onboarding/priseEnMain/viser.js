@@ -104,6 +104,11 @@ export function designerDesQuIlParait(geste) {
   }, ATTENTE)
 }
 
+/* Sur la fiche d'exemple, une visite se planifie par la date « Visite prévue le » de la fiche : la
+   fenêtre de planification y est refusée par le serveur. */
+export const montrerDateDeVisite = () => designerDesQuIlParait(
+  { cle: 'planifier_visite', ancre: 'geste-planifier-visite', titre: 'Planifier une visite' })
+
 /* `viser(geste, clic, fermer)` : `fermer` ferme ce qui recouvre l'écran avant de montrer.
    `absent` : le geste dont le repère manque sur l'écran où l'on est (null sinon). */
 export function useViser() {
