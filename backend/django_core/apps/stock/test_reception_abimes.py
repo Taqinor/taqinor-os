@@ -450,6 +450,36 @@ class ReceptionAbimesTests(_Gestes, TestCase):
             f'{BASE}/receptions-fournisseur/{rid}/confirmer/', {}, format='json')
         self.assertEqual(confirmee.status_code, 200, confirmee.content)
 
+    def test_rejouer_avec_la_meme_cle(self):
+        """Brouillon, réclamation close et photo : la même clé rend la même
+        réponse ; une autre photo sous la même clé est refusée en clair."""
+        bc, ligne, _produit = self._bcf()
+        saisie = [{'ligne_commande': ligne.pk, 'quantite': 3}]
+        un, deux = (self._saisir(bc, saisie, cle='creer-1') for _ in range(2))
+        self.assertEqual((un.status_code, deux.status_code), (201, 201))
+        self.assertEqual(json.loads(un.content), json.loads(deux.content))
+        self.assertEqual(bc.receptions.count(), 1)
+        autre = self._saisir(bc, [{**saisie[0], 'quantite': 4}], cle='creer-1')
+        self.assertEqual(autre.status_code, 409, autre.content)
+
+        recue = self._recevoir(bc, ligne, 1, abimes=self._abimes()).data
+        url = f"{BASE}/abimes-reception/{recue['abimes'][0]['id']}/regler/"
+        un, deux = (self.api.post(
+            url, {'attente': 'avoir', 'clore': True}, format='json',
+            HTTP_IDEMPOTENCY_KEY='clore-1') for _ in range(2))
+        self.assertEqual((un.status_code, deux.status_code), (200, 200), deux.content)
+        self.assertEqual(json.loads(un.content), json.loads(deux.content))
+
+        rid = recue['reception']['id']
+        un, deux = (self._photo(rid, cle='photo-1') for _ in range(2))
+        self.assertEqual((un.status_code, deux.status_code), (201, 201))
+        self.assertEqual(json.loads(un.content), json.loads(deux.content))
+        self.assertEqual(self.depot.objets.popitem()[1], PNG)
+        autre = self._photo(rid, contenu=PNG + b'1', cle='photo-1')
+        self.assertEqual(autre.status_code, 409, autre.content)
+        self.assertIn('autre photo', autre.data['detail'])
+        self.assertEqual(len(self._lire(rid)['photos_bon']), 1)
+
     def test_brouillon_memes_cles_puis_confirmation(self):
         bc, ligne, produit = self._bcf(quantite=10)
         saisie = {'ligne_commande': ligne.id, 'quantite': 0,

@@ -135,6 +135,11 @@ class ReceptionFournisseurViewSet(DocumentFigeMixin,
             )
         create_with_reference(ReceptionFournisseur, 'REC', company, _save)
 
+    def create(self, request, *args, **kwargs):
+        """Un brouillon renvoyé avec la même clé n'en crée pas un second."""
+        creer = super().create
+        return self._avec_idempotence(request, lambda: creer(request, *args, **kwargs))
+
     def update(self, request, *args, **kwargs):
         """Correction d'un brouillon : la clé de rejeu est lue."""
         modifier = super().update

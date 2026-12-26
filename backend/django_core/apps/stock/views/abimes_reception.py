@@ -1,4 +1,6 @@
 """ASTK291 — photos d'une réception et réclamations des articles abîmés."""
+import hashlib
+
 from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
 from django.http import HttpResponse
@@ -13,7 +15,7 @@ from apps.records.models import Attachment
 from apps.records.storage import delete_attachment, fetch_attachment, store_attachment
 from authentication.permissions import HasPermissionOrLegacy, IsAdminRole, LectureDuModule
 from core.champs_stricts import ChaineStricte
-from core.idempotency import IdempotentCreateMixin
+from core.idempotency import IdempotencyConflict, IdempotentCreateMixin
 from core.viewsets import CompanyScopedModelViewSet
 
 from ..abimes_reception import (
@@ -36,14 +38,35 @@ class PhotoReceptionCorps(serializers.Serializer):
     abime = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=ID_MAX)
 
 
-class PhotosReceptionActionsMixin:
-    """Photos jointes APRÈS la réception (une photo qui échoue ne bloque rien).
-
-    Le rejeu sans doublon (``Idempotency-Key``) réutilise le contrat commun."""
+class RejeuSansDoublonMixin:
+    """Le contrat commun de ``Idempotency-Key``, sans son ``create``."""
 
     _idempotency_key = IdempotentCreateMixin._idempotency_key
     _idempotency_endpoint = IdempotentCreateMixin._idempotency_endpoint
     _avec_idempotence = IdempotentCreateMixin._avec_idempotence
+
+
+class _RequeteAvecContenu:
+    """La requête, dont ``data`` porte aussi l'empreinte du fichier : le contrat
+    commun ne compare un fichier que par son nom."""
+
+    def __init__(self, request):
+        self._request = request
+        self.data = request.data.dict()
+        fichier = self.data.get('photo')
+        if hasattr(fichier, 'chunks'):
+            empreinte = hashlib.sha256()
+            for morceau in fichier.chunks():
+                empreinte.update(morceau)
+            fichier.seek(0)
+            self.data['contenu'] = empreinte.hexdigest()
+
+    def __getattr__(self, nom):
+        return getattr(self._request, nom)
+
+
+class PhotosReceptionActionsMixin(RejeuSansDoublonMixin):
+    """Photos jointes APRÈS la réception (une photo qui échoue ne bloque rien)."""
 
     @extend_schema(request={'multipart/form-data': PhotoReceptionCorps},
                    responses={201: PhotoSerializer})
@@ -51,8 +74,14 @@ class PhotosReceptionActionsMixin:
             parser_classes=[MultiPartParser])
     def photos(self, request, pk=None):
         reception = self.get_object()
-        return self._avec_idempotence(
-            request, lambda: self._joindre(request, reception), suffixe=f'photos.{pk}')
+        try:
+            return self._avec_idempotence(
+                _RequeteAvecContenu(request), lambda: self._joindre(request, reception),
+                suffixe=f'photos.{pk}')
+        except IdempotencyConflict as exc:
+            raise ConflitEtat(
+                'Cette « Idempotency-Key » a déjà servi pour une autre photo : '
+                'celle-ci n’a pas été ajoutée.') from exc
 
     @transaction.atomic
     def _joindre(self, request, reception):
@@ -121,7 +150,7 @@ class ReglerCorps(serializers.Serializer):
     parameters=[P('ouvert', STR, desc='Réclamations ouvertes (true) ou closes (false)',
                   enum=['true', 'false', '1', '0'])],
     responses=ReclamationSerializer(many=True)))
-class AbimeReceptionViewSet(CompanyScopedModelViewSet):
+class AbimeReceptionViewSet(RejeuSansDoublonMixin, CompanyScopedModelViewSet):
     """Réclamations : les abîmés des réceptions confirmées, les plus anciens d'abord."""
     queryset = AbimeReception.objects.select_related(
         'regle_par', 'ligne_reception__produit', 'ligne_reception__ligne_commande',
@@ -154,6 +183,10 @@ class AbimeReceptionViewSet(CompanyScopedModelViewSet):
     @extend_schema(request=ReglerCorps, responses=AbimeSerializer)
     @action(detail=True, methods=['post'])
     def regler(self, request, pk=None):
+        return self._avec_idempotence(
+            request, lambda: self._regler(request), suffixe=f'regler.{pk}')
+
+    def _regler(self, request):
         abime = self.get_object()
         saisie = valider_corps(ReglerCorps, request)
         regler(abime, request.user, attente=saisie.get('attente'),
