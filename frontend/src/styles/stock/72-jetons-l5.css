@@ -17,6 +17,7 @@
   --st-contour-fort: rgb(128 135 169);   /* − et + visibles au soleil */
   --st-nuit: rgb(12 19 53);
   --st-nuit-texte: rgb(255 255 255);
+  --st-nuit-detail: rgb(199 204 227);    /* texte second sur la carte nuit */
   --st-or: rgb(226 181 74);
   --st-or-texte: rgb(12 19 53);
   --st-or-fonce: rgb(138 106 18);        /* « En route » */

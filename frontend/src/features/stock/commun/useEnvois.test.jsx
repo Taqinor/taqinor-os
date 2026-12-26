@@ -104,6 +104,15 @@ describe('envoi direct', () => {
 })
 
 describe('sans réseau', () => {
+  it('un geste non gardable lève la panne et ne laisse rien sur le téléphone', async () => {
+    await ouvrir()
+    request.mockRejectedValue(PANNE)
+    const { err } = await envoyer(sortie(1, { gardable: false }))
+    expect(err).toBe(PANNE)
+    expect(surTelephone()).toEqual([])
+    expect(envois()).toEqual([['/stock/gestes/1/', 'cle-1']])
+  })
+
   it('garde, le dit, et repart au retour du réseau dans l’ordre avec les clés d’origine', async () => {
     await ouvrir()
     await reseau(false)
