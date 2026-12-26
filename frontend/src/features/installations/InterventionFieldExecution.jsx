@@ -1340,10 +1340,23 @@ function DetailSurLeToit({ intervention: stop, onChanged, onRetour, ongletInitia
 // Avant le dernier jour, le cadre de signature ne s'offre pas ; une pose finie tôt le demande.
 function SignatureDuDernierJour(props) {
   const [quandMeme, setQuandMeme] = useState(false)
-  const { jour_chantier: j, signe_le: signe } = props.intervention
-  if (quandMeme || signe || !(j?.n < j?.total)) return <SignatureClientPanel {...props} />
+  const { id, jour_chantier: j, signe_le: signe } = props.intervention
+  const { ops } = useSaisiesEnAttente()
+  const garde = useGesteGarde(props.intervention, ops, FIELD_OPS.SIGNER_CLIENT, id)
+  const signee = !!signe || garde.fait
+  if (quandMeme || signee || !(j?.n < j?.total)) {
+    return (<>
+      <SignatureClientPanel {...props} />
+      {/* B4-01 — le client a signé : la suite est la fin de journée. */}
+      {signee && (
+        <Button asChild variant="outline" className="min-h-11">
+          <Link to={`/ma-journee/fin-de-journee/${id}`} data-aide="geste-signer-fin-journee">Terminer la journée</Link>
+        </Button>
+      )}
+    </>)
+  }
   return (
-    <div className="flex flex-col items-start gap-3 py-2">
+    <div className="flex flex-col items-start gap-3 py-2" data-aide="geste-signer-fin-journee">
       <p>Le client signe le dernier jour.</p>
       {ecritureOuverte(props.intervention, 'signer_client') && (
         <Button variant="outline" onClick={() => setQuandMeme(true)}>Faire signer aujourd&apos;hui quand même</Button>
@@ -1576,6 +1589,11 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   // B11 — la signature gardée sur le téléphone ouvre la suite, comme l'arrivée.
   const signee = useGesteGarde(safety, saisies.ops, FIELD_OPS.SIGNER_SAFETY, id)
   const signe = !!safety?.signe || signee.fait
+  // B4-01 — la 5e ligne dit la signature du client telle qu'elle est.
+  const gardeClient = useGesteGarde(stop, saisies.ops, FIELD_OPS.SIGNER_CLIENT, id)
+  const clientSigne = !!stop.signe_le || gardeClient.fait
+  const dernierJour = !(stop.jour_chantier?.n < stop.jour_chantier?.total)
+  const aFaireSigner = !clientSigne && dernierJour && ecritureOuverte(stop, 'signer_client')
   const courant = !arrivee ? 0 : !signe ? 1 : 2
   const enLecture = !!arrivee && !securiteLue
   const priseDe = (cle) => prises.findLast((p) => p.cle === cle)
@@ -1627,18 +1645,20 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
     { fait: true, valeur: heureDe(finDeJourneeLe(stop)) ?? 'faite' },
   ] : []
   const ouvrir = ['trajet', 'safety', 'photos']
+  const signature = (i) => (i !== 4 ? null : clientSigne ? [gardeClient.aEnvoyer ? 'signée, à envoyer' : 'signée', 'Signature prise']
+    : aFaireSigner ? ['à faire', 'Le client signe sur ce téléphone'] : null)
   const ligne = (i) => {
     const fini = i === 3 && (!!retourLe || journeeFinie)
-    const fait = bilan[i]?.fait ?? (i < courant || fini)
+    const fait = bilan[i]?.fait ?? (i < courant || fini || (i === 4 && clientSigne))
     const contenu = (
       <>
         <span className="ch-toit__puce">{fait ? <Check aria-label="Fait" /> : i + 1}</span>
         <span className="ch-toit__ligne-texte">
           <span className="ch-toit__ligne-tete">
             <strong>{ETAPES_TOIT[i][0]}</strong>
-            <em>{bilan[i]?.valeur ?? (fini ? retourLe : fait ? valeurs[i]?.[0] : 'à venir')}</em>
+            <em>{signature(i)?.[0] ?? bilan[i]?.valeur ?? (fini ? retourLe : fait ? valeurs[i]?.[0] : 'à venir')}</em>
           </span>
-          <small>{fini ? (retourLe ? 'Journée terminée, retour au dépôt noté' : 'Journée terminée') : valeurs[i]?.[1] ?? ETAPES_TOIT[i][1]}</small>
+          <small>{fini ? (retourLe ? 'Journée terminée, retour au dépôt noté' : 'Journée terminée') : signature(i)?.[1] ?? valeurs[i]?.[1] ?? ETAPES_TOIT[i][1]}</small>
         </span>
       </>
     )
@@ -1647,7 +1667,11 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
         data-etat={fait ? 'fait' : 'a-venir'}>
         {i === 3
           ? <Link to={`/ma-journee/fin-de-journee/${id}`} className="ch-toit__ligne-lien">{contenu}</Link>
-          : journeeFinie && ouvrir[i] ? (
+          : i === 4 && signature(i) ? (
+            <button type="button" className="ch-toit__ligne-lien"
+              aria-label={`${ETAPES_TOIT[i][0]} : ${signature(i)[0]}. Ouvrir`}
+              onClick={() => setDetail('signature')}>{contenu}</button>
+          ) : journeeFinie && ouvrir[i] ? (
             <button type="button" className="ch-toit__ligne-lien"
               aria-label={`${ETAPES_TOIT[i][0]} : ${bilan[i].valeur}. Ouvrir`}
               onClick={() => rouvrir(ouvrir[i])}>{contenu}</button>
@@ -1756,7 +1780,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
         <div className="ch-toit__progression">
           <div className="ch-toit__barres" aria-hidden="true">
             {ETAPES_TOIT.map(([nom], i) => (
-              <span key={nom} data-etat={journeeFinie ? (bilan[i]?.fait ? 'fait' : 'a-venir')
+              <span key={nom} data-etat={journeeFinie ? ((i === 4 ? clientSigne : bilan[i]?.fait) ? 'fait' : 'a-venir')
                 : i < courant ? 'fait' : i === courant ? 'courant' : 'a-venir'} />))}
           </div>
           <p className="ch-toit__compte">{journeeFinie ? <b>Journée terminée</b>

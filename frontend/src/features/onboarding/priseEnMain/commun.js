@@ -1,7 +1,7 @@
 // PEM31-34 — ce que les écrans de la prise en main partagent (jetons v2, dates, lecture).
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { fuseauMaroc } from '../../../lib/dateLocale'
-import { lirePriseEnMain } from './priseEnMainApi'
+import { lirePriseEnMain, signalerOuverture } from './priseEnMainApi'
 
 // Jetons du langage v2 (LANGAGE.md), clair puis sombre.
 export const JETONS = [
@@ -45,34 +45,45 @@ export const LIEUX = {
   scanner_series: { partie: 'serials' },
   noter_consommation: { partie: 'conso' },
   signaler_reserve: { partie: 'reserves' },
-  signer_fin_journee: { fin: true },
+  signer_fin_journee: { fin: true, partie: 'signature' },
   cloturer_chantier: { fin: true },
 }
-export const adresseDe = (cle, id) => (LIEUX[cle].fin
-  ? `/ma-journee/fin-de-journee/${id}` : `/ma-journee/sur-le-toit/${id}?detail=${LIEUX[cle].partie}`)
+// B4-01 — la signature du dernier jour se prend dans sa partie du chantier ; la fin de journée
+// n'ouvre qu'une fois le client signé.
+export const adresseDe = (cle, id, { signe } = {}) => {
+  const { fin, partie } = LIEUX[cle]
+  return partie && !(fin && signe)
+    ? `/ma-journee/sur-le-toit/${id}?detail=${partie}` : `/ma-journee/fin-de-journee/${id}`
+}
 
 export const aFaire = (g) => g.etat === 'a_faire' || g.etat === 'nouveau'
 // Ce qui reste à proposer : un geste fait sur ce téléphone, en file d'envoi, ne l'est plus.
 export const reste = (g) => aFaire(g) && !g.attente
 /* C-17, K21 — le SEUL décompte de la prise en main : un « savait déjà » n'est
-   ni fait ni à faire. `gestes` : ceux d'un palier, ou de plusieurs. */
+   ni fait ni à faire. `gestes` : ceux d'un palier, ou de plusieurs.
+   K11/B4-06 — un « nouveau » est arrivé après coup : il s'annonce à part (`annexe`), sans rouvrir
+   un palier fait. */
 export function decompte(gestes) {
+  const nouveaux = gestes.filter((g) => g.etat === 'nouveau').length
   const sus = gestes.filter((g) => g.etat === 'sait_deja').length
   const faits = gestes.filter((g) => g.etat === 'fait').length
-  const total = gestes.length - sus
+  const total = gestes.length - sus - nouveaux
   // Fait sur ce téléphone, pas encore reçu : compté à part, jamais comme une preuve (C11).
-  const enAttente = gestes.filter((g) => g.attente && aFaire(g)).length
+  const enAttente = gestes.filter((g) => g.attente && g.etat === 'a_faire').length
   const dits = faits + enAttente
   const aEnvoyer = enAttente ? `dont ${enAttente} à envoyer` : ''
   const dejaSus = sus ? `${sus} déjà ${sus > 1 ? 'sus' : 'su'}` : ''
+  const annexe = [nouveaux ? `${nouveaux} ${nouveaux > 1 ? 'nouveaux' : 'nouveau'}` : '', dejaSus]
+    .filter(Boolean).join(' · ')
   return {
-    faits, dits, aEnvoyer, sus, total, dejaSus,
+    faits, dits, aEnvoyer, sus, total, annexe,
     restants: total - faits,
     fini: total > 0 && faits === total,
     // Sans rien à compter, pas de « 0 sur 0 ».
-    texte: [total ? `${dits} sur ${total}` : '', aEnvoyer, dejaSus].filter(Boolean).join(' · '),
+    texte: [total ? `${dits} sur ${total}` : '', aEnvoyer, annexe].filter(Boolean).join(' · '),
   }
 }
+export const PASTILLE_NOUVEAU = 'inline-flex h-6 items-center rounded-full bg-[var(--a)] px-2.5 text-xs font-bold text-[color:var(--at)]'
 export const prenomDe = (nom) => (nom ?? '').split(' ')[0]
 
 /* Z10 N-09 — validée et rien de nouveau : l'état de fin se voit une fois sur ce poste, puis plus
@@ -93,6 +104,13 @@ export const marquerFinVue = (fin) => {
   try { window.localStorage.setItem(FIN_VUE, fin); return true } catch { return false }
 }
 export const chemin = (g) => g.chemin.replace(/\/:[^/]+/g, '')
+
+// Toucher un lien signale l'ouverture ; un échec ne gêne pas la navigation. Deux cas n'envoient
+// rien : « Ouvrir Ma journée », que seul l'écran affiché prouve (B4-08), et un « nouveau », qui
+// reste annoncé sur l'écran où l'on va (B4-07).
+export const signalerClic = (g) => {
+  if (g.cle !== 'ouvrir_ma_journee' && g.etat !== 'nouveau') Promise.resolve(signalerOuverture(g.cle)).catch(() => {})
+}
 
 /* Ces gestes ne se font pas sur la fiche d'exemple : une décision ou un encaissement demandent un
    vrai client, et sans la fiche (`detourne`) il n'y a pas de visite à planifier. Ni bouton doré,

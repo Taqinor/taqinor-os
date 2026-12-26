@@ -8,11 +8,11 @@ import {
 import useEstTelephone from '../../../hooks/useEstTelephone'
 import { telHref, waHref } from '../../../lib/contactLinks'
 import { fuseauMaroc } from '../../../lib/dateLocale'
-import { remettrePlusTard, signalerOuverture } from './priseEnMainApi'
+import { remettrePlusTard } from './priseEnMainApi'
 import usePriseEnMain from './usePriseEnMain'
 import {
-  PHRASE_VRAI_CLIENT, decompte, estTechnicien, marquerFinVue, poserCarteDoree, surUnVraiClient,
-  useActionDoree, useFin,
+  PASTILLE_NOUVEAU, PHRASE_VRAI_CLIENT, decompte, estTechnicien, marquerFinVue, poserCarteDoree, surUnVraiClient,
+  signalerClic, useActionDoree, useFin,
 } from './commun'
 import { nomEcran } from './nomEcran'
 import useFicheExemple from './useFicheExemple'
@@ -60,7 +60,7 @@ function LienDore(props) {
 }
 const prenomDe = (nom) => nom.split(' ')[0]
 // Ouvrir l'écran d'un geste se signale ; un échec ne gêne pas la navigation.
-const ouvrir = (g) => () => { Promise.resolve(signalerOuverture(g.cle)).catch(() => {}) }
+const ouvrir = (g) => () => signalerClic(g)
 
 function detailDe(g, maintenant) {
   if (dejaSu(g)) {
@@ -97,7 +97,7 @@ function Ligne({ geste, maintenant }) {
 }
 
 function Barre({ palier, courant }) {
-  const comptes = palier.gestes.filter((g) => !dejaSu(g))
+  const comptes = palier.gestes.filter((g) => !dejaSu(g) && g.etat !== 'nouveau')
   const { dits, total, aEnvoyer, texte } = decompte(palier.gestes)
   return (
     <div role="img" aria-label={`${palier.titre} : ${total ? [`${dits} sur ${total}`, aEnvoyer].filter(Boolean).join(', ') : texte}`} className="flex gap-[5px]">
@@ -111,8 +111,8 @@ function Barre({ palier, courant }) {
 // Un palier replié : « Cette semaine · 5 gestes », qui s'ouvre sur sa liste.
 function PalierReplie({ palier, maintenant, className }) {
   const [ouvert, setOuvert] = useState(false)
-  const { faits, dits, total, fini, dejaSus, texte } = decompte(palier.gestes)
-  const avec = (debut) => [debut, dejaSus].filter(Boolean).join(' · ')
+  const { faits, dits, total, fini, annexe, texte } = decompte(palier.gestes)
+  const avec = (debut) => [debut, annexe].filter(Boolean).join(' · ')
   const compte = fini
     ? avec(`${faits} sur ${total}, fait`)
     : dits || !total ? texte : avec(`${total} ${total > 1 ? 'gestes' : 'geste'}`)
@@ -207,6 +207,11 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
   const forme = variante ?? (telephone ? 'journee' : 'bureau')
   const replie = repliChoisi ?? Boolean(donnees.plus_tard_le)
   const nomReferent = referent ? prenomDe(referent.nom) : null
+  // B4-03 — « Aujourd’hui » et « Cette semaine » faits, pas encore « Prêt » : la suite est au référent.
+  const debut = paliers.filter((p) => p.cle !== 'ensuite').flatMap((p) => p.gestes)
+  const aConfirmer = !donnees.pret && nomReferent && debut.length > 0 && debut.every((g) => g.etat !== 'a_faire') && (
+    <p role="status" className="m-0 my-2 text-[15px] font-semibold leading-[21px] text-[color:var(--v)]">Vos gestes sont faits. {nomReferent} doit maintenant confirmer que vous êtes prêt.</p>
+  )
 
   const plusTard = () => {
     setRepliChoisi(true)
@@ -248,11 +253,12 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
           <ChevronDown size={18} aria-hidden="true" />
         </button>
         <Nouvelles donnees={donnees} lien className="mx-2 mb-2" />
+        {aConfirmer && <div className="px-3.5">{aConfirmer}</div>}
       </>, CARTE,
     )
   }
 
-  const termine = !geste && !aEnvoyer.length && <p className="my-3 text-sm font-semibold text-[color:var(--v)]">Tous vos gestes sont faits.</p>
+  const termine = !geste && !aEnvoyer.length && !aConfirmer && <p className="my-3 text-sm font-semibold text-[color:var(--v)]">Tous vos gestes sont faits.</p>
   const coche = geste && `Se coche tout seul quand ${geste.se_coche_quand}.`
   const faire = (g) => (clic) => { viser(g, clic); ouvrir(g)() }
   // A2-01 — introuvable ici, le bouton doré ne peut rien : le message prend sa place (empilé sous
@@ -272,13 +278,15 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
           {croix}
         </div>
         <Nouvelles donnees={donnees} lien className="mb-2" />
-        <p className="m-0 text-[15px] leading-[22px] text-[color:var(--d)]">{palier.titre} · {compte.total ? <><strong className="text-[color:var(--e)]">{compte.dits}</strong> sur {compte.total}{compte.aEnvoyer && ` · ${compte.aEnvoyer}`}{compte.dejaSus && ` · ${compte.dejaSus}`}</> : compte.dejaSus}</p>
+        {aConfirmer}
+        <p className="m-0 text-[15px] leading-[22px] text-[color:var(--d)]">{palier.titre} · {compte.total ? <><strong className="text-[color:var(--e)]">{compte.dits}</strong> sur {compte.total}{compte.aEnvoyer && ` · ${compte.aEnvoyer}`}{compte.annexe && ` · ${compte.annexe}`}</> : compte.annexe}</p>
         <div className="mt-1.5"><Barre palier={palier} courant={geste?.cle} /></div>
         {termine}
         {geste && (
           <>
             {geste.refus && <p role="status" className="m-0 mt-2.5 text-[15px] font-bold">À refaire : {geste.refus}</p>}
             {geste.moitie && <p role="status" className="m-0 mt-2.5 text-[15px] font-bold">{geste.moitie}</p>}
+            {geste.etat === 'nouveau' && <span className={`${PASTILLE_NOUVEAU} mt-3 self-start`}>Nouveau</span>}
             <h3 className={`${TITRE} mt-3 text-lg font-bold leading-6`}>{geste.titre}</h3>
             <p className="m-0 mt-0.5 text-[15px] leading-[21px]">{geste.pourquoi}</p>
             <p className="m-0 mt-0.5 text-[15px] leading-[21px] text-[color:var(--d)]">Dans {nomEcran(geste)}.<br />{coche}</p>
@@ -307,8 +315,8 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
     return cadre(
       <>
         <Nouvelles donnees={donnees} lien className="!bg-[var(--s)]" />
-        {paliers.map((p) => (p !== palier || !geste ? <PalierReplie key={p.cle} palier={p} maintenant={maintenant} className={bloc} /> : (
-          <section key={p.cle} aria-label={p.titre} className={`${CARTE} px-3.5 pt-3`}>
+        {paliers.map((p) => (<Fragment key={p.cle}>{p.cle === 'ensuite' && aConfirmer}{p !== palier || !geste ? <PalierReplie palier={p} maintenant={maintenant} className={bloc} /> : (
+          <section aria-label={p.titre} className={`${CARTE} px-3.5 pt-3`}>
             <h2 className={`${TITRE} text-[17px] font-semibold leading-[30px]`}>{p.titre} · {decompte(p.gestes).texte}</h2>
             <ul className="m-0 list-none p-0">
               {ordonnes(p.gestes).map((g) => (g !== geste ? <Ligne key={g.cle} geste={g} maintenant={maintenant} /> : (
@@ -333,7 +341,8 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
               )))}
             </ul>
           </section>
-        )))}
+        )}</Fragment>))}
+        {!paliers.some((p) => p.cle === 'ensuite') && aConfirmer}
         {termine}
         {!estTechnicien(donnees) && <LigneExemple />}
         {referent && (
@@ -366,9 +375,10 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
           <Contacts referent={referent} classe="bg-[var(--s)] px-[9px] text-[13px]" />
         </div>
       )}
+      {aConfirmer}
       <div className="mt-4 flex items-baseline gap-2.5">
         <h3 className={`${TITRE} flex-1 text-lg font-semibold`}>{palier.titre}</h3>
-        <span className="text-[13px] text-[color:var(--d)]">{compte.total ? <><strong className="text-[color:var(--e)]">{compte.dits} sur {compte.total}</strong> {palier.titre.toLowerCase()}{compte.aEnvoyer && ` · ${compte.aEnvoyer}`}{compte.dejaSus && ` · ${compte.dejaSus}`}</> : compte.dejaSus}</span>
+        <span className="text-[13px] text-[color:var(--d)]">{compte.total ? <><strong className="text-[color:var(--e)]">{compte.dits} sur {compte.total}</strong> {palier.titre.toLowerCase()}{compte.aEnvoyer && ` · ${compte.aEnvoyer}`}{compte.annexe && ` · ${compte.annexe}`}</> : compte.annexe}</span>
       </div>
       <div className="mt-2.5"><Barre palier={palier} /></div>
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 -mx-3">
@@ -378,6 +388,7 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
               <Pastille geste={g} />
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-bold">{g.titre}</span>
+                {g.etat === 'nouveau' && <span className={`${PASTILLE_NOUVEAU} mt-1`}>Nouveau</span>}
                 <span className="mt-1 block text-[13px] leading-[1.4] text-[color:var(--d)]">{g.pourquoi}</span>
                 <span className="mt-1 block text-xs leading-[1.4] text-[color:var(--l)]">Dans {nomEcran(g)}. {coche}</span>
                 {g.moitie && <span className="mt-1 block text-[13px] font-semibold">{g.moitie}</span>}

@@ -121,7 +121,12 @@ describe('EtatsDeFin', () => {
 
   it('B3-03 — un geste nouveau du technicien ne parle pas de devis', async () => {
     monter(gestesDUnAutre(valide, 'ouvrir_ma_journee', '/ma-journee'))
-    expect(await screen.findByRole('link', { name: 'Essayer sur ma prochaine intervention' })).toHaveAttribute('href', '/ma-journee')
+    const essai = await screen.findByRole('link', { name: 'Essayer sur ma prochaine intervention' })
+    expect(essai).toHaveAttribute('href', '/ma-journee')
+    // B4-07 — aller essayer ne range pas la nouveauté : Ma journée la montre encore.
+    signalerOuverture.mockClear()
+    await userEvent.click(essai)
+    expect(signalerOuverture).not.toHaveBeenCalled()
   })
 
   it('validé par le Directeur : dit qui, sans « autonome » quand des gestes restent', async () => {

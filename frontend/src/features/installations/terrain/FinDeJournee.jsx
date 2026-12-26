@@ -450,7 +450,7 @@ function ceQueVerraLeClient(stop, photos, demain) {
 }
 
 // Le geste qui clôt la journée ; absent quand le serveur le refusera à ce compte.
-function GesteFin({ stop, enSuspens, fini, busy, onRetour, onStatut }) {
+function GesteFin({ stop, enSuspens, fini, busy, aSigner, onRetour, onStatut }) {
   const enLigne = useEnLigne()
   if (enSuspens) {
     // Changer le statut n'a pas de file d'attente : dit avant le geste.
@@ -462,7 +462,9 @@ function GesteFin({ stop, enSuspens, fini, busy, onRetour, onStatut }) {
     </>)
   }
   return (fini || ecritureOuverte(stop, 'retour')) && (
-    <button type="button" className="ch-fin__or" data-aide="geste-signer-fin-journee" disabled={busy || fini} onClick={onRetour}>
+    // B4-01 — le repère de la signature reste ici tant que le client a signé, ou ne peut pas l'être.
+    <button type="button" className="ch-fin__or" data-aide={aSigner ? undefined : 'geste-signer-fin-journee'}
+      disabled={busy || fini} onClick={onRetour}>
       <Check className="size-5" aria-hidden="true" /> {fini ? 'Journée terminée' : 'Terminer la journée'}
     </button>)
 }
@@ -482,7 +484,7 @@ function CompteRenduClient({ stop, onEnvoyer }) {
 const versQui = (apercu) => (apercu?.wa_url ? 'Au client, par WhatsApp. Rien ne part sans vous.'
   : `${sansPoint(apercu?.motif || 'Pas de lien WhatsApp pour ce client')}. Copiez le lien pour le lui transmettre.`)
 
-export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTerminee, onCompleter, arretsDuJour, demain }) {
+export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTerminee, onCompleter, onSigner, arretsDuJour, demain }) {
   // Brouillon par arrêt et par jour : Retour ou rechargement ne le perd pas.
   const cleMot = `taqinor.fin-mot.${stop.id}`
   const aide = useAideTerrain()
@@ -575,6 +577,10 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
   // un arrêt d'un seul jour) garde l'essai et son refus dit.
   const jc = stop.jour_chantier
   const jourIntermediaire = jc?.n > 0 && jc.n < jc.total
+  // B4-01 — signature prise (serveur, ou gardée sur ce téléphone) ; sinon dite ici, le dernier jour.
+  const aSigner = !stop.signe_le && ecritureOuverte(stop, 'signer_client')
+    && !saisies.ops.some((o) => o.op_type === FIELD_OPS.SIGNER_CLIENT && !o.serverError
+      && String(o.payload?.intervention) === String(stop.id))
   const etat = etatJournee(stop)
   const ici = journeeTermineeIci(stop)
   const retourEnFile = saisies.ops.find((o) => o.op_type === FIELD_OPS.RETOUR
@@ -582,6 +588,12 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
   // C10 — retour gardé puis parti, journée relue : c'est l'état du serveur qui est dit.
   const nonTermineServeur = etat === 'retour' && (!termine || (enFile && !retourEnFile && !!retourLe))
   const enSuspens = statutRefuse != null || nonTermineServeur
+  // B4-02 — la raison relue du serveur fait foi (`refus_terminee`), et dit quelle partie la lève.
+  const refusServi = stop.refus_terminee
+  const raisonSuspens = refusServi?.motif || statutRefuse
+  const partie = refusServi?.motif ? refusServi.partie : null
+  const prepBloque = refusServi ? partie === 'prep' : stop.statut === 'a_preparer'
+  const aCompleter = refusServi ? !!refusServi.motif && partie !== 'signature' : true
   const fini = !enSuspens && (termine || (etat === 'finie' && (!!retourLe || !!ici)))
   const motLaisse = useMotLaisse(stop, date, fini && !motGarde)
   const motConnu = motEnFile?.meta.corps.slice(PREFIXE_MOT.length) || motLaisse || ici?.mot
@@ -774,6 +786,14 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
           </ul>
         </section>
 
+        {onSigner && aSigner && !jourIntermediaire && (
+          <section aria-label="Signature du client" className="ch-fin__carte">
+            <p>Le client n’a pas encore signé. Il signe sur ce téléphone, dans la partie « Signature » du chantier.</p>
+            <button type="button" className="ch-fin__secondaire" onClick={() => onSigner(stop)}>
+              Faire signer le client
+            </button>
+          </section>)}
+
         <PourLeClient interventionId={stop.id} choixGarde={choixGarde} photosEnFile={photosEnFile} onRetenues={setPhotosRetenues} />
 
         <CarteMot refCarte={carteMot} ouvert={motOuvert} note={note} setNote={setNote} busy={busy}
@@ -784,18 +804,19 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
           <section aria-label="Intervention non terminée" className="ch-fin__carte">
             <p role="alert" className="ch-fin__refus">
               {`Retour au dépôt noté${retourLe ? ` à ${retourLe}` : ''}. L’intervention n’est pas passée à « Terminée » : `}
-              {statutRefuse ?? `elle est encore « ${interventionStatusLabel(stop.statut)} ».`}
+              {raisonSuspens ?? (refusServi ? 'Plus rien ne manque : appuyez sur « Terminer l’intervention ».'
+                : `elle est encore « ${interventionStatusLabel(stop.statut)} ».`)}
             </p>
-            {stop.statut === 'a_preparer' && (
+            {prepBloque && (
               <button type="button" className="ch-fin__secondaire" aria-expanded={prepOuverte}
                 onClick={() => setPrepOuverte((o) => !o)}>
                 {prepOuverte ? 'Fermer la liste de préparation' : 'Ouvrir la liste de préparation'}
               </button>)}
             {prepOuverte && <PreparationPanel intervention={stop} versDemandeAchat={false} />}
             {/* NEUF-C — le chemin pour compléter (photos, check-list, séries). */}
-            {onCompleter && stop.statut !== 'a_preparer' && (
-              <button type="button" className="ch-fin__secondaire" onClick={() => onCompleter(stop)}>
-                Compléter sur « Sur le toit »
+            {onCompleter && !prepBloque && aCompleter && (
+              <button type="button" className="ch-fin__secondaire" onClick={() => (partie ? onCompleter(stop, partie) : onCompleter(stop))}>
+                {partie === 'photos' ? 'Ajouter les photos' : partie === 'fiche' ? 'Remplir la fiche' : 'Compléter sur « Sur le toit »'}
               </button>)}
           </section>)}
         {/* fix-tel S2 — écran plein : le statut non appliqué automatiquement
@@ -811,7 +832,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
         <EtatEnvoi choixEnFile={choixGarde?.length} motNonParti={!!note.trim()} finie={motSeul} />
       </div>
       <footer className="ch-fin__pied">
-        <GesteFin stop={stop} enSuspens={enSuspens} fini={fini} busy={busy} onRetour={terminer} onStatut={terminerIntervention} />
+        <GesteFin stop={stop} enSuspens={enSuspens} fini={fini} busy={busy} aSigner={aSigner} onRetour={terminer} onStatut={terminerIntervention} />
         {/* fix-tel S2 — confirmation visible après l'appui (envoyée ou en file). */}
         {enSuspens ? (
           <p className="ch-fin__aide">{retourEnFile ? 'Le retour est en attente d’envoi' : 'Le retour est gardé'}{ecritureOuverte(stop, 'statut') ? ' ; le statut part quand le serveur l’accepte.' : '.'}</p>

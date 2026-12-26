@@ -75,6 +75,15 @@ export default function FicheEmployePage() {
   const { employe, referent, blocage } = fiche
   const nom = prenom(employe.nom)
   const [premier, semaine, ...suite] = fiche.paliers
+  // Les paliers qui font « Prêt » : la confirmation dit ce qui n'y est pas prouvé.
+  const requis = [premier, semaine].flatMap((p) => p?.gestes ?? []).filter((g) => g.etat !== 'sait_deja')
+  const reste = requis.filter((g) => g.etat === 'a_faire' || g.etat === 'nouveau').length
+  const compte = reste
+    ? `${reste} ${reste > 1 ? 'gestes' : 'geste'} sur ${requis.length} ${reste > 1 ? 'ne sont pas encore prouvés' : 'n’est pas encore prouvé'}`
+    : 'aucun geste ne reste à prouver'
+  const questionMoiMeme = referent?.id === moi
+    ? `Valider ${nom} alors que ${compte} ?`
+    : `Valider ${nom} sans le référent ? ${compte[0].toUpperCase()}${compte.slice(1)}.`
   const aRegler = gestesDe(fiche).filter((g) => g.etat === 'a_faire' || g.etat === 'nouveau')
   // Le geste qui bloque est proposé d'office.
   const geste = choix ?? (aRegler.some((g) => g.cle === blocage?.geste) ? blocage.geste : '')
@@ -114,7 +123,7 @@ export default function FicheEmployePage() {
   return (
     <Cadre actif="suivi">
     <div className="flex flex-wrap items-stretch gap-4">
-      <section className={`${CARTE} min-w-[560px] flex-1 px-[26px] py-[22px]`}>
+      <section className={`${CARTE} min-w-0 flex-1 lg:min-w-[560px] px-[26px] py-[22px]`}>
         <Link to="/prises-en-main" className={LIEN}><ArrowLeft size={16} aria-hidden="true" />Retour à Qui en est où</Link>
         <div className="flex items-center gap-3">
           <Avatar nom={employe.nom} />
@@ -228,7 +237,7 @@ export default function FicheEmployePage() {
                 {confirme === 'vu_faire' && <ConfirmerVuFaire nom={nom} disabled={envoi} classe={BOUTON} oui={() => valider('vu_faire')} annuler={() => setConfirme('')} />}
                 {confirme === 'moi_meme' ? (
                   <div role="group" aria-label="Confirmer la validation" className="flex flex-wrap items-center gap-2">
-                    <p className="m-0 w-full text-[13px]">Valider {nom} sans le référent ? Ce geste est définitif et sera tracé à votre nom.</p>
+                    <p className="m-0 w-full text-[13px]">{questionMoiMeme} Ce geste est définitif et sera tracé à votre nom.</p>
                     <button type="button" className={BOUTON} disabled={envoi} onClick={() => valider('moi_meme')}>Oui, valider</button>
                     <button type="button" className={LIEN} onClick={() => setConfirme('')}>Annuler</button>
                   </div>

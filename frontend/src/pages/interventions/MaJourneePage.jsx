@@ -1106,7 +1106,9 @@ export default function MaJourneePage() {
   const telephone = useEstTelephone()
   const [relu, setRelu] = useState(0) // un geste fait ici : la carte et l'aide se relisent
   // UNE lecture pour la carte, « ? Aide » et la ligne du matériel : un seul « sur 5 ».
-  const donneesAide = useAideTerrain(relu, 'ouvrir_ma_journee')
+  // B4-08 — la journée n'est « ouverte » qu'affichée : accord répondu et non bloquant.
+  const donneesAide = useAideTerrain(relu,
+    lueGps && !consentementBloquant(consentementGps) ? 'ouvrir_ma_journee' : null)
   // C05 — le serveur coche à la lecture : chaque écriture faite ici relit la carte, une fois.
   const apresGeste = useCallback(() => { setRelu((n) => n + 1); return load() }, [load, setRelu])
   useEffect(() => {
@@ -1154,7 +1156,8 @@ export default function MaJourneePage() {
       return
     }
     const ici = demande.cle === 'cocher_materiel'
-    navigate(ici ? pathname : adresseDe(demande.cle, stop.id), { replace: true, state: null })
+    navigate(ici ? pathname : adresseDe(demande.cle, stop.id, { signe: !!stop.signe_le }),
+      { replace: true, state: null })
     if (ici) queueMicrotask(() => setVolet({ stop, tab: 'preparation' }))
     designerDesQuIlParait(demande)
   }, [demande, loading, erreur, courant, aFinir, pathname, navigate])
@@ -1870,7 +1873,8 @@ export function FinDeJourneePage() {
       ) : (
         <FinDeJournee stop={stop} arretsDuJour={rows} demain={demain} date={today} indiceStatut={indiceStatut}
           onRetour={() => navigate('/ma-journee')} onTerminee={onFieldChanged}
-          onCompleter={(s) => navigate(`/ma-journee/sur-le-toit/${s.id}`)} />
+          onCompleter={(s, partie) => navigate(`/ma-journee/sur-le-toit/${s.id}${partie ? `?detail=${partie}` : ''}`)}
+          onSigner={(s) => navigate(adresseDe('signer_fin_journee', s.id))} />
       )}
     </>
   )

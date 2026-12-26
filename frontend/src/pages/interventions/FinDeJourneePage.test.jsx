@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { AxiosError } from 'axios'
 
 const toasts = vi.hoisted(() => [])
@@ -247,5 +247,78 @@ describe('réseau muet (connecté, aucune réponse)', () => {
     await act(async () => { repondre() })
     expect(await screen.findByText("rempli par l'appli")).toBeInTheDocument()
     expect(toasts).toEqual([])
+  })
+})
+
+// B4-01 — la signature ne se fait pas sur cet écran : il dit où, et y mène.
+describe('B4-01 — dernier jour sans signature', () => {
+  const REPERE = '[data-aide="geste-signer-fin-journee"]'
+  const monter = (plus) => {
+    const servir = api.defaults.adapter
+    api.defaults.adapter = async (config) => (config.url.includes('ma-tournee')
+      ? { status: 200, data: { ...TOURNEE, stops: [{ ...ARRET, jour_chantier: { n: 1, total: 1 }, ...plus }] }, headers: {}, config, statusText: '' }
+      : servir(config))
+    return render(
+      <MemoryRouter initialEntries={[`/ma-journee/fin-de-journee/${ARRET.id}`]}>
+        <Routes>
+          <Route path="/ma-journee/fin-de-journee/:id" element={<FinDeJourneePage />} />
+          <Route path="/ma-journee/sur-le-toit/:id" element={<AdresseDite />} />
+        </Routes>
+      </MemoryRouter>)
+  }
+  const AdresseDite = () => { const { pathname, search } = useLocation(); return <p>ouvert {pathname + search}</p> }
+
+  it('pas signé : dit où le client signe et y mène ; « Terminer » ne porte pas le repère', async () => {
+    const { container } = monter({ signe_le: null })
+    const aller = await screen.findByRole('button', { name: 'Faire signer le client' })
+    expect(screen.getByText(/Le client n’a pas encore signé/)).toBeInTheDocument()
+    expect(container.querySelector(REPERE)).toBeNull()
+    await userEvent.click(aller)
+    expect(screen.getByText(`ouvert /ma-journee/sur-le-toit/${ARRET.id}?detail=signature`)).toBeInTheDocument()
+  })
+
+  it('signé : rien à redire, le repère est sur « Terminer la journée »', async () => {
+    const { container } = monter({ signe_le: '2026-12-18T16:00:00Z' })
+    const terminer = await screen.findByRole('button', { name: /Terminer la journée/ })
+    expect(terminer).toHaveAttribute('data-aide', 'geste-signer-fin-journee')
+    expect(container.querySelectorAll(REPERE)).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: 'Faire signer le client' })).toBeNull()
+  })
+})
+
+// B4-02 — revenu après un refus, l'écran dit la raison que le serveur sert, et son geste la lève.
+describe('B4-02 — intervention non terminée relue', () => {
+  const monter = (plus) => {
+    const servir = api.defaults.adapter
+    api.defaults.adapter = async (config) => (config.url.includes('ma-tournee')
+      ? { status: 200, headers: {}, config, statusText: '', data: { ...TOURNEE, stops: [{ ...ARRET,
+        statut: 'a_preparer', jour_chantier: { n: 1, total: 1 }, retour_depot_le: new Date().toISOString(),
+        journee_terminee_le: new Date().toISOString(), ...plus }] } }
+      : servir(config))
+    return render(
+      <MemoryRouter initialEntries={[`/ma-journee/fin-de-journee/${ARRET.id}`]}>
+        <Routes>
+          <Route path="/ma-journee/fin-de-journee/:id" element={<FinDeJourneePage />} />
+          <Route path="/ma-journee/sur-le-toit/:id" element={<AdresseDite />} />
+        </Routes>
+      </MemoryRouter>)
+  }
+  const AdresseDite = () => { const { pathname, search } = useLocation(); return <p>ouvert {pathname + search}</p> }
+
+  it('photos manquantes : la vraie raison, et « Ajouter les photos » y mène', async () => {
+    const motif = 'Photos obligatoires manquantes avant « Terminée » : Avant.'
+    monter({ refus_terminee: { motif, partie: 'photos' } })
+    expect(await screen.findByRole('alert')).toHaveTextContent(motif)
+    expect(screen.getByRole('alert')).not.toHaveTextContent('encore')
+    expect(screen.queryByRole('button', { name: 'Ouvrir la liste de préparation' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Ajouter les photos' }))
+    expect(screen.getByText(`ouvert /ma-journee/sur-le-toit/${ARRET.id}?detail=photos`)).toBeInTheDocument()
+  })
+
+  it('plus rien ne manque : le dit, sans envoyer vers la préparation', async () => {
+    monter({ refus_terminee: { motif: null, partie: null } })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Plus rien ne manque')
+    expect(screen.queryByRole('button', { name: 'Ouvrir la liste de préparation' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Terminer l’intervention' })).toBeInTheDocument()
   })
 })
