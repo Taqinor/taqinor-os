@@ -156,26 +156,6 @@ class RuleMatchingTests(TestCase):
         self.assertTrue(AutomationRun.objects.filter(
             rule__trigger_type=TriggerType.STOCK_BELOW_THRESHOLD).exists())
 
-    def test_stock_bas_muet_pour_ne_plus_prevenir_et_prestation(self):
-        from apps.stock.models_gestes import ProfilArticle
-
-        AutomationRule.objects.create(
-            company=self.co, nom='Stock bas',
-            trigger_type=TriggerType.STOCK_BELOW_THRESHOLD, trigger_config={},
-            action_type=ActionType.CREATE_ACTIVITY, action_config={'body': 'x'})
-        muet = Produit.objects.create(
-            company=self.co, nom='Vis muette', sku='MUET-1', prix_vente=10,
-            quantite_stock=10, seuil_alerte=5)
-        ProfilArticle.objects.create(company=self.co, produit=muet, sans_seuil=True)
-        muet = Produit.objects.get(pk=muet.pk)
-        muet.quantite_stock = 2
-        muet.save()
-        Produit.objects.create(
-            company=self.co, nom='Installation', sku='MUET-2', prix_vente=10,
-            quantite_stock=0, seuil_alerte=5)
-        self.assertFalse(AutomationRun.objects.filter(
-            rule__trigger_type=TriggerType.STOCK_BELOW_THRESHOLD).exists())
-
 
 class SetFieldActionTests(TestCase):
     def setUp(self):

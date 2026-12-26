@@ -439,13 +439,10 @@ def reservations_anterieures_map(installation):
             'produit_id', 'quantite', 'date_creation', 'id'):
         if pid not in propres or (dc, rid) < propres[pid]:
             out[pid] = out.get(pid, 0) + (qte or 0)
-    for pid, qte in _active_reservations_assemblage().filter(
-            company=installation.company_id).values_list('produit_id', 'quantite'):
-        out[pid] = out.get(pid, 0) + (qte or 0)
-    from apps.stock.selectors_promis import mis_de_cote_par_article
-    for pid, qte in mis_de_cote_par_article(installation.company_id).items():
-        out[pid] = out.get(pid, 0) + qte
-    return out
+    from apps.stock.selectors_promis import ajouter_hors_anciennete
+    return ajouter_hors_anciennete(
+        installation.company_id, out, _active_reservations_assemblage().filter(
+            company=installation.company_id).values_list('produit_id', 'quantite'))
 
 
 def update_installation_lead(absorbed_lead, survivor_lead):

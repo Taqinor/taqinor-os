@@ -23,6 +23,14 @@ def mis_de_cote_par_article(company):
     return quantite_en_quarantaine(company)
 
 
+def ajouter_hors_anciennete(company, carte, assemblages):
+    """Ajoute à ``carte`` (``{produit_id: quantité}``) ce qui passe avant tout
+    chantier : les réservations d'assemblage et le mis de côté."""
+    for pid, qte in [*assemblages, *mis_de_cote_par_article(company).items()]:
+        carte[pid] = carte.get(pid, 0) + (qte or 0)
+    return carte
+
+
 def alerte_coupee(produit):
     """Vrai si le Stock ne prévient jamais pour cet article : « Ne plus
     prévenir » sur sa fiche, ou prestation (rien à racheter)."""
