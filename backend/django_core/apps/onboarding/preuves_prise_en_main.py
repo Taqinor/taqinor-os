@@ -16,6 +16,7 @@ from django.utils import timezone
 
 from core.events import abonne_best_effort
 from core.feature_flags import module_actif
+from core.models import ModuleToggle
 
 from . import registre_gestes as registre
 from .models import (
@@ -41,6 +42,15 @@ def interrupteur_allume(company):
     """Éteint par défaut, et éteint sans société."""
     return company is not None and module_actif(
         company, INTERRUPTEUR, defaut=False)
+
+
+def semer_interrupteur(company, *, user=None):
+    """Pose la ligne éteinte qui rend l'interrupteur allumable ; vrai si neuve.
+
+    Un réglage déjà présent n'est jamais touché.
+    """
+    return ModuleToggle.objects.get_or_create(
+        company=company, module=INTERRUPTEUR, defaults={'actif': False})[1]
 
 
 def accord_de(user):

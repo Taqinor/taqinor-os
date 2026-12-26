@@ -29,9 +29,12 @@ from core.events import (
     abonne_best_effort, devis_accepted, devis_sent, facture_payee,
     intervention_completed,
 )
+from core.signup_hooks import register_signup_hook
 
 from . import registre_gestes
-from .preuves_prise_en_main import noter_evenement
+from .preuves_prise_en_main import (
+    INTERRUPTEUR, noter_evenement, semer_interrupteur,
+)
 from .services import completer_par_evenement
 
 
@@ -94,3 +97,6 @@ def abonner_les_gestes():
 
 
 abonner_les_gestes()
+
+# PEM5 — chaque nouvelle société naît avec l'interrupteur éteint, allumable.
+register_signup_hook(INTERRUPTEUR, semer_interrupteur)

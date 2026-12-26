@@ -5,6 +5,7 @@ from .views import (
     OnboardingItemsMasquesViewSet, OnboardingProgressViewSet,
     OnboardingTextesExportView, OnboardingTextesImportView, ProductTourViewSet,
 )
+from .views_prise_en_main import MoiView, OuverturesView, PlusTardView
 
 router = DefaultRouter()
 router.register(r'progress', OnboardingProgressViewSet, basename='onboarding-progress')
@@ -18,5 +19,11 @@ urlpatterns = [
          name='onboarding-export-textes'),
     path('import-textes.csv', OnboardingTextesImportView.as_view(),
          name='onboarding-import-textes'),
+    # PEM5 — « Prise en main » de l'employé connecté.
+    path('prise-en-main/moi/', MoiView.as_view(), name='prise-en-main-moi'),
+    path('prise-en-main/ouvertures/', OuverturesView.as_view(),
+         name='prise-en-main-ouvertures'),
+    path('prise-en-main/plus-tard/', PlusTardView.as_view(),
+         name='prise-en-main-plus-tard'),
     path('', include(router.urls)),
 ]
