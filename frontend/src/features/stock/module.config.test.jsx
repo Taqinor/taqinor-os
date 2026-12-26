@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { configureStore } from '@reduxjs/toolkit'
 import { Provider } from 'react-redux'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 import stockApi from '../../api/stockApi'
 import { estAutoriseEntree } from '../../router/moduleGating'
@@ -132,6 +132,29 @@ describe('Stock L5 — cinq vues et « Plus »', () => {
     expect(groupesOuverts(config, pour('admin', ['stock_export'])).map((g) => g.titre)).toEqual(GROUPES_PLUS.map((g) => g.titre))
   })
 
+  it.each([
+    ['Codes-barres', 'responsable', ['stock_voir'], '/parametres?onglet=stock'],
+    ['Prévisions et articles qui dorment', 'responsable', ['stock_voir', 'stock_modifier'], null],
+    ['Étiquettes', 'responsable', ['stock_voir', 'stock_modifier'], null],
+    ['Étiquettes', 'admin', ['stock_voir'], '/stock/catalogue?ouvrir=etiquettes'],
+    ['Importer un tableur', 'responsable', ['stock_voir', 'stock_creer'], null],
+    ['Importer un tableur', 'responsable', ['stock_modifier'], '/stock/catalogue?ouvrir=import'],
+    ['Importer un tableur', 'responsable', [], '/stock/catalogue?ouvrir=import'],
+    ['Paiements', 'responsable', ['stock_voir'], null],
+    ['Paiements', 'responsable', ['prix_achat_voir'], '/stock/paiements-fournisseur'],
+    ['Paiements', 'responsable', ['achats_payer'], '/stock/paiements-fournisseur'],
+  ])('« Plus » suit la garde du serveur : %s pour %s %j', (nom, role, droits, vers) => {
+    const ligne = groupesOuverts(config, pour(role, droits)).flatMap((g) => g.lignes).find((l) => l.nom === nom)
+    expect(ligne?.vers ?? null).toBe(vers)
+  })
+
+  it('le démarrage guidé suit le droit d’ajouter un article', () => {
+    const avec = { ...config, routes: [...config.routes, { path: '/stock/demarrage' }] }
+    const noms = (droits) => groupesOuverts(avec, pour('normal', droits)).flatMap((g) => g.lignes).map((l) => l.nom)
+    expect(noms(['stock_voir'])).not.toContain('Démarrage guidé')
+    expect(noms(['stock_creer'])).toContain('Démarrage guidé')
+  })
+
   it('allume la bonne vue et dit le nom simple de l’écran', () => {
     expect(vueCourante('/stock')).toBe('produits')
     expect(vueCourante('/stock/receptions-fournisseur')).toBe('achats')
@@ -169,6 +192,8 @@ const monter = (chemin, { role = 'admin', permissions = [], cfg = config, enfant
     <MemoryRouter initialEntries={[chemin]}><CoqueStock config={cfg}>{enfant}</CoqueStock></MemoryRouter>
   </Provider>)
 
+function Ici() { const l = useLocation(); return <p data-testid="ici">{l.pathname + l.search}</p> }
+
 const enTelephone = () => vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }))
 
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
@@ -198,6 +223,13 @@ describe('CoqueStock — bureau', () => {
       .toHaveAttribute('href', '/stock/lots-entrepot')
     expect(screen.getByRole('link', { name: 'Toutes les applications' })).toHaveAttribute('href', '/apps')
     expect(screen.getByText('Gérant seulement')).toBeInTheDocument()
+  })
+
+  it('« Vous cherchez » ne renvoie que vers une vue du rail', () => {
+    monter('/stock/plus', { role: 'normal', enfant: <PlusStock /> })
+    const aide = screen.getByRole('region', { name: 'Vous cherchez' })
+    expect(aide).toHaveTextContent('dans Mouvements')
+    expect(aide).not.toHaveTextContent('dans Achats')
   })
 })
 
@@ -230,6 +262,28 @@ describe('CoqueStock — recherche', () => {
     expect(screen.getByText('Aucun article ne porte « zz ».')).toBeInTheDocument()
     await taper('zzz')
     expect(screen.getByText(/n.a pas répondu/)).toBeInTheDocument()
+  })
+
+  const entree = () => fireEvent.submit(screen.getByRole('search'))
+  const TROUVE = { data: { results: [{ id: 7, nom: 'Onduleur Huawei 6 kW' }] } }
+
+  it('Entrée après une panne relance la recherche, puis ouvre l’article', async () => {
+    stockApi.getProduits.mockRejectedValueOnce(new Error('panne')).mockResolvedValueOnce(TROUVE)
+    monter('/stock', { enfant: <Ici /> })
+    await taper('huawei')
+    entree()
+    await act(async () => { await vi.advanceTimersByTimeAsync(300) })
+    expect(stockApi.getProduits).toHaveBeenCalledTimes(2)
+    expect(screen.getByTestId('ici').textContent).toMatch(/7$/)
+  })
+
+  it('Entrée avant la réponse (douchette) ouvre l’article dès qu’elle arrive', async () => {
+    stockApi.getProduits.mockResolvedValue(TROUVE)
+    monter('/stock', { enfant: <Ici /> })
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Rechercher dans le stock' }), { target: { value: 'huawei' } })
+    entree()
+    await act(async () => { await vi.advanceTimersByTimeAsync(300) })
+    expect(screen.getByTestId('ici').textContent).toMatch(/7$/)
   })
 })
 
