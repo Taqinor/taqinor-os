@@ -9,6 +9,8 @@ import useLecture from '../../commun/useLecture'
 import { EtatLecture } from '../../commun/Pieces'
 import ListeCharger from './ListeCharger'
 import Recherche from './Recherche'
+import Pannes from '../aujourdhui/Pannes'
+import { AU_TECHNICIEN } from '../aujourdhui/textes'
 import VotreDemande from './Demande'
 import DemanderAuBureau, { DemandesGardees, ResultatDemande } from '../../commun/demanderAuBureau'
 import {
@@ -90,6 +92,7 @@ export default function Technicien({ donnees, relire }) {
   return (
     <>
       <Recherche invite="Est-ce qu'on l'a ?" />
+      <Pannes donnees={donnees} parmi={AU_TECHNICIEN} relire={relire} />
       {sansChargement.map((s) => (
         <section key={s.installation_id} className="st-at-carte">
           <p className="st-at-carte__jour">Aujourd&apos;hui</p>

@@ -2,10 +2,13 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import Icone from '../../dessin/Icone'
 import useEnvois from '../../commun/useEnvois'
-import { adresses } from '../../commun/api'
-import { compte, nombreDe, pluriel, quantite, uniteDe } from '../../commun/mots'
+import { adresses, lectures } from '../../commun/api'
+import useLecture from '../../commun/useLecture'
+import { EtatLecture } from '../../commun/Pieces'
+import { compte, jour, nombreDe, pluriel, quantite, uniteDe } from '../../commun/mots'
 import { makeOpId } from '../../../../lib/offlineOutbox'
-import { equipe } from './textes'
+import { A_DROITE, equipe } from './textes'
+import Pannes from './Pannes'
 import { frenchError } from '../../../../lib/frenchError'
 
 /* La carte « À vérifier » : les comptages à valider, les demandes des équipes, puis les points à régler. */
@@ -56,7 +59,7 @@ function Demande({ demande: d, commandes, droits }) {
   )
 }
 
-function Point({ point, regle, peutRegler, onRegle }) {
+function Point({ point, auj, regle, peutRegler, onRegle }) {
   const { envoyer } = useEnvois()
   const [occupe, setOccupe] = useState(false)
   const [refus, setRefus] = useState(null)
@@ -80,7 +83,7 @@ function Point({ point, regle, peutRegler, onRegle }) {
       <span className="aj-point__icone" aria-hidden="true"><Icone nom="message" taille={20} trait={2} /></span>
       <span className="aj-point__textes">
         <strong>{point.message}</strong>
-        {refus ? <span role="alert">{refus}</span> : <span>{[point.produit?.nom, point.par?.nom].filter(Boolean).join(', ')}</span>}
+        {refus ? <span role="alert">{refus}</span> : <span>{[point.produit?.nom, point.installation?.nom, point.par?.nom, point.cree_le && jour(point.cree_le, { auj })].filter(Boolean).join(', ')}</span>}
       </span>
       {regle ? <span role="status" className="aj-point__fait">{regle === 'garde' ? 'À envoyer' : 'Enregistré'}</span>
         : peutRegler ? choix.map(([mot, decision]) => (
@@ -90,13 +93,19 @@ function Point({ point, regle, peutRegler, onRegle }) {
   )
 }
 
-export default function AVerifier({ donnees }) {
+export default function AVerifier({ donnees, auj, relire }) {
   const { a_verifier: aVerifier, comptages, demandes, droits = {} } = donnees
   const commandes = (donnees.a_commander?.fournisseurs ?? []).flatMap((f) => f.articles)
   const [regles, setRegles] = useState({})
-  if (!aVerifier && !comptages && !demandes?.length) return null
-  const lignes = aVerifier?.lignes ?? []
-  const autres = Math.max(0, (aVerifier?.total ?? 0) - lignes.length)
+  const [voirTout, setVoirTout] = useState(false)
+  // La lecture du jour ne sert que les premiers points : les autres se lisent à la demande, toutes pages.
+  const tout = useLecture(voirTout ? lectures.aVerifierTous : null)
+  const enPanne = A_DROITE.some((s) => donnees.sections_en_erreur?.includes(s))
+  if (!aVerifier && !comptages && !demandes?.length && !enPanne) return null
+  const lignes = tout.donnees ?? aVerifier?.lignes ?? []
+  const autres = tout.donnees ? 0 : Math.max(0, (aVerifier?.total ?? 0) - lignes.length)
+  const voir = lignes.length ? (autres > 1 ? `Voir les ${quantite(autres)} autres` : "Voir l'autre")
+    : autres > 1 ? `Voir les ${quantite(autres)} points` : 'Voir le point'
   return (
     <section className="st-carte aj-verifier" aria-labelledby="aj-verifier">
       <header><h2 id="aj-verifier">À vérifier</h2></header>
@@ -104,11 +113,14 @@ export default function AVerifier({ donnees }) {
         {(comptages ?? []).map((c) => <Comptage key={c.id} comptage={c} valide={droits.appliquer_un_ecart} />)}
         {(demandes ?? []).map((d) => <Demande key={d.id} demande={d} commandes={commandes} droits={droits} />)}
         {lignes.map((p) => (
-          <Point key={p.id} point={p} regle={regles[p.id]} peutRegler={droits.gerer_le_magasin}
+          <Point key={p.id} point={p} auj={auj} regle={regles[p.id]} peutRegler={droits.gerer_le_magasin}
             onRegle={(id, etat) => setRegles((r) => ({ ...r, [id]: etat }))} />
         ))}
+        <Pannes donnees={donnees} parmi={A_DROITE} relire={relire} />
       </div>
-      {autres ? <p className="aj-pied">{compte(autres, lignes.length ? 'autre point' : 'point', lignes.length ? 'autres points' : 'points')} à vérifier.</p> : null}
+      <EtatLecture chargement={tout.chargement} erreur={tout.erreur ? "Les autres points n'ont pas pu se charger." : null} relire={tout.relire} />
+      {autres && !lignes.length ? <p className="aj-pied">{compte(autres, 'point')} à vérifier.</p> : null}
+      {autres && !voirTout ? <button type="button" className="st-bouton st-bouton--contour aj-bouton aj-voir" onClick={() => setVoirTout(true)}>{voir}</button> : null}
       {aVerifier && !aVerifier.total ? (
         <p className="aj-pied"><Icone nom="coche" taille={18} trait={2.2} />Aucun chargement ni sortie à vérifier.</p>
       ) : null}

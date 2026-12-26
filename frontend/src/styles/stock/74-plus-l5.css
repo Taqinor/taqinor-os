@@ -33,3 +33,6 @@
 .stock-l5[data-forme='telephone'] .st-plus__colonne:empty { display: none; }
 .stock-l5[data-forme='telephone'] .st-plus__ligne { min-height: 56px; }
 .stock-l5 .st-plus__titre { margin: 0; font: 600 20px/1.2 var(--st-titre); letter-spacing: -0.01em; color: var(--st-texte); }
+
+/* Ancien lien sans le droit. */
+.stock-l5 .st-reserve { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 32px 16px; }

@@ -61,7 +61,8 @@ describe('AccueilTelephone — magasinier', () => {
   it('une section nulle ne compte ni zéro ni carte vide, et la panne partielle se dit', async () => {
     servir({ ...serveur, livraisons: null, comptages: null, sections_en_erreur: ['livraisons', 'comptages'] })
     monter()
-    expect(await screen.findByRole('alert')).toHaveTextContent('Une partie des chiffres manque.')
+    expect(await screen.findByText("Les livraisons n'ont pas pu se charger.")).toBeInTheDocument()
+    expect(screen.getByText("Les comptages n'ont pas pu se charger.")).toBeInTheDocument()
     expect(screen.queryByText(/Recevoir Atlas/)).toBeNull()
     expect(screen.getByRole('link', { name: /Compter/ })).not.toHaveTextContent(/\d/)
   })

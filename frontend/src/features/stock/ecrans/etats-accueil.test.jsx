@@ -9,6 +9,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { configureStore } from '@reduxjs/toolkit'
 import { Provider } from 'react-redux'
 import { MemoryRouter } from 'react-router-dom'
+import { Suspense, createElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), request: vi.fn() } }))
@@ -19,6 +20,8 @@ import config from '../module.config.jsx'
 import PlusStock from '../plus/PlusStock'
 import Aujourdhui from './Aujourdhui'
 import AccueilTelephone from './AccueilTelephone'
+import points from '../../../../../backend/django_core/apps/stock/contract_samples/points_a_verifier.json'
+import RechercheStock from '../coque/RechercheStock'
 
 const SERVI = echantillon.exemple
 const PANNE_COMMANDER = { ...SERVI, a_commander: null, sections_en_erreur: ['a_commander'] }
@@ -56,11 +59,12 @@ describe("Aujourd'hui : une carte ne se charge pas", () => {
     expect(screen.queryByText("À commander n'a pas pu se charger.")).toBeNull()
   })
 
-  it('avec une autre section en panne, le bandeau reste', async () => {
+  it('avec une autre section en panne, chacune le dit à sa place, sans bandeau', async () => {
     servir({ ...PANNE_COMMANDER, livraisons: null, sections_en_erreur: ['a_commander', 'livraisons'] })
     monter(<Aujourdhui />)
-    expect(await screen.findByText("Une partie n'a pas pu être lue.")).toBeInTheDocument()
+    expect(await screen.findByText("Les livraisons n'ont pas pu se charger.")).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'À commander' })).toHaveTextContent("n'a pas pu se charger")
+    expect(screen.queryByText("Une partie n'a pas pu être lue.")).toBeNull()
   })
 })
 
@@ -141,4 +145,143 @@ describe('« Plus » : droit manquant', () => {
     await laisserLire()
     expect(screen.queryByText(PHRASE_GERANT)).toBeNull()
   })
+})
+
+const POINT = points.exemple.results[0]
+const SECTIONS_BUREAU = ['en_retard', 'livraisons', 'a_charger', 'a_rendre', 'a_commander', 'comptages', 'a_verifier', 'demandes', 'comptage_initial']
+const enPanne = (noms) => ({ ...SERVI, ...Object.fromEntries(noms.map((n) => [n, null])), sections_en_erreur: noms })
+const BANDEAU_TEL = 'Une partie des chiffres manque.'
+
+describe('Chaque section en panne le dit à sa place', () => {
+  it('au bureau : une phrase et un Réessayer par section, aucun bandeau, aucun « rien à faire »', async () => {
+    servir(enPanne(SECTIONS_BUREAU))
+    monter(<Aujourdhui />)
+    const gauche = await screen.findByRole('region', { name: 'À faire, par urgence' })
+    for (const phrase of ["Les commandes en retard n'ont pas pu se charger.", "Les livraisons n'ont pas pu se charger.",
+      "Les chargements n'ont pas pu se charger.", "Les retours de chantier n'ont pas pu se charger."]) {
+      expect(gauche).toHaveTextContent(phrase)
+    }
+    const droite = screen.getByRole('region', { name: 'À vérifier' })
+    for (const phrase of ["Les comptages n'ont pas pu se charger.", "Les points à vérifier n'ont pas pu se charger.",
+      "Les demandes des équipes n'ont pas pu se charger.", "Le comptage de départ n'a pas pu se charger."]) {
+      expect(droite).toHaveTextContent(phrase)
+    }
+    expect(within(gauche).getAllByRole('button', { name: 'Réessayer' })).toHaveLength(4)
+    expect(screen.queryByText("Une partie n'a pas pu être lue.")).toBeNull()
+    expect(document.body).not.toHaveTextContent(/Rien à faire|Rien d'urgent|Aucun chargement/)
+  })
+
+  it('au bureau : une section que rien ne montre garde le bandeau', async () => {
+    servir(enPanne(['sans_chargement']))
+    monter(<Aujourdhui />)
+    expect(await screen.findByText("Une partie n'a pas pu être lue.")).toBeInTheDocument()
+  })
+
+  it('au téléphone, magasinier : dit à sa place, sans bandeau ; sinon le bandeau reste', async () => {
+    servir(enPanne(['livraisons', 'comptages']))
+    monter(<AccueilTelephone />)
+    expect(await screen.findByText("Les livraisons n'ont pas pu se charger.")).toBeInTheDocument()
+    expect(screen.getByText("Les comptages n'ont pas pu se charger.")).toBeInTheDocument()
+    expect(screen.queryByText(BANDEAU_TEL)).toBeNull()
+    servir(enPanne(['a_verifier']))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Réessayer' })[0])
+    expect(await screen.findByText(BANDEAU_TEL)).toBeInTheDocument()
+  })
+
+  it('au téléphone, technicien : les retours en panne se disent sur place', async () => {
+    servir({ ...enPanne(['a_rendre']), droits: { ...SERVI.droits, gerer_le_magasin: false }, comptages: null })
+    monter(<AccueilTelephone />)
+    expect(await screen.findByText("Les retours de chantier n'ont pas pu se charger.")).toBeInTheDocument()
+    expect(screen.queryByText(BANDEAU_TEL)).toBeNull()
+  })
+})
+
+describe('Magasinier : un chargement commencé par un autre', () => {
+  const commencePar = (qui) => ({ ...SERVI, a_charger: [{ ...SERVI.a_charger[0], commence_par: qui }] })
+  it('dit qui, où il en est, et « Reprendre »', async () => {
+    servir(commencePar('Youssef'))
+    monter(<AccueilTelephone />)
+    const [c] = SERVI.a_charger
+    expect(await screen.findByRole('link', { name: new RegExp(`Charger ${c.installation.nom}.*commencé par Youssef, ${c.articles_prets} sur ${c.articles_total} · Reprendre`, 'i') })).toBeInTheDocument()
+  })
+
+  it('le sien : rien de plus', async () => {
+    servir(commencePar('Omar'))
+    monter(<AccueilTelephone />)
+    expect(await screen.findByRole('region', { name: 'À faire, par urgence' })).not.toHaveTextContent(/commencé par/i)
+  })
+})
+
+describe('« À vérifier » : date, chantier, et les autres points', () => {
+  const autre = (id, message) => ({ ...POINT, id, message })
+  const servi = { ...SERVI, a_verifier: { total: 3, lignes: [POINT] } }
+
+  it('dit le chantier et le jour servis', async () => {
+    servir(servi)
+    monter(<Aujourdhui />)
+    const carte = await screen.findByRole('region', { name: 'À vérifier' })
+    expect(carte).toHaveTextContent(POINT.installation.nom)
+    expect(carte).toHaveTextContent(`${POINT.par.nom}, aujourd'hui`)
+  })
+
+  it('« Voir les 2 autres » les montre, toutes les pages lues', async () => {
+    api.get.mockImplementation((url, { params } = {}) => {
+      if (url === '/stock/aujourdhui/') return Promise.resolve({ data: servi })
+      if (url !== '/stock/a-verifier/?ouvert=1') return Promise.reject(new Error('Network Error'))
+      return Promise.resolve({ data: params?.page === 2 ? { count: 3, next: null, results: [autre(903, 'Troisième point')] }
+        : { count: 3, next: 'page2', results: [POINT, autre(902, 'Deuxième point')] } })
+    })
+    monter(<Aujourdhui />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Voir les 2 autres' }))
+    expect(await screen.findByText('Troisième point')).toBeInTheDocument()
+    expect(screen.getByText('Deuxième point')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Voir les/ })).toBeNull()
+  })
+
+  it('la lecture des autres en panne le dit, les lignes déjà là restent', async () => {
+    servir(servi)
+    monter(<Aujourdhui />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Voir les 2 autres' }))
+    const carte = screen.getByRole('region', { name: 'À vérifier' })
+    expect(await within(carte).findByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
+    expect(carte).toHaveTextContent(POINT.message)
+  })
+})
+
+describe('Recherche : un article à zéro', () => {
+  it('le dit « 0 en stock », les autres ne disent rien', async () => {
+    api.get.mockResolvedValue({ data: { results: [
+      { id: 1, nom: 'Coffret AC', sku: 'COF-AC', quantite_stock: 0 },
+      { id: 2, nom: 'Coffret DC', sku: 'COF-DC', quantite_stock: 4 },
+    ], next: null, count: 2 } })
+    monter(<RechercheStock />)
+    fireEvent.focus(screen.getByRole('searchbox'))
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'coffret' } })
+    expect(await screen.findByRole('link', { name: /Coffret AC/ })).toHaveTextContent('0 en stock')
+    expect(screen.getByRole('link', { name: /Coffret DC/ })).not.toHaveTextContent('en stock')
+  })
+})
+
+describe('Ancien lien sans le droit', () => {
+  const ouvrir = (chemin, qui) => {
+    const [pathname] = chemin.split('?')
+    const route = config.routes.find((r) => r.path === pathname)
+    return render(
+      <Provider store={qui}><MemoryRouter initialEntries={[chemin]}><Suspense fallback={null}>{createElement(route.component)}</Suspense></MemoryRouter></Provider>)
+  }
+  const omar = () => magasin('normal', ['stock_voir', 'stock_magasin'])
+
+  it.each(['/stock/factures-fournisseur', '/stock/catalogue?ouvrir=valeur'])('%s : « Réservé au gérant. » et le chemin vers Aujourd\u2019hui', async (chemin) => {
+    api.get.mockRejectedValue(new Error('Network Error'))
+    ouvrir(chemin, omar())
+    expect(await screen.findByText('Réservé au gérant.', {}, { timeout: 8000 })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: "Aller à Aujourd'hui" })).toHaveAttribute('href', '/stock/aujourdhui')
+  }, 15000)
+
+  it('avec le droit, l’écran s’ouvre', async () => {
+    api.get.mockRejectedValue(new Error('Network Error'))
+    ouvrir('/stock/plus', omar())
+    expect(await screen.findByTestId('st-plus', {}, { timeout: 8000 })).toBeInTheDocument()
+    expect(screen.queryByText('Réservé au gérant.')).toBeNull()
+  }, 15000)
 })
