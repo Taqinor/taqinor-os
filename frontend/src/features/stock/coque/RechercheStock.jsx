@@ -37,7 +37,12 @@ export default function RechercheStock() {
     let vivant = true
     const minuterie = setTimeout(() => {
       stockApi.getProduits({ search: q, page_size: MAX }, { suppressErrorToast: true })
-        .then(({ data }) => { if (vivant) setReponse({ pour: q, articles: (data?.results ?? data ?? []).slice(0, MAX) }) })
+        .then(({ data }) => {
+          if (!vivant) return
+          const articles = (data?.results ?? data ?? []).slice(0, MAX)
+          // Une page suivante existe : on le dit, la liste n'est jamais donnée pour complète.
+          setReponse({ pour: q, articles, encore: data?.next ? data.count - articles.length : 0 })
+        })
         .catch(() => { if (vivant) setReponse({ pour: q, echec: true }) })
     }, ATTENTE_MS)
     return () => { vivant = false; clearTimeout(minuterie) }
@@ -78,6 +83,9 @@ export default function RechercheStock() {
               <span><strong>{p.nom}</strong>{p.sku ? <small>{p.sku}</small> : null}</span>
             </Link>
           ))}
+          {aJour?.encore > 0 && (
+            <p className="st-recherche__mot">{aJour.encore === 1 ? 'Un autre article correspond' : `${aJour.encore} autres articles correspondent`} : précisez la recherche.</p>
+          )}
           {aJour && !aJour.echec && articles.length === 0 && (
             <p className="st-recherche__mot">Aucun article ne porte « {q} ».</p>
           )}

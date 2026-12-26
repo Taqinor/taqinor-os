@@ -44,6 +44,10 @@ Lot 1 serveur, ajouts : `adresses.sortir` {source, installation, note, accepter_
 Les routes à listes sont PAGINÉES (`{count, next, results}`) : compter avec `count`, jamais la longueur d'une page. `resolveCode` rend `{ type: 'produit' }` en minuscules.
 
 **Clé d'un geste.** `envoyer` reçoit une `cle` STABLE tenue par l'écran (`useState(makeOpId)`), la même pour un second appui, une panne ou « quand même » (409) ; une neuve seulement après une réussite. Sans elle, deux appuis = deux gestes.
+`envoyer` peut rendre `{ etat: 'garde' }` (réseau ou panne 5xx) : TOUJOURS le lire, ne jamais dire « envoyé » dans ce cas. Un geste qui engage un tiers (courriel, « envoyée ») ou dont la suite a besoin de la réponse (créer un bon) passe `gardable: false` : la panne est levée, rien n'est gardé.
+`useEnvois().gardes` = les gestes qui attendent (`{ cle, titre, url, corps }`) : à l'ouverture, un écran qui vise la même chose (même commande, même chantier, même ligne) le DIT et ne propose pas de le refaire.
+Un état d'écran (succès, clé, saisies) appartient à SON sujet : `key={id}` quand la commande, le chantier ou le comptage change.
+Texte second sur la carte nuit : `--st-nuit-detail`.
 Recevoir en deux appels (créer, puis confirmer par id) ne se garde pas hors ligne : une seule route avec la clé (`bons-commande-fournisseur/<id>/recevoir/`, vérifie ce qu'elle rend).
 
 ## Le banc
@@ -63,3 +67,5 @@ La planche est l'état ; si le serveur ne permet pas un texte de la planche, dis
 - Commits sur ta branche, puis `git push -u origin HEAD`. Arrête ton vite (`kill` de TON pid seulement). Pas de PR.
 - Rapport de 15 lignes au plus : SHA, verdict honnête de ta paire (écarts restants chiffrés), données ou routes qui manquent au serveur, ce qui n'est pas vérifié.
 Before reporting progress, audit each claim against a tool result from this session. Only report work you can point to evidence for; if something is not yet verified, say so explicitly. If tests fail, say so with the output.
+
+Dossier temporaire PARTAGÉ entre agents : tes scripts vont dans TON sous-dossier (`<temporaire>/<écran>-<port>/`), jamais à la racine ; n'écrase ni n'exécute un fichier que tu n'as pas écrit.
