@@ -40,7 +40,7 @@ export const PRODUITS = A.map(([nom, nom_court, sku, allee, f, c, unite, lieux, 
   const total = lieux.reduce((s, n) => s + n, 0)
   const rangement = `allée ${allee}` // servi par le serveur, lu dans les casiers
   return {
-    id: i + 1, nom, nom_court, sku, rangement, unite, marque: '', description: '', garantie: '', image_url: null, is_archived: false,
+    id: i + 1, nom, nom_court, sku, rangement, unite: unite === 'm' ? 2 : 1, unite_stock: unite, unite_stock_display: unite, marque: '', description: '', garantie: '', image_url: null, is_archived: false,
     categorie: CATEGORIES[c - 1], fournisseur: f ? FOURNISSEURS[f - 1] : null, fournisseur_nom: f ? FOURNISSEURS[f - 1].nom : null,
     quantite_stock: total, quantite_reservee: promis, quantite_disponible: total - promis, quantite_en_commande: route, quantite_en_route: route, quantite_en_brouillon: 0, quantite_mise_de_cote: 0, seuil_alerte: seuil,
     etat_stock: total - promis >= seuil && !(total - promis === seuil && route) ? 'bon' : route ? 'bas_en_route' : 'a_commander',
