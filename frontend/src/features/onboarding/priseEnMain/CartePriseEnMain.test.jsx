@@ -84,6 +84,28 @@ describe('CartePriseEnMain', () => {
     expect(screen.getByRole('complementary', { name: 'Aide' }).textContent).toContain('3 sur 3 · 1 nouveau')
   })
 
+  it('les deux premiers paliers faits, pas encore « Prêt » : le référent doit confirmer, dit avant « Ensuite » (B4-03)', () => {
+    const g = (cle, etat) => ({ cle, titre: `Geste ${cle}`, pourquoi: 'p', se_coche_quand: 'q',
+      chemin: '/ma-journee', ancre: cle, etat, fait_le: null, preuve: null })
+    const donnees = {
+      ...contrat.exemple, geste_suivant: 'e', pret: null,
+      paliers: [{ cle: 'aujourd_hui', titre: 'Aujourd’hui', gestes: [g('j', 'fait')] },
+        { cle: 'cette_semaine', titre: 'Cette semaine', gestes: [g('a', 'fait'), g('b', 'sait_deja')] },
+        { cle: 'ensuite', titre: 'Ensuite', gestes: [g('e', 'a_faire')] }],
+    }
+    const dit = 'Vos gestes sont faits. Salma doit maintenant confirmer que vous êtes prêt.'
+    for (const variante of ['journee', 'bureau', 'paliers']) {
+      const { container, unmount } = render(<MemoryRouter><CartePriseEnMain donnees={donnees} variante={variante} /></MemoryRouter>)
+      const texte = container.textContent
+      expect(texte, variante).toContain(dit)
+      expect(texte.indexOf(dit), variante).toBeLessThan(texte.indexOf('Ensuite'))
+      unmount()
+    }
+    const reste = { ...donnees, paliers: [donnees.paliers[0], { ...donnees.paliers[1], gestes: [g('a', 'a_faire')] }, donnees.paliers[2]] }
+    const { container } = render(<MemoryRouter><CartePriseEnMain donnees={reste} variante="journee" /></MemoryRouter>)
+    expect(container.textContent).not.toContain('doit maintenant confirmer')
+  })
+
   it('compte 2 sur 3 sans les gestes déjà sus', async () => {
     monter()
     const c = await carte()

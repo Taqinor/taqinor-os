@@ -207,6 +207,11 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
   const forme = variante ?? (telephone ? 'journee' : 'bureau')
   const replie = repliChoisi ?? Boolean(donnees.plus_tard_le)
   const nomReferent = referent ? prenomDe(referent.nom) : null
+  // B4-03 — « Aujourd’hui » et « Cette semaine » faits, pas encore « Prêt » : la suite est au référent.
+  const debut = paliers.filter((p) => p.cle !== 'ensuite').flatMap((p) => p.gestes)
+  const aConfirmer = !donnees.pret && nomReferent && debut.length > 0 && debut.every((g) => g.etat !== 'a_faire') && (
+    <p role="status" className="m-0 my-2 text-[15px] font-semibold leading-[21px] text-[color:var(--v)]">Vos gestes sont faits. {nomReferent} doit maintenant confirmer que vous êtes prêt.</p>
+  )
 
   const plusTard = () => {
     setRepliChoisi(true)
@@ -248,11 +253,12 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
           <ChevronDown size={18} aria-hidden="true" />
         </button>
         <Nouvelles donnees={donnees} lien className="mx-2 mb-2" />
+        {aConfirmer && <div className="px-3.5">{aConfirmer}</div>}
       </>, CARTE,
     )
   }
 
-  const termine = !geste && !aEnvoyer.length && <p className="my-3 text-sm font-semibold text-[color:var(--v)]">Tous vos gestes sont faits.</p>
+  const termine = !geste && !aEnvoyer.length && !aConfirmer && <p className="my-3 text-sm font-semibold text-[color:var(--v)]">Tous vos gestes sont faits.</p>
   const coche = geste && `Se coche tout seul quand ${geste.se_coche_quand}.`
   const faire = (g) => (clic) => { viser(g, clic); ouvrir(g)() }
   // A2-01 — introuvable ici, le bouton doré ne peut rien : le message prend sa place (empilé sous
@@ -272,6 +278,7 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
           {croix}
         </div>
         <Nouvelles donnees={donnees} lien className="mb-2" />
+        {aConfirmer}
         <p className="m-0 text-[15px] leading-[22px] text-[color:var(--d)]">{palier.titre} · {compte.total ? <><strong className="text-[color:var(--e)]">{compte.dits}</strong> sur {compte.total}{compte.aEnvoyer && ` · ${compte.aEnvoyer}`}{compte.annexe && ` · ${compte.annexe}`}</> : compte.annexe}</p>
         <div className="mt-1.5"><Barre palier={palier} courant={geste?.cle} /></div>
         {termine}
@@ -308,8 +315,8 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
     return cadre(
       <>
         <Nouvelles donnees={donnees} lien className="!bg-[var(--s)]" />
-        {paliers.map((p) => (p !== palier || !geste ? <PalierReplie key={p.cle} palier={p} maintenant={maintenant} className={bloc} /> : (
-          <section key={p.cle} aria-label={p.titre} className={`${CARTE} px-3.5 pt-3`}>
+        {paliers.map((p) => (<Fragment key={p.cle}>{p.cle === 'ensuite' && aConfirmer}{p !== palier || !geste ? <PalierReplie palier={p} maintenant={maintenant} className={bloc} /> : (
+          <section aria-label={p.titre} className={`${CARTE} px-3.5 pt-3`}>
             <h2 className={`${TITRE} text-[17px] font-semibold leading-[30px]`}>{p.titre} · {decompte(p.gestes).texte}</h2>
             <ul className="m-0 list-none p-0">
               {ordonnes(p.gestes).map((g) => (g !== geste ? <Ligne key={g.cle} geste={g} maintenant={maintenant} /> : (
@@ -334,7 +341,8 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
               )))}
             </ul>
           </section>
-        )))}
+        )}</Fragment>))}
+        {!paliers.some((p) => p.cle === 'ensuite') && aConfirmer}
         {termine}
         {!estTechnicien(donnees) && <LigneExemple />}
         {referent && (
@@ -367,6 +375,7 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
           <Contacts referent={referent} classe="bg-[var(--s)] px-[9px] text-[13px]" />
         </div>
       )}
+      {aConfirmer}
       <div className="mt-4 flex items-baseline gap-2.5">
         <h3 className={`${TITRE} flex-1 text-lg font-semibold`}>{palier.titre}</h3>
         <span className="text-[13px] text-[color:var(--d)]">{compte.total ? <><strong className="text-[color:var(--e)]">{compte.dits} sur {compte.total}</strong> {palier.titre.toLowerCase()}{compte.aEnvoyer && ` · ${compte.aEnvoyer}`}{compte.annexe && ` · ${compte.annexe}`}</> : compte.annexe}</span>
