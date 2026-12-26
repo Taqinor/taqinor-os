@@ -85,7 +85,7 @@ export async function lireFiche(choisi) {
     reception?.reception_reference ? ou(lire('/stock/receptions-fournisseur/', { search: reception.reception_reference })) : null,
   ])
   const chantiers = Object.fromEntries(aLire.map((id, i) => [id, bilans[i]?.installation ?? null]))
-  const releves = lignes(duChantier)?.filter((e) => !e.mis_au_rebut && e.statut !== 'remplace' && e.numero_serie) ?? null
+  const releves = lignes(duChantier)
   const recu = lignes(receptions)?.find((r) => r.reference === reception?.reception_reference)
   // « Aucune réclamation » n'est dit que si on le sait : parc lu, et pas un appareil sorti qu'on ne voit pas.
   const sansAppareil = parc.etat === 'lu' && unite.registre?.statut !== 'sorti' ? [] : null
@@ -100,14 +100,16 @@ export async function lireFiche(choisi) {
   }
 }
 
-/* « 6 sur 8 » : les numéros relevés au chantier, sur la quantité que le bilan dit posée. */
+/* « 6 sur 9 » : la quantité vient du bilan ; un appareil remplacé ou au rebut garde sa ligne mais ne compte pas. */
+const enPlace = (e) => Boolean(e.numero_serie) && !e.mis_au_rebut && e.statut !== 'remplace'
 async function releveDuChantier(releves, bilan) {
   const parArticle = new Map()
   for (const e of releves) parArticle.set(e.produit, [...(parArticle.get(e.produit) ?? []), e])
   return Promise.all([...parArticle].map(async ([id, appareils]) => {
     const pose = bilan?.pose_dite ? bilan.lignes?.find((l) => l.produit_id === id)?.pose : null
+    const comptes = appareils.filter(enPlace)
     const produit = await ou(lectures.produit(id))
-    return { produit: produit ?? { id, nom: appareils[0].produit_nom }, series: appareils.map((e) => e.numero_serie), releves: appareils.length, sur: pose >= appareils.length ? pose : null }
+    return { produit: produit ?? { id, nom: appareils[0].produit_nom }, series: comptes.map((e) => e.numero_serie), releves: comptes.length, sur: pose >= comptes.length ? pose : null }
   }))
 }
 

@@ -42,8 +42,8 @@ const servir = async (url, { params } = {}) => {
   return { data: page([]) }
 }
 
-const monter = (Ecran, n, role = 'admin') => render(
-  <Provider store={configureStore({ reducer: { auth: () => ({ role, role_legacy: role, permissions: [] }) } })}>
+const monter = (Ecran, n, role = 'admin', fin = {}) => render(
+  <Provider store={configureStore({ reducer: { auth: () => ({ role, role_legacy: role, permissions: [], ...fin }) } })}>
     <MemoryRouter initialEntries={[`/stock/numero?n=${n}`]}>
       <ContexteStock.Provider value={{ config: {}, telephone: Ecran === NumeroTelephone, placeSousTitre: null, placeAction: null, poserTitre: () => {} }}>
         <Ecran />
@@ -204,6 +204,30 @@ describe('Numero — téléphone', () => {
     expect(screen.getByText('BAT-0003')).toBeInTheDocument()
     expect(screen.getByText('Dépôt, allée B')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: `Charger pour ${BILAN.installation.nom}` })).toHaveAttribute('href', `/stock/charger?chantier=${CHANTIER}`)
+  })
+})
+
+describe('Numero — droits et relevés du chantier', () => {
+  it('un technicien devant un appareil posé peut signaler un problème', async () => {
+    monter(NumeroTelephone, SERIE, 'normal', { role_nom: 'Technicien', permissions: ['equipement_voir', 'sav_voir', 'sav_gerer'] })
+    expect(await screen.findByRole('button', { name: 'Signaler un problème' })).toBeInTheDocument()
+  })
+
+  it('un rôle sans écriture SAV n’a pas le bouton, même au palier responsable', async () => {
+    monter(NumeroTelephone, SERIE, 'responsable', { role_nom: 'Commercial', permissions: ['equipement_voir', 'ventes_creer'] })
+    expect(await screen.findByRole('link', { name: 'Ouvrir la fiche article' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Signaler un problème' })).toBeNull()
+  })
+
+  it.each([['remplacé', { statut: 'remplace' }], ['au rebut', { mis_au_rebut: true }]])('un appareil %s garde la ligne de son article, sans compter', async (_, etat) => {
+    const article = BILAN.lignes.find((l) => l.pose > 0)
+    parc = [{ ...APPAREIL, produit: article.produit_id, ...etat }]
+    registre = [{ ...ligne(SERIE, 'sorti', CHANTIER), produit: article.produit_id }]
+    api.get.mockImplementation(async (url, options) => (url === `/stock/produits/${article.produit_id}/`
+      ? { data: { ...PRODUIT, id: article.produit_id } } : servir(url, options)))
+    monter(Numero, SERIE)
+    expect(await screen.findByText(`0 relevé sur ${article.pose}`)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Voir (le|les)/ })).toBeNull()
   })
 })
 

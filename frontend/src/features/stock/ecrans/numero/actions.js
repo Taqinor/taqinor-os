@@ -8,10 +8,22 @@ import useEnvois from '../../commun/useEnvois'
 import { ecrire } from '../../commun/api'
 import { RECLAMATIONS } from './donnees'
 
-/* « Signaler une panne » : ouvre la demande de garantie (statut « Ouvert », rien n'est envoyé au fabricant).
-   L'écriture de la route est réservée aux responsables. */
+/* La garde du serveur pour écrire une réclamation : `IsResponsableOrAdmin` sur le module `sav`. Pour un rôle
+   fin, un droit d'écriture du SAV (le Technicien a `sav_gerer`) ; compte hérité sans rôle : palier responsable. */
+function useEcritGarantie() {
+  const admin = useHasRole(['admin'])
+  const herite = useHasPermission(null, [undefined, null, ''])
+  const responsable = useHasRole(['responsable'])
+  const droits = [
+    useHasPermission('sav_gerer'), useHasPermission('equipement_gerer'), useHasPermission('sav_export'),
+    useHasPermission('sav_reassign'), useHasPermission('sav_probleme_gerer'), useHasPermission('sav_repondre_client_externe'),
+  ]
+  return admin || (herite && responsable) || droits.some(Boolean)
+}
+
+/* « Signaler une panne » : ouvre la demande de garantie (statut « Ouvert », rien n'est envoyé au fabricant). */
 export function useSignalement(fiche, relire) {
-  const permis = useHasRole(['responsable', 'admin'])
+  const permis = useEcritGarantie()
   const { envoyer } = useEnvois()
   const [etat, setEtat] = useState({ de: null })
   const appareil = fiche?.unite.appareil

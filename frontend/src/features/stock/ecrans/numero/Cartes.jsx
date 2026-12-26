@@ -65,7 +65,7 @@ export function SaVie({ fiche, children }) {
       {!fiche.reception && fiche.unite.appareil ? <p className="st-num__note">Réception inconnue : posé avant le suivi des numéros.</p> : null}
       <ol>
         {etapes(fiche).map((e) => (
-          <li key={e.cle}>
+          <li key={e.cle} data-etape={e.cle}>
             <span className="st-num__jalon" data-point={e.point || undefined}>{e.point ? <i /> : <Icone nom={e.icone} taille={20} />}</span>
             <span><strong>{e.titre}</strong><span>{e.detail}</span></span>
             {e.lien ? <Link to={e.lien[0]}>{e.lien[1]}<Icone nom="droite" taille={16} /></Link> : null}
@@ -145,9 +145,9 @@ export function NumerosChantier({ fiche, chercher }) {
         ))}
       </ul>
       <span className="st-num__espace" />
-      <button type="button" className="st-num__bouton st-num__voir" aria-expanded={ouvert} onClick={() => setOuvert((o) => !o)}>
+      {total > 0 ? <button type="button" className="st-num__bouton st-num__voir" aria-expanded={ouvert} onClick={() => setOuvert((o) => !o)}>
         {ouvert ? 'Masquer les numéros' : total > 1 ? `Voir les ${total} numéros` : 'Voir le numéro'}
-      </button>
+      </button> : null}
     </section>
   )
 }

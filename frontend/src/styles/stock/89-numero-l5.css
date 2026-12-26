@@ -122,3 +122,4 @@
 .stock-l5 .st-num__heros a em { font-style: normal; text-decoration: inherit; }
 .stock-l5 .st-num__garantie .st-num__reclamation { margin-bottom: 7px; }
 .stock-l5 .st-num__liste > p { -webkit-line-clamp: 3; }
+.stock-l5 .st-num__vie li[data-etape='recu'] > a { padding-right: 0; }
