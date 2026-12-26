@@ -124,6 +124,12 @@ class _Gestes:
         return self.api.post(f'{BASE}/receptions-fournisseur/', {
             'bon_commande': bc.id, 'lignes': [saisie]}, format='json')
 
+    def _saisir(self, bc, lignes, cle=None, **autres):
+        entetes = {'HTTP_IDEMPOTENCY_KEY': cle} if cle else {}
+        return self.api.post(
+            f'{BASE}/receptions-fournisseur/',
+            {'bon_commande': bc.id, 'lignes': lignes, **autres}, format='json', **entetes)
+
     def _photo(self, reception_id, genre='bon', contenu=PNG, cle=None, **autres):
         entetes = {'HTTP_IDEMPOTENCY_KEY': cle} if cle else {}
         return self.api.post(
@@ -302,6 +308,26 @@ class ReceptionAbimesTests(_Gestes, TestCase):
                 'modifiee_le_lu': lu,
                 'lignes': [{'ligne_commande': ligne.pk, 'quantite': 4}]})
             self.assertEqual(corrige.status_code, 200, corrige.content)
+
+    def test_article_hors_commande_supprime(self):
+        """Cité par un brouillon, un article s'archive au lieu de se supprimer ;
+        s'il manque déjà, confirmer dit pourquoi au lieu d'échouer."""
+        bc, ligne, _produit = self._bcf()
+        _chef, chef = self._compte(self.company, ['stock_voir', 'stock_supprimer'])
+        autre = self._article(self.company, 'Coffret')
+        brouillon = self._saisir(bc, [{'ligne_commande': ligne.pk, 'quantite': 3}],
+                                 autres=[{'produit': autre.pk, 'quantite': 1}])
+        self.assertEqual(brouillon.status_code, 201, brouillon.content)
+        rid = brouillon.data['id']
+        for geste in ('', 'force-delete/'):
+            chef.delete(f'{BASE}/produits/{autre.pk}/{geste}')
+            autre.refresh_from_db()
+            self.assertTrue(autre.is_archived)
+        Produit.objects.filter(pk=autre.pk).delete()
+        reponse = self.api.post(
+            f'{BASE}/receptions-fournisseur/{rid}/confirmer/', {}, format='json')
+        self.assertEqual(reponse.status_code, 409, reponse.content)
+        self.assertIn('n’existe plus', str(reponse.data))
 
     def test_brouillon_memes_cles_puis_confirmation(self):
         bc, ligne, produit = self._bcf(quantite=10)

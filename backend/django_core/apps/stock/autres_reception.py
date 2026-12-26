@@ -9,7 +9,8 @@ from rest_framework import serializers
 
 from core.champs_stricts import ChaineStricte, EntierStrict, QUANTITE_MAX
 
-from .models import DetailReception, PointAVerifier, Produit
+from .erreurs_achats import EtatIncompatible
+from .models import DetailReception, PointAVerifier, Produit, ReceptionFournisseur
 from .utils.params import ID_MAX
 
 
@@ -47,6 +48,17 @@ def presenter_autres(reception):
     return [{**a, 'nom': noms.get(a['produit'], '')} for a in saisis]
 
 
+def brouillons_avec_article(produit):
+    """Les réceptions en brouillon qui citent cet article comme « autre » :
+    ``{(nom, nom au pluriel): nombre}``, vide si aucune. La saisie n'a pas de
+    clé étrangère, la suppression de l'article ne les verrait pas."""
+    nombre = ReceptionFournisseur.objects.filter(
+        company_id=produit.company_id, statut=ReceptionFournisseur.Statut.BROUILLON,
+        detail__saisie__autres__contains=[{'produit': produit.pk}]).count()
+    meta = ReceptionFournisseur._meta
+    return {(str(meta.verbose_name), str(meta.verbose_name_plural)): nombre} if nombre else {}
+
+
 def valider_autres(company, bon_commande, autres):
     """La saisie nettoyée ; 400 si un article est inconnu de la société, déjà
     dans la commande, répété, ou porte plus de numéros que d'unités."""
@@ -77,7 +89,12 @@ def ouvrir_points_autres(reception, user):
     detail = DetailReception.objects.filter(
         company=reception.company, reception=reception).first()
     for autre in (detail.saisie or {}).get('autres') or [] if detail else []:
-        produit = Produit.objects.get(company=reception.company, pk=autre['produit'])
+        produit = Produit.objects.filter(
+            company=reception.company, pk=autre['produit']).first()
+        if produit is None:
+            raise EtatIncompatible(
+                'Un article hors commande de cette réception n’existe plus : '
+                'corrigez la réception.')
         quantite = autre['quantite']
         accord = 's' if quantite > 1 else ''
         message = (f'{quantite} {produit.nom} arrivé{accord} sans être commandé{accord} '

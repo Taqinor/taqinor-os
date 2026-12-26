@@ -18,6 +18,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from core.champs_stricts import ChaineStricte, DecimalStricte, MOTIF_NON_BLANC_SANS_NUL, MOTIF_SANS_NUL
 from core.entite_scoping import EntiteScopeMixin
+from ..autres_reception import brouillons_avec_article
 from ..openapi_helpers import (
     BINARY, DATE, DATE_OU_VIDE, ID_OU_VIDE, INT, LISTE, OBJET, P, PDF, STR, XLSX, QuantiteComptee, corps,
 )
@@ -291,7 +292,7 @@ def _references_vivantes(produit, exclure=(), avec_protegees=True):
     from django.db import router
     collector = NestedObjects(using=router.db_for_write(Produit))
     collector.collect([produit])
-    comptes = {}
+    comptes = brouillons_avec_article(produit)
 
     def _ajoute(modele, nombre):
         if modele is Produit or modele in exclure or not nombre:
@@ -311,10 +312,9 @@ def _references_vivantes(produit, exclure=(), avec_protegees=True):
                 continue
             for modele in {o.__class__ for o in lot}:
                 _ajoute(modele, sum(1 for o in lot if o.__class__ is modele))
-    if avec_protegees:
-        for modele in {o.__class__ for o in collector.protected}:
-            _ajoute(modele, sum(
-                1 for o in collector.protected if o.__class__ is modele))
+    for modele in {o.__class__ for o in collector.protected if avec_protegees}:
+        _ajoute(modele, sum(
+            1 for o in collector.protected if o.__class__ is modele))
     return comptes
 
 
