@@ -9,6 +9,8 @@ from types import SimpleNamespace
 
 from core.conflit_etat import ConflitEtat
 
+from .droits_gestes import chantiers_lus
+
 
 class ChantierRequis(ConflitEtat):
     """409 : ce matériel a été chargé pour plusieurs chantiers ; à renvoyer avec
@@ -195,14 +197,24 @@ def imputer_un_retour(company, demandes, source):
     return ' ; '.join(f'Compté pour {nom_du_chantier(noms[pk])} : {", ".join(parts)}' for pk, parts in comptes.items())
 
 
-def dont_charges_pour(company, autres):
+def dont_charges_pour(company, autres, lecteur=None):
     """« 6 chargés pour Riad Fassi et 2 pour Villa Idrissi » : la suite de la
     phrase d'un dépassement qui prendrait ce qu'un autre chantier attend."""
     from .services_gestes import nom_du_chantier
     noms = chantiers_nommes(company, autres)
-    parts = [f'{q}{(" chargé" if q == 1 else " chargés") if rang == 0 else ""} pour {nom_du_chantier(noms[pk])}'
-             for rang, (pk, q) in enumerate(autres.items())]
+    lus = chantiers_lus(company, lecteur, autres)
+    pour = [(nom_du_chantier(noms[pk]), q) for pk, q in autres.items() if pk in lus]
+    tus = [q for pk, q in autres.items() if pk not in lus]
+    if tus:
+        pour.append((autres_chantiers(len(tus)), sum(tus)))
+    parts = [f'{q}{(" chargé" if q == 1 else " chargés") if rang == 0 else ""} pour {nom}'
+             for rang, (nom, q) in enumerate(pour)]
     return parts[0] if len(parts) == 1 else f'{", ".join(parts[:-1])} et {parts[-1]}'
+
+
+def autres_chantiers(n):
+    """Ce qu'un refus dit des ``n`` chantiers que son lecteur ne lit pas."""
+    return 'un autre chantier' if n == 1 else 'd’autres chantiers'
 
 
 def chantiers_nommes(company, ids):

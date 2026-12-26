@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useState, Fragment } from 'react'
 import { useSelector } from 'react-redux'
 import { useSearchParams } from 'react-router-dom'
 import Icone from '../dessin/Icone'
@@ -6,6 +6,7 @@ import { adresses } from '../commun/api'
 import { EtatEnvoi, EtatLecture, TeteTelephone } from '../commun/Pieces'
 import useLecture from '../commun/useLecture'
 import { chiffresDe, compte, equipeDite, jour, lieu, pluriel, quantite } from '../commun/mots'
+import Collegue from './gestestelephone/Collegue'
 import CarteRendre from './gestestelephone/CarteRendre'
 import Choisir from './gestestelephone/Choisir'
 import Suite, { ChoixChantier, Depassement } from './gestestelephone/Suite'
@@ -27,6 +28,7 @@ function Retour({ chantier, reserve, retour }) {
   const { donnees, erreur, chargement, relire } = useLecture(lire)
   const [ajoutes, setAjoutes] = useState([])
   const [valeurs, setValeurs] = useState({})
+  const [parts, setParts] = useState({})
   const [etats, setEtats] = useState({})
   const [volet, setVolet] = useState(null)
   const [rendus, setRendus] = useState({ n: 0, phrase: '' })
@@ -41,6 +43,7 @@ function Retour({ chantier, reserve, retour }) {
   const origine = reserveLieu ?? attendues.find((l) => l.emplacement)?.emplacement ?? null
   const cartes = trier([...attendues.filter((l) => l.aRendre > 0), ...ajoutes])
   const valeur = (l) => valeurs[l.id] ?? (l.aRendre || 1)
+  const casses = (l) => Math.min(parts[l.id] ?? valeur(l), valeur(l))
   const deja = (l) => (geste.faits.has(l.id) ? 'Déjà fait' : geste.refusees.has(l.id) ? 'Envoi refusé' : null)
   const dites = cartes.filter((l) => etats[l.id] && valeur(l) > 0)
   const choisies = dites.filter((l) => !deja(l))
@@ -56,9 +59,17 @@ function Retour({ chantier, reserve, retour }) {
     const parLieu = new Map()
     for (const l of choisies) {
       const source = (l.emplacement ?? origine)?.id
-      parLieu.set(source, [...(parLieu.get(source) ?? []), { produit: l.id, quantite: valeur(l), etat: etats[l.id], note: '' }])
+      // « Combien sur les 6 ? » : la part abîmée part à côté, le reste revient bon.
+      const n = valeur(l)
+      const abimes = etats[l.id] === 'abime' ? casses(l) : 0
+      const parts = [['abime', abimes], ['bon', n - abimes]].filter(([, q]) => q > 0)
+      parLieu.set(source, [...(parLieu.get(source) ?? []), ...parts.map(([etat, quantite]) => ({ produit: l.id, quantite, etat, note: '', numeros_serie: [] }))])
     }
-    setRendus({ n: choisies.length, phrase })
+    setRendus({
+      n: choisies.length, phrase,
+      ranger: choisies.filter((l) => l.rangement && etats[l.id] === 'bon').map((l) => `${enMots(l, valeur(l))} en ${l.rangement}`).join(', '),
+      tout: chantier && attendues.every((l) => l.aRendre <= 0 || choisies.some((c) => c.id === l.id && valeur(c) >= l.aRendre)),
+    })
     geste.envoyer([...parLieu].map(([source, lignes]) => ({
       source, destination: null, installation: chantier, note: '', accepter_depassement: false, lignes,
     })))
@@ -87,6 +98,8 @@ function Retour({ chantier, reserve, retour }) {
           : fini ? (
             <Suite geste={geste} titre={`${compte(rendus.n, 'article')} ${pluriel(rendus.n, 'rendu')}`} titreGarde={`Retour gardé · ${compte(rendus.n, 'article')}`} onSuite={retour}>
               <p>{rendus.phrase}</p>
+              {rendus.ranger && <p>À ranger : {rendus.ranger}</p>}
+              {rendus.tout && geste.suite.type === 'fait' && <p>{donnees.installation.nom} : rien à rendre</p>}
               {geste.suite.gestes?.some((g) => g.a_verifier > 0) && <p>Le magasinier vérifiera ce retour et le rangera.</p>}
             </Suite>
           ) : (
@@ -108,10 +121,18 @@ function Retour({ chantier, reserve, retour }) {
                   </table>
                 )}
                 {chantier && !cartes.length && <p className="st-etat">{attendues.length ? 'Tout ce qui a été chargé est posé ou déjà rendu.' : 'Rien n’a été chargé pour ce chantier.'}</p>}
+                {chantier && !cartes.length && attendues.length > 0 && <Collegue chantier={chantier} genre="retour" auj={donnees.auj} />}
                 {cartes.map((l) => (
-                  <CarteRendre key={l.id} ligne={l} deja={deja(l)} valeur={valeur(l)} etat={etats[l.id]}
-                    onValeur={(n) => setValeurs((v) => ({ ...v, [l.id]: n }))} onSaisir={() => setVolet({ type: 'quantite', ligne: l })}
-                    onEtat={(e) => setEtats((x) => ({ ...x, [l.id]: x[l.id] === e ? null : e }))} />
+                  <Fragment key={l.id}>
+                    <CarteRendre ligne={l} deja={deja(l)} valeur={valeur(l)} etat={etats[l.id]}
+                      onValeur={(n) => setValeurs((v) => ({ ...v, [l.id]: n }))} onSaisir={() => setVolet({ type: 'quantite', ligne: l })}
+                      onEtat={(e) => setEtats((x) => ({ ...x, [l.id]: x[l.id] === e ? null : e }))} />
+                    {etats[l.id] === 'abime' && valeur(l) > 1 && (
+                      <button type="button" className="st-bouton st-bouton--contour st-ren__casses" onClick={() => setVolet({ type: 'casses', ligne: l })}>
+                        Combien sur les {quantite(valeur(l))} ? <strong>{quantite(casses(l))}</strong>
+                      </button>
+                    )}
+                  </Fragment>
                 ))}
                 <button type="button" className="st-bouton st-bouton--contour st-ren__autre" onClick={() => setVolet({ type: 'cherche' })}><Icone nom="plus" taille={20} />Un autre article revient</button>
               </div>
@@ -126,6 +147,8 @@ function Retour({ chantier, reserve, retour }) {
 
       {volet?.type === 'quantite' && <VoletQuantite titre={volet.ligne.court} valeur={valeur(volet.ligne)} unite={volet.ligne.unite} max={volet.ligne.aRendre}
         onValider={(n) => { setValeurs((v) => ({ ...v, [volet.ligne.id]: n })); setVolet(null) }} onFermer={() => setVolet(null)} />}
+      {volet?.type === 'casses' && <VoletQuantite titre={`Abîmés : ${volet.ligne.court}`} valeur={casses(volet.ligne)} unite={volet.ligne.unite} max={valeur(volet.ligne)}
+        onValider={(n) => { setParts((v) => ({ ...v, [volet.ligne.id]: n })); setVolet(null) }} onFermer={() => setVolet(null)} />}
       {volet?.type === 'cherche' && <VoletCherche titre="Un autre article revient" onChoisir={ajouter} onFermer={() => setVolet(null)} />}
       <Depassement geste={geste} verbe="Rendre" />
       <ChoixChantier geste={geste} />

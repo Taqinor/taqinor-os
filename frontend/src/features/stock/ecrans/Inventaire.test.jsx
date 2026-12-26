@@ -9,7 +9,7 @@ import Inventaire from './Inventaire'
 import { ContexteStock } from '../coque/contexteCoque'
 import { lectures, ecrire } from '../commun/api'
 import { useIsAdmin } from '../../../hooks/useHasPermission'
-import { exempleContrat } from '../../../test/fixtures/contractSamples'
+import { FEUILLE, LIEUX, PAS_COMPTEE, monter, preparer } from '../../../test/inventaireStockHarness'
 
 vi.mock('../commun/api', async (importOriginal) => ({
   ...(await importOriginal()),
@@ -19,29 +19,9 @@ vi.mock('../commun/api', async (importOriginal) => ({
 vi.mock('../../../hooks/useHasPermission', () => ({ useIsAdmin: vi.fn(), useHasPermission: () => true }))
 vi.mock('../../pwa/BarcodeScanner', () => ({ default: () => null }))
 
-const FEUILLE = exempleContrat('installations', 'comptage_par_lieu')
-const LIEUX = exempleContrat('stock', 'lieux_stock')
 const avec = (ligne) => ({ ...FEUILLE, lignes: [{ ...FEUILLE.lignes[0], ...ligne }] })
-const PAS_COMPTEE = { compte: false, quantite_comptee: null, quantite_theorique: null, ecart: null, compte_par: '', compte_le: null }
 
-const monter = (telephone = false, url = `/stock/inventaire?comptage=${FEUILLE.id}`) => render(
-  <MemoryRouter initialEntries={[url]}>
-    <ContexteStock.Provider value={{ telephone, placeSousTitre: null, placeAction: null, poserTitre: () => {} }}>
-      <Inventaire />
-    </ContexteStock.Provider>
-  </MemoryRouter>,
-)
-
-beforeEach(() => {
-  vi.clearAllMocks()
-  useIsAdmin.mockReturnValue(true)
-  lectures.lieux.mockResolvedValue(LIEUX.lieux)
-  lectures.comptage.mockResolvedValue(FEUILLE)
-  lectures.produits.mockResolvedValue({ results: [] })
-  lectures.journal.mockResolvedValue({ results: [] })
-  ecrire.mockResolvedValue({})
-  lectures.aujourdhui.mockResolvedValue({})
-})
+beforeEach(preparer)
 
 describe('Inventaire', () => {
   it('aucune raison cochée d’avance ; « Appliquer » attend la raison puis part avec la ligne', async () => {

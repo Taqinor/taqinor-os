@@ -362,6 +362,15 @@ class TestWarrantyClaim(TestCase):
         self.assertEqual(r.status_code, 201, r.data)
         self.assertEqual(r.data['statut'], 'ouvert')
 
+    def test_meme_cle_une_seule_reclamation_meme_reponse(self):
+        corps = {'equipement': self.equip.pk, 'description': 'Envoyée deux fois'}
+        premiere, rejeu = (self.api.post(
+            '/api/django/sav/warranty-claims/', corps, format='json',
+            HTTP_IDEMPOTENCY_KEY='rma-double-clic') for _ in range(2))
+        self.assertEqual((rejeu.status_code, rejeu.data['id']),
+                         (201, premiere.data['id']))
+        self.assertEqual(WarrantyClaim.objects.filter(company=self.co).count(), 1)
+
     def test_claim_linked_to_ticket(self):
         t = make_ticket(self.co, self.user, self.client, self.inst, self.equip)
         r = self.api.post('/api/django/sav/warranty-claims/', {

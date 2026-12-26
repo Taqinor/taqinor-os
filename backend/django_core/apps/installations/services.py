@@ -20,6 +20,8 @@ from .date_de_pose import date_de_pose, marquer_estampille
 from .listes_prechargees import relation
 from core import texte_libre
 from . import garde_absence
+# Branche aussi, au démarrage, le suivi de la pose au registre des numéros.
+from . import series_du_depot
 from .jalon_reception import (
     CLE_RECEPTION_DEFAITE, cle_du_jalon, jalons_non_factures,
     publier_jalon_statut, solde_deja_rappele,
@@ -2404,6 +2406,7 @@ def enregistrer_series_lot(installation, lignes, user=None):
                 resultat['statut'] = 'doublon'
                 resultat['message'] = "Numéro de série déjà enregistré."
                 continue
+            series_du_depot.poser(installation.company_id, produit.pk, serie, installation.pk)
             if chaine and equip is not None:
                 equip.note = f"Chaîne : {chaine}"
                 equip.save(update_fields=['note'])
@@ -5071,17 +5074,7 @@ def marquer_serie_entrepot_sortie(*, company, produit_id, numero_serie):
     comptoir). No-op silencieux si la série n'y est pas enregistrée — un
     produit sérialisé peut très bien être vendu sans être jamais passé par
     l'entrepôt tracé. Renvoie l'objet mis à jour, ou None si non trouvé."""
-    from .models_serie_entrepot import SerieEntrepot
-
-    entry = SerieEntrepot.objects.filter(
-        company=company, produit_id=produit_id,
-        numero_serie=numero_serie).first()
-    if entry is None:
-        return None
-    if entry.statut != SerieEntrepot.Statut.SORTI:
-        entry.statut = SerieEntrepot.Statut.SORTI
-        entry.save(update_fields=['statut', 'date_modification'])
-    return entry
+    return series_du_depot.sortir(company, produit_id, numero_serie)
 
 
 class TicketSansInstallationError(Exception):
@@ -5306,19 +5299,16 @@ def peupler_series_entrepot_reception(*, reception, company, user):
     annulée, ASTK57) qui revient par une nouvelle réception repasse « en
     stock » avec la référence de CETTE réception. Une série sortie ou
     réservée n'est jamais remise en stock en silence."""
-    from .models_serie_entrepot import SerieEntrepot
+    from .series_reception import enregistrer_series
     from apps.stock.services import (
         ensure_emplacements, quantite_entree_ligne_reception,
     )
 
     if company is None or reception is None:
         return 0
-    depot_principal = ensure_emplacements(company)
+    ensure_emplacements(company)
     # AAPV66 — livraison directe au chantier : séries « sorti » sur CH.
     chantier_id = getattr(reception.bon_commande, 'chantier_livraison_id', None)
-    defaut = ({'statut': SerieEntrepot.Statut.SORTI, 'installation_id': chantier_id}
-              if chantier_id else {'statut': SerieEntrepot.Statut.EN_STOCK,
-                                   'emplacement': depot_principal})
     created = 0
     for ligne in reception.lignes.select_related('produit').all():
         if ligne.produit_id is None:
@@ -5331,21 +5321,10 @@ def peupler_series_entrepot_reception(*, reception, company, user):
             if numero and numero not in numeros:
                 numeros.append(numero)
         plafond = max(0, quantite_entree_ligne_reception(ligne))
-        for numero in numeros[:plafond]:
-            serie, was_created = SerieEntrepot.objects.get_or_create(
-                company=company, produit_id=ligne.produit_id,
-                numero_serie=numero,
-                defaults={
-                    **defaut,
-                    'reference_reception': reception.reference,
-                    'created_by': user,
-                })
-            if was_created:
-                created += 1
-            elif serie.statut == SerieEntrepot.Statut.RETOURNE:
-                serie.statut = SerieEntrepot.Statut.EN_STOCK
-                serie.reference_reception = reception.reference
-                serie.save(update_fields=['statut', 'reference_reception'])
+        created += enregistrer_series(
+            company=company, user=user, produit_id=ligne.produit_id,
+            numeros=numeros[:plafond], reference=reception.reference,
+            chantier_id=chantier_id)
     return created
 
 
@@ -5386,8 +5365,6 @@ def retourner_series_entrepot_reception(*, reception, company):
     stock » créées par cette réception (séries capturées sur ses lignes). Une
     série déjà sortie/réservée n'est pas touchée. Renvoie le nombre de séries
     modifiées (0 au rejeu)."""
-    from .models_serie_entrepot import SerieEntrepot
-
     if company is None or reception is None:
         return 0
     count = 0
@@ -5400,13 +5377,9 @@ def retourner_series_entrepot_reception(*, reception, company):
         numeros = [n for n in numeros if n]
         if not numeros:
             continue
-        count += SerieEntrepot.objects.filter(
-            company=company, produit_id=ligne.produit_id,
-            numero_serie__in=numeros,
-            # AAPV22 — seules les séries que CETTE réception a mises en stock.
-            reference_reception=reception.reference,
-            statut=SerieEntrepot.Statut.EN_STOCK,
-        ).update(statut=SerieEntrepot.Statut.RETOURNE)
+        # AAPV22 — seules les séries que CETTE réception a mises en stock.
+        count += series_du_depot.retourner_au_fournisseur(
+            company, ligne.produit_id, numeros, reference_reception=reception.reference)
     return count
 
 
@@ -5415,7 +5388,6 @@ def retourner_series_retour(*, retour, company):
     RETOUR fournisseur validé : les séries citées sur ses lignes encore « en
     stock » passent « retourné » (sortie/réservée : intactes). Idempotent.
     Renvoie le nombre de séries modifiées."""
-    from .models_serie_entrepot import SerieEntrepot
     if company is None or retour is None:
         return 0
     count = 0
@@ -5424,10 +5396,7 @@ def retourner_series_retour(*, retour, company):
                    if isinstance(n, str) and n.strip()]
         if not numeros or ligne.produit_id is None:
             continue
-        count += SerieEntrepot.objects.filter(
-            company=company, produit_id=ligne.produit_id, numero_serie__in=numeros,
-            statut=SerieEntrepot.Statut.EN_STOCK,
-        ).update(statut=SerieEntrepot.Statut.RETOURNE)
+        count += series_du_depot.retourner_au_fournisseur(company, ligne.produit_id, numeros)
     return count
 
 

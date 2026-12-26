@@ -37,3 +37,4 @@
 .stock-l5 .st-ren__autre { box-sizing: border-box; width: calc(100% - 32px); height: 48px; margin: 8px 16px 0; gap: 8px; border-radius: 14px; font-size: 15px; font-weight: 600; }
 .stock-l5 .st-ren__pied { height: 106px; }
 .stock-l5 .st-ren__pied > strong { top: 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.stock-l5 .st-ren__casses { display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; width: calc(100% - 32px); min-height: 48px; margin: 8px 16px 0; }

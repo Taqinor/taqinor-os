@@ -72,3 +72,7 @@
 .stock-l5 .st-volet__champ input { height: 48px; padding: 0 12px; border: 1.5px solid var(--st-contour-fort); border-radius: 12px; font-size: 16px; }
 .stock-l5 .st-volet__liste { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .stock-l5 .st-volet__liste .st-bouton { width: 100%; }
+.stock-l5 .st-cha__pourquoi { margin: 0 0 10px; font-size: 14px; font-weight: 600; }
+.stock-l5 .st-cha__serie strong.st-cha__fautif { color: var(--st-manque); }
+.stock-l5 .st-cha__appro { list-style: none; padding: 0 16px 8px; font-size: 13px; line-height: 18px; color: var(--st-texte-2); }
+.stock-l5 .st-collegue__voir { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; min-width: 48px; color: var(--st-lien); font-weight: 600; }

@@ -38,6 +38,16 @@ _MOTIF_DECIMAL = re.compile(r'\\d\{[01],(\d+)\}')
 LIGNES_NON_VIDE = {'lignes': {'minItems': 1}}
 QUANTITE_POSITIVE = {'quantite': {'minimum': 1}}
 
+#: Une livraison dit ce qui est arrivé, commandé ou non.
+RECEPTIONS_OU_AUTRES = {
+    'anyOf': [
+        {'type': 'object', 'required': ['receptions'],
+         'properties': {'receptions': {'type': 'array', 'minItems': 1}}},
+        {'type': 'object', 'required': ['autres'],
+         'properties': {'autres': {'type': 'array', 'minItems': 1}}},
+    ],
+}
+
 #: Une ligne de BCF désigne un produit OU porte une désignation libre.
 PRODUIT_OU_DESIGNATION = {
     'anyOf': [
@@ -106,6 +116,11 @@ QUANTITE_SELON_TYPE = {'anyOf': [
 MOUVEMENT_LIBRE = {'remplacer': {'type_mouvement': TYPE_MOUVEMENT_LIBRE},
                    'proprietes': {'quantite': {'maximum': QUANTITE_MAX}},
                    'racine': QUANTITE_SELON_TYPE}
+
+BON_OU_ABIME = {'anyOf': [
+    {'properties': {'quantite': {'minimum': 1}}},
+    {'required': ['abimes'], 'properties': {'abimes': {'type': 'object'}}},
+]}
 
 #: CI #997 fuzz — édition de prix en masse (``apply_product_bulk``) : mode
 #: percent (> -100 %) ou fixed (> 0), bornés à 99 999 999,99 ; les autres
@@ -179,6 +194,7 @@ CHAMPS_JSON_PRODUIT = {
 #: composant de requête -> {'proprietes': {champ: fragment fusionné},
 #: 'racine': fragment fusionné à la racine du composant}.
 CONTRAINTES = {
+    'BcfRecevoirCorpsRequest': {'racine': RECEPTIONS_OU_AUTRES},
     'BonCommandeFournisseurRequest': {'proprietes': LIGNES_NON_VIDE},
     'PatchedBonCommandeFournisseurRequest': {'proprietes': LIGNES_NON_VIDE},
     'LigneBonCommandeFournisseurRequest': {
@@ -187,7 +203,9 @@ CONTRAINTES = {
         'proprietes': QUANTITE_POSITIVE},
     'ReceptionFournisseurRequest': {'proprietes': LIGNES_NON_VIDE},
     'PatchedReceptionFournisseurRequest': {'proprietes': LIGNES_NON_VIDE},
+    # ASTK291 — à « recevoir », 0 en bon état seulement si la ligne porte de l'abîmé.
     'LigneReceptionFournisseurRequest': {'proprietes': QUANTITE_POSITIVE},
+    'BcfRecevoirLigneCorpsRequest': {'racine': BON_OU_ABIME},
     'PatchedLigneReceptionFournisseurRequest': {
         'proprietes': QUANTITE_POSITIVE},
     'RetourFournisseurRequest': {'proprietes': LIGNES_NON_VIDE},

@@ -22,6 +22,13 @@ export default function useLecture(lire) {
     relire()
     return () => { numero.current += 1 }
   }, [relire])
+  // Le réseau revient : une lecture en panne se refait seule.
+  const enPanne = etat.de === lire && Boolean(etat.erreur) && !etat.erreur.response
+  useEffect(() => {
+    if (!enPanne) return undefined
+    window.addEventListener('online', relire)
+    return () => window.removeEventListener('online', relire)
+  }, [enPanne, relire])
   const aJour = etat.de === lire
   return {
     donnees: aJour ? etat.donnees : null, erreur: aJour ? etat.erreur : null, lueA: aJour ? etat.lueA : null,

@@ -5,6 +5,13 @@
     "wa_link": "https://wa.me/212600000000?text=...",
     "statut": "brouillon"
   },
+  "relance": {
+    "corps": {
+      "relance": true,
+      "marquer": false
+    },
+    "regle": "Même route ; `message` devient le texte de relance (référence, date prévue, retard s'il y en a un, reste attendu ; aucun prix). 409 si la commande n'est pas en attente de livraison. `nb_relances` et `derniere_relance` avancent à `confirmer-envoi`. `envoyer-email` accepte aussi `relance: true`."
+  },
   "confirmer": {
     "endpoint": "POST /api/django/stock/bons-commande-fournisseur/<int:pk>/confirmer-envoi/",
     "corps": {

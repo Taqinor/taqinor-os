@@ -34,10 +34,15 @@ export const lectures = {
   aRendre: () => toutesLesPages(`${S}/gestes/a-rendre/`),
   bilan: (installation) => lire(`${S}/gestes/bilan/`, { installation }),
   aVerifier: (params) => lire(`${S}/a-verifier/`, params),
+  aVerifierTous: () => toutesLesPages(`${S}/a-verifier/?ouvert=1`),
   lieux: () => lire(`${S}/lieux/`).then((d) => d.lieux),
   series: (params) => lire(`${I}/series-entrepot/`, params),
+  demarrage: () => lire(`${S}/demarrage/`),
+  seuils: () => toutesLesPages(`${S}/seuils/`),
+  frise: (params) => lire(`${S}/series/frise/`, params),
   comptages: (params) => lire(`${I}/sessions-comptage/`, params),
   comptage: (id) => lire(`${I}/sessions-comptage/${id}/`),
+  reclamations: () => toutesLesPages(`${S}/abimes-reception/?ouvert=true`),
 }
 
 /* Le journal filtré, en tableur (droit `stock_export`). */
@@ -45,10 +50,15 @@ export const exporterJournal = (params) => api.get(`${S}/journal/`, { params: { 
 
 /* Adresses d'écriture (à passer à `ecrire` ou à `useEnvois().envoyer`). */
 export const adresses = {
+  demarrageImport: `${S}/demarrage/import/`,
+  annulerImport: (id) => `${S}/demarrage/imports/${id}/annuler/`,
+  etapeDemarrage: (cle) => `${S}/demarrage/etapes/${cle}/`,
+  produit: (id) => `${S}/produits/${id}/`,
   charger: `${S}/gestes/charger/`,
   sortir: `${S}/gestes/sortir/`, // plusieurs articles, tout ou rien, une seule clé
   preparer: `${S}/gestes/preparer/`,
   rendre: `${S}/gestes/rendre/`,
+  echangerNumero: `${S}/gestes/echanger-numero/`, // « Prendre celui-ci » ; annuler = les deux numéros inversés
   annulerGeste: (id) => `${S}/gestes/${id}/annuler/`,
   annulerMouvement: (id) => `${S}/mouvements/${id}/annuler/`,
   mouvement: `${S}/mouvements/`,
@@ -63,10 +73,12 @@ export const adresses = {
   recevoir: (id) => `${S}/bons-commande-fournisseur/${id}/recevoir/`,
   photosReception: (id) => `${S}/receptions-fournisseur/${id}/photos/`,
   abimes: `${S}/abimes-reception/`,
+  reglerReclamation: (id) => `${S}/abimes-reception/${id}/regler/`,
   demander: `${I}/demandes-achat/demander/`, // « Demander au bureau », en un seul envoi (demander_au_bureau.json)
   liberer: (chantier) => `${I}/chantiers/${chantier}/promesses/liberer/`,
   promettre: (chantier) => `${I}/chantiers/${chantier}/promesses/reserver/`,
   whatsapp: (id) => `${S}/bons-commande-fournisseur/${id}/whatsapp/`,
   courriel: (id) => `${S}/bons-commande-fournisseur/${id}/envoyer-email/`,
+  pasCetteFois: (id) => `${S}/propositions/${id}/pas-cette-fois/`,
   confirmerEnvoi: (id) => `${S}/bons-commande-fournisseur/${id}/confirmer-envoi/`,
 }

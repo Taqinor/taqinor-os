@@ -5,8 +5,8 @@ import { todayLocalIso } from '../../../../lib/dateLocale'
 import { frenchError } from '../../../../lib/frenchError'
 import savApi from '../../../../api/savApi'
 import useEnvois from '../../commun/useEnvois'
-import { ecrire } from '../../commun/api'
-import { RECLAMATIONS } from './donnees'
+import { adresses, ecrire } from '../../commun/api'
+import { cleDe, RECLAMATIONS } from './donnees'
 
 /* La garde du serveur pour écrire une réclamation : `IsResponsableOrAdmin` sur le module `sav`. Pour un rôle
    fin, un droit d'écriture du SAV (le Technicien a `sav_gerer`) ; compte hérité sans rôle : palier responsable. */
@@ -61,6 +61,41 @@ export function useSignalement(fiche, relire) {
     }
   }
   return { permis: permis && Boolean(appareil), ...courant, signaler, annuler }
+}
+
+/* « Prendre celui-ci » : le numéro libre tenu en main remplace le numéro promis au chantier. « Annuler » repasse par la
+   même route, numéros inversés. Une clé par échange, la même tant qu'il n'a pas réussi ; le verrou arrête le second appui. */
+export function useEchange(fiche, relire) {
+  const { envoyer } = useEnvois()
+  const [etat, setEtat] = useState({ de: null })
+  const de = fiche ? cleDe(fiche.unite) : null
+  const courant = etat.de === de ? etat : {}
+  const cles = useRef({})
+  const verrou = useRef(false)
+  const envoi = async (corps, apres) => {
+    if (verrou.current) return
+    verrou.current = true
+    const geste = [corps.installation, corps.produit, corps.numero_promis, corps.numero].join('|')
+    cles.current[geste] ??= makeOpId()
+    setEtat({ ...courant, de, erreur: null, enCours: true })
+    try {
+      await envoyer({ titre: `Échange ${corps.numero}`, methode: 'post', url: adresses.echangerNumero, corps, cle: cles.current[geste], gardable: false })
+      delete cles.current[geste]
+      setEtat({ de, ...apres })
+      relire()
+    } catch (erreur) {
+      setEtat({ ...courant, de, enCours: false, erreur: frenchError(erreur, "L'échange n'a pas abouti.") })
+      if (erreur?.response?.status === 409) relire()
+    } finally {
+      verrou.current = false
+    }
+  }
+  const prendre = ({ id, serie }) => {
+    const corps = { installation: id, produit: fiche.frise.produit_id, numero_promis: serie, numero: fiche.frise.numero_serie }
+    return envoi(corps, { fait: true, inverse: { ...corps, numero_promis: corps.numero, numero: serie } })
+  }
+  const annuler = () => envoi(courant.inverse, {})
+  return { ...courant, id: Boolean(courant.inverse), prendre, annuler }
 }
 
 /* Étiquette imprimable : la route du parc, ouverte dans un onglet. `null` sans le droit ou sans appareil. */

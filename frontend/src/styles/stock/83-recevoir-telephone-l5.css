@@ -1,1 +1,67 @@
-/* Stock L5 — recevoir-telephone. */
+/* Stock L5 — recevoir-telephone. Cotes de la planche TelReception (390×844), au-dessus des onglets. */
+.stock-l5 .rect { box-sizing: border-box; min-height: calc(100dvh - 64px); display: flex; flex-direction: column; padding: 10px 16px 12px; }
+.stock-l5 .rect h2, .stock-l5 .rect p, .stock-l5 .rect h3 { margin: 0; }
+.stock-l5 .rect .st-tete { gap: 12px; min-height: 48px; }
+.stock-l5 .rect .st-tete > :last-child:not(button, a) { padding-top: 2px; }
+.stock-l5 .rect .st-tete h1 { font: 700 20px/26px var(--st-titre); }
+.stock-l5 .rect .st-tete p { font-size: 13px; line-height: 18px; color: var(--st-texte-2); }
+.stock-l5 .rect > .st-envoi { margin-top: 4px; font-size: 13px; line-height: 18px; }
+.stock-l5 .rect-haut { display: flex; gap: 8px; margin-top: 8px; }
+.stock-l5 .rect .rect-photo, .stock-l5 .rect-tout { height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 8px; border: 1.5px solid var(--st-nuit); border-radius: 14px; background: var(--st-surface); font: 600 13px/16px var(--st-police); text-align: left; color: var(--st-texte); }
+.stock-l5 .rect .rect-photo { flex: none; width: 132px; }
+.stock-l5 .rect-tout { flex: 1; min-width: 0; }
+.stock-l5 .rect-ouvert { margin-top: 8px; padding: 12px 14px; }
+.stock-l5 .rect-article { display: flex; align-items: center; gap: 12px; }
+.stock-l5 .rect h2 { font: 600 15px/20px var(--st-police); }
+.stock-l5 .rect-article p, .stock-l5 .rect-replie p { font-size: 13px; line-height: 18px; color: var(--st-texte-2); }
+.stock-l5 .rect .rect-article p { color: var(--st-texte-3); }
+.stock-l5 .rect-pas { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; margin-top: 8px; }
+.stock-l5 .rect-pas > div { width: 160px; }
+.stock-l5 .rect-pas span { display: flex; align-items: center; justify-content: center; gap: 5px; height: 18px; font-size: 13px; font-weight: 600; color: var(--st-texte-2); }
+.stock-l5 .rect-pas [data-abime] span { color: var(--st-manque); }
+.stock-l5 .rect .st-compteur.rec-pas { height: 48px; padding: 0; background: transparent; }
+.stock-l5 .rect .st-compteur.rec-pas button { width: 48px; height: 48px; border-radius: 14px; background: rgb(235 233 226); box-shadow: inset 0 0 0 1px rgb(216 213 202); }
+.stock-l5 .rect .st-compteur.rec-pas input { width: 56px; height: 48px; border-bottom: 2px solid var(--st-texte); border-radius: 0; font-size: 18px; }
+.stock-l5 .rect [data-abime] .st-compteur.rec-pas button { background: rgb(251 233 223); box-shadow: inset 0 0 0 1px rgb(238 185 160); color: var(--st-manque); }
+.stock-l5 .rect [data-abime] .st-compteur.rec-pas input { border-bottom-color: var(--st-manque); color: var(--st-manque); }
+.stock-l5 .rect-signaler { height: 48px; width: 160px; display: flex; align-items: center; justify-content: center; gap: 7px; border: 0; border-radius: 14px; background: var(--st-surface-2); font: 600 13px var(--st-police); color: var(--st-manque); }
+.stock-l5 .rect .rec-phrase { justify-content: center; margin-top: 6px; }
+.stock-l5 .rect .rec-abimes { margin-top: 10px; padding: 11px 9px; }
+.stock-l5 .rect .rec-abimes h3 { font: 600 15px/20px var(--st-police); }
+.stock-l5 .rect .rec-choix, .stock-l5 .rect .rec-preuves { gap: 5px; }
+.stock-l5 .rect .rec-choix__titre { display: none; }
+.stock-l5 .rect .rec-choix button { flex: 1 1 40%; min-height: 48px; padding: 0 8px; border-radius: 13px; border-color: rgb(216 195 184); text-align: left; white-space: pre-line; }
+.stock-l5 .rect .rec-choix button[aria-pressed='true'] { border-color: var(--st-nuit); }
+.stock-l5 .rect .rec-photo { width: 48px; height: 48px; }
+.stock-l5 .rect .rec-preuves button { min-height: 48px; padding: 0 5px; gap: 5px; border-color: rgb(216 195 184); border-radius: 13px; }
+.stock-l5 .rect .rec-preuves .rec-numeros { flex: 1; min-width: max-content; padding: 0; white-space: nowrap; }
+.stock-l5 .rect .rec-preuves input:not([type='file']) { flex: 1 1 100%; height: 48px; }
+.stock-l5 .rect .rec-attente { display: flex; align-items: center; gap: 8px; min-height: 48px; margin-top: 8px; font-size: 15px; color: var(--st-texte-2); }
+.stock-l5 .rect .rec-attente span { flex: 1; }
+.stock-l5 .rect .rec-attente strong { color: var(--st-texte); }
+.stock-l5 .rect .rec-attente button { min-height: 48px; padding: 0 20px; border-color: rgb(216 195 184); border-radius: 13px; }
+.stock-l5 .rect .rec-abimes__signer { margin-top: 8px; line-height: 17px; }
+.stock-l5 .rect .rec-serie { margin-top: 10px; gap: 8px; padding: 4px 4px 4px 12px; }
+.stock-l5 .rect .rec-serie button { height: 48px; padding: 0 14px; }
+.stock-l5 .rect .rec-serie input { flex-basis: 60%; height: 48px; }
+.stock-l5 .rect-replie { margin-top: 8px; min-height: 72px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 4px 8px 4px 14px; border-radius: 18px; }
+.stock-l5 .rect-replie > div { flex: 1; min-width: 0; }
+.stock-l5 .rect .rect-replie .rect-serie { color: var(--st-texte-3); }
+.stock-l5 .rect-replie button { flex: none; width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 14px; background: var(--st-surface-2); color: var(--st-texte); }
+.stock-l5 .rect-garder { margin-top: 8px; height: 48px; flex: none; border: 0; background: transparent; font: 600 15px var(--st-police); color: var(--st-texte); }
+.stock-l5 .rect-garder:disabled { color: var(--st-texte-3); }
+.stock-l5 .rect .st-bouton.rect-valider { position: sticky; bottom: 72px; margin-top: auto; flex: none; width: 100%; font-size: 18px; gap: 10px; }
+.stock-l5 .rect .rec-liste, .stock-l5 .rect .rec-fait { margin-top: 12px; padding: 8px 14px; }
+.stock-l5 .rect .rec-fait { padding: 32px 14px; }
+@media (max-width: 375px) {
+  .stock-l5 .rect .st-compteur.rec-pas input { width: 50px; }
+  .stock-l5 .rect-pas > div, .stock-l5 .rect-signaler { width: 146px; }
+}
+.stock-l5 .rect .rec-abimes p.rec-abimes__signer { display: flex; align-items: center; gap: 8px; padding: 0 4px; font-size: 13px; line-height: 17px; color: rgb(122 46 10); }
+.stock-l5 .rect .rec-abimes__signer svg { flex: none; }
+.stock-l5 .rect .st-compteur.rec-pas--long input { font-size: 15px; letter-spacing: -0.02em; }
+.stock-l5 .rect .rec-abimes__signer span { max-width: 200px; }
+.stock-l5 .rect .rec-autre { margin: 6px 0 0; padding: 0 0 6px; align-items: stretch; }
+.stock-l5 .rect .rec-autre__ouvrir { min-height: 48px; justify-content: center; font-size: 15px; color: var(--st-texte); }
+.stock-l5 .rect .rec-autre__retirer { min-height: 48px; }
+.stock-l5 .rect .rec-autre__recherche input { height: 48px; }

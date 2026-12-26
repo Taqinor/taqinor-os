@@ -21,6 +21,7 @@ from rest_framework.exceptions import APIException, NotFound, ValidationError
 
 from core.champs_stricts import IdInconnu404Mixin, _ids_inconnus_seulement
 from core.conflit_etat import ConflitEtat as _ConflitEtatCoeur
+from core.refus_numero import NumeroPris
 
 #: SQLSTATE Postgres « numeric value out of range » (psycopg2 ``pgcode``).
 _SQLSTATE_HORS_PLAGE = '22003'
@@ -32,6 +33,19 @@ class IntrouvableMetier(ValueError):
 
 class EtatIncompatible(ValueError):
     """L'état courant des données refuse l'opération (traduit en 409)."""
+
+
+class NumeroDejaPris(EtatIncompatible):
+    """``EtatIncompatible`` qui vise un numéro : ``produit`` et ``numero``."""
+
+    def __init__(self, phrase, produit, numero):
+        super().__init__(phrase)
+        self.vise = {'produit': produit, 'numero': numero}
+
+
+def corps_du_refus(exc):
+    """Le corps HTTP d'un refus de service rendu par une vue."""
+    return {'detail': str(exc), **getattr(exc, 'vise', {})}
 
 
 def statut_refus_metier(exc):
@@ -54,6 +68,10 @@ class ConflitEtat(_ConflitEtatCoeur):
     """
 
     __init__ = APIException.__init__
+
+
+class NumeroPrisAuStock(NumeroPris, ConflitEtat):
+    """Le même refus, levé en 409 : reste un ``ConflitEtat`` du stock."""
 
 
 class IdInconnu404LignesMixin(IdInconnu404Mixin):

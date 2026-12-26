@@ -83,3 +83,5 @@
 .stock-l5 .ch-page .st-etat { margin-top: 12px; }
 /* Un seul doré à l'écran : le formulaire de demande ouvert prend la place de « Charger ». */
 .stock-l5 .ch-page:has(.st-demander) .ch-or { display: none; }
+/* ASTK331 — « Tout est promis » à la place du nombre : la phrase peut passer à la ligne. */
+.stock-l5 .ch-nombre[data-promis] strong { font-size: 22px; line-height: 26px; letter-spacing: -0.01em; }

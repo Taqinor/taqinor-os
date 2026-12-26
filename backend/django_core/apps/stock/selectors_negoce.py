@@ -65,13 +65,13 @@ def atp_produit(company, produit, *, emplacement=None, aujourdhui=None):
                       bon_commande__date_confirmee_fournisseur__isnull=False,
                       bon_commande__date_confirmee_fournisseur__lte=horizon)
               .select_related('bon_commande')
+              .prefetch_related('restes_abandonnes')
               .order_by('bon_commande__date_confirmee_fournisseur'))
 
     disponible_le = None
     quantite_a_cette_date = 0
     for ligne in lignes:
-        restant = max(int(ligne.quantite or 0)
-                      - int(ligne.quantite_recue or 0), 0)
+        restant = int(ligne.quantite_restante)  # abandonné déduit
         if restant <= 0:
             continue
         absorbe = min(deficit, restant)

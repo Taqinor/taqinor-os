@@ -24,6 +24,13 @@ class Quantites:
     en_brouillon: int = 0
     # « Ne plus prévenir » : choix écrit sur le profil de l'article.
     sans_seuil: bool = False
+    # Une prestation (``selectors_prestation.sans_prestations``) n'a pas de stock :
+    # ni seuil, ni état, ni proposition.
+    prestation: bool = False
+
+    @property
+    def sans_alerte(self):
+        return self.sans_seuil or self.prestation
 
     @property
     def disponible(self):
@@ -36,11 +43,14 @@ class Quantites:
 
 
 def etat_stock(mots, seuil):
-    """L'état d'un article au regard de son seuil effectif.
+    """L'état d'un article au regard de son seuil effectif, ``None`` pour une
+    prestation.
 
     « Bas, en route » : ce qui est parti chez le fournisseur ramène le
     disponible au moins au seuil. Un brouillon n'est pas parti : il ne change
     pas l'état."""
+    if mots.prestation:
+        return None
     seuil = max(seuil or 0, 0)
     if mots.sans_seuil:
         if mots.disponible >= 0:
@@ -53,6 +63,17 @@ def etat_stock(mots, seuil):
     if mots.en_route > 0 and mots.disponible + mots.en_route >= seuil:
         return 'bas_en_route'
     return 'a_commander'
+
+
+def cible_a_proposer(mots, seuil, cible=None):
+    """La quantité à atteindre par une commande proposée, ``None`` quand on ne
+    propose rien : seul un article « à commander » (``etat_stock``) l'est. Un
+    article « ne plus prévenir » ne remonte qu'à zéro."""
+    if etat_stock(mots, seuil) != 'a_commander':
+        return None
+    if mots.sans_seuil:
+        return 0
+    return cible or max(seuil or 0, 0) * 2
 
 
 def disponible_de(produit, promis=None):
@@ -70,6 +91,7 @@ def quantites(produit):
     from .models import BonCommandeFournisseur
     from .profil_article import sans_seuil
     from .selectors import quantite_en_commande_produit
+    from .selectors_prestation import sans_prestations
     from .services import reserved_quantity
     from .services_wms import quantite_en_quarantaine
     company = produit.company
@@ -80,7 +102,16 @@ def quantites(produit):
         en_route=quantite_en_commande_produit(company, produit.pk),
         en_brouillon=quantite_en_commande_produit(
             company, produit.pk, statut=BonCommandeFournisseur.Statut.BROUILLON),
-        sans_seuil=sans_seuil(produit))
+        sans_seuil=sans_seuil(produit), prestation=not sans_prestations({produit.pk: produit}, []))
+
+
+def prestations_de(company):
+    """Les identifiants des prestations de la société, en une requête."""
+    from .models import Produit
+    from .selectors_prestation import sans_prestations
+    articles = {p.pk: p for p in Produit.objects.filter(company=company).select_related('categorie')
+                .only('nom', 'role_devis', 'categorie__type_equipement')}
+    return set(articles) - set(sans_prestations(articles, []))
 
 
 def lecteur_en_lot(company):
@@ -99,11 +130,12 @@ def lecteur_en_lot(company):
     promis, cote = reserved_quantities(company), quantite_en_quarantaine(company)
     route, brouillon = restes(), restes(BonCommandeFournisseur.Statut.BROUILLON)
     muet = lecteur_sans_seuil(company)
+    prestations = prestations_de(company)
 
     def lire(p):
         return Quantites(
             int(p.quantite_stock or 0), int(promis.get(p.pk, 0)), int(cote.get(p.pk, 0)),
-            route.get(p.pk, 0), brouillon.get(p.pk, 0), muet(p))
+            route.get(p.pk, 0), brouillon.get(p.pk, 0), muet(p), p.pk in prestations)
     return lire
 
 

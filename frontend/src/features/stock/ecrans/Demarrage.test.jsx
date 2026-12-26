@@ -4,13 +4,29 @@ import { Provider } from 'react-redux'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import importApi from '../../../api/importApi'
-import { lectures } from '../commun/api'
+import { adresses, ecrire, lectures } from '../commun/api'
 import { ContexteStock } from '../coque/contexteCoque'
 import echantillon from '../../../../../backend/django_core/apps/stock/contract_samples/aujourdhui_stock.json'
+import guideStock from '../../../../../backend/django_core/apps/stock/contract_samples/demarrage_guide.json'
+import seuilsStock from '../../../../../backend/django_core/apps/stock/contract_samples/seuils_stock.json'
 import Demarrage from './Demarrage'
 
-vi.mock('../../../api/importApi', () => ({ default: { dryRun: vi.fn(), commit: vi.fn() } }))
-vi.mock('../commun/api', () => ({ lectures: { aujourdhui: vi.fn(), lieux: vi.fn(), compteurs: vi.fn() } }))
+vi.mock('../../../api/importApi', () => ({ default: { dryRun: vi.fn() } }))
+vi.mock('../commun/api', async (original) => ({
+  ...(await original()),
+  lectures: { aujourdhui: vi.fn(), lieux: vi.fn(), compteurs: vi.fn(), demarrage: vi.fn(), seuils: vi.fn() },
+  ecrire: vi.fn(),
+}))
+
+const IMPORTER = guideStock.autres_routes.importer.exemple
+// `serveur` juge le fichier écrit : `{ data: { created, skipped } }`, rendu ensuite à la forme de `demarrage/import/`.
+const serveur = vi.fn()
+const repondre = async (methode, url, corps) => {
+  if (url !== adresses.demarrageImport) return {}
+  if (corps.get('ecrire') !== 'true') return { ...IMPORTER, import: null, lignes_a_corriger: [] }
+  const { data } = await serveur(corps.get('file'))
+  return { ...IMPORTER, import: { ...IMPORTER.import, ecrits: data.created }, lignes_a_corriger: data.skipped }
+}
 
 const CSV = 'nom;référence;quantité\nCâble;CAB-6N;900 m\nRail;STR-R42;240\nRail court;STR-R42;80\n;FIX-VIS-8;500\n'
 const APERCU = { mapping: { nom: 'nom', 'référence': 'sku', 'quantité': 'quantite_stock' }, non_mappees: [], conflits: [] }
@@ -36,7 +52,9 @@ beforeEach(() => {
   lectures.lieux.mockResolvedValue([{ id: 1 }])
   lectures.compteurs.mockResolvedValue({ total: 0, seuil_a_definir: 0 })
   importApi.dryRun.mockResolvedValue({ data: APERCU })
-  importApi.commit.mockResolvedValue({ data: { created: 3, skipped: [] } })
+  lectures.demarrage.mockRejectedValue(new Error('404'))
+  serveur.mockReset().mockResolvedValue({ data: { created: 3, skipped: [] } })
+  ecrire.mockImplementation(repondre)
 })
 
 /* Archive zip sans compression : ce qu'il faut pour un classeur de test. */
@@ -62,22 +80,21 @@ describe('Démarrage guidé', () => {
     expect(await screen.findByText('3 à corriger')).toBeTruthy()
     expect(screen.getByText(/il faut un nombre seul/)).toBeTruthy()
     expect(screen.getByText(/même référence que la ligne 2, STR-R42/)).toBeTruthy()
-    expect(importApi.commit).not.toHaveBeenCalled()
+    expect(serveur).not.toHaveBeenCalled()
 
     fireEvent.click(within(screen.getByTestId('dm-ligne-1')).getByRole('button', { name: 'Accepter' }))
     fireEvent.click(screen.getByRole('button', { name: 'Même article' }))
     fireEvent.click(screen.getByRole('button', { name: 'Écrire les 2 articles prêts' }))
 
     await screen.findByText('3 articles écrits')
-    const [fichier, cible, options] = importApi.commit.mock.calls[0]
-    expect([cible, options]).toEqual(['products', { mode: 'creer' }])
+    const [fichier] = serveur.mock.calls[0]
     expect(await texteDe(fichier)).toBe('nom;référence;quantité\nCâble;CAB-6N;900\nRail;STR-R42;240')
     expect(screen.getByText(/1 ligne gardée pour plus tard/)).toBeTruthy()
     expect(screen.getByText(/1 ligne écartée comme même article/)).toBeTruthy()
   })
 
   it('dit la panne et garde le brouillon', async () => {
-    importApi.commit.mockRejectedValue(new Error('réseau'))
+    serveur.mockRejectedValue(new Error('réseau'))
     monter()
     choisir()
     fireEvent.click(await screen.findByRole('button', { name: 'Écrire 1 article prêt' }))
@@ -101,7 +118,7 @@ describe('Démarrage guidé', () => {
   })
 
   const bouton = (name) => screen.findByRole('button', { name })
-  const envoye = () => texteDe(importApi.commit.mock.calls[0][0])
+  const envoye = () => texteDe(serveur.mock.calls[0][0])
   const apercuDe = (mapping, reste = {}) => importApi.dryRun.mockResolvedValue({ data: { mapping, non_mappees: [], conflits: [], ...reste } })
 
   it('ne garde jamais un prix d\'achat, colonne non reconnue et correction comprises', async () => {
@@ -147,7 +164,7 @@ describe('Démarrage guidé', () => {
 
   it('après une coupure : écriture peut-être faite, puis « déjà au catalogue »', async () => {
     apercuDe({ nom: 'nom' })
-    importApi.commit.mockRejectedValueOnce(new Error('réseau'))
+    serveur.mockRejectedValueOnce(new Error('réseau'))
       .mockResolvedValue({ data: { created: 0, skipped: [{ ligne: 1, raison: 'doublon (nom existe)' }] } })
     monter()
     choisir('nom\nRail\n')
@@ -162,7 +179,7 @@ describe('Démarrage guidé', () => {
 
   it('B26 : réponse coupée, relit et dit ce qui est écrit ; jamais « rien n’est encore écrit »', async () => {
     apercuDe({ nom: 'nom' })
-    importApi.commit.mockRejectedValue(new Error('réseau'))
+    serveur.mockRejectedValue(new Error('réseau'))
     monter()
     choisir('nom\nRail\nCrochet\n')
     const ecrireBouton = await bouton('Écrire les 2 articles prêts')
@@ -175,7 +192,7 @@ describe('Démarrage guidé', () => {
 
   it('B26 : réponse coupée sans relecture possible : on ne sait pas', async () => {
     apercuDe({ nom: 'nom' })
-    importApi.commit.mockRejectedValue(new Error('réseau'))
+    serveur.mockRejectedValue(new Error('réseau'))
     monter()
     choisir('nom\nRail\n')
     const ecrireBouton = await bouton('Écrire 1 article prêt')
@@ -202,7 +219,7 @@ describe('Démarrage guidé', () => {
 
   it('aucun prix du catalogue ni du fichier ne reste sur l\'appareil', async () => {
     apercuDe({ nom: 'nom', sku: 'sku', prix_achat: 'prix_achat' }, { conflits: [auCatalogue(1)] })
-    importApi.commit.mockResolvedValue({ data: { created: 0, skipped: [{ ligne: 1, raison: 'prix_achat hors bornes : « 1391,55 »' }] } })
+    serveur.mockResolvedValue({ data: { created: 0, skipped: [{ ligne: 1, raison: 'prix_achat hors bornes : « 1391,55 »' }] } })
     monter()
     choisir('nom;sku;prix_achat\nRail;A;1391,55\nVis;B;1391,55\n;C;1391,55\n')
     await bouton('Écrire 1 article prêt')
@@ -224,7 +241,7 @@ describe('Démarrage guidé', () => {
 
   it('après une coupure puis une ligne corrigée, ne dit jamais la quantité non ajoutée', async () => {
     apercuDe({ nom: 'nom', sku: 'sku' })
-    importApi.commit.mockRejectedValueOnce(new Error('réseau'))
+    serveur.mockRejectedValueOnce(new Error('réseau'))
       .mockResolvedValueOnce({ data: { created: 0, skipped: [{ ligne: 1, raison: 'doublon (SKU existe)' }] } })
       .mockResolvedValue({ data: { created: 1, skipped: [] } })
     monter()
@@ -243,7 +260,7 @@ describe('Démarrage guidé', () => {
 
   it('après une coupure, rechoisir le fichier ne dit pas que la quantité ne sera pas ajoutée', async () => {
     apercuDe({ nom: 'nom', sku: 'sku' })
-    importApi.commit.mockRejectedValue(new Error('réseau'))
+    serveur.mockRejectedValue(new Error('réseau'))
     monter()
     choisir('nom;sku\nRail;A\n')
     fireEvent.click(await bouton('Écrire 1 article prêt'))
@@ -256,7 +273,7 @@ describe('Démarrage guidé', () => {
 
   it('additionne les articles écrits en plusieurs fois', async () => {
     apercuDe({ nom: 'nom' })
-    importApi.commit.mockResolvedValueOnce({ data: { created: 1, skipped: [] } }).mockResolvedValue({ data: { created: 2, skipped: [] } })
+    serveur.mockResolvedValueOnce({ data: { created: 1, skipped: [] } }).mockResolvedValue({ data: { created: 2, skipped: [] } })
     monter()
     choisir('nom;sku\nRail;A\n;B\n')
     fireEvent.click(await bouton('Écrire 1 article prêt'))
@@ -302,5 +319,66 @@ describe('Démarrage guidé', () => {
     fireEvent.click(await bouton('Écrire 1 article prêt'))
     await screen.findByRole('status')
     expect(await envoye()).toBe('nom;prix_vente\nRail;2.3')
+  })
+
+  const GUIDE = guideStock.exemple
+  const avecGuide = (plus = {}) => lectures.demarrage.mockResolvedValue({ ...GUIDE, ...plus })
+
+  it('lit l\'avancement gardé par société, et écrit par demarrage/import/ avec une clé', async () => {
+    avecGuide()
+    monter()
+    expect(await screen.findByText('En cours')).toBeTruthy()
+    apercuDe({ nom: 'nom' })
+    choisir('nom\nRail\n')
+    fireEvent.click(await bouton('Écrire 1 article prêt'))
+    await screen.findByRole('status')
+    const [methode, url, corps, cle] = ecrire.mock.calls.at(-1)
+    expect([methode, url, corps.get('ecrire')]).toEqual(['post', adresses.demarrageImport, 'true'])
+    expect(cle).toBeTruthy()
+  })
+
+  it('« Annuler cet import » ; au 409, la phrase et les articles en clair', async () => {
+    avecGuide({ imports: [{ ...GUIDE.imports[0], annulable: true, servis: [] }] })
+    const refus = guideStock.autres_routes.annuler.refus_409
+    ecrire.mockRejectedValue(Object.assign(new Error('409'), { response: { status: 409, data: refus } }))
+    monter()
+    fireEvent.click(await bouton('Annuler cet import'))
+    fireEvent.click(await bouton("Confirmer l'annulation"))
+    expect((await screen.findByRole('alert')).textContent).toContain(refus.detail)
+    expect(screen.getByRole('alert').textContent).toContain('Câble solaire 6 mm² noir')
+    expect(ecrire.mock.calls[0][1]).toBe(adresses.annulerImport(7))
+  })
+
+  it('un import dont des articles ont servi n\'offre pas l\'annulation', async () => {
+    avecGuide()
+    monter()
+    expect(await screen.findByText(/Ne peut plus être annulé/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Annuler cet import' })).toBeNull()
+  })
+
+  it('seuils : la proposition avec sa raison, corrigée, écrite seulement à l\'appui', async () => {
+    avecGuide()
+    lectures.seuils.mockResolvedValue(seuilsStock.exemple.results)
+    monter()
+    fireEvent.click(await screen.findByRole('button', { name: /Seuils/ }))
+    const champ = await screen.findByLabelText('Seuil de Câble 6 mm² noir')
+    expect(champ.value).toBe('480')
+    expect(screen.getByText(seuilsStock.exemple.results[0].proposition.origine)).toBeTruthy()
+    expect(screen.getByText('1 seuil à définir')).toBeTruthy()
+    expect(ecrire).not.toHaveBeenCalled()
+    fireEvent.change(champ, { target: { value: '500' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Accepter' }))
+    await waitFor(() => expect(ecrire).toHaveBeenCalled())
+    expect(ecrire.mock.calls[0].slice(0, 3)).toEqual(['patch', adresses.produit(4), { seuil_alerte: '500' }])
+  })
+
+  it('« C\'est fait » : le 409 du comptage est dit en clair', async () => {
+    avecGuide()
+    ecrire.mockRejectedValue(Object.assign(new Error('409'), { response: { status: 409, data: { detail: 'Restent à compter : Camionnette Hamza.' } } }))
+    monter()
+    fireEvent.click(await screen.findByRole('button', { name: /Premier comptage/ }))
+    fireEvent.click(await bouton("C'est fait"))
+    expect((await screen.findByRole('alert')).textContent).toBe('Restent à compter : Camionnette Hamza.')
+    expect(ecrire.mock.calls[0].slice(1, 3)).toEqual([adresses.etapeDemarrage('comptage'), { etat: 'fait' }])
   })
 })
