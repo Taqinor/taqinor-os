@@ -4,7 +4,9 @@ Des quantités, des noms et des dates seulement : aucun prix.
 """
 from django.utils import timezone
 
+from .profil_article import sans_seuil
 from .quantites import ETATS, etat_stock, lecteur_en_lot
+from .selectors_prestation import est_prestation
 
 
 def promis_a(company, produit, user=None):
@@ -12,6 +14,19 @@ def promis_a(company, produit, user=None):
     la plus proche d'abord, sans date en dernier."""
     from apps.installations.selectors_promesses import promesses_du_produit
     return promesses_du_produit(company, produit.pk, user=user)
+
+
+def alerte_coupee(produit):
+    """Vrai si le Stock ne prévient jamais pour cet article : « Ne plus
+    prévenir » sur sa fiche, ou prestation (rien à racheter)."""
+    return sans_seuil(produit) or est_prestation(produit)
+
+
+def sans_les_muets(produits):
+    """Le queryset ``produits`` sans les articles dont l'alerte est coupée."""
+    muets = [p.pk for p in produits.select_related('profil_stock', 'categorie')
+             if alerte_coupee(p)]
+    return produits.exclude(pk__in=muets)
 
 
 def etats_des_articles(company, produits):

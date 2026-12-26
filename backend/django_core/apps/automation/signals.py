@@ -194,6 +194,9 @@ def _produit_saved(sender, instance, created, **kwargs):
     # Ne déclenche que lorsqu'on FRANCHIT le seuil (pas à chaque save sous seuil).
     if not created and old is not None and old <= seuil:
         return
+    from apps.stock.selectors_promis import alerte_coupee
+    if alerte_coupee(instance):
+        return
     evaluate(TriggerType.STOCK_BELOW_THRESHOLD, instance, instance.company)
 
 
