@@ -59,17 +59,27 @@ def sortir_pour_la_pose(*, installation, produit, quantite, note, user, charges,
         noter_contexte(mouvement, installation=installation, emplacement=lieu)
 
 
-def sorties_retenues(installation, debut_note):
-    """``[(produit_id, note, quantité)]`` : les sorties non annulées faites pour
-    ce chantier, plus celles de sa référence dont la note commence par
-    ``debut_note`` (écrites avant que le contexte existe)."""
+def sorties_retenues(installations, debut_note, notes):
+    """``[(installation_id, produit_id, note, quantité)]`` : les sorties non
+    annulées faites pour ces chantiers, plus celles de leur référence dont la
+    note commence par ``debut_note`` ou figure dans ``notes`` (écrites avant que
+    le contexte existe). Une requête, quel que soit le nombre de chantiers."""
     from .models import MouvementStock
-    return list(MouvementStock.objects.filter(
-        Q(contexte__installation=installation)
-        | Q(reference=installation.reference, note__startswith=debut_note),
-        company=installation.company, type_mouvement=MouvementStock.TypeMouvement.SORTIE,
-        contexte_annulation__isnull=True, contexte__annulation_de__isnull=True,
-    ).values_list('produit_id', 'note', 'quantite'))
+    par_reference = {(i.company_id, i.reference): i.pk for i in installations}
+    voulus = set(par_reference.values())
+    retenues = []
+    for chantier, societe, reference, produit_id, note, quantite in MouvementStock.objects.filter(
+            Q(contexte__installation__in=voulus)
+            | Q(reference__in=[ref for _societe, ref in par_reference], note__startswith=debut_note)
+            | Q(reference__in=[ref for _societe, ref in par_reference], note__in=notes),
+            company__in={societe for societe, _ref in par_reference},
+            type_mouvement=MouvementStock.TypeMouvement.SORTIE,
+            contexte_annulation__isnull=True, contexte__annulation_de__isnull=True,
+    ).values_list('contexte__installation_id', 'company_id', 'reference', 'produit_id', 'note', 'quantite'):
+        chantier = chantier or par_reference.get((societe, reference))
+        if chantier in voulus:
+            retenues.append((chantier, produit_id, note, quantite))
+    return retenues
 
 
 def solder_la_promesse(mouvement, installation):

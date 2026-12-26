@@ -29,36 +29,62 @@ def chantiers_servis(chantiers):
         'date_pose': dates[inst.pk].isoformat() if dates[inst.pk] else None} for inst in chantiers}
 
 
-def _sorties(installation):
-    """``(hors_installe, du_magasin)`` : ``{produit_id: quantité}`` sorties pour
-    ce chantier hors passage à « Installé » ; et, parmi elles, celles faites à
-    la main au magasin."""
+def _poses_en_lot(chantiers):
+    """``{pk: {produit_id: Σ posé}}`` des poses validées, une requête."""
+    from django.db.models import Sum
+    from .models import ConsommationLigne
+    poses = {c.pk: {} for c in chantiers}
+    for pk, produit_id, total in ConsommationLigne.objects.filter(
+            consommation__intervention__installation_id__in=list(poses), stock_applique=True,
+            produit__isnull=False).order_by().values_list(
+                'consommation__intervention__installation_id', 'produit_id').annotate(Sum('quantite_utilisee')):
+        poses[pk][produit_id] = total or 0
+    return poses
+
+
+def _sorties_en_lot(chantiers):
+    """``({pk: {produit_id: quantité}}, {pk sorti autrement que par une pose})``
+    : TOUT ce qui est sorti du stock pour ces chantiers, une requête. Une sortie
+    est une sortie : pose validée, passage à « Installé » ou main du magasin."""
     from apps.stock.services_sortie import sorties_retenues
     from .services import _note_consommation_n14
-    hors_installe, du_magasin = {}, {}
-    for produit_id, note, quantite in sorties_retenues(installation, DEBUT_NOTE_POSE):
-        if note == _note_consommation_n14(installation):
-            continue
-        hors_installe[produit_id] = hors_installe.get(produit_id, 0) + quantite
-        if not (note or '').startswith(DEBUT_NOTE_POSE):
-            du_magasin[produit_id] = du_magasin.get(produit_id, 0) + quantite
-    return hors_installe, du_magasin
+    sorties, autrement = {c.pk: {} for c in chantiers}, set()
+    for pk, produit_id, note, quantite in sorties_retenues(
+            chantiers, DEBUT_NOTE_POSE, {_note_consommation_n14(c) for c in chantiers}):
+        sorties[pk][produit_id] = sorties[pk].get(produit_id, 0) + quantite
+        if quantite > 0 and not (note or '').startswith(DEBUT_NOTE_POSE):
+            autrement.add(pk)
+    return sorties, autrement
+
+
+def _le_plus_grand(poses, sorties):
+    """Posé et sorti disent les mêmes unités : elles comptent une fois, au plus
+    grand des deux (une pose peut dépasser ce que le stock contenait)."""
+    return {pid: max(Decimal(str(poses.get(pid, 0))), Decimal(sorties.get(pid, 0)))
+            for pid in {*poses, *sorties}}
+
+
+def poses_ou_sortis(chantiers):
+    """``{pk: {produit_id: quantité}}`` déjà parties pour ces chantiers SANS
+    devis. Deux requêtes, quel que soit leur nombre."""
+    chantiers = list(chantiers)
+    if not chantiers:
+        return {}
+    poses, sorties = _poses_en_lot(chantiers), _sorties_en_lot(chantiers)[0]
+    return {c.pk: _le_plus_grand(poses[c.pk], sorties[c.pk]) for c in chantiers}
 
 
 def pose_ou_sorti(installation, produit_id):
-    """Chantier SANS devis : ce que la pose validée a consommé ou, s'il en est
-    sorti davantage avec les sorties du magasin, ce qui est sorti."""
-    from .field_capture import _deja_pose_f11
-    sorti = _sorties(installation)[0].get(produit_id, 0)
-    return max(Decimal(str(_deja_pose_f11(installation).get(produit_id) or 0)), Decimal(sorti))
+    """:func:`poses_ou_sortis` d'un seul chantier et d'un seul article."""
+    return poses_ou_sortis([installation])[installation.pk].get(produit_id, Decimal('0'))
 
 
 def deja_sorti_sans_devis(installation, poses):
     """``{'sorti', 'cumul'}`` de ``field_capture._quantite_a_sortir`` pour un
-    chantier sans devis ; None tant que le magasin n'a rien sorti pour lui
-    (toute la pose sort alors du stock)."""
-    hors_installe, du_magasin = _sorties(installation)
-    if not du_magasin:
+    chantier sans devis ; None tant que seules des poses ont sorti du stock pour
+    lui (toute la pose suivante en sort alors). Ce que le passage à « Installé »
+    a sorti compte comme le reste."""
+    sorties, autrement = _sorties_en_lot([installation])
+    if installation.pk not in autrement:
         return None
-    return {'cumul': poses, 'sorti': {
-        pid: max(poses.get(pid, 0), hors_installe.get(pid, 0)) for pid in {*poses, *hors_installe}}}
+    return {'cumul': poses, 'sorti': _le_plus_grand(poses, sorties[installation.pk])}

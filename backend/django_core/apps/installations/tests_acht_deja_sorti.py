@@ -12,9 +12,11 @@ Run :
     powershell -File scripts/test-backend.ps1 -RestoreDb \
         -Modules "apps.installations.tests_acht_deja_sorti"
 """
+import itertools
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.db.models import F, Sum
 from django.test import TestCase
 from rest_framework.test import APIClient
@@ -35,6 +37,7 @@ from apps.stock.bilan_chantier import reste_charge
 from apps.stock.models import (
     EmplacementStock, GesteStock, LigneGeste, MouvementStock, Produit, StockEmplacement,
 )
+from apps.stock.quantites import quantites
 from apps.ventes.domain.revision import reviser_devis
 from apps.ventes.models import Devis, LigneDevis
 from core.events import devis_accepted
@@ -202,6 +205,7 @@ class SortiDuMagasinTests(DejaSortiTests):
         super().setUp()
         self.depot = EmplacementStock.objects.create(
             company=self.company, nom='Dépôt principal', is_principal=True)
+        self.numeros = itertools.count(1)
         self.karim = EmplacementStock.objects.create(company=self.company, nom='Camionnette Karim')
 
     def _sans_devis(self, quantite=10):
@@ -240,7 +244,7 @@ class SortiDuMagasinTests(DejaSortiTests):
         StockEmplacement.objects.filter(pk=se.pk).update(quantite=F('quantite') + quantite)
         geste = GesteStock.objects.create(
             company=self.company, type=GesteStock.Type.CHARGEMENT, source=self.depot, destination=lieu,
-            reference=f'CHG-{GesteStock.objects.count() + 1}', installation=self.inst)
+            reference=f'CHG-{next(self.numeros)}', installation=self.inst)
         LigneGeste.objects.create(geste=geste, produit=self.panneau, quantite=quantite)
 
     def _lieu(self, lieu):
@@ -315,6 +319,35 @@ class SortiDuMagasinTests(DejaSortiTests):
             with self.subTest(devis=self.inst.devis_id):
                 self._sortie_magasin(10)
                 self.assertEqual(services.quantite_retournable(self.inst, self.panneau.pk), 10)
+
+    def _promis(self):
+        self.panneau.refresh_from_db()
+        return quantites(self.panneau).promis
+
+    def test_installe_puis_pose_validee_une_seule_sortie(self):
+        """Chantier créé à la main : passé « Installé », puis la pose est validée."""
+        for pose, sorti in ((10, 10), (4, 10), (12, 12)):
+            with self.subTest(pose=pose), transaction.atomic():
+                self._sans_devis()
+                self._charge(10)
+                avant = self._stock()
+                self._installe()
+                self.assertEqual((self._lieu(self.karim), self._stock(), self._promis()), (0, avant - 10, 10))
+                self._pose(pose)
+                self.assertEqual((self._lieu(self.karim), self._stock()), (0, avant - sorti))
+                self.assertEqual(self._sortie(self.panneau), sorti)
+                self.assertEqual(services.quantite_retournable(self.inst, self.panneau.pk), sorti)
+                transaction.set_rollback(True)
+
+    def test_pose_validee_puis_installe_puis_seconde_pose(self):
+        """La pose vient d'abord : 6 posés, « Installé » ne sort rien de plus ;
+        une seconde pose de 4 sort ses 4."""
+        self._sans_devis()
+        self._pose(6)
+        self._installe()
+        self.assertEqual((self._sortie(self.panneau), self._stock()), (6, 94))
+        self._pose(4)
+        self.assertEqual((self._sortie(self.panneau), self._stock()), (10, 90))
 
     def test_reference_d_une_autre_societe_ne_solde_rien(self):
         autre = Company.objects.create(slug='co-voisine', nom='Voisine')

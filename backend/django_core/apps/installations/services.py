@@ -1193,10 +1193,10 @@ def seed_reservations(installation):
 
 def quantite_deja_sortie_chantier(installation, produit_id):
     """ACHT1 (D-ACHT-1, « une vente = une sortie ») — LA source unique de la
-    quantité déjà SORTIE du stock pour ce chantier et ce produit HORS
-    réservation N14 : la vente (réservations soldées par
-    ``solder_reservations_vente``) + la consommation terrain F11 validée
-    (lignes ``stock_applique``) ou sortie à la main au magasin pour lui
+    quantité déjà SORTIE du stock pour ce chantier et ce produit : la vente
+    (réservations soldées par ``solder_reservations_vente``) + la consommation
+    terrain F11 validée (lignes ``stock_applique``), ou ce qui est sorti au
+    passage à « Installé » ou à la main au magasin
     (``sorties_de_stock``), arrondie à l'entier comme la nomenclature
     (HALF_UP). Lue par tout écrivain de réservation (``seed_reservations`` —
     V2, réactivation, ``reserver-stock`` — ``reserver_stock_depuis_bc`` et,
@@ -1495,30 +1495,16 @@ def _quantite_sortie_chantier(installation, produit_id):
     """Quantité TOTALE réellement sortie pour ce chantier pour ce produit.
 
     ASTK128 (C-ASTK-034) — TOUTES les sorties réelles du chantier :
-      * F11 : somme des `ConsommationLigne.quantite_utilisee` validées
-        (stock_applique) de toutes les interventions du chantier, ou plus
-        si le magasin en a sorti davantage pour lui (``sorties_de_stock``) ;
-      * N14 : les mouvements SORTIE de `consume_reservations` au passage
-        « Installé » (référence du chantier, note N14), au montant réellement
-        sorti (le manque CHT5 n'est pas compté) ;
+      * pose validée (F11), passage à « Installé » (N14, au montant réellement
+        sorti : le manque CHT5 n'est pas compté) et sorties du magasin, chaque
+        unité une seule fois (``sorties_de_stock.pose_ou_sorti``) ;
       * les réservations soldées par une vente (`solder_reservations_vente`,
         ASTK120) : le matériel est sorti par la facture/BC/livraison.
     Les retours validés sont soustraits par `quantite_retournable`."""
-    from decimal import Decimal
-    from django.db.models import Sum
-    from apps.stock.selectors import mouvements_par_reference
-    from apps.stock.services import mouvement_type_sortie
     from .sorties_de_stock import pose_ou_sorti
     if installation.devis_id:  # AAPV18
         return _sorties_vente_du_chantier(installation, produit_id)
-    n14 = (
-        mouvements_par_reference(installation.company, installation.reference)
-        .filter(produit_id=produit_id,
-                type_mouvement=mouvement_type_sortie(),
-                note=_note_consommation_n14(installation))
-        .aggregate(total=Sum('quantite'))['total']
-    ) or 0
-    return (pose_ou_sorti(installation, produit_id) + Decimal(str(n14))
+    return (pose_ou_sorti(installation, produit_id)
             + _quantite_soldee_par_vente(installation, produit_id))
 
 
