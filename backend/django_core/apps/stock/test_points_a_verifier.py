@@ -5,14 +5,13 @@ de ``contract_samples/gestes_stock.json``.
 """
 import json
 import sys
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
 from django.contrib.auth import get_user_model
-from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.roles.models import Role
@@ -22,6 +21,7 @@ from apps.stock.models_wms import BlocageQualite
 from apps.stock.services_a_verifier import inscrire_point
 from apps.stock.test_sortie_pour_un_chantier import BaseSortie
 from authentication.models import Company
+from testkit.time import frozen
 
 POINTS = '/api/django/stock/a-verifier/'
 _DOSSIER = Path(__file__).parent / 'contract_samples'
@@ -203,12 +203,14 @@ class PointsTests(BaseSortie):
         self.assertIn('decision', self._regler(point, attendu=400, note=''))
         self._regler(point, attendu=400, decision='jeter')
         trancher = mock.Mock()
-        with mock.patch.dict(sys.modules, {'apps.stock.trop_recu': SimpleNamespace(trancher=trancher)}):
+        instant = datetime.fromisoformat('2026-06-01T10:00:00+00:00')
+        with mock.patch.dict(sys.modules, {'apps.stock.trop_recu': SimpleNamespace(trancher=trancher)}), \
+                frozen(instant):
             self._regler(point, decision='rendre')
         self.assertEqual(trancher.call_args.args[1:], ('rendre', self.user))
         point.refresh_from_db()
         self.assertEqual(point.decision, 'rendre')
-        self.assertLessEqual(point.regle_le, timezone.now())
+        self.assertEqual(point.regle_le, instant)
 
     def test_un_lieu_sans_profil_se_nomme_camionnette(self):
         self._point(emplacement=EmplacementStock.objects.get(pk=self.hamza.pk))
