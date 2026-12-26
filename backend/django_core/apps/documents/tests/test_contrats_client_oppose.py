@@ -70,7 +70,8 @@ B = {'nom_complet': 'Sara ALAOUI', 'cin': 'K9', 'ice': '', 'telephone': '0655000
 
 class IdentiteFigeeTests(SimpleTestCase):
     """Décision du fondateur (25/12/2026) : un acte figé au nom de A n'est ni
-    envoyé à B ni signé par lui (le portail, lui, suit le chantier : 26/12/2026). Sans base : l'identité figée face à celle du jour."""
+    envoyé à B ni signé par lui (le portail, lui, suit le chantier :
+    26/12/2026). Sans base : l'identité figée face à celle du jour."""
 
     def _autre(self, fige, vif, *, note=None, fiche=2, statut=base.T.EMIS):
         acte = SimpleNamespace(

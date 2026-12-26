@@ -22,6 +22,7 @@ from apps.parametres.montants_reglages import (
     VALEUR_RESERVEE, ecarter, montants_visibles, retirer,
 )
 from apps.parametres.serializers_company import CompanyProfileSerializer
+from apps.parametres.serializers_tariff import TariffSettingsSerializer
 from apps.parametres.views_config import PROFILE_CONFIG_FIELDS
 from apps.roles.models import Role
 from apps.roles.permissions_registre import (
@@ -108,6 +109,14 @@ DERIVES_NON_ARGENT = {
 }
 
 
+#: ACHT1920 (fondateur, 26/12/2026) — les quatre réglages de prix que le
+#: Commercial GARDE : remise maximale, seuil d'accord, bande de prix au kWc,
+#: taux horaire SAV. Écrits ici en toutes lettres : la liste ne suit pas le code.
+QUATRE_DU_COMMERCIAL = {
+    'remise_max_pct', 'discount_approval_threshold', 'bande_prix_kwc_ci', 'taux_horaire_sav'}
+COMMISSION = {'commission_mode', 'commission_valeur', 'referral_reward'}
+
+
 def _requete(codes):
     return SimpleNamespace(user=SimpleNamespace(
         is_authenticated=True, is_superuser=False, role_id=1, pk=1,
@@ -172,6 +181,21 @@ class ClassementSansBaseTests(SimpleTestCase):
         with mock.patch('core.audit_registry.current_request',
                         return_value=_requete(COMMERCIAL_PERMISSIONS)):
             self.assertEqual(retirer(dict(profil)), {'remise_max_pct': 5})
+
+    def test_acht1920_quatre_reglages_au_commercial_aucun_au_technicien(self):
+        """Décision du 26/12/2026 — le Commercial garde les quatre, jamais la
+        commission ; le Technicien n'en reçoit aucun ; la Tarification n'en
+        porte aucun, pour personne."""
+        suivis = QUATRE_DU_COMMERCIAL | COMMISSION
+        for codes, attendu in (
+                (COMMERCIAL_PERMISSIONS, QUATRE_DU_COMMERCIAL),
+                (COMMERCIAL_RESP_PERMISSIONS, QUATRE_DU_COMMERCIAL),
+                (TECHNICIEN_PERMISSIONS, set()), (TECHNICIEN_RESP_PERMISSIONS, set()),
+                (DIRECTEUR_PERMISSIONS, suivis)):
+            with self.subTest(codes=len(codes), attendu=len(attendu)):
+                self.assertEqual(
+                    set(retirer(dict.fromkeys(suivis, 1), _requete(codes))), attendu)
+        self.assertEqual(set(TariffSettingsSerializer().fields) & CHAMPS_ARGENT, set())
 
     def test_prix_cible_a_l_administrateur_seul(self):
         """D-CHL5-67 — les commerciaux gardent la remise maximale et le seuil
@@ -328,6 +352,28 @@ class ReglagesArgentParLaRouteTests(TestCase):
                             'referral_enabled', 'tva_standard'):
                     self.assertIn(cle, r.data)
                 self.assertEqual('9876.00' in r.content.decode(), nom in ADMINISTRATEURS)
+
+    def test_acht1920_par_role_profil_tarifs_et_export(self):
+        """Profil, tarifs, export de configuration : le Commercial reçoit les
+        quatre réglages de prix et jamais la commission ; le Technicien, rien."""
+        suivis = QUATRE_DU_COMMERCIAL | COMMISSION
+        attendus = {'Directeur': suivis, 'Commercial responsable': QUATRE_DU_COMMERCIAL,
+                    'Commercial': QUATRE_DU_COMMERCIAL,
+                    'Technicien responsable': set(), 'Technicien': set()}
+        for nom, attendu in attendus.items():
+            with self.subTest(profil=nom):
+                api = self.apis[nom]
+                r = api.get(BASE)
+                self.assertEqual(r.status_code, 200, r.content)
+                self.assertEqual(suivis & set(r.data), attendu)
+                r = api.get(f'{BASE}tarification/')
+                self.assertEqual(r.status_code, 200, r.content)
+                self.assertEqual(CHAMPS_ARGENT & set(r.data), set())
+                r = api.get(f'{BASE}config-export/')
+                self.assertEqual(r.status_code, PROFILS[nom][2], r.content)
+                if r.status_code == 200:
+                    self.assertEqual(suivis & set(r.data['profile']),
+                                     attendu & set(PROFILE_CONFIG_FIELDS))
 
     def test_journal_par_les_routes(self):
         from django.contrib.contenttypes.models import ContentType
