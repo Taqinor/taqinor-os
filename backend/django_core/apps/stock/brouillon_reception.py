@@ -41,6 +41,11 @@ def verrouiller_brouillon(reception, lu_le=None):
         pk=reception.pk, company=reception.company)
     if verrou.statut != ReceptionFournisseur.Statut.BROUILLON:
         raise ConflitEtat('Cette réception n’est plus un brouillon : non modifiable.')
+    refuser_si_modifiee(verrou, lu_le)
+
+
+def refuser_si_modifiee(verrou, lu_le):
+    """409 si la réception, déjà verrouillée, a changé depuis ``lu_le``."""
     quand = date_de_saisie(verrou)
     if lu_le is not None and lu_le != quand:
         detail = getattr(verrou, 'detail', None)

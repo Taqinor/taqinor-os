@@ -215,15 +215,17 @@ def enregistrer_a_la_reception(reception, saisie):
         lignes.remove(ligne)
         poser_abime(ligne, rec['abimes'])
     if saisie.get('brouillon'):
-        remplacer_brouillon(reception, detail, saisie['brouillon'])
+        remplacer_brouillon(
+            reception, detail, saisie['brouillon'], saisie.get('modifiee_le_lu'))
 
 
-def remplacer_brouillon(reception, detail, brouillon_id):
+def remplacer_brouillon(reception, detail, brouillon_id, lu_le=None):
     """Le brouillon que cette réception remplace est annulé (sinon son stock
     pourrait entrer une seconde fois) ; ses photos la suivent.
 
     404 s'il est inconnu de la société, 409 s'il n'est pas un brouillon de
-    cette commande ; rien n'est alors reçu."""
+    cette commande ou s'il a changé depuis ``lu_le`` ; rien n'est alors reçu."""
+    from .brouillon_reception import refuser_si_modifiee
     from .services import annuler_reception_brouillon
     brouillon = get_object_or_404(
         ReceptionFournisseur.objects.select_for_update(),
@@ -231,6 +233,7 @@ def remplacer_brouillon(reception, detail, brouillon_id):
     if (brouillon.bon_commande_id != reception.bon_commande_id
             or brouillon.statut != ReceptionFournisseur.Statut.BROUILLON):
         raise EtatIncompatible('Ce brouillon n’est plus un brouillon de cette commande.')
+    refuser_si_modifiee(brouillon, lu_le)
     annuler_reception_brouillon(brouillon)
     _reprendre_photos(brouillon, reception, detail)
     clore_a_l_annulation(brouillon, reception.created_by)

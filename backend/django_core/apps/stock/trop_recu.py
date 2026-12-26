@@ -191,6 +191,8 @@ class BcfRecevoirAvecNoteCorps(BcfRecevoirCorps):
     numero_bon = ChaineStricte(required=False, allow_blank=True, max_length=80)
     # Le brouillon de cette commande que la réception remplace (et annule).
     brouillon = EntierStrict(required=False, allow_null=True, min_value=1, max_value=ID_MAX)
+    # Le `modifiee_le` de ce brouillon, tel que lu par l'écran (409 s'il a changé).
+    modifiee_le_lu = serializers.DateTimeField(required=False, allow_null=True)
     # « Autre chose est arrivé » : articles hors commande, rien n'entre.
     autres = AutreArticleSerializer(many=True, required=False)
 

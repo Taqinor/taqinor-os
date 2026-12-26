@@ -368,6 +368,28 @@ class ReceptionAbimesTests(TestCase):
         self.assertEqual(self.api.get(nouvelle['photos_bon'][0]['url']).status_code, 200)
         self.assertEqual(self._lire(brouillon['id'])['photos_bon'], [])
 
+    def test_recevoir_un_brouillon_corrige_entre_temps_est_refuse(self):
+        bc, ligne, produit = self._bcf(quantite=10)
+        brouillon = self._brouillon(bc, ligne, 3).data
+        lu = brouillon['modifiee_le']
+        corrige = self.api.patch(
+            f'{BASE}/receptions-fournisseur/{brouillon["id"]}/',
+            {'lignes': [{'ligne_commande': ligne.pk, 'quantite': 4}]}, format='json')
+        self.assertEqual(corrige.status_code, 200, corrige.content)
+        corps = dict(brouillon=brouillon['id'])
+
+        refus = self._recevoir(bc, ligne, 3, modifiee_le_lu=lu, cle='m1', **corps)
+        self.assertEqual(refus.status_code, 409, refus.content)
+        self.assertIn('modifiée entre-temps par', refus.data['detail'])
+        self.assertEqual(self._stock(produit), 0)
+        self.assertEqual(self._lire(brouillon['id'])['statut'], 'brouillon')
+        self.assertEqual(ReceptionFournisseur.objects.filter(bon_commande=bc).count(), 1)
+
+        accepte = self._recevoir(
+            bc, ligne, 4, modifiee_le_lu=corrige.data['modifiee_le'], cle='m2', **corps)
+        self.assertEqual(accepte.status_code, 200, accepte.content)
+        self.assertEqual(self._stock(produit), 4)
+
     def test_brouillon_refuse_rien_n_est_recu(self):
         bc, ligne, produit = self._bcf(quantite=10)
         autre_bc, autre_ligne, _p = self._bcf(quantite=5)
