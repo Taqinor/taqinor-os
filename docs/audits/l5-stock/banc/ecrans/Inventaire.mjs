@@ -1,5 +1,5 @@
 // Planche Inventaire : données de la table de vérité, dans la forme de lieux_stock, comptage_par_lieu et journal_stock.
-import { PRODUITS, page, produit } from '../base.mjs'
+import { page, produit } from '../base.mjs'
 
 // Heure UTC : le Maroc est à UTC+0 à cette date, la planche affiche donc ces heures telles quelles.
 export const jour = (d, h) => `2026-12-${String(d).padStart(2, '0')}T${h}:00+00:00`
@@ -8,7 +8,11 @@ const PAR = 'Omar'
 const L = [['OND-HW-6K', 5, 5, '08:06'], ['OND-DY-12K', 3, 3, '08:07'], ['VAR-VE-55', 3, 4, '08:10'], ['BAT-DN-5K', 8, 8, '08:15'],
   ['COF-AC-63', 0, 0, '08:20'], ['COF-DC-2', 9, 8, '08:39'], ['Disjoncteur DC 16 A', 24, 24, '08:25'], ['Disjoncteur AC 32 A', 18, 18, '08:27'],
   ['Parafoudre DC 1000 V', 12, 12, '08:29'], ['Sectionneur DC 32 A'], ["Compteur d'énergie triphasé"], ["Compteur d'énergie monophasé"]]
-export const CATALOGUE = [...PRODUITS, ...L.map(([nom], i) => ({ id: 100 + i, nom, unite: 'u', image_url: null })).filter((p) => !produit(L[p.id - 100][0]))]
+const CASES = ['B1', 'B1', 'B2', 'B2', 'B3', 'B3', 'B4', 'B4', 'B4', 'B5', 'B5', 'B5']
+// `nom_court` et `rangement` comme le serveur les sert ; les articles absents du catalogue commun sont ajoutés.
+export const CATALOGUE = L.map(([qui], i) => ({
+  ...(produit(qui) || { id: 100 + i, nom: qui, nom_court: qui, unite: 'u', image_url: null }), rangement: `allée B, ${CASES[i]}`,
+}))
 export const RAISONS = { 53: 'retour_oublie', 56: 'sortie_oubliee' }
 export function feuille(raisons = RAISONS, heures = {}) {
   const lignes = L.map(([qui, attendu, vu, h], i) => {

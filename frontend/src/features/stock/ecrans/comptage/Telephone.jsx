@@ -6,7 +6,7 @@ import { Compteur, EtatEnvoi, EtatLecture } from '../../commun/Pieces'
 import { chiffresDe, compte, heure, quantite } from '../../commun/mots'
 import Segments from './Segments'
 import { Triangle } from './Signes'
-import { compteurs, ecartDe, motEcart, sensDe, titreComptage } from './regles'
+import { codeCase, compteurs, ecartDe, nomDit, motEcart, sensDe, titreComptage } from './regles'
 
 const dessin = (article, ligne, taille) => <Vignette produit={article} genre={genreArticle(article ?? { nom: ligne.designation })} taille={taille} />
 
@@ -72,8 +72,13 @@ export default function Telephone({ comptage, ligne: demandee, aller, avis, onFi
           <div className="st-tc__article">
             {dessin(p, courante, 80)}
             <div>
-              {courante.compte && <span className="st-tc__recompte">{recompte ? 'vous recomptez' : 'déjà compté'}</span>}
-              <h2>{courante.designation}</h2>
+              {(codeCase(p) || courante.compte) && (
+                <span className="st-tc__recompte">
+                  {codeCase(p) && <b>{codeCase(p)}</b>}
+                  {courante.compte && (recompte ? 'vous recomptez' : 'déjà compté')}
+                </span>
+              )}
+              <h2>{nomDit(p, courante)}</h2>
             </div>
           </div>
           <p className="st-tc__question">Combien en voyez-vous ?</p>
@@ -91,7 +96,7 @@ export default function Telephone({ comptage, ligne: demandee, aller, avis, onFi
                 <strong data-sens={ecart ? sensDe(ecart) : 'juste'}>
                   {ecart ? <><Triangle ecart={ecart} taille={13} />{motEcart(ecart).replace(/^il/, 'Il')}</> : 'Le nombre tombe juste'}
                 </strong>
-                <span>{`Le système en attendait ${attendu}.`}</span>
+                <span>{`Le système en attendait ${attendu}${codeCase(p) ? ` sur ${codeCase(p)}` : ''}.`}</span>
                 {recompte && inchange && courante.compte_le && <span>{`Même nombre qu'à ${heure(courante.compte_le)}.`}</span>}
               </div>
               <button type="button" onClick={recompter}>Recompter</button>
@@ -120,8 +125,9 @@ export default function Telephone({ comptage, ligne: demandee, aller, avis, onFi
           <nav className="st-tc__liste" aria-label="Ensuite">
             {ensuite.map((l) => (
               <button key={l.id} type="button" onClick={() => { setTous(false); aller(l.id) }}>
+                {codeCase(article(l)) && <b>{codeCase(article(l))}</b>}
                 {dessin(article(l), l, 32)}
-                <span>{l.designation}</span>
+                <span>{nomDit(article(l), l)}</span>
                 {l.compte && <small>{quantite(l.quantite_comptee)}</small>}
               </button>
             ))}

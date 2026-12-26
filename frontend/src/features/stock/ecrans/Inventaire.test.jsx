@@ -106,4 +106,27 @@ describe('Inventaire', () => {
     await waitFor(() => expect(ecrire).toHaveBeenCalled())
     expect(ecrire.mock.calls[0][2]).toEqual({ quantite_comptee: 9, compte: true })
   })
+
+  it('deux appuis = une saisie ; après une panne la clé reste, un autre nombre en prend une neuve', async () => {
+    lectures.comptage.mockResolvedValue(avec(PAS_COMPTEE))
+    const panne = { response: { status: 500, data: {} } }
+    let lacher
+    ecrire.mockRejectedValue(panne).mockImplementationOnce(() => new Promise((_, rejeter) => { lacher = () => rejeter(panne) }))
+    monter(true)
+    const caseNombre = await screen.findByRole('textbox', { name: 'Quantité comptée' })
+    await userEvent.type(caseNombre, '9')
+    await userEvent.dblClick(screen.getByRole('button', { name: 'Garder 9 et continuer' }))
+    await waitFor(() => expect(ecrire).toHaveBeenCalledTimes(1))
+    lacher()
+    await screen.findByRole('alert')
+    expect(ecrire).toHaveBeenCalledTimes(1)
+    await userEvent.click(screen.getByRole('button', { name: 'Garder 9 et continuer' }))
+    await waitFor(() => expect(ecrire).toHaveBeenCalledTimes(2))
+    expect(ecrire.mock.calls[1][3]).toBe(ecrire.mock.calls[0][3])
+    await userEvent.clear(caseNombre)
+    await userEvent.type(caseNombre, '8')
+    await userEvent.click(screen.getByRole('button', { name: 'Garder 8 et continuer' }))
+    await waitFor(() => expect(ecrire).toHaveBeenCalledTimes(3))
+    expect(ecrire.mock.calls[2][3]).not.toBe(ecrire.mock.calls[0][3])
+  })
 })

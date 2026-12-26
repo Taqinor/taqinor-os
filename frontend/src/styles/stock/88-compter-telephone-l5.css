@@ -16,7 +16,8 @@
 .stock-l5 .st-tc__carte { box-sizing: border-box; min-height: 336px; margin-top: 4px; padding: 14px; border-radius: 20px; box-shadow: 0 14px 34px rgb(12 19 53 / 0.11), 0 1px 2px rgb(12 19 53 / 0.06); }
 .stock-l5 .st-tc__article { height: 80px; display: flex; align-items: center; gap: 14px; }
 .stock-l5 .st-tc__article > div { flex: 1; min-width: 0; }
-.stock-l5 .st-tc__recompte { display: flex; align-items: center; height: 32px; font-size: 13px; color: var(--st-texte-2); }
+.stock-l5 .st-tc__recompte { display: flex; align-items: center; gap: 10px; height: 32px; font-size: 13px; color: var(--st-texte-2); }
+.stock-l5 .st-tc__recompte b { padding: 0 10px; border-radius: 10px; background: var(--st-nuit); color: var(--st-surface); font: 700 20px/32px var(--st-titre); }
 .stock-l5 .st-tc__article h2 { margin: 10px 0 0; font: 700 18px/24px var(--st-titre); letter-spacing: -0.01em; }
 .stock-l5 .st-tc__question { margin: 10px 0 0; text-align: center; font-size: 14px; line-height: 18px; color: var(--st-texte-2); }
 .stock-l5 .st-tc .st-tc__compteur { height: 72px; margin-top: 8px; gap: 12px; background: transparent; box-shadow: none; }
@@ -38,7 +39,8 @@
 .stock-l5 .st-tc > .st-tc__liste { flex: 0 1 auto; min-height: 48px; max-height: 144px; margin-top: 4px; overflow-y: auto; border-radius: 16px; background: var(--st-surface); box-shadow: var(--st-ombre); }
 .stock-l5 .st-tc__liste button { width: 100%; height: 48px; display: flex; align-items: center; gap: 10px; padding: 0 14px; border: 0; background: transparent; color: var(--st-texte); text-align: left; font: 500 14px var(--st-police); }
 .stock-l5 .st-tc__liste button + button { border-top: 1px solid var(--st-filet); }
-.stock-l5 .st-tc__liste button > span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stock-l5 .st-tc__liste button > b { flex: none; width: 40px; font: 700 14px var(--st-titre); white-space: nowrap; overflow: hidden; }
+.stock-l5 .st-tc__liste button > span:not(.st-vignette) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stock-l5 .st-tc > .st-tc__bas { margin-top: auto; padding-top: 12px; display: flex; gap: 12px; }
 .stock-l5 .st-tc__scanner { flex: none; width: 100px; height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 1px solid var(--st-texte-3); border-radius: 16px; background: var(--st-surface); color: var(--st-texte); font: 600 13px/16px var(--st-police); }
 .stock-l5 .st-tc .st-tc__garder { flex: 1; height: 56px; padding: 0; justify-content: center; border-radius: 16px; font: 700 18px var(--st-police); white-space: nowrap; }

@@ -23,6 +23,10 @@ export const sensDe = (ecart) => (ecart < 0 ? 'manque' : 'surplus')
 export const motEcart = (ecart) => (ecart < 0 ? `il en manque ${-ecart}` : `${ecart} de plus`)
 export const signe = (n) => (n > 0 ? `+${n}` : `−${Math.abs(n)}`)
 
+/** La case lue dans `rangement` (« allée B, B1 » se dit « B1 » sur la feuille) ; `null` s'il n'est pas servi. */
+export const codeCase = (article) => article?.rangement?.split(', ').pop() ?? null
+export const nomDit = (article, ligne) => article?.nom_court || ligne.designation
+
 /** Les écarts qui restent à appliquer. */
 export const aAppliquer = (lignes) => lignes.filter((l) => ecartDe(l) && !l.applique_le)
 

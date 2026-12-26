@@ -44,6 +44,9 @@
 .stock-l5 .st-inv__lignes li[data-vide] { border-top: 1px dashed rgb(12 19 53 / 0.26); }
 .stock-l5 .st-inv__article { flex: none; width: 400px; height: 44px; display: flex; align-items: center; gap: 12px; color: var(--st-texte); text-decoration: none; font: 700 14px var(--st-police); white-space: nowrap; overflow: hidden; }
 .stock-l5 .st-inv__article > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.stock-l5 .st-inv__feuille[data-cases] :is([data-colonne='article'], .st-inv__article) { width: 310px; }
+.stock-l5 .st-inv__colonnes [data-colonne='case'] { width: 90px; }
+.stock-l5 .st-inv__case { flex: none; width: 90px; font-size: 13px; color: var(--st-texte-2); white-space: nowrap; overflow: hidden; }
 .stock-l5 .st-inv__attendu { flex: none; width: 80px; text-align: right; font-size: 14px; color: var(--st-texte-2); }
 .stock-l5 .st-inv__compte { flex: none; width: 80px; text-align: right; font: 700 18px var(--st-titre); }
 .stock-l5 .st-inv__ecart { flex: none; box-sizing: border-box; width: 150px; padding-left: 26px; font-size: 13px; line-height: 17px; }

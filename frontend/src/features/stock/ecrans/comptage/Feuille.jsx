@@ -5,10 +5,10 @@ import { genreArticle } from '../../dessin/genreArticle'
 import { heure } from '../../commun/mots'
 import Segments from './Segments'
 import { Coche, Note, Triangle } from './Signes'
-import { compteurs, ecartDe, motEcart, nomRaison, personnes, sensDe, titreComptage } from './regles'
+import { codeCase, compteurs, ecartDe, motEcart, nomRaison, personnes, sensDe, titreComptage } from './regles'
 
 const COLONNES = [
-  ['article', 'Article', (l) => l.designation ?? ''], ['attendu', 'Attendu', (l) => (l.compte ? l.quantite_theorique : null)],
+  ['article', 'Article', (l) => l.designation ?? ''], ['case', 'Emplacement', (l, p) => codeCase(p)], ['attendu', 'Attendu', (l) => (l.compte ? l.quantite_theorique : null)],
   ['compte', 'Compté', (l) => (l.compte ? l.quantite_comptee : null)], ['ecart', 'Écart', ecartDe], ['etat', 'État', (l) => (l.compte ? 1 : 0)],
 ]
 
@@ -38,15 +38,19 @@ export default function Feuille({ comptage }) {
   const { total, comptes } = compteurs(lignes)
   const qui = personnes(lignes)
   const pieces = lignes.length > 0 && lignes.every((l) => ['u', 'pce', 'unité'].includes(article(l)?.unite))
+  const rangees = lignes.some((l) => codeCase(article(l)))
+  const colonnes = rangees ? COLONNES : COLONNES.filter(([c]) => c !== 'case')
+  // La feuille se suit dans l'ordre des cases quand elles sont servies.
+  const triPar = tri ?? (rangees ? 'case' : null)
   const triees = useMemo(() => {
-    if (!tri) return lignes
-    const lire = COLONNES.find(([c]) => c === tri)[2]
+    if (!triPar) return lignes
+    const lire = COLONNES.find(([c]) => c === triPar)[2]
     return [...lignes].sort((a, b) => {
-      const [x, y] = [lire(a), lire(b)]
+      const [x, y] = [lire(a, article(a)), lire(b, article(b))]
       if (x === null || y === null) return (x === null) - (y === null)
       return typeof x === 'string' ? x.localeCompare(y, 'fr') : x - y
     })
-  }, [lignes, tri])
+  }, [lignes, triPar, article])
 
   const garder = async (ligne, champ) => {
     const texte = frappes[ligne.id]
@@ -57,7 +61,7 @@ export default function Feuille({ comptage }) {
   }
 
   return (
-    <section className="st-carte st-inv__feuille" aria-label={`Comptage : ${titreComptage(session)}`}>
+    <section className="st-carte st-inv__feuille" data-cases={rangees || undefined} aria-label={`Comptage : ${titreComptage(session)}`}>
       <div className="st-inv__tete">
         <h1>{titreComptage(session)}</h1>
         <Segments lignes={lignes} />
@@ -79,10 +83,10 @@ export default function Feuille({ comptage }) {
         </p>
       )}
       <div className="st-inv__colonnes">
-        {COLONNES.map(([cle, libelle]) => (
-          <button key={cle} type="button" data-colonne={cle} aria-label={`Trier par ${libelle}`} aria-pressed={tri === cle} onClick={() => setTri(cle)}>
+        {colonnes.map(([cle, libelle]) => (
+          <button key={cle} type="button" data-colonne={cle} aria-label={`Trier par ${libelle}`} aria-pressed={triPar === cle} onClick={() => setTri(cle)}>
             {libelle}
-            {tri === cle && <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1l4 6H1z" fill="currentColor" /></svg>}
+            {triPar === cle && <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1l4 6H1z" fill="currentColor" /></svg>}
           </button>
         ))}
       </div>
@@ -98,6 +102,7 @@ export default function Feuille({ comptage }) {
                   <Vignette produit={p} genre={genreArticle(p ?? { nom: l.designation })} taille={40} />
                   <span>{l.designation}</span>
                 </Link>
+                {rangees && <span className="st-inv__case">{codeCase(p)}</span>}
                 {l.compte ? (
                   <>
                     <span className="st-inv__attendu">{l.quantite_theorique}</span>

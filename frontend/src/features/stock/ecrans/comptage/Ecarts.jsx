@@ -6,7 +6,7 @@ import { lectures } from '../../commun/api'
 import useLecture from '../../commun/useLecture'
 import { compte, heure, majuscule } from '../../commun/mots'
 import { Coche, Triangle } from './Signes'
-import { aAppliquer, ecartDe, jourCourt, motEcart, personnes, RAISONS, sensDe, signe } from './regles'
+import { aAppliquer, codeCase, ecartDe, nomDit, jourCourt, motEcart, personnes, RAISONS, sensDe, signe } from './regles'
 
 const GENRES = { sortie: 'Sortie', entree: 'Entrée', reception: 'Entrée', chargement: 'Chargement', retour: 'Retour', ajustement: 'Correction', transfert: 'Déplacement' }
 
@@ -59,7 +59,7 @@ function Ecart({ ligne, article, lieuId, onRaison }) {
         <Vignette produit={article} genre={genreArticle(article ?? { nom: ligne.designation })} taille={36} />
         <div>
           <strong>{ligne.designation}</strong>
-          <span>{`attendu ${ligne.quantite_theorique}, compté ${ligne.quantite_comptee}`.replace(/^a/, 'A')}</span>
+          <span>{majuscule([codeCase(article), `attendu ${ligne.quantite_theorique}`, `compté ${ligne.quantite_comptee}`].filter(Boolean).join(', '))}</span>
         </div>
         <span className="st-inv__mot"><Triangle ecart={ecart} /><strong data-sens={sens}>{motEcart(ecart)}</strong></span>
       </div>
@@ -122,7 +122,7 @@ export default function Ecarts({ comptage }) {
       {ecarts.length > 0 && !admin && <p className="st-inv__legende">Un administrateur applique les écarts.</p>}
       {(ecarts.length > 0 || restants > 0) && (
         <p className="st-inv__legende">
-          {ecarts.length > 0 && <>{`${ecarts.map((l) => `${l.designation} ${signe(ecartDe(l))}`).join(', ')}.`}<br /></>}
+          {ecarts.length > 0 && <>{`${ecarts.map((l) => `${nomDit(article(l), l)} ${signe(ecartDe(l))}`).join(', ')}.`}<br /></>}
           {restants === 1 ? "L'article pas encore compté ne change pas." : restants > 1 ? `Les ${restants} articles pas encore comptés ne changent pas.` : null}
         </p>
       )}

@@ -1,7 +1,8 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { adresses, lectures } from '../../commun/api'
 import useEnvois from '../../commun/useEnvois'
 import useLecture from '../../commun/useLecture'
+import { makeOpId } from '../../../../lib/offlineOutbox'
 import { frenchError } from '../../../../lib/frenchError'
 
 /* Une feuille de comptage et ses gestes. Avant d'écrire un nombre, la feuille est relue : le nombre posé entre
@@ -18,14 +19,33 @@ export default function useComptage(id) {
   const [pour, setPour] = useState(id)
   if (pour !== id) { setPour(id); setRefus(null); setConflit(null); setPosees({}) }
 
+  /* La clé d'un geste, stable par case (le nombre d'une ligne, sa raison, l'application) : un second appui ou une
+     reprise après panne garde la même ; neuve quand le contenu change, ou après une réussite. */
+  const gestes = useRef(new Map())
+  const unGeste = (place, args) => {
+    const marque = JSON.stringify(args.corps)
+    let geste = gestes.current.get(place)
+    if (geste?.marque !== marque) {
+      geste = { marque, cle: makeOpId(), enCours: null }
+      gestes.current.set(place, geste)
+    }
+    geste.enCours ??= envoyer({ ...args, cle: geste.cle })
+      .then((rendu) => {
+        if (rendu.etat === 'envoye') gestes.current.delete(place)
+        return rendu
+      })
+      .finally(() => { geste.enCours = null })
+    return geste.enCours
+  }
+
   const session = donnees && String(donnees.id) === String(id) ? donnees : null
   const lignes = (session?.lignes ?? []).map((l) => ({ ...l, ...posees[l.id] }))
-  const article = (l) => produits?.find((p) => p.id === l.produit) ?? null
+  const article = useCallback((l) => produits?.find((p) => p.id === l.produit) ?? null, [produits])
 
   const ecrireLigne = async (ligne, corps) => {
     setRefus(null)
     try {
-      const rendu = await envoyer({ titre: `Comptage : ${ligne.designation}`, methode: 'patch', url: adresses.ligneComptage(ligne.id), corps })
+      const rendu = await unGeste(`${ligne.id}:${Object.keys(corps)[0]}`, { titre: `Comptage : ${ligne.designation}`, methode: 'patch', url: adresses.ligneComptage(ligne.id), corps })
       setPosees((p) => ({ ...p, [ligne.id]: { ...p[ligne.id], ...corps, ...(rendu.donnees ?? {}) } }))
       relire()
       return { ...ligne, ...corps, ...(rendu.donnees ?? {}) }
@@ -57,7 +77,7 @@ export default function useComptage(id) {
   const appliquer = async (ids) => {
     setRefus(null)
     try {
-      await envoyer({ titre: `Appliquer les écarts : ${session.reference}`, url: adresses.appliquer(id), corps: { lignes: ids } })
+      await unGeste(`appliquer:${id}`, { titre: `Appliquer les écarts : ${session.reference}`, url: adresses.appliquer(id), corps: { lignes: ids } })
       setPosees({})
       relire()
       return true
