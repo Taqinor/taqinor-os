@@ -655,3 +655,10 @@ def articles_designes(calepinage):
         lus['onduleur'] = (None, None)
     return {element: None if produit in (None, '') else {'produit_id': produit, 'nombre': nombre}
             for element, (produit, nombre) in lus.items()}
+
+
+def specs_onduleur_du_calepinage(specs, nom):
+    """La fiche électrique d'un onduleur (``apps.calepinage.services.chaines.specs_onduleur``)
+    — lue par ``domain/chaines_schema_ci.py``."""
+    from apps.calepinage.services.chaines import specs_onduleur
+    return specs_onduleur(specs, nom)

@@ -50,7 +50,7 @@ function EcartDevisPompage({ contexte }) {
   const id = devis.lie ? contexte?.cible?.devis_agricole?.id : null
   return (
     <p role="alert" className="m-0">
-      {devis.panneaux} panneaux au devis, {poses} posés dans l’atelier.
+      {devis.panneaux} {devis.panneaux === 1 ? 'panneau' : 'panneaux'} au devis, {poses} posés dans l’atelier.
       {id != null && <> <Link to={`/ventes/devis/${id}`} className="cal-res-lien">Mettre à jour le devis</Link></>}
     </p>
   )

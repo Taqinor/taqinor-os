@@ -20,6 +20,8 @@ export default function RechercheStock() {
   const [texte, setTexte] = useState('')
   const [reponse, setReponse] = useState(null) // { pour, articles } | { pour, echec: true }
   const [ouvert, setOuvert] = useState(false)
+  const [essai, setEssai] = useState(0) // Entrée après une panne relance la même recherche
+  const attendue = useRef(null) // Entrée (ou la douchette) avant la réponse : on ouvre dès qu'elle arrive
   const zone = useRef(null)
   const idListe = useId()
   const q = texte.trim()
@@ -31,6 +33,12 @@ export default function RechercheStock() {
   // Un écran ouvert depuis la liste referme et vide la recherche.
   const [ici, setIci] = useState(pathname + search)
   if (ici !== pathname + search) { setIci(pathname + search); setTexte(''); setOuvert(false) }
+  const ouvrir = (articles, pour) => {
+    if (articles.length > 0) naviguer(versArticle(articles[0].id))
+    else if (numero) naviguer(`/stock/numero?n=${encodeURIComponent(pour)}`)
+  }
+  const ouvrirRef = useRef(ouvrir)
+  useEffect(() => { ouvrirRef.current = ouvrir })
 
   useEffect(() => {
     if (q.length < 2) return undefined
@@ -42,11 +50,13 @@ export default function RechercheStock() {
           const articles = (data?.results ?? data ?? []).slice(0, MAX)
           // Une page suivante existe : on le dit, la liste n'est jamais donnée pour complète.
           setReponse({ pour: q, articles, encore: data?.next ? data.count - articles.length : 0 })
+          if (attendue.current === q) ouvrirRef.current(articles, q)
+          attendue.current = null
         })
-        .catch(() => { if (vivant) setReponse({ pour: q, echec: true }) })
+        .catch(() => { if (vivant) { attendue.current = null; setReponse({ pour: q, echec: true }) } })
     }, ATTENTE_MS)
     return () => { vivant = false; clearTimeout(minuterie) }
-  }, [q])
+  }, [q, essai])
 
   useEffect(() => {
     if (!ouvert) return undefined
@@ -59,14 +69,16 @@ export default function RechercheStock() {
   const articles = aJour?.articles ?? []
   const valider = (e) => {
     e.preventDefault()
-    if (!aJour || aJour.echec) return
-    if (articles.length > 0) naviguer(versArticle(articles[0].id))
-    else if (numero) naviguer(versNumero)
+    if (q.length < 2) return
+    if (aJour && !aJour.echec) { ouvrir(articles, q); return }
+    attendue.current = q
+    if (aJour?.echec) { setReponse(null); setEssai((n) => n + 1) }
   }
 
   return (
     <form className="st-recherche" role="search" ref={zone} onSubmit={valider}
-      onKeyDown={(e) => { if (e.key === 'Escape') setOuvert(false) }}>
+      onKeyDown={(e) => { if (e.key === 'Escape') setOuvert(false) }}
+      onBlur={(e) => { if (e.relatedTarget && !zone.current?.contains(e.relatedTarget)) setOuvert(false) }}>
       <label className="st-recherche__champ">
         <Icone nom="loupe" taille={18} trait={2} />
         <input type="search" aria-label="Rechercher dans le stock" placeholder="Article, référence ou numéro de série"
@@ -76,7 +88,7 @@ export default function RechercheStock() {
       {ouvert && q.length >= 2 && (
         <div className="st-recherche__liste" id={idListe} aria-live="polite">
           {!aJour && <p className="st-recherche__mot">Recherche…</p>}
-          {aJour?.echec && <p className="st-recherche__mot">La recherche n&apos;a pas répondu. Réessayez.</p>}
+          {aJour?.echec && <p className="st-recherche__mot">La recherche n&apos;a pas répondu. Entrée pour réessayer.</p>}
           {articles.map((p) => (
             <Link key={p.id} to={versArticle(p.id)} className="st-recherche__ligne">
               <Vignette produit={p} taille={36} />

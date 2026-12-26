@@ -162,7 +162,7 @@ export function phraseDevisEnvoye(resultat) {
   const horsChaine = resultat?.production?.hors_chaine?.modules
   const poses = resultat?.pose?.total_modules
   const raccordes = typeof horsChaine === 'number' && horsChaine > 0 && typeof poses === 'number' && poses > horsChaine
-    ? ` : ${nombre(poses - horsChaine)} panneaux sur ${nombre(poses)} sont raccordés` : ''
+    ? ` : ${nombre(poses - horsChaine)} ${poses - horsChaine === 1 ? 'panneau' : 'panneaux'} sur ${nombre(poses)} ${poses - horsChaine === 1 ? 'est raccordé' : 'sont raccordés'}` : ''
   return `Le devis envoyé annonce ${nombre(devis)} kWh/an ; la pose actuelle en donne ${nombre(p50)}${raccordes}.`
 }
 
@@ -214,7 +214,7 @@ export function nombreGrand(n) {
 export function tuilesClient(document, resultat, chiffrage = null, moteur = null) {
   const tuiles = []
   const panneaux = panneauxDuDocument(document)
-  if (panneaux !== null) tuiles.push({ cle: 'panneaux', valeur: formatNumber(panneaux, { locale: 'fr' }), libelle: 'panneaux' })
+  if (panneaux !== null) tuiles.push({ cle: 'panneaux', valeur: formatNumber(panneaux, { locale: 'fr' }), libelle: panneaux === 1 ? 'panneau' : 'panneaux' })
   // ACAL1268 (D-ACAL-66) — un lead de POMPAGE : ni kWh de réseau ni « production estimée » devant le client ; la pose reste (panneaux, kWc).
   const pompage = chiffrage?.marche === 'agricole'
   // B1 — même garde que l'atelier (`affichageErp.ts::productionServie`) : la production et la part servies sont celles de la

@@ -24,7 +24,7 @@ You are a fresh, adversarial verifier of TAQINOR OS (Django backend `backend/dja
 - For a diff: `git diff --stat` first, then the files that matter, with line ranges. Send a long diff or log to a file and read the parts you need.
 - To locate code, read `docs/CODEMAP.md` sections 3 and 4 first, then a targeted Grep. Never a repo-wide grep.
 - No Docker, no full test suite. One targeted test is fine when it settles a verdict.
-- Read the control summary of the branch first (`<branche>-<sha9>.md`). Never re-run a test or a guard it
+- Read the CI result of the branch first, then its local control summary if there is one (`<branche>-<sha9>.md`). Never re-run a test or a guard it
   played, except the ones it lists as « non départagés » or « NON JUGÉ »: only the CI, or you, can judge those.
 - A draw over many files is a repository probe: `python scripts/sonde.py TIRAGE/<nom> --local`. If the one you need is missing, say so in your report: a lane writes it once.
 

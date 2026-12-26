@@ -229,7 +229,7 @@ describe('PV34 — encadrer SANS modificateur', () => {
     // (~1,67 m), donc « sur le toit mais sur aucun panneau ».
     drag(pt(1.5, 1.5), pt(4.5, 4.5));
     expect(editor.selection()).toEqual([5]); // seule la cellule (3 m ; 3 m)
-    expect(note()).toContain('sélectionnés');
+    expect(note()).toContain('1 panneau sélectionné');
   });
 
   it('un glissé parti HORS de la zone de calepinage reste un déplacement de carte', () => {

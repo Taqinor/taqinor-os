@@ -272,7 +272,7 @@ function BlocDerogations({ calepinageId, lectureSeule }) {
         <ul className="flex flex-col gap-1" data-testid="acal284-ecarts-longueur">
           {ecarts.map((e, i) => (
             <li key={i} className="text-xs text-muted-foreground">
-              {`Longueur de chaîne ${e.longueur ?? Math.max(...Object.values(e.par_pan || {}))} modules — dossier ${e.longueur_dossier} modules (écart ${e.ecart} modules)`}
+              {`Longueur de chaîne ${e.longueur ?? Math.max(...Object.values(e.par_pan || {}))} ${(e.longueur ?? Math.max(...Object.values(e.par_pan || {}))) === 1 ? 'module' : 'modules'} — dossier ${e.longueur_dossier} ${e.longueur_dossier === 1 ? 'module' : 'modules'} (écart ${e.ecart} ${e.ecart === 1 ? 'module' : 'modules'})`}
             </li>
           ))}
         </ul>
@@ -301,7 +301,7 @@ function TableauTensions({ chaines }) {
           ]
           return (
             <li key={c.chaine} data-testid={`acal619-ligne-${c.chaine}`} className="flex flex-col gap-1 rounded-md border border-border p-2 text-sm">
-              <p className="font-semibold">{`Chaîne ${c.chaine_affichee ?? c.chaine} · ${c.nombre_modules} modules`}</p>
+              <p className="font-semibold">{`Chaîne ${c.chaine_affichee ?? c.chaine} · ${c.nombre_modules} ${c.nombre_modules === 1 ? 'module' : 'modules'}`}</p>
               <dl className="flex flex-col gap-1">
                 {lignes.map(([libelle, valeur]) => (
                   <div key={libelle} className="flex flex-col">

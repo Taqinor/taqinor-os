@@ -530,7 +530,7 @@ class VerdictBatterieOnduleurTest(SimpleTestCase):
         self.assertEqual(verdict['statut'], cp.STATUT_INCONNU)
         self.assertIn('tension nominale (V)', ' '.join(verdict['raisons']))
         # La raison nomme la fiche À COMPLÉTER : celle de la batterie, pas de l'onduleur.
-        self.assertIn('fiche de la BATTERIE « Batterie Dyness HV 16 kWh »',
+        self.assertIn('fiche de la batterie « Batterie Dyness HV 16 kWh »',
                       verdict['raisons'][0])
 
     def test_plage_non_declaree_sur_un_hybride_donne_inconnu(self):
@@ -543,7 +543,7 @@ class VerdictBatterieOnduleurTest(SimpleTestCase):
         self.assertEqual(verdict['statut'], cp.STATUT_INCONNU)
         self.assertIn('plage de tension batterie (V)',
                       ' '.join(verdict['raisons']))
-        self.assertIn("fiche de l'ONDULEUR « Onduleur hybride Deye 10kW Triphasé »",
+        self.assertIn("fiche de l'onduleur « Onduleur hybride Deye 10kW Triphasé »",
                       verdict['raisons'][0])
 
 

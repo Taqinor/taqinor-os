@@ -41,6 +41,7 @@ import EtapeResultats from './EtapeResultats'
 import EtapePanneaux from './EtapePanneaux'
 import { oublierLecturesServies } from './panneaux/lectures'
 import CoqueAtelier from '../CoqueAtelier'
+import RailGuide from '../../../commun/RailGuide'
 import { declarerSource } from '../../simulationFraiche'
 import { publierEtatReseau } from '../../../../../lib/sondeReseau'
 import { premierOngletEtape } from '../../parcoursGuide'
@@ -1127,9 +1128,22 @@ describe('Étape Résultats — points électriques à régler (ACAL2171)', () =
     expect(screen.getByTestId('lieu').textContent).toBe(`?onglet=${premierOngletEtape('electrique')}`)
     cleanup(); rendrePoints(manque(1))
     expect(await screen.findByTestId('cal-res-points-electriques')).toHaveTextContent('1 point électrique reste à régler : le résultat peut changer')
-    cleanup(); rendrePoints(manque(0)); await screen.findAllByText(/kWh/)
+    cleanup(); rendrePoints({ parcours: { manque: [] } }); await screen.findAllByText(/kWh/)
     expect(screen.queryByTestId('cal-res-points-electriques')).toBeNull()
   })
+
+  // Dossiers d'essai 763 (rail 4, phrase 3) et 567 (rail 1, aucune phrase) : le point BLOQUANT compte, comme au rail.
+  it.each([[1, 3, '4 points électriques restent à régler'], [1, 0, '1 point électrique reste à régler']])(
+    'ACAL2171 — %i bloquant + %i à régler : le compte du rail (« %s »)', async (bloquants, aRegler, phrase) => {
+      calepinageApi.calepinages.resultat.mockResolvedValue({ data: contrat('calepinage_resultat', 'exemple') })
+      const ligne = (gravite, nombre) => ({ code: gravite, etape: 'electrique', gravite, nombre, message: gravite })
+      const manque = [ligne('bloquant', bloquants), ligne('a_regler', aRegler), ligne('info', 1)].filter((l) => l.nombre)
+      rendrePoints({ parcours: { manque } })
+      expect(await screen.findByTestId('cal-res-points-electriques')).toHaveTextContent(`${phrase} : le résultat peut changer`)
+      cleanup()
+      render(<MemoryRouter><RailGuide vertical calepinageId={1} etapeActive="resultats" etats={{}} manque={manque} onChoisir={() => {}} /></MemoryRouter>)
+      expect(within(screen.getByTestId('cal-etape-electrique')).getByText(`${bloquants + aRegler} à régler`)).toBeInTheDocument()
+    })
 })
 
 // Ici car `EtapeResultats.test.jsx` dépasse 2 000 lignes.

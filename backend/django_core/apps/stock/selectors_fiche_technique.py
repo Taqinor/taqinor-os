@@ -167,6 +167,7 @@ def specs_for_produit(produit):
             ('mppt_v_min', fiche.ond_mppt_v_min),
             ('mppt_v_max', fiche.ond_mppt_v_max),
             ('v_max_abs', fiche.ond_v_max_abs),
+            ('prot_dc_integrees_v', getattr(fiche, 'ond_prot_dc_integrees_v', None)),
             ('i_max_mppt_a', fiche.ond_i_max_mppt_a),
             ('ac_kw', fiche.ond_ac_kw),
             ('phases', fiche.ond_phases),

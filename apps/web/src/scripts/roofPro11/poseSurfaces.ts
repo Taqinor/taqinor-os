@@ -49,6 +49,7 @@ import {
   type PlanMoteurSurface,
   type TablePlacee,
 } from './scene3d';
+import { motModules } from './affichageErp';
 
 // ═══════════════ LE DOCUMENT : MIROIR EXACT DE `$defs/poseSurface` ═══════════════
 
@@ -611,7 +612,7 @@ export function monterAtelierPose(ctx: Ctx, deps: AtelierPoseDeps = {}): Atelier
       .map((s) => {
         const n = modulesPoses(s);
         const aire = estSaisi(s.areaM2) ? `${Math.round(s.areaM2)} m²` : '—';
-        const mods = n === null ? '— (plan du moteur non reçu)' : `${n} modules`;
+        const mods = n === null ? '— (plan du moteur non reçu)' : `${n} ${motModules(n)}`;
         // Lot 25 — un ancien champ tracé non orienté selon ses rangées se DIT, en une phrase ; son dessin ne change pas.
         const aRecalculer = champARecalculer(s)
           ? `<span class="mt-1 block text-[11px] text-amber-300" data-pose-a-recalculer>${esc(PHRASE_CHAMP_A_RECALCULER)}</span>`

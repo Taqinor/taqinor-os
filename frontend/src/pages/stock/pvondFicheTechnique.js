@@ -214,6 +214,7 @@ const CHAMPS_PAR_TYPE = {
     // Fondateur 17/11/2026 — puissance PV maximale raccordable (kWc) : la
     // borne « panneaux » d'un onduleur hybride (« Max. PV access power »).
     'ond_dc_max_kwc',
+    'ond_prot_dc_integrees_v',
     'ond_pnom_reduite_debut_c', 'ond_pnom_pente_pct_c', // ACAL663 — réduction de puissance en chaleur
     'ond_bat_nb_entrees', 'ond_max_parallele', // HT24 — port batterie haute tension
     'ond_bat_i_max_a',
@@ -538,6 +539,7 @@ export const LIBELLES_FICHE = {
   ond_mppt_v_min: 'Plage MPPT — tension mini (V)',
   ond_mppt_v_max: 'Plage MPPT — tension maxi (V)',
   ond_v_max_abs: 'Tension DC maximale (V)',
+  ond_prot_dc_integrees_v: 'Protections DC intégrées (V)',
   ond_rendement_euro_pct: 'Rendement européen (%)',
   ond_v_demarrage_v: 'Tension de démarrage (V)',
   ond_isc_max_mppt_a: 'Isc maxi par MPPT (A)',

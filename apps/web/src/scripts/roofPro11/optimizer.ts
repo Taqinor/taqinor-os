@@ -650,7 +650,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
       needNoteEl.textContent = noteSansBesoin(ctx.devisMode && ctx.cibleVendue
         ? 'Ce devis ne porte aucun panneau — fixez le nombre (facture ou saisie) pour poser des modules.'
         : ctx.devisMode
-          ? `${cibleServie() ? `La cible est de ${fmt(cibleServie()!.panneaux)} panneaux (${cibleServie()!.origine})` : 'Aucune cible de puissance sur ce calepinage'} — on pose ce qui tient (${fmt(fitCount)}). Saisissez un nombre pour le plafonner.`
+          ? `${cibleServie() ? `La cible est de ${fmt(cibleServie()!.panneaux)} ${motPanneaux(cibleServie()!.panneaux)} (${cibleServie()!.origine})` : 'Aucune cible de puissance sur ce calepinage'} — on pose ce qui tient (${fmt(fitCount)}). Saisissez un nombre pour le plafonner.`
           : 'Indiquez votre facture pour dimensionner le nombre de panneaux.', capacite, motif); // ACAL1504 — 0 module tient : la cause mesurée
       return;
     }

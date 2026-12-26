@@ -300,7 +300,8 @@ official docs).**
   merge with `.claude/skills/go-deep/outils/cout_session.py`; details: `docs/claude-memory/agents-legers-economie-tokens.md`.
 - **Scripts before tokens (25/12/2026; measured: 27 to 42 % of the cost went to tests, guards and waiting).** A slow script beats a
   waiting agent: `scripts/controle_branche.py` (judges a branch), `assembler_branches.py`, `suivre_rapports.py`,
-  `sonde.py --local` (draws). Details: `docs/claude-memory/economie-tokens-scripts-2512.md`.
+  `sonde.py --local` (draws). **CI first, always:** push and open the PR before any local control; the control runs in
+  parallel, stops itself at 15 minutes, and is never a condition to push, assemble or merge. Details: `docs/claude-memory/economie-tokens-scripts-2512.md`.
 - `ENABLE_PROMPT_CACHING_1H=1` stays set in `.claude/settings.json` env: on usage credits the
   prompt-cache TTL silently drops 1 h → 5 min (official) — exactly the overnight/credit-cap
   windows where long runs live.

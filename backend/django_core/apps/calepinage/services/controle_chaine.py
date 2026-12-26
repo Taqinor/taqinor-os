@@ -72,7 +72,8 @@ def _controler_chaine(module_specs, onduleur_specs, nombre_modules,
                                  temperature_max_c,
                                  limites_organes=limites_des_organes(
                                      SimpleNamespace(
-                                         tensions_organes_dc=tensions_organes_dc)))
+                                         tensions_organes_dc=tensions_organes_dc,
+                                         onduleur=onduleur)))
     n = nombre_modules
     demarrage = ("tension de démarrage de l'onduleur"
                  if onduleur.v_demarrage_v is not None
