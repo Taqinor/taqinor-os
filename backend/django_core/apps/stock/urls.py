@@ -39,6 +39,7 @@ from .views import (
 
 from .views.lieux import LieuView, LieuxView
 from .views.negoce import NiveauxStockAssistantView  # STK3 (copilote vague 2)
+from .views.a_charger import AChargerView, PreparerChargementView
 from .views.panneau_par_defaut import (  # D-ACAL-169
     DefinirPanneauParDefautView, PanneauParDefautView, RetirerPanneauParDefautView,
 )
@@ -196,5 +197,7 @@ urlpatterns = [
     path('produits/<int:pk>/retirer-panneau-par-defaut/',
          RetirerPanneauParDefautView.as_view(),
          name='stock-produit-retirer-panneau-par-defaut'),
+    path('gestes/a-charger/', AChargerView.as_view(), name='stock-a-charger'),
+    path('gestes/preparer/', PreparerChargementView.as_view(), name='stock-preparer-chargement'),
     path('', include(router.urls)),
 ]
