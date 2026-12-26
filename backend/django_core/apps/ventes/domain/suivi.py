@@ -120,6 +120,24 @@ def revoquer_liens_publics(devis):
     return n, maintenant
 
 
+def revoquer_a_la_main(devis, user):
+    """« Révoquer le lien client » : coupe les liens vivants et laisse une
+    trace à l'historique du devis et au Journal. Aucun lien coupé, aucune
+    trace. Renvoie ``(nombre, horodatage)``."""
+    from django.db import transaction
+
+    from apps.ventes import activity
+    from core import audit_registry
+    with transaction.atomic():
+        n, quand = revoquer_liens_publics(devis)
+        if n:
+            activity.log_devis_note(devis, user, 'Lien client révoqué.')
+    if n:
+        audit_registry.record('update', instance=devis, user=user,
+                              detail='Lien client révoqué')
+    return n, quand
+
+
 # ── ADEV97 (L3 lien public, 24/10/2026) — FIN DE VIE AUTOMATIQUE DU LIEN ────
 #
 # Un devis REFUSÉ, REMPLACÉ par une nouvelle version ENVOYÉE (décision de Reda

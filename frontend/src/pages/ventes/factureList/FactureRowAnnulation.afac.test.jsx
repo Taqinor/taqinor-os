@@ -82,6 +82,9 @@ describe('AFAC13 — annulation d’une facture qui porte de l’argent', () => 
     const dlg = await screen.findByRole('dialog')
     expect(within(dlg).getByTestId('annulation-avoir').textContent).toMatch(/avoir de contre-passation/)
     expect(within(dlg).getByTestId('annulation-avoir').textContent).toMatch(/reste tracée/)
+    // le Directeur dispose d'un « Supprimer » : la phrase ne promet que ce que fait l'annulation
+    expect(dlg.textContent).not.toMatch(/jamais supprim/)
+    expect(dlg.textContent).toMatch(/l'annulation ne la supprime pas/)
   })
 
   it('un Commercial ne voit ni Annuler ni Supprimer (palier responsable/admin)', async () => {

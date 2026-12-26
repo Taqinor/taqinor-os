@@ -170,6 +170,21 @@ describe('WIR183 — ZFAC1 : remettre en brouillon', () => {
   })
 })
 
+describe('Menu « Actions » : un geste le referme', () => {
+  it.each([
+    ['remettre-brouillon', emise],
+    ['facturer-penalites', enRetard],
+  ])('%s ferme le menu et rend le focus au bouton « Actions »', async (geste, facture) => {
+    const user = userEvent.setup()
+    renderList({ factures: [facture] })
+    await ouvrirMenu(user, facture.reference)
+    const bouton = document.querySelector('button[aria-expanded="true"]')
+    await user.click(await screen.findByTestId(geste))
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+    await waitFor(() => expect(document.activeElement).toBe(bouton))
+  })
+})
+
 describe('WIR183 — XFAC6 : facturer les pénalités de retard', () => {
   it('appelle facturer-penalites depuis une facture en retard', async () => {
     const user = userEvent.setup()

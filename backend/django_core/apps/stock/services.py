@@ -1729,13 +1729,13 @@ def confirm_reception_fournisseur(reception, user):
                 BonCommandeFournisseur.Statut.ANNULE,
                 BonCommandeFournisseur.Statut.RECU,
             ):
-                if bc.est_entierement_recu:
-                    bc.statut = BonCommandeFournisseur.Statut.RECU
-                else:
-                    # Une réception partielle confirmée laisse un BCF brouillon
-                    # passer à « envoyé » (commande engagée, partiellement reçue).
-                    bc.statut = BonCommandeFournisseur.Statut.ENVOYE
-                bc.save(update_fields=['statut'])
+                # Une réception partielle confirmée laisse un BCF brouillon
+                # passer à « envoyé » (commande engagée, partiellement reçue),
+                # daté comme par « Envoyer » (ACHT1960).
+                dates = bc.dater_depart()
+                bc.statut = (BonCommandeFournisseur.Statut.RECU if bc.est_entierement_recu
+                             else BonCommandeFournisseur.Statut.ENVOYE)
+                bc.save(update_fields=['statut', *dates])
     # XQHS3 / YPROC3 — émet l'événement de confirmation sur le bus (core.events)
     # APRÈS le commit de la transaction (best-effort, ne casse jamais la
     # confirmation) : qhse peut ouvrir un contrôle qualité de réception,

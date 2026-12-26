@@ -49,7 +49,7 @@ describe('ComptesPortailAdmin — PACT96', () => {
   it('affiche la liste des comptes avec email, aperçu du jeton et statut actif', async () => {
     portailApi.admin.comptes.liste.mockResolvedValue({
       data: enveloppe([{
-        id: 1, client: 12, email: 'client@exemple.ma',
+        id: 1, client: 12, client_nom: 'Omar Tazi', email: 'client@exemple.ma',
         token_acces: 'tok-abc123', token_apercu: '••••c123',
         actif: true, derniere_connexion: null, date_creation: '2026-08-01T10:00:00Z',
       }]),
@@ -58,7 +58,7 @@ describe('ComptesPortailAdmin — PACT96', () => {
     await waitFor(() => expect(
       screen.getAllByText('client@exemple.ma').length).toBeGreaterThan(0))
     expect(screen.getAllByText('••••c123').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('#12').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Omar Tazi').length).toBeGreaterThan(0)
     // Statut actif : la bascule est rendue et cochée.
     expect(screen.getAllByRole('switch')[0]).toBeChecked()
     // Le jeton COMPLET n'apparaît nulle part — ni en cellule, ni ailleurs.

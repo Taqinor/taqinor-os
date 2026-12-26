@@ -95,6 +95,8 @@ def record(action, *, instance=None, content_type=None, object_id=None,
     existants."""
     try:
         from django.contrib.contenttypes.models import ContentType
+        from core.jetons import jetons_de, masquer_changements, masquer_jetons
+
         from .models import AuditLog
 
         if user is _UNSET:
@@ -122,6 +124,10 @@ def record(action, *, instance=None, content_type=None, object_id=None,
         if actor_username is None:
             actor_username = getattr(user, 'username', '') or ''
 
+        # D10 — le jeton d'un lien public n'entre jamais dans une ligne : ses
+        # 4 premiers caractères au plus. AVANT la coupe à 255 et le chaînage.
+        connus = jetons_de(instance)
+
         entry = AuditLog.objects.create(
             company=company,
             user=user if (user and getattr(user, 'is_authenticated', False))
@@ -130,9 +136,9 @@ def record(action, *, instance=None, content_type=None, object_id=None,
             action=action,
             content_type=ct,
             object_id=str(object_id or '')[:64],
-            object_repr=(object_repr or '')[:255],
-            detail=detail or '',
-            changes=changes,
+            object_repr=masquer_jetons(object_repr or '', connus)[:255],
+            detail=masquer_jetons(detail or '', connus),
+            changes=masquer_changements(changes),
             via_portail=bool(via_portail),
         )
         _chain_entry(entry, company)
@@ -199,8 +205,9 @@ def record_field_change(instance, field, old, new, *, user=_UNSET,
         detail: libellé d'audit explicite ; sinon composé « label : old → new »
             (permet à un appelant de conserver un texte 1:1 à l'identique).
     """
-    old_txt = '' if old is None else str(old)
-    new_txt = '' if new is None else str(new)
+    from core.jetons import valeur_de_journal
+    old_txt = '' if old is None else valeur_de_journal(field, str(old))
+    new_txt = '' if new is None else valeur_de_journal(field, str(new))
 
     if action is None:
         from .models import AuditLog

@@ -35,10 +35,10 @@ with no rate column at all — mono-MAD in practice.
 | App | Model | File | Money fields |
 | --- | --- | --- | --- |
 | achats | PrixFournisseur | `apps/achats/models.py:38` | prix_achat |
-| achats | LigneBonCommandeFournisseur | `apps/achats/models.py:270` | prix_achat_unitaire, prix_achat_unitaire_devise |
-| achats | ImputationAcompteFournisseur | `apps/achats/models.py:628` | montant, montant_ras_tva |
-| achats | LigneFactureFournisseur | `apps/achats/models.py:665` | prix_unitaire_ht, taux_tva |
-| achats | PaiementFournisseur | `apps/achats/models.py:715` | montant, montant_ras_tva |
+| achats | LigneBonCommandeFournisseur | `apps/achats/models.py:287` | prix_achat_unitaire, prix_achat_unitaire_devise |
+| achats | ImputationAcompteFournisseur | `apps/achats/models.py:645` | montant, montant_ras_tva |
+| achats | LigneFactureFournisseur | `apps/achats/models.py:682` | prix_unitaire_ht, taux_tva |
+| achats | PaiementFournisseur | `apps/achats/models.py:732` | montant, montant_ras_tva |
 | adminops | FactureLicence | `apps/adminops/models.py:299` | montant_ht, montant_ttc, tva |
 | adsengine | CreativeAsset | `apps/adsengine/models.py:990` | cost_cents |
 | adsengine | InstagramPublishJob | `apps/adsengine/models.py:2331` | quota_total |
@@ -103,22 +103,22 @@ with no rate column at all — mono-MAD in practice.
 | ventes | LignePrixListe | `apps/ventes/models.py:2104` | prix_unitaire |
 | ventes | PalierRemiseVolume | `apps/ventes/models.py:2193` | remise_pct |
 | ventes | PlanCommission | `apps/ventes/models.py:2253` | montant_par_kwc |
-| ventes | FactureSource | `apps/ventes/models_facturation.py:98` | sous_total_ht |
-| ventes | AffectationPaiement | `apps/ventes/models_facturation.py:418` | montant |
-| ventes | NoteDebit | `apps/ventes/models_facturation.py:452` | montant_ht, montant_ttc, montant_tva, remise_globale, taux_tva, ventilation_tva |
-| ventes | LigneNoteDebit | `apps/ventes/models_facturation.py:522` | prix_unitaire, remise, taux_tva |
-| ventes | RetenueSubie | `apps/ventes/models_facturation.py:554` | montant |
-| ventes | AbandonCreance | `apps/ventes/models_facturation.py:607` | montant |
-| ventes | PromessePaiement | `apps/ventes/models_facturation.py:646` | montant_promis |
-| ventes | PaymentLink | `apps/ventes/models_facturation.py:715` | montant |
-| ventes | RemiseEncaissement | `apps/ventes/models_facturation.py:814` | montant_declare |
+| ventes | FactureSource | `apps/ventes/models_facturation.py:100` | sous_total_ht |
+| ventes | AffectationPaiement | `apps/ventes/models_facturation.py:422` | montant |
+| ventes | NoteDebit | `apps/ventes/models_facturation.py:456` | montant_ht, montant_ttc, montant_tva, remise_globale, taux_tva, ventilation_tva |
+| ventes | LigneNoteDebit | `apps/ventes/models_facturation.py:526` | prix_unitaire, remise, taux_tva |
+| ventes | RetenueSubie | `apps/ventes/models_facturation.py:558` | montant |
+| ventes | AbandonCreance | `apps/ventes/models_facturation.py:611` | montant |
+| ventes | PromessePaiement | `apps/ventes/models_facturation.py:650` | montant_promis |
+| ventes | PaymentLink | `apps/ventes/models_facturation.py:719` | montant |
+| ventes | RemiseEncaissement | `apps/ventes/models_facturation.py:818` | montant_declare |
 | ventes | SubventionDossier | `apps/ventes/models_regulatory.py:306` | montant_accorde, montant_demande |
 
 ## Models WITH an explicit devise/currency field
 
 | App | Model | File | Money fields | Has exchange rate? |
 | --- | --- | --- | --- | --- |
-| achats | FactureFournisseur | `apps/achats/models.py:473` | montant_ht, montant_ttc, montant_ttc_devise, montant_tva | yes |
+| achats | FactureFournisseur | `apps/achats/models.py:490` | montant_ht, montant_ttc, montant_ttc_devise, montant_tva | yes |
 | crm | ConcurrentPerte | `apps/crm/models_clients.py:1267` | concurrent_prix | no |
 | facturation | Facture | `apps/facturation/models.py:35` | abandon_montant, acompte_auto_le, montant_ht, montant_ttc, montant_tva, remise_globale, taux_tva, total_ht_stocke, total_ttc_stocke, ventilation_tva | yes |
 | parametres | CompanyProfile | `apps/parametres/models_company.py:15` | bande_prix_kwc_ci, exiger_acompte_avant_planification, prix_cible_kwc_defaut, remise_max_pct, tva_intra, tva_panneaux, tva_standard | no |

@@ -134,10 +134,14 @@ def log_confirmed_action(
     object_repr = ''
     if resulted_object is not None:
         from django.contrib.contenttypes.models import ContentType
+
+        from core.jetons import jetons_de, masquer_jetons
         content_type = ContentType.objects.get_for_model(resulted_object.__class__)
         object_id = str(getattr(resulted_object, 'pk', '') or '')
         try:
-            object_repr = str(resulted_object)[:255]
+            # D10 — le libellé d'un lien montrait le début de son jeton.
+            object_repr = masquer_jetons(
+                str(resulted_object), jetons_de(resulted_object))[:255]
         except Exception:  # noqa: BLE001 — best-effort, jamais bloquant (D-ENF22-BLE001)
             logger.warning("services.log_confirmed_action : erreur ignorée (mode dégradé)", exc_info=True)
             object_repr = ''

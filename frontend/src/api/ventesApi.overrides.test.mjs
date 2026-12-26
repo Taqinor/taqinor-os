@@ -38,8 +38,8 @@ test('lireOverrides -> GET /ventes/devis/<id>/overrides/', () => {
 // ── poserOverrides : PATCH = FUSION ──────────────────────────────────────────
 
 test('poserOverrides -> PATCH /ventes/devis/<id>/overrides/ avec le patch en corps', () => {
-  assert.match(src, /poserOverrides: \(id, patch\) => \{/)
-  assert.match(src, /api\.patch\(`\/ventes\/devis\/\$\{id\}\/overrides\/`, patch\)/)
+  assert.match(src, /poserOverrides: \(id, patch, config\) => \{/)
+  assert.match(src, /api\.patch\(`\/ventes\/devis\/\$\{id\}\/overrides\/`, patch, config\)/)
 })
 
 test('poserOverrides EXÉCUTE réellement cheminsRefuses (module réel, pas une copie) avant tout PATCH', () => {
@@ -69,7 +69,7 @@ test('EXHAUSTIVITÉ : chaque chemin du contrat (JSON sur disque, jamais recopié
 test('regenererOverride -> DELETE /ventes/devis/<id>/overrides/<chemin>/', () => {
   assert.match(
     src,
-    /regenererOverride: \(id, chemin\) =>\s*\n\s*api\.delete\(`\/ventes\/devis\/\$\{id\}\/overrides\/\$\{encodeURIComponent\(chemin\)\}\/`\)/,
+    /regenererOverride: \(id, chemin, config\) =>\s*\n\s*api\.delete\(`\/ventes\/devis\/\$\{id\}\/overrides\/\$\{encodeURIComponent\(chemin\)\}\/`, config\)/,
   )
 })
 

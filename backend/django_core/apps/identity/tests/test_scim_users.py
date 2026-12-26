@@ -61,6 +61,18 @@ class ScimUsersTests(TestCase):
         self.assertFalse(u.has_usable_password())
         self.assertEqual(r.json()['userName'], 'jdoe')
 
+    def test_l_annuaire_ne_change_pas_l_adresse_d_un_directeur(self):
+        """D-CHL5-73 — 403 et rien n'est écrit, pas même le nom envoyé avec."""
+        cible = UserFactory(company=self.company, username='dir73', email='dir73@corp.com',
+                            role_legacy=CustomUser.ROLE_ADMIN)
+        corps = {'emails': [{'value': 'pirate@corp.com', 'primary': True}],
+                 'name': {'givenName': 'Autre', 'familyName': 'Nom'}}
+        r = self._client().patch(f'{self.base}/{cible.pk}', corps, format='json')
+        self.assertEqual(r.status_code, 403, r.content)
+        cible.refresh_from_db()
+        self.assertEqual(cible.email, 'dir73@corp.com')
+        self.assertNotEqual(cible.first_name, 'Autre')
+
     def test_compte_scim_recoit_le_role_utilisateur_sans_prix_achat(self):
         """APFS47 (C-APFS-044) — SCIM puis retrait de rôle posent le rôle
         « Utilisateur » de la société (jamais « aucun rôle ») : ni prix

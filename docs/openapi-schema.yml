@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5497, operations: 8375, components: 4249}
+counts: {paths: 5501, operations: 8379, components: 4251}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -1775,6 +1775,7 @@ operations:
 - get /api/django/installations/chantiers/{id}/ -> django_installations_chantiers_retrieve
 - patch /api/django/installations/chantiers/{id}/ -> django_installations_chantiers_partial_update
 - put /api/django/installations/chantiers/{id}/ -> django_installations_chantiers_update
+- post /api/django/installations/chantiers/{id}/acces-client/ -> django_installations_chantiers_acces_client_create
 - post /api/django/installations/chantiers/{id}/ajouter-releve/ -> django_installations_chantiers_ajouter_releve_create
 - post /api/django/installations/chantiers/{id}/annuler/ -> django_installations_chantiers_annuler_create
 - get /api/django/installations/chantiers/{id}/approvisionnement/ -> django_installations_chantiers_approvisionnement_retrieve
@@ -1790,6 +1791,9 @@ operations:
 - get /api/django/installations/chantiers/{id}/cout/ -> django_installations_chantiers_cout_retrieve
 - post /api/django/installations/chantiers/{id}/creer-interventions-standard/ -> django_installations_chantiers_creer_interventions_standard_create
 - post /api/django/installations/chantiers/{id}/deplacer-pose/ -> django_installations_chantiers_deplacer_pose_create
+- get /api/django/installations/chantiers/{id}/documents-vente/ -> django_installations_chantiers_documents_vente_retrieve
+- get /api/django/installations/chantiers/{id}/documents-vente/devis-signe/ -> django_installations_chantiers_documents_vente_devis_signe_retrieve
+- get /api/django/installations/chantiers/{id}/documents-vente/recu-acompte/ -> django_installations_chantiers_documents_vente_recu_acompte_retrieve
 - get /api/django/installations/chantiers/{id}/etapes/ -> django_installations_chantiers_etapes_retrieve
 - get /api/django/installations/chantiers/{id}/etat-assistant/ -> django_installations_chantiers_etat_assistant_retrieve
 - get /api/django/installations/chantiers/{id}/fil/ -> django_installations_chantiers_fil_retrieve
@@ -1801,7 +1805,6 @@ operations:
 - get /api/django/installations/chantiers/{id}/pack-remise/ -> django_installations_chantiers_pack_remise_retrieve
 - post /api/django/installations/chantiers/{id}/pack-remise/ -> django_installations_chantiers_pack_remise_create
 - get /api/django/installations/chantiers/{id}/photos-client/ -> django_installations_chantiers_photos_client_retrieve
-- get /api/django/installations/chantiers/{id}/photos-client/{photo_id}/fichier/ -> django_installations_chantiers_photos_client_fichier_retrieve
 - post /api/django/installations/chantiers/{id}/photos-client/{photo_id}/relire/ -> django_installations_chantiers_photos_client_relire_create
 - get /api/django/installations/chantiers/{id}/plan-pose/ -> django_installations_chantiers_plan_pose_retrieve
 - post /api/django/installations/chantiers/{id}/planifier-pose/ -> django_installations_chantiers_planifier_pose_create
@@ -2709,8 +2712,6 @@ operations:
 - get /api/django/public/installations/intervention-rapport/{token}/societe/ -> django_public_installations_intervention_rapport_societe_retrieve
 - get /api/django/public/installations/intervention/{token}/ -> django_public_installations_intervention_retrieve
 - post /api/django/public/installations/intervention/{token}/date-de-pose/ -> django_public_installations_intervention_date_de_pose_create
-- get /api/django/public/installations/intervention/{token}/devis-signe/ -> django_public_installations_intervention_devis_signe_retrieve
-- get /api/django/public/installations/intervention/{token}/recu-acompte/ -> django_public_installations_intervention_recu_acompte_retrieve
 - get /api/django/public/installations/intervention/{token}/societe/ -> django_public_installations_intervention_societe_retrieve
 - get /api/django/public/installations/photo-client/{token}/ -> django_public_installations_photo_client_retrieve
 - get /api/django/public/pay/{token}/ -> django_public_pay_retrieve
@@ -6010,6 +6011,7 @@ operations:
 - get /api/v1/installations/chantiers/{id}/ -> v1_installations_chantiers_retrieve
 - patch /api/v1/installations/chantiers/{id}/ -> v1_installations_chantiers_partial_update
 - put /api/v1/installations/chantiers/{id}/ -> v1_installations_chantiers_update
+- post /api/v1/installations/chantiers/{id}/acces-client/ -> v1_installations_chantiers_acces_client_create
 - post /api/v1/installations/chantiers/{id}/ajouter-releve/ -> v1_installations_chantiers_ajouter_releve_create
 - post /api/v1/installations/chantiers/{id}/annuler/ -> v1_installations_chantiers_annuler_create
 - get /api/v1/installations/chantiers/{id}/approvisionnement/ -> v1_installations_chantiers_approvisionnement_retrieve
@@ -6025,6 +6027,9 @@ operations:
 - get /api/v1/installations/chantiers/{id}/cout/ -> v1_installations_chantiers_cout_retrieve
 - post /api/v1/installations/chantiers/{id}/creer-interventions-standard/ -> v1_installations_chantiers_creer_interventions_standard_create
 - post /api/v1/installations/chantiers/{id}/deplacer-pose/ -> v1_installations_chantiers_deplacer_pose_create
+- get /api/v1/installations/chantiers/{id}/documents-vente/ -> v1_installations_chantiers_documents_vente_retrieve
+- get /api/v1/installations/chantiers/{id}/documents-vente/devis-signe/ -> v1_installations_chantiers_documents_vente_devis_signe_retrieve
+- get /api/v1/installations/chantiers/{id}/documents-vente/recu-acompte/ -> v1_installations_chantiers_documents_vente_recu_acompte_retrieve
 - get /api/v1/installations/chantiers/{id}/etapes/ -> v1_installations_chantiers_etapes_retrieve
 - get /api/v1/installations/chantiers/{id}/etat-assistant/ -> v1_installations_chantiers_etat_assistant_retrieve
 - get /api/v1/installations/chantiers/{id}/fil/ -> v1_installations_chantiers_fil_retrieve
@@ -6036,7 +6041,6 @@ operations:
 - get /api/v1/installations/chantiers/{id}/pack-remise/ -> v1_installations_chantiers_pack_remise_retrieve
 - post /api/v1/installations/chantiers/{id}/pack-remise/ -> v1_installations_chantiers_pack_remise_create
 - get /api/v1/installations/chantiers/{id}/photos-client/ -> v1_installations_chantiers_photos_client_retrieve
-- get /api/v1/installations/chantiers/{id}/photos-client/{photo_id}/fichier/ -> v1_installations_chantiers_photos_client_fichier_retrieve
 - post /api/v1/installations/chantiers/{id}/photos-client/{photo_id}/relire/ -> v1_installations_chantiers_photos_client_relire_create
 - get /api/v1/installations/chantiers/{id}/plan-pose/ -> v1_installations_chantiers_plan_pose_retrieve
 - post /api/v1/installations/chantiers/{id}/planifier-pose/ -> v1_installations_chantiers_planifier_pose_create
@@ -12135,6 +12139,7 @@ components:
 - OrdresDepuisDevisRequeteRequest
 - Organisation
 - OrientationEnum
+- OrigineQuantiteEnum
 - OuiNonEnum
 - OutboxEvent
 - OutboxEventStatutEnum
@@ -14299,6 +14304,7 @@ components:
 - VisiteTerrain
 - VisiteTerrainContexte
 - VisiteTerrainLigne
+- VisiteTerrainRefusCreation
 - VisiteTerrainRequest
 - VisiteTerrainResume
 - VisiteTerrainResumeListe

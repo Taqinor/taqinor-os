@@ -16,7 +16,7 @@ import VueEtatChantiers from '../../../pages/installations/views/VueEtatChantier
 import { ActionEnteteModule, AJourModule, DansEnteteModule, ChampRechercheModule } from './EnteteModule'
 import { mockMatchMedia } from '../../../test/matchMedia'
 import installationsApi from '../../../api/installationsApi'
-import { ContexteCoque, oublierBadgeMateriel } from './contexteCoque'
+import { useGesteDansPlus, ContexteCoque, oublierBadgeMateriel } from './contexteCoque'
 
 // ACHT1525 — la coque lit elle-même la clé du badge « Matériel » (une seule source).
 vi.mock('../../../api/installationsApi', () => ({ default: { getChantiersMateriel: vi.fn() } }))
@@ -59,6 +59,12 @@ const liensPlus = () => within(screen.getByRole('list', { name: 'Autres écrans 
 const vuesRail = () => within(rail()).getAllByRole('link').map((a) => a.getAttribute('href'))
 const autorises = (cfg, role, permissions) => cfg.nav.items
   .filter((it) => estAutoriseEntree(it, role, permissions)).map((it) => it.to)
+
+const GESTE = { label: 'Tableau complet' }
+function EcranAvecGeste({ agir, actif = true }) {
+  useGesteDansPlus(GESTE, actif, agir)
+  return <p>écran</p>
+}
 
 describe('ACHT1101 — RailChantiers', () => {
   it('Plus garde toutes les entrées de nav absentes du rail, rôles respectés', () => {
@@ -169,6 +175,20 @@ describe('L5 coque-cadre — CoqueChantiers plein cadre', () => {
     )
   }
   const vuesPleines = config.routes.filter((r) => r.plein === 'bureau').map((r) => r.path)
+
+  it('ACHT1950 · un écran range son geste dans « Plus » ; il en sort avec lui', () => {
+    mockMatchMedia(false)
+    const agir = vi.fn()
+    const { unmount } = rendreCoque('/chantiers', <EcranAvecGeste agir={agir} />)
+    ouvrirPlus()
+    fireEvent.click(screen.getByRole('button', { name: 'Tableau complet' }))
+    expect(agir).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('list', { name: 'Autres écrans du module' })).toBeNull()
+    unmount()
+    rendreCoque('/chantiers', <EcranAvecGeste agir={agir} actif={false} />)
+    ouvrirPlus()
+    expect(screen.queryByRole('button', { name: 'Tableau complet' })).toBeNull()
+  })
 
   it('ACHT1523 · vues du rail et pages de « Plus » : toutes en plein cadre, une seule navigation', () => {
     // Seules exceptions : les écrans du technicien à paramètre (`plein: true`, téléphone).
@@ -425,10 +445,10 @@ describe('L5 coque-cadre — CoqueChantiers plein cadre', () => {
 describe('CoqueChantiers — barre du bas au téléphone', () => {
   beforeEach(() => mockMatchMedia(true))
   afterEach(() => { cleanup(); mockMatchMedia(false) })
-  const monter = (chemin) => render(
+  const monter = (chemin, ecran = 'écran') => render(
     <Provider store={configureStore({ reducer: {
       auth: () => ({ role: 'normal', permissions: ['installation_voir'] }) } })}>
-      <MemoryRouter initialEntries={[chemin]}><CoqueChantiers config={config}>écran</CoqueChantiers></MemoryRouter>
+      <MemoryRouter initialEntries={[chemin]}><CoqueChantiers config={config}>{ecran}</CoqueChantiers></MemoryRouter>
     </Provider>)
   const barre = () => screen.queryByRole('navigation', { name: 'Navigation du téléphone' })
 
@@ -442,6 +462,15 @@ describe('CoqueChantiers — barre du bas au téléphone', () => {
     await waitFor(() => expect(barre()).toBeInTheDocument(), { timeout: 20000 })
     expect(screen.getByRole('link', { name: 'Mes chantiers' })).toHaveClass('is-actif')
   }, 30000)
+
+  it('ACHT1950 — le geste rangé par l’écran est aussi dans « Plus » au téléphone', async () => {
+    const agir = vi.fn()
+    monter('/chantiers', <EcranAvecGeste agir={agir} />)
+    await waitFor(() => expect(barre()).toBeInTheDocument())
+    fireEvent.click(within(barre()).getByRole('button', { name: 'Plus' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Tableau complet' }))
+    expect(agir).toHaveBeenCalledTimes(1)
+  })
 
   it('« Matériel » : la barre, « Plus » allumé', async () => {
     monter('/chantiers/materiel')

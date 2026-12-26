@@ -61,6 +61,7 @@ vi.mock('../../api/uxviewsApi', async () =>
   (await import('../../test/mocksVentesEcrans.js')).uxviewsApiVide({ id: 1, ecran: 'ventes.factures' }))
 
 import FactureList from './FactureList'
+import { confirmationEmission } from '../../features/ventes/confirmationEmission'
 import ventesApi from '../../api/ventesApi'
 import parametresApi from '../../api/parametresApi'
 import uxviewsApi from '../../api/uxviewsApi'
@@ -175,6 +176,15 @@ describe('FactureList — AERR17 : émettre une ligne demande confirmation', () 
 })
 
 describe('FactureList — AERR20 : « Marquer payée sans détail »', () => {
+  it('l’aperçu PDF nomme le document : type et référence', async () => {
+    const user = userEvent.setup()
+    renderList({ factures: [{ ...baseFacture, id: 43, reference: 'FAC-2026-11-0043', fichier_pdf: 'factures/x.pdf' }], permissions: ['encaisser', 'ventes_pdf'] })
+    const row = screen.getByText('FAC-2026-11-0043').closest('tr')
+    await user.click(within(row).getByRole('button', { name: /Actions/ }))
+    await user.click(await screen.findByText('Aperçu du PDF'))
+    expect(await screen.findByRole('dialog', { name: 'Aperçu — Facture FAC-2026-11-0043' })).toBeInTheDocument()
+  })
+
   it('motif vide : boîte ouverte + erreur sous Motif ; refus serveur : motif gardé', async () => {
     // AERR20 (C-AERR-018) — mutant : remettre `setPayeeSecheMotif('')` avant le test ⇒ échec.
     const marquer = vi.spyOn(ventesApi, 'marquerPayeeFacture')
@@ -710,5 +720,17 @@ describe('FactureList — VNT46 : annuler / supprimer / reçu par paiement', () 
     expect(boutons).toHaveLength(1)
     await user.click(boutons[0])
     await waitFor(() => expect(ventesApi.recuPdfPaiement).toHaveBeenCalledWith(31))
+  })
+})
+
+describe('confirmation d’émission', () => {
+  it('annonce un numéro à un brouillon sans numéro', () => {
+    expect(confirmationEmission({ reference: 'BROUILLON-4', total_ttc: '100' }))
+      .toContain('Un numéro légal lui sera attribué.')
+  })
+  it('n’en annonce aucun à une facture qui a déjà le sien', () => {
+    const texte = confirmationEmission({ reference: 'FAC-202610-0004', total_ttc: '100' })
+    expect(texte).not.toContain('sera attribué')
+    expect(texte).toContain('Elle garde son numéro FAC-202610-0004.')
   })
 })

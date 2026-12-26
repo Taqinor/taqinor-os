@@ -84,8 +84,8 @@ export default function DemandesTicketPortailAdmin() {
   )
 
   const columns = [
-    { id: 'client', header: 'Client', width: 100, accessor: (r) => (r.client_id ? `#${r.client_id}` : '—') },
-    { id: 'chantier', header: 'Chantier', width: 100, accessor: (r) => (r.chantier_id ? `#${r.chantier_id}` : '—') },
+    { id: 'client', header: 'Client', width: 160, accessor: (r) => r.client_nom || '—' },
+    { id: 'chantier', header: 'Chantier', width: 200, accessor: (r) => r.chantier_nom || '—' },
     { id: 'sujet', header: 'Sujet', width: 200, accessor: (r) => r.sujet },
     {
       id: 'statut', header: 'Statut', width: 130, sortable: false,
@@ -103,7 +103,7 @@ export default function DemandesTicketPortailAdmin() {
           return (
             <span className="flex items-center gap-2">
               <Link to={`/sav?id=${row.ticket_id}`} className="text-primary underline">
-                Voir le ticket SAV #{row.ticket_id}
+                Voir le ticket SAV{row.ticket_reference ? ` ${row.ticket_reference}` : ''}
               </Link>
               {liaisonModifiable(row) && (
                 <Button variant="ghost" size="sm"

@@ -14,6 +14,8 @@ import { suivreEnvoi } from '../offline/envoisEnCours'
 import { readCache } from '../../offlinesync/readCache'
 import { copieDeTournee, surTourneeTardive } from '../../offlinesync/lectureRapide'
 import { lireAvecCopie, lirePhotos, lirePhotosClient } from './copieTerrain'
+import { useSecuriteDuJour } from './photoSecurite'
+import AvisPhotoSecurite from './AvisPhotoSecurite'
 import { ImageChantier, PreparationPanel, envoyerPhoto } from '../InterventionFieldExecution'
 import { interventionStatusLabel } from '../statuses'
 import { ecritureOuverte } from '../ecritures'
@@ -69,6 +71,27 @@ function Ligne({ fait, vide = 'rien aujourd’hui', children }) {
       <Icone className="size-[18px] shrink-0" role="img" aria-label={fait ? 'fait' : vide} />
       <span>{children}</span>
     </li>
+  )
+}
+
+// La photo EST la preuve ; comme toute photo du chantier, elle attend la sécurité signée.
+function LigneNettoye({ fait, busy, securite, onPhoto }) {
+  const champ = useRef(null)
+  return (
+    <Ligne fait={fait}>
+      {fait ? 'Chantier nettoyé, photo prise' : (<>
+        <span className="ch-fin__nettoye">
+          Chantier nettoyé :{' '}
+          <button type="button" className="ch-fin__photo-nettoye" disabled={busy || securite.ferme}
+            onClick={() => champ.current?.click()}>
+            <Camera className="size-4" aria-hidden="true" /> prendre la photo
+          </button>
+          <input ref={champ} type="file" accept="image/*" capture="environment" hidden
+            aria-label="Photo du chantier nettoyé" onChange={onPhoto} />
+        </span>
+        <AvisPhotoSecurite photo={securite} />
+      </>)}
+    </Ligne>
   )
 }
 
@@ -152,7 +175,7 @@ function PourLeClient({ interventionId, choixGarde, onRetenues }) {
     attendait.current = attend
   }, [attend, relire])
   // Le pied ne parle du client que sur un choix que le serveur connaît.
-  const retenu = !!donnees?.photos.some((p) => p.etat === 'choisie' || p.etat === 'acceptee')
+  const retenu = donnees?.photos.filter((p) => p.etat === 'choisie' || p.etat === 'acceptee').length ?? 0
   useEffect(() => { onRetenues(retenu) }, [retenu, onRetenues])
   // Sa place est tenue pendant la lecture : « Un mot pour demain » ne descend pas sous le doigt.
   if (!donnees && !lu) return <div className="ch-fin__carte ch-fin__client ch-fin__attente" aria-hidden="true" />
@@ -235,7 +258,7 @@ function PourLeClient({ interventionId, choixGarde, onRetenues }) {
       ) : (
         <p className="ch-fin__consigne">
           {photos.length === 0 ? 'Aucune photo prise aujourd’hui : rien à choisir pour le client.'
-            : peutChoisir ? `Choisissez ${max} photos. Le bureau les relit avant de les montrer au client.`
+            : peutChoisir ? `Choisissez ${max} photos. Le bureau les relit avant l’envoi.`
               : 'Photos proposées pour le client. Le bureau les relit avant de les montrer.'}
         </p>)}
       {montrees.length > 0 && (
@@ -326,13 +349,14 @@ function EtatEnvoi({ choixEnFile, motNonParti, finie }) {
   const enVol = flushing || enCours > 0
   // Seul le choix attend : les photos, elles, sont déjà au bureau.
   const choixSeul = choixEnFile != null && pending === 1 && pendingPhotos === 0
-  const enFile = choixSeul ? `Votre choix de ${choixEnFile > 0 ? pluriel(choixEnFile, 'photo') : 'photos'}` : pluriel(n, 'envoi')
+  const envois = pluriel(n, pending === 0 ? 'photo' : 'envoi') // que des photos : elles se disent
+  const enFile = choixSeul ? `Votre choix de ${choixEnFile > 0 ? pluriel(choixEnFile, 'photo') : 'photos'}` : envois
   const duMot = finie ? 'Le mot pour demain n’est pas encore envoyé.'
     : 'Le mot pour demain partira avec « Terminer la journée ».'
   const texte = failed.length > 0 ? `${pluriel(failed.length, 'envoi')} en échec : ${failed.length > 1 ? 'ils restent' : 'il reste'} sur le téléphone.`
     : enVol ? 'Envoi en cours…'
       : n > 0 && !online ? `${enFile} ${n > 1 ? 'partiront' : 'partira'} dès qu'il y a du réseau.`
-        : n > 0 ? `${pluriel(n, 'envoi')} en attente.`
+        : n > 0 ? `${envois} en attente.`
           : motNonParti ? duMot : online ? 'Tout est envoyé.' : 'Hors ligne : rien en attente.'
   // fin-tel — « Tout est envoyé » se lit en couleur neutre/ok, jamais en alerte.
   const etat = failed.length > 0 ? 'echec' : n > 0 || enVol || motNonParti ? 'attente' : 'ok'
@@ -406,6 +430,16 @@ function CarteMot({
   )
 }
 
+/* FID6-10 — la phrase de la maquette sous le bouton or, avec « verra » : rien n'est envoyé au client (D-CHL5-4).
+   « retour demain » : le serveur dit que ce chantier est aussi celui de demain. L'heure d'arrivée du lendemain
+   n'est pas servie : elle n'est pas écrite. */
+function ceQueVerraLeClient(stop, photos, demain) {
+  const { n, total } = stop.jour_chantier ?? {}
+  const revient = stop.installation != null && n < total
+    && [demain?.installation, ...(demain?.installations ?? [])].includes(stop.installation)
+  return `Le client verra : étape, ${photos} photo${photos > 1 ? 's relues' : ' relue'} par le bureau${revient ? ', retour demain' : ''}.`
+}
+
 // Le geste qui clôt la journée ; absent quand le serveur le refusera à ce compte.
 function GesteFin({ stop, enSuspens, fini, busy, onRetour, onStatut }) {
   if (enSuspens) {
@@ -435,7 +469,7 @@ function CompteRenduClient({ stop, onEnvoyer }) {
 const versQui = (apercu) => (apercu?.wa_url ? 'Au client, par WhatsApp. Rien ne part sans vous.'
   : `${sansPoint(apercu?.motif || 'Pas de lien WhatsApp pour ce client')}. Copiez le lien pour le lui transmettre.`)
 
-export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTerminee, onCompleter }) {
+export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTerminee, onCompleter, arretsDuJour, demain }) {
   // Brouillon par arrêt et par jour : Retour ou rechargement ne le perd pas.
   const cleMot = `taqinor.fin-mot.${stop.id}`
   const jourMot = date ?? todayLocalIso()
@@ -460,7 +494,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
   const [refusMot, setRefusMot] = useState(null)
   const [enFile, setEnFile] = useState(false)
   const [apercu, setApercu] = useState(null)
-  const [photosRetenues, setPhotosRetenues] = useState(false)
+  const [photosRetenues, setPhotosRetenues] = useState(0)
   // fix-tel S2 — la journée est terminée (ici ou déjà côté serveur) ; le
   // verrou empêche un second « retour » sur un double appui.
   const [termine, setTermine] = useState(false)
@@ -487,7 +521,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
   // lot 3 (ACHT1517) — « Chantier nettoyé, photo prise » : la photo EST la preuve
   // (créneau `chantier_nettoye`). Clé absente = ligne omise ; faux = la photo se
   // prend ICI, par le geste photo existant (file hors ligne comprise).
-  const photoNettoye = useRef(null)
+  const { securite, alerte } = useSecuriteDuJour(stop, arretsDuJour)
   const [nettoyeIci, setNettoyeIci] = useState(false)
   const nettoyeEnFile = saisies.photos.filter((o) => String(o.meta?.intervention) === String(stop.id)
     && o.meta?.slot === 'chantier_nettoye')
@@ -615,7 +649,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
     const ok = await confirmer({
       title: 'Terminer la journée ?',
       // Un retour noté depuis un autre téléphone ne se remplace pas sans le dire.
-      description: `${retourLe ? `Un retour est déjà noté à ${retourLe} : il sera remplacé. ` : ''}Votre retour au dépôt est noté et votre position n’est plus relevée.${note.trim() ? ' Le mot pour demain part avec ; sans réseau, il partira tout seul.' : ''}`,
+      description: `${alerte}${retourLe ? `Un retour est déjà noté à ${retourLe} : il sera remplacé. ` : ''}Votre retour au dépôt est noté et votre position n’est plus relevée.${note.trim() ? ' Le mot pour demain part avec ; sans réseau, il partira tout seul.' : ''}`,
       confirmLabel: 'Terminer',
       destructive: false,
     })
@@ -712,22 +746,11 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
             <Ligne fait={b.series_total > 0 && stop.series?.total != null}
               vide={b.series_total > 0 ? 'total à renseigner' : 'aucune série relevée'}>
               {stop.series?.total != null
-                ? <>Au total : <strong>{b.series_total ?? A_RENSEIGNER}</strong> {motSeries} sur <strong>{stop.series.total}</strong></>
+                ? <>Au total : <strong>{b.series_total ?? A_RENSEIGNER}</strong> sur <strong>{stop.series.total}</strong>, {motSeries}</>
                 : <><strong>{b.series_total ?? A_RENSEIGNER}</strong> {motSeries} · total <strong>{A_RENSEIGNER}</strong></>}
             </Ligne>
             {b.chantier_nettoye != null && (nettoye || ecritureOuverte(stop, 'ajouter_photo')) && (
-              <Ligne fait={nettoye}>
-                {nettoye ? 'Chantier nettoyé, photo prise' : (
-                  <span className="ch-fin__nettoye">
-                    Chantier nettoyé :{' '}
-                    <button type="button" className="ch-fin__photo-nettoye" disabled={busy}
-                      onClick={() => photoNettoye.current?.click()}>
-                      <Camera className="size-4" aria-hidden="true" /> prendre la photo
-                    </button>
-                    <input ref={photoNettoye} type="file" accept="image/*" capture="environment" hidden
-                      aria-label="Photo du chantier nettoyé" onChange={prendreNettoye} />
-                  </span>)}
-              </Ligne>)}
+              <LigneNettoye fait={nettoye} busy={busy} securite={securite} onPhoto={prendreNettoye} />)}
           </ul>
         </section>
 
@@ -782,11 +805,11 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
               : enAttente ? `Journée terminée${ici?.fin ? ` à ${heure(ici.fin)}` : ''}. Gardé sur le téléphone, envoyé au retour du réseau.`
                 : 'Journée terminée, envoyée.') + (jourIntermediaire ? ' L’intervention reste ouverte.' : '')}
           </p>
-        ) : (retourOuvert || retourLe || photosRetenues) && (
+        ) : (retourOuvert || retourLe || photosRetenues > 0) && (
           /* Une seule phrase sous le bouton or. Rien ne part seul au client. */
           <p className="ch-fin__aide">
             {retourLe ? `Retour au dépôt enregistré à ${retourLe}.`
-              : photosRetenues ? 'Le client verra les photos relues par le bureau.'
+              : photosRetenues > 0 ? ceQueVerraLeClient(stop, photosRetenues, demain)
                 : `Enregistre votre retour au dépôt${motOuvert ? ' et le mot pour demain' : ''}.`}
           </p>)}
         {/* Action SECONDAIRE, une fois la journée terminée (2 gestes : lien + WhatsApp). */}

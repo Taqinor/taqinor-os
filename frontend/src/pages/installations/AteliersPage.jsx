@@ -18,7 +18,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
   DialogFooter, Label, toast,
 } from '../../ui'
-import { formatDate } from '../../lib/format'
+import { formatDate, formatNumber } from '../../lib/format'
 // VX132 — anti-scintillement propagé : Spinner + Skeleton s'affichaient
 // SIMULTANÉMENT (voir InstallationsPage.jsx, déjà migrée).
 import { useDelayedLoading } from '../../hooks/useDelayedLoading'
@@ -416,12 +416,12 @@ function AssemblageDetail({ ordre, canWrite, onClose, onChanged }) {
                     <span>{l.produit_nom ?? l.designation ?? '—'}</span>
                     <span className="flex items-center gap-2">
                       <span className="tabular-nums text-muted-foreground">
-                        ×{l.quantite ?? l.quantite_requise ?? '—'}
+                        ×{formatNumber(l.requis ?? l.quantite)}
                       </span>
-                      {l.etat && (
+                      {l.statut && (
                         <StatusPill
-                          tone={DISPO_TONE[l.etat] ?? 'neutral'}
-                          label={DISPO_LABEL[l.etat] ?? l.etat}
+                          tone={DISPO_TONE[l.statut] ?? 'neutral'}
+                          label={DISPO_LABEL[l.statut] ?? l.statut}
                         />
                       )}
                     </span>
@@ -549,7 +549,7 @@ function AssemblageDetail({ ordre, canWrite, onClose, onChanged }) {
                         className="flex items-center justify-between gap-2">
                       <span className="truncate">{c.designation ?? c.sku ?? '—'}</span>
                       <span className="tabular-nums text-muted-foreground">
-                        ×{c.quantite ?? '—'}
+                        ×{formatNumber(c.quantite)}
                       </span>
                     </li>
                   ))}

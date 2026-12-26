@@ -28,11 +28,16 @@ class VisiteTerrainSerializer(SansMontantMixin, IdInconnu404Mixin, CompanyScoped
 
     champs_ajoutables = ('notes', 'retour_terrain')
 
+    # D-CHL5-74 — création seulement : la personne confirme qu'elle remplace la
+    # visite déjà posée (sans lui : 409 ``visite_existante``).
+    replanifier = serializers.BooleanField(required=False, write_only=True)
+
     class Meta:
         model = VisiteTerrain
         fields = [
             'id', 'lead', 'commercial', 'statut', 'date_prevue',
             'heure_debut', 'duree_minutes', 'date_realisee', 'notes', 'retour_terrain',
+            'replanifier',
         ]
         read_only_fields = [
             'id', 'statut', 'date_realisee',
@@ -54,6 +59,8 @@ class VisiteTerrainSerializer(SansMontantMixin, IdInconnu404Mixin, CompanyScoped
         # schéma (qui ne déclare que ``notes``) répondait « lead obligatoire ».
         if self.instance is not None and 'lead' in self.fields:
             self.fields['lead'].required = False
+        if self.instance is not None:
+            self.fields.pop('replanifier', None)
 
     def validate_lead(self, value):
         """Le lead doit appartenir à la société de l'appelant (multi-tenant)."""

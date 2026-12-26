@@ -131,8 +131,23 @@ class LectureEtDocumentTests(SimpleTestCase):
         acces = T.pour_document('Accès par le portail, 200 DH au gardien', BUREAU)
         self.assertIn('Accès par le portail', acces)
         self.assertNotIn('200', acces)
+        # ACHT1959 — une phrase entière, sans deux-points ni conjonction orphelins.
+        self.assertEqual(T.pour_document('900 DH retenus : goulotte à refermer', TECH), 'Goulotte à refermer')
+        self.assertEqual(T.pour_document('Retenue de 900 DH tant que la goulotte est ouverte', TECH),
+                         'La goulotte est ouverte')
         self.assertEqual(T.pour_document(f'Onduleur à refixer, retenue de {T.MENTION}', TECH), 'Onduleur à refixer')
         self.assertEqual(T.pour_document('Code portail 4582, sonner à 9 h', TECH), 'Code portail 4582, sonner à 9 h')
+
+    def test_designation_saisie_seul_le_montant_part(self):
+        """D-CHL5-56 — quantité, référence, puissance et date restent ; un
+        article du catalogue sort mot pour mot ; vide : l'appelant met le nom."""
+        for texte in ('Câble 6 mm² x 25 m', '12 panneaux 550 Wc',
+                      'Onduleur 5 kW réf. JKM-550 posé le 12/03/2026'):
+            self.assertEqual(T.designation_pour_document(texte, 'Goulotte'), texte)
+        self.assertEqual(T.designation_pour_document('Location nacelle 900 DH', 'Goulotte'),
+                         'Location nacelle')
+        self.assertEqual(T.designation_pour_document('Retenue de 900 DH', 'Goulotte'), '')
+        self.assertEqual(T.designation_pour_document('Coffret DH 63', 'Coffret DH 63'), 'Coffret DH 63')
 
     def test_client_du_portail_et_lecture_publique_lisent_tout(self):
         self.assertFalse(T.masque(_compte(portee='client')))

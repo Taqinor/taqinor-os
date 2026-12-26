@@ -5,6 +5,7 @@ Une clé d'argent est RETIRÉE de la réponse (jamais mise à ``null`` : un écr
 croirait le réglage vide) et, à l'écriture, ignorée puis dite dans
 ``champs_ignores``."""
 from core import audit_registry
+from core.passe_outre import est_directeur
 from core.texte_libre import noter_ignore, voit_montants_vente
 
 #: ACHT1920 — ce que gagnent les commerciaux et les parrains : à
@@ -15,6 +16,9 @@ CHAMPS_COMMISSION = frozenset({'commission_mode', 'commission_valeur', 'referral
 #: D-CHL5-67 (fondateur, 25/12/2026) — le Commercial garde la remise maximale
 #: et le seuil d'accord ; le prix cible va à l'administrateur seul aussi.
 CHAMPS_ADMINISTRATEUR = CHAMPS_COMMISSION | {'prix_cible_kwc_defaut'}
+
+#: Ce que le journal montre à la place de l'ancienne et de la nouvelle valeur.
+VALEUR_RESERVEE = 'valeur réservée au Directeur'
 
 #: Champs de ``CompanyProfile`` qui disent un prix, une remise, un seuil
 #: d'approbation, une commission, une récompense ou une condition de
@@ -42,6 +46,13 @@ def montants_visibles(requete=None):
     if requete is None:
         return True
     return voit_montants_vente(getattr(requete, 'user', None))
+
+
+def valeur_de_journal_reservee(champ, user):
+    """JOURNAL — le changement de ``champ`` se lit, mais ses valeurs sont-elles
+    fermées à ``user`` ? Commission, parrainage et prix cible vont au Directeur
+    seul ; un lecteur inconnu (``None``) n'est pas Directeur."""
+    return champ in CHAMPS_ADMINISTRATEUR and not est_directeur(user)
 
 
 def cles_reservees(requete=None, cles=CHAMPS_ARGENT):

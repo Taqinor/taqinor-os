@@ -25,6 +25,7 @@ from django.db.models import Exists, OuterRef, Q
 from core.scoping import portee_memorisee, visible_user_ids
 
 from . import selectors, weather
+from .conflits_chantier import conflits_partages
 from .date_de_pose import equipe_de_pose, est_estampillee, poses_retenues
 from .ecritures_ouvertes import _vue_de_la_route
 from .entete_chantier import equipes_des_chantiers
@@ -214,7 +215,8 @@ def _meteo(interventions, datees, user):
     """Clé ``meteo`` du planning : ``null`` tant qu'aucune prévision n'est
     connue pour la semaine (jamais « pas de risque » par défaut), et ``null``
     pour qui n'est pas du bureau. ``par_ville`` : les chantiers sans position
-    dont la prévision LUE est celle de leur ville, jour par jour."""
+    dont la prévision LUE est celle de leur ville, jour par jour. ``ciels``
+    (ACHT1940) : ciel et température de chaque jour lu, lieu par lieu."""
     if not voit_la_meteo_a_risque(user):
         return None
     lus = []
@@ -226,7 +228,9 @@ def _meteo(interventions, datees, user):
                          'intervention_id': r['intervention_id'], 'client': r['client'],
                          'ville': r['ville'], 'source': r['source'],
                          'nature': r['nature'], 'causes': r['causes'],
+                         'temperature_c': weather.ciel_du_jour(r['prevision'])[1],
                          'texte': r['texte']} for r in risques],
+            'ciels': weather.ciels_par_jour(lus),
             'par_ville': [{'date': jour.isoformat(), 'installation_id': pk} for jour, pk in sorted(
                 {(t['jour'], t['installation_id']) for t in lus if t['source'] == 'ville'})]}
 
@@ -234,6 +238,11 @@ def _meteo(interventions, datees, user):
 def _client(inst):
     c = inst.client
     return f'{c.prenom or ""} {c.nom}'.strip() if inst.client_id else None
+
+
+def _ville_reconnue(inst):
+    """D-CHL5-40 — la ville seule suffit-elle à lire la météo de ce chantier ?"""
+    return weather.point_meteo(None, None, inst.site_ville)['source'] == 'ville'
 
 
 def _kwc(inst):
@@ -463,8 +472,23 @@ def _carte_sans_intervention(inst, complement):
             'type_libelle': Intervention.Type.POSE.label,
             'puissance_kwc': _kwc(inst), 'statut': 'confirmee',
             'jour_rang': None, 'jour_total': None, 'conflit': False,
-            'latitude': latitude, 'longitude': longitude,
+            'latitude': latitude, 'longitude': longitude, 'ville_reconnue': _ville_reconnue(inst),
             **_cles_du_chantier(complement, True)}
+
+
+def _raisons_du_materiel(chantiers, preparations):
+    """``{pk: raison}`` des chantiers qui attendent leur matériel : « commandé,
+    en route » (tout est commandé), « commandé en partie », ou « pas encore
+    commandé » (aucun bon parti ; un brouillon ne compte pas). Une requête."""
+    from apps.achats.selectors import chantiers_deja_commandes
+    a_commander = [c for c in chantiers
+                   if preparations[c.pk].get('etat_materiel') == 'a_commander']
+    partis = chantiers_deja_commandes(
+        {c.company_id for c in a_commander}, [c.pk for c in a_commander]) if a_commander else set()
+    raisons = {c.pk: 'commandé en partie' if c.pk in partis else 'pas encore commandé'
+               for c in a_commander}
+    return {**raisons, **{c.pk: 'commandé, en route' for c in chantiers
+                          if preparations[c.pk].get('etat_materiel') == 'en_route'}}
 
 
 def _a_placer(installations, user):
@@ -488,6 +512,7 @@ def _a_placer(installations, user):
               .order_by('date_creation', 'pk')[:MAX_A_PLACER])
     lignes = list(lignes)
     preparations = preparations_chantiers(lignes, user)
+    raisons = _raisons_du_materiel(lignes, preparations)
     res = []
     for inst in lignes:
         manques = manques_avant_pose(preparations[inst.pk])
@@ -497,7 +522,7 @@ def _a_placer(installations, user):
                     'puissance_kwc': _kwc(inst), 'prete': prete,
                     'prete_libelle': 'Prête, date de pose à fixer' if prete else None,
                     'avertissement_dossier': preparations[inst.pk].get('avertissement_dossier'),
-                    'manques': manques})
+                    'manques': manques, 'raison_materiel': raisons.get(inst.pk)})
     return res
 
 
@@ -606,7 +631,7 @@ def _carte(iv, jours_pose, en_conflit, complement):
             'puissance_kwc': _kwc(inst), 'statut': 'confirmee',
             'jour_rang': jour.get('n'), 'jour_total': jour.get('total'),
             'conflit': iv.id in en_conflit,
-            'latitude': latitude, 'longitude': longitude,
+            'latitude': latitude, 'longitude': longitude, 'ville_reconnue': _ville_reconnue(inst),
             **_cles_du_chantier(complement, iv.type_intervention == Intervention.Type.POSE)}
 
 
@@ -692,6 +717,11 @@ def planning_semaine(company, installations, user, debut):
             'genre': 'personne', 'personnes': qui,
             'cartes': [iv.id for iv in cartes],
             'remede': _remede(company, cartes, jour, pris)})
+    if portee is not None and ivs:   # D2 — compte borné : la source de la fiche
+        partages = conflits_partages(
+            getattr(company, 'pk', None), debut, {iv.id for iv in ivs}, conflits)
+        en_conflit.update(pk for c in partages for pk in c['cartes'])
+        conflits += partages
     conflits.sort(key=lambda c: c['date'])   # tri stable : l'équipe avant la personne
     # Identité stable, la même que sur « Aujourd'hui » : une seule fonction.
     from .synthese_chantiers import conflit_id, nombre_prets_a_poser

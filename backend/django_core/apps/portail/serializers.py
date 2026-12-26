@@ -11,6 +11,7 @@ serveur et ``lien_ged`` sert la relecture AUTHENTIFIÉE de la dernière version
 (jamais une URL de média statique). La GED reste dans le produit (décision
 fondateur du 21/09/2026, SOLMVP16b).
 """
+from django.core.exceptions import ObjectDoesNotExist
 from drf_spectacular.utils import extend_schema_field, extend_schema_serializer
 from rest_framework import serializers
 from rest_framework.exceptions import NotFound
@@ -101,6 +102,33 @@ def _resoudre_chantier(company, chantier_id):
     return installation_scoped(company, chantier_id)
 
 
+# ── Noms servis à l'équipe ─────────────────────────────────────────────────
+
+@extend_schema_field(serializers.CharField(allow_null=True))
+class NomLie(serializers.Field):
+    """Nom lisible de la fiche liée ``relation`` : « prénom nom » d'une
+    personne, référence d'un document ou d'un chantier (avec son client).
+    ``null`` sans fiche liée, ou si elle n'existe plus."""
+
+    def __init__(self, relation, **kwargs):
+        self.relation = relation
+        super().__init__(read_only=True, source='*', **kwargs)
+
+    def to_representation(self, obj):
+        from apps.installations.nom_client import libelle_chantier, nom_affiche_client
+        try:
+            lie = getattr(obj, self.relation)
+            if lie is None:
+                return None
+            if self.relation in ('client', 'lead'):
+                return nom_affiche_client(lie.prenom, lie.nom) or None
+            if self.relation == 'chantier':
+                return libelle_chantier(lie)
+        except ObjectDoesNotExist:  # liens sans contrainte en base
+            return None
+        return lie.reference or None
+
+
 # ── FG228 — Comptes portail client ─────────────────────────────────────────
 
 class ComptePortailClientSerializer(SameCompanyFKSerializerMixin,
@@ -121,10 +149,12 @@ class ComptePortailClientSerializer(SameCompanyFKSerializerMixin,
     # et tracée ``lien-acces``, et ``regenerer-jeton`` invalide l'ancien.
     token_apercu = serializers.SerializerMethodField()
 
+    client_nom = NomLie('client')
+
     class Meta:
         model = ComptePortailClient
         fields = [
-            'id', 'client', 'email', 'token_apercu', 'actif',
+            'id', 'client', 'client_nom', 'email', 'token_apercu', 'actif',
             'derniere_connexion', 'date_creation',
         ]
         read_only_fields = [
@@ -157,10 +187,12 @@ class AcceptationDevisPortailSerializer(serializers.ModelSerializer):
     # Django (``obj.devis_id``, ``.filter(devis_id=…)``, ``.create(devis_id=…)``).
     devis_id = serializers.IntegerField(min_value=0)
 
+    devis_reference = NomLie('devis')
+
     class Meta:
         model = AcceptationDevisPortail
         fields = [
-            'id', 'devis_id', 'option_choisie', 'nom_signataire',
+            'id', 'devis_id', 'devis_reference', 'option_choisie', 'nom_signataire',
             'signature_ip', 'accepte', 'signe_le', 'date_creation',
         ]
         read_only_fields = [
@@ -177,10 +209,12 @@ class PaiementFacturePortailSerializer(serializers.ModelSerializer):
     # WIR95 — voir ``AcceptationDevisPortailSerializer.devis_id`` ci-dessus.
     facture_id = serializers.IntegerField(min_value=0)
 
+    facture_reference = NomLie('facture')
+
     class Meta:
         model = PaiementFacturePortail
         fields = [
-            'id', 'facture_id', 'montant', 'methode', 'statut', 'reference',
+            'id', 'facture_id', 'facture_reference', 'montant', 'methode', 'statut', 'reference',
             'paye_le', 'date_creation',
         ]
         read_only_fields = [
@@ -228,10 +262,13 @@ class DocumentClientPortailSerializer(AttachmentSerializerMixin,
     fichier_present = serializers.SerializerMethodField()
     lien_ged = serializers.SerializerMethodField()
 
+    client_nom = NomLie('client')
+    lead_nom = NomLie('lead')
+
     class Meta:
         model = DocumentClientPortail
         fields = [
-            'id', 'client_id', 'lead_id', 'type_document', 'libelle',
+            'id', 'client_id', 'lead_id', 'client_nom', 'lead_nom', 'type_document', 'libelle',
             'fichier', 'fichier_present', 'lien_ged', 'document_ged',
             'traite', 'date_depot',
         ]
@@ -307,10 +344,12 @@ class JalonChantierPortailSerializer(serializers.ModelSerializer):
     # date et ``atteint`` le peuvent (correction tracée au Journal).
     chantier_id = serializers.IntegerField(min_value=0, read_only=True)
 
+    chantier_nom = NomLie('chantier')
+
     class Meta:
         model = JalonChantierPortail
         fields = [
-            'id', 'chantier_id', 'libelle', 'ordre', 'atteint', 'date_jalon',
+            'id', 'chantier_id', 'chantier_nom', 'libelle', 'ordre', 'atteint', 'date_jalon',
             'cle_phase', 'date_creation',
         ]
         read_only_fields = ['ordre', 'cle_phase', 'date_creation']
@@ -327,10 +366,15 @@ class DemandeTicketPortailSerializer(serializers.ModelSerializer):
     ticket_id = serializers.IntegerField(
         min_value=0, required=False, allow_null=True, read_only=True)
 
+    client_nom = NomLie('client')
+    chantier_nom = NomLie('chantier')
+    ticket_reference = NomLie('ticket')
+
     class Meta:
         model = DemandeTicketPortail
         fields = [
-            'id', 'client_id', 'chantier_id', 'sujet', 'description',
+            'id', 'client_id', 'chantier_id', 'client_nom', 'chantier_nom',
+            'ticket_reference', 'sujet', 'description',
             'statut', 'ticket_id', 'date_creation',
         ]
         read_only_fields = ['statut', 'date_creation']

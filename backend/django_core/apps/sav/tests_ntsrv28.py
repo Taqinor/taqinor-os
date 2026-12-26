@@ -147,6 +147,29 @@ class NTSRV28FicheTicketPdfTest(TestCase):
             self.assertEqual('900 DH' in entier, chemin == 'fiche-pdf', chemin)
             self.assertEqual('4 500' in entier, chemin == 'fiche-pdf', chemin)
 
+    def test_libelles_et_pieces_sans_montant_pour_le_technicien(self, _dl):
+        from apps.roles.models import Role
+        from apps.sav.models import TicketWorksheet, WorksheetMaintenanceModele
+        tech = User.objects.create_user(
+            username='ntsrv28_tech2', password='x', company=self.company,
+            role=Role.objects.create(company=self.company, nom='Technicien',
+                                     permissions=['sav_voir']))
+        Ticket.objects.filter(pk=self.ticket.pk).update(technicien_responsable=tech)
+        CauseDefaillance.objects.filter(pk=self.cause.pk).update(nom='Panne (750 DH)')
+        RemedeDefaillance.objects.filter(pk=self.remede.pk).update(nom='Pièce à 760 DH')
+        Produit.objects.filter(pk=self.produit.pk).update(nom='Fusible, retenue 770 DH')
+        modele = WorksheetMaintenanceModele.objects.create(
+            company=self.company, nom='Visite (780 DH)',
+            champs=[{'cle': 'a', 'libelle': 'Serrage (790 DH)', 'type': 'texte'}])
+        TicketWorksheet.objects.create(
+            company=self.company, ticket=self.ticket, modele=modele, valeurs={'a': 'ok'})
+        fiche = self._html_par_la_route('fiche-pdf', tech)
+        for montant in ('750 DH', '760 DH', '770 DH', '780 DH', '790 DH'):
+            self.assertNotIn(montant, fiche)
+        rapport = self._html_par_la_route('rapport-pdf', tech)
+        for montant in ('780 DH', '790 DH'):
+            self.assertNotIn(montant, rapport)
+
     def _html(self):
         """Rend la fiche en interceptant la conversion PDF → HTML brut."""
         with patch('apps.sav.pdf._html_to_pdf') as mock_pdf:

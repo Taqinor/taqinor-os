@@ -73,7 +73,8 @@ def _is_ramadan_iftar_window(dt_utc) -> bool:
         return False
 
 
-def book_appointment(*, lead, scheduled_at, notes=None, user=None):
+def book_appointment(*, lead, scheduled_at, notes=None, user=None,
+                     avertir_existante=False):
     """QJ20 — Planifie un rendez-vous (visite commerciale/technique) sur un lead.
 
     Crée un ``crm.Appointment`` lié au lead et à sa société (forcé côté serveur —
@@ -83,6 +84,8 @@ def book_appointment(*, lead, scheduled_at, notes=None, user=None):
     ``scheduled_at`` doit être un datetime timezone-aware (UTC recommandé).
     ``notes`` est optionnel.
     ``user`` est l'utilisateur actif (peut être None pour les appels beat).
+    ``avertir_existante`` (D-CHL5-74, l'équipe seulement) : une visite à venir
+    lève un 409 avant toute écriture ; la réservation du client garde le défaut.
     """
     from .models import Appointment
 
@@ -108,7 +111,8 @@ def book_appointment(*, lead, scheduled_at, notes=None, user=None):
     visite, erreurs = planifier_visite(
         lead, user, local.date(), notes=notes or '', replanifier=True,
         assigne_par_defaut=None if refus_assigne else assigne,
-        heure_debut=local.time().replace(second=0, microsecond=0))
+        heure_debut=local.time().replace(second=0, microsecond=0),
+        avertir_existante=avertir_existante)
     appointment = (None if erreurs
                    else _rdv_actif_du_jour(lead.pk, local.date()))
     if appointment is None:
