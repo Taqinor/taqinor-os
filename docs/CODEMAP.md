@@ -1,7 +1,7 @@
 # CODEMAP — TAQINOR OS
 
 Generated from commit `dev-qah1-20260928` on 2026-09-28, regenerated from source by SOLMVP51 for the **MVP solaire** perimeter (Groupe SOLMVP: 47 backend apps left the code as migration shells, 36 frontend feature folders moved to `frontend/parked/`).
-Structure fingerprint: 55f4eb22d2ab5dd96f44bc9698f5fbfa1d0f1de8e3361ccf90f41fab0f4480d6
+Structure fingerprint: 52172301b8275640b74ec553ca7b5b6f42269d2cf7127d28ae673c4e999e8210
 Plan fingerprint: 7d827af704344a044c43baf8cfefe07ef22a81ca4cf56f3a5a1436a4aadfa15a
 
 
@@ -399,7 +399,7 @@ Model counts are the real class count across `models*.py`/`models/`.
   - **ventes** : `apps/ventes/domain/etude_ci_module.py` (`module_ci_retenu` : module de l'étude C&I, extrait d'`etude_ci`, défaut d'abord s'il est accepté).
   - **ventes** : `apps/ventes/domain/apercu_resynchro.py` (`apercu_de_resynchronisation`, `jeton_de_resynchronisation`, `ecarts_de_lignes` : resynchro jouée puis annulée).
   - **ventes** : `apps/ventes/quote_engine/rib_devis_final.py` (ligne RIB sous l'échéancier commercial / industriel / agricole, nouveaux rendus seulement).
-  - **frontend stock — coque L5 (26/12/2026)** : `features/stock/coque/CoqueStock.jsx` (bandeau, rail, onglets du téléphone, recherche), menu en données dans `features/stock/vues.js` (cinq vues, « Plus »), dessins `features/stock/dessin/`, styles `styles/stock/72…` ; banc de capture `docs/audits/l5-stock/banc/capturer.mjs`.
+  - **frontend stock — coque L5 (26/12/2026)** : `features/stock/coque/CoqueStock.jsx` (bandeau, rail, onglets du téléphone, recherche), menu en données dans `features/stock/vues.js` (cinq vues, « Plus »), dessins `features/stock/dessin/`, styles `styles/stock/72…` ; écrans `features/stock/ecrans/` (une adresse, deux dessins : `adresses/`), lectures, mots et file des gestes sans réseau dans `features/stock/commun/` ; banc de capture `docs/audits/l5-stock/banc/capturer.mjs`.
   - **frontend stock** : `frontend/src/pages/stock/PanneauParDefaut.jsx` (pastille « Panneau par défaut » et geste Définir / Retirer sur la fiche d'un panneau).
   - **frontend stock** : `frontend/src/features/stock/panneauParDefaut.js` (lecture du résumé, `DROIT_PANNEAU_PAR_DEFAUT`).
   - **frontend ventes** : `frontend/src/features/ventes/quote/panneauDefautEcran.js` (le générateur démarre un devis NEUF sur le panneau par défaut).
