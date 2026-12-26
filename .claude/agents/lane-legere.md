@@ -33,7 +33,7 @@ You are ONE lane of a TAQINOR OS run (Django backend `backend/django_core`, Reac
 - Chain your checks in one command (`flake8 … ; python -m py_compile … ; npx eslint …`) and send long output to a file, then read only the failing lines or the tail.
 - A long command runs in the background. Never WAIT more than 270 seconds in one step (`timeout 240 bash -c 'until …; do sleep 5; done'`, then look and wait again): your cache lasts 5 minutes, and a longer wait makes the whole context be written again. A hook refuses longer waits.
 - Local checks are only: `flake8` + `py_compile` on your Python files, `eslint` on your frontend files, and THE test you are fixing. No Docker, no neighbour suite, no frontend build. CI does the rest.
-- Run ONLY the test you are fixing, then commit, push, report, stop. `scripts/controle_branche.py` judges the branch on the desk; never wait for its result.
+- Run ONLY the test you are fixing, then commit, push, report, stop. The CI judges the branch; never launch or wait for `scripts/controle_branche.py`.
 - After each task: commit. If you have finished about five tasks, or your context has grown long, stop at a commit and list what is left: a fresh agent continues from your commits at a fraction of the cost.
 
 ## Before you report

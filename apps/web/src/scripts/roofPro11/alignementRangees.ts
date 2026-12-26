@@ -25,6 +25,7 @@ import { modeExpertActif } from './orientationOmbre';
 import { rangeesDeModules } from './numerotation';
 import { type Ctx } from './context';
 import { avecAutresPans } from './poseCommune'; // P102-01
+import { accordS, motModules } from './affichageErp';
 
 export type ModeAlignement = 'gauche' | 'centre' | 'droite' | 'justifie';
 export const MODES_ALIGNEMENT: readonly { id: ModeAlignement; label: string }[] = [
@@ -559,7 +560,7 @@ export function monterAlignementRangees(d: DepsAlignement): void {
     if (etat) etat.courant = courant;
     else memoire.set(panActif(), { courant, origine: null });
     panAffiche = panActif();
-    note.textContent = `Pose relue — ${poses.length} modules affichés.`;
+    note.textContent = `Pose relue — ${poses.length} ${motModules(poses.length)} affiché${accordS(poses.length)}.`;
   });
   select.addEventListener('change', (e) => {
     const mode = (e.target as HTMLSelectElement).value as ModeAlignement;
@@ -616,8 +617,8 @@ export function monterAlignementRangees(d: DepsAlignement): void {
     note.textContent = !ok
       ? 'Alignement refusé : rien n’a bougé.'
       : mode === 'gauche'
-        ? `Pavage d’origine reposé — ${poses.length} modules, compte inchangé. Ctrl+Z restaure l’alignement précédent.`
-        : `Rangées alignées (${libelle}) — ${poses.length} modules, compte inchangé.${refus ? ` ${refus}.` : ''} Ctrl+Z restaure.`;
+        ? `Pavage d’origine reposé — ${poses.length} ${motModules(poses.length)}, compte inchangé. Ctrl+Z restaure l’alignement précédent.`
+        : `Rangées alignées (${libelle}) — ${poses.length} ${motModules(poses.length)}, compte inchangé.${refus ? ` ${refus}.` : ''} Ctrl+Z restaure.`;
     // D9 (R68) — `poser` passe par la relecture d'un dossier (« Placement libre du dossier rechargé —
     // N panneaux reposés à l'identique ») : la note de la disposition dit à la place le geste fait,
     // et le passage en placement libre quand la pose était en grille.

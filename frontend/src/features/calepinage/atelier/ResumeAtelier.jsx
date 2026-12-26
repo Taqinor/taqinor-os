@@ -56,7 +56,7 @@ export default function ResumeAtelier({ lireLayout, calepinageId, rechargerLe })
   return (
     <p className="text-sm text-muted-foreground" data-testid="cal-resume-atelier">
       <span data-testid="cal-resume-panneaux">
-        {vivant.panneaux === null ? '—' : `${formatNumber(vivant.panneaux, { decimals: 0 })} panneaux`}
+        {vivant.panneaux === null ? '—' : `${formatNumber(vivant.panneaux, { decimals: 0 })} ${vivant.panneaux === 1 ? 'panneau' : 'panneaux'}`}
       </span>
       {' · '}
       <span data-testid="cal-resume-kwc">

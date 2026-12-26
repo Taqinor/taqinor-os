@@ -318,7 +318,7 @@ export default function Projet({ calepinageId: idPropose } = {}) {
         {resultat && (
           <p role="status" className="mt-3 text-sm text-foreground" data-testid="cal-projet-resultat">
             Projet importé : calepinage n° {resultat.calepinage}
-            {resultat.modules != null ? ` — ${resultat.modules} modules` : ''}.
+            {resultat.modules != null ? ` — ${resultat.modules} ${resultat.modules === 1 ? 'module' : 'modules'}` : ''}.
             {resultat.calepinage != null && (
               <>
                 {' '}

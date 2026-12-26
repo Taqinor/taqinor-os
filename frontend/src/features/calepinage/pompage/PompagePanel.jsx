@@ -521,7 +521,7 @@ function VerdictChaines({ chaines }) {
   return (
     <div className={`mt-2 text-sm ${couleur}`} data-testid="cal-pompage-chaines">
       <p>
-        {`${valeur(chaines.serie)} modules en série : Voc à froid ${valeur(chaines.voc_froid_v, ' V')}, `}
+        {`${valeur(chaines.serie)} ${Number(chaines.serie) === 1 ? 'module' : 'modules'} en série : Voc à froid ${valeur(chaines.voc_froid_v, ' V')}, `}
         {fenetre ? `le variateur accepte ${fenetre.longueur_min} à ${fenetre.longueur_max} modules`
           : 'fenêtre du variateur inconnue'}
         {` : ${etat}`}
