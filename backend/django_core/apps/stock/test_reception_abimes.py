@@ -22,8 +22,8 @@ from rest_framework_simplejwt.tokens import AccessToken
 from apps.roles.models import Role
 from apps.stock import abimes_reception, services, trop_recu
 from apps.stock.models import (
-    AbimeReception, BonCommandeFournisseur, FactureFournisseur, Fournisseur,
-    MouvementStock, PointAVerifier, Produit, ReceptionFournisseur, ResteAbandonne,
+    AbimeReception, BonCommandeFournisseur, DetailReception, FactureFournisseur,
+    Fournisseur, MouvementStock, PointAVerifier, Produit, ReceptionFournisseur, ResteAbandonne,
 )
 from apps.stock.selectors import bcf_sources_en_commande_map
 from apps.stock.trop_recu import trancher
@@ -286,6 +286,22 @@ class ReceptionAbimesTests(_Gestes, TestCase):
         clos = AbimeReception.objects.get(pk=abime)
         self.assertIsNotNone(clos.regle_le)
         self.assertEqual(clos.regle_par, self.user)
+
+    def test_une_photo_ne_change_pas_modifiee_le(self):
+        """Ancien brouillon sans détail, puis brouillon normal : la photo
+        jointe n'empêche pas de corriger ce qu'on avait lu avant."""
+        bc, ligne, _produit = self._bcf()
+        for ancien in (True, False):
+            rid = self._brouillon(bc, ligne, 3).data['id']
+            if ancien:
+                DetailReception.objects.filter(reception_id=rid).delete()
+            lu = self._lire(rid)['modifiee_le']
+            self.assertEqual(self._photo(rid).status_code, 201)
+            self.assertEqual(self._lire(rid)['modifiee_le'], lu)
+            corrige = self._corriger(rid, {
+                'modifiee_le_lu': lu,
+                'lignes': [{'ligne_commande': ligne.pk, 'quantite': 4}]})
+            self.assertEqual(corrige.status_code, 200, corrige.content)
 
     def test_brouillon_memes_cles_puis_confirmation(self):
         bc, ligne, produit = self._bcf(quantite=10)

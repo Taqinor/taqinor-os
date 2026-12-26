@@ -17,7 +17,7 @@ from core.idempotency import IdempotentCreateMixin
 from core.viewsets import CompanyScopedModelViewSet
 
 from ..abimes_reception import (
-    AbimeSerializer, PhotoSerializer, ReclamationSerializer, photo, poser_detail,
+    AbimeSerializer, PhotoSerializer, ReclamationSerializer, photo,
     presenter, presenter_reclamations, regler,
 )
 from ..corps_achats import valider_corps
@@ -70,8 +70,9 @@ class PhotosReceptionActionsMixin:
                 AbimeReception, pk=saisie['abime'], company=company,
                 ligne_reception__reception=reception)
         else:
-            cible = DetailReception.objects.filter(
-                company=company, reception=reception).first() or poser_detail(reception)
+            # Une photo ne change pas la saisie : `modifiee_le` reste tel quel.
+            cible, _cree = DetailReception.objects.get_or_create(
+                reception=reception, defaults={'company': company})
         meta, erreur = store_attachment(saisie['photo'], company=company)
         if erreur is None and not meta['mime'].startswith('image/'):
             delete_attachment(meta['file_key'])
