@@ -261,3 +261,35 @@ Non vérifié : le PDF réellement imprimé, un navigateur réel.
   grossit pas » (ce sont des données de référence, pas du code).
 
 À faire avant de le prendre : fusionner `main` du jour, rejouer, et lever le doute sur les 2 rouges.
+
+### `lot69/cloud-restes-90-sur-main` @ `5a24b87b1d` : les deux corrections demandées par le vérificateur sont faites ; la nouvelle tête n'est pas contre-vérifiée
+
+Le vérificateur Opus avait refusé `987db4eb59` pour deux raisons, et avait lui-même essayé les deux corrections. La lane
+les a appliquées telles quelles ; il manque une relecture indépendante de la tête finale.
+
+- **Régression en édition levée** (`1d3f549600`, `generator/gestesTailleFactures.js::rouvrirTaille` : `!editId &&`) :
+  devis existant de 8 panneaux, facture réelle ou 12 mois tapés puis effacés, « Auto-remplir » : 8 / 50 800 comme
+  `main` (l'ancienne tête enregistrait 10 / 54 300). Test rouge (10 et 6 reçus au lieu de 8) puis vert ; mutation : rouge.
+- `dfbd022d64` : test ajouté pour `perimee` (édition, étude hors délai, « Auto-remplir ») ; rougit si `perimee = false`.
+- `5a24b87b1d` : fusion de `main` `c53c5a64fc` ; seul conflit : le bloc `roi` de `useApercuEtude.js` (bloc de la branche
+  + `surPoseDuLead` de `main`). Contre `8b8099a442` : `git merge-tree` sans conflit.
+
+| Geste (panneaux / TTC après « Auto-remplir ») | Attendu | `main` | Tête |
+|---|---|---|---|
+| Création : 12 mois, hiver 2 000 | 6 | 10 / 73 500 | 6 / 66 500 |
+| Création : idem, hiver 4 000 | 8 | 10 / 73 500 | 8 / 70 000 |
+| Création : hiver effacé | 6 | 10 / 73 500 | 6 / 66 500 |
+| Édition : facture réelle, 12 mois ou 1 chiffre, effacés | 8 | 8 / 50 800 | 8 / 50 800 |
+| Édition, devis déjà envoyé (5 cas) | 8 | 8 / 50 800 | 8 / 50 800 |
+
+- Tests annoncés : générateur 606 passés ; `DevisGeneratorPaybackMoteur` 24 / 24 ; `node --test` 4 773 passés, 0 échec ;
+  eslint, build, placement, forme : OK ; `DevisGenerator.jsx` 2 264 → 2 250.
+- Un changement à connaître : « le client change, le moteur ne répond pas » : `main` crée un devis à 10 / 73 500, la tête
+  refuse de composer (message « Pas à jour… Réessayer »).
+
+**Hérité de `main`, non corrigé, identique des deux côtés (à trancher, voir §4)** : en édition, hiver tapé puis effacé :
+10 / 54 300 pour un conseil de 6 ; hiver « remis » ou « vidé » : 6 / 47 300 au lieu de 8 ; « 12 mois remis » : 8
+enregistrés mais conseil affiché 3 ; changement de client sans lead : 10 pour un conseil de 3.
+
+Non vérifié : la CI, le serveur Django, un navigateur réel, le vrai moteur de calcul (tailles simulées) ; les deux
+mutations ont été jouées avant la fusion de `main`.
