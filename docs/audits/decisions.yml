@@ -10134,6 +10134,93 @@ decisions:
     date: "2026-12-25"
     source: "fondateur, réponse au questionnaire de l'orchestrateur du 25/12/2026 (« Avertir, laisser terminer »)"
     taches: [ACHT2001]
+  - id: D-CHL5-77
+    question: "Page du client : que lit une entreprise après « Bonjour » ?"
+    options:
+      - cle: societe
+        texte: "Le nom de la société"
+      - cle: rien
+        texte: "« Bonjour » seul (avant)"
+      - cle: contact
+        texte: "Le nom du contact s'il est renseigné"
+    reponse: societe
+    date: "2026-12-26"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 26/12/2026 (« Le nom de la société »)"
+    taches: []
+  - id: D-CHL5-78
+    question: "« Noter l'appel » (Fiche du chantier), « à régler » et « À encaisser » (Aujourd'hui) sont à l'écran et absents de la maquette : qu'en fait-on ?"
+    options:
+      - cle: garder
+        texte: "Les garder ; l'écart avec la maquette est dit au rapport"
+      - cle: retirer
+        texte: "Les retirer"
+      - cle: appel
+        texte: "Garder « Noter l'appel » seul"
+    reponse: garder
+    date: "2026-12-26"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 26/12/2026 (« Les garder »)"
+    taches: []
+  - id: D-CHL5-79
+    question: "Planning : combien de jours montre la semaine ?"
+    options:
+      - cle: occupe
+        texte: "Lundi à samedi, et le dimanche seulement s'il porte un chantier"
+      - cle: six
+        texte: "Toujours 6 jours"
+      - cle: sept
+        texte: "Toujours 7 jours"
+    reponse: occupe
+    date: "2026-12-26"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 26/12/2026 (« Dimanche seulement s'il est occupé »)"
+    taches: []
+  - id: D-CHL5-80
+    question: "Matériel, Sur le toit, Ma journée : les vrais noms, plus longs que ceux de la maquette, allongent les lignes. Coupe-t-on ?"
+    options:
+      - cle: clos
+        texte: "Non : aucun texte coupé, l'écart est dit au rapport, clos ainsi"
+      - cle: couper
+        texte: "Une ligne par nom avec « … »"
+    reponse: clos
+    date: "2026-12-26"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 26/12/2026 (« Oui, clos ainsi »)"
+    taches: []
+  - id: D-CHL5-81
+    question: "Facture d'acompte : l'écran annonce un montant (celui du devis) que la facture ne porte pas. Que fait l'écran ?"
+    options:
+      - cle: avertir
+        texte: "Il avertit, montre les deux montants et demande lequel garder avant d'enregistrer"
+      - cle: devis
+        texte: "La facture en brouillon suit le devis d'office"
+      - cle: facture
+        texte: "La facture reste, l'annonce disparaît"
+    reponse: avertir
+    date: "2026-12-26"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 26/12/2026 (« Avertir et montrer les deux »)"
+    taches: []
+  - id: D-CHL5-82
+    question: "Gel K10 : le texte figé d'un contrat a changé avec la règle « un acte émis à l'ancien prix n'est plus signable quand le devis accepté est modifié ». L'attente est-elle recalée ?"
+    options:
+      - cle: regle
+        texte: "Oui si le changement ne vient que de cette règle : l'orchestrateur le vérifie, recale et le nomme ; tout autre changement est annulé"
+      - cle: non
+        texte: "Non : aucun changement de texte"
+      - cle: montrer
+        texte: "Montrer le texte au fondateur d'abord"
+    reponse: regle
+    date: "2026-12-26"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 26/12/2026 (« Oui si c'est cette règle »)"
+    taches: []
+  - id: D-CHL5-83
+    question: "Réception : construit-on les lignes « Étanchéité » et « Production visible » de la maquette ?"
+    options:
+      - cle: oui
+        texte: "Oui : deux cases de plus, enregistrées et reprises au PV"
+      - cle: non
+        texte: "Non : les retirer de l'écran"
+    reponse: oui
+    date: "2026-12-26"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 26/12/2026 (« Oui, comme la maquette »)"
+    taches: []
   - id: D-CHL5-84
     question: "Un Administrateur devient Directeur en accordant l'accès d'urgence à un second compte qu'il contrôle : que donne l'accès d'urgence ?"
     options:
