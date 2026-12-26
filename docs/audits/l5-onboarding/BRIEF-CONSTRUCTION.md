@@ -98,3 +98,4 @@ Tout est sous `backend/django_core/apps/onboarding/`.
 - Toute structure neuve (modèle, route, écran) change l'empreinte de `docs/CODEMAP.md` : ne touche pas à CODEMAP,
   mais liste dans ton rapport ce que tu as ajouté (une ligne), l'orchestrateur met la carte à jour.
 - Les réponses d'API simulées dans un test front doivent égaler les échantillons du contrat (`check_api_shapes`).
+- Un champ ajouté à un modèle qui porte un montant décale `docs/currency-audit.md` : rejoue `python scripts/check_money_monodevise.py --write` et commite-le. De même `docs/openapi-schema.yml` (`python scripts/check_openapi_schema.py --write`, 0 avertissement) pour toute route neuve.
