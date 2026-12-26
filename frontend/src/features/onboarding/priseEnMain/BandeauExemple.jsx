@@ -1,6 +1,7 @@
 /* PEM21 — sur la fiche d'exemple ouverte et sur son devis d'essai (référence `EXEMPLE-…`). Les
    boutons d'envoi restent là : le serveur refuse, et son message s'affiche. `avis` : le manque que
-   le serveur a dit à la création (numéro absent du profil), passé par la navigation.
+   le serveur a dit à la création (numéro absent du profil), passé par la navigation — sinon (file,
+   adresse directe) relu sur la fiche d'exemple (A2-13).
    `onRetiree` (donné par la fiche du lead seulement) : retirer la fiche ou en reprendre une neuve
    se fait ici, sans fenêtre de confirmation — les gestes déjà faits restent acquis. */
 import { useState } from 'react'
@@ -9,9 +10,10 @@ import { Button } from '../../../ui'
 import useFicheExemple from './useFicheExemple'
 
 export default function BandeauExemple({ className = '', onRetiree }) {
-  const avis = useLocation().state?.avisExemple
+  const avisPasse = useLocation().state?.avisExemple
   const navigate = useNavigate()
-  const { creer, retirer } = useFicheExemple(false)
+  const { fiche, creer, retirer } = useFicheExemple(!avisPasse)
+  const avis = avisPasse || fiche?.avis
   const [occupe, setOccupe] = useState(false)
   const [refus, setRefus] = useState('')
 

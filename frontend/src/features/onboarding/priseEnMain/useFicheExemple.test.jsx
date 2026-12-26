@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { renderHook, act, waitFor } from '@testing-library/react'
+import { render, renderHook, screen, act, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import BandeauExemple from './BandeauExemple'
 import useFicheExemple from './useFicheExemple'
 import { creerFicheExemple, lireFicheExemple, retirerFicheExemple } from './priseEnMainApi'
 
@@ -52,5 +54,13 @@ describe('useFicheExemple', () => {
     const { result } = renderHook(() => useFicheExemple(true))
     await act(async () => {})
     expect(result.current.fiche).toBeUndefined()
+  })
+})
+
+describe('BandeauExemple', () => {
+  it('A2-13 : ouverte par la file ou par son adresse, la fiche dit quand même que le numéro manque', async () => {
+    lireFicheExemple.mockResolvedValue({ fiche: { ...FICHE, telephone: '', avis: 'Ajoutez votre numéro.' } })
+    render(<MemoryRouter><BandeauExemple /></MemoryRouter>)
+    expect(await screen.findByText('Ajoutez votre numéro.')).toBeTruthy()
   })
 })
