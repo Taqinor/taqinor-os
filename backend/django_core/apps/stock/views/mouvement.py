@@ -8,11 +8,12 @@ from ..openapi_helpers import BINARY, DATE_OU_VIDE, ID_OU_VIDE, LISTE, P, STR, X
 from core.idempotency import IdempotentCreateMixin  # ACNC22
 from core.viewsets import CompanyScopedModelViewSet
 from core.champs_stricts import QUANTITE_MAX
+from ..droits_magasin import PeutSortirDuStock
 from ..erreurs_achats import ConflitEtat, debordement_compteur_en_409
 from ..models import Produit, MouvementStock
 from ..utils.params import choix_ou_400, date_ou_400, id_requete_ou_400
 from ..serializers import MouvementStockSerializer
-from authentication.permissions import LectureDuModule, IsAdminRole, HasPermissionOrLegacy
+from authentication.permissions import LectureDuModule, IsAdminRole
 from apps.roles.permissions import DroitDeLaGrille, droits_de_la_grille  # ASEC70
 import logging
 
@@ -57,7 +58,7 @@ class MouvementStockViewSet(IdempotentCreateMixin, CompanyScopedModelViewSet):  
                 self, export_xlsx=[DroitDeLaGrille('stock_export')],
                 agregation=[DroitDeLaGrille('stock_export', export=('xlsx',))])]  # ASEC88
         elif self.action == 'create':
-            return [HasPermissionOrLegacy('stock_mouvement')()]
+            return [PeutSortirDuStock()]
         else:
             return [IsAdminRole()]
 

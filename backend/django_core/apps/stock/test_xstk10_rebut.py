@@ -180,11 +180,11 @@ class TestEndpoints(Xstk10Base):
         self.produit.refresh_from_db()
         self.assertEqual(self.produit.quantite_stock, 7)
 
-    def test_technicien_livre_rebute_decoupe_et_scanne(self):
-        """ADRG45 (C-ADRG-034) — rebut, découpe et mouvement scanné sont des
-        MOUVEMENTS : le Technicien livré (``stock_mouvement`` sans
-        ``stock_modifier``) les pose ; la grille Responsable amputée du seul
-        ``stock_mouvement`` reçoit 403, stock inchangé. Mutant : remettre
+    def test_technicien_livre_rebute_et_decoupe_sans_scanner(self):
+        """ADRG45 (C-ADRG-034) — rebut et découpe sont des MOUVEMENTS : le
+        Technicien livré (``stock_mouvement`` sans ``stock_modifier``) les
+        pose ; le mouvement scanné, lui, est réservé au magasin (ASTK283). La
+        grille Responsable amputée des deux codes reçoit 403, stock inchangé. Mutant : remettre
         ``stock_modifier`` sur ``rebuter`` ⇒ échec."""
         from apps.roles.permissions_registre import (
             RESPONSABLE_PERMISSIONS, TECHNICIEN_PERMISSIONS)
@@ -193,7 +193,8 @@ class TestEndpoints(Xstk10Base):
             prix_achat=Decimal('100'), prix_vente=Decimal('150'),
             quantite_stock=0)
         sans = _user(self.company, 'xstk10-sans-mvt', permissions=[
-            p for p in RESPONSABLE_PERMISSIONS if p != 'stock_mouvement'])
+            p for p in RESPONSABLE_PERMISSIONS
+            if p not in ('stock_mouvement', 'stock_magasin')])
         tech = _user(self.company, 'xstk10-tech', role_legacy='normal',
                      permissions=list(TECHNICIEN_PERMISSIONS))
         self.assertNotIn('stock_modifier', tech.role.permissions)
@@ -222,7 +223,7 @@ class TestEndpoints(Xstk10Base):
         resp = api.post(decoupe, corps_decoupe, format='json')
         self.assertEqual(resp.status_code, 200, resp.data)
         resp = api.post(scan, corps_scan, format='json')
-        self.assertEqual(resp.status_code, 201, resp.data)
+        self.assertEqual(resp.status_code, 403, resp.data)
 
     def test_endpoint_rebuter_sans_motif_400(self):
         resp = self.api.post(
