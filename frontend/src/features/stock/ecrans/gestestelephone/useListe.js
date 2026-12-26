@@ -56,8 +56,10 @@ export default function useListe({ cle, chantier, attendues }) {
     /* Après l'envoi : seules les lignes parties s'effacent ; les corrections des autres restent. */
     vider: useCallback((partis) => {
       const reste = (o) => Object.fromEntries(Object.entries(o).filter(([id]) => !partis.includes(Number(id))))
-      setBrouillon((b) => ({ qtes: reste(b.qtes), series: reste(b.series), sans: reste(b.sans), ajoutes: b.ajoutes.filter((a) => !partis.includes(a.id)) }))
+      const sans = (b) => ({ qtes: reste(b.qtes), series: reste(b.series), sans: reste(b.sans), ajoutes: b.ajoutes.filter((a) => !partis.includes(a.id)) })
+      garderBrouillon(cle, sans(lireBrouillon(cle))) // l'écran peut être déjà quitté : l'état ne s'écrirait plus
+      setBrouillon(sans)
       setMarques(reste)
-    }, []),
+    }, [cle]),
   }
 }

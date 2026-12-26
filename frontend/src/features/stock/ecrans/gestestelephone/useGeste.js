@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { frenchError } from '../../../../lib/frenchError'
 import { makeOpId } from '../../../../lib/offlineOutbox'
 import { adresses } from '../../commun/api'
@@ -15,14 +15,25 @@ const garderCles = (nom, cles) => {
   } catch { /* stockage plein : la clé reste à l'écran */ }
 }
 
-/* Retour sans chantier : le serveur peut demander lequel. Code À BRANCHER, absent du serveur à ce jour
-   (`claude/l5-stock-lot1` e7c3731efc) : c'est la seule ligne à changer. */
+/* Les clés refusées en direct : rien n'est compté, leurs lignes restent au brouillon quand on les oublie. */
+const lireRefus = (nom) => {
+  try { return new Set(JSON.parse(localStorage.getItem(`${nom}:refus`) || '[]')) } catch { return new Set() }
+}
+const noterRefus = (nom, cle, refusee) => {
+  const s = lireRefus(nom)
+  if (refusee) s.add(cle)
+  else if (!s.delete(cle)) return
+  try { localStorage.setItem(`${nom}:refus`, JSON.stringify([...s].slice(-20))) } catch { /* stockage plein */ }
+}
+
+/* Retour de réserve ambigu : 409 `{ code, detail, chantiers: [{ id, nom }] }`, on choisit et le même envoi repart. */
 export const CODE_CHANTIER = 'chantier_requis'
 
 /* Envoi d'un chargement ou d'un retour (un geste par lieu d'origine). Au-delà du disponible, le serveur répond
    409 `depassement` : on montre sa phrase, et le même envoi repart avec `accepter_depassement`, sous la même clé (le
    serveur ne mémorise pas un refus). La clé est gardée sur le téléphone avec le brouillon (`brouillon`), une par
-   contenu : second appui, panne, écran fermé = même geste ; oubliée dès que le geste est parti (ou abandonné).
+   contenu : second appui, panne, écran fermé = même geste ; oubliée dès que le geste est parti (ou abandonné), et
+   `apres` retire alors ses lignes du brouillon. Sauf refusé en direct : la clé reste pour le nouvel essai.
    `vise(corps)` dit si un geste de la file parle de CE chantier : `faits` / `refusees` disent quels articles. */
 export default function useGeste({ url, titre, brouillon, vise, apres, relire }) {
   const { envoyer, gardes, refuses, rejouer } = useEnvois()
@@ -41,16 +52,25 @@ export default function useGeste({ url, titre, brouillon, vise, apres, relire })
   // Une clé que la file portait et ne porte plus est partie (ou abandonnée) : le même contenu sera un NOUVEAU geste.
   // Sauf pendant que cet écran attend sa réponse : un refus direct garde la clé pour le nouvel essai.
   const enVol = useRef(new Set())
+  const retirer = useRef(apres)
+  useEffect(() => { retirer.current = apres })
+  const oublier = useCallback((partie) => {
+    const refusees = lireRefus(nom)
+    cles.forEach((c, contenu) => {
+      if (!partie(c)) return
+      cles.delete(contenu)
+      if (!refusees.has(c)) retirer.current?.(JSON.parse(contenu))
+    })
+    garderCles(nom, cles)
+  }, [nom, cles])
   const portees = useRef(new Set())
   useEffect(() => {
     const vivantes = new Set([...gardes, ...refuses].map((x) => x.cle))
     portees.current.forEach((c) => {
-      if (vivantes.has(c) || enVol.current.has(c)) return
-      cles.forEach((v, contenu) => { if (v === c) cles.delete(contenu) })
-      garderCles(nom, cles)
+      if (!vivantes.has(c) && !enVol.current.has(c)) oublier((v) => v === c)
     })
     portees.current = vivantes
-  }, [gardes, refuses, nom, cles])
+  }, [gardes, refuses, oublier])
 
   // À l'ouverture : la file essaie d'envoyer, puis les clés qu'elle ne connaît plus (parties, abandonnées) s'oublient.
   useEffect(() => {
@@ -59,10 +79,9 @@ export default function useGeste({ url, titre, brouillon, vise, apres, relire })
     rejouer().then(() => {
       const { gardes: g, refuses: r } = lireEtat()
       const vivantes = new Set([...g, ...r].map((x) => x.cle))
-      cles.forEach((c, contenu) => { if (anciennes.includes(c) && !vivantes.has(c)) cles.delete(contenu) })
-      garderCles(nom, cles)
+      oublier((c) => anciennes.includes(c) && !vivantes.has(c))
     })
-  }, [nom, rejouer, cles])
+  }, [nom, rejouer, oublier])
 
   // La file s'est vidée ou a refusé : les chiffres ont pu changer.
   const vus = useRef({ attente, refuse })
@@ -85,6 +104,11 @@ export default function useGeste({ url, titre, brouillon, vise, apres, relire })
     setOccupe(true)
     const [{ corps, cle }, ...reste] = envois
     enVol.current.add(cle)
+    if (![...cles.values()].includes(cle)) { // renvoi corrigé après un refus
+      cles.set(JSON.stringify(corps), cle)
+      garderCles(nom, cles)
+    }
+    noterRefus(nom, cle, false)
     try {
       const r = await envoyer({ titre, url, corps, cle })
       if (r.etat === 'garde') enVol.current.delete(cle)
@@ -99,10 +123,11 @@ export default function useGeste({ url, titre, brouillon, vise, apres, relire })
       }
     } catch (e) {
       const d = e?.response?.data
+      if (e?.response) noterRefus(nom, cle, true)
       if (e?.response?.status === 409 && d?.code === 'depassement') {
         setSuite({ type: 'depasse', phrases: (d.lignes ?? []).map((l) => l.message), envois: [{ corps: { ...corps, accepter_depassement: true }, cle }, ...reste], faits })
       } else if (e?.response?.status === 409 && d?.code === CODE_CHANTIER) {
-        setSuite({ type: 'chantier', message: d.detail, envois, faits })
+        setSuite({ type: 'chantier', message: d.detail, chantiers: d.chantiers ?? [], envois, faits })
       } else setSuite({ type: 'refus', message: frenchError(e, "L'envoi n'a pas abouti.") })
       relire()
     } finally { setOccupe(false) }

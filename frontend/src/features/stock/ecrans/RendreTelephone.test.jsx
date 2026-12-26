@@ -9,7 +9,6 @@ import gestes from '../../../../../backend/django_core/apps/stock/contract_sampl
 import lieux from '../../../../../backend/django_core/apps/stock/contract_samples/lieux_stock.json'
 import { ContexteStock } from '../coque/contexteCoque'
 import RendreTelephone from './RendreTelephone'
-import { CODE_CHANTIER } from './gestestelephone/useGeste'
 
 const api = vi.hoisted(() => ({ get: vi.fn(), request: vi.fn() }))
 vi.mock('../../../api/axios', () => ({ default: api }))
@@ -141,21 +140,41 @@ describe('Rendre du matériel', () => {
     expect(screen.getByText('Ferme Zniber')).toBeInTheDocument()
   })
 
-  it('retour sans chantier : le serveur le demande, on choisit, le même envoi repart', async () => {
-    api.get.mockImplementation((url) => {
-      if (url.includes('a-rendre')) return Promise.resolve({ data: [clone(bilan)] })
-      if (url.endsWith('/produits/')) return Promise.resolve({ data: { results: [{ id: 12, nom: 'Rail aluminium', unite: 1, unite_stock: 'u' }] } })
-      return servir(url)
-    })
-    api.request.mockRejectedValueOnce({ response: { status: 409, data: { detail: 'Dites le chantier.', code: CODE_CHANTIER }, headers: {} } })
-    ouvrir('/?reserve=3')
+  const ambigu = () => ({ response: { status: 409, data: { code: 'chantier_requis', detail: 'Dites le chantier.', chantiers: [{ id: 37, nom: 'Usine Atlas' }, { id: 38, nom: 'Ferme Zniber' }] }, headers: {} } })
+  const avecRail = () => api.get.mockImplementation((url) => (url.endsWith('/produits/')
+    ? Promise.resolve({ data: { results: [{ id: 12, nom: 'Rail aluminium', unite: 1, unite_stock: 'u' }] } }) : servir(url)))
+  const rail = async () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Un autre article revient' }))
     await userEvent.type(screen.getByRole('searchbox'), 'rail')
     await userEvent.click(await screen.findByRole('button', { name: 'Rail aluminium' }))
     await userEvent.click(await dire())
-    await userEvent.click(await screen.findByRole('button', { name: bilan.installation.nom }))
-    await waitFor(() => expect(envois()).toHaveLength(2))
-    expect(envois()[1].data).toEqual({ ...envois()[0].data, installation: 37 })
-    expect(envois()[1].headers['Idempotency-Key']).toBe(envois()[0].headers['Idempotency-Key'])
+  }
+  const suivant = async (rang, cible) => {
+    await waitFor(() => expect(envois()).toHaveLength(rang + 1))
+    expect(envois()[rang].data).toEqual({ ...envois()[0].data, installation: cible })
+    expect(envois()[rang].headers['Idempotency-Key']).toBe(envois()[0].headers['Idempotency-Key'])
+  }
+
+  it('retour ambigu : le choix vient de la réponse du serveur, le même envoi repart', async () => {
+    avecRail()
+    api.request.mockRejectedValueOnce(ambigu())
+    ouvrir('/?reserve=3')
+    await rail()
+    await userEvent.click(await screen.findByRole('button', { name: 'Ferme Zniber' }))
+    await suivant(1, 38)
+  })
+
+  it('le même refus au rejeu de la file : « Choisir le chantier » ramène au choix', async () => {
+    avecRail()
+    api.request.mockRejectedValueOnce(new Error('Network Error'))
+    ouvrir('/?reserve=3')
+    await rail()
+    expect(await screen.findByText('Retour gardé · 1 article')).toBeInTheDocument()
+    api.request.mockRejectedValueOnce(ambigu())
+    act(() => { window.dispatchEvent(new Event('online')) })
+    await userEvent.click(await screen.findByRole('link', { name: 'Choisir le chantier' }))
+    expect(screen.queryByRole('button', { name: /^Réessayer/ })).not.toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: 'Ferme Zniber' }))
+    await suivant(2, 38)
   })
 })

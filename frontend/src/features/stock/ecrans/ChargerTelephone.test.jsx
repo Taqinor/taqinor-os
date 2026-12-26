@@ -30,11 +30,11 @@ const mettre = async (article, n) => {
   await saisir('Quantité', n)
 }
 
-function ouvrir() {
+function ouvrir(adresse = '/?chantier=41') {
   const store = configureStore({ reducer: { auth: (s = { user: { id: 7, active_company_id: 1 } }) => s } })
   render(
     <Provider store={store}>
-      <MemoryRouter initialEntries={['/?chantier=41']}>
+      <MemoryRouter initialEntries={[adresse]}>
         <ContexteStock.Provider value={{}}><ChargerTelephone /></ContexteStock.Provider>
       </MemoryRouter>
     </Provider>,
@@ -246,5 +246,40 @@ describe('Charger la camionnette', () => {
     ouvrir()
     expect(await screen.findByText('Déjà fait, en attente d’envoi')).toBeInTheDocument()
     expect(screen.getAllByText('Déjà fait')).toHaveLength(2)
+  })
+
+  const COFFRET = { id: 55, nom: 'Coffret DC', unite: 1, unite_stock: 'u' }
+  /* Un coffret ajouté à la main, « Charger » sur réseau lent ; rend la fonction qui fait répondre le serveur. */
+  const chargerUnCoffret = async () => {
+    let repondre
+    api.get.mockImplementation((url) => (url.endsWith('/produits/') ? Promise.resolve({ data: { results: [COFFRET] } }) : servir(url)))
+    api.request.mockImplementation(() => new Promise((ok) => { repondre = ok }))
+    ouvrir('/?reserve=3')
+    await userEvent.click(await screen.findByRole('button', { name: 'Chercher par nom' }))
+    await userEvent.type(screen.getByRole('searchbox'), 'coffret')
+    await userEvent.click(await screen.findByRole('button', { name: 'Coffret DC' }))
+    await userEvent.click(await bouton())
+    await waitFor(() => expect(envois()).toHaveLength(1))
+    return () => act(async () => { repondre({ data: clone(gestes.exemple) }) })
+  }
+  const vide = async () => expect(await screen.findByText('Rien dans la liste')).toBeInTheDocument()
+
+  it('écran quitté pendant l’envoi : l’article ajouté et compté n’est pas reproposé', async () => {
+    const repondre = await chargerUnCoffret()
+    cleanup()
+    await repondre()
+    ouvrir('/?reserve=3')
+    await vide()
+  })
+
+  it('page rechargée pendant l’envoi : l’article ajouté et compté n’est pas reproposé', async () => {
+    const repondre = await chargerUnCoffret()
+    const telephone = Object.entries({ ...localStorage }).filter(([k]) => k.startsWith('stock-l5:charger:'))
+    await repondre()
+    cleanup()
+    localStorage.clear() // la page rechargée retrouve le brouillon et la clé ; l'envoi, lui, est parti
+    telephone.forEach(([k, v]) => localStorage.setItem(k, v))
+    ouvrir('/?reserve=3')
+    await vide()
   })
 })

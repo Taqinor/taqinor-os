@@ -1,9 +1,7 @@
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import Icone from '../../dessin/Icone'
-import { lectures } from '../../commun/api'
-import { EtatLecture } from '../../commun/Pieces'
+import { choisirChantierRefuse } from '../../commun/fileEnvois'
 import useEnvois from '../../commun/useEnvois'
-import useLecture from '../../commun/useLecture'
 import { Volet } from './Volet'
 
 /* Après l'envoi : « Enregistré · Annuler », « Gardé sur le téléphone », et le dépassement à confirmer. */
@@ -18,18 +16,26 @@ export function Depassement({ geste, verbe }) {
   )
 }
 
-/* Le serveur demande pour quel chantier revient un retour de réserve : on le choisit, le même envoi repart. */
+/* Le serveur demande pour quel chantier revient un retour de réserve : on choisit dans SA liste, le même envoi
+   repart. Au rejeu de la file, on arrive ici par `?choisir=` depuis l'envoi refusé. */
 export function ChoixChantier({ geste }) {
-  return geste.suite?.type === 'chantier' ? <Chantiers geste={geste} /> : null
-}
-function Chantiers({ geste }) {
-  const { donnees, erreur, chargement, relire } = useLecture(lectures.aRendre)
+  const [params, poser] = useSearchParams()
+  const { refuses = [] } = useEnvois()
+  const enFile = refuses.find((r) => r.cle === params.get('choisir') && r.chantiers)
+  const direct = geste.suite?.type === 'chantier' ? geste.suite : null
+  const demande = direct ? { phrase: direct.message, chantiers: direct.chantiers } : enFile && { phrase: enFile.raison, chantiers: enFile.chantiers }
+  if (!demande) return null
+  const oublier = () => poser((p) => { p.delete('choisir'); return p }, { replace: true })
+  const choisir = (id) => {
+    if (direct) return geste.choisirChantier(id)
+    oublier()
+    return choisirChantierRefuse(enFile.cle, id)
+  }
   return (
-    <Volet titre="Pour quel chantier ?" onFermer={geste.fermer}>
-      <p className="st-volet__phrase">{geste.suite.message}</p>
-      <EtatLecture chargement={chargement} erreur={erreur} relire={relire} vide={donnees && !donnees.length ? 'Aucun chantier à rendre.' : null} />
-      {(donnees ?? []).map((b) => (
-        <button key={b.installation.id} type="button" className="st-bouton st-bouton--contour" disabled={geste.occupe} onClick={() => geste.choisirChantier(b.installation.id)}>{b.installation.nom}</button>
+    <Volet titre="Pour quel chantier ?" onFermer={direct ? geste.fermer : oublier}>
+      <p className="st-volet__phrase">{demande.phrase}</p>
+      {demande.chantiers.map((c) => (
+        <button key={c.id} type="button" className="st-bouton st-bouton--contour" disabled={geste.occupe} onClick={() => choisir(c.id)}>{c.nom}</button>
       ))}
     </Volet>
   )

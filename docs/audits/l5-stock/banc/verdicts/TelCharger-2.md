@@ -1,5 +1,48 @@
 # Seconde relecture : planche TelCharger (`/stock/charger`, téléphone 390 × 844), tête `9300cfa5ae`
 
+## Passe courte, tête `e2043f1747`
+
+**Verdict : FIDÈLE à la planche. Pas livrable en l'état : un défaut bloquant**, absent de mes deux premiers verdicts. Les anciens points 1 à 4 sont corrigés.
+
+`capturer.mjs` : tout vide, 1 doré. Mesures : mêmes positions, tailles et rayons. `vitest` ciblé : 54 sur 54. Serveur simulé.
+
+### Défauts restants
+
+1. **BLOQUANT : un article ajouté à la main, déjà compté, est reproposé « Prêt ».**
+   `ecrans/gestestelephone/useListe.js:14` et `:57-61`, appelé par `useGeste.js:93`.
+   - Reproduire : `/stock/charger?reserve=4`, ajouter un coffret par la recherche, « Charger 1 article », flèche retour pendant l'envoi
+     (réseau lent) ; l'envoi réussit ; rouvrir la réserve.
+   - Constaté : 1 compté, mais « 1 prêt sur 1, Tout est prêt à partir, Charger 1 article », doré actif. Un appui : **2 clés, 2 chargements comptés** pour un seul réel.
+   - Même liste fausse après une page rechargée pendant l'envoi, et pour un article ajouté sur un chantier (lignes du chantier : justes).
+   - Cause : `vider` change l'état d'un écran démonté ; le brouillon de `localStorage` n'est jamais nettoyé.
+   - `useListe.js` n'a pas changé depuis `9300cfa5ae` : je l'avais manqué, ce n'est pas un effet de la correction.
+   - Correction : retirer du brouillon les lignes du geste quand sa clé est oubliée (`useGeste.js:49` et `:62`, le contenu y est), pas seulement au retour de l'appel.
+
+### Points rejoués
+
+| Point | État | Preuve |
+|---|---|---|
+| Second geste identique | corrigé | 5 POST, 2 clés, 2 comptés |
+| Écran quitté en vol, puis 409 | corrigé | refus visible sur la liste et à la réouverture ; double clic sur « Passer quand même » : 2 POST, 1 clé, 1 compté |
+| 12,5 m | corrigé | « Un nombre entier seulement », bouton éteint |
+| Hors ligne, reste du chantier | corrigé | « Charger 2 articles » actif ; au retour, 2 gestes, articles distincts |
+
+### `fileEnvois.js` et `useEnvois.js`, tous les écrans
+
+- `gardable: false` (garantie, `numero/actions.js:43`) : n'entre jamais dans la file, `detacher` sans effet. Lu, non rejoué.
+- Demander au bureau, « Point réglé », accueils : pas de régression à la lecture. Un refus reçu après le départ est maintenant gardé, il était perdu.
+- Déconnexion file pleine : file vidée, rien ne part, le geste suivant prend une clé neuve (1 compté).
+- Deux onglets : 1 clé, 1 compté.
+
+### Facultatif
+
+- Deux onglets : l'autre onglet affiche encore « 1 à envoyer » et « Déjà fait » après l'envoi ; `visibilitychange` le relit. Aucun faux compte.
+- Aujourd'hui, au bureau, n'a pas d'`EtatEnvoi` : un « Point réglé » refusé après le départ y reste invisible.
+
+---
+
+# Passage précédent, tête `9300cfa5ae` (gardé pour mémoire ; état à jour ci-dessus)
+
 **Verdict : FIDÈLE à la planche.** Textes, positions, tailles, graisses, couleurs et rayons à 2 px près.
 **À ne pas livrer en l'état : deux défauts bloquants**, dans du code partagé avec TelRendre. Dans les deux, le technicien croit son chargement compté et il ne l'est pas.
 

@@ -49,6 +49,7 @@ function publier(ops = connues) {
   const refuses = miennes.filter((o) => o.serverError).map((o) => ({
     cle: o.client_op_id, titre: o.payload.titre || 'Geste de stock', raison: o.serverError, url: o.payload.url, corps: o.payload.corps,
     ...(o.depassement ? { depassement: o.depassement } : {}),
+    ...(o.chantiers ? { chantiers: o.chantiers } : {}),
   }))
   // Ce qui attend, avec son adresse et son contenu : un écran rouvert sait que CE geste est déjà fait et ne le redemande pas.
   const gardes = miennes.filter((o) => !o.serverError).map((o) => ({
@@ -128,6 +129,7 @@ async function envoyerUn(op, compte, bilan) {
       await changer(cle, { depassement: phrases })
       return { client_op_id: cle, status: 'error', error: phrases.join(' ') || phrase }
     }
+    if (status === 409 && data?.code === 'chantier_requis') await changer(cle, { chantiers: data.chantiers ?? [] }) // à choisir sur l'écran
     return { client_op_id: cle, status: 'error', error: /Idempotency-Key/i.test(phrase) ? DEJA_RECU : phrase }
   }
 }
@@ -237,7 +239,7 @@ export function detacher(cle) {
 
 /** « Réessayer » : avec `cle`, le geste refusé repart à sa place avec la même clé ; sans, relance ce qui attend. */
 export async function rejouer(cle) {
-  if (cle) await changer(cle, { serverError: undefined, essaye_le: null, depassement: undefined })
+  if (cle) await changer(cle, { serverError: undefined, essaye_le: null, depassement: undefined, chantiers: undefined })
   echecs = 0
   return reprendre()
 }
@@ -246,6 +248,15 @@ export async function passerQuandMeme(cle) {
   await modifier((ops) => ops.map((o) => (o.client_op_id === cle ? {
     ...o, serverError: undefined, depassement: undefined, essaye_le: null,
     payload: { ...o.payload, corps: { ...o.payload.corps, accepter_depassement: true } },
+  } : o)))
+  echecs = 0
+  return reprendre()
+}
+/** Retour refusé faute de chantier : il repart à sa place avec le chantier choisi, même clé. */
+export async function choisirChantierRefuse(cle, installation) {
+  await modifier((ops) => ops.map((o) => (o.client_op_id === cle ? {
+    ...o, serverError: undefined, chantiers: undefined, essaye_le: null,
+    payload: { ...o.payload, corps: { ...o.payload.corps, installation } },
   } : o)))
   echecs = 0
   return reprendre()

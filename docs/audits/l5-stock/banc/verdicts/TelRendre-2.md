@@ -1,5 +1,33 @@
 # Seconde relecture : planche TelRendre (`/stock/rendre`, téléphone 390 × 844), tête `9300cfa5ae`
 
+## Passe courte, tête `e2043f1747`
+
+**Verdict : FIDÈLE à la planche. Aucun défaut bloquant propre à Rendre.** Les anciens points 1 à 4 sont corrigés.
+Le bloquant de `TelCharger-2.md` ne touche pas Rendre, qui n'a pas de brouillon d'articles.
+
+`capturer.mjs` : tout vide, 1 doré. Mesures : mêmes positions, tailles et rayons. `vitest` ciblé : 54 sur 54. Serveur simulé.
+
+| Point | État | Preuve |
+|---|---|---|
+| Second geste identique | corrigé | 5 POST, 2 clés, 2 comptés |
+| Réponse perdue après le serveur, second appui | tient | doré éteint, « Déjà fait » ; 4 POST, 1 clé, 1 compté |
+| Écran quitté en vol, puis 409 | corrigé | refus visible, « Passer quand même » : 2 POST, 1 clé, 1 compté |
+| 12,5 m | corrigé | « Un nombre entier seulement », bouton éteint |
+| Hors ligne, reste du chantier | corrigé | rails puis câble : 2 gestes, articles distincts |
+| `a-rendre/` sur deux pages | corrigé | pages 1 et 2 lues, chantiers 37 et 38 affichés |
+| 409 `chantier_requis`, direct | corrigé | « Pour quel chantier ? », choix : 1 clé, 1 compté, bon `installation` ; réponse perdue ensuite : 1 compté |
+| 409 `chantier_requis`, au rejeu | **pas corrigé** | voir ci-dessous |
+
+### Défaut restant (hors planche, dépend du serveur)
+
+- **Retour de réserve gardé hors ligne, puis refusé en `chantier_requis` : impasse.** `commun/fileEnvois.js:126-131` ne garde pas le code et
+  `commun/Pieces.jsx::EtatEnvoi` n'offre que « Réessayer » (même refus, 2 sur 2) et « Abandonner ». Rien n'est compté à tort : le refus est visible,
+  il faut abandonner et ressaisir. Non bloquant tant que le serveur n'envoie pas ce code (absent de `e7c3731efc`) ; à corriger avant de le brancher.
+
+---
+
+# Passage précédent, tête `9300cfa5ae` (gardé pour mémoire ; état à jour ci-dessus)
+
 **Verdict : FIDÈLE à la planche** (ÉLOIGNÉ au premier passage). Textes, positions, tailles, graisses, couleurs et rayons à 2 px près, avec des produits
 à la forme réelle du serveur. **À ne pas livrer en l'état : deux défauts bloquants**, partagés avec TelCharger.
 
