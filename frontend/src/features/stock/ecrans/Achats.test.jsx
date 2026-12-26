@@ -490,10 +490,10 @@ describe('Achats', () => {
     const c = await relire()
     await moi.click(c.getByRole('button', { name: 'Garder en brouillon' }))
     await c.findByRole('alert')
+    /* La liste relue montre le brouillon que le serveur a bien créé. */
+    expect(await screen.findByRole('link', { name: 'CF-0090' })).toBeTruthy()
     await moi.clear(champ(c))
     await moi.type(champ(c), '11')
-    await moi.click(c.getByRole('button', { name: 'Garder en brouillon' }))
-    expect((await c.findByRole('alert')).textContent).toContain('Un brouillon CF-0090 existe déjà')
     await moi.click(c.getByRole('button', { name: 'Garder en brouillon' }))
     await waitFor(() => expect(appels(`${BONS}90/`)).toHaveLength(1))
     expect(appels(`${BONS}90/`)[0].corps.lignes[0]).toMatchObject({ id: 501, quantite: 11 })
@@ -757,7 +757,8 @@ describe('Stock L5 — Achats : fournisseur habituel et prix absent', () => {
 
 describe('Stock L5 — Achats : les mots', () => {
   it('B21 : le bouton doré dit l’article en entier ; le démarrage ne se dit pas au-dessus de propositions', async () => {
-    lectures.aujourdhui.mockResolvedValue({ ...SERVI, comptage_initial: { fini: false, comptes: 0, total: 13 } })
+    const sansNomCourt = { ...groupe, articles: [{ ...article, nom_court: '' }] }
+    lectures.aujourdhui.mockResolvedValue({ ...SERVI, a_commander: { ...SERVI.a_commander, fournisseurs: [sansNomCourt] }, comptage_initial: { fini: false, comptes: 0, total: 13 } })
     monter()
     const c = await carte()
     expect(c.getByRole('button', { name: `Relire et envoyer : ${article.quantite} onduleurs réseau Huawei 6 kW` })).toBeTruthy()
