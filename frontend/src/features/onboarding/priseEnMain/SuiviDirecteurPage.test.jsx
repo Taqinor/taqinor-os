@@ -99,6 +99,28 @@ describe('Prises en main — Directeur', () => {
     expect(await screen.findByText(/Validé sans le référent par Reda Kasri/)).toBeInTheDocument()
   })
 
+  it('B4-05 — la confirmation compte les gestes non prouvés et ne dit « sans le référent » qu’à un autre', async () => {
+    const ouvrir = async () => {
+      await userEvent.click(await screen.findByRole('button', { name: 'Valider moi-même' }))
+      return screen.getByRole('group', { name: 'Confirmer la validation' }).textContent
+    }
+    const autre = monter('/prises-en-main/31')
+    expect(await ouvrir()).toContain('Valider Anas sans le référent ? 2 gestes sur 11 ne sont pas encore prouvés.')
+    autre.unmount()
+    lireSuivi.mockResolvedValue({ ...suivi, employes: [{ ...anas, referent: { ...anas.referent, id: 1 } }] })
+    monter('/prises-en-main/31')
+    const texte = await ouvrir()
+    expect(texte).toContain('Valider Anas alors que 2 gestes sur 11 ne sont pas encore prouvés ?')
+    expect(texte).not.toContain('sans le référent')
+  })
+
+  it('B4-04 — au téléphone, la colonne de la fiche n’impose pas de largeur', async () => {
+    monter('/prises-en-main/31')
+    const titre = await screen.findByRole('heading', { level: 1 })
+    expect(titre.closest('section').className.split(' ')).not.toContain('min-w-[560px]')
+    expect(titre.closest('section').className.split(' ')).toContain('min-w-0')
+  })
+
   it('affiche le refus du serveur à côté du geste', async () => {
     validerPret.mockRejectedValue({ response: { status: 400, data: { detail: 'Sa prise en main est validée.' } } })
     monter('/prises-en-main/31')
