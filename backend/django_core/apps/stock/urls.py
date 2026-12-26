@@ -48,7 +48,7 @@ from .views.panneau_par_defaut import (  # D-ACAL-169
 )
 from .views.gestes import (
     AnnulerGesteView, AnnulerMouvementView, ARendreGestesView, BilanGestesView, ChargerGesteView, GestesView,
-    GesteView, RendreGesteView,
+    GesteView, RendreGesteView, SortirGesteView,
 )
 
 router = DefaultRouter()
@@ -132,6 +132,7 @@ router.register(r'profils-saisonniers', ProfilSaisonnierViewSet)
 urlpatterns = [
     path('gestes/charger/', ChargerGesteView.as_view(), name='stock-gestes-charger'),
     path('gestes/rendre/', RendreGesteView.as_view(), name='stock-gestes-rendre'),
+    path('gestes/sortir/', SortirGesteView.as_view(), name='stock-gestes-sortir'),
     path('gestes/bilan/', BilanGestesView.as_view(), name='stock-gestes-bilan'),
     path('gestes/a-rendre/', ARendreGestesView.as_view(), name='stock-gestes-a-rendre'),
     path('gestes/<int:pk>/annuler/', AnnulerGesteView.as_view(), name='stock-geste-annuler'),

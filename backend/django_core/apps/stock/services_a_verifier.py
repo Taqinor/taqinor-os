@@ -41,6 +41,7 @@ def depassements(company, demandes, emplacement=None, installation=None):
     disponible + ce qui est déjà promis à CE chantier ; jamais plus que ce que
     le lieu de départ contient. Liste vide : rien ne dépasse."""
     from .lieux import quantite_du_lieu
+    from .profil_article import poser_noms_courts
     from .quantites import quantites
     from .services import _own_reservation_map
     propres = _own_reservation_map(installation) if installation is not None else {}
@@ -56,7 +57,7 @@ def depassements(company, demandes, emplacement=None, installation=None):
             'produit_id': produit.pk, 'nom': produit.nom, 'demande': demande, 'au_lieu': au_lieu,
             'disponible': libre, 'promis_a': promis_a,
             'message': _phrase(demande, au_lieu, libre, emplacement, promis_a)})
-    return lignes
+    return poser_noms_courts(company, lignes)
 
 
 def _phrase(demande, au_lieu, libre, emplacement, promis_a):
@@ -107,13 +108,14 @@ def points_servis(points):
     from core.user_display import nom_affiche
 
     from .lieux import lieu_servi
+    from .profil_article import poser_noms_courts
     points = list(points)
     chantiers = chantiers_servis({p.installation for p in points if p.installation_id})
 
     def personne(user):
         return {'id': user.pk, 'nom': nom_affiche(user)} if user is not None else None
 
-    return [{
+    servis = [{
         'id': p.pk, 'type': p.type, 'message': p.message,
         'produit': {'id': p.produit_id, 'nom': p.produit.nom, 'sku': p.produit.sku},
         'quantite': p.quantite, 'emplacement': lieu_servi(p.emplacement),
@@ -125,6 +127,7 @@ def points_servis(points):
         'regle_le': localtime(p.regle_le).isoformat() if p.regle_le else None,
         'note_reglement': p.note_reglement,
     } for p in points]
+    return poser_noms_courts(points[0].company_id, servis) if points else servis
 
 
 def regler_point(*, company, pk, user, note='', decision=None):

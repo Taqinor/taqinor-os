@@ -8,7 +8,8 @@ from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
-from rest_framework.generics import GenericAPIView
+from rest_framework.settings import api_settings
+from rest_framework.views import APIView
 
 from apps.records.storage import should_async_export
 from apps.records.xlsx import build_xlsx_response
@@ -36,6 +37,7 @@ _SOLDE = corps('StockJournalSolde', emplacement_id=serializers.IntegerField(),
                nom=serializers.CharField(), quantite=serializers.IntegerField())
 _ARTICLE = corps(
     'StockJournalArticle', produit_id=serializers.IntegerField(), nom=serializers.CharField(),
+    nom_court=serializers.CharField(),
     quantite=serializers.IntegerField(), unite=serializers.CharField(),
     en_tout=serializers.IntegerField(allow_null=True),
     soldes=serializers.ListField(child=_SOLDE),
@@ -94,7 +96,7 @@ def _filtres(request):
     return filtres
 
 
-class JournalStockView(GenericAPIView):
+class JournalStockView(APIView):
     """Une ligne par geste ou mouvement, le plus récent d'abord."""
 
     permission_classes = [LectureDuModule, DroitDeLaGrille('stock_export', export=('xlsx',))]
@@ -112,8 +114,9 @@ class JournalStockView(GenericAPIView):
         lignes = selectors_journal.journal(request.user, _filtres(request))
         if choix_ou_400(request.query_params.get('export'), 'export', ('xlsx',)) == 'xlsx':
             return _exporter(request.user.company, lignes)
-        page = self.paginate_queryset(lignes)
+        pagination = api_settings.DEFAULT_PAGINATION_CLASS()
+        page = pagination.paginate_queryset(lignes, request, view=self)
         servies = selectors_journal.lignes_du_journal(request.user.company, list(page))
         for ligne in servies:
             ligne['date'] = timezone.localtime(ligne['date']).isoformat(timespec='seconds')
-        return self.get_paginated_response(servies)
+        return pagination.get_paginated_response(servies)

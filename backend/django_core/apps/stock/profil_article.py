@@ -34,6 +34,32 @@ def noms_courts(company, produit_ids):
     return {pk: (court or '').strip() or nom for pk, nom, court in lignes}
 
 
+def poser_noms_courts(company, servi):
+    """Ajoute ``nom_court`` à côté de chaque ``nom`` d'article d'une réponse
+    (dictionnaire portant ``produit_id``, ou sous la clé ``produit``), en une
+    seule requête. ``company`` : la société ou son identifiant. Rend ``servi``."""
+    articles = list(_articles_nommes(servi))
+    courts = noms_courts(company, {pk for _a, pk in articles if pk}) if articles else {}
+    for article, pk in articles:
+        article['nom_court'] = courts.get(pk, article['nom'])
+    return servi
+
+
+def _articles_nommes(servi):
+    """``(dictionnaire d'article, identifiant)``, à toute profondeur."""
+    if isinstance(servi, list):
+        for element in servi:
+            yield from _articles_nommes(element)
+    elif isinstance(servi, dict):
+        if 'produit_id' in servi and 'nom' in servi:
+            yield servi, servi['produit_id']
+        for cle, valeur in servi.items():
+            if cle == 'produit' and isinstance(valeur, dict) and 'nom' in valeur:
+                yield valeur, valeur['id']
+            else:
+                yield from _articles_nommes(valeur)
+
+
 def sans_seuil(produit):
     """« Ne plus prévenir » a-t-il été choisi pour cet article ?"""
     profil = _profil(produit)

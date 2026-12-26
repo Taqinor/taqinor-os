@@ -29,9 +29,20 @@ REFERENCE_DE_DOCUMENT = re.compile(
     r'^(INVENTAIRE|SEED-CATALOGUE|CONSIGNATION-|RETOUR-|ANNUL-|CYC-|[A-Z]{2,}-\d{6}-\d{4,})')
 
 
+def mouvement_annulable(mouvement, annule_par):
+    """Ce que le journal et les réponses servent : saisi à la main, pas encore annulé."""
+    return annule_par is None and mouvement_manuel(mouvement)
+
+
+def geste_annulable(geste, inverse):
+    """Un geste s'annule une fois ; une annulation ne s'annule pas."""
+    return inverse is None and geste.type != geste.Type.ANNULATION
+
+
 def mouvement_manuel(mouvement):
     """LA règle : ce mouvement a-t-il été saisi à la main, sans document derrière ?
     Une référence libre (« BL-4521 ») reste manuelle ; une casse aussi."""
+    from apps.installations.sorties_de_stock import DEBUT_NOTE_POSE
     types = mouvement.TypeMouvement
     if mouvement.type_mouvement not in (types.ENTREE, types.SORTIE, types.AJUSTEMENT, types.REBUT):
         return False
@@ -41,15 +52,16 @@ def mouvement_manuel(mouvement):
     if contexte is not None and contexte.annulation_de_id:
         return False
     reference, note = mouvement.reference or '', (mouvement.note or '').strip()
+    chantier = contexte.installation if contexte is not None else None
+    if mouvement.type_mouvement == types.SORTIE and chantier is not None and chantier.reference == reference:
+        # Faite pour ce chantier : la note est libre au magasin ; seule la pose écrit la sienne.
+        return not note.startswith((DEBUT_NOTE_POSE, f'Consommation chantier {reference}'))
     if note.startswith(NOTES_TOUJOURS_AUTOMATIQUES):
         return False
     if not reference or reference == 'REBUT' or note.startswith('Rebut ('):
         return True
     if note.startswith(NOTES_DE_DOCUMENT):
         return False
-    chantier = contexte.installation if contexte is not None else None
-    if chantier is not None and chantier.reference == reference:
-        return True  # sortie saisie au magasin pour ce chantier
     return not REFERENCE_DE_DOCUMENT.match(reference)
 
 
@@ -98,6 +110,7 @@ def annuler_un_geste(*, company, user, pk):
         company, [{'produit': li.produit_id, 'quantite': li.quantite} for li in lignes])
     _reprendre_l_abime(geste, lignes, user)
     _exiger_encore_la(geste, demandes, lignes)
+    _fermer_les_points(company, user, ligne_geste__geste=geste)
     return ecrire_geste(
         company=company, user=user, type=GesteStock.Type.ANNULATION, source=geste.destination,
         destination=geste.source, demandes=demandes, installation=geste.installation, annulation_de=geste,
@@ -163,7 +176,16 @@ def annuler_un_mouvement(*, company, user, pk):
     contexte = getattr(mouvement, 'contexte', None)
     lieu = (contexte.emplacement if contexte is not None else None) or EmplacementStock.objects.filter(
         company=company, is_principal=True).first()
-    return _ecrire_l_inverse(mouvement, lieu, contexte and contexte.installation, user)
+    inverse = _ecrire_l_inverse(mouvement, lieu, contexte and contexte.installation, user)
+    _fermer_les_points(company, user, mouvement=mouvement)
+    return inverse
+
+
+def _fermer_les_points(company, user, **de_quoi):
+    """Ce qu'on annule n'est plus à regarder : ses points encore ouverts sont fermés."""
+    from .models import PointAVerifier
+    PointAVerifier.objects.filter(company=company, regle_le__isnull=True, **de_quoi).update(
+        regle_le=timezone.now(), regle_par=user, note_reglement='annulé')
 
 
 def _ecrire_l_inverse(mouvement, lieu, installation, user):

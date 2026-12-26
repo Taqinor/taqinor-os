@@ -11,6 +11,7 @@ from core.serializers import CompanyScopedPrimaryKeyRelatedField
 
 from .models import ContexteMouvement, EmplacementStock, MouvementStock
 from .serializers import MouvementStockSerializer
+from .services_annulation import mouvement_manuel
 from .services_sortie import CLES_DE_SORTIE
 
 
@@ -49,9 +50,18 @@ class MouvementSaisiSerializer(MouvementStockSerializer):
         if (instance.type_mouvement != MouvementStock.TypeMouvement.SORTIE
                 or not any(cle in self.initial_data for cle in CLES_DE_SORTIE)):
             return rendu
-        contexte = instance.contexte
-        return {**rendu, 'installation': contexte.installation_id, 'emplacement_source': contexte.emplacement_id,
-                'annulable': True, 'a_verifier': instance.points.exists()}
+        return {**rendu, **_retenu(instance)}
+
+
+def _retenu(mouvement):
+    contexte = mouvement.contexte
+    return {'installation': contexte.installation_id, 'emplacement_source': contexte.emplacement_id,
+            'annulable': mouvement_manuel(mouvement), 'a_verifier': mouvement.points.exists()}
+
+
+def sortie_servie(mouvement, context):
+    """La forme d'une sortie pour un chantier (``sortie_pour_un_chantier.json``)."""
+    return {**MouvementStockSerializer(mouvement, context=context).data, **_retenu(mouvement)}
 
 
 class MouvementSaisiReponse(MouvementStockSerializer):

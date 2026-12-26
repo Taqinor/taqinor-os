@@ -39,10 +39,18 @@ RENDRE = corps(
         quantite=serializers.IntegerField(min_value=1, max_value=QUANTITE_MAX),
         etat=serializers.ChoiceField(choices=['bon', 'abime'], required=False), note=_texte(255))))
 
+SORTIR = corps(
+    'SortieGroupeeCorps', source=serializers.IntegerField(**_LIEN), installation=serializers.IntegerField(**_LIEN),
+    note=_texte(2000), accepter_depassement=serializers.BooleanField(required=False),
+    lignes=serializers.ListField(min_length=1, child=corps(
+        'SortieGroupeeLigne', produit=serializers.IntegerField(**_ID),
+        quantite=serializers.IntegerField(min_value=1, max_value=QUANTITE_MAX))))
+
 BILAN = corps(
     'BilanChantier', installation=serializers.DictField(), pose_dite=serializers.BooleanField(),
     lignes=serializers.ListField(child=corps(
         'BilanChantierLigne', produit_id=serializers.IntegerField(), nom=serializers.CharField(),
+        nom_court=serializers.CharField(),
         sku=serializers.CharField(allow_null=True), unite=serializers.CharField(),
         charge=serializers.IntegerField(), pose=serializers.IntegerField(), rendu=serializers.IntegerField(),
         a_rendre=serializers.IntegerField(), emplacement=_lieu())))
@@ -83,6 +91,20 @@ def lire_corps(request, exige):
         if lu['installation'] != intervention.installation:
             raise ValidationError({'intervention': ['Cette intervention est celle d’un autre chantier.']})
     return lu, intervention, (donnees.get('remis_a') or '').strip()
+
+
+def lire_sortie(request):
+    """Le corps d'une sortie de plusieurs articles ; ``source`` vide = le dépôt principal."""
+    from apps.installations.selectors import installation_scoped
+    donnees, company = corps_objet(request), request.user.company
+    types_corps_ou_400(donnees, textes=('note',), ids=('source', 'installation'),
+                       nuls=('source', 'installation'), longueurs={'note': 2000})
+    if not isinstance(donnees.get('accepter_depassement', False), bool):
+        raise ValidationError({'accepter_depassement': ['Booléen attendu (true/false).']})
+    return {'note': (donnees.get('note') or '').strip(), 'lignes': _lignes(donnees.get('lignes')),
+            'accepter_depassement': donnees.get('accepter_depassement', False),
+            'source': _emplacement(company, donnees, 'source'),
+            'installation': _lie(company, donnees, 'installation', installation_scoped, 'Chantier inconnu.')}
 
 
 def _lie(company, donnees, nom, lecteur, message):

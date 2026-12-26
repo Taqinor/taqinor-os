@@ -5,7 +5,9 @@ from unittest import mock
 
 from django.utils import timezone
 
-from apps.stock.models import ContexteMouvement, GesteStock, MouvementStock, StockEmplacement
+from apps.stock.models import (
+    ContexteMouvement, GesteStock, LigneGeste, MouvementStock, PointAVerifier, StockEmplacement,
+)
 from apps.stock.models_wms import BlocageQualite
 from apps.stock.services import record_stock_movement
 from apps.stock.services_wms import lever_quarantaine, quantite_en_quarantaine
@@ -53,6 +55,7 @@ class AnnulerUnGesteTests(BaseGestes):
         self.assertEqual(seconde.status_code, 409)
         self.assertRegex(seconde.data['detail'], r'^Ce geste est déjà annulé \(à \d\d:\d\d\)\.$')
         self.assertEqual(self.annuler(premiere.data['id']).status_code, 409)
+        self.assertFalse(PointAVerifier.objects.filter(ligne_geste__geste_id=geste['id'], regle_le=None).exists())
         self.assertEqual((GesteStock.objects.count(), self.soldes(self.panneau)), (2, (112, 0, 148)))
 
     def test_ce_qui_est_pose_rendu_ou_parti_ne_revient_pas(self):
@@ -67,6 +70,15 @@ class AnnulerUnGesteTests(BaseGestes):
         self.assertEqual(self.annuler(rails['id']).data['detail'],
                          'Impossible : 1 de ces 5 « Rail 4,20 m » est sorti de « Camionnette Youssef » entre-temps.')
         self.assertFalse(GesteStock.objects.filter(type='annulation').exists())
+
+    def test_annuler_un_geste_ferme_ses_points(self):
+        geste = self.charger([(self.rail, 1)]).data
+        ligne = LigneGeste.objects.get(geste_id=geste['id'])
+        point = PointAVerifier.objects.create(
+            company=self.co, type='chargement_au_dela', message='x', produit=self.rail, ligne_geste=ligne)
+        self.assertEqual(self.annuler(geste['id']).status_code, 201)
+        point.refresh_from_db()
+        self.assertEqual(point.note_reglement, 'annulé')
 
     def test_annuler_un_retour_reprend_l_abime(self):
         self.charger([(self.rail, 10)])
@@ -181,3 +193,24 @@ class AnnulerUnMouvementTests(BaseGestes):
         self.assertEqual(self.annuler(mouvement, self.hamza).status_code, 403)
         voisin = self.compte('voisin', ['stock_magasin', 'stock_voir'], self.autre)
         self.assertEqual(self.annuler(mouvement, voisin).status_code, 404)
+
+    def test_la_sortie_faite_pour_un_chantier_s_annule_celle_de_la_pose_non(self):
+        def pour_le_chantier(note):
+            mouvement = self.ecrire(reference='CHT-202612-0007', note=note)
+            ContexteMouvement.objects.create(company=self.co, mouvement=mouvement, installation=self.villa)
+            return mouvement
+
+        self.villa.reference = 'CHT-202612-0007'
+        self.villa.save(update_fields=['reference'])
+        for note in ('Consommation chantier CHT-202612-0007', 'Consommation réelle intervention 4'):
+            self.assertEqual(self.annuler(pour_le_chantier(note)).status_code, 409, note)
+        self.assertEqual(self.annuler(pour_le_chantier('Retour prévu vendredi')).status_code, 201)
+
+    def test_annuler_ferme_les_points_encore_ouverts(self):
+        mouvement = self.saisir('sortie', 1)
+        point = PointAVerifier.objects.create(
+            company=self.co, type='sortie_au_dela', message='x', produit=self.onduleur, mouvement=mouvement)
+        self.assertEqual(self.annuler(mouvement).status_code, 201)
+        point.refresh_from_db()
+        self.assertEqual((point.regle_par, point.note_reglement, point.regle_le is None),
+                         (self.omar, 'annulé', False))

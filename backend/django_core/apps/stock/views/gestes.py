@@ -1,4 +1,5 @@
 """Gestes de stock du terrain : charger, rendre, relire, dire ce qui reste (L5 Stock, D8, D9)."""
+from django.db import transaction
 from django.db.models import Q
 from django.http import Http404
 from drf_spectacular.utils import extend_schema
@@ -13,13 +14,15 @@ from core.idempotency import IdempotentCreateMixin
 from core.openapi_operations import mots_operation
 from core.pagination import StandardPagination
 
-from .. import corps_gestes, services_annulation, services_gestes
+from .. import corps_gestes, services_annulation, services_gestes, services_sortie
 from ..bilan_chantier import bilans, chantiers_a_rendre
 from ..droits_gestes import chantiers_lisibles, gestes_lisibles
+from ..droits_magasin import PeutSortirDuStock
 from ..gestes_servis import avec_ses_liens, bilans_servis, geste_servi, gestes_servis
 from ..models import GesteStock
 from ..openapi_helpers import DATE_OU_VIDE, ID_OU_VIDE, INT, STR, P, corps, detail_reponse
 from ..serializers import MouvementStockSerializer
+from ..serializers_sortie import MouvementSaisiReponse, sortie_servie
 from ..utils.params import choix_ou_400, date_ou_400, id_requete_ou_400, valeur_unique_ou_400
 
 _REFUS = {400: detail_reponse(), 403: detail_reponse(), 409: detail_reponse()}
@@ -70,6 +73,26 @@ class RendreGesteView(_EcritureGeste):
         lu, _intervention, _remis_a = corps_gestes.lire_corps(request, exige='source')
         geste = services_gestes.rendre(company=request.user.company, user=request.user, **lu)
         return Response(geste_servi(geste, request.user), status=status.HTTP_201_CREATED)
+
+
+class SortirGesteView(_EcritureGeste):
+    """``POST gestes/sortir/`` : plusieurs articles sortis d'un lieu, tout ou rien."""
+
+    permission_classes = [PeutSortirDuStock]
+
+    @extend_schema(request=corps_gestes.SORTIR, responses={201: corps(
+        'SortieGroupeeServie', mouvements=MouvementSaisiReponse(many=True),
+        a_verifier=serializers.IntegerField()), **_REFUS})
+    def post(self, request):
+        return self._avec_idempotence(request, lambda: self._sortir(request))
+
+    def _sortir(self, request):
+        lu = corps_gestes.lire_sortie(request)
+        with transaction.atomic():
+            faites = services_sortie.sortir_du_magasin(company=request.user.company, user=request.user, **lu)
+        context = {'request': request}
+        return Response({'mouvements': [sortie_servie(m, context) for m, _ in faites],
+                         'a_verifier': sum(n for _, n in faites)}, status=status.HTTP_201_CREATED)
 
 
 class BilanGestesView(_LectureGeste):

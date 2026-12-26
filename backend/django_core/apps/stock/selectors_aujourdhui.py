@@ -15,6 +15,7 @@ from core.permissions import _user_has_or_legacy
 from . import selectors_aujourdhui_achats as achats
 from . import selectors_aujourdhui_terrain as terrain
 from .droits_magasin import gere_le_magasin
+from .profil_article import poser_noms_courts
 
 logger = logging.getLogger(__name__)
 
@@ -138,4 +139,4 @@ def aujourdhui(user):
     for nom, permis, lire in sections:
         corps[nom] = _section(nom, permis, lire, erreurs)
     corps['sections_en_erreur'] = erreurs
-    return corps
+    return poser_noms_courts(company, corps)

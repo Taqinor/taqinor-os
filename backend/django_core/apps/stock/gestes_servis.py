@@ -5,6 +5,8 @@ from core.user_display import nom_affiche
 
 from .droits_magasin import gere_le_magasin
 from .lieux import lieu_servi
+from .profil_article import poser_noms_courts
+from .services_annulation import geste_annulable
 from .services_gestes import nom_du_chantier
 
 
@@ -34,7 +36,8 @@ def gestes_servis(gestes, user):
     gestes = list(gestes)
     chantiers = chantiers_servis({g.installation_id: g.installation for g in gestes if g.installation_id}.values())
     magasin = gere_le_magasin(user)
-    return [_geste(g, chantiers.get(g.installation_id), magasin or g.created_by_id == user.pk) for g in gestes]
+    servis = [_geste(g, chantiers.get(g.installation_id), magasin or g.created_by_id == user.pk) for g in gestes]
+    return poser_noms_courts(user.company, servis)
 
 
 def geste_servi(geste, user):
@@ -51,7 +54,7 @@ def _geste(geste, chantier, le_sien):
         'par': {'id': auteur.pk, 'nom': nom_affiche(auteur)} if auteur else None,
         'source': lieu_servi(geste.source), 'destination': lieu_servi(geste.destination),
         'installation': chantier, 'remis_a': geste.remis_a, 'note': geste.note, 'lignes': lignes,
-        'annulable': bool(le_sien and inverse is None and geste.type != geste.Type.ANNULATION),
+        'annulable': bool(le_sien and geste_annulable(geste, inverse)),
         'annule_par_geste_id': inverse.pk if inverse else None, 'annule_geste_id': geste.annulation_de_id,
         'annule_le': heure_servie(inverse.created_at) if inverse else None,
         'a_verifier': sum(1 for ligne in geste.lignes.all() for p in ligne.points.all() if p.regle_le is None)}
@@ -69,9 +72,10 @@ def _ligne(ligne):
 def bilans_servis(paires):
     """``[(chantier, lignes de bilan)]`` → la forme du bilan, dans le même ordre."""
     chantiers = chantiers_servis([installation for installation, _lignes in paires])
-    return [{
+    servis = [{
         'installation': chantiers[installation.pk], 'lignes': [{
             'produit_id': li['produit'].pk, 'nom': li['produit'].nom, 'sku': li['produit'].sku,
             'unite': li['produit'].unite_stock, 'charge': li['charge'], 'pose': li['pose'], 'rendu': li['rendu'],
             'a_rendre': li['a_rendre'], 'emplacement': lieu_servi(li['emplacement'])} for li in lignes],
         'pose_dite': any(li['pose'] for li in lignes)} for installation, lignes in paires]
+    return poser_noms_courts(paires[0][0].company_id, servis) if servis else servis

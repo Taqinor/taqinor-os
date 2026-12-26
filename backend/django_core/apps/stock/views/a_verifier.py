@@ -36,6 +36,7 @@ class PointAVerifierReponse(serializers.Serializer):
     type = serializers.ChoiceField(choices=PointAVerifier.Type.values)
     message = serializers.CharField()
     produit = corps('StockPointProduit', id=serializers.IntegerField(), nom=serializers.CharField(),
+                    nom_court=serializers.CharField(),
                     sku=serializers.CharField(allow_null=True))
     quantite = serializers.IntegerField()
     emplacement = corps('StockPointLieu', id=serializers.IntegerField(), nom=serializers.CharField(),
@@ -78,7 +79,6 @@ class PointsAVerifierView(APIView):
     http_method_names = ['get', 'head', 'options']
 
     @extend_schema(
-        operation_id='stock_a_verifier_list',
         parameters=[P('ouvert', enum=['1'], desc='1 : seulement ce qui reste à régler'),
                     P('type', enum=PointAVerifier.Type.values),
                     P('page', int, mini=1), P('page_size', int)],

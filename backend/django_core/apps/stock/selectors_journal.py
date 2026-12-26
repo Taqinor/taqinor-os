@@ -14,11 +14,12 @@ from .models import (
     ContexteMouvement, EmplacementStock, GesteStock, LigneGeste, MouvementStock,
     PointAVerifier, TransfertStock,
 )
+from .profil_article import poser_noms_courts
+from .services_annulation import geste_annulable, mouvement_annulable
 
 GENRES = ('entree', 'sortie', 'chargement', 'retour', 'pose', 'casse', 'ajustement', 'annulation')
 MOUVEMENT, GESTE, TRANSFERT = 1, 2, 3
 _PREFIXES = {MOUVEMENT: 'mouvement', GESTE: 'geste', TRANSFERT: 'transfert'}
-_DEPLACEMENTS = ('chargement', 'retour')
 
 
 def chantiers_de_la_societe(company):
@@ -193,17 +194,9 @@ def _cle(origine, pk):
     return f'{_PREFIXES[origine]}-{pk}' if pk else None
 
 
-def _annulable_mouvement(mouvement, contexte, annule_par):
-    """Règle PRUDENTE (la règle définitive est celle du geste « annuler ») :
-    seule une saisie sans référence de document, ni annulée ni annulation."""
-    return (not (mouvement.reference or '').strip() and annule_par is None
-            and (contexte is None or contexte.annulation_de_id is None)
-            and mouvement.type_mouvement != MouvementStock.TypeMouvement.TRANSFERT)
-
-
 def _lire_mouvements(company, ids):
     lignes = {m.pk: m for m in MouvementStock.objects.filter(company=company, pk__in=ids)
-              .select_related('produit', 'created_by')}
+              .select_related('produit', 'created_by', 'contexte__installation')}
     contextes = {c.mouvement_id: c for c in ContexteMouvement.objects.filter(
         company=company, mouvement_id__in=ids).select_related('emplacement', 'emplacement__profil')}
     annules = dict(ContexteMouvement.objects.filter(company=company, annulation_de_id__in=ids)
@@ -237,7 +230,7 @@ def _ligne_mouvement(m, contexte, annule_par, principal):
         'deplace': deplace,
         'articles': [_article(m.produit, quantite, None if deplace else m.quantite_apres,
                               (contexte.soldes if contexte else None) or [])],
-        'annulable': _annulable_mouvement(m, contexte, annule_par),
+        'annulable': mouvement_annulable(m, annule_par),
         'annulee_par': _cle(MOUVEMENT, annule_par),
         'annule_ligne': _cle(MOUVEMENT, contexte.annulation_de_id if contexte else None),
     }
@@ -256,7 +249,7 @@ def _ligne_geste(geste):
         'de': lieu_servi(geste.source), 'vers': lieu_servi(geste.destination), 'deplace': True,
         'articles': [_article(li.produit, li.quantite, li.en_tout, _soldes_de_ligne(geste, li), li.numeros_serie)
                      for li in sorted(geste.lignes.all(), key=lambda li: li.pk)],
-        'annulable': geste.type in _DEPLACEMENTS and annule_par is None,
+        'annulable': geste_annulable(geste, annule_par),
         'annulee_par': _cle(GESTE, annule_par.pk if annule_par else None),
         'annule_ligne': _cle(GESTE, geste.annulation_de_id),
     }
@@ -315,4 +308,4 @@ def lignes_du_journal(company, page):
             'par': personne(objet.created_by),
             'installation': chantiers.get(chantier_de.get((origine, pk))),
             **corps, 'a_verifier': (origine, pk) in ouverts})
-    return servies
+    return poser_noms_courts(company, servies)

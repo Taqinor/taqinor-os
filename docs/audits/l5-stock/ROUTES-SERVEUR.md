@@ -22,6 +22,7 @@ Préfixe : `/api/django/stock/`.
 | TelAccueilTech, « Demander au bureau » | `POST /api/django/installations/demandes-achat/`, déjà ouvert au technicien : créer, ajouter une ligne, soumettre, relire | forme d’aujourd’hui | (test seul) | servi |
 | « Demander au bureau » en un envoi | `POST /api/django/installations/demandes-achat/demander/` | `demander_au_bureau.json` (installations) | ASTK283 | lot 1 |
 | Mouvements, « Sortir » | `POST mouvements/` avec `installation`, `emplacement_source`, `accepter_depassement` | `sortie_pour_un_chantier.json` | ASTK275, 277 | lot 1 |
+| Mouvements, « Sortir » plusieurs articles | `POST gestes/sortir/` (tout ou rien, un seul 409 `depassement`, droit `stock_magasin`) | `gestes_stock.json` (`autres_routes.sortir`) | lot 1 | lot 1 |
 | Inventaire, TelComptage | `GET lieux/`, `PATCH lieux/<id>/` ; `/api/django/installations/sessions-comptage/`, `…/comptage-lignes/<id>/`, `…/appliquer/` | `lieux_stock.json`, `comptage_par_lieu.json` | ASTK279, 280, 281 | lot 1 |
 | Achats | `POST bons-commande-fournisseur/<id>/whatsapp/` avec `marquer: false`, puis `…/confirmer-envoi/` | `envoi_fournisseur.json` | ASTK285 | lot 1 |
 | Reception, TelReception | `POST receptions-fournisseur/<id>/confirmer/`, clé neuve `trop_recu` | `envoi_fournisseur.json` | ASTK284 | lot 1 |

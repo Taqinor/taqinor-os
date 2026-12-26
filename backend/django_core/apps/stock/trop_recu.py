@@ -18,6 +18,7 @@ from .erreurs_achats import ConflitEtat, EtatIncompatible
 from .models import (
     ContexteMouvement, MouvementStock, PointAVerifier, Produit, ReceptionFournisseur,
 )
+from .profil_article import poser_noms_courts
 from .serializers import BonCommandeFournisseurSerializer, ReceptionFournisseurSerializer
 
 GARDER = 'garder'
@@ -28,6 +29,7 @@ class TropRecuLigneSerializer(serializers.Serializer):
     """Une ligne arrivée en trop (``contract_samples/envoi_fournisseur.json``)."""
     produit_id = serializers.IntegerField()
     nom = serializers.CharField()
+    nom_court = serializers.CharField()
     attendu = serializers.IntegerField()
     compte = serializers.IntegerField()
     entre = serializers.IntegerField()
@@ -82,7 +84,7 @@ def lignes_trop_recu(reception):
             'produit_id': ligne.produit_id, 'nom': ligne.produit.nom,
             'attendu': ligne.quantite_appliquee, 'compte': ligne.quantite,
             'entre': ligne.quantite_appliquee, 'en_trop': en_trop, 'point_id': point.pk})
-    return sortie
+    return poser_noms_courts(reception.company_id, sortie)
 
 
 @extend_schema_serializer(component_name='ReceptionFournisseur')  # même composant publié

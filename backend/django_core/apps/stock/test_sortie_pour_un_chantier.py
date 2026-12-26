@@ -13,6 +13,7 @@ from rest_framework.test import APIClient
 from apps.crm.models import Client
 from apps.installations.models import Installation, StockReservation
 from apps.installations.services import _apply_stock_statut_effects
+from apps.roles.models import Role
 from apps.stock.models import EmplacementStock, MouvementStock, Produit, StockEmplacement
 from authentication.models import Company
 
@@ -118,3 +119,58 @@ class SortiePourUnChantierTests(BaseSortie):
                                     'quantite': 1, **corps}, format='json')
             self.assertEqual(r.status_code, 400, r.data)
             self.assertIn(next(iter(corps)), r.json())
+
+
+class SortirPlusieursArticlesTests(BaseSortie):
+    ROUTE = '/api/django/stock/gestes/sortir/'
+
+    def setUp(self):
+        super().setUp()
+        self.rail = Produit.objects.create(
+            company=self.company, nom='Rail', sku='RAIL-S', prix_vente=10, prix_achat=8, quantite_stock=2)
+
+    def _grouper(self, lignes, attendu=201, cle=None, api=None, **corps):
+        r = (api or self.api).post(self.ROUTE, {'lignes': [
+            {'produit': p.pk, 'quantite': q} for p, q in lignes], **corps},
+            format='json', **({'HTTP_IDEMPOTENCY_KEY': cle} if cle else {}))
+        self.assertEqual(r.status_code, attendu, r.data)
+        return r.json()
+
+    def test_tout_sort_d_un_coup_pour_le_chantier(self):
+        inst = self._chantier('CHT-1', promis=2)
+        rendu = self._grouper([(self.onduleur, 1), (self.rail, 2), (self.onduleur, 1)], installation=inst.pk)
+        self.assertEqual(set(rendu), {'mouvements', 'a_verifier'})
+        for mouvement in rendu['mouvements']:
+            self.assertLessEqual(set(FORME['exemple']), set(mouvement))
+            self.assertEqual((mouvement['reference'], mouvement['installation']), ('CHT-1', inst.pk))
+            self.assertFalse([cle for cle in mouvement if 'prix' in cle or 'cout' in cle])
+        self.assertEqual([m['quantite'] for m in rendu['mouvements']], [2, 2])
+        self.assertEqual((rendu['a_verifier'], self._stock()), (0, 3))
+        self.assertTrue(StockReservation.objects.get(installation=inst).consomme)
+
+    def test_un_seul_refus_nomme_toutes_les_lignes_et_rien_n_est_ecrit(self):
+        lignes = [(self.onduleur, 9), (self.rail, 3)]
+        refus = self._grouper(lignes, attendu=409)
+        self.assertEqual((refus['code'], [li['produit_id'] for li in refus['lignes']]),
+                         ('depassement', [self.onduleur.pk, self.rail.pk]))
+        self.assertFalse(MouvementStock.objects.exists())
+        rendu = self._grouper(lignes, accepter_depassement=True, source=self.depot.pk)
+        self.assertEqual((rendu['a_verifier'], self._stock()), (2, -4))
+
+    def test_le_meme_envoi_ne_sort_qu_une_fois(self):
+        premiere = self._grouper([(self.onduleur, 1)], cle='sortie-1')
+        self.assertEqual(self._grouper([(self.onduleur, 1)], cle='sortie-1'), premiere)
+        self.assertEqual((MouvementStock.objects.count(), self._stock()), (1, 4))
+
+    def test_reserve_au_magasin_et_borne_a_la_societe(self):
+        autre = Company.objects.create(slug='co-voisine', nom='Voisine')
+        role = Role.objects.create(company=self.company, nom='Terrain', permissions=['stock_voir', 'stock_mouvement'])
+        terrain = APIClient()
+        terrain.force_authenticate(get_user_model().objects.create_user(
+            username='terrain', password='x', company=self.company, role=role, role_legacy='normal'))
+        self.assertIn('réservé au magasin', str(self._grouper([(self.onduleur, 1)], attendu=403, api=terrain)))
+        ailleurs = Produit.objects.create(company=autre, nom='Ailleurs', sku='X', prix_vente=1, quantite_stock=3)
+        self.assertIn('lignes', self._grouper([(self.onduleur, 1), (ailleurs, 1)], attendu=400))
+        chantier = self._chantier('CHT-V', company=autre)
+        self.assertIn('installation', self._grouper([(self.onduleur, 1)], attendu=400, installation=chantier.pk))
+        self.assertFalse(MouvementStock.objects.exists())

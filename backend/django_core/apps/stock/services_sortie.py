@@ -151,3 +151,30 @@ class SortieDuMagasin:
             message=f'Sortie de {ligne["demande"]} « {ligne["nom"][:150]} » : {constat}.',
             quantite=ligne['demande'] - min(au_lieu, libre), user=mouvement.created_by,
             emplacement=lieu, installation=self.installation, mouvement=mouvement)
+
+
+def sortir_du_magasin(*, company, user, source, installation, lignes, note, accepter_depassement):
+    """Plusieurs articles d'un seul geste du magasin, tout ou rien (dans la
+    transaction de l'appelant) : un seul refus qui nomme toutes les lignes.
+    Rend ``[(mouvement, ce qui est à vérifier)]``."""
+    from .services import mouvement_type_sortie, record_stock_movement
+    from .services_a_verifier import Depassement, depassements
+    from .services_gestes import verrouiller_les_articles
+    from .services_wms import note_sortie_sans_lot
+    demandes = verrouiller_les_articles(company, lignes)
+    au_dela = depassements(company, demandes, source, installation)
+    if au_dela and not accepter_depassement:
+        raise Depassement(au_dela)
+    reference = installation.reference if installation is not None else None
+    faites = []
+    for produit, quantite in demandes.items():
+        sortie = SortieDuMagasin(produit, quantite, {
+            'emplacement_source': source, 'installation': installation, 'accepter_depassement': True})
+        avant = produit.quantite_stock
+        mouvement = record_stock_movement(
+            company=company, produit=produit, type_mouvement=mouvement_type_sortie(), quantite=quantite,
+            quantite_avant=avant, quantite_apres=avant - quantite, reference=reference,
+            note=note_sortie_sans_lot(company, produit, note), created_by=user, emplacement_source=source)
+        sortie.terminer(mouvement)
+        faites.append((mouvement, len(sortie.lignes)))
+    return faites

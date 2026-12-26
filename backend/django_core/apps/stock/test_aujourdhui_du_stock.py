@@ -128,7 +128,8 @@ class TestAujourdhuiDuStock(TestCase):
         self.assertEqual(
             (article['produit_id'], article['quantite'], article['raison'], article['regle_quantite']),
             (self.rail.pk, 5, '1 disponible, seuil 3, 0 en route', 'On vise 6 : deux fois le seuil.'))
-        self.assertEqual(corps['a_commander']['bas_mais_en_route'], [{'produit_id': self.cable.pk, 'nom': 'Cable'}])
+        self.assertEqual(corps['a_commander']['bas_mais_en_route'], [
+            {'produit_id': self.cable.pk, 'nom': 'Cable', 'nom_court': 'Cable'}])
         charge = corps['a_charger'][0]
         self.assertEqual(
             (charge['equipe'], charge['articles_total'], charge['articles_prets'], charge['charge']),

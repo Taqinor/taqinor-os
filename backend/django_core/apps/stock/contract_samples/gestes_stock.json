@@ -34,6 +34,7 @@
         "id": 31,
         "produit_id": 5,
         "nom": "Panneau Jinko Tiger Neo 710 Wc",
+        "nom_court": "Jinko 710 Wc",
         "sku": "PAN-JK-710",
         "quantite": 10,
         "unite": "u",
@@ -48,6 +49,7 @@
         "id": 32,
         "produit_id": 9,
         "nom": "Onduleur réseau Huawei 6 kW",
+        "nom_court": "Huawei 6 kW",
         "sku": "OND-HW-6K",
         "quantite": 1,
         "unite": "u",
@@ -97,6 +99,7 @@
       {
         "produit_id": 9,
         "nom": "Onduleur réseau Huawei 6 kW",
+        "nom_court": "Huawei 6 kW",
         "demande": 3,
         "au_lieu": 5,
         "disponible": 1,
@@ -138,6 +141,23 @@
       "reponse_201": "la forme `exemple`, `type` = `retour`",
       "regle": "`etat` = `bon` ou `abime`. L'abîmé rentre au dépôt et passe « mis de côté » : compté en stock, pas disponible. Rendu par un technicien : compté tout de suite, une ligne « à vérifier » de type `retour_a_controler` (D12). Plus que « à rendre » : même 409 `depassement`."
     },
+    "sortir": {
+     "endpoint": "POST /api/django/stock/gestes/sortir/",
+     "corps": {
+      "source": null,
+      "installation": 37,
+      "note": "",
+      "accepter_depassement": false,
+      "lignes": [
+       {
+        "produit": 12,
+        "quantite": 6
+       }
+      ]
+     },
+     "reponse_201": "`{mouvements: [forme `exemple` de sortie_pour_un_chantier.json], a_verifier: nombre de points à vérifier créés}`",
+     "regle": "Droit `stock_magasin`. Tout ou rien, en-tête `Idempotency-Key`. `source` vide = le dépôt principal. Un article répété est cumulé en un seul mouvement. Au-delà du libre : un seul 409 `depassement` qui liste tous les articles en cause ; rien n'est écrit."
+    },
     "liste": {
       "endpoint": "GET /api/django/stock/gestes/",
       "parametres": [
@@ -176,6 +196,7 @@
           {
             "produit_id": 12,
             "nom": "Rail aluminium 4,20 m",
+            "nom_court": "Rail aluminium 4,20 m",
             "sku": "STR-R42",
             "unite": "u",
             "charge": 40,

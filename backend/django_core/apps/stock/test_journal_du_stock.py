@@ -104,7 +104,7 @@ class JournalDuStockTests(TestCase):
         sortie = self._mouvement('sortie', 1, 51, 50)
         annulation = self._mouvement('entree', 1, 50, 51)
         ContexteMouvement.objects.create(company=self.company, mouvement=annulation, annulation_de=sortie)
-        inventaire = self._mouvement('ajustement', 2, 51, 49, reference='INV-1')
+        inventaire = self._mouvement('ajustement', 2, 51, 49, reference='INVENTAIRE-1')
         deplacement = self._transfert(self.articles[1])
         PointAVerifier.objects.create(
             company=self.company, type='sortie_au_dela', message='x', produit=self.articles[0], mouvement=casse)

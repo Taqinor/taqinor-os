@@ -202,7 +202,8 @@ class QuantiteAppliqueeTests(TestCase):
         self.assertEqual(
             (point.type, point.quantite, point.reception_id, point.regle_le), ('trop_recu', 8, rec.pk, None))
         attendu = [{'produit_id': self.produit.pk, 'nom': self.produit.nom, 'attendu': 72,
-                    'compte': 80, 'entre': 72, 'en_trop': 8, 'point_id': point.pk}]
+                    'compte': 80, 'entre': 72, 'en_trop': 8, 'point_id': point.pk,
+                    'nom_court': self.produit.nom}]
         self.assertEqual(resp.data['trop_recu'], attendu)
         self.assertEqual(self.api.get(f'{BASE}/{rec.pk}/').data['trop_recu'], attendu)
         forme = json.loads((Path(__file__).parent / 'contract_samples' / 'envoi_fournisseur.json')
