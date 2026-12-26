@@ -88,7 +88,7 @@ def rappel_fixe(user, depuis):
 def _geste(**champs):
     return GestePriseEnMain(
         version=1, role='Commercial', palier='aujourd_hui',
-        module='Suivi des leads', chemin='/crm/relances',
+        module='Suivi des relances', chemin='/crm/relances',
         ancre=f"geste-{champs['cle'].replace('_', '-')}", **champs)
 
 

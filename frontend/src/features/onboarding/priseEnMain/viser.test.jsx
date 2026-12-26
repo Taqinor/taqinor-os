@@ -150,3 +150,23 @@ describe('L’aide sur la fiche d’un lead (A-06)', () => {
     expect(screen.getByRole('button', { name: /Planifier/ })).toBeInTheDocument()
   })
 })
+
+// Z5-7 — le registre ne nomme qu'un écran par geste ; il s'en fait aussi ailleurs.
+describe('L’aide sur le chantier et sur la fiche (Z5-7)', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it.each([
+    ['/ma-journee/sur-le-toit/9', '/ma-journee', ['cocher_materiel', 'pointer_arrivee', 'signer_securite',
+      'prendre_photos', 'remplir_fiche', 'scanner_series', 'noter_consommation', 'signaler_reserve']],
+    ['/ma-journee/fin-de-journee/9', '/ma-journee', ['signer_fin_journee', 'cloturer_chantier']],
+    ['/crm/leads/9', '/ventes/devis', ['creer_devis', 'voir_pdf_devis', 'envoyer_devis']],
+  ])('%s propose les gestes qui s’y font', (ecran, menu, cles) => {
+    const gestes = [...cles, 'ailleurs'].map((cle) => ({
+      ...technicien.paliers[0].gestes[1], cle, titre: `geste ${cle}`, chemin: menu, ancre: `geste-${cle}`,
+    }))
+    const ses = { ...technicien, paliers: [{ ...technicien.paliers[0], gestes }] }
+    monter(<PanneauAide donnees={ses} ecran={ecran} onFermer={() => {}} />, ecran)
+    for (const cle of cles) expect(screen.getByRole('button', { name: new RegExp(`geste ${cle}`) })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /geste ailleurs/ })).toBeNull()
+  })
+})

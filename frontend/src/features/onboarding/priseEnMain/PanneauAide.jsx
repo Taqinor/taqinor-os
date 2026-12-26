@@ -14,10 +14,17 @@ import GesteAbsent from './GesteAbsent'
 import Nouvelles from './Nouvelles'
 import { useViser } from './viser'
 
-// La fiche d'un lead porte les mêmes gestes que sa ligne de la file (A-06).
-const SUR_LA_FICHE = ['noter_appel', 'envoyer_whatsapp', 'fixer_rappel', 'planifier_visite']
+// Le registre ne nomme qu'un écran par geste ; ceux-ci s'en font aussi ailleurs
+// (A-06, Z5-7) : fiche d'un lead, intervention et fin de journée du chantier.
+const AUSSI_ICI = [
+  [/^\/crm\/leads\/\d+$/, ['noter_appel', 'envoyer_whatsapp', 'fixer_rappel', 'planifier_visite',
+    'creer_devis', 'voir_pdf_devis', 'envoyer_devis']],
+  [/^\/ma-journee\/sur-le-toit\/\d+$/, ['cocher_materiel', 'pointer_arrivee', 'signer_securite', 'prendre_photos',
+    'remplir_fiche', 'scanner_series', 'noter_consommation', 'signaler_reserve']],
+  [/^\/ma-journee\/fin-de-journee\/\d+$/, ['signer_fin_journee', 'cloturer_chantier']],
+]
 const surCetEcran = (g, ecran) => Boolean(document.querySelector(`[data-aide="${g.ancre}"]`)) || chemin(g) === ecran
-  || (/^\/crm\/leads\/\d+$/.test(ecran) && SUR_LA_FICHE.includes(g.cle))
+  || AUSSI_ICI.some(([route, cles]) => route.test(ecran) && cles.includes(g.cle))
 const signaler = (g) => { Promise.resolve(signalerOuverture(g.cle)).catch(() => {}) }
 
 function etatDit(g) {

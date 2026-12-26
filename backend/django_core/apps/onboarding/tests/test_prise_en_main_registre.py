@@ -104,3 +104,12 @@ class RegistreTests(SimpleTestCase):
         champs = {f.name for f in fields(registre.GestePriseEnMain)}
         self.assertEqual(champs - {'lire'}, CLES_REGISTRE - {
             'en_service', 'masque', 'essentiel'})
+
+    def test_ecran_nomme_comme_le_menu(self):
+        # Z5-7 — les libellés du menu (`module.config.jsx` du frontend).
+        menu = {'/crm/relances': 'Suivi des relances',
+                '/ventes/paiements': 'Encaissements'}
+        servis = {(g.chemin, g.module)
+                  for app in ('apps.crm', 'apps.facturation')
+                  for g in registre._gestes_de_l_app(app) if g.chemin in menu}
+        self.assertEqual(servis, set(menu.items()))

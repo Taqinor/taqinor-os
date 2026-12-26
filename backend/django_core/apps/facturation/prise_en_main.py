@@ -35,6 +35,6 @@ GESTES = declarer(GestePriseEnMain(
     cle='encaisser_paiement', version=1, role='Commercial', palier='ensuite',
     ordre=2, droit='encaisser', titre='Encaisser un paiement',
     pourquoi='Le reste à payer du client est juste.',
-    se_coche_quand='un paiement est enregistré', module='Paiements',
+    se_coche_quand='un paiement est enregistré', module='Encaissements',
     chemin='/ventes/paiements', ancre='geste-encaisser-paiement',
     preuve='fait', lire=_paiement_encaisse))
