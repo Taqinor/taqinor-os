@@ -54,6 +54,8 @@ function ouvrir(auth = { role: 'admin', role_nom: '', permissions: [] }) {
     </Provider>,
   )
 }
+// L'aperçu du mouvement inverse : « Annuler » dans la boîte l'écrit.
+const confirmerAnnulation = () => fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Annuler' }))
 const zone = async (nom) => within(await screen.findByRole('region', { name: nom }))
 
 describe('Fiche article (bureau)', () => {
@@ -76,6 +78,7 @@ describe('Fiche article (bureau)', () => {
     api.request.mockRejectedValueOnce(erreur(409, REFUS)).mockResolvedValueOnce({ data: {} })
     ouvrir()
     fireEvent.click((await screen.findAllByRole('button', { name: 'Annuler' }))[0])
+    confirmerAnnulation()
     expect(await screen.findByText(REFUS.lignes[0].message)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Annuler quand même' }))
     expect(await screen.findByText('Annulation enregistrée.')).toBeTruthy()
@@ -115,6 +118,17 @@ describe('Fiche article (bureau)', () => {
 
   const avec = (cles) => servir({ '/stock/produits/5/': { ...PRODUIT, ...cles } })
   const texte = async () => (await screen.findByRole('region', { name: 'Combien' })).textContent
+
+  it('dit « libre, rendu le 11 déc. » quand la frise le sert', async () => {
+    const frise = exempleContrat('stock', 'frise_serie')
+    const numero = 'HW6K-2611-0414'
+    servir({
+      '/installations/series-entrepot/': page([{ ...SERIE, numero_serie: numero, statut: 'en_stock', installation: null, installation_nom: null }]),
+      '/stock/series/frise/': { ...frise, numero, appareil: { ...frise.appareil, numero_serie: numero, etat: 'libre', frise: [{ ...frise.appareil.frise[1], etape: 'rendu', date: '2026-12-11' }] } },
+    })
+    ouvrir()
+    expect(await (await zone('Numéros de série')).findByText('libre, rendu le 11 déc.')).toBeTruthy()
+  })
 
   it('ne compte pas en stock un numéro rendu au fournisseur, et ne dit pas « posé » une vente au comptoir', async () => {
     servir({ '/installations/series-entrepot/': page([
@@ -159,7 +173,7 @@ describe('Fiche article (bureau)', () => {
     api.request.mockResolvedValue({ data: LIBERE })
     ouvrir()
     fireEvent.click(await screen.findByRole('button', { name: 'Libérer Villa Idrissi' }))
-    expect(await screen.findByText(/reposée au prochain recalcul/)).toBeTruthy()
+    expect(await screen.findByText(/sera promis à nouveau/)).toBeTruthy()
     expect(api.request).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Libérer' }))
     const status = await screen.findByText(/Libéré : Villa Idrissi/)
@@ -205,6 +219,7 @@ describe('Fiche article (bureau)', () => {
     api.request.mockRejectedValue(coupure())
     const vue = ouvrir(moi(7))
     fireEvent.click(await (await zone('Historique')).findByRole('button', { name: 'Annuler' }))
+    confirmerAnnulation()
     expect(await screen.findByText(/gardée sur cet appareil/)).toBeTruthy()
     return vue
   }

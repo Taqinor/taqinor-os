@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useState, Fragment } from 'react'
 import { useSelector } from 'react-redux'
 import { useSearchParams } from 'react-router-dom'
 import Icone from '../dessin/Icone'
@@ -7,10 +7,13 @@ import { EtatEnvoi, EtatLecture, TeteTelephone } from '../commun/Pieces'
 import useLecture from '../commun/useLecture'
 import { chiffresDe, compte, equipeDite, jour, lieu, pluriel } from '../commun/mots'
 import Choisir from './gestestelephone/Choisir'
+import Collegue from './gestestelephone/Collegue'
+import { suiteManque } from './aujourdhui/textes'
 import LigneCharger from './gestestelephone/LigneCharger'
 import Suite, { Depassement } from './gestestelephone/Suite'
 import { Volet, VoletCherche, VoletQuantite, VoletScanArticle, VoletScanSerie, VoletSerie } from './gestestelephone/Volet'
 import { lireChargement, lireReserve, motArticle } from './gestestelephone/donnees'
+import { pourquoiChoisir } from './mouvements/lignesGeste'
 import useGeste from './gestestelephone/useGeste'
 import useListe from './gestestelephone/useListe'
 
@@ -61,6 +64,8 @@ function Chargement({ chantier, reserve, retour }) {
 
   const fini = ['fait', 'garde', 'annule', 'annulation'].includes(geste.suite?.type)
   const inst = donnees?.installation
+  // La commande de ce qui manque, telle que l'accueil la sert pour ce chantier.
+  const appro = (id) => donnees.auj.a_charger?.find((c) => c.installation.id === chantier)?.manque?.find((m) => m.produit_id === id)
   const tete = chantier
     ? [inst?.nom && [inst.nom, inst.ville].filter(Boolean).join(', '),
       [equipeDite(donnees?.equipe), inst?.date_pose && `pose ${jour(inst.date_pose, { relatif: false })}`].filter(Boolean).join(' · ')]
@@ -83,23 +88,30 @@ function Chargement({ chantier, reserve, retour }) {
             </Suite>
           ) : (
             <>
-              <div className="st-cha__avance">
+              {lignes.length > 0 && <div className="st-cha__avance">
                 <span>
                   <strong>{pretes.length} {pluriel(pretes.length, 'prêt')} sur {lignes.length}</strong>
                   <span className="st-cha__barre" aria-hidden="true">{lignes.map((l, i) => <span key={l.id} data-fait={i < pretes.length} />)}</span>
                 </span>
                 <button type="button" className="st-bouton st-bouton--contour" disabled={!restent.length} onClick={() => restent.forEach((l) => liste.marquer(l.id, true))}><Icone nom="coche" taille={20} trait={2.2} />Tout est prêt</button>
-              </div>
+              </div>}
               <div className="st-geste__defile">
+                {chantier && !camion && <p className="st-cha__pourquoi">{pourquoiChoisir(donnees.equipe, donnees.raison)}</p>}
                 {lignes.length === 0 ? (
-                  <p className="st-etat">{!chantier ? 'Ajoutez les articles à mettre dans la camionnette.'
-                    : donnees.prevus ? 'Tout est déjà chargé pour ce chantier.' : 'Aucun matériel prévu pour ce chantier.'}</p>
+                  <>
+                    <p className="st-etat">{!chantier ? 'Ajoutez les articles à mettre dans la camionnette.'
+                      : donnees.prevus ? 'Tout est déjà chargé pour ce chantier.' : 'Aucun matériel prévu pour ce chantier.'}</p>
+                    {chantier && donnees.prevus > 0 && <Collegue chantier={chantier} genre="chargement" auj={donnees.auj} />}
+                  </>
                 ) : (
                   <ul className="st-cha__liste">
                     {lignes.map((l) => (
-                      <LigneCharger key={l.id} ligne={l} deja={deja(l)} dit={geste.dit(l)} onQuantite={() => setVolet({ type: 'quantite', ligne: l })}
-                        onPret={() => liste.marquer(l.id, !l.pret)} onScanner={() => setVolet({ type: 'scanserie', ligne: l })}
-                        onSans={() => setVolet({ type: 'serie', ligne: l })} />
+                      <Fragment key={l.id}>
+                        <LigneCharger ligne={l} deja={deja(l)} dit={geste.dit(l)} onQuantite={() => setVolet({ type: 'quantite', ligne: l })}
+                          onPret={() => liste.marquer(l.id, !l.pret)} onScanner={() => setVolet({ type: 'scanserie', ligne: l })}
+                          onSans={() => setVolet({ type: 'serie', ligne: l })} />
+                        {l.manque > 0 && appro(l.id) && <li className="st-cha__appro">{suiteManque(appro(l.id), inst?.date_pose, jour)}</li>}
+                      </Fragment>
                     ))}
                   </ul>
                 )}
@@ -108,8 +120,8 @@ function Chargement({ chantier, reserve, retour }) {
                 <button type="button" className="st-bouton st-bouton--contour" onClick={() => setVolet({ type: 'scan' })}><Icone nom="scan" taille={20} />Scanner un article</button>
                 <button type="button" className="st-bouton st-bouton--contour" onClick={() => setVolet({ type: 'cherche' })}><Icone nom="loupe" taille={20} />Chercher par nom</button>
               </div>
-              <div className={`st-geste__pied st-cha__pied${alerte ? ' st-cha__pied--alerte' : ''}`}>
-                <strong>{bloque ?? (restent.length === 0 ? (lignes.length ? 'Tout est prêt à partir' : 'Rien dans la liste')
+              {(lignes.length > 0 || alerte) && <div className={`st-geste__pied st-cha__pied${alerte ? ' st-cha__pied--alerte' : ''}`}>
+                <strong>{bloque ?? (restent.length === 0 ? 'Tout est prêt à partir'
                   : `${restent.length} ${pluriel(restent.length, 'reste', 'restent')} à charger : ${restent.map((l) => motArticle(l, l.quantite)).join(', ')}`)}</strong>
                 <span>{alerte ? <b role="alert">{alerte}</b>
                   : !camion ? <button type="button" className="st-bouton st-bouton--lien" onClick={() => setVolet({ type: 'camion' })}>Choisir la camionnette</button>
@@ -117,7 +129,7 @@ function Chargement({ chantier, reserve, retour }) {
                 <button type="button" className="st-bouton st-bouton--or" disabled={!aCharger.length || !camion || geste.occupe || Boolean(bloque)} onClick={envoyer}>
                   <Icone nom="camion" taille={22} />{pretes.length ? `Charger ${compte(aCharger.length || pretes.length, 'article')}` : 'Aucun article prêt'}
                 </button>
-              </div>
+              </div>}
             </>
           )}
 

@@ -1,9 +1,10 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { EtatLecture } from '../../commun/Pieces'
 import { compte, lieu, quantite } from '../../commun/mots'
+import useLecture from '../../commun/useLecture'
 import Icone from '../../dessin/Icone'
-import { estPose, estPresent, etatSerie, jourMois, promisParNumero } from './donnees'
+import { estPose, estPresent, etatSerie, jourMois, lireRendus, promisParNumero } from './donnees'
 
 const BarcodeScanner = lazy(() => import('../../../pwa/BarcodeScanner'))
 
@@ -19,14 +20,10 @@ export default function Numeros({ produit, lecture, promis }) {
   const [cherche, setCherche] = useState('')
   const [scan, setScan] = useState(false)
   const { donnees, erreur, chargement, relire } = lecture
-  if (!produit.suivi_serie && !donnees?.length) {
-    return (
-      <section className="sfi-carte sfi-numeros" aria-label="Numéros de série">
-        <header><h2>Numéros de série</h2></header>
-        <p className="st-etat">Cet article n&apos;est pas suivi par numéro de série.</p>
-      </section>
-    )
-  }
+  const libresDits = (donnees ?? []).filter((s) => s.statut === 'en_stock').map((s) => s.numero_serie).join('\n')
+  const rendus = useLecture(useMemo(() => (libresDits ? () => lireRendus(libresDits.split('\n'), produit.id) : null), [libresDits, produit.id])).donnees
+  // Sans suivi par numéro, le bloc disparaît et « Promis à » s'allonge.
+  if (!produit.suivi_serie && !donnees?.length) return null
   const series = donnees ?? []
   const carte = promisParNumero(promis)
   const filtre = PASTILLES.find(([cle]) => cle === choix)[2]
@@ -66,11 +63,12 @@ export default function Numeros({ produit, lecture, promis }) {
           <ul>
             {visibles.map((s) => {
               const etat = etatSerie(s, carte)
+              const rendu = etat.ton === 'libre' && rendus?.get(s.numero_serie)
               return (
                 <li key={s.id}>
                   <Link to={`/stock/numero?n=${encodeURIComponent(s.numero_serie)}`}>
                     <strong>{s.numero_serie}</strong>
-                    <span data-ton={etat.ton}><i />{etat.texte}</span>
+                    <span data-ton={etat.ton}><i />{rendu ? `${etat.texte}, rendu le ${jourMois(rendu)}` : etat.texte}</span>
                     <span>{estPresent(s) ? nomLieu(s) : '—'}</span>
                     <span>{jourMois(s.date_creation)}</span>
                   </Link>
@@ -95,7 +93,9 @@ function Compte({ produit, series, carte, promis }) {
   return (
     <p className="sfi-compte" data-juste={juste || undefined}>
       <strong>
-        {quantite(stock)} en stock, {compte(presents.length, 'numéro')} : {juste ? 'le compte est juste.' : 'le compte ne tombe pas juste.'}
+        {!juste && presents.length < stock
+          ? `${quantite(stock)} en stock, ${compte(presents.length, 'numéro')} ${presents.length < 2 ? 'connu' : 'connus'} : ${quantite(stock - presents.length)} à relever.`
+          : <>{quantite(stock)} en stock, {compte(presents.length, 'numéro')} : {juste ? 'le compte est juste.' : 'le compte ne tombe pas juste.'}</>}
       </strong>
       <span>
         {compte(libres, 'numéro libre', 'numéros libres')}

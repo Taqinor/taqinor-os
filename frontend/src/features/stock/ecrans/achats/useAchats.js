@@ -18,6 +18,7 @@ export default function useAchats({ voitPrix, ajouts }) {
   const bons = useLecture(lireBons)
   const fournisseurs = useLecture(lireFournisseurs)
   const retours = useLecture(lireRetours)
+  const reclamations = useLecture(lectures.reclamations)
   const factures = useLecture(voitPrix ? lireFactures : null)
 
   const groupes = aujourdhui.donnees?.a_commander
@@ -45,6 +46,6 @@ export default function useAchats({ voitPrix, ajouts }) {
   }, [cle, voitPrix])
   const details = useLecture(lireDetails)
 
-  const relire = () => { aujourdhui.relire(); bons.relire(); factures.relire() }
-  return { aujourdhui, bons, fournisseurs, retours, factures, details: details.donnees, relire }
+  const relire = () => { aujourdhui.relire(); bons.relire(); factures.relire(); reclamations.relire() }
+  return { aujourdhui, bons, fournisseurs, retours, reclamations, factures, details: details.donnees, relire }
 }

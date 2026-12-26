@@ -9,6 +9,7 @@ import api from '../../../api/axios'
 import lecturesStock from '../../../../../backend/django_core/apps/stock/contract_samples/stock_lectures_enf15.json'
 import gestes from '../../../../../backend/django_core/apps/stock/contract_samples/gestes_stock.json'
 import series from '../../../../../backend/django_core/apps/installations/contract_samples/series_d_un_article.json'
+import friseSerie from '../../../../../backend/django_core/apps/stock/contract_samples/frise_serie.json'
 import { ContexteStock } from '../coque/contexteCoque'
 import Numero from './Numero'
 import NumeroTelephone from './NumeroTelephone'
@@ -29,10 +30,19 @@ let registre
 let panne
 let refus
 let compteRegistre
+let frise
+// La frise de l'échantillon, rapportée au numéro du jeu d'essai.
+const SERVIE = friseSerie.exemple
+const friseDe = (numero, produit = 1, fiche = {}) => ({
+  ...SERVIE, numero,
+  appareils: [{ ...SERVIE.appareils[0], numero_serie: numero, produit_id: produit }],
+  appareil: { ...SERVIE.appareil, numero_serie: numero, produit_id: produit, ...fiche },
+})
 const servir = async (url, { params } = {}) => {
   if (panne.some((p) => url.startsWith(p))) throw Object.assign(new Error('panne'), { response: { status: 500 } })
   if (refus.some((p) => url.startsWith(p))) throw Object.assign(new Error('refus'), { response: { status: 403 } })
   const q = params?.search ?? params?.numero_serie ?? ''
+  if (url === '/stock/series/frise/') return { data: frise ?? page([]) }
   if (url === '/sav/equipements/') return { data: page(parc.filter((e) => e.numero_serie.includes(q))) }
   if (url === '/installations/series-entrepot/') { const trouves = registre.filter((e) => e.numero_serie.includes(q)); return { data: { count: compteRegistre ?? trouves.length, results: trouves } } }
   if (url === '/stock/produits/tracabilite/') return { data: TRACE }
@@ -57,6 +67,7 @@ beforeEach(() => {
   panne = []
   refus = []
   compteRegistre = undefined
+  frise = undefined
   api.get.mockReset().mockImplementation(servir)
   api.request.mockReset().mockResolvedValue({ data: { id: 77 } })
 })
@@ -107,7 +118,7 @@ describe('Numero — bureau', () => {
 
   it('numéro inconnu, numéro partiel, panne', async () => {
     const inconnu = monter(Numero, 'ZZZ')
-    expect(await screen.findByText("Ce numéro n'est pas au registre du dépôt.")).toBeInTheDocument()
+    expect(await screen.findByText("Ce numéro n'est pas chez nous.")).toBeInTheDocument()
     inconnu.unmount()
     const partiel = monter(Numero, 'BAT-000')
     expect(await screen.findByText('3 numéros contiennent « BAT-000 ».')).toBeInTheDocument()
@@ -115,6 +126,41 @@ describe('Numero — bureau', () => {
     panne = ['/sav/equipements/', '/installations/series-entrepot/']
     monter(Numero, SERIE)
     expect(await screen.findByRole('button', { name: /Réessayer/ })).toBeInTheDocument()
+  })
+})
+
+describe('Numero — la frise servie', () => {
+  it('montre les étapes de la planche, avec le lieu et la personne', async () => {
+    frise = friseDe(SERIE)
+    monter(Numero, SERIE)
+    expect(await screen.findByText('Chargé dans la camionnette Karim')).toBeInTheDocument()
+    expect(screen.getByText('Reçu d\'Atlas Solaire')).toBeInTheDocument()
+    expect(screen.getByText(/avec 7 autres · par Omar/)).toBeInTheDocument()
+    expect(screen.getByText('Posé à Villa Tazi, Rabat')).toBeInTheDocument()
+    expect(screen.getByText(/25 novembre · par Karim/)).toBeInTheDocument()
+    expect(screen.getByText('33 jours après la pose')).toBeInTheDocument()
+    expect(screen.queryByText('Reçu de Dyness')).toBeNull()
+    expect(screen.queryByText(/fabricant \?|Photo/)).toBeNull()
+  })
+
+  it('sans fournisseur servi, « Reçu » et rien à sa place ; un numéro connu d’elle seule n’est pas « hors registre »', async () => {
+    const recu = { ...SERVIE.appareil.frise[0], reception: { ...SERVIE.appareil.frise[0].reception, fournisseur_nom: null } }
+    const rendu = { ...SERVIE.appareil.frise[1], etape: 'rendu', date: '2026-12-11', chantier: null, lieu: null }
+    parc = []
+    registre = []
+    frise = friseDe('ZZ-1', 1, { etat: 'libre', chantier: null, jours_depuis_la_pose: null, frise: [recu, rendu] })
+    monter(Numero, 'ZZ-1')
+    expect(await screen.findByText('Reçu')).toBeInTheDocument()
+    expect(screen.getByText('Rendu')).toBeInTheDocument()
+    expect(screen.queryByText(/Atlas Solaire|Dyness/)).toBeNull()
+    expect(screen.queryByText(/pas au registre/)).toBeNull()
+  })
+
+  it('au téléphone, les mêmes étapes', async () => {
+    frise = friseDe(SERIE)
+    monter(NumeroTelephone, SERIE, 'normal')
+    expect(await screen.findByText('Chargé dans la camionnette Karim')).toBeInTheDocument()
+    expect(screen.getByText('Reçu au dépôt')).toBeInTheDocument()
   })
 })
 
@@ -302,5 +348,74 @@ describe('Numero — article non suivi par numéro', () => {
       expect(await screen.findByText('Cet article n’est pas suivi par numéro de série.')).toBeInTheDocument()
       expect(screen.queryByText(/le compte/)).toBeNull()
     } finally { delete PRODUIT.suivi_serie }
+  })
+})
+
+describe('Numero — photo de l’étiquette', () => {
+  it('la vignette quand elle est servie, rien sinon', async () => {
+    expect(friseSerie.exemple.appareil.photo_etiquette).toBeNull()
+    frise = friseDe(SERIE)
+    const sans = monter(Numero, SERIE)
+    await screen.findByRole('heading', { name: 'Garantie' })
+    expect(screen.queryByText('Photo de l’étiquette')).toBeNull()
+    sans.unmount()
+    frise = friseDe(SERIE, 1, { photo_etiquette: { url: '/media/etiquette.jpg' } })
+    monter(Numero, SERIE)
+    expect(await screen.findByRole('img', { name: 'Photo de l’étiquette' })).toHaveAttribute('src', '/media/etiquette.jpg')
+    expect(screen.getByRole('link', { name: 'Photo de l’étiquette' })).toHaveAttribute('href', '/media/etiquette.jpg')
+  })
+})
+
+const ATTENDU = friseSerie.element_de_attendus
+const libreAttendu = (attendus = [ATTENDU]) => friseDe('BAT-0002', 1, { etat: 'libre', chantier: null, depuis: null, jours_depuis_la_pose: null, attendus })
+const PRENDRE = `Prendre celui-ci pour ${ATTENDU.chantier.nom}`
+
+describe('Numero — numéros attendus servis', () => {
+  it('dit le chantier et le numéro servis par `attendus`', async () => {
+    frise = libreAttendu()
+    monter(NumeroTelephone, 'BAT-0002')
+    expect(await screen.findByRole('heading', { name: `${ATTENDU.chantier.nom} attend un autre numéro` })).toBeInTheDocument()
+    expect(screen.getByText(ATTENDU.numero_serie)).toBeInTheDocument()
+  })
+
+  it('`attendus` vide : aucun chantier n’attend', async () => {
+    frise = libreAttendu([])
+    monter(NumeroTelephone, 'BAT-0002')
+    await screen.findByRole('heading', { name: 'Sa vie' })
+    expect(screen.queryByText(/attend un autre numéro/)).toBeNull()
+  })
+})
+
+describe('Numero — « Prendre celui-ci »', () => {
+  const appels = () => api.request.mock.calls.map(([c]) => c)
+  const corps = { installation: ATTENDU.chantier.id, produit: 1, numero_promis: ATTENDU.numero_serie, numero: 'BAT-0002' }
+
+  it('échange le numéro, garde la clé après un refus, et « Annuler » inverse avec une autre clé', async () => {
+    frise = libreAttendu()
+    const refus409 = { detail: 'Ce numéro vient de bouger.', produit: 1, numero: ATTENDU.numero_serie }
+    api.request.mockRejectedValueOnce({ response: { status: 409, data: refus409 } }).mockResolvedValue({ data: friseSerie.exemple })
+    monter(NumeroTelephone, 'BAT-0002')
+    fireEvent.click(await screen.findByRole('button', { name: PRENDRE }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(refus409.detail)
+    fireEvent.click(screen.getByRole('button', { name: PRENDRE }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(appels()).toHaveLength(3))
+    const [un, deux, trois] = appels()
+    expect(un).toMatchObject({ method: 'post', url: '/stock/gestes/echanger-numero/', data: corps })
+    expect(deux.data).toEqual(corps)
+    expect(deux.headers['Idempotency-Key']).toBe(un.headers['Idempotency-Key'])
+    expect(trois.data).toEqual({ ...corps, numero_promis: 'BAT-0002', numero: ATTENDU.numero_serie })
+    expect(trois.headers['Idempotency-Key']).not.toBe(un.headers['Idempotency-Key'])
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Annuler' })).toBeNull())
+  })
+
+  it('un double appui n’envoie qu’un échange', async () => {
+    frise = libreAttendu()
+    api.request.mockReturnValue(new Promise(() => {}))
+    monter(NumeroTelephone, 'BAT-0002')
+    const bouton = await screen.findByRole('button', { name: PRENDRE })
+    fireEvent.click(bouton)
+    fireEvent.click(bouton)
+    expect(appels()).toHaveLength(1)
   })
 })

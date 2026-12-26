@@ -9,16 +9,18 @@ import useLecture from '../../commun/useLecture'
 import { EtatLecture } from '../../commun/Pieces'
 import ListeCharger from './ListeCharger'
 import Recherche from './Recherche'
+import Pannes from '../aujourdhui/Pannes'
+import { AU_TECHNICIEN } from '../aujourdhui/textes'
 import VotreDemande from './Demande'
 import DemanderAuBureau, { DemandesGardees, ResultatDemande } from '../../commun/demanderAuBureau'
 import {
-  libelleCharger, majQuand, manques, nombre, phraseManque, quand, versCharger, versRendre,
+  jourDe, libelleCharger, majQuand, manques, nombre, parUrgence, phraseManque, quand, versCharger, versRendre,
 } from './phrases'
 
 function Carte({ chantier: c, genere, nuit, to }) {
   const date = c.installation.date_pose
-  const aujourdhui = quand(date, genere) === "aujourd'hui"
-  const enRetard = date < genere.slice(0, 10)
+  const aujourdhui = jourDe(c, genere) === 'aujourdhui'
+  const enRetard = jourDe(c, genere) === 'en_retard'
   const manque = manques(c)
   // La liste article par article n'est lue que pour la carte à charger.
   const id = c.installation.id
@@ -67,9 +69,8 @@ export default function Technicien({ donnees, relire }) {
   const chargements = donnees.a_charger ?? []
   const proches = [...chargements]
     // Une pose passée pas encore chargée reste là, dite en retard.
-    .filter((c) => ["aujourd'hui", 'demain'].includes(quand(c.installation.date_pose, genere))
-      || (!c.charge && c.installation.date_pose < genere.slice(0, 10)))
-    .sort((a, b) => String(a.installation.date_pose).localeCompare(String(b.installation.date_pose)))
+    .filter((c) => jourDe(c, genere) && !(c.charge && jourDe(c, genere) === 'en_retard'))
+    .sort(parUrgence(genere))
   const cible = droits.charger ? proches.find((c) => !c.charge) : null
   const retour = droits.charger ? donnees.a_rendre?.[0] : null
   const sansChargement = donnees.sans_chargement ?? []
@@ -91,6 +92,7 @@ export default function Technicien({ donnees, relire }) {
   return (
     <>
       <Recherche invite="Est-ce qu'on l'a ?" />
+      <Pannes donnees={donnees} parmi={AU_TECHNICIEN} relire={relire} />
       {sansChargement.map((s) => (
         <section key={s.installation_id} className="st-at-carte">
           <p className="st-at-carte__jour">Aujourd&apos;hui</p>
@@ -103,7 +105,7 @@ export default function Technicien({ donnees, relire }) {
           to={droits.charger && !c.charge ? versCharger(c) : null} />
       ))}
       {!proches.length && !sansChargement.length && Array.isArray(donnees.a_charger)
-        ? <p className="st-etat">Rien à charger d’annoncé pour l’instant.</p> : null}
+        ? <p className="st-etat">Aucun chantier à charger aujourd’hui ni demain.</p> : null}
       {droits.charger || peutDemander ? (
         <div className="st-at-gestes">
           {droits.charger ? (

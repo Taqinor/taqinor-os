@@ -101,6 +101,19 @@ describe('Charger la camionnette', () => {
     expect(cles()[1]).toBe(cles()[0])
   })
 
+  it('au-delà du besoin du chantier, le titre le dit et « quand même » reste possible', async () => {
+    const refus = gestes.exemple_409_depassement_du_besoin
+    api.request.mockRejectedValueOnce({ response: { status: 409, data: refus, headers: {} } })
+    ouvrir()
+    await userEvent.click(await bouton())
+    expect(await screen.findByText(refus.lignes[0].message)).toBeInTheDocument()
+    expect(screen.getByText('Plus que le besoin du chantier')).toBeInTheDocument()
+    expect(screen.queryByText('Plus que le disponible')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Charger quand même' }))
+    await waitFor(() => expect(envois()).toHaveLength(2))
+    expect(envois()[1].data.accepter_depassement).toBe(true)
+  })
+
   it('sans le droit de charger, aucun bouton d’envoi', async () => {
     auj.droits.charger = false
     ouvrir()
@@ -114,6 +127,17 @@ describe('Charger la camionnette', () => {
     ouvrir()
     expect(await screen.findByRole('button', { name: 'Choisir la camionnette' })).toBeInTheDocument()
     expect(await bouton()).toBeDisabled()
+  })
+
+  it.each([
+    ['plusieurs', 'Deux camionnettes sont possibles : choisissez celle qui part.'],
+    ['aucune', `Pas de camionnette désignée pour ${aCharger.exemple.equipe} : choisissez celle qui part.`],
+  ])('camionnette_raison « %s » : la phrase dit laquelle des deux', async (raison, phrase) => {
+    expect(Object.keys(aCharger.exemple)).toContain('camionnette_raison')
+    liste.camionnette = null
+    liste.camionnette_raison = raison
+    ouvrir()
+    expect(await screen.findByText(phrase)).toBeInTheDocument()
   })
 
   it('fermer, rouvrir, second appui = un seul chargement', async () => {
@@ -294,7 +318,7 @@ describe('Charger la camionnette', () => {
     await waitFor(() => expect(envois()).toHaveLength(1))
     return () => act(async () => { repondre({ data: clone(gestes.exemple) }) })
   }
-  const vide = async () => expect(await screen.findByText('Rien dans la liste')).toBeInTheDocument()
+  const vide = async () => expect(await screen.findByText('Ajoutez les articles à mettre dans la camionnette.')).toBeInTheDocument()
 
   it('écran quitté pendant l’envoi : l’article ajouté et compté n’est pas reproposé', async () => {
     const repondre = await chargerUnCoffret()
@@ -341,5 +365,23 @@ describe('Charger : rejeu contre un vrai serveur', () => {
     act(() => { window.dispatchEvent(new Event('online')) })
     expect(await screen.findByText('Plus rien en attente')).toBeInTheDocument()
     expect(screen.queryByText('Chargement gardé · 1 article')).toBeNull()
+  })
+})
+
+describe('Charger la camionnette — un numéro refusé', () => {
+  it('met la phrase du serveur sur la ligne de l’article désigné et montre le numéro fautif', async () => {
+    const body = gestes.refus_de_numero.etat_409
+    liste.lignes = [{ ...liste.lignes[0], produit_id: body.produit, pret: true, quantite: 1, numeros_serie: [body.numero] }]
+    api.request.mockImplementation((c) => (c.url.endsWith('/gestes/charger/')
+      ? Promise.reject(Object.assign(new Error('409'), { response: { status: 409, data: body } }))
+      : Promise.resolve({ data: {} })))
+    ouvrir()
+    await userEvent.click(await screen.findByRole('button', { name: 'Sans scanner' }))
+    await saisir('Taper le numéro', body.numero)
+    await userEvent.click(screen.getByRole('button', { name: 'Garder ce numéro' }))
+    await userEvent.click(await bouton())
+    expect((await screen.findByText(body.detail)).closest('li')).not.toBeNull()
+    expect(screen.getByText("Rien n'est parti : voyez l'article en cause.")).toBeInTheDocument()
+    expect(screen.getByText(body.numero, { selector: '.st-cha__fautif' })).toBeInTheDocument()
   })
 })

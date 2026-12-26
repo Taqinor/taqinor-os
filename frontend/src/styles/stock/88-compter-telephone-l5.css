@@ -60,3 +60,7 @@
 .stock-l5 .st-tc__lieu { min-height: 64px; display: flex; align-items: center; gap: 12px; padding: 8px 14px; border: 0; border-radius: 14px; background: var(--st-surface); box-shadow: var(--st-ombre); color: var(--st-texte); text-align: left; font: 400 14px var(--st-police); }
 .stock-l5 .st-tc__lieu > span > * { display: block; }
 .stock-l5 .st-tc__lieu > span > span { font-size: 13px; color: var(--st-texte-2); }
+/* ASTK334 — ce qu'un code lu a donné : la phrase sur toute la largeur, ses sorties dessous. */
+.stock-l5 .st-tc__avis { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; padding: 10px; border-radius: 12px; background: rgb(251 246 230); font-size: 14px; line-height: 20px; }
+.stock-l5 .st-tc__avis > span { flex: 1 0 100%; }
+.stock-l5 .st-tc__avis .st-bouton { flex: 1; min-height: 48px; }

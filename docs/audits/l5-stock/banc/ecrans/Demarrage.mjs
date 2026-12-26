@@ -12,6 +12,9 @@ export default {
   maintenant: '2026-11-02T15:12:00+00:00',
   reponse(p) {
     if (p === '/imports/dry-run/') return { target: 'products', colonnes: ENTETES, mapping: MAPPING, non_mappees: ['rayon'], total_lignes: 64, conflits: [], conflits_tronques: false, resume: { creation: 62, mise_a_jour: 0, ignoree: 1 } }
+    if (p === '/stock/demarrage/') return { termine: false, importer: true, avancer: true, comptage: [], imports: [],
+      etapes: ['articles', 'lieux', 'comptage', 'seuils'].map((cle, i) => ({ cle, numero: i + 1, titre: cle, etat: i ? 'a_faire' : 'en_cours' })) }
+    if (p === '/stock/demarrage/import/') return { fichier: 'stock-depot.csv', lus: 64, import: null, lignes_a_corriger: [] }
     if (p === '/stock/aujourdhui/') return { comptage_initial: { comptes: 0, total: 64, fini: false }, sections_en_erreur: [] }
     if (p === '/stock/lieux/') return { lieux: [{ id: 1, nom: 'Dépôt principal' }] }
     if (p === '/stock/produits/compteurs/') return { total: 0, seuil_a_definir: 0 }

@@ -31,7 +31,7 @@ export default function Mouvements() {
   const geste = recherche.get('nouveau') === '1' ? 'sortir' : recherche.get('geste')
   const ouvert = magasin && Boolean(TITRES[geste])
   const [filtres, setFiltres] = useState({
-    genre: '', periode: '7', chantier: '', personne: '',
+    genre: '', periode: '7', chantier: (!geste && Number(recherche.get('chantier'))) || '', personne: '',
     // La fiche écrit `article=` ; avec un geste ouvert, ce paramètre préremplit le panneau et ne filtre pas le journal.
     article: recherche.get('produit') || (!geste && recherche.get('article')) || '',
   })

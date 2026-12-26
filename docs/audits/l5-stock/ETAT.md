@@ -32,13 +32,16 @@ les défauts d'écran trouvés sont corrigés. Pas encore essayé : un vrai tél
 | Planche | État au 26/12 | Branche |
 |---|---|---|
 | Coque, Plus | fusionnées (PR #1750, #1754) | main |
-| Main, Produits, Fiche, Achats, Mouvements, Inventaire, Numero, Demarrage | FIDÈLE | `claude/l5-stock-ecrans`, après le lot serveur 1 (PR #1753) |
-| TelAccueil, TelAccueilTech, TelProduit, TelCharger, TelRendre, TelComptage, TelNumero | FIDÈLE | la même |
+| Main, Produits, Fiche, Achats, Mouvements, Inventaire, Numero, Demarrage | FIDÈLE | fusionnés le 26/12 (PR #1760) |
+| TelAccueil, TelAccueilTech, TelProduit, TelCharger, TelRendre, TelComptage, TelNumero | FIDÈLE | fusionnés le 26/12 (PR #1760) |
 | Reception, TelReception | FIDÈLE | `claude/l5-stock-ecrans-lot2`, après le lot serveur 2 (PR #1755) |
-| Frise d'un numéro, avancement du démarrage, `envoi` d'un bon, relances, pose du jour | construits, à relire à côté de leur planche | `claude/l5-stock-ecrans-lot2` |
+| Frise d'un numéro, échange de numéro, avancement du démarrage, `envoi` d'un bon, relances, pose du jour | construits, joués sur un vrai serveur | `claude/l5-stock-ecrans-lot2` |
 
-Avant la fusion du lot 2, `/stock/recevoir` mène à l'écran de réception actuel, sur la commande demandée (`adresses/Reception.jsx`) ; le lot 2 remet
-la version `ParForme`. Un écran ne se livre jamais avant le lot serveur cité : un champ ignoré en silence montrerait du faux.
+Un écran ne se livre jamais avant le lot serveur cité : un champ ignoré en silence montrerait du faux.
+
+**États particuliers** (ASTK330 à 334 : vide, en panne, sans réseau, sans le droit, déjà fait par un collègue, au-delà du disponible) : construits et relus,
+`banc/verdicts/Etats.md`. Ce que le serveur ne sert pas ne s'affiche pas ; les principaux manques : qui a chargé ou reçu et quand, la raison d'une demande
+refusée, « qui a commencé la réception et combien », l'annulation groupée d'un comptage appliqué, le bon à imprimer, l'accord sur une commande.
 
 ### Choix pris par la session front, sans question à Reda (réversibles)
 - L'ancien catalogue complet reste ouvert à `/stock/catalogue` ; « Plus » y renvoie pour les outils non redessinés.
@@ -51,6 +54,9 @@ la version `ParForme`. Un écran ne se livre jamais avant le lot serveur cité :
 - Un brouillon de réception sans réseau reste sur l'appareil, un seul par commande ; il n'entre pas dans la file.
 - Un courriel dont la réponse s'est perdue ne se renvoie qu'avec un accord explicite.
 - Sur l'accueil, les poses du jour passent avant les livraisons.
+- Relancer une réclamation ouvre WhatsApp avec un message prêt : l'écran ne dit jamais qu'il est parti. « Réglée » la ferme, après confirmation.
+- Annuler un mouvement depuis la fiche montre d'abord le mouvement inverse.
+- Un ancien lien vers une rubrique de « Plus » sans le droit dit « Réservé au gérant. »
 
 **Correction de Reda (26/12, en cours de session), mot pour mot** : « when you said i want it an l5 you were wrong i
 wanted an l5 with multiple extra rounds of reasearch and enhancement before making the maquete ». Donc : plusieurs tours

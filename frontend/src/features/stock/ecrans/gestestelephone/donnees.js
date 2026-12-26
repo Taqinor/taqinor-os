@@ -38,10 +38,21 @@ const aCharger = (l) => ({
 })
 
 export async function lireChargement(installation) {
-  const [auj, liste, lieux] = await Promise.all([lectures.aujourdhui(), lectures.aCharger(installation), lectures.lieux()])
+  const jour = lectures.aujourdhui()
+  let lus
+  try {
+    lus = await Promise.all([jour, lectures.aCharger(installation), lectures.lieux()])
+  } catch (err) {
+    // Sans le droit de charger, la liste est refusée : c'est le droit qui se dit, pas ce chantier-ci.
+    const auj = err?.response?.status === 403 ? await jour.catch(() => null) : null
+    if (!auj?.droits || auj.droits.charger === true) throw err
+    lus = [auj, {}, []]
+  }
+  const [auj, liste, lieux] = lus
   const lignes = liste.lignes ?? []
   return {
     auj, lieux, installation: liste.installation, equipe: liste.equipe ?? null, camionnette: liste.camionnette ?? null,
+    raison: liste.camionnette_raison ?? null,
     lignes: lignes.map(aCharger).filter((l) => l.quantite > 0), prevus: lignes.length,
   }
 }
