@@ -6,6 +6,7 @@ import Icone from '../dessin/Icone'
 import Vignette from '../dessin/Vignette'
 import { Retour } from './numero/Cartes'
 import Resultats from './numero/Resultats'
+import { etapesFrise } from './numero/frise'
 import { dateDite, dureeGarantie, etatDe, garantieAppareil, nomArticle, nomChantier, phraseEtat, pourquoiParc } from './numero/donnees'
 import useNumero from './numero/useNumero'
 import { useSignalement } from './numero/actions'
@@ -68,11 +69,15 @@ export default function NumeroTelephone() {
           ) : null}
           <section className="st-numtel__vie">
             <h2>Sa vie</h2>
-            {f.reception ? (
+            {f.frise ? etapesFrise(f.frise).map((e) => (
+              <div className="st-numtel__etape" key={e.cle}><span><Icone nom={e.icone} taille={18} /></span>
+                <div><strong>{e.etape === 'recu' ? 'Reçu au dépôt' : e.titre}</strong><span>{e.detail}</span></div></div>
+            )) : null}
+            {!f.frise && f.reception ? (
               <div className="st-numtel__etape"><span><Icone nom="telecharger" taille={18} /></span>
                 <div><strong>Reçu au dépôt</strong><span>{[dateDite(f.reception.date), f.recuPar && `par ${majuscule(f.recuPar)}`].filter(Boolean).join(' · ')}</span></div></div>
             ) : null}
-            {u.appareil ? (
+            {!f.frise && u.appareil ? (
               <div className="st-numtel__etape"><span><Icone nom="maison" taille={18} /></span>
                 <div><strong>{etat.etat === 'pose' ? 'Posé' : `Posé, puis ${etat.mot.toLowerCase()}`}</strong><span>{dateDite(u.appareil.date_pose) ?? 'date à renseigner'}</span></div></div>
             ) : null}

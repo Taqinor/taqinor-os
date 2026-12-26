@@ -1,5 +1,6 @@
 import api from '../../../../api/axios'
 import fetchAllPages from '../../../../utils/fetchAllPages'
+import { lectures } from '../../commun/api'
 import { jour, lieu, quantite } from '../../commun/mots'
 import { genreArticle } from '../../dessin/genreArticle'
 
@@ -8,6 +9,17 @@ export function lireSeries(id) {
   return fetchAllPages((page, { page_size: taille } = {}) => api.get('/installations/series-entrepot/', {
     params: { produit: id, page, page_size: taille }, suppressErrorToast: true,
   }).then((r) => r.data)).then((d) => (Array.isArray(d) ? d : d?.results ?? []))
+}
+
+/* Le dernier événement d'un numéro libre : s'il est « rendu », sa date (série → date). La série ne la sert pas,
+   la frise si, un numéro à la fois : au-delà de 20 numéros libres on ne la demande pas, et rien n'est dit. */
+export async function lireRendus(numeros, produit) {
+  if (!numeros.length || numeros.length > 20) return new Map()
+  const lus = await Promise.all(numeros.map((numero) => lectures.frise({ numero, produit }).then((d) => {
+    const dernier = d?.appareil?.numero_serie === numero ? d.appareil.frise.at(-1) : null
+    return dernier?.etape === 'rendu' ? [numero, dernier.date] : null
+  }).catch(() => null)))
+  return new Map(lus.filter(Boolean))
 }
 
 const NOMS = { onduleur: 'onduleur', panneau: 'panneau', batterie: 'batterie', variateur: 'variateur', pompe: 'pompe', coffret: 'coffret' }

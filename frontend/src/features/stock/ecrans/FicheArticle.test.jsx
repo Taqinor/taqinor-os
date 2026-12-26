@@ -116,6 +116,17 @@ describe('Fiche article (bureau)', () => {
   const avec = (cles) => servir({ '/stock/produits/5/': { ...PRODUIT, ...cles } })
   const texte = async () => (await screen.findByRole('region', { name: 'Combien' })).textContent
 
+  it('dit « libre, rendu le 11 déc. » quand la frise le sert', async () => {
+    const frise = exempleContrat('stock', 'frise_serie')
+    const numero = 'HW6K-2611-0414'
+    servir({
+      '/installations/series-entrepot/': page([{ ...SERIE, numero_serie: numero, statut: 'en_stock', installation: null, installation_nom: null }]),
+      '/stock/series/frise/': { ...frise, numero, appareil: { ...frise.appareil, numero_serie: numero, etat: 'libre', frise: [{ ...frise.appareil.frise[1], etape: 'rendu', date: '2026-12-11' }] } },
+    })
+    ouvrir()
+    expect(await (await zone('Numéros de série')).findByText('libre, rendu le 11 déc.')).toBeTruthy()
+  })
+
   it('ne compte pas en stock un numéro rendu au fournisseur, et ne dit pas « posé » une vente au comptoir', async () => {
     servir({ '/installations/series-entrepot/': page([
       SERIE, { ...SERIE, id: 2, numero_serie: 'HW6K-2611-0413', statut: 'retourne', installation: null },

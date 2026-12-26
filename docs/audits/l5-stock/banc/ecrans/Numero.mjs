@@ -1,4 +1,5 @@
 // Planche Numero : le numéro HW6K-2611-0410 de la table de vérité (onduleur posé à Villa Tazi).
+import fs from 'node:fs'
 import { jour, page, produit } from '../base.mjs'
 
 const OND = produit('OND-HW-6K')
@@ -21,9 +22,20 @@ export const REGISTRE = [9, 10, 11, 12, 13, 14, 15, 16].map((k) => ({
   statut: k <= 11 ? 'sorti' : k === 12 ? 'reserve' : 'en_stock', statut_display: '', installation: k === 12 ? 34 : (POSES[k]?.[0] ?? null),
   reference_reception: 'REC-202611-0003',
 }))
+// La frise servie : l'échantillon du serveur, rapporté aux articles et chantiers de cette planche.
+const FRISE = JSON.parse(fs.readFileSync(new URL('../../../../../backend/django_core/apps/stock/contract_samples/frise_serie.json', import.meta.url))).exemple.appareil
+function frise(numero) {
+  const base = { ...FRISE, numero_serie: numero, produit_id: OND.id }
+  const chantier = { ...FRISE.chantier, id: 32 }
+  const appareilServi = numero === serie(10)
+    ? { ...base, chantier, frise: FRISE.frise.map((e) => ({ ...e, chantier: e.chantier && chantier })) }
+    : { ...base, etat: 'libre', lieu: { id: 1, nom: 'Dépôt principal' }, chantier: null, depuis: null, jours_depuis_la_pose: null, garantie_mois: 120, frise: FRISE.frise.slice(0, 1) }
+  return { numero, trouves: 1, appareils: [{ numero_serie: numero, produit_id: OND.id, nom: OND.nom, nom_court: FRISE.nom_court, sku: OND.sku }], appareil: appareilServi }
+}
 const contient = (v, q) => !q || v.toLowerCase().includes(q.toLowerCase())
 
 export function reponse(chemin, q) {
+  if (chemin === '/stock/series/frise/') return frise(q.get('numero'))
   if (/^\/stock\/produits\/tracabilite\//.test(chemin)) {
     return {
       lot: '', serie: q.get('serie'), produit: { id: OND.id, nom: OND.nom, sku: OND.sku },
