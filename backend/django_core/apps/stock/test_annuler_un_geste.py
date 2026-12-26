@@ -1,0 +1,183 @@
+"""Annuler un geste ou un mouvement saisi à la main (L5 Stock) : l'inverse
+s'ajoute, lié ; rien n'est effacé, rien ne s'annule deux fois."""
+from datetime import datetime
+from unittest import mock
+
+from django.utils import timezone
+
+from apps.stock.models import ContexteMouvement, GesteStock, MouvementStock, StockEmplacement
+from apps.stock.models_wms import BlocageQualite
+from apps.stock.services import record_stock_movement
+from apps.stock.services_wms import lever_quarantaine, quantite_en_quarantaine
+from apps.stock.test_gestes_camionnette import FORME, BaseGestes, cles
+
+MOUVEMENTS = '/api/django/stock/mouvements/'
+
+
+class AnnulerUnGesteTests(BaseGestes):
+    def annuler(self, pk, compte=None, **entetes):
+        return self.poster(f'{pk}/annuler/', {}, compte, **entetes)
+
+    def rendre(self, quantite, **champs):
+        return self.poster('rendre/', {
+            'source': self.van.pk, 'installation': self.villa.pk,
+            'lignes': [{'produit': self.rail.pk, 'quantite': quantite, **champs.pop('ligne', {})}], **champs}).data
+
+    def sortir_de_la_camionnette(self, produit, quantite, installation=None):
+        produit.refresh_from_db()
+        mouvement = record_stock_movement(
+            company=self.co, produit=produit, type_mouvement='sortie', quantite=quantite,
+            quantite_avant=produit.quantite_stock, quantite_apres=produit.quantite_stock - quantite,
+            reference='CHT-1', note='Consommation', created_by=self.omar, emplacement_source=self.van)
+        ContexteMouvement.objects.create(
+            company=self.co, mouvement=mouvement, installation=installation, emplacement=self.van)
+
+    def test_l_inverse_est_lie_et_l_original_reste(self):
+        geste = self.charger([(self.panneau, 12), (self.rail, 8)], self.hamza).data
+        reponse = self.annuler(geste['id'], self.hamza)
+        self.assertEqual(reponse.status_code, 201, reponse.data)
+        self.assertEqual((self.soldes(self.panneau), self.soldes(self.rail)), ((112, 0, 148), (60, 0, 60)))
+        self.assertEqual((reponse.data['type'], reponse.data['annule_geste_id']), ('annulation', geste['id']))
+        self.assertRegex(reponse.data['note'], rf'^Annulation de {geste["reference"]} de \d\d:\d\d$')
+        self.assertEqual(cles(reponse.data).keys(), FORME['exemple'].keys())
+        relu = self.api(self.omar).get(f'/api/django/stock/gestes/{geste["id"]}/').data
+        self.assertEqual((relu['annule_par_geste_id'], relu['annulable']), (reponse.data['id'], False))
+        self.assertEqual([li['quantite'] for li in relu['lignes']], [12, 8])
+
+    def test_jamais_deux_fois_ni_une_annulation(self):
+        geste = self.charger([(self.panneau, 12)]).data
+        cle = {'HTTP_IDEMPOTENCY_KEY': 'annule-1'}
+        premiere, rejouee = self.annuler(geste['id'], **cle), self.annuler(geste['id'], **cle)
+        self.assertEqual((rejouee.status_code, rejouee.data), (201, premiere.data))
+        seconde = self.annuler(geste['id'])
+        self.assertEqual(seconde.status_code, 409)
+        self.assertRegex(seconde.data['detail'], r'^Ce geste est déjà annulé \(à \d\d:\d\d\)\.$')
+        self.assertEqual(self.annuler(premiere.data['id']).status_code, 409)
+        self.assertEqual((GesteStock.objects.count(), self.soldes(self.panneau)), (2, (112, 0, 148)))
+
+    def test_ce_qui_est_pose_rendu_ou_parti_ne_revient_pas(self):
+        geste = self.charger([(self.panneau, 12)]).data
+        self.sortir_de_la_camionnette(self.panneau, 4, self.villa)
+        self.charger([(self.panneau, 9)], installation=None)
+        refus = self.annuler(geste['id'])
+        self.assertEqual((refus.status_code, refus.data['detail']),
+                         (409, 'Impossible : 4 de ces 12 « Panneau 710 Wc » sont déjà posés.'))
+        rails = self.charger([(self.rail, 5)]).data
+        self.rendre(1)
+        self.assertEqual(self.annuler(rails['id']).data['detail'],
+                         'Impossible : 1 de ces 5 « Rail 4,20 m » est sorti de « Camionnette Youssef » entre-temps.')
+        self.assertFalse(GesteStock.objects.filter(type='annulation').exists())
+
+    def test_annuler_un_retour_reprend_l_abime(self):
+        self.charger([(self.rail, 10)])
+        retour = self.rendre(3, ligne={'etat': 'abime'})
+        self.assertEqual(quantite_en_quarantaine(self.co, produit=self.rail), 3)
+        self.assertEqual(self.annuler(retour['id']).status_code, 201)
+        self.assertEqual((quantite_en_quarantaine(self.co, produit=self.rail), self.soldes(self.rail)),
+                         (0, (50, 10, 60)))
+        traite = self.rendre(2, ligne={'etat': 'abime'})
+        lever_quarantaine(blocage=BlocageQualite.objects.get(motif__contains=traite['reference']), user=self.omar)
+        self.assertEqual(self.annuler(traite['id']).status_code, 409)
+
+    def test_annuler_un_depassement_remet_exactement_les_soldes(self):
+        self.charger([(self.rail, 6)])
+        avant = self.soldes(self.rail)
+        retour = self.rendre(9, accepter_depassement=True)
+        self.assertEqual(self.soldes(self.rail), (60, 0, 60))
+        self.assertEqual(self.annuler(retour['id']).status_code, 201)
+        self.assertEqual(self.soldes(self.rail), avant)
+
+    def test_l_auteur_ou_le_magasin(self):
+        du_magasin, du_terrain = self.charger([(self.rail, 1)]).data, self.charger([(self.rail, 1)], self.hamza).data
+        self.assertEqual(self.annuler(du_magasin['id'], self.hamza).status_code, 403)
+        self.assertEqual(self.annuler(du_terrain['id']).status_code, 201)
+        voisin = self.compte('voisin', ['stock_magasin', 'stock_voir'], self.autre)
+        self.assertEqual(self.annuler(du_magasin['id'], voisin).status_code, 404)
+
+
+class AnnulerUnMouvementTests(BaseGestes):
+    def setUp(self):
+        super().setUp()
+        self.omar = self.compte('salma', ['stock_magasin', 'stock_voir', 'stock_mouvement'])
+        self.onduleur = self.article('Variateur 5 kW', 'VAR-5', 9)
+
+    def saisir(self, type_mouvement, quantite, **champs):
+        reponse = self.api(self.omar).post(MOUVEMENTS, {
+            'produit': self.onduleur.pk, 'type_mouvement': type_mouvement, 'quantite': quantite, **champs,
+        }, format='json')
+        self.assertEqual(reponse.status_code, 201, reponse.data)
+        return MouvementStock.objects.get(pk=reponse.data['id'])
+
+    def ecrire(self, quantite=1, type_mouvement='sortie', **champs):
+        self.onduleur.refresh_from_db()
+        avant, signe = self.onduleur.quantite_stock, 1 if type_mouvement == 'entree' else -1
+        return record_stock_movement(
+            company=self.co, produit=self.onduleur, type_mouvement=type_mouvement, quantite=quantite,
+            quantite_avant=avant, quantite_apres=avant + signe * quantite,
+            **{'reference': '', 'note': '', 'created_by': self.omar, **champs})
+
+    def annuler(self, mouvement, compte=None):
+        return self.api(compte or self.omar).post(f'{MOUVEMENTS}{mouvement.pk}/annuler/', {}, format='json')
+
+    def test_une_sortie_saisie_deux_fois(self):
+        premiere = self.saisir('sortie', 1)
+        matin = timezone.make_aware(datetime(2026, 12, 28, 7, 33))
+        with mock.patch('django.utils.timezone.now', return_value=matin):
+            seconde = self.saisir('sortie', 1)
+        original = MouvementStock.objects.filter(pk=seconde.pk).values().get()
+        reponse = self.annuler(seconde)
+        self.assertEqual(reponse.status_code, 201, reponse.data)
+        self.assertEqual((reponse.data['annule_mouvement_id'], reponse.data['type_mouvement']), (seconde.pk, 'entree'))
+        self.assertEqual(
+            reponse.data['note'],
+            'Annulation +1 : sortie du 28/12/2026 à 07:33, remis à « Dépôt principal ».')
+        self.assertFalse([cle for cle in reponse.data if 'prix' in cle or 'cout' in cle])
+        self.assertEqual(self.soldes(self.onduleur), (8, 0, 8))
+        self.assertEqual(MouvementStock.objects.filter(pk=seconde.pk).values().get(), original)
+        self.assertEqual(seconde.contexte_annulation.mouvement_id, reponse.data['id'])
+        self.assertEqual(self.annuler(seconde).status_code, 409)
+        self.assertEqual(self.annuler(seconde.contexte_annulation.mouvement).status_code, 409)
+        self.assertEqual(MouvementStock.objects.count(), 3)
+        self.assertFalse(ContexteMouvement.objects.filter(annulation_de=premiere).exists())
+
+    def test_entree_ajustement_et_casse_s_annulent(self):
+        for type_mouvement, quantite in (('entree', 4), ('ajustement', 2), ('ajustement', 30)):
+            mouvement = self.saisir(type_mouvement, quantite)
+            self.assertEqual(self.annuler(mouvement).status_code, 201)
+            self.assertEqual(self.soldes(self.onduleur), (9, 0, 9))
+        casse = self.ecrire(2, 'rebut', reference='REBUT', note='Rebut (Casse)')
+        self.assertEqual(self.annuler(casse).status_code, 201)
+        self.assertEqual(self.soldes(self.onduleur), (9, 0, 9))
+
+    def test_le_lieu_d_origine_est_recredite_et_la_reservation_dite(self):
+        StockEmplacement.objects.create(company=self.co, produit=self.onduleur, emplacement=self.van, quantite=3)
+        sortie = self.ecrire(2, reference='CHT-1', note='Oublié ce matin', emplacement_source=self.van)
+        ContexteMouvement.objects.create(
+            company=self.co, mouvement=sortie, installation=self.villa, emplacement=self.van)
+        self.assertEqual(self.soldes(self.onduleur), (6, 1, 7))
+        reponse = self.annuler(sortie)
+        self.assertEqual(self.soldes(self.onduleur), (6, 3, 9))
+        self.assertIn('remis à « Camionnette Youssef ». La réservation du chantier n’est pas rouverte.',
+                      reponse.data['note'])
+
+    def test_une_entree_deja_ressortie_ne_s_annule_pas(self):
+        entree = self.saisir('entree', 4)
+        self.saisir('sortie', 11)
+        refus = self.annuler(entree)
+        self.assertEqual((refus.status_code, refus.data['detail']), (
+            409, 'Impossible : 2 de ces 4 « Variateur 5 kW » sont sortis de « Dépôt principal » entre-temps.'))
+        self.assertEqual(self.soldes(self.onduleur), (2, 0, 2))
+
+    def test_ce_qui_vient_d_un_document_se_corrige_dans_le_document(self):
+        for reference, note in (
+                ('BCF-202612-0001', 'Réception'), ('FAC-202612-0004', ''), ('INVENTAIRE', ''), ('ANNUL-3', ''),
+                ('CHT-1', 'Consommation chantier CHT-1'), ('', 'Stock initial')):
+            refus = self.annuler(self.ecrire(reference=reference, note=note))
+            self.assertEqual((refus.status_code, 'document' in refus.data['detail']), (409, True), reference)
+        self.assertEqual(self.annuler(self.ecrire(reference='BL-4521', note='Bon papier')).status_code, 201)
+
+    def test_seul_le_magasin(self):
+        mouvement = self.saisir('sortie', 1)
+        self.assertEqual(self.annuler(mouvement, self.hamza).status_code, 403)
+        voisin = self.compte('voisin', ['stock_magasin', 'stock_voir'], self.autre)
+        self.assertEqual(self.annuler(mouvement, voisin).status_code, 404)

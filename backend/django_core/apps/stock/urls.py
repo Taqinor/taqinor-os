@@ -46,6 +46,10 @@ from .views.a_verifier import PointsAVerifierView, ReglerPointView
 from .views.panneau_par_defaut import (  # D-ACAL-169
     DefinirPanneauParDefautView, PanneauParDefautView, RetirerPanneauParDefautView,
 )
+from .views.gestes import (
+    AnnulerGesteView, AnnulerMouvementView, ARendreGestesView, BilanGestesView, ChargerGesteView, GestesView,
+    GesteView, RendreGesteView,
+)
 
 router = DefaultRouter()
 router.register(r'produits', ProduitViewSet)
@@ -126,6 +130,14 @@ router.register(r'accords-rfa-fournisseur', AccordRFAFournisseurViewSet)
 router.register(r'profils-saisonniers', ProfilSaisonnierViewSet)
 
 urlpatterns = [
+    path('gestes/charger/', ChargerGesteView.as_view(), name='stock-gestes-charger'),
+    path('gestes/rendre/', RendreGesteView.as_view(), name='stock-gestes-rendre'),
+    path('gestes/bilan/', BilanGestesView.as_view(), name='stock-gestes-bilan'),
+    path('gestes/a-rendre/', ARendreGestesView.as_view(), name='stock-gestes-a-rendre'),
+    path('gestes/<int:pk>/annuler/', AnnulerGesteView.as_view(), name='stock-geste-annuler'),
+    path('mouvements/<int:pk>/annuler/', AnnulerMouvementView.as_view(), name='stock-mouvement-annuler'),
+    path('gestes/<int:pk>/', GesteView.as_view(), name='stock-geste'),
+    path('gestes/', GestesView.as_view(), name='stock-gestes'),
     # ASTK233 - les routes publiques quai-checkin et tiers/<token>/solde ne
     # vivent plus ici : survivant unique = public_urls.py
     # (/api/django/public/stock/...).
