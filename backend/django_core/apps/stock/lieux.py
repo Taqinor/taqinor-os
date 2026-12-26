@@ -91,6 +91,32 @@ def articles_par_lieu(company):
     return compte
 
 
+def verrouiller_lieu(company, emplacement_id):
+    """Le lieu sous verrou, dans la transaction de l'appelant."""
+    from .models import EmplacementStock
+    return EmplacementStock.objects.select_for_update().get(company=company, pk=emplacement_id)
+
+
+def articles_a_compter(company, emplacement):
+    """``{produit_id: (nom, quantité du lieu)}`` de ce qu'on compte ici : au
+    dépôt principal, tout article non archivé qui n'est pas une prestation,
+    zéro compris ; ailleurs, les articles présents."""
+    from .models import Produit
+    from .selectors_prestation import sans_prestations
+    from .services import stock_breakdown_map
+    quantites = {pid: ligne['quantite']
+                 for pid, lignes in stock_breakdown_map(company).items()
+                 for ligne in lignes if ligne['emplacement_id'] == emplacement.pk}
+    produits = Produit.objects.filter(company=company)
+    if emplacement.is_principal:
+        actifs = produits.filter(is_archived=False).select_related('categorie')
+        retenus = sans_prestations({p.pk: p for p in actifs}, None)
+    else:
+        presents = [pid for pid, quantite in quantites.items() if quantite > 0]
+        retenus = {p.pk: p for p in produits.filter(pk__in=presents)}
+    return {pk: (p.nom, quantites.get(pk, 0)) for pk, p in retenus.items()}
+
+
 def regler_lieu(emplacement, **champs):
     """Écrit le profil du lieu (``est_camionnette``, ``equipe``) ; le dépôt
     principal n'est jamais une camionnette (409)."""

@@ -84,8 +84,17 @@ class SessionComptageViewSet(IdempotentCreateMixin, oa.CorpsObjetMixin, oa.JsonO
     def perform_create(self, serializer):
         company = self.request.user.company
         self._check_tenant(serializer)
+        ouvrir, allee = self._retirer_ouverture(serializer)
         emplacement = serializer.validated_data.get('emplacement')
+        if ouvrir and emplacement is None:
+            raise ValidationError({'emplacement': 'Choisissez le lieu à compter.'})
         comptage.exiger_sa_camionnette(self.request.user, getattr(emplacement, 'pk', None))
+
+        if ouvrir:
+            session = comptage.ouvrir_feuille(
+                company, self.request.user, serializer.validated_data, allee)
+            serializer.instance = self.queryset.get(pk=session.pk)
+            return
 
         def _save(reference):
             return serializer.save(
@@ -94,8 +103,16 @@ class SessionComptageViewSet(IdempotentCreateMixin, oa.CorpsObjetMixin, oa.JsonO
 
         create_with_reference(SessionComptage, 'CYC', company, _save)
 
+    @staticmethod
+    def _retirer_ouverture(serializer):
+        """Retire les deux consignes d'ouverture, qui ne sont pas des champs."""
+        donnees = serializer.validated_data
+        return (donnees.pop('avec_les_articles', False),
+                (donnees.pop('allee', '') or '').strip())
+
     def perform_update(self, serializer):
         self._check_tenant(serializer)
+        self._retirer_ouverture(serializer)
         session, user = serializer.instance, self.request.user
         comptage.exiger_sa_camionnette(user, session.emplacement_id)
         lieu = serializer.validated_data.get('emplacement', session.emplacement)

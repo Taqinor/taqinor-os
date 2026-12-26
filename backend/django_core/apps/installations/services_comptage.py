@@ -3,16 +3,19 @@ d'une ligne, et la correction du stock, une seule fois par ligne.
 
 Le calcul de l'attendu et l'écriture du stock restent chez le Stock
 (``apps.stock.services``)."""
+import unicodedata
+
 from django.db import transaction
 from django.db.models import Count, F, Q
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.stock.droits_magasin import gere_le_magasin
-from apps.stock.lieux import camionnettes_des_equipes
+from apps.stock.lieux import articles_a_compter, camionnettes_des_equipes, verrouiller_lieu
+from apps.ventes.utils.references import create_with_reference
 from core.conflit_etat import ConflitEtat
 
-from .models import ComptageLigne, Equipe, Intervention, SessionComptage
+from .models import BinAffectation, ComptageLigne, Equipe, Intervention, SessionComptage
 from .nom_client import nom_personne
 from .selectors_portee import equipes_du_compte, interventions_de_la_personne
 
@@ -166,6 +169,94 @@ def terminer(session, user):
     session.termine_le = timezone.now()
     session.save(update_fields=['statut', 'termine_le', 'date_modification'])
     _corriger_le_stock(session, list(session.lignes.filter(applique_le__isnull=True)), user)
+
+
+def _marque_allee(allee):
+    """L'allée d'une feuille se lit dans la première ligne de sa note."""
+    return f'Allée {allee}'
+
+
+def _exiger_pas_deja_en_cours(company, lieu, allee):
+    """409 qui nomme la feuille déjà en cours au même lieu et à la même allée."""
+    feuilles = SessionComptage.objects.filter(
+        company=company, emplacement=lieu, statut=SessionComptage.Statut.EN_COURS)
+    if allee:
+        marque = _marque_allee(allee)
+        feuilles = feuilles.filter(Q(note__iexact=marque) | Q(note__istartswith=marque + '\n'))
+    else:
+        feuilles = feuilles.exclude(note__startswith=_marque_allee(''))
+    feuille = feuilles.select_related('created_by').order_by('id').first()
+    if feuille is None:
+        return
+    premiere = feuille.lignes.filter(compte_par__isnull=False).select_related(
+        'compte_par').order_by('compte_le').first()
+    par = _auteur(feuille, premiere and premiere.compte_par)
+    total = feuille.lignes.count()
+    comptes = feuille.lignes.filter(quantite_comptee__isnull=False).count()
+    conflit = ConflitEtat()
+    conflit.detail = {
+        'detail': (f'La feuille {feuille.reference} est déjà en cours ici : commencée par '
+                   f'{par or "un membre de l’équipe"}, {comptes} sur {total}. Reprenez-la.'),
+        'id': feuille.pk, 'reference': feuille.reference, 'par': par,
+        'comptes': comptes, 'total': total,
+    }
+    raise conflit
+
+
+def _auteur(session, premier_compteur):
+    """Qui a ouvert la feuille ; à défaut, qui a compté la première ligne."""
+    return nom_personne(session.created_by or premier_compteur)
+
+
+def _rangs_des_casiers(company, lieu, allee):
+    """``{produit_id: rang de parcours}`` dans les casiers du lieu, en une requête."""
+    casiers = BinAffectation.objects.filter(
+        company=company, bin__company=company, bin__emplacement=lieu, bin__archived=False)
+    if allee:
+        casiers = casiers.filter(bin__allee__iexact=allee)
+    rangs = {}
+    for produit_id in casiers.order_by('bin__ordre', 'bin__code', 'pk').values_list(
+            'produit_id', flat=True):
+        rangs.setdefault(produit_id, len(rangs))
+    return rangs
+
+
+def _cle_du_nom(nom):
+    """Ordre alphabétique français : les accents ne déclassent pas un nom."""
+    plat = unicodedata.normalize('NFKD', nom or '')
+    return ''.join(c for c in plat if not unicodedata.combining(c)).casefold()
+
+
+def _poser_les_lignes(session, lieu, allee):
+    """Une ligne par article à compter : ordre des casiers, puis nom."""
+    articles = articles_a_compter(session.company, lieu)
+    rangs = _rangs_des_casiers(session.company, lieu, allee)
+    if allee:
+        articles = {pk: v for pk, v in articles.items() if pk in rangs}
+    ordre = sorted(articles, key=lambda pk: (
+        rangs.get(pk, len(rangs)), _cle_du_nom(articles[pk][0]), pk))
+    ComptageLigne.objects.bulk_create([ComptageLigne(
+        session=session, produit_id=pk, designation=articles[pk][0],
+        quantite_theorique=articles[pk][1]) for pk in ordre])
+
+
+@transaction.atomic
+def ouvrir_feuille(company, user, champs, allee):
+    """Crée la feuille d'un lieu, pose ses lignes et la démarre."""
+    lieu = verrouiller_lieu(company, champs['emplacement'].pk)
+    if lieu.archived:
+        raise ValidationError({'emplacement': 'Ce lieu est archivé.'})
+    _exiger_pas_deja_en_cours(company, lieu, allee)
+    champs = {**champs, 'company': company, 'created_by': user,
+              'statut': SessionComptage.Statut.EN_COURS}
+    if allee:
+        champs['intitule'] = champs.get('intitule') or _marque_allee(allee)
+        champs['note'] = '\n'.join(t for t in (_marque_allee(allee), champs.get('note')) if t)
+    session = create_with_reference(
+        SessionComptage, 'CYC', company,
+        lambda reference: SessionComptage.objects.create(reference=reference, **champs))
+    _poser_les_lignes(session, lieu, allee)
+    return session
 
 
 def equipe_de_la_societe(company, pk):

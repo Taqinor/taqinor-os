@@ -7,7 +7,9 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from core.champs_stricts import ChampsStrictsSansDecimalMixin, IdInconnu404Mixin, TexteLie
+from core.champs_stricts import (
+    BooleenStrict, ChaineUneLigne, ChampsStrictsSansDecimalMixin, IdInconnu404Mixin, TexteLie,
+)
 from core.mixins import SameCompanyFKSerializerMixin
 
 from apps.stock.profil_article import noms_courts
@@ -107,6 +109,9 @@ class SessionComptageSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin
     emplacement_nom = TexteLie(
         source='emplacement.nom', read_only=True, default=None, allow_null=True)
     lignes = ComptageLigneSerializer(many=True, read_only=True)
+    # Ouvrir une feuille prête à compter (création seule).
+    avec_les_articles = BooleenStrict(write_only=True, required=False)
+    allee = ChaineUneLigne(write_only=True, required=False, allow_blank=True, max_length=20)
     # Calculés sur les lignes préchargées : aucune requête par ligne.
     comptes = serializers.SerializerMethodField()
     total = serializers.SerializerMethodField()
@@ -119,6 +124,7 @@ class SessionComptageSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin
             'classe_abc', 'classe_abc_display', 'statut', 'statut_display',
             'date_planifiee', 'note', 'comptes', 'total', 'ecarts', 'lignes',
             'created_by', 'date_creation', 'date_modification',
+            'avec_les_articles', 'allee',
         ]
         read_only_fields = [
             'reference', 'statut', 'created_by',
