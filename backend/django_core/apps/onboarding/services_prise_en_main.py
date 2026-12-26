@@ -1,8 +1,9 @@
 """PEM6 — ce que le Directeur et le référent font d'une prise en main.
 
 Accorder, masquer et proposer aux nouveaux comptes : le Directeur (droit
-``users_gerer``). « Sait déjà », mot, relance et validation : le Directeur ou
-le référent NOMMÉ sur cet accord. Jamais l'employé lui-même (contrat K21).
+``users_gerer``). « Sait déjà », relance et validation : le Directeur ou le
+référent NOMMÉ sur cet accord. Le mot : ``peut_ecrire``, une seule règle.
+Jamais l'employé lui-même (contrat K21).
 
 La société vient toujours de l'acteur, jamais du corps de la requête.
 """
@@ -64,6 +65,16 @@ def ouvrir_dossier(acteur, pk, directeur, *, accorde=True):
     if accorde and not ouvert:
         raise NotFound()
     return cible, accord
+
+
+def peut_ecrire(acteur, accord):
+    """Qui laisse (ou retire) un mot : le référent nommé, ou l'administrateur.
+
+    ``users_gerer`` ne suffit pas : les rôles « responsable » le portent
+    (ASEC10) sans accompagner tout le monde. Sert le refus ET l'écran.
+    """
+    return acteur.pk != accord.user_id and (
+        accord.referent_id == acteur.pk or acteur.is_admin_role)
 
 
 def _metier(user):
@@ -189,6 +200,10 @@ def changer_sait_deja(acteur, cible, accord, cle, vrai):
 
 
 def _poser_mot(accord, acteur, texte):
+    if not peut_ecrire(acteur, accord):
+        raise PermissionDenied(
+            'Seuls le Directeur et le référent nommé peuvent lui écrire.')
+    # Après le refus : un mot refusé ne laisse aucune ligne au journal.
     audit_registry.record(
         AuditLog.Action.UPDATE, instance=accord, user=acteur,
         company=accord.company,
@@ -302,12 +317,13 @@ def _blocage(accord, restants, dernier):
             } if jours >= JOURS_AVANT_AIDE else None
 
 
-def fiche(cible, accord, masques):
-    """Un employé du contrat ``prise_en_main_suivi.json``."""
+def fiche(acteur, cible, accord, masques):
+    """Un employé de ``prise_en_main_suivi.json``, lu par l'acteur."""
     rendu = {
         **preuves.NON_ACCORDE, 'situation': 'non_accordee', 'a_aider': False,
         'blocage': None, 'dernier_fait': None, 'validation_possible': False,
-        'validation_raison': None, 'relances': [], 'employe': {
+        'validation_raison': None, 'relances': [], 'peut_ecrire': False,
+        'employe': {
             **preuves.compte(cible),
             'arrive_le': timezone.localdate(cible.date_joined)}}
     if accord is None or not accord.accorde:
@@ -317,6 +333,7 @@ def fiche(cible, accord, masques):
         preuves.relire_les_faits(accord)
     rendu.update(preuves.prise_en_main_de(accord, masques))
     rendu['relances'] = preuves.relances_de(accord)
+    rendu['peut_ecrire'] = peut_ecrire(acteur, accord)
     faits = [g for p in rendu['paliers'] for g in p['gestes'] if g['fait_le']]
     dernier = max(faits, key=lambda g: g['fait_le'], default=None)
     rendu['dernier_fait'] = dernier and {
@@ -351,7 +368,8 @@ def suivi(acteur, directeur):
         if not comptes:
             raise PermissionDenied("Vous n'accompagnez personne.")
     masques = preuves.masques_de(acteur.company)
-    employes = [fiche(c, accords.get(c.pk), masques) for c in comptes]
+    employes = [
+        fiche(acteur, c, accords.get(c.pk), masques) for c in comptes]
     return {
         'en_cours': sum(e['situation'] == 'en_cours' for e in employes),
         'a_aider': sum(e['a_aider'] for e in employes), 'employes': employes}

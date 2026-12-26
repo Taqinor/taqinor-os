@@ -194,14 +194,15 @@ export default function FicheEmployePage() {
           )}
         </section>
 
-        {fiche.accorde && (
+        {/* `peut_ecrire` : le serveur dit qui peut laisser un mot (N-12) ; les autres lisent le dernier. */}
+        {fiche.accorde && (fiche.peut_ecrire || fiche.mot) && (
           <section className={`${CARTE} flex flex-col gap-3 p-5`}>
             <h2 className={`${TITRE} text-base`}>Un mot pour {nom}</h2>
-            <input aria-label={`Un mot pour ${nom}`} className={CHAMP} maxLength={500} placeholder="Une phrase courte" value={texteMot} onChange={(e) => setMot(e.target.value)} />
-            <button type="button" className={`${BOUTON} self-start`} disabled={envoi || !texteMot.trim()} onClick={() => direMot(texteMot)}>Envoyer le mot</button>
+            {fiche.peut_ecrire && <input aria-label={`Un mot pour ${nom}`} className={CHAMP} maxLength={500} placeholder="Une phrase courte" value={texteMot} onChange={(e) => setMot(e.target.value)} />}
+            {fiche.peut_ecrire && <button type="button" className={`${BOUTON} self-start`} disabled={envoi || !texteMot.trim()} onClick={() => direMot(texteMot)}>Envoyer le mot</button>}
             <Erreur>{messages('mot')}</Erreur>
             {dit('mot')}
-            <MotsLaisses mots={fiche.mots} disabled={envoi} retirer={() => direMot('')} />
+            <MotsLaisses mots={fiche.mots} disabled={envoi} retirer={fiche.peut_ecrire ? () => direMot('') : undefined} />
           </section>
         )}
 

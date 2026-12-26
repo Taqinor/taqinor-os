@@ -14,7 +14,8 @@ CLES_ACCORD = {
     'reponse_referent', 'pret', 'geste_suivant', 'paliers'}
 CLES_EMPLOYE = CLES_ACCORD | {
     'employe', 'situation', 'a_aider', 'blocage', 'dernier_fait',
-    'validation_possible', 'validation_raison', 'relances'}
+    'validation_possible', 'validation_raison', 'relances',
+    'peut_ecrire'}
 CLES_PALIER = {'cle', 'titre', 'faits', 'total', 'termine_le', 'gestes'}
 CLES_FIXES = {
     'cle', 'titre', 'pourquoi', 'se_coche_quand', 'module', 'chemin', 'ancre'}

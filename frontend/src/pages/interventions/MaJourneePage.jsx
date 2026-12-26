@@ -15,7 +15,7 @@ import {
   useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore,
 } from 'react'
 import { ReactReduxContext } from 'react-redux'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import {
   MapPin, ChevronRight, ChevronDown, ClipboardList, Navigation, Camera,
   Tag, ScanBarcode, ListChecks, Mic, ShieldCheck, Wrench, AlertOctagon, CloudRain, Phone,
@@ -29,7 +29,8 @@ import useFonctionAllumee from '../../features/onboarding/priseEnMain/useFonctio
 import BoutonAide from '../../features/installations/terrain/BoutonAide'
 import useAideTerrain from '../../features/installations/terrain/useAideTerrain'
 import '../../features/installations/terrain/unSeulOr.css'
-import { aFaire } from '../../features/onboarding/priseEnMain/commun'
+import { LIEUX, aFaire, adresseDe } from '../../features/onboarding/priseEnMain/commun'
+import { designerDesQuIlParait } from '../../features/onboarding/priseEnMain/viser'
 import { premiereErreurDeLaCoupure } from '../../lib/apiError'
 import { deLigne, mesure } from '../../features/installations/libelleArticle'
 import {
@@ -1104,6 +1105,27 @@ export default function MaJourneePage() {
   const [manqueInfo, setManqueInfo] = useState(null)
   const [manque, setManque] = useState(null)
   const ouvrirLigne = (stop, tab) => setVolet({ stop, tab })
+  // « Le faire maintenant » / « Y aller » : le geste demandé (état de navigation) s'ouvre sur le
+  // chantier du jour ; sans chantier pour lui, l'écran le dit et donne la suite.
+  const { pathname, state: arrivee } = useLocation()
+  const demande = arrivee?.viser
+  const sansLieu = arrivee?.sansLieu
+  useEffect(() => {
+    if (!demande || loading) return
+    const stop = LIEUX[demande.cle]?.fin ? aFinir : courant
+    if (!stop) {
+      navigate(pathname, { replace: true, state: {
+        sansLieu: erreur ? `Votre journée n’a pas pu être lue : « ${demande.titre} » attendra.`
+          : courant ? `« ${demande.titre} » se fait une fois un chantier commencé.`
+            : `Aucun chantier dans votre journée aujourd’hui : « ${demande.titre} » se fera sur votre prochain chantier.`,
+      } })
+      return
+    }
+    const ici = demande.cle === 'cocher_materiel'
+    navigate(ici ? pathname : adresseDe(demande.cle, stop.id), { replace: true, state: null })
+    if (ici) queueMicrotask(() => setVolet({ stop, tab: 'preparation' }))
+    designerDesQuIlParait(demande)
+  }, [demande, loading, erreur, courant, aFinir, pathname, navigate])
   const versLeToit = (stop) => navigate(`/ma-journee/sur-le-toit/${stop.id}`)
   const demanderMateriel = (stop) => {
     if (!stop.installation) {
@@ -1166,7 +1188,7 @@ export default function MaJourneePage() {
       data-serre={serre || undefined}
       className="chantiers-v2 ch-journee mx-auto flex max-w-2xl flex-col gap-3 overflow-y-auto p-3 sm:p-4"
       {...containerProps}
-      onClickCapture={surLaCarte}
+      onClick={surLaCarte}
     >
       <IndicateurTirerPourActualiser pullDistance={pullDistance} refreshing={refreshing} />
       {/* ACHT1341 — TelJournee : le prénom (jamais l'identifiant de connexion)
@@ -1185,6 +1207,10 @@ export default function MaJourneePage() {
                 : horsLigne ? `Hors ligne · ${jourLong(today)}` : jourLong(today)}</p>
           )} />
       </header>
+      {sansLieu && (
+        <p role="status" ref={(n) => n?.scrollIntoView?.({ block: 'nearest' })}
+          className="m-0 shrink-0 rounded-[20px] bg-card p-4 text-[15px] shadow-sm">{sansLieu}</p>
+      )}
 
       {/* NTMOB27 — la tournée affichée vient du cache hors-ligne : on datte
           la donnée plutôt que de la faire passer pour fraîche. */}

@@ -162,7 +162,8 @@ SUIVI_EMPLOYE = _forme('Employe', {
         'geste': s.CharField(), 'fait_le': s.DateTimeField(),
         'preuve': s.CharField()}, allow_null=True),
     'validation_possible': s.BooleanField(),
-    'validation_raison': s.CharField(allow_null=True)})
+    'validation_raison': s.CharField(allow_null=True),
+    'peut_ecrire': s.BooleanField()})
 SUIVI = _forme('Suivi', {
     'en_cours': s.IntegerField(), 'a_aider': s.IntegerField(),
     'employes': type(SUIVI_EMPLOYE)(many=True)})
@@ -273,7 +274,8 @@ class GestionView(APIView):
         cible, accord = services.ouvrir_dossier(
             self.request.user, pk, self.directeur, accorde=False)
         return Response(services.fiche(
-            cible, accord, preuves.masques_de(cible.company)))
+            self.request.user, cible, accord,
+            preuves.masques_de(cible.company)))
 
 
 class SuiviView(GestionView):

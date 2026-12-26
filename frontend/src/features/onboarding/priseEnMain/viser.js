@@ -1,9 +1,14 @@
 /* B04 — un bouton « Le faire maintenant » ou « Y aller » a toujours un effet. Si le repère du
-   geste (`data-aide`) est à l'écran, on le montre et on y pose le focus ; si l'on est déjà sur
-   son écran sans repère, on le dit ; sinon le lien navigue. */
+   geste (`data-aide`) est à l'écran, on le montre et on y pose le focus. Sinon, un geste du
+   technicien mène à son endroit (partie du chantier, fin de journée ; hors d'un chantier, « Ma
+   journée » le trouve) ; ailleurs on le dit sur son écran, et le lien navigue depuis un autre. */
 import { useState } from 'react'
-import { useLocation } from 'react-router-dom'
-import { chemin } from './commun'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { toast } from '../../../lib/toast'
+import { LIEUX, adresseDe, chemin } from './commun'
+
+const CHANTIER = /^\/ma-journee\/(sur-le-toit|fin-de-journee)\/(\d+)$/
+const ATTENTE = 8000
 
 const CACHE = '[hidden], [aria-hidden="true"], [inert]'
 const SAISISSABLE = 'a[href], button, input, select, textarea, [tabindex]'
@@ -22,13 +27,51 @@ export function designer(cible) {
   setTimeout(() => { vise.style.outline = ''; vise.style.outlineOffset = '' }, 6000)
 }
 
+let arreter = () => {}
+/* Le repère d'un écran qu'on vient d'ouvrir n'est là qu'une fois l'écran lu. */
+export function designerDesQuIlParait(geste) {
+  arreter()
+  let veille = null
+  let minuteur = null
+  arreter = () => { veille?.disconnect(); clearTimeout(minuteur) }
+  const essai = () => {
+    const cible = cibleDe(geste)
+    if (!cible) return false
+    arreter()
+    setTimeout(() => designer(cible), 0) // une feuille qui s'ouvre prend d'abord le focus
+    return true
+  }
+  if (essai()) return
+  veille = new MutationObserver(essai)
+  veille.observe(document.body, { childList: true, subtree: true, attributeFilter: ['aria-hidden', 'hidden', 'inert'] })
+  minuteur = setTimeout(() => {
+    arreter()
+    toast.info?.(`« ${geste.titre} » n’est pas disponible sur ce chantier pour l’instant.`)
+  }, ATTENTE)
+}
+
 /* `viser(geste, clic, fermer)` : `fermer` ferme ce qui recouvre l'écran avant de montrer.
    `absent` : le geste dont le repère manque sur l'écran où l'on est (null sinon). */
 export function useViser() {
   const { pathname } = useLocation()
+  const navigate = useNavigate()
   const [manque, setManque] = useState(null)
   const viser = (geste, clic, fermer) => {
     const cible = cibleDe(geste)
+    // Derrière « ? Aide » ouverte, tout l'écran est masqué : on ferme, puis on cherche.
+    const derriereAide = !!fermer && geste.cle === 'ouvrir_ma_journee' && pathname === '/ma-journee'
+    if (!cible && (LIEUX[geste.cle] || derriereAide)) {
+      clic.preventDefault()
+      fermer?.()
+      setManque(null)
+      if (derriereAide) { designerDesQuIlParait(geste); return }
+      const [, ecran, id] = CHANTIER.exec(pathname) ?? []
+      if (!id) { navigate('/ma-journee', { replace: pathname === '/ma-journee', state: { viser: geste } }); return }
+      // Sur « Sur le toit », le détail s'ouvre par-dessus : « Retour » le referme.
+      navigate(adresseDe(geste.cle, id), ecran === 'sur-le-toit' ? { state: { depuisLeToit: true } } : undefined)
+      designerDesQuIlParait(geste)
+      return
+    }
     if (!cible && chemin(geste) !== pathname) { fermer?.(); return }
     clic.preventDefault()
     setManque(cible ? null : { geste, pathname })
