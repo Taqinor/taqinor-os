@@ -43,14 +43,14 @@ with no rate column at all — mono-MAD in practice.
 | adsengine | CreativeAsset | `apps/adsengine/models.py:990` | cost_cents |
 | adsengine | InstagramPublishJob | `apps/adsengine/models.py:2331` | quota_total |
 | agent | UsageIA | `apps/agent/models.py:170` | cout |
-| crm | Lead | `apps/crm/models.py:224` | montant_estime, tva_recuperable |
-| crm | PointContact | `apps/crm/models.py:2387` | cout |
+| crm | Lead | `apps/crm/models.py:225` | montant_estime, tva_recuperable |
+| crm | PointContact | `apps/crm/models.py:2395` | cout |
 | crm | GesteRelanceAppareil | `apps/crm/models_cadence.py:219` | total |
-| crm | CommissionPartenaire | `apps/crm/models_clients.py:278` | base_ht, montant |
-| crm | DealEnregistre | `apps/crm/models_clients.py:556` | montant_commission_du, montant_commission_estime |
-| crm | Client | `apps/crm/models_clients.py:800` | tva_recuperable |
-| crm | ForecastEntry | `apps/crm/models_clients.py:1602` | montant_prevu |
-| crm | ForecastSnapshot | `apps/crm/models_clients.py:1663` | montant_total |
+| crm | CommissionPartenaire | `apps/crm/models_clients.py:279` | base_ht, montant |
+| crm | DealEnregistre | `apps/crm/models_clients.py:557` | montant_commission_du, montant_commission_estime |
+| crm | Client | `apps/crm/models_clients.py:801` | tva_recuperable |
+| crm | ForecastEntry | `apps/crm/models_clients.py:1603` | montant_prevu |
+| crm | ForecastSnapshot | `apps/crm/models_clients.py:1664` | montant_total |
 | crm | LeadPompageMixin | `apps/crm/models_lead_pompage.py:37` | carburant_prix_declare_le, carburant_prix_unitaire_mad |
 | dataimport | ImportJob | `apps/dataimport/models.py:79` | total_lignes |
 | documents | ActeContractuel | `apps/documents/models.py:45` | sans_montant |
@@ -96,12 +96,12 @@ with no rate column at all — mono-MAD in practice.
 | stock | ParametresNegoce | `apps/stock/models_negoce_params.py:16` | cout_rupture_jour_mad |
 | stock | AccordRFAFournisseur | `apps/stock/models_rfa.py:16` | montant_fixe |
 | stock | ExpeditionTransporteur | `apps/stock/models_wms.py:477` | cout_reel |
-| ventes | LigneDevis | `apps/ventes/models.py:620` | prix_manuel, prix_unitaire, remise, taux_tva, tva_base_legale |
-| ventes | AvenantDevis | `apps/ventes/models.py:951` | taux_remise_global |
-| ventes | DevisPreset | `apps/ventes/models.py:1758` | remise_globale, taux_tva |
-| ventes | LignePrixListe | `apps/ventes/models.py:2104` | prix_unitaire |
-| ventes | PalierRemiseVolume | `apps/ventes/models.py:2193` | remise_pct |
-| ventes | PlanCommission | `apps/ventes/models.py:2253` | montant_par_kwc |
+| ventes | LigneDevis | `apps/ventes/models.py:625` | prix_manuel, prix_unitaire, remise, taux_tva, tva_base_legale |
+| ventes | AvenantDevis | `apps/ventes/models.py:956` | taux_remise_global |
+| ventes | DevisPreset | `apps/ventes/models.py:1764` | remise_globale, taux_tva |
+| ventes | LignePrixListe | `apps/ventes/models.py:2110` | prix_unitaire |
+| ventes | PalierRemiseVolume | `apps/ventes/models.py:2199` | remise_pct |
+| ventes | PlanCommission | `apps/ventes/models.py:2259` | montant_par_kwc |
 | ventes | FactureSource | `apps/ventes/models_facturation.py:98` | sous_total_ht |
 | ventes | AffectationPaiement | `apps/ventes/models_facturation.py:418` | montant |
 | ventes | NoteDebit | `apps/ventes/models_facturation.py:452` | montant_ht, montant_ttc, montant_tva, remise_globale, taux_tva, ventilation_tva |
@@ -118,7 +118,7 @@ with no rate column at all — mono-MAD in practice.
 | App | Model | File | Money fields | Has exchange rate? |
 | --- | --- | --- | --- | --- |
 | achats | FactureFournisseur | `apps/achats/models.py:473` | montant_ht, montant_ttc, montant_ttc_devise, montant_tva | yes |
-| crm | ConcurrentPerte | `apps/crm/models_clients.py:1283` | concurrent_prix | no |
+| crm | ConcurrentPerte | `apps/crm/models_clients.py:1284` | concurrent_prix | no |
 | facturation | Facture | `apps/facturation/models.py:35` | abandon_montant, acompte_auto_le, montant_ht, montant_ttc, montant_tva, remise_globale, taux_tva, total_ht_stocke, total_ttc_stocke, ventilation_tva | yes |
 | parametres | CompanyProfile | `apps/parametres/models_company.py:15` | bande_prix_kwc_ci, exiger_acompte_avant_planification, prix_cible_kwc_defaut, remise_max_pct, tva_intra, tva_panneaux, tva_standard | no |
-| ventes | Devis | `apps/ventes/models.py:37` | penalites_retard_livraison, prix_cible_kwc, prix_par_kwc, remise_approuvee, remise_approuvee_pct, remise_globale, taux_tva, total_affiche_empreinte, total_affiche_range | yes |
+| ventes | Devis | `apps/ventes/models.py:38` | penalites_retard_livraison, prix_cible_kwc, prix_par_kwc, remise_approuvee, remise_approuvee_pct, remise_globale, taux_tva, total_affiche_empreinte, total_affiche_range | yes |

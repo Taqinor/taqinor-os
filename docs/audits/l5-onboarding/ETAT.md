@@ -88,3 +88,4 @@ Maquette v1.2 : `maquettes/CORRECTIONS-v1.2.md`.
 - Choix pris sans demander (Reda dort, « stop asking ») : la croix de la carte la replie pour la session seulement
   (la maquette disait « fermer pour de bon » : à trancher par un relecteur, défaut = session) ; heures affichées en
   GMT (règle P94-08 du dépôt), l'échantillon du contrat sera aligné.
+- À faire au moment de cocher PEM21/PEM23 (après preuve en direct) : `check_forme_code` veut une tâche COCHÉE qui cite `apps/crm/views.py` (+14 lignes, PEM21), or ce fichier appartient à l'unité « crm » et PEM21 vit dans le plan « lead » : déposer une tâche PEM54 dans le plan propriétaire de `crm/views.py` (ou le transverse) qui porte ces lignes, la cocher avec PEM21.
