@@ -24,6 +24,8 @@ import {
 import PlanPoseTerrain from '../../features/installations/PlanPoseTerrain'
 import { safeGet, safeRemove, safeSet } from '../../lib/safeStorage'
 import installationsApi from '../../api/installationsApi'
+import api from '../../api/axios'
+import CartePriseEnMain from '../../features/onboarding/priseEnMain/CartePriseEnMain'
 import { premiereErreurDeLaCoupure } from '../../lib/apiError'
 import { deLigne, mesure } from '../../features/installations/libelleArticle'
 import {
@@ -245,6 +247,16 @@ const garderAccord = (compte, statut) => {
   if (statut === 'actif') safeSet(cleAccordGps(compte), 'actif')
   else safeRemove(cleAccordGps(compte))
 }
+// PEM29 — « Ma prise en main » : toute réponse autre qu'un accord ne montre rien, sans message.
+const lirePriseEnMain = () => api.get('/onboarding/prise-en-main/moi/', { suppressErrorToast: true }).then((r) => r.data)
+// La croix vaut pour la session, et pour ce seul compte (téléphone partagé).
+const clePriseEnMain = (compte) => `mj.priseEnMainFermee.${compte}`
+const priseEnMainFermee = (compte) => {
+  try { return sessionStorage.getItem(clePriseEnMain(compte)) === '1' } catch { return false }
+}
+const fermerPriseEnMain = (compte) => {
+  try { sessionStorage.setItem(clePriseEnMain(compte), '1') } catch { console.warn('MaJourneePage (fermerPriseEnMain) : stockage indisponible') }
+}
 const fr = (iso, o) => (iso ? new Intl.DateTimeFormat('fr-FR', o).format(new Date(iso)) : null)
 const jourLong = (iso) => fr(`${iso}T12:00:00`, { weekday: 'long', day: 'numeric', month: 'long' })
 const pluriel = (n, mot, suite = '') => `${n} ${mot}${n > 1 ? 's' : ''}${suite && ` ${suite}${n > 1 ? 's' : ''}`}`
@@ -361,7 +373,7 @@ function JourneesFinies({ finis }) {
   )
 }
 
-function ChantierEnCours({ stop, onToit, onLigne, gps = null }) {
+function ChantierEnCours({ stop, onToit, onLigne, gps = null, apres = null }) {
   const nom = stop.client_nom || stop.installation_reference || '—'
   const contact = contactSite(stop)
   const tel = contact.href
@@ -446,6 +458,7 @@ function ChantierEnCours({ stop, onToit, onLigne, gps = null }) {
         {/* ACHT1516 — refus de contact : la phrase du serveur, telle quelle. */}
         {contact.motif && <p id="mj-contact-refus" className="ch-journee__contact-refus">{contact.motif}</p>}
       </section>
+      {apres}
       <section className="ch-journee__bloc" aria-labelledby="mj-afaire-titre">
         <div className="ch-journee__h2-rang">
           <h2 id="mj-afaire-titre" className="ch-journee__h2">À faire sur ce chantier</h2>
@@ -1102,6 +1115,10 @@ export default function MaJourneePage() {
   // hauteur : l'écran tient toujours en 844 px.
   // La demande envoyée se relit sur l'arrêt servi : elle reste dite après un rechargement.
   const manqueDit = manqueInfo ?? direDemande(courant?.demande_materiel)
+  // PEM29 — sous le chantier en cours (TelJournee) ; sans chantier, sous l'en-tête.
+  const priseEnMain = !priseEnMainFermee(compte) && (
+    <CartePriseEnMain variante="journee" prenom={prenom} lire={lirePriseEnMain}
+      onFermer={() => fermerPriseEnMain(compte)} className="shrink-0" />)
   const besoin = courant && (manqueDit ? (
     <div className="ch-journee__manque-rang">
       <p role="status" className="ch-journee__info" title={manqueDit}><span>{manqueDit}</span></p>
@@ -1153,7 +1170,7 @@ export default function MaJourneePage() {
         </section>
       )}
       {courant && <JourneesFinies finis={finis} />}
-      {courant && <ChantierEnCours stop={arretAvecSaisies(courant, saisies)} onToit={versLeToit} onLigne={ouvrirLigne}
+      {courant && <ChantierEnCours stop={arretAvecSaisies(courant, saisies)} onToit={versLeToit} onLigne={ouvrirLigne} apres={priseEnMain}
         gps={sessionGps && (
           <div className="ch-journee__gps">
             {/* L'accord de la personne connectée décide seul ; donné ici, il l'emporte aussi sur une
@@ -1164,6 +1181,7 @@ export default function MaJourneePage() {
                 : sessionGps.gps_consentement === 'a_accepter' ? 'actif' : sessionGps.gps_consentement }}
               journeeFinie={suiviTermine(sessionGps)} />
           </div>)} />}
+      {!loading && !courant && priseEnMain}
       {/* Revue chantier 26/10/2026 — suivi de position de l'intervention EN
           COURS (en route / sur site) : démarre seul ; fondateur 27/10/2026 —
           puce discrète « ● Suivi actif » (l'accord est demandé en pleine page

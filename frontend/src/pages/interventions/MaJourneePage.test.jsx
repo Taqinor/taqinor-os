@@ -81,6 +81,7 @@ vi.mock('../../api/crmApi', () => ({
 import installationsApi from '../../api/installationsApi'
 import crmApi from '../../api/crmApi'
 import reportingApi from '../../api/reportingApi'
+import api from '../../api/axios'
 import { polyfillResizeObserver } from '../../test/selectNatif'
 import { reponseContrat, exempleContrat } from '../../test/fixtures/contractSamples'
 import { ouvrirFiche } from './ouvrirFiche.aide'
@@ -1505,5 +1506,71 @@ describe('MaJourneePage — verdict P4 n°1', () => {
     for (const lire of ['getPhotos', 'getSerials', 'getSerialsAttendus']) {
       expect(installationsApi[lire]).toHaveBeenCalledWith(stop.id, muet)
     }
+  })
+})
+
+// ── PEM29 — « Ma prise en main » dans Ma journée (maquette TelJournee) ─────────
+describe('MaJourneePage (PEM29 — prise en main)', () => {
+  const MOI = '/onboarding/prise-en-main/moi/'
+  const vraiGet = api.get.bind(api)
+  let lecture
+  let post
+  beforeEach(() => {
+    sessionStorage.clear()
+    const { data } = reponseContrat('installations', 'ma_tournee_journee')
+    installationsApi.getMaTournee.mockResolvedValue({
+      data: { ...data, stops: data.stops.map((s) => ({ ...s, client_nom: 'Villa Bennani', statut: 'sur_site' })) } })
+    lecture = vi.spyOn(api, 'get').mockImplementation((url, config) => (url === MOI
+      ? Promise.resolve({ data: exempleContrat('onboarding', 'prise_en_main_moi') })
+      : vraiGet(url, config)))
+    post = vi.spyOn(api, 'post').mockResolvedValue({ data: {} })
+  })
+  afterEach(() => { lecture.mockRestore(); post.mockRestore() })
+
+  const rendre = () => render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
+  const carte = () => screen.queryByRole('complementary', { name: 'Ma prise en main' })
+
+  it('la carte est sous le chantier', async () => {
+    const user = userEvent.setup()
+    rendre()
+    const chantier = await screen.findByRole('region', { name: 'Maintenant' })
+    const prise = await screen.findByRole('complementary', { name: 'Ma prise en main' })
+    expect(chantier.compareDocumentPosition(prise) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(chantier.nextElementSibling).toBe(prise) // juste sous le chantier, comme sur la maquette
+    expect(prise).toHaveAttribute('data-variante', 'journee')
+    expect(within(prise).getByRole('link', { name: /Le faire maintenant/ })).toHaveAttribute('href', '/crm/relances')
+    expect(within(prise).getByRole('link', { name: 'Demander à Salma' })).toBeInTheDocument()
+    expect(lecture).toHaveBeenCalledWith(MOI, { suppressErrorToast: true })
+    await user.click(within(prise).getByRole('button', { name: 'Plus tard' }))
+    expect(post).toHaveBeenCalledWith('/onboarding/prise-en-main/plus-tard/')
+  })
+
+  it('la croix la retire pour la session', async () => {
+    const user = userEvent.setup()
+    rendre()
+    await user.click(await screen.findByRole('button', { name: 'Fermer la prise en main' }))
+    expect(carte()).not.toBeInTheDocument()
+    cleanup()
+    rendre()
+    await screen.findByRole('region', { name: 'Maintenant' })
+    expect(carte()).not.toBeInTheDocument()
+  })
+
+  it('sans accord, aucun changement', async () => {
+    const ecran = async (reponse) => {
+      lecture.mockImplementation((url, config) => (url === MOI ? reponse() : vraiGet(url, config)))
+      const { container } = rendre()
+      await screen.findByRole('region', { name: 'Maintenant' })
+      await act(() => new Promise((r) => setTimeout(r, 50)))
+      expect(carte()).not.toBeInTheDocument()
+      // Les identifiants `useId` changent d'un montage à l'autre : ils ne sont pas l'écran.
+      const html = container.innerHTML.replace(/(id|aria-\w+)="[^"]*(:r|«)[^"]*"/g, '')
+      cleanup()
+      return html
+    }
+    const aujourdHui = await ecran(() => new Promise(() => {}))
+    expect(await ecran(() => Promise.reject({ response: { status: 404 } }))).toBe(aujourdHui)
+    expect(await ecran(() => Promise.resolve(
+      { data: exempleContrat('onboarding', 'prise_en_main_moi', 'exemple_non_accorde') }))).toBe(aujourdHui)
   })
 })
