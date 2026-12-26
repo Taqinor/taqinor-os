@@ -1171,10 +1171,6 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
     </FormActions>
   </>
   )
-  // Le champ que le refus réclame : « Mettre à jour » est collé en bas, le refus peut naître hors de l'écran.
-  const reouvertureRefusee = canonicalStatus(current.statut) === 'cloture'
-    || !!statutBlockedReasons?.some((r) => /r[ée]ouverture/i.test(r))
-  const acompteRefuse = !!statutBlockedReasons?.some((r) => /acompte/i.test(r))
   const champMotifReouverture = (
     <label className="mt-1 flex flex-col gap-1 text-foreground" htmlFor="ch-motif-reouverture">
       Motif de la réouverture (Directeur)
@@ -1422,8 +1418,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
               {/* « Annuler » du passe-outre : le motif saisi reste en vue, sans refus. */}
               {!statutBlockedReasons && !!motifReouverture && champMotifReouverture}
               {statutBlockedReasons ? (
-                <RaisonsBlocageGate raisons={statutBlockedReasons}
-                  champAttendu={reouvertureRefusee ? 'ch-motif-reouverture' : acompteRefuse ? 'ch-motif-acompte' : ''}>
+                <RaisonsBlocageGate raisons={statutBlockedReasons} champAttendu="#ch-motif-reouverture, #ch-motif-acompte">
                   {/* CIQ621/CIQ630 — un Directeur peut passer outre avec un
                       motif, journalisé ; il part au prochain enregistrement. */}
                   {estDirecteur && <label className="mt-1 flex flex-col gap-1 text-foreground" htmlFor="ch-derogation">
@@ -1431,14 +1426,15 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                     <Input id="ch-derogation" value={motifDerogation}
                            onChange={(e) => setMotifDerogation(e.target.value)} />
                   </label>}
-                  {acompteRefuse && (
+                  {statutBlockedReasons.some((r) => /acompte/i.test(r)) && (
                     <label className="mt-1 flex flex-col gap-1 text-foreground" htmlFor="ch-motif-acompte">
                       Motif (acompte non reçu)
                       <Input id="ch-motif-acompte" value={motifAcompte}
                              onChange={(e) => setMotifAcompte(e.target.value)} />
                     </label>
                   )}
-                  {reouvertureRefusee && champMotifReouverture}
+                  {(canonicalStatus(current.statut) === 'cloture'
+                    || statutBlockedReasons.some((r) => /r[ée]ouverture/i.test(r))) && champMotifReouverture}
                 </RaisonsBlocageGate>
               ) : null}
             </Section>

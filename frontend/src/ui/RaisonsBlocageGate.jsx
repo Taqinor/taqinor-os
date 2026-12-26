@@ -7,20 +7,21 @@ const enMots = (raison) => String(raison).replace(/\s*\(`\w+`\)/g, '')
 /* Étape de chantier bloquée par un gate (CH6 / CHT22) : bandeau d'alerte et
    liste à puces des raisons — jamais un message brut. `children` : champs de
    dérogation propres à l'écran (motif d'acompte, réouverture…).
-   `champAttendu` (facultatif) : le bloc est amené à l'écran dès qu'il apparaît, et le champ de cet
-   identifiant prend le curseur ('' : le bloc lui-même) ; sans la prop, rien ne bouge. */
+   `champAttendu` (facultatif, sélecteur) : le bloc est amené à l'écran dès qu'il apparaît (l'écran
+   qui l'affiche a son bouton collé en bas, le refus peut naître hors de vue) et le premier champ
+   trouvé prend le curseur, sinon le bloc lui-même ; sans la prop, rien ne bouge. */
 export default function RaisonsBlocageGate({ raisons, champAttendu, children }) {
   const bloc = useRef(null)
   useEffect(() => {
-    if (champAttendu === undefined) return
+    if (!champAttendu) return
     bloc.current?.scrollIntoView?.({ block: 'center' })
-    const champ = champAttendu ? document.getElementById(champAttendu) : null
-    ;(champ ?? bloc.current)?.focus?.({ preventScroll: true })
+    const cible = bloc.current?.querySelector(champAttendu) ?? bloc.current
+    cible?.focus?.({ preventScroll: true })
   }, [raisons, champAttendu])
   return (
     <div
       ref={bloc}
-      tabIndex={champAttendu === undefined ? undefined : -1}
+      tabIndex={champAttendu ? -1 : undefined}
       role="alert"
       className="flex flex-col gap-1 rounded-md border border-destructive/30 bg-destructive/10 p-2 text-xs text-destructive"
       data-testid="ch6-blocked-reasons"
