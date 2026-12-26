@@ -127,6 +127,14 @@ export const dateDite = (iso) => (iso ? jour(iso, { relatif: false }) : null)
 /** La réception se dit avec son année, comme la planche. */
 export const dateComplete = (iso) => (iso ? jour(iso, { relatif: false, auj: '1970-01-01' }) : null)
 
+const MOTS_GARANTIE = { sous_garantie: 'Sous garantie', expire_bientot: 'Expire bientôt', hors_garantie: 'Garantie terminée' }
+/** La garantie servie par l'appareil : `{ mot, fin }`, ou null s'il n'en dit rien (on lit alors l'article). */
+export function garantieAppareil(appareil) {
+  const fin = dateComplete(appareil?.date_fin_garantie_effective)
+  const mot = MOTS_GARANTIE[appareil?.garantie_etat]
+  return fin || mot ? { mot: mot ?? 'Garantie', fin: fin ? `jusqu’au ${fin}` : null } : null
+}
+
 export function dureeGarantie(produit) {
   const mois = Number(produit?.garantie_mois)
   if (!mois) return null

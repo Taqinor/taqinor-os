@@ -52,7 +52,7 @@ export default function Liste({ fiche, chercher }) {
           )
         })}
       </ul>
-      {complet && stock !== null ? (
+      {produit?.suivi_serie === false ? <p className="st-num__compte">Cet article n’est pas suivi par numéro de série.</p> : complet && stock !== null ? (
         <p className="st-num__compte" data-ton={stock === enStock ? 'ok' : 'manque'}>
           <Icone nom={stock === enStock ? 'coche' : 'alerte'} taille={16} trait={2.2} />
           {stock} en stock, {enStock} {pluriel(enStock, 'numéro')} : {stock === enStock ? 'le compte est juste.' : 'le compte ne tombe pas juste.'}

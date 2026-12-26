@@ -6,7 +6,7 @@ import Icone from '../dessin/Icone'
 import Vignette from '../dessin/Vignette'
 import { Retour } from './numero/Cartes'
 import Resultats from './numero/Resultats'
-import { dateDite, dureeGarantie, etatDe, nomArticle, nomChantier, phraseEtat, pourquoiParc } from './numero/donnees'
+import { dateDite, dureeGarantie, etatDe, garantieAppareil, nomArticle, nomChantier, phraseEtat, pourquoiParc } from './numero/donnees'
 import useNumero from './numero/useNumero'
 import { useSignalement } from './numero/actions'
 
@@ -28,6 +28,7 @@ export default function NumeroTelephone() {
   const signalement = useSignalement(f, fiche.relire)
   const autre = f ? attente(f) : null
   const etat = f ? phraseEtat(f) : null
+  const servie = garantieAppareil(f?.unite.appareil)
   const duree = f ? dureeGarantie(f.produit) : null
   const nb = f?.reclamations?.length
   const u = f?.unite
@@ -76,8 +77,10 @@ export default function NumeroTelephone() {
                 <div><strong>{etat.etat === 'pose' ? 'Posé' : `Posé, puis ${etat.mot.toLowerCase()}`}</strong><span>{dateDite(u.appareil.date_pose) ?? 'date à renseigner'}</span></div></div>
             ) : null}
             <div className="st-numtel__garantie">
-              <p>Garantie : {duree ? <strong>{duree}</strong> : "durée non renseignée sur l'article"}</p>
-              {duree ? <p>départ à confirmer sur le certificat</p> : null}
+              {servie
+                ? <p>Garantie : <strong>{servie.mot.replace('Garantie ', '').toLowerCase()}</strong> {servie.fin}</p>
+                : <p>Garantie : {duree ? <strong>{duree}</strong> : "durée non renseignée sur l'article"}</p>}
+              {!servie && duree ? <p>départ à confirmer sur le certificat</p> : null}
             </div>
             {nb != null || f.parc !== 'lu' ? <p className="st-numtel__reclamation">{nb === 0 ? 'Réclamation : aucune' : nb ? compte(nb, 'Réclamation', 'Réclamations') : pourquoiParc(f.parc)}</p> : null}
           </section>

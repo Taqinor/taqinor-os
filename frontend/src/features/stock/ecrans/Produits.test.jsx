@@ -13,6 +13,7 @@ import config from '../module.config.jsx'
 import echantillon from '../../../../../backend/django_core/apps/stock/contract_samples/promis_et_compteurs.json'
 import lieuxStock from '../../../../../backend/django_core/apps/stock/contract_samples/lieux_stock.json'
 import Produits from './Produits'
+import { arrivee } from './produits/regles'
 
 const PROMIS = echantillon.exemple
 const COMPTEURS = echantillon.compteurs.reponse_200
@@ -189,5 +190,28 @@ describe('Produits — bureau', () => {
   it('les anciennes adresses mènent où elles menaient', () => {
     monter({ chemin: '/stock?scan=1' })
     expect(screen.getByTestId('adresse')).toHaveTextContent('/stock/chercher?scan=1')
+  })
+})
+
+describe('Produits — commande confirmée à une autre date', () => {
+  it('la date confirmée prime sur la date demandée', () => {
+    const p = { bcf_sources_en_commande: [{ date_livraison_prevue: '2026-12-26', date_confirmee_fournisseur: '2026-12-28' }] }
+    expect(arrivee(p)).toBe('2026-12-28')
+  })
+})
+
+describe('Produits — Charger et Sortir', () => {
+  it('suivent le droit d’écrire, pas celui d’ouvrir Mouvements', async () => {
+    monter({ role: 'normal', permissions: ['stock_voir', 'stock_mouvement'] })
+    const panneau = await screen.findByRole('complementary', { name: /Huawei/ })
+    expect(within(panneau).queryByRole('link', { name: 'Charger' })).toBeNull()
+    expect(within(panneau).queryByRole('link', { name: 'Sortir' })).toBeNull()
+  })
+
+  it('le magasin les garde', async () => {
+    monter({ role: 'normal', permissions: ['stock_voir', 'stock_mouvement', 'stock_magasin'] })
+    const panneau = await screen.findByRole('complementary', { name: /Huawei/ })
+    expect(within(panneau).getByRole('link', { name: 'Charger' })).toBeInTheDocument()
+    expect(within(panneau).getByRole('link', { name: 'Sortir' })).toBeInTheDocument()
   })
 })

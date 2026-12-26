@@ -46,7 +46,7 @@ function uneLigne(x, droits, dire) {
     return (
       <Ligne key={x.cle} dessin={<Dessin noms={(x.articles ?? []).slice(0, 2).map((a) => a.nom)} />}
         titre={`Livraison ${de(x.fournisseur)}`}
-        phrase={aujourdhui ? `${liste(x.articles)}.` : `${majuscule(dire(x.date_prevue, { relatif: false }))} : ${liste(x.articles)}.`}
+        phrase={aujourdhui ? `${liste(x.articles)}.` : `${majuscule(dire(x.date_prevue, { relatif: false }) ?? 'sans date')} : ${liste(x.articles)}.`}
         geste={aujourdhui && droits.recevoir ? <Bouton vers={`/stock/recevoir?commande=${x.bon_commande_id}`}>Voir la livraison</Bouton> : null} />
     )
   }

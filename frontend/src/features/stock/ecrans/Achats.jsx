@@ -345,7 +345,7 @@ export default function Achats() {
           <p className="st-etat">{jourServi.comptage_initial.comptes} articles comptés sur {jourServi.comptage_initial.total}. Les propositions viendront après. <button type="button" className="st-bouton st-bouton--contour" onClick={() => naviguer('/stock/demarrage')}>Reprendre le démarrage</button></p>
         )}
         {aCommander && groupes.length === 0 && (
-          <p className="st-etat">Rien à commander.{prochaine ? ` Prochaine livraison : ${jour(prochaine.date_prevue, { auj })}, ${prochaine.fournisseur}.` : ''}</p>
+          <p className="st-etat">Rien à commander.{prochaine ? ` Prochaine livraison : ${jour(prochaine.date_prevue, { auj }) ?? 'sans date'}, ${prochaine.fournisseur}.` : ''}</p>
         )}
         {introuvables.map((a) => <p key={a.id} className="st-achats__avis" role="alert">Article n° {a.id} introuvable ou illisible : il n’est pas ajouté.</p>)}
         {brouillonsOuverts.map((b) => (

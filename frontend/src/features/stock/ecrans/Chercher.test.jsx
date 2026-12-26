@@ -4,6 +4,7 @@ import { configureStore } from '@reduxjs/toolkit'
 import { Provider } from 'react-redux'
 import { MemoryRouter, Routes, Route, Link, useLocation } from 'react-router-dom'
 import Chercher from './Chercher'
+import { prochainArrivage } from './chercher/donnees'
 import { ContexteStock } from '../coque/contexteCoque'
 import api from '../../../api/axios'
 import promisEchantillon from '../../../../../backend/django_core/apps/stock/contract_samples/promis_et_compteurs.json'
@@ -347,5 +348,16 @@ describe('Chercher au téléphone : rejeu contre un vrai serveur', () => {
     await screen.findByText('Villa Idrissi')
     await vi.waitFor(() => expect(api_.mock.calls.some(([u]) => u === '/stock/gestes/a-charger/')).toBe(true))
     await vi.waitFor(() => expect(screen.queryByRole('link', { name: /^Charger pour/ })).toBeNull())
+  })
+})
+
+describe('Chercher — commande confirmée à une autre date', () => {
+  it('annonce la date confirmée, et la plus proche se juge sur elle', () => {
+    const sources = [
+      { quantite_restante: 10, date_livraison_prevue: '2026-12-26', date_confirmee_fournisseur: '2027-01-04' },
+      { quantite_restante: 4, date_livraison_prevue: '2026-12-28' },
+    ]
+    expect(prochainArrivage({ bcf_sources_en_commande: sources })).toEqual({ date: '2026-12-28', quantite: 4 })
+    expect(prochainArrivage({ bcf_sources_en_commande: [sources[0]] })).toEqual({ date: '2027-01-04', quantite: 10 })
   })
 })
