@@ -2,13 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 import { exporterJournal, lectures } from '../commun/api'
-import { ajouter, article, charge, deux, monter, preparer } from './mouvements/banc'
-import { envoyer, garder } from './mouvements/faux'
+import { ajouter, article, charge, deux, monter, preparer } from '../../../test/mouvementsStockHarness'
+import { envoyer, garder } from '../../../test/mouvementsStockMocks'
 
-vi.mock('../../pwa/BarcodeScanner', async () => (await import('./mouvements/faux')).scanner)
-vi.mock('../../../api/stockApi', async () => (await import('./mouvements/faux')).stockApi)
-vi.mock('../commun/useEnvois', async () => (await import('./mouvements/faux')).envois)
-vi.mock('../commun/api', async (original) => (await import('./mouvements/faux')).api(original))
+vi.mock('../../pwa/BarcodeScanner', async () => (await import('../../../test/mouvementsStockMocks')).scanner)
+vi.mock('../../../api/stockApi', async () => (await import('../../../test/mouvementsStockMocks')).stockApi)
+vi.mock('../commun/useEnvois', async () => (await import('../../../test/mouvementsStockMocks')).envois)
+vi.mock('../commun/api', async (original) => (await import('../../../test/mouvementsStockMocks')).api(original))
 
 beforeEach(preparer)
 

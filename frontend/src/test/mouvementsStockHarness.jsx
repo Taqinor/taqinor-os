@@ -4,11 +4,11 @@ import { expect } from 'vitest'
 import { configureStore } from '@reduxjs/toolkit'
 import { Provider } from 'react-redux'
 import { MemoryRouter } from 'react-router-dom'
-import { exempleContrat } from '../../../../test/fixtures/contractSamples'
-import { lectures } from '../../commun/api'
-import { ContexteStock } from '../../coque/contexteCoque'
-import Mouvements from '../Mouvements'
-import { envoyer, file } from './faux'
+import { exempleContrat } from './fixtures/contractSamples'
+import { lectures } from '../features/stock/commun/api'
+import { ContexteStock } from '../features/stock/coque/contexteCoque'
+import Mouvements from '../features/stock/ecrans/Mouvements'
+import { envoyer, file } from './mouvementsStockMocks'
 
 export const monter = (adresse, permissions = ['stock_magasin', 'stock_export']) => render(
   <Provider store={configureStore({ reducer: { auth: () => ({ role: 'x', permissions }) } })}>
