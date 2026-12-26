@@ -1196,24 +1196,18 @@ def quantite_deja_sortie_chantier(installation, produit_id):
     quantité déjà SORTIE du stock pour ce chantier et ce produit HORS
     réservation N14 : la vente (réservations soldées par
     ``solder_reservations_vente``) + la consommation terrain F11 validée
-    (lignes ``stock_applique``), arrondie à l'entier comme la nomenclature
+    (lignes ``stock_applique``) ou sortie à la main au magasin pour lui
+    (``sorties_de_stock``), arrondie à l'entier comme la nomenclature
     (HALF_UP). Lue par tout écrivain de réservation (``seed_reservations`` —
     V2, réactivation, ``reserver-stock`` — ``reserver_stock_depuis_bc`` et,
     ERR-ASTK121, ``reserver_stock_recu_pour_chantier``) pour ne réserver que
     l'écart."""
     from decimal import ROUND_HALF_UP
-    from django.db.models import Sum
-    from .models import ConsommationLigne
+    from .sorties_de_stock import pose_ou_sorti
     if installation.devis_id:  # AAPV18 — les sorties de la vente font foi
         total = _sorties_vente_du_chantier(installation, produit_id)
         return int(total.quantize(Decimal('1'), rounding=ROUND_HALF_UP))
-    f11 = (
-        ConsommationLigne.objects
-        .filter(consommation__intervention__installation=installation,
-                produit_id=produit_id, stock_applique=True)
-        .aggregate(total=Sum('quantite_utilisee'))['total']
-    ) or Decimal('0')
-    total = Decimal(str(f11)) + _quantite_soldee_par_vente(
+    total = pose_ou_sorti(installation, produit_id) + _quantite_soldee_par_vente(
         installation, produit_id)
     return int(total.quantize(Decimal('1'), rounding=ROUND_HALF_UP))
 
@@ -1283,13 +1277,15 @@ def _poser_reservation_ecart(installation, produit_id, besoin,
     return resa
 
 
-def solder_reservations_consommation_terrain(installation, quantites):
+def solder_reservations_consommation_terrain(
+        installation, quantites, cause='la consommation terrain ({} posé(s))'):
     """ACHT1 — la consommation terrain F11 validée SOLDE la réservation N14
     du chantier (au lieu de la libérer) : pour chaque ``{produit_id: qte}``,
     la réservation active non consommée est décrémentée (bornée à 0) ; à 0
     elle porte ``consomme=True`` et une note « soldée par la consommation
     terrain ». `consume_reservations` à « Installé » ne sort donc plus ce
-    qui l'a déjà été. Renvoie le nombre de réservations modifiées."""
+    qui l'a déjà été. ``cause`` : ce que la note dit d'une autre sortie (celle
+    du magasin). Renvoie le nombre de réservations modifiées."""
     from decimal import ROUND_HALF_UP
     from django.utils import timezone
     from . import activity
@@ -1317,7 +1313,7 @@ def solder_reservations_consommation_terrain(installation, quantites):
             activity.log_note(
                 installation, None,
                 f"Réservation {resa.produit.sku or resa.produit.nom} soldée "
-                f"par la consommation terrain ({decompte} posé(s)).")
+                f"par {cause.format(decompte)}.")
         resa.save(update_fields=changed)
         modifiees += 1
     return modifiees
@@ -1335,13 +1331,15 @@ def consume_reservations(installation, user):
     CHT5 — une consommation PARTIELLE (stock en main insuffisant) soldait la
     réservation `consomme=True` en silence. Le manque est désormais tracé :
     UNE note chatter agrégée (toutes les références en manque, jamais une par
-    SKU) est posée après la transaction."""
+    SKU) est posée après la transaction.
+
+    L5 Stock (D8) — la pose vide la camionnette : ce qui y est chargé pour ce
+    chantier en sort d'abord, le reste sort du dépôt (``sortir_pour_la_pose``)."""
     from django.db import transaction
     from django.utils import timezone
     from apps.stock.selectors import lock_produit
-    from apps.stock.services import (
-        mouvement_type_sortie, record_stock_movement,
-    )
+    from apps.stock.bilan_chantier import reste_charge
+    from apps.stock.services_sortie import sortir_pour_la_pose
     from .carte_chantier import prestations_parmi
     from .field_capture import produits_sortis
     from .sortie_quarantaine import detail_manques, sortie_hors_quarantaine
@@ -1355,6 +1353,7 @@ def consume_reservations(installation, user):
             .select_related('produit')
         )
         prestations = prestations_parmi(installation, {r.produit_id for r in reservations})
+        charges = reste_charge(installation.company, installation)
         for resa in reservations:
             if resa.quantite <= 0 or resa.produit_id in prestations:
                 # Rien à sortir (une prestation n'est pas du stock) : on marque consommée pour ne pas la rejouer.
@@ -1371,14 +1370,9 @@ def consume_reservations(installation, user):
             # conforme) ne sort jamais au nom du chantier.
             qte_sortie, en_q = sortie_hors_quarantaine(
                 installation.company, produit, qte_avant, resa.quantite)
-            record_stock_movement(
-                company=installation.company, produit=produit,
-                type_mouvement=mouvement_type_sortie(),
-                quantite=qte_sortie,
-                quantite_avant=qte_avant, quantite_apres=qte_avant - qte_sortie,
-                reference=installation.reference,
-                note=_note_consommation_n14(installation),
-                created_by=user)
+            sortir_pour_la_pose(
+                installation=installation, produit=produit, quantite=qte_sortie,
+                note=_note_consommation_n14(installation), user=user, charges=charges)
             manquant = resa.quantite - qte_sortie
             if manquant > 0:
                 manques.append((produit.sku or produit.nom, manquant, en_q))
@@ -1502,7 +1496,8 @@ def _quantite_sortie_chantier(installation, produit_id):
 
     ASTK128 (C-ASTK-034) — TOUTES les sorties réelles du chantier :
       * F11 : somme des `ConsommationLigne.quantite_utilisee` validées
-        (stock_applique) de toutes les interventions du chantier ;
+        (stock_applique) de toutes les interventions du chantier, ou plus
+        si le magasin en a sorti davantage pour lui (``sorties_de_stock``) ;
       * N14 : les mouvements SORTIE de `consume_reservations` au passage
         « Installé » (référence du chantier, note N14), au montant réellement
         sorti (le manque CHT5 n'est pas compté) ;
@@ -1513,15 +1508,9 @@ def _quantite_sortie_chantier(installation, produit_id):
     from django.db.models import Sum
     from apps.stock.selectors import mouvements_par_reference
     from apps.stock.services import mouvement_type_sortie
-    from .models import ConsommationLigne
+    from .sorties_de_stock import pose_ou_sorti
     if installation.devis_id:  # AAPV18
         return _sorties_vente_du_chantier(installation, produit_id)
-    f11 = (
-        ConsommationLigne.objects
-        .filter(consommation__intervention__installation=installation,
-                produit_id=produit_id, stock_applique=True)
-        .aggregate(total=Sum('quantite_utilisee'))['total']
-    ) or Decimal('0')
     n14 = (
         mouvements_par_reference(installation.company, installation.reference)
         .filter(produit_id=produit_id,
@@ -1529,7 +1518,7 @@ def _quantite_sortie_chantier(installation, produit_id):
                 note=_note_consommation_n14(installation))
         .aggregate(total=Sum('quantite'))['total']
     ) or 0
-    return (Decimal(str(f11)) + Decimal(str(n14))
+    return (pose_ou_sorti(installation, produit_id) + Decimal(str(n14))
             + _quantite_soldee_par_vente(installation, produit_id))
 
 

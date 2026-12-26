@@ -47,7 +47,7 @@ def depassements(company, demandes, emplacement=None, installation=None):
     lignes = []
     for produit, demande in demandes.items():
         mots = quantites(produit)
-        au_lieu = quantite_du_lieu(produit, emplacement.pk) if emplacement is not None else mots.en_stock
+        au_lieu = quantite_du_lieu(produit, emplacement.pk) if emplacement is not None else max(mots.en_stock, 0)
         libre = max(mots.disponible + propres.get(produit.pk, 0), 0)
         if demande <= min(libre, au_lieu):
             continue
@@ -64,8 +64,7 @@ def _phrase(demande, au_lieu, libre, emplacement, promis_a):
     if demande > au_lieu:
         lieu = f'« {emplacement.nom} »' if emplacement is not None else 'Le stock'
         return f'{lieu} en compte {au_lieu}.'
-    reste = {0: 'Il n’en reste aucun de libre', 1: 'Il n’en reste qu’un de libre'}.get(
-        libre, f'Il n’en reste que {libre} de libres')
+    reste = reste_de_libre(libre)
     noms = [p['nom'] for p in promis_a]
     if not noms:
         return f'{reste}.'
@@ -73,8 +72,82 @@ def _phrase(demande, au_lieu, libre, emplacement, promis_a):
     return f'{reste} : les autres sont promis à {suite}.'
 
 
+def reste_de_libre(libre, passe=False):
+    """« Il n’en reste qu’un de libre » ; ``passe`` : au passé, en suite de phrase."""
+    debut = 'il n’en restait' if passe else 'Il n’en reste'
+    return {0: f'{debut} aucun de libre', 1: f'{debut} qu’un de libre'}.get(libre, f'{debut} que {libre} de libres')
+
+
 def _promis_aux_autres(company, produit, installation):
     """Les autres chantiers qui attendent cet article, la pose la plus proche d'abord."""
     from .selectors_promis import promis_a
     return [{cle: p[cle] for cle in ('installation_id', 'nom', 'quantite', 'date_pose')}
             for p in promis_a(company, produit) if p['installation_id'] != getattr(installation, 'pk', None)]
+
+
+def points_visibles(user):
+    """Les points de la société ; qui ne gère pas le magasin et n'a qu'une
+    portée restreinte ne lit que ceux qu'il a créés."""
+    from core.scoping import visible_user_ids
+
+    from .droits_magasin import gere_le_magasin
+    from .models import PointAVerifier
+    points = PointAVerifier.objects.filter(company=user.company).select_related(
+        'produit', 'emplacement__profil', 'installation__client', 'ligne_geste', 'created_by', 'regle_par')
+    if not gere_le_magasin(user) and visible_user_ids(user) is not None:
+        points = points.filter(created_by=user)
+    return points
+
+
+def points_servis(points):
+    """Forme ``contract_samples/points_a_verifier.json``, sans prix."""
+    from django.utils.timezone import localtime
+
+    from apps.installations.sorties_de_stock import chantiers_servis
+    from core.user_display import nom_affiche
+
+    from .lieux import lieu_servi
+    points = list(points)
+    chantiers = chantiers_servis({p.installation for p in points if p.installation_id})
+
+    def personne(user):
+        return {'id': user.pk, 'nom': nom_affiche(user)} if user is not None else None
+
+    return [{
+        'id': p.pk, 'type': p.type, 'message': p.message,
+        'produit': {'id': p.produit_id, 'nom': p.produit.nom, 'sku': p.produit.sku},
+        'quantite': p.quantite, 'emplacement': lieu_servi(p.emplacement),
+        'installation': chantiers.get(p.installation_id),
+        'geste_id': p.ligne_geste.geste_id if p.ligne_geste_id else None,
+        'mouvement_id': p.mouvement_id, 'reception_id': p.reception_id,
+        'par': personne(p.created_by), 'cree_le': localtime(p.created_at).isoformat(),
+        'ouvert': p.regle_le is None, 'regle_par': personne(p.regle_par),
+        'regle_le': localtime(p.regle_le).isoformat() if p.regle_le else None,
+        'note_reglement': p.note_reglement,
+    } for p in points]
+
+
+def regler_point(*, company, pk, user, note='', decision=None):
+    """Règle UN point, une seule fois. « Reçu en trop » demande une décision,
+    appliquée dans la même transaction. ``None`` : inconnu dans la société."""
+    from django.db import transaction
+    from django.utils import timezone
+    from rest_framework.exceptions import ValidationError
+
+    from .erreurs_achats import ConflitEtat
+    from .models import PointAVerifier
+    with transaction.atomic():
+        point = PointAVerifier.objects.select_for_update().filter(company=company, pk=pk).first()
+        if point is None:
+            return None
+        if point.regle_le is not None:
+            raise ConflitEtat('Ce point est déjà réglé.')
+        if point.type == PointAVerifier.Type.TROP_RECU:
+            if not decision:
+                raise ValidationError({'decision': ['Dites si vous gardez ou rendez ce qui est reçu en trop.']})
+            from .trop_recu import trancher
+            trancher(point, decision, user)
+            point.decision = decision
+        point.regle_le, point.regle_par, point.note_reglement = timezone.now(), user, note
+        point.save(update_fields=['regle_le', 'regle_par', 'note_reglement', 'decision', 'updated_at'])
+    return point

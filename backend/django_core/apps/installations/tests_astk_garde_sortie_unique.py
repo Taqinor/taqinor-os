@@ -94,6 +94,9 @@ HORS_VENTE = {
         'sortie manuelle d\'un lot d\'entrepôt',
     'apps/stock/views/mouvement.py::MouvementStockViewSet.perform_create':
         'mouvement manuel saisi au stock',
+    'apps/stock/services_sortie.py::sortir_pour_la_pose':
+        'la pose du chantier (« Installé », consommation validée) : ne sort '
+        "que ce que la vente n'a pas déjà sorti",
     'apps/facturation/views/avoir.py::AvoirViewSet._contre_passer_restockage':
         "annulation d'un avoir de retour (AFAC28) : SORTIE miroir des "
         'ENTRÉES du retour, aucune vente de chantier',
