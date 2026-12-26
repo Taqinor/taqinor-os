@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Button, Input } from '../../../ui'
 import { EnteteStock, BandeauxStock } from '../EnteteStock'
+import usePeutEcrireStock from '../usePeutEcrireStock'
 import scannerApi from '../../../features/stock/api/scannerApi'
 import { messageServeur } from '../../../features/stock/api/erreurs'
 
@@ -23,6 +24,7 @@ const liste = (d) => (Array.isArray(d) ? d : d?.results ?? [])
 const selectCls = 'h-9 rounded-md border border-[var(--border)] bg-[var(--background)] px-2 text-sm'
 
 export default function PosteScannerPage() {
+  const peutMagasin = usePeutEcrireStock('stock_magasin') // garde de scanner/mouvement/
   const [mode, setMode] = useState('mouvement') // mouvement | retour
   const [code, setCode] = useState('')
   const [produit, setProduit] = useState(null)
@@ -223,9 +225,14 @@ export default function PosteScannerPage() {
                   onChange={(e) => setQuantite(e.target.value)}
                 />
               </label>
-              <Button onClick={valider} disabled={enCours || !produit}>Valider le mouvement</Button>
+              <Button onClick={valider} disabled={enCours || !produit || !peutMagasin}>Valider le mouvement</Button>
             </div>
             {erreurQte && <p id="qte-erreur" className="mt-1 text-xs text-destructive">{erreurQte}</p>}
+            {!peutMagasin && (
+              <p className="mt-1 text-xs text-[var(--muted-foreground)]">
+                Poser un mouvement est réservé au magasin (droit « Gérer le magasin »).
+              </p>
+            )}
           </section>
 
           {produit && (
