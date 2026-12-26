@@ -279,7 +279,7 @@ export default function Achats() {
   }
   const introuvables = ajouts.filter((a) => details?.fiches?.[a.id] === null && !bruts.some((g) => g.articles.some((x) => x.produit_id === a.id)))
 
-  const sous = [aCommander && `${compte(groupes.length, 'commande')} à préparer`, bons.donnees && `${envoyes.length} en route`].filter(Boolean).join(' · ')
+  const sous = [aCommander && `${compte(groupes.filter((g) => g.fournisseur_id !== null).length, 'commande')} à préparer`, bons.donnees && `${envoyes.length} en route`].filter(Boolean).join(' · ')
   const prochaine = jourServi?.livraisons?.[0]
 
   return (
