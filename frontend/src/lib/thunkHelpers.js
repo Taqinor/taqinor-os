@@ -40,17 +40,41 @@ export function createCancellableThunk(type, apiCall) {
   })
 }
 
-// Dé-duplication en vol : `Map<clé, Promise>` process-wide. Deux appels
-// concurrents avec la MÊME clé partagent la MÊME promesse — le second
+// Dé-duplication en vol : `Map<clé, {promise, signal}>` process-wide. Deux
+// appels concurrents avec la MÊME clé partagent la MÊME promesse — le second
 // n'émet JAMAIS sa propre requête réseau, les deux appelants reçoivent le
 // MÊME résultat (même payload). Nettoyée en `finally`, succès comme échec —
 // l'appel SUIVANT (une fois celui-ci résolu) relance un fetch frais.
+//
+// ERR-VX163-STRICTMODE — une promesse ANNULÉE ne se partage jamais. La requête
+// en vol appartient au 1er appelant (c'est SON `signal` qui est câblé jusqu'à
+// axios). Sous React StrictMode l'effet de montage est joué deux fois :
+// dispatch → `abort()` → dispatch, le tout de façon synchrone — le 2e montage
+// recevait la promesse du 1er, déjà annulée avant même son départ : AUCUN GET,
+// liste vide (« Aucun lead »). Chaque appelant passe donc son `signal` :
+//  - propriétaire déjà annulé → l'appelant lance SA requête (et la clé lui
+//    appartient désormais) ;
+//  - propriétaire annulé PENDANT le vol alors que l'appelant vit encore (deux
+//    écrans, un seul démonté) → l'appelant relance au lieu de subir
+//    l'annulation d'un autre.
+// Sans `signal` (appelant non annulable), le comportement d'origine est gardé.
 const inFlight = new Map()
 
-export function dedupeInFlight(key, run) {
+export function dedupeInFlight(key, run, signal) {
   const existing = inFlight.get(key)
-  if (existing) return existing
-  const p = Promise.resolve().then(run).finally(() => inFlight.delete(key))
-  inFlight.set(key, p)
-  return p
+  if (existing && !existing.signal?.aborted) {
+    if (!signal) return existing.promise
+    return existing.promise.catch((err) => (
+      isCancelledError(err) && !signal.aborted
+        ? dedupeInFlight(key, run, signal)
+        : Promise.reject(err)
+    ))
+  }
+  const entry = { signal }
+  entry.promise = Promise.resolve().then(run).finally(() => {
+    // Ne retire que SA propre entrée : un appelant plus récent a pu reprendre la clé.
+    if (inFlight.get(key) === entry) inFlight.delete(key)
+  })
+  inFlight.set(key, entry)
+  return entry.promise
 }

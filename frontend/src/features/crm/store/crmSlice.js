@@ -123,7 +123,7 @@ export const fetchLeads = createCancellableThunk('crm/fetchLeads', (params, thun
         ),
       },
     ),
-  ),
+  thunkAPI.signal),
 )
 
 export const createLead = createAsyncThunk('crm/createLead', async (data, { rejectWithValue }) => {
